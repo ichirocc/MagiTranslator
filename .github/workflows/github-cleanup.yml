@@ -1,0 +1,58 @@
+name: GitHub cleanup
+
+# Frees GitHub storage once a week (and on demand from the Actions tab):
+# - APK artifacts of the builds older than one day (each push uploads about 166 MB; they also expire after
+#   one day by themselves, this removes any left over);
+# - app releases (v*) older than the newest KEEP_RELEASES, with their tags. The model releases (models-*)
+#   are never touched: the app downloads its models from them.
+on:
+  schedule:
+    - cron: '37 18 * * 6'   # Saturday 18:37 UTC = Sunday 03:37 in Japan
+  workflow_dispatch:
+
+permissions:
+  actions: write    # delete artifacts
+  contents: write   # delete releases and their tags
+
+concurrency:
+  group: github-cleanup
+  cancel-in-progress: false
+
+env:
+  KEEP_RELEASES: 5
+  ARTIFACT_MAX_AGE_SECONDS: 86400
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete build artifacts older than one day
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          ids=$(gh api --paginate "repos/$REPO/actions/artifacts?per_page=100" \
+                 --jq ".artifacts[] | select(.expired | not) | select((now - (.created_at | fromdateiso8601)) > $ARTIFACT_MAX_AGE_SECONDS) | .id")
+          n=0
+          for id in $ids; do
+            gh api -X DELETE "repos/$REPO/actions/artifacts/$id" && n=$((n+1))
+          done
+          echo "deleted $n artifact(s)"
+
+      - name: Keep the newest app releases only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # app releases only (tag v...), newest first; drafts and model releases are left alone
+          old=$(gh api --paginate "repos/$REPO/releases?per_page=100" \
+                 --jq '.[] | select(.draft | not) | select(.tag_name | startswith("v")) | [.published_at, .tag_name] | @tsv' \
+               | sort -r | awk -F'\t' -v keep="$KEEP_RELEASES" 'NR > keep { print $2 }')
+          n=0
+          for tag in $old; do
+            echo "deleting release $tag"
+            gh release delete "$tag" --repo "$REPO" --cleanup-tag --yes && n=$((n+1))
+          done
+          echo "deleted $n release(s), kept the newest $KEEP_RELEASES"
