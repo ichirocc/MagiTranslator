@@ -124,6 +124,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
     @Override
     public void onCreate() {
         super.onCreate();
+        nie.translator.rtranslator.tools.CrashLog.install(this);  //keeps the last crash for Settings > show log
         mainHandler = new Handler(Looper.getMainLooper());
         recentPeersDataManager = new RecentPeersDataManager(this);
         nie.translator.rtranslator.tools.PrivacyLog.init(this);  //no conversation content in release logs

@@ -238,4 +238,8 @@
     <string name="plamo_license_accept">同意してダウンロード</string>
     <string name="plamo_license_decline">キャンセル</string>
     <string name="plamo_adapter_imported">PLaMoの個人用アダプター（%1$d MB）を取り込みました。次の翻訳から日本語⇄ネパール語に使います。</string>
+    <string name="preference_title_show_log">ログを見る</string>
+    <string name="preference_description_show_log">最後のクラッシュとアプリの最近のログ（不具合の報告用にコピー・共有できます）</string>
+    <string name="log_share">共有</string>
+    <string name="log_copy">コピー</string>
 </resources>

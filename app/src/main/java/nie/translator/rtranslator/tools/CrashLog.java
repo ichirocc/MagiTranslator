@@ -1,0 +1,85 @@
+package nie.translator.rtranslator.tools;
+
+import android.content.Context;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStreamReader;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
+/**
+ * Keeps the last crash (stack trace, time, app version) in the app's files and reads it back with the app's
+ * own recent log for the "show log" button. Only this app's lines: Android lets an app read its own log
+ * without any permission. Release logs carry no conversation text (PrivacyLog).
+ */
+public final class CrashLog {
+    private static final String FILE = "last_crash.txt";
+
+    private CrashLog() {}
+
+    public static void install(Context context) {
+        final File f = new File(context.getFilesDir(), FILE);
+        final String version = version(context);
+        final Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((thread, e) -> {
+            try (FileOutputStream out = new FileOutputStream(f)) {
+                StringWriter sw = new StringWriter();
+                e.printStackTrace(new PrintWriter(sw));
+                String head = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date())
+                        + "  version " + version + "  thread " + thread.getName() + "\n";
+                out.write((head + sw).getBytes(StandardCharsets.UTF_8));
+            } catch (Throwable ignored) {
+                // never fail inside the crash handler
+            }
+            if (previous != null) previous.uncaughtException(thread, e);
+        });
+    }
+
+    /** The last crash (or a note that there was none) and this app's latest log lines. */
+    public static String read(Context context) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("MagiTranslator ").append(version(context)).append("  Android ").append(android.os.Build.VERSION.RELEASE)
+                .append("  ").append(android.os.Build.MANUFACTURER).append(' ').append(android.os.Build.MODEL).append("\n\n");
+        File f = new File(context.getFilesDir(), FILE);
+        sb.append("=== 最後のクラッシュ ===\n");
+        if (f.isFile()) {
+            try {
+                sb.append(new String(java.nio.file.Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+            } catch (Exception e) {
+                sb.append("(読めませんでした: ").append(e).append(")\n");
+            }
+        } else {
+            sb.append("(記録なし)\n");
+        }
+        sb.append("\n=== 最近のログ ===\n");
+        try {
+            Process p = new ProcessBuilder("logcat", "-d", "-t", "400", "--pid=" + android.os.Process.myPid())
+                    .redirectErrorStream(true).start();
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
+                for (String line; (line = r.readLine()) != null; ) sb.append(line).append('\n');
+            }
+        } catch (Exception e) {
+            sb.append("(ログを読めませんでした: ").append(e).append(")\n");
+        }
+        return sb.toString();
+    }
+
+    public static void clear(Context context) {
+        //noinspection ResultOfMethodCallIgnored
+        new File(context.getFilesDir(), FILE).delete();
+    }
+
+    private static String version(Context context) {
+        try {
+            return context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "?";
+        }
+    }
+}

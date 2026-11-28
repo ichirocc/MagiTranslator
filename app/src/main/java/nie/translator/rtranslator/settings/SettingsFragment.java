@@ -139,6 +139,10 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         global = (Global) activity.getApplication();
         progressBar = activity.findViewById(R.id.progressBarSettings);
 
+        // log viewer: the last crash and this app's recent log, to copy or share
+        Preference showLog = findPreference("showLog");
+        if (showLog != null) showLog.setOnPreferenceClickListener(pref -> { showLogDialog(); return true; });
+
         // user image initialization
         final UserImagePreference userImagePreference = (UserImagePreference) findPreference("userImage");
         userImagePreference.setLifecycleListener(new UserImagePreference.LifecycleListener() {
@@ -409,5 +413,41 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                     break;
             }
         }
+    }
+
+    private void showLogDialog() {
+        final android.content.Context ctx = requireContext().getApplicationContext();
+        new Thread(() -> {
+            final String log = nie.translator.rtranslator.tools.CrashLog.read(ctx);
+            if (!isAdded()) return;
+            requireActivity().runOnUiThread(() -> {
+                if (!isAdded()) return;
+                android.widget.TextView tv = new android.widget.TextView(requireContext());
+                tv.setText(log);
+                tv.setTextIsSelectable(true);
+                tv.setTypeface(android.graphics.Typeface.MONOSPACE);
+                tv.setTextSize(11);
+                int pad = (int) (12 * getResources().getDisplayMetrics().density);
+                tv.setPadding(pad, pad, pad, pad);
+                android.widget.ScrollView sv = new android.widget.ScrollView(requireContext());
+                sv.addView(tv);
+                new androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                        .setTitle(R.string.preference_title_show_log)
+                        .setView(sv)
+                        .setPositiveButton(R.string.log_share, (d, w) -> {
+                            android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND);
+                            send.setType("text/plain");
+                            send.putExtra(android.content.Intent.EXTRA_SUBJECT, "MagiTranslator log");
+                            send.putExtra(android.content.Intent.EXTRA_TEXT, log.length() > 100000 ? log.substring(log.length() - 100000) : log);
+                            startActivity(android.content.Intent.createChooser(send, getString(R.string.log_share)));
+                        })
+                        .setNeutralButton(R.string.log_copy, (d, w) -> {
+                            android.content.ClipboardManager cm = (android.content.ClipboardManager) requireContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                            if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("MagiTranslator log", log));
+                        })
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show();
+            });
+        }, "log-reader").start();
     }
 }
