@@ -198,43 +198,69 @@ public class Recognizer extends NeuralNetworkApi {
         new Thread(new Runnable() {
             @Override
             public void run() {
+                // built into locals and published together under the lock, after checking destroy() has not run:
+                // a destroy during the load closed the sessions made so far, and the load then set the rest on a
+                // destroyed recognizer (native memory never freed) and reported it ready
+                java.util.List<OrtSession> made = new java.util.ArrayList<>();
                 try {
                     OrtSession.SessionOptions initSessionOptions = new OrtSession.SessionOptions();
                     initSessionOptions.setCPUArenaAllocator(false);
                     initSessionOptions.setMemoryPatternOptimization(false);
                     initSessionOptions.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT);
-                    initSession = onnxEnv.createSession(modelInitPath, initSessionOptions);
+                    OrtSession newInit = onnxEnv.createSession(modelInitPath, initSessionOptions);
+                    made.add(newInit);
 
-                    initializeEncoderSession();
+                    OrtSession newEncoder = createEncoderSession();
+                    made.add(newEncoder);
 
                     OrtSession.SessionOptions cacheSessionOptions = new OrtSession.SessionOptions();
                     cacheSessionOptions.setCPUArenaAllocator(false);
                     cacheSessionOptions.setMemoryPatternOptimization(false);
                     cacheSessionOptions.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT);
-                    cacheInitSession = onnxEnv.createSession(cacheInitPath, cacheSessionOptions);
-                    cacheInitBatchSession = onnxEnv.createSession(cacheInitBatchPath, cacheSessionOptions);
+                    OrtSession newCacheInit = onnxEnv.createSession(cacheInitPath, cacheSessionOptions);
+                    made.add(newCacheInit);
+                    OrtSession newCacheInitBatch = onnxEnv.createSession(cacheInitBatchPath, cacheSessionOptions);
+                    made.add(newCacheInitBatch);
 
                     OrtSession.SessionOptions decoderSessionOptions = new OrtSession.SessionOptions();
                     decoderSessionOptions.setCPUArenaAllocator(false);
                     decoderSessionOptions.setMemoryPatternOptimization(false);
                     decoderSessionOptions.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT);
-                    decoderSession = onnxEnv.createSession(decoderPath, decoderSessionOptions);
+                    OrtSession newDecoder = onnxEnv.createSession(decoderPath, decoderSessionOptions);
+                    made.add(newDecoder);
 
-detokenizer = WhisperDetokenizer.load(new java.io.File(detokenizerPath));   //vocabulary read from the downloaded Whisper_detokenizer.onnx
+                    WhisperDetokenizer newDetokenizer = WhisperDetokenizer.load(new java.io.File(detokenizerPath));   //vocabulary read from the downloaded Whisper_detokenizer.onnx
 
+                    synchronized (lock) {
+                        if (destroyed) {
+                            closeAll(made);
+                            return;   //no "ready" from a recognizer that was destroyed while it loaded
+                        }
+                        initSession = newInit;
+                        encoderSession = newEncoder;
+                        cacheInitSession = newCacheInit;
+                        cacheInitBatchSession = newCacheInitBatch;
+                        decoderSession = newDecoder;
+                        detokenizer = newDetokenizer;
+                    }
                     initListener.onInitializationFinished();
                 } catch (Exception e) {
                     e.printStackTrace();
-                    initListener.onError(new int[]{ErrorCodes.ERROR_LOADING_MODEL},0);
+                    closeAll(made);   //a partly loaded set is never published
+                    if (!destroyed) initListener.onError(new int[]{ErrorCodes.ERROR_LOADING_MODEL},0);
                 }
             }
         }).start();
     }
 
-    public void initializeEncoderSession() throws OrtException {
-        // build the new session first: if that fails the old one stays usable
+    private static void closeAll(java.util.List<OrtSession> sessions) {
+        for (OrtSession s : sessions) {
+            if (s != null) { try { s.close(); } catch (Exception ignored) {} }
+        }
+    }
+
+    private OrtSession createEncoderSession() throws OrtException {
         String encoderPath = global.getFilesDir().getPath() + "/Whisper_encoder.onnx";
-        OrtSession fresh;
         try (OrtSession.SessionOptions encoderSessionOptions = new OrtSession.SessionOptions()) {
             if(global.isWhisperReducedRam()){
                 encoderSessionOptions.setCPUArenaAllocator(false);
@@ -245,13 +271,18 @@ detokenizer = WhisperDetokenizer.load(new java.io.File(detokenizerPath));   //vo
             }
             encoderSessionOptions.setSymbolicDimensionValue("batch_size", 1);
             encoderSessionOptions.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT);
-            fresh = onnxEnv.createSession(encoderPath, encoderSessionOptions);
+            return onnxEnv.createSession(encoderPath, encoderSessionOptions);
         }
+    }
+
+    public void initializeEncoderSession() throws OrtException {
+        // build the new session first: if that fails the old one stays usable
+        OrtSession fresh = createEncoderSession();
         // swap under the recognition lock (recognize() runs entirely inside it), then close the old one
         OrtSession old;
         synchronized (lock) {
-            old = encoderSession;
-            encoderSession = fresh;
+            if (destroyed) { old = fresh; }   //destroyed meanwhile: the new session is not kept
+            else { old = encoderSession; encoderSession = fresh; }
         }
         if (old != null) old.close();
     }
@@ -269,6 +300,19 @@ detokenizer = WhisperDetokenizer.load(new java.io.File(detokenizerPath));   //vo
     // bumped by stop() on the caller's thread: chunks handed in before it are dropped even if still queued in the executor
     private final java.util.concurrent.atomic.AtomicInteger generation = new java.util.concurrent.atomic.AtomicInteger();
 
+    /** set by destroy(); read under {@code lock} where sessions are published */
+    private volatile boolean destroyed = false;
+
+    /** hands a task to the recognizer thread; false once it is shut down (destroy() may run between any check and this) */
+    private boolean enqueue(Runnable task) {
+        try {
+            enqueueExecutor.execute(task);
+            return true;
+        } catch (java.util.concurrent.RejectedExecutionException destroyedMeanwhile) {
+            return false;   //a late chunk from an old reference is dropped
+        }
+    }
+
     /** "ne-NP" / "ja_JP" -> "ne" / "ja" for Whisper's language tokens and the Nepali checks; the reported code stays as given */
     private static String bareLanguage(String code) {
         if (code == null) return null;
@@ -279,7 +323,7 @@ detokenizer = WhisperDetokenizer.load(new java.io.File(detokenizerPath));   //vo
     public void recognize(final float[] data, int beamSize, final String languageCode) {
         final int gen = generation.get();
         if (enqueueExecutor.isShutdown()) return;   //destroyed: a late chunk from an old reference is dropped
-        enqueueExecutor.execute(new Runnable() {
+        enqueue(new Runnable() {
             @Override
             public void run() {
                 if (gen != generation.get()) return;
@@ -306,7 +350,7 @@ detokenizer = WhisperDetokenizer.load(new java.io.File(detokenizerPath));   //vo
     public void recognize(final float[] data, int beamSize, final String languageCode1, final String languageCode2) {
         final int gen = generation.get();
         if (enqueueExecutor.isShutdown()) return;   //destroyed: a late chunk from an old reference is dropped
-        enqueueExecutor.execute(new Runnable() {
+        enqueue(new Runnable() {
             @Override
             public void run() {
                 if (gen != generation.get()) return;
@@ -947,7 +991,7 @@ detokenizer = WhisperDetokenizer.load(new java.io.File(detokenizerPath));   //vo
     public void stop(){
         generation.incrementAndGet();   // chunks still waiting in the executor are skipped
         if (enqueueExecutor.isShutdown()) return;
-        enqueueExecutor.execute(() -> {
+        enqueue(() -> {
             synchronized (lock) {
                 dataToRecognize.clear();
             }
@@ -960,6 +1004,7 @@ detokenizer = WhisperDetokenizer.load(new java.io.File(detokenizerPath));   //vo
      * because the close runs on the recognizer's own thread under {@code lock}.
      */
     public void destroy() {
+        destroyed = true;   //set before the close is queued: a load finishing after it closes its own sessions
         generation.incrementAndGet();
         try {
             enqueueExecutor.execute(() -> {
@@ -1069,8 +1114,7 @@ detokenizer = WhisperDetokenizer.load(new java.io.File(detokenizerPath));   //vo
      */
     public boolean releaseIdleNeModel() {
         if (neDecoderSession == null || enqueueExecutor.isShutdown()) return false;   //racy read, only to skip an obviously useless request
-        enqueueExecutor.execute(this::releaseIdleNeModelNow);
-        return true;
+        return enqueue(this::releaseIdleNeModelNow);   //false when destroy() shut the queue down meanwhile
     }
 
     private void releaseIdleNeModelNow() {
