@@ -108,8 +108,6 @@ public class Recorder {
     private AudioDeviceCallback audioDeviceCallback;
     AudioManager audioManager;
     private VadSilero vad;
-    /** How long stop() waits for the audio thread before escalating to interrupt(). */
-    private static final long STOP_JOIN_TIMEOUT_MILLIS = 500;
 
     // ---- lifecycle: guarded by lifecycleLock, or volatile for lock-free reads ----
     private final Object lifecycleLock = new Object();
@@ -381,7 +379,8 @@ public class Recorder {
     private void post(Runnable command) {
         if (!running) {
             // Nothing is alive to drain it. A command posted in the narrow window between this
-            // check and a concurrent stop() is discarded by the commands.clear() in start().
+            // check and a concurrent stop() is still run by the exiting thread's final drain (the
+            // finally of ProcessVoice), or else cleared when the thread exits or the next start runs.
             return;
         }
         commands.add(command);
