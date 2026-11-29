@@ -861,6 +861,8 @@ public class Recognizer extends NeuralNetworkApi {
         OrtSession e = null, c = null, cb = null;
         try (OrtSession.SessionOptions enc = new OrtSession.SessionOptions();
              OrtSession.SessionOptions other = new OrtSession.SessionOptions()) {   //options are copied into the sessions
+            nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(enc);   //the app-wide shared CPU pool (OrtRuntimeConfig)
+            nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(other);
             //the same memory setting as the base encoder (initializeEncoderSession): reduced RAM = no arena, no pattern
             boolean fast = !global.isWhisperReducedRam();
             enc.setCPUArenaAllocator(fast);
@@ -884,8 +886,6 @@ public class Recognizer extends NeuralNetworkApi {
             if (m.contains("bad_alloc") || m.contains("out of memory") || m.contains("failed to allocate")) neModelRetryAt = System.currentTimeMillis() + 5 * 60_000L;
             //a broken file: free the sessions already created (native memory), the base model is used from now on
             for (OrtSession partial : new OrtSession[]{e, c, cb}) {
-                nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(enc);   //the app-wide shared CPU pool (OrtRuntimeConfig)
-                nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(other);   //the app-wide shared CPU pool (OrtRuntimeConfig)
                 if (partial != null) try { partial.close(); } catch (Exception ignored) {}
             }
             return false;
