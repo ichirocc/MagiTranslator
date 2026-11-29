@@ -543,6 +543,7 @@ public class Recognizer extends NeuralNetworkApi {
                             android.util.Log.i("performance", "release RAM of " + j + "th word done in: " + (System.currentTimeMillis() - time) + "ms");
                         }
                         inputIDsTensor.close();
+                        inputIDsTensor = null;   //closed: only the next step's tensor (made below) is left to close after the loop
                         if(decoderPastTensor != null) decoderPastTensor.close();
                         //we extract the logits and the highest value
                         decoderOutput = (OnnxTensor) result.get("logits").get();
@@ -711,7 +712,11 @@ public class Recognizer extends NeuralNetworkApi {
                             }
                         }
                     }
-                    //closing all results
+                    //closing all results; also the decoder's last result and the input tensor made for a step that never
+                    //ran (the loop ends after making it): they were left to the garbage collector, native memory and all,
+                    //on every utterance
+                    if (result != null) result.close();
+                    if (inputIDsTensor != null) inputIDsTensor.close();
                     outputs.close();
                     outputInit.close();
                     initResult.close();

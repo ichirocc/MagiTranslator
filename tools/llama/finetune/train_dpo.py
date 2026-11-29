@@ -26,9 +26,20 @@ def enc(p, t):
     a = tok(p, add_special_tokens=True)['input_ids']; b = tok(t, add_special_tokens=False)['input_ids']
     return (a + b)[:256], ([-100] * len(a) + b)[:256]
 
+def has_target(e):
+    return any(x != -100 for x in e[1])
+
 def load(path):
+    """pairs whose chosen and rejected both keep target tokens within the 256-token cut: a prompt of 256 tokens or
+    more (or an empty answer) left none, and the chosen side's mean log-prob (lc / nc) was NaN for the whole loss"""
     rows = [json.loads(l) for l in open(path, encoding='utf-8')]
-    return [(enc(r['prompt'], r['chosen']), enc(r['prompt'], r['rejected'])) for r in rows]
+    pairs = [(enc(r['prompt'], r['chosen']), enc(r['prompt'], r['rejected'])) for r in rows]
+    kept = [p for p in pairs if has_target(p[0]) and has_target(p[1])]
+    if len(kept) < len(pairs):
+        print(f'{path}: {len(pairs) - len(kept)} pair(s) dropped (no answer tokens within 256)', flush=True)
+    if not kept:
+        sys.exit(f'{path}: no usable pairs')
+    return kept
 
 def logp(seqs):
     """sum of target-token log-probs and target-token counts, one per sequence"""

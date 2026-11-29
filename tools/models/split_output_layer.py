@@ -34,14 +34,20 @@ def head_model(node, inits, n_out, opsets, ir_version, name):
 def main():
     src, ids_path, out = sys.argv[1:4]
     raw = open(ids_path, "rb").read()
+    if len(raw) % 4:
+        raise SystemExit("ids.bin size must be a multiple of 4 (int32 ids)")
     ids = np.array(struct.unpack("<%di" % (len(raw) // 4), raw), dtype=np.int64)
-    assert np.all(np.diff(ids) > 0), "ids must be ascending and unique"
+    if ids.size == 0 or not np.all(np.diff(ids) > 0):
+        raise SystemExit("ids must be non-empty, ascending and unique")
     m = onnx.load(src)
     g = m.graph
     node = next(n for n in g.node if "logits" in n.output)
     assert node.op_type == "MatMulNBits", node.op_type
     attrs = {a.name: helper.get_attribute_value(a) for a in node.attribute}
     N, K, bs = attrs["N"], attrs["K"], attrs["block_size"]
+    # a negative id is a NumPy index from the end (another token's row), one >= N is out of range
+    if ids[0] < 0 or ids[-1] >= N:
+        raise SystemExit(f"token id outside [0, {N}): {ids[0]}..{ids[-1]}")
     nblk = (K + bs - 1) // bs
     weight_names = [i for i in node.input[1:] if i]
     for n in g.node:

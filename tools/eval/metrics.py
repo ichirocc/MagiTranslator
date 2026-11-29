@@ -76,6 +76,9 @@ def chrf_pp_sentence(hyp, ref):
 
 def chrf_pp_corpus(hyps, refs):
     """Corpus chrF++ (stats summed over sentences, as sacrebleu does)."""
+    hyps, refs = list(hyps), list(refs)
+    if len(hyps) != len(refs):   # zip() dropped the extra sentences silently
+        raise ValueError(f"hypothesis/reference length mismatch: {len(hyps)} != {len(refs)}")
     total = None
     for h, r in zip(hyps, refs):
         st = chrf_stats(h, r)
@@ -86,6 +89,9 @@ def chrf_pp_corpus(hyps, refs):
 def chrf_pp_corpus_multi(hyps, refs_list):
     """Corpus chrF++ with several references per sentence (sacrebleu's rule): each sentence adds the stats of
     the reference it matches best. refs_list[i] is a list of references for hyps[i]; empty ones are ignored."""
+    hyps, refs_list = list(hyps), list(refs_list)
+    if len(hyps) != len(refs_list):
+        raise ValueError(f"hypothesis/reference length mismatch: {len(hyps)} != {len(refs_list)}")
     total = None
     for h, refs in zip(hyps, refs_list):
         refs = [r for r in refs if r and r.strip()]

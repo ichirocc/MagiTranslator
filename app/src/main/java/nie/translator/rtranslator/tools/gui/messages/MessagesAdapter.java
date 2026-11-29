@@ -305,6 +305,7 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         private void setText(String originalTextToBeTranslated, String text){
             if(originalTextToBeTranslated != null && !originalTextToBeTranslated.isEmpty()){
                 this.originalTextToBeTranslated.setText(originalTextToBeTranslated);
+                this.originalTextToBeTranslated.setVisibility(View.VISIBLE);   //a recycled row may have hidden it
             }else{
                 this.originalTextToBeTranslated.setVisibility(View.GONE);
             }

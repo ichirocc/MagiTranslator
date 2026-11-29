@@ -79,7 +79,7 @@ def main():
     dev = [keep[i] for i in sorted(dev_ids)]
     dev_text = [x for _, a, b, _ in dev for x in (a, b)]
     train = [keep[i] for i in range(len(keep)) if i not in dev_ids and not leaks(keep[i][1], keep[i][2], dev_text)]
-    by_pos = {p[0]: p for p in keep}   # history only from pairs that may be used
+    by_pos = {p[0]: p for p in train}   # history only from training pairs: a dev pair in a training prompt leaked the dev set
 
     ex = []
     for pos, ja, ne, only in train:

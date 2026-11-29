@@ -200,7 +200,10 @@ public class MozillaLanguagesAdapter extends RecyclerView.Adapter<RecyclerView.V
 
     @Override
     public int getItemCount() {
-        return (!modelsInstalled.isEmpty() ? modelsInstalled.size() : 0) + (!modelsAvailable.isEmpty() ? modelsAvailable.size() : 0);
+        //each non-empty section also has its header row (getComposedIndex counts them): without them the last
+        //available models were never shown, so they could not be installed
+        return modelsInstalled.size() + modelsAvailable.size()
+                + (modelsInstalled.isEmpty() ? 0 : 1) + (modelsAvailable.isEmpty() ? 0 : 1);
     }
 
     public void setStatus(DownloadGroupInfo item, ResourceManagerView.State state, int progress, boolean unzipping, boolean testing) {

@@ -48,9 +48,16 @@ public class LanguageDetector {
 
         this.context = context;
         this.languageResourcesManager = languageResourcesManager;
-        this.nativePtr = initFastText();
-
-        loadModel(nativePtr, modelFile.getAbsolutePath());
+        long ptr = initFastText();
+        try {
+            loadModel(ptr, modelFile.getAbsolutePath());
+            this.nativePtr = ptr;
+        } catch (RuntimeException e) {
+            //missing or broken model file: detection answers "und" (nativePtr stays 0) instead of failing the caller
+            Log.e(TAG, "fastText model not loaded", e);
+            release(ptr);
+            this.nativePtr = 0;
+        }
     }
 
     /**

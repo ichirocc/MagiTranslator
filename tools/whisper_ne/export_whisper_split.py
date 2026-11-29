@@ -259,10 +259,15 @@ def main():
         from onnxruntime.quantization import QuantType, quantize_dynamic
         for fn in ("Whisper_encoder.onnx", "Whisper_decoder.onnx"):
             src = p(fn)
-            tmp = src + ".fp32"
-            os.replace(src, tmp)
-            quantize_dynamic(tmp, src, weight_type=QuantType.QInt8, op_types_to_quantize=["MatMul", "Gather"])
-            os.remove(tmp)
+            # quantized to a temporary file and moved over the fp32 one only once it succeeded: moving the fp32
+            # model away first left neither under the expected name when quantization failed
+            qtmp = src + ".quantized.tmp"
+            try:
+                quantize_dynamic(src, qtmp, weight_type=QuantType.QInt8, op_types_to_quantize=["MatMul", "Gather"])
+                os.replace(qtmp, src)
+            finally:
+                if os.path.exists(qtmp):
+                    os.remove(qtmp)
             print("  quantized", src, f"{os.path.getsize(src) / 1e6:.1f} MB")
     print("done ->", a.out)
 

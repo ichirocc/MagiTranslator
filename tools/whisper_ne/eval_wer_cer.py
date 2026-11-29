@@ -167,7 +167,12 @@ def main():
         audio[f] = x
     res = {"files": files, "refs": [refs[f] for f in files], "systems": {}}
     if os.path.exists(a.out):
-        res = json.load(open(a.out, encoding="utf-8"))
+        # earlier systems are kept only when they were scored on these same files and references: loading the old
+        # file whole scored new hypotheses against its references (another TSV or --n), out of step with the files
+        old = json.load(open(a.out, encoding="utf-8"))
+        if old.get("files") != res["files"] or old.get("refs") != res["refs"]:
+            raise SystemExit(f"{a.out} holds results for other inputs; choose another --out")
+        res["systems"] = old.get("systems", {})
     want = a.systems.split(",")
     ne_proc = WhisperProcessor.from_pretrained("ilprl/Whisper-Small-Nepali-ASR-OSLR54")
     tok = ne_proc.tokenizer
