@@ -108,8 +108,6 @@ public class Recorder {
     private AudioDeviceCallback audioDeviceCallback;
     AudioManager audioManager;
     private VadSilero vad;
-    /** How long stop() waits for the audio thread before escalating to interrupt(). */
-    private static final long STOP_JOIN_TIMEOUT_MILLIS = 500;
 
     // ---- lifecycle: guarded by lifecycleLock, or volatile for lock-free reads ----
     private final Object lifecycleLock = new Object();
@@ -381,7 +379,8 @@ public class Recorder {
     private void post(Runnable command) {
         if (!running) {
             // Nothing is alive to drain it. A command posted in the narrow window between this
-            // check and a concurrent stop() is discarded by the commands.clear() in start().
+            // check and a concurrent stop() is still run by the exiting thread's final drain (the
+            // finally of ProcessVoice), or else cleared when the thread exits or the next start runs.
             return;
         }
         commands.add(command);
@@ -465,11 +464,18 @@ public class Recorder {
     private AudioRecord createAudioRecord() {
         for (int sampleRate : SAMPLE_RATE_CANDIDATES) {
             final int minSizeInBytes = AudioRecord.getMinBufferSize(sampleRate, CHANNEL, ENCODING);
-            if (minSizeInBytes == AudioRecord.ERROR_BAD_VALUE) {
+            if (minSizeInBytes <= 0) {   //ERROR_BAD_VALUE, and also ERROR (the device could not be queried), which was passed on as a size
+                Log.w(TAG, "no minimum buffer size for " + sampleRate + " Hz: " + minSizeInBytes);
+                continue;
+            }
+            AudioRecord audioRecord;
+            try {
+                audioRecord = new AudioRecord(MediaRecorder.AudioSource.MIC, sampleRate, CHANNEL, ENCODING, minSizeInBytes);   //the option MIC produce better results than the option VOICE_RECOGNITION
+            } catch (IllegalArgumentException e) {   //parameters this device refuses: try the next rate
+                Log.w(TAG, "AudioRecord refused " + sampleRate + " Hz", e);
                 continue;
             }
             this.sampleRate = sampleRate;
-            AudioRecord audioRecord = new AudioRecord(MediaRecorder.AudioSource.MIC, sampleRate, CHANNEL, ENCODING, minSizeInBytes);   //the option MIC produce better results than the option VOICE_RECOGNITION
             //audioRecord.setPreferredDevice()
             if (audioRecord.getState() == AudioRecord.STATE_INITIALIZED) {
                 int minReadSize = (minSizeInBytes/4)*2;
@@ -517,17 +523,26 @@ public class Recorder {
                             tailIndex = tailIndex + size;
                             jumped = false;
                         } else {
-                            size = readAudio(tailIndex, mBuffer.length - tailIndex);
+                            int toEnd = mBuffer.length - tailIndex;
+                            size = readAudio(tailIndex, toEnd);
                             if (size <= 0) break;  // Break thread on error or closed stream
-                            tailIndex = 0;
-                            int remaining = readSize - size;
-                            if (remaining > 0) {
-                                int size2 = readAudio(tailIndex, remaining);
-                                if (size2 <= 0) break;  // Break thread on error or closed stream
-                                tailIndex = size2;
-                                size = size + size2;
+                            if (size < toEnd) {
+                                //a short read (the record is stopping): the end of the buffer was not reached, so the
+                                //tail does not wrap; wrapping here took the unwritten rest of the buffer (old audio)
+                                //for part of the utterance
+                                tailIndex = tailIndex + size;
+                                jumped = false;
+                            } else {
+                                tailIndex = 0;
+                                int remaining = readSize - size;
+                                if (remaining > 0) {
+                                    int size2 = readAudio(tailIndex, remaining);
+                                    if (size2 <= 0) break;  // Break thread on error or closed stream
+                                    tailIndex = size2;
+                                    size = size + size2;
+                                }
+                                jumped = true;
                             }
-                            jumped = true;
                         }
                         //if we overwrote the oldest data. Once the buffer is full, headIndex == oldTailIndex + 1, so a read that
                         //wraps around always passes it: that case (oldTail < head, jumped) was missing, headIndex was left behind

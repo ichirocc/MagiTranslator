@@ -48,6 +48,11 @@ public class Tokenizer {
         this.mode = mode;
     }
 
+    /** Frees the native SentencePiece processor (no-op for HY-MT's Java tokenizer). Idempotent. */
+    public void close() {
+        if (spProcessor != null) spProcessor.close();
+    }
+
     public TokenizerResult tokenize(String text, String srcLanguage, String tgtLanguage){
         return tokenize(text, srcLanguage, tgtLanguage, null, null, false);
     }

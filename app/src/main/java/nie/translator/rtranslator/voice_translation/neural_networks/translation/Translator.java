@@ -565,6 +565,30 @@ public class Translator extends NeuralNetworkApi {
     }
 
     /** Closes every translation session field, ignoring nulls and sessions already closed (after a failed load). */
+    /**
+     * Frees the translation sessions and PLaMo (Global.deleteTranslator, e.g. after a failed load, before the next load
+     * creates a new Translator: dropping the reference alone left them to the garbage collector, native memory and all).
+     * Runs on its own thread under the translation lock, so a translation in progress finishes first and the caller
+     * (the main thread) is not blocked.
+     */
+    public void destroy() {
+        new Thread(() -> {
+            translationLock.lock();
+            try {
+                closeSessionsQuietly();
+                closePlamo();
+                Tokenizer t = tokenizer;
+                tokenizer = null;
+                if (t != null) t.close();
+                mode = -1;
+            } catch (Exception | Error e) {
+                Log.w("translation", "destroy: " + e);
+            } finally {
+                translationLock.unlock();
+            }
+        }, "translatorDestroy").start();
+    }
+
     private void closeSessionsQuietly() {
         for (OrtSession session : new OrtSession[]{encoderSession, decoderSession, cacheInitSession, embedSession, embedAndLmHeadSession}) {
             if (session != null) {
@@ -652,6 +676,12 @@ public class Translator extends NeuralNetworkApi {
             FileTools.copyAssetToInternalMemory(global, "sentencepiece_bpe.model");
         }
 
+        //the tokenizer of the previous model is freed: its native SentencePiece processor was never released, so every
+        //model load or switch left one more vocabulary on the native heap. This runs where the old model's sessions
+        //were just closed (onnxTranslationModelCleanup), so no translation is using it.
+        Tokenizer previousTokenizer = tokenizer;
+        tokenizer = null;
+        if (previousTokenizer != null) previousTokenizer.close();
         if(mode == MADLAD || mode == MADLAD_CACHE) {
             tokenizer = new Tokenizer(vocabPath, Tokenizer.MADLAD);
         }else if(mode == NLLB || mode == NLLB_CACHE) {
@@ -1111,8 +1141,11 @@ public class Translator extends NeuralNetworkApi {
                             isDictionaryResult = true;
                         }
                     }
-                    // join the split result with the previous results
-                    if (joinedStringOutput[0].equals("")) {
+                    // join the split result with the previous results (a split with no result adds nothing: concatenating
+                    // a null wrote the word "null" into the translation)
+                    if (finalSplitResult == null || finalSplitResult.isEmpty()) {
+                        continue;
+                    } else if (joinedStringOutput[0].equals("")) {
                         joinedStringOutput[0] = joinedStringOutput[0] + finalSplitResult;
                     } else {
                         joinedStringOutput[0] = joinedStringOutput[0] + " " + finalSplitResult;
@@ -1152,6 +1185,7 @@ public class Translator extends NeuralNetworkApi {
             }
             }   //end of the path without PLaMo
             android.util.Log.i("performance", "TRANSLATION DONE IN: " + (System.currentTimeMillis() - initTime) + "ms");
+            if (finalResult == null) finalResult = "";   //no engine produced text (Bergamot's native call can return null): an empty result, never null
             if (saveResults) {
                 lastOutputText = new GuiMessage(new Message(global, finalResult), inputLanguage, outputLanguage, currentResultID, false, true);
             }
@@ -1259,6 +1293,7 @@ public class Translator extends NeuralNetworkApi {
             @Override
             public void onTranslatedText(String textToTranslate, String translatedText, String[] synonyms, long resultID, boolean isFinal, ResultType resultType, CustomLocale inputLanguage, CustomLocale outputLanguage) {
                 if (Boolean.TRUE.equals(SILENT.get())) return;   //internal candidate / back-translation of the ja<->ne library
+                if (translatedText == null) return;   //nothing decoded yet: never "null" in a partial result
                 //we return the partial results
                 String outputText;
                 if (joinedStringOutput[0].equals("")) {
