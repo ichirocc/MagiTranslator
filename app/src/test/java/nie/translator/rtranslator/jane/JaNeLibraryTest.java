@@ -199,6 +199,16 @@ public class JaNeLibraryTest {
         for (JaNeTranslator.Candidate c : r.candidates) System.out.println("     " + c);
         eq("तानाका जी ३ बजे आउनुहुन्छ।", r.text, "rerank picks faithful candidate");
         eq("ありがとう。", JaNeTranslator.collapseJa("ありがとう。ありがとう。"), "collapse ja loop");
+        {
+            // a sentence of the sentence-by-sentence candidate that comes back empty gives the candidate up (it
+            // dropped out of the joined text before: a translation with a sentence missing)
+            Backend gap = (text, s2, t2) -> text.startsWith("明日") ? "" : ("ja".equals(s2) ? "म आज जान्छु। म भोलि आउँदिनँ।" : "今日行きます。明日は来ません。");
+            JaNeTranslator tg = new JaNeTranslator(gap, Glossary.withDefaults());
+            JaNeTranslator.Result rg = tg.translate("今日行きます。明日は来ません。", "ja", "ne");
+            boolean noGap = true;
+            for (JaNeTranslator.Candidate c : rg.candidates) if (c.label.startsWith("sentences")) noGap = false;
+            yes(noGap, "a sentence translated to nothing: no sentence-by-sentence candidate with it missing");
+        }
         // one translator, many threads at once: each request keeps its own memo of model calls (a shared one was
         // cleared by every new request and read/written by several threads at once)
         {

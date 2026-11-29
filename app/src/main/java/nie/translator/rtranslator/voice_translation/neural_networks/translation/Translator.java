@@ -1111,8 +1111,11 @@ public class Translator extends NeuralNetworkApi {
                             isDictionaryResult = true;
                         }
                     }
-                    // join the split result with the previous results
-                    if (joinedStringOutput[0].equals("")) {
+                    // join the split result with the previous results (a split with no result adds nothing: concatenating
+                    // a null wrote the word "null" into the translation)
+                    if (finalSplitResult == null || finalSplitResult.isEmpty()) {
+                        continue;
+                    } else if (joinedStringOutput[0].equals("")) {
                         joinedStringOutput[0] = joinedStringOutput[0] + finalSplitResult;
                     } else {
                         joinedStringOutput[0] = joinedStringOutput[0] + " " + finalSplitResult;
@@ -1152,6 +1155,7 @@ public class Translator extends NeuralNetworkApi {
             }
             }   //end of the path without PLaMo
             android.util.Log.i("performance", "TRANSLATION DONE IN: " + (System.currentTimeMillis() - initTime) + "ms");
+            if (finalResult == null) finalResult = "";   //no engine produced text (Bergamot's native call can return null): an empty result, never null
             if (saveResults) {
                 lastOutputText = new GuiMessage(new Message(global, finalResult), inputLanguage, outputLanguage, currentResultID, false, true);
             }
@@ -1259,6 +1263,7 @@ public class Translator extends NeuralNetworkApi {
             @Override
             public void onTranslatedText(String textToTranslate, String translatedText, String[] synonyms, long resultID, boolean isFinal, ResultType resultType, CustomLocale inputLanguage, CustomLocale outputLanguage) {
                 if (Boolean.TRUE.equals(SILENT.get())) return;   //internal candidate / back-translation of the ja<->ne library
+                if (translatedText == null) return;   //nothing decoded yet: never "null" in a partial result
                 //we return the partial results
                 String outputText;
                 if (joinedStringOutput[0].equals("")) {

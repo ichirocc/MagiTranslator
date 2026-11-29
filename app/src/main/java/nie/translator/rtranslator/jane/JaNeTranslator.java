@@ -52,7 +52,7 @@ public final class JaNeTranslator {
         }
     }
 
-    private final Backend backend;
+    private final MemoBackend backend;   // always the memo around the given backend
     private final Glossary glossary;
     // whole-sentence phrases from the user's own dictionary (UserDictionary); empty unless imported
     private volatile PhraseBook phrases = new PhraseBook();
@@ -87,11 +87,15 @@ public final class JaNeTranslator {
     public void setNBest(int n) { nBest = Math.max(1, n); }
 
     public Result translate(String text, String src, String tgt) throws Exception {
-        ((MemoBackend) backend).clear();   // request-local: identical calls within one translation are made once
-        if ("ja".equals(src) && "ne".equals(tgt)) return jaToNe(text);
-        if ("ne".equals(src) && "ja".equals(tgt)) return neToJa(text);
-        String out = backend.translate(text, src, tgt);
-        return new Result(out, Collections.emptyList());
+        backend.clear();   // request-local: identical calls within one translation are made once
+        try {
+            if ("ja".equals(src) && "ne".equals(tgt)) return jaToNe(text);
+            if ("ne".equals(src) && "ja".equals(tgt)) return neToJa(text);
+            String out = backend.translate(text, src, tgt);
+            return new Result(out, Collections.emptyList());
+        } finally {
+            backend.clear();   // and emptied after it: a pooled thread does not keep the decoded outputs until its next request
+        }
     }
 
     // ---------------- ja -> ne ----------------
@@ -197,6 +201,11 @@ public final class JaNeTranslator {
                 if (!preferred.contains(out)) preferred.add(out);
             }
         }
+        // the epenthetic-u penalty assumes a bare-name candidate to prefer: without one (cut by maxCandidates, or
+        // its output empty) it would mark the only spellings there are as a hard problem, and the result for review
+        boolean hasBare = false;
+        for (Candidate c : cands) if (c.label.startsWith("terms+name:bare")) { hasBare = true; break; }
+        if (!hasBare) extraVowel.clear();
         Result res = rerank(cands, whole, required, preferred, "ne", "ja", extraVowel);
         if (diversify && TranslationValidator.hardCount(res.issues) > 0) {
             // every candidate is hard: one bounded extra round (wider beam, clause split, paraphrase)
@@ -485,7 +494,10 @@ public final class JaNeTranslator {
         StringBuilder sb = new StringBuilder();
         for (String s : segments) {
             String o = backend.translate(s, src, tgt);
-            if (o == null) continue;
+            // a sentence that came back empty dropped out of the joined text unnoticed (a translation with a
+            // sentence missing); the whole sentence-by-sentence candidate is given up instead ("" is skipped by
+            // the caller), and the other candidates remain
+            if (o == null || o.trim().isEmpty()) return "";
             if (sb.length() > 0) sb.append(' ');
             sb.append(o.trim());
         }
