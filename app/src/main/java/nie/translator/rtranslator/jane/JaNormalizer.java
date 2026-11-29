@@ -10,6 +10,9 @@ public final class JaNormalizer {
     private static final Pattern FILLERS = Pattern.compile(
             "(?:^|(?<=[、。！？\\s]))(?:えーっと|ええっと|えっと|えーと|ええと|えー|あのー|あのう|あの|そのー|まあ|うーん|んー)[、,\\s]+");
     private static final Pattern LONG_MARKS = Pattern.compile("[ー〜~]{2,}");
+    // a wave dash after kana is a drawn-out sound (あ〜, え〜, そうですね〜), written ー; the model copied it as
+    // "~" into the Nepali (आ~, उ~न्न) and did not see えー as the filler it is
+    private static final Pattern WAVE_AFTER_KANA = Pattern.compile("(?<=[ぁ-んァ-ヶー])[〜~]");
     private static final Pattern SPACES = Pattern.compile("[\\s\\u3000]+");
     private static final Pattern ONLY_PUNCT = Pattern.compile("[、。！？,.\\s]");
 
@@ -21,6 +24,7 @@ public final class JaNormalizer {
         // NFKC turns "。" into itself but "！？" into ASCII; restore them first so that the filler rule
         // (which looks behind for 、。！？) and the segmenter both see the Japanese marks
         t = t.replace("!", "！").replace("?", "？");
+        t = WAVE_AFTER_KANA.matcher(t).replaceAll("ー");
         t = FILLERS.matcher(t).replaceAll("");
         t = LONG_MARKS.matcher(t).replaceAll("ー");
         t = SPACES.matcher(t).replaceAll(" ").trim();
