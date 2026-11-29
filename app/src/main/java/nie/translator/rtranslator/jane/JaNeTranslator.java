@@ -615,14 +615,17 @@ public final class JaNeTranslator {
     }
 
     /** Request-local memo of model calls: the diversification round re-ranks the earlier candidates, and their
-     *  back-translations must not be decoded twice. Cleared at the start of every {@link #translate}. */
-    private static final class MemoBackend implements Backend {
+     *  back-translations must not be decoded twice. Cleared at the start of every {@link #translate}. One map per
+     *  thread: requests running at the same time on one translator neither share entries nor clear each other's
+     *  (a request runs on one thread from start to end). */
+    static final class MemoBackend implements Backend {
         private final Backend inner;
-        private final Map<String, Object> memo = new java.util.HashMap<>();
+        private final ThreadLocal<Map<String, Object>> memos = ThreadLocal.withInitial(java.util.HashMap::new);
         MemoBackend(Backend inner) { this.inner = inner; }
-        void clear() { memo.clear(); }
+        void clear() { memos.get().clear(); }
         public String translate(String text, String s, String t) throws Exception {
             String k = "1\u0000" + s + "\u0000" + t + "\u0000" + text;
+            Map<String, Object> memo = memos.get();
             Object v = memo.get(k);
             if (v == null) { v = inner.translate(text, s, t); if (v != null) memo.put(k, v); }
             return (String) v;
@@ -630,6 +633,7 @@ public final class JaNeTranslator {
         @SuppressWarnings("unchecked")
         public List<String> translateNBest(String text, String s, String t, int n) throws Exception {
             String k = "n" + n + "\u0000" + s + "\u0000" + t + "\u0000" + text;
+            Map<String, Object> memo = memos.get();
             Object v = memo.get(k);
             if (v == null) { v = inner.translateNBest(text, s, t, n); if (v != null) memo.put(k, v); }
             return (List<String>) v;
@@ -637,6 +641,7 @@ public final class JaNeTranslator {
         @SuppressWarnings("unchecked")
         public List<String> translateNBestWide(String text, String s, String t, int n, int beam) throws Exception {
             String k = "w" + n + "/" + beam + "\u0000" + s + "\u0000" + t + "\u0000" + text;
+            Map<String, Object> memo = memos.get();
             Object v = memo.get(k);
             if (v == null) { v = inner.translateNBestWide(text, s, t, n, beam); if (v != null) memo.put(k, v); }
             return (List<String>) v;
