@@ -78,7 +78,17 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         byte[] out = nativeComplete(handle, slot, prompt.getBytes(StandardCharsets.UTF_8), maxTokens, s, bridge);
         if (out == null && cancel != null && cancel.getAsBoolean()) throw new IOException("PLaMo generation cancelled");
         if (out == null) throw new IOException("PLaMo generation failed (prompt too long or decode error)");
-        return new String(out, StandardCharsets.UTF_8);
+        return new String(out, 0, wholeUtf8(out), StandardCharsets.UTF_8);
+    }
+
+    /** Length without a last UTF-8 character cut by the token limit (it would show as U+FFFD), as the drafts. */
+    static int wholeUtf8(byte[] b) {
+        int n = b.length, i = n;
+        while (i > 0 && (b[i - 1] & 0xC0) == 0x80) i--;   // back to the lead byte of the last character
+        if (i == 0) return n;
+        int lead = b[i - 1] & 0xFF;
+        int need = lead < 0x80 ? 1 : (lead >> 5) == 0x6 ? 2 : (lead >> 4) == 0xE ? 3 : (lead >> 3) == 0x1E ? 4 : 1;
+        return n - (i - 1) < need ? i - 1 : n;
     }
 
     /**
