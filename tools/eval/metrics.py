@@ -639,6 +639,8 @@ def validate(src, hyp, direction, required_targets=None):
         issues.append(("NEGATION_LOST", True, None))
     if t["negated"] and not s["negated"]:
         issues.append(("NEGATION_ADDED", False, None))
+    if s["question"] and not t["question"]:  # a yes/no question rendered as a statement (soft)
+        issues.append(("QUESTION_LOST", False, None))
     if DEVANAGARI.search(hyp):
         issues.append(("UNTRANSLATED_SOURCE_SCRIPT", True, None))
     if t["repeat"]:

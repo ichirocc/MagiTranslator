@@ -148,6 +148,9 @@ public final class TranslationValidator {
         checkNumbers(src.numbers, tgt.numbersNormalized, issues);   // 三人 in the output = 3 in the source
         if (src.negated && !tgt.negated && !JA_NEG_MEANING.matcher(jaForNegCover(src.originalText, tgt.originalText)).find()) issues.add(new Issue(Kind.NEGATION_LOST, true, null));
         if (!src.negated && tgt.negated) issues.add(new Issue(Kind.NEGATION_ADDED, false, null));
+        // a yes/no question rendered as a statement (soft: के also starts an embedded clause; a lost question
+        // word is the hard QUESTION_WORD_LOST below)
+        if (src.question && !tgt.question) issues.add(new Issue(Kind.QUESTION_LOST, false, null));
         if (NE_SCRIPT.matcher(tgt.originalText).find()) issues.add(new Issue(Kind.UNTRANSLATED_SOURCE_SCRIPT, true, null));
         if (tgt.degenerateRepeat) issues.add(new Issue(Kind.REPETITION, true, null));
         checkNeToJaMeaning(src, tgt, issues);

@@ -200,6 +200,19 @@ public class JaNeLibraryTest {
         eq("तानाका जी ३ बजे आउनुहुन्छ।", r.text, "rerank picks faithful candidate");
         eq("ありがとう。", JaNeTranslator.collapseJa("ありがとう。ありがとう。"), "collapse ja loop");
         {
+            // soft meaning flags: a small, capped tie-break; hard issues still decide first
+            java.util.List<TranslationValidator.Issue> neg = TranslationValidator.validateNeToJa("म घर जान्छु।", "家に帰りません。");
+            eq("0.96", String.format(java.util.Locale.ROOT, "%.2f", JaNeTranslator.scoreWithSoftIssuePenalty(1.0, neg, "ja")), "ne->ja: negation added costs 0.04");
+            java.util.List<TranslationValidator.Issue> two = TranslationValidator.validateNeToJa("तपाईं घर जानुहुन्छ?", "家に帰りません。");
+            eq("0.95", String.format(java.util.Locale.ROOT, "%.2f", JaNeTranslator.scoreWithSoftIssuePenalty(1.0, two, "ja")), "ne->ja: negation added + question lost: capped at 0.05");
+            java.util.List<TranslationValidator.Issue> q = TranslationValidator.validateNeToJa("तपाईं भोलि आउनुहुन्छ?", "あなたは明日来ます。");
+            yes(q.toString().contains("soft QUESTION_LOST"), "ne->ja: a yes/no question rendered as a statement is flagged (soft)");
+            java.util.List<TranslationValidator.Issue> order = new java.util.ArrayList<>();
+            order.add(new TranslationValidator.Issue(TranslationValidator.Kind.NUMBER_ORDER_CHANGED, false, null));
+            eq(String.valueOf(1.0), String.valueOf(JaNeTranslator.scoreWithSoftIssuePenalty(1.0, order, "ja")), "ne->ja: number order is not penalised (dates reorder)");
+            eq("0.98", String.format(java.util.Locale.ROOT, "%.2f", JaNeTranslator.scoreWithSoftIssuePenalty(1.0, order, "ne")), "ja->ne: number order costs 0.02");
+        }
+        {
             // a sentence of the sentence-by-sentence candidate that comes back empty gives the candidate up (it
             // dropped out of the joined text before: a translation with a sentence missing)
             Backend gap = (text, s2, t2) -> text.startsWith("明日") ? "" : ("ja".equals(s2) ? "म आज जान्छु। म भोलि आउँदिनँ।" : "今日行きます。明日は来ません。");

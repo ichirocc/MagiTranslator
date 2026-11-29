@@ -382,7 +382,9 @@ public final class JaNeTranslator {
                     for (Candidate o : unique) if (o != c) agree += QualityScorer.chrF(c.output, o.output);
                     s0 = agree / Math.max(1, unique.size() - 1) + preferredShare(c.output, preferred);
                 }
-                Candidate sc = new Candidate(c.label, c.input, c.output, null, s0, withExtraVowel(validate(source, c.output, req, outLang), c.output, extraVowel));
+                List<TranslationValidator.Issue> issues = withExtraVowel(validate(source, c.output, req, outLang), c.output, extraVowel);
+                s0 = scoreWithSoftIssuePenalty(s0, issues, outLang);
+                Candidate sc = new Candidate(c.label, c.input, c.output, null, s0, issues);
                 scored.add(sc);
                 if (best == null || better(sc, best)) best = sc;
                 continue;
@@ -400,7 +402,9 @@ public final class JaNeTranslator {
                 for (Candidate o : unique) if (o != c) agree += QualityScorer.chrF(c.output, o.output);
                 s += MBR_WEIGHT * agree / (unique.size() - 1);
             }
-            Candidate sc = new Candidate(c.label, c.input, c.output, back, s, withExtraVowel(validate(source, c.output, req, outLang), c.output, extraVowel));
+            List<TranslationValidator.Issue> issues = withExtraVowel(validate(source, c.output, req, outLang), c.output, extraVowel);
+            s = scoreWithSoftIssuePenalty(s, issues, outLang);
+            Candidate sc = new Candidate(c.label, c.input, c.output, back, s, issues);
             scored.add(sc);
             if (best == null || better(sc, best)) best = sc;
         }
@@ -438,6 +442,44 @@ public final class JaNeTranslator {
         int hit = 0;
         for (String p : preferred) if (TranslationValidator.containsTerm(output, p)) hit++;
         return hit / (double) preferred.size();
+    }
+
+    /**
+     * Soft meaning flags break close quality-score ties without overpowering a clear score lead (at most 0.05 in
+     * all): they are not rejections, because their surface detectors can be ambiguous. ne->ja uses only the flags
+     * its validator reliably produces (a number or a negation added, a yes/no question lost); the order of numbers
+     * is not penalised there (dates are legitimately reordered) and its modality is not analysed.
+     */
+    static double scoreWithSoftIssuePenalty(double score, List<TranslationValidator.Issue> issues, String outLang) {
+        if (issues == null || issues.isEmpty()) return score;
+        boolean toNe = "ne".equals(outLang);
+        double penalty = 0;
+        for (TranslationValidator.Issue issue : issues) {
+            if (issue.hard) continue;
+            switch (issue.kind) {
+                case NUMBER_ADDED:
+                case NEGATION_ADDED:
+                case QUESTION_LOST:
+                    penalty += 0.04;
+                    break;
+                case PERMISSION_LOST:
+                case COUNTER_MISMATCH:
+                    if (toNe) penalty += 0.04;
+                    break;
+                case CONJECTURE_LOST:
+                case MEDICINE_VERB:
+                case WATCH_OVER_LOST:
+                case WORD_SENSE:
+                    if (toNe) penalty += 0.03;
+                    break;
+                case NUMBER_ORDER_CHANGED:
+                    if (toNe) penalty += 0.02;
+                    break;
+                default:
+                    break;
+            }
+        }
+        return score - Math.min(0.05, penalty);
     }
 
     static boolean better(Candidate a, Candidate b) {
