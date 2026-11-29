@@ -103,7 +103,7 @@ while step < total:
             el = time.time() - t0
             done_steps = step - start
             print(f'step {step}/{total} loss {sum(run[-20:]) / len(run[-20:]):.3f} lr {sched.get_last_lr()[0]:.2e} {el / done_steps:.1f}s/step eta {el / done_steps * (total - step) / 60:.0f} min rss {rss_gb():.1f} GB', flush=True)
-        if step % 100 == 0 or step == total:
+        if step % int(os.environ.get('SAVE_EVERY', '100')) == 0 or step == total:   # SAVE_EVERY=25 where the run can be stopped
             model.save_pretrained(os.path.join(out, f'step{step}'))
         if step >= total:
             break
