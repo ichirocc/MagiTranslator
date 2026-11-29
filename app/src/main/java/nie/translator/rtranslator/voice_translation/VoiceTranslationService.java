@@ -137,8 +137,8 @@ public abstract class VoiceTranslationService extends GeneralService {
                 //a mic restart scheduled at the end of the previous reading must not fire during this one (the mic
                 //would hear the TTS)
                 mainHandler.removeCallbacksAndMessages(MIC_RESTART_TOKEN);
-                //same condition as the restart in onUtteranceFinished: with a Bluetooth headset the mic stays on (it
-                //was stopped here and then never restarted, so the conversation stopped after the first reading)
+                //same condition as the restart in onUtteranceFinished, so a mic stopped here is always started again
+                //(they once differed and the conversation stopped after the first reading)
                 if(first && shouldDeactivateMicDuringTTS()) {
                     if (isMicAutomatic) stopVoiceRecorder();
                     notifyMicDeactivated();   // we notify the client
@@ -164,7 +164,7 @@ public abstract class VoiceTranslationService extends GeneralService {
                                 notifyMicActivated();
                             }
                         }
-                    }, MIC_RESTART_TOKEN, TIME_BEFORE_REACTIVATING_MIC_AFTER_TTS);  //4000
+                    }, MIC_RESTART_TOKEN, TIME_BEFORE_REACTIVATING_MIC_AFTER_TTS);
                 }
             }
 
