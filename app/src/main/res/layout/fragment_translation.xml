@@ -600,7 +600,7 @@
 
                     <com.google.android.material.floatingactionbutton.FloatingActionButton
                         android:id="@+id/buttonConversationSmall"
-                        android:visibility="invisible"
+                        android:contentDescription="@string/title_fragment_group"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginEnd="16dp"
@@ -658,8 +658,7 @@
                         app:layout_constraintTop_toTopOf="parent"
                         app:layout_constraintVertical_bias="0.998" />
 
-                    <!-- the two-phone conversation mode was removed: the button keeps its place (the translate button is aligned
-                         between the two mode buttons and the keyboard animations move both) but is never shown -->
+                    <!-- n to n: several people around one phone, or one person speaking to many -->
                     <com.google.android.material.floatingactionbutton.FloatingActionButton
                         android:id="@+id/buttonMicSecond"
                         android:layout_width="wrap_content"
@@ -669,7 +668,7 @@
                         android:clickable="true"
                         android:focusable="true"
                         android:src="@drawable/conversation_icon"
-                        android:visibility="invisible"
+                        android:contentDescription="@string/title_fragment_group"
                         app:backgroundTint="?attr/colorBackgroundColored"
                         app:elevation="0dp"
                         app:layout_constraintBottom_toTopOf="@+id/textButton2"
@@ -688,9 +687,8 @@
                         android:layout_marginBottom="16dp"
                         android:fontFamily="@font/nunito_sans_light"
                         android:gravity="center"
-                        android:text="@string/title_fragment_conversation"
+                        android:text="@string/title_fragment_group"
                         android:textSize="12sp"
-                        android:visibility="invisible"
                         android:importantForAccessibility="no"
                         app:layout_constraintBottom_toBottomOf="parent"
                         app:layout_constraintEnd_toEndOf="@+id/buttonMicSecond"

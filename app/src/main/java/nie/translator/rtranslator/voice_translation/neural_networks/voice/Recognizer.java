@@ -53,6 +53,8 @@ public class Recognizer extends NeuralNetworkApi {
     private static final int MAX_TOKENS_PER_SECOND = 30;
     private static final int MAX_TOKENS = 445;   //if we generate more than this quantity of tokens for a transcription we have an error
     public static final String UNDEFINED_TEXT = "[(und)]";
+    /** the score reported with the empty result of a recording judged singing */
+    private static final double SINGING_SCORE = -10;
     //added / removed on the main thread, walked on the recognizer thread: a copy-on-write list never changes under the walk
     private final java.util.List<RecognizerListener> callbacks = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final java.util.List<RecognizerMultiListener> multiCallbacks = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -323,7 +325,19 @@ detokenizer = WhisperDetokenizer.load(new java.io.File(detokenizerPath));   //vo
 
     private void recognize() {
         recognizing = true;
-        DataContainer data = dataToRecognize.pollFirst();
+        DataContainer polled = dataToRecognize.pollFirst();
+        //MagiTranslator: a song (someone singing nearby, a radio, a recreation session) is not translated; the re-pass
+        //of audio already judged is not checked again
+        if (polled != null && !polled.reportAsMulti && SingingDetector.isSinging(polled.data, Recorder.SAMPLE_RATE_CANDIDATES[0])) {
+            android.util.Log.i("result", "singing: not transcribed");
+            if (polled.languageCode2 != null && !polled.neDual) {
+                notifyMultiResult(UNDEFINED_TEXT, polled.languageCode, SINGING_SCORE, UNDEFINED_TEXT, polled.languageCode2, SINGING_SCORE);
+            } else {
+                notifyResult(UNDEFINED_TEXT, polled.languageCode, SINGING_SCORE, true);
+            }
+            polled = null;
+        }
+        DataContainer data = polled;
         final boolean useNeModel = data != null && data.neDual && ensureNeModel();
         final OrtSession encSession = useNeModel ? neEncoderSession : encoderSession;
         final OrtSession cInitSession = useNeModel ? neCacheInitSession : cacheInitSession;
@@ -859,6 +873,9 @@ detokenizer = WhisperDetokenizer.load(new java.io.File(detokenizerPath));   //vo
             //if the correctedText contains a "..." we remove it
             correctedText = correctedText.replace("...", "");
         }
+        if (!correctedText.equals(UNDEFINED_TEXT) && isSongTranscript(correctedText)) {
+            correctedText = UNDEFINED_TEXT;   //a song: not translated
+        }
         if (!correctedText.equals(UNDEFINED_TEXT)) {
             correctedText = stripSubtitleHallucinations(correctedText);
             if (correctedText.isEmpty()) correctedText = UNDEFINED_TEXT;   //only a hallucinated phrase: nothing was said
@@ -878,6 +895,18 @@ detokenizer = WhisperDetokenizer.load(new java.io.File(detokenizerPath));   //vo
                     + "|(?:字幕|翻訳)(?:作成|提供|制作)?[:：][^。！!]*"
                     + "|Thanks? (?:you )?for watching"
                     + ")[。！!.]*\\s*)+$");
+
+    // Whisper learnt song subtitles: lyrics marked with music notes, or only a sound tag ([音楽], (歌), [Music])
+    private static final java.util.regex.Pattern SOUND_TAG_ONLY = java.util.regex.Pattern.compile(
+            "^(?:\\s*[\\[(（【〔]\\s*(?:音楽|歌|歌声|歌唱|合唱|BGM|ＢＧＭ|music|singing|song|गीत|सङ्गीत|संगीत)[^\\])）】〕]{0,10}[\\])）】〕][。.]?\\s*)+$",
+            java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /** Whether a recognised text is Whisper's transcript of a song (music notes, or nothing but a sound tag). */
+    static boolean isSongTranscript(String text) {
+        if (text.indexOf('\u266A') >= 0 || text.indexOf('\u266B') >= 0 || text.indexOf('\u266C') >= 0
+                || text.contains("\uD83C\uDFB5") || text.contains("\uD83C\uDFB6")) return true;   // ♪ ♫ ♬ 🎵 🎶
+        return SOUND_TAG_ONLY.matcher(text).matches();
+    }
 
     /** Removes Whisper's subtitle hallucinations from the end of a recognised text (may return ""). */
     static String stripSubtitleHallucinations(String text) {
