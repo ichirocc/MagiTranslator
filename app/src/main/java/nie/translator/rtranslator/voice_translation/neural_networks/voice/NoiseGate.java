@@ -13,6 +13,17 @@ import java.util.Arrays;
  * background within a few seconds, and a single bang does not move it. A block counts as near speech only
  * when its level is at least {@link #NEAR_SPEECH_RATIO} times the background (about 8 dB).
  * <p>
+ * Among many people (a hall, a dining room, an event) the room's sound is itself speech, rising and falling,
+ * and the VAD hears speech nearly all the time. Two things keep it out: the background is also the median of
+ * the blocks that were not near speech (the crowd's usual level, never raised by the speaker's own syllables),
+ * and a recording starts only after {@link #START_BLOCKS} near blocks in a row (about 100 ms): a passing peak
+ * of a voice in the crowd does not start one. The audio before the start is kept by the recorder, so the
+ * beginning of the sentence is not lost.
+ * <p>
+ * The gate learns the room in about a second after the mode starts; before that a crowd can start one
+ * recording (someone talking the moment the mode opens must not be cut off). It is kept while the mode runs:
+ * the mic closing and opening around each translation does not reset it.
+ * <p>
  * Only the decision to start or continue a recording uses it: the audio given to the speech recogniser is not
  * changed. Plain Java (no Android), one instance per recording thread; not thread-safe.
  */
@@ -27,11 +38,14 @@ public final class NoiseGate {
     static final double MIN_BACKGROUND = 60;
     /** a background louder than this is not trusted (the gate then asks no more than this times the ratio) */
     static final double MAX_BACKGROUND = 3000;
+    /** blocks needed before their percentile is trusted (about 1 s) */
+    static final int MIN_BLOCKS_FOR_PERCENTILE = 30;
+    /** near blocks in a row needed to start a recording (about 100 ms) */
+    public static final int START_BLOCKS = 3;
 
-    private final double[] window = new double[WINDOW_BLOCKS];
-    private final double[] sorted = new double[WINDOW_BLOCKS];
-    private int count = 0, next = 0;
+    private final Window all = new Window(), notNear = new Window();
     private double background = MIN_BACKGROUND * 2;
+    private int nearRun = 0;
 
     /**
      * RMS of buffer[begin..end) read circularly (end before begin wraps around; end may equal the length),
@@ -55,17 +69,46 @@ public final class NoiseGate {
     }
 
     /**
-     * Adds a block to the window and updates the background. Call it for every block, except while the app
-     * itself is speaking (its own voice is not the room's sound).
+     * Adds a block and updates the background. Call it for every block, except while the app itself is speaking
+     * (its own voice is not the room's sound).
      */
     public void observe(double blockRms) {
-        window[next] = blockRms;
-        next = (next + 1) % WINDOW_BLOCKS;
-        if (count < WINDOW_BLOCKS) count++;
-        System.arraycopy(window, 0, sorted, 0, count);
-        Arrays.sort(sorted, 0, count);
-        double p = sorted[Math.min(count - 1, (count * PERCENTILE) / 100)];
-        background = Math.max(MIN_BACKGROUND, Math.min(MAX_BACKGROUND, p));
+        boolean near = isNear(blockRms);
+        all.add(blockRms);
+        if (!near) notNear.add(blockRms);
+        // the percentile of every block only once there is about a second of them: from the first few blocks
+        // alone (someone talking as the mic opens) it would be the speech's own level
+        double p = all.count >= MIN_BLOCKS_FOR_PERCENTILE ? all.percentile(PERCENTILE) : 0;
+        if (notNear.count > 0) p = Math.max(p, notNear.percentile(50));
+        if (p > 0) background = Math.max(MIN_BACKGROUND, Math.min(MAX_BACKGROUND, p));
+    }
+
+    /**
+     * Whether a recording may start now: {@code nearSpeech} is this block's verdict (the VAD hears speech and the
+     * block is near); true once there were {@link #START_BLOCKS} such blocks in a row. Call it once per block.
+     */
+    public boolean startConfirmed(boolean nearSpeech) {
+        nearRun = nearSpeech ? nearRun + 1 : 0;
+        return nearRun >= START_BLOCKS;
+    }
+
+    /** the last {@link #WINDOW_BLOCKS} levels added */
+    private static final class Window {
+        private final double[] values = new double[WINDOW_BLOCKS];
+        private final double[] sorted = new double[WINDOW_BLOCKS];
+        private int count = 0, next = 0;
+
+        void add(double v) {
+            values[next] = v;
+            next = (next + 1) % WINDOW_BLOCKS;
+            if (count < WINDOW_BLOCKS) count++;
+        }
+
+        double percentile(int pct) {
+            System.arraycopy(values, 0, sorted, 0, count);
+            Arrays.sort(sorted, 0, count);
+            return sorted[Math.min(count - 1, (count * pct) / 100)];
+        }
     }
 
     public double background() {

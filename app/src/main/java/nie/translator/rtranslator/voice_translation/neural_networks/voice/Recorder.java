@@ -721,7 +721,11 @@ public class Recorder {
             double level = NoiseGate.rms(buffer, begin, end);
             boolean near = noiseGate.isNear(level);
             if (!isSystemSpeaking) noiseGate.observe(level);   // the app's own voice is not the room's sound
-            return numberOfThreshold <= 0 && isVoice && near;
+            boolean nearSpeech = numberOfThreshold <= 0 && isVoice && near;
+            boolean confirmed = noiseGate.startConfirmed(nearSpeech);
+            // to start a recording, about 100 ms of near speech in a row (a passing peak of a voice in a crowd is not
+            // enough; the audio before the start is kept in the buffer); once recording, one near block continues it
+            return mLastVoiceHeardMillis == Long.MAX_VALUE ? confirmed : nearSpeech;
         }else{
             return true;  //in this way if we are in manual mode the recording will run until we call end()
         }
