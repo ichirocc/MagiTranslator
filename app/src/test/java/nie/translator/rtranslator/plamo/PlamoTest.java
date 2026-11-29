@@ -108,6 +108,26 @@ public class PlamoTest {
         check(p2.contains("<|plamo:index|>ह्वीलचियर<|plamo:item|>車椅子"), "reverse glossary in ne->ja");
         check(tr.historySize() == 3, "three turns remembered");
 
+        // the question just asked: a phrase-book hit uses it up (ja->ne) and sets it (ne->ja), like the model path
+        {
+            PhraseBook qb = new PhraseBook();
+            qb.add("ありがとうございます。", "धन्यवाद।", false);
+            qb.add("手伝いましょうか？", "म सहयोग गरूँ?", false);
+            Fake fq = new Fake("手伝いましょうか？", "ठिक छ।", "ठिक छ।", "ठिक छ।");
+            PlamoTranslator tq = new PlamoTranslator(fq, Glossary.withDefaults());
+            tq.setPhraseBook(qb);
+            tq.translate("सहयोग गरौँ?", "ne", "ja");                 // the model: a question (an offer)
+            tq.translate("ありがとうございます", "ja", "ne");          // a phrase-book hit answers it
+            tq.translate("大丈夫です", "ja", "ne");                    // no longer an answer to the offer
+            String last = fq.prompts.get(fq.prompts.size() - 1);
+            check(!last.contains("必要ありません"), "a phrase-book hit uses up the question: a later 大丈夫です is not read against it");
+            tq.clearConversation();
+            tq.translate("म सहयोग गरूँ?", "ne", "ja");               // a phrase-book hit that is a question
+            tq.translate("大丈夫です", "ja", "ne");
+            last = fq.prompts.get(fq.prompts.size() - 1);
+            check(last.contains("大丈夫です、必要ありません。"), "a question from the phrase book is the question a short answer is read against");
+        }
+
         // a translation with a hard problem is retried without history and is not remembered
         Fake bad = new Fake("हो।", "म ३ बजे आउँछु।", "म ३ बजे आउँछु।");   // 2時 -> 3, with and without history
         PlamoTranslator tb = new PlamoTranslator(bad, Glossary.withDefaults());
