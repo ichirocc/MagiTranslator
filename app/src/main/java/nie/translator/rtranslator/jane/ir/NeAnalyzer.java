@@ -24,7 +24,7 @@ public final class NeAnalyzer {
 
     // --- negation: suffix forms and the negative prefix न- on verbs
     private static final Pattern NEG_WORD = Pattern.compile(
-            "(छैन|छैनन्|छैनौं|होइन|होइनन्|हुँदैन|हुन्न|दैन|दैनन्|दैनौं|दैनौ|दिनँ|दिनौं|हुन्नँ|न्नँ)$");   // जाँदिनँ, गर्दैन, सक्दैनन्
+            "(छैन|छैनन्|छैनौं|होइन|होइनन्|हुँदैन|हुन्न|दैन|दैनन्|दैनौं|दैनौ|दिनँ|दिनौं|हुन्नँ|न्नँ)[ँं]?(?:थ्यो|थे|थिन्|थ्यौं)?$");   // जाँदिनँ, गर्दैन, सक्दैनन्
     // colloquial negative future: a vowel sign + न्न (खान्न, जान्न, हुन्न). A consonant before न्न is a
     // noun/adjective (प्रसन्न, सम्पन्न); भिन्न-type words are listed explicitly.
     private static final Pattern NEG_NN = Pattern.compile("[\\u093E-\\u094C\\u0901\\u0902]न्नँ?$");
@@ -35,14 +35,14 @@ public final class NeAnalyzer {
     private static final Pattern ALTERNATIVE = Pattern.compile("(\\S+)\\s+कि\\s+\\S+");
     // negative past: गएन / आएन / गरेन / गरेनन् (3rd person), गइनँ / गरिनँ / गइनौं (1st/2nd person).
     // The bare ि+न ending is "day"-like (दिन, बिन) so it only counts with ँ / न् / ौं; loanwords in े+न are listed.
-    private static final Pattern NEG_PAST = Pattern.compile("(?:[एइ]न|ेन|िनँ|िनन्|िनौं|िनौ)(?:ँ|न्|ौं|ौँ|ौ)?$");
+    private static final Pattern NEG_PAST = Pattern.compile("(?:[एइ]न|ेन|िनँ|िनन्|िनौं|िनौ)(?:ँ|न्|ौं|ौँ|ौ)?(?:छ)?$");
     private static final List<String> NEG_PAST_NOT = Arrays.asList("येन", "ट्रेन", "प्लेन", "ब्रेन", "स्पेन", "चेन", "लेन", "सेन", "मेन", "जेन", "डेन", "केन", "पेन", "टेन", "हेन", "क्रेन", "भेन", "सुमिमासेन", "ब्योउइन");
     // न- before a consonant (नगर्नुहोस्, नजानु) or an independent vowel (नआउनु, नआएको)
     private static final Pattern NEG_PREFIX = Pattern.compile("^न(?:[क-ह]|[अआइईउऊएऐओऔ])");
     // nouns / adjectives / names that start with न + consonant. Matched as prefixes, so they must not
     // swallow verb negations: "नगर" (city) is listed only with its case endings, because
     // नगर्नुहोस् / नगरेको (do not / not done) are real negations.
-    private static final String[] NOT_NEGATION = {"नमस्ते", "नमस्कार", "नयाँ", "नजिक", "नदी", "नक्सा", "नक्शा", "नम्बर", "नरम", "नर्स", "नल", "नसा", "नक्कली", "नतिजा", "नर्सरी",
+    private static final String[] NOT_NEGATION = {"नमस्ते", "नमस्कार", "नयाँ", "नजिक", "नदी", "नक्सा", "नक्शा", "नम्बर", "नरम", "नर्स", "नलको", "नलमा", "नलबाट", "नलका", "नलले", "नसा", "नक्कली", "नतिजा", "नर्सरी",
             "नगरपालिका", "नगरमा", "नगरको", "नगरका", "नगरले", "नगरबाट", "नगरवासी", "नगद", "नमुना", "नम्र", "नजर", "नरक", "नमन", "नशा", "नकल", "नरिवल", "नवीन", "नवम्बर",
             "नब्बे", "नहर", "नवजात", "नक्सली", "नमक", "नवौं", "नरेन्द्र", "नरेश", "नवराज", "नकारात्मक", "नक्षत्र", "नक्कल", "नवशिशु", "नङ"};
     private static final Pattern WORD = Pattern.compile("[\\u0900-\\u0963\\u0966-\\u097F]+");   // excludes the danda । ॥

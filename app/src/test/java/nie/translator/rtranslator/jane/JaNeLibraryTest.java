@@ -207,6 +207,12 @@ public class JaNeLibraryTest {
         JaNeTranslator.Candidate bad = new JaNeTranslator.Candidate("b", "", "म भोलि जान्छु।", null, 0.9,
                 TranslationValidator.validateJaToNe("明日は行きません。", "म भोलि जान्छु।", java.util.Collections.emptyList()));
         yes(JaNeTranslator.better(good, bad), "hard issues beat score");
+        yes(!TranslationValidator.validateJaToNe("まず、右を見て。", "पहिला दायाँतिर हेर्नुहोस्।", java.util.Collections.emptyList()).toString().contains("NEGATION"), "mazu is not negation");
+        yes(!TranslationValidator.validateJaToNe("工具が破損していないかどうか、確認します。", "औजार बिग्रेको छ कि छैन जाँच गर्छु।", java.util.Collections.emptyList()).toString().contains("NEGATION_LOST"), "whether is not negation");
+        yes(!TranslationValidator.validateJaToNe("夜、ぐっすり眠れないんですよ。", "राती राम्रोसँग सुत्न सकेको छैनँ।", java.util.Collections.emptyList()).toString().contains("NEGATION_LOST"), "chhainan with candrabindu");
+        yes(!TranslationValidator.validateJaToNe("お弁当持ってきてないので。", "टिफिन नल्याएकोले।", java.util.Collections.emptyList()).toString().contains("NEGATION_LOST"), "na-l prefix is negation");
+        yes(!TranslationValidator.validateNeToJa("जबरजस्ती नगरी आराम गरौं।", "無理せず休みましょう。").toString().contains("NEGATION_LOST"), "sezu covers negation");
+        yes(TranslationValidator.validateJaToNe("薬を飲まないでください。", "औषधि खानुहोस्।", java.util.Collections.emptyList()).toString().contains("NEGATION_LOST"), "real negation loss still caught");
         yes(TranslationValidator.validateJaToNe("黄色い箱ですね。", "पहिलो पहिलो पहिलो पहिलो", java.util.Collections.emptyList()).toString().contains("REPETITION"), "ne loop");
         yes(!TranslationValidator.validateJaToNe("えへへ。", "हे हे हे।", java.util.Collections.emptyList()).toString().contains("REPETITION"), "laughter is not a loop");
         yes(JaIdioms.rewrite("今、手が離せないので少し待ってください。").equals("今、私は他の仕事をしているので少し待ってください。"), "idiom: busy");
