@@ -652,6 +652,12 @@ public class Translator extends NeuralNetworkApi {
             FileTools.copyAssetToInternalMemory(global, "sentencepiece_bpe.model");
         }
 
+        //the tokenizer of the previous model is freed: its native SentencePiece processor was never released, so every
+        //model load or switch left one more vocabulary on the native heap. This runs where the old model's sessions
+        //were just closed (onnxTranslationModelCleanup), so no translation is using it.
+        Tokenizer previousTokenizer = tokenizer;
+        tokenizer = null;
+        if (previousTokenizer != null) previousTokenizer.close();
         if(mode == MADLAD || mode == MADLAD_CACHE) {
             tokenizer = new Tokenizer(vocabPath, Tokenizer.MADLAD);
         }else if(mode == NLLB || mode == NLLB_CACHE) {

@@ -16,7 +16,7 @@
 
 package nie.translator.rtranslator.voice_translation.neural_networks.translation;
 
-public class SentencePieceProcessorJava {
+public class SentencePieceProcessorJava implements AutoCloseable {
     //specialTokens is an array containing the symbols that sentencepiece does not translate correctly (their index is equal to their ID)
     private final String[] specialTokens = {"<s>", "<pad>", "</s>", "<unk>"};
 
@@ -25,17 +25,35 @@ public class SentencePieceProcessorJava {
         System.loadLibrary("sentencepiece-interface");
     }
 
-    private final long spProcessorPointer;
+    private long spProcessorPointer;   //0 once closed
 
     public SentencePieceProcessorJava(){
         spProcessorPointer=SentencePieceProcessorNative();
     }
 
+    /**
+     * Frees the native processor (and the vocabulary it holds). Idempotent. Call it when the tokenizer is replaced:
+     * nothing freed it before, so every model load or switch left the previous one on the native heap.
+     */
+    @Override
+    public synchronized void close() {
+        if (spProcessorPointer != 0) {
+            destroyNative(spProcessorPointer);
+            spProcessorPointer = 0;
+        }
+    }
+
+    private long pointer() {
+        long p = spProcessorPointer;
+        if (p == 0) throw new IllegalStateException("SentencePiece processor closed");
+        return p;
+    }
+
     public void Load(String vocab_file){
-        LoadNative(spProcessorPointer,vocab_file);
+        LoadNative(pointer(),vocab_file);
     }
     public int[] encode(String text){
-        return encodeNative(spProcessorPointer,text);
+        return encodeNative(pointer(),text);
     }
     public int PieceToID(String token){
         for (int i=0; i < specialTokens.length; i++){
@@ -43,11 +61,11 @@ public class SentencePieceProcessorJava {
                 return i;
             }
         }
-        return PieceToIDNative(spProcessorPointer,token)+1;
+        return PieceToIDNative(pointer(),token)+1;
     }
 
     public String IDToPiece(int id){
-        return IDToPieceNative(spProcessorPointer,id);
+        return IDToPieceNative(pointer(),id);
     }
 
     //this method not work (we convert one token at a time using IdToPiece to do the decode)
@@ -65,4 +83,5 @@ public class SentencePieceProcessorJava {
     private native int PieceToIDNative(long processor, String token);
     public native String IDToPieceNative(long processor, int id);
     private native String decodeNative(long processor, int[] ids);
+    private native void destroyNative(long processor);
 }

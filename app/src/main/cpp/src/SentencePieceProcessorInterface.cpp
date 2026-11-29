@@ -32,6 +32,11 @@ Java_nie_translator_rtranslator_voice_1translation_neural_1networks_translation_
 }
 
 extern "C" void
+Java_nie_translator_rtranslator_voice_1translation_neural_1networks_translation_SentencePieceProcessorJava_destroyNative(JNIEnv* env,jobject,jlong processor){
+    delete (SentencePieceProcessor *)processor;
+}
+
+extern "C" void
 Java_nie_translator_rtranslator_voice_1translation_neural_1networks_translation_SentencePieceProcessorJava_LoadNative(JNIEnv* env,jobject,jlong processor, jstring vocab_file){
     SentencePieceProcessor *proc = (SentencePieceProcessor *)processor;
     std::string vocab_file_string = jstringToString(env,vocab_file);
