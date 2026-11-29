@@ -102,6 +102,8 @@ public class Recorder {
     private long mVoiceStartedMillis;
 
     private final boolean useBluetoothHeadset;
+    /** near speech vs the sound of the room (audio thread only, through isHearingVoice) */
+    private final NoiseGate noiseGate = new NoiseGate();
     private AudioDeviceInfo connectedBleHeadset = null;
     private AudioDeviceCallback audioDeviceCallback;
     AudioManager audioManager;
@@ -715,11 +717,11 @@ public class Recorder {
                     break;
                 }
             }
-            if (numberOfThreshold <= 0 && isVoice) {
-                return true;
-            } else {
-                return false;
-            }
+            // the room's sound: a voice or a sound farther away than the two speakers is quieter than them
+            double level = NoiseGate.rms(buffer, begin, end);
+            boolean near = noiseGate.isNear(level);
+            if (!isSystemSpeaking) noiseGate.observe(level);   // the app's own voice is not the room's sound
+            return numberOfThreshold <= 0 && isVoice && near;
         }else{
             return true;  //in this way if we are in manual mode the recording will run until we call end()
         }
