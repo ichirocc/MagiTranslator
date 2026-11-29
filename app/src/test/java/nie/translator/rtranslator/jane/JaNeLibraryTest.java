@@ -258,6 +258,10 @@ public class JaNeLibraryTest {
         JaNeTranslator.Candidate bad = new JaNeTranslator.Candidate("b", "", "म भोलि जान्छु।", null, 0.9,
                 TranslationValidator.validateJaToNe("明日は行きません。", "म भोलि जान्छु।", java.util.Collections.emptyList()));
         yes(JaNeTranslator.better(good, bad), "hard issues beat score");
+        yes(PlamoTranslator.droppedSentence("ご協力ありがとうございました。無事に体を拭くことができました。", "सहयोग गर्नुभएकोमा धन्यवाद छ।"), "dropped sentence seen");
+        yes(!PlamoTranslator.droppedSentence("ありがとう。できました。", "धन्यवाद। सकियो।"), "both sentences kept");
+        yes(JaNeTranslator.finishNe("विशेष नर्सिङ होम (特養) को बारेमा सिकें", "特養について学びました。").equals("विशेष नर्सिङ होम को बारेमा सिकें।"), "copied Japanese in brackets removed");
+        yes(!TranslationValidator.validateJaToNe("お薬の飲み忘れがないかダブルチェックを行いました。", "औषधि खान बिर्सनुभएको छ कि जाँच गरेँ।", java.util.Collections.emptyList()).toString().contains("NEGATION_LOST"), "nai ka double check is whether");
         yes(!TranslationValidator.validateJaToNe("え、そうなんですか。", "ए, हो र?", java.util.Collections.emptyList()).toString().contains("WH_LOST"), "nan desu is not why");
         yes(!TranslationValidator.validateJaToNe("どのくらいかかりますか。", "कतिजति समय लाग्छ?", java.util.Collections.emptyList()).toString().contains("WH_LOST"), "dono kurai as kati");
         yes(TranslationValidator.validateJaToNe("なぜ遅れたんですか。", "ढिलो भयो।", java.util.Collections.emptyList()).toString().contains("WH_LOST"), "why still required");

@@ -544,9 +544,13 @@ public final class JaNeTranslator {
     // 彼は / 彼女の ... not 彼ら / 彼女たち (plural) nor a word such as 彼岸 (no particle follows)
     private static final java.util.regex.Pattern JA_GUESSED_PRONOUN = java.util.regex.Pattern.compile("彼女?(?![らた等])[はがのを]");
 
+    // a bracketed part in Japanese script inside the Nepali output: the model copied the source's abbreviation
+    private static final java.util.regex.Pattern JA_IN_BRACKETS = java.util.regex.Pattern.compile(
+            "\\s*[（(][\\s\\p{IsHan}\\p{IsHiragana}\\p{IsKatakana}ー・、]+[)）]");
+
     /** Nepali output: add the danda when the source sentence ended and the model dropped the full stop. */
     static String finishNe(String ne, String sourceJa) {
-        String t = NePostEditor.edit(ne);
+        String t = JA_IN_BRACKETS.matcher(NePostEditor.edit(ne)).replaceAll("").trim();   // (特養) copied from the source
         if (t.isEmpty()) return t;
         String src = sourceJa == null ? "" : sourceJa.trim();
         char end = src.isEmpty() ? 0 : src.charAt(src.length() - 1);

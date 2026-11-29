@@ -285,6 +285,20 @@ public final class PlamoTranslator {
         } finally {
             activeDraft = null;
         }
+        if ("ja".equals(src) && droppedSentence(text, plain.output)) {
+            // the model sometimes stops after the first sentence (ありがとうございました。…できました。 -> only the thanks):
+            // then each sentence on its own, kept unless it is worse
+            StringBuilder joined = new StringBuilder();
+            for (String sentence : JA_SENTENCE.split(text)) {
+                if (sentence.trim().isEmpty()) continue;
+                String o = complete(src, tgt, sentence.trim(), ex, terms);
+                if (!o.isEmpty()) joined.append(joined.length() > 0 ? " " : "").append(o.trim());
+            }
+            String out = JaIdioms.neParticles(text, JaNeTranslator.finishNe(joined.toString(), text));
+            JaNeTranslator.Candidate split = new JaNeTranslator.Candidate("plamo-by-sentence", text, out, null, Double.NaN,
+                    JaNeTranslator.validate(text, out, required, tgt));
+            if (!JaNeTranslator.better(plain, split)) plain = split;
+        }
         if (!terms.isEmpty() && loops(plain)) {
             // a glossary hint can start the model on a loop (पहिलो पहिलो पहिलो ...): once more without it
             JaNeTranslator.Candidate bare = candidate("plamo-noterms", src, tgt, text, Collections.emptyList(), Collections.emptyList(), required);
@@ -305,6 +319,17 @@ public final class PlamoTranslator {
         List<Glossary.Term> out = new ArrayList<>();
         for (Glossary.Term t : terms) if (b.jaShare(t.source) <= COMMON_TERM_SHARE) out.add(t);
         return out;
+    }
+
+    private static final java.util.regex.Pattern JA_SENTENCE = java.util.regex.Pattern.compile("(?<=[。！？!?])");
+    private static final java.util.regex.Pattern NE_SENTENCE = java.util.regex.Pattern.compile("(?<=[।!?？])");
+
+    /** The Japanese has two or more sentences and the Nepali fewer (measured: 1 of 29 such inputs). */
+    static boolean droppedSentence(String ja, String ne) {
+        int j = 0, n = 0;
+        for (String x : JA_SENTENCE.split(ja)) if (!x.trim().isEmpty()) j++;
+        for (String x : NE_SENTENCE.split(ne == null ? "" : ne)) if (!x.trim().isEmpty()) n++;
+        return j >= 2 && n < j;
     }
 
     private static boolean loops(JaNeTranslator.Candidate c) {
