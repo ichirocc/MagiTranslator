@@ -74,6 +74,10 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SingingDetectorTest.java
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.NoiseGateTest
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.SingingDetectorTest   # songs are not translated
+          mkdir -p /tmp/jtort && javac -encoding UTF-8 -d /tmp/jtort \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/OrtThreadPolicy.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/OrtThreadPolicyTest.java
+          java -cp /tmp/jtort nie.translator.rtranslator.voice_translation.neural_networks.OrtThreadPolicyTest   # shared ONNX Runtime CPU pool size
           java -cp /tmp/jt nie.translator.rtranslator.tools.nn.UtilsTest   # beam search top-k == the old repeated scans
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.plamo.PlamoTest   # PLaMo prompts, glossary, history, license gate
           java -cp /tmp/jt nie.translator.rtranslator.downloader.ZipSafetyTest

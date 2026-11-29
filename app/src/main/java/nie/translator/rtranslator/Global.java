@@ -118,6 +118,8 @@ public class Global extends Application implements DefaultLifecycleObserver {
     @Override
     public void onCreate() {
         super.onCreate();
+        //before the VAD and any model: the app's ONNX sessions share one bounded CPU pool (set only at the first environment)
+        nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.initialize();
         nie.translator.rtranslator.tools.CrashLog.install(this);  //keeps the last crash for Settings > show log
         mainHandler = new Handler(Looper.getMainLooper());
         nie.translator.rtranslator.tools.PrivacyLog.init(this);  //no conversation content in release logs

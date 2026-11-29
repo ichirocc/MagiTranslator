@@ -54,7 +54,7 @@ public class NeuralNetworkApi {
             File modelFile = new File(testModelPath);
             if(modelFile.exists()) {
                 if (FilenameUtils.getExtension(testModelPath).equals("onnx")) {
-                    OrtEnvironment onnxEnv = OrtEnvironment.getEnvironment();
+                    OrtEnvironment onnxEnv = nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.getEnvironment();
                     if (testModelPath.contains("detokenizer.onnx")) {
                         //read by Java (WhisperDetokenizer), not by onnxruntime: its BpeDecoder operator needed onnxruntime-extensions
                         nie.translator.rtranslator.voice_translation.neural_networks.voice.WhisperDetokenizer.load(modelFile);
@@ -63,6 +63,7 @@ public class NeuralNetworkApi {
                         return;
                     }
                     try (OrtSession.SessionOptions testOptions = new OrtSession.SessionOptions()) {
+                        nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(testOptions);   //the app-wide shared CPU pool (OrtRuntimeConfig)
                         testOptions.setMemoryPatternOptimization(false);
                         testOptions.setCPUArenaAllocator(false);
                         if (!testModelPath.contains("detokenizer.onnx")) {   //for Whisper_detokenizer.onnx we test with OnnxRuntime optimization because we do it that way in the Recognizer
@@ -92,9 +93,10 @@ public class NeuralNetworkApi {
             File dir = new File(testFolderPath);
             Collection<File> files = FileUtils.listFiles(dir, null, true);
             try(OrtSession.SessionOptions testOptions = new OrtSession.SessionOptions()) {
+                nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(testOptions);   //the app-wide shared CPU pool (OrtRuntimeConfig)
                 testOptions.setMemoryPatternOptimization(false);
                 testOptions.setCPUArenaAllocator(false);
-                OrtEnvironment onnxEnv = OrtEnvironment.getEnvironment();
+                OrtEnvironment onnxEnv = nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.getEnvironment();
                 int loaded = 0;   //an empty folder (or one without any .onnx) is not a valid model
                 for (File modelFile : files) {
                     if (Thread.currentThread().isInterrupted()) break;
