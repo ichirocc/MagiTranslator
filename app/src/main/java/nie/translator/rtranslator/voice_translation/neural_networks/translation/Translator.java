@@ -698,28 +698,30 @@ public class Translator extends NeuralNetworkApi {
     }
 
     public void translate(final String textToTranslate, final CustomLocale languageInput, final CustomLocale languageOutput, int beamSize, boolean saveResults, Global.RTranslatorMode rtranslatorMode) {
+        translate(textToTranslate, languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, null);
+    }
+
+    /** @param responseListener may be null (the result then goes to the callbacks only) */
+    public void translate(final String textToTranslate, final CustomLocale languageInput, final CustomLocale languageOutput, int beamSize, boolean saveResults, Global.RTranslatorMode rtranslatorMode, @Nullable final TranslateListener responseListener) {
         final TranslationCancellation.Ticket ticket = cancellation.newTicket(rtranslatorMode.ordinal());   //taken at submit time
-        translating.incrementAndGet();   //counted from submission, as the UI may ask right after
+        //counted from submission, as the UI may ask right after; for both overloads (the listener one was not
+        //counted, so isTranslating() was false while it ran)
+        translating.incrementAndGet();
         final Thread t = new Thread("textTranslation") {
             public void run() {
                 try {
-                    performTextTranslation(textToTranslate, languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, ticket, null);
+                    performTextTranslation(textToTranslate, languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, ticket, responseListener);
                 } finally {
                     translating.decrementAndGet();
                 }
             }
         };
-        t.start();
-    }
-
-    public void translate(final String textToTranslate, final CustomLocale languageInput, final CustomLocale languageOutput, int beamSize, boolean saveResults, Global.RTranslatorMode rtranslatorMode, final TranslateListener responseListener) {
-        final TranslationCancellation.Ticket ticket = cancellation.newTicket(rtranslatorMode.ordinal());   //taken at submit time
-        final Thread t = new Thread("textTranslation") {
-            public void run() {
-                performTextTranslation(textToTranslate, languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, ticket, responseListener);
-            }
-        };
-        t.start();
+        try {
+            t.start();
+        } catch (RuntimeException | Error e) {
+            translating.decrementAndGet();   //the thread never ran: its finally will not
+            throw e;
+        }
     }
 
     public abstract static class TranslateListener extends TranslatorListener {

@@ -72,17 +72,15 @@ public class LanguageDetector {
                         if(TextTools.countWords(normalizedText) == 1){
                             //we use specialWordsLanguages mapping
                             String langCode = identifySpecialWordLanguage(normalizedText);
-                            if(!langCode.equals("und")){
-                                for (CustomLocale lang: languages) {
-                                    if(lang.getISO3Language().equals(langCode)){
-                                        listener.onSuccess(langCode);
-                                        return;
-                                    }
-                                }
+                            //no languages given means no restriction, as in isSelected (iterating null threw, and the
+                            //catch below reported "und" for every one-word input)
+                            if(!langCode.equals("und") && isSelected(langCode, languages)){
+                                listener.onSuccess(langCode);
+                                return;
                             }
-                            //we use dictionaries for detection
-                            for (CustomLocale language: languages) {
-                                if(DictionaryTranslator.containsWord(normalizedText, language)){
+                            //we use dictionaries for detection (only the selected languages' dictionaries: none without a selection)
+                            if (languages != null) for (CustomLocale language: languages) {
+                                if(language != null && DictionaryTranslator.containsWord(normalizedText, language)){
                                     listener.onSuccess(language.getISO3Language());
                                     return;
                                 }

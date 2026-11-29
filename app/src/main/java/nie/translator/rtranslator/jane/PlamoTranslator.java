@@ -105,6 +105,10 @@ public final class PlamoTranslator {
     private JaNeTranslator.Result jaToNe(String raw) throws Exception {
         String norm = JaNormalizer.normalize(raw);
         if (norm.isEmpty()) return new JaNeTranslator.Result("", Collections.emptyList());
+        // the question just asked is used up by this utterance, whatever path translates it (a phrase-book hit
+        // too: otherwise a later 「はい」 was read against an older question)
+        String q = historyTurns > 0 ? lastQuestionJa : null;
+        lastQuestionJa = null;
         String phrase = phrases.lookupJaNe(norm);
         if (phrase != null) {
             String out = JaNeTranslator.finishNe(phrase, norm);
@@ -113,8 +117,6 @@ public final class PlamoTranslator {
         // a short answer (はい, 結構です ...) means what the question just asked decides: written out in full;
         // then older forms in today's Japanese, and subjectless set phrases (手が離せない, お待たせしました) with
         // the subject stated. What the model reads; the history keeps what was said
-        String q = historyTurns > 0 ? lastQuestionJa : null;
-        lastQuestionJa = null;
         String m = JaIdioms.rewrite(JaNormalizer.modernize(JaAnswer.declines(q == null ? norm : JaAnswer.clarify(q, norm))));
         List<Glossary.Term> terms = commonDropped(glossary.termsJaNe(m, null, MAX_TERMS));
         JaNeTranslator.Candidate best = run("ja", "ne", m, terms);
@@ -123,13 +125,21 @@ public final class PlamoTranslator {
         return remember(norm, best.output, new JaNeTranslator.Result(best.output, Collections.singletonList(best), best.issues));
     }
 
+    /** whether a Japanese translation asks something (a short answer to it is then read against it) */
+    static boolean isQuestionJa(String ja) {
+        return ja != null && ja.matches("(?s).*([？?]|か。?)\\s*$");
+    }
+
     private JaNeTranslator.Result neToJa(String raw) throws Exception {
         String t = Normalizer.normalize(raw == null ? "" : raw, Normalizer.Form.NFC).replace('|', '।').trim();
         if (t.isEmpty()) return new JaNeTranslator.Result("", Collections.emptyList());
         String phrase = phrases.lookupNeJa(t);
         if (phrase != null) {
             String out = JaNeTranslator.finishJa(phrase);
-            if (!out.isEmpty()) return remember(out, t, phraseResult(t, out, "ja"));
+            if (!out.isEmpty()) {
+                lastQuestionJa = isQuestionJa(out) ? out : null;   // a question from the phrase book is a question too
+                return remember(out, t, phraseResult(t, out, "ja"));
+            }
         }
         // what the model reads; the history keeps what was said
         String q = t, call = "";
@@ -146,7 +156,7 @@ public final class PlamoTranslator {
             String out = call + best.output;
             best = new JaNeTranslator.Candidate(best.label, t, out, null, Double.NaN, JaNeTranslator.validate(t, out, Collections.emptyList(), "ja"));
         }
-        lastQuestionJa = best.output.matches("(?s).*([？?]|か。?)\\s*$") ? best.output : null;
+        lastQuestionJa = isQuestionJa(best.output) ? best.output : null;
         return remember(best.output, t, new JaNeTranslator.Result(best.output, Collections.singletonList(best), best.issues));
     }
 
