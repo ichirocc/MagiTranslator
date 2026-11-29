@@ -109,6 +109,12 @@ public class Global extends Application implements DefaultLifecycleObserver {
     private int translationMode;
     private VadSilero vad;
     private boolean modelsLoaded = false;
+    /** the face-to-face voice mode is n to n (several people around the phone, or one person speaking to many) */
+    private volatile boolean groupVoiceMode = false;
+
+    public boolean isGroupVoiceMode() { return groupVoiceMode; }
+
+    public void setGroupVoiceMode(boolean group) { groupVoiceMode = group; }
 
     @Override
     public void onCreate() {
