@@ -52,7 +52,7 @@ public final class JaAnalyzer {
     };
 
     static final Pattern OBLIGATION = Pattern.compile("(なければ(なら|なり|いけ)|なくては(なら|なり|いけ)|ないと(いけ|だめ|ダメ)|なきゃ|なくちゃ|べき)");
-    static final Pattern REQUEST = Pattern.compile("(ください|下さい|[てで](くれ(ませんか|ますか)?|ちょうだい|もらえ(?!れば)|いただけ)|お願い)");
+    static final Pattern REQUEST = Pattern.compile("(ください|下さい|[てで](くれ(?:ませんか|ますか|る[?？か]|ない[?？か]|るかな|ないかな|[。！!？?]|$)|ちょうだい|もらえ(?:ませんか|ますか|る[?？か]|ない[?？か]|るかな|ないかな)|いただけ(?:ませんか|ますか|る[?？か]|ない[?？か]|るかな|ないかな))|(?<!よろしく)お願い)");
     static final Pattern CONJECTURE = Pattern.compile("(でしょう(?!か)|だろう|かもしれ|と思い|と思う|みたい|らしい|はず)");
     static final Pattern PERMISSION = Pattern.compile("[てで]も(いい|良い|よい|大丈夫|かまわ|構わ)");
     /** sentence-final past/perfect predicate (ました・でした・かった・〜た). あなた etc. excluded by the kana before た. */
