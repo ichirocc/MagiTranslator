@@ -143,9 +143,9 @@ public class ButtonMic extends DeactivableButton {
             }
             // change accessibility description
             if(isMute){
-                setContentDescription(getResources().getString(R.string.description_start_microphone));
+                describe(R.string.description_start_microphone);
             }else{
-                setContentDescription(getResources().getString(R.string.description_stop_microphone));
+                describe(R.string.description_stop_microphone);
             }
         } else if (state == STATE_RETURN) {
             if (oldState == STATE_NORMAL) {
@@ -167,7 +167,7 @@ public class ButtonMic extends DeactivableButton {
                 animator.animateIconChange(this, icon);
             }
             // change accessibility description
-            setContentDescription(getResources().getString(R.string.description_close_text_mode));
+            describe(R.string.description_close_text_mode);
         } else if (state == STATE_SEND) {
             // change icon animation
             Drawable icon = getDrawable(R.drawable.send_icon);
@@ -176,7 +176,7 @@ public class ButtonMic extends DeactivableButton {
             animator.animateIconChange(this, icon);
             //this.setImageDrawable(icon);
             // change accessibility description
-            setContentDescription(getResources().getString(R.string.description_send));
+            describe(R.string.description_send);
         }
     }
 
@@ -210,11 +210,11 @@ public class ButtonMic extends DeactivableButton {
                 }
                 animator.animateMute(context, this, !animate);
                 currentColor = colorMutedActivated;   //setMute can be called only when the mic is activated
-                setContentDescription(getResources().getString(R.string.description_start_microphone)); // change accessibility description
+                describe(R.string.description_start_microphone); // change accessibility description
             } else {
                 animator.animateUnmute(context, this, !animate);
                 currentColor = colorActivated;     //setMute can be called only when the mic is activated
-                setContentDescription(getResources().getString(R.string.description_stop_microphone));  // change accessibility description
+                describe(R.string.description_stop_microphone);  // change accessibility description
             }
         }
     }
@@ -391,5 +391,23 @@ public class ButtonMic extends DeactivableButton {
             this.iconColor = iconColor;
             this.backgroundColor = backgroundColor;
         }
+    }
+
+    // ---- accessibility: which language this mic is for (walkie-talkie has one mic per language,
+    // and both said only "start microphone" to a screen reader)
+    private String languageLabel;
+
+    public void setLanguageLabel(String label) {
+        languageLabel = label == null || label.trim().isEmpty() ? null : label.trim();
+        CharSequence d = getContentDescription();
+        if (d != null && lastDescriptionRes != 0) describe(lastDescriptionRes);
+    }
+
+    private int lastDescriptionRes;
+
+    private void describe(int resId) {
+        lastDescriptionRes = resId;
+        String d = getResources().getString(resId);
+        setContentDescription(languageLabel == null ? d : d + ", " + languageLabel);
     }
 }

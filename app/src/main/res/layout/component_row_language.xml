@@ -44,6 +44,7 @@
 
     <ImageView
         android:id="@+id/isSelected"
+        android:contentDescription="@string/description_selected"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"

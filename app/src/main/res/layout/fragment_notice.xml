@@ -94,6 +94,7 @@
 
             <ImageView
                 android:id="@+id/app_logo"
+        android:importantForAccessibility="no"
                 android:layout_width="100dp"
                 android:layout_height="100dp"
                 android:layout_marginBottom="32dp"

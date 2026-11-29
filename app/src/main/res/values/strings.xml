@@ -286,4 +286,5 @@
     <string name="preference_description_show_log">The last crash and the app\'s recent log (to copy or share when reporting a problem)</string>
     <string name="log_share">Share</string>
     <string name="log_copy">Copy</string>
+    <string name="description_selected">Selected</string>
 </resources>

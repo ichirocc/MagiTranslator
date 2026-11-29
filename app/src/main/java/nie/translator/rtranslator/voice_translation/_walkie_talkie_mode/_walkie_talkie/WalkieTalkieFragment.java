@@ -617,6 +617,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         // change language displayed
         firstLanguageSelector.setText(language.getDisplayNameWithoutTTS());
         leftMicLanguage.setText(language.getDisplayNameWithoutTTS());
+        leftMicrophone.setLanguageLabel(language.getDisplayNameWithoutTTS());   // screen readers: which mic is which
     }
 
     private void setSecondLanguage(CustomLocale language) {
@@ -627,6 +628,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         // change language displayed
         secondLanguageSelector.setText(language.getDisplayNameWithoutTTS());
         rightMicLanguage.setText(language.getDisplayNameWithoutTTS());
+        rightMicrophone.setLanguageLabel(language.getDisplayNameWithoutTTS());
     }
 
     private void setManualMicClickListenerForAccessibility(ButtonMic buttonMic, Global.LanguageNumber languageNumber){
