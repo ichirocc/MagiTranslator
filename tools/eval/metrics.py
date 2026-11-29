@@ -217,7 +217,7 @@ NE_NEG_PAST = re.compile("(?:[एइ]न|ेन|िनँ|िनन्|िनौ
 NE_NEG_PAST_NOT = {"येन", "ट्रेन", "प्लेन", "ब्रेन", "स्पेन", "चेन", "लेन", "सेन", "मेन", "जेन", "डेन", "केन", "पेन", "टेन",
                    "हेन", "क्रेन", "भेन", "सुमिमासेन", "ब्योउइन"}
 NE_NEG_PREFIX = re.compile(r"^न(?:[क-ह]|[अआइईउऊएऐओऔ])")
-NE_NOT_NEGATION = ("नमस्ते", "नमस्कार", "नयाँ", "नजिक", "नदी", "नक्सा", "नक्शा", "नम्बर", "नरम", "नर्स", "नलको", "नलमा", "नलबाट", "नलका", "नलले", "नसा",
+NE_NOT_NEGATION = ("नमस्ते", "नमस्कार", "नयाँ", "नजिक", "नदी", "नक्सा", "नक्शा", "नम्बर", "नरम", "नर्स", "नवीकरण", "नलको", "नलमा", "नलबाट", "नलका", "नलले", "नसा",
                    "नक्कली", "नतिजा", "नर्सरी", "नगरपालिका", "नगरमा", "नगरको", "नगरका", "नगरले", "नगरबाट", "नगरवासी",
                    "नगद", "नमुना", "नम्र", "नजर", "नरक", "नमन", "नशा", "नकल", "नरिवल", "नवीन", "नवम्बर", "नब्बे", "नहर",
                    "नवजात", "नक्सली", "नमक", "नवौं", "नरेन्द्र", "नरेश", "नवराज", "नकारात्मक", "नक्षत्र", "नक्कल", "नवशिशु", "नङ")
@@ -274,15 +274,24 @@ def ja_has_negation(ja):
     return JA_NEG.search(t) is not None
 
 
+# loanwords / names that end like a negative past (लाइन line, साइन sign, रामेन ramen, आरिमासेन ありません) and
+# किनौँ "let's buy" (the -इनौँ ending); काम नलाग्ने "useless" (waste products) is one word in meaning
+_NE_LOAN_ENDING = ("ाइन", "ामेन", "ासेन")
+
+
+def _ne_loan_ending(w):
+    return w.endswith(_NE_LOAN_ENDING) or w in ("किनौँ", "किनौं")
+
+
 def ne_has_negation(ne):
-    t = NE_ALTERNATIVE.sub(r"\1", NE_TAG_QUESTION.sub("", unicodedata.normalize("NFC", ne)))
+    t = NE_ALTERNATIVE.sub(r"\1", NE_TAG_QUESTION.sub("", unicodedata.normalize("NFC", ne))).replace("काम नलाग्ने", "")
     for m in NE_WORD.finditer(t):
         w = m.group()
         if w == "दिन":  # "day"
             continue
         if NE_NEG_WORD.search(w):
             return True
-        if len(w) >= 3 and NE_NEG_PAST.search(w) and w not in NE_NEG_PAST_NOT:
+        if len(w) >= 3 and NE_NEG_PAST.search(w) and w not in NE_NEG_PAST_NOT and not _ne_loan_ending(w):
             return True
         if NE_NEG_NN.search(w) and w not in NE_NN_NOT_NEGATION:
             return True

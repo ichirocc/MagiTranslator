@@ -42,7 +42,7 @@ public final class NeAnalyzer {
     // nouns / adjectives / names that start with न + consonant. Matched as prefixes, so they must not
     // swallow verb negations: "नगर" (city) is listed only with its case endings, because
     // नगर्नुहोस् / नगरेको (do not / not done) are real negations.
-    private static final String[] NOT_NEGATION = {"नमस्ते", "नमस्कार", "नयाँ", "नजिक", "नदी", "नक्सा", "नक्शा", "नम्बर", "नरम", "नर्स", "नलको", "नलमा", "नलबाट", "नलका", "नलले", "नसा", "नक्कली", "नतिजा", "नर्सरी",
+    private static final String[] NOT_NEGATION = {"नमस्ते", "नमस्कार", "नयाँ", "नजिक", "नदी", "नक्सा", "नक्शा", "नम्बर", "नरम", "नर्स", "नवीकरण", "नलको", "नलमा", "नलबाट", "नलका", "नलले", "नसा", "नक्कली", "नतिजा", "नर्सरी",
             "नगरपालिका", "नगरमा", "नगरको", "नगरका", "नगरले", "नगरबाट", "नगरवासी", "नगद", "नमुना", "नम्र", "नजर", "नरक", "नमन", "नशा", "नकल", "नरिवल", "नवीन", "नवम्बर",
             "नब्बे", "नहर", "नवजात", "नक्सली", "नमक", "नवौं", "नरेन्द्र", "नरेश", "नवराज", "नकारात्मक", "नक्षत्र", "नक्कल", "नवशिशु", "नङ"};
     private static final Pattern WORD = Pattern.compile("[\\u0900-\\u0963\\u0966-\\u097F]+");   // excludes the danda । ॥
@@ -90,14 +90,20 @@ public final class NeAnalyzer {
     private static final Pattern YEN = Pattern.compile(NE_L + "(येन|जापानी येन)" + NE_R);
     private static final Pattern DOLLAR = Pattern.compile(NE_L + "डलर");
 
+    // loanwords / names that end like a negative past (लाइन line, साइन sign, रामेन ramen, आरिमासेन ありません) and
+    // किनौँ "let's buy" (the -इनौँ ending). Mirrors metrics._ne_loan_ending
+    private static boolean loanEnding(String w) {
+        return w.endsWith("ाइन") || w.endsWith("ामेन") || w.endsWith("ासेन") || w.equals("किनौँ") || w.equals("किनौं");
+    }
+
     public static boolean hasNegation(String ne) {
-        String t = ALTERNATIVE.matcher(TAG_QUESTION.matcher(IrText.nfc(ne)).replaceAll("")).replaceAll("$1");
+        String t = ALTERNATIVE.matcher(TAG_QUESTION.matcher(IrText.nfc(ne)).replaceAll("")).replaceAll("$1").replace("काम नलाग्ने", "");   // "useless" = waste products
         Matcher m = WORD.matcher(t);
         while (m.find()) {
             String w = m.group();
             if (w.equals("दिन")) continue;                 // "day"
             if (NEG_WORD.matcher(w).find()) return true;
-            if (w.length() >= 3 && NEG_PAST.matcher(w).find() && !NEG_PAST_NOT.contains(w)) return true;
+            if (w.length() >= 3 && NEG_PAST.matcher(w).find() && !NEG_PAST_NOT.contains(w) && !loanEnding(w)) return true;
             if (NEG_NN.matcher(w).find() && !NN_NOT_NEGATION.contains(w)) return true;
             if (w.length() >= 4 && w.charAt(0) == 'न' && (w.endsWith("ईकन") || w.endsWith("इकन") || w.endsWith("ीकन"))) return true;   // नलुकाईकन "without hiding"
             if (w.length() >= 3 && NEG_PREFIX.matcher(w).find()) {
