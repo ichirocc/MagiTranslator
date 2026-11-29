@@ -119,6 +119,16 @@ public class NoiseGateTest {
         }
         System.out.println("     (single crowd blocks over the gate after it settled: " + peaks + ")");
 
+        // n to n: a speaker 2 m from the phone in a quiet room (voice 300 over 150: 1800 at 30 cm falls to about 270 at 2 m): the group gate hears them,
+        // the 1 to 1 gate does not (in 1 to 1 that is someone else's conversation)
+        NoiseGate one = new NoiseGate(NoiseGate.NEAR_SPEECH_RATIO), group = new NoiseGate(NoiseGate.GROUP_SPEECH_RATIO);
+        room(one, 150, 200);
+        room(group, 150, 200);
+        yes(talk(group, 300, 150, 120) > 0.9, "n to n: a speaker 2 m away is heard");
+        yes(talk(one, 300, 150, 120) < 0.1, "1 to 1: the same speaker 2 m away is ignored");
+        yes(talk(group, 150, 150, 120) < 0.1, "n to n: the room itself (a faint far voice) is still not speech");
+        yes(talk(group, 1200, 150, 300) > 0.95, "n to n: one person speaking to the room for 10 s is heard throughout");
+
         short[] ring = {0, 0, 3, 4, 0, 0};
         yes(Math.abs(NoiseGate.rms(ring, 2, 4) - Math.sqrt(12.5)) < 1e-9, "rms of a range");
         short[] wrap = {4, 0, 0, 0, 3};

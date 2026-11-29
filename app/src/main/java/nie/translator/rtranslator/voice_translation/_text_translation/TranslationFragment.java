@@ -210,6 +210,18 @@ public class TranslationFragment extends Fragment {
         };
         walkieTalkieButton.setOnClickListener(walkieTalkieButtonListener);
         walkieTalkieButtonSmall.setOnClickListener(walkieTalkieButtonListener);
+        View.OnClickListener groupButtonListener = new View.OnClickListener() {
+            @Override
+            public void onClick(View view) {
+                if(!Global.ONLY_TEXT_TRANSLATION_MODE) {
+                    activity.setFragment(VoiceTranslationActivity.GROUP_FRAGMENT, true);
+                }else{
+                    Toast.makeText(global, "'Only text translation mode' is active", Toast.LENGTH_SHORT).show();
+                }
+            }
+        };
+        conversationButton.setOnClickListener(groupButtonListener);
+        conversationButtonSmall.setOnClickListener(groupButtonListener);
         translateListener = new Translator.TranslateListener() {
             @Override
             public void onTranslatedText(String textToTranslate, String translatedText, String[] synonyms, long resultID, boolean isFinal, ResultType resultType, CustomLocale inputLanguage, CustomLocale outputLanguage) {

@@ -103,7 +103,7 @@ public class Recorder {
 
     private final boolean useBluetoothHeadset;
     /** near speech vs the sound of the room (audio thread only, through isHearingVoice) */
-    private final NoiseGate noiseGate = new NoiseGate();
+    private final NoiseGate noiseGate;
     private AudioDeviceInfo connectedBleHeadset = null;
     private AudioDeviceCallback audioDeviceCallback;
     AudioManager audioManager;
@@ -123,6 +123,8 @@ public class Recorder {
     public Recorder(Global global, boolean useBluetoothHeadset, @NonNull Callback callback, @Nullable HeadsetCallback bluetoothHeadsetCallback, VadSilero vad) {
         this.useBluetoothHeadset = useBluetoothHeadset;
         this.global = global;
+        // n to n: the speakers are 1-3 m away, their voice is less above the room's sound than at the phone
+        this.noiseGate = new NoiseGate(global.isGroupVoiceMode() ? NoiseGate.GROUP_SPEECH_RATIO : NoiseGate.NEAR_SPEECH_RATIO);
         headIndex = 0;
         tailIndex = 0;
         global.getMicSensitivity();

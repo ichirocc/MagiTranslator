@@ -178,7 +178,10 @@
     <string name="home_walkietalkie_mode">WalkieTalkie Mode</string>
     <string name="home_conversation_mode">Conversation Mode</string>
     <string name="title_fragment_conversation">Conversation</string>
-    <string name="title_fragment_walkie_talkie">WalkieTalkie</string>
+    <string name="title_fragment_walkie_talkie">1 to 1</string>
+    <string name="title_fragment_group">n to n</string>
+    <string name="description_group">n to n mode is for several people around one phone (meetings, handovers) or one person speaking to a group (training, morning meetings). It also hears voices 1 to 3 m from the phone, detects the language spoken and translates it</string>
+    <string name="group_mode_running">n to n mode is running...</string>
     <string name="title_fragment_notice">Notice</string>
     <string name="title_fragment_setup">Before you start</string>
     <string name="description_fragment_setup">Choose the voice used to read translations aloud, and agree to the privacy policy.</string>

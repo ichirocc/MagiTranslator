@@ -71,12 +71,14 @@ public class VoiceTranslationActivity extends GeneralActivity {
     // by an older version that is not one of these falls back to the walkie-talkie mode
     public static final int WALKIE_TALKIE_FRAGMENT = 2;
     public static final int TRANSLATION_FRAGMENT = 3;
+    /** n to n: the same face-to-face screen and service, for several people around the phone or one speaking to many */
+    public static final int GROUP_FRAGMENT = 4;
     public static final int DEFAULT_FRAGMENT = TRANSLATION_FRAGMENT;
     //objects
     private Global global;
     private CoordinatorLayout fragmentContainer;
     private int currentFragment = -1;
-    private boolean startingWalkieTalkie = false;   //used to start WalkieTalkie Mode after the mic permission is granted
+    private int startingVoiceMode = -1;   //the face-to-face mode (1 to 1 or n to n) to open once the mic permission is granted
     private ArrayList<CustomServiceConnection> walkieTalkieServiceConnections = new ArrayList<>();
     private Handler mainHandler;  // handler that can be used to post to the main thread
     @Nullable
@@ -148,9 +150,9 @@ public class VoiceTranslationActivity extends GeneralActivity {
         if(!startedByIntent){
             SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
             fragment = sharedPreferences.getInt("fragment", WALKIE_TALKIE_FRAGMENT);  //MagiTranslator: first launch opens the 1-phone face-to-face mode
-            if (fragment != WALKIE_TALKIE_FRAGMENT && fragment != TRANSLATION_FRAGMENT) fragment = WALKIE_TALKIE_FRAGMENT;
+            if (fragment != WALKIE_TALKIE_FRAGMENT && fragment != TRANSLATION_FRAGMENT && fragment != GROUP_FRAGMENT) fragment = WALKIE_TALKIE_FRAGMENT;
         }
-        setFragment(fragment, fragment == WALKIE_TALKIE_FRAGMENT);
+        setFragment(fragment, fragment == WALKIE_TALKIE_FRAGMENT || fragment == GROUP_FRAGMENT);
         if(getResources() != null) {
             config = getResources().getConfiguration();
         }
@@ -162,23 +164,29 @@ public class VoiceTranslationActivity extends GeneralActivity {
 
     public void setFragment(int fragmentName, boolean requestPermission) {
         switch (fragmentName) {
-            case WALKIE_TALKIE_FRAGMENT: {
-                // possible setting of the fragment
-                if (getCurrentFragmentId() != WALKIE_TALKIE_FRAGMENT) {
+            case WALKIE_TALKIE_FRAGMENT:
+            case GROUP_FRAGMENT: {
+                // the two face-to-face modes share the screen and the service; the recorder is set up for one of them
+                // when the service starts, so switching between them restarts the service
+                boolean group = fragmentName == GROUP_FRAGMENT;
+                int current = getCurrentFragmentId();
+                if (current != fragmentName) {
                     if (Tools.hasPermissions(this, Global.REQUIRED_PERMISSIONS_VOICE) || !requestPermission) {
+                        if (current == WALKIE_TALKIE_FRAGMENT || current == GROUP_FRAGMENT) stopWalkieTalkieService();
+                        global.setGroupVoiceMode(group);
                         WalkieTalkieFragment walkieTalkieFragment = new WalkieTalkieFragment();
                         FragmentTransaction transaction = getSupportFragmentManager().beginTransaction();
                         Bundle bundle = new Bundle();
                         bundle.putBoolean("firstStart", true);
+                        bundle.putBoolean("group", group);
                         walkieTalkieFragment.setArguments(bundle);
                         transaction.setTransition(FragmentTransaction.TRANSIT_FRAGMENT_OPEN);
                         transaction.replace(R.id.fragment_container, walkieTalkieFragment);
                         transaction.commit();
-                        currentFragment = WALKIE_TALKIE_FRAGMENT;
+                        currentFragment = fragmentName;
                         saveFragment();
-                        //fragment=walkieTalkieFragment;
                     }else{
-                        showPermissionDialog(WALKIE_TALKIE_FRAGMENT);
+                        showPermissionDialog(fragmentName);
                     }
                 }
                 break;
@@ -225,7 +233,8 @@ public class VoiceTranslationActivity extends GeneralActivity {
             Fragment currentFragment = getSupportFragmentManager().findFragmentById(R.id.fragment_container);
             if (currentFragment != null) {
                 if (currentFragment.getClass().equals(WalkieTalkieFragment.class)) {
-                    return WALKIE_TALKIE_FRAGMENT;
+                    Bundle args = currentFragment.getArguments();
+                    return args != null && args.getBoolean("group", false) ? GROUP_FRAGMENT : WALKIE_TALKIE_FRAGMENT;
                 }
                 if (currentFragment.getClass().equals(TranslationFragment.class)) {
                     return TRANSLATION_FRAGMENT;
@@ -282,12 +291,13 @@ public class VoiceTranslationActivity extends GeneralActivity {
         //the only permission asked here is the mic, for the walkie-talkie mode
         icon.setImageDrawable(getResources().getDrawable(R.drawable.mic, null));
         text.setText(getString(R.string.description_permission_walkietalkie));
+        final int voiceMode = mode == GROUP_FRAGMENT ? GROUP_FRAGMENT : WALKIE_TALKIE_FRAGMENT;
 
         continueButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 dialog.dismiss();
-                startingWalkieTalkie = true;
+                startingVoiceMode = voiceMode;
                 requestPermissions(Global.REQUIRED_PERMISSIONS_VOICE, Global.REQUEST_CODE_PERMISSIONS_WALKIETALKIE);
             }
         });
@@ -327,7 +337,7 @@ public class VoiceTranslationActivity extends GeneralActivity {
                 if (grantResult == PackageManager.PERMISSION_DENIED) {
                     if(fragment instanceof VoiceTranslationFragment) ((VoiceTranslationFragment) fragment).onMicPermissionResult(false);
                     Toast.makeText(global,  getString(R.string.error_missing_mic_permissions_walkietalkie), Toast.LENGTH_LONG).show();
-                    startingWalkieTalkie = false;
+                    startingVoiceMode = -1;
                     if(currentFragment == -1){
                         setFragment(DEFAULT_FRAGMENT);
                     }
@@ -337,9 +347,10 @@ public class VoiceTranslationActivity extends GeneralActivity {
                 }
             }
             //mic permission is granted
-            if(startingWalkieTalkie) {
-                startingWalkieTalkie = false;
-                setFragment(WALKIE_TALKIE_FRAGMENT);
+            if(startingVoiceMode != -1) {
+                int mode = startingVoiceMode;
+                startingVoiceMode = -1;
+                setFragment(mode);
             }
         }
     }
@@ -432,8 +443,9 @@ public class VoiceTranslationActivity extends GeneralActivity {
         PendingIntent resultPendingIntent = stackBuilder.getPendingIntent(0, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
         // creation of the notification
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, channelID);
-        builder.setContentTitle(getString(R.string.title_fragment_walkie_talkie))
-                .setContentText(getString(R.string.walkietalkie_mode_running))
+        boolean group = global.isGroupVoiceMode();
+        builder.setContentTitle(getString(group ? R.string.title_fragment_group : R.string.title_fragment_walkie_talkie))
+                .setContentText(getString(group ? R.string.group_mode_running : R.string.walkietalkie_mode_running))
                 .setContentIntent(resultPendingIntent)
                 .setSmallIcon(R.drawable.mic_icon)
                 .setOngoing(true)

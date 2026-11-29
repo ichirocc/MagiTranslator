@@ -28,8 +28,13 @@ import java.util.Arrays;
  * changed. Plain Java (no Android), one instance per recording thread; not thread-safe.
  */
 public final class NoiseGate {
-    /** near speech must be this many times louder (RMS) than the background: 2.5 = 8 dB */
+    /** 1 to 1: near speech must be this many times louder (RMS) than the background: 2.5 = 8 dB */
     public static final double NEAR_SPEECH_RATIO = 2.5;
+    /**
+     * n to n (several people around the phone, or one person speaking to a group): the speaker is 1 to 3 m away,
+     * so the voice is only this many times louder than the room: 1.6 = 4 dB
+     */
+    public static final double GROUP_SPEECH_RATIO = 1.6;
     /** blocks of about 32 ms (512 samples at 16 kHz) kept: about 6 s */
     static final int WINDOW_BLOCKS = 190;
     /** the background is this percentile of the window */
@@ -46,6 +51,12 @@ public final class NoiseGate {
     private final Window all = new Window(), notNear = new Window();
     private double background = MIN_BACKGROUND * 2;
     private int nearRun = 0;
+    private double ratio = NEAR_SPEECH_RATIO;
+
+    public NoiseGate() {}
+
+    /** @param ratio how many times louder than the background near speech is ({@link #NEAR_SPEECH_RATIO}, {@link #GROUP_SPEECH_RATIO}) */
+    public NoiseGate(double ratio) { this.ratio = ratio; }
 
     /**
      * RMS of buffer[begin..end) read circularly (end before begin wraps around; end may equal the length),
@@ -65,7 +76,7 @@ public final class NoiseGate {
 
     /** Whether a block of this level is loud enough, over the current background, to be near speech. */
     public boolean isNear(double blockRms) {
-        return blockRms >= background * NEAR_SPEECH_RATIO;
+        return blockRms >= background * ratio;
     }
 
     /**

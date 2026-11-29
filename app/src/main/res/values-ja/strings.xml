@@ -82,7 +82,7 @@
     <string name="description_start_download">ダウンロードを開始</string>
     <string name="description_delete_resource">リソースを削除</string>
     <string name="description_download_error">ダウンロードエラー</string>
-    <string name="description_start_walkietalkie">対面会話を開始</string>
+    <string name="description_start_walkietalkie">音声翻訳を開始</string>
     <string name="description_manage_mozilla_button">高速モードの言語を管理</string>
     <string name="notification_channel_name">バックグラウンド動作の通知</string>
     <string name="privacy_check_box"><a href="https://github.com/niedev/RTranslator/blob/v2.00/privacy/Privacy_Policy_en.md">プライバシーポリシー</a>を読んだことを確認します</string>
@@ -110,7 +110,7 @@
     <string name="hint_text">テキストを入力</string>
     <string name="error_missing_location_permissions">位置情報とBluetoothの権限がないと会話モードは使えません。設定で許可するか、アプリを再インストールしてください</string>
     <string name="error_missing_mic_permissions">マイクの権限がないと音声認識は動作しません。設定で許可するか、アプリを再インストールしてください</string>
-    <string name="error_missing_mic_permissions_walkietalkie">マイクの権限がないと対面会話モードは使えません。設定で許可するか、アプリを再インストールしてください</string>
+    <string name="error_missing_mic_permissions_walkietalkie">マイクの権限がないと音声翻訳モードは使えません。設定で許可するか、アプリを再インストールしてください</string>
     <string name="error_tts_toast">読み上げエンジンがありません</string>
     <string name="error_tts">読み上げエンジンの初期化でエラーが発生しました。読み上げなしで続けますか？</string>
     <string name="error_missing_tts">この端末にはGoogleの読み上げエンジンがありません。読み上げを使うにはダウンロードしてください</string>
@@ -140,17 +140,20 @@
     <string name="error_missing_mozilla">翻訳モデルにMozillaを選びましたが、その言語モデルがまだダウンロードされていません。Mozillaを選ぶ前に、少なくとも1つの言語モデルをダウンロードしてください。</string>
     <string name="error_missing_hy">翻訳モデルにHY-MTを選びましたが、まだダウンロードされていません。選ぶ前にダウンロードしてください。</string>
     <string name="error_missing_madlad">翻訳モデルにMadladを選びましたが、まだダウンロードされていません。選ぶ前にダウンロードしてください。ネパール語の翻訳にはMadladが必要です。</string>
-    <string name="error_missing_mozilla_voice">対面会話・会話モードでMozillaモデルを使う設定にしましたが、Mozillaモデルがダウンロードされていません。有効にする前にダウンロードしてください。</string>
+    <string name="error_missing_mozilla_voice">音声翻訳モードでMozillaモデルを使う設定にしましたが、Mozillaモデルがダウンロードされていません。有効にする前にダウンロードしてください。</string>
     <string name="error_missing_tatoeba">Tatoebaを有効にしましたが、まだダウンロードされていません。有効にする前にダウンロードしてください。</string>
     <string name="error_missing_general">必要なリソースがダウンロードされていません</string>
     <string name="error_apply_unknown">不明なエラーです。再試行してください。</string>
     <string name="error_delete_last_download">これは最後の翻訳モデルなので削除できません。別の翻訳モデルをダウンロードしてから削除してください。</string>
     <string name="error_bluetooth_off">Bluetoothがオフのため会話モードは使えません。Bluetoothをオンにしてください。</string>
     <string name="title_image_selector">ユーザー画像</string>
-    <string name="home_walkietalkie_mode">対面会話モード</string>
+    <string name="home_walkietalkie_mode">1対1モード</string>
     <string name="home_conversation_mode">会話モード</string>
     <string name="title_fragment_conversation">会話</string>
-    <string name="title_fragment_walkie_talkie">対面会話</string>
+    <string name="title_fragment_walkie_talkie">1対1</string>
+    <string name="title_fragment_group">n対n</string>
+    <string name="description_group">n対nモードはスマホ1台を複数人で囲む会議や申し送り、1人が大勢に話す研修・朝礼で使います。スマホから1〜3m離れた声も拾い、話された言語を自動で判定して翻訳します</string>
+    <string name="group_mode_running">n対nモードで動作中…</string>
     <string name="title_fragment_notice">お知らせ</string>
     <string name="title_fragment_setup">はじめに</string>
     <string name="description_fragment_setup">翻訳を読み上げる音声を選び、プライバシーポリシーに同意してください。</string>
@@ -167,7 +170,7 @@
     <string name="description_fragment_user_data">名前は近くのすべての端末に表示されます。プロフィール画像は、以前に会話したことがある端末にだけ表示されます</string>
     <string name="description_fragment_download">これから翻訳と音声認識に必要なニューラルネットワークモデルをダウンロードします。完了すればアプリを使えます（オフラインでも動作します）。</string>
     <string name="description_conversation">会話モードは、複数人の会話をリアルタイムに翻訳します。Bluetoothイヤホンの利用を推奨します。バックグラウンドや画面オフでも動作します（端末によってはバックグラウンドで性能が落ちることがあります）</string>
-    <string name="description_walkie_talkie">対面会話モードはスマホ1台で使えます。話された言語を自動で判定して相手の言語に翻訳します。バックグラウンドや画面オフでも動作します</string>
+    <string name="description_walkie_talkie">1対1モードは2人の間にスマホ1台を置いて使います。近くの声だけを拾い、周りの雑音は無視します。話された言語を自動で判定して相手の言語に翻訳します。バックグラウンドや画面オフでも動作します</string>
     <string name="description_notice">MagiTranslatorは音声認識に<a href="https://openai.com/index/whisper/">OpenAIのWhisper</a>、翻訳にMadlad・HY-MT・<a href="https://ai.meta.com/research/no-language-left-behind/">MetaのNLLB</a>などのモデルを使います。これらのモデルは処理が重く、6GB以上のRAMが必要です。最新のスマートフォンでお使いください。MagiTranslatorはRTranslatorを元にしています。詳しくはGitHubのプロジェクトページ<a href="https://github.com/ichirocc/MagiTranslator">こちら</a></string>
     <string name="description_download">%1$sをダウンロード中</string>
     <string name="description_transfer">%1$sを内部ストレージへ転送中</string>
@@ -176,12 +179,12 @@
     <string name="description_tts">読み上げにはシステムの既定の読み上げエンジンを使います。<a href="https://play.google.com/store/apps/details?id=com.google.android.tts">Google 音声合成</a>を推奨しますが、お好みのものを選べます。下のボタンから選択してください</string>
     <string name="description_permission_notification">通知はダウンロードなどバックグラウンド処理の改善にのみ使います。このアプリから宣伝の通知を送ることはありません。</string>
     <string name="description_permission_pairing">会話モードを使うには、Bluetoothの使用を許可してください。</string>
-    <string name="description_permission_walkietalkie">対面会話モードを使うには、マイクへのアクセスを許可してください。</string>
+    <string name="description_permission_walkietalkie">音声翻訳モード（1対1・n対n）を使うには、マイクへのアクセスを許可してください。</string>
     <string name="description_permission_conversation">会話モードで自分の声を翻訳するには、マイクへのアクセスを許可してください。許可しなくてもモードは使えますが、テキストメッセージの送信と、翻訳の受信・再生だけになります。</string>
     <string name="description_model_mozilla">Mozillaの言語別の軽量モデル。品質は2024年のGoogle翻訳程度です。ネパール語には対応していません。\n\nモデル: Mozilla 16-60M fp32</string>
     <string name="description_model_hy">Tencentの中量級モデル。品質が最も高いモデルの1つですが、ネパール語には対応していません（ベトナム語に使用）。\n\nモデル: HY-MT-1.5 1.8B int8</string>
     <string name="description_model_madlad">Googleの大型モデル。400言語に対応し、ネパール語の翻訳に必要です。\n\nモデル: Madlad 3B int4</string>
-    <string name="description_mozilla_voice">対面会話・会話モードで高速モデル（Mozilla）を使い、遅延を減らします。品質は下がります。ネパール語では使われません。</string>
+    <string name="description_mozilla_voice">音声翻訳モードで高速モデル（Mozilla）を使い、遅延を減らします。品質は下がります。ネパール語では使われません。</string>
     <string name="description_whisper_ram_reduction">Whisperモデルのメモリ使用量を900MBから500MBに減らします。処理速度は24%低下します。</string>
     <string name="description_tatoeba">一部の文の翻訳を改善するためのTatoebaデータセット</string>
     <string name="description_dictionaries">単語の翻訳を改善するための翻訳辞書</string>
@@ -210,8 +213,8 @@
     <string name="preference_description_models_manager">翻訳に使うモデルの選択と、その他の翻訳オプションの管理</string>
     <string name="conversation_mode">会話</string>
     <string name="conversation_mode_running">会話モードで動作中…</string>
-    <string name="walkietalkie_mode">対面会話</string>
-    <string name="walkietalkie_mode_running">対面会話モードで動作中…</string>
+    <string name="walkietalkie_mode">1対1</string>
+    <string name="walkietalkie_mode_running">1対1モードで動作中…</string>
     <string name="missing_madlad_nepali_title">ネパール語にはMadladモデルが必要です</string>
     <string name="missing_madlad_nepali_message">ネパール語の翻訳にはMadladモデルが必要ですが、まだダウンロードされていません。設定 → モデル管理 からMadladをダウンロードしてください。</string>
     <string name="error_translation_out_of_memory">メモリが足りず翻訳できませんでした。短い文にするか、他のアプリを閉じてください。</string>

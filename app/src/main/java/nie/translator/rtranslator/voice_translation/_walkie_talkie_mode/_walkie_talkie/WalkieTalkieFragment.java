@@ -27,6 +27,7 @@ import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
+import android.widget.TextView;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.accessibility.AccessibilityEvent;
@@ -128,12 +129,16 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         leftMicLanguage = view.findViewById(R.id.textButton1);
         rightMicLanguage = view.findViewById(R.id.textButton2);
         settingsButton = view.findViewById(R.id.settingsButton);
-        description.setText(R.string.description_walkie_talkie);
+        boolean group = getArguments() != null && getArguments().getBoolean("group", false);
+        int titleRes = group ? R.string.title_fragment_group : R.string.title_fragment_walkie_talkie;
+        TextView titleView = view.findViewById(R.id.title);
+        if (titleView != null) titleView.setText(titleRes);
+        description.setText(group ? R.string.description_group : R.string.description_walkie_talkie);
         deactivateInputs(DeactivableButton.DEACTIVATED);
         //container.setVisibility(View.INVISIBLE);  //we make the UI invisible until the restore of the attributes from the service (to avoid instant changes of the UI).
         Global globalApp = (Global) requireActivity().getApplication();
         //Set TalkBack initial brief
-        String accessibilityBrief = getResources().getString(R.string.title_fragment_walkie_talkie) + ", " + getResources().getString(R.string.from) + " "
+        String accessibilityBrief = getResources().getString(titleRes) + ", " + getResources().getString(R.string.from) + " "
                 + globalApp.getFirstLanguage(true).getDisplayNameWithoutTTS() + " " + getResources().getString(R.string.to) + " "
                 + globalApp.getSecondLanguage(true).getDisplayNameWithoutTTS();
         view.setAccessibilityPaneTitle(accessibilityBrief);
