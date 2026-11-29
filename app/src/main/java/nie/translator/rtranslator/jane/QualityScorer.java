@@ -134,7 +134,7 @@ public final class QualityScorer {
     public static double score(String sourceJa, String candidateNe, String backTranslationJa, List<String> requiredTargets) {
         double s = chrF(backTranslationJa, sourceJa);
         // numbers in the source must survive
-        List<String> srcNums = numbers(sourceJa), candNums = numbers(candidateNe);
+        List<String> srcNums = numbers(nie.translator.rtranslator.jane.text.KanjiNumber.toDigits(sourceJa)), candNums = numbers(candidateNe);
         for (String n : srcNums) if (!candNums.remove(n)) s -= 0.15;
         // ... and none may be invented (明日来て -> 明日3時に来て); "1" is left alone: एक is also the article "a"
         for (String n : candNums) if (!n.equals("1")) s -= 0.15;

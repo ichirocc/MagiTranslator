@@ -112,7 +112,7 @@ public final class TranslationValidator {
     /** ja -> ne, on IRs already built (the source IR can be reused across candidates). */
     public static List<Issue> compareJaToNe(LanguageIR src, LanguageIR tgt, List<String> requiredTargets, List<Issue> issues) {
         String ne = tgt.originalText;
-        checkNumbers(src.numbers, tgt.numbers, issues);
+        checkNumbers(src.numbersNormalized, tgt.numbersNormalized, issues);   // 三人 = 3, and एक्लै (alone) = 1 for 一人で
         if (src.negated && !tgt.negated) issues.add(new Issue(Kind.NEGATION_LOST, true, null));
         if (!src.negated && tgt.negated) issues.add(new Issue(Kind.NEGATION_ADDED, false, null));   // soft: idioms like "大丈夫です" may surface as negated forms
         if (requiredTargets != null) for (String t : requiredTargets) if (!containsTerm(ne, t)) issues.add(new Issue(Kind.TERM_MISSING, true, t));

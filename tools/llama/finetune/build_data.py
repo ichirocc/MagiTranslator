@@ -24,12 +24,13 @@ def prompt(src, tgt, text, history=(), terms=(), polite=True):
 
 def read_pairs(path):
     out = []
-    for l in open(path, encoding='utf-8'):
-        if l.startswith('#') or '\t' not in l:
-            continue
-        c = l.rstrip('\n').split('\t')
-        if len(c) >= 2 and c[0].strip() and c[1].strip():
-            out.append((c[0].strip(), unicodedata.normalize('NFC', c[1].strip()), len(c) > 2 and c[2].strip() == 'ja>ne'))
+    with open(path, encoding='utf-8') as f:
+        for l in f:
+            if l.startswith('#') or '\t' not in l:
+                continue
+            c = l.rstrip('\n').split('\t')
+            if len(c) >= 2 and c[0].strip() and c[1].strip():
+                out.append((c[0].strip(), unicodedata.normalize('NFC', c[1].strip()), len(c) > 2 and c[2].strip() == 'ja>ne'))
     return out
 
 
@@ -61,7 +62,8 @@ def main():
     pairs = read_pairs(phrases)
     jaNe = {a: b for a, b, _ in read_pairs(jn)}
     neJa = {a: b for a, b, _ in read_pairs(nj)}
-    tests = [l.rstrip('\n').split('\t')[1] for l in open(test, encoding='utf-8')]
+    with open(test, encoding='utf-8') as f:
+        tests = [l.rstrip('\n').split('\t')[1] for l in f]
     tests_nfc = [unicodedata.normalize('NFC', t) for t in tests]
 
     def leaks(ja, ne, against):
@@ -79,7 +81,8 @@ def main():
     dev = [keep[i] for i in sorted(dev_ids)]
     dev_text = [x for _, a, b, _ in dev for x in (a, b)]
     train = [keep[i] for i in range(len(keep)) if i not in dev_ids and not leaks(keep[i][1], keep[i][2], dev_text)]
-    by_pos = {p[0]: p for p in train}   # history only from training pairs: a dev pair in a training prompt leaked the dev set
+    held_out_text = set(tests_nfc) | set(dev_text)
+    by_pos = {p[0]: p for p in train}   # history must not expose held-out dev examples
 
     ex = []
     for pos, ja, ne, only in train:
@@ -95,7 +98,7 @@ def main():
         items = list(table.items())
         rnd.shuffle(items)
         for a, b in items[: len(items) // 2]:
-            if a in tests_nfc or b in tests_nfc:
+            if a in held_out_text or b in held_out_text:
                 continue
             ex.append({'prompt': prompt(src, tgt, a), 'target': b + TAG, 'dir': src + tgt + '-term'})
     rnd.shuffle(ex)
