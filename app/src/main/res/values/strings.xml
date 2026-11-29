@@ -180,6 +180,8 @@
     <string name="title_fragment_conversation">Conversation</string>
     <string name="title_fragment_walkie_talkie">WalkieTalkie</string>
     <string name="title_fragment_notice">Notice</string>
+    <string name="title_fragment_setup">Before you start</string>
+    <string name="description_fragment_setup">Choose the voice used to read translations aloud, and agree to the privacy policy.</string>
     <string name="title_fragment_user_data">Insert your data</string>
     <string name="title_fragment_download">Download of models</string>
     <string name="title_mozilla_voice">Performance Model for Voice Translation Modes</string>

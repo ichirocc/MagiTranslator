@@ -41,7 +41,6 @@ import nie.translator.rtranslator.settings.SettingsActivity;
 import nie.translator.rtranslator.tools.CustomLocale;
 import nie.translator.rtranslator.tools.DownloaderTools;
 import nie.translator.rtranslator.tools.ErrorCodes;
-import nie.translator.rtranslator.tools.ImageActivity;
 import nie.translator.rtranslator.voice_translation.VoiceTranslationActivity;
 import nie.translator.rtranslator.voice_translation.neural_networks.NeuralNetworkApi;
 import nie.translator.rtranslator.voice_translation.neural_networks.translation.Translator;
@@ -54,7 +53,6 @@ public class LoadingActivity extends GeneralActivity {
         return FADE_OPTIONS;
     }
 
-    private final boolean START_IMAGE = false;
     private Handler mainHandler;
     private boolean isVisible = false;
     private Global global;
@@ -222,42 +220,30 @@ public class LoadingActivity extends GeneralActivity {
     }
 
     private void startVoiceTranslationActivity() {
-        if(!START_IMAGE) {
-            startingActivity = true;
-            Intent intent = new Intent(LoadingActivity.this, VoiceTranslationActivity.class);
-            intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        startingActivity = true;
+        Intent intent = new Intent(LoadingActivity.this, VoiceTranslationActivity.class);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
 
-            // Eventually we forward the start_mode value to VoiceTranslationActivity
-            Intent mainIntent = getIntent();
-            if(mainIntent != null && mainIntent.hasExtra("start_mode")){
-                String mode = mainIntent.getStringExtra("start_mode");
-                intent.putExtra("start_mode", mode);
-                /* We remove the extra from the activity intent.
-                * This is because otherwise, the next time we launch this Activity without an intent, this intent will be used again and again.
-                * For this reason, the intent request must be executed only one time for each time it is passed from outside.
-                */
-                mainIntent.removeExtra("start_mode");
-            }
-
-            startActivity(intent, fade().toBundle());   //fade for this launch only (overridePendingTransition is deprecated)
-            finish();
-        }else{
-            startImageActivity();
+        // Eventually we forward the start_mode value to VoiceTranslationActivity
+        Intent mainIntent = getIntent();
+        if(mainIntent != null && mainIntent.hasExtra("start_mode")){
+            String mode = mainIntent.getStringExtra("start_mode");
+            intent.putExtra("start_mode", mode);
+            /* We remove the extra from the activity intent.
+            * This is because otherwise, the next time we launch this Activity without an intent, this intent will be used again and again.
+            * For this reason, the intent request must be executed only one time for each time it is passed from outside.
+            */
+            mainIntent.removeExtra("start_mode");
         }
+
+        startActivity(intent, fade().toBundle());   //fade for this launch only (overridePendingTransition is deprecated)
+        finish();
     }
 
     private void startSettingsActivityWithModelManager(){
         Intent intent = new Intent(this, SettingsActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         intent.putExtra("startWithModelManager", true);
-        startActivity(intent, fade().toBundle());   //fade for this launch only (overridePendingTransition is deprecated)
-        finish();
-    }
-
-    private void startImageActivity() {
-        startingActivity = true;
-        Intent intent = new Intent(LoadingActivity.this, ImageActivity.class);
-        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         startActivity(intent, fade().toBundle());   //fade for this launch only (overridePendingTransition is deprecated)
         finish();
     }

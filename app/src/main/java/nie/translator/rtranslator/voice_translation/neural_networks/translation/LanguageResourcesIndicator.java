@@ -8,7 +8,6 @@ import java.util.Map;
 import javax.annotation.Nullable;
 
 import nie.translator.rtranslator.Global;
-import nie.translator.rtranslator.bluetooth.Peer;
 import nie.translator.rtranslator.tools.CustomLocale;
 
 public class LanguageResourcesIndicator {
@@ -119,19 +118,6 @@ public class LanguageResourcesIndicator {
         return false;
     }
 
-    public boolean isSrcResourceContainedInOtherPeers(CustomLocale lang, Peer peer){
-        for (Map.Entry<String, CustomLocale> entry : conversationSrcResources.entrySet()) {
-            String key = entry.getKey();
-            CustomLocale value = entry.getValue();
-
-            if(!key.equals(peer.getUniqueName())){
-                if(value.equals(lang)){
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
 
     public boolean isResourcePairContainedInOtherModes(CustomLocale srcLang, CustomLocale tgtLang, Global.RTranslatorMode currentMode){
         if(currentMode != Global.RTranslatorMode.TEXT_TRANSLATION_MODE){
@@ -166,21 +152,6 @@ public class LanguageResourcesIndicator {
         return false;
     }
 
-    public boolean isResourcePairContainedInOtherPeers(CustomLocale srcLang, CustomLocale tgtLang, Peer peer){
-        for (Map.Entry<String, CustomLocale> entry : conversationSrcResources.entrySet()) {
-            String key = entry.getKey();
-            CustomLocale value = entry.getValue();
-
-            if(!key.equals(peer.getUniqueName()) && value != null && conversationTgtResource != null){
-                String pairCode = srcLang.getISO3Language() + "-" + tgtLang.getISO3Language();
-                String pairCodeResource = value.getISO3Language()+"-"+conversationTgtResource.getISO3Language();
-                if(pairCode.equals(pairCodeResource)) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
 
     public boolean isResourceTypeLoaded(ResourceType resourceType){
         return textTranslationResourcesLoaded.contains(resourceType) || walkieTalkieResourcesLoaded.contains(resourceType) || conversationResourcesLoaded.contains(resourceType);
@@ -236,12 +207,6 @@ public class LanguageResourcesIndicator {
         return textTranslationResourcesLoaded.isEmpty() && walkieTalkieResourcesLoaded.isEmpty() && conversationResourcesLoaded.isEmpty();
     }
 
-    public void updatePeer(Peer oldPeer, Peer newPeer){
-        if(!oldPeer.getUniqueName().equals(newPeer.getUniqueName()) && conversationSrcResources.containsKey(oldPeer.getUniqueName())) {
-            CustomLocale resource = conversationSrcResources.remove(oldPeer.getUniqueName());
-            conversationSrcResources.put(newPeer.getUniqueName(), resource);
-        }
-    }
 
     public void reset(){
         textTranslationResources = new CustomLocale[2];

@@ -53,51 +53,6 @@ import nie.translator.rtranslator.tools.CustomLocale;
 import nie.translator.rtranslator.tools.Tools;
 
 public class GuiTools {
-    public static EditTextDialog createEditTextDialog(Activity activity, String text, String title, int layout) {
-        final View editDialogLayout = activity.getLayoutInflater().inflate(layout, null);
-        final EditText editText = editDialogLayout.findViewById(R.id.editText);
-        final TextInputLayout editTextLayout = editDialogLayout.findViewById(R.id.editTextLayout);
-        if (text != null) {
-            editText.setText(text);
-            editText.setSelection(text.length());
-        }
-
-        final AlertDialog.Builder builder = new AlertDialog.Builder(activity);
-        builder.setCancelable(true);
-        builder.setTitle(title);
-        builder.setPositiveButton(android.R.string.ok, null);
-        builder.setNegativeButton(android.R.string.cancel, null);
-
-        final AlertDialog dialog = builder.create();
-        dialog.setView(editDialogLayout);
-        Objects.requireNonNull(dialog.getWindow()).setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
-        return new EditTextDialog(dialog, editText, editTextLayout);
-    }
-
-    public static class EditTextDialog {
-        private AlertDialog dialog;
-        private EditText editText;
-        private TextInputLayout editTextLayout;
-
-        public EditTextDialog(AlertDialog dialog, EditText editText, TextInputLayout editTextLayout) {
-            this.dialog = dialog;
-            this.editText = editText;
-            this.editTextLayout = editTextLayout;
-        }
-
-        public AlertDialog getDialog() {
-            return dialog;
-        }
-
-        public EditText getEditText() {
-            return editText;
-        }
-
-        public TextInputLayout getEditTextLayout() {
-            return editTextLayout;
-        }
-    }
-
     public static int getColor(Context context, int colorAttr) {
         try (TypedArray array = context.obtainStyledAttributes(new int[]{colorAttr})) {
             return array.getColor(0, Color.TRANSPARENT);

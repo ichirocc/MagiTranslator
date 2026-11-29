@@ -34,7 +34,6 @@ import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Arrays;
@@ -54,8 +53,7 @@ import ai.onnxruntime.OrtException;
 import ai.onnxruntime.OrtSession;
 import nie.translator.rtranslator.Global;
 import nie.translator.rtranslator.R;
-import nie.translator.rtranslator.bluetooth.Message;
-import nie.translator.rtranslator.bluetooth.Peer;
+import nie.translator.rtranslator.tools.gui.messages.Message;
 import nie.translator.rtranslator.databases.tatoeba.LinksData;
 import nie.translator.rtranslator.tools.CustomLocale;
 import nie.translator.rtranslator.tools.ErrorCodes;
@@ -67,7 +65,6 @@ import nie.translator.rtranslator.tools.gui.messages.GuiMessage;
 import nie.translator.rtranslator.tools.nn.CacheContainerNative;
 import nie.translator.rtranslator.tools.nn.TensorUtils;
 import nie.translator.rtranslator.tools.nn.Utils;
-import nie.translator.rtranslator.voice_translation._conversation_mode._conversation.ConversationMessage;
 import nie.translator.rtranslator.voice_translation.neural_networks.NeuralNetworkApi;
 import nie.translator.rtranslator.voice_translation.neural_networks.NeuralNetworkApiResult;
 
@@ -106,11 +103,9 @@ public class Translator extends NeuralNetworkApi {
     private long currentResultID = 0;
     private ArrayList<TranslateListener> callbacks = new ArrayList<>();
     private android.os.Handler mainHandler;   // handler that can be used to post to the main thread
-    private final ArrayDeque<DataContainer> dataToTranslate = new ArrayDeque<>();
     private final Object lock = new Object();
     private final Object langResourcesLock = new Object();
     private final int EMPTY_BATCH_SIZE = 1;
-    private boolean translatingMessages = false;
     // text translations in flight (a counter: with two at once, the first to finish reset a boolean to false
     // while the second ran, and the translate button came back early); read from the UI thread
     private final java.util.concurrent.atomic.AtomicInteger translating = new java.util.concurrent.atomic.AtomicInteger();
@@ -236,7 +231,6 @@ public class Translator extends NeuralNetworkApi {
     /**
      * Cancels the translations of a mode submitted until now (running and queued). Their results and errors
      * are never delivered. Safe on the main thread: it never waits for the running inference.
-     * Conversation mode is not meant to be cancelled: its message queue advances on each listener callback.
      */
     public void cancelTranslations(Global.RTranslatorMode rtranslatorMode) {
         cancellation.cancelScope(rtranslatorMode.ordinal());
@@ -737,112 +731,6 @@ public class Translator extends NeuralNetworkApi {
         public abstract void onTranslatedText(String textToTranslate, String translatedText, @Nullable String[] synonyms, long resultID, boolean isFinal, ResultType resultType, CustomLocale inputLanguage, CustomLocale outputLanguage);
     }
 
-    /*
-     * Conversation-mode queue. The messages are translated one at a time, in arrival order, on a worker thread:
-     * - the queue and translatingMessages change only under lock (a message added while the last one finished
-     *   could be left in the queue with nobody translating it)
-     * - the next message starts when performTextTranslation returns, not from its callbacks: those are posted to
-     *   the main thread (the next translation then ran on the main thread), arrive once per streaming draft
-     *   (each draft started another message), and never arrive for a cancelled ticket (the queue stopped)
-     * - a failed language-resource load reports the failure and goes on with the next message (it stopped the queue)
-     */
-    public void translateMessage(final ConversationMessage conversationMessageToTranslate, final CustomLocale languageOutput, int beamSize, final TranslateListener responseListener) {
-        boolean start;
-        synchronized (lock) {
-            dataToTranslate.addLast(new DataContainer(conversationMessageToTranslate, languageOutput, beamSize, responseListener));
-            start = !translatingMessages;
-            if (start) translatingMessages = true;
-        }
-        if (start) continueMessages();
-    }
-
-    /** The conversation ended: drop the queued messages and stop the one being translated (no result is delivered). */
-    public void cancelConversation() {
-        synchronized (lock) {
-            dataToTranslate.clear();
-        }
-        cancellation.cancelScope(Global.RTranslatorMode.CONVERSATION_MODE.ordinal());
-    }
-
-    /** A peer disconnected: its messages still waiting are dropped (the one in progress finishes). */
-    public void dropQueuedMessagesFrom(Peer peer) {
-        if (peer == null) return;
-        synchronized (lock) {
-            dataToTranslate.removeIf(d -> peer.equals(d.conversationMessageToTranslate.getSender()));
-        }
-    }
-
-    private void continueMessages() {
-        new Thread(this::translateNextMessage, "messageTranslationPerformer").start();
-    }
-
-    /** Translates the queued messages until the queue is empty. Worker thread only. */
-    private void translateNextMessage() {
-        while (true) {
-            final Translator.DataContainer data;
-            synchronized (lock) {
-                data = dataToTranslate.pollFirst();
-                if (data == null) { translatingMessages = false; return; }
-            }
-            final String text = data.conversationMessageToTranslate.getPayload().getText();
-            final CustomLocale languageInput = data.conversationMessageToTranslate.getPayload().getLanguage();
-            if (languageInput.equals(data.languageOutput)) {  // the message is already in our language
-                data.responseListener.onTranslatedText(text, text, null, incrementCurrentResultID(), true, TranslateListener.ResultType.NORMAL, languageInput, languageInput);
-                continue;
-            }
-            Peer sender = data.conversationMessageToTranslate.getSender();
-            loadSrcLangResourcesForPeer(languageInput, sender, new GeneralListener() {
-                @Override
-                public void onSuccess() {   // main thread: translate on a worker
-                    new Thread(() -> {
-                        performTextTranslation(text, languageInput, data.languageOutput, data.beamSize, false, Global.RTranslatorMode.CONVERSATION_MODE, cancellation.newTicket(Global.RTranslatorMode.CONVERSATION_MODE.ordinal()), new TranslateListener() {
-                            @Override
-                            public void onTranslatedText(String textToTranslate, String translatedText, String[] synonyms, long resultID, boolean isFinal, ResultType resultType, CustomLocale inputLanguage, CustomLocale outputLanguage) {
-                                if (isFinal) {
-                                    data.conversationMessageToTranslate.getPayload().setText(translatedText);
-                                    data.conversationMessageToTranslate.getPayload().setLanguage(data.languageOutput);
-                                }
-                                mainHandler.post(() -> data.responseListener.onTranslatedText(textToTranslate, translatedText, synonyms, resultID, isFinal, resultType, inputLanguage, outputLanguage));
-                            }
-
-                            @Override
-                            public void onFailure(int[] reasons, long value) {
-                                data.responseListener.onFailure(reasons, value);
-                            }
-                        });
-                        translateNextMessage();
-                    }, "messageTranslationPerformer").start();
-                }
-
-                @Override
-                public void onFailure(int[] reasons, long value) {   // main thread
-                    data.responseListener.onFailure(reasons, value);
-                    continueMessages();
-                }
-            });
-            return;   // the listener continues the queue
-        }
-    }
-
-    public abstract static class TranslateMessageListener extends TranslatorListener {
-        public abstract void onTranslatedMessage(ConversationMessage conversationMessage, long messageID, boolean isFinal);
-    }
-
-    private static class DataContainer{
-        private ConversationMessage conversationMessageToTranslate;
-        private CustomLocale languageOutput;
-        private int beamSize;
-        private final TranslateListener responseListener;
-
-
-        private DataContainer(ConversationMessage conversationMessageToTranslate, CustomLocale languageOutput, int beamSize, TranslateListener responseListener){
-            this.conversationMessageToTranslate = conversationMessageToTranslate;
-            this.languageOutput = languageOutput;
-            this.responseListener = responseListener;
-            this.beamSize = beamSize;
-        }
-    }
-
     public void setLastInputText(@Nullable GuiMessage lastInputText){
         this.lastInputText = lastInputText;
     }
@@ -960,86 +848,6 @@ public class Translator extends NeuralNetworkApi {
                 } catch (Exception e) {
                     e.printStackTrace();
                     if(listener != null) mainHandler.post(() -> listener.onFailure(new int[]{0}, 0)); //todo: implementare una vera gestione degli errori
-                }
-            }
-        }).start();
-    }
-
-    public void loadSrcLangResourcesForPeer(CustomLocale lang, Peer peer, @Nullable GeneralListener listener){
-        new Thread(() -> {
-            synchronized (langResourcesLock) {
-                try {
-                    //execution of language resource loading
-                    languageResourcesManager.setSrcLangResourcesForPeer(lang, peer);
-                    //we notify the success of the loading
-                    mainHandler.post(() -> {
-                        if(listener != null) listener.onSuccess();
-                    });
-                } catch (Exception e) {
-                    e.printStackTrace();
-                    if(listener != null) mainHandler.post(() -> listener.onFailure(new int[]{0}, 0)); //todo: implementare una vera gestione degli errori
-                }
-            }
-        }).start();
-    }
-
-    public void loadTgtLangResourcesForConversation(CustomLocale lang, @Nullable GeneralListener listener){
-        new Thread(() -> {
-            synchronized (langResourcesLock) {
-                try {
-                    //execution of language resource loading
-                    languageResourcesManager.setTgtLangResourcesForConversation(lang);
-                    //we notify the success of the loading
-                    mainHandler.post(() -> {
-                        if(listener != null) listener.onSuccess();
-                    });
-                } catch (Exception e) {
-                    e.printStackTrace();
-                    if(listener != null) mainHandler.post(() -> listener.onFailure(new int[]{0}, 0)); //todo: implementare una vera gestione degli errori
-                }
-            }
-        }).start();
-    }
-
-    public void updatePeer(Peer oldPeer, Peer newPeer){
-        languageResourcesManager.updatePeer(oldPeer, newPeer);
-    }
-
-    public void unloadSrcLangResourcesForPeer(Peer peer, @Nullable GeneralListener listener){
-        new Thread(() -> {
-            synchronized (langResourcesLock) {
-                try {
-                    //execution of language resource unloading
-                    languageResourcesManager.unloadSrcLangResourcesForPeer(peer);
-                    //we notify the success of the unloading
-                    mainHandler.post(() -> {
-                        if(listener != null) listener.onSuccess();
-                    });
-                } catch (Exception e) {
-                    e.printStackTrace();
-                    mainHandler.post(() -> {
-                        if(listener != null) listener.onFailure(new int[]{0}, 0);
-                    });    //todo: implementare una vera gestione degli errori
-                }
-            }
-        }).start();
-    }
-
-    public void unloadAllLangResourcesForConversation(@Nullable GeneralListener listener){
-        new Thread(() -> {
-            synchronized (langResourcesLock) {
-                try {
-                    //execution of language resource unloading
-                    languageResourcesManager.unloadAllLangResourcesForConversation();
-                    //we notify the success of the unloading
-                    mainHandler.post(() -> {
-                        if(listener != null) listener.onSuccess();
-                    });
-                } catch (Exception e) {
-                    e.printStackTrace();
-                    mainHandler.post(() -> {
-                        if(listener != null) listener.onFailure(new int[]{0}, 0);
-                    });    //todo: implementare una vera gestione degli errori
                 }
             }
         }).start();

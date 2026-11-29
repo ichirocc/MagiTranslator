@@ -19,7 +19,6 @@ package nie.translator.rtranslator.tools;
 import android.os.Handler;
 import android.os.Looper;
 
-import nie.translator.rtranslator.bluetooth.tools.CustomCountDownTimer;
 
 public class Timer {
     private final long hourMillis=3600000;

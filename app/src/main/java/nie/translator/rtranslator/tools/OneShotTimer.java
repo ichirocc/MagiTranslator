@@ -1,12 +1,12 @@
-package nie.translator.rtranslator.bluetooth.tools;
+package nie.translator.rtranslator.tools;
 
-public class Timer {
+public class OneShotTimer {
     private CustomCountDownTimer countDownTimer;
     private boolean isFinished = false;
     private Callback callback;
     private final Object lock = new Object();
 
-    public Timer(long duration) {
+    public OneShotTimer(long duration) {
         countDownTimer = new CustomCountDownTimer(duration, duration) {
             @Override
             public void onTick(long millisUntilFinished) {

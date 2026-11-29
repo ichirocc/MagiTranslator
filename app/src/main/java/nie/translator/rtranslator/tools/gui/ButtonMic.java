@@ -36,7 +36,6 @@ import nie.translator.rtranslator.R;
 import nie.translator.rtranslator.tools.Tools;
 import nie.translator.rtranslator.tools.gui.animations.CustomAnimator;
 import nie.translator.rtranslator.voice_translation.VoiceTranslationActivity;
-import nie.translator.rtranslator.voice_translation._conversation_mode._conversation.main.ConversationMainFragment;
 
 
 public class ButtonMic extends DeactivableButton {
@@ -102,22 +101,6 @@ public class ButtonMic extends DeactivableButton {
         colorMutedActivated = new ButtonMicColor(GuiTools.getColorStateList(context,R.attr.colorPrimaryStrong), GuiTools.getColorStateList(context,R.attr.colorBackgroundColored));
         colorDeactivated = new ButtonMicColor(GuiTools.getColorStateList(context,R.attr.colorTextInverted), GuiTools.getColorStateList(context,R.attr.colorDeactivated));
         colorMutedDeactivated = new ButtonMicColor(GuiTools.getColorStateList(context,R.attr.colorTextLevel3), GuiTools.getColorStateList(context,R.attr.colorDeactivatedLite));
-    }
-
-    public void deleteEditText(VoiceTranslationActivity activity, final ConversationMainFragment fragment, final ButtonKeyboard buttonKeyboard, final EditText editText, ImageButton micPlaceHolder) {
-        animator.animateDeleteEditText(activity, this, buttonKeyboard, editText, micPlaceHolder, new CustomAnimator.Listener() {
-            @Override
-            public void onAnimationStart() {
-                fragment.setInputActive(false);
-                buttonKeyboard.setClickable(false);
-            }
-
-            @Override
-            public void onAnimationEnd() {
-                fragment.setInputActive(true);
-                buttonKeyboard.setClickable(true);
-            }
-        });
     }
 
     public int getState() {

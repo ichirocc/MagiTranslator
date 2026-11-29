@@ -70,8 +70,9 @@ public class AccessActivity extends GeneralActivity {
             fragment = getSupportFragmentManager().getFragment(savedInstanceState, "fragment_inizialization");
         } else {
             final SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
-            String savedUserName = sharedPreferences.getString("name", "");
-            if(savedUserName.length()>0){  //means that the user has already inserted the info in UserDataFragment, so we can start directly the DownloadFragment or the ModelManagerFragment
+            //the setup step was done (privacy accepted; versions with the Bluetooth conversation mode saved a user name there instead),
+            //so we can start directly the DownloadFragment or the ModelManagerFragment
+            if(sharedPreferences.getBoolean(UserDataFragment.PREF_PRIVACY_ACCEPTED, false) || sharedPreferences.getString("name", "").length() > 0){
                 DownloadManager downloadManager = new DownloadManager(this);
                 ArrayList<DownloadGroupInfo> savedDownloadStatus = downloadManager.getSavedDownloadStatus();
                 int index = savedDownloadStatus.indexOf(global.getInitialDownloadInfo());

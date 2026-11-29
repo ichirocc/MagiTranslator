@@ -28,22 +28,7 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />-->
 
-    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
-    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
-    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/>
-    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
-    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <uses-permission
-        android:name="android.permission.ACCESS_FINE_LOCATION"
-        android:maxSdkVersion="30"/>
-    <uses-permission
-        android:name="android.permission.ACCESS_COARSE_LOCATION"
-        android:maxSdkVersion="30"/>
-
-    <!--<uses-permission android:name="android.permission.BLUETOOTH" />
-    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />-->
+    <!-- no Bluetooth or location permission: they were for the two-phone Bluetooth conversation mode (removed) -->
 
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
@@ -92,31 +77,16 @@
             android:exported="true"
             android:launchMode="singleTask" />
         <activity android:name="nie.translator.rtranslator.GeneralActivity" />
-        <activity android:name="nie.translator.rtranslator.tools.ImageActivity"
-            android:exported="true"
-            android:launchMode="singleTask" />
         <activity
             android:name="nie.translator.rtranslator.voice_translation.FullScreenTextActivity"
             android:theme="@style/Theme.RTranslator.FullScreen"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
 
-        <service android:name="nie.translator.rtranslator.voice_translation._conversation_mode._conversation.ConversationService"
-            android:foregroundServiceType="dataSync|microphone"/>
         <service android:name="nie.translator.rtranslator.voice_translation._walkie_talkie_mode._walkie_talkie.WalkieTalkieService"
             android:foregroundServiceType="dataSync|microphone"/>
         <service android:name="nie.translator.rtranslator.GeneralService" />
         <service android:name=".downloader.DownloaderService"
             android:foregroundServiceType="dataSync" />
-
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="com.magi.translator.gallery.provider"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/filepaths" />
-        </provider>
 
         <uses-library
             android:name="com.sec.android.app.multiwindow"
