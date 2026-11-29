@@ -199,6 +199,44 @@ public class JaNeLibraryTest {
         for (JaNeTranslator.Candidate c : r.candidates) System.out.println("     " + c);
         eq("तानाका जी ३ बजे आउनुहुन्छ।", r.text, "rerank picks faithful candidate");
         eq("ありがとう。", JaNeTranslator.collapseJa("ありがとう。ありがとう。"), "collapse ja loop");
+        // one translator, many threads at once: each request keeps its own memo of model calls (a shared one was
+        // cleared by every new request and read/written by several threads at once)
+        {
+            final java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+            Backend slow = (text, s, t) -> {
+                calls.incrementAndGet();
+                Thread.sleep(1);
+                return "ja".equals(s) ? "NE[" + text + "]" : text.replaceAll("^NE\\[|\\]$", "");
+            };
+            final JaNeTranslator shared = new JaNeTranslator(slow, Glossary.withDefaults());
+            final java.util.List<String> wrong = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
+            Thread[] threads = new Thread[8];
+            for (int i = 0; i < threads.length; i++) {
+                final int id = i;
+                threads[i] = new Thread(() -> {
+                    try {
+                        for (int k = 0; k < 15; k++) {
+                            String ja = "文" + id + "の" + k + "番です";
+                            String out = shared.translate(ja, "ja", "ne").text;
+                            if (!out.contains(id + "の" + k + "番")) wrong.add(ja + " -> " + out);
+                        }
+                    } catch (Exception e) { wrong.add(e.toString()); }
+                });
+                threads[i].start();
+            }
+            for (Thread th : threads) th.join();
+            eq("[]", wrong.toString(), "8 threads on one translator: every result is its own request's");
+            // the memo itself: another request starting (and clearing its memo) mid-way does not clear this one's
+            final java.util.concurrent.atomic.AtomicInteger decoded = new java.util.concurrent.atomic.AtomicInteger();
+            final JaNeTranslator.MemoBackend memo = new JaNeTranslator.MemoBackend((text, s, t) -> { decoded.incrementAndGet(); return "x"; });
+            memo.clear();
+            memo.translate("同じ文", "ja", "ne");
+            Thread other = new Thread(memo::clear);
+            other.start();
+            other.join();
+            memo.translate("同じ文", "ja", "ne");
+            eq("1", String.valueOf(decoded.get()), "a request elsewhere clearing its memo leaves this request's entries");
+        }
         // lexicographic: a candidate that keeps the negation wins even if its round-trip score is lower
         Map<String, String> f2 = new HashMap<>();
         f2.put("明日は行きません。", "म भोलि जान्छु।");                     // whole: negation lost (wrong)
@@ -901,6 +939,13 @@ public class JaNeLibraryTest {
         eq("यो कति हो?", NePunctuation.restore("यो कति हो?"), "already a question: unchanged");
         eq("hello", NePunctuation.restore("hello"), "non-Devanagari untouched");
         eq("म कहिलेकाहीं पौडी खेल्छु।", NePunctuation.restore("म कहिलेकाहीं पौडी खेल्छु"), "कहिलेकाहीं is not कहिले");
+        // embedded questions are statements; a direct question about knowing stays one
+        eq("मलाई थाहा छैन कहाँ जाने।", NePunctuation.restore("मलाई थाहा छैन कहाँ जाने"), "embedded: where to go -> danda");
+        eq("उसले कसरी काम गर्छ भन्ने मलाई थाहा छ।", NePunctuation.restore("उसले कसरी काम गर्छ भन्ने मलाई थाहा छ"), "embedded: how he works -> danda");
+        eq("डाक्टरलाई किन दुख्छ भनेर सोध्नुहोस्।", NePunctuation.restore("डाक्टरलाई किन दुख्छ भनेर सोध्नुहोस्"), "embedded: ask why -> danda");
+        eq("के तपाईंलाई थाहा छ उहाँ कहाँ हुनुहुन्छ?", NePunctuation.restore("के तपाईंलाई थाहा छ उहाँ कहाँ हुनुहुन्छ"), "direct: के + knowing -> ?");
+        eq("उहाँ कहाँ हुनुहुन्छ थाहा छ कि?", NePunctuation.restore("उहाँ कहाँ हुनुहुन्छ थाहा छ कि"), "direct: ... थाहा छ कि -> ?");
+        eq("औषधि कहिले खाने?", NePunctuation.restore("औषधि कहिले खाने"), "direct: when to take the medicine -> ?");
         // chrF fast path (n-grams packed into longs) == reference implementation, on random text with Japanese,
         // Devanagari, spaces/punctuation and characters outside the BMP (those take the reference path)
         java.util.Random rnd = new java.util.Random(42);
