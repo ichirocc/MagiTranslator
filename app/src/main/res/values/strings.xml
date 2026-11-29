@@ -279,4 +279,8 @@
     <string name="plamo_license_accept">Accept and download</string>
     <string name="plamo_license_decline">Cancel</string>
     <string name="plamo_adapter_imported">Personal PLaMo adapter imported (%1$d MB). It is used for Japanese ⇄ Nepali from the next translation.</string>
+    <string name="preference_title_show_log">Show log</string>
+    <string name="preference_description_show_log">The last crash and the app\'s recent log (to copy or share when reporting a problem)</string>
+    <string name="log_share">Share</string>
+    <string name="log_copy">Copy</string>
 </resources>

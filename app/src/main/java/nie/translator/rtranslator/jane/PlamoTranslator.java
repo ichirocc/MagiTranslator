@@ -45,8 +45,10 @@ public final class PlamoTranslator {
     public void setPhraseBook(PhraseBook p) { phrases = p == null ? new PhraseBook() : p; }
 
     /** examples given before the history: at most this many, at least this similar (Dice on character bigrams) */
-    static final int MAX_EXAMPLES = 2;
-    static final double MIN_EXAMPLE_SIMILARITY = 0.4;
+    // 3 examples at 0.3 similarity: the only setting up on all of dev/A/B (2026-11-28, ja->ne chrF++ dev 53.2->54.8,
+    // A 49.2->49.8, B 53.3->53.5; 4 at 0.3 lowered B, 3 at 0.4 lowered A), about +70 ms to the first draft on a PC
+    static final int MAX_EXAMPLES = 3;
+    static final double MIN_EXAMPLE_SIMILARITY = 0.3;
     private volatile boolean useExamples = true;
     private volatile double minExampleSimilarity = MIN_EXAMPLE_SIMILARITY;
 
@@ -114,7 +116,7 @@ public final class PlamoTranslator {
         String q = historyTurns > 0 ? lastQuestionJa : null;
         lastQuestionJa = null;
         String m = JaIdioms.rewrite(JaNormalizer.modernize(JaAnswer.declines(q == null ? norm : JaAnswer.clarify(q, norm))));
-        List<Glossary.Term> terms = glossary.termsJaNe(m, null, MAX_TERMS);
+        List<Glossary.Term> terms = commonDropped(glossary.termsJaNe(m, null, MAX_TERMS));
         JaNeTranslator.Candidate best = run("ja", "ne", m, terms);
         JaPerson.Person who = JaPerson.of(m);
         if (JaPerson.contradicts(who, best.output)) best = withJaSubject(m, who, terms, best);
@@ -264,6 +266,12 @@ public final class PlamoTranslator {
         JaNeTranslator.Candidate plain;
         try {
             plain = candidate(ex.isEmpty() ? "plamo" : "plamo+examples", src, tgt, text, ex, terms, required);
+        } catch (java.io.IOException tooLong) {
+            // examples can take the prompt over the context budget: then without them (a cancel is passed on)
+            String why = tooLong.getMessage();
+            if (ex.isEmpty() || (why != null && why.contains("cancel"))) throw tooLong;
+            draftPrefix.setLength(0);
+            plain = candidate("plamo", src, tgt, text, Collections.emptyList(), terms, required);
         } finally {
             activeDraft = null;
         }
@@ -274,6 +282,19 @@ public final class PlamoTranslator {
         }
         if (first == null) return plain;
         return JaNeTranslator.better(plain, first) ? plain : first;
+    }
+
+    /** Glossary hints for everyday words (in more than 0.5% of the phrase-book sentences: これ, 少し, 確認 ...)
+     *  are dropped: the model knows them, ignored them, and one started a loop. Measured 2026-11-28 with the
+     *  examples on: ja->ne chrF++ dev 53.1->53.2, A 48.7->49.2, B 52.5->53.3. */
+    static final double COMMON_TERM_SHARE = 0.005;
+
+    private List<Glossary.Term> commonDropped(List<Glossary.Term> terms) {
+        PhraseBook b = phrases;
+        if (b.size() < 200) return terms;   // too small a book to tell everyday words
+        List<Glossary.Term> out = new ArrayList<>();
+        for (Glossary.Term t : terms) if (b.jaShare(t.source) <= COMMON_TERM_SHARE) out.add(t);
+        return out;
     }
 
     private static boolean loops(JaNeTranslator.Candidate c) {
