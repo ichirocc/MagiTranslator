@@ -44,6 +44,12 @@
         <item name="cardViewStyle">@style/CardView</item>
         <item name="preferenceTheme">@style/PreferenceThemeOverlay.v14.Material</item>
         <item name="materialButtonStyle">@style/Widget.RTranslator.Button</item>
+        <item name="textAppearanceButton">@style/TextAppearance.RTranslator.Button</item>
+        <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.RTranslator.Small</item>
+        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.RTranslator.Medium</item>
+        <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.RTranslator.Large</item>
+        <item name="android:textAppearanceListItem">@style/TextAppearance.RTranslator.ListItem</item>
+        <item name="android:textAppearanceListItemSecondary">@style/TextAppearance.RTranslator.ListItemSecondary</item>
         <!--<item name="android:enforceNavigationBarContrast">false</item>-->
     </style>
 

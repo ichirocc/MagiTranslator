@@ -23,6 +23,43 @@
 
     <style name="Widget.RTranslator.Button" parent="Widget.MaterialComponents.Button">
         <item name="rippleColor">#33000000</item>   <!-- This will make ripple effects dark even if the colorOnPrimary is white -->
+        <item name="cornerRadius">14dp</item>
+    </style>
+
+    <!-- 2026-11-30 calmer, rounder UI: buttons in normal case, softer corners, larger list titles (theme-wide) -->
+    <style name="TextAppearance.RTranslator.Button" parent="TextAppearance.MaterialComponents.Button">
+        <item name="android:textAllCaps">false</item>
+        <item name="textAllCaps">false</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:fontFamily">@font/nunito_sans_semibold</item>
+    </style>
+
+    <style name="TextAppearance.RTranslator.ListItem" parent="TextAppearance.AppCompat.Subhead">
+        <item name="android:textSize">17sp</item>
+        <item name="android:fontFamily">@font/nunito_sans_semibold</item>
+        <item name="android:textColor">?attr/colorTextLevel0</item>
+    </style>
+
+    <style name="TextAppearance.RTranslator.ListItemSecondary" parent="TextAppearance.AppCompat.Body1">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">?attr/colorTextLevel4</item>
+        <item name="android:lineSpacingMultiplier">1.15</item>
+    </style>
+
+    <style name="ShapeAppearance.RTranslator.Small" parent="ShapeAppearance.MaterialComponents.SmallComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">12dp</item>
+    </style>
+
+    <style name="ShapeAppearance.RTranslator.Medium" parent="ShapeAppearance.MaterialComponents.MediumComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">16dp</item>
+    </style>
+
+    <style name="ShapeAppearance.RTranslator.Large" parent="ShapeAppearance.MaterialComponents.LargeComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">24dp</item>
     </style>
 
     <style name="CustomCardViewStyle" parent="@style/Widget.MaterialComponents.CardView">
