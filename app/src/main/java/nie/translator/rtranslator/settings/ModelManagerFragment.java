@@ -528,6 +528,7 @@ public class ModelManagerFragment extends Fragment {
             ResourceManager tatoebaManager = resourceManagers.get("tatoebaManager");
             if(tatoebaManager == null || !downloadManager.checkDownloadCompleted(tatoebaManager.getDownloadInfo())){
                 listener.onFailure(new int[]{ApplySettingsStage.TATOEBA.ordinal(), ErrorCodes.NO_DOWNLOADED_RESOURCE}, Translator.HY_MT);
+                return;   //like the checks above: the settings were applied anyway (Tatoeba on without its data) after the failure
             }
         }
         //apply translation status

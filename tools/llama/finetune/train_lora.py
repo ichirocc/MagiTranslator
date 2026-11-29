@@ -71,15 +71,29 @@ def target_loss(ids, lab, att):
     logits = core.lm_head(h[sel]).float()
     return torch.nn.functional.cross_entropy(logits, y[sel])
 
-resume = os.environ.get('RESUME')   # "dir:step": LoRA weights of a checkpoint, schedule continued from that step
+resume = os.environ.get('RESUME')   # "dir:step": continue from a checkpoint (its own step), or start from its weights
 start = 0
+resume_state = None
 if resume:
     from safetensors.torch import load_file
     rdir, start = resume.rsplit(':', 1); start = int(start)
     from peft import set_peft_model_state_dict
     set_peft_model_state_dict(model, load_file(os.path.join(rdir, 'adapter_model.safetensors'), device=DEV))
-    for _ in range(start): sched.step()
-    print(f'resumed from {rdir} at step {start}', flush=True)
+    state_path = os.path.join(rdir, 'trainer_state.pt')
+    saved = torch.load(state_path, map_location='cpu', weights_only=False) if os.path.exists(state_path) else None
+    # only a true continuation (the step given is the checkpoint's own) restores the trainer state; "dir:0" starts a
+    # new run on those weights (e.g. distillation on top of the dictionary adapter) with a fresh optimizer and schedule
+    if saved is not None and saved.get('step') == start:
+        # the optimizer moments, schedule, random state and place in the batch order: the run goes on exactly as if
+        # it had not stopped (restoring the weights alone restarted AdamW from zero and the data from the top)
+        resume_state = saved
+        opt.load_state_dict(resume_state['optimizer'])
+        sched.load_state_dict(resume_state['scheduler'])
+        print(f'resumed from {rdir} at step {start} (optimizer, schedule and data position restored)', flush=True)
+    else:
+        for _ in range(start): sched.step()
+        print(f'started from the weights of {rdir} at step {start} (no matching trainer_state.pt: a new run on them, or '
+              f'an older checkpoint); AdamW starts again and the data order from the top', flush=True)
 
 def rss_gb():
     return int(open('/proc/self/statm').read().split()[1]) * os.sysconf('SC_PAGE_SIZE') / 2**30
@@ -87,9 +101,21 @@ def rss_gb():
 model.train()
 rnd = random.Random(0)
 step, t0, run = start, time.time(), []
+next_k = 0   # where in the current (shuffled) batch order the next step starts
+if resume_state is not None:
+    rnd.setstate(resume_state['rng'])
+    batches = resume_state['batches']
+    next_k = resume_state['next_k']
+
+def save_checkpoint(path, k_next):
+    model.save_pretrained(path)
+    torch.save({'optimizer': opt.state_dict(), 'scheduler': sched.state_dict(), 'step': step,
+                'rng': rnd.getstate(), 'batches': batches, 'next_k': k_next}, os.path.join(path, 'trainer_state.pt'))
+
 while step < total:
-    rnd.shuffle(batches)
-    for k in range(0, len(batches), ACC):
+    if next_k == 0:
+        rnd.shuffle(batches)
+    for k in range(next_k, len(batches), ACC):
         for ix in batches[k:k + ACC]:
             ids, lab, att = collate(ix)
             loss = target_loss(ids, lab, att) / ACC
@@ -104,7 +130,9 @@ while step < total:
             done_steps = step - start
             print(f'step {step}/{total} loss {sum(run[-20:]) / len(run[-20:]):.3f} lr {sched.get_last_lr()[0]:.2e} {el / done_steps:.1f}s/step eta {el / done_steps * (total - step) / 60:.0f} min rss {rss_gb():.1f} GB', flush=True)
         if step % int(os.environ.get('SAVE_EVERY', '50')) == 0 or step == total:   # SAVE_EVERY: checkpoints often enough that a stopped run resumes nearby
-            model.save_pretrained(os.path.join(out, f'step{step}'))
+            k_next = k + ACC if k + ACC < len(batches) else 0
+            save_checkpoint(os.path.join(out, f'step{step}'), k_next)
         if step >= total:
             break
+    next_k = 0
 print('done', flush=True)

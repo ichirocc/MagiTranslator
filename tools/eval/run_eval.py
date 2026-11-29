@@ -177,6 +177,11 @@ def main(argv=None):
     a = ap.parse_args(argv)
 
     testset = read_testset(a.testset, a.verified_only)
+    # scoring needs references (review_sheet.py reads drafts with empty ones through read_testset, so the check is
+    # here): a draft row scored against nothing is 0.0 chrF, which would pass for a real result
+    empty = [r["id"] for r in testset if not r["reference"].strip()]
+    if empty:
+        ap.error(f"{len(empty)} row(s) without a reference (unreviewed drafts?), e.g. {empty[:3]}; use --verified-only")
     systems = OrderedDict()
     for spec in a.system:
         name, _, path = spec.partition("=")

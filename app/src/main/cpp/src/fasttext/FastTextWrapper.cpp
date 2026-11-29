@@ -17,6 +17,7 @@
 #include <jni.h>
 #include <string>
 #include <sstream>
+#include <stdexcept>
 #include <android/log.h>
 #include <fasttext.h>   // libs/fastText/src, a system include directory (fasttext/CMakeLists.txt)
 
@@ -31,9 +32,18 @@ extern "C" JNIEXPORT void JNICALL
 Java_nie_translator_rtranslator_voice_1translation_neural_1networks_translation_LanguageDetector_loadModel(JNIEnv* env, jobject /* this */, jlong ptr, jstring path) {
     auto* ft = reinterpret_cast<fasttext::FastText*>(ptr);
     const char* pathStr = env->GetStringUTFChars(path, nullptr);
+    if (pathStr == nullptr) return;   // OutOfMemoryError pending in Java
 
-    // Load the .bin or .ftz model
-    ft->loadModel(pathStr);
+    // Load the .bin or .ftz model. fastText throws std::invalid_argument for a missing or malformed file: a C++
+    // exception must not cross the JNI boundary (it ends the process), so it becomes a Java exception
+    try {
+        ft->loadModel(pathStr);
+    } catch (const std::exception& e) {
+        env->ReleaseStringUTFChars(path, pathStr);
+        jclass cls = env->FindClass("java/lang/IllegalArgumentException");
+        if (cls != nullptr) env->ThrowNew(cls, e.what());
+        return;
+    }
     env->ReleaseStringUTFChars(path, pathStr);
 }
 

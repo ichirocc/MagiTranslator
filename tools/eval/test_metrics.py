@@ -144,7 +144,10 @@ class ValidatorPortTest(unittest.TestCase):
         self.assertEqual(self.kinds("確認しますね。", "म जाँच गर्छु है।", "ja-ne"), [])
         self.assertEqual(self.kinds("「確認」を押します。", "पक्का बटन थिच्नुहोस्।", "ja-ne"), [])
         self.assertEqual(self.kinds("ペンを貸してください。", "कलम सापटी लिनुहोस्।", "ja-ne"), ["DIRECTION_REVERSED"])
-        self.assertEqual(self.kinds("今度は一人でやってみましょう。", "अब आफूखुसी गर्नुहोस्।", "ja-ne"), ["GUIDANCE_REVERSED"])
+        # 一人で counts as 1 (kanji numerals are compared, as the app sees its normalised source): this wrong
+        # rendering has no एक्लै (alone = 1), so the number is lost too
+        self.assertEqual(self.kinds("今度は一人でやってみましょう。", "अब आफूखुसी गर्नुहोस्।", "ja-ne"), ["NUMBER_LOST", "GUIDANCE_REVERSED"])
+        self.assertEqual(self.kinds("今度は一人でやってみましょう。", "अब एक्लै गरेर हेरौं।", "ja-ne"), [])
         self.assertEqual(M.validate("明日は雨でしょう。", "भोलि पानी पर्छ।", "ja-ne"), [("CONJECTURE_LOST", False, None)])
         self.assertEqual(M.validate("ここで写真を撮ってもいいですか？", "यहाँ फोटो खिच्ने?", "ja-ne")[-1], ("PERMISSION_LOST", False, None))
 

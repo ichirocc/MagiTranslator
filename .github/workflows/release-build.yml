@@ -81,6 +81,7 @@ jobs:
           java -cp /tmp/jt nie.translator.rtranslator.downloader.ModelStoreTest     # atomic install, rollback, manifest signature
           python3 -I tools/eval/test_metrics.py   # eval metrics must stay in sync with the Java validator
           python3 -I tools/eval/test_eval_dataset.py   # eval dataset tools (build_candidates, review_sheet, run_eval extensions)
+          python3 -I tools/llama/finetune/test_build_data.py   # training histories must not leak held-out dev examples
           # Java validator vs its Python port (identical verdict text): seed + test_v1 sources x every stored
           # candidate (seed references and all docs/eval/outputs/*.tsv, i.e. raw, v1-v5, with/without dictionaries)
           java -cp /tmp/jt nie.translator.rtranslator.jane.ValidatorParityDump tools/eval/testset_seed.tsv \

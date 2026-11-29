@@ -76,6 +76,9 @@ def chrf_pp_sentence(hyp, ref):
 
 def chrf_pp_corpus(hyps, refs):
     """Corpus chrF++ (stats summed over sentences, as sacrebleu does)."""
+    hyps, refs = list(hyps), list(refs)
+    if len(hyps) != len(refs):   # zip() dropped the extra sentences silently
+        raise ValueError(f"hypothesis/reference length mismatch: {len(hyps)} != {len(refs)}")
     total = None
     for h, r in zip(hyps, refs):
         st = chrf_stats(h, r)
@@ -86,6 +89,9 @@ def chrf_pp_corpus(hyps, refs):
 def chrf_pp_corpus_multi(hyps, refs_list):
     """Corpus chrF++ with several references per sentence (sacrebleu's rule): each sentence adds the stats of
     the reference it matches best. refs_list[i] is a list of references for hyps[i]; empty ones are ignored."""
+    hyps, refs_list = list(hyps), list(refs_list)
+    if len(hyps) != len(refs_list):
+        raise ValueError(f"hypothesis/reference length mismatch: {len(hyps)} != {len(refs_list)}")
     total = None
     for h, refs in zip(hyps, refs_list):
         refs = [r for r in refs if r and r.strip()]
@@ -102,7 +108,7 @@ _NUMBER = re.compile(r"[0-9]+(?:\.[0-9]+)?")  # Java \d is ASCII-only by default
 
 _NE_LETTER = "\u0900-\u0963\u0966-\u097F"
 # whole Nepali number words 1-20, the tens and 25 (छ = 6 is left out: it is also the copula "is"; सत्र = 17 also "session")
-_NE_NUMBER_VALUE = {"एक": "1", "दुई": "2", "तीन": "3", "चार": "4", "पाँच": "5", "सात": "7", "आठ": "8", "नौ": "9", "दश": "10", "दस": "10", "एघार": "11", "बाह्र": "12", "तेह्र": "13", "चौध": "14", "पन्ध्र": "15", "सोह्र": "16", "अठार": "18", "उन्नाइस": "19", "बीस": "20", "पच्चीस": "25", "तीस": "30", "चालीस": "40", "पचास": "50", "साठी": "60", "सत्तरी": "70", "असी": "80", "नब्बे": "90"}
+_NE_NUMBER_VALUE = {"एक": "1", "एक्लै": "1", "दुई": "2", "तीन": "3", "चार": "4", "पाँच": "5", "सात": "7", "आठ": "8", "नौ": "9", "दश": "10", "दस": "10", "एघार": "11", "बाह्र": "12", "तेह्र": "13", "चौध": "14", "पन्ध्र": "15", "सोह्र": "16", "अठार": "18", "उन्नाइस": "19", "बीस": "20", "पच्चीस": "25", "तीस": "30", "चालीस": "40", "पचास": "50", "साठी": "60", "सत्तरी": "70", "असी": "80", "नब्बे": "90"}
 # एक in एक छिन (a moment), एक पटक (once), एक-एक / एक-अर्का (one by one, each other) ... is not a count
 _NE_ONE_IDIOM = "(?!\\s*(?:छिन|पटक|चोटि|चोटी|गाँस|किसिम|प्रकार|दम|साथ|-|‑))"
 _NE_NUMBER_WORD = re.compile("(?<![" + _NE_LETTER + "])(" + "|".join("(?<![-‑])" + w + _NE_ONE_IDIOM if w == "एक" else w for w in sorted(_NE_NUMBER_VALUE, key=len, reverse=True)) + ")(?![" + _NE_LETTER + "])")
@@ -559,7 +565,7 @@ def validate(src, hyp, direction, required_targets=None):
     issues = []
     if direction == "ja-ne":
         s, t = analyze_ja(src), analyze_ne(hyp)
-        _check_numbers(s["numbers"], t["numbers"], issues)
+        _check_numbers(s["numbers_norm"], t["numbers_norm"], issues)
         if s["negated"] != t["negated"]:
             issues.append(("NEGATION_LOST", True, None) if s["negated"] else ("NEGATION_ADDED", False, None))
         for term in required_targets or []:

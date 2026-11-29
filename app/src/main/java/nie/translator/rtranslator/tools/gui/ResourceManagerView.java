@@ -213,7 +213,9 @@ public class ResourceManagerView extends ConstraintLayout {
                         }
                         break;
                     case EMPTY:
-                        if (oldState == State.DOWNLOADING || oldState == State.DOWNLOADED) {
+                        //from PAUSED too (deleting a paused download): the row kept showing the paused state and could
+                        //not be downloaded again at once; the animation already takes the play icon in that case
+                        if (oldState == State.DOWNLOADING || oldState == State.PAUSED || oldState == State.DOWNLOADED) {
                             ImageView pauseOrResumeIcon;
                             if (pauseIcon.getVisibility() == View.VISIBLE) {
                                 pauseOrResumeIcon = pauseIcon;

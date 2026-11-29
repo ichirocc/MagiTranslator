@@ -57,7 +57,10 @@ def main():
             entries.append(rel + "/")
             entries += [rel + "/" + f for f in files]
         method = zipfile.ZIP_STORED if stored else zipfile.ZIP_DEFLATED
-        with zipfile.ZipFile(dst, "w") as out:
+        # written next to dst and moved into place at the end: opening dst for writing truncated an earlier build
+        # at once, and a failure in the middle left a broken zip under the final name
+        tmp_dst = dst + ".tmp"
+        with zipfile.ZipFile(tmp_dst, "w") as out:
             for name in sorted(entries):
                 info = zipfile.ZipInfo(name, FIXED_TIME)
                 info.create_system = 3
@@ -69,9 +72,12 @@ def main():
                     info.compress_type = method
                     with open(os.path.join(work, name), "rb") as f, out.open(info, "w") as w:   #files < 2 GiB: plain (non-ZIP64) headers
                         shutil.copyfileobj(f, w, 1 << 20)
+        os.replace(tmp_dst, dst)
         print(f"{dst}: {os.path.getsize(dst)} bytes, sha256 {sha256(dst)}")
     finally:
         shutil.rmtree(work)
+        if os.path.exists(dst + ".tmp"):
+            os.remove(dst + ".tmp")
 
 if __name__ == "__main__":
     main()

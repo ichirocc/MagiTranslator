@@ -3,7 +3,7 @@ small fixes, trailing English stripped from the Nepali side; test = the 3 held-o
 usage: kd3_rebuild.py mhlw_pairs.tsv drops.txt real_plus_mhlw.unreviewed.jsonl out_dir"""
 import json, re, sys
 sys.path.insert(0, __file__.rsplit('/', 1)[0])
-from build_ft_data import prompt, TAG
+from build_data import prompt, TAG   # build_ft_data was renamed build_data
 pairs, drops, oldreal, out = sys.argv[1:5]
 TEST = {'04_5_000951031.docx', '18_19_Rev.4.12.2024__.xlsx', '19_001251306.xlsx'}
 drop = {int(x) for x in open(drops).read().split()}

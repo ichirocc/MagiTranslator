@@ -107,6 +107,8 @@ def check_pair(ja, ne):
 
 
 def cmd_glossary(a):
+    if os.path.exists(a.out) and os.path.realpath(a.out) == os.path.realpath(a.file):
+        raise SystemExit("--out must not be the input file (it would be overwritten with the dictionary)")
     text = read_text(a.file)
     pairs, rejected, seen = [], [], set()
     for n, line in enumerate(text.splitlines(), 1):
