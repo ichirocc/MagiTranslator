@@ -142,7 +142,8 @@ public class Global extends Application implements DefaultLifecycleObserver {
         }
     }
 
-    public void initializeTranslator(Translator.GeneralListener initListener){
+    //initialize / delete are synchronized: two callers at once each saw null and both built one, and the first was never freed
+    public synchronized void initializeTranslator(Translator.GeneralListener initListener){
         if(translator == null) {
             translator = new Translator(this, getTranslationMode(), isUseMozillaForVoiceTranslation(), isUseTatoeba(), isUseTranslationDictionaries(), initListener);
         }else{
@@ -150,7 +151,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
         }
     }
 
-    public void initializeSpeechRecognizer(NeuralNetworkApi.InitListener initListener){
+    public synchronized void initializeSpeechRecognizer(NeuralNetworkApi.InitListener initListener){
         if(speechRecognizer == null) {
             vad = Vad.builder()
                     .setContext(this)
@@ -559,8 +560,10 @@ public class Global extends Application implements DefaultLifecycleObserver {
         return translator;
     }
 
-    public void deleteTranslator(){
+    public synchronized void deleteTranslator(){
+        Translator t = translator;
         translator = null;
+        if (t != null) t.destroy();   //free its sessions and PLaMo, not only the reference (as deleteSpeechRecognizer does)
     }
 
     @Nullable
@@ -568,9 +571,14 @@ public class Global extends Application implements DefaultLifecycleObserver {
         return speechRecognizer;
     }
 
-    public void deleteSpeechRecognizer(){
+    public synchronized void deleteSpeechRecognizer(){
         if (speechRecognizer != null) speechRecognizer.destroy();   //free its ONNX sessions and thread, not only the reference
         speechRecognizer = null;
+        //the VAD is made together with the recognizer (initializeSpeechRecognizer): freed with it, so a new one does not
+        //leave the old ONNX session behind
+        VadSilero v = vad;
+        vad = null;
+        if (v != null) { try { v.close(); } catch (Exception e) { android.util.Log.w("global", "vad close: " + e); } }
     }
 
     public boolean isForeground() {

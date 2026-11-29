@@ -565,6 +565,30 @@ public class Translator extends NeuralNetworkApi {
     }
 
     /** Closes every translation session field, ignoring nulls and sessions already closed (after a failed load). */
+    /**
+     * Frees the translation sessions and PLaMo (Global.deleteTranslator, e.g. after a failed load, before the next load
+     * creates a new Translator: dropping the reference alone left them to the garbage collector, native memory and all).
+     * Runs on its own thread under the translation lock, so a translation in progress finishes first and the caller
+     * (the main thread) is not blocked.
+     */
+    public void destroy() {
+        new Thread(() -> {
+            translationLock.lock();
+            try {
+                closeSessionsQuietly();
+                closePlamo();
+                Tokenizer t = tokenizer;
+                tokenizer = null;
+                if (t != null) t.close();
+                mode = -1;
+            } catch (Exception | Error e) {
+                Log.w("translation", "destroy: " + e);
+            } finally {
+                translationLock.unlock();
+            }
+        }, "translatorDestroy").start();
+    }
+
     private void closeSessionsQuietly() {
         for (OrtSession session : new OrtSession[]{encoderSession, decoderSession, cacheInitSession, embedSession, embedAndLmHeadSession}) {
             if (session != null) {
@@ -652,6 +676,12 @@ public class Translator extends NeuralNetworkApi {
             FileTools.copyAssetToInternalMemory(global, "sentencepiece_bpe.model");
         }
 
+        //the tokenizer of the previous model is freed: its native SentencePiece processor was never released, so every
+        //model load or switch left one more vocabulary on the native heap. This runs where the old model's sessions
+        //were just closed (onnxTranslationModelCleanup), so no translation is using it.
+        Tokenizer previousTokenizer = tokenizer;
+        tokenizer = null;
+        if (previousTokenizer != null) previousTokenizer.close();
         if(mode == MADLAD || mode == MADLAD_CACHE) {
             tokenizer = new Tokenizer(vocabPath, Tokenizer.MADLAD);
         }else if(mode == NLLB || mode == NLLB_CACHE) {
