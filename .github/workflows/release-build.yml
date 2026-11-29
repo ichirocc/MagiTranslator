@@ -66,6 +66,11 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/translation/HyTokenizerTest.java
           java -Dstdout.encoding=UTF-8 -cp /tmp/jttok nie.translator.rtranslator.voice_translation.neural_networks.voice.WhisperDetokenizerTest
           java -Dstdout.encoding=UTF-8 -cp /tmp/jttok nie.translator.rtranslator.voice_translation.neural_networks.translation.HyTokenizerTest
+          # near speech vs the room's sound (simulated rooms: quiet, fan, far voices, a bang)
+          mkdir -p /tmp/jtng && javac -encoding UTF-8 -d /tmp/jtng \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NoiseGate.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NoiseGateTest.java
+          java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.NoiseGateTest
           java -cp /tmp/jt nie.translator.rtranslator.tools.nn.UtilsTest   # beam search top-k == the old repeated scans
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.plamo.PlamoTest   # PLaMo prompts, glossary, history, license gate
           java -cp /tmp/jt nie.translator.rtranslator.downloader.ZipSafetyTest
