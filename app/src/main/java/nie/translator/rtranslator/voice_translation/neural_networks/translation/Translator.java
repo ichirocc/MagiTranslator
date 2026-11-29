@@ -668,7 +668,7 @@ public class Translator extends NeuralNetworkApi {
             }
         }
         if(onnxEnv == null) {
-            onnxEnv = OrtEnvironment.getEnvironment();
+            onnxEnv = nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.getEnvironment();
         }
         //we eventually transfer the NLLB vocab file from the assets to the internal memory (because the tokenizer can open vocab only via a path to internal or external memory)
         File outFile = new File(global.getFilesDir(), "sentencepiece_bpe.model");
@@ -694,24 +694,28 @@ public class Translator extends NeuralNetworkApi {
         boolean arena = true;
 
         OrtSession.SessionOptions decoderOptions = new OrtSession.SessionOptions();
+        nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(decoderOptions);   //the app-wide shared CPU pool (OrtRuntimeConfig)
         decoderOptions.setMemoryPatternOptimization(arena);
         decoderOptions.setCPUArenaAllocator(arena);
         decoderOptions.setOptimizationLevel(optDefaultLevel);
         decoderSession = onnxEnv.createSession(decoderPath, decoderOptions);
 
         OrtSession.SessionOptions encoderOptions = new OrtSession.SessionOptions();
+        nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(encoderOptions);   //the app-wide shared CPU pool (OrtRuntimeConfig)
         encoderOptions.setMemoryPatternOptimization(arena);
         encoderOptions.setCPUArenaAllocator(arena);
         encoderOptions.setOptimizationLevel(optDefaultLevel);
         if(mode != HY_MT) encoderSession = onnxEnv.createSession(encoderPath, encoderOptions);
 
         OrtSession.SessionOptions cacheInitOptions = new OrtSession.SessionOptions();
+        nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(cacheInitOptions);   //the app-wide shared CPU pool (OrtRuntimeConfig)
         cacheInitOptions.setMemoryPatternOptimization(arena);
         cacheInitOptions.setCPUArenaAllocator(arena);
         cacheInitOptions.setOptimizationLevel(optDefaultLevel);
         if(mode != HY_MT) cacheInitSession = onnxEnv.createSession(cacheInitializerPath, cacheInitOptions);
 
         OrtSession.SessionOptions embedAndLmHeadOptions = new OrtSession.SessionOptions();
+        nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(embedAndLmHeadOptions);   //the app-wide shared CPU pool (OrtRuntimeConfig)
         embedAndLmHeadOptions.setMemoryPatternOptimization(arena);
         embedAndLmHeadOptions.setCPUArenaAllocator(arena);
         embedAndLmHeadOptions.setOptimizationLevel(optDefaultLevel);

@@ -187,7 +187,7 @@ public class Recognizer extends NeuralNetworkApi {
     public Recognizer(Global global, final boolean returnResultOnlyAtTheEnd, final NeuralNetworkApi.InitListener initListener) {
         this.global = global;
         //onnxEnv = OrtEnvironment.getEnvironment(OrtLoggingLevel.ORT_LOGGING_LEVEL_VERBOSE);
-        onnxEnv = OrtEnvironment.getEnvironment();
+        onnxEnv = nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.getEnvironment();
 
         String modelInitPath = global.getFilesDir().getPath() + "/Whisper_initializer.onnx";
         String decoderPath = global.getFilesDir().getPath() + "/Whisper_decoder.onnx";
@@ -204,6 +204,7 @@ public class Recognizer extends NeuralNetworkApi {
                 java.util.List<OrtSession> made = new java.util.ArrayList<>();
                 try {
                     OrtSession.SessionOptions initSessionOptions = new OrtSession.SessionOptions();
+                    nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(initSessionOptions);   //the app-wide shared CPU pool (OrtRuntimeConfig)
                     initSessionOptions.setCPUArenaAllocator(false);
                     initSessionOptions.setMemoryPatternOptimization(false);
                     initSessionOptions.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT);
@@ -214,6 +215,7 @@ public class Recognizer extends NeuralNetworkApi {
                     made.add(newEncoder);
 
                     OrtSession.SessionOptions cacheSessionOptions = new OrtSession.SessionOptions();
+                    nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(cacheSessionOptions);   //the app-wide shared CPU pool (OrtRuntimeConfig)
                     cacheSessionOptions.setCPUArenaAllocator(false);
                     cacheSessionOptions.setMemoryPatternOptimization(false);
                     cacheSessionOptions.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT);
@@ -223,6 +225,7 @@ public class Recognizer extends NeuralNetworkApi {
                     made.add(newCacheInitBatch);
 
                     OrtSession.SessionOptions decoderSessionOptions = new OrtSession.SessionOptions();
+                    nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(decoderSessionOptions);   //the app-wide shared CPU pool (OrtRuntimeConfig)
                     decoderSessionOptions.setCPUArenaAllocator(false);
                     decoderSessionOptions.setMemoryPatternOptimization(false);
                     decoderSessionOptions.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT);
@@ -262,6 +265,7 @@ public class Recognizer extends NeuralNetworkApi {
     private OrtSession createEncoderSession() throws OrtException {
         String encoderPath = global.getFilesDir().getPath() + "/Whisper_encoder.onnx";
         try (OrtSession.SessionOptions encoderSessionOptions = new OrtSession.SessionOptions()) {
+            nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(encoderSessionOptions);   //the app-wide shared CPU pool (OrtRuntimeConfig)
             if(global.isWhisperReducedRam()){
                 encoderSessionOptions.setCPUArenaAllocator(false);
                 encoderSessionOptions.setMemoryPatternOptimization(false);
@@ -857,6 +861,8 @@ public class Recognizer extends NeuralNetworkApi {
         OrtSession e = null, c = null, cb = null;
         try (OrtSession.SessionOptions enc = new OrtSession.SessionOptions();
              OrtSession.SessionOptions other = new OrtSession.SessionOptions()) {   //options are copied into the sessions
+            nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(enc);   //the app-wide shared CPU pool (OrtRuntimeConfig)
+            nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(other);
             //the same memory setting as the base encoder (initializeEncoderSession): reduced RAM = no arena, no pattern
             boolean fast = !global.isWhisperReducedRam();
             enc.setCPUArenaAllocator(fast);
