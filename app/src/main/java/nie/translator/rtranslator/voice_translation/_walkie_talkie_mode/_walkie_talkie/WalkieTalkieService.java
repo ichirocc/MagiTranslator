@@ -29,8 +29,7 @@ import androidx.annotation.NonNull;
 import java.util.ArrayList;
 
 import nie.translator.rtranslator.Global;
-import nie.translator.rtranslator.bluetooth.Message;
-import nie.translator.rtranslator.bluetooth.Peer;
+import nie.translator.rtranslator.tools.gui.messages.Message;
 import nie.translator.rtranslator.tools.CustomLocale;
 import nie.translator.rtranslator.tools.ErrorCodes;
 import nie.translator.rtranslator.tools.Tools;
@@ -539,7 +538,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
             super.serviceHandler = new Handler(Looper.myLooper(), new Handler.Callback() {
                 @Override
                 public boolean handleMessage(@NonNull android.os.Message msg) {
-                    msg.getData().setClassLoader(Peer.class.getClassLoader());
+                    msg.getData().setClassLoader(GuiMessage.class.getClassLoader());
                     int callbackMessage = msg.getData().getInt("callback", -1);
                     Bundle data= msg.getData();
                     if(!executeCallback(callbackMessage,data)){

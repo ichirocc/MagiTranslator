@@ -43,7 +43,6 @@ import java.util.List;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 import nie.translator.rtranslator.Global;
-import nie.translator.rtranslator.voice_translation._conversation_mode._conversation.ConversationService;
 
 
 /**
@@ -119,7 +118,7 @@ public class Recorder {
     private boolean pendingStart;
 
 
-    public Recorder(Global global, boolean useBluetoothHeadset, @NonNull Callback callback, @Nullable ConversationService.BluetoothHeadsetCallback bluetoothHeadsetCallback, VadSilero vad) {
+    public Recorder(Global global, boolean useBluetoothHeadset, @NonNull Callback callback, @Nullable HeadsetCallback bluetoothHeadsetCallback, VadSilero vad) {
         this.useBluetoothHeadset = useBluetoothHeadset;
         this.global = global;
         headIndex = 0;
@@ -892,5 +891,11 @@ public class Recorder {
         public void onVoiceEnd() {
             super.onVoiceEnd();
         }
+    }
+
+    /** Told when the Bluetooth headset microphone starts or stops being used (with useBluetoothHeadset only). */
+    public interface HeadsetCallback {
+        void onScoAudioConnected();
+        void onScoAudioDisconnected();
     }
 }

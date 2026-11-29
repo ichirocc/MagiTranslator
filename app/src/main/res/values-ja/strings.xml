@@ -152,6 +152,8 @@
     <string name="title_fragment_conversation">会話</string>
     <string name="title_fragment_walkie_talkie">対面会話</string>
     <string name="title_fragment_notice">お知らせ</string>
+    <string name="title_fragment_setup">はじめに</string>
+    <string name="description_fragment_setup">翻訳を読み上げる音声を選び、プライバシーポリシーに同意してください。</string>
     <string name="title_fragment_user_data">プロフィールを入力</string>
     <string name="title_fragment_download">モデルのダウンロード</string>
     <string name="title_mozilla_voice">音声翻訳モード用の高速モデル</string>

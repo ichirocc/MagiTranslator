@@ -69,8 +69,6 @@ import javax.crypto.NoSuchPaddingException;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.IvParameterSpec;
 
-import nie.translator.rtranslator.bluetooth.Peer;
-import nie.translator.rtranslator.tools.gui.peers.GuiPeer;
 
 public class Tools {
     /** The app window's size without the navigation bar and the display cutout: what Display.getSize returned
@@ -377,12 +375,6 @@ public class Tools {
         } catch (NoSuchAlgorithmException e) {
             return null;
         }
-    }
-
-    public static ArrayList<GuiPeer> cloneList(ArrayList<GuiPeer> list) {
-        ArrayList<GuiPeer> clone = new ArrayList<GuiPeer>(list.size());
-        for (Peer item : list) clone.add((GuiPeer) item.clone());
-        return clone;
     }
 
     public abstract static class ResponseListener {

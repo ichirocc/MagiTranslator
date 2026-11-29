@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package nie.translator.rtranslator.bluetooth.tools;
+package nie.translator.rtranslator.tools;
 
 import android.os.Handler;
 import android.os.Looper;

@@ -92,7 +92,7 @@
 - 鍵を差し替えると既存インストールの上書き更新ができない（Android の署名一致要件）。差し替え時は一度アンインストールが必要であることを告知する。
 
 ## 5.4 権限
-RECORD_AUDIO、POST_NOTIFICATIONS、Bluetooth 系（Conversation モード用）、位置情報（BLE スキャンの旧 API 要件、`neverForLocation` 指定あり）。**使わない権限は削除する**：Conversation モードを使わない運用なら Bluetooth・位置情報を外せる【要判断】。
+RECORD_AUDIO、POST_NOTIFICATIONS。Bluetooth 系と位置情報（BLE スキャンの旧 API 要件）は、2026-11-29 に Conversation モードを削除したため外した。
 
 ## 5.5 プライバシーポリシー
 - `privacy/Privacy_Policy_MagiTranslator_ja.md` は運営者名・連絡先がプレースホルダ【未実装：ユーザー作業。推測で埋めない】。

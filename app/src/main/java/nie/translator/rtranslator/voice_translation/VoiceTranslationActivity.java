@@ -53,18 +53,10 @@ import java.util.List;
 import nie.translator.rtranslator.GeneralActivity;
 import nie.translator.rtranslator.Global;
 import nie.translator.rtranslator.R;
-import nie.translator.rtranslator.bluetooth.BluetoothCommunicator;
-import nie.translator.rtranslator.bluetooth.Peer;
 import nie.translator.rtranslator.tools.CustomLocale;
 import nie.translator.rtranslator.tools.CustomServiceConnection;
 import nie.translator.rtranslator.tools.Tools;
-import nie.translator.rtranslator.tools.gui.peers.GuiPeer;
 import nie.translator.rtranslator.tools.services_communication.ServiceCommunicatorListener;
-import nie.translator.rtranslator.voice_translation._conversation_mode.PairingFragment;
-import nie.translator.rtranslator.voice_translation._conversation_mode._conversation.ConversationFragment;
-import nie.translator.rtranslator.voice_translation._conversation_mode._conversation.ConversationService;
-import nie.translator.rtranslator.voice_translation._conversation_mode._conversation.main.ConversationMainFragment;
-import nie.translator.rtranslator.voice_translation._conversation_mode.communication.ConversationBluetoothCommunicator;
 import nie.translator.rtranslator.voice_translation._text_translation.TranslationFragment;
 import nie.translator.rtranslator.voice_translation._walkie_talkie_mode._walkie_talkie.WalkieTalkieFragment;
 import nie.translator.rtranslator.voice_translation._walkie_talkie_mode._walkie_talkie.WalkieTalkieService;
@@ -75,8 +67,8 @@ public class VoiceTranslationActivity extends GeneralActivity {
     public static final int NORMAL_START = 0;
     public static final int FIRST_START = 1;
     //constants
-    public static final int PAIRING_FRAGMENT = 0;
-    public static final int CONVERSATION_FRAGMENT = 1;
+    // 0 and 1 were the pairing and conversation screens of the two-phone Bluetooth mode (removed); a value saved
+    // by an older version that is not one of these falls back to the walkie-talkie mode
     public static final int WALKIE_TALKIE_FRAGMENT = 2;
     public static final int TRANSLATION_FRAGMENT = 3;
     public static final int DEFAULT_FRAGMENT = TRANSLATION_FRAGMENT;
@@ -84,10 +76,7 @@ public class VoiceTranslationActivity extends GeneralActivity {
     private Global global;
     private CoordinatorLayout fragmentContainer;
     private int currentFragment = -1;
-    private boolean startingPairing = false;   //used to start Pairing Mode after bluetooth permissions are granted
-    private boolean startingWalkieTalkie = false;   //used to start WalkieTalkie Mode after bluetooth permissions are granted
-    private ArrayList<Callback> clientsCallbacks = new ArrayList<>();
-    private ArrayList<CustomServiceConnection> conversationServiceConnections = new ArrayList<>();
+    private boolean startingWalkieTalkie = false;   //used to start WalkieTalkie Mode after the mic permission is granted
     private ArrayList<CustomServiceConnection> walkieTalkieServiceConnections = new ArrayList<>();
     private Handler mainHandler;  // handler that can be used to post to the main thread
     @Nullable
@@ -159,8 +148,9 @@ public class VoiceTranslationActivity extends GeneralActivity {
         if(!startedByIntent){
             SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
             fragment = sharedPreferences.getInt("fragment", WALKIE_TALKIE_FRAGMENT);  //MagiTranslator: first launch opens the 1-phone face-to-face mode
+            if (fragment != WALKIE_TALKIE_FRAGMENT && fragment != TRANSLATION_FRAGMENT) fragment = WALKIE_TALKIE_FRAGMENT;
         }
-        setFragment(fragment, fragment == WALKIE_TALKIE_FRAGMENT || fragment == PAIRING_FRAGMENT);
+        setFragment(fragment, fragment == WALKIE_TALKIE_FRAGMENT);
         if(getResources() != null) {
             config = getResources().getConfiguration();
         }
@@ -172,66 +162,7 @@ public class VoiceTranslationActivity extends GeneralActivity {
 
     public void setFragment(int fragmentName, boolean requestPermission) {
         switch (fragmentName) {
-            case PAIRING_FRAGMENT: {
-                // possible stop of the Conversation and WalkieTalkie Service
-                stopConversationService();
-                stopWalkieTalkieService();
-                // possible setting of the fragment
-                if (getCurrentFragmentId() != PAIRING_FRAGMENT) {
-                    if (Tools.hasPermissions(this, Global.REQUIRED_PERMISSIONS_PAIRING) || !requestPermission) {
-                        global.initializeBluetoothCommunicator();
-                        if(global.getBluetoothCommunicator() != null && global.getBluetoothCommunicator().isBluetoothLeSupported()){
-                            PairingFragment paringFragment = new PairingFragment();
-                            FragmentTransaction transaction = getSupportFragmentManager().beginTransaction();
-                            Bundle bundle = new Bundle();
-                            paringFragment.setArguments(bundle);
-                            transaction.setTransition(FragmentTransaction.TRANSIT_FRAGMENT_CLOSE);
-                            transaction.replace(R.id.fragment_container, paringFragment);
-                            transaction.commit();
-                            currentFragment = PAIRING_FRAGMENT;
-                            saveFragment();
-                            //fragment=paringFragment;
-                        }else if(global.getBluetoothCommunicator().isBluetoothLeSupported()){
-                            Toast.makeText(global, "Error with Bluetooth, please restart the app", Toast.LENGTH_SHORT).show();
-                        }else{
-                            Toast.makeText(global, R.string.error_missing_bluetooth_le, Toast.LENGTH_LONG).show();
-                        }
-                    } else {
-                        showPermissionDialog(PAIRING_FRAGMENT);
-                    }
-                }
-                break;
-            }
-            case CONVERSATION_FRAGMENT: {
-                // possible stop of the WalkieTalkie Service
-                stopWalkieTalkieService();
-                // possible setting of the fragment
-                if (getCurrentFragmentId() != CONVERSATION_FRAGMENT && global.getBluetoothCommunicator() != null) {
-                    ConversationFragment conversationFragment = new ConversationFragment();
-                    Bundle bundle = new Bundle();
-                    bundle.putBoolean("firstStart", true);
-                    conversationFragment.setArguments(bundle);
-                    FragmentTransaction transaction = getSupportFragmentManager().beginTransaction();
-                    transaction.setTransition(FragmentTransaction.TRANSIT_FRAGMENT_OPEN);
-                    transaction.replace(R.id.fragment_container, conversationFragment);
-                    transaction.commit();
-                    currentFragment = CONVERSATION_FRAGMENT;
-                    saveFragment();
-                    // eventual permission request
-                    if (!Tools.hasPermissions(this, Global.REQUIRED_PERMISSIONS_VOICE) && requestPermission) {
-                        showPermissionDialog(CONVERSATION_FRAGMENT);
-                    }
-                    //fragment= conversationFragment;
-                }else if(global.getBluetoothCommunicator() == null){
-                    setFragment(DEFAULT_FRAGMENT);
-                }
-                break;
-            }
             case WALKIE_TALKIE_FRAGMENT: {
-                // possible stop of the Conversation Service
-                stopConversationService();
-                // possible destroy of BluetoothCommunicator
-                global.destroyBluetoothCommunicator(null);
                 // possible setting of the fragment
                 if (getCurrentFragmentId() != WALKIE_TALKIE_FRAGMENT) {
                     if (Tools.hasPermissions(this, Global.REQUIRED_PERMISSIONS_VOICE) || !requestPermission) {
@@ -253,11 +184,8 @@ public class VoiceTranslationActivity extends GeneralActivity {
                 break;
             }
             case TRANSLATION_FRAGMENT:{
-                // possible stop of the Conversation and WalkieTalkie Service
-                stopConversationService();
+                // possible stop of the WalkieTalkie Service
                 stopWalkieTalkieService();
-                // possible destroy of BluetoothCommunicator
-                global.destroyBluetoothCommunicator(null);
                 // possible setting of the fragment
                 if (getCurrentFragmentId() != TRANSLATION_FRAGMENT) {
                     TranslationFragment translationFragment = new TranslationFragment();
@@ -296,12 +224,6 @@ public class VoiceTranslationActivity extends GeneralActivity {
         } else {
             Fragment currentFragment = getSupportFragmentManager().findFragmentById(R.id.fragment_container);
             if (currentFragment != null) {
-                if (currentFragment.getClass().equals(PairingFragment.class)) {
-                    return PAIRING_FRAGMENT;
-                }
-                if (currentFragment.getClass().equals(ConversationFragment.class)) {
-                    return CONVERSATION_FRAGMENT;
-                }
                 if (currentFragment.getClass().equals(WalkieTalkieFragment.class)) {
                     return WALKIE_TALKIE_FRAGMENT;
                 }
@@ -320,8 +242,8 @@ public class VoiceTranslationActivity extends GeneralActivity {
     @Override
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        if (currentFragment == TRANSLATION_FRAGMENT || currentFragment == CONVERSATION_FRAGMENT) {
-            /* We recreate the activity only for TRANSLATION_FRAGMENT and CONVERSATION_FRAGMENT because if we do not do this,
+        if (currentFragment == TRANSLATION_FRAGMENT) {
+            /* We recreate the activity only for TRANSLATION_FRAGMENT because if we do not do this,
             the keyboard sometimes not go in full screen when the screen has too little space */
             if(config == null) {
                 recreate();
@@ -333,72 +255,6 @@ public class VoiceTranslationActivity extends GeneralActivity {
             config = getResources().getConfiguration();
         }
     }
-
-    public int startSearch() {
-        if(global.getBluetoothCommunicator() != null) {
-            return global.getBluetoothCommunicator().startSearch();
-        }else{
-            return BluetoothCommunicator.ERROR;
-        }
-    }
-
-    public int stopSearch(boolean tryRestoreBluetoothStatus) {
-        if(global.getBluetoothCommunicator() != null) {
-            return global.getBluetoothCommunicator().stopSearch(tryRestoreBluetoothStatus);
-        }else{
-            return BluetoothCommunicator.ERROR;
-        }
-    }
-
-    public boolean isSearching() {
-        if(global.getBluetoothCommunicator() != null) {
-            return global.getBluetoothCommunicator().isSearching();
-        }else{
-            return false;
-        }
-    }
-
-    public void connect(Peer peer) {
-        stopSearch(false);
-        if(global.getBluetoothCommunicator() != null) {
-            global.getBluetoothCommunicator().connect(peer);
-        }
-    }
-
-    public void acceptConnection(Peer peer) {
-        if(global.getBluetoothCommunicator() != null) {
-            global.getBluetoothCommunicator().acceptConnection(peer);
-        }
-    }
-
-    public void rejectConnection(Peer peer) {
-        if(global.getBluetoothCommunicator() != null) {
-            global.getBluetoothCommunicator().rejectConnection(peer);
-        }
-    }
-
-    public ArrayList<GuiPeer> getConnectedPeersList() {
-        if(global.getBluetoothCommunicator() != null) {
-            return global.getBluetoothCommunicator().getConnectedPeersList();
-        }else{
-            return new ArrayList<GuiPeer>();
-        }
-    }
-
-    public ArrayList<Peer> getConnectingPeersList() {
-        if(global.getBluetoothCommunicator() != null) {
-            return global.getBluetoothCommunicator().getConnectingPeers();
-        }else{
-            return new ArrayList<Peer>();
-        }
-    }
-
-    public void disconnect(Peer peer) {
-        if(global.getBluetoothCommunicator() != null) {
-            global.getBluetoothCommunicator().disconnect(peer);
-        }
-    }
-
 
     public void showPermissionDialog(int mode){
         final View editDialogLayout = this.getLayoutInflater().inflate(R.layout.dialog_permission, null);
@@ -423,35 +279,16 @@ public class VoiceTranslationActivity extends GeneralActivity {
         MaterialButton continueButton = editDialogLayout.findViewById(R.id.apply_button);
         MaterialButton cancelButton = editDialogLayout.findViewById(R.id.cancel_button);
 
-        //set icon
-        if(mode == PAIRING_FRAGMENT){
-            icon.setImageDrawable(getResources().getDrawable(R.drawable.bluetooth, null));
-        }else{
-            icon.setImageDrawable(getResources().getDrawable(R.drawable.mic, null));
-        }
-
-        //set text
-        if(mode == PAIRING_FRAGMENT){
-            text.setText(getString(R.string.description_permission_pairing));
-        } else if(mode == WALKIE_TALKIE_FRAGMENT){
-            text.setText(getString(R.string.description_permission_walkietalkie));
-        } else if(mode == CONVERSATION_FRAGMENT){
-            text.setText(getString(R.string.description_permission_conversation));
-        }
+        //the only permission asked here is the mic, for the walkie-talkie mode
+        icon.setImageDrawable(getResources().getDrawable(R.drawable.mic, null));
+        text.setText(getString(R.string.description_permission_walkietalkie));
 
         continueButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 dialog.dismiss();
-                if(mode == PAIRING_FRAGMENT) {
-                    startingPairing = true;
-                    requestPermissions(Global.REQUIRED_PERMISSIONS_PAIRING, Global.REQUEST_CODE_PERMISSIONS_PAIRING);
-                }else if(mode == WALKIE_TALKIE_FRAGMENT){
-                    startingWalkieTalkie = true;
-                    requestPermissions(Global.REQUIRED_PERMISSIONS_VOICE, Global.REQUEST_CODE_PERMISSIONS_WALKIETALKIE);
-                }else if(mode == CONVERSATION_FRAGMENT){
-                    requestPermissions(Global.REQUIRED_PERMISSIONS_VOICE, Global.REQUEST_CODE_PERMISSIONS_CONVERSATION);
-                }
+                startingWalkieTalkie = true;
+                requestPermissions(Global.REQUIRED_PERMISSIONS_VOICE, Global.REQUEST_CODE_PERMISSIONS_WALKIETALKIE);
             }
         });
         cancelButton.setOnClickListener(new View.OnClickListener() {
@@ -479,31 +316,11 @@ public class VoiceTranslationActivity extends GeneralActivity {
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
 
-        if (requestCode != Global.REQUEST_CODE_PERMISSIONS_PAIRING && requestCode != Global.REQUEST_CODE_PERMISSIONS_CONVERSATION && requestCode != Global.REQUEST_CODE_PERMISSIONS_WALKIETALKIE) {
+        if (requestCode != Global.REQUEST_CODE_PERMISSIONS_WALKIETALKIE) {
             return;
         }
 
         Fragment fragment = getCurrentFragment();
-
-        if(requestCode == Global.REQUEST_CODE_PERMISSIONS_PAIRING){
-            for (int grantResult : grantResults) {
-                if (grantResult == PackageManager.PERMISSION_DENIED) {
-                    //notifyMissingSearchPermission();
-                    Toast.makeText(global, R.string.error_missing_location_permissions, Toast.LENGTH_LONG).show();
-                    startingPairing = false;
-                    if(currentFragment == -1){
-                        setFragment(DEFAULT_FRAGMENT);
-                    }
-                    return;
-                }
-            }
-            //bluetooth permissions are granted
-            if(startingPairing) {
-                startingPairing = false;
-                setFragment(PAIRING_FRAGMENT);
-            }
-            return;
-        }
 
         if(requestCode == Global.REQUEST_CODE_PERMISSIONS_WALKIETALKIE){
             for (int grantResult : grantResults) {
@@ -525,58 +342,13 @@ public class VoiceTranslationActivity extends GeneralActivity {
                 setFragment(WALKIE_TALKIE_FRAGMENT);
             }
         }
-
-        if(requestCode == Global.REQUEST_CODE_PERMISSIONS_CONVERSATION){
-            ConversationMainFragment conversationFragment = null;
-            if(fragment instanceof ConversationFragment){
-                Fragment f = ((ConversationFragment) fragment).getCurrentFragment();
-                if(f instanceof ConversationMainFragment){
-                    conversationFragment = (ConversationMainFragment) f;
-                }
-            }
-            for (int grantResult : grantResults) {
-                if (grantResult == PackageManager.PERMISSION_DENIED) {
-                    if(conversationFragment != null) conversationFragment.onMicPermissionResult(false);
-                    Toast.makeText(global, R.string.error_missing_mic_permissions, Toast.LENGTH_LONG).show();
-                    return;
-                }else{
-                    if(conversationFragment != null) conversationFragment.onMicPermissionResult(true);
-                }
-            }
-            //mic permission is granted
-            // give the service the new mode (this will not restart the service, it will only upgrade its permissions)
-            startConversationService(currentNotification, null);
-        }
     }
 
     @Override
     public void onBackPressed() {
-        DialogInterface.OnClickListener confirmExitListener = new DialogInterface.OnClickListener() {
-            @Override
-            public void onClick(DialogInterface dialog, int which) {
-                exitFromVoiceTranslation();
-            }
-        };
-
         Fragment fragment = getSupportFragmentManager().findFragmentById(R.id.fragment_container);
         if (fragment != null) {
-            if (fragment instanceof ConversationFragment) {
-                Fragment currentChildFragment = ((ConversationFragment) fragment).getCurrentFragment();
-                if (currentChildFragment instanceof ConversationMainFragment) {
-                    ConversationMainFragment conversationMainFragment = (ConversationMainFragment) currentChildFragment;
-                    if (conversationMainFragment.isInputActive()) {
-                        if (conversationMainFragment.isEditTextOpen()) {
-                            conversationMainFragment.deleteEditText();
-                        } else {
-                            showConfirmExitDialog(confirmExitListener);
-                        }
-                    }
-                } else {
-                    showConfirmExitDialog(confirmExitListener);
-                }
-            } else if (fragment instanceof WalkieTalkieFragment) {
-                setFragment(DEFAULT_FRAGMENT);
-            } else if (fragment instanceof PairingFragment) {
+            if (fragment instanceof WalkieTalkieFragment) {
                 setFragment(DEFAULT_FRAGMENT);
             }else{
                 super.onBackPressed();
@@ -587,30 +359,11 @@ public class VoiceTranslationActivity extends GeneralActivity {
     }
 
     public void exitFromVoiceTranslation() {
-        if (getConnectedPeersList().size() > 0 && global.getBluetoothCommunicator() != null) {
-            global.getBluetoothCommunicator().disconnectFromAll();
-        } else if(global.getBluetoothCommunicator() != null){
-            setFragment(VoiceTranslationActivity.PAIRING_FRAGMENT);
-        }else {  //if global.getBluetoothCommunicator() == null
-            setFragment(VoiceTranslationActivity.DEFAULT_FRAGMENT);
-        }
+        setFragment(VoiceTranslationActivity.DEFAULT_FRAGMENT);
     }
 
 
     // services management
-
-    public void startConversationService(Notification notification, final Global.ResponseListener responseListener) {
-        if(notification == null) notification = buildNotification(CONVERSATION_FRAGMENT);
-        final Intent intent = new Intent(this, ConversationService.class);
-        global.getLanguage(false);
-        if(NotificationManagerCompat.from(VoiceTranslationActivity.this).areNotificationsEnabled()) {
-            intent.putExtra("notification", notification);
-        }else{
-            //Toast.makeText(VoiceTranslationActivity.this, getResources().getString(R.string.toast_missing_notification_permission), Toast.LENGTH_LONG).show();
-        }
-        startService(intent);
-        if(responseListener != null) responseListener.onSuccess();
-    }
 
     public void startWalkieTalkieService(Notification notification, final Global.ResponseListener responseListener) {
         if(notification == null) notification = buildNotification(WALKIE_TALKIE_FRAGMENT);
@@ -627,25 +380,6 @@ public class VoiceTranslationActivity extends GeneralActivity {
         }
         startService(intent);
         if(responseListener != null) responseListener.onSuccess();
-    }
-
-    public synchronized void connectToConversationService(final VoiceTranslationService.VoiceTranslationServiceCallback callback, final ServiceCommunicatorListener responseListener) {
-        // possible start of ConversationService
-        startConversationService(buildNotification(CONVERSATION_FRAGMENT), new Global.ResponseListener() {
-            @Override
-            public void onSuccess() {
-                CustomServiceConnection conversationServiceConnection = new CustomServiceConnection(new ConversationService.ConversationServiceCommunicator(connectionId));
-                connectionId++;
-                conversationServiceConnection.addCallbacks(callback, responseListener);
-                conversationServiceConnections.add(conversationServiceConnection);
-                bindService(new Intent(VoiceTranslationActivity.this, ConversationService.class), conversationServiceConnection, BIND_ABOVE_CLIENT);
-            }
-
-            @Override
-            public void onFailure(int[] reasons, long value) {
-                responseListener.onFailure(reasons, value);
-            }
-        });
     }
 
     public synchronized void connectToWalkieTalkieService(final VoiceTranslationService.VoiceTranslationServiceCallback callback, final ServiceCommunicatorListener responseListener) {
@@ -667,22 +401,6 @@ public class VoiceTranslationActivity extends GeneralActivity {
         });
     }
 
-    public void disconnectFromConversationService(ConversationService.ConversationServiceCommunicator conversationServiceCommunicator) {
-        int index = -1;
-        boolean found = false;
-        for (int i = 0; i < conversationServiceConnections.size() && !found; i++) {
-            if (conversationServiceConnections.get(i).getServiceCommunicator().equals(conversationServiceCommunicator)) {
-                index = i;
-                found = true;
-            }
-        }
-        if (index != -1) {
-            CustomServiceConnection serviceConnection = conversationServiceConnections.remove(index);
-            unbindService(serviceConnection);
-            serviceConnection.onServiceDisconnected();
-        }
-    }
-
     public void disconnectFromWalkieTalkieService(WalkieTalkieService.WalkieTalkieServiceCommunicator walkieTalkieServiceCommunicator) {
         int index = -1;
         boolean found = false;
@@ -697,11 +415,6 @@ public class VoiceTranslationActivity extends GeneralActivity {
             unbindService(serviceConnection);
             serviceConnection.onServiceDisconnected();
         }
-    }
-
-    public void stopConversationService() {
-        currentNotification = null;
-        stopService(new Intent(this, ConversationService.class));
     }
 
     public void stopWalkieTalkieService() {
@@ -719,74 +432,19 @@ public class VoiceTranslationActivity extends GeneralActivity {
         PendingIntent resultPendingIntent = stackBuilder.getPendingIntent(0, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);
         // creation of the notification
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, channelID);
-        if (clickAction == CONVERSATION_FRAGMENT) {
-            builder.setContentTitle(getString(R.string.title_fragment_conversation))
-                    .setContentText(getString(R.string.conversation_mode_running))
-                    .setContentIntent(resultPendingIntent)
-                    .setSmallIcon(R.drawable.mic_icon)
-                    .setOngoing(true)
-                    .setPriority(NotificationCompat.PRIORITY_HIGH)
-                    .setChannelId(channelID);
-        } else {
-            builder.setContentTitle(getString(R.string.title_fragment_walkie_talkie))
-                    .setContentText(getString(R.string.walkietalkie_mode_running))
-                    .setContentIntent(resultPendingIntent)
-                    .setSmallIcon(R.drawable.mic_icon)
-                    .setOngoing(true)
-                    .setPriority(NotificationCompat.PRIORITY_HIGH)
-                    .setChannelId(channelID);
-        }
+        builder.setContentTitle(getString(R.string.title_fragment_walkie_talkie))
+                .setContentText(getString(R.string.walkietalkie_mode_running))
+                .setContentIntent(resultPendingIntent)
+                .setSmallIcon(R.drawable.mic_icon)
+                .setOngoing(true)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setChannelId(channelID);
         currentNotification = builder.build();
         return currentNotification;
     }
 
 
-    public void addCallback(Callback callback) {
-        // in this way the listener will listen to both this activity and the communicator
-        if(global.getBluetoothCommunicator() != null) {
-            global.getBluetoothCommunicator().addCallback(callback);
-        }
-        clientsCallbacks.add(callback);
-    }
-
-    public void removeCallback(Callback callback) {
-        if(global.getBluetoothCommunicator() != null) {
-            global.getBluetoothCommunicator().removeCallback(callback);
-        }
-        clientsCallbacks.remove(callback);
-    }
-
-    private void notifyMissingSearchPermission() {
-        mainHandler.post(new Runnable() {
-            @Override
-            public void run() {
-                for (int i = 0; i < clientsCallbacks.size(); i++) {
-                    clientsCallbacks.get(i).onMissingSearchPermission();
-                }
-            }
-        });
-    }
-
-    private void notifySearchPermissionGranted() {
-        mainHandler.post(new Runnable() {
-            @Override
-            public void run() {
-                for (int i = 0; i < clientsCallbacks.size(); i++) {
-                    clientsCallbacks.get(i).onSearchPermissionGranted();
-                }
-            }
-        });
-    }
-
     public CoordinatorLayout getFragmentContainer() {
         return fragmentContainer;
-    }
-
-    public static class Callback extends ConversationBluetoothCommunicator.Callback {
-        public void onMissingSearchPermission() {
-        }
-
-        public void onSearchPermissionGranted() {
-        }
     }
 }

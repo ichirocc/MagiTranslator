@@ -24,8 +24,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.CheckBox;
-import android.widget.EditText;
-import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -33,27 +31,24 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 
-import com.google.android.material.textfield.TextInputLayout;
-
-import java.util.ArrayList;
-
 import nie.translator.rtranslator.Global;
 import nie.translator.rtranslator.R;
-import nie.translator.rtranslator.bluetooth.tools.BluetoothTools;
-import nie.translator.rtranslator.tools.GalleryImageSelector;
 
 
+/**
+ * The last setup step before the models are downloaded: the voice for the spoken translations and the privacy
+ * policy. (It also asked for a name and a picture, shown to the other phone in the two-phone Bluetooth
+ * conversation mode; that mode was removed, and so were they.)
+ */
 public class UserDataFragment extends Fragment {
-    private ImageView imageView;
+    /** set when the privacy policy was accepted here: the setup does not start again from the notice */
+    public static final String PREF_PRIVACY_ACCEPTED = "privacyAccepted";
     private Button buttonConfirm;
-    private EditText inputName;
-    private TextInputLayout inputNameLayout;
     private CheckBox privacyTermsCheck;
     private TextView privacyTermsText;
     //private CheckBox ageTerms;
     private AccessActivity activity;
     private Global global;
-    private GalleryImageSelector userImageContainer;
     private Button buttonSelectTTS;
     private TextView ttsDescription;
 
@@ -72,10 +67,7 @@ public class UserDataFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        imageView = view.findViewById(R.id.user_image_initialization);
         buttonConfirm = view.findViewById(R.id.buttonConfirm);
-        inputName = view.findViewById(R.id.input_name);
-        inputNameLayout = view.findViewById(R.id.input_name_layout);
         //this.ageTerms = view.findViewById(R.id.checkBoxAge);
         this.privacyTermsCheck = view.findViewById(R.id.checkBoxPrivacy);
         this.privacyTermsText = view.findViewById(R.id.textPrivacy);
@@ -91,8 +83,6 @@ public class UserDataFragment extends Fragment {
         super.onActivityCreated(savedInstanceState);
         activity = (AccessActivity) requireActivity();
         global = (Global) activity.getApplication();
-        userImageContainer = new GalleryImageSelector(imageView, activity, this, R.drawable.user_icon, "com.magi.translator.gallery.provider");
-        userImageContainer.setLauncher((intent, code) -> (code == GalleryImageSelector.PICK_IMAGE ? pickImage : cropImage).launch(intent));
 
         buttonSelectTTS.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -107,28 +97,7 @@ public class UserDataFragment extends Fragment {
         buttonConfirm.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                inputNameLayout.setErrorEnabled(false);
-                inputNameLayout.setErrorEnabled(true);
                 boolean error = false;
-                String name = inputName.getText().toString();
-                if (name.length() == 0) {
-                    error = true;
-                    inputNameLayout.setError(getResources().getString(R.string.error_missing_username));
-                } else {
-                    //compatibility check for supported characters
-                    ArrayList<Character> supportedCharacters = BluetoothTools.getSupportedUTFCharacters(global);
-                    boolean equals = true;
-                    for (int i = 0; i < name.length() && equals; i++) {
-                        if (!supportedCharacters.contains(Character.valueOf(name.charAt(i)))) {
-                            equals = false;
-                        }
-                    }
-
-                    if (!equals) {
-                        error = true;
-                        inputNameLayout.setError(getResources().getString(R.string.error_wrong_username) + BluetoothTools.getSupportedNameCharactersString(global));
-                    }
-                }
                 /*if (!ageTerms.isChecked() && !error) {
                     error = true;
                     showAgeTermsError();
@@ -138,10 +107,8 @@ public class UserDataFragment extends Fragment {
                     showPrivacyTermsError();
                 }
                 if (!error) {
-                    //save name
-                    global.setName(inputName.getText().toString());
-                    //save image
-                    userImageContainer.saveImage();
+                    activity.getSharedPreferences("default", android.content.Context.MODE_PRIVATE).edit()
+                            .putBoolean(PREF_PRIVACY_ACCEPTED, true).apply();
 
                     /*//modification of the firstStart
                     global.setFirstStart(false);
@@ -169,12 +136,4 @@ public class UserDataFragment extends Fragment {
         builder.setPositiveButton(android.R.string.ok, null);
         builder.create().show();
     }
-
-    //Activity Result API (startActivityForResult / onActivityResult are deprecated); registered at construction
-    private final androidx.activity.result.ActivityResultLauncher<Intent> pickImage = registerForActivityResult(
-            new androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
-            r -> { if (userImageContainer != null) userImageContainer.onActivityResult(GalleryImageSelector.PICK_IMAGE, r.getResultCode(), r.getData(), false); });
-    private final androidx.activity.result.ActivityResultLauncher<Intent> cropImage = registerForActivityResult(
-            new androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
-            r -> { if (userImageContainer != null) userImageContainer.onActivityResult(GalleryImageSelector.CROP_IMAGE, r.getResultCode(), r.getData(), false); });
 }

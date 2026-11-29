@@ -38,8 +38,8 @@ import java.util.ArrayList;
 
 import nie.translator.rtranslator.GeneralService;
 import nie.translator.rtranslator.Global;
-import nie.translator.rtranslator.bluetooth.Message;
-import nie.translator.rtranslator.bluetooth.tools.Timer;
+import nie.translator.rtranslator.tools.gui.messages.Message;
+import nie.translator.rtranslator.tools.OneShotTimer;
 import nie.translator.rtranslator.tools.CustomLocale;
 import nie.translator.rtranslator.tools.Tools;
 import nie.translator.rtranslator.tools.gui.messages.GuiMessage;
@@ -98,7 +98,7 @@ public abstract class VoiceTranslationService extends GeneralService {
     protected volatile boolean destroyed = false;
     protected Handler mainTTSHandler;
     private static final long WAKELOCK_TIMEOUT = 600 * 1000L;  // 10 minutes, so if the service stopped without calling onDestroyed the wakeLock would still be released within 10 minutes (the wakeLock will be reacquired before the 10 minutes if the service is still running)
-    private Timer wakeLockTimer;  // to reactivate the timer every 10 minutes, so as long as the service is active the wakelock will never expire
+    private OneShotTimer wakeLockTimer;  // to reactivate the timer every 10 minutes, so as long as the service is active the wakelock will never expire
     private PowerManager.WakeLock screenWakeLock;
 
     // variables
@@ -313,11 +313,11 @@ public abstract class VoiceTranslationService extends GeneralService {
 
     // other
 
-    private void startWakeLockReactivationTimer(final Timer.Callback callback) {
+    private void startWakeLockReactivationTimer(final OneShotTimer.Callback callback) {
         mainHandler.post(new Runnable() {
             @Override
             public void run() {
-                wakeLockTimer = new Timer(WAKELOCK_TIMEOUT - 10000);  //si riattiva 10 secondi prima cosi da essere sicuri che non ci siano istanti in cui il wakelock è rilasciato
+                wakeLockTimer = new OneShotTimer(WAKELOCK_TIMEOUT - 10000);  //si riattiva 10 secondi prima cosi da essere sicuri che non ci siano istanti in cui il wakelock è rilasciato
                 wakeLockTimer.setCallback(callback);
                 wakeLockTimer.start();
             }
@@ -341,7 +341,7 @@ public abstract class VoiceTranslationService extends GeneralService {
         screenWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "speechGoogleUserEdition:screenWakeLock");
         screenWakeLock.acquire(WAKELOCK_TIMEOUT);
         android.util.Log.i("performance", "WakeLock acquired");
-        startWakeLockReactivationTimer(new Timer.Callback() {
+        startWakeLockReactivationTimer(new OneShotTimer.Callback() {
             @Override
             public void onFinished() {
                 acquireWakeLock();

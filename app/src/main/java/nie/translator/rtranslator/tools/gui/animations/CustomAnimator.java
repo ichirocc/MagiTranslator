@@ -61,7 +61,6 @@ import com.google.android.material.progressindicator.CircularProgressIndicator;
 
 import nie.translator.rtranslator.R;
 import nie.translator.rtranslator.tools.Tools;
-import nie.translator.rtranslator.tools.gui.ButtonKeyboard;
 import nie.translator.rtranslator.tools.gui.ButtonMic;
 import nie.translator.rtranslator.tools.gui.GuiTools;
 import nie.translator.rtranslator.tools.gui.ResourceManagerView;
@@ -1156,115 +1155,6 @@ public class CustomAnimator {
 
 
 
-
-    public void animateGenerateEditText(final VoiceTranslationActivity activity, final ButtonKeyboard buttonKeyboard, final ButtonMic buttonMic, final EditText editText, final ImageButton micPlaceHolder, final Listener listener){
-        Point point = Tools.getAppWindowSize(activity);
-        int durationStandard = activity.getResources().getInteger(R.integer.durationStandard);
-        int margin = Tools.convertDpToPixels(activity,16);
-        int iconSize = Tools.convertDpToPixels(activity, 40);
-        int micReducedSize = Tools.convertDpToPixels(activity,ButtonMic.SIZE_ICON_DP);
-        int screenWidth=point.x;
-        int expandedEditTextWidth=screenWidth-(margin + micReducedSize + margin + iconSize + margin);
-
-        AnimatorSet animatorSet= new AnimatorSet();
-        // disappearance keyboard button animation
-        final Animator animation1 = createAnimatorAlpha(buttonKeyboard,1f,0f,50);
-        // appearance of the editText animation
-        final Animator animation2 = createAnimatorAlpha(editText,0f,1f,50);
-        // enlargement of the editText animation
-        Animator animation3 = createAnimatorWidth(editText, iconSize, expandedEditTextWidth,durationStandard-50);
-        // shrinkage of the micPlaceHolder (to reduce size of the entire container of editText)
-        Animator animation4 = createAnimatorHeight(micPlaceHolder, micPlaceHolder.getHeight(), Tools.convertDpToPixels(activity, 1), durationStandard);
-
-        animatorSet.play(animation3).with(animation4).after(animation2);
-        animatorSet.play(animation2).with(animation1);
-
-        animatorSet.addListener(new Animator.AnimatorListener() {
-            @Override
-            public void onAnimationStart(Animator animator) {
-                if (listener != null) {
-                    listener.onAnimationStart();
-                }
-                //change of buttonMic
-                buttonMic.setState(ButtonMic.STATE_RETURN);
-                editText.setVisibility(View.VISIBLE);
-            }
-
-            @Override
-            public void onAnimationEnd(Animator animator) {
-                buttonKeyboard.setVisibility(View.GONE);
-                editText.requestFocus();
-                InputMethodManager imm = (InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
-                if (imm != null) {
-                    imm.showSoftInput(editText, InputMethodManager.SHOW_IMPLICIT);
-                }
-                if (listener != null) {
-                    listener.onAnimationEnd();
-                }
-            }
-
-            @Override
-            public void onAnimationCancel(Animator animator) {
-            }
-
-            @Override
-            public void onAnimationRepeat(Animator animator) {
-            }
-        });
-        animatorSet.start();
-    }
-
-    public void animateDeleteEditText(final VoiceTranslationActivity activity, final ButtonMic buttonMic, final ButtonKeyboard buttonKeyboard, final EditText editText, final ImageButton micPlaceHolder, final Listener listener){
-        Point point = Tools.getAppWindowSize(activity);
-        int durationStandard = activity.getResources().getInteger(R.integer.durationStandard);
-        int margin = Tools.convertDpToPixels(activity,16);
-        int iconSize = Tools.convertDpToPixels(activity, 40);
-        int micReducedSize = Tools.convertDpToPixels(activity,ButtonMic.SIZE_ICON_DP);
-        int screenWidth = point.x;
-        int expandedEditTextWidth = screenWidth-(margin + micReducedSize + margin + iconSize + margin);
-
-        AnimatorSet animatorSet= new AnimatorSet();
-        // appearance keyboard button animation
-        final Animator animation1 = createAnimatorAlpha(buttonKeyboard,0f,1f,50);
-        // disappearance of the editText animation
-        final Animator animation2 = createAnimatorAlpha(editText,1f,0f,50);
-        // shrinkage of the editText animation
-        Animator animation3 = createAnimatorWidth(editText, expandedEditTextWidth, iconSize,durationStandard-50);
-        // enlargement of the micPlaceHolder (to increase the size of the entire container of the mic)
-        Animator animation4 = createAnimatorHeight(micPlaceHolder, micPlaceHolder.getHeight(), Tools.convertDpToPixels(activity,ButtonMic.SIZE_LISTENING_DP), durationStandard);
-
-        animatorSet.play(animation1).with(animation2);
-        animatorSet.play(animation2).after(animation3);
-        animatorSet.play(animation3).with(animation4);
-
-        animatorSet.addListener(new Animator.AnimatorListener() {
-            @Override
-            public void onAnimationStart(Animator animator) {
-                if (listener != null) {
-                    listener.onAnimationStart();
-                }
-                buttonKeyboard.setVisibility(View.VISIBLE);
-                buttonKeyboard.setAlpha(0f);
-                buttonMic.setState(ButtonMic.STATE_NORMAL);
-            }
-            @Override
-            public void onAnimationEnd(Animator animator) {
-                editText.setVisibility(View.INVISIBLE);
-                InputMethodManager imm = (InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
-                if(imm!=null) {
-                    imm.hideSoftInputFromWindow(editText.getWindowToken(), 0);
-                }
-                if (listener != null) {
-                    listener.onAnimationEnd();
-                }
-            }
-            @Override
-            public void onAnimationCancel(Animator animator) {}
-            @Override
-            public void onAnimationRepeat(Animator animator) {}
-        });
-        animatorSet.start();
-    }
 
     public void appearVertically(final View view, int finalHeight){
         createAnimatorHeight(view,view.getHeight(),finalHeight,view.getResources().getInteger(R.integer.durationShort)).start();

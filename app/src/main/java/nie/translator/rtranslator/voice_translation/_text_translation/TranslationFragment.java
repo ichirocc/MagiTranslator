@@ -47,7 +47,7 @@ import java.util.Locale;
 import nie.translator.rtranslator.Global;
 import nie.translator.rtranslator.R;
 import nie.translator.rtranslator.tools.ErrorCodes;
-import nie.translator.rtranslator.bluetooth.Message;
+import nie.translator.rtranslator.tools.gui.messages.Message;
 import nie.translator.rtranslator.settings.SettingsActivity;
 import nie.translator.rtranslator.tools.CustomLocale;
 import nie.translator.rtranslator.tools.TTS;
@@ -208,20 +208,8 @@ public class TranslationFragment extends Fragment {
                 }
             }
         };
-        View.OnClickListener conversationButtonListener = new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                if(!Global.ONLY_TEXT_TRANSLATION_MODE) {
-                    activity.setFragment(VoiceTranslationActivity.PAIRING_FRAGMENT, true);
-                }else{
-                    Toast.makeText(global, "'Only text translation mode' is active", Toast.LENGTH_SHORT).show();
-                }
-            }
-        };
         walkieTalkieButton.setOnClickListener(walkieTalkieButtonListener);
-        conversationButton.setOnClickListener(conversationButtonListener);
         walkieTalkieButtonSmall.setOnClickListener(walkieTalkieButtonListener);
-        conversationButtonSmall.setOnClickListener(conversationButtonListener);
         translateListener = new Translator.TranslateListener() {
             @Override
             public void onTranslatedText(String textToTranslate, String translatedText, String[] synonyms, long resultID, boolean isFinal, ResultType resultType, CustomLocale inputLanguage, CustomLocale outputLanguage) {

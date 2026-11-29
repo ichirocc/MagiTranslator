@@ -19,7 +19,6 @@ package nie.translator.rtranslator.tools.gui.messages;
 import android.os.Parcel;
 import android.os.Parcelable;
 
-import nie.translator.rtranslator.bluetooth.Message;
 import nie.translator.rtranslator.tools.CustomLocale;
 
 public class GuiMessage implements Parcelable {

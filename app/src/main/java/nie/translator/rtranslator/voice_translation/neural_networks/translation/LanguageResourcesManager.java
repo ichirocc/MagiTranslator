@@ -19,7 +19,6 @@ import java.util.Map;
 import java.util.MissingResourceException;
 
 import nie.translator.rtranslator.Global;
-import nie.translator.rtranslator.bluetooth.Peer;
 import nie.translator.rtranslator.databases.tatoeba.LinksData;
 import nie.translator.rtranslator.databases.tatoeba.TatoebaDbWrapper;
 import nie.translator.rtranslator.tools.CustomLocale;
@@ -39,7 +38,9 @@ import nie.translator.rtranslator.tools.CustomLocale;
  * this method will unload the previous language resources of the previous language combo assigned to this rtranslatorMode
  * and load the new language resources of the new language combo passed, that will also be assigned to this rtranslatorMode.
  * <p>
- * In the case of CONVERSATION_MODE, this manager will store the tgtLang (via setTgtLangResourcesForConversation),
+ * (The two-phone Bluetooth conversation mode, which also kept a target language and one source language per
+ * connected peer here, was removed.)
+ * In the case of CONVERSATION_MODE, this manager stored the tgtLang (via setTgtLangResourcesForConversation),
  * which is the language used in this device for conversation mode.
  * And it will also store for each connected peer the data of the peer, associated with its language, called srcLang (via setSrcLangResourcesForPeer).
  * The language combos associated to the CONVERSATION_MODE will be, for each srcLang of each peer, the couple composed of the srcLang and the only tgtLang (the same for all the srcLangs).
@@ -136,21 +137,7 @@ public class LanguageResourcesManager {
         // initial load (if called by the constructor), or change of resources / load due to the new languages and parameters
         setLanguageResources(firstTextLanguage, secondTextLanguage, Global.RTranslatorMode.TEXT_TRANSLATION_MODE);
         setLanguageResources(firstLanguage, secondLanguage, Global.RTranslatorMode.WALKIE_TALKIE_MODE);
-        if(isTgtLangResourcesForConversationLoaded() && language != null){
-            // if language was already loaded for conversation mode we update it, if not, we do not load it (it will be loaded later from the external)
-            setTgtLangResourcesForConversation(language);
-        }
-        // After the initial unload of the unused resource types, we need to load the resource types that where previously not loaded.
-        // The resources of TEXT_TRANSLATION_MODE and WALKIE_TALKIE_MODE are loaded / updated via the setLanguageResources
-        // the same thing goes for the tgtLang resources of the CONVERSATION_MODE via the setTgtLangResourcesForConversation above.
-        // Now the only resources that needs the loading of previously missing resources are (if present) the srcLangs of CONVERSATION_MODE,
-        // we do that via the methods below.
-        // Note that we don't need to update the resources based on the new languages like in the cases above because the external peers
-        // will not change languages when we change status, so the only parameter that can change for the connected peers during a seStatus are the
-        // settings, not the languages.
-        if(isMozillaEnabled(Global.RTranslatorMode.CONVERSATION_MODE)) loadMozillaResourcesForPeers();
-        if(useTatoeba) loadTatoebaResourcesForPeers();
-        if(useTranslationDictionaries) loadTranslationDictionariesResourcesForPeers();
+        // (the conversation-mode resources of the two-phone Bluetooth mode are gone with that mode)
     }
 
     /**
@@ -222,187 +209,6 @@ public class LanguageResourcesManager {
         }
     }
 
-    /**
-     * This method will set the tgtLang of the rtranslatorMode CONVERSATION_MODE (usually when the Conversation mode is started), and will update / load all
-     * the language resources of the language combos composed of each srcLang (of each Peer associated with this mode) with this tgtLang,
-     * the language resources are:
-     *  - the Mozilla model of srcLang  (if Mozilla is used for this rtranslatorMode)
-     *  - the Mozilla model of tgtLang  (if Mozilla is used for this rtranslatorMode)
-     *  - the translation dictionary of srcLang  (if useTranslationDictionaries is enabled)
-     *  - the translation dictionary of tgtLang  (if useTranslationDictionaries is enabled)
-     *  - the tatoeba data structure of the srcLang and tgtLang combo  (if useTatoeba is enabled)
-     *  So the only updated resources will be the Mozilla models and translation dicts of tgtLang and all the srcLang-tgtLang combos of Tatoeba.
-     * <p>
-     * Also note that the language resources will be transparently recycled between all the different languages, language combos and modes of this manager.
-     * @param tgtLang
-     * @throws Exception
-     */
-    public void setTgtLangResourcesForConversation(CustomLocale tgtLang) throws Exception {
-        Log.i("language_resource", "setTgtLangResourcesForConversation for "+tgtLang.getDisplayLanguage());
-        //we unload the resources of this mode that will no longer be used by this mode or the others
-        CustomLocale resource = languageResourcesIndicator.conversationTgtResource;
-        if(resource != null && !resource.equals(tgtLang)){
-            if(!languageResourcesIndicator.isResourceContainedInOtherModes(resource, Global.RTranslatorMode.CONVERSATION_MODE)){
-                BergamotTranslator.unloadModelFromCache(resource);
-                DictionaryTranslator.unloadDictionary(resource);
-            }
-        }
-        for(CustomLocale srcResource: languageResourcesIndicator.conversationSrcResources.values()) {
-            if (resource != null &&
-                    !(resource.equals(tgtLang)) &&
-                    !languageResourcesIndicator.isResourcePairContainedInOtherModes(srcResource, resource, Global.RTranslatorMode.CONVERSATION_MODE)) {
-                tatoebaLinks.remove(srcResource.getISO3Language() + "-" + resource.getISO3Language());
-            }
-        }
-        //we load the new resources if are is not already loaded
-        for(CustomLocale srcResource: languageResourcesIndicator.conversationSrcResources.values()){
-            if(srcResource != null) {
-                performLoadLanguageResources(srcResource, tgtLang, Global.RTranslatorMode.CONVERSATION_MODE);
-            }
-        }
-        //we update the indicator to reflect the new resources status
-        languageResourcesIndicator.conversationTgtResource = tgtLang;
-        if(isMozillaEnabled(Global.RTranslatorMode.CONVERSATION_MODE)) {
-            languageResourcesIndicator.setResourceTypeLoadStatus(Global.RTranslatorMode.CONVERSATION_MODE, LanguageResourcesIndicator.ResourceType.MOZILLA, true);
-        }
-        if(useTatoeba){
-            languageResourcesIndicator.setResourceTypeLoadStatus(Global.RTranslatorMode.CONVERSATION_MODE, LanguageResourcesIndicator.ResourceType.TATOEBA, true);
-        }
-    }
-
-    /**
-     * This method will set / add (if not present) the srcLang and peer combo for the rtranslatorMode CONVERSATION_MODE (usually when a peer is connected or changes language),
-     * and will update / load all the language resources of the language combo composed of this srcLang and tgtLang,
-     * the language resources are:
-     *  - the Mozilla model of srcLang  (if Mozilla is used for this rtranslatorMode)
-     *  - the Mozilla model of tgtLang  (if Mozilla is used for this rtranslatorMode)
-     *  - the translation dictionary of srcLang  (if useTranslationDictionaries is enabled)
-     *  - the translation dictionary of tgtLang  (if useTranslationDictionaries is enabled)
-     *  - the tatoeba data structure of the srcLang and tgtLang combo  (if useTatoeba is enabled)
-     *  So the only updated resources will be the Mozilla models and translation dicts of this srcLang and this srcLang-tgtLang combo of Tatoeba.
-     * <p>
-     * Also note that the language resources will be transparently recycled between all the different languages, language combos and modes of this manager.
-     * @param srcLang
-     * @param peer
-     * @throws Exception
-     */
-    public void setSrcLangResourcesForPeer(CustomLocale srcLang, Peer peer) throws Exception {
-        Log.i("language_resource", "setSrcLangResourcesForPeer for "+srcLang.getDisplayLanguage()+", "+peer.getName());
-        CustomLocale tgtLang = languageResourcesIndicator.conversationTgtResource != null ? languageResourcesIndicator.conversationTgtResource : global.getLanguage(true);
-        HashMap<String, CustomLocale> conversationSrcModels = languageResourcesIndicator.conversationSrcResources;
-        //we unload the resources of this peer and mode that will no longer be used by this peer and mode or the others
-        CustomLocale resource = conversationSrcModels.get(peer.getUniqueName());
-        if(resource != null && !resource.equals(srcLang)){
-            if(!languageResourcesIndicator.isSrcResourceContainedInOtherPeers(resource, peer) && !languageResourcesIndicator.isResourceContainedInOtherModes(resource, Global.RTranslatorMode.CONVERSATION_MODE)){
-                BergamotTranslator.unloadModelFromCache(resource);
-                DictionaryTranslator.unloadDictionary(resource);
-            }
-        }
-        if (resource != null &&
-                !(resource.equals(srcLang)) &&
-                !languageResourcesIndicator.isResourcePairContainedInOtherPeers(srcLang, tgtLang, peer) &&
-                !languageResourcesIndicator.isResourcePairContainedInOtherModes(resource, tgtLang, Global.RTranslatorMode.CONVERSATION_MODE
-                )) {
-            tatoebaLinks.remove(resource.getISO3Language() + "-" + tgtLang.getISO3Language());
-        }
-        //we load all the resources of the new languages that are not already loaded
-        performLoadLanguageResources(srcLang, tgtLang, Global.RTranslatorMode.CONVERSATION_MODE);
-        //we update the indicator to reflect the new models status
-        languageResourcesIndicator.conversationSrcResources.put(peer.getUniqueName(), srcLang);
-        if(isMozillaEnabled(Global.RTranslatorMode.CONVERSATION_MODE)) {
-            languageResourcesIndicator.setResourceTypeLoadStatus(Global.RTranslatorMode.CONVERSATION_MODE, LanguageResourcesIndicator.ResourceType.MOZILLA, true);
-        }
-        if(useTatoeba){
-            languageResourcesIndicator.setResourceTypeLoadStatus(Global.RTranslatorMode.CONVERSATION_MODE, LanguageResourcesIndicator.ResourceType.TATOEBA, true);
-        }
-    }
-
-    /**
-     * This method will remove the srcLang and peer combo for the rtranslatorMode CONVERSATION_MODE (usually when a Peer is disconnected),
-     * and will update / unload all the language resources of the language combo composed of this srcLang and tgtLang,
-     * the language resources are:
-     *  - the Mozilla model of srcLang  (if Mozilla is used for this rtranslatorMode)
-     *  - the Mozilla model of tgtLang  (if Mozilla is used for this rtranslatorMode)
-     *  - the translation dictionary of srcLang  (if useTranslationDictionaries is enabled)
-     *  - the translation dictionary of tgtLang  (if useTranslationDictionaries is enabled)
-     *  - the tatoeba data structure of the srcLang and tgtLang combo  (if useTatoeba is enabled)
-     *  So the only updated resources will be the Mozilla models and translation dicts of this srcLang and this srcLang-tgtLang combo of Tatoeba.
-     * <p>
-     * Also note that the language resources will be transparently recycled between all the different languages, language combos and modes of this manager.
-     * @param peer
-     */
-    public void unloadSrcLangResourcesForPeer(Peer peer){
-        Log.i("language_resource", "unloadSrcLangResourcesForPeer for "+peer.getName());
-        CustomLocale tgtLang = languageResourcesIndicator.conversationTgtResource != null ? languageResourcesIndicator.conversationTgtResource : global.getLanguage(true);
-        HashMap<String, CustomLocale> conversationSrcResources = languageResourcesIndicator.conversationSrcResources;
-        //we unload from bergamot the model of this peer and mode that will no longer be used by this peer and mode or the others
-        CustomLocale resource = conversationSrcResources.get(peer.getUniqueName());
-        if(resource != null){
-            if(!languageResourcesIndicator.isSrcResourceContainedInOtherPeers(resource, peer) && !languageResourcesIndicator.isResourceContainedInOtherModes(resource, Global.RTranslatorMode.CONVERSATION_MODE)){
-                BergamotTranslator.unloadModelFromCache(resource);
-                DictionaryTranslator.unloadDictionary(resource);
-            }
-        }
-        if (resource != null &&
-                !(resource.equals(tgtLang)) &&
-                !languageResourcesIndicator.isResourcePairContainedInOtherModes(resource, tgtLang, Global.RTranslatorMode.CONVERSATION_MODE)) {
-            tatoebaLinks.remove(resource.getISO3Language() + "-" + tgtLang.getISO3Language());
-        }
-        //we update the indicator to reflect the new models status
-        conversationSrcResources.remove(peer.getUniqueName());
-    }
-
-    /**
-     * This method will remove the tgtLang, all the srcLang and peer combo of the rtranslatorMode CONVERSATION_MODE (usually when we exit the Conversation mode),
-     * and will update / unload all the language resources of the language combo associated to the langs of CONVERSATION_MODE.
-     * <p>
-     * Also note that the language resources will be transparently recycled between all the different languages, language combos and modes of this manager.
-     */
-    public void unloadAllLangResourcesForConversation(){
-        Log.i("language_resource", "unloadAllLangResourcesForConversation");
-        // unload of all the resources of the conversationSrcResources
-        CustomLocale tgtLang = languageResourcesIndicator.conversationTgtResource != null ? languageResourcesIndicator.conversationTgtResource : global.getLanguage(true);
-        HashMap<String, CustomLocale> conversationSrcResources = languageResourcesIndicator.conversationSrcResources;
-        for(CustomLocale srcResource : conversationSrcResources.values()){
-            if(srcResource != null && !languageResourcesIndicator.isResourceContainedInOtherModes(srcResource, Global.RTranslatorMode.CONVERSATION_MODE)){
-                BergamotTranslator.unloadModelFromCache(srcResource);
-                DictionaryTranslator.unloadDictionary(srcResource);
-            }
-        }
-        for(CustomLocale srcResource: languageResourcesIndicator.conversationSrcResources.values()) {
-            if (srcResource != null &&
-                    !languageResourcesIndicator.isResourcePairContainedInOtherModes(srcResource, tgtLang, Global.RTranslatorMode.CONVERSATION_MODE)) {
-                tatoebaLinks.remove(srcResource.getISO3Language() + "-" + tgtLang.getISO3Language());
-            }
-        }
-        // unload of the mozilla models of conversationTgtResource (all tatoeba resources have already been removed in the loop above)
-        CustomLocale resource = languageResourcesIndicator.conversationTgtResource;
-        if(resource != null && !languageResourcesIndicator.isResourceContainedInOtherModes(resource, Global.RTranslatorMode.CONVERSATION_MODE)){
-            BergamotTranslator.unloadModelFromCache(resource);
-            DictionaryTranslator.unloadDictionary(resource);
-        }
-        //we update the indicator to reflect the new models status
-        languageResourcesIndicator.conversationTgtResource = null;
-        languageResourcesIndicator.conversationSrcResources = new HashMap<>();
-    }
-
-    /**
-     * This method is called to update a Peer associated with CONVERSATION_MODE
-     * @param oldPeer
-     * @param newPeer
-     */
-    public void updatePeer(Peer oldPeer, Peer newPeer){
-        languageResourcesIndicator.updatePeer(oldPeer, newPeer);
-    }
-
-    public boolean isPeerLoaded(@Nullable Peer peer){
-        if(peer != null) {
-            return languageResourcesIndicator.conversationSrcResources.containsKey(peer.getUniqueName());
-        }
-        return false;
-    }
-
-
     public Map<String, LinksData.DataMap> getTatoebaLinks() {
         return tatoebaLinks;
     }
@@ -436,46 +242,6 @@ public class LanguageResourcesManager {
         }
     }
 
-
-    private boolean isTgtLangResourcesForConversationLoaded(){
-        return languageResourcesIndicator.conversationTgtResource != null;
-    }
-
-    private void loadMozillaResourcesForPeers() throws Exception {
-        if(!languageResourcesIndicator.isResourceTypeLoaded(LanguageResourcesIndicator.ResourceType.MOZILLA)) {
-            for (CustomLocale resource : languageResourcesIndicator.getUniqueSrcConversationResources()) {
-                BergamotTranslator.loadModelIntoCache(global, resource);
-            }
-            languageResourcesIndicator.setResourceTypeLoadStatus(LanguageResourcesIndicator.ResourceType.MOZILLA, true);
-        }
-    }
-
-    private void loadTatoebaResourcesForPeers(){
-        if(!languageResourcesIndicator.isResourceTypeLoaded(LanguageResourcesIndicator.ResourceType.TATOEBA)) {
-            for (String langPairCode : languageResourcesIndicator.getUniqueSrcConversationResourcePairs()) {
-                String[] langCodes = langPairCode.split("-");
-                String srcLangCode = langCodes[0];
-                String tgtLangCode = langCodes[1];
-                if(!tatoebaLinks.containsKey(langPairCode)) {
-                    LinksData.DataMap links = tatoebaDb.getLinkData(srcLangCode, tgtLangCode);
-                    tatoebaLinks.put(
-                            langPairCode,
-                            links
-                    );
-                }
-            }
-            languageResourcesIndicator.setResourceTypeLoadStatus(LanguageResourcesIndicator.ResourceType.TATOEBA, true);
-        }
-    }
-
-    private void loadTranslationDictionariesResourcesForPeers(){
-        if(!languageResourcesIndicator.isResourceTypeLoaded(LanguageResourcesIndicator.ResourceType.TRANSLATION_DICTIONARY)) {
-            for (CustomLocale resource : languageResourcesIndicator.getUniqueSrcConversationResources()) {
-                DictionaryTranslator.loadDictionary(resource);
-            }
-            languageResourcesIndicator.setResourceTypeLoadStatus(LanguageResourcesIndicator.ResourceType.TRANSLATION_DICTIONARY, true);
-        }
-    }
 
     private void unloadAllMozillaResources(){
         /*for (CustomLocale resource : languageResourcesIndicator.getAllUniqueResources()) {

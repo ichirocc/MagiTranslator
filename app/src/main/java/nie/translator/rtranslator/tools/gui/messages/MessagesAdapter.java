@@ -210,12 +210,8 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         @Override
         public void bind(GuiMessage message, long playingMessageID, View.OnClickListener playListener) {
             super.bind(message, playingMessageID, playListener);
-            // Bind eventual sender text
-            if(message.getMessage().getSender() != null) {
-                sender.setText(message.getMessage().getSender().getName());
-            }else{
-                sender.setVisibility(View.GONE);
-            }
+            // the sender's name was shown in the two-phone conversation mode only (removed)
+            sender.setVisibility(View.GONE);
         }
     }
 

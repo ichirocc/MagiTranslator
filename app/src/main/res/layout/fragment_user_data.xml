@@ -39,62 +39,6 @@
             android:layout_marginEnd="24dp"
             android:visibility="visible">
 
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/input_name_layout"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_marginTop="16dp"
-                android:layout_marginEnd="8dp"
-                android:layout_marginBottom="64dp"
-                android:gravity="center"
-                app:boxBackgroundMode="outline"
-                app:boxCornerRadiusTopStart="4dp"
-                app:boxCornerRadiusTopEnd="4dp"
-                app:boxCornerRadiusBottomStart="4dp"
-                app:boxCornerRadiusBottomEnd="4dp"
-                app:counterEnabled="true"
-                app:counterMaxLength="18"
-                app:errorEnabled="true"
-                app:layout_constraintBottom_toTopOf="@+id/buttonConfirm"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintHorizontal_bias="1"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@+id/user_image_initialization"
-                app:layout_constraintVertical_bias="0">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/input_name"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:hint="@string/hint_user_name"
-                    android:backgroundTint="?attr/colorBackground"
-                    android:inputType="text"
-                    android:foregroundTint="?attr/colorPrimary"
-                    android:paddingStart="16dp"
-                    android:paddingEnd="16dp"
-                    android:paddingTop="12dp"
-                    android:paddingBottom="12dp"/>
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <ImageView
-                android:id="@+id/user_image_initialization"
-                android:layout_width="150dp"
-                android:layout_height="150dp"
-                android:layout_marginStart="8dp"
-                android:layout_marginTop="16dp"
-                android:layout_marginEnd="8dp"
-                android:layout_marginBottom="8dp"
-                android:scaleType="fitXY"
-                android:src="@drawable/user_icon"
-                android:tint="?attr/colorPrimaryStrong"
-                android:contentDescription="@string/title_image_selector"
-                app:layout_constraintBottom_toBottomOf="parent"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@+id/changeEmailSummary"
-                app:layout_constraintVertical_bias="0" />
-
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/buttonConfirm"
                 android:layout_width="180dp"
@@ -120,7 +64,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="@string/title_fragment_user_data"
+                android:text="@string/title_fragment_setup"
                 android:textAlignment="center"
                 android:textColor="?attr/colorPrimaryAlt"
                 android:textSize="18sp"
@@ -136,7 +80,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="16dp"
-                android:text="@string/description_fragment_user_data"
+                android:text="@string/description_fragment_setup"
                 android:textAlignment="center"
                 app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintEnd_toEndOf="parent"
@@ -167,7 +111,7 @@
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintHorizontal_bias="0.5"
                 app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@+id/input_name_layout"
+                app:layout_constraintTop_toBottomOf="@+id/changeEmailSummary"
                 app:layout_constraintVertical_bias="1.0" />-->
 
             <CheckBox
@@ -184,7 +128,7 @@
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintHorizontal_bias="0"
                 app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@+id/input_name_layout"
+                app:layout_constraintTop_toBottomOf="@+id/changeEmailSummary"
                 app:layout_constraintVertical_bias="1.0" />
 
             <TextView
@@ -210,7 +154,7 @@
                 app:layout_constraintBottom_toTopOf="@+id/checkBoxPrivacy"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@+id/input_name_layout"
+                app:layout_constraintTop_toBottomOf="@+id/changeEmailSummary"
                 app:layout_constraintVertical_bias="0.0" />
 
             <com.google.android.material.button.MaterialButton

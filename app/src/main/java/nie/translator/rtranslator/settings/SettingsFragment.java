@@ -41,7 +41,6 @@ import androidx.recyclerview.widget.RecyclerView;
 import nie.translator.rtranslator.Global;
 import nie.translator.rtranslator.R;
 import nie.translator.rtranslator.tools.ErrorCodes;
-import nie.translator.rtranslator.tools.GalleryImageSelector;
 
 
 public class SettingsFragment extends PreferenceFragmentCompat {
@@ -56,11 +55,9 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     private int downloads = 0;
     private boolean isDownloading = false;
     //objects
-    private GalleryImageSelector userImageContainer;
     private ProgressBar progressBar;
     private Global global;
     private SettingsActivity activity;
-    private UserNamePreference userNamePreference;
     private SupportLanguagesQuality supportLanguagesQualityPreference;
 
     private ShowOriginalTranscriptionMsgPreference showOriginalTranscriptionMsgPreference;
@@ -138,20 +135,6 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         activity = (SettingsActivity) requireActivity();
         global = (Global) activity.getApplication();
         progressBar = activity.findViewById(R.id.progressBarSettings);
-
-        // user image initialization
-        final UserImagePreference userImagePreference = (UserImagePreference) findPreference("userImage");
-        userImagePreference.setLifecycleListener(new UserImagePreference.LifecycleListener() {
-            @Override
-            public void onBindViewHolder() {
-                userImageContainer = new GalleryImageSelector(userImagePreference.getImage(), activity, SettingsFragment.this, R.drawable.user_icon, "com.magi.translator.gallery.provider");
-                userImageContainer.setLauncher((intent, code) -> (code == GalleryImageSelector.PICK_IMAGE ? pickImage : cropImage).launch(intent));
-            }
-        });
-
-        // user name initialization
-        userNamePreference = (UserNamePreference) findPreference("changeName");
-        userNamePreference.setActivity(activity);
 
         // theme preference initialization
         ThemePreference themePreference = (ThemePreference) findPreference("theme");
@@ -294,16 +277,10 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     }
 
     //Activity Result API (startActivityForResult / onActivityResult are deprecated): registered at construction, as
-    //the API requires; the image selector is created later (onBindViewHolder) and gets these through setLauncher
+    //the API requires
     private final androidx.activity.result.ActivityResultLauncher<Intent> openUserDictionary = registerForActivityResult(
             new androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
             r -> { Intent data = r.getData(); if (r.getResultCode() == android.app.Activity.RESULT_OK && data != null && data.getData() != null) importUserDictionary(data.getData()); });
-    private final androidx.activity.result.ActivityResultLauncher<Intent> pickImage = registerForActivityResult(
-            new androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
-            r -> { if (userImageContainer != null) userImageContainer.onActivityResult(GalleryImageSelector.PICK_IMAGE, r.getResultCode(), r.getData(), true); });
-    private final androidx.activity.result.ActivityResultLauncher<Intent> cropImage = registerForActivityResult(
-            new androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(),
-            r -> { if (userImageContainer != null) userImageContainer.onActivityResult(GalleryImageSelector.CROP_IMAGE, r.getResultCode(), r.getData(), true); });
 
     /** Copies the picked file into app-private storage off the main thread; only counts are shown, never contents. */
     private void importUserDictionary(final android.net.Uri uri) {

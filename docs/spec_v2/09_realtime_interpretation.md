@@ -31,7 +31,7 @@
 | モード | 用途 | 入力 | 既存クラス | 状態 |
 |---|---|---|---|---|
 | WalkieTalkie（対面1台） | 2人が1台を挟んで交互に話す。**既定・初回起動モード（D4）** | マイク1系統、言語2つ（自動判定または左右ボタン） | `_walkie_talkie_mode/_walkie_talkie/WalkieTalkieService`, `VoiceTranslationService` | 【実装済】 |
-| Conversation（2台） | 各自の端末で話し、相手端末へ訳を送る | Bluetooth（BLE） | `_conversation_mode/_conversation/ConversationService`, `bluetooth/` | 【実装済】（RTranslator 由来。ja/ne/vi 特化の検証は未） |
+| Conversation（2台） | 各自の端末で話し、相手端末へ訳を送る | Bluetooth（BLE） | — | **2026-11-29 に削除**（開発中止。コードと Bluetooth・位置情報の権限も削除） |
 | Text | 文字入力の翻訳 | キーボード | `_text_translation/TranslationFragment` | 【実装済】 |
 
 ---

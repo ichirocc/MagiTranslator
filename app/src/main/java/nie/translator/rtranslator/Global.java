@@ -43,8 +43,6 @@ import java.io.File;
 import java.util.ArrayList;
 
 import nie.translator.rtranslator.access.AccessActivity;
-import nie.translator.rtranslator.bluetooth.BluetoothCommunicator;
-import nie.translator.rtranslator.bluetooth.Peer;
 import nie.translator.rtranslator.downloader.DownloadGroupInfo;
 import nie.translator.rtranslator.downloader.DownloadInfo;
 import nie.translator.rtranslator.downloader.DownloadManager;
@@ -52,9 +50,6 @@ import nie.translator.rtranslator.tools.CustomLocale;
 import nie.translator.rtranslator.tools.ErrorCodes;
 import nie.translator.rtranslator.tools.TTS;
 import nie.translator.rtranslator.tools.gui.ThemeManager;
-import nie.translator.rtranslator.voice_translation._conversation_mode._conversation.ConversationService;
-import nie.translator.rtranslator.voice_translation._conversation_mode.communication.ConversationBluetoothCommunicator;
-import nie.translator.rtranslator.voice_translation._conversation_mode.communication.recent_peer.RecentPeersDataManager;
 import nie.translator.rtranslator.voice_translation._text_translation.TranslationFragment;
 import nie.translator.rtranslator.voice_translation.neural_networks.NeuralNetworkApi;
 import nie.translator.rtranslator.voice_translation.neural_networks.translation.Translator;
@@ -78,9 +73,6 @@ public class Global extends Application implements DefaultLifecycleObserver {
 
     public static final int REQUEST_CODE_PERMISSIONS_NOTIFICATIONS = 5;
     public static String[] REQUIRED_PERMISSIONS_NOTIFICATIONS;
-    public static final int REQUEST_CODE_PERMISSIONS_PAIRING = 2;
-    public static String[] REQUIRED_PERMISSIONS_PAIRING;
-    public static final int REQUEST_CODE_PERMISSIONS_CONVERSATION = 3;
     public static final int REQUEST_CODE_PERMISSIONS_WALKIETALKIE = 4;
     public static final String[] REQUIRED_PERMISSIONS_VOICE = new String[]{
             Manifest.permission.RECORD_AUDIO,
@@ -95,13 +87,10 @@ public class Global extends Application implements DefaultLifecycleObserver {
     private CustomLocale secondLanguage;
     private CustomLocale firstTextLanguage;
     private CustomLocale secondTextLanguage;
-    private RecentPeersDataManager recentPeersDataManager;
-    private ConversationBluetoothCommunicator bluetoothCommunicator;
     @Nullable
     private Translator translator;
     @Nullable
     private Recognizer speechRecognizer;
-    private String name = "";
     private int micSensitivity = -1;
     private int speechTimeout = -1;
     private int prevVoiceDuration = -1;
@@ -125,10 +114,8 @@ public class Global extends Application implements DefaultLifecycleObserver {
     public void onCreate() {
         super.onCreate();
         mainHandler = new Handler(Looper.getMainLooper());
-        recentPeersDataManager = new RecentPeersDataManager(this);
         nie.translator.rtranslator.tools.PrivacyLog.init(this);  //no conversation content in release logs
         ThemeManager.restore(this);  //this will apply the night mode chose in the settings
-        //initializeBluetoothCommunicator();
         getMicSensitivity();
         createNotificationChannel();
         SharedPreferences sharedPreferences = getSharedPreferences("default", Context.MODE_PRIVATE);
@@ -140,19 +127,6 @@ public class Global extends Application implements DefaultLifecycleObserver {
         whisperReducedRam = sharedPreferences.getBoolean("whisperReducedRam", getTotalRamSize() <= 9000);
         translationMode = sharedPreferences.getInt("selectedTranslationModel", Translator.MOZILLA);
 
-        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.R) {
-            REQUIRED_PERMISSIONS_PAIRING = new String[]{
-                    Manifest.permission.BLUETOOTH,
-                    Manifest.permission.BLUETOOTH_ADMIN,
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-            };
-        }else{
-            REQUIRED_PERMISSIONS_PAIRING = new String[]{
-                    Manifest.permission.BLUETOOTH_ADVERTISE,
-                    Manifest.permission.BLUETOOTH_SCAN,
-                    Manifest.permission.BLUETOOTH_CONNECT
-            };
-        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             REQUIRED_PERMISSIONS_NOTIFICATIONS = new String[]{
                     Manifest.permission.POST_NOTIFICATIONS
@@ -184,31 +158,6 @@ public class Global extends Application implements DefaultLifecycleObserver {
         }else{
             initListener.onInitializationFinished();
         }
-    }
-
-    public void initializeBluetoothCommunicator(){
-        if(bluetoothCommunicator == null){
-            bluetoothCommunicator = new ConversationBluetoothCommunicator(this, getName(), BluetoothCommunicator.STRATEGY_P2P_WITH_RECONNECTION);
-        }
-    }
-
-    public void destroyBluetoothCommunicator(@Nullable BluetoothCommunicator.DestroyCallback listener){
-        if(bluetoothCommunicator != null){
-            bluetoothCommunicator.destroy(new BluetoothCommunicator.DestroyCallback() {
-                @Override
-                public void onDestroyed() {
-                    if(listener != null) listener.onDestroyed();
-                    bluetoothCommunicator = null;
-                }
-            });
-        }else{
-            if(listener != null) listener.onDestroyed();
-        }
-    }
-
-    @Nullable
-    public ConversationBluetoothCommunicator getBluetoothCommunicator() {
-        return bluetoothCommunicator;
     }
 
     public VadSilero getVad() {
@@ -830,12 +779,6 @@ public class Global extends Application implements DefaultLifecycleObserver {
         if (translator != null) {
             translator.resetConversationMemory();   //new language pair: drop jane term memory
         }
-        if(ConversationService.isRunning && translator != null){
-            translator.loadTgtLangResourcesForConversation(language, null);
-            if(getBluetoothCommunicator() != null){
-                getBluetoothCommunicator().sendLanguage(language);
-            }
-        }
     }
 
     public void setFirstLanguage(CustomLocale language, @Nullable Translator.GeneralListener listener) {
@@ -1117,51 +1060,6 @@ public class Global extends Application implements DefaultLifecycleObserver {
                 next.run();
             }
         };
-    }
-
-    public String getName() {
-        if (name.length() == 0) {
-            final SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
-            name = sharedPreferences.getString("name", "user");
-        }
-        return name;
-    }
-
-    public void setName(String savedName) {
-        name = savedName;
-        final SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
-        SharedPreferences.Editor editor = sharedPreferences.edit();
-        editor.putString("name", savedName);
-        editor.apply();
-        if(getBluetoothCommunicator() != null) {
-            getBluetoothCommunicator().setName(savedName);  //we update the name also for communicator
-        }
-    }
-
-    public Peer getMyPeer() {
-        return new Peer(null, getName(), false);
-    }
-
-    public abstract static class MyPeerListener {
-        public abstract void onSuccess(Peer myPeer);
-
-        public void onFailure(int[] reasons, long value) {
-        }
-    }
-
-    public void getMyID(final MyIDListener responseListener) {
-        responseListener.onSuccess(Settings.Secure.getString(this.getContentResolver(), Settings.Secure.ANDROID_ID));
-    }
-
-    public abstract static class MyIDListener {
-        public abstract void onSuccess(String id);
-
-        public void onFailure(int[] reasons, long value) {
-        }
-    }
-
-    public RecentPeersDataManager getRecentPeersDataManager() {
-        return recentPeersDataManager;
     }
 
     public abstract static class ResponseListener {

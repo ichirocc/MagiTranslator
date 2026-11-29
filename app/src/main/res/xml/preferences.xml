@@ -32,16 +32,6 @@
         android:summary="@string/preference_description_delete_all_data"
         app:iconSpaceReserved="false" />
 
-    <nie.translator.rtranslator.settings.UserImagePreference
-        android:key="userImage"
-        android:layout="@layout/preference_user_image"
-        app:iconSpaceReserved="false" />
-
-    <nie.translator.rtranslator.settings.UserNamePreference
-        android:key="changeName"
-        android:layout="@layout/preference_user_name"
-        app:iconSpaceReserved="false" />
-
     <androidx.preference.PreferenceCategory
         android:title="@string/general"
         app:iconSpaceReserved="false"
