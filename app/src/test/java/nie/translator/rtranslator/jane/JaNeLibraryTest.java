@@ -258,6 +258,9 @@ public class JaNeLibraryTest {
         JaNeTranslator.Candidate bad = new JaNeTranslator.Candidate("b", "", "म भोलि जान्छु।", null, 0.9,
                 TranslationValidator.validateJaToNe("明日は行きません。", "म भोलि जान्छु।", java.util.Collections.emptyList()));
         yes(JaNeTranslator.better(good, bad), "hard issues beat score");
+        yes(!TranslationValidator.validateJaToNe("今日は本当にありがとうございました。", "आजको लागि धेरै धन्यवाद छ।", java.util.Collections.emptyList()).toString().contains("PAST_LOST"), "arigatou gozaimashita is not past");
+        yes(!TranslationValidator.validateJaToNe("人前で話すのって苦手なんだよね。", "मान्छेको अगाडि कुरा गर्न राम्रोसँग आउँदैन नि।", java.util.Collections.emptyList()).toString().contains("PAST_LOST"), "explanatory nda is not past");
+        yes(TranslationValidator.validateJaToNe("昨日、病院に行きました。", "हिजो अस्पताल जान्छु।", java.util.Collections.emptyList()).toString().contains("PAST_LOST"), "real past still required");
         yes(PlamoTranslator.droppedSentence("ご協力ありがとうございました。無事に体を拭くことができました。", "सहयोग गर्नुभएकोमा धन्यवाद छ।"), "dropped sentence seen");
         yes(!PlamoTranslator.droppedSentence("ありがとう。できました。", "धन्यवाद। सकियो।"), "both sentences kept");
         yes(JaNeTranslator.finishNe("विशेष नर्सिङ होम (特養) को बारेमा सिकें", "特養について学びました。").equals("विशेष नर्सिङ होम को बारेमा सिकें।"), "copied Japanese in brackets removed");

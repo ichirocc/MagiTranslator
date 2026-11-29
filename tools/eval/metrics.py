@@ -379,6 +379,9 @@ _NE_MOD = [("OBLIGATION", re.compile("(पर्छ|पर्छन्|पर्
            ("REQUEST", re.compile("(नुहोस्|नुस्|नुहोला|होस्|देऊ|देउ|दिनु|कृपया|अनुरोध|सक्नुहुन्छ|नुहुन्छ\\s*(?:कि\\s*)?\\?|सक्छौ|(?<=[" + _NE_CH + "])ऊ(?![" + _NE_CH + "])|(?<=[" + _NE_CH + "])ओ(?![" + _NE_CH + "]))")),
            ("CONJECTURE", re.compile("(होला|ला(?![" + _NE_CH + "])|सक्छ|सक्छन्|जस्तो|जस्तै|लाग्छ|लाग्यो|ठान्छु|सायद|शायद|पक्का|हुनुपर्छ|होइन र)")),
            ("PERMISSION", re.compile("(हुन्छ|सकिन्छ|सक्नुहुन्छ|सक्छ|ठीक|ठिक|अनुमति|पाइन्छ|पर्दैन|मिल्छ)"))]
+# past in form only: set phrases (ありがとうございました, お疲れさまでした, かしこまりました ...) and the explanatory
+# -nda (苦手なんだよね, あるんだよ), which a Nepali present renders correctly
+JA_PAST_NOT = re.compile("(?:ありがとう(?:ございました)?|お疲れ(?:さま|様)でした|ご苦労(?:さま|様)でした|申し訳(?:あり|ござい)ませんでした|すみませんでした|失礼(?:いた)?しました|かしこまりました|承知(?:いた)?しました|(?:わか|分か)り?ました|(?:わか|分か)った|やった|お邪魔しました|お待たせ(?:いた)?しました|ごちそう(?:さま|様)でした|お世話になりました)(?:よ|ね|よね)?[。！!？?]?$|^(?:ありがとう(?:ございました)?|お疲れ(?:さま|様)でした|ご苦労(?:さま|様)でした|申し訳(?:あり|ござい)ませんでした|すみませんでした|失礼(?:いた)?しました|かしこまりました|承知(?:いた)?しました|(?:わか|分か)り?ました|(?:わか|分か)った|やった|お邪魔しました|お待たせ(?:いた)?しました|ごちそう(?:さま|様)でした|お世話になりました)|(?:な|る|う|く|す|つ|ぬ|む|い)んだ(?:よ|ね|よね|けど)?[。！!？?]?$")
 JA_PAST = re.compile("(ました|でした|かった(です)?|[っんいきしちにびみりえけせてねべめれげ]た|[っん]だ)(よ|ね|よね|か)?[。！!？?]?$")
 NE_PAST = _ne_word(r"\S*(?:थियो|थिए|थिइन्|थिएँ|थियौं|ेँ|ें|यौं|यौँ|थ्यो|यो|एको|एका|एकी|भयो|भएको|सक्यो|सके|इन्|इनँ|इनौं|ए|एँ|एन|एनन्|ेन|ेनन्|ेको|ेका|ेकी|्यो|"
                    "‍यो)")
@@ -413,7 +416,7 @@ def analyze_ja(text):
         "wh": [(k, m.group()) for k, p in _JA_WH for m in [p.search(ja)] if m],
         "wh_cover": {k for k, p in _JA_WH_COVER if p.search(ja)},
         "mod": {k for k, p in _JA_MOD if p.search(ja)}, "mod_cover": set(),
-        "tense": "PAST" if JA_PAST.search(_last_sentence(ja)) else "NON_PAST",
+        "tense": "PAST" if JA_PAST.search(_last_sentence(ja)) and not JA_PAST_NOT.search(_last_sentence(ja)) else "NON_PAST",
         "numbers": numbers(raw), "numbers_norm": numbers(kanji_to_digits(raw)),
         "cur": {k for k, p in _JA_CUR if p.search(ja)},
         "places": {p[0] for p in PLACES if p[0] in ja}, "places_as_place": {p[0] for p in PLACES if p[0] in as_place},

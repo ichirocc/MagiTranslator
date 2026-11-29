@@ -56,6 +56,9 @@ public final class JaAnalyzer {
     static final Pattern CONJECTURE = Pattern.compile("(でしょう(?!か)|だろう|かもしれ|と思い|と思う|みたい|らしい|はず)");
     static final Pattern PERMISSION = Pattern.compile("[てで]も(いい|良い|よい|大丈夫|かまわ|構わ)");
     /** sentence-final past/perfect predicate (ました・でした・かった・〜た). あなた etc. excluded by the kana before た. */
+    // past in form only: set phrases (ありがとうございました, お疲れさまでした, かしこまりました ...) and the explanatory
+    // -nda (苦手なんだよね, あるんだよ), which a Nepali present renders correctly. Mirrors metrics.JA_PAST_NOT
+    static final Pattern PAST_NOT = Pattern.compile("(?:ありがとう(?:ございました)?|お疲れ(?:さま|様)でした|ご苦労(?:さま|様)でした|申し訳(?:あり|ござい)ませんでした|すみませんでした|失礼(?:いた)?しました|かしこまりました|承知(?:いた)?しました|(?:わか|分か)り?ました|(?:わか|分か)った|やった|お邪魔しました|お待たせ(?:いた)?しました|ごちそう(?:さま|様)でした|お世話になりました)(?:よ|ね|よね)?[。！!？?]?$|^(?:ありがとう(?:ございました)?|お疲れ(?:さま|様)でした|ご苦労(?:さま|様)でした|申し訳(?:あり|ござい)ませんでした|すみませんでした|失礼(?:いた)?しました|かしこまりました|承知(?:いた)?しました|(?:わか|分か)り?ました|(?:わか|分か)った|やった|お邪魔しました|お待たせ(?:いた)?しました|ごちそう(?:さま|様)でした|お世話になりました)|(?:な|る|う|く|す|つ|ぬ|む|い)んだ(?:よ|ね|よね|けど)?[。！!？?]?$");
     static final Pattern PAST = Pattern.compile("(ました|でした|かった(です)?|[っんいきしちにびみりえけせてねべめれげ]た|[っん]だ)(よ|ね|よね|か)?[。！!？?]?$");
 
     private static final Pattern RUPEE = Pattern.compile("ルピー");
@@ -97,7 +100,8 @@ public final class JaAnalyzer {
         if (CONJECTURE.matcher(ja).find()) mod.add(Modality.CONJECTURE);
         if (PERMISSION.matcher(ja).find()) mod.add(Modality.PERMISSION);
 
-        Tense tense = PAST.matcher(lastSentence(ja)).find() ? Tense.PAST : Tense.NON_PAST;
+        String last = lastSentence(ja);
+        Tense tense = PAST.matcher(last).find() && !PAST_NOT.matcher(last).find() ? Tense.PAST : Tense.NON_PAST;
 
         EnumSet<Currency> cur = EnumSet.noneOf(Currency.class);
         if (RUPEE.matcher(ja).find()) cur.add(Currency.RUPEE);
