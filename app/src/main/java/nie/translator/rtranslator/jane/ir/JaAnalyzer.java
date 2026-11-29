@@ -35,7 +35,7 @@ public final class JaAnalyzer {
             {WhConcept.WHO, Pattern.compile("(?:誰|だれ|どなた)(?![かも])")},
             {WhConcept.WHERE, Pattern.compile("どこ(?![かも])")},
             {WhConcept.WHEN, Pattern.compile("いつ(?![かも])")},
-            {WhConcept.WHY, Pattern.compile("(?:なぜ|どうして|なんで)")},
+            {WhConcept.WHY, Pattern.compile("(?:なぜ|どうして(?!も)|なんで(?!す|しょう))")},
             {WhConcept.HOW, Pattern.compile("(?:どうやって|どのように|どうすれば)")},
             {WhConcept.WHICH, Pattern.compile("(?:どれ|どの|どちら|どっち)(?![かも])")},
     };

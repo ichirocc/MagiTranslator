@@ -352,7 +352,7 @@ NE_QUESTION = re.compile(
 
 _JA_WH = [("TIME_OCLOCK", re.compile("何時(?![間代])")), ("COUNT_PERSON", re.compile("何人")), ("PRICE", re.compile("いくら")),
           ("WHO", re.compile("(?:誰|だれ|どなた)(?![かも])")), ("WHERE", re.compile("どこ(?![かも])")),
-          ("WHEN", re.compile("いつ(?![かも])")), ("WHY", re.compile("(?:なぜ|どうして|なんで)")),
+          ("WHEN", re.compile("いつ(?![かも])")), ("WHY", re.compile("(?:なぜ|どうして(?!も)|なんで(?!す|しょう))")),
           ("HOW", re.compile("(?:どうやって|どのように|どうすれば)")), ("WHICH", re.compile("(?:どれ|どの|どちら|どっち)(?![かも])"))]
 _JA_WH_COVER = [("QUANTITY", re.compile("いくら|幾ら|いくつ|幾つ|どれ(くらい|ぐらい|位)|どの(くらい|ぐらい|位)|"
                                         "何[人個歳回時日本枚台度分秒年月週円階番件杯匹冊着名]|"
@@ -367,10 +367,10 @@ _NE_WH = [("QUANTITY", re.compile(_NE_L + r"कति(?!पय)\S*")), ("WHY", r
           # who / which: the case forms only (bare को is also the genitive "of"; कुनै = "any")
           ("WHO", re.compile(_NE_L + "(?:कसले|कसलाई|कसको|कसका|कसकी)" + _NE_R)),
           ("WHICH", re.compile(_NE_L + "कुन" + _NE_R + "(?=[^।]*[?？])"))]  # a direct question only (कुन in an embedded clause is often paraphrased)
-_NE_WH_COVER = [("TIME_OCLOCK", _ne_word(r"बजे\S*|बज्यो|बेला\S*")), ("COUNT_PERSON", _ne_word("कति|कतिजना")),
+_NE_WH_COVER = [("TIME_OCLOCK", _ne_word(r"बजे\S*|बज्यो|बेला\S*")), ("COUNT_PERSON", _ne_word(r"कति|कतिजना\S*")),
                 ("PRICE", _ne_word(r"कति\S*|मूल्य|दाम|पैसा")), ("WHO", _ne_word("को|कसले|कसको|कसलाई|कोसँग|कोही")),
-                ("WHERE", _ne_word(r"कहाँ\S*|कता\S*|कुन ठाउँ\S*")), ("WHEN", _ne_word(r"कहिले\S*|कुन दिन\S*|कति बेला|कति बजे")),
-                ("WHY", _ne_word("किन")), ("HOW", _ne_word(r"कसरी|के गर\S*")), ("WHICH", _ne_word(r"कुन\S*|कुनचाहिँ|कुनचाहिं|कि\s.+\sकि"))]
+                ("WHERE", _ne_word(r"कहाँ\S*|कता\S*|कुन ठाउँ\S*")), ("WHEN", _ne_word(r"कहिले\S*|कुन दिन\S*|कति बेला|कति बजे|कतिखेर\S*|कुन बेला\S*")),
+                ("WHY", _ne_word("किन")), ("HOW", _ne_word(r"कसरी|के गर\S*")), ("WHICH", _ne_word(r"कुन\S*|कुनचाहिँ|कुनचाहिं|कि\s.+\sकि|कति\S*|कस्तो\S*|कता\S*|कहाँ\S*|के|\S+\sकि\s.+[?？]"))]
 _JA_MOD = [("OBLIGATION", re.compile("(なければ(なら|なり|いけ)|なくては(なら|なり|いけ)|ないと(いけ|だめ|ダメ)|なきゃ|なくちゃ|べき)")),
            ("REQUEST", re.compile("(ください|下さい|[てで](くれ(?:ませんか|ますか|る[?？か]|ない[?？か]|るかな|ないかな|[。！!？?]|$)|ちょうだい|もらえ(?:ませんか|ますか|る[?？か]|ない[?？か]|るかな|ないかな)|いただけ(?:ませんか|ますか|る[?？か]|ない[?？か]|るかな|ないかな))|(?<!よろしく)お願い)")),
            ("CONJECTURE", re.compile("(でしょう(?!か)|だろう|かもしれ|と思い|と思う|みたい|らしい|はず)")),

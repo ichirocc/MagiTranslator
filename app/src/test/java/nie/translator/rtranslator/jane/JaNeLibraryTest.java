@@ -248,6 +248,9 @@ public class JaNeLibraryTest {
         JaNeTranslator.Candidate bad = new JaNeTranslator.Candidate("b", "", "म भोलि जान्छु।", null, 0.9,
                 TranslationValidator.validateJaToNe("明日は行きません。", "म भोलि जान्छु।", java.util.Collections.emptyList()));
         yes(JaNeTranslator.better(good, bad), "hard issues beat score");
+        yes(!TranslationValidator.validateJaToNe("え、そうなんですか。", "ए, हो र?", java.util.Collections.emptyList()).toString().contains("WH_LOST"), "nan desu is not why");
+        yes(!TranslationValidator.validateJaToNe("どのくらいかかりますか。", "कतिजति समय लाग्छ?", java.util.Collections.emptyList()).toString().contains("WH_LOST"), "dono kurai as kati");
+        yes(TranslationValidator.validateJaToNe("なぜ遅れたんですか。", "ढिलो भयो।", java.util.Collections.emptyList()).toString().contains("WH_LOST"), "why still required");
         yes(!TranslationValidator.validateJaToNe("来てくれて、ありがとうございます。", "आइदिएकोमा धन्यवाद छ।", java.util.Collections.emptyList()).toString().contains("REQUEST_LOST"), "te kureru as a statement is not a request");
         yes(TranslationValidator.validateJaToNe("手伝ってくれますか。", "सहयोग गर्छ।", java.util.Collections.emptyList()).toString().contains("REQUEST_LOST"), "te kuremasu ka is a request");
         yes(!TranslationValidator.validateNeToJa("एक छिन पर्खनुहोस्।", "ちょっと待ってください。").toString().contains("NUMBER_LOST"), "ek chhin is not a count");

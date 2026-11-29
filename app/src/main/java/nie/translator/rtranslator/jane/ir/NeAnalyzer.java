@@ -66,14 +66,14 @@ public final class NeAnalyzer {
     /** Nepali forms that can render a Japanese question word */
     private static final Object[][] WH_COVER = {
             {WhConcept.TIME_OCLOCK, word("बजे\\S*|बज्यो|बेला\\S*")},
-            {WhConcept.COUNT_PERSON, word("कति|कतिजना")},
+            {WhConcept.COUNT_PERSON, word("कति|कतिजना\\S*")},
             {WhConcept.PRICE, word("कति\\S*|मूल्य|दाम|पैसा")},
             {WhConcept.WHO, word("को|कसले|कसको|कसलाई|कोसँग|कोही")},
             {WhConcept.WHERE, word("कहाँ\\S*|कता\\S*|कुन ठाउँ\\S*")},
-            {WhConcept.WHEN, word("कहिले\\S*|कुन दिन\\S*|कति बेला|कति बजे")},
+            {WhConcept.WHEN, word("कहिले\\S*|कुन दिन\\S*|कति बेला|कति बजे|कतिखेर\\S*|कुन बेला\\S*")},
             {WhConcept.WHY, word("किन")},
             {WhConcept.HOW, word("कसरी|के गर\\S*")},
-            {WhConcept.WHICH, word("कुन\\S*|कुनचाहिँ|कुनचाहिं|कि\\s.+\\sकि")},
+            {WhConcept.WHICH, word("कुन\\S*|कुनचाहिँ|कुनचाहिं|कि\\s.+\\sकि|कति\\S*|कस्तो\\S*|कता\\S*|कहाँ\\S*|के|\\S+\\sकि\\s.+[?？]")},
     };
 
     // modality cover: lenient (any accepted form passes)
