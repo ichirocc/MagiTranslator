@@ -1263,6 +1263,7 @@ public class Translator extends NeuralNetworkApi {
             @Override
             public void onTranslatedText(String textToTranslate, String translatedText, String[] synonyms, long resultID, boolean isFinal, ResultType resultType, CustomLocale inputLanguage, CustomLocale outputLanguage) {
                 if (Boolean.TRUE.equals(SILENT.get())) return;   //internal candidate / back-translation of the ja<->ne library
+                if (translatedText == null) return;   //nothing decoded yet: never "null" in a partial result
                 //we return the partial results
                 String outputText;
                 if (joinedStringOutput[0].equals("")) {
