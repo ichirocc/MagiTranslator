@@ -30,6 +30,10 @@ public class TTSEngine {
     @Nullable
     private TTSEngineListener listener;
     private final Handler handler = new Handler(Looper.getMainLooper());
+    // the TTS reports the end of an utterance on its own binder thread, while messages are queued from the main thread:
+    // the queue (an ArrayDeque) and the state were changed from both at once. Those reports now run on the main thread,
+    // through their own handler, which pause() does not clear (a lost end would leave the reading unfinished)
+    private final Handler callbackHandler = new Handler(Looper.getMainLooper());
 
 
     public TTSEngine(Context context, @Nullable TTSEngineListener listener) {
@@ -47,18 +51,20 @@ public class TTSEngine {
                     TTSEngine.this.tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                         @Override
                         public void onDone(String utteranceId) {
-                            if (listener != null) {
-                                boolean isLast = messageQueue.isEmpty();
-                                listener.onUtteranceFinished(getExecutingMessage(), isLast);
-                                executingMessage = null;
-                            }
-                            speak();
+                            callbackHandler.post(() -> {
+                                if (listener != null) {
+                                    boolean isLast = messageQueue.isEmpty();
+                                    listener.onUtteranceFinished(getExecutingMessage(), isLast);
+                                    executingMessage = null;
+                                }
+                                speak();
+                            });
                         }
 
                         @SuppressWarnings("deprecation")  // abstract in UtteranceProgressListener: must be overridden
                         @Override
                         public void onError(String utteranceId) {
-                            stop();
+                            callbackHandler.post(TTSEngine.this::stop);
                         }
 
                         @Override
@@ -136,13 +142,14 @@ public class TTSEngine {
     private boolean speak(int queueMode){
         if (pause) return false;
         if (!ready) return false;   //before onInit every message would fail to speak and be dropped: keep it queued
-        boolean wasSpeaking = speaking;
+        boolean first = !speaking;   //only the first message of a reading is "first": a skipped one does not make the next first again
         speaking = true;
         //a loop, not recursion: a long queue of messages in a language the TTS cannot speak is skipped one by one
         //without growing the stack
         Pair<GuiMessage, CustomLocale> pair;
         while ((pair = messageQueue.pollFirst()) != null && tts != null) {
-            if(listener != null) listener.onUtteranceStarting(pair.first, !wasSpeaking);
+            if(listener != null) listener.onUtteranceStarting(pair.first, first);
+            first = false;   //several messages skipped in a row turned the mic off and told the client so once each
             executingMessage = pair;
             boolean ok = true;
             if (tts.getVoice() == null || !pair.second.equals(new CustomLocale(tts.getVoice().getLocale()))) {
