@@ -62,6 +62,8 @@ public class WalkieTalkieService extends VoiceTranslationService {
     public static final int STOP_RECOGNIZING_SECOND_LANGUAGE = 31;
     public static final int START_RECOGNIZING_AUTO_LANGUAGE = 32;
     public static final int STOP_RECOGNIZING_AUTO_LANGUAGE = 33;
+    /** set when the recorder hears speech in the current manual recognition; set on the audio thread */
+    private volatile boolean manualVoiceHeard = false;
     // callbacks
     public static final int ON_FIRST_LANGUAGE = 22;
     public static final int ON_SECOND_LANGUAGE = 23;
@@ -184,6 +186,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                             case START_RECOGNIZING_FIRST_LANGUAGE:
                                 if(!manualRecognizingSecondLanguage && !isMicAutomatic) {
                                     manualRecognizingFirstLanguage = true;
+                                    manualVoiceHeard = false;
                                     if(mVoiceRecorder != null) {
                                         mVoiceRecorder.startRecording();
                                     }
@@ -194,11 +197,15 @@ public class WalkieTalkieService extends VoiceTranslationService {
                                 if(mVoiceRecorder != null) {
                                     mVoiceRecorder.stopRecording();
                                 }
+                                //stopped before anything was said: no utterance and no result will come to clear the
+                                //flag, which then kept the other language's button from starting
+                                if (!manualVoiceHeard) manualRecognizingFirstLanguage = false;
                                 Log.d("voice", "stopped manual listening left");
                                 break;
                             case START_RECOGNIZING_SECOND_LANGUAGE:
                                 if(!manualRecognizingFirstLanguage && !isMicAutomatic) {
                                     manualRecognizingSecondLanguage = true;
+                                    manualVoiceHeard = false;
                                     if(mVoiceRecorder != null) {
                                         mVoiceRecorder.startRecording();
                                     }
@@ -209,11 +216,15 @@ public class WalkieTalkieService extends VoiceTranslationService {
                                 if(mVoiceRecorder != null) {
                                     mVoiceRecorder.stopRecording();
                                 }
+                                //stopped before anything was said: no utterance and no result will come to clear the
+                                //flag, which then kept the other language's button from starting
+                                if (!manualVoiceHeard) manualRecognizingSecondLanguage = false;
                                 Log.d("voice", "stopped manual listening right");
                                 break;
                             case START_RECOGNIZING_AUTO_LANGUAGE:
                                 if(!manualRecognizingAutoLanguage && !isMicAutomatic) {
                                     manualRecognizingAutoLanguage = true;
+                                    manualVoiceHeard = false;
                                     if(mVoiceRecorder != null) {
                                         mVoiceRecorder.startRecording();
                                     }
@@ -223,6 +234,9 @@ public class WalkieTalkieService extends VoiceTranslationService {
                                 if(mVoiceRecorder != null) {
                                     mVoiceRecorder.stopRecording();
                                 }
+                                //stopped before anything was said: no utterance and no result will come to clear the
+                                //flag, which then kept the other language's button from starting
+                                if (!manualVoiceHeard) manualRecognizingAutoLanguage = false;
                                 break;
                         }
                     }
@@ -234,6 +248,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
             @Override
             public void onVoiceStart() {
                 super.onVoiceStart();
+                manualVoiceHeard = true;   //an utterance is in progress: stopping delivers it, and its result clears the flag
                 if(ttsEngine != null){
                     mainTTSHandler.removeCallbacksAndMessages(null);  //cancel an eventual delayed resume command
                     ttsEngine.pause();
@@ -436,6 +451,11 @@ public class WalkieTalkieService extends VoiceTranslationService {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent == null) {
+            //restarted by Android after its process was killed: the parent stops the service; there are no languages
+            //to read (reading them threw a NullPointerException)
+            return super.onStartCommand(null, flags, startId);
+        }
         int startType = super.onStartCommand(intent, flags, startId);
         final CustomLocale finalFirstLanguage = this.firstLanguage;
         final CustomLocale finalSecondLanguage = this.secondLanguage;

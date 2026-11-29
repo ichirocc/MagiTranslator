@@ -366,6 +366,8 @@ public abstract class VoiceTranslationService extends GeneralService {
         }
         // drop the delayed mic restart that ttsEngine.stop() may just have scheduled (onUtteranceFinished)
         if (mainHandler != null) mainHandler.removeCallbacksAndMessages(null);
+        // and a delayed TTS resume posted at the end of an utterance (it would call resume() on the shut-down engine)
+        if (mainTTSHandler != null) mainTTSHandler.removeCallbacksAndMessages(null);
         //stop foreground
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             stopForeground(Service.STOP_FOREGROUND_REMOVE);
