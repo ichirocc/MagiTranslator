@@ -94,6 +94,9 @@ public class JaNeLibraryTest {
         eq("बिस्तारै बिस्तारै हिँड्नुहोस्।", NePostEditor.edit("बिस्तारै बिस्तारै हिँड्नुहोस्।"), "reduplication kept");
         eq("あの人は先生です", JaNormalizer.normalize("あの人は先生です"), "keep あの人");
         eq("すみません。いいです", JaNormalizer.normalize("あの、すみません。まあ、いいです"), "multiple fillers");
+        eq("そうなんですか。", JaNormalizer.normalize("え~、そうなんですか。"), "wave dash: えー is a filler");
+        eq("こんにちは、久しぶりー。", JaNormalizer.normalize("こんにちは、久しぶり〜。"), "wave dash after kana is a long mark");
+        eq("5~10分", JaNormalizer.normalize("5~10分"), "a range keeps its ~");
         eq("ABC123", JaNormalizer.normalize("ＡＢＣ１２３"), "NFKC width");
         eq("3時30分に2315円です。", JaNormalizer.normalize("三時半に二千三百十五円です。"), "kanji numerals");
         eq("一緒に行きます", JaNormalizer.normalize("一緒に行きます"), "keep 一緒");
