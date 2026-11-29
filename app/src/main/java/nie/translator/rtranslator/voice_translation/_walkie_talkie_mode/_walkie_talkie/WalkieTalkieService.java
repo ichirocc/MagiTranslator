@@ -304,8 +304,18 @@ public class WalkieTalkieService extends VoiceTranslationService {
             public void onSpeechRecognizedResult(String text1, String languageCode1, double confidenceScore1, String text2, String languageCode2, double confidenceScore2) {
                 NeuralNetworkApiResult firstResult = new NeuralNetworkApiResult(text1, confidenceScore1, true);
                 NeuralNetworkApiResult secondResult = new NeuralNetworkApiResult(text2, confidenceScore2, true);
-                compareResults(firstResult, secondResult);
                 manualRecognizingAutoLanguage = false;
+                //the result is in the languages the audio was recognised in; they may have been changed or swapped
+                //since (compareResults reads the current ones): map it back, or drop it when it is in neither
+                CustomLocale language1 = currentLanguageFor(languageCode1), language2 = currentLanguageFor(languageCode2);
+                if (language1 == null || language2 == null) {
+                    Log.i("walkieTalkie", "dropped a result recognised in languages no longer selected: " + languageCode1 + ", " + languageCode2);
+                    skipResult();
+                } else if (language1 == secondLanguage && language2 == firstLanguage && language1 != language2) {
+                    compareResults(secondResult, firstResult);   //the languages were swapped meanwhile
+                } else {
+                    compareResults(firstResult, secondResult);
+                }
             }
 
             @Override
@@ -319,10 +329,18 @@ public class WalkieTalkieService extends VoiceTranslationService {
         speechRecognizerSingleCallback = new RecognizerListener() {
             @Override
             public void onSpeechRecognizedResult(String text, String languageCode, double confidenceScore, boolean isFinal) {
-                if(manualRecognizingFirstLanguage){
-                    translate(text, firstLanguage, secondLanguage, TRANSLATOR_BEAM_SIZE, false, firstResultTranslateListener);
-                } else if (manualRecognizingSecondLanguage) {
-                    translate(text, secondLanguage, firstLanguage, TRANSLATOR_BEAM_SIZE, false, secondResultTranslateListener);
+                if(manualRecognizingFirstLanguage || manualRecognizingSecondLanguage){
+                    //translated from the language it was recognised in, which may no longer be the button's
+                    //(the languages changed or were swapped meanwhile); dropped when it is in neither language now
+                    CustomLocale language = currentLanguageFor(languageCode);
+                    if (language == null) {
+                        Log.i("walkieTalkie", "dropped a result recognised in a language no longer selected: " + languageCode);
+                        skipResult();
+                    } else if (language == firstLanguage) {
+                        translate(text, firstLanguage, secondLanguage, TRANSLATOR_BEAM_SIZE, false, firstResultTranslateListener);
+                    } else {
+                        translate(text, secondLanguage, firstLanguage, TRANSLATOR_BEAM_SIZE, false, secondResultTranslateListener);
+                    }
                 }
                 manualRecognizingFirstLanguage = false;
                 manualRecognizingSecondLanguage = false;
@@ -486,6 +504,31 @@ public class WalkieTalkieService extends VoiceTranslationService {
             translator.resetConversationMemory();
         }
         super.onDestroy();
+    }
+
+    /**
+     * The selected language (the current first or second, as an object) that a recognition result's code names, or
+     * null when it names neither. The recogniser reports the code it was given, or "ne" when the Nepali model
+     * transcribed again, so the language is compared too, not only the exact code.
+     */
+    @androidx.annotation.Nullable
+    private CustomLocale currentLanguageFor(@androidx.annotation.Nullable String code) {
+        CustomLocale first = firstLanguage, second = secondLanguage;
+        if (code == null) return null;
+        if (first != null && code.equals(first.getCode())) return first;
+        if (second != null && code.equals(second.getCode())) return second;
+        CustomLocale detected;
+        try { detected = CustomLocale.getInstance(code); } catch (Exception e) { return null; }
+        if (detected == null) return null;
+        if (first != null && detected.equalsLanguage(first)) return first;
+        if (second != null && detected.equalsLanguage(second)) return second;
+        return null;
+    }
+
+    /** a result that is not translated: the mic listens again, as for meta text */
+    private void skipResult() {
+        startVoiceRecorder();
+        notifyMicActivated();
     }
 
     private void compareResults(NeuralNetworkApiResult firstResult, NeuralNetworkApiResult secondResult) {
