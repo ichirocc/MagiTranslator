@@ -131,7 +131,7 @@ public final class PlamoTranslator {
     }
 
     private JaNeTranslator.Result neToJa(String raw) throws Exception {
-        String t = Normalizer.normalize(raw == null ? "" : raw, Normalizer.Form.NFC).replace('|', '।').trim();
+        String t = JaIdioms.hindiToNe(Normalizer.normalize(raw == null ? "" : raw, Normalizer.Form.NFC).replace('|', '।').trim());
         if (t.isEmpty()) return new JaNeTranslator.Result("", Collections.emptyList());
         String phrase = phrases.lookupNeJa(t);
         if (phrase != null) {

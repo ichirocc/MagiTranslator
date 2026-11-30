@@ -20,12 +20,15 @@ public final class JaIdioms {
             Pattern.compile("手が離せません(ので|から)"),
             Pattern.compile("手が離せ(ない|ません)"),
             Pattern.compile("お待たせ(しました|いたしました|致しました|しております|しちゃった|して)(すみません|ごめんなさい|申し訳ありません)?"),
+            // 一時、/一時は = "for a while" (いっとき); the model read it as 1 o'clock (१ बजे) on a device log
+            Pattern.compile("(^|[。！？\\s])一時(、|,|は)"),
     };
     private static final String[] TO = {
             "私は他の仕事をしている$1",
             "私は他の仕事をしています$1",
             "私は他の仕事中",
             "待たせてごめんなさい",
+            "$1一時期$2",
     };
     // a watching/waiting statement with no subject in the sentence is the speaker's own
     private static final Pattern SELF_WATCH = Pattern.compile("(見守って|見て|そばにいて|ここにいて)(います|いる|ます)(ね|よ)?(?=[。！!]?\\s*$)");
@@ -58,7 +61,36 @@ public final class JaIdioms {
 
     /** Adds है where a Japanese sentence ends in ね and its Nepali sentence has no particle; only when both
      *  sides have the same number of sentences, otherwise the text is returned unchanged. */
+    // Nepali speech recognition sometimes writes Hindi (अपने ... हैं): map the unambiguous Hindi forms to Nepali
+    private static final Pattern[] HI = {
+            Pattern.compile("(?<![\\u0900-\\u097F])नहीं(?![\\u0900-\\u097F])"),
+            Pattern.compile("(?<![\\u0900-\\u097F])हैं(?![\\u0900-\\u097F])"),
+            Pattern.compile("(?<![\\u0900-\\u097F])है(?![\\u0900-\\u097F])"),
+            Pattern.compile("(?<![\\u0900-\\u097F])अपने(?![\\u0900-\\u097F])"),
+            Pattern.compile("(?<![\\u0900-\\u097F])क्या(?![\\u0900-\\u097F])"),
+    };
+    private static final String[] NE = {"छैन", "छन्", "छ", "आफ्नो", "के"};
+    // ...unless the है is the Nepali sentence particle after a verb (गर्छु है): only when no Nepali copula is present
+    private static final Pattern NE_COPULA = Pattern.compile("(छ|छन्|छु|छौं|छौ|हो|होइन|थियो)(?![\\u0900-\\u097F])");
+
+    private static final Pattern HI_STRONG = Pattern.compile("(?<![\\u0900-\\u097F])(हैं|नहीं|अपने|क्या|मैं|हूँ)(?![\\u0900-\\u097F])");
+
+    public static String hindiToNe(String ne) {
+        if (ne == null || NE_COPULA.matcher(ne).find() || !HI_STRONG.matcher(ne).find()) return ne;
+        String t = ne;
+        for (int i = 0; i < HI.length; i++) t = HI[i].matcher(t).replaceAll(NE[i]);
+        return t;
+    }
+
+    // Japanese honorifics copied as sounds (मिकावा-सानले): Nepali uses जी
+    private static final Pattern NE_HONORIFIC = Pattern.compile("-(सान|सामा|सेन्सेई)");
+
+    public static String neHonorific(String ne) {
+        return ne == null ? null : NE_HONORIFIC.matcher(ne).replaceAll("जी");
+    }
+
     public static String neParticles(String ja, String ne) {
+        ne = neHonorific(ne);
         if (ja == null || ne == null || ne.isEmpty()) return ne;
         List<String> js = nonEmpty(JA_SENT.split(ja.trim())), ns = nonEmpty(NE_SENT.split(ne.trim()));
         if (js.size() != ns.size() || js.isEmpty()) return ne;
