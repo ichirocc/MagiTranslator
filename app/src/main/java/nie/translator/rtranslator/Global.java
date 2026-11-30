@@ -397,6 +397,19 @@ public class Global extends Application implements DefaultLifecycleObserver {
         });
     }
 
+    /** Nepali fine-tuned Whisper: Whisper_ne.zip unpacks to files/Whisper_ne/, which Recognizer.ensureNeModel loads. */
+    public DownloadGroupInfo getWhisperNeDownloadInfo(){
+        return new DownloadGroupInfo(new DownloadInfo[]{
+                new DownloadInfo(
+                        "Whisper_ne.zip",
+                        nie.translator.rtranslator.downloader.ModelSources.url("Whisper_ne.zip"),
+                        getFilesDir().getAbsolutePath() + "/",
+                        280000,
+                        true,
+                        true)
+        });
+    }
+
     /** PLaMo 3 Translate (GGUF), downloaded from the publisher (never mirrored, see ModelSources.directUrl). */
     public DownloadGroupInfo getPlamoDownloadInfo(nie.translator.rtranslator.plamo.PlamoModels.Variant variant){
         return new DownloadGroupInfo(new DownloadInfo[]{
