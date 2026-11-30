@@ -68,6 +68,10 @@ impl Engine {
     fn find_slot(&mut self, n: usize) -> Option<Vec<usize>> {
         let size = self.kv.cells.len();
         let used = self.kv.cells.iter().filter(|c| c.is_some()).count();
+        if std::env::var_os("PLAMO_KV_DEBUG").is_some() {
+            let p1 = self.kv.cells.iter().rposition(|c| c.is_some()).map_or(0, |i| i + 1);
+            eprintln!("find_slot: n = {p1:5}, used = {used:5}, head = {:5}", self.head);
+        }
         let mut h = self.head;
         if h > used + 2 * n { h = 0; }
         if n > size { return None; }
