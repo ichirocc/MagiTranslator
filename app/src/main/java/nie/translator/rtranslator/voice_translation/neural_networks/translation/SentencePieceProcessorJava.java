@@ -35,6 +35,8 @@ public class SentencePieceProcessorJava implements AutoCloseable {
      * Frees the native processor (and the vocabulary it holds). Idempotent. Call it when the tokenizer is replaced:
      * nothing freed it before, so every model load or switch left the previous one on the native heap.
      */
+    // every method that reaches the native pointer holds this lock, so close() cannot free it while encode() /
+    // IDToPiece() / decode() run on another thread (the tokenizer is closed when the model is switched)
     @Override
     public synchronized void close() {
         if (spProcessorPointer != 0) {
@@ -49,13 +51,13 @@ public class SentencePieceProcessorJava implements AutoCloseable {
         return p;
     }
 
-    public void Load(String vocab_file){
+    public synchronized void Load(String vocab_file){
         LoadNative(pointer(),vocab_file);
     }
-    public int[] encode(String text){
+    public synchronized int[] encode(String text){
         return encodeNative(pointer(),text);
     }
-    public int PieceToID(String token){
+    public synchronized int PieceToID(String token){
         for (int i=0; i < specialTokens.length; i++){
             if(token.equals(specialTokens[i])){
                 return i;
@@ -64,7 +66,7 @@ public class SentencePieceProcessorJava implements AutoCloseable {
         return PieceToIDNative(pointer(),token)+1;
     }
 
-    public String IDToPiece(int id){
+    public synchronized String IDToPiece(int id){
         return IDToPieceNative(pointer(),id);
     }
 
