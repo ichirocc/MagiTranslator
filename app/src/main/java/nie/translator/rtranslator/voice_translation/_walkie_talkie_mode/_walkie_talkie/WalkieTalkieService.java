@@ -493,11 +493,14 @@ public class WalkieTalkieService extends VoiceTranslationService {
     @Override
     public void onDestroy() {
         Log.i("walkieTalkie", "WalkieTalkie service destroyed");
-        //disconnect speechRecognizerCallback
-        speechRecognizer.removeMultiCallback(speechRecognizerCallback);
-        speechRecognizer.removeCallback(speechRecognizerSingleCallback);
-        // Stop recognizer
-        speechRecognizer.stop();
+        //disconnect speechRecognizerCallback. The recognizer can already be gone (released when the model
+        //settings changed, or never loaded): leaving the screen then crashed here (NullPointerException, 2026-11-30)
+        Recognizer recognizer = speechRecognizer;
+        if (recognizer != null) {
+            recognizer.removeMultiCallback(speechRecognizerCallback);
+            recognizer.removeCallback(speechRecognizerSingleCallback);
+            recognizer.stop();
+        }
         if (translator != null) {
             //leaving the walkie talkie: queued/running translations of this mode are dropped, not delivered
             translator.cancelTranslations(Global.RTranslatorMode.WALKIE_TALKIE_MODE);
