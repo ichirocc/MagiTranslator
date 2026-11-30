@@ -75,6 +75,7 @@ public class ModelManagerFragment extends Fragment {
     private ResourceManagerView madladManagerView;
     private ResourceManagerView tatoebaManagerView;
     private ResourceManagerView plamoManagerView;
+    private ResourceManagerView whisperNeManagerView;
     private Button applyButton;
     private SegmentProgressBar barRam;
     private SwitchCompat switchMozillaForVoiceModes;
@@ -108,6 +109,7 @@ public class ModelManagerFragment extends Fragment {
         madladManagerView = view.findViewById(R.id.modelMadlad);
         tatoebaManagerView = view.findViewById(R.id.resourceTatoeba);
         plamoManagerView = view.findViewById(R.id.resourcePlamo);
+        whisperNeManagerView = view.findViewById(R.id.resourceWhisperNe);
         applyButton = view.findViewById(R.id.buttonApply);
         barRam = view.findViewById(R.id.barRam);
         switchMozillaForVoiceModes = view.findViewById(R.id.switchMozillaForVoiceModes);
@@ -135,6 +137,7 @@ public class ModelManagerFragment extends Fragment {
         ResourceManager plamoManager = new ResourceManager(activity, global.getPlamoDownloadInfo(nie.translator.rtranslator.plamo.PlamoModels.Variant.SMALL), plamoManagerView, downloadManager);
         plamoManager.setDownloadGate(this::askPlamoLicense);
         resourceManagers.put("plamoManager", plamoManager);
+        resourceManagers.put("whisperNeManager", new ResourceManager(activity, global.getWhisperNeDownloadInfo(), whisperNeManagerView, downloadManager));
 
         // initialize GUI based on shared preferences
         restoreGuiPreferenceState();

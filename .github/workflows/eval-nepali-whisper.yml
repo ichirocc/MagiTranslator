@@ -1,0 +1,64 @@
+name: Evaluate Nepali Whisper
+
+# WER/CER of the exported Nepali Whisper, fp32 vs the shipped int8, on the first utterances of FLEURS ne_np test
+# (tools/whisper_ne/eval_wer_cer.py, app decoding loop without mask/prompt as Recognizer uses it with this model).
+on:
+  workflow_dispatch:
+  push:
+    branches: [ 'claude/nepali-asr-model' ]
+    paths: [ '.github/workflows/eval-nepali-whisper.yml' ]
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      MODEL: ilprl/Whisper-Small-Nepali-ASR-OSLR54
+      N: "30"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Install
+        run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+          pip install "transformers<5" onnx onnxruntime onnxruntime-extensions numpy soundfile
+
+      - name: FLEURS ne_np test
+        working-directory: tools/whisper_ne
+        run: |
+          mkdir -p fleurs
+          curl -fL --retry 5 -o fleurs/test.tsv https://huggingface.co/datasets/google/fleurs/resolve/main/data/ne_np/test.tsv
+          curl -fL --retry 5 -o fleurs/test.tar.gz https://huggingface.co/datasets/google/fleurs/resolve/main/data/ne_np/audio/test.tar.gz
+          tar -xzf fleurs/test.tar.gz -C fleurs
+          ls fleurs/test | head -3; ls fleurs/test | wc -l
+
+      - name: Export fp32 and int8
+        working-directory: tools/whisper_ne
+        run: |
+          python export_whisper_split.py --model "$MODEL" --out out_fp32
+          python export_whisper_split.py --model "$MODEL" --out out_int8 --quantize
+
+      - name: WER/CER
+        working-directory: tools/whisper_ne
+        run: |
+          A=../../app/src/main/res/raw/whisper_ne_allowed_tokens.bin
+          python eval_wer_cer.py --wavdir fleurs/test --tsv fleurs/test.tsv --onnx-dir out_fp32 --allowed $A --n $N --systems onnx_raw --out fp32.json
+          python eval_wer_cer.py --wavdir fleurs/test --tsv fleurs/test.tsv --onnx-dir out_int8 --allowed $A --n $N --systems onnx_raw --out int8.json
+          python - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          print("| system | WER | CER | sec |\n|---|---:|---:|---:|")
+          for n in ("fp32", "int8"):
+              s = json.load(open(n + ".json"))["systems"]["onnx_raw"]
+              print(f"| {n} | {s['wer']*100:.1f}% | {s['cer']*100:.1f}% | {s['sec']:.0f} |")
+          EOF
+          cat "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: nepali-eval
+          path: tools/whisper_ne/*.json
+          retention-days: 7

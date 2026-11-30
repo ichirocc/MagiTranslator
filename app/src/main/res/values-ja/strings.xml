@@ -238,6 +238,8 @@
     <!-- PLaMo 3 Translate（端末内の日本語⇄ネパール語） -->
     <string name="title_plamo">PLaMo 3 Translate（日本語⇄ネパール語）</string>
     <string name="description_plamo">Built with PLaMo。端末内で、より正確な日本語⇄ネパール語の翻訳をします（0.8Bモデル、RAM約1GB）。PLaMoコミュニティライセンスに同意すると、Hugging FaceのPreferred Networks公式リポジトリからダウンロードします。Madladは予備としてそのまま使えます。</string>
+    <string name="title_whisper_ne">ネパール語の音声認識</string>
+    <string name="description_whisper_ne">ネパール語向けに学習したWhisper（ilprl、Apache-2.0）。内蔵モデルはネパール語をヒンディー語風の言葉で書き取りがちですが、これを入れると大きく改善します（試験の単語誤り率 139%→51%）。ダウンロード後はネパール語の認識に自動で使います。</string>
     <string name="plamo_license_title">PLaMoコミュニティライセンス</string>
     <string name="plamo_license_message">このモデルは株式会社Preferred NetworksがPLaMoコミュニティライセンスで提供しています。ダウンロードすると、このライセンスに同意したことになります。主な条件:\n\n• モデルはこのアプリの翻訳画面からのみ使い、アプリの外へ取り出したり他のソフトで動かしたり、改変したりしないこと。\n• 翻訳結果を他のAIモデルの学習に使わないこと。\n• 翻訳は正しいとは限りません。医療・法律・金融などの重要な判断を翻訳だけに頼らないこと。\n• Preferred Networksはモデルと翻訳について保証も責任も負いません。\n\n全文: %1$s</string>
     <string name="plamo_license_accept">同意してダウンロード</string>
