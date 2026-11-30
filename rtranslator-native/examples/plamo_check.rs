@@ -1,5 +1,5 @@
 // Compares Rust PLaMo computations with an arm64 llama.cpp dump (tools/plamo/dump.cpp).
-use rtranslator_native::plamo::{gguf::Gguf, matmul::*, quant::*, rope::*};
+use rtranslator_native::plamo::{act::*, attn::*, gguf::Gguf, matmul::*, quant::*, rope::*};
 use std::collections::HashMap;
 
 struct T { ty: u32, ne: [i64; 4], data: Vec<u8> }
@@ -95,6 +95,47 @@ fn main() {
             for t in 0..ids.len() { let c = rp.cache(pos[t]); rp.apply(&c, &mut y[t * nh * 128..(t + 1) * nh * 128]); }
             cmp(&format!("rope {cur}-{il} ({})", dump[ni + 1].0), &y, &f32s(&dump[ni + 1].1));
         }
+    }
+    // flash attention, layer 0, from the reference rope outputs and Vcur (causal, all within the SWA window)
+    {
+        let qi = dump.iter().position(|(n, _)| n == "attn_q_norm-0").unwrap() + 1;
+        let ki = dump.iter().position(|(n, _)| n == "attn_k_norm-0").unwrap() + 1;
+        let (qr, kr) = (f32s(&dump[qi].1), f32s(&dump[ki].1));
+        let qkv = f32s(first["node_6"]);
+        let nt = ids.len();
+        let vr: Vec<f32> = (0..nt).flat_map(|t| qkv[t * 2304 + 2176..t * 2304 + 2304].to_vec()).collect();
+        let (kc, vc) = (to_f16(&kr), to_f16(&vr));
+        let scale = 1.0f32 / (128f32).sqrt();
+        let mut out = vec![0f32; nt * 16 * 128];
+        for t in 0..nt {
+            for h in 0..16 {
+                let o = attend_one_chunk(&qr[(t * 16 + h) * 128..(t * 16 + h + 1) * 128], &kc, &vc, t + 1, 128, scale);
+                out[(t * 16 + h) * 128..(t * 16 + h + 1) * 128].copy_from_slice(&o);
+            }
+        }
+        cmp("flash attn-0 (node_26)", &out, &f32s(first["node_26"]));
+        cmp("kqv_out-0", &out, &f32s(first["kqv_out-0"]));
+    }
+    // swiglu, post norms, residuals (layer 0, from reference inputs)
+    {
+        cmp("ffn_swiglu-0", &swiglu(&f32s(first["ffn_up-0"]), 6144), &f32s(first["ffn_swiglu-0"]));
+        let nt = ids.len();
+        let post = |x: &[f32], w: &[f32]| -> Vec<f32> {
+            let mut y = vec![0f32; x.len()];
+            for t in 0..nt { rms_norm(&x[t * d..(t + 1) * d], eps, &mut y[t * d..(t + 1) * d]); }
+            for (i, v) in y.iter_mut().enumerate() { *v *= w[i % d]; }
+            y
+        };
+        let apn = post(&f32s(first["attn_out-0"]), &f32t("blk.0.post_attention_norm"));
+        cmp("attn_post_norm-0", &apn, &f32s(first["attn_post_norm-0"]));
+        let res: Vec<f32> = apn.iter().zip(f32s(first["embd"]).iter()).map(|(a, b)| a + b).collect();
+        cmp("attn_residual-0", &res, &f32s(first["attn_residual-0"]));
+        let fnm = post(&res, &f32t("blk.0.ffn_norm.weight"));
+        cmp("ffn_norm-0", &fnm, &f32s(first["ffn_norm-0"]));
+        let fpn = post(&f32s(first["ffn_out-0"]), &f32t("blk.0.post_ffw_norm"));
+        cmp("ffn_post_norm-0", &fpn, &f32s(first["ffn_post_norm-0"]));
+        let lo: Vec<f32> = fpn.iter().zip(res.iter()).map(|(a, b)| a + b).collect();
+        cmp("l_out-0", &lo, &f32s(first["l_out-0"]));
     }
     // one-token decode pass (GEMV kernels)
     if let Some(dp) = a.get(4) {

@@ -6,3 +6,6 @@ pub mod tokenizer;
 pub mod quant;
 pub mod matmul;
 pub mod rope;
+pub mod attn;
+pub mod act;
+pub mod model;
