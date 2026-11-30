@@ -1,6 +1,7 @@
 // arm64 reference dump for the Rust port: runs one prompt through PLaMo with the engine's context settings and
 // writes every intermediate tensor of the prompt pass (name, ggml type, ne[4], raw data) and the greedy tokens.
-// usage: dump model.gguf prompt.txt out.bin [threads] [n_gen]
+// usage: dump model.gguf prompt.txt out.bin [threads] [n_gen] [decode_out.bin]
+// (decode_out.bin: the tensors of the first one-token decode pass, which runs the GEMV kernels)
 #include "llama.h"
 #include "ggml.h"
 #include "ggml-backend.h"
@@ -13,8 +14,13 @@
 static FILE *g_out = nullptr;
 static int g_pass = 0;
 static bool cb(struct ggml_tensor *t, bool ask, void *) {
-    if (ask) return g_pass == 0;   // only the prompt pass
+    if (ask) return g_out != nullptr;
     if (!g_out) return true;
+    if (t->op == GGML_OP_ROPE && g_pass == 0) {
+        const int32_t *ip = (const int32_t *) t->op_params; float fp[6]; memcpy(fp, ip + 5, sizeof fp);
+        fprintf(stderr, "rope %s n_dims=%d mode=%d n_ctx_orig=%d freq_base=%.9g freq_scale=%.9g ext_factor=%.9g attn_factor=%.9g beta_fast=%.9g beta_slow=%.9g\n",
+                t->name, ip[1], ip[2], ip[4], fp[0], fp[1], fp[2], fp[3], fp[4], fp[5]);
+    }
     size_t n = ggml_nbytes(t);
     std::vector<char> buf(n);
     ggml_backend_tensor_get(t, buf.data(), 0, n);
@@ -51,7 +57,9 @@ int main(int argc, char **argv) {
         for (int i = 1; i < nv; i++) if (lg[i] > lg[best]) best = i;
         printf(" %d", best); fflush(stdout);
         llama_token t = best; llama_batch b1 = llama_batch_get_one(&t, 1);
+        if (k == 0 && argc > 6) g_out = fopen(argv[6], "wb");
         if (llama_decode(ctx, b1)) break;
+        if (g_out) { fclose(g_out); g_out = nullptr; }
     }
     printf("\n");
     return 0;

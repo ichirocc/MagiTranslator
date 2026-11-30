@@ -1,5 +1,5 @@
 // Compares Rust PLaMo computations with an arm64 llama.cpp dump (tools/plamo/dump.cpp).
-use rtranslator_native::plamo::{gguf::Gguf, matmul::*, quant::*};
+use rtranslator_native::plamo::{gguf::Gguf, matmul::*, quant::*, rope::*};
 use std::collections::HashMap;
 
 struct T { ty: u32, ne: [i64; 4], data: Vec<u8> }
@@ -76,6 +76,37 @@ fn main() {
         let w = match ty { GGML_Q4_K => Weights::Q4K(b), GGML_Q6_K => Weights::Q6K(b), t => panic!("type {t}") };
         let y = matmul(&w, dims[1] as usize, dims[0] as usize, &f32s(first[inp]), ids.len());
         cmp(&format!("{outp} ({})", if ty == GGML_Q4_K { "Q4_K" } else { "Q6_K" }), &y, &f32s(first[outp]));
+    }
+    // q/k norm + rope, layers 0 (SWA, base 1e4) and 7 (dense, YaRN)
+    let pos: Vec<i32> = (0..ids.len() as i32).collect();
+    for il in [0usize, 7] {
+        let idx = dump.iter().position(|(n, _)| n == &format!("Qcur-{il}")).unwrap();
+        let dense = il % 8 == 7;
+        let rp = Rope { n_dims: 128, n_ctx_orig: 4096, freq_base: if dense { 1e6 } else { 1e4 }, freq_scale: if dense { 1.0 / 256.0 } else { 1.0 }, ext_factor: 1.0, attn_factor: 1.0, beta_fast: 32.0, beta_slow: 1.0 };
+        let qkv = f32s(&dump[idx - 1].1);
+        for (cur, nrm, nh, off) in [("Qcur", "attn_q_norm", 16usize, 0usize), ("Kcur", "attn_k_norm", 1, 2048)] {
+            let x: Vec<f32> = (0..ids.len()).flat_map(|t| qkv[t * 2304 + off..t * 2304 + off + nh * 128].to_vec()).collect();
+            let w = f32t(&format!("blk.{il}.{}.weight", nrm));
+            let mut y = vec![0f32; x.len()];
+            for r in 0..x.len() / 128 { rms_norm(&x[r * 128..(r + 1) * 128], eps, &mut y[r * 128..(r + 1) * 128]); }
+            for (i, v) in y.iter_mut().enumerate() { *v *= w[i % 128]; }
+            let ni = dump[idx..].iter().position(|(n, _)| n == &format!("{nrm}-{il}")).unwrap() + idx;
+            cmp(&format!("{nrm}-{il}"), &y, &f32s(&dump[ni].1));
+            for t in 0..ids.len() { let c = rp.cache(pos[t]); rp.apply(&c, &mut y[t * nh * 128..(t + 1) * nh * 128]); }
+            cmp(&format!("rope {cur}-{il} ({})", dump[ni + 1].0), &y, &f32s(&dump[ni + 1].1));
+        }
+    }
+    // one-token decode pass (GEMV kernels)
+    if let Some(dp) = a.get(4) {
+        let dd = read_dump(dp);
+        let df: HashMap<&str, &T> = { let mut m = HashMap::new(); for (n, t) in &dd { m.entry(n.as_str()).or_insert(t); } m };
+        let qi = dd.iter().position(|(n, _)| n == "Qcur-0").unwrap();
+        for (wname, inp, out) in [("blk.0.attn_qkv.weight", "wqkv-0", dd[qi - 1].0.as_str()), ("blk.0.attn_output.weight", "kqv_out-0", "attn_out-0"), ("blk.0.ffn_up.weight", "ffn_norm-0", "ffn_up-0"), ("blk.0.ffn_down.weight", "ffn_swiglu-0", "ffn_out-0")] {
+            let (b, ty, dims) = tensor(wname);
+            let w = match ty { GGML_Q4_K => Weights::Q4K(b), GGML_Q6_K => Weights::Q6K(b), t => panic!("type {t}") };
+            let y = matmul(&w, dims[1] as usize, dims[0] as usize, &f32s(df[inp]), 1);
+            cmp(&format!("decode {wname}"), &y, &f32s(df[out]));
+        }
     }
     let _ = first["embd"].ty; let _ = first["embd"].ne;
 }
