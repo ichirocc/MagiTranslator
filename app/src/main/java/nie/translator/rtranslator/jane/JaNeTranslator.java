@@ -445,14 +445,14 @@ public final class JaNeTranslator {
     }
 
     /**
-     * Soft meaning flags break close quality-score ties without overpowering a clear score lead (at most 0.05 in
-     * all): they are not rejections, because their surface detectors can be ambiguous. ne->ja uses only the flags
-     * its validator reliably produces (a number or a negation added, a yes/no question lost); the order of numbers
-     * is not penalised there (dates are legitimately reordered) and its modality is not analysed.
+     * Soft ja->ne meaning flags break close quality-score ties without overpowering a clear score lead (at most 0.05
+     * in all): they are not rejections, because their surface detectors can be ambiguous.
+     * ne->ja is left out on purpose: replayed on 283 stored Madlad ne->ja candidates, its flags were mostly false
+     * (an embedded or filler के read as a question, ず in にもかかわらず as a negation) and both choices the
+     * penalty could have changed would have become worse (a correct rendering lost to a wrong or hallucinated one).
      */
     static double scoreWithSoftIssuePenalty(double score, List<TranslationValidator.Issue> issues, String outLang) {
-        if (issues == null || issues.isEmpty()) return score;
-        boolean toNe = "ne".equals(outLang);
+        if (!"ne".equals(outLang) || issues == null || issues.isEmpty()) return score;
         double penalty = 0;
         for (TranslationValidator.Issue issue : issues) {
             if (issue.hard) continue;
@@ -460,20 +460,18 @@ public final class JaNeTranslator {
                 case NUMBER_ADDED:
                 case NEGATION_ADDED:
                 case QUESTION_LOST:
-                    penalty += 0.04;
-                    break;
                 case PERMISSION_LOST:
                 case COUNTER_MISMATCH:
-                    if (toNe) penalty += 0.04;
+                    penalty += 0.04;
                     break;
                 case CONJECTURE_LOST:
                 case MEDICINE_VERB:
                 case WATCH_OVER_LOST:
                 case WORD_SENSE:
-                    if (toNe) penalty += 0.03;
+                    penalty += 0.03;
                     break;
                 case NUMBER_ORDER_CHANGED:
-                    if (toNe) penalty += 0.02;
+                    penalty += 0.02;
                     break;
                 default:
                     break;
