@@ -520,7 +520,7 @@ public class Recorder {
                         if (ring == null || ring.length != mBuffer.length) ring = new AudioRing(mBuffer.length);
                         ring.head = headIndex;
                         ring.tail = tailIndex;
-                        int size = ring.step(this::readAudio, readSize);
+                        int size = ring.step(Recorder.this::readAudio, readSize);
                         if (size <= 0) break;  // Break thread on error or closed stream
                         headIndex = ring.head;
                         tailIndex = ring.tail;
