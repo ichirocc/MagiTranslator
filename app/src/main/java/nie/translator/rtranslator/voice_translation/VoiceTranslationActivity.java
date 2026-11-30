@@ -91,8 +91,15 @@ public class VoiceTranslationActivity extends GeneralActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_main);
         global = (Global) getApplication();
+        if (global.getTranslator() == null || (!Global.ONLY_TEXT_TRANSLATION_MODE && global.getSpeechRecognizer() == null)) {
+            //Android recreated the app here after killing it: the models were never loaded (no voice input, and leaving
+            //the walkie-talkie crashed). The loading screen loads them and comes back here
+            startActivity(new Intent(this, nie.translator.rtranslator.LoadingActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK));
+            finish();
+            return;
+        }
+        setContentView(R.layout.activity_main);
         mainHandler = new Handler(Looper.getMainLooper());
 
         // Clean fragments (only if the app is recreated (When user disable permission))

@@ -482,6 +482,13 @@ public class WalkieTalkieService extends VoiceTranslationService {
         firstLanguage = intent.getSerializableExtra("firstLanguage", CustomLocale.class);
         secondLanguage = intent.getSerializableExtra("secondLanguage", CustomLocale.class);
 
+        if (speechRecognizer == null) speechRecognizer = ((Global) getApplication()).getSpeechRecognizer();   //made after this service
+        if (speechRecognizer == null) {
+            //no model loaded (the app was recreated by Android without the loading screen): nothing can be heard here
+            android.util.Log.w("walkieTalkie", "no speech recognizer: service stopped");
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         if(finalFirstLanguage==null || finalSecondLanguage==null ) {  //se è il primo avvio
             //we attach the speech recognition callbacks
             speechRecognizer.addMultiCallback(speechRecognizerCallback);
