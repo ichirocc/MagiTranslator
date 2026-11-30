@@ -20,8 +20,8 @@ pub struct Engine {
     n_batch: usize,
     nth: usize,
     eog: Vec<i32>,
-    /// last call: prompt tokens, reused tokens, generated tokens
-    pub stats: [usize; 3],
+    /// last call: prompt tokens, reused tokens, generated tokens, prompt us, generation us
+    pub stats: [i64; 5],
 }
 
 /// llama_vocab's end-of-generation set: the eos / eot / eom ids and tokens with these texts.
@@ -40,7 +40,7 @@ impl Engine {
             if let Some(v) = g.get(k).and_then(|v| v.as_u64()) { if !eog.contains(&(v as i32)) { eog.push(v as i32); } }
         }
         let n_layer = model.n_layer();
-        Ok(Engine { model, tok, kv: KvCache::new(slot_ctx * SLOTS, n_layer), head: 0, cached: [vec![], vec![]], slot_ctx, n_batch: slot_ctx, nth: threads.max(1), eog, stats: [0; 3] })
+        Ok(Engine { model, tok, kv: KvCache::new(slot_ctx * SLOTS, n_layer), head: 0, cached: [vec![], vec![]], slot_ctx, n_batch: slot_ctx, nth: threads.max(1), eog, stats: [0; 5] })
     }
 
     pub fn is_eog(&self, t: i32) -> bool { self.eog.contains(&t) }
@@ -104,6 +104,7 @@ impl Engine {
         if slot >= SLOTS { return None; }
         let toks = self.tok.tokenize(prompt);
         if toks.is_empty() || toks.len() + max_tokens > self.slot_ctx { return None; }
+        let t0 = std::time::Instant::now();
         let cached = &self.cached[slot];
         let mut keep = 0;
         while keep < cached.len() && keep < toks.len() && cached[keep] == toks[keep] { keep += 1; }
@@ -119,7 +120,8 @@ impl Engine {
             s = e;
         }
         self.cached[slot] = toks.clone();
-        self.stats = [toks.len(), keep, 0];
+        self.stats = [toks.len() as i64, keep as i64, 0, t0.elapsed().as_micros() as i64, 0];
+        let t1 = std::time::Instant::now();
         let mut out: Vec<u8> = vec![];
         let mut shown = 0;
         let mut generated = 0;
@@ -142,8 +144,26 @@ impl Engine {
             self.cached[slot].push(t);
             generated += 1;
         }
-        self.stats[2] = generated;
+        self.stats[2] = generated as i64;
+        self.stats[4] = t1.elapsed().as_micros() as i64;
         Some(out)
+    }
+
+    /// Engine::performance_cores: the cores outside the slowest cluster (cpufreq max), all when alike,
+    /// half of them when cpufreq cannot be read.
+    pub fn performance_cores() -> usize {
+        let mut f = vec![];
+        for i in 0..64 {
+            match std::fs::read_to_string(format!("/sys/devices/system/cpu/cpu{i}/cpufreq/cpuinfo_max_freq")) {
+                Ok(s) => f.push(s.trim().parse::<i64>().unwrap_or(0)),
+                Err(_) => break,
+            }
+        }
+        let hw = std::thread::available_parallelism().map_or(1, |n| n.get());
+        if f.is_empty() || f.contains(&0) { return (hw / 2).max(1); }
+        let low = *f.iter().min().unwrap();
+        let n = f.iter().filter(|&&v| v > low).count();
+        if n > 0 { n } else { f.len() }
     }
 
     /// Engine::set_adapter's cache effect: both slots dropped.
