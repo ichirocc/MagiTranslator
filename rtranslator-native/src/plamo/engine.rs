@@ -30,7 +30,7 @@ const EOG_TEXTS: &[&str] = &["<|eot_id|>", "<|eot|>", "<|im_end|>", "<|end|>", "
     "<|tool_response>", "<｜end▁of▁sentence｜>", "[e~[", "<|ifm|im_end|>"];
 
 impl Engine {
-    /// threads: the C++ engine's thread count (it decides the split-KV attention chunks).
+    /// threads: the C++ engine's thread count (no effect on the result: with kv_rows there is no split-KV path).
     pub fn open(path: &str, threads: usize, slot_ctx: usize) -> Result<Engine, String> {
         let model = Model::load(path)?;
         let tok = Tokenizer::from_gguf(model.gguf())?;
