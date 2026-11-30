@@ -45,6 +45,9 @@ int main(int argc, char **argv) {
     cp.cb_eval = cb; cp.cb_eval_user_data = nullptr;
     llama_context *ctx = llama_init_from_model(model, cp);
     const llama_vocab *v = llama_model_get_vocab(model);
+    fprintf(stderr, "eog:");
+    for (int i = 0; i < llama_vocab_n_tokens(v); i++) if (llama_vocab_is_eog(v, i)) fprintf(stderr, " %d", i);
+    fprintf(stderr, "\n");
     std::vector<llama_token> ids(prompt.size() + 16);
     int n = llama_tokenize(v, prompt.c_str(), prompt.size(), ids.data(), ids.size(), true, true); ids.resize(n);
     g_out = fopen(argv[3], "wb");

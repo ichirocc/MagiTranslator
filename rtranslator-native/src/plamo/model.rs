@@ -97,6 +97,8 @@ impl Model {
 
     pub fn n_layer(&self) -> usize { self.layers.len() }
 
+    pub fn gguf(&self) -> &Gguf { &self.g }
+
     fn w(&self, t: (u32, usize)) -> Weights<'_> {
         let b = &self.g.bytes[t.1..];
         match t.0 { GGML_Q4_K => Weights::Q4K(b), GGML_Q6_K => Weights::Q6K(b), ty => panic!("weight type {ty}") }

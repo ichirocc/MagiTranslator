@@ -1,0 +1,177 @@
+//! The app's PLaMo engine (plamo_core.cpp) on the Rust forward pass: two slots (one per translation
+//! direction) sharing one unified KV cache, the previous prompt of a slot reused up to its first differing
+//! token, greedy decoding, stop strings. Cells are placed as llama_kv_cache does (find_slot from the head,
+//! head after the last placed cell, seq_rm moving the head back), so the attended cell order and the padded
+//! KV length (which decide the flash-attention arithmetic) match the C++ engine.
+
+use super::model::{argmax, KvCache, Model, Tok};
+use super::tokenizer::Tokenizer;
+
+pub const SLOTS: usize = 2;
+const N_UBATCH: usize = 512;
+
+pub struct Engine {
+    pub model: Model,
+    pub tok: Tokenizer,
+    kv: KvCache,
+    head: usize,
+    cached: [Vec<i32>; SLOTS],
+    slot_ctx: usize,
+    n_batch: usize,
+    nth: usize,
+    eog: Vec<i32>,
+    /// last call: prompt tokens, reused tokens, generated tokens
+    pub stats: [usize; 3],
+}
+
+/// llama_vocab's end-of-generation set: the eos / eot / eom ids and tokens with these texts.
+const EOG_TEXTS: &[&str] = &["<|eot_id|>", "<|eot|>", "<|im_end|>", "<|end|>", "<|return|>", "<|call|>", "<|flush|>", "<|calls|>", "<end_of_turn>",
+    "<|endoftext|>", "</s>", "<|eom_id|>", "<EOT>", "_<EOT>", "[EOT]", "[EOS]", "<|end_of_text|>", "<end_of_utterance>", "<eos>", "<turn|>",
+    "<|tool_response>", "<｜end▁of▁sentence｜>", "[e~[", "<|ifm|im_end|>"];
+
+impl Engine {
+    /// threads: the C++ engine's thread count (it decides the split-KV attention chunks).
+    pub fn open(path: &str, threads: usize, slot_ctx: usize) -> Result<Engine, String> {
+        let model = Model::load(path)?;
+        let tok = Tokenizer::from_gguf(model.gguf())?;
+        let g = model.gguf();
+        let mut eog: Vec<i32> = tok.tokens.iter().enumerate().filter(|(_, t)| EOG_TEXTS.contains(&t.as_str())).map(|(i, _)| i as i32).collect();
+        for k in ["tokenizer.ggml.eos_token_id", "tokenizer.ggml.eot_token_id", "tokenizer.ggml.eom_token_id"] {
+            if let Some(v) = g.get(k).and_then(|v| v.as_u64()) { if !eog.contains(&(v as i32)) { eog.push(v as i32); } }
+        }
+        let n_layer = model.n_layer();
+        Ok(Engine { model, tok, kv: KvCache::new(slot_ctx * SLOTS, n_layer), head: 0, cached: [vec![], vec![]], slot_ctx, n_batch: slot_ctx, nth: threads.max(1), eog, stats: [0; 3] })
+    }
+
+    pub fn is_eog(&self, t: i32) -> bool { self.eog.contains(&t) }
+
+    /// llama_kv_cache::seq_rm(seq, p0, -1)
+    fn seq_rm(&mut self, seq: i32, p0: i32) {
+        let mut first = None;
+        for (i, c) in self.kv.cells.iter_mut().enumerate() {
+            if let Some(cc) = c {
+                if cc.seq == seq && cc.pos >= p0 {
+                    *c = None;
+                    if first.is_none() { first = Some(i); }
+                }
+            }
+        }
+        if let Some(f) = first { if f < self.head { self.head = f; } }
+    }
+
+    fn drop_slot(&mut self, slot: usize) {
+        self.seq_rm(slot as i32, 0);
+        self.cached[slot].clear();
+    }
+
+    /// llama_kv_cache::find_slot (not contiguous) + apply_ubatch's head update.
+    fn find_slot(&mut self, n: usize) -> Option<Vec<usize>> {
+        let size = self.kv.cells.len();
+        let used = self.kv.cells.iter().filter(|c| c.is_some()).count();
+        let mut h = self.head;
+        if h > used + 2 * n { h = 0; }
+        if n > size { return None; }
+        let mut idx = vec![];
+        let mut tested = 0;
+        while idx.len() < n {
+            if tested >= size { return None; }
+            if h + 1 > size { h = 0; }
+            if self.kv.cells[h].is_none() && !idx.contains(&h) { idx.push(h); }
+            h += 1;
+            tested += 1;
+        }
+        self.head = idx[n - 1] + 1;
+        Some(idx)
+    }
+
+    /// One llama_decode call: micro-batches of 512, logits of the last token when `logits`.
+    fn decode(&mut self, slot: usize, toks: &[i32], pos0: usize, logits: bool) -> Option<Vec<f32>> {
+        let mut out = None;
+        let n = toks.len();
+        let mut s = 0;
+        while s < n {
+            let e = (s + N_UBATCH).min(n);
+            let cells = self.find_slot(e - s)?;
+            let ub: Vec<Tok> = (s..e).map(|i| Tok { id: toks[i], pos: (pos0 + i) as i32, seq: slot as i32, cell: cells[i - s] }).collect();
+            out = self.model.forward(&ub, &mut self.kv, self.nth, logits && e == n);
+            s = e;
+        }
+        out
+    }
+
+    /// Engine::complete: greedy continuation of `prompt` in `slot`. None on error (the slot is dropped).
+    pub fn complete(&mut self, slot: usize, prompt: &str, max_tokens: usize, stops: &[&str], mut on_text: Option<&mut dyn FnMut(&[u8])>, should_stop: Option<&dyn Fn() -> bool>) -> Option<Vec<u8>> {
+        if slot >= SLOTS { return None; }
+        let toks = self.tok.tokenize(prompt);
+        if toks.is_empty() || toks.len() + max_tokens > self.slot_ctx { return None; }
+        let cached = &self.cached[slot];
+        let mut keep = 0;
+        while keep < cached.len() && keep < toks.len() && cached[keep] == toks[keep] { keep += 1; }
+        if keep == toks.len() { keep -= 1; }
+        self.seq_rm(slot as i32, keep as i32);
+        self.cached[slot].truncate(keep);
+        let mut lg = None;
+        let mut s = keep;
+        while s < toks.len() {
+            let e = (s + self.n_batch).min(toks.len());
+            lg = self.decode(slot, &toks[s..e], s, e == toks.len());
+            if lg.is_none() && e == toks.len() { self.drop_slot(slot); return None; }
+            s = e;
+        }
+        self.cached[slot] = toks.clone();
+        self.stats = [toks.len(), keep, 0];
+        let mut out: Vec<u8> = vec![];
+        let mut shown = 0;
+        let mut generated = 0;
+        while generated < max_tokens {
+            if should_stop.map_or(false, |f| f()) { self.drop_slot(slot); return None; }
+            let t = argmax(lg.as_ref()?) as i32;
+            if self.is_eog(t) { break; }
+            out.extend(self.tok.piece(t));
+            if let Some(at) = stops.iter().filter(|s| !s.is_empty()).find_map(|s| find(&out, s.as_bytes())) {
+                out.truncate(at);
+                break;
+            }
+            if let Some(f) = on_text.as_mut() {
+                let n = shown_length(&out, stops);
+                if n > shown { shown = n; f(&out[..n]); }
+            }
+            let pos = self.cached[slot].len();
+            lg = self.decode(slot, &[t], pos, true);
+            if lg.is_none() { self.drop_slot(slot); return None; }
+            self.cached[slot].push(t);
+            generated += 1;
+        }
+        self.stats[2] = generated;
+        Some(out)
+    }
+
+    /// Engine::set_adapter's cache effect: both slots dropped.
+    pub fn drop_all(&mut self) { for s in 0..SLOTS { self.drop_slot(s); } }
+}
+
+fn find(h: &[u8], n: &[u8]) -> Option<usize> {
+    if n.len() > h.len() { return None; }
+    (0..=h.len() - n.len()).find(|&i| &h[i..i + n.len()] == n)
+}
+
+/// shown_length: no possible start of a stop string at the end and no incomplete UTF-8 character.
+fn shown_length(text: &[u8], stops: &[&str]) -> usize {
+    let mut n = text.len();
+    for s in stops {
+        let s = s.as_bytes();
+        let mut k = (s.len() - if s.is_empty() { 0 } else { 1 }).min(text.len());
+        while k > 0 {
+            if text[text.len() - k..] == s[..k] { n = n.min(text.len() - k); break; }
+            k -= 1;
+        }
+    }
+    let mut i = n;
+    while i > 0 && (text[i - 1] & 0xC0) == 0x80 { i -= 1; }
+    if i > 0 {
+        let lead = text[i - 1];
+        let need = if lead < 0x80 { 1 } else if lead >> 5 == 0x6 { 2 } else if lead >> 4 == 0xE { 3 } else if lead >> 3 == 0x1E { 4 } else { 1 };
+        if n - (i - 1) < need { n = i - 1; }
+    }
+    n
+}
