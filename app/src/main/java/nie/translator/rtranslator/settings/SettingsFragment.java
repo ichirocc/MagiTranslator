@@ -121,6 +121,14 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         RecyclerView recyclerView = view.findViewById(R.id.preference_recyclerview);
         recyclerView.setAdapter(adapter);
         recyclerView.setLayoutManager(new LinearLayoutManager(requireActivity()));
+        // our own layout replaces the base view, so the base never set its list; its onDestroyView then called
+        // setAdapter on null (device crash log 2026-11-30, PreferenceFragmentCompat.unbindPreferences:527)
+        try {
+            java.lang.reflect.Field list = androidx.preference.PreferenceFragmentCompat.class.getDeclaredField("mList");
+            list.setAccessible(true);
+            list.set(this, recyclerView);
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+        }
 
 
         // to scroll the scrollview up
