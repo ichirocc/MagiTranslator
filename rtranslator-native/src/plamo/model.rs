@@ -4,7 +4,7 @@
 use super::act::swiglu;
 use super::attn::{attend_tiled, one_chunk_partial};
 use super::gguf::Gguf;
-use super::matmul::{matmul, Weights};
+use super::matmul::{matmul_mt, Weights};
 use super::quant::*;
 use super::rope::Rope;
 
@@ -120,8 +120,8 @@ impl Model {
 
     /// One micro-batch (llama_decode's ubatch) of one sequence. The tokens' cells are written into `kv`
     /// before the attention, as llama.cpp stores K/V and then attends. Returns the logits of the last token
-    /// when `logits` is set. `_nth`: the thread count (no effect on the result with kv_rows).
-    pub fn forward(&self, toks: &[Tok], kv: &mut KvCache, _nth: usize, logits: bool) -> Option<Vec<f32>> {
+    /// when `logits` is set. `nth`: worker threads (the result does not depend on it).
+    pub fn forward(&self, toks: &[Tok], kv: &mut KvCache, nth: usize, logits: bool) -> Option<Vec<f32>> {
         let nt = toks.len();
         for t in toks { kv.cells[t.cell] = Some(Cell { seq: t.seq, pos: t.pos }); }
         // embeddings (get_rows dequantises the Q4_K rows)
@@ -135,7 +135,7 @@ impl Model {
         let scale = 1.0f32 / (HD as f32).sqrt();
         for (il, l) in self.layers.iter().enumerate() {
             let h = self.norm_mul(&x, &l.attn_norm, D);
-            let qkv = matmul(&self.w(l.qkv), QKV, D, &h, nt);
+            let qkv = matmul_mt(&self.w(l.qkv), QKV, D, &h, nt, nth);
             let rp = self.rope(il);
             let mut q = vec![0f32; nt * NH * HD];
             let mut kk = vec![0f32; nt * HD];
@@ -173,25 +173,36 @@ impl Model {
                 vc[r * HD..(r + 1) * HD].copy_from_slice(&kv.v[il][c * HD..(c + 1) * HD]);
             }
             let mut att = vec![0f32; nt * NH * HD];
-            for (t, tk) in toks.iter().enumerate() {
-                let visible: Vec<bool> = (0..n_rows).map(|r| rows.get(r).map_or(false, |&c| {
-                    let cc = kv.cells[c].unwrap();
-                    cc.pos <= tk.pos && !(l.swa && tk.pos - cc.pos >= N_SWA)
-                })).collect();
-                for hh in 0..NH {
-                    let qr = &q[(t * NH + hh) * HD..(t * NH + hh + 1) * HD];
-                    let o = if nt >= 64 {
-                        attend_tiled(qr, &kc, &vc, &visible, HD, scale)
-                    } else {
-                        let (mut a, s, _) = one_chunk_partial(qr, &kc, &vc, &visible, 0, n_rows, HD, scale);
+            let visible: Vec<Vec<bool>> = toks.iter().map(|tk| (0..n_rows).map(|r| rows.get(r).map_or(false, |&c| {
+                let cc = kv.cells[c].unwrap();
+                cc.pos <= tk.pos && !(l.swa && tk.pos - cc.pos >= N_SWA)
+            })).collect()).collect();
+            // one task per (token, head) row, spread over nth threads (rows are independent)
+            let per = (nt * NH + nth - 1) / nth.max(1);
+            std::thread::scope(|sc| {
+                for (ci, chunk) in att.chunks_mut(per * HD).enumerate() {
+                    let (q, kc, vc, visible) = (&q, &kc, &vc, &visible);
+                    sc.spawn(move || {
+                        for (j, o_row) in chunk.chunks_mut(HD).enumerate() {
+                            let row = ci * per + j;
+                            let (t, hh) = (row / NH, row % NH);
+                            let visible = &visible[t];
+                            let qr = &q[row * HD..(row + 1) * HD];
+                            let o = if nt >= 64 {
+                                attend_tiled(qr, kc, vc, visible, HD, scale)
+                            } else {
+                                let (mut a, s, _) = one_chunk_partial(qr, kc, vc, visible, 0, n_rows, HD, scale);
                         let inv = if s == 0.0 { 0.0 } else { 1.0 / s };
                         for v in a.iter_mut() { *v *= inv; }
                         a
                     };
-                    att[(t * NH + hh) * HD..(t * NH + hh + 1) * HD].copy_from_slice(&o);
+                            let _ = hh;
+                            o_row.copy_from_slice(&o);
+                        }
+                    });
                 }
-            }
-            let mut ao = matmul(&self.w(l.wo), D, NH * HD, &att, nt);
+            });
+            let mut ao = matmul_mt(&self.w(l.wo), D, NH * HD, &att, nt, nth);
             let mut res = x;
             // the last layer keeps only the output row (get_rows) from here on
             let last = il + 1 == self.layers.len();
@@ -203,9 +214,9 @@ impl Model {
             let a = self.norm_mul(&ao, &l.post_attn, D);
             let r1: Vec<f32> = a.iter().zip(&res).map(|(p, q)| p + q).collect();
             let fnm = self.norm_mul(&r1, &l.ffn_norm, D);
-            let up = matmul(&self.w(l.up), 2 * NFF, D, &fnm, rows);
+            let up = matmul_mt(&self.w(l.up), 2 * NFF, D, &fnm, rows, nth);
             let sw = swiglu(&up, NFF);
-            let dn = matmul(&self.w(l.down), D, NFF, &sw, rows);
+            let dn = matmul_mt(&self.w(l.down), D, NFF, &sw, rows, nth);
             let p = self.norm_mul(&dn, &l.post_ffn, D);
             x = p.iter().zip(&r1).map(|(p, q)| p + q).collect();
         }
@@ -213,7 +224,7 @@ impl Model {
         let rows = x.len() / D;
         let xl = &x[(rows - 1) * D..];
         let hn = self.norm_mul(xl, &self.out_norm, D);
-        Some(matmul(&self.w(self.output), self.n_vocab, D, &hn, 1))
+        Some(matmul_mt(&self.w(self.output), self.n_vocab, D, &hn, 1, nth))
     }
 }
 
