@@ -134,8 +134,9 @@ public class DownloaderService extends Service {
                 if (downloadGroupInfos != null) {
                     for (DownloadGroupInfo groupInfo : downloadGroupInfos) {
                         if (!groupInfo.isAllDownloadCompleted()){
-                            DownloadInfo lastDownload = groupInfo.downloadsInfo[groupInfo.downloadsInfo.length-1];
-                            if(lastDownload.isAllCompleted()){
+                            boolean everyDownloadComplete = true;   //all of them, not only the last (a resumed group can have gaps)
+                            for (DownloadInfo d : groupInfo.downloadsInfo) everyDownloadComplete &= d.isAllCompleted();
+                            if(everyDownloadComplete){
                                 // here we check if a download from the preferences is not marked as all completed
                                 // but it is actually completed because the last download is completed (if there has been an error in the update of the preference during the completion of the download).
                                 // In this case we simply mark it as all completed, update the preferences with the new status and move on.
@@ -188,9 +189,24 @@ public class DownloaderService extends Service {
     }
 
     public void startAllDownloads(){
-        for (DownloadGroupInfo download: getDownloadsStatus()){
+        ArrayList<DownloadGroupInfo> groups = getDownloadsStatus();
+        //a group whose download failed is no longer among the downloaders (onError removes it) but its state is
+        //saved: "retry" starts it again too (it used to start only the remaining downloaders, i.e. nothing)
+        for (DownloadGroupInfo saved : savedDownloadGroups()) {
+            if (!saved.isAllDownloadCompleted() && !groups.contains(saved)) groups.add(saved);
+        }
+        for (DownloadGroupInfo download: groups){
             startDownload(download);
         }
+    }
+
+    /** The download groups saved in the preferences (empty when none). */
+    private ArrayList<DownloadGroupInfo> savedDownloadGroups() {
+        SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
+        String downloadsStatusString = sharedPreferences.getString("downloadsStatus", "");
+        if (downloadsStatusString.isEmpty()) return new ArrayList<>();
+        ArrayList<DownloadGroupInfo> saved = new Gson().fromJson(downloadsStatusString, new TypeToken<ArrayList<DownloadGroupInfo>>() {}.getType());
+        return saved != null ? saved : new ArrayList<>();
     }
 
     public void startDownload(DownloadGroupInfo download) {
@@ -233,10 +249,16 @@ public class DownloaderService extends Service {
             deleteDownloadGroupInfoPreference(download);
             removeDownload(index);
         }else{  //if the download is not currently running (usually when it is completed)
-            // we delete the already downloaded files of this group of download
-            DownloaderTools.deleteDownloadedFiles(download);
-            // we delete the download status from the preferences
-            deleteDownloadGroupInfoPreference(download);
+            // the saved state knows where the files were extracted (internalFolder); the group passed in may be a
+            // fresh template without it, which deleted the zip entries but left the extracted model on disk
+            DownloadGroupInfo stored = download;
+            for (DownloadGroupInfo saved : savedDownloadGroups()) if (saved.equals(download)) { stored = saved; break; }
+            // we delete the already downloaded files of this group of download, and its status only when they are gone
+            if (DownloaderTools.deleteDownloadedFiles(stored)) {
+                deleteDownloadGroupInfoPreference(download);
+            } else {
+                Log.w("download", "model files could not be deleted: their status is kept");
+            }
         }
     }
 

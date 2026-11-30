@@ -430,11 +430,18 @@ public class Downloader {
 
     private void startNextDownload(){
         int runningDownloadIndex = downloadGroupInfo.getRunningDownloadIndex();
-        if (runningDownloadIndex < downloadGroupInfo.downloadsInfo.length - 1) {
+        if (runningDownloadIndex < 0) return;   //paused or cancelled meanwhile: nothing is running, nothing comes next
+        //the next download is the next one not yet complete (a resumed group can have complete items after an
+        //incomplete one, e.g. Whisper files registered by the migration); the group is complete only when all are
+        int next = -1;
+        DownloadInfo[] all = downloadGroupInfo.downloadsInfo;
+        for (int i = runningDownloadIndex + 1; i < all.length && next == -1; i++) if (!all[i].isAllCompleted()) next = i;
+        for (int i = 0; i < runningDownloadIndex && next == -1; i++) if (!all[i].isAllCompleted()) next = i;
+        if (next != -1) {
             //we start the next download and notify the end of the current one
             lastDownloadSuccessIndex = runningDownloadIndex;
             callback.onCompleted(downloadGroupInfo, downloadGroupInfo.downloadsInfo[runningDownloadIndex]);
-            startDownload(runningDownloadIndex+1);
+            startDownload(next);
         } else {
             //we notify the end of all downloads
             downloadGroupInfo.setAllDownloadCompleted(true);
@@ -474,6 +481,7 @@ public class Downloader {
         if(unzipThread == null) {
             final int startGeneration;
             synchronized (installLock) { startGeneration = installGeneration; }
+            final int stopGenerationAtStart = stopGeneration;   //a pause / cancel after this makes the result below stale
             unzipThread = new Thread(new Runnable() {
                 @Override
                 public void run() {
@@ -604,18 +612,16 @@ public class Downloader {
 
                     if (topFolder == null) topFolder = "";
 
-                    if (success) {
-                        String finalTopFolder = topFolder;
-                        mainHandler.post(() -> {
-                            unzipThread = null;
-                            if (listener != null) listener.onSuccess(finalTopFolder);
-                        });
-                    } else {
-                        mainHandler.post(() -> {
-                            unzipThread = null;
-                            if (listener != null) listener.onFailure();
-                        });
-                    }
+                    //the result is posted to the main thread; a pause or cancel handled before it runs (it set the running
+                    //index to -1) makes it stale: it must not move on to the next download (that indexed downloadsInfo[-1])
+                    final Thread self = Thread.currentThread();
+                    final boolean ok = success;
+                    String finalTopFolder = topFolder;
+                    mainHandler.post(() -> {
+                        if (unzipThread == self) unzipThread = null;
+                        if (stopGeneration != stopGenerationAtStart || listener == null) return;
+                        if (ok) listener.onSuccess(finalTopFolder); else listener.onFailure();
+                    });
                 }
             });
             unzipThread.start();
