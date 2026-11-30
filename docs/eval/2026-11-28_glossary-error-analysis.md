@@ -180,3 +180,4 @@
 - 終わったら dev/A/B の日→ネとネ→日 A/B で測り、日→ネが下がらずネ→日が上がれば採用。
 - 途中経過（ UTC）：step 310/890 loss 0.873 lr 7.29e-05 7.3s/step eta 71 min rss 2.8 GB
 - 途中経過（ UTC）：step 570/890 loss 0.779 lr 2.86e-05 7.2s/step eta 38 min rss 3.0 GB
+- 途中経過（ UTC）：step 680/890 loss 0.684 lr 1.31e-05 7.3s/step eta 25 min rss 3.0 GB
