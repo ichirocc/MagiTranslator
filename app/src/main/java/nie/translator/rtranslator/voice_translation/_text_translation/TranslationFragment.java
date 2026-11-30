@@ -111,6 +111,8 @@ public class TranslationFragment extends Fragment {
     private boolean isOutputTypeVisible = false;
     private boolean isSynonymsTextVisible = false;
     private boolean isRestoringOutputText = false;
+    /** set by the clear button until the next translation starts: results of the cleared request are not shown */
+    private boolean outputCleared = false;
     ViewTreeObserver.OnGlobalLayoutListener layoutListener;
     private static final int REDUCED_GUI_THRESHOLD_DP = 550;
     private static final int synonymsTopMargin = 4;
@@ -225,11 +227,8 @@ public class TranslationFragment extends Fragment {
         translateListener = new Translator.TranslateListener() {
             @Override
             public void onTranslatedText(String textToTranslate, String translatedText, String[] synonyms, long resultID, boolean isFinal, ResultType resultType, CustomLocale inputLanguage, CustomLocale outputLanguage) {
-                if (isFinal && nie.translator.rtranslator.jane.ReviewMarks.isMarked(translatedText)) {
-                    outputText.setText(translatedText + "\n" + outputText.getContext().getString(R.string.translation_needs_review));   //display only
-                } else {
-                    outputText.setText(translatedText);
-                }
+                if (outputCleared) return;   //a partial or final result of the request the user cleared
+                outputText.setText(isFinal ? withReviewMark(translatedText) : translatedText);
                 if(isFinal){
                     //eventually we show result type text
                     if(resultType != ResultType.NORMAL){
@@ -276,6 +275,7 @@ public class TranslationFragment extends Fragment {
             @Override
             public void onFailure(int[] reasons, long value) {
                 activateTranslationButton();
+                if (outputCleared) return;   //the failure of the request the user cleared
                 if (reasons != null && activity != null) {
                     for (int aReason : reasons) {
                         if (aReason == ErrorCodes.ERROR_MISSING_MADLAD) {
@@ -300,6 +300,7 @@ public class TranslationFragment extends Fragment {
                     CustomLocale secondLanguage = global.getSecondTextLanguage(true);
                     //we deactivate translate button
                     deactivateTranslationButton();  //todo: implement stop button instead of deactivation
+                    outputCleared = false;   //this request's results are shown
                     //a new request supersedes any text translation still queued or running (its result is never shown)
                     global.getTranslator().cancelTranslations(Global.RTranslatorMode.TEXT_TRANSLATION_MODE);
                     //we start the translation
@@ -362,9 +363,14 @@ public class TranslationFragment extends Fragment {
         cancelTextButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                //the running translation is stopped and its late results ignored: they used to bring the cleared
+                //text back after the fields were emptied
+                outputCleared = true;
+                global.getTranslator().cancelTranslations(Global.RTranslatorMode.TEXT_TRANSLATION_MODE);
                 inputText.setText("");
                 outputText.setText("");
                 global.getTranslator().resetLastOutput();
+                activateTranslationButton();
             }
         });
         fullScreenOutputButton.setOnClickListener(new View.OnClickListener() {
@@ -536,7 +542,8 @@ public class TranslationFragment extends Fragment {
         }
         if(lastOutputText != null){
             isRestoringOutputText = true;
-            outputText.setText(lastOutputText.getMessage().getText());
+            //same rendering as a fresh final result: a translation marked for review keeps its "要確認" line
+            outputText.setText(withReviewMark(lastOutputText.getMessage().getText()));
         }
         //we attach the translate listener
         global.getTranslator().addCallback(translateListener);
@@ -1076,6 +1083,14 @@ public class TranslationFragment extends Fragment {
                 }
             }
         });
+    }
+
+    /** The final output as displayed: with the "要確認" line (display only) when the translation is marked for review. */
+    private String withReviewMark(String translatedText) {
+        if (translatedText != null && nie.translator.rtranslator.jane.ReviewMarks.isMarked(translatedText)) {
+            return translatedText + "\n" + outputText.getContext().getString(R.string.translation_needs_review);
+        }
+        return translatedText;
     }
 
     /** The output without the display-only "要確認" line, for copy / TTS / full screen. */
