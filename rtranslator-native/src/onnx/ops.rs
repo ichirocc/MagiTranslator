@@ -669,7 +669,7 @@ fn b_const(node: &Node) -> bool {
 /// MLAS SGEMM K-block size: 256 when B is a constant (prepacked by ORT),
 /// otherwise derived from N and K as MlasSgemmOperation does.
 fn sgemm_stride_k(n: usize, k: usize, b_const: bool) -> usize {
-    if b_const {
+    if b_const || k == 0 {
         return 256;
     }
     let (mut sn, mut sk) = (128usize, 128usize);
@@ -704,6 +704,12 @@ fn matmul(ins: &[Option<&Tensor>], ta: bool, tb: bool, alpha: f32, b_const: bool
     let ia = broadcast_index(&a.shape[..ar - 2], &batch);
     let ib = broadcast_index(&b.shape[..br - 2], &batch);
     let mut out = vec![0.0f32; ia.len() * m * n];
+    if k == 0 {
+        // an empty sum: zeros, as ORT returns (and sgemm_stride_k would never end with k == 0)
+        let mut shape = batch.clone();
+        shape.extend([m, n]);
+        return Ok(vec![Tensor::f32(shape, out)]);
+    }
     // M == 1 with a dynamic B takes MLAS's GEMV path: one fma chain over K.
     let skb = if m == 1 && !b_const { k.max(1) } else { sgemm_stride_k(n, k, b_const) };
     for (bi, (&pa, &pb)) in ia.iter().zip(&ib).enumerate() {
@@ -947,4 +953,19 @@ fn eigen_log(ins: &[Option<&Tensor>]) -> R {
     let body = x.len() / 4 * 4;
     let out: Vec<f32> = x.iter().enumerate().map(|(i, &v)| if i < body { eigen_plog(v) } else { v.ln() }).collect();
     Ok(vec![Tensor::f32(a.shape.clone(), out)])
+}
+
+#[cfg(test)]
+mod matmul_tests {
+    use super::*;
+
+    /// K = 0 with a dynamic B: an all-zero [2, 3] result, not an endless stride search.
+    #[test]
+    fn empty_contraction_is_zero() {
+        let a = Tensor::f32(vec![2, 0], vec![]);
+        let b = Tensor::f32(vec![0, 3], vec![]);
+        let out = matmul(&[Some(&a), Some(&b)], false, false, 1.0, false).unwrap();
+        assert_eq!(out[0].shape, vec![2, 3]);
+        assert_eq!(out[0].as_f32().unwrap(), &[0.0f32; 6][..]);
+    }
 }

@@ -162,3 +162,30 @@ pub fn stft(onesided: bool, ins: &[Option<&Tensor>]) -> Result<Vec<Tensor>, Stri
     }
     Ok(vec![Tensor::f32(vec![batch, frames, bins, 2], out)])
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The Bluestein path (non power of two) runs its inverse FFT as a forward FFT read at m - i, which equals the
+    /// inverse DFT: compare every bin with a direct DFT in f64.
+    #[test]
+    fn bluestein_matches_direct_dft() {
+        for n in [3usize, 5, 12, 400] {
+            let frame: Vec<f32> = (0..n).map(|k| ((k * 7919 % 101) as f32 / 50.0 - 1.0) * (1.0 + (k % 3) as f32)).collect();
+            let got = Plan::new(n).run(&frame, None, n / 2 + 1);
+            let scale: f64 = frame.iter().map(|v| v.abs() as f64).sum::<f64>().max(1.0);
+            for (i, g) in got.iter().enumerate() {
+                let (mut re, mut im) = (0f64, 0f64);
+                for (k, &x) in frame.iter().enumerate() {
+                    let a = -2.0 * std::f64::consts::PI * (i * k % n) as f64 / n as f64;
+                    re += x as f64 * a.cos();
+                    im += x as f64 * a.sin();
+                }
+                let err = ((g.re as f64 - re).abs()).max((g.im as f64 - im).abs()) / scale;
+                // f32 chirp angles (k*k*pi/n reaches ~1250 rad at n = 400) round as in ORT: ~1e-5 of the signal
+                assert!(err < 1e-4, "n={n} bin {i}: got ({}, {}) want ({re}, {im})", g.re, g.im);
+            }
+        }
+    }
+}
