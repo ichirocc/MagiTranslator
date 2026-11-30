@@ -395,6 +395,19 @@ public class JaNeLibraryTest {
         // more numeral idioms
         eq("一時停止してください", JaNormalizer.normalize("一時停止してください"), "一時停止 kept");
         eq("1時に会います", JaNormalizer.normalize("一時に会います"), "一時 (o'clock) still converted");
+        // re-review J4: the honorific rewrite only takes whole -सान words, and only with a Japanese honorific
+        eq("मिकावाजीले भन्नुभयो।", JaIdioms.neHonorific("三川さんが言いました。", "मिकावा-सानले भन्नुभयो।"), "-सानले -> जीले");
+        eq("तानाकाजी आउनुभयो।", JaIdioms.neHonorific("田中さんが来ました。", "तानाका-सान आउनुभयो।"), "-सान -> जी");
+        eq("पेड्रो-सान्चेज बोल्नुहुन्छ।", JaIdioms.neHonorific("ペドロ・サンチェスさんが話します。", "पेड्रो-सान्चेज बोल्नुहुन्छ।"), "Sánchez is a name");
+        eq("पेड्रो-सान बोल्छ।", JaIdioms.neHonorific("ペドロ・サンが話す。", "पेड्रो-सान बोल्छ।"), "no Japanese honorific, no rewrite");
+        // re-review J3: 一時 is a period only outside clock-time talk, decided before numerals are converted
+        eq("1時は空いていますが、2時は予約済みです。", JaNormalizer.normalize("一時は空いていますが、二時は予約済みです。"), "一時 contrasted with 二時 is a time");
+        eq("一時期、危険な状態でしたが、今は安定しています。", JaNormalizer.normalize("一時、危険な状態でしたが、今は安定しています。"), "一時、 is a period");
+        eq("一時期は混んでいました。", JaNormalizer.normalize("一時は混んでいました。"), "一時は is a period");
+        eq("一時の感情です。", JaNormalizer.normalize("一時の感情です。"), "一時の stays");
+        eq("11時は空いています。", JaNormalizer.normalize("十一時は空いています。"), "十一時 is a time");
+        eq("午後1時は空いています。", JaNormalizer.normalize("午後一時は空いています。"), "午後一時 is a time");
+        eq("1時は空いていますが、二時は予約済みです。", JaIdioms.rewrite("1時は空いていますが、二時は予約済みです。"), "rewrite does not touch times");
         // numbers written as Nepali words / kanji in the output
         eq("[3]", QualityScorer.numbers("तीन जना"), "Nepali number word");
         eq("[]", QualityScorer.numbers("यो राम्रो छ।"), "छ (is) is not 6");
@@ -593,6 +606,12 @@ public class JaNeLibraryTest {
         eq(java.util.Arrays.asList("-5"), nie.translator.rtranslator.jane.text.Numbers.numbers("-५ डिग्री छ।"), "signed Nepali number");
         eq(java.util.Arrays.asList("5", "10"), nie.translator.rtranslator.jane.text.Numbers.numbers("5-10人"), "a range is not negative");
         eq(java.util.Arrays.asList("19"), nie.translator.rtranslator.jane.text.Numbers.numbers("COVID-19"), "a dash after letters is not a sign");
+        // re-review J1: a minus right after Japanese text or punctuation is a sign
+        eq(java.util.Arrays.asList("-5"), nie.translator.rtranslator.jane.text.Numbers.numbers("気温は-5度です。"), "minus after kana is a sign");
+        eq(java.util.Arrays.asList("-0.5"), nie.translator.rtranslator.jane.text.Numbers.numbers("。-0.5"), "minus after a full stop is a sign");
+        eq(java.util.Arrays.asList("2"), nie.translator.rtranslator.jane.text.Numbers.numbers("पेज-2"), "a dash after Devanagari is not a sign");
+        yes(TranslationValidator.hardCount(TranslationValidator.validateJaToNe("気温は-5度です。", "तापक्रम ५ डिग्री छ।", null)) > 0, "a lost sign fails ja->ne");
+        yes(!TranslationValidator.validateJaToNe("気温は-5度です。", "तापक्रम -५ डिग्री छ।", null).toString().contains("NUMBER"), "the kept sign passes ja->ne");
         yes(TranslationValidator.validateNeToJa("-५ डिग्री छ।", "5度です。").toString().contains("NUMBER"), "sign flip is a number problem");
         eq(java.util.Arrays.asList("150000"), nie.translator.rtranslator.jane.text.Numbers.numbers("१.५ लाख रुपैयाँ"), "1.5 lakh = 150000");
         eq(java.util.Arrays.asList("250"), nie.translator.rtranslator.jane.text.Numbers.numbers("2.5 सय"), "2.5 hundred");

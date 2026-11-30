@@ -20,13 +20,27 @@ public final class KanjiNumber {
     // idioms whose numerals are not quantities (一度 = once, 一番 = most, 一人前 = full-fledged ...)
     private static final String[] IDIOMS = {"一人前", "一人っ子", "一人ひとり", "一日中", "一時的", "一回り", "二人三脚", "一枚岩", "十人十色", "一年中",
             "三日月", "三日坊主", "万年筆", "万年床", "一時停止", "一時期", "一時帰国", "一時保存", "二日酔い", "百人一首", "五月雨", "五月蝿",
-            // 一時 = "for a while / at one point", not 1 o'clock
-            "一時は", "一時の", "一時中断", "一時外出", "一時退院", "一時預かり"};
+            "一時中断", "一時外出", "一時退院", "一時預かり"};
+    // a bare 一時 before 、/は/の is "for a while / at one point" (いっとき), unless the text talks about clock
+    // times (一時は空いていますが、二時は予約済み): decided here, before any numeral is converted
+    private static final Pattern ICHIJI = Pattern.compile("(?<![〇一二三四五六七八九十百千0-9０-９])一時(?=[、,はの])");
+    private static final Pattern CLOCK = Pattern.compile("午前|午後|時半|[0-9０-９]+分|(?<![〇一二三四五六七八九十百千0-9０-９])(?:[〇二三四五六七八九十0-9０-９][〇一二三四五六七八九十0-9０-９]*|一[〇一二三四五六七八九十0-9０-９]+)時(?!間|期|的|代)");
     // 十分 (じゅうぶん) means "enough"; it is 10 minutes only after an hour (三時十分) or before a
     // duration/relative marker (十分間, 十分後, 十分ほど ...)
     private static final Pattern JUPPUN_AFTER = Pattern.compile("^分(?:間|後|前|以内|ほど|くらい|ぐらい|程度|おき|ごと)");
 
+    /** 一時 that means a period of time, rewritten to 一時期 (一時の stays 一時の); null-safe. */
+    public static String ichijiPeriod(String text) {
+        if (text == null || !text.contains("一時") || CLOCK.matcher(text).find()) return text;
+        Matcher m = ICHIJI.matcher(text);
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) m.appendReplacement(sb, text.startsWith("の", m.end()) ? "\uE002" : "一時期");
+        m.appendTail(sb);
+        return sb.toString();
+    }
+
     public static String toDigits(String text) {
+        text = ichijiPeriod(text);
         java.util.List<String> saved = new java.util.ArrayList<>();
         for (String idiom : IDIOMS) {
             if (text.contains(idiom)) {
@@ -36,7 +50,7 @@ public final class KanjiNumber {
         }
         String converted = toDigitsRaw(text);
         for (int i = 0; i < saved.size(); i++) converted = converted.replace("\uE000" + i + "\uE001", saved.get(i));
-        return converted;
+        return converted.replace("\uE002", "一時");
     }
 
     private static String toDigitsRaw(String text) {
