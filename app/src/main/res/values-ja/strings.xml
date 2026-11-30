@@ -248,4 +248,8 @@
     <string name="log_share">共有</string>
     <string name="log_copy">コピー</string>
     <string name="description_selected">選択中</string>
+    <string name="preference_title_online_key">オンライン翻訳のキー（Microsoft Translator）</string>
+    <string name="preference_description_online_key">任意。入力すると文章を Microsoft Translator にも送信し、端末内の翻訳より早く返り、検査を通った場合にその訳を使います。空欄なら、すべて端末内で処理します（送信しません）。</string>
+    <string name="preference_title_online_region">オンライン翻訳のリージョン</string>
+    <string name="preference_description_online_region">Microsoft Translator のキーが必要とする場合だけ（例：japaneast）。通常は空欄。</string>
 </resources>

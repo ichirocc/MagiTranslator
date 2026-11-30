@@ -258,6 +258,11 @@ public class JaNeLibraryTest {
         JaNeTranslator.Candidate bad = new JaNeTranslator.Candidate("b", "", "म भोलि जान्छु।", null, 0.9,
                 TranslationValidator.validateJaToNe("明日は行きません。", "म भोलि जान्छु।", java.util.Collections.emptyList()));
         yes(JaNeTranslator.better(good, bad), "hard issues beat score");
+        yes("पहिले हेर्नुहोस्।".equals(OnlineTranslator.firstText("[{\"translations\":[{\"text\":\"पहिले हेर्नुहोस्।\",\"to\":\"ne\"}]}]")), "online: response text");
+        yes("a\"b\nc".equals(OnlineTranslator.firstText("[{\"translations\":[{\"text\":\"a\\\"b\\nc\",\"to\":\"ja\"}]}]")), "online: escapes");
+        yes(OnlineTranslator.firstText("{\"error\":{\"code\":401000}}") == null, "online: error body");
+        yes(OnlineTranslator.quote("a\"b\n").equals("\"a\\\"b\\n\""), "online: request quoting");
+        yes(!new OnlineTranslator("", "").usable() && new OnlineTranslator("k", "").usable(), "online: no key, not used");
         yes(!TranslationValidator.validateJaToNe("今日は本当にありがとうございました。", "आजको लागि धेरै धन्यवाद छ।", java.util.Collections.emptyList()).toString().contains("PAST_LOST"), "arigatou gozaimashita is not past");
         yes(!TranslationValidator.validateJaToNe("人前で話すのって苦手なんだよね。", "मान्छेको अगाडि कुरा गर्न राम्रोसँग आउँदैन नि।", java.util.Collections.emptyList()).toString().contains("PAST_LOST"), "explanatory nda is not past");
         yes(TranslationValidator.validateJaToNe("昨日、病院に行きました。", "हिजो अस्पताल जान्छु।", java.util.Collections.emptyList()).toString().contains("PAST_LOST"), "real past still required");

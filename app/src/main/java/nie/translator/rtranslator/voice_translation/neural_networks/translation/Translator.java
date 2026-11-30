@@ -243,6 +243,44 @@ public class Translator extends NeuralNetworkApi {
         return t == null ? null : t.runOptions();
     }
 
+    // ---- online race (settings: Microsoft Translator key). The online answer is used only when it arrives before
+    // the on-device one and the validator finds no hard issue in it; without a key nothing is sent.
+    private static final int RACE_RUNNING = 0, RACE_DEVICE = 1, RACE_ONLINE = 2;
+    private final java.util.concurrent.atomic.AtomicInteger raceState = new java.util.concurrent.atomic.AtomicInteger(RACE_DEVICE);
+    private volatile String onlineAnswer;
+    private final java.util.concurrent.ExecutorService onlineExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "online-translation");
+        t.setDaemon(true);
+        return t;
+    });
+
+    private java.util.concurrent.Future<?> startOnlineRace(String text, String src, String tgt) {
+        onlineAnswer = null;
+        android.content.SharedPreferences prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global);   //the settings screen's store
+        final nie.translator.rtranslator.jane.OnlineTranslator online = new nie.translator.rtranslator.jane.OnlineTranslator(
+                prefs.getString("onlineTranslatorKey", ""), prefs.getString("onlineTranslatorRegion", ""));
+        if (!online.usable() || text == null || text.trim().isEmpty()) { raceState.set(RACE_DEVICE); return null; }
+        raceState.set(RACE_RUNNING);
+        try {
+            return onlineExecutor.submit(() -> {
+                try {
+                    String o = online.translate(text, src, tgt);
+                    java.util.List<nie.translator.rtranslator.jane.TranslationValidator.Issue> issues = "ne".equals(tgt)
+                            ? nie.translator.rtranslator.jane.TranslationValidator.validateJaToNe(text, o, java.util.Collections.emptyList())
+                            : nie.translator.rtranslator.jane.TranslationValidator.validateNeToJa(text, o);
+                    if (nie.translator.rtranslator.jane.TranslationValidator.hardCount(issues) > 0) return;   //on-device answer then
+                    onlineAnswer = o;
+                    raceState.compareAndSet(RACE_RUNNING, RACE_ONLINE);
+                } catch (Exception e) {
+                    Log.i("online", "online translation not used: " + e.getClass().getSimpleName());
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            raceState.set(RACE_DEVICE);
+            return null;
+        }
+    }
+
     private boolean currentRequestCancelled() {
         TranslationCancellation.Ticket t = currentTicket;
         return t != null && t.isCancelled();
@@ -321,7 +359,7 @@ public class Translator extends NeuralNetworkApi {
                 closePlamo();
                 if (!MemoryGuard.hasRoomFor(global, model.length())) return null;   //Madlad instead of the low-memory killer
                 plamoEngine = nie.translator.rtranslator.plamo.PlamoEngine.open(model, 0, PLAMO_CONTEXT_TOKENS);
-                plamoEngine.setCancelCheck(this::currentRequestCancelled);   //a cancelled request stops generating at the next token
+                plamoEngine.setCancelCheck(() -> currentRequestCancelled() || raceState.get() == RACE_ONLINE);   //a cancelled request (or a faster online answer) stops generating at the next token
                 plamoModelFile = model;
                 plamoTranslator = null;
                 plamoAdapterStamp = null;
@@ -345,12 +383,18 @@ public class Translator extends NeuralNetworkApi {
                 plamoTranslator = pt;
             }
             pt.setDraftListener(plamoDraft);   //the text as PLaMo writes it, shown before the checked result
+            java.util.concurrent.Future<?> online = startOnlineRace(text, in.getCode(), out.getCode());
             nie.translator.rtranslator.jane.JaNeTranslator.Result r;
             try {
                 r = pt.translate(text, in.getCode(), out.getCode());
+            } catch (java.io.IOException stopped) {
+                if (raceState.get() == RACE_ONLINE && onlineAnswer != null) return onlineAnswer;   //the online answer came first
+                throw stopped;
             } finally {
                 pt.setDraftListener(null);
             }
+            if (!raceState.compareAndSet(RACE_RUNNING, RACE_DEVICE) && raceState.get() == RACE_ONLINE && onlineAnswer != null) return onlineAnswer;
+            if (online != null) online.cancel(true);
             if (nie.translator.rtranslator.tools.PrivacyLog.isDebuggable()) {
                 long[] st = plamoEngine.lastStats();   //counts and times only, no text
                 Log.i("plamo", r.candidates.isEmpty() ? "empty" : r.candidates.get(0).label + " prompt=" + st[0] + " reused=" + st[1] + " generated=" + st[2] + " promptMs=" + st[3] / 1000 + " genMs=" + st[4] / 1000);
