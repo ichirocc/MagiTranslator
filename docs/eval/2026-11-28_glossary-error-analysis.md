@@ -181,3 +181,17 @@
 - 途中経過（11-30 02:05 UTC 頃）：step 310/890 loss 0.873 lr 7.29e-05 7.3s/step eta 71 min rss 2.8 GB
 - 途中経過（11-30 02:05 UTC 頃）：step 570/890 loss 0.779 lr 2.86e-05 7.2s/step eta 38 min rss 3.0 GB
 - 途中経過（11-30 02:05 UTC 頃）：step 680/890 loss 0.684 lr 1.31e-05 7.3s/step eta 25 min rss 3.0 GB
+
+## Unified retrain (v4 ne->ja + all original data), scored 2026-11-30
+
+chrF++ (hard-issue sentences):
+
+| adapter | ja->ne dev | ja->ne A | ja->ne B | ne->ja A | ne->ja B |
+|---|---|---|---|---|---|
+| app (step600) | 54.8 (3) | 49.8 (1) | 53.5 (0) | 31.9 (1) | 26.8 (3) |
+| merged (kd) | - | - | - | 32.4 (1) | 32.7 (3) |
+| unified | 57.5 (6) | 45.7 (2) | 52.1 (0) | 35.9 (4) | 31.9 (2) |
+
+Not adopted: ja->ne A -4.1 / B -1.4 with more hard issues (dev +2.7 does not carry to the held-out sets).
+ne->ja: unified is best on A (+4.0) but more hard issues; merged is best on B. A ne->ja-only adapter stays
+an open decision.
