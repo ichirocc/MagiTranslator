@@ -575,6 +575,23 @@ public class JaNeLibraryTest {
         eq(0, TranslationValidator.hardCount(TranslationValidator.validateJaToNe("先生はもう帰られました。", "शिक्षक घर जानुभयो।", null)), "honorific past passes");
         yes(!TranslationValidator.validateJaToNe("昨日は行きませんでした。", "म हिजो गइनँ।", null).toString().contains("PAST_LOST"), "negative past is past");
         yes(PhraseBook.keyNe("तपाईंलाई कस्तो छ?").equals(PhraseBook.keyNe("तपाइँलाई कस्तो छ")), "ne phrase key folds candrabindu and long/short i");
+        // audit 2026-11-30: a negative number keeps its sign; decimals before a multiplier word; questions in phrase keys
+        eq("-5度です。", JaNeTranslator.finishJa("-5度です。"), "minus sign of a leading number is kept");
+        eq("5度です。", JaNeTranslator.finishJa("・5度です。"), "a bullet before a number still goes");
+        eq("こんにちは", JaNeTranslator.finishJa("- こんにちは"), "list dash still removed");
+        eq("-3度", JaNeTranslator.finishJa("・-3度"), "bullet removed, sign kept");
+        eq(java.util.Arrays.asList("-5"), nie.translator.rtranslator.jane.text.Numbers.numbers("-५ डिग्री छ।"), "signed Nepali number");
+        eq(java.util.Arrays.asList("5", "10"), nie.translator.rtranslator.jane.text.Numbers.numbers("5-10人"), "a range is not negative");
+        eq(java.util.Arrays.asList("19"), nie.translator.rtranslator.jane.text.Numbers.numbers("COVID-19"), "a dash after letters is not a sign");
+        yes(TranslationValidator.validateNeToJa("-५ डिग्री छ।", "5度です。").toString().contains("NUMBER"), "sign flip is a number problem");
+        eq(java.util.Arrays.asList("150000"), nie.translator.rtranslator.jane.text.Numbers.numbers("१.५ लाख रुपैयाँ"), "1.5 lakh = 150000");
+        eq(java.util.Arrays.asList("250"), nie.translator.rtranslator.jane.text.Numbers.numbers("2.5 सय"), "2.5 hundred");
+        eq(0, TranslationValidator.hardCount(TranslationValidator.validateNeToJa("१.५ लाख रुपैयाँ", "150000ルピーです。")), "correct amount passes");
+        yes(TranslationValidator.hardCount(TranslationValidator.validateNeToJa("१.५ लाख रुपैयाँ", "1.500000ルピーです。")) > 0, "wrong amount fails");
+        yes(!PhraseBook.keyJa("痛い。").equals(PhraseBook.keyJa("痛い？")), "statement and question have different phrase keys");
+        eq(PhraseBook.keyJa("痛い"), PhraseBook.keyJa("痛い。"), "final full stop still ignored");
+        eq(PhraseBook.keyJa("痛いですか"), PhraseBook.keyJa("痛いですか？"), "か question with or without ?");
+        yes(!PhraseBook.keyNe("मलाई दुख्छ।").equals(PhraseBook.keyNe("मलाई दुख्छ?")), "ne statement vs question");
         yes(PhraseBook.keyNe("धन्यवाद, ठीक छ।").equals(PhraseBook.keyNe("धन्यवाद, ठिक छ")), "ne phrase key folds ी/ि");
         yes(TranslationValidator.validateJaToNe("もう少し待ってください。", "कृपया पर्खन सकियो।", null).toString().contains("HARD ADVERB_REVERSED"), "もう少し as finished");
         yes(TranslationValidator.validateJaToNe("ペンを貸してください。", "कलम सापटी लिनुहोस्।", null).toString().contains("HARD DIRECTION_REVERSED"), "lend request as borrow");

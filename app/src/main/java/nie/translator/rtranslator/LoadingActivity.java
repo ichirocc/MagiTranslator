@@ -338,6 +338,7 @@ public class LoadingActivity extends GeneralActivity {
             editor.putBoolean("useTatoeba", false);
             editor.apply();
         }
+        global.reloadResourcePreferences();   //Global caches these settings: the Translator must see the corrected ones
         android.util.Log.i("performance", "adaptResourcesPreferencesToDownloads done in: " + (System.currentTimeMillis() - initTime) + "ms");
     }
 

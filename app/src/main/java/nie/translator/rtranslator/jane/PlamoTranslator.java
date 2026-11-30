@@ -351,7 +351,9 @@ public final class PlamoTranslator {
         StringBuilder out = new StringBuilder();
         for (String piece : pieces) {
             String o = complete(src, tgt, piece, history, terms);
-            if (o.isEmpty()) continue;
+            // a piece the model left empty would silently drop that part of a long text: the candidate is empty
+            // (rejected) instead, as JaNeTranslator.translateSegments does
+            if (o == null || o.trim().isEmpty()) return "";
             if (out.length() > 0 && "ne".equals(tgt)) out.append(' ');
             out.append(o);
             if (activeDraft != null) { draftPrefix.setLength(0); draftPrefix.append(out).append("ne".equals(tgt) ? " " : ""); }

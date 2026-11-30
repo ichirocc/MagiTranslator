@@ -413,7 +413,11 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
                         if(play){
                             final String textToSpeak = message.getMessage().getText();
                             final String utteranceId = String.valueOf(message.getMessageID());
-                            String localeCode = message.isMine() ? global.getSecondLanguage(true).getCode() : global.getFirstLanguage(true).getCode();
+                            //the language the text was written in (kept with the message); the current selection only for
+                            //old messages without it: after changing languages an old translation was read with the new voice
+                            CustomLocale contentLanguage = message.getContentLanguage();
+                            String localeCode = contentLanguage != null ? contentLanguage.getCode()
+                                    : message.isMine() ? global.getSecondLanguage(true).getCode() : global.getFirstLanguage(true).getCode();
                             walkieTalkieServiceCommunicator.speakText(textToSpeak, localeCode, utteranceId);
                         }else{
                             walkieTalkieServiceCommunicator.stopSpeakingText();

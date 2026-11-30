@@ -993,6 +993,19 @@ public class Global extends Application implements DefaultLifecycleObserver {
         return translationMode;
     }
 
+    /**
+     * Re-reads the translation resource settings into the fields read by the Translator. LoadingActivity calls it
+     * after correcting the saved choice to installed models (e.g. HY-MT deleted -> Madlad): otherwise the Translator
+     * was built with the value read at startup and tried to load the deleted model.
+     */
+    public void reloadResourcePreferences() {
+        SharedPreferences sharedPreferences = getSharedPreferences("default", Context.MODE_PRIVATE);
+        useTatoeba = sharedPreferences.getBoolean("useTatoeba", false);
+        useTranslationDictionaries = sharedPreferences.getBoolean("useTranslationDictionaries", false);
+        useMozillaForVoiceTranslation = sharedPreferences.getBoolean("useMozillaForVoiceTranslation", false);
+        translationMode = sharedPreferences.getInt("selectedTranslationModel", Translator.MOZILLA);
+    }
+
     public void setTranslationStatus(int translationMode, boolean useMozillaForVoiceTranslation, boolean useTatoeba, boolean useTranslationDicts, @NonNull Translator.GeneralListener listener) {
         boolean changed = this.translationMode != translationMode
                 || this.useMozillaForVoiceTranslation != useMozillaForVoiceTranslation

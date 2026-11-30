@@ -209,6 +209,13 @@ class NumberWordsTest(unittest.TestCase):
     def test_words(self):
         self.assertEqual(M.numbers("पच्चीस जना"), ["25"])
         self.assertEqual(M.numbers("एक लाख रुपैयाँ"), ["100000"])
+        # audit 2026-11-30 (same rules as Numbers.java)
+        self.assertEqual(M.numbers("१.५ लाख रुपैयाँ"), ["150000"])
+        self.assertEqual(M.numbers("2.5 सय"), ["250"])
+        self.assertEqual(M.numbers("-५ डिग्री छ।"), ["-5"])
+        self.assertEqual(M.numbers("5-10人"), ["5", "10"])
+        self.assertEqual(M.numbers("COVID-19"), ["19"])
+        self.assertEqual(M.numbers("気温: −2度"), ["-2"])
         self.assertEqual(M.kanji_to_digits("一億二千万円"), "120000000円")
         self.assertNotIn("CURRENCY_MISMATCH", [i[0] for i in M.validate("ह्यान्डल घुमाउँछु।", "ハンドルを回します。", "ne-ja")])
 

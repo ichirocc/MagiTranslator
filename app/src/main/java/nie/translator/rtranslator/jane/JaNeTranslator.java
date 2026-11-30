@@ -511,13 +511,25 @@ public final class JaNeTranslator {
         return miss;
     }
 
+    /**
+     * Removes a leading list marker the model sometimes emits ("- こんにちは", "・はい"), but not the sign of a
+     * negative number: in "-5度です。" the minus is followed by a digit and stays (a run such as "・-5度" keeps "-5度").
+     */
+    static String stripListMarker(String t) {
+        int n = 0;
+        while (n < t.length() && "-‐‑–—・*−".indexOf(t.charAt(n)) >= 0) n++;
+        if (n == 0) return t;
+        boolean digitNext = n < t.length() && (Character.isDigit(t.charAt(n)) || t.charAt(n) == '.' && n + 1 < t.length() && Character.isDigit(t.charAt(n + 1)));
+        if (digitNext && "-‐‑–−".indexOf(t.charAt(n - 1)) >= 0) n--;   // the last one is a minus sign
+        return t.substring(n);
+    }
+
     /** Japanese output clean-up: no spaces, no leading list dash the model sometimes emits ("- こんにちは"). */
     static String finishJa(String ja) {
         if (ja == null) return "";
         // spaces go, except one between two Latin letters / digits ("New York", "iPhone 15"): those words would merge
-        String t = ja.trim().replaceAll("(?<=[A-Za-z0-9])\\s+(?=[A-Za-z0-9])", "\u0000").replaceAll("\\s+", "").replace('\u0000', ' ')
-                .replaceFirst("^[-‐‑–—・*]+", "");
-        return collapseJa(t);
+        String t = ja.trim().replaceAll("(?<=[A-Za-z0-9])\\s+(?=[A-Za-z0-9])", "\u0000").replaceAll("\\s+", "").replace('\u0000', ' ');
+        return collapseJa(stripListMarker(t));
     }
 
     /**
