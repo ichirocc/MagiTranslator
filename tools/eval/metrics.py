@@ -4,6 +4,7 @@ Pure Python 3, no dependencies. Negation / number logic is a faithful port of
 app/src/main/java/nie/translator/rtranslator/jane/TranslationValidator.java and
 QualityScorer.numbers(); keep both in sync when either changes.
 """
+import decimal
 import re
 import string
 import unicodedata
@@ -103,7 +104,8 @@ def chrf_pp_corpus_multi(hyps, refs_list):
 
 
 # ---------------------------------------------------------------- numbers (QualityScorer.numbers)
-_NUMBER = re.compile(r"[0-9]+(?:\.[0-9]+)?")  # Java \d is ASCII-only by default
+# a minus is a sign only at the start or after a space / opening punctuation (same rule as Numbers.java)
+_NUMBER = re.compile(r"(?:(?:(?<=^)|(?<=[\s(（\[「『:：=＝、,，]))-)?[0-9]+(?:\.[0-9]+)?")  # Java \d is ASCII-only by default
 
 
 _NE_LETTER = "\u0900-\u0963\u0966-\u097F"
@@ -112,7 +114,7 @@ _NE_NUMBER_VALUE = {"एक": "1", "एक्लै": "1", "दुई": "2", "�
 # एक in एक छिन (a moment), एक पटक (once), एक-एक / एक-अर्का (one by one, each other) ... is not a count
 _NE_ONE_IDIOM = "(?!\\s*(?:छिन|पटक|चोटि|चोटी|गाँस|किसिम|प्रकार|दम|साथ|-|‑))"
 _NE_NUMBER_WORD = re.compile("(?<![" + _NE_LETTER + "])(" + "|".join("(?<![-‑])" + w + _NE_ONE_IDIOM if w == "एक" else w for w in sorted(_NE_NUMBER_VALUE, key=len, reverse=True)) + ")(?![" + _NE_LETTER + "])")
-_NE_MULTIPLIED = re.compile("([0-9]+)\\s*(सय|हजार|लाख|करोड)(?![" + _NE_LETTER + "])")
+_NE_MULTIPLIED = re.compile("(?<![0-9.])([0-9]+(?:\\.[0-9]+)?)\\s*(सय|हजार|लाख|करोड)(?![" + _NE_LETTER + "])")
 _NE_MULT = {"सय": 100, "हजार": 1000, "लाख": 100000, "करोड": 10000000}
 
 
@@ -120,12 +122,20 @@ def numbers(s):
     if s is None:
         return []
     t = unicodedata.normalize("NFKC", s)
-    t = "".join(chr(ord("0") + ord(c) - 0x0966) if 0x0966 <= ord(c) <= 0x096F else c for c in t)
+    t = "".join(chr(ord("0") + ord(c) - 0x0966) if 0x0966 <= ord(c) <= 0x096F else "-" if c == "\u2212" else c for c in t)
     t = re.sub(r"(?<=[0-9]),(?=[0-9]{3})", "", t)
     t = _NE_NUMBER_WORD.sub(lambda m: _NE_NUMBER_VALUE[m.group(1)], t)
     # up to 12 digits are multiplied (a longer digit run is left as written: no overflow, same as Java)
-    t = _NE_MULTIPLIED.sub(lambda m: str(int(m.group(1)) * _NE_MULT[m.group(2)]) if len(m.group(1)) <= 12 else m.group(0), t)
-    return [re.sub(r"^0+(?=[0-9])", "", m.group()) for m in _NUMBER.finditer(t)]
+    t = _NE_MULTIPLIED.sub(_multiply, t)
+    return [re.sub(r"^(-?)0+(?=[0-9])", r"\1", m.group()) for m in _NUMBER.finditer(t)]
+
+
+def _multiply(m):
+    digits = m.group(1)
+    if len(digits.split(".")[0]) > 12:
+        return m.group(0)
+    v = (decimal.Decimal(digits) * _NE_MULT[m.group(2)]).normalize()
+    return format(v, "f")
 
 
 # ---------------------------------------------------------------- kanji numerals (KanjiNumber.toDigits)

@@ -227,6 +227,17 @@ public class PlamoTest {
         check(!CpuFeatures.hasAll("fp asimd asimddp", "asimddp", "i8mm"), "missing i8mm detected");
         check(!CpuFeatures.hasAll("fp asimd asimddpx i8mmx", "asimddp", "i8mm"), "whole words only");
 
+        // audit 2026-11-30: a long text whose second piece comes back empty is not returned as if complete
+        {
+            StringBuilder s1 = new StringBuilder(), s2 = new StringBuilder();
+            while (s1.length() < 240) s1.append("हामी आज बिहान अस्पतालमा काम सुरु गर्छौं र ");
+            while (s2.length() < 240) s2.append("बिरामीलाई पानी दिनुहोस् र आराम गर्न भन्नुहोस् ");
+            String longNe = s1.toString().trim() + "। " + s2.toString().trim() + "।";
+            Fake part = new Fake("作業を続けます。", "", "作業を続けます。", "", "作業を続けます。", "");
+            PlamoTranslator tp = new PlamoTranslator(part, Glossary.withDefaults());
+            JaNeTranslator.Result rp = tp.translate(longNe, "ne", "ja");
+            check(!"作業を続けます。".equals(rp.text) || rp.needsReview(), "a missing piece is not a complete translation: " + rp.text);
+        }
         System.out.println(failures == 0 ? "ALL PASSED" : failures + " FAILED");
         if (failures > 0) System.exit(1);
     }

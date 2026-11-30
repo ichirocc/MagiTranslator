@@ -103,10 +103,22 @@ public final class PhraseBook {
     private static final java.util.regex.Pattern SPACES = java.util.regex.Pattern.compile("\\s+");
     private static final java.util.regex.Pattern NE_END_PUNCT = java.util.regex.Pattern.compile("[\\s।॥.?!,]+$");
 
+    private static final java.util.regex.Pattern QUESTION_END = java.util.regex.Pattern.compile("[?？][\\s。．.！!、,…।॥]*$");
+    // a sentence marked as a question by its words is a question with or without "?" (「痛いですか」, "कस्तो छ")
+    private static final java.util.regex.Pattern JA_QUESTION_WORDS = java.util.regex.Pattern.compile("(?:か|かな|かしら)$");
+    private static final java.util.regex.Pattern NE_QUESTION_WORDS = java.util.regex.Pattern.compile(
+            "(?<![\\u0900-\\u097F])(?:के|कस्तो|कस्ता|कस्ती|कहाँ|कहां|किन|कति|कसरी|कुन|कसको|कसलाई|कसले|कहिले)(?![\\u0900-\\u097F])");
+
+    /**
+     * Lookup keys ignore the final punctuation but not whether the sentence asks: 「痛い。」 and 「痛い」 share a
+     * key, 「痛い？」 does not (a question answered with the statement turned the asker into the speaker).
+     */
     static String keyJa(String s) {
         String t = JaNormalizer.normalize(s);
         t = JA_SPACES.matcher(t).replaceAll("");
-        return JA_END_PUNCT.matcher(t).replaceAll("");
+        boolean q = QUESTION_END.matcher(t).find();
+        t = JA_END_PUNCT.matcher(t).replaceAll("");
+        return t + (q || JA_QUESTION_WORDS.matcher(t).find() ? "?" : "");
     }
 
     static String keyNe(String s) {
@@ -115,6 +127,8 @@ public final class PhraseBook {
                 .replace('ी', 'ि').replace('ू', 'ु').replace('ई', 'इ').replace('ऊ', 'उ')
                 .replace("\u200C", "").replace("\u200D", "");
         t = SPACES.matcher(t).replaceAll(" ").trim();
-        return NE_END_PUNCT.matcher(t).replaceAll("");
+        boolean q = QUESTION_END.matcher(t).find();
+        t = NE_END_PUNCT.matcher(t).replaceAll("");
+        return t + (q || NE_QUESTION_WORDS.matcher(t).find() ? "?" : "");
     }
 }
