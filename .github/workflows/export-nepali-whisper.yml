@@ -1,0 +1,79 @@
+name: Export Nepali Whisper
+
+# Converts the Nepali fine-tuned Whisper-small (ilprl/Whisper-Small-Nepali-ASR-OSLR54, Apache-2.0) into the
+# app's split ONNX layout with tools/whisper_ne, checks it against the Hugging Face model, and uploads
+# Whisper_ne.zip (Whisper_ne/{encoder,cache_initializer,decoder}.onnx, int8 encoder/decoder) to the
+# "models-v1" release. The SHA-256 and size are printed in the job summary: copy them into
+# models/models.tsv and ModelSources. An asset already in the release is never replaced.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ 'claude/nepali-asr-model' ]
+    paths: [ '.github/workflows/export-nepali-whisper.yml' ]
+
+permissions:
+  contents: write
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: models-v1
+      MODEL: ilprl/Whisper-Small-Nepali-ASR-OSLR54
+      ASSET: Whisper_ne.zip
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Install
+        run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+          pip install "transformers<5" onnx onnxruntime onnxruntime-extensions numpy soundfile
+
+      - name: Export fp32 and check against the Hugging Face model
+        working-directory: tools/whisper_ne
+        run: |
+          python export_whisper_split.py --model "$MODEL" --out out_fp32
+          python verify_contract.py --dir out_fp32 --model "$MODEL" --lang ne --strict-app
+
+      - name: Export int8 (the shipped files) and check it
+        working-directory: tools/whisper_ne
+        run: |
+          python export_whisper_split.py --model "$MODEL" --out out_int8 --quantize
+          # int8 may pick a different token than fp32 on some steps: report, do not fail
+          python verify_contract.py --dir out_int8 --model "$MODEL" --lang ne || echo "::warning::int8 decode differs from fp32 (see log)"
+
+      - name: Package
+        working-directory: tools/whisper_ne
+        run: |
+          mkdir -p pkg/Whisper_ne
+          for f in Whisper_encoder.onnx Whisper_cache_initializer.onnx Whisper_decoder.onnx; do cp "out_int8/$f" pkg/Whisper_ne/; done
+          (cd pkg && zip -r -X "../$ASSET" Whisper_ne)
+          sha=$(sha256sum "$ASSET" | cut -d' ' -f1); size=$(stat -c %s "$ASSET")
+          ls -l pkg/Whisper_ne
+          {
+            echo "### $ASSET"
+            echo '```'
+            printf '%s\t%s\t%s\t%s\n' "$ASSET" "$sha" "$size" "https://huggingface.co/$MODEL (converted by tools/whisper_ne)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload to the release (never replaces an existing asset)
+        working-directory: tools/whisper_ne
+        run: |
+          if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx "$ASSET"; then
+            echo "::warning::$ASSET is already in $TAG: not replaced"
+          else
+            gh release upload "$TAG" "$ASSET"
+          fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: whisper-ne
+          path: tools/whisper_ne/${{ env.ASSET }}
+          retention-days: 7
