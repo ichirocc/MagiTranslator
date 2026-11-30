@@ -146,6 +146,16 @@ public class JaNeLibraryTest {
         eq("[999999999999999999999999]", nie.translator.rtranslator.jane.text.Numbers.numbers("999999999999999999999999 लाख").toString(), "huge number before लाख: no overflow");
         yes(TranslationValidator.validateJaToNe("3月5日に来ます。", "५ मार्च ३ मा आउँछु।", java.util.Collections.emptyList()).toString().contains("NUMBER_ORDER_CHANGED"), "numbers in another order");
         yes(TranslationValidator.validateJaToNe("3人来ます。", "३ पटक आउँछ।", java.util.Collections.emptyList()).toString().contains("COUNTER_MISMATCH"), "counter swapped");
+        // ne -> ja number order (the check runs in compareNeToJa; it is soft and does not rerank Japanese output yet):
+        // pinned so a later change to the check or to reranking is a deliberate one
+        { java.util.List<TranslationValidator.Issue> o = TranslationValidator.validateNeToJa("३ बजेदेखि ५ बजेसम्म काम गर्छु।", "5時から3時まで働きます。");
+          yes(o.toString().contains("NUMBER_ORDER_CHANGED") && TranslationValidator.hardCount(o) == 0, "ne-ja: order that changes the meaning is a soft warning: " + o); }
+        { java.util.List<TranslationValidator.Issue> o = TranslationValidator.validateNeToJa("५ वटा स्याउ र ३ वटा केरा किन्नुहोस्।", "バナナを3本とりんごを5個買ってください。");
+          yes(o.toString().contains("NUMBER_ORDER_CHANGED") && TranslationValidator.hardCount(o) == 0, "ne-ja: a natural reordering is also warned (known false positive, soft only): " + o); }
+        { java.util.List<TranslationValidator.Issue> o = TranslationValidator.validateNeToJa("३ किलो चामल र ५ लिटर पानी", "米3リットルと水5キロ");
+          yes(!o.toString().contains("NUMBER_ORDER_CHANGED"), "ne-ja: numbers kept in order but bound to other units are not seen (known limitation): " + o); }
+        { java.util.List<TranslationValidator.Issue> o = TranslationValidator.validateNeToJa("३ बजेदेखि ५ बजेसम्म काम गर्छु।", "3時から5時まで働きます。");
+          yes(!o.toString().contains("NUMBER_ORDER_CHANGED") && TranslationValidator.hardCount(o) == 0, "ne-ja: same order, no warning: " + o); }
         yes(!TranslationValidator.validateJaToNe("3人来ます。", "३ जना आउँछन्।", java.util.Collections.emptyList()).toString().contains("COUNTER_MISMATCH"), "counter kept");
         { StringBuilder sb = new StringBuilder(); for (int k = 0; k < 90; k++) sb.append("धेरै राम्रो "); 
           java.util.List<String> cp = PlamoTranslator.capLength(java.util.Collections.singletonList(sb.toString().trim()));
