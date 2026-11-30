@@ -371,7 +371,7 @@
                     android:layout_marginEnd="16dp"
                     android:focusable="false"
                     app:modelDescription="@string/description_whisper_ne"
-                    app:modelSize="280"
+                    app:modelSize="199"
                     app:modelTitle="@string/title_whisper_ne"
                     android:layout_weight="2"/>
             </LinearLayout>

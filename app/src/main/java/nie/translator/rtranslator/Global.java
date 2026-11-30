@@ -404,7 +404,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
                         "Whisper_ne.zip",
                         nie.translator.rtranslator.downloader.ModelSources.url("Whisper_ne.zip"),
                         getFilesDir().getAbsolutePath() + "/",
-                        280000,
+                        203238,
                         true,
                         true)
         });
