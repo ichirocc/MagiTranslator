@@ -4,3 +4,4 @@
 pub mod gguf;
 pub mod tokenizer;
 pub mod quant;
+pub mod matmul;

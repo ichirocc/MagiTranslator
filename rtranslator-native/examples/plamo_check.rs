@@ -1,5 +1,5 @@
 // Compares Rust PLaMo computations with an arm64 llama.cpp dump (tools/plamo/dump.cpp).
-use rtranslator_native::plamo::{gguf::Gguf, quant::*};
+use rtranslator_native::plamo::{gguf::Gguf, matmul::*, quant::*};
 use std::collections::HashMap;
 
 struct T { ty: u32, ne: [i64; 4], data: Vec<u8> }
@@ -65,5 +65,17 @@ fn main() {
     let refn = f32s(first["norm-0"]);
     let an: Vec<f32> = refn.iter().enumerate().map(|(i, &v)| v * w[i % d]).collect();
     cmp("attn_norm-0 (named wqkv-0)", &an, &f32s(first["wqkv-0"]));
+    // QKV projection from the reference attn_norm output
+    let (qb, qty, qd) = tensor("blk.0.attn_qkv.weight");
+    let nq = qd[1] as usize;
+    let wq = match qty { GGML_Q4_K => Weights::Q4K(qb), GGML_Q6_K => Weights::Q6K(qb), t => panic!("type {t}") };
+    let qkv = matmul(&wq, nq, d, &f32s(first["wqkv-0"]), ids.len());
+    cmp("qkv-0 (node_6)", &qkv, &f32s(first["node_6"]));
+    for (wname, inp, outp) in [("blk.0.attn_output.weight", "kqv_out-0", "attn_out-0"), ("blk.0.ffn_up.weight", "ffn_norm-0", "ffn_up-0"), ("blk.0.ffn_down.weight", "ffn_swiglu-0", "ffn_out-0")] {
+        let (b, ty, dims) = tensor(wname);
+        let w = match ty { GGML_Q4_K => Weights::Q4K(b), GGML_Q6_K => Weights::Q6K(b), t => panic!("type {t}") };
+        let y = matmul(&w, dims[1] as usize, dims[0] as usize, &f32s(first[inp]), ids.len());
+        cmp(&format!("{outp} ({})", if ty == GGML_Q4_K { "Q4_K" } else { "Q6_K" }), &y, &f32s(first[outp]));
+    }
     let _ = first["embd"].ty; let _ = first["embd"].ne;
 }

@@ -69,7 +69,7 @@ pub fn f32_to_f16(f: f32) -> u16 {
     sign | r
 }
 
-fn le16(b: &[u8], o: usize) -> u16 {
+pub(crate) fn le16(b: &[u8], o: usize) -> u16 {
     u16::from_le_bytes([b[o], b[o + 1]])
 }
 
