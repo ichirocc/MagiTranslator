@@ -1,6 +1,7 @@
 //! ggml_flash_attn_ext on the CPU with an F16 KV cache, as the arm64 build (+fp16) computes it.
 //!
-//! one_chunk path (fewer than 64 query rows, or decode with a KV length under 512):
+//! With llama.cpp's fused kv_rows (unified cache) the split-KV path is never taken, so there are two paths.
+//! one_chunk path (fewer than 64 query rows):
 //! - K.Q is ggml_vec_dot_f16_f32 (K's vec_dot_type is F32, Q stays f32): K widened in 64-value chunks, each chunk a
 //!   ggml_vec_dot_f32 (4 accumulators of 4 lanes, vfmaq_f32 over 16-value steps, reduced 0+2, 1+3, 0+1, then the
 //!   lanes (l0+l1)+(l2+l3)), the chunk sums added in double and the total rounded to f32;
@@ -75,32 +76,6 @@ pub fn one_chunk_partial(q: &[f32], k: &[u16], v: &[u16], visible: &[bool], ic0:
         s_sum = s_sum.mul_add(ms, vs);   // one expression: clang contracts it
     }
     (acc, s_sum, m)
-}
-
-/// The split-KV decode path (one query row, n_kv >= 512): the cells cut into `nth` chunks, one partial each,
-/// merged in chunk order (ggml_flash_attn_ext_reduce_partials).
-pub fn attend_split(q: &[f32], k: &[u16], v: &[u16], visible: &[bool], d: usize, scale: f32, nth: usize) -> Vec<f32> {
-    let n_kv = visible.len();
-    let cs = (n_kv + nth - 1) / nth;
-    let mut fin = vec![0f32; d];
-    let (mut s_fin, mut m_fin) = (0f32, f32::NEG_INFINITY);
-    for c in 0..nth {
-        let ic0 = c * cs;
-        if ic0 >= n_kv { continue; }
-        let (vk, s_c, m_c) = one_chunk_partial(q, k, v, visible, ic0, (ic0 + cs).min(n_kv), d, scale);
-        if s_c == 0.0 { continue; }
-        let m_new = m_fin.max(m_c);
-        let so = (m_fin - m_new).exp();
-        let sn = (m_c - m_new).exp();
-        for i in 0..d { fin[i] = fin[i].mul_add(so, vk[i] * sn); }
-        s_fin = s_fin.mul_add(so, s_c * sn);
-        m_fin = m_new;
-    }
-    if s_fin != 0.0 {
-        let inv = 1.0 / s_fin;
-        for a in fin.iter_mut() { *a *= inv; }
-    }
-    fin
 }
 
 /// The tiled path (64 or more query rows), for one query row: KV in tiles of 64 cells, K.Q as a sequential f32

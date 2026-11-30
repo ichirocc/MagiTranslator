@@ -15,6 +15,8 @@ pub mod dictionary;
 pub mod jni_ort;
 #[cfg(feature = "jni")]
 pub mod jni_api;
+#[cfg(feature = "jni")]
+pub mod jni_plamo;
 pub mod marian;
 pub mod bergamot;
 pub mod onnx;
