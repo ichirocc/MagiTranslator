@@ -2,7 +2,7 @@
 //! flash attention), reproducing the arm64 CPU arithmetic.
 
 use super::act::swiglu;
-use super::attn::{attend_split, attend_tiled, one_chunk_partial};
+use super::attn::{attend_tiled, one_chunk_partial};
 use super::gguf::Gguf;
 use super::matmul::{matmul, Weights};
 use super::quant::*;
@@ -97,6 +97,8 @@ impl Model {
 
     pub fn n_layer(&self) -> usize { self.layers.len() }
 
+    pub fn gguf(&self) -> &Gguf { &self.g }
+
     fn w(&self, t: (u32, usize)) -> Weights<'_> {
         let b = &self.g.bytes[t.1..];
         match t.0 { GGML_Q4_K => Weights::Q4K(b), GGML_Q6_K => Weights::Q6K(b), ty => panic!("weight type {ty}") }
@@ -116,13 +118,12 @@ impl Model {
         Rope { n_dims: HD, n_ctx_orig: 4096, freq_base: if dense { 1e6 } else { 1e4 }, freq_scale: if dense { 1.0 / 256.0 } else { 1.0 }, ext_factor: 1.0, attn_factor: 1.0, beta_fast: 32.0, beta_slow: 1.0 }
     }
 
-    /// One micro-batch (llama_decode's ubatch). The tokens' cells are written into `kv` before the
-    /// attention (as llama.cpp stores K/V and then attends over the padded cell range). Returns the logits
-    /// of the last token when `logits` is set. `nth`: thread count (it decides the split-KV chunks).
-    pub fn forward(&self, toks: &[Tok], kv: &mut KvCache, nth: usize, logits: bool) -> Option<Vec<f32>> {
+    /// One micro-batch (llama_decode's ubatch) of one sequence. The tokens' cells are written into `kv`
+    /// before the attention, as llama.cpp stores K/V and then attends. Returns the logits of the last token
+    /// when `logits` is set. `_nth`: the thread count (no effect on the result with kv_rows).
+    pub fn forward(&self, toks: &[Tok], kv: &mut KvCache, _nth: usize, logits: bool) -> Option<Vec<f32>> {
         let nt = toks.len();
         for t in toks { kv.cells[t.cell] = Some(Cell { seq: t.seq, pos: t.pos }); }
-        let n_kv = kv.n_kv();
         // embeddings (get_rows dequantises the Q4_K rows)
         let (ety, eo) = self.embd;
         assert_eq!(ety, GGML_Q4_K);
@@ -155,21 +156,34 @@ impl Model {
                     kv.v[il][tk.cell * HD + i] = f32_to_f16(qkv[t * QKV + NH * HD + HD + i]);
                 }
             }
-            let (kc, vc) = (&kv.k[il][..n_kv * HD], &kv.v[il][..n_kv * HD]);
+            // fused kv_rows (unified cache, flash attention): attention runs over the cells of the token's
+            // sequence in cell order, padded with -1 to a multiple of 256 (llama_kv_cache::get_n_kv_rows /
+            // get_seq_cells); the split-KV path is never taken with kv_rows. The SWA cache lists only the cells
+            // at or after min(ubatch pos) - n_swa + 1.
+            let seq = toks[0].seq;
+            let p_min = if l.swa { toks.iter().map(|t| t.pos).min().unwrap() - N_SWA + 1 } else { i32::MIN };
+            let rows: Vec<usize> = kv.cells.iter().enumerate().filter_map(|(i, c)| match c { Some(c) if c.seq == seq && c.pos >= p_min => Some(i), _ => None }).collect();
+            let used_max_p1 = kv.cells.iter().rposition(|c| c.is_some()).map_or(0, |i| i + 1);
+            let n = rows.len().min(used_max_p1);
+            let n_rows = kv.cells.len().min(KV_PAD.max((n + KV_PAD - 1) / KV_PAD * KV_PAD));
+            let mut kc = vec![0u16; n_rows * HD];
+            let mut vc = vec![0u16; n_rows * HD];
+            for (r, &c) in rows.iter().enumerate() {
+                kc[r * HD..(r + 1) * HD].copy_from_slice(&kv.k[il][c * HD..(c + 1) * HD]);
+                vc[r * HD..(r + 1) * HD].copy_from_slice(&kv.v[il][c * HD..(c + 1) * HD]);
+            }
             let mut att = vec![0f32; nt * NH * HD];
             for (t, tk) in toks.iter().enumerate() {
-                let visible: Vec<bool> = kv.cells[..n_kv].iter().map(|c| match c {
-                    Some(c) => c.seq == tk.seq && c.pos <= tk.pos && !(l.swa && tk.pos - c.pos >= N_SWA),
-                    None => false,
-                }).collect();
+                let visible: Vec<bool> = (0..n_rows).map(|r| rows.get(r).map_or(false, |&c| {
+                    let cc = kv.cells[c].unwrap();
+                    cc.pos <= tk.pos && !(l.swa && tk.pos - cc.pos >= N_SWA)
+                })).collect();
                 for hh in 0..NH {
                     let qr = &q[(t * NH + hh) * HD..(t * NH + hh + 1) * HD];
                     let o = if nt >= 64 {
-                        attend_tiled(qr, kc, vc, &visible, HD, scale)
-                    } else if nt == 1 && n_kv >= 512 {
-                        attend_split(qr, kc, vc, &visible, HD, scale, nth)
+                        attend_tiled(qr, &kc, &vc, &visible, HD, scale)
                     } else {
-                        let (mut a, s, _) = one_chunk_partial(qr, kc, vc, &visible, 0, n_kv, HD, scale);
+                        let (mut a, s, _) = one_chunk_partial(qr, &kc, &vc, &visible, 0, n_rows, HD, scale);
                         let inv = if s == 0.0 { 0.0 } else { 1.0 / s };
                         for v in a.iter_mut() { *v *= inv; }
                         a
