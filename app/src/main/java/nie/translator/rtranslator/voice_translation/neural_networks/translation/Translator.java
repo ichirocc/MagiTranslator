@@ -766,42 +766,36 @@ public class Translator extends NeuralNetworkApi {
         final OrtSession.SessionOptions.OptLevel optDefaultLevel = OrtSession.SessionOptions.OptLevel.EXTENDED_OPT;
         boolean arena = true;
 
-        OrtSession.SessionOptions decoderOptions = new OrtSession.SessionOptions();
-        nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(decoderOptions);   //the app-wide shared CPU pool (OrtRuntimeConfig)
-        decoderOptions.setMemoryPatternOptimization(arena);
-        decoderOptions.setCPUArenaAllocator(arena);
-        decoderOptions.setOptimizationLevel(optDefaultLevel);
-        decoderSession = onnxEnv.createSession(decoderPath, decoderOptions);
-
-        OrtSession.SessionOptions encoderOptions = new OrtSession.SessionOptions();
-        nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(encoderOptions);   //the app-wide shared CPU pool (OrtRuntimeConfig)
-        encoderOptions.setMemoryPatternOptimization(arena);
-        encoderOptions.setCPUArenaAllocator(arena);
-        encoderOptions.setOptimizationLevel(optDefaultLevel);
-        if(mode != HY_MT) encoderSession = onnxEnv.createSession(encoderPath, encoderOptions);
-
-        OrtSession.SessionOptions cacheInitOptions = new OrtSession.SessionOptions();
-        nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(cacheInitOptions);   //the app-wide shared CPU pool (OrtRuntimeConfig)
-        cacheInitOptions.setMemoryPatternOptimization(arena);
-        cacheInitOptions.setCPUArenaAllocator(arena);
-        cacheInitOptions.setOptimizationLevel(optDefaultLevel);
-        if(mode != HY_MT) cacheInitSession = onnxEnv.createSession(cacheInitializerPath, cacheInitOptions);
-
-        OrtSession.SessionOptions embedAndLmHeadOptions = new OrtSession.SessionOptions();
-        nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(embedAndLmHeadOptions);   //the app-wide shared CPU pool (OrtRuntimeConfig)
-        embedAndLmHeadOptions.setMemoryPatternOptimization(arena);
-        embedAndLmHeadOptions.setCPUArenaAllocator(arena);
-        embedAndLmHeadOptions.setOptimizationLevel(optDefaultLevel);
-        if (mode == MADLAD_CACHE) {
-            embedSession = onnxEnv.createSession(embedAndLmHeadPath, embedAndLmHeadOptions);
-        } else if(mode != HY_MT){
-            embedAndLmHeadSession = onnxEnv.createSession(embedAndLmHeadPath, embedAndLmHeadOptions);
+        //each SessionOptions is closed with its session's creation, also when a model file is missing or broken
+        try (OrtSession.SessionOptions decoderOptions = sessionOptions(optDefaultLevel, arena)) {
+            decoderSession = onnxEnv.createSession(decoderPath, decoderOptions);
         }
+        if (mode != HY_MT) {
+            try (OrtSession.SessionOptions encoderOptions = sessionOptions(optDefaultLevel, arena)) {
+                encoderSession = onnxEnv.createSession(encoderPath, encoderOptions);
+            }
+            try (OrtSession.SessionOptions cacheInitOptions = sessionOptions(optDefaultLevel, arena)) {
+                cacheInitSession = onnxEnv.createSession(cacheInitializerPath, cacheInitOptions);
+            }
+            try (OrtSession.SessionOptions embedAndLmHeadOptions = sessionOptions(optDefaultLevel, arena)) {
+                if (mode == MADLAD_CACHE) embedSession = onnxEnv.createSession(embedAndLmHeadPath, embedAndLmHeadOptions);
+                else embedAndLmHeadSession = onnxEnv.createSession(embedAndLmHeadPath, embedAndLmHeadOptions);
+            }
+        }
+    }
 
-        decoderOptions.close();
-        encoderOptions.close();
-        cacheInitOptions.close();
-        embedAndLmHeadOptions.close();
+    private static OrtSession.SessionOptions sessionOptions(OrtSession.SessionOptions.OptLevel level, boolean arena) throws OrtException {
+        OrtSession.SessionOptions o = new OrtSession.SessionOptions();
+        try {
+            nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(o);   //the app-wide shared CPU pool (OrtRuntimeConfig)
+            o.setMemoryPatternOptimization(arena);
+            o.setCPUArenaAllocator(arena);
+            o.setOptimizationLevel(level);
+            return o;
+        } catch (OrtException | RuntimeException e) {
+            o.close();
+            throw e;
+        }
     }
 
     public void translate(final String textToTranslate, final CustomLocale languageInput, final CustomLocale languageOutput, int beamSize, boolean saveResults, Global.RTranslatorMode rtranslatorMode) {
@@ -1317,7 +1311,7 @@ public class Translator extends NeuralNetworkApi {
                         if (normalizedText.equalsIgnoreCase(TextTools.normalizeText(srcSentences[j]))) {
                             String textResult = languageResourcesManager.getTatoebaDb().getSentence(tgtIds[j]);
                             //mainHandler.post(() -> Toast.makeText(global, "Tatoeba sentence found: " + textResult, Toast.LENGTH_SHORT).show());
-                            android.util.Log.i("status_tatoeba", "Tatoeba sentence found: " + textResult);
+                            android.util.Log.i("status_tatoeba", "Tatoeba sentence found: " + nie.translator.rtranslator.tools.PrivacyLog.text(textResult));
                             android.util.Log.i("performance_tatoeba", "TATOEBA SEARCH DONE IN: " + (System.currentTimeMillis() - initTime) + "ms");
                             return textResult;
                         }
@@ -1573,13 +1567,18 @@ public class Translator extends NeuralNetworkApi {
 
                 //we prepare the decoder input
                 decoderInput = new HashMap<String,OnnxTensor>();
+                //this step's ORT objects, closed in the finally below on every path (cancel, failed run, success)
                 OrtSession.Result embedResult = null;
+                OrtSession.Result lmHeadResult = null;
+                OnnxTensor decoderPastTensor = null, useLmHeadOff = null, useLmHeadOn = null;
+                try {
                 if(mode == NLLB_CACHE){
                     //we do the embedding separately and then we pass the result to the decoder
                     Map<String,OnnxTensor> embedInput = new HashMap<String,OnnxTensor>();
                     embedInput.put("input_ids", inputIDsTensor);
                     embedInput.put("pre_logits", j == 1 ? emptyPreLogits : emptyPreLogitsBatch);
-                    embedInput.put("use_lm_head", TensorUtils.convertBooleanToTensor(onnxEnv, false));
+                    useLmHeadOff = TensorUtils.convertBooleanToTensor(onnxEnv, false);
+                    embedInput.put("use_lm_head", useLmHeadOff);
                     ArraySet<String> requestedOutputs = new ArraySet<>();
                     requestedOutputs.add("embed_matrix");
                     embedResult = embedAndLmHeadSession.run(embedInput, requestedOutputs, runOpts());
@@ -1597,7 +1596,6 @@ public class Translator extends NeuralNetworkApi {
                     decoderInput.put("embed_matrix", (OnnxTensor) embedResult.get(0));
                 }
                 decoderInput.put("input_ids", inputIDsTensor);
-                OnnxTensor decoderPastTensor = null;
                 if(j == 1){  //if it is the first iteration
                     //we run the decoder with a batch_size = 1
                     if(mode != HY_MT) {
@@ -1642,25 +1640,21 @@ public class Translator extends NeuralNetworkApi {
                 //decoder execution (with cache)
                 result = decoderSession.run(decoderInput, runOpts());
 
-                if(decoderPastTensor != null) decoderPastTensor.close();
                 android.util.Log.i("performance", "execution of"+j+"th word done in: " + (System.currentTimeMillis()-time) + "ms");
                 time = System.currentTimeMillis();
 
                 if(oldResult != null) {
                     oldResult.close(); //serves to release the memory occupied by the result (otherwise it accumulates and increases a lot)
                 }
-                if(embedResult != null) {
-                    embedResult.close();
-                }
                 android.util.Log.i("performance", "release RAM of"+j+"th word done in: " + (System.currentTimeMillis()-time) + "ms");
                 //we take the logits
-                OrtSession.Result lmHeadResult = null;
                 if(mode == NLLB_CACHE) {
                     //we execute the lmHead separately to get the logits
                     Map<String, OnnxTensor> lmHeadInput = new HashMap<String, OnnxTensor>();
                     lmHeadInput.put("input_ids", j==1 ? emptyInputIds : emptyInputIdsBatch);
                     lmHeadInput.put("pre_logits", (OnnxTensor) result.get("pre_logits").get());
-                    lmHeadInput.put("use_lm_head", TensorUtils.convertBooleanToTensor(onnxEnv, true));
+                    useLmHeadOn = TensorUtils.convertBooleanToTensor(onnxEnv, true);
+                    lmHeadInput.put("use_lm_head", useLmHeadOn);
                     ArraySet<String> requestedOutputs = new ArraySet<>();
                     requestedOutputs.add("logits");
                     lmHeadResult = embedAndLmHeadSession.run(lmHeadInput, requestedOutputs, runOpts());
@@ -1848,7 +1842,9 @@ public class Translator extends NeuralNetworkApi {
                     }
                 }
 
-                if(lmHeadResult != null) lmHeadResult.close();
+                } finally {
+                    closeQuietly(decoderPastTensor, embedResult, lmHeadResult, useLmHeadOff, useLmHeadOn);
+                }
 
                 //stopping conditions
                 if(beamSize == 1){

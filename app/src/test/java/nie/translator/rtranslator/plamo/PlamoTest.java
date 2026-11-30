@@ -238,6 +238,29 @@ public class PlamoTest {
             JaNeTranslator.Result rp = tp.translate(longNe, "ne", "ja");
             check(!"作業を続けます。".equals(rp.text) || rp.needsReview(), "a missing piece is not a complete translation: " + rp.text);
         }
+        // re-review J2: the sentence-by-sentence retry does not drop an empty sentence either
+        {
+            StringBuilder j1 = new StringBuilder(), j2 = new StringBuilder();
+            while (j1.length() < 250) j1.append("本日は病棟で患者さんの体温と血圧を測り記録してから");
+            while (j2.length() < 250) j2.append("夜間は転倒に注意して必ずナースコールの位置を説明してから");
+            String longJa = j1 + "終わります。" + j2 + "休みます。";
+            String ne1 = "आज वार्डमा बिरामीको तापक्रम र रक्तचाप नापेर रेकर्ड गर्छौं।";
+            Fake f2 = new Fake(ne1, "", ne1, "");   // first pass: second piece empty; retry: second sentence empty
+            JaNeTranslator.Result rj2 = new PlamoTranslator(f2, Glossary.withDefaults()).translate(longJa, "ja", "ne");
+            check(!ne1.equals(rj2.text) || rj2.needsReview(), "an empty retried sentence is not a complete translation: " + rj2.text);
+            Fake f3 = new Fake(ne1, ne1, "");      // short text: the model stops after sentence 1, the retry of sentence 2 is empty
+            JaNeTranslator.Result rj3 = new PlamoTranslator(f3, Glossary.withDefaults()).translate("体温を測りました。夜は転倒に注意してください。", "ja", "ne");
+            for (JaNeTranslator.Candidate c : rj3.candidates) check(!c.label.equals("plamo-by-sentence"), "no by-sentence candidate with a missing sentence");
+        }
+        // re-review J3: the prompt PLaMo reads
+        {
+            Fake fp = new Fake("ठिक छ।");
+            new PlamoTranslator(fp, Glossary.withDefaults()).translate("一時、危険な状態でしたが、今は安定しています。", "ja", "ne");
+            check(fp.prompts.get(0).contains("一時期、危険な状態"), "period 一時 reaches the model as 一時期");
+            Fake ft = new Fake("ठिक छ।");
+            new PlamoTranslator(ft, Glossary.withDefaults()).translate("一時は空いていますが、二時は予約済みです。", "ja", "ne");
+            check(ft.prompts.get(0).contains("1時は空いていますが、2時は予約済み") && !ft.prompts.get(0).contains("一時期"), "clock 一時 reaches the model as 1時");
+        }
         System.out.println(failures == 0 ? "ALL PASSED" : failures + " FAILED");
         if (failures > 0) System.exit(1);
     }

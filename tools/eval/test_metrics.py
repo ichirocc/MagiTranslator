@@ -222,6 +222,14 @@ class NumberWordsTest(unittest.TestCase):
         self.assertEqual(M.numbers("-५ डिग्री छ।"), ["-5"])
         self.assertEqual(M.numbers("5-10人"), ["5", "10"])
         self.assertEqual(M.numbers("COVID-19"), ["19"])
+        # re-review J1
+        self.assertEqual(M.numbers("気温は-5度です。"), ["-5"])
+        self.assertEqual(M.numbers("。-0.5"), ["-0.5"])
+        self.assertEqual(M.numbers("पेज-2"), ["2"])
+        # re-review J3
+        self.assertEqual(M.kanji_to_digits("一時は空いていますが、二時は予約済みです。"), "1時は空いていますが、2時は予約済みです。")
+        self.assertEqual(M.kanji_to_digits("一時、危険な状態でした。"), "一時期、危険な状態でした。")
+        self.assertEqual(M.kanji_to_digits("一時の感情です。"), "一時の感情です。")
         self.assertEqual(M.numbers("気温: −2度"), ["-2"])
         self.assertEqual(M.kanji_to_digits("一億二千万円"), "120000000円")
         self.assertNotIn("CURRENCY_MISMATCH", [i[0] for i in M.validate("ह्यान्डल घुमाउँछु।", "ハンドルを回します。", "ne-ja")])

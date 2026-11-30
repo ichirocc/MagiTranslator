@@ -12,9 +12,10 @@ import java.util.regex.Pattern;
  * nothing in jane / jane.ir, which removes the jane <-> jane.ir package cycle.
  */
 public final class Numbers {
-    // a minus is a sign only at the start or after a space / opening punctuation and before a digit: "-5度", "(-3)",
-    // "気温: -2". In "5-10", "COVID-19", "पेज-2" it is a dash (kept identical in tools/eval/metrics.py)
-    private static final Pattern NUMBER = Pattern.compile("(?:(?<=^|[\\s(（\\[「『:：=＝、,，])-)?\\d+(?:\\.\\d+)?");
+    // a minus before a digit is a sign unless it follows a digit, a Latin letter or a Devanagari letter: "-5度",
+    // "気温は-5度", "。-0.5", "(-3)" are negative; "5-10" (range), "COVID-19", "पेज-2" (identifiers) are dashes.
+    // Kept identical in tools/eval/metrics.py
+    private static final Pattern NUMBER = Pattern.compile("(?:(?<![0-9A-Za-z\\u0900-\\u0963\\u0966-\\u097F])-)?\\d+(?:\\.\\d+)?");
     // whole Nepali number words 1-20, the tens and 25 (एक is also the article "a": at worst a soft NUMBER_ADDED). छ (6)
     // is left out because it is also the copula "is"; सत्र (17) because it also means "session"
     // एक in एक छिन (a moment), एक पटक (once), एक-एक / एक-अर्का (one by one, each other) ... is not a count

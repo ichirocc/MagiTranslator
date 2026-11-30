@@ -104,8 +104,9 @@ def chrf_pp_corpus_multi(hyps, refs_list):
 
 
 # ---------------------------------------------------------------- numbers (QualityScorer.numbers)
-# a minus is a sign only at the start or after a space / opening punctuation (same rule as Numbers.java)
-_NUMBER = re.compile(r"(?:(?:(?<=^)|(?<=[\s(（\[「『:：=＝、,，]))-)?[0-9]+(?:\.[0-9]+)?")  # Java \d is ASCII-only by default
+# a minus is a sign unless it follows a digit, a Latin letter or a Devanagari letter (same rule as Numbers.java):
+# "気温は-5度" -> -5, "5-10" / "COVID-19" / "पेज-2" -> dashes
+_NUMBER = re.compile(r"(?:(?<![0-9A-Za-z\u0900-\u0963\u0966-\u097F])-)?[0-9]+(?:\.[0-9]+)?")  # Java \d is ASCII-only by default
 
 
 _NE_LETTER = "\u0900-\u0963\u0966-\u097F"
@@ -143,7 +144,7 @@ _DIGITS = "〇一二三四五六七八九"
 _NUM_COUNTER = re.compile("([〇一二三四五六七八九十百千万億兆]+)(?=時|分|秒|円|人|名|日|月|年|歳|才|個|回|本|枚|階|週間|時間|ヶ月|か月|キロ|メートル)")
 _HALF_HOUR = re.compile(r"([0-9]+)時半")
 _IDIOMS = ("一人前", "一人っ子", "一人ひとり", "一日中", "一時的", "一回り", "二人三脚", "一枚岩", "十人十色", "一年中",
-           "三日月", "三日坊主", "万年筆", "万年床", "一時停止", "一時期", "一時帰国", "一時保存", "二日酔い", "百人一首", "五月雨", "五月蝿", "一時は", "一時の", "一時中断", "一時外出", "一時退院", "一時預かり")
+           "三日月", "三日坊主", "万年筆", "万年床", "一時停止", "一時期", "一時帰国", "一時保存", "二日酔い", "百人一首", "五月雨", "五月蝿", "一時中断", "一時外出", "一時退院", "一時預かり")
 _JUPPUN_AFTER = re.compile("分(?:間|後|前|以内|ほど|くらい|ぐらい|程度|おき|ごと)")
 
 
@@ -177,8 +178,20 @@ def _parse_kanji(k):
     return total + man + section + num
 
 
+# a bare 一時 before 、/は/の = "for a while" unless the text talks about clock times (KanjiNumber.ichijiPeriod)
+_ICHIJI = re.compile("(?<![〇一二三四五六七八九十百千0-9０-９])一時(?=[、,はの])")
+_CLOCK = re.compile("午前|午後|時半|[0-9０-９]+分|(?<![〇一二三四五六七八九十百千0-9０-９])(?:[〇二三四五六七八九十0-9０-９][〇一二三四五六七八九十0-9０-９]*|一[〇一二三四五六七八九十0-9０-９]+)時(?!間|期|的|代)")
+
+
+def ichiji_period(text):
+    if text is None or "一時" not in text or _CLOCK.search(text):
+        return text
+    return _ICHIJI.sub(lambda m: "\ue002" if text.startswith("の", m.end()) else "一時期", text)
+
+
 def kanji_to_digits(text):
     """Port of KanjiNumber.toDigits: 三人 -> 3人, 三時半 -> 3時30分; idioms and 十分 (= enough) kept."""
+    text = ichiji_period(text)
     saved = []
     for idiom in _IDIOMS:
         if idiom in text:
@@ -199,7 +212,7 @@ def kanji_to_digits(text):
     out = _HALF_HOUR.sub(r"\1時30分", _NUM_COUNTER.sub(repl, text))
     for i, idiom in enumerate(saved):
         out = out.replace("\ue000%d\ue001" % i, idiom)
-    return out
+    return out.replace("\ue002", "一時")
 
 
 def numbers_preserved(src, hyp, hyp_lang=None):

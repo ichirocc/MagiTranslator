@@ -20,15 +20,13 @@ public final class JaIdioms {
             Pattern.compile("手が離せません(ので|から)"),
             Pattern.compile("手が離せ(ない|ません)"),
             Pattern.compile("お待たせ(しました|いたしました|致しました|しております|しちゃった|して)(すみません|ごめんなさい|申し訳ありません)?"),
-            // 一時、/一時は = "for a while" (いっとき); the model read it as 1 o'clock (१ बजे) on a device log
-            Pattern.compile("(^|[。！？\\s])一時(、|,|は)"),
+            // 一時 = "for a while" (いっとき) is decided in KanjiNumber.ichijiPeriod, before numerals are converted
     };
     private static final String[] TO = {
             "私は他の仕事をしている$1",
             "私は他の仕事をしています$1",
             "私は他の仕事中",
             "待たせてごめんなさい",
-            "$1一時期$2",
     };
     // a watching/waiting statement with no subject in the sentence is the speaker's own
     private static final Pattern SELF_WATCH = Pattern.compile("(見守って|見て|そばにいて|ここにいて)(います|いる|ます)(ね|よ)?(?=[。！!]?\\s*$)");
@@ -82,15 +80,19 @@ public final class JaIdioms {
         return t;
     }
 
-    // Japanese honorifics copied as sounds (मिकावा-सानले): Nepali uses जी
-    private static final Pattern NE_HONORIFIC = Pattern.compile("-(सान|सामा|सेन्सेई)");
+    // Japanese honorifics copied as sounds (मिकावा-सानले): Nepali uses जी. Only a whole word ending -सान/-सामा/-सेन्सेई,
+    // bare or with a case ending (-सानले, -सानलाई ...); पेड्रो-सान्चेज (Sánchez) is a name, not an honorific
+    private static final Pattern NE_HONORIFIC = Pattern.compile("-(सान|सामा|सेन्सेई)(?=(?:ले|लाई|को|का|की|सँग|बाट|मा|हरू|हरु)?(?![\\u0900-\\u097F]))");
+    private static final Pattern JA_HONORIFIC = Pattern.compile("さん|さま|様|先生|せんせい");
 
-    public static String neHonorific(String ne) {
-        return ne == null ? null : NE_HONORIFIC.matcher(ne).replaceAll("जी");
+    /** Rewrites copied Japanese honorifics, only when the Japanese text has one. */
+    public static String neHonorific(String ja, String ne) {
+        if (ne == null || ja == null || !JA_HONORIFIC.matcher(ja).find()) return ne;
+        return NE_HONORIFIC.matcher(ne).replaceAll("जी");
     }
 
     public static String neParticles(String ja, String ne) {
-        ne = neHonorific(ne);
+        ne = neHonorific(ja, ne);
         if (ja == null || ne == null || ne.isEmpty()) return ne;
         List<String> js = nonEmpty(JA_SENT.split(ja.trim())), ns = nonEmpty(NE_SENT.split(ne.trim()));
         if (js.size() != ns.size() || js.isEmpty()) return ne;
