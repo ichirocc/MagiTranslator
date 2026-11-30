@@ -4,7 +4,7 @@
 //! head after the last placed cell, seq_rm moving the head back), so the attended cell order and the padded
 //! KV length (which decide the flash-attention arithmetic) match the C++ engine.
 
-use super::model::{argmax, KvCache, Model, Tok};
+use super::model::{argmax, KvCache, Lora, Model, Tok};
 use super::tokenizer::Tokenizer;
 
 pub const SLOTS: usize = 2;
@@ -170,8 +170,17 @@ impl Engine {
         if n > 0 { n } else { f.len() }
     }
 
-    /// Engine::set_adapter's cache effect: both slots dropped.
-    pub fn drop_all(&mut self) { for s in 0..SLOTS { self.drop_slot(s); } }
+    /// Engine::set_adapter: applies a LoRA adapter (F16 GGUF for this model) with the given scale, or removes
+    /// it with None. Both slots' caches are dropped. On failure the previous adapter stays.
+    pub fn set_adapter(&mut self, path: Option<&str>, scale: f32) -> bool {
+        let next = match path {
+            Some(p) => match Lora::load(p, scale) { Ok(l) => Some(l), Err(_) => return false },
+            None => None,
+        };
+        self.model.lora = next;
+        for s in 0..SLOTS { self.drop_slot(s); }
+        true
+    }
 }
 
 fn find(h: &[u8], n: &[u8]) -> Option<usize> {

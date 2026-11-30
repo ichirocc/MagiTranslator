@@ -1,11 +1,12 @@
 // Rust counterpart of tools/llama/plamo_cli.cpp (same input and output columns, without timings):
-//   plamo_cli model.gguf threads < lang<TAB>text[<TAB>full prompt] lines
+//   plamo_cli model.gguf threads [lora.gguf] < lang<TAB>text[<TAB>full prompt] lines
 use rtranslator_native::plamo::engine::Engine;
 use std::io::BufRead;
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let threads: usize = a.get(2).map_or(6, |s| s.parse().unwrap());
     let mut e = Engine::open(&a[1], threads, 1024).unwrap();
+    if let Some(l) = a.get(3) { assert!(e.set_adapter(Some(l), 1.0), "cannot apply the adapter {l}"); }
     let stops = ["<|plamo:tag|>", "<|plamo:bos|>"];
     for line in std::io::stdin().lock().lines() {
         let line = line.unwrap();
