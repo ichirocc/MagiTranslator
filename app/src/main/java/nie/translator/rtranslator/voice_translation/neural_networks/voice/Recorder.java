@@ -59,6 +59,7 @@ import nie.translator.rtranslator.Global;
 @SuppressLint("MissingPermission")
 public class Recorder {
     private static final String TAG = "recorder";
+    private AudioRing ring;   // audio thread only
     private final Global global;
     private volatile boolean isRecording;
     private volatile boolean isManualMode = false;
@@ -514,42 +515,15 @@ public class Recorder {
                         } else {
                             prevVoiceLength = (global.getPrevVoiceDuration() * sampleRate) / 1000;
                         }
-                        int size;
                         int oldTailIndex = tailIndex;
-                        boolean jumped;
-                        if (tailIndex + readSize < mBuffer.length) {
-                            size = readAudio(tailIndex, readSize);
-                            if (size <= 0) break;  // Break thread on error or closed stream
-                            tailIndex = tailIndex + size;
-                            jumped = false;
-                        } else {
-                            int toEnd = mBuffer.length - tailIndex;
-                            size = readAudio(tailIndex, toEnd);
-                            if (size <= 0) break;  // Break thread on error or closed stream
-                            if (size < toEnd) {
-                                //a short read (the record is stopping): the end of the buffer was not reached, so the
-                                //tail does not wrap; wrapping here took the unwritten rest of the buffer (old audio)
-                                //for part of the utterance
-                                tailIndex = tailIndex + size;
-                                jumped = false;
-                            } else {
-                                tailIndex = 0;
-                                int remaining = readSize - size;
-                                if (remaining > 0) {
-                                    int size2 = readAudio(tailIndex, remaining);
-                                    if (size2 <= 0) break;  // Break thread on error or closed stream
-                                    tailIndex = size2;
-                                    size = size + size2;
-                                }
-                                jumped = true;
-                            }
-                        }
-                        //if we overwrote the oldest data. Once the buffer is full, headIndex == oldTailIndex + 1, so a read that
-                        //wraps around always passes it: that case (oldTail < head, jumped) was missing, headIndex was left behind
-                        //and the buffer looked almost empty (the speech start then got less of the audio before it)
-                        if ((oldTailIndex < headIndex && (tailIndex > headIndex || jumped)) || (oldTailIndex > headIndex && tailIndex > headIndex && jumped)) {
-                            headIndex = (tailIndex + 1) % mBuffer.length;  //we adjust the headIndex accordingly
-                        }
+                        // the index arithmetic (short reads, wrap, overwriting the oldest audio) is AudioRing, unit-tested
+                        if (ring == null || ring.length != mBuffer.length) ring = new AudioRing(mBuffer.length);
+                        ring.head = headIndex;
+                        ring.tail = tailIndex;
+                        int size = ring.step(this::readAudio, readSize);
+                        if (size <= 0) break;  // Break thread on error or closed stream
+                        headIndex = ring.head;
+                        tailIndex = ring.tail;
                         //we notify volume level
                         notifyVolumeLevel(mBuffer, oldTailIndex, tailIndex);
                         //we do the rest of voice processing
