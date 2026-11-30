@@ -48,13 +48,14 @@ public class DownloaderTools {
      * This last case occurs only when all the downloads of the group are completed.
      */
     public static int findFirstIncompletedDownload(DownloadGroupInfo downloadGroupInfo){
-        int index = 0;
+        //the first one that is not complete (counting the complete ones gave a wrong index when an incomplete
+        //download came before complete ones: [incomplete, complete, complete] resumed at 2 and skipped the first)
         for(int i=0; i<downloadGroupInfo.downloadsInfo.length; i++){
-            if(downloadGroupInfo.downloadsInfo[i].isAllCompleted()){
-                index++;
+            if(!downloadGroupInfo.downloadsInfo[i].isAllCompleted()){
+                return i;
             }
         }
-        return index;
+        return downloadGroupInfo.downloadsInfo.length;
     }
 
     public static void updateDownloadGroupInfoPreference(Context context, DownloadGroupInfo downloadGroup){
@@ -117,7 +118,9 @@ public class DownloaderTools {
         }
     }
 
-    public static void deleteDownloadedFiles(DownloadGroupInfo downloadGroup){
+    /** Deletes the files of a download group; false when something (an extracted folder) could not be deleted. */
+    public static boolean deleteDownloadedFiles(DownloadGroupInfo downloadGroup){
+        boolean ok = true;
         // we delete the already downloaded files of this group of download
         for (int i = 0; i < downloadGroup.downloadsInfo.length; i++){
             // the file, its rollback copy (.previous/, up to the size of the model: Madlad's zip is 1.7 GB)
@@ -133,7 +136,9 @@ public class DownloaderTools {
                 } catch (IOException e) {
                     e.printStackTrace();
                 }
+                if (folder.exists()) ok = false;
             }
         }
+        return ok;
     }
 }

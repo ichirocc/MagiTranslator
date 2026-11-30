@@ -246,37 +246,60 @@ public class Translator extends NeuralNetworkApi {
     // ---- online race (settings: Microsoft Translator key). The online answer is used only when it arrives before
     // the on-device one and the validator finds no hard issue in it; without a key nothing is sent.
     private static final int RACE_RUNNING = 0, RACE_DEVICE = 1, RACE_ONLINE = 2;
-    private final java.util.concurrent.atomic.AtomicInteger raceState = new java.util.concurrent.atomic.AtomicInteger(RACE_DEVICE);
-    private volatile String onlineAnswer;
+
+    /**
+     * One request's race: its state, the online answer and the online task belong to that request only, so a late
+     * answer of an earlier request (whose PLaMo call failed or was cancelled) can never become a later request's
+     * translation. The worker writes only into the race it was started for.
+     */
+    private static final class OnlineRace {
+        final java.util.concurrent.atomic.AtomicInteger state = new java.util.concurrent.atomic.AtomicInteger(RACE_RUNNING);
+        volatile String answer;
+        volatile java.util.concurrent.Future<?> future;
+
+        boolean onlineWon() { return state.get() == RACE_ONLINE && answer != null; }
+
+        /** Ends the race (the device answer is used unless the online one already won) and stops the online call. */
+        void finish() {
+            state.compareAndSet(RACE_RUNNING, RACE_DEVICE);
+            java.util.concurrent.Future<?> f = future;
+            if (f != null) f.cancel(true);
+        }
+    }
+
+    /** the race of the request PLaMo is generating for (read by its cancel check); null outside one */
+    private volatile OnlineRace currentRace;
     private final java.util.concurrent.ExecutorService onlineExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "online-translation");
         t.setDaemon(true);
         return t;
     });
 
-    private java.util.concurrent.Future<?> startOnlineRace(String text, String src, String tgt) {
-        onlineAnswer = null;
+    /** Starts the online translation of this request; null when no key is set (nothing is sent). */
+    @Nullable
+    private OnlineRace startOnlineRace(String text, String src, String tgt) {
         android.content.SharedPreferences prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global);   //the settings screen's store
         final nie.translator.rtranslator.jane.OnlineTranslator online = new nie.translator.rtranslator.jane.OnlineTranslator(
                 prefs.getString("onlineTranslatorKey", ""), prefs.getString("onlineTranslatorRegion", ""));
-        if (!online.usable() || text == null || text.trim().isEmpty()) { raceState.set(RACE_DEVICE); return null; }
-        raceState.set(RACE_RUNNING);
+        if (!online.usable() || text == null || text.trim().isEmpty()) return null;
+        final OnlineRace race = new OnlineRace();
         try {
-            return onlineExecutor.submit(() -> {
+            race.future = onlineExecutor.submit(() -> {
                 try {
                     String o = online.translate(text, src, tgt);
                     java.util.List<nie.translator.rtranslator.jane.TranslationValidator.Issue> issues = "ne".equals(tgt)
                             ? nie.translator.rtranslator.jane.TranslationValidator.validateJaToNe(text, o, java.util.Collections.emptyList())
                             : nie.translator.rtranslator.jane.TranslationValidator.validateNeToJa(text, o);
                     if (nie.translator.rtranslator.jane.TranslationValidator.hardCount(issues) > 0) return;   //on-device answer then
-                    onlineAnswer = o;
-                    raceState.compareAndSet(RACE_RUNNING, RACE_ONLINE);
+                    if (race.state.get() != RACE_RUNNING) return;   //this request is over: the answer belongs to nobody
+                    race.answer = o;
+                    race.state.compareAndSet(RACE_RUNNING, RACE_ONLINE);
                 } catch (Exception e) {
                     Log.i("online", "online translation not used: " + e.getClass().getSimpleName());
                 }
             });
+            return race;
         } catch (java.util.concurrent.RejectedExecutionException e) {
-            raceState.set(RACE_DEVICE);
             return null;
         }
     }
@@ -359,7 +382,7 @@ public class Translator extends NeuralNetworkApi {
                 closePlamo();
                 if (!MemoryGuard.hasRoomFor(global, model.length())) return null;   //Madlad instead of the low-memory killer
                 plamoEngine = nie.translator.rtranslator.plamo.PlamoEngine.open(model, 0, PLAMO_CONTEXT_TOKENS);
-                plamoEngine.setCancelCheck(() -> currentRequestCancelled() || raceState.get() == RACE_ONLINE);   //a cancelled request (or a faster online answer) stops generating at the next token
+                plamoEngine.setCancelCheck(() -> { OnlineRace cr = currentRace; return currentRequestCancelled() || (cr != null && cr.state.get() == RACE_ONLINE); });   //a cancelled request (or a faster online answer) stops generating at the next token
                 plamoModelFile = model;
                 plamoTranslator = null;
                 plamoAdapterStamp = null;
@@ -383,18 +406,24 @@ public class Translator extends NeuralNetworkApi {
                 plamoTranslator = pt;
             }
             pt.setDraftListener(plamoDraft);   //the text as PLaMo writes it, shown before the checked result
-            java.util.concurrent.Future<?> online = startOnlineRace(text, in.getCode(), out.getCode());
+            final OnlineRace race = startOnlineRace(text, in.getCode(), out.getCode());
+            currentRace = race;
             nie.translator.rtranslator.jane.JaNeTranslator.Result r;
             try {
-                r = pt.translate(text, in.getCode(), out.getCode());
-            } catch (java.io.IOException stopped) {
-                if (raceState.get() == RACE_ONLINE && onlineAnswer != null) return onlineAnswer;   //the online answer came first
-                throw stopped;
+                try {
+                    r = pt.translate(text, in.getCode(), out.getCode());
+                } catch (java.io.IOException stopped) {
+                    if (race != null && race.onlineWon()) return race.answer;   //the online answer came first
+                    throw stopped;
+                } finally {
+                    pt.setDraftListener(null);
+                }
+                if (race != null && !race.state.compareAndSet(RACE_RUNNING, RACE_DEVICE) && race.onlineWon()) return race.answer;
             } finally {
-                pt.setDraftListener(null);
+                //every exit (device answer, online answer, failure, cancellation) ends this request's race
+                if (race != null) race.finish();
+                if (currentRace == race) currentRace = null;
             }
-            if (!raceState.compareAndSet(RACE_RUNNING, RACE_DEVICE) && raceState.get() == RACE_ONLINE && onlineAnswer != null) return onlineAnswer;
-            if (online != null) online.cancel(true);
             if (nie.translator.rtranslator.tools.PrivacyLog.isDebuggable()) {
                 long[] st = plamoEngine.lastStats();   //counts and times only, no text
                 Log.i("plamo", r.candidates.isEmpty() ? "empty" : r.candidates.get(0).label + " prompt=" + st[0] + " reused=" + st[1] + " generated=" + st[2] + " promptMs=" + st[3] / 1000 + " genMs=" + st[4] / 1000);
@@ -1485,11 +1514,16 @@ public class Translator extends NeuralNetworkApi {
         ArrayList<int[]> finishedBeamSentences = new ArrayList<>(patienceLength);  //contains the "PATIENCE*beamSize" sentences finished by the decoder
         ArrayList<Double> finishedBeamSentencesProbabilities = new ArrayList<>(patienceLength);  //contains for each of the "PATIENCE*beamSize" sentences finished by the decoder its overall probability
 
+        //every native object of this run: closed in the finally below whatever happens (result, error, cancellation).
+        //ORT objects tolerate a second close; the native cache container does not, so it is nulled once closed
+        OnnxTensor inputIDsTensor = null, attentionMaskTensor = null, attentionMaskTensorBatched = null;
+        OnnxTensor emptyPreLogits = null, emptyPreLogitsBatch = null, emptyInputIds = null, emptyInputIdsBatch = null;
+        CacheContainerNative cacheContainer = null;
+        OrtSession.Result initResult = null, initResultBatched = null, result = null, oldResult = null;
         try {
             long initialTime;
             long time = System.currentTimeMillis();
             int[] input_ids = new int[beamSize];
-            OnnxTensor inputIDsTensor;
             if(mode == MADLAD_CACHE){
                 inputIDsTensor = TensorUtils.convertIntArrayToTensor(onnxEnv, new int[]{0});  //for the first iteration we use input_ids = 0, with batch_size = 1
             }else if(mode == NLLB_CACHE){
@@ -1498,17 +1532,13 @@ public class Translator extends NeuralNetworkApi {
                 inputIDsTensor = TensorUtils.convertIntArrayToTensor(onnxEnv, input.getInputIDs());  //for the first iteration we use the input_ids generated by the tokenizer (with the prompt), with batch_size = 1
             }
             int[] attentionMask = input.getAttentionMask();
-            OnnxTensor attentionMaskTensor = TensorUtils.convertIntArrayToTensor(onnxEnv, attentionMask);
-            CacheContainerNative cacheContainer = null;
+            attentionMaskTensor = TensorUtils.convertIntArrayToTensor(onnxEnv, attentionMask);
             OnnxTensor decoderOutput = null;
             Map<String,OnnxTensor> decoderInput = new HashMap<String,OnnxTensor>();
             float [][][] logits = null;
 
             time = System.currentTimeMillis();
             //preparing cache initializer input
-            OrtSession.Result initResult = null;
-            OnnxTensor attentionMaskTensorBatched = null;
-            OrtSession.Result initResultBatched = null;
             if(mode != HY_MT) {
                 Map<String, OnnxTensor> initInput = new HashMap<String, OnnxTensor>();
                 initInput.put("encoder_hidden_states", encoderResult);
@@ -1524,15 +1554,13 @@ public class Translator extends NeuralNetworkApi {
 
             //we begin the iterative execution of the decoder
             String[] partialResults = new String[beamSize];  //used for log
-            OrtSession.Result result = null;
-            OrtSession.Result oldResult = null;
             int[] max = new int[beamSize];
             int[][] beamMax = new int[beamSize][beamSize];
             int j = 1;
-            OnnxTensor emptyPreLogits = TensorUtils.createFloatTensorWithSingleValue(onnxEnv, 0, new long[]{EMPTY_BATCH_SIZE, 1, hiddenSize});
-            OnnxTensor emptyPreLogitsBatch = TensorUtils.createFloatTensorWithSingleValue(onnxEnv, 0, new long[]{beamSize, 1, hiddenSize});
-            OnnxTensor emptyInputIds = TensorUtils.createInt64TensorWithSingleValue(onnxEnv, 0, new long[]{EMPTY_BATCH_SIZE, 2});
-            OnnxTensor emptyInputIdsBatch = TensorUtils.createInt64TensorWithSingleValue(onnxEnv, 0, new long[]{beamSize, 2});
+            emptyPreLogits = TensorUtils.createFloatTensorWithSingleValue(onnxEnv, 0, new long[]{EMPTY_BATCH_SIZE, 1, hiddenSize});
+            emptyPreLogitsBatch = TensorUtils.createFloatTensorWithSingleValue(onnxEnv, 0, new long[]{beamSize, 1, hiddenSize});
+            emptyInputIds = TensorUtils.createInt64TensorWithSingleValue(onnxEnv, 0, new long[]{EMPTY_BATCH_SIZE, 2});
+            emptyInputIdsBatch = TensorUtils.createInt64TensorWithSingleValue(onnxEnv, 0, new long[]{beamSize, 2});
 
             boolean stop = false;
             boolean earlyStop = false;
@@ -1805,7 +1833,8 @@ public class Translator extends NeuralNetworkApi {
                     notifyResult(textToTranslate, partialResult, null, currentResultID, false, TranslateListener.ResultType.NORMAL, inputLanguage, outputLanguage);
                 }
                 j++;
-                if(LOG) {
+                //decoded candidates are conversation content: logged only in debuggable builds (PrivacyLog), never in release
+                if(LOG && nie.translator.rtranslator.tools.PrivacyLog.isDebuggable()) {
                     if (beamSize > 1) {
                         android.util.Log.i("result ", "Finished sentences:");
                         for (int i = 0; i < finishedBeamSentences.size(); i++) {
@@ -1853,6 +1882,7 @@ public class Translator extends NeuralNetworkApi {
             if(result != null) result.close();
             if(initResult != null) initResult.close();
             if(cacheContainer != null) cacheContainer.close();
+            cacheContainer = null;
             if(attentionMaskTensorBatched != null) attentionMaskTensorBatched.close();
             if(initResultBatched != null) initResultBatched.close();
             if(emptyInputIds != null) emptyInputIds.close();
@@ -1910,6 +1940,19 @@ public class Translator extends NeuralNetworkApi {
             e.printStackTrace();
             //report once, from the request's catch (postFailure): not here as well, and never as an empty success
             throw new DecoderFailedException(e);
+        } finally {
+            //ORT objects first (a cache result may wrap the container's buffers), then the native container
+            closeQuietly(inputIDsTensor, attentionMaskTensor, attentionMaskTensorBatched, emptyPreLogits, emptyPreLogitsBatch,
+                    emptyInputIds, emptyInputIdsBatch, initResult, initResultBatched, result, oldResult);
+            if (cacheContainer != null) cacheContainer.close();
+        }
+    }
+
+    /** Closes ONNX Runtime objects (a second close is harmless for them), ignoring errors: used on every exit path. */
+    private static void closeQuietly(AutoCloseable... objects) {
+        for (AutoCloseable o : objects) {
+            if (o == null) continue;
+            try { o.close(); } catch (Exception ignored) { }
         }
     }
 

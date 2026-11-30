@@ -44,6 +44,11 @@ import nie.translator.rtranslator.voice_translation.neural_networks.voice.Record
 
 
 public class WalkieTalkieService extends VoiceTranslationService {
+    /** id of the latest manual recording (left / right / auto button) */
+    private volatile int manualRecordingId = 0;
+    /** recordings whose single-language recognition was requested and whose result has not come yet, oldest first */
+    private final java.util.concurrent.ConcurrentLinkedQueue<Integer> pendingManualRecordings = new java.util.concurrent.ConcurrentLinkedQueue<>();
+
     private static final int TIME_BEFORE_REACTIVATING_TTS_AFTER_VOICE_END = 500;
     //properties
     public static final int SPEECH_BEAM_SIZE = 1;
@@ -171,6 +176,9 @@ public class WalkieTalkieService extends VoiceTranslationService {
                                 break;
                             case STOP_MANUAL_RECOGNITION:
                                 isMicAutomatic = true;
+                                //the screen shows the automatic mic unmuted when it comes back: the service must agree,
+                                //or the mic stopped by the next reading was not started again (restart needs !isMicMute)
+                                isMicMute = false;
                                 if(manualRecognizingFirstLanguage || manualRecognizingSecondLanguage || manualRecognizingAutoLanguage){
                                     if(mVoiceRecorder != null) {
                                         mVoiceRecorder.stop();
@@ -185,6 +193,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                                 break;
                             case START_RECOGNIZING_FIRST_LANGUAGE:
                                 if(!manualRecognizingSecondLanguage && !isMicAutomatic) {
+                                    manualRecordingId++;   //results of earlier recordings no longer clear this one's flag
                                     manualRecognizingFirstLanguage = true;
                                     manualVoiceHeard = false;
                                     if(mVoiceRecorder != null) {
@@ -204,6 +213,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                                 break;
                             case START_RECOGNIZING_SECOND_LANGUAGE:
                                 if(!manualRecognizingFirstLanguage && !isMicAutomatic) {
+                                    manualRecordingId++;
                                     manualRecognizingSecondLanguage = true;
                                     manualVoiceHeard = false;
                                     if(mVoiceRecorder != null) {
@@ -223,6 +233,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                                 break;
                             case START_RECOGNIZING_AUTO_LANGUAGE:
                                 if(!manualRecognizingAutoLanguage && !isMicAutomatic) {
+                                    manualRecordingId++;
                                     manualRecognizingAutoLanguage = true;
                                     manualVoiceHeard = false;
                                     if(mVoiceRecorder != null) {
@@ -262,10 +273,12 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 super.onVoice(data,size);
                 if(manualRecognizingFirstLanguage){
                     // we start the speech recognition in only the first language
+                    pendingManualRecordings.add(manualRecordingId);   //the result is matched to this recording
                     speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, firstLanguage.getCode());
 
                 } else if (manualRecognizingSecondLanguage) {
                     // we start the speech recognition in only the second language
+                    pendingManualRecordings.add(manualRecordingId);
                     speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, secondLanguage.getCode());
 
                 }else if(manualRecognizingAutoLanguage){
@@ -329,7 +342,11 @@ public class WalkieTalkieService extends VoiceTranslationService {
         speechRecognizerSingleCallback = new RecognizerListener() {
             @Override
             public void onSpeechRecognizedResult(String text, String languageCode, double confidenceScore, boolean isFinal) {
-                if(manualRecognizingFirstLanguage || manualRecognizingSecondLanguage){
+                //single-language requests are handled in order: this result belongs to the oldest pending recording.
+                //Only the result of the current recording clears its flag: the result of an earlier one (A) arriving
+                //while the same button records B used to clear B's flag, and B was then never recognised
+                Integer recording = pendingManualRecordings.poll();
+                if(recording != null){
                     //translated from the language it was recognised in, which may no longer be the button's
                     //(the languages changed or were swapped meanwhile); dropped when it is in neither language now
                     CustomLocale language = currentLanguageFor(languageCode);
@@ -342,14 +359,19 @@ public class WalkieTalkieService extends VoiceTranslationService {
                         translate(text, secondLanguage, firstLanguage, TRANSLATOR_BEAM_SIZE, false, secondResultTranslateListener);
                     }
                 }
-                manualRecognizingFirstLanguage = false;
-                manualRecognizingSecondLanguage = false;
+                if (recording == null || recording == manualRecordingId) {
+                    manualRecognizingFirstLanguage = false;
+                    manualRecognizingSecondLanguage = false;
+                }
             }
 
             @Override
             public void onError(int[] reasons, long value) {
-                manualRecognizingFirstLanguage = false;
-                manualRecognizingSecondLanguage = false;
+                Integer recording = pendingManualRecordings.poll();
+                if (recording == null || recording == manualRecordingId) {
+                    manualRecognizingFirstLanguage = false;
+                    manualRecognizingSecondLanguage = false;
+                }
                 notifyMicActivated();
             }
         };

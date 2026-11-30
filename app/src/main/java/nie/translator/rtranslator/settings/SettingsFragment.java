@@ -112,7 +112,9 @@ public class SettingsFragment extends PreferenceFragmentCompat {
 
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
-        // Inflate the layout for this fragment
+        // The base view is discarded, but building it sets the base class's list: without it onDestroyView's
+        // unbindPreferences() calls setAdapter on null and crashes when the screen closes.
+        super.onCreateView(inflater, container, savedInstanceState);
         return inflater.inflate(R.layout.fragment_settings, container, false);
     }
 

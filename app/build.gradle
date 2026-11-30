@@ -30,8 +30,8 @@ android {
     defaultConfig {
         applicationId = "com.magi.translator"
         targetSdk = 36
-        versionName = '3.0.0-magi.23'
-        versionCode = 50
+        versionName = '3.0.0-magi.24'
+        versionCode = 51
         minSdk = 36   //MagiTranslator: Android 16+ only
         externalNativeBuild {
             cmake {

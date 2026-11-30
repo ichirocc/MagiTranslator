@@ -186,6 +186,13 @@ class ValidatorPortTest(unittest.TestCase):
 class NumberOrderTest(unittest.TestCase):
     def test_order_and_overflow(self):
         self.assertIn("NUMBER_ORDER_CHANGED", [i[0] for i in M.validate("3月5日に来ます。", "५ मार्च ३ मा आउँछु।", "ja-ne")])
+        # ne-ja number order: same cases as JaNeLibraryTest (soft warning, a natural reorder too, units not tracked)
+        def kinds(src, hyp):
+            return [(i[0], i[1]) for i in M.validate(src, hyp, "ne-ja")]
+        self.assertIn(("NUMBER_ORDER_CHANGED", False), kinds("३ बजेदेखि ५ बजेसम्म काम गर्छु।", "5時から3時まで働きます。"))
+        self.assertIn(("NUMBER_ORDER_CHANGED", False), kinds("५ वटा स्याउ र ३ वटा केरा किन्नुहोस्।", "バナナを3本とりんごを5個買ってください。"))
+        self.assertNotIn("NUMBER_ORDER_CHANGED", [k for k, _ in kinds("३ किलो चामल र ५ लिटर पानी", "米3リットルと水5キロ")])
+        self.assertEqual([], [k for k, hard in kinds("३ बजेदेखि ५ बजेसम्म काम गर्छु।", "3時から5時まで働きます。") if k == "NUMBER_ORDER_CHANGED" or hard])
         one = M.chrf_pp_corpus(["म व्यस्त छु।"], ["म काममा छु।"])
         self.assertAlmostEqual(M.chrf_pp_corpus_multi(["म व्यस्त छु।"], [["म काममा छु।"]]), one)
         self.assertGreater(M.chrf_pp_corpus_multi(["म व्यस्त छु।"], [["म काममा छु।", "म व्यस्त छु।"]]), one)
@@ -209,6 +216,13 @@ class NumberWordsTest(unittest.TestCase):
     def test_words(self):
         self.assertEqual(M.numbers("पच्चीस जना"), ["25"])
         self.assertEqual(M.numbers("एक लाख रुपैयाँ"), ["100000"])
+        # audit 2026-11-30 (same rules as Numbers.java)
+        self.assertEqual(M.numbers("१.५ लाख रुपैयाँ"), ["150000"])
+        self.assertEqual(M.numbers("2.5 सय"), ["250"])
+        self.assertEqual(M.numbers("-५ डिग्री छ।"), ["-5"])
+        self.assertEqual(M.numbers("5-10人"), ["5", "10"])
+        self.assertEqual(M.numbers("COVID-19"), ["19"])
+        self.assertEqual(M.numbers("気温: −2度"), ["-2"])
         self.assertEqual(M.kanji_to_digits("一億二千万円"), "120000000円")
         self.assertNotIn("CURRENCY_MISMATCH", [i[0] for i in M.validate("ह्यान्डल घुमाउँछु।", "ハンドルを回します。", "ne-ja")])
 

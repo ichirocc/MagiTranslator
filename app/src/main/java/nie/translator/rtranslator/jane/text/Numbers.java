@@ -12,7 +12,9 @@ import java.util.regex.Pattern;
  * nothing in jane / jane.ir, which removes the jane <-> jane.ir package cycle.
  */
 public final class Numbers {
-    private static final Pattern NUMBER = Pattern.compile("\\d+(?:\\.\\d+)?");
+    // a minus is a sign only at the start or after a space / opening punctuation and before a digit: "-5度", "(-3)",
+    // "気温: -2". In "5-10", "COVID-19", "पेज-2" it is a dash (kept identical in tools/eval/metrics.py)
+    private static final Pattern NUMBER = Pattern.compile("(?:(?<=^|[\\s(（\\[「『:：=＝、,，])-)?\\d+(?:\\.\\d+)?");
     // whole Nepali number words 1-20, the tens and 25 (एक is also the article "a": at worst a soft NUMBER_ADDED). छ (6)
     // is left out because it is also the copula "is"; सत्र (17) because it also means "session"
     // एक in एक छिन (a moment), एक पटक (once), एक-एक / एक-अर्का (one by one, each other) ... is not a count
@@ -24,7 +26,8 @@ public final class Numbers {
         for (int i = 0; i < w.length; i++) NE_NUMBER_VALUE.put(w[i], v[i]);
     }
     // "N सय / हजार / लाख / करोड" = N x 100 / 1,000 / 100,000 / 10,000,000 (a bare multiplier word is not counted)
-    private static final Pattern NE_MULTIPLIED = Pattern.compile("(\\d+)\\s*(सय|हजार|लाख|करोड)(?![\\u0900-\\u0963\\u0966-\\u097F])");
+    // the whole number before the word, decimals included: "१.५ लाख" = 150000, not "1." + "5 लाख"
+    private static final Pattern NE_MULTIPLIED = Pattern.compile("(?<![\\d.])(\\d+(?:\\.\\d+)?)\\s*(सय|हजार|लाख|करोड)(?![\\u0900-\\u0963\\u0966-\\u097F])");
 
     private Numbers() {}
 
@@ -36,7 +39,7 @@ public final class Numbers {
         if (s == null) return new ArrayList<>();
         String t = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFKC);
         StringBuilder ascii = new StringBuilder();
-        for (char c : t.toCharArray()) ascii.append(c >= 0x0966 && c <= 0x096F ? (char) ('0' + (c - 0x0966)) : c);
+        for (char c : t.toCharArray()) ascii.append(c >= 0x0966 && c <= 0x096F ? (char) ('0' + (c - 0x0966)) : c == '\u2212' ? '-' : c);
         String a = ascii.toString().replaceAll("(?<=\\d),(?=\\d{3})", "");
         Matcher w = NE_NUMBER_WORD.matcher(a);
         StringBuffer wb = new StringBuffer();
@@ -48,18 +51,21 @@ public final class Numbers {
         while (mu.find()) {
             //up to 12 digits are multiplied: a longer digit run is left as written. The product is exact (12 digits
             //times करोड, 10^7, overflowed a long), as in the Python port, whose integers do not overflow
-            if (mu.group(1).length() > 12) { mu.appendReplacement(mb, Matcher.quoteReplacement(mu.group(0))); continue; }
-            java.math.BigInteger base = new java.math.BigInteger(mu.group(1));
+            String digits = mu.group(1);
+            int dot = digits.indexOf('.');
+            if ((dot < 0 ? digits.length() : dot) > 12) { mu.appendReplacement(mb, Matcher.quoteReplacement(mu.group(0))); continue; }
+            java.math.BigDecimal base = new java.math.BigDecimal(digits);
             String u = mu.group(2);
             long mult = u.equals("सय") ? 100 : u.equals("हजार") ? 1000 : u.equals("लाख") ? 100000 : 10000000;
-            mu.appendReplacement(mb, base.multiply(java.math.BigInteger.valueOf(mult)).toString());
+            java.math.BigDecimal v = base.multiply(java.math.BigDecimal.valueOf(mult)).stripTrailingZeros();
+            mu.appendReplacement(mb, v.scale() < 0 ? v.setScale(0).toPlainString() : v.toPlainString());
         }
         mu.appendTail(mb);
         a = mb.toString();
         List<String> out = new ArrayList<>();
         Matcher m = NUMBER.matcher(a);
         while (m.find()) {
-            String n = m.group().replaceFirst("^0+(?=\\d)", "");
+            String n = m.group().replaceFirst("^(-?)0+(?=\\d)", "$1");
             out.add(n);
         }
         return out;
