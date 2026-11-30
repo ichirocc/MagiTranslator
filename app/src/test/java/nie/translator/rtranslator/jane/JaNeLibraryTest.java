@@ -210,6 +210,18 @@ public class JaNeLibraryTest {
         eq("तानाका जी ३ बजे आउनुहुन्छ।", r.text, "rerank picks faithful candidate");
         eq("ありがとう。", JaNeTranslator.collapseJa("ありがとう。ありがとう。"), "collapse ja loop");
         {
+            // soft meaning flags: a small, capped tie-break; hard issues still decide first
+            java.util.List<TranslationValidator.Issue> neg = TranslationValidator.validateNeToJa("म घर जान्छु।", "家に帰りません。");
+            eq("1.0", String.valueOf(JaNeTranslator.scoreWithSoftIssuePenalty(1.0, neg, "ja")), "ne->ja: soft flags are not penalised (too noisy there)");
+            java.util.List<TranslationValidator.Issue> two = new java.util.ArrayList<>();
+            two.add(new TranslationValidator.Issue(TranslationValidator.Kind.NEGATION_ADDED, false, null));
+            two.add(new TranslationValidator.Issue(TranslationValidator.Kind.QUESTION_LOST, false, null));
+            eq("0.95", String.format(java.util.Locale.ROOT, "%.2f", JaNeTranslator.scoreWithSoftIssuePenalty(1.0, two, "ne")), "ja->ne: two soft flags capped at 0.05");
+            java.util.List<TranslationValidator.Issue> order = new java.util.ArrayList<>();
+            order.add(new TranslationValidator.Issue(TranslationValidator.Kind.NUMBER_ORDER_CHANGED, false, null));
+            eq("0.98", String.format(java.util.Locale.ROOT, "%.2f", JaNeTranslator.scoreWithSoftIssuePenalty(1.0, order, "ne")), "ja->ne: number order costs 0.02");
+        }
+        {
             // a sentence of the sentence-by-sentence candidate that comes back empty gives the candidate up (it
             // dropped out of the joined text before: a translation with a sentence missing)
             Backend gap = (text, s2, t2) -> text.startsWith("明日") ? "" : ("ja".equals(s2) ? "म आज जान्छु। म भोलि आउँदिनँ।" : "今日行きます。明日は来ません。");
