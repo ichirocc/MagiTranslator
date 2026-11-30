@@ -6,6 +6,8 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Japanese <-> Nepali direct translation (no English pivot), accuracy over speed.
@@ -603,6 +605,8 @@ public final class JaNeTranslator {
     /** Nepali output: add the danda when the source sentence ended and the model dropped the full stop. */
     static String finishNe(String ne, String sourceJa) {
         String t = JA_IN_BRACKETS.matcher(NePostEditor.edit(ne)).replaceAll("").trim();   // (特養) copied from the source
+        t = t.replaceAll("(?<=[A-Za-z0-9])・(?=[A-Za-z0-9])", "/").replace("・", " ");   // JCS・GCS: the Japanese middle dot is not Nepali
+        t = halfHour(t, sourceJa);
         if (t.isEmpty()) return t;
         String src = sourceJa == null ? "" : sourceJa.trim();
         char end = src.isEmpty() ? 0 : src.charAt(src.length() - 1);
@@ -612,6 +616,25 @@ public final class JaNeTranslator {
             else if ("！!".indexOf(end) >= 0) t = t + "!";
         }
         return t;
+    }
+
+    private static final Pattern JA_HALF_HOUR = Pattern.compile("([0-9０-９]{1,2})時(?:半|30分|三十分)");
+    private static final String NE_DIGITS = "०१२३४५६७८९";
+
+    /** 10時半 -> १० बजे: the model drops the half hour (large check 2026-11-28); put it back as H:३० बजे, the form it uses itself. */
+    static String halfHour(String ne, String ja) {
+        if (ja == null || ne.contains("३०") || ne.contains("30") || ne.contains("साढे")) return ne;
+        Matcher m = JA_HALF_HOUR.matcher(java.text.Normalizer.normalize(ja, java.text.Normalizer.Form.NFKC));
+        while (m.find()) {
+            String h = m.group(1);
+            StringBuilder dev = new StringBuilder();
+            for (char c : h.toCharArray()) dev.append(NE_DIGITS.charAt(c - '0'));
+            for (String hh : new String[]{dev.toString(), h}) {
+                Matcher b = Pattern.compile("(?<![०-९0-9:])" + hh + "(\\s*बजे)").matcher(ne);
+                if (b.find()) { ne = ne.substring(0, b.start()) + hh + ":" + (hh.equals(h) ? "30" : "३०") + ne.substring(b.start() + hh.length()); break; }
+            }
+        }
+        return ne;
     }
 
     /** Collapse looped Japanese clauses ("ありがとう。ありがとう。"). */
