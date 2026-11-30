@@ -10,9 +10,9 @@ and uses `onnxruntime-android:1.31.1`. Nothing in the APK changes with this merg
 | CacheContainer, SentencePiece (+ `destroyNative`), fastText, DictionaryTranslator, Bergamot/Marian | done, bit-exact vs the C++ code |
 | ONNX: NLLB (4 models), Whisper (initializer, encoder, decoder, cache initializers) | done, bit-exact vs arm64 ORT 1.31.1 (cortex-a710 reference), EXTENDED_OPT / NO_OPT, any thread count |
 | ONNX ops for MADLAD / HY-MT (MatMulNBits 4/8 bit, RMSNorm, ReduceMean, Tanh, Sigmoid, Sin, Cos, ...) | done per operator, bit-exact |
-| MADLAD / HY-MT end to end | TODO: reproduce ORT's EXTENDED graph rewrites (FastGelu, QuickGelu, SimplifiedLayerNorm fusion, FusedMatMul) |
+| MADLAD (encoder, decoder, cache initializer, embed) and HY-MT end to end | done: ORT's EXTENDED rewrites reproduced at load (`src/onnx/fuse.rs`), bit-exact vs arm64 ORT 1.31.1 |
 | PLaMo (llama.cpp, `libplamo_engine.so`) | TODO: not ported |
-| `ai.onnxruntime` Java drop-in (`java/`) | done for NLLB; to be adapted to MagiTranslator's Java code |
+| `ai.onnxruntime` Java drop-in (`java/`) | done (optimisation level passed to Rust); verified through Java for NLLB and MADLAD; to be adapted to MagiTranslator's Java code |
 | App integration | TODO (`integration/` targets upstream RTranslator, not this repository) |
 
 See `README.md` (native libraries) and `tools/README-ort.md` (how each ONNX Runtime kernel was matched).
