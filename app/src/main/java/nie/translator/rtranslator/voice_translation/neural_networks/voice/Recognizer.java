@@ -178,7 +178,7 @@ public class Recognizer extends NeuralNetworkApi {
     private WhisperDetokenizer detokenizer;   //token ids -> text in Java (no onnxruntime-extensions: its .so files are not 16 KB aligned)
     // MagiTranslator: optional Nepali fine-tuned Whisper-small (files/Whisper_ne/*). Same vocabulary and log-mel,
     // so the initializer and detokenizer sessions are shared with the base model.
-    private OrtSession neEncoderSession, neCacheInitSession, neCacheInitBatchSession, neDecoderSession;
+    private OrtSession neEncoderSession, neCacheInitSession, neDecoderSession;
     private boolean neModelTried = false;
     private long neModelRetryAt = 0;   //> 0: a temporary failure (memory), ensureNeModel() may try again from then
     private OrtEnvironment onnxEnv;
@@ -389,7 +389,7 @@ public class Recognizer extends NeuralNetworkApi {
         final boolean useNeModel = data != null && data.neDual && ensureNeModel();
         final OrtSession encSession = useNeModel ? neEncoderSession : encoderSession;
         final OrtSession cInitSession = useNeModel ? neCacheInitSession : cacheInitSession;
-        final OrtSession cInitBatchSession = useNeModel ? neCacheInitBatchSession : cacheInitBatchSession;
+        final OrtSession cInitBatchSession = cacheInitBatchSession;   //batch 2 only with the base model
         final OrtSession decSession = useNeModel ? neDecoderSession : decoderSession;
         if (initSession != null && encoderSession != null && cacheInitSession != null && decoderSession != null && detokenizer != null) {
             if (data != null) {
@@ -851,14 +851,16 @@ public class Recognizer extends NeuralNetworkApi {
             return false;
         }
         String dir = global.getFilesDir().getPath() + "/Whisper_ne/";
-        String[] names = {"Whisper_encoder.onnx", "Whisper_cache_initializer.onnx", "Whisper_cache_initializer_batch.onnx", "Whisper_decoder.onnx"};
+        //no batch cache initializer: with this model every utterance decodes one row (batchSize stays 1 below), so that
+        //session was loaded and never run (memory and load time only)
+        String[] names = {"Whisper_encoder.onnx", "Whisper_cache_initializer.onnx", "Whisper_decoder.onnx"};
         for (String n : names) {
             if (!new java.io.File(dir + n).exists()) {
                 neModelTried = false;   //not installed (yet): look again next time, a later download is then used
                 return false;
             }
         }
-        OrtSession e = null, c = null, cb = null;
+        OrtSession e = null, c = null, d = null;
         try (OrtSession.SessionOptions enc = new OrtSession.SessionOptions();
              OrtSession.SessionOptions other = new OrtSession.SessionOptions()) {   //options are copied into the sessions
             nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(enc);   //the app-wide shared CPU pool (OrtRuntimeConfig)
@@ -874,9 +876,8 @@ public class Recognizer extends NeuralNetworkApi {
             other.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT);
             e = onnxEnv.createSession(dir + names[0], enc);
             c = onnxEnv.createSession(dir + names[1], other);
-            cb = onnxEnv.createSession(dir + names[2], other);
-            OrtSession d = onnxEnv.createSession(dir + names[3], other);
-            neEncoderSession = e; neCacheInitSession = c; neCacheInitBatchSession = cb; neDecoderSession = d;
+            d = onnxEnv.createSession(dir + names[2], other);
+            neEncoderSession = e; neCacheInitSession = c; neDecoderSession = d;
             android.util.Log.i("recognizer", "Nepali Whisper loaded");
             return true;
         } catch (Exception ex) {
@@ -885,7 +886,7 @@ public class Recognizer extends NeuralNetworkApi {
             String m = String.valueOf(ex.getMessage()).toLowerCase(java.util.Locale.ROOT);
             if (m.contains("bad_alloc") || m.contains("out of memory") || m.contains("failed to allocate")) neModelRetryAt = System.currentTimeMillis() + 5 * 60_000L;
             //a broken file: free the sessions already created (native memory), the base model is used from now on
-            for (OrtSession partial : new OrtSession[]{e, c, cb}) {
+            for (OrtSession partial : new OrtSession[]{e, c, d}) {
                 if (partial != null) try { partial.close(); } catch (Exception ignored) {}
             }
             return false;
@@ -1022,11 +1023,11 @@ public class Recognizer extends NeuralNetworkApi {
                 synchronized (lock) {
                     dataToRecognize.clear();
                     for (OrtSession s : new OrtSession[]{session, initSession, encoderSession, cacheInitSession, cacheInitBatchSession,
-                            decoderSession, neEncoderSession, neCacheInitSession, neCacheInitBatchSession, neDecoderSession}) {
+                            decoderSession, neEncoderSession, neCacheInitSession, neDecoderSession}) {
                         if (s != null) { try { s.close(); } catch (Exception ignored) {} }
                     }
                     session = initSession = encoderSession = cacheInitSession = cacheInitBatchSession = decoderSession = null;
-                    neEncoderSession = neCacheInitSession = neCacheInitBatchSession = neDecoderSession = null;
+                    neEncoderSession = neCacheInitSession = neDecoderSession = null;
                 }
             });
         } catch (java.util.concurrent.RejectedExecutionException alreadyDestroyed) {
@@ -1134,14 +1135,12 @@ public class Recognizer extends NeuralNetworkApi {
             try {
                 neEncoderSession.close();
                 neCacheInitSession.close();
-                neCacheInitBatchSession.close();
                 neDecoderSession.close();
             } catch (Exception e) {
                 android.util.Log.w("recognizer", "Nepali Whisper release failed: " + e.getClass().getSimpleName());
             }
             neEncoderSession = null;
             neCacheInitSession = null;
-            neCacheInitBatchSession = null;
             neDecoderSession = null;
             neModelTried = false;   //allow the lazy reload
             android.util.Log.i("recognizer", "Nepali Whisper released on memory pressure");
