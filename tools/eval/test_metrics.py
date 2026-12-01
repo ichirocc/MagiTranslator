@@ -171,6 +171,13 @@ class ValidatorPortTest(unittest.TestCase):
         self.assertEqual(M.name_extra_vowel("रामु काठमाडौँबाट आए।", ["रामु"]), [("NAME_EXTRA_VOWEL", True, "रामु")])
         self.assertEqual(M.name_extra_vowel("राम काठमाडौँबाट आए।", ["रामु"]), [])
 
+    def test_ja_negation_adverbs(self):
+        # sentence-final ず / ぬ that are not negation
+        self.assertFalse(M.analyze_ja("必ず。")["negated"])
+        self.assertFalse(M.analyze_ja("死ぬ。")["negated"])
+        self.assertTrue(M.analyze_ja("知らず。")["negated"])
+        self.assertTrue(M.analyze_ja("行かぬ。")["negated"])
+
     def test_ir(self):
         ir = M.analyze_ja("ラムさんは三人でネパール語を話した。")
         self.assertEqual(ir["numbers_norm"], ["3"])

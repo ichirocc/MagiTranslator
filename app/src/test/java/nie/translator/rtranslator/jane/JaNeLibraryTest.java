@@ -737,6 +737,10 @@ public class JaNeLibraryTest {
         eq(nie.translator.rtranslator.jane.ir.Tense.PAST, ij2.tense, "IR ja: past");
         yes(ij2.modalities.contains(nie.translator.rtranslator.jane.ir.Modality.OBLIGATION), "IR ja: obligation");
         yes(!ij2.negated, "IR ja: obligation is not negation");
+        yes(!nie.translator.rtranslator.jane.ir.JaAnalyzer.analyze("必ず。").negated, "IR ja: 必ず (always) is not negation");
+        yes(!nie.translator.rtranslator.jane.ir.JaAnalyzer.analyze("死ぬ。").negated, "IR ja: 死ぬ (to die) is not negation");
+        yes(nie.translator.rtranslator.jane.ir.JaAnalyzer.analyze("知らず。").negated, "IR ja: sentence-final -zu is still negation");
+        yes(nie.translator.rtranslator.jane.ir.JaAnalyzer.analyze("行かぬ。").negated, "IR ja: sentence-final -nu is still negation");
         nie.translator.rtranslator.jane.ir.LanguageIR ij3 = nie.translator.rtranslator.jane.ir.JaAnalyzer.analyze("ラムさんは三人でネパール語を話した。価格は500円。");
         eq("[3, 500]", ij3.numbersNormalized, "IR ja: kanji numbers normalised");
         eq("[500]", ij3.numbers, "IR ja: raw numbers as written");
