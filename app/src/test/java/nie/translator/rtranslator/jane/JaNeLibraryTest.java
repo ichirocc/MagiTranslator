@@ -416,6 +416,16 @@ public class JaNeLibraryTest {
         yes(!GitHubFiles.isAllowed("http://github.com/o/r/d.tsv"), "http refused");
         yes(!GitHubFiles.isAllowed("https://github.com.evil.example/d.tsv"), "look-alike host refused");
         yes(!GitHubFiles.isAllowed("https://user@github.com/d.tsv"), "user info refused");
+        try {
+            yes(GitHubFiles.resolve("https://github.com/o/r/releases/download/v1/d.tsv", "https://objects.githubusercontent.com/x?y=1")
+                    .equals("https://objects.githubusercontent.com/x?y=1"), "absolute redirect kept");
+            yes(GitHubFiles.resolve("https://github.com/o/r/a/b.tsv", "/o/r/c.tsv").equals("https://github.com/o/r/c.tsv"), "relative redirect resolved");
+            boolean refused = false;
+            try { GitHubFiles.resolve("https://github.com/o", "bad location with spaces"); } catch (GitHubFiles.DownloadException e) { refused = true; }
+            yes(refused, "malformed redirect refused");
+        } catch (GitHubFiles.DownloadException e) {
+            yes(false, "redirect resolution threw: " + e.getMessage());
+        }
         yes(!GitHubFiles.isAllowed("file:///sdcard/d.tsv"), "file refused");
         try {
             java.io.InputStream in = GitHubFiles.capped(new java.io.ByteArrayInputStream(new byte[100]), 50);
