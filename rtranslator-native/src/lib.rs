@@ -22,3 +22,4 @@ pub mod bergamot;
 pub mod onnx;
 pub mod plamo;
 pub mod handles;
+pub mod log;
