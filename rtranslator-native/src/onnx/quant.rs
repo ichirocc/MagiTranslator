@@ -84,6 +84,51 @@ fn qgemm(a: &Tensor, aq: &[i32], azp: i32, ascale: f32, b: &Tensor, bzp: &[i32],
     let mut out = vec![0.0f32; ia.len() * m * n];
     let mul: Vec<f32> = (0..n).map(|j| ascale * bscale[if bscale.len() == 1 { 0 } else { j }]).collect();
     let bz: Vec<i32> = (0..n).map(|j| bzp[if bzp.len() == 1 { 0 } else { j }]).collect();
+    #[cfg(target_arch = "aarch64")]
+    if super::qgemm_neon::available() && aq.iter().all(|&v| (0..=255).contains(&v)) {   // u8 activations
+        use super::qgemm_neon as q;
+        // B as i8 (u8 weights shifted by 128, their zero points too), packed once per initializer
+        let b_u8 = matches!(b.data, Data::U8(_));
+        let shift = if b_u8 { 128 } else { 0 };
+        let bz8: Vec<i32> = bz.iter().map(|&z| z - shift).collect();
+        let za8 = azp - 128;
+        let addr = match &b.data { Data::U8(v) => v.as_ptr() as usize, Data::I8(v) => v.as_ptr() as usize, _ => 0 };
+        let cacheable = addr != 0 && ib.len() == 1;
+        for (bi, (&pa, &pb)) in ia.iter().zip(&ib).enumerate() {
+            let p = q::packed(addr + pb, || bq[pb * k * n..(pb + 1) * k * n].iter().map(|&v| (v - shift) as i8).collect(), k, n, cacheable);
+            let kp = p.kp;
+            let mut a8 = vec![0i8; m * kp];
+            let mut rowsum = vec![0i32; m];
+            for i in 0..m {
+                for t in 0..k {
+                    let v = (aq[pa * m * k + i * k + t] - 128) as i8;
+                    a8[i * kp + t] = v;
+                    rowsum[i] += v as i32;
+                }
+            }
+            let o = &mut out[bi * m * n..(bi + 1) * m * n];
+            let (a8, rowsum, p, bz8, mul) = (&a8, &rowsum, &p, &bz8, &mul);
+            super::par::for_column_chunks(o, m, n, |j0, j1, o| {
+                let w = j1 - j0;
+                let mut d = vec![0i32; m * w];
+                unsafe { q::dots(a8, m, p, j0, j1, &mut d) };
+                for i in 0..m {
+                    for jj in 0..w {
+                        let j = j0 + jj;
+                        // the same integer as sum((a - azp) * (b - bzp))
+                        let v = d[i * w + jj] - bz8[j] * rowsum[i] - za8 * p.colsum[j] + (k as i32) * za8 * bz8[j];
+                        let mut y = v as f32 * mul[j];
+                        if let Some(bv) = bias { y += bv[j]; }
+                        o[i * w + jj] = y;
+                    }
+                }
+            });
+        }
+        let mut shape = batch;
+        shape.push(m);
+        shape.push(n);
+        return Ok(vec![Tensor::f32(shape, out)]);
+    }
     for (bi, (&pa, &pb)) in ia.iter().zip(&ib).enumerate() {
         // a' = a - a_zp (exact, small), row sums for the B zero-point term.
         // 16-bit operands (a - azp and b fit; products are summed in i32: exact), so the loop below becomes
