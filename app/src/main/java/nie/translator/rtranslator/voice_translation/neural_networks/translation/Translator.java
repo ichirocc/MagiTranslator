@@ -938,6 +938,45 @@ public class Translator extends NeuralNetworkApi {
         public abstract void onDetectedText(NeuralNetworkApiResult firstResult, NeuralNetworkApiResult secondResult, int message);
     }
 
+    private static final String[] CLAUSE_SEPARATORS = {"、", "，", ",", "；", ";", "：", ":", " "};
+
+    /**
+     * Pieces of {@code sentence} of at most {@code maxTokens} tokens each: cut after clause separators (the first
+     * kind that occurs), pieces regrouped greedily; a piece without any separator is halved until it fits.
+     */
+    private List<String> splitOversize(String sentence, int maxTokens, CustomLocale in, CustomLocale out) {
+        List<String> res = new ArrayList<>();
+        if (sentence.isEmpty() || tokenize(sentence, in, out, true).getInputIDs().length <= maxTokens) { res.add(sentence); return res; }
+        for (String sep : CLAUSE_SEPARATORS) {
+            if (!sentence.contains(sep)) continue;
+            List<String> parts = new ArrayList<>();
+            int from = 0;
+            for (int at = sentence.indexOf(sep); at >= 0; at = sentence.indexOf(sep, at + sep.length())) {
+                parts.add(sentence.substring(from, at + sep.length()));
+                from = at + sep.length();
+            }
+            if (from < sentence.length()) parts.add(sentence.substring(from));
+            if (parts.size() < 2) continue;
+            StringBuilder cur = new StringBuilder();
+            for (String part : parts) {
+                String next = cur + part;
+                if (cur.length() > 0 && tokenize(next, in, out, true).getInputIDs().length > maxTokens) {
+                    res.addAll(splitOversize(cur.toString(), maxTokens, in, out));
+                    cur.setLength(0);
+                }
+                cur.append(part);
+            }
+            if (cur.length() > 0) res.addAll(splitOversize(cur.toString(), maxTokens, in, out));
+            return res;
+        }
+        //no separator left: halve (on a code point boundary)
+        int mid = sentence.offsetByCodePoints(0, sentence.codePointCount(0, sentence.length()) / 2);
+        if (mid <= 0 || mid >= sentence.length()) { res.add(sentence); return res; }
+        res.addAll(splitOversize(sentence.substring(0, mid), maxTokens, in, out));
+        res.addAll(splitOversize(sentence.substring(mid), maxTokens, in, out));
+        return res;
+    }
+
     public void loadLanguageResources(@NonNull CustomLocale srcLang, @NonNull CustomLocale tgtLang, Global.RTranslatorMode rtranslatorMode, @Nullable GeneralListener listener){
         new Thread(() -> {
             synchronized (langResourcesLock) {
@@ -950,7 +989,7 @@ public class Translator extends NeuralNetworkApi {
                     });
                 } catch (Exception e) {
                     e.printStackTrace();
-                    if(listener != null) mainHandler.post(() -> listener.onFailure(new int[]{0}, 0)); //todo: implementare una vera gestione degli errori
+                    if(listener != null) mainHandler.post(() -> listener.onFailure(new int[]{ErrorCodes.ERROR_LOADING_MODEL}, 0));   //was {0} = MISSED_ARGUMENT, a code with another meaning
                 }
             }
         }).start();
@@ -1156,6 +1195,13 @@ public class Translator extends NeuralNetworkApi {
                 for (int end = iterator.next(); end != BreakIterator.DONE; start = end, end = iterator.next()) {
                     textSplit.add(nnInput.substring(start, end));
                 }
+                //a single sentence longer than the model's input size (no full stop, a long run-on sentence) is cut at
+                //clause boundaries first, so no piece reaches the model over the size
+                final int maxLen = maxLength;
+                ArrayList<String> fitted = new ArrayList<>();
+                for (String sentence : textSplit) fitted.addAll(splitOversize(sentence, maxLen, inputLanguage, outputLanguage));
+                textSplit.clear();
+                textSplit.addAll(fitted);
                 //we rejoin separated substrings whose union does not exceed the maximum input size
                 boolean joined = true;
                 while (joined) {
@@ -1256,7 +1302,13 @@ public class Translator extends NeuralNetworkApi {
             }
             }   //end of the path without PLaMo
             android.util.Log.i("performance", "TRANSLATION DONE IN: " + (System.currentTimeMillis() - initTime) + "ms");
-            if (finalResult == null) finalResult = "";   //no engine produced text (Bergamot's native call can return null): an empty result, never null
+            //no engine produced text (Bergamot's native call can return null, a model can return nothing): for a
+            //non-empty input that is a failure, reported as one, not an empty translation shown as a success
+            if (finalResult == null || (finalResult.trim().isEmpty() && !textToTranslate.trim().isEmpty())) {
+                android.util.Log.w("translator", "no translation produced for a non-empty input");
+                mainHandler.post(() -> { if (!ticket.isCancelled()) notifyError(new int[]{ErrorCodes.ERROR_EXECUTING_MODEL}, 0); });
+                return;
+            }
             if (saveResults) {
                 lastOutputText = new GuiMessage(new Message(global, finalResult), inputLanguage, outputLanguage, currentResultID, false, true);
             }
