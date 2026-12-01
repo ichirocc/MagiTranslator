@@ -321,8 +321,29 @@ fn reduce_mean(node: &Node, ins: &[Option<&Tensor>]) -> R {
         None => node.attr_ints("axes").map(|v| v.to_vec()).unwrap_or_default(),
     };
     let axes: Vec<usize> = axes.iter().map(|&q| if q < 0 { (q + r as i64) as usize } else { q as usize }).collect();
+    if axes.len() == 1 && axes[0] < r - 1 {
+        // one inner axis [pre, R, post] (ORT's FastReduceKRK / RK): the R rows of each block added in order,
+        // element by element, then divided by R
+        let ax = axes[0];
+        let pre: usize = a.shape[..ax].iter().product();
+        let rr = a.shape[ax];
+        let post: usize = a.shape[ax + 1..].iter().product();
+        let mut out = vec![0f32; pre * post];
+        for p in 0..pre {
+            let o = &mut out[p * post..(p + 1) * post];
+            o.copy_from_slice(&x[p * rr * post..p * rr * post + post]);
+            for q in 1..rr {
+                let row = &x[(p * rr + q) * post..(p * rr + q + 1) * post];
+                for (v, &w) in o.iter_mut().zip(row) { *v += w; }
+            }
+            for v in o.iter_mut() { *v /= rr as f32; }
+        }
+        let mut shape = a.shape.clone();
+        if node.attr_i("keepdims", 1) != 0 { shape[ax] = 1; } else { shape.remove(ax); }
+        return Ok(vec![Tensor::f32(shape, out)]);
+    }
     if axes != vec![r - 1] {
-        return Err(format!("ReduceMean: only the last axis is supported (got {axes:?})"));
+        return Err(format!("ReduceMean: only one axis is supported (got {axes:?})"));
     }
     let d = a.shape[r - 1];
     let out: Vec<f32> = x.chunks(d.max(1)).enumerate().map(|(r, row)| eigen_sum(row, r * d) / d as f32).collect();
