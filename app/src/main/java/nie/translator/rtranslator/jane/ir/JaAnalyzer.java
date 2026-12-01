@@ -33,8 +33,8 @@ public final class JaAnalyzer {
             {WhConcept.COUNT_PERSON, Pattern.compile("何人")},
             {WhConcept.PRICE, Pattern.compile("いくら")},
             {WhConcept.WHO, Pattern.compile("(?:誰|だれ|どなた)(?![かも])")},
-            {WhConcept.WHERE, Pattern.compile("どこ(?![かも])")},
-            {WhConcept.WHEN, Pattern.compile("いつ(?![かも])")},
+            {WhConcept.WHERE, Pattern.compile("どこ(?![かも])(?!の[^。？?]{0,8}でも)")},
+            {WhConcept.WHEN, Pattern.compile("いつ(?![かも])(?![^。？?]{0,10}ても)")},
             {WhConcept.WHY, Pattern.compile("(?:なぜ|どうして(?!も)|なんで(?!す|しょう))")},
             {WhConcept.HOW, Pattern.compile("(?:どうやって|どのように|どうすれば)")},
             {WhConcept.WHICH, Pattern.compile("(?:どれ|どの|どちら|どっち)(?![かも])")},
@@ -42,11 +42,11 @@ public final class JaAnalyzer {
     /** Japanese forms that can render a Nepali question word. For कति a bare 何 is not enough
      *  (これは何ですか for यो कति हो? is the nj04 error): it needs いくら / いくつ / どれくらい or 何 + counter. */
     private static final Object[][] WH_COVER = {
-            {WhConcept.QUANTITY, Pattern.compile("いくら|幾ら|いくつ|幾つ|どれ(くらい|ぐらい|位)|どの(くらい|ぐらい|位)|何[人個歳回時日本枚台度分秒年月週円階番件杯匹冊着名]|なん(にん|こ|さい|かい|じ|にち|ぼん|まい|だい|ど|ぷん|ふん|ねん)")},
+            {WhConcept.QUANTITY, Pattern.compile("いくら|幾ら|いくつ|幾つ|どれ(くらい|ぐらい|位)|どの(くらい|ぐらい|位)|何[人個歳回時日本枚台度分秒年月週円階番件杯匹冊着名]|なん(にん|こ|さい|かい|じ|にち|ぼん|まい|だい|ど|ぷん|ふん|ねん)|何(?:センチ|ミリ|割|か月|ヶ月|カ月|キロ|グラム|メートル|リットル)|どれだけ|量")},
             {WhConcept.WHY, Pattern.compile("なぜ|何故|どうして|なんで|何で|理由")},
             {WhConcept.WHERE, Pattern.compile("どこ|何処|どちら|どっち")},
-            {WhConcept.WHEN, Pattern.compile("いつ|何時|何日|何曜")},
-            {WhConcept.HOW, Pattern.compile("どう|どのよう|どうやって|如何")},
+            {WhConcept.WHEN, Pattern.compile("いつ|何時|何日|何曜|タイミング")},
+            {WhConcept.HOW, Pattern.compile("どう|どのよう|どうやって|如何|何と|なんて|どんな|方[、。はをが]")},
             {WhConcept.WHO, Pattern.compile("誰|だれ|どなた|どちら様|どの方")},
             {WhConcept.WHICH, Pattern.compile("どれ|どの|どちら|どっち|何|どこ|どう")},
     };
@@ -66,7 +66,7 @@ public final class JaAnalyzer {
     private static final Pattern DOLLAR = Pattern.compile("(?<![ァ-ヶー])ドル");   // not ハンドル / アイドル
     private static final Pattern DEMONYM = Pattern.compile("(ネパール|日本|インド|中国|アメリカ)(語|人)");
     // a katakana word of 2+ chars immediately repeated (ネパールネパール): degenerate output
-    static final Pattern KATAKANA_REPEAT = Pattern.compile("([\\u30A1-\\u30FAー]{2,})\\1");
+    static final Pattern KATAKANA_REPEAT = Pattern.compile("([\\u30A1-\\u30FAー]{3,})\\1|([\\u30A1-\\u30FAー]{2})\\2\\2");   // ドキドキ / イライラ are words; a loop repeats more
     private static final Pattern KATAKANA_WORD = Pattern.compile("[\\u30A1-\\u30FAー]{2,}");
 
     public static boolean hasNegation(String ja) {

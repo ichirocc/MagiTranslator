@@ -53,7 +53,7 @@ public final class NeAnalyzer {
 
     /** stated question words. के is left out: it is also the yes/no question particle (के तपाईं आउनुहुन्छ?). */
     private static final Object[][] WH = {
-            {WhConcept.QUANTITY, Pattern.compile(NE_L + "कति(?!पय)\\S*")},
+            {WhConcept.QUANTITY, Pattern.compile(NE_L + "कति(?!पय|खेर|\\s*बेला)\\S*")},   // कतिखेर / कति बेला = when
             {WhConcept.WHY, Pattern.compile(NE_L + "किन" + NE_R)},
             {WhConcept.WHERE, Pattern.compile(NE_L + "कह[ाँां]{2}\\S*")},
             {WhConcept.WHEN, Pattern.compile(NE_L + "कहिले(?!काहीं|काहीँ|काहिँ|काहिं)" + NE_R)},
@@ -71,7 +71,7 @@ public final class NeAnalyzer {
             {WhConcept.WHO, word("को|कसले|कसको|कसलाई|कोसँग|कोही")},
             {WhConcept.WHERE, word("कहाँ\\S*|कता\\S*|कुन ठाउँ\\S*")},
             {WhConcept.WHEN, word("कहिले\\S*|कुन दिन\\S*|कति बेला|कति बजे|कतिखेर\\S*|कुन बेला\\S*")},
-            {WhConcept.WHY, word("किन")},
+            {WhConcept.WHY, word("किन|कारण\\S*|कसरी")},
             {WhConcept.HOW, word("कसरी|के गर\\S*")},
             {WhConcept.WHICH, word("कुन\\S*|कुनचाहिँ|कुनचाहिं|कि\\s.+\\sकि|कति\\S*|कस्तो\\S*|कता\\S*|कहाँ\\S*|के|\\S+\\sकि\\s.+[?？]")},
     };
