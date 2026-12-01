@@ -14,7 +14,7 @@ import java.nio.LongBuffer;
  * passed to createTensor is wrapped without copying, like onnxruntime does.
  */
 public class OnnxTensor extends OnnxTensorLike {
-    private final ByteBuffer buffer;      // numeric tensors
+    private ByteBuffer buffer;            // numeric tensors (null while the data is native only)
     private final String[] strings;       // string tensors
     private final long[] shape;
     private final OnnxJavaType type;
@@ -25,6 +25,43 @@ public class OnnxTensor extends OnnxTensorLike {
         this.shape = shape.clone();
         this.type = type;
     }
+
+    // A run's numeric output stays in native memory: passed to the next run as a handle (no copy through Java:
+    // Whisper's encoder cache is 110 MB a decoder step) and copied here only when Java reads it. After that the
+    // Java buffer is the data (CacheContainerNative writes into getBuffer() in place).
+    private static final java.lang.ref.Cleaner CLEANER = java.lang.ref.Cleaner.create();
+    private static final class Free implements Runnable {
+        private long h;
+        Free(long h) { this.h = h; }
+        @Override public synchronized void run() { if (h != 0) { nativeFree(h); h = 0; } }
+    }
+    private Free free;
+    private java.lang.ref.Cleaner.Cleanable cleanable;
+
+    static OnnxTensor nativeTensor(long handle, long[] shape, OnnxJavaType type) {
+        OnnxTensor t = new OnnxTensor(null, null, shape, type);
+        t.free = new Free(handle);
+        t.cleanable = CLEANER.register(t, t.free);
+        return t;
+    }
+
+    /** the native handle while the data has not been read into Java, else 0 */
+    synchronized long nativeHandle() { return buffer == null && free != null ? free.h : 0; }
+
+    private synchronized ByteBuffer data() {
+        if (buffer == null && free != null && free.h != 0) {
+            byte[] b = nativeBytes(free.h);
+            ByteBuffer d = ByteBuffer.allocateDirect(b.length).order(ByteOrder.LITTLE_ENDIAN);
+            d.put(b);
+            d.clear();
+            buffer = d;
+            cleanable.clean();   // the Java copy is the data from now on
+        }
+        return buffer;
+    }
+
+    private static native byte[] nativeBytes(long handle);
+    private static native void nativeFree(long handle);
 
     private static long elements(long[] shape) {
         long n = 1;
@@ -133,7 +170,7 @@ public class OnnxTensor extends OnnxTensorLike {
     }
 
     @SuppressWarnings("unused")
-    private ByteBuffer getBuffer() { return buffer; }
+    private ByteBuffer getBuffer() { return data(); }
 
     public ByteBuffer getByteBuffer() { return copy(); }
     public FloatBuffer getFloatBuffer() { return type == OnnxJavaType.FLOAT ? copy().asFloatBuffer() : null; }
@@ -141,8 +178,9 @@ public class OnnxTensor extends OnnxTensorLike {
     public IntBuffer getIntBuffer() { return type == OnnxJavaType.INT32 ? copy().asIntBuffer() : null; }
 
     private ByteBuffer copy() {
-        ByteBuffer c = ByteBuffer.allocate(buffer.capacity()).order(ByteOrder.LITTLE_ENDIAN);
-        ByteBuffer d = buffer.duplicate();
+        ByteBuffer src = data();
+        ByteBuffer c = ByteBuffer.allocate(src.capacity()).order(ByteOrder.LITTLE_ENDIAN);
+        ByteBuffer d = src.duplicate();
         d.clear();
         c.put(d);
         c.flip();
@@ -157,7 +195,7 @@ public class OnnxTensor extends OnnxTensorLike {
     byte[] bytes() {
         int n = (int) (elements(shape) * type.size);
         byte[] out = new byte[n];
-        ByteBuffer d = buffer.duplicate();
+        ByteBuffer d = data().duplicate();
         d.clear();
         d.get(out, 0, n);
         return out;
@@ -166,6 +204,7 @@ public class OnnxTensor extends OnnxTensorLike {
     /** Returns a multi-dimensional Java array (a boxed scalar for rank 0). */
     @Override
     public Object getValue() throws OrtException {
+        data();
         int[] pos = {0};
         if (shape.length == 0) return element(pos);
         return build(0, pos);
@@ -211,5 +250,5 @@ public class OnnxTensor extends OnnxTensorLike {
         return Array.newInstance(c, new int[rank]).getClass();
     }
 
-    @Override public void close() {}
+    @Override public void close() { if (cleanable != null) cleanable.clean(); }
 }

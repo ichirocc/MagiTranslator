@@ -63,6 +63,29 @@ fn tensor_from_bytes(code: i32, shape: Vec<usize>, b: &[u8]) -> Result<Tensor, S
     Ok(Tensor { shape, data })
 }
 
+fn tensor_bytes_code(t: &Tensor) -> i32 {
+    match &t.data {
+        Data::F32(_) => FLOAT, Data::I32(_) => INT32, Data::I64(_) => INT64, Data::U8(_) => UINT8,
+        Data::I8(_) => INT8, Data::Bool(_) => BOOL, Data::Str(_) => STRING,
+    }
+}
+
+/// The data of a native tensor (OnnxTensor reading a run's output for the first time).
+#[no_mangle]
+pub extern "system" fn Java_ai_onnxruntime_OnnxTensor_nativeBytes<'l>(mut env: JNIEnv<'l>, _c: JClass, h: jlong) -> jni::sys::jbyteArray {
+    guard(&mut env, std::ptr::null_mut(), |env| {
+        let t = crate::handles::get_shared::<Tensor>(h)?;
+        let (_, b) = tensor_bytes(&t);
+        Ok(env.byte_array_from_slice(&b).map_err(|e| e.to_string())?.into_raw())
+    })
+}
+
+/// Frees a native tensor (OnnxTensor.close or its cleaner).
+#[no_mangle]
+pub extern "system" fn Java_ai_onnxruntime_OnnxTensor_nativeFree(_env: JNIEnv, _c: JClass, h: jlong) {
+    crate::handles::remove(h);
+}
+
 fn tensor_bytes(t: &Tensor) -> (i32, Vec<u8>) {
     match &t.data {
         Data::F32(v) => (FLOAT, v.iter().flat_map(|x| x.to_le_bytes()).collect()),
@@ -133,6 +156,7 @@ pub extern "system" fn Java_ai_onnxruntime_OrtSession_nativeRun<'l>(
     types: jni::objects::JIntArray<'l>,
     shapes: JObjectArray<'l>,
     datas: JObjectArray<'l>,
+    tensor_handles: JLongArray<'l>,
     out_names: JObjectArray<'l>,
     run_options: jlong,
 ) -> jobjectArray {
@@ -142,6 +166,8 @@ pub extern "system" fn Java_ai_onnxruntime_OrtSession_nativeRun<'l>(
         let n = env.get_array_length(&names).map_err(|e| e.to_string())? as usize;
         let mut ty = vec![0i32; n];
         env.get_int_array_region(&types, 0, &mut ty).map_err(|e| e.to_string())?;
+        let mut th = vec![0i64; n];
+        env.get_long_array_region(&tensor_handles, 0, &mut th).map_err(|e| e.to_string())?;
         let mut inputs = HashMap::new();
         for i in 0..n {
             let name: String = {
@@ -153,8 +179,13 @@ pub extern "system" fn Java_ai_onnxruntime_OrtSession_nativeRun<'l>(
             let mut shape = vec![0i64; sl];
             env.get_long_array_region(&sh, 0, &mut shape).map_err(|e| e.to_string())?;
             let shape: Vec<usize> = shape.iter().map(|&d| d.max(0) as usize).collect();
-            let d = env.get_object_array_element(&datas, i as jsize).map_err(|e| e.to_string())?;
-            let t = if ty[i] == STRING {
+            let t = if th[i] != 0 {
+                // a previous run's output kept native: no copy through Java (Whisper's encoder cache: 110 MB a step)
+                let src = crate::handles::get_shared::<Tensor>(th[i])?;
+                if src.shape != shape { return Err(format!("native tensor shape {:?} != {:?}", src.shape, shape)); }
+                (*src).clone()
+            } else if ty[i] == STRING {
+                let d = env.get_object_array_element(&datas, i as jsize).map_err(|e| e.to_string())?;
                 let arr = JObjectArray::from(d);
                 let len = env.get_array_length(&arr).map_err(|e| e.to_string())?;
                 let mut v = Vec::new();
@@ -165,6 +196,7 @@ pub extern "system" fn Java_ai_onnxruntime_OrtSession_nativeRun<'l>(
                 }
                 Tensor { shape, data: Data::Str(v) }
             } else {
+                let d = env.get_object_array_element(&datas, i as jsize).map_err(|e| e.to_string())?;
                 let b = env.convert_byte_array(JByteArray::from(d)).map_err(|e| e.to_string())?;
                 tensor_from_bytes(ty[i], shape, &b)?
             };
@@ -172,7 +204,7 @@ pub extern "system" fn Java_ai_onnxruntime_OrtSession_nativeRun<'l>(
         }
         let flag_h = if run_options == 0 { None } else { Some(crate::handles::get_shared::<std::sync::atomic::AtomicBool>(run_options)?) };
         let flag = flag_h.as_deref();
-        let all = crate::onnx::with_terminate_flag(flag, || s.run_all(inputs))?;
+        let mut all = crate::onnx::with_terminate_flag(flag, || s.run_all(inputs))?;
         let on = env.get_array_length(&out_names).map_err(|e| e.to_string())? as usize;
         let res = env.new_object_array((3 * on) as jsize, "java/lang/Object", JObject::null()).map_err(|e| e.to_string())?;
         for i in 0..on {
@@ -180,8 +212,11 @@ pub extern "system" fn Java_ai_onnxruntime_OrtSession_nativeRun<'l>(
                 let o = env.get_object_array_element(&out_names, i as jsize).map_err(|e| e.to_string())?;
                 env.get_string(&JString::from(o)).map_err(|e| e.to_string())?.into()
             };
-            let t = all.get(&name).or_else(|| s.model.graph.initializers.get(&name)).ok_or_else(|| format!("output {name} not produced"))?;
-            let (code, bytes) = tensor_bytes(t);
+            let t = match all.remove(&name) {
+                Some(t) => t,
+                None => s.model.graph.initializers.get(&name).cloned().ok_or_else(|| format!("output {name} not produced"))?,
+            };
+            let code = tensor_bytes_code(&t);
             let ta = env.new_int_array(1).map_err(|e| e.to_string())?;
             env.set_int_array_region(&ta, 0, &[code]).map_err(|e| e.to_string())?;
             let sh: Vec<i64> = t.shape.iter().map(|&d| d as i64).collect();
@@ -195,7 +230,11 @@ pub extern "system" fn Java_ai_onnxruntime_OrtSession_nativeRun<'l>(
                 }
                 a.into()
             } else {
-                env.byte_array_from_slice(&bytes).map_err(|e| e.to_string())?.into()
+                // numeric outputs stay native: Java holds a handle and copies the data only when it reads it
+                let h = crate::handles::insert_shared(t);
+                let ha = env.new_long_array(1).map_err(|e| e.to_string())?;
+                env.set_long_array_region(&ha, 0, &[h]).map_err(|e| e.to_string())?;
+                ha.into()
             };
             env.set_object_array_element(&res, (3 * i) as jsize, ta).map_err(|e| e.to_string())?;
             env.set_object_array_element(&res, (3 * i + 1) as jsize, sa).map_err(|e| e.to_string())?;

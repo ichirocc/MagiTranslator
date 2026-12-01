@@ -73,7 +73,107 @@ public class OrtShimTest {
                 s.close();
             }
         }
+        fails += chainTest(env, a);
+        if (System.getenv("WH_CI") != null) fails += whisperCacheTest(env, System.getenv("WH_CI"), System.getenv("WH_CI_IN"), System.getenv("WH_DEC"));
         System.out.println(fails == 0 ? "ALL OK" : ("FAILURES: " + fails));
         System.exit(fails == 0 ? 0 : 1);
+    }
+
+    /** Decoder loop as the app runs it: each step's present.* outputs are the next step's past_key_values.*
+     *  inputs. Passed as native handles (no copy through Java) and, for comparison, copied into Java first:
+     *  the outputs must be identical. Prints both times. */
+    static int chainTest(OrtEnvironment env, String[] a) throws Exception {
+        int fails = 0;
+        for (int k = 0; k + 1 < a.length; k += 2) {
+            if (!new File(a[k]).getName().contains("decoder")) continue;
+            Map<String, Object[]> dump = readDump(a[k + 1]);
+            OrtSession s = env.createSession(a[k], new OrtSession.SessionOptions());
+            Map<String, OnnxTensor> first = new HashMap<>();
+            for (Map.Entry<String, Object[]> e : dump.entrySet())
+                if (e.getKey().startsWith("@in:")) first.put(e.getKey().substring(4), tensor(env, e.getValue()));
+            byte[][] last = new byte[2][];
+            long[] ms = new long[2];
+            for (int mode = 0; mode < 2; mode++) {   // 0: native handles, 1: copied through Java
+                Map<String, OnnxTensor> in = new HashMap<>(first);
+                OrtSession.Result prev = null;
+                long t0 = System.nanoTime();
+                for (int step = 0; step < 4; step++) {
+                    OrtSession.Result r = s.run(in);
+                    Map<String, OnnxTensor> next = new HashMap<>(in);
+                    for (Map.Entry<String, OnnxValue> e : r) {
+                        String n = e.getKey();
+                        if (!n.startsWith("present")) continue;
+                        String past = "past_key_values" + n.substring("present".length());
+                        if (!in.containsKey(past)) continue;
+                        OnnxTensor t = (OnnxTensor) e.getValue();
+                        if (mode == 1) {   // materialise in Java, then pass a Java copy
+                            ByteBuffer b = t.getByteBuffer();
+                            t = OnnxTensor.createTensor(env, b.asFloatBuffer(), t.getInfo().getShape());
+                        }
+                        next.put(past, t);
+                    }
+                    if (prev != null) prev.close();
+                    prev = r;
+                    in = next;
+                }
+                ms[mode] = (System.nanoTime() - t0) / 1_000_000;
+                ByteBuffer out = ((OnnxTensor) prev.get(0)).getByteBuffer();
+                last[mode] = new byte[out.remaining()];
+                out.get(last[mode]);
+                prev.close();
+            }
+            boolean same = Arrays.equals(last[0], last[1]);
+            System.out.println(new File(a[k]).getName() + " 4-step chain: native handles " + ms[0] + " ms, through Java " + ms[1] + " ms, identical: " + same);
+            if (!same) fails++;
+            s.close();
+        }
+        return fails;
+    }
+
+    /** The app's Whisper decoding: the cache initializer's encoder keys/values (12 layers x 1500 frames, 110 MB)
+     *  go into every decoder step. Native handles vs copies through Java: same outputs, times printed. */
+    static int whisperCacheTest(OrtEnvironment env, String ciModel, String ciIn, String decModel) throws Exception {
+        OrtSession ci = env.createSession(ciModel, new OrtSession.SessionOptions());
+        OrtSession dec = env.createSession(decModel, new OrtSession.SessionOptions());
+        Map<String, OnnxTensor> ciInputs = new HashMap<>();
+        for (Map.Entry<String, Object[]> e : readDump(ciIn).entrySet()) {
+            String k = e.getKey().startsWith("@in:") ? e.getKey().substring(4) : e.getKey();
+            if (ci.getInputNames().contains(k)) ciInputs.put(k, tensor(env, e.getValue()));
+        }
+        byte[][] last = new byte[2][];
+        long[] ms = new long[2];
+        for (int mode = 0; mode < 2; mode++) {
+            OrtSession.Result cache = ci.run(ciInputs);
+            Map<String, OnnxTensor> enc = new HashMap<>();
+            for (int i = 0; i < 12; i++) for (String kv : new String[]{"key", "value"}) {
+                OnnxTensor t = (OnnxTensor) cache.get("present." + i + ".encoder." + kv).get();
+                if (mode == 1) t = OnnxTensor.createTensor(env, t.getByteBuffer().asFloatBuffer(), t.getInfo().getShape());
+                enc.put("past_key_values." + i + ".encoder." + kv, t);
+            }
+            long t0 = System.nanoTime();
+            OrtSession.Result r = null;
+            int[] ids = {50258, 50259, 50359, 50363};
+            for (int step = 0; step < ids.length; step++) {
+                Map<String, OnnxTensor> in = new HashMap<>(enc);
+                in.put("input_ids", OnnxTensor.createTensor(env, java.nio.LongBuffer.wrap(new long[]{ids[step]}), new long[]{1, 1}));
+                for (int i = 0; i < 12; i++) for (String kv : new String[]{"key", "value"}) {
+                    String n = "past_key_values." + i + ".decoder." + kv;
+                    in.put(n, r == null ? OnnxTensor.createTensor(env, java.nio.FloatBuffer.allocate(0), new long[]{1, 12, 0, 64})
+                                        : (OnnxTensor) r.get("present." + i + ".decoder." + kv).get());
+                }
+                OrtSession.Result nr = dec.run(in);
+                if (r != null) r.close();
+                r = nr;
+            }
+            ms[mode] = (System.nanoTime() - t0) / 1_000_000;
+            ByteBuffer out = ((OnnxTensor) r.get(0)).getByteBuffer();
+            last[mode] = new byte[out.remaining()];
+            out.get(last[mode]);
+            r.close();
+            cache.close();
+        }
+        boolean same = Arrays.equals(last[0], last[1]);
+        System.out.println("Whisper 4 decoder steps with the encoder cache: native handles " + ms[0] + " ms, through Java " + ms[1] + " ms, identical: " + same);
+        return same ? 0 : 1;
     }
 }
