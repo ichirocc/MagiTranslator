@@ -183,6 +183,8 @@ tasks.register('cargoBuildRust', Exec) {
 }
 if (rustNative) {
     tasks.named('preBuild') { dependsOn 'cargoBuildRust' }
+    // the drop-in replaces ai.onnxruntime, also for libraries that bring it along (android-vad's Silero model)
+    configurations.configureEach { exclude group: 'com.microsoft.onnxruntime' }
 }
 
 dependencies {
