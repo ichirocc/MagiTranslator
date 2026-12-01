@@ -178,6 +178,15 @@ public class LanguageResourcesManager {
                 // cannot use this method for conversation mode
                 return;
         }
+        //the same pair with every enabled resource type already loaded: nothing to do. The device log (magi.27) showed the same
+        //WALKIE_TALKIE_MODE pair loaded 4-5 times in a row at ~500 ms each (unload, then reload of the same resources)
+        if (srcLang.equals(currentModeResources[0]) && tgtLang.equals(currentModeResources[1])
+                && (!isMozillaEnabled(rtranslatorMode) || languageResourcesIndicator.isResourceTypeLoaded(rtranslatorMode, LanguageResourcesIndicator.ResourceType.MOZILLA))
+                && (!useTatoeba || languageResourcesIndicator.isResourceTypeLoaded(rtranslatorMode, LanguageResourcesIndicator.ResourceType.TATOEBA))
+                && (!useTranslationDictionaries || languageResourcesIndicator.isResourceTypeLoaded(rtranslatorMode, LanguageResourcesIndicator.ResourceType.TRANSLATION_DICTIONARY))) {
+            Log.i("language_resource", "already loaded, skipped");
+            return;
+        }
         //we unload the resources of these languages of this mode that will no longer be used by this mode or the others
         for (CustomLocale resource : currentModeResources) {
             if (resource != null && !resource.equals(srcLang) && !resource.equals(tgtLang) && !languageResourcesIndicator.isResourceContainedInOtherModes(resource, rtranslatorMode)) {
