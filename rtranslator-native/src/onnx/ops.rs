@@ -47,6 +47,7 @@ pub fn run_node(node: &Node, ins: &[Option<&Tensor>], scope: &[&HashMap<String, 
             "Unsqueeze" => unsqueeze(ins),
             "Squeeze" => squeeze(ins),
             "Identity" => Ok(vec![get(ins, 0)?.clone()]),
+            "Constant" => constant(node),
             "Conv" => conv(node, ins),
             "LSTM" => super::lstm::lstm(node, ins),
             "Transpose" => transpose(node, ins),
@@ -1010,6 +1011,42 @@ unsafe fn sgemm_tail(a_at: &impl Fn(usize, usize) -> f32, yb: &[f32], n: usize, 
             }
             j += 4 * vecs;
         }
+    }
+}
+
+/// ONNX Constant: the value from the one attribute it carries (value, value_float(s), value_int(s)).
+fn constant(node: &Node) -> R {
+    use super::model::Attr;
+    for (k, v) in &node.attrs {
+        let t = match (k.as_str(), v) {
+            ("value", Attr::Tensor(t)) => t.clone(),
+            ("value_float", Attr::Float(f)) => Tensor::f32(vec![], vec![*f]),
+            ("value_floats", Attr::Floats(f)) => Tensor::f32(vec![f.len()], f.clone()),
+            ("value_int", Attr::Int(i)) => Tensor::i64(vec![], vec![*i]),
+            ("value_ints", Attr::Ints(i)) => Tensor::i64(vec![i.len()], i.clone()),
+            _ => continue,
+        };
+        return Ok(vec![t]);
+    }
+    Err(format!("{} (Constant): no supported value attribute", node.name))
+}
+
+#[cfg(test)]
+mod constant_tests {
+    use super::super::model::{Attr, Node};
+    use super::super::tensor::Tensor;
+    fn node(k: &str, v: Attr) -> Node {
+        Node { name: "c".into(), op_type: "Constant".into(), domain: String::new(), inputs: vec![], outputs: vec!["y".into()],
+               attrs: [(k.to_string(), v)].into_iter().collect(), const_inputs: vec![] }
+    }
+    #[test]
+    fn constant_values() {
+        let t = Tensor::f32(vec![2], vec![1.5, -2.0]);
+        assert_eq!(super::constant(&node("value", Attr::Tensor(t.clone()))).unwrap()[0], t);
+        assert_eq!(super::constant(&node("value_float", Attr::Float(3.0))).unwrap()[0], Tensor::f32(vec![], vec![3.0]));
+        assert_eq!(super::constant(&node("value_ints", Attr::Ints(vec![4, 5]))).unwrap()[0], Tensor::i64(vec![2], vec![4, 5]));
+        assert_eq!(super::constant(&node("value_int", Attr::Int(7))).unwrap()[0], Tensor::i64(vec![], vec![7]));
+        assert!(super::constant(&node("sparse_value", Attr::Int(0))).is_err());
     }
 }
 
