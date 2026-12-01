@@ -66,7 +66,9 @@ public final class JaAnalyzer {
     private static final Pattern DOLLAR = Pattern.compile("(?<![ァ-ヶー])ドル");   // not ハンドル / アイドル
     private static final Pattern DEMONYM = Pattern.compile("(ネパール|日本|インド|中国|アメリカ)(語|人)");
     // a katakana word of 2+ chars immediately repeated (ネパールネパール): degenerate output
-    static final Pattern KATAKANA_REPEAT = Pattern.compile("([\\u30A1-\\u30FAー]{3,})\\1|([\\u30A1-\\u30FAー]{2})\\2\\2");   // ドキドキ / イライラ are words; a loop repeats more
+    static final Pattern KATAKANA_REPEAT = Pattern.compile("([\\u30A1-\\u30FAー]{2,})\\1");
+    /** a doubled katakana that is more than a 2-letter echo word (ドキドキ): a 3+ letter unit, or 3 times */
+    public static final Pattern KATAKANA_LOOP = Pattern.compile("([\\u30A1-\\u30FAー]{3,})\\1|([\\u30A1-\\u30FAー]{2})\\2\\2");
     private static final Pattern KATAKANA_WORD = Pattern.compile("[\\u30A1-\\u30FAー]{2,}");
 
     public static boolean hasNegation(String ja) {

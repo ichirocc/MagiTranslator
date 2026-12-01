@@ -143,13 +143,17 @@ public final class TranslationValidator {
         return compareNeToJa(sourceNe(sourceNe), JaAnalyzer.analyze(ja), issues);
     }
 
+    private static final java.util.regex.Pattern NE_ECHO = java.util.regex.Pattern.compile("([\\u0900-\\u0963\\u0966-\\u097F]{2,})[\\s-]?\\1");
+
     /** ne -> ja, on IRs already built. */
     public static List<Issue> compareNeToJa(LanguageIR src, LanguageIR tgt, List<Issue> issues) {
         checkNumbers(src.numbers, tgt.numbersNormalized, issues);   // 三人 in the output = 3 in the source
         if (src.negated && !tgt.negated && !JA_NEG_MEANING.matcher(jaForNegCover(src.originalText, tgt.originalText)).find()) issues.add(new Issue(Kind.NEGATION_LOST, true, null));
         if (!src.negated && tgt.negated) issues.add(new Issue(Kind.NEGATION_ADDED, false, null));
         if (NE_SCRIPT.matcher(tgt.originalText).find()) issues.add(new Issue(Kind.UNTRANSLATED_SOURCE_SCRIPT, true, null));
-        if (tgt.degenerateRepeat) issues.add(new Issue(Kind.REPETITION, true, null));
+        // a 2-letter katakana echo word (ドキドキ) is a translation when the Nepali has an echo word too (ढुकढुक)
+        if (tgt.degenerateRepeat && (JaAnalyzer.KATAKANA_LOOP.matcher(tgt.originalText).find() || !NE_ECHO.matcher(src.originalText).find()))
+            issues.add(new Issue(Kind.REPETITION, true, null));
         checkNeToJaMeaning(src, tgt, issues);
         if (Person.neThirdPersonAsFirst(src.originalText, tgt.originalText)) issues.add(new Issue(Kind.PERSON_REVERSED, true, null));
         if (Traps.alternativeLost(src.originalText, tgt.originalText)) issues.add(new Issue(Kind.ALTERNATIVE_LOST, true, null));

@@ -435,7 +435,10 @@ _JA_CUR = [("RUPEE", re.compile("ルピー")), ("YEN", re.compile(r"[0-9０-９�
 _NE_CUR = [("RUPEE", re.compile("रुपैयाँ|रुपैयां|रुपियाँ|रुपियां|" + _NE_L + r"(रु|रू)\.?\s*[0-9०-९]|NPR|Rs\.?\s*[0-9]")),
            ("YEN", re.compile(_NE_L + "(येन|जापानी येन)" + _NE_R)), ("DOLLAR", re.compile(_NE_L + "डलर"))]
 _DEMONYM = re.compile("(ネパール|日本|インド|中国|アメリカ)(語|人)")
-_KATAKANA_REPEAT = re.compile(r"([ァ-ヺー]{3,})\1|([ァ-ヺー]{2})\2\2")   # ドキドキ / イライラ are words
+_KATAKANA_REPEAT = re.compile(r"([ァ-ヺー]{2,})\1")
+_KATAKANA_LOOP = re.compile(r"([ァ-ヺー]{3,})\1|([ァ-ヺー]{2})\2\2")
+# a Nepali echo word (ढुकढुक, हुँदैन हुँदैन, थपथपाउँदा): the Japanese echo word (ドキドキ, ダメダメ) translates it
+_NE_ECHO = re.compile(r"([\u0900-\u0963\u0966-\u097F]{2,})[\s-]?\1")
 PLACES = [("ネパール", "नेपाल"), ("カトマンズ", "काठमाडौं", "काठमाडौँ"), ("ポカラ", "पोखरा"), ("日本", "जापान"),
           ("東京", "टोकियो", "तोक्यो"), ("大阪", "ओसाका"), ("インド", "भारत", "इन्डिया"), ("中国", "चीन"),
           ("アメリカ", "अमेरिका"), ("ネバダ", "नेभाडा"), ("シアトル", "सियाटल"), ("カタルーニャ", "क्याटालोनिया"),
@@ -679,7 +682,7 @@ def validate(src, hyp, direction, required_targets=None):
         issues.append(("NEGATION_ADDED", False, None))
     if DEVANAGARI.search(hyp):
         issues.append(("UNTRANSLATED_SOURCE_SCRIPT", True, None))
-    if t["repeat"]:
+    if t["repeat"] and (_KATAKANA_LOOP.search(hyp) or not _NE_ECHO.search(src)):
         issues.append(("REPETITION", True, None))
     issues += [("QUESTION_WORD_LOST", True, surface) for k, surface in s["wh"] if k not in t["wh_cover"]]
     if "RUPEE" in s["cur"] and "RUPEE" not in t["cur"]:
