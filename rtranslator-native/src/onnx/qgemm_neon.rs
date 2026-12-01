@@ -52,8 +52,67 @@ unsafe fn sdot(acc: int32x4_t, a: int8x16_t, b: int8x16_t) -> int32x4_t {
 
 /// Raw dot products D[i][j] = sum_t a8[i][t] * b8[t][j] for rows of `a8` (m rows of kp bytes, zero padded)
 /// and columns j0..j1 of `pb`, written to `out` (m x (j1 - j0)).
-#[target_feature(enable = "dotprod")]
 pub unsafe fn dots(a8: &[i8], m: usize, pb: &PackedB, j0: usize, j1: usize, out: &mut [i32]) {
+    if i8mm() { dots_mmla(a8, m, pb, j0, j1, out) } else { dots_sdot(a8, m, pb, j0, j1, out) }
+}
+
+/// Tensor G5 (Pixel 10 Pro XL) has i8mm: SMMLA does a 2x2 block over 8 k per instruction, twice SDOT's work.
+pub fn i8mm() -> bool {
+    static A: OnceLock<bool> = OnceLock::new();
+    *A.get_or_init(|| std::arch::is_aarch64_feature_detected!("i8mm") && std::env::var_os("RTRANSLATOR_NO_I8MM").is_none())
+}
+
+#[inline]
+#[target_feature(enable = "i8mm")]
+unsafe fn smmla(acc: int32x4_t, a: int8x16_t, b: int8x16_t) -> int32x4_t {
+    let mut r = acc;
+    std::arch::asm!("smmla {r:v}.4s, {a:v}.16b, {b:v}.16b", r = inout(vreg) r, a = in(vreg) a, b = in(vreg) b, options(pure, nomem, nostack));
+    r
+}
+
+/// The same dot products with SMMLA, 4 rows x 4 columns per tile; each lane pair holds
+/// [r0c0, r0c1, r1c0, r1c1] of a 2x2 block. Missing rows / columns read a zero row (their sums are not stored).
+#[target_feature(enable = "i8mm")]
+pub unsafe fn dots_mmla(a8: &[i8], m: usize, pb: &PackedB, j0: usize, j1: usize, out: &mut [i32]) {
+    let kp = pb.kp;
+    let w = j1 - j0;
+    let zero = vec![0i8; kp];
+    let mut i = 0;
+    while i < m {
+        let ap: [*const i8; 4] = std::array::from_fn(|r| if i + r < m { a8.as_ptr().add((i + r) * kp) } else { zero.as_ptr() });
+        let mut j = j0;
+        while j < j1 {
+            let bp: [*const i8; 4] = std::array::from_fn(|c| if j + c < j1 { pb.data.as_ptr().add((j + c) * kp) } else { zero.as_ptr() });
+            let mut acc = [vdupq_n_s32(0); 4]; // (rows 01|23) x (cols 01|23)
+            let mut t = 0;
+            while t < kp {
+                let a01 = vcombine_s8(vld1_s8(ap[0].add(t)), vld1_s8(ap[1].add(t)));
+                let a23 = vcombine_s8(vld1_s8(ap[2].add(t)), vld1_s8(ap[3].add(t)));
+                let b01 = vcombine_s8(vld1_s8(bp[0].add(t)), vld1_s8(bp[1].add(t)));
+                let b23 = vcombine_s8(vld1_s8(bp[2].add(t)), vld1_s8(bp[3].add(t)));
+                acc[0] = smmla(acc[0], a01, b01);
+                acc[1] = smmla(acc[1], a01, b23);
+                acc[2] = smmla(acc[2], a23, b01);
+                acc[3] = smmla(acc[3], a23, b23);
+                t += 8;
+            }
+            for (q, v) in acc.iter().enumerate() {
+                let mut l = [0i32; 4];
+                vst1q_s32(l.as_mut_ptr(), *v);
+                let (r0, c0) = ((q / 2) * 2, (q % 2) * 2);
+                for (e, &x) in l.iter().enumerate() {
+                    let (r, c) = (r0 + e / 2, c0 + e % 2);
+                    if i + r < m && j + c < j1 { out[(i + r) * w + (j - j0) + c] = x; }
+                }
+            }
+            j += 4;
+        }
+        i += 4;
+    }
+}
+
+#[target_feature(enable = "dotprod")]
+pub unsafe fn dots_sdot(a8: &[i8], m: usize, pb: &PackedB, j0: usize, j1: usize, out: &mut [i32]) {
     let kp = pb.kp;
     let w = j1 - j0;
     let mut i = 0;
@@ -98,4 +157,26 @@ pub unsafe fn dot_i8(a: &[i8], b: &[i8]) -> i32 {
     let mut s = vaddvq_s32(vaddq_s32(acc0, acc1));
     while c < n { s += a[c] as i32 * b[c] as i32; c += 1; }
     s
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn mmla_equals_sdot() {
+        if !super::i8mm() || !super::available() { return; }
+        let mut seed = 12345u32;
+        let mut rnd = || { seed = seed.wrapping_mul(1103515245).wrapping_add(12345); (seed >> 16) as i8 };
+        for &(m, k, n) in &[(1, 7, 3), (5, 33, 9), (17, 64, 13), (4, 16, 4), (3, 200, 37)] {
+            let a: Vec<i8> = (0..m * k).map(|_| rnd()).collect();
+            let b: Vec<i8> = (0..k * n).map(|_| rnd()).collect();
+            let pb = super::pack(&b, k, n);
+            let mut a8 = vec![0i8; m * pb.kp];
+            for i in 0..m { a8[i * pb.kp..i * pb.kp + k].copy_from_slice(&a[i * k..(i + 1) * k]); }
+            for &(j0, j1) in &[(0, n), (1, n)] {
+                let (mut x, mut y) = (vec![7; m * (j1 - j0)], vec![9; m * (j1 - j0)]);
+                unsafe { super::dots_sdot(&a8, m, &pb, j0, j1, &mut x); super::dots_mmla(&a8, m, &pb, j0, j1, &mut y); }
+                assert_eq!(x, y, "{m} {k} {n} {j0}");
+            }
+        }
+    }
 }
