@@ -31,7 +31,9 @@ fn read_dump(p: &str) -> Vec<(String, Tensor)> {
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
+    let tl = std::time::Instant::now();
     let sess = match std::env::var("OPT_LEVEL").ok().and_then(|v| v.parse().ok()) { Some(l) => Session::load_with_level(&a[1], l).unwrap(), None => Session::load(&a[1]).unwrap() };
+    println!("load: {:.3}s", tl.elapsed().as_secs_f64());
     if std::env::var("SHOW_OPS").is_ok() { let mut c = std::collections::BTreeMap::new(); for n in &sess.model.graph.nodes { *c.entry(n.op_type.clone()).or_insert(0) += 1; } println!("ops: {c:?}"); }
     let dump = read_dump(&a[2]);
     let mut inputs = HashMap::new();
