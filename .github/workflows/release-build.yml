@@ -234,6 +234,12 @@ jobs:
           yes | sdkmanager --licenses >/dev/null || true
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;30.0.16248370" "cmake;4.1.2"
 
+      - name: Rust toolchain (Android arm64 target)
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add aarch64-linux-android
+
       - name: Restore release keystore from secrets (optional)
         shell: bash
         env:
