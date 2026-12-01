@@ -13,7 +13,7 @@ import java.nio.LongBuffer;
  * RTranslator's CacheContainerNative calls reflectively); a direct buffer
  * passed to createTensor is wrapped without copying, like onnxruntime does.
  */
-public class OnnxTensor implements OnnxValue {
+public class OnnxTensor extends OnnxTensorLike {
     private final ByteBuffer buffer;      // numeric tensors
     private final String[] strings;       // string tensors
     private final long[] shape;
