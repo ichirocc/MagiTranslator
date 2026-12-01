@@ -145,7 +145,8 @@ impl Database {
         let mut out = Vec::with_capacity(p.min(self.page_count as usize * self.page_size));
         out.extend_from_slice(local_bytes);
         if local < p {
-            let mut next = be(&page[pos + local..pos + local + 4]) as u32;
+            let Some(ptr) = page.get(pos + local..pos + local + 4) else { return err("missing overflow page pointer") };
+            let mut next = be(ptr) as u32;
             let mut guard = 0u32;
             while out.len() < p {
                 if next == 0 || guard > self.page_count {
@@ -164,15 +165,24 @@ impl Database {
     /// Visits every row of the table B-tree rooted at `root`, in rowid
     /// order. `f` returns `false` to stop early.
     pub fn scan(&mut self, root: u32, f: &mut dyn FnMut(i64, Vec<SqlValue>) -> bool) -> Result<bool, SqliteError> {
+        self.scan_depth(root, f, 0)
+    }
+
+    /// scan with the tree depth: a corrupt file whose child pointers form a cycle ends in an error, not a
+    /// stack overflow; every page offset is checked (a corrupt file is an error, never a panic).
+    fn scan_depth(&mut self, root: u32, f: &mut dyn FnMut(i64, Vec<SqlValue>) -> bool, depth: u32) -> Result<bool, SqliteError> {
+        if depth > 64 {
+            return err("b-tree too deep (corrupt child pointers)");
+        }
         let page = self.page(root)?;
         let off = if root == 1 { 100 } else { 0 };
-        let kind = page[off];
-        let ncells = u16::from_be_bytes([page[off + 3], page[off + 4]]) as usize;
+        let at = |a: usize, n: usize| page.get(a..a + n).ok_or_else(|| SqliteError("page offset out of range".into()));
+        let kind = at(off, 1)?[0];
+        let ncells = u16::from_be_bytes(at(off + 3, 2)?.try_into().unwrap()) as usize;
         match kind {
             0x0D => {
                 for i in 0..ncells {
-                    let cp = off + 8 + 2 * i;
-                    let cell = u16::from_be_bytes([page[cp], page[cp + 1]]) as usize;
+                    let cell = u16::from_be_bytes(at(off + 8 + 2 * i, 2)?.try_into().unwrap()) as usize;
                     let (rowid, payload) = self.payload(&page, cell)?;
                     if !f(rowid, decode_record(&payload)?) {
                         return Ok(false);
@@ -182,15 +192,14 @@ impl Database {
             }
             0x05 => {
                 for i in 0..ncells {
-                    let cp = off + 12 + 2 * i;
-                    let cell = u16::from_be_bytes([page[cp], page[cp + 1]]) as usize;
-                    let child = be(&page[cell..cell + 4]) as u32;
-                    if !self.scan(child, f)? {
+                    let cell = u16::from_be_bytes(at(off + 12 + 2 * i, 2)?.try_into().unwrap()) as usize;
+                    let child = be(at(cell, 4)?) as u32;
+                    if !self.scan_depth(child, f, depth + 1)? {
                         return Ok(false);
                     }
                 }
-                let right = be(&page[off + 8..off + 12]) as u32;
-                self.scan(right, f)
+                let right = be(at(off + 8, 4)?) as u32;
+                self.scan_depth(right, f, depth + 1)
             }
             k => err(format!("unexpected b-tree page type {k:#x} for a table")),
         }
@@ -282,7 +291,7 @@ fn decode_record(p: &[u8]) -> Result<Vec<SqlValue>, SqliteError> {
             9 => (SqlValue::Integer(1), 0),
             t if t >= 12 => {
                 let n = ((t - if t % 2 == 0 { 12 } else { 13 }) / 2) as usize;
-                let Some(b) = p.get(body..body + n) else { return err("truncated record") };
+                let Some(b) = body.checked_add(n).and_then(|e| p.get(body..e)) else { return err("truncated record") };
                 let v = if t % 2 == 0 { SqlValue::Blob(b.to_vec()) } else { SqlValue::Text(b.to_vec()) };
                 (v, n)
             }
