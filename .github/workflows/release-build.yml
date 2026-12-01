@@ -77,8 +77,11 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NoiseGate.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NoiseGateTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SingingDetector.java \
-            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SingingDetectorTest.java
+            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SingingDetectorTest.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/DecodeLoop.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/DecodeLoopTest.java
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.NoiseGateTest
+          java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.DecodeLoopTest   # Whisper loops cut at one copy
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.SingingDetectorTest   # songs are not translated
           mkdir -p /tmp/jtort && javac -encoding UTF-8 -d /tmp/jtort \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/OrtThreadPolicy.java \
