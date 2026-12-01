@@ -22,8 +22,8 @@ pub fn serial<T>(f: impl FnOnce() -> T) -> T {
     f()
 }
 
-/// Number of worker threads (set_threads, else RTRANSLATOR_THREADS, default: available cores, max 8);
-/// 1 inside `serial`.
+/// Number of worker threads (set_threads, else RTRANSLATOR_THREADS, else the capable cores minus one); 1 inside
+/// `serial`.
 pub fn threads() -> usize {
     if INNER.with(|c| c.get()) { return 1; }
     let o = OVERRIDE.load(std::sync::atomic::Ordering::Relaxed);
@@ -33,7 +33,7 @@ pub fn threads() -> usize {
         std::env::var("RTRANSLATOR_THREADS")
             .ok()
             .and_then(|v| v.parse().ok())
-            .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get()).min(8))
+            .unwrap_or_else(default_threads)
             .max(1)
     })
 }
@@ -92,6 +92,29 @@ pub fn map(x: &[f32], f: impl Fn(f32) -> f32 + Sync) -> Vec<f32> {
     out
 }
 
+
+/// Cores whose `cpu_capacity` (Linux EAS, read from /sys) is at least half of the fastest core's. The Pixel 10 Pro XL's
+/// Tensor G5 has 1 big + 5 mid + 2 little cores: an operator split in equal parts over all 8 waits for the two little
+/// ones, so only the 6 capable cores count. None if the kernel does not publish capacities (e.g. a PC).
+fn capable_cores(capacities: &[u32]) -> Option<usize> {
+    let max = *capacities.iter().max()?;
+    if max == 0 { return None; }
+    Some(capacities.iter().filter(|&&c| 2 * c >= max).count())
+}
+
+fn read_capacities() -> Vec<u32> {
+    (0..64).map_while(|i| std::fs::read_to_string(format!("/sys/devices/system/cpu/cpu{i}/cpu_capacity")).ok())
+        .filter_map(|s| s.trim().parse().ok()).collect()
+}
+
+/// Default thread count: the capable cores minus one (left for audio capture and the UI), at least 1;
+/// without capacities, the available cores (at most 8).
+fn default_threads() -> usize {
+    match capable_cores(&read_capacities()) {
+        Some(n) => n.saturating_sub(1).max(1),
+        None => std::thread::available_parallelism().map_or(1, |n| n.get()).min(8),
+    }
+}
 #[cfg(test)]
 mod tests {
     #[test]
@@ -100,5 +123,14 @@ mod tests {
         let r = std::panic::catch_unwind(|| super::serial(|| panic!("x")));
         assert!(r.is_err());
         assert_eq!(super::threads(), before, "a panic inside serial() left the thread serial");
+    }
+
+    #[test]
+    fn capable_cores_skip_little_ones() {
+        // Tensor G5 shape: 2 little, 5 mid, 1 big (capacities as EAS publishes them, made up for the test)
+        assert_eq!(super::capable_cores(&[260, 260, 870, 870, 870, 870, 870, 1024]), Some(6));
+        assert_eq!(super::capable_cores(&[1024; 4]), Some(4));   // symmetric CPU: all count
+        assert_eq!(super::capable_cores(&[]), None);
+        assert_eq!(super::capable_cores(&[0, 0]), None);
     }
 }

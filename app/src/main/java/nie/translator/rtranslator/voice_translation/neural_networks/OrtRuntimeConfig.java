@@ -39,7 +39,9 @@ public final class OrtRuntimeConfig {
                 OrtThreadPolicy.ThreadCounts counts = OrtThreadPolicy.forAvailableProcessors(
                         Runtime.getRuntime().availableProcessors());
                 threadingOptions = new OrtEnvironment.ThreadingOptions();
-                threadingOptions.setGlobalIntraOpNumThreads(counts.intraOp);
+                // 0 = the native library's own count: on the Tensor G5 (1 big + 5 mid + 2 little cores) the Rust
+                // interpreter uses the capable cores minus one for audio / UI (5), where this generic policy gave 4
+                threadingOptions.setGlobalIntraOpNumThreads(0);
                 threadingOptions.setGlobalInterOpNumThreads(counts.interOp);
                 threadingOptions.setGlobalSpinControl(false);
                 environment = OrtEnvironment.getEnvironment(
@@ -47,7 +49,7 @@ public final class OrtRuntimeConfig {
                         "magi-translator",
                         threadingOptions);
                 sharedThreadPoolEnabled = true;
-                Log.i(TAG, "shared CPU pool enabled: intra-op=" + counts.intraOp
+                Log.i(TAG, "shared CPU pool enabled: intra-op=native default (generic policy " + counts.intraOp + ")"
                         + ", inter-op=" + counts.interOp);
             } catch (IllegalStateException alreadyInitialized) {
                 // ORT allows threading options only on the first environment creation.

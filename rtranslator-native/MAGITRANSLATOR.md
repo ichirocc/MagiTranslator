@@ -73,3 +73,15 @@ optimised for; the portable code stays only as the reference for tests.
   (MADLAD decoder step 0.86 s with the pool, 0.90 s without, median of 5, within noise; a scope of 4 threads
   costs ~140 us, ~500 per step). Not kept. Worth re-measuring on the Pixel (thread start-up is dearer there) and
   when two sessions run at once (each spawns its own threads).
+
+## Pixel 10 Pro XL only (user decision 2026-12-01)
+
+Target: Tensor G5, 1 big + 5 mid + 2 little cores (reported ~3.78 / 3.05 / 2.25 GHz), 16 GB LPDDR5X. Other CPUs and
+OSes are no longer developed for.
+- Thread count: the ONNX interpreter's default is the capable cores (EAS `cpu_capacity` >= half of the fastest)
+  minus one for audio / UI = 5 on the Tensor G5; Java passes 0 (the generic policy gave 4). An operator split in equal
+  parts over all 8 cores waits for the two little ones. PLaMo already used the big + mid cores.
+- `-C target-cpu=cortex-x4`: outputs bit-identical (MADLAD encoder / decoder fingerprints under qemu `-cpu max`),
+  speed unknown (qemu emulates SVE slowly: not a device timing). Not enabled until measured on the device.
+- Whisper encoder profile on arm64 (qemu cortex-a710, app model): FusedMatMul + MatMul (float attention) 55%,
+  DynamicQuantizeMatMul (SDOT) 21%, Softmax 9%, MatMulIntegerToFloat 5%.
