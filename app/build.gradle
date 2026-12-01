@@ -165,7 +165,10 @@ tasks.register('cargoBuildRust', Exec) {
     workingDir crate
     doFirst {
         def host = org.gradle.internal.os.OperatingSystem.current().isMacOsX() ? 'darwin-x86_64' : 'linux-x86_64'
-        def clang = "${android.ndkDirectory}/toolchains/llvm/prebuilt/${host}/bin/aarch64-linux-android36-clang"
+        // AGP 9 has no android.ndkDirectory: the NDK of ndkVersion under the SDK directory
+        def sdkDir = androidComponents.sdkComponents.sdkDirectory.get().asFile
+        def clang = "${sdkDir}/ndk/${android.ndkVersion}/toolchains/llvm/prebuilt/${host}/bin/aarch64-linux-android36-clang"
+        if (!new File(clang).exists()) throw new GradleException("NDK clang not found: " + clang)
         environment 'CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER', clang
         environment 'CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS', '-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384'
     }
