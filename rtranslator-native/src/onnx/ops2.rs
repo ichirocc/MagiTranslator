@@ -388,6 +388,11 @@ fn simplified_layer_norm(node: &Node, ins: &[Option<&Tensor>]) -> R {
 }
 
 fn skip_simplified_layer_norm(node: &Node, ins: &[Option<&Tensor>]) -> R {
+    // outputs 1 and 2 (mean, inv_std_var) are not computed: refuse a graph that reads them instead of
+    // handing it empty tensors (no model of the app does)
+    if node.outputs.iter().skip(1).take(2).any(|o| !o.is_empty()) {
+        return Err("SkipSimplifiedLayerNormalization: outputs mean / inv_std_var are not supported".into());
+    }
     let a = get(ins, 0)?;
     let x = a.as_f32()?;
     let skip = get(ins, 1)?.as_f32()?;
