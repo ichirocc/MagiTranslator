@@ -57,13 +57,16 @@ public class OrtSession implements AutoCloseable {
         int[] types = new int[n];
         long[][] shapes = new long[n][];
         Object[] datas = new Object[n];
+        long[] handles = new long[n];
         int i = 0;
         for (Map.Entry<String, ? extends OnnxTensor> e : inputs.entrySet()) {
             OnnxTensor t = e.getValue();
             names[i] = e.getKey();
             types[i] = t.type().onnxCode;
             shapes[i] = t.shape();
-            datas[i] = t.type() == OnnxJavaType.STRING ? t.strings() : t.bytes();
+            long th = t.type() == OnnxJavaType.STRING ? 0 : t.nativeHandle();
+            handles[i] = th;
+            datas[i] = th != 0 ? null : t.type() == OnnxJavaType.STRING ? t.strings() : t.bytes();
             i++;
         }
         String[] outs = new String[requestedOutputs.size()];
@@ -75,7 +78,7 @@ public class OrtSession implements AutoCloseable {
         try {
             long h = handle;
             if (h == 0) throw new OrtException("session is closed");
-            r = nativeRun(h, names, types, shapes, datas, outs, runOptions == null ? 0 : runOptions.handle);
+            r = nativeRun(h, names, types, shapes, datas, handles, outs, runOptions == null ? 0 : runOptions.handle);
         } finally {
             life.readLock().unlock();
         }
@@ -87,11 +90,7 @@ public class OrtSession implements AutoCloseable {
             if (t == OnnxJavaType.STRING) {
                 values[k] = new OnnxTensor(null, (String[]) r[3 * k + 2], shape, t);
             } else {
-                byte[] b = (byte[]) r[3 * k + 2];
-                ByteBuffer buf = ByteBuffer.allocateDirect(b.length).order(ByteOrder.LITTLE_ENDIAN);
-                buf.put(b);
-                buf.clear();
-                values[k] = new OnnxTensor(buf, null, shape, t);
+                values[k] = OnnxTensor.nativeTensor(((long[]) r[3 * k + 2])[0], shape, t);
             }
             owned[k] = true;
         }
@@ -114,7 +113,7 @@ public class OrtSession implements AutoCloseable {
     private static native long nativeLoad(String path, int optLevel) throws OrtException;
     private static native void nativeClose(long handle);
     private static native String[] nativeNames(long handle, boolean outputs);
-    private static native Object[] nativeRun(long handle, String[] names, int[] types, long[][] shapes, Object[] datas, String[] outNames, long runOptions) throws OrtException;
+    private static native Object[] nativeRun(long handle, String[] names, int[] types, long[][] shapes, Object[] datas, long[] tensorHandles, String[] outNames, long runOptions) throws OrtException;
 
     /** Session options: the optimisation level selects the graph rewrites; the rest is accepted for API compatibility. */
     public static class SessionOptions implements AutoCloseable {
