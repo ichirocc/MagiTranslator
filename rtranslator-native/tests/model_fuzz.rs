@@ -29,3 +29,22 @@ fn mutated_sentencepiece_models_never_panic() {
         assert!(r.is_ok(), "panic on mutated model, round {round}");
     }
 }
+
+#[test]
+fn mutated_fasttext_models_never_panic() {
+    let seed = std::fs::read(concat!(env!("CARGO_MANIFEST_DIR"), "/../app/src/main/assets/fasttext.ftz")).unwrap();
+    let mut state = 0x0bad_5eedu32;
+    let mut rnd = move || { state ^= state << 13; state ^= state >> 17; state ^= state << 5; state as usize };
+    for round in 0..300 {
+        let mut b = seed.clone();
+        // mostly the header and dictionary (the first 64 KB), where sizes and counts live
+        for _ in 0..1 + rnd() % 6 { let at = rnd() % b.len().min(65536); b[at] = rnd() as u8; }
+        if round % 20 == 0 { b.truncate(rnd() % b.len()); }
+        let r = std::panic::catch_unwind(|| {
+            if let Ok(m) = rtranslator_native::fasttext::FastText::from_bytes(&b) {
+                let _ = m.predict_line("今日は暑いです。".as_bytes(), 1, 0.0);
+            }
+        });
+        assert!(r.is_ok(), "panic on mutated fastText model, round {round}");
+    }
+}
