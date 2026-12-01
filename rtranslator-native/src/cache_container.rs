@@ -67,6 +67,11 @@ impl CacheContainer {
             return;
         }
         let (b, l1) = (self.block, self.dim1);
+        // empty blocks move nothing; a zero-length direct buffer may have a null address, and
+        // from_raw_parts needs a non-null pointer even for length 0
+        if b == 0 || l1 == 0 {
+            return;
+        }
         for (i, &src) in indexes.iter().enumerate() {
             if src as usize != i {
                 let src = src as usize;
@@ -113,6 +118,17 @@ mod tests {
             for (i, &s) in idx.iter().enumerate() {
                 assert_eq!(bufs[l][i * b..(i + 1) * b], orig[l][s as usize * b..(s as usize + 1) * b]);
             }
+        }
+    }
+
+    #[test]
+    fn empty_blocks_with_null_buffers_are_a_noop() {
+        // a zero-length direct buffer may report a null address: nothing to move, no raw slice built
+        let mut c = CacheContainer::new(2, 3, 0, 1, 4);
+        unsafe {
+            c.insert(0, std::ptr::null_mut());
+            c.insert(1, std::ptr::null_mut());
+            c.reorder(&[2, 0, 1]);
         }
     }
 
