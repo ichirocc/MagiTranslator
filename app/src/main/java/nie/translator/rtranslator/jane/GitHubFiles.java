@@ -51,6 +51,16 @@ public final class GitHubFiles {
         }
     }
 
+    /**
+     * A file page address (https://github.com/OWNER/REPO/blob/BRANCH/PATH, what the browser shows) as the address
+     * of the file itself (https://raw.githubusercontent.com/OWNER/REPO/BRANCH/PATH): the page is HTML, which is
+     * not a dictionary. Any other address is returned as given.
+     */
+    static String rawUrl(String url) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^https://github\\.com/([^/?#]+)/([^/?#]+)/blob/(.+?)(?:[?#].*)?$").matcher(url);
+        return m.matches() ? "https://raw.githubusercontent.com/" + m.group(1) + "/" + m.group(2) + "/" + m.group(3) : url;
+    }
+
     /** URL from an address (URI.toURL: the URL(String) constructor is deprecated). */
     private static URL toUrl(String s) throws IOException {
         try {
@@ -63,7 +73,7 @@ public final class GitHubFiles {
     /** Opens the file for reading (following up to 5 redirects within GitHub's hosts), capped at MAX_BYTES. */
     public static InputStream open(String url) throws IOException {
         if (!isAllowed(url)) throw new DownloadException("not a GitHub https address");
-        String cur = url;
+        String cur = rawUrl(url.trim());
         for (int hop = 0; hop < 6; hop++) {
             HttpURLConnection c = (HttpURLConnection) toUrl(cur).openConnection();
             c.setInstanceFollowRedirects(false);
