@@ -5,16 +5,21 @@
 static OVERRIDE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 /// Sets the worker thread count (the Java ThreadingOptions' global intra-op count); 0 = default.
-pub fn set_threads(n: usize) { OVERRIDE.store(n, std::sync::atomic::Ordering::Relaxed); }
+/// Bounded by the cores (at most 2x, and 64): a larger value from Java would only add contending threads.
+pub fn set_threads(n: usize) {
+    let cores = std::thread::available_parallelism().map_or(8, |c| c.get());
+    OVERRIDE.store(n.min(2 * cores).min(64), std::sync::atomic::Ordering::Relaxed);
+}
 
 thread_local! { static INNER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
 
 /// Runs `f` with nested kernels kept on the calling thread (inside an outer parallel loop).
 pub fn serial<T>(f: impl FnOnce() -> T) -> T {
-    let prev = INNER.with(|c| c.replace(true));
-    let r = f();
-    INNER.with(|c| c.set(prev));
-    r
+    // restored by a guard, also when f panics (a JNI call that catches the panic keeps using this thread)
+    struct Restore(bool);
+    impl Drop for Restore { fn drop(&mut self) { let p = self.0; INNER.with(|c| c.set(p)); } }
+    let _restore = Restore(INNER.with(|c| c.replace(true)));
+    f()
 }
 
 /// Number of worker threads (set_threads, else RTRANSLATOR_THREADS, default: available cores, max 8);
@@ -85,4 +90,15 @@ pub fn map(x: &[f32], f: impl Fn(f32) -> f32 + Sync) -> Vec<f32> {
     let mut out = x.to_vec();
     for_rows(&mut out, 4096, |_, row| { for v in row.iter_mut() { *v = f(*v); } });
     out
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn serial_restored_after_panic() {
+        let before = super::threads();
+        let r = std::panic::catch_unwind(|| super::serial(|| panic!("x")));
+        assert!(r.is_err());
+        assert_eq!(super::threads(), before, "a panic inside serial() left the thread serial");
+    }
 }

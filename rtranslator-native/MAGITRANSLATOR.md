@@ -19,3 +19,14 @@ there, install the `-cpp.apk` artifact.
 | App integration | `-Pnative=rust` build (see above); `tools/NativeLibs` loads the Rust library when the APK has it. Default build since 2026-12-01. To do: check it on the Pixel 10 Pro XL (the C++ APK stays as a fallback) |
 
 See `README.md` (native libraries) and `tools/README-ort.md` (how each ONNX Runtime kernel was matched).
+
+## Threading notes (2026-12-01)
+
+- `par::serial()` restores its flag through a guard, also when the closure panics; `par::set_threads()` is bounded
+  (at most 2x the cores, 64).
+- `ai.onnxruntime.OrtSession`: runs share a read lock and `close()` takes the write lock, so closing a session
+  (model switch) waits for running runs instead of freeing the native session under them.
+- A persistent worker pool in place of a thread scope per operator was built and measured: no gain on the PC
+  (MADLAD decoder step 0.86 s with the pool, 0.90 s without, median of 5, within noise; a scope of 4 threads
+  costs ~140 us, ~500 per step). Not kept. Worth re-measuring on the Pixel (thread start-up is dearer there) and
+  when two sessions run at once (each spawns its own threads).

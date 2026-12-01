@@ -13,7 +13,10 @@ import java.util.Set;
 
 /** Drop-in replacement of onnxruntime's OrtSession, running the Rust interpreter. */
 public class OrtSession implements AutoCloseable {
-    private long handle;
+    private volatile long handle;
+    // runs share the read lock (concurrent runs stay parallel); close takes the write lock, so it waits for running
+    // runs instead of freeing the native session under them (use after free during a model switch)
+    private final java.util.concurrent.locks.ReentrantReadWriteLock life = new java.util.concurrent.locks.ReentrantReadWriteLock();
     private final List<String> inputNames;
     private final List<String> outputNames;
 
@@ -67,7 +70,15 @@ public class OrtSession implements AutoCloseable {
         i = 0;
         for (String o : outputNames) if (requestedOutputs.contains(o)) outs[i++] = o;
         for (String o : requestedOutputs) if (!outputNames.contains(o)) throw new OrtException("unknown output " + o);
-        Object[] r = nativeRun(handle, names, types, shapes, datas, outs, runOptions == null ? 0 : runOptions.handle);
+        Object[] r;
+        life.readLock().lock();
+        try {
+            long h = handle;
+            if (h == 0) throw new OrtException("session is closed");
+            r = nativeRun(h, names, types, shapes, datas, outs, runOptions == null ? 0 : runOptions.handle);
+        } finally {
+            life.readLock().unlock();
+        }
         OnnxValue[] values = new OnnxValue[outs.length];
         boolean[] owned = new boolean[outs.length];
         for (int k = 0; k < outs.length; k++) {
@@ -89,9 +100,14 @@ public class OrtSession implements AutoCloseable {
 
     @Override
     public void close() {
-        if (handle != 0) {
-            nativeClose(handle);
-            handle = 0;
+        life.writeLock().lock();
+        try {
+            if (handle != 0) {
+                nativeClose(handle);
+                handle = 0;
+            }
+        } finally {
+            life.writeLock().unlock();
         }
     }
 
