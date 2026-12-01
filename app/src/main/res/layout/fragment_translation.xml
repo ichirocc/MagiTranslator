@@ -73,6 +73,20 @@
             app:layout_constraintStart_toEndOf="@+id/title2"
             app:layout_constraintTop_toTopOf="parent"
             app:srcCompat="@drawable/settings_icon" />
+
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/historyButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minWidth="48dp"
+            android:minHeight="48dp"
+            android:backgroundTint="@android:color/transparent"
+            android:tint="?attr/colorPrimaryStrong"
+            android:contentDescription="@string/text_history"
+            app:layout_constraintBottom_toBottomOf="@+id/settingsButton"
+            app:layout_constraintEnd_toStartOf="@+id/settingsButton"
+            app:layout_constraintTop_toTopOf="@+id/settingsButton"
+            app:srcCompat="@drawable/history_icon" />
     </androidx.constraintlayout.widget.ConstraintLayout>
 
     <androidx.constraintlayout.widget.ConstraintLayout

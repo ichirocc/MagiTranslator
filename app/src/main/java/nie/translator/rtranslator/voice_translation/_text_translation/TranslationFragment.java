@@ -168,6 +168,8 @@ public class TranslationFragment extends Fragment {
         toolbarContainer = view.findViewById(R.id.toolbarTranslatorContainer);
         title = view.findViewById(R.id.title2);
         settingsButton = view.findViewById(R.id.settingsButton);
+        View historyButton = view.findViewById(R.id.historyButton);
+        if (historyButton != null) historyButton.setOnClickListener(v -> showHistory());
         settingsButtonReduced = view.findViewById(R.id.settingsButton2);
         backButton = view.findViewById(R.id.backButton);
         copyInputButton = view.findViewById(R.id.copyButtonInput);
@@ -229,6 +231,7 @@ public class TranslationFragment extends Fragment {
             public void onTranslatedText(String textToTranslate, String translatedText, String[] synonyms, long resultID, boolean isFinal, ResultType resultType, CustomLocale inputLanguage, CustomLocale outputLanguage) {
                 if (outputCleared) return;   //a partial or final result of the request the user cleared
                 outputText.setText(isFinal ? withReviewMark(translatedText) : translatedText);
+                if (isFinal) rememberTranslation(textToTranslate, translatedText);
                 if(isFinal){
                     //eventually we show result type text
                     if(resultType != ResultType.NORMAL){
@@ -1108,5 +1111,52 @@ public class TranslationFragment extends Fragment {
         String shown = outputText.getText().toString();
         String marker = "\n" + outputText.getContext().getString(R.string.translation_needs_review);
         return shown.endsWith(marker) ? shown.substring(0, shown.length() - marker.length()) : shown;
+    }
+
+    // ===== recent translations (kept on this device only) =====
+    private static final String HISTORY_KEY = "textTranslationHistory";
+
+    private TextHistory loadHistory() {
+        android.content.Context c = getContext();
+        if (c == null) return new TextHistory();
+        return TextHistory.parse(c.getSharedPreferences("default", android.content.Context.MODE_PRIVATE).getString(HISTORY_KEY, ""));
+    }
+
+    private void saveHistory(TextHistory h) {
+        android.content.Context c = getContext();
+        if (c != null) c.getSharedPreferences("default", android.content.Context.MODE_PRIVATE).edit().putString(HISTORY_KEY, h.serialize()).apply();
+    }
+
+    private void rememberTranslation(String source, String translation) {
+        TextHistory h = loadHistory();
+        h.add(source, translation);
+        saveHistory(h);
+    }
+
+    /** The recent translations as a list: a tap puts that text and its translation back on the screen. */
+    private void showHistory() {
+        android.content.Context c = getContext();
+        if (c == null) return;
+        final java.util.List<TextHistory.Entry> list = loadHistory().entries();
+        androidx.appcompat.app.AlertDialog.Builder b = new androidx.appcompat.app.AlertDialog.Builder(c).setTitle(R.string.text_history);
+        if (list.isEmpty()) {
+            b.setMessage(R.string.text_history_empty).setPositiveButton(android.R.string.ok, null).show();
+            return;
+        }
+        String[] items = new String[list.size()];
+        for (int i = 0; i < items.length; i++) items[i] = shorten(list.get(i).source) + "\n→ " + shorten(list.get(i).translation);
+        b.setItems(items, (d, which) -> {
+            TextHistory.Entry e = list.get(which);
+            inputText.setText(e.source);
+            outputText.setText(e.translation);
+        });
+        b.setNeutralButton(R.string.text_history_clear, (d, w) -> saveHistory(new TextHistory()));
+        b.setNegativeButton(android.R.string.cancel, null);
+        b.show();
+    }
+
+    private static String shorten(String s) {
+        String one = s.replace('\n', ' ');
+        return one.length() > 60 ? one.substring(0, 60) + "…" : one;
     }
 }
