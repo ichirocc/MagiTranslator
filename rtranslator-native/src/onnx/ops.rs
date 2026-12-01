@@ -825,7 +825,7 @@ fn matmul(ins: &[Option<&Tensor>], ta: bool, tb: bool, alpha: f32, b_const: bool
         };
         // MLAS SGEMM order per output: fma chain over k within K-blocks,
         // alpha per block, blocks added to C. Vectorised across columns only.
-        super::par::for_column_chunks(o, m, n, |j0, j1, o| {
+        super::par::for_column_chunks_k(o, m, n, k, |j0, j1, o| {
             #[cfg(target_arch = "aarch64")]
             {
                 unsafe { sgemm_neon(xa, yb, m, n, k, ta, j0, j1, skb, alpha, o) };
