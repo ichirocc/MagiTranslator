@@ -2,10 +2,11 @@
 
 Pure-Rust replacement of the app's native code (C++ NDK libraries and ONNX Runtime),
 bit-exact with arm64 builds, targeting the Pixel 10 Pro XL (Tensor G5, SVE2 + i8mm).
-**Build switch**: `./gradlew assembleRelease -Pnative=rust` builds the app on this library
-(`librtranslator_native.so` only: no C++ libraries, no `onnxruntime-android`); the default
-(`-Pnative=cpp`) is the C++ build as before. CI builds both (artifacts `MagiTranslator-apk` and
-`MagiTranslator-rust-apk`); the C++ one stays the release until the Rust one is checked on the device.
+**Default since 2026-12-01**: `./gradlew assembleRelease` builds the app on this library
+(`librtranslator_native.so` only: no C++ libraries, no `onnxruntime-android`); `-Pnative=cpp` builds the
+previous C++ version. CI publishes the Rust APK as the release (`MagiTranslator-apk`) and keeps the C++ one as
+a fallback artifact (`MagiTranslator-cpp-apk`). Not yet checked on the Pixel 10 Pro XL: if the Rust APK fails
+there, install the `-cpp.apk` artifact.
 
 | Part | Status |
 |---|---|
@@ -15,6 +16,6 @@ bit-exact with arm64 builds, targeting the Pixel 10 Pro XL (Tensor G5, SVE2 + i8
 | MADLAD (encoder, decoder, cache initializer, embed) and HY-MT end to end | done: ORT's EXTENDED rewrites reproduced at load (`src/onnx/fuse.rs`), bit-exact vs arm64 ORT 1.31.1 |
 | PLaMo (llama.cpp, `libplamo_engine.so`) | done: tokenizer, Q4_K/Q6_K i8mm GEMM / dotprod GEMV, YaRN RoPE, flash attention (one_chunk / tiled, fused kv_rows), SwiGLU, LoRA adapters, the two-slot engine with prefix reuse and the JNI layer; logits bit-identical to arm64 llama.cpp, engine output identical to `plamo_cli` (`src/plamo/`, references in `tools/plamo/`). Multithreaded, NEON integer dots |
 | `ai.onnxruntime` Java drop-in (`java/`) | done, covers the API MagiTranslator uses: RunOptions.setTerminate (checked before every node), ThreadingOptions, OrtErrorCode |
-| App integration | `-Pnative=rust` build (see above); `tools/NativeLibs` loads the Rust library when the APK has it. To do: check the Rust APK on the Pixel 10 Pro XL, then make it the default |
+| App integration | `-Pnative=rust` build (see above); `tools/NativeLibs` loads the Rust library when the APK has it. Default build since 2026-12-01. To do: check it on the Pixel 10 Pro XL (the C++ APK stays as a fallback) |
 
 See `README.md` (native libraries) and `tools/README-ort.md` (how each ONNX Runtime kernel was matched).
