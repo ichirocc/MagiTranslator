@@ -407,6 +407,18 @@ public class JaNeLibraryTest {
         // more numeral idioms
         eq("一時停止してください", JaNormalizer.normalize("一時停止してください"), "一時停止 kept");
         eq("1時に会います", JaNormalizer.normalize("一時に会います"), "一時 (o'clock) still converted");
+        // dictionary download from GitHub: only https GitHub addresses, capped size
+        yes(GitHubFiles.isAllowed("https://github.com/ichirocc/MagiTranslator/releases/download/v1/dict.tsv"), "github release asset allowed");
+        yes(GitHubFiles.isAllowed("https://raw.githubusercontent.com/o/r/main/d.tsv"), "raw file allowed");
+        yes(!GitHubFiles.isAllowed("http://github.com/o/r/d.tsv"), "http refused");
+        yes(!GitHubFiles.isAllowed("https://github.com.evil.example/d.tsv"), "look-alike host refused");
+        yes(!GitHubFiles.isAllowed("https://user@github.com/d.tsv"), "user info refused");
+        yes(!GitHubFiles.isAllowed("file:///sdcard/d.tsv"), "file refused");
+        try {
+            java.io.InputStream in = GitHubFiles.capped(new java.io.ByteArrayInputStream(new byte[100]), 50);
+            in.read(new byte[100]);
+            yes(false, "cap enforced");
+        } catch (java.io.IOException e) { yes(e instanceof GitHubFiles.DownloadException, "cap enforced"); }
         // re-review J4: the honorific rewrite only takes whole -सान words, and only with a Japanese honorific
         eq("मिकावाजीले भन्नुभयो।", JaIdioms.neHonorific("三川さんが言いました。", "मिकावा-सानले भन्नुभयो।"), "-सानले -> जीले");
         eq("तानाकाजी आउनुभयो।", JaIdioms.neHonorific("田中さんが来ました。", "तानाका-सान आउनुभयो।"), "-सान -> जी");

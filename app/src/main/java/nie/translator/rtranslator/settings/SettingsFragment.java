@@ -213,6 +213,38 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                 }
             });
         }
+        // the same import from a GitHub address (Releases asset or raw file)
+        Preference userDictionaryImportUrl = findPreference("userDictionaryImportUrl");
+        if (userDictionaryImportUrl != null) {
+            userDictionaryImportUrl.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
+                @Override
+                public boolean onPreferenceClick(Preference preference) {
+                    final android.content.SharedPreferences sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(activity);
+                    final android.widget.EditText input = new android.widget.EditText(activity);
+                    input.setHint(R.string.user_dictionary_url_hint);
+                    input.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+                    input.setSingleLine(true);
+                    input.setText(sp.getString("userDictionaryUrl", ""));
+                    new AlertDialog.Builder(activity)
+                            .setTitle(R.string.preference_title_user_dictionary_import_url)
+                            .setView(input)
+                            .setPositiveButton(R.string.user_dictionary_url_download, new DialogInterface.OnClickListener() {
+                                @Override public void onClick(DialogInterface dialog, int which) {
+                                    String url = input.getText().toString().trim();
+                                    if (!nie.translator.rtranslator.jane.GitHubFiles.isAllowed(url)) {
+                                        new AlertDialog.Builder(activity).setMessage(R.string.user_dictionary_url_invalid).setPositiveButton(android.R.string.ok, null).show();
+                                        return;
+                                    }
+                                    sp.edit().putString("userDictionaryUrl", url).apply();
+                                    importUserDictionaryFromUrl(url);
+                                }
+                            })
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .show();
+                    return true;
+                }
+            });
+        }
         Preference exitApp = findPreference("exitApp");
         if (exitApp != null) {
             exitApp.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
@@ -300,12 +332,25 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     private void importUserDictionary(final android.net.Uri uri) {
         final SettingsActivity a = activity;
         if (a == null) return;
+        importUserDictionaryStream(a, () -> a.getContentResolver().openInputStream(uri), R.string.user_dictionary_import_failed);
+    }
+
+    /** Downloads a GitHub file (size-capped, https / GitHub hosts only) and imports it as a picked file would be. */
+    private void importUserDictionaryFromUrl(final String url) {
+        final SettingsActivity a = activity;
+        if (a == null) return;
+        importUserDictionaryStream(a, () -> nie.translator.rtranslator.jane.GitHubFiles.open(url), R.string.user_dictionary_url_failed);
+    }
+
+    private interface StreamSource { java.io.InputStream open() throws java.io.IOException; }
+
+    private void importUserDictionaryStream(final SettingsActivity a, final StreamSource source, final int failedMessage) {
         final java.io.File dir = new java.io.File(a.getFilesDir(), nie.translator.rtranslator.jane.UserDictionary.DIR_NAME);
         new Thread("user-dictionary-import") {
             @Override
             public void run() {
                 String message;
-                try (java.io.InputStream raw = a.getContentResolver().openInputStream(uri)) {
+                try (java.io.InputStream raw = source.open()) {
                     if (raw == null) throw new java.io.IOException("no stream");
                     java.io.InputStream in = new java.io.BufferedInputStream(raw);
                     if (nie.translator.rtranslator.plamo.PlamoModels.looksLikeGguf(in)) {
@@ -317,7 +362,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                         message = a.getString(R.string.user_dictionary_import_result, p.kind.header, p.accepted(), p.rejected, p.duplicates);
                     }
                 } catch (java.io.IOException | IllegalArgumentException | SecurityException e) {
-                    message = a.getString(R.string.user_dictionary_import_failed);
+                    message = a.getString(e instanceof nie.translator.rtranslator.jane.GitHubFiles.DownloadException ? failedMessage : R.string.user_dictionary_import_failed);
                 }
                 final String shown = message;
                 a.runOnUiThread(new Runnable() {

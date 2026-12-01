@@ -1,0 +1,82 @@
+package nie.translator.rtranslator.jane;
+
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URI;
+import java.net.URL;
+import java.util.Locale;
+
+/**
+ * Downloads a user dictionary / PLaMo adapter from GitHub (a Releases asset or a raw file). Only https on
+ * github.com / raw.githubusercontent.com is accepted, redirects are followed only to GitHub's download hosts,
+ * and the body is capped (the adapter limit), so a wrong address cannot fill the storage. Plain Java (no
+ * Android classes): unit-tested in JaNeLibraryTest.
+ */
+public final class GitHubFiles {
+    private GitHubFiles() {}
+
+    /** The largest file accepted (PLaMo adapters are up to 256 MB). */
+    public static final long MAX_BYTES = 256L << 20;
+    private static final String[] START_HOSTS = {"github.com", "raw.githubusercontent.com"};
+    private static final String[] REDIRECT_HOSTS = {"github.com", "raw.githubusercontent.com", "objects.githubusercontent.com",
+            "release-assets.githubusercontent.com", "codeload.github.com"};
+
+    /** A download failure (as opposed to a file that is not a dictionary). */
+    public static final class DownloadException extends IOException {
+        public DownloadException(String m) { super(m); }
+    }
+
+    public static boolean isAllowed(String url) { return hostIn(url, START_HOSTS); }
+
+    static boolean hostIn(String url, String[] hosts) {
+        try {
+            URI u = new URI(url);
+            if (!"https".equalsIgnoreCase(u.getScheme()) || u.getHost() == null || u.getUserInfo() != null) return false;
+            String h = u.getHost().toLowerCase(Locale.ROOT);
+            for (String x : hosts) if (h.equals(x)) return true;
+            return false;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** Opens the file for reading (following up to 5 redirects within GitHub's hosts), capped at MAX_BYTES. */
+    public static InputStream open(String url) throws IOException {
+        if (!isAllowed(url)) throw new DownloadException("not a GitHub https address");
+        String cur = url;
+        for (int hop = 0; hop < 6; hop++) {
+            HttpURLConnection c = (HttpURLConnection) new URL(cur).openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(30000);
+            c.setRequestProperty("User-Agent", "MagiTranslator");
+            int code = c.getResponseCode();
+            if (code >= 300 && code < 400) {
+                String next = c.getHeaderField("Location");
+                c.disconnect();
+                if (next == null) throw new DownloadException("redirect without location");
+                next = new URL(new URL(cur), next).toString();
+                if (!hostIn(next, REDIRECT_HOSTS)) throw new DownloadException("redirect outside GitHub");
+                cur = next;
+                continue;
+            }
+            if (code != 200) { c.disconnect(); throw new DownloadException("HTTP " + code); }
+            long len = c.getContentLengthLong();
+            if (len > MAX_BYTES) { c.disconnect(); throw new DownloadException("file too large"); }
+            return capped(c.getInputStream(), MAX_BYTES);
+        }
+        throw new DownloadException("too many redirects");
+    }
+
+    /** A stream that fails once more than {@code max} bytes have been read. */
+    static InputStream capped(InputStream in, long max) {
+        return new FilterInputStream(in) {
+            long n;
+            private void count(long k) throws IOException { if (k > 0 && (n += k) > max) throw new DownloadException("file too large"); }
+            @Override public int read() throws IOException { int b = super.read(); if (b >= 0) count(1); return b; }
+            @Override public int read(byte[] b, int off, int len) throws IOException { int r = super.read(b, off, len); count(r); return r; }
+        };
+    }
+}

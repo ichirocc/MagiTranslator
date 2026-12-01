@@ -225,6 +225,12 @@
     <string name="preference_description_user_dictionary_import">自分の jane 辞書（#!jane ja-ne-terms / ne-ja-terms / phrases）、またはそれで学習したPLaMoアダプター（.gguf）。この端末内だけに保存し、送信・バックアップしません。</string>
     <string name="preference_title_user_dictionary_delete">読み込んだ辞書を削除する</string>
     <string name="user_dictionary_import_result">%1$s を読み込みました：%2$d 件（不正な行 %3$d、重複 %4$d を除外）。</string>
+    <string name="preference_title_user_dictionary_import_url">GitHubから辞書を読み込む</string>
+    <string name="preference_description_user_dictionary_import_url">GitHubのアドレス（Releasesのファイル、またはrawファイル、httpsのみ）から jane 辞書またはPLaMoアダプターをダウンロードし、ファイルと同じように読み込みます。この端末内だけに保存します。</string>
+    <string name="user_dictionary_url_hint">https://github.com/owner/repo/releases/download/tag/file.tsv</string>
+    <string name="user_dictionary_url_download">ダウンロード</string>
+    <string name="user_dictionary_url_invalid">github.com または raw.githubusercontent.com の https アドレスを入力してください。</string>
+    <string name="user_dictionary_url_failed">ダウンロードできませんでした（アドレス・通信・ファイルサイズ）。</string>
     <string name="user_dictionary_import_failed">jane 辞書ではないか、読み込めないファイルです。</string>
     <string name="user_dictionary_deleted">読み込んだ辞書を削除しました。</string>
     <string name="preference_title_exit_app">アプリを終了</string>
