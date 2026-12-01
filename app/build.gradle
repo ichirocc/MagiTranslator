@@ -165,7 +165,8 @@ tasks.register('cargoBuildRust', Exec) {
     workingDir crate
     doFirst {
         def host = org.gradle.internal.os.OperatingSystem.current().isMacOsX() ? 'darwin-x86_64' : 'linux-x86_64'
-        def clang = "${android.ndkDirectory}/toolchains/llvm/prebuilt/${host}/bin/aarch64-linux-android36-clang"
+        def ndk = androidComponents.sdkComponents.ndkDirectory.get().asFile   // android.ndkDirectory is gone from AGP 9
+        def clang = "${ndk}/toolchains/llvm/prebuilt/${host}/bin/aarch64-linux-android36-clang"
         environment 'CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER', clang
         environment 'CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS', '-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384'
     }
