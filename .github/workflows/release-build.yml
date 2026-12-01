@@ -105,7 +105,11 @@ jobs:
 
       - name: Rust tests (host)
         working-directory: rtranslator-native
-        run: cargo test --release --lib
+        # unit tests and tests/ (corrupt-file fuzz tests, dictionary database); clippy's deny-level lints
+        run: |
+          cargo test --release
+          rustup component add clippy
+          cargo clippy --release --all-targets
 
       - name: Restore release keystore from secrets (optional)
         shell: bash
