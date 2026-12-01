@@ -23,12 +23,14 @@
 | 4.2 SessionOptions（最適化レベル ALL、intra 6、inter 1、spinning 無効） | 最適化レベルは ORT EXTENDED を Rust で再現（`fuse.rs`）。スレッド数は 4/5/6 を実機で比較。inter-op は 1（直列）。spinning なし（プールは条件変数で待機） | 実機比較待ち |
 | 4.2 EP：XNNPACK / NNAPI | **対象外**。NNAPI は Android 15 から非推奨。TPU は別ルート（下記） | 読み替え |
 | 4.3 INT8 静的量子化・`.ort` 変換 | **保留**：モデルを変えると出力が変わり bit-exact の照合基準を失う。品質評価（chrF・検証器）で判断する別ルート | 判断待ち |
-| 4.3 入出力バッファの事前確保 | 演算ごとの確保が残る。プロファイルで確保が上位に出たら対応 | 未着手 |
+| 4.3 入出力バッファの事前確保 | 演算ごとの確保が残る。Reshape 等の入力を移動して複製を省く案は qemu で速くならず取り消し（2026-12-01） | 見送り |
+| 3.1 読み込みの短縮 | ONNX を mmap で読む（PC：NLLB エンコーダ 0.27→0.12 秒） | 済み（PR #34） |
 | 5.1 INT8 MatMul を i8mm（SMMLA）へ | DynamicQuantizeMatMul / MatMulIntegerToFloat / ConvInteger が SMMLA。SDOT は切替用に残す | 済み（PR #28） |
-| 5.1 FP32 を NEON で | 4x16 vfmaq マイクロカーネル（計算順序は MLAS と同一） | 済み（既存）。8x12 への拡大は次 |
+| 5.1 FP32 を NEON で | 8x12 レジスタタイル＋4x16（計算順序は MLAS と同一）。qemu：Whisper エンコーダ 110.7→99.9 秒。デコーダの q·Kᵀ は転置コピーなしで計算（Whisper デコーダ 1 ステップ約 16% 短縮） | 済み（PR #32、#37） |
 | 5.1 SVE2 | Tensor G5 の SVE 幅は 128bit（NEON と同じ）で得が小さい。対応しない | 判断済み |
 | 5.2 重みの事前パック・K のパディング | 起動時パック、K は 16 の倍数にパディング | 済み |
-| 5.2 M=1 は GEMV 経路 | MatMulNBits（MADLAD / HY-MT）は SDOT の GEMV。DynamicQuantizeMatMul の M=1 は同じタイルカーネル | 次の候補 |
+| 5.2 M=1 は GEMV 経路 | 1 行の整数 GEMM は SDOT、作業量（m·n·k）で常駐プールに分割。qemu：NLLB デコーダ約 0.98→0.72 秒 | 済み（PR #33、#35） |
+| PLaMo（主経路）の並列 | 行列積と注意を常駐プールで実行（同じトークン列、qemu 9.2→6.3 秒） | 済み（PR #38） |
 | 5.2 端数処理 | 端数の行・列はゼロ行で補い、結果を書かない（単体テストで SDOT と一致） | 済み |
 | 6 の 7 自前 NEON / i8mm カーネル | 上記の通り Rust で実装 | 進行中 |
 | TPU（Edge TPU） | Google Tensor SDK はベータで利用申請が必要、出力が変わる。CPU 側の後に「品質で評価する別ルート」として検討 | 判断待ち（利用者） |
