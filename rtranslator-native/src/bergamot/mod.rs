@@ -280,7 +280,6 @@ struct ModelContainer {
 #[derive(Default)]
 pub struct BergamotService {
     cache: Mutex<HashMap<String, Arc<ModelContainer>>>,
-    translation: Mutex<()>,
 }
 
 impl BergamotService {
@@ -318,7 +317,8 @@ impl BergamotService {
             }
             (first, second)
         };
-        let _guard = self.translation.lock().unwrap_or_else(|e| e.into_inner());
+        // no global lock: each request holds its own Arc lease of the models (Sync: read-only weights,
+        // the positions cache has its own lock), so requests on different languages run at the same time
         Ok(match (first, second) {
             (Some(f), Some(s)) => pivot_multiple(&f, &s, inputs),
             (Some(m), None) | (None, Some(m)) => translate_multiple(&m, inputs),
