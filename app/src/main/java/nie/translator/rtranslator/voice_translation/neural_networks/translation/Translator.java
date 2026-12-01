@@ -425,8 +425,8 @@ public class Translator extends NeuralNetworkApi {
                 if (race != null) race.finish();
                 if (currentRace == race) currentRace = null;
             }
-            if (nie.translator.rtranslator.tools.PrivacyLog.isDebuggable()) {
-                long[] st = plamoEngine.lastStats();   //counts and times only, no text
+            {   //counts and times only, no text: logged in release builds too (a 71 s translation on the device could not be explained)
+                long[] st = plamoEngine.lastStats();
                 Log.i("plamo", r.candidates.isEmpty() ? "empty" : r.candidates.get(0).label + " prompt=" + st[0] + " reused=" + st[1] + " generated=" + st[2] + " promptMs=" + st[3] / 1000 + " genMs=" + st[4] / 1000);
             }
             nie.translator.rtranslator.jane.ReviewMarks.record(r.text, r.needsReview());   //UI shows "要確認" for it
