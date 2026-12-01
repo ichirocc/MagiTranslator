@@ -99,7 +99,15 @@ pub fn run(n: usize, threads: usize, f: &(dyn Fn(usize) + Sync)) {
     let busy = if off { None } else { p.busy.try_lock().ok() };
     let Some(_busy) = busy else {
         // another thread is using the pool (e.g. VAD while Whisper runs): scoped threads as before
-        std::thread::scope(|s| { for i in 1..n { s.spawn(move || f(i)); } f(0); });
+        // at most `threads` threads, indices taken from a shared counter (not one thread per task)
+        let workers = threads.min(n).min(64);
+        let next = AtomicUsize::new(0);
+        let drain_local = || loop {
+            let i = next.fetch_add(1, Ordering::Relaxed);
+            if i >= n { break; }
+            f(i);
+        };
+        std::thread::scope(|s| { for _ in 1..workers { s.spawn(drain_local); } drain_local(); });
         return;
     };
     {

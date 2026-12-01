@@ -172,6 +172,28 @@ mod tests {
     }
 
     #[test]
+    fn busy_pool_fallback_keeps_the_thread_limit() {
+        use std::collections::HashSet;
+        use std::sync::{Arc, Mutex, Barrier};
+        // thread A holds the pool with slow tasks; thread B then runs 1000 tasks with a limit of 3
+        let start = Arc::new(Barrier::new(2));
+        let s2 = start.clone();
+        let a = std::thread::spawn(move || {
+            super::super::pool::run(4, 4, &|i| { if i == 0 { s2.wait(); } std::thread::sleep(std::time::Duration::from_millis(300)); });
+        });
+        start.wait();
+        let ids = Mutex::new(HashSet::new());
+        let hits = std::sync::atomic::AtomicUsize::new(0);
+        super::super::pool::run(1000, 3, &|_| {
+            ids.lock().unwrap().insert(std::thread::current().id());
+            hits.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        });
+        a.join().unwrap();
+        assert_eq!(hits.load(std::sync::atomic::Ordering::Relaxed), 1000);
+        assert!(ids.lock().unwrap().len() <= 3, "{} threads for a limit of 3", ids.lock().unwrap().len());
+    }
+
+    #[test]
     fn pool_panic_propagates_and_recovers() {
         let r = std::panic::catch_unwind(|| super::super::pool::run(8, 4, &|i| if i == 5 { panic!("t") }));
         assert!(r.is_err());
