@@ -2,10 +2,9 @@
 
 Pure-Rust replacement of the app's native code (C++ NDK libraries and ONNX Runtime),
 bit-exact with arm64 builds, targeting the Pixel 10 Pro XL (Tensor G5, SVE2 + i8mm).
-**Build switch**: `./gradlew assembleRelease -Pnative=rust` builds the app on this library
-(`librtranslator_native.so` only: no C++ libraries, no `onnxruntime-android`); the default
-(`-Pnative=cpp`) is the C++ build as before. CI builds both (artifacts `MagiTranslator-apk` and
-`MagiTranslator-rust-apk`); the C++ one stays the release until the Rust one is checked on the device.
+**Default build**: the app is built on this library (`librtranslator_native.so` only: no C++ libraries,
+no `onnxruntime-android`), speech recognition (Whisper, Silero VAD) and PLaMo included. `-Pnative=cpp`
+builds the previous C++ / ONNX Runtime app as a fallback (CI artifact `MagiTranslator-cpp-apk`).
 
 | Part | Status |
 |---|---|
