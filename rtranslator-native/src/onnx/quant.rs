@@ -380,6 +380,9 @@ pub fn matmul_nbits(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
     // 4-bit blocks of 16k bytes: SDOT straight on the packed bytes (nibbles unpacked in registers, no column buffer)
     #[cfg(target_arch = "aarch64")]
     let packed_dot = use_sdot && blob % 16 == 0 && m <= 2;   // decoder steps: re-unpacking per row loses from 3 rows up
+    // encoders (2+ rows): SMMLA (i8mm, Tensor G5) computes the block sums of two rows x two columns per instruction
+    #[cfg(target_arch = "aarch64")]
+    let use_mmla = use_sdot && !packed_dot && m >= 2 && bl % 8 == 0 && super::qgemm_neon::i8mm();
     #[cfg(target_arch = "aarch64")]
     let q8: Vec<i8> = if use_sdot { q.iter().map(|&v| v as i8).collect() } else { Vec::new() };
     // Columns split over the worker threads once for all rows: each thread unpacks only its own columns of B
@@ -391,6 +394,12 @@ pub fn matmul_nbits(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
         let mut wc = vec![0i16; k];
         #[cfg(target_arch = "aarch64")]
         let mut wc8 = vec![0i8; if use_sdot { k } else { 0 }];
+        // SMMLA: integer block sums of a column pair for all rows, computed when the pair starts (d_cur: column j,
+        // d_next: column j + 1, used on the next iteration)
+        #[cfg(target_arch = "aarch64")]
+        let (mut d_cur, mut d_next, mut wc8b) = (vec![0i32; if use_mmla { m * nb } else { 0 }], vec![0i32; if use_mmla { m * nb } else { 0 }], vec![0i8; if use_mmla { k } else { 0 }]);
+        #[cfg(target_arch = "aarch64")]
+        let mut have_next = false;
         // per-column constants, computed once for all rows (the same float expressions as before)
         let (mut bt4, mut sb16, mut bz) = (vec![0.0f32; nb], vec![0.0f32; nb], vec![0.0f32; nb]);
         for j in j0..j1 {
@@ -418,6 +427,43 @@ pub fn matmul_nbits(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
             }
             #[cfg(target_arch = "aarch64")]
             if use_sdot && !packed_dot { for (d, &v) in wc8.iter_mut().zip(wc.iter()) { *d = v as i8; } }
+            #[cfg(target_arch = "aarch64")]
+            let pre: bool = if !use_mmla {
+                false
+            } else if have_next {
+                std::mem::swap(&mut d_cur, &mut d_next);
+                have_next = false;
+                true
+            } else if j + 1 < j1 {
+                let col2 = &bdata[(j + 1) * nb * blob..(j + 2) * nb * blob];
+                for (t, &byte) in col2.iter().enumerate() {
+                    wc8b[2 * t] = (byte & 15) as i8 - 8;
+                    wc8b[2 * t + 1] = (byte >> 4) as i8 - 8;
+                }
+                let mut i = 0;
+                while i < m {
+                    for b in 0..nb {
+                        let (lo, hi) = (b * bl, (b + 1) * bl);
+                        if i + 1 < m {
+                            // SAFETY: i8mm checked by qgemm_neon::i8mm(); bl % 8 == 0
+                            let r = unsafe { super::qgemm_neon::dots_2x2(&q8[i * k + lo..i * k + hi], &q8[(i + 1) * k + lo..(i + 1) * k + hi], &wc8[lo..hi], &wc8b[lo..hi]) };
+                            d_cur[i * nb + b] = r[0];
+                            d_next[i * nb + b] = r[1];
+                            d_cur[(i + 1) * nb + b] = r[2];
+                            d_next[(i + 1) * nb + b] = r[3];
+                        } else {
+                            // SAFETY: dotprod (implied by i8mm on the Tensor G5, checked by use_sdot)
+                            d_cur[i * nb + b] = unsafe { super::qgemm_neon::dot_i8(&q8[i * k + lo..i * k + hi], &wc8[lo..hi]) };
+                            d_next[i * nb + b] = unsafe { super::qgemm_neon::dot_i8(&q8[i * k + lo..i * k + hi], &wc8b[lo..hi]) };
+                        }
+                    }
+                    i += 2;
+                }
+                have_next = true;
+                true
+            } else {
+                false
+            };
             for i in 0..m {
                 let q = &q[i * k..(i + 1) * k];
                 let sa = &sa[i * nb..(i + 1) * nb];
@@ -427,7 +473,9 @@ pub fn matmul_nbits(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
                     for b in 0..nb {
                         acc = bt4[b].mul_add(at[b], acc);
                         #[cfg(target_arch = "aarch64")]
-                        let dot = if packed_dot {
+                        let dot = if pre {
+                            d_cur[i * nb + b]
+                        } else if packed_dot {
                             // SAFETY: dotprod checked by qgemm_neon::available(); blob % 16 == 0
                             unsafe { super::qgemm_neon::dot_q4(&q8[i * k + b * bl..i * k + (b + 1) * bl], &col[b * blob..(b + 1) * blob]) }
                         } else if use_sdot {
