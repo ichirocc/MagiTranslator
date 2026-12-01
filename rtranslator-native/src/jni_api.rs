@@ -244,10 +244,13 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     guard(&mut env, |env| {
         let h = unsafe { handle::<SpHandle>(ptr)? };
         let path = mutf8_to_string(&jstring_bytes(env, &vocab_file)?);
-        // The C++ code ignored the returned status; so do we, leaving the
-        // processor unloaded on failure.
-        *h = SentencePieceProcessor::load(&path).ok();
-        Ok(())
+        // The C++ code ignored the returned status, so a missing or corrupt vocabulary left an unloaded processor
+        // whose encode() returned no tokens: an empty input translated "successfully". The failure is thrown
+        // instead (a RuntimeException in Java: the model load fails and is reported as such).
+        match SentencePieceProcessor::load(&path) {
+            Ok(sp) => { *h = Some(sp); Ok(()) }
+            Err(e) => { *h = None; Err(format!("SentencePiece: cannot load {path}: {e}")) }
+        }
     })
 }
 
