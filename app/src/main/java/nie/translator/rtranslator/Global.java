@@ -1234,7 +1234,12 @@ public class Global extends Application implements DefaultLifecycleObserver {
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
-        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND && !isForeground) {
+        //phones with 12 GB or more (Pixel 10 Pro XL: 16 GB) keep the models when the app merely goes to the
+        //background (level 40: the model was released and reloaded after a moment in another app); they release
+        //only at TRIM_MEMORY_COMPLETE or on onLowMemory, when the system is really short of memory
+        int releaseLevel = getTotalRamSize() >= 12000 ? android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE
+                : android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND;
+        if (level >= releaseLevel && !isForeground) {
             releaseIdleModels("trim " + level);
         }
     }

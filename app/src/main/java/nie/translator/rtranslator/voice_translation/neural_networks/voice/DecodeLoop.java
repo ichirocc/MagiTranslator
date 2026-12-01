@@ -15,7 +15,9 @@ public final class DecodeLoop {
      */
     public static int repeatedTail(List<Integer> seq, int from) {
         int len = seq.size() - from;
-        for (int k = 1; k <= 12; k++) {
+        // phrases up to 48 tokens: a device log had a 445-token runaway (5 minutes of decoding, then thermal
+        // throttling) that repeated a sentence longer than the 12 tokens checked before
+        for (int k = 1; k <= 48; k++) {
             int reps = k == 1 ? 6 : k <= 3 ? 4 : 3;
             if (len < k * reps) continue;
             boolean periodic = true;
