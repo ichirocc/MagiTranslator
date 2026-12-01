@@ -21,6 +21,8 @@ public final class Numbers {
     // एक in एक छिन (a moment), एक पटक (once), एक-एक / एक-अर्का (one by one, each other) ... is not a count
     private static final Pattern NE_NUMBER_WORD = Pattern.compile("(?<![\\u0900-\\u0963\\u0966-\\u097F])(उन्नाइस|पन्ध्र|पच्चीस|सत्तरी|बाह्र|तेह्र|सोह्र|चालीस|नब्बे|पाँच|एघार|अठार|पचास|साठी|दुई|तीन|चार|सात|चौध|बीस|तीस|असी|एक्लै|(?<![-‑])एक(?!\\s*(?:छिन|पटक|चोटि|चोटी|गाँस|किसिम|प्रकार|दम|साथ|-|‑))|आठ|नौ|दश|दस)(?=(?:वटा|ओटा|जना)?(?![\\u0900-\\u0963\\u0966-\\u097F]))");   // तीनवटा, दसजना: a counter suffix (large check 2026-11-30)
     private static final Map<String, String> NE_NUMBER_VALUE = new HashMap<>();
+    private static final Pattern NE_REPEATED = Pattern.compile("(?<![\\u0900-\\u0963\\u0966-\\u097F])((उन्नाइस|पन्ध्र|पच्चीस|सत्तरी|बाह्र|तेह्र|सोह्र|चालीस|नब्बे|पाँच|एघार|अठार|पचास|साठी|दुई|तीन|चार|सात|चौध|बीस|तीस|असी|एक्लै|एक|आठ|नौ|दश|दस)(?:वटा|ओटा)?)[\\s\\-‑]+\\1(?![\\u0900-\\u0963\\u0966-\\u097F])");
+    private static final Pattern NE_ORDINAL = Pattern.compile("(?<![\\u0900-\\u0963\\u0966-\\u097F])(दोस्रो|तेस्रो|चौथो)(?![\\u0900-\\u0963\\u0966-\\u097F])");
     static {
         String[] w = {"एक", "एक्लै", "दुई", "तीन", "चार", "पाँच", "सात", "आठ", "नौ", "दश", "दस", "एघार", "बाह्र", "तेह्र", "चौध", "पन्ध्र", "सोह्र", "अठार", "उन्नाइस", "बीस", "पच्चीस", "तीस", "चालीस", "पचास", "साठी", "सत्तरी", "असी", "नब्बे"};
         String[] v = {"1", "1", "2", "3", "4", "5", "7", "8", "9", "10", "10", "11", "12", "13", "14", "15", "16", "18", "19", "20", "25", "30", "40", "50", "60", "70", "80", "90"};
@@ -42,6 +44,12 @@ public final class Numbers {
         StringBuilder ascii = new StringBuilder();
         for (char c : t.toCharArray()) ascii.append(c >= 0x0966 && c <= 0x096F ? (char) ('0' + (c - 0x0966)) : c == '\u2212' ? '-' : c);
         String a = ascii.toString().replaceAll("(?<=\\d),(?=\\d{3})", "");
+        a = NE_REPEATED.matcher(a).replaceAll("$1");   // दुईवटा दुईवटा, एक-एक (= 2個ずつ, 一つずつ): one number
+        Matcher o = NE_ORDINAL.matcher(a);
+        StringBuffer ob = new StringBuffer();
+        while (o.find()) o.appendReplacement(ob, o.group(1).equals("दोस्रो") ? "2" : o.group(1).equals("तेस्रो") ? "3" : "4");
+        o.appendTail(ob);
+        a = ob.toString();   // दोस्रो वर्ष = 2年目, दोस्रो तला = 2階
         Matcher w = NE_NUMBER_WORD.matcher(a);
         StringBuffer wb = new StringBuffer();
         while (w.find()) w.appendReplacement(wb, NE_NUMBER_VALUE.get(w.group(1)));

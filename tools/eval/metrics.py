@@ -115,6 +115,8 @@ _NE_NUMBER_VALUE = {"एक": "1", "एक्लै": "1", "दुई": "2", "�
 # एक in एक छिन (a moment), एक पटक (once), एक-एक / एक-अर्का (one by one, each other) ... is not a count
 _NE_ONE_IDIOM = "(?!\\s*(?:छिन|पटक|चोटि|चोटी|गाँस|किसिम|प्रकार|दम|साथ|-|‑))"
 _NE_NUMBER_WORD = re.compile("(?<![" + _NE_LETTER + "])(" + "|".join("(?<![-‑])" + w + _NE_ONE_IDIOM if w == "एक" else w for w in sorted(_NE_NUMBER_VALUE, key=len, reverse=True)) + ")(?=(?:वटा|ओटा|जना)?(?![" + _NE_LETTER + "]))")   # तीनवटा, दसजना: a counter suffix
+_NE_REPEATED = re.compile("(?<![" + _NE_LETTER + "])((" + "|".join(sorted(_NE_NUMBER_VALUE, key=len, reverse=True)) + ")(?:वटा|ओटा)?)[\\s\\-‑]+\\1(?![" + _NE_LETTER + "])")
+_NE_ORDINAL = re.compile("(?<![" + _NE_LETTER + "])(दोस्रो|तेस्रो|चौथो)(?![" + _NE_LETTER + "])")
 _NE_MULTIPLIED = re.compile("(?<![0-9.])([0-9]+(?:\\.[0-9]+)?)\\s*(सय|हजार|लाख|करोड)(?![" + _NE_LETTER + "])")
 _NE_MULT = {"सय": 100, "हजार": 1000, "लाख": 100000, "करोड": 10000000}
 
@@ -125,6 +127,8 @@ def numbers(s):
     t = unicodedata.normalize("NFKC", s)
     t = "".join(chr(ord("0") + ord(c) - 0x0966) if 0x0966 <= ord(c) <= 0x096F else "-" if c == "\u2212" else c for c in t)
     t = re.sub(r"(?<=[0-9]),(?=[0-9]{3})", "", t)
+    t = _NE_REPEATED.sub(r"\1", t)   # दुईवटा दुईवटा, एक-एक (= 2個ずつ, 一つずつ): one number
+    t = _NE_ORDINAL.sub(lambda m: {"दोस्रो": "2", "तेस्रो": "3", "चौथो": "4"}[m.group(1)], t)   # दोस्रो वर्ष = 2年目
     t = _NE_NUMBER_WORD.sub(lambda m: _NE_NUMBER_VALUE[m.group(1)], t)
     # up to 12 digits are multiplied (a longer digit run is left as written: no overflow, same as Java)
     t = _NE_MULTIPLIED.sub(_multiply, t)
@@ -143,7 +147,7 @@ def _multiply(m):
 _DIGITS = "〇一二三四五六七八九"
 _NUM_COUNTER = re.compile("([〇一二三四五六七八九十百千万億兆]+)(?=時|分|秒|円|人|名|日|月|年|歳|才|個|回|本|枚|階|週間|時間|ヶ月|か月|キロ|メートル)")
 _HALF_HOUR = re.compile(r"([0-9]+)時半")
-_IDIOMS = ("も一日", "一人前", "一人っ子", "一人ひとり", "一日中", "一時的", "一回り", "二人三脚", "一枚岩", "十人十色", "一年中",
+_IDIOMS = ("一時金", "何十", "も一日", "一人前", "一人っ子", "一人ひとり", "一日中", "一時的", "一回り", "二人三脚", "一枚岩", "十人十色", "一年中",
            "三日月", "三日坊主", "万年筆", "万年床", "一時停止", "一時期", "一時帰国", "一時保存", "二日酔い", "百人一首", "五月雨", "五月蝿", "一時中断", "一時外出", "一時退院", "一時預かり")
 _JUPPUN_AFTER = re.compile("分(?:間|後|前|以内|ほど|くらい|ぐらい|程度|おき|ごと)")
 
@@ -212,7 +216,18 @@ def kanji_to_digits(text):
     out = _HALF_HOUR.sub(r"\1時30分", _NUM_COUNTER.sub(repl, text))
     for i, idiom in enumerate(saved):
         out = out.replace("\ue000%d\ue001" % i, idiom)
-    return out.replace("\ue002", "一時")
+    return _same_value(out.replace("\ue002", "一時"))
+
+
+_TEMP_BU = re.compile(r"([0-9]+)度([0-9])分")
+_WARI = re.compile(r"([0-9]+)割(?![引増合りか])")
+
+
+def _same_value(t):
+    """Port of KanjiNumber.sameValue: 38度2分 -> 38.2度, 8割 -> 80%, 半年 -> 6か月."""
+    t = _TEMP_BU.sub(r"\1.\2度", t)
+    t = _WARI.sub(lambda m: str(int(m.group(1)) * 10) + "%", t)
+    return t.replace("半年", "6か月")
 
 
 def numbers_preserved(src, hyp, hyp_lang=None):
