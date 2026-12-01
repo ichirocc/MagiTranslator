@@ -83,15 +83,20 @@ public class CacheContainerNative {
         }
     }
 
-    public void reorder(int[] indexes){
+    public synchronized void reorder(int[] indexes){
+        if (cacheContainerNativePointer == 0) throw new IllegalStateException("cache container closed");
         reorder(cacheContainerNativePointer, indexes);
     }
 
-    public void close(){
-        close(cacheContainerNativePointer);
+    /** Releases the native container; idempotent (a second close, or one after a failed construction, does nothing). */
+    public synchronized void close(){
+        long p = cacheContainerNativePointer;
+        cacheContainerNativePointer = 0;
+        if (p != 0) close(p);
     }
 
-    public OrtSession.Result getCacheResult(OrtEnvironment env){
+    public synchronized OrtSession.Result getCacheResult(OrtEnvironment env){
+        if (cacheContainerNativePointer == 0) return null;
         try {
             String[] names = new String[shape[0]];
             OnnxValue[] values = new OnnxValue[shape[0]];

@@ -101,12 +101,6 @@ fn new_int_array(env: &mut JNIEnv, v: &[i32]) -> Result<jni::sys::jintArray, Str
     Ok(arr.into_raw())
 }
 
-unsafe fn handle<'a, T>(ptr: jlong) -> Result<&'a mut T, String> {
-    if ptr == 0 {
-        return Err("null native handle".into());
-    }
-    Ok(&mut *(ptr as *mut T))
-}
 
 // ---------------------------------------------------------------------------
 // CacheContainerNative (nie.translator.rtranslator.tools.nn)
@@ -127,7 +121,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_tools_nn_CacheContainerNa
             return Err("negative cache dimension".into());
         }
         let c = CacheContainer::new(dim1 as usize, dim2 as usize, dim3 as usize, dim4 as usize, dim5 as usize);
-        Ok(Box::into_raw(Box::new(c)) as jlong)
+        Ok(crate::handles::insert(c))
     })
 }
 
@@ -140,7 +134,9 @@ pub extern "system" fn Java_nie_translator_rtranslator_tools_nn_CacheContainerNa
     data: JByteBuffer,
 ) {
     guard(&mut env, |env| {
-        let c = unsafe { handle::<CacheContainer>(ptr)? };
+        let __h = crate::handles::get::<CacheContainer>(ptr)?;
+        let mut __g = crate::handles::lock(&__h);
+        let c = &mut *__g;
         let addr = env.get_direct_buffer_address(&data).map_err(|e| e.to_string())?;
         let cap = env.get_direct_buffer_capacity(&data).map_err(|e| e.to_string())?;
         if cap != c.buffer_bytes() {
@@ -163,7 +159,9 @@ pub extern "system" fn Java_nie_translator_rtranslator_tools_nn_CacheContainerNa
     indexes: JIntArray,
 ) {
     guard(&mut env, |env| {
-        let c = unsafe { handle::<CacheContainer>(ptr)? };
+        let __h = crate::handles::get::<CacheContainer>(ptr)?;
+        let mut __g = crate::handles::lock(&__h);
+        let c = &mut *__g;
         let idx = read_int_array(env, &indexes)?;
         if !c.all_slots_filled() {
             return Err("cache container has unfilled slots".into());
@@ -181,7 +179,9 @@ pub extern "system" fn Java_nie_translator_rtranslator_tools_nn_CacheContainerNa
     index: jint,
 ) -> jobject {
     guard(&mut env, |env| {
-        let c = unsafe { handle::<CacheContainer>(ptr)? };
+        let __h = crate::handles::get::<CacheContainer>(ptr)?;
+        let mut __g = crate::handles::lock(&__h);
+        let c = &mut *__g;
         if index < 0 || index as usize >= c.num_slots() {
             return Err("cache index out of range".into());
         }
@@ -199,7 +199,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_tools_nn_CacheContainerNa
 ) {
     guard(&mut env, |_| {
         if ptr != 0 {
-            drop(unsafe { Box::from_raw(ptr as *mut CacheContainer) });
+            crate::handles::remove(ptr);
         }
         Ok(())
     })
@@ -218,7 +218,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     mut env: JNIEnv,
     _this: JObject,
 ) -> jlong {
-    guard(&mut env, |_| Ok(Box::into_raw(Box::new(SpHandle::None)) as jlong))
+    guard(&mut env, |_| Ok(crate::handles::insert(SpHandle::None)))
 }
 
 /// MagiTranslator addition: frees the processor (C++: `delete processor`).
@@ -230,7 +230,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     ptr: jlong,
 ) {
     if ptr != 0 {
-        drop(unsafe { Box::from_raw(ptr as *mut SpHandle) });
+        crate::handles::remove(ptr);
     }
 }
 
@@ -242,7 +242,9 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     vocab_file: JString,
 ) {
     guard(&mut env, |env| {
-        let h = unsafe { handle::<SpHandle>(ptr)? };
+        let __h = crate::handles::get::<SpHandle>(ptr)?;
+        let mut __g = crate::handles::lock(&__h);
+        let h = &mut *__g;
         let path = mutf8_to_string(&jstring_bytes(env, &vocab_file)?);
         // The C++ code ignored the returned status, so a missing or corrupt vocabulary left an unloaded processor
         // whose encode() returned no tokens: an empty input translated "successfully". The failure is thrown
@@ -262,7 +264,9 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     text: JString,
 ) -> jni::sys::jintArray {
     guard(&mut env, |env| {
-        let h = unsafe { handle::<SpHandle>(ptr)? };
+        let __h = crate::handles::get::<SpHandle>(ptr)?;
+        let mut __g = crate::handles::lock(&__h);
+        let h = &mut *__g;
         let bytes = jstring_bytes(env, &text)?;
         let ids = h.as_ref().map(|sp| sp.encode(&bytes)).unwrap_or_default();
         new_int_array(env, &ids)
@@ -277,7 +281,9 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     token: JString,
 ) -> jint {
     guard(&mut env, |env| {
-        let h = unsafe { handle::<SpHandle>(ptr)? };
+        let __h = crate::handles::get::<SpHandle>(ptr)?;
+        let mut __g = crate::handles::lock(&__h);
+        let h = &mut *__g;
         let bytes = jstring_bytes(env, &token)?;
         // An unloaded C++ processor returns 0 here.
         Ok(h.as_ref().map(|sp| sp.piece_to_id(&bytes)).unwrap_or(0))
@@ -292,7 +298,9 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     id: jint,
 ) -> jstring {
     guard(&mut env, |env| {
-        let h = unsafe { handle::<SpHandle>(ptr)? };
+        let __h = crate::handles::get::<SpHandle>(ptr)?;
+        let mut __g = crate::handles::lock(&__h);
+        let h = &mut *__g;
         let piece = h.as_ref().map(|sp| sp.id_to_piece(id).to_vec()).unwrap_or_default();
         new_jstring(env, &piece)
     })
@@ -308,7 +316,9 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     ids: JIntArray,
 ) -> jstring {
     guard(&mut env, |env| {
-        let h = unsafe { handle::<SpHandle>(ptr)? };
+        let __h = crate::handles::get::<SpHandle>(ptr)?;
+        let mut __g = crate::handles::lock(&__h);
+        let h = &mut *__g;
         let ids = read_int_array(env, &ids)?;
         let text = h.as_ref().map(|sp| sp.decode(&ids)).unwrap_or_default();
         new_jstring(env, &text)
@@ -327,7 +337,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     mut env: JNIEnv,
     _this: JObject,
 ) -> jlong {
-    guard(&mut env, |_| Ok(Box::into_raw(Box::new(FtHandle::None)) as jlong))
+    guard(&mut env, |_| Ok(crate::handles::insert(FtHandle::None)))
 }
 
 #[no_mangle]
@@ -338,7 +348,9 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     path: JString,
 ) {
     guard(&mut env, |env| {
-        let h = unsafe { handle::<FtHandle>(ptr)? };
+        let __h = crate::handles::get::<FtHandle>(ptr)?;
+        let mut __g = crate::handles::lock(&__h);
+        let h = &mut *__g;
         let path = mutf8_to_string(&jstring_bytes(env, &path)?);
         // The C++ version threw std::invalid_argument (aborting the app);
         // we raise a Java exception with the same message instead.
@@ -356,7 +368,9 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     confidence_threshold: jdouble,
 ) -> jstring {
     guard(&mut env, |env| {
-        let h = unsafe { handle::<FtHandle>(ptr)? };
+        let __h = crate::handles::get::<FtHandle>(ptr)?;
+        let mut __g = crate::handles::lock(&__h);
+        let h = &mut *__g;
         let ft = h.as_ref().ok_or("fastText model is not loaded")?;
         let bytes = jstring_bytes(env, &text)?;
         let preds = ft.predict_line(&bytes, 1, confidence_threshold as f32)?;
@@ -376,7 +390,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
 ) {
     guard(&mut env, |_| {
         if ptr != 0 {
-            drop(unsafe { Box::from_raw(ptr as *mut FtHandle) });
+            crate::handles::remove(ptr);
         }
         Ok(())
     })

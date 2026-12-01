@@ -18,7 +18,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeL
     let Ok(p) = env.get_string(&path) else { return 0 };
     let p: String = p.into();
     match catch_unwind(|| Engine::open(&p, threads.max(1) as usize, slot_ctx.max(1) as usize)) {
-        Ok(Ok(e)) => Box::into_raw(Box::new(e)) as jlong,
+        Ok(Ok(e)) => crate::handles::insert(e),
         _ => 0,
     }
 }
@@ -26,7 +26,9 @@ pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeL
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeComplete<'l>(mut env: JNIEnv<'l>, _: JClass, handle: jlong, slot: jint, prompt: JByteArray<'l>, max_tokens: jint, stops: JObjectArray<'l>, listener: JObject<'l>) -> jbyteArray {
     if handle == 0 || slot < 0 || max_tokens < 0 { return std::ptr::null_mut(); }
-    let e = unsafe { &mut *(handle as *mut Engine) };
+    let Ok(eh) = crate::handles::get::<Engine>(handle) else { return std::ptr::null_mut() };
+    let mut eg = crate::handles::lock(&eh);
+    let e = &mut *eg;
     let Ok(pb) = env.convert_byte_array(&prompt) else { return std::ptr::null_mut() };
     let prompt = String::from_utf8_lossy(&pb).into_owned();
     let mut stop_s: Vec<String> = vec![];
@@ -76,7 +78,9 @@ pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeC
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeSetAdapter(mut env: JNIEnv, _: JClass, handle: jlong, path: JString, scale: jfloat) -> jboolean {
     if handle == 0 { return JNI_FALSE; }
-    let e = unsafe { &mut *(handle as *mut Engine) };
+    let Ok(eh) = crate::handles::get::<Engine>(handle) else { return JNI_FALSE };
+    let mut eg = crate::handles::lock(&eh);
+    let e = &mut *eg;
     let p: Option<String> = if path.is_null() { None } else { match env.get_string(&path) { Ok(s) => Some(s.into()), Err(_) => return JNI_FALSE } };
     let p = p.filter(|s| !s.is_empty());
     match catch_unwind(AssertUnwindSafe(|| e.set_adapter(p.as_deref(), scale))) { Ok(true) => JNI_TRUE, _ => JNI_FALSE }
@@ -84,7 +88,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeS
 
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeLastStats(env: JNIEnv, _: JClass, handle: jlong) -> jlongArray {
-    let v: [i64; 5] = if handle == 0 { [0; 5] } else { unsafe { (*(handle as *mut Engine)).stats } };
+    let v: [i64; 5] = crate::handles::get::<Engine>(handle).map(|h| crate::handles::lock(&h).stats).unwrap_or([0; 5]);
     match env.new_long_array(5) {
         Ok(a) => { let _ = env.set_long_array_region(&a, 0, &v); a.into_raw() }
         Err(_) => std::ptr::null_mut(),
@@ -93,6 +97,6 @@ pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeL
 
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeFree(_: JNIEnv, _: JClass, handle: jlong) {
-    if handle != 0 { drop(unsafe { Box::from_raw(handle as *mut Engine) }); }
+    crate::handles::remove(handle);
 }
 

@@ -101,21 +101,22 @@ pub extern "system" fn Java_ai_onnxruntime_OrtSession_nativeLoad(mut env: JNIEnv
     guard(&mut env, 0, |env| {
         let p: String = env.get_string(&path).map_err(|e| e.to_string())?.into();
         let s = Session::load_with_level(&p, opt_level)?;
-        Ok(Box::into_raw(Box::new(s)) as jlong)
+        Ok(crate::handles::insert_shared(s))
     })
 }
 
 #[no_mangle]
 pub extern "system" fn Java_ai_onnxruntime_OrtSession_nativeClose(_env: JNIEnv, _c: JClass, h: jlong) {
     if h != 0 {
-        drop(unsafe { Box::from_raw(h as *mut Session) });
+        crate::handles::remove(h);
     }
 }
 
 #[no_mangle]
 pub extern "system" fn Java_ai_onnxruntime_OrtSession_nativeNames(mut env: JNIEnv, _c: JClass, h: jlong, outputs: jni::sys::jboolean) -> jobjectArray {
     guard(&mut env, std::ptr::null_mut(), |env| {
-        let s = unsafe { &*(h as *const Session) };
+        let s = crate::handles::get_shared::<Session>(h)?;
+        let s = &*s;
         let v = if outputs != 0 { s.output_names() } else { s.input_names() };
         Ok(string_array(env, v)?.into_raw())
     })
@@ -136,7 +137,8 @@ pub extern "system" fn Java_ai_onnxruntime_OrtSession_nativeRun<'l>(
     run_options: jlong,
 ) -> jobjectArray {
     guard(&mut env, std::ptr::null_mut(), |env| {
-        let s = unsafe { &*(h as *const Session) };
+        let s = crate::handles::get_shared::<Session>(h)?;
+        let s = &*s;
         let n = env.get_array_length(&names).map_err(|e| e.to_string())? as usize;
         let mut ty = vec![0i32; n];
         env.get_int_array_region(&types, 0, &mut ty).map_err(|e| e.to_string())?;
@@ -168,7 +170,8 @@ pub extern "system" fn Java_ai_onnxruntime_OrtSession_nativeRun<'l>(
             };
             inputs.insert(name, t);
         }
-        let flag = if run_options == 0 { None } else { Some(unsafe { &*(run_options as *const std::sync::atomic::AtomicBool) }) };
+        let flag_h = if run_options == 0 { None } else { Some(crate::handles::get_shared::<std::sync::atomic::AtomicBool>(run_options)?) };
+        let flag = flag_h.as_deref();
         let all = crate::onnx::with_terminate_flag(flag, || s.run_all(inputs))?;
         let on = env.get_array_length(&out_names).map_err(|e| e.to_string())? as usize;
         let res = env.new_object_array((3 * on) as jsize, "java/lang/Object", JObject::null()).map_err(|e| e.to_string())?;
@@ -205,17 +208,17 @@ pub extern "system" fn Java_ai_onnxruntime_OrtSession_nativeRun<'l>(
 /// OrtSession.RunOptions: a terminate flag shared with running sessions.
 #[no_mangle]
 pub extern "system" fn Java_ai_onnxruntime_OrtSession_00024RunOptions_nativeNew(_: JNIEnv, _: JClass) -> jlong {
-    Box::into_raw(Box::new(std::sync::atomic::AtomicBool::new(false))) as jlong
+    crate::handles::insert_shared(std::sync::atomic::AtomicBool::new(false))
 }
 
 #[no_mangle]
 pub extern "system" fn Java_ai_onnxruntime_OrtSession_00024RunOptions_nativeSetTerminate(_: JNIEnv, _: JClass, h: jlong, v: jni::sys::jboolean) {
-    if h != 0 { unsafe { (*(h as *const std::sync::atomic::AtomicBool)).store(v != 0, std::sync::atomic::Ordering::Relaxed) } }
+    if let Ok(f) = crate::handles::get_shared::<std::sync::atomic::AtomicBool>(h) { f.store(v != 0, std::sync::atomic::Ordering::Relaxed) }
 }
 
 #[no_mangle]
 pub extern "system" fn Java_ai_onnxruntime_OrtSession_00024RunOptions_nativeFree(_: JNIEnv, _: JClass, h: jlong) {
-    if h != 0 { drop(unsafe { Box::from_raw(h as *mut std::sync::atomic::AtomicBool) }) }
+    crate::handles::remove(h);
 }
 
 /// OrtEnvironment.ThreadingOptions' global intra-op thread count.

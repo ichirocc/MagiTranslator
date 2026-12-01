@@ -83,7 +83,7 @@ public class SentencePieceProcessorJava implements AutoCloseable {
     private native void LoadNative(long processor, String vocab_file);
     private native int[] encodeNative(long processor, String text);
     private native int PieceToIDNative(long processor, String token);
-    public native String IDToPieceNative(long processor, int id);
+    private native String IDToPieceNative(long processor, int id);   //through the synchronized IDToPiece only
     private native String decodeNative(long processor, int[] ids);
     private native void destroyNative(long processor);
 }

@@ -21,3 +21,4 @@ pub mod marian;
 pub mod bergamot;
 pub mod onnx;
 pub mod plamo;
+pub mod handles;
