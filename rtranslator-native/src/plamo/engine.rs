@@ -39,8 +39,8 @@ impl Engine {
         for k in ["tokenizer.ggml.eos_token_id", "tokenizer.ggml.eot_token_id", "tokenizer.ggml.eom_token_id"] {
             if let Some(v) = g.get(k).and_then(|v| v.as_u64()) { if !eog.contains(&(v as i32)) { eog.push(v as i32); } }
         }
-        let n_layer = model.n_layer();
-        Ok(Engine { model, tok, kv: KvCache::new(slot_ctx * SLOTS, n_layer), head: 0, cached: [vec![], vec![]], slot_ctx, n_batch: slot_ctx, nth: threads.max(1), eog, stats: [0; 5] })
+        let kv = model.new_kv(slot_ctx * SLOTS);
+        Ok(Engine { model, tok, kv, head: 0, cached: [vec![], vec![]], slot_ctx, n_batch: slot_ctx, nth: threads.max(1), eog, stats: [0; 5] })
     }
 
     pub fn is_eog(&self, t: i32) -> bool { self.eog.contains(&t) }
