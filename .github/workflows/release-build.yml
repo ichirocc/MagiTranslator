@@ -241,6 +241,16 @@ jobs:
             echo "MAGI_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
           fi
 
+      - name: Fetch pcre2 10.39 with retries (CMake's own single download failed intermittently)
+        shell: bash
+        run: |
+          d=app/src/main/cpp/src/bergamot_translator/libs/bergamot/3rd_party/ssplit-cpp/src/3rd-party
+          mkdir -p "$d"
+          curl -fsSL --retry 6 --retry-all-errors --retry-delay 10 -o /tmp/pcre2.tar.gz \
+            https://github.com/PhilipHazel/pcre2/releases/download/pcre2-10.39/pcre2-10.39.tar.gz
+          tar -xzf /tmp/pcre2.tar.gz -C "$d"
+          test -f "$d/pcre2-10.39/configure"   # FindPCRE2.cmake then skips its download
+
       - name: Build release APK (C++ native, fallback)
         shell: bash
         env:
