@@ -32,6 +32,7 @@
     <string name="conversation">Conversation</string>
     <string name="connection">Connection</string>
     <string name="translate">Translate</string>
+    <string name="stop_translation">Stop</string>
     <string name="fix">fix</string>
     <string name="automatic">Automatic</string>
     <string name="chat">Chat</string>

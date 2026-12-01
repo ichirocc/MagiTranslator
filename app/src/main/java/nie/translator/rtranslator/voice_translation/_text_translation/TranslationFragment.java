@@ -294,12 +294,18 @@ public class TranslationFragment extends Fragment {
             @Override
             public void onClick(View view) {
                 String text = inputText.getText().toString();
+                //while translating the button is a stop button: the running text translation is cancelled
+                if(!translateButton.isActivated() && global.getTranslator().isTranslating()) {
+                    global.getTranslator().cancelTranslations(Global.RTranslatorMode.TEXT_TRANSLATION_MODE);
+                    activateTranslationButton();
+                    return;
+                }
                 //an empty field does nothing (it used to fill in and translate a fixed English test sentence)
                 if(!text.trim().isEmpty()) {
                     CustomLocale firstLanguage = global.getFirstTextLanguage(true);
                     CustomLocale secondLanguage = global.getSecondTextLanguage(true);
                     //we deactivate translate button
-                    deactivateTranslationButton();  //todo: implement stop button instead of deactivation
+                    deactivateTranslationButton();   //it becomes the stop button until the result arrives
                     outputCleared = false;   //this request's results are shown
                     //a new request supersedes any text translation still queued or running (its result is never shown)
                     global.getTranslator().cancelTranslations(Global.RTranslatorMode.TEXT_TRANSLATION_MODE);
@@ -813,6 +819,8 @@ public class TranslationFragment extends Fragment {
     }
 
     private void activateTranslationButton(){
+        translateButton.setText(R.string.translate);
+        translateButton.setContentDescription(getString(R.string.translate));
         if(colorAnimator != null){
             colorAnimator.cancel();
         }
@@ -844,6 +852,8 @@ public class TranslationFragment extends Fragment {
     }
 
     private void deactivateTranslationButton(){
+        translateButton.setText(R.string.stop_translation);
+        translateButton.setContentDescription(getString(R.string.stop_translation));
         if(colorAnimator != null){
             colorAnimator.cancel();
         }

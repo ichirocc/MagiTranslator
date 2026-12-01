@@ -15,6 +15,7 @@
     <string name="conversation">会話</string>
     <string name="connection">接続</string>
     <string name="translate">翻訳</string>
+    <string name="stop_translation">停止</string>
     <string name="fix">修復</string>
     <string name="automatic">自動</string>
     <string name="chat">チャット</string>
