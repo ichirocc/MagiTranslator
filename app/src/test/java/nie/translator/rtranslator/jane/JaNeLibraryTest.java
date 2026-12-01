@@ -416,6 +416,10 @@ public class JaNeLibraryTest {
         yes(!GitHubFiles.isAllowed("http://github.com/o/r/d.tsv"), "http refused");
         yes(!GitHubFiles.isAllowed("https://github.com.evil.example/d.tsv"), "look-alike host refused");
         yes(!GitHubFiles.isAllowed("https://user@github.com/d.tsv"), "user info refused");
+        eq("https://raw.githubusercontent.com/ichirocc/MagiTranslator/main/dictionaries/phrases.tsv",
+                GitHubFiles.rawUrl("https://github.com/ichirocc/MagiTranslator/blob/main/dictionaries/phrases.tsv"), "file page address -> raw file");
+        eq("https://raw.githubusercontent.com/o/r/main/d.tsv", GitHubFiles.rawUrl("https://github.com/o/r/blob/main/d.tsv?plain=1"), "page address with query");
+        eq("https://github.com/o/r/releases/download/v1/d.tsv", GitHubFiles.rawUrl("https://github.com/o/r/releases/download/v1/d.tsv"), "release asset unchanged");
         try {
             yes(GitHubFiles.resolve("https://github.com/o/r/releases/download/v1/d.tsv", "https://objects.githubusercontent.com/x?y=1")
                     .equals("https://objects.githubusercontent.com/x?y=1"), "absolute redirect kept");
