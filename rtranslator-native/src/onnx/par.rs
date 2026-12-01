@@ -7,8 +7,20 @@ static OVERRIDE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize
 /// Sets the worker thread count (the Java ThreadingOptions' global intra-op count); 0 = default.
 pub fn set_threads(n: usize) { OVERRIDE.store(n, std::sync::atomic::Ordering::Relaxed); }
 
-/// Number of worker threads (set_threads, else RTRANSLATOR_THREADS, default: available cores, max 8).
+thread_local! { static INNER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+
+/// Runs `f` with nested kernels kept on the calling thread (inside an outer parallel loop).
+pub fn serial<T>(f: impl FnOnce() -> T) -> T {
+    let prev = INNER.with(|c| c.replace(true));
+    let r = f();
+    INNER.with(|c| c.set(prev));
+    r
+}
+
+/// Number of worker threads (set_threads, else RTRANSLATOR_THREADS, default: available cores, max 8);
+/// 1 inside `serial`.
 pub fn threads() -> usize {
+    if INNER.with(|c| c.get()) { return 1; }
     let o = OVERRIDE.load(std::sync::atomic::Ordering::Relaxed);
     if o > 0 { return o; }
     static T: std::sync::OnceLock<usize> = std::sync::OnceLock::new();

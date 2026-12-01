@@ -130,9 +130,43 @@ fn unary_f32(ins: &[Option<&Tensor>], f: impl Fn(f32) -> f32 + Sync) -> R {
     Ok(vec![Tensor::f32(a.shape.clone(), super::par::map(a.as_f32()?, f))])
 }
 
+/// f32 element-wise binary op, in parallel, without index tables when one side repeats as a suffix
+/// (same shape, scalar, [.., n] against [n], [m, n] against [.., m, n]); None for other broadcasts.
+fn binary_f32_fast(op: &str, a: &Tensor, b: &Tensor, shape: &[usize]) -> Option<Vec<f32>> {
+    let (x, y) = match (&a.data, &b.data) { (Data::F32(x), Data::F32(y)) => (x, y), _ => return None };
+    let n: usize = shape.iter().product();
+    // leading 1s do not change the repetition: [1, 1, n] against [b, t, n] repeats every n
+    let suffix = |t: &Tensor| -> bool {
+        let lead = t.shape.iter().take_while(|&&d| d == 1).count();
+        let ts = &t.shape[lead..];
+        ts.len() <= shape.len() && ts == &shape[shape.len() - ts.len()..]
+    };
+    let (xa, ya) = (x.len(), y.len());
+    if !((xa == n || (suffix(a) && xa > 0)) && (ya == n || (suffix(b) && ya > 0))) { return None; }
+    let f: fn(f32, f32) -> f32 = match op {
+        "Add" => |p, q| p + q,
+        "Sub" => |p, q| p - q,
+        "Mul" => |p, q| p * q,
+        "Div" => |p, q| p / q,
+        _ => return None,
+    };
+    let mut out = vec![0f32; n];
+    super::par::for_rows(&mut out, 4096, |r, row| {
+        let o = r * 4096;
+        for (k, v) in row.iter_mut().enumerate() {
+            let i = o + k;
+            *v = f(x[i % xa], y[i % ya]);
+        }
+    });
+    Some(out)
+}
+
 fn binary_arith(node: &Node, ins: &[Option<&Tensor>]) -> R {
     let (a, b) = (get(ins, 0)?, get(ins, 1)?);
     let shape = broadcast_shape(&a.shape, &b.shape)?;
+    if let Some(v) = binary_f32_fast(node.op_type.as_str(), a, b, &shape) {
+        return Ok(vec![Tensor::f32(shape, v)]);
+    }
     let (ia, ib) = (broadcast_index(&a.shape, &shape), broadcast_index(&b.shape, &shape));
     let op = node.op_type.as_str();
     macro_rules! go {
@@ -776,7 +810,9 @@ fn matmul(ins: &[Option<&Tensor>], ta: bool, tb: bool, alpha: f32, b_const: bool
     }
     // M == 1 with a dynamic B takes MLAS's GEMV path: one fma chain over K.
     let skb = if m == 1 && !b_const { k.max(1) } else { sgemm_stride_k(n, k, b_const) };
-    for (bi, (&pa, &pb)) in ia.iter().zip(&ib).enumerate() {
+    // one batch (attention head ...) per task when there are several: each output keeps its order
+    let run_batch = |bi: usize, o: &mut [f32]| {
+        let (pa, pb) = (ia[bi], ib[bi]);
         let xa = &x[pa * m * k..(pa + 1) * m * k];
         let yb_raw = &y[pb * k * n..(pb + 1) * k * n];
         // B as [k][n] so the column loop is contiguous.
@@ -787,7 +823,6 @@ fn matmul(ins: &[Option<&Tensor>], ta: bool, tb: bool, alpha: f32, b_const: bool
         } else {
             yb_raw
         };
-        let o = &mut out[bi * m * n..(bi + 1) * m * n];
         // MLAS SGEMM order per output: fma chain over k within K-blocks,
         // alpha per block, blocks added to C. Vectorised across columns only.
         super::par::for_column_chunks(o, m, n, |j0, j1, o| {
@@ -813,6 +848,21 @@ fn matmul(ins: &[Option<&Tensor>], ta: bool, tb: bool, alpha: f32, b_const: bool
                 }
             }
         });
+        };
+    let nb = ia.len();
+    let nth = super::par::threads();
+    if nb >= 2 && nth > 1 && m * n * nb > 4096 {
+        let per = (nb + nth - 1) / nth;
+        std::thread::scope(|sc| {
+            for (ci, chunk) in out.chunks_mut(per * m * n).enumerate() {
+                let run_batch = &run_batch;
+                sc.spawn(move || super::par::serial(|| {
+                    for (j, o) in chunk.chunks_mut(m * n).enumerate() { run_batch(ci * per + j, o); }
+                }));
+            }
+        });
+    } else {
+        for (bi, o) in out.chunks_mut(m * n).enumerate() { run_batch(bi, o); }
     }
     let mut shape = batch;
     shape.push(m);
