@@ -881,9 +881,65 @@ unsafe fn sgemm_neon(xa: &[f32], yb: &[f32], m: usize, n: usize, k: usize, ta: b
     let w = j1 - j0;
     let a_at = |i: usize, t: usize| if ta { *xa.get_unchecked(t * m + i) } else { *xa.get_unchecked(i * k + t) };
     let mut i = 0;
+    // full 8-row blocks: A packed as [t][8] once per block, 8x12 register tile (24 accumulators), the same
+    // fma chain per output (vfmaq_laneq is the fused multiply-add of the broadcast lane), then the 4x16 code
+    // below for the columns and rows left over
+    let mut apack: Vec<f32> = Vec::new();
+    if std::env::var_os("RTRANSLATOR_NO_SGEMM8").is_none() {
+        while i + 8 <= m && w >= 12 {
+            apack.clear();
+            apack.extend((0..k).flat_map(|t| (0..8).map(move |r| (t, r))).map(|(t, r)| a_at(i + r, t)));
+            let mut j = j0;
+            while j + 12 <= j1 {
+                let mut k0 = 0;
+                while k0 < k {
+                    let mut acc = [[vdupq_n_f32(0.0); 3]; 8];
+                    for t in k0..(k0 + skb).min(k) {
+                        let bp = yb.as_ptr().add(t * n + j);
+                        let (b0, b1, b2) = (vld1q_f32(bp), vld1q_f32(bp.add(4)), vld1q_f32(bp.add(8)));
+                        let ap = apack.as_ptr().add(t * 8);
+                        let (a0, a1) = (vld1q_f32(ap), vld1q_f32(ap.add(4)));
+                        macro_rules! row { ($r:expr, $a:expr, $l:expr) => {
+                            acc[$r][0] = vfmaq_laneq_f32::<$l>(acc[$r][0], b0, $a);
+                            acc[$r][1] = vfmaq_laneq_f32::<$l>(acc[$r][1], b1, $a);
+                            acc[$r][2] = vfmaq_laneq_f32::<$l>(acc[$r][2], b2, $a);
+                        } }
+                        row!(0, a0, 0); row!(1, a0, 1); row!(2, a0, 2); row!(3, a0, 3);
+                        row!(4, a1, 0); row!(5, a1, 1); row!(6, a1, 2); row!(7, a1, 3);
+                    }
+                    for r in 0..8 {
+                        for v in 0..3 {
+                            let mut blk = acc[r][v];
+                            if alpha != 1.0 { blk = vmulq_n_f32(blk, alpha); }
+                            let cp = o.as_mut_ptr().add((i + r) * w + (j - j0) + 4 * v);
+                            let c = if k0 == 0 { blk } else { vaddq_f32(vld1q_f32(cp), blk) };
+                            vst1q_f32(cp, c);
+                        }
+                    }
+                    k0 += skb;
+                }
+                j += 12;
+            }
+            // columns j..j1 of these 8 rows: the 4x16 code, two 4-row passes
+            for half in 0..2 { sgemm_tail(&a_at, yb, n, k, i + 4 * half, 4, j, j0, j1, w, skb, alpha, o); }
+            i += 8;
+        }
+    }
     while i < m {
         let rows = (m - i).min(4);
-        let mut j = j0;
+        sgemm_tail(&a_at, yb, n, k, i, rows, j0, j0, j1, w, skb, alpha, o);
+        i += 4;
+    }
+}
+
+/// Rows i..i+rows (rows <= 4), columns js..j1 of the SGEMM: 4x16 vector tiles, scalar for < 4 columns.
+#[cfg(target_arch = "aarch64")]
+#[allow(clippy::too_many_arguments)]
+#[inline(always)]
+unsafe fn sgemm_tail(a_at: &impl Fn(usize, usize) -> f32, yb: &[f32], n: usize, k: usize, i: usize, rows: usize, js: usize, j0: usize, j1: usize, w: usize, skb: usize, alpha: f32, o: &mut [f32]) {
+    use std::arch::aarch64::*;
+    {
+        let mut j = js;
         while j < j1 {
             let vecs = ((j1 - j) / 4).min(4);
             if vecs == 0 {
@@ -928,7 +984,6 @@ unsafe fn sgemm_neon(xa: &[f32], yb: &[f32], m: usize, n: usize, k: usize, ta: b
             }
             j += 4 * vecs;
         }
-        i += 4;
     }
 }
 
