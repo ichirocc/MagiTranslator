@@ -181,3 +181,42 @@ mod tests {
         }
     }
 }
+
+/// sum_t q[t] * (w[t] - 8) with w packed two 4-bit values per byte (low nibble first), unpacked in registers
+/// (no buffer): MatMulNBits 4-bit block sums. `packed.len()` must be a multiple of 16 and q.len() = 2 * that.
+/// Integer: the same sum as unpacking first.
+#[target_feature(enable = "dotprod")]
+pub unsafe fn dot_q4(q: &[i8], packed: &[u8]) -> i32 {
+    let (mut acc0, mut acc1) = (vdupq_n_s32(0), vdupq_n_s32(0));
+    let (m, eight) = (vdupq_n_u8(15), vdupq_n_s8(8));
+    let mut c = 0;
+    while c + 16 <= packed.len() {
+        let p = vld1q_u8(packed.as_ptr().add(c));
+        let (lo, hi) = (vandq_u8(p, m), vshrq_n_u8::<4>(p));
+        let w0 = vsubq_s8(vreinterpretq_s8_u8(vzip1q_u8(lo, hi)), eight);   // values 2c .. 2c+15
+        let w1 = vsubq_s8(vreinterpretq_s8_u8(vzip2q_u8(lo, hi)), eight);   // values 2c+16 .. 2c+31
+        acc0 = sdot(acc0, vld1q_s8(q.as_ptr().add(2 * c)), w0);
+        acc1 = sdot(acc1, vld1q_s8(q.as_ptr().add(2 * c + 16)), w1);
+        c += 16;
+    }
+    vaddvq_s32(vaddq_s32(acc0, acc1))
+}
+
+#[cfg(test)]
+mod q4_tests {
+    #[test]
+    fn dot_q4_matches_unpacked() {
+        if !super::available() { return; }
+        let mut seed = 12345u32;
+        let mut r = || { seed = seed.wrapping_mul(1664525).wrapping_add(1013904223); seed >> 8 };
+        for len in [16usize, 32, 64] {
+            let packed: Vec<u8> = (0..len).map(|_| r() as u8).collect();
+            let q: Vec<i8> = (0..2 * len).map(|_| ((r() % 255) as i32 - 127) as i8).collect();
+            let mut want = 0i32;
+            for (t, &b) in packed.iter().enumerate() {
+                want += q[2 * t] as i32 * ((b & 15) as i32 - 8) + q[2 * t + 1] as i32 * ((b >> 4) as i32 - 8);
+            }
+            assert_eq!(unsafe { super::dot_q4(&q, &packed) }, want);
+        }
+    }
+}
