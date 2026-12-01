@@ -23,6 +23,13 @@ ext {
     grpcVersion = '1.11.0'
 }
 
+// Native backend: 'cpp' (default: the C++ NDK libraries + onnxruntime-android, as before) or 'rust'
+// (rtranslator-native: one Rust library for all of them, bit-exact with the arm64 C++/ORT builds; until it is
+// checked on the device it is built as a separate APK: ./gradlew assembleRelease -Pnative=rust)
+def nativeBackend = (project.findProperty('native') ?: 'cpp').toString()
+if (!['cpp', 'rust'].contains(nativeBackend)) throw new GradleException("-Pnative must be cpp or rust, not " + nativeBackend)
+def rustNative = nativeBackend == 'rust'
+
 android {
     namespace = 'nie.translator.rtranslator'
     compileSdk = 36   // android-level setting (it was written inside defaultConfig, where Groovy only reached it by delegation)
@@ -129,12 +136,50 @@ android {
     }
     productFlavors {
     }
-    externalNativeBuild {
-        cmake {
-            path = file('src/main/cpp/src/CMakeLists.txt')
-            version = '4.1.2'
+    if (!rustNative) {
+        externalNativeBuild {
+            cmake {
+                path = file('src/main/cpp/src/CMakeLists.txt')
+                version = '4.1.2'
+            }
         }
     }
+    sourceSets {
+        main {
+            if (rustNative) {
+                java.srcDirs += '../rtranslator-native/java'   // ai.onnxruntime drop-in (the Rust ONNX interpreter)
+                jniLibs.srcDirs += "$buildDir/rustJniLibs"
+            }
+        }
+    }
+}
+
+// librtranslator_native.so for arm64-v8a: cargo with the NDK's clang as linker (no cargo-ndk needed),
+// 16 KB page aligned like the C++ libraries
+tasks.register('cargoBuildRust', Exec) {
+    def crate = file('../rtranslator-native')
+    def outDir = file("$buildDir/rustJniLibs/arm64-v8a")
+    inputs.dir(new File(crate, 'src'))
+    inputs.file(new File(crate, 'Cargo.toml'))
+    outputs.dir(outDir)
+    workingDir crate
+    doFirst {
+        def host = org.gradle.internal.os.OperatingSystem.current().isMacOsX() ? 'darwin-x86_64' : 'linux-x86_64'
+        def clang = "${android.ndkDirectory}/toolchains/llvm/prebuilt/${host}/bin/aarch64-linux-android36-clang"
+        environment 'CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER', clang
+        environment 'CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS', '-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384'
+    }
+    commandLine 'cargo', 'build', '--release', '--target', 'aarch64-linux-android', '--features', 'jni'
+    doLast {
+        outDir.mkdirs()
+        copy {
+            from new File(crate, 'target/aarch64-linux-android/release/librtranslator_native.so')
+            into outDir
+        }
+    }
+}
+if (rustNative) {
+    tasks.named('preBuild') { dependsOn 'cargoBuildRust' }
 }
 
 dependencies {
@@ -166,7 +211,9 @@ dependencies {
     //bluetooth communicator
     //implementation 'com.github.niedev:BluetoothCommunicator:1.0.6'
     //ONNX Runtime
-    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.31.1'  //latest.release
+    if (!rustNative) {
+        implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.31.1'  //latest.release
+    }
     // (no onnxruntime-extensions: Whisper's detokenizer is WhisperDetokenizer.java; its native libraries were not 16 KB aligned)
     //JWS parser
     // explicit: Room 2.1's room-guava used to bring these in transitively (TensorUtils uses Guava primitives,

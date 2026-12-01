@@ -19,7 +19,13 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         if (libraryLoaded) return true;
         if (!CpuFeatures.canRunEngine()) return false;
         try {
-            System.loadLibrary("plamo_engine");
+            // the Rust build (librtranslator_native.so) has the engine too; else the C++ libplamo_engine.so
+            // (same rule as tools.NativeLibs, written out: this package is also compiled alone by the pure-Java tests)
+            try {
+                System.loadLibrary("rtranslator_native");
+            } catch (UnsatisfiedLinkError notRust) {
+                System.loadLibrary("plamo_engine");
+            }
             libraryLoaded = true;
         } catch (UnsatisfiedLinkError e) {
             libraryLoaded = false;

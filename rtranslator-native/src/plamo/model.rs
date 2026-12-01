@@ -4,7 +4,7 @@
 use super::act::swiglu;
 use super::attn::{attend_tiled, one_chunk_partial};
 use super::gguf::Gguf;
-use super::matmul::{matmul, Weights};
+use super::matmul::{matmul_mt, Weights};
 use super::quant::*;
 use super::rope::Rope;
 
@@ -19,7 +19,58 @@ pub const KV_PAD: usize = 256;
 
 struct Layer { attn_norm: Vec<f32>, qkv: (u32, usize), q_norm: Vec<f32>, k_norm: Vec<f32>, wo: (u32, usize), post_attn: Vec<f32>, ffn_norm: Vec<f32>, up: (u32, usize), down: (u32, usize), post_ffn: Vec<f32>, swa: bool }
 
+/// A LoRA adapter: per weight name (A [r][n_in], B [n_out][r] as f16 bits) and the scale
+/// adapter_scale * alpha / r (llama_adapter_lora_weight::get_scale).
+pub struct Lora { w: std::collections::HashMap<String, (Vec<u16>, Vec<u16>, usize, f32)> }
+
+impl Lora {
+    pub fn load(path: &str, adapter_scale: f32) -> Result<Lora, String> {
+        let g = Gguf::load(path)?;
+        if g.get("general.type").and_then(|v| v.as_str()) != Some("adapter") || g.get("adapter.type").and_then(|v| v.as_str()) != Some("lora") {
+            return Err("not a LoRA adapter".into());
+        }
+        if g.get("general.architecture").and_then(|v| v.as_str()) != Some("plamo3") { return Err("adapter for another architecture".into()); }
+        let alpha = g.get("adapter.lora.alpha").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
+        let f16s = |n: &str| -> Result<(Vec<u16>, Vec<u64>), String> {
+            let t = g.tensor(n).ok_or(format!("missing {n}"))?;
+            if t.ggml_type != GGML_F16 { return Err(format!("{n}: only F16 adapters are supported")); }
+            let len: u64 = t.dims.iter().product();
+            let o = g.data_start + t.offset as usize;
+            Ok((g.bytes[o..o + len as usize * 2].chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect(), t.dims.clone()))
+        };
+        let mut w = std::collections::HashMap::new();
+        for t in &g.tensors {
+            if let Some(base) = t.name.strip_suffix(".lora_a") {
+                let (a, da) = f16s(&t.name)?;
+                let (b, db) = f16s(&format!("{base}.lora_b"))?;
+                let r = db[0] as usize;
+                if da[1] as usize != r { return Err(format!("{base}: rank mismatch")); }
+                let rank = r as f32;
+                let scale = if alpha != 0.0 { adapter_scale * alpha / rank } else { adapter_scale };
+                w.insert(base.to_string(), (a, b, r, scale));
+            }
+        }
+        Ok(Lora { w })
+    }
+
+    /// res += scale * B (A x) for each row: two ggml mul_mats with F16 weights (vec_dot_f16_f32, the
+    /// activations staying f32), ggml_scale, ggml_add.
+    fn apply(&self, name: &str, x: &[f32], n_in: usize, res: &mut [f32], n_out: usize) {
+        let Some((a, b, r, scale)) = self.w.get(name) else { return };
+        let rows = x.len() / n_in;
+        for t in 0..rows {
+            let xr = &x[t * n_in..(t + 1) * n_in];
+            let ax: Vec<f32> = (0..*r).map(|i| super::attn::vec_dot_f16_f32(&a[i * n_in..(i + 1) * n_in], xr)).collect();
+            for o in 0..n_out {
+                let v = super::attn::vec_dot_f16_f32(&b[o * r..(o + 1) * r], &ax) * scale;
+                res[t * n_out + o] += v;
+            }
+        }
+    }
+}
+
 pub struct Model {
+    pub lora: Option<Lora>,
     g: Gguf,
     layers: Vec<Layer>,
     out_norm: Vec<f32>,
@@ -92,7 +143,7 @@ impl Model {
         let output = t(&g, "output.weight").or_else(|_| t(&g, "token_embd.weight"))?;
         let embd = t(&g, "token_embd.weight")?;
         let n_vocab = g.tensor("token_embd.weight").unwrap().dims[1] as usize;
-        Ok(Model { g, layers, out_norm, output, embd, n_vocab, eps })
+        Ok(Model { lora: None, g, layers, out_norm, output, embd, n_vocab, eps })
     }
 
     pub fn n_layer(&self) -> usize { self.layers.len() }
@@ -120,8 +171,8 @@ impl Model {
 
     /// One micro-batch (llama_decode's ubatch) of one sequence. The tokens' cells are written into `kv`
     /// before the attention, as llama.cpp stores K/V and then attends. Returns the logits of the last token
-    /// when `logits` is set. `_nth`: the thread count (no effect on the result with kv_rows).
-    pub fn forward(&self, toks: &[Tok], kv: &mut KvCache, _nth: usize, logits: bool) -> Option<Vec<f32>> {
+    /// when `logits` is set. `nth`: worker threads (the result does not depend on it).
+    pub fn forward(&self, toks: &[Tok], kv: &mut KvCache, nth: usize, logits: bool) -> Option<Vec<f32>> {
         let nt = toks.len();
         for t in toks { kv.cells[t.cell] = Some(Cell { seq: t.seq, pos: t.pos }); }
         // embeddings (get_rows dequantises the Q4_K rows)
@@ -135,7 +186,8 @@ impl Model {
         let scale = 1.0f32 / (HD as f32).sqrt();
         for (il, l) in self.layers.iter().enumerate() {
             let h = self.norm_mul(&x, &l.attn_norm, D);
-            let qkv = matmul(&self.w(l.qkv), QKV, D, &h, nt);
+            let mut qkv = matmul_mt(&self.w(l.qkv), QKV, D, &h, nt, nth);
+            if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.attn_qkv.weight"), &h, D, &mut qkv, QKV); }
             let rp = self.rope(il);
             let mut q = vec![0f32; nt * NH * HD];
             let mut kk = vec![0f32; nt * HD];
@@ -173,25 +225,37 @@ impl Model {
                 vc[r * HD..(r + 1) * HD].copy_from_slice(&kv.v[il][c * HD..(c + 1) * HD]);
             }
             let mut att = vec![0f32; nt * NH * HD];
-            for (t, tk) in toks.iter().enumerate() {
-                let visible: Vec<bool> = (0..n_rows).map(|r| rows.get(r).map_or(false, |&c| {
-                    let cc = kv.cells[c].unwrap();
-                    cc.pos <= tk.pos && !(l.swa && tk.pos - cc.pos >= N_SWA)
-                })).collect();
-                for hh in 0..NH {
-                    let qr = &q[(t * NH + hh) * HD..(t * NH + hh + 1) * HD];
-                    let o = if nt >= 64 {
-                        attend_tiled(qr, &kc, &vc, &visible, HD, scale)
-                    } else {
-                        let (mut a, s, _) = one_chunk_partial(qr, &kc, &vc, &visible, 0, n_rows, HD, scale);
+            let visible: Vec<Vec<bool>> = toks.iter().map(|tk| (0..n_rows).map(|r| rows.get(r).map_or(false, |&c| {
+                let cc = kv.cells[c].unwrap();
+                cc.pos <= tk.pos && !(l.swa && tk.pos - cc.pos >= N_SWA)
+            })).collect()).collect();
+            // one task per (token, head) row, spread over nth threads (rows are independent)
+            let per = (nt * NH + nth - 1) / nth.max(1);
+            std::thread::scope(|sc| {
+                for (ci, chunk) in att.chunks_mut(per * HD).enumerate() {
+                    let (q, kc, vc, visible) = (&q, &kc, &vc, &visible);
+                    sc.spawn(move || {
+                        for (j, o_row) in chunk.chunks_mut(HD).enumerate() {
+                            let row = ci * per + j;
+                            let (t, hh) = (row / NH, row % NH);
+                            let visible = &visible[t];
+                            let qr = &q[row * HD..(row + 1) * HD];
+                            let o = if nt >= 64 {
+                                attend_tiled(qr, kc, vc, visible, HD, scale)
+                            } else {
+                                let (mut a, s, _) = one_chunk_partial(qr, kc, vc, visible, 0, n_rows, HD, scale);
                         let inv = if s == 0.0 { 0.0 } else { 1.0 / s };
                         for v in a.iter_mut() { *v *= inv; }
                         a
                     };
-                    att[(t * NH + hh) * HD..(t * NH + hh + 1) * HD].copy_from_slice(&o);
+                            let _ = hh;
+                            o_row.copy_from_slice(&o);
+                        }
+                    });
                 }
-            }
-            let mut ao = matmul(&self.w(l.wo), D, NH * HD, &att, nt);
+            });
+            let mut ao = matmul_mt(&self.w(l.wo), D, NH * HD, &att, nt, nth);
+            if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.attn_output.weight"), &att, NH * HD, &mut ao, D); }
             let mut res = x;
             // the last layer keeps only the output row (get_rows) from here on
             let last = il + 1 == self.layers.len();
@@ -203,9 +267,11 @@ impl Model {
             let a = self.norm_mul(&ao, &l.post_attn, D);
             let r1: Vec<f32> = a.iter().zip(&res).map(|(p, q)| p + q).collect();
             let fnm = self.norm_mul(&r1, &l.ffn_norm, D);
-            let up = matmul(&self.w(l.up), 2 * NFF, D, &fnm, rows);
+            let mut up = matmul_mt(&self.w(l.up), 2 * NFF, D, &fnm, rows, nth);
+            if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.ffn_up.weight"), &fnm, D, &mut up, 2 * NFF); }
             let sw = swiglu(&up, NFF);
-            let dn = matmul(&self.w(l.down), D, NFF, &sw, rows);
+            let mut dn = matmul_mt(&self.w(l.down), D, NFF, &sw, rows, nth);
+            if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.ffn_down.weight"), &sw, NFF, &mut dn, D); }
             let p = self.norm_mul(&dn, &l.post_ffn, D);
             x = p.iter().zip(&r1).map(|(p, q)| p + q).collect();
         }
@@ -213,7 +279,7 @@ impl Model {
         let rows = x.len() / D;
         let xl = &x[(rows - 1) * D..];
         let hn = self.norm_mul(xl, &self.out_norm, D);
-        Some(matmul(&self.w(self.output), self.n_vocab, D, &hn, 1))
+        Some(matmul_mt(&self.w(self.output), self.n_vocab, D, &hn, 1, nth))
     }
 }
 

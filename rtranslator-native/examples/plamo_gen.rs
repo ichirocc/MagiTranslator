@@ -2,7 +2,8 @@
 use rtranslator_native::plamo::model::*;
 fn main() {
     let a: Vec<String> = std::env::args().collect();
-    let m = Model::load(&a[1]).unwrap();
+    let mut m = Model::load(&a[1]).unwrap();
+    if let Ok(lp) = std::env::var("PLAMO_LORA") { m.lora = Some(Lora::load(&lp, 1.0).unwrap()); }
     let ids: Vec<i32> = a[2].split(' ').map(|s| s.parse().unwrap()).collect();
     let ngen: usize = a.get(3).map_or(6, |s| s.parse().unwrap());
     let nth: usize = a.get(4).map_or(4, |s| s.parse().unwrap());

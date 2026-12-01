@@ -133,6 +133,7 @@ pub extern "system" fn Java_ai_onnxruntime_OrtSession_nativeRun<'l>(
     shapes: JObjectArray<'l>,
     datas: JObjectArray<'l>,
     out_names: JObjectArray<'l>,
+    run_options: jlong,
 ) -> jobjectArray {
     guard(&mut env, std::ptr::null_mut(), |env| {
         let s = unsafe { &*(h as *const Session) };
@@ -167,7 +168,8 @@ pub extern "system" fn Java_ai_onnxruntime_OrtSession_nativeRun<'l>(
             };
             inputs.insert(name, t);
         }
-        let all = s.run_all(inputs)?;
+        let flag = if run_options == 0 { None } else { Some(unsafe { &*(run_options as *const std::sync::atomic::AtomicBool) }) };
+        let all = crate::onnx::with_terminate_flag(flag, || s.run_all(inputs))?;
         let on = env.get_array_length(&out_names).map_err(|e| e.to_string())? as usize;
         let res = env.new_object_array((3 * on) as jsize, "java/lang/Object", JObject::null()).map_err(|e| e.to_string())?;
         for i in 0..on {
@@ -198,4 +200,26 @@ pub extern "system" fn Java_ai_onnxruntime_OrtSession_nativeRun<'l>(
         }
         Ok(res.into_raw())
     })
+}
+
+/// OrtSession.RunOptions: a terminate flag shared with running sessions.
+#[no_mangle]
+pub extern "system" fn Java_ai_onnxruntime_OrtSession_00024RunOptions_nativeNew(_: JNIEnv, _: JClass) -> jlong {
+    Box::into_raw(Box::new(std::sync::atomic::AtomicBool::new(false))) as jlong
+}
+
+#[no_mangle]
+pub extern "system" fn Java_ai_onnxruntime_OrtSession_00024RunOptions_nativeSetTerminate(_: JNIEnv, _: JClass, h: jlong, v: jni::sys::jboolean) {
+    if h != 0 { unsafe { (*(h as *const std::sync::atomic::AtomicBool)).store(v != 0, std::sync::atomic::Ordering::Relaxed) } }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_ai_onnxruntime_OrtSession_00024RunOptions_nativeFree(_: JNIEnv, _: JClass, h: jlong) {
+    if h != 0 { drop(unsafe { Box::from_raw(h as *mut std::sync::atomic::AtomicBool) }) }
+}
+
+/// OrtEnvironment.ThreadingOptions' global intra-op thread count.
+#[no_mangle]
+pub extern "system" fn Java_ai_onnxruntime_OrtEnvironment_nativeSetThreads(_: JNIEnv, _: JClass, n: jni::sys::jint) {
+    crate::onnx::par::set_threads(n.max(0) as usize);
 }

@@ -40,7 +40,7 @@ public class BergamotTranslator {
 
     //Used to load BergamotTranslator.cpp with bergamot library on application startup
     static {
-        System.loadLibrary("bergamot_translator_interface");
+        nie.translator.rtranslator.tools.NativeLibs.load("bergamot_translator_interface");
     }
 
     public static void initializeService(){
