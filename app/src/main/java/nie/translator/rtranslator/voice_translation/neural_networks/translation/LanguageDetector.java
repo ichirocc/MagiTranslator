@@ -25,7 +25,10 @@ public class LanguageDetector {
     private static final String MODEL_FILE_NAME = "fasttext.ftz";
     private static final int MIN_WORDS = 7;
 
-    private long nativePtr = 0;
+    private volatile long nativePtr = 0;
+    //predictLanguage (detection thread) and release (close) use the same native handle: close waits for a running
+    //prediction, so the handle is never freed under it
+    private final Object nativeLock = new Object();
     private Context context;
     private LanguageResourcesManager languageResourcesManager;
     private static final Map<String, String> specialWordsLanguages = new HashMap<>();
@@ -103,7 +106,11 @@ public class LanguageDetector {
                     //FastText for every length: it was skipped from 2 words up, so a long utterance (7+ words, where
                     //FastText is most reliable) always came back "und"
                     long time = System.currentTimeMillis();
-                    String langCode = predictLanguage(nativePtr, text, confidenceThreshold);
+                    String langCode;
+                    synchronized (nativeLock) {
+                        if (nativePtr == 0) { listener.onSuccess("und"); return; }   //closed meanwhile
+                        langCode = predictLanguage(nativePtr, text, confidenceThreshold);
+                    }
                     android.util.Log.i("lid_performance", "FastText language identification done in: " + (System.currentTimeMillis() - time) + "ms");
                     //only one of the selected languages counts: a third language would be taken as the other side
                     listener.onSuccess(langCode != null && isSelected(langCode, languages) ? langCode : "und");
@@ -148,9 +155,11 @@ public class LanguageDetector {
     }
 
     public void close() {
-        if (nativePtr != 0) {
-            release(nativePtr);
-            nativePtr = 0;
+        synchronized (nativeLock) {
+            if (nativePtr != 0) {
+                release(nativePtr);
+                nativePtr = 0;
+            }
         }
     }
 

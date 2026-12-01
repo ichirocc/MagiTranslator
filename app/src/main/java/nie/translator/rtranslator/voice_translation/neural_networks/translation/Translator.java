@@ -101,7 +101,8 @@ public class Translator extends NeuralNetworkApi {
     @Nullable
     private GuiMessage lastOutputText;
     private long currentResultID = 0;
-    private ArrayList<TranslateListener> callbacks = new ArrayList<>();
+    //added/removed from any thread while results are delivered on the main thread: copy-on-write iteration
+    private final java.util.concurrent.CopyOnWriteArrayList<TranslateListener> callbacks = new java.util.concurrent.CopyOnWriteArrayList<>();
     private android.os.Handler mainHandler;   // handler that can be used to post to the main thread
     private final Object lock = new Object();
     private final Object langResourcesLock = new Object();
@@ -950,7 +951,12 @@ public class Translator extends NeuralNetworkApi {
                     });
                 } catch (Exception e) {
                     e.printStackTrace();
-                    if(listener != null) mainHandler.post(() -> listener.onFailure(new int[]{0}, 0)); //todo: implementare una vera gestione degli errori
+                    //the cause (load failure, missing/corrupt file, ...) as an error code the caller can act on (was 0)
+                    final int code = TranslationEngineErrorCode.fromThrowable(e).toLegacyCode();
+                    if(listener != null) mainHandler.post(() -> listener.onFailure(new int[]{code}, 0));
+                } catch (OutOfMemoryError e) {
+                    final int code = TranslationEngineErrorCode.OUT_OF_MEMORY.toLegacyCode();
+                    if(listener != null) mainHandler.post(() -> listener.onFailure(new int[]{code}, 0));
                 }
             }
         }).start();
@@ -973,14 +979,14 @@ public class Translator extends NeuralNetworkApi {
     }
 
     private void notifyResult(String textToTranslate, String text, @Nullable String[] synonyms, long resultID, boolean isFinal, TranslateListener.ResultType resultType, CustomLocale inputLanguage, CustomLocale outputLanguage) {
-        for (int i = 0; i < callbacks.size(); i++) {
-            callbacks.get(i).onTranslatedText(textToTranslate, text, synonyms, resultID, isFinal, resultType, inputLanguage, outputLanguage);
+        for (TranslateListener callback : callbacks) {
+            callback.onTranslatedText(textToTranslate, text, synonyms, resultID, isFinal, resultType, inputLanguage, outputLanguage);
         }
     }
 
     private void notifyError(int[] reasons, long value) {
-        for (int i = 0; i < callbacks.size(); i++) {
-            callbacks.get(i).onFailure(reasons, value);
+        for (TranslateListener callback : callbacks) {
+            callback.onFailure(reasons, value);
         }
     }
 
@@ -1256,7 +1262,12 @@ public class Translator extends NeuralNetworkApi {
             }
             }   //end of the path without PLaMo
             android.util.Log.i("performance", "TRANSLATION DONE IN: " + (System.currentTimeMillis() - initTime) + "ms");
-            if (finalResult == null) finalResult = "";   //no engine produced text (Bergamot's native call can return null): an empty result, never null
+            if (finalResult == null || (finalResult.trim().isEmpty() && !textToTranslate.trim().isEmpty())) {
+                //no engine produced text for a non-empty input (Bergamot's native call can return null): a failure the
+                //caller can tell apart, not an empty "success" saved to the history
+                postFailure(ticket, responseListener, TranslationEngineErrorCode.INVALID_MODEL_OUTPUT);
+                return;
+            }
             if (saveResults) {
                 lastOutputText = new GuiMessage(new Message(global, finalResult), inputLanguage, outputLanguage, currentResultID, false, true);
             }
