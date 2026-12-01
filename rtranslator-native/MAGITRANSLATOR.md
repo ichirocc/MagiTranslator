@@ -41,6 +41,21 @@ against (it is not built). Improvements are made here, with the bit-exact checks
 
 See `README.md` (native libraries) and `tools/README-ort.md` (how each ONNX Runtime kernel was matched).
 
+## Desk check (2026-12-01, qemu cortex-a710, 4 threads, same emulator for both)
+
+| Model | ORT 1.31.1 arm64 | Rust | Outputs |
+|---|---|---|---|
+| Whisper encoder | 112.8 s | 116.4 s | identical |
+| Whisper decoder (1 step) | 13.6 s | 2.1 s | identical |
+
+The encoder is at ORT's level (magi.25's 48 s on the device was before the NEON kernels); the decoder step is
+about 5x cheaper. Thread scope start-up (PC): 81 us per parallel operator with 4 threads.
+
+## Decision: Pixel 10 Pro XL only (2026-12-01)
+
+Parallelism is rebuilt for Tensor G5 alone (1x X4, 5x A725, 2x A520; SVE2, i8mm). Other CPUs are no longer
+optimised for; the portable code stays only as the reference for tests.
+
 ## Next steps (in order)
 
 1. magi.27 device log: find the slowest stage (Whisper encoder / decoder token / translation) and work on it
