@@ -208,9 +208,9 @@ jobs:
             2. 初回起動でモデルをダウンロード（Wi-Fi 推奨）
             3. 設定 → Models Manager で Madlad（ネパール語）と HY-MT（ベトナム語）をダウンロード
 
-  # Fallback: the same app on the previous C++ libraries + onnxruntime-android (-Pnative=cpp). The release above
-  # is the Rust build (rtranslator-native); this APK is kept for comparison / rollback, and the Rust host tests
-  # run here.
+  # The same app on the Rust native code (rtranslator-native, -Pnative=rust), a separate APK for comparison. The
+  # release above is the C++ build again: the Rust one was far too slow on the Pixel 10 Pro XL (2026-12-01,
+  # Whisper encoder 48 s). The job keeps its old id (cpp-build) so its history stays in one place.
   cpp-build:
     runs-on: ubuntu-latest
     steps:
@@ -277,7 +277,7 @@ jobs:
           grep -n -E "(error(\[E[0-9]+\])?:|FAILURE:|What went wrong|Execution failed)" build.log | head -120 || true
           tail -120 build.log || true
 
-      - name: Check 16KB ELF alignment (C++ build)
+      - name: Check 16KB ELF alignment (Rust build)
         shell: bash
         run: |
           apk=$(ls app/build/outputs/apk/release/*.apk | head -1)
