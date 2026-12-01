@@ -9,6 +9,7 @@ pub mod par;
 pub mod contrib;
 pub mod fuse;
 pub mod quant;
+pub mod lstm;
 pub mod signal;
 pub mod tensor;
 

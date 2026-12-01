@@ -45,6 +45,10 @@ pub fn run_node(node: &Node, ins: &[Option<&Tensor>], scope: &[&HashMap<String, 
             "Shape" => shape(ins),
             "Reshape" => reshape(node, ins),
             "Unsqueeze" => unsqueeze(ins),
+            "Squeeze" => squeeze(ins),
+            "Identity" => Ok(vec![get(ins, 0)?.clone()]),
+            "Conv" => conv(node, ins),
+            "LSTM" => super::lstm::lstm(node, ins),
             "Transpose" => transpose(node, ins),
             "Concat" => concat(node, ins),
             "Gather" => gather(node, ins),
@@ -286,6 +290,67 @@ fn unsqueeze(ins: &[Option<&Tensor>]) -> R {
         shape.insert(x, 1);
     }
     Ok(vec![with_shape(a, shape)])
+}
+
+fn squeeze(ins: &[Option<&Tensor>]) -> R {
+    let a = get(ins, 0)?;
+    let rank = a.shape.len();
+    let shape: Vec<usize> = match ins.get(1).copied().flatten() {
+        Some(ax) => {
+            let ax: Vec<usize> = ax.to_i64_vec()?.iter().map(|&x| norm_axis(x, rank)).collect::<Result<_, _>>()?;
+            a.shape.iter().enumerate().filter(|(i, _)| !ax.contains(i)).map(|(_, &d)| d).collect()
+        }
+        None => a.shape.iter().copied().filter(|&d| d != 1).collect(),
+    };
+    Ok(vec![with_shape(a, shape)])
+}
+
+/// 1-D Conv as ORT's CPU kernel on MLAS: per group the input is expanded (im2col, zero padding) to
+/// [C/g * k, L_out] and multiplied by the filters [M/g, C/g * k] with MLAS SGEMM (B not prepacked: the
+/// K-block rules of `matmul`, one fma chain when M/g == 1), then the bias is added (MlasActivation).
+fn conv(node: &Node, ins: &[Option<&Tensor>]) -> R {
+    let (x, w) = (get(ins, 0)?, get(ins, 1)?);
+    if x.shape.len() != 3 || w.shape.len() != 3 { return Err("Conv: only 1-D convolutions are supported".into()); }
+    let (nb, c, l) = (x.shape[0], x.shape[1], x.shape[2]);
+    let (m, cg, kk) = (w.shape[0], w.shape[1], w.shape[2]);
+    let g = node.attr_i("group", 1) as usize;
+    let s = node.attr_ints("strides").map_or(1, |v| v[0] as usize);
+    let d = node.attr_ints("dilations").map_or(1, |v| v[0] as usize);
+    let p = node.attr_ints("pads").map_or((0, 0), |v| (v[0] as usize, v[1] as usize));
+    if !matches!(node.attr_s("auto_pad"), None | Some(b"NOTSET")) { return Err("Conv: auto_pad not supported".into()); }
+    if cg * g != c || m % g != 0 { return Err("Conv: channel / group mismatch".into()); }
+    let lo = (l + p.0 + p.1 - d * (kk - 1) - 1) / s + 1;
+    let (xv, wv) = (x.as_f32()?, w.as_f32()?);
+    let bias = match ins.get(2).copied().flatten() { Some(b) => Some(b.as_f32()?.to_vec()), None => None };
+    let mg = m / g;
+    let kdim = cg * kk;
+    let mut out = vec![0f32; nb * m * lo];
+    for n in 0..nb {
+        for gi in 0..g {
+            let mut col = vec![0f32; kdim * lo];
+            for ci in 0..cg {
+                let xr = &xv[(n * c + gi * cg + ci) * l..(n * c + gi * cg + ci + 1) * l];
+                for ki in 0..kk {
+                    let row = &mut col[(ci * kk + ki) * lo..(ci * kk + ki + 1) * lo];
+                    for (j, r) in row.iter_mut().enumerate() {
+                        let pos = (j * s + ki * d) as isize - p.0 as isize;
+                        if pos >= 0 && (pos as usize) < l { *r = xr[pos as usize]; }
+                    }
+                }
+            }
+            let wt = Tensor::f32(vec![mg, kdim], wv[gi * mg * kdim..(gi + 1) * mg * kdim].to_vec());
+            let ct = Tensor::f32(vec![kdim, lo], col);
+            let y = matmul(&[Some(&wt), Some(&ct)], false, false, 1.0, false)?;
+            let yv = y[0].as_f32()?;
+            for mi in 0..mg {
+                let oc = gi * mg + mi;
+                let o = &mut out[(n * m + oc) * lo..(n * m + oc + 1) * lo];
+                o.copy_from_slice(&yv[mi * lo..(mi + 1) * lo]);
+                if let Some(b) = &bias { for v in o.iter_mut() { *v += b[oc]; } }
+            }
+        }
+    }
+    Ok(vec![Tensor::f32(vec![nb, m, lo], out)])
 }
 
 fn transpose(node: &Node, ins: &[Option<&Tensor>]) -> R {
