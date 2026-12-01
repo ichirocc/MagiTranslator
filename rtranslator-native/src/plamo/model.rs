@@ -231,10 +231,9 @@ impl Model {
             })).collect()).collect();
             // one task per (token, head) row, spread over nth threads (rows are independent)
             let per = (nt * NH + nth - 1) / nth.max(1);
-            std::thread::scope(|sc| {
-                for (ci, chunk) in att.chunks_mut(per * HD).enumerate() {
-                    let (q, kc, vc, visible) = (&q, &kc, &vc, &visible);
-                    sc.spawn(move || {
+            {
+                let (q, kc, vc, visible) = (&q, &kc, &vc, &visible);
+                crate::onnx::par::chunks(&mut att, per * HD, nth.max(1), |ci, chunk| {
                         for (j, o_row) in chunk.chunks_mut(HD).enumerate() {
                             let row = ci * per + j;
                             let (t, hh) = (row / NH, row % NH);
@@ -251,9 +250,8 @@ impl Model {
                             let _ = hh;
                             o_row.copy_from_slice(&o);
                         }
-                    });
-                }
-            });
+                });
+            }
             let mut ao = matmul_mt(&self.w(l.wo), D, NH * HD, &att, nt, nth);
             if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.attn_output.weight"), &att, NH * HD, &mut ao, D); }
             let mut res = x;

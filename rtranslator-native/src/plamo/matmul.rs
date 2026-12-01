@@ -168,10 +168,9 @@ pub fn matmul_mt(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize, nth: u
     let mut yt = vec![0f32; n * rows]; // column-major while computing
     let nth = nth.max(1).min(n);
     let per = (n + nth - 1) / nth;
-    std::thread::scope(|s| {
-        for (ci, chunk) in yt.chunks_mut(per * rows).enumerate() {
-            let acts = &acts;
-            s.spawn(move || {
+    let acts = &acts;
+    // resident pool (no thread start per matmul; a token runs hundreds of them), same column ranges
+    crate::onnx::par::chunks(&mut yt, per * rows, nth, |ci, chunk| {
                 let c0 = ci * per;
                 let mut acc = vec![0f32; rows];
                 for cc in 0..chunk.len() / rows {
@@ -185,8 +184,6 @@ pub fn matmul_mt(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize, nth: u
                     }
                     chunk[cc * rows..(cc + 1) * rows].copy_from_slice(&acc);
                 }
-            });
-        }
     });
     let mut y = vec![0f32; rows * n];
     for c in 0..n { for r in 0..rows { y[r * n + c] = yt[c * rows + r]; } }
