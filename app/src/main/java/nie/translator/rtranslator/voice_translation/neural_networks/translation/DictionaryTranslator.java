@@ -36,7 +36,14 @@ public class DictionaryTranslator {
         String normalizedWord = TextTools.normalizeText(word);
         srcLang = convertToMacroLanguage(srcLang);
         tgtLang = convertToMacroLanguage(tgtLang);
-        String[] result = translateWordNative(normalizedWord, srcLang.getISO3Language(), tgtLang.getISO3Language());
+        String[] result;
+        try {
+            result = translateWordNative(normalizedWord, srcLang.getISO3Language(), tgtLang.getISO3Language());
+        } catch (RuntimeException notLoaded) {
+            //the Rust library throws for a dictionary that is not loaded (the C++ one returned nothing): no translation
+            android.util.Log.w("dict", "no dictionary: " + notLoaded.getMessage());
+            result = null;
+        }
         if(result != null) {
             for (int i = 0; i < result.length; i++) {
                 result[i] = TextTools.capitalizeFirstLetter(result[i], tgtLang);
@@ -49,7 +56,14 @@ public class DictionaryTranslator {
     public static boolean containsWord(String word, CustomLocale lang){
         long time = System.currentTimeMillis();
         lang = convertToMacroLanguage(lang);
-        boolean result = containsWordNative(word, lang.getISO3Language());
+        boolean result;
+        try {
+            result = containsWordNative(word, lang.getISO3Language());
+        } catch (RuntimeException notLoaded) {
+            //"Missing loaded dict: nep" (device log, magi.27) made language detection give up for the whole utterance:
+            //a dictionary that is not loaded just does not contain the word
+            result = false;
+        }
         android.util.Log.i("dict_performance", "dictionary search done in: " + (System.currentTimeMillis()-time) + "ms");
         return result;
     }
