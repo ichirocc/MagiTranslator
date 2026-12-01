@@ -20,11 +20,13 @@ use tensor::Tensor;
 
 pub struct Session {
     pub model: Model,
+    /// The model file's name (for the per-run timing log).
+    pub name: String,
 }
 
 impl Session {
     pub fn load(path: &str) -> Result<Session, String> {
-        Ok(Session { model: Model::load(path)? })
+        Ok(Session { model: Model::load(path)?, name: file_name(path) })
     }
 
     /// Loads a model and applies the graph rewrites onnxruntime performs at
@@ -35,7 +37,7 @@ impl Session {
         if level >= 2 {
             fuse::extended(&mut model.graph);
         }
-        Ok(Session { model })
+        Ok(Session { model, name: file_name(path) })
     }
 
     pub fn input_names(&self) -> &[String] {
@@ -55,10 +57,22 @@ impl Session {
         g.outputs.iter().map(|o| env.get(o).or_else(|| g.initializers.get(o)).cloned().ok_or_else(|| format!("output {o} not produced"))).collect()
     }
 
-    /// Runs the graph and returns every intermediate value (for testing).
+    /// Runs the graph and returns every intermediate value. A run longer than 300 ms logs its slowest operator
+    /// types (tag `rt_profile`: model, total, top 6) so a device log shows where the time goes.
     pub fn run_all(&self, inputs: HashMap<String, Tensor>) -> Result<HashMap<String, Tensor>, String> {
         let mut env = inputs;
-        run_graph(&self.model.graph, &mut env, &[])?;
+        let t0 = std::time::Instant::now();
+        let prev = RUN_PROFILE.with(|p| p.replace(Some(HashMap::new())));
+        let r = run_graph(&self.model.graph, &mut env, &[]);
+        let prof = RUN_PROFILE.with(|p| p.replace(prev)).unwrap_or_default();
+        let total = t0.elapsed().as_secs_f64();
+        if total > 0.3 {
+            let mut v: Vec<(String, f64)> = prof.into_iter().collect();
+            v.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
+            let top: Vec<String> = v.iter().take(6).map(|(k, t)| format!("{k} {:.0}ms", t * 1000.0)).collect();
+            crate::log::info("rt_profile", &format!("{} {:.0}ms threads={}: {}", self.name, total * 1000.0, par::threads(), top.join(", ")));
+        }
+        r?;
         Ok(env)
     }
 }
@@ -75,6 +89,13 @@ pub fn profile_report() -> Vec<(String, f64)> {
     let mut v: Vec<(String, f64)> = PROFILE.lock().unwrap().iter().map(|(k, v)| (k.clone(), *v)).collect();
     v.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
     v
+}
+
+fn file_name(path: &str) -> String { std::path::Path::new(path).file_name().map_or_else(|| path.to_string(), |n| n.to_string_lossy().into_owned()) }
+
+thread_local! {
+    /// Per-run seconds by operator type (Session::run_all's timing log).
+    static RUN_PROFILE: std::cell::RefCell<Option<HashMap<String, f64>>> = const { std::cell::RefCell::new(None) };
 }
 
 thread_local! {
@@ -115,7 +136,9 @@ pub fn run_graph(graph: &Graph, env: &mut HashMap<String, Tensor>, outer: &[&Has
         let mut scope: Vec<&HashMap<String, Tensor>> = vec![&*env, &graph.initializers];
         scope.extend_from_slice(outer);
         let t0 = profile_enabled().then(std::time::Instant::now);
+        let tr = std::time::Instant::now();
         let outs = ops::run_node(node, &ins, &scope).map_err(|e| format!("{} ({}): {e}", node.name, node.op_type))?;
+        RUN_PROFILE.with(|p| if let Some(m) = p.borrow_mut().as_mut() { *m.entry(node.op_type.clone()).or_insert(0.0) += tr.elapsed().as_secs_f64(); });
         if let Some(t0) = t0 {
             let mut p = PROFILE.lock().unwrap();
             *p.entry(node.op_type.clone()).or_insert(0.0) += t0.elapsed().as_secs_f64();
