@@ -20,10 +20,34 @@ import java.util.Locale;
  */
 public final class CrashLog {
     private static final String FILE = "last_crash.txt";
+    /** This app's log kept in memory (ring of the newest lines, noisy tags left out), filled by a logcat reader. */
+    private static final LogRing RING = new LogRing(2000);
+    private static volatile boolean ringRunning;
 
     private CrashLog() {}
 
+    /** Follows this app's own logcat into the ring (a daemon thread; no permission is needed for its own lines). */
+    private static void startRing() {
+        Thread t = new Thread(() -> {
+            try {
+                Process p = new ProcessBuilder("logcat", "-v", "threadtime", "--pid=" + android.os.Process.myPid())
+                        .redirectErrorStream(true).start();
+                ringRunning = true;
+                try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
+                    for (String line; (line = r.readLine()) != null; ) RING.add(line);
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                ringRunning = false;
+            }
+        }, "log-ring");
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.start();
+    }
+
     public static void install(Context context) {
+        startRing();
         final File f = new File(context.getFilesDir(), FILE);
         final String version = version(context);
         final Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
@@ -34,6 +58,9 @@ public final class CrashLog {
                 String head = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date())
                         + "  version " + version + "  thread " + thread.getName() + "\n";
                 out.write((head + sw).getBytes(StandardCharsets.UTF_8));
+                // what led to the crash: the ring's last lines (before the process ends)
+                String ring = RING.dump();
+                if (!ring.isEmpty()) out.write(("\n--- log before the crash ---\n" + tail(ring, 300)).getBytes(StandardCharsets.UTF_8));
             } catch (Throwable ignored) {
                 // never fail inside the crash handler
             }
@@ -58,6 +85,11 @@ public final class CrashLog {
             sb.append("(記録なし)\n");
         }
         sb.append("\n=== 最近のログ ===\n");
+        if (RING.size() > 0) {
+            sb.append(RING.dump());
+            if (!ringRunning) sb.append("(log reader stopped)\n");
+            return sb.toString();
+        }
         try {
             Process p = new ProcessBuilder("logcat", "-d", "-t", "400", "--pid=" + android.os.Process.myPid())
                     .redirectErrorStream(true).start();
@@ -67,6 +99,14 @@ public final class CrashLog {
         } catch (Exception e) {
             sb.append("(ログを読めませんでした: ").append(e).append(")\n");
         }
+        return sb.toString();
+    }
+
+    /** The last {@code n} lines of {@code text}. */
+    static String tail(String text, int n) {
+        String[] l = text.split("\n");
+        StringBuilder sb = new StringBuilder();
+        for (int i = Math.max(0, l.length - n); i < l.length; i++) sb.append(l[i]).append('\n');
         return sb.toString();
     }
 
