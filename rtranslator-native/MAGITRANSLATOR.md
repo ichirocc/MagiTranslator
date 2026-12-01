@@ -1,5 +1,9 @@
 # rtranslator-native in MagiTranslator — status
 
+**Rust only (user decision 2026-12-01)**: the app's native code is this library alone; the C++ / onnxruntime-android
+build is discontinued (`app/src/main/cpp` is kept as the reference the port is checked against, not built), and
+improvements made on the C++ side are ported here with the same bit-exact checks.
+
 Pure-Rust replacement of the app's native code (C++ NDK libraries and ONNX Runtime),
 bit-exact with arm64 builds, targeting the Pixel 10 Pro XL (Tensor G5, SVE2 + i8mm).
 **Default since 2026-12-01**: `./gradlew assembleRelease` builds the app on this library

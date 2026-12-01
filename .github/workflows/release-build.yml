@@ -32,7 +32,7 @@ jobs:
       - name: Install SDK / NDK / CMake
         run: |
           yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;30.0.16248370" "cmake;4.1.2"
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;30.0.16248370"
 
       - name: Rust toolchain (Android arm64 target)
         run: |
@@ -86,6 +86,8 @@ jobs:
           java -cp /tmp/jtort nie.translator.rtranslator.voice_translation.neural_networks.OrtThreadPolicyTest   # shared ONNX Runtime CPU pool size
           java -cp /tmp/jt nie.translator.rtranslator.tools.nn.UtilsTest   # beam search top-k == the old repeated scans
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.plamo.PlamoTest   # PLaMo prompts, glossary, history, license gate
+          mkdir -p /tmp/jtlog && javac -d /tmp/jtlog app/src/main/java/nie/translator/rtranslator/tools/LogRing.java app/src/test/java/nie/translator/rtranslator/tools/LogRingTest.java
+          java -cp /tmp/jtlog nie.translator.rtranslator.tools.LogRingTest   # in-app log ring buffer
           java -cp /tmp/jt nie.translator.rtranslator.downloader.ZipSafetyTest
           java -cp /tmp/jt nie.translator.rtranslator.downloader.ModelSourcesTest   # pinned model hashes, no upstream URL
           java -cp /tmp/jt nie.translator.rtranslator.downloader.ModelStoreTest     # atomic install, rollback, manifest signature
@@ -152,7 +154,9 @@ jobs:
           [ "$bad" = 0 ] || { echo "::error::native libraries not aligned for 16 KB pages"; exit 1; }
           echo "16KB check: all aligned"
           # every JNI method the app declares is exported by the Rust library
-          [ -f /tmp/apk/lib/arm64-v8a/librtranslator_native.so ] || exit 0   # the C++ release: no Rust library to inspect
+          # Rust only (C++ discontinued 2026-12-01): one native library, no ONNX Runtime
+          test -f /tmp/apk/lib/arm64-v8a/librtranslator_native.so || { echo "::error::librtranslator_native.so missing"; exit 1; }
+          if ls /tmp/apk/lib/*/libonnxruntime*.so >/dev/null 2>&1; then echo "::error::ONNX Runtime packaged"; exit 1; fi
           nm=$(ls "$ANDROID_HOME"/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm | head -1)
           "$nm" -D --defined-only /tmp/apk/lib/arm64-v8a/librtranslator_native.so | awk '{print $3}' | grep '^Java_' | sort -u > /tmp/rust_syms.txt
           echo "$(wc -l < /tmp/rust_syms.txt) JNI functions exported"
@@ -208,100 +212,3 @@ jobs:
             2. 初回起動でモデルをダウンロード（Wi-Fi 推奨）
             3. 設定 → Models Manager で Madlad（ネパール語）と HY-MT（ベトナム語）をダウンロード
 
-  # The same app on the Rust native code (rtranslator-native, -Pnative=rust), a separate APK for comparison. The
-  # release above is the C++ build again: the Rust one was far too slow on the Pixel 10 Pro XL (2026-12-01,
-  # Whisper encoder 48 s). The job keeps its old id (cpp-build) so its history stays in one place.
-  cpp-build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Set up Java
-        uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "21"
-          cache: gradle
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
-        with:
-          packages: 'platform-tools'
-
-      - name: Install SDK / NDK
-        run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;30.0.16248370" "cmake;4.1.2"
-
-      - name: Rust toolchain (Android arm64 target)
-        run: |
-          rustup update stable --no-self-update
-          rustup default stable
-          rustup target add aarch64-linux-android
-
-      - name: Restore release keystore from secrets (optional)
-        shell: bash
-        env:
-          KEYSTORE_B64: ${{ secrets.MAGI_KEYSTORE_BASE64 }}
-        run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
-            echo "MAGI_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
-          fi
-
-      - name: Fetch pcre2 10.39 with retries (CMake's own single download failed intermittently)
-        shell: bash
-        run: |
-          d=app/src/main/cpp/src/bergamot_translator/libs/bergamot/3rd_party/ssplit-cpp/src/3rd-party
-          mkdir -p "$d"
-          curl -fsSL --retry 6 --retry-all-errors --retry-delay 10 -o /tmp/pcre2.tar.gz \
-            https://github.com/PhilipHazel/pcre2/releases/download/pcre2-10.39/pcre2-10.39.tar.gz
-          tar -xzf /tmp/pcre2.tar.gz -C "$d"
-          test -f "$d/pcre2-10.39/configure"   # FindPCRE2.cmake then skips its download
-
-      - name: Build release APK (C++ native, fallback)
-        shell: bash
-        env:
-          MAGI_KEYSTORE_PASSWORD: ${{ secrets.MAGI_KEYSTORE_PASSWORD }}
-          MAGI_KEY_ALIAS: ${{ secrets.MAGI_KEY_ALIAS }}
-          MAGI_KEY_PASSWORD: ${{ secrets.MAGI_KEY_PASSWORD }}
-        run: |
-          chmod +x gradlew
-          set -o pipefail
-          ./gradlew assembleRelease -Pnative=rust --stacktrace 2>&1 | tee build.log
-
-      - name: Error summary
-        if: failure()
-        run: |
-          grep -n -E "(error(\[E[0-9]+\])?:|FAILURE:|What went wrong|Execution failed)" build.log | head -120 || true
-          tail -120 build.log || true
-
-      - name: Check 16KB ELF alignment (Rust build)
-        shell: bash
-        run: |
-          apk=$(ls app/build/outputs/apk/release/*.apk | head -1)
-          rm -rf /tmp/apk && mkdir -p /tmp/apk && unzip -q -o "$apk" 'lib/*' -d /tmp/apk || true
-          readelf=$(ls "$ANDROID_HOME"/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf | head -1)
-          bad=0
-          for so in $(find /tmp/apk/lib -name '*.so'); do
-            align=$("$readelf" -lW "$so" | awk '/LOAD/{print $NF}' | sort -u | head -1)
-            if [ $(( align )) -lt $(( 0x4000 )) ]; then echo "::error::$(basename $so) LOAD align $align"; bad=1; else echo "ok $(basename $so) $align"; fi
-          done
-          [ "$bad" = 0 ] || exit 1
-
-      - name: Rename APK
-        shell: bash
-        run: |
-          ver=$(grep -oP "versionName = '\K[^']+" app/build.gradle)
-          mkdir -p dist
-          cp app/build/outputs/apk/release/*.apk "dist/MagiTranslator-${ver}-rust.apk"
-          ls -la dist
-
-      - name: Upload APK (C++ fallback)
-        uses: actions/upload-artifact@v7
-        with:
-          name: MagiTranslator-rust-apk
-          path: dist/*.apk
-          retention-days: 1
-          if-no-files-found: error

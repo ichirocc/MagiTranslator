@@ -23,12 +23,10 @@ ext {
     grpcVersion = '1.11.0'
 }
 
-// Native backend: 'rust' (default: rtranslator-native, one Rust library for all the native code, bit-exact with
-// the arm64 C++ / ONNX Runtime builds) or 'cpp' (the C++ NDK libraries + onnxruntime-android, kept as a
-// fallback: ./gradlew assembleRelease -Pnative=cpp)
-def nativeBackend = (project.findProperty('native') ?: 'cpp').toString()   // back to cpp: the Rust build was far too slow on the Pixel 10 Pro XL (2026-12-01: Whisper encoder 48 s, app stuck at the splash screen)
-if (!['cpp', 'rust'].contains(nativeBackend)) throw new GradleException("-Pnative must be cpp or rust, not " + nativeBackend)
-def rustNative = nativeBackend == 'rust'
+// Native code: rtranslator-native (Rust) only. The C++ NDK libraries + onnxruntime-android build was
+// discontinued on 2026-12-01 (user decision); app/src/main/cpp stays as the reference the Rust port is
+// checked against (bit-exact), but it is not built any more.
+def rustNative = true
 
 android {
     namespace = 'nie.translator.rtranslator'
@@ -37,43 +35,9 @@ android {
     defaultConfig {
         applicationId = "com.magi.translator"
         targetSdk = 36
-        versionName = '3.0.0-magi.26'
-        versionCode = 53
+        versionName = '3.0.0-magi.27'
+        versionCode = 54
         minSdk = 36   //MagiTranslator: Android 16+ only
-        externalNativeBuild {
-            cmake {
-                arguments '-DSPM_ENABLE_SHARED=OFF',
-                        '-DCMAKE_POLICY_VERSION_MINIMUM=3.5',   //CMake 4 dropped compatibility with cmake_minimum_required < 3.5 (vendored libs)
-                        '-DCMAKE_WARN_DEPRECATED=OFF',   //only hides "compatibility with CMake < 3.10" of vendored projects; their policies stay as they are
-                        '-DCMAKE_POLICY_DEFAULT_CMP0135=NEW',   //ExternalProject (ssplit's pcre2): extracted files get the extraction time, so rebuilds are detected
-                        //sentencepiece flags
-                        '-DSPM_BUILD_TEST=OFF',
-                        '-DSPM_ENABLE_TCMALLOC=OFF',
-                        //bergamot flags
-                        '-DANDROID_ABI=arm64-v8a',
-                        '-DANDROID_PLATFORM=android-28',
-                        '-DANDROID_STL=c++_shared',
-                        '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON',   //16KB page devices (Android 15+)
-                        "-DANDROID_PIE=ON",
-                        "-DANDROID_CPP_FEATURES=exceptions",
-                        '-DCMAKE_BUILD_TYPE=Release',
-                        '-DBUILD_SHARED_LIBS=OFF',
-                        '-DUSE_STATIC_LIBS=ON',
-                        '-DCOMPILE_CUDA=OFF',
-                        '-DUSE_WASM_COMPATIBLE_SOURCE=OFF',
-                        '-DTHREADS_PREFER_PTHREAD_FLAG=ON',
-                        '-DUSE_TCMALLOC=OFF',
-                        '-DSSPLIT_USE_INTERNAL_PCRE2:BOOL=ON',
-                        '-DUSE_PATHIECPP=ON',
-                        '-DBUILD_ARCH=armv8-a',
-                        '-GNinja',
-                        //'-DCMAKE_C_FLAGS="-O3 -fPIC -march=armv8-a -mtune=generic -ffast-math -funroll-loops -fdata-sections -ffunction-sections"',
-                        //'-DCMAKE_CXX_FLAGS="-O3 -fPIC -march=armv8-a -mtune=generic -ffast-math -funroll-loops -fdata-sections -ffunction-sections"',
-                        '-DCMAKE_CXX_FLAGS="-Wno-enum-constexpr-conversion"'
-                cppFlags '-std=c++17'
-                abiFilters 'arm64-v8a'
-            }
-        }
     }
 
     buildFeatures {
@@ -135,14 +99,6 @@ android {
         resolutionStrategy.force "com.android.support:support-annotations:$supportLibraryVersion"
     }
     productFlavors {
-    }
-    if (!rustNative) {
-        externalNativeBuild {
-            cmake {
-                path = file('src/main/cpp/src/CMakeLists.txt')
-                version = '4.1.2'
-            }
-        }
     }
     sourceSets {
         main {
@@ -216,9 +172,6 @@ dependencies {
     //bluetooth communicator
     //implementation 'com.github.niedev:BluetoothCommunicator:1.0.6'
     //ONNX Runtime
-    if (!rustNative) {
-        implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.31.1'  //latest.release
-    }
     // (no onnxruntime-extensions: Whisper's detokenizer is WhisperDetokenizer.java; its native libraries were not 16 KB aligned)
     //JWS parser
     // explicit: Room 2.1's room-guava used to bring these in transitively (TensorUtils uses Guava primitives,

@@ -826,6 +826,12 @@ fn matmul(ins: &[Option<&Tensor>], ta: bool, tb: bool, alpha: f32, b_const: bool
         // MLAS SGEMM order per output: fma chain over k within K-blocks,
         // alpha per block, blocks added to C. Vectorised across columns only.
         super::par::for_column_chunks(o, m, n, |j0, j1, o| {
+            #[cfg(target_arch = "aarch64")]
+            {
+                unsafe { sgemm_neon(xa, yb, m, n, k, ta, j0, j1, skb, alpha, o) };
+                return;
+            }
+            #[allow(unreachable_code)]
             let w = j1 - j0;
             let mut acc = vec![0.0f32; w];
             for i in 0..m {
@@ -868,6 +874,67 @@ fn matmul(ins: &[Option<&Tensor>], ta: bool, tb: bool, alpha: f32, b_const: bool
     shape.push(m);
     shape.push(n);
     Ok(vec![Tensor::f32(shape, out)])
+}
+
+/// The SGEMM above as a NEON register-blocked kernel (4 rows x 16 columns of accumulators): per output the
+/// same fma chain over each K-block (vfmaq_f32 is the fused multiply-add of `mul_add`), alpha per block,
+/// blocks added to C, so the results are identical to the portable loop.
+#[cfg(target_arch = "aarch64")]
+#[allow(clippy::too_many_arguments)]
+unsafe fn sgemm_neon(xa: &[f32], yb: &[f32], m: usize, n: usize, k: usize, ta: bool, j0: usize, j1: usize, skb: usize, alpha: f32, o: &mut [f32]) {
+    use std::arch::aarch64::*;
+    let w = j1 - j0;
+    let a_at = |i: usize, t: usize| if ta { *xa.get_unchecked(t * m + i) } else { *xa.get_unchecked(i * k + t) };
+    let mut i = 0;
+    while i < m {
+        let rows = (m - i).min(4);
+        let mut j = j0;
+        while j < j1 {
+            let vecs = ((j1 - j) / 4).min(4);
+            if vecs == 0 {
+                // fewer than 4 columns left: scalar, same order
+                for r in 0..rows {
+                    for jj in j..j1 {
+                        let mut k0 = 0;
+                        while k0 < k {
+                            let mut blk = 0f32;
+                            for t in k0..(k0 + skb).min(k) { blk = a_at(i + r, t).mul_add(*yb.get_unchecked(t * n + jj), blk); }
+                            let blk = if alpha == 1.0 { blk } else { blk * alpha };
+                            let c = o.get_unchecked_mut((i + r) * w + jj - j0);
+                            *c = if k0 == 0 { blk } else { *c + blk };
+                            k0 += skb;
+                        }
+                    }
+                }
+                break;
+            }
+            let mut k0 = 0;
+            while k0 < k {
+                let mut acc = [[vdupq_n_f32(0.0); 4]; 4];
+                for t in k0..(k0 + skb).min(k) {
+                    let bp = yb.as_ptr().add(t * n + j);
+                    let mut bv = [vdupq_n_f32(0.0); 4];
+                    for v in 0..vecs { bv[v] = vld1q_f32(bp.add(4 * v)); }
+                    for r in 0..rows {
+                        let av = vdupq_n_f32(a_at(i + r, t));
+                        for v in 0..vecs { acc[r][v] = vfmaq_f32(acc[r][v], bv[v], av); }
+                    }
+                }
+                for r in 0..rows {
+                    for v in 0..vecs {
+                        let mut blk = acc[r][v];
+                        if alpha != 1.0 { blk = vmulq_n_f32(blk, alpha); }
+                        let cp = o.as_mut_ptr().add((i + r) * w + (j - j0) + 4 * v);
+                        let c = if k0 == 0 { blk } else { vaddq_f32(vld1q_f32(cp), blk) };
+                        vst1q_f32(cp, c);
+                    }
+                }
+                k0 += skb;
+            }
+            j += 4 * vecs;
+        }
+        i += 4;
+    }
 }
 
 fn if_(node: &Node, ins: &[Option<&Tensor>], scope: &[&HashMap<String, Tensor>]) -> R {
