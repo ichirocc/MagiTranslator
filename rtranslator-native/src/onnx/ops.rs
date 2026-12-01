@@ -859,14 +859,9 @@ fn matmul(ins: &[Option<&Tensor>], ta: bool, tb: bool, alpha: f32, b_const: bool
     let nth = super::par::threads();
     if nb >= 2 && nth > 1 && m * n * nb > 4096 {
         let per = (nb + nth - 1) / nth;
-        std::thread::scope(|sc| {
-            for (ci, chunk) in out.chunks_mut(per * m * n).enumerate() {
-                let run_batch = &run_batch;
-                sc.spawn(move || super::par::serial(|| {
-                    for (j, o) in chunk.chunks_mut(m * n).enumerate() { run_batch(ci * per + j, o); }
-                }));
-            }
-        });
+        super::par::chunks(&mut out, per * m * n, nth, |ci, chunk| super::par::serial(|| {
+            for (j, o) in chunk.chunks_mut(m * n).enumerate() { run_batch(ci * per + j, o); }
+        }));
     } else {
         for (bi, o) in out.chunks_mut(m * n).enumerate() { run_batch(bi, o); }
     }
