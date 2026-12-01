@@ -56,7 +56,7 @@ pub struct Gguf {
     pub kv: HashMap<String, Value>,
     pub tensors: Vec<TensorInfo>,
     /// the whole file; tensor data starts at `data_start`
-    pub bytes: Vec<u8>,
+    pub bytes: Bytes,
     pub data_start: usize,
 }
 
@@ -116,13 +116,66 @@ impl<'a> Cur<'a> {
     }
 }
 
+/// The file's bytes: memory-mapped read-only (as llama.cpp's LLAMA_LOAD_MODE_MMAP: the weights stay in the
+/// page cache instead of a 0.6-1.8 GB heap copy), or owned when mapping is not available.
+pub enum Bytes {
+    Owned(Vec<u8>),
+    #[cfg(unix)]
+    Mapped(*const u8, usize),
+}
+
+unsafe impl Send for Bytes {}
+unsafe impl Sync for Bytes {}
+
+#[cfg(unix)]
+extern "C" {
+    fn mmap(addr: *mut std::ffi::c_void, len: usize, prot: i32, flags: i32, fd: i32, off: i64) -> *mut std::ffi::c_void;
+    fn munmap(addr: *mut std::ffi::c_void, len: usize) -> i32;
+}
+
+impl std::ops::Deref for Bytes {
+    type Target = [u8];
+    fn deref(&self) -> &[u8] {
+        match self {
+            Bytes::Owned(v) => v,
+            #[cfg(unix)]
+            Bytes::Mapped(p, n) => unsafe { std::slice::from_raw_parts(*p, *n) },
+        }
+    }
+}
+
+impl Drop for Bytes {
+    fn drop(&mut self) {
+        #[cfg(unix)]
+        if let Bytes::Mapped(p, n) = *self { unsafe { munmap(p as *mut _, n); } }
+    }
+}
+
+impl Bytes {
+    pub fn map(path: &str) -> Result<Bytes, String> {
+        #[cfg(unix)]
+        {
+            use std::os::fd::AsRawFd;
+            let f = std::fs::File::open(path).map_err(|e| format!("{path}: {e}"))?;
+            let n = f.metadata().map_err(|e| format!("{path}: {e}"))?.len() as usize;
+            if n > 0 {
+                // PROT_READ = 1, MAP_PRIVATE = 2 (Linux / Android)
+                let p = unsafe { mmap(std::ptr::null_mut(), n, 1, 2, f.as_raw_fd(), 0) };
+                if p as isize != -1 && !p.is_null() { return Ok(Bytes::Mapped(p as *const u8, n)); }
+            }
+        }
+        Ok(Bytes::Owned(std::fs::read(path).map_err(|e| format!("{path}: {e}"))?))
+    }
+}
+
 impl Gguf {
     pub fn load(path: &str) -> Result<Gguf, String> {
-        let bytes = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
-        Self::parse(bytes)
+        Self::parse_bytes(Bytes::map(path)?)
     }
 
-    pub fn parse(bytes: Vec<u8>) -> Result<Gguf, String> {
+    pub fn parse(bytes: Vec<u8>) -> Result<Gguf, String> { Self::parse_bytes(Bytes::Owned(bytes)) }
+
+    fn parse_bytes(bytes: Bytes) -> Result<Gguf, String> {
         let mut c = Cur { b: &bytes, p: 0 };
         if c.take(4)? != b"GGUF" {
             return Err("not a GGUF file".into());
