@@ -18,7 +18,7 @@ public final class KanjiNumber {
     private KanjiNumber() {}
 
     // idioms whose numerals are not quantities (一度 = once, 一番 = most, 一人前 = full-fledged ...)
-    private static final String[] IDIOMS = {"も一日", "一人前", "一人っ子", "一人ひとり", "一日中", "一時的", "一回り", "二人三脚", "一枚岩", "十人十色", "一年中",
+    private static final String[] IDIOMS = {"一時金", "何十", "も一日", "一人前", "一人っ子", "一人ひとり", "一日中", "一時的", "一回り", "二人三脚", "一枚岩", "十人十色", "一年中",
             "三日月", "三日坊主", "万年筆", "万年床", "一時停止", "一時期", "一時帰国", "一時保存", "二日酔い", "百人一首", "五月雨", "五月蝿",
             "一時中断", "一時外出", "一時退院", "一時預かり"};
     // a bare 一時 before 、/は/の is "for a while / at one point" (いっとき), unless the text talks about clock
@@ -50,7 +50,20 @@ public final class KanjiNumber {
         }
         String converted = toDigitsRaw(text);
         for (int i = 0; i < saved.size(); i++) converted = converted.replace("\uE000" + i + "\uE001", saved.get(i));
-        return converted.replace("\uE002", "一時");
+        return sameValue(converted.replace("\uE002", "一時"));
+    }
+
+    private static final Pattern TEMP_BU = Pattern.compile("(\\d+)度(\\d)分");
+    private static final Pattern WARI = Pattern.compile("(\\d+)割(?![引増合りか])");
+
+    /** The same value as Nepali writes it: 38度2分 -> 38.2度 (body temperature), 8割 -> 80%, 半年 -> 6か月. */
+    private static String sameValue(String t) {
+        t = TEMP_BU.matcher(t).replaceAll("$1.$2度");
+        Matcher m = WARI.matcher(t);
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) m.appendReplacement(sb, Long.parseLong(m.group(1)) * 10 + "%");
+        m.appendTail(sb);
+        return sb.toString().replace("半年", "6か月");
     }
 
     private static String toDigitsRaw(String text) {
