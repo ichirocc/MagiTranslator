@@ -324,7 +324,16 @@ pub fn matmul_nbits(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
     super::par::for_column_chunks(&mut out, m, n, |j0, j1, o| {
         let w = j1 - j0;
         let mut wc = vec![0i16; k];
+        // per-column constants, computed once for all rows (the same float expressions as before)
+        let (mut bt4, mut sb16, mut bz) = (vec![0.0f32; nb], vec![0.0f32; nb], vec![0.0f32; nb]);
         for j in j0..j1 {
+            for b in 0..nb {
+                let sb = scales[j * nb + b];
+                let zp = zp_of(j, b);
+                bt4[b] = sb * (8 - zp) as f32;
+                sb16[b] = sb / 16.0;
+                bz[b] = -((zp as f32) * sb);
+            }
             // straight from the packed bytes of column j (blocks are contiguous): low nibble first
             let col = &bdata[j * nb * blob..(j + 1) * nb * blob];
             if bits == 4 {
@@ -342,14 +351,12 @@ pub fn matmul_nbits(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
                 let mut acc = 0.0f32;
                 if bits == 4 {
                     for b in 0..nb {
-                        let sb = scales[j * nb + b];
-                        let bt = sb * (8 - zp_of(j, b)) as f32;
-                        acc = bt.mul_add(at[b], acc);
+                        acc = bt4[b].mul_add(at[b], acc);
                         let mut dot = 0i32;
                         for t in b * bl..(b + 1) * bl {
                             dot += q[t] as i32 * wc[t] as i32;
                         }
-                        acc = ((dot * 16) as f32).mul_add((sb / 16.0) * sa[b], acc);
+                        acc = ((dot * 16) as f32).mul_add(sb16[b] * sa[b], acc);
                     }
                 } else if j >= n - n % 4 {
                     // Column remainder (N mod 4): usdot into 4 lanes (lane l gets
@@ -369,8 +376,7 @@ pub fn matmul_nbits(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
                     acc = (lanes[0] + lanes[1]) + (lanes[2] + lanes[3]);
                     let mut corr = 0.0f32;
                     for b in 0..nb {
-                        let bz = -((zp_of(j, b) as f32) * scales[j * nb + b]);
-                        corr = at[b].mul_add(bz, corr);
+                        corr = at[b].mul_add(bz[b], corr);
                     }
                     acc += corr;
                 } else {
@@ -384,8 +390,7 @@ pub fn matmul_nbits(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
                     }
                     let mut corr = 0.0f32;
                     for b in 0..nb {
-                        let bz = -((zp_of(j, b) as f32) * scales[j * nb + b]);
-                        corr = at[b].mul_add(bz, corr);
+                        corr = at[b].mul_add(bz[b], corr);
                     }
                     acc = corr + acc;
                 }
