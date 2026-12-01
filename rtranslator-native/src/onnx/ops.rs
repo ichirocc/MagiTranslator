@@ -1101,6 +1101,12 @@ fn sve_softmax_row(row: &mut [f32]) {
     let n = row.len();
     let (mut a0, mut a1) = ([0.0f32; 4], [0.0f32; 4]);
     let mut i = 0;
+    // whole 8-value steps with NEON: the same per-lane operations as sve_exp (fma, max, the FEXPA table
+    // read per lane) and the same two 4-lane accumulators, so every value and sum is unchanged
+    #[cfg(target_arch = "aarch64")]
+    if std::env::var_os("RTRANSLATOR_NO_SOFTMAX_NEON").is_none() {
+        unsafe { i = sve_softmax_steps(row, neg, &mut a0, &mut a1); }
+    }
     while i < n {
         for l in 0..4 {
             if i + l < n { let e = sve_exp(row[i + l] + neg); row[i + l] = e; a0[l] += e; }
@@ -1112,6 +1118,44 @@ fn sve_softmax_row(row: &mut [f32]) {
     let s = (a[0] + a[1]) + (a[2] + a[3]);
     let inv = 1.0 / s;
     for v in row.iter_mut() { *v *= inv; }
+}
+
+/// sve_softmax_row's exp-and-sum over whole 8-value steps (NEON); returns the index after the last one.
+#[cfg(target_arch = "aarch64")]
+unsafe fn sve_softmax_steps(row: &mut [f32], neg: f32, a0: &mut [f32; 4], a1: &mut [f32; 4]) -> usize {
+    use std::arch::aarch64::*;
+    #[inline(always)]
+    unsafe fn exp4(v: float32x4_t, neg: float32x4_t) -> float32x4_t {
+        let x = vmaxq_f32(vaddq_f32(v, neg), vdupq_n_f32(-88.0));
+        let sh = vdupq_n_f32(f32::from_bits(0x4848_1fc0));
+        let z = vfmaq_f32(sh, x, vdupq_n_f32(std::f32::consts::LOG2_E));
+        let mut zb = [0u32; 4];
+        vst1q_u32(zb.as_mut_ptr(), vreinterpretq_u32_f32(z));
+        let sv = [fexpa(f32::from_bits(zb[0])), fexpa(f32::from_bits(zb[1])), fexpa(f32::from_bits(zb[2])), fexpa(f32::from_bits(zb[3]))];
+        let s = vld1q_f32(sv.as_ptr());
+        let nn = vsubq_f32(z, sh);
+        let mut r = vfmaq_f32(x, nn, vdupq_n_f32(-0.693_145_75));
+        r = vfmaq_f32(r, nn, vdupq_n_f32(f32::from_bits(0xb5bf_be8e)));
+        let p = vfmaq_f32(r, vmulq_f32(r, r), vdupq_n_f32(0.5));
+        vfmaq_f32(s, s, p)
+    }
+    let n = row.len();
+    let negv = vdupq_n_f32(neg);
+    let (mut s0, mut s1) = (vld1q_f32(a0.as_ptr()), vld1q_f32(a1.as_ptr()));
+    let mut i = 0;
+    let p = row.as_mut_ptr();
+    while i + 8 <= n {
+        let e0 = exp4(vld1q_f32(p.add(i)), negv);
+        let e1 = exp4(vld1q_f32(p.add(i + 4)), negv);
+        vst1q_f32(p.add(i), e0);
+        vst1q_f32(p.add(i + 4), e1);
+        s0 = vaddq_f32(s0, e0);
+        s1 = vaddq_f32(s1, e1);
+        i += 8;
+    }
+    vst1q_f32(a0.as_mut_ptr(), s0);
+    vst1q_f32(a1.as_mut_ptr(), s1);
+    i
 }
 
 /// MlasComputeSoftmax NEON (non-log) for one row: max, sum of exp in one 4-lane
