@@ -43,6 +43,11 @@ fn main() {
         let t0 = std::time::Instant::now();
         let all = sess.run_all(inputs.clone()).unwrap();
         println!("run: {:.3}s", t0.elapsed().as_secs_f64());
+        if std::env::var("RUN2").is_ok() {
+            let t1 = std::time::Instant::now();
+            sess.run_all(inputs.clone()).unwrap();
+            println!("run2: {:.3}s", t1.elapsed().as_secs_f64());
+        }
         let (mut same, mut diff) = (0, 0);
         for (k, r) in &refs { if let Some(t) = all.get(k) { if t == r { same += 1 } else { diff += 1 } } }
         let outs_ok = sess.output_names().iter().all(|o| all.get(o) == refs.get(o));

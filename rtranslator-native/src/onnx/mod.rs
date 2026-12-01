@@ -38,6 +38,7 @@ impl Session {
         if level >= 2 {
             fuse::extended(&mut model.graph);
         }
+        prepack(&model.graph);
         Ok(Session { model, name: file_name(path) })
     }
 
@@ -83,6 +84,17 @@ static PROFILE: std::sync::Mutex<std::collections::BTreeMap<String, f64>> = std:
 fn profile_enabled() -> bool {
     static P: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *P.get_or_init(|| std::env::var("RT_PROFILE").is_ok())
+}
+
+/// Packs every constant integer weight of the graph at load, in parallel on the resident pool
+/// (RTRANSLATOR_NO_PREPACK leaves it to the first run).
+fn prepack(g: &model::Graph) {
+    if std::env::var_os("RTRANSLATOR_NO_PREPACK").is_some() { return; }
+    let bs: Vec<&tensor::Tensor> = g.nodes.iter()
+        .filter(|n| n.op_type == "DynamicQuantizeMatMul" || n.op_type == "MatMulIntegerToFloat")
+        .filter_map(|n| n.inputs.get(1).and_then(|b| g.initializers.get(b)))
+        .collect();
+    pool::run(bs.len(), par::threads(), &|i| par::serial(|| quant::prepack(bs[i])));
 }
 
 /// Per-operator accumulated seconds (when RT_PROFILE is set).
