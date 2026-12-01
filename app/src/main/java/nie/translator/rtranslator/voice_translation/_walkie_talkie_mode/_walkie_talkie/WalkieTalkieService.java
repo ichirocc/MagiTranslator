@@ -91,6 +91,9 @@ public class WalkieTalkieService extends VoiceTranslationService {
         speechRecognizer = ((Global) getApplication()).getSpeechRecognizer();
         SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
         isAudioMute = !sharedPreferences.getBoolean("walkieTalkieAutoTTS", true);
+        //the mic starts muted: listening began the moment the screen opened and picked up a TV or video playing
+        //in the room before anyone spoke; a tap on the mic button starts it (the button shows the muted state)
+        isMicMute = true;
         clientHandler = new Handler(Looper.myLooper(), new Handler.Callback() {
             @Override
             public boolean handleMessage(@NonNull android.os.Message message) {
