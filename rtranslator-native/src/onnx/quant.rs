@@ -86,8 +86,11 @@ fn qgemm(a: &Tensor, aq: &[i32], azp: i32, ascale: f32, b: &Tensor, bzp: &[i32],
     let bz: Vec<i32> = (0..n).map(|j| bzp[if bzp.len() == 1 { 0 } else { j }]).collect();
     for (bi, (&pa, &pb)) in ia.iter().zip(&ib).enumerate() {
         // a' = a - a_zp (exact, small), row sums for the B zero-point term.
-        let ap: Vec<i32> = aq[pa * m * k..(pa + 1) * m * k].iter().map(|&v| v - azp).collect();
-        let yb = &bq[pb * k * n..(pb + 1) * k * n];
+        // 16-bit operands (a - azp and b fit; products are summed in i32: exact), so the loop below becomes
+        // widening multiply-accumulates
+        let ap: Vec<i16> = aq[pa * m * k..(pa + 1) * m * k].iter().map(|&v| (v - azp) as i16).collect();
+        let yb: Vec<i16> = bq[pb * k * n..(pb + 1) * k * n].iter().map(|&v| v as i16).collect();
+        let yb = &yb[..];
         let o = &mut out[bi * m * n..(bi + 1) * m * n];
         super::par::for_column_chunks(o, m, n, |j0, j1, o| {
             let w = j1 - j0;
@@ -97,13 +100,14 @@ fn qgemm(a: &Tensor, aq: &[i32], azp: i32, ascale: f32, b: &Tensor, bzp: &[i32],
                 let arow = &ap[i * k..(i + 1) * k];
                 let mut suma = 0i32;
                 for (t, &av) in arow.iter().enumerate() {
-                    suma += av;
+                    suma += av as i32;
                     if av == 0 {
                         continue;
                     }
                     let brow = &yb[t * n + j0..t * n + j1];
+                    let av = av as i32;
                     for (x, &bv) in acc.iter_mut().zip(brow) {
-                        *x += av * bv;
+                        *x += av * bv as i32;
                     }
                 }
                 for jj in 0..w {
