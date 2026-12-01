@@ -407,6 +407,9 @@ public class JaNeLibraryTest {
         // more numeral idioms
         eq("一時停止してください", JaNormalizer.normalize("一時停止してください"), "一時停止 kept");
         eq("1時に会います", JaNormalizer.normalize("一時に会います"), "一時 (o'clock) still converted");
+        // a lost "1" alone is soft (एक्लै = alone, एकजना = a person); 1 -> 2 stays hard
+        eq(0, TranslationValidator.hardCount(TranslationValidator.validateNeToJa("एक्लै भएपनि हुन्छ कि?", "ひとりで大丈夫ですか。")), "alone is not a lost 1");
+        yes(TranslationValidator.hardCount(TranslationValidator.validateJaToNe("1錠飲んでください。", "२ चक्की खानुहोस्।", null)) > 0, "1 -> 2 still hard");
         // dictionary download from GitHub: only https GitHub addresses, capped size
         yes(GitHubFiles.isAllowed("https://github.com/ichirocc/MagiTranslator/releases/download/v1/dict.tsv"), "github release asset allowed");
         yes(GitHubFiles.isAllowed("https://raw.githubusercontent.com/o/r/main/d.tsv"), "raw file allowed");

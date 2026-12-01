@@ -218,9 +218,15 @@ public final class TranslationValidator {
 
     private static void checkNumbers(List<String> a, List<String> b, List<Issue> issues) {
         List<String> rest = new ArrayList<>(b);
+        List<String> lost = new ArrayList<>();
         for (String n : a) {
-            if (!rest.remove(n)) issues.add(new Issue(Kind.NUMBER_LOST, true, n));
+            if (!rest.remove(n)) lost.add(n);
         }
+        // "1" is often said without the numeral (एक्लै / 一人で = alone, एकजना = a person, 1日周期 -> दैनिक = daily,
+        // एउटा एउटा = one by one): a lost 1 with no other number in its place is soft; 1 -> 2 stays hard
+        boolean onlyOnes = !lost.isEmpty() && rest.isEmpty();
+        for (String n : lost) if (!n.equals("1")) onlyOnes = false;
+        for (String n : lost) issues.add(new Issue(Kind.NUMBER_LOST, !onlyOnes, n));
         for (String n : rest) issues.add(new Issue(Kind.NUMBER_ADDED, false, n));
         // the same numbers in another order (3月5日 -> 5月3日): soft, a word order change can be right
         if (a.size() >= 2 && rest.isEmpty() && a.size() == b.size()) {

@@ -535,11 +535,16 @@ def _ne_loop(ne):
 
 def _check_numbers(a, b, issues):
     rest = list(b)
+    lost = []
     for n in a:
         if n in rest:
             rest.remove(n)
         else:
-            issues.append(("NUMBER_LOST", True, n))
+            lost.append(n)
+    # a lost "1" with no other number in its place is soft (एक्लै / 一人で, एकजना, दैनिक ...); 1 -> 2 stays hard
+    only_ones = bool(lost) and not rest and all(n == "1" for n in lost)
+    for n in lost:
+        issues.append(("NUMBER_LOST", not only_ones, n))
     for n in rest:
         issues.append(("NUMBER_ADDED", False, n))
     # the same numbers in another order (3月5日 -> 5月3日, 10人と20人 -> 20人と10人): soft, a word order change can be right

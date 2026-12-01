@@ -222,6 +222,9 @@ class NumberWordsTest(unittest.TestCase):
         self.assertEqual(M.numbers("-५ डिग्री छ।"), ["-5"])
         self.assertEqual(M.numbers("5-10人"), ["5", "10"])
         self.assertEqual(M.numbers("COVID-19"), ["19"])
+        # a lost 1 alone is soft, 1 -> 2 stays hard
+        self.assertEqual(M.hard_count(M.validate("एक्लै भएपनि हुन्छ कि?", "ひとりで大丈夫ですか。", "ne-ja")), 0)
+        self.assertGreater(M.hard_count(M.validate("1錠飲んでください。", "२ चक्की खानुहोस्।", "ja-ne")), 0)
         # re-review J1
         self.assertEqual(M.numbers("気温は-5度です。"), ["-5"])
         self.assertEqual(M.numbers("。-0.5"), ["-0.5"])
