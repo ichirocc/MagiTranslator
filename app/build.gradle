@@ -26,7 +26,7 @@ ext {
 // Native backend: 'rust' (default: rtranslator-native, one Rust library for all the native code, bit-exact with
 // the arm64 C++ / ONNX Runtime builds) or 'cpp' (the C++ NDK libraries + onnxruntime-android, kept as a
 // fallback: ./gradlew assembleRelease -Pnative=cpp)
-def nativeBackend = (project.findProperty('native') ?: 'rust').toString()
+def nativeBackend = (project.findProperty('native') ?: 'cpp').toString()   // back to cpp: the Rust build was far too slow on the Pixel 10 Pro XL (2026-12-01: Whisper encoder 48 s, app stuck at the splash screen)
 if (!['cpp', 'rust'].contains(nativeBackend)) throw new GradleException("-Pnative must be cpp or rust, not " + nativeBackend)
 def rustNative = nativeBackend == 'rust'
 
@@ -37,8 +37,8 @@ android {
     defaultConfig {
         applicationId = "com.magi.translator"
         targetSdk = 36
-        versionName = '3.0.0-magi.25'
-        versionCode = 52
+        versionName = '3.0.0-magi.26'
+        versionCode = 53
         minSdk = 36   //MagiTranslator: Android 16+ only
         externalNativeBuild {
             cmake {

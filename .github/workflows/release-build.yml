@@ -135,15 +135,13 @@ jobs:
           grep -n -E "(error:|FAILURE:|What went wrong|Execution failed)" build.log | head -120 || true
           tail -120 build.log || true
 
-      - name: Check the native libraries (16 KB alignment, only the Rust library, no ONNX Runtime)
+      - name: Check the native libraries (16 KB alignment)
         shell: bash
         run: |
           apk=$(ls app/build/outputs/apk/release/*.apk | head -1)
           rm -rf /tmp/apk && mkdir -p /tmp/apk && unzip -q -o "$apk" 'lib/*' -d /tmp/apk || true
           readelf=$(ls "$ANDROID_HOME"/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf | head -1)
           ls -la /tmp/apk/lib/*/
-          test -f /tmp/apk/lib/arm64-v8a/librtranslator_native.so || { echo "::error::librtranslator_native.so missing"; exit 1; }
-          if ls /tmp/apk/lib/*/libonnxruntime*.so >/dev/null 2>&1; then echo "::error::ONNX Runtime still packaged"; exit 1; fi
           bad=0
           for so in $(find /tmp/apk/lib -name '*.so'); do
             align=$("$readelf" -lW "$so" | awk '/LOAD/{print $NF}' | sort -u | head -1)
@@ -153,10 +151,8 @@ jobs:
           # a new one that is not fails the build instead of adding a warning
           [ "$bad" = 0 ] || { echo "::error::native libraries not aligned for 16 KB pages"; exit 1; }
           echo "16KB check: all aligned"
-          # the release is the Rust build: one native library, no ONNX Runtime
-          test -f /tmp/apk/lib/arm64-v8a/librtranslator_native.so || { echo "::error::librtranslator_native.so missing"; exit 1; }
-          if ls /tmp/apk/lib/*/libonnxruntime*.so >/dev/null 2>&1; then echo "::error::ONNX Runtime packaged in the Rust build"; exit 1; fi
           # every JNI method the app declares is exported by the Rust library
+          [ -f /tmp/apk/lib/arm64-v8a/librtranslator_native.so ] || exit 0   # the C++ release: no Rust library to inspect
           nm=$(ls "$ANDROID_HOME"/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm | head -1)
           "$nm" -D --defined-only /tmp/apk/lib/arm64-v8a/librtranslator_native.so | awk '{print $3}' | grep '^Java_' | sort -u > /tmp/rust_syms.txt
           echo "$(wc -l < /tmp/rust_syms.txt) JNI functions exported"
@@ -267,7 +263,7 @@ jobs:
         run: |
           chmod +x gradlew
           set -o pipefail
-          ./gradlew assembleRelease -Pnative=cpp --stacktrace 2>&1 | tee build.log
+          ./gradlew assembleRelease -Pnative=rust --stacktrace 2>&1 | tee build.log
 
       - name: Error summary
         if: failure()
@@ -293,13 +289,13 @@ jobs:
         run: |
           ver=$(grep -oP "versionName = '\K[^']+" app/build.gradle)
           mkdir -p dist
-          cp app/build/outputs/apk/release/*.apk "dist/MagiTranslator-${ver}-cpp.apk"
+          cp app/build/outputs/apk/release/*.apk "dist/MagiTranslator-${ver}-rust.apk"
           ls -la dist
 
       - name: Upload APK (C++ fallback)
         uses: actions/upload-artifact@v7
         with:
-          name: MagiTranslator-cpp-apk
+          name: MagiTranslator-rust-apk
           path: dist/*.apk
           retention-days: 1
           if-no-files-found: error
