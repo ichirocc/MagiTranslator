@@ -7,7 +7,7 @@ fn main() {
     let ids: Vec<i32> = a[2].split(' ').map(|s| s.parse().unwrap()).collect();
     let ngen: usize = a.get(3).map_or(6, |s| s.parse().unwrap());
     let nth: usize = a.get(4).map_or(4, |s| s.parse().unwrap());
-    let mut kv = KvCache::new(2048, m.n_layer());
+    let mut kv = m.new_kv(2048);
     let mut toks: Vec<Tok> = ids.iter().enumerate().map(|(i, &id)| Tok { id, pos: i as i32, seq: 0, cell: i }).collect();
     let mut out = vec![];
     let mut lg = None;

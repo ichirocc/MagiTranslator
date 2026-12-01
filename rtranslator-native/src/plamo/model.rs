@@ -8,11 +8,11 @@ use super::matmul::{matmul_mt, Weights};
 use super::quant::*;
 use super::rope::Rope;
 
+/// PLaMo 3 Translate 0.8B's sizes (the 2B model: 2560, 24 heads, 4 KV heads, 10240); the model reads its own
+/// from the GGUF (Model::d / nh / nkv / nff).
 pub const D: usize = 1536;
 pub const HD: usize = 128;
 pub const NH: usize = 16;
-const QKV: usize = 2304;
-const NFF: usize = 6144;
 const N_SWA: i32 = 2048;
 /// llama_kv_cache::get_n_kv pads the attended cell range to this.
 pub const KV_PAD: usize = 256;
@@ -78,6 +78,11 @@ pub struct Model {
     embd: (u32, usize),
     pub n_vocab: usize,
     eps: f32,
+    /// embedding width, query heads, key/value heads (grouped-query attention when < nh), FFN width
+    d: usize,
+    nh: usize,
+    nkv: usize,
+    nff: usize,
 }
 
 /// One cell of the unified KV cache: the sequence and position it holds.
@@ -88,11 +93,16 @@ pub struct KvCache {
     pub cells: Vec<Option<Cell>>,
     k: Vec<Vec<u16>>,
     v: Vec<Vec<u16>>,
+    /// values per cell and layer: key/value heads x head size
+    width: usize,
 }
 
 impl KvCache {
-    pub fn new(n_cells: usize, n_layer: usize) -> KvCache {
-        KvCache { cells: vec![None; n_cells], k: vec![vec![0; n_cells * HD]; n_layer], v: vec![vec![0; n_cells * HD]; n_layer] }
+    /// A cache for one key/value head per cell (the 0.8B model); Model::new_kv for any model.
+    pub fn new(n_cells: usize, n_layer: usize) -> KvCache { Self::with_width(n_cells, n_layer, HD) }
+
+    pub fn with_width(n_cells: usize, n_layer: usize, width: usize) -> KvCache {
+        KvCache { cells: vec![None; n_cells], k: vec![vec![0; n_cells * width]; n_layer], v: vec![vec![0; n_cells * width]; n_layer], width }
     }
     /// get_n_kv: min(size, max(256, pad256(used_max_p1))).
     pub fn n_kv(&self) -> usize {
@@ -120,6 +130,14 @@ impl Model {
             Ok(g.bytes[o..o + len as usize * 4].chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect())
         };
         let n_layer = g.get("plamo3.block_count").and_then(|v| v.as_u64()).ok_or("block_count")? as usize;
+        let u = |k: &str, dflt: usize| g.get(k).and_then(|v| v.as_u64()).map_or(dflt, |v| v as usize);
+        let (d, nh, nkv, nff) = (u("plamo3.embedding_length", D), u("plamo3.attention.head_count", NH), u("plamo3.attention.head_count_kv", 1), u("plamo3.feed_forward_length", 6144));
+        if u("plamo3.attention.key_length", HD) != HD || u("plamo3.attention.value_length", HD) != HD {
+            return Err("only head size 128 is supported".into());
+        }
+        if nkv == 0 || nh % nkv != 0 || d % QK_K != 0 || nff % QK_K != 0 {
+            return Err(format!("unsupported sizes: d {d}, heads {nh}/{nkv}, ffn {nff}"));
+        }
         let pattern = g.get("plamo3.attention.sliding_window_pattern").and_then(|v| v.as_u64()).unwrap_or(8) as usize;
         let eps = g.get("plamo3.attention.layer_norm_rms_epsilon").and_then(|v| v.as_f64()).ok_or("eps")? as f32;
         let mut layers = vec![];
@@ -143,10 +161,13 @@ impl Model {
         let output = t(&g, "output.weight").or_else(|_| t(&g, "token_embd.weight"))?;
         let embd = t(&g, "token_embd.weight")?;
         let n_vocab = g.tensor("token_embd.weight").unwrap().dims[1] as usize;
-        Ok(Model { lora: None, g, layers, out_norm, output, embd, n_vocab, eps })
+        Ok(Model { lora: None, g, layers, out_norm, output, embd, n_vocab, eps, d, nh, nkv, nff })
     }
 
     pub fn n_layer(&self) -> usize { self.layers.len() }
+
+    /// A KV cache of `n_cells` cells for this model's key/value heads.
+    pub fn new_kv(&self, n_cells: usize) -> KvCache { KvCache::with_width(n_cells, self.layers.len(), self.nkv * HD) }
 
     pub fn gguf(&self) -> &Gguf { &self.g }
 
@@ -174,38 +195,43 @@ impl Model {
     /// when `logits` is set. `nth`: worker threads (the result does not depend on it).
     pub fn forward(&self, toks: &[Tok], kv: &mut KvCache, nth: usize, logits: bool) -> Option<Vec<f32>> {
         let nt = toks.len();
+        let (d, nh, nkv, nff) = (self.d, self.nh, self.nkv, self.nff);
+        let qkv_w = (nh + 2 * nkv) * HD;
+        let kw = nkv * HD;
+        let group = nh / nkv;   // query heads per key/value head (llama.cpp's broadcast)
+        assert_eq!(kv.width, kw, "KV cache made for another model (use Model::new_kv)");
         for t in toks { kv.cells[t.cell] = Some(Cell { seq: t.seq, pos: t.pos }); }
         // embeddings (get_rows dequantises the Q4_K rows)
         let (ety, eo) = self.embd;
         assert_eq!(ety, GGML_Q4_K);
-        let rb = D / QK_K * Q4_K_BYTES;
-        let mut x = vec![0f32; nt * D];
+        let rb = d / QK_K * Q4_K_BYTES;
+        let mut x = vec![0f32; nt * d];
         for (k, t) in toks.iter().enumerate() {
-            dequant_q4_k(&self.g.bytes[eo + t.id as usize * rb..eo + (t.id as usize + 1) * rb], &mut x[k * D..(k + 1) * D]);
+            dequant_q4_k(&self.g.bytes[eo + t.id as usize * rb..eo + (t.id as usize + 1) * rb], &mut x[k * d..(k + 1) * d]);
         }
         let scale = 1.0f32 / (HD as f32).sqrt();
         for (il, l) in self.layers.iter().enumerate() {
-            let h = self.norm_mul(&x, &l.attn_norm, D);
-            let mut qkv = matmul_mt(&self.w(l.qkv), QKV, D, &h, nt, nth);
-            if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.attn_qkv.weight"), &h, D, &mut qkv, QKV); }
+            let h = self.norm_mul(&x, &l.attn_norm, d);
+            let mut qkv = matmul_mt(&self.w(l.qkv), qkv_w, d, &h, nt, nth);
+            if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.attn_qkv.weight"), &h, d, &mut qkv, qkv_w); }
             let rp = self.rope(il);
-            let mut q = vec![0f32; nt * NH * HD];
-            let mut kk = vec![0f32; nt * HD];
+            let mut q = vec![0f32; nt * nh * HD];
+            let mut kk = vec![0f32; nt * kw];
             for t in 0..nt {
-                q[t * NH * HD..(t + 1) * NH * HD].copy_from_slice(&qkv[t * QKV..t * QKV + NH * HD]);
-                kk[t * HD..(t + 1) * HD].copy_from_slice(&qkv[t * QKV + NH * HD..t * QKV + NH * HD + HD]);
+                q[t * nh * HD..(t + 1) * nh * HD].copy_from_slice(&qkv[t * qkv_w..t * qkv_w + nh * HD]);
+                kk[t * kw..(t + 1) * kw].copy_from_slice(&qkv[t * qkv_w + nh * HD..t * qkv_w + nh * HD + kw]);
             }
             let mut q = self.norm_mul(&q, &l.q_norm, HD);
             let mut kk = self.norm_mul(&kk, &l.k_norm, HD);
             for (t, tk) in toks.iter().enumerate() {
                 let c = rp.cache(tk.pos);
-                rp.apply(&c, &mut q[t * NH * HD..(t + 1) * NH * HD]);
-                rp.apply(&c, &mut kk[t * HD..(t + 1) * HD]);
+                rp.apply(&c, &mut q[t * nh * HD..(t + 1) * nh * HD]);
+                rp.apply(&c, &mut kk[t * kw..(t + 1) * kw]);
             }
             for (t, tk) in toks.iter().enumerate() {
-                for i in 0..HD {
-                    kv.k[il][tk.cell * HD + i] = f32_to_f16(kk[t * HD + i]);
-                    kv.v[il][tk.cell * HD + i] = f32_to_f16(qkv[t * QKV + NH * HD + HD + i]);
+                for i in 0..kw {
+                    kv.k[il][tk.cell * kw + i] = f32_to_f16(kk[t * kw + i]);
+                    kv.v[il][tk.cell * kw + i] = f32_to_f16(qkv[t * qkv_w + nh * HD + kw + i]);
                 }
             }
             // fused kv_rows (unified cache, flash attention): attention runs over the cells of the token's
@@ -218,25 +244,30 @@ impl Model {
             let used_max_p1 = kv.cells.iter().rposition(|c| c.is_some()).map_or(0, |i| i + 1);
             let n = rows.len().min(used_max_p1);
             let n_rows = kv.cells.len().min(KV_PAD.max((n + KV_PAD - 1) / KV_PAD * KV_PAD));
-            let mut kc = vec![0u16; n_rows * HD];
-            let mut vc = vec![0u16; n_rows * HD];
+            // per key/value head: its rows contiguous, as one_chunk_partial / attend_tiled read them
+            let mut kc = vec![vec![0u16; n_rows * HD]; nkv];
+            let mut vc = vec![vec![0u16; n_rows * HD]; nkv];
             for (r, &c) in rows.iter().enumerate() {
-                kc[r * HD..(r + 1) * HD].copy_from_slice(&kv.k[il][c * HD..(c + 1) * HD]);
-                vc[r * HD..(r + 1) * HD].copy_from_slice(&kv.v[il][c * HD..(c + 1) * HD]);
+                for g in 0..nkv {
+                    let src = c * kw + g * HD;
+                    kc[g][r * HD..(r + 1) * HD].copy_from_slice(&kv.k[il][src..src + HD]);
+                    vc[g][r * HD..(r + 1) * HD].copy_from_slice(&kv.v[il][src..src + HD]);
+                }
             }
-            let mut att = vec![0f32; nt * NH * HD];
+            let mut att = vec![0f32; nt * nh * HD];
             let visible: Vec<Vec<bool>> = toks.iter().map(|tk| (0..n_rows).map(|r| rows.get(r).map_or(false, |&c| {
                 let cc = kv.cells[c].unwrap();
                 cc.pos <= tk.pos && !(l.swa && tk.pos - cc.pos >= N_SWA)
             })).collect()).collect();
             // one task per (token, head) row, spread over nth threads (rows are independent)
-            let per = (nt * NH + nth - 1) / nth.max(1);
+            let per = (nt * nh + nth - 1) / nth.max(1);
             {
                 let (q, kc, vc, visible) = (&q, &kc, &vc, &visible);
                 crate::onnx::par::chunks(&mut att, per * HD, nth.max(1), |ci, chunk| {
                         for (j, o_row) in chunk.chunks_mut(HD).enumerate() {
                             let row = ci * per + j;
-                            let (t, hh) = (row / NH, row % NH);
+                            let (t, hh) = (row / nh, row % nh);
+                            let (kc, vc) = (&kc[hh / group], &vc[hh / group]);
                             let visible = &visible[t];
                             let qr = &q[row * HD..(row + 1) * HD];
                             let o = if nt >= 64 {
@@ -247,37 +278,36 @@ impl Model {
                         for v in a.iter_mut() { *v *= inv; }
                         a
                     };
-                            let _ = hh;
                             o_row.copy_from_slice(&o);
                         }
                 });
             }
-            let mut ao = matmul_mt(&self.w(l.wo), D, NH * HD, &att, nt, nth);
-            if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.attn_output.weight"), &att, NH * HD, &mut ao, D); }
+            let mut ao = matmul_mt(&self.w(l.wo), d, nh * HD, &att, nt, nth);
+            if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.attn_output.weight"), &att, nh * HD, &mut ao, d); }
             let mut res = x;
             // the last layer keeps only the output row (get_rows) from here on
             let last = il + 1 == self.layers.len();
             if last && logits {
-                ao = ao[(nt - 1) * D..].to_vec();
-                res = res[(nt - 1) * D..].to_vec();
+                ao = ao[(nt - 1) * d..].to_vec();
+                res = res[(nt - 1) * d..].to_vec();
             }
-            let rows = ao.len() / D;
-            let a = self.norm_mul(&ao, &l.post_attn, D);
+            let rows = ao.len() / d;
+            let a = self.norm_mul(&ao, &l.post_attn, d);
             let r1: Vec<f32> = a.iter().zip(&res).map(|(p, q)| p + q).collect();
-            let fnm = self.norm_mul(&r1, &l.ffn_norm, D);
-            let mut up = matmul_mt(&self.w(l.up), 2 * NFF, D, &fnm, rows, nth);
-            if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.ffn_up.weight"), &fnm, D, &mut up, 2 * NFF); }
-            let sw = swiglu(&up, NFF);
-            let mut dn = matmul_mt(&self.w(l.down), D, NFF, &sw, rows, nth);
-            if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.ffn_down.weight"), &sw, NFF, &mut dn, D); }
-            let p = self.norm_mul(&dn, &l.post_ffn, D);
+            let fnm = self.norm_mul(&r1, &l.ffn_norm, d);
+            let mut up = matmul_mt(&self.w(l.up), 2 * nff, d, &fnm, rows, nth);
+            if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.ffn_up.weight"), &fnm, d, &mut up, 2 * nff); }
+            let sw = swiglu(&up, nff);
+            let mut dn = matmul_mt(&self.w(l.down), d, nff, &sw, rows, nth);
+            if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.ffn_down.weight"), &sw, nff, &mut dn, d); }
+            let p = self.norm_mul(&dn, &l.post_ffn, d);
             x = p.iter().zip(&r1).map(|(p, q)| p + q).collect();
         }
         if !logits { return None; }
-        let rows = x.len() / D;
-        let xl = &x[(rows - 1) * D..];
-        let hn = self.norm_mul(xl, &self.out_norm, D);
-        Some(matmul_mt(&self.w(self.output), self.n_vocab, D, &hn, 1, nth))
+        let rows = x.len() / d;
+        let xl = &x[(rows - 1) * d..];
+        let hn = self.norm_mul(xl, &self.out_norm, d);
+        Some(matmul_mt(&self.w(self.output), self.n_vocab, d, &hn, 1, nth))
     }
 }
 
