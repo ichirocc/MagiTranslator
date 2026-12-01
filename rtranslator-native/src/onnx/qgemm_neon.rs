@@ -79,3 +79,23 @@ pub unsafe fn dots(a8: &[i8], m: usize, pb: &PackedB, j0: usize, j1: usize, out:
         i += 4;
     }
 }
+
+/// sum_t a[t] * b[t] over two i8 slices of the same length (MatMulNBits block sums). Integer: exact in any order.
+#[target_feature(enable = "dotprod")]
+pub unsafe fn dot_i8(a: &[i8], b: &[i8]) -> i32 {
+    let n = a.len().min(b.len());
+    let (mut acc0, mut acc1) = (vdupq_n_s32(0), vdupq_n_s32(0));
+    let mut c = 0;
+    while c + 32 <= n {
+        acc0 = sdot(acc0, vld1q_s8(a.as_ptr().add(c)), vld1q_s8(b.as_ptr().add(c)));
+        acc1 = sdot(acc1, vld1q_s8(a.as_ptr().add(c + 16)), vld1q_s8(b.as_ptr().add(c + 16)));
+        c += 32;
+    }
+    while c + 16 <= n {
+        acc0 = sdot(acc0, vld1q_s8(a.as_ptr().add(c)), vld1q_s8(b.as_ptr().add(c)));
+        c += 16;
+    }
+    let mut s = vaddvq_s32(vaddq_s32(acc0, acc1));
+    while c < n { s += a[c] as i32 * b[c] as i32; c += 1; }
+    s
+}

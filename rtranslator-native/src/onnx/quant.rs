@@ -362,6 +362,11 @@ pub fn matmul_nbits(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
             at[i * nb + b] = s * sum as f32;
         }
     }
+    // SDOT (arm64 dotprod): the same integer block sums from i8 operands (q in -127..127, 4-bit w - 8 in -8..7)
+    #[cfg(target_arch = "aarch64")]
+    let use_sdot = bits == 4 && super::qgemm_neon::available();
+    #[cfg(target_arch = "aarch64")]
+    let q8: Vec<i8> = if use_sdot { q.iter().map(|&v| v as i8).collect() } else { Vec::new() };
     // Columns split over the worker threads once for all rows: each thread unpacks only its own columns of B
     // (w - 8 for 4 bit, w for 8 bit), once, and uses them for every row. Each output element is computed with
     // exactly the arithmetic of the former per-row loop, so the results do not change.
@@ -369,6 +374,8 @@ pub fn matmul_nbits(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
     super::par::for_column_chunks(&mut out, m, n, |j0, j1, o| {
         let w = j1 - j0;
         let mut wc = vec![0i16; k];
+        #[cfg(target_arch = "aarch64")]
+        let mut wc8 = vec![0i8; if use_sdot { k } else { 0 }];
         // per-column constants, computed once for all rows (the same float expressions as before)
         let (mut bt4, mut sb16, mut bz) = (vec![0.0f32; nb], vec![0.0f32; nb], vec![0.0f32; nb]);
         for j in j0..j1 {
@@ -389,6 +396,8 @@ pub fn matmul_nbits(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
             } else {
                 for (v, &byte) in wc.iter_mut().zip(col) { *v = byte as i16; }
             }
+            #[cfg(target_arch = "aarch64")]
+            if use_sdot { for (d, &v) in wc8.iter_mut().zip(wc.iter()) { *d = v as i8; } }
             for i in 0..m {
                 let q = &q[i * k..(i + 1) * k];
                 let sa = &sa[i * nb..(i + 1) * nb];
@@ -397,10 +406,17 @@ pub fn matmul_nbits(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
                 if bits == 4 {
                     for b in 0..nb {
                         acc = bt4[b].mul_add(at[b], acc);
-                        let mut dot = 0i32;
-                        for t in b * bl..(b + 1) * bl {
-                            dot += q[t] as i32 * wc[t] as i32;
-                        }
+                        #[cfg(target_arch = "aarch64")]
+                        let dot = if use_sdot {
+                            // SAFETY: dotprod checked by qgemm_neon::available()
+                            unsafe { super::qgemm_neon::dot_i8(&q8[i * k + b * bl..i * k + (b + 1) * bl], &wc8[b * bl..(b + 1) * bl]) }
+                        } else {
+                            let mut dot = 0i32;
+                            for t in b * bl..(b + 1) * bl { dot += q[t] as i32 * wc[t] as i32; }
+                            dot
+                        };
+                        #[cfg(not(target_arch = "aarch64"))]
+                        let dot = { let mut dot = 0i32; for t in b * bl..(b + 1) * bl { dot += q[t] as i32 * wc[t] as i32; } dot };
                         acc = ((dot * 16) as f32).mul_add(sb16[b] * sa[b], acc);
                     }
                 } else if j >= n - n % 4 {
