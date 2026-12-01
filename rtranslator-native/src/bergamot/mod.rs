@@ -97,6 +97,9 @@ impl TranslationModel {
         }
         let max_length_break = y.get("max-length-break").and_then(|v| v.parse().ok()).unwrap_or(128usize);
         let mini_batch_words = y.get("mini-batch-words").and_then(|v| v.parse().ok()).unwrap_or(1024usize);
+        if mini_batch_words == 0 {
+            return Err("mini-batch-words must be greater than zero".into());
+        }
         let max_length_factor = y.get("max-length-factor").and_then(|v| v.parse().ok()).unwrap_or(3.0f32);
         let allow_unk = opt_bool(y.get("allow-unk"), false);
         let src_eos = src_vocab.eos_id();
@@ -123,10 +126,11 @@ impl TranslationModel {
     }
 
     /// `TextProcessor::process`.
-    fn process(&self, text: Vec<u8>) -> (AnnotatedText, Vec<Vec<u32>>) {
+    fn process(&self, text: Vec<u8>) -> Result<(AnnotatedText, Vec<Vec<u32>>), String> {
         let mut annotated = AnnotatedText { text, sentences: Vec::new() };
         let mut segments = Vec::new();
-        let ranges = ssplit::split_sentences(&annotated.text, &self.splitter, self.split_mode).unwrap_or_default();
+        // invalid UTF-8 is an error, not an empty translation (the input would be lost silently)
+        let ranges = ssplit::split_sentences(&annotated.text, &self.splitter, self.split_mode).ok_or("input text is not valid UTF-8")?;
         let wrap = self.max_length_break - 1;
         for (s, e) in ranges {
             let toks = self.src_vocab.encode_with_offsets(&annotated.text[s..e]);
@@ -143,7 +147,7 @@ impl TranslationModel {
                 off += wrap;
             }
         }
-        (annotated, segments)
+        Ok((annotated, segments))
     }
 
     /// `TextProcessor::processFromAnnotation` (pivoting).
@@ -212,7 +216,9 @@ fn run_requests(model: &TranslationModel, requests: &mut [Request]) {
             }
         }
         if batch.is_empty() {
-            break;
+            // a segment longer than mini-batch-words alone: translated in a batch of its own, never dropped
+            let Some(item) = queue.iter_mut().find_map(|(_, items)| items.pop_front()) else { break };
+            batch.push(item);
         }
         let toks: Vec<Vec<u32>> = batch.iter().map(|&(r, s)| requests[r].segments[s].clone()).collect();
         let out = model.translate_batch(&toks);
@@ -241,25 +247,25 @@ fn build_target(model: &TranslationModel, r: &Request) -> AnnotatedText {
 }
 
 /// `BlockingService::translateMultiple`.
-pub fn translate_multiple(model: &TranslationModel, inputs: Vec<Vec<u8>>) -> Vec<Vec<u8>> {
-    translate_multiple_raw(model, inputs).into_iter().map(|t| t.text).collect()
+pub fn translate_multiple(model: &TranslationModel, inputs: Vec<Vec<u8>>) -> Result<Vec<Vec<u8>>, String> {
+    Ok(translate_multiple_raw(model, inputs)?.into_iter().map(|t| t.text).collect())
 }
 
-fn translate_multiple_raw(model: &TranslationModel, inputs: Vec<Vec<u8>>) -> Vec<AnnotatedText> {
+fn translate_multiple_raw(model: &TranslationModel, inputs: Vec<Vec<u8>>) -> Result<Vec<AnnotatedText>, String> {
     let mut requests: Vec<Request> = inputs
         .into_iter()
         .map(|text| {
-            let (annotated, segments) = model.process(text);
-            Request { annotated, segments, results: Vec::new() }
+            let (annotated, segments) = model.process(text)?;
+            Ok(Request { annotated, segments, results: Vec::new() })
         })
-        .collect();
+        .collect::<Result<_, String>>()?;
     run_requests(model, &mut requests);
-    requests.iter().map(|r| build_target(model, r)).collect()
+    Ok(requests.iter().map(|r| build_target(model, r)).collect())
 }
 
 /// `BlockingService::pivotMultiple`.
-pub fn pivot_multiple(first: &TranslationModel, second: &TranslationModel, inputs: Vec<Vec<u8>>) -> Vec<Vec<u8>> {
-    let intermediates = translate_multiple_raw(first, inputs);
+pub fn pivot_multiple(first: &TranslationModel, second: &TranslationModel, inputs: Vec<Vec<u8>>) -> Result<Vec<Vec<u8>>, String> {
+    let intermediates = translate_multiple_raw(first, inputs)?;
     let mut requests: Vec<Request> = intermediates
         .iter()
         .map(|inter| {
@@ -268,7 +274,7 @@ pub fn pivot_multiple(first: &TranslationModel, second: &TranslationModel, input
         })
         .collect();
     run_requests(second, &mut requests);
-    requests.iter().map(|r| build_target(second, r).text).collect()
+    Ok(requests.iter().map(|r| build_target(second, r).text).collect())
 }
 
 struct ModelContainer {
@@ -319,11 +325,11 @@ impl BergamotService {
         };
         // no global lock: each request holds its own Arc lease of the models (Sync: read-only weights,
         // the positions cache has its own lock), so requests on different languages run at the same time
-        Ok(match (first, second) {
+        match (first, second) {
             (Some(f), Some(s)) => pivot_multiple(&f, &s, inputs),
             (Some(m), None) | (None, Some(m)) => translate_multiple(&m, inputs),
-            (None, None) => return Err("Missing loaded models".into()),
-        })
+            (None, None) => Err("Missing loaded models".into()),
+        }
     }
 
     pub fn cleanup(&self) {

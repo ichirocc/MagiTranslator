@@ -11,7 +11,8 @@ fn main() {
         (Some(f), Some(s)) => pivot_multiple(f, s, inputs),
         (Some(m), None) | (None, Some(m)) => translate_multiple(m, inputs),
         _ => panic!("no model"),
-    };
+    }
+    .unwrap();
     let mut o = std::io::stdout().lock();
     for mut t in out {
         for c in t.iter_mut() { if *c == b'\n' { *c = b' '; } }
