@@ -1,16 +1,30 @@
 # rtranslator-native in MagiTranslator — status
 
-**Rust only (user decision 2026-12-01)**: the app's native code is this library alone; the C++ / onnxruntime-android
-build is discontinued (`app/src/main/cpp` is kept as the reference the port is checked against, not built), and
-improvements made on the C++ side are ported here with the same bit-exact checks.
+**Rust only (user decision 2026-12-01).** The app's native code is this library alone (`librtranslator_native.so`):
+no C++ NDK libraries, no `onnxruntime-android`. `app/src/main/cpp` stays only as the reference the port is checked
+against (it is not built). Improvements are made here, with the bit-exact checks below. Target: Pixel 10 Pro XL
+(Tensor G5: Cortex-X4 / A725 / A520, Armv9.2, SVE2, i8mm, dotprod, fp16).
 
-Pure-Rust replacement of the app's native code (C++ NDK libraries and ONNX Runtime),
-bit-exact with arm64 builds, targeting the Pixel 10 Pro XL (Tensor G5, SVE2 + i8mm).
-**Default since 2026-12-01**: `./gradlew assembleRelease` builds the app on this library
-(`librtranslator_native.so` only: no C++ libraries, no `onnxruntime-android`); `-Pnative=cpp` builds the
-previous C++ version. CI publishes the Rust APK as the release (`MagiTranslator-apk`) and keeps the C++ one as
-a fallback artifact (`MagiTranslator-cpp-apk`). Not yet checked on the Pixel 10 Pro XL: if the Rust APK fails
-there, install the `-cpp.apk` artifact.
+## The loop every change goes through
+
+1. **PC**: `cargo test --release --lib`; `examples/onnx_check` / `plamo_check` / `plamo_gen` against the dumps.
+2. **aarch64 (qemu `-cpu cortex-a710`)**: the same checks on an arm64 build: graph outputs identical to arm64
+   ORT 1.31.1 / llama.cpp (NEON / SDOT paths only run here). qemu timings are not device timings (it emulates
+   SIMD slowly): speed is judged on the device only.
+3. **CI** (`release-build.yml`, one job): pure-Java + Python tests, Rust host tests, the Rust release APK, checks
+   (only `librtranslator_native.so`, no ONNX Runtime, 16 KB pages, JNI exports).
+4. **Device**: install the release, speak once, Settings > show log. The log is an in-app ring buffer (newest
+   2000 lines, frequent tags such as the microphone volume left out, the 300 lines before a crash saved), so the
+   timings stay in it: `Encoder done in`, `execution of Nth word done in`, `SPEECH RECOGNITION DONE IN`, translation.
+   A change that is not faster (or not identical) is reverted.
+
+## Device results
+
+| Date / build | Finding | Action |
+|---|---|---|
+| 2026-12-01, magi.25 (Rust) | Whisper encoder 48.3 s, 0.85-0.97 s per decoder token, speech recognition 55.3 s; app stuck at the splash screen | release briefly back on C++ (magi.26), then Rust only (magi.27) with NEON kernels |
+| 2026-12-01, magi.25 (Rust) | Silero VAD: `NoClassDefFoundError ai.onnxruntime.OnnxTensorLike`, speech never detected | `OnnxTensorLike` added to the drop-in (fixed from magi.26) |
+| magi.27 (Rust, NEON) | to be measured | next loop |
 
 | Part | Status |
 |---|---|
@@ -20,9 +34,19 @@ there, install the `-cpp.apk` artifact.
 | MADLAD (encoder, decoder, cache initializer, embed) and HY-MT end to end | done: ORT's EXTENDED rewrites reproduced at load (`src/onnx/fuse.rs`), bit-exact vs arm64 ORT 1.31.1 |
 | PLaMo (llama.cpp, `libplamo_engine.so`) | done: tokenizer, Q4_K/Q6_K i8mm GEMM / dotprod GEMV, YaRN RoPE, flash attention (one_chunk / tiled, fused kv_rows), SwiGLU, LoRA adapters, the two-slot engine with prefix reuse and the JNI layer; logits bit-identical to arm64 llama.cpp, engine output identical to `plamo_cli` (`src/plamo/`, references in `tools/plamo/`). Multithreaded, NEON integer dots |
 | `ai.onnxruntime` Java drop-in (`java/`) | done, covers the API MagiTranslator uses: RunOptions.setTerminate (checked before every node), ThreadingOptions, OrtErrorCode |
-| App integration | `-Pnative=rust` build (see above); `tools/NativeLibs` loads the Rust library when the APK has it. Default build since 2026-12-01. To do: check it on the Pixel 10 Pro XL (the C++ APK stays as a fallback) |
+| Silero VAD (android-vad) | done: Conv (1-D, groups), LSTM, Squeeze, Identity, inner-axis ReduceMean; bit-exact vs ORT 1.31.1 (16 kHz and 8 kHz) |
+| JNI handles | ids in a registry (`src/handles.rs`), not raw pointers: no use after free on a concurrent release, one handle's calls serialised, different handles parallel |
+| Speed (aarch64) | SDOT integer GEMM (DynamicQuantizeMatMul / MatMulIntegerToFloat / ConvInteger, weights packed once), NEON 4x16 float SGEMM, ConvInteger im2col, MatMulNBits threading, batched MatMul per batch, parallel element-wise / Softmax / LayerNorm; outputs unchanged. Device speed of magi.27 still to be measured |
+| App integration | the only build; `tools/NativeLibs` loads the Rust library. To do: device speed (see the loop) |
 
 See `README.md` (native libraries) and `tools/README-ort.md` (how each ONNX Runtime kernel was matched).
+
+## Next steps (in order)
+
+1. magi.27 device log: find the slowest stage (Whisper encoder / decoder token / translation) and work on it
+   through the loop above.
+2. Thread start-up on the device (a scope per operator costs ~140 us on the PC): re-measure a persistent pool there.
+3. Whisper / translation decode loops (Java today) could move into Rust once the kernels are fast.
 
 ## Threading notes (2026-12-01)
 
