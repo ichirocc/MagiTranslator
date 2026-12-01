@@ -193,6 +193,24 @@ jobs:
           cp app/build/outputs/apk/release/*.apk "dist/MagiTranslator-${ver}.apk"
           ls -la dist
 
+      - name: Build the on-device benchmark (arm64 Android executable)
+        working-directory: rtranslator-native
+        run: |
+          tc=$(ls -d "$ANDROID_HOME"/ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin | head -1)
+          CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$tc/aarch64-linux-android28-clang" \
+            cargo build --release --example device_bench --target aarch64-linux-android
+          mkdir -p ../dist-bench
+          "$tc/llvm-strip" -o ../dist-bench/device_bench target/aarch64-linux-android/release/examples/device_bench
+          cp ../tools/device_bench.sh ../dist-bench/
+
+      - name: Upload the on-device benchmark
+        uses: actions/upload-artifact@v7
+        with:
+          name: device-bench
+          path: dist-bench/
+          retention-days: 7
+          if-no-files-found: error
+
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
