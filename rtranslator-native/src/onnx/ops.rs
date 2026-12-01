@@ -826,13 +826,13 @@ fn matmul(ins: &[Option<&Tensor>], ta: bool, tb: bool, alpha: f32, b_const: bool
         // MLAS SGEMM order per output: fma chain over k within K-blocks,
         // alpha per block, blocks added to C. Vectorised across columns only.
         super::par::for_column_chunks(o, m, n, |j0, j1, o| {
-            let w = j1 - j0;
             #[cfg(target_arch = "aarch64")]
             {
                 unsafe { sgemm_neon(xa, yb, m, n, k, ta, j0, j1, skb, alpha, o) };
                 return;
             }
             #[allow(unreachable_code)]
+            let w = j1 - j0;
             let mut acc = vec![0.0f32; w];
             for i in 0..m {
                 let mut k0 = 0;
