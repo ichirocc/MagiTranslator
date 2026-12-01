@@ -6,6 +6,7 @@ pub mod model;
 pub mod ops;
 pub mod ops2;
 pub mod par;
+pub mod pool;
 pub mod contrib;
 pub mod fuse;
 pub mod quant;

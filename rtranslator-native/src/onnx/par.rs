@@ -13,6 +13,9 @@ pub fn set_threads(n: usize) {
 
 thread_local! { static INNER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
 
+/// Marks a resident pool worker: kernels nested in a task stay on it.
+pub(crate) fn mark_worker() { INNER.with(|c| c.set(true)); }
+
 /// Runs `f` with nested kernels kept on the calling thread (inside an outer parallel loop).
 pub fn serial<T>(f: impl FnOnce() -> T) -> T {
     // restored by a guard, also when f panics (a JNI call that catches the panic keeps using this thread)
@@ -51,11 +54,13 @@ pub fn for_column_chunks(out: &mut [f32], m: usize, n: usize, f: impl Fn(usize, 
             f(a, b, &mut bufs[0]);
         }
     } else {
-        std::thread::scope(|s| {
-            for (&(a, b), buf) in ranges.iter().zip(bufs.iter_mut()) {
-                let f = &f;
-                s.spawn(move || f(a, b, buf));
-            }
+        let ptrs: Vec<SendPtr<f32>> = bufs.iter_mut().map(|b| SendPtr(b.as_mut_ptr())).collect();
+        let lens: Vec<usize> = bufs.iter().map(|b| b.len()).collect();
+        super::pool::run(ranges.len(), threads(), &|i| {
+            let (a, b) = ranges[i];
+            // disjoint buffers, one task per index
+            let buf = unsafe { std::slice::from_raw_parts_mut(ptrs[i].0, lens[i]) };
+            f(a, b, buf);
         });
     }
     for (&(a, b), buf) in ranges.iter().zip(&bufs) {
@@ -77,11 +82,26 @@ pub fn for_rows(out: &mut [f32], d: usize, f: impl Fn(usize, &mut [f32]) + Sync)
         return;
     }
     let per = (rows + nth - 1) / nth;
-    std::thread::scope(|s| {
-        for (ci, chunk) in out.chunks_mut(per * d).enumerate() {
-            let f = &f;
-            s.spawn(move || { for (j, row) in chunk.chunks_mut(d).enumerate() { f(ci * per + j, row); } });
-        }
+    chunks(out, per * d, nth, |ci, chunk| { for (j, row) in chunk.chunks_mut(d).enumerate() { f(ci * per + j, row); } });
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct SendPtr<T>(pub *mut T);
+unsafe impl<T> Send for SendPtr<T> {}
+unsafe impl<T> Sync for SendPtr<T> {}
+
+/// Runs f(chunk index, chunk) on `len`-long chunks of `out` (the last may be shorter) over `nth` threads of
+/// the resident pool. Each chunk is written by one task only.
+pub fn chunks<T: Send>(out: &mut [T], len: usize, nth: usize, f: impl Fn(usize, &mut [T]) + Sync) {
+    let len = len.max(1);
+    let total = out.len();
+    let n = (total + len - 1) / len;
+    let p = &SendPtr(out.as_mut_ptr());
+    super::pool::run(n, nth, &|i| {
+        let a = i * len;
+        let b = (a + len).min(total);
+        let c = unsafe { std::slice::from_raw_parts_mut(p.0.add(a), b - a) };
+        f(i, c);
     });
 }
 
@@ -132,5 +152,23 @@ mod tests {
         assert_eq!(super::capable_cores(&[1024; 4]), Some(4));   // symmetric CPU: all count
         assert_eq!(super::capable_cores(&[]), None);
         assert_eq!(super::capable_cores(&[0, 0]), None);
+    }
+
+    #[test]
+    fn pool_runs_each_index_once() {
+        for round in 0..200 {
+            let mut v = vec![0u32; 1000 + round];
+            super::chunks(&mut v, 37, 6, |ci, c| { for (j, x) in c.iter_mut().enumerate() { *x += (ci * 37 + j) as u32 + 1; } });
+            assert!(v.iter().enumerate().all(|(i, &x)| x == i as u32 + 1));
+        }
+    }
+
+    #[test]
+    fn pool_panic_propagates_and_recovers() {
+        let r = std::panic::catch_unwind(|| super::super::pool::run(8, 4, &|i| if i == 5 { panic!("t") }));
+        assert!(r.is_err());
+        let mut v = vec![0u8; 64];
+        super::chunks(&mut v, 8, 4, |_, c| c.fill(1));
+        assert!(v.iter().all(|&x| x == 1));
     }
 }

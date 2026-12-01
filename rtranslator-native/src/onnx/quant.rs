@@ -264,20 +264,16 @@ pub fn conv_integer(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
         let ob = &mut out[b * m * on..(b + 1) * m * on];
         let nth = super::par::threads().min(m).max(1);
         let per = (m + nth - 1) / nth;
-        std::thread::scope(|sc| {
-            for (ci, chunk) in ob.chunks_mut(per * on).enumerate() {
-                let (col, wd) = (&col, &wd);
-                sc.spawn(move || {
-                    for (j, orow) in chunk.chunks_mut(on).enumerate() {
-                        let oc = ci * per + j;
-                        let wr = &wd[oc * kdim..(oc + 1) * kdim];
-                        for (kk, &wv) in wr.iter().enumerate() {
-                            if wv == 0 { continue; }
-                            let cr = &col[kk * on..(kk + 1) * on];
-                            for (o, &cv) in orow.iter_mut().zip(cr) { *o = o.wrapping_add(wv.wrapping_mul(cv)); }
-                        }
-                    }
-                });
+        let (col, wd) = (&col, &wd);
+        super::par::chunks(ob, per * on, nth, |ci, chunk| {
+            for (j, orow) in chunk.chunks_mut(on).enumerate() {
+                let oc = ci * per + j;
+                let wr = &wd[oc * kdim..(oc + 1) * kdim];
+                for (kk, &wv) in wr.iter().enumerate() {
+                    if wv == 0 { continue; }
+                    let cr = &col[kk * on..(kk + 1) * on];
+                    for (o, &cv) in orow.iter_mut().zip(cr) { *o = o.wrapping_add(wv.wrapping_mul(cv)); }
+                }
             }
         });
     }
