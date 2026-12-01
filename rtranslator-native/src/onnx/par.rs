@@ -45,7 +45,15 @@ pub fn threads() -> usize {
 /// parallel. `f(j0, j1, buf)` fills `buf` (row-major `m x (j1-j0)`), which is
 /// then scattered into `out`.
 pub fn for_column_chunks(out: &mut [f32], m: usize, n: usize, f: impl Fn(usize, usize, &mut [f32]) + Sync) {
-    let t = threads().min((m * n / 4096).max(1)).min(n.max(1));
+    for_column_chunks_k(out, m, n, 0, f)
+}
+
+/// for_column_chunks with the inner dimension k: threads by work (m * n * k), so a one-row GEMM (decoder
+/// step, m = 1) with a large k x n weight is split too. The resident pool makes a split cheap.
+pub fn for_column_chunks_k(out: &mut [f32], m: usize, n: usize, k: usize, f: impl Fn(usize, usize, &mut [f32]) + Sync) {
+    static OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let by_work = if *OFF.get_or_init(|| std::env::var_os("RTRANSLATOR_NO_WORK_SPLIT").is_some()) { 0 } else { m * n * k / (1 << 17) };
+    let t = threads().min((m * n / 4096).max(by_work).max(1)).min(n.max(1));
     let chunk = ((n + t - 1) / t + 15) / 16 * 16;
     let ranges: Vec<(usize, usize)> = (0..n).step_by(chunk.max(1)).map(|j0| (j0, (j0 + chunk).min(n))).collect();
     let mut bufs: Vec<Vec<f32>> = ranges.iter().map(|&(a, b)| vec![0.0; m * (b - a)]).collect();

@@ -108,7 +108,7 @@ fn qgemm(a: &Tensor, aq: &[i32], azp: i32, ascale: f32, b: &Tensor, bzp: &[i32],
             }
             let o = &mut out[bi * m * n..(bi + 1) * m * n];
             let (a8, rowsum, p, bz8, mul) = (&a8, &rowsum, &p, &bz8, &mul);
-            super::par::for_column_chunks(o, m, n, |j0, j1, o| {
+            super::par::for_column_chunks_k(o, m, n, k, |j0, j1, o| {
                 let w = j1 - j0;
                 let mut d = vec![0i32; m * w];
                 unsafe { q::dots(a8, m, p, j0, j1, &mut d) };
@@ -137,7 +137,7 @@ fn qgemm(a: &Tensor, aq: &[i32], azp: i32, ascale: f32, b: &Tensor, bzp: &[i32],
         let yb: Vec<i16> = bq[pb * k * n..(pb + 1) * k * n].iter().map(|&v| v as i16).collect();
         let yb = &yb[..];
         let o = &mut out[bi * m * n..(bi + 1) * m * n];
-        super::par::for_column_chunks(o, m, n, |j0, j1, o| {
+        super::par::for_column_chunks_k(o, m, n, k, |j0, j1, o| {
             let w = j1 - j0;
             let mut acc = vec![0i32; w];
             for i in 0..m {
@@ -383,7 +383,7 @@ pub fn matmul_nbits(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
     // (w - 8 for 4 bit, w for 8 bit), once, and uses them for every row. Each output element is computed with
     // exactly the arithmetic of the former per-row loop, so the results do not change.
     let mut out = vec![0.0f32; m * n];
-    super::par::for_column_chunks(&mut out, m, n, |j0, j1, o| {
+    super::par::for_column_chunks_k(&mut out, m, n, k, |j0, j1, o| {
         let w = j1 - j0;
         let mut wc = vec![0i16; k];
         #[cfg(target_arch = "aarch64")]
