@@ -178,6 +178,22 @@ fn opt_ints(t: Option<&Tensor>) -> Result<Vec<i32>, String> {
     t.map(ints).unwrap_or(Ok(vec![0]))
 }
 
+/// Packs a constant B of DynamicQuantizeMatMul / MatMulIntegerToFloat at load (the same cache entry qgemm
+/// looks up), so the first inference does not pay for it: about 2/3 of a cold decoder step on arm64.
+pub fn prepack(b: &Tensor) {
+    #[cfg(target_arch = "aarch64")]
+    {
+        let br = b.shape.len();
+        if br < 2 || b.shape[..br - 2].iter().product::<usize>() != 1 || !super::qgemm_neon::available() { return; }
+        let (k, n) = (b.shape[br - 2], b.shape[br - 1]);
+        let (addr, shift) = match &b.data { Data::U8(v) => (v.as_ptr() as usize, 128), Data::I8(v) => (v.as_ptr() as usize, 0), _ => return };
+        let Ok(bq) = ints(b) else { return };
+        super::qgemm_neon::packed(addr, || bq.iter().map(|&v| (v - shift) as i8).collect(), k, n, true);
+    }
+    #[cfg(not(target_arch = "aarch64"))]
+    let _ = b;
+}
+
 /// com.microsoft.DynamicQuantizeMatMul: A f32, B, b_scale, b_zero_point?, bias?
 pub fn dynamic_quantize_matmul(ins: &[Option<&Tensor>]) -> R {
     let a = ins[0].ok_or("missing A")?;
