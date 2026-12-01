@@ -42,12 +42,30 @@ public final class GitHubFiles {
         }
     }
 
+    /** A redirect's Location (absolute or relative) against the current address. */
+    static String resolve(String cur, String location) throws DownloadException {
+        try {
+            return URI.create(cur).resolve(location).toString();
+        } catch (IllegalArgumentException e) {
+            throw new DownloadException("bad redirect address");
+        }
+    }
+
+    /** URL from an address (URI.toURL: the URL(String) constructor is deprecated). */
+    private static URL toUrl(String s) throws IOException {
+        try {
+            return URI.create(s).toURL();
+        } catch (IllegalArgumentException e) {
+            throw new DownloadException("bad address");
+        }
+    }
+
     /** Opens the file for reading (following up to 5 redirects within GitHub's hosts), capped at MAX_BYTES. */
     public static InputStream open(String url) throws IOException {
         if (!isAllowed(url)) throw new DownloadException("not a GitHub https address");
         String cur = url;
         for (int hop = 0; hop < 6; hop++) {
-            HttpURLConnection c = (HttpURLConnection) new URL(cur).openConnection();
+            HttpURLConnection c = (HttpURLConnection) toUrl(cur).openConnection();
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(15000);
             c.setReadTimeout(30000);
@@ -57,7 +75,7 @@ public final class GitHubFiles {
                 String next = c.getHeaderField("Location");
                 c.disconnect();
                 if (next == null) throw new DownloadException("redirect without location");
-                next = new URL(new URL(cur), next).toString();
+                next = resolve(cur, next);
                 if (!hostIn(next, REDIRECT_HOSTS)) throw new DownloadException("redirect outside GitHub");
                 cur = next;
                 continue;
