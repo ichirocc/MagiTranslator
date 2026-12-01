@@ -119,6 +119,7 @@ public class OrtSession implements AutoCloseable {
         public void setExecutionMode(ExecutionMode m) {}
         public void registerCustomOpLibrary(String path) {}
         public void addConfigEntry(String k, String v) {}
+        public void setSymbolicDimensionValue(String dimension, long value) {}   // an optimisation hint in ORT; shapes come from the tensors here
         /** The environment's pool (ThreadingOptions) is the only pool here. */
         public void disablePerSessionThreads() {}
         @Override public void close() {}
