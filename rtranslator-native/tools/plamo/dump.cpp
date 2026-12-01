@@ -44,6 +44,11 @@ int main(int argc, char **argv) {
     cp.n_threads = threads; cp.n_threads_batch = threads; cp.swa_full = true; cp.no_perf = true;
     cp.cb_eval = cb; cp.cb_eval_user_data = nullptr;
     llama_context *ctx = llama_init_from_model(model, cp);
+    if (const char *lp = getenv("PLAMO_LORA")) {   // optional LoRA adapter, scale 1 (as the app's engine)
+        llama_adapter_lora *ad = llama_adapter_lora_init(model, lp);
+        float sc = 1.0f;
+        if (!ad || llama_set_adapters_lora(ctx, &ad, 1, &sc) != 0) { fprintf(stderr, "cannot apply %s\n", lp); return 1; }
+    }
     const llama_vocab *v = llama_model_get_vocab(model);
     fprintf(stderr, "eog:");
     for (int i = 0; i < llama_vocab_n_tokens(v); i++) if (llama_vocab_is_eog(v, i)) fprintf(stderr, " %d", i);

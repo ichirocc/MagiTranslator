@@ -9,12 +9,12 @@
 
 use super::quant::{f16_to_f32, f32_to_f16};
 
-/// ggml_vec_dot_f32, NEON (GGML_F32_STEP 16, 4 x float32x4), for n a multiple of 16.
+/// ggml_vec_dot_f32, NEON (GGML_F32_STEP 16, 4 x float32x4); leftovers added one by one after the reduction.
 pub fn vec_dot_f32(x: &[f32], y: &[f32]) -> f32 {
     let n = x.len();
-    assert!(n % 16 == 0);
+    let np = n & !15;
     let mut sum = [[0f32; 4]; 4];
-    for i in (0..n).step_by(16) {
+    for i in (0..np).step_by(16) {
         for j in 0..4 {
             for l in 0..4 {
                 let o = i + 4 * j + l;
@@ -27,17 +27,19 @@ pub fn vec_dot_f32(x: &[f32], y: &[f32]) -> f32 {
         sum[1][l] += sum[3][l];
     }
     for l in 0..4 { sum[0][l] += sum[1][l]; }
-    (sum[0][0] + sum[0][1]) + (sum[0][2] + sum[0][3])
+    let mut s = (sum[0][0] + sum[0][1]) + (sum[0][2] + sum[0][3]);
+    for i in np..n { s = x[i].mul_add(y[i], s); }   // `sumf += x*y`: contracted
+    s
 }
 
-/// ggml_vec_dot_f16_f32 (NEON): 64-value chunks of x widened to f32, each a vec_dot_f32, summed in double.
+/// ggml_vec_dot_f16_f32 (NEON): 64-value chunks of x widened to f32 (the last chunk shorter), each a
+/// vec_dot_f32, summed in double.
 pub fn vec_dot_f16_f32(x: &[u16], y: &[f32]) -> f32 {
-    assert!(x.len() % 64 == 0);
     let mut sumf = 0f64;
     let mut t = [0f32; 64];
-    for (c, xc) in x.chunks_exact(64).enumerate() {
-        for j in 0..64 { t[j] = f16_to_f32(xc[j]); }
-        sumf += vec_dot_f32(&t, &y[c * 64..c * 64 + 64]) as f64;
+    for (c, xc) in x.chunks(64).enumerate() {
+        for j in 0..xc.len() { t[j] = f16_to_f32(xc[j]); }
+        sumf += vec_dot_f32(&t[..xc.len()], &y[c * 64..c * 64 + xc.len()]) as f64;
     }
     sumf as f32
 }

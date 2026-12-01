@@ -73,13 +73,13 @@ pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeC
     }
 }
 
-/// LoRA adapters are not ported yet: removing the adapter (null path) works (both slots dropped), applying
-/// one fails, so the Java side keeps the base model.
 #[no_mangle]
-pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeSetAdapter(_: JNIEnv, _: JClass, handle: jlong, path: JString, _scale: jfloat) -> jboolean {
+pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeSetAdapter(mut env: JNIEnv, _: JClass, handle: jlong, path: JString, scale: jfloat) -> jboolean {
     if handle == 0 { return JNI_FALSE; }
     let e = unsafe { &mut *(handle as *mut Engine) };
-    if path.is_null() { e.drop_all(); JNI_TRUE } else { JNI_FALSE }
+    let p: Option<String> = if path.is_null() { None } else { match env.get_string(&path) { Ok(s) => Some(s.into()), Err(_) => return JNI_FALSE } };
+    let p = p.filter(|s| !s.is_empty());
+    match catch_unwind(AssertUnwindSafe(|| e.set_adapter(p.as_deref(), scale))) { Ok(true) => JNI_TRUE, _ => JNI_FALSE }
 }
 
 #[no_mangle]

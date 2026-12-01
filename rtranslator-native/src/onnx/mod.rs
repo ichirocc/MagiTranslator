@@ -75,12 +75,32 @@ pub fn profile_report() -> Vec<(String, f64)> {
     v
 }
 
+thread_local! {
+    static CANCEL: std::cell::Cell<*const std::sync::atomic::AtomicBool> = const { std::cell::Cell::new(std::ptr::null()) };
+}
+
+/// Runs `f` with a terminate flag (ORT's RunOptions.setTerminate): checked before every node; once set,
+/// the run fails with ORT's message "Exiting due to terminate flag being set to true.".
+pub fn with_terminate_flag<T>(flag: Option<&std::sync::atomic::AtomicBool>, f: impl FnOnce() -> T) -> T {
+    let prev = CANCEL.with(|c| c.replace(flag.map_or(std::ptr::null(), |r| r as *const _)));
+    let r = f();
+    CANCEL.with(|c| c.set(prev));
+    r
+}
+
+fn terminated() -> bool {
+    CANCEL.with(|c| { let p = c.get(); !p.is_null() && unsafe { (*p).load(std::sync::atomic::Ordering::Relaxed) } })
+}
+
 /// Executes `graph` in node order (ONNX graphs are topologically sorted).
 /// `outer` gives read access to the enclosing scope for subgraphs.
 /// Values are looked up in `env`, then the graph's initializers (never
 /// copied), then the enclosing scopes `outer` (innermost first).
 pub fn run_graph(graph: &Graph, env: &mut HashMap<String, Tensor>, outer: &[&HashMap<String, Tensor>]) -> Result<(), String> {
     for node in &graph.nodes {
+        if terminated() {
+            return Err("Exiting due to terminate flag being set to true.".into());
+        }
         let mut ins: Vec<Option<&Tensor>> = Vec::with_capacity(node.inputs.len());
         for name in &node.inputs {
             if name.is_empty() {

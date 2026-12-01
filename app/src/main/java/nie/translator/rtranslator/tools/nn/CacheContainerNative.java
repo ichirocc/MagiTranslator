@@ -38,7 +38,7 @@ public class CacheContainerNative {
 
     //Used to load CacheContainerNative.cpp on application startup
     static {
-        System.loadLibrary("cache_container_native");
+        nie.translator.rtranslator.tools.NativeLibs.load("cache_container_native");
     }
 
     /**
