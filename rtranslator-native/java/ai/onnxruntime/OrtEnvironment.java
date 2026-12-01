@@ -41,5 +41,21 @@ public final class OrtEnvironment implements AutoCloseable {
         return new OrtSession(modelPath, options == null ? 99 : options.optLevel);
     }
 
+    /** A model given as bytes (android-vad's Silero model from the assets): loaded from a temporary file. */
+    public OrtSession createSession(byte[] model) throws OrtException { return createSession(model, null); }
+
+    public OrtSession createSession(byte[] model, OrtSession.SessionOptions options) throws OrtException {
+        java.io.File f = null;
+        try {
+            f = java.io.File.createTempFile("ort-model", ".onnx");
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(model); }
+            return createSession(f.getAbsolutePath(), options);
+        } catch (java.io.IOException e) {
+            throw new OrtException(OrtException.OrtErrorCode.ORT_FAIL, "cannot stage the model: " + e.getMessage());
+        } finally {
+            if (f != null) f.delete();   // the interpreter keeps what it needs in memory
+        }
+    }
+
     @Override public void close() {}
 }

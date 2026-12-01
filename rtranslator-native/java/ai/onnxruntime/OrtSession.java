@@ -122,6 +122,10 @@ public class OrtSession implements AutoCloseable {
         public void setSymbolicDimensionValue(String dimension, long value) {}   // an optimisation hint in ORT; shapes come from the tensors here
         /** The environment's pool (ThreadingOptions) is the only pool here. */
         public void disablePerSessionThreads() {}
+        /** Free dimensions take their size from the inputs here; fixing one in advance changes nothing. */
+        public void setSymbolicDimensionValue(String dimension, long value) {}
+        public void setSessionLogLevel(OrtLoggingLevel level) {}
+        public void setSessionLogVerbosityLevel(int level) {}
         @Override public void close() {}
     }
 
