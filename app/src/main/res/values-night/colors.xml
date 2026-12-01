@@ -1,6 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Dark theme for the Pixel 10 Pro XL's OLED: near-black background, slate cards, MAGI amber accent,
+         sky cyan for the second side (high contrast, distinguishable with colour-vision differences) -->
+    <color name="magi_pitch">#07090D</color>
+    <color name="magi_card">#10151E</color>
+    <color name="magi_elevated">#18202E</color>
+    <color name="magi_border">#2B3648</color>
+    <color name="magi_amber">#FBBF24</color>
+    <color name="magi_amber_dark">#F59E0B</color>
+    <color name="magi_amber_deep">#B45309</color>
+    <color name="magi_on_amber">#05070A</color>
+    <color name="magi_cyan_deep">#0C3B52</color>
     <!-- colors for the widget-->
-    <color name="widget_background">@color/primary_very_very_dark</color>
-    <color name="widget_icon">@color/primary_lite</color>
+    <color name="widget_background">@color/magi_card</color>
+    <color name="widget_icon">@color/magi_amber</color>
 </resources>

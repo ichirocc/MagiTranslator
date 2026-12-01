@@ -2,28 +2,28 @@
 <resources>
     <!-- Lite application theme. -->
     <style name="Theme.RTranslator" parent="Theme.MaterialComponents.DayNight.NoActionBar">  <!-- Theme.AppCompat.Light.DarkActionBar-->
-        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorOnPrimary">@color/magi_on_amber</item>
 
-        <item name="color">@color/primary_lite</item>
-        <item name="colorPrimary">@color/primary_lite</item>
-        <item name="colorPrimaryAlt">@color/primary</item>
-        <item name="colorPrimaryStrong">@color/primary_lite</item>
-        <item name="colorPrimaryLite">@color/primary_dark</item>
-        <item name="colorAccent">@color/primary</item>
+        <item name="color">@color/magi_amber</item>
+        <item name="colorPrimary">@color/magi_amber</item>
+        <item name="colorPrimaryAlt">@color/magi_amber_dark</item>
+        <item name="colorPrimaryStrong">@color/magi_amber</item>
+        <item name="colorPrimaryLite">@color/magi_amber_deep</item>
+        <item name="colorAccent">@color/magi_amber_dark</item>
         <item name="colorError">@color/red</item>
         <item name="colorDeactivated">@color/gray</item>
         <item name="colorDeactivatedLite">@color/light_black</item>
 
-        <item name="colorBackground">@color/light_black</item>
-        <item name="colorBackgroundStrong">@color/very_light_black</item>
-        <item name="colorBackgroundLite">@color/black</item>
-        <item name="colorBackgroundColored">@color/primary_very_very_dark</item>
+        <item name="colorBackground">@color/magi_card</item>
+        <item name="colorBackgroundStrong">@color/magi_elevated</item>
+        <item name="colorBackgroundLite">@color/magi_pitch</item>
+        <item name="colorBackgroundColored">@color/magi_card</item>
 
-        <item name="colorBackgroundColoredDialog">@color/primary_very_very_dark_light</item>
-        <item name="colorBackgroundDialog">@color/light_black</item>
+        <item name="colorBackgroundColoredDialog">@color/magi_elevated</item>
+        <item name="colorBackgroundDialog">@color/magi_elevated</item>
 
-        <item name="colorBackgroundMessageSend">@color/secondary_very_very_dark</item>
-        <item name="colorBackgroundMessageReceived">@color/light_black</item>
+        <item name="colorBackgroundMessageSend">@color/magi_cyan_deep</item>
+        <item name="colorBackgroundMessageReceived">@color/magi_elevated</item>
 
         <item name="colorTextLevel0">@color/white</item>
         <item name="colorTextLevel1">@color/very_very_light_gray</item>
@@ -55,9 +55,9 @@
 
     <style name="Theme.App.Starting" parent="Theme.SplashScreen.IconBackground">
         <!-- Set the splash screen background -->
-        <item name="windowSplashScreenBackground">@color/black</item>
+        <item name="windowSplashScreenBackground">@color/magi_pitch</item>
         <!-- Set a background behind the splash screen icon. -->
-        <item name="windowSplashScreenIconBackgroundColor">@color/black</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/magi_pitch</item>
         <!-- Use windowSplashScreenAnimatedIcon to add a drawable or an animated drawable. -->
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>   <!-- the redesigned launcher icon (was the old logo) -->
         <!-- Set the theme of the Activity that follows your splash screen. -->
