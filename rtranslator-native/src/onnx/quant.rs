@@ -86,8 +86,11 @@ fn qgemm(a: &Tensor, aq: &[i32], azp: i32, ascale: f32, b: &Tensor, bzp: &[i32],
     let bz: Vec<i32> = (0..n).map(|j| bzp[if bzp.len() == 1 { 0 } else { j }]).collect();
     for (bi, (&pa, &pb)) in ia.iter().zip(&ib).enumerate() {
         // a' = a - a_zp (exact, small), row sums for the B zero-point term.
-        let ap: Vec<i32> = aq[pa * m * k..(pa + 1) * m * k].iter().map(|&v| v - azp).collect();
-        let yb = &bq[pb * k * n..(pb + 1) * k * n];
+        // 16-bit operands (a - azp and b fit; products are summed in i32: exact), so the loop below becomes
+        // widening multiply-accumulates
+        let ap: Vec<i16> = aq[pa * m * k..(pa + 1) * m * k].iter().map(|&v| (v - azp) as i16).collect();
+        let yb: Vec<i16> = bq[pb * k * n..(pb + 1) * k * n].iter().map(|&v| v as i16).collect();
+        let yb = &yb[..];
         let o = &mut out[bi * m * n..(bi + 1) * m * n];
         super::par::for_column_chunks(o, m, n, |j0, j1, o| {
             let w = j1 - j0;
@@ -97,13 +100,14 @@ fn qgemm(a: &Tensor, aq: &[i32], azp: i32, ascale: f32, b: &Tensor, bzp: &[i32],
                 let arow = &ap[i * k..(i + 1) * k];
                 let mut suma = 0i32;
                 for (t, &av) in arow.iter().enumerate() {
-                    suma += av;
+                    suma += av as i32;
                     if av == 0 {
                         continue;
                     }
                     let brow = &yb[t * n + j0..t * n + j1];
+                    let av = av as i32;
                     for (x, &bv) in acc.iter_mut().zip(brow) {
-                        *x += av * bv;
+                        *x += av * bv as i32;
                     }
                 }
                 for jj in 0..w {
@@ -186,29 +190,51 @@ pub fn conv_integer(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
     let isz: usize = ins_sp.iter().product();
     let mut out = vec![0i32; n * m * on];
     let unravel = |mut i: usize, dims: &[usize]| { let mut v = vec![0usize; dims.len()]; for d in (0..dims.len()).rev() { v[d] = i % dims[d]; i /= dims[d]; } v };
+    // input offsets per (kernel tap, output position); None = padding (contributes x - xz = 0)
+    let taps: Vec<Vec<Option<usize>>> = (0..kn).map(|k| {
+        let ki = unravel(k, ks);
+        (0..on).map(|o| {
+            let oi = unravel(o, &osp);
+            let mut off = 0usize;
+            for d in 0..sd {
+                let p = oi[d] as i64 * st[d] - pd[d] + ki[d] as i64 * dl[d];
+                if p < 0 || p >= ins_sp[d] as i64 { return None; }
+                off = off * ins_sp[d] + p as usize;
+            }
+            Some(off)
+        }).collect()
+    }).collect();
+    let kdim = c * kn;
+    let wd: Vec<i32> = (0..m * kdim).map(|i| wq[i] - wz[if wz.len() == 1 { 0 } else { i / kdim }]).collect();
+    // integer sums are exact: im2col (x - xz) and a plain product, any order, parallel over output channels
     for b in 0..n {
-        for oc in 0..m {
-            let z = wz[if wz.len() == 1 { 0 } else { oc }];
-            for o in 0..on {
-                let oi = unravel(o, &osp);
-                let mut acc = 0i32;
-                for ic in 0..c {
-                    for k in 0..kn {
-                        let ki = unravel(k, ks);
-                        let mut off = 0usize;
-                        let mut inside = true;
-                        for d in 0..sd {
-                            let p = oi[d] as i64 * st[d] - pd[d] + ki[d] as i64 * dl[d];
-                            if p < 0 || p >= ins_sp[d] as i64 { inside = false; break; }
-                            off = off * ins_sp[d] + p as usize;
-                        }
-                        let xv = if inside { xq[(b * c + ic) * isz + off] } else { xz };
-                        acc += (xv - xz) * (wq[(oc * c + ic) * kn + k] - z);
-                    }
-                }
-                out[(b * m + oc) * on + o] = acc;
+        let mut col = vec![0i32; kdim * on];
+        for ic in 0..c {
+            let xr = &xq[(b * c + ic) * isz..(b * c + ic + 1) * isz];
+            for k in 0..kn {
+                let row = &mut col[(ic * kn + k) * on..(ic * kn + k + 1) * on];
+                for (o, r) in row.iter_mut().enumerate() { if let Some(off) = taps[k][o] { *r = xr[off] - xz; } }
             }
         }
+        let ob = &mut out[b * m * on..(b + 1) * m * on];
+        let nth = super::par::threads().min(m).max(1);
+        let per = (m + nth - 1) / nth;
+        std::thread::scope(|sc| {
+            for (ci, chunk) in ob.chunks_mut(per * on).enumerate() {
+                let (col, wd) = (&col, &wd);
+                sc.spawn(move || {
+                    for (j, orow) in chunk.chunks_mut(on).enumerate() {
+                        let oc = ci * per + j;
+                        let wr = &wd[oc * kdim..(oc + 1) * kdim];
+                        for (kk, &wv) in wr.iter().enumerate() {
+                            if wv == 0 { continue; }
+                            let cr = &col[kk * on..(kk + 1) * on];
+                            for (o, &cv) in orow.iter_mut().zip(cr) { *o = o.wrapping_add(wv.wrapping_mul(cv)); }
+                        }
+                    }
+                });
+            }
+        });
     }
     let mut shape = vec![n, m];
     shape.extend(osp);

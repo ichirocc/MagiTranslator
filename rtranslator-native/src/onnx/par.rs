@@ -48,3 +48,29 @@ pub fn for_column_chunks(out: &mut [f32], m: usize, n: usize, f: impl Fn(usize, 
         }
     }
 }
+
+/// Runs `f` on each `d`-long row of `out` (with the row index), rows spread over the worker threads.
+/// For row-independent kernels: the result does not depend on the thread count.
+pub fn for_rows(out: &mut [f32], d: usize, f: impl Fn(usize, &mut [f32]) + Sync) {
+    let d = d.max(1);
+    let rows = out.len() / d;
+    let nth = threads().min(rows).max(1);
+    if nth == 1 || out.len() < 16384 {
+        for (r, row) in out.chunks_mut(d).enumerate() { f(r, row); }
+        return;
+    }
+    let per = (rows + nth - 1) / nth;
+    std::thread::scope(|s| {
+        for (ci, chunk) in out.chunks_mut(per * d).enumerate() {
+            let f = &f;
+            s.spawn(move || { for (j, row) in chunk.chunks_mut(d).enumerate() { f(ci * per + j, row); } });
+        }
+    });
+}
+
+/// Element-wise map in parallel (each element computed alone).
+pub fn map(x: &[f32], f: impl Fn(f32) -> f32 + Sync) -> Vec<f32> {
+    let mut out = x.to_vec();
+    for_rows(&mut out, 4096, |_, row| { for v in row.iter_mut() { *v = f(*v); } });
+    out
+}

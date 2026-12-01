@@ -125,9 +125,9 @@ fn erf_f64(x: f64) -> f64 {
     }
 }
 
-fn unary_f32(ins: &[Option<&Tensor>], f: impl Fn(f32) -> f32) -> R {
+fn unary_f32(ins: &[Option<&Tensor>], f: impl Fn(f32) -> f32 + Sync) -> R {
     let a = get(ins, 0)?;
-    Ok(vec![Tensor::f32(a.shape.clone(), a.as_f32()?.iter().map(|&x| f(x)).collect())])
+    Ok(vec![Tensor::f32(a.shape.clone(), super::par::map(a.as_f32()?, f))])
 }
 
 fn binary_arith(node: &Node, ins: &[Option<&Tensor>]) -> R {
@@ -669,9 +669,7 @@ fn softmax(node: &Node, ins: &[Option<&Tensor>]) -> R {
     }
     let d = a.shape[axis];
     let mut out = x.to_vec();
-    for row in out.chunks_mut(d.max(1)) {
-        mlas_softmax_row(row);
-    }
+    super::par::for_rows(&mut out, d, |_, row| mlas_softmax_row(row));
     Ok(vec![Tensor::f32(a.shape.clone(), out)])
 }
 
@@ -686,7 +684,8 @@ fn layer_norm(node: &Node, ins: &[Option<&Tensor>], _skip: Option<()>) -> R {
     let mut out = vec![0.0f32; x.len()];
     // arm64 onnxruntime 1.30.0 kernel: Welford online mean/variance,
     // std = sqrt(var + eps), y = fma(gamma, (x - mean) / std, beta).
-    for (r, row) in x.chunks(d).enumerate() {
+    super::par::for_rows(&mut out, d, |r, orow| {
+        let row = &x[r * d..(r + 1) * d];
         let (mut mean, mut m2) = (0.0f32, 0.0f32);
         for (i, &v) in row.iter().enumerate() {
             let delta = v - mean;
@@ -696,12 +695,12 @@ fn layer_norm(node: &Node, ins: &[Option<&Tensor>], _skip: Option<()>) -> R {
         let std = (m2 / d as f32 + eps).sqrt();
         for i in 0..d {
             let n = (row[i] - mean) / std;
-            out[r * d + i] = match beta {
+            orow[i] = match beta {
                 Some(b) => gamma[i].mul_add(n, b[i]),
                 None => n * gamma[i],
             };
         }
-    }
+    });
     Ok(vec![Tensor::f32(a.shape.clone(), out)])
 }
 
