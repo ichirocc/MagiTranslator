@@ -346,7 +346,8 @@ pub fn parse_graph(buf: &[u8]) -> Result<Graph, String> {
 
 impl Model {
     pub fn load(path: &str) -> Result<Model, String> {
-        let b = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
+        // mapped, not read: the initializers are copied out of the page cache once, no full-file buffer
+        let b = crate::plamo::gguf::Bytes::map(path)?;
         let dir = std::path::Path::new(path).parent().map(|p| p.to_path_buf()).unwrap_or_default();
         MODEL_DIR.with(|d| *d.borrow_mut() = Some(dir));
         let r = Self::from_bytes(&b);
