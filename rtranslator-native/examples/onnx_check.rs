@@ -47,6 +47,12 @@ fn main() {
         for (k, r) in &refs { if let Some(t) = all.get(k) { if t == r { same += 1 } else { diff += 1 } } }
         let outs_ok = sess.output_names().iter().all(|o| all.get(o) == refs.get(o));
         println!("end-to-end: {same} identical intermediates, {diff} different; graph outputs identical: {outs_ok}");
+        // fingerprint of our own graph outputs (bits), to check that a speed change leaves the results unchanged
+        let mut h: u64 = 0xcbf29ce484222325;
+        for o in sess.output_names() {
+            if let Some(Tensor { data: Data::F32(v), .. }) = all.get(o) { for x in v { h = (h ^ x.to_bits() as u64).wrapping_mul(0x100000001b3); } }
+        }
+        println!("outputs fingerprint: {h:016x}");
         for (op, t) in rtranslator_native::onnx::profile_report().iter().take(8) { println!("  {op:<24} {t:8.3}s"); }
         return;
     }

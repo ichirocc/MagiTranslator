@@ -291,34 +291,16 @@ pub fn matmul_nbits(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
         }
     };
     let blob = bl * bits / 8;
-    let w_of = |j: usize, kk: usize| -> i32 {
-        let b = kk / bl;
-        let o = kk % bl;
-        let base = (j * nb + b) * blob;
-        if bits == 4 {
-            let byte = bdata[base + o / 2];
-            (if o % 2 == 0 { byte & 15 } else { byte >> 4 }) as i32
-        } else {
-            bdata[base + o] as i32
-        }
-    };
     if a.shape.last() != Some(&k) {
         return Err("MatMulNBits: A's last dimension must be K".into());
     }
     let m = x.len() / k.max(1);
-    // Unpack B once to i8-range values (w - 8 for 4 bit, w for 8 bit) per column.
-    let wcol: Vec<i16> = (0..n * k).map(|idx| {
-        let (j, kk) = (idx / k, idx % k);
-        let w = w_of(j, kk);
-        (if bits == 4 { w - 8 } else { w }) as i16
-    }).collect();
-    let mut out = vec![0.0f32; m * n];
+    // A quantisation per row and block (cheap: O(m*k)), once for all columns.
+    let mut q = vec![0i16; m * k];   // in -128..127: 16-bit operands for widening SIMD multiply-adds
+    let mut sa = vec![0.0f32; m * nb];
+    let mut at = vec![0.0f32; m * nb];
     for i in 0..m {
         let row = &x[i * k..(i + 1) * k];
-        // A quantisation per block.
-        let mut q = vec![0i32; k];
-        let mut sa = vec![0.0f32; nb];
-        let mut at = vec![0.0f32; nb];
         for b in 0..nb {
             let blk = &row[b * bl..(b + 1) * bl];
             let amax = blk.iter().fold(0.0f32, |m, &v| m.max(v.abs()));
@@ -328,27 +310,53 @@ pub fn matmul_nbits(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
             for (t, &v) in blk.iter().enumerate() {
                 let qv = (v * r).round_ties_even().clamp(-128.0, 127.0) as i32;
                 let qv = if bits == 4 { qv.max(-127) } else { qv };
-                q[b * bl + t] = qv;
+                q[i * k + b * bl + t] = qv as i16;
                 sum += qv;
             }
-            sa[b] = s;
-            at[b] = s * sum as f32;
+            sa[i * nb + b] = s;
+            at[i * nb + b] = s * sum as f32;
         }
-        let orow = &mut out[i * n..(i + 1) * n];
-        super::par::for_column_chunks(orow, 1, n, |j0, j1, o| {
-            for j in j0..j1 {
-                let wc = &wcol[j * k..(j + 1) * k];
+    }
+    // Columns split over the worker threads once for all rows: each thread unpacks only its own columns of B
+    // (w - 8 for 4 bit, w for 8 bit), once, and uses them for every row. Each output element is computed with
+    // exactly the arithmetic of the former per-row loop, so the results do not change.
+    let mut out = vec![0.0f32; m * n];
+    super::par::for_column_chunks(&mut out, m, n, |j0, j1, o| {
+        let w = j1 - j0;
+        let mut wc = vec![0i16; k];
+        // per-column constants, computed once for all rows (the same float expressions as before)
+        let (mut bt4, mut sb16, mut bz) = (vec![0.0f32; nb], vec![0.0f32; nb], vec![0.0f32; nb]);
+        for j in j0..j1 {
+            for b in 0..nb {
+                let sb = scales[j * nb + b];
+                let zp = zp_of(j, b);
+                bt4[b] = sb * (8 - zp) as f32;
+                sb16[b] = sb / 16.0;
+                bz[b] = -((zp as f32) * sb);
+            }
+            // straight from the packed bytes of column j (blocks are contiguous): low nibble first
+            let col = &bdata[j * nb * blob..(j + 1) * nb * blob];
+            if bits == 4 {
+                for (t, &byte) in col.iter().enumerate() {
+                    wc[2 * t] = (byte & 15) as i16 - 8;
+                    wc[2 * t + 1] = (byte >> 4) as i16 - 8;
+                }
+            } else {
+                for (v, &byte) in wc.iter_mut().zip(col) { *v = byte as i16; }
+            }
+            for i in 0..m {
+                let q = &q[i * k..(i + 1) * k];
+                let sa = &sa[i * nb..(i + 1) * nb];
+                let at = &at[i * nb..(i + 1) * nb];
                 let mut acc = 0.0f32;
                 if bits == 4 {
                     for b in 0..nb {
-                        let sb = scales[j * nb + b];
-                        let bt = sb * (8 - zp_of(j, b)) as f32;
-                        acc = bt.mul_add(at[b], acc);
+                        acc = bt4[b].mul_add(at[b], acc);
                         let mut dot = 0i32;
                         for t in b * bl..(b + 1) * bl {
-                            dot += q[t] * wc[t] as i32;
+                            dot += q[t] as i32 * wc[t] as i32;
                         }
-                        acc = ((dot * 16) as f32).mul_add((sb / 16.0) * sa[b], acc);
+                        acc = ((dot * 16) as f32).mul_add(sb16[b] * sa[b], acc);
                     }
                 } else if j >= n - n % 4 {
                     // Column remainder (N mod 4): usdot into 4 lanes (lane l gets
@@ -359,7 +367,7 @@ pub fn matmul_nbits(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
                         let scl = scales[j * nb + b] * sa[b];
                         let mut d = [0i32; 4];
                         for t in b * bl..(b + 1) * bl {
-                            d[(t % 16) / 4] += q[t] * wc[t] as i32;
+                            d[(t % 16) / 4] += q[t] as i32 * wc[t] as i32;
                         }
                         for l in 0..4 {
                             lanes[l] = (d[l] as f32).mul_add(scl, lanes[l]);
@@ -368,8 +376,7 @@ pub fn matmul_nbits(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
                     acc = (lanes[0] + lanes[1]) + (lanes[2] + lanes[3]);
                     let mut corr = 0.0f32;
                     for b in 0..nb {
-                        let bz = -((zp_of(j, b) as f32) * scales[j * nb + b]);
-                        corr = at[b].mul_add(bz, corr);
+                        corr = at[b].mul_add(bz[b], corr);
                     }
                     acc += corr;
                 } else {
@@ -377,24 +384,23 @@ pub fn matmul_nbits(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
                         let sb = scales[j * nb + b];
                         let mut dot = 0i32;
                         for t in b * bl..(b + 1) * bl {
-                            dot += q[t] * wc[t] as i32;
+                            dot += q[t] as i32 * wc[t] as i32;
                         }
                         acc = (dot as f32).mul_add(sb * sa[b], acc);
                     }
                     let mut corr = 0.0f32;
                     for b in 0..nb {
-                        let bz = -((zp_of(j, b) as f32) * scales[j * nb + b]);
-                        corr = at[b].mul_add(bz, corr);
+                        corr = at[b].mul_add(bz[b], corr);
                     }
                     acc = corr + acc;
                 }
                 if let Some(bv) = bias {
                     acc += bv[j];
                 }
-                o[j - j0] = acc;
+                o[i * w + (j - j0)] = acc;
             }
-        });
-    }
+        }
+    });
     let mut shape = a.shape.clone();
     *shape.last_mut().unwrap() = n;
     Ok(vec![Tensor::f32(shape, out)])
