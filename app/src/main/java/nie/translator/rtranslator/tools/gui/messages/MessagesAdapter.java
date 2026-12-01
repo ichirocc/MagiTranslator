@@ -178,6 +178,21 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         return messages;
     }
 
+    @Nullable
+    private RecyclerView recyclerView;   //the list this adapter is attached to (for scrolling to the playing message)
+
+    @Override
+    public void onAttachedToRecyclerView(@NonNull RecyclerView recyclerView) {
+        super.onAttachedToRecyclerView(recyclerView);
+        this.recyclerView = recyclerView;
+    }
+
+    @Override
+    public void onDetachedFromRecyclerView(@NonNull RecyclerView recyclerView) {
+        super.onDetachedFromRecyclerView(recyclerView);
+        if (this.recyclerView == recyclerView) this.recyclerView = null;
+    }
+
     public long getPlayingMessageID() {
         return playingMessageID;
     }
@@ -188,12 +203,15 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         if(oldPlayingMessageId != playingMessageID){
             if(oldPlayingMessageId != -1) {
                 int index = getMessageIndex(oldPlayingMessageId);
-                notifyItemChanged(index);
+                if (index >= 0) notifyItemChanged(index);   //the message may be gone (conversation cleared)
             }
             if(playingMessageID != -1){
                 int index = getMessageIndex(playingMessageID);
-                notifyItemChanged(index);
-                //todo: I can insert a scroll to the playing message here
+                if (index >= 0) {
+                    notifyItemChanged(index);
+                    //the message being read aloud is brought into view (it may have scrolled off while reading the list)
+                    if (recyclerView != null) recyclerView.smoothScrollToPosition(index);
+                }
             }
         }
     }
