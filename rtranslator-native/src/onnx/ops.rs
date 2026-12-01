@@ -815,6 +815,20 @@ fn matmul(ins: &[Option<&Tensor>], ta: bool, tb: bool, alpha: f32, b_const: bool
         let (pa, pb) = (ia[bi], ib[bi]);
         let xa = &x[pa * m * k..(pa + 1) * m * k];
         let yb_raw = &y[pb * k * n..(pb + 1) * k * n];
+        // one row times a transposed B in one K-block (MLAS's GEMV case, attention q.K^T in a decoder step):
+        // each output is the fma chain over k of a row of B as stored, then alpha, the same arithmetic as the
+        // tiled path on the transposed copy, without building that copy every step
+        if m == 1 && tb && skb >= k && !ta && std::env::var_os("RTRANSLATOR_NO_GEMV_TB").is_none() {
+            super::par::for_column_chunks(o, 1, n, |j0, j1, o| {
+                for j in j0..j1 {
+                    let brow = &yb_raw[j * k..(j + 1) * k];
+                    let mut c = 0f32;
+                    for (av, bv) in xa.iter().zip(brow) { c = av.mul_add(*bv, c); }
+                    o[j - j0] = if alpha == 1.0 { c } else { c * alpha };
+                }
+            });
+            return;
+        }
         // B as [k][n] so the column loop is contiguous.
         let yt: Vec<f32>;
         let yb: &[f32] = if tb {
