@@ -53,8 +53,10 @@ unsafe fn sdot(acc: int32x4_t, a: int8x16_t, b: int8x16_t) -> int32x4_t {
 /// Raw dot products D[i][j] = sum_t a8[i][t] * b8[t][j] for rows of `a8` (m rows of kp bytes, zero padded)
 /// and columns j0..j1 of `pb`, written to `out` (m x (j1 - j0)).
 pub unsafe fn dots(a8: &[i8], m: usize, pb: &PackedB, j0: usize, j1: usize, out: &mut [i32]) {
-    // one row (decoder steps): SDOT, no padded half of the 2x2 SMMLA blocks
-    if i8mm() && m > 1 { dots_mmla(a8, m, pb, j0, j1, out) } else { dots_sdot(a8, m, pb, j0, j1, out) }
+    // decoder steps (1-7 rows; Whisper's batch-2 beam step has 2): SDOT. Device log 2026-12-02 (magi.27, Pixel 10 Pro XL):
+    // DynamicQuantizeMatMul per Whisper decoder step was ~190 ms with 1 row (SDOT) but 620-900 ms with 2 rows (SMMLA).
+    // SMMLA is kept for the encoders (hundreds of rows). Integer sums: identical either way.
+    if i8mm() && m >= 8 { dots_mmla(a8, m, pb, j0, j1, out) } else { dots_sdot(a8, m, pb, j0, j1, out) }
 }
 
 /// Tensor G5 (Pixel 10 Pro XL) has i8mm: SMMLA does a 2x2 block over 8 k per instruction, twice SDOT's work.
