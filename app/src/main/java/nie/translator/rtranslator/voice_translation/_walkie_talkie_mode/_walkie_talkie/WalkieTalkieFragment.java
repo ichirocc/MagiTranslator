@@ -595,6 +595,14 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
     @Override
     public void onStop() {
         super.onStop();
+        //a manual (M) recording still running when the screen goes away was never stopped: each segment ended at the
+        //~29 s limit and the next one started, every 27.8 s for 30 minutes (device log magi.27). Only the button that
+        //is listening is stopped (the service has one recorder: stopping another side would end this one too).
+        if (!isMicAutomatic && walkieTalkieServiceCommunicator != null) {
+            if (leftMicrophone != null && leftMicrophone.isListening()) walkieTalkieServiceCommunicator.stopRecognizingFirstLanguage();
+            else if (rightMicrophone != null && rightMicrophone.isListening()) walkieTalkieServiceCommunicator.stopRecognizingSecondLanguage();
+            else if (microphone != null && microphone.isListening()) walkieTalkieServiceCommunicator.stopRecognizingAutoLanguage();
+        }
         mHandler.removeCallbacksAndMessages(null);
         firstLanguageSelector.setOnClickListener(null);
         secondLanguageSelector.setOnClickListener(null);
