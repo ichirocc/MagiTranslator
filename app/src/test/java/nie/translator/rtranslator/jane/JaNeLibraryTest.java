@@ -416,6 +416,10 @@ public class JaNeLibraryTest {
         yes(!GitHubFiles.isAllowed("http://github.com/o/r/d.tsv"), "http refused");
         yes(!GitHubFiles.isAllowed("https://github.com.evil.example/d.tsv"), "look-alike host refused");
         yes(!GitHubFiles.isAllowed("https://user@github.com/d.tsv"), "user info refused");
+        eq("शय्याघाउ", PlamoPrompt.withoutNote("शय्याघाउ (बेडसोर)"), "glossary note dropped for the model");
+        eq("सार्ने", PlamoPrompt.withoutNote("सार्ने (ओछ्यान, ह्वीलचियर आदिबाट)"), "glossary note with commas dropped");
+        eq("(बेडसोर)", PlamoPrompt.withoutNote("(बेडसोर)"), "a rendering that is only a note is kept");
+        yes(!PlamoPrompt.build("ja", "ne", "褥瘡に注意", null, java.util.Collections.singletonList(new Glossary.Term("褥瘡", "शय्याघाउ (बेडसोर)", false)), false).contains("बेडसोर"), "prompt glossary without the note");
         eq("https://raw.githubusercontent.com/ichirocc/MagiTranslator/main/dictionaries/phrases.tsv",
                 GitHubFiles.rawUrl("https://github.com/ichirocc/MagiTranslator/blob/main/dictionaries/phrases.tsv"), "file page address -> raw file");
         eq("https://raw.githubusercontent.com/o/r/main/d.tsv", GitHubFiles.rawUrl("https://github.com/o/r/blob/main/d.tsv?plain=1"), "page address with query");

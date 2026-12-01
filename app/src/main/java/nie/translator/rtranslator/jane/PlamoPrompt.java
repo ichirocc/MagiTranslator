@@ -44,11 +44,21 @@ public final class PlamoPrompt {
         }
         if (terms != null && !terms.isEmpty()) {
             p.append(TAG).append("glossary");
-            for (Glossary.Term t : terms) p.append(INDEX).append(clean(t.source)).append(ITEM).append(clean(t.target));
+            for (Glossary.Term t : terms) p.append(INDEX).append(clean(t.source)).append(ITEM).append(withoutNote(clean(t.target)));
         }
         input(p, src, text);
         output(p, tgt, polite && "ja".equals(tgt));
         return p.toString();
+    }
+
+    // "शय्याघाउ (बेडसोर)": the note in brackets explains the term to a reader; given to the model it was copied
+    // into the translation ("सार्ने (ओछ्यान, ह्वीलचियर आदिबाट) बेडमा जाँदा")
+    private static final Pattern NOTE = Pattern.compile("\\s*[(（][^()（）]*[)）]");
+
+    /** A glossary rendering without its bracketed notes (the whole text when nothing else is left). */
+    static String withoutNote(String target) {
+        String t = NOTE.matcher(target).replaceAll("").trim();
+        return t.isEmpty() ? target : t;
     }
 
     private static void input(StringBuilder p, String lang, String text) {
