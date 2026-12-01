@@ -85,3 +85,7 @@ OSes are no longer developed for.
   speed unknown (qemu emulates SVE slowly: not a device timing). Not enabled until measured on the device.
 - Whisper encoder profile on arm64 (qemu cortex-a710, app model): FusedMatMul + MatMul (float attention) 55%,
   DynamicQuantizeMatMul (SDOT) 21%, Softmax 9%, MatMulIntegerToFloat 5%.
+- MatMulNBits (MADLAD / HY-MT) on arm64: SDOT block sums (f28aa76), and for decoder steps (1-2 rows) SDOT straight on
+  the packed 4-bit bytes (4c46067: qemu MatMulNBits per step 5.36 -> 2.39 s). An SMMLA (i8mm) 2x2 variant for the
+  encoders is bit-identical but showed no gain under qemu (17.9 vs 17.3 s); it waits on branch
+  `feat/matmulnbits-smmla` for a device A/B.
