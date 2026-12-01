@@ -71,6 +71,7 @@ fn fma(a: f32, b: f32, c: f32) -> f32 {
 // literals, the others are double literals converted to float.
 const C_EXP_HI: f32 = 88.3762626647949;
 const C_EXP_LO: f32 = -88.3762626647949;
+#[allow(clippy::approx_constant)] // the literal of the C++ source, kept for bit-exactness
 const C_LOG2EF: f32 = 1.44269504088896341_f64 as f32;
 const C_EXP_C1: f32 = 0.693359375_f64 as f32;
 const C_EXP_C2: f32 = -2.12194440e-4_f64 as f32;
@@ -109,6 +110,7 @@ pub fn exp_ps(x: f32) -> f32 {
     y * f32::from_bits(mm as u32)
 }
 
+#[allow(clippy::approx_constant)] // the literal of the C++ source, kept for bit-exactness
 const C_SQRTHF: f32 = 0.707106781186547524_f64 as f32;
 const C_LOG_P: [f32; 9] = [
     7.0376836292E-2_f64 as f32,

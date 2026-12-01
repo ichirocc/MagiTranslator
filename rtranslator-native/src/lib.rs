@@ -4,6 +4,10 @@
 //! entry points (feature `jni`) keep the exact symbol names of the C++
 //! originals, so the Java side of RTranslator works unchanged.
 
+// Constants and loops mirror the C/C++ sources they reproduce bit for bit (Marian, MLAS, ggml, fastText):
+// their literals keep the source's digits and their index loops the source's order.
+#![allow(clippy::excessive_precision, clippy::needless_range_loop, clippy::too_many_arguments, clippy::type_complexity)]
+
 pub mod cache_container;
 pub mod proto;
 pub mod sentencepiece;

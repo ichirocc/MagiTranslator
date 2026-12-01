@@ -649,6 +649,7 @@ impl Model {
                     let k = p.wk.apply(&vals, b * t);
                     let v = p.wv.apply(&vals, b * t);
                     // triangle mask for a single query row is all ones -> -0.0
+                    #[allow(clippy::eq_op)] // Marian's (1 - mask) * factor with an all-ones mask, as computed there
                     let mask = vec![(1.0f32 - 1.0) * MASK_FACTOR; b * t];
                     x = self.layer_attention(p, &x, b, 1, &k, &v, t, &mask);
                 }
