@@ -317,11 +317,25 @@ public class LanguageResourcesManager {
         //load of lingua resources for language detection in walkieTalkie mode
         if(rtranslatorMode == Global.RTranslatorMode.WALKIE_TALKIE_MODE) {
             synchronized (linguaLock) {
-                if(linguaLanguageDetector != null) linguaLanguageDetector.unloadLanguageModels();
-                linguaLanguageDetector = buildDetectorFromLocales(new CustomLocale[]{srcLang, tgtLang});
+                //the same pair again (start-up, screen changes and settings call this several times): the detector
+                //already built for it is kept (a rebuild took ~0.5 s on the Pixel 10 Pro XL, five times at start-up)
+                String pair = linguaPairKey(srcLang, tgtLang);
+                if (linguaLanguageDetector == null || !pair.equals(linguaPair)) {
+                    if(linguaLanguageDetector != null) linguaLanguageDetector.unloadLanguageModels();
+                    linguaLanguageDetector = buildDetectorFromLocales(new CustomLocale[]{srcLang, tgtLang});
+                    linguaPair = pair;
+                }
             }
         }
         Log.d("performance_resources", "Resources loaded in: "+(System.currentTimeMillis()-time));
+    }
+
+    /** the languages the current detector was built for (order-free: the detector is symmetric) */
+    private String linguaPair = null;
+
+    static String linguaPairKey(CustomLocale a, CustomLocale b) {
+        String x = a.getISO3Language(), y = b.getISO3Language();
+        return x.compareTo(y) <= 0 ? x + "|" + y : y + "|" + x;
     }
 
     private static LanguageDetector buildDetectorFromLocales(CustomLocale[] locales) {
