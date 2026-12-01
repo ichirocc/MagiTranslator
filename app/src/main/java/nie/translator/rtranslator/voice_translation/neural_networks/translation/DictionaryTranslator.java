@@ -7,7 +7,8 @@ import java.util.Objects;
 import nie.translator.rtranslator.tools.CustomLocale;
 import nie.translator.rtranslator.tools.TextTools;
 
-//todo: aggiungere una vera gestione degli errori (basata sulle eccezioni)
+// Errors: the native library raises a Java RuntimeException (e.g. a dictionary that cannot be opened) instead of
+// aborting the process; a word that is not found returns null / false.
 public class DictionaryTranslator {
     //Used to load BergamotTranslator.cpp with bergamot library on application startup
     static {

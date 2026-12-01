@@ -68,7 +68,8 @@ public class BergamotTranslator {
         cleanupNative();
     }
 
-    //todo: aggiungere una vera gestione degli errori (basata sulle eccezioni)
+    // Errors: missing model files throw here; the native library raises a Java RuntimeException instead of aborting;
+    // a null translation is reported by Translator as INVALID_MODEL_OUTPUT (not an empty success).
     private static String modelConfigGeneration(Context context, String lang, ModelType modelType) throws Exception{
         String basePath;
         if(Global.USE_EXTERNAL_MEMORY_FOR_RESOURCES){
