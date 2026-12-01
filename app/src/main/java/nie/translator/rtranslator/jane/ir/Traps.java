@@ -79,8 +79,15 @@ public final class Traps {
     public static boolean careWordSwapped(String ja, String ne) {
         if (JA_ITCH.matcher(ja).find() && !JA_PAIN.matcher(ja).find() && NE_PAIN.matcher(ne).find() && !NE_ITCH.matcher(ne).find()) return true;
         if (JA_CAUSATIVE.matcher(ja).find() && NE_SELF_EAT.matcher(ne).find() && !NE_CAUSATIVE.matcher(ne).find()) return true;
+        if (JA_EYE_DROPS.matcher(ja).find() && (!NE_EYE.matcher(ne).find() || NE_ORAL.matcher(ne).find())) return true;
         return JA_BREAK.matcher(ja).find() && !JA_DAY_OFF.matcher(ja).find() && NE_DAY_OFF.matcher(ne).find();
     }
+
+    // 目薬 / 点眼 (eye drops): the Nepali must say "eye" (आँखा) and not an oral-medicine verb. Device, 2026-12-02:
+    // 目薬を一つずつしてください -> आईडिप ... लिनुहोस् (a made-up "eye drop" and "take it", read as swallowing)
+    private static final Pattern JA_EYE_DROPS = Pattern.compile("目薬|点眼");
+    private static final Pattern NE_EYE = Pattern.compile("आँखा|आंखा");
+    private static final Pattern NE_ORAL = Pattern.compile("खानुहोस्|पिउनुहोस्|निल्नुहोस्|लिनुहोस्");
 
     // --- ne -> ja: "can I or not" (सक्छु कि सक्दिनँ) rendered as a flat "I cannot"
     private static final Pattern NE_CAN_OR_NOT = Pattern.compile("सक्छु कि सक्दिनँ|सक्छु कि सक्दिन");
