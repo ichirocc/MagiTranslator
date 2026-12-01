@@ -561,12 +561,14 @@ public class Recognizer extends NeuralNetworkApi {
                         if(!finished1) {
                             max = Utils.getIndexOfLargest(j >= prefixLen ? constrainedLogits(outputValues, useNeModel ? null : data.languageCode, completeOutput) : outputValues);  // scoring keeps the raw logits
                             if (j >= firstRecordedStep) completeOutput.add(max);
+                            if (j >= prefixLen && max != eos) max = stopIfLooping(completeOutput, max, eos, 1);
                         }
                         if(batchSize == 2){
                             outputValues2 = value[1][0];
                             if(!finished2) {
                                 max2 = Utils.getIndexOfLargest(j >= prefixLen ? constrainedLogits(outputValues2, data.neDual ? null : data.languageCode2, completeOutput2) : outputValues2);  // scoring keeps the raw logits
                                 if (j >= firstRecordedStep) completeOutput2.add(max2);
+                                if (j >= prefixLen && max2 != eos) max2 = stopIfLooping(completeOutput2, max2, eos, 2);
                             }
                         }
                         //We prepare the inputs for the next iteration
@@ -742,6 +744,19 @@ public class Recognizer extends NeuralNetworkApi {
 
     // ===== MagiTranslator: Nepali decoding constraints =====
     private static final int EOS_TOKEN_ID = 50257;
+
+    /**
+     * A row whose output ends in a repeated pattern (DecodeLoop) is cut to one copy and ended as if the model had emitted
+     * the end token; else the chosen token is returned unchanged. Content starts at index 3 (after the forced prefix).
+     */
+    private static int stopIfLooping(java.util.ArrayList<Integer> output, int chosen, int eos, int row) {
+        int cut = DecodeLoop.repeatedTail(output, 3);
+        if (cut == 0) return chosen;
+        for (int i = 0; i < cut; i++) output.remove(output.size() - 1);
+        output.add(eos);
+        android.util.Log.i("result", "row " + row + ": repeating tail cut (" + cut + " tokens), decoding stopped");
+        return eos;
+    }
     private static final int START_OF_PREV_TOKEN_ID = 50361;
     private static final int NO_SPEECH_TOKEN_ID = 50362;
     private static final double NO_SPEECH_THRESHOLD = 0.6;
