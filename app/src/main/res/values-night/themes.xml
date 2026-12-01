@@ -59,7 +59,7 @@
         <!-- Set a background behind the splash screen icon. -->
         <item name="windowSplashScreenIconBackgroundColor">@color/black</item>
         <!-- Use windowSplashScreenAnimatedIcon to add a drawable or an animated drawable. -->
-        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_screen</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>   <!-- the redesigned launcher icon (was the old logo) -->
         <!-- Set the theme of the Activity that follows your splash screen. -->
         <item name="postSplashScreenTheme">@style/Theme.RTranslator</item>
     </style>
