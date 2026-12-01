@@ -2,8 +2,15 @@
 //! computed by exactly one thread with the same arithmetic as the serial
 //! code, so results do not depend on the thread count.
 
-/// Number of worker threads (RTRANSLATOR_THREADS, default: available cores, max 8).
+static OVERRIDE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Sets the worker thread count (the Java ThreadingOptions' global intra-op count); 0 = default.
+pub fn set_threads(n: usize) { OVERRIDE.store(n, std::sync::atomic::Ordering::Relaxed); }
+
+/// Number of worker threads (set_threads, else RTRANSLATOR_THREADS, default: available cores, max 8).
 pub fn threads() -> usize {
+    let o = OVERRIDE.load(std::sync::atomic::Ordering::Relaxed);
+    if o > 0 { return o; }
     static T: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
     *T.get_or_init(|| {
         std::env::var("RTRANSLATOR_THREADS")

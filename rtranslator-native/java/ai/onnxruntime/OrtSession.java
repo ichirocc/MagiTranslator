@@ -18,7 +18,13 @@ public class OrtSession implements AutoCloseable {
     private final List<String> outputNames;
 
     OrtSession(String path, int optLevel) throws OrtException {
-        handle = nativeLoad(path, optLevel);
+        // ORT's error codes for what TranslationEngineErrorCode distinguishes: a missing file, a bad model
+        if (!new java.io.File(path).isFile()) throw new OrtException(OrtException.OrtErrorCode.ORT_NO_SUCHFILE, "Load model from " + path + " failed: file not found");
+        try {
+            handle = nativeLoad(path, optLevel);
+        } catch (OrtException e) {
+            throw new OrtException(OrtException.OrtErrorCode.ORT_INVALID_PROTOBUF, e.getMessage());
+        }
         inputNames = java.util.Arrays.asList(nativeNames(handle, false));
         outputNames = java.util.Arrays.asList(nativeNames(handle, true));
     }
@@ -29,10 +35,19 @@ public class OrtSession implements AutoCloseable {
     public long getNumOutputs() { return outputNames.size(); }
 
     public Result run(Map<String, ? extends OnnxTensor> inputs) throws OrtException {
-        return run(inputs, new LinkedHashSet<>(outputNames));
+        return run(inputs, new LinkedHashSet<>(outputNames), null);
+    }
+
+    public Result run(Map<String, ? extends OnnxTensor> inputs, RunOptions runOptions) throws OrtException {
+        return run(inputs, new LinkedHashSet<>(outputNames), runOptions);
     }
 
     public Result run(Map<String, ? extends OnnxTensor> inputs, Set<String> requestedOutputs) throws OrtException {
+        return run(inputs, requestedOutputs, null);
+    }
+
+    /** With RunOptions: setTerminate(true) from another thread stops the run before its next node. */
+    public Result run(Map<String, ? extends OnnxTensor> inputs, Set<String> requestedOutputs, RunOptions runOptions) throws OrtException {
         if (handle == 0) throw new OrtException("session is closed");
         int n = inputs.size();
         String[] names = new String[n];
@@ -52,7 +67,7 @@ public class OrtSession implements AutoCloseable {
         i = 0;
         for (String o : outputNames) if (requestedOutputs.contains(o)) outs[i++] = o;
         for (String o : requestedOutputs) if (!outputNames.contains(o)) throw new OrtException("unknown output " + o);
-        Object[] r = nativeRun(handle, names, types, shapes, datas, outs);
+        Object[] r = nativeRun(handle, names, types, shapes, datas, outs, runOptions == null ? 0 : runOptions.handle);
         OnnxValue[] values = new OnnxValue[outs.length];
         boolean[] owned = new boolean[outs.length];
         for (int k = 0; k < outs.length; k++) {
@@ -83,7 +98,7 @@ public class OrtSession implements AutoCloseable {
     private static native long nativeLoad(String path, int optLevel) throws OrtException;
     private static native void nativeClose(long handle);
     private static native String[] nativeNames(long handle, boolean outputs);
-    private static native Object[] nativeRun(long handle, String[] names, int[] types, long[][] shapes, Object[] datas, String[] outNames) throws OrtException;
+    private static native Object[] nativeRun(long handle, String[] names, int[] types, long[][] shapes, Object[] datas, String[] outNames, long runOptions) throws OrtException;
 
     /** Session options: the optimisation level selects the graph rewrites; the rest is accepted for API compatibility. */
     public static class SessionOptions implements AutoCloseable {
@@ -104,10 +119,26 @@ public class OrtSession implements AutoCloseable {
         public void setExecutionMode(ExecutionMode m) {}
         public void registerCustomOpLibrary(String path) {}
         public void addConfigEntry(String k, String v) {}
+        /** The environment's pool (ThreadingOptions) is the only pool here. */
+        public void disablePerSessionThreads() {}
         @Override public void close() {}
     }
 
     /** Session outputs; the private (String[], OnnxValue[], boolean[]) constructor is used reflectively by RTranslator. */
+    /** Per-run options; only the terminate flag has an effect. */
+    public static class RunOptions implements AutoCloseable {
+        long handle = nativeNew();
+        public RunOptions() throws OrtException {}
+        public synchronized void setTerminate(boolean terminate) throws OrtException { if (handle != 0) nativeSetTerminate(handle, terminate); }
+        public void setRunTag(String tag) {}
+        public void setLogLevel(OrtLoggingLevel level) {}
+        public void addRunConfigEntry(String k, String v) {}
+        @Override public synchronized void close() { if (handle != 0) { nativeFree(handle); handle = 0; } }
+        private static native long nativeNew();
+        private static native void nativeSetTerminate(long h, boolean v);
+        private static native void nativeFree(long h);
+    }
+
     public static class Result implements AutoCloseable, Iterable<Map.Entry<String, OnnxValue>> {
         private final String[] names;
         private final OnnxValue[] values;
