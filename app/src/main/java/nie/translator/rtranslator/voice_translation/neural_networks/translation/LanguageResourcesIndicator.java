@@ -153,6 +153,15 @@ public class LanguageResourcesIndicator {
     }
 
 
+    /** Whether this mode's resources of this type are loaded. */
+    public boolean isResourceTypeLoaded(Global.RTranslatorMode rtranslatorMode, ResourceType resourceType){
+        switch (rtranslatorMode){
+            case TEXT_TRANSLATION_MODE: return textTranslationResourcesLoaded.contains(resourceType);
+            case WALKIE_TALKIE_MODE: return walkieTalkieResourcesLoaded.contains(resourceType);
+            default: return conversationResourcesLoaded.contains(resourceType);
+        }
+    }
+
     public boolean isResourceTypeLoaded(ResourceType resourceType){
         return textTranslationResourcesLoaded.contains(resourceType) || walkieTalkieResourcesLoaded.contains(resourceType) || conversationResourcesLoaded.contains(resourceType);
     }
