@@ -134,3 +134,15 @@ lane-wise fma per block, (l0+l1)+(l2+l3), + correction). External tensor data su
 Original model files + Rust rewrites vs arm64 ORT 1.31.1 EXTENDED (cortex-a710), end to end:
 MADLAD encoder, decoder, cache initializer, embed and HY-MT: all outputs bit-identical.
 NLLB / Whisper graphs are unchanged by the pass.
+
+## Silero VAD (android-vad 2.0.10, `silero_vad.onnx`), arm64 1.31.1 / cortex-a710
+The whole graph is one If (sr == 16000) with nested Ifs: `tools/inline_if.py` inlines the taken
+branches so `ort_prep.py` can expose the 112 values inside (`tools/specs/silero_in.py`).
+* Conv (1-D, groups, stride, pads): im2col per group, then MLAS SGEMM with B not prepacked
+  (`matmul`'s K-block rules; M/g == 1 is one fma chain), bias added after. Depthwise k=5,
+  pointwise, strided and k=256/stride-64 STFT-like convs all bit-exact.
+* LSTM (forward): gates = (fma chain of W x) + (fma chain of R h) + (Wb + Rb); MLAS logistic /
+  tanh; c = fma(f, c_prev, i * g); h = o * tanh(c).
+* ReduceMean over an inner axis: rows added in order, divided by R.
+All 112 intermediates bit-exact; the original model (If, ALL_OPT as android-vad creates it) gives
+identical outputs for 16 kHz and 8 kHz inputs at several levels.
