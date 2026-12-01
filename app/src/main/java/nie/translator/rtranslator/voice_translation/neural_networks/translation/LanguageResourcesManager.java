@@ -23,7 +23,8 @@ import nie.translator.rtranslator.databases.tatoeba.LinksData;
 import nie.translator.rtranslator.databases.tatoeba.TatoebaDbWrapper;
 import nie.translator.rtranslator.tools.CustomLocale;
 
-//todo: gestire la concorrenza (qui o in translator, dipende dall'esecuzione di mozilla e della ricerca in tatoeba)
+// Concurrency: Translator uses these resources under its langResourcesLock; the Lingua detector, which LanguageDetector
+// calls from its own thread without that lock, is guarded by linguaLock (detection vs. swap / unload).
 
 /**
  * This class will manage the resources for the languages used in each rtranslatorMode (TEXT_TRANSLATION_MODE || WALKIE_TALKIE_MODE || CONVERSATION_MODE),
@@ -53,7 +54,8 @@ public class LanguageResourcesManager {
     private final TatoebaDbWrapper tatoebaDb;
     private final Map<String, LinksData.DataMap> tatoebaLinks = new HashMap<>();
     @Nullable
-    private LanguageDetector linguaLanguageDetector;
+    private LanguageDetector linguaLanguageDetector;   //guarded by linguaLock
+    private final Object linguaLock = new Object();
     private boolean useMozillaForTranslation = false;
     private boolean useMozillaForVoiceTranslation = false;
     private boolean useTatoeba = false;
@@ -218,6 +220,14 @@ public class LanguageResourcesManager {
     }
 
     public String detectLanguageWithLingua(String text){
+        //a detection (milliseconds) and a language switch (unload + rebuild) never overlap: the switch used to unload the
+        //models of the detector a running detection was using
+        synchronized (linguaLock) {
+            return detectLanguageWithLinguaLocked(text);
+        }
+    }
+
+    private String detectLanguageWithLinguaLocked(String text){
         if (linguaLanguageDetector == null || text == null || text.trim().isEmpty()) {
             return "und";
         }
@@ -306,8 +316,10 @@ public class LanguageResourcesManager {
         }
         //load of lingua resources for language detection in walkieTalkie mode
         if(rtranslatorMode == Global.RTranslatorMode.WALKIE_TALKIE_MODE) {
-            if(linguaLanguageDetector != null) linguaLanguageDetector.unloadLanguageModels();
-            linguaLanguageDetector = buildDetectorFromLocales(new CustomLocale[]{srcLang, tgtLang});
+            synchronized (linguaLock) {
+                if(linguaLanguageDetector != null) linguaLanguageDetector.unloadLanguageModels();
+                linguaLanguageDetector = buildDetectorFromLocales(new CustomLocale[]{srcLang, tgtLang});
+            }
         }
         Log.d("performance_resources", "Resources loaded in: "+(System.currentTimeMillis()-time));
     }
