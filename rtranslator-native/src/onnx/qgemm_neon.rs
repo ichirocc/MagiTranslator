@@ -53,7 +53,8 @@ unsafe fn sdot(acc: int32x4_t, a: int8x16_t, b: int8x16_t) -> int32x4_t {
 /// Raw dot products D[i][j] = sum_t a8[i][t] * b8[t][j] for rows of `a8` (m rows of kp bytes, zero padded)
 /// and columns j0..j1 of `pb`, written to `out` (m x (j1 - j0)).
 pub unsafe fn dots(a8: &[i8], m: usize, pb: &PackedB, j0: usize, j1: usize, out: &mut [i32]) {
-    if i8mm() { dots_mmla(a8, m, pb, j0, j1, out) } else { dots_sdot(a8, m, pb, j0, j1, out) }
+    // one row (decoder steps): SDOT, no padded half of the 2x2 SMMLA blocks
+    if i8mm() && m > 1 { dots_mmla(a8, m, pb, j0, j1, out) } else { dots_sdot(a8, m, pb, j0, j1, out) }
 }
 
 /// Tensor G5 (Pixel 10 Pro XL) has i8mm: SMMLA does a 2x2 block over 8 k per instruction, twice SDOT's work.
@@ -79,6 +80,7 @@ pub unsafe fn dots_mmla(a8: &[i8], m: usize, pb: &PackedB, j0: usize, j1: usize,
     let zero = vec![0i8; kp];
     let mut i = 0;
     while i < m {
+        let lower = m - i > 2;   // rows i+2, i+3 exist
         let ap: [*const i8; 4] = std::array::from_fn(|r| if i + r < m { a8.as_ptr().add((i + r) * kp) } else { zero.as_ptr() });
         let mut j = j0;
         while j < j1 {
@@ -92,8 +94,7 @@ pub unsafe fn dots_mmla(a8: &[i8], m: usize, pb: &PackedB, j0: usize, j1: usize,
                 let b23 = vcombine_s8(vld1_s8(bp[2].add(t)), vld1_s8(bp[3].add(t)));
                 acc[0] = smmla(acc[0], a01, b01);
                 acc[1] = smmla(acc[1], a01, b23);
-                acc[2] = smmla(acc[2], a23, b01);
-                acc[3] = smmla(acc[3], a23, b23);
+                if lower { acc[2] = smmla(acc[2], a23, b01); acc[3] = smmla(acc[3], a23, b23); }
                 t += 8;
             }
             for (q, v) in acc.iter().enumerate() {
