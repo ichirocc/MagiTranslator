@@ -372,19 +372,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
                 });
                 Log.d("restore_attributes", "language selector listeners");
 
-                // setting of the selected languages (redundant, todo: decide if I can remove it safely)
-                /*walkieTalkieServiceCommunicator.getFirstLanguage(new WalkieTalkieService.LanguageListener() {
-                    @Override
-                    public void onLanguage(CustomLocale language) {
-                        setFirstLanguage(language);
-                    }
-                });
-                walkieTalkieServiceCommunicator.getSecondLanguage(new WalkieTalkieService.LanguageListener() {
-                    @Override
-                    public void onLanguage(CustomLocale language) {
-                        setSecondLanguage(language);
-                    }
-                });*/
+                // the selected languages are already set from the service above (a second, commented-out copy was removed)
             }
 
             @Override
