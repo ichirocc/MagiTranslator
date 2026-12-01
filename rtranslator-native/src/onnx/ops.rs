@@ -811,9 +811,13 @@ fn matmul(ins: &[Option<&Tensor>], ta: bool, tb: bool, alpha: f32, b_const: bool
     // M == 1 with a dynamic B takes MLAS's GEMV path: one fma chain over K.
     let skb = if m == 1 && !b_const { k.max(1) } else { sgemm_stride_k(n, k, b_const) };
     // one batch (attention head ...) per task when there are several: each output keeps its order
-    let run_batch = |bi: usize, o: &mut [f32]| {
+    // rows i0..i1 of one batch (attention head ...): each output keeps its own fma order, so a split by
+    // batch or by rows cannot change any value; `m` below is the row count of this part
+    let full_m = m;
+    let run_rows = |bi: usize, i0: usize, i1: usize, o: &mut [f32]| {
+        let m = i1 - i0;
         let (pa, pb) = (ia[bi], ib[bi]);
-        let xa = &x[pa * m * k..(pa + 1) * m * k];
+        let xa = if ta { &x[pa * full_m * k..(pa + 1) * full_m * k] } else { &x[pa * full_m * k + i0 * k..pa * full_m * k + i1 * k] };
         let yb_raw = &y[pb * k * n..(pb + 1) * k * n];
         // one row times a transposed B in one K-block (MLAS's GEMV case, attention q.K^T in a decoder step):
         // each output is the fma chain over k of a row of B as stored, then alpha, the same arithmetic as the
@@ -872,12 +876,20 @@ fn matmul(ins: &[Option<&Tensor>], ta: bool, tb: bool, alpha: f32, b_const: bool
     let nb = ia.len();
     let nth = super::par::threads();
     if nb >= 2 && nth > 1 && m * n * nb > 4096 {
-        let per = (nb + nth - 1) / nth;
-        super::par::chunks(&mut out, per * m * n, nth, |ci, chunk| super::par::serial(|| {
-            for (j, o) in chunk.chunks_mut(m * n).enumerate() { run_batch(ci * per + j, o); }
+        // enough tasks for every worker: each head split by rows (row-major A only) into parts of >= 8 rows
+        let split = if ta || std::env::var_os("RTRANSLATOR_NO_ROW_SPLIT").is_some() { 1 } else { (4 * nth).div_ceil(nb).min(m / 8).max(1) };
+        let rp = m.div_ceil(split);
+        let parts = m.div_ceil(rp);
+        let op = &super::par::SendPtr(out.as_mut_ptr());
+        super::pool::run(nb * parts, nth, &|t| super::par::serial(|| {
+            let (bi, pi) = (t / parts, t % parts);
+            let (i0, i1) = (pi * rp, ((pi + 1) * rp).min(m));
+            // disjoint rows of the output, one task each
+            let o = unsafe { std::slice::from_raw_parts_mut(op.0.add(bi * m * n + i0 * n), (i1 - i0) * n) };
+            run_rows(bi, i0, i1, o);
         }));
     } else {
-        for (bi, o) in out.chunks_mut(m * n).enumerate() { run_batch(bi, o); }
+        for (bi, o) in out.chunks_mut(m * n).enumerate() { run_rows(bi, 0, m, o); }
     }
     let mut shape = batch;
     shape.push(m);
