@@ -23,9 +23,9 @@ ext {
     grpcVersion = '1.11.0'
 }
 
-// Native backend: 'rust' (default: rtranslator-native, one Rust library for SentencePiece, fastText, Bergamot,
-// the dictionary, the ONNX models and PLaMo, bit-exact with the arm64 C++/ORT builds) or 'cpp' (the previous C++
-// NDK libraries + onnxruntime-android, kept as a fallback: ./gradlew assembleRelease -Pnative=cpp)
+// Native backend: 'rust' (default: rtranslator-native, one Rust library for all the native code, bit-exact with
+// the arm64 C++ / ONNX Runtime builds) or 'cpp' (the C++ NDK libraries + onnxruntime-android, kept as a
+// fallback: ./gradlew assembleRelease -Pnative=cpp)
 def nativeBackend = (project.findProperty('native') ?: 'rust').toString()
 if (!['cpp', 'rust'].contains(nativeBackend)) throw new GradleException("-Pnative must be cpp or rust, not " + nativeBackend)
 def rustNative = nativeBackend == 'rust'
