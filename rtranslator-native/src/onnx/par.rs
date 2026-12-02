@@ -7,7 +7,7 @@ static OVERRIDE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize
 /// Sets the worker thread count (the Java ThreadingOptions' global intra-op count); 0 = default.
 /// Bounded by the cores (at most 2x, and 64): a larger value from Java would only add contending threads.
 pub fn set_threads(n: usize) {
-    let cores = std::thread::available_parallelism().map_or(8, |c| c.get());
+    let cores = crate::onnx::pool::cpu_count();
     OVERRIDE.store(n.min(2 * cores).min(64), std::sync::atomic::Ordering::Relaxed);
 }
 
@@ -140,7 +140,7 @@ fn read_capacities() -> Vec<u32> {
 fn default_threads() -> usize {
     match capable_cores(&read_capacities()) {
         Some(n) => n.saturating_sub(1).max(1),
-        None => std::thread::available_parallelism().map_or(1, |n| n.get()).min(8),
+        None => crate::onnx::pool::cpu_count().min(8),
     }
 }
 #[cfg(test)]

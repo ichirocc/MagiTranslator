@@ -33,6 +33,17 @@ fn pool() -> &'static Pool {
     })
 }
 
+/// The number of CPUs from /sys/devices/system/cpu (cpuN directories), not std's available_parallelism: that
+/// reads the cgroup CPU quota, which Android's SELinux denies to apps (avc: denied { search } cgroup2 / cgroup,
+/// logged at every call). Falls back to available_parallelism where sysfs has no cpu directories (not Android).
+pub fn cpu_count() -> usize {
+    static N: OnceLock<usize> = OnceLock::new();
+    *N.get_or_init(|| {
+        let n = (0..256).take_while(|i| std::path::Path::new(&format!("/sys/devices/system/cpu/cpu{i}")).exists()).count();
+        if n > 0 { n } else { std::thread::available_parallelism().map_or(1, |c| c.get()) }
+    })
+}
+
 /// The performance cores (cpufreq max above the slowest cluster); all cores when they are alike or unknown.
 pub fn performance_cpus() -> Vec<usize> {
     static C: OnceLock<Vec<usize>> = OnceLock::new();

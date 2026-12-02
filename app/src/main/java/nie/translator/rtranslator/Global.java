@@ -1139,13 +1139,18 @@ public class Global extends Application implements DefaultLifecycleObserver {
     /**
      * Returns the total RAM size of the device in MB
      */
+    private int totalRamMb = -1;
+
+    /** Total RAM in MB, read once (the settings screen asked seven times in a row, each logged). */
     public int getTotalRamSize(){
+        if (totalRamMb > 0) return totalRamMb;
         ActivityManager actManager = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
         ActivityManager.MemoryInfo memInfo = new ActivityManager.MemoryInfo();
         actManager.getMemoryInfo(memInfo);
         long totalMemory = memInfo.totalMem / 1000000L;
         android.util.Log.i("memory", "Total memory: " + totalMemory);
-        return (int) totalMemory;
+        totalRamMb = (int) totalMemory;
+        return totalRamMb;
     }
 
     /**
