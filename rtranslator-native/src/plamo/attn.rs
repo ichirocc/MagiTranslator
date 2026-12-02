@@ -7,7 +7,7 @@
 //!   lanes (l0+l1)+(l2+l3)), the chunk sums added in double and the total rounded to f32;
 //! - online softmax over the visible keys in cache order with expf, V accumulated as fma(f32(v), vs, acc).
 
-use super::quant::{f16_to_f32, f32_to_f16};
+use super::quant::{f16_slice_to_f32, f32_to_f16};
 
 /// ggml_vec_dot_f32, NEON (GGML_F32_STEP 16, 4 x float32x4); leftovers added one by one after the reduction.
 pub fn vec_dot_f32(x: &[f32], y: &[f32]) -> f32 {
@@ -38,7 +38,7 @@ pub fn vec_dot_f16_f32(x: &[u16], y: &[f32]) -> f32 {
     let mut sumf = 0f64;
     let mut t = [0f32; 64];
     for (c, xc) in x.chunks(64).enumerate() {
-        for j in 0..xc.len() { t[j] = f16_to_f32(xc[j]); }
+        f16_slice_to_f32(xc, &mut t[..xc.len()]);
         sumf += vec_dot_f32(&t[..xc.len()], &y[c * 64..c * 64 + xc.len()]) as f64;
     }
     sumf as f32
@@ -59,6 +59,7 @@ pub fn attend_one_chunk(q: &[f32], k: &[u16], v: &[u16], n_kv: usize, d: usize, 
 /// unnormalised accumulator, the sum S and the maximum M.
 pub fn one_chunk_partial(q: &[f32], k: &[u16], v: &[u16], visible: &[bool], ic0: usize, ic1: usize, d: usize, scale: f32) -> (Vec<f32>, f32, f32) {
     let mut acc = vec![0f32; d];
+    let mut vf = vec![0f32; d];   // a V row widened at once; the fma order below is unchanged
     let (mut s_sum, mut m) = (0f32, f32::NEG_INFINITY);
     for ic in ic0..ic1 {
         if !visible[ic] { continue; }
@@ -74,7 +75,8 @@ pub fn one_chunk_partial(q: &[f32], k: &[u16], v: &[u16], visible: &[bool], ic0:
         } else {
             vs = (s - m).exp();
         }
-        for i in 0..d { acc[i] = f16_to_f32(v[ic * d + i]).mul_add(vs, acc[i]); }
+        f16_slice_to_f32(&v[ic * d..(ic + 1) * d], &mut vf);
+        for i in 0..d { acc[i] = vf[i].mul_add(vs, acc[i]); }
         s_sum = s_sum.mul_add(ms, vs);   // one expression: clang contracts it
     }
     (acc, s_sum, m)
@@ -89,6 +91,7 @@ pub fn attend_tiled(q: &[f32], k: &[u16], v: &[u16], visible: &[bool], d: usize,
     let mut acc = vec![0f32; d];
     let (mut s_sum, mut m) = (0f32, f32::NEG_INFINITY);
     let mut kq = [0f32; T];
+    let mut row = vec![0f32; d];   // a K or V row widened at once; the fma chains below are unchanged
     let mut ic = 0;
     while ic < n_kv {
         let kv_tile = T.min(n_kv - ic);
@@ -96,8 +99,9 @@ pub fn attend_tiled(q: &[f32], k: &[u16], v: &[u16], visible: &[bool], d: usize,
         for tk in 0..T {
             if tk >= kv_tile { kq[tk] = f32::NEG_INFINITY; continue; }
             let kr = &k[(ic + tk) * d..(ic + tk + 1) * d];
+            f16_slice_to_f32(kr, &mut row);
             let mut a = 0f32;
-            for i in 0..d { a = q[i].mul_add(f16_to_f32(kr[i]), a); }
+            for i in 0..d { a = q[i].mul_add(row[i], a); }
             a *= scale;
             kq[tk] = a + if visible[ic + tk] { 0.0 } else { f32::NEG_INFINITY };
         }
@@ -118,7 +122,8 @@ pub fn attend_tiled(q: &[f32], k: &[u16], v: &[u16], visible: &[bool], d: usize,
         s_sum = (s_sum as f64 + sum) as f32;
         for tk in 0..kv_tile {
             let vr = &v[(ic + tk) * d..(ic + tk + 1) * d];
-            for i in 0..d { acc[i] = kq[tk].mul_add(f16_to_f32(vr[i]), acc[i]); }
+            f16_slice_to_f32(vr, &mut row);
+            for i in 0..d { acc[i] = kq[tk].mul_add(row[i], acc[i]); }
         }
         ic += T;
     }

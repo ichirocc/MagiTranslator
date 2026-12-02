@@ -34,6 +34,27 @@ pub fn f16_to_f32(h: u16) -> f32 {
     f32::from_bits(bits)
 }
 
+/// f16 values to f32 (exact: every f16 is an f32). arm64: the hardware conversion (FCVTL), 4 values per
+/// instruction, instead of the branchy bit decoding per value; the same results (test below; a signalling NaN comes
+/// out quiet, none occurs in a KV cache).
+#[inline]
+pub fn f16_slice_to_f32(src: &[u16], dst: &mut [f32]) {
+    let n = src.len().min(dst.len());
+    let mut i = 0;
+    #[cfg(target_arch = "aarch64")]
+    unsafe {
+        use std::arch::aarch64::*;
+        while i + 4 <= n {
+            let h = vld1_u16(src.as_ptr().add(i));
+            let f: float32x4_t;
+            std::arch::asm!("fcvtl {f:v}.4s, {h:v}.4h", f = out(vreg) f, h = in(vreg) h, options(pure, nomem, nostack));
+            vst1q_f32(dst.as_mut_ptr().add(i), f);
+            i += 4;
+        }
+    }
+    while i < n { dst[i] = f16_to_f32(src[i]); i += 1; }
+}
+
 /// IEEE round-to-nearest-even f32 -> f16 (as the hardware conversion used by ggml on arm64).
 pub fn f32_to_f16(f: f32) -> u16 {
     let x = f.to_bits();
@@ -158,5 +179,20 @@ pub fn rms_norm(x: &[f32], eps: f32, out: &mut [f32]) {
     let scale = 1.0f32 / (mean + eps).sqrt();
     for (o, &v) in out.iter_mut().zip(x) {
         *o = v * scale;
+    }
+}
+
+#[cfg(test)]
+mod f16_tests {
+    /// the slice conversion (FCVTL on arm64) equals the bit decoding for every f16 (NaNs: both NaN)
+    #[test]
+    fn slice_conversion_matches_every_value() {
+        let all: Vec<u16> = (0..=u16::MAX).collect();
+        let mut out = vec![0f32; all.len()];
+        super::f16_slice_to_f32(&all, &mut out);
+        for (h, f) in all.iter().zip(&out) {
+            let r = super::f16_to_f32(*h);
+            if r.is_nan() { assert!(f.is_nan(), "{h:#06x}"); } else { assert_eq!(f.to_bits(), r.to_bits(), "{h:#06x}"); }
+        }
     }
 }
