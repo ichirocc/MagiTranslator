@@ -54,7 +54,10 @@ pub fn for_column_chunks_k<T: Copy + Default + Send + Sync>(out: &mut [T], m: us
     static OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     let by_work = if *OFF.get_or_init(|| std::env::var_os("RTRANSLATOR_NO_WORK_SPLIT").is_some()) { 0 } else { m * n * k / (1 << 17) };
     let t = threads().min((m * n / 4096).max(by_work).max(1)).min(n.max(1));
-    let chunk = ((n + t - 1) / t + 15) / 16 * 16;
+    // about 4 tasks per thread, claimed as threads free up: a thread that is preempted or on a slower core
+    // holds back a quarter of a share instead of a whole one (every output is still computed alone)
+    let parts = if t > 1 && !*OVERSPLIT_OFF.get_or_init(|| std::env::var_os("RTRANSLATOR_NO_OVERSPLIT").is_some()) { 4 * t } else { t };
+    let chunk = (((n + parts - 1) / parts + 15) / 16 * 16).max(16);
     let ranges: Vec<(usize, usize)> = (0..n).step_by(chunk.max(1)).map(|j0| (j0, (j0 + chunk).min(n))).collect();
     let mut bufs: Vec<Vec<T>> = ranges.iter().map(|&(a, b)| vec![T::default(); m * (b - a)]).collect();
     if ranges.len() <= 1 {
@@ -89,9 +92,12 @@ pub fn for_rows(out: &mut [f32], d: usize, f: impl Fn(usize, &mut [f32]) + Sync)
         for (r, row) in out.chunks_mut(d).enumerate() { f(r, row); }
         return;
     }
-    let per = (rows + nth - 1) / nth;
+    let parts = if *OVERSPLIT_OFF.get_or_init(|| std::env::var_os("RTRANSLATOR_NO_OVERSPLIT").is_some()) { nth } else { (4 * nth).min(rows) };
+    let per = (rows + parts - 1) / parts;
     chunks(out, per * d, nth, |ci, chunk| { for (j, row) in chunk.chunks_mut(d).enumerate() { f(ci * per + j, row); } });
 }
+
+static OVERSPLIT_OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
 
 #[derive(Clone, Copy)]
 pub(crate) struct SendPtr<T>(pub *mut T);
