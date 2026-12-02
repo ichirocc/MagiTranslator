@@ -320,21 +320,44 @@ impl NativeDecoder {
     }
 }
 
-/// The native decoder of a session (built on first use and kept in the session); None for another graph (the
-/// fine-tuned Nepali export) or with RTRANSLATOR_NO_NATIVE_WHISPER set: the interpreter then runs it.
-pub fn for_session(s: &Session) -> Option<Arc<NativeDecoder>> {
+/// What a session runs natively (built on first use from its graph, kept in Session::ext).
+enum Native { Decoder(Arc<NativeDecoder>), Encoder(NativeEncoder), CacheInit(NativeCacheInit) }
+
+fn native_of(s: &Session) -> Option<&Native> {
     if std::env::var_os("RTRANSLATOR_NO_NATIVE_WHISPER").is_some() { return None; }
-    let e = s.ext.get_or_init(|| match NativeDecoder::from_session(s) {
-        Ok(n) => {
-            crate::log::info("whisper", &format!("native decoder for {}", s.name));
-            Some(Arc::new(n) as Arc<dyn std::any::Any + Send + Sync>)
-        }
-        Err(e) => {
-            crate::log::info("whisper", &format!("{}: interpreter ({e})", s.name));
-            None
+    let e = s.ext.get_or_init(|| {
+        let g = &s.model.graph;
+        let has_in = |n: &str| g.inputs.iter().any(|i| i == n);
+        let built: Result<Native, String> = if has_in("past_key_values.0.decoder.key") {
+            NativeDecoder::from_session(s).map(|d| Native::Decoder(Arc::new(d)))
+        } else if has_in("input_features") && g.outputs.iter().any(|o| o == "last_hidden_state") {
+            NativeEncoder::from_session(s).map(Native::Encoder)
+        } else if has_in("encoder_hidden_states") && g.outputs.iter().all(|o| o.starts_with("present.")) {
+            NativeCacheInit::from_session(s).map(Native::CacheInit)
+        } else {
+            return None;
+        };
+        match built {
+            Ok(n) => { crate::log::info("whisper", &format!("{}: native", s.name)); Some(Arc::new(n) as Arc<dyn std::any::Any + Send + Sync>) }
+            Err(e) => { crate::log::info("whisper", &format!("{}: interpreter ({e})", s.name)); None }
         }
     });
-    e.as_ref().and_then(|a| a.clone().downcast::<NativeDecoder>().ok())
+    e.as_ref().and_then(|a| a.downcast_ref::<Native>())
+}
+
+/// The native decoder of a session; None for another graph (the fine-tuned Nepali export) or with
+/// RTRANSLATOR_NO_NATIVE_WHISPER set: the interpreter then runs it.
+pub fn for_session(s: &Session) -> Option<Arc<NativeDecoder>> {
+    match native_of(s) { Some(Native::Decoder(d)) => Some(d.clone()), _ => None }
+}
+
+/// Session::run for a natively run encoder / cache initializer: Ok(outputs), or Err(inputs) back for the interpreter.
+pub fn try_run(s: &Session, inputs: HashMap<String, Tensor>) -> Result<Result<Vec<Tensor>, String>, HashMap<String, Tensor>> {
+    match native_of(s) {
+        Some(Native::Encoder(e)) => Ok(e.run(inputs)),
+        Some(Native::CacheInit(c)) => Ok(c.run(s, inputs)),
+        _ => Err(inputs),
+    }
 }
 
 /// Self-attention of `s` new tokens per row over `l_tot` = past + s cached keys: per (row, position, head) the
@@ -426,5 +449,266 @@ fn weighted_values(p: &[f32], v: &[f32], o: &mut [f32]) {
         let mut c = 0f32;
         for (tt, &pt) in p.iter().enumerate() { c = pt.mul_add(v[tt * HD + j], c); }
         *oj = c;
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Encoder
+
+struct ELayer {
+    ln1: Norm,
+    qkv: Lin,
+    bq: Vec<f32>,
+    bv: Vec<f32>,
+    q_scale: f32,
+    out: Lin,
+    bo: Vec<f32>,
+    ln2: Norm,
+    fc1: Lin,
+    b1: Vec<f32>,
+    fc2: Lin,
+    b2: Vec<f32>,
+}
+
+/// Whisper-small's encoder layers written out in Rust; the front (two int8 convolutions, GELU, positions) stays a
+/// small interpreted graph. Values as the interpreter computes the export (one quantization scale per projection
+/// input, SGEMM's K-blocking in the attention products), so the hidden states are bit-identical; what goes away:
+/// the transposes and adds around every product (about a fifth of the encoder's time in device logs), three
+/// projections over one input, and the [heads, T, T] score tensor (each row's scores, softmax and values in turn).
+pub struct NativeEncoder {
+    front: Session,
+    front_out: String,
+    layers: Vec<ELayer>,
+    ln_f: Norm,
+}
+
+impl NativeEncoder {
+    pub fn from_session(s: &Session) -> Result<NativeEncoder, String> {
+        let g = &s.model.graph;
+        let gg = G { nodes: g.nodes.iter().map(|n| (n.name.as_str(), n)).collect(), init: &g.initializers };
+        // the front: nodes up to the positions' Add (/Add_2), with only the constants they read
+        let end = g.nodes.iter().position(|n| n.name == "/Add_2").ok_or("native whisper: no /Add_2 in the encoder")?;
+        let nodes: Vec<Node> = g.nodes[..=end].to_vec();
+        let used: std::collections::HashSet<&String> = nodes.iter().flat_map(|n| n.inputs.iter()).collect();
+        let initializers: HashMap<String, Tensor> = g.initializers.iter().filter(|(k, _)| used.contains(k)).map(|(k, v)| (k.clone(), v.clone())).collect();
+        let front_out = g.nodes[end].outputs[0].clone();
+        let graph = crate::onnx::model::Graph { nodes, initializers, inputs: g.inputs.clone(), outputs: vec![front_out.clone()] };
+        let front = Session { model: crate::onnx::model::Model { graph, opsets: s.model.opsets.clone() }, name: format!("{} (front)", s.name), ext: std::sync::OnceLock::new() };
+        let mut layers = Vec::new();
+        for i in 0.. {
+            let l = format!("/layers.{i}");
+            if gg.node(&format!("{l}/self_attn/q_proj/MatMul_quant")).is_err() { break; }
+            let mif = |w: &str| -> Result<(&Tensor, &Tensor, &Tensor), String> {
+                let n = format!("{l}/self_attn/{w}_proj/MatMul_quant");
+                Ok((gg.input(&n, 1)?, gg.input(&n, 3)?, gg.input(&n, 5)?))
+            };
+            let (q, k, v) = (mif("q")?, mif("k")?, mif("v")?);
+            layers.push(ELayer {
+                ln1: gg.norm(&format!("{l}/self_attn_layer_norm/Mul/LayerNormFusion/"))?,
+                qkv: Lin::new(concat_cols(&[q.0, k.0, v.0])?, concat_vec(&[q.1, k.1, v.1]), concat_vec(&[q.2, k.2, v.2]), false),
+                bq: f32s(gg.input(&format!("{l}/self_attn/q_proj/Add"), 0)?)?,
+                bv: f32s(gg.input(&format!("{l}/self_attn/v_proj/Add"), 0)?)?,
+                q_scale: gg.scalar(&format!("{l}/self_attn/Mul"), 1)?,
+                out: gg.dqmm(&format!("{l}/self_attn/out_proj/MatMul_quant"), false)?,
+                bo: f32s(gg.input(&format!("{l}/self_attn/out_proj/Add"), 0)?)?,
+                ln2: gg.norm(&format!("{l}/final_layer_norm/Mul/LayerNormFusion/"))?,
+                fc1: gg.dqmm(&format!("{l}/fc1/MatMul_quant"), false)?,
+                b1: f32s(gg.input(&format!("{l}/fc1/Add"), 0)?)?,
+                fc2: gg.dqmm(&format!("{l}/fc2/MatMul_quant"), false)?,
+                b2: f32s(gg.input(&format!("{l}/fc2/Add"), 0)?)?,
+            });
+        }
+        if layers.is_empty() { return Err("native whisper: not the base encoder export".into()); }
+        Ok(NativeEncoder { front, front_out, layers, ln_f: gg.norm("/layer_norm/Mul/LayerNormFusion/")? })
+    }
+
+    pub fn run(&self, inputs: HashMap<String, Tensor>) -> Result<Vec<Tensor>, String> {
+        let x0 = self.front.run(inputs)?.into_iter().next().ok_or_else(|| format!("no {}", self.front_out))?;
+        if x0.shape.len() != 3 || x0.shape[2] != D { return Err("native whisper: encoder front shape".into()); }
+        let (b, t) = (x0.shape[0], x0.shape[1]);
+        let rows = b * t;
+        let mut x = match x0.data { Data::F32(v) => v, _ => return Err("native whisper: front not f32".into()) };
+        for l in &self.layers {
+            if crate::onnx::terminated() { return Err("Exiting due to terminate flag being set to true.".into()); }
+            let h = l.ln1.apply(&x);
+            let qkv = l.qkv.apply(h, rows, 0)?;
+            // heads: q (scaled) [b][H][T][HD], keys transposed [b][H][HD][T], values [b][H][T][HD]
+            let per = HEADS * t * HD;
+            let mut q = vec![0f32; b * per];
+            let mut kt = vec![0f32; b * per];
+            let mut v = vec![0f32; b * per];
+            for r in 0..rows {
+                let (bb, tt) = (r / t, r % t);
+                let src = &qkv[r * 3 * D..(r + 1) * 3 * D];
+                for h in 0..HEADS {
+                    for i in 0..HD {
+                        let c = h * HD + i;
+                        q[bb * per + (h * t + tt) * HD + i] = (l.bq[c] + src[c]) * l.q_scale;
+                        kt[bb * per + (h * HD + i) * t + tt] = src[D + c];
+                        v[bb * per + (h * t + tt) * HD + i] = l.bv[c] + src[2 * D + c];
+                    }
+                }
+            }
+            let att = encoder_attention(&q, &kt, &v, b, t);
+            let o = l.out.apply(att, rows, 0)?;
+            crate::onnx::par::for_rows(&mut x, D, |r, xr| { for c in 0..D { xr[c] += l.bo[c] + o[r * D + c]; } });
+            let h = l.ln2.apply(&x);
+            let mut f = l.fc1.apply(h, rows, 0)?;
+            let n1 = l.fc1.n();
+            crate::onnx::par::for_rows(&mut f, n1, |_, fr| {
+                for (j, v) in fr.iter_mut().enumerate() {
+                    let y = l.b1[j] + *v;
+                    *v = (0.5 * y) * (crate::onnx::ops::mlas_erf(y * std::f32::consts::FRAC_1_SQRT_2) + 1.0);
+                }
+            });
+            let o = l.fc2.apply(f, rows, 0)?;
+            crate::onnx::par::for_rows(&mut x, D, |r, xr| { for c in 0..D { xr[c] += l.b2[c] + o[r * D + c]; } });
+        }
+        Ok(vec![Tensor::f32(vec![b, t, D], self.ln_f.apply(&x))])
+    }
+}
+
+/// Bidirectional attention of every position (the encoder): per (batch, head, block of rows) task, each row's
+/// scores (a 64-long fma chain per key, four keys per vector), Softmax kernel, then the values in SGEMM's K-blocks
+/// (blocks of sgemm_stride_k over the keys, each a chain, added in turn): the interpreter's FusedMatMul / Softmax /
+/// MatMul values without the [H, T, T] tensor.
+fn encoder_attention(q: &[f32], kt: &[f32], v: &[f32], b: usize, t: usize) -> Vec<f32> {
+    let per = HEADS * t * HD;
+    const ROWS: usize = 16;
+    let blocks = t.div_ceil(ROWS);
+    let skb_qk = crate::onnx::ops::sgemm_stride_k(t, HD, false);
+    let skb_pv = crate::onnx::ops::sgemm_stride_k(HD, t, false);
+    let mut out = vec![0f32; b * t * D];
+    let tasks = b * HEADS * blocks;
+    let op = &crate::onnx::par::SendPtr(out.as_mut_ptr());
+    crate::onnx::pool::run(tasks, crate::onnx::par::threads(), &|task| {
+        let (bb, rest) = (task / (HEADS * blocks), task % (HEADS * blocks));
+        let (h, blk) = (rest / blocks, rest % blocks);
+        let qh = &q[bb * per + h * t * HD..bb * per + (h + 1) * t * HD];
+        let kh = &kt[bb * per + h * HD * t..bb * per + (h + 1) * HD * t];
+        let vh = &v[bb * per + h * t * HD..bb * per + (h + 1) * t * HD];
+        let mut p = vec![0f32; t];
+        let mut o = [0f32; HD];
+        for i in blk * ROWS..((blk + 1) * ROWS).min(t) {
+            if skb_qk >= HD { scores(&qh[i * HD..(i + 1) * HD], kh, t, &mut p); } else { scores_blocked(&qh[i * HD..(i + 1) * HD], kh, t, skb_qk, &mut p); }
+            crate::onnx::ops::mlas_softmax_row(&mut p);
+            values_blocked(&p, vh, skb_pv, &mut o);
+            // disjoint: row (bb, i), head h's 64 columns
+            let dst = unsafe { std::slice::from_raw_parts_mut(op.0.add((bb * t + i) * D + h * HD), HD) };
+            dst.copy_from_slice(&o);
+        }
+    });
+    out
+}
+
+/// scores with the 64-long chain split in K-blocks of `skb` (not reached with Whisper's sizes: one block)
+fn scores_blocked(q: &[f32], kt: &[f32], t: usize, skb: usize, p: &mut [f32]) {
+    for (tt, pt) in p.iter_mut().enumerate() {
+        let mut c = 0f32;
+        let mut k0 = 0;
+        while k0 < HD {
+            let mut blk = 0f32;
+            for i in k0..(k0 + skb).min(HD) { blk = q[i].mul_add(kt[i * t + tt], blk); }
+            c = if k0 == 0 { blk } else { c + blk };
+            k0 += skb;
+        }
+        *pt = c;
+    }
+}
+
+/// o[j] = sum over K-blocks of `skb` keys of (chain over the block of p[t] * v[t][j]), blocks added in turn
+fn values_blocked(p: &[f32], v: &[f32], skb: usize, o: &mut [f32; HD]) {
+    let t = p.len();
+    let mut k0 = 0;
+    while k0 < t {
+        let k1 = (k0 + skb).min(t);
+        let mut blk = [0f32; HD];
+        weighted_values(&p[k0..k1], &v[k0 * HD..k1 * HD], &mut blk);
+        if k0 == 0 { *o = blk; } else { for j in 0..HD { o[j] += blk[j]; } }
+        k0 = k1;
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Cache initializer
+
+/// The cache initializer (every decoder layer's cross-attention keys and values from the encoder output) as one
+/// int8 product over the 24 projections (one quantization of the input, as the export's single
+/// DynamicQuantizeLinear), written straight into [B, HEADS, T, HD]: no reshape / transpose per output.
+pub struct NativeCacheInit {
+    lin: Lin,
+    /// per output (in the graph's output order): column offset in the product, bias (values only)
+    outs: Vec<(usize, Option<Vec<f32>>)>,
+}
+
+impl NativeCacheInit {
+    pub fn from_session(s: &Session) -> Result<NativeCacheInit, String> {
+        let g = &s.model.graph;
+        let gg = G { nodes: g.nodes.iter().map(|n| (n.name.as_str(), n)).collect(), init: &g.initializers };
+        let producer: HashMap<&str, &Node> = g.nodes.iter().flat_map(|n| n.outputs.iter().map(move |o| (o.as_str(), n))).collect();
+        let (mut ws, mut scales, mut zps, mut outs) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        for o in &g.outputs {
+            // present.N.encoder.{key,value} <- Transpose <- Reshape <- (Add bias <-)? MatMulIntegerToFloat
+            let mut n = *producer.get(o.as_str()).ok_or("native whisper: cache output")?;
+            let mut bias = None;
+            loop {
+                match n.op_type.as_str() {
+                    "Transpose" | "Reshape" => { n = producer.get(n.inputs[0].as_str()).ok_or("native whisper: cache chain")?; }
+                    "Add" => {
+                        bias = Some(f32s(gg.init.get(&n.inputs[0]).ok_or("native whisper: cache bias")?)?);
+                        n = producer.get(n.inputs[1].as_str()).ok_or("native whisper: cache chain")?;
+                    }
+                    "MatMulIntegerToFloat" => break,
+                    other => return Err(format!("native whisper: cache initializer op {other}")),
+                }
+            }
+            let (w, sc, zp) = (gg.init.get(&n.inputs[1]), gg.init.get(&n.inputs[3]), gg.init.get(&n.inputs[5]));
+            let (Some(w), Some(sc), Some(zp)) = (w, sc, zp) else { return Err("native whisper: cache weights".into()) };
+            outs.push((ws.len() * D, bias));
+            ws.push(w);
+            scales.push(sc);
+            zps.push(zp);
+        }
+        if outs.is_empty() { return Err("native whisper: no cache outputs".into()); }
+        Ok(NativeCacheInit { lin: Lin::new(concat_cols(&ws)?, concat_vec(&scales), concat_vec(&zps), false), outs })
+    }
+
+    pub fn run(&self, s: &Session, inputs: HashMap<String, Tensor>) -> Result<Vec<Tensor>, String> {
+        let name = s.model.graph.inputs.first().ok_or("no input")?;
+        let x = inputs.get(name).ok_or("native whisper: no encoder_hidden_states")?;
+        if x.shape.len() != 3 || x.shape[2] != D { return Err("native whisper: cache input shape".into()); }
+        let (b, t) = (x.shape[0], x.shape[1]);
+        let xf = x.as_f32()?;
+        // two-language recognition gives the same encoder output twice: one quantization scale over identical rows is
+        // the scale of one copy, so both rows' keys and values are the first row's (computed once, copied)
+        let rows_alike = b > 1 && (1..b).all(|r| xf[r * t * D..(r + 1) * t * D].iter().zip(&xf[..t * D]).all(|(p, q)| p.to_bits() == q.to_bits()));
+        if rows_alike {
+            let mut one = HashMap::new();
+            one.insert(name.clone(), Tensor::f32(vec![1, t, D], xf[..t * D].to_vec()));
+            let first = self.run(s, one)?;
+            return Ok(first.into_iter().map(|o| {
+                let v = o.as_f32().unwrap_or(&[]);
+                Tensor::f32(vec![b, HEADS, t, HD], (0..b).flat_map(|_| v.iter().copied()).collect())
+            }).collect());
+        }
+        let y = self.lin.apply(xf.to_vec(), b * t, 0)?;
+        let n = self.lin.n();
+        let mut res: Vec<Tensor> = Vec::with_capacity(self.outs.len());
+        for (off, bias) in &self.outs {
+            let mut v = vec![0f32; b * HEADS * t * HD];
+            crate::onnx::par::for_rows(&mut v, t * HD, |bh, dst| {
+                let (bb, h) = (bh / HEADS, bh % HEADS);
+                for tt in 0..t {
+                    let src = &y[(bb * t + tt) * n + off + h * HD..(bb * t + tt) * n + off + (h + 1) * HD];
+                    let d = &mut dst[tt * HD..(tt + 1) * HD];
+                    match bias {
+                        Some(bv) => for i in 0..HD { d[i] = bv[h * HD + i] + src[i]; },
+                        None => d.copy_from_slice(src),
+                    }
+                }
+            });
+            res.push(Tensor::f32(vec![b, HEADS, t, HD], v));
+        }
+        Ok(res)
     }
 }

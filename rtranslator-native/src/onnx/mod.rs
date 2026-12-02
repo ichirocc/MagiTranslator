@@ -63,6 +63,8 @@ impl Session {
     /// Runs the graph. `inputs` maps input names to tensors; returns the
     /// graph outputs in order.
     pub fn run(&self, inputs: HashMap<String, Tensor>) -> Result<Vec<Tensor>, String> {
+        // the base Whisper encoder / cache initializer run natively (src/whisper_native.rs: the same outputs)
+        let inputs = match crate::whisper_native::try_run(self, inputs) { Ok(out) => return out, Err(inputs) => inputs };
         let mut env = inputs;
         run_graph(&self.model.graph, &mut env, &[])?;
         let g = &self.model.graph;
@@ -271,7 +273,7 @@ pub fn with_terminate_flag<T>(flag: Option<&std::sync::atomic::AtomicBool>, f: i
     f()
 }
 
-fn terminated() -> bool {
+pub(crate) fn terminated() -> bool {
     CANCEL.with(|c| { let p = c.get(); !p.is_null() && unsafe { (*p).load(std::sync::atomic::Ordering::Relaxed) } })
 }
 
