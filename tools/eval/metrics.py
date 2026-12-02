@@ -435,7 +435,10 @@ _JA_CUR = [("RUPEE", re.compile("ルピー")), ("YEN", re.compile(r"[0-9０-９�
 _NE_CUR = [("RUPEE", re.compile("रुपैयाँ|रुपैयां|रुपियाँ|रुपियां|" + _NE_L + r"(रु|रू)\.?\s*[0-9०-९]|NPR|Rs\.?\s*[0-9]")),
            ("YEN", re.compile(_NE_L + "(येन|जापानी येन)" + _NE_R)), ("DOLLAR", re.compile(_NE_L + "डलर"))]
 _DEMONYM = re.compile("(ネパール|日本|インド|中国|アメリカ)(語|人)")
-_KATAKANA_REPEAT = re.compile(r"([ァ-ヺー]{2,})\1")
+# a loop: a unit of 3+ kana repeated, or a 2-kana unit repeated 3 times, or doubled when it is not a mimetic word.
+# Mimetic words double a 2-kana unit ending in ラ/カ/タ/サ-row, ワ, ン or パ-row (バタバタ, ソワソワ, サラサラ, ゼロゼロ);
+# ラムラム (a name doubled by the recognizer) is not one
+_KATAKANA_REPEAT = re.compile(r"([ァ-ヺー]{3,})\1|([ァ-ヺー]{2})\2\2|([ァ-ヺ](?![ラリルレロカキクケコタチツテトサシスセソワンパピプペポッ])[ァ-ヺー])\3")
 _KATAKANA_LOOP = re.compile(r"([ァ-ヺー]{3,})\1|([ァ-ヺー]{2})\2\2")
 # a Nepali echo word (ढुकढुक, हुँदैन हुँदैन, थपथपाउँदा): the Japanese echo word (ドキドキ, ダメダメ) translates it
 _NE_ECHO = re.compile(r"([\u0900-\u0963\u0966-\u097F]{2,})[\s-]?\1")
