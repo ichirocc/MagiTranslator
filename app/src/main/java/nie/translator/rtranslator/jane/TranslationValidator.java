@@ -29,7 +29,7 @@ import nie.translator.rtranslator.jane.ir.WhConcept;
 public final class TranslationValidator {
 
     /** ne -> ja: the Japanese says "no" without ない (だめ, 防ぐ, 〜な！, だけでなく, いいえ, まだです ...). */
-    static final java.util.regex.Pattern JA_NEG_MEANING = java.util.regex.Pattern.compile("ませんか|だめ|思わぬ|なけれ|苦手|よかったら|ないように|ううん|ダメ|駄目|いいえ|^いえ|[、。\\s]いえ[、。]|けっこう|結構|まだ(?:です|[。]|$)|嫌い|きらい|防[ぐぎ]|避け|づらい|にくい|違[いうっ]|おかしい|悪い|わるい|不在|無意識|残念|大丈夫|ゆっくりで|[るぐむぶつすくう]な[！!]|[るぐむぶつすく]なって|せず(?![っつ])|でなく|いやです");
+    static final java.util.regex.Pattern JA_NEG_MEANING = java.util.regex.Pattern.compile("ませんか|だめ|思わぬ|なけれ|苦手|よかったら|ないように|ううん|ダメ|駄目|いいえ|^いえ|[、。\\s]いえ[、。]|けっこう|結構|まだ(?:です|[。]|$)|嫌い|きらい|防[ぐぎ]|避け|づらい|にくい|違[いうっ]|おかしい|悪い|わるい|不在|無意識|残念|大丈夫|ゆっくりで|[るぐむぶつすくう]な[！!]|[るぐむぶつすく]なって|せず(?![っつ])|でなく|いやです|やめた方");
 
     static final java.util.regex.Pattern NE_DIRECTION = java.util.regex.Pattern.compile("उत्तर|दक्षिण|पूर्व|पश्चिम");
 

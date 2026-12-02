@@ -36,7 +36,7 @@ public final class NeAnalyzer {
     // negative past: गएन / आएन / गरेन / गरेनन् (3rd person), गइनँ / गरिनँ / गइनौं (1st/2nd person).
     // The bare ि+न ending is "day"-like (दिन, बिन) so it only counts with ँ / न् / ौं; loanwords in े+न are listed.
     private static final Pattern NEG_PAST = Pattern.compile("(?:[एइ]न|ेन|िनँ|िनन्|िनौं|िनौ)(?:ँ|न्|ौं|ौँ|ौ)?(?:छ)?$");
-    private static final List<String> NEG_PAST_NOT = Arrays.asList("येन", "ट्रेन", "प्लेन", "ब्रेन", "स्पेन", "चेन", "लेन", "सेन", "मेन", "जेन", "डेन", "केन", "पेन", "टेन", "हेन", "क्रेन", "भेन", "सुमिमासेन", "ब्योउइन");
+    private static final List<String> NEG_PAST_NOT = Arrays.asList("येन", "ट्रेन", "प्लेन", "ब्रेन", "स्पेन", "चेन", "लेन", "सेन", "मेन", "जेन", "डेन", "केन", "पेन", "टेन", "हेन", "क्रेन", "भेन", "सुमिमासेन", "ब्योउइन", "ब्योइन");
     // न- before a consonant (नगर्नुहोस्, नजानु) or an independent vowel (नआउनु, नआएको)
     private static final Pattern NEG_PREFIX = Pattern.compile("^न(?:[क-ह]|[अआइईउऊएऐओऔ])");
     // nouns / adjectives / names that start with न + consonant. Matched as prefixes, so they must not
@@ -96,8 +96,11 @@ public final class NeAnalyzer {
         return w.endsWith("ाइन") || w.endsWith("ामेन") || w.endsWith("ासेन") || w.equals("किनौँ") || w.equals("किनौं");
     }
 
+    private static final Pattern DOUBLE_NEG = Pattern.compile("नभई(?:कन)?\\s+नहुने");
+
     public static boolean hasNegation(String ne) {
         String t = ALTERNATIVE.matcher(TAG_QUESTION.matcher(IrText.nfc(ne)).replaceAll("")).replaceAll("$1").replace("काम नलाग्ने", "");   // "useless" = waste products
+        t = DOUBLE_NEG.matcher(t).replaceAll("");   // नभई नहुने = "indispensable"
         Matcher m = WORD.matcher(t);
         while (m.find()) {
             String w = m.group();
