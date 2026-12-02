@@ -207,6 +207,8 @@ class NumberOrderTest(unittest.TestCase):
         self.assertIn("COUNTER_MISMATCH", [i[0] for i in M.validate("三人来ます。", "३ पटक आउँछ।", "ja-ne")])
         self.assertIn("REPETITION", [i[0] for i in M.validate("先生。", "यी सब सिकाइसँगै सिकाइसँगै सिकाइसँगै", "ja-ne")])
         self.assertNotIn("REPETITION", [i[0] for i in M.validate("えへへ。", "हे हे हे।", "ja-ne")])
+        for ja in ("今日は一日中バタバタして忙しかったね！", "ソワソワしたらトイレのサインかも。", "血液サラサラの薬", "声がかすれたりゼロゼロしたら"):
+            self.assertNotIn("REPETITION", [i[0] for i in M.validate("नमस्ते", ja, "ne-ja")], ja)   # mimetic words
         self.assertNotIn("COUNTER_MISMATCH", [i[0] for i in M.validate("3人来ます。", "३ जना आउँछन्।", "ja-ne")])
         self.assertEqual(M.numbers("999999999999999999999999 लाख"), ["999999999999999999999999"])
 
