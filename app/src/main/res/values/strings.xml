@@ -304,4 +304,5 @@
     <string name="text_history_empty">No translations yet</string>
     <string name="text_history_clear">Clear history</string>
     <string name="user_dictionary_import_html">This address is a web page, not a file. Open the file on GitHub, tap \"Raw\" and use that address (https://raw.githubusercontent.com/…).</string>
+    <string name="notification_translating">Translating…</string>
 </resources>

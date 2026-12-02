@@ -265,4 +265,5 @@
     <string name="text_history_empty">まだ翻訳がありません</string>
     <string name="text_history_clear">履歴を消去</string>
     <string name="user_dictionary_import_html">このアドレスはファイルではなくWebページです。GitHubでファイルを開いて「Raw」を押し、そのアドレス（https://raw.githubusercontent.com/…）を入力してください。</string>
+    <string name="notification_translating">翻訳中…</string>
 </resources>

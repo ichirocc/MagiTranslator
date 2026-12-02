@@ -110,6 +110,8 @@ public class Translator extends NeuralNetworkApi {
     // text translations in flight (a counter: with two at once, the first to finish reset a boolean to false
     // while the second ran, and the translate button came back early); read from the UI thread
     private final java.util.concurrent.atomic.AtomicInteger translating = new java.util.concurrent.atomic.AtomicInteger();
+    /** text-screen translations submitted and not finished (TranslationKeepAliveService runs while > 0) */
+    private final java.util.concurrent.atomic.AtomicInteger textTranslating = new java.util.concurrent.atomic.AtomicInteger();
     private LanguageResourcesManager languageResourcesManager;
 
 
@@ -810,12 +812,21 @@ public class Translator extends NeuralNetworkApi {
         //counted from submission, as the UI may ask right after; for both overloads (the listener one was not
         //counted, so isTranslating() was false while it ran)
         translating.incrementAndGet();
+        //the text screen's translation keeps the process running when the user leaves the app (it was frozen with
+        //the app in the background: one piece of a long text took 345 s, device log magi.29)
+        final boolean keepAlive = rtranslatorMode == Global.RTranslatorMode.TEXT_TRANSLATION_MODE;
+        if (keepAlive && textTranslating.getAndIncrement() == 0) {
+            nie.translator.rtranslator.voice_translation._text_translation.TranslationKeepAliveService.start(global);
+        }
         final Thread t = new Thread("textTranslation") {
             public void run() {
                 try {
                     performTextTranslation(textToTranslate, languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, ticket, responseListener);
                 } finally {
                     translating.decrementAndGet();
+                    if (keepAlive && textTranslating.decrementAndGet() == 0) {
+                        nie.translator.rtranslator.voice_translation._text_translation.TranslationKeepAliveService.stop();
+                    }
                 }
             }
         };
@@ -823,6 +834,9 @@ public class Translator extends NeuralNetworkApi {
             t.start();
         } catch (RuntimeException | Error e) {
             translating.decrementAndGet();   //the thread never ran: its finally will not
+            if (keepAlive && textTranslating.decrementAndGet() == 0) {
+                nie.translator.rtranslator.voice_translation._text_translation.TranslationKeepAliveService.stop();
+            }
             throw e;
         }
     }

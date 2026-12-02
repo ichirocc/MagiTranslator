@@ -85,6 +85,10 @@
         <service android:name="nie.translator.rtranslator.voice_translation._walkie_talkie_mode._walkie_talkie.WalkieTalkieService"
             android:foregroundServiceType="dataSync|microphone"/>
         <service android:name="nie.translator.rtranslator.GeneralService" />
+        <!-- keeps a running text translation going when the user leaves the app (TranslationKeepAliveService) -->
+        <service android:name="nie.translator.rtranslator.voice_translation._text_translation.TranslationKeepAliveService"
+            android:foregroundServiceType="dataSync"
+            android:exported="false" />
         <service android:name=".downloader.DownloaderService"
             android:foregroundServiceType="dataSync" />
 
