@@ -174,7 +174,8 @@ impl Engine {
     /// it with None. Both slots' caches are dropped. On failure the previous adapter stays.
     pub fn set_adapter(&mut self, path: Option<&str>, scale: f32) -> bool {
         let next = match path {
-            Some(p) => match Lora::load(p, scale) { Ok(l) => Some(l), Err(_) => return false },
+            // an adapter for another model size is refused here (it loaded, then garbled every translation)
+            Some(p) => match Lora::load(p, scale) { Ok(l) if self.model.check_lora(&l).is_ok() => Some(l), _ => return false },
             None => None,
         };
         self.model.lora = next;

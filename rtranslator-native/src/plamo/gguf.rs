@@ -60,6 +60,9 @@ pub struct Gguf {
     pub data_start: usize,
 }
 
+/// Elements reserved in advance from a count read in the file, at most.
+const MAX_PREALLOC: usize = 1 << 16;
+
 struct Cur<'a> {
     b: &'a [u8],
     p: usize,
@@ -102,7 +105,10 @@ impl<'a> Cur<'a> {
                 if n > self.b.len() {
                     return Err("GGUF: array too long".into());
                 }
-                let mut v = Vec::with_capacity(n);
+                // capacity from the file is capped: a corrupt count asked for terabytes, and a failed allocation
+                // aborts the process (no panic to catch); every element takes at least a byte, so a real array
+                // grows past the cap as it is read
+                let mut v = Vec::with_capacity(n.min(MAX_PREALLOC));
                 for _ in 0..n {
                     v.push(self.value(at, depth + 1)?);
                 }
@@ -193,7 +199,8 @@ impl Gguf {
             let v = c.value(t, 0)?;
             kv.insert(k, v);
         }
-        let mut tensors = Vec::with_capacity(nt);
+        if nt > c.b.len() { return Err("GGUF: tensor count larger than the file".into()); }
+        let mut tensors = Vec::with_capacity(nt.min(MAX_PREALLOC));
         for _ in 0..nt {
             let name = c.string()?;
             let nd = c.u32()? as usize;
@@ -209,6 +216,7 @@ impl Gguf {
             tensors.push(TensorInfo { name, dims, ggml_type, offset });
         }
         let align = kv.get("general.alignment").and_then(|v| v.as_u64()).unwrap_or(32) as usize;
+        if align == 0 || align > 1 << 20 { return Err(format!("GGUF: alignment {align}")); }   // 0 divided by zero
         let data_start = (c.p + align - 1) / align * align;
         Ok(Gguf { kv, tensors, bytes, data_start })
     }
@@ -219,5 +227,43 @@ impl Gguf {
 
     pub fn tensor(&self, name: &str) -> Option<&TensorInfo> {
         self.tensors.iter().find(|t| t.name == name)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn header(nt: u64, nkv: u64) -> Vec<u8> {
+        let mut b = b"GGUF".to_vec();
+        b.extend_from_slice(&3u32.to_le_bytes());
+        b.extend_from_slice(&nt.to_le_bytes());
+        b.extend_from_slice(&nkv.to_le_bytes());
+        b
+    }
+
+    #[test]
+    fn huge_counts_are_errors_not_aborts() {
+        // a tensor count of 2^40: refused before any allocation (it used to reserve ~70 TB and abort)
+        assert!(Gguf::parse(header(1 << 40, 0)).is_err());
+        // an array of 2^40 elements in a one-entry header: capped reservation, then "truncated"
+        let mut b = header(0, 1);
+        b.extend_from_slice(&1u64.to_le_bytes());
+        b.push(b'k');
+        b.extend_from_slice(&9u32.to_le_bytes());   // array
+        b.extend_from_slice(&4u32.to_le_bytes());   // of u32
+        b.extend_from_slice(&(1u64 << 40).to_le_bytes());
+        assert!(Gguf::parse(b).is_err());
+    }
+
+    #[test]
+    fn zero_alignment_is_an_error() {
+        let mut b = header(0, 1);
+        let k = b"general.alignment";
+        b.extend_from_slice(&(k.len() as u64).to_le_bytes());
+        b.extend_from_slice(k);
+        b.extend_from_slice(&4u32.to_le_bytes());
+        b.extend_from_slice(&0u32.to_le_bytes());
+        assert!(Gguf::parse(b).is_err());
     }
 }
