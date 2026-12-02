@@ -177,6 +177,114 @@ fn q6k_acc(blk: &[u8], a: &Q8K, gemm: bool, acc: f32) -> f32 {
     if gemm { (isum as f32).mul_add(s, acc) } else { acc + isum as f32 * s }
 }
 
+/// A weight superblock unpacked once for every activation row of a multi-row matmul (a prompt): the 4/6-bit values
+/// as i8, the sub-block scales (and Q4_K mins), the f16 factors. q4k_acc / q6k_acc unpacked the nibbles again for each
+/// row; the integer dots and the float steps here are theirs, so the results are identical (tests below).
+/// Device log (magi.30): prompts of 270 tokens took 5-7 s (about 26 ms a token).
+struct Unpacked { w: [i8; QK_K], sc: [i32; 16], m: [i32; 8], d: f32, dmin: f32 }
+
+impl Unpacked {
+    fn new() -> Unpacked { Unpacked { w: [0; QK_K], sc: [0; 16], m: [0; 8], d: 0.0, dmin: 0.0 } }
+
+    fn q4k(&mut self, blk: &[u8]) {
+        self.d = f16_to_f32(le16(blk, 0));
+        self.dmin = f16_to_f32(le16(blk, 2));
+        let (scales, qs) = (&blk[4..16], &blk[16..144]);
+        for j in 0..8 {
+            let (sc, m) = scale_min_k4(j, scales);
+            self.sc[j] = sc as i32;
+            self.m[j] = m as i32;
+            let q = &qs[32 * (j / 2)..32 * (j / 2) + 32];
+            for l in 0..32 { self.w[32 * j + l] = (if j % 2 == 1 { q[l] >> 4 } else { q[l] & 0xF }) as i8; }
+        }
+    }
+
+    fn q6k(&mut self, blk: &[u8]) {
+        self.d = f16_to_f32(le16(blk, 208));
+        for n in 0..2 {
+            let (ql, qh) = (&blk[n * 64..n * 64 + 64], &blk[128 + n * 32..128 + n * 32 + 32]);
+            for l in 0..32 {
+                let h = qh[l];
+                let base = n * 128 + l;
+                self.w[base] = (((ql[l] & 0xF) | ((h & 3) << 4)) as i32 - 32) as i8;
+                self.w[base + 32] = (((ql[l + 32] & 0xF) | (((h >> 2) & 3) << 4)) as i32 - 32) as i8;
+                self.w[base + 64] = (((ql[l] >> 4) | (((h >> 4) & 3) << 4)) as i32 - 32) as i8;
+                self.w[base + 96] = (((ql[l + 32] >> 4) | ((h >> 6) << 4)) as i32 - 32) as i8;
+            }
+        }
+        for g in 0..16 { self.sc[g] = blk[192 + g] as i8 as i32; }
+    }
+}
+
+/// sum of w[i] * x[i] over 16 values (exact)
+#[inline(always)]
+fn dot16i(w: &[i8], x: &[i8]) -> i32 {
+    #[cfg(target_arch = "aarch64")]
+    unsafe { return dot16(std::arch::aarch64::vld1q_s8(w.as_ptr()), x.as_ptr()); }
+    #[allow(unreachable_code)]
+    { let mut s = 0i32; for i in 0..16 { s += w[i] as i32 * x[i] as i32; } s }
+}
+
+/// sum of w[i] * x[i] over 32 values (exact): two SDOTs into one accumulator, one horizontal add
+#[inline(always)]
+fn dot32i(w: &[i8], x: &[i8]) -> i32 {
+    #[cfg(target_arch = "aarch64")]
+    if use_sdot() {
+        use std::arch::aarch64::*;
+        unsafe {
+            let acc = sdot(vdupq_n_s32(0), vld1q_s8(w.as_ptr()), vld1q_s8(x.as_ptr()));
+            return vaddvq_s32(sdot(acc, vld1q_s8(w.as_ptr().add(16)), vld1q_s8(x.as_ptr().add(16))));
+        }
+    }
+    dot16i(&w[..16], &x[..16]) + dot16i(&w[16..32], &x[16..32])
+}
+
+fn q4k_acc_u(u: &Unpacked, a: &Q8K, gemm: bool, acc: f32) -> f32 {
+    let mut dots = [0i32; 8];
+    let mut bias = 0i32;
+    for j in 0..8 {
+        let o = 32 * j;
+        dots[j] = dot32i(&u.w[o..o + 32], &a.qs[o..o + 32]) * u.sc[j];
+        bias += a.bs32[j] * u.m[j];
+    }
+    let (dmins, scale) = (u.dmin * a.d, u.d * a.d);
+    let mut acc = acc;
+    if gemm {
+        acc = (-(bias as f32)).mul_add(dmins, acc);
+        acc = (dots.iter().sum::<i32>() as f32).mul_add(scale, acc);
+    } else {
+        for g in 0..4 {
+            acc = scale.mul_add(dots[2 * g] as f32, acc);
+            acc = scale.mul_add(dots[2 * g + 1] as f32, acc);
+        }
+        acc = (-(bias as f32)).mul_add(dmins, acc);
+    }
+    acc
+}
+
+fn q6k_acc_u(u: &Unpacked, a: &Q8K, gemm: bool, acc: f32) -> f32 {
+    let mut isum = 0i32;
+    #[cfg(target_arch = "aarch64")]
+    let done = if use_sdot() {
+        // the scale multiplies the lanes before the one horizontal add (the same integer sum)
+        use std::arch::aarch64::*;
+        unsafe {
+            let mut t = vdupq_n_s32(0);
+            for g in 0..16 {
+                let d = sdot(vdupq_n_s32(0), vld1q_s8(u.w.as_ptr().add(16 * g)), vld1q_s8(a.qs.as_ptr().add(16 * g)));
+                t = vmlaq_n_s32(t, d, u.sc[g]);
+            }
+            isum = vaddvq_s32(t);
+        }
+        true
+    } else { false };
+    #[cfg(not(target_arch = "aarch64"))]
+    let done = false;
+    if !done { for g in 0..16 { isum += dot16i(&u.w[16 * g..16 * g + 16], &a.qs[16 * g..16 * g + 16]) * u.sc[g]; } }
+    let s = u.d * a.d;
+    if gemm { (isum as f32).mul_add(s, acc) } else { acc + isum as f32 * s }
+}
+
 /// y[r][n] = sum_k x[r][k] * W[n][k]; x is rows x k (row-major), W has `n` rows of k values.
 pub fn matmul(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize) -> Vec<f32> { matmul_mt(w, n, k, x, rows, 1) }
 
@@ -196,13 +304,20 @@ pub fn matmul_mt(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize, nth: u
     crate::onnx::par::chunks(&mut yt, per * rows, nth, |ci, chunk| {
                 let c0 = ci * per;
                 let mut acc = vec![0f32; rows];
+                let mut u = Unpacked::new();
                 for cc in 0..chunk.len() / rows {
                     let c = c0 + cc;
                     acc.iter_mut().for_each(|v| *v = 0.0);
                     for b in 0..nb {
                         let blk = &wb[(c * nb + b) * bb..(c * nb + b + 1) * bb];
+                        if rows == 1 {
+                            acc[0] = if q4 { q4k_acc(blk, &acts[0][b], 0 < gemm_rows, acc[0]) } else { q6k_acc(blk, &acts[0][b], 0 < gemm_rows, acc[0]) };
+                            continue;
+                        }
+                        // several rows (a prompt): the block is unpacked once for all of them
+                        if q4 { u.q4k(blk) } else { u.q6k(blk) }
                         for r in 0..rows {
-                            acc[r] = if q4 { q4k_acc(blk, &acts[r][b], r < gemm_rows, acc[r]) } else { q6k_acc(blk, &acts[r][b], r < gemm_rows, acc[r]) };
+                            acc[r] = if q4 { q4k_acc_u(&u, &acts[r][b], r < gemm_rows, acc[r]) } else { q6k_acc_u(&u, &acts[r][b], r < gemm_rows, acc[r]) };
                         }
                     }
                     chunk[cc * rows..(cc + 1) * rows].copy_from_slice(&acc);
@@ -211,4 +326,70 @@ pub fn matmul_mt(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize, nth: u
     let mut y = vec![0f32; rows * n];
     for c in 0..n { for r in 0..rows { y[r * n + c] = yt[c * rows + r]; } }
     y
+}
+
+#[cfg(test)]
+mod unpacked_tests {
+    use super::*;
+
+    fn rnd(seed: &mut u64) -> u64 { *seed ^= *seed << 13; *seed ^= *seed >> 7; *seed ^= *seed << 17; *seed }
+
+    fn f16_bits(v: f32) -> [u8; 2] {
+        // a normal half: sign 0, exponent around 2^-6..2^-3, random mantissa (enough for a scale)
+        let e = 9 + ((v.to_bits() >> 3) % 4) as u16;
+        let m = (v.to_bits() % 1024) as u16;
+        ((e << 10) | m).to_le_bytes()
+    }
+
+    /// the unpacked path gives bit-identical sums to q4k_acc / q6k_acc, GEMM and GEMV, on random blocks and rows
+    #[test]
+    fn unpacked_blocks_match_the_per_row_kernels() {
+        let mut seed = 0x9e3779b97f4a7c15u64;
+        let mut u = Unpacked::new();
+        for trial in 0..200 {
+            let x: Vec<f32> = (0..QK_K).map(|_| (rnd(&mut seed) % 2001) as f32 / 1000.0 - 1.0).collect();
+            let a = &quantize_q8_k(&x)[0];
+            let mut b4: Vec<u8> = (0..Q4_K_BYTES).map(|_| rnd(&mut seed) as u8).collect();
+            b4[0..2].copy_from_slice(&f16_bits(rnd(&mut seed) as f32));
+            b4[2..4].copy_from_slice(&f16_bits(rnd(&mut seed) as f32));
+            let mut b6: Vec<u8> = (0..Q6_K_BYTES).map(|_| rnd(&mut seed) as u8).collect();
+            b6[208..210].copy_from_slice(&f16_bits(rnd(&mut seed) as f32));
+            let acc0 = (trial as f32 - 100.0) / 7.0;
+            for gemm in [true, false] {
+                u.q4k(&b4);
+                assert_eq!(q4k_acc(&b4, a, gemm, acc0).to_bits(), q4k_acc_u(&u, a, gemm, acc0).to_bits(), "q4k trial {trial} gemm {gemm}");
+                u.q6k(&b6);
+                assert_eq!(q6k_acc(&b6, a, gemm, acc0).to_bits(), q6k_acc_u(&u, a, gemm, acc0).to_bits(), "q6k trial {trial} gemm {gemm}");
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod unpacked_bench {
+    use super::*;
+    /// prompt-sized matmul, per-row kernels vs unpacked blocks (cargo test --release unpacked_speed -- --ignored --nocapture)
+    #[test]
+    #[ignore]
+    fn unpacked_speed() {
+        let (n, k, rows) = (512usize, 2048usize, 64usize);
+        let nb = k / QK_K;
+        let mut seed = 12345u64;
+        let mut rnd = || { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; seed };
+        let mut w: Vec<u8> = (0..n * nb * Q4_K_BYTES).map(|_| rnd() as u8).collect();
+        for blk in w.chunks_exact_mut(Q4_K_BYTES) { blk[0] = 0; blk[1] = 0x24; blk[2] = 0; blk[3] = 0x20; }
+        let x: Vec<f32> = (0..rows * k).map(|_| (rnd() % 2001) as f32 / 1000.0 - 1.0).collect();
+        let acts: Vec<Vec<Q8K>> = (0..rows).map(|r| quantize_q8_k(&x[r * k..(r + 1) * k])).collect();
+        let t = std::time::Instant::now();
+        let mut s1 = 0f32;
+        for c in 0..n { for b in 0..nb { let blk = &w[(c * nb + b) * Q4_K_BYTES..(c * nb + b + 1) * Q4_K_BYTES]; for r in 0..rows { s1 = q4k_acc(blk, &acts[r][b], true, s1); } } }
+        let old = t.elapsed();
+        let t = std::time::Instant::now();
+        let mut s2 = 0f32;
+        let mut u = Unpacked::new();
+        for c in 0..n { for b in 0..nb { let blk = &w[(c * nb + b) * Q4_K_BYTES..(c * nb + b + 1) * Q4_K_BYTES]; u.q4k(blk); for r in 0..rows { s2 = q4k_acc_u(&u, &acts[r][b], true, s2); } } }
+        let new = t.elapsed();
+        println!("per-row {:?}  unpacked {:?}  ratio {:.2}", old, new, old.as_secs_f64() / new.as_secs_f64());
+        assert_eq!(s1.to_bits(), s2.to_bits());
+    }
 }

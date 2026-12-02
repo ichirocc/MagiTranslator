@@ -44,7 +44,8 @@ public final class PhraseSplit {
 
     // a Japanese part ending in a particle, a て/で form or a comma: the sentence goes on in the next part
     private static final java.util.regex.Pattern JA_CONTINUES = java.util.regex.Pattern.compile(
-            "(を|に|が|は|で|と|へ|から|まで|より|の|も|や|て|って|けど|けれど|けれども|ので|のに|たら|なら|ながら|、|,)\\s*$");
+            "(を|に|が|は|で|と|へ|から|まで|より|の|も|や|て|って|けど|けれど|けれども|ので|のに|たら|なら|ながら|ように|ための|ため|という|"
+            + "必要な|大切な|大事な|きれいな|簡単な|安全な|色々な|いろいろな|様々な|さまざまな|、|,)\\s*$");   // 必要な: a noun follows (device magi.30)
     private static final java.util.regex.Pattern JA_SENTENCE_END = java.util.regex.Pattern.compile("[。．.？?！!」』]\\s*$");
 
     /**
@@ -55,6 +56,19 @@ public final class PhraseSplit {
         if (text == null) return false;
         String t = text.trim();
         return !t.isEmpty() && !JA_SENTENCE_END.matcher(t).find() && JA_CONTINUES.matcher(t).find();
+    }
+
+    /** a recognised text this short ... */
+    static final int NOISE_MAX_CHARS = 4;
+    /** ... with an average log-probability below this is a noise or a breath, not speech: 「おか」 (-0.85) and 「アクラル」
+     *  (-1.33) were translated as ओका / अकुराल (device magi.30); real short replies come out near -0.1 to -0.4 */
+    static final double NOISE_MAX_SCORE = -0.8;
+
+    /** whether a recognition result is a noise read as a short word (dropped like silence) */
+    public static boolean isNoise(String text, double avgLogProb) {
+        if (text == null) return false;
+        String t = text.replaceAll("[\\s。、．，.,!?！？]", "");
+        return !t.isEmpty() && t.length() <= NOISE_MAX_CHARS && avgLogProb < NOISE_MAX_SCORE;
     }
 
     /** whether a new part may be cut: few parts waiting, or the count has not moved for a long time */
