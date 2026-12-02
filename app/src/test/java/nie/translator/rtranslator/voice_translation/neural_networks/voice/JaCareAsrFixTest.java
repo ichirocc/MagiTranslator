@@ -17,6 +17,9 @@ public class JaCareAsrFixTest {
         eq("トイレへの移乗介助をお願いします。", JaCareAsrFix.fix("トイレへの異常介助をお願いします。"));
         eq("移乗の介助が必要です。", JaCareAsrFix.fix("以上の介助が必要です。"));
         eq("移乗動作を確認します。", JaCareAsrFix.fix("移譲動作を確認します。"));
+        // device magi.35: 車椅子 written クルマイス
+        eq("鈴木さんをベッドからクルマイスに移乗してください。", JaCareAsrFix.fix("鈴木さんをベッドからクルマイスに異常してください。"));
+        eq("ベットから車椅子に移乗します。", JaCareAsrFix.fix("ベットから車椅子に以上します。"));
         // left alone
         eq("ベッドに異常は見られません。", JaCareAsrFix.fix("ベッドに異常は見られません。"));
         eq("以上です。", JaCareAsrFix.fix("以上です。"));

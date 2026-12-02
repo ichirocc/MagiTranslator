@@ -89,7 +89,7 @@ public final class PlamoTranslator {
     public void setDraftListener(java.util.function.Consumer<String> listener) { draftListener = listener; }
 
     /** Forgets the conversation (new conversation, language change). */
-    public synchronized void clearConversation() { turns.clear(); lastQuestionJa = null; }
+    public synchronized void clearConversation() { turns.clear(); lastQuestionJa = null; usedJaNe = false; usedNeJa = false; }
 
     /** the Japanese of the other speaker's question just translated (ne -> ja), read by a short answer (JaAnswer) */
     private volatile String lastQuestionJa;
@@ -403,7 +403,12 @@ public final class PlamoTranslator {
         return out;
     }
 
+    /** directions translated in this conversation (warm-up reads only those: device magi.35, reading the unused
+     *  ne -> ja slot took 2.5 s of CPU each time, beside the speech recognition) */
+    private volatile boolean usedJaNe = false, usedNeJa = false;
+
     private String complete(String src, String tgt, String text, List<PlamoPrompt.Turn> history, List<Glossary.Term> terms) throws Exception {
+        if ("ja".equals(src)) usedJaNe = true; else usedNeJa = true;
         String prompt = PlamoPrompt.build(src, tgt, text, history, terms, polite);
         java.util.function.Consumer<String> draft = activeDraft;
         String prefix = draftPrefix.toString();
@@ -428,8 +433,8 @@ public final class PlamoTranslator {
     public void warmUp() throws Exception {
         List<PlamoPrompt.Turn> ja = history("ja"), ne = history("ne");
         if (historyTurns == 0 || ja.isEmpty()) return;
-        model.complete(SLOT_JA_NE, PlamoPrompt.prefix("ja", "ne", ja), 1, PlamoPrompt.STOPS);
-        model.complete(SLOT_NE_JA, PlamoPrompt.prefix("ne", "ja", ne), 1, PlamoPrompt.STOPS);
+        if (usedJaNe) model.complete(SLOT_JA_NE, PlamoPrompt.prefix("ja", "ne", ja), 1, PlamoPrompt.STOPS);
+        if (usedNeJa) model.complete(SLOT_NE_JA, PlamoPrompt.prefix("ne", "ja", ne), 1, PlamoPrompt.STOPS);
     }
 
     private synchronized List<PlamoPrompt.Turn> history(String src) {

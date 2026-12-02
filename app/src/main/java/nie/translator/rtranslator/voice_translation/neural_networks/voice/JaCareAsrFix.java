@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 public final class JaCareAsrFix {
     private JaCareAsrFix() {}
 
-    private static final String PLACE = "(ベッド|べッド|車椅子|車いす|くるまいす|車イス|ポータブルトイレ|トイレ|便座|ストレッチャー|ソファ|椅子|いす|浴槽|シャワーチェア)";
+    private static final String PLACE = "(ベッド|べッド|ベット|車椅子|車いす|くるまいす|車イス|クルマイス|くるま椅子|ポータブルトイレ|トイレ|便座|ストレッチャー|ソファ|椅子|いす|浴槽|シャワーチェア)";
     private static final String HOMOPHONE = "(異常|以上|移譲|委譲|異状|医常)";
 
     private static final Pattern[] FROM = {
