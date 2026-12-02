@@ -130,6 +130,28 @@ fn terminated() -> bool {
     CANCEL.with(|c| { let p = c.get(); !p.is_null() && unsafe { (*p).load(std::sync::atomic::Ordering::Relaxed) } })
 }
 
+thread_local! {
+    /// Inputs shared without a copy during one run on this thread (with_shared_inputs).
+    static SHARED: std::cell::Cell<*const HashMap<String, std::sync::Arc<Tensor>>> = const { std::cell::Cell::new(std::ptr::null()) };
+}
+
+/// Runs `f` with `inputs` visible to the graph by name, without copying them (a JNI run whose inputs are a
+/// previous run's native outputs: Whisper's encoder keys/values, 110 MB, were cloned on every decoder step).
+pub fn with_shared_inputs<T>(inputs: &HashMap<String, std::sync::Arc<Tensor>>, f: impl FnOnce() -> T) -> T {
+    struct Restore(*const HashMap<String, std::sync::Arc<Tensor>>);
+    impl Drop for Restore { fn drop(&mut self) { let p = self.0; SHARED.with(|c| c.set(p)); } }
+    let _restore = Restore(SHARED.with(|c| c.replace(inputs as *const _)));
+    f()
+}
+
+/// A shared input of the current run on this thread (valid while with_shared_inputs runs).
+pub(crate) fn shared_input<'a>(name: &str) -> Option<&'a Tensor> {
+    let p = SHARED.with(|c| c.get());
+    if p.is_null() { return None; }
+    // the map outlives the run: with_shared_inputs holds it and restores the pointer on return or panic
+    unsafe { (*p).get(name).map(|a| &**a) }
+}
+
 /// Executes `graph` in node order (ONNX graphs are topologically sorted).
 /// `outer` gives read access to the enclosing scope for subgraphs.
 /// Values are looked up in `env`, then the graph's initializers (never
@@ -144,7 +166,7 @@ pub fn run_graph(graph: &Graph, env: &mut HashMap<String, Tensor>, outer: &[&Has
             if name.is_empty() {
                 ins.push(None);
             } else {
-                let t = env.get(name).or_else(|| graph.initializers.get(name)).or_else(|| outer.iter().find_map(|o| o.get(name)));
+                let t = env.get(name).or_else(|| graph.initializers.get(name)).or_else(|| outer.iter().find_map(|o| o.get(name))).or_else(|| shared_input(name));
                 ins.push(Some(t.ok_or_else(|| format!("{} ({}): missing input {name}", node.name, node.op_type))?));
             }
         }
