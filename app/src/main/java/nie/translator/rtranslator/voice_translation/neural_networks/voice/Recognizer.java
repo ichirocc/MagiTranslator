@@ -418,10 +418,27 @@ public class Recognizer extends NeuralNetworkApi {
                     android.util.Log.i("performance", "pre ops done in: " + (System.currentTimeMillis()-time) + "ms");
                     audioTensor.close();
 
-                    //execution of the encoder
+                    //execution of the encoder: over the spoken length only where that keeps the accuracy (Japanese
+                    //alone), not over 30 s of padding (EncoderLength)
+                    int encFrames = EncoderLength.frames(data.data.length, bareLanguage(data.languageCode), data.languageCode2, data.neDual);
+                    OnnxTensor encoderInput = outputInit;
+                    if (encFrames < EncoderLength.FULL_FRAMES) {
+                        long[] melShape = outputInit.getInfo().getShape();   //[1, 80, 3000]
+                        FloatBuffer melBuffer = outputInit.getFloatBuffer();   //a view of a byte buffer: no array()
+                        float[] mel = new float[melBuffer.remaining()];
+                        melBuffer.get(mel);
+                        float[] cut = EncoderLength.cut(mel, (int) melShape[1], encFrames);
+                        encoderInput = OnnxTensor.createTensor(onnxEnv, FloatBuffer.wrap(cut), new long[]{1, melShape[1], encFrames});
+                    }
                     Map<String, OnnxTensor> inputs = new LinkedHashMap<>();
-                    inputs.put("input_features", outputInit);
-                    OrtSession.Result outputs = encSession.run(inputs);
+                    inputs.put("input_features", encoderInput);
+                    OrtSession.Result outputs;
+                    try {
+                        outputs = encSession.run(inputs);
+                    } finally {
+                        if (encoderInput != outputInit) encoderInput.close();
+                    }
+                    android.util.Log.i("performance", "Encoder frames: " + encFrames);
                     OnnxTensor outputEncoder = (OnnxTensor) outputs.get(0);
                     android.util.Log.i("performance", "Encoder done in: " + (SystemClock.elapsedRealtime() - startTimeInMs) + "ms");
 

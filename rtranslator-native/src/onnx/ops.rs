@@ -164,6 +164,16 @@ fn binary_f32_fast(op: &str, a: &Tensor, b: &Tensor, shape: &[usize]) -> Option<
 
 fn binary_arith(node: &Node, ins: &[Option<&Tensor>]) -> R {
     let (a, b) = (get(ins, 0)?, get(ins, 1)?);
+    // a position table added to a shorter sequence: its first rows (see super::SLICE_POSITIONS)
+    let sliced;
+    let b = match (node.attr_i(super::SLICE_POSITIONS, 0), &b.data) {
+        (1, Data::F32(table)) if a.shape.len() == 3 && b.shape.len() == 2 && a.shape[2] == b.shape[1] && a.shape[1] < b.shape[0] => {
+            let (rows, d) = (a.shape[1], b.shape[1]);
+            sliced = Tensor::f32(vec![rows, d], table[..rows * d].to_vec());
+            &sliced
+        }
+        _ => b,
+    };
     let shape = broadcast_shape(&a.shape, &b.shape)?;
     if let Some(v) = binary_f32_fast(node.op_type.as_str(), a, b, &shape) {
         return Ok(vec![Tensor::f32(shape, v)]);
@@ -1305,5 +1315,29 @@ mod matmul_tests {
         let out = matmul(&[Some(&a), Some(&b)], false, false, 1.0, false).unwrap();
         assert_eq!(out[0].shape, vec![2, 3]);
         assert_eq!(out[0].as_f32().unwrap(), &[0.0f32; 6][..]);
+    }
+}
+
+#[cfg(test)]
+mod position_slice_tests {
+    use super::super::model::{Attr, Node};
+    use super::super::tensor::Tensor;
+    fn add(marked: bool) -> Node {
+        let mut attrs = std::collections::HashMap::new();
+        if marked { attrs.insert(super::super::SLICE_POSITIONS.to_string(), Attr::Int(1)); }
+        Node { name: "/Add_2".into(), op_type: "Add".into(), domain: String::new(), inputs: vec!["x".into(), "embed_positions.weight".into()],
+               outputs: vec!["y".into()], attrs, const_inputs: vec![false, true] }
+    }
+    #[test]
+    fn a_shorter_sequence_takes_the_first_rows_of_a_marked_table() {
+        let table = Tensor::f32(vec![4, 2], vec![0., 1., 10., 11., 20., 21., 30., 31.]);
+        let x = Tensor::f32(vec![1, 2, 2], vec![1.; 4]);
+        let y = super::binary_arith(&add(true), &[Some(&x), Some(&table)]).unwrap();
+        assert_eq!(y[0], Tensor::f32(vec![1, 2, 2], vec![1., 2., 11., 12.]));
+        // full length: unchanged
+        let full = Tensor::f32(vec![1, 4, 2], vec![0.; 8]);
+        assert_eq!(super::binary_arith(&add(true), &[Some(&full), Some(&table)]).unwrap()[0].as_f32().unwrap(), table.as_f32().unwrap());
+        // unmarked (any other Add): still a broadcast error
+        assert!(super::binary_arith(&add(false), &[Some(&x), Some(&table)]).is_err());
     }
 }

@@ -27,7 +27,9 @@ pub struct Session {
 
 impl Session {
     pub fn load(path: &str) -> Result<Session, String> {
-        Ok(Session { model: Model::load(path)?, name: file_name(path) })
+        let mut model = Model::load(path)?;
+        mark_position_tables(&mut model.graph);
+        Ok(Session { model, name: file_name(path) })
     }
 
     /// Loads a model and applies the graph rewrites onnxruntime performs at
@@ -35,6 +37,7 @@ impl Session {
     /// 99 = ALL). Only the arithmetic-changing EXTENDED fusions are needed.
     pub fn load_with_level(path: &str, level: i32) -> Result<Session, String> {
         let mut model = Model::load(path)?;
+        mark_position_tables(&mut model.graph);
         if level >= 2 {
             fuse::extended(&mut model.graph);
         }
@@ -76,6 +79,22 @@ impl Session {
         }
         r?;
         Ok(env)
+    }
+}
+
+/// Attribute set on an `Add` of a learned position table (Whisper's encoder `embed_positions.weight`,
+/// [1500, d]) so that an input shorter than the table takes its first rows instead of failing to broadcast:
+/// the encoder then runs over the spoken length only (whisper.cpp's audio_ctx) instead of 30 s of padding.
+pub(crate) const SLICE_POSITIONS: &str = "rt_slice_positions";
+
+/// Marks every `Add` whose second input is a constant `*embed_positions.weight` table (see SLICE_POSITIONS).
+/// Inputs of the full length are unaffected.
+pub fn mark_position_tables(g: &mut Graph) {
+    for n in g.nodes.iter_mut() {
+        if n.op_type == "Add" && n.domain.is_empty() && n.inputs.len() == 2 && n.inputs[1].ends_with("embed_positions.weight")
+            && g.initializers.get(&n.inputs[1]).is_some_and(|t| t.shape.len() == 2) {
+            n.attrs.insert(SLICE_POSITIONS.to_string(), model::Attr::Int(1));
+        }
     }
 }
 
