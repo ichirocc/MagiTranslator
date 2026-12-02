@@ -24,7 +24,7 @@ public final class NeAnalyzer {
 
     // --- negation: suffix forms and the negative prefix न- on verbs
     private static final Pattern NEG_WORD = Pattern.compile(
-            "(छैन|छैनन्|छैनौं|होइन|होइनन्|हुँदैन|हुन्न|दैन|दैनन्|दैनौं|दैनौ|दिनँ|दिनौं|हुन्नँ|न्नँ)[ँं]?(?:थ्यो|थे|थिन्|थ्यौं)?$");   // जाँदिनँ, गर्दैन, सक्दैनन्
+            "(छैन|छैनन्|छैनौं|छैनौ|होइन|होइनन्|हुँदैन|हुन्न|दैन|दैनन्|दैनौं|दैनौ|दिनँ|दिनौं|दिनौ|हुन्नँ|न्नँ)[ँं]?(?:थ्यो|थे|थिन्|थ्यौं)?$");   // जाँदिनँ, गर्दैन, सक्दैनन्
     // colloquial negative future: a vowel sign + न्न (खान्न, जान्न, हुन्न). A consonant before न्न is a
     // noun/adjective (प्रसन्न, सम्पन्न); भिन्न-type words are listed explicitly.
     private static final Pattern NEG_NN = Pattern.compile("[\\u093E-\\u094C\\u0901\\u0902]न्नँ?$");
