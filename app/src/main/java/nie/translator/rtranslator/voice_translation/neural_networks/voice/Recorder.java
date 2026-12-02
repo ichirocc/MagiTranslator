@@ -550,11 +550,15 @@ public class Recorder {
                             mLastVoiceHeardMillis = now;
                             if (now - (mVoiceStartedMillis - global.getPrevVoiceDuration()) > MAX_SPEECH_LENGTH_MILLIS) {  //if we are listening voice for more than MAX_SPEECH_LENGTH_MILLIS
                                 executeEnd();
+                                if (isManualMode) running = false;   // one press, one utterance (see below)
                             } else if (isManualMode && manualLastSpeechMillis != 0
                                     && now - manualLastSpeechMillis > Math.max(global.getSpeechTimeout(), MANUAL_SILENCE_END_MILLIS)) {
                                 // the speaker spoke and then stayed quiet: end without waiting for a tap or the 29 s cap
                                 // (device 2026-12-02: every manual utterance ran to the cap, ~20 s after the speaker finished)
                                 executeEnd();
+                                // and the mic closes: kept open, it went on recording the room in 28 s pieces that nobody
+                                // recognized, each one pausing the TTS, even with the app in the background
+                                running = false;
                             }
                         } else if (mLastVoiceHeardMillis != Long.MAX_VALUE) {   // use Long's maximum limit to indicate that we have no voice (the mic is not listening)
                             if ((now - mLastVoiceHeardMillis > global.getSpeechTimeout()) || shouldVirtualMuteMic()) {  //if we had not heard voice for global.getSpeechTimeout() ms or the mic is virtually muted
