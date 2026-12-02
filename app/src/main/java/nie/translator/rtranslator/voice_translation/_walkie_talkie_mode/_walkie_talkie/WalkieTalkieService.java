@@ -73,6 +73,78 @@ public class WalkieTalkieService extends VoiceTranslationService {
         partsInFlightChanged = System.currentTimeMillis();
     }
 
+    // a Japanese part that stopped mid-sentence (「古田さんを」), waiting to go with the next part of its recording
+    private final Object heldLock = new Object();
+    private String heldText = null;
+    private CustomLocale heldLanguage = null;
+    private int heldRecording = 0;
+    private static final Object HELD_FLUSH = new Object();
+    /** a held part is translated on its own after this long (the speaker stopped there) */
+    private static final int HELD_MAX_MILLIS = 6000;
+
+    /**
+     * Translates a recognised manual part (recording: its id, minus the id for a part cut at a pause). A held part of
+     * the same recording goes in front; a Japanese part that stops in the middle of a sentence waits for the next
+     * one (PhraseSplit.jaContinues: translated alone, 「古田さんを」 became फिल्टरजीलाई).
+     */
+    private void translateRecognized(String text, CustomLocale language, int recording) {
+        String joined = text;
+        synchronized (heldLock) {
+            if (heldText != null) {
+                if (heldRecording == Math.abs(recording) && heldLanguage == language) {
+                    joined = isMetaText(text) ? heldText : heldText + text;
+                    clearHeldLocked();
+                } else {
+                    flushHeldLocked();   //another recording or language: the held part goes on its own first
+                }
+            }
+            //held only while its recording goes on (a later part can still come)
+            boolean goesOn = -recording == manualRecordingId && (manualRecognizingFirstLanguage || manualRecognizingSecondLanguage);
+            if (recording < 0 && goesOn && "ja".equals(language.getLanguage()) && !isMetaText(joined)
+                    && nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.jaContinues(joined)) {
+                heldText = joined;
+                heldLanguage = language;
+                heldRecording = -recording;
+                partDone();   //this part is not translated now; the one it joins is counted
+                mainHandler.removeCallbacksAndMessages(HELD_FLUSH);
+                mainHandler.postAtTime(this::flushHeld, HELD_FLUSH, android.os.SystemClock.uptimeMillis() + HELD_MAX_MILLIS);
+                Log.d("walkieTalkie", "part held: it stops mid-sentence");
+                return;
+            }
+        }
+        translateIn(joined, language);
+    }
+
+    private void translateIn(String text, CustomLocale language) {
+        if (language == firstLanguage) {
+            translate(text, firstLanguage, secondLanguage, TRANSLATOR_BEAM_SIZE, false, firstResultTranslateListener);
+        } else {
+            translate(text, secondLanguage, firstLanguage, TRANSLATOR_BEAM_SIZE, false, secondResultTranslateListener);
+        }
+    }
+
+    /** translates a held part on its own (its recording ended, or nothing followed in time) */
+    private void flushHeld() {
+        synchronized (heldLock) { flushHeldLocked(); }
+    }
+
+    private void flushHeldLocked() {
+        if (heldText == null) return;
+        String text = heldText;
+        CustomLocale language = heldLanguage;
+        clearHeldLocked();
+        if (language != firstLanguage && language != secondLanguage) return;   //the languages changed meanwhile
+        partStarted();
+        translateIn(text, language);
+    }
+
+    private void clearHeldLocked() {
+        heldText = null;
+        heldLanguage = null;
+        heldRecording = 0;
+        mainHandler.removeCallbacksAndMessages(HELD_FLUSH);
+    }
+
     private boolean conversationMode() {
         return androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean(CONVERSATION_MODE_KEY, false);
     }
@@ -363,9 +435,11 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 super.onVoice(data,size);
                 if (size == 0) {
                     //the recording ended in silence after its last part: nothing more to recognise, and no result
-                    //will come to end it
+                    //will come to end it; a part held for the next one goes on its own once the parts before it are
+                    //translated (pending results come first: the recogniser answers in order)
                     manualRecognizingFirstLanguage = false;
                     manualRecognizingSecondLanguage = false;
+                    if (pendingManualRecordings.isEmpty()) mainHandler.post(WalkieTalkieService.this::flushHeld);
                     return;
                 }
                 if(manualRecognizingFirstLanguage){
@@ -466,10 +540,8 @@ public class WalkieTalkieService extends VoiceTranslationService {
                         Log.i("walkieTalkie", "dropped a result recognised in a language no longer selected: " + languageCode);
                         partDone();
                         skipResult();
-                    } else if (language == firstLanguage) {
-                        translate(text, firstLanguage, secondLanguage, TRANSLATOR_BEAM_SIZE, false, firstResultTranslateListener);
                     } else {
-                        translate(text, secondLanguage, firstLanguage, TRANSLATOR_BEAM_SIZE, false, secondResultTranslateListener);
+                        translateRecognized(text, language, recording);
                     }
                 }
                 if (recording == null || recording == manualRecordingId) {   //a part (-id) does not end its recording

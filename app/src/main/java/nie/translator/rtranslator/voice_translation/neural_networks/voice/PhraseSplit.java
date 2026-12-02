@@ -32,6 +32,21 @@ public final class PhraseSplit {
 
     private PhraseSplit() {}
 
+    // a Japanese part ending in a particle, a て/で form or a comma: the sentence goes on in the next part
+    private static final java.util.regex.Pattern JA_CONTINUES = java.util.regex.Pattern.compile(
+            "(を|に|が|は|で|と|へ|から|まで|より|の|も|や|て|って|けど|けれど|けれども|ので|のに|たら|なら|ながら|、|,)\\s*$");
+    private static final java.util.regex.Pattern JA_SENTENCE_END = java.util.regex.Pattern.compile("[。．.？?！!」』]\\s*$");
+
+    /**
+     * Whether a recognised Japanese part stops in the middle of a sentence (「古田さんを」 cut at a pause, device log
+     * magi.29: translated alone as फिल्टरजीलाई): then its text waits and goes with the next part.
+     */
+    public static boolean jaContinues(String text) {
+        if (text == null) return false;
+        String t = text.trim();
+        return !t.isEmpty() && !JA_SENTENCE_END.matcher(t).find() && JA_CONTINUES.matcher(t).find();
+    }
+
     /** whether a new part may be cut: few parts waiting, or the count has not moved for a long time */
     public static boolean mayCut(int partsInFlight, long lastChange, long now) {
         return partsInFlight < MAX_PARTS_IN_FLIGHT || now - lastChange > IN_FLIGHT_STALE_MILLIS;
