@@ -44,7 +44,7 @@ public final class PlamoTranslator {
 
     public void setPhraseBook(PhraseBook p) { phrases = p == null ? new PhraseBook() : p; }
 
-    /** examples given before the history: at most this many, at least this similar (Dice on character bigrams) */
+    /** examples given after the conversation history: at most this many, at least this similar (Dice on character bigrams) */
     // 3 examples at 0.3 similarity: the only setting up on all of dev/A/B (2026-11-28, ja->ne chrF++ dev 53.2->54.8,
     // A 49.2->49.8, B 53.3->53.5; 4 at 0.3 lowered B, 3 at 0.4 lowered A), about +70 ms to the first draft on a PC
     static final int MAX_EXAMPLES = 3;
@@ -258,8 +258,11 @@ public final class PlamoTranslator {
         List<String> required = new ArrayList<>();
         for (Glossary.Term g : terms) if (g.required && !required.contains(g.target)) required.add(g.target);
         List<PlamoPrompt.Turn> ex = examples(src, text), conversation = history(src);
-        List<PlamoPrompt.Turn> history = new ArrayList<>(ex);
-        history.addAll(conversation);
+        // conversation first, examples after: the examples are picked for each sentence, so placed first they changed
+        // the prompt right after its header and PLaMo's cached prefix was lost on every turn (device 2026-12-02:
+        // prompt 131 reused 6, 289 reused 146); the conversation only grows at its end, so its prefix is reused
+        List<PlamoPrompt.Turn> history = new ArrayList<>(conversation);
+        history.addAll(ex);
         JaNeTranslator.Candidate first = null;
         activeDraft = draftListener;   // drafts during the first model call only: a retry is not shown half-done
         draftPrefix.setLength(0);
