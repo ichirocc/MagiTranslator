@@ -229,7 +229,16 @@ impl NativeDecoder {
         let mut rows = vec![Vec::new(); b];
         for (k, v) in enc {
             let (kf, vf) = (k.as_f32()?, v.as_f32()?);
-            for (r, row) in rows.iter_mut().enumerate() {
+            for r in 0..b {
+                // two-language recognition: both rows have the same encoder keys / values: shared, transposed once
+                let same = r > 0 && kf[r * per..(r + 1) * per].iter().zip(&kf[..per]).all(|(p, q)| p.to_bits() == q.to_bits())
+                    && vf[r * per..(r + 1) * per].iter().zip(&vf[..per]).all(|(p, q)| p.to_bits() == q.to_bits());
+                if same {
+                    let first = rows[0].last().cloned().ok_or("encoder keys")?;
+                    rows[r].push(first);
+                    continue;
+                }
+                let row = &mut rows[r];
                 // keys transposed per head ([HD][T]): a score lane per key, the 64-long chain of each key unchanged
                 let ks = &kf[r * per..(r + 1) * per];
                 let mut kt = vec![0f32; per];
