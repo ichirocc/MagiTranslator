@@ -51,6 +51,20 @@ public final class PlamoPrompt {
         return p.toString();
     }
 
+    /**
+     * The start of every prompt {@link #build} makes with this conversation: the header and the turns (glossary
+     * and input come after). Special tokens are split first, so it tokenizes as the start of the full prompt.
+     */
+    public static String prefix(String src, String tgt, List<Turn> history) {
+        StringBuilder p = new StringBuilder(256);
+        p.append(TAG).append("dataset").append(MSG).append("translation");
+        if (history != null) for (Turn t : history) {
+            input(p, src, t.source);
+            output(p, tgt, false).append(clean(t.translation));
+        }
+        return p.toString();
+    }
+
     // "शय्याघाउ (बेडसोर)": the note in brackets explains the term to a reader; given to the model it was copied
     // into the translation ("सार्ने (ओछ्यान, ह्वीलचियर आदिबाट) बेडमा जाँदा")
     private static final Pattern NOTE = Pattern.compile("\\s*[(（][^()（）]*[)）]");

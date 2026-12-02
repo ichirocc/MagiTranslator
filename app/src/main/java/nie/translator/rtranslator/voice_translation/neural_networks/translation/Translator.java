@@ -432,6 +432,7 @@ public class Translator extends NeuralNetworkApi {
                 long[] st = plamoEngine.lastStats();
                 Log.i("plamo", r.candidates.isEmpty() ? "empty" : r.candidates.get(0).label + " prompt=" + st[0] + " reused=" + st[1] + " generated=" + st[2] + " promptMs=" + st[3] / 1000 + " genMs=" + st[4] / 1000);
             }
+            warmPlamo(pt);
             nie.translator.rtranslator.jane.ReviewMarks.record(r.text, r.needsReview());   //UI shows "要確認" for it
             if (r.needsReview()) Log.i("plamo", "needs review: " + r.hardKinds());
             if ("ja".equals(in.getCode()) && nie.translator.rtranslator.jane.JaNormalizer.normalize(text).isEmpty()) return "";
@@ -439,6 +440,33 @@ public class Translator extends NeuralNetworkApi {
         } catch (Exception | UnsatisfiedLinkError e) {
             Log.w("plamo", "PLaMo unavailable, using Madlad: " + e.getClass().getSimpleName());
             return null;
+        }
+    }
+
+    // one idle thread: reads the conversation into PLaMo's cache after a translation (PlamoTranslator.warmUp)
+    private final java.util.concurrent.ExecutorService plamoWarmExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "plamoWarmUp");
+        t.setPriority(Thread.MIN_PRIORITY);
+        return t;
+    });
+
+    /** After a translation: the next one in either direction finds the conversation already read (about 1-2 s of
+     *  its prompt on the device). Skipped while another translation is waiting (it would wait for this one). */
+    private void warmPlamo(nie.translator.rtranslator.jane.PlamoTranslator pt) {
+        try {
+            plamoWarmExecutor.execute(() -> {
+                //the request that asked for this ends right after; a newer one must not wait behind the warm-up
+                try { Thread.sleep(300); } catch (InterruptedException e) { return; }
+                if (translating.get() > 0 || pt != plamoTranslator) return;
+                long t0 = android.os.SystemClock.elapsedRealtime();
+                try {
+                    pt.warmUp();
+                    Log.i("plamo", "warm-up done in " + (android.os.SystemClock.elapsedRealtime() - t0) + "ms");
+                } catch (Exception | UnsatisfiedLinkError e) {
+                    Log.w("plamo", "warm-up failed: " + e.getClass().getSimpleName());
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
         }
     }
 
@@ -527,6 +555,7 @@ public class Translator extends NeuralNetworkApi {
             janeBeamSize = beamSize;
             nie.translator.rtranslator.jane.JaNeTranslator.Result r = janeTranslator.translate(text, in.getCode(), out.getCode());
             if (nie.translator.rtranslator.tools.PrivacyLog.isDebuggable()) for (nie.translator.rtranslator.jane.JaNeTranslator.Candidate c : r.candidates) Log.i("jane", c.toString());
+            warmPlamo(pt);
             nie.translator.rtranslator.jane.ReviewMarks.record(r.text, r.needsReview());   //UI shows "要確認" for it
             if (r.needsReview()) Log.i("jane", "needs review: " + r.hardKinds());   //issue kinds only, no text
             if ("ja".equals(in.getCode()) && nie.translator.rtranslator.jane.JaNormalizer.normalize(text).isEmpty()) return "";   //only fillers: nothing to translate

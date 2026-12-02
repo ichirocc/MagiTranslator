@@ -64,6 +64,12 @@ public class PlamoTest {
                 + "<|plamo:tag|>input<|plamo:key|>lang<|plamo:val|>ne<|plamo:msg|>धन्यवाद"
                 + "<|plamo:tag|>output<|plamo:key|>lang<|plamo:val|>ja<|plamo:key|>form<|plamo:val|>polite<|plamo:msg|>"), "history + polite: " + q);
         check(!PlamoPrompt.build("ja", "ne", "はい", null, null, true).contains("form"), "polite style only for Japanese output");
+        // the warm-up prefix (PlamoTranslator.warmUp) is the start of every prompt with that conversation, ending
+        // before a special token (so it tokenizes as the start of the full prompt)
+        String pre = PlamoPrompt.prefix("ne", "ja", h);
+        check(q.startsWith(pre) && q.substring(pre.length()).startsWith("<|plamo:tag|>"), "warm-up prefix: " + pre);
+        check(PlamoPrompt.build("ja", "ne", "はい", Collections.singletonList(new PlamoPrompt.Turn("こんにちは", "नमस्ते")), null, false)
+                .startsWith(PlamoPrompt.prefix("ja", "ne", Collections.singletonList(new PlamoPrompt.Turn("こんにちは", "नमस्ते")))), "warm-up prefix ja->ne");
         check(PlamoPrompt.clean("a<|plamo:tag|>output<|plamo:msg|>b").equals("aoutputb"), "control markers removed from user text");
 
         // ---- glossary terms ----

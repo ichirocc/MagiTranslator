@@ -419,6 +419,19 @@ public final class PlamoTranslator {
 
     // ---------------- conversation history ----------------
 
+    /**
+     * Reads the conversation so far into the model's cache, in both directions, so that the next translation only
+     * reads its examples, glossary and sentence. Device log (magi.30, 2026-12-02): the second turn's prompt (129
+     * tokens) reused 6 and took 2.0 s of a 5.1 s translation, because the turn just translated was not in the cached
+     * prefix yet. Meant for the idle time after a translation (the speaker is talking); a one-token completion.
+     */
+    public void warmUp() throws Exception {
+        List<PlamoPrompt.Turn> ja = history("ja"), ne = history("ne");
+        if (historyTurns == 0 || ja.isEmpty()) return;
+        model.complete(SLOT_JA_NE, PlamoPrompt.prefix("ja", "ne", ja), 1, PlamoPrompt.STOPS);
+        model.complete(SLOT_NE_JA, PlamoPrompt.prefix("ne", "ja", ne), 1, PlamoPrompt.STOPS);
+    }
+
     private synchronized List<PlamoPrompt.Turn> history(String src) {
         List<PlamoPrompt.Turn> h = new ArrayList<>();
         for (String[] t : turns) h.add("ja".equals(src) ? new PlamoPrompt.Turn(t[0], t[1]) : new PlamoPrompt.Turn(t[1], t[0]));
