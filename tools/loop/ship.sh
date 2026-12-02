@@ -6,6 +6,8 @@ REPO=ichirocc/magitranslator
 br=$(git rev-parse --abbrev-ref HEAD)
 [[ $br == main ]] && { echo "on main; switch to a work branch"; exit 1; }
 [[ -z $(git status --porcelain) ]] || { echo "uncommitted changes"; exit 1; }
+python3 tools/loop/gate.py || { echo "GATE FAILED: not shipping"; exit 1; }
+[[ -z $(git status --porcelain) ]] || { echo "baseline not committed (run gate.py --update and commit)"; exit 1; }
 wait_ci() {  # $1 = sha
   for _ in $(seq 1 60); do
     r=$(gh api "repos/$REPO/actions/runs?head_sha=$1" --jq '.workflow_runs[]|select(.name=="Release Build")|.status+" "+(.conclusion//"")' | head -1)
