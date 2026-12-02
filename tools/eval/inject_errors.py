@@ -29,16 +29,23 @@ def mut_ja(ja):
         if a in ja: out.append((k,ja.replace(a,b,1)))
     return out
 tot=collections.Counter(); miss=collections.Counter(); ex=collections.defaultdict(list)
+tested=[]; missed=[]  # mutation ids (direction, kind, source, mutated text) for --dump; a
+# dumped catch must add a warning the clean pair does not already have
 for r in rows:
     ja,ne=r[0],r[1]
     if M.hard_count(M.validate(ja,ne,'ja-ne')): pass
     else:
         for k,h in mut_ne(ne):
-            tot['ja-ne',k]+=1
-            if not M.validate(ja,h,'ja-ne'): miss['ja-ne',k]+=1; ex['ja-ne',k].append((ja,h))
+            tot['ja-ne',k]+=1; tested.append('\t'.join(('ja-ne',k,ja,h)))
+            if not M.validate(ja,h,'ja-ne'): miss['ja-ne',k]+=1; ex['ja-ne',k].append((ja,h)); missed.append(tested[-1])
+            elif [str(i) for i in M.validate(ja,h,'ja-ne')]==[str(i) for i in M.validate(ja,ne,'ja-ne')]: missed.append(tested[-1])  # same warnings as the clean pair: not a real catch
     if not M.hard_count(M.validate(ne,ja,'ne-ja')):
         for k,h in mut_ja(ja):
-            tot['ne-ja',k]+=1
-            if not M.validate(ne,h,'ne-ja'): miss['ne-ja',k]+=1; ex['ne-ja',k].append((ne,h))
+            tot['ne-ja',k]+=1; tested.append('\t'.join(('ne-ja',k,ne,h)))
+            if not M.validate(ne,h,'ne-ja'): miss['ne-ja',k]+=1; ex['ne-ja',k].append((ne,h)); missed.append(tested[-1])
+            elif [str(i) for i in M.validate(ne,h,'ne-ja')]==[str(i) for i in M.validate(ne,ja,'ne-ja')]: missed.append(tested[-1])
 for key in sorted(tot): print(key, tot[key], 'missed', miss[key], '%.0f%%'%(100*miss[key]/tot[key]))
 import json; json.dump({' '.join(k):v[:6] for k,v in ex.items()},open('/tmp/inject_errors_examples.json','w'),ensure_ascii=False,indent=0)
+
+if '--dump' in sys.argv:
+    import json; json.dump({'tested':tested,'missed':missed},open(sys.argv[sys.argv.index('--dump')+1],'w'),ensure_ascii=False)
