@@ -56,7 +56,7 @@ pub unsafe fn dots(a8: &[i8], m: usize, pb: &PackedB, j0: usize, j1: usize, out:
     // decoder steps (1-7 rows; Whisper's batch-2 beam step has 2): SDOT. Device log 2026-12-02 (magi.27, Pixel 10 Pro XL):
     // DynamicQuantizeMatMul per Whisper decoder step was ~190 ms with 1 row (SDOT) but 620-900 ms with 2 rows (SMMLA).
     // SMMLA is kept for the encoders (hundreds of rows). Integer sums: identical either way.
-    if i8mm() && m >= 8 { dots_mmla(a8, m, pb, j0, j1, out) } else { dots_sdot(a8, m, pb, j0, j1, out) }
+    if i8mm() && m >= 8 { if std::env::var_os("RTRANSLATOR_NO_MMLA8").is_some() { dots_mmla(a8, m, pb, j0, j1, out) } else { dots_mmla8(a8, m, pb, j0, j1, out) } } else { dots_sdot(a8, m, pb, j0, j1, out) }
 }
 
 /// Tensor G5 (Pixel 10 Pro XL) has i8mm: SMMLA does a 2x2 block over 8 k per instruction, twice SDOT's work.
@@ -111,6 +111,59 @@ pub unsafe fn dots_mmla(a8: &[i8], m: usize, pb: &PackedB, j0: usize, j1: usize,
             j += 4;
         }
         i += 4;
+    }
+}
+
+/// SMMLA with an 8 x 8 tile (16 accumulators, 4 row pairs x 4 column pairs): A is interleaved once per call as
+/// row pairs ([t/8][row 2p, row 2p+1] 16 bytes), so a row pair is one 128-bit load; B column pairs are two 64-bit
+/// loads. 8 A/B register loads per 16 SMMLA instead of 8 per 4 (dots_mmla), the kernel was load-bound. Integer
+/// sums: identical. Missing rows are zero rows, missing columns read a zero row (their sums are not stored).
+#[target_feature(enable = "i8mm")]
+pub unsafe fn dots_mmla8(a8: &[i8], m: usize, pb: &PackedB, j0: usize, j1: usize, out: &mut [i32]) {
+    let kp = pb.kp;
+    let w = j1 - j0;
+    let pairs = m.div_ceil(2);
+    let mut ai = vec![0i8; pairs * 2 * kp];
+    for p in 0..pairs {
+        for r in 0..2 {
+            let i = 2 * p + r;
+            if i >= m { continue; }
+            let src = &a8[i * kp..(i + 1) * kp];
+            for tb in 0..kp / 8 {
+                let d = p * 2 * kp + tb * 16 + r * 8;
+                ai[d..d + 8].copy_from_slice(&src[tb * 8..tb * 8 + 8]);
+            }
+        }
+    }
+    let zero = vec![0i8; kp];
+    let zpair = vec![0i8; 2 * kp];
+    let mut p0 = 0;
+    while p0 < pairs {
+        let ap: [*const i8; 4] = std::array::from_fn(|q| if p0 + q < pairs { ai.as_ptr().add((p0 + q) * 2 * kp) } else { zpair.as_ptr() });
+        let mut j = j0;
+        while j < j1 {
+            let bp: [*const i8; 8] = std::array::from_fn(|c| if j + c < j1 { pb.data.as_ptr().add((j + c) * kp) } else { zero.as_ptr() });
+            let mut acc = [[vdupq_n_s32(0); 4]; 4];
+            let mut t = 0;
+            while t < kp {
+                let a: [int8x16_t; 4] = std::array::from_fn(|q| vld1q_s8(ap[q].add(2 * t)));
+                let b: [int8x16_t; 4] = std::array::from_fn(|c| vcombine_s8(vld1_s8(bp[2 * c].add(t)), vld1_s8(bp[2 * c + 1].add(t))));
+                for q in 0..4 { for c in 0..4 { acc[q][c] = smmla(acc[q][c], a[q], b[c]); } }
+                t += 8;
+            }
+            for q in 0..4 {
+                for c in 0..4 {
+                    let mut l = [0i32; 4];
+                    vst1q_s32(l.as_mut_ptr(), acc[q][c]);
+                    for (e, &x) in l.iter().enumerate() {
+                        let (i, jj) = (2 * (p0 + q) + e / 2, j + 2 * c + e % 2);
+                        if i < m && jj < j1 { *out.get_unchecked_mut(i * w + (jj - j0)) = x; }
+                    }
+                }
+            }
+            j += 8;
+        }
+        p0 += 4;
     }
 }
 
@@ -177,7 +230,7 @@ mod tests {
         if !super::i8mm() || !super::available() { return; }
         let mut seed = 12345u32;
         let mut rnd = || { seed = seed.wrapping_mul(1103515245).wrapping_add(12345); (seed >> 16) as i8 };
-        for &(m, k, n) in &[(1, 7, 3), (5, 33, 9), (17, 64, 13), (4, 16, 4), (3, 200, 37)] {
+        for &(m, k, n) in &[(1, 7, 3), (5, 33, 9), (17, 64, 13), (4, 16, 4), (3, 200, 37), (9, 72, 8), (23, 40, 21), (16, 768, 33)] {
             let a: Vec<i8> = (0..m * k).map(|_| rnd()).collect();
             let b: Vec<i8> = (0..k * n).map(|_| rnd()).collect();
             let pb = super::pack(&b, k, n);
@@ -187,6 +240,9 @@ mod tests {
                 let (mut x, mut y) = (vec![7; m * (j1 - j0)], vec![9; m * (j1 - j0)]);
                 unsafe { super::dots_sdot(&a8, m, &pb, j0, j1, &mut x); super::dots_mmla(&a8, m, &pb, j0, j1, &mut y); }
                 assert_eq!(x, y, "{m} {k} {n} {j0}");
+                let mut z = vec![5; m * (j1 - j0)];
+                unsafe { super::dots_mmla8(&a8, m, &pb, j0, j1, &mut z); }
+                assert_eq!(x, z, "mmla8 {m} {k} {n} {j0}");
             }
         }
     }

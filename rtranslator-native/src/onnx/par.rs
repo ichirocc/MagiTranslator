@@ -202,3 +202,13 @@ mod tests {
         assert!(v.iter().all(|&x| x == 1));
     }
 }
+
+/// Splits 0..len into ranges of >= `min_chunk` run on the pool: `f(lo, hi)` per range (element-wise work whose
+/// result does not depend on the split: quantization, packing).
+pub fn for_ranges(len: usize, min_chunk: usize, f: &(dyn Fn(usize, usize) + Sync)) {
+    let t = threads().min(len / min_chunk.max(1)).max(1);
+    if t <= 1 { f(0, len); return; }
+    let parts = 4 * t;
+    let chunk = len.div_ceil(parts);
+    super::pool::run(len.div_ceil(chunk), t, &|i| serial(|| f(i * chunk, ((i + 1) * chunk).min(len))));
+}

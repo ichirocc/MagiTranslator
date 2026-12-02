@@ -16,19 +16,41 @@ fn ints(t: &Tensor) -> Result<Vec<i32>, String> {
 /// Dynamic uint8 quantization parameters as ORT's GetQuantizationParameter:
 /// range extended to include 0, scale = (max-min)/255, zp = round(-min/scale).
 pub fn dyn_params(x: &[f32]) -> (f32, u8) {
+    // min / max of the parts, then of those: the same values in any order
     let (mut mn, mut mx) = (0.0f32, 0.0f32);
-    for &v in x {
-        mn = mn.min(v);
-        mx = mx.max(v);
+    if x.len() >= 1 << 16 && super::par::threads() > 1 {
+        let parts = std::sync::Mutex::new(Vec::new());
+        super::par::for_ranges(x.len(), 1 << 14, &|lo, hi| {
+            let (a, b) = min_max(&x[lo..hi]);
+            parts.lock().unwrap_or_else(|e| e.into_inner()).push((a, b));
+        });
+        for (a, b) in parts.into_inner().unwrap_or_else(|e| e.into_inner()) { mn = mn.min(a); mx = mx.max(b); }
+    } else {
+        (mn, mx) = min_max(x);
     }
     let scale = (mx - mn) / 255.0;
     let zp = if scale == 0.0 { 0.0 } else { (0.0 - mn / scale).clamp(0.0, 255.0).round_ties_even() };
     (if scale == 0.0 { 1.0 } else { scale }, zp as u8)
 }
 
+fn min_max(x: &[f32]) -> (f32, f32) {
+    let (mut mn, mut mx) = (0.0f32, 0.0f32);
+    for &v in x {
+        mn = mn.min(v);
+        mx = mx.max(v);
+    }
+    (mn, mx)
+}
+
 /// MlasQuantizeLinear (NEON): round-to-nearest-even(x / scale) + zp, saturated.
 pub fn quantize_u8(x: &[f32], scale: f32, zp: u8) -> Vec<u8> {
-    x.iter().map(|&v| ((v / scale).round_ties_even() + zp as f32).clamp(0.0, 255.0) as u8).collect()
+    let mut q = vec![0u8; x.len()];
+    let qp = &super::par::SendPtr(q.as_mut_ptr());
+    super::par::for_ranges(x.len(), 1 << 14, &|lo, hi| {
+        let o = unsafe { std::slice::from_raw_parts_mut(qp.0.add(lo), hi - lo) };
+        for (d, &v) in o.iter_mut().zip(&x[lo..hi]) { *d = ((v / scale).round_ties_even() + zp as f32).clamp(0.0, 255.0) as u8; }
+    });
+    q
 }
 
 /// Rows quantized on their own (see onnx::PER_POSITION): every row (token) of a marked node's input when there
@@ -50,13 +72,24 @@ fn quantize_positions(a: &Tensor, x: &[f32], nrows: usize) -> (Vec<u8>, Vec<f32>
     let mut scales = vec![0f32; nrows];
     let mut zps = vec![0u8; nrows];
     let mut q = vec![0u8; x.len()];
-    for r in 0..nrows {
-        let row = &x[r * d..(r + 1) * d];
-        let (s, z) = dyn_params(row);
-        scales[r] = s;
-        zps[r] = z;
-        q[r * d..(r + 1) * d].copy_from_slice(&quantize_u8(row, s, z));
-    }
+    // rows on their own: in parallel (each row's values as alone)
+    let (sp, zp, qp) = (&super::par::SendPtr(scales.as_mut_ptr()), &super::par::SendPtr(zps.as_mut_ptr()), &super::par::SendPtr(q.as_mut_ptr()));
+    super::par::for_ranges(nrows, (1 << 14) / d.max(1) + 1, &|r0, r1| {
+        for r in r0..r1 {
+            let row = &x[r * d..(r + 1) * d];
+            let (mn, mx) = min_max(row);
+            let s = (mx - mn) / 255.0;
+            let z = if s == 0.0 { 0.0 } else { (0.0 - mn / s).clamp(0.0, 255.0).round_ties_even() };
+            let s = if s == 0.0 { 1.0 } else { s };
+            let z = z as u8;
+            unsafe {
+                *sp.0.add(r) = s;
+                *zp.0.add(r) = z;
+                let o = std::slice::from_raw_parts_mut(qp.0.add(r * d), d);
+                for (dst, &v) in o.iter_mut().zip(row) { *dst = ((v / s).round_ties_even() + z as f32).clamp(0.0, 255.0) as u8; }
+            }
+        }
+    });
     (q, scales, zps)
 }
 
@@ -145,12 +178,18 @@ fn qgemm(a: &Tensor, aq: &[i32], azps: &[i32], ascales: &[f32], b: &Tensor, bzp:
             let kp = p.kp;
             let mut a8 = vec![0i8; m * kp];
             let mut rowsum = vec![0i32; m];
-            for i in 0..m {
-                for t in 0..k {
-                    let v = (aq[pa * m * k + i * k + t] - 128) as i8;
-                    a8[i * kp + t] = v;
-                    rowsum[i] += v as i32;
-                }
+            {
+                let (ap, rp) = (&super::par::SendPtr(a8.as_mut_ptr()), &super::par::SendPtr(rowsum.as_mut_ptr()));
+                super::par::for_ranges(m, (1 << 14) / k.max(1) + 1, &|i0, i1| {
+                    for i in i0..i1 {
+                        let (row, mut sum) = (unsafe { std::slice::from_raw_parts_mut(ap.0.add(i * kp), k) }, 0i32);
+                        for (d, &v) in row.iter_mut().zip(&aq[pa * m * k + i * k..pa * m * k + (i + 1) * k]) {
+                            *d = (v - 128) as i8;
+                            sum += *d as i32;
+                        }
+                        unsafe { *rp.0.add(i) = sum };
+                    }
+                });
             }
             let o = &mut out[bi * m * n..(bi + 1) * m * n];
             let (a8, rowsum, p, bz8, mul, za8) = (&a8, &rowsum, &p, &bz8, &mul, &za8);
@@ -273,7 +312,14 @@ pub fn dynamic_quantize_matmul(node: &super::model::Node, ins: &[Option<&Tensor>
     }
     let x = a.as_f32()?;
     let (q, scales, zps) = quantize_positions(a, x, positions(node, a));
-    let aq: Vec<i32> = q.into_iter().map(|v| v as i32).collect();
+    let mut aq = vec![0i32; q.len()];
+    {
+        let p = &super::par::SendPtr(aq.as_mut_ptr());
+        super::par::for_ranges(q.len(), 1 << 14, &|lo, hi| {
+            let o = unsafe { std::slice::from_raw_parts_mut(p.0.add(lo), hi - lo) };
+            for (d, &v) in o.iter_mut().zip(&q[lo..hi]) { *d = v as i32; }
+        });
+    }
     let zps: Vec<i32> = zps.into_iter().map(|v| v as i32).collect();
     let b = ins[1].ok_or("missing B")?;
     let bs = ins[2].ok_or("missing b_scale")?.as_f32()?;
