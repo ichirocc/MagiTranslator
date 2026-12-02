@@ -28,6 +28,22 @@ pub fn v_expf(x: f32) -> f32 {
 pub fn v_silu(x: f32) -> f32 { x / (1.0 + v_expf(0.0 - x)) }
 
 /// ggml swiglu (not swapped) over rows of 2*nc values: silu(first half) * second half.
+/// swiglu on `nth` threads (element ranges; each element computed as in swiglu, so the same values).
+pub fn swiglu_mt(x: &[f32], nc: usize, nth: usize) -> Vec<f32> {
+    let total = x.len() / 2;
+    if nth <= 1 || total < 4096 { return swiglu(x, nc); }
+    let mut y = vec![0f32; total];
+    let per = total.div_ceil(nth);
+    crate::onnx::par::chunks(&mut y, per, nth, |ci, out| {
+        for (o, e) in out.iter_mut().zip(ci * per..) {
+            let (r, i) = (e / nc, e % nc);
+            let row = &x[r * 2 * nc..(r + 1) * 2 * nc];
+            *o = v_silu(row[i]) * row[nc + i];
+        }
+    });
+    y
+}
+
 pub fn swiglu(x: &[f32], nc: usize) -> Vec<f32> {
     let mut y = Vec::with_capacity(x.len() / 2);
     for row in x.chunks_exact(2 * nc) {

@@ -373,10 +373,24 @@ pub fn matmul_rows(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize, nth:
     let (wb, q4) = match w { Weights::Q4K(b) => (*b, true), Weights::Q6K(b) => (*b, false) };
     let bb = w.block_bytes();
     let gemm_rows = if as_one { 0 } else { rows - rows % 4 };
-    let acts: Vec<Vec<Q8K>> = (0..rows).map(|r| quantize_q8_k(&x[r * k..(r + 1) * k])).collect();
+    // activations quantized per row (rows in parallel for a prompt: each row as alone)
+    let acts: Vec<Vec<Q8K>> = if rows >= 8 && nth > 1 {
+        let mut v: Vec<Vec<Q8K>> = (0..rows).map(|_| Vec::new()).collect();
+        let per_r = rows.div_ceil(nth);
+        crate::onnx::par::chunks(&mut v, per_r, nth, |ci, part| {
+            for (j, a) in part.iter_mut().enumerate() { let r = ci * per_r + j; *a = quantize_q8_k(&x[r * k..(r + 1) * k]); }
+        });
+        v
+    } else {
+        (0..rows).map(|r| quantize_q8_k(&x[r * k..(r + 1) * k])).collect()
+    };
     let mut yt = vec![0f32; n * rows]; // column-major while computing
     let nth = nth.max(1).min(n);
-    let per = (n + nth - 1) / nth;
+    // 4 column ranges per thread, taken in turn from the pool's counter: a thread on a faster core takes more of
+    // them (the performance cores are not alike: 1 X4 + 5 A725), so the slowest one no longer sets the time;
+    // columns are independent, so the values do not depend on the split
+    let tasks = (4 * nth).min(n.div_ceil(16)).max(nth.min(n));
+    let per = n.div_ceil(tasks);
     let acts = &acts;
     // resident pool (no thread start per matmul; a token runs hundreds of them), same column ranges
     crate::onnx::par::chunks(&mut yt, per * rows, nth, |ci, chunk| {

@@ -1,7 +1,7 @@
 //! PLaMo 3 forward pass with llama.cpp's KV cache semantics (F16 cells, causal + sliding-window mask,
 //! flash attention), reproducing the arm64 CPU arithmetic.
 
-use super::act::swiglu;
+use super::act::swiglu_mt;
 use super::attn::{attend_tiled, one_chunk_partial};
 use super::gguf::Gguf;
 use super::matmul::{matmul_rows, Weights};
@@ -311,7 +311,8 @@ impl Model {
                 cc.pos <= tk.pos && !(l.swa && tk.pos - cc.pos >= N_SWA)
             })).collect()).collect();
             // one task per (token, head) row, spread over nth threads (rows are independent)
-            let per = (nt * nh + nth - 1) / nth.max(1);
+            // up to 4 (token, head) ranges per thread, taken in turn (uneven cores; rows are independent)
+            let per = (nt * nh).div_ceil(4 * nth.max(1)).max(1);
             {
                 let (q, kc, vc, visible) = (&q, &kc, &vc, &visible);
                 crate::onnx::par::chunks(&mut att, per * HD, nth.max(1), |ci, chunk| {
@@ -352,7 +353,7 @@ impl Model {
             let mut up = matmul_rows(&self.w(l.up), 2 * nff, d, &fnm, rows, nth, as_one);
             if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.ffn_up.weight"), &fnm, d, &mut up, 2 * nff); }
             lap.lap(9);
-            let sw = swiglu(&up, nff);
+            let sw = swiglu_mt(&up, nff, nth);
             lap.lap(10);
             let mut dn = matmul_rows(&self.w(l.down), d, nff, &sw, rows, nth, as_one);
             if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.ffn_down.weight"), &sw, nff, &mut dn, d); }
