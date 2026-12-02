@@ -71,7 +71,9 @@ pub fn dequantize_linear(axis: i64, ins: &[Option<&Tensor>]) -> R {
 /// Integer matmul A(u8/i8, zp scalar) x B(u8/i8, per-column zp) -> f32 with
 /// output = acc * (a_scale * b_scale[j]) (+ bias[j]).
 fn qgemm(a: &Tensor, aq: &[i32], azp: i32, ascale: f32, b: &Tensor, bzp: &[i32], bscale: &[f32], bias: Option<&[f32]>) -> R {
-    let bq = ints(b)?;
+    if !matches!(b.data, Data::U8(_) | Data::I8(_)) {
+        return Err(format!("expected 8-bit tensor, got {}", b.type_name()));
+    }
     let (ar, br) = (a.shape.len(), b.shape.len());
     let (m, k) = (a.shape[ar - 2], a.shape[ar - 1]);
     let (k2, n) = (b.shape[br - 2], b.shape[br - 1]);
@@ -95,7 +97,14 @@ fn qgemm(a: &Tensor, aq: &[i32], azp: i32, ascale: f32, b: &Tensor, bzp: &[i32],
         let addr = match &b.data { Data::U8(v) => v.as_ptr() as usize, Data::I8(v) => v.as_ptr() as usize, _ => 0 };
         let cacheable = addr != 0 && ib.len() == 1;
         for (bi, (&pa, &pb)) in ia.iter().zip(&ib).enumerate() {
-            let p = q::packed(addr + pb, || bq[pb * k * n..(pb + 1) * k * n].iter().map(|&v| (v - shift) as i8).collect(), k, n, cacheable);
+            // B converted only when it is packed (once per initializer): converting the whole of B to i32 on every
+            // call cost a Whisper decoder step ~200 ms for its 768 x 51,865 output projection (device log magi.29:
+            // 17 tokens took 3.6 s), although the packed copy was cached
+            let p = q::packed(addr + pb, || match &b.data {
+                Data::U8(v) => v[pb * k * n..(pb + 1) * k * n].iter().map(|&x| (x as i32 - shift) as i8).collect(),
+                Data::I8(v) => v[pb * k * n..(pb + 1) * k * n].to_vec(),
+                _ => unreachable!(),
+            }, k, n, cacheable);
             let kp = p.kp;
             let mut a8 = vec![0i8; m * kp];
             let mut rowsum = vec![0i32; m];
@@ -129,6 +138,7 @@ fn qgemm(a: &Tensor, aq: &[i32], azp: i32, ascale: f32, b: &Tensor, bzp: &[i32],
         shape.push(n);
         return Ok(vec![Tensor::f32(shape, out)]);
     }
+    let bq = ints(b)?;
     for (bi, (&pa, &pb)) in ia.iter().zip(&ib).enumerate() {
         // a' = a - a_zp (exact, small), row sums for the B zero-point term.
         // 16-bit operands (a - azp and b fit; products are summed in i32: exact), so the loop below becomes
