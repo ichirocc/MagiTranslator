@@ -109,6 +109,10 @@ public class Recorder {
     private AudioDeviceCallback audioDeviceCallback;
     AudioManager audioManager;
     private VadSilero vad;
+    /** Manual mode, audio thread only: when the VAD last heard speech in this utterance (0 = not yet). */
+    private long manualLastSpeechMillis = 0;
+    /** Manual mode: silence after speech that ends the utterance by itself. */
+    private static final int MANUAL_SILENCE_END_MILLIS = 1500;
 
     // ---- lifecycle: guarded by lifecycleLock, or volatile for lock-free reads ----
     private final Object lifecycleLock = new Object();
@@ -546,6 +550,11 @@ public class Recorder {
                             mLastVoiceHeardMillis = now;
                             if (now - (mVoiceStartedMillis - global.getPrevVoiceDuration()) > MAX_SPEECH_LENGTH_MILLIS) {  //if we are listening voice for more than MAX_SPEECH_LENGTH_MILLIS
                                 executeEnd();
+                            } else if (isManualMode && manualLastSpeechMillis != 0
+                                    && now - manualLastSpeechMillis > Math.max(global.getSpeechTimeout(), MANUAL_SILENCE_END_MILLIS)) {
+                                // the speaker spoke and then stayed quiet: end without waiting for a tap or the 29 s cap
+                                // (device 2026-12-02: every manual utterance ran to the cap, ~20 s after the speaker finished)
+                                executeEnd();
                             }
                         } else if (mLastVoiceHeardMillis != Long.MAX_VALUE) {   // use Long's maximum limit to indicate that we have no voice (the mic is not listening)
                             if ((now - mLastVoiceHeardMillis > global.getSpeechTimeout()) || shouldVirtualMuteMic()) {  //if we had not heard voice for global.getSpeechTimeout() ms or the mic is virtually muted
@@ -575,6 +584,7 @@ public class Recorder {
         startVoiceIndex = 0;
         //vadChunkFill = 0;
         mLastVoiceHeardMillis = Long.MAX_VALUE;
+        manualLastSpeechMillis = 0;
     }
 
     /** Runs on the dying audio thread, after ProcessVoice has released everything. */
@@ -610,6 +620,7 @@ public class Recorder {
         }
 
         mLastVoiceHeardMillis = Long.MAX_VALUE;
+        manualLastSpeechMillis = 0;
         startVoiceIndex = 0;
 
         mCallback.onVoice(data, voiceLength);
@@ -620,6 +631,7 @@ public class Recorder {
     /** Audio thread only — public callers reach this through {@link #dismiss()}. */
     private void executeDismiss() {
         mLastVoiceHeardMillis = Long.MAX_VALUE;
+        manualLastSpeechMillis = 0;
     }
 
     private int getMBufferSize(){
@@ -718,8 +730,27 @@ public class Recorder {
             // enough; the audio before the start is kept in the buffer); once recording, one near block continues it
             return mLastVoiceHeardMillis == Long.MAX_VALUE ? confirmed : nearSpeech;
         }else{
-            return true;  //in this way if we are in manual mode the recording will run until we call end()
+            // the recording runs until end() or until speech is followed by silence (see ProcessVoice)
+            if (vad != null && anySpeechChunk(buffer, begin, end)) manualLastSpeechMillis = System.currentTimeMillis();
+            return true;
         }
+    }
+
+    /** Whether any full VAD frame between begin and end (circular) is loud enough and recognized as speech. */
+    private boolean anySpeechChunk(short[] buffer, int begin, int end) {
+        int threshold = global.getAmplitudeThreshold();
+        short[] chunk = new short[VAD_FRAME_SIZE];
+        int fill = 0, loud = 0;
+        for (int i = begin; i != end; i = (i + 1 == buffer.length) ? 0 : i + 1) {
+            chunk[fill++] = buffer[i];
+            if (Math.abs(buffer[i]) > threshold) loud++;
+            if (fill == VAD_FRAME_SIZE) {
+                if (loud >= 15 && vad.isSpeech(chunk)) return true;
+                fill = 0;
+                loud = 0;
+            }
+        }
+        return false;
     }
 
     private boolean isVolumeLevelHigh(float[] buffer, int begin, int end) {   //old method to measure threshold (not used)

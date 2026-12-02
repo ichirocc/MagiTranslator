@@ -104,6 +104,8 @@ public final class JaNeTranslator {
     private Result jaToNe(String raw) throws Exception {
         String norm = JaNormalizer.normalize(raw);
         if (norm.isEmpty()) return new Result("", Collections.emptyList());
+        // 古田さん -> フルタさん: a known kanji surname goes through the katakana-name path (unless the user's dictionary has it)
+        norm = JapaneseSurnames.toKatakana(norm, glossary::contains);
         String whole = JaNormalizer.ensureSentenceEnd(norm);
         List<String> sentences = JaSegmenter.split(norm);
 

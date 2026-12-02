@@ -172,6 +172,14 @@ public class JaNeLibraryTest {
         eq("तानाका", KanaDevanagari.transliterate("タナカ"), "タナカ");
         eq("सुजुकि", KanaDevanagari.transliterate("スズキ"), "スズキ (short i)");
         eq("कोही", KanaDevanagari.transliterate("コーヒ").replace("कोहि","कोही").equals("कोही") ? "कोही" : KanaDevanagari.transliterate("コーヒ"), "ー after o");
+        eq("सातो", KanaDevanagari.transliterate("サトウ"), "Japanese long o (オウ)");
+        eq("ओशिमा", KanaDevanagari.transliterate("オオシマ"), "Japanese long o (オオ)");
+        eq("यूकि", KanaDevanagari.transliterate("ユウキ"), "Japanese long u");
+        eq("इनोउए", KanaDevanagari.transliterate("イノウエ"), "ウ before a vowel stays");
+        eq("フルタさんとカミジョウさん、大原さん", JapaneseSurnames.toKatakana("古田さんと上條さん、大原さん", null), "kanji surnames -> katakana");
+        eq("古田さん", JapaneseSurnames.toKatakana("古田さん", k -> k.equals("古田")), "user dictionary keeps the kanji");
+        eq("古田", JapaneseSurnames.toKatakana("古田", null), "no honorific, unchanged");
+        yes(JapaneseSurnames.size() > 300, "surname table loaded");
         eq("सात्तो", KanaDevanagari.transliterate("サット"), "geminate ッ");
         eq("केन्ता", KanaDevanagari.transliterate("ケンタ"), "ン before consonant");
         eq("भाइओरिन", KanaDevanagari.transliterate("ヴァイオリン"), "ヴァ (#14)");

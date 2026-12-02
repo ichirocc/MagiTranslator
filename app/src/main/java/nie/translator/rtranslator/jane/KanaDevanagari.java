@@ -100,6 +100,14 @@ public final class KanaDevanagari {
             int len = 2;
             if (syl == null) { syl = SYL.get(kana.substring(i, i + 1)); len = 1; }
             if (syl == null) return null;
+            // Japanese long vowels: サトウ = Satō -> सातो, オオシマ -> ओशिमा, ユウキ -> यूकि (not सातोउ / ओओशिमा);
+            // not before another vowel, where the ウ is a syllable of its own (イノウエ -> इनोउए)
+            boolean nextVowel = i + len < kana.length() && "アイウエオ".indexOf(kana.charAt(i + len)) >= 0;
+            if (len == 1 && !nextVowel && out.length() > 0 && !geminate) {
+                char last = out.charAt(out.length() - 1);
+                if ((c == 'ウ' || c == 'オ') && (last == 'ो' || last == 'ओ')) { i++; continue; }
+                if (c == 'ウ' && last == 'ु') { out.setCharAt(out.length() - 1, 'ू'); i++; continue; }
+            }
             if (geminate) {
                 // double the first consonant with a virama: ッタ -> त्ता
                 char first = syl.charAt(0);
