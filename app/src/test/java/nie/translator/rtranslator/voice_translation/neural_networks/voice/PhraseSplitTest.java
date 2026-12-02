@@ -74,19 +74,22 @@ public class PhraseSplitTest {
 
     public static void main(String[] args) {
         // three sentences with 1 s pauses, then the speaker stops: three parts, the end is silence only
-        java.util.List<Integer> p = replay(talk(new int[]{3000, 1200}, new int[]{2500, 1200}, new int[]{4000, 2000}));
+        java.util.List<Integer> p = replay(talk(new int[]{5000, 1200}, new int[]{4500, 1200}, new int[]{6000, 2000}));
         yes(p.size() == 4 && p.get(3) < 0, "three sentences -> three parts, the silence after the last is not recognised: " + p);
         // short pauses inside a sentence (0.3 s) do not cut
         p = replay(talk(new int[]{1000, 300}, new int[]{1000, 300}, new int[]{1000, 2000}));
         yes(p.size() == 2 && p.get(1) < 0, "pauses of 0.3 s inside a sentence: one part: " + p);
         // a short reply then a pause: not cut alone (shorter than MIN_PART_MILLIS), joined with what follows
-        p = replay(talk(new int[]{600, 1200}, new int[]{3000, 2000}));
+        p = replay(talk(new int[]{600, 1200}, new int[]{4000, 2000}));
         yes(p.size() == 2 && p.get(1) < 0, "「はい、」 (0.6 s) stays with the next sentence: " + p);
         // a single sentence then silence: handed on at the 0.8 s pause (0.7 s before the recording ends), the end is silence
-        p = replay(talk(new int[]{2500, 2000}));
+        p = replay(talk(new int[]{4500, 2000}));
         yes(p.size() == 2 && p.get(0) > 0 && p.get(1) < 0, "one sentence: handed on at the pause, not at the end: " + p);
+        // a short sentence (under 4 s) is not cut at the pause: it goes whole at the end, with its context
+        p = replay(talk(new int[]{2500, 2000}));
+        yes(p.size() == 1 && p.get(0) > 0, "short sentence: one part at the end: " + p);
         // a tap while the speaker is still talking: the end carries the speech after the last cut
-        p = replay(talk(new int[]{3000, 1200}, new int[]{2000, 0}));
+        p = replay(talk(new int[]{5000, 1200}, new int[]{2000, 0}));
         yes(p.size() == 2 && p.get(1) > 0, "a tap during speech: the last part is the end's audio: " + p);
         yes(!PhraseSplit.shouldCut(5000, 0, 0, 16000 * 5, 16000), "nothing said: no cut");
         // backlog: with two parts still waiting, no new cut while the speaker goes on (held, handed on as one part)
@@ -95,7 +98,7 @@ public class PhraseSplitTest {
         yes(!PhraseSplit.mayCut(2, t, t + 5000), "2 parts waiting: held");
         yes(PhraseSplit.mayCut(2, t, t + PhraseSplit.IN_FLIGHT_STALE_MILLIS + 1), "a count stuck for 30 s is not trusted");
         // three sentences while the first two are still being translated: the 2nd and 3rd go as one part
-        java.util.List<Integer> held = replayGated(talk(new int[]{3000, 1200}, new int[]{2500, 1200}, new int[]{4000, 2000}));
+        java.util.List<Integer> held = replayGated(talk(new int[]{5000, 1200}, new int[]{4500, 1200}, new int[]{6000, 2000}));
         yes(held.size() == 2 && held.get(1) > held.get(0) * 2, "backlog: sentences 2 and 3 handed on together at the end: " + held);
         // conversation mode: idle for 3 minutes ends the recording
         yes(!PhraseSplit.idleTooLong(t + 60_000, t, t - 1000), "1 min without speech: listening goes on");

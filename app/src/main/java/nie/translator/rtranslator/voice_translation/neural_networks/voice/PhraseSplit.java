@@ -16,7 +16,8 @@ public final class PhraseSplit {
     /** silence after near speech that ends a part */
     static final int PAUSE_MILLIS = 1000;   // 0.8 s cut inside sentences where a soft syllable was not judged speech
     /** audio a part must hold (pre-roll included) before a pause ends it */
-    static final int MIN_PART_MILLIS = 2000;
+    static final int MIN_PART_MILLIS = 4000;   // 2 s parts (「古田さんを」「その後は」) were recognised without context and
+    // came out garbled (device magi.35: 「…胃動産をブリッドブリッド」), while one 28 s talk came out right
     /** silence that ends the whole recording (the recorder's MANUAL_SILENCE_END_MILLIS) */
     static final int END_PAUSE_MILLIS = 1500;
     /** silence kept at the start of the next part (lead-in; the pause before it is at least PAUSE_MILLIS) */
