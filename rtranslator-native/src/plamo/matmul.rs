@@ -52,12 +52,34 @@ fn dot_nib(q: &[u8], x: &[i8], hi: bool) -> i32 {
     s
 }
 
+/// SDOT (dotprod, the Tensor G5 has it): 16 products summed into 4 i32 lanes per instruction; exact
+/// integers, so the same sums as the widening path below.
+#[cfg(target_arch = "aarch64")]
+#[inline(always)]
+unsafe fn sdot(acc: std::arch::aarch64::int32x4_t, a: std::arch::aarch64::int8x16_t, b: std::arch::aarch64::int8x16_t) -> std::arch::aarch64::int32x4_t {
+    let mut r = acc;
+    std::arch::asm!(".arch_extension dotprod", "sdot {r:v}.4s, {a:v}.16b, {b:v}.16b", r = inout(vreg) r, a = in(vreg) a, b = in(vreg) b, options(pure, nomem, nostack));
+    r
+}
+
+#[cfg(target_arch = "aarch64")]
+fn use_sdot() -> bool { crate::onnx::qgemm_neon::available() }
+
 /// NEON: nibbles widened by smull / smull2 and pairwise-accumulated into i32 lanes (exact integers).
 #[cfg(target_arch = "aarch64")]
 #[inline(always)]
 fn dot_nib(q: &[u8], x: &[i8], hi: bool) -> i32 {
     use std::arch::aarch64::*;
     unsafe {
+        if use_sdot() {
+            let mut acc = vdupq_n_s32(0);
+            for h in 0..2 {
+                let qv = vld1q_u8(q.as_ptr().add(16 * h));
+                let w = vreinterpretq_s8_u8(if hi { vshrq_n_u8::<4>(qv) } else { vandq_u8(qv, vdupq_n_u8(0xF)) });
+                acc = sdot(acc, w, vld1q_s8(x.as_ptr().add(16 * h)));
+            }
+            return vaddvq_s32(acc);
+        }
         let mut acc = vdupq_n_s32(0);
         for h in 0..2 {
             let qv = vld1q_u8(q.as_ptr().add(16 * h));
@@ -76,6 +98,7 @@ fn dot_nib(q: &[u8], x: &[i8], hi: bool) -> i32 {
 unsafe fn dot16(w: std::arch::aarch64::int8x16_t, x: *const i8) -> i32 {
     use std::arch::aarch64::*;
     let xv = vld1q_s8(x);
+    if use_sdot() { return vaddvq_s32(sdot(vdupq_n_s32(0), w, xv)); }
     let acc = vpaddlq_s16(vmull_s8(vget_low_s8(w), vget_low_s8(xv)));
     vaddvq_s32(vpadalq_s16(acc, vmull_high_s8(w, xv)))
 }
