@@ -31,32 +31,31 @@ pub fn quantize_u8(x: &[f32], scale: f32, zp: u8) -> Vec<u8> {
     x.iter().map(|&v| ((v / scale).round_ties_even() + zp as f32).clamp(0.0, 255.0) as u8).collect()
 }
 
-/// Positions quantized on their own (see onnx::PER_POSITION): the second-to-last dimension when the node is
-/// marked and it is above 1, else 1 (one scale for the whole tensor, as onnxruntime).
+/// Rows quantized on their own (see onnx::PER_POSITION): every row (token) of a marked node's input when there
+/// are several, else 1 (one scale for the whole tensor, as onnxruntime).
 fn positions(node: &super::model::Node, a: &Tensor) -> usize {
-    let r = a.shape.len();
-    if node.attr_i(super::PER_POSITION, 0) != 0 && r >= 2 && a.shape[r - 2] > 1 { a.shape[r - 2] } else { 1 }
+    let d = a.shape.last().copied().unwrap_or(1).max(1);
+    let rows = a.shape.iter().product::<usize>() / d;
+    if node.attr_i(super::PER_POSITION, 0) != 0 && a.shape.len() >= 2 && rows > 1 { rows } else { 1 }
 }
 
-/// Dynamic quantization of `x` with one (scale, zero point) per position: position p is every row whose index
-/// within its matrix is p (all batch rows of one position share it, as they did with one position per call).
-fn quantize_positions(a: &Tensor, x: &[f32], npos: usize) -> (Vec<u8>, Vec<f32>, Vec<u8>) {
-    if npos == 1 {
+/// Dynamic quantization of `x` with one (scale, zero point) per row (per token: ZeroQuant, LLM.int8()) when
+/// `nrows` > 1, else one for the whole tensor.
+fn quantize_positions(a: &Tensor, x: &[f32], nrows: usize) -> (Vec<u8>, Vec<f32>, Vec<u8>) {
+    if nrows == 1 {
         let (s, z) = dyn_params(x);
         return (quantize_u8(x, s, z), vec![s], vec![z]);
     }
     let d = *a.shape.last().unwrap();
-    let rows = x.len() / d;
-    let mut scales = vec![0f32; npos];
-    let mut zps = vec![0u8; npos];
+    let mut scales = vec![0f32; nrows];
+    let mut zps = vec![0u8; nrows];
     let mut q = vec![0u8; x.len()];
-    for p in 0..npos {
-        let mut g = Vec::with_capacity(rows / npos * d);
-        for r in (p..rows).step_by(npos) { g.extend_from_slice(&x[r * d..(r + 1) * d]); }
-        let (s, z) = dyn_params(&g);
-        scales[p] = s;
-        zps[p] = z;
-        for r in (p..rows).step_by(npos) { q[r * d..(r + 1) * d].copy_from_slice(&quantize_u8(&x[r * d..(r + 1) * d], s, z)); }
+    for r in 0..nrows {
+        let row = &x[r * d..(r + 1) * d];
+        let (s, z) = dyn_params(row);
+        scales[r] = s;
+        zps[r] = z;
+        q[r * d..(r + 1) * d].copy_from_slice(&quantize_u8(row, s, z));
     }
     (q, scales, zps)
 }
@@ -101,7 +100,7 @@ pub fn dequantize_linear(axis: i64, ins: &[Option<&Tensor>]) -> R {
 }
 
 /// Integer matmul A(u8/i8, zp scalar) x B(u8/i8, per-column zp) -> f32 with
-/// output = acc * (a_scale * b_scale[j]) (+ bias[j]). a_scale / a_zp: one, or one per row of each A matrix.
+/// output = acc * (a_scale * b_scale[j]) (+ bias[j]). a_scale / a_zp: one, or one per row of A (all its matrices).
 fn qgemm(a: &Tensor, aq: &[i32], azps: &[i32], ascales: &[f32], b: &Tensor, bzp: &[i32], bscale: &[f32], bias: Option<&[f32]>) -> R {
     if !matches!(b.data, Data::U8(_) | Data::I8(_)) {
         return Err(format!("expected 8-bit tensor, got {}", b.type_name()));
@@ -116,11 +115,12 @@ fn qgemm(a: &Tensor, aq: &[i32], azps: &[i32], ascales: &[f32], b: &Tensor, bzp:
     let ia = broadcast_index(&a.shape[..ar - 2], &batch);
     let ib = broadcast_index(&b.shape[..br - 2], &batch);
     let mut out = vec![0.0f32; ia.len() * m * n];
-    if (azps.len() != 1 && azps.len() != m) || ascales.len() != azps.len() {
-        return Err(format!("a_scale / a_zero_point: {} / {} values for {m} rows", ascales.len(), azps.len()));
+    let a_rows = a.shape[..ar - 2].iter().product::<usize>() * m;
+    if (azps.len() != 1 && azps.len() != a_rows) || ascales.len() != azps.len() {
+        return Err(format!("a_scale / a_zero_point: {} / {} values for {a_rows} rows", ascales.len(), azps.len()));
     }
     let per_row = ascales.len() != 1;
-    // mul[r * n + j] = a_scale of row r * b_scale[j] (one row when A has one scale)
+    // mul[r * n + j] = a_scale of row r of A * b_scale[j] (one row when A has one scale)
     let mul: Vec<f32> = ascales.iter().flat_map(|&s| (0..n).map(move |j| s * bscale[if bscale.len() == 1 { 0 } else { j }])).collect();
     let bz: Vec<i32> = (0..n).map(|j| bzp[if bzp.len() == 1 { 0 } else { j }]).collect();
     #[cfg(target_arch = "aarch64")]
@@ -153,7 +153,7 @@ fn qgemm(a: &Tensor, aq: &[i32], azps: &[i32], ascales: &[f32], b: &Tensor, bzp:
                 }
             }
             let o = &mut out[bi * m * n..(bi + 1) * m * n];
-            let (a8, rowsum, p, bz8, mul) = (&a8, &rowsum, &p, &bz8, &mul);
+            let (a8, rowsum, p, bz8, mul, za8) = (&a8, &rowsum, &p, &bz8, &mul, &za8);
             super::par::for_column_chunks_k(o, m, n, k, |j0, j1, o| {
                 let w = j1 - j0;
                 let mut d = vec![0i32; m * w];
@@ -162,7 +162,7 @@ fn qgemm(a: &Tensor, aq: &[i32], azps: &[i32], ascales: &[f32], b: &Tensor, bzp:
                     for jj in 0..w {
                         let j = j0 + jj;
                         // the same integer as sum((a - azp) * (b - bzp))
-                        let r = if per_row { i } else { 0 };
+                        let r = if per_row { pa * m + i } else { 0 };
                         let v = d[i * w + jj] - bz8[j] * rowsum[i] - za8[r] * p.colsum[j] + (k as i32) * za8[r] * bz8[j];
                         let mut y = v as f32 * mul[r * n + j];
                         if let Some(bv) = bias { y += bv[j]; }
@@ -181,7 +181,7 @@ fn qgemm(a: &Tensor, aq: &[i32], azps: &[i32], ascales: &[f32], b: &Tensor, bzp:
         // a' = a - a_zp (exact, small), row sums for the B zero-point term.
         // 16-bit operands (a - azp and b fit; products are summed in i32: exact), so the loop below becomes
         // widening multiply-accumulates
-        let ap: Vec<i16> = aq[pa * m * k..(pa + 1) * m * k].iter().enumerate().map(|(t, &v)| (v - azps[if per_row { t / k } else { 0 }]) as i16).collect();
+        let ap: Vec<i16> = aq[pa * m * k..(pa + 1) * m * k].iter().enumerate().map(|(t, &v)| (v - azps[if per_row { pa * m + t / k } else { 0 }]) as i16).collect();
         let yb: Vec<i16> = bq[pb * k * n..(pb + 1) * k * n].iter().map(|&v| v as i16).collect();
         let yb = &yb[..];
         let o = &mut out[bi * m * n..(bi + 1) * m * n];
@@ -207,7 +207,7 @@ fn qgemm(a: &Tensor, aq: &[i32], azps: &[i32], ascales: &[f32], b: &Tensor, bzp:
                     let j = j0 + jj;
                     // Same exact integer as sum((a-azp)*(b-bzp)).
                     let v = acc[jj] - bz[j] * suma;
-                    let mut y = v as f32 * mul[if per_row { i } else { 0 } * n + j];
+                    let mut y = v as f32 * mul[if per_row { pa * m + i } else { 0 } * n + j];
                     if let Some(bv) = bias {
                         y += bv[j];
                     }

@@ -33,7 +33,13 @@ public class PromptContextTest {
         yes(Arrays.equals(c.promptFor(7, "ja"), new int[]{100, 101, 102, 200, 201}), "parts are joined in order");
         // a part Whisper was unsure of is not kept
         c.remember(7, "ja", out(300, 301), -1.4);
-        yes(Arrays.equals(c.promptFor(7, "ja"), new int[]{100, 101, 102, 200, 201}), "a low score is not kept (Whisper's logprob threshold)");
+        yes(c.promptFor(7, "ja") == null, "an unsure part (score below Whisper's logprob threshold) resets the context");
+        c.remember(7, "ja", out(100, 101, 102, 50257), -0.3);
+        c.remember(7, "ja", out(200, 201), -0.5);
+        c.forget(8);
+        yes(Arrays.equals(c.promptFor(7, "ja"), new int[]{100, 101, 102, 200, 201}), "forgetting another recording keeps this one");
+        c.forget(7);
+        yes(c.promptFor(7, "ja") == null, "a failed part (loop, length limit) resets the context");
         // at most MAX_TOKENS, the latest kept
         List<Integer> longText = new ArrayList<>();
         for (int i = 0; i < 100; i++) longText.add(1000 + i);

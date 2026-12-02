@@ -461,6 +461,7 @@ public class Recognizer extends NeuralNetworkApi {
                     double outputProbability1 = 0;
                     double outputProbability2 = 0;
                     boolean finished1 = false;
+                    boolean looped1 = false;   //row 1's output ended in a repeated pattern that was cut
                     boolean finished2 = false;
                     long initialTime;
 
@@ -615,7 +616,7 @@ public class Recognizer extends NeuralNetworkApi {
                         if(!finished1) {
                             max = Utils.getIndexOfLargest(j >= prefixLen ? constrainedLogits(outputValues, useNeModel ? null : data.languageCode, completeOutput) : outputValues);  // scoring keeps the raw logits
                             if (j >= firstRecordedStep) completeOutput.add(max);
-                            if (j >= prefixLen && max != eos) max = stopIfLooping(completeOutput, max, eos, 1);
+                            if (j >= prefixLen && max != eos) { max = stopIfLooping(completeOutput, max, eos, 1); looped1 |= max == eos; }
                         }
                         if(batchSize == 2){
                             outputValues2 = value[1][row];
@@ -712,8 +713,11 @@ public class Recognizer extends NeuralNetworkApi {
                                 data.noPrompt = true;
                                 dataToRecognize.addFirst(data);
                             } else {
-                                if (!silent && !UNDEFINED_TEXT.equals(text) && !execution1HitMaxLength) {
+                                if (!silent && !UNDEFINED_TEXT.equals(text) && !execution1HitMaxLength && !looped1) {
                                     promptContext.remember(data.contextKey, bareLanguage(data.languageCode), content, outputProbability1);
+                                } else if (execution1HitMaxLength || looped1) {
+                                    //a failed part (Whisper resets its prompt after a fallback): its errors are not carried on
+                                    promptContext.forget(data.contextKey);
                                 }
                                 if (prompt != null) android.util.Log.i("result", "prompted with " + prompt.length + " tokens of the previous part");
                                 notifyResult(text, data.languageCode, outputProbability1, true);

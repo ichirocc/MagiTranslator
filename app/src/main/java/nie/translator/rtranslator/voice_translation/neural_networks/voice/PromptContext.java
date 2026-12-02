@@ -7,7 +7,8 @@ import java.util.List;
  * The previous text of a recording, given to Whisper as its prompt ({@code <|startofprev|>} + tokens) when the
  * next part of the same recording is transcribed: Whisper's own long-form transcription conditions each 30 s
  * window on the text before it, and a part cut at a pause lost that context (a 2 s part alone was misheard).
- * Only text Whisper was sure of is kept (as Whisper conditions only on windows decoded without fallback), at most
+ * Only text Whisper was sure of is kept, and an unsure part resets it (as Whisper conditions only on windows
+ * decoded without fallback and resets its prompt after one), at most
  * {@link #MAX_TOKENS} tokens, for one recording at a time. Pure Java: unit-tested on the JVM.
  */
 public final class PromptContext {
@@ -35,7 +36,8 @@ public final class PromptContext {
      * least {@link #MIN_SCORE}) as the context of its recording; another recording's context is dropped.
      */
     public synchronized void remember(int key, String language, List<Integer> output, double score) {
-        if (key == 0 || language == null || score < MIN_SCORE) return;
+        if (key == 0 || language == null) return;
+        if (score < MIN_SCORE) { forget(key); return; }   //an unsure part: the context is not carried past it
         int[] text = textTokens(output);
         if (text.length == 0) return;
         int[] previous = key == this.key && language.equals(this.language) ? tokens : new int[0];
@@ -48,6 +50,15 @@ public final class PromptContext {
         this.key = key;
         this.language = language;
         this.tokens = joined;
+    }
+
+    /**
+     * Forgets the context of recording {@code key}: after a part Whisper was unsure of, cut in a loop or at the length
+     * limit, as Whisper resets its prompt after a window that needed a fallback (an error in the prompt is otherwise
+     * carried into every later part: openai/whisper discussion #679, "Investigation of Whisper ASR Hallucinations").
+     */
+    public synchronized void forget(int key) {
+        if (key == this.key) clear();
     }
 
     /** Forgets the context (the recording ended or the languages changed). */

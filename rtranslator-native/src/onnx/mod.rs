@@ -121,12 +121,15 @@ pub fn mark_causal_self_attention(g: &mut Graph) {
     }
 }
 
-/// Attribute set on the dynamic quantizations of a cached decoder (see CAUSAL_ROWS): with S new tokens in one
-/// call each position gets its own scale and zero point, as it did when it was the only token of its call (one
-/// scale for the whole [batch, S, d] activation let one position's range coarsen the others: logits off by up
-/// to 16 on Whisper's decoder). The MatMulIntegerToFloat that reads such a quantization takes the per-position
-/// scales as one per row. On a float MatMul it keeps each row's K-blocking that of a single row (several rows
-/// took SGEMM's K-blocks where one row took one fma chain: 7e-8 apart, amplified by the next quantization).
+/// Attribute set on the dynamic quantizations of a cached decoder (see CAUSAL_ROWS): each row (token) of the
+/// activation gets its own scale and zero point (per-token quantization: ZeroQuant, LLM.int8()). One scale for
+/// the whole [batch, S, d] activation let one token's range coarsen the others: S new tokens read at once were
+/// off by up to 16 in the logits, and in the two-language batch (ja row + ne row of the same audio) each row's
+/// result depended on the other ("Quantamination", 2026: dynamic quantization leaks across the batch; the ne row
+/// chose another token at 7 of 13 steps, examples/whisper_batch_coupling.rs). Every row is now computed as it
+/// would be alone. The MatMulIntegerToFloat that reads such a quantization takes the scales as one per row. On a
+/// float MatMul it keeps each row's K-blocking that of a single row (several rows took SGEMM's K-blocks where one
+/// row took one fma chain: 7e-8 apart, amplified by the next quantization).
 pub(crate) const PER_POSITION: &str = "rt_per_position";
 
 /// Attributes of a MatMul / FusedMatMul that reads its A (B) through a folded Reshape: 1, or 2 for allowzero;
