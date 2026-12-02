@@ -291,7 +291,11 @@ pub fn run_graph(graph: &Graph, env: &mut HashMap<String, Tensor>, outer: &[&Has
         RUN_PROFILE.with(|p| if let Some(m) = p.borrow_mut().as_mut() { *m.entry(node.op_type.clone()).or_insert(0.0) += tr.elapsed().as_secs_f64(); });
         if let Some(t0) = t0 {
             let mut p = PROFILE.lock().unwrap();
-            *p.entry(node.op_type.clone()).or_insert(0.0) += t0.elapsed().as_secs_f64();
+            // RT_PROFILE=shape: per operator type and the shape of its second input (which weight matrix)
+            let key = if std::env::var("RT_PROFILE").as_deref() == Ok("shape") {
+                format!("{} {:?}", node.op_type, ins.get(1).and_then(|t| t.map(|t| t.shape.clone())).unwrap_or_default())
+            } else { node.op_type.clone() };
+            *p.entry(key).or_insert(0.0) += t0.elapsed().as_secs_f64();
         }
         for (name, t) in node.outputs.iter().zip(outs) {
             if !name.is_empty() {

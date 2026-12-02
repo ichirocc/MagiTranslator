@@ -931,7 +931,9 @@ fn matmul_shaped(ins: &[Option<&Tensor>], sa: Option<Vec<usize>>, sb: Option<Vec
         };
     let nb = ia.len();
     let nth = super::par::threads();
-    if nb >= 2 && nth > 1 && m * n * nb > 4096 {
+    // split by heads when the output is large, or when the work is (a decoder step's attention x V: 12 heads of
+    // one row x 64 columns over 500 positions, 768 outputs but 384k multiply-adds, ran on one thread)
+    if nb >= 2 && nth > 1 && (m * n * nb > 4096 || m * n * k * nb > (1 << 17)) {
         // enough tasks for every worker: each head split by rows (row-major A only) into parts of >= 8 rows
         let split = if ta || std::env::var_os("RTRANSLATOR_NO_ROW_SPLIT").is_some() { 1 } else { (4 * nth).div_ceil(nb).min(m / 8).max(1) };
         let rp = m.div_ceil(split);
