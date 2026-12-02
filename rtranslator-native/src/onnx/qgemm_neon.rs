@@ -222,3 +222,36 @@ mod q4_tests {
         }
     }
 }
+
+/// SMMLA 2x2 block sums: [r0.c0, r0.c1, r1.c0, r1.c1] over slices of the same length (a multiple of 8).
+/// MatMulNBits: two rows of A against two columns of B per instruction. Integer: exact.
+#[target_feature(enable = "i8mm")]
+pub unsafe fn dots_2x2(r0: &[i8], r1: &[i8], c0: &[i8], c1: &[i8]) -> [i32; 4] {
+    let mut acc = vdupq_n_s32(0);
+    let mut c = 0;
+    while c + 8 <= r0.len() {
+        let a = vcombine_s8(vld1_s8(r0.as_ptr().add(c)), vld1_s8(r1.as_ptr().add(c)));
+        let b = vcombine_s8(vld1_s8(c0.as_ptr().add(c)), vld1_s8(c1.as_ptr().add(c)));
+        acc = smmla(acc, a, b);
+        c += 8;
+    }
+    let mut out = [0i32; 4];
+    vst1q_s32(out.as_mut_ptr(), acc);
+    out
+}
+
+#[cfg(test)]
+mod mmla_tests {
+    #[test]
+    fn dots_2x2_matches_scalar() {
+        if !super::i8mm() { return; }
+        let mut seed = 777u32;
+        let mut r = || { seed = seed.wrapping_mul(1664525).wrapping_add(1013904223); ((seed >> 8) % 255) as i32 - 127 };
+        for len in [8usize, 64, 128] {
+            let v: Vec<Vec<i8>> = (0..4).map(|_| (0..len).map(|_| r() as i8).collect()).collect();
+            let d = |a: &[i8], b: &[i8]| a.iter().zip(b).map(|(&x, &y)| x as i32 * y as i32).sum::<i32>();
+            let got = unsafe { super::dots_2x2(&v[0], &v[1], &v[2], &v[3]) };
+            assert_eq!(got, [d(&v[0], &v[2]), d(&v[0], &v[3]), d(&v[1], &v[2]), d(&v[1], &v[3])]);
+        }
+    }
+}
