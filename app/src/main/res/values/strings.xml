@@ -305,4 +305,6 @@
     <string name="text_history_clear">Clear history</string>
     <string name="user_dictionary_import_html">This address is a web page, not a file. Open the file on GitHub, tap \"Raw\" and use that address (https://raw.githubusercontent.com/…).</string>
     <string name="notification_translating">Translating…</string>
+    <string name="preference_title_conversation_mode">Conversation mode</string>
+    <string name="preference_description_conversation_mode">A language button keeps listening when you stop talking: what was said is translated at each pause. Press the other language\'s button to hand over; press the same button again to stop.</string>
 </resources>

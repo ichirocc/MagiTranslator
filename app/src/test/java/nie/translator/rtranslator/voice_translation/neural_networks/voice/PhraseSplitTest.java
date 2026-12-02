@@ -35,6 +35,31 @@ public class PhraseSplitTest {
         return parts;
     }
 
+    /** as replay, with the recognizer busy: after the first part, one part stays in flight for the whole talk and a
+     *  second one is waiting (the gate is closed) until the recording ends */
+    static java.util.List<Integer> replayGated(boolean[] speech) {
+        final int rate = 16000, block = 512;
+        long t0 = 1_000_000, lastSpeech = 0, lastCut = 0;
+        int partStart = 0, inFlight = 0;
+        java.util.List<Integer> parts = new java.util.ArrayList<>();
+        for (int i = 0; i < speech.length; i++) {
+            long now = t0 + i * 32L;
+            if (speech[i]) lastSpeech = now;
+            if (lastSpeech != 0 && now - lastSpeech > PhraseSplit.END_PAUSE_MILLIS) {
+                parts.add(PhraseSplit.saidSinceCut(lastSpeech, lastCut) ? i - partStart : -(i - partStart));
+                return parts;
+            }
+            if (PhraseSplit.shouldCut(now, lastSpeech, lastCut, (i - partStart) * block, rate) && PhraseSplit.mayCut(inFlight, now, now)) {
+                parts.add(i - partStart);
+                inFlight += 2;   // slow: the first part and its translation are still running at the next pause
+                lastCut = now;
+                partStart = i - PhraseSplit.leadInSamples((i - partStart) * block, rate) / block;
+            }
+        }
+        parts.add(speech.length - partStart);
+        return parts;
+    }
+
     /** blocks of 32 ms: speech for s ms, then silence for q ms, repeated */
     static boolean[] talk(int[]... pieces) {
         java.util.List<Boolean> b = new java.util.ArrayList<>();
@@ -64,6 +89,18 @@ public class PhraseSplitTest {
         p = replay(talk(new int[]{3000, 1000}, new int[]{2000, 0}));
         yes(p.size() == 2 && p.get(1) > 0, "a tap during speech: the last part is the end's audio: " + p);
         yes(!PhraseSplit.shouldCut(5000, 0, 0, 16000 * 5, 16000), "nothing said: no cut");
+        // backlog: with two parts still waiting, no new cut while the speaker goes on (held, handed on as one part)
+        long t = 1_000_000;
+        yes(PhraseSplit.mayCut(0, t, t) && PhraseSplit.mayCut(1, t, t), "0-1 parts waiting: cut");
+        yes(!PhraseSplit.mayCut(2, t, t + 5000), "2 parts waiting: held");
+        yes(PhraseSplit.mayCut(2, t, t + PhraseSplit.IN_FLIGHT_STALE_MILLIS + 1), "a count stuck for 30 s is not trusted");
+        // three sentences while the first two are still being translated: the 2nd and 3rd go as one part
+        java.util.List<Integer> held = replayGated(talk(new int[]{3000, 1000}, new int[]{2500, 1000}, new int[]{4000, 2000}));
+        yes(held.size() == 2 && held.get(1) > held.get(0) * 2, "backlog: sentences 2 and 3 handed on together at the end: " + held);
+        // conversation mode: idle for 3 minutes ends the recording
+        yes(!PhraseSplit.idleTooLong(t + 60_000, t, t - 1000), "1 min without speech: listening goes on");
+        yes(PhraseSplit.idleTooLong(t + PhraseSplit.KEEP_LISTENING_IDLE_MILLIS + 1, t, t - 1000), "3 min without speech: ends");
+        yes(PhraseSplit.idleTooLong(t + PhraseSplit.KEEP_LISTENING_IDLE_MILLIS + 1, 0, t), "nothing said since the start: ends after 3 min");
         yes(PhraseSplit.leadInSamples(100, 16000) == 100, "lead-in never longer than the part");
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");

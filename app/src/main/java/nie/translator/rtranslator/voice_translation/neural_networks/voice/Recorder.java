@@ -115,6 +115,12 @@ public class Recorder {
     private long phraseCutMillis = 0;
     /** Manual mode: cut the recording at pauses and hand on each part while recording goes on (simultaneous translation). */
     private volatile boolean phraseSplitting = false;
+    /** Conversation mode: a manual recording does not end at a silence, only on a tap or after a long idle time. */
+    private volatile boolean keepListening = false;
+    /** Asked before a part is cut while the speaker goes on (null: always): false while many parts still wait. */
+    private volatile java.util.function.BooleanSupplier phraseGate = null;
+    /** Manual mode: when this recording (thread run) started. Audio thread. */
+    private long manualSessionStartMillis = 0;
     /** Manual mode: silence after speech that ends the utterance by itself. */
     private static final int MANUAL_SILENCE_END_MILLIS = 1500;
 
@@ -342,6 +348,25 @@ public class Recorder {
      */
     public void setPhraseSplitting(boolean on) {
         phraseSplitting = on;
+    }
+
+    /**
+     * Conversation mode (with phrase splitting): a silence hands on what was said but does not end the recording;
+     * it ends on a tap, or after {@link PhraseSplit#KEEP_LISTENING_IDLE_MILLIS} without speech.
+     */
+    public void setKeepListening(boolean on) {
+        keepListening = on;
+    }
+
+    /** Asked before a part is cut at a pause while the speaker goes on; when it says no, the talk is held and
+     *  handed on later as one longer part (null: always cut). */
+    public void setPhraseGate(java.util.function.BooleanSupplier gate) {
+        phraseGate = gate;
+    }
+
+    private boolean phraseGateOpen() {
+        java.util.function.BooleanSupplier g = phraseGate;
+        return g == null || g.getAsBoolean();
     }
 
     /**
@@ -578,9 +603,24 @@ public class Recorder {
                                         && PhraseSplit.saidSinceCut(manualLastSpeechMillis, phraseCutMillis)) {
                                     executePhrase(now);   // a long talk goes on in parts instead of ending at the cap
                                     // (only while speech goes on: the room's sound alone still ends the recording)
+                                } else if (isManualMode && phraseSplitting && keepListening
+                                        && !PhraseSplit.idleTooLong(now, manualLastSpeechMillis, manualSessionStartMillis)) {
+                                    executeSkip(now);   // conversation mode, nobody speaking: the silence is dropped, listening goes on
                                 } else {
+                                    if (isManualMode && keepListening) phraseCutMillis = now;   // idle end: the silence is not recognised
                                     executeEnd();
                                     if (isManualMode) running = false;   // one press, one utterance (see below)
+                                }
+                            } else if (isManualMode && phraseSplitting && keepListening && manualLastSpeechMillis != 0
+                                    && now - manualLastSpeechMillis > Math.max(global.getSpeechTimeout(), MANUAL_SILENCE_END_MILLIS)) {
+                                // conversation mode: the speaker stopped; what was said is handed on (even when parts are
+                                // waiting: nothing more is coming), and listening goes on until a tap or a long idle time
+                                if (PhraseSplit.saidSinceCut(manualLastSpeechMillis, phraseCutMillis)) {
+                                    executePhrase(now);
+                                } else if (PhraseSplit.idleTooLong(now, manualLastSpeechMillis, manualSessionStartMillis)) {
+                                    phraseCutMillis = now;   // the silence since the last part is not recognised
+                                    executeEnd();
+                                    running = false;
                                 }
                             } else if (isManualMode && manualLastSpeechMillis != 0
                                     && now - manualLastSpeechMillis > Math.max(global.getSpeechTimeout(), MANUAL_SILENCE_END_MILLIS)) {
@@ -591,7 +631,7 @@ public class Recorder {
                                 // recognized, each one pausing the TTS, even with the app in the background
                                 running = false;
                             } else if (isManualMode && phraseSplitting && PhraseSplit.shouldCut(now, manualLastSpeechMillis,
-                                    phraseCutMillis, getMBufferRangeSize(startVoiceIndex, tailIndex), sampleRate)) {
+                                    phraseCutMillis, getMBufferRangeSize(startVoiceIndex, tailIndex), sampleRate) && phraseGateOpen()) {
                                 // a pause: the part so far is recognised and translated now, recording goes on
                                 executePhrase(now);
                             }
@@ -625,6 +665,7 @@ public class Recorder {
         mLastVoiceHeardMillis = Long.MAX_VALUE;
         manualLastSpeechMillis = 0;
         phraseCutMillis = 0;
+        manualSessionStartMillis = System.currentTimeMillis();
     }
 
     /** Runs on the dying audio thread, after ProcessVoice has released everything. */
@@ -684,6 +725,13 @@ public class Recorder {
             circularIndex = (circularIndex + 1 == mBuffer.length) ? 0 : circularIndex + 1;
         }
         return data;
+    }
+
+    /** Conversation mode, nobody speaking: drops the audio so far (silence) and goes on listening. Audio thread only. */
+    private void executeSkip(long now) {
+        int keep = PhraseSplit.leadInSamples(getMBufferRangeSize(startVoiceIndex, tailIndex), sampleRate);
+        startVoiceIndex = tailIndex - keep >= 0 ? tailIndex - keep : mBuffer.length + (tailIndex - keep);
+        mVoiceStartedMillis = now;
     }
 
     /**

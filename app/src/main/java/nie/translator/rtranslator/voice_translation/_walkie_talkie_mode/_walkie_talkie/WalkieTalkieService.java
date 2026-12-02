@@ -52,6 +52,47 @@ public class WalkieTalkieService extends VoiceTranslationService {
     private final java.util.concurrent.ConcurrentLinkedQueue<Integer> pendingManualRecordings = new java.util.concurrent.ConcurrentLinkedQueue<>();
 
     private static final int TIME_BEFORE_REACTIVATING_TTS_AFTER_VOICE_END = 500;
+    /** settings key: conversation mode (a language button keeps listening through silences; see Recorder.setKeepListening) */
+    public static final String CONVERSATION_MODE_KEY = "conversationMode";
+    /** manual parts handed to recognition whose translation has not been shown yet (the recorder holds new cuts
+     *  while there are many, so the delay of a long talk does not keep growing; PhraseSplit.mayCut) */
+    private final java.util.concurrent.atomic.AtomicInteger partsInFlight = new java.util.concurrent.atomic.AtomicInteger();
+    private volatile long partsInFlightChanged = 0;
+    /** conversation hand-over: the language button pressed while the other one was recording; started once the
+     *  other recording has handed on its last part (0 none, 1 first, 2 second) */
+    private volatile int handOverTo = 0;
+
+    private void partStarted() {
+        partsInFlight.incrementAndGet();
+        partsInFlightChanged = System.currentTimeMillis();
+    }
+
+    /** a part's translation was shown, failed or skipped (auto-mode results also pass here: never below 0) */
+    private void partDone() {
+        partsInFlight.updateAndGet(v -> Math.max(0, v - 1));
+        partsInFlightChanged = System.currentTimeMillis();
+    }
+
+    private boolean conversationMode() {
+        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean(CONVERSATION_MODE_KEY, false);
+    }
+
+    /** starts a manual recording in the first (true) or second language */
+    private void startManualRecording(boolean first) {
+        manualRecordingId++;   //results of earlier recordings no longer clear this one's flag
+        if (first) manualRecognizingFirstLanguage = true; else manualRecognizingSecondLanguage = true;
+        manualVoiceHeard = false;
+        partsInFlight.set(0);
+        partsInFlightChanged = System.currentTimeMillis();
+        if (mVoiceRecorder != null) {
+            mVoiceRecorder.setPhraseSplitting(true);   //simultaneous: translated part by part while speaking
+            mVoiceRecorder.setKeepListening(conversationMode());
+            mVoiceRecorder.setPhraseGate(() -> nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.mayCut(
+                    partsInFlight.get(), partsInFlightChanged, System.currentTimeMillis()));
+            mVoiceRecorder.startRecording();
+        }
+        Log.d("voice", "started manual listening " + (first ? "left" : "right"));
+    }
     //properties
     public static final int SPEECH_BEAM_SIZE = 1;
     public static final int TRANSLATOR_BEAM_SIZE = 1;
@@ -195,6 +236,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                                     manualRecognizingSecondLanguage = false;
                                     manualRecognizingAutoLanguage = false;
                                     manualVoiceHeard = false;
+                                    handOverTo = 0;
                                     Log.d("voice", "manual listening cancelled (screen left)");
                                 }
                                 break;
@@ -217,14 +259,19 @@ public class WalkieTalkieService extends VoiceTranslationService {
                                 break;
                             case START_RECOGNIZING_FIRST_LANGUAGE:
                                 if(!manualRecognizingSecondLanguage && !isMicAutomatic) {
-                                    manualRecordingId++;   //results of earlier recordings no longer clear this one's flag
-                                    manualRecognizingFirstLanguage = true;
-                                    manualVoiceHeard = false;
-                                    if(mVoiceRecorder != null) {
-                                        mVoiceRecorder.setPhraseSplitting(true);   //simultaneous: translated part by part while speaking
-                                        mVoiceRecorder.startRecording();
+                                    startManualRecording(true);
+                                } else if (manualRecognizingSecondLanguage && !isMicAutomatic && mVoiceRecorder != null) {
+                                    if (mVoiceRecorder.isRecording()) {
+                                        //conversation: the other speaker takes over; the right recording ends (its last
+                                        //part is recognised in its language) and the left one starts when it has (onVoiceEnd)
+                                        handOverTo = 1;
+                                        mVoiceRecorder.stopRecording();
+                                    } else {
+                                        //the right recording is over and only waits for its result: start at once (the
+                                        //result belongs to an older recording id and no longer clears the new flag)
+                                        manualRecognizingSecondLanguage = false;
+                                        startManualRecording(true);
                                     }
-                                    Log.d("voice", "started manual listening left");
                                 }
                                 break;
                             case STOP_RECOGNIZING_FIRST_LANGUAGE:
@@ -238,14 +285,15 @@ public class WalkieTalkieService extends VoiceTranslationService {
                                 break;
                             case START_RECOGNIZING_SECOND_LANGUAGE:
                                 if(!manualRecognizingFirstLanguage && !isMicAutomatic) {
-                                    manualRecordingId++;
-                                    manualRecognizingSecondLanguage = true;
-                                    manualVoiceHeard = false;
-                                    if(mVoiceRecorder != null) {
-                                        mVoiceRecorder.setPhraseSplitting(true);
-                                        mVoiceRecorder.startRecording();
+                                    startManualRecording(false);
+                                } else if (manualRecognizingFirstLanguage && !isMicAutomatic && mVoiceRecorder != null) {
+                                    if (mVoiceRecorder.isRecording()) {
+                                        handOverTo = 2;   //conversation hand-over (see the left button)
+                                        mVoiceRecorder.stopRecording();
+                                    } else {
+                                        manualRecognizingFirstLanguage = false;
+                                        startManualRecording(false);
                                     }
-                                    Log.d("voice", "started manual listening right");
                                 }
                                 break;
                             case STOP_RECOGNIZING_SECOND_LANGUAGE:
@@ -264,6 +312,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                                     manualVoiceHeard = false;
                                     if(mVoiceRecorder != null) {
                                         mVoiceRecorder.setPhraseSplitting(false);   //two languages: one recording, one result
+                                        mVoiceRecorder.setKeepListening(false);
                                         mVoiceRecorder.startRecording();
                                     }
                                 }
@@ -300,9 +349,11 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 //simultaneous translation: a part of a manual recording that goes on; recognised and translated now
                 if (manualRecognizingFirstLanguage) {
                     pendingManualRecordings.add(-manualRecordingId);
+                    partStarted();
                     speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, firstLanguage.getCode());
                 } else if (manualRecognizingSecondLanguage) {
                     pendingManualRecordings.add(-manualRecordingId);
+                    partStarted();
                     speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, secondLanguage.getCode());
                 }
             }
@@ -320,11 +371,13 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 if(manualRecognizingFirstLanguage){
                     // we start the speech recognition in only the first language
                     pendingManualRecordings.add(manualRecordingId);   //the result is matched to this recording
+                    partStarted();
                     speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, firstLanguage.getCode());
 
                 } else if (manualRecognizingSecondLanguage) {
                     // we start the speech recognition in only the second language
                     pendingManualRecordings.add(manualRecordingId);
+                    partStarted();
                     speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, secondLanguage.getCode());
 
                 }else if(manualRecognizingAutoLanguage){
@@ -342,6 +395,19 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 super.onVoiceEnd();
                 // we notify the client
                 WalkieTalkieService.super.notifyVoiceEnd();
+                final int next = handOverTo;
+                if (next != 0) {
+                    //conversation hand-over: the last part of the other recording has been handed on (onVoice comes
+                    //before this); the other language's flag is cleared now (its result belongs to an older recording
+                    //id) so the new recording's parts are recognised in the new language
+                    handOverTo = 0;
+                    mainHandler.post(() -> {
+                        if (isMicAutomatic) return;
+                        manualRecognizingFirstLanguage = false;
+                        manualRecognizingSecondLanguage = false;
+                        startManualRecording(next == 1);
+                    });
+                }
                 // we resume tts after a delay, in case the user has not done speaking
                 mainTTSHandler.postDelayed(new Runnable() {
                     @Override
@@ -398,6 +464,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                     CustomLocale language = currentLanguageFor(languageCode);
                     if (language == null) {
                         Log.i("walkieTalkie", "dropped a result recognised in a language no longer selected: " + languageCode);
+                        partDone();
                         skipResult();
                     } else if (language == firstLanguage) {
                         translate(text, firstLanguage, secondLanguage, TRANSLATOR_BEAM_SIZE, false, firstResultTranslateListener);
@@ -414,6 +481,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
             @Override
             public void onError(int[] reasons, long value) {
                 Integer recording = pendingManualRecordings.poll();
+                if (recording != null) partDone();
                 if (recording == null || recording == manualRecordingId) {
                     manualRecognizingFirstLanguage = false;
                     manualRecognizingSecondLanguage = false;
@@ -424,6 +492,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
         firstResultTranslateListener = new Translator.TranslateListener() {
             @Override
             public void onTranslatedText(String textToTranslate, String translatedText, String[] synonyms, long resultID, boolean isFinal, ResultType resultType, CustomLocale inputLanguage, CustomLocale outputLanguage) {
+                if (isFinal) partDone();
                 if (isFinal && (translatedText == null || translatedText.trim().isEmpty())) {
                     //nothing to say (e.g. the utterance was only fillers like "えっと"): no empty bubble and no
                     //empty TTS utterance; listen again exactly like the existing "no TTS" path below
@@ -465,6 +534,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
 
             @Override
             public void onFailure(int[] reasons, long value) {
+                partDone();
                 WalkieTalkieService.super.notifyError(reasons,value);
                 //a failed translation is never spoken, so the end of TTS will not restart the mic: restart it here always
                 //(it was restarted only when TTS was off, and stayed off after a failure with TTS on)
@@ -475,6 +545,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
         secondResultTranslateListener = new Translator.TranslateListener() {
             @Override
             public void onTranslatedText(String textToTranslate, String translatedText, String[] synonyms, long resultID, boolean isFinal, ResultType resultType, CustomLocale inputLanguage, CustomLocale outputLanguage) {
+                if (isFinal) partDone();
                 if (isFinal && (translatedText == null || translatedText.trim().isEmpty())) {
                     //nothing to say (e.g. the utterance was only fillers like "えっと"): no empty bubble and no
                     //empty TTS utterance; listen again exactly like the existing "no TTS" path below
@@ -516,6 +587,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
 
             @Override
             public void onFailure(int[] reasons, long value) {
+                partDone();
                 WalkieTalkieService.super.notifyError(reasons,value);
                 //a failed translation is never spoken, so the end of TTS will not restart the mic: restart it here always
                 //(it was restarted only when TTS was off, and stayed off after a failure with TTS on)
@@ -656,6 +728,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
             translator.translate(textToTranslate, languageInput, languageOutput, beamSize, saveResults, Global.RTranslatorMode.WALKIE_TALKIE_MODE, responseListener);
         }else{
             Log.i("walkieTalkie", "skipped translation of: "+nie.translator.rtranslator.tools.PrivacyLog.text(textToTranslate)+" because it is meta text");
+            partDone();
             //we restart the mic here
             startVoiceRecorder();
             notifyMicActivated();

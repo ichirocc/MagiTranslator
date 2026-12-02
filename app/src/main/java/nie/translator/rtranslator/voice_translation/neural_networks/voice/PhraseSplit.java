@@ -22,7 +22,25 @@ public final class PhraseSplit {
     /** silence kept at the start of the next part (lead-in; the pause before it is at least PAUSE_MILLIS) */
     static final int LEAD_IN_MILLIS = 200;
 
+    /** conversation mode: a recording that has heard no speech for this long ends (the room is not recorded for hours) */
+    static final int KEEP_LISTENING_IDLE_MILLIS = 3 * 60 * 1000;
+    /** parts recognised or translated but not yet shown, above which no new part is cut while the speaker goes on:
+     *  the talk is held and handed on as one longer part, so the delay does not keep growing */
+    static final int MAX_PARTS_IN_FLIGHT = 2;
+    /** a count that has not moved for this long is not trusted (a result that never came must not hold every cut) */
+    static final int IN_FLIGHT_STALE_MILLIS = 30_000;
+
     private PhraseSplit() {}
+
+    /** whether a new part may be cut: few parts waiting, or the count has not moved for a long time */
+    public static boolean mayCut(int partsInFlight, long lastChange, long now) {
+        return partsInFlight < MAX_PARTS_IN_FLIGHT || now - lastChange > IN_FLIGHT_STALE_MILLIS;
+    }
+
+    /** conversation mode: nothing said for KEEP_LISTENING_IDLE_MILLIS since the last speech (or the start) */
+    public static boolean idleTooLong(long now, long lastSpeech, long sessionStart) {
+        return now - Math.max(lastSpeech, sessionStart) > KEEP_LISTENING_IDLE_MILLIS;
+    }
 
     /** whether the recording is cut here: the speaker spoke since the last cut, then paused, and the part is long enough */
     public static boolean shouldCut(long now, long lastSpeech, long lastCut, int partSamples, int sampleRate) {
