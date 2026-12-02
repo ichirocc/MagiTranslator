@@ -14,6 +14,11 @@ import java.util.Set;
 /** Drop-in replacement of onnxruntime's OrtSession, running the Rust interpreter. */
 public class OrtSession implements AutoCloseable {
     private volatile long handle;
+
+    /** the native session (WhisperDecoder); 0 once closed */
+    long nativeHandle() { return handle; }
+    /** held while a native call uses the session (close waits for it) */
+    java.util.concurrent.locks.Lock runLock() { return life.readLock(); }
     // runs share the read lock (concurrent runs stay parallel); close takes the write lock, so it waits for running
     // runs instead of freeing the native session under them (use after free during a model switch)
     private final java.util.concurrent.locks.ReentrantReadWriteLock life = new java.util.concurrent.locks.ReentrantReadWriteLock();

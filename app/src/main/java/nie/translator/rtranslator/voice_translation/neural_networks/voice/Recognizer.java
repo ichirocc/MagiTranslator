@@ -546,8 +546,52 @@ public class Recognizer extends NeuralNetworkApi {
                     double noSpeechProb1 = 0;
                     double noSpeechProb2 = 0;
                     int scored1 = 0, scored2 = 0;   //tokens summed into outputProbability1 / 2
-                    
-                    while (!(max == eos && max2 == eos)) {
+
+                    //the whole loop below in one native call (rtranslator-native/src/whisper_decode.rs): the same tokens
+                    //and scores, a finished row leaves the batch, the rows' logits are processed in parallel and no logits
+                    //are copied to Java. The Java loop stays as the fallback
+                    boolean nativeDecoded = false;
+                    try {
+                        ai.onnxruntime.OnnxTensor[] encKV = new ai.onnxruntime.OnnxTensor[24];
+                        for (int i = 0; i < 12; i++) {
+                            encKV[2 * i] = (OnnxTensor) initResult.get("present." + i + ".encoder.key").get();
+                            encKV[2 * i + 1] = (OnnxTensor) initResult.get("present." + i + ".encoder.value").get();
+                        }
+                        int[][] prefixes = batchSize == 2 ? new int[][]{decoderInitialInputIDs, decoderInitialInputIDs2} : new int[][]{decoderInitialInputIDs};
+                        int[] modes = batchSize == 2
+                                ? new int[]{decodeMode(useNeModel ? null : data.languageCode), decodeMode(data.neDual ? null : data.languageCode2)}
+                                : new int[]{decodeMode(useNeModel ? null : data.languageCode)};
+                        ai.onnxruntime.WhisperDecoder.Result nr = ai.onnxruntime.WhisperDecoder.decode(decSession, encKV, prefixes, modes,
+                                getNeAllowedMask(), maxTokens, prefixAtOnce);
+                        for (int t : nr.tokens[0]) completeOutput.add(t);
+                        outputProbability1 = nr.logprobSum[0];
+                        scored1 = nr.scored[0];
+                        noSpeechProb1 = nr.noSpeech[0];
+                        execution1HitMaxLength = nr.hitMax[0];
+                        looped1 = nr.looped[0];
+                        if (batchSize == 2) {
+                            for (int t : nr.tokens[1]) completeOutput2.add(t);
+                            outputProbability2 = nr.logprobSum[1];
+                            scored2 = nr.scored[1];
+                            noSpeechProb2 = nr.noSpeech[1];
+                            execution2HitMaxLength = nr.hitMax[1];
+                        } else {
+                            execution2HitMaxLength = nr.hitMax[0];   //the Java loop set both when the cap was reached
+                        }
+                        decoderSteps = nr.steps;
+                        decoderMs = nr.ms;
+                        decoderMaxMs = nr.maxMs;
+                        nativeDecoded = true;
+                    } catch (Throwable e) {
+                        android.util.Log.w("performance", "native Whisper decode failed, using the Java loop: " + e);
+                        completeOutput.clear();
+                        completeOutput2.clear();
+                        outputProbability1 = 0; outputProbability2 = 0; scored1 = 0; scored2 = 0;
+                        noSpeechProb1 = 0; noSpeechProb2 = 0;
+                        execution1HitMaxLength = false; execution2HitMaxLength = false; looped1 = false;
+                    }
+
+                    while (!nativeDecoded && !(max == eos && max2 == eos)) {
                         initialTime = System.currentTimeMillis();
                         time = System.currentTimeMillis();
                         //with the prefix read at once, steps 2..prefixLen take their logits from that call's rows
@@ -917,6 +961,26 @@ public class Recognizer extends NeuralNetworkApi {
         float[] logits = raw.clone();
         java.util.Arrays.fill(logits, TIMESTAMP_BEGIN_TOKEN_ID, logits.length, Float.NEGATIVE_INFINITY);
         return logits;
+    }
+
+    @Nullable
+    private byte[] neAllowedMask;
+
+    /** the Nepali mask as one byte per token (WhisperDecoder) */
+    private byte[] getNeAllowedMask() {
+        if (neAllowedMask == null) {
+            boolean[] allowed = getNeAllowedTokens();
+            byte[] m = new byte[allowed.length];
+            for (int i = 0; i < m.length; i++) m[i] = (byte) (allowed[i] ? 1 : 0);
+            neAllowedMask = m;
+        }
+        return neAllowedMask;
+    }
+
+    /** constrainedLogits' choice as a WhisperDecoder mode */
+    private int decodeMode(@Nullable String languageCode) {
+        if (!"ne".equals(bareLanguage(languageCode))) return ai.onnxruntime.WhisperDecoder.MODE_NO_TIMESTAMPS;
+        return getNeAllowedTokens().length == 0 ? ai.onnxruntime.WhisperDecoder.MODE_RAW : ai.onnxruntime.WhisperDecoder.MODE_NEPALI;
     }
 
     private float[] constrainedLogits(float[] raw, @Nullable String languageCode, ArrayList<Integer> generated) {
