@@ -135,7 +135,15 @@ pub unsafe fn dots_sdot(a8: &[i8], m: usize, pb: &PackedB, j0: usize, j1: usize,
                 }
                 t += 16;
             }
-            for r in 0..rows { for c in 0..cols { out[(i + r) * w + (j - j0) + c] = vaddvq_s32(acc[r][c]); } }
+            if cols == 4 {
+                // the 4 sums of a row by pairwise adds and one store (exact integers, as 4 horizontal adds)
+                for r in 0..rows {
+                    let v = vpaddq_s32(vpaddq_s32(acc[r][0], acc[r][1]), vpaddq_s32(acc[r][2], acc[r][3]));
+                    vst1q_s32(out.as_mut_ptr().add((i + r) * w + (j - j0)), v);
+                }
+            } else {
+                for r in 0..rows { for c in 0..cols { out[(i + r) * w + (j - j0) + c] = vaddvq_s32(acc[r][c]); } }
+            }
             j += 4;
         }
         i += 4;
