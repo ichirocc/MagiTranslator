@@ -301,7 +301,7 @@ public final class PlamoTranslator {
                 joined.append(joined.length() > 0 ? " " : "").append(o);
             }
             if (allSentences) {
-            String out = JaIdioms.neParticles(text, JaNeTranslator.finishNe(joined.toString(), text));
+            String out = CareRegister.fix(text, JaIdioms.neParticles(text, JaNeTranslator.finishNe(joined.toString(), text)));
             JaNeTranslator.Candidate split = new JaNeTranslator.Candidate("plamo-by-sentence", text, out, null, Double.NaN,
                     JaNeTranslator.validate(text, out, required, tgt));
             if (!JaNeTranslator.better(plain, split)) plain = split;
@@ -347,7 +347,7 @@ public final class PlamoTranslator {
 
     private JaNeTranslator.Candidate candidate(String label, String src, String tgt, String text, List<PlamoPrompt.Turn> history,
                                                List<Glossary.Term> terms, List<String> required) throws Exception {
-        String out = "ne".equals(tgt) ? JaIdioms.neParticles(text, JaNeTranslator.finishNe(translatePieces(src, tgt, text, history, terms), text))
+        String out = "ne".equals(tgt) ? CareRegister.fix(text, JaIdioms.neParticles(text, JaNeTranslator.finishNe(translatePieces(src, tgt, text, history, terms), text)))
                 : JaNeTranslator.finishJa(translatePieces(src, tgt, text, history, terms), text);
         List<TranslationValidator.Issue> iss = JaNeTranslator.validate(text, out, required, tgt);
         return new JaNeTranslator.Candidate(label, text, out, null, Double.NaN, iss);

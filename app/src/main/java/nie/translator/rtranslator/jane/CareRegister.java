@@ -1,0 +1,81 @@
+package nie.translator.rtranslator.jane;
+
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Care-training register for ja -> ne: rewrites the model's literal choices that the owner marked wrong for
+ * people and care work (NG/OK table, dictionaries/review/humanitude_ng_ok_2026-12-02.tsv) into the natural
+ * wording. The glossary already hints the right words; PLaMo decodes greedily, so a retry would give the same
+ * text, and some NG forms still came out. Each rule applies only when the Japanese has the expression it is about
+ * (目を合わせ for आँखा मिलाउ-, 現場 for अभ्यास ...), so the same Nepali word elsewhere is left alone.
+ * Plain Java, stateless.
+ */
+public final class CareRegister {
+    private CareRegister() {}
+
+    private static final String NE = "\\u0900-\\u0963\\u0966-\\u097F";
+
+    private static final class Rule {
+        final Pattern ja, jaUnless, ne;
+        final String replacement;
+        Rule(String ja, String jaUnless, String ne, String replacement) {
+            this.ja = Pattern.compile(ja);
+            this.jaUnless = jaUnless == null ? null : Pattern.compile(jaUnless);
+            this.ne = Pattern.compile(ne);
+            this.replacement = replacement;
+        }
+    }
+
+    private static final Rule[] RULES = {
+            // 3: तकनीक (machine / engineering word) -> तरिका, case endings kept (तकनीकको -> तरिकाको)
+            new Rule("接し方|関わり方", null, "व्यवहार(?:को)?\\s+तकनीक़?", "व्यवहार गर्ने तरिका"),
+            new Rule("テクニック|技術|技法|接し方", null, "(?<![" + NE + "])तकनीक़?", "तरिका"),
+            // 4: आँखा मिलाउनु (literal) -> आँखा जुधाउनु, any form (मिलाएर, मिलाउने, मिलाइ...)
+            new Rule("目を合わせ|アイコンタクト", null, "आँखा(\\s+)मिला(?=[उएइ])", "आँखा$1जुधा"),
+            // 5: कार्यहरू हराए(पछि|मा) ("the tasks got lost") -> क्षमताहरू कमजोर हुँदै गए...
+            new Rule("機能が(失われ|なくな|低下)", null, "कार्य(हरू|हरु)?\\s+हराए", "क्षमताहरू कमजोर हुँदै गए"),
+            // 6: एउटै मानिस (one and the same person) -> समान मानिस
+            new Rule("同じ人間", null, "एउटै\\s+मानिस", "समान मानिस"),
+            // 6: सन्देश ... पठाउ- (mail / send) -> दि-, up to three words between
+            new Rule("メッセージ", "メール|LINE|ライン|送信|手紙|ファックス|FAX",
+                    "(सन्देश(?:[" + NE + "]*)(?:\\s+[^\\s।]+){0,3}?\\s+)पठाउँ", "$1दिँ"),
+            new Rule("メッセージ", "メール|LINE|ライン|送信|手紙|ファックス|FAX",
+                    "(सन्देश(?:[" + NE + "]*)(?:\\s+[^\\s।]+){0,3}?\\s+)पठा(उ|ए|इ)", "$1दि$2"),
+            // 7: अनिच्छुक (office language) -> नमान्नु, the infinitive and the -ने / -मा forms
+            new Rule("嫌が", null, "अनिच्छुक\\s+हुनु", "नमान्नु"),
+            new Rule("嫌が", null, "अनिच्छुक\\s+हुने", "नमान्ने"),
+            new Rule("嫌が", null, "अनिच्छुक\\s+भएमा", "नमानेमा"),
+            // 8: हात हटाएर टाढा गर्- (word for word) -> हात पन्छाउ-
+            new Rule("払いのけ|払い除け|はらいのけ", null, "हात\\s+हटाएर\\s+टाढा\\s+गर्नु", "हात पन्छाउनु"),
+            new Rule("払いのけ|払い除け|はらいのけ", null, "हात\\s+हटाएर\\s+टाढा\\s+गर्ने", "हात पन्छाउने"),
+            new Rule("払いのけ|払い除け|はらいのけ", null, "हात\\s+हटाएर\\s+टाढा\\s+गरे", "हात पन्छाए"),
+            new Rule("払いのけ|払い除け|はらいのけ", null, "हात\\s+हटाएर\\s+टाढा\\s+गर्छ", "हात पन्छाउँछ"),
+            // 9: अन्यायपूर्ण (against law / morals) -> अकारण
+            new Rule("理不尽", null, "अन्यायपूर्ण", "अकारण"),
+            // 10: लुगा उताराए- (a wrong causative) -> लुगा फुकालिदिए-
+            new Rule("脱が", null, "लुगा\\s+उताराए", "लुगा फुकालिदिए"),
+            // 11: समाधान गर्ने तरिका ("way of solving") for 関わり方 -> व्यवहार गर्ने तरिका
+            new Rule("関わり方|かかわり方|接し方", "解決", "समाधान\\s+गर्ने\\s+तरिका", "व्यवहार गर्ने तरिका"),
+            // 12: मानसिक सिद्धान्त -> मानसिक सोच; अभ्यास (practice / drill) for 現場 -> कार्यस्थल
+            new Rule("精神論", null, "मानसिक\\s+सिद्धान्त", "मानसिक सोच"),
+            new Rule("現場", "練習|実習|訓練|演習|研修", "(?<![" + NE + "])अभ्यास(?=(को|का|की|मा|मै|बाट)?(?![" + NE + "]))", "कार्यस्थल"),
+            // 2: पाउने मान्छे (colloquial) -> हेरचाह पाउने व्यक्ति
+            new Rule("(ケア|介護|介助|支援)を受ける(人|方)", null, "(हेरचाह\\s+)?पाउने\\s+मान्छे", "हेरचाह पाउने व्यक्ति"),
+            // 1: a person kept "available" like a thing (को रूपमा उपलब्ध राख-) -> respected
+            new Rule("人間として|人として|存在", null, "मानिस(['’]?)(\\s*)को\\s+रूपमा\\s+उपलब्ध\\s+राख्(नु|न|ने)(?![" + NE + "])",
+                    "व्यक्ति$1$2को रूपमा सम्मान गर्$3"),
+    };
+
+    /** The Nepali with the care-register rules applied whose Japanese condition holds. */
+    public static String fix(String ja, String ne) {
+        if (ja == null || ne == null || ne.isEmpty()) return ne;
+        String out = ne;
+        for (Rule r : RULES) {
+            if (!r.ja.matcher(ja).find() || (r.jaUnless != null && r.jaUnless.matcher(ja).find())) continue;
+            Matcher m = r.ne.matcher(out);
+            if (m.find()) out = m.replaceAll(r.replacement);
+        }
+        return out;
+    }
+}

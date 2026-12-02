@@ -53,6 +53,7 @@ jobs:
           javac -encoding UTF-8 -d /tmp/jt app/src/main/java/nie/translator/rtranslator/jane/*.java app/src/main/java/nie/translator/rtranslator/jane/ir/*.java app/src/main/java/nie/translator/rtranslator/jane/text/*.java \
             app/src/main/java/nie/translator/rtranslator/downloader/ZipSafety.java \
             app/src/test/java/nie/translator/rtranslator/jane/JaNeLibraryTest.java \
+            app/src/test/java/nie/translator/rtranslator/jane/CareRegisterTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/ValidatorParityDump.java \
             app/src/test/java/nie/translator/rtranslator/downloader/ZipSafetyTest.java \
             app/src/main/java/nie/translator/rtranslator/downloader/ModelSources.java \
@@ -65,6 +66,7 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/tools/nn/Utils.java \
             app/src/test/java/nie/translator/rtranslator/tools/nn/UtilsTest.java
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.JaNeLibraryTest
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.CareRegisterTest   # care-register NG -> OK (owner's table)
           # view logic on Android stand-ins (app/src/test/stubs), compiled apart so the stand-ins never meet other code
           mkdir -p /tmp/jtui && javac -encoding UTF-8 -d /tmp/jtui $(find app/src/test/stubs -name '*.java') \
             app/src/main/java/nie/translator/rtranslator/widgets/NestedRadioGroup.java \
