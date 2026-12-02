@@ -29,6 +29,7 @@ impl Session {
     pub fn load(path: &str) -> Result<Session, String> {
         let mut model = Model::load(path)?;
         mark_position_tables(&mut model.graph);
+        fold_reshapes_into_matmul(&mut model.graph);
         Ok(Session { model, name: file_name(path) })
     }
 
@@ -41,6 +42,7 @@ impl Session {
         if level >= 2 {
             fuse::extended(&mut model.graph);
         }
+        fold_reshapes_into_matmul(&mut model.graph);
         prepack(&model.graph);
         Ok(Session { model, name: file_name(path) })
     }
@@ -96,6 +98,55 @@ pub fn mark_position_tables(g: &mut Graph) {
             n.attrs.insert(SLICE_POSITIONS.to_string(), model::Attr::Int(1));
         }
     }
+}
+
+/// Attributes of a MatMul / FusedMatMul that reads its A (B) through a folded Reshape: 1, or 2 for allowzero;
+/// the requested shape is the node's input 2 (3).
+pub(crate) const VIEW_A: &str = "rt_view_a";
+pub(crate) const VIEW_B: &str = "rt_view_b";
+
+/// Folds a Reshape whose result only feeds MatMul / FusedMatMul into them: they read the Reshape's input in place
+/// with the reshaped shape. A Reshape copied its whole input: Whisper's decoder reshapes the encoder keys and values
+/// (an input, [1, 12, T, 64]) for its cross-attention on every token, 24 copies of 1.5 MB (10 s of audio) to 4.4 MB
+/// (30 s) a token. The values computed are the same (the MatMul reads the same floats in the same order; B keeps
+/// its "computed, not constant" kind, which decides the sgemm blocking).
+pub fn fold_reshapes_into_matmul(g: &mut Graph) {
+    let outputs: std::collections::HashSet<String> = g.outputs.iter().cloned().collect();
+    let mut users: HashMap<String, Vec<usize>> = HashMap::new();
+    for (i, n) in g.nodes.iter().enumerate() {
+        for x in &n.inputs { if !x.is_empty() { users.entry(x.clone()).or_default().push(i); } }
+    }
+    let is_mm = |n: &model::Node| (n.op_type == "MatMul" && n.domain.is_empty()) || (n.op_type == "FusedMatMul" && n.domain == "com.microsoft");
+    let mut drop = vec![false; g.nodes.len()];
+    for r in 0..g.nodes.len() {
+        let rn = &g.nodes[r];
+        if rn.op_type != "Reshape" || !rn.domain.is_empty() || rn.inputs.len() != 2 || rn.outputs.len() != 1 { continue; }
+        let (src, shp, out) = (rn.inputs[0].clone(), rn.inputs[1].clone(), rn.outputs[0].clone());
+        if src.is_empty() || shp.is_empty() || outputs.contains(&out) { continue; }
+        let flag = if rn.attr_i("allowzero", 0) != 0 { 2 } else { 1 };
+        let Some(us) = users.get(&out) else { continue };
+        // every user a matmul taking it as A or B (at most once each), with no folded input there yet
+        let ok = us.iter().all(|&c| {
+            let n = &g.nodes[c];
+            if !is_mm(n) || n.inputs.iter().filter(|x| **x == out).count() != 1 { return false; }
+            let p = if n.inputs[0] == out { 0 } else if n.inputs.get(1) == Some(&out) { 1 } else { return false };
+            n.inputs.len() == 2 || (n.inputs.len() == 4 && n.inputs[2 + p].is_empty())
+        });
+        if !ok { continue; }
+        for &c in us {
+            let n = &mut g.nodes[c];
+            let p = if n.inputs[0] == out { 0 } else { 1 };
+            n.inputs[p] = src.clone();
+            n.inputs.resize(4, String::new());
+            n.inputs[2 + p] = shp.clone();
+            n.attrs.insert((if p == 0 { VIEW_A } else { VIEW_B }).to_string(), model::Attr::Int(flag));
+            n.const_inputs.resize(4, false);
+            n.const_inputs[p] = false;   // the Reshape's result was computed: keep its kind (sgemm blocking)
+        }
+        drop[r] = true;
+    }
+    let mut i = 0;
+    g.nodes.retain(|_| { let keep = !drop[i]; i += 1; keep });
 }
 
 static PROFILE: std::sync::Mutex<std::collections::BTreeMap<String, f64>> = std::sync::Mutex::new(std::collections::BTreeMap::new());

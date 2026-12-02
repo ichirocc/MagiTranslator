@@ -61,13 +61,13 @@ pub fn run_node(node: &Node, ins: &[Option<&Tensor>], scope: &[&HashMap<String, 
             "ReduceMax" => reduce_max(node, ins),
             "Softmax" => softmax(node, ins),
             "LayerNormalization" => layer_norm(node, ins, None),
-            "MatMul" => matmul(ins, false, false, 1.0, b_const(node)),
+            "MatMul" => matmul_viewed(node, ins, false, false, 1.0),
             "If" => if_(node, ins, scope),
             "DynamicQuantizeLinear" => super::quant::dynamic_quantize_linear(ins),
             "DequantizeLinear" => super::quant::dequantize_linear(node.attr_i("axis", 1), ins),
             other => Err(format!("operator {other} is not implemented yet")),
         },
-        ("com.microsoft", "FusedMatMul") => matmul(ins, node.attr_i("transA", 0) != 0, node.attr_i("transB", 0) != 0, node.attr_f("alpha", 1.0), b_const(node)),
+        ("com.microsoft", "FusedMatMul") => matmul_viewed(node, ins, node.attr_i("transA", 0) != 0, node.attr_i("transB", 0) != 0, node.attr_f("alpha", 1.0)),
         ("com.microsoft", "DynamicQuantizeMatMul") => super::quant::dynamic_quantize_matmul(ins),
         ("com.microsoft", "MatMulIntegerToFloat") => super::quant::matmul_integer_to_float(ins),
         ("com.microsoft", "Gelu") => unary_f32(ins, |x| (0.5 * x) * (mlas_erf(x * std::f32::consts::FRAC_1_SQRT_2) + 1.0)),
@@ -311,7 +311,12 @@ fn with_shape(a: &Tensor, shape: Vec<usize>) -> Tensor {
 
 fn reshape(node: &Node, ins: &[Option<&Tensor>]) -> R {
     let (a, s) = (get(ins, 0)?, get(ins, 1)?.to_i64_vec()?);
-    let allowzero = node.attr_i("allowzero", 0) != 0;
+    let shape = reshaped(a, &s, node.attr_i("allowzero", 0) != 0)?;
+    Ok(vec![with_shape(a, shape)])
+}
+
+/// The shape Reshape gives `a` for the requested shape `s` (0 copies a dimension unless allowzero, -1 is inferred).
+fn reshaped(a: &Tensor, s: &[i64], allowzero: bool) -> Result<Vec<usize>, String> {
     let total = a.len();
     let mut out: Vec<i64> = s.iter().enumerate().map(|(i, &d)| if d == 0 && !allowzero { a.shape.get(i).copied().unwrap_or(0) as i64 } else { d }).collect();
     if let Some(p) = out.iter().position(|&d| d == -1) {
@@ -322,7 +327,19 @@ fn reshape(node: &Node, ins: &[Option<&Tensor>]) -> R {
     if shape.iter().product::<usize>() != total {
         return Err(format!("cannot reshape {:?} to {shape:?}", a.shape));
     }
-    Ok(vec![with_shape(a, shape)])
+    Ok(shape)
+}
+
+/// MatMul / FusedMatMul whose A or B may be the input of a Reshape that was folded into it at load
+/// (super::fold_reshapes_into_matmul): the data is read in place with the reshaped shape, no copy.
+fn matmul_viewed(node: &Node, ins: &[Option<&Tensor>], ta: bool, tb: bool, alpha: f32) -> R {
+    let view = |p: usize| -> Result<Option<Vec<usize>>, String> {
+        let flag = node.attr_i(if p == 0 { super::VIEW_A } else { super::VIEW_B }, 0);
+        if flag == 0 { return Ok(None); }
+        let s = get(ins, 2 + p)?.to_i64_vec()?;
+        reshaped(get(ins, p)?, &s, flag == 2).map(Some)
+    };
+    matmul_shaped(ins, view(0)?, view(1)?, ta, tb, alpha, b_const(node))
 }
 
 fn unsqueeze(ins: &[Option<&Tensor>]) -> R {
@@ -797,21 +814,28 @@ fn sgemm_stride_k(n: usize, k: usize, b_const: bool) -> usize {
     sk
 }
 
+#[allow(dead_code)]
 fn matmul(ins: &[Option<&Tensor>], ta: bool, tb: bool, alpha: f32, b_const: bool) -> R {
+    matmul_shaped(ins, None, None, ta, tb, alpha, b_const)
+}
+
+fn matmul_shaped(ins: &[Option<&Tensor>], sa: Option<Vec<usize>>, sb: Option<Vec<usize>>, ta: bool, tb: bool, alpha: f32, b_const: bool) -> R {
     let (a, b) = (get(ins, 0)?, get(ins, 1)?);
     let (x, y) = (a.as_f32()?, b.as_f32()?);
-    let (ar, br) = (a.shape.len(), b.shape.len());
+    let a_shape: &[usize] = sa.as_deref().unwrap_or(&a.shape);
+    let b_shape: &[usize] = sb.as_deref().unwrap_or(&b.shape);
+    let (ar, br) = (a_shape.len(), b_shape.len());
     if ar < 2 || br < 2 {
         return Err("MatMul with rank < 2 not supported".into());
     }
-    let (m, k) = if ta { (a.shape[ar - 1], a.shape[ar - 2]) } else { (a.shape[ar - 2], a.shape[ar - 1]) };
-    let (k2, n) = if tb { (b.shape[br - 1], b.shape[br - 2]) } else { (b.shape[br - 2], b.shape[br - 1]) };
+    let (m, k) = if ta { (a_shape[ar - 1], a_shape[ar - 2]) } else { (a_shape[ar - 2], a_shape[ar - 1]) };
+    let (k2, n) = if tb { (b_shape[br - 1], b_shape[br - 2]) } else { (b_shape[br - 2], b_shape[br - 1]) };
     if k != k2 {
         return Err(format!("MatMul inner dims {k} != {k2}"));
     }
-    let batch = broadcast_shape(&a.shape[..ar - 2], &b.shape[..br - 2])?;
-    let ia = broadcast_index(&a.shape[..ar - 2], &batch);
-    let ib = broadcast_index(&b.shape[..br - 2], &batch);
+    let batch = broadcast_shape(&a_shape[..ar - 2], &b_shape[..br - 2])?;
+    let ia = broadcast_index(&a_shape[..ar - 2], &batch);
+    let ib = broadcast_index(&b_shape[..br - 2], &batch);
     let mut out = vec![0.0f32; ia.len() * m * n];
     if k == 0 {
         // an empty sum: zeros, as ORT returns (and sgemm_stride_k would never end with k == 0)
