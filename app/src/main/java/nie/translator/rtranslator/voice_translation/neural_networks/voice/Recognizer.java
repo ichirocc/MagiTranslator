@@ -504,6 +504,8 @@ public class Recognizer extends NeuralNetworkApi {
                     if(batchSize == 2){
                         languageID2 = getLanguageID(data.languageCode2);
                     }
+                    int decoderSteps = 0;
+                    long decoderMs = 0, decoderMaxMs = 0;
                     int[] decoderInitialInputIDs = {START_TOKEN_ID, languageID, TRANSCRIBE_TOKEN_ID, NO_TIMESTAMPS_TOKEN_ID};
                     int[] decoderInitialInputIDs2 = {START_TOKEN_ID, languageID2, TRANSCRIBE_TOKEN_ID, NO_TIMESTAMPS_TOKEN_ID};
                     //the fine-tuned Nepali model is measured best without prompt and mask (tools/whisper_ne/RESULTS.md:
@@ -552,16 +554,16 @@ public class Recognizer extends NeuralNetworkApi {
                             }
                         }
                         oldResult = result;
-                        android.util.Log.i("performance", "pre-execution of " + j + "th word done in: " + (System.currentTimeMillis() - time) + "ms");
                         time = System.currentTimeMillis();
                         //execution of decoder (with cache)
                         result = decSession.run(decoderInput);
-                        android.util.Log.i("performance", "execution of " + j + "th word done in: " + (System.currentTimeMillis() - time) + "ms");
-                        time = System.currentTimeMillis();
+                        long stepMs = System.currentTimeMillis() - time;
+                        decoderSteps++;
+                        decoderMs += stepMs;
+                        decoderMaxMs = Math.max(decoderMaxMs, stepMs);
 
                         if (oldResult != null) {
                             oldResult.close(); //serve a rilasciare la memoria occupata dal risultato (altrimenti di accumula e aumenta molto)
-                            android.util.Log.i("performance", "release RAM of " + j + "th word done in: " + (System.currentTimeMillis() - time) + "ms");
                         }
                         inputIDsTensor.close();
                         inputIDsTensor = null;   //closed: only the next step's tensor (made below) is left to close after the loop
@@ -629,11 +631,11 @@ public class Recognizer extends NeuralNetworkApi {
                         if(max2 == eos){
                             finished2 = true;
                         }
-                        android.util.Log.i("performance", "post-execution of" + j + "th word done in: " + (System.currentTimeMillis() - time) + "ms");
-                        android.util.Log.i("performance", "Generation of" + j + "th word done in: " + (System.currentTimeMillis() - initialTime) + "ms");
-
                         j++;
                     }
+                    //one line per recognition (it was five per token: about 120 lines for one sentence)
+                    android.util.Log.i("performance", "Decoder: " + decoderSteps + " steps in " + decoderMs + "ms (avg "
+                            + (decoderSteps == 0 ? 0 : decoderMs / decoderSteps) + "ms, max " + decoderMaxMs + "ms)");
 
                     //average log-probability per generated token
                     if (scored1 > 0) outputProbability1 = outputProbability1 / scored1;

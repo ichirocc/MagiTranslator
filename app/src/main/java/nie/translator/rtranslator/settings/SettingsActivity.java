@@ -47,6 +47,10 @@ public class SettingsActivity extends GeneralActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_settings);
+        //the system's content capture walks every text view of this screen each time it opens, and on the device
+        //(Android 17) each one logged "Invalid resource ID 0x00000000" (about 30 error lines per visit, device logs
+        //magi.29-30). Nothing on the settings screen is worth capturing: excluded with its descendants.
+        getWindow().getDecorView().setImportantForContentCapture(android.view.View.IMPORTANT_FOR_CONTENT_CAPTURE_NO_EXCLUDE_DESCENDANTS);
 
         Toolbar toolbar = findViewById(R.id.toolbarSettings);
         setSupportActionBar(toolbar);

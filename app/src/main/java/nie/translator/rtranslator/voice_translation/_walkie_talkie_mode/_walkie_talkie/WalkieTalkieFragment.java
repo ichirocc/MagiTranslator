@@ -738,13 +738,13 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
             super.onVoiceStarted(mode);
             if(mode == VoiceTranslationService.AUTO_LANGUAGE && !microphone.isMute()) {
                 microphone.onVoiceStarted(true);
-                Log.e("onVoiceStart", "onVoiceStart center");
+                Log.d("onVoiceStart", "onVoiceStart center");
             }else if(mode == VoiceTranslationService.FIRST_LANGUAGE && !leftMicrophone.isMute()) {
                 leftMicrophone.onVoiceStarted(true);
-                Log.e("onVoiceStart", "onVoiceStart left");
+                Log.d("onVoiceStart", "onVoiceStart left");
             }else if(mode == VoiceTranslationService.SECOND_LANGUAGE && !rightMicrophone.isMute()) {
                 rightMicrophone.onVoiceStarted(true);
-                Log.e("onVoiceStart", "onVoiceStart right");
+                Log.d("onVoiceStart", "onVoiceStart right");
             }
         }
 

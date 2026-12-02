@@ -1009,7 +1009,6 @@ public class Recorder {
          * Called when the recorder starts hearing voice.
          */
         public void onVoiceStart() {
-            Log.e("recorder","onVoiceStart");
         }
 
         /**
@@ -1019,7 +1018,6 @@ public class Recorder {
          * @param size The peersSize of the actual data in {@code data}.
          */
         public void onVoice(@NonNull float[] data, int size) {
-            Log.e("recorder","onVoice");
         }
 
         /**
@@ -1034,7 +1032,6 @@ public class Recorder {
          * Called when the recorder stops hearing voice.
          */
         public void onVoiceEnd() {
-            Log.e("recorder","onVoiceEnd");
         }
 
         /**

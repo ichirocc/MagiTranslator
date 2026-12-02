@@ -1735,19 +1735,16 @@ public class Translator extends NeuralNetworkApi {
                     }
                 }
                 oldResult = result;
-                android.util.Log.i("performance", "pre-execution of"+j+"th word done in: " + (System.currentTimeMillis()-time) + "ms");
                 time = System.currentTimeMillis();
 
                 //decoder execution (with cache)
                 result = decoderSession.run(decoderInput, runOpts());
 
-                android.util.Log.i("performance", "execution of"+j+"th word done in: " + (System.currentTimeMillis()-time) + "ms");
                 time = System.currentTimeMillis();
 
                 if(oldResult != null) {
                     oldResult.close(); //serves to release the memory occupied by the result (otherwise it accumulates and increases a lot)
                 }
-                android.util.Log.i("performance", "release RAM of"+j+"th word done in: " + (System.currentTimeMillis()-time) + "ms");
                 //we take the logits
                 if(mode == NLLB_CACHE) {
                     //we execute the lmHead separately to get the logits
@@ -1830,8 +1827,6 @@ public class Translator extends NeuralNetworkApi {
                         attentionMaskTensor = TensorUtils.convertIntArrayToTensor(onnxEnv, attentionMask);
                     }
                 }
-                android.util.Log.i("performance", "post-execution of" + j + "th word done in: " + (System.currentTimeMillis() - time) + "ms");
-                android.util.Log.i("performance", "Generation of" + j + "th word done in: " + (System.currentTimeMillis() - initialTime) + "ms");
                 // we return the partial result with the highest probability
                 int indexMaxActive = 0;
                 int indexMaxFinished = 0;

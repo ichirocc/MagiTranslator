@@ -81,3 +81,13 @@
   `reused=6`）：magi.31 の先読みで減る見込み。
 - 「2階に行って2階のゴミ箱」の 2 つ目の 2 が訳で「そこの（त्यहाँको）」になり、数字の欠落として訳し直し（+5.8 秒）。
   判定は正しい（数の取りこぼし）ので変えていない。
+
+## ログの整理（2026-12-02）
+- Whisper のデコーダ（音声認識）と Madlad の翻訳で、1 語ごとに 5 行（前処理・実行・メモリ解放・後処理・合計）出ていた
+  ログを止め、認識 1 回につき 1 行 `Decoder: N steps in X ms (avg, max)` にした（1 文で約 120 行 → 1 行）。
+  エンコーダ（`rt_profile`）・全体時間（`SPEECH RECOGNITION DONE IN` / `TRANSLATION DONE IN`）・`plamo_call` は残す。
+- 録音の `onVoiceStart` / `onVoice` / `onVoiceEnd` と画面の `onVoiceStart left` がエラー扱い（E）で出ていた：前者は削除、
+  後者はデバッグ（D）に。
+- 設定画面を開くたびに `Invalid resource ID 0x00000000` が約 30 行：システムのコンテンツキャプチャが画面の文字を
+  たどるときに出ていた（`onProvideContentCaptureStructure` と交互に出る）ので、設定画面をキャプチャの対象外にした
+  （原因の推定は未確認：次の実機ログで消えていれば確定）。
