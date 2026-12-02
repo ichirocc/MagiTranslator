@@ -62,11 +62,28 @@ pub fn get_shared<T: Send + Sync + 'static>(id: i64) -> Result<Arc<T>, String> {
 pub fn lock<T>(h: &Arc<Mutex<T>>) -> MutexGuard<'_, T> { h.lock().unwrap_or_else(|e| e.into_inner()) }
 
 /// Unregisters `id`: the object is dropped when the last running call on it returns. Unknown ids are ignored.
-pub fn remove(id: i64) -> bool { id != 0 && reg().remove(&id).is_some() }
+/// The registry lock is released before the entry is dropped: dropping the last reference to a model (unmapping
+/// a 1.8 GB GGUF, freeing gigabytes of weights) used to run under the global lock and block every other native
+/// call (all models, all threads) meanwhile.
+pub fn remove(id: i64) -> bool {
+    if id == 0 { return false; }
+    let entry = reg().remove(&id);   // the guard is a temporary: unlocked at the end of this statement
+    entry.is_some()                  // `entry` (maybe the last reference) is dropped here, outside the lock
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Dropping an entry may call back into the registry (a Drop that registers or releases another handle):
+    /// with the drop under the lock that deadlocked.
+    #[test]
+    fn drop_runs_outside_the_registry_lock() {
+        struct Reenter;
+        impl Drop for Reenter { fn drop(&mut self) { let id = insert(7u8); assert!(remove(id)); } }
+        let id = insert(Reenter);
+        assert!(remove(id));   // would hang with the drop under the lock
+    }
 
     #[test]
     fn release_while_in_use_and_twice() {
