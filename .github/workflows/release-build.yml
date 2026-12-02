@@ -134,6 +134,7 @@ jobs:
         # unit tests and tests/ (corrupt-file fuzz tests, dictionary database); clippy's deny-level lints
         run: |
           cargo test --release
+          cargo test --release --features jni   # the JNI glue (jni_ort, WhisperDecoder, PLaMo) compiled and tested too
           rustup component add clippy
           cargo clippy --release --all-targets
 
