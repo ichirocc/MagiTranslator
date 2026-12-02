@@ -434,6 +434,7 @@ public class Translator extends NeuralNetworkApi {
             if (pt == null) {
                 pt = new nie.translator.rtranslator.jane.PlamoTranslator(plamoEngine, janeGlossary);
                 pt.setPhraseBook(janePhraseBook);
+                pt.setRescue(this::madladRescue);   //Madlad 3B int4, only for a translation with a critical problem
                 plamoTranslator = pt;
             }
             pt.setDraftListener(plamoDraft);   //the text as PLaMo writes it, shown before the checked result
@@ -672,6 +673,21 @@ public class Translator extends NeuralNetworkApi {
         if (preferMozilla) return MOZILLA;   //user asked for low latency in voice modes
         if (isHyMtDownloaded()) return HY_MT;
         return currentMode;
+    }
+
+    /**
+     * Madlad 3B int4's translation of a sentence PLaMo translated with a critical problem (a wrong number, a lost
+     * negation; PlamoTranslator.rescued keeps it only when it passes the checks). Null when Madlad is not downloaded or
+     * there is no memory for it beside PLaMo (MemoryGuard refuses the load). Loaded on the first such sentence and
+     * kept, as on the path without PLaMo.
+     */
+    private String madladRescue(String text, String src, String tgt) throws Exception {
+        if (!isMadladDownloaded()) return null;
+        if (mode != MADLAD_CACHE) switchModelSync(MADLAD_CACHE);
+        if (mode != MADLAD_CACHE) return null;
+        Log.i("plamo", "critical problem: asking Madlad 3B int4");
+        String out = silentTranslate(text, src, tgt, JA_NE_BEAM_SIZE);   //the jane library's ja<->ne beam
+        return out == null || out.trim().isEmpty() ? null : out;
     }
 
     /** Reloads the onnx translation model synchronously (only one big model stays in RAM). */

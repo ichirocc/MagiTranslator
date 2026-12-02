@@ -122,6 +122,7 @@ public final class PlamoTranslator {
         JaNeTranslator.Candidate best = run("ja", "ne", m, terms);
         JaPerson.Person who = JaPerson.of(m);
         if (JaPerson.contradicts(who, best.output)) best = withJaSubject(m, who, terms, best);
+        best = rescued(best, m, "ja", "ne");
         return remember(norm, best.output, new JaNeTranslator.Result(best.output, Collections.singletonList(best), best.issues));
     }
 
@@ -156,6 +157,7 @@ public final class PlamoTranslator {
             String out = call + best.output;
             best = new JaNeTranslator.Candidate(best.label, t, out, null, Double.NaN, JaNeTranslator.validate(t, out, Collections.emptyList(), "ja"));
         }
+        best = rescued(best, q, "ne", "ja");
         lastQuestionJa = isQuestionJa(best.output) ? best.output : null;
         return remember(best.output, t, new JaNeTranslator.Result(best.output, Collections.singletonList(best), best.issues));
     }
@@ -245,6 +247,72 @@ public final class PlamoTranslator {
 
     static boolean requestOrVolitional(String ja) {
         return ja != null && JA_REQUEST_END.matcher(ja.trim()).find();
+    }
+
+    /** A second translator (the app gives Madlad 3B int4), asked only to rescue a translation with a critical problem. */
+    public interface Rescue {
+        /** the translation, or null when it cannot translate now (not installed, no memory) */
+        String translate(String text, String src, String tgt) throws Exception;
+    }
+
+    private volatile Rescue rescue;
+
+    /** Sets the second translator for translations with a critical problem (null: none). */
+    public void setRescue(Rescue r) { rescue = r; }
+
+    /** hard problems at least this severe are critical (a wrong number, a lost negation, an empty output) */
+    static final int RESCUE_SEVERITY = 250;
+
+    /**
+     * PLaMo's translation unless it has a critical problem (a lost / changed number, a lost negation: severity
+     * RESCUE_SEVERITY or more) and the second translator's has no hard problem at all; then that one. Madlad is far
+     * behind PLaMo in general (chrF 24.9 / 15.1 against 53.1 / 44.4, REMAINING #20), so it never replaces a
+     * translation the checks pass, only a critical error (a ne->ja test: तीसवटा "thirty" became 33個).
+     */
+    private JaNeTranslator.Candidate rescued(JaNeTranslator.Candidate best, String source, String src, String tgt) throws Exception {
+        Rescue r = rescue;
+        if (r == null || best.hard() == 0 || JaNeTranslator.severity(best.issues) < RESCUE_SEVERITY) return best;
+        String alt;
+        try {
+            alt = r.translate(source, src, tgt);
+        } catch (java.io.IOException e) {
+            String why = e.getMessage();
+            if (why != null && why.contains("cancel")) throw e;   // a cancelled request stays cancelled
+            return best;
+        } catch (RuntimeException e) {
+            return best;
+        }
+        if (alt == null || alt.trim().isEmpty()) return best;
+        String out = "ne".equals(tgt) ? JaNeTranslator.finishNe(alt.trim(), source) : JaNeTranslator.finishJa(alt.trim(), source);
+        // Madlad also writes unrelated text (60 test sentences: 14 with hard problems, some about a magazine or rugby);
+        // such text can pass the checks when it happens to keep the number. Two translations of one sentence that
+        // differ in a number share most of their text (the तीसवटा case: Dice 0.62; unrelated output: 0.00)
+        if (dice(best.output, out) < RESCUE_MIN_OVERLAP) return best;
+        JaNeTranslator.Candidate c = new JaNeTranslator.Candidate("madlad-rescue", source, out, null, Double.NaN,
+                JaNeTranslator.validate(source, out, Collections.emptyList(), tgt));
+        return c.hard() == 0 ? c : best;
+    }
+
+    /** how much of PLaMo's text a rescue must share (Dice on character bigrams; the median of the 60 test pairs: 0.27) */
+    static final double RESCUE_MIN_OVERLAP = 0.3;
+
+    /** Dice coefficient of the character bigrams (spaces left out, counted with repeats) of two texts. */
+    static double dice(String a, String b) {
+        java.util.Map<String, Integer> ca = bigrams(a), cb = bigrams(b);
+        int na = 0, nb = 0, both = 0;
+        for (int v : ca.values()) na += v;
+        for (int v : cb.values()) nb += v;
+        if (na == 0 || nb == 0) return 0;
+        for (java.util.Map.Entry<String, Integer> e : ca.entrySet()) both += Math.min(e.getValue(), cb.getOrDefault(e.getKey(), 0));
+        return 2.0 * both / (na + nb);
+    }
+
+    private static java.util.Map<String, Integer> bigrams(String s) {
+        java.util.Map<String, Integer> m = new java.util.HashMap<>();
+        if (s == null) return m;
+        int[] cp = s.codePoints().filter(c -> !Character.isWhitespace(c)).toArray();
+        for (int i = 0; i + 1 < cp.length; i++) m.merge(new String(cp, i, 2), 1, Integer::sum);
+        return m;
     }
 
     private static JaNeTranslator.Result phraseResult(String source, String out, String outLang) {

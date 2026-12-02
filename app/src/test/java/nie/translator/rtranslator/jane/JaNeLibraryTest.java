@@ -91,6 +91,32 @@ public class JaNeLibraryTest {
             eq("पर्दैन, धन्यवाद।", at.translate("結構です。", "ja", "ne").text, "結構です after the bag offer is translated as a refusal");
             eq("हुन्छ।", at.translate("結構です。", "ja", "ne").text, "the question is used once only");
         }
+        {   // Madlad as a rescue: only for a critical problem (number, negation), only with a clean translation
+            TextCompletion wrongNumber = (prompt, max, stops) -> "はい、その袋を箱に33個入れてください。";
+            PlamoTranslator rt = new PlamoTranslator(wrongNumber, Glossary.withDefaults());
+            rt.setHistory(0, 0);
+            final int[] asked = {0};
+            rt.setRescue((text, src, tgt) -> { asked[0]++; return "はい、その袋を箱に30個入れてください。"; });
+            JaNeTranslator.Result rr = rt.translate("हो, ती झोला बाकसमा तीसवटा हाल्नुहोस्।", "ne", "ja");
+            yes(rr.text.contains("30") && !rr.needsReview() && asked[0] == 1, "a wrong number (33 for तीसवटा) is rescued by the clean second translation: " + rr.text);
+            rt.setRescue((text, src, tgt) -> "はい、その袋を箱に35個入れてください。");
+            rr = rt.translate("हो, ती झोला बाकसमा तीसवटा हाल्नुहोस्।", "ne", "ja");
+            yes(rr.text.contains("33") && rr.needsReview(), "a second translation with its own number problem does not replace it");
+            rt.setRescue((text, src, tgt) -> "30年の歴史があるラグビーの試合です。");
+            rr = rt.translate("हो, ती झोला बाकसमा तीसवटा हाल्नुहोस्।", "ne", "ja");
+            yes(rr.text.contains("33") && rr.needsReview(), "an unrelated second translation that keeps the number does not replace it");
+            yes(PlamoTranslator.dice("はい、その袋を箱に33個入れてください。", "はい、30個入れてください。") > 0.5, "dice: two translations that differ in a number overlap");
+            rt.setRescue((text, src, tgt) -> null);
+            rr = rt.translate("हो, ती झोला बाकसमा तीसवटा हाल्नुहोस्।", "ne", "ja");
+            yes(rr.text.contains("33") && rr.needsReview(), "no second translation (Madlad not installed): PLaMo's, marked for review");
+            TextCompletion fine = (prompt, max, stops) -> "はい、その袋を箱に30個入れてください。";
+            PlamoTranslator ft = new PlamoTranslator(fine, Glossary.withDefaults());
+            ft.setHistory(0, 0);
+            final int[] asked2 = {0};
+            ft.setRescue((text, src, tgt) -> { asked2[0]++; return "x"; });
+            ft.translate("हो, ती झोला बाकसमा तीसवटा हाल्नुहोस्।", "ne", "ja");
+            yes(asked2[0] == 0, "a translation the checks pass never asks the second translator");
+        }
         eq("बिस्तारै बिस्तारै हिँड्नुहोस्।", NePostEditor.edit("बिस्तारै बिस्तारै हिँड्नुहोस्।"), "reduplication kept");
         eq("あの人は先生です", JaNormalizer.normalize("あの人は先生です"), "keep あの人");
         eq("すみません。いいです", JaNormalizer.normalize("あの、すみません。まあ、いいです"), "multiple fillers");
