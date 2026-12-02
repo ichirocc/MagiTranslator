@@ -4,7 +4,7 @@
 use super::act::swiglu;
 use super::attn::{attend_tiled, one_chunk_partial};
 use super::gguf::Gguf;
-use super::matmul::{matmul_mt, Weights};
+use super::matmul::{matmul_rows, Weights};
 use super::quant::*;
 use super::rope::Rope;
 
@@ -212,6 +212,16 @@ impl Model {
     /// before the attention, as llama.cpp stores K/V and then attends. Returns the logits of the last token
     /// when `logits` is set. `nth`: worker threads (the result does not depend on it).
     pub fn forward(&self, toks: &[Tok], kv: &mut KvCache, nth: usize, logits: bool) -> Option<Vec<f32>> {
+        self.forward_rows(toks, kv, nth, usize::from(logits), false)
+    }
+
+    /// The forward pass with the logits of the last `out` tokens ([out][n_vocab], none when 0): a draft is checked
+    /// in one call (prompt lookup decoding). Every row is computed as it would be alone (the multi-row matmul gives
+    /// the per-row kernels' values with `as_one`; attention is per token), so each row's logits are those of
+    /// one-token calls.
+    pub fn forward_rows(&self, toks: &[Tok], kv: &mut KvCache, nth: usize, out: usize, as_one: bool) -> Option<Vec<f32>> {
+        let logits = out > 0;
+        let out = out.min(toks.len());
         let nt = toks.len();
         let (d, nh, nkv, nff) = (self.d, self.nh, self.nkv, self.nff);
         let qkv_w = (nh + 2 * nkv) * HD;
@@ -230,7 +240,7 @@ impl Model {
         let scale = 1.0f32 / (HD as f32).sqrt();
         for (il, l) in self.layers.iter().enumerate() {
             let h = self.norm_mul(&x, &l.attn_norm, d);
-            let mut qkv = matmul_mt(&self.w(l.qkv), qkv_w, d, &h, nt, nth);
+            let mut qkv = matmul_rows(&self.w(l.qkv), qkv_w, d, &h, nt, nth, as_one);
             if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.attn_qkv.weight"), &h, d, &mut qkv, qkv_w); }
             let rp = self.rope(il);
             let mut q = vec![0f32; nt * nh * HD];
@@ -300,32 +310,32 @@ impl Model {
                         }
                 });
             }
-            let mut ao = matmul_mt(&self.w(l.wo), d, nh * HD, &att, nt, nth);
+            let mut ao = matmul_rows(&self.w(l.wo), d, nh * HD, &att, nt, nth, as_one);
             if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.attn_output.weight"), &att, nh * HD, &mut ao, d); }
             let mut res = x;
             // the last layer keeps only the output row (get_rows) from here on
             let last = il + 1 == self.layers.len();
             if last && logits {
-                ao = ao[(nt - 1) * d..].to_vec();
-                res = res[(nt - 1) * d..].to_vec();
+                ao = ao[(nt - out) * d..].to_vec();
+                res = res[(nt - out) * d..].to_vec();
             }
             let rows = ao.len() / d;
             let a = self.norm_mul(&ao, &l.post_attn, d);
             let r1: Vec<f32> = a.iter().zip(&res).map(|(p, q)| p + q).collect();
             let fnm = self.norm_mul(&r1, &l.ffn_norm, d);
-            let mut up = matmul_mt(&self.w(l.up), 2 * nff, d, &fnm, rows, nth);
+            let mut up = matmul_rows(&self.w(l.up), 2 * nff, d, &fnm, rows, nth, as_one);
             if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.ffn_up.weight"), &fnm, d, &mut up, 2 * nff); }
             let sw = swiglu(&up, nff);
-            let mut dn = matmul_mt(&self.w(l.down), d, nff, &sw, rows, nth);
+            let mut dn = matmul_rows(&self.w(l.down), d, nff, &sw, rows, nth, as_one);
             if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.ffn_down.weight"), &sw, nff, &mut dn, d); }
             let p = self.norm_mul(&dn, &l.post_ffn, d);
             x = p.iter().zip(&r1).map(|(p, q)| p + q).collect();
         }
         if !logits { return None; }
         let rows = x.len() / d;
-        let xl = &x[(rows - 1) * d..];
+        let xl = &x[(rows - out) * d..];
         let hn = self.norm_mul(xl, &self.out_norm, d);
-        Some(matmul_mt(&self.w(self.output), self.n_vocab, d, &hn, 1, nth))
+        Some(matmul_rows(&self.w(self.output), self.n_vocab, d, &hn, out, nth, as_one))
     }
 }
 

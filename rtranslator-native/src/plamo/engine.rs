@@ -22,6 +22,10 @@ pub struct Engine {
     eog: Vec<i32>,
     /// last call: prompt tokens, reused tokens, generated tokens, prompt us, generation us
     pub stats: [i64; 5],
+    /// prompt lookup decoding: at most this many drafted tokens checked with each generated one (0: off)
+    pub draft: usize,
+    /// last call: decoder calls in generation, drafted tokens, drafted tokens accepted
+    pub draft_stats: [i64; 3],
 }
 
 /// llama_vocab's end-of-generation set: the eos / eot / eom ids and tokens with these texts.
@@ -40,7 +44,7 @@ impl Engine {
             if let Some(v) = g.get(k).and_then(|v| v.as_u64()) { if !eog.contains(&(v as i32)) { eog.push(v as i32); } }
         }
         let kv = model.new_kv(slot_ctx * SLOTS);
-        Ok(Engine { model, tok, kv, head: 0, cached: [vec![], vec![]], slot_ctx, n_batch: slot_ctx, nth: threads.max(1), eog, stats: [0; 5] })
+        Ok(Engine { model, tok, kv, head: 0, cached: [vec![], vec![]], slot_ctx, n_batch: slot_ctx, nth: threads.max(1), eog, stats: [0; 5], draft: 0, draft_stats: [0; 3] })
     }
 
     pub fn is_eog(&self, t: i32) -> bool { self.eog.contains(&t) }
@@ -103,6 +107,14 @@ impl Engine {
         out
     }
 
+    /// `toks` at positions pos0.. in one call (one micro-batch), the logits of every row ([rows][n_vocab]), each row
+    /// computed as a one-token call would (Model::forward_rows with as_one).
+    fn decode_rows(&mut self, slot: usize, toks: &[i32], pos0: usize) -> Option<Vec<f32>> {
+        let cells = self.find_slot(toks.len())?;
+        let ub: Vec<Tok> = toks.iter().enumerate().map(|(i, &id)| Tok { id, pos: (pos0 + i) as i32, seq: slot as i32, cell: cells[i] }).collect();
+        self.model.forward_rows(&ub, &mut self.kv, self.nth, toks.len(), true)
+    }
+
     /// Engine::complete: greedy continuation of `prompt` in `slot`. None on error (the slot is dropped).
     pub fn complete(&mut self, slot: usize, prompt: &str, max_tokens: usize, stops: &[&str], mut on_text: Option<&mut dyn FnMut(&[u8])>, should_stop: Option<&dyn Fn() -> bool>) -> Option<Vec<u8>> {
         if slot >= SLOTS { return None; }
@@ -129,24 +141,60 @@ impl Engine {
         let mut out: Vec<u8> = vec![];
         let mut shown = 0;
         let mut generated = 0;
+        self.draft_stats = [0; 3];
+        let nv = self.model.n_vocab;
+        // one emitted token: false when the text ends here (end of generation or a stop string)
+        let mut emit = |e: &Engine, t: i32, out: &mut Vec<u8>, shown: &mut usize| -> bool {
+            if e.is_eog(t) { return false; }
+            out.extend(e.tok.piece(t));
+            if let Some(at) = stops.iter().filter(|s| !s.is_empty()).find_map(|s| find(out, s.as_bytes())) {
+                out.truncate(at);
+                return false;
+            }
+            if let Some(f) = on_text.as_mut() {
+                let n = shown_length(out, stops);
+                if n > *shown { *shown = n; f(&out[..n]); }
+            }
+            true
+        };
         while generated < max_tokens {
             if should_stop.map_or(false, |f| f()) { self.drop_slot(slot); return None; }
             let t = argmax(lg.as_ref()?) as i32;
-            if self.is_eog(t) { break; }
-            out.extend(self.tok.piece(t));
-            if let Some(at) = stops.iter().filter(|s| !s.is_empty()).find_map(|s| find(&out, s.as_bytes())) {
-                out.truncate(at);
-                break;
-            }
-            if let Some(f) = on_text.as_mut() {
-                let n = shown_length(&out, stops);
-                if n > shown { shown = n; f(&out[..n]); }
-            }
+            if !emit(self, t, &mut out, &mut shown) { break; }
             let pos = self.cached[slot].len();
-            lg = self.decode(slot, &[t], pos, true);
-            if lg.is_none() { self.drop_slot(slot); return None; }
+            let room = max_tokens - generated - 1;
+            let draft = if self.draft > 0 && room > 0 { lookup(&self.cached[slot], t, self.draft.min(room)) } else { vec![] };
+            if draft.is_empty() {
+                lg = self.decode(slot, &[t], pos, true);
+                if lg.is_none() { self.drop_slot(slot); return None; }
+                self.cached[slot].push(t);
+                generated += 1;
+                self.draft_stats[0] += 1;
+                continue;
+            }
+            // prompt lookup decoding: t and its draft in one call; each drafted token the model would have chosen
+            // itself is kept, the first other choice is the next token, the cells after the kept ones are dropped
+            let mut rows = vec![t];
+            rows.extend_from_slice(&draft);
+            let Some(lgs) = self.decode_rows(slot, &rows, pos) else { self.drop_slot(slot); return None; };
             self.cached[slot].push(t);
             generated += 1;
+            self.draft_stats[0] += 1;
+            self.draft_stats[1] += draft.len() as i64;
+            let mut i = 0;
+            let mut ended = false;
+            while i < draft.len() {
+                let next = argmax(&lgs[i * nv..(i + 1) * nv]) as i32;
+                if next != draft[i] { break; }
+                if !emit(self, next, &mut out, &mut shown) { ended = true; break; }
+                self.cached[slot].push(next);
+                generated += 1;
+                i += 1;
+            }
+            self.draft_stats[2] += i as i64;
+            self.seq_rm(slot as i32, self.cached[slot].len() as i32);
+            if ended { break; }
+            lg = Some(lgs[i * nv..(i + 1) * nv].to_vec());
         }
         self.stats[2] = generated as i64;
         self.stats[4] = t1.elapsed().as_micros() as i64;
@@ -208,4 +256,23 @@ fn shown_length(text: &[u8], stops: &[&str]) -> usize {
         if n - (i - 1) < need { n = i - 1; }
     }
     n
+}
+
+/// Prompt lookup decoding's draft (Saxena 2023): the tokens that followed the latest earlier occurrence of the last
+/// 3 (else 2, else 1) tokens of `ctx` + `t` in that same sequence, at most `k`.
+pub fn lookup(ctx: &[i32], t: i32, k: usize) -> Vec<i32> {
+    let mut seq = Vec::with_capacity(ctx.len() + 1);
+    seq.extend_from_slice(ctx);
+    seq.push(t);
+    for n in (1..=3usize).rev() {
+        if seq.len() < n + 1 { continue; }
+        let suf = &seq[seq.len() - n..];
+        for s in (0..seq.len() - n).rev() {
+            if &seq[s..s + n] == suf {
+                let e = (s + n + k).min(seq.len());
+                if e > s + n { return seq[s + n..e].to_vec(); }
+            }
+        }
+    }
+    vec![]
 }

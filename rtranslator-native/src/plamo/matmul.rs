@@ -291,10 +291,17 @@ pub fn matmul(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize) -> Vec<f3
 /// matmul on `nth` threads (output columns split in contiguous ranges; every output keeps its own fixed
 /// accumulation order, so the result does not depend on nth).
 pub fn matmul_mt(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize, nth: usize) -> Vec<f32> {
+    matmul_rows(w, n, k, x, rows, nth, false)
+}
+
+/// `matmul_mt` with `as_one`: every row with the one-row (GEMV) arithmetic, so each row's result is the one a
+/// one-token call gives (a draft checked in one call must decide as one token per call would). Without it rows
+/// in groups of 4 take the GEMM order, as llama.cpp does for a prompt.
+pub fn matmul_rows(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize, nth: usize, as_one: bool) -> Vec<f32> {
     let nb = k / QK_K;
     let (wb, q4) = match w { Weights::Q4K(b) => (*b, true), Weights::Q6K(b) => (*b, false) };
     let bb = w.block_bytes();
-    let gemm_rows = rows - rows % 4;
+    let gemm_rows = if as_one { 0 } else { rows - rows % 4 };
     let acts: Vec<Vec<Q8K>> = (0..rows).map(|r| quantize_q8_k(&x[r * k..(r + 1) * k])).collect();
     let mut yt = vec![0f32; n * rows]; // column-major while computing
     let nth = nth.max(1).min(n);
