@@ -1,0 +1,88 @@
+package nie.translator.rtranslator.voice_translation.neural_networks.voice;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The previous text of a recording, given to Whisper as its prompt ({@code <|startofprev|>} + tokens) when the
+ * next part of the same recording is transcribed: Whisper's own long-form transcription conditions each 30 s
+ * window on the text before it, and a part cut at a pause lost that context (a 2 s part alone was misheard).
+ * Only text Whisper was sure of is kept (as Whisper conditions only on windows decoded without fallback), at most
+ * {@link #MAX_TOKENS} tokens, for one recording at a time. Pure Java: unit-tested on the JVM.
+ */
+public final class PromptContext {
+    /** tokens of previous text given to the decoder (Whisper allows up to 223; a sentence or two is enough) */
+    public static final int MAX_TOKENS = 64;
+    /** text tokens are below Whisper's first special token (<|endoftext|>) */
+    static final int FIRST_SPECIAL_TOKEN = 50257;
+    /** an average log-probability below this is not kept (Whisper's logprob_threshold) */
+    public static final double MIN_SCORE = -1.0;
+    /** an output that repeats this many prompt tokens or more in a row is the prompt copied, not speech */
+    static final int COPY_MIN_TOKENS = 4;
+
+    private int key = 0;
+    private String language = null;
+    private int[] tokens = new int[0];
+
+    /** The prompt for the next part of recording {@code key} in {@code language}, or null (nothing kept). */
+    public synchronized int[] promptFor(int key, String language) {
+        if (key == 0 || key != this.key || language == null || !language.equals(this.language) || tokens.length == 0) return null;
+        return tokens.clone();
+    }
+
+    /**
+     * Keeps the text tokens of a part that was accepted (not silence, noise, cut at the length limit, and scored at
+     * least {@link #MIN_SCORE}) as the context of its recording; another recording's context is dropped.
+     */
+    public synchronized void remember(int key, String language, List<Integer> output, double score) {
+        if (key == 0 || language == null || score < MIN_SCORE) return;
+        int[] text = textTokens(output);
+        if (text.length == 0) return;
+        int[] previous = key == this.key && language.equals(this.language) ? tokens : new int[0];
+        int n = Math.min(MAX_TOKENS, previous.length + text.length);
+        int[] joined = new int[n];
+        int fromText = Math.min(n, text.length);
+        int fromPrevious = n - fromText;
+        System.arraycopy(previous, previous.length - fromPrevious, joined, 0, fromPrevious);
+        System.arraycopy(text, text.length - fromText, joined, fromPrevious, fromText);
+        this.key = key;
+        this.language = language;
+        this.tokens = joined;
+    }
+
+    /** Forgets the context (the recording ended or the languages changed). */
+    public synchronized void clear() {
+        key = 0;
+        language = null;
+        tokens = new int[0];
+    }
+
+    /** The text tokens of a decoder output (special tokens such as <|endoftext|> and timestamps left out). */
+    static int[] textTokens(List<Integer> output) {
+        List<Integer> t = new ArrayList<>();
+        for (Integer v : output) if (v != null && v >= 0 && v < FIRST_SPECIAL_TOKEN) t.add(v);
+        int[] a = new int[t.size()];
+        for (int i = 0; i < a.length; i++) a[i] = t.get(i);
+        return a;
+    }
+
+    /**
+     * Whether a part's output repeats the prompt: {@link #COPY_MIN_TOKENS} or more of its text tokens (at least half
+     * of them) appear in a row in the prompt. A prompt can be written out again on silence or noise (the known
+     * failure of prompting Whisper); the part is then transcribed again without one.
+     */
+    public static boolean copiesPrompt(int[] prompt, List<Integer> output) {
+        if (prompt == null || prompt.length == 0) return false;
+        int[] out = textTokens(output);
+        if (out.length < COPY_MIN_TOKENS) return false;
+        int longest = 0;
+        for (int i = 0; i < out.length; i++) {
+            for (int p = 0; p < prompt.length; p++) {
+                int k = 0;
+                while (i + k < out.length && p + k < prompt.length && out[i + k] == prompt[p + k]) k++;
+                if (k > longest) longest = k;
+            }
+        }
+        return longest >= COPY_MIN_TOKENS && longest * 2 >= out.length;
+    }
+}

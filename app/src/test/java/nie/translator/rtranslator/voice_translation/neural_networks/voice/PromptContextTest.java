@@ -1,0 +1,59 @@
+package nie.translator.rtranslator.voice_translation.neural_networks.voice;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+/** The previous text of a recording as Whisper's prompt for its next part. Plain Java. */
+public class PromptContextTest {
+    static int failures = 0;
+
+    static void yes(boolean c, String what) {
+        if (c) System.out.println("ok   " + what);
+        else { failures++; System.out.println("FAIL " + what); }
+    }
+
+    static List<Integer> out(int... t) {
+        List<Integer> l = new ArrayList<>();
+        for (int v : t) l.add(v);
+        return l;
+    }
+
+    public static void main(String[] args) {
+        PromptContext c = new PromptContext();
+        yes(c.promptFor(7, "ja") == null, "nothing kept: no prompt");
+        // the first part of recording 7, ended by <|endoftext|>
+        c.remember(7, "ja", out(100, 101, 102, 50257), -0.3);
+        yes(Arrays.equals(c.promptFor(7, "ja"), new int[]{100, 101, 102}), "the next part of the recording: its text, special tokens left out");
+        yes(c.promptFor(8, "ja") == null, "another recording: no prompt");
+        yes(c.promptFor(7, "ne") == null, "another language: no prompt");
+        yes(c.promptFor(0, "ja") == null, "no recording: no prompt");
+        // the second part joins it
+        c.remember(7, "ja", out(200, 201), -0.5);
+        yes(Arrays.equals(c.promptFor(7, "ja"), new int[]{100, 101, 102, 200, 201}), "parts are joined in order");
+        // a part Whisper was unsure of is not kept
+        c.remember(7, "ja", out(300, 301), -1.4);
+        yes(Arrays.equals(c.promptFor(7, "ja"), new int[]{100, 101, 102, 200, 201}), "a low score is not kept (Whisper's logprob threshold)");
+        // at most MAX_TOKENS, the latest kept
+        List<Integer> longText = new ArrayList<>();
+        for (int i = 0; i < 100; i++) longText.add(1000 + i);
+        c.remember(7, "ja", longText, -0.2);
+        int[] p = c.promptFor(7, "ja");
+        yes(p.length == PromptContext.MAX_TOKENS && p[p.length - 1] == 1099 && p[0] == 1099 - PromptContext.MAX_TOKENS + 1, "at most " + PromptContext.MAX_TOKENS + " tokens, the latest");
+        // a new recording replaces the context
+        c.remember(9, "ja", out(400), -0.1);
+        yes(c.promptFor(7, "ja") == null && Arrays.equals(c.promptFor(9, "ja"), new int[]{400}), "a new recording replaces the old context");
+        c.clear();
+        yes(c.promptFor(9, "ja") == null, "cleared");
+        // the prompt copied out
+        int[] prompt = {10, 11, 12, 13, 14, 15, 16};
+        yes(PromptContext.copiesPrompt(prompt, out(12, 13, 14, 15, 50257)), "the prompt written out again is detected");
+        yes(PromptContext.copiesPrompt(prompt, out(11, 12, 13, 14, 15, 90, 91)), "mostly the prompt: detected");
+        yes(!PromptContext.copiesPrompt(prompt, out(12, 13, 14, 15, 90, 91, 92, 93, 94, 95)), "a few prompt tokens in a longer new text: not a copy");
+        yes(!PromptContext.copiesPrompt(prompt, out(12, 13, 14)), "too short to call it a copy");
+        yes(!PromptContext.copiesPrompt(null, out(12, 13, 14, 15)), "no prompt: no copy");
+        yes(!PromptContext.copiesPrompt(prompt, out(13, 12, 15, 14, 50257)), "the same tokens, not in a row: not a copy");
+        if (failures > 0) { System.out.println(failures + " failed"); System.exit(1); }
+        System.out.println("all passed");
+    }
+}

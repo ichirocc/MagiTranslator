@@ -422,11 +422,11 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 if (manualRecognizingFirstLanguage) {
                     pendingManualRecordings.add(-manualRecordingId);
                     partStarted();
-                    speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, firstLanguage.getCode());
+                    speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, firstLanguage.getCode(), manualRecordingId);   //earlier parts: the prompt
                 } else if (manualRecognizingSecondLanguage) {
                     pendingManualRecordings.add(-manualRecordingId);
                     partStarted();
-                    speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, secondLanguage.getCode());
+                    speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, secondLanguage.getCode(), manualRecordingId);   //earlier parts: the prompt
                 }
             }
 
@@ -446,13 +446,13 @@ public class WalkieTalkieService extends VoiceTranslationService {
                     // we start the speech recognition in only the first language
                     pendingManualRecordings.add(manualRecordingId);   //the result is matched to this recording
                     partStarted();
-                    speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, firstLanguage.getCode());
+                    speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, firstLanguage.getCode(), manualRecordingId);   //earlier parts: the prompt
 
                 } else if (manualRecognizingSecondLanguage) {
                     // we start the speech recognition in only the second language
                     pendingManualRecordings.add(manualRecordingId);
                     partStarted();
-                    speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, secondLanguage.getCode());
+                    speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, secondLanguage.getCode(), manualRecordingId);   //earlier parts: the prompt
 
                 }else if(manualRecognizingAutoLanguage){
                     // we start the speech recognition in both languages

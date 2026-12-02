@@ -61,6 +61,8 @@ public class Recognizer extends NeuralNetworkApi {
     private boolean recognizing = false;
     private ArrayDeque<DataContainer> dataToRecognize = new ArrayDeque<>();
     private final Object lock = new Object();
+    /** the previous text of the recording being split into parts, Whisper's prompt for its next part */
+    private final PromptContext promptContext = new PromptContext();
 
     private static final String[] LANGUAGES = {
             "en",
@@ -325,6 +327,14 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     public void recognize(final float[] data, int beamSize, final String languageCode) {
+        recognize(data, beamSize, languageCode, 0);
+    }
+
+    /**
+     * @param contextKey the recording this audio belongs to (its parts share one), 0 for none: the text recognised in
+     *                   its earlier parts is the prompt of this one (PromptContext)
+     */
+    public void recognize(final float[] data, int beamSize, final String languageCode, final int contextKey) {
         final int gen = generation.get();
         if (enqueueExecutor.isShutdown()) return;   //destroyed: a late chunk from an old reference is dropped
         enqueue(new Runnable() {
@@ -340,7 +350,9 @@ public class Recognizer extends NeuralNetworkApi {
                             dual.neDual = true;
                             dataToRecognize.addLast(dual);
                         } else {
-                            dataToRecognize.addLast(new DataContainer(data, beamSize, languageCode));
+                            DataContainer one = new DataContainer(data, beamSize, languageCode);
+                            one.contextKey = contextKey;
+                            dataToRecognize.addLast(one);
                         }
                         if (dataToRecognize.size() >= 1 && !recognizing) {
                             recognize();
@@ -514,8 +526,14 @@ public class Recognizer extends NeuralNetworkApi {
                     //WER 50.9% free vs 76.5% mask+prompt; the mask blocks the byte-level BPE pieces Devanagari needs)
                     if (data.neDual && !useNeModel) {
                         //Peng et al. 2023: a previous-text prompt steers script/vocabulary (Nepali "-छु" form vs Hindi)
-                        decoderInitialInputIDs = buildPromptedPrefix(decoderInitialInputIDs);
-                        decoderInitialInputIDs2 = buildPromptedPrefix(decoderInitialInputIDs2);
+                        decoderInitialInputIDs = buildPromptedPrefix(decoderInitialInputIDs, NE_PROMPT_IDS);
+                        decoderInitialInputIDs2 = buildPromptedPrefix(decoderInitialInputIDs2, NE_PROMPT_IDS);
+                    }
+                    //the previous text of the same recording as the prompt (Whisper's condition_on_previous_text)
+                    int[] prompt = null;
+                    if (batchSize == 1 && !data.neDual && data.contextKey != 0 && !data.noPrompt) {
+                        prompt = promptContext.promptFor(data.contextKey, bareLanguage(data.languageCode));
+                        if (prompt != null) decoderInitialInputIDs = buildPromptedPrefix(decoderInitialInputIDs, prompt);
                     }
                     final int prefixLen = decoderInitialInputIDs.length;   //4 without prompt
                     final int firstRecordedStep = prefixLen - 3;   //keeps the original layout: content starts at index 3
@@ -687,7 +705,19 @@ public class Recognizer extends NeuralNetworkApi {
                                 android.util.Log.i("result", "dropped as noise: " + text.length() + " chars, score " + outputProbability1);
                                 text = UNDEFINED_TEXT;
                             }
-                            notifyResult(text, data.languageCode, outputProbability1, true);
+                            java.util.List<Integer> content = completeOutput.size() > 3 ? completeOutput.subList(3, completeOutput.size()) : new java.util.ArrayList<>();
+                            if (prompt != null && !silent && !UNDEFINED_TEXT.equals(text) && PromptContext.copiesPrompt(prompt, content)) {
+                                //the prompt written out again (on noise or silence): this part once more without it
+                                android.util.Log.i("result", "the prompt was copied: transcribed again without it");
+                                data.noPrompt = true;
+                                dataToRecognize.addFirst(data);
+                            } else {
+                                if (!silent && !UNDEFINED_TEXT.equals(text) && !execution1HitMaxLength) {
+                                    promptContext.remember(data.contextKey, bareLanguage(data.languageCode), content, outputProbability1);
+                                }
+                                if (prompt != null) android.util.Log.i("result", "prompted with " + prompt.length + " tokens of the previous part");
+                                notifyResult(text, data.languageCode, outputProbability1, true);
+                            }
                         }
 
                     }else{
@@ -813,11 +843,11 @@ public class Recognizer extends NeuralNetworkApi {
     // Avoid phrases like "धन्यवाद" that Whisper hallucinates on silence.
     private static final int[] NE_PROMPT_IDS = {48449, 8485, 101, 21981, 3941, 103, 17937, 46758, 31881, 8485, 105, 33926, 46758, 27099, 3941, 249, 8703, 223, 8703, 97};
 
-    private static int[] buildPromptedPrefix(int[] basePrefix) {
-        int[] out = new int[1 + NE_PROMPT_IDS.length + basePrefix.length];
+    private static int[] buildPromptedPrefix(int[] basePrefix, int[] promptIds) {
+        int[] out = new int[1 + promptIds.length + basePrefix.length];
         out[0] = START_OF_PREV_TOKEN_ID;
-        System.arraycopy(NE_PROMPT_IDS, 0, out, 1, NE_PROMPT_IDS.length);
-        System.arraycopy(basePrefix, 0, out, 1 + NE_PROMPT_IDS.length, basePrefix.length);
+        System.arraycopy(promptIds, 0, out, 1, promptIds.length);
+        System.arraycopy(basePrefix, 0, out, 1 + promptIds.length, basePrefix.length);
         return out;
     }
     private static final float NE_REPETITION_PENALTY = 1.2f;
@@ -1188,6 +1218,10 @@ public class Recognizer extends NeuralNetworkApi {
         private String otherText;
         private double otherScore = 0;
         private int beamSize;
+        /** the recording this audio is a part of (0: none), see PromptContext */
+        private int contextKey = 0;
+        /** transcribed again without the prompt (the first pass copied it) */
+        private boolean noPrompt = false;
 
         private DataContainer(float[] data, int beamSize, String languageCode){
             this.data = data;
