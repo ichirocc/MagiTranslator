@@ -598,7 +598,11 @@ public class Recorder {
                                 }
                             }
                             mLastVoiceHeardMillis = now;
-                            if (now - (mVoiceStartedMillis - global.getPrevVoiceDuration()) > MAX_SPEECH_LENGTH_MILLIS) {  //if we are listening voice for more than MAX_SPEECH_LENGTH_MILLIS
+                            //the cap is the audio actually held (pre-roll, a part's lead-in and the silence kept in conversation
+                            //mode included): measured by time from the start it let a part grow to 34 s once 5 s of silence
+                            //were kept, past the 30 s ring buffer (its start overwritten) and Whisper's 30 s input (its end cut)
+                            if (now - (mVoiceStartedMillis - global.getPrevVoiceDuration()) > MAX_SPEECH_LENGTH_MILLIS
+                                    || (long) getMBufferRangeSize(startVoiceIndex, tailIndex) * 1000 > (long) MAX_SPEECH_LENGTH_MILLIS * sampleRate) {
                                 if (isManualMode && phraseSplitting && manualLastSpeechMillis != 0
                                         && PhraseSplit.saidSinceCut(manualLastSpeechMillis, phraseCutMillis)) {
                                     executePhrase(now);   // a long talk goes on in parts instead of ending at the cap

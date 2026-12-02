@@ -430,11 +430,26 @@ public final class PlamoTranslator {
      * tokens) reused 6 and took 2.0 s of a 5.1 s translation, because the turn just translated was not in the cached
      * prefix yet. Meant for the idle time after a translation (the speaker is talking); a one-token completion.
      */
-    public void warmUp() throws Exception {
+    public void warmUp() throws Exception { warmUp(() -> false); }
+
+    /**
+     * As {@link #warmUp()}, one turn at a time (each step reuses the one before), stopping as soon as {@code stop}
+     * says a translation is waiting: read in one go it took 4-8 s (device magi.35) and a new translation waited
+     * behind it.
+     */
+    public void warmUp(java.util.function.BooleanSupplier stop) throws Exception {
         List<PlamoPrompt.Turn> ja = history("ja"), ne = history("ne");
         if (historyTurns == 0 || ja.isEmpty()) return;
-        if (usedJaNe) model.complete(SLOT_JA_NE, PlamoPrompt.prefix("ja", "ne", ja), 1, PlamoPrompt.STOPS);
-        if (usedNeJa) model.complete(SLOT_NE_JA, PlamoPrompt.prefix("ne", "ja", ne), 1, PlamoPrompt.STOPS);
+        for (int k = 1; k <= ja.size(); k++) {
+            if (usedJaNe) {
+                if (stop.getAsBoolean()) return;
+                model.complete(SLOT_JA_NE, PlamoPrompt.prefix("ja", "ne", ja.subList(0, k)), 1, PlamoPrompt.STOPS);
+            }
+            if (usedNeJa) {
+                if (stop.getAsBoolean()) return;
+                model.complete(SLOT_NE_JA, PlamoPrompt.prefix("ne", "ja", ne.subList(0, k)), 1, PlamoPrompt.STOPS);
+            }
+        }
     }
 
     private synchronized List<PlamoPrompt.Turn> history(String src) {

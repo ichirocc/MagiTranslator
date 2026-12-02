@@ -475,15 +475,17 @@ public class Recognizer extends NeuralNetworkApi {
                         initResult = cInitSession.run(initInput);
                         android.util.Log.i("performance", "Cache initialization done in: " + (System.currentTimeMillis() - time) + "ms");
                     }else{
+                        //the two rows are the same encoding: one flat copy, written twice (it went through a float[1500][768]
+                        //of 1,500 Java arrays and two more copies)
                         long timeInner = System.currentTimeMillis();
-                        float[][] outputEncoderValue = ((float[][][]) outputEncoder.getValue())[0];
-                        android.util.Log.i("performance", "Encoder batch extract done in: " + (System.currentTimeMillis()-timeInner) + "ms");
-                        timeInner = System.currentTimeMillis();
-                        float[][][] outputEncoderFlatBatched = TensorUtils.batchTensor(outputEncoderValue, 2);
-                        android.util.Log.i("performance", "Encoder batch batching done in: " + (System.currentTimeMillis()-timeInner) + "ms");
-                        timeInner = System.currentTimeMillis();
-                        OnnxTensor outputEncoderBatched = TensorUtils.createFloatTensor(onnxEnv, outputEncoderFlatBatched, new long[]{2, outputEncoderValue.length, outputEncoderValue[0].length}, new long[]{0});
-                        android.util.Log.i("performance", "Encoder batch creation done in: " + (System.currentTimeMillis()-timeInner) + "ms");
+                        long[] encShape = outputEncoder.getInfo().getShape();   //[1, T, d]
+                        FloatBuffer encBuffer = outputEncoder.getFloatBuffer();
+                        int encLen = encBuffer.remaining();
+                        float[] batched = new float[2 * encLen];
+                        encBuffer.get(batched, 0, encLen);
+                        System.arraycopy(batched, 0, batched, encLen, encLen);
+                        OnnxTensor outputEncoderBatched = OnnxTensor.createTensor(onnxEnv, FloatBuffer.wrap(batched), new long[]{2, encShape[1], encShape[2]});
+                        android.util.Log.i("performance", "Encoder batch done in: " + (System.currentTimeMillis()-timeInner) + "ms");
                         initInput.put("encoder_hidden_states", outputEncoderBatched);
                         time = System.currentTimeMillis();
                         initResult = cInitBatchSession.run(initInput);

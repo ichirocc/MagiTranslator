@@ -460,7 +460,7 @@ public class Translator extends NeuralNetworkApi {
                 if (translating.get() > 0 || pt != plamoTranslator) return;
                 long t0 = android.os.SystemClock.elapsedRealtime();
                 try {
-                    pt.warmUp();
+                    pt.warmUp(() -> translating.get() > 0 || pt != plamoTranslator);   //a waiting translation goes first
                     Log.i("plamo", "warm-up done in " + (android.os.SystemClock.elapsedRealtime() - t0) + "ms");
                 } catch (Exception | UnsatisfiedLinkError e) {
                     Log.w("plamo", "warm-up failed: " + e.getClass().getSimpleName());
