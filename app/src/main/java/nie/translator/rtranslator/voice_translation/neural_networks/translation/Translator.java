@@ -555,7 +555,6 @@ public class Translator extends NeuralNetworkApi {
             janeBeamSize = beamSize;
             nie.translator.rtranslator.jane.JaNeTranslator.Result r = janeTranslator.translate(text, in.getCode(), out.getCode());
             if (nie.translator.rtranslator.tools.PrivacyLog.isDebuggable()) for (nie.translator.rtranslator.jane.JaNeTranslator.Candidate c : r.candidates) Log.i("jane", c.toString());
-            warmPlamo(pt);
             nie.translator.rtranslator.jane.ReviewMarks.record(r.text, r.needsReview());   //UI shows "要確認" for it
             if (r.needsReview()) Log.i("jane", "needs review: " + r.hardKinds());   //issue kinds only, no text
             if ("ja".equals(in.getCode()) && nie.translator.rtranslator.jane.JaNormalizer.normalize(text).isEmpty()) return "";   //only fillers: nothing to translate
