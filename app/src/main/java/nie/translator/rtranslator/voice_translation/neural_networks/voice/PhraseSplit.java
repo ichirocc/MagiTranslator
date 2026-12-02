@@ -14,13 +14,13 @@ package nie.translator.rtranslator.voice_translation.neural_networks.voice;
  */
 public final class PhraseSplit {
     /** silence after near speech that ends a part */
-    static final int PAUSE_MILLIS = 800;
+    static final int PAUSE_MILLIS = 1000;   // 0.8 s cut inside sentences where a soft syllable was not judged speech
     /** audio a part must hold (pre-roll included) before a pause ends it */
     static final int MIN_PART_MILLIS = 2000;
     /** silence that ends the whole recording (the recorder's MANUAL_SILENCE_END_MILLIS) */
     static final int END_PAUSE_MILLIS = 1500;
     /** silence kept at the start of the next part (lead-in; the pause before it is at least PAUSE_MILLIS) */
-    static final int LEAD_IN_MILLIS = 200;
+    static final int LEAD_IN_MILLIS = 500;   // more of the boundary is heard again: a word cut at it is not lost
 
     /** conversation mode: a recording that has heard no speech for this long ends (the room is not recorded for hours) */
     static final int KEEP_LISTENING_IDLE_MILLIS = 3 * 60 * 1000;
@@ -33,7 +33,9 @@ public final class PhraseSplit {
     /** conversation mode, nobody speaking: silence kept in front of the next speech (the VAD confirms speech a
      *  little late); older silence is dropped instead of being recognised with the next part (device magi.30: a
      *  part of 24.6 s, mostly the silence since the previous one, took the encoder 4.5 s instead of 2) */
-    static final int SILENCE_KEEP_MILLIS = 1000;
+    static final int SILENCE_KEEP_MILLIS = 5000;   // 1 s dropped speech the VAD / noise gate had not judged near
+    // speech yet (device magi.35: the first part was 2.4 s of a 4.2 s start, words lost); the encoder runs over 10 s at
+    // least, so keeping up to 5 s costs nothing for a short part
 
     private PhraseSplit() {}
 

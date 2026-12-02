@@ -740,7 +740,9 @@ public class Recorder {
 
     /** as above, keeping the last {@code keepSamples} (at most what there is) */
     private void executeSkip(long now, int keepSamples) {
-        int keep = Math.min(keepSamples, getMBufferRangeSize(startVoiceIndex, tailIndex));
+        int have = getMBufferRangeSize(startVoiceIndex, tailIndex);
+        int keep = Math.min(keepSamples, have);
+        if (have - keep > sampleRate / 10) Log.d(TAG, "silence dropped: " + ((have - keep) * 1000L / Math.max(1, sampleRate)) + " ms");
         startVoiceIndex = tailIndex - keep >= 0 ? tailIndex - keep : mBuffer.length + (tailIndex - keep);
         mVoiceStartedMillis = now;
     }
