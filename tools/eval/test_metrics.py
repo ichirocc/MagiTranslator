@@ -58,6 +58,9 @@ class NegationTest(unittest.TestCase):
         self.assertFalse(M.ja_has_negation("少ないです"))
         self.assertFalse(M.ja_has_negation("色々やらなくちゃいけないですね。"))
         self.assertFalse(M.ja_has_negation("わからなくはないです。"))
+        self.assertFalse(M.ja_has_negation("運動靴も買わないわけにはいかないですよね。"))
+        self.assertFalse(M.ja_has_negation("上履きも買わないとね。"))
+        self.assertTrue(M.ja_has_negation("買わないと言った。"))
         self.assertTrue(M.ja_has_negation("わからないです。"))
         self.assertFalse(M.ja_has_negation("仕方がない"))
 
