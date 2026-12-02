@@ -541,8 +541,9 @@ public class Recognizer extends NeuralNetworkApi {
                     //the forced prefix (and prompt) in one decoder call: the native engine masks the self-attention and
                     //quantizes each position on its own there, so the logits and the cache are bit-identical to one
                     //token per call (rtranslator-native/examples/whisper_prefix_check.rs, x86 and arm64), 4x faster for
-                    //an 11-token prefix. Not for the Nepali model: its export is not checked
-                    final boolean prefixAtOnce = !useNeModel;
+                    //an 11-token prefix. The fine-tuned Nepali export too (MatMulInteger, its self-attention found by the
+                    //graph): identical on x86 and arm64, 11-token prefix 3.5 -> 1.1 s (qemu)
+                    final boolean prefixAtOnce = true;
                     double noSpeechProb1 = 0;
                     double noSpeechProb2 = 0;
                     int scored1 = 0, scored2 = 0;   //tokens summed into outputProbability1 / 2

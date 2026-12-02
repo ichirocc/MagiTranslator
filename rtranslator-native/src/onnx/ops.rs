@@ -64,6 +64,12 @@ pub fn run_node(node: &Node, ins: &[Option<&Tensor>], scope: &[&HashMap<String, 
             "MatMul" => matmul_viewed(node, ins, false, false, 1.0),
             "If" => if_(node, ins, scope),
             "DynamicQuantizeLinear" => super::quant::dynamic_quantize_linear(node, ins),
+            "MatMulInteger" => {
+                let last = if node.attr_i(super::LOGITS_LAST_ROWS, 0) != 0 {
+                    scope.iter().find_map(|m| m.get(super::LAST_ROWS_INPUT)).and_then(|t| t.to_i64_vec().ok()).and_then(|v| v.first().copied()).unwrap_or(0)
+                } else { 0 };
+                super::quant::matmul_integer(ins, last.max(0) as usize)
+            }
             "DequantizeLinear" => super::quant::dequantize_linear(node.attr_i("axis", 1), ins),
             other => Err(format!("operator {other} is not implemented yet")),
         },

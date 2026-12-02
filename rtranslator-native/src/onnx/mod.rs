@@ -111,14 +111,43 @@ pub(crate) const CAUSAL_ROWS: &str = "rt_causal_rows";
 /// Marks the self-attention Softmax nodes of a cached decoder (see CAUSAL_ROWS).
 pub fn mark_causal_self_attention(g: &mut Graph) {
     if !g.inputs.iter().any(|i| i.starts_with("past_key_values") && i.ends_with("decoder.key")) { return; }
-    for n in g.nodes.iter_mut() {
-        if n.op_type == "Softmax" && n.domain.is_empty() && n.name.contains("/self_attn/") {
+    let producer: HashMap<String, usize> = g.nodes.iter().enumerate().flat_map(|(i, n)| n.outputs.iter().map(move |o| (o.clone(), i))).collect();
+    // whether a value is computed from a past decoder key within a few nodes (self-attention scores; the
+    // cross-attention ones come from the encoder keys). By the graph, not by node names: the fine-tuned Nepali
+    // export names its nodes /Softmax, /MatMul_14, ..
+    let from_decoder_key = |start: &str| -> bool {
+        let mut todo = vec![(start.to_string(), 0usize)];
+        let mut seen = std::collections::HashSet::new();
+        while let Some((v, d)) = todo.pop() {
+            if v.starts_with("past_key_values") && v.ends_with("decoder.key") { return true; }
+            if d >= 8 || !seen.insert(v.clone()) { continue; }
+            if let Some(&p) = producer.get(&v) {
+                if g.nodes[p].op_type == "Softmax" { continue; }
+                for i in &g.nodes[p].inputs { if !i.is_empty() { todo.push((i.clone(), d + 1)); } }
+            }
+        }
+        false
+    };
+    let causal: Vec<bool> = g.nodes.iter().map(|n| n.op_type == "Softmax" && n.domain.is_empty()
+        && (n.name.contains("/self_attn/") || n.inputs.first().is_some_and(|i| from_decoder_key(i)))).collect();
+    // the integer projection that makes `logits` (MatMulInteger -> Cast -> Mul -> logits in the Nepali export)
+    let mut logits_mm = None;
+    if let Some(&p) = producer.get("logits") {
+        let mut todo = vec![(p, 0usize)];
+        while let Some((i, d)) = todo.pop() {
+            if g.nodes[i].op_type == "MatMulInteger" { logits_mm = Some(i); break; }
+            if d >= 3 || !matches!(g.nodes[i].op_type.as_str(), "Mul" | "Cast" | "Add") { continue; }
+            for v in &g.nodes[i].inputs { if let Some(&q) = producer.get(v) { todo.push((q, d + 1)); } }
+        }
+    }
+    for (k, n) in g.nodes.iter_mut().enumerate() {
+        if causal[k] {
             n.attrs.insert(CAUSAL_ROWS.to_string(), model::Attr::Int(1));
         }
         if matches!(n.op_type.as_str(), "DynamicQuantizeLinear" | "DynamicQuantizeMatMul" | "MatMul" | "FusedMatMul") {
             n.attrs.insert(PER_POSITION.to_string(), model::Attr::Int(1));
         }
-        if n.op_type == "DynamicQuantizeMatMul" && n.outputs.iter().any(|o| o == "logits") {
+        if (n.op_type == "DynamicQuantizeMatMul" && n.outputs.iter().any(|o| o == "logits")) || logits_mm == Some(k) {
             n.attrs.insert(LOGITS_LAST_ROWS.to_string(), model::Attr::Int(1));
         }
     }

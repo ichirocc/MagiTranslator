@@ -65,7 +65,9 @@ pub fn dynamic_quantize_linear(node: &super::model::Node, ins: &[Option<&Tensor>
     let x = a.as_f32()?;
     let npos = positions(node, a);
     let (q, scales, zps) = quantize_positions(a, x, npos);
-    let sshape = if npos == 1 { vec![] } else { vec![npos] };
+    // per row: [.., S, 1], so a scale multiplied by the weight's scale broadcasts row by row (the Nepali export
+    // multiplies them with Mul nodes); MatMulIntegerToFloat reads them flat, one per row
+    let sshape = if npos == 1 { vec![] } else { let mut s = a.shape[..a.shape.len() - 1].to_vec(); s.push(1); s };
     Ok(vec![
         Tensor { shape: a.shape.clone(), data: Data::U8(q) },
         Tensor::f32(sshape.clone(), scales),
@@ -294,6 +296,133 @@ pub fn matmul_integer_to_float(ins: &[Option<&Tensor>]) -> R {
     let bz = opt_ints(ins.get(5).copied().flatten())?;
     let bias = ins.get(6).copied().flatten().map(|t| t.as_f32()).transpose()?;
     qgemm(a, &aq, &az, asc, b, &bz, bs, bias)
+}
+
+/// MatMulInteger (ONNX): A (u8/i8) x B (u8/i8) -> int32, sum over k of (a - a_zp) * (b - b_zp); a_zero_point
+/// a scalar (or one per row of A), b_zero_point a scalar or one per column. Exact integers. The fine-tuned Nepali
+/// Whisper (tools/whisper_ne export, DynamicQuantizeLinear + MatMulInteger + Cast + Mul) uses it in every
+/// projection; without it that model failed at its first run on the device. arm64: B packed once per initializer
+/// and the SDOT / SMMLA dots of qgemm.
+pub fn matmul_integer(ins: &[Option<&Tensor>], last_rows: usize) -> R {
+    let a = ins[0].ok_or("missing A")?;
+    let azp_t = ins.get(2).copied().flatten();
+    let per_row_zp = azp_t.is_some_and(|t| t.len() > 1);
+    let r = a.shape.len();
+    if last_rows > 0 && r >= 2 && a.shape[r - 2] > last_rows && (per_row_zp || azp_t.map_or(true, |t| t.len() == 1)) {
+        // only the last rows of each A matrix (a decoder's logits after a prompt read at once, see LOGITS_LAST_ROWS)
+        let (m, k) = (a.shape[r - 2], a.shape[r - 1]);
+        let batch: usize = a.shape[..r - 2].iter().product();
+        let pick = |t: &Tensor, width: usize| -> Tensor {
+            let mut shape = t.shape.clone();
+            let tr = shape.len();
+            shape[tr - 2] = last_rows;
+            let rows: Vec<usize> = (0..batch).flat_map(|b| b * m + m - last_rows..b * m + m).collect();
+            match &t.data {
+                Data::U8(v) => Tensor { shape, data: Data::U8(rows.iter().flat_map(|&i| v[i * width..(i + 1) * width].iter().copied()).collect()) },
+                Data::I8(v) => Tensor { shape, data: Data::I8(rows.iter().flat_map(|&i| v[i * width..(i + 1) * width].iter().copied()).collect()) },
+                _ => t.clone(),
+            }
+        };
+        let a2 = pick(a, k);
+        let z2 = azp_t.map(|z| if per_row_zp { pick(z, 1) } else { z.clone() });
+        let mut ins2: Vec<Option<&Tensor>> = ins.to_vec();
+        ins2[0] = Some(&a2);
+        if let (Some(z), true) = (z2.as_ref(), ins2.len() > 2) { ins2[2] = Some(z); }
+        let part = matmul_integer(&ins2, 0)?.remove(0);
+        let n = *part.shape.last().unwrap();
+        let Data::I32(pv) = &part.data else { return Err("MatMulInteger: int32 expected".into()) };
+        let mut out = vec![0i32; batch * m * n];
+        for b in 0..batch { out[(b * m + m - last_rows) * n..(b * m + m) * n].copy_from_slice(&pv[b * last_rows * n..(b + 1) * last_rows * n]); }
+        let mut oshape = part.shape.clone();
+        let orank = oshape.len();
+        oshape[orank - 2] = m;
+        return Ok(vec![Tensor { shape: oshape, data: Data::I32(out) }]);
+    }
+    let b = ins[1].ok_or("missing B")?;
+    let aq = ints(a)?;
+    let azp = opt_ints(ins.get(2).copied().flatten())?;
+    let bz_in = opt_ints(ins.get(3).copied().flatten())?;
+    if !matches!(b.data, Data::U8(_) | Data::I8(_)) { return Err(format!("expected 8-bit tensor, got {}", b.type_name())); }
+    let (ar, br) = (a.shape.len(), b.shape.len());
+    if ar < 2 || br < 2 { return Err("MatMulInteger with rank < 2 not supported".into()); }
+    let (m, k) = (a.shape[ar - 2], a.shape[ar - 1]);
+    let (k2, n) = (b.shape[br - 2], b.shape[br - 1]);
+    if k != k2 { return Err(format!("inner dims {k} != {k2}")); }
+    let a_rows = a.shape[..ar - 2].iter().product::<usize>() * m;
+    if azp.len() != 1 && azp.len() != a_rows { return Err(format!("a_zero_point: {} values for {a_rows} rows", azp.len())); }
+    let batch = broadcast_shape(&a.shape[..ar - 2], &b.shape[..br - 2])?;
+    let ia = broadcast_index(&a.shape[..ar - 2], &batch);
+    let ib = broadcast_index(&b.shape[..br - 2], &batch);
+    let bz: Vec<i32> = (0..n).map(|j| bz_in[if bz_in.len() == 1 { 0 } else { j }]).collect();
+    // a_zero_point of row i of A matrix pa (one for all, or one per row of A)
+    let za = |pa: usize, i: usize| azp[if azp.len() == 1 { 0 } else { pa * m + i }];
+    let mut out = vec![0i32; ia.len() * m * n];
+    #[cfg(target_arch = "aarch64")]
+    if super::qgemm_neon::available() && aq.iter().all(|&v| (0..=255).contains(&v)) {
+        use super::qgemm_neon as q;
+        let b_u8 = matches!(b.data, Data::U8(_));
+        let shift = if b_u8 { 128 } else { 0 };
+        let bz8: Vec<i32> = bz.iter().map(|&z| z - shift).collect();
+        let addr = match &b.data { Data::U8(v) => v.as_ptr() as usize, Data::I8(v) => v.as_ptr() as usize, _ => 0 };
+        let cacheable = addr != 0 && ib.len() == 1;
+        for (bi, (&pa, &pb)) in ia.iter().zip(&ib).enumerate() {
+            let p = q::packed(addr + pb, || match &b.data {
+                Data::U8(v) => v[pb * k * n..(pb + 1) * k * n].iter().map(|&x| (x as i32 - shift) as i8).collect(),
+                Data::I8(v) => v[pb * k * n..(pb + 1) * k * n].to_vec(),
+                _ => unreachable!(),
+            }, k, n, cacheable);
+            let kp = p.kp;
+            let mut a8 = vec![0i8; m * kp];
+            let mut rowsum = vec![0i32; m];
+            for i in 0..m {
+                for t in 0..k {
+                    let v = (aq[pa * m * k + i * k + t] - 128) as i8;
+                    a8[i * kp + t] = v;
+                    rowsum[i] += v as i32;
+                }
+            }
+            let o = &mut out[bi * m * n..(bi + 1) * m * n];
+            let (a8, rowsum, p, bz8) = (&a8, &rowsum, &p, &bz8);
+            super::par::for_column_chunks_k(o, m, n, k, |j0, j1, o| {
+                let w = j1 - j0;
+                let mut d = vec![0i32; m * w];
+                unsafe { q::dots(a8, m, p, j0, j1, &mut d) };
+                for i in 0..m {
+                    let za8 = za(pa, i) - 128;
+                    for jj in 0..w {
+                        let j = j0 + jj;
+                        // the same integer as sum((a - azp) * (b - bzp))
+                        o[i * w + jj] = d[i * w + jj] - bz8[j] * rowsum[i] - za8 * p.colsum[j] + (k as i32) * za8 * bz8[j];
+                    }
+                }
+            });
+        }
+        let mut shape = batch;
+        shape.push(m);
+        shape.push(n);
+        return Ok(vec![Tensor { shape, data: Data::I32(out) }]);
+    }
+    let bq = ints(b)?;
+    for (bi, (&pa, &pb)) in ia.iter().zip(&ib).enumerate() {
+        let o = &mut out[bi * m * n..(bi + 1) * m * n];
+        let (aq, bq, bz) = (&aq, &bq, &bz);
+        super::par::for_column_chunks_k(o, m, n, k, |j0, j1, o| {
+            let w = j1 - j0;
+            for i in 0..m {
+                let zi = za(pa, i);
+                for jj in 0..w {
+                    let j = j0 + jj;
+                    let mut s = 0i32;
+                    for t in 0..k { s += (aq[pa * m * k + i * k + t] - zi) * (bq[pb * k * n + t * n + j] - bz[j]); }
+                    o[i * w + jj] = s;
+                }
+            }
+        });
+    }
+    let mut shape = batch;
+    shape.push(m);
+    shape.push(n);
+    Ok(vec![Tensor { shape, data: Data::I32(out) }])
 }
 
 /// ConvInteger (N, C, spatial...) with explicit pads/strides/dilations, group 1.
@@ -612,4 +741,42 @@ pub fn matmul_nbits(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
     let mut shape = a.shape.clone();
     *shape.last_mut().unwrap() = n;
     Ok(vec![Tensor::f32(shape, out)])
+}
+
+#[cfg(test)]
+mod matmul_integer_tests {
+    use super::super::tensor::{Data, Tensor};
+
+    /// MatMulInteger equals the definition sum((a - a_zp) * (b - b_zp)), u8 / i8 weights, scalar and per-row /
+    /// per-column zero points, batches, and the last-rows variant on the rows it computes
+    #[test]
+    fn matches_the_definition() {
+        let mut seed = 0x5eed_1234u64;
+        let mut rnd = move || { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; seed };
+        for &(bt, m, k, n, b_signed, per_row) in &[(1, 1, 768, 37, false, false), (1, 5, 33, 9, true, false), (2, 3, 64, 20, false, true), (1, 11, 96, 51, true, true)] {
+            let a: Vec<u8> = (0..bt * m * k).map(|_| rnd() as u8).collect();
+            let bv: Vec<u8> = (0..k * n).map(|_| rnd() as u8).collect();
+            let azp: Vec<u8> = (0..if per_row { bt * m } else { 1 }).map(|_| rnd() as u8).collect();
+            let bzp: Vec<u8> = (0..n).map(|_| rnd() as u8).collect();
+            let at = Tensor { shape: vec![bt, m, k], data: Data::U8(a.clone()) };
+            let bt_ = if b_signed { Tensor { shape: vec![k, n], data: Data::I8(bv.iter().map(|&x| x as i8).collect()) } } else { Tensor { shape: vec![k, n], data: Data::U8(bv.clone()) } };
+            let azt = Tensor { shape: if per_row { vec![bt, m, 1] } else { vec![] }, data: Data::U8(azp.clone()) };
+            let bzt = if b_signed { Tensor { shape: vec![n], data: Data::I8(bzp.iter().map(|&x| x as i8).collect()) } } else { Tensor { shape: vec![n], data: Data::U8(bzp.clone()) } };
+            let bval = |t: usize, j: usize| if b_signed { bv[t * n + j] as i8 as i32 } else { bv[t * n + j] as i32 };
+            let bz = |j: usize| if b_signed { bzp[j] as i8 as i32 } else { bzp[j] as i32 };
+            for last in [0usize, 2] {
+                let out = super::matmul_integer(&[Some(&at), Some(&bt_), Some(&azt), Some(&bzt)], last).unwrap().remove(0);
+                assert_eq!(out.shape, vec![bt, m, n]);
+                let Data::I32(o) = &out.data else { panic!("int32") };
+                for b in 0..bt { for i in 0..m {
+                    if last > 0 && m > last && i < m - last { continue; }
+                    let z = azp[if per_row { b * m + i } else { 0 }] as i32;
+                    for j in 0..n {
+                        let want: i32 = (0..k).map(|t| (a[(b * m + i) * k + t] as i32 - z) * (bval(t, j) - bz(j))).sum();
+                        assert_eq!(o[(b * m + i) * n + j], want, "bt {bt} m {m} k {k} n {n} b {b} i {i} j {j} last {last}");
+                    }
+                } }
+            }
+        }
+    }
 }

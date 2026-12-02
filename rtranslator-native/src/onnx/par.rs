@@ -50,19 +50,19 @@ pub fn for_column_chunks(out: &mut [f32], m: usize, n: usize, f: impl Fn(usize, 
 
 /// for_column_chunks with the inner dimension k: threads by work (m * n * k), so a one-row GEMM (decoder
 /// step, m = 1) with a large k x n weight is split too. The resident pool makes a split cheap.
-pub fn for_column_chunks_k(out: &mut [f32], m: usize, n: usize, k: usize, f: impl Fn(usize, usize, &mut [f32]) + Sync) {
+pub fn for_column_chunks_k<T: Copy + Default + Send + Sync>(out: &mut [T], m: usize, n: usize, k: usize, f: impl Fn(usize, usize, &mut [T]) + Sync) {
     static OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     let by_work = if *OFF.get_or_init(|| std::env::var_os("RTRANSLATOR_NO_WORK_SPLIT").is_some()) { 0 } else { m * n * k / (1 << 17) };
     let t = threads().min((m * n / 4096).max(by_work).max(1)).min(n.max(1));
     let chunk = ((n + t - 1) / t + 15) / 16 * 16;
     let ranges: Vec<(usize, usize)> = (0..n).step_by(chunk.max(1)).map(|j0| (j0, (j0 + chunk).min(n))).collect();
-    let mut bufs: Vec<Vec<f32>> = ranges.iter().map(|&(a, b)| vec![0.0; m * (b - a)]).collect();
+    let mut bufs: Vec<Vec<T>> = ranges.iter().map(|&(a, b)| vec![T::default(); m * (b - a)]).collect();
     if ranges.len() <= 1 {
         if let Some(&(a, b)) = ranges.first() {
             f(a, b, &mut bufs[0]);
         }
     } else {
-        let ptrs: Vec<SendPtr<f32>> = bufs.iter_mut().map(|b| SendPtr(b.as_mut_ptr())).collect();
+        let ptrs: Vec<SendPtr<T>> = bufs.iter_mut().map(|b| SendPtr(b.as_mut_ptr())).collect();
         let lens: Vec<usize> = bufs.iter().map(|b| b.len()).collect();
         super::pool::run(ranges.len(), threads(), &|i| {
             let (a, b) = ranges[i];
