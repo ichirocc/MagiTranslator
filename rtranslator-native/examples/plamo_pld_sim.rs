@@ -4,7 +4,7 @@
 //! replays PLD over the generated tokens: a draft is the continuation of the latest earlier occurrence of the
 //! last n generated tokens (n = max..min) in prompt + output, and the greedy output decides how much of it
 //! would be accepted. Also times forward passes of w rows after a ~300 token context.
-//! Usage: plamo_pld_sim model.gguf testset.tsv terms.tsv [threads] [limit]
+//! Usage: plamo_pld_sim model.gguf testset.tsv terms.tsv [threads] [sentences per direction]
 use rtranslator_native::plamo::model::{argmax, KvCache, Model, Tok};
 use rtranslator_native::plamo::tokenizer::Tokenizer;
 use std::time::Instant;
@@ -77,14 +77,14 @@ fn main() {
         let c: Vec<&str> = l.split('\t').collect();
         if c.len() < 4 || c[0] == "id" || l.starts_with('#') { continue; }
         let (src, tgt) = match c[1] { "ja-ne" => ("ja", "ne"), "ne-ja" => ("ne", "ja"), _ => continue };
-        rows.push((src, tgt, c[3].to_string()));
+        if rows.iter().filter(|r: &&(&str, &str, String)| r.0 == src).count() < limit { rows.push((src, tgt, c[3].to_string())); }
     }
     let mut hist: std::collections::HashMap<&str, Vec<(String, String)>> = Default::default();
     let configs = [(3usize, 1usize, 4usize), (3, 1, 8), (3, 2, 4), (3, 2, 8), (4, 2, 10)];
     let mut tot = vec![(0usize, 0usize, 0usize); configs.len()];
     let (mut ngen, mut nsent) = (0usize, 0usize);
     let mut by_dir: std::collections::HashMap<&str, (usize, usize)> = Default::default();
-    for (src, tgt, text) in rows.iter().take(limit) {
+    for (src, tgt, text) in rows.iter() {
         let h = hist.entry(src).or_default();
         let mut p = format!("{TAG}dataset{MSG}translation");
         for (s, t) in h.iter() { input(&mut p, src, s); output(&mut p, tgt); p.push_str(t); }
