@@ -66,6 +66,7 @@ class NegationTest(unittest.TestCase):
         self.assertEqual(M.hard_count(M.validate("धेरै समय भयो भेट नभएको।", "お久しぶりです", "ne-ja")), 0)
         self.assertEqual(M.hard_count(M.validate("色々やらなくちゃいけないですね。", "के के गर्नु पर्दो रहेछ है।", "ja-ne")), 0)
         self.assertEqual(M.hard_count(M.validate("行かなきゃだめですかね。", "नगइ हुँदैन कि?", "ja-ne")), 0)
+        self.assertEqual(M.hard_count(M.validate("はい、通訳の方、お願いできますよ。", "हजुर, दोभासे बोलाउन सकिन्छ।", "ja-ne")), 0)
         self.assertEqual(M.hard_count(M.validate("तानाका जीले नुहाउन मान्नुभएको छैन।", "田中さんが入浴を拒否されています。", "ne-ja")), 0)
         self.assertFalse(M.ne_has_negation("संकोच नमानी सल्लाह गर्नुहोस् है।"))
         self.assertTrue(M.ne_has_negation("बुझ्नुभएन भने नहिचकिचाई सोध्नुहोस्।"))
