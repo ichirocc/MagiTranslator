@@ -107,15 +107,16 @@ unsafe fn dot16(w: std::arch::aarch64::int8x16_t, x: *const i8) -> i32 {
 /// follow the kernel (GEMM: bias then one isum fma; GEMV: two fmas per 64 values, then the bias).
 fn q4k_acc(blk: &[u8], a: &Q8K, gemm: bool, acc: f32) -> f32 {
     let (d, dmin) = (f16_to_f32(le16(blk, 0)), f16_to_f32(le16(blk, 2)));
-    let (scales, qs) = (&blk[4..16], &blk[16..144]);
-    let mut dots = [0i32; 8];
-    let mut bias = 0i32;
-    for j in 0..8 {
-        let (sc, m) = scale_min_k4(j, scales);
-        dots[j] = dot_nib(&qs[32 * (j / 2)..32 * (j / 2) + 32], &a.qs[32 * j..32 * j + 32], j % 2 == 1) * sc as i32;
-        bias += a.bs32[j] * m as i32;
-    }
-    let (dmins, scale) = (dmin * a.d, d * a.d);
+    let (sc, m) = scales_mins_k4(&blk[4..16]);
+    let (dots, bias) = q4k_dots(&blk[16..144], a, &sc, &m);
+    q4k_finish(dots, bias, d, dmin, a.d, gemm, acc)
+}
+
+/// The float steps of a Q4_K block (unchanged order: GEMM bias then one isum fma; GEMV two fmas per 64 values
+/// then the bias).
+#[inline(always)]
+fn q4k_finish(dots: [i32; 8], bias: i32, d: f32, dmin: f32, ad: f32, gemm: bool, acc: f32) -> f32 {
+    let (dmins, scale) = (dmin * ad, d * ad);
     let mut acc = acc;
     if gemm {
         acc = (-(bias as f32)).mul_add(dmins, acc);
@@ -130,6 +131,48 @@ fn q4k_acc(blk: &[u8], a: &Q8K, gemm: bool, acc: f32) -> f32 {
     acc
 }
 
+/// Per 32 values the nibble dot times its scale, and the min term sum(bs32[j] * m[j]); exact integers.
+/// SDOT: the 8 dots stay in vector lanes (pairwise adds instead of a horizontal add per 32 values), the scales and
+/// the min term are vector multiplies.
+#[inline(always)]
+fn q4k_dots(qs: &[u8], a: &Q8K, sc: &[u8; 8], m: &[u8; 8]) -> ([i32; 8], i32) {
+    #[cfg(target_arch = "aarch64")]
+    if use_sdot() {
+        use std::arch::aarch64::*;
+        unsafe {
+            let mask = vdupq_n_u8(0xF);
+            let z = vdupq_n_s32(0);
+            let mut acc = [z; 8];
+            for g in 0..4 {
+                let (q0, q1) = (vld1q_u8(qs.as_ptr().add(32 * g)), vld1q_u8(qs.as_ptr().add(32 * g + 16)));
+                let x = a.qs.as_ptr().add(64 * g);
+                let lo = sdot(z, vreinterpretq_s8_u8(vandq_u8(q0, mask)), vld1q_s8(x));
+                acc[2 * g] = sdot(lo, vreinterpretq_s8_u8(vandq_u8(q1, mask)), vld1q_s8(x.add(16)));
+                let hi = sdot(z, vreinterpretq_s8_u8(vshrq_n_u8::<4>(q0)), vld1q_s8(x.add(32)));
+                acc[2 * g + 1] = sdot(hi, vreinterpretq_s8_u8(vshrq_n_u8::<4>(q1)), vld1q_s8(x.add(48)));
+            }
+            let s0 = vpaddq_s32(vpaddq_s32(acc[0], acc[1]), vpaddq_s32(acc[2], acc[3]));
+            let s1 = vpaddq_s32(vpaddq_s32(acc[4], acc[5]), vpaddq_s32(acc[6], acc[7]));
+            let scv = vmovl_u16(vget_low_u16(vmovl_u8(vld1_u8(sc.as_ptr()))));
+            let scv1 = vmovl_u16(vget_high_u16(vmovl_u8(vld1_u8(sc.as_ptr()))));
+            let mut dots = [0i32; 8];
+            vst1q_s32(dots.as_mut_ptr(), vmulq_s32(s0, vreinterpretq_s32_u32(scv)));
+            vst1q_s32(dots.as_mut_ptr().add(4), vmulq_s32(s1, vreinterpretq_s32_u32(scv1)));
+            let m16 = vmovl_u8(vld1_u8(m.as_ptr()));
+            let (m0, m1) = (vreinterpretq_s32_u32(vmovl_u16(vget_low_u16(m16))), vreinterpretq_s32_u32(vmovl_u16(vget_high_u16(m16))));
+            let bias = vaddvq_s32(vmlaq_s32(vmulq_s32(m0, vld1q_s32(a.bs32.as_ptr())), m1, vld1q_s32(a.bs32.as_ptr().add(4))));
+            return (dots, bias);
+        }
+    }
+    let mut dots = [0i32; 8];
+    let mut bias = 0i32;
+    for j in 0..8 {
+        dots[j] = dot_nib(&qs[32 * (j / 2)..32 * (j / 2) + 32], &a.qs[32 * j..32 * j + 32], j % 2 == 1) * sc[j] as i32;
+        bias += a.bs32[j] * m[j] as i32;
+    }
+    (dots, bias)
+}
+
 /// Q6_K block (210 bytes) against one Q8_K block: per 16 values sc * sum((q - 32) * x), exact in integers.
 fn q6k_acc(blk: &[u8], a: &Q8K, gemm: bool, acc: f32) -> f32 {
     let d = f16_to_f32(le16(blk, 208));
@@ -138,6 +181,7 @@ fn q6k_acc(blk: &[u8], a: &Q8K, gemm: bool, acc: f32) -> f32 {
     unsafe {
         use std::arch::aarch64::*;
         let (m4, m3, c32) = (vdupq_n_u8(0xF), vdupq_n_u8(3), vdupq_n_s8(32));
+        let mut lanes = vdupq_n_s32(0);
         for n in 0..2 {
             let (ql, qh, sc) = (blk.as_ptr().add(n * 64), blk.as_ptr().add(128 + n * 32), &blk[192 + n * 8..192 + n * 8 + 8]);
             let x = a.qs.as_ptr().add(n * 128);
@@ -150,12 +194,27 @@ fn q6k_acc(blk: &[u8], a: &Q8K, gemm: bool, acc: f32) -> f32 {
                     vorrq_u8(vshrq_n_u8::<4>(l0), vshlq_n_u8::<4>(vandq_u8(vshrq_n_u8::<4>(h), m3))),
                     vorrq_u8(vshrq_n_u8::<4>(l1), vshlq_n_u8::<4>(vshrq_n_u8::<6>(h))),
                 ];
-                for k in 0..4 {
-                    let wk = vsubq_s8(vreinterpretq_s8_u8(w[k]), c32);
-                    isum += dot16(wk, x.add(o + 32 * k)) * sc[half + 2 * k] as i8 as i32;
+                if use_sdot() {
+                    // the 4 dots pairwise-added into one vector, times the scales sc[half], sc[half + 2], .. (the even
+                    // or odd i16 lanes of the 8 scales); one horizontal add per block below (the same integer sum)
+                    let z = vdupq_n_s32(0);
+                    let mut dk = [z; 4];
+                    for (k, d) in dk.iter_mut().enumerate() {
+                        *d = sdot(z, vsubq_s8(vreinterpretq_s8_u8(w[k]), c32), vld1q_s8(x.add(o + 32 * k)));
+                    }
+                    let dots = vpaddq_s32(vpaddq_s32(dk[0], dk[1]), vpaddq_s32(dk[2], dk[3]));
+                    let s16 = vmovl_s8(vld1_s8(sc.as_ptr() as *const i8));
+                    let pick = if half == 0 { vuzp1q_s16(s16, s16) } else { vuzp2q_s16(s16, s16) };
+                    lanes = vmlaq_s32(lanes, dots, vmovl_s16(vget_low_s16(pick)));
+                } else {
+                    for k in 0..4 {
+                        let wk = vsubq_s8(vreinterpretq_s8_u8(w[k]), c32);
+                        isum += dot16(wk, x.add(o + 32 * k)) * sc[half + 2 * k] as i8 as i32;
+                    }
                 }
             }
         }
+        isum += vaddvq_s32(lanes);
     }
     #[cfg(not(target_arch = "aarch64"))]
     for n in 0..2 {
@@ -189,13 +248,14 @@ impl Unpacked {
     fn q4k(&mut self, blk: &[u8]) {
         self.d = f16_to_f32(le16(blk, 0));
         self.dmin = f16_to_f32(le16(blk, 2));
-        let (scales, qs) = (&blk[4..16], &blk[16..144]);
-        for j in 0..8 {
-            let (sc, m) = scale_min_k4(j, scales);
-            self.sc[j] = sc as i32;
-            self.m[j] = m as i32;
-            let q = &qs[32 * (j / 2)..32 * (j / 2) + 32];
-            for l in 0..32 { self.w[32 * j + l] = (if j % 2 == 1 { q[l] >> 4 } else { q[l] & 0xF }) as i8; }
+        let (sc, m) = scales_mins_k4(&blk[4..16]);
+        for j in 0..8 { self.sc[j] = sc[j] as i32; self.m[j] = m[j] as i32; }
+        let qs = &blk[16..144];
+        // 32 bytes give the low nibbles of sub-block 2g and the high nibbles of 2g + 1
+        for g in 0..4 {
+            let q = &qs[32 * g..32 * g + 32];
+            let (lo, hi) = self.w[64 * g..64 * g + 64].split_at_mut(32);
+            for l in 0..32 { lo[l] = (q[l] & 0xF) as i8; hi[l] = (q[l] >> 4) as i8; }
         }
     }
 
@@ -242,24 +302,35 @@ fn dot32i(w: &[i8], x: &[i8]) -> i32 {
 fn q4k_acc_u(u: &Unpacked, a: &Q8K, gemm: bool, acc: f32) -> f32 {
     let mut dots = [0i32; 8];
     let mut bias = 0i32;
-    for j in 0..8 {
-        let o = 32 * j;
-        dots[j] = dot32i(&u.w[o..o + 32], &a.qs[o..o + 32]) * u.sc[j];
-        bias += a.bs32[j] * u.m[j];
-    }
-    let (dmins, scale) = (u.dmin * a.d, u.d * a.d);
-    let mut acc = acc;
-    if gemm {
-        acc = (-(bias as f32)).mul_add(dmins, acc);
-        acc = (dots.iter().sum::<i32>() as f32).mul_add(scale, acc);
-    } else {
-        for g in 0..4 {
-            acc = scale.mul_add(dots[2 * g] as f32, acc);
-            acc = scale.mul_add(dots[2 * g + 1] as f32, acc);
+    #[cfg(target_arch = "aarch64")]
+    let done = if use_sdot() {
+        // 8 dots of 32 values in vector lanes, pairwise-added (no horizontal add per sub-block); exact integers
+        use std::arch::aarch64::*;
+        unsafe {
+            let z = vdupq_n_s32(0);
+            let mut v = [z; 8];
+            for (j, vj) in v.iter_mut().enumerate() {
+                let (w, x) = (u.w.as_ptr().add(32 * j), a.qs.as_ptr().add(32 * j));
+                *vj = sdot(sdot(z, vld1q_s8(w), vld1q_s8(x)), vld1q_s8(w.add(16)), vld1q_s8(x.add(16)));
+            }
+            let s0 = vpaddq_s32(vpaddq_s32(v[0], v[1]), vpaddq_s32(v[2], v[3]));
+            let s1 = vpaddq_s32(vpaddq_s32(v[4], v[5]), vpaddq_s32(v[6], v[7]));
+            vst1q_s32(dots.as_mut_ptr(), vmulq_s32(s0, vld1q_s32(u.sc.as_ptr())));
+            vst1q_s32(dots.as_mut_ptr().add(4), vmulq_s32(s1, vld1q_s32(u.sc.as_ptr().add(4))));
+            bias = vaddvq_s32(vmlaq_s32(vmulq_s32(vld1q_s32(u.m.as_ptr()), vld1q_s32(a.bs32.as_ptr())), vld1q_s32(u.m.as_ptr().add(4)), vld1q_s32(a.bs32.as_ptr().add(4))));
         }
-        acc = (-(bias as f32)).mul_add(dmins, acc);
+        true
+    } else { false };
+    #[cfg(not(target_arch = "aarch64"))]
+    let done = false;
+    if !done {
+        for j in 0..8 {
+            let o = 32 * j;
+            dots[j] = dot32i(&u.w[o..o + 32], &a.qs[o..o + 32]) * u.sc[j];
+            bias += a.bs32[j] * u.m[j];
+        }
     }
-    acc
+    q4k_finish(dots, bias, u.d, u.dmin, a.d, gemm, acc)
 }
 
 fn q6k_acc_u(u: &Unpacked, a: &Q8K, gemm: bool, acc: f32) -> f32 {
@@ -349,6 +420,77 @@ mod unpacked_tests {
     }
 
     /// the unpacked path gives bit-identical sums to q4k_acc / q6k_acc, GEMM and GEMV, on random blocks and rows
+    fn reference_q4k(blk: &[u8], a: &Q8K, gemm: bool, acc: f32) -> f32 {
+        // the kernel as it was: scale_min_k4 per sub-block, scalar nibble dots
+        let (d, dmin) = (f16_to_f32(le16(blk, 0)), f16_to_f32(le16(blk, 2)));
+        let (scales, qs) = (&blk[4..16], &blk[16..144]);
+        let mut dots = [0i32; 8];
+        let mut bias = 0i32;
+        for j in 0..8 {
+            let (sc, m) = scale_min_k4(j, scales);
+            let q = &qs[32 * (j / 2)..32 * (j / 2) + 32];
+            let dot: i32 = (0..32).map(|l| (if j % 2 == 1 { q[l] >> 4 } else { q[l] & 0xF }) as i32 * a.qs[32 * j + l] as i32).sum();
+            dots[j] = dot * sc as i32;
+            bias += a.bs32[j] * m as i32;
+        }
+        q4k_finish(dots, bias, d, dmin, a.d, gemm, acc)
+    }
+
+    fn reference_q6k(blk: &[u8], a: &Q8K, gemm: bool, acc: f32) -> f32 {
+        let d = f16_to_f32(le16(blk, 208));
+        let mut isum = 0i32;
+        for n in 0..2 {
+            let (ql, qh, sc) = (&blk[n * 64..n * 64 + 64], &blk[128 + n * 32..128 + n * 32 + 32], &blk[192 + n * 8..192 + n * 8 + 8]);
+            let x = &a.qs[n * 128..n * 128 + 128];
+            for half in 0..2 {
+                let mut p = [0i32; 4];
+                for l in 16 * half..16 * half + 16 {
+                    let h = qh[l];
+                    p[0] += (((ql[l] & 0xF) | ((h & 3) << 4)) as i32 - 32) * x[l] as i32;
+                    p[1] += (((ql[l + 32] & 0xF) | (((h >> 2) & 3) << 4)) as i32 - 32) * x[l + 32] as i32;
+                    p[2] += (((ql[l] >> 4) | (((h >> 4) & 3) << 4)) as i32 - 32) * x[l + 64] as i32;
+                    p[3] += (((ql[l + 32] >> 4) | (((h >> 6) & 3) << 4)) as i32 - 32) * x[l + 96] as i32;
+                }
+                for k in 0..4 { isum += p[k] * sc[half + 2 * k] as i8 as i32; }
+            }
+        }
+        let s = d * a.d;
+        if gemm { (isum as f32).mul_add(s, acc) } else { acc + isum as f32 * s }
+    }
+
+    /// the bit-mask scale decode, the vector reductions and the unpacking give the old kernels' values bit for bit
+    #[test]
+    fn kernels_match_the_scalar_reference() {
+        let mut seed = 0x1234_5678_9abc_def1u64;
+        for _ in 0..2000 {
+            let q: Vec<u8> = (0..12).map(|_| rnd(&mut seed) as u8).collect();
+            let (sc, m) = scales_mins_k4(&q);
+            for j in 0..8 { assert_eq!((sc[j], m[j]), scale_min_k4(j, &q), "scales/mins {j} of {q:?}"); }
+        }
+        let mut u = Unpacked::new();
+        for trial in 0..500 {
+            // extreme activations too (all +-127), and bytes over the whole range
+            let x: Vec<f32> = (0..QK_K).map(|i| if trial % 5 == 0 { if (i + trial) % 3 == 0 { -1.0 } else { 1.0 } } else { (rnd(&mut seed) % 2001) as f32 / 1000.0 - 1.0 }).collect();
+            let a = &quantize_q8_k(&x)[0];
+            let mut b4: Vec<u8> = (0..Q4_K_BYTES).map(|_| rnd(&mut seed) as u8).collect();
+            b4[0..2].copy_from_slice(&f16_bits(rnd(&mut seed) as f32));
+            b4[2..4].copy_from_slice(&f16_bits(rnd(&mut seed) as f32));
+            let mut b6: Vec<u8> = (0..Q6_K_BYTES).map(|_| rnd(&mut seed) as u8).collect();
+            b6[208..210].copy_from_slice(&f16_bits(rnd(&mut seed) as f32));
+            let acc0 = (trial as f32 - 250.0) / 7.0;
+            for gemm in [true, false] {
+                let r4 = reference_q4k(&b4, a, gemm, acc0).to_bits();
+                assert_eq!(q4k_acc(&b4, a, gemm, acc0).to_bits(), r4, "q4k trial {trial} gemm {gemm}");
+                u.q4k(&b4);
+                assert_eq!(q4k_acc_u(&u, a, gemm, acc0).to_bits(), r4, "q4k unpacked trial {trial} gemm {gemm}");
+                let r6 = reference_q6k(&b6, a, gemm, acc0).to_bits();
+                assert_eq!(q6k_acc(&b6, a, gemm, acc0).to_bits(), r6, "q6k trial {trial} gemm {gemm}");
+                u.q6k(&b6);
+                assert_eq!(q6k_acc_u(&u, a, gemm, acc0).to_bits(), r6, "q6k unpacked trial {trial} gemm {gemm}");
+            }
+        }
+    }
+
     #[test]
     fn unpacked_blocks_match_the_per_row_kernels() {
         let mut seed = 0x9e3779b97f4a7c15u64;

@@ -73,6 +73,22 @@ pub(crate) fn le16(b: &[u8], o: usize) -> u16 {
     u16::from_le_bytes([b[o], b[o + 1]])
 }
 
+/// The 8 sub-block scales and 8 mins of a Q4_K block from its 12 scale bytes at once, with three 32-bit masks
+/// (llama.cpp's kmask1..3): the same values as scale_min_k4(0..8), without a branch per sub-block.
+#[inline(always)]
+pub fn scales_mins_k4(q: &[u8]) -> ([u8; 8], [u8; 8]) {
+    const KMASK1: u32 = 0x3f3f_3f3f;
+    const KMASK2: u32 = 0x0f0f_0f0f;
+    const KMASK3: u32 = 0x0303_0303;
+    let u0 = u32::from_le_bytes([q[0], q[1], q[2], q[3]]);
+    let u1 = u32::from_le_bytes([q[4], q[5], q[6], q[7]]);
+    let u2 = u32::from_le_bytes([q[8], q[9], q[10], q[11]]);
+    let sc_hi = (u2 & KMASK2) | (((u0 >> 6) & KMASK3) << 4);
+    let m_hi = ((u2 >> 4) & KMASK2) | (((u1 >> 6) & KMASK3) << 4);
+    let (a, b, c, d) = ((u0 & KMASK1).to_le_bytes(), sc_hi.to_le_bytes(), (u1 & KMASK1).to_le_bytes(), m_hi.to_le_bytes());
+    ([a[0], a[1], a[2], a[3], b[0], b[1], b[2], b[3]], [c[0], c[1], c[2], c[3], d[0], d[1], d[2], d[3]])
+}
+
 pub fn scale_min_k4(j: usize, q: &[u8]) -> (u8, u8) {
     if j < 4 {
         (q[j] & 63, q[j + 4] & 63)
