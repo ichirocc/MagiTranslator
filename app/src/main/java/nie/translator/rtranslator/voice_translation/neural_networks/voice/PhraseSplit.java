@@ -101,4 +101,32 @@ public final class PhraseSplit {
     public static int leadInSamples(int partSamples, int sampleRate) {
         return (int) Math.max(0, Math.min(partSamples, (long) LEAD_IN_MILLIS * sampleRate / 1000));
     }
+
+    /** a part cut at the length cap is cut at the quietest point of its last this many milliseconds */
+    static final int CAP_SEARCH_MILLIS = 3000;
+    /** the loudness of a point: RMS over a window this long, tried every CAP_STEP_MILLIS */
+    static final int CAP_WINDOW_MILLIS = 100;
+    static final int CAP_STEP_MILLIS = 20;
+
+    /**
+     * Where to cut a part that reached the length cap while the speaker goes on: the middle of the quietest 100 ms
+     * window in its last 3 s (a breath or a gap between words), not at the cap's own instant, which can fall inside a
+     * word and leave half of it to each part (WhisperX cuts long speech at its least active point the same way).
+     * The audio after the cut goes to the next part. Returns the length to hand on (the whole part when it is too
+     * short to search).
+     */
+    public static int quietestCut(float[] part, int sampleRate) {
+        int win = CAP_WINDOW_MILLIS * sampleRate / 1000, step = Math.max(1, CAP_STEP_MILLIS * sampleRate / 1000);
+        int from = Math.max(0, part.length - CAP_SEARCH_MILLIS * sampleRate / 1000);
+        from = Math.max(from, MIN_PART_MILLIS * sampleRate / 1000);   //the part handed on keeps its minimum length
+        if (win <= 0 || part.length - from < win) return part.length;
+        int best = -1;
+        double bestEnergy = Double.MAX_VALUE;
+        for (int s = from; s + win <= part.length; s += step) {
+            double e = 0;
+            for (int k = s; k < s + win; k++) e += (double) part[k] * part[k];
+            if (e < bestEnergy) { bestEnergy = e; best = s; }   //the earliest of equal windows
+        }
+        return best < 0 ? part.length : best + win / 2;
+    }
 }

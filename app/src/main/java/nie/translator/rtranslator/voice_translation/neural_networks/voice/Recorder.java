@@ -605,7 +605,7 @@ public class Recorder {
                                     || (long) getMBufferRangeSize(startVoiceIndex, tailIndex) * 1000 > (long) MAX_SPEECH_LENGTH_MILLIS * sampleRate) {
                                 if (isManualMode && phraseSplitting && manualLastSpeechMillis != 0
                                         && PhraseSplit.saidSinceCut(manualLastSpeechMillis, phraseCutMillis)) {
-                                    executePhrase(now);   // a long talk goes on in parts instead of ending at the cap
+                                    executePhrase(now, true);   // a long talk goes on in parts instead of ending at the cap
                                     // (only while speech goes on: the room's sound alone still ends the recording)
                                 } else if (isManualMode && phraseSplitting && keepListening
                                         && !PhraseSplit.idleTooLong(now, manualLastSpeechMillis, manualSessionStartMillis)) {
@@ -756,11 +756,26 @@ public class Recorder {
      * starts with a short lead-in of the pause. Audio thread only.
      */
     private void executePhrase(long now) {
+        executePhrase(now, false);
+    }
+
+    /**
+     * @param atCap the part reached the length cap while the speaker goes on: it is cut at its quietest point near
+     *              the end (PhraseSplit.quietestCut) instead of at this instant, and the audio after that point
+     *              starts the next part
+     */
+    private void executePhrase(long now, boolean atCap) {
         if (mLastVoiceHeardMillis == Long.MAX_VALUE) return;
-        final float[] data = copyVoice(startVoiceIndex, tailIndex);
-        int keep = PhraseSplit.leadInSamples(data.length, sampleRate);
+        final float[] all = copyVoice(startVoiceIndex, tailIndex);
+        final int cut = atCap ? PhraseSplit.quietestCut(all, sampleRate) : all.length;
+        final float[] data = cut == all.length ? all : java.util.Arrays.copyOf(all, cut);
+        if (atCap) Log.d(TAG, "phrase cut at the cap: at " + (cut * 1000L / Math.max(1, sampleRate)) + " ms, "
+                + ((all.length - cut) * 1000L / Math.max(1, sampleRate)) + " ms go to the next part");
+        int keep = (all.length - cut) + PhraseSplit.leadInSamples(data.length, sampleRate);
         startVoiceIndex = tailIndex - keep >= 0 ? tailIndex - keep : mBuffer.length + (tailIndex - keep);
-        phraseCutMillis = now;
+        // the cut's own time: speech carried over to the next part counts as said after it (else a recording that
+        // ended right after the cap judged the carried audio silence and dropped it)
+        phraseCutMillis = now - (all.length - cut) * 1000L / Math.max(1, sampleRate);
         mVoiceStartedMillis = now;   // the length cap counts per part
         Log.d(TAG, "phrase cut: " + data.length + " samples");
         mCallback.onPhrase(data, data.length);

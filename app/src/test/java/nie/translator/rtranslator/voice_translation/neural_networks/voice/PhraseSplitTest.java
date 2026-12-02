@@ -119,6 +119,33 @@ public class PhraseSplitTest {
         yes(PhraseSplit.isNoise("おか", -0.85) && PhraseSplit.isNoise("アクラル", -1.33), "noise: おか / アクラル (device magi.30)");
         yes(!PhraseSplit.isNoise("はい", -0.2) && !PhraseSplit.isNoise("はい。", -0.3), "a short reply is kept");
         yes(!PhraseSplit.isNoise("オムツを持ってきてください", -1.2), "a long text is never noise by this rule");
+        // the length cap: cut at the quietest point of the last 3 s, not inside a word
+        {
+            int rate = 16000;
+            float[] part = new float[29 * rate];
+            java.util.Random rnd = new java.util.Random(1);
+            for (int i = 0; i < part.length; i++) part[i] = (float) (0.3 * Math.sin(i * 0.05) + 0.05 * rnd.nextGaussian());   // speech-like
+            int gap = 27 * rate;   // a 150 ms breath at 27.0 s
+            for (int i = gap; i < gap + rate * 150 / 1000; i++) part[i] = (float) (0.002 * rnd.nextGaussian());
+            int cut = PhraseSplit.quietestCut(part, rate);
+            yes(cut > gap && cut < gap + rate * 150 / 1000, "cap: cut inside the breath at 27.0 s (" + cut * 1000L / rate + " ms)");
+            float[] even = new float[29 * rate];
+            for (int i = 0; i < even.length; i++) even[i] = (float) (0.3 * Math.sin(i * 0.05));
+            int c2 = PhraseSplit.quietestCut(even, rate);
+            yes(c2 >= even.length - 3 * rate && c2 <= even.length, "cap: no quiet point, the cut stays in the last 3 s");
+            float[] old = new float[29 * rate];
+            for (int i = 0; i < old.length; i++) old[i] = (float) (0.3 * Math.sin(i * 0.05));
+            for (int i = 10 * rate; i < 11 * rate; i++) old[i] = 0;   // silence long before the end is not searched
+            int c3 = PhraseSplit.quietestCut(old, rate);
+            yes(c3 >= old.length - 3 * rate, "cap: only the last 3 s are searched");
+            float[] shortPart = new float[3 * rate];
+            yes(PhraseSplit.quietestCut(shortPart, rate) == shortPart.length, "cap: a part under the minimum length is handed on whole");
+            float[] fivePart = new float[5 * rate];
+            for (int i = 0; i < fivePart.length; i++) fivePart[i] = (float) (0.3 * Math.sin(i * 0.05));
+            for (int i = 2 * rate; i < 2 * rate + rate / 5; i++) fivePart[i] = 0;   // quiet before the minimum length
+            int c5 = PhraseSplit.quietestCut(fivePart, rate);
+            yes(c5 >= PhraseSplit.MIN_PART_MILLIS * rate / 1000, "cap: the part handed on keeps its minimum length");
+        }
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }
