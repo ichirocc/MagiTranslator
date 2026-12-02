@@ -587,18 +587,63 @@ fn encoder_attention(q: &[f32], kt: &[f32], v: &[f32], b: usize, t: usize) -> Ve
         let qh = &q[bb * per + h * t * HD..bb * per + (h + 1) * t * HD];
         let kh = &kt[bb * per + h * HD * t..bb * per + (h + 1) * HD * t];
         let vh = &v[bb * per + h * t * HD..bb * per + (h + 1) * t * HD];
-        let mut p = vec![0f32; t];
+        let (i0, i1) = (blk * ROWS, ((blk + 1) * ROWS).min(t));
+        // the block's rows' scores; four rows share each loaded key vector (each score's chain unchanged)
+        let mut p = vec![0f32; (i1 - i0) * t];
+        let mut i = i0;
+        while i < i1 {
+            if skb_qk >= HD && i + 4 <= i1 {
+                scores4(&qh[i * HD..(i + 4) * HD], kh, t, &mut p[(i - i0) * t..(i - i0 + 4) * t]);
+                i += 4;
+            } else {
+                let pr = &mut p[(i - i0) * t..(i - i0 + 1) * t];
+                if skb_qk >= HD { scores(&qh[i * HD..(i + 1) * HD], kh, t, pr); } else { scores_blocked(&qh[i * HD..(i + 1) * HD], kh, t, skb_qk, pr); }
+                i += 1;
+            }
+        }
+        for pr in p.chunks_mut(t) { crate::onnx::ops::mlas_softmax_row(pr); }
         let mut o = [0f32; HD];
-        for i in blk * ROWS..((blk + 1) * ROWS).min(t) {
-            if skb_qk >= HD { scores(&qh[i * HD..(i + 1) * HD], kh, t, &mut p); } else { scores_blocked(&qh[i * HD..(i + 1) * HD], kh, t, skb_qk, &mut p); }
-            crate::onnx::ops::mlas_softmax_row(&mut p);
-            values_blocked(&p, vh, skb_pv, &mut o);
+        for i in i0..i1 {
+            values_blocked(&p[(i - i0) * t..(i - i0 + 1) * t], vh, skb_pv, &mut o);
             // disjoint: row (bb, i), head h's 64 columns
             let dst = unsafe { std::slice::from_raw_parts_mut(op.0.add((bb * t + i) * D + h * HD), HD) };
             dst.copy_from_slice(&o);
         }
     });
     out
+}
+
+/// scores of four query rows (q: 4 x HD) into p (4 x t): each loaded key vector feeds the four rows' chains
+fn scores4(q: &[f32], kt: &[f32], t: usize, p: &mut [f32]) {
+    #[allow(unused_mut)]
+    let mut j = 0;
+    #[cfg(target_arch = "aarch64")]
+    unsafe {
+        use std::arch::aarch64::*;
+        while j + 4 <= t {
+            let (mut c0, mut c1, mut c2, mut c3) = (vdupq_n_f32(0.0), vdupq_n_f32(0.0), vdupq_n_f32(0.0), vdupq_n_f32(0.0));
+            for i in 0..HD {
+                let k = vld1q_f32(kt.as_ptr().add(i * t + j));
+                c0 = vfmaq_f32(c0, k, vdupq_n_f32(q[i]));
+                c1 = vfmaq_f32(c1, k, vdupq_n_f32(q[HD + i]));
+                c2 = vfmaq_f32(c2, k, vdupq_n_f32(q[2 * HD + i]));
+                c3 = vfmaq_f32(c3, k, vdupq_n_f32(q[3 * HD + i]));
+            }
+            vst1q_f32(p.as_mut_ptr().add(j), c0);
+            vst1q_f32(p.as_mut_ptr().add(t + j), c1);
+            vst1q_f32(p.as_mut_ptr().add(2 * t + j), c2);
+            vst1q_f32(p.as_mut_ptr().add(3 * t + j), c3);
+            j += 4;
+        }
+    }
+    for r in 0..4 {
+        let qr = &q[r * HD..(r + 1) * HD];
+        for jj in j..t {
+            let mut c = 0f32;
+            for (i, &qi) in qr.iter().enumerate() { c = qi.mul_add(kt[i * t + jj], c); }
+            p[r * t + jj] = c;
+        }
+    }
 }
 
 /// scores with the 64-long chain split in K-blocks of `skb` (not reached with Whisper's sizes: one block)
