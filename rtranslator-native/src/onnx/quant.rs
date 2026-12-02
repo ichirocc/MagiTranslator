@@ -243,8 +243,34 @@ pub fn prepack(b: &Tensor) {
 }
 
 /// com.microsoft.DynamicQuantizeMatMul: A f32, B, b_scale, b_zero_point?, bias?
-pub fn dynamic_quantize_matmul(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
+/// `last_rows` > 0 (a cached decoder's logits, rows quantized on their own): only the last `last_rows` rows of each
+/// A matrix are computed, the others are left 0 (their values would be those of the full product, unused).
+pub fn dynamic_quantize_matmul(node: &super::model::Node, ins: &[Option<&Tensor>], last_rows: usize) -> R {
     let a = ins[0].ok_or("missing A")?;
+    let r = a.shape.len();
+    if last_rows > 0 && r >= 2 && a.shape[r - 2] > last_rows && positions(node, a) > 1 {
+        let (m, k) = (a.shape[r - 2], a.shape[r - 1]);
+        let batch: usize = a.shape[..r - 2].iter().product();
+        let x = a.as_f32()?;
+        let mut sub = Vec::with_capacity(batch * last_rows * k);
+        for b in 0..batch { sub.extend_from_slice(&x[(b * m + m - last_rows) * k..(b * m + m) * k]); }
+        let mut shape = a.shape.clone();
+        shape[r - 2] = last_rows;
+        let at = Tensor::f32(shape, sub);
+        let mut ins2: Vec<Option<&Tensor>> = ins.to_vec();
+        ins2[0] = Some(&at);
+        let part = dynamic_quantize_matmul(node, &ins2, 0)?.remove(0);
+        let n = *part.shape.last().unwrap();
+        let pv = part.as_f32()?;
+        let mut out = vec![0f32; batch * m * n];
+        for b in 0..batch {
+            out[(b * m + m - last_rows) * n..(b * m + m) * n].copy_from_slice(&pv[b * last_rows * n..(b + 1) * last_rows * n]);
+        }
+        let mut oshape = part.shape.clone();
+        let orank = oshape.len();
+        oshape[orank - 2] = m;
+        return Ok(vec![Tensor::f32(oshape, out)]);
+    }
     let x = a.as_f32()?;
     let (q, scales, zps) = quantize_positions(a, x, positions(node, a));
     let aq: Vec<i32> = q.into_iter().map(|v| v as i32).collect();

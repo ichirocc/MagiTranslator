@@ -569,6 +569,14 @@ public class Recognizer extends NeuralNetworkApi {
                             //We prepare the decoder input
                             decoderInput = new HashMap<String, OnnxTensor>();
                             decoderInput.put("input_ids", inputIDsTensor);
+                            //a prompt read at once: only the logits of the last 4 positions (SOT .. notimestamps) are read,
+                            //the native engine skips the vocabulary projection of the others (exact: rows are quantized on
+                            //their own; whisper_prefix_check). A 64-token prompt made 65 rows of 51,865 logits
+                            OnnxTensor lastRowsTensor = null;
+                            if (prefixAtOnce && j == 1 && prefixLen > 4) {
+                                lastRowsTensor = OnnxTensor.createTensor(onnxEnv, java.nio.LongBuffer.wrap(new long[]{4}), new long[]{1});
+                                decoderInput.put("rt_logits_last_rows", lastRowsTensor);
+                            }
                             OnnxTensor decoderPastTensor = null;
                             if (isFirstIteration) {
                                 long[] shape = {batchSize, 12, 0, 64};
@@ -603,6 +611,7 @@ public class Recognizer extends NeuralNetworkApi {
                             inputIDsTensor.close();
                             inputIDsTensor = null;   //closed: only the next step's tensor (made below) is left to close after the loop
                             if(decoderPastTensor != null) decoderPastTensor.close();
+                            if (lastRowsTensor != null) lastRowsTensor.close();
                             //we extract the logits and the highest value
                             decoderOutput = (OnnxTensor) result.get("logits").get();
                             value = (float[][][]) decoderOutput.getValue();

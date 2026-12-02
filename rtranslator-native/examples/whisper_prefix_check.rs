@@ -22,8 +22,10 @@ fn main() {
     let prefix: Vec<Vec<i64>> = (0..batch).map(|b| vec![50361, 220, 8204, 119, 2930, 245, 1231, 50258, if b == 0 { 50266 } else { 50259 }, 50359, 50363]).collect();
     let s = prefix[0].len();
     let names = sess.output_names().to_vec();
+    let last_rows = std::cell::Cell::new(0i64);
     let run = |ids: Vec<i64>, n: usize, past: &[(Tensor, Tensor)]| -> (Tensor, Vec<(Tensor, Tensor)>) {
         let mut m = HashMap::new();
+        if last_rows.get() > 0 { m.insert(rtranslator_native::onnx::LAST_ROWS_INPUT.to_string(), Tensor::i64(vec![], vec![last_rows.get()])); }
         m.insert("input_ids".to_string(), Tensor::i64(vec![batch, n], ids));
         for i in 0..layers {
             m.insert(format!("past_key_values.{i}.decoder.key"), past[i].0.clone());
@@ -71,6 +73,18 @@ fn main() {
         }
     }
     println!("max |logit diff| {worst:e}, argmax identical on every row: {argmax_same}, max |cache diff| {kv_worst:e}");
+    // only the last 4 rows of logits (what the app reads after a prompt)
+    last_rows.set(4);
+    let t2 = std::time::Instant::now();
+    let (lg4, p4) = run(prefix.concat(), s, &empty);
+    let t_four = t2.elapsed().as_secs_f64() * 1000.0;
+    last_rows.set(0);
+    let l4 = lg4.as_f32().unwrap();
+    let mut d4 = 0f32;
+    for b in 0..batch { for j in s - 4..s { for c in 0..v { d4 = d4.max((l4[(b * s + j) * v + c] - all[(b * s + j) * v + c]).abs()); } } }
+    let mut kv4 = 0f32;
+    for i in 0..layers { for (x, y) in [(&p[i].0, &p4[i].0), (&p[i].1, &p4[i].1)] { for (q, r) in x.as_f32().unwrap().iter().zip(y.as_f32().unwrap()) { kv4 = kv4.max((q - r).abs()); } } }
+    println!("last 4 rows only: {t_four:.0} ms (all rows {t_one:.0} ms); max |logit diff| on those rows {d4:e}, cache {kv4:e}");
     // and the next token after the prefix, from either cache
     let next: Vec<i64> = vec![8204; batch];
     let (l1, _) = run(next.clone(), 1, &past);

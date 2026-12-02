@@ -118,6 +118,9 @@ pub fn mark_causal_self_attention(g: &mut Graph) {
         if matches!(n.op_type.as_str(), "DynamicQuantizeLinear" | "DynamicQuantizeMatMul" | "MatMul" | "FusedMatMul") {
             n.attrs.insert(PER_POSITION.to_string(), model::Attr::Int(1));
         }
+        if n.op_type == "DynamicQuantizeMatMul" && n.outputs.iter().any(|o| o == "logits") {
+            n.attrs.insert(LOGITS_LAST_ROWS.to_string(), model::Attr::Int(1));
+        }
     }
 }
 
@@ -131,6 +134,14 @@ pub fn mark_causal_self_attention(g: &mut Graph) {
 /// float MatMul it keeps each row's K-blocking that of a single row (several rows took SGEMM's K-blocks where one
 /// row took one fma chain: 7e-8 apart, amplified by the next quantization).
 pub(crate) const PER_POSITION: &str = "rt_per_position";
+
+/// Attribute set on the projection that makes a cached decoder's `logits`: when the run's inputs include
+/// LAST_ROWS_INPUT (an int64 N), only the last N rows of each batch row's logits are computed, the others are 0.
+/// A forced prefix read at once needs the logits of its last few positions only; the vocabulary projection
+/// (51,865 x 768 for Whisper) of every prompt token cost more than the rest of the call. Rows are quantized on
+/// their own (PER_POSITION), so the rows computed are exactly those of the full product.
+pub(crate) const LOGITS_LAST_ROWS: &str = "rt_logits_last_rows";
+pub const LAST_ROWS_INPUT: &str = "rt_logits_last_rows";
 
 /// Attributes of a MatMul / FusedMatMul that reads its A (B) through a folded Reshape: 1, or 2 for allowzero;
 /// the requested shape is the node's input 2 (3).

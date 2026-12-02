@@ -68,7 +68,13 @@ pub fn run_node(node: &Node, ins: &[Option<&Tensor>], scope: &[&HashMap<String, 
             other => Err(format!("operator {other} is not implemented yet")),
         },
         ("com.microsoft", "FusedMatMul") => matmul_viewed(node, ins, node.attr_i("transA", 0) != 0, node.attr_i("transB", 0) != 0, node.attr_f("alpha", 1.0)),
-        ("com.microsoft", "DynamicQuantizeMatMul") => super::quant::dynamic_quantize_matmul(node, ins),
+        ("com.microsoft", "DynamicQuantizeMatMul") => {
+            // the logits of a cached decoder: only the last rows the caller asked for (see onnx::LOGITS_LAST_ROWS)
+            let last = if node.attr_i(super::LOGITS_LAST_ROWS, 0) != 0 {
+                scope.iter().find_map(|m| m.get(super::LAST_ROWS_INPUT)).and_then(|t| t.to_i64_vec().ok()).and_then(|v| v.first().copied()).unwrap_or(0)
+            } else { 0 };
+            super::quant::dynamic_quantize_matmul(node, ins, last.max(0) as usize)
+        }
         ("com.microsoft", "MatMulIntegerToFloat") => super::quant::matmul_integer_to_float(ins),
         ("com.microsoft", "Gelu") => unary_f32(ins, |x| (0.5 * x) * (mlas_erf(x * std::f32::consts::FRAC_1_SQRT_2) + 1.0)),
         ("ai.onnx.contrib", "BpeDecoder") => super::contrib::bpe_decoder(node, ins),
