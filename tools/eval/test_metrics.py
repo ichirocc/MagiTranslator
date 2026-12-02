@@ -56,6 +56,9 @@ class NegationTest(unittest.TestCase):
         self.assertTrue(M.ja_has_negation("知らず、"))
         self.assertFalse(M.ja_has_negation("危ないです"))
         self.assertFalse(M.ja_has_negation("少ないです"))
+        self.assertFalse(M.ja_has_negation("色々やらなくちゃいけないですね。"))
+        self.assertFalse(M.ja_has_negation("わからなくはないです。"))
+        self.assertTrue(M.ja_has_negation("わからないです。"))
         self.assertFalse(M.ja_has_negation("仕方がない"))
 
     def test_ne(self):
