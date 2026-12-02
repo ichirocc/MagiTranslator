@@ -81,7 +81,16 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         for (int i = 0; i < stops.length; i++) s[i] = stops[i].getBytes(StandardCharsets.UTF_8);
         java.util.function.BooleanSupplier cancel = cancelCheck;
         Object bridge = draft == null && cancel == null ? null : new DraftBridge(draft, cancel);
+        long t0 = System.nanoTime();
         byte[] out = nativeComplete(handle, slot, prompt.getBytes(StandardCharsets.UTF_8), maxTokens, s, bridge);
+        {   //every call, counts and times only (no text): a translation makes several calls (candidates, back-translation)
+            //and Translator logs only the last one, so a 71 s translation on the device could not be broken down
+            long[] st = nativeLastStats(handle);
+            java.util.function.Consumer<String> log = callLog;
+            if (log != null && st != null && st.length >= 5) log.accept("slot=" + slot + " prompt=" + st[0] + " reused=" + st[1]
+                    + " generated=" + st[2] + " promptMs=" + st[3] / 1000 + " genMs=" + st[4] / 1000
+                    + " wallMs=" + (System.nanoTime() - t0) / 1_000_000 + (out == null ? " failed" : ""));
+        }
         if (out == null && cancel != null && cancel.getAsBoolean()) throw new IOException("PLaMo generation cancelled");
         if (out == null) throw new IOException("PLaMo generation failed (prompt too long or decode error)");
         return new String(out, 0, wholeUtf8(out), StandardCharsets.UTF_8);
@@ -107,6 +116,9 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     }
 
     /** prompt tokens, of which reused from the cache, generated tokens, prompt microseconds, generation microseconds */
+    /** Receives one line per generation call (counts and times only); set by the app to its log, null in tests. */
+    public static volatile java.util.function.Consumer<String> callLog;
+
     public synchronized long[] lastStats() {
         return handle == 0 ? new long[5] : nativeLastStats(handle);
     }
