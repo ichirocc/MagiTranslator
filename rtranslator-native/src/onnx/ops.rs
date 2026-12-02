@@ -63,12 +63,12 @@ pub fn run_node(node: &Node, ins: &[Option<&Tensor>], scope: &[&HashMap<String, 
             "LayerNormalization" => layer_norm(node, ins, None),
             "MatMul" => matmul_viewed(node, ins, false, false, 1.0),
             "If" => if_(node, ins, scope),
-            "DynamicQuantizeLinear" => super::quant::dynamic_quantize_linear(ins),
+            "DynamicQuantizeLinear" => super::quant::dynamic_quantize_linear(node, ins),
             "DequantizeLinear" => super::quant::dequantize_linear(node.attr_i("axis", 1), ins),
             other => Err(format!("operator {other} is not implemented yet")),
         },
         ("com.microsoft", "FusedMatMul") => matmul_viewed(node, ins, node.attr_i("transA", 0) != 0, node.attr_i("transB", 0) != 0, node.attr_f("alpha", 1.0)),
-        ("com.microsoft", "DynamicQuantizeMatMul") => super::quant::dynamic_quantize_matmul(ins),
+        ("com.microsoft", "DynamicQuantizeMatMul") => super::quant::dynamic_quantize_matmul(node, ins),
         ("com.microsoft", "MatMulIntegerToFloat") => super::quant::matmul_integer_to_float(ins),
         ("com.microsoft", "Gelu") => unary_f32(ins, |x| (0.5 * x) * (mlas_erf(x * std::f32::consts::FRAC_1_SQRT_2) + 1.0)),
         ("ai.onnx.contrib", "BpeDecoder") => super::contrib::bpe_decoder(node, ins),
@@ -339,7 +339,7 @@ fn matmul_viewed(node: &Node, ins: &[Option<&Tensor>], ta: bool, tb: bool, alpha
         let s = get(ins, 2 + p)?.to_i64_vec()?;
         reshaped(get(ins, p)?, &s, flag == 2).map(Some)
     };
-    matmul_shaped(ins, view(0)?, view(1)?, ta, tb, alpha, b_const(node))
+    matmul_shaped(ins, view(0)?, view(1)?, ta, tb, alpha, b_const(node), node.attr_i(super::PER_POSITION, 0) != 0)
 }
 
 fn unsqueeze(ins: &[Option<&Tensor>]) -> R {
@@ -731,7 +731,19 @@ fn softmax(node: &Node, ins: &[Option<&Tensor>]) -> R {
     }
     let d = a.shape[axis];
     let mut out = x.to_vec();
-    super::par::for_rows(&mut out, d, |_, row| mlas_softmax_row(row));
+    let rows = if a.shape.len() >= 2 { a.shape[a.shape.len() - 2] } else { 1 };
+    if node.attr_i(super::CAUSAL_ROWS, 0) != 0 && rows > 1 {
+        // S new tokens over L = past + S keys: row i sees the first past + i + 1 keys (see CAUSAL_ROWS)
+        if rows > d { return Err("causal Softmax: more new tokens than keys".into()); }
+        let past = d - rows;
+        super::par::for_rows(&mut out, d, |r, row| {
+            let seen = past + r % rows + 1;
+            mlas_softmax_row(&mut row[..seen]);
+            row[seen..].fill(0.0);
+        });
+    } else {
+        super::par::for_rows(&mut out, d, |_, row| mlas_softmax_row(row));
+    }
     Ok(vec![Tensor::f32(a.shape.clone(), out)])
 }
 
@@ -816,10 +828,13 @@ fn sgemm_stride_k(n: usize, k: usize, b_const: bool) -> usize {
 
 #[allow(dead_code)]
 fn matmul(ins: &[Option<&Tensor>], ta: bool, tb: bool, alpha: f32, b_const: bool) -> R {
-    matmul_shaped(ins, None, None, ta, tb, alpha, b_const)
+    matmul_shaped(ins, None, None, ta, tb, alpha, b_const, false)
 }
 
-fn matmul_shaped(ins: &[Option<&Tensor>], sa: Option<Vec<usize>>, sb: Option<Vec<usize>>, ta: bool, tb: bool, alpha: f32, b_const: bool) -> R {
+/// `rows_as_one`: every row of A is computed as it would be alone (the K-blocking of one row), for a cached
+/// decoder that reads several new tokens in one call (see onnx::PER_POSITION).
+#[allow(clippy::too_many_arguments)]
+fn matmul_shaped(ins: &[Option<&Tensor>], sa: Option<Vec<usize>>, sb: Option<Vec<usize>>, ta: bool, tb: bool, alpha: f32, b_const: bool, rows_as_one: bool) -> R {
     let (a, b) = (get(ins, 0)?, get(ins, 1)?);
     let (x, y) = (a.as_f32()?, b.as_f32()?);
     let a_shape: &[usize] = sa.as_deref().unwrap_or(&a.shape);
@@ -844,7 +859,7 @@ fn matmul_shaped(ins: &[Option<&Tensor>], sa: Option<Vec<usize>>, sb: Option<Vec
         return Ok(vec![Tensor::f32(shape, out)]);
     }
     // M == 1 with a dynamic B takes MLAS's GEMV path: one fma chain over K.
-    let skb = if m == 1 && !b_const { k.max(1) } else { sgemm_stride_k(n, k, b_const) };
+    let skb = if (m == 1 || rows_as_one) && !b_const { k.max(1) } else { sgemm_stride_k(n, k, b_const) };
     // one batch (attention head ...) per task when there are several: each output keeps its order
     // rows i0..i1 of one batch (attention head ...): each output keeps its own fma order, so a split by
     // batch or by rows cannot change any value; `m` below is the row count of this part

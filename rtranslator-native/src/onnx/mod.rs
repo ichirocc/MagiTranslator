@@ -29,6 +29,7 @@ impl Session {
     pub fn load(path: &str) -> Result<Session, String> {
         let mut model = Model::load(path)?;
         mark_position_tables(&mut model.graph);
+        mark_causal_self_attention(&mut model.graph);
         fold_reshapes_into_matmul(&mut model.graph);
         Ok(Session { model, name: file_name(path) })
     }
@@ -39,6 +40,7 @@ impl Session {
     pub fn load_with_level(path: &str, level: i32) -> Result<Session, String> {
         let mut model = Model::load(path)?;
         mark_position_tables(&mut model.graph);
+        mark_causal_self_attention(&mut model.graph);
         if level >= 2 {
             fuse::extended(&mut model.graph);
         }
@@ -99,6 +101,33 @@ pub fn mark_position_tables(g: &mut Graph) {
         }
     }
 }
+
+/// Attribute set on the self-attention `Softmax` of a decoder with a key/value cache (inputs
+/// `past_key_values.*.decoder.key`). The exported graphs have no causal mask: they were traced with one new token
+/// per call. With S new tokens in one call (a forced prefix or prompt read at once) the scores are [.., S, L],
+/// L = past + S, and new token i may only see the keys up to past + i; one new token is computed as before.
+pub(crate) const CAUSAL_ROWS: &str = "rt_causal_rows";
+
+/// Marks the self-attention Softmax nodes of a cached decoder (see CAUSAL_ROWS).
+pub fn mark_causal_self_attention(g: &mut Graph) {
+    if !g.inputs.iter().any(|i| i.starts_with("past_key_values") && i.ends_with("decoder.key")) { return; }
+    for n in g.nodes.iter_mut() {
+        if n.op_type == "Softmax" && n.domain.is_empty() && n.name.contains("/self_attn/") {
+            n.attrs.insert(CAUSAL_ROWS.to_string(), model::Attr::Int(1));
+        }
+        if matches!(n.op_type.as_str(), "DynamicQuantizeLinear" | "DynamicQuantizeMatMul" | "MatMul" | "FusedMatMul") {
+            n.attrs.insert(PER_POSITION.to_string(), model::Attr::Int(1));
+        }
+    }
+}
+
+/// Attribute set on the dynamic quantizations of a cached decoder (see CAUSAL_ROWS): with S new tokens in one
+/// call each position gets its own scale and zero point, as it did when it was the only token of its call (one
+/// scale for the whole [batch, S, d] activation let one position's range coarsen the others: logits off by up
+/// to 16 on Whisper's decoder). The MatMulIntegerToFloat that reads such a quantization takes the per-position
+/// scales as one per row. On a float MatMul it keeps each row's K-blocking that of a single row (several rows
+/// took SGEMM's K-blocks where one row took one fma chain: 7e-8 apart, amplified by the next quantization).
+pub(crate) const PER_POSITION: &str = "rt_per_position";
 
 /// Attributes of a MatMul / FusedMatMul that reads its A (B) through a folded Reshape: 1, or 2 for allowzero;
 /// the requested shape is the node's input 2 (3).

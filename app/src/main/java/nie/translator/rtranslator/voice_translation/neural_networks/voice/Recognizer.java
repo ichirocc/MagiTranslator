@@ -519,6 +519,11 @@ public class Recognizer extends NeuralNetworkApi {
                     }
                     final int prefixLen = decoderInitialInputIDs.length;   //4 without prompt
                     final int firstRecordedStep = prefixLen - 3;   //keeps the original layout: content starts at index 3
+                    //the forced prefix (and prompt) in one decoder call: the native engine masks the self-attention and
+                    //quantizes each position on its own there, so the logits and the cache are bit-identical to one
+                    //token per call (rtranslator-native/examples/whisper_prefix_check.rs, x86 and arm64), 4x faster for
+                    //an 11-token prefix. Not for the Nepali model: its export is not checked
+                    final boolean prefixAtOnce = !useNeModel;
                     double noSpeechProb1 = 0;
                     double noSpeechProb2 = 0;
                     int scored1 = 0, scored2 = 0;   //tokens summed into outputProbability1 / 2
@@ -526,58 +531,68 @@ public class Recognizer extends NeuralNetworkApi {
                     while (!(max == eos && max2 == eos)) {
                         initialTime = System.currentTimeMillis();
                         time = System.currentTimeMillis();
-                        if (j <= prefixLen) {
-                            if(batchSize == 1) {
+                        //with the prefix read at once, steps 2..prefixLen take their logits from that call's rows
+                        final boolean runNow = !(prefixAtOnce && j >= 2 && j <= prefixLen);
+                        final int row = prefixAtOnce && j <= prefixLen ? j - 1 : 0;
+                        if (j <= prefixLen && runNow) {
+                            if (prefixAtOnce) {
+                                int[] ids = new int[batchSize * prefixLen];
+                                System.arraycopy(decoderInitialInputIDs, 0, ids, 0, prefixLen);
+                                if (batchSize == 2) System.arraycopy(decoderInitialInputIDs2, 0, ids, prefixLen, prefixLen);
+                                inputIDsTensor = TensorUtils.convertIntArrayToTensor(onnxEnv, ids, new long[]{batchSize, prefixLen});
+                            } else if(batchSize == 1) {
                                 inputIDsTensor = TensorUtils.convertIntArrayToTensor(onnxEnv, new int[]{decoderInitialInputIDs[j-1]});
                             }else{
                                 inputIDsTensor = TensorUtils.convertIntArrayToTensor(onnxEnv, new int[]{decoderInitialInputIDs[j-1], decoderInitialInputIDs2[j-1]}, new long[]{2,1});
                             }
                         }
-                        //We prepare the decoder input
-                        decoderInput = new HashMap<String, OnnxTensor>();
-                        decoderInput.put("input_ids", inputIDsTensor);
-                        OnnxTensor decoderPastTensor = null;
-                        if (isFirstIteration) {
-                            long[] shape = {batchSize, 12, 0, 64};
-                            decoderPastTensor = TensorUtils.createFloatTensorWithSingleValue(onnxEnv, 0, shape);
-                            for (int i = 0; i < 12; i++) {
-                                decoderInput.put("past_key_values." + i + ".decoder.key", decoderPastTensor);
-                                decoderInput.put("past_key_values." + i + ".decoder.value", decoderPastTensor);
-                                decoderInput.put("past_key_values." + i + ".encoder.key", (OnnxTensor) initResult.get("present." + i + ".encoder.key").get());
-                                decoderInput.put("past_key_values." + i + ".encoder.value", (OnnxTensor) initResult.get("present." + i + ".encoder.value").get());
+                        if (runNow) {
+                            //We prepare the decoder input
+                            decoderInput = new HashMap<String, OnnxTensor>();
+                            decoderInput.put("input_ids", inputIDsTensor);
+                            OnnxTensor decoderPastTensor = null;
+                            if (isFirstIteration) {
+                                long[] shape = {batchSize, 12, 0, 64};
+                                decoderPastTensor = TensorUtils.createFloatTensorWithSingleValue(onnxEnv, 0, shape);
+                                for (int i = 0; i < 12; i++) {
+                                    decoderInput.put("past_key_values." + i + ".decoder.key", decoderPastTensor);
+                                    decoderInput.put("past_key_values." + i + ".decoder.value", decoderPastTensor);
+                                    decoderInput.put("past_key_values." + i + ".encoder.key", (OnnxTensor) initResult.get("present." + i + ".encoder.key").get());
+                                    decoderInput.put("past_key_values." + i + ".encoder.value", (OnnxTensor) initResult.get("present." + i + ".encoder.value").get());
+                                }
+                                isFirstIteration = false;
+                            } else {
+                                for (int i = 0; i < 12; i++) {
+                                    decoderInput.put("past_key_values." + i + ".decoder.key", (OnnxTensor) result.get("present." + i + ".decoder.key").get());
+                                    decoderInput.put("past_key_values." + i + ".decoder.value", (OnnxTensor) result.get("present." + i + ".decoder.value").get());
+                                    decoderInput.put("past_key_values." + i + ".encoder.key", (OnnxTensor) initResult.get("present." + i + ".encoder.key").get());
+                                    decoderInput.put("past_key_values." + i + ".encoder.value", (OnnxTensor) initResult.get("present." + i + ".encoder.value").get());
+                                }
                             }
-                            isFirstIteration = false;
-                        } else {
-                            for (int i = 0; i < 12; i++) {
-                                decoderInput.put("past_key_values." + i + ".decoder.key", (OnnxTensor) result.get("present." + i + ".decoder.key").get());
-                                decoderInput.put("past_key_values." + i + ".decoder.value", (OnnxTensor) result.get("present." + i + ".decoder.value").get());
-                                decoderInput.put("past_key_values." + i + ".encoder.key", (OnnxTensor) initResult.get("present." + i + ".encoder.key").get());
-                                decoderInput.put("past_key_values." + i + ".encoder.value", (OnnxTensor) initResult.get("present." + i + ".encoder.value").get());
-                            }
-                        }
-                        oldResult = result;
-                        time = System.currentTimeMillis();
-                        //execution of decoder (with cache)
-                        result = decSession.run(decoderInput);
-                        long stepMs = System.currentTimeMillis() - time;
-                        decoderSteps++;
-                        decoderMs += stepMs;
-                        decoderMaxMs = Math.max(decoderMaxMs, stepMs);
+                            oldResult = result;
+                            time = System.currentTimeMillis();
+                            //execution of decoder (with cache)
+                            result = decSession.run(decoderInput);
+                            long stepMs = System.currentTimeMillis() - time;
+                            decoderSteps++;
+                            decoderMs += stepMs;
+                            decoderMaxMs = Math.max(decoderMaxMs, stepMs);
 
-                        if (oldResult != null) {
-                            oldResult.close(); //serve a rilasciare la memoria occupata dal risultato (altrimenti di accumula e aumenta molto)
+                            if (oldResult != null) {
+                                oldResult.close(); //serve a rilasciare la memoria occupata dal risultato (altrimenti di accumula e aumenta molto)
+                            }
+                            inputIDsTensor.close();
+                            inputIDsTensor = null;   //closed: only the next step's tensor (made below) is left to close after the loop
+                            if(decoderPastTensor != null) decoderPastTensor.close();
+                            //we extract the logits and the highest value
+                            decoderOutput = (OnnxTensor) result.get("logits").get();
+                            value = (float[][][]) decoderOutput.getValue();
                         }
-                        inputIDsTensor.close();
-                        inputIDsTensor = null;   //closed: only the next step's tensor (made below) is left to close after the loop
-                        if(decoderPastTensor != null) decoderPastTensor.close();
-                        //we extract the logits and the highest value
-                        decoderOutput = (OnnxTensor) result.get("logits").get();
-                        value = (float[][][]) decoderOutput.getValue();
-                        outputValues = value[0][0];
+                        outputValues = value[0][row];
                         if (j == firstRecordedStep) {
                             //Whisper / "Careless Whisper" (2024): no-speech probability at the SOT position
                             noSpeechProb1 = Utils.softmax(outputValues[NO_SPEECH_TOKEN_ID], outputValues);
-                            if (batchSize == 2) noSpeechProb2 = Utils.softmax(value[1][0][NO_SPEECH_TOKEN_ID], value[1][0]);
+                            if (batchSize == 2) noSpeechProb2 = Utils.softmax(value[1][row][NO_SPEECH_TOKEN_ID], value[1][row]);
                         }
                         if(!finished1) {
                             max = Utils.getIndexOfLargest(j >= prefixLen ? constrainedLogits(outputValues, useNeModel ? null : data.languageCode, completeOutput) : outputValues);  // scoring keeps the raw logits
@@ -585,18 +600,21 @@ public class Recognizer extends NeuralNetworkApi {
                             if (j >= prefixLen && max != eos) max = stopIfLooping(completeOutput, max, eos, 1);
                         }
                         if(batchSize == 2){
-                            outputValues2 = value[1][0];
+                            outputValues2 = value[1][row];
                             if(!finished2) {
                                 max2 = Utils.getIndexOfLargest(j >= prefixLen ? constrainedLogits(outputValues2, data.neDual ? null : data.languageCode2, completeOutput2) : outputValues2);  // scoring keeps the raw logits
                                 if (j >= firstRecordedStep) completeOutput2.add(max2);
                                 if (j >= prefixLen && max2 != eos) max2 = stopIfLooping(completeOutput2, max2, eos, 2);
                             }
                         }
-                        //We prepare the inputs for the next iteration
-                        if(batchSize == 1) {
-                            inputIDsTensor = TensorUtils.convertIntArrayToTensor(onnxEnv, new int[]{max});
-                        }else{
-                            inputIDsTensor = TensorUtils.convertIntArrayToTensor(onnxEnv, new int[]{max, max2}, new long[]{2,1});
+                        //We prepare the inputs for the next iteration (inside the prefix the next input is the prefix's own
+                        //token, made above: a tensor made here was replaced there without being closed)
+                        if (j >= prefixLen) {
+                            if(batchSize == 1) {
+                                inputIDsTensor = TensorUtils.convertIntArrayToTensor(onnxEnv, new int[]{max});
+                            }else{
+                                inputIDsTensor = TensorUtils.convertIntArrayToTensor(onnxEnv, new int[]{max, max2}, new long[]{2,1});
+                            }
                         }
 
                         //the score covers the generated text only (j >= prefixLen), as in Whisper: the predictions made while the
