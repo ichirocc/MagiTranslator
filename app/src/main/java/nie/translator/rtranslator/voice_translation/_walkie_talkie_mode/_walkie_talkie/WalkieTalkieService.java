@@ -46,7 +46,9 @@ import nie.translator.rtranslator.voice_translation.neural_networks.voice.Record
 public class WalkieTalkieService extends VoiceTranslationService {
     /** id of the latest manual recording (left / right / auto button) */
     private volatile int manualRecordingId = 0;
-    /** recordings whose single-language recognition was requested and whose result has not come yet, oldest first */
+    /** recordings whose single-language recognition was requested and whose result has not come yet, oldest first:
+     *  the recording's id for its last part, minus the id for a part cut off at a pause while it went on
+     *  (simultaneous translation, Recorder.setPhraseSplitting), whose result does not end the recording */
     private final java.util.concurrent.ConcurrentLinkedQueue<Integer> pendingManualRecordings = new java.util.concurrent.ConcurrentLinkedQueue<>();
 
     private static final int TIME_BEFORE_REACTIVATING_TTS_AFTER_VOICE_END = 500;
@@ -219,6 +221,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                                     manualRecognizingFirstLanguage = true;
                                     manualVoiceHeard = false;
                                     if(mVoiceRecorder != null) {
+                                        mVoiceRecorder.setPhraseSplitting(true);   //simultaneous: translated part by part while speaking
                                         mVoiceRecorder.startRecording();
                                     }
                                     Log.d("voice", "started manual listening left");
@@ -239,6 +242,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                                     manualRecognizingSecondLanguage = true;
                                     manualVoiceHeard = false;
                                     if(mVoiceRecorder != null) {
+                                        mVoiceRecorder.setPhraseSplitting(true);
                                         mVoiceRecorder.startRecording();
                                     }
                                     Log.d("voice", "started manual listening right");
@@ -259,6 +263,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                                     manualRecognizingAutoLanguage = true;
                                     manualVoiceHeard = false;
                                     if(mVoiceRecorder != null) {
+                                        mVoiceRecorder.setPhraseSplitting(false);   //two languages: one recording, one result
                                         mVoiceRecorder.startRecording();
                                     }
                                 }
@@ -291,8 +296,27 @@ public class WalkieTalkieService extends VoiceTranslationService {
             }
 
             @Override
+            public void onPhrase(@NonNull float[] data, int size) {
+                //simultaneous translation: a part of a manual recording that goes on; recognised and translated now
+                if (manualRecognizingFirstLanguage) {
+                    pendingManualRecordings.add(-manualRecordingId);
+                    speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, firstLanguage.getCode());
+                } else if (manualRecognizingSecondLanguage) {
+                    pendingManualRecordings.add(-manualRecordingId);
+                    speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, secondLanguage.getCode());
+                }
+            }
+
+            @Override
             public void onVoice(@NonNull float[] data, int size) {
                 super.onVoice(data,size);
+                if (size == 0) {
+                    //the recording ended in silence after its last part: nothing more to recognise, and no result
+                    //will come to end it
+                    manualRecognizingFirstLanguage = false;
+                    manualRecognizingSecondLanguage = false;
+                    return;
+                }
                 if(manualRecognizingFirstLanguage){
                     // we start the speech recognition in only the first language
                     pendingManualRecordings.add(manualRecordingId);   //the result is matched to this recording
@@ -381,7 +405,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                         translate(text, secondLanguage, firstLanguage, TRANSLATOR_BEAM_SIZE, false, secondResultTranslateListener);
                     }
                 }
-                if (recording == null || recording == manualRecordingId) {
+                if (recording == null || recording == manualRecordingId) {   //a part (-id) does not end its recording
                     manualRecognizingFirstLanguage = false;
                     manualRecognizingSecondLanguage = false;
                 }

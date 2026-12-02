@@ -88,11 +88,14 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/DecodeLoopTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/EncoderLength.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/EncoderLengthTest.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PhraseSplit.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PhraseSplitTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/TextHistory.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/TextHistoryTest.java
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.NoiseGateTest
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.DecodeLoopTest   # Whisper loops cut at one copy
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.EncoderLengthTest   # encoder over the spoken length (Japanese)
+          java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplitTest   # simultaneous: parts cut at pauses
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.SingingDetectorTest   # songs are not translated
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.TextHistoryTest   # text screen history
           mkdir -p /tmp/jtort && javac -encoding UTF-8 -d /tmp/jtort \

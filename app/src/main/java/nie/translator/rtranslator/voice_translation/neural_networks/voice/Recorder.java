@@ -111,6 +111,10 @@ public class Recorder {
     private VadSilero vad;
     /** Manual mode, audio thread only: when the VAD last heard speech in this utterance (0 = not yet). */
     private long manualLastSpeechMillis = 0;
+    /** Manual mode with phrase splitting (PhraseSplit): when the last part was cut off and handed on, 0 for none. Audio thread. */
+    private long phraseCutMillis = 0;
+    /** Manual mode: cut the recording at pauses and hand on each part while recording goes on (simultaneous translation). */
+    private volatile boolean phraseSplitting = false;
     /** Manual mode: silence after speech that ends the utterance by itself. */
     private static final int MANUAL_SILENCE_END_MILLIS = 1500;
 
@@ -328,6 +332,27 @@ public class Recorder {
     }
 
     public void startRecording() {
+        start();
+    }
+
+    /**
+     * Manual mode: the recording is cut at the speaker's pauses and each part is handed on through
+     * {@link Callback#onPhrase} while recording goes on (see {@link PhraseSplit}); the last part comes through
+     * {@link Callback#onVoice} as before, empty when nothing was said after the last cut.
+     */
+    public void setPhraseSplitting(boolean on) {
+        phraseSplitting = on;
+    }
+
+    /**
+     * Starts the recorder unless it is already running. {@link #start()} restarts a running recorder, and the
+     * utterance in progress was lost: the end of a translation turned the mic "on" again while the speaker was
+     * already saying the next sentence, and that sentence was never recognised.
+     */
+    public void startIfIdle() {
+        synchronized (lifecycleLock) {
+            if (mThread != null && running && !destroyed) return;
+        }
         start();
     }
 
@@ -549,8 +574,14 @@ public class Recorder {
                             }
                             mLastVoiceHeardMillis = now;
                             if (now - (mVoiceStartedMillis - global.getPrevVoiceDuration()) > MAX_SPEECH_LENGTH_MILLIS) {  //if we are listening voice for more than MAX_SPEECH_LENGTH_MILLIS
-                                executeEnd();
-                                if (isManualMode) running = false;   // one press, one utterance (see below)
+                                if (isManualMode && phraseSplitting && manualLastSpeechMillis != 0
+                                        && PhraseSplit.saidSinceCut(manualLastSpeechMillis, phraseCutMillis)) {
+                                    executePhrase(now);   // a long talk goes on in parts instead of ending at the cap
+                                    // (only while speech goes on: the room's sound alone still ends the recording)
+                                } else {
+                                    executeEnd();
+                                    if (isManualMode) running = false;   // one press, one utterance (see below)
+                                }
                             } else if (isManualMode && manualLastSpeechMillis != 0
                                     && now - manualLastSpeechMillis > Math.max(global.getSpeechTimeout(), MANUAL_SILENCE_END_MILLIS)) {
                                 // the speaker spoke and then stayed quiet: end without waiting for a tap or the 29 s cap
@@ -559,6 +590,10 @@ public class Recorder {
                                 // and the mic closes: kept open, it went on recording the room in 28 s pieces that nobody
                                 // recognized, each one pausing the TTS, even with the app in the background
                                 running = false;
+                            } else if (isManualMode && phraseSplitting && PhraseSplit.shouldCut(now, manualLastSpeechMillis,
+                                    phraseCutMillis, getMBufferRangeSize(startVoiceIndex, tailIndex), sampleRate)) {
+                                // a pause: the part so far is recognised and translated now, recording goes on
+                                executePhrase(now);
                             }
                         } else if (mLastVoiceHeardMillis != Long.MAX_VALUE) {   // use Long's maximum limit to indicate that we have no voice (the mic is not listening)
                             if ((now - mLastVoiceHeardMillis > global.getSpeechTimeout()) || shouldVirtualMuteMic()) {  //if we had not heard voice for global.getSpeechTimeout() ms or the mic is virtually muted
@@ -589,6 +624,7 @@ public class Recorder {
         //vadChunkFill = 0;
         mLastVoiceHeardMillis = Long.MAX_VALUE;
         manualLastSpeechMillis = 0;
+        phraseCutMillis = 0;
     }
 
     /** Runs on the dying audio thread, after ProcessVoice has released everything. */
@@ -615,16 +651,15 @@ public class Recorder {
         if (mLastVoiceHeardMillis == Long.MAX_VALUE) {
             return; // no utterance in progress; emitting here would ship stale buffer contents
         }
-        final int voiceLength = getMBufferRangeSize(startVoiceIndex, tailIndex);
-        final float[] data = new float[voiceLength];
-        int circularIndex = startVoiceIndex;
-        for (int i = 0; i < voiceLength; i++) {
-            data[i] = mBuffer[circularIndex];
-            circularIndex = (circularIndex + 1 == mBuffer.length) ? 0 : circularIndex + 1;
-        }
+        // after a phrase cut with nothing said since, what is left is silence: handed on empty (the recording is
+        // over, nothing to recognise; Whisper makes up text for silence)
+        final boolean silentTail = phraseCutMillis != 0 && !PhraseSplit.saidSinceCut(manualLastSpeechMillis, phraseCutMillis);
+        final float[] data = silentTail ? new float[0] : copyVoice(startVoiceIndex, tailIndex);
+        final int voiceLength = data.length;
 
         mLastVoiceHeardMillis = Long.MAX_VALUE;
         manualLastSpeechMillis = 0;
+        phraseCutMillis = 0;
         startVoiceIndex = 0;
 
         mCallback.onVoice(data, voiceLength);
@@ -636,6 +671,34 @@ public class Recorder {
     private void executeDismiss() {
         mLastVoiceHeardMillis = Long.MAX_VALUE;
         manualLastSpeechMillis = 0;
+        phraseCutMillis = 0;
+    }
+
+    /** The audio between begin and end (circular). Audio thread only. */
+    private float[] copyVoice(int begin, int end) {
+        final int length = getMBufferRangeSize(begin, end);
+        final float[] data = new float[length];
+        int circularIndex = begin;
+        for (int i = 0; i < length; i++) {
+            data[i] = mBuffer[circularIndex];
+            circularIndex = (circularIndex + 1 == mBuffer.length) ? 0 : circularIndex + 1;
+        }
+        return data;
+    }
+
+    /**
+     * Manual mode with phrase splitting: hands on the part recorded so far and goes on recording; the next part
+     * starts with a short lead-in of the pause. Audio thread only.
+     */
+    private void executePhrase(long now) {
+        if (mLastVoiceHeardMillis == Long.MAX_VALUE) return;
+        final float[] data = copyVoice(startVoiceIndex, tailIndex);
+        int keep = PhraseSplit.leadInSamples(data.length, sampleRate);
+        startVoiceIndex = tailIndex - keep >= 0 ? tailIndex - keep : mBuffer.length + (tailIndex - keep);
+        phraseCutMillis = now;
+        mVoiceStartedMillis = now;   // the length cap counts per part
+        Log.d(TAG, "phrase cut: " + data.length + " samples");
+        mCallback.onPhrase(data, data.length);
     }
 
     private int getMBufferSize(){
@@ -898,6 +961,14 @@ public class Recorder {
          */
         public void onVoice(@NonNull float[] data, int size) {
             Log.e("recorder","onVoice");
+        }
+
+        /**
+         * Manual mode with phrase splitting: a part of the recording, cut at a pause, while recording goes on
+         * (the recording's last part comes through {@link #onVoice}). By default handled like a whole utterance.
+         */
+        public void onPhrase(@NonNull float[] data, int size) {
+            onVoice(data, size);
         }
 
         /**

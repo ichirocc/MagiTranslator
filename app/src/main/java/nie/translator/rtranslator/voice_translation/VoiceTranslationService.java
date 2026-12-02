@@ -244,7 +244,9 @@ public abstract class VoiceTranslationService extends GeneralService {
                 initializeVoiceRecorder();
             }
             if (mVoiceRecorder != null && !isMicMute) {
-                mVoiceRecorder.start();
+                //not a restart: the end of a translation used to restart a running recorder, and the sentence the
+                //speaker was already saying was lost
+                mVoiceRecorder.startIfIdle();
             }
         }
     }
