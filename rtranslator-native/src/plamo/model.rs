@@ -254,10 +254,14 @@ impl Model {
             dequant_q4_k(&self.g.bytes[eo + t.id as usize * rb..eo + (t.id as usize + 1) * rb], &mut x[k * d..(k + 1) * d]);
         }
         let scale = 1.0f32 / (HD as f32).sqrt();
+        let mut lap = Lap::new();
+        lap.lap(0);
         for (il, l) in self.layers.iter().enumerate() {
             let h = self.norm_mul(&x, &l.attn_norm, d);
+            lap.lap(1);
             let mut qkv = matmul_rows(&self.w(l.qkv), qkv_w, d, &h, nt, nth, as_one);
             if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.attn_qkv.weight"), &h, d, &mut qkv, qkv_w); }
+            lap.lap(2);
             let rp = self.rope(il);
             let mut q = vec![0f32; nt * nh * HD];
             let mut kk = vec![0f32; nt * kw];
@@ -272,12 +276,14 @@ impl Model {
                 rp.apply(&c, &mut q[t * nh * HD..(t + 1) * nh * HD]);
                 rp.apply(&c, &mut kk[t * kw..(t + 1) * kw]);
             }
+            lap.lap(3);
             for (t, tk) in toks.iter().enumerate() {
                 for i in 0..kw {
                     kv.k[il][tk.cell * kw + i] = f32_to_f16(kk[t * kw + i]);
                     kv.v[il][tk.cell * kw + i] = f32_to_f16(qkv[t * qkv_w + nh * HD + kw + i]);
                 }
             }
+            lap.lap(4);
             // fused kv_rows (unified cache, flash attention): attention runs over the cells of the token's
             // sequence in cell order, padded with -1 to a multiple of 256 (llama_kv_cache::get_n_kv_rows /
             // get_seq_cells); the split-KV path is never taken with kv_rows. The SWA cache lists only the cells
@@ -298,6 +304,7 @@ impl Model {
                     vc[g][r * HD..(r + 1) * HD].copy_from_slice(&kv.v[il][src..src + HD]);
                 }
             }
+            lap.lap(5);
             let mut att = vec![0f32; nt * nh * HD];
             let visible: Vec<Vec<bool>> = toks.iter().map(|tk| (0..n_rows).map(|r| rows.get(r).map_or(false, |&c| {
                 let cc = kv.cells[c].unwrap();
@@ -326,8 +333,10 @@ impl Model {
                         }
                 });
             }
+            lap.lap(6);
             let mut ao = matmul_rows(&self.w(l.wo), d, nh * HD, &att, nt, nth, as_one);
             if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.attn_output.weight"), &att, nh * HD, &mut ao, d); }
+            lap.lap(7);
             let mut res = x;
             // the last layer keeps only the output row (get_rows) from here on
             let last = il + 1 == self.layers.len();
@@ -339,18 +348,24 @@ impl Model {
             let a = self.norm_mul(&ao, &l.post_attn, d);
             let r1: Vec<f32> = a.iter().zip(&res).map(|(p, q)| p + q).collect();
             let fnm = self.norm_mul(&r1, &l.ffn_norm, d);
+            lap.lap(8);
             let mut up = matmul_rows(&self.w(l.up), 2 * nff, d, &fnm, rows, nth, as_one);
             if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.ffn_up.weight"), &fnm, d, &mut up, 2 * nff); }
+            lap.lap(9);
             let sw = swiglu(&up, nff);
+            lap.lap(10);
             let mut dn = matmul_rows(&self.w(l.down), d, nff, &sw, rows, nth, as_one);
             if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.ffn_down.weight"), &sw, nff, &mut dn, d); }
+            lap.lap(11);
             let p = self.norm_mul(&dn, &l.post_ffn, d);
             x = p.iter().zip(&r1).map(|(p, q)| p + q).collect();
+            lap.lap(12);
         }
         if !logits { return None; }
         let rows = x.len() / d;
         let xl = &x[(rows - out) * d..];
         let hn = self.norm_mul(xl, &self.out_norm, d);
+        let _end = LapEnd(lap);
         if let Some(h) = head {
             let w = if h.q4 { Weights::Q4K(&h.w) } else { Weights::Q6K(&h.w) };
             let part = matmul_rows(&w, h.ids.len(), d, &hn, out, nth, as_one);
@@ -372,6 +387,24 @@ pub struct HeadSubset {
     q4: bool,
     w: Vec<u8>,
 }
+
+/// Phases of forward_head timed when PLAMO_PROFILE is set (seconds, summed per thread; profile_take reads and
+/// clears them).
+pub const PROFILE_PHASES: [&str; 14] = ["embed", "attn_norm", "qkv matmul", "q/k norm+rope", "kv write", "kv gather",
+    "attention", "wo matmul", "post+ffn norm", "up matmul", "swiglu", "down matmul", "post norm+res", "lm head"];
+thread_local! { static PROFILE: std::cell::RefCell<[f64; 14]> = const { std::cell::RefCell::new([0.0; 14]) }; }
+fn profile_on() -> bool { static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new(); *ON.get_or_init(|| std::env::var_os("PLAMO_PROFILE").is_some()) }
+struct Lap(Option<std::time::Instant>);
+impl Lap {
+    fn new() -> Lap { Lap(profile_on().then(std::time::Instant::now)) }
+    fn lap(&mut self, i: usize) {
+        if let Some(t) = self.0 { let e = t.elapsed().as_secs_f64(); PROFILE.with(|p| p.borrow_mut()[i] += e); self.0 = Some(std::time::Instant::now()); }
+    }
+}
+/// times the lm head when it goes out of scope (after the projection, on either return)
+struct LapEnd(Lap);
+impl Drop for LapEnd { fn drop(&mut self) { self.0.lap(13); } }
+pub fn profile_take() -> [f64; 14] { PROFILE.with(|p| std::mem::replace(&mut *p.borrow_mut(), [0.0; 14])) }
 
 /// The first index of the largest logit (Engine's argmax).
 pub fn argmax(l: &[f32]) -> usize {
