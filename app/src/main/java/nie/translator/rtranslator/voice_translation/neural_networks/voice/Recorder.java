@@ -621,6 +621,8 @@ public class Recorder {
                                     phraseCutMillis = now;   // the silence since the last part is not recognised
                                     executeEnd();
                                     running = false;
+                                } else if (getMBufferRangeSize(startVoiceIndex, tailIndex) > PhraseSplit.silenceKeepSamples(sampleRate)) {
+                                    executeSkip(now, PhraseSplit.silenceKeepSamples(sampleRate));   // silence is not kept for the next part
                                 }
                             } else if (isManualMode && manualLastSpeechMillis != 0
                                     && now - manualLastSpeechMillis > Math.max(global.getSpeechTimeout(), MANUAL_SILENCE_END_MILLIS)) {
@@ -630,6 +632,10 @@ public class Recorder {
                                 // and the mic closes: kept open, it went on recording the room in 28 s pieces that nobody
                                 // recognized, each one pausing the TTS, even with the app in the background
                                 running = false;
+                            } else if (isManualMode && phraseSplitting && keepListening && manualLastSpeechMillis == 0
+                                    && getMBufferRangeSize(startVoiceIndex, tailIndex) > PhraseSplit.silenceKeepSamples(sampleRate)) {
+                                // conversation mode, nothing said yet: the silence before the first words is dropped too
+                                executeSkip(now, PhraseSplit.silenceKeepSamples(sampleRate));
                             } else if (isManualMode && phraseSplitting && PhraseSplit.shouldCut(now, manualLastSpeechMillis,
                                     phraseCutMillis, getMBufferRangeSize(startVoiceIndex, tailIndex), sampleRate) && phraseGateOpen()) {
                                 // a pause: the part so far is recognised and translated now, recording goes on
@@ -729,7 +735,12 @@ public class Recorder {
 
     /** Conversation mode, nobody speaking: drops the audio so far (silence) and goes on listening. Audio thread only. */
     private void executeSkip(long now) {
-        int keep = PhraseSplit.leadInSamples(getMBufferRangeSize(startVoiceIndex, tailIndex), sampleRate);
+        executeSkip(now, PhraseSplit.leadInSamples(getMBufferRangeSize(startVoiceIndex, tailIndex), sampleRate));
+    }
+
+    /** as above, keeping the last {@code keepSamples} (at most what there is) */
+    private void executeSkip(long now, int keepSamples) {
+        int keep = Math.min(keepSamples, getMBufferRangeSize(startVoiceIndex, tailIndex));
         startVoiceIndex = tailIndex - keep >= 0 ? tailIndex - keep : mBuffer.length + (tailIndex - keep);
         mVoiceStartedMillis = now;
     }

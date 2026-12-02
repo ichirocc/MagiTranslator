@@ -30,7 +30,17 @@ public final class PhraseSplit {
     /** a count that has not moved for this long is not trusted (a result that never came must not hold every cut) */
     static final int IN_FLIGHT_STALE_MILLIS = 30_000;
 
+    /** conversation mode, nobody speaking: silence kept in front of the next speech (the VAD confirms speech a
+     *  little late); older silence is dropped instead of being recognised with the next part (device magi.30: a
+     *  part of 24.6 s, mostly the silence since the previous one, took the encoder 4.5 s instead of 2) */
+    static final int SILENCE_KEEP_MILLIS = 1000;
+
     private PhraseSplit() {}
+
+    /** samples of SILENCE_KEEP_MILLIS */
+    public static int silenceKeepSamples(int sampleRate) {
+        return (int) ((long) SILENCE_KEEP_MILLIS * Math.max(0, sampleRate) / 1000);
+    }
 
     // a Japanese part ending in a particle, a て/で form or a comma: the sentence goes on in the next part
     private static final java.util.regex.Pattern JA_CONTINUES = java.util.regex.Pattern.compile(

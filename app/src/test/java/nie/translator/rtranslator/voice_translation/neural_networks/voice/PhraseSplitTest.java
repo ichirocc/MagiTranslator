@@ -102,6 +102,7 @@ public class PhraseSplitTest {
         yes(PhraseSplit.idleTooLong(t + PhraseSplit.KEEP_LISTENING_IDLE_MILLIS + 1, t, t - 1000), "3 min without speech: ends");
         yes(PhraseSplit.idleTooLong(t + PhraseSplit.KEEP_LISTENING_IDLE_MILLIS + 1, 0, t), "nothing said since the start: ends after 3 min");
         yes(PhraseSplit.leadInSamples(100, 16000) == 100, "lead-in never longer than the part");
+        yes(PhraseSplit.silenceKeepSamples(16000) == 16000, "conversation mode keeps 1 s of silence before speech");
         // a part cut in the middle of a sentence waits for the next one
         yes(PhraseSplit.jaContinues("フィルターさんを"), "「古田さんを」 goes on");
         yes(PhraseSplit.jaContinues("ベッドに移乗して"), "て form goes on");

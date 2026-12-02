@@ -827,13 +827,31 @@ public class Recognizer extends NeuralNetworkApi {
      * probability score, otherwise renormalising over the Devanagari subset would inflate the Nepali
      * score and break the two-language auto detection (e.g. ja vs ne).
      */
+    /** first timestamp token (<|0.00|>) of the multilingual Whisper vocabulary */
+    private static final int TIMESTAMP_BEGIN_TOKEN_ID = 50364;
+
+    /**
+     * The logits with the timestamp tokens ruled out when one of them would win: decoding runs with
+     * <|notimestamps|>, yet the model still wrote <|0.00|> at the start (device magi.30: 「<|0.00|>明日は…」 shown and
+     * translated). Unchanged (no copy) in the usual case.
+     */
+    static float[] withoutTimestamps(float[] raw) {
+        if (raw.length <= TIMESTAMP_BEGIN_TOKEN_ID) return raw;
+        int best = 0;
+        for (int t = 1; t < raw.length; t++) if (raw[t] > raw[best]) best = t;
+        if (best < TIMESTAMP_BEGIN_TOKEN_ID) return raw;
+        float[] logits = raw.clone();
+        java.util.Arrays.fill(logits, TIMESTAMP_BEGIN_TOKEN_ID, logits.length, Float.NEGATIVE_INFINITY);
+        return logits;
+    }
+
     private float[] constrainedLogits(float[] raw, @Nullable String languageCode, ArrayList<Integer> generated) {
-        if (!"ne".equals(bareLanguage(languageCode))) return raw;
+        if (!"ne".equals(bareLanguage(languageCode))) return withoutTimestamps(raw);
         boolean[] allowed = getNeAllowedTokens();
         if (allowed.length == 0) return raw;
         float[] logits = raw.clone();
         for (int t = 0; t < logits.length; t++) {
-            boolean ok = (t < allowed.length && allowed[t]) || t == EOS_TOKEN_ID;
+            boolean ok = ((t < allowed.length && allowed[t]) || t == EOS_TOKEN_ID) && t < TIMESTAMP_BEGIN_TOKEN_ID;
             if (!ok) logits[t] = Float.NEGATIVE_INFINITY;
         }
         int start = Math.min(3, generated.size());  // outputs of the 3 forced prefix steps are not content
@@ -944,7 +962,8 @@ public class Recognizer extends NeuralNetworkApi {
         String correctedText = text;
 
         //sometimes, even if timestamps are deactivated, Whisper insert those anyway (es. <|0.00|>), so we remove eventual timestamps
-        String regex = "<\\|[^>]*\\|> ";    //with this regex we remove all substrings of the form "<|something|> "
+        //also with no space after it: 「<|0.00|>明日は…」 was shown and translated with the marker (device magi.30)
+        String regex = "<\\|[^>]*\\|>\\s*";    //with this regex we remove all substrings of the form "<|something|> "
         correctedText = correctedText.replaceAll(regex, "");
 
         //we remove eventual white space from both ends of the text
