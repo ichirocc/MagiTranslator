@@ -254,3 +254,42 @@ C型肝炎	हेपाटाइटिस सी
 # capture sensorielle (regards, paroles douces, touchers professionnels) / manutention relationnelle
 優しい言葉	नरम र सकारात्मक बोली
 関係性を保つ移乗介助	सम्बन्ध नतोडी सार्ने सहायता
+# Humanitude philosophy text, natural care-training Nepali (the owner's NG/OK table, 2026-12-02): the model's
+# literal choices on the left were wrong for people / care (NG in the comment)
+# NG 'एक मानिस' को रूपमा उपलब्ध राख्नु (keeping a thing available)
+ひとりの人間として	एक व्यक्तिको रूपमा
+人間として尊重	व्यक्तिको रूपमा सम्मान
+存在を尊重	अस्तित्वलाई सम्मान
+# NG पाउने मान्छे (colloquial "the one who gets")
+ケアを受ける人	हेरचाह पाउने व्यक्ति
+ケアを受ける方	हेरचाह पाउने व्यक्ति
+# NG तकनीक (machine / engineering word)
+接し方	व्यवहार गर्ने तरिका
+優しい接し方	नरम व्यवहार गर्ने तरिका
+関わり方	व्यवहार गर्ने तरिका
+ケアのテクニック	हेरचाहको तरिका
+# NG आँखा मिलाउनु (literal); 目線を合わせる (eye level) is a separate entry above
+目を合わせ	आँखा जुधाउनु
+アイコンタクト	आँखा जुधाउनु
+# NG कार्यहरू हराएपछि ("after the tasks got lost")
+機能が失われ	क्षमता कमजोर हुँदै जानु
+機能が低下	क्षमता कमजोर हुँदै जानु
+機能低下	क्षमता कमजोर हुनु
+# NG एउटै मानिस ("the same one person"), सन्देश पठाउनु (mail / send)
+同じ人間	समान मानिस
+メッセージを送り	सन्देश दिनु
+# NG अनिच्छुक हुनु (office language)
+ケアを嫌が	हेरचाह गराउन नमान्नु
+# NG हात हटाएर टाढा गर्नु (word for word)
+手を払いのけ	हात पन्छाउनु
+# NG अन्यायपूर्ण (unjust, against law / morals)
+理不尽な攻撃	अकारण आक्रमण
+# NG लुगा उताराएको (wrong causative)
+服を脱がされ	लुगा फुकालिदिनु
+服を脱がせ	लुगा फुकाल्नु
+# NG समाधान गर्ने तरिका ("way of solving")
+ケアする側	हेरचाह गर्ने पक्ष
+# NG मानसिक सिद्धान्त, अभ्यास (practice / drill) for the workplace
+精神論	मानसिक सोच मात्र
+現場の忙しさ	कार्यस्थलको व्यस्तता
+介護現場	हेरचाह गर्ने कार्यस्थल
