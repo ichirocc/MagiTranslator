@@ -1095,13 +1095,21 @@ public class Recognizer extends NeuralNetworkApi {
         multiCallbacks.remove(callback);
     }
 
+    /** Japanese care words misheard as homophones (ベッドに異常して -> 移乗して), fixed before anyone sees the text */
+    private static String careFixed(String text, String languageCode) {
+        return "ja".equals(bareLanguage(languageCode)) && text != null && !text.equals(UNDEFINED_TEXT) ? JaCareAsrFix.fix(text) : text;
+    }
+
     private void notifyResult(String text, String languageCode, double confidenceScore, boolean isFinal) {
+        text = careFixed(text, languageCode);
         for (RecognizerListener callback : callbacks) {   //a snapshot: removals during the walk do not skip or overflow
             callback.onSpeechRecognizedResult(text, languageCode, confidenceScore, isFinal);
         }
     }
 
     private void notifyMultiResult(String text1, String languageCode1, double confidenceScore1, String text2, String languageCode2, double confidenceScore2) {
+        text1 = careFixed(text1, languageCode1);
+        text2 = careFixed(text2, languageCode2);
         for (RecognizerMultiListener callback : multiCallbacks) {
             callback.onSpeechRecognizedResult(text1, languageCode1, confidenceScore1, text2, languageCode2, confidenceScore2);
         }
