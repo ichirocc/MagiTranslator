@@ -1,0 +1,25 @@
+{
+ "fa": 125,
+ "missed": {
+  "ja-ne dir": 51,
+  "ja-ne neg": 111,
+  "ja-ne num": 0,
+  "ja-ne order": 214,
+  "ja-ne past": 281,
+  "ja-ne person": 573,
+  "ja-ne qty": 126,
+  "ja-ne req": 150,
+  "ja-ne temp": 54,
+  "ja-ne time": 30,
+  "ne-ja dir": 106,
+  "ne-ja neg": 300,
+  "ne-ja num": 0,
+  "ne-ja order": 186,
+  "ne-ja past": 308,
+  "ne-ja person": 24,
+  "ne-ja qty": 42,
+  "ne-ja req": 344,
+  "ne-ja temp": 4,
+  "ne-ja time": 4
+ }
+}
