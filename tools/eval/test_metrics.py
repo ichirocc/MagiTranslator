@@ -70,6 +70,7 @@ class NegationTest(unittest.TestCase):
         self.assertEqual(M.hard_count(M.validate("आमालाई जापानी खाना एकदम मन पर्छ।", "母は日本料理が大好きです。", "ne-ja")), 0)
         self.assertEqual(M.hard_count(M.validate("म इन्डोनेसियाली हुँ।", "インドネシア人です。", "ne-ja")), 0)
         self.assertEqual(M.hard_count(M.validate("雨の日はどうしているんですか。", "पानी परेको दिन के गर्नुहुन्छ?", "ja-ne")), 0)
+        self.assertEqual(M.numbers("साढे दुई बजे सकिन्छ।"), ["2", "30"])
         self.assertEqual(M.hard_count(M.validate("तानाका जीले नुहाउन मान्नुभएको छैन।", "田中さんが入浴を拒否されています。", "ne-ja")), 0)
         self.assertFalse(M.ne_has_negation("संकोच नमानी सल्लाह गर्नुहोस् है।"))
         self.assertTrue(M.ne_has_negation("बुझ्नुभएन भने नहिचकिचाई सोध्नुहोस्।"))
