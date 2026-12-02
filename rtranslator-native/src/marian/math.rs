@@ -350,7 +350,7 @@ pub fn gemm_threads() -> usize {
         std::env::var("RTRANSLATOR_THREADS")
             .ok()
             .and_then(|v| v.parse().ok())
-            .unwrap_or_else(|| std::thread::available_parallelism().map(|n| n.get()).unwrap_or(1).min(4))
+            .unwrap_or_else(|| crate::onnx::pool::cpu_count().min(4))
             .max(1)
     })
 }

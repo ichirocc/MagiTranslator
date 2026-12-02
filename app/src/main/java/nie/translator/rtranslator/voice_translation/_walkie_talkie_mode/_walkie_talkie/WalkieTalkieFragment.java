@@ -599,9 +599,9 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         //~29 s limit and the next one started, every 27.8 s for 30 minutes (device log magi.27). Only the button that
         //is listening is stopped (the service has one recorder: stopping another side would end this one too).
         if (!isMicAutomatic && walkieTalkieServiceCommunicator != null) {
-            if (leftMicrophone != null && leftMicrophone.isListening()) walkieTalkieServiceCommunicator.stopRecognizingFirstLanguage();
-            else if (rightMicrophone != null && rightMicrophone.isListening()) walkieTalkieServiceCommunicator.stopRecognizingSecondLanguage();
-            else if (microphone != null && microphone.isListening()) walkieTalkieServiceCommunicator.stopRecognizingAutoLanguage();
+            //dropped, not recognised: stopping like the button translated the half-said audio behind the next screen
+            if ((leftMicrophone != null && leftMicrophone.isListening()) || (rightMicrophone != null && rightMicrophone.isListening())
+                    || (microphone != null && microphone.isListening())) walkieTalkieServiceCommunicator.cancelManualListening();
         }
         mHandler.removeCallbacksAndMessages(null);
         firstLanguageSelector.setOnClickListener(null);

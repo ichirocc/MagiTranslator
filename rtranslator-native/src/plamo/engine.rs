@@ -163,7 +163,7 @@ impl Engine {
                 Err(_) => break,
             }
         }
-        let hw = std::thread::available_parallelism().map_or(1, |n| n.get());
+        let hw = crate::onnx::pool::cpu_count();
         if f.is_empty() || f.contains(&0) { return (hw / 2).max(1); }
         let low = *f.iter().min().unwrap();
         let n = f.iter().filter(|&&v| v > low).count();

@@ -61,6 +61,8 @@ public class WalkieTalkieService extends VoiceTranslationService {
     public static final int GET_SECOND_LANGUAGE = 25;
     public static final int START_MANUAL_RECOGNITION = 26;
     public static final int STOP_MANUAL_RECOGNITION = 27;
+    /** leaving the screen during a manual recording: the audio is dropped, not recognised */
+    public static final int CANCEL_MANUAL_LISTENING = 451;
     public static final int START_RECOGNIZING_FIRST_LANGUAGE = 28;
     public static final int STOP_RECOGNIZING_FIRST_LANGUAGE = 29;
     public static final int START_RECOGNIZING_SECOND_LANGUAGE = 30;
@@ -175,6 +177,23 @@ public class WalkieTalkieService extends VoiceTranslationService {
                                 isMicAutomatic = false;
                                 if(mVoiceRecorder != null) {
                                     mVoiceRecorder.setManualMode(true);
+                                }
+                                break;
+                            case CANCEL_MANUAL_LISTENING:
+                                //the screen went away (settings, home, back) while a manual recording ran: it was stopped
+                                //like the button, so the half-said audio was recognised and translated behind the settings
+                                //screen (device log magi.28, twice). Dropped instead.
+                                if (manualRecognizingFirstLanguage || manualRecognizingSecondLanguage || manualRecognizingAutoLanguage) {
+                                    manualRecordingId++;   //a result already on its way belongs to no recording now
+                                    if (mVoiceRecorder != null) {
+                                        mVoiceRecorder.dismiss();
+                                        mVoiceRecorder.stop();
+                                    }
+                                    manualRecognizingFirstLanguage = false;
+                                    manualRecognizingSecondLanguage = false;
+                                    manualRecognizingAutoLanguage = false;
+                                    manualVoiceHeard = false;
+                                    Log.d("voice", "manual listening cancelled (screen left)");
                                 }
                                 break;
                             case STOP_MANUAL_RECOGNITION:
@@ -739,6 +758,13 @@ public class WalkieTalkieService extends VoiceTranslationService {
         public void stopRecognizingAutoLanguage() {
             Bundle bundle = new Bundle();
             bundle.putInt("command", STOP_RECOGNIZING_AUTO_LANGUAGE);
+            super.sendToService(bundle);
+        }
+
+        /** Drops a manual recording without recognising it (the screen is going away). */
+        public void cancelManualListening() {
+            Bundle bundle = new Bundle();
+            bundle.putInt("command", CANCEL_MANUAL_LISTENING);
             super.sendToService(bundle);
         }
     }
