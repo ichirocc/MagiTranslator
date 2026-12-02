@@ -34,15 +34,18 @@ impl Lora {
         let f16s = |n: &str| -> Result<(Vec<u16>, Vec<u64>), String> {
             let t = g.tensor(n).ok_or(format!("missing {n}"))?;
             if t.ggml_type != GGML_F16 { return Err(format!("{n}: only F16 adapters are supported")); }
-            let len: u64 = t.dims.iter().product();
-            let o = g.data_start + t.offset as usize;
-            Ok((g.bytes[o..o + len as usize * 2].chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect(), t.dims.clone()))
+            // checked: sizes and offsets come from the file (a wrap-around stayed inside the file and read garbage)
+            let len = t.dims.iter().try_fold(1u64, |p, &d| p.checked_mul(d)).ok_or(format!("{n}: size overflow"))?;
+            let o = g.data_start.checked_add(t.offset as usize).ok_or(format!("{n}: offset overflow"))?;
+            let end = (len as usize).checked_mul(2).and_then(|n2| o.checked_add(n2)).filter(|&e| e <= g.bytes.len()).ok_or(format!("{n}: data outside the file"))?;
+            Ok((g.bytes[o..end].chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect(), t.dims.clone()))
         };
         let mut w = std::collections::HashMap::new();
         for t in &g.tensors {
             if let Some(base) = t.name.strip_suffix(".lora_a") {
                 let (a, da) = f16s(&t.name)?;
                 let (b, db) = f16s(&format!("{base}.lora_b"))?;
+                if da.len() < 2 || db.len() < 2 { return Err(format!("{base}: not a matrix")); }
                 let r = db[0] as usize;
                 if da[1] as usize != r { return Err(format!("{base}: rank mismatch")); }
                 let rank = r as f32;
@@ -167,6 +170,21 @@ impl Model {
     pub fn n_layer(&self) -> usize { self.layers.len() }
 
     /// A KV cache of `n_cells` cells for this model's key/value heads.
+    /// Whether every weight of `lora` fits this model: A is rank x inputs and B outputs x rank of the model's own
+    /// tensor of that name. Both PLaMo 3 sizes are "plamo3", so a 2B adapter loaded into the 0.8B model without
+    /// error and garbled every translation (its rows read with the 0.8B widths).
+    pub fn check_lora(&self, lora: &Lora) -> Result<(), String> {
+        for (name, (a, b, r, _)) in &lora.w {
+            let t = self.g.tensor(name).ok_or_else(|| format!("adapter weight {name} is not in the model"))?;
+            if t.dims.len() < 2 { return Err(format!("{name}: not a matrix")); }
+            let (n_in, n_out) = (t.dims[0] as usize, t.dims[1] as usize);
+            if *r == 0 || a.len() != r * n_in || b.len() != n_out * r {
+                return Err(format!("{name}: adapter shape does not fit the model ({n_in} x {n_out}, rank {r}): another model size?"));
+            }
+        }
+        Ok(())
+    }
+
     pub fn new_kv(&self, n_cells: usize) -> KvCache { KvCache::with_width(n_cells, self.layers.len(), self.nkv * HD) }
 
     pub fn gguf(&self) -> &Gguf { &self.g }
@@ -316,4 +334,21 @@ pub fn argmax(l: &[f32]) -> usize {
     let mut b = 0;
     for i in 1..l.len() { if l[i] > l[b] { b = i; } }
     b
+}
+
+#[cfg(test)]
+mod lora_fit_tests {
+    use super::*;
+
+    /// With real files: PLAMO_MODEL (0.8B GGUF), ADAPTER_OK (an adapter for it), ADAPTER_OTHER (one for another size).
+    /// cargo test --lib lora_fit -- --ignored
+    #[test]
+    #[ignore]
+    fn adapter_for_another_model_size_is_refused() {
+        let (Ok(m), Ok(ok), Ok(other)) = (std::env::var("PLAMO_MODEL"), std::env::var("ADAPTER_OK"), std::env::var("ADAPTER_OTHER")) else { return };
+        let model = Model::load(&m).unwrap();
+        assert!(model.check_lora(&Lora::load(&ok, 1.0).unwrap()).is_ok());
+        let e = model.check_lora(&Lora::load(&other, 1.0).unwrap()).unwrap_err();
+        println!("refused: {e}");
+    }
 }
