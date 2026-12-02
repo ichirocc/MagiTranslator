@@ -22,11 +22,20 @@ pub struct Engine {
     eog: Vec<i32>,
     /// last call: prompt tokens, reused tokens, generated tokens, prompt us, generation us
     pub stats: [i64; 5],
-    /// prompt lookup decoding: at most this many drafted tokens checked with each generated one (0: off)
+    /// drafts (prompt lookup, REST): at most this many drafted tokens checked with each generated one (0: off)
     pub draft: usize,
-    /// last call: decoder calls in generation, drafted tokens, drafted tokens accepted
-    pub draft_stats: [i64; 3],
+    /// last call: decoder calls in generation, drafted tokens, drafted tokens accepted, 1 when drafts were used
+    pub draft_stats: [i64; 4],
+    /// per slot: the most frequent continuation (up to `draft` tokens) of each 2- and 3-token n-gram of the
+    /// target-language texts given by set_datastore (REST's datastore, He et al. NAACL 2024)
+    stores: [std::collections::HashMap<Vec<i32>, Vec<i32>>; SLOTS],
+    /// per slot, generation ms per token without drafts [0] and with them [1] (moving averages; NaN: not measured)
+    speed: [[f64; 2]; SLOTS],
+    calls: [u64; SLOTS],
 }
+
+/// every this many calls of a slot, generation runs the way not chosen, so its speed stays measured
+const PROBE_EVERY: u64 = 8;
 
 /// llama_vocab's end-of-generation set: the eos / eot / eom ids and tokens with these texts.
 const EOG_TEXTS: &[&str] = &["<|eot_id|>", "<|eot|>", "<|im_end|>", "<|end|>", "<|return|>", "<|call|>", "<|flush|>", "<|calls|>", "<end_of_turn>",
@@ -44,7 +53,8 @@ impl Engine {
             if let Some(v) = g.get(k).and_then(|v| v.as_u64()) { if !eog.contains(&(v as i32)) { eog.push(v as i32); } }
         }
         let kv = model.new_kv(slot_ctx * SLOTS);
-        Ok(Engine { model, tok, kv, head: 0, cached: [vec![], vec![]], slot_ctx, n_batch: slot_ctx, nth: threads.max(1), eog, stats: [0; 5], draft: 0, draft_stats: [0; 3] })
+        Ok(Engine { model, tok, kv, head: 0, cached: [vec![], vec![]], slot_ctx, n_batch: slot_ctx, nth: threads.max(1), eog, stats: [0; 5], draft: 0, draft_stats: [0; 4],
+            stores: [Default::default(), Default::default()], speed: [[f64::NAN; 2]; SLOTS], calls: [0; SLOTS] })
     }
 
     pub fn is_eog(&self, t: i32) -> bool { self.eog.contains(&t) }
@@ -107,6 +117,52 @@ impl Engine {
         out
     }
 
+    /// The datastore of `slot` (the language it translates into): drafts may continue n-grams of these texts (a
+    /// user's phrase book and terms). Replaces the previous one; empty texts clear it.
+    pub fn set_datastore(&mut self, slot: usize, texts: &[String]) {
+        if slot >= SLOTS { return; }
+        let k = self.draft.max(1);
+        let mut counts: std::collections::HashMap<Vec<i32>, std::collections::HashMap<Vec<i32>, u32>> = Default::default();
+        for t in texts {
+            let s = self.tok.tokenize(t);
+            for n in 2..=3usize {
+                for i in 0..s.len().saturating_sub(n) {
+                    *counts.entry(s[i..i + n].to_vec()).or_default().entry(s[i + n..(i + n + k).min(s.len())].to_vec()).or_default() += 1;
+                }
+            }
+        }
+        let mut ix = std::collections::HashMap::with_capacity(counts.len());
+        for (g, c) in counts {
+            // token by token, the most frequent next token among the continuations that agree so far
+            let mut cands: Vec<(Vec<i32>, u32)> = c.into_iter().collect();
+            let mut best: Vec<i32> = vec![];
+            for pos in 0..k {
+                let mut by: std::collections::HashMap<i32, u32> = Default::default();
+                for (seq, n) in &cands { if seq.len() > pos { *by.entry(seq[pos]).or_default() += n; } }
+                let Some((&t, _)) = by.iter().max_by_key(|(t, n)| (**n, -**t)) else { break };
+                best.push(t);
+                cands.retain(|(seq, _)| seq.len() > pos && seq[pos] == t);
+            }
+            if !best.is_empty() { ix.insert(g, best); }
+        }
+        self.stores[slot] = ix;
+    }
+
+    /// The draft after `t`: the continuation of the last 3 (else 2) tokens where they occurred earlier in this slot's
+    /// prompt and output (prompt lookup decoding), else in its datastore (REST); at most `k` tokens.
+    fn draft_for(&self, slot: usize, t: i32, k: usize) -> Vec<i32> {
+        let ctx = &self.cached[slot];
+        let d = lookup(ctx, t, k);
+        if !d.is_empty() { return d; }
+        let mut tail: Vec<i32> = ctx[ctx.len().saturating_sub(2)..].to_vec();
+        tail.push(t);
+        for n in (2..=3usize).rev() {
+            if tail.len() < n { continue; }
+            if let Some(c) = self.stores[slot].get(&tail[tail.len() - n..]) { return c[..c.len().min(k)].to_vec(); }
+        }
+        vec![]
+    }
+
     /// `toks` at positions pos0.. in one call (one micro-batch), the logits of every row ([rows][n_vocab]), each row
     /// computed as a one-token call would (Model::forward_rows with as_one).
     fn decode_rows(&mut self, slot: usize, toks: &[i32], pos0: usize) -> Option<Vec<f32>> {
@@ -141,8 +197,17 @@ impl Engine {
         let mut out: Vec<u8> = vec![];
         let mut shown = 0;
         let mut generated = 0;
-        self.draft_stats = [0; 3];
+        self.draft_stats = [0; 4];
         let nv = self.model.n_vocab;
+        // drafts when they have been faster for this slot (or not measured yet); every PROBE_EVERY-th call the other
+        // way, so a device where checking a draft costs more than it saves turns them off by itself
+        self.calls[slot] += 1;
+        let use_drafts = self.draft > 0 && {
+            let [plain, drafted] = self.speed[slot];
+            let drafts_better = !(plain.is_finite() && drafted.is_finite()) || drafted <= plain;
+            if self.calls[slot] % PROBE_EVERY == 0 { !drafts_better } else { drafts_better }
+        };
+        self.draft_stats[3] = i64::from(use_drafts);
         // one emitted token: false when the text ends here (end of generation or a stop string)
         let mut emit = |e: &Engine, t: i32, out: &mut Vec<u8>, shown: &mut usize| -> bool {
             if e.is_eog(t) { return false; }
@@ -163,7 +228,7 @@ impl Engine {
             if !emit(self, t, &mut out, &mut shown) { break; }
             let pos = self.cached[slot].len();
             let room = max_tokens - generated - 1;
-            let draft = if self.draft > 0 && room > 0 { lookup(&self.cached[slot], t, self.draft.min(room)) } else { vec![] };
+            let draft = if use_drafts && room > 0 { self.draft_for(slot, t, self.draft.min(room)) } else { vec![] };
             if draft.is_empty() {
                 lg = self.decode(slot, &[t], pos, true);
                 if lg.is_none() { self.drop_slot(slot); return None; }
@@ -197,6 +262,11 @@ impl Engine {
             lg = Some(lgs[i * nv..(i + 1) * nv].to_vec());
         }
         self.stats[2] = generated as i64;
+        if self.draft > 0 && generated >= 8 {
+            let ms = t1.elapsed().as_secs_f64() * 1000.0 / generated as f64;
+            let e = &mut self.speed[slot][usize::from(use_drafts)];
+            *e = if e.is_finite() { 0.7 * *e + 0.3 * ms } else { ms };
+        }
         self.stats[4] = t1.elapsed().as_micros() as i64;
         Some(out)
     }
@@ -259,12 +329,13 @@ fn shown_length(text: &[u8], stops: &[&str]) -> usize {
 }
 
 /// Prompt lookup decoding's draft (Saxena 2023): the tokens that followed the latest earlier occurrence of the last
-/// 3 (else 2, else 1) tokens of `ctx` + `t` in that same sequence, at most `k`.
+/// 3 (else 2) tokens of `ctx` + `t` in that same sequence, at most `k` (one token matched anything: 5% of such
+/// drafts were accepted on the app's translations).
 pub fn lookup(ctx: &[i32], t: i32, k: usize) -> Vec<i32> {
     let mut seq = Vec::with_capacity(ctx.len() + 1);
     seq.extend_from_slice(ctx);
     seq.push(t);
-    for n in (1..=3usize).rev() {
+    for n in (2..=3usize).rev() {
         if seq.len() < n + 1 { continue; }
         let suf = &seq[seq.len() - n..];
         for s in (0..seq.len() - n).rev() {

@@ -18,7 +18,12 @@ pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeL
     let Ok(p) = env.get_string(&path) else { return 0 };
     let p: String = p.into();
     match catch_unwind(|| Engine::open(&p, threads.max(1) as usize, slot_ctx.max(1) as usize)) {
-        Ok(Ok(e)) => crate::handles::insert(e),
+        Ok(Ok(mut e)) => {
+            // drafts of up to 3 tokens (prompt lookup, the datastore set by nativeSetDatastore); the engine keeps
+            // them only while they make generation faster on this device
+            e.draft = 3;
+            crate::handles::insert(e)
+        }
         _ => 0,
     }
 }
@@ -86,10 +91,32 @@ pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeS
     match catch_unwind(AssertUnwindSafe(|| e.set_adapter(p.as_deref(), scale))) { Ok(true) => JNI_TRUE, _ => JNI_FALSE }
 }
 
+/// The target-language texts slot `slot` may draft from (Engine::set_datastore); null or empty clears it.
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeSetDatastore<'l>(mut env: JNIEnv<'l>, _: JClass, handle: jlong, slot: jint, texts: JObjectArray<'l>) -> jboolean {
+    if handle == 0 || slot < 0 { return JNI_FALSE; }
+    let Ok(eh) = crate::handles::get::<Engine>(handle) else { return JNI_FALSE };
+    let mut v: Vec<String> = vec![];
+    if !texts.is_null() {
+        let Ok(n) = env.get_array_length(&texts) else { return JNI_FALSE };
+        for i in 0..n {
+            let Ok(o) = env.get_object_array_element(&texts, i) else { return JNI_FALSE };
+            if o.is_null() { continue; }
+            let js = JString::from(o);
+            if let Ok(t) = env.get_string(&js) { v.push(t.into()); }
+            let _ = env.delete_local_ref(js);
+        }
+    }
+    let mut eg = crate::handles::lock(&eh);
+    let e = &mut *eg;
+    match catch_unwind(AssertUnwindSafe(|| e.set_datastore(slot as usize, &v))) { Ok(()) => JNI_TRUE, _ => JNI_FALSE }
+}
+
+/// prompt tokens, reused, generated, prompt us, generation us, then generation calls, drafted, accepted, drafts used
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeLastStats(env: JNIEnv, _: JClass, handle: jlong) -> jlongArray {
-    let v: [i64; 5] = crate::handles::get::<Engine>(handle).map(|h| crate::handles::lock(&h).stats).unwrap_or([0; 5]);
-    match env.new_long_array(5) {
+    let v: [i64; 9] = crate::handles::get::<Engine>(handle).map(|h| { let e = crate::handles::lock(&h); let mut v = [0i64; 9]; v[..5].copy_from_slice(&e.stats); v[5..].copy_from_slice(&e.draft_stats); v }).unwrap_or([0; 9]);
+    match env.new_long_array(9) {
         Ok(a) => { let _ = env.set_long_array_region(&a, 0, &v); a.into_raw() }
         Err(_) => std::ptr::null_mut(),
     }

@@ -139,6 +139,16 @@
 | PLaMo の Prompt Lookup Decoding | 実装（出力は一致）したが、採用率が低く逆効果なので既定は無効 |
 | 切る位置（WhisperX の「最も静かな点で切る」） | **実装・main**。29 秒の上限で切るときだけ、最後の 3 秒で最も静かな 100 ms の中央で切り、後ろは次の部分へ回す（それまでは上限の瞬間に語の途中で切れていた）。通常の分割はもともと 1 秒以上の無音の中で切っているので変更なし。Silero は真偽値しか返さないため、確率の代わりに RMS を使う。Simul-Whisper の境界語処理は、クロスアテンションの出力がデコーダにないため未実装 |
 
+## 再検討：作業中に新しく見つかった不具合と論文（2026-12-02）
+
+| 新しく見つかった不具合 | 使える論文 | 机上検証・実測 | 対応 |
+|---|---|---|---|
+| 2 言語同時認識（ja 行と ne 行のバッチ）で、動的量子化のスケールを 2 行で共有している。片方の行の結果がもう片方に左右される | *Quantamination: Dynamic Quantization Leaks Your Data Across the Batch*（[arXiv:2604.26505](https://arxiv.org/abs/2604.26505)）、ZeroQuant / LLM.int8() の per-token 量子化（[SmoothQuant での整理](https://arxiv.org/abs/2211.10438)） | 乱数のエンコーダ出力で、ne 行の logits が最大 9.4 ずれ、13 ステップ中 7 ステップで選ぶトークンが変わった（`examples/whisper_batch_coupling.rs`） | **実装・main**（1f462123）。キャッシュ付きデコーダはトークンごとに量子化する。各行が単独で認識した場合とビット単位で一致（x86・arm64）。プレフィックスの一括入力も一致のまま |
+| 前の部分の認識結果をプロンプトにすると、誤りや繰り返しが後の部分に伝わる | openai/whisper [discussion #679](https://github.com/openai/whisper/discussions/679)、*Investigation of Whisper ASR Hallucinations*（[arXiv:2501.11378](https://arxiv.org/abs/2501.11378)）の looping。Whisper は温度フォールバックの後でプロンプトをリセットする | — | **実装・main**（1f462123）。確信度が低い（平均 logprob < −1）、繰り返しを切った、最大長に達した部分の後は、文脈を捨てる |
+| Prompt Lookup の下書きがネパール語の訳文にほとんど当たらない（採用率 5.5%） | REST: Retrieval-Based Speculative Decoding（[NAACL 2024](https://aclanthology.org/2024.naacl-long.88)）、Lookahead Decoding（[arXiv:2402.02057](https://arxiv.org/abs/2402.02057)）、Draft & Verify（自己投機、[arXiv:2309.08168](https://arxiv.org/abs/2309.08168)） | 辞書のネパール語側（約 8,400 件、27.5 万トークン）をデータストアにすると、ja→ne は 1 呼び出しあたり 1.34 → 1.95 トークン（k=3、最多の続き）。実装でも 16/16 文が出力一致し、1.70 トークン、採用率 32% | **実装・main**。`Engine::set_datastore`。Translator が組み込み用語と取り込んだ辞書のネパール語側を渡す。ときどき逆の方式で生成して速度を測り、端末ごとに速い方を自動で選ぶ。Lookahead と Draft & Verify は計算量が多い・層の選定が要るので見送り |
+| デコーダがクロスアテンションを出力しない（Simul-Whisper が使えない） | Simul-Whisper（[arXiv:2406.10052](https://arxiv.org/abs/2406.10052)） | グラフ内の `encoder_attn/Softmax`（12 個）を読み込み時に出力へ追加すれば取り出せる | 未実装。境界語の処理が必要な場面（上限での切断）は、静かな点で切る対応で減らした |
+| プレフィックス（最大 69 行）の全行で出力層（51,865 語彙）を計算していて無駄 | — | 必要なのは SOT 行（無音確率）と最後の 3 行だけ | 未実装（計算の削減のみで結果は変わらない） |
+
 ## 優先順位の提案（効果とコスト）
 
 1. **幻覚文リストを `isNoise` に追加する**：小さい変更で、すぐ効く。

@@ -1,7 +1,9 @@
 //! Prompt lookup decoding in the app's engine: translates a test set as one conversation (the last 3 turns of a
 //! direction as history, built-in glossary terms found in the source) twice, without drafts and with them, and
 //! checks that every translation is byte-identical; prints the decoder calls, drafts and times.
-//! Usage: plamo_pld_check model.gguf testset.tsv terms.tsv [threads] [sentences per direction] [draft]
+//! With datastore files (path:column of the Nepali side), slot 0 (ja->ne) also drafts from them (REST); pairs whose
+//! other side is a test source are left out.
+//! Usage: plamo_pld_check model.gguf testset.tsv terms.tsv [threads] [sentences per direction] [draft] [store.tsv:col ...]
 use rtranslator_native::plamo::engine::Engine;
 
 const TAG: &str = "<|plamo:tag|>";
@@ -22,10 +24,24 @@ fn main() {
         let (src, tgt) = match c[1] { "ja-ne" => ("ja", "ne"), "ne-ja" => ("ne", "ja"), _ => continue };
         if rows.iter().filter(|r| r.0 == src).count() < limit { rows.push((src, tgt, c[3].to_string())); }
     }
-    let mut results: Vec<Vec<(String, u128, [i64; 3], i64)>> = vec![];
+    let test_sources: std::collections::HashSet<String> = rows.iter().map(|r| r.2.clone()).collect();
+    let mut store: Vec<String> = vec![];
+    for spec in a.iter().skip(7) {
+        let (path, col) = spec.split_once(':').unwrap();
+        let col: usize = col.parse().unwrap();
+        for l in std::fs::read_to_string(path).unwrap().lines() {
+            if l.starts_with('#') { continue; }
+            let c: Vec<&str> = l.split('\t').collect();
+            if c.len() < 2 || c.iter().any(|f| test_sources.contains(*f)) { continue; }
+            store.push(c[col].to_string());
+        }
+    }
+    #[allow(clippy::type_complexity)]
+    let mut results: Vec<Vec<(String, u128, [i64; 4], i64)>> = vec![];
     for d in [0usize, draft] {
         let mut e = Engine::open(&a[1], nth, 2048).expect("model");
         e.draft = d;
+        if d > 0 && !store.is_empty() { e.set_datastore(0, &store); }
         let mut hist: std::collections::HashMap<&str, Vec<(String, String)>> = Default::default();
         let mut res = vec![];
         for (src, tgt, text) in &rows {

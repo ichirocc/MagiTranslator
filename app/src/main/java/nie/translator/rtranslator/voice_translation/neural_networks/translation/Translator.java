@@ -341,6 +341,12 @@ public class Translator extends NeuralNetworkApi {
     }
     static final String BUILTIN_PHRASES_ASSET = "jane/phrases_builtin.tsv";
     static final String[] BUILTIN_TERMS_ASSETS = {"jane/terms_builtin_ja_ne.tsv", "jane/terms_builtin_ne_ja.tsv"};
+    /** the Nepali side of a dictionary's entries (terms ja->ne and phrases: the target; terms ne->ja: the source) */
+    private static void nepaliSides(nie.translator.rtranslator.jane.UserDictionary.Parsed p, List<String> out) {
+        boolean neSource = p.kind == nie.translator.rtranslator.jane.UserDictionary.Kind.NE_JA_TERMS;
+        for (nie.translator.rtranslator.jane.UserDictionary.Entry e : p.entries) out.add(neSource ? e.source : e.target);
+    }
+
     private List<nie.translator.rtranslator.jane.UserDictionary.Parsed> builtinTermsParsed;   //read once
 
     /** Built-in term lists (medical and care words the models mistranslate); empty when an asset is unreadable. */
@@ -368,6 +374,9 @@ public class Translator extends NeuralNetworkApi {
     private java.io.File plamoModelFile;
     @Nullable
     private String plamoAdapterStamp;
+    /** Nepali texts of the dictionaries (built-in terms, the user's terms and phrases): PLaMo's draft datastore for ja->ne */
+    private volatile List<String> plamoNeTexts;
+    private String plamoDatastoreStamp;
     /** per slot: prompt + translation tokens (PFML3 header, history, glossary, text, output) */
     private static final int PLAMO_CONTEXT_TOKENS = 2048;
 
@@ -390,6 +399,14 @@ public class Translator extends NeuralNetworkApi {
                 plamoModelFile = model;
                 plamoTranslator = null;
                 plamoAdapterStamp = null;
+                plamoDatastoreStamp = null;
+            }
+            //drafts for ja->ne from the dictionaries' Nepali (REST): the translation is unchanged, only faster
+            List<String> neTexts = plamoNeTexts;
+            if (neTexts != null && !java.util.Objects.equals(janeGlossaryStamp, plamoDatastoreStamp)) {
+                plamoEngine.setDatastore(0, neTexts);
+                plamoDatastoreStamp = janeGlossaryStamp;
+                Log.i("plamo", "draft datastore: " + neTexts.size() + " Nepali texts");
             }
             //personal adapter (imported in Settings): applied when it appears or changes, removed when deleted
             java.io.File adapter = nie.translator.rtranslator.plamo.PlamoModels.adapter(global.getFilesDir());
@@ -430,7 +447,8 @@ public class Translator extends NeuralNetworkApi {
             }
             {   //counts and times only, no text: logged in release builds too (a 71 s translation on the device could not be explained)
                 long[] st = plamoEngine.lastStats();
-                Log.i("plamo", r.candidates.isEmpty() ? "empty" : r.candidates.get(0).label + " prompt=" + st[0] + " reused=" + st[1] + " generated=" + st[2] + " promptMs=" + st[3] / 1000 + " genMs=" + st[4] / 1000);
+                Log.i("plamo", r.candidates.isEmpty() ? "empty" : r.candidates.get(0).label + " prompt=" + st[0] + " reused=" + st[1] + " generated=" + st[2] + " promptMs=" + st[3] / 1000 + " genMs=" + st[4] / 1000
+                        + (st.length >= 9 && st[8] != 0 ? " calls=" + st[5] + " drafted=" + st[6] + " accepted=" + st[7] : ""));
             }
             warmPlamo(pt);
             nie.translator.rtranslator.jane.ReviewMarks.record(r.text, r.needsReview());   //UI shows "要確認" for it
@@ -512,8 +530,11 @@ public class Translator extends NeuralNetworkApi {
             if (janeTranslator == null || !stamp.equals(janeGlossaryStamp)) {
                 nie.translator.rtranslator.jane.Glossary glossary = nie.translator.rtranslator.jane.Glossary.withDefaults();
                 //built-in medical / care terms first: the user's files below override an entry with the same source
-                for (nie.translator.rtranslator.jane.UserDictionary.Parsed p : builtinTerms())
+                List<String> neTexts = new ArrayList<>();
+                for (nie.translator.rtranslator.jane.UserDictionary.Parsed p : builtinTerms()) {
                     nie.translator.rtranslator.jane.UserDictionary.apply(p, glossary, null);
+                    nepaliSides(p, neTexts);
+                }
                 if (user.exists()) {
                     try (java.io.Reader r = new java.io.InputStreamReader(new java.io.FileInputStream(user), java.nio.charset.StandardCharsets.UTF_8)) {
                         glossary.load(r);
@@ -521,8 +542,10 @@ public class Translator extends NeuralNetworkApi {
                 }
                 nie.translator.rtranslator.jane.PhraseBook phraseBook = new nie.translator.rtranslator.jane.PhraseBook().withFallback(builtinPhrases());
                 //counts only: dictionary contents are never logged
-                for (nie.translator.rtranslator.jane.UserDictionary.Parsed p : nie.translator.rtranslator.jane.UserDictionary.loadDirectory(userDictDir, glossary, phraseBook))
+                for (nie.translator.rtranslator.jane.UserDictionary.Parsed p : nie.translator.rtranslator.jane.UserDictionary.loadDirectory(userDictDir, glossary, phraseBook)) {
                     android.util.Log.i("jane", "user dictionary loaded: " + p);
+                    nepaliSides(p, neTexts);
+                }
                 janeTranslator = new nie.translator.rtranslator.jane.JaNeTranslator(new nie.translator.rtranslator.jane.Backend() {
                     @Override
                     public String translate(String t, String src, String tgt) throws Exception {
@@ -547,6 +570,7 @@ public class Translator extends NeuralNetworkApi {
                 janeGlossary = glossary;
                 janePhraseBook = phraseBook;
                 plamoTranslator = null;   //rebuilt with the new dictionaries on the next PLaMo call
+                plamoNeTexts = neTexts;
                 janeGlossaryStamp = stamp;   //only after a successful (re)build, so a failed read is retried
             }
             String plamo = which == JANE_WITHOUT_PLAMO ? null : translateJaNeWithPlamo(text, in, out);

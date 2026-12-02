@@ -89,7 +89,9 @@ public final class PlamoEngine implements TextCompletion, Closeable {
             java.util.function.Consumer<String> log = callLog;
             if (log != null && st != null && st.length >= 5) log.accept("slot=" + slot + " prompt=" + st[0] + " reused=" + st[1]
                     + " generated=" + st[2] + " promptMs=" + st[3] / 1000 + " genMs=" + st[4] / 1000
-                    + " wallMs=" + (System.nanoTime() - t0) / 1_000_000 + (out == null ? " failed" : ""));
+                    + " wallMs=" + (System.nanoTime() - t0) / 1_000_000
+                    + (st.length >= 9 && st[8] != 0 ? " calls=" + st[5] + " drafted=" + st[6] + " accepted=" + st[7] : "")
+                    + (out == null ? " failed" : ""));
         }
         if (out == null && cancel != null && cancel.getAsBoolean()) throw new IOException("PLaMo generation cancelled");
         if (out == null) throw new IOException("PLaMo generation failed (prompt too long or decode error)");
@@ -113,6 +115,18 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     public synchronized boolean setAdapter(File adapter, float scale) throws IOException {
         if (handle == 0) throw new IOException("engine closed");
         return nativeSetAdapter(handle, adapter == null ? null : adapter.getAbsolutePath(), scale);
+    }
+
+    /**
+     * Target-language texts that slot {@code slot} may draft from (the user's phrase book and terms): generation checks
+     * the continuation of a matching n-gram along with each token and keeps what the model itself would have chosen
+     * (REST, He et al. 2024), so the translation is unchanged; the engine drafts only while it is faster on this
+     * device. Null or empty clears it. Contents are not logged.
+     */
+    public synchronized boolean setDatastore(int slot, java.util.List<String> texts) throws IOException {
+        if (handle == 0) throw new IOException("engine closed");
+        if (slot < 0 || slot >= SLOTS) throw new IllegalArgumentException("slot " + slot);
+        return nativeSetDatastore(handle, slot, texts == null ? null : texts.toArray(new String[0]));
     }
 
     /** prompt tokens, of which reused from the cache, generated tokens, prompt microseconds, generation microseconds */
@@ -155,6 +169,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     /** A check the generation loop polls before each token; true stops it (complete() then throws). */
     public void setCancelCheck(java.util.function.BooleanSupplier check) { cancelCheck = check; }
     private static native long[] nativeLastStats(long handle);
+    private static native boolean nativeSetDatastore(long handle, int slot, String[] texts);
     private static native boolean nativeSetAdapter(long handle, String path, float scale);
     private static native void nativeFree(long handle);
 }
