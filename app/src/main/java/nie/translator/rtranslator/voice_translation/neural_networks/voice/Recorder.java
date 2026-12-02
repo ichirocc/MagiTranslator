@@ -734,8 +734,14 @@ public class Recorder {
             // enough; the audio before the start is kept in the buffer); once recording, one near block continues it
             return mLastVoiceHeardMillis == Long.MAX_VALUE ? confirmed : nearSpeech;
         }else{
-            // the recording runs until end() or until speech is followed by silence (see ProcessVoice)
-            if (vad != null && anySpeechChunk(buffer, begin, end)) manualLastSpeechMillis = System.currentTimeMillis();
+            // the recording runs until end() or until speech is followed by silence (see ProcessVoice). Speech counts
+            // only when it is also near (the noise gate, as in automatic mode): the VAD alone kept finding "speech" in
+            // the room's sound after the speaker had finished, so the 1.5 s of silence never came and every manual
+            // utterance ran to the 29 s cap (device 2026-12-02: a 2 s sentence ended 28 s after the press)
+            double level = NoiseGate.rms(buffer, begin, end);
+            boolean near = noiseGate.isNear(level);
+            if (!isSystemSpeaking) noiseGate.observe(level);
+            if (vad != null && near && anySpeechChunk(buffer, begin, end)) manualLastSpeechMillis = System.currentTimeMillis();
             return true;
         }
     }
