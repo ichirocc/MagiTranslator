@@ -128,12 +128,14 @@ public class Global extends Application implements DefaultLifecycleObserver {
         createNotificationChannel();
         SharedPreferences sharedPreferences = getSharedPreferences("default", Context.MODE_PRIVATE);
         useTatoeba = sharedPreferences.getBoolean("useTatoeba", false);
-        useTranslationDictionaries = sharedPreferences.getBoolean("useTranslationDictionaries", false);
-        useMozillaForVoiceTranslation = sharedPreferences.getBoolean("useMozillaForVoiceTranslation", false);
+        //the word dictionaries (each language <-> English, no Nepali) and Mozilla's Bergamot models (English <->
+        //Japanese / Vietnamese) cannot translate into Nepali: not used (user decision 2026-12-02)
+        useTranslationDictionaries = false;
+        useMozillaForVoiceTranslation = false;
         //default (until the user sets it): memory first on phones with 8 GB or less (totalMem of an 8 GB phone reads about
         //7,400-7,700 MB, so 7000 left them on the faster, larger encoder while PLaMo 2B (1.8 GB) shares the memory)
         whisperReducedRam = sharedPreferences.getBoolean("whisperReducedRam", getTotalRamSize() <= 9000);
-        translationMode = sharedPreferences.getInt("selectedTranslationModel", Translator.MOZILLA);
+        translationMode = withoutMozilla(sharedPreferences.getInt("selectedTranslationModel", Translator.MADLAD_CACHE));
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             REQUIRED_PERMISSIONS_NOTIFICATIONS = new String[]{
@@ -258,7 +260,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
         if(translator != null){
             mode = translator.getMode();
         }else{
-            mode = sharedPreferences.getInt("selectedTranslationModel", Translator.MOZILLA);
+            mode = withoutMozilla(sharedPreferences.getInt("selectedTranslationModel", Translator.MADLAD_CACHE));
         }
         boolean qualityLow = sharedPreferences.getBoolean("languagesNNQualityLow", false);
         ArrayList<CustomLocale> languages = Translator.getSupportedLanguages(Global.this, qualityLow, mode);  //in the case of mozilla, this method will return all the supported languages, not only the installed ones, so for mozilla we will use the getMozillaLanguages method
@@ -340,6 +342,8 @@ public class Global extends Application implements DefaultLifecycleObserver {
     public ArrayList<MozillaLanguageDownloadInfo> getMozillaLanguagesDownloadInfo(final boolean recycleResult){
         String downloadFolder = getFilesDir().getAbsolutePath()+"/Translation/Mozilla/";
         ArrayList<MozillaLanguageDownloadInfo> languageDownloadInfos = new ArrayList<>();
+        //Mozilla's models (English <-> Japanese / Vietnamese) cannot translate into Nepali: none offered any more
+        if (languageDownloadInfos.isEmpty()) return languageDownloadInfos;
         for(Translator.MozillaLanguageInfo langInfo : getMozillaLanguagesInfo(recycleResult)){
             //MagiTranslator: only the focus languages are mirrored in our own release (ModelSources)
             if (!java.util.Arrays.asList(Translator.FOCUS_LANGUAGES).contains(langInfo.lang.getLanguage())) continue;
@@ -558,14 +562,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
                         true,
                         false
                 ),
-                new DownloadInfo(
-                        "TranslationDictionaries.zip",
-                        nie.translator.rtranslator.downloader.ModelSources.url("TranslationDictionaries.zip"),
-                        downloadFolder + "/Translation/",
-                        108000,
-                        false,
-                        true
-                ),
+                //no TranslationDictionaries.zip (108 MB): word dictionaries to and from English, none for Nepali
         });
     }
 
@@ -958,11 +955,11 @@ public class Global extends Application implements DefaultLifecycleObserver {
     }
 
     public boolean isUseTranslationDictionaries(){
-        return useTranslationDictionaries;
+        return false;   //no Nepali in the word dictionaries: not used
     }
 
     public boolean isUseMozillaForVoiceTranslation() {
-        return useMozillaForVoiceTranslation;
+        return false;   //Bergamot has no Nepali: not used
     }
 
     public boolean isWhisperReducedRam() {
@@ -1014,12 +1011,21 @@ public class Global extends Application implements DefaultLifecycleObserver {
     public void reloadResourcePreferences() {
         SharedPreferences sharedPreferences = getSharedPreferences("default", Context.MODE_PRIVATE);
         useTatoeba = sharedPreferences.getBoolean("useTatoeba", false);
-        useTranslationDictionaries = sharedPreferences.getBoolean("useTranslationDictionaries", false);
-        useMozillaForVoiceTranslation = sharedPreferences.getBoolean("useMozillaForVoiceTranslation", false);
-        translationMode = sharedPreferences.getInt("selectedTranslationModel", Translator.MOZILLA);
+        useTranslationDictionaries = false;   //not used: no Nepali (see onCreate)
+        useMozillaForVoiceTranslation = false;
+        translationMode = withoutMozilla(sharedPreferences.getInt("selectedTranslationModel", Translator.MADLAD_CACHE));
+    }
+
+    /** Mozilla (Bergamot, no Nepali) is no translation model any more: a stored choice of it becomes Madlad. */
+    public static int withoutMozilla(int mode) {
+        return mode == Translator.MOZILLA ? Translator.MADLAD_CACHE : mode;
     }
 
     public void setTranslationStatus(int translationMode, boolean useMozillaForVoiceTranslation, boolean useTatoeba, boolean useTranslationDicts, @NonNull Translator.GeneralListener listener) {
+        //Mozilla and the word dictionaries cannot translate into Nepali: never turned on
+        translationMode = withoutMozilla(translationMode);
+        useMozillaForVoiceTranslation = false;
+        useTranslationDicts = false;
         boolean changed = this.translationMode != translationMode
                 || this.useMozillaForVoiceTranslation != useMozillaForVoiceTranslation
                 || this.useTatoeba != useTatoeba

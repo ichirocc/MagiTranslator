@@ -85,8 +85,9 @@ public class LanguageResourcesManager {
         tatoebaDb = new TatoebaDbWrapper(tatoebaDbPath);
         BergamotTranslator.initializeService();
         DictionaryTranslator.initializeService(translationDictionariesDbPath);
-        //we load the deu translation dictionary (to and from English) because it will be used for the LID for the English language (I chose to use the deu dict because it is by far the biggest)
-        DictionaryTranslator.loadDictionary(new CustomLocale("deu"));
+        //the word dictionaries (each language <-> English, none for Nepali) are not used and no longer downloaded: the
+        //deu dictionary that was loaded here for English detection is not loaded (one-word detection goes on with
+        //Lingua and FastText)
         setStatus(useMozillaForTranslation, useMozillaForVoiceTranslation, useTatoeba, useTranslationDictionaries,
                 firstTextLanguage, secondTextLanguage, firstLanguage, secondLanguage, null);
     }
@@ -220,6 +221,15 @@ public class LanguageResourcesManager {
         }
     }
 
+    /**
+     * The language code Tatoeba uses for a language: its ISO 639-3 code, except Nepali, which Tatoeba files under the
+     * individual language npi (Locale gives the macrolanguage nep): the Japanese -> Nepali pairs were never found.
+     */
+    static String tatoebaCode(CustomLocale lang) {
+        String c = lang.getISO3Language();
+        return "nep".equals(c) ? "npi" : c;
+    }
+
     public Map<String, LinksData.DataMap> getTatoebaLinks() {
         return tatoebaLinks;
     }
@@ -305,7 +315,7 @@ public class LanguageResourcesManager {
                 BergamotTranslator.loadModelIntoCache(global, tgtLang);
             }
         }
-        if(useTranslationDictionaries || rtranslatorMode == Global.RTranslatorMode.WALKIE_TALKIE_MODE){  // WalkieTalkie mode must always have dicts loaded for LID
+        if(useTranslationDictionaries){   //never: the word dictionaries are not used (no Nepali); one-word LID goes on with Lingua / FastText
             if (!srcLang.getISO3Language().equals("eng")) {
                 DictionaryTranslator.loadDictionary(srcLang);
             }
@@ -316,7 +326,8 @@ public class LanguageResourcesManager {
         if(useTatoeba){
             String langPairCode = srcLang.getISO3Language() + "-" + tgtLang.getISO3Language();
             if(!tatoebaLinks.containsKey(langPairCode)){
-                LinksData.DataMap links = tatoebaDb.getLinkData(srcLang.getISO3Language(), tgtLang.getISO3Language());
+                //the map keeps the app's codes ("jpn-nep"), the database is asked with Tatoeba's (Nepali is npi there)
+                LinksData.DataMap links = tatoebaDb.getLinkData(tatoebaCode(srcLang), tatoebaCode(tgtLang));
                 tatoebaLinks.put(
                         langPairCode,
                         links

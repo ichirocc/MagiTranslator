@@ -1,5 +1,15 @@
 # 依存ライブラリ・ツールチェーン（2026-11-26 更新）
 
+## 2026-12-02：ネパール語に翻訳できない辞書・モデルは使わない（ユーザー決定）
+
+| 資源 | 中身 | 扱い |
+|---|---|---|
+| TranslationDictionaries.zip（108 MB） | 72 言語の「各言語⇔英語」単語辞書。ネパール語なし | **使わない**。初回ダウンロードから外し、設定の行を非表示、読み込みもしない（会話モードの 1 語の言語判定は Lingua / FastText で続行） |
+| Mozilla_ja.zip / Mozilla_vi.zip | Bergamot の翻訳モデル（英⇔日、英⇔越）。ネパール語なし | **使わない**。翻訳モデルの選択肢・音声モード用スイッチを非表示、ダウンロード対象から外す。保存済みの選択は Madlad に読み替え |
+| Tatoeba.zip（625 MB） | 有志の例文対訳。日→ネ（コード `npi`）あり | **使う**（任意）。アプリは `nep` で探していて一度も見つからなかったので、データベースを引くときに `npi` に読み替える。日⇔ネでは、会話集（組み込みと利用者の辞書）に無い文だけ、完全一致した Tatoeba の訳を使う（訳は有志のもので未検証） |
+
+**注**：この文書のツールチェーンとライブラリの表は 2026-11-26 時点のもの。その後、onnxruntime-android・Room・C++ ビルド（CMake）は外れていて、今はネイティブが Rust のみ（`rtranslator-native`、直接の依存は jni のみ）。
+
 方針：オーナー指示「ライブラリは最新を取り入れる」。**安定版のみ**（alpha/beta/rc を除く）、**公開から14日以上**経ったものだけを採用。各更新は個別コミット（CI 失敗時に二分探索できるように）。
 確認方法：dl.google.com/android/maven2・repo1.maven.org・jitpack の maven-metadata、services.gradle.org、sdkmanager --list、`git ls-remote --tags`。
 ローカル検証：JDK 21＋Android SDK 36 で `:app:compileReleaseJavaWithJavac`（Java/リソース）と `:app:externalNativeBuildRelease`（ネイティブ）。APK 全体は CI で確認。

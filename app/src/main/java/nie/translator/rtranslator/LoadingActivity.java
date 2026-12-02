@@ -298,10 +298,7 @@ public class LoadingActivity extends GeneralActivity {
         // eventual adaptation of translation model preference
         DownloadManager downloadManager = new DownloadManager(this);
         int translationMode = global.getTranslationMode();
-        ArrayList<Integer> availableModels = new ArrayList<>();
-        if(checkMozillaModelsPresence(downloadManager)){
-            availableModels.add(Translator.MOZILLA);
-        }
+        ArrayList<Integer> availableModels = new ArrayList<>();   //not Mozilla: it cannot translate into Nepali (not used)
         if(downloadManager.checkDownloadCompleted(global.getHyMtDownloadInfo())){
             availableModels.add(Translator.HY_MT);
         }
@@ -310,9 +307,7 @@ public class LoadingActivity extends GeneralActivity {
         }
         if(!availableModels.contains(translationMode)){
             int newTranslationMode = -1;
-            if(availableModels.contains(Translator.MOZILLA)){
-                newTranslationMode = Translator.MOZILLA;
-            }else if(availableModels.contains(Translator.HY_MT)){
+            if(availableModels.contains(Translator.HY_MT)){
                 newTranslationMode = Translator.HY_MT;
             }else if(availableModels.contains(Translator.MADLAD_CACHE)){
                 newTranslationMode = Translator.MADLAD_CACHE;

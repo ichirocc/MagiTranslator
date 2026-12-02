@@ -119,6 +119,20 @@ public class ModelManagerFragment extends Fragment {
         textRamUsage = view.findViewById(R.id.textRamUsage);
         textRamUsage2 = view.findViewById(R.id.textRamUsage2);
         arrowMozilla = view.findViewById(R.id.arrowMozilla);
+        //Mozilla's models (English <-> Japanese / Vietnamese) and the word dictionaries (each language <-> English)
+        //cannot translate into Nepali: their rows are not shown and they are never turned on (Global)
+        hideRow(radioMozilla);
+        hideRow(switchMozillaForVoiceModes);
+        hideRow(switchTranslationDict);
+        switchMozillaForVoiceModes.setChecked(false);
+        switchTranslationDict.setChecked(false);
+    }
+
+    /** hides the row (the parent layout) a control sits in */
+    private static void hideRow(View control) {
+        if (control == null) return;
+        control.setVisibility(View.GONE);
+        if (control.getParent() instanceof View) ((View) control.getParent()).setVisibility(View.GONE);
     }
 
     @SuppressWarnings("deprecation")  // kept: moving these bodies to onViewCreated reorders base/subclass initialisation
@@ -265,7 +279,7 @@ public class ModelManagerFragment extends Fragment {
     public void restoreGuiPreferenceState(){
         // model selection initialization
         SharedPreferences sharedPreferences = global.getSharedPreferences("default", Context.MODE_PRIVATE);
-        int mode = sharedPreferences.getInt("selectedTranslationModel", Translator.MOZILLA);
+        int mode = Global.withoutMozilla(sharedPreferences.getInt("selectedTranslationModel", Translator.MADLAD_CACHE));
         switch (mode) {
             case Translator.MOZILLA:
                 radioGroup.check(R.id.radioMozilla);

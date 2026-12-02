@@ -212,6 +212,16 @@ public class Translator extends NeuralNetworkApi {
 
     // ===== MagiTranslator: Japanese <-> Nepali direct translation =====
     private static final int JA_NE_BEAM_SIZE = 4;
+    /**
+     * Whether the phrase book (built-in phrases and the user's dictionaries) has this sentence; true while it is not
+     * built yet (the first ja<->ne request builds it), so Tatoeba never takes the place of a phrase book entry.
+     */
+    private boolean inPhraseBook(String text, CustomLocale in) {
+        nie.translator.rtranslator.jane.PhraseBook pb = janePhraseBook;
+        if (pb == null) return true;
+        return "ja".equals(in.getCode()) ? pb.lookupJaNe(text) != null : pb.lookupNeJa(text) != null;
+    }
+
     private static boolean isJaNePair(CustomLocale in, CustomLocale out) {
         String a = in.getCode(), b = out.getCode();
         return ("ja".equals(a) && "ne".equals(b)) || ("ne".equals(a) && "ja".equals(b));
@@ -1155,8 +1165,17 @@ public class Translator extends NeuralNetworkApi {
             //MagiTranslator: ja<->ne with PLaMo first, before a model is chosen (and loaded): when PLaMo translates,
             //Madlad is neither required nor loaded (REMAINING 21). Only when PLaMo cannot (not installed, license,
             //CPU, error) the path below runs, and that path still needs Madlad for Nepali.
+            //Tatoeba's Japanese <-> Nepali pairs (Tatoeba files Nepali as npi, see LanguageResourcesManager.tatoebaCode):
+            //a sentence found as it is gives its translation, unless the phrase book (built-in and the user's
+            //dictionaries) has it, which wins (applied on the PLaMo path below)
+            String tatoebaJaNe = null;
+            if (isJaNePair(inputLanguage, outputLanguage) && global.isUseTatoeba() && !inPhraseBook(textToTranslate, inputLanguage)) {
+                tatoebaJaNe = performTatoebaTranslation(textToTranslate, inputLanguage, outputLanguage);
+                if (tatoebaJaNe != null && tatoebaJaNe.trim().isEmpty()) tatoebaJaNe = null;
+                if (tatoebaJaNe != null) isTatoebaResult = true;
+            }
             String plamoDirect = null;
-            final boolean plamoTried = isJaNePair(inputLanguage, outputLanguage) && nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir()) != null;
+            final boolean plamoTried = tatoebaJaNe == null && isJaNePair(inputLanguage, outputLanguage) && nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir()) != null;
             if (plamoTried) {
                 //drafts: shown at once with this result's ID (isFinal=false) and replaced by the checked result;
                 //at most one update per 100 ms
@@ -1177,7 +1196,9 @@ public class Translator extends NeuralNetworkApi {
                 }
                 ticket.throwIfCancelled();
             }
-            if (plamoDirect != null) {
+            if (tatoebaJaNe != null) {
+                finalResult = tatoebaJaNe;
+            } else if (plamoDirect != null) {
                 finalResult = plamoDirect;
             } else {
             //MagiTranslator: pick the model from the language pair (ne -> Madlad, ja<->vi -> HY-MT when available)
