@@ -59,7 +59,9 @@ public class LanguagePreference extends Preference {
         Global global = (Global) fragment.requireActivity().getApplication();
         final String summary = (String) getSummary();
         CustomLocale result = global.getLanguage(false);
-        global.getTTSLanguages(false, new Global.GetLocalesListListener() {
+        //the cached voice list (queried once by the app): asking again bound and dropped a TTS engine every time the
+        //settings screen opened (device log: TTS connect / disconnect at each visit); an empty cache still queries
+        global.getTTSLanguages(true, new Global.GetLocalesListListener() {
             @Override
             public void onSuccess(ArrayList<CustomLocale> ttsLanguages) {
                 if (getSummary() == null || "".equals((String) getSummary())) {    // to avoid changing the summary after a language change after the initializeLanguageList () call
