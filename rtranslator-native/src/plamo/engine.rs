@@ -363,10 +363,13 @@ pub fn lookup(ctx: &[i32], t: i32, k: usize) -> Vec<i32> {
     vec![]
 }
 
-/// Whether a token's text belongs to a target language's output: every character in its scripts, ASCII,
-/// general punctuation and spaces. A piece that is not whole UTF-8 (part of a character) is kept.
+/// Whether a token's text belongs to a target language's output: characters of its scripts, digits,
+/// punctuation and spaces; Latin letters only as a token of one letter (an abbreviation spelt out, "४S"), not the
+/// English words that make up most of the vocabulary. A piece that is not whole UTF-8 (part of a character) is kept.
 pub fn piece_in_script(piece: &[u8], lang: &str) -> bool {
     let Ok(s) = std::str::from_utf8(piece) else { return true };
+    let letters = s.chars().filter(|c| c.is_ascii_alphabetic()).count();
+    if letters > 1 { return false; }
     s.chars().all(|c| {
         let u = c as u32;
         u < 0x80 || c == '\u{2581}' || (0x2000..=0x206F).contains(&u) || (0xA0..=0xBF).contains(&u) || match lang {
