@@ -23,6 +23,9 @@ pub struct Session {
     pub model: Model,
     /// The model file's name (for the per-run timing log).
     pub name: String,
+    /// Built once from this session on first use by a caller that runs the model natively (the native Whisper
+    /// decoder); empty otherwise.
+    pub ext: std::sync::OnceLock<Option<std::sync::Arc<dyn std::any::Any + Send + Sync>>>,
 }
 
 impl Session {
@@ -31,7 +34,7 @@ impl Session {
         mark_position_tables(&mut model.graph);
         mark_causal_self_attention(&mut model.graph);
         fold_reshapes_into_matmul(&mut model.graph);
-        Ok(Session { model, name: file_name(path) })
+        Ok(Session { model, name: file_name(path), ext: std::sync::OnceLock::new() })
     }
 
     /// Loads a model and applies the graph rewrites onnxruntime performs at
@@ -46,7 +49,7 @@ impl Session {
         }
         fold_reshapes_into_matmul(&mut model.graph);
         prepack(&model.graph);
-        Ok(Session { model, name: file_name(path) })
+        Ok(Session { model, name: file_name(path), ext: std::sync::OnceLock::new() })
     }
 
     pub fn input_names(&self) -> &[String] {

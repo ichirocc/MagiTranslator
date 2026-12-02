@@ -767,6 +767,11 @@ fn layer_norm(node: &Node, ins: &[Option<&Tensor>], _skip: Option<()>) -> R {
     let eps = node.attr_f("epsilon", 1e-5);
     let axis = norm_axis(node.attr_i("axis", -1), a.shape.len())?;
     let d: usize = a.shape[axis..].iter().product();
+    Ok(vec![Tensor::f32(a.shape.clone(), layer_norm_rows(x, d, gamma, beta, eps))])
+}
+
+/// LayerNormalization over rows of `d` values (the op's arithmetic; also used by the native Whisper).
+pub(crate) fn layer_norm_rows(x: &[f32], d: usize, gamma: &[f32], beta: Option<&[f32]>, eps: f32) -> Vec<f32> {
     let mut out = vec![0.0f32; x.len()];
     // arm64 onnxruntime 1.30.0 kernel: Welford online mean/variance,
     // std = sqrt(var + eps), y = fma(gamma, (x - mean) / std, beta).
@@ -787,7 +792,7 @@ fn layer_norm(node: &Node, ins: &[Option<&Tensor>], _skip: Option<()>) -> R {
             };
         }
     });
-    Ok(vec![Tensor::f32(a.shape.clone(), out)])
+    out
 }
 
 fn skip_layer_norm(node: &Node, ins: &[Option<&Tensor>]) -> R {
@@ -1160,7 +1165,8 @@ pub fn use_sve() -> bool {
     *V.get_or_init(|| std::env::var("RTRANSLATOR_ORT_NEON").map_or(true, |v| v != "1"))
 }
 
-fn mlas_softmax_row(row: &mut [f32]) {
+/// The Softmax op's row kernel (also used by the native Whisper).
+pub(crate) fn mlas_softmax_row(row: &mut [f32]) {
     if use_sve() { sve_softmax_row(row) } else { neon_softmax_row(row) }
 }
 

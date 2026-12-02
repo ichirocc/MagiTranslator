@@ -209,6 +209,9 @@ pub fn decode(sess: &Session, enc: Vec<(Arc<Tensor>, Arc<Tensor>)>, rows: &[RowS
             Ok((f(format!("present.{i}.decoder.key"))?, f(format!("present.{i}.decoder.value"))?))
         })
         .collect::<Result<_, String>>()?;
+    // the base decoder runs natively (src/whisper_native.rs: the same logits and cache, without the interpreter)
+    let native = crate::whisper_native::for_session(sess);
+    let mut nst = match &native { Some(nd) => Some(nd.new_state(&enc)?), None => None };
     let mut enc = enc;
     let mut past: Vec<(Arc<Tensor>, Arc<Tensor>)> = (0..layers)
         .map(|_| { let t = Arc::new(Tensor::f32(vec![rows.len(), 12, 0, 64], vec![])); (t.clone(), t) })
@@ -222,7 +225,25 @@ pub fn decode(sess: &Session, enc: Vec<(Arc<Tensor>, Arc<Tensor>)>, rows: &[RowS
     while !st.iter().all(|s| s.finished) {
         let run_now = !(opt.prefix_at_once && j >= 2 && j <= prefix_len);
         let row_idx = if opt.prefix_at_once && j <= prefix_len { j - 1 } else { 0 };
-        if run_now {
+        if run_now && nst.is_some() {
+            let (nd, ns) = (native.as_ref().unwrap(), nst.as_mut().unwrap());
+            if flag.is_some_and(|f| f.load(std::sync::atomic::Ordering::Relaxed)) { return Err("Exiting due to terminate flag being set to true.".into()); }   // the interpreter's message
+            let ids: Vec<Vec<i64>> = active.iter().map(|&r| {
+                let spec = &rows[st[r].spec_idx];
+                if j <= prefix_len {
+                    if opt.prefix_at_once { spec.prefix.clone() } else { vec![spec.prefix[j - 1]] }
+                } else {
+                    vec![st[r].max as i64]
+                }
+            }).collect();
+            let last = if opt.prefix_at_once && j == 1 && prefix_len > 4 { 4 } else { 0 };
+            let t0 = std::time::Instant::now();
+            logits = Some(nd.run(ns, &ids, last)?);
+            let ms = t0.elapsed().as_secs_f64() * 1000.0;
+            out.steps += 1;
+            out.ms_total += ms;
+            out.ms_max = out.ms_max.max(ms);
+        } else if run_now {
             let b = active.len();
             let ids = if j <= prefix_len {
                 if opt.prefix_at_once {
@@ -278,8 +299,11 @@ pub fn decode(sess: &Session, enc: Vec<(Arc<Tensor>, Arc<Tensor>)>, rows: &[RowS
         // a finished row leaves the batch (the next run is after the prefix, from the cache: rows are independent)
         if !opt.keep_finished && active.len() > 1 && active.iter().any(|&r| st[r].finished) && !st.iter().all(|s| s.finished) {
             let keep: Vec<usize> = (0..active.len()).filter(|&p| !st[active[p]].finished).collect();
+            if let Some(ns) = nst.as_mut() { ns.select_rows(&keep); }
+            if nst.is_none() {
             past = past.iter().map(|(k, v)| Ok((Arc::new(select_rows(k, &keep)?), Arc::new(select_rows(v, &keep)?)))).collect::<Result<_, String>>()?;
             enc = enc.iter().map(|(k, v)| Ok((Arc::new(select_rows(k, &keep)?), Arc::new(select_rows(v, &keep)?)))).collect::<Result<_, String>>()?;
+            }
             let lg = logits.take().unwrap();
             logits = Some(select_rows(&lg, &keep)?);
             active = keep.iter().map(|&p| active[p]).collect();

@@ -27,4 +27,5 @@ pub mod onnx;
 pub mod plamo;
 pub mod handles;
 pub mod whisper_decode;
+pub mod whisper_native;
 pub mod log;
