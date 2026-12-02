@@ -1065,7 +1065,7 @@ fn if_(node: &Node, ins: &[Option<&Tensor>], scope: &[&HashMap<String, Tensor>])
     g.outputs
         .iter()
         .map(|o| {
-            env.get(o).or_else(|| g.initializers.get(o)).or_else(|| scope.iter().find_map(|m| m.get(o))).cloned().ok_or_else(|| format!("If branch output {o} missing"))
+            env.get(o).or_else(|| g.initializers.get(o)).or_else(|| scope.iter().find_map(|m| m.get(o))).or_else(|| super::shared_input(o)).cloned().ok_or_else(|| format!("If branch output {o} missing"))
         })
         .collect()
 }

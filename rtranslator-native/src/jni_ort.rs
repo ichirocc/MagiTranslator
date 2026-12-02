@@ -169,6 +169,7 @@ pub extern "system" fn Java_ai_onnxruntime_OrtSession_nativeRun<'l>(
         let mut th = vec![0i64; n];
         env.get_long_array_region(&tensor_handles, 0, &mut th).map_err(|e| e.to_string())?;
         let mut inputs = HashMap::new();
+        let mut shared: HashMap<String, std::sync::Arc<Tensor>> = HashMap::new();
         for i in 0..n {
             let name: String = {
                 let o = env.get_object_array_element(&names, i as jsize).map_err(|e| e.to_string())?;
@@ -180,10 +181,12 @@ pub extern "system" fn Java_ai_onnxruntime_OrtSession_nativeRun<'l>(
             env.get_long_array_region(&sh, 0, &mut shape).map_err(|e| e.to_string())?;
             let shape: Vec<usize> = shape.iter().map(|&d| d.max(0) as usize).collect();
             let t = if th[i] != 0 {
-                // a previous run's output kept native: no copy through Java (Whisper's encoder cache: 110 MB a step)
+                // a previous run's output kept native: shared by reference, no copy at all (Whisper's encoder
+                // cache: 110 MB a decoder step, copied through Java before, then cloned here)
                 let src = crate::handles::get_shared::<Tensor>(th[i])?;
                 if src.shape != shape { return Err(format!("native tensor shape {:?} != {:?}", src.shape, shape)); }
-                (*src).clone()
+                shared.insert(name, src);
+                continue;
             } else if ty[i] == STRING {
                 let d = env.get_object_array_element(&datas, i as jsize).map_err(|e| e.to_string())?;
                 let arr = JObjectArray::from(d);
@@ -204,7 +207,7 @@ pub extern "system" fn Java_ai_onnxruntime_OrtSession_nativeRun<'l>(
         }
         let flag_h = if run_options == 0 { None } else { Some(crate::handles::get_shared::<std::sync::atomic::AtomicBool>(run_options)?) };
         let flag = flag_h.as_deref();
-        let mut all = crate::onnx::with_terminate_flag(flag, || s.run_all(inputs))?;
+        let mut all = crate::onnx::with_shared_inputs(&shared, || crate::onnx::with_terminate_flag(flag, || s.run_all(inputs)))?;
         let on = env.get_array_length(&out_names).map_err(|e| e.to_string())? as usize;
         let res = env.new_object_array((3 * on) as jsize, "java/lang/Object", JObject::null()).map_err(|e| e.to_string())?;
         for i in 0..on {
@@ -212,6 +215,20 @@ pub extern "system" fn Java_ai_onnxruntime_OrtSession_nativeRun<'l>(
                 let o = env.get_object_array_element(&out_names, i as jsize).map_err(|e| e.to_string())?;
                 env.get_string(&JString::from(o)).map_err(|e| e.to_string())?.into()
             };
+            // an output that is a shared input (passed through unchanged): the same Arc, no copy
+            if let (None, Some(a)) = (all.get(&name), shared.get(&name)) {
+                let ta = env.new_int_array(1).map_err(|e| e.to_string())?;
+                env.set_int_array_region(&ta, 0, &[tensor_bytes_code(a)]).map_err(|e| e.to_string())?;
+                let sh: Vec<i64> = a.shape.iter().map(|&d| d as i64).collect();
+                let sa = env.new_long_array(sh.len() as jsize).map_err(|e| e.to_string())?;
+                env.set_long_array_region(&sa, 0, &sh).map_err(|e| e.to_string())?;
+                let ha = env.new_long_array(1).map_err(|e| e.to_string())?;
+                env.set_long_array_region(&ha, 0, &[crate::handles::insert_arc(a.clone())]).map_err(|e| e.to_string())?;
+                env.set_object_array_element(&res, (3 * i) as jsize, ta).map_err(|e| e.to_string())?;
+                env.set_object_array_element(&res, (3 * i + 1) as jsize, sa).map_err(|e| e.to_string())?;
+                env.set_object_array_element(&res, (3 * i + 2) as jsize, ha).map_err(|e| e.to_string())?;
+                continue;
+            }
             let t = match all.remove(&name) {
                 Some(t) => t,
                 None => s.model.graph.initializers.get(&name).cloned().ok_or_else(|| format!("output {name} not produced"))?,

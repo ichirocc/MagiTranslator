@@ -43,6 +43,14 @@ pub fn insert_shared<T: Send + Sync + 'static>(v: T) -> i64 {
     id
 }
 
+/// Registers an object already shared through an `Arc` (no copy); read back with `get_shared`.
+pub fn insert_arc<T: Send + Sync + 'static>(v: Arc<T>) -> i64 {
+    let id = NEXT.fetch_add(1, Ordering::Relaxed);
+    let e: Entry = v;
+    reg().insert(id, e);
+    id
+}
+
 /// A handle registered with `insert_shared`.
 pub fn get_shared<T: Send + Sync + 'static>(id: i64) -> Result<Arc<T>, String> {
     if id == 0 { return Err("null native handle".into()); }
