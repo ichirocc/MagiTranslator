@@ -344,6 +344,18 @@ public class SettingsFragment extends PreferenceFragmentCompat {
 
     private interface StreamSource { java.io.InputStream open() throws java.io.IOException; }
 
+    /** Whether the stream starts like an HTML page (peeked: the stream is reset). */
+    static boolean looksLikeHtml(java.io.InputStream in) throws java.io.IOException {
+        in.mark(512);
+        byte[] b = new byte[512];
+        int n = 0, r;
+        while (n < b.length && (r = in.read(b, n, b.length - n)) > 0) n += r;
+        in.reset();
+        String head = new String(b, 0, Math.max(n, 0), java.nio.charset.StandardCharsets.UTF_8).trim().toLowerCase(java.util.Locale.ROOT);
+        if (head.startsWith("\ufeff")) head = head.substring(1);
+        return head.startsWith("<!doctype html") || head.startsWith("<html") || head.startsWith("<head");
+    }
+
     private void importUserDictionaryStream(final SettingsActivity a, final StreamSource source, final int failedMessage) {
         final java.io.File dir = new java.io.File(a.getFilesDir(), nie.translator.rtranslator.jane.UserDictionary.DIR_NAME);
         new Thread("user-dictionary-import") {
@@ -353,7 +365,10 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                 try (java.io.InputStream raw = source.open()) {
                     if (raw == null) throw new java.io.IOException("no stream");
                     java.io.InputStream in = new java.io.BufferedInputStream(raw);
-                    if (nie.translator.rtranslator.plamo.PlamoModels.looksLikeGguf(in)) {
+                    if (looksLikeHtml(in)) {
+                        //a web page (the repository or a file page in a browser), not the file itself
+                        message = a.getString(R.string.user_dictionary_import_html);
+                    } else if (nie.translator.rtranslator.plamo.PlamoModels.looksLikeGguf(in)) {
                         //a PLaMo LoRA adapter trained on the user's own dictionary (tools/llama/finetune): device-only
                         long bytes = nie.translator.rtranslator.plamo.PlamoModels.importAdapter(in, a.getFilesDir());
                         message = a.getString(R.string.plamo_adapter_imported, bytes / (1024 * 1024));
