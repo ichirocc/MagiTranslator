@@ -82,7 +82,12 @@ pub fn run_node(node: &Node, ins: &[Option<&Tensor>], scope: &[&HashMap<String, 
             super::quant::dynamic_quantize_matmul(node, ins, last.max(0) as usize)
         }
         ("com.microsoft", "MatMulIntegerToFloat") => super::quant::matmul_integer_to_float(ins),
-        ("com.microsoft", "Gelu") => unary_f32(ins, |x| (0.5 * x) * (mlas_erf(x * std::f32::consts::FRAC_1_SQRT_2) + 1.0)),
+        ("com.microsoft", "Gelu") => {
+            let a = get(ins, 0)?;
+            let mut out = a.as_f32()?.to_vec();
+            super::par::for_rows(&mut out, 4096, |_, row| gelu_in_place(row));
+            Ok(vec![Tensor::f32(a.shape.clone(), out)])
+        }
         ("ai.onnx.contrib", "BpeDecoder") => super::contrib::bpe_decoder(node, ins),
         ("com.microsoft", "SkipLayerNormalization") => skip_layer_norm(node, ins),
         (d, op) => Err(format!("operator {d}::{op} is not implemented yet")),
@@ -1284,6 +1289,60 @@ fn neon_softmax_row(row: &mut [f32]) {
 }
 
 /// MlasComputeErf (NEON), bit-exact with arm64 onnxruntime 1.30.0.
+/// Gelu (erf form) of one value: (x / 2) * (erf(x / sqrt 2) + 1) with mlas_erf.
+#[inline]
+pub fn gelu(x: f32) -> f32 { (0.5 * x) * (mlas_erf(x * std::f32::consts::FRAC_1_SQRT_2) + 1.0) }
+
+/// gelu over a slice: 4 lanes at a time with NEON (both branches of mlas_erf computed and selected per lane,
+/// each lane the same operations in the same order as the scalar code: bit-identical), scalar tail.
+pub fn gelu_in_place(v: &mut [f32]) {
+    #[cfg(target_arch = "aarch64")]
+    if std::env::var_os("RTRANSLATOR_NO_GELU_NEON").is_none() {
+        let n4 = v.len() / 4 * 4;
+        unsafe { gelu_neon(&mut v[..n4]) };
+        for x in &mut v[n4..] { *x = gelu(*x); }
+        return;
+    }
+    for x in v.iter_mut() { *x = gelu(*x); }
+}
+
+#[cfg(target_arch = "aarch64")]
+unsafe fn gelu_neon(v: &mut [f32]) {
+    use std::arch::aarch64::*;
+    let h = |b: u32| vdupq_n_f32(f32::from_bits(b));
+    let fma = |acc: float32x4_t, x: float32x4_t, c: float32x4_t| vfmaq_f32(c, acc, x);   // acc * x + c
+    for ch in v.chunks_exact_mut(4) {
+        let x = vld1q_f32(ch.as_ptr());
+        let xe = vmulq_f32(x, vdupq_n_f32(std::f32::consts::FRAC_1_SQRT_2));
+        let a = vminnmq_f32(vabsq_f32(xe), h(0x407b_3333));
+        // |x| <= 0.921875
+        let sq = vmulq_f32(a, a);
+        let mut r1 = h(0xba1d_0d41);
+        for c in [0x3ba3_9fa4, 0xbcdb_45e9, 0x3de7_0d23, 0xbec0_9370, 0x3e03_75d3] { r1 = fma(r1, sq, h(c)); }
+        r1 = fma(r1, a, a);
+        // else
+        let mut r = h(0x3791_1480);
+        for c in [0xb9c8_e966, 0x3b7e_899b, 0xbcc6_b180, 0x3dda_ae58, 0x3f22_8550, 0x3e03_ce86] { r = fma(r, a, h(c)); }
+        r = vnegq_f32(fma(r, a, a));
+        r = vminnmq_f32(vmaxnmq_f32(r, h(0xc2b0_c0a5)), h(0x42b0_c0a6));
+        let bias = vdupq_n_f32(12582912.0);
+        let c = vsubq_f32(fma(r, h(0x3fb8_aa3b), bias), bias);
+        r = fma(c, h(0xbf31_7200), r);
+        r = fma(c, h(0xb5bf_be8e), r);
+        let mut p = h(0x3ab5_4c6d);
+        for k in [0x3c09_3965, 0x3d2a_ad10, 0x3e2a_aa17, 0x3eff_fffb, 0x3f80_0000, 0x3f80_0000] { p = fma(p, r, h(k)); }
+        let sc = vreinterpretq_f32_s32(vshlq_n_s32::<23>(vaddq_s32(vcvtq_s32_f32(c), vdupq_n_s32(127))));
+        let r2 = vsubq_f32(vdupq_n_f32(1.0), vmulq_f32(p, sc));
+        let small = vcleq_f32(a, vdupq_n_f32(0.921875));
+        let e = vbslq_f32(small, r1, r2);
+        // copysign(e, xe)
+        let sign = vdupq_n_u32(0x8000_0000);
+        let e = vreinterpretq_f32_u32(vorrq_u32(vandq_u32(vreinterpretq_u32_f32(xe), sign), vbicq_u32(vreinterpretq_u32_f32(e), sign)));
+        let y = vmulq_f32(vmulq_f32(vdupq_n_f32(0.5), x), vaddq_f32(e, vdupq_n_f32(1.0)));
+        vst1q_f32(ch.as_mut_ptr(), y);
+    }
+}
+
 pub fn mlas_erf(x: f32) -> f32 {
     let h = f32::from_bits;
     let a = x.abs().min(h(0x407b_3333));
@@ -1398,5 +1457,25 @@ mod position_slice_tests {
         assert_eq!(super::binary_arith(&add(true), &[Some(&full), Some(&table)]).unwrap()[0].as_f32().unwrap(), table.as_f32().unwrap());
         // unmarked (any other Add): still a broadcast error
         assert!(super::binary_arith(&add(false), &[Some(&x), Some(&table)]).is_err());
+    }
+}
+
+#[cfg(test)]
+mod gelu_tests {
+    #[test]
+    fn gelu_slice_matches_scalar() {
+        let mut seed = 99u32;
+        let mut v: Vec<f32> = (0..200_000).map(|i| {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            let u = (seed >> 8) as f32 / (1u32 << 24) as f32 - 0.5;
+            if i % 3 == 0 { u * 30.0 } else if i % 3 == 1 { u * 3.0 } else { f32::from_bits(seed) }
+        }).collect();
+        v.extend([0.0, -0.0, f32::INFINITY, f32::NEG_INFINITY, f32::NAN, 1e-40, -1e-40, f32::MAX, f32::MIN, 1.3037, -1.3037]);
+        let want: Vec<u32> = v.iter().map(|&x| super::gelu(x).to_bits()).collect();
+        super::gelu_in_place(&mut v);
+        for (i, (g, w)) in v.iter().map(|x| x.to_bits()).zip(&want).enumerate() {
+            let both_nan = f32::from_bits(g).is_nan() && f32::from_bits(*w).is_nan();
+            assert!(g == *w || both_nan, "{i}: {g:08x} != {w:08x}");
+        }
     }
 }
