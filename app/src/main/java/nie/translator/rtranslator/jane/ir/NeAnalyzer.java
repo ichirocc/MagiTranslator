@@ -97,10 +97,12 @@ public final class NeAnalyzer {
     }
 
     private static final Pattern DOUBLE_NEG = Pattern.compile("नभई(?:कन)?\\s+नहुने");
+    private static final Pattern FREELY = Pattern.compile("(?:स[ङं]कोच|सङ्कोच)\\s*नमानी(?:कन)?|नहिचकिचाई(?:कन)?|नरोकी(?:कन)?");   // "freely" / "without pause": adverbs
 
     public static boolean hasNegation(String ne) {
         String t = ALTERNATIVE.matcher(TAG_QUESTION.matcher(IrText.nfc(ne)).replaceAll("")).replaceAll("$1").replace("काम नलाग्ने", "");   // "useless" = waste products
         t = DOUBLE_NEG.matcher(t).replaceAll("");   // नभई नहुने = "indispensable"
+        t = FREELY.matcher(t).replaceAll("");
         Matcher m = WORD.matcher(t);
         while (m.find()) {
             String w = m.group();
