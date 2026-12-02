@@ -9,6 +9,12 @@ on:
 permissions:
   contents: write
 
+# Runs of the same branch publish one at a time, in push order: two merges a few seconds apart both uploaded to the
+# same release (3.0.0-magi.28) and one failed deleting an asset the other had just replaced (run 46772946173)
+concurrency:
+  group: release-build-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
