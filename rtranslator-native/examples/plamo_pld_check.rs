@@ -3,6 +3,7 @@
 //! checks that every translation is byte-identical; prints the decoder calls, drafts and times.
 //! With datastore files (path:column of the Nepali side), slot 0 (ja->ne) also drafts from them (REST); pairs whose
 //! other side is a test source are left out.
+//! VOCAB=1 restricts the second run's output vocabulary to the target language (Engine::set_vocab).
 //! Usage: plamo_pld_check model.gguf testset.tsv terms.tsv [threads] [sentences per direction] [draft] [store.tsv:col ...]
 use rtranslator_native::plamo::engine::Engine;
 
@@ -42,6 +43,10 @@ fn main() {
         let mut e = Engine::open(&a[1], nth, 2048).expect("model");
         e.draft = d;
         if d > 0 && !store.is_empty() { e.set_datastore(0, &store); }
+        // VOCAB=1: the second run also restricts each slot to its target language's tokens
+        if !results.is_empty() && std::env::var_os("VOCAB").is_some() {
+            println!("vocabulary: ne {} / ja {} of {} tokens", e.set_vocab(0, Some("ne")), e.set_vocab(1, Some("ja")), e.model.n_vocab);
+        }
         let mut hist: std::collections::HashMap<&str, Vec<(String, String)>> = Default::default();
         let mut res = vec![];
         for (src, tgt, text) in &rows {

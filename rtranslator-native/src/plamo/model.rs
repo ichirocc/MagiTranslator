@@ -219,7 +219,23 @@ impl Model {
     /// in one call (prompt lookup decoding). Every row is computed as it would be alone (the multi-row matmul gives
     /// the per-row kernels' values with `as_one`; attention is per token), so each row's logits are those of
     /// one-token calls.
+    /// The output rows `ids` as a HeadSubset (ids sorted, unique, < n_vocab).
+    pub fn head_subset(&self, ids: Vec<i32>) -> HeadSubset {
+        let (ty, off) = self.output;
+        let bb = if ty == GGML_Q4_K { Q4_K_BYTES } else { Q6_K_BYTES };
+        let row = self.d / QK_K * bb;
+        let mut w = Vec::with_capacity(ids.len() * row);
+        for &i in &ids { w.extend_from_slice(&self.g.bytes[off + i as usize * row..off + (i as usize + 1) * row]); }
+        HeadSubset { ids, q4: ty == GGML_Q4_K, w }
+    }
+
     pub fn forward_rows(&self, toks: &[Tok], kv: &mut KvCache, nth: usize, out: usize, as_one: bool) -> Option<Vec<f32>> {
+        self.forward_head(toks, kv, nth, out, as_one, None)
+    }
+
+    /// forward_rows with the logits of `head`'s rows only (the others -inf): the vocabulary projection reads a
+    /// fraction of its weights (Vocabulary Trimming, Ushio et al. 2023; FR-Spec, Zhao et al. 2025).
+    pub fn forward_head(&self, toks: &[Tok], kv: &mut KvCache, nth: usize, out: usize, as_one: bool, head: Option<&HeadSubset>) -> Option<Vec<f32>> {
         let logits = out > 0;
         let out = out.min(toks.len());
         let nt = toks.len();
@@ -335,8 +351,26 @@ impl Model {
         let rows = x.len() / d;
         let xl = &x[(rows - out) * d..];
         let hn = self.norm_mul(xl, &self.out_norm, d);
+        if let Some(h) = head {
+            let w = if h.q4 { Weights::Q4K(&h.w) } else { Weights::Q6K(&h.w) };
+            let part = matmul_rows(&w, h.ids.len(), d, &hn, out, nth, as_one);
+            let mut full = vec![f32::NEG_INFINITY; out * self.n_vocab];
+            for r in 0..out {
+                for (j, &id) in h.ids.iter().enumerate() { full[r * self.n_vocab + id as usize] = part[r * h.ids.len() + j]; }
+            }
+            return Some(full);
+        }
         Some(matmul_rows(&self.w(self.output), self.n_vocab, d, &hn, out, nth, as_one))
     }
+}
+
+/// The output projection restricted to some vocabulary rows (a target language's tokens): the rows of
+/// `output.weight` copied together. Each row's logit is computed exactly as in the full projection (columns are
+/// independent), so the argmax is the full one whenever the full one is among these rows.
+pub struct HeadSubset {
+    pub ids: Vec<i32>,
+    q4: bool,
+    w: Vec<u8>,
 }
 
 /// The first index of the largest logit (Engine's argmax).

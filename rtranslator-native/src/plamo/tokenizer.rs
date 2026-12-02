@@ -350,6 +350,11 @@ impl Tokenizer {
         out
     }
 
+    /// Control, user-defined, unknown and byte tokens (kept in every output vocabulary: markers, stop strings, bytes).
+    pub fn is_special_or_byte(&self, id: i32) -> bool {
+        matches!(self.types[id as usize], TYPE_CONTROL | TYPE_USER_DEFINED | TYPE_UNKNOWN | TYPE_BYTE)
+    }
+
     /// Token text as bytes (byte tokens <0xNN> give their byte), as llama_token_to_piece without special
     /// rendering for byte tokens.
     pub fn piece(&self, id: i32) -> Vec<u8> {

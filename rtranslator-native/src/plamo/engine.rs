@@ -4,7 +4,7 @@
 //! head after the last placed cell, seq_rm moving the head back), so the attended cell order and the padded
 //! KV length (which decide the flash-attention arithmetic) match the C++ engine.
 
-use super::model::{argmax, KvCache, Lora, Model, Tok};
+use super::model::{argmax, HeadSubset, KvCache, Lora, Model, Tok};
 use super::tokenizer::Tokenizer;
 
 pub const SLOTS: usize = 2;
@@ -32,6 +32,8 @@ pub struct Engine {
     /// per slot, generation ms per token without drafts [0] and with them [1] (moving averages; NaN: not measured)
     speed: [[f64; 2]; SLOTS],
     calls: [u64; SLOTS],
+    /// per slot: the output vocabulary of its target language (set_vocab), None: the whole vocabulary
+    heads: [Option<HeadSubset>; SLOTS],
 }
 
 /// every this many calls of a slot, generation runs the way not chosen, so its speed stays measured
@@ -54,7 +56,8 @@ impl Engine {
         }
         let kv = model.new_kv(slot_ctx * SLOTS);
         Ok(Engine { model, tok, kv, head: 0, cached: [vec![], vec![]], slot_ctx, n_batch: slot_ctx, nth: threads.max(1), eog, stats: [0; 5], draft: 0, draft_stats: [0; 4],
-            stores: [Default::default(), Default::default()], speed: [[f64::NAN; 2]; SLOTS], calls: [0; SLOTS] })
+            stores: [Default::default(), Default::default()], speed: [[f64::NAN; 2]; SLOTS], calls: [0; SLOTS],
+            heads: [None, None] })
     }
 
     pub fn is_eog(&self, t: i32) -> bool { self.eog.contains(&t) }
@@ -111,7 +114,7 @@ impl Engine {
             let e = (s + N_UBATCH).min(n);
             let cells = self.find_slot(e - s)?;
             let ub: Vec<Tok> = (s..e).map(|i| Tok { id: toks[i], pos: (pos0 + i) as i32, seq: slot as i32, cell: cells[i - s] }).collect();
-            out = self.model.forward(&ub, &mut self.kv, self.nth, logits && e == n);
+            out = self.model.forward_head(&ub, &mut self.kv, self.nth, usize::from(logits && e == n), false, self.heads[slot].as_ref());
             s = e;
         }
         out
@@ -168,7 +171,19 @@ impl Engine {
     fn decode_rows(&mut self, slot: usize, toks: &[i32], pos0: usize) -> Option<Vec<f32>> {
         let cells = self.find_slot(toks.len())?;
         let ub: Vec<Tok> = toks.iter().enumerate().map(|(i, &id)| Tok { id, pos: (pos0 + i) as i32, seq: slot as i32, cell: cells[i] }).collect();
-        self.model.forward_rows(&ub, &mut self.kv, self.nth, toks.len(), true)
+        self.model.forward_head(&ub, &mut self.kv, self.nth, toks.len(), true, self.heads[slot].as_ref())
+    }
+
+    /// Restricts what `slot` can generate to the tokens of a language ("ne": Devanagari, "ja": kana, kanji and
+    /// full-width forms; both with ASCII, punctuation, and every control and byte token), or lifts it (None). The
+    /// vocabulary projection, about 28% of the weights read per generated token, then reads only those rows; a
+    /// translation is unchanged whenever its tokens are all in the set (Vocabulary Trimming, Ushio et al. 2023).
+    pub fn set_vocab(&mut self, slot: usize, lang: Option<&str>) -> usize {
+        if slot >= SLOTS { return 0; }
+        let ids: Option<Vec<i32>> = lang.map(|l| (0..self.model.n_vocab as i32).filter(|&i| self.tok.is_special_or_byte(i) || piece_in_script(&self.tok.piece(i), l)).collect());
+        let n = ids.as_ref().map_or(self.model.n_vocab, |v| v.len());
+        self.heads[slot] = ids.map(|v| self.model.head_subset(v));
+        n
     }
 
     /// Engine::complete: greedy continuation of `prompt` in `slot`. None on error (the slot is dropped).
@@ -346,4 +361,20 @@ pub fn lookup(ctx: &[i32], t: i32, k: usize) -> Vec<i32> {
         }
     }
     vec![]
+}
+
+/// Whether a token's text belongs to a target language's output: every character in its scripts, ASCII,
+/// general punctuation and spaces. A piece that is not whole UTF-8 (part of a character) is kept.
+pub fn piece_in_script(piece: &[u8], lang: &str) -> bool {
+    let Ok(s) = std::str::from_utf8(piece) else { return true };
+    s.chars().all(|c| {
+        let u = c as u32;
+        u < 0x80 || c == '\u{2581}' || (0x2000..=0x206F).contains(&u) || (0xA0..=0xBF).contains(&u) || match lang {
+            "ne" => (0x0900..=0x097F).contains(&u) || (0xA8E0..=0xA8FF).contains(&u),
+            "ja" => (0x3000..=0x30FF).contains(&u) || (0x3400..=0x4DBF).contains(&u) || (0x4E00..=0x9FFF).contains(&u)
+                || (0xF900..=0xFAFF).contains(&u) || (0xFF00..=0xFFEF).contains(&u) || (0x31F0..=0x31FF).contains(&u)
+                || c == '\u{00D7}' || c == '\u{00F7}' || (0x2190..=0x21FF).contains(&u) || (0x2460..=0x24FF).contains(&u) || (0x25A0..=0x25FF).contains(&u),
+            _ => true,
+        }
+    })
 }
