@@ -111,6 +111,11 @@ public class PhraseSplitTest {
         yes(!PhraseSplit.jaContinues("ベッドに移乗してください"), "a request ends it (no full stop)");
         yes(!PhraseSplit.jaContinues("大丈夫ですか？"), "a question ends it");
         yes(!PhraseSplit.jaContinues(""), "empty: nothing to wait for");
+        yes(PhraseSplit.jaContinues("倉庫から必要な"), "必要な: a noun follows");
+        // a noise read as a short word is dropped; a confident short reply is kept
+        yes(PhraseSplit.isNoise("おか", -0.85) && PhraseSplit.isNoise("アクラル", -1.33), "noise: おか / アクラル (device magi.30)");
+        yes(!PhraseSplit.isNoise("はい", -0.2) && !PhraseSplit.isNoise("はい。", -0.3), "a short reply is kept");
+        yes(!PhraseSplit.isNoise("オムツを持ってきてください", -1.2), "a long text is never noise by this rule");
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

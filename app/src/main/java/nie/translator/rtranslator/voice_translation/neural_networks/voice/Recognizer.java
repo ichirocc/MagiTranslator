@@ -662,7 +662,12 @@ public class Recognizer extends NeuralNetworkApi {
                         } else {
                             //one language: Whisper's silence rule too (「ご視聴ありがとうございました」 on noise)
                             boolean silent = noSpeechProb1 > NO_SPEECH_THRESHOLD && outputProbability1 < LOGPROB_THRESHOLD;
-                            notifyResult(silent ? UNDEFINED_TEXT : correctText(finalText), data.languageCode, outputProbability1, true);
+                            String text = silent ? UNDEFINED_TEXT : correctText(finalText);
+                            if (!silent && PhraseSplit.isNoise(text, outputProbability1)) {
+                                android.util.Log.i("result", "dropped as noise: " + text.length() + " chars, score " + outputProbability1);
+                                text = UNDEFINED_TEXT;
+                            }
+                            notifyResult(text, data.languageCode, outputProbability1, true);
                         }
 
                     }else{
