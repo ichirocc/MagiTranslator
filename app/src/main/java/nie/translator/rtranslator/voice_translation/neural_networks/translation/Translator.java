@@ -382,6 +382,7 @@ public class Translator extends NeuralNetworkApi {
             if (plamoEngine == null || !model.equals(plamoModelFile)) {
                 closePlamo();
                 if (!MemoryGuard.hasRoomFor(global, model.length())) return null;   //Madlad instead of the low-memory killer
+                nie.translator.rtranslator.plamo.PlamoEngine.callLog = line -> Log.i("plamo_call", line);
                 plamoEngine = nie.translator.rtranslator.plamo.PlamoEngine.open(model, 0, PLAMO_CONTEXT_TOKENS);
                 plamoEngine.setCancelCheck(() -> { OnlineRace cr = currentRace; return currentRequestCancelled() || (cr != null && cr.state.get() == RACE_ONLINE); });   //a cancelled request (or a faster online answer) stops generating at the next token
                 plamoModelFile = model;

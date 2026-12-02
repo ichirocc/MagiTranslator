@@ -86,7 +86,8 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         {   //every call, counts and times only (no text): a translation makes several calls (candidates, back-translation)
             //and Translator logs only the last one, so a 71 s translation on the device could not be broken down
             long[] st = nativeLastStats(handle);
-            if (st != null && st.length >= 5) android.util.Log.i("plamo_call", "slot=" + slot + " prompt=" + st[0] + " reused=" + st[1]
+            java.util.function.Consumer<String> log = callLog;
+            if (log != null && st != null && st.length >= 5) log.accept("slot=" + slot + " prompt=" + st[0] + " reused=" + st[1]
                     + " generated=" + st[2] + " promptMs=" + st[3] / 1000 + " genMs=" + st[4] / 1000
                     + " wallMs=" + (System.nanoTime() - t0) / 1_000_000 + (out == null ? " failed" : ""));
         }
@@ -115,6 +116,9 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     }
 
     /** prompt tokens, of which reused from the cache, generated tokens, prompt microseconds, generation microseconds */
+    /** Receives one line per generation call (counts and times only); set by the app to its log, null in tests. */
+    public static volatile java.util.function.Consumer<String> callLog;
+
     public synchronized long[] lastStats() {
         return handle == 0 ? new long[5] : nativeLastStats(handle);
     }
