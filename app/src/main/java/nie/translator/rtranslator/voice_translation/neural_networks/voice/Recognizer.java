@@ -663,7 +663,7 @@ public class Recognizer extends NeuralNetworkApi {
                             //one language: Whisper's silence rule too (「ご視聴ありがとうございました」 on noise)
                             boolean silent = noSpeechProb1 > NO_SPEECH_THRESHOLD && outputProbability1 < LOGPROB_THRESHOLD;
                             String text = silent ? UNDEFINED_TEXT : correctText(finalText);
-                            if (!silent && PhraseSplit.isNoise(text, outputProbability1)) {
+                            if (!silent && "ja".equals(bareLanguage(data.languageCode)) && PhraseSplit.isNoise(text, outputProbability1)) {
                                 android.util.Log.i("result", "dropped as noise: " + text.length() + " chars, score " + outputProbability1);
                                 text = UNDEFINED_TEXT;
                             }
@@ -722,6 +722,10 @@ public class Recognizer extends NeuralNetworkApi {
                                 android.util.Log.i("result", "row 2 dropped as silence, no_speech=" + noSpeechProb2);
                                 t2 = UNDEFINED_TEXT;
                             }
+                            //a noise read as a short Japanese word (おか, アクラル) is dropped here too, as in the one-language path
+                            //(Nepali scores run lower: the rule is measured on Japanese only)
+                            if ("ja".equals(bareLanguage(data.languageCode)) && PhraseSplit.isNoise(t1, outputProbability1)) t1 = UNDEFINED_TEXT;
+                            if ("ja".equals(bareLanguage(data.languageCode2)) && PhraseSplit.isNoise(t2, outputProbability2)) t2 = UNDEFINED_TEXT;
                             boolean neFirst = "ne".equals(bareLanguage(data.languageCode)), neSecond = "ne".equals(bareLanguage(data.languageCode2));
                             boolean neWins = (neFirst && outputProbability1 >= outputProbability2) || (neSecond && outputProbability2 > outputProbability1);
                             if (neWins && ensureNeModel()) {
