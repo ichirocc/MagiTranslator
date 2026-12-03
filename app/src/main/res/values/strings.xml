@@ -329,4 +329,6 @@
     <string name="preference_title_name_hints">Names to recognize</string>
     <string name="preference_description_name_hints">People\'s names and words that speech recognition should write correctly (Japanese).</string>
     <string name="preference_dialog_name_hints">Separate with commas, e.g. 古田さん、山田さん. Frequent mishearings after = separated by /: 古田=フルタ/フルッタ</string>
+    <string name="preference_title_log_text">Write conversations in the log</string>
+    <string name="preference_description_log_text">The recognised and translated text goes into the log, to check misrecognitions later. Turn off when not needed.</string>
 </resources>
