@@ -316,11 +316,11 @@ impl NativeDecoder {
             lap.lap(1);
             let mut f = l.fc1.apply(h, rows, 0)?;
             let n1 = l.fc1.n();
+            // bias, then Gelu 4 lanes at a time (ops::gelu_in_place: NEON, bit-identical to the scalar Gelu; one
+            // thread spent ~10% of the encoder in the scalar erf)
             crate::onnx::par::for_rows(&mut f, n1, |_, fr| {
-                for (j, v) in fr.iter_mut().enumerate() {
-                    let y = l.b1[j] + *v;
-                    *v = (0.5 * y) * (crate::onnx::ops::mlas_erf(y * std::f32::consts::FRAC_1_SQRT_2) + 1.0);
-                }
+                for (v, &b) in fr.iter_mut().zip(&l.b1) { *v = b + *v; }
+                crate::onnx::ops::gelu_in_place(fr);
             });
             let o = l.fc2.apply(f, rows, 0)?;
             for i in 0..rows * D { x[i] += l.b2[i % D] + o[i]; }
@@ -570,17 +570,28 @@ impl NativeEncoder {
             let mut q = vec![0f32; b * per];
             let mut kt = vec![0f32; b * per];
             let mut v = vec![0f32; b * per];
-            for r in 0..rows {
-                let (bb, tt) = (r / t, r % t);
-                let src = &qkv[r * 3 * D..(r + 1) * 3 * D];
-                for h in 0..HEADS {
-                    for i in 0..HD {
-                        let c = h * HD + i;
-                        q[bb * per + (h * t + tt) * HD + i] = (l.bq[c] + src[c]) * l.q_scale;
-                        kt[bb * per + (h * HD + i) * t + tt] = src[D + c];
-                        v[bb * per + (h * t + tt) * HD + i] = l.bv[c] + src[2 * D + c];
+            // rows spread over the threads (each row's entries are its own; one thread took ~8% of the encoder)
+            {
+                use crate::onnx::par::SendPtr;
+                let (qp, kp, vp) = (&SendPtr(q.as_mut_ptr()), &SendPtr(kt.as_mut_ptr()), &SendPtr(v.as_mut_ptr()));
+                let qkv = &qkv;
+                crate::onnx::par::for_ranges(rows, 8, &|r0, r1| {
+                    for r in r0..r1 {
+                        let (bb, tt) = (r / t, r % t);
+                        let src = &qkv[r * 3 * D..(r + 1) * 3 * D];
+                        for h in 0..HEADS {
+                            for i in 0..HD {
+                                let c = h * HD + i;
+                                // row r's slots in q, kt, v: written by this range only
+                                unsafe {
+                                    *qp.0.add(bb * per + (h * t + tt) * HD + i) = (l.bq[c] + src[c]) * l.q_scale;
+                                    *kp.0.add(bb * per + (h * HD + i) * t + tt) = src[D + c];
+                                    *vp.0.add(bb * per + (h * t + tt) * HD + i) = l.bv[c] + src[2 * D + c];
+                                }
+                            }
+                        }
                     }
-                }
+                });
             }
             lap(0, &mut clock);
             let att = if int8_attention() { encoder_attention_i8(&q, &kt, &v, b, t) } else { encoder_attention(&q, &kt, &v, b, t) };
