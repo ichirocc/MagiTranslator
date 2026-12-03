@@ -25,7 +25,35 @@ public class JaCareAsrFixTest {
         eq("ウルタさんの移乗をお願いします", JaCareAsrFix.fix("ウルタさんの以上をお願いします"));
         eq("移乗をしてください。", JaCareAsrFix.fix("異常をしてください。"));
         eq("フルタさんの目薬をしてください。", JaCareAsrFix.fix("フルタさんの目にすりをしてください。"));
+        // the same kind: care words heard as everyday words
+        eq("食事介助をお願いします。", JaCareAsrFix.fix("食事解除をお願いします。"));
+        eq("入浴の介助をします。", JaCareAsrFix.fix("入浴の解除をします。"));
+        eq("全身清拭をしてください。", JaCareAsrFix.fix("全身正式をしてください。"));
+        eq("清拭タオルを持ってきて", JaCareAsrFix.fix("正式タオルを持ってきて"));
+        eq("口腔ケアをします。", JaCareAsrFix.fix("航空ケアをします。"));
+        eq("口腔内を確認します。", JaCareAsrFix.fix("航空内を確認します。"));
+        eq("誤嚥性肺炎に注意してください。", JaCareAsrFix.fix("ご縁性肺炎に注意してください。"));
+        eq("誤嚥しやすいのでゆっくり食べてください。", JaCareAsrFix.fix("ご縁しやすいのでゆっくり食べてください。"));
+        eq("嚥下機能が低下しています。", JaCareAsrFix.fix("園芸機能が低下しています。"));
+        eq("嚥下食に変更します。", JaCareAsrFix.fix("園芸食に変更します。"));
+        eq("更衣介助をお願いします。", JaCareAsrFix.fix("行為介助をお願いします。"));
+        eq("更衣を手伝ってください。", JaCareAsrFix.fix("好意を手伝ってください。"));
+        eq("端座位になってください。", JaCareAsrFix.fix("単座位になってください。"));
+        eq("摘便をします。", JaCareAsrFix.fix("適便をします。"));
+        eq("胃ろうから栄養を入れます。", JaCareAsrFix.fix("慰労から栄養を入れます。"));
+        eq("胃ろうのチューブを確認します。", JaCareAsrFix.fix("慰労のチューブを確認します。"));
         // left alone
+        eq("トイレのロック解除をしてください。", JaCareAsrFix.fix("トイレのロック解除をしてください。"));
+        eq("警報を解除しました。", JaCareAsrFix.fix("警報を解除しました。"));
+        eq("正式に決まりました。", JaCareAsrFix.fix("正式に決まりました。"));
+        eq("正式な書類です。", JaCareAsrFix.fix("正式な書類です。"));
+        eq("航空券を予約しました。", JaCareAsrFix.fix("航空券を予約しました。"));
+        eq("航空会社に電話します。", JaCareAsrFix.fix("航空会社に電話します。"));
+        eq("ご縁がありますように。", JaCareAsrFix.fix("ご縁がありますように。"));
+        eq("園芸が趣味です。", JaCareAsrFix.fix("園芸が趣味です。"));
+        eq("その行為は禁止です。", JaCareAsrFix.fix("その行為は禁止です。"));
+        eq("ご好意に感謝します。", JaCareAsrFix.fix("ご好意に感謝します。"));
+        eq("慰労会を開きます。", JaCareAsrFix.fix("慰労会を開きます。"));
         eq("以上をお願いします。", JaCareAsrFix.fix("以上をお願いします。"));
         eq("以上をもって終わります。", JaCareAsrFix.fix("以上をもって終わります。"));
         eq("体に異常をきたしました。", JaCareAsrFix.fix("体に異常をきたしました。"));

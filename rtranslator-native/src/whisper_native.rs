@@ -354,6 +354,21 @@ fn native_of(s: &Session) -> Option<&Native> {
     e.as_ref().and_then(|a| a.downcast_ref::<Native>())
 }
 
+/// Whether the session is one of Whisper's graphs (decoder, encoder or cache initializer), by its inputs and outputs.
+pub fn is_candidate(s: &Session) -> bool {
+    let g = &s.model.graph;
+    let has_in = |n: &str| g.inputs.iter().any(|i| i == n);
+    has_in("past_key_values.0.decoder.key")
+        || (has_in("input_features") && g.outputs.iter().any(|o| o == "last_hidden_state"))
+        || (has_in("encoder_hidden_states") && g.outputs.iter().all(|o| o.starts_with("present.")))
+}
+
+/// Builds the native form of a Whisper session ahead of its first run (the same as the first run would).
+pub fn prepare(s: &Session) {
+    let t0 = std::time::Instant::now();
+    if native_of(s).is_some() { crate::log::info("whisper", &format!("{}: native prepared in {} ms", s.name, t0.elapsed().as_millis())); }
+}
+
 /// The native decoder of a session; None for another graph (the fine-tuned Nepali export) or with
 /// RTRANSLATOR_NO_NATIVE_WHISPER set: the interpreter then runs it.
 pub fn for_session(s: &Session) -> Option<Arc<NativeDecoder>> {

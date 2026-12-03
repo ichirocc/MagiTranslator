@@ -28,6 +28,17 @@ fn main() {
     let enc = Session::load(&format!("{dir}/Whisper_encoder.onnx")).unwrap();
     let ci = Session::load(&format!("{dir}/Whisper_cache_initializer.onnx")).unwrap();
     let cib = Session::load(&format!("{dir}/Whisper_cache_initializer_batch.onnx")).unwrap();
+    // the app builds the native forms at load (jni_ort: whisper_native::prepare on a background thread)
+    let dec_path = format!("{dir}/Whisper_decoder.onnx");
+    let dec = std::path::Path::new(&dec_path).exists().then(|| Session::load(&dec_path).unwrap());
+    let mut prep: Vec<(&str, &Session)> = vec![("encoder", &enc), ("cache initializer", &ci)];
+    if let Some(d) = dec.as_ref() { prep.push(("decoder", d)); }
+    for (n, x) in prep {
+        assert!(rtranslator_native::whisper_native::is_candidate(x), "{n} is a Whisper graph");
+        let t = std::time::Instant::now();
+        rtranslator_native::whisper_native::prepare(x);
+        println!("{n}: native form built in {:.0} ms", t.elapsed().as_secs_f64() * 1000.0);
+    }
     let mut s = 7u64;
     let mut rnd = || { s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (s >> 33) as f32 / (1u64 << 31) as f32 };
     let mut mel = vec![0f32; 80 * frames];
