@@ -405,7 +405,7 @@ NE_QUESTION = re.compile(
 _JA_WH = [("TIME_OCLOCK", re.compile("何時(?![間代])")), ("COUNT_PERSON", re.compile("何人")), ("PRICE", re.compile("いくら")),
           ("WHO", re.compile("(?:誰|だれ|どなた)(?![かも])")), ("WHERE", re.compile("どこ(?![かも])(?!の[^。？?]{0,8}でも)")),
           ("WHEN", re.compile("いつ(?![かも])(?![^。？?]{0,10}ても)")), ("WHY", re.compile("(?:なぜ|どうして(?!も|い|る)|なんで(?!す|しょう))")),
-          ("HOW", re.compile("(?:どうやって|どのように|どうすれば)")), ("WHICH", re.compile("(?:どれ|どの|どちら|どっち)(?![かも])"))]
+          ("HOW", re.compile("(?:どうやって|どのように|どうすれば)")), ("WHICH", re.compile("(?:どれ|どの(?!よう|くらい|ぐらい|位)|どちら|どっち)(?![かも])"))]
 _JA_WH_COVER = [("QUANTITY", re.compile("いくら|幾ら|いくつ|幾つ|どれ(くらい|ぐらい|位)|どの(くらい|ぐらい|位)|"
                                         "何[人個歳回時日本枚台度分秒年月週円階番件杯匹冊着名]|"
                                         "なん(にん|こ|さい|かい|じ|にち|ぼん|まい|だい|ど|ぷん|ふん|ねん)|何(?:センチ|ミリ|割|か月|ヶ月|カ月|キロ|グラム|メートル|リットル)|どれだけ|量")),
@@ -413,7 +413,7 @@ _JA_WH_COVER = [("QUANTITY", re.compile("いくら|幾ら|いくつ|幾つ|ど�
                 ("WHEN", re.compile("いつ|何時|何日|何曜|タイミング")), ("HOW", re.compile("どう|どのよう|どうやって|如何|何と|なんて|どんな|方[、。はをが]")),
                 ("WHO", re.compile("誰|だれ|どなた|どちら様|どの方")), ("WHICH", re.compile("どれ|どの|どちら|どっち|何|どこ|どう"))]
 _NE_WH = [("QUANTITY", re.compile(_NE_L + r"कति(?!पय|खेर|\s*बेला)\S*")), ("WHY", re.compile(_NE_L + "किन" + _NE_R)),
-          ("WHERE", re.compile(_NE_L + r"कह[ाँां]{2}\S*")),
+          ("WHERE", re.compile(_NE_L + r"कह[ाँां]{2}(?!\s*हुनु[।!?]?$)\S*")),
           ("WHEN", re.compile(_NE_L + "कहिले(?!काहीं|काहीँ|काहिँ|काहिं)" + _NE_R)),
           ("HOW", re.compile(_NE_L + "कसरी" + _NE_R)),
           # who / which: the case forms only (bare को is also the genitive "of"; कुनै = "any")
