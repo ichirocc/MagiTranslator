@@ -240,6 +240,12 @@ class WhoWhichTest(unittest.TestCase):
         self.assertIn("QUESTION_WORD_LOST", k("कसले लेख्यो?", "書きました。", "ne-ja"))
         self.assertNotIn("QUESTION_WORD_LOST", k("कसले लेख्यो?", "誰が書きましたか？", "ne-ja"))
         self.assertIn("REQUEST_LOST", k("手伝ってください。", "ऊ घर जान्छ।", "ja-ne"))
+        # どのように / どのくらい are HOW / QUANTITY, not WHICH: कसरी covers them
+        self.assertNotIn("WH_LOST", k("どのように声かけをすればよいでしょうか？", "कसरी बोलाउँदा ठीक हुन्छ होला?", "ja-ne"))
+        self.assertIn("WH_LOST", k("どの店に行きますか？", "पसल जानुहुन्छ?", "ja-ne"))
+        # rhetorical "कहाँ हुनु" (no way) asks nothing
+        self.assertNotIn("QUESTION_WORD_LOST", k("ए, त्यस्तो त कहाँ हुनु।", "え、そんなわけないよ。", "ne-ja"))
+        self.assertIn("QUESTION_WORD_LOST", k("ऊ कहाँ जानुभयो?", "彼は行きました。", "ne-ja"))
 
 
 class NumberWordsTest(unittest.TestCase):
