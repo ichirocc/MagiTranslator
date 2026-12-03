@@ -37,7 +37,7 @@ public final class JaAnalyzer {
             {WhConcept.WHEN, Pattern.compile("いつ(?![かも])(?![^。？?]{0,10}ても)")},
             {WhConcept.WHY, Pattern.compile("(?:なぜ|どうして(?!も|い|る)|なんで(?!す|しょう))")},
             {WhConcept.HOW, Pattern.compile("(?:どうやって|どのように|どうすれば)")},
-            {WhConcept.WHICH, Pattern.compile("(?:どれ|どの|どちら|どっち)(?![かも])")},
+            {WhConcept.WHICH, Pattern.compile("(?:どれ|どの(?!よう|くらい|ぐらい|位)|どちら|どっち)(?![かも])")},
     };
     /** Japanese forms that can render a Nepali question word. For कति a bare 何 is not enough
      *  (これは何ですか for यो कति हो? is the nj04 error): it needs いくら / いくつ / どれくらい or 何 + counter. */
