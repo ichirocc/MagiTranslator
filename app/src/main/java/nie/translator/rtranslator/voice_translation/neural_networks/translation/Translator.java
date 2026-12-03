@@ -396,7 +396,7 @@ public class Translator extends NeuralNetworkApi {
      */
     @Nullable
     private String translateJaNeWithPlamo(String text, CustomLocale in, CustomLocale out) {
-        java.io.File model = nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir());
+        java.io.File model = nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir(), !liveTranslation);   //typed text: 2B when installed
         if (model == null && plamoEngine != null) closePlamo();   //deleted in the model manager: unmap it, so its space and memory are freed now
         if (model == null || janeGlossary == null) return null;
         try {
