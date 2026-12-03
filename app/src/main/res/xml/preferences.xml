@@ -95,6 +95,12 @@
             android:title="@string/preference_title_log_text"
             android:summary="@string/preference_description_log_text"
             app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="cpuSplitLanes"
+            android:defaultValue="false"
+            android:title="@string/preference_title_cpu_split"
+            android:summary="@string/preference_description_cpu_split"
+            app:iconSpaceReserved="false" />
     </androidx.preference.PreferenceCategory>
 
     <androidx.preference.PreferenceCategory
