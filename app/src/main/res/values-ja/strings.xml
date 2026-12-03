@@ -280,4 +280,7 @@
     <string name="notification_translating">翻訳中…</string>
     <string name="preference_title_conversation_mode">会話モード</string>
     <string name="preference_description_conversation_mode">言語ボタンを押すと、黙っても録音を続け、間（ま）ごとに訳します。相手の言語のボタンを押すと交代し、同じボタンをもう一度押すと終わります。</string>
+    <string name="preference_title_name_hints">聞き取る名前</string>
+    <string name="preference_description_name_hints">音声認識で正しく書いてほしい人名や言葉（日本語）。</string>
+    <string name="preference_dialog_name_hints">読点（、）で区切ります。例: 古田さん、山田さん</string>
 </resources>

@@ -108,6 +108,46 @@ public final class WhisperDetokenizer {
         throw new IOException("no BpeDecoder node");
     }
 
+    private Map<String, Integer> idOf;
+    private int longest;
+
+    /**
+     * Text -> token ids by the longest vocabulary piece at each point (the BPE merges are not in the detokenizer file):
+     * every id decodes back to exactly the text, which is all a prompt needs. Not always Whisper's own split of the
+     * text; text the vocabulary cannot cover (none: every byte is a token) would be skipped.
+     */
+    public synchronized int[] encode(String text) {
+        if (idOf == null) {
+            idOf = new HashMap<>();
+            for (int i = 0; i < vocab.length; i++) {
+                if (!vocab[i].isEmpty() && !special.contains(i) && !added.containsKey(i)) {
+                    idOf.putIfAbsent(vocab[i], i);
+                    longest = Math.max(longest, vocab[i].length());
+                }
+            }
+        }
+        char[] charOf = new char[256];
+        for (int c = 0; c < byteOf.length; c++) if (byteOf[c] >= 0 && byteOf[c] < 256 && charOf[byteOf[c]] == 0) charOf[byteOf[c]] = (char) c;
+        StringBuilder sb = new StringBuilder();
+        for (byte b : text.getBytes(StandardCharsets.UTF_8)) sb.append(charOf[b & 0xff]);
+        String s = sb.toString();
+        java.util.ArrayList<Integer> ids = new java.util.ArrayList<>();
+        int i = 0;
+        while (i < s.length()) {
+            int found = -1, len = 0;
+            for (int l = Math.min(longest, s.length() - i); l >= 1; l--) {
+                Integer id = idOf.get(s.substring(i, i + l));
+                if (id != null) { found = id; len = l; break; }
+            }
+            if (found < 0) { i++; continue; }
+            ids.add(found);
+            i += len;
+        }
+        int[] a = new int[ids.size()];
+        for (int k = 0; k < a.length; k++) a[k] = ids.get(k);
+        return a;
+    }
+
     public String decode(int[] ids) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         for (int id : ids) {

@@ -532,8 +532,10 @@ public class Recognizer extends NeuralNetworkApi {
                     }
                     //the previous text of the same recording as the prompt (Whisper's condition_on_previous_text)
                     int[] prompt = null;
-                    if (batchSize == 1 && !data.neDual && data.contextKey != 0 && !data.noPrompt) {
-                        prompt = promptContext.promptFor(data.contextKey, bareLanguage(data.languageCode));
+                    if (batchSize == 1 && !data.neDual && !data.noPrompt) {
+                        int[] previous = data.contextKey != 0 ? promptContext.promptFor(data.contextKey, bareLanguage(data.languageCode)) : null;
+                        //registered names (古田さん ...) first: Whisper writes what its prompt spelled (Japanese only)
+                        prompt = NameHints.join("ja".equals(bareLanguage(data.languageCode)) ? nameHintTokens() : null, previous);
                         if (prompt != null) decoderInitialInputIDs = buildPromptedPrefix(decoderInitialInputIDs, prompt);
                     }
                     final int prefixLen = decoderInitialInputIDs.length;   //4 without prompt
@@ -773,7 +775,7 @@ public class Recognizer extends NeuralNetworkApi {
                                     //a failed part (Whisper resets its prompt after a fallback): its errors are not carried on
                                     promptContext.forget(data.contextKey);
                                 }
-                                if (prompt != null) android.util.Log.i("result", "prompted with " + prompt.length + " tokens of the previous part");
+                                if (prompt != null) android.util.Log.i("result", "prompted with " + prompt.length + " tokens (names and previous part)");
                                 notifyResult(text, data.languageCode, outputProbability1, true);
                             }
                         }
@@ -900,6 +902,21 @@ public class Recognizer extends NeuralNetworkApi {
     // " म नेपाली बोल्छु।" ("I speak Nepali") tokenized with the Whisper multilingual tokenizer.
     // Avoid phrases like "धन्यवाद" that Whisper hallucinates on silence.
     private static final int[] NE_PROMPT_IDS = {48449, 8485, 101, 21981, 3941, 103, 17937, 46758, 31881, 8485, 105, 33926, 46758, 27099, 3941, 249, 8703, 223, 8703, 97};
+
+    private String nameHintSetting;
+    private int[] nameHintIds;
+
+    /** the tokens of the registered names (Settings), re-encoded when the setting changes; null when none */
+    @Nullable
+    private synchronized int[] nameHintTokens() {
+        String setting = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(NameHints.KEY, "");
+        if (!setting.equals(nameHintSetting)) {
+            String text = NameHints.promptText(setting);
+            nameHintIds = text == null || detokenizer == null ? null : detokenizer.encode(text);
+            nameHintSetting = setting;
+        }
+        return nameHintIds;
+    }
 
     private static int[] buildPromptedPrefix(int[] basePrefix, int[] promptIds) {
         int[] out = new int[1 + promptIds.length + basePrefix.length];

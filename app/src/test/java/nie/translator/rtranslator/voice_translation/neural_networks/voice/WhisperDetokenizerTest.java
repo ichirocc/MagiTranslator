@@ -120,6 +120,9 @@ public class WhisperDetokenizerTest {
         check(d.decode(new int[]{0, 5, 6}).equals("Hello"), "cut at a NUL byte (BpeDecoder's string ended there)");
         check(d.decode(new int[]{0, 99, -1, 6}).equals("Hello!"), "ids outside the vocabulary ignored");
         check(d.decode(new int[]{}).isEmpty(), "no ids -> empty text");
+        check(java.util.Arrays.equals(d.encode("Hello world"), new int[]{0, 1}), "encode: longest vocabulary matches");
+        check(d.decode(d.encode("日本")).equals("日本"), "encode/decode round trip over split characters");
+        check(d.encode("").length == 0, "encode of empty text");
         boolean refused = false;
         try { WhisperDetokenizer.fromModel(new byte[]{8, 1}); } catch (java.io.IOException e) { refused = true; }
         check(refused, "a file without a BpeDecoder node is refused");
