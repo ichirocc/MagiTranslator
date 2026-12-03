@@ -828,7 +828,7 @@ fn b_const(node: &Node) -> bool {
 
 /// MLAS SGEMM K-block size: 256 when B is a constant (prepacked by ORT),
 /// otherwise derived from N and K as MlasSgemmOperation does.
-fn sgemm_stride_k(n: usize, k: usize, b_const: bool) -> usize {
+pub(crate) fn sgemm_stride_k(n: usize, k: usize, b_const: bool) -> usize {
     if b_const || k == 0 {
         return 256;
     }

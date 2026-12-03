@@ -123,8 +123,15 @@ fn string_array<'l>(env: &mut JNIEnv<'l>, v: &[String]) -> Result<JObjectArray<'
 pub extern "system" fn Java_ai_onnxruntime_OrtSession_nativeLoad(mut env: JNIEnv, _c: JClass, path: JString, opt_level: jni::sys::jint) -> jlong {
     guard(&mut env, 0, |env| {
         let p: String = env.get_string(&path).map_err(|e| e.to_string())?.into();
-        let s = Session::load_with_level(&p, opt_level)?;
-        Ok(crate::handles::insert_shared(s))
+        let s = std::sync::Arc::new(Session::load_with_level(&p, opt_level)?);
+        // the base Whisper's native encoder / cache initializer / decoder are built (weights repacked) on a background
+        // thread now instead of during the first recognition (device log magi.50: the first one took 2.1 s, the next
+        // ones 0.9 s; the first decoder step 258 ms instead of 15 ms). A run meanwhile waits for the build.
+        if crate::whisper_native::is_candidate(&s) {
+            let s2 = s.clone();
+            let _ = std::thread::Builder::new().name("whisper-prepare".into()).spawn(move || crate::whisper_native::prepare(&s2));
+        }
+        Ok(crate::handles::insert_arc(s))
     })
 }
 
@@ -345,4 +352,10 @@ pub extern "system" fn Java_ai_onnxruntime_WhisperDecoder_nativeDecode<'l>(
         env.set_object_array_element(&res, 2, d).map_err(|e| e.to_string())?;
         Ok(res.into_raw())
     })
+}
+
+/// Settings: the trial of two worker lanes with the performance cores shared between them (onnx::pool).
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_tools_CpuSplit_nativeSet(_: JNIEnv, _: JClass, on: jni::sys::jboolean) {
+    crate::onnx::pool::set_split(on != 0);
 }

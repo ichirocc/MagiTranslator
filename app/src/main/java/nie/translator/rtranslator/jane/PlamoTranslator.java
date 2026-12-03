@@ -24,6 +24,11 @@ import java.util.List;
 public final class PlamoTranslator {
     /** cache slots of the model (one per direction, see {@link TextCompletion#complete(int, String, int, String...)}) */
     static final int SLOT_JA_NE = 0, SLOT_NE_JA = 1;
+    /** retries without the conversation (both directions). Device log (magi.56): the retry in the direction's slot
+     *  evicted its cached history, and the next sentence read 557-765 prompt tokens again (7.8-14.3 s). */
+    static final int SLOT_RETRY = 2;
+    /** true while the calls after the first (history) one run: they go to {@link #SLOT_RETRY} */
+    private boolean retrying;
     static final int MAX_TERMS = 24;
     /** longest input sent in one piece; longer texts are translated sentence by sentence */
     static final int MAX_PIECE_CHARS = 400;
@@ -89,7 +94,7 @@ public final class PlamoTranslator {
     public void setDraftListener(java.util.function.Consumer<String> listener) { draftListener = listener; }
 
     /** Forgets the conversation (new conversation, language change). */
-    public synchronized void clearConversation() { turns.clear(); lastQuestionJa = null; usedJaNe = false; usedNeJa = false; }
+    public synchronized void clearConversation() { turns.clear(); lastQuestionJa = null; usedJaNe = false; usedNeJa = false; cachedTurnsJaNe = 0; cachedTurnsNeJa = 0; }
 
     /** the Japanese of the other speaker's question just translated (ne -> ja), read by a short answer (JaAnswer) */
     private volatile String lastQuestionJa;
@@ -344,6 +349,16 @@ public final class PlamoTranslator {
                 draftPrefix.setLength(0);
             }
         }
+        retrying = !conversation.isEmpty();   // the direction's slot keeps the conversation for the next sentence
+        try {
+            return retry(src, tgt, text, terms, required, ex, first);
+        } finally {
+            retrying = false;
+        }
+    }
+
+    private JaNeTranslator.Candidate retry(String src, String tgt, String text, List<Glossary.Term> terms, List<String> required,
+                                           List<PlamoPrompt.Turn> ex, JaNeTranslator.Candidate first) throws Exception {
         JaNeTranslator.Candidate plain;
         try {
             plain = candidate(ex.isEmpty() ? "plamo" : "plamo+examples", src, tgt, text, ex, terms, required);
@@ -475,14 +490,37 @@ public final class PlamoTranslator {
      *  ne -> ja slot took 2.5 s of CPU each time, beside the speech recognition) */
     private volatile boolean usedJaNe = false, usedNeJa = false;
 
+    /**
+     * per slot: how many turns of the conversation (from the first) the cache holds as its prompt's prefix, so that
+     * warm-up reads only the turns after them. Device log (magi.50): warm-up read the whole history again after every
+     * translation (85, 142, 200, 263, 333 tokens: 2.3 s of CPU by the fifth turn), because its first one-token step
+     * cut the cache back to the first turn. Only a hint: the engine reuses whatever prefix matches in any case.
+     */
+    private volatile int cachedTurnsJaNe = 0, cachedTurnsNeJa = 0;
+
+    private void setCachedTurns(String src, int n) { if ("ja".equals(src)) cachedTurnsJaNe = n; else cachedTurnsNeJa = n; }
+
+    /** The number of conversation turns {@code history} is (0 when it is not the conversation's first turns). */
+    private synchronized int conversationTurns(String src, List<PlamoPrompt.Turn> history) {
+        if (history == null || history.isEmpty()) return 0;
+        List<PlamoPrompt.Turn> h = history(src);
+        if (history.size() > h.size()) return 0;
+        for (int i = 0; i < history.size(); i++) {
+            if (!h.get(i).source.equals(history.get(i).source) || !h.get(i).translation.equals(history.get(i).translation)) return 0;
+        }
+        return history.size();
+    }
+
     private String complete(String src, String tgt, String text, List<PlamoPrompt.Turn> history, List<Glossary.Term> terms) throws Exception {
         if ("ja".equals(src)) usedJaNe = true; else usedNeJa = true;
+        if (!retrying) setCachedTurns(src, conversationTurns(src, history));   // the prompt starts with these turns
         String prompt = PlamoPrompt.build(src, tgt, text, history, terms, polite);
         java.util.function.Consumer<String> draft = activeDraft;
         String prefix = draftPrefix.toString();
+        int slot = retrying ? SLOT_RETRY : "ja".equals(src) ? SLOT_JA_NE : SLOT_NE_JA;
         String out = draft == null
-                ? model.complete("ja".equals(src) ? SLOT_JA_NE : SLOT_NE_JA, prompt, maxTokens(text), PlamoPrompt.STOPS)
-                : model.complete("ja".equals(src) ? SLOT_JA_NE : SLOT_NE_JA, prompt, maxTokens(text),
+                ? model.complete(slot, prompt, maxTokens(text), PlamoPrompt.STOPS)
+                : model.complete(slot, prompt, maxTokens(text),
                         part -> draft.accept(prefix + PlamoPrompt.clean(Normalizer.normalize(part, Normalizer.Form.NFC))), PlamoPrompt.STOPS);
         return PlamoPrompt.clean(Normalizer.normalize(out == null ? "" : out, Normalizer.Form.NFC));
     }
@@ -508,14 +546,18 @@ public final class PlamoTranslator {
     public void warmUp(java.util.function.BooleanSupplier stop) throws Exception {
         List<PlamoPrompt.Turn> ja = history("ja"), ne = history("ne");
         if (historyTurns == 0 || ja.isEmpty()) return;
+        // each slot from the first turn its cache does not hold yet (a one-token step cuts the cache back to its
+        // prompt, so stepping again from the first turn read the whole history every time)
         for (int k = 1; k <= ja.size(); k++) {
-            if (usedJaNe) {
+            if (usedJaNe && k > cachedTurnsJaNe) {
                 if (stop.getAsBoolean()) return;
                 model.complete(SLOT_JA_NE, PlamoPrompt.prefix("ja", "ne", ja.subList(0, k)), 1, PlamoPrompt.STOPS);
+                cachedTurnsJaNe = k;
             }
-            if (usedNeJa) {
+            if (usedNeJa && k > cachedTurnsNeJa) {
                 if (stop.getAsBoolean()) return;
                 model.complete(SLOT_NE_JA, PlamoPrompt.prefix("ne", "ja", ne.subList(0, k)), 1, PlamoPrompt.STOPS);
+                cachedTurnsNeJa = k;
             }
         }
     }
@@ -533,6 +575,7 @@ public final class PlamoTranslator {
         int chars = 0;
         for (String[] t : turns) chars += t[0].length() + t[1].length();
         if (turns.size() > historyMaxTurns || chars > historyMaxChars) {
+            cachedTurnsJaNe = 0; cachedTurnsNeJa = 0;   // the turns move: no cached prefix holds them
             while (turns.size() > historyTurns) turns.remove(0);
             chars = 0;
             for (String[] t : turns) chars += t[0].length() + t[1].length();

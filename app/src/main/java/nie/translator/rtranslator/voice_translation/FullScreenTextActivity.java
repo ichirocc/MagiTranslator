@@ -14,6 +14,11 @@ import nie.translator.rtranslator.tools.CustomLocale;
 import nie.translator.rtranslator.tools.gui.GuiTools;
 
 public class FullScreenTextActivity extends AppCompatActivity {
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(nie.translator.rtranslator.tools.gui.AppFontScale.wrap(base));
+    }
+
     public static final String EXTRA_TEXT = "extra_fullscreen_text";
     public static final String EXTRA_LANGUAGE = "extra_fullscreen_language";
 

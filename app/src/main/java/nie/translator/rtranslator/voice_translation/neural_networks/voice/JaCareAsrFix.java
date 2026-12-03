@@ -7,7 +7,10 @@ import java.util.regex.Pattern;
  * Device (magi.29, 2026-12-02): 「ベッドに移乗して」 came out as 「ベッドに異常して」 and 「車椅子からベッドに上をしてください」,
  * and was translated as "in an abnormal state". 移乗 (いじょう, moving a person between bed / wheelchair / toilet) is
  * the most frequent care verb and sounds like 異常 / 以上 / 移譲. A rewrite needs a place before it (ベッドに, 車椅子から)
- * or 介助 after it; 「以上です」「異常はありません」 are left alone. Plain Java, stateless.
+ * or 介助 after it, a person before it (さんの) or を+する after it; 「以上です」「異常はありません」 are left alone.
+ * Also 目薬 heard as 目にすり, and the same kind of care words: 介助 (解除), 清拭 (正式), 口腔 (航空), 誤嚥 (ご縁), 嚥下 (園芸),
+ * 更衣 (行為), 端座位 (単座位), 摘便 (適便), 胃ろう (慰労), each only where the next word leaves the care reading.
+ * Plain Java, stateless.
  */
 public final class JaCareAsrFix {
     private JaCareAsrFix() {}
@@ -22,8 +25,34 @@ public final class JaCareAsrFix {
             Pattern.compile(PLACE + "(に|へ)上を(?=し|す|さ|手伝|お願い)"),
             // 異常介助 / 以上の介助 (care staff talk: transfer assistance)
             Pattern.compile(HOMOPHONE + "(の)?(?=介助|動作|支援|練習|方法|の仕方)"),
+            // フルタさんの異常をしてください (device magi.50): someone's 移乗 to do or ask for
+            Pattern.compile("(さん|様|さま|くん|君|ちゃん)の" + HOMOPHONE + "を(?=し|す|さ|お願い|手伝)"),
+            // 異常をしてください: 異常 is not done (以上をして "do the above" is left alone)
+            Pattern.compile("(異常|異状|医常)を(?=して|します|しま|する|させ)"),
+            // 目にすりをしてください (device magi.50): 目薬 (めぐすり) heard as 目にすり
+            Pattern.compile("目にすり(?=を|し|お願い|、|。|$)"),
+            // the same kind (care words whose reading is an everyday word), each only before a word that leaves
+            // the care reading:
+            // 介助 (かいじょ) heard as 解除: 食事解除 / 入浴の解除 (トイレのロック解除 is left alone: not adjacent)
+            Pattern.compile("(食事|入浴|排泄|排せつ|歩行|移乗|移動|更衣|着替え|トイレ|口腔ケア|服薬|体位変換|起き上がり|立ち上がり|見守り)(の)?解除"),
+            // 清拭 (せいしき) heard as 正式: 全身正式 / 正式をして / 正式介助 (正式に, 正式な are left alone)
+            Pattern.compile("(全身|部分|陰部|背中の)?正式(?=を|し|介助|の介助|タオル)"),
+            // 口腔 (こうくう) heard as 航空: 航空ケア / 航空内
+            Pattern.compile("航空(?=ケア|内|清掃|体操|衛生)"),
+            // 誤嚥 (ごえん) heard as ご縁: ご縁性肺炎 / ご縁に注意 / ご縁しやすい
+            Pattern.compile("(ご縁|御縁|誤演|ゴエン)(?=性|に注意|に気をつけ|しない|しやす|して|した|しま|のリスク|の危険|予防|防止)"),
+            // 嚥下 (えんげ) heard as 園芸: 園芸障害 / 園芸機能 / 園芸食
+            Pattern.compile("園芸(?=障害|機能|困難|食|体操|訓練|評価|状態|力)"),
+            // 更衣 (こうい) heard as 行為 / 好意: 行為介助 / 好意を手伝って
+            Pattern.compile("(行為|好意|厚意|校医)(?=介助|の介助|を手伝)"),
+            // 端座位 (たんざい) heard as 単座位, 摘便 (てきべん) as 適便 (neither is a word)
+            Pattern.compile("単座位"),
+            Pattern.compile("適便(?=を|し|介助|処置|の)"),
+            // 胃ろう (いろう) heard as 慰労 / 遺漏: 慰労から栄養 / 慰労のチューブ
+            Pattern.compile("(慰労|遺漏|胃廊)(?=から(栄養|注入)|の(管|チューブ|交換|周囲|ケア)|チューブ|カテーテル|栄養|注入)"),
     };
-    private static final String[] TO = {"$1$2移乗", "$1$2移乗を", "移乗$2"};
+    private static final String[] TO = {"$1$2移乗", "$1$2移乗を", "移乗$2", "$1の移乗を", "移乗を", "目薬",
+            "$1$2介助", "$1清拭", "口腔", "誤嚥", "嚥下", "更衣", "端座位", "摘便", "胃ろう"};
 
     public static String fix(String ja) {
         if (ja == null || ja.isEmpty()) return ja;

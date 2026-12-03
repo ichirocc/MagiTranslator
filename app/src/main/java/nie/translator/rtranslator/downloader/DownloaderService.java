@@ -29,6 +29,9 @@ public class DownloaderService extends Service {
     private ArrayList<Downloader.ClientCallback> clients = new ArrayList<>();
     private static final String GROUP_KEY_DOWNLOADS = "com.example.downloadapp.DOWNLOAD_GROUP";
     private static final String CHANNEL_ID = "service_background_notification";
+    /** shared by every download notification update (see NotifyBudget) */
+    private final NotifyBudget notifyBudget = new NotifyBudget();
+    private final java.util.Map<Integer, String> lastChildStates = new java.util.concurrent.ConcurrentHashMap<>();
     private static final int SUMMARY_ID = 1000; // Fixed ID for the overall average notification
     private Downloader.ClientCallback downloaderCallback;
     private NotificationManager notificationManager;
@@ -299,10 +302,6 @@ public class DownloaderService extends Service {
             if (!paused && lastTime != null && (currentTime - lastTime < 500) && progress < 100)
                 return;
 
-            // Save new states
-            lastChildProgresses.put(safeId, progress);
-            lastChildUpdateTimes.put(safeId, currentTime);
-
             String sortKey = String.format(java.util.Locale.US, "%04d", safeId);
             String contentText = progress + "%";
             if (unzipping) {
@@ -311,6 +310,16 @@ public class DownloaderService extends Service {
             if (testingIntegrity) {
                 contentText = getString(R.string.testing_integrity);
             }
+            // one budget for all download notifications (Android drops updates above about 5 a second per app); the
+            // last update, a pause and a new state (unzipping, checking) always go
+            String state = (paused ? "p" : "") + (unzipping ? "u" : "") + (testingIntegrity ? "t" : "");
+            boolean force = paused || progress >= 100 || !state.equals(lastChildStates.get(safeId));
+            if (!notifyBudget.take(currentTime, force)) return;   // not saved: the next progress call tries again
+            lastChildStates.put(safeId, state);
+
+            // Save new states
+            lastChildProgresses.put(safeId, progress);
+            lastChildUpdateTimes.put(safeId, currentTime);
 
             // Build and update the specific Child Notification
             Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
@@ -351,7 +360,8 @@ public class DownloaderService extends Service {
 
         // Only update if progress percentage changed OR 500ms has passed
         if (averageProgress == lastSummaryProgress) return;
-        if (currentTime - lastSummaryUpdateTime < 500) return;
+        if (currentTime - lastSummaryUpdateTime < 1000 && averageProgress < 100) return;
+        if (!notifyBudget.take(currentTime, averageProgress >= 100)) return;
 
         lastSummaryProgress = averageProgress;
         lastSummaryUpdateTime = currentTime;

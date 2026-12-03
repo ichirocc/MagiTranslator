@@ -110,8 +110,12 @@ public final class HyTokenizer {
                 require("Isolated".equals(p.get("behavior")) && !Boolean.TRUE.equals(p.get("invert")), "split behavior");
                 String regex = (String) ((Map<String, Object>) p.get("pattern")).get("Regex");
                 require(regex != null, "split pattern");
-                // Oniguruma (HF) \s, \d, \w are Unicode-aware; Java's only with UNICODE_CHARACTER_CLASS
-                splits.add(Pattern.compile(regex, Pattern.UNICODE_CHARACTER_CLASS));
+                // Oniguruma (HF) \s, \d, \w are Unicode-aware; desktop Java's only with UNICODE_CHARACTER_CLASS,
+                // which Android rejects (device magi.56: IllegalArgumentException); Android's ICU regex already is
+                Pattern sp;
+                try { sp = Pattern.compile(regex, Pattern.UNICODE_CHARACTER_CLASS); }
+                catch (IllegalArgumentException android) { sp = Pattern.compile(regex); }
+                splits.add(sp);
             } else {
                 require("ByteLevel".equals(p.get("type")) && i == pres.size() - 1
                         && !Boolean.TRUE.equals(p.get("add_prefix_space")) && !Boolean.TRUE.equals(p.get("use_regex")), "pre_tokenizer " + p.get("type"));

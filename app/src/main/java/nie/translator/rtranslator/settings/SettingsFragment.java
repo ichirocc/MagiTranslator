@@ -153,6 +153,14 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         // theme preference initialization
         ThemePreference themePreference = (ThemePreference) findPreference("theme");
         themePreference.initialize(activity);
+        // text size: the settings screen is created again at once (the others when they are shown again)
+        Preference fontScalePreference = findPreference(nie.translator.rtranslator.tools.gui.FontScale.KEY);
+        if (fontScalePreference != null) {
+            fontScalePreference.setOnPreferenceChangeListener((p, value) -> {
+                if (getView() != null) getView().post(() -> { if (getActivity() != null) getActivity().recreate(); });
+                return true;
+            });
+        }
 
         // change microphone sensibility initialization
         SeekBarPreference micSensibilityPreference = (SeekBarPreference) findPreference("micSensibilitySetting");

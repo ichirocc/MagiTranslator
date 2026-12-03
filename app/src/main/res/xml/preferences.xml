@@ -40,6 +40,14 @@
             android:key="theme"
             android:title="@string/theme"
             app:iconSpaceReserved="false" />
+        <androidx.preference.ListPreference
+            android:key="fontScale"
+            android:title="@string/font_scale"
+            android:entries="@array/font_scale_entries"
+            android:entryValues="@array/font_scale_values"
+            android:defaultValue="1.0"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
         <androidx.preference.Preference
             android:key="modelsManager"
             android:title="@string/preference_title_models_manager"
@@ -74,6 +82,24 @@
             android:key="conversationMode"
             android:title="@string/preference_title_conversation_mode"
             android:summary="@string/preference_description_conversation_mode"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.EditTextPreference
+            android:key="recognitionNameHints"
+            android:title="@string/preference_title_name_hints"
+            android:summary="@string/preference_description_name_hints"
+            android:dialogMessage="@string/preference_dialog_name_hints"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="logConversationText"
+            android:defaultValue="false"
+            android:title="@string/preference_title_log_text"
+            android:summary="@string/preference_description_log_text"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="cpuSplitLanes"
+            android:defaultValue="false"
+            android:title="@string/preference_title_cpu_split"
+            android:summary="@string/preference_description_cpu_split"
             app:iconSpaceReserved="false" />
     </androidx.preference.PreferenceCategory>
 

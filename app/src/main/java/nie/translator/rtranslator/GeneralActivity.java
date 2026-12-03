@@ -42,6 +42,22 @@ public abstract class GeneralActivity extends AppCompatActivity {
         }
     };
 
+    /** the text size factor this activity was created with (Settings: 文字の大きさ) */
+    private float fontScale = 1.0f;
+
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        fontScale = nie.translator.rtranslator.tools.gui.AppFontScale.of(base);
+        super.attachBaseContext(nie.translator.rtranslator.tools.gui.AppFontScale.wrap(base));
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // the text size was changed in Settings while this activity was in the back stack: create it again
+        if (!(this instanceof LoadingActivity) && nie.translator.rtranslator.tools.gui.AppFontScale.of(this) != fontScale) recreate();
+    }
+
     @Override
     protected void onCreate(@androidx.annotation.Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);

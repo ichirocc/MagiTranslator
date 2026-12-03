@@ -59,27 +59,34 @@ pub fn for_column_chunks_k<T: Copy + Default + Send + Sync>(out: &mut [T], m: us
     let parts = if t > 1 && !*OVERSPLIT_OFF.get_or_init(|| std::env::var_os("RTRANSLATOR_NO_OVERSPLIT").is_some()) { 4 * t } else { t };
     let chunk = (((n + parts - 1) / parts + 15) / 16 * 16).max(16);
     let ranges: Vec<(usize, usize)> = (0..n).step_by(chunk.max(1)).map(|j0| (j0, (j0 + chunk).min(n))).collect();
-    let mut bufs: Vec<Vec<T>> = ranges.iter().map(|&(a, b)| vec![T::default(); m * (b - a)]).collect();
     if ranges.len() <= 1 {
         if let Some(&(a, b)) = ranges.first() {
-            f(a, b, &mut bufs[0]);
+            if a == 0 && b == n {
+                f(a, b, &mut out[..m * n]);
+            } else {
+                let mut buf = vec![T::default(); m * (b - a)];
+                f(a, b, &mut buf);
+                for i in 0..m { out[i * n + a..i * n + b].copy_from_slice(&buf[i * (b - a)..(i + 1) * (b - a)]); }
+            }
         }
-    } else {
-        let ptrs: Vec<SendPtr<T>> = bufs.iter_mut().map(|b| SendPtr(b.as_mut_ptr())).collect();
-        let lens: Vec<usize> = bufs.iter().map(|b| b.len()).collect();
-        super::pool::run(ranges.len(), threads(), &|i| {
-            let (a, b) = ranges[i];
-            // disjoint buffers, one task per index
-            let buf = unsafe { std::slice::from_raw_parts_mut(ptrs[i].0, lens[i]) };
-            f(a, b, buf);
-        });
+        return;
     }
-    for (&(a, b), buf) in ranges.iter().zip(&bufs) {
+    // each task computes its columns into its own buffer and copies them into the output itself (disjoint
+    // columns of every row): the copy back no longer runs on one thread after the others finish (an encoder
+    // fc1 output is 300 x 3072 values per layer)
+    let op = SendPtr(out.as_mut_ptr());
+    let op = &op;
+    super::pool::run(ranges.len(), threads(), &|i| {
+        let (a, b) = ranges[i];
         let w = b - a;
-        for i in 0..m {
-            out[i * n + a..i * n + b].copy_from_slice(&buf[i * w..(i + 1) * w]);
+        let mut buf = vec![T::default(); m * w];
+        f(a, b, &mut buf);
+        for r in 0..m {
+            // row r, columns a..b: this task's only
+            let dst = unsafe { std::slice::from_raw_parts_mut(op.0.add(r * n + a), w) };
+            dst.copy_from_slice(&buf[r * w..(r + 1) * w]);
         }
-    }
+    });
 }
 
 /// Runs `f` on each `d`-long row of `out` (with the row index), rows spread over the worker threads.

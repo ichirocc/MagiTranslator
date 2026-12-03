@@ -1133,7 +1133,10 @@ public class TranslationFragment extends Fragment {
         saveHistory(h);
     }
 
-    /** The recent translations as a list: a tap puts that text and its translation back on the screen. */
+    /**
+     * The recent translations as a list: a tap puts that text and its translation back on the screen, a long press
+     * (or the × of a row) asks whether to delete that one translation.
+     */
     private void showHistory() {
         android.content.Context c = getContext();
         if (c == null) return;
@@ -1150,9 +1153,47 @@ public class TranslationFragment extends Fragment {
             inputText.setText(e.source);
             outputText.setText(e.translation);
         });
-        b.setNeutralButton(R.string.text_history_clear, (d, w) -> saveHistory(new TextHistory()));
+        b.setNeutralButton(R.string.text_history_clear, (d, w) -> confirmClearHistory());
         b.setNegativeButton(android.R.string.cancel, null);
-        b.show();
+        final androidx.appcompat.app.AlertDialog dialog = b.create();
+        dialog.setOnShowListener(x -> {
+            android.widget.ListView lv = dialog.getListView();
+            if (lv == null) return;
+            lv.setOnItemLongClickListener((parent, view, which, id) -> {
+                confirmDeleteHistory(dialog, list.get(which));
+                return true;
+            });
+        });
+        dialog.show();
+        android.widget.Toast.makeText(c, R.string.text_history_hint, android.widget.Toast.LENGTH_SHORT).show();
+    }
+
+    /** Asks whether to delete one translation from the history; deletes it and shows the list again. */
+    private void confirmDeleteHistory(androidx.appcompat.app.AlertDialog listDialog, TextHistory.Entry e) {
+        android.content.Context c = getContext();
+        if (c == null) return;
+        new androidx.appcompat.app.AlertDialog.Builder(c)
+                .setTitle(R.string.text_history_delete_title)
+                .setMessage(shorten(e.source) + "\n→ " + shorten(e.translation))
+                .setPositiveButton(R.string.text_history_delete, (d, w) -> {
+                    TextHistory h = loadHistory();
+                    if (h.remove(e.source)) saveHistory(h);
+                    listDialog.dismiss();
+                    showHistory();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    /** Asks before the whole history is cleared (it was cleared on one tap). */
+    private void confirmClearHistory() {
+        android.content.Context c = getContext();
+        if (c == null) return;
+        new androidx.appcompat.app.AlertDialog.Builder(c)
+                .setMessage(R.string.text_history_clear_confirm)
+                .setPositiveButton(R.string.text_history_clear, (d, w) -> saveHistory(new TextHistory()))
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     private static String shorten(String s) {

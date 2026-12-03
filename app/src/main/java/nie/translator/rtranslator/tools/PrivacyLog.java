@@ -1,26 +1,38 @@
 package nie.translator.rtranslator.tools;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 
 /**
- * Conversation content (ASR text, source text, translation candidates) must never reach Logcat in
- * release builds. Call {@link #init(Context)} once at startup; then {@link #text(String)} returns the
- * text itself only in debuggable builds and a length-only placeholder otherwise.
+ * Conversation content (ASR text, source text, translation candidates) does not reach Logcat in release builds,
+ * unless the user turns on the setting {@link #KEY} (Settings: write the conversation text in the log, for
+ * debugging misrecognitions afterwards). Call {@link #init(Context)} once at startup; then {@link #text(String)}
+ * returns the text itself in debuggable builds or with the setting on, and a length-only placeholder otherwise.
  */
 public final class PrivacyLog {
+    /** preference key: log the recognised / translated text (off by default) */
+    public static final String KEY = "logConversationText";
     private static volatile boolean debuggable = false;
+    private static volatile SharedPreferences prefs;
 
     private PrivacyLog() {}
 
     public static void init(Context context) {
         debuggable = (context.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context.getApplicationContext());
     }
 
     public static boolean isDebuggable() { return debuggable; }
 
+    private static boolean enabled() {
+        if (debuggable) return true;
+        SharedPreferences p = prefs;
+        return p != null && p.getBoolean(KEY, false);
+    }
+
     public static String text(String s) {
-        if (debuggable) return s;
+        if (enabled()) return s;
         return s == null ? "<null>" : "<redacted " + s.length() + " chars>";
     }
 }

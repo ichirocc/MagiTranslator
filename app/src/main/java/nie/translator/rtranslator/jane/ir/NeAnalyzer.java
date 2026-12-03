@@ -55,7 +55,7 @@ public final class NeAnalyzer {
     private static final Object[][] WH = {
             {WhConcept.QUANTITY, Pattern.compile(NE_L + "कति(?!पय|खेर|\\s*बेला)\\S*")},   // कतिखेर / कति बेला = when
             {WhConcept.WHY, Pattern.compile(NE_L + "किन" + NE_R)},
-            {WhConcept.WHERE, Pattern.compile(NE_L + "कह[ाँां]{2}\\S*")},
+            {WhConcept.WHERE, Pattern.compile(NE_L + "कह[ाँां]{2}(?!\\s*हुनु[।!?]?$)\\S*")},
             {WhConcept.WHEN, Pattern.compile(NE_L + "कहिले(?!काहीं|काहीँ|काहिँ|काहिं)" + NE_R)},
             {WhConcept.HOW, Pattern.compile(NE_L + "कसरी" + NE_R)},
             // who / which: the case forms only (bare को is also the genitive "of"); कुन in a direct question only

@@ -264,8 +264,27 @@
     <string name="text_history">履歴</string>
     <string name="text_history_empty">まだ翻訳がありません</string>
     <string name="text_history_clear">履歴を消去</string>
+    <string name="text_history_hint">長押しでその翻訳を削除できます</string>
+    <string name="text_history_delete_title">この翻訳を削除しますか？</string>
+    <string name="text_history_delete">削除</string>
+    <string name="text_history_clear_confirm">履歴の翻訳をすべて削除しますか？</string>
+    <string name="font_scale">文字の大きさ</string>
+    <string-array name="font_scale_entries">
+        <item>標準</item>
+        <item>大</item>
+        <item>特大</item>
+        <item>最大</item>
+        <item>超特大</item>
+    </string-array>
     <string name="user_dictionary_import_html">このアドレスはファイルではなくWebページです。GitHubでファイルを開いて「Raw」を押し、そのアドレス（https://raw.githubusercontent.com/…）を入力してください。</string>
     <string name="notification_translating">翻訳中…</string>
     <string name="preference_title_conversation_mode">会話モード</string>
     <string name="preference_description_conversation_mode">言語ボタンを押すと、黙っても録音を続け、間（ま）ごとに訳します。相手の言語のボタンを押すと交代し、同じボタンをもう一度押すと終わります。</string>
+    <string name="preference_title_name_hints">聞き取る名前</string>
+    <string name="preference_description_name_hints">音声認識で正しく書いてほしい人名や言葉（日本語）。</string>
+    <string name="preference_dialog_name_hints">読点（、）で区切ります。例: 古田さん、山田さん。よく出る聞き違いは = の後に / 区切りで: 古田=フルタ/フルッタ</string>
+    <string name="preference_title_log_text">ログに会話の文章を出す</string>
+    <string name="preference_description_log_text">認識した日本語・ネパール語と翻訳文をログに書きます（後で誤認識を調べるため）。不要なときはオフに。</string>
+    <string name="preference_title_cpu_split">（試験）認識と翻訳でCPUを分け合う</string>
+    <string name="preference_description_cpu_split">音声認識と翻訳が重なったとき、高性能コアを半分ずつ使います。速くなるかをログで比べるための試験機能です。</string>
 </resources>

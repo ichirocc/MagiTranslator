@@ -28,7 +28,20 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
+
+      # Gradle's downloaded dependencies, restored from the last build even when a Gradle file changed: setup-java's
+      # cache key is the hash of every *.gradle file, and each release changes app/build.gradle (the version), so every
+      # build downloaded everything from Maven Central again and got 429 Too Many Requests (runs 47003319094,
+      # 47029348614)
+      - name: Gradle dependency cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/*.toml') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
@@ -96,16 +109,25 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PhraseSplitTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PromptContext.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PromptContextTest.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NameHints.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NameHintsTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/TextHistory.java \
-            app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/TextHistoryTest.java
+            app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/TextHistoryTest.java \
+            app/src/main/java/nie/translator/rtranslator/tools/gui/FontScale.java \
+            app/src/test/java/nie/translator/rtranslator/tools/gui/FontScaleTest.java \
+            app/src/main/java/nie/translator/rtranslator/downloader/NotifyBudget.java \
+            app/src/test/java/nie/translator/rtranslator/downloader/NotifyBudgetTest.java
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.NoiseGateTest
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.DecodeLoopTest   # Whisper loops cut at one copy
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.EncoderLengthTest   # encoder over the spoken length (Japanese)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplitTest   # simultaneous: parts cut at pauses
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.PromptContextTest   # previous part's text as Whisper's prompt
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHintsTest   # names (古田さん) given to Whisper
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.JaCareAsrFixTest   # 移乗 misheard as 異常
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.SingingDetectorTest   # songs are not translated
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.TextHistoryTest   # text screen history
+          java -cp /tmp/jtng nie.translator.rtranslator.tools.gui.FontScaleTest   # text size setting
+          java -cp /tmp/jtng nie.translator.rtranslator.downloader.NotifyBudgetTest   # download notifications under Android's rate limit
           mkdir -p /tmp/jtort && javac -encoding UTF-8 -d /tmp/jtort \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/OrtThreadPolicy.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/OrtThreadPolicyTest.java
@@ -160,7 +182,14 @@ jobs:
         run: |
           chmod +x gradlew
           set -o pipefail
-          ./gradlew assembleRelease --stacktrace --warning-mode all 2>&1 | tee build.log   # list each deprecated Gradle feature, not just a count
+          # a download refused by Maven Central (HTTP 429 Too Many Requests, run 47003319094) is tried again after a
+          # pause; any other failure stops at once
+          for attempt in 1 2 3 4; do
+            if ./gradlew assembleRelease --stacktrace --warning-mode all 2>&1 | tee build.log; then break; fi   # list each deprecated Gradle feature, not just a count
+            if [ "$attempt" = 4 ] || ! grep -qE "status code (429|5[0-9][0-9])|Could not GET|Read timed out|Connection reset" build.log; then exit 1; fi
+            echo "dependency download refused (attempt $attempt): trying again in $((attempt * 60)) s"
+            sleep $((attempt * 60))
+          done
 
       - name: Error summary
         if: failure()
