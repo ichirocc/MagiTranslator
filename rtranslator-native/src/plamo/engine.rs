@@ -7,7 +7,8 @@
 use super::model::{argmax, HeadSubset, KvCache, Lora, Model, Tok};
 use super::tokenizer::Tokenizer;
 
-pub const SLOTS: usize = 2;
+/// 0: ja -> ne, 1: ne -> ja, 2: retries without the conversation (they no longer evict a direction's cached history)
+pub const SLOTS: usize = 3;
 const N_UBATCH: usize = 512;
 
 pub struct Engine {
@@ -55,9 +56,9 @@ impl Engine {
             if let Some(v) = g.get(k).and_then(|v| v.as_u64()) { if !eog.contains(&(v as i32)) { eog.push(v as i32); } }
         }
         let kv = model.new_kv(slot_ctx * SLOTS);
-        Ok(Engine { model, tok, kv, head: 0, cached: [vec![], vec![]], slot_ctx, n_batch: slot_ctx, nth: threads.max(1), eog, stats: [0; 5], draft: 0, draft_stats: [0; 4],
-            stores: [Default::default(), Default::default()], speed: [[f64::NAN; 2]; SLOTS], calls: [0; SLOTS],
-            heads: [None, None] })
+        Ok(Engine { model, tok, kv, head: 0, cached: std::array::from_fn(|_| vec![]), slot_ctx, n_batch: slot_ctx, nth: threads.max(1), eog, stats: [0; 5], draft: 0, draft_stats: [0; 4],
+            stores: std::array::from_fn(|_| Default::default()), speed: [[f64::NAN; 2]; SLOTS], calls: [0; SLOTS],
+            heads: std::array::from_fn(|_| None) })
     }
 
     pub fn is_eog(&self, t: i32) -> bool { self.eog.contains(&t) }

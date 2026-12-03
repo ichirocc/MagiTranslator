@@ -143,6 +143,7 @@ public class PlamoTest {
         JaNeTranslator.Result rb = tb.translate("2時に来ます。", "ja", "ne");
         check(rb.needsReview(), "wrong number is marked for review");
         check(bad.prompts.size() == 3 && bad.prompts.get(1).contains("हो।") && !bad.prompts.get(2).contains("हो।"), "retried once without history");
+        check(bad.slots.get(1) == 0 && bad.slots.get(2) == 2, "the retry has its own slot (the history cache stays): " + bad.slots);
         check(tb.historySize() == before, "a translation marked for review is not remembered");
 
         // history grows to max, then is cut back to keep (so most prompts extend the previous one)
