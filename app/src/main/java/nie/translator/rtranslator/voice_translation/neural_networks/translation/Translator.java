@@ -1412,6 +1412,7 @@ public class Translator extends NeuralNetworkApi {
             }
             }   //end of the path without PLaMo
             android.util.Log.i("performance", "TRANSLATION DONE IN: " + (System.currentTimeMillis() - initTime) + "ms");
+            android.util.Log.i("result", "Translation output: " + nie.translator.rtranslator.tools.PrivacyLog.text(finalResult));
             if (finalResult == null || (finalResult.trim().isEmpty() && !textToTranslate.trim().isEmpty())) {
                 //no engine produced text for a non-empty input (Bergamot's native call can return null): a failure the
                 //caller can tell apart, not an empty "success" saved to the history
