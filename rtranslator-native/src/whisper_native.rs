@@ -45,6 +45,11 @@ impl Lin {
         if per_row { attrs.insert(crate::onnx::PER_POSITION.to_string(), Attr::Int(1)); }
         let node = Node { name: "native".into(), op_type: "DynamicQuantizeMatMul".into(), domain: "com.microsoft".into(),
             inputs: vec![], outputs: vec![], attrs, const_inputs: vec![] };
+        // the weights are packed now (when the native form is built, at load: whisper_native::prepare), not in the
+        // first run: these are new tensors (q|k|v joined, copies), not the initializers packed when the model was
+        // loaded. Device log magi.53: the first recognition's encoder 938 ms (then 735), first decoder step 272 ms
+        // (then 15). The buffer does not move with the Tensor, so qgemm finds this cache entry by its address.
+        crate::onnx::quant::prepack(&w);
         Lin { w, scale, zp, node }
     }
     fn n(&self) -> usize { *self.w.shape.last().unwrap() }
