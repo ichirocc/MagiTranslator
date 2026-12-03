@@ -83,6 +83,12 @@
             android:title="@string/preference_title_conversation_mode"
             android:summary="@string/preference_description_conversation_mode"
             app:iconSpaceReserved="false" />
+        <androidx.preference.EditTextPreference
+            android:key="recognitionNameHints"
+            android:title="@string/preference_title_name_hints"
+            android:summary="@string/preference_description_name_hints"
+            android:dialogMessage="@string/preference_dialog_name_hints"
+            app:iconSpaceReserved="false" />
     </androidx.preference.PreferenceCategory>
 
     <androidx.preference.PreferenceCategory
