@@ -20,7 +20,17 @@ public class JaCareAsrFixTest {
         // device magi.35: 車椅子 written クルマイス
         eq("鈴木さんをベッドからクルマイスに移乗してください。", JaCareAsrFix.fix("鈴木さんをベッドからクルマイスに異常してください。"));
         eq("ベットから車椅子に移乗します。", JaCareAsrFix.fix("ベットから車椅子に以上します。"));
+        // device magi.50 (screenshot 2026-12-03)
+        eq("フルタさんの移乗をしてください", JaCareAsrFix.fix("フルタさんの異常をしてください"));
+        eq("ウルタさんの移乗をお願いします", JaCareAsrFix.fix("ウルタさんの以上をお願いします"));
+        eq("移乗をしてください。", JaCareAsrFix.fix("異常をしてください。"));
+        eq("フルタさんの目薬をしてください。", JaCareAsrFix.fix("フルタさんの目にすりをしてください。"));
         // left alone
+        eq("以上をお願いします。", JaCareAsrFix.fix("以上をお願いします。"));
+        eq("以上をもって終わります。", JaCareAsrFix.fix("以上をもって終わります。"));
+        eq("体に異常をきたしました。", JaCareAsrFix.fix("体に異常をきたしました。"));
+        eq("フルタさんの異常に気づきました。", JaCareAsrFix.fix("フルタさんの異常に気づきました。"));
+        eq("目にすりきずがあります。", JaCareAsrFix.fix("目にすりきずがあります。"));
         eq("ベッドに異常は見られません。", JaCareAsrFix.fix("ベッドに異常は見られません。"));
         eq("以上です。", JaCareAsrFix.fix("以上です。"));
         eq("異常はありません。", JaCareAsrFix.fix("異常はありません。"));
