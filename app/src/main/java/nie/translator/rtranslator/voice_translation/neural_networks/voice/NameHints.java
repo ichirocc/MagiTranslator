@@ -48,7 +48,19 @@ public final class NameHints {
      * The misheard forms the user listed after "=" ("古田=フルタ/フルッタ/ウルタ", separated by / or ／) written as the
      * name; longer forms first, so フルッタ is not left as フ + ルッタ. Text without them is returned unchanged.
      */
+    /**
+     * Names Whisper writes as a common word, fixed without any setting: 伊藤さん came out as 糸さん (device, Nagano: 糸
+     * as a family name is very rare there). Only before an honorific, and not after another kanji (毛糸, 釣り糸 stay).
+     */
+    private static final java.util.regex.Pattern BUILT_IN_ITO =
+            java.util.regex.Pattern.compile("(?<!\\p{IsHan})糸(?=さん|さま|様|くん|君|ちゃん|先生|氏)");
+
+    public static String builtInFix(String text) {
+        return text == null ? null : BUILT_IN_ITO.matcher(text).replaceAll("伊藤");
+    }
+
     public static String fix(String text, String setting) {
+        text = builtInFix(text);
         if (text == null || setting == null || setting.isEmpty()) return text;
         List<String[]> pairs = new ArrayList<>();
         for (String entry : entries(setting)) {
