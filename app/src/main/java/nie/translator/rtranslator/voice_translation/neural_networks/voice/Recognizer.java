@@ -539,8 +539,11 @@ public class Recognizer extends NeuralNetworkApi {
                         if (prompt != null) decoderInitialInputIDs = buildPromptedPrefix(decoderInitialInputIDs, prompt);
                     }
                     //two languages in one batch (auto language / automatic mic): the names too, on both rows (the rows must
-                    //have prefixes of one length; a name is a name in either language), when one of them is Japanese
+                    //have prefixes of one length; a name is a name in either language), when one of them is Japanese and
+                    //neither is Nepali: on Nepali speech the Japanese prompt broke Whisper (FLEURS ne, 40 sentences: CER
+                    //80.7% -> 126.8%, every output a loop of Thai or Telugu letters; docs/eval/2026-12-03_ne-ja-prompt.md)
                     if (batchSize == 2 && !data.neDual && !data.noPrompt
+                            && !"ne".equals(bareLanguage(data.languageCode)) && !"ne".equals(bareLanguage(data.languageCode2))
                             && ("ja".equals(bareLanguage(data.languageCode)) || "ja".equals(bareLanguage(data.languageCode2)))) {
                         prompt = NameHints.join(nameHintTokens(), null);
                         if (prompt != null) {
