@@ -606,10 +606,12 @@ impl NativeEncoder {
     }
 }
 
-/// Whether the encoder's attention runs in int8 (encoder_attention_i8): RTRANSLATOR_WHISPER_INT8_ATTN=1 on, =0 off.
-fn int8_attention() -> bool {
+/// Whether the encoder's attention runs in int8 (encoder_attention_i8): on unless RTRANSLATOR_WHISPER_INT8_ATTN=0.
+/// FLEURS ja test, 100 sentences, the app's input length (docs/eval/2026-12-03_whisper-int8-attention.md): CER 12.02%
+/// exact, 11.96% int8 (36 outputs differ, 4.6% of their characters).
+pub fn int8_attention() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| matches!(std::env::var("RTRANSLATOR_WHISPER_INT8_ATTN").as_deref(), Ok("1")))
+    *ON.get_or_init(|| !matches!(std::env::var("RTRANSLATOR_WHISPER_INT8_ATTN").as_deref(), Ok("0")))
 }
 
 /// Symmetric int8 of each `len`-long row (scale = max |x| / 127), rows padded to `kp` bytes with zeros.
@@ -628,19 +630,41 @@ fn quantize_rows_i8(x: &[f32], len: usize, kp: usize) -> (Vec<i8>, Vec<f32>) {
     (q, sc)
 }
 
-/// d[i][j] = sum_t a[i][t] * b[j][t] (rows of kp bytes): SMMLA / SDOT on arm64, a plain loop elsewhere. Exact.
-fn int_dots(a: &[i8], m: usize, b: &[i8], n: usize, kp: usize, out: &mut [i32]) {
+/// n rows of kp int8 (the right-hand side of int dots), packed once (on arm64 the layout SMMLA / SDOT read).
+struct IntB {
+    n: usize,
+    kp: usize,
     #[cfg(target_arch = "aarch64")]
-    if crate::onnx::qgemm_neon::available() {
-        let pb = crate::onnx::qgemm_neon::PackedB { n, k: kp, kp, data: b.to_vec(), colsum: vec![0; n] };
-        unsafe { crate::onnx::qgemm_neon::dots(a, m, &pb, 0, n, out) };
-        return;
+    pb: crate::onnx::qgemm_neon::PackedB,
+    #[cfg(not(target_arch = "aarch64"))]
+    data: Vec<i8>,
+}
+
+impl IntB {
+    fn new(data: Vec<i8>, n: usize, kp: usize) -> IntB {
+        #[cfg(target_arch = "aarch64")]
+        { IntB { n, kp, pb: crate::onnx::qgemm_neon::PackedB { n, k: kp, kp, data, colsum: vec![0; n] } } }
+        #[cfg(not(target_arch = "aarch64"))]
+        { IntB { n, kp, data } }
     }
-    for i in 0..m {
-        let ar = &a[i * kp..(i + 1) * kp];
-        for j in 0..n {
-            let br = &b[j * kp..(j + 1) * kp];
-            out[i * n + j] = ar.iter().zip(br).map(|(x, y)| *x as i32 * *y as i32).sum();
+    /// out[i][j] = sum_t a[i][t] * b[j][t] for m rows of kp bytes. Exact.
+    fn dots(&self, a: &[i8], m: usize, out: &mut [i32]) {
+        #[cfg(target_arch = "aarch64")]
+        let data = {
+            if crate::onnx::qgemm_neon::available() {
+                unsafe { crate::onnx::qgemm_neon::dots(a, m, &self.pb, 0, self.n, out) };
+                return;
+            }
+            &self.pb.data
+        };
+        #[cfg(not(target_arch = "aarch64"))]
+        let data = &self.data;
+        let (n, kp) = (self.n, self.kp);
+        for i in 0..m {
+            let ar = &a[i * kp..(i + 1) * kp];
+            for j in 0..n {
+                out[i * n + j] = ar.iter().zip(&data[j * kp..(j + 1) * kp]).map(|(x, y)| *x as i32 * *y as i32).sum();
+            }
         }
     }
 }
@@ -655,19 +679,21 @@ fn encoder_attention_i8(q: &[f32], kt: &[f32], v: &[f32], b: usize, t: usize) ->
     let tp = t.div_ceil(16) * 16;
     // per (batch, head): keys as rows of HD (from the transposed layout), values transposed to rows of tp
     let heads = b * HEADS;
-    let mut kq: Vec<(Vec<i8>, Vec<f32>)> = Vec::with_capacity(heads);
-    let mut vq: Vec<(Vec<i8>, Vec<f32>)> = Vec::with_capacity(heads);
-    for bh in 0..heads {
+    #[allow(clippy::type_complexity)]
+    let mut packs: Vec<Option<((IntB, Vec<f32>), (IntB, Vec<f32>))>> = (0..heads).map(|_| None).collect();
+    crate::onnx::par::chunks(&mut packs, 1, crate::onnx::par::threads(), |bh, slot| {
         let (bb, h) = (bh / HEADS, bh % HEADS);
         let kh = &kt[bb * per + h * HD * t..bb * per + (h + 1) * HD * t];
         let vh = &v[bb * per + h * t * HD..bb * per + (h + 1) * t * HD];
         let mut k = vec![0f32; t * HD];
         for i in 0..HD { for j in 0..t { k[j * HD + i] = kh[i * t + j]; } }
-        kq.push(quantize_rows_i8(&k, HD, HD));
+        let (k8, sk) = quantize_rows_i8(&k, HD, HD);
         let mut vt = vec![0f32; HD * t];
         for j in 0..t { for c in 0..HD { vt[c * t + j] = vh[j * HD + c]; } }
-        vq.push(quantize_rows_i8(&vt, t, tp));
-    }
+        let (v8, sv) = quantize_rows_i8(&vt, t, tp);
+        slot[0] = Some(((IntB::new(k8, t, HD), sk), (IntB::new(v8, HD, tp), sv)));
+    });
+    let packs: Vec<((IntB, Vec<f32>), (IntB, Vec<f32>))> = packs.into_iter().map(|p| p.expect("packed")).collect();
     let mut out = vec![0f32; b * t * D];
     let op = &crate::onnx::par::SendPtr(out.as_mut_ptr());
     crate::onnx::pool::run(heads * blocks, crate::onnx::par::threads(), &|task| {
@@ -677,18 +703,17 @@ fn encoder_attention_i8(q: &[f32], kt: &[f32], v: &[f32], b: usize, t: usize) ->
         let m = i1 - i0;
         let qh = &q[bb * per + (h * t + i0) * HD..bb * per + (h * t + i1) * HD];
         let (q8, sq) = quantize_rows_i8(qh, HD, HD);
-        let (k8, sk) = &kq[bh];
+        let ((kb, sk), (vb, sv)) = &packs[bh];
         let mut d = vec![0i32; m * t];
-        int_dots(&q8, m, k8, t, HD, &mut d);
+        kb.dots(&q8, m, &mut d);
         let mut p = vec![0f32; m * t];
         for i in 0..m {
             for j in 0..t { p[i * t + j] = sq[i] * sk[j] * d[i * t + j] as f32; }
             crate::onnx::ops::mlas_softmax_row(&mut p[i * t..(i + 1) * t]);
         }
         let (p8, sp) = quantize_rows_i8(&p, t, tp);
-        let (v8, sv) = &vq[bh];
         let mut o = vec![0i32; m * HD];
-        int_dots(&p8, m, v8, HD, tp, &mut o);
+        vb.dots(&p8, m, &mut o);
         for i in 0..m {
             // disjoint: row (bb, i0 + i), head h's 64 columns
             let dst = unsafe { std::slice::from_raw_parts_mut(op.0.add((bb * t + i0 + i) * D + h * HD), HD) };

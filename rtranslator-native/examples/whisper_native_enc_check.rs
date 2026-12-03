@@ -22,6 +22,8 @@ fn diff(a: &[Tensor], b: &[Tensor]) -> f32 {
 }
 
 fn main() {
+    // bit-identical to the interpreter: the exact attention (the app uses int8 attention, whisper_native::int8_attention)
+    std::env::set_var("RTRANSLATOR_WHISPER_INT8_ATTN", "0");
     let a: Vec<String> = std::env::args().collect();
     let dir = &a[1];
     let frames: usize = a.get(2).map_or(1000, |s| s.parse().unwrap());
