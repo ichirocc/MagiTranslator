@@ -59,6 +59,13 @@ struct Pool { sh: &'static Shared, workers: Mutex<usize>, busy: Mutex<()>, gen: 
     last_ns: AtomicU64 }
 
 const LANES: usize = 2;
+
+/// The second lane and the shared budget are a trial, off unless the app turns them on (Settings, set_split):
+/// off, a second caller uses scoped threads on every core as before.
+static SPLIT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Turns the second lane and the shared core budget on or off (the app's setting).
+pub fn set_split(on: bool) { SPLIT.store(on, Ordering::Release); }
 /// a lane used this recently still counts as in use (a PLaMo token posts ~80 jobs a few microseconds apart)
 const ACTIVE_NS: u64 = 2_000_000;
 
@@ -79,10 +86,9 @@ fn now_ns() -> u64 {
 }
 
 /// The threads a job on lane `mine` may use: `want`, or the lane's share of the performance cores while another
-/// lane is in use (busy now, or used within ACTIVE_NS). RTRANSLATOR_NO_BUDGET=1: always `want`.
+/// lane is in use (busy now, or used within ACTIVE_NS); always `want` with the split off.
 fn share(mine: usize, want: usize) -> usize {
-    static OFF: OnceLock<bool> = OnceLock::new();
-    if *OFF.get_or_init(|| std::env::var_os("RTRANSLATOR_NO_BUDGET").is_some()) { return want; }
+    if !SPLIT.load(Ordering::Acquire) { return want; }
     let t = now_ns();
     let others = lanes().iter().enumerate().filter(|(i, l)| *i != mine && {
         let last = l.last_ns.load(Ordering::Acquire);
@@ -177,7 +183,8 @@ pub fn run(n: usize, threads: usize, f: &(dyn Fn(usize) + Sync)) {
     let off = *OFF.get_or_init(|| std::env::var_os("RTRANSLATOR_NO_POOL").is_some());
     let mut lane = None;
     if !off {
-        for (i, l) in lanes().iter().enumerate() {
+        let n = if SPLIT.load(Ordering::Acquire) { LANES } else { 1 };
+        for (i, l) in lanes().iter().take(n).enumerate() {
             if let Ok(g) = l.busy.try_lock() { lane = Some((i, l, g)); break; }
         }
     }

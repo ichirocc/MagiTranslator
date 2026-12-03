@@ -11,6 +11,7 @@ fn main() {
     let nth: usize = a.get(1).map_or(4, |s| s.parse().unwrap());
     let tokens: usize = a.get(2).map_or(20, |s| s.parse().unwrap());
     let layers = 12;
+    rtranslator_native::onnx::pool::set_split(std::env::var_os("SPLIT").is_some());   // SPLIT=1: two lanes + budget
     let t = std::time::Instant::now(); decoder(nth, tokens); let da = t.elapsed().as_secs_f64();
     let t = std::time::Instant::now(); encoder(nth, layers); let ea = t.elapsed().as_secs_f64();
     let t = std::time::Instant::now();

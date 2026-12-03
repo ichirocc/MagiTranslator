@@ -285,4 +285,6 @@
     <string name="preference_dialog_name_hints">読点（、）で区切ります。例: 古田さん、山田さん。よく出る聞き違いは = の後に / 区切りで: 古田=フルタ/フルッタ</string>
     <string name="preference_title_log_text">ログに会話の文章を出す</string>
     <string name="preference_description_log_text">認識した日本語・ネパール語と翻訳文をログに書きます（後で誤認識を調べるため）。不要なときはオフに。</string>
+    <string name="preference_title_cpu_split">（試験）認識と翻訳でCPUを分け合う</string>
+    <string name="preference_description_cpu_split">音声認識と翻訳が重なったとき、高性能コアを半分ずつ使います。速くなるかをログで比べるための試験機能です。</string>
 </resources>
