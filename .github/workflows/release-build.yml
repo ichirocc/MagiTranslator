@@ -101,7 +101,9 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/TextHistory.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/TextHistoryTest.java \
             app/src/main/java/nie/translator/rtranslator/tools/gui/FontScale.java \
-            app/src/test/java/nie/translator/rtranslator/tools/gui/FontScaleTest.java
+            app/src/test/java/nie/translator/rtranslator/tools/gui/FontScaleTest.java \
+            app/src/main/java/nie/translator/rtranslator/downloader/NotifyBudget.java \
+            app/src/test/java/nie/translator/rtranslator/downloader/NotifyBudgetTest.java
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.NoiseGateTest
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.DecodeLoopTest   # Whisper loops cut at one copy
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.EncoderLengthTest   # encoder over the spoken length (Japanese)
@@ -112,6 +114,7 @@ jobs:
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.SingingDetectorTest   # songs are not translated
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.TextHistoryTest   # text screen history
           java -cp /tmp/jtng nie.translator.rtranslator.tools.gui.FontScaleTest   # text size setting
+          java -cp /tmp/jtng nie.translator.rtranslator.downloader.NotifyBudgetTest   # download notifications under Android's rate limit
           mkdir -p /tmp/jtort && javac -encoding UTF-8 -d /tmp/jtort \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/OrtThreadPolicy.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/OrtThreadPolicyTest.java
