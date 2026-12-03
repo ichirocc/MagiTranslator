@@ -1,5 +1,6 @@
 //! The native Whisper encoder and cache initializers (src/whisper_native.rs, run through Session::run) against the
 //! interpreter (RTRANSLATOR_NO_NATIVE_WHISPER): outputs compared bit for bit, with times. Synthetic log-mel input.
+//! Also the app's way (jni_ort): Session::run_all, the cache initializer's input passed as a shared input.
 //! Usage: whisper_native_enc_check <dir with Whisper_encoder / Whisper_cache_initializer(_batch).onnx> [mel frames]
 use rtranslator_native::onnx::tensor::Tensor;
 use rtranslator_native::onnx::Session;
@@ -37,6 +38,7 @@ fn main() {
     } }
     let feat = Tensor::f32(vec![1, 80, frames], mel);
     let (ei, ti) = run(&enc, "input_features", feat.clone(), false);
+    let feat2 = feat.clone();
     let (en, tn) = run(&enc, "input_features", feat, true);
     println!("encoder ({frames} frames): max |diff| {:e}; interpreter {ti:.0} ms, native {tn:.0} ms ({:.2}x)", diff(&ei, &en), ti / tn);
     let hidden = ei.into_iter().next().unwrap();
@@ -51,6 +53,18 @@ fn main() {
     let (b_i, t3) = run(&cib, &in_name, h2.clone(), false);
     let (b_n, t4) = run(&cib, &in_name, h2, true);
     println!("cache initializer batch 2: max |diff| {:e}; interpreter {t3:.0} ms, native {t4:.0} ms ({:.2}x)", diff(&b_i, &b_n), t3 / t4);
+    // the app's path: run_all (outputs by name), the encoder output given to the cache initializer as a shared input
+    let pick = |s: &Session, m: &HashMap<String, Tensor>| -> Vec<Tensor> { s.output_names().iter().map(|n| m[n].clone()).collect() };
+    let t5 = std::time::Instant::now();
+    let ea = enc.run_all(HashMap::from([("input_features".to_string(), feat2.clone())])).unwrap();
+    let t5 = t5.elapsed().as_secs_f64() * 1000.0;
+    let shared = HashMap::from([("encoder_hidden_states".to_string(), std::sync::Arc::new(hidden.clone()))]);
+    let t6 = std::time::Instant::now();
+    let ca = rtranslator_native::onnx::with_shared_inputs(&shared, || ci.run_all(HashMap::new())).unwrap();
+    let t6 = t6.elapsed().as_secs_f64() * 1000.0;
+    let (de, dc) = (diff(&en, &pick(&enc, &ea)), diff(&ci_i, &pick(&ci, &ca)));
+    println!("app path (run_all, shared input): encoder max |diff| {de:e} in {t5:.0} ms, cache initializer {dc:e} in {t6:.0} ms");
+    assert!(de == 0.0 && dc == 0.0, "run_all differs");
     let total_i = ti + t1;
     let total_n = tn + t2;
     println!("encoder + cache initializer: interpreter {total_i:.0} ms, native {total_n:.0} ms ({:.2}x)", total_i / total_n);

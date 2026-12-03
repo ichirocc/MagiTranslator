@@ -729,7 +729,8 @@ impl NativeCacheInit {
 
     pub fn run(&self, s: &Session, inputs: HashMap<String, Tensor>) -> Result<Vec<Tensor>, String> {
         let name = s.model.graph.inputs.first().ok_or("no input")?;
-        let x = inputs.get(name).ok_or("native whisper: no encoder_hidden_states")?;
+        // the app passes the encoder output as a shared input (onnx::with_shared_inputs), not a copy
+        let x = inputs.get(name).or_else(|| crate::onnx::shared_input(name)).ok_or("native whisper: no encoder_hidden_states")?;
         if x.shape.len() != 3 || x.shape[2] != D { return Err("native whisper: cache input shape".into()); }
         let (b, t) = (x.shape[0], x.shape[1]);
         let xf = x.as_f32()?;
