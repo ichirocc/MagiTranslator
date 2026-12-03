@@ -59,8 +59,9 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         return new PlamoEngine(h, contextTokens);
     }
 
-    /** Slots of the context: one KV cache per translation direction, each {@link #contextTokens} long. */
-    public static final int SLOTS = 2;
+    /** Slots of the context, each {@link #contextTokens} long: one per translation direction and one for retries
+     *  without the conversation (engine.rs SLOTS) */
+    public static final int SLOTS = 3;
 
     @Override
     public String complete(String prompt, int maxTokens, String... stops) throws IOException {

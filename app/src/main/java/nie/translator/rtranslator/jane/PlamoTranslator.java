@@ -24,6 +24,11 @@ import java.util.List;
 public final class PlamoTranslator {
     /** cache slots of the model (one per direction, see {@link TextCompletion#complete(int, String, int, String...)}) */
     static final int SLOT_JA_NE = 0, SLOT_NE_JA = 1;
+    /** retries without the conversation (both directions). Device log (magi.56): the retry in the direction's slot
+     *  evicted its cached history, and the next sentence read 557-765 prompt tokens again (7.8-14.3 s). */
+    static final int SLOT_RETRY = 2;
+    /** true while the calls after the first (history) one run: they go to {@link #SLOT_RETRY} */
+    private boolean retrying;
     static final int MAX_TERMS = 24;
     /** longest input sent in one piece; longer texts are translated sentence by sentence */
     static final int MAX_PIECE_CHARS = 400;
@@ -344,6 +349,16 @@ public final class PlamoTranslator {
                 draftPrefix.setLength(0);
             }
         }
+        retrying = !conversation.isEmpty();   // the direction's slot keeps the conversation for the next sentence
+        try {
+            return retry(src, tgt, text, terms, required, ex, first);
+        } finally {
+            retrying = false;
+        }
+    }
+
+    private JaNeTranslator.Candidate retry(String src, String tgt, String text, List<Glossary.Term> terms, List<String> required,
+                                           List<PlamoPrompt.Turn> ex, JaNeTranslator.Candidate first) throws Exception {
         JaNeTranslator.Candidate plain;
         try {
             plain = candidate(ex.isEmpty() ? "plamo" : "plamo+examples", src, tgt, text, ex, terms, required);
@@ -498,13 +513,14 @@ public final class PlamoTranslator {
 
     private String complete(String src, String tgt, String text, List<PlamoPrompt.Turn> history, List<Glossary.Term> terms) throws Exception {
         if ("ja".equals(src)) usedJaNe = true; else usedNeJa = true;
-        setCachedTurns(src, conversationTurns(src, history));   // the prompt starts with these turns
+        if (!retrying) setCachedTurns(src, conversationTurns(src, history));   // the prompt starts with these turns
         String prompt = PlamoPrompt.build(src, tgt, text, history, terms, polite);
         java.util.function.Consumer<String> draft = activeDraft;
         String prefix = draftPrefix.toString();
+        int slot = retrying ? SLOT_RETRY : "ja".equals(src) ? SLOT_JA_NE : SLOT_NE_JA;
         String out = draft == null
-                ? model.complete("ja".equals(src) ? SLOT_JA_NE : SLOT_NE_JA, prompt, maxTokens(text), PlamoPrompt.STOPS)
-                : model.complete("ja".equals(src) ? SLOT_JA_NE : SLOT_NE_JA, prompt, maxTokens(text),
+                ? model.complete(slot, prompt, maxTokens(text), PlamoPrompt.STOPS)
+                : model.complete(slot, prompt, maxTokens(text),
                         part -> draft.accept(prefix + PlamoPrompt.clean(Normalizer.normalize(part, Normalizer.Form.NFC))), PlamoPrompt.STOPS);
         return PlamoPrompt.clean(Normalizer.normalize(out == null ? "" : out, Normalizer.Form.NFC));
     }
