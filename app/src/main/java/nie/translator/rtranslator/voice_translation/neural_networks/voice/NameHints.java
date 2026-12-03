@@ -222,12 +222,28 @@ public final class NameHints {
         outer:
         while (i < text.length()) {
             for (String[] p : pairs) {
-                if (text.startsWith(p[0], i)) { out.append(p[1]); i += p[0].length(); continue outer; }
+                if (text.startsWith(p[0], i) && wholeWord(text, i, i + p[0].length())) { out.append(p[1]); i += p[0].length(); continue outer; }
             }
             out.append(text.charAt(i++));
         }
         return out.toString();
     }
+
+    /**
+     * A heard form is replaced only as a word of its own: not inside a longer katakana word (フルタ in
+     * フルタイム) and, in hiragana, not after more hiragana (ふるた in かふるたい), as the built-in place names.
+     */
+    static boolean wholeWord(String text, int from, int to) {
+        char first = text.charAt(from), last = text.charAt(to - 1);
+        char before = from > 0 ? text.charAt(from - 1) : ' ', after = to < text.length() ? text.charAt(to) : ' ';
+        if (katakana(first) && katakana(before)) return false;
+        if (katakana(last) && katakana(after)) return false;
+        return !(hiragana(first) && hiragana(before));
+    }
+
+    private static boolean katakana(char c) { return (c >= '\u30A1' && c <= '\u30FA') || c == '\u30FC'; }
+
+    private static boolean hiragana(char c) { return c >= '\u3041' && c <= '\u3096'; }
 
     /** hints first, then the previous text of the recording (either may be null); null when both are. */
     public static int[] join(int[] hints, int[] previous) {
