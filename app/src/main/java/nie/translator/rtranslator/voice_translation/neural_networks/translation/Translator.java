@@ -675,6 +675,9 @@ public class Translator extends NeuralNetworkApi {
         return currentMode;
     }
 
+    /** true while translating speech (conversation / walkie-talkie): no slow Madlad rescue then */
+    private volatile boolean liveTranslation;
+
     /**
      * Madlad 3B int4's translation of a sentence PLaMo translated with a critical problem (a wrong number, a lost
      * negation; PlamoTranslator.rescued keeps it only when it passes the checks). Null when Madlad is not downloaded or
@@ -683,6 +686,10 @@ public class Translator extends NeuralNetworkApi {
      */
     private String madladRescue(String text, String src, String tgt) throws Exception {
         if (!isMadladDownloaded()) return null;
+        // during a conversation the rescue cost 23-41 s per sentence (model load + beam) and blocked every later
+        // sentence, while its result was rejected each time (device 2026-12-03, distant TV speech flagged NUMBER_LOST);
+        // it also unloaded PLaMo's cache neighbour and the next PLaMo call re-read 600+ tokens (8-12 s)
+        if (liveTranslation) { Log.i("plamo", "critical problem: rescue skipped in a voice mode"); return null; }
         if (mode != MADLAD_CACHE) switchModelSync(MADLAD_CACHE);
         if (mode != MADLAD_CACHE) return null;
         Log.i("plamo", "critical problem: asking Madlad 3B int4");
@@ -1162,6 +1169,7 @@ public class Translator extends NeuralNetworkApi {
     }
 
     private void performTextTranslationLocked(final String textToTranslate, final CustomLocale inputLanguage, final CustomLocale outputLanguage, int beamSize, boolean saveResults, Global.RTranslatorMode rtranslatorMode, final TranslationCancellation.Ticket ticket, @Nullable final TranslateListener responseListener) {
+        liveTranslation = rtranslatorMode != Global.RTranslatorMode.TEXT_TRANSLATION_MODE;
         try {
             long initTime = System.currentTimeMillis();
             String finalResult = null;
