@@ -27,11 +27,50 @@ public final class NameHints {
         return out;
     }
 
+    /** The name of an entry: "古田=フルタ/フルッタ" -> "古田". */
+    public static String name(String entry) {
+        int eq = entry.indexOf('=') >= 0 ? entry.indexOf('=') : entry.indexOf('＝');
+        return eq < 0 ? entry : entry.substring(0, eq).trim();
+    }
+
     /** The prompt text: " 古田さん、山田さん。" (a leading space as Whisper's prompts have), or null. */
     public static String promptText(String setting) {
-        List<String> e = entries(setting);
+        List<String> e = new ArrayList<>();
+        for (String entry : entries(setting)) {
+            String n = name(entry);
+            if (!n.isEmpty() && !e.contains(n)) e.add(n);
+        }
         if (e.isEmpty()) return null;
         return " " + String.join("、", e) + "。";
+    }
+
+    /**
+     * The misheard forms the user listed after "=" ("古田=フルタ/フルッタ/ウルタ", separated by / or ／) written as the
+     * name; longer forms first, so フルッタ is not left as フ + ルッタ. Text without them is returned unchanged.
+     */
+    public static String fix(String text, String setting) {
+        if (text == null || setting == null || setting.isEmpty()) return text;
+        List<String[]> pairs = new ArrayList<>();
+        for (String entry : entries(setting)) {
+            String n = name(entry);
+            if (n.isEmpty() || n.length() == entry.length()) continue;
+            for (String v : entry.substring(entry.indexOf(n) + n.length()).replaceFirst("^\\s*[=＝]", "").split("[/／]")) {
+                v = v.trim();
+                if (!v.isEmpty() && !v.equals(n)) pairs.add(new String[]{v, n});
+            }
+        }
+        if (pairs.isEmpty()) return text;
+        pairs.sort((a, b) -> b[0].length() - a[0].length());
+        StringBuilder out = new StringBuilder();
+        int i = 0;
+        outer:
+        while (i < text.length()) {
+            for (String[] p : pairs) {
+                if (text.startsWith(p[0], i)) { out.append(p[1]); i += p[0].length(); continue outer; }
+            }
+            out.append(text.charAt(i++));
+        }
+        return out.toString();
     }
 
     /** hints first, then the previous text of the recording (either may be null); null when both are. */

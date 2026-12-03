@@ -20,6 +20,13 @@ public class NameHintsTest {
         check(NameHints.join(null, null) == null, "nothing -> null");
         check(Arrays.equals(NameHints.join(null, new int[]{3}), new int[]{3}), "previous only");
         check(NameHints.join(new int[100], null).length == NameHints.MAX_TOKENS, "hints capped");
+        String set = "古田=フルタ/フルッタ/フルーター/ウルタ、山田さん";
+        check(" 古田、山田さん。".equals(NameHints.promptText(set)), "prompt holds names only");
+        check("古田さん、こんにちは".equals(NameHints.fix("フルッタさん、こんにちは", set)), "misheard form -> name");
+        check("古田さんと古田さん".equals(NameHints.fix("フルーターさんとウルタさん", set)), "longest form first, all forms");
+        check("フルーツ".equals(NameHints.fix("フルーツ", set)), "other words unchanged");
+        check("フルタ".equals(NameHints.fix("フルタ", "山田")), "no forms -> unchanged");
+        check("古田".equals(NameHints.fix("フルタ", "古田＝フルタ")), "full-width =");
         if (failures > 0) { System.out.println(failures + " failed"); System.exit(1); }
         System.out.println("all passed");
     }

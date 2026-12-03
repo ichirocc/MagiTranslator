@@ -1292,8 +1292,11 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     /** Japanese care words misheard as homophones (ベッドに異常して -> 移乗して), fixed before anyone sees the text */
-    private static String careFixed(String text, String languageCode) {
-        return "ja".equals(bareLanguage(languageCode)) && text != null && !text.equals(UNDEFINED_TEXT) ? JaCareAsrFix.fix(text) : text;
+    private String careFixed(String text, String languageCode) {
+        if (!"ja".equals(bareLanguage(languageCode)) || text == null || text.equals(UNDEFINED_TEXT)) return text;
+        //then the misheard forms of names the user listed (古田=フルタ/フルッタ, Settings)
+        return NameHints.fix(JaCareAsrFix.fix(text),
+                androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(NameHints.KEY, ""));
     }
 
     private void notifyResult(String text, String languageCode, double confidenceScore, boolean isFinal) {

@@ -328,5 +328,5 @@
     <string name="preference_description_conversation_mode">A language button keeps listening when you stop talking: what was said is translated at each pause. Press the other language\'s button to hand over; press the same button again to stop.</string>
     <string name="preference_title_name_hints">Names to recognize</string>
     <string name="preference_description_name_hints">People\'s names and words that speech recognition should write correctly (Japanese).</string>
-    <string name="preference_dialog_name_hints">Separate with commas, e.g. 古田さん、山田さん</string>
+    <string name="preference_dialog_name_hints">Separate with commas, e.g. 古田さん、山田さん. Frequent mishearings after = separated by /: 古田=フルタ/フルッタ</string>
 </resources>
