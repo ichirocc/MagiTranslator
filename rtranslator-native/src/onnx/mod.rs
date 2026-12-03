@@ -74,6 +74,22 @@ impl Session {
     /// Runs the graph and returns every intermediate value. A run longer than 300 ms logs its slowest operator
     /// types (tag `rt_profile`: model, total, top 6) so a device log shows where the time goes.
     pub fn run_all(&self, inputs: HashMap<String, Tensor>) -> Result<HashMap<String, Tensor>, String> {
+        // the app (JNI nativeRun) comes through here, not run(): the native Whisper encoder / cache initializer
+        // too (device log magi.47: the encoder still ran in the interpreter). Inputs passed as native handles
+        // (the cache initializer's encoder output) are copied in: a few MB
+        let inputs = if crate::whisper_native::handles(self) {
+            let mut full = inputs;
+            for n in self.input_names() {
+                if !full.contains_key(n) { if let Some(t) = shared_input(n) { full.insert(n.clone(), t.clone()); } }
+            }
+            match crate::whisper_native::try_run(self, full) {
+                Ok(out) => {
+                    let out = out?;
+                    return Ok(self.output_names().iter().cloned().zip(out).collect());
+                }
+                Err(inputs) => inputs,
+            }
+        } else { inputs };
         let mut env = inputs;
         let t0 = std::time::Instant::now();
         let prev = RUN_PROFILE.with(|p| p.replace(Some(HashMap::new())));

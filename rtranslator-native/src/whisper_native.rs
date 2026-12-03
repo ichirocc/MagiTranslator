@@ -361,6 +361,9 @@ pub fn for_session(s: &Session) -> Option<Arc<NativeDecoder>> {
 }
 
 /// Session::run for a natively run encoder / cache initializer: Ok(outputs), or Err(inputs) back for the interpreter.
+/// True when `s` is a Whisper encoder / cache initializer that runs natively (try_run takes it).
+pub fn handles(s: &Session) -> bool { matches!(native_of(s), Some(Native::Encoder(_)) | Some(Native::CacheInit(_))) }
+
 pub fn try_run(s: &Session, inputs: HashMap<String, Tensor>) -> Result<Result<Vec<Tensor>, String>, HashMap<String, Tensor>> {
     match native_of(s) {
         Some(Native::Encoder(e)) => Ok(e.run(inputs)),
