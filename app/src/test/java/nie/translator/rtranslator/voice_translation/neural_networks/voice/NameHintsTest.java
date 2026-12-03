@@ -31,6 +31,11 @@ public class NameHintsTest {
         check("伊藤様と伊藤先生".equals(NameHints.fix("糸様と糸先生", null)), "built in: other honorifics");
         check("毛糸さん".equals(NameHints.fix("毛糸さん", "")), "built in: 毛糸 kept");
         check("糸を通す".equals(NameHints.fix("糸を通す", "")), "built in: the word 糸 kept");
+        check("小林さんと百瀬さん".equals(NameHints.fix("コバヤシさんとももせさん", "")), "Nagano names: kana -> kanji");
+        check("両角先生".equals(NameHints.fix("もろずみ先生", "")), "Nagano names: hiragana");
+        check("ナカムラタさん".equals(NameHints.fix("ナカムラタさん", "")), "Nagano names: not inside a longer word");
+        check("タパさん".equals(NameHints.fix("タパさん", "")), "other names unchanged");
+        check("コバヤシ".equals(NameHints.fix("コバヤシ", "")), "no honorific -> unchanged");
         if (failures > 0) { System.out.println(failures + " failed"); System.exit(1); }
         System.out.println("all passed");
     }
