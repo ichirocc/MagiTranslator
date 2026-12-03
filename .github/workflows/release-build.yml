@@ -28,7 +28,20 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
+
+      # Gradle's downloaded dependencies, restored from the last build even when a Gradle file changed: setup-java's
+      # cache key is the hash of every *.gradle file, and each release changes app/build.gradle (the version), so every
+      # build downloaded everything from Maven Central again and got 429 Too Many Requests (runs 47003319094,
+      # 47029348614)
+      - name: Gradle dependency cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'gradle/*.toml') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
