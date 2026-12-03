@@ -496,7 +496,8 @@ Fine-tuning / BT / PEFT / 蒸留は PC で行い、学習前後を方向別に�
 出典：`05_candidate_quality.md`、`05b_fusion_decision.md`、`.notes.md`。
 
 ## 9.1 候補生成
-- 現行 `JaNeTranslator`：whole / sentences / terms 注入 / name 変種（TRANSLITERATE_BARE 含む）/ beam N-best。単一モデル・複数デコード。**実装済**。
+- **Madlad 経路（`JaNeTranslator`）**：whole / sentences / terms 注入 / name 変種（TRANSLITERATE_BARE 含む）/ beam N-best。単一モデル・複数デコード。**実装済**。
+- **PLaMo 経路（本番、magi.21 以降）**（`PlamoTranslator`）：通常は候補 1 本（会話があれば `plamo+history`、無ければ `plamo` / `plamo+examples`、会話集に一致すれば `phrase`＝モデル呼び出しなし）。name 変種・beam N-best は無い。**履歴付きの訳に hard 問題があるときだけ**、履歴なしでもう一度訳し（専用のキャッシュ枠 SLOT_RETRY、magi.58）、`JaNeTranslator.better`（hard の少ない方）で 2 候補を比べる。同じく比べて採否を決める再試行：`plamo-by-sentence`（日本語 2 文以上で訳から文が落ちたとき、文ごと）、`plamo-noterms`（用語注入でループしたとき、用語なし）、`plamo+subject`（主語・人称の逆転）。さらに重大度 250 以上（`NUMBER_LOST` など）が残れば **`madlad-rescue`**：Madlad 3B int4 の訳を、PLaMo の訳と文字 bigram の Dice ≥ 0.3 で hard 問題が無いときだけ採る。音声モード（会話・トランシーバー）では救済しない（23〜41 秒かかり採用されなかったため、magi.57）。**実装済**。
 - 段階制御：短文会話は低遅延の少数候補、曖昧・低信頼時に追加（05 §4.5）。**部分**。
 - 候補数の上限は要求単位。無制限の再翻訳は禁止。
 
@@ -513,14 +514,15 @@ NFC 比較用文字列を別に作る。ASCII／デーヴァナーガリー数�
 - MBR と逆翻訳 chrF は同一モデルの beam 間合意で**独立した根拠ではない**（V14）。hard 検査を通った候補間の同点崩しにのみ使う。
 - Learned QE（COMETKiwi 等）は ne への適合が未検証のため PC 評価に限定。端末では使わない。
 - Reference-Based（C）は `tools/eval`（chrF++・validator 指標・Java/Python パリティ）で PC のみ。
+- **PLaMo 経路では品質スコアを計算しない**（候補の score は `Double.NaN`）。逆翻訳 chrF・MBR による同点崩しは Madlad 経路のみ。PLaMo 経路の選択は hard 検査（§9.3）と §9.1 の再試行だけで決まる（hard 問題が無ければ最初の候補、あれば hard の少ない候補）。**実装済**（§9.1 に記した食い違い）。
 
 ## 9.5 ランキング
-辞書式：hard 問題の数が最少 → 同点崩し（MBR・逆翻訳 chrF）。ne→ja の beam 代替は全主候補が hard のときだけ使う。**実装済**。Pareto・Risk-aware・方向別方針は未実装。固定閾値を根拠なく使わない。
+辞書式：hard 問題の数が最少 → 同点崩し（MBR・逆翻訳 chrF）。ne→ja の beam 代替は全主候補が hard のときだけ使う。**実装済**（Madlad 経路）。PLaMo 経路は hard の数だけで比べ、スコアによる同点崩しは無い（§9.4）。Pareto・Risk-aware・方向別方針は未実装。固定閾値を根拠なく使わない。
 
 ## 9.6 合意・融合・最終決定
 - 複数モデルの合意は正解の証明ではない。同一モデルの別デコードは独立投票ではない（`IndependenceAssessment.SAME_MODEL_DECODING_VARIANT`）。
 - 融合は既定 OFF。許すのは文単位の選択と単一用語の置換のみで、融合後に全 hard 検査をやり直す（V15）。
-- **全候補が hard のときは結果に NEEDS_REVIEW を付けて表示**（V10）。**未実装**（UI 変更を含む）。
+- **全候補が hard のときは結果に NEEDS_REVIEW を付けて表示**（V10）。**実装済**（`ReviewMarks` / `MessagesAdapter` / `TranslationFragment`。表示は ja⇄ne のみ。記録はメモリのみ・上限 64 件で、ログにも保存にも残さない。照合のため訳文そのものをキーに持つ）。
 - 監査記録は種別とラベルだけを残し、原文・訳文は残さない。
 
 ---
@@ -728,7 +730,7 @@ CPU 負荷の大きい測定は事前に机上検証する（V18）。
 | 4 | 用語注入・逆注入・固有名詞方針・会話 TM（用語） | 部分 | `Glossary`、`ProperNameResolver`、`TranslationMemory` |
 | 4 | ユーザー辞書の読み込み（ja-ne/ne-ja 用語＝PREFERRED、会話集＝検査付き候補）・設定画面から取込/削除 | 実装済 | `UserDictionary`、`PhraseBook`、`SettingsFragment` |
 | 4 | 公開辞書データの構築・SQLite・文単位 TM | 未実装 | — |
-| 5 | 候補生成・IR hard 検査・辞書式選択・重み付き同点崩し | 実装済 | `JaNeTranslator`、`TranslationValidator`、`QualityScorer` |
+| 5 | 候補生成・IR hard 検査・辞書式選択・重み付き同点崩し | 実装済（Madlad 経路。PLaMo 経路は通常 1 本、hard 時のみ再試行候補と hard 数で比較、スコア無し＝§9.1/§9.4） | `JaNeTranslator`、`PlamoTranslator`、`TranslationValidator`、`QualityScorer` |
 | 5 | 全候補 hard 時の追加1回（ビーム拡大・節分割・言い換え）・通貨修正候補 | 実装済 | `JaParaphrase`、`NeParaphrase`、`JaRepair` |
 | 5 | 要確認表示（表示専用、ja⇔ne のみ） | 実装済 | `ReviewMarks`、`MessagesAdapter`、`TranslationFragment` |
 | 5 | EvaluationStatus・確信度段階・融合 | 未実装 | — |
