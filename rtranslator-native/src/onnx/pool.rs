@@ -2,7 +2,13 @@
 //! Workers stay alive between operators (a `thread::scope` per operator cost ~80 us) and are pinned to the
 //! performance cores (cpufreq max above the slowest cluster), so a parallel loop never waits on an A520.
 //! The calling thread runs task 0 itself. Each task index runs exactly once, so results do not depend on
-//! which thread runs it. A second caller while the pool is busy falls back to scoped threads.
+//! which thread runs it.
+//!
+//! Two callers at once (PLaMo generating while Whisper recognizes the next phrase) each get their own lane of
+//! resident workers, and the performance cores are shared between the lanes in use: each job runs on at most
+//! cores / active lanes threads. Before, the second caller spawned scoped threads for every operator and both
+//! ran on all cores: together they took longer than one after the other (examples/pool_contention). A third
+//! caller still falls back to scoped threads.
 
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Condvar, Mutex, OnceLock};
@@ -12,7 +18,9 @@ type Task = &'static (dyn Fn(usize) + Sync);
 struct Job { f: Task, n: usize, gen: u64, st: std::sync::Arc<State> }
 
 /// Per-job counters: a worker that picks a job up late finds every index taken and never calls its task.
-struct State { next: AtomicUsize, done: AtomicUsize, panicked: std::sync::atomic::AtomicBool }
+struct State { next: AtomicUsize, done: AtomicUsize, panicked: std::sync::atomic::AtomicBool,
+    /// workers that may still join this job (the caller is not counted): the lane's share of the cores minus one
+    seats: std::sync::atomic::AtomicIsize }
 
 struct Shared {
     job: Mutex<Option<Job>>,
@@ -45,17 +53,44 @@ fn spin_until(mut ready: impl FnMut() -> bool) -> bool {
     }
 }
 
-struct Pool { sh: &'static Shared, workers: Mutex<usize>, busy: Mutex<()>, gen: Mutex<u64> }
+struct Pool { sh: &'static Shared, workers: Mutex<usize>, busy: Mutex<()>, gen: Mutex<u64>,
+    /// when this lane's caller last held it (ns since START): a lane counts as in use for ACTIVE_NS after a job,
+    /// since a decoder posts its next job within microseconds
+    last_ns: AtomicU64 }
 
-fn pool() -> &'static Pool {
-    static P: OnceLock<Pool> = OnceLock::new();
-    P.get_or_init(|| Pool {
+const LANES: usize = 2;
+/// a lane used this recently still counts as in use (a PLaMo token posts ~80 jobs a few microseconds apart)
+const ACTIVE_NS: u64 = 2_000_000;
+
+fn lanes() -> &'static [Pool; LANES] {
+    static P: OnceLock<[Pool; LANES]> = OnceLock::new();
+    P.get_or_init(|| std::array::from_fn(|_| Pool {
         sh: Box::leak(Box::new(Shared {
             job: Mutex::new(None), wake: Condvar::new(), done_m: Mutex::new(()), done_cv: Condvar::new(),
             posted: AtomicU64::new(0), sleeping: AtomicUsize::new(0), caller_sleeping: AtomicUsize::new(0),
         })),
-        workers: Mutex::new(0), busy: Mutex::new(()), gen: Mutex::new(0),
-    })
+        workers: Mutex::new(0), busy: Mutex::new(()), gen: Mutex::new(0), last_ns: AtomicU64::new(0),
+    }))
+}
+
+fn now_ns() -> u64 {
+    static START: OnceLock<std::time::Instant> = OnceLock::new();
+    START.get_or_init(std::time::Instant::now).elapsed().as_nanos() as u64 + 1
+}
+
+/// The threads a job on lane `mine` may use: `want`, or the lane's share of the performance cores while another
+/// lane is in use (busy now, or used within ACTIVE_NS). RTRANSLATOR_NO_BUDGET=1: always `want`.
+fn share(mine: usize, want: usize) -> usize {
+    static OFF: OnceLock<bool> = OnceLock::new();
+    if *OFF.get_or_init(|| std::env::var_os("RTRANSLATOR_NO_BUDGET").is_some()) { return want; }
+    let t = now_ns();
+    let others = lanes().iter().enumerate().filter(|(i, l)| *i != mine && {
+        let last = l.last_ns.load(Ordering::Acquire);
+        last != 0 && (last == u64::MAX || t.saturating_sub(last) < ACTIVE_NS)
+    }).count();
+    if others == 0 { return want; }
+    let cores = { let p = performance_cpus().len(); if p > 0 { p } else { cpu_count() } };
+    want.min((cores / (others + 1)).max(1))
 }
 
 /// The number of CPUs from /sys/devices/system/cpu (cpuN directories), not std's available_parallelism: that
@@ -101,9 +136,11 @@ fn worker(sh: &'static Shared) {
     if std::env::var_os("RTRANSLATOR_NO_PIN").is_none() { pin_to(&performance_cpus()); }
     super::par::mark_worker();
     let mut seen = 0u64;
+    let mut seated = true;
     loop {
-        // the next job usually comes within microseconds: poll for it before taking the lock and sleeping
-        spin_until(|| sh.posted.load(Ordering::Acquire) != seen);
+        // the next job usually comes within microseconds: poll for it before taking the lock and sleeping (not
+        // after a job without a seat: the lane has fewer cores now, and polling would take them from the other)
+        if seated { spin_until(|| sh.posted.load(Ordering::Acquire) != seen); }
         let (f, n, st) = {
             let mut g = sh.job.lock().unwrap_or_else(|e| e.into_inner());
             loop {
@@ -113,7 +150,9 @@ fn worker(sh: &'static Shared) {
                 sh.sleeping.fetch_sub(1, Ordering::AcqRel);
             }
         };
-        drain(sh, &st, f, n);
+        // a seat in this job (the lane's share of the cores): without one the worker leaves it to the others
+        seated = st.seats.fetch_sub(1, Ordering::AcqRel) > 0;
+        if seated { drain(sh, &st, f, n); }
     }
 }
 
@@ -136,9 +175,13 @@ pub fn run(n: usize, threads: usize, f: &(dyn Fn(usize) + Sync)) {
     if n == 1 || threads <= 1 { for i in 0..n { f(i); } return; }
     static OFF: OnceLock<bool> = OnceLock::new();
     let off = *OFF.get_or_init(|| std::env::var_os("RTRANSLATOR_NO_POOL").is_some());
-    let p = pool();
-    let busy = if off { None } else { p.busy.try_lock().ok() };
-    let Some(_busy) = busy else {
+    let mut lane = None;
+    if !off {
+        for (i, l) in lanes().iter().enumerate() {
+            if let Ok(g) = l.busy.try_lock() { lane = Some((i, l, g)); break; }
+        }
+    }
+    let Some((li, p, _busy)) = lane else {
         // another thread is using the pool (e.g. VAD while Whisper runs): scoped threads as before
         // at most `threads` threads, indices taken from a shared counter (not one thread per task)
         let workers = threads.min(n).min(64);
@@ -151,6 +194,13 @@ pub fn run(n: usize, threads: usize, f: &(dyn Fn(usize) + Sync)) {
         std::thread::scope(|s| { for _ in 1..workers { s.spawn(drain_local); } drain_local(); });
         return;
     };
+    // in use while it runs (u64::MAX), then the time it was last used
+    struct InUse<'a>(&'a AtomicU64);
+    impl Drop for InUse<'_> { fn drop(&mut self) { self.0.store(now_ns(), Ordering::Release); } }
+    p.last_ns.store(u64::MAX, Ordering::Release);
+    let _in_use = InUse(&p.last_ns);
+    let threads = share(li, threads);
+    if threads <= 1 { for i in 0..n { f(i); } return; }
     {
         let mut w = p.workers.lock().unwrap_or_else(|e| e.into_inner());
         while *w + 1 < threads.min(64) {
@@ -163,7 +213,8 @@ pub fn run(n: usize, threads: usize, f: &(dyn Fn(usize) + Sync)) {
     // lifetime erased: run() does not return before every task index has finished, and workers only hold
     // the reference while draining indices < n
     let task: Task = unsafe { std::mem::transmute::<&(dyn Fn(usize) + Sync), Task>(f) };
-    let st = std::sync::Arc::new(State { next: AtomicUsize::new(0), done: AtomicUsize::new(0), panicked: std::sync::atomic::AtomicBool::new(false) });
+    let st = std::sync::Arc::new(State { next: AtomicUsize::new(0), done: AtomicUsize::new(0), panicked: std::sync::atomic::AtomicBool::new(false),
+        seats: std::sync::atomic::AtomicIsize::new(threads.min(64) as isize - 1) });
     {
         let mut g = p.gen.lock().unwrap_or_else(|e| e.into_inner());
         *g += 1;
