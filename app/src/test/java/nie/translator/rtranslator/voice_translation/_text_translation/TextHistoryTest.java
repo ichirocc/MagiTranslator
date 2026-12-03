@@ -22,6 +22,11 @@ public class TextHistoryTest {
         multi.add("一行目\n二行目", "पहिलो\nदोस्रो");
         yes(TextHistory.parse(multi.serialize()).entries().get(0).translation.equals("पहिलो\nदोस्रो"), "line breaks kept");
         yes(TextHistory.parse(null).entries().isEmpty() && TextHistory.parse("garbage").entries().isEmpty(), "missing or bad data: empty");
+        TextHistory r = new TextHistory();
+        r.add("一", "एक"); r.add("二", "दुई"); r.add("三", "तीन");
+        yes(r.remove("二") && r.entries().size() == 2 && r.entries().get(0).source.equals("三") && r.entries().get(1).source.equals("一"), "remove one entry, order kept");
+        yes(!r.remove("四") && !r.remove(null) && r.entries().size() == 2, "removing a missing entry changes nothing");
+        yes(TextHistory.parse(r.serialize()).entries().size() == 2, "removal survives serialize");
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

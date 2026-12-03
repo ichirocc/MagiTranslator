@@ -41,6 +41,14 @@ public final class TextHistory {
 
     public List<Entry> entries() { return new ArrayList<>(entries); }
 
+    /** Removes the entry of this source text (sources are unique); false when there is none. */
+    public boolean remove(String source) {
+        if (source == null) return false;
+        String s = clean(source);
+        for (int i = 0; i < entries.size(); i++) if (entries.get(i).source.equals(s)) { entries.remove(i); return true; }
+        return false;
+    }
+
     public void clear() { entries.clear(); }
 
     public String serialize() {
