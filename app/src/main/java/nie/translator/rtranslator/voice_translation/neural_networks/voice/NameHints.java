@@ -14,7 +14,14 @@ public final class NameHints {
     /** preference key (Settings, input) */
     public static final String KEY = "recognitionNameHints";
     /** at most this many tokens of hints (the previous text keeps room: Whisper allows 223 in all) */
-    public static final int MAX_TOKENS = 48;
+    public static final int MAX_TOKENS = 64;
+
+    /**
+     * Built-in words of the place the app is used (Nagano) after the user's names: Whisper prefers the spellings its
+     * prompt holds, so 安曇野 / 諏訪 / 茅野 are written as such. Kept short (the user's names come first and the
+     * tokens are capped at MAX_TOKENS).
+     */
+    static final String[] NAGANO_PROMPT_WORDS = {"長野県", "松本", "安曇野", "諏訪", "茅野", "伊那", "駒ヶ根", "佐久", "千曲", "塩尻"};
 
     /** The registered entries: split at commas, 、, ・, newlines or spaces; empty ones dropped. */
     public static List<String> entries(String setting) {
@@ -40,7 +47,7 @@ public final class NameHints {
             String n = name(entry);
             if (!n.isEmpty() && !e.contains(n)) e.add(n);
         }
-        if (e.isEmpty()) return null;
+        for (String w : NAGANO_PROMPT_WORDS) if (!e.contains(w)) e.add(w);
         return " " + String.join("、", e) + "。";
     }
 
@@ -123,8 +130,64 @@ public final class NameHints {
         return b.toString();
     }
 
+    /** Nagano place names by reading (3+ kana, one usual spelling): written in kanji when Whisper gives kana. */
+    private static final String[] NAGANO_PLACES = {
+            "ナガノケン", "長野県",
+            "マツモト", "松本",
+            "アズミノ", "安曇野",
+            "シモスワ", "下諏訪",
+            "カミスワ", "上諏訪",
+            "コマガネ", "駒ヶ根",
+            "シオジリ", "塩尻",
+            "オカヤ", "岡谷",
+            "イイヤマ", "飯山",
+            "スザカ", "須坂",
+            "オオマチ", "大町",
+            "ハクバ", "白馬",
+            "カルイザワ", "軽井沢",
+            "チクマ", "千曲",
+            "トウミ", "東御",
+            "ヤツガタケ", "八ヶ岳",
+            "ノザワオンセン", "野沢温泉",
+            "キソダニ", "木曽谷",
+            "タテシナ", "蓼科",
+            "ウツクシガハラ", "美ヶ原",
+            "カミコウチ", "上高地",
+            "ゼンコウジ", "善光寺",
+            "ミノワ", "箕輪",
+            "タツノ", "辰野",
+            "ミナミミノワ", "南箕輪"};
+    private static final java.util.Map<String, String> PLACE_BY_READING = new java.util.HashMap<>();
+    private static final java.util.regex.Pattern PLACE_KANA;
+    static {
+        java.util.List<String> keys = new java.util.ArrayList<>();
+        for (int i = 0; i < NAGANO_PLACES.length; i += 2) {
+            String kata = NAGANO_PLACES[i], hira = toHiragana(kata);
+            PLACE_BY_READING.put(kata, NAGANO_PLACES[i + 1]);
+            PLACE_BY_READING.put(hira, NAGANO_PLACES[i + 1]);
+            keys.add(kata);
+            keys.add(hira);
+        }
+        keys.sort((a, b) -> b.length() - a.length());   //longest first: ミナミミノワ before ミノワ
+        //katakana: a whole katakana word only; hiragana: not followed by more hiragana of a longer word is not
+        //decidable, so hiragana places only before a particle-like boundary (の, に, で, へ, から, まで, 市, 町, 村)
+        StringBuilder kata = new StringBuilder(), hira = new StringBuilder();
+        for (String k : keys) {
+            StringBuilder b = k.charAt(0) >= 'ァ' ? kata : hira;
+            if (b.length() > 0) b.append('|');
+            b.append(k);
+        }
+        PLACE_KANA = java.util.regex.Pattern.compile("(?<![\\p{InKatakana}ー])(" + kata + ")(?![\\p{InKatakana}ー])"
+                + "|(?<![\\p{InHiragana}])(" + hira + ")(?=の|に|で|へ|から|まで|は|が|を|と|市|町|村|駅|県|$)");
+    }
+
     public static String builtInFix(String text) {
         if (text == null) return null;
+        java.util.regex.Matcher pm = PLACE_KANA.matcher(text);
+        StringBuilder po = new StringBuilder();
+        while (pm.find()) pm.appendReplacement(po, PLACE_BY_READING.get(pm.group(1) != null ? pm.group(1) : pm.group(2)));
+        pm.appendTail(po);
+        text = po.toString();
         text = BUILT_IN_ITO.matcher(text).replaceAll("伊藤");
         java.util.regex.Matcher m = NAGANO_KANA.matcher(text);
         StringBuilder out = new StringBuilder();
