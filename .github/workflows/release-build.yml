@@ -163,7 +163,14 @@ jobs:
         run: |
           chmod +x gradlew
           set -o pipefail
-          ./gradlew assembleRelease --stacktrace --warning-mode all 2>&1 | tee build.log   # list each deprecated Gradle feature, not just a count
+          # a download refused by Maven Central (HTTP 429 Too Many Requests, run 47003319094) is tried again after a
+          # pause; any other failure stops at once
+          for attempt in 1 2 3 4; do
+            if ./gradlew assembleRelease --stacktrace --warning-mode all 2>&1 | tee build.log; then break; fi   # list each deprecated Gradle feature, not just a count
+            if [ "$attempt" = 4 ] || ! grep -qE "status code (429|5[0-9][0-9])|Could not GET|Read timed out|Connection reset" build.log; then exit 1; fi
+            echo "dependency download refused (attempt $attempt): trying again in $((attempt * 60)) s"
+            sleep $((attempt * 60))
+          done
 
       - name: Error summary
         if: failure()
