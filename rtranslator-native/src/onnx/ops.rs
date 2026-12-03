@@ -1288,16 +1288,22 @@ fn neon_softmax_row(row: &mut [f32]) {
     for v in row.iter_mut() { *v *= inv; }
 }
 
-/// MlasComputeErf (NEON), bit-exact with arm64 onnxruntime 1.30.0.
 /// Gelu (erf form) of one value: (x / 2) * (erf(x / sqrt 2) + 1) with mlas_erf.
 #[inline]
 pub fn gelu(x: f32) -> f32 { (0.5 * x) * (mlas_erf(x * std::f32::consts::FRAC_1_SQRT_2) + 1.0) }
 
 /// gelu over a slice: 4 lanes at a time with NEON (both branches of mlas_erf computed and selected per lane,
 /// each lane the same operations in the same order as the scalar code: bit-identical), scalar tail.
+/// NEON gelu unless RTRANSLATOR_NO_GELU_NEON is set (read once).
+#[cfg(target_arch = "aarch64")]
+fn gelu_neon_on() -> bool {
+    static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *V.get_or_init(|| std::env::var_os("RTRANSLATOR_NO_GELU_NEON").is_none())
+}
+
 pub fn gelu_in_place(v: &mut [f32]) {
     #[cfg(target_arch = "aarch64")]
-    if std::env::var_os("RTRANSLATOR_NO_GELU_NEON").is_none() {
+    if gelu_neon_on() {
         let n4 = v.len() / 4 * 4;
         unsafe { gelu_neon(&mut v[..n4]) };
         for x in &mut v[n4..] { *x = gelu(*x); }
@@ -1343,6 +1349,7 @@ unsafe fn gelu_neon(v: &mut [f32]) {
     }
 }
 
+/// MlasComputeErf (NEON), bit-exact with arm64 onnxruntime 1.30.0.
 pub fn mlas_erf(x: f32) -> f32 {
     let h = f32::from_bits;
     let a = x.abs().min(h(0x407b_3333));
