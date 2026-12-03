@@ -89,6 +89,17 @@ public final class PlamoModels {
         return null;
     }
 
+    /**
+     * Like {@link #usable(File)}; for typed text (no one waiting mid-conversation) the 2B model when it is installed,
+     * whichever variant was chosen for speech. Measured 2026-12-03 on 100 phrase-book sentences: chrF++ ja->ne
+     * 34.6 -> 40.2, ne->ja 33.3 -> 35.2, at about a fifth of the speed (40.7 -> 8.5 tokens/s).
+     */
+    public static File usable(File filesDir, boolean typedText) {
+        File f = usable(filesDir);
+        if (f == null || !typedText || !isInstalled(filesDir, Variant.LARGE)) return f;
+        return file(filesDir, Variant.LARGE);
+    }
+
     // ---- personal LoRA adapter (trained on the user's own dictionary, see tools/llama/finetune) ----
     // Device-only like the user dictionaries: it is derived from the user's private material, so it is
     // imported from a file the user picks and never downloaded, uploaded or bundled.

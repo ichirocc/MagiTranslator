@@ -193,6 +193,12 @@ public class PlamoTest {
         check(PlamoModels.isLicenseAccepted(dir) && small.equals(PlamoModels.usable(dir)), "accepted: usable");
         PlamoModels.choose(dir, PlamoModels.Variant.LARGE);
         check(small.equals(PlamoModels.usable(dir)), "chosen variant missing: the installed one is used");
+        check(small.equals(PlamoModels.usable(dir, true)), "typed text without the 2B installed: the 0.8B");
+        PlamoModels.choose(dir, PlamoModels.Variant.SMALL);
+        File large = PlamoModels.file(dir, PlamoModels.Variant.LARGE);
+        try (RandomAccessFile raf = new RandomAccessFile(large, "rw")) { raf.setLength(PlamoModels.Variant.LARGE.sizeBytes); }
+        check(small.equals(PlamoModels.usable(dir, false)) && large.equals(PlamoModels.usable(dir, true)), "speech: chosen 0.8B, typed text: the 2B");
+        check(large.delete(), "2B removed");
         try (FileOutputStream o = new FileOutputStream(new File(PlamoModels.dir(dir), PlamoModels.ACCEPTED_FILE))) { o.write("2025-01-01".getBytes()); }
         check(!PlamoModels.isLicenseAccepted(dir), "acceptance of an older license text does not count");
         PlamoModels.revokeLicense(dir);
