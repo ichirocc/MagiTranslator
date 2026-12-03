@@ -27,6 +27,8 @@ public class NameHintsTest {
         check("フルーツ".equals(NameHints.fix("フルーツ", set)), "other words unchanged");
         check("フルタ".equals(NameHints.fix("フルタ", "山田")), "no forms -> unchanged");
         check("古田".equals(NameHints.fix("フルタ", "古田＝フルタ")), "full-width =");
+        check("フルタイムで古田さん".equals(NameHints.fix("フルタイムでフルタさん", "古田=フルタ")), "not inside a longer katakana word");
+        check("かふるたい、古田さん".equals(NameHints.fix("かふるたい、ふるたさん", "古田=ふるた")), "hiragana: not after more hiragana");
         check("伊藤さん、こんにちは".equals(NameHints.fix("糸さん、こんにちは", "")), "built in: 糸さん -> 伊藤さん");
         check("伊藤様と伊藤先生".equals(NameHints.fix("糸様と糸先生", null)), "built in: other honorifics");
         check("毛糸さん".equals(NameHints.fix("毛糸さん", "")), "built in: 毛糸 kept");
