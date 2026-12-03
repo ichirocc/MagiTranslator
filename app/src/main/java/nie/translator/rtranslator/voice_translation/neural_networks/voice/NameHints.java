@@ -21,7 +21,13 @@ public final class NameHints {
      * prompt holds, so 安曇野 / 諏訪 / 茅野 are written as such. Kept short (the user's names come first and the
      * tokens are capped at MAX_TOKENS).
      */
-    static final String[] NAGANO_PROMPT_WORDS = {"長野県", "松本", "安曇野", "諏訪", "茅野", "伊那", "駒ヶ根", "佐久", "千曲", "塩尻"};
+    static final String[] NAGANO_PROMPT_WORDS = {"長野県", "松本", "安曇野", "諏訪", "伊那", "佐久"};
+
+    /**
+     * Care words first among the built-in ones (the app is used in a care home): when a sound could be a care term
+     * or another word, Whisper prefers the term it has just read (移乗 not 異常, 排泄 not 排出, 臥床 not 我将).
+     */
+    static final String[] CARE_PROMPT_WORDS = {"利用者さん", "介護", "移乗", "排泄", "食事介助", "入浴", "臥床", "体位変換", "褥瘡", "口腔ケア", "服薬"};
 
     /** The registered entries: split at commas, 、, ・, newlines or spaces; empty ones dropped. */
     public static List<String> entries(String setting) {
@@ -47,6 +53,7 @@ public final class NameHints {
             String n = name(entry);
             if (!n.isEmpty() && !e.contains(n)) e.add(n);
         }
+        for (String w : CARE_PROMPT_WORDS) if (!e.contains(w)) e.add(w);
         for (String w : NAGANO_PROMPT_WORDS) if (!e.contains(w)) e.add(w);
         return " " + String.join("、", e) + "。";
     }
