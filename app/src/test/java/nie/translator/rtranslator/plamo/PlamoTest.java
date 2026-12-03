@@ -156,6 +156,30 @@ public class PlamoTest {
         th.clearConversation();
         check(th.historySize() == 0, "clearConversation forgets the history");
 
+        // warm-up reads only the turn the cache does not hold yet (device magi.50: it read the whole history again
+        // after every translation, 2.3 s of CPU by the fifth turn)
+        Fake warm = new Fake();
+        PlamoTranslator tw = new PlamoTranslator(warm, Glossary.withDefaults());
+        tw.setHistory(8, 16);
+        int[] warmCalls = new int[5];
+        for (int i = 0; i < 5; i++) {
+            warm.outputs.add("वाक्य " + (i + 1) + "।");
+            tw.translate("文" + (i + 1) + "です。", "ja", "ne");
+            int n = warm.prompts.size();
+            tw.warmUp();
+            warmCalls[i] = warm.prompts.size() - n;
+            if (warmCalls[i] > 0) {
+                String last = warm.prompts.get(warm.prompts.size() - 1);
+                check(last.contains("文" + (i + 1) + "です。") && warm.prompts.get(warm.prompts.size() - 2).startsWith(last.substring(0, last.lastIndexOf("<|plamo:tag|>input"))),
+                        "warm-up reads the newest turn after the cached ones");
+            }
+        }
+        check(java.util.Arrays.equals(warmCalls, new int[]{1, 1, 1, 1, 1}), "one warm-up step per translation: " + java.util.Arrays.toString(warmCalls));
+        int n0 = warm.prompts.size();
+        tw.warmUp();
+        check(warm.prompts.size() == n0, "nothing left to warm up");
+        tw.clearConversation();
+
         // ---- model files and license ----
         File dir = Files.createTempDirectory("plamo").toFile();
         check(PlamoModels.usable(dir) == null, "nothing installed: not usable");
