@@ -1292,8 +1292,6 @@ fn neon_softmax_row(row: &mut [f32]) {
 #[inline]
 pub fn gelu(x: f32) -> f32 { (0.5 * x) * (mlas_erf(x * std::f32::consts::FRAC_1_SQRT_2) + 1.0) }
 
-/// gelu over a slice: 4 lanes at a time with NEON (both branches of mlas_erf computed and selected per lane,
-/// each lane the same operations in the same order as the scalar code: bit-identical), scalar tail.
 /// NEON gelu unless RTRANSLATOR_NO_GELU_NEON is set (read once).
 #[cfg(target_arch = "aarch64")]
 fn gelu_neon_on() -> bool {
@@ -1301,6 +1299,8 @@ fn gelu_neon_on() -> bool {
     *V.get_or_init(|| std::env::var_os("RTRANSLATOR_NO_GELU_NEON").is_none())
 }
 
+/// gelu over a slice: 4 lanes at a time with NEON (both branches of mlas_erf computed and selected per lane,
+/// each lane the same operations in the same order as the scalar code: bit-identical), scalar tail.
 pub fn gelu_in_place(v: &mut [f32]) {
     #[cfg(target_arch = "aarch64")]
     if gelu_neon_on() {
