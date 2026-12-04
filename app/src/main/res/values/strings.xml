@@ -337,4 +337,27 @@
     <string name="preference_description_save_audio">Each Japanese part is saved as an m4a file (compressed, about 3 KB a second) in Download/MagiTranslator and its name is written in the log (to check misrecognitions later; the newest 200, 20 MB in all, are kept). Conversations are recorded: turn off when not needed.</string>
     <string name="preference_title_cpu_split">(Trial) Share the CPU between recognition and translation</string>
     <string name="preference_description_cpu_split">When speech recognition and translation overlap, each uses half of the performance cores. A trial, to compare the speed in the log.</string>
+    <string name="preference_title_cpu_cores">(Trial) CPU cores used</string>
+    <string name="preference_title_cpu_threads">(Trial) Worker threads</string>
+    <string name="preference_title_cpu_decoder_threads">(Trial) Threads for word-by-word steps</string>
+    <string name="preference_title_cpu_adaptive">(Trial) Give unused cores to the other task</string>
+    <string name="preference_description_cpu_adaptive">With the CPU shared, recognition or translation may use the cores the other one leaves free. Applied at once; compare the log.</string>
+    <string-array name="cpu_cores_entries">
+        <item>Auto (big + mid cores)</item>
+        <item>All cores</item>
+        <item>Big core only</item>
+        <item>Mid cores only</item>
+    </string-array>
+    <string-array name="cpu_cores_values" translatable="false">
+        <item>0</item><item>1</item><item>2</item><item>3</item>
+    </string-array>
+    <string-array name="cpu_threads_entries">
+        <item>Auto</item><item>1</item><item>2</item><item>3</item><item>4</item><item>5</item><item>6</item><item>7</item><item>8</item>
+    </string-array>
+    <string-array name="cpu_decoder_threads_entries">
+        <item>No limit</item><item>1</item><item>2</item><item>3</item><item>4</item><item>5</item><item>6</item><item>7</item><item>8</item>
+    </string-array>
+    <string-array name="cpu_threads_values" translatable="false">
+        <item>0</item><item>1</item><item>2</item><item>3</item><item>4</item><item>5</item><item>6</item><item>7</item><item>8</item>
+    </string-array>
 </resources>

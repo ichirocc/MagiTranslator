@@ -471,7 +471,7 @@ public class Recognizer extends NeuralNetworkApi {
                     OnnxTensor outputEncoder = (OnnxTensor) outputs.get(0);
                     android.util.Log.i("performance", "Encoder done in: " + (SystemClock.elapsedRealtime() - startTimeInMs) + "ms"
                             //the figure above counts from the pre ops (as in the earlier logs); the encoder alone:
-                            + " (encoder only " + (SystemClock.elapsedRealtime() - encoderStartMs) + "ms)");
+                            + " (encoder only " + (SystemClock.elapsedRealtime() - encoderStartMs) + "ms) cpu: " + nie.translator.rtranslator.tools.CpuSplit.describe());
 
                     //execution of decoder
                     final int eos = 50257;

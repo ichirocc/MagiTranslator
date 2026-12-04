@@ -291,4 +291,21 @@
     <string name="preference_description_save_audio">日本語の発話ごとに音声を「ダウンロード/MagiTranslator」へ保存(圧縮m4a・1秒約3KB)し、ファイル名をログに書きます（誤認識を後で調べるため。新しい200件・合計20MBまで）。会話が録音されるので不要なときはオフに。</string>
     <string name="preference_title_cpu_split">（試験）認識と翻訳でCPUを分け合う</string>
     <string name="preference_description_cpu_split">音声認識と翻訳が重なったとき、高性能コアを半分ずつ使います。速くなるかをログで比べるための試験機能です。</string>
+    <string name="preference_title_cpu_cores">（試験）使うCPUコア</string>
+    <string name="preference_title_cpu_threads">（試験）計算スレッド数</string>
+    <string name="preference_title_cpu_decoder_threads">（試験）1語ずつの計算のスレッド数</string>
+    <string name="preference_title_cpu_adaptive">（試験）空いたコアを相手に回す</string>
+    <string name="preference_description_cpu_adaptive">CPUを分け合うとき、認識と翻訳の片方が使っていないコアをもう片方が使います。すぐ反映されます。ログで比べてください。</string>
+    <string-array name="cpu_cores_entries">
+        <item>自動（大＋中コア）</item>
+        <item>全コア</item>
+        <item>大コアのみ</item>
+        <item>中コアのみ</item>
+    </string-array>
+    <string-array name="cpu_threads_entries">
+        <item>自動</item><item>1</item><item>2</item><item>3</item><item>4</item><item>5</item><item>6</item><item>7</item><item>8</item>
+    </string-array>
+    <string-array name="cpu_decoder_threads_entries">
+        <item>制限なし</item><item>1</item><item>2</item><item>3</item><item>4</item><item>5</item><item>6</item><item>7</item><item>8</item>
+    </string-array>
 </resources>

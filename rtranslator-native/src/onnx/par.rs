@@ -4,6 +4,20 @@
 
 static OVERRIDE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
+/// Thread cap for products of 1-2 rows (decoder steps: Whisper, HY-MT, Madlad), 0 = no cap. Those steps read
+/// every weight once per token and are bound by memory bandwidth: past a few cores more threads only add heat,
+/// and (with the adaptive share) leave cores to an encoder running at once. Changeable at run time (settings).
+/// The thread count chosen in the settings (0 = auto), changeable at run time; taking precedence over a Java ThreadingOptions count.
+static USER_THREADS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+pub fn set_user_threads(n: usize) {
+    let cores = crate::onnx::pool::cpu_count();
+    USER_THREADS.store(n.min(2 * cores).min(64), std::sync::atomic::Ordering::Relaxed);
+}
+
+static SMALL_M: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+pub fn set_small_m_threads(n: usize) { SMALL_M.store(n.min(64), std::sync::atomic::Ordering::Relaxed); }
+pub fn small_m_threads() -> usize { SMALL_M.load(std::sync::atomic::Ordering::Relaxed) }
+
 /// Sets the worker thread count (the Java ThreadingOptions' global intra-op count); 0 = default.
 /// Bounded by the cores (at most 2x, and 64): a larger value from Java would only add contending threads.
 pub fn set_threads(n: usize) {
@@ -29,8 +43,13 @@ pub fn serial<T>(f: impl FnOnce() -> T) -> T {
 /// `serial`.
 pub fn threads() -> usize {
     if INNER.with(|c| c.get()) { return 1; }
+    // the settings' count first (the user's choice), then a Java ThreadingOptions count
+    let u = USER_THREADS.load(std::sync::atomic::Ordering::Relaxed);
+    if u > 0 { return u; }
     let o = OVERRIDE.load(std::sync::atomic::Ordering::Relaxed);
     if o > 0 { return o; }
+    // a core preset other than auto: its cores minus one, as the default does for the performance cores
+    if crate::onnx::pool::core_preset() != 0 { return crate::onnx::pool::active_cpus().len().saturating_sub(1).max(1); }
     static T: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
     *T.get_or_init(|| {
         std::env::var("RTRANSLATOR_THREADS")
@@ -53,7 +72,9 @@ pub fn for_column_chunks(out: &mut [f32], m: usize, n: usize, f: impl Fn(usize, 
 pub fn for_column_chunks_k<T: Copy + Default + Send + Sync>(out: &mut [T], m: usize, n: usize, k: usize, f: impl Fn(usize, usize, &mut [T]) + Sync) {
     static OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     let by_work = if *OFF.get_or_init(|| std::env::var_os("RTRANSLATOR_NO_WORK_SPLIT").is_some()) { 0 } else { m * n * k / (1 << 17) };
-    let t = threads().min((m * n / 4096).max(by_work).max(1)).min(n.max(1));
+    let mut t = threads().min((m * n / 4096).max(by_work).max(1)).min(n.max(1));
+    let cap = small_m_threads();
+    if cap > 0 && m <= 2 { t = t.min(cap); }
     // about 4 tasks per thread, claimed as threads free up: a thread that is preempted or on a slower core
     // holds back a quarter of a share instead of a whole one (every output is still computed alone)
     let parts = if t > 1 && !*OVERSPLIT_OFF.get_or_init(|| std::env::var_os("RTRANSLATOR_NO_OVERSPLIT").is_some()) { 4 * t } else { t };

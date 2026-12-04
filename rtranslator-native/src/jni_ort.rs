@@ -359,3 +359,22 @@ pub extern "system" fn Java_ai_onnxruntime_WhisperDecoder_nativeDecode<'l>(
 pub extern "system" fn Java_nie_translator_rtranslator_tools_CpuSplit_nativeSet(_: JNIEnv, _: JClass, on: jni::sys::jboolean) {
     crate::onnx::pool::set_split(on != 0);
 }
+
+/// Settings, changeable at run time: thread count (0 auto), core preset (onnx::pool::set_core_preset), thread cap
+/// for 1-2 row products (0 none) and the adaptive share between the two lanes.
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_tools_CpuSplit_nativeConfigure(_: JNIEnv, _: JClass, threads: jni::sys::jint, cores: jni::sys::jint, small_m: jni::sys::jint, adaptive: jni::sys::jboolean) {
+    crate::onnx::par::set_user_threads(threads.max(0) as usize);
+    crate::onnx::pool::set_core_preset(cores.max(0) as usize);
+    crate::onnx::par::set_small_m_threads(small_m.max(0) as usize);
+    crate::onnx::pool::set_adaptive_share(adaptive != 0);
+}
+
+/// The configuration in effect, for the log: threads, cores in use, cap, share mode.
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_tools_CpuSplit_nativeDescribe<'l>(env: JNIEnv<'l>, _: JClass<'l>) -> jni::sys::jstring {
+    let s = format!("threads={} cores={:?} (preset {}) smallMThreads={} adaptiveShare={} cpus={}",
+        crate::onnx::par::threads(), crate::onnx::pool::active_cpus(), crate::onnx::pool::core_preset(),
+        crate::onnx::par::small_m_threads(), crate::onnx::pool::adaptive_share(), crate::onnx::pool::cpu_count());
+    env.new_string(s).map(|j| j.into_raw()).unwrap_or(std::ptr::null_mut())
+}

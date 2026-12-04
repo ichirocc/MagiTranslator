@@ -56,7 +56,9 @@ fn spin_until(mut ready: impl FnMut() -> bool) -> bool {
 struct Pool { sh: &'static Shared, workers: Mutex<usize>, busy: Mutex<()>, gen: Mutex<u64>,
     /// when this lane's caller last held it (ns since START): a lane counts as in use for ACTIVE_NS after a job,
     /// since a decoder posts its next job within microseconds
-    last_ns: AtomicU64 }
+    last_ns: AtomicU64,
+    /// threads of the job running on this lane now (0 between jobs): the adaptive share gives the other lane the rest
+    seats_now: AtomicUsize }
 
 const LANES: usize = 2;
 
@@ -66,6 +68,48 @@ static SPLIT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new
 
 /// Turns the second lane and the shared core budget on or off (the app's setting).
 pub fn set_split(on: bool) { SPLIT.store(on, Ordering::Release); }
+
+/// Adaptive share (settings, changeable at run time): a lane may take the performance cores the other lane's
+/// running job does not use (a bandwidth-bound decoder step capped by par::set_small_m_threads leaves cores to an
+/// encoder), never less than the equal share. Off: the equal share as before.
+static ADAPTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub fn set_adaptive_share(on: bool) { ADAPTIVE.store(on, Ordering::Release); }
+pub fn adaptive_share() -> bool { ADAPTIVE.load(Ordering::Acquire) }
+
+/// Which cores the workers run on (settings, changeable at run time; workers re-pin at their next job):
+/// 0 auto (the performance cores: cpufreq max above the slowest cluster), 1 every core, 2 the fastest cluster
+/// only, 3 the performance cores but the fastest cluster (the mid cores of a 1+5+2 Tensor G5).
+static CORE_PRESET: AtomicUsize = AtomicUsize::new(0);
+static CORE_GEN: AtomicU64 = AtomicU64::new(0);
+pub fn set_core_preset(p: usize) {
+    if CORE_PRESET.swap(p.min(3), Ordering::AcqRel) != p.min(3) { CORE_GEN.fetch_add(1, Ordering::AcqRel); }
+}
+pub fn core_preset() -> usize { CORE_PRESET.load(Ordering::Acquire) }
+
+fn max_freqs() -> &'static [i64] {
+    static F: OnceLock<Vec<i64>> = OnceLock::new();
+    F.get_or_init(|| (0..64).map_while(|i| std::fs::read_to_string(format!("/sys/devices/system/cpu/cpu{i}/cpufreq/cpuinfo_max_freq")).ok())
+        .map(|s| s.trim().parse::<i64>().unwrap_or(0)).collect())
+}
+
+/// The cores of a preset from the clusters' max frequencies; the performance cores when a preset would leave none.
+fn cpus_for(preset: usize, f: &[i64], perf: &[usize]) -> Vec<usize> {
+    let (lo, hi) = (f.iter().copied().min().unwrap_or(0), f.iter().copied().max().unwrap_or(0));
+    let v: Vec<usize> = match preset {
+        1 => (0..f.len()).collect(),
+        2 => f.iter().enumerate().filter(|(_, &x)| x == hi).map(|(i, _)| i).collect(),
+        3 => f.iter().enumerate().filter(|(_, &x)| x > lo && x < hi).map(|(i, _)| i).collect(),
+        _ => perf.to_vec(),
+    };
+    if v.is_empty() || f.contains(&0) { perf.to_vec() } else { v }
+}
+
+/// The cores the workers use now (the core preset).
+pub fn active_cpus() -> Vec<usize> {
+    let perf = performance_cpus();
+    let p = core_preset();
+    if p == 0 { perf } else { cpus_for(p, max_freqs(), &perf) }
+}
 /// a lane used this recently still counts as in use (a PLaMo token posts ~80 jobs a few microseconds apart)
 const ACTIVE_NS: u64 = 2_000_000;
 
@@ -76,7 +120,7 @@ fn lanes() -> &'static [Pool; LANES] {
             job: Mutex::new(None), wake: Condvar::new(), done_m: Mutex::new(()), done_cv: Condvar::new(),
             posted: AtomicU64::new(0), sleeping: AtomicUsize::new(0), caller_sleeping: AtomicUsize::new(0),
         })),
-        workers: Mutex::new(0), busy: Mutex::new(()), gen: Mutex::new(0), last_ns: AtomicU64::new(0),
+        workers: Mutex::new(0), busy: Mutex::new(()), gen: Mutex::new(0), last_ns: AtomicU64::new(0), seats_now: AtomicUsize::new(0),
     }))
 }
 
@@ -95,8 +139,12 @@ fn share(mine: usize, want: usize) -> usize {
         last != 0 && (last == u64::MAX || t.saturating_sub(last) < ACTIVE_NS)
     }).count();
     if others == 0 { return want; }
-    let cores = { let p = performance_cpus().len(); if p > 0 { p } else { cpu_count() } };
-    want.min((cores / (others + 1)).max(1))
+    let cores = { let p = active_cpus().len(); if p > 0 { p } else { cpu_count() } };
+    let equal = (cores / (others + 1)).max(1);
+    if !adaptive_share() { return want.min(equal); }
+    // the cores the other lanes' running jobs do not use, never less than the equal share
+    let used: usize = lanes().iter().enumerate().filter(|(i, _)| *i != mine).map(|(_, l)| l.seats_now.load(Ordering::Acquire)).sum();
+    want.min(cores.saturating_sub(used).max(equal))
 }
 
 /// The number of CPUs from /sys/devices/system/cpu (cpuN directories), not std's available_parallelism: that
@@ -139,7 +187,9 @@ fn pin_to(cpus: &[usize]) {
 fn pin_to(_: &[usize]) {}
 
 fn worker(sh: &'static Shared) {
-    if std::env::var_os("RTRANSLATOR_NO_PIN").is_none() { pin_to(&performance_cpus()); }
+    let pin = std::env::var_os("RTRANSLATOR_NO_PIN").is_none();
+    let mut pinned = CORE_GEN.load(Ordering::Acquire);
+    if pin { pin_to(&active_cpus()); }
     super::par::mark_worker();
     let mut seen = 0u64;
     let mut seated = true;
@@ -157,6 +207,9 @@ fn worker(sh: &'static Shared) {
             }
         };
         // a seat in this job (the lane's share of the cores): without one the worker leaves it to the others
+        // the core preset changed since this worker pinned itself: follow it before working
+        let g = CORE_GEN.load(Ordering::Acquire);
+        if pin && g != pinned { pinned = g; pin_to(&active_cpus()); }
         seated = st.seats.fetch_sub(1, Ordering::AcqRel) > 0;
         if seated { drain(sh, &st, f, n); }
     }
@@ -202,11 +255,12 @@ pub fn run(n: usize, threads: usize, f: &(dyn Fn(usize) + Sync)) {
         return;
     };
     // in use while it runs (u64::MAX), then the time it was last used
-    struct InUse<'a>(&'a AtomicU64);
-    impl Drop for InUse<'_> { fn drop(&mut self) { self.0.store(now_ns(), Ordering::Release); } }
+    struct InUse<'a>(&'a AtomicU64, &'a AtomicUsize);
+    impl Drop for InUse<'_> { fn drop(&mut self) { self.1.store(0, Ordering::Release); self.0.store(now_ns(), Ordering::Release); } }
     p.last_ns.store(u64::MAX, Ordering::Release);
-    let _in_use = InUse(&p.last_ns);
+    let _in_use = InUse(&p.last_ns, &p.seats_now);
     let threads = share(li, threads);
+    p.seats_now.store(threads, Ordering::Release);
     if threads <= 1 { for i in 0..n { f(i); } return; }
     {
         let mut w = p.workers.lock().unwrap_or_else(|e| e.into_inner());
@@ -266,5 +320,22 @@ mod tests {
             for (i, c) in counts.iter().enumerate() { assert_eq!(c.load(Ordering::SeqCst), 1, "round {round} index {i}"); }
             if rnd() % 5 == 0 { std::thread::sleep(std::time::Duration::from_micros(400)); }   // workers go to sleep
         }
+    }
+}
+
+#[cfg(test)]
+mod core_tests {
+    /// Tensor G5 shape (2 little, 5 mid, 1 big): the presets pick the right clusters; one cluster falls back
+    #[test]
+    fn presets_pick_clusters() {
+        let f = [1800, 1800, 3050, 3050, 3050, 3050, 3050, 3780];
+        let perf: Vec<usize> = (2..8).collect();
+        assert_eq!(super::cpus_for(0, &f, &perf), perf);
+        assert_eq!(super::cpus_for(1, &f, &perf), (0..8).collect::<Vec<_>>());
+        assert_eq!(super::cpus_for(2, &f, &perf), vec![7]);
+        assert_eq!(super::cpus_for(3, &f, &perf), (2..7).collect::<Vec<_>>());
+        let same = [2000; 4];
+        let all: Vec<usize> = (0..4).collect();
+        assert_eq!(super::cpus_for(3, &same, &all), all);   // no mid cluster: the performance cores
     }
 }

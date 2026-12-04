@@ -107,6 +107,36 @@
             android:title="@string/preference_title_cpu_split"
             android:summary="@string/preference_description_cpu_split"
             app:iconSpaceReserved="false" />
+        <androidx.preference.ListPreference
+            android:key="cpuCores"
+            android:defaultValue="0"
+            android:title="@string/preference_title_cpu_cores"
+            android:entries="@array/cpu_cores_entries"
+            android:entryValues="@array/cpu_cores_values"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.ListPreference
+            android:key="cpuThreads"
+            android:defaultValue="0"
+            android:title="@string/preference_title_cpu_threads"
+            android:entries="@array/cpu_threads_entries"
+            android:entryValues="@array/cpu_threads_values"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.ListPreference
+            android:key="cpuDecoderThreads"
+            android:defaultValue="0"
+            android:title="@string/preference_title_cpu_decoder_threads"
+            android:entries="@array/cpu_decoder_threads_entries"
+            android:entryValues="@array/cpu_threads_values"
+            app:useSimpleSummaryProvider="true"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="cpuAdaptiveShare"
+            android:defaultValue="false"
+            android:title="@string/preference_title_cpu_adaptive"
+            android:summary="@string/preference_description_cpu_adaptive"
+            app:iconSpaceReserved="false" />
     </androidx.preference.PreferenceCategory>
 
     <androidx.preference.PreferenceCategory
