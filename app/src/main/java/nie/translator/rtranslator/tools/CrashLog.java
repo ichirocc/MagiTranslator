@@ -73,6 +73,7 @@ public final class CrashLog {
         StringBuilder sb = new StringBuilder();
         sb.append("MagiTranslator ").append(version(context)).append("  Android ").append(android.os.Build.VERSION.RELEASE)
                 .append("  ").append(android.os.Build.MANUFACTURER).append(' ').append(android.os.Build.MODEL).append("\n\n");
+        sb.append("=== 設定 ===\n").append(settings(context)).append('\n');
         File f = new File(context.getFilesDir(), FILE);
         sb.append("=== 最後のクラッシュ ===\n");
         if (f.isFile()) {
@@ -107,6 +108,33 @@ public final class CrashLog {
         String[] l = text.split("\n");
         StringBuilder sb = new StringBuilder();
         for (int i = Math.max(0, l.length - n); i < l.length; i++) sb.append(l[i]).append('\n');
+        return sb.toString();
+    }
+
+    /**
+     * The settings for debugging (every preference, sorted). Never the API key or a URL (it can carry a token);
+     * the name hints (people's names) only with "write the conversation text in the log" on.
+     */
+    static String settings(Context context) {
+        StringBuilder sb = new StringBuilder();
+        try {
+            java.util.Map<String, ?> all = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getAll();
+            boolean text = all.get(PrivacyLog.KEY) instanceof Boolean && (Boolean) all.get(PrivacyLog.KEY);
+            for (String k : new java.util.TreeSet<>(all.keySet())) {
+                String s = String.valueOf(all.get(k));
+                String lk = k.toLowerCase(java.util.Locale.ROOT);
+                if (lk.contains("key") || lk.contains("token") || lk.contains("secret") || lk.contains("password") || lk.contains("url")) {
+                    s = s.isEmpty() ? "(空)" : "(設定あり・非表示)";
+                } else if (k.equals("recognitionNameHints") && !text) {
+                    s = "(" + s.length() + "文字・「ログに会話の文章を出す」がオフのため非表示)";
+                } else if (s.length() > 300) {
+                    s = s.substring(0, 300) + "…(" + s.length() + "文字)";
+                }
+                sb.append(k).append(" = ").append(s).append('\n');
+            }
+        } catch (Exception e) {
+            sb.append("(読めませんでした: ").append(e).append(")\n");
+        }
         return sb.toString();
     }
 
