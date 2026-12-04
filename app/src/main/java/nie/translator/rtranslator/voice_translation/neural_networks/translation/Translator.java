@@ -297,6 +297,12 @@ public class Translator extends NeuralNetworkApi {
 
     /** the race of the request PLaMo is generating for (read by its cancel check); null outside one */
     private volatile OnlineRace currentRace;
+    // the translations run one at a time anyway (translationLock): one worker takes them in submission order
+    private final java.util.concurrent.ExecutorService translationExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "textTranslation");
+        t.setDaemon(true);
+        return t;
+    });
     private final java.util.concurrent.ExecutorService onlineExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "online-translation");
         t.setDaemon(true);
@@ -921,7 +927,7 @@ public class Translator extends NeuralNetworkApi {
         if (keepAlive && textTranslating.getAndIncrement() == 0) {
             nie.translator.rtranslator.voice_translation._text_translation.TranslationKeepAliveService.start(global);
         }
-        final Thread t = new Thread("textTranslation") {
+        final Runnable t = new Runnable() {
             public void run() {
                 try {
                     performTextTranslation(textToTranslate, languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, ticket, responseListener);
@@ -934,7 +940,7 @@ public class Translator extends NeuralNetworkApi {
             }
         };
         try {
-            t.start();
+            translationExecutor.execute(t);   //in submission order, one worker (a Thread per request waited on the lock, out of order)
         } catch (RuntimeException | Error e) {
             translating.decrementAndGet();   //the thread never ran: its finally will not
             if (keepAlive && textTranslating.decrementAndGet() == 0) {
