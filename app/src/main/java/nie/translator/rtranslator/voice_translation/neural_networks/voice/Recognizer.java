@@ -446,8 +446,8 @@ public class Recognizer extends NeuralNetworkApi {
                     android.util.Log.i("performance", "pre ops done in: " + (System.currentTimeMillis()-time) + "ms");
                     audioTensor.close();
 
-                    //execution of the encoder: over the spoken length only where that keeps the accuracy (Japanese
-                    //alone), not over 30 s of padding (EncoderLength)
+                    //execution of the encoder: over the spoken length only where that keeps the accuracy (Japanese,
+                    //Vietnamese, the two together), not over 30 s of padding (EncoderLength)
                     int encFrames = EncoderLength.frames(data.data.length, bareLanguage(data.languageCode), data.languageCode2, data.neDual);
                     OnnxTensor encoderInput = outputInit;
                     if (encFrames < EncoderLength.FULL_FRAMES) {

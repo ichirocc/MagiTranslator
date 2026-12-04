@@ -18,6 +18,10 @@ public class EncoderLengthTest {
         eq(EncoderLength.frames(2 * s, "ne", null, true), 3000, "Nepali: full");
         eq(EncoderLength.frames(2 * s, "ja", "ne", false), 3000, "two languages (shared with Nepali): full");
         eq(EncoderLength.frames(2 * s, "en", null, false), 3000, "other languages (not measured): full");
+        eq(EncoderLength.frames(2 * s, "vi", null, false), 1000, "Vietnamese alone: cut");
+        eq(EncoderLength.frames(2 * s, "ja", "vi", false), 1000, "Japanese + Vietnamese: cut");
+        eq(EncoderLength.frames(2 * s, "ja", "vi-VN", false), 1000, "a region suffix on the second code");
+        eq(EncoderLength.frames(2 * s, "vi", "ne", false), 3000, "Vietnamese + Nepali: full");
         float[] mel = new float[2 * 6];
         for (int i = 0; i < mel.length; i++) mel[i] = i;
         float[] c = EncoderLength.cut(mel, 2, 4);

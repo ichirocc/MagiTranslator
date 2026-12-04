@@ -10,7 +10,8 @@ package nie.translator.rtranslator.voice_translation.neural_networks.voice;
  * <p>
  * Measured (docs/eval/2026-12-02_whisper-encoder-length.md, FLEURS): Japanese keeps its accuracy (CER 10.8% ->
  * 10.6% on whole sentences) when the input is at least {@link #MIN_FRAMES}; much shorter inputs (4-6 s for a
- * 3 s sentence) make the decoder loop. Nepali with the base model collapses at any cut, and the two-language
+ * 3 s sentence) make the decoder loop. Vietnamese too (CER 14.1% -> 14.3%, FLEURS 30), so Japanese, Vietnamese
+ * and the two together are cut. Nepali with the base model collapses at any cut, and the two-language
  * decoding shares one encoding with Nepali: both keep the full 30 s. Plain Java, stateless.
  */
 public final class EncoderLength {
@@ -26,10 +27,21 @@ public final class EncoderLength {
 
     /** the frames to encode (even: the encoder's second convolution halves it) */
     public static int frames(int samples, String languageCode, String languageCode2, boolean neDual) {
-        if (languageCode2 != null || neDual || !"ja".equals(languageCode)) return FULL_FRAMES;
+        if (neDual || !cuttable(languageCode) || (languageCode2 != null && !cuttable(bare(languageCode2)))) return FULL_FRAMES;
         long n = (long) Math.max(0, samples) / SAMPLES_PER_FRAME + MARGIN_FRAMES;
         n = Math.max(MIN_FRAMES, Math.min(FULL_FRAMES, n));
         return (int) (n + (n & 1));
+    }
+
+    /** languages measured to keep their accuracy on the cut input: ja (CER 10.8% -> 10.6%), vi (14.1% -> 14.3%) */
+    private static boolean cuttable(String language) {
+        return "ja".equals(language) || "vi".equals(language);
+    }
+
+    private static String bare(String code) {
+        int i = code.indexOf('-');
+        if (i < 0) i = code.indexOf('_');
+        return i < 0 ? code : code.substring(0, i);
     }
 
     /** the first {@code frames} frames of each mel row of a [1, mels, total] log-mel (row-major) */
