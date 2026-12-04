@@ -1,7 +1,7 @@
 //! Operator implementations (ONNX opset 13-17 semantics).
 
 use super::model::{Attr, Node};
-use super::tensor::{broadcast_index, broadcast_shape, strides, Data, Tensor};
+use super::tensor::{broadcast_blocks, broadcast_index, broadcast_shape, strides, Data, Tensor};
 use std::collections::HashMap;
 
 type R = Result<Vec<Tensor>, String>;
@@ -590,8 +590,10 @@ fn expand(ins: &[Option<&Tensor>]) -> R {
     let (a, s) = (get(ins, 0)?, get(ins, 1)?.to_i64_vec()?);
     let target: Vec<usize> = s.iter().map(|&d| d as usize).collect();
     let shape = broadcast_shape(&a.shape, &target)?;
-    let idx = broadcast_index(&a.shape, &shape);
-    Ok(vec![a.take(&idx, shape)])
+    //copied as contiguous blocks (the trailing dims not broadcast), not element by element through an index
+    //vector: HY-MT expands its KV cache every step (GQA), where the per-element path took ~30% of a step
+    let (block, starts) = broadcast_blocks(&a.shape, &shape);
+    Ok(vec![a.take_blocks(block, &starts, shape)])
 }
 
 fn cumsum(node: &Node, ins: &[Option<&Tensor>]) -> R {

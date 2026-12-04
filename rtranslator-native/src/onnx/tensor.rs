@@ -86,6 +86,54 @@ impl Tensor {
     }
 }
 
+impl Tensor {
+    /// The blocks `[start, start + block)` of this tensor, one after another (see `broadcast_blocks`).
+    pub fn take_blocks(&self, block: usize, starts: &[usize], shape: Vec<usize>) -> Tensor {
+        macro_rules! t {
+            ($v:expr, $c:ident) => {{
+                let mut out = Vec::with_capacity(block * starts.len());
+                for &s in starts {
+                    out.extend_from_slice(&$v[s..s + block]);
+                }
+                Data::$c(out)
+            }};
+        }
+        let data = match &self.data {
+            Data::F32(v) => t!(v, F32),
+            Data::I64(v) => t!(v, I64),
+            Data::I32(v) => t!(v, I32),
+            Data::U8(v) => t!(v, U8),
+            Data::I8(v) => t!(v, I8),
+            Data::Bool(v) => t!(v, Bool),
+            Data::Str(v) => t!(v, Str),
+        };
+        Tensor { shape, data }
+    }
+}
+
+/// `broadcast_index` as contiguous blocks: the trailing dims where `shape` is not broadcast form one block of
+/// `block` elements; the result lists the start of each block, in output order (same elements as broadcast_index).
+pub fn broadcast_blocks(shape: &[usize], out_shape: &[usize]) -> (usize, Vec<usize>) {
+    let rank = out_shape.len();
+    let off = rank - shape.len();
+    let dim = |i: usize| if i >= off { shape[i - off] } else { 1 };
+    let mut k = rank;   //dims k.. are copied whole
+    let mut block = 1usize;
+    while k > 0 && dim(k - 1) == out_shape[k - 1] {
+        k -= 1;
+        block *= out_shape[k];
+    }
+    let n: usize = out_shape.iter().product();
+    if block == 0 || n == 0 {
+        return (0, Vec::new());
+    }
+    let outer = &out_shape[..k];
+    let mut short = vec![1usize; k];
+    for i in 0..k { short[i] = dim(i); }
+    let idx = broadcast_index(&short, outer);   //the block number in the input for each outer position
+    (block, idx.into_iter().map(|b| b * block).collect())
+}
+
 pub fn strides(shape: &[usize]) -> Vec<usize> {
     let mut s = vec![1usize; shape.len()];
     for i in (0..shape.len().saturating_sub(1)).rev() {
@@ -142,4 +190,31 @@ pub fn broadcast_index(shape: &[usize], out_shape: &[usize]) -> Vec<usize> {
         }
     }
     idx
+}
+
+#[cfg(test)]
+mod broadcast_blocks_tests {
+    use super::*;
+
+    #[test]
+    fn same_elements_as_broadcast_index() {
+        let cases: &[(&[usize], &[usize])] = &[
+            (&[2, 1, 5, 4], &[2, 3, 5, 4]),    //GQA repeat of a KV cache
+            (&[1, 2, 1, 7, 3], &[1, 2, 4, 7, 3]),
+            (&[3, 1], &[2, 3, 4]),
+            (&[1], &[5]),
+            (&[4], &[3, 4]),
+            (&[2, 3], &[2, 3]),
+            (&[1, 1], &[1, 1]),
+            (&[2, 1, 3], &[2, 0, 3]),
+        ];
+        for (a, o) in cases {
+            let n: usize = a.iter().product();
+            let t = Tensor { shape: a.to_vec(), data: Data::F32((0..n).map(|x| x as f32).collect()) };
+            let want = t.take(&broadcast_index(a, o), o.to_vec());
+            let (block, starts) = broadcast_blocks(a, o);
+            let got = t.take_blocks(block, &starts, o.to_vec());
+            assert_eq!(got, want, "{a:?} -> {o:?}");
+        }
+    }
 }
