@@ -248,7 +248,8 @@ public class Recognizer extends NeuralNetworkApi {
                         decoderSession = newDecoder;
                         detokenizer = newDetokenizer;
                     }
-                    initListener.onInitializationFinished();
+                    //destroy() can come between the publish above and here: no "ready" from a destroyed recognizer
+                    if (!destroyed) initListener.onInitializationFinished();
                 } catch (Exception e) {
                     e.printStackTrace();
                     closeAll(made);   //a partly loaded set is never published
