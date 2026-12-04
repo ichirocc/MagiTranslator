@@ -458,6 +458,7 @@ public class Recognizer extends NeuralNetworkApi {
                     Map<String, OnnxTensor> inputs = new LinkedHashMap<>();
                     inputs.put("input_features", encoderInput);
                     OrtSession.Result outputs;
+                    long encoderStartMs = SystemClock.elapsedRealtime();
                     try {
                         outputs = encSession.run(inputs);
                     } finally {
@@ -465,7 +466,9 @@ public class Recognizer extends NeuralNetworkApi {
                     }
                     android.util.Log.i("performance", "Encoder frames: " + encFrames);
                     OnnxTensor outputEncoder = (OnnxTensor) outputs.get(0);
-                    android.util.Log.i("performance", "Encoder done in: " + (SystemClock.elapsedRealtime() - startTimeInMs) + "ms");
+                    android.util.Log.i("performance", "Encoder done in: " + (SystemClock.elapsedRealtime() - startTimeInMs) + "ms"
+                            //the figure above counts from the pre ops (as in the earlier logs); the encoder alone:
+                            + " (encoder only " + (SystemClock.elapsedRealtime() - encoderStartMs) + "ms)");
 
                     //execution of decoder
                     final int eos = 50257;

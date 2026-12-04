@@ -594,7 +594,9 @@ impl NativeEncoder {
                 });
             }
             lap(0, &mut clock);
-            let att = if int8_attention() && t < INT8_ATTN_MAX_POSITIONS { encoder_attention_i8(&q, &kt, &v, b, t) } else { encoder_attention(&q, &kt, &v, b, t) };
+            let use_i8 = int8_attention() && t < INT8_ATTN_MAX_POSITIONS;
+            LAST_INT8.store(use_i8, std::sync::atomic::Ordering::Relaxed);
+            let att = if use_i8 { encoder_attention_i8(&q, &kt, &v, b, t) } else { encoder_attention(&q, &kt, &v, b, t) };
             lap(1, &mut clock);
             let o = l.out.apply(att, rows, 0)?;
             crate::onnx::par::for_rows(&mut x, D, |r, xr| { for c in 0..D { xr[c] += l.bo[c] + o[r * D + c]; } });
@@ -629,6 +631,9 @@ pub fn int8_attention() -> bool {
 /// simulation: mass off by about 3% at 500 positions, 6% at 1,500; output error 4% -> 7%), and only Japanese at
 /// its app lengths was checked on real speech.
 pub const INT8_ATTN_MAX_POSITIONS: usize = 1500;
+
+/// whether the last encoder run used the int8 attention (for the rt_profile line: the path taken, not the setting)
+pub static LAST_INT8: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn int8_attention_env() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();

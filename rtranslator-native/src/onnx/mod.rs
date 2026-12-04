@@ -82,7 +82,8 @@ impl Session {
                 let out = out?;
                 let total = t0.elapsed().as_secs_f64();
                 if total > 0.3 { crate::log::info("rt_profile", &format!("{} {:.0}ms threads={}: native{}", self.name, total * 1000.0, par::threads(),
-                    if crate::whisper_native::int8_attention() && self.model.graph.inputs.iter().any(|i| i == "input_features") { " (int8 attention under 3000 frames)" } else { "" })); }
+                    if !self.model.graph.inputs.iter().any(|i| i == "input_features") { "" }
+                    else if crate::whisper_native::LAST_INT8.load(std::sync::atomic::Ordering::Relaxed) { " (int8 attention)" } else { " (exact attention)" })); }
                 return Ok(self.model.graph.outputs.iter().cloned().zip(out).collect());
             }
             Err(inputs) => inputs,
