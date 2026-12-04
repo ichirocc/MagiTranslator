@@ -10,7 +10,10 @@ import java.util.Set;
  * Plain Java: unit-tested without Android.
  */
 public final class LogRing {
-    public static final Set<String> NOISY_TAGS = Set.of("volume", "AudioTrackShared", "InsetsController", "ImeTracker", "WindowOnBackDispatcher");
+    public static final Set<String> NOISY_TAGS = Set.of("volume", "AudioTrackShared", "InsetsController", "ImeTracker", "WindowOnBackDispatcher",
+            // the AAC encoder of the saved recognition audio (AudioDump): about 150 lines per saved part
+            "CCodec", "CCodecConfig", "CCodecBufferChannel", "CCodecResources", "ReflectedParamUpdater", "MPEG4Writer",
+            "MediaWriter", "MediaCodec", "MediaCodecList", "AidlBufferPool", "AidlBufferPoolAcc", "libbinder.BpBinder");
 
     private final int capacity;
     private final ArrayDeque<String> lines;
@@ -34,7 +37,7 @@ public final class LogRing {
     }
 
     public synchronized void add(String line) {
-        if (line == null || NOISY_TAGS.contains(tagOf(line))) return;
+        if (line == null || NOISY_TAGS.contains(tagOf(line)) || line.contains("AIBinder_linkToDeath is being called")) return;
         if (lines.size() == capacity) { lines.pollFirst(); dropped++; }
         lines.addLast(line);
     }
