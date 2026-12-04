@@ -115,6 +115,12 @@ public final class CrashLog {
         new File(context.getFilesDir(), FILE).delete();
     }
 
+    /** Settings, the log screen: the crash record and the recent lines (the saved audio is deleted by AudioDump) */
+    public static void clearAll(Context context) {
+        clear(context);
+        RING.clear();
+    }
+
     private static String version(Context context) {
         try {
             return context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;

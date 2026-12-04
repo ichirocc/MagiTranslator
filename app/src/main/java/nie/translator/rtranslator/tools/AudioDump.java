@@ -154,6 +154,22 @@ public final class AudioDump {
         if (!muxerStarted) throw new IOException("no AAC output");
     }
 
+    /** deletes every saved recognition audio file (with the log, from the log screen); in the background */
+    public static void deleteAll() {
+        if (app == null) return;
+        writer.execute(() -> {
+            try {
+                ContentResolver cr = app.getContentResolver();
+                int n = cr.delete(MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                        MediaStore.MediaColumns.RELATIVE_PATH + "=? AND " + MediaStore.MediaColumns.DISPLAY_NAME + " LIKE 'asr\\_%' ESCAPE '\\'",
+                        new String[]{DIR});
+                android.util.Log.i("audioDump", "deleted " + n + " audio files");
+            } catch (Exception e) {
+                android.util.Log.w("audioDump", "not deleted: " + e);
+            }
+        });
+    }
+
     /** keeps the newest MAX_FILES (MAX_BYTES in all) of our own files (the app sees only the files it created) */
     private static void prune() {
         ContentResolver cr = app.getContentResolver();

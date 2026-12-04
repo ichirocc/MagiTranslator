@@ -41,6 +41,8 @@ public final class LogRing {
 
     public synchronized int size() { return lines.size(); }
 
+    public synchronized void clear() { lines.clear(); }
+
     /** The kept lines, oldest first, preceded by a note when older lines were dropped. */
     public synchronized String dump() {
         StringBuilder sb = new StringBuilder();

@@ -500,7 +500,14 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                             android.content.ClipboardManager cm = (android.content.ClipboardManager) requireContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE);
                             if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("MagiTranslator log", log));
                         })
-                        .setNegativeButton(android.R.string.cancel, null)
+                        .setNegativeButton(R.string.log_clear, (d, w) -> new androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                                .setMessage(R.string.log_clear_confirm)
+                                .setPositiveButton(R.string.log_clear, (d2, w2) -> {
+                                    nie.translator.rtranslator.tools.CrashLog.clearAll(ctx);
+                                    nie.translator.rtranslator.tools.AudioDump.deleteAll();
+                                })
+                                .setNegativeButton(android.R.string.cancel, null)
+                                .show())
                         .show();
             });
         }, "log-reader").start();
