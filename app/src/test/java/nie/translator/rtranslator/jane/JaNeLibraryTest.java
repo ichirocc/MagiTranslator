@@ -63,6 +63,30 @@ public class JaNeLibraryTest {
             ept.translate("お茶をどうぞ、熱いです。", "ja", "ne");
             yes(ep.size() == 1 && ep.get(0).contains("चिया लिनुहोस्"), "a similar example is in the prompt, one model call");
         }
+        {   // a conversation cleared (language change) while a translation runs: that translation is not added to it
+            final PlamoTranslator[] holder = new PlamoTranslator[1];
+            final boolean[] clearNow = {false};
+            TextCompletion clearing = (prompt, max, stops) -> { if (clearNow[0]) holder[0].clearConversation(); return "पानी दिनुहोस्।"; };
+            PlamoTranslator ct = new PlamoTranslator(clearing, Glossary.withDefaults());
+            holder[0] = ct;
+            ct.translate("水をください。", "ja", "ne");
+            eq(1, ct.historySize(), "a translation is a turn of the conversation");
+            clearNow[0] = true;
+            ct.translate("水をもう一杯ください。", "ja", "ne");
+            eq(0, ct.historySize(), "cleared while it ran: the old translation is not put back into the new conversation");
+            clearNow[0] = false;
+            ct.translate("水をください。", "ja", "ne");
+            eq(1, ct.historySize(), "the next translation starts the new conversation");
+            TranslationMemory tm = new TranslationMemory();
+            long g = tm.generation();
+            tm.remember("古田", "फुरुता", g);
+            eq(1, tm.size(), "remembered in the same conversation");
+            tm.clear();
+            tm.remember("桑沢", "कुवासावा", g);
+            eq(0, tm.size(), "a rendering from before the clear is not remembered");
+            tm.remember("桑沢", "कुवासावा", tm.generation());
+            eq(1, tm.size(), "after the clear, new renderings are");
+        }
         // short answers read with the question just asked
         eq("はい、まだ終わっていません。", JaAnswer.clarify("まだ終わっていませんか？", "はい。"), "はい to a negative question agrees with it");
         eq("いいえ、もう終わっています。", JaAnswer.clarify("まだ終わっていませんか？", "いいえ。"), "いいえ to a negative question: the opposite");

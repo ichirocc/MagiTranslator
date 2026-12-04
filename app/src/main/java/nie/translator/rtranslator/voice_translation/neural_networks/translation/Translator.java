@@ -106,6 +106,21 @@ public class Translator extends NeuralNetworkApi {
     private android.os.Handler mainHandler;   // handler that can be used to post to the main thread
     private final Object lock = new Object();
     private final Object langResourcesLock = new Object();
+    /**
+     * Model switches (setTranslationStatus) and language loads (loadLanguageResources) each run on one thread in the
+     * order they were asked for. They started a new thread per call and took their lock in whatever order those
+     * threads reached it (a fair lock orders waiters, not callers): two quick changes could end on the older one.
+     */
+    private final java.util.concurrent.ExecutorService modelSwitchExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "modelSwitch");
+        t.setDaemon(true);
+        return t;
+    });
+    private final java.util.concurrent.ExecutorService resourceExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "languageResources");
+        t.setDaemon(true);
+        return t;
+    });
     private final int EMPTY_BATCH_SIZE = 1;
     // text translations in flight (a counter: with two at once, the first to finish reset a boolean to false
     // while the second ran, and the translate button came back early); read from the UI thread
@@ -207,7 +222,7 @@ public class Translator extends NeuralNetworkApi {
                 }
             }
         };
-        t.start();
+        modelSwitchExecutor.execute(t);   //in call order (each new Thread could take the lock out of order)
     }
 
     // ===== MagiTranslator: Japanese <-> Nepali direct translation =====
@@ -1079,7 +1094,8 @@ public class Translator extends NeuralNetworkApi {
     }
 
     public void loadLanguageResources(@NonNull CustomLocale srcLang, @NonNull CustomLocale tgtLang, Global.RTranslatorMode rtranslatorMode, @Nullable GeneralListener listener){
-        new Thread(() -> {
+        //in call order: two quick language changes loaded in the order they were made, the last one kept
+        resourceExecutor.execute(() -> {
             synchronized (langResourcesLock) {
                 try {
                     //execution of language resource loading
@@ -1098,7 +1114,7 @@ public class Translator extends NeuralNetworkApi {
                     if(listener != null) mainHandler.post(() -> listener.onFailure(new int[]{code}, 0));
                 }
             }
-        }).start();
+        });
     }
 
     public LanguageResourcesManager getLanguageResourcesManager() {

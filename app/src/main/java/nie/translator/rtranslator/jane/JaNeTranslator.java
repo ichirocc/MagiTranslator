@@ -88,7 +88,12 @@ public final class JaNeTranslator {
     /** Beam hypotheses taken per single-segment input (1 = only the best). */
     public void setNBest(int n) { nBest = Math.max(1, n); }
 
+    /** memory.generation() when the running translation started (translations run one at a time) */
+    private volatile long memoryAtStart;
+
     public Result translate(String text, String src, String tgt) throws Exception {
+        // a conversation reset (language change) while this runs: its renderings are not put back afterwards
+        memoryAtStart = memory.generation();
         backend.clear();   // request-local: identical calls within one translation are made once
         try {
             if ("ja".equals(src) && "ne".equals(tgt)) return jaToNe(text);
@@ -239,7 +244,7 @@ public final class JaNeTranslator {
     private void remember(Result res, Map<String, String> applied, Map<String, Map<String, String>> labelNames) {
         if (res.text == null || res.text.isEmpty()) return;
         for (Map.Entry<String, String> a : applied.entrySet())
-            if (TranslationValidator.containsTerm(res.text, a.getValue())) memory.remember(a.getKey(), a.getValue());
+            if (TranslationValidator.containsTerm(res.text, a.getValue())) memory.remember(a.getKey(), a.getValue(), memoryAtStart);
         Candidate chosen = null;
         for (Candidate c : res.candidates) if (c.output.equals(res.text)) { chosen = c; break; }
         if (chosen == null) return;
@@ -247,7 +252,7 @@ public final class JaNeTranslator {
         Map<String, String> names = labelNames.get(hash < 0 ? chosen.label : chosen.label.substring(0, hash));
         if (names == null) return;
         for (Map.Entry<String, String> n : names.entrySet())
-            if (TranslationValidator.containsTerm(res.text, n.getValue())) memory.remember(n.getKey(), n.getValue());
+            if (TranslationValidator.containsTerm(res.text, n.getValue())) memory.remember(n.getKey(), n.getValue(), memoryAtStart);
     }
 
     // ---------------- ne -> ja ----------------

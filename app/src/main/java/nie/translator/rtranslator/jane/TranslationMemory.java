@@ -24,6 +24,18 @@ public final class TranslationMemory {
         };
     }
 
+    /** changed by every clear(): a translation started before a clear does not put its renderings back */
+    private long generation = 0;
+
+    /** The current generation (read when a translation starts, passed to {@link #remember(String, String, long)}). */
+    public synchronized long generation() { return generation; }
+
+    /** remember(ja, ne), unless the memory was cleared since {@code startedAt} = {@link #generation()} was read. */
+    public synchronized void remember(String ja, String ne, long startedAt) {
+        if (startedAt != generation) return;
+        remember(ja, ne);
+    }
+
     public synchronized void remember(String ja, String ne) {
         if (ja == null || ne == null) return;
         String k = ja.trim(), v = ne.trim();
@@ -38,7 +50,7 @@ public final class TranslationMemory {
 
     public int capacity() { return capacity; }
 
-    public synchronized void clear() { map.clear(); }
+    public synchronized void clear() { map.clear(); generation++; }
 
     /** Copy of the entries (does not change LRU order). */
     public synchronized Map<String, String> snapshot() { return Collections.unmodifiableMap(new LinkedHashMap<>(map)); }
