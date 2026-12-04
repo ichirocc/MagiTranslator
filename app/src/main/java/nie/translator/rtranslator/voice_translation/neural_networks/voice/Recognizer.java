@@ -348,10 +348,12 @@ public class Recognizer extends NeuralNetworkApi {
                             //MagiTranslator: decode Nepali twice in one batch (constrained + free) and keep the best
                             DataContainer dual = new DataContainer(data, beamSize, languageCode, languageCode);
                             dual.neDual = true;
+                            dual.gen = gen;
                             dataToRecognize.addLast(dual);
                         } else {
                             DataContainer one = new DataContainer(data, beamSize, languageCode);
                             one.contextKey = contextKey;
+                            one.gen = gen;
                             dataToRecognize.addLast(one);
                         }
                         if (dataToRecognize.size() >= 1 && !recognizing) {
@@ -373,7 +375,9 @@ public class Recognizer extends NeuralNetworkApi {
                 synchronized (lock) {
                     Log.d("recognizer","recognizingCalled");
                     if (data != null) {
-                        dataToRecognize.addLast(new DataContainer(data, beamSize, languageCode1, languageCode2));
+                        DataContainer two = new DataContainer(data, beamSize, languageCode1, languageCode2);
+                        two.gen = gen;
+                        dataToRecognize.addLast(two);
                         if (dataToRecognize.size() >= 1 && !recognizing) {
                             recognize();
                         }
@@ -778,9 +782,16 @@ public class Recognizer extends NeuralNetworkApi {
                             java.util.List<Integer> content = completeOutput.size() > 3 ? completeOutput.subList(3, completeOutput.size()) : new java.util.ArrayList<>();
                             if (prompt != null && !silent && !UNDEFINED_TEXT.equals(text) && PromptContext.copiesPrompt(prompt, content)) {
                                 //the prompt written out again (on noise or silence): this part once more without it
-                                android.util.Log.i("result", "the prompt was copied: transcribed again without it");
                                 data.noPrompt = true;
-                                dataToRecognize.addFirst(data);
+                                if (data.gen != generation.get()) {
+                                    //stopped meanwhile (the screen left, the mode closed): its result is dropped anyway,
+                                    //so it is not transcribed again (device log magi.62: 1.3 s of work after a cancel)
+                                    android.util.Log.i("result", "the prompt was copied; stopped meanwhile: not transcribed again");
+                                    notifyResult(UNDEFINED_TEXT, data.languageCode, outputProbability1, true);
+                                } else {
+                                    android.util.Log.i("result", "the prompt was copied: transcribed again without it");
+                                    dataToRecognize.addFirst(data);
+                                }
                             } else {
                                 if (!silent && !UNDEFINED_TEXT.equals(text) && !execution1HitMaxLength && !looped1) {
                                     promptContext.remember(data.contextKey, bareLanguage(data.languageCode), content, outputProbability1);
@@ -835,9 +846,15 @@ public class Recognizer extends NeuralNetworkApi {
                             String t1 = correctText(firstText), t2 = correctText(secondText);
                             if (prompt != null && (PromptContext.copiesPrompt(prompt, contentOf(completeOutput)) || PromptContext.copiesPrompt(prompt, contentOf(completeOutput2)))) {
                                 //the names written out again (on noise or silence): once more without them
-                                android.util.Log.i("result", "the names were copied: transcribed again without them");
                                 data.noPrompt = true;
-                                dataToRecognize.addFirst(data);
+                                if (data.gen != generation.get()) {
+                                    //stopped meanwhile: not transcribed again (see the single-language case)
+                                    android.util.Log.i("result", "the names were copied; stopped meanwhile: not transcribed again");
+                                    notifyMultiResult(UNDEFINED_TEXT, data.languageCode, outputProbability1, UNDEFINED_TEXT, data.languageCode2, outputProbability2);
+                                } else {
+                                    android.util.Log.i("result", "the names were copied: transcribed again without them");
+                                    dataToRecognize.addFirst(data);
+                                }
                             } else {
                             //Whisper's silence rule, as for Nepali: no_speech > 0.6 and avg logprob < -1 means the text is
                             //a hallucination on silence / noise (on the phone: 「ご視聴ありがとうございました」)
@@ -1329,6 +1346,8 @@ public class Recognizer extends NeuralNetworkApi {
 
     private static class DataContainer{
         private float[] data;
+        /** the recognizer's generation when this audio was handed in: changed by stop() / destroy() */
+        private int gen;
         private String languageCode;
         private String languageCode2;
         private boolean neDual = false;

@@ -300,6 +300,9 @@ public class WalkieTalkieService extends VoiceTranslationService {
                                 //screen (device log magi.28, twice). Dropped instead.
                                 if (manualRecognizingFirstLanguage || manualRecognizingSecondLanguage || manualRecognizingAutoLanguage) {
                                     manualRecordingId++;   //a result already on its way belongs to no recording now
+                                    //and the recognizer drops its queued parts and does not transcribe the running one again
+                                    Recognizer cancelRecognizer = speechRecognizer;
+                                    if (cancelRecognizer != null) cancelRecognizer.stop();
                                     if (mVoiceRecorder != null) {
                                         mVoiceRecorder.dismiss();
                                         mVoiceRecorder.stop();
