@@ -899,6 +899,10 @@ public class Recognizer extends NeuralNetworkApi {
                             //each translated): dropped. Not for Nepali (its scores run lower)
                             if (!"ne".equals(bareLanguage(data.languageCode)) && isShortUnsure(t1, outputProbability1)) t1 = UNDEFINED_TEXT;
                             if (!"ne".equals(bareLanguage(data.languageCode2)) && isShortUnsure(t2, outputProbability2)) t2 = UNDEFINED_TEXT;
+                            //a row written in another language's script (device log magi.74, vi row: 「สวน」 in Thai, translated
+                            //as 「庭園です」) is not that language: dropped
+                            if (isWrongScript(t1, bareLanguage(data.languageCode))) t1 = UNDEFINED_TEXT;
+                            if (isWrongScript(t2, bareLanguage(data.languageCode2))) t2 = UNDEFINED_TEXT;
                             boolean neFirst = "ne".equals(bareLanguage(data.languageCode)), neSecond = "ne".equals(bareLanguage(data.languageCode2));
                             boolean neWins = (neFirst && outputProbability1 >= outputProbability2) || (neSecond && outputProbability2 > outputProbability1);
                             if (neWins && ensureNeModel()) {
@@ -951,6 +955,26 @@ public class Recognizer extends NeuralNetworkApi {
         long letters = text.codePoints().filter(Character::isLetterOrDigit).count();
         if (letters > 2) return false;
         android.util.Log.i("result", "dropped: short and unsure (" + letters + " letters, score " + score + ")");
+        return true;
+    }
+
+    /**
+     * Whether a recognised text has a letter outside the scripts of its language (ja: kanji, kana, Latin;
+     * vi: Latin). Other languages are not checked. Logged when it drops.
+     */
+    static boolean isWrongScript(String text, String language) {
+        if (text == null || UNDEFINED_TEXT.equals(text)) return false;
+        boolean ja = "ja".equals(language), vi = "vi".equals(language);
+        if (!ja && !vi) return false;
+        java.util.Optional<Character.UnicodeScript> bad = text.codePoints().filter(Character::isLetter)
+                .mapToObj(Character.UnicodeScript::of)
+                .filter(s -> s != Character.UnicodeScript.LATIN && s != Character.UnicodeScript.COMMON
+                        && s != Character.UnicodeScript.INHERITED
+                        && !(ja && (s == Character.UnicodeScript.HAN || s == Character.UnicodeScript.HIRAGANA
+                                || s == Character.UnicodeScript.KATAKANA)))
+                .findFirst();
+        if (!bad.isPresent()) return false;
+        android.util.Log.i("result", "dropped: " + bad.get() + " letters in a " + language + " row");
         return true;
     }
 
@@ -1235,6 +1259,9 @@ public class Recognizer extends NeuralNetworkApi {
                     + "|次回もお楽しみに"
                     + "|(?:字幕|翻訳)(?:作成|提供|制作)?[:：][^。！!]*"
                     + "|Thanks? (?:you )?for watching"
+                    //Vietnamese (device log magi.74: written on noise with a high score, -0.32, then translated for 20-30 s)
+                    + "|(?i:Hãy (?:subscribe|đăng ký)(?: cho)? kênh[^.!?。]*)"
+                    + "|(?i:(?:Cảm ơn|Cám ơn) (?:các bạn|bạn) đã (?:xem|theo dõi)[^.!?。]*)"
                     + ")[。！!.]*\\s*)+$");
 
     // Whisper learnt song subtitles: lyrics marked with music notes, or only a sound tag ([音楽], (歌), [Music])

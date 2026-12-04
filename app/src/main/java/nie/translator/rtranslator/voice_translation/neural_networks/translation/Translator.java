@@ -2335,6 +2335,9 @@ public class Translator extends NeuralNetworkApi {
             correctedText = text.replaceAll("\\R", " ")      // remove all newlines
                     .replaceAll("\\p{Cntrl}", "") // remove other control chars
                     .trim();
+            //a Japanese sentence ending in 「。」 makes Madlad write an unrelated sentence (measured ja->ne, 12 of 28:
+            //「この雑誌の編集は…」); the same sentence without it translates correctly, so the final 「。」 is removed
+            if (language.equals("ja")) correctedText = correctedText.replaceAll("[。．]+$", "").trim();
         }
         // collapse whitespace
         correctedText = correctedText.replaceAll("\\s+", " ");
