@@ -781,6 +781,8 @@ public class Translator extends NeuralNetworkApi {
     // Accessed under translationLock only.
     @Nullable private int[] hyPrefixIds;
     @Nullable private OrtSession.Result hyPrefixResult;
+    /** the self-check found the cached path different from the full prompt on this model: not used again */
+    private boolean hyPrefixOff = false;
 
     private void closeHyPrefix() {
         if (hyPrefixResult != null) { try { hyPrefixResult.close(); } catch (Exception ignored) {} }
@@ -800,6 +802,7 @@ public class Translator extends NeuralNetworkApi {
     /** the cached instruction run for {@code ids}, computed when missing or for other ids; null on failure */
     @Nullable
     private OrtSession.Result hyPrefixFor(int[] ids, int nLayers, int nHeads, int headDim) {
+        if (hyPrefixOff) return null;
         if (hyPrefixResult != null && Arrays.equals(ids, hyPrefixIds)) return hyPrefixResult;
         closeHyPrefix();
         long t = System.currentTimeMillis();
@@ -820,6 +823,11 @@ public class Translator extends NeuralNetworkApi {
             hyPrefixResult = decoderSession.run(in, runOpts());
             hyPrefixIds = ids;
             android.util.Log.i("performance", "HY-MT instruction cached: " + ids.length + " tokens in " + (System.currentTimeMillis() - t) + "ms");
+            if (!hyPrefixMatchesFull(ids, nLayers, nHeads, headDim)) {
+                hyPrefixOff = true;
+                closeHyPrefix();
+                return null;
+            }
             return hyPrefixResult;
         } catch (Exception | Error e) {
             android.util.Log.w("translator", "HY-MT instruction cache failed, full prompt used: " + e);
@@ -829,6 +837,54 @@ public class Translator extends NeuralNetworkApi {
             if (idsT != null) idsT.close();
             if (maskT != null) maskT.close();
             if (past != null) past.close();
+        }
+    }
+
+    /**
+     * Self-check, once per cached instruction: the next-token logits of instruction + 2 tokens, from the cache and from
+     * the full prompt, must agree (same best token, close values); else the model computes positions in a way the cache
+     * does not reproduce and the full prompt is used from then on.
+     */
+    private boolean hyPrefixMatchesFull(int[] pre, int nLayers, int nHeads, int headDim) {
+        int[] tail = {pre[pre.length - 1], pre[pre.length - 1]};   //any two tokens
+        int[] all = Arrays.copyOf(pre, pre.length + 2);
+        all[pre.length] = tail[0];
+        all[pre.length + 1] = tail[1];
+        int[] mask = new int[all.length];
+        Arrays.fill(mask, 1);
+        OnnxTensor idsFull = null, idsTail = null, maskT = null, past = null;
+        OrtSession.Result full = null, cached = null;
+        try {
+            idsFull = TensorUtils.convertIntArrayToTensor(onnxEnv, all);
+            idsTail = TensorUtils.convertIntArrayToTensor(onnxEnv, tail);
+            maskT = TensorUtils.convertIntArrayToTensor(onnxEnv, mask);
+            past = TensorUtils.createFloatTensorWithSingleValue(onnxEnv, 0, new long[]{1, nHeads, 0, headDim});
+            Map<String, OnnxTensor> in = new HashMap<>();
+            in.put("input_ids", idsFull);
+            in.put("attention_mask", maskT);
+            for (int i = 0; i < nLayers; i++) { in.put("past_key_values." + i + ".key", past); in.put("past_key_values." + i + ".value", past); }
+            full = decoderSession.run(in, runOpts());
+            in.put("input_ids", idsTail);
+            for (int i = 0; i < nLayers; i++) {
+                in.put("past_key_values." + i + ".key", (OnnxTensor) hyPrefixResult.get("present." + i + ".key").get());
+                in.put("past_key_values." + i + ".value", (OnnxTensor) hyPrefixResult.get("present." + i + ".value").get());
+            }
+            cached = decoderSession.run(in, runOpts());
+            float[][][] a = (float[][][]) ((OnnxTensor) full.get("logits").get()).getValue();
+            float[][][] b = (float[][][]) ((OnnxTensor) cached.get("logits").get()).getValue();
+            float[] la = a[0][a[0].length - 1], lb = b[0][b[0].length - 1];
+            float maxDiff = 0;
+            for (int v = 0; v < la.length; v++) maxDiff = Math.max(maxDiff, Math.abs(la[v] - lb[v]));
+            boolean same = Utils.getIndexOfLargest(la) == Utils.getIndexOfLargest(lb) && maxDiff < 0.05f;
+            android.util.Log.i("performance", "HY-MT instruction cache check: " + (same ? "same" : "DIFFERENT, not used") + " (max logit diff " + maxDiff + ")");
+            return same;
+        } catch (Exception | Error e) {
+            android.util.Log.w("translator", "HY-MT instruction cache check failed, not used: " + e);
+            return false;
+        } finally {
+            for (OnnxTensor x : new OnnxTensor[]{idsFull, idsTail, maskT, past}) if (x != null) x.close();
+            if (full != null) full.close();
+            if (cached != null) cached.close();
         }
     }
 
