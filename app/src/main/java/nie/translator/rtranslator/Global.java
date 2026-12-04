@@ -122,6 +122,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
         nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.initialize();
         nie.translator.rtranslator.tools.CrashLog.install(this);  //keeps the last crash for Settings > show log
         mainHandler = new Handler(Looper.getMainLooper());
+        nie.translator.rtranslator.tools.AudioDump.init(this);  //optional: the recognised Japanese audio for debugging
         nie.translator.rtranslator.tools.PrivacyLog.init(this);  //no conversation content in release logs
         nie.translator.rtranslator.tools.CpuSplit.init(this);  //settings trial: native worker lanes
         ThemeManager.restore(this);  //this will apply the night mode chose in the settings

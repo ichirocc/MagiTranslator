@@ -96,6 +96,12 @@
             android:summary="@string/preference_description_log_text"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="saveRecognitionAudio"
+            android:defaultValue="false"
+            android:title="@string/preference_title_save_audio"
+            android:summary="@string/preference_description_save_audio"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="cpuSplitLanes"
             android:defaultValue="false"
             android:title="@string/preference_title_cpu_split"
