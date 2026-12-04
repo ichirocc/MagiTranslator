@@ -637,9 +637,11 @@ pub fn matmul_nbits(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
     // 8 bit (HY-MT): USDOT / USMMLA (i8mm) straight on the u8 weight bytes against the i8 activations
     #[cfg(target_arch = "aarch64")]
     let use_u8 = bits == 8 && super::qgemm_neon::i8mm();
-    // 2+ rows (prompt prefill): USMMLA, two rows x two columns per instruction
+    // 8+ rows (prompt prefill): USMMLA, two rows x two columns per instruction. Fewer rows (decoder steps, beams
+    // of 2-6 in text translation) take USDOT, as qgemm_neon::dots does for Whisper: there SMMLA on 2 decoder rows
+    // measured 620-900 ms per step against ~190 ms with SDOT. Integer sums: identical either way.
     #[cfg(target_arch = "aarch64")]
-    let use_u8mm = use_u8 && m >= 2 && bl % 8 == 0;
+    let use_u8mm = use_u8 && m >= 8 && bl % 8 == 0;
     #[cfg(target_arch = "aarch64")]
     let q8: Vec<i8> = if use_sdot || use_u8 { q.iter().map(|&v| v as i8).collect() } else { Vec::new() };
     // Columns split over the worker threads once for all rows: each thread unpacks only its own columns of B
