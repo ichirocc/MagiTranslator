@@ -913,7 +913,8 @@ public class Recognizer extends NeuralNetworkApi {
                     outputInit.close();
                     initResult.close();
 
-                    android.util.Log.i("performance", "SPEECH RECOGNITION DONE IN: " + (SystemClock.elapsedRealtime() - startTimeInMs) + "ms");
+                    android.util.Log.i("performance", "SPEECH RECOGNITION DONE IN: " + (SystemClock.elapsedRealtime() - startTimeInMs) + "ms"
+                            + " cpuSplit=" + (nie.translator.rtranslator.tools.CpuSplit.isOn() ? "on" : "off"));
 
                 } catch (Exception e) {
                     e.printStackTrace();

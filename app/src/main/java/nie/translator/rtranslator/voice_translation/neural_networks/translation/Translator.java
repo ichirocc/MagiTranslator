@@ -474,7 +474,10 @@ public class Translator extends NeuralNetworkApi {
             {   //counts and times only, no text: logged in release builds too (a 71 s translation on the device could not be explained)
                 long[] st = plamoEngine.lastStats();
                 Log.i("plamo", r.candidates.isEmpty() ? "empty" : r.candidates.get(0).label + " prompt=" + st[0] + " reused=" + st[1] + " generated=" + st[2] + " promptMs=" + st[3] / 1000 + " genMs=" + st[4] / 1000
-                        + (st.length >= 9 && st[8] != 0 ? " calls=" + st[5] + " drafted=" + st[6] + " accepted=" + st[7] : ""));
+                        + (st.length >= 9 && st[8] != 0 ? " calls=" + st[5] + " drafted=" + st[6] + " accepted=" + st[7] : "")
+                        //which model and CPU setting: one pasted log is enough to compare (no separate note needed)
+                        + " model=" + (plamoModelFile != null ? plamoModelFile.getName() : "?")
+                        + " cpuSplit=" + (nie.translator.rtranslator.tools.CpuSplit.isOn() ? "on" : "off"));
             }
             warmPlamo(pt);
             nie.translator.rtranslator.jane.ReviewMarks.record(r.text, r.needsReview());   //UI shows "要確認" for it

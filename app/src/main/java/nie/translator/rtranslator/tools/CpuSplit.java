@@ -15,7 +15,12 @@ public final class CpuSplit {
     public static final String KEY = "cpuSplitLanes";
     private static SharedPreferences.OnSharedPreferenceChangeListener listener;   // kept: prefs hold it weakly
 
+    private static volatile boolean on = false;
+
     private CpuSplit() {}
+
+    /** whether the two lanes are on (for the log lines that compare it on and off) */
+    public static boolean isOn() { return on; }
 
     public static synchronized void init(Context context) {
         SharedPreferences p = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context.getApplicationContext());
@@ -30,6 +35,7 @@ public final class CpuSplit {
         if (!NativeLibs.isRust()) return;   // the C++ build has no such pool
         try {
             nativeSet(on);
+            CpuSplit.on = on;
             Log.i("cpu_split", on ? "two lanes, cores shared: on" : "off");
         } catch (UnsatisfiedLinkError e) {
             Log.w("cpu_split", "not in this native library");
