@@ -286,7 +286,7 @@
     <string name="preference_title_log_text">ログに会話の文章を出す</string>
     <string name="preference_description_log_text">認識した日本語・ネパール語と翻訳文をログに書きます（後で誤認識を調べるため）。不要なときはオフに。</string>
     <string name="preference_title_save_audio">認識した日本語の音声を保存</string>
-    <string name="preference_description_save_audio">日本語の発話ごとに音声を「ダウンロード/MagiTranslator」へWAVで保存し、ファイル名をログに書きます（誤認識を後で調べるため。新しい200件まで）。会話が録音されるので不要なときはオフに。</string>
+    <string name="preference_description_save_audio">日本語の発話ごとに音声を「ダウンロード/MagiTranslator」へ保存(圧縮m4a・1秒約3KB)し、ファイル名をログに書きます（誤認識を後で調べるため。新しい200件・合計20MBまで）。会話が録音されるので不要なときはオフに。</string>
     <string name="preference_title_cpu_split">（試験）認識と翻訳でCPUを分け合う</string>
     <string name="preference_description_cpu_split">音声認識と翻訳が重なったとき、高性能コアを半分ずつ使います。速くなるかをログで比べるための試験機能です。</string>
 </resources>

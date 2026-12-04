@@ -10,7 +10,6 @@ import android.os.Environment;
 import android.provider.MediaStore;
 
 import java.io.IOException;
-import java.io.OutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.text.SimpleDateFormat;
@@ -21,14 +20,16 @@ import java.util.concurrent.Executors;
 
 /**
  * Debugging misrecognitions: with the setting {@link #KEY} on (off by default), the audio of each recognised
- * Japanese part is saved as a 16 kHz mono 16-bit WAV in Download/MagiTranslator/ (MediaStore: no permission,
+ * Japanese part is saved as a 16 kHz mono AAC (.m4a, 24 kbps: about 3 KB a second, for listening by a person) in Download/MagiTranslator/ (MediaStore: no permission,
  * reachable with the Files app or a PC). The file name goes into the log next to the recognised text, so a
- * log line can be matched with its audio. Only the newest {@link #MAX_FILES} files are kept.
+ * log line can be matched with its audio. Only the newest {@link #MAX_FILES} files, {@link #MAX_BYTES} in all, are kept.
  */
 public final class AudioDump {
     /** preference key: save the recognised Japanese audio (off by default) */
     public static final String KEY = "saveRecognitionAudio";
     static final int MAX_FILES = 200;
+    /** and at most this much in all (about 1.8 hours of speech) */
+    static final long MAX_BYTES = 20L * 1024 * 1024;
     private static final String DIR = Environment.DIRECTORY_DOWNLOADS + "/MagiTranslator/";
     private static volatile Context app;
     private static volatile SharedPreferences prefs;
@@ -57,11 +58,11 @@ public final class AudioDump {
     public static String save(float[] samples, int sampleRate, String language) {
         if (!enabled() || samples == null || samples.length == 0 || app == null) return null;
         final String name = "asr_" + new SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(new Date())
-                + "_" + (language == null ? "xx" : language) + ".wav";
-        final byte[] wav = toWav(samples.clone(), sampleRate);
+                + "_" + (language == null ? "xx" : language) + ".m4a";
+        final float[] copy = samples.clone();
         writer.execute(() -> {
             try {
-                write(name, wav);
+                write(name, copy, sampleRate);
                 prune();
             } catch (Exception e) {
                 android.util.Log.w("audioDump", "not saved: " + e);
@@ -70,49 +71,102 @@ public final class AudioDump {
         return name;
     }
 
-    static byte[] toWav(float[] s, int rate) {
-        int dataLen = s.length * 2;
-        ByteBuffer b = ByteBuffer.allocate(44 + dataLen).order(ByteOrder.LITTLE_ENDIAN);
-        b.put(new byte[]{'R', 'I', 'F', 'F'}).putInt(36 + dataLen).put(new byte[]{'W', 'A', 'V', 'E'});
-        b.put(new byte[]{'f', 'm', 't', ' '}).putInt(16).putShort((short) 1).putShort((short) 1)
-                .putInt(rate).putInt(rate * 2).putShort((short) 2).putShort((short) 16);
-        b.put(new byte[]{'d', 'a', 't', 'a'}).putInt(dataLen);
-        for (float f : s) {
-            float c = Math.max(-1f, Math.min(1f, f));
-            b.putShort((short) Math.round(c * 32767f));
-        }
-        return b.array();
-    }
-
-    private static void write(String name, byte[] wav) throws IOException {
+    private static void write(String name, float[] pcm, int rate) throws IOException {
         ContentResolver cr = app.getContentResolver();
         ContentValues v = new ContentValues();
         v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
-        v.put(MediaStore.MediaColumns.MIME_TYPE, "audio/wav");
+        v.put(MediaStore.MediaColumns.MIME_TYPE, "audio/mp4");
         v.put(MediaStore.MediaColumns.RELATIVE_PATH, DIR);
         v.put(MediaStore.MediaColumns.IS_PENDING, 1);
         Uri uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
         if (uri == null) throw new IOException("insert failed");
-        try (OutputStream os = cr.openOutputStream(uri)) {
-            if (os == null) throw new IOException("no stream");
-            os.write(wav);
+        boolean ok = false;
+        try (android.os.ParcelFileDescriptor fd = cr.openFileDescriptor(uri, "rw")) {
+            if (fd == null) throw new IOException("no file");
+            encodeAac(pcm, rate, fd.getFileDescriptor());
+            ok = true;
+        } finally {
+            if (ok) {
+                v.clear();
+                v.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                cr.update(uri, v, null, null);
+            } else {
+                cr.delete(uri, null, null);
+            }
         }
-        v.clear();
-        v.put(MediaStore.MediaColumns.IS_PENDING, 0);
-        cr.update(uri, v, null, null);
     }
 
-    /** keeps the newest MAX_FILES of our own files (the app sees only the files it created) */
+    /** float PCM -> AAC-LC in an MP4 container (MediaCodec + MediaMuxer, no extra library) */
+    private static void encodeAac(float[] pcm, int rate, java.io.FileDescriptor out) throws IOException {
+        android.media.MediaFormat fmt = android.media.MediaFormat.createAudioFormat(android.media.MediaFormat.MIMETYPE_AUDIO_AAC, rate, 1);
+        fmt.setInteger(android.media.MediaFormat.KEY_AAC_PROFILE, android.media.MediaCodecInfo.CodecProfileLevel.AACObjectLC);
+        fmt.setInteger(android.media.MediaFormat.KEY_BIT_RATE, 24000);
+        fmt.setInteger(android.media.MediaFormat.KEY_MAX_INPUT_SIZE, 16384);
+        android.media.MediaCodec codec = android.media.MediaCodec.createEncoderByType(android.media.MediaFormat.MIMETYPE_AUDIO_AAC);
+        android.media.MediaMuxer muxer = new android.media.MediaMuxer(out, android.media.MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+        boolean muxerStarted = false;
+        try {
+            codec.configure(fmt, null, null, android.media.MediaCodec.CONFIGURE_FLAG_ENCODE);
+            codec.start();
+            android.media.MediaCodec.BufferInfo info = new android.media.MediaCodec.BufferInfo();
+            int track = -1, pos = 0;
+            boolean inputDone = false, outputDone = false;
+            while (!outputDone) {
+                if (!inputDone) {
+                    int in = codec.dequeueInputBuffer(10_000);
+                    if (in >= 0) {
+                        ByteBuffer buf = codec.getInputBuffer(in);
+                        buf.clear();
+                        int n = Math.min(pcm.length - pos, buf.remaining() / 2);
+                        buf.order(ByteOrder.LITTLE_ENDIAN);
+                        for (int i = 0; i < n; i++) {
+                            float c = Math.max(-1f, Math.min(1f, pcm[pos + i]));
+                            buf.putShort((short) Math.round(c * 32767f));
+                        }
+                        long ptsUs = pos * 1_000_000L / rate;
+                        pos += n;
+                        inputDone = pos >= pcm.length;
+                        codec.queueInputBuffer(in, 0, n * 2, ptsUs, inputDone ? android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM : 0);
+                    }
+                }
+                int o = codec.dequeueOutputBuffer(info, 10_000);
+                if (o == android.media.MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    track = muxer.addTrack(codec.getOutputFormat());
+                    muxer.start();
+                    muxerStarted = true;
+                } else if (o >= 0) {
+                    ByteBuffer ob = codec.getOutputBuffer(o);
+                    if ((info.flags & android.media.MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) info.size = 0;
+                    if (info.size > 0 && muxerStarted) {
+                        ob.position(info.offset).limit(info.offset + info.size);
+                        muxer.writeSampleData(track, ob, info);
+                    }
+                    codec.releaseOutputBuffer(o, false);
+                    outputDone = (info.flags & android.media.MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0;
+                }
+            }
+        } finally {
+            try { codec.stop(); } catch (Exception ignored) {}
+            codec.release();
+            try { if (muxerStarted) muxer.stop(); } catch (Exception ignored) {}
+            muxer.release();
+        }
+        if (!muxerStarted) throw new IOException("no AAC output");
+    }
+
+    /** keeps the newest MAX_FILES (MAX_BYTES in all) of our own files (the app sees only the files it created) */
     private static void prune() {
         ContentResolver cr = app.getContentResolver();
         Uri base = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
-        try (Cursor c = cr.query(base, new String[]{MediaStore.MediaColumns._ID},
+        try (Cursor c = cr.query(base, new String[]{MediaStore.MediaColumns._ID, MediaStore.MediaColumns.SIZE},
                 MediaStore.MediaColumns.RELATIVE_PATH + "=? AND " + MediaStore.MediaColumns.DISPLAY_NAME + " LIKE 'asr\\_%' ESCAPE '\\'",
                 new String[]{DIR}, MediaStore.MediaColumns.DATE_ADDED + " DESC, " + MediaStore.MediaColumns._ID + " DESC")) {
             if (c == null) return;
             int n = 0;
+            long total = 0;
             while (c.moveToNext()) {
-                if (++n > MAX_FILES) cr.delete(android.content.ContentUris.withAppendedId(base, c.getLong(0)), null, null);
+                total += c.getLong(1);
+                if (++n > MAX_FILES || total > MAX_BYTES) cr.delete(android.content.ContentUris.withAppendedId(base, c.getLong(0)), null, null);
             }
         }
     }

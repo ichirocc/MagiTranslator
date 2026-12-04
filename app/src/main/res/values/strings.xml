@@ -332,7 +332,7 @@
     <string name="preference_title_log_text">Write conversations in the log</string>
     <string name="preference_description_log_text">The recognised and translated text goes into the log, to check misrecognitions later. Turn off when not needed.</string>
     <string name="preference_title_save_audio">Save the recognised Japanese audio</string>
-    <string name="preference_description_save_audio">Each Japanese part is saved as a WAV file in Download/MagiTranslator and its name is written in the log (to check misrecognitions later; the newest 200 are kept). Conversations are recorded: turn off when not needed.</string>
+    <string name="preference_description_save_audio">Each Japanese part is saved as an m4a file (compressed, about 3 KB a second) in Download/MagiTranslator and its name is written in the log (to check misrecognitions later; the newest 200, 20 MB in all, are kept). Conversations are recorded: turn off when not needed.</string>
     <string name="preference_title_cpu_split">(Trial) Share the CPU between recognition and translation</string>
     <string name="preference_description_cpu_split">When speech recognition and translation overlap, each uses half of the performance cores. A trial, to compare the speed in the log.</string>
 </resources>

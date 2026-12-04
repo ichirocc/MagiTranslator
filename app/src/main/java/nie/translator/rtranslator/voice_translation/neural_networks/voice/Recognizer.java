@@ -1321,7 +1321,7 @@ public class Recognizer extends NeuralNetworkApi {
                 androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(NameHints.KEY, ""));
     }
 
-    /** Settings "save the recognised Japanese audio": a WAV copy whose name is logged before the result lines */
+    /** Settings "save the recognised Japanese audio": an m4a copy whose name is logged before the result lines */
     private static void dumpAudio(DataContainer data) {
         if (data == null || data.reportAsMulti || !nie.translator.rtranslator.tools.AudioDump.enabled()) return;
         boolean ja = "ja".equals(bareLanguage(data.languageCode)) || (data.languageCode2 != null && "ja".equals(bareLanguage(data.languageCode2)));
