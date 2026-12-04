@@ -94,7 +94,11 @@ public final class PlamoTranslator {
     public void setDraftListener(java.util.function.Consumer<String> listener) { draftListener = listener; }
 
     /** Forgets the conversation (new conversation, language change). */
-    public synchronized void clearConversation() { turns.clear(); lastQuestionJa = null; usedJaNe = false; usedNeJa = false; cachedTurnsJaNe = 0; cachedTurnsNeJa = 0; }
+    public synchronized void clearConversation() { turns.clear(); lastQuestionJa = null; usedJaNe = false; usedNeJa = false; cachedTurnsJaNe = 0; cachedTurnsNeJa = 0; conversation++; }
+
+    /** changed by clearConversation(); the value when the running translation started (they run one at a time) */
+    private long conversation = 0;
+    private volatile long conversationAtStart;
 
     /** the Japanese of the other speaker's question just translated (ne -> ja), read by a short answer (JaAnswer) */
     private volatile String lastQuestionJa;
@@ -102,6 +106,8 @@ public final class PlamoTranslator {
     public synchronized int historySize() { return turns.size(); }
 
     public JaNeTranslator.Result translate(String text, String src, String tgt) throws Exception {
+        // a conversation cleared (language change) while this runs: its turn is not added to the new one
+        synchronized (this) { conversationAtStart = conversation; }
         if ("ja".equals(src) && "ne".equals(tgt)) return jaToNe(text);
         if ("ne".equals(src) && "ja".equals(tgt)) return neToJa(text);
         throw new IllegalArgumentException("PLaMo path is for ja <-> ne only: " + src + " -> " + tgt);
@@ -570,7 +576,7 @@ public final class PlamoTranslator {
 
     private synchronized JaNeTranslator.Result remember(String ja, String ne, JaNeTranslator.Result r) {
         // a translation marked for review is not fed back: a wrong rendering would steer the next turns
-        if (historyTurns == 0 || r.needsReview() || ja.isEmpty() || ne.isEmpty()) return r;
+        if (historyTurns == 0 || r.needsReview() || ja.isEmpty() || ne.isEmpty() || conversationAtStart != conversation) return r;
         turns.add(new String[]{ja, ne});
         int chars = 0;
         for (String[] t : turns) chars += t[0].length() + t[1].length();
