@@ -57,7 +57,8 @@ struct Pool { sh: &'static Shared, workers: Mutex<usize>, busy: Mutex<()>, gen: 
     /// when this lane's caller last held it (ns since START): a lane counts as in use for ACTIVE_NS after a job,
     /// since a decoder posts its next job within microseconds
     last_ns: AtomicU64,
-    /// threads of the job running on this lane now (0 between jobs): the adaptive share gives the other lane the rest
+    /// threads of this lane's latest job, kept between its jobs: a decoder posts the next one within microseconds,
+    /// and reading 0 in that gap let the other lane take every core (the adaptive share counts it while in use)
     seats_now: AtomicUsize }
 
 const LANES: usize = 2;
@@ -134,16 +135,18 @@ fn now_ns() -> u64 {
 fn share(mine: usize, want: usize) -> usize {
     if !SPLIT.load(Ordering::Acquire) { return want; }
     let t = now_ns();
-    let others = lanes().iter().enumerate().filter(|(i, l)| *i != mine && {
+    let active: Vec<&Pool> = lanes().iter().enumerate().filter(|(i, l)| *i != mine && {
         let last = l.last_ns.load(Ordering::Acquire);
         last != 0 && (last == u64::MAX || t.saturating_sub(last) < ACTIVE_NS)
-    }).count();
+    }).map(|(_, l)| l).collect();
+    let others = active.len();
     if others == 0 { return want; }
     let cores = { let p = active_cpus().len(); if p > 0 { p } else { cpu_count() } };
     let equal = (cores / (others + 1)).max(1);
     if !adaptive_share() { return want.min(equal); }
-    // the cores the other lanes' running jobs do not use, never less than the equal share
-    let used: usize = lanes().iter().enumerate().filter(|(i, _)| *i != mine).map(|(_, l)| l.seats_now.load(Ordering::Acquire)).sum();
+    // the cores the other lanes in use (running, or between two jobs of a decoder) do not hold, never less than the
+    // equal share
+    let used: usize = active.iter().map(|l| l.seats_now.load(Ordering::Acquire)).sum();
     want.min(cores.saturating_sub(used).max(equal))
 }
 
@@ -255,10 +258,10 @@ pub fn run(n: usize, threads: usize, f: &(dyn Fn(usize) + Sync)) {
         return;
     };
     // in use while it runs (u64::MAX), then the time it was last used
-    struct InUse<'a>(&'a AtomicU64, &'a AtomicUsize);
-    impl Drop for InUse<'_> { fn drop(&mut self) { self.1.store(0, Ordering::Release); self.0.store(now_ns(), Ordering::Release); } }
+    struct InUse<'a>(&'a AtomicU64);
+    impl Drop for InUse<'_> { fn drop(&mut self) { self.0.store(now_ns(), Ordering::Release); } }
     p.last_ns.store(u64::MAX, Ordering::Release);
-    let _in_use = InUse(&p.last_ns, &p.seats_now);
+    let _in_use = InUse(&p.last_ns);
     let threads = share(li, threads);
     p.seats_now.store(threads, Ordering::Release);
     if threads <= 1 { for i in 0..n { f(i); } return; }
@@ -337,5 +340,30 @@ mod core_tests {
         let same = [2000; 4];
         let all: Vec<usize> = (0..4).collect();
         assert_eq!(super::cpus_for(3, &same, &all), all);   // no mid cluster: the performance cores
+    }
+}
+
+#[cfg(test)]
+mod share_tests {
+    use std::sync::atomic::Ordering;
+
+    /// adaptive share: a lane between two jobs of a decoder (used within ACTIVE_NS, not running) still holds its
+    /// cores; the other lane gets the rest, never less than the equal share. Reading 0 in that gap gave it all.
+    #[test]
+    fn lane_between_jobs_keeps_its_cores() {
+        let cores = { let p = super::active_cpus().len(); if p > 0 { p } else { super::cpu_count() } };
+        let l = &super::lanes()[0];
+        super::set_split(true);
+        super::set_adaptive_share(true);
+        l.seats_now.store(cores, Ordering::Release);
+        l.last_ns.store(super::now_ns(), Ordering::Release);   // just finished a job: in use, between two jobs
+        let equal = (cores / 2).max(1);
+        assert_eq!(super::share(1, 64), equal, "the gap must not hand lane 1 every core");
+        l.seats_now.store(1, Ordering::Release);
+        assert_eq!(super::share(1, 64), (cores - 1).max(equal), "the cores lane 0 does not hold");
+        l.last_ns.store(0, Ordering::Release);   // lane 0 idle: no share
+        assert_eq!(super::share(1, 64), 64);
+        super::set_adaptive_share(false);
+        super::set_split(false);
     }
 }
