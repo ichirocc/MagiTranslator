@@ -399,6 +399,9 @@ public class Recognizer extends NeuralNetworkApi {
     private void recognize() {
         recognizing = true;
         DataContainer polled = dataToRecognize.pollFirst();
+        if (polled != null) {   //how long the audio waited for the recognizer, and how many wait behind it
+            android.util.Log.i("queue", "recognition waited " + (SystemClock.elapsedRealtime() - polled.queuedAtMs) + "ms, " + dataToRecognize.size() + " behind");
+        }
         //MagiTranslator: a song (someone singing nearby, a radio, a recreation session) is not translated; the re-pass
         //of audio already judged is not checked again
         if (polled != null && !polled.reportAsMulti && SingingDetector.isSinging(polled.data, Recorder.SAMPLE_RATE_CANDIDATES[0])) {
@@ -1398,6 +1401,8 @@ public class Recognizer extends NeuralNetworkApi {
         private int beamSize;
         /** the recording this audio is a part of (0: none), see PromptContext */
         private int contextKey = 0;
+        /** when this audio was queued (elapsedRealtime), for the queue wait in the log */
+        private final long queuedAtMs = SystemClock.elapsedRealtime();
         /** transcribed again without the prompt (the first pass copied it) */
         private boolean noPrompt = false;
 

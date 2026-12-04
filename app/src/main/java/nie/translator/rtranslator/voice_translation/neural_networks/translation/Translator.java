@@ -927,8 +927,11 @@ public class Translator extends NeuralNetworkApi {
         if (keepAlive && textTranslating.getAndIncrement() == 0) {
             nie.translator.rtranslator.voice_translation._text_translation.TranslationKeepAliveService.start(global);
         }
+        final long submittedAtMs = android.os.SystemClock.elapsedRealtime();
         final Runnable t = new Runnable() {
             public void run() {
+                //how long the request waited for the worker, and how many wait behind it
+                Log.i("queue", "translation waited " + (android.os.SystemClock.elapsedRealtime() - submittedAtMs) + "ms, " + Math.max(0, translating.get() - 1) + " behind");
                 try {
                     performTextTranslation(textToTranslate, languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, ticket, responseListener);
                 } finally {
