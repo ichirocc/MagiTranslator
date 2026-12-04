@@ -742,11 +742,20 @@ public class Recorder {
         executeSkip(now, PhraseSplit.leadInSamples(getMBufferRangeSize(startVoiceIndex, tailIndex), sampleRate));
     }
 
+    private long silenceDroppedMs = 0;   //audio thread only
+    private long silenceLoggedMillis = 0;
+
     /** as above, keeping the last {@code keepSamples} (at most what there is) */
     private void executeSkip(long now, int keepSamples) {
         int have = getMBufferRangeSize(startVoiceIndex, tailIndex);
         int keep = Math.min(keepSamples, have);
-        if (have - keep > sampleRate / 10) Log.d(TAG, "silence dropped: " + ((have - keep) * 1000L / Math.max(1, sampleRate)) + " ms");
+        //nobody speaking drops one read (~128 ms) at a time: summed and logged at most every 5 s (it was a line per read)
+        if (have - keep > 0) silenceDroppedMs += (have - keep) * 1000L / Math.max(1, sampleRate);
+        if (silenceDroppedMs > 0 && now - silenceLoggedMillis >= 5000) {
+            Log.d(TAG, "silence dropped: " + silenceDroppedMs + " ms (last 5 s)");
+            silenceDroppedMs = 0;
+            silenceLoggedMillis = now;
+        }
         startVoiceIndex = tailIndex - keep >= 0 ? tailIndex - keep : mBuffer.length + (tailIndex - keep);
         mVoiceStartedMillis = now;
     }
