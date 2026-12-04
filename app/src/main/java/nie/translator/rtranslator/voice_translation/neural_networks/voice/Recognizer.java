@@ -895,6 +895,10 @@ public class Recognizer extends NeuralNetworkApi {
                             //(Nepali scores run lower: the rule is measured on Japanese only)
                             if ("ja".equals(bareLanguage(data.languageCode)) && PhraseSplit.isNoise(t1, outputProbability1)) t1 = UNDEFINED_TEXT;
                             if ("ja".equals(bareLanguage(data.languageCode2)) && PhraseSplit.isNoise(t2, outputProbability2)) t2 = UNDEFINED_TEXT;
+                            //a sound read as one syllable and unsure (device log magi.74, ja+vi: 「ạ」 -2.14, 「Ơn」 -1.65, 「ơ」 -2.21,
+                            //each translated): dropped. Not for Nepali (its scores run lower)
+                            if (!"ne".equals(bareLanguage(data.languageCode)) && isShortUnsure(t1, outputProbability1)) t1 = UNDEFINED_TEXT;
+                            if (!"ne".equals(bareLanguage(data.languageCode2)) && isShortUnsure(t2, outputProbability2)) t2 = UNDEFINED_TEXT;
                             boolean neFirst = "ne".equals(bareLanguage(data.languageCode)), neSecond = "ne".equals(bareLanguage(data.languageCode2));
                             boolean neWins = (neFirst && outputProbability1 >= outputProbability2) || (neSecond && outputProbability2 > outputProbability1);
                             if (neWins && ensureNeModel()) {
@@ -939,6 +943,15 @@ public class Recognizer extends NeuralNetworkApi {
         }else {
             recognizing = false;
         }
+    }
+
+    /** at most 2 letters or digits and a score under LOGPROB_THRESHOLD (logged when it drops) */
+    static boolean isShortUnsure(String text, double score) {
+        if (text == null || UNDEFINED_TEXT.equals(text) || score >= LOGPROB_THRESHOLD) return false;
+        long letters = text.codePoints().filter(Character::isLetterOrDigit).count();
+        if (letters > 2) return false;
+        android.util.Log.i("result", "dropped: short and unsure (" + letters + " letters, score " + score + ")");
+        return true;
     }
 
     // ===== MagiTranslator: Nepali decoding constraints =====
