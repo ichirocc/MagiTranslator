@@ -169,8 +169,12 @@ jobs:
       - name: Rust tests (host)
         working-directory: rtranslator-native
         # unit tests and tests/ (corrupt-file fuzz tests, dictionary database); clippy's deny-level lints
+        # Host tests only: no fat LTO / single codegen unit (the APK build keeps the full release profile).
+        # The default-feature run is gone: nothing is cfg(not(feature = "jni")), so --features jni tests a superset.
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "false"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
         run: |
-          cargo test --release
           cargo test --release --features jni   # the JNI glue (jni_ort, WhisperDecoder, PLaMo) compiled and tested too
           rustup component add clippy
           cargo clippy --release --all-targets
