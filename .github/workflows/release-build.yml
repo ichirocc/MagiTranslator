@@ -21,7 +21,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-        # native libraries are vendored in the repository (docs/VENDORED.md): no submodule download
+        # native libraries are vendored in the repository (docs/VENDORED.md): no submodule download.
+        # models/personal (2 GB of the user's fine-tuned model parts) is not used by the build or the tests:
+        # left out of the checkout (it took ~110 s of every run)
+        with:
+          sparse-checkout: |
+            /*
+            !/models/personal/
+          sparse-checkout-cone-mode: false
 
       - name: Set up Java
         uses: actions/setup-java@v6
@@ -58,6 +65,14 @@ jobs:
           rustup update stable --no-self-update
           rustup default stable
           rustup target add aarch64-linux-android
+
+      # Rust build outputs (host tests, clippy, the Android library, the benchmark) and the crate downloads, kept
+      # between runs: every run compiled the whole crate from scratch (Rust tests ~350 s of an ~11 min build)
+      - name: Rust build cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rtranslator-native -> target
+          cache-on-failure: true
 
       - name: Pure-Java tests (jane library, zip safety)
         shell: bash
