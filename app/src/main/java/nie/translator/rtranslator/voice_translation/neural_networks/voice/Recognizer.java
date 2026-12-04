@@ -340,7 +340,12 @@ public class Recognizer extends NeuralNetworkApi {
         enqueue(new Runnable() {
             @Override
             public void run() {
-                if (gen != generation.get()) return;
+                if (gen != generation.get()) {
+                    //dropped by stop(): still answered (empty), as every chunk is: the caller matches results to its
+                    //requests in order (WalkieTalkieService.pendingManualRecordings), one missing shifts all later ones
+                    notifyResult(UNDEFINED_TEXT, languageCode, 0, true);
+                    return;
+                }
                 synchronized (lock) {
                     Log.d("recognizer","recognizingCalled");
                     if (data != null) {
@@ -371,7 +376,10 @@ public class Recognizer extends NeuralNetworkApi {
         enqueue(new Runnable() {
             @Override
             public void run() {
-                if (gen != generation.get()) return;
+                if (gen != generation.get()) {
+                    notifyMultiResult(UNDEFINED_TEXT, languageCode1, 0, UNDEFINED_TEXT, languageCode2, 0);   //see above
+                    return;
+                }
                 synchronized (lock) {
                     Log.d("recognizer","recognizingCalled");
                     if (data != null) {
@@ -1255,9 +1263,21 @@ public class Recognizer extends NeuralNetworkApi {
         if (enqueueExecutor.isShutdown()) return;
         enqueue(() -> {
             synchronized (lock) {
-                dataToRecognize.clear();
+                //each dropped chunk is answered (empty): results are matched to requests in order by the caller
+                for (DataContainer d; (d = dataToRecognize.pollFirst()) != null; ) answerDropped(d);
             }
         });
+    }
+
+    /** an empty result for a chunk that is not transcribed (stop()), in the form its request expects */
+    private void answerDropped(DataContainer d) {
+        if (d.reportAsMulti) {
+            emitNeResult(d, UNDEFINED_TEXT, 0);
+        } else if (d.languageCode2 != null && !d.neDual) {
+            notifyMultiResult(UNDEFINED_TEXT, d.languageCode, 0, UNDEFINED_TEXT, d.languageCode2, 0);
+        } else {
+            notifyResult(UNDEFINED_TEXT, d.languageCode, 0, true);
+        }
     }
 
     /**
