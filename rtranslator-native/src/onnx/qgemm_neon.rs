@@ -319,3 +319,87 @@ mod mmla_tests {
         }
     }
 }
+
+/// USDOT (i8mm): 4 lanes of sum(u8 * i8) over 16 bytes per instruction.
+#[inline]
+#[target_feature(enable = "i8mm")]
+unsafe fn usdot(acc: int32x4_t, u: uint8x16_t, s: int8x16_t) -> int32x4_t {
+    let mut r = acc;
+    std::arch::asm!("usdot {r:v}.4s, {u:v}.16b, {s:v}.16b", r = inout(vreg) r, u = in(vreg) u, s = in(vreg) s, options(pure, nomem, nostack));
+    r
+}
+
+/// USMMLA (i8mm): 2x2 block [u0.s0, u0.s1, u1.s0, u1.s1] over 8 k per instruction (u rows unsigned, s rows signed).
+#[inline]
+#[target_feature(enable = "i8mm")]
+unsafe fn usmmla(acc: int32x4_t, u: uint8x16_t, s: int8x16_t) -> int32x4_t {
+    let mut r = acc;
+    std::arch::asm!("usmmla {r:v}.4s, {u:v}.16b, {s:v}.16b", r = inout(vreg) r, u = in(vreg) u, s = in(vreg) s, options(pure, nomem, nostack));
+    r
+}
+
+/// sum_t w[t] * a[t], w the raw bytes of an 8-bit MatMulNBits block (u8), a the quantised activations (i8).
+/// Integer: exact in any order, the same sum as the scalar loop over the unpacked column.
+#[target_feature(enable = "i8mm")]
+pub unsafe fn dot_u8s8(w: &[u8], a: &[i8]) -> i32 {
+    let n = w.len().min(a.len());
+    let (mut acc0, mut acc1) = (vdupq_n_s32(0), vdupq_n_s32(0));
+    let mut c = 0;
+    while c + 32 <= n {
+        acc0 = usdot(acc0, vld1q_u8(w.as_ptr().add(c)), vld1q_s8(a.as_ptr().add(c)));
+        acc1 = usdot(acc1, vld1q_u8(w.as_ptr().add(c + 16)), vld1q_s8(a.as_ptr().add(c + 16)));
+        c += 32;
+    }
+    while c + 16 <= n {
+        acc0 = usdot(acc0, vld1q_u8(w.as_ptr().add(c)), vld1q_s8(a.as_ptr().add(c)));
+        c += 16;
+    }
+    let mut s = vaddvq_s32(vaddq_s32(acc0, acc1));
+    while c < n { s += w[c] as i32 * a[c] as i32; c += 1; }
+    s
+}
+
+/// USMMLA 2x2 block sums for 8-bit MatMulNBits: [r0.c0, r0.c1, r1.c0, r1.c1] (rows r: i8 activations,
+/// columns c: u8 weight bytes), slices of the same length, a multiple of 8. Integer: exact.
+#[target_feature(enable = "i8mm")]
+pub unsafe fn dots_2x2_u8(r0: &[i8], r1: &[i8], c0: &[u8], c1: &[u8]) -> [i32; 4] {
+    let (mut acc0, mut acc1) = (vdupq_n_s32(0), vdupq_n_s32(0));
+    let mut c = 0;
+    while c + 16 <= r0.len() {
+        let w = vcombine_u8(vld1_u8(c0.as_ptr().add(c)), vld1_u8(c1.as_ptr().add(c)));
+        let a = vcombine_s8(vld1_s8(r0.as_ptr().add(c)), vld1_s8(r1.as_ptr().add(c)));
+        acc0 = usmmla(acc0, w, a);
+        let w = vcombine_u8(vld1_u8(c0.as_ptr().add(c + 8)), vld1_u8(c1.as_ptr().add(c + 8)));
+        let a = vcombine_s8(vld1_s8(r0.as_ptr().add(c + 8)), vld1_s8(r1.as_ptr().add(c + 8)));
+        acc1 = usmmla(acc1, w, a);
+        c += 16;
+    }
+    while c + 8 <= r0.len() {
+        let w = vcombine_u8(vld1_u8(c0.as_ptr().add(c)), vld1_u8(c1.as_ptr().add(c)));
+        let a = vcombine_s8(vld1_s8(r0.as_ptr().add(c)), vld1_s8(r1.as_ptr().add(c)));
+        acc0 = usmmla(acc0, w, a);
+        c += 8;
+    }
+    let mut o = [0i32; 4];
+    vst1q_s32(o.as_mut_ptr(), vaddq_s32(acc0, acc1));
+    // usmmla lanes: [c0.r0, c0.r1, c1.r0, c1.r1]
+    [o[0], o[2], o[1], o[3]]
+}
+
+#[cfg(test)]
+mod u8_tests {
+    #[test]
+    fn u8s8_kernels_match_scalar() {
+        if !super::i8mm() { return; }
+        let mut seed = 4242u32;
+        let mut r = || { seed = seed.wrapping_mul(1664525).wrapping_add(1013904223); (seed >> 8) as u8 };
+        for len in [8usize, 16, 24, 40, 128, 2048] {
+            let w: Vec<Vec<u8>> = (0..2).map(|_| (0..len).map(|_| r()).collect()).collect();
+            let a: Vec<Vec<i8>> = (0..2).map(|_| (0..len).map(|_| r() as i8).collect()).collect();
+            let d = |w: &[u8], a: &[i8]| w.iter().zip(a).map(|(&x, &y)| x as i32 * y as i32).sum::<i32>();
+            assert_eq!(unsafe { super::dot_u8s8(&w[0], &a[0]) }, d(&w[0], &a[0]), "usdot {len}");
+            let got = unsafe { super::dots_2x2_u8(&a[0], &a[1], &w[0], &w[1]) };
+            assert_eq!(got, [d(&w[0], &a[0]), d(&w[1], &a[0]), d(&w[0], &a[1]), d(&w[1], &a[1])], "usmmla {len}");
+        }
+    }
+}

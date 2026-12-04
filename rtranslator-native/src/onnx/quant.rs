@@ -634,8 +634,14 @@ pub fn matmul_nbits(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
     // encoders (2+ rows): SMMLA (i8mm, Tensor G5) computes the block sums of two rows x two columns per instruction
     #[cfg(target_arch = "aarch64")]
     let use_mmla = use_sdot && !packed_dot && m >= 2 && bl % 8 == 0 && super::qgemm_neon::i8mm();
+    // 8 bit (HY-MT): USDOT / USMMLA (i8mm) straight on the u8 weight bytes against the i8 activations
     #[cfg(target_arch = "aarch64")]
-    let q8: Vec<i8> = if use_sdot { q.iter().map(|&v| v as i8).collect() } else { Vec::new() };
+    let use_u8 = bits == 8 && super::qgemm_neon::i8mm();
+    // 2+ rows (prompt prefill): USMMLA, two rows x two columns per instruction
+    #[cfg(target_arch = "aarch64")]
+    let use_u8mm = use_u8 && m >= 2 && bl % 8 == 0;
+    #[cfg(target_arch = "aarch64")]
+    let q8: Vec<i8> = if use_sdot || use_u8 { q.iter().map(|&v| v as i8).collect() } else { Vec::new() };
     // Columns split over the worker threads once for all rows: each thread unpacks only its own columns of B
     // (w - 8 for 4 bit, w for 8 bit), once, and uses them for every row. Each output element is computed with
     // exactly the arithmetic of the former per-row loop, so the results do not change.
@@ -651,6 +657,11 @@ pub fn matmul_nbits(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
         let (mut d_cur, mut d_next, mut wc8b) = (vec![0i32; if use_mmla { m * nb } else { 0 }], vec![0i32; if use_mmla { m * nb } else { 0 }], vec![0i8; if use_mmla { k } else { 0 }]);
         #[cfg(target_arch = "aarch64")]
         let mut have_next = false;
+        // the same pairing for 8-bit columns (USMMLA): e_cur column j, e_next column j + 1
+        #[cfg(target_arch = "aarch64")]
+        let (mut e_cur, mut e_next) = (vec![0i32; if use_u8mm { m * nb } else { 0 }], vec![0i32; if use_u8mm { m * nb } else { 0 }]);
+        #[cfg(target_arch = "aarch64")]
+        let mut have_next8 = false;
         // per-column constants, computed once for all rows (the same float expressions as before)
         let (mut bt4, mut sb16, mut bz) = (vec![0.0f32; nb], vec![0.0f32; nb], vec![0.0f32; nb]);
         for j in j0..j1 {
@@ -674,7 +685,12 @@ pub fn matmul_nbits(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
                     wc[2 * t + 1] = (byte >> 4) as i16 - 8;
                 }
             } else {
-                for (v, &byte) in wc.iter_mut().zip(col) { *v = byte as i16; }
+                // the u8 kernels read the bytes directly: only the column remainder (scalar lanes) needs wc
+                #[cfg(target_arch = "aarch64")]
+                let direct = use_u8 && j < n - n % 4;
+                #[cfg(not(target_arch = "aarch64"))]
+                let direct = false;
+                if !direct { for (v, &byte) in wc.iter_mut().zip(col) { *v = byte as i16; } }
             }
             #[cfg(target_arch = "aarch64")]
             if use_sdot && !packed_dot { for (d, &v) in wc8.iter_mut().zip(wc.iter()) { *d = v as i8; } }
@@ -711,6 +727,40 @@ pub fn matmul_nbits(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
                     i += 2;
                 }
                 have_next = true;
+                true
+            } else {
+                false
+            };
+            #[cfg(target_arch = "aarch64")]
+            let pre8: bool = if !use_u8mm || j >= n - n % 4 {
+                false
+            } else if have_next8 {
+                std::mem::swap(&mut e_cur, &mut e_next);
+                have_next8 = false;
+                true
+            } else if j + 1 < j1 && j + 1 < n - n % 4 {
+                let col2 = &bdata[(j + 1) * nb * blob..(j + 2) * nb * blob];
+                let mut i = 0;
+                while i < m {
+                    for b in 0..nb {
+                        let (lo, hi) = (b * bl, (b + 1) * bl);
+                        let r0 = &q8[i * k + lo..i * k + hi];
+                        if i + 1 < m {
+                            // SAFETY: i8mm checked by qgemm_neon::i8mm(); bl % 8 == 0
+                            let r = unsafe { super::qgemm_neon::dots_2x2_u8(r0, &q8[(i + 1) * k + lo..(i + 1) * k + hi], &col[lo..hi], &col2[lo..hi]) };
+                            e_cur[i * nb + b] = r[0];
+                            e_next[i * nb + b] = r[1];
+                            e_cur[(i + 1) * nb + b] = r[2];
+                            e_next[(i + 1) * nb + b] = r[3];
+                        } else {
+                            // SAFETY: i8mm checked by use_u8
+                            e_cur[i * nb + b] = unsafe { super::qgemm_neon::dot_u8s8(&col[lo..hi], r0) };
+                            e_next[i * nb + b] = unsafe { super::qgemm_neon::dot_u8s8(&col2[lo..hi], r0) };
+                        }
+                    }
+                    i += 2;
+                }
+                have_next8 = true;
                 true
             } else {
                 false
@@ -765,10 +815,19 @@ pub fn matmul_nbits(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
                 } else {
                     for b in 0..nb {
                         let sb = scales[j * nb + b];
-                        let mut dot = 0i32;
-                        for t in b * bl..(b + 1) * bl {
-                            dot += q[t] as i32 * wc[t] as i32;
-                        }
+                        #[cfg(target_arch = "aarch64")]
+                        let dot = if pre8 {
+                            e_cur[i * nb + b]
+                        } else if use_u8 {
+                            // SAFETY: i8mm checked by qgemm_neon::i8mm()
+                            unsafe { super::qgemm_neon::dot_u8s8(&col[b * bl..(b + 1) * bl], &q8[i * k + b * bl..i * k + (b + 1) * bl]) }
+                        } else {
+                            let mut dot = 0i32;
+                            for t in b * bl..(b + 1) * bl { dot += q[t] as i32 * wc[t] as i32; }
+                            dot
+                        };
+                        #[cfg(not(target_arch = "aarch64"))]
+                        let dot = { let mut dot = 0i32; for t in b * bl..(b + 1) * bl { dot += q[t] as i32 * wc[t] as i32; } dot };
                         acc = (dot as f32).mul_add(sb * sa[b], acc);
                     }
                     let mut corr = 0.0f32;
@@ -822,6 +881,78 @@ mod matmul_integer_tests {
                         assert_eq!(o[(b * m + i) * n + j], want, "bt {bt} m {m} k {k} n {n} b {b} i {i} j {j} last {last}");
                     }
                 } }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod nbits8_tests {
+    use super::super::model::{Attr, Node};
+    use super::super::tensor::{Data, Tensor};
+    use std::collections::HashMap;
+
+    /// 8-bit MatMulNBits (HY-MT) gives bit-identical floats to the former scalar loop, whatever kernel runs
+    /// (USDOT for 1 row, USMMLA pairs for 2+ rows, odd rows, odd column counts, the N mod 4 remainder)
+    #[test]
+    fn eight_bit_matches_the_scalar_loop() {
+        let mut seed = 99u32;
+        let mut r = || { seed = seed.wrapping_mul(1664525).wrapping_add(1013904223); seed >> 8 };
+        for &(m, k, n, bl) in &[(1usize, 256usize, 10usize, 128usize), (2, 256, 9, 128), (3, 128, 7, 32), (5, 384, 13, 128), (30, 256, 6, 64)] {
+            let nb = k / bl;
+            let x: Vec<f32> = (0..m * k).map(|_| (r() % 2001) as f32 / 1000.0 - 1.0).collect();
+            let bdata: Vec<u8> = (0..n * k).map(|_| r() as u8).collect();
+            let scales: Vec<f32> = (0..n * nb).map(|_| (r() % 1000 + 1) as f32 / 50000.0).collect();
+            let zps: Vec<u8> = (0..n * nb).map(|_| r() as u8).collect();
+            let mut attrs = HashMap::new();
+            for (a, v) in [("K", k), ("N", n), ("bits", 8), ("block_size", bl), ("accuracy_level", 4)] { attrs.insert(a.to_string(), Attr::Int(v as i64)); }
+            let node = Node { name: String::new(), op_type: "MatMulNBits".into(), domain: "com.microsoft".into(), inputs: vec![], outputs: vec![], attrs, const_inputs: vec![] };
+            let a = Tensor::f32(vec![m, k], x.clone());
+            let b = Tensor { shape: vec![n, nb, bl], data: Data::U8(bdata.clone()) };
+            let s = Tensor::f32(vec![n * nb], scales.clone());
+            let z = Tensor { shape: vec![n * nb], data: Data::U8(zps.clone()) };
+            let got = super::matmul_nbits(&node, &[Some(&a), Some(&b), Some(&s), Some(&z)]).unwrap();
+            let got = got[0].as_f32().unwrap();
+            for i in 0..m {
+                let (mut q, mut sa, mut at) = (vec![0i32; k], vec![0f32; nb], vec![0f32; nb]);
+                for bb in 0..nb {
+                    let blk = &x[i * k + bb * bl..i * k + (bb + 1) * bl];
+                    let amax = blk.iter().fold(0.0f32, |m, &v| m.max(v.abs()));
+                    let rr = if amax != 0.0 { 127.0f32 / amax } else { 0.0 };
+                    let mut sum = 0;
+                    for (t, &v) in blk.iter().enumerate() { let qv = (v * rr).round_ties_even().clamp(-128.0, 127.0) as i32; q[bb * bl + t] = qv; sum += qv; }
+                    sa[bb] = amax / 127.0;
+                    at[bb] = sa[bb] * sum as f32;
+                }
+                for j in 0..n {
+                    let col = &bdata[j * k..(j + 1) * k];
+                    let bz = |bb: usize| -((zps[j * nb + bb] as f32) * scales[j * nb + bb]);
+                    let acc = if j >= n - n % 4 {
+                        let mut lanes = [0.0f32; 4];
+                        for bb in 0..nb {
+                            let scl = scales[j * nb + bb] * sa[bb];
+                            let mut d = [0i32; 4];
+                            for t in bb * bl..(bb + 1) * bl { d[(t % 16) / 4] += q[t] * col[t] as i32; }
+                            for l in 0..4 { lanes[l] = (d[l] as f32).mul_add(scl, lanes[l]); }
+                        }
+                        let mut acc = (lanes[0] + lanes[1]) + (lanes[2] + lanes[3]);
+                        let mut corr = 0.0f32;
+                        for bb in 0..nb { corr = at[bb].mul_add(bz(bb), corr); }
+                        acc += corr;
+                        acc
+                    } else {
+                        let mut acc = 0.0f32;
+                        for bb in 0..nb {
+                            let mut dot = 0i32;
+                            for t in bb * bl..(bb + 1) * bl { dot += q[t] * col[t] as i32; }
+                            acc = (dot as f32).mul_add(scales[j * nb + bb] * sa[bb], acc);
+                        }
+                        let mut corr = 0.0f32;
+                        for bb in 0..nb { corr = at[bb].mul_add(bz(bb), corr); }
+                        corr + acc
+                    };
+                    assert_eq!(got[i * n + j].to_bits(), acc.to_bits(), "m{m} k{k} n{n} i{i} j{j}");
+                }
             }
         }
     }
