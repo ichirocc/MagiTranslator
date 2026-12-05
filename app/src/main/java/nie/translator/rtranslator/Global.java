@@ -228,13 +228,16 @@ public class Global extends Application implements DefaultLifecycleObserver {
 
     public ArrayList<CustomLocale> getLanguages(RTranslatorMode rtranslatorMode, final boolean recycleResult) {
         ArrayList<CustomLocale> translatorLanguages = getTranslatorLanguages(rtranslatorMode, recycleResult);
-        ArrayList<CustomLocale> speechRecognizerLanguages = Recognizer.getSupportedLanguages(Global.this);
+        //the Whisper language XML is read only when a language is not a focus one: the translator list is ja/ne/vi
+        //only, so it was parsed on every call and never changed the result
+        ArrayList<CustomLocale> speechRecognizerLanguages = null;
         //we return only the languages compatible with the speech recognizer and the translator (without loading TTS languages)
         final ArrayList<CustomLocale> compatibleLanguages = new ArrayList<>();
         for (CustomLocale translatorLanguage : translatorLanguages) {
             //SPEC 12: the focus languages (ja/ne/vi) are always kept, independent of ASR/TTS quality filters
-            if (CustomLocale.containsLanguage(speechRecognizerLanguages, translatorLanguage)
-                    || java.util.Arrays.asList(Translator.FOCUS_LANGUAGES).contains(translatorLanguage.getLanguage())) {
+            boolean focus = java.util.Arrays.asList(Translator.FOCUS_LANGUAGES).contains(translatorLanguage.getLanguage());
+            if (!focus && speechRecognizerLanguages == null) speechRecognizerLanguages = Recognizer.getSupportedLanguages(Global.this);
+            if (focus || CustomLocale.containsLanguage(speechRecognizerLanguages, translatorLanguage)) {
                 compatibleLanguages.add(translatorLanguage);
             }
         }
