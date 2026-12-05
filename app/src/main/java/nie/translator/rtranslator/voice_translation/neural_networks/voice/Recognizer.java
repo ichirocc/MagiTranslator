@@ -190,7 +190,12 @@ public class Recognizer extends NeuralNetworkApi {
     /** the dynamic-length export (tools/whisper_ne) ships a marker file "any_length" next to its models:
      *  the native ONNX drop-in has no input shape query */
     private static boolean anyLength(String dir) {
-        return new java.io.File(dir, "any_length").isFile();
+        //the marker comes first in Whisper_ne_v2.zip: an encoder older than it is still the fixed-length one (an
+        //unpack stopped half way over Whisper_ne.zip), so it does not count
+        java.io.File m = new java.io.File(dir, "any_length"), e = new java.io.File(dir, "Whisper_encoder.onnx");
+        boolean ok = m.isFile() && e.lastModified() >= m.lastModified();
+        if (m.isFile() && !ok) android.util.Log.w("recognizer", "any_length marker newer than the Nepali encoder: fixed length used");
+        return ok;
     }
     private boolean neModelTried = false;
     private long neModelRetryAt = 0;   //> 0: a temporary failure (memory), ensureNeModel() may try again from then

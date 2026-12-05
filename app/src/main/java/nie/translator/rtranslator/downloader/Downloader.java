@@ -524,7 +524,10 @@ public class Downloader {
                                 // --- RESUME LOGIC ---
                                 // If the final destination file/folder already exists, it was successfully
                                 // completely extracted in a previous run. We can safely skip it.
-                                if (destFile.exists()) {
+                                // Only a file of the entry's size counts as extracted: a newer zip that unpacks
+                                // into the same folder (Whisper_ne_v2.zip over Whisper_ne.zip) must replace the
+                                // older files instead of keeping them.
+                                if (destFile.exists() && (ze.isDirectory() || (ze.getSize() >= 0 && destFile.length() == ze.getSize()))) {
                                     zis.closeEntry();
                                     continue;
                                 }
