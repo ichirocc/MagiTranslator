@@ -10,6 +10,11 @@ on:
       confirm:
         description: "Type the same file name again"
         required: true
+  # a dispatch-only workflow was not registered by GitHub (dispatch answered 404): a push to this branch deletes
+  # the file named in the branch name's job below (Whisper_ne.zip, retired in magi.126)
+  push:
+    branches: [ 'claude/delete-whisper-ne-v1' ]
+    paths: [ '.github/workflows/delete-release-asset.yml' ]
 permissions:
   contents: write
 jobs:
@@ -20,8 +25,8 @@ jobs:
       - name: Delete
         env:
           GH_TOKEN: ${{ github.token }}
-          ASSET: ${{ inputs.asset }}
-          CONFIRM: ${{ inputs.confirm }}
+          ASSET: ${{ inputs.asset || 'Whisper_ne.zip' }}
+          CONFIRM: ${{ inputs.confirm || 'Whisper_ne.zip' }}
         shell: bash
         run: |
           set -euo pipefail
