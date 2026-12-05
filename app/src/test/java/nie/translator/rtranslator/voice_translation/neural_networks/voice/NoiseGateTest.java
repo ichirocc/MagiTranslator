@@ -41,6 +41,13 @@ public class NoiseGateTest {
         return syl == 0 ? 0 : (double) near / syl;
     }
 
+    /** share of 100 blocks of the room alone judged near */
+    static double room10(NoiseGate g, double roomRms) {
+        int near = 0;
+        for (int i = 0; i < 100; i++) { double l = level(roomRms); if (g.isNear(l)) near++; g.observe(l); }
+        return near / 100.0;
+    }
+
     public static void main(String[] args) {
         NoiseGate g = new NoiseGate();
         room(g, 150, 200);
@@ -54,7 +61,9 @@ public class NoiseGateTest {
         room(g, 600, 200);
         yes(g.background() > 500 && g.background() < 700, "the fan became the background: " + Math.round(g.background()));
         yes(talk(g, 2500, 600, 60) > 0.95, "a speaker at the phone is still heard over the fan");
-        yes(talk(g, 700, 600, 60) < 0.05, "a voice across the room is lost in the fan, not taken as speech");
+        yes(talk(g, 250, 600, 60) < 0.05, "a voice across the room (250) is lost in the fan, not taken as speech");
+        yes(talk(g, 900, 600, 60) > 0.9, "steady fan: a speaker only a little louder than it (900 over 600) is heard");
+        yes(room10(g, 600) < 0.02, "steady fan alone: hardly any block near");
 
         // the fan is switched off: the background comes back down within a few seconds
         room(g, 150, 200);

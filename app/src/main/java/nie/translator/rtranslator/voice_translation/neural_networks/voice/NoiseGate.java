@@ -47,16 +47,29 @@ public final class NoiseGate {
     static final int MIN_BLOCKS_FOR_PERCENTILE = 30;
     /** near blocks in a row needed to start a recording (about 100 ms) */
     public static final int START_BLOCKS = 3;
+    /**
+     * A steady loud sound (running water, a fan, a range hood) varies little from block to block, so near speech
+     * only has to rise above the sound's own upper level (its 90th percentile) by this much, not the full ratio
+     * over its median: with water as loud as the voice (5 dB under it) the old ratio heard 29% of the speech
+     * blocks, this 79%, while water alone was near in 0.4% of blocks (single blocks; a start needs
+     * START_BLOCKS in a row and the VAD). Desk test: tools-free simulation, real Japanese speech + synthetic water.
+     */
+    static final double STEADY_MARGIN = 1.2;
+    /** ...never less than this many times the background */
+    static final double STEADY_MIN_RATIO = 1.3;
+    /** only for a loud background (16-bit RMS): a quiet room keeps the full ratio */
+    static final double STEADY_MIN_BACKGROUND = 300;
 
     private final Window all = new Window(), notNear = new Window();
     private double background = MIN_BACKGROUND * 2;
     private int nearRun = 0;
     private double ratio = NEAR_SPEECH_RATIO;
+    private double threshold = background * NEAR_SPEECH_RATIO;
 
     public NoiseGate() {}
 
     /** @param ratio how many times louder than the background near speech is ({@link #NEAR_SPEECH_RATIO}, {@link #GROUP_SPEECH_RATIO}) */
-    public NoiseGate(double ratio) { this.ratio = ratio; }
+    public NoiseGate(double ratio) { this.ratio = ratio; this.threshold = background * ratio; }
 
     /**
      * RMS of buffer[begin..end) read circularly (end before begin wraps around; end may equal the length),
@@ -76,7 +89,7 @@ public final class NoiseGate {
 
     /** Whether a block of this level is loud enough, over the current background, to be near speech. */
     public boolean isNear(double blockRms) {
-        return blockRms >= background * ratio;
+        return blockRms >= threshold;
     }
 
     /**
@@ -92,6 +105,11 @@ public final class NoiseGate {
         double p = all.count >= MIN_BLOCKS_FOR_PERCENTILE ? all.percentile(PERCENTILE) : 0;
         if (notNear.count > 0) p = Math.max(p, notNear.percentile(50));
         if (p > 0) background = Math.max(MIN_BACKGROUND, Math.min(MAX_BACKGROUND, p));
+        threshold = background * ratio;
+        if (notNear.count >= MIN_BLOCKS_FOR_PERCENTILE && background >= STEADY_MIN_BACKGROUND) {
+            double steady = Math.max(background * STEADY_MIN_RATIO, notNear.percentile(90) * STEADY_MARGIN);
+            threshold = Math.min(threshold, steady);
+        }
     }
 
     /**
@@ -120,6 +138,11 @@ public final class NoiseGate {
             Arrays.sort(sorted, 0, count);
             return sorted[Math.min(count - 1, (count * pct) / 100)];
         }
+    }
+
+    /** the level a block needs to be near speech now */
+    public double threshold() {
+        return threshold;
     }
 
     public double background() {

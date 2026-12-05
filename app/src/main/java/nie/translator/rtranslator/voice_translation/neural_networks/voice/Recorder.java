@@ -882,6 +882,9 @@ public class Recorder {
             if (!isSystemSpeaking) noiseGate.observe(level);   // the app's own voice is not the room's sound
             boolean nearSpeech = numberOfThreshold <= 0 && isVoice && near;
             boolean confirmed = noiseGate.startConfirmed(nearSpeech);
+            if (confirmed && mLastVoiceHeardMillis == Long.MAX_VALUE)
+                android.util.Log.i(TAG, "gate start: level " + Math.round(level) + " threshold " + Math.round(noiseGate.threshold())
+                        + " background " + Math.round(noiseGate.background()));
             // to start a recording, about 100 ms of near speech in a row (a passing peak of a voice in a crowd is not
             // enough; the audio before the start is kept in the buffer); once recording, one near block continues it
             return mLastVoiceHeardMillis == Long.MAX_VALUE ? confirmed : nearSpeech;
