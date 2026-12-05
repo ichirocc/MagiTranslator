@@ -71,8 +71,17 @@ public final class PhraseSplit {
     public static boolean isNoise(String text, double avgLogProb) {
         if (text == null) return false;
         String t = text.replaceAll("[\\s。、．，.,!?！？]", "");
-        return !t.isEmpty() && t.length() <= NOISE_MAX_CHARS && avgLogProb < NOISE_MAX_SCORE;
+        if (t.isEmpty() || t.length() > NOISE_MAX_CHARS || avgLogProb >= NOISE_MAX_SCORE) return false;
+        //a common short reply said quietly or over a noise scores lower but is still speech: kept down to REPLY_MIN_SCORE
+        return !(SHORT_REPLIES.contains(t) && avgLogProb >= REPLY_MIN_SCORE);
     }
+
+    /** replies and calls that are words on their own (はい, うん, 待って): not taken as noise unless very unsure */
+    static final java.util.Set<String> SHORT_REPLIES = new java.util.HashSet<>(java.util.Arrays.asList(
+            "はい", "はーい", "うん", "ええ", "いいえ", "いや", "ううん", "そう", "そうそう", "あった", "ない", "だめ", "ダメ",
+            "待って", "まって", "ちょっと", "大丈夫", "痛い", "いたい", "ここ", "どこ", "なに", "何", "おいしい", "もう", "まだ"));
+    /** ... down to this score (real ones were seen at -1.5; below -2.0 everything is dropped anyway) */
+    static final double REPLY_MIN_SCORE = -1.6;
 
     /** whether a new part may be cut: few parts waiting, or the count has not moved for a long time */
     public static boolean mayCut(int partsInFlight, long lastChange, long now) {
