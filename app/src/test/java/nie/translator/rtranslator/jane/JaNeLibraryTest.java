@@ -522,6 +522,8 @@ public class JaNeLibraryTest {
         eq("[]", QualityScorer.numbers("यो राम्रो छ।"), "छ (is) is not 6");
         eq("[]", QualityScorer.numbers("एकदम राम्रो"), "एकदम is not 1");
         eq(0, TranslationValidator.hardCount(TranslationValidator.validateJaToNe("3人です。", "तीन जना हुनुहुन्छ।", java.util.Collections.emptyList())), "3人 -> तीन जना: no NUMBER_LOST");
+        eq("[征矢=सोया?, 中島=नाकाजिमा?]", PlamoTranslator.withSurnames("はい、征矢さん。中島さんね", java.util.Collections.emptyList()).toString(), "surnames before an honorific: reading hints for PLaMo");
+        eq("[大月=ओत्सुकि?]", PlamoTranslator.withSurnames("大月さん", java.util.Collections.emptyList()).toString(), "大月");
         yes(!TranslationValidator.validateJaToNe("12月5日土曜日、夕食後のお薬になります。", "यो डिसेम्बर ५ शनिबार बेलुकाको खानापछिको औषधि हो।", java.util.Collections.emptyList()).toString().contains("NUMBER_LOST"), "12月 -> डिसेम्बर: month kept, no NUMBER_LOST");
         yes(TranslationValidator.validateJaToNe("12月5日です。", "नोभेम्बर ५ हो।", java.util.Collections.emptyList()).toString().contains("NUMBER_LOST"), "12月 -> नोभेम्बर: wrong month still NUMBER_LOST");
         yes(!TranslationValidator.validateJaToNe("5月です。", "मे महिना हो।", java.util.Collections.emptyList()).toString().contains("NUMBER_LOST"), "5月 -> मे");

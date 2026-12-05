@@ -147,12 +147,30 @@ public final class PlamoTranslator {
         // then older forms in today's Japanese, and subjectless set phrases (手が離せない, お待たせしました) with
         // the subject stated. What the model reads; the history keeps what was said
         String m = JaIdioms.rewrite(JaNormalizer.modernize(JaAnswer.declines(q == null ? norm : JaAnswer.clarify(q, norm))));
-        List<Glossary.Term> terms = commonDropped(glossary.termsJaNe(m, null, MAX_TERMS));
+        List<Glossary.Term> terms = withSurnames(m, commonDropped(glossary.termsJaNe(m, null, MAX_TERMS)));
         JaNeTranslator.Candidate best = run("ja", "ne", m, terms);
         JaPerson.Person who = JaPerson.of(m);
         if (JaPerson.contradicts(who, best.output)) best = withJaSubject(m, who, terms, best);
         best = rescued(best, m, "ja", "ne");
         return remember(norm, best.output, new JaNeTranslator.Result(best.output, Collections.singletonList(best), best.issues));
+    }
+
+    /**
+     * Known kanji surnames before an honorific, read the usual way (征矢さん: ソヤ -> सोया) and given to the model as
+     * hints: without one it guessed a reading (device magi.98: 征矢 -> सेइया). Not required (a reading may be
+     * another one); a dictionary entry for the same kanji is kept instead.
+     */
+    static List<Glossary.Term> withSurnames(String ja, List<Glossary.Term> terms) {
+        List<Glossary.Term> out = null;
+        outer:
+        for (String k : JapaneseSurnames.found(ja)) {
+            for (Glossary.Term t : terms) if (t.source.contains(k)) continue outer;
+            String ne = KanaDevanagari.transliterate(JapaneseSurnames.reading(k));
+            if (ne == null || ne.isEmpty()) continue;
+            if (out == null) out = new java.util.ArrayList<>(terms);
+            out.add(new Glossary.Term(k, ne, false));
+        }
+        return out == null ? terms : out;
     }
 
     /** whether a Japanese translation asks something (a short answer to it is then read against it) */

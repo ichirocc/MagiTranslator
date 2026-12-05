@@ -50,7 +50,7 @@ public final class JapaneseSurnames {
             "上条=カミジョウ 武居=タケイ 矢島=ヤジマ 赤羽=アカハネ 平林=ヒラバヤシ 牛山=ウシヤマ 藤森=フジモリ 窪田=クボタ " +
             "堀内=ホリウチ 宮入=ミヤイリ 倉科=クラシナ 臼井=ウスイ 桒澤=クワザワ 桑沢=クワザワ 桑澤=クワザワ 等々力=トドロキ " +
             "小口=オグチ 五味=ゴミ 藤沢=フジサワ 藤澤=フジサワ 野沢=ノザワ 野澤=ノザワ 湯本=ユモト 山岸=ヤマギシ " +
-            "宮原=ミヤハラ 小穴=オアナ 征矢=ソヤ 小松原=コマツバラ 田畑=タバタ 細萱=ホソガヤ 保科=ホシナ 春日=カスガ " +
+            "宮原=ミヤハラ 小穴=オアナ 征矢=ソヤ 大月=オオツキ 小松原=コマツバラ 田畑=タバタ 細萱=ホソガヤ 保科=ホシナ 春日=カスガ " +
             "竹村=タケムラ 飯島=イイジマ 塚田=ツカダ 池上=イケガミ 花岡=ハナオカ 宮島=ミヤジマ 小宮山=コミヤマ 土橋=ドバシ " +
             "中嶋=ナカジマ 小出=コイデ 北原=キタハラ 伊沢=イザワ 伊澤=イザワ 井出=イデ 井口=イグチ 金井=カナイ " +
             "金沢=カナザワ 金澤=カナザワ 大日方=オビナタ 米山=ヨネヤマ 清沢=キヨサワ 清澤=キヨサワ 羽田=ハタ 宮尾=ミヤオ " +
@@ -80,6 +80,15 @@ public final class JapaneseSurnames {
     public static String reading(String kanji) { return READING.get(kanji); }
 
     public static int size() { return READING.size(); }
+
+    /** the known kanji surnames before an honorific in {@code ja}, in order, each once */
+    public static List<String> found(String ja) {
+        List<String> out = new ArrayList<>();
+        if (ja == null) return out;
+        Matcher m = NAME.matcher(ja);
+        while (m.find()) if (!out.contains(m.group(1))) out.add(m.group(1));
+        return out;
+    }
 
     /** Rewrites known kanji surnames before an honorific to katakana, except those {@code keep} accepts. */
     public static String toKatakana(String ja, Predicate<String> keep) {
