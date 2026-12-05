@@ -30,8 +30,10 @@ public final class PlamoTranslator {
     /** true while the calls after the first (history) one run: they go to {@link #SLOT_RETRY} */
     private boolean retrying;
     static final int MAX_TERMS = 24;
-    /** longest input sent in one piece; longer texts are translated sentence by sentence */
-    static final int MAX_PIECE_CHARS = 400;
+    /** longest input sent in one piece; longer texts are translated sentence by sentence. About 2.9 Nepali tokens
+     *  per Japanese char, so 150 chars stay under maxTokens' 512 (device magi.90: 170 chars hit 509 tokens, cut off,
+     *  retried: 25 s lost); the conversation prefix is the same for each piece, so its cache is reused */
+    static final int MAX_PIECE_CHARS = 150;
 
     private final TextCompletion model;
     private final Glossary glossary;
