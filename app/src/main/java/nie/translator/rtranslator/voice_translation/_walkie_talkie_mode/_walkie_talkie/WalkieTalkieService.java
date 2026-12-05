@@ -91,7 +91,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
         String joined = text;
         synchronized (heldLock) {
             if (heldText != null) {
-                if (heldRecording == Math.abs(recording) && heldLanguage == language) {
+                if (heldRecording == Math.abs(recording) && language.equals(heldLanguage)) {
                     joined = isMetaText(text) ? heldText : heldText + text;
                     clearHeldLocked();
                 } else {
@@ -116,7 +116,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
     }
 
     private void translateIn(String text, CustomLocale language) {
-        if (language == firstLanguage) {
+        if (language.equals(firstLanguage)) {
             translate(text, firstLanguage, secondLanguage, TRANSLATOR_BEAM_SIZE, false, firstResultTranslateListener);
         } else {
             translate(text, secondLanguage, firstLanguage, TRANSLATOR_BEAM_SIZE, false, secondResultTranslateListener);
@@ -133,7 +133,13 @@ public class WalkieTalkieService extends VoiceTranslationService {
         String text = heldText;
         CustomLocale language = heldLanguage;
         clearHeldLocked();
-        if (language != firstLanguage && language != secondLanguage) return;   //the languages changed meanwhile
+        //compared by value: the service gets new language objects when the screen comes back (onStartCommand), and the
+        //held part was dropped by an identity check (device log magi.131: 「…調査中で」 never translated)
+        if (!language.equals(firstLanguage) && !language.equals(secondLanguage)) {   //the languages changed meanwhile
+            Log.i("walkieTalkie", "held part dropped: its language is no longer selected");
+            return;
+        }
+        Log.d("walkieTalkie", "held part translated on its own");
         partStarted();
         translateIn(text, language);
     }
@@ -300,6 +306,8 @@ public class WalkieTalkieService extends VoiceTranslationService {
                                 //screen (device log magi.28, twice). Dropped instead.
                                 if (manualRecognizingFirstLanguage || manualRecognizingSecondLanguage || manualRecognizingAutoLanguage) {
                                     manualRecordingId++;   //a result already on its way belongs to no recording now
+                                    //a held part was fully recognised: translated now (it was lost before), not dropped
+                                    flushHeld();
                                     //and the recognizer drops its queued parts and does not transcribe the running one again
                                     Recognizer cancelRecognizer = speechRecognizer;
                                     if (cancelRecognizer != null) cancelRecognizer.stop();
