@@ -301,3 +301,38 @@ C型肝炎	हेपाटाइटिस सी
 # --- care equipment and names heard in the home ---
 リフト	लिफ्ट
 征矢	सोया
+# --- Nepali names in katakana (magi.119): the usual spelling, not a guess from the kana (タパ -> थापा).
+# Left out: short ones inside Japanese words (ライ, ラム, マヤ, ハリ) and names that are Nepali words too,
+# which the reverse (ne -> ja) direction would turn into a name (विकास development, कविता poem, बहादुर brave).
+タパ	थापा
+グルン	गुरुङ
+タマン	तामाङ
+シェルパ	शेर्पा
+カルキ	कार्की
+ポウデル	पौडेल
+パウデル	पौडेल
+バッタライ	भट्टराई
+ギミレ	घिमिरे
+シュレスタ	श्रेष्ठ
+バスネット	बस्नेत
+ダカル	ढकाल
+コイララ	कोइराला
+パンデ	पाण्डे
+シャルマ	शर्मा
+ジョシ	जोशी
+ゴパル	गोपाल
+スニタ	सुनिता
+アニタ	अनिता
+ラジェシュ	राजेश
+ラメシュ	रमेश
+スレシュ	सुरेश
+ディネシュ	दिनेश
+マヘシュ	महेश
+サビナ	सबिना
+スシラ	सुशीला
+パサン	पासाङ
+ペンバ	पेम्बा
+ミンマ	मिङ्मा
+サンギタ	संगीता
+サンジャイ	सञ्जय
+ラジュ	राजु
