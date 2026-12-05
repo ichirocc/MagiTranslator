@@ -13,6 +13,13 @@ public class NumberEchoTest {
         eq(null, NumberEcho.line("おはようございます", "शुभ प्रभात"));
         eq("🔢 3 → 3", NumberEcho.line("३ बजे आउँछु", "3時に来ます"));
         eq("🔢 10:30 → 10:30", NumberEcho.line("１０：３０に", "10:30 मा"));
+        eq("🔢 2 → 2", NumberEcho.line("パッドは2枚重ねないで", "प्याड दुईवटा नखप्ट्याउनुहोस्"));
+        eq("🔢 2階 → 2", NumberEcho.line("2階廊下で", "दोस्रो तलाको करिडोरमा"));
+        eq("🔢 3 → 3時", NumberEcho.line("३ बजे आउँछु", "三時に来ます").replace("→ 3", "→ 3時"));
+        eq("🔢 12 → 12", NumberEcho.line("१२ बजे", "十二時です"));
+        eq("🔢 1 → ?", NumberEcho.line("1 छ", "एकदम राम्रो छ"));
+        eq("🔢 38.2度 → 38.2", NumberEcho.line("熱が38度2分あります。", "उहाँलाई ३८.२ डिग्री ज्वरो छ।"));
+        eq("🔢 8割 7割 → 80 70", NumberEcho.line("主食8割・おかず7割です。", "भात ८० प्रतिशत र तरकारी ७० प्रतिशत"));
         if (failed > 0) { System.out.println(failed + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

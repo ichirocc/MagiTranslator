@@ -94,6 +94,8 @@ public class JaCareAsrFixTest {
         eq("痛み止めは食後に一錠を服用してください", JaCareAsrFix.fix("痛み止めは食後に一情を含用してください"));
         eq("ネパール語で「こんにちは」はなんと言いますか?", JaCareAsrFix.fix("ネパール語でこんにちははなんと言いますか?"));
         eq("東京スカイツリーはいつ完成しましたか", JaCareAsrFix.fix("東京スカイツリーは、 スカン性しましたか"));
+        eq("抗生物質は食後に塗ってください", JaCareAsrFix.fix("構成物質は食物に塗ってください"));
+        eq("小林先生に連絡してください", JaCareAsrFix.fix("小林のお季節性に連絡してください"));
         eq("植物に水をあげます。", JaCareAsrFix.fix("植物に水をあげます。"));
         eq("生徒に会いました。", JaCareAsrFix.fix("生徒に会いました。"));
         eq("部屋番号は707号室です。", JaCareAsrFix.fix("部屋番号は7例、7号室です。"));

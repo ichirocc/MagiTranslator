@@ -16,15 +16,57 @@ public final class NumberEcho {
 
     private static final String DIGIT = "[0-9０-９०-९]";
     private static final Pattern SOURCE = Pattern.compile(DIGIT + "+(?:[:：.]" + DIGIT + "+)?"
-            + "(?:時半|時|分|錠|個|号室|番|度|円|日|月|回|人|歳|階|週間|年|ml|mg|kg|cc)?");
+            + "(?:時半|時|分|錠|個|号室|番|度|円|日|月|回|人|歳|階|週間|年|割|ml|mg|kg|cc)?");
     private static final Pattern NUMBER = Pattern.compile(DIGIT + "+(?:[:：.]" + DIGIT + "+)?");
+
+    /** Nepali number words (a correct translation often writes दुई, not २); छ (6) is left out: it is also "is" */
+    private static final String[][] NE_WORDS = {{"एक", "1"}, {"एउटा", "1"}, {"दुई", "2"}, {"तीन", "3"}, {"चार", "4"},
+            {"पाँच", "5"}, {"सात", "7"}, {"आठ", "8"}, {"नौ", "9"}, {"दस", "10"},
+            {"पहिलो", "1"}, {"दोस्रो", "2"}, {"तेस्रो", "3"}, {"चौथो", "4"}};
+    private static final Pattern NE_WORD;
+    static {
+        StringBuilder b = new StringBuilder();
+        for (String[] w : NE_WORDS) b.append(b.length() == 0 ? "" : "|").append(w[0]);
+        //a counter may follow (दुईवटा, तीनजना, दोस्रो पटक); no other letter
+        NE_WORD = Pattern.compile("(?<![\\u0900-\\u097F])(" + b + ")(?:वटा|ओटा|जना|पटक)?(?![\\u0900-\\u097F])");
+    }
+    /** kanji numbers before a counter in a Japanese translation (三時, 二錠) */
+    private static final Pattern JA_KANJI = Pattern.compile("[〇一二三四五六七八九十百千]+(?=時|分|錠|個|号|番|度|円|日|月|回|人|歳|階|週|年|つ|枚|本)");
 
     /** "🔢 9時 1錠 → 9 1", or null when the original has no number */
     public static String line(String original, String translation) {
         if (original == null || translation == null) return null;
-        List<String> src = all(SOURCE, original), dst = all(NUMBER, translation);
+        //a temperature 38度2分 is written 38.2 in the translation
+        original = original.replaceAll("([0-9０-９]+)度([0-9０-９])分", "$1.$2度");
+        List<String> src = all(SOURCE, original), dst = numbers(translation);
         if (src.isEmpty()) return null;
         return "🔢 " + String.join(" ", src) + " → " + (dst.isEmpty() ? "?" : String.join(" ", dst));
+    }
+
+    /** the numbers of a translation in reading order: digits, Nepali number words, kanji numbers */
+    static List<String> numbers(String s) {
+        java.util.TreeMap<Integer, String> at = new java.util.TreeMap<>();
+        Matcher m = NUMBER.matcher(s);
+        while (m.find()) at.put(m.start(), ascii(m.group()));
+        m = NE_WORD.matcher(s);
+        while (m.find()) for (String[] w : NE_WORDS) if (w[0].equals(m.group(1))) at.put(m.start(), w[1]);
+        m = JA_KANJI.matcher(s);
+        while (m.find()) at.put(m.start(), kanji(m.group()));
+        return new ArrayList<>(at.values());
+    }
+
+    static String kanji(String t) {
+        String d = "〇一二三四五六七八九";
+        int v = 0, cur = 0;
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            int k = d.indexOf(c);
+            if (k >= 0) { cur = cur * 10 + k; continue; }
+            int unit = c == '十' ? 10 : c == '百' ? 100 : 1000;
+            v += (cur == 0 ? 1 : cur) * unit;
+            cur = 0;
+        }
+        return String.valueOf(v + cur);
     }
 
     private static List<String> all(Pattern p, String s) {
