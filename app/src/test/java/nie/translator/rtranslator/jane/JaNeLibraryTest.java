@@ -36,9 +36,15 @@ public class JaNeLibraryTest {
         eq("おやすみなさい", JaNormalizer.modernize("おやすみなさい"), "おやすみ stays");
         eq("そうだよ", JaNormalizer.modernize("そうだに"), "Shinshu: だに");
         eq("直前のキャンセルされた", JaNormalizer.modernize("ドタキャンされた"), "slang: ドタキャン");
+        eq("元気が良いね", JaNormalizer.modernize("テンション高いね"), "idiom: テンション");
+        eq("解雇になった", JaNormalizer.modernize("首になった"), "idiom: 首になる");
+        eq("首にタオルを巻く", JaNormalizer.modernize("首にタオルを巻く"), "literal neck kept");
+        eq("頭がひどく痛む", JaNormalizer.modernize("頭がガンガンする"), "onomatopoeia");
+        eq("足を引っ張ると痛い", JaNormalizer.modernize("足を引っ張ると痛い"), "literal leg kept");
+        eq("今、忙しくて対応できないので", JaNormalizer.modernize("今、手が離せないので"), "idiom: 手が離せない");
         eq("完全に無視された", JaNormalizer.modernize("ガン無視された"), "slang: ガン無視 (no cancer)");
         eq("焦ってた", JaNormalizer.modernize("テンパってた"), "slang: テンパる");
-        eq("腹が立った", JaNormalizer.modernize("ムカついた"), "slang: ムカつく");
+        eq("怒った", JaNormalizer.modernize("ムカついた"), "slang: ムカつく");
         eq("検索して", JaNormalizer.modernize("ググって"), "slang: ググる");
         eq("怒ってる", JaNormalizer.modernize("キレてる"), "slang: キレる");
         eq("糸が切れた", JaNormalizer.modernize("糸が切れた"), "切れる (kanji) stays");

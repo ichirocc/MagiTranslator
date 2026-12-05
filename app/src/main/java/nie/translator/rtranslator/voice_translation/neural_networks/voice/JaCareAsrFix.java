@@ -121,6 +121,17 @@ public final class JaCareAsrFix {
             Pattern.compile("ありがと(?:う)?ござ(?:い)?ました(?<!ありがとうございました)"),  // ありがとござました (no word)
             Pattern.compile("長食後"),  // 長食後 (no word)
             Pattern.compile("貸し困りました"),  // 貸し困りました (no word)
+            // magi.122: onomatopoeia, care words and office goods heard as other kanji, only forms that are no words
+            Pattern.compile("癌々"),  // ガンガン痛い -> 癌々痛い
+            Pattern.compile("比例比例"),  // ヒリヒリ
+            Pattern.compile("向か向か"),  // ムカムカ
+            Pattern.compile("傘々"),  // カサカサ
+            Pattern.compile("放置キス"),  // ホッチキス
+            Pattern.compile("焼きん|野菌"),  // 夜勤
+            Pattern.compile("乳欲"),  // 入浴
+            Pattern.compile("(朝食|昼食|夕食|主食|副食|ご飯|水分)(は|を|も)?善良"),  // 全量 heard as 善良
+            Pattern.compile("就職(?=(?:は|を|も)?(?:全量|半量|[0-9０-９一二三四五六七八九十]割|完食|摂取))"),  // 主食
+            Pattern.compile("耳の友達"),  // 耳の遠い人たち
     };
     private static final String[] TO = {"$1$2移乗", "$1$2移乗を", "移乗$2", "$1の移乗を", "移乗を", "目薬",
             "$1$2介助", "$1清拭", "口腔", "誤嚥", "嚥下", "更衣", "端座位", "摘便", "胃ろう",
@@ -132,7 +143,8 @@ public final class JaCareAsrFix {
             "では、", "お先に失礼します",
             "$1様でした", "お願いします", "ありがとうございます", "失礼します",
             "ください", "$1くな", "冷たく",
-            "申し訳ございません", "ありがとうございました", "朝食後", "かしこまりました"};
+            "申し訳ございません", "ありがとうございました", "朝食後", "かしこまりました",
+            "ガンガン", "ヒリヒリ", "ムカムカ", "カサカサ", "ホッチキス", "夜勤", "入浴", "$1$2全量", "主食", "耳の遠い人たち"};
 
     public static String fix(String ja) {
         if (ja == null || ja.isEmpty()) return ja;
