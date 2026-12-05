@@ -1,0 +1,33 @@
+# Deletes one file from the "models-v1" release, by hand only. Installed apps check the SHA-256 of what they
+# download, so delete only a file the app no longer downloads (e.g. Whisper_ne.zip after magi.126).
+name: Delete release asset
+on:
+  workflow_dispatch:
+    inputs:
+      asset:
+        description: "File name in models-v1 to delete (e.g. Whisper_ne.zip)"
+        required: true
+      confirm:
+        description: "Type the same file name again"
+        required: true
+permissions:
+  contents: write
+jobs:
+  delete:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Delete
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ASSET: ${{ inputs.asset }}
+          CONFIRM: ${{ inputs.confirm }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [ "$ASSET" = "$CONFIRM" ] || { echo "confirm does not match"; exit 1; }
+          if grep -q "^${ASSET}	" models/models.tsv; then echo "$ASSET is still in models/models.tsv (the app downloads it)"; exit 1; fi
+          id=$(gh api "repos/${{ github.repository }}/releases/tags/models-v1" --jq ".assets[] | select(.name == env.ASSET) | .id")
+          [ -n "$id" ] || { echo "$ASSET not found in models-v1"; exit 1; }
+          gh api -X DELETE "repos/${{ github.repository }}/releases/assets/$id"
+          echo "deleted $ASSET (asset $id)" | tee -a "$GITHUB_STEP_SUMMARY"
