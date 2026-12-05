@@ -187,14 +187,10 @@ public class Recognizer extends NeuralNetworkApi {
     /** whether the loaded Nepali encoder and cache initializer take any number of frames (see ensureNeModel) */
     private volatile boolean neEncoderAnyLength = false;
 
-    /** whether the session's first input has a dynamic last-but-one/last axis (frames or encoder length) */
-    private static boolean anyLength(OrtSession s) {
-        try {
-            ai.onnxruntime.NodeInfo in = s.getInputInfo().values().iterator().next();
-            long[] shape = ((ai.onnxruntime.TensorInfo) in.getInfo()).getShape();
-            if (shape.length == 3) return shape[2] < 0 && "input_features".equals(in.getName()) || shape[1] < 0 && !"input_features".equals(in.getName());
-        } catch (Exception ignored) {}
-        return false;
+    /** the dynamic-length export (tools/whisper_ne) ships a marker file "any_length" next to its models:
+     *  the native ONNX drop-in has no input shape query */
+    private static boolean anyLength(String dir) {
+        return new java.io.File(dir, "any_length").isFile();
     }
     private boolean neModelTried = false;
     private long neModelRetryAt = 0;   //> 0: a temporary failure (memory), ensureNeModel() may try again from then
@@ -1234,7 +1230,7 @@ public class Recognizer extends NeuralNetworkApi {
             neEncoderSession = e; neCacheInitSession = c; neDecoderSession = d;
             //an export with a dynamic frame axis (tools/whisper_ne, 2026-12-05) can encode the spoken part only;
             //an older one is fixed at 3000 frames and keeps the full input
-            neEncoderAnyLength = anyLength(e) && anyLength(c);
+            neEncoderAnyLength = anyLength(dir);
             android.util.Log.i("recognizer", "Nepali Whisper loaded" + (neEncoderAnyLength ? " (any length: the spoken part only)" : " (30 s input)"));
             return true;
         } catch (Exception ex) {

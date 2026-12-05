@@ -282,6 +282,8 @@ def main():
                 if os.path.exists(qtmp):
                     os.remove(qtmp)
             print("  quantized", src, f"{os.path.getsize(src) / 1e6:.1f} MB")
+    # marker for the app (Recognizer.anyLength): the native ONNX drop-in cannot query input shapes
+    open(os.path.join(a.out, "any_length"), "w").write("encoder frames and encoder length are dynamic\n")
     print("done ->", a.out)
 
 
