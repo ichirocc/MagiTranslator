@@ -26,7 +26,7 @@ jobs:
         run: |
           set -euo pipefail
           [ "$ASSET" = "$CONFIRM" ] || { echo "confirm does not match"; exit 1; }
-          if grep -q "^${ASSET}	" models/models.tsv; then echo "$ASSET is still in models/models.tsv (the app downloads it)"; exit 1; fi
+          if awk -F'\t' -v a="$ASSET" '$1 == a { f = 1 } END { exit !f }' models/models.tsv; then echo "$ASSET is still in models/models.tsv (the app downloads it)"; exit 1; fi
           id=$(gh api "repos/${{ github.repository }}/releases/tags/models-v1" --jq ".assets[] | select(.name == env.ASSET) | .id")
           [ -n "$id" ] || { echo "$ASSET not found in models-v1"; exit 1; }
           gh api -X DELETE "repos/${{ github.repository }}/releases/assets/$id"
