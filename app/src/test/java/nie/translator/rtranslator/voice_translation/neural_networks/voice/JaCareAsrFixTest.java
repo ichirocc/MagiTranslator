@@ -86,6 +86,16 @@ public class JaCareAsrFixTest {
         eq("料金は1000円です。", JaCareAsrFix.fix("両筋は1000円です。"));
         eq("今日の気温は8度です。", JaCareAsrFix.fix("今日の起温は8度です。"));
         eq("部屋番号は606号室です。", JaCareAsrFix.fix("部屋盤号は6例6号出です。"));
+        eq("京都行きの電車は何時に出ますか?", JaCareAsrFix.fix("京都雪の電車はいつに出ますか?"));
+        eq("先大駅までの道を教えてください", JaCareAsrFix.fix("先大生きまでの道を教えてください"));
+        eq("予約は正午でお願いします。", JaCareAsrFix.fix("予約は生徒でお願いします。"));
+        eq("飛行機は、午前9時に到着します。", JaCareAsrFix.fix("飛行機は、お前くじに到着します。"));
+        eq("数量は8個です。", JaCareAsrFix.fix("数量は発壊です。"));
+        eq("痛み止めは食後に一錠を服用してください", JaCareAsrFix.fix("痛み止めは食後に一情を含用してください"));
+        eq("ネパール語で「こんにちは」はなんと言いますか?", JaCareAsrFix.fix("ネパール語でこんにちははなんと言いますか?"));
+        eq("東京スカイツリーはいつ完成しましたか", JaCareAsrFix.fix("東京スカイツリーは、 スカン性しましたか"));
+        eq("植物に水をあげます。", JaCareAsrFix.fix("植物に水をあげます。"));
+        eq("生徒に会いました。", JaCareAsrFix.fix("生徒に会いました。"));
         eq("部屋番号は707号室です。", JaCareAsrFix.fix("部屋番号は7例、7号室です。"));
         eq("部屋番号は305号室です。", JaCareAsrFix.fix("部屋番号は3.05室です。"));
         eq("部屋番号は20例20号室です。", JaCareAsrFix.fix("部屋番号は20例20号室です。"));
