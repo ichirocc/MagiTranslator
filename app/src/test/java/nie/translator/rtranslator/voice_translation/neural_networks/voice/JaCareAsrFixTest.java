@@ -85,7 +85,11 @@ public class JaCareAsrFixTest {
         eq("バスは3分ごとに行きます。", JaCareAsrFix.fix("バスは3分後とに行きます。"));
         eq("料金は1000円です。", JaCareAsrFix.fix("両筋は1000円です。"));
         eq("今日の気温は8度です。", JaCareAsrFix.fix("今日の起温は8度です。"));
-        eq("部屋番号は6例6号室です。", JaCareAsrFix.fix("部屋盤号は6例6号出です。"));
+        eq("部屋番号は606号室です。", JaCareAsrFix.fix("部屋盤号は6例6号出です。"));
+        eq("部屋番号は707号室です。", JaCareAsrFix.fix("部屋番号は7例、7号室です。"));
+        eq("部屋番号は305号室です。", JaCareAsrFix.fix("部屋番号は3.05室です。"));
+        eq("部屋番号は20例20号室です。", JaCareAsrFix.fix("部屋番号は20例20号室です。"));
+        eq("温度は3.05です。", JaCareAsrFix.fix("温度は3.05です。"));
         eq("番号は12番です。", JaCareAsrFix.fix("万号は12番です。"));
         eq("痛み止めは食後に一錠を服用してください", JaCareAsrFix.fix("痛み止めは食後に一致を含用してください"));
         eq("この薬は3錠を飲んでください", JaCareAsrFix.fix("この薬は3上を飲んでください"));
