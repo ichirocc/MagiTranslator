@@ -66,19 +66,32 @@ public final class JaCareAsrFix {
             Pattern.compile("(ネパール|ベトナム|ネパル)(?:後|ゴ|ご)(?=の|を|が|は|も|で|に|と|、|。|版|翻訳|$)"),
             Pattern.compile("本役(?=アプリ|機|する|して|した|され|ソフト|ツール|結果|エンジン)"),
             Pattern.compile("食語"),
-            Pattern.compile("([0-9０-９一二三四五六七八九十])条(?=ずつ|を?飲|を?服用)"),
-            Pattern.compile("両金"),
+            Pattern.compile("([0-9０-９一二三四五六七八九十百千])(?:条|常|情|上|場|致|状)(?=ずつ|を?飲|を?服用|を?複用|を?含用)"),
+            Pattern.compile("両金|両筋"),
             Pattern.compile("もしわけ(?=あり|ござい|ない|なか)"),
             // 午前 heard as 、前 before a time (明日の会議は、前10時から)
             Pattern.compile("(?:[、,]\\s*)前(?=[0-9０-９一二三四五六七八九十]+時)"),
             // 気温 heard as 基本 before a temperature, 書類 as 処理 before 〜に渡して
             Pattern.compile("基本(?=は?[0-9０-９一二三四五六七八九十マイナス-]+度)"),
             Pattern.compile("処理(?=を[^。、]{1,12}に(?:渡|届け|出し|提出))"),
+            // second test set (correction_dict_candidates): forms that are no word where they are replaced
+            Pattern.compile("雪の(?=電車|バス|新幹線|便|飛行機|特急)"),          // 東京雪の電車 (行きの)
+            Pattern.compile("分後とに"),                                          // 3分後とに (ごとに)
+            Pattern.compile("(?:起温|記音|基温)(?=は)"),                          // 今日の起温は (気温)
+            Pattern.compile("(?:万号|盤号|版号|半号)(?=は)"),                     // 万号は12番 / 部屋盤号は (番号)
+            Pattern.compile("([0-9０-９])号(?:出|質|失)"),                        // 101号出 (号室)
+            Pattern.compile("(?:含用|複用)(?=して|する|し)"),                     // 一錠を含用して (服用)
+            Pattern.compile("ゲネツ(?:材|剤|ざい)"),                              // 解熱剤
+            Pattern.compile("構成物質(?=は?、?(?:食[後前]|一日|毎食)|を(?:飲|服用))"),  // 抗生物質 (medicine context)
+            Pattern.compile("本訳"),                                              // 翻訳
+            Pattern.compile("チーズ(?=アプリ)"),                                  // 地図アプリ
+            Pattern.compile("(?<![0-9０-９])5(?:個|号)\\s?(?=[0-9０-９]{1,2}時)"),  // 5個3時 / 5号1時 (午後)
     };
     private static final String[] TO = {"$1$2移乗", "$1$2移乗を", "移乗$2", "$1の移乗を", "移乗を", "目薬",
             "$1$2介助", "$1清拭", "口腔", "誤嚥", "嚥下", "更衣", "端座位", "摘便", "胃ろう",
             "チャパティ", "ターメリック", "チリパウダー", "夕食", "リフト", "ベッド",
-            "$1語", "翻訳", "食後", "$1錠", "料金", "申し訳", "午前", "気温", "書類"};
+            "$1語", "翻訳", "食後", "$1錠", "料金", "申し訳", "午前", "気温", "書類",
+            "行きの", "分ごとに", "気温", "番号", "$1号室", "服用", "解熱剤", "抗生物質", "翻訳", "地図", "午後"};
 
     public static String fix(String ja) {
         if (ja == null || ja.isEmpty()) return ja;
