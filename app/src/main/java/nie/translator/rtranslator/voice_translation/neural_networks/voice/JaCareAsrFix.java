@@ -116,6 +116,11 @@ public final class JaCareAsrFix {
             Pattern.compile("こりゃさい"),  // こりゃさい (no word)
             Pattern.compile("(づら|にく)こな(?=っ|る|い)"),  // やりづらこなってきてる (no word)
             Pattern.compile("つめかく(?=な)"),  // つめかくないよ (no word)
+            // magi.114: general set phrases, only forms that are no words
+            Pattern.compile("(?:申し訳|もしわけ)ござ(?:い)?ません"),  // 申し訳ござません (no word)
+            Pattern.compile("ありがと(?:う)?ござ(?:い)?ました(?<!ありがとうございました)"),  // ありがとござました (no word)
+            Pattern.compile("長食後"),  // 長食後 (no word)
+            Pattern.compile("貸し困りました"),  // 貸し困りました (no word)
     };
     private static final String[] TO = {"$1$2移乗", "$1$2移乗を", "移乗$2", "$1の移乗を", "移乗を", "目薬",
             "$1$2介助", "$1清拭", "口腔", "誤嚥", "嚥下", "更衣", "端座位", "摘便", "胃ろう",
@@ -126,7 +131,8 @@ public final class JaCareAsrFix {
             "何時に", "行きの", "駅", "先生", "正午", "午前", "9時", "5時", "1個", "8個", "食後に", "一錠", "「$1」は", "はいつ完成",
             "では、", "お先に失礼します",
             "$1様でした", "お願いします", "ありがとうございます", "失礼します",
-            "ください", "$1くな", "冷たく"};
+            "ください", "$1くな", "冷たく",
+            "申し訳ございません", "ありがとうございました", "朝食後", "かしこまりました"};
 
     public static String fix(String ja) {
         if (ja == null || ja.isEmpty()) return ja;

@@ -111,6 +111,11 @@ public class JaCareAsrFixTest {
         eq("やりづらくなってきてる今", JaCareAsrFix.fix("やりづらこなってきてる今"));
         eq("冷たくないよ", JaCareAsrFix.fix("つめかくないよ"));
         eq("こりゃいい", JaCareAsrFix.fix("こりゃいい"));
+        eq("申し訳ございません", JaCareAsrFix.fix("もしわけござません"));
+        eq("ありがとうございました", JaCareAsrFix.fix("ありがとござました"));
+        eq("ありがとうございました", JaCareAsrFix.fix("ありがとうございました"));
+        eq("朝食後のお薬です", JaCareAsrFix.fix("長食後のお薬です"));
+        eq("かしこまりました", JaCareAsrFix.fix("貸し困りました"));
         eq("植物に水をあげます。", JaCareAsrFix.fix("植物に水をあげます。"));
         eq("生徒に会いました。", JaCareAsrFix.fix("生徒に会いました。"));
         eq("部屋番号は707号室です。", JaCareAsrFix.fix("部屋番号は7例、7号室です。"));
