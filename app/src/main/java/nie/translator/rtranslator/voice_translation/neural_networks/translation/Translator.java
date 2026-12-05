@@ -2723,6 +2723,14 @@ public class Translator extends NeuralNetworkApi {
 
 
     public static ArrayList<CustomLocale> getSupportedLanguages(Context context, boolean qualityLow, int mode) {
+        // MagiTranslator: Japanese <-> Nepali / Japanese <-> Vietnamese only. For the big models the pair decides
+        // the model (see resolveModeForPair), so the list is the same for both and the XML (read and thrown away on
+        // every translation: about 150 KB of garbage each time) is not needed.
+        if (mode == MADLAD || mode == MADLAD_CACHE || mode == HY_MT) {
+            ArrayList<CustomLocale> focus = new ArrayList<>();
+            for (String code : FOCUS_LANGUAGES) focus.add(CustomLocale.getInstance(code));
+            return focus;
+        }
         ArrayList<CustomLocale> languages = new ArrayList<>();
         DocumentBuilderFactory documentBuilderFactory = DocumentBuilderFactory.newInstance();
         try {
@@ -2751,13 +2759,6 @@ public class Translator extends NeuralNetworkApi {
             }
         } catch (IOException | SAXException | ParserConfigurationException e) {
             e.printStackTrace();
-        }
-        // MagiTranslator: Japanese <-> Nepali / Japanese <-> Vietnamese only.
-        // For the big models the pair decides the model (see resolveModeForPair), so the list is the same for both.
-        if (mode == MADLAD || mode == MADLAD_CACHE || mode == HY_MT) {
-            ArrayList<CustomLocale> focus = new ArrayList<>();
-            for (String code : FOCUS_LANGUAGES) focus.add(CustomLocale.getInstance(code));
-            return focus;
         }
         ArrayList<CustomLocale> filtered = new ArrayList<>();
         for (CustomLocale l : languages) {
