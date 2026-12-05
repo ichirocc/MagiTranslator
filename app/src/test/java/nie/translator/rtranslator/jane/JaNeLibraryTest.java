@@ -256,6 +256,11 @@ public class JaNeLibraryTest {
         eq("古田さん", JapaneseSurnames.toKatakana("古田さん", k -> k.equals("古田")), "user dictionary keeps the kanji");
         eq("古田", JapaneseSurnames.toKatakana("古田", null), "no honorific, unchanged");
         yes(JapaneseSurnames.size() > 300, "surname table loaded");
+        eq("イノウエユウコさんとミヤサカススムさん", JapaneseSurnames.toKatakana("井上優子さんと宮坂進さん", null), "full names (magi.118)");
+        eq("ユウコさん", JapaneseSurnames.toKatakana("優子さん", null), "a given name of 2 kanji alone");
+        eq("進さん", JapaneseSurnames.toKatakana("進さん", null), "a one-kanji given name only after a surname");
+        eq("恵美さん", JapaneseSurnames.toKatakana("恵美さん", null), "a name read two ways is not in the table");
+        eq("コバヤシナオキ", JapaneseSurnames.reading("小林直樹"), "reading of a full name");
         eq("सात्तो", KanaDevanagari.transliterate("サット"), "geminate ッ");
         eq("केन्ता", KanaDevanagari.transliterate("ケンタ"), "ン before consonant");
         eq("भाइओरिन", KanaDevanagari.transliterate("ヴァイオリン"), "ヴァ (#14)");

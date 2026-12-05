@@ -57,7 +57,15 @@ public final class JapaneseSurnames {
             "宮川=ミヤガワ 山浦=ヤマウラ 三沢=ミサワ 三澤=ミサワ 有賀=アルガ 千野=チノ 小岩井=コイワイ 寺島=テラシマ " +
             "高見沢=タカミザワ 高見澤=タカミザワ 荻原=オギワラ 萩原=ハギワラ 依田=ヨダ 篠田=シノダ 古畑=フルハタ 中嶌=ナカジマ ";
 
+    /**
+     * Given names with one usual reading (magi.118): the generations in a care home (residents born in the Showa era,
+     * staff) and names of Nagano families. Names read two ways (恵美 エミ/ケイミ, 健 ケン/タケシ) are left out.
+     * A one-kanji name (進, 茂) is a word too: it is taken only after a surname (宮坂進さん), never alone.
+     */
+    private static final String GIVEN_TABLE = "和子=カズコ 幸子=サチコ 洋子=ヨウコ 恵子=ケイコ 京子=キョウコ 久美子=クミコ 美智子=ミチコ 節子=セツコ 光子=ミツコ 弘子=ヒロコ 悦子=エツコ 典子=ノリコ 由美子=ユミコ 真由美=マユミ 陽子=ヨウコ 優子=ユウコ 裕子=ユウコ 智子=トモコ 直美=ナオミ 明美=アケミ 純子=ジュンコ 順子=ジュンコ 文子=フミコ 静子=シズコ 敏子=トシコ 正子=マサコ 千代子=チヨコ 美代子=ミヨコ 喜美子=キミコ 富子=トミコ 君子=キミコ 春子=ハルコ 花子=ハナコ 美咲=ミサキ 由美=ユミ 真理=マリ 美穂=ミホ 香織=カオリ 由紀=ユキ 美紀=ミキ 恵=メグミ 愛子=アイコ 美香=ミカ 千秋=チアキ 綾=アヤ 一郎=イチロウ 太郎=タロウ 次郎=ジロウ 三郎=サブロウ 健太=ケンタ 翔太=ショウタ 大輔=ダイスケ 直樹=ナオキ 拓也=タクヤ 和也=カズヤ 達也=タツヤ 哲也=テツヤ 健一=ケンイチ 正夫=マサオ 和夫=カズオ 一夫=カズオ 茂=シゲル 清=キヨシ 進=ススム 勇=イサム 博=ヒロシ 浩=ヒロシ 隆=タカシ 実=ミノル 稔=ミノル 修=オサム 豊=ユタカ 勝=マサル 誠=マコト 昭=アキラ 明=アキラ 武=タケシ 剛=ツヨシ 聡=サトシ 学=マナブ 守=マモル 秀樹=ヒデキ 正樹=マサキ 浩二=コウジ 健二=ケンジ 誠一=セイイチ 博之=ヒロユキ 秀夫=ヒデオ 幸雄=ユキオ 敏夫=トシオ 義男=ヨシオ 勝也=カツヤ 大樹=ダイキ 翔=ショウ 蓮=レン 陽菜=ヒナ 結衣=ユイ 美優=ミユ 大和=ヤマト ";
+
     private static final Map<String, String> READING = new HashMap<>();
+    private static final Map<String, String> GIVEN = new HashMap<>();
     private static final Pattern NAME;
 
     static {
@@ -70,14 +78,41 @@ public final class JapaneseSurnames {
         keys.sort((a, b) -> b.length() - a.length());   // longest first: 小松原 before 小松
         StringBuilder alt = new StringBuilder();
         for (String k : keys) alt.append(alt.length() == 0 ? "" : "|").append(Pattern.quote(k));
-        // not preceded by another kanji (大原さん is not 原さん)
-        NAME = Pattern.compile("(?<![\\u4E00-\\u9FFF\\u3005])(" + alt + ")(さん|様|さま|くん|君|ちゃん|氏|先生)");
+        List<String> given = new ArrayList<>(), givenLong = new ArrayList<>();
+        for (String e : GIVEN_TABLE.trim().split(" +")) {
+            int eq = e.indexOf('=');
+            String k = e.substring(0, eq);
+            GIVEN.put(k, e.substring(eq + 1));
+            given.add(k);
+            if (k.length() >= 2) givenLong.add(k);
+        }
+        given.sort((a, b) -> b.length() - a.length());
+        givenLong.sort((a, b) -> b.length() - a.length());
+        StringBuilder g = new StringBuilder(), gl = new StringBuilder();
+        for (String k : given) g.append(g.length() == 0 ? "" : "|").append(Pattern.quote(k));
+        for (String k : givenLong) gl.append(gl.length() == 0 ? "" : "|").append(Pattern.quote(k));
+        // not preceded by another kanji (大原さん is not 原さん); a surname may be followed by a given name
+        // (井上優子さん), and a given name of 2+ kanji may stand alone (優子さん)
+        NAME = Pattern.compile("(?<![\\u4E00-\\u9FFF\\u3005])((?:" + alt + ")(?:" + g + ")?|" + gl + ")"
+                + "(さん|様|さま|くん|君|ちゃん|氏|先生)");
     }
 
     private JapaneseSurnames() {}
 
     /** Usual katakana reading, or null when the surname is not in the table. */
-    public static String reading(String kanji) { return READING.get(kanji); }
+    public static String reading(String kanji) {
+        if (kanji == null) return null;
+        String r = READING.get(kanji);
+        if (r != null) return r;
+        r = GIVEN.get(kanji);
+        if (r != null) return r;
+        // a full name: the longest known surname, then a known given name
+        for (int i = kanji.length() - 1; i > 0; i--) {
+            String s = READING.get(kanji.substring(0, i)), g = GIVEN.get(kanji.substring(i));
+            if (s != null && g != null) return s + g;
+        }
+        return null;
+    }
 
     public static int size() { return READING.size(); }
 
@@ -96,7 +131,7 @@ public final class JapaneseSurnames {
         StringBuffer out = new StringBuffer();
         while (m.find()) {
             String k = m.group(1);
-            String r = keep != null && keep.test(k) ? k : READING.get(k);
+            String r = keep != null && keep.test(k) ? k : reading(k);
             m.appendReplacement(out, Matcher.quoteReplacement(r + m.group(2)));
         }
         m.appendTail(out);
