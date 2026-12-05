@@ -35,6 +35,17 @@ public class JaNeLibraryTest {
         eq("テレビ止めて", JaNormalizer.modernize("テレビおやして"), "Shinshu: おやす");
         eq("おやすみなさい", JaNormalizer.modernize("おやすみなさい"), "おやすみ stays");
         eq("そうだよ", JaNormalizer.modernize("そうだに"), "Shinshu: だに");
+        eq("直前のキャンセルされた", JaNormalizer.modernize("ドタキャンされた"), "slang: ドタキャン");
+        eq("完全に無視された", JaNormalizer.modernize("ガン無視された"), "slang: ガン無視 (no cancer)");
+        eq("焦ってた", JaNormalizer.modernize("テンパってた"), "slang: テンパる");
+        eq("腹が立った", JaNormalizer.modernize("ムカついた"), "slang: ムカつく");
+        eq("検索して", JaNormalizer.modernize("ググって"), "slang: ググる");
+        eq("怒ってる", JaNormalizer.modernize("キレてる"), "slang: キレる");
+        eq("糸が切れた", JaNormalizer.modernize("糸が切れた"), "切れる (kanji) stays");
+        eq("もしかしたらある", JaNormalizer.modernize("ワンチャンある"), "slang: ワンチャン");
+        eq("ワンチャンがかわいい", JaNormalizer.modernize("ワンチャンがかわいい"), "ワンチャン (dog) stays");
+        eq("とても親切な対応だね", JaNormalizer.modernize("神対応だね"), "slang: 神対応");
+        eq("本当にうっとうしい", JaNormalizer.modernize("マジでうざい"), "slang: マジで / うざい");
         eq("そうでしょう", JaNormalizer.modernize("そうずら"), "Shinshu: ずら");
         eq("ずくがない", JaNormalizer.modernize("ずくがない").replace("やる気", "ずく"), "Shinshu: ずく");
         eq("病人にばかり構っていないで", JaNormalizer.modernize("病人にばかり構って居らずに"), "居らず");
