@@ -812,7 +812,11 @@ public class Recognizer extends NeuralNetworkApi {
                                 text = UNDEFINED_TEXT;
                             }
                             java.util.List<Integer> content = completeOutput.size() > 3 ? completeOutput.subList(3, completeOutput.size()) : new java.util.ArrayList<>();
-                            if (prompt != null && !silent && !UNDEFINED_TEXT.equals(text) && PromptContext.copiesPrompt(prompt, content)) {
+                            if (prompt != null && !silent && !UNDEFINED_TEXT.equals(text) && PromptContext.copiesPrompt(prompt, content)
+                                    && !PromptContext.retryCopy(prompt, content, outputProbability1)) {
+                                android.util.Log.i("result", "like the prompt but sure and new words: kept (score > " + PromptContext.KEEP_COPY_SCORE + ")");
+                            }
+                            if (prompt != null && !silent && !UNDEFINED_TEXT.equals(text) && PromptContext.retryCopy(prompt, content, outputProbability1)) {
                                 //the prompt written out again (on noise or silence): this part once more without it
                                 data.noPrompt = true;
                                 if (data.gen != generation.get()) {

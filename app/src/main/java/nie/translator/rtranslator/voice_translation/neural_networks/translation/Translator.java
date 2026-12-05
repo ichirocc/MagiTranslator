@@ -447,6 +447,7 @@ public class Translator extends NeuralNetworkApi {
         nie.translator.rtranslator.jane.PlamoTranslator pt = plamoTranslator;
         if (pt == null) {
             pt = new nie.translator.rtranslator.jane.PlamoTranslator(plamoEngine, janeGlossary);
+            pt.setBacklog(() -> translating.get() > 2);   //the running one and two or more waiting
             pt.setPhraseBook(janePhraseBook);
             pt.setRescue(this::madladRescue);   //Madlad 3B int4, only for a translation with a critical problem
             plamoTranslator = pt;
@@ -473,7 +474,9 @@ public class Translator extends NeuralNetworkApi {
             nie.translator.rtranslator.jane.JaNeTranslator.Result r;
             try {
                 try {
+                    pt.retrySkipped = false;
                     r = pt.translate(text, in.getCode(), out.getCode());
+                    if (pt.retrySkipped) Log.i("plamo", "retry skipped: queue backed up, only NUMBER_LOST");
                 } catch (java.io.IOException stopped) {
                     if (race != null && race.onlineWon()) return race.answer;   //the online answer came first
                     throw stopped;

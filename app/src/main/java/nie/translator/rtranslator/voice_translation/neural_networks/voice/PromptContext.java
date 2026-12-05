@@ -96,4 +96,29 @@ public final class PromptContext {
         }
         return longest >= COPY_MIN_TOKENS && longest * 2 >= out.length;
     }
+
+    /** Above this Whisper score a likely copy that also says something new is kept (device magi.86: the speaker
+     *  said a similar sentence again, -0.16 / -0.07, and the retry gave the same text, 2.1 s lost; the copies of
+     *  the care words on noise scored -0.40 to -0.95). */
+    public static final double KEEP_COPY_SCORE = -0.3;
+
+    /** true when the output is only a part of the prompt written out again: no token beyond the copied run. */
+    public static boolean copiesWhole(int[] prompt, List<Integer> output) {
+        if (prompt == null || prompt.length == 0) return false;
+        int[] out = textTokens(output);
+        if (out.length == 0) return false;
+        for (int p = 0; p < prompt.length; p++) {
+            int k = 0;
+            while (k < out.length && p + k < prompt.length && out[k] == prompt[p + k]) k++;
+            if (k == out.length) return true;
+        }
+        return false;
+    }
+
+    /** A copy of the prompt (see {@link #copiesPrompt}) to transcribe again: not when Whisper was sure and the text
+     *  adds tokens of its own (a repeated similar sentence, not the prompt on noise). */
+    public static boolean retryCopy(int[] prompt, List<Integer> output, double score) {
+        if (!copiesPrompt(prompt, output)) return false;
+        return !(score > KEEP_COPY_SCORE && !copiesWhole(prompt, output));
+    }
 }

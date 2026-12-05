@@ -59,6 +59,12 @@ public class PromptContextTest {
         yes(!PromptContext.copiesPrompt(prompt, out(12, 13, 14)), "too short to call it a copy");
         yes(!PromptContext.copiesPrompt(null, out(12, 13, 14, 15)), "no prompt: no copy");
         yes(!PromptContext.copiesPrompt(prompt, out(13, 12, 15, 14, 50257)), "the same tokens, not in a row: not a copy");
+        // magi.91: a sure copy that adds new tokens is kept; a whole copy or an unsure one is transcribed again
+        yes(!PromptContext.retryCopy(prompt, out(11, 12, 13, 14, 15, 90, 91), -0.16), "sure and something new: kept");
+        yes(PromptContext.retryCopy(prompt, out(11, 12, 13, 14, 15, 90, 91), -0.40), "unsure: transcribed again");
+        yes(PromptContext.retryCopy(prompt, out(12, 13, 14, 15, 50257), -0.05), "only the prompt again, even sure: transcribed again");
+        yes(PromptContext.copiesWhole(prompt, out(12, 13, 14, 15)) && !PromptContext.copiesWhole(prompt, out(12, 13, 14, 90)), "whole copy told apart");
+        yes(!PromptContext.retryCopy(prompt, out(12, 13, 14, 15, 90, 91, 92, 93, 94, 95), -2.0), "not a copy: never retried");
         if (failures > 0) { System.out.println(failures + " failed"); System.exit(1); }
         System.out.println("all passed");
     }

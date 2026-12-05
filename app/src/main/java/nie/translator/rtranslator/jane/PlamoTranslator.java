@@ -84,6 +84,22 @@ public final class PlamoTranslator {
         historyMaxTurns = Math.max(historyTurns, max);
     }
 
+    /** true while two or more translations wait (set by Translator); null = never */
+    private volatile java.util.function.BooleanSupplier backlog;
+    /** set when the last translation kept its first result for {@link #skipRetry} (read by Translator for the log) */
+    public volatile boolean retrySkipped;
+    public void setBacklog(java.util.function.BooleanSupplier b) { backlog = b; }
+
+    /** only NUMBER_LOST: on distant TV speech it was a false alarm each time (device magi.90: 12月 -> डिसेम्बर) and its
+     *  retry cost 3-9 s while the queue grew to 9; the first translation is kept then (still marked for review) */
+    private boolean skipRetry(JaNeTranslator.Candidate first) {
+        java.util.function.BooleanSupplier b = backlog;
+        if (b == null || !b.getAsBoolean()) return false;
+        for (TranslationValidator.Issue i : first.issues) if (i.hard && i.kind != TranslationValidator.Kind.NUMBER_LOST) return false;
+        retrySkipped = true;
+        return true;
+    }
+
     /** Receives the translation as it is generated (first model call of each translation only); null = none. */
     private volatile java.util.function.Consumer<String> draftListener;
     /** set while the first candidate of a translation is generated: drafts are reported then only */
@@ -343,13 +359,14 @@ public final class PlamoTranslator {
         List<PlamoPrompt.Turn> history = new ArrayList<>(conversation);
         history.addAll(ex);
         JaNeTranslator.Candidate first = null;
+        retrySkipped = false;
         activeDraft = draftListener;   // drafts during the first model call only: a retry is not shown half-done
         draftPrefix.setLength(0);
         if (!conversation.isEmpty()) {   // with no conversation the call below is the same prompt
             try {
                 first = candidate("plamo+history", src, tgt, text, history, terms, required);
                 activeDraft = null;
-                if (first.hard() == 0) return first;
+                if (first.hard() == 0 || skipRetry(first)) return first;
             } catch (java.io.IOException tooLong) {
                 first = null;   // prompt over the context budget: translate without history below
                 draftPrefix.setLength(0);
