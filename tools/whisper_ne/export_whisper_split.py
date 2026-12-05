@@ -73,12 +73,22 @@ class LogMel(nn.Module):
 # 2. Encoder
 # ---------------------------------------------------------------------------
 class Encoder(nn.Module):
+    """Whisper encoder over any even number of mel frames (<= 3000): the position table is sliced to the length,
+    so the app can encode only the spoken part (EncoderLength) instead of 30 s of padding. At 3000 frames it is
+    the HF encoder exactly (verified in verify_contract.py)."""
     def __init__(self, model):
         super().__init__()
         self.enc = model.model.encoder
 
     def forward(self, input_features):
-        return self.enc(input_features=input_features, return_dict=False)[0]
+        e = self.enc
+        h = nn.functional.gelu(e.conv1(input_features))
+        h = nn.functional.gelu(e.conv2(h)).permute(0, 2, 1)
+        h = h + e.embed_positions.weight[: h.shape[1]]
+        for layer in e.layers:
+            o = layer(h, attention_mask=None)
+            h = o[0] if isinstance(o, tuple) else o
+        return e.layer_norm(h)
 
 
 # ---------------------------------------------------------------------------
@@ -219,11 +229,14 @@ def main():
         # 2 encoder
         _export(Encoder(model), (torch.zeros(1, cfg.num_mel_bins, 3000),), p("Whisper_encoder.onnx"),
                 ["input_features"], ["last_hidden_state"],
-                {"input_features": {0: "batch_size"}, "last_hidden_state": {0: "batch_size"}})
+                {"input_features": {0: "batch_size", 2: "num_frames"},
+                 "last_hidden_state": {0: "batch_size", 1: "encoder_sequence_length"}})
         # 3 cache initializers (batch 1 and 2, fixed batch per file like upstream)
         names = [f"present.{i}.encoder.{kv}" for i in range(L) for kv in ("key", "value")]
         for b, fn in ((1, "Whisper_cache_initializer.onnx"), (2, "Whisper_cache_initializer_batch.onnx")):
-            _export(CacheInit(model), (torch.zeros(b, 1500, D),), p(fn), ["encoder_hidden_states"], names, None)
+            _export(CacheInit(model), (torch.zeros(b, 1500, D),), p(fn), ["encoder_hidden_states"], names,
+                    {"encoder_hidden_states": {1: "encoder_sequence_length"},
+                     **{n: {2: "encoder_sequence_length"} for n in names}})
         # 4 decoder
         in_names, args, dyn = ["input_ids"], [torch.zeros(1, 1, dtype=torch.long)], {"input_ids": {0: "batch_size"}}
         for i in range(L):
@@ -236,7 +249,7 @@ def main():
                         dyn[n] = {0: "batch_size", 2: "past_decoder_sequence_length"}
                     else:
                         args.append(torch.zeros(1, H, 1500, dh))
-                        dyn[n] = {0: "batch_size"}
+                        dyn[n] = {0: "batch_size", 2: "encoder_sequence_length"}
         out_names = ["logits"] + [f"present.{i}.decoder.{kv}" for i in range(L) for kv in ("key", "value")]
         dyn["logits"] = {0: "batch_size"}
         for i in range(L):

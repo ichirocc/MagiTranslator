@@ -27,7 +27,21 @@ public final class EncoderLength {
 
     /** the frames to encode (even: the encoder's second convolution halves it) */
     public static int frames(int samples, String languageCode, String languageCode2, boolean neDual) {
+        return frames(samples, languageCode, languageCode2, neDual, false);
+    }
+
+    /**
+     * @param neModelCut the part is decoded by the Nepali Whisper and its encoder takes any length: that model keeps
+     *                   its accuracy on the cut input (FLEURS ne 20 utterances, CER 37.2% full -> 35.8% at length +1 s;
+     *                   19 of 20 texts identical), unlike the base model
+     */
+    public static int frames(int samples, String languageCode, String languageCode2, boolean neDual, boolean neModelCut) {
+        if (neModelCut) return spoken(samples);
         if (neDual || !cuttable(languageCode) || (languageCode2 != null && !cuttable(bare(languageCode2)))) return FULL_FRAMES;
+        return spoken(samples);
+    }
+
+    private static int spoken(int samples) {
         long n = (long) Math.max(0, samples) / SAMPLES_PER_FRAME + MARGIN_FRAMES;
         n = Math.max(MIN_FRAMES, Math.min(FULL_FRAMES, n));
         return (int) (n + (n & 1));

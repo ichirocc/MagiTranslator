@@ -14,6 +14,9 @@ public class EncoderLengthTest {
         eq(EncoderLength.frames(2 * s, "ja", null, false), 1000, "a 2 s Japanese sentence: the floor (10 s)");
         eq(EncoderLength.frames(16 * s, "ja", null, false), 1700, "16 s: its length + 1 s");
         eq(EncoderLength.frames(16 * s + 160 * 3, "ja", null, false), 1704, "odd frame counts are rounded up to even");
+        eq(EncoderLength.frames(5 * s, "ne", null, true), EncoderLength.FULL_FRAMES, "Nepali with the base model: full");
+        eq(EncoderLength.frames(5 * s, "ne", null, true, true), 1000, "Nepali Whisper taking any length: the spoken part (floor 10 s)");
+        eq(EncoderLength.frames(16 * s, "ne", null, true, true), 1700, "... 16 s: + 1 s");
         eq(EncoderLength.frames(29 * s, "ja", null, false), 3000, "29 s: capped at 30 s");
         eq(EncoderLength.frames(2 * s, "ne", null, true), 3000, "Nepali: full");
         eq(EncoderLength.frames(2 * s, "ja", "ne", false), 3000, "two languages (shared with Nepali): full");

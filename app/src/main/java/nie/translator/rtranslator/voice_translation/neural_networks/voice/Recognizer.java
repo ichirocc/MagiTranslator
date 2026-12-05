@@ -184,6 +184,18 @@ public class Recognizer extends NeuralNetworkApi {
     // MagiTranslator: optional Nepali fine-tuned Whisper-small (files/Whisper_ne/*). Same vocabulary and log-mel,
     // so the initializer and detokenizer sessions are shared with the base model.
     private OrtSession neEncoderSession, neCacheInitSession, neDecoderSession;
+    /** whether the loaded Nepali encoder and cache initializer take any number of frames (see ensureNeModel) */
+    private volatile boolean neEncoderAnyLength = false;
+
+    /** whether the session's first input has a dynamic last-but-one/last axis (frames or encoder length) */
+    private static boolean anyLength(OrtSession s) {
+        try {
+            ai.onnxruntime.NodeInfo in = s.getInputInfo().values().iterator().next();
+            long[] shape = ((ai.onnxruntime.TensorInfo) in.getInfo()).getShape();
+            if (shape.length == 3) return shape[2] < 0 && "input_features".equals(in.getName()) || shape[1] < 0 && !"input_features".equals(in.getName());
+        } catch (Exception ignored) {}
+        return false;
+    }
     private boolean neModelTried = false;
     private long neModelRetryAt = 0;   //> 0: a temporary failure (memory), ensureNeModel() may try again from then
     private OrtEnvironment onnxEnv;
@@ -452,7 +464,8 @@ public class Recognizer extends NeuralNetworkApi {
 
                     //execution of the encoder: over the spoken length only where that keeps the accuracy (Japanese,
                     //Vietnamese, the two together), not over 30 s of padding (EncoderLength)
-                    int encFrames = EncoderLength.frames(data.data.length, bareLanguage(data.languageCode), data.languageCode2, data.neDual);
+                    int encFrames = EncoderLength.frames(data.data.length, bareLanguage(data.languageCode), data.languageCode2, data.neDual,
+                            useNeModel && neEncoderAnyLength);
                     OnnxTensor encoderInput = outputInit;
                     if (encFrames < EncoderLength.FULL_FRAMES) {
                         long[] melShape = outputInit.getInfo().getShape();   //[1, 80, 3000]
@@ -1219,7 +1232,10 @@ public class Recognizer extends NeuralNetworkApi {
             c = onnxEnv.createSession(dir + names[1], other);
             d = onnxEnv.createSession(dir + names[2], other);
             neEncoderSession = e; neCacheInitSession = c; neDecoderSession = d;
-            android.util.Log.i("recognizer", "Nepali Whisper loaded");
+            //an export with a dynamic frame axis (tools/whisper_ne, 2026-12-05) can encode the spoken part only;
+            //an older one is fixed at 3000 frames and keeps the full input
+            neEncoderAnyLength = anyLength(e) && anyLength(c);
+            android.util.Log.i("recognizer", "Nepali Whisper loaded" + (neEncoderAnyLength ? " (any length: the spoken part only)" : " (30 s input)"));
             return true;
         } catch (Exception ex) {
             ex.printStackTrace();
