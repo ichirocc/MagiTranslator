@@ -795,6 +795,12 @@ public class Recognizer extends NeuralNetworkApi {
                                 android.util.Log.i("result", "dropped as noise: " + text.length() + " chars, score " + outputProbability1);
                                 text = UNDEFINED_TEXT;
                             }
+                            //far too unsure, whatever its length: made up on background sound (device magi.86: 「安定の人がいる」
+                            //score -2.63 was translated; the short ones below -2 were dropped as noise already)
+                            if (!silent && outputProbability1 < MIN_SCORE && !UNDEFINED_TEXT.equals(text)) {
+                                android.util.Log.i("result", "dropped: too unsure (score " + outputProbability1 + " < " + MIN_SCORE + ")");
+                                text = UNDEFINED_TEXT;
+                            }
                             //a repeating output that is also unsure: made up on a low rumble (device log magi.74:
                             //「このタイレルは、スタッフのタイレルを使って」 score -1.20 on no speech; real speech scored -0.13..-0.41)
                             if (!silent && looped1 && outputProbability1 < LOGPROB_THRESHOLD && !UNDEFINED_TEXT.equals(text)) {
@@ -817,6 +823,7 @@ public class Recognizer extends NeuralNetworkApi {
                             } else {
                                 if (!silent && !UNDEFINED_TEXT.equals(text) && !execution1HitMaxLength && !looped1) {
                                     promptContext.remember(data.contextKey, bareLanguage(data.languageCode), content, outputProbability1);
+                                    if ("ja".equals(bareLanguage(data.languageCode))) rememberJa(text);
                                 } else if (execution1HitMaxLength || looped1) {
                                     //a failed part (Whisper resets its prompt after a fallback): its errors are not carried on
                                     promptContext.forget(data.contextKey);
@@ -1001,17 +1008,29 @@ public class Recognizer extends NeuralNetworkApi {
     // Avoid phrases like "धन्यवाद" that Whisper hallucinates on silence.
     private static final int[] NE_PROMPT_IDS = {48449, 8485, 101, 21981, 3941, 103, 17937, 46758, 31881, 8485, 105, 33926, 46758, 27099, 3941, 249, 8703, 223, 8703, 97};
 
-    private String nameHintSetting;
+    /** below this average log-probability a one-language result is dropped (real speech scored above -1.9 on the device) */
+    static final double MIN_SCORE = -2.0;
+    private String nameHintKey;
     private int[] nameHintIds;
+    /** the last accepted Japanese results: which built-in care / place words the prompt may hold (NameHints) */
+    private final java.util.ArrayDeque<String> recentJa = new java.util.ArrayDeque<>();
+    private static final int RECENT_JA_RESULTS = 10;
 
-    /** the tokens of the registered names (Settings), re-encoded when the setting changes; null when none */
+    private synchronized void rememberJa(String text) {
+        recentJa.addLast(text);
+        while (recentJa.size() > RECENT_JA_RESULTS) recentJa.removeFirst();
+    }
+
+    /** the tokens of the registered names (Settings) and of the built-in words said lately; null when none */
     @Nullable
     private synchronized int[] nameHintTokens() {
         String setting = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(NameHints.KEY, "");
-        if (!setting.equals(nameHintSetting)) {
-            String text = NameHints.promptText(setting);
+        String recent = String.join("\n", recentJa);
+        String key = setting + " | " + NameHints.builtInWordsIn(recent);
+        if (!key.equals(nameHintKey)) {
+            String text = NameHints.promptText(setting, recent);
             nameHintIds = text == null || detokenizer == null ? null : detokenizer.encode(text);
-            nameHintSetting = setting;
+            nameHintKey = key;
         }
         return nameHintIds;
     }

@@ -46,16 +46,32 @@ public final class NameHints {
         return eq < 0 ? entry : entry.substring(0, eq).trim();
     }
 
-    /** The prompt text: " 古田さん、山田さん。" (a leading space as Whisper's prompts have), or null. */
-    public static String promptText(String setting) {
+    /** The prompt text without recent speech: the registered names only (null when none). */
+    public static String promptText(String setting) { return promptText(setting, null); }
+
+    /**
+     * The prompt text: " 古田さん、山田さん。" (a leading space as Whisper's prompts have), or null when empty.
+     * The built-in care and Nagano words are added only when {@code recent} (the last recognized Japanese) holds
+     * them: always in the prompt, Whisper wrote them on unrelated speech and noise (device magi.86: 「それよりも前の
+     * 姿は」 -> 「褥瘡の前の姿は」, and 「褥瘡、口腔ケア、服薬、長野県」 copied out on background sound 7 times).
+     */
+    public static String promptText(String setting, String recent) {
         List<String> e = new ArrayList<>();
         for (String entry : entries(setting)) {
             String n = name(entry);
             if (!n.isEmpty() && !e.contains(n)) e.add(n);
         }
-        for (String w : CARE_PROMPT_WORDS) if (!e.contains(w)) e.add(w);
-        for (String w : NAGANO_PROMPT_WORDS) if (!e.contains(w)) e.add(w);
-        return " " + String.join("、", e) + "。";
+        for (String w : builtInWordsIn(recent)) if (!e.contains(w)) e.add(w);
+        return e.isEmpty() ? null : " " + String.join("、", e) + "。";
+    }
+
+    /** The built-in care and Nagano words that {@code recent} holds, in the lists' order. */
+    public static List<String> builtInWordsIn(String recent) {
+        List<String> out = new ArrayList<>();
+        if (recent == null || recent.isEmpty()) return out;
+        for (String w : CARE_PROMPT_WORDS) if (recent.contains(w)) out.add(w);
+        for (String w : NAGANO_PROMPT_WORDS) if (recent.contains(w)) out.add(w);
+        return out;
     }
 
     /**

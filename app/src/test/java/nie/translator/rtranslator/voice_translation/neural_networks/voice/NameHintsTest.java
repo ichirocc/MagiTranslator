@@ -14,14 +14,16 @@ public class NameHintsTest {
     public static void main(String[] args) {
         check(NameHints.entries("古田さん、山田さん, 古田さん\n佐藤").equals(Arrays.asList("古田さん", "山田さん", "佐藤")), "split and dedup");
         check(NameHints.entries(null).isEmpty() && NameHints.entries(" 、 ").isEmpty(), "empty setting");
-        check(NameHints.promptText("古田さん・山田さん").startsWith(" 古田さん、山田さん、利用者さん、介護、移乗"), "prompt text: names, then care words");
-        check(NameHints.promptText("").startsWith(" 利用者さん、") && NameHints.promptText("").contains("長野県"), "care, then Nagano words, without names");
+        check(" 古田さん、山田さん。".equals(NameHints.promptText("古田さん・山田さん")), "prompt text: names only without recent speech");
+        check(NameHints.promptText("") == null && NameHints.promptText("", "こんにちは") == null, "nothing said lately, no names -> no prompt");
+        check(" 古田さん、移乗、褥瘡、松本。".equals(NameHints.promptText("古田さん", "松本の褥瘡を見て、移乗します")), "only the built-in words said lately, care then Nagano");
+        check(NameHints.builtInWordsIn("それよりも前の姿").isEmpty(), "unrelated speech: no care words");
         check(Arrays.equals(NameHints.join(new int[]{1, 2}, new int[]{3}), new int[]{1, 2, 3}), "hints first");
         check(NameHints.join(null, null) == null, "nothing -> null");
         check(Arrays.equals(NameHints.join(null, new int[]{3}), new int[]{3}), "previous only");
         check(NameHints.join(new int[100], null).length == NameHints.MAX_TOKENS, "hints capped");
         String set = "古田=フルタ/フルッタ/フルーター/ウルタ、山田さん";
-        check(NameHints.promptText(set).startsWith(" 古田、山田さん、利用者さん"), "prompt holds names, not misheard forms");
+        check(NameHints.promptText(set).equals(" 古田、山田さん。"), "prompt holds names, not misheard forms");
         check("古田さん、こんにちは".equals(NameHints.fix("フルッタさん、こんにちは", set)), "misheard form -> name");
         check("古田さんと古田さん".equals(NameHints.fix("フルーターさんとウルタさん", set)), "longest form first, all forms");
         check("フルーツ".equals(NameHints.fix("フルーツ", set)), "other words unchanged");
