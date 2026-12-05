@@ -25,6 +25,11 @@ public final class JaAnalyzer {
     // apology / obligation / conjecture / invitation are not negation either
     static final Pattern NOT_NEGATION = Pattern.compile(
             "((?:少|すく|危|あぶ|切|せつ|だらし|つまら|くだら|もったい|勿体|仕方が?|しかたが?|間違い|違い|半端|きた|おさ|はか|儚|ぎこち|情け|なさけ|頼り|たより|物足り|もの足り|ものたり|申し訳|申しわけ|そっけ|素っ気|あどけ|あっけ|呆気|味気|あじけ)な(?:い|く|かっ|さ|け)|汚い|幼い|ない形|必ず|死ぬ|欠かせ(?:ない|ません)|しか[^。！？、]{0,12}?(?:ない|ません|ず|なかっ)|なきゃなり(?:ません|ない)|(?:よく|いいんじゃ)ない(?=？|\\?|。?$)|欠かさ(?:ず|ない)|すみません|すいません|申し訳(あり|ござい)ません|かもしれ(ない|ません)|なければ(なら|なり|いけ)(ない|ません)|なくては(なら|なり|いけ)(ない|ません)|ないと(いけ|だめ|ダメ)(ない|ません|なく|なかっ)?|ませんか(?!ら)|(?:じゃ|では)ない(?:です|でしょう)?か|ないか(?=[、]?[^。！？]{0,6}?(?:確認|見|観察|チェック|調べ|伸ばし|直し|点検|検査))|ないうちに|手が離せ(?:ない|ません)|変わり(?:は)?(?:ない|ありません)|(?<![一-龯])まず|はず|ずつ|ずっと|(?:し)?なきゃ(?:いけ|なら)(?:ない|ません)|ないかどうか|なくちゃ(?:いけ|なら|だめ|ダメ)(?:ない|ません)?|なくはない|ないわけには(?:いか|行か)(?:ない|ず|ん)|ないと(?=[ねな]?[。！]?$|ね)|なかったか(?=[、]?(?:どうか|確認|見|調べ))|ないか(?=[、]?考え))");
+    /**
+     * 〜くない? / 〜じゃない? / 〜ではない? asks for agreement (こんな早くない? = this is early, isn't it), like the
+     * Nepali tag question …होइन र?, which is not read as negation either (device: NEGATION_LOST on a right translation)
+     */
+    static final Pattern CONFIRM_QUESTION = Pattern.compile("(く|じゃ|では|でわ)ない(?:ですか|でしょうか|の|かな|よね|か)?(?=[?？])");
     static final Pattern QUESTION = Pattern.compile("(か[。？]?$|？|\\?)");
 
     /** stated question words; 何か / 誰も / いつも (indefinites) excluded */
@@ -77,6 +82,7 @@ public final class JaAnalyzer {
     public static boolean hasNegation(String ja) {
         String t = IrText.nfkc(ja);
         t = NOT_NEGATION.matcher(t).replaceAll("");
+        t = CONFIRM_QUESTION.matcher(t).replaceAll("$1");
         return NEG.matcher(t).find();
     }
 

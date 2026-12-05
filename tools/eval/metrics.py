@@ -249,6 +249,8 @@ def numbers_preserved(src, hyp, hyp_lang=None):
 
 # ---------------------------------------------------------------- negation (TranslationValidator)
 JA_NEG = re.compile(r"(ない|なかった|なくて|ないで|ません|ませんでした|(?:では|じゃ)なく|ず(?=[、。に]|$)|(?<=[さかがたばまらわな])ず(?=[一-龯そすこあ])|ぬ(?=[、。]|$))")
+# 〜くない? / 〜じゃない? asks for agreement, like the Nepali tag question …होइन र? (mirrors JaAnalyzer.CONFIRM_QUESTION)
+JA_CONFIRM_QUESTION = re.compile(r"(く|じゃ|では|でわ)ない(?:ですか|でしょうか|の|かな|よね|か)?(?=[?？])")
 JA_NOT_NEGATION = re.compile(
     r"((?:少|すく|危|あぶ|切|せつ|だらし|つまら|くだら|もったい|勿体|仕方が?|しかたが?|間違い|違い|半端|きた|おさ|はか|儚|ぎこち|"
     r"情け|なさけ|頼り|たより|物足り|もの足り|ものたり|申し訳|申しわけ|そっけ|素っ気|あどけ|あっけ|呆気|味気|あじけ)な(?:い|く|かっ|さ|け)|"
@@ -317,6 +319,7 @@ DEVANAGARI = re.compile("[ऀ-ॿ]")
 def ja_has_negation(ja):
     t = unicodedata.normalize("NFKC", ja)
     t = JA_NOT_NEGATION.sub("", t)
+    t = JA_CONFIRM_QUESTION.sub(r"\1", t)
     return JA_NEG.search(t) is not None
 
 
