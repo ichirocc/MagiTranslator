@@ -57,10 +57,14 @@ public final class JaCareAsrFix {
             Pattern.compile("シリパウダー"),
             // 夕食後 (ゆうしょくご) heard as 有職後 / 優食後 (device magi.91: 夕食後のお薬 -> 有職後のお届け)
             Pattern.compile("(有職|優食|夕職|有色|遊食)(?=後|前)"),
+            // the lift (リフト) heard as リュフト, not a word (device magi.98: リュフトが動いてますよ)
+            Pattern.compile("リュフト"),
+            // ベット is the common spoken form of ベッド (bed); written as the word itself so the glossary matches
+            Pattern.compile("ベット(?=に|で|を|から|の|へ|が|は|柵|上|横|サイド|周り)"),
     };
     private static final String[] TO = {"$1$2移乗", "$1$2移乗を", "移乗$2", "$1の移乗を", "移乗を", "目薬",
             "$1$2介助", "$1清拭", "口腔", "誤嚥", "嚥下", "更衣", "端座位", "摘便", "胃ろう",
-            "チャパティ", "ターメリック", "チリパウダー", "夕食"};
+            "チャパティ", "ターメリック", "チリパウダー", "夕食", "リフト", "ベッド"};
 
     public static String fix(String ja) {
         if (ja == null || ja.isEmpty()) return ja;

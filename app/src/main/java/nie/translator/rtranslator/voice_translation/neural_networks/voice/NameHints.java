@@ -91,6 +91,10 @@ public final class NameHints {
                     //right before an honorific, or before a given name + 様 (そりゃしげ子様; not お客様)
                     + "(?=さん|さま|様|くん|君|ちゃん|先生|氏|(?!お|ご)[\\p{InHiragana}\\p{IsHan}]{1,4}(?:様|さま))");
 
+    /** 征矢さん heard as さやさや at the start of a sentence (device magi.98: さやさや横に動いていきますよ) */
+    private static final java.util.regex.Pattern BUILT_IN_SOYA_SAYA =
+            java.util.regex.Pattern.compile("(?<=^|[。、！？!?\\s])(さやさや|そやそや)(?=[、,]?\\p{IsHan})");
+
     /**
      * Common family names in Nagano (where the app is used) by their reading: Whisper writes a name it does not know
      * in kana (コバヤシさん, もろずみさん); before an honorific, a reading here is written with the spelling usual in
@@ -413,6 +417,7 @@ public final class NameHints {
         text = po.toString();
         text = BUILT_IN_ITO.matcher(text).replaceAll("伊藤");
         text = BUILT_IN_SOYA.matcher(text).replaceAll("征矢");
+        text = BUILT_IN_SOYA_SAYA.matcher(text).replaceAll("征矢さん");
         java.util.regex.Matcher m = NAGANO_KANA.matcher(text);
         StringBuilder out = new StringBuilder();
         while (m.find()) m.appendReplacement(out, NAGANO_BY_READING.get(m.group(1)));

@@ -19,7 +19,7 @@ public class JaCareAsrFixTest {
         eq("移乗動作を確認します。", JaCareAsrFix.fix("移譲動作を確認します。"));
         // device magi.35: 車椅子 written クルマイス
         eq("鈴木さんをベッドからクルマイスに移乗してください。", JaCareAsrFix.fix("鈴木さんをベッドからクルマイスに異常してください。"));
-        eq("ベットから車椅子に移乗します。", JaCareAsrFix.fix("ベットから車椅子に以上します。"));
+        eq("ベッドから車椅子に移乗します。", JaCareAsrFix.fix("ベットから車椅子に以上します。"));
         // device magi.50 (screenshot 2026-12-03)
         eq("フルタさんの移乗をしてください", JaCareAsrFix.fix("フルタさんの異常をしてください"));
         eq("ウルタさんの移乗をお願いします", JaCareAsrFix.fix("ウルタさんの以上をお願いします"));
@@ -68,6 +68,9 @@ public class JaCareAsrFixTest {
         eq("チャパティができた", JaCareAsrFix.fix("キャパティができた"));
         eq("トマト、ターメリック、チリパウダー、", JaCareAsrFix.fix("トマト、カーメリク、シリパウダー、"));
         eq("キャパシティが足りない", JaCareAsrFix.fix("キャパシティが足りない"));
+        eq("リフトが動いてますよ", JaCareAsrFix.fix("リュフトが動いてますよ"));
+        eq("ベッドに横になりました", JaCareAsrFix.fix("ベットに横になりました"));
+        eq("ベットする", JaCareAsrFix.fix("ベットする"));
         eq("夕食後のお薬です", JaCareAsrFix.fix("有職後のお薬です"));
         eq("有職者", JaCareAsrFix.fix("有職者"));
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
