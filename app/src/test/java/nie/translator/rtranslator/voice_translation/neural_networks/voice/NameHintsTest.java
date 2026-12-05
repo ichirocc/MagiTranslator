@@ -30,6 +30,8 @@ public class NameHintsTest {
         String v = "伊藤=イトウ,鈴木=スズキ";
         check("伊藤さんに会いたいです".equals(NameHints.fix("いどうさんに会いたいです", v)), "other voicing, hiragana -> name");
         check("鈴木さん".equals(NameHints.fix("ススキさん", v)), "voicing dropped -> name");
+        check("自分がどうしたいか".equals(NameHints.fix("自分がどうしたいか", "加藤=カトウ")), "voicing only before an honorific");
+        check("可能かどうか".equals(NameHints.fix("可能かどうか", "加藤=カトウ")), "かどうか is no name");
         check("イドウする".equals(NameHints.fix("イドウする", "伊藤=イト")), "short forms only exact");
         check("フルタ".equals(NameHints.fix("フルタ", "山田")), "no forms -> unchanged");
         check("古田".equals(NameHints.fix("フルタ", "古田＝フルタ")), "full-width =");

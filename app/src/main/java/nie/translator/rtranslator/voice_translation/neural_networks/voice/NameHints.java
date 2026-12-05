@@ -449,6 +449,7 @@ public final class NameHints {
                 .matcher(text).replaceAll("$1さんね、");
     }
 
+    private static final java.util.regex.Pattern HONORIFIC_AFTER = java.util.regex.Pattern.compile("さん|さま|様|くん|君|ちゃん|先生|氏");
     private static final java.util.regex.Pattern HONORIFIC_END = java.util.regex.Pattern.compile("(さん|さま|様|くん|君|ちゃん|先生|氏)$");
 
     public static String fix(String text, String setting) {
@@ -484,6 +485,8 @@ public final class NameHints {
             for (String[] p : pairs) {
                 int n = p[0].length();
                 if (n < 3 || i + n > text.length() || !allKana(p[0]) || !allKana(text.substring(i, i + n))) continue;
+                //only before an honorific: がどう / かどう are no names (自分がどうしたいか -> 加藤, phrases.tsv)
+                if (!HONORIFIC_AFTER.matcher(text).region(i + n, text.length()).lookingAt()) continue;
                 if (unvoiced(text.substring(i, i + n)).equals(unvoiced(p[0])) && wholeWord(text, i, i + n)) {
                     out.append(p[1]); i += n; continue outer;
                 }

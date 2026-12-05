@@ -107,6 +107,11 @@ public final class JaCareAsrFix {
             // magi.111 (device 22:10): お先に失礼します heard as お尻にセスマース / で、付近性します (no words)
             Pattern.compile("^で、?(?=付近性します)"),
             Pattern.compile("(?:お尻に|お先に)?(?:セスマース|セスマス|付近性します)"),
+            // magi.112: daily set phrases shortened by fast speech, only forms that are no words
+            Pattern.compile("(お疲れ|おつかれ)さ(?:ま|ん)?ました"),  // おつかれさました (no word)
+            Pattern.compile("(?<!お)おねがします|お願います"),  // おねがします / お願います (no word)
+            Pattern.compile("ありがと(?:う)?ござ(?:い)?ます(?<!ありがとうございます)"),  // ありがとござます (no word)
+            Pattern.compile("しつれします|失礼ます"),  // しつれします (no word)
     };
     private static final String[] TO = {"$1$2移乗", "$1$2移乗を", "移乗$2", "$1の移乗を", "移乗を", "目薬",
             "$1$2介助", "$1清拭", "口腔", "誤嚥", "嚥下", "更衣", "端座位", "摘便", "胃ろう",
@@ -115,7 +120,8 @@ public final class JaCareAsrFix {
             "行きの", "分ごとに", "気温", "番号", "$1号室", "服用", "解熱剤", "抗生物質", "翻訳", "地図", "午後",
             "$10$2号室", "$10$2号室",
             "何時に", "行きの", "駅", "先生", "正午", "午前", "9時", "5時", "1個", "8個", "食後に", "一錠", "「$1」は", "はいつ完成",
-            "では、", "お先に失礼します"};
+            "では、", "お先に失礼します",
+            "$1様でした", "お願いします", "ありがとうございます", "失礼します"};
 
     public static String fix(String ja) {
         if (ja == null || ja.isEmpty()) return ja;
