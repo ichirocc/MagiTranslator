@@ -43,15 +43,15 @@ jobs:
       - name: Export fp32 and check against the Hugging Face model
         working-directory: tools/whisper_ne
         run: |
-          python export_whisper_split.py --model "$MODEL" --processor "$PROCESSOR" --processor "$PROCESSOR" --out out_fp32
-          python verify_contract.py --dir out_fp32 --model "$MODEL" --processor "$PROCESSOR" --processor "$PROCESSOR" --lang ne --strict-app
+          python export_whisper_split.py --model "$MODEL" --processor "$PROCESSOR" --out out_fp32
+          python verify_contract.py --dir out_fp32 --model "$MODEL" --processor "$PROCESSOR" --lang ne --strict-app
 
       - name: Export int8 (the shipped files) and check it
         working-directory: tools/whisper_ne
         run: |
-          python export_whisper_split.py --model "$MODEL" --processor "$PROCESSOR" --processor "$PROCESSOR" --out out_int8 --quantize
+          python export_whisper_split.py --model "$MODEL" --processor "$PROCESSOR" --out out_int8 --quantize
           # int8 may pick a different token than fp32 on some steps: report, do not fail
-          python verify_contract.py --dir out_int8 --model "$MODEL" --processor "$PROCESSOR" --processor "$PROCESSOR" --lang ne || echo "::warning::int8 decode differs from fp32 (see log)"
+          python verify_contract.py --dir out_int8 --model "$MODEL" --processor "$PROCESSOR" --lang ne || echo "::warning::int8 decode differs from fp32 (see log)"
 
       - name: Package
         working-directory: tools/whisper_ne
