@@ -309,4 +309,7 @@
     <string-array name="cpu_decoder_threads_entries">
         <item>制限なし</item><item>1</item><item>2</item><item>3</item><item>4</item><item>5</item><item>6</item><item>7</item><item>8</item>
     </string-array>
+    <string name="preference_title_genai_probe">試験: Gemini Nanoの音声認識</string>
+    <string name="preference_description_genai_probe">端末内のGemini Nano音声認識（ML Kit）が日本語で使えるかを調べ、最後に保存した日本語の音声を認識させます。結果はログに書くだけで、アプリはWhisperのまま使います。</string>
+    <string name="genai_probe_running">実行中です</string>
 </resources>

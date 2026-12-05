@@ -101,6 +101,11 @@
             android:title="@string/preference_title_save_audio"
             android:summary="@string/preference_description_save_audio"
             app:iconSpaceReserved="false" />
+        <androidx.preference.Preference
+            android:key="genAiSpeechProbe"
+            android:title="@string/preference_title_genai_probe"
+            android:summary="@string/preference_description_genai_probe"
+            app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="cpuSplitLanes"
             android:defaultValue="false"

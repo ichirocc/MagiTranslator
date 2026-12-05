@@ -253,6 +253,18 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                 }
             });
         }
+        Preference genAiProbe = findPreference("genAiSpeechProbe");
+        if (genAiProbe != null) {
+            genAiProbe.setOnPreferenceClickListener(preference -> {
+                final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+                boolean started = nie.translator.rtranslator.voice_translation.neural_networks.voice.GenAiSpeechProbe.start(activity, summary -> {
+                    main.post(() -> android.widget.Toast.makeText(activity.getApplicationContext(), summary, android.widget.Toast.LENGTH_LONG).show());
+                    return kotlin.Unit.INSTANCE;
+                });
+                if (!started) android.widget.Toast.makeText(activity, R.string.genai_probe_running, android.widget.Toast.LENGTH_SHORT).show();
+                return true;
+            });
+        }
         Preference exitApp = findPreference("exitApp");
         if (exitApp != null) {
             exitApp.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {

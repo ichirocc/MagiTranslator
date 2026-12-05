@@ -361,4 +361,7 @@
     <string-array name="cpu_threads_values" translatable="false">
         <item>0</item><item>1</item><item>2</item><item>3</item><item>4</item><item>5</item><item>6</item><item>7</item><item>8</item>
     </string-array>
+    <string name="preference_title_genai_probe">Test: Gemini Nano speech recognition</string>
+    <string name="preference_description_genai_probe">Checks whether the on-device Gemini Nano speech recognition (ML Kit) works for Japanese and recognises the newest saved Japanese recording. Writes the result in the log only; the app keeps using Whisper.</string>
+    <string name="genai_probe_running">Already running</string>
 </resources>
