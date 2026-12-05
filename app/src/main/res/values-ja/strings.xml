@@ -151,6 +151,7 @@
     <string name="home_walkietalkie_mode">1対1モード</string>
     <string name="home_conversation_mode">会話モード</string>
     <string name="title_fragment_conversation">会話</string>
+    <string name="translation_getting_ready">翻訳の準備中…</string>
     <string name="title_fragment_walkie_talkie">1対1</string>
     <string name="title_fragment_group">n対n</string>
     <string name="description_group">n対nモードはスマホ1台を複数人で囲む会議や申し送り、1人が大勢に話す研修・朝礼で使います。スマホから1〜3m離れた声も拾い、話された言語を自動で判定して翻訳します</string>

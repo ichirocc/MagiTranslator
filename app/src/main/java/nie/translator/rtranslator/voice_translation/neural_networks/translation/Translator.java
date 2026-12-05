@@ -411,6 +411,49 @@ public class Translator extends NeuralNetworkApi {
     /** per slot: prompt + translation tokens (PFML3 header, history, glossary, text, output) */
     private static final int PLAMO_CONTEXT_TOKENS = 2048;
 
+    /** Opens PLaMo and applies the dictionaries' drafts and the personal adapter; null when memory is short. Under translationLock. */
+    @Nullable
+    private nie.translator.rtranslator.jane.PlamoTranslator preparePlamo(java.io.File model) throws Exception {
+        if (plamoEngine == null || !model.equals(plamoModelFile)) {
+            closePlamo();
+            if (!MemoryGuard.hasRoomFor(global, model.length())) return null;   //Madlad instead of the low-memory killer
+            nie.translator.rtranslator.plamo.PlamoEngine.callLog = line -> Log.i("plamo_call", line);
+            plamoEngine = nie.translator.rtranslator.plamo.PlamoEngine.open(model, 0, PLAMO_CONTEXT_TOKENS);
+            plamoEngine.setCancelCheck(() -> { OnlineRace cr = currentRace; return currentRequestCancelled() || (cr != null && cr.state.get() == RACE_ONLINE); });   //a cancelled request (or a faster online answer) stops generating at the next token
+            plamoModelFile = model;
+            plamoTranslator = null;
+            plamoAdapterStamp = null;
+            plamoDatastoreStamp = null;
+        }
+        //drafts for ja->ne from the dictionaries' Nepali (REST): the translation is unchanged, only faster
+        List<String> neTexts = plamoNeTexts;
+        if (neTexts != null && !java.util.Objects.equals(janeGlossaryStamp, plamoDatastoreStamp)) {
+            plamoEngine.setDatastore(0, neTexts);
+            plamoDatastoreStamp = janeGlossaryStamp;
+            Log.i("plamo", "draft datastore: " + neTexts.size() + " Nepali texts");
+        }
+        //personal adapter (imported in Settings): applied when it appears or changes, removed when deleted
+        java.io.File adapter = nie.translator.rtranslator.plamo.PlamoModels.adapter(global.getFilesDir());
+        String stamp = adapter == null ? "none" : adapter.lastModified() + ":" + adapter.length();
+        if (!stamp.equals(plamoAdapterStamp)) {
+            boolean ok = plamoEngine.setAdapter(adapter, 1.0f);
+            if (!ok && adapter != null) {
+                Log.w("plamo", "personal adapter does not fit this model: not used");
+                plamoEngine.setAdapter(null, 0f);
+            }
+            plamoAdapterStamp = stamp;
+            plamoTranslator = null;   //history computed with the other weights
+        }
+        nie.translator.rtranslator.jane.PlamoTranslator pt = plamoTranslator;
+        if (pt == null) {
+            pt = new nie.translator.rtranslator.jane.PlamoTranslator(plamoEngine, janeGlossary);
+            pt.setPhraseBook(janePhraseBook);
+            pt.setRescue(this::madladRescue);   //Madlad 3B int4, only for a translation with a critical problem
+            plamoTranslator = pt;
+        }
+        return pt;
+    }
+
     /**
      * Translates with PLaMo; null when PLaMo is not installed, its license is not accepted, the engine
      * cannot run on this CPU or the call fails (the caller then uses Madlad). Runs under translationLock.
@@ -421,43 +464,8 @@ public class Translator extends NeuralNetworkApi {
         if (model == null && plamoEngine != null) closePlamo();   //deleted in the model manager: unmap it, so its space and memory are freed now
         if (model == null || janeGlossary == null) return null;
         try {
-            if (plamoEngine == null || !model.equals(plamoModelFile)) {
-                closePlamo();
-                if (!MemoryGuard.hasRoomFor(global, model.length())) return null;   //Madlad instead of the low-memory killer
-                nie.translator.rtranslator.plamo.PlamoEngine.callLog = line -> Log.i("plamo_call", line);
-                plamoEngine = nie.translator.rtranslator.plamo.PlamoEngine.open(model, 0, PLAMO_CONTEXT_TOKENS);
-                plamoEngine.setCancelCheck(() -> { OnlineRace cr = currentRace; return currentRequestCancelled() || (cr != null && cr.state.get() == RACE_ONLINE); });   //a cancelled request (or a faster online answer) stops generating at the next token
-                plamoModelFile = model;
-                plamoTranslator = null;
-                plamoAdapterStamp = null;
-                plamoDatastoreStamp = null;
-            }
-            //drafts for ja->ne from the dictionaries' Nepali (REST): the translation is unchanged, only faster
-            List<String> neTexts = plamoNeTexts;
-            if (neTexts != null && !java.util.Objects.equals(janeGlossaryStamp, plamoDatastoreStamp)) {
-                plamoEngine.setDatastore(0, neTexts);
-                plamoDatastoreStamp = janeGlossaryStamp;
-                Log.i("plamo", "draft datastore: " + neTexts.size() + " Nepali texts");
-            }
-            //personal adapter (imported in Settings): applied when it appears or changes, removed when deleted
-            java.io.File adapter = nie.translator.rtranslator.plamo.PlamoModels.adapter(global.getFilesDir());
-            String stamp = adapter == null ? "none" : adapter.lastModified() + ":" + adapter.length();
-            if (!stamp.equals(plamoAdapterStamp)) {
-                boolean ok = plamoEngine.setAdapter(adapter, 1.0f);
-                if (!ok && adapter != null) {
-                    Log.w("plamo", "personal adapter does not fit this model: not used");
-                    plamoEngine.setAdapter(null, 0f);
-                }
-                plamoAdapterStamp = stamp;
-                plamoTranslator = null;   //history computed with the other weights
-            }
-            nie.translator.rtranslator.jane.PlamoTranslator pt = plamoTranslator;
-            if (pt == null) {
-                pt = new nie.translator.rtranslator.jane.PlamoTranslator(plamoEngine, janeGlossary);
-                pt.setPhraseBook(janePhraseBook);
-                pt.setRescue(this::madladRescue);   //Madlad 3B int4, only for a translation with a critical problem
-                plamoTranslator = pt;
-            }
+            nie.translator.rtranslator.jane.PlamoTranslator pt = preparePlamo(model);
+            if (pt == null) return null;
             pt.setDraftListener(plamoDraft);   //the text as PLaMo writes it, shown before the checked result
             final OnlineRace race = startOnlineRace(text, in.getCode(), out.getCode());
             currentRace = race;
@@ -496,6 +504,55 @@ public class Translator extends NeuralNetworkApi {
         }
     }
 
+    /** true once a translation (or the preload) has run with the models loaded; false again when PLaMo is closed */
+    private static volatile boolean warm = false;
+    private volatile boolean preloadTried = false;
+    /** true while {@link #preloadJaNe} loads PLaMo */
+    private static volatile boolean preloading = false;
+
+    /**
+     * For the "translation getting ready" icon: true while the first translation after the start cannot be fast
+     * yet (the preload runs, or a translation runs on models that were not loaded). Clears by itself.
+     */
+    public boolean isGettingReady() {
+        return preloading || (!warm && translating.get() > 0);
+    }
+
+    /**
+     * Loads the dictionaries and PLaMo for ja<->ne in the background (and reads the prompt's fixed start once), so
+     * the first spoken sentence is not the one that waits for the model. Does nothing when already loaded, when
+     * PLaMo is not installed or when a translation is running (that one loads it).
+     */
+    public void preloadJaNe(CustomLocale a, CustomLocale b) {
+        if (preloadTried || warm || preloading || a == null || b == null || !isJaNePair(a, b)) return;
+        if (nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir(), false) == null) return;
+        preloadTried = true;   //once: a skipped or failed preload leaves it to the first translation, as before
+        preloading = true;
+        Thread t = new Thread(() -> {
+            long t0 = android.os.SystemClock.elapsedRealtime();
+            if (!translationLock.tryLock()) { preloading = false; return; }
+            try {
+                ensureJaneLibrary();
+                java.io.File model = nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir(), false);
+                nie.translator.rtranslator.jane.PlamoTranslator pt = model == null ? null : preparePlamo(model);
+                if (pt != null) {
+                    pt.warmHeader();
+                    warm = true;
+                    Log.i("plamo", "preload done in " + (android.os.SystemClock.elapsedRealtime() - t0) + "ms model=" + model.getName());
+                } else {
+                    Log.i("plamo", "preload skipped: no model or not enough memory");
+                }
+            } catch (Exception | UnsatisfiedLinkError e) {
+                Log.w("plamo", "preload failed: " + e.getClass().getSimpleName());
+            } finally {
+                translationLock.unlock();
+                preloading = false;
+            }
+        }, "plamoPreload");
+        t.setPriority(Thread.NORM_PRIORITY - 1);
+        t.start();
+    }
+
     // one idle thread: reads the conversation into PLaMo's cache after a translation (PlamoTranslator.warmUp)
     private final java.util.concurrent.ExecutorService plamoWarmExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "plamoWarmUp");
@@ -524,6 +581,7 @@ public class Translator extends NeuralNetworkApi {
     }
 
     private void closePlamo() {
+        warm = false;   //the next translation loads it again: the icon shows while it does
         nie.translator.rtranslator.plamo.PlamoEngine e = plamoEngine;
         plamoEngine = null;
         plamoModelFile = null;
@@ -555,59 +613,64 @@ public class Translator extends NeuralNetworkApi {
     /** Set while a ja<->ne translation runs on PLaMo: receives its text as it is generated. */
     private volatile java.util.function.Consumer<String> plamoDraft = null;
 
+    /** The dictionaries and the glossary-aware translator; rebuilt when the user's files change. Under translationLock. */
+    private void ensureJaneLibrary() throws Exception {
+        File user = new File(global.getFilesDir(), "jane_glossary.tsv");   //optional user terminology: ja<TAB>ne
+        File userDictDir = new File(global.getFilesDir(), nie.translator.rtranslator.jane.UserDictionary.DIR_NAME);   //imported user dictionaries (Settings)
+        String stamp = (user.exists() ? user.lastModified() + ":" + user.length() : "none") + "|" + nie.translator.rtranslator.jane.UserDictionary.stamp(userDictDir);
+        if (janeTranslator == null || !stamp.equals(janeGlossaryStamp)) {
+            nie.translator.rtranslator.jane.Glossary glossary = nie.translator.rtranslator.jane.Glossary.withDefaults();
+            //built-in medical / care terms first: the user's files below override an entry with the same source
+            List<String> neTexts = new ArrayList<>();
+            for (nie.translator.rtranslator.jane.UserDictionary.Parsed p : builtinTerms()) {
+                nie.translator.rtranslator.jane.UserDictionary.apply(p, glossary, null);
+                nepaliSides(p, neTexts);
+            }
+            if (user.exists()) {
+                try (java.io.Reader r = new java.io.InputStreamReader(new java.io.FileInputStream(user), java.nio.charset.StandardCharsets.UTF_8)) {
+                    glossary.load(r);
+                }
+            }
+            nie.translator.rtranslator.jane.PhraseBook phraseBook = new nie.translator.rtranslator.jane.PhraseBook().withFallback(builtinPhrases());
+            //counts only: dictionary contents are never logged
+            for (nie.translator.rtranslator.jane.UserDictionary.Parsed p : nie.translator.rtranslator.jane.UserDictionary.loadDirectory(userDictDir, glossary, phraseBook)) {
+                android.util.Log.i("jane", "user dictionary loaded: " + p);
+                nepaliSides(p, neTexts);
+            }
+            janeTranslator = new nie.translator.rtranslator.jane.JaNeTranslator(new nie.translator.rtranslator.jane.Backend() {
+                @Override
+                public String translate(String t, String src, String tgt) throws Exception {
+                    return silentTranslate(t, src, tgt, janeBeamSize);
+                }
+
+                @Override
+                public List<String> translateNBest(String t, String src, String tgt, int n) throws Exception {
+                    List<String> hyps = silentTranslateNBest(t, src, tgt, janeBeamSize, n);
+                    java.util.function.Consumer<String> draft = janeFirstDraft;
+                    // the first n-best of the request is the whole (normalized) input
+                    if (draft != null && !hyps.isEmpty()) { janeFirstDraft = null; draft.accept(hyps.get(0)); }
+                    return hyps;
+                }
+
+                @Override
+                public List<String> translateNBestWide(String t, String src, String tgt, int n, int beam) throws Exception {
+                    return silentTranslateNBest(t, src, tgt, Math.max(janeBeamSize, beam), n);   //only when every candidate is hard
+                }
+            }, glossary);
+            janeTranslator.setPhraseBook(phraseBook);
+            janeGlossary = glossary;
+            janePhraseBook = phraseBook;
+            plamoTranslator = null;   //rebuilt with the new dictionaries on the next PLaMo call
+            plamoNeTexts = neTexts;
+            janeGlossaryStamp = stamp;   //only after a successful (re)build, so a failed read is retried
+        }
+    }
+
     /** JANE_PLAMO_ONLY: the dictionaries and PLaMo, null when PLaMo cannot translate (Madlad not touched);
      *  JANE_WITHOUT_PLAMO: PLaMo was already tried for this text, go straight to Madlad. */
     private String translateJaNeWithLibrary(String text, CustomLocale in, CustomLocale out, int beamSize, int which) {
         try {
-            File user = new File(global.getFilesDir(), "jane_glossary.tsv");   //optional user terminology: ja<TAB>ne
-            File userDictDir = new File(global.getFilesDir(), nie.translator.rtranslator.jane.UserDictionary.DIR_NAME);   //imported user dictionaries (Settings)
-            String stamp = (user.exists() ? user.lastModified() + ":" + user.length() : "none") + "|" + nie.translator.rtranslator.jane.UserDictionary.stamp(userDictDir);
-            if (janeTranslator == null || !stamp.equals(janeGlossaryStamp)) {
-                nie.translator.rtranslator.jane.Glossary glossary = nie.translator.rtranslator.jane.Glossary.withDefaults();
-                //built-in medical / care terms first: the user's files below override an entry with the same source
-                List<String> neTexts = new ArrayList<>();
-                for (nie.translator.rtranslator.jane.UserDictionary.Parsed p : builtinTerms()) {
-                    nie.translator.rtranslator.jane.UserDictionary.apply(p, glossary, null);
-                    nepaliSides(p, neTexts);
-                }
-                if (user.exists()) {
-                    try (java.io.Reader r = new java.io.InputStreamReader(new java.io.FileInputStream(user), java.nio.charset.StandardCharsets.UTF_8)) {
-                        glossary.load(r);
-                    }
-                }
-                nie.translator.rtranslator.jane.PhraseBook phraseBook = new nie.translator.rtranslator.jane.PhraseBook().withFallback(builtinPhrases());
-                //counts only: dictionary contents are never logged
-                for (nie.translator.rtranslator.jane.UserDictionary.Parsed p : nie.translator.rtranslator.jane.UserDictionary.loadDirectory(userDictDir, glossary, phraseBook)) {
-                    android.util.Log.i("jane", "user dictionary loaded: " + p);
-                    nepaliSides(p, neTexts);
-                }
-                janeTranslator = new nie.translator.rtranslator.jane.JaNeTranslator(new nie.translator.rtranslator.jane.Backend() {
-                    @Override
-                    public String translate(String t, String src, String tgt) throws Exception {
-                        return silentTranslate(t, src, tgt, janeBeamSize);
-                    }
-
-                    @Override
-                    public List<String> translateNBest(String t, String src, String tgt, int n) throws Exception {
-                        List<String> hyps = silentTranslateNBest(t, src, tgt, janeBeamSize, n);
-                        java.util.function.Consumer<String> draft = janeFirstDraft;
-                        // the first n-best of the request is the whole (normalized) input
-                        if (draft != null && !hyps.isEmpty()) { janeFirstDraft = null; draft.accept(hyps.get(0)); }
-                        return hyps;
-                    }
-
-                    @Override
-                    public List<String> translateNBestWide(String t, String src, String tgt, int n, int beam) throws Exception {
-                        return silentTranslateNBest(t, src, tgt, Math.max(janeBeamSize, beam), n);   //only when every candidate is hard
-                    }
-                }, glossary);
-                janeTranslator.setPhraseBook(phraseBook);
-                janeGlossary = glossary;
-                janePhraseBook = phraseBook;
-                plamoTranslator = null;   //rebuilt with the new dictionaries on the next PLaMo call
-                plamoNeTexts = neTexts;
-                janeGlossaryStamp = stamp;   //only after a successful (re)build, so a failed read is retried
-            }
+            ensureJaneLibrary();
             String plamo = which == JANE_WITHOUT_PLAMO ? null : translateJaNeWithPlamo(text, in, out);
             if (plamo != null) return plamo;
             if (which == JANE_PLAMO_ONLY) return null;
@@ -1050,6 +1113,7 @@ public class Translator extends NeuralNetworkApi {
                 try {
                     performTextTranslation(textToTranslate, languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, ticket, responseListener);
                 } finally {
+                    warm = true;   //the models this translation needed are loaded now
                     translating.decrementAndGet();
                     if (keepAlive && textTranslating.decrementAndGet() == 0) {
                         nie.translator.rtranslator.voice_translation._text_translation.TranslationKeepAliveService.stop();

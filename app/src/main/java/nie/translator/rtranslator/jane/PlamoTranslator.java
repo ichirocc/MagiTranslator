@@ -545,6 +545,15 @@ public final class PlamoTranslator {
     public void warmUp() throws Exception { warmUp(() -> false); }
 
     /**
+     * Reads the fixed start of the ja->ne prompt (no history): pages the weights in and builds the cache's first
+     * tokens, so the first translation after the app starts does not pay for a cold model (device magi.86: 5.4 s,
+     * of which 2.3 s for a 41-token prompt). For the idle time after the model is opened.
+     */
+    public void warmHeader() throws Exception {
+        model.complete(SLOT_JA_NE, PlamoPrompt.prefix("ja", "ne", new ArrayList<>()), 1, PlamoPrompt.STOPS);
+    }
+
+    /**
      * As {@link #warmUp()}, one turn at a time (each step reuses the one before), stopping as soon as {@code stop}
      * says a translation is waiting: read in one go it took 4-8 s (device magi.35) and a new translation waited
      * behind it.

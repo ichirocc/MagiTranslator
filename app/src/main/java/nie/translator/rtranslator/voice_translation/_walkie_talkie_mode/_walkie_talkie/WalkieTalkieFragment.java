@@ -133,6 +133,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         int titleRes = group ? R.string.title_fragment_group : R.string.title_fragment_walkie_talkie;
         TextView titleView = view.findViewById(R.id.title);
         if (titleView != null) titleView.setText(titleRes);
+        gettingReadyIcon = view.findViewById(R.id.translationGettingReady);
         description.setText(group ? R.string.description_group : R.string.description_walkie_talkie);
         deactivateInputs(DeactivableButton.DEACTIVATED);
         //container.setVisibility(View.INVISIBLE);  //we make the UI invisible until the restore of the attributes from the service (to avoid instant changes of the UI).
@@ -330,9 +331,27 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         });
     }
 
+    /** shown while the translation models load (first translation after the start): the operator knows to wait */
+    @Nullable
+    private View gettingReadyIcon;
+    private final Runnable gettingReadyPoll = new Runnable() {
+        @Override
+        public void run() {
+            nie.translator.rtranslator.voice_translation.neural_networks.translation.Translator tr = global != null ? global.getTranslator() : null;
+            boolean on = false;
+            if (tr != null) {
+                tr.preloadJaNe(global.getFirstLanguage(true), global.getSecondLanguage(true));   //once; nothing for other pairs
+                on = tr.isGettingReady();
+            }
+            if (gettingReadyIcon != null) gettingReadyIcon.setVisibility(on ? View.VISIBLE : View.GONE);
+            mHandler.postDelayed(this, 500);
+        }
+    };
+
     @Override
     public void onStart() {
         super.onStart();
+        mHandler.post(gettingReadyPoll);   //removed in onStop with the handler's other callbacks
         if (getArguments() != null) {
             if (getArguments().getBoolean("firstStart", false)) {
                 getArguments().remove("firstStart");
