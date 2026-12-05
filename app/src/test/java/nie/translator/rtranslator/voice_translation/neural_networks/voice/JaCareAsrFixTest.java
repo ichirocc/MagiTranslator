@@ -68,6 +68,8 @@ public class JaCareAsrFixTest {
         eq("チャパティができた", JaCareAsrFix.fix("キャパティができた"));
         eq("トマト、ターメリック、チリパウダー、", JaCareAsrFix.fix("トマト、カーメリク、シリパウダー、"));
         eq("キャパシティが足りない", JaCareAsrFix.fix("キャパシティが足りない"));
+        eq("夕食後のお薬です", JaCareAsrFix.fix("有職後のお薬です"));
+        eq("有職者", JaCareAsrFix.fix("有職者"));
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

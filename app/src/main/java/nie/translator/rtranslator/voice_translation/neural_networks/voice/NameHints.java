@@ -85,6 +85,12 @@ public final class NameHints {
     private static final java.util.regex.Pattern BUILT_IN_ITO =
             java.util.regex.Pattern.compile("(?<!\\p{IsHan})糸(?=さん|さま|様|くん|君|ちゃん|先生|氏)");
 
+    /** 征矢 (そや, common in 上伊那) heard as そりゃ before an honorific (device magi.91: そりゃさん): not a word there */
+    private static final java.util.regex.Pattern BUILT_IN_SOYA =
+            java.util.regex.Pattern.compile("(?<![\\p{InHiragana}\\p{IsHan}])(そりゃ|ソリャ|ソヤ|そや)"
+                    //right before an honorific, or before a given name + 様 (そりゃしげ子様; not お客様)
+                    + "(?=さん|さま|様|くん|君|ちゃん|先生|氏|(?!お|ご)[\\p{InHiragana}\\p{IsHan}]{1,4}(?:様|さま))");
+
     /**
      * Common family names in Nagano (where the app is used) by their reading: Whisper writes a name it does not know
      * in kana (コバヤシさん, もろずみさん); before an honorific, a reading here is written with the spelling usual in
@@ -406,6 +412,7 @@ public final class NameHints {
         pm.appendTail(po);
         text = po.toString();
         text = BUILT_IN_ITO.matcher(text).replaceAll("伊藤");
+        text = BUILT_IN_SOYA.matcher(text).replaceAll("征矢");
         java.util.regex.Matcher m = NAGANO_KANA.matcher(text);
         StringBuilder out = new StringBuilder();
         while (m.find()) m.appendReplacement(out, NAGANO_BY_READING.get(m.group(1)));
@@ -437,6 +444,8 @@ public final class NameHints {
                 .matcher(text).replaceAll("$1さんね、");
     }
 
+    private static final java.util.regex.Pattern HONORIFIC_END = java.util.regex.Pattern.compile("(さん|さま|様|くん|君|ちゃん|先生|氏)$");
+
     public static String fix(String text, String setting) {
         text = builtInFix(text);
         if (text == null || setting == null || setting.isEmpty()) return text;
@@ -450,7 +459,10 @@ public final class NameHints {
             if (n.isEmpty() || n.length() == entry.length()) continue;
             for (String v : entry.substring(entry.indexOf(n) + n.length()).replaceFirst("^\\s*[=＝]", "").split("[/／]")) {
                 v = v.trim();
-                if (!v.isEmpty() && !v.equals(n)) pairs.add(new String[]{v, n});
+                if (v.isEmpty() || v.equals(n)) continue;
+                //"大月=お薬さん": the form is a common word, so it is given with its honorific, which stays
+                java.util.regex.Matcher h = HONORIFIC_END.matcher(v);
+                pairs.add(new String[]{v, h.find() && !n.endsWith(h.group()) ? n + h.group() : n});
             }
         }
         if (pairs.isEmpty()) return text;

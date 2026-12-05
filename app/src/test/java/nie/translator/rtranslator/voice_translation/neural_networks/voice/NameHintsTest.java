@@ -36,6 +36,9 @@ public class NameHintsTest {
         check("毛糸さん".equals(NameHints.fix("毛糸さん", "")), "built in: 毛糸 kept");
         check("糸を通す".equals(NameHints.fix("糸を通す", "")), "built in: the word 糸 kept");
         check("小林さんと百瀬さん".equals(NameHints.fix("コバヤシさんとももせさん", "")), "Nagano names: kana -> kanji");
+        check("はい、征矢さんお待たせしました。征矢しげ子様".equals(NameHints.fix("はい、そりゃさんお待たせしました。そりゃしげ子様", "")), "そりゃさん / そりゃしげ子様 -> 征矢");
+        check("そりゃそうだ。そりゃお客様も".equals(NameHints.fix("そりゃそうだ。そりゃお客様も", "")), "そりゃ otherwise kept");
+        check("はい、大月さんもお薬".equals(NameHints.fix("はい、お薬さんもお薬", "大月=お薬さん")), "misheard form with honorific keeps it; お薬 alone kept");
         check("中島さんね、お待たせしました".equals(NameHints.fix("中島産年をお待たせしました", "")), "name + 産年を -> さんね、");
         check("古川さんね、はい".equals(NameHints.fix("古川産ね、はい", "古川")), "registered name + 産ね");
         check("北海道産のお米".equals(NameHints.fix("北海道産のお米", "")), "産 otherwise kept");
