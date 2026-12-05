@@ -30,6 +30,7 @@ public final class NumberEcho {
         //a counter may follow (दुईवटा, तीनजना, दोस्रो पटक); no other letter
         NE_WORD = Pattern.compile("(?<![\\u0900-\\u097F])(" + b + ")(?:वटा|ओटा|जना|पटक)?(?![\\u0900-\\u097F])");
     }
+    private static final Pattern ONE_WORD = Pattern.compile("प्रत्येक|हरेक|वर्षभरि");
     /** kanji numbers before a counter in a Japanese translation (三時, 二錠) */
     private static final Pattern JA_KANJI = Pattern.compile("[〇一二三四五六七八九十百千]+(?=時|分|錠|個|号|番|度|円|日|月|回|人|歳|階|週|年|つ|枚|本)");
 
@@ -40,6 +41,10 @@ public final class NumberEcho {
         original = original.replaceAll("([0-9０-９]+)度([0-9０-９])分", "$1.$2度");
         List<String> src = all(SOURCE, original), dst = numbers(translation);
         if (src.isEmpty()) return null;
+        //a lone 1 is often translated by a word: 1ケアごとに "each care" (प्रत्येक, हरेक), 1年間 "all year" (वर्षभरि);
+        //only when nothing else was found, so these words never add a 1 to other numbers
+        if (dst.isEmpty() && src.size() == 1 && src.get(0).matches("[1１](?![0-9０-９.]).*") && ONE_WORD.matcher(translation).find())
+            dst.add("1");
         return "🔢 " + String.join(" ", src) + " → " + (dst.isEmpty() ? "?" : String.join(" ", dst));
     }
 
