@@ -21,7 +21,7 @@ public final class NameHints {
      * prompt holds, so 安曇野 / 諏訪 / 茅野 are written as such. Kept short (the user's names come first and the
      * tokens are capped at MAX_TOKENS).
      */
-    static final String[] NAGANO_PROMPT_WORDS = {"長野県", "松本", "安曇野", "諏訪", "伊那", "佐久"};
+    static final String[] NAGANO_PROMPT_WORDS = {"長野県", "松本", "安曇野", "諏訪", "伊那", "佐久", "茅野", "上田", "飯田", "小諸"};
 
     /**
      * Care words first among the built-in ones (the app is used in a care home): when a sound could be a care term
@@ -130,7 +130,22 @@ public final class NameHints {
             "ハギワラ", "萩原",
             "ヤマモト", "山本",
             "ヤマグチ", "山口",
-            "マツザワ", "松沢"};
+            "マツザワ", "松沢",
+            //more Nagano names (4+ kana, or 3 kana unlikely at the end of a longer hiragana word)
+            "ウエハラ", "上原",
+            "イマイ", "今井",
+            "ミヤハラ", "宮原",
+            "クマガイ", "熊谷",
+            "フジモリ", "藤森",
+            "ウシヤマ", "牛山",
+            "カスガ", "春日",
+            "シノハラ", "篠原",
+            "カネコ", "金子",
+            "ミヤイリ", "宮入",
+            "ヒラバヤシ", "平林",
+            "タケイ", "武居",
+            "フルタ", "古田",
+            "オオツキ", "大月"};
     private static final java.util.Map<String, String> NAGANO_BY_READING = new java.util.HashMap<>();
     private static final java.util.regex.Pattern NAGANO_KANA;
     static {
@@ -179,7 +194,17 @@ public final class NameHints {
             "ゼンコウジ", "善光寺",
             "ミノワ", "箕輪",
             "タツノ", "辰野",
-            "ミナミミノワ", "南箕輪"};
+            "ミナミミノワ", "南箕輪",
+            "ナカノ", "中野",
+            "コモロ", "小諸",
+            "オブセ", "小布施",
+            "ヤマノウチ", "山ノ内",
+            "ミヨタ", "御代田",
+            "タカトオ", "高遠",
+            "アゲマツ", "上松",
+            "ナギソ", "南木曽",
+            "ハラムラ", "原村",
+            "フジミ", "富士見"};
     private static final java.util.Map<String, String> PLACE_BY_READING = new java.util.HashMap<>();
     private static final java.util.regex.Pattern PLACE_KANA;
     static {
