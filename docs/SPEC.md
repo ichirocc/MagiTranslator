@@ -466,7 +466,7 @@ Gradle 設定、SDK、AndroidX、依存、推論環境、モデル保存場所�
 | 会話間の訳語メモリ漏れ | **修正済** | `Translator.resetConversationMemory()`（translationLock 下で `JaNeTranslator.memory().clear()`）。WalkieTalkieService/ConversationService の `onDestroy`、Global の言語設定変更（setLanguage/setFirst・Second(Text)Language）で呼ぶ | 要実機 |
 | 19.9 Madlad 導線 | 未対応 | — | — |
 | §7.2 beam N-best 候補（3.0.0-magi.5） | **新設** | `executeCacheDecoder` が要求時（`ThreadLocal NBEST`）に完了文を確率順で返す。`Backend.translateNBest` → jane が単一区間入力で上位3仮説を候補化し、辞書式選択（HARD→スコア＋MBR） | JaNeLibraryTest（否定を保つ第2仮説が選ばれる） |
-| §11.3 ネパール語 Whisper 併用（3.0.0-magi.6） | **新設（休眠）** | `Recognizer.ensureNeModel`：`files/Whisper_ne/` に encoder/decoder/cache_initializer の3ファイルがあれば遅延ロード（目印 `any_length` がエンコーダー以前の日時で在れば可変長入力＝発話長+1秒、無ければ固定3000フレーム）。ne 単独は ne モデルで2仮説 keep-best、ja/ne 自動判定は基本モデルで言語を決め、ne 勝ちなら同じ音声を ne モデルで再認識して置換（スコアは維持）。initializer/detokenizer は共用。ファイルが無ければ従来と同一動作 | 要実機。モデルは `tools/whisper_ne` で生成（重い処理は机上検証後）。配布：`Whisper_ne_v2.zip`（int8・可変長、models-v1、magi.121〜。旧 `Whisper_ne.zip` は magi.126 で廃止）。FLEURS ne 20本で CER 36.8→35.4%、35.0→27.9秒 |
+| §11.3 ネパール語 Whisper 併用（3.0.0-magi.6） | **新設（休眠）** | `Recognizer.ensureNeModel`：`files/Whisper_ne/` に encoder/decoder/cache_initializer の3ファイルがあれば遅延ロード（目印 `any_length` が3ファイルより古い日時で在れば可変長入力＝発話長+1秒、無ければ固定3000フレーム）。ne 単独は ne モデルで2仮説 keep-best、ja/ne 自動判定は基本モデルで言語を決め、ne 勝ちなら同じ音声を ne モデルで再認識して置換（スコアは維持）。initializer/detokenizer は共用。ファイルが無ければ従来と同一動作 | 要実機。モデルは `tools/whisper_ne` で生成（重い処理は机上検証後）。配布：`Whisper_ne_v2.zip`（int8・可変長、models-v1、magi.121〜。旧 `Whisper_ne.zip` は magi.126 で廃止）。FLEURS ne 20本で CER 36.8→35.4%、35.0→27.9秒 |
 
 ---
 

@@ -192,10 +192,17 @@ public class Recognizer extends NeuralNetworkApi {
     private static boolean anyLength(String dir) {
         //the marker comes first in Whisper_ne_v2.zip: an encoder older than it is still the fixed-length one (an
         //unpack stopped half way over Whisper_ne.zip), so it does not count
-        java.io.File m = new java.io.File(dir, "any_length"), e = new java.io.File(dir, "Whisper_encoder.onnx");
-        boolean ok = m.isFile() && e.lastModified() >= m.lastModified();
-        if (m.isFile() && !ok) android.util.Log.w("recognizer", "any_length marker newer than the Nepali encoder: fixed length used");
-        return ok;
+        //all three: Whisper_ne.zip's cache initializer and decoder take exactly 1500 encoder frames, so an
+        //any-length encoder next to them must still get the full 30 s
+        java.io.File m = new java.io.File(dir, "any_length");
+        if (!m.isFile()) return false;
+        for (String n : new String[]{"Whisper_encoder.onnx", "Whisper_cache_initializer.onnx", "Whisper_decoder.onnx"}) {
+            if (new java.io.File(dir, n).lastModified() < m.lastModified()) {
+                android.util.Log.w("recognizer", "any_length marker newer than " + n + " (unpack not finished): fixed length used");
+                return false;
+            }
+        }
+        return true;
     }
     private boolean neModelTried = false;
     private long neModelRetryAt = 0;   //> 0: a temporary failure (memory), ensureNeModel() may try again from then
