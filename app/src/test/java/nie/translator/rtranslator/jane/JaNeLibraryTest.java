@@ -36,6 +36,9 @@ public class JaNeLibraryTest {
         eq("おやすみなさい", JaNormalizer.modernize("おやすみなさい"), "おやすみ stays");
         eq("そうだよ", JaNormalizer.modernize("そうだに"), "Shinshu: だに");
         eq("直前のキャンセルされた", JaNormalizer.modernize("ドタキャンされた"), "slang: ドタキャン");
+        eq("布団から顔を出してください", JaNormalizer.modernize("布団から顔を出してください"), "literal face kept");
+        eq("あいつにムカムカする", JaNormalizer.modernize("あいつにムカムカする"), "anger ムカムカ kept");
+        eq("胸が吐き気がする", JaNormalizer.modernize("胸がムカムカする"), "nausea ムカムカ");
         eq("元気が良いね", JaNormalizer.modernize("テンション高いね"), "idiom: テンション");
         eq("解雇になった", JaNormalizer.modernize("首になった"), "idiom: 首になる");
         eq("首にタオルを巻く", JaNormalizer.modernize("首にタオルを巻く"), "literal neck kept");
