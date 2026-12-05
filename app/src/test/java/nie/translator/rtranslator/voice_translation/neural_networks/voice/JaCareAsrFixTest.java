@@ -80,7 +80,7 @@ public class JaCareAsrFixTest {
         eq("処理をする", JaCareAsrFix.fix("処理をする"));
         eq("二条城に行く", JaCareAsrFix.fix("二条城に行く"));
         eq("10分前10時", JaCareAsrFix.fix("10分前10時"));
-        eq("東京行きの電車はいつに出ますか?", JaCareAsrFix.fix("東京雪の電車はいつに出ますか?"));
+        eq("東京行きの電車は何時に出ますか?", JaCareAsrFix.fix("東京雪の電車はいつに出ますか?"));
         eq("雪の日", JaCareAsrFix.fix("雪の日"));
         eq("バスは3分ごとに行きます。", JaCareAsrFix.fix("バスは3分後とに行きます。"));
         eq("料金は1000円です。", JaCareAsrFix.fix("両筋は1000円です。"));
