@@ -365,6 +365,12 @@ public class JaNeLibraryTest {
         yes(TranslationValidator.validateJaToNe("薬を飲まないでください。", "औषधि खानुहोस्।", java.util.Collections.emptyList()).toString().contains("NEGATION_LOST"), "real negation loss still caught");
         yes(TranslationValidator.validateJaToNe("黄色い箱ですね。", "पहिलो पहिलो पहिलो पहिलो", java.util.Collections.emptyList()).toString().contains("REPETITION"), "ne loop");
         yes(!TranslationValidator.validateJaToNe("えへへ。", "हे हे हे।", java.util.Collections.emptyList()).toString().contains("REPETITION"), "laughter is not a loop");
+        // magi.93: a phrase the Japanese says three times is translated three times, not a loop
+        yes(!TranslationValidator.validateJaToNe("洗いづらい、洗いづらい、洗いづらい", "धुन गाह्रो हुन्छ, धुन गाह्रो हुन्छ, धुन गाह्रो हुन्छ।", java.util.Collections.emptyList()).toString().contains("REPETITION"), "repeated as said: not a loop");
+        yes(!TranslationValidator.validateJaToNe("はい、はい、はい。", "हजुर, हजुर, हजुर।", java.util.Collections.emptyList()).toString().contains("REPETITION"), "はい x3: not a loop");
+        yes(TranslationValidator.validateJaToNe("洗いづらい。", "धुन गाह्रो हुन्छ, धुन गाह्रो हुन्छ, धुन गाह्रो हुन्छ।", java.util.Collections.emptyList()).toString().contains("REPETITION"), "said once, written three times: a loop");
+        { StringBuilder sb = new StringBuilder(); for (int k = 0; k < 10; k++) sb.append("धुन गाह्रो हुन्छ, ");
+          yes(TranslationValidator.validateJaToNe("洗いづらい、洗いづらい、洗いづらい", sb.toString(), java.util.Collections.emptyList()).toString().contains("REPETITION"), "said 3 times, written 10 times: a loop"); }
         yes(JaIdioms.rewrite("今、手が離せないので少し待ってください。").equals("今、私は他の仕事をしているので少し待ってください。"), "idiom: busy");
         yes(JaIdioms.rewrite("ごめん、今手が離せない！ちょっと待ってて！").equals("ごめん、今私は他の仕事中！ちょっと待ってて！"), "idiom: busy, two sentences");
         yes(JaIdioms.rewrite("お待たせしました。").equals("待たせてごめんなさい。"), "idiom: kept you waiting");

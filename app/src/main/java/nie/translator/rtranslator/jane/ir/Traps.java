@@ -203,6 +203,47 @@ public final class Traps {
     // times in a row, at least 4 letters long (हे हे हे for えへへ is laughter). Mirrors metrics._ne_loop.
     private static final Pattern NE_SPLIT = Pattern.compile("[\\s\u0964\u0965,.!?;:\"\u201c\u201d()\u2026\\-]+");
 
+    /** {@link #neLoop} unless the Japanese says the phrase as often: 洗いづらい、洗いづらい、洗いづらい -> the same
+     *  Nepali three times is the translation, not a loop (device magi.91: flagged, retried, 17 s lost); more times
+     *  in the Nepali than in the Japanese stays a loop */
+    public static String neLoopBeyond(String ja, String ne) {
+        String loop = neLoop(ne);
+        if (loop == null) return null;
+        return neRuns(ne, loop) > jaRepeats(ja) ? loop : null;
+    }
+
+    /** how many times in a row the words of {@code group} (from {@link #neLoop}) stand in the Nepali, at most */
+    static int neRuns(String ne, String group) {
+        java.util.List<String> w = new java.util.ArrayList<>();
+        for (String x : NE_SPLIT.split(ne)) if (!x.isEmpty()) w.add(x);
+        java.util.List<String> g = java.util.Arrays.asList(group.split(" "));
+        int n = g.size(), best = 0;
+        for (int i = 0; i + n <= w.size(); i++) {
+            int k = 0;
+            while (i + (k + 1) * n <= w.size() && w.subList(i + k * n, i + (k + 1) * n).equals(g)) k++;
+            best = Math.max(best, k);
+        }
+        return best;
+    }
+
+    private static final Pattern JA_GAP = Pattern.compile("[\\s、。,.!?！？・…ー〜~「」『』]*");
+
+    /** the most times one phrase (2+ chars) is said in a row in the Japanese, punctuation between them allowed; 1 = none */
+    static int jaRepeats(String ja) {
+        if (ja == null) return 1;
+        String t = JA_GAP.matcher(ja).replaceAll("");
+        int best = 1;
+        for (int len = 2; len * 2 <= t.length(); len++) {
+            for (int i = 0; i + 2 * len <= t.length(); i++) {
+                String g = t.substring(i, i + len);
+                int k = 1;
+                while (t.startsWith(g, i + k * len)) k++;
+                best = Math.max(best, k);
+            }
+        }
+        return best;
+    }
+
     public static String neLoop(String ne) {
         if (ne == null) return null;
         java.util.List<String> w = new java.util.ArrayList<>();
