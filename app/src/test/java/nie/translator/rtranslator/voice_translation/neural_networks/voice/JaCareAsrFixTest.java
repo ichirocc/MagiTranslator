@@ -65,6 +65,9 @@ public class JaCareAsrFixTest {
         eq("ベッドの上を片付けてください。", JaCareAsrFix.fix("ベッドの上を片付けてください。"));
         eq("38度以上の熱があります。", JaCareAsrFix.fix("38度以上の熱があります。"));
         eq("ベッドに異常がないか見てください。", JaCareAsrFix.fix("ベッドに異常がないか見てください。"));
+        eq("チャパティができた", JaCareAsrFix.fix("キャパティができた"));
+        eq("トマト、ターメリック、チリパウダー、", JaCareAsrFix.fix("トマト、カーメリク、シリパウダー、"));
+        eq("キャパシティが足りない", JaCareAsrFix.fix("キャパシティが足りない"));
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

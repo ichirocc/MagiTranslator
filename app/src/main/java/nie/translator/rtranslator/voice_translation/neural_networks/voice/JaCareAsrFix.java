@@ -50,9 +50,15 @@ public final class JaCareAsrFix {
             Pattern.compile("適便(?=を|し|介助|処置|の)"),
             // 胃ろう (いろう) heard as 慰労 / 遺漏: 慰労から栄養 / 慰労のチューブ
             Pattern.compile("(慰労|遺漏|胃廊)(?=から(栄養|注入)|の(管|チューブ|交換|周囲|ケア)|チューブ|カテーテル|栄養|注入)"),
+            // cooking with the residents (device magi.86, spices said aloud): Whisper wrote names that are no
+            // words, so they are replaced wherever they appear
+            Pattern.compile("キャパティ"),
+            Pattern.compile("カーメリック|カーメリク|ターメリク"),
+            Pattern.compile("シリパウダー"),
     };
     private static final String[] TO = {"$1$2移乗", "$1$2移乗を", "移乗$2", "$1の移乗を", "移乗を", "目薬",
-            "$1$2介助", "$1清拭", "口腔", "誤嚥", "嚥下", "更衣", "端座位", "摘便", "胃ろう"};
+            "$1$2介助", "$1清拭", "口腔", "誤嚥", "嚥下", "更衣", "端座位", "摘便", "胃ろう",
+            "チャパティ", "ターメリック", "チリパウダー"};
 
     public static String fix(String ja) {
         if (ja == null || ja.isEmpty()) return ja;
