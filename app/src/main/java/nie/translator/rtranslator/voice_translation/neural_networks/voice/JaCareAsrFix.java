@@ -61,10 +61,24 @@ public final class JaCareAsrFix {
             Pattern.compile("リュフト"),
             // ベット is the common spoken form of ベッド (bed); written as the word itself so the glossary matches
             Pattern.compile("ベット(?=に|で|を|から|の|へ|が|は|柵|上|横|サイド|周り)"),
+            // frequent in the test recordings (none of these is a word where it is replaced):
+            // ネパール後 / ベトナムゴ (語), 本役アプリ (翻訳), 食語 (食後), 二条飲んで (錠), 両金 (料金), もしわけ (申し訳)
+            Pattern.compile("(ネパール|ベトナム|ネパル)(?:後|ゴ|ご)(?=の|を|が|は|も|で|に|と|、|。|版|翻訳|$)"),
+            Pattern.compile("本役(?=アプリ|機|する|して|した|され|ソフト|ツール|結果|エンジン)"),
+            Pattern.compile("食語"),
+            Pattern.compile("([0-9０-９一二三四五六七八九十])条(?=ずつ|を?飲|を?服用)"),
+            Pattern.compile("両金"),
+            Pattern.compile("もしわけ(?=あり|ござい|ない|なか)"),
+            // 午前 heard as 、前 before a time (明日の会議は、前10時から)
+            Pattern.compile("(?:[、,]\\s*)前(?=[0-9０-９一二三四五六七八九十]+時)"),
+            // 気温 heard as 基本 before a temperature, 書類 as 処理 before 〜に渡して
+            Pattern.compile("基本(?=は?[0-9０-９一二三四五六七八九十マイナス-]+度)"),
+            Pattern.compile("処理(?=を[^。、]{1,12}に(?:渡|届け|出し|提出))"),
     };
     private static final String[] TO = {"$1$2移乗", "$1$2移乗を", "移乗$2", "$1の移乗を", "移乗を", "目薬",
             "$1$2介助", "$1清拭", "口腔", "誤嚥", "嚥下", "更衣", "端座位", "摘便", "胃ろう",
-            "チャパティ", "ターメリック", "チリパウダー", "夕食", "リフト", "ベッド"};
+            "チャパティ", "ターメリック", "チリパウダー", "夕食", "リフト", "ベッド",
+            "$1語", "翻訳", "食後", "$1錠", "料金", "申し訳", "午前", "気温", "書類"};
 
     public static String fix(String ja) {
         if (ja == null || ja.isEmpty()) return ja;

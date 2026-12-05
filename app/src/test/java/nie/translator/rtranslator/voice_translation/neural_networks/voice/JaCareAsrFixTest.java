@@ -68,6 +68,18 @@ public class JaCareAsrFixTest {
         eq("チャパティができた", JaCareAsrFix.fix("キャパティができた"));
         eq("トマト、ターメリック、チリパウダー、", JaCareAsrFix.fix("トマト、カーメリク、シリパウダー、"));
         eq("キャパシティが足りない", JaCareAsrFix.fix("キャパシティが足りない"));
+        eq("ネパール語の翻訳アプリを作っています。", JaCareAsrFix.fix("ネパール後の本役アプリを作っています。"));
+        eq("ベトナム語もサポートする予定です。", JaCareAsrFix.fix("ベトナムゴもサポートする予定です。"));
+        eq("この薬は食後に二錠飲んでください", JaCareAsrFix.fix("この薬は食語に二条飲んでください"));
+        eq("料金は三千円です。", JaCareAsrFix.fix("両金は三千円です。"));
+        eq("申し訳ありませんが", JaCareAsrFix.fix("もしわけありませんが"));
+        eq("明日の会議は午前10時から始まります。", JaCareAsrFix.fix("明日の会議は、前10時から始まります。"));
+        eq("今日の気温は25度です。", JaCareAsrFix.fix("今日の基本は25度です。"));
+        eq("この書類を田中さんに渡してください", JaCareAsrFix.fix("この処理を田中さんに渡してください"));
+        eq("基本は大事", JaCareAsrFix.fix("基本は大事"));
+        eq("処理をする", JaCareAsrFix.fix("処理をする"));
+        eq("二条城に行く", JaCareAsrFix.fix("二条城に行く"));
+        eq("10分前10時", JaCareAsrFix.fix("10分前10時"));
         eq("リフトが動いてますよ", JaCareAsrFix.fix("リュフトが動いてますよ"));
         eq("ベッドに横になりました", JaCareAsrFix.fix("ベットに横になりました"));
         eq("ベットする", JaCareAsrFix.fix("ベットする"));
