@@ -410,12 +410,40 @@ public final class NameHints {
         StringBuilder out = new StringBuilder();
         while (m.find()) m.appendReplacement(out, NAGANO_BY_READING.get(m.group(1)));
         m.appendTail(out);
-        return out.toString();
+        return sanNe(out.toString(), NAGANO_KANJI);
+    }
+
+    /** the kanji of the built-in names, longest first, for {@link #sanNe} */
+    private static final java.util.List<String> NAGANO_KANJI = new java.util.ArrayList<>();
+    static {
+        for (int i = 1; i < NAGANO.length; i += 2) if (!NAGANO_KANJI.contains(NAGANO[i])) NAGANO_KANJI.add(NAGANO[i]);
+        NAGANO_KANJI.sort((a, b) -> b.length() - a.length());
+    }
+
+    /**
+     * "中島さんね、お待たせ" came out as 中島産年をお待たせ (device magi.91): after a known name, 産年 / 産ね (+ a stray を)
+     * is さんね. 産年 is not a word after a name, so nothing else is changed.
+     */
+    static String sanNe(String text, java.util.List<String> names) {
+        if (text == null || !text.contains("産") || names.isEmpty()) return text;
+        StringBuilder alt = new StringBuilder();
+        for (String n : names) {
+            if (n.isEmpty()) continue;
+            if (alt.length() > 0) alt.append('|');
+            alt.append(java.util.regex.Pattern.quote(n));
+        }
+        if (alt.length() == 0) return text;
+        return java.util.regex.Pattern.compile("(" + alt + ")産(?:年|ね)(?:を(?=お)|[、,，])?")
+                .matcher(text).replaceAll("$1さんね、");
     }
 
     public static String fix(String text, String setting) {
         text = builtInFix(text);
         if (text == null || setting == null || setting.isEmpty()) return text;
+        List<String> userNames = new ArrayList<>();
+        for (String entry : entries(setting)) { String n = name(entry); if (!n.isEmpty()) userNames.add(n); }
+        userNames.sort((a, b) -> b.length() - a.length());
+        text = sanNe(text, userNames);
         List<String[]> pairs = new ArrayList<>();
         for (String entry : entries(setting)) {
             String n = name(entry);

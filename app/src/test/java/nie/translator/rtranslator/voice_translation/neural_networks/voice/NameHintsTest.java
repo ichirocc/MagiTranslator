@@ -36,6 +36,10 @@ public class NameHintsTest {
         check("毛糸さん".equals(NameHints.fix("毛糸さん", "")), "built in: 毛糸 kept");
         check("糸を通す".equals(NameHints.fix("糸を通す", "")), "built in: the word 糸 kept");
         check("小林さんと百瀬さん".equals(NameHints.fix("コバヤシさんとももせさん", "")), "Nagano names: kana -> kanji");
+        check("中島さんね、お待たせしました".equals(NameHints.fix("中島産年をお待たせしました", "")), "name + 産年を -> さんね、");
+        check("古川さんね、はい".equals(NameHints.fix("古川産ね、はい", "古川")), "registered name + 産ね");
+        check("北海道産のお米".equals(NameHints.fix("北海道産のお米", "")), "産 otherwise kept");
+        check("長野産年".equals(NameHints.fix("長野産年", "")), "not after a non-name");
         check("古田さんと大月さん".equals(NameHints.fix("フルタさんとおおつきさん", "")), "built-in default names: 古田, 大月");
         check("小布施から小諸へ".equals(NameHints.fix("オブセからコモロへ", "")), "built-in default places");
         check("せなかの".equals(NameHints.fix("せなかの", "")), "place: not inside hiragana");

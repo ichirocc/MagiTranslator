@@ -112,7 +112,7 @@ public final class TranslationValidator {
     /** ja -> ne, on IRs already built (the source IR can be reused across candidates). */
     public static List<Issue> compareJaToNe(LanguageIR src, LanguageIR tgt, List<String> requiredTargets, List<Issue> issues) {
         String ne = tgt.originalText;
-        checkNumbers(src.numbersNormalized, tgt.numbersNormalized, issues);   // 三人 = 3, and एक्लै (alone) = 1 for 一人で
+        checkNumbers(src.numbersNormalized, withMonths(src.originalText, ne, tgt.numbersNormalized), issues);   // 三人 = 3, and एक्लै (alone) = 1 for 一人で
         if (src.negated && !tgt.negated) issues.add(new Issue(Kind.NEGATION_LOST, true, null));
         if (!src.negated && tgt.negated) issues.add(new Issue(Kind.NEGATION_ADDED, false, null));   // soft: idioms like "大丈夫です" may surface as negated forms
         if (requiredTargets != null) for (String t : requiredTargets) if (!containsTerm(ne, t)) issues.add(new Issue(Kind.TERM_MISSING, true, t));
@@ -121,6 +121,34 @@ public final class TranslationValidator {
         checkAgreementJaToNe(src, tgt, issues);
         checkCurrencyJaToNe(src, tgt, issues);
         return issues;
+    }
+
+    /** Nepali month names (English months), index = month - 1; spelling variants seen in PLaMo output */
+    private static final Pattern[] NE_MONTHS = new Pattern[12];
+    static {
+        String[] m = {"जनवरी", "फेब्रुअरी|फेब्रुवरी|फेब्रुअरि", "मार्च", "अप्रिल|अप्रैल", "मे", "जुन|जून",
+                "जुलाई|जुलाइ", "अगस्ट|अगस्त|अगष्ट", "सेप्टेम्बर|सेप्टेम्बर|सेप्टेम्वर", "अक्टोबर|अक्टुबर|अक्टोम्बर",
+                "नोभेम्बर|नोवेम्बर", "डिसेम्बर|दिसम्बर"};
+        for (int i = 0; i < 12; i++) NE_MONTHS[i] = Pattern.compile("(?<![\\u0900-\\u097F])(?:" + m[i] + ")(?![\\u0900-\\u097F])");
+    }
+    private static final Pattern JA_MONTH = Pattern.compile("(?<![0-9])(1[0-2]|[1-9])月");
+
+    /**
+     * 12月 is डिसेम्बर in Nepali, with no numeral: the month numbers of the source whose month name the candidate
+     * writes count as kept (device magi.91: 12月5日 -> डिसेम्बर ५ was flagged NUMBER_LOST).
+     */
+    static List<String> withMonths(String ja, String ne, List<String> neNumbers) {
+        if (ja == null || ne == null) return neNumbers;
+        java.util.regex.Matcher m = JA_MONTH.matcher(nie.translator.rtranslator.jane.text.KanjiNumber.toDigits(ja));
+        List<String> out = null;
+        while (m.find()) {
+            int month = Integer.parseInt(m.group(1));
+            //the numeral already there (५ मार्च ३): nothing to add
+            if (neNumbers.contains(m.group(1)) || !NE_MONTHS[month - 1].matcher(ne).find()) continue;
+            if (out == null) out = new ArrayList<>(neNumbers);
+            out.add(m.group(1));
+        }
+        return out == null ? neNumbers : out;
     }
 
     private static final Pattern NE_YUAN = Pattern.compile("युआन|युवान|चिनियाँ\\s*युआन");
