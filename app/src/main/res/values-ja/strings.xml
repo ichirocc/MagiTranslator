@@ -245,7 +245,7 @@
     <string name="delete_all_data_ok">削除して閉じる</string>
     <!-- PLaMo 3 Translate（端末内の日本語⇄ネパール語） -->
     <string name="title_plamo">PLaMo 3 Translate（日本語⇄ネパール語）</string>
-    <string name="description_plamo">Built with PLaMo。端末内で、より正確な日本語⇄ネパール語の翻訳をします（0.8Bモデル、RAM約1GB）。PLaMoコミュニティライセンスに同意すると、Hugging FaceのPreferred Networks公式リポジトリからダウンロードします。Madladは予備としてそのまま使えます。</string>
+    <string name="description_plamo">Built with PLaMo。日本語⇄ネパール語を端末内で翻訳します（0.8Bモデル、RAM約1GB）。このアプリ独自のエンジンで動かし、介護向けに改造しています：介護用語の辞書、名前の読み、それまでの会話、方言を標準語に直した文を渡して訳させ、重大な誤りがある訳はMadladで訳し直します。PLaMoコミュニティライセンスに同意すると、Hugging FaceのPreferred Networks公式リポジトリからダウンロードします。</string>
     <string name="title_whisper_ne">ネパール語の音声認識</string>
     <string name="description_whisper_ne">ネパール語向けに学習したWhisper（devrahulbanjara/whisper-small-nepali、Apache-2.0）。内蔵モデルはネパール語をヒンディー語風の言葉で書き取りがちですが、これを入れると大きく改善します（試験の文字誤り率26.8%、前のネパール語モデルは33.0%）。ダウンロード後はネパール語の認識に自動で使います。</string>
     <string name="plamo_license_title">PLaMoコミュニティライセンス</string>
