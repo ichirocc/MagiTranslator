@@ -56,8 +56,14 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         int t = threads > 0 ? threads : performanceCores();
         long h = nativeLoad(gguf.getAbsolutePath(), t, contextTokens);
         if (h == 0) throw new IOException("cannot load the PLaMo model");
-        return new PlamoEngine(h, contextTokens);
+        PlamoEngine e = new PlamoEngine(h, contextTokens);
+        e.threads = t;
+        return e;
     }
+
+    /** the threads the engine was opened with (logged with each translation) */
+    private int threads;
+    public int threads() { return threads; }
 
     /** Slots of the context, each {@link #contextTokens} long: one per translation direction and one for retries
      *  without the conversation (engine.rs SLOTS) */

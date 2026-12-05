@@ -59,6 +59,9 @@ public class Recognizer extends NeuralNetworkApi {
     private final java.util.List<RecognizerListener> callbacks = new java.util.concurrent.CopyOnWriteArrayList<>();
     private final java.util.List<RecognizerMultiListener> multiCallbacks = new java.util.concurrent.CopyOnWriteArrayList<>();
     private boolean recognizing = false;
+    /** true while any recognizer transcribes: PLaMo's warm-up waits, so it does not slow the next recognition */
+    private static volatile boolean active = false;
+    public static boolean isActive() { return active; }
     private ArrayDeque<DataContainer> dataToRecognize = new ArrayDeque<>();
     private final Object lock = new Object();
     /** the previous text of the recording being split into parts, Whisper's prompt for its next part */
@@ -398,6 +401,7 @@ public class Recognizer extends NeuralNetworkApi {
 
     private void recognize() {
         recognizing = true;
+        active = true;
         DataContainer polled = dataToRecognize.pollFirst();
         if (polled != null) {   //how long the audio waited for the recognizer, and how many wait behind it
             android.util.Log.i("queue", "recognition waited " + (SystemClock.elapsedRealtime() - polled.queuedAtMs) + "ms, " + dataToRecognize.size() + " behind");
@@ -953,6 +957,7 @@ public class Recognizer extends NeuralNetworkApi {
             recognize();
         }else {
             recognizing = false;
+            active = false;
         }
     }
 

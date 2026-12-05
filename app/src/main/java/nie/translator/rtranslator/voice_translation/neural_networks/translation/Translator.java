@@ -466,6 +466,7 @@ public class Translator extends NeuralNetworkApi {
         try {
             nie.translator.rtranslator.jane.PlamoTranslator pt = preparePlamo(model);
             if (pt == null) return null;
+            final boolean asrAtStart = nie.translator.rtranslator.voice_translation.neural_networks.voice.Recognizer.isActive();
             pt.setDraftListener(plamoDraft);   //the text as PLaMo writes it, shown before the checked result
             final OnlineRace race = startOnlineRace(text, in.getCode(), out.getCode());
             currentRace = race;
@@ -490,6 +491,12 @@ public class Translator extends NeuralNetworkApi {
                 Log.i("plamo", r.candidates.isEmpty() ? "empty" : r.candidates.get(0).label + " prompt=" + st[0] + " reused=" + st[1] + " generated=" + st[2] + " promptMs=" + st[3] / 1000 + " genMs=" + st[4] / 1000
                         + (st.length >= 9 && st[8] != 0 ? " calls=" + st[5] + " drafted=" + st[6] + " accepted=" + st[7] : "")
                         //which model and CPU setting: one pasted log is enough to compare (no separate note needed)
+                        //per generated token, the drafts' hit rate, the threads and whether recognition overlapped:
+                        //to decide on adaptive drafting and PLaMo's thread count from device numbers
+                        + (st[2] > 0 ? " msPerToken=" + (st[4] / 1000 / st[2]) : "")
+                        + (st.length >= 9 && st[8] != 0 && st[6] > 0 ? " acceptPct=" + (100 * st[7] / st[6]) : "")
+                        + " threads=" + plamoEngine.threads()
+                        + " asrOverlap=" + (asrAtStart || nie.translator.rtranslator.voice_translation.neural_networks.voice.Recognizer.isActive())
                         + " model=" + (plamoModelFile != null ? plamoModelFile.getName() : "?")
                         + " cpuSplit=" + (nie.translator.rtranslator.tools.CpuSplit.isOn() ? "on" : "off"));
             }
@@ -562,6 +569,9 @@ public class Translator extends NeuralNetworkApi {
 
     /** After a translation: the next one in either direction finds the conversation already read (about 1-2 s of
      *  its prompt on the device). Skipped while another translation is waiting (it would wait for this one). */
+    /** a warm-up stopped by a recognition waits up to WARM_WAIT_MS for it, WARM_ROUNDS times at most */
+    private static final int WARM_ROUNDS = 4, WARM_WAIT_MS = 5000;
+
     private void warmPlamo(nie.translator.rtranslator.jane.PlamoTranslator pt) {
         try {
             plamoWarmExecutor.execute(() -> {
@@ -569,9 +579,22 @@ public class Translator extends NeuralNetworkApi {
                 try { Thread.sleep(300); } catch (InterruptedException e) { return; }
                 if (translating.get() > 0 || pt != plamoTranslator) return;
                 long t0 = android.os.SystemClock.elapsedRealtime();
+                int paused = 0;
                 try {
-                    pt.warmUp(() -> translating.get() > 0 || pt != plamoTranslator);   //a waiting translation goes first
-                    Log.i("plamo", "warm-up done in " + (android.os.SystemClock.elapsedRealtime() - t0) + "ms");
+                    //a recognition running (or starting) goes first: the warm-up waits for it and goes on where it
+                    //stopped (device magi.86: a 1.1 s warm-up step ran during an encoder pass)
+                    java.util.function.BooleanSupplier recognizing = nie.translator.rtranslator.voice_translation.neural_networks.voice.Recognizer::isActive;
+                    for (int round = 0; round < WARM_ROUNDS; round++) {
+                        long waitUntil = android.os.SystemClock.elapsedRealtime() + WARM_WAIT_MS;
+                        while (recognizing.getAsBoolean() && android.os.SystemClock.elapsedRealtime() < waitUntil) Thread.sleep(50);
+                        if (translating.get() > 0 || pt != plamoTranslator || recognizing.getAsBoolean()) return;
+                        pt.warmUp(() -> translating.get() > 0 || pt != plamoTranslator || recognizing.getAsBoolean());   //a waiting translation or recognition goes first
+                        if (!recognizing.getAsBoolean()) break;   //done, or stopped for a translation (that one reads the rest)
+                        paused++;
+                    }
+                    Log.i("plamo", "warm-up done in " + (android.os.SystemClock.elapsedRealtime() - t0) + "ms" + (paused > 0 ? " (paused " + paused + "x for recognition)" : ""));
+                } catch (InterruptedException e) {
+                    return;
                 } catch (Exception | UnsatisfiedLinkError e) {
                     Log.w("plamo", "warm-up failed: " + e.getClass().getSimpleName());
                 }
