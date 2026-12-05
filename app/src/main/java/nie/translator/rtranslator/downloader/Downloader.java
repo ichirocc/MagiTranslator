@@ -477,6 +477,23 @@ public class Downloader {
         }
     }
 
+    /** marker in an extracted folder while its unpack is not finished (see Recognizer.ensureNeModel) */
+    public static final String UNPACKING = ".unpacking";
+
+    /** true when the file already holds this zip entry: same size and same CRC-32 (size alone is not enough) */
+    static boolean sameAsEntry(File f, ZipEntry ze) {
+        if (ze.getSize() < 0 || ze.getCrc() < 0 || f.length() != ze.getSize()) return false;
+        java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+        byte[] buf = new byte[1 << 16];
+        try (InputStream in = new java.io.FileInputStream(f)) {
+            int n;
+            while ((n = in.read(buf)) > 0) crc.update(buf, 0, n);
+        } catch (IOException e) {
+            return false;
+        }
+        return crc.getValue() == ze.getCrc();
+    }
+
     private void unpackZip(String path, String zipname, UnpackListener listener) {
         if(unzipThread == null) {
             final int startGeneration;
@@ -510,6 +527,15 @@ public class Downloader {
 
                                 if (topFolder == null && filename.contains("/")) {
                                     topFolder = filename.substring(0, filename.indexOf("/"));
+                                    //while this file exists the folder mixes two versions (a newer zip over an
+                                    //older one, stopped half way): Recognizer does not load it (UNPACKING)
+                                    try {
+                                        File mark = new File(ZipSafety.resolve(path, topFolder), UNPACKING);
+                                        mark.getParentFile().mkdirs();
+                                        mark.createNewFile();
+                                    } catch (IOException e) {
+                                        e.printStackTrace();
+                                    }
                                 }
 
                                 File destFile;
@@ -524,10 +550,10 @@ public class Downloader {
                                 // --- RESUME LOGIC ---
                                 // If the final destination file/folder already exists, it was successfully
                                 // completely extracted in a previous run. We can safely skip it.
-                                // Only a file of the entry's size counts as extracted: a newer zip that unpacks
-                                // into the same folder (Whisper_ne_v2.zip over Whisper_ne.zip) must replace the
-                                // older files instead of keeping them.
-                                if (destFile.exists() && (ze.isDirectory() || (ze.getSize() >= 0 && destFile.length() == ze.getSize()))) {
+                                // Only a file with the entry's size and CRC counts as extracted: a newer zip that
+                                // unpacks into the same folder (Whisper_ne_v3.zip over v2) must replace the older
+                                // files, and v2 / v3 have encoders of exactly the same size.
+                                if (destFile.exists() && (ze.isDirectory() || sameAsEntry(destFile, ze))) {
                                     zis.closeEntry();
                                     continue;
                                 }
@@ -603,6 +629,14 @@ public class Downloader {
                             return;
                         }
 
+                        if (success && topFolder != null && !topFolder.isEmpty()) {
+                            try {
+                                Files.deleteIfExists(new File(ZipSafety.resolve(path, topFolder), UNPACKING).toPath());
+                            } catch (IOException e) {
+                                e.printStackTrace();
+                                success = false;
+                            }
+                        }
                         if (success) {
                             try {
                                 Files.delete(zipPath);

@@ -1215,6 +1215,12 @@ public class Recognizer extends NeuralNetworkApi {
         String dir = global.getFilesDir().getPath() + "/Whisper_ne/";
         //no batch cache initializer: with this model every utterance decodes one row (batchSize stays 1 below), so that
         //session was loaded and never run (memory and load time only)
+        //an unpack in progress or stopped half way (Whisper_ne_v3.zip over v2): the folder holds two models' files
+        if (new java.io.File(dir, nie.translator.rtranslator.downloader.Downloader.UNPACKING).exists()) {
+            neModelTried = false;   //look again next time: the finished unpack is used then
+            android.util.Log.w("recognizer", "Nepali Whisper still unpacking: base model used");
+            return false;
+        }
         String[] names = {"Whisper_encoder.onnx", "Whisper_cache_initializer.onnx", "Whisper_decoder.onnx"};
         for (String n : names) {
             if (!new java.io.File(dir + n).exists()) {

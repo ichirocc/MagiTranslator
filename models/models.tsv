@@ -16,3 +16,4 @@ Mozilla_vi.zip	c6c2dc34448337c3ee61e5d0d10140771323a812b8bc7ea161619c221f3b751f	
 Madlad.zip	ec3183e6106182938fe095d8e48057e2412ded278b560c2dc818c72cfedd682d	1482639037	https://github.com/niedev/OnnxModelsEnhancer/releases/download/v1.0.0-beta/Madlad.zip
 HY-MT.zip	15d5dd9b0634fa0daac27fd50a06ec46c940eaadac2409d51361d3aa0ce3aff8	1926506894	https://github.com/niedev/OnnxModelsEnhancer/releases/download/v1.0.0-beta/HY-MT.zip
 Whisper_ne_v2.zip	0f510d8a50f177a48e93c946c354dff3a44e41d7f694ec7ae13f320b57c1ec84	208119863	https://huggingface.co/ilprl/Whisper-Small-Nepali-ASR-OSLR54 (Apache-2.0); any-length encoder (marker any_length), exported by export-nepali-whisper.yml
+Whisper_ne_v3.zip	7a0db407d4703b1e96d009ea216a2ec00a46e59405c0befa8fe4d53ade844d10	210504165	https://huggingface.co/devrahulbanjara/whisper-small-nepali (Apache-2.0); any-length encoder (marker any_length), exported by export-nepali-whisper.yml
