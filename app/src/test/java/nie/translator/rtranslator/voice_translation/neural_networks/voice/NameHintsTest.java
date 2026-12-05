@@ -27,6 +27,9 @@ public class NameHintsTest {
         check("古田さん、こんにちは".equals(NameHints.fix("フルッタさん、こんにちは", set)), "misheard form -> name");
         check("古田さんと古田さん".equals(NameHints.fix("フルーターさんとウルタさん", set)), "longest form first, all forms");
         check("フルーツ".equals(NameHints.fix("フルーツ", set)), "other words unchanged");
+        check("大日方さん、上條さん".equals(NameHints.builtInFix("オビナタさん、かみじょうさん")), "built-in Nagano surnames (magi.117)");
+        check("落ち着かない様子です".equals(NameHints.builtInFix("落ち着かない様子です")), "様子 is no honorific");
+        check("ホリが深い".equals(NameHints.builtInFix("ホリが深い")), "short reading only before an honorific");
         String v = "伊藤=イトウ,鈴木=スズキ";
         check("伊藤さんに会いたいです".equals(NameHints.fix("いどうさんに会いたいです", v)), "other voicing, hiragana -> name");
         check("鈴木さん".equals(NameHints.fix("ススキさん", v)), "voicing dropped -> name");

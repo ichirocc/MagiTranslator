@@ -248,7 +248,46 @@ public final class NameHints {
             "ハタ", "畑",
             "コバ", "木場",
             "フルタ", "古田",
-            "オオツキ", "大月"};
+            "オオツキ", "大月",
+            // magi.117: more common Nagano surnames (one spelling per reading; 伊東/中嶋/澤 share a reading, 武井/河西 have several)
+            "カミジョウ", "上條",
+            "サカイ", "酒井",
+            "オオイケ", "大池",
+            "ツカダ", "塚田",
+            "テラシマ", "寺島",
+            "フルカワ", "古川",
+            "オサダ", "長田",
+            "タカギ", "高木",
+            "オオクボ", "大久保",
+            "イイジマ", "飯島",
+            "ヨコザワ", "横沢",
+            "ホソダ", "細田",
+            "タカミザワ", "高見沢",
+            "ウスイ", "臼井",
+            "オグラ", "小椋",
+            "オビナタ", "大日方",
+            "アライ", "新井",
+            "キタノ", "北野",
+            "モリヤマ", "森山",
+            "イザワ", "伊沢",
+            "カニサワ", "蟹沢",
+            "コシイシ", "輿石",
+            "イガラシ", "五十嵐",
+            "コスダ", "小須田",
+            "サカタ", "坂田",
+            "タカヤマ", "高山",
+            "ムラマツ", "村松",
+            "オノ", "小野",
+            "イワサキ", "岩崎",
+            "シモムラ", "下村",
+            "ノグチ", "野口",
+            "ハヤシベ", "林部",
+            "マスダ", "増田",
+            "ハマ", "浜",
+            "ホリ", "堀",
+            "フセ", "布施",
+            "ニキ", "二木",
+    };
     private static final java.util.Map<String, String> NAGANO_BY_READING = new java.util.HashMap<>();
     private static final java.util.regex.Pattern NAGANO_KANA;
     static {
@@ -267,7 +306,7 @@ public final class NameHints {
         String alt = String.join("|", keys);
         //not inside a longer katakana word (ナカムラタさん stays); a hiragana name may follow a particle (と, の)
         NAGANO_KANA = java.util.regex.Pattern.compile("(?<![\\p{InKatakana}ー])(" + alt
-                + ")(?=さん|さま|様|くん|君|ちゃん|先生|氏)");
+                + ")(?=さん|さま|様(?![子々])|くん|君|ちゃん|先生|氏)");   //様子 / 様々 are no honorific (落ち着かない様子)
     }
 
     private static String toHiragana(String katakana) {
