@@ -479,6 +479,15 @@ public final class NameHints {
             for (String[] p : pairs) {
                 if (text.startsWith(p[0], i) && wholeWord(text, i, i + p[0].length())) { out.append(p[1]); i += p[0].length(); continue outer; }
             }
+            //a kana form of 3+ letters also matches with other voicing (いどう for イトウ, すすき for スズキ):
+            //Whisper often mishears voicing, so the registered reading need not list every variant
+            for (String[] p : pairs) {
+                int n = p[0].length();
+                if (n < 3 || i + n > text.length() || !allKana(p[0]) || !allKana(text.substring(i, i + n))) continue;
+                if (unvoiced(text.substring(i, i + n)).equals(unvoiced(p[0])) && wholeWord(text, i, i + n)) {
+                    out.append(p[1]); i += n; continue outer;
+                }
+            }
             out.append(text.charAt(i++));
         }
         return out.toString();
@@ -494,6 +503,23 @@ public final class NameHints {
         if (katakana(first) && katakana(before)) return false;
         if (katakana(last) && katakana(after)) return false;
         return !(hiragana(first) && hiragana(before));
+    }
+
+    private static boolean allKana(String s) {
+        for (int k = 0; k < s.length(); k++) if (!katakana(s.charAt(k)) && !hiragana(s.charAt(k))) return false;
+        return true;
+    }
+
+    /** hiragana without voicing marks: イドウ / いどう / いとう -> いとう */
+    static String unvoiced(String s) {
+        StringBuilder b = new StringBuilder(s.length());
+        for (int k = 0; k < s.length(); k++) {
+            char c = s.charAt(k);
+            if (c >= '\u30A1' && c <= '\u30F6') c = (char) (c - 0x60);
+            String d = java.text.Normalizer.normalize(String.valueOf(c), java.text.Normalizer.Form.NFD);
+            b.append(d.charAt(0));
+        }
+        return b.toString();
     }
 
     private static boolean katakana(char c) { return (c >= '\u30A1' && c <= '\u30FA') || c == '\u30FC'; }

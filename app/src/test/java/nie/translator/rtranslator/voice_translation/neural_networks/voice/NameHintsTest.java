@@ -27,6 +27,10 @@ public class NameHintsTest {
         check("古田さん、こんにちは".equals(NameHints.fix("フルッタさん、こんにちは", set)), "misheard form -> name");
         check("古田さんと古田さん".equals(NameHints.fix("フルーターさんとウルタさん", set)), "longest form first, all forms");
         check("フルーツ".equals(NameHints.fix("フルーツ", set)), "other words unchanged");
+        String v = "伊藤=イトウ,鈴木=スズキ";
+        check("伊藤さんに会いたいです".equals(NameHints.fix("いどうさんに会いたいです", v)), "other voicing, hiragana -> name");
+        check("鈴木さん".equals(NameHints.fix("ススキさん", v)), "voicing dropped -> name");
+        check("イドウする".equals(NameHints.fix("イドウする", "伊藤=イト")), "short forms only exact");
         check("フルタ".equals(NameHints.fix("フルタ", "山田")), "no forms -> unchanged");
         check("古田".equals(NameHints.fix("フルタ", "古田＝フルタ")), "full-width =");
         check("フルタイムで古田さん".equals(NameHints.fix("フルタイムでフルタさん", "古田=フルタ")), "not inside a longer katakana word");
