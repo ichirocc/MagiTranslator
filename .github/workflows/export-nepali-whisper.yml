@@ -2,7 +2,7 @@ name: Export Nepali Whisper
 
 # Converts the Nepali fine-tuned Whisper-small (ilprl/Whisper-Small-Nepali-ASR-OSLR54, Apache-2.0) into the
 # app's split ONNX layout with tools/whisper_ne, checks it against the Hugging Face model, and uploads
-# Whisper_ne.zip (Whisper_ne/{encoder,cache_initializer,decoder}.onnx, int8 encoder/decoder) to the
+# Whisper_ne_v2.zip (Whisper_ne/{encoder,cache_initializer,decoder}.onnx + any_length, int8 encoder/decoder) to the
 # "models-v1" release. The SHA-256 and size are printed in the job summary: copy them into
 # models/models.tsv and ModelSources. An asset already in the release is never replaced.
 on:
@@ -23,7 +23,7 @@ jobs:
       TAG: models-v1
       MODEL: ilprl/Whisper-Small-Nepali-ASR-OSLR54
       # v2 (2026-12-05): dynamic frame axis, the app encodes only the spoken part (marker file any_length).
-      # Whisper_ne.zip (fixed 3000 frames) stays in the release for older app versions and as a fallback.
+      # Whisper_ne.zip (the fixed 3000-frame v1) was removed from the release in magi.126.
       ASSET: Whisper_ne_v2.zip
     steps:
       - uses: actions/checkout@v7
