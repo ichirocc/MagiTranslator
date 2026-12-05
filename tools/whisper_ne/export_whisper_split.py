@@ -19,6 +19,7 @@ Layer/head counts are read from the HF config.  NOTE: the app currently hard-cod
 pipeline testing on a PC, it will NOT run in the app unchanged.
 """
 import argparse
+import inspect
 import os
 
 import numpy as np
@@ -85,8 +86,10 @@ class Encoder(nn.Module):
         h = nn.functional.gelu(e.conv1(input_features))
         h = nn.functional.gelu(e.conv2(h)).permute(0, 2, 1)
         h = h + e.embed_positions.weight[: h.shape[1]]
+        # transformers 4.x needs layer_head_mask (positional), 5.x has no such argument
+        extra = {"layer_head_mask": None} if "layer_head_mask" in inspect.signature(e.layers[0].forward).parameters else {}
         for layer in e.layers:
-            o = layer(h, attention_mask=None)
+            o = layer(h, attention_mask=None, **extra)
             h = o[0] if isinstance(o, tuple) else o
         return e.layer_norm(h)
 
