@@ -42,9 +42,11 @@ public final class JaNormalizer {
     public static String modernize(String ja) {
         if (ja == null || ja.isEmpty()) return ja == null ? "" : ja;
         String t = ja;
-        for (String[] r : MODERN) t = t.replaceAll(r[0], r[1]);
+        //compiled once: replaceAll compiled the ~150 patterns on every call (about 170 KB of garbage per sentence)
+        for (int i = 0; i < MODERN_P.length; i++) t = MODERN_P[i].matcher(t).replaceAll(MODERN[i][1]);
         return t;
     }
+    private static final java.util.regex.Pattern[] MODERN_P;
 
     private static final String[][] MODERN = {
             // Shinshu (Nagano) dialect, for the model only (the shown text keeps the words): read in the standard
@@ -123,6 +125,10 @@ public final class JaNormalizer {
             {"(?:なきゃ|なくちゃ)(?=いけない|ならない)", "なければ"},
             {"(?:なきゃ|なくちゃ)(?=よ|ね|[。！？!?、…]|$)", "なければならない"},
     };
+    static {
+        MODERN_P = new java.util.regex.Pattern[MODERN.length];
+        for (int i = 0; i < MODERN.length; i++) MODERN_P[i] = java.util.regex.Pattern.compile(MODERN[i][0]);
+    }
 
     /** Adds an explicit sentence end; Madlad translates complete sentences more faithfully. */
     public static String ensureSentenceEnd(String s) {
