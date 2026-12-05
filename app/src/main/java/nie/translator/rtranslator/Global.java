@@ -403,14 +403,14 @@ public class Global extends Application implements DefaultLifecycleObserver {
         });
     }
 
-    /** Nepali fine-tuned Whisper: Whisper_ne.zip unpacks to files/Whisper_ne/, which Recognizer.ensureNeModel loads. */
+    /** Nepali fine-tuned Whisper: Whisper_ne_v2.zip (any-length encoder, marker file any_length) unpacks to files/Whisper_ne/, which Recognizer.ensureNeModel loads. */
     public DownloadGroupInfo getWhisperNeDownloadInfo(){
         return new DownloadGroupInfo(new DownloadInfo[]{
                 new DownloadInfo(
-                        "Whisper_ne.zip",
-                        nie.translator.rtranslator.downloader.ModelSources.url("Whisper_ne.zip"),
+                        "Whisper_ne_v2.zip",
+                        nie.translator.rtranslator.downloader.ModelSources.url("Whisper_ne_v2.zip"),
                         getFilesDir().getAbsolutePath() + "/",
-                        203238,
+                        203243,
                         true,
                         true)
         });

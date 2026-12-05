@@ -53,6 +53,7 @@ public final class ModelSources {
         m.put("Madlad.zip", "ec3183e6106182938fe095d8e48057e2412ded278b560c2dc818c72cfedd682d");
         m.put("HY-MT.zip", "15d5dd9b0634fa0daac27fd50a06ec46c940eaadac2409d51361d3aa0ce3aff8");
         m.put("Whisper_ne.zip", "45d700c35eeb1a48b36e53b8d5e26b4271692926c35ae2613e34b896a1e7c881");
+        m.put("Whisper_ne_v2.zip", "0f510d8a50f177a48e93c946c354dff3a44e41d7f694ec7ae13f320b57c1ec84");
         SHA256 = Collections.unmodifiableMap(m);
     }
 
