@@ -96,6 +96,9 @@ public class JaCareAsrFixTest {
         eq("東京スカイツリーはいつ完成しましたか", JaCareAsrFix.fix("東京スカイツリーは、 スカン性しましたか"));
         eq("抗生物質は食後に塗ってください", JaCareAsrFix.fix("構成物質は食物に塗ってください"));
         eq("小林先生に連絡してください", JaCareAsrFix.fix("小林のお季節性に連絡してください"));
+        eq("お先に失礼します", JaCareAsrFix.fix("お尻にセスマース"));
+        eq("では、お先に失礼します", JaCareAsrFix.fix("で、付近性します"));
+        eq("お尻に薬を塗ります", JaCareAsrFix.fix("お尻に薬を塗ります"));
         eq("植物に水をあげます。", JaCareAsrFix.fix("植物に水をあげます。"));
         eq("生徒に会いました。", JaCareAsrFix.fix("生徒に会いました。"));
         eq("部屋番号は707号室です。", JaCareAsrFix.fix("部屋番号は7例、7号室です。"));
