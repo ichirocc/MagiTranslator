@@ -39,6 +39,11 @@ public class NameHintsTest {
         check("古田さんと大月さん".equals(NameHints.fix("フルタさんとおおつきさん", "")), "built-in default names: 古田, 大月");
         check("小布施から小諸へ".equals(NameHints.fix("オブセからコモロへ", "")), "built-in default places");
         check("せなかの".equals(NameHints.fix("せなかの", "")), "place: not inside hiragana");
+        check("上田市と茅野へ".equals(NameHints.fix("ウエダシとチノへ", "")), "short places: katakana");
+        check("うえだから".equals(NameHints.fix("うえだから", "")), "short places: not from hiragana");
+        check("原田さんと原さん".equals(NameHints.fix("ハラダさんとハラさん", "")), "names: longest first");
+        check("おはらさん".equals(NameHints.fix("おはらさん", "")), "2-kana names: not from hiragana");
+        check("胡桃沢さん".equals(NameHints.fix("くるみざわさん", "")), "names: hiragana");
         check("両角先生".equals(NameHints.fix("もろずみ先生", "")), "Nagano names: hiragana");
         check("ナカムラタさん".equals(NameHints.fix("ナカムラタさん", "")), "Nagano names: not inside a longer word");
         check("タパさん".equals(NameHints.fix("タパさん", "")), "other names unchanged");

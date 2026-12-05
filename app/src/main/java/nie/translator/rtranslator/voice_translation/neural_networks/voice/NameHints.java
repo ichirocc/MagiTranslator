@@ -143,20 +143,118 @@ public final class NameHints {
             "カネコ", "金子",
             "ミヤイリ", "宮入",
             "ヒラバヤシ", "平林",
-            "タケイ", "武居",
+            "オザワ", "小沢",
+            "ナカザワ", "中沢",
+            "ミサワ", "三沢",
+            "イケダ", "池田",
+            "ハラ", "原",
+            "ハヤシ", "林",
+            "オオタ", "太田",
+            "タケダ", "武田",
+            "イデ", "井出",
+            "アルガ", "有賀",
+            "ゴミ", "五味",
+            "オグチ", "小口",
+            "ミヤタ", "宮田",
+            "ウエノ", "上野",
+            "キノシタ", "木下",
+            "アオキ", "青木",
+            "イシカワ", "石川",
+            "オガワ", "小川",
+            "ナカヤマ", "中山",
+            "マキノ", "牧野",
+            "ヨコヤマ", "横山",
+            "クマイ", "熊井",
+            "コダイラ", "小平",
+            "クルミザワ", "胡桃沢",
+            "イチノセ", "一ノ瀬",
+            "ソヤ", "征矢",
+            "ネバシ", "根橋",
+            "クラシナ", "倉科",
+            "ミヤオ", "宮尾",
+            "コシハラ", "腰原",
+            "シオハラ", "塩原",
+            "カサハラ", "笠原",
+            "セキ", "関",
+            "ホリウチ", "堀内",
+            "カナイ", "金井",
+            "ヨダ", "依田",
+            "イグチ", "井口",
+            "ウスダ", "臼田",
+            "ササキ", "佐々木",
+            "クロイワ", "黒岩",
+            "ワカバヤシ", "若林",
+            "クリバヤシ", "栗林",
+            "コミヤマ", "小宮山",
+            "ミヤザキ", "宮崎",
+            "ヤマギシ", "山岸",
+            "ヤナギハラ", "柳原",
+            "ソネハラ", "曽根原",
+            "ヒグチ", "樋口",
+            "シラトリ", "白鳥",
+            "アサカワ", "浅川",
+            "シモダイラ", "下平",
+            "タケムラ", "竹村",
+            "ミヤガワ", "宮川",
+            "アカヌマ", "赤沼",
+            "スガヌマ", "菅沼",
+            "トドロキ", "等々力",
+            "カタギリ", "片桐",
+            "キタハラ", "北原",
+            "オアナ", "小穴",
+            "ハラダ", "原田",
+            "ヤザキ", "矢崎",
+            "ナトリ", "名取",
+            "ハナオカ", "花岡",
+            "カラキ", "唐木",
+            "イケガミ", "池上",
+            "ミヤモト", "宮本",
+            "ウチヤマ", "内山",
+            "ヤマダ", "山田",
+            "ヨシダ", "吉田",
+            "カトウ", "加藤",
+            "ムラタ", "村田",
+            "キムラ", "木村",
+            "マツモト", "松本",
+            "ナカガワ", "中川",
+            "コヤマ", "小山",
+            "オオイ", "大井",
+            "ミヤサワ", "宮沢",
+            "オギハラ", "荻原",
+            "ツキオカ", "月岡",
+            "ヤマウチ", "山内",
+            "ノザワ", "野沢",
+            "クボ", "久保",
+            "ヒラノ", "平野",
+            "ニシムラ", "西村",
+            "イノウエ", "井上",
+            "マツシマ", "松島",
+            "カミヤ", "神谷",
+            "ミズノ", "水野",
+            "ナカツカ", "中塚",
+            "モリ", "森",
+            "オバラ", "小原",
+            "カワシマ", "川島",
+            "ハタ", "畑",
+            "コバ", "木場",
             "フルタ", "古田",
             "オオツキ", "大月"};
     private static final java.util.Map<String, String> NAGANO_BY_READING = new java.util.HashMap<>();
     private static final java.util.regex.Pattern NAGANO_KANA;
     static {
-        StringBuilder alt = new StringBuilder();
+        java.util.List<String> keys = new java.util.ArrayList<>();
         for (int i = 0; i < NAGANO.length; i += 2) {
             String kata = NAGANO[i], hira = toHiragana(kata);
             NAGANO_BY_READING.put(kata, NAGANO[i + 1]);
-            NAGANO_BY_READING.put(hira, NAGANO[i + 1]);
-            if (alt.length() > 0) alt.append('|');
-            alt.append(kata).append('|').append(hira);
+            keys.add(kata);
+            //a 2-kana hiragana reading is too often the end of another word (おはらさん, こもりさん): katakana only
+            if (kata.length() >= 3) {
+                NAGANO_BY_READING.put(hira, NAGANO[i + 1]);
+                keys.add(hira);
+            }
         }
+        keys.sort((a, b) -> b.length() - a.length());   //longest first: ハラダ before ハラ
+        String alt = String.join("|", keys);
         //not inside a longer katakana word (ナカムラタさん stays); a hiragana name may follow a particle (と, の)
         NAGANO_KANA = java.util.regex.Pattern.compile("(?<![\\p{InKatakana}ー])(" + alt
                 + ")(?=さん|さま|様|くん|君|ちゃん|先生|氏)");
@@ -195,6 +293,71 @@ public final class NameHints {
             "ミノワ", "箕輪",
             "タツノ", "辰野",
             "ミナミミノワ", "南箕輪",
+            "ナガノ", "長野",
+            "ウエダ", "上田",
+            "イイダ", "飯田",
+            "チノ", "茅野",
+            "スワ", "諏訪",
+            "イナ", "伊那",
+            "サク", "佐久",
+            "キソ", "木曽",
+            "サクホ", "佐久穂",
+            "ナガワ", "長和",
+            "ヤマガタムラ", "山形村",
+            "マツカワ", "松川",
+            "タカモリ", "高森",
+            "アチ", "阿智",
+            "ネバ", "根羽",
+            "ヒラヤ", "平谷",
+            "ウルギ", "売木",
+            "ヤスオカ", "泰阜",
+            "トヨオカ", "豊丘",
+            "オオシカ", "大鹿",
+            "オオクワ", "大桑",
+            "キソフクシマ", "木曽福島",
+            "ナライ", "奈良井",
+            "ツマゴ", "妻籠",
+            "マゴメ", "馬籠",
+            "オタリ", "小谷",
+            "タカヤマムラ", "高山村",
+            "シナノマチ", "信濃町",
+            "イイツナ", "飯綱",
+            "サカキ", "坂城",
+            "スワコ", "諏訪湖",
+            "キリガミネ", "霧ヶ峰",
+            "ノベヤマ", "野辺山",
+            "ホタカ", "穂高",
+            "トヨシナ", "豊科",
+            "アカシナ", "明科",
+            "ホリガネ", "堀金",
+            "シガコウゲン", "志賀高原",
+            "トガクシ", "戸隠",
+            "キジマダイラ", "木島平",
+            "サカエムラ", "栄村",
+            "ベッショオンセン", "別所温泉",
+            "アサマヤマ", "浅間山",
+            "チクマガワ", "千曲川",
+            "テンリュウガワ", "天竜川",
+            "サイガワ", "犀川",
+            "ノリクラ", "乗鞍",
+            "シオダ", "塩田",
+            "サナダ", "真田",
+            "カミイナ", "上伊那",
+            "シモイナ", "下伊那",
+            "キタアルプス", "北アルプス",
+            "ハクバムラ", "白馬村",
+            "ミノワマチ", "箕輪町",
+            "ナガノシ", "長野市",
+            "マツモトシ", "松本市",
+            "ウエダシ", "上田市",
+            "イイダシ", "飯田市",
+            "スワシ", "諏訪市",
+            "イナシ", "伊那市",
+            "サクシ", "佐久市",
+            "チノシ", "茅野市",
+            "アヅミノ", "安曇野",
+            "ナカノシ", "中野市",
+            "ヤマノウチマチ", "山ノ内町",
             "ナカノ", "中野",
             "コモロ", "小諸",
             "オブセ", "小布施",
@@ -205,6 +368,9 @@ public final class NameHints {
             "ナギソ", "南木曽",
             "ハラムラ", "原村",
             "フジミ", "富士見"};
+    /** 3-kana places whose hiragana is not a common word, so also written as kanji from hiragana */
+    private static final java.util.Set<String> HIRAGANA_SHORT_PLACES = new java.util.HashSet<>(java.util.Arrays.asList(
+            "オカヤ", "スザカ", "ハクバ", "チクマ", "トウミ", "ミノワ", "タツノ", "コモロ", "オブセ", "ミヨタ", "ナカノ"));
     private static final java.util.Map<String, String> PLACE_BY_READING = new java.util.HashMap<>();
     private static final java.util.regex.Pattern PLACE_KANA;
     static {
@@ -212,9 +378,12 @@ public final class NameHints {
         for (int i = 0; i < NAGANO_PLACES.length; i += 2) {
             String kata = NAGANO_PLACES[i], hira = toHiragana(kata);
             PLACE_BY_READING.put(kata, NAGANO_PLACES[i + 1]);
-            PLACE_BY_READING.put(hira, NAGANO_PLACES[i + 1]);
             keys.add(kata);
-            keys.add(hira);
+            //short hiragana readings are also common words (うえだから, ならいに, さかきを): katakana only
+            if (kata.length() >= 4 || HIRAGANA_SHORT_PLACES.contains(kata)) {
+                PLACE_BY_READING.put(hira, NAGANO_PLACES[i + 1]);
+                keys.add(hira);
+            }
         }
         keys.sort((a, b) -> b.length() - a.length());   //longest first: ミナミミノワ before ミノワ
         //katakana: a whole katakana word only; hiragana: not followed by more hiragana of a longer word is not
