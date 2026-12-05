@@ -327,12 +327,15 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             }else{
                 this.originalTextToBeTranslated.setVisibility(View.GONE);
             }
+            String shown = text;
+            //display only: the numbers of the original next to those of the translation (9時 -> 9), not spoken
+            String numbers = nie.translator.rtranslator.tools.gui.NumberEcho.line(originalTextToBeTranslated, text);
+            if (numbers != null) shown = shown + "\n" + numbers;
             if (nie.translator.rtranslator.jane.ReviewMarks.isMarked(text)) {
                 //display only: the message text itself (TTS, copy, history) stays unchanged
-                this.text.setText(text + "\n" + this.text.getContext().getString(R.string.translation_needs_review));
-            } else {
-                this.text.setText(text);
+                shown = shown + "\n" + this.text.getContext().getString(R.string.translation_needs_review);
             }
+            this.text.setText(shown);
         }
 
         public boolean isPlayingTTS() {
