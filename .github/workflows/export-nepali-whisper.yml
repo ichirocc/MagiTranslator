@@ -22,7 +22,9 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       TAG: models-v1
       MODEL: ilprl/Whisper-Small-Nepali-ASR-OSLR54
-      ASSET: Whisper_ne.zip
+      # v2 (2026-12-05): dynamic frame axis, the app encodes only the spoken part (marker file any_length).
+      # Whisper_ne.zip (fixed 3000 frames) stays in the release for older app versions and as a fallback.
+      ASSET: Whisper_ne_v2.zip
     steps:
       - uses: actions/checkout@v7
 
@@ -52,7 +54,7 @@ jobs:
         working-directory: tools/whisper_ne
         run: |
           mkdir -p pkg/Whisper_ne
-          for f in Whisper_encoder.onnx Whisper_cache_initializer.onnx Whisper_decoder.onnx; do cp "out_int8/$f" pkg/Whisper_ne/; done
+          for f in Whisper_encoder.onnx Whisper_cache_initializer.onnx Whisper_decoder.onnx any_length; do cp "out_int8/$f" pkg/Whisper_ne/; done
           (cd pkg && zip -r -X "../$ASSET" Whisper_ne)
           sha=$(sha256sum "$ASSET" | cut -d' ' -f1); size=$(stat -c %s "$ASSET")
           ls -l pkg/Whisper_ne
