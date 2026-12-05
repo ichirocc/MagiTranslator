@@ -816,7 +816,12 @@ public class Recognizer extends NeuralNetworkApi {
                                     && !PromptContext.retryCopy(prompt, content, outputProbability1)) {
                                 android.util.Log.i("result", "like the prompt but sure and new words: kept (score > " + PromptContext.KEEP_COPY_SCORE + ")");
                             }
-                            if (prompt != null && !silent && !UNDEFINED_TEXT.equals(text) && PromptContext.retryCopy(prompt, content, outputProbability1)) {
+                            //unsure with a prompt: a sentence made up from the prompt on TV sound (device magi.91 17:40:57:
+                            //「お薬を入れてください。」 score -1.24 on no speech, after 「…お薬になります」): once more without it
+                            boolean unsurePrompted = prompt != null && !silent && !UNDEFINED_TEXT.equals(text)
+                                    && outputProbability1 < LOGPROB_THRESHOLD && !PromptContext.retryCopy(prompt, content, outputProbability1);
+                            if (unsurePrompted) android.util.Log.i("result", "prompted and unsure (score " + outputProbability1 + " < " + LOGPROB_THRESHOLD + "): transcribed again without the prompt");
+                            if (prompt != null && !silent && !UNDEFINED_TEXT.equals(text) && (unsurePrompted || PromptContext.retryCopy(prompt, content, outputProbability1))) {
                                 //the prompt written out again (on noise or silence): this part once more without it
                                 data.noPrompt = true;
                                 if (data.gen != generation.get()) {
