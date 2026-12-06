@@ -80,7 +80,10 @@ object AndroidJaAsr {
                         //no recognition service, language, permission or quota: not again for a while
                         if (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED || error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE
                             || error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS || error == SpeechRecognizer.ERROR_TOO_MANY_REQUESTS
-                            || error == SpeechRecognizer.ERROR_CLIENT) unusableUntil = System.currentTimeMillis() + 600_000L
+                            || error == SpeechRecognizer.ERROR_CLIENT) {
+                            unusableUntil = System.currentTimeMillis() + 600_000L
+                            Log.w(TAG, "error $error: not used for 10 min, Gemini or Whisper recognise Japanese")
+                        }
                         latch.countDown()
                     }
                     override fun onResults(b: Bundle?) {
@@ -98,11 +101,12 @@ object AndroidJaAsr {
                     putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
                     putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
                     putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, 16000)
-                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 500L)
+                    putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2000L)   //desk review magi.171: 500 ms ended a part at its first pause (rest unheard)
                 })
             } catch (e: Exception) {
                 verdict = "start failed ${e.javaClass.simpleName}"
                 unusableUntil = System.currentTimeMillis() + 600_000L
+                Log.w(TAG, "start failed: not used for 10 min")
                 latch.countDown()
             }
         }
