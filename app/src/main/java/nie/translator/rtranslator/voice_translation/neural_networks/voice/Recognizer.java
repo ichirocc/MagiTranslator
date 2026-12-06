@@ -432,6 +432,7 @@ public class Recognizer extends NeuralNetworkApi {
         recognizing = true;
         active = true;
         DataContainer polled = dataToRecognize.pollFirst();
+        if (polled != compareData) clearCompare();   //magi.166: a comparison belongs to one part (its re-pass included)
         if (polled != null) {   //how long the audio waited for the recognizer, and how many wait behind it
             android.util.Log.i("queue", "recognition waited " + (SystemClock.elapsedRealtime() - polled.queuedAtMs) + "ms, " + dataToRecognize.size() + " behind");
         }
@@ -465,6 +466,13 @@ public class Recognizer extends NeuralNetworkApi {
                 g = null;
             }
             //a sound tag or no letter at all (「[音楽]」「…」) is not speech: the same rule as for Whisper's text
+            final boolean compare = g != null && "ja".equals(bareLanguage(polled.languageCode))
+                    && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(AsrArbiter.KEY, false);
+            if (compare && PhraseSplit.isNoise(g, 0)) {
+                //magi.166 compare mode: Whisper decides this part alone
+                android.util.Log.i("asr_compare", "gemini noise (" + g.length() + " chars): Whisper alone");
+                g = null;
+            }
             if (g != null && PhraseSplit.isNoise(g, 0)) {
                 android.util.Log.i("result", "dropped as noise (gemini): " + g.length() + " chars");
                 notifyResult(UNDEFINED_TEXT, polled.languageCode, 0, true);
@@ -474,6 +482,16 @@ public class Recognizer extends NeuralNetworkApi {
             //magi.163 desk review: a letter outside the language's scripts (vi: Latin only) -> Whisper recognises it
             if (g != null && isWrongScript(g, bareLanguage(polled.languageCode))) {
                 android.util.Log.i("gemini_asr", "wrong script: Whisper used");
+                g = null;
+            }
+            if (g != null && compare) {
+                //magi.166 compare mode: Whisper recognises this part too; notifyResult picks one (AsrArbiter)
+                android.util.Log.i("asr_compare", "gemini: " + nie.translator.rtranslator.tools.PrivacyLog.text(g) + " (Whisper next)");
+                compareData = polled;
+                compareGemini = g;
+                compareGen = polled.gen;
+                compareAudioMs = polled.data == null ? 0 : polled.data.length / 16L;
+                synchronized (this) { comparePrevious = recentJa.peekLast(); }
                 g = null;
             }
             if (g != null) {
@@ -1534,6 +1552,13 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     private void notifyResult(String text, String languageCode, double confidenceScore, boolean isFinal) {
+        if (isFinal && compareGemini != null) {
+            String[] t = {text};
+            double[] sc = {confidenceScore};
+            arbitrate(t, sc, languageCode);
+            text = t[0];
+            confidenceScore = sc[0];
+        }
         text = careFixed(text, languageCode);
         if (isFinal && text != null && !UNDEFINED_TEXT.equals(text)) {
             android.util.Log.i("metrics", "asr_out id=" + nie.translator.rtranslator.tools.PrivacyLog.id(text) + " lang=" + bareLanguage(languageCode)
@@ -1561,6 +1586,55 @@ public class Recognizer extends NeuralNetworkApi {
         }
     }
 
+
+    //magi.166, setting "compare Gemini and Whisper": the part being compared and Gemini's text for it (recognizer thread)
+    private DataContainer compareData;
+    private String compareGemini, comparePrevious;
+    private int compareGen;
+    private long compareAudioMs;
+
+    private void clearCompare() {
+        compareData = null;
+        compareGemini = null;
+        comparePrevious = null;
+    }
+
+    /** Whisper's final text for the compared part (text[0], score[0]) becomes the picked one (AsrArbiter) */
+    private void arbitrate(String[] text, double[] score, String languageCode) {
+        String gemini = compareGemini;
+        String previous = comparePrevious;
+        DataContainer data = compareData;
+        long audioMs = compareAudioMs;
+        boolean sameGen = compareGen == generation.get();
+        clearCompare();
+        if (!sameGen) return;   //stopped meanwhile: dropped as before
+        boolean whisperKept = text[0] != null && !UNDEFINED_TEXT.equals(text[0]);
+        String w = whisperKept ? careFixed(text[0], languageCode) : null;
+        String gf = careFixed(gemini, languageCode);
+        java.util.List<String> names = new java.util.ArrayList<>();
+        for (String e : NameHints.entries(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(NameHints.KEY, ""))) names.add(NameHints.name(e));
+        AsrArbiter.Pick p = AsrArbiter.pick(gf, w, score[0], audioMs, names, previous);
+        String chosen = p.drop ? "drop" : p.gemini ? "gemini" : "whisper";
+        boolean agree = gf.equals(w);
+        android.util.Log.i("asr_compare", "-> " + chosen + " (points gemini " + p.geminiPoints + " / whisper " + p.whisperPoints
+                + ", score " + Math.round(score[0] * 100) / 100.0 + (agree ? ", same text" : "") + "): gemini "
+                + nie.translator.rtranslator.tools.PrivacyLog.text(gf) + " / whisper " + nie.translator.rtranslator.tools.PrivacyLog.text(w == null ? "(none)" : w));
+        android.util.Log.i("metrics", "asr_pick pick=" + chosen + " agree=" + agree + " g=" + p.geminiPoints + " w=" + p.whisperPoints
+                + " score=" + Math.round(score[0] * 100) / 100.0 + " audio_ms=" + audioMs);
+        if (p.drop) {
+            text[0] = UNDEFINED_TEXT;
+        } else if (p.gemini && !agree) {
+            text[0] = gemini;
+            score[0] = 0;
+            //Whisper's text is not what was kept: not the next part's prompt nor its word hints
+            if (data != null) promptContext.forget(data.contextKey);
+            synchronized (this) {
+                if (whisperKept && !recentJa.isEmpty()) recentJa.pollLast();
+                recentJa.addLast(gf);
+                while (recentJa.size() > RECENT_JA_RESULTS) recentJa.removeFirst();
+            }
+        }
+    }
 
     /** file name of the last saved Japanese part that was kept (recognised, not noise): the GenAI probe's input */
     public static volatile String lastKeptAudio = null;

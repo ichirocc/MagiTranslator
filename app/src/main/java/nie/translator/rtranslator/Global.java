@@ -133,7 +133,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
             android.content.SharedPreferences sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this);
             StringBuilder c = new StringBuilder("config");
             for (String k : new String[]{"cpuSplitLanes", "whisperReducedRam", "useTatoeba", "walkieTalkieAutoTTS", "isMicAutomatic",
-                    "saveRecognitionAudio", "logConversationText", "geminiJaAsr", "geminiViAsr", "nanoJaNe", "nanoJaVi"}) {
+                    "saveRecognitionAudio", "logConversationText", "geminiJaAsr", "asrCompareJa", "geminiViAsr", "nanoJaNe", "nanoJaVi"}) {
                 Object v = sp.getAll().get(k);
                 c.append(' ').append(k).append('=').append(v == null ? "default" : v);
             }
