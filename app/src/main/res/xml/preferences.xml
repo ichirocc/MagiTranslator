@@ -113,6 +113,12 @@
             android:summary="@string/preference_description_gemini_ja_asr"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="geminiViAsr"
+            android:defaultValue="false"
+            android:title="@string/preference_title_gemini_vi_asr"
+            android:summary="@string/preference_description_gemini_vi_asr"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="nanoJaNe"
             android:defaultValue="false"
             android:title="@string/preference_title_nano_ja_ne"

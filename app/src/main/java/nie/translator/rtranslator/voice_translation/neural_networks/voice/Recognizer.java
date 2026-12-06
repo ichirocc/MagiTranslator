@@ -366,8 +366,8 @@ public class Recognizer extends NeuralNetworkApi {
         //adversarial desk review magi.161: started here, on the caller's thread. Started inside the queued task it
         //waited on the single "recognizer" thread until the part before was recognised (Whisper included), so
         //Gemini never ran beside Whisper as magi.149 meant
-        final java.util.concurrent.Future<String> geminiJob = data != null && "ja".equals(bareLanguage(languageCode))
-                && GeminiJaAsr.enabled(global) ? GeminiJaAsr.start(data) : null;
+        final java.util.concurrent.Future<String> geminiJob = data != null
+                && GeminiJaAsr.enabled(global, bareLanguage(languageCode)) ? GeminiJaAsr.start(data, bareLanguage(languageCode)) : null;   //ja, vi (magi.163)
         enqueue(new Runnable() {
             @Override
             public void run() {

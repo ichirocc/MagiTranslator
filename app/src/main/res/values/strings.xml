@@ -370,6 +370,8 @@
     <string name="preference_description_gemini_ja_asr">Japanese-only speech is recognised by on-device Gemini (AICore) instead of Whisper: faster, and leaves the CPU free. When it is not ready or hears nothing, Whisper recognises the part. Works only while the app is on screen.</string>
     <string name="preference_title_nano_ja_ne">Japanese to Nepali by Gemini Nano</string>
     <string name="preference_description_nano_ja_ne">Japanese is translated to Nepali by on-device Gemini Nano 4 or newer first. When it is not ready, slow (over 6 s) or the answer is not Nepali, the usual translation is used. Works only while the app is on screen.</string>
+    <string name="preference_title_gemini_vi_asr">Vietnamese speech by Gemini (instead of Whisper)</string>
+    <string name="preference_description_gemini_vi_asr">Vietnamese-only speech is recognised by on-device Gemini (AICore) instead of Whisper. When Vietnamese is not available on this device or nothing is heard, Whisper recognises the part. Works only while the app is on screen.</string>
     <string name="gemini_ja_asr_loading">Gemini speech recognition: loading (the first time can take a few minutes)…</string>
     <string name="gemini_ja_asr_ready">Gemini speech recognition: ready</string>
     <string name="gemini_ja_asr_unavailable">Gemini speech recognition is not available on this device: Whisper is used</string>

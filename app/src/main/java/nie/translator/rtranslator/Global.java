@@ -133,7 +133,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
             android.content.SharedPreferences sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this);
             StringBuilder c = new StringBuilder("config");
             for (String k : new String[]{"cpuSplitLanes", "whisperReducedRam", "useTatoeba", "walkieTalkieAutoTTS", "isMicAutomatic",
-                    "saveRecognitionAudio", "logConversationText", "geminiJaAsr", "nanoJaNe"}) {
+                    "saveRecognitionAudio", "logConversationText", "geminiJaAsr", "geminiViAsr", "nanoJaNe"}) {
                 Object v = sp.getAll().get(k);
                 c.append(' ').append(k).append('=').append(v == null ? "default" : v);
             }
@@ -144,6 +144,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
             //load the Gemini models at start when switched on (the first part would otherwise go to Whisper / the usual path)
             nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.init(this);
             if (sp.getBoolean("geminiJaAsr", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare();
+            if (sp.getBoolean("geminiViAsr", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare("vi");
             if (sp.getBoolean("nanoJaNe", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.prepare();
         }
         nie.translator.rtranslator.tools.CpuSplit.init(this);  //settings trial: native worker lanes

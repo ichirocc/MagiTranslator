@@ -318,6 +318,8 @@
     <string name="preference_description_gemini_ja_asr">日本語だけの発話を、Whisperの代わりに端末内のGemini（AICore）で認識します。速く、CPUを空けます。準備中や何も聞き取れなかったときはWhisperで認識します。アプリが画面に出ているときだけ動きます。</string>
     <string name="preference_title_nano_ja_ne">日本語→ネパール語をGemini Nanoで翻訳</string>
     <string name="preference_description_nano_ja_ne">日本語からネパール語へ、端末内のGemini Nano 4以降で先に翻訳します。準備中・6秒超・ネパール語でない答えのときは、いつもの翻訳を使います。アプリが画面に出ているときだけ動きます。</string>
+    <string name="preference_title_gemini_vi_asr">ベトナム語の認識をGeminiで（Whisperの代わり）</string>
+    <string name="preference_description_gemini_vi_asr">ベトナム語だけの発話を、Whisperの代わりに端末内のGemini（AICore）で認識します。この端末でベトナム語が使えないときや、何も聞き取れなかったときはWhisperで認識します。アプリが画面に出ているときだけ動きます。</string>
     <string name="gemini_ja_asr_loading">Geminiの音声認識を読み込み中（初回は数分かかることがあります）…</string>
     <string name="gemini_ja_asr_ready">Geminiの音声認識：準備完了</string>
     <string name="gemini_ja_asr_unavailable">この端末ではGeminiの音声認識が使えません。Whisperで認識します</string>

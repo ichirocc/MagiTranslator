@@ -28,9 +28,11 @@ import java.util.concurrent.atomic.AtomicBoolean
  * The recorded part (16 kHz float PCM) is written through a pipe as PCM16 in one ONE_SHOT session, started as soon as
  * the part is recorded (Recognizer.recognize), so it runs on the TPU while Whisper is still busy on the CPU.
  * Log tag "gemini_asr": state, time, sessions and the text through PrivacyLog.
+ * magi.163: Vietnamese too (setting "geminiViAsr", vi-VN): one recogniser per language, each prepared on its own.
  */
 object GeminiJaAsr {
     const val KEY = "geminiJaAsr"
+    const val KEY_VI = "geminiViAsr"
     private const val TAG = "gemini_asr"
     private const val DOWNLOAD_TIMEOUT_MS = 600_000L
     private const val RETRY_MS = 600_000L
@@ -38,71 +40,93 @@ object GeminiJaAsr {
     private const val EXTRA_WAIT_MS = 4000L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val preparing = AtomicBoolean(false)
-    @Volatile private var rec: SpeechRecognizer? = null
-    @Volatile private var mode = "?"
-    @Volatile private var unusableUntil = 0L
+    /** one recogniser per language (ja-JP, vi-VN) */
+    private class Lang(val code: String, val locale: Locale, val key: String) {
+        val preparing = AtomicBoolean(false)
+        @Volatile var rec: SpeechRecognizer? = null
+        @Volatile var mode = "?"
+        @Volatile var unusableUntil = 0L
+    }
+    private val LANGS = mapOf(
+        "ja" to Lang("ja", Locale.JAPAN, KEY),
+        "vi" to Lang("vi", Locale.forLanguageTag("vi-VN"), KEY_VI))
 
+    /** Japanese (the setting of magi.149) */
     @JvmStatic
-    fun enabled(context: Context): Boolean =
-        androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getBoolean(KEY, false)
+    fun enabled(context: Context): Boolean = enabled(context, "ja")
 
-    private fun client(m: Int): SpeechRecognizer = SpeechRecognition.getClient(speechRecognizerOptions {
-        locale = Locale.JAPAN
+    /** [lang]: a bare code ("ja", "vi"); false for a language without Gemini recognition */
+    @JvmStatic
+    fun enabled(context: Context, lang: String?): Boolean {
+        val l = LANGS[lang] ?: return false
+        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getBoolean(l.key, false)
+    }
+
+    private fun client(l: Lang, m: Int): SpeechRecognizer = SpeechRecognition.getClient(speechRecognizerOptions {
+        locale = l.locale
         preferredMode = m
     })
 
     /** loads (and if needed downloads) the recogniser in the background; safe to call often */
     /** from Settings: the first load can take minutes (a download), so the user sees a message at start and end */
     @JvmStatic
-    fun prepare(context: Context) {
+    fun prepare(context: Context) = prepare(context, "ja")
+
+    @JvmStatic
+    fun prepare(context: Context, lang: String) {
+        val l = LANGS[lang] ?: return
         val app = context.applicationContext
         cacheDir = app.cacheDir
-        if (rec != null) return
+        if (l.rec != null) return
         toast(app, app.getString(nie.translator.rtranslator.R.string.gemini_ja_asr_loading))
-        prepare()
+        prepare(lang)
         scope.launch {
-            while (preparing.get()) kotlinx.coroutines.delay(500)
-            toast(app, app.getString(if (rec != null) nie.translator.rtranslator.R.string.gemini_ja_asr_ready else nie.translator.rtranslator.R.string.gemini_ja_asr_unavailable))
+            while (l.preparing.get()) kotlinx.coroutines.delay(500)
+            toast(app, app.getString(if (l.rec != null) nie.translator.rtranslator.R.string.gemini_ja_asr_ready else nie.translator.rtranslator.R.string.gemini_ja_asr_unavailable))
         }
     }
 
     private fun toast(c: Context, m: String) = android.os.Handler(android.os.Looper.getMainLooper()).post { android.widget.Toast.makeText(c, m, android.widget.Toast.LENGTH_LONG).show() }
 
     @JvmStatic
-    fun prepare() {
-        if (rec != null || System.currentTimeMillis() < unusableUntil || !preparing.compareAndSet(false, true)) return
+    fun prepare() = prepare("ja")
+
+    @JvmStatic
+    fun prepare(lang: String) {
+        val l = LANGS[lang] ?: return
+        if (l.rec != null || System.currentTimeMillis() < l.unusableUntil || !l.preparing.compareAndSet(false, true)) return
+        val tag = "$TAG[${l.code}]"
         scope.launch {
             try {
                 for ((m, name) in listOf(SpeechRecognizerOptions.Mode.MODE_ADVANCED to "advanced", SpeechRecognizerOptions.Mode.MODE_BASIC to "basic")) {
-                    val c = client(m)
+                    val c = client(l, m)
                     try {
                         var status = c.checkStatus()
                         if (status == FeatureStatus.DOWNLOADABLE || status == FeatureStatus.DOWNLOADING) {
                             val t0 = System.currentTimeMillis()
-                            Log.i(TAG, "$name: downloading")
+                            Log.i(tag, "$name: downloading")
                             withTimeoutOrNull(DOWNLOAD_TIMEOUT_MS) {
-                                c.download().collect { if (it is DownloadStatus.DownloadFailed) Log.w(TAG, "$name: download failed: ${it.e.message}") }
+                                c.download().collect { if (it is DownloadStatus.DownloadFailed) Log.w(tag, "$name: download failed: ${it.e.message}") }
                             }
                             status = c.checkStatus()
-                            Log.i(TAG, "$name: download ended in ${System.currentTimeMillis() - t0} ms")
+                            Log.i(tag, "$name: download ended in ${System.currentTimeMillis() - t0} ms")
                         }
-                        Log.i(TAG, "$name: status $status (${FeatureStatus.AVAILABLE} = available)")
+                        Log.i(tag, "$name: status $status (${FeatureStatus.AVAILABLE} = available)")
                         if (status == FeatureStatus.AVAILABLE) {
                             //the ML Kit sample warms up before recognising; the probe measured the first call 4.1 s -> 3.0 s
                             val w0 = System.currentTimeMillis()
-                            try { c.warmup() } catch (e: Exception) { Log.w(TAG, "$name: warmup ${e.javaClass.simpleName}") }
-                            mode = name; rec = c; Log.i(TAG, "ready: ja-JP $name, warmup ${System.currentTimeMillis() - w0} ms"); return@launch
+                            try { c.warmup() } catch (e: Exception) { Log.w(tag, "$name: warmup ${e.javaClass.simpleName}") }
+                            l.mode = name; l.rec = c; Log.i(tag, "ready: ${l.locale.toLanguageTag()} $name, warmup ${System.currentTimeMillis() - w0} ms"); return@launch
                         }
                     } catch (e: Exception) {
-                        Log.w(TAG, "$name: ${e.javaClass.simpleName}: ${e.message}")
+                        Log.w(tag, "$name: ${e.javaClass.simpleName}: ${e.message}")
                     }
                     c.close()
                 }
-                unusableUntil = System.currentTimeMillis() + RETRY_MS
-                Log.w(TAG, "no Japanese Gemini speech recognition on this device: Whisper is used")
+                l.unusableUntil = System.currentTimeMillis() + RETRY_MS
+                Log.w(tag, "no ${l.locale.toLanguageTag()} Gemini speech recognition on this device: Whisper is used")
             } finally {
-                preparing.set(false)
+                l.preparing.set(false)
             }
         }
     }
@@ -117,10 +141,14 @@ object GeminiJaAsr {
      * not ready (Whisper then recognises it). The future gives null when Whisper should do it.
      */
     @JvmStatic
-    fun start(audio: FloatArray): java.util.concurrent.Future<String?>? {
-        if (rec == null) { Log.i(TAG, "skipped: not ready, Whisper used"); prepare(); return null }
+    fun start(audio: FloatArray): java.util.concurrent.Future<String?>? = start(audio, "ja")
+
+    @JvmStatic
+    fun start(audio: FloatArray, lang: String?): java.util.concurrent.Future<String?>? {
+        val l = LANGS[lang] ?: return null
+        if (l.rec == null) { Log.i(TAG, "skipped: ${l.code} not ready, Whisper used"); prepare(l.code); return null }
         val queued = System.currentTimeMillis()
-        return lane.submit(java.util.concurrent.Callable { recognize(audio, queued) })
+        return lane.submit(java.util.concurrent.Callable { recognize(l, audio, queued) })
     }
 
     /** the wait allowed for a started part once the recognizer reaches it (it has run since it arrived) */
@@ -144,8 +172,8 @@ object GeminiJaAsr {
     //adversarial review magi.161: the wait in the recognizer, after which Whisper takes the part. It was the part's
     //length + 4 s (a 10 s part could wait 14 s and then still go to Whisper); file input measured 4.6 s for 10.6 s
 
-    private fun recognize(audio: FloatArray, queued: Long): String? {
-        val r = rec ?: return null
+    private fun recognize(l: Lang, audio: FloatArray, queued: Long): String? {
+        val r = l.rec ?: return null
         val pcm = ByteArray(audio.size * 2)
         for (i in audio.indices) {
             val v = (audio[i].coerceIn(-1f, 1f) * 32767f).toInt()
@@ -199,8 +227,8 @@ object GeminiJaAsr {
             out.isEmpty() -> "nothing heard"
             else -> "ok"
         }
-        Log.i(TAG, "$verdict in $ms ms after ${t0 - queued} ms in line ($mode, audio $audioMs ms): " + PrivacyLog.text(out))
-        Log.i("metrics", "asr engine=gemini lang=ja audio_ms=$audioMs ms=$ms wait_ms=${t0 - queued} rtf=${if (audioMs == 0L) 0.0 else Math.round(ms * 100.0 / audioMs) / 100.0} verdict=${verdict.substringBefore(' ')}")
+        Log.i(TAG, "$verdict in $ms ms after ${t0 - queued} ms in line (${l.code} ${l.mode}, audio $audioMs ms): " + PrivacyLog.text(out))
+        Log.i("metrics", "asr engine=gemini lang=${l.code} audio_ms=$audioMs ms=$ms wait_ms=${t0 - queued} rtf=${if (audioMs == 0L) 0.0 else Math.round(ms * 100.0 / audioMs) / 100.0} verdict=${verdict.substringBefore(' ')}")
         return if (verdict == "ok") out else null
     }
 }
