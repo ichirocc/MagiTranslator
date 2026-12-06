@@ -39,13 +39,15 @@ object NanoJaNe {
     private const val QUOTA_PAUSE_MS = 3_600_000L
     private const val DOWNLOAD_TIMEOUT_MS = 600_000L
     private const val RETRY_MS = 600_000L
-    private const val CACHE_NAME = "magi_ja_ne_v1"
+    private const val CACHE_NAME = "magi_ja_ne_v2"
 
-    /** care-home context and the words staff use; ends where the Japanese sentence follows */
+    /** care-home context; per call the glossary terms found in the sentence follow, then the sentence. Terms in the
+     *  prompt (dictionary-based prompting, Ghazvininejad et al. 2023) help an LLM most on rare words and low-resource
+     *  targets such as Nepali; they are the app's own glossary (jane/terms_builtin_ja_ne.tsv + the user's), not a
+     *  second list kept here */
     internal const val PROMPT_HEAD =
         "あなたは日本の介護施設の通訳です。次の日本語を、ネパール人の介護職員に伝わる自然で丁寧なネパール語（デーヴァナーガリー文字）に翻訳してください。" +
-        "訳文だけを1行で出力し、説明・ローマ字・日本語は出さないでください。" +
-        "用語: 利用者=सेवाग्राही, 移乗=सार्ने (ओछ्यानबाट कुर्सीमा), 排泄=दिसापिसाब, おむつ=डायपर, 食事介助=खाना खुवाउने सहयोग, 入浴=नुहाउने, 体位変換=आसन परिवर्तन, 申し送り=हस्तान्तरण जानकारी。\n日本語: "
+        "「用語」があれば、その訳語を必ずそのまま使ってください。訳文だけを1行で出力し、説明・ローマ字・日本語は出さないでください。\n"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val preparing = AtomicBoolean(false)
@@ -132,21 +134,35 @@ object NanoJaNe {
         return if (g != null) "${NanoFixProbe.errorName(g.errorCode)} ${g.message}" else "${e.javaClass.simpleName}: ${e.message}"
     }
 
-    /** Called on the translator's thread (blocks up to TIMEOUT_MS). Null: the existing path translates. */
+    private val lane = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "nano-jane").apply { isDaemon = true } }
+
+    /**
+     * Starts translating [text] at once (AICore, beside the CPU work of the lookups and models); [terms] are
+     * "ja=ne" pairs of the glossary found in it, [required] the Nepali words the answer must contain (the same rule as
+     * the PLaMo path). Null when not ready; the future gives null when the usual path should translate.
+     */
     @JvmStatic
-    fun translate(text: String): String? {
-        val m = model
-        if (m == null) { Log.i(TAG, "skipped: not ready"); prepare(); return null }
+    fun start(text: String, terms: List<String>, required: List<String>): java.util.concurrent.Future<String?>? {
+        if (model == null) { Log.i(TAG, "skipped: not ready"); prepare(); return null }
         if (System.currentTimeMillis() < pausedUntil) { Log.i(TAG, "skipped: quota pause"); return null }
-        if (text.isBlank() || android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return null
+        if (text.isBlank()) return null
+        return lane.submit(java.util.concurrent.Callable { translate(text, terms, required) })
+    }
+
+    @JvmStatic
+    fun timeoutMs(): Long = TIMEOUT_MS
+
+    private fun translate(text: String, terms: List<String>, required: List<String>): String? {
+        val m = model ?: return null
         val t0 = System.currentTimeMillis()
         val outTokens = (text.length * 6 + 32).coerceAtMost(512)
+        val body = (if (terms.isEmpty()) "" else "用語: " + terms.joinToString("、") + "\n") + "日本語: " + text
         val out: String? = try {
             val call = scope.async {
                 val cache = cacheName
-                val req = if (cache != null) generateContentRequest(TextPart(text)) {
+                val req = if (cache != null) generateContentRequest(TextPart(body)) {
                     cachedContextName = cache; temperature = 0f; topK = 1; candidateCount = 1; maxOutputTokens = outTokens
-                } else generateContentRequest(TextPart(PROMPT_HEAD + text)) {
+                } else generateContentRequest(TextPart(PROMPT_HEAD + body)) {
                     temperature = 0f; topK = 1; candidateCount = 1; maxOutputTokens = outTokens
                 }
                 m.generateContent(req).candidates.firstOrNull()?.text
@@ -162,8 +178,10 @@ object NanoJaNe {
         val ms = System.currentTimeMillis() - t0
         if (out == null) { Log.w(TAG, "no answer in $ms ms: existing translation used"); return null }
         val ne = clean(out)
-        val verdict = check(text, ne)
-        Log.i(TAG, "$verdict in $ms ms (${if (cacheName != null) "cached" else "whole prompt"}, ${text.length} -> ${ne.length} chars): "
+        var verdict = check(text, ne)
+        val missing = required.filter { !ne.contains(it) }
+        if (verdict == "ok" && missing.isNotEmpty()) verdict = "rejected (glossary terms missing: ${missing.size}/${required.size})"
+        Log.i(TAG, "$verdict in $ms ms (${if (cacheName != null) "cached" else "whole prompt"}, ${terms.size} terms, ${text.length} -> ${ne.length} chars): "
                 + "${PrivacyLog.text(text)} -> ${PrivacyLog.text(ne)}")
         return if (verdict == "ok") ne else null
     }

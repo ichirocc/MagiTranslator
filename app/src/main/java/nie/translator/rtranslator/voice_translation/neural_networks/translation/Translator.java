@@ -1428,18 +1428,36 @@ public class Translator extends NeuralNetworkApi {
             //Tatoeba's Japanese <-> Nepali pairs (Tatoeba files Nepali as npi, see LanguageResourcesManager.tatoebaCode):
             //a sentence found as it is gives its translation, unless the phrase book (built-in and the user's
             //dictionaries) has it, which wins (applied on the PLaMo path below)
+            //setting nanoJaNe: Gemini Nano starts at once on AICore, beside the Tatoeba / phrase book lookups below (CPU);
+            //collected after them, cancelled when they answer
+            java.util.concurrent.Future<String> nanoJob = null;
+            if ("ja".equals(inputLanguage.getCode()) && "ne".equals(outputLanguage.getCode())
+                    && nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.enabled(global)) {
+                java.util.List<String> terms = new java.util.ArrayList<>(), required = new java.util.ArrayList<>();
+                nie.translator.rtranslator.jane.Glossary gl = janeGlossary;
+                if (gl != null) for (nie.translator.rtranslator.jane.Glossary.Term t : gl.termsJaNe(textToTranslate, null, 8)) {
+                    terms.add(t.source + "=" + t.target);
+                    if (t.required) required.add(t.target);
+                }
+                nanoJob = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.start(textToTranslate, terms, required);
+            }
             String tatoebaJaNe = null;
             if (isJaNePair(inputLanguage, outputLanguage) && global.isUseTatoeba() && !inPhraseBook(textToTranslate, inputLanguage)) {
                 tatoebaJaNe = performTatoebaTranslation(textToTranslate, inputLanguage, outputLanguage);
                 if (tatoebaJaNe != null && tatoebaJaNe.trim().isEmpty()) tatoebaJaNe = null;
                 if (tatoebaJaNe != null) isTatoebaResult = true;
             }
-            //setting: ja -> ne by on-device Gemini Nano 4+ first (the phrase book and Tatoeba still win); null: the path below
             String nanoJaNe = null;
-            if (tatoebaJaNe == null && "ja".equals(inputLanguage.getCode()) && "ne".equals(outputLanguage.getCode())
-                    && nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.enabled(global)
-                    && !inPhraseBook(textToTranslate, inputLanguage)) {
-                nanoJaNe = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.translate(textToTranslate);
+            if (nanoJob != null) {
+                if (tatoebaJaNe != null || inPhraseBook(textToTranslate, inputLanguage)) nanoJob.cancel(true);   //those win
+                else {
+                    try {
+                        nanoJaNe = nanoJob.get(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.timeoutMs() + 500, java.util.concurrent.TimeUnit.MILLISECONDS);
+                    } catch (Exception e) {
+                        nanoJob.cancel(true);
+                        android.util.Log.w("nano_jane", "no answer in time (" + e.getClass().getSimpleName() + "): existing translation used");
+                    }
+                }
                 ticket.throwIfCancelled();
             }
             final boolean nanoUsed = nanoJaNe != null;

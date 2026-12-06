@@ -384,6 +384,7 @@ public class Recognizer extends NeuralNetworkApi {
                         } else {
                             DataContainer one = new DataContainer(data, beamSize, languageCode);
                             one.contextKey = contextKey;
+                            if ("ja".equals(bareLanguage(languageCode)) && GeminiJaAsr.enabled(global)) one.gemini = GeminiJaAsr.start(data);
                             one.gen = gen;
                             dataToRecognize.addLast(one);
                         }
@@ -441,9 +442,15 @@ public class Recognizer extends NeuralNetworkApi {
         }
         //setting: Japanese-only parts by on-device Gemini speech recognition (faster, the TPU instead of the CPU); Whisper
         //below when it gives nothing. Not for two-language parts (Whisper's scores pick the language) nor re-passes
-        if (polled != null && !polled.reportAsMulti && !polled.neDual && polled.languageCode2 == null
-                && "ja".equals(bareLanguage(polled.languageCode)) && GeminiJaAsr.enabled(global)) {
-            String g = GeminiJaAsr.recognize(polled.data);
+        if (polled != null && !polled.reportAsMulti && polled.gemini != null) {
+            String g = null;
+            try {
+                g = polled.gemini.get(GeminiJaAsr.waitMs(polled.data), java.util.concurrent.TimeUnit.MILLISECONDS);
+            } catch (Exception e) {
+                polled.gemini.cancel(true);
+                android.util.Log.w("gemini_asr", "no answer in time (" + e.getClass().getSimpleName() + "): Whisper used");
+            }
+            polled.gemini = null;   //a second pass of this audio (prompt copied, Nepali) is Whisper's
             if (g != null) {
                 dumpAudio(polled);
                 android.util.Log.i("result", "result (gemini): " + nie.translator.rtranslator.tools.PrivacyLog.text(g));
@@ -1533,6 +1540,8 @@ public class Recognizer extends NeuralNetworkApi {
     private static class DataContainer{
         private String audioName = null;
         private float[] data;
+        /** Gemini recognition started when the part arrived (setting geminiJaAsr), null: Whisper */
+        private java.util.concurrent.Future<String> gemini;
         /** the recognizer's generation when this audio was handed in: changed by stop() / destroy() */
         private int gen;
         private String languageCode;
