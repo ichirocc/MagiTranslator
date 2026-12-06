@@ -155,11 +155,13 @@ object NanoFixProbe {
     }
 
     private class Score(val name: String) {
-        var fixed = 0; var errs = 0; var kept = 0; var oks = 0; var changedOk = 0; var ms = 0L; var n = 0
-        fun line() = "$name: 誤り修正 $fixed/$errs, 正文維持 $kept/$oks (書き換え $changedOk), 平均 ${if (n > 0) ms / n else 0} ms"
+        var fixed = 0; var errs = 0; var kept = 0; var oks = 0; var changedOk = 0; var ms = 0L; var n = 0; var failed = 0
+        fun line() = "$name: 誤り修正 $fixed/$errs, 正文維持 $kept/$oks (書き換え $changedOk), 失敗 $failed, 平均 ${if (n > 0) ms / n else 0} ms"
     }
 
+    /** [out] null: the call failed (error/timeout) -- counted apart, not as a wrong or rewritten answer */
     private fun judge(s: Score, c: Case, out: String?, ms: Long) {
+        if (out == null) { s.failed++; Log.i(TAG, "${s.name} FAIL ${ms} ms 「${c.input}」"); return }
         val o = out?.trim()?.lineSequence()?.firstOrNull()?.trim() ?: ""
         val pass = o.contains(c.must) && !o.contains(c.mustNot)
         s.n++; s.ms += ms
@@ -225,7 +227,7 @@ object NanoFixProbe {
             for (c in CASES) {
                 val t0 = System.currentTimeMillis()
                 val res = guarded("proofreading") { p.runInference(ProofreadingRequest.builder(c.input).build()).await() }
-                val out = res?.results?.firstOrNull()?.text ?: c.input   //no suggestion = unchanged
+                val out = if (res == null) null else res.results.firstOrNull()?.text ?: c.input   //no suggestion = unchanged
                 judge(s, c, out, System.currentTimeMillis() - t0)
             }
             return s.line() + " ($name)"
