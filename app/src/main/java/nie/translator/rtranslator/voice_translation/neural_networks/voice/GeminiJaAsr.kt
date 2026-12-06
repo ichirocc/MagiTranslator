@@ -123,7 +123,7 @@ object GeminiJaAsr {
         return lane.submit(java.util.concurrent.Callable { recognize(audio, queued) })
     }
 
-    /** the wait allowed for a started part: its length plus EXTRA_WAIT_MS */
+    /** the wait allowed for a started part once the recognizer reaches it (it has run since it arrived) */
     /** where the part's WAV is written (set by prepare(Context)/init) */
     @Volatile private var cacheDir: java.io.File? = null
 
@@ -140,7 +140,9 @@ object GeminiJaAsr {
     }
 
     @JvmStatic
-    fun waitMs(audio: FloatArray): Long = audio.size / 16L + EXTRA_WAIT_MS
+    fun waitMs(audio: FloatArray): Long = audio.size / 16L * 6 / 10 + 1500
+    //adversarial review magi.161: the wait in the recognizer, after which Whisper takes the part. It was the part's
+    //length + 4 s (a 10 s part could wait 14 s and then still go to Whisper); file input measured 4.6 s for 10.6 s
 
     private fun recognize(audio: FloatArray, queued: Long): String? {
         val r = rec ?: return null

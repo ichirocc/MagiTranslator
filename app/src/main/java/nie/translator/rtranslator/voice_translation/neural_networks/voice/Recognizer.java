@@ -363,10 +363,16 @@ public class Recognizer extends NeuralNetworkApi {
     public void recognize(final float[] data, int beamSize, final String languageCode, final int contextKey) {
         final int gen = generation.get();
         if (enqueueExecutor.isShutdown()) return;   //destroyed: a late chunk from an old reference is dropped
+        //adversarial desk review magi.161: started here, on the caller's thread. Started inside the queued task it
+        //waited on the single "recognizer" thread until the part before was recognised (Whisper included), so
+        //Gemini never ran beside Whisper as magi.149 meant
+        final java.util.concurrent.Future<String> geminiJob = data != null && "ja".equals(bareLanguage(languageCode))
+                && GeminiJaAsr.enabled(global) ? GeminiJaAsr.start(data) : null;
         enqueue(new Runnable() {
             @Override
             public void run() {
                 if (gen != generation.get()) {
+                    if (geminiJob != null) geminiJob.cancel(true);
                     //dropped by stop(): still answered (empty), as every chunk is: the caller matches results to its
                     //requests in order (WalkieTalkieService.pendingManualRecordings), one missing shifts all later ones
                     notifyResult(UNDEFINED_TEXT, languageCode, 0, true);
@@ -384,7 +390,7 @@ public class Recognizer extends NeuralNetworkApi {
                         } else {
                             DataContainer one = new DataContainer(data, beamSize, languageCode);
                             one.contextKey = contextKey;
-                            if ("ja".equals(bareLanguage(languageCode)) && GeminiJaAsr.enabled(global)) one.gemini = GeminiJaAsr.start(data);
+                            one.gemini = geminiJob;
                             one.gen = gen;
                             dataToRecognize.addLast(one);
                         }
