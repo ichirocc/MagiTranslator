@@ -141,6 +141,8 @@ public final class JaCareAsrFix {
             Pattern.compile("ニューヨーク(?=室|の(?:介助|解除|会場|準備|時間))"),
             // 介助をします heard as 会場をします / 解除をします after a care word (会場を+する is no phrase)
             Pattern.compile("(入浴|食事|排泄|移乗|更衣|着替え|トイレ)の(会場|解除)を(?=し|す|さ|お願い)"),
+            // magi.172 (device logs): 居室 (きょしつ, the resident's room) heard as 今日室, no word (教室 is left alone)
+            Pattern.compile("今日室"),
     };
     private static final String[] TO = {"$1$2移乗", "$1$2移乗を", "移乗$2", "$1の移乗を", "移乗を", "目薬",
             "$1$2介助", "$1清拭", "口腔", "誤嚥", "嚥下", "更衣", "端座位", "摘便", "胃ろう",
@@ -155,7 +157,7 @@ public final class JaCareAsrFix {
             "申し訳ございません", "ありがとうございました", "朝食後", "かしこまりました",
             "ガンガン", "ヒリヒリ", "ムカムカ", "カサカサ", "ホッチキス", "夜勤", "入浴", "$1$2全量", "主食", "耳の遠い人たち",
             "車椅子", "$1$2介助",
-            "入浴", "$1の介助を"};
+            "入浴", "$1の介助を", "居室"};
 
     public static String fix(String ja) {
         if (ja == null || ja.isEmpty()) return ja;

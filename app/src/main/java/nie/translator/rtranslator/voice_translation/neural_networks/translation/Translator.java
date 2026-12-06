@@ -1716,7 +1716,9 @@ public class Translator extends NeuralNetworkApi {
             android.util.Log.i("metrics", "translation id=" + nie.translator.rtranslator.tools.PrivacyLog.id(textToTranslate) + " pair=" + inputLanguage.getCode() + "->" + outputLanguage.getCode()
                     + " ms=" + (System.currentTimeMillis() - initTime) + " in_chars=" + (textToTranslate == null ? 0 : textToTranslate.length())
                     + " out_chars=" + (finalResult == null ? -1 : finalResult.length())
-                    + " engine=" + (isTatoebaResult ? "tatoeba" : nanoUsed ? "nano" : plamoTried ? "plamo_first" : "madlad"));
+                    + " engine=" + (isTatoebaResult ? "tatoeba" : nanoUsed ? "nano" : plamoTried ? "plamo_first" : isDictionaryResult ? "dictionary"
+                            //magi.172: HY-MT and Bergamot were logged as madlad
+                            : performMode == HY_MT ? "hymt" : performMode == MOZILLA ? "bergamot" : "madlad"));
             //with its own input and languages: "Translation input:" is logged when a translation starts, so the line after an
             //output is the NEXT request's input (an outside log review paired them and saw wrong translations)
             android.util.Log.i("result", "Translation output (" + inputLanguage.getCode() + "->" + outputLanguage.getCode() + "): "

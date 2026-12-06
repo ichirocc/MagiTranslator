@@ -151,6 +151,8 @@ public class JaCareAsrFixTest {
         eq("車椅子のブレーキを解除して", JaCareAsrFix.fix("車いすのブレーキを解除して"));
         eq("ロックを解除して", JaCareAsrFix.fix("ロックを解除して"));
         eq("入浴介助をお願い", JaCareAsrFix.fix("入浴解除をお願い"));
+        eq("居室に戻りましょう", JaCareAsrFix.fix("今日室に戻りましょう"));
+        eq("教室に行きます", JaCareAsrFix.fix("教室に行きます"));
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }
