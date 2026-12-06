@@ -314,7 +314,7 @@ object GenAiSpeechProbe {
     }
 
     /** the audio of the last part that was recognised and kept (not noise); else the newest saved part */
-    internal fun newestJapanesePart(context: Context): android.net.Uri? {
+    private fun newestJapanesePart(context: Context): android.net.Uri? {
         val kept = Recognizer.lastKeptAudio
         if (kept != null) {
             savedPart(context, kept)?.let { Log.i(TAG, "audio: $kept (last kept part)"); return it }

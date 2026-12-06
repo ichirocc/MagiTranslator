@@ -22,14 +22,34 @@ import java.util.concurrent.atomic.AtomicBoolean
  * magi.167: a one-tap probe of Android's own speech recognition (SpeechRecognizer: the Google app's, no account or
  * key of this app), changing nothing in the app's recognition. It logs (tag "android_asr")
  *  1. which recognizers there are and whether ja-JP is supported (online / installed on the device);
- *  2. the last kept Japanese part (Download/MagiTranslator/asr_*_ja.m4a) given as audio (EXTRA_AUDIO_SOURCE, 16 kHz
- *     PCM16 through a pipe), by the default recognizer (online allowed) and by the on-device one with the registered
+ *  2. the newest 5 saved Japanese parts (Download/MagiTranslator/asr_*_ja.m4a) given as audio (EXTRA_AUDIO_SOURCE, 16 kHz
+ *     PCM16 through a pipe), by the default recognizer (online allowed) and by the on-device one, both with the registered
  *     names and care words as biasing strings: accepted or the error, the time, first partial, the text.
  * Text goes through PrivacyLog. Online, the audio goes to Google (the Google app's own terms).
  */
 object AndroidAsrProbe {
     private const val TAG = "android_asr"
-    private const val TIMEOUT_S = 60L
+    private const val TIMEOUT_S = 30L
+    private const val PARTS = 5
+
+    private fun msOf(verdict: String): Long = verdict.removePrefix("ok ").substringBefore(' ').toLongOrNull() ?: 0L
+
+    /** the newest saved Japanese parts (name, uri), newest first */
+    private fun newestParts(app: Context, max: Int): List<Pair<String, android.net.Uri>> {
+        val out = ArrayList<Pair<String, android.net.Uri>>()
+        app.contentResolver.query(
+            android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+            arrayOf(android.provider.MediaStore.Downloads._ID, android.provider.MediaStore.Downloads.DISPLAY_NAME),
+            "${android.provider.MediaStore.Downloads.RELATIVE_PATH} LIKE ? AND ${android.provider.MediaStore.Downloads.DISPLAY_NAME} LIKE ?",
+            arrayOf(android.os.Environment.DIRECTORY_DOWNLOADS + "/MagiTranslator%", "asr_%_ja.m4a"),
+            android.provider.MediaStore.Downloads.DATE_ADDED + " DESC"
+        )?.use { c ->
+            while (c.moveToNext() && out.size < max) {
+                out.add(c.getString(1) to android.content.ContentUris.withAppendedId(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, c.getLong(0)))
+            }
+        }
+        return out
+    }
     private val running = AtomicBoolean(false)
     private val main = Handler(Looper.getMainLooper())
 
@@ -53,12 +73,20 @@ object AndroidAsrProbe {
         Log.i(TAG, "available: default=$avail onDevice=$onDevice")
         if (avail) support(app, false)
         if (onDevice) support(app, true)
-        val uri = GenAiSpeechProbe.newestJapanesePart(app) ?: return "no saved Japanese audio (setting: save recognition audio)"
-        val pcm = GenAiSpeechProbe.decodePcm16k(app, uri)
-        Log.i(TAG, "audio: ${pcm.size / 32} ms")
-        val r1 = if (avail) recognize(app, pcm, false) else "none"
-        val r2 = if (onDevice) recognize(app, pcm, true) else "none"
-        return "default: $r1 / on-device: $r2"
+        //desk review magi.167: one part says little about accuracy; the newest few (the ones the log already has
+        //Gemini's / Whisper's text for, by file name) are compared
+        val parts = newestParts(app, PARTS)
+        if (parts.isEmpty()) return "no saved Japanese audio (setting: save recognition audio)"
+        var ok1 = 0; var ok2 = 0; var ms1 = 0L; var ms2 = 0L
+        for ((name, uri) in parts) {
+            val pcm = try { GenAiSpeechProbe.decodePcm16k(app, uri) } catch (e: Exception) { Log.w(TAG, "$name: decode failed"); continue }
+            Log.i(TAG, "audio: $name, ${pcm.size / 32} ms")
+            if (avail) recognize(app, pcm, false, name).let { if (it.startsWith("ok")) { ok1++; ms1 += msOf(it) } }
+            if (onDevice) recognize(app, pcm, true, name).let { if (it.startsWith("ok")) { ok2++; ms2 += msOf(it) } }
+        }
+        val n = parts.size
+        return "default ok $ok1/$n" + (if (ok1 > 0) " avg ${ms1 / ok1} ms" else "") +
+                " / on-device ok $ok2/$n" + (if (ok2 > 0) " avg ${ms2 / ok2} ms" else "")
     }
 
     /** logs whether ja-JP is supported online / installed (Android 13+) */
@@ -103,7 +131,7 @@ object AndroidAsrProbe {
         }
 
     /** the part as audio through a pipe; the result line ("ok 1234 ms" / "error 5 ...") */
-    private fun recognize(app: Context, pcm: ByteArray, onDevice: Boolean): String {
+    private fun recognize(app: Context, pcm: ByteArray, onDevice: Boolean, name: String): String {
         val label = if (onDevice) "on-device" else "default"
         val pipe = ParcelFileDescriptor.createPipe()
         val latch = CountDownLatch(1)
@@ -111,7 +139,8 @@ object AndroidAsrProbe {
         val t0 = System.currentTimeMillis()
         var firstPartial = -1L
         var sr: SpeechRecognizer? = null
-        val biasing = if (onDevice) ArrayList(biasingWords(app)) else null
+        //both: the docs promise biasing on-device only; whether the online one uses it is part of the test
+        val biasing = ArrayList(biasingWords(app))
         main.post {
             try {
                 val r = create(app, onDevice); sr = r
@@ -133,7 +162,7 @@ object AndroidAsrProbe {
                         val ms = System.currentTimeMillis() - t0
                         val list = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
                         val conf = b?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)
-                        list.forEachIndexed { i, s -> Log.i(TAG, "$label result ${i + 1}: ${PrivacyLog.text(s)} (confidence ${conf?.getOrNull(i)})") }
+                        list.forEachIndexed { i, s -> Log.i(TAG, "$label $name result ${i + 1}: ${PrivacyLog.text(s)} (confidence ${conf?.getOrNull(i)})") }
                         verdict = "ok $ms ms, firstPartial $firstPartial ms, ${list.firstOrNull()?.length ?: 0} chars"
                         latch.countDown()
                     }
@@ -153,7 +182,7 @@ object AndroidAsrProbe {
         main.post { try { sr?.destroy() } catch (_: Exception) {} }
         try { pipe[0].close() } catch (_: Exception) {}
         writer.join(1000)
-        Log.i(TAG, "$label: $verdict" + (if (biasing != null) " (${biasing.size} biasing words)" else ""))
+        Log.i(TAG, "$label $name: $verdict (${biasing.size} biasing words)")
         Log.i("metrics", "android_asr mode=$label verdict=${verdict.substringBefore(' ')} audio_ms=${pcm.size / 32}")
         return verdict
     }
