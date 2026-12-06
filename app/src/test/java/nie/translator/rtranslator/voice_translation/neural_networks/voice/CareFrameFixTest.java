@@ -1,0 +1,73 @@
+package nie.translator.rtranslator.voice_translation.neural_networks.voice;
+
+/** CareFrameFix (magi.173): the 34 desk-check sentences, the old rules after it, and the log entries. */
+public class CareFrameFixTest {
+    static int failures = 0;
+
+    static void has(String in, String expected) {
+        String out = JaCareAsrFix.fix(in);
+        if (!out.contains(expected)) { failures++; System.out.println("FAIL " + in + " -> " + out + " (expected " + expected + ")"); }
+    }
+
+    static void eq(String expected, String actual) {
+        if (!expected.equals(actual)) { failures++; System.out.println("FAIL expected " + expected + " got " + actual); }
+    }
+
+    public static void main(String[] args) {
+        has("鈴木さんを教室にお連れしてください", "居室");
+        has("鈴木さんを今日室にお連れして", "居室");
+        has("鈴木さんを京室にお連れして", "居室");
+        has("鈴木さんを去室にお連れして", "居室");
+        has("鈴木さんを居室に遅れしてください", "お連れ");
+        has("鈴木さんを居室にお釣れして", "お連れ");
+        has("鈴木さんを教室にお追入れして", "居室");
+        has("ふるたさんをベッドから車椅子に移して", "移乗");
+        has("鈴木さんをベッドから車椅子に移動します", "移乗");
+        has("もう眠いので鈴木さんを今日室にお連れしてください。もう眠いので鈴木さんを教室にお連れしてベッドで寝てもらってください。", "居室にお連れしてベッド");
+        has("鈴木さんを体操教室にお連れして", "体操教室");
+        has("鈴木さんを浴室にお入れして", "浴室にお入れ");
+        has("鈴木さんを病室にお連れして", "病室");
+        has("鈴木さんを和室にお連れして", "和室");
+        has("荷物をベッドから車椅子に移して", "移して");
+        has("鈴木さんを食堂に案内します", "食堂に案内");
+        has("鈴木さんを寝室にお連れして", "寝室");
+        has("鈴木さんを部屋に運動して", "運動");
+        has("鈴木さんを玄関にお通しして", "お通し");
+        has("鈴木さんをトイレに誘導します", "トイレに誘導");
+        has("伊藤さんをトイレに移動します", "移動");
+        has("鈴木さんを私室にお戻しして", "私室にお戻し");
+        has("鈴木さんを教室に送ってください", "教室");
+        has("鈴木さんにお疲れしてと言う", "お疲れ");
+        has("鈴木さんを、教室にお連れして", "居室");
+        has("鈴木さんを教室へお連れして", "居室へ");
+        has("鈴木さんを教室にお連れしました", "居室");
+        has("鈴木さんを京にお連れして", "京に");
+        has("鈴木さんをきにお連れして", "きに");
+        has("鈴木さんを、隣の教室にお連れしてください", "隣の教室");
+        has("鈴木さんを教室にお連れしてフルタさんを京室にお連れします", "居室にお連れしてフルタさんを居室");
+        has("鈴木さんを教室へ行かせました", "教室へ");
+        has("鈴木さんを駅へお連れしました", "駅へ");
+        has("鈴木さんを部屋へお戻ししました", "部屋へお戻し");
+        //Source 24 (device magi.162): the part said twice, both fixed, nothing removed
+        eq("もう眠いので鈴木さんを居室にお連れしてください。もう眠いので鈴木さんを居室にお連れしてベッドで寝てもらってください。",
+                JaCareAsrFix.fix("もう眠いので鈴木さんを今日室にお連れしてください。もう眠いので鈴木さんを教室にお連れしてベッドで寝てもらってください。"));
+        eq("もう眠いので、鈴木さんを居室にお連れして下さい。", JaCareAsrFix.fix("もう眠いので、鈴木さんを教室に遅れして下さい。"));
+        //kept: right words, the old rules
+        eq("トイレのロック解除をしてください", JaCareAsrFix.fix("トイレのロック解除をしてください"));
+        eq("体に異常をきたしました", JaCareAsrFix.fix("体に異常をきたしました"));
+        eq("おむつ交換の解除をお願いします", JaCareAsrFix.fix("おむつ交換の解除をお願いします"));
+        eq("歩行介助をして食堂まで行きます", JaCareAsrFix.fix("歩行解除をして食堂まで行きます"));
+        eq("食事の介助をお願いします", JaCareAsrFix.fix("食事の解除をお願いします"));
+        eq("車椅子を介助してお風呂に連れてってください", JaCareAsrFix.fix("車椅子を解除してお風呂に連れてってください"));
+        eq("その後、古田さんをベッドから車椅子に移乗します。", NameHints.fix(JaCareAsrFix.fix("その後、フルタさんをベッドから車椅子に移乗します。"), ""));
+        //the log entries
+        java.util.List<String> ch = new java.util.ArrayList<>();
+        CareFrameFix.fix("鈴木さんを教室に遅れして", ch);
+        eq("[frame_place 教室->居室, frame_act 遅れ->お連れ]", ch.toString());
+        ch.clear();
+        CareFrameFix.fix("鈴木さんを居室にお連れして", ch);
+        eq("[]", ch.toString());
+        if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
+        System.out.println("ALL PASSED");
+    }
+}

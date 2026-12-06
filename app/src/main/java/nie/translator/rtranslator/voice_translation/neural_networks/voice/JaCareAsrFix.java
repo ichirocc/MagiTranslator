@@ -141,7 +141,7 @@ public final class JaCareAsrFix {
             Pattern.compile("ニューヨーク(?=室|の(?:介助|解除|会場|準備|時間))"),
             // 介助をします heard as 会場をします / 解除をします after a care word (会場を+する is no phrase)
             Pattern.compile("(入浴|食事|排泄|移乗|更衣|着替え|トイレ)の(会場|解除)を(?=し|す|さ|お願い)"),
-            // magi.172 (device logs): 居室 (きょしつ, the resident's room) heard as 今日室, no word (教室 is left alone)
+            // magi.172 (device logs): 居室 (きょしつ, the resident's room) heard as 今日室, no word (教室 only in a care phrase frame: CareFrameFix, magi.173)
             Pattern.compile("今日室(?!温|内|外|長)"),   //今日、室温 / 室内 written together
     };
     private static final String[] TO = {"$1$2移乗", "$1$2移乗を", "移乗$2", "$1の移乗を", "移乗を", "目薬",
@@ -159,7 +159,11 @@ public final class JaCareAsrFix {
             "車椅子", "$1$2介助",
             "入浴", "$1の介助を", "居室"};
 
-    public static String fix(String ja) {
+    /** the rules here, then the care phrase frames (magi.173, CareFrameFix) */
+    public static String fix(String ja) { return CareFrameFix.fix(fixRules(ja), null); }
+
+    /** the rules here only (Recognizer logs the frame changes apart) */
+    public static String fixRules(String ja) {
         if (ja == null || ja.isEmpty()) return ja;
         String out = ja;
         for (int i = 0; i < FROM.length; i++) out = FROM[i].matcher(out).replaceAll(TO[i]);   // an unmatched group is empty

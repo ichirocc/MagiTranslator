@@ -1,0 +1,104 @@
+package nie.translator.rtranslator.voice_translation.neural_networks.voice;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * magi.173: care phrases fixed by their frame and the reading, not by a list of misheard forms. In
+ * 「〜さんを ＿ に ＿ して」 a place or a verb that is no word of the slot, but reads one kana away from exactly one
+ * word of it, becomes that word: 教室 / 京室 / 去室 -> 居室 (きょしつ), 遅れ / お釣れ -> お連れ (おつれ). Forms
+ * seen for the first time are fixed as well, when their reading is in {@link #READ}. Words that are right where
+ * they stand (浴室, 病室, お入れ, お戻し ...) are in {@link #VALID} and never changed; two words as near: unchanged.
+ * And 「〜さんをベッドから車椅子に移して / 移動します」 -> 移乗 (only after a person: 荷物を...移して stays).
+ * Device magi.162 (Source 22-25), desk-checked on 34 sentences (frame4.py). Plain Java, unit-tested (CareFrameFixTest).
+ */
+public final class CareFrameFix {
+    private CareFrameFix() {}
+
+    private static final Map<String, String> PLACE = new HashMap<>(), ACT = new HashMap<>(), READ = new HashMap<>();
+    private static final Set<String> VALID = new HashSet<>();
+
+    private static void put(Map<String, String> m, String... wordReading) {
+        for (int i = 0; i < wordReading.length; i += 2) m.put(wordReading[i], wordReading[i + 1]);
+    }
+
+    static {
+        put(PLACE, "居室", "きょしつ", "トイレ", "といれ", "食堂", "しょくどう", "浴室", "よくしつ", "ベッド", "べっど",
+                "車椅子", "くるまいす", "ホール", "ほーる", "リビング", "りびんぐ", "お風呂", "おふろ", "洗面所", "せんめんじょ",
+                "部屋", "へや", "玄関", "げんかん");
+        put(ACT, "お連れ", "おつれ", "誘導", "ゆうどう", "移乗", "いじょう", "介助", "かいじょ", "案内", "あんない", "お送り", "おおくり");
+        //readings of the words that may stand in a slot (the app has no reading dictionary): misheard forms, and
+        //right words near a slot word, so that they are seen as near and kept by VALID
+        put(READ, "教室", "きょうしつ", "今日室", "きょうしつ", "京室", "きょうしつ", "去室", "きょしつ", "遅れ", "おくれ",
+                "お追入れ", "おおいれ", "お釣れ", "おつれ", "お疲れ", "おつかれ", "お入れ", "おいれ", "お通し", "おとおし",
+                "お戻し", "おもどし", "お越し", "おこし", "移動", "いどう", "運動", "うんどう", "病室", "びょうしつ",
+                "温室", "おんしつ", "和室", "わしつ", "寝室", "しんしつ", "私室", "ししつ");
+        for (String v : new String[]{"お入れ", "病室", "和室", "温室", "寝室", "私室", "浴室", "運動", "お通し", "お戻し", "お越し", "移動"}) VALID.add(v);
+    }
+
+    private static final String PERSON = "(さん|様|さま)を";
+    //〜さんを、 X に/へ Y して|します|しました|しましょう (してください starts with して)
+    private static final Pattern FRAME = Pattern.compile(PERSON + "(、?)([^、。をにへ]{1,6}?)([にへ])(お[^、。しす]{1,3}|[^、。しすおにへ]{1,3})(して|します|しました|しましょう)");
+    private static final Pattern TRANSFER = Pattern.compile(PERSON + "((?:ベッド|車椅子)から(?:ベッド|車椅子)に)(移し|移動し|移動|異常し|以上し)(て|ます)");
+
+    /** @param changes when not null, gets "rule before->after" for each change (the log) */
+    public static String fix(String ja, List<String> changes) {
+        if (ja == null || ja.isEmpty()) return ja;
+        Matcher t = TRANSFER.matcher(ja);
+        StringBuffer sb = new StringBuffer();
+        while (t.find()) {
+            String verb = t.group(3), to = verb.endsWith("し") ? "移乗し" : "移乗";
+            if (changes != null) changes.add("transfer " + verb + "->" + to);
+            t.appendReplacement(sb, Matcher.quoteReplacement(t.group(1) + "を" + t.group(2) + to + t.group(4)));
+        }
+        t.appendTail(sb);
+        Matcher m = FRAME.matcher(sb.toString());
+        StringBuffer out = new StringBuffer();
+        while (m.find()) {
+            String place = m.group(3), act = m.group(5);
+            String p = near(place, PLACE), a = near(act, ACT);
+            if (p != null && changes != null) changes.add("frame_place " + place + "->" + p);
+            if (a != null && changes != null) changes.add("frame_act " + act + "->" + a);
+            m.appendReplacement(out, Matcher.quoteReplacement(m.group(1) + "を" + m.group(2) + (p != null ? p : place)
+                    + m.group(4) + (a != null ? a : act) + m.group(6)));
+        }
+        m.appendTail(out);
+        return out.toString();
+    }
+
+    /** the one word of the slot one kana away from w, or null (w right, unknown, or two words as near) */
+    static String near(String w, Map<String, String> slot) {
+        if (slot.containsKey(w) || VALID.contains(w)) return null;
+        String r = READ.get(w);
+        if (r == null && w.matches("[ぁ-ん]+")) r = w;
+        if (r == null) return null;
+        String best = null;
+        int bestD = Integer.MAX_VALUE, second = Integer.MAX_VALUE;
+        for (Map.Entry<String, String> e : slot.entrySet()) {
+            int d = distance(r, e.getValue());
+            if (d < bestD) { second = bestD; bestD = d; best = e.getKey(); }
+            else if (d < second) second = d;
+        }
+        return bestD <= 1 && second > bestD ? best : null;
+    }
+
+    static int distance(String a, String b) {
+        int[] d = new int[b.length() + 1];
+        for (int j = 0; j <= b.length(); j++) d[j] = j;
+        for (int i = 1; i <= a.length(); i++) {
+            int prev = d[0];
+            d[0] = i;
+            for (int j = 1; j <= b.length(); j++) {
+                int tmp = d[j];
+                d[j] = Math.min(Math.min(d[j] + 1, d[j - 1] + 1), prev + (a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1));
+                prev = tmp;
+            }
+        }
+        return d[b.length()];
+    }
+}

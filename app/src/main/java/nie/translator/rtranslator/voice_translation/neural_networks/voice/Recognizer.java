@@ -1540,8 +1540,18 @@ public class Recognizer extends NeuralNetworkApi {
     private String careFixed(String text, String languageCode) {
         if (!"ja".equals(bareLanguage(languageCode)) || text == null || text.equals(UNDEFINED_TEXT)) return text;
         //then the misheard forms of names the user listed (古田=フルタ/フルッタ, Settings)
-        String fixed = NameHints.fix(JaCareAsrFix.fix(text),
+        //magi.173: one asr_fix line when anything changed: which step, the frame changes (care words, shown only with
+        //conversation-text logging on), names only counted (a registered name is personal)
+        String rules = JaCareAsrFix.fixRules(text);
+        java.util.List<String> frame = new java.util.ArrayList<>();
+        String care = CareFrameFix.fix(rules, frame);
+        String fixed = NameHints.fix(care,
                 androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(NameHints.KEY, ""));
+        boolean ruleChanged = !text.equals(rules), nameChanged = !care.equals(fixed);
+        if (ruleChanged || !frame.isEmpty() || nameChanged) {
+            android.util.Log.i("asr_fix", "rules=" + (ruleChanged ? 1 : 0) + " frame=" + frame.size() + " names=" + (nameChanged ? 1 : 0)
+                    + (frame.isEmpty() ? "" : " " + nie.translator.rtranslator.tools.PrivacyLog.text(String.join(", ", frame))));
+        }
         return fixed;
     }
 
