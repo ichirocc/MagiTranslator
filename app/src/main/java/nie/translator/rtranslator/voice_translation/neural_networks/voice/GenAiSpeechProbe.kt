@@ -18,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import nie.translator.rtranslator.tools.PrivacyLog
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
@@ -33,6 +34,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 object GenAiSpeechProbe {
     private const val TAG = "genai_probe"
+    private const val DOWNLOAD_TIMEOUT_MS = 180_000L
+    private const val RECOGNITION_TIMEOUT_MS = 120_000L
     private val running = AtomicBoolean(false)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -80,14 +83,25 @@ object GenAiSpeechProbe {
             Log.i(TAG, "ja-JP advanced: ${statusName(status)}")
             if (status == FeatureStatus.DOWNLOADABLE || status == FeatureStatus.DOWNLOADING) {
                 val t0 = System.currentTimeMillis()
-                rec.download().collect {
-                    when (it) {
-                        is DownloadStatus.DownloadStarted -> Log.i(TAG, "download started: ${it.bytesToDownload} bytes")
-                        is DownloadStatus.DownloadFailed -> Log.w(TAG, "download failed: ${it.e.message}")
-                        is DownloadStatus.DownloadCompleted -> Log.i(TAG, "download completed in ${System.currentTimeMillis() - t0} ms")
-                        else -> {}
+                //bounded: on the device (magi.134) the download started and then reported nothing more, and the
+                //probe stayed "running" until the app was restarted
+                var lastLog = 0L
+                val finished = withTimeoutOrNull(DOWNLOAD_TIMEOUT_MS) {
+                    rec.download().collect {
+                        when (it) {
+                            is DownloadStatus.DownloadStarted -> Log.i(TAG, "download started: ${it.bytesToDownload} bytes")
+                            is DownloadStatus.DownloadProgress -> {
+                                val now = System.currentTimeMillis()
+                                if (now - lastLog >= 5000) { lastLog = now; Log.i(TAG, "download progress: ${it.totalBytesDownloaded} bytes") }
+                            }
+                            is DownloadStatus.DownloadFailed -> Log.w(TAG, "download failed: ${it.e.message}")
+                            is DownloadStatus.DownloadCompleted -> Log.i(TAG, "download completed in ${System.currentTimeMillis() - t0} ms")
+                            else -> Log.i(TAG, "download: ${it.javaClass.simpleName}")
+                        }
                     }
+                    true
                 }
+                if (finished == null) Log.w(TAG, "download: no end after ${DOWNLOAD_TIMEOUT_MS / 1000} s (it may go on in AICore; tap again later)")
                 status = rec.checkStatus()
                 Log.i(TAG, "ja-JP advanced after download: ${statusName(status)}")
             }
@@ -100,7 +114,7 @@ object GenAiSpeechProbe {
             var firstPartialMs = -1L
             val finals = StringBuilder()
             var error: String? = null
-            AudioSource.fromUri(context, uri).use { source ->
+            val ended = withTimeoutOrNull(RECOGNITION_TIMEOUT_MS) { AudioSource.fromUri(context, uri).use { source ->
                 rec.startRecognition(speechRecognizerRequest { audioSource = source }).collect { r ->
                     when (r) {
                         is SpeechRecognizerResponse.PartialTextResponse -> {
@@ -111,7 +125,8 @@ object GenAiSpeechProbe {
                         else -> {}
                     }
                 }
-            }
+            }; true }
+            if (ended == null) error = "no end after ${RECOGNITION_TIMEOUT_MS / 1000} s"
             val ms = System.currentTimeMillis() - t0
             Log.i(TAG, "file input: ${if (error == null) "accepted" else "error $error"}; ${ms} ms, " +
                     "partials=$partials firstPartialMs=$firstPartialMs, final ${finals.length} chars")
