@@ -59,6 +59,8 @@ import nie.translator.rtranslator.Global;
 @SuppressLint("MissingPermission")
 public class Recorder {
     private static final String TAG = "recorder";
+    /** manual mode: audio kept from before the VAD first heard speech */
+    static final double MANUAL_PRE_ROLL_SECONDS = 0.5;
     private AudioRing ring;   // audio thread only
     private final Global global;
     private volatile boolean isRecording;
@@ -565,7 +567,11 @@ public class Recorder {
                     if (mAudioRecord != null) {
                         int prevVoiceLength;
                         if (isManualMode) {
-                            prevVoiceLength = (int) (0.1 * sampleRate);  //if we are using manual mode we use a reduced prev voice duration
+                            //manual mode: 0.5 s before the VAD heard speech (it was 0.1 s, and the first syllable was cut:
+                            //saved parts began 「椅子からベッドに…」 for 「車椅子から…」 and 「移ってお風呂に…」; Whisper then
+                            //dropped the whole first sentence of the part, magi.134 device log). Bounded by the audio
+                            //recorded since the button was pressed (getMBufferSize below), so no earlier sound comes in.
+                            prevVoiceLength = (int) (MANUAL_PRE_ROLL_SECONDS * sampleRate);
                         } else {
                             prevVoiceLength = (global.getPrevVoiceDuration() * sampleRate) / 1000;
                         }
