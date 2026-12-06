@@ -35,4 +35,11 @@ public final class PrivacyLog {
         if (enabled()) return s;
         return s == null ? "<null>" : "<redacted " + s.length() + " chars>";
     }
+
+    /** a 6-hex-digit tag of a text: the same in the recognizer's and the translator's "metrics" lines, so an analysis
+     *  joins a recognition to its translation without the text being in the log (also with text logging off) */
+    public static String id(String text) {
+        if (text == null) return "-";
+        return String.format("%06x", text.trim().hashCode() & 0xffffff);
+    }
 }

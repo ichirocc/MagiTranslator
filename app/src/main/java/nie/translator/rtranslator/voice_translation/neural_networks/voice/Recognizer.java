@@ -1511,6 +1511,10 @@ public class Recognizer extends NeuralNetworkApi {
 
     private void notifyResult(String text, String languageCode, double confidenceScore, boolean isFinal) {
         text = careFixed(text, languageCode);
+        if (isFinal && text != null && !UNDEFINED_TEXT.equals(text)) {
+            android.util.Log.i("metrics", "asr_out id=" + nie.translator.rtranslator.tools.PrivacyLog.id(text) + " lang=" + bareLanguage(languageCode)
+                    + " score=" + Math.round(confidenceScore * 100) / 100.0 + " chars=" + text.length());
+        }
         for (RecognizerListener callback : callbacks) {   //a snapshot: removals during the walk do not skip or overflow
             callback.onSpeechRecognizedResult(text, languageCode, confidenceScore, isFinal);
         }
