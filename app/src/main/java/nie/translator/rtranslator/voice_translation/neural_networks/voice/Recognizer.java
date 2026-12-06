@@ -866,6 +866,7 @@ public class Recognizer extends NeuralNetworkApi {
                                     promptContext.forget(data.contextKey);
                                 }
                                 if (prompt != null) android.util.Log.i("result", "prompted with " + prompt.length + " tokens (names and previous part)");
+                                if (!silent && !UNDEFINED_TEXT.equals(text) && data.audioName != null) lastKeptAudio = data.audioName;
                                 notifyResult(text, data.languageCode, outputProbability1, true);
                             }
                         }
@@ -1472,6 +1473,7 @@ public class Recognizer extends NeuralNetworkApi {
         String name = nie.translator.rtranslator.tools.AudioDump.save(data.data, Recorder.SAMPLE_RATE_CANDIDATES[0],
                 bareLanguage(data.languageCode) + (data.languageCode2 != null ? "+" + bareLanguage(data.languageCode2) : ""));
         if (name != null) android.util.Log.i("result", "audio: Download/MagiTranslator/" + name + (data.noPrompt ? " (again, no prompt)" : ""));
+        data.audioName = name;
     }
 
     private void notifyResult(String text, String languageCode, double confidenceScore, boolean isFinal) {
@@ -1499,7 +1501,11 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
 
+    /** file name of the last saved Japanese part that was kept (recognised, not noise): the GenAI probe's input */
+    public static volatile String lastKeptAudio = null;
+
     private static class DataContainer{
+        private String audioName = null;
         private float[] data;
         /** the recognizer's generation when this audio was handed in: changed by stop() / destroy() */
         private int gen;

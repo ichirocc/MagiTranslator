@@ -17,6 +17,7 @@ import com.google.mlkit.genai.speechrecognition.speechRecognizerRequest
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import nie.translator.rtranslator.tools.PrivacyLog
@@ -55,7 +56,7 @@ object GenAiSpeechProbe {
                 running.set(false)
             }
             Log.i(TAG, "summary: $summary")
-            done(summary)
+            done("完了: $summary")
         }
         return true
     }
@@ -149,64 +150,97 @@ object GenAiSpeechProbe {
         val pcm = try { decodePcm16k(context, uri) } catch (e: Exception) { Log.w(TAG, "stream: decode failed", e); return "decode failed ${e.message}" }
         val audioMs = pcm.size / 32L
         Log.i(TAG, "stream: ${audioMs} ms of audio, writing in real time")
-        val pipe = android.os.ParcelFileDescriptor.createPipe()
-        val written = java.util.concurrent.atomic.AtomicLong(0)
+        //the engine takes no more audio after a final (device magi.137: a final at 1.1-1.4 s, then the writer blocked on
+        //the full pipe until the timeout): a new session starts at that point for the rest, one per utterance
+        val written = java.util.concurrent.atomic.AtomicInteger(0)
+        val t0 = System.currentTimeMillis()
         var endMs = -1L
-        var t0 = 0L
         var partials = 0
         var firstPartialMs = -1L
         var firstFinalMs = -1L
         var lastFinalMs = -1L
+        var sessions = 0
         var error: String? = null
         val finals = StringBuilder()
-        val ended = withTimeoutOrNull(RECOGNITION_TIMEOUT_MS) { kotlinx.coroutines.coroutineScope {
-            t0 = System.currentTimeMillis()
-            val writer = launch(Dispatchers.IO) {
-                android.os.ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]).use { out ->
-                    var off = 0
-                    while (off < pcm.size) {
-                        val n = minOf(3200, pcm.size - off)
-                        out.write(pcm, off, n); out.flush()
-                        off += n
-                        written.set(off / 32L)
-                        val due = t0 + off / 32L
-                        val wait = due - System.currentTimeMillis()
-                        if (wait > 0) kotlinx.coroutines.delay(wait)
-                    }
-                }
-                endMs = System.currentTimeMillis() - t0
-                Log.i(TAG, "stream: audio end written at ${endMs} ms")
-            }
-            AudioSource.fromPfd(pipe[0], AudioSource.Mode.STREAMING).use { source ->
-                rec.startRecognition(speechRecognizerRequest { audioSource = source }).collect { r ->
-                    val now = System.currentTimeMillis() - t0
-                    when (r) {
-                        is SpeechRecognizerResponse.PartialTextResponse -> {
-                            if (partials++ == 0) firstPartialMs = now
-                            Log.i(TAG, "stream partial at ${now} ms (audio ${written.get()} ms): " + PrivacyLog.text(r.text))
+        val ended = withTimeoutOrNull(RECOGNITION_TIMEOUT_MS) {
+            while (written.get() < pcm.size || sessions == 0) {
+                val from = written.get()
+                sessions++
+                Log.i(TAG, "stream session $sessions from audio ${from / 32} ms")
+                val pipe = android.os.ParcelFileDescriptor.createPipe()
+                var stop = false
+                kotlinx.coroutines.coroutineScope {
+                    val writer = launch(Dispatchers.IO) {
+                        try {
+                            android.os.ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]).use { out ->
+                                while (written.get() < pcm.size && kotlinx.coroutines.currentCoroutineContext().isActive) {
+                                    val off = written.get()
+                                    val n = minOf(3200, pcm.size - off)
+                                    out.write(pcm, off, n); out.flush()
+                                    written.set(off + n)
+                                    val wait = t0 + (off + n) / 32L - System.currentTimeMillis()
+                                    if (wait > 0) kotlinx.coroutines.delay(wait)
+                                }
+                            }
+                            if (written.get() >= pcm.size && endMs < 0) {
+                                endMs = System.currentTimeMillis() - t0
+                                Log.i(TAG, "stream: audio end written at ${endMs} ms")
+                            }
+                        } catch (e: java.io.IOException) {
+                            Log.i(TAG, "stream session $sessions: engine stopped reading at audio ${written.get() / 32} ms")
                         }
-                        is SpeechRecognizerResponse.FinalTextResponse -> {
-                            if (firstFinalMs < 0) firstFinalMs = now
-                            lastFinalMs = now
-                            finals.append(r.text)
-                            Log.i(TAG, "stream final at ${now} ms (audio ${written.get()} ms, ${if (endMs < 0) "before" else "after"} audio end): " + PrivacyLog.text(r.text))
-                        }
-                        is SpeechRecognizerResponse.CompletedResponse -> Log.i(TAG, "stream completed at ${now} ms")
-                        is SpeechRecognizerResponse.ErrorResponse -> { error = "${r.e.errorCode} ${r.e.message}"; Log.w(TAG, "stream error at ${now} ms: $error") }
-                        else -> {}
                     }
+                    try {
+                        AudioSource.fromPfd(pipe[0], AudioSource.Mode.STREAMING).use { source ->
+                            rec.startRecognition(speechRecognizerRequest { audioSource = source }).collect { r ->
+                                val now = System.currentTimeMillis() - t0
+                                val pos = written.get() / 32
+                                when (r) {
+                                    is SpeechRecognizerResponse.PartialTextResponse -> {
+                                        if (partials++ == 0) firstPartialMs = now
+                                        Log.i(TAG, "stream partial at ${now} ms (audio ${pos} ms): " + PrivacyLog.text(r.text))
+                                    }
+                                    is SpeechRecognizerResponse.FinalTextResponse -> {
+                                        if (r.text.isNotBlank()) {
+                                            if (firstFinalMs < 0) firstFinalMs = now
+                                            lastFinalMs = now
+                                            finals.append(r.text)
+                                        }
+                                        Log.i(TAG, "stream final at ${now} ms (audio ${pos} ms, ${if (endMs < 0) "before" else "after"} audio end): " + PrivacyLog.text(r.text))
+                                        stop = true
+                                        throw kotlinx.coroutines.CancellationException("final")
+                                    }
+                                    is SpeechRecognizerResponse.CompletedResponse -> {
+                                        Log.i(TAG, "stream completed at ${now} ms"); stop = true
+                                        throw kotlinx.coroutines.CancellationException("completed")
+                                    }
+                                    is SpeechRecognizerResponse.ErrorResponse -> {
+                                        Log.w(TAG, "stream error at ${now} ms (audio ${pos} ms): ${r.e.errorCode} ${r.e.message}"); stop = true
+                                        throw kotlinx.coroutines.CancellationException("error")
+                                    }
+                                    else -> {}
+                                }
+                            }
+                        }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        if (!stop) throw e
+                    }
+                    //the read end closed: a writer blocked on the full pipe gets an error and ends
+                    try { pipe[0].close() } catch (_: Exception) {}
+                    writer.cancel()
                 }
+                //nothing taken since this session started: no progress, so no endless loop
+                if (written.get() <= from + 3200 && written.get() < pcm.size) { error = "no progress at ${from / 32} ms"; break }
             }
-            writer.join()
             true
-        } }
+        }
         if (ended == null) error = "no end after ${RECOGNITION_TIMEOUT_MS / 1000} s"
         val wait = if (endMs >= 0 && lastFinalMs >= 0) lastFinalMs - endMs else -1L
-        Log.i(TAG, "stream summary: audio ${audioMs} ms, firstPartial ${firstPartialMs} ms, partials $partials, " +
+        Log.i(TAG, "stream summary: audio ${audioMs} ms, sessions $sessions, firstPartial ${firstPartialMs} ms, partials $partials, " +
                 "firstFinal ${firstFinalMs} ms, lastFinal ${lastFinalMs} ms, wait after audio end ${wait} ms, " +
                 "final ${finals.length} chars${if (error != null) ", error $error" else ""}")
         Log.i(TAG, "stream result: " + PrivacyLog.text(finals.toString()))
-        return if (error == null) "wait ${wait} ms after end, first partial ${firstPartialMs} ms" else "error $error"
+        return if (error == null) "wait ${wait} ms after end, $sessions sessions" else "error $error"
     }
 
     /** decodes the file to 16 kHz mono little-endian PCM16 (downmix and linear resampling when needed) */
@@ -269,12 +303,22 @@ object GenAiSpeechProbe {
         return out
     }
 
+    /** the audio of the last part that was recognised and kept (not noise); else the newest saved part */
+    private fun newestJapanesePart(context: Context): android.net.Uri? {
+        val kept = Recognizer.lastKeptAudio
+        if (kept != null) {
+            savedPart(context, kept)?.let { Log.i(TAG, "audio: $kept (last kept part)"); return it }
+        }
+        Log.i(TAG, "audio: newest saved part (no kept part known)")
+        return savedPart(context, "asr_%_ja.m4a")
+    }
+
     /** the newest asr_*_ja.m4a this app saved in Download/MagiTranslator/ (its own MediaStore entries: no permission) */
-    private fun newestJapanesePart(context: Context) = context.contentResolver.query(
+    private fun savedPart(context: Context, name: String) = context.contentResolver.query(
         MediaStore.Downloads.EXTERNAL_CONTENT_URI,
         arrayOf(MediaStore.Downloads._ID),
         "${MediaStore.Downloads.RELATIVE_PATH} LIKE ? AND ${MediaStore.Downloads.DISPLAY_NAME} LIKE ?",
-        arrayOf(Environment.DIRECTORY_DOWNLOADS + "/MagiTranslator%", "asr_%_ja.m4a"),
+        arrayOf(Environment.DIRECTORY_DOWNLOADS + "/MagiTranslator%", name),
         MediaStore.Downloads.DATE_ADDED + " DESC"
     )?.use { c ->
         if (c.moveToFirst()) ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, c.getLong(0)) else null
