@@ -471,10 +471,15 @@ public class Recognizer extends NeuralNetworkApi {
                 polled = null;
                 g = null;
             }
+            //magi.163 desk review: a letter outside the language's scripts (vi: Latin only) -> Whisper recognises it
+            if (g != null && isWrongScript(g, bareLanguage(polled.languageCode))) {
+                android.util.Log.i("gemini_asr", "wrong script: Whisper used");
+                g = null;
+            }
             if (g != null) {
                 dumpAudio(polled);
                 android.util.Log.i("result", "result (gemini): " + nie.translator.rtranslator.tools.PrivacyLog.text(g));
-                rememberJa(JaCareAsrFix.fix(g));   //word hints for a later part that Whisper recognises
+                if ("ja".equals(bareLanguage(polled.languageCode))) rememberJa(JaCareAsrFix.fix(g));   //word hints for a later part that Whisper recognises (Japanese only: magi.163 desk review)
                 notifyResult(g, polled.languageCode, 0, true);
                 polled = null;
             }
