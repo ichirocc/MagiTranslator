@@ -81,8 +81,10 @@ object NanoJaNe {
         if (model != null || System.currentTimeMillis() < unusableUntil || !preparing.compareAndSet(false, true)) return
         scope.launch {
             try {
-                for ((stage, pref) in listOf(ModelReleaseStage.PREVIEW to ModelPreference.FULL, ModelReleaseStage.PREVIEW to ModelPreference.FAST,
-                        ModelReleaseStage.STABLE to ModelPreference.FULL, ModelReleaseStage.STABLE to ModelPreference.FAST)) {
+                //STABLE first (device magi.150: nano-v4-full is STABLE; asking PREVIEW first cost two FEATURE_NOT_FOUND
+                //stack traces of ML Kit in every log and ~25 ms); PREVIEW stays as the fallback
+                for ((stage, pref) in listOf(ModelReleaseStage.STABLE to ModelPreference.FULL, ModelReleaseStage.STABLE to ModelPreference.FAST,
+                        ModelReleaseStage.PREVIEW to ModelPreference.FULL, ModelReleaseStage.PREVIEW to ModelPreference.FAST)) {
                     val mc = modelConfig { releaseStage = stage; preference = pref }
                     val m = Generation.getClient(generationConfig { modelConfig = mc })
                     val label = "${if (stage == ModelReleaseStage.PREVIEW) "PREVIEW" else "STABLE"}/${if (pref == ModelPreference.FAST) "FAST" else "FULL"}"
