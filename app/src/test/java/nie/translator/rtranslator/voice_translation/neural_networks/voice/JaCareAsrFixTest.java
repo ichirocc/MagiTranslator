@@ -171,7 +171,7 @@ public class JaCareAsrFixTest {
 
     static void newYorkIsBathing() {
         // device magi.150: Whisper 「…ニューヨーク室へお連れしてくださいその後あなたはニューヨークの解除をします」
-        eq("入浴室へお連れしてくださいその後あなたは入浴の介助をします",
+        eq("入浴室へお連れしてください。その後あなたは入浴の介助をします",
                 JaCareAsrFix.fix("ニューヨーク室へお連れしてくださいその後あなたはニューヨークの解除をします"));
         // Gemini: 「…ニューヨークの会場をします」
         eq("その後あなたが入浴の介助をします。", JaCareAsrFix.fix("その後あなたがニューヨークの会場をします。"));

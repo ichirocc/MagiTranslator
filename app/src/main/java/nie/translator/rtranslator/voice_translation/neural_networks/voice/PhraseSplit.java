@@ -145,4 +145,24 @@ public final class PhraseSplit {
         }
         return best < 0 ? part.length : best + win / 2;
     }
+
+    /** magi.208: parts up to this long are judged by dualNoise */
+    static final int DUAL_NOISE_MAX_MILLIS = 2500;
+    /** magi.208 (device magi.172 08:35-08:45, ja+ne): speech scored -0.13 (申し上げます) to -1.12 (シランになるかも),
+     *  the TV and chatter -1.3 to -2.2 in both rows ((笑), [(und)], ん): below this in both rows a short part is noise */
+    static final double DUAL_NOISE_MAX_SCORE = -1.2;
+
+    /** magi.208: a short part both languages read unsure: nothing said to the app (not recognised again, not translated) */
+    public static boolean dualNoise(int samples, int sampleRate, double score1, double score2) {
+        return sampleRate > 0 && (long) samples * 1000 <= (long) DUAL_NOISE_MAX_MILLIS * sampleRate
+                && score1 < DUAL_NOISE_MAX_SCORE && score2 < DUAL_NOISE_MAX_SCORE;
+    }
+
+    /** magi.208 (same log): every Nepali row sent to the Nepali model scored -0.93 to -1.75 and came back meaningless
+     *  (4-17 s each, then translated); below this the base model's "Nepali" is noise, not a speaker */
+    static final double NE_RETRANSCRIBE_MIN_SCORE = -0.9;
+
+    public static boolean neTooUnsure(double neScore) {
+        return neScore < NE_RETRANSCRIBE_MIN_SCORE;
+    }
 }

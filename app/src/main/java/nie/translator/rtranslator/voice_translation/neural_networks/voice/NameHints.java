@@ -309,6 +309,13 @@ public final class NameHints {
             "ニキ", "二木",
     };
     private static final java.util.Map<String, String> NAGANO_BY_READING = new java.util.HashMap<>();
+
+    /** magi.208: the built-in names as {kanji, katakana reading} (NeNames checks them in Nepali answers) */
+    static java.util.List<String[]> builtInNames() {
+        java.util.List<String[]> out = new java.util.ArrayList<>();
+        for (int i = 0; i < NAGANO.length; i += 2) out.add(new String[]{NAGANO[i + 1], NAGANO[i]});
+        return out;
+    }
     private static final java.util.regex.Pattern NAGANO_KANA;
     static {
         java.util.List<String> keys = new java.util.ArrayList<>();

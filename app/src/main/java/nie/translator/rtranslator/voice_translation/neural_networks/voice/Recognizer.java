@@ -1183,6 +1183,21 @@ public class Recognizer extends NeuralNetworkApi {
                             }
                             boolean neFirst = "ne".equals(bareLanguage(data.languageCode)), neSecond = "ne".equals(bareLanguage(data.languageCode2));
                             boolean neWins = (neFirst && outputProbability1 >= outputProbability2) || (neSecond && outputProbability2 > outputProbability1);
+                            //magi.208: a short part both rows read unsure (TV, chatter: device magi.172 08:35-08:45, 6-15 s each in
+                            //ja+ne): dropped, not recognised again and not translated
+                            if ((neFirst || neSecond) && PhraseSplit.dualNoise(data.data.length, Recorder.SAMPLE_RATE_CANDIDATES[0], outputProbability1, outputProbability2)) {
+                                android.util.Log.i("result", "short and unsure in both languages: dropped (" + (data.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0]) + " ms, score " + outputProbability1 + "/" + outputProbability2 + ")");
+                                t1 = UNDEFINED_TEXT;
+                                t2 = UNDEFINED_TEXT;
+                                neWins = false;
+                            }
+                            //magi.208: the base model's Nepali this unsure is noise: not recognised again (4-17 s, meaningless text);
+                            //its row is dropped and the other row decides alone (the one-row rules)
+                            if (neWins && PhraseSplit.neTooUnsure(neFirst ? outputProbability1 : outputProbability2)) {
+                                android.util.Log.i("result", "ne row unsure (" + (neFirst ? outputProbability1 : outputProbability2) + " < " + PhraseSplit.NE_RETRANSCRIBE_MIN_SCORE + "): not re-transcribing, row dropped");
+                                neWins = false;
+                                if (neFirst) t1 = UNDEFINED_TEXT; else t2 = UNDEFINED_TEXT;
+                            }
                             //magi.202: Nepali by a hair is not Nepali. Device 12-08 16:31:04: 「お、はい」 -1.114 against a Nepali row
                             //-1.106, sent to the Nepali model and translated as 「大丈夫です」. The other row, kept, decides; the base
                             //model's Nepali row is not used then (Hindi-like text on Japanese speech)
