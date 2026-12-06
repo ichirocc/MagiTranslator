@@ -530,6 +530,20 @@ public final class NameHints {
                     out.append(p[1]); i += n; continue outer;
                 }
             }
+            //a long vowel or small tsu Whisper adds or drops (フルター for フルタ, device magi.137 13:22): the same
+            //reading without them, still only before an honorific
+            for (String[] p : pairs) {
+                int n = p[0].length();
+                if (n < 3 || !allKana(p[0])) continue;
+                String key = unvoiced(stretchless(p[0]));
+                for (int m = Math.max(2, n - 1); m <= n + 2 && i + m <= text.length(); m++) {
+                    String s = text.substring(i, i + m);
+                    if (!allKana(s) || !HONORIFIC_AFTER.matcher(text).region(i + m, text.length()).lookingAt()) continue;
+                    if (unvoiced(stretchless(s)).equals(key) && wholeWord(text, i, i + m)) {
+                        out.append(p[1]); i += m; continue outer;
+                    }
+                }
+            }
             out.append(text.charAt(i++));
         }
         return out.toString();
@@ -546,6 +560,9 @@ public final class NameHints {
         if (katakana(last) && katakana(after)) return false;
         return !(hiragana(first) && hiragana(before));
     }
+
+    /** without long-vowel marks and small tsu (フルター -> フルタ, ふるった -> ふるた) */
+    static String stretchless(String s) { return s.replaceAll("[ーッっ]", ""); }
 
     private static boolean allKana(String s) {
         for (int k = 0; k < s.length(); k++) if (!katakana(s.charAt(k)) && !hiragana(s.charAt(k))) return false;

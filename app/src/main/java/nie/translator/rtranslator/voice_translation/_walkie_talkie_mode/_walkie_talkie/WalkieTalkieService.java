@@ -81,6 +81,17 @@ public class WalkieTalkieService extends VoiceTranslationService {
     private static final Object HELD_FLUSH = new Object();
     /** a held part is translated on its own after this long (the speaker stopped there) */
     private static final int HELD_MAX_MILLIS = 6000;
+    /**
+     * The wait is counted from the end of speech: while the next part is being spoken it does not run out (device
+     * magi.137 13:22: the 6 s ran out at 18.6 s while the second sentence was spoken until 19.0 s, so the first one
+     * was translated alone and 「その後に」 dangled). It never goes past this from the first hold (TV sound speaks on).
+     */
+    private static final int HELD_CAP_MILLIS = 15000;
+    /** a longer part is not held: it is no clipped phrase (device magi.137 12:38: 100 chars of TV advert held, then
+     *  joined to the staff member's 「…移乗してください」 9 s later and translated as one 12 s sentence) */
+    private static final int HELD_MAX_CHARS = 60;
+    private long heldSince = 0;
+    private boolean voiceGoesOn = false;
 
     /**
      * Translates a recognised manual part (recording: its id, minus the id for a part cut at a pause). A held part of
@@ -89,9 +100,11 @@ public class WalkieTalkieService extends VoiceTranslationService {
      */
     private void translateRecognized(String text, CustomLocale language, int recording) {
         String joined = text;
+        long heldSinceKept = -1;
         synchronized (heldLock) {
             if (heldText != null) {
                 if (heldRecording == Math.abs(recording) && language.equals(heldLanguage)) {
+                    if (isMetaText(text)) heldSinceKept = heldSince;
                     joined = isMetaText(text) ? heldText : heldText + text;
                     clearHeldLocked();
                 } else {
@@ -101,15 +114,22 @@ public class WalkieTalkieService extends VoiceTranslationService {
             //held only while its recording goes on (a later part can still come)
             boolean goesOn = -recording == manualRecordingId && (manualRecognizingFirstLanguage || manualRecognizingSecondLanguage);
             if (recording < 0 && goesOn && "ja".equals(language.getLanguage()) && !isMetaText(joined)
+                    && joined.length() <= HELD_MAX_CHARS
                     && nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.jaContinues(joined)) {
+                //a noise part between keeps the first hold time (it does not stretch the wait)
+                long since = heldSinceKept >= 0 ? heldSinceKept : android.os.SystemClock.uptimeMillis();
                 heldText = joined;
                 heldLanguage = language;
                 heldRecording = -recording;
+                heldSince = since;
                 partDone();   //this part is not translated now; the one it joins is counted
-                mainHandler.removeCallbacksAndMessages(HELD_FLUSH);
-                mainHandler.postAtTime(this::flushHeld, HELD_FLUSH, android.os.SystemClock.uptimeMillis() + HELD_MAX_MILLIS);
-                Log.d("walkieTalkie", "part held: it stops mid-sentence");
+                scheduleHeldFlushLocked();
+                Log.d("walkieTalkie", "part held: it stops mid-sentence (" + joined.length() + " chars, held for "
+                        + (android.os.SystemClock.uptimeMillis() - since) + " ms)");
                 return;
+            }
+            if (recording < 0 && joined.length() > HELD_MAX_CHARS && continuesJa(joined)) {
+                Log.d("walkieTalkie", "part not held: " + joined.length() + " chars is no clipped phrase");
             }
         }
         translateIn(joined, language);
@@ -121,6 +141,34 @@ public class WalkieTalkieService extends VoiceTranslationService {
         } else {
             translate(text, secondLanguage, firstLanguage, TRANSLATOR_BEAM_SIZE, false, secondResultTranslateListener);
         }
+    }
+
+    private static boolean continuesJa(String ja) {
+        return nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.jaContinues(ja);
+    }
+
+    /** the held part goes on its own HELD_MAX_MILLIS after speech ended, at the latest HELD_CAP_MILLIS after it was held */
+    private void scheduleHeldFlushLocked() {
+        mainHandler.removeCallbacksAndMessages(HELD_FLUSH);
+        if (heldText == null) return;
+        long now = android.os.SystemClock.uptimeMillis();
+        long cap = heldSince + HELD_CAP_MILLIS;
+        long at = voiceGoesOn ? cap : Math.min(now + HELD_MAX_MILLIS, cap);
+        mainHandler.postAtTime(this::flushHeld, HELD_FLUSH, at);
+    }
+
+    /** speech started or ended (recorder thread): a held part waits while the next part is spoken */
+    private void heldVoice(boolean on) {
+        mainHandler.post(() -> {
+            synchronized (heldLock) {
+                voiceGoesOn = on;
+                if (heldText != null) {
+                    scheduleHeldFlushLocked();
+                    Log.d("walkieTalkie", on ? "held part waits: speech goes on" : "held part: speech ended, waiting up to "
+                            + HELD_MAX_MILLIS + " ms");
+                }
+            }
+        });
     }
 
     /** translates a held part on its own (its recording ended, or nothing followed in time) */
@@ -419,6 +467,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
             public void onVoiceStart() {
                 super.onVoiceStart();
                 manualVoiceHeard = true;   //an utterance is in progress: stopping delivers it, and its result clears the flag
+                heldVoice(true);
                 if(ttsEngine != null){
                     mainTTSHandler.removeCallbacksAndMessages(null);  //cancel an eventual delayed resume command
                     ttsEngine.pause();
@@ -478,6 +527,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
             @Override
             public void onVoiceEnd() {
                 super.onVoiceEnd();
+                heldVoice(false);
                 // we notify the client
                 WalkieTalkieService.super.notifyVoiceEnd();
                 final int next = handOverTo;

@@ -839,9 +839,12 @@ public class Recognizer extends NeuralNetworkApi {
                             }
                             //unsure with a prompt: a sentence made up from the prompt on TV sound (device magi.91 17:40:57:
                             //「お薬を入れてください。」 score -1.24 on no speech, after 「…お薬になります」): once more without it
+                            //a short one needs more: device magi.137 13:26:20 「7のスタート」 score -0.93 (6 chars, 48 prompt tokens)
+                            //on sound after the speech was translated as ७ को सुरुवात (real speech scored -0.13..-0.66)
+                            double unsureBelow = text.length() <= SHORT_PROMPTED_CHARS ? SHORT_PROMPTED_SCORE : LOGPROB_THRESHOLD;
                             boolean unsurePrompted = prompt != null && !silent && !UNDEFINED_TEXT.equals(text)
-                                    && outputProbability1 < LOGPROB_THRESHOLD && !PromptContext.retryCopy(prompt, content, outputProbability1);
-                            if (unsurePrompted) android.util.Log.i("result", "prompted and unsure (score " + outputProbability1 + " < " + LOGPROB_THRESHOLD + "): transcribed again without the prompt");
+                                    && outputProbability1 < unsureBelow && !PromptContext.retryCopy(prompt, content, outputProbability1);
+                            if (unsurePrompted) android.util.Log.i("result", "prompted and unsure (score " + outputProbability1 + " < " + unsureBelow + ", " + text.length() + " chars): transcribed again without the prompt");
                             if (prompt != null && !silent && !UNDEFINED_TEXT.equals(text) && (unsurePrompted || PromptContext.retryCopy(prompt, content, outputProbability1))) {
                                 //the prompt written out again (on noise or silence): this part once more without it
                                 data.noPrompt = true;
@@ -1038,6 +1041,9 @@ public class Recognizer extends NeuralNetworkApi {
     private static final int START_OF_PREV_TOKEN_ID = 50361;
     private static final int NO_SPEECH_TOKEN_ID = 50362;
     private static final double NO_SPEECH_THRESHOLD = 0.6;
+    /** a prompted result this short is transcribed again without the prompt below this score (see unsurePrompted) */
+    private static final int SHORT_PROMPTED_CHARS = 8;
+    private static final double SHORT_PROMPTED_SCORE = -0.8;
     private static final double LOGPROB_THRESHOLD = -1.0;
     // " म नेपाली बोल्छु।" ("I speak Nepali") tokenized with the Whisper multilingual tokenizer.
     // Avoid phrases like "धन्यवाद" that Whisper hallucinates on silence.

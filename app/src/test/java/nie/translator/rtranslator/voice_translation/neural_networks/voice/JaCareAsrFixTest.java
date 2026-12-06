@@ -17,8 +17,8 @@ public class JaCareAsrFixTest {
         eq("トイレへの移乗介助をお願いします。", JaCareAsrFix.fix("トイレへの異常介助をお願いします。"));
         eq("移乗の介助が必要です。", JaCareAsrFix.fix("以上の介助が必要です。"));
         eq("移乗動作を確認します。", JaCareAsrFix.fix("移譲動作を確認します。"));
-        // device magi.35: 車椅子 written クルマイス
-        eq("鈴木さんをベッドからクルマイスに移乗してください。", JaCareAsrFix.fix("鈴木さんをベッドからクルマイスに異常してください。"));
+        // device magi.35: 車椅子 written クルマイス (written as 車椅子 since magi.138)
+        eq("鈴木さんをベッドから車椅子に移乗してください。", JaCareAsrFix.fix("鈴木さんをベッドからクルマイスに異常してください。"));
         eq("ベッドから車椅子に移乗します。", JaCareAsrFix.fix("ベットから車椅子に以上します。"));
         // device magi.50 (screenshot 2026-12-03)
         eq("フルタさんの移乗をしてください", JaCareAsrFix.fix("フルタさんの異常をしてください"));
@@ -145,6 +145,11 @@ public class JaCareAsrFixTest {
         eq("ベットする", JaCareAsrFix.fix("ベットする"));
         eq("夕食後のお薬です", JaCareAsrFix.fix("有職後のお薬です"));
         eq("有職者", JaCareAsrFix.fix("有職者"));
+        eq("古田さんをベッドから車椅子に移乗してその後に車椅子を介助してお風呂に",
+                JaCareAsrFix.fix("古田さんをベッドからクルマイスに移乗してその後にクルマイスを解除してお風呂に"));
+        eq("車椅子のブレーキを解除して", JaCareAsrFix.fix("車いすのブレーキを解除して"));
+        eq("ロックを解除して", JaCareAsrFix.fix("ロックを解除して"));
+        eq("入浴介助をお願い", JaCareAsrFix.fix("入浴解除をお願い"));
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }
