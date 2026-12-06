@@ -1,0 +1,174 @@
+package nie.translator.rtranslator.voice_translation.neural_networks.voice
+
+import android.content.Context
+import android.util.Log
+import com.google.mlkit.genai.common.DownloadStatus
+import com.google.mlkit.genai.common.FeatureStatus
+import com.google.mlkit.genai.common.GenAiException
+import com.google.mlkit.genai.prompt.Generation
+import com.google.mlkit.genai.prompt.GenerativeModel
+import com.google.mlkit.genai.prompt.ModelPreference
+import com.google.mlkit.genai.prompt.ModelReleaseStage
+import com.google.mlkit.genai.prompt.PromptPrefix
+import com.google.mlkit.genai.prompt.TextPart
+import com.google.mlkit.genai.prompt.createCachedContextRequest
+import com.google.mlkit.genai.prompt.generateContentRequest
+import com.google.mlkit.genai.prompt.generationConfig
+import com.google.mlkit.genai.prompt.modelConfig
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import nie.translator.rtranslator.tools.PrivacyLog
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Setting "nanoJaNe" (off by default): Japanese -> Nepali is translated by on-device Gemini Nano 4 or newer (Prompt API,
+ * AICore) before PLaMo / the ja-ne library / Madlad. The answer is used only when it looks like Nepali (mostly
+ * Devanagari, a sane length); otherwise, until the model is ready, on a timeout or an error, the existing path translates.
+ * The phrase book and Tatoeba still come first (Translator). Log tag "nano_jane".
+ */
+object NanoJaNe {
+    const val KEY = "nanoJaNe"
+    private const val TAG = "nano_jane"
+    private const val MIN_NANO_VERSION = 4
+    private const val TIMEOUT_MS = 6000L
+    private const val QUOTA_PAUSE_MS = 3_600_000L
+    private const val DOWNLOAD_TIMEOUT_MS = 600_000L
+    private const val RETRY_MS = 600_000L
+    private const val CACHE_NAME = "magi_ja_ne_v1"
+
+    /** care-home context and the words staff use; ends where the Japanese sentence follows */
+    internal const val PROMPT_HEAD =
+        "あなたは日本の介護施設の通訳です。次の日本語を、ネパール人の介護職員に伝わる自然で丁寧なネパール語（デーヴァナーガリー文字）に翻訳してください。" +
+        "訳文だけを1行で出力し、説明・ローマ字・日本語は出さないでください。" +
+        "用語: 利用者=सेवाग्राही, 移乗=सार्ने (ओछ्यानबाट कुर्सीमा), 排泄=दिसापिसाब, おむつ=डायपर, 食事介助=खाना खुवाउने सहयोग, 入浴=नुहाउने, 体位変換=आसन परिवर्तन, 申し送り=हस्तान्तरण जानकारी。\n日本語: "
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val preparing = AtomicBoolean(false)
+    @Volatile private var model: GenerativeModel? = null
+    @Volatile private var cacheName: String? = null
+    @Volatile private var unusableUntil = 0L
+    @Volatile private var pausedUntil = 0L
+
+    @JvmStatic
+    fun enabled(context: Context): Boolean =
+        androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getBoolean(KEY, false)
+
+    /** loads a Nano 4+ model in the background (FULL first: quality matters more than for a short fix) */
+    @JvmStatic
+    fun prepare() {
+        if (model != null || System.currentTimeMillis() < unusableUntil || !preparing.compareAndSet(false, true)) return
+        scope.launch {
+            try {
+                for ((stage, pref) in listOf(ModelReleaseStage.PREVIEW to ModelPreference.FULL, ModelReleaseStage.PREVIEW to ModelPreference.FAST,
+                        ModelReleaseStage.STABLE to ModelPreference.FULL, ModelReleaseStage.STABLE to ModelPreference.FAST)) {
+                    val mc = modelConfig { releaseStage = stage; preference = pref }
+                    val m = Generation.getClient(generationConfig { modelConfig = mc })
+                    val label = "${if (stage == ModelReleaseStage.PREVIEW) "PREVIEW" else "STABLE"}/${if (pref == ModelPreference.FAST) "FAST" else "FULL"}"
+                    try {
+                        var status = m.checkStatus()
+                        if (status == FeatureStatus.DOWNLOADABLE || status == FeatureStatus.DOWNLOADING) {
+                            Log.i(TAG, "$label: downloading the model")
+                            withTimeoutOrNull(DOWNLOAD_TIMEOUT_MS) {
+                                m.download().collect { if (it is DownloadStatus.DownloadFailed) Log.w(TAG, "download failed: ${it.e.message}") }
+                            }
+                            status = m.checkStatus()
+                        }
+                        val name = if (status == FeatureStatus.AVAILABLE) m.getBaseModelName() else null
+                        val v = NanoFixProbe.nanoVersion(name)
+                        Log.i(TAG, "$label: status ${NanoFixProbe.statusName(status)}, model $name (version $v)")
+                        if (status == FeatureStatus.AVAILABLE && v != null && v >= MIN_NANO_VERSION) {
+                            val w0 = System.currentTimeMillis()
+                            m.warmup()
+                            Log.i(TAG, "ready: $name ($label), warmup ${System.currentTimeMillis() - w0} ms")
+                            cacheName = createCache(m)
+                            model = m
+                            return@launch
+                        }
+                    } catch (e: Exception) {
+                        Log.w(TAG, "$label: ${describe(e)}")
+                    }
+                    m.close()
+                }
+                unusableUntil = System.currentTimeMillis() + RETRY_MS
+                Log.w(TAG, "no Gemini Nano $MIN_NANO_VERSION+ on this device: the existing translation is used")
+            } finally {
+                preparing.set(false)
+            }
+        }
+    }
+
+    private suspend fun createCache(m: GenerativeModel): String? = try {
+        if (!m.isCachingFeatureAvailable()) null
+        else {
+            for (c in m.caches.list()) if (c.name.startsWith("magi_ja_ne")) m.caches.delete(c.name)
+            m.caches.create(createCachedContextRequest(CACHE_NAME, PromptPrefix(PROMPT_HEAD))).name
+        }
+    } catch (e: Exception) {
+        Log.w(TAG, "cache: ${describe(e)}; whole prompt each call"); null
+    }
+
+    private fun describe(e: Throwable): String {
+        val g = generateSequence(e) { it.cause }.take(4).filterIsInstance<GenAiException>().firstOrNull()
+        return if (g != null) "${NanoFixProbe.errorName(g.errorCode)} ${g.message}" else "${e.javaClass.simpleName}: ${e.message}"
+    }
+
+    /** Called on the translator's thread (blocks up to TIMEOUT_MS). Null: the existing path translates. */
+    @JvmStatic
+    fun translate(text: String): String? {
+        val m = model
+        if (m == null) { Log.i(TAG, "skipped: not ready"); prepare(); return null }
+        if (System.currentTimeMillis() < pausedUntil) { Log.i(TAG, "skipped: quota pause"); return null }
+        if (text.isBlank() || android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return null
+        val t0 = System.currentTimeMillis()
+        val outTokens = (text.length * 6 + 32).coerceAtMost(512)
+        val out: String? = try {
+            val call = scope.async {
+                val cache = cacheName
+                val req = if (cache != null) generateContentRequest(TextPart(text)) {
+                    cachedContextName = cache; temperature = 0f; topK = 1; candidateCount = 1; maxOutputTokens = outTokens
+                } else generateContentRequest(TextPart(PROMPT_HEAD + text)) {
+                    temperature = 0f; topK = 1; candidateCount = 1; maxOutputTokens = outTokens
+                }
+                m.generateContent(req).candidates.firstOrNull()?.text
+            }
+            runBlocking { withTimeoutOrNull(TIMEOUT_MS) { call.await() } }.also { if (it == null) call.cancel() }
+        } catch (e: Exception) {
+            val g = generateSequence<Throwable>(e) { it.cause }.take(4).filterIsInstance<GenAiException>().firstOrNull()
+            if (g?.errorCode == GenAiException.ErrorCode.CACHE_PROCESSING_ERROR) cacheName = null
+            if (g?.errorCode == GenAiException.ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED) pausedUntil = System.currentTimeMillis() + QUOTA_PAUSE_MS
+            Log.w(TAG, "error after ${System.currentTimeMillis() - t0} ms: ${describe(e)}")
+            null
+        }
+        val ms = System.currentTimeMillis() - t0
+        if (out == null) { Log.w(TAG, "no answer in $ms ms: existing translation used"); return null }
+        val ne = clean(out)
+        val verdict = check(text, ne)
+        Log.i(TAG, "$verdict in $ms ms (${if (cacheName != null) "cached" else "whole prompt"}, ${text.length} -> ${ne.length} chars): "
+                + "${PrivacyLog.text(text)} -> ${PrivacyLog.text(ne)}")
+        return if (verdict == "ok") ne else null
+    }
+
+    internal fun clean(out: String): String {
+        var s = out.trim().lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return ""
+        for (p in listOf("नेपाली:", "Nepali:", "ネパール語:", "ネパール語：")) s = s.removePrefix(p).trim()
+        if (s.length >= 2 && (s.first() == '「' && s.last() == '」' || s.first() == '"' && s.last() == '"')) s = s.substring(1, s.length - 1).trim()
+        return s
+    }
+
+    /** "ok" when it looks like a Nepali translation of [ja] */
+    internal fun check(ja: String, ne: String): String {
+        if (ne.isEmpty()) return "rejected (empty)"
+        val letters = ne.count { Character.isLetter(it) }
+        val deva = ne.count { it in 'ऀ'..'ॿ' && Character.isLetter(it) }
+        val kana = ne.count { it in '぀'..'ヿ' || it in '一'..'鿿' }
+        if (letters == 0 || deva * 10 < letters * 8) return "rejected (not Devanagari: $deva/$letters)"
+        if (kana > 0) return "rejected (Japanese left: $kana)"
+        if (ne.length > ja.length * 6 + 40 || ne.length * 4 < ja.length) return "rejected (length ${ja.length} -> ${ne.length})"
+        return "ok"
+    }
+}

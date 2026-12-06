@@ -366,4 +366,8 @@
     <string name="genai_probe_running">Already running</string>
     <string name="preference_title_nano_fix_probe">Test: Gemini Nano text correction</string>
     <string name="preference_description_nano_fix_probe">Checks whether on-device Gemini Nano 4 or newer fixes Japanese recognition errors (解除 → 介助 etc.) on a fixed set of sentences, compared with the app\'s own rules. Keep this screen open until it finishes. Writes the result in the log only.</string>
+    <string name="preference_title_gemini_ja_asr">Japanese speech by Gemini (instead of Whisper)</string>
+    <string name="preference_description_gemini_ja_asr">Japanese-only speech is recognised by on-device Gemini (AICore) instead of Whisper: faster, and leaves the CPU free. When it is not ready or hears nothing, Whisper recognises the part. Works only while the app is on screen.</string>
+    <string name="preference_title_nano_ja_ne">Japanese to Nepali by Gemini Nano</string>
+    <string name="preference_description_nano_ja_ne">Japanese is translated to Nepali by on-device Gemini Nano 4 or newer first. When it is not ready, slow (over 6 s) or the answer is not Nepali, the usual translation is used. Works only while the app is on screen.</string>
 </resources>

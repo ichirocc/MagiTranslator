@@ -1434,8 +1434,17 @@ public class Translator extends NeuralNetworkApi {
                 if (tatoebaJaNe != null && tatoebaJaNe.trim().isEmpty()) tatoebaJaNe = null;
                 if (tatoebaJaNe != null) isTatoebaResult = true;
             }
+            //setting: ja -> ne by on-device Gemini Nano 4+ first (the phrase book and Tatoeba still win); null: the path below
+            String nanoJaNe = null;
+            if (tatoebaJaNe == null && "ja".equals(inputLanguage.getCode()) && "ne".equals(outputLanguage.getCode())
+                    && nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.enabled(global)
+                    && !inPhraseBook(textToTranslate, inputLanguage)) {
+                nanoJaNe = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.translate(textToTranslate);
+                ticket.throwIfCancelled();
+            }
+            final boolean nanoUsed = nanoJaNe != null;
             String plamoDirect = null;
-            final boolean plamoTried = tatoebaJaNe == null && isJaNePair(inputLanguage, outputLanguage) && nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir()) != null;
+            final boolean plamoTried = tatoebaJaNe == null && !nanoUsed && isJaNePair(inputLanguage, outputLanguage) && nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir()) != null;
             if (plamoTried) {
                 //drafts: shown at once with this result's ID (isFinal=false) and replaced by the checked result;
                 //at most one update per 100 ms
@@ -1458,6 +1467,8 @@ public class Translator extends NeuralNetworkApi {
             }
             if (tatoebaJaNe != null) {
                 finalResult = tatoebaJaNe;
+            } else if (nanoJaNe != null) {
+                finalResult = nanoJaNe;
             } else if (plamoDirect != null) {
                 finalResult = plamoDirect;
             } else {
@@ -1660,7 +1671,7 @@ public class Translator extends NeuralNetworkApi {
             android.util.Log.i("metrics", "translation pair=" + inputLanguage.getCode() + "->" + outputLanguage.getCode()
                     + " ms=" + (System.currentTimeMillis() - initTime) + " in_chars=" + (textToTranslate == null ? 0 : textToTranslate.length())
                     + " out_chars=" + (finalResult == null ? -1 : finalResult.length())
-                    + " engine=" + (isTatoebaResult ? "tatoeba" : plamoTried ? "plamo_first" : "madlad"));
+                    + " engine=" + (isTatoebaResult ? "tatoeba" : nanoUsed ? "nano" : plamoTried ? "plamo_first" : "madlad"));
             //with its own input and languages: "Translation input:" is logged when a translation starts, so the line after an
             //output is the NEXT request's input (an outside log review paired them and saw wrong translations)
             android.util.Log.i("result", "Translation output (" + inputLanguage.getCode() + "->" + outputLanguage.getCode() + "): "

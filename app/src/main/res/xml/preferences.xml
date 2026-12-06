@@ -106,6 +106,18 @@
             android:title="@string/preference_title_genai_probe"
             android:summary="@string/preference_description_genai_probe"
             app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="geminiJaAsr"
+            android:defaultValue="false"
+            android:title="@string/preference_title_gemini_ja_asr"
+            android:summary="@string/preference_description_gemini_ja_asr"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="nanoJaNe"
+            android:defaultValue="false"
+            android:title="@string/preference_title_nano_ja_ne"
+            android:summary="@string/preference_description_nano_ja_ne"
+            app:iconSpaceReserved="false" />
         <androidx.preference.Preference
             android:key="nanoFixProbe"
             android:title="@string/preference_title_nano_fix_probe"

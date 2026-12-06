@@ -439,6 +439,18 @@ public class Recognizer extends NeuralNetworkApi {
             }
             polled = null;
         }
+        //setting: Japanese-only parts by on-device Gemini speech recognition (faster, the TPU instead of the CPU); Whisper
+        //below when it gives nothing. Not for two-language parts (Whisper's scores pick the language) nor re-passes
+        if (polled != null && !polled.reportAsMulti && !polled.neDual && polled.languageCode2 == null
+                && "ja".equals(bareLanguage(polled.languageCode)) && GeminiJaAsr.enabled(global)) {
+            String g = GeminiJaAsr.recognize(polled.data);
+            if (g != null) {
+                dumpAudio(polled);
+                android.util.Log.i("result", "result (gemini): " + nie.translator.rtranslator.tools.PrivacyLog.text(g));
+                notifyResult(g, polled.languageCode, 0, true);
+                polled = null;
+            }
+        }
         DataContainer data = polled;
         final boolean useNeModel = data != null && data.neDual && ensureNeModel();
         final OrtSession encSession = useNeModel ? neEncoderSession : encoderSession;
