@@ -122,6 +122,9 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/JaCareAsrFix.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/CareFrameFix.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/CareFrameFixTest.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NeNames.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViNames.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NeNamesTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/JaCareAsrFixTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PhraseSplitTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PromptContext.java \
@@ -144,6 +147,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHintsTest   # names (古田さん) given to Whisper
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.JaCareAsrFixTest   # 移乗 misheard as 異常
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.CareFrameFixTest   # 教室 -> 居室 in a care phrase
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.NeNamesTest   # names in Nano's Nepali
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.SingingDetectorTest   # songs are not translated
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.TextHistoryTest   # text screen history
           java -cp /tmp/jtng nie.translator.rtranslator.tools.gui.FontScaleTest   # text size setting

@@ -1441,7 +1441,9 @@ public class Translator extends NeuralNetworkApi {
                     //only sends the sentence to the usual path
                     required.add(t.target);
                 }
-                nanoJob = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.start(textToTranslate, terms, required);
+                nanoJob = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.start(textToTranslate, terms, required,
+                        nie.translator.rtranslator.voice_translation.neural_networks.voice.NeNames.found(textToTranslate,
+                                androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints.KEY, "")));
             }
             //magi.163, setting nanoJaVi: Japanese <-> Vietnamese by Gemini Nano before HY-MT (NanoViCheck decides)
             java.util.concurrent.Future<String> nanoViJob = null;

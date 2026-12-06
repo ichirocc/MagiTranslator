@@ -142,7 +142,10 @@ public final class JaCareAsrFix {
             // 介助をします heard as 会場をします / 解除をします after a care word (会場を+する is no phrase)
             Pattern.compile("(入浴|食事|排泄|移乗|更衣|着替え|トイレ)の(会場|解除)を(?=し|す|さ|お願い)"),
             // magi.172 (device logs): 居室 (きょしつ, the resident's room) heard as 今日室, no word (教室 only in a care phrase frame: CareFrameFix, magi.173)
-            Pattern.compile("今日室(?!温|内|外|長)"),   //今日、室温 / 室内 written together
+            Pattern.compile("今日室(?!温|内|外|長)"),
+            // magi.174 (device magi.172 08:18:00): two requests heard without the full stop between them
+            // (…誘導してくださいその後田中さんを…): the translation of the joined sentence lost its form
+            Pattern.compile("(ください|します|しました)(?=その後|それから)"),   //今日、室温 / 室内 written together
     };
     private static final String[] TO = {"$1$2移乗", "$1$2移乗を", "移乗$2", "$1の移乗を", "移乗を", "目薬",
             "$1$2介助", "$1清拭", "口腔", "誤嚥", "嚥下", "更衣", "端座位", "摘便", "胃ろう",
@@ -157,7 +160,7 @@ public final class JaCareAsrFix {
             "申し訳ございません", "ありがとうございました", "朝食後", "かしこまりました",
             "ガンガン", "ヒリヒリ", "ムカムカ", "カサカサ", "ホッチキス", "夜勤", "入浴", "$1$2全量", "主食", "耳の遠い人たち",
             "車椅子", "$1$2介助",
-            "入浴", "$1の介助を", "居室"};
+            "入浴", "$1の介助を", "居室", "$1。"};
 
     /** the rules here, then the care phrase frames (magi.173, CareFrameFix) */
     public static String fix(String ja) { return CareFrameFix.fix(fixRules(ja), null); }
