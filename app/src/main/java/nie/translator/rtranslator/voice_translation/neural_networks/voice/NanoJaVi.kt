@@ -151,6 +151,7 @@ object NanoJaVi {
     fun timeoutMs(): Long = TIMEOUT_MS
 
     private fun translate(text: String, jaVi: Boolean, names: List<NanoViNames.Name>): String? {
+        AiCoreGate.beforeNano("nano-javi")
         val m = model ?: return null
         val t0 = System.currentTimeMillis()
         val pair = if (jaVi) "ja->vi" else "vi->ja"

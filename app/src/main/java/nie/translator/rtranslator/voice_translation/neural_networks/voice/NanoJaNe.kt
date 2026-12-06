@@ -155,6 +155,7 @@ object NanoJaNe {
     fun timeoutMs(): Long = TIMEOUT_MS
 
     private fun translate(text: String, terms: List<String>, required: List<String>): String? {
+        AiCoreGate.beforeNano("nano-jane")
         val m = model ?: return null
         val t0 = System.currentTimeMillis()
         val outTokens = (text.length * 6 + 32).coerceAtMost(512)

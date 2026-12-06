@@ -148,7 +148,8 @@ object GeminiJaAsr {
         val l = LANGS[lang] ?: return null
         if (l.rec == null) { Log.i(TAG, "skipped: ${l.code} not ready, Whisper used"); prepare(l.code); return null }
         val queued = System.currentTimeMillis()
-        return lane.submit(java.util.concurrent.Callable { recognize(l, audio, queued) })
+        AiCoreGate.asrQueued()
+        return lane.submit(java.util.concurrent.Callable { try { recognize(l, audio, queued) } finally { AiCoreGate.asrDone() } })
     }
 
     /** the wait allowed for a started part once the recognizer reaches it (it has run since it arrived) */
