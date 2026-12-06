@@ -18,6 +18,7 @@ import com.google.mlkit.genai.prompt.modelConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
@@ -139,8 +140,9 @@ object NanoAsrFix {
         if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) { Log.w(TAG, "skipped: called on the main thread"); return text }
         val t0 = System.currentTimeMillis()
         val out: String? = try {
-            runBlocking {
-                withTimeoutOrNull(TIMEOUT_MS) {
+            //the call runs in its own coroutine and only the wait is bounded: if AICore ignores cancellation the
+            //recognizer still goes on after TIMEOUT_MS (spiral desk review magi.143)
+            val call = scope.async {
                     val cache = cacheName
                     val req = if (cache != null) generateContentRequest(TextPart(text)) {
                         cachedContextName = cache; temperature = 0f; topK = 1; candidateCount = 1; maxOutputTokens = 96
@@ -148,8 +150,8 @@ object NanoAsrFix {
                         temperature = 0f; topK = 1; candidateCount = 1; maxOutputTokens = 96
                     }
                     m.generateContent(req).candidates.firstOrNull()?.text
-                }
             }
+            runBlocking { withTimeoutOrNull(TIMEOUT_MS) { call.await() } }.also { if (it == null) call.cancel() }
         } catch (e: GenAiException) {
             //a lost cache (AICore may drop it): later calls send the whole prompt
             if (e.errorCode == GenAiException.ErrorCode.CACHE_PROCESSING_ERROR && cacheName != null) { cacheName = null; Log.w(TAG, "cache dropped") }
