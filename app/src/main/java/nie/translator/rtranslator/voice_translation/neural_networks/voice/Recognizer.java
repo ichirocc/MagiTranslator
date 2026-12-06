@@ -50,6 +50,8 @@ import nie.translator.rtranslator.voice_translation.neural_networks.NeuralNetwor
 
 
 public class Recognizer extends NeuralNetworkApi {
+    /** numbers the "metrics" lines: a gap or reset tells a lost part or a restart */
+    private static final java.util.concurrent.atomic.AtomicInteger ASR_SEQ = new java.util.concurrent.atomic.AtomicInteger();
     private static final int MAX_TOKENS_PER_SECOND = 30;
     private static final int MAX_TOKENS = 445;   //if we generate more than this quantity of tokens for a transcription we have an error
     public static final String UNDEFINED_TEXT = "[(und)]";
@@ -982,6 +984,14 @@ public class Recognizer extends NeuralNetworkApi {
 
                     android.util.Log.i("performance", "SPEECH RECOGNITION DONE IN: " + (SystemClock.elapsedRealtime() - startTimeInMs) + "ms"
                             + " cpuSplit=" + (nie.translator.rtranslator.tools.CpuSplit.isOn() ? "on" : "off"));
+                    //one machine-readable line per recognition (key=value, no text) for later speed/accuracy and A/B analysis
+                    long asrMs = SystemClock.elapsedRealtime() - startTimeInMs;
+                    long audioMs = data.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0];
+                    android.util.Log.i("metrics", "asr seq=" + ASR_SEQ.incrementAndGet() + " lang=" + bareLanguage(data.languageCode)
+                            + (data.languageCode2 != null ? "+" + bareLanguage(data.languageCode2) : "")
+                            + " audio_ms=" + audioMs + " ms=" + asrMs + " rtf=" + (audioMs == 0 ? 0 : Math.round(asrMs * 100.0 / audioMs) / 100.0)
+                            + " enc_frames=" + encFrames + " dec_steps=" + decoderSteps + " dec_ms=" + decoderMs
+                            + " cpu_split=" + (nie.translator.rtranslator.tools.CpuSplit.isOn() ? "on" : "off"));
 
                 } catch (Exception e) {
                     e.printStackTrace();
