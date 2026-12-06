@@ -254,7 +254,7 @@ object GenAiSpeechProbe {
     }
 
     /** decodes the file to 16 kHz mono little-endian PCM16 (downmix and linear resampling when needed) */
-    private fun decodePcm16k(context: Context, uri: android.net.Uri): ByteArray {
+    internal fun decodePcm16k(context: Context, uri: android.net.Uri): ByteArray {
         val ex = android.media.MediaExtractor()
         ex.setDataSource(context, uri, null)
         val track = (0 until ex.trackCount).first { ex.getTrackFormat(it).getString(android.media.MediaFormat.KEY_MIME)!!.startsWith("audio/") }
@@ -314,7 +314,7 @@ object GenAiSpeechProbe {
     }
 
     /** the audio of the last part that was recognised and kept (not noise); else the newest saved part */
-    private fun newestJapanesePart(context: Context): android.net.Uri? {
+    internal fun newestJapanesePart(context: Context): android.net.Uri? {
         val kept = Recognizer.lastKeptAudio
         if (kept != null) {
             savedPart(context, kept)?.let { Log.i(TAG, "audio: $kept (last kept part)"); return it }

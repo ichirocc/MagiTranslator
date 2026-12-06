@@ -265,6 +265,18 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                 return true;
             });
         }
+        Preference androidAsrProbe = findPreference("androidAsrProbe");   //magi.167
+        if (androidAsrProbe != null) {
+            androidAsrProbe.setOnPreferenceClickListener(preference -> {
+                final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+                boolean started = nie.translator.rtranslator.voice_translation.neural_networks.voice.AndroidAsrProbe.start(activity, summary -> {
+                    main.post(() -> android.widget.Toast.makeText(activity.getApplicationContext(), summary, android.widget.Toast.LENGTH_LONG).show());
+                    return kotlin.Unit.INSTANCE;
+                });
+                if (!started) android.widget.Toast.makeText(activity, R.string.genai_probe_running, android.widget.Toast.LENGTH_SHORT).show();
+                return true;
+            });
+        }
         Preference geminiJaAsr = findPreference(nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.KEY);
         if (geminiJaAsr != null) geminiJaAsr.setOnPreferenceChangeListener((preference, value) -> {
             if (Boolean.TRUE.equals(value)) nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare(requireContext());   //load before the first part
