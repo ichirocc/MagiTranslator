@@ -265,13 +265,6 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                 return true;
             });
         }
-        Preference nanoAsrFix = findPreference(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoAsrFix.KEY);
-        if (nanoAsrFix != null) {
-            nanoAsrFix.setOnPreferenceChangeListener((preference, value) -> {
-                if (Boolean.TRUE.equals(value)) nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoAsrFix.prepare();  //load before the first utterance
-                return true;
-            });
-        }
         Preference nanoFixProbe = findPreference("nanoFixProbe");
         if (nanoFixProbe != null) {
             nanoFixProbe.setOnPreferenceClickListener(preference -> {

@@ -312,8 +312,6 @@
     <string name="preference_title_genai_probe">試験: Gemini Nanoの音声認識</string>
     <string name="preference_description_genai_probe">端末内のGemini Nano音声認識（ML Kit）が日本語で使えるかを調べ、最後に保存した日本語の音声を認識させます。結果はログに書くだけで、アプリはWhisperのまま使います。</string>
     <string name="genai_probe_running">実行中です</string>
-    <string name="preference_title_nano_asr_fix">試験: Gemini Nanoで日本語を修正</string>
-    <string name="preference_description_nano_asr_fix">アプリのルールで直した後、端末内のGemini Nano 4以降が日本語の聞き間違いを直してから翻訳します。3秒を超えたり失敗したりしたら、認識した文のまま翻訳します。アプリが画面に出ているときだけ動きます。</string>
     <string name="preference_title_nano_fix_probe">試験: Gemini Nanoの文字修正</string>
     <string name="preference_description_nano_fix_probe">端末内のGemini Nano 4以降が日本語の聞き間違い（解除→介助など）を直せるかを、決まった例文でアプリのルールと比べます。終わるまでこの画面を開いたままにしてください。結果はログに書くだけです。</string>
 </resources>

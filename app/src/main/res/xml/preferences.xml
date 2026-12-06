@@ -106,12 +106,6 @@
             android:title="@string/preference_title_genai_probe"
             android:summary="@string/preference_description_genai_probe"
             app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="nanoAsrFix"
-            android:defaultValue="false"
-            android:title="@string/preference_title_nano_asr_fix"
-            android:summary="@string/preference_description_nano_asr_fix"
-            app:iconSpaceReserved="false" />
         <androidx.preference.Preference
             android:key="nanoFixProbe"
             android:title="@string/preference_title_nano_fix_probe"

@@ -364,8 +364,6 @@
     <string name="preference_title_genai_probe">Test: Gemini Nano speech recognition</string>
     <string name="preference_description_genai_probe">Checks whether the on-device Gemini Nano speech recognition (ML Kit) works for Japanese and recognises the newest saved Japanese recording. Writes the result in the log only; the app keeps using Whisper.</string>
     <string name="genai_probe_running">Already running</string>
-    <string name="preference_title_nano_asr_fix">Trial: correct Japanese with Gemini Nano</string>
-    <string name="preference_description_nano_asr_fix">After the app\'s own corrections, on-device Gemini Nano 4 or newer fixes misheard Japanese words before translation. If it is slow (over 3 s) or fails, the recognised text is used as it is. Works only while the app is on screen.</string>
     <string name="preference_title_nano_fix_probe">Test: Gemini Nano text correction</string>
     <string name="preference_description_nano_fix_probe">Checks whether on-device Gemini Nano 4 or newer fixes Japanese recognition errors (解除 → 介助 etc.) on a fixed set of sentences, compared with the app\'s own rules. Keep this screen open until it finishes. Writes the result in the log only.</string>
 </resources>

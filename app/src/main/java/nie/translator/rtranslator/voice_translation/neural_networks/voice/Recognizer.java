@@ -1461,21 +1461,10 @@ public class Recognizer extends NeuralNetworkApi {
 
     /** Japanese care words misheard as homophones (ベッドに異常して -> 移乗して), fixed before anyone sees the text */
     private String careFixed(String text, String languageCode) {
-        return careFixed(text, languageCode, true);
-    }
-
-    /** [nano]: whether the Gemini Nano trial may run on this text (only on the likelier candidate of a two-language
-     *  result: one call per part, not two, so the wait and the load are not doubled) */
-    private String careFixed(String text, String languageCode, boolean nano) {
         if (!"ja".equals(bareLanguage(languageCode)) || text == null || text.equals(UNDEFINED_TEXT)) return text;
         //then the misheard forms of names the user listed (古田=フルタ/フルッタ, Settings)
         String fixed = NameHints.fix(JaCareAsrFix.fix(text),
                 androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(NameHints.KEY, ""));
-        //trial (Settings, off by default): on-device Gemini Nano 4+ corrects what the rules missed; the input on any failure
-        if (NanoAsrFix.enabled(global)) {
-            if (nano) fixed = NanoAsrFix.fix(fixed);
-            else android.util.Log.i("nano_asr", "skipped: the other language's text is likelier");   //why no correction line
-        }
         return fixed;
     }
 
@@ -1498,8 +1487,8 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     private void notifyMultiResult(String text1, String languageCode1, double confidenceScore1, String text2, String languageCode2, double confidenceScore2) {
-        text1 = careFixed(text1, languageCode1, confidenceScore1 >= confidenceScore2);
-        text2 = careFixed(text2, languageCode2, confidenceScore2 > confidenceScore1);
+        text1 = careFixed(text1, languageCode1);
+        text2 = careFixed(text2, languageCode2);
         for (RecognizerMultiListener callback : multiCallbacks) {
             callback.onSpeechRecognizedResult(text1, languageCode1, confidenceScore1, text2, languageCode2, confidenceScore2);
         }
