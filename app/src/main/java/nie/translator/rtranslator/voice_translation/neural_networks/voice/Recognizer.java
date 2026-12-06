@@ -366,8 +366,11 @@ public class Recognizer extends NeuralNetworkApi {
         //adversarial desk review magi.161: started here, on the caller's thread. Started inside the queued task it
         //waited on the single "recognizer" thread until the part before was recognised (Whisper included), so
         //Gemini never ran beside Whisper as magi.149 meant
-        final java.util.concurrent.Future<String> geminiJob = data != null
-                && GeminiJaAsr.enabled(global, bareLanguage(languageCode)) ? GeminiJaAsr.start(data, bareLanguage(languageCode)) : null;   //ja, vi (magi.163)
+        //magi.169: Android's own recognition (setting androidJaAsr) takes Gemini's place for Japanese when on
+        final boolean androidAsr = data != null && AndroidJaAsr.enabled(global, bareLanguage(languageCode));
+        final java.util.concurrent.Future<String> geminiJob = data == null ? null
+                : androidAsr ? AndroidJaAsr.start(global, data)
+                : GeminiJaAsr.enabled(global, bareLanguage(languageCode)) ? GeminiJaAsr.start(data, bareLanguage(languageCode)) : null;   //ja, vi (magi.163)
         enqueue(new Runnable() {
             @Override
             public void run() {
@@ -391,6 +394,7 @@ public class Recognizer extends NeuralNetworkApi {
                             DataContainer one = new DataContainer(data, beamSize, languageCode);
                             one.contextKey = contextKey;
                             one.gemini = geminiJob;
+                            one.androidAsr = androidAsr;
                             one.gen = gen;
                             dataToRecognize.addLast(one);
                         }
@@ -452,10 +456,10 @@ public class Recognizer extends NeuralNetworkApi {
         if (polled != null && !polled.reportAsMulti && polled.gemini != null) {
             String g = null;
             try {
-                g = polled.gemini.get(GeminiJaAsr.waitMs(polled.data), java.util.concurrent.TimeUnit.MILLISECONDS);
+                g = polled.gemini.get(polled.androidAsr ? AndroidJaAsr.waitMs(polled.data) : GeminiJaAsr.waitMs(polled.data), java.util.concurrent.TimeUnit.MILLISECONDS);
             } catch (Exception e) {
                 polled.gemini.cancel(true);
-                android.util.Log.w("gemini_asr", "no answer in time (" + e.getClass().getSimpleName() + "): Whisper used");
+                android.util.Log.w(polled.androidAsr ? "android_asr" : "gemini_asr", "no answer in time (" + e.getClass().getSimpleName() + "): Whisper used");
             }
             polled.gemini = null;   //a second pass of this audio (prompt copied, Nepali) is Whisper's
             //desk review magi.152: stopped meanwhile (screen left): answered empty like any dropped part, not shown
@@ -496,7 +500,7 @@ public class Recognizer extends NeuralNetworkApi {
             }
             if (g != null) {
                 dumpAudio(polled);
-                android.util.Log.i("result", "result (gemini): " + nie.translator.rtranslator.tools.PrivacyLog.text(g));
+                android.util.Log.i("result", "result (" + (polled.androidAsr ? "android" : "gemini") + "): " + nie.translator.rtranslator.tools.PrivacyLog.text(g));
                 if ("ja".equals(bareLanguage(polled.languageCode))) rememberJa(JaCareAsrFix.fix(g));   //word hints for a later part that Whisper recognises (Japanese only: magi.163 desk review)
                 notifyResult(g, polled.languageCode, 0, true);
                 polled = null;
@@ -1642,6 +1646,8 @@ public class Recognizer extends NeuralNetworkApi {
     private static class DataContainer{
         private String audioName = null;
         private float[] data;
+        /** magi.169: gemini is Android's own recognition (setting androidJaAsr), not Gemini */
+        private boolean androidAsr = false;
         /** Gemini recognition started when the part arrived (setting geminiJaAsr), null: Whisper */
         private java.util.concurrent.Future<String> gemini;
         /** the recognizer's generation when this audio was handed in: changed by stop() / destroy() */

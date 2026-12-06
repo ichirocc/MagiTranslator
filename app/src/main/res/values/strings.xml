@@ -377,6 +377,8 @@
     <string name="preference_description_nano_ja_ne">Japanese is translated to Nepali by on-device Gemini Nano 4 or newer first. When it is not ready, slow (over 6 s) or the answer is not Nepali, the usual translation is used. Works only while the app is on screen.</string>
     <string name="preference_title_android_asr_probe">Test: Android speech recognition</string>
     <string name="preference_description_android_asr_probe">Gives the 5 newest saved Japanese parts to Android\'s own speech recognition (the Google app; online, the audio goes to Google) and to its on-device recognizer, and writes the time and the text in the log. The app\'s recognition is not changed.</string>
+    <string name="preference_title_android_ja_asr">Japanese speech by Android\'s recognition (instead of Gemini)</string>
+    <string name="preference_description_android_ja_asr">Japanese speech is recognised by Android\'s own speech recognition (the Google app), registered names and care words preferred. Online, the audio goes to Google. When it fails, is late or hears nothing, Whisper is used. Used instead of Gemini when on.</string>
     <string name="preference_title_asr_compare_ja">Compare Gemini and Whisper (Japanese)</string>
     <string name="preference_description_asr_compare_ja">Both recognise every Japanese part and the better one is used: registered names, care words, the previous sentence and Whisper\'s score are compared. About 1 second slower than Gemini alone.</string>
     <string name="preference_title_gemini_vi_asr">Vietnamese speech by Gemini (instead of Whisper)</string>

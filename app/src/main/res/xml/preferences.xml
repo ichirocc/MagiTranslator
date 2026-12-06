@@ -102,9 +102,14 @@
             android:summary="@string/preference_description_gemini_ja_asr"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="androidJaAsr"
+            android:defaultValue="false"
+            android:title="@string/preference_title_android_ja_asr"
+            android:summary="@string/preference_description_android_ja_asr"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="asrCompareJa"
             android:defaultValue="false"
-            android:dependency="geminiJaAsr"
             android:title="@string/preference_title_asr_compare_ja"
             android:summary="@string/preference_description_asr_compare_ja"
             app:iconSpaceReserved="false" />
