@@ -233,12 +233,13 @@ object NanoJaNe {
                 if (mm == null) { done("Gemini Nano 4+ が使えません（ログ nano_jane）"); return@launch }
                 val sum = StringBuilder()
                 for ((name, head) in PROBE_HEADS) {
+                    val label = if (name.contains("_en_")) "Japanese: " else "日本語: "   //the label in the instruction's language
                     var ok = 0; var ms = 0L; var chars = 0
                     for (ja in PROBE_SENTENCES) {
                         val t0 = System.currentTimeMillis()
                         val out = try {
                             withTimeoutOrNull(15_000) {
-                                mm.generateContent(generateContentRequest(TextPart(head + "日本語: " + ja)) {
+                                mm.generateContent(generateContentRequest(TextPart(head + label + ja)) {
                                     temperature = 0f; topK = 1; candidateCount = 1; maxOutputTokens = (ja.length * 6 + 32).coerceAtMost(512)
                                 }).candidates.firstOrNull()?.text
                             }
@@ -269,7 +270,7 @@ object NanoJaNe {
 
     internal fun clean(out: String): String {
         var s = out.trim().lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return ""
-        for (p in listOf("नेपाली:", "Nepali:", "ネパール語:", "ネパール語：")) s = s.removePrefix(p).trim()
+        for (p in listOf("नेपाली:", "Nepali:", "Nepali translation:", "ネパール語:", "ネパール語：")) s = s.removePrefix(p).trim()
         if (s.length >= 2 && (s.first() == '「' && s.last() == '」' || s.first() == '"' && s.last() == '"')) s = s.substring(1, s.length - 1).trim()
         return s
     }
