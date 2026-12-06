@@ -750,6 +750,7 @@ public class Recorder {
 
     private long silenceDroppedMs = 0;   //audio thread only
     private long silenceLoggedMillis = 0;
+    private double windowMaxLevel = 0;   //audio thread only
 
     /** as above, keeping the last {@code keepSamples} (at most what there is) */
     private void executeSkip(long now, int keepSamples) {
@@ -758,7 +759,12 @@ public class Recorder {
         //nobody speaking drops one read (~128 ms) at a time: summed and logged at most every 5 s (it was a line per read)
         if (have - keep > 0) silenceDroppedMs += (have - keep) * 1000L / Math.max(1, sampleRate);
         if (silenceDroppedMs > 0 && now - silenceLoggedMillis >= 5000) {
-            Log.d(TAG, "silence dropped: " + silenceDroppedMs + " ms (last 5 s)");
+            //with the loudest input of the window against the gate: tells a silent / muted microphone (max ~0) from
+            //speech kept out by the gate (max near or over the threshold) - the per-buffer "volume" line is gone (magi.144)
+            Log.d(TAG, "silence dropped: " + silenceDroppedMs + " ms (last 5 s), max level " + Math.round(windowMaxLevel)
+                    + ", gate threshold " + Math.round(noiseGate.threshold()) + ", background " + Math.round(noiseGate.background())
+                    + ", amplitude threshold " + global.getAmplitudeThreshold() + (isManualMode ? ", manual" : ""));
+            windowMaxLevel = 0;
             silenceDroppedMs = 0;
             silenceLoggedMillis = now;
         }
@@ -884,6 +890,7 @@ public class Recorder {
             }
             // the room's sound: a voice or a sound farther away than the two speakers is quieter than them
             double level = NoiseGate.rms(buffer, begin, end);
+            if (level > windowMaxLevel) windowMaxLevel = level;   //for the "silence dropped" line
             boolean near = noiseGate.isNear(level);
             if (!isSystemSpeaking) noiseGate.observe(level);   // the app's own voice is not the room's sound
             boolean nearSpeech = numberOfThreshold <= 0 && isVoice && near;
@@ -900,6 +907,7 @@ public class Recorder {
             // the room's sound after the speaker had finished, so the 1.5 s of silence never came and every manual
             // utterance ran to the 29 s cap (device 2026-12-02: a 2 s sentence ended 28 s after the press)
             double level = NoiseGate.rms(buffer, begin, end);
+            if (level > windowMaxLevel) windowMaxLevel = level;   //for the "silence dropped" line
             boolean near = noiseGate.isNear(level);
             if (!isSystemSpeaking) noiseGate.observe(level);
             if (vad != null && near && anySpeechChunk(buffer, begin, end)) manualLastSpeechMillis = System.currentTimeMillis();
