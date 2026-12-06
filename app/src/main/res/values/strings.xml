@@ -229,6 +229,11 @@
     <string name="preference_header_output">Output</string>
     <string name="preference_header_input">Input</string>
     <string name="preference_header_advanced">Advanced</string>
+    <string name="preference_header_asr_engine">Speech recognition engine</string>
+    <string name="preference_header_translation_engine">Translation engine</string>
+    <string name="preference_header_performance">Speed (CPU)</string>
+    <string name="preference_header_logs">Logs</string>
+    <string name="preference_header_probes">Tests (results in the log only)</string>
 
     <string name="preference_title_mic_sensitivity">Microphone sensitivity</string>
     <string name="preference_title_languages_quality">Support low quality languages</string>

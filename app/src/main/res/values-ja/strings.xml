@@ -194,6 +194,11 @@
     <string name="preference_header_output">出力</string>
     <string name="preference_header_input">入力</string>
     <string name="preference_header_advanced">詳細</string>
+    <string name="preference_header_asr_engine">音声認識エンジン</string>
+    <string name="preference_header_translation_engine">翻訳エンジン</string>
+    <string name="preference_header_performance">処理速度（CPU）</string>
+    <string name="preference_header_logs">記録</string>
+    <string name="preference_header_probes">試験（ログに結果を書くだけ）</string>
     <string name="preference_title_mic_sensitivity">マイクの感度</string>
     <string name="preference_title_languages_quality">品質の低い言語も表示</string>
     <string name="preference_title_show_original_transcription">訳文に加えて元の文字起こしを表示</string>

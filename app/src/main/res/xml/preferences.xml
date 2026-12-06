@@ -35,7 +35,7 @@
     <androidx.preference.PreferenceCategory
         android:title="@string/general"
         app:iconSpaceReserved="false"
-        app:allowDividerBelow="true">
+        app:allowDividerAbove="true">
         <nie.translator.rtranslator.settings.ThemePreference
             android:key="theme"
             android:title="@string/theme"
@@ -72,7 +72,7 @@
     <androidx.preference.PreferenceCategory
         android:title="@string/preference_header_input"
         app:iconSpaceReserved="false"
-        app:allowDividerBelow="true">
+        app:allowDividerAbove="true">
         <nie.translator.rtranslator.settings.SeekBarPreference
             android:key="micSensibilitySetting"
             android:layout="@layout/preference_seekbar"
@@ -89,28 +89,12 @@
             android:summary="@string/preference_description_name_hints"
             android:dialogMessage="@string/preference_dialog_name_hints"
             app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="logConversationText"
-            android:defaultValue="false"
-            android:title="@string/preference_title_log_text"
-            android:summary="@string/preference_description_log_text"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="saveRecognitionAudio"
-            android:defaultValue="false"
-            android:title="@string/preference_title_save_audio"
-            android:summary="@string/preference_description_save_audio"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.Preference
-            android:key="genAiSpeechProbe"
-            android:title="@string/preference_title_genai_probe"
-            android:summary="@string/preference_description_genai_probe"
-            app:iconSpaceReserved="false" />
-        <Preference
-            android:key="androidAsrProbe"
-            android:title="@string/preference_title_android_asr_probe"
-            android:summary="@string/preference_description_android_asr_probe"
-            app:iconSpaceReserved="false" />
+    </androidx.preference.PreferenceCategory>
+
+    <androidx.preference.PreferenceCategory
+        android:title="@string/preference_header_asr_engine"
+        app:iconSpaceReserved="false"
+        app:allowDividerAbove="true">
         <androidx.preference.SwitchPreference
             android:key="geminiJaAsr"
             android:defaultValue="false"
@@ -130,6 +114,12 @@
             android:title="@string/preference_title_gemini_vi_asr"
             android:summary="@string/preference_description_gemini_vi_asr"
             app:iconSpaceReserved="false" />
+    </androidx.preference.PreferenceCategory>
+
+    <androidx.preference.PreferenceCategory
+        android:title="@string/preference_header_translation_engine"
+        app:iconSpaceReserved="false"
+        app:allowDividerAbove="true">
         <androidx.preference.SwitchPreference
             android:key="nanoJaNe"
             android:defaultValue="false"
@@ -142,16 +132,56 @@
             android:title="@string/preference_title_nano_ja_vi"
             android:summary="@string/preference_description_nano_ja_vi"
             app:iconSpaceReserved="false" />
-        <androidx.preference.Preference
-            android:key="nanoFixProbe"
-            android:title="@string/preference_title_nano_fix_probe"
-            android:summary="@string/preference_description_nano_fix_probe"
+        <androidx.preference.EditTextPreference
+            android:key="onlineTranslatorKey"
+            android:title="@string/preference_title_online_key"
+            android:summary="@string/preference_description_online_key"
             app:iconSpaceReserved="false" />
-        <androidx.preference.Preference
-            android:key="nanoJaNeProbe"
-            android:title="@string/preference_title_nano_jane_probe"
-            android:summary="@string/preference_description_nano_jane_probe"
+        <androidx.preference.EditTextPreference
+            android:key="onlineTranslatorRegion"
+            android:title="@string/preference_title_online_region"
+            android:summary="@string/preference_description_online_region"
             app:iconSpaceReserved="false" />
+    </androidx.preference.PreferenceCategory>
+
+    <androidx.preference.PreferenceCategory
+        android:title="@string/preference_header_language"
+        app:iconSpaceReserved="false"
+        app:allowDividerAbove="true">
+        <nie.translator.rtranslator.settings.SupportLanguagesQuality
+            android:defaultValue="false"
+            android:key="languagesNNQualityLow"
+            android:title="@string/preference_title_languages_quality"
+            android:summary="@string/preference_description_languages_quality"
+            app:iconSpaceReserved="false" />
+        <nie.translator.rtranslator.settings.SupportTtsQualityPreference
+            android:defaultValue="false"
+            android:key="languagesQualityLow"
+            android:title="@string/preference_title_support_tts_quality"
+            android:summary="@string/preference_description_support_tts_quality"
+            app:iconSpaceReserved="false" />
+        <nie.translator.rtranslator.settings.LanguagePreference
+            android:key="language"
+            android:title="@string/preference_title_language"
+            android:dialogTitle="Application language"
+            app:iconSpaceReserved="false" />
+    </androidx.preference.PreferenceCategory>
+
+    <androidx.preference.PreferenceCategory
+        android:title="@string/preference_header_output"
+        app:iconSpaceReserved="false"
+        app:allowDividerAbove="true">
+        <androidx.preference.Preference
+            android:key="tts"
+            android:title="@string/preference_title_tts"
+            android:summary="@string/preference_description_tts"
+            app:iconSpaceReserved="false" />
+    </androidx.preference.PreferenceCategory>
+
+    <androidx.preference.PreferenceCategory
+        android:title="@string/preference_header_performance"
+        app:iconSpaceReserved="false"
+        app:allowDividerAbove="true">
         <androidx.preference.SwitchPreference
             android:key="cpuSplitLanes"
             android:defaultValue="false"
@@ -191,40 +221,54 @@
     </androidx.preference.PreferenceCategory>
 
     <androidx.preference.PreferenceCategory
-        android:title="@string/preference_header_language"
+        android:title="@string/preference_header_logs"
         app:iconSpaceReserved="false"
-        app:allowDividerAbove="true"
-        app:allowDividerBelow="true">
-        <nie.translator.rtranslator.settings.SupportLanguagesQuality
+        app:allowDividerAbove="true">
+        <androidx.preference.SwitchPreference
+            android:key="logConversationText"
             android:defaultValue="false"
-            android:key="languagesNNQualityLow"
-            android:title="@string/preference_title_languages_quality"
-            android:summary="@string/preference_description_languages_quality"
+            android:title="@string/preference_title_log_text"
+            android:summary="@string/preference_description_log_text"
             app:iconSpaceReserved="false" />
-        <nie.translator.rtranslator.settings.SupportTtsQualityPreference
+        <androidx.preference.SwitchPreference
+            android:key="saveRecognitionAudio"
             android:defaultValue="false"
-            android:key="languagesQualityLow"
-            android:title="@string/preference_title_support_tts_quality"
-            android:summary="@string/preference_description_support_tts_quality"
+            android:title="@string/preference_title_save_audio"
+            android:summary="@string/preference_description_save_audio"
             app:iconSpaceReserved="false" />
-        <nie.translator.rtranslator.settings.LanguagePreference
-            android:key="language"
-            android:title="@string/preference_title_language"
-            android:dialogTitle="Application language"
+        <androidx.preference.Preference
+            android:key="showLog"
+            android:title="@string/preference_title_show_log"
+            android:summary="@string/preference_description_show_log"
             app:iconSpaceReserved="false" />
     </androidx.preference.PreferenceCategory>
 
     <androidx.preference.PreferenceCategory
-        android:title="@string/preference_header_output"
+        android:title="@string/preference_header_probes"
         app:iconSpaceReserved="false"
-        app:allowDividerAbove="true"
-        app:allowDividerBelow="true">
+        app:allowDividerAbove="true">
         <androidx.preference.Preference
-            android:key="tts"
-            android:title="@string/preference_title_tts"
-            android:summary="@string/preference_description_tts"
+            android:key="genAiSpeechProbe"
+            android:title="@string/preference_title_genai_probe"
+            android:summary="@string/preference_description_genai_probe"
+            app:iconSpaceReserved="false" />
+        <Preference
+            android:key="androidAsrProbe"
+            android:title="@string/preference_title_android_asr_probe"
+            android:summary="@string/preference_description_android_asr_probe"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.Preference
+            android:key="nanoFixProbe"
+            android:title="@string/preference_title_nano_fix_probe"
+            android:summary="@string/preference_description_nano_fix_probe"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.Preference
+            android:key="nanoJaNeProbe"
+            android:title="@string/preference_title_nano_jane_probe"
+            android:summary="@string/preference_description_nano_jane_probe"
             app:iconSpaceReserved="false" />
     </androidx.preference.PreferenceCategory>
+
     <androidx.preference.PreferenceCategory
         android:title="@string/preference_header_advanced"
         app:iconSpaceReserved="false"
@@ -246,21 +290,6 @@
         <nie.translator.rtranslator.settings.SeekBarPreference
             android:key="PrevVoiceDurationSetting"
             android:layout="@layout/preference_seekbar"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.EditTextPreference
-            android:key="onlineTranslatorKey"
-            android:title="@string/preference_title_online_key"
-            android:summary="@string/preference_description_online_key"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.EditTextPreference
-            android:key="onlineTranslatorRegion"
-            android:title="@string/preference_title_online_region"
-            android:summary="@string/preference_description_online_region"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.Preference
-            android:key="showLog"
-            android:title="@string/preference_title_show_log"
-            android:summary="@string/preference_description_show_log"
             app:iconSpaceReserved="false" />
     </androidx.preference.PreferenceCategory>
 </androidx.preference.PreferenceScreen>
