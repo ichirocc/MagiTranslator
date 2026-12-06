@@ -1,0 +1,134 @@
+package nie.translator.rtranslator.voice_translation.neural_networks.voice
+
+import android.content.Context
+import android.util.Log
+import com.google.mlkit.genai.common.FeatureStatus
+import com.google.mlkit.genai.common.GenAiException
+import com.google.mlkit.genai.prompt.Generation
+import com.google.mlkit.genai.prompt.GenerativeModel
+import com.google.mlkit.genai.prompt.ModelPreference
+import com.google.mlkit.genai.prompt.ModelReleaseStage
+import com.google.mlkit.genai.prompt.TextPart
+import com.google.mlkit.genai.prompt.generateContentRequest
+import com.google.mlkit.genai.prompt.generationConfig
+import com.google.mlkit.genai.prompt.modelConfig
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import nie.translator.rtranslator.tools.PrivacyLog
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Trial (setting "nanoAsrFix", off by default): the recognised Japanese text, after the app's own rules
+ * (JaCareAsrFix, NameHints), is corrected by on-device Gemini Nano 4 or newer before it is translated.
+ * Never blocks for long and never makes things worse on failure: until the model is ready, on a timeout, an error,
+ * or an answer that does not look like a light correction of the input, the input is used as it is.
+ * Every call is logged (tag "nano_asr"): time, and the text before/after through PrivacyLog.
+ */
+object NanoAsrFix {
+    const val KEY = "nanoAsrFix"
+    private const val TAG = "nano_asr"
+    private const val MIN_NANO_VERSION = 4
+    private const val TIMEOUT_MS = 3000L
+    /** an answer this much longer/shorter than the input is not a correction (a translation, an explanation...) */
+    private const val MAX_LENGTH_CHANGE = 6
+    private const val QUOTA_PAUSE_MS = 3_600_000L
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val preparing = AtomicBoolean(false)
+    @Volatile private var model: GenerativeModel? = null
+    @Volatile private var unusable = false
+    @Volatile private var pausedUntil = 0L
+
+    @JvmStatic
+    fun enabled(context: Context): Boolean =
+        androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getBoolean(KEY, false)
+
+    /** Loads a Nano 4+ model in the background (FAST first: latency matters here). Safe to call often. */
+    @JvmStatic
+    fun prepare() {
+        if (model != null || unusable || !preparing.compareAndSet(false, true)) return
+        scope.launch {
+            try {
+                for (stage in listOf(ModelReleaseStage.PREVIEW, ModelReleaseStage.STABLE)) {
+                    val mc = modelConfig { releaseStage = stage; preference = ModelPreference.FAST }
+                    val m = Generation.getClient(generationConfig { modelConfig = mc })
+                    try {
+                        val status = m.checkStatus()
+                        val name = if (status == FeatureStatus.AVAILABLE) m.getBaseModelName() else null
+                        val v = NanoFixProbe.nanoVersion(name)
+                        Log.i(TAG, "stage $stage: status $status, model $name (version $v)")
+                        if (status == FeatureStatus.AVAILABLE && v != null && v >= MIN_NANO_VERSION) {
+                            val w0 = System.currentTimeMillis()
+                            m.warmup()
+                            Log.i(TAG, "ready: $name, warmup ${System.currentTimeMillis() - w0} ms")
+                            model = m
+                            return@launch
+                        }
+                    } catch (e: Exception) {
+                        Log.w(TAG, "stage $stage: ${describe(e)}")
+                    }
+                    m.close()
+                }
+                unusable = true
+                Log.w(TAG, "no Gemini Nano $MIN_NANO_VERSION+ on this device: correction off (use the probe to download)")
+            } finally {
+                preparing.set(false)
+            }
+        }
+    }
+
+    private fun describe(e: Exception): String =
+        if (e is GenAiException) "GenAiException ${e.errorCode} (aicore ${e.aiCoreErrorType}/${e.aiCoreErrorCode}) ${e.message}"
+        else "${e.javaClass.simpleName}: ${e.message}"
+
+    /** Called on the recognizer's worker thread (blocks up to TIMEOUT_MS). Returns [text] itself when not corrected. */
+    @JvmStatic
+    fun fix(text: String): String {
+        val m = model
+        if (m == null) { Log.i(TAG, if (unusable) "skipped: no Nano $MIN_NANO_VERSION+" else "skipped: not ready yet"); prepare(); return text }
+        if (System.currentTimeMillis() < pausedUntil) { Log.i(TAG, "skipped: quota pause"); return text }
+        if (text.isBlank()) return text
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) { Log.w(TAG, "skipped: called on the main thread"); return text }
+        val t0 = System.currentTimeMillis()
+        val out: String? = try {
+            runBlocking {
+                withTimeoutOrNull(TIMEOUT_MS) {
+                    val req = generateContentRequest(TextPart(NanoFixProbe.PROMPT_HEAD + text)) {
+                        temperature = 0f; topK = 1; candidateCount = 1; maxOutputTokens = 96
+                    }
+                    m.generateContent(req).candidates.firstOrNull()?.text
+                }
+            }
+        } catch (e: GenAiException) {
+            if (e.errorCode == GenAiException.ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED) pausedUntil = System.currentTimeMillis() + QUOTA_PAUSE_MS
+            Log.w(TAG, "error after ${System.currentTimeMillis() - t0} ms: ${describe(e)}")
+            return text
+        } catch (e: Exception) {
+            Log.w(TAG, "error after ${System.currentTimeMillis() - t0} ms: ${describe(e)}")
+            return text
+        }
+        val ms = System.currentTimeMillis() - t0
+        if (out == null) { Log.w(TAG, "timeout after $ms ms: input kept"); return text }
+        val fixed = clean(out)
+        val verdict = when {
+            fixed.isEmpty() -> "rejected (empty)"
+            Math.abs(fixed.length - text.length) > MAX_LENGTH_CHANGE -> "rejected (length ${text.length} -> ${fixed.length})"
+            fixed == text -> "same"
+            else -> "changed"
+        }
+        Log.i(TAG, "$verdict in $ms ms: ${PrivacyLog.text(text)} -> ${PrivacyLog.text(fixed)}")
+        return if (verdict == "changed") fixed else text
+    }
+
+    /** first line, without quotes or a "文:" label the model may echo */
+    internal fun clean(out: String): String {
+        var s = out.trim().lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return ""
+        s = s.removePrefix("文:").removePrefix("文：").trim()
+        if (s.length >= 2 && (s.first() == '「' && s.last() == '」' || s.first() == '"' && s.last() == '"')) s = s.substring(1, s.length - 1).trim()
+        return s
+    }
+}

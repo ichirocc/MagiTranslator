@@ -1461,8 +1461,11 @@ public class Recognizer extends NeuralNetworkApi {
     private String careFixed(String text, String languageCode) {
         if (!"ja".equals(bareLanguage(languageCode)) || text == null || text.equals(UNDEFINED_TEXT)) return text;
         //then the misheard forms of names the user listed (古田=フルタ/フルッタ, Settings)
-        return NameHints.fix(JaCareAsrFix.fix(text),
+        String fixed = NameHints.fix(JaCareAsrFix.fix(text),
                 androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(NameHints.KEY, ""));
+        //trial (Settings, off by default): on-device Gemini Nano 4+ corrects what the rules missed; the input on any failure
+        if (NanoAsrFix.enabled(global)) fixed = NanoAsrFix.fix(fixed);
+        return fixed;
     }
 
     /** Settings "save the recognised Japanese audio": an m4a copy whose name is logged before the result lines */
