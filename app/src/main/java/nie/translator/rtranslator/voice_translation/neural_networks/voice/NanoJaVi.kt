@@ -151,7 +151,10 @@ object NanoJaVi {
     fun timeoutMs(): Long = TIMEOUT_MS
 
     private fun translate(text: String, jaVi: Boolean, names: List<NanoViNames.Name>): String? {
-        AiCoreGate.beforeNano("nano-javi")
+        //desk review magi.170: the translator waits TIMEOUT_MS + 500 from the start, the gate's wait included
+        val waited = AiCoreGate.beforeNano("nano-javi")
+        if (waited < 0) return null
+        val budget = (TIMEOUT_MS - waited).coerceAtLeast(2000L)
         val m = model ?: return null
         val t0 = System.currentTimeMillis()
         val pair = if (jaVi) "ja->vi" else "vi->ja"
@@ -162,7 +165,7 @@ object NanoJaVi {
                     temperature = 0f; topK = 1; candidateCount = 1; maxOutputTokens = outTokens
                 }).candidates.firstOrNull()?.text
             }
-            runBlocking { withTimeoutOrNull(TIMEOUT_MS) { call.await() } }.also { if (it == null) call.cancel() }
+            runBlocking { withTimeoutOrNull(budget) { call.await() } }.also { if (it == null) call.cancel() }
         } catch (e: Exception) {
             val g = generateSequence<Throwable>(e) { it.cause }.take(4).filterIsInstance<GenAiException>().firstOrNull()
             if (g?.errorCode == GenAiException.ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED) pausedUntil = System.currentTimeMillis() + QUOTA_PAUSE_MS

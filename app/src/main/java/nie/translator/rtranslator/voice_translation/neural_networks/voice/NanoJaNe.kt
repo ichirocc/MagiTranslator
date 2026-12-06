@@ -155,7 +155,10 @@ object NanoJaNe {
     fun timeoutMs(): Long = TIMEOUT_MS
 
     private fun translate(text: String, terms: List<String>, required: List<String>): String? {
-        AiCoreGate.beforeNano("nano-jane")
+        //desk review magi.170: the translator waits TIMEOUT_MS + 500 from the start, the gate's wait included
+        val waited = AiCoreGate.beforeNano("nano-jane")
+        if (waited < 0) return null
+        val budget = (TIMEOUT_MS - waited).coerceAtLeast(2000L)
         val m = model ?: return null
         val t0 = System.currentTimeMillis()
         val outTokens = (text.length * 6 + 32).coerceAtMost(512)
@@ -170,7 +173,7 @@ object NanoJaNe {
                 }
                 m.generateContent(req).candidates.firstOrNull()?.text
             }
-            runBlocking { withTimeoutOrNull(TIMEOUT_MS) { call.await() } }.also { if (it == null) call.cancel() }
+            runBlocking { withTimeoutOrNull(budget) { call.await() } }.also { if (it == null) call.cancel() }
         } catch (e: Exception) {
             val g = generateSequence<Throwable>(e) { it.cause }.take(4).filterIsInstance<GenAiException>().firstOrNull()
             if (g?.errorCode == GenAiException.ErrorCode.CACHE_PROCESSING_ERROR) cacheName = null
