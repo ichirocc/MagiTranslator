@@ -1437,7 +1437,9 @@ public class Translator extends NeuralNetworkApi {
                 nie.translator.rtranslator.jane.Glossary gl = janeGlossary;
                 if (gl != null) for (nie.translator.rtranslator.jane.Glossary.Term t : gl.termsJaNe(textToTranslate, null, 8)) {
                     terms.add(t.source + "=" + t.target);
-                    if (t.required) required.add(t.target);
+                    //all of them, the user's terms (mostly names) too: device magi.150 turned 古田 into फुकुदा; a miss
+                    //only sends the sentence to the usual path
+                    required.add(t.target);
                 }
                 nanoJob = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.start(textToTranslate, terms, required);
             }

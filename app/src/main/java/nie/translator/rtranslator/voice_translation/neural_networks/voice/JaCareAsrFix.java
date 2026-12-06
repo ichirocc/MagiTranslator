@@ -136,6 +136,11 @@ public final class JaCareAsrFix {
             // クルマイス (-> कुलिया बेड), and 介助 after a care thing came out as 解除 (-> हटाएर, "remove": the opposite)
             Pattern.compile("クルマイス|くるまいす|クルマ椅子|くるま椅子|車イス|車いす"),
             Pattern.compile("(車椅子|ストレッチャー|入浴|お風呂|シャワー|着脱|移動|排便|排尿)(を|の)?解除(?=し|す|さ|を|お願い|、|。|$)"),
+            // magi.153 (device magi.150 18:38, said 「入浴室へお連れして…入浴の介助をします」): 入浴 heard as ニューヨーク by
+            // Whisper and Gemini; only with 室 or a care noun after it (a real New York is not followed by those)
+            Pattern.compile("ニューヨーク(?=室|の(?:介助|解除|会場|準備|時間))"),
+            // 介助をします heard as 会場をします / 解除をします after a care word (会場を+する is no phrase)
+            Pattern.compile("(入浴|食事|排泄|移乗|更衣|着替え|トイレ)の(会場|解除)を(?=し|す|さ|お願い)"),
     };
     private static final String[] TO = {"$1$2移乗", "$1$2移乗を", "移乗$2", "$1の移乗を", "移乗を", "目薬",
             "$1$2介助", "$1清拭", "口腔", "誤嚥", "嚥下", "更衣", "端座位", "摘便", "胃ろう",
@@ -149,7 +154,8 @@ public final class JaCareAsrFix {
             "ください", "$1くな", "冷たく",
             "申し訳ございません", "ありがとうございました", "朝食後", "かしこまりました",
             "ガンガン", "ヒリヒリ", "ムカムカ", "カサカサ", "ホッチキス", "夜勤", "入浴", "$1$2全量", "主食", "耳の遠い人たち",
-            "車椅子", "$1$2介助"};
+            "車椅子", "$1$2介助",
+            "入浴", "$1の介助を"};
 
     public static String fix(String ja) {
         if (ja == null || ja.isEmpty()) return ja;

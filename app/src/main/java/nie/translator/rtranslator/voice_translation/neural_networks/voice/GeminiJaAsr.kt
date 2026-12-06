@@ -36,7 +36,6 @@ object GeminiJaAsr {
     private const val RETRY_MS = 600_000L
     /** wait beyond the audio length (the engine adds its end-of-speech wait) */
     private const val EXTRA_WAIT_MS = 4000L
-    private const val CHUNK = 3200   //100 ms of PCM16 at 16 kHz
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val preparing = AtomicBoolean(false)
@@ -58,6 +57,7 @@ object GeminiJaAsr {
     @JvmStatic
     fun prepare(context: Context) {
         val app = context.applicationContext
+        cacheDir = app.cacheDir
         if (rec != null) return
         toast(app, app.getString(nie.translator.rtranslator.R.string.gemini_ja_asr_loading))
         prepare()
@@ -124,6 +124,21 @@ object GeminiJaAsr {
     }
 
     /** the wait allowed for a started part: its length plus EXTRA_WAIT_MS */
+    /** where the part's WAV is written (set by prepare(Context)/init) */
+    @Volatile private var cacheDir: java.io.File? = null
+
+    @JvmStatic
+    fun init(context: Context) { cacheDir = context.cacheDir }
+
+    /** 44-byte RIFF header of 16 kHz mono PCM16 */
+    private fun wavHeader(dataBytes: Int): ByteArray {
+        val b = java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        b.put("RIFF".toByteArray()); b.putInt(36 + dataBytes); b.put("WAVE".toByteArray())
+        b.put("fmt ".toByteArray()); b.putInt(16); b.putShort(1); b.putShort(1); b.putInt(16000); b.putInt(32000); b.putShort(2); b.putShort(16)
+        b.put("data".toByteArray()); b.putInt(dataBytes)
+        return b.array()
+    }
+
     @JvmStatic
     fun waitMs(audio: FloatArray): Long = audio.size / 16L + EXTRA_WAIT_MS
 
@@ -138,43 +153,31 @@ object GeminiJaAsr {
         val t0 = System.currentTimeMillis()
         val text = StringBuilder()
         var error: String? = null
-        //desk review magi.149: STREAMING sessions end at the first final and the audio already in the pipe (up to
-        //~2 s) was lost; ONE_SHOT with the format given takes the whole part (end = the pipe closed) and gives every
-        //final, then Completed
-        val format = android.media.AudioFormat.Builder().setSampleRate(16000)
-            .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).setChannelMask(android.media.AudioFormat.CHANNEL_IN_MONO).build()
+        //device magi.150: on the same recording the probe's file input heard 「入浴室」「入浴の介助」 and the stream
+        //「ニューヨーク」「会場」; the part is given as a WAV file (AudioSource.fromFile), as the probe did
+        val wav = java.io.File(cacheDir ?: return null, "gemini_asr_part.wav")
+        try {
+            java.io.FileOutputStream(wav).use { out -> out.write(wavHeader(pcm.size)); out.write(pcm) }
+        } catch (e: java.io.IOException) { Log.w(TAG, "wav: ${e.message}"); return null }
         val ended = runBlocking {
             withTimeoutOrNull(audioMs + EXTRA_WAIT_MS) {
-                val pipe = android.os.ParcelFileDescriptor.createPipe()
-                kotlinx.coroutines.coroutineScope {
-                    val writer = launch(Dispatchers.IO) {
-                        try {
-                            android.os.ParcelFileDescriptor.AutoCloseOutputStream(pipe[1]).use { out ->
-                                var off = 0
-                                while (off < pcm.size) { val n = minOf(CHUNK, pcm.size - off); out.write(pcm, off, n); off += n }
-                            }
-                        } catch (_: java.io.IOException) { }
-                    }
-                    var stop = false
-                    try {
-                        AudioSource.fromPfd(pipe[0], AudioSource.Mode.ONE_SHOT, format).use { source ->
-                            r.startRecognition(speechRecognizerRequest { audioSource = source }).collect { resp ->
-                                when (resp) {
-                                    is SpeechRecognizerResponse.FinalTextResponse -> text.append(resp.text)
-                                    is SpeechRecognizerResponse.CompletedResponse -> { stop = true; throw kotlinx.coroutines.CancellationException("completed") }
-                                    is SpeechRecognizerResponse.ErrorResponse -> {
-                                        error = "${resp.e.errorCode} ${resp.e.message}"; stop = true
-                                        throw kotlinx.coroutines.CancellationException("error")
-                                    }
-                                    else -> {}
+                var stop = false
+                try {
+                    AudioSource.fromFile(wav).use { source ->
+                        r.startRecognition(speechRecognizerRequest { audioSource = source }).collect { resp ->
+                            when (resp) {
+                                is SpeechRecognizerResponse.FinalTextResponse -> text.append(resp.text)
+                                is SpeechRecognizerResponse.CompletedResponse -> { stop = true; throw kotlinx.coroutines.CancellationException("completed") }
+                                is SpeechRecognizerResponse.ErrorResponse -> {
+                                    error = "${resp.e.errorCode} ${resp.e.message}"; stop = true
+                                    throw kotlinx.coroutines.CancellationException("error")
                                 }
+                                else -> {}
                             }
                         }
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        if (!stop) throw e
                     }
-                    try { pipe[0].close() } catch (_: Exception) {}
-                    writer.cancel()
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    if (!stop) throw e
                 }
                 true
             }

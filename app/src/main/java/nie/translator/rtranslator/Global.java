@@ -142,6 +142,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
             c.append(" userDictionary=").append(sp.getString("userDictionaryUrl", "").isEmpty() ? "off" : "on");
             android.util.Log.i("app", c.toString());
             //load the Gemini models at start when switched on (the first part would otherwise go to Whisper / the usual path)
+            nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.init(this);
             if (sp.getBoolean("geminiJaAsr", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare();
             if (sp.getBoolean("nanoJaNe", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.prepare();
         }

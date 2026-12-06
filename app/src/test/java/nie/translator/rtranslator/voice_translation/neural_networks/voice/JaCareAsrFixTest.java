@@ -10,6 +10,7 @@ public class JaCareAsrFixTest {
     }
 
     public static void main(String[] args) {
+        newYorkIsBathing();
         // device log magi.29
         eq("フルタさんをベッドに移乗して", JaCareAsrFix.fix("フルタさんをベッドに異常して"));
         eq("車椅子からベッドに移乗をしてください", JaCareAsrFix.fix("車椅子からベッドに上をしてください"));
@@ -152,5 +153,16 @@ public class JaCareAsrFixTest {
         eq("入浴介助をお願い", JaCareAsrFix.fix("入浴解除をお願い"));
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
+    }
+
+    static void newYorkIsBathing() {
+        // device magi.150: Whisper 「…ニューヨーク室へお連れしてくださいその後あなたはニューヨークの解除をします」
+        eq("入浴室へお連れしてくださいその後あなたは入浴の介助をします",
+                JaCareAsrFix.fix("ニューヨーク室へお連れしてくださいその後あなたはニューヨークの解除をします"));
+        // Gemini: 「…ニューヨークの会場をします」
+        eq("その後あなたが入浴の介助をします。", JaCareAsrFix.fix("その後あなたがニューヨークの会場をします。"));
+        // a real New York and a real venue are left alone
+        eq("ニューヨークに行きました。", JaCareAsrFix.fix("ニューヨークに行きました。"));
+        eq("会場を準備します。", JaCareAsrFix.fix("会場を準備します。"));
     }
 }

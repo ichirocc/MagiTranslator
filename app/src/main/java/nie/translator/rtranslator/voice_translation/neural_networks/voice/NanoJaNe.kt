@@ -201,6 +201,11 @@ object NanoJaNe {
         val kana = ne.count { it in '぀'..'ヿ' || it in '一'..'鿿' }
         if (letters == 0 || deva * 10 < letters * 8) return "rejected (not Devanagari: $deva/$letters)"
         if (kana > 0) return "rejected (Japanese left: $kana)"
+        //device magi.150: 「নিউयोर्क」 (Bengali letters inside Nepali) and a made-up 「सेन्ड्रिक (या सम्बन्धित नाम)」 passed
+        val latinOk = ja.any { it in 'A'..'Z' || it in 'a'..'z' || it in 'Ａ'..'Ｚ' || it in 'ａ'..'ｚ' }
+        val foreign = ne.count { Character.isLetter(it) && it !in '\u0900'..'\u097F' && !(latinOk && (it in 'A'..'Z' || it in 'a'..'z')) }
+        if (foreign > 0) return "rejected (other script: $foreign letters)"
+        if ((ne.contains('(') || ne.contains('（')) && !(ja.contains('(') || ja.contains('（'))) return "rejected (an explanation in brackets)"
         if (ne.length > ja.length * 6 + 40 || ne.length * 4 < ja.length) return "rejected (length ${ja.length} -> ${ne.length})"
         return "ok"
     }
