@@ -860,7 +860,9 @@ public class Recognizer extends NeuralNetworkApi {
                             } else {
                                 if (!silent && !UNDEFINED_TEXT.equals(text) && !execution1HitMaxLength && !looped1) {
                                     promptContext.remember(data.contextKey, bareLanguage(data.languageCode), content, outputProbability1);
-                                    if ("ja".equals(bareLanguage(data.languageCode))) rememberJa(text);
+                                    //the care-word fixed text: a misheard 「解除」 kept 介助 out of the next part's word hints
+                                    //(NameHints.builtInWordsIn finds only the right spelling; desk review magi.144)
+                                    if ("ja".equals(bareLanguage(data.languageCode))) rememberJa(JaCareAsrFix.fix(text));
                                 } else if (execution1HitMaxLength || looped1) {
                                     //a failed part (Whisper resets its prompt after a fallback): its errors are not carried on
                                     promptContext.forget(data.contextKey);

@@ -154,7 +154,27 @@ public class WalkieTalkieService extends VoiceTranslationService {
         long now = android.os.SystemClock.uptimeMillis();
         long cap = heldSince + HELD_CAP_MILLIS;
         long at = voiceGoesOn ? cap : Math.min(now + HELD_MAX_MILLIS, cap);
-        mainHandler.postAtTime(this::flushHeld, HELD_FLUSH, at);
+        mainHandler.postAtTime(this::heldWaitEnded, HELD_FLUSH, at);
+    }
+
+    /**
+     * The wait ran out. A later part of the same recording still being recognised (slow recognition, the Gemini Nano
+     * trial adding up to 3 s) is waited for, up to the cap: flushing now would translate the clipped phrase alone and
+     * then the next part without it (desk review magi.144).
+     */
+    private void heldWaitEnded() {
+        synchronized (heldLock) {
+            if (heldText == null) return;
+            long now = android.os.SystemClock.uptimeMillis();
+            long cap = heldSince + HELD_CAP_MILLIS;
+            boolean partComing = pendingManualRecordings.contains(-heldRecording) || pendingManualRecordings.contains(heldRecording);
+            if (partComing && now < cap) {
+                Log.d("walkieTalkie", "held part waits: the next part is still being recognised");
+                mainHandler.postAtTime(this::heldWaitEnded, HELD_FLUSH, cap);
+                return;
+            }
+            flushHeldLocked();
+        }
     }
 
     /** speech started or ended (recorder thread): a held part waits while the next part is spoken */
