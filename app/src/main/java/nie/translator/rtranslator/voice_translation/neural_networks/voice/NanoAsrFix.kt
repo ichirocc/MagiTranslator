@@ -8,7 +8,9 @@ import com.google.mlkit.genai.prompt.Generation
 import com.google.mlkit.genai.prompt.GenerativeModel
 import com.google.mlkit.genai.prompt.ModelPreference
 import com.google.mlkit.genai.prompt.ModelReleaseStage
+import com.google.mlkit.genai.prompt.PromptPrefix
 import com.google.mlkit.genai.prompt.TextPart
+import com.google.mlkit.genai.prompt.createCachedContextRequest
 import com.google.mlkit.genai.prompt.generateContentRequest
 import com.google.mlkit.genai.prompt.generationConfig
 import com.google.mlkit.genai.prompt.modelConfig
@@ -40,6 +42,11 @@ object NanoAsrFix {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val preparing = AtomicBoolean(false)
     @Volatile private var model: GenerativeModel? = null
+    /** explicit AICore cache of the fixed instruction + glossary (ported from googlesamples/mlkit OpenPromptActivity,
+     *  Apache-2.0): only the recognised text is processed per call. Null: not supported, the prompt is sent whole */
+    @Volatile private var cacheName: String? = null
+    /** versioned: a changed instruction gets a new cache, the old one is deleted */
+    private const val CACHE_NAME = "magi_asr_fix_v1"
     /** no Nano 4+ found: not asked again until then (it may be downloaded later, e.g. with the probe) */
     @Volatile private var unusableUntil = 0L
     private const val RETRY_MS = 600_000L
@@ -70,6 +77,7 @@ object NanoAsrFix {
                             val w0 = System.currentTimeMillis()
                             m.warmup()
                             Log.i(TAG, "ready: $name, warmup ${System.currentTimeMillis() - w0} ms")
+                            cacheName = createCache(m)
                             model = m
                             return@launch
                         }
@@ -83,6 +91,20 @@ object NanoAsrFix {
             } finally {
                 preparing.set(false)
             }
+        }
+    }
+
+    private suspend fun createCache(m: GenerativeModel): String? {
+        return try {
+            if (!m.isCachingFeatureAvailable()) { Log.i(TAG, "cache: not supported, whole prompt each call"); return null }
+            val c0 = System.currentTimeMillis()
+            for (c in m.caches.list()) if (c.name.startsWith("magi_asr_fix") ) m.caches.delete(c.name)   //old versions too
+            val name = m.caches.create(createCachedContextRequest(CACHE_NAME, PromptPrefix(NanoFixProbe.PROMPT_HEAD))).name
+            Log.i(TAG, "cache: $name created in ${System.currentTimeMillis() - c0} ms")
+            name
+        } catch (e: Exception) {
+            Log.w(TAG, "cache: ${describe(e)}; whole prompt each call")
+            null
         }
     }
 
@@ -102,13 +124,18 @@ object NanoAsrFix {
         val out: String? = try {
             runBlocking {
                 withTimeoutOrNull(TIMEOUT_MS) {
-                    val req = generateContentRequest(TextPart(NanoFixProbe.PROMPT_HEAD + text)) {
+                    val cache = cacheName
+                    val req = if (cache != null) generateContentRequest(TextPart(text)) {
+                        cachedContextName = cache; temperature = 0f; topK = 1; candidateCount = 1; maxOutputTokens = 96
+                    } else generateContentRequest(TextPart(NanoFixProbe.PROMPT_HEAD + text)) {
                         temperature = 0f; topK = 1; candidateCount = 1; maxOutputTokens = 96
                     }
                     m.generateContent(req).candidates.firstOrNull()?.text
                 }
             }
         } catch (e: GenAiException) {
+            //a lost cache (AICore may drop it): later calls send the whole prompt
+            if (e.errorCode == GenAiException.ErrorCode.CACHE_PROCESSING_ERROR && cacheName != null) { cacheName = null; Log.w(TAG, "cache dropped") }
             if (e.errorCode == GenAiException.ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED) pausedUntil = System.currentTimeMillis() + QUOTA_PAUSE_MS
             Log.w(TAG, "error after ${System.currentTimeMillis() - t0} ms: ${describe(e)}")
             return text
