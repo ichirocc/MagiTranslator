@@ -620,6 +620,17 @@ public final class PlamoTranslator {
         return h;
     }
 
+    /**
+     * A ja -> ne turn translated elsewhere (Gemini Nano, setting nanoJaNe) joins the history, so the reply that
+     * PLaMo translates next sees what was said, and a question is known as the question (desk review magi.155)
+     */
+    public synchronized void addTurnJaNe(String ja, String ne) {
+        if (historyTurns == 0 || ja == null || ne == null || ja.isEmpty() || ne.isEmpty()) return;
+        conversationAtStart = conversation;
+        remember(ja, ne, new JaNeTranslator.Result(ne, Collections.emptyList(), Collections.emptyList()));
+        lastQuestionJa = isQuestionJa(ja) ? ja : null;
+    }
+
     private synchronized JaNeTranslator.Result remember(String ja, String ne, JaNeTranslator.Result r) {
         // a translation marked for review is not fed back: a wrong rendering would steer the next turns
         if (historyTurns == 0 || r.needsReview() || ja.isEmpty() || ne.isEmpty() || conversationAtStart != conversation) return r;

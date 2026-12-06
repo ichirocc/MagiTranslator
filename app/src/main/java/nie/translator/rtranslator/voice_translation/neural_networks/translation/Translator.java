@@ -1490,6 +1490,8 @@ public class Translator extends NeuralNetworkApi {
                 finalResult = tatoebaJaNe;
             } else if (nanoJaNe != null) {
                 finalResult = nanoJaNe;
+                nie.translator.rtranslator.jane.PlamoTranslator pt = plamoTranslator;
+                if (pt != null) pt.addTurnJaNe(textToTranslate, nanoJaNe);   //PLaMo's next reply sees this turn
             } else if (plamoDirect != null) {
                 finalResult = plamoDirect;
             } else {
