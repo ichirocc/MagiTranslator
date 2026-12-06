@@ -1010,8 +1010,7 @@ public class Recorder {
                 average = 0;
             }
 
-            //Log.d("volume", "volume capped: " + average);
-            Log.d("volume", "volume: " + average);
+            //no log here: it ran for every audio buffer (tens of lines a second, the largest log spam; desk review magi.144)
 
             mCallback.onVolumeLevel(average);
         }
