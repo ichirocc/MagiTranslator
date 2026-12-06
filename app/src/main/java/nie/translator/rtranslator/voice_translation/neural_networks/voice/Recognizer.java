@@ -447,6 +447,7 @@ public class Recognizer extends NeuralNetworkApi {
             if (g != null) {
                 dumpAudio(polled);
                 android.util.Log.i("result", "result (gemini): " + nie.translator.rtranslator.tools.PrivacyLog.text(g));
+                rememberJa(JaCareAsrFix.fix(g));   //word hints for a later part that Whisper recognises
                 notifyResult(g, polled.languageCode, 0, true);
                 polled = null;
             }

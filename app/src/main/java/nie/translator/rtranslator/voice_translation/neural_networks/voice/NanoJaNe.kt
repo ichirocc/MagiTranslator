@@ -59,6 +59,21 @@ object NanoJaNe {
         androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getBoolean(KEY, false)
 
     /** loads a Nano 4+ model in the background (FULL first: quality matters more than for a short fix) */
+    /** from Settings: the first load can take minutes (a download), so the user sees a message at start and end */
+    @JvmStatic
+    fun prepare(context: Context) {
+        val app = context.applicationContext
+        if (model != null) return
+        toast(app, app.getString(nie.translator.rtranslator.R.string.nano_ja_ne_loading))
+        prepare()
+        scope.launch {
+            while (preparing.get()) kotlinx.coroutines.delay(500)
+            toast(app, app.getString(if (model != null) nie.translator.rtranslator.R.string.nano_ja_ne_ready else nie.translator.rtranslator.R.string.nano_ja_ne_unavailable))
+        }
+    }
+
+    private fun toast(c: Context, m: String) = android.os.Handler(android.os.Looper.getMainLooper()).post { android.widget.Toast.makeText(c, m, android.widget.Toast.LENGTH_LONG).show() }
+
     @JvmStatic
     fun prepare() {
         if (model != null || System.currentTimeMillis() < unusableUntil || !preparing.compareAndSet(false, true)) return

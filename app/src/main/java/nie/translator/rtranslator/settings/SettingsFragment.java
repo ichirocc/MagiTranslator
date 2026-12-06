@@ -267,12 +267,12 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         }
         Preference geminiJaAsr = findPreference(nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.KEY);
         if (geminiJaAsr != null) geminiJaAsr.setOnPreferenceChangeListener((preference, value) -> {
-            if (Boolean.TRUE.equals(value)) nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare();   //load before the first part
+            if (Boolean.TRUE.equals(value)) nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare(requireContext());   //load before the first part
             return true;
         });
         Preference nanoJaNe = findPreference(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.KEY);
         if (nanoJaNe != null) nanoJaNe.setOnPreferenceChangeListener((preference, value) -> {
-            if (Boolean.TRUE.equals(value)) nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.prepare();
+            if (Boolean.TRUE.equals(value)) nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.prepare(requireContext());
             return true;
         });
         Preference nanoFixProbe = findPreference("nanoFixProbe");

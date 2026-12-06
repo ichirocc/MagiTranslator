@@ -54,6 +54,21 @@ object GeminiJaAsr {
     })
 
     /** loads (and if needed downloads) the recogniser in the background; safe to call often */
+    /** from Settings: the first load can take minutes (a download), so the user sees a message at start and end */
+    @JvmStatic
+    fun prepare(context: Context) {
+        val app = context.applicationContext
+        if (rec != null) return
+        toast(app, app.getString(nie.translator.rtranslator.R.string.gemini_ja_asr_loading))
+        prepare()
+        scope.launch {
+            while (preparing.get()) kotlinx.coroutines.delay(500)
+            toast(app, app.getString(if (rec != null) nie.translator.rtranslator.R.string.gemini_ja_asr_ready else nie.translator.rtranslator.R.string.gemini_ja_asr_unavailable))
+        }
+    }
+
+    private fun toast(c: Context, m: String) = android.os.Handler(android.os.Looper.getMainLooper()).post { android.widget.Toast.makeText(c, m, android.widget.Toast.LENGTH_LONG).show() }
+
     @JvmStatic
     fun prepare() {
         if (rec != null || System.currentTimeMillis() < unusableUntil || !preparing.compareAndSet(false, true)) return
