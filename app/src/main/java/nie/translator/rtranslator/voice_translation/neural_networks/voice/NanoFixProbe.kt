@@ -106,12 +106,21 @@ object NanoFixProbe {
         return true
     }
 
-    /** "nano-v4-fast" -> 4; null when no version can be read. */
+    /** "nano-v4-fast" -> 4, "gemini-nano-4" -> 4, "gemma-4-e2b" -> 4 (Nano 4 is built on Gemma 4), "gemma-3n" -> 3;
+     *  an explicit "v<N>" wins over other digits ("nano-2b-v4" -> 4). Null when no version can be read. */
     internal fun nanoVersion(name: String?): Int? {
         if (name == null) return null
-        val m = Regex("(?i)nano[-_ ]?v?(\\d+)").find(name) ?: return null
-        return m.groupValues[1].toIntOrNull()
+        for (p in VERSION_PATTERNS) {
+            val m = p.find(name) ?: continue
+            return m.groupValues[1].toIntOrNull()
+        }
+        return null
     }
+
+    private val VERSION_PATTERNS = listOf(
+            Regex("(?i)nano[-_ ]?(?:[a-z0-9]+[-_ ])*?v(\\d+)"),
+            Regex("(?i)nano[-_ ]?(\\d+)"),
+            Regex("(?i)gemma[-_ ]?(\\d+)"))
 
     private fun statusName(s: Int): String = when (s) {
         FeatureStatus.AVAILABLE -> "AVAILABLE"

@@ -66,8 +66,10 @@ object NanoAsrFix {
         if (model != null || unusable || !preparing.compareAndSet(false, true)) return
         scope.launch {
             try {
-                for (stage in listOf(ModelReleaseStage.PREVIEW, ModelReleaseStage.STABLE)) {
-                    val mc = modelConfig { releaseStage = stage; preference = ModelPreference.FAST }
+                //FAST first (latency), then FULL: a device may offer Nano 4+ in only one of them
+                for ((stage, pref) in listOf(ModelReleaseStage.PREVIEW to ModelPreference.FAST, ModelReleaseStage.PREVIEW to ModelPreference.FULL,
+                        ModelReleaseStage.STABLE to ModelPreference.FAST, ModelReleaseStage.STABLE to ModelPreference.FULL)) {
+                    val mc = modelConfig { releaseStage = stage; preference = pref }
                     //the model runs on the TPU in the AICore process; here the calls only suspend (no CPU taken from
                     //Whisper/Madlad)
                     val m = Generation.getClient(generationConfig { modelConfig = mc })
@@ -77,7 +79,7 @@ object NanoAsrFix {
                         //fetched here (bounded), the part goes on uncorrected meanwhile
                         if (status == FeatureStatus.DOWNLOADABLE || status == FeatureStatus.DOWNLOADING) {
                             val d0 = System.currentTimeMillis()
-                            Log.i(TAG, "stage $stage: downloading the model")
+                            Log.i(TAG, "stage $stage/$pref: downloading the model")
                             val done = withTimeoutOrNull(DOWNLOAD_TIMEOUT_MS) {
                                 m.download().collect {
                                     if (it is DownloadStatus.DownloadStarted) Log.i(TAG, "download started: ${it.bytesToDownload} bytes")
@@ -86,11 +88,11 @@ object NanoAsrFix {
                                 true
                             }
                             status = m.checkStatus()
-                            Log.i(TAG, "stage $stage: download ${if (done == true) "ended" else "not finished"} in ${System.currentTimeMillis() - d0} ms, status $status")
+                            Log.i(TAG, "stage $stage/$pref: download ${if (done == true) "ended" else "not finished"} in ${System.currentTimeMillis() - d0} ms, status $status")
                         }
                         val name = if (status == FeatureStatus.AVAILABLE) m.getBaseModelName() else null
                         val v = NanoFixProbe.nanoVersion(name)
-                        Log.i(TAG, "stage $stage: status $status, model $name (version $v)")
+                        Log.i(TAG, "stage $stage/$pref: status $status, model $name (version $v)")
                         if (status == FeatureStatus.AVAILABLE && v != null && v >= MIN_NANO_VERSION) {
                             val w0 = System.currentTimeMillis()
                             m.warmup()
@@ -100,7 +102,7 @@ object NanoAsrFix {
                             return@launch
                         }
                     } catch (e: Exception) {
-                        Log.w(TAG, "stage $stage: ${describe(e)}")
+                        Log.w(TAG, "stage $stage/$pref: ${describe(e)}")
                     }
                     m.close()
                 }
@@ -142,12 +144,14 @@ object NanoAsrFix {
         val out: String? = try {
             //the call runs in its own coroutine and only the wait is bounded: if AICore ignores cancellation the
             //recognizer still goes on after TIMEOUT_MS (spiral desk review magi.143)
+            //room for the whole sentence (a cut answer would be rejected by the length check anyway)
+            val outTokens = (text.length * 2 + 16).coerceAtMost(256)
             val call = scope.async {
                     val cache = cacheName
                     val req = if (cache != null) generateContentRequest(TextPart(text)) {
-                        cachedContextName = cache; temperature = 0f; topK = 1; candidateCount = 1; maxOutputTokens = 96
+                        cachedContextName = cache; temperature = 0f; topK = 1; candidateCount = 1; maxOutputTokens = outTokens
                     } else generateContentRequest(TextPart(NanoFixProbe.PROMPT_HEAD + text)) {
-                        temperature = 0f; topK = 1; candidateCount = 1; maxOutputTokens = 96
+                        temperature = 0f; topK = 1; candidateCount = 1; maxOutputTokens = outTokens
                     }
                     m.generateContent(req).candidates.firstOrNull()?.text
             }
