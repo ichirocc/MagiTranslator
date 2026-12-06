@@ -195,6 +195,78 @@ object NanoJaNe {
         return if (verdict == "ok") ne else null
     }
 
+    // ---- probe (Settings): the same care sentences with several instructions, to choose one by measurement ----
+
+    private val probing = AtomicBoolean(false)
+
+    /** instruction variants; each ends where the sentence follows. A = the one in use */
+    private val PROBE_HEADS = listOf(
+        "A_ja_polite" to PROMPT_HEAD,
+        "B_ja_concise" to ("あなたは日本の介護施設の通訳です。次の日本語を、ネパール人の介護職員に伝わる簡潔で分かりやすいネパール語（デーヴァナーガリー文字）に翻訳してください。" +
+            "書かれていることだけを訳し、付け足さないでください。「用語」があれば、その訳語を必ずそのまま使ってください。訳文だけを1行で出力してください。\n"),
+        "C_en_short" to ("Translate the Japanese into natural, concise Nepali (Devanagari) for a care worker in a Japanese care home.\n" +
+            "Output only the Nepali translation on one line: no notes, no alternatives, no romanization. Translate only what is said. " +
+            "Use the given glossary words exactly.\n"))
+
+    /** care-home sentences of the device logs and the medical test set (no names of real people) */
+    private val PROBE_SENTENCES = listOf(
+        "車椅子に移乗して車椅子を介助して入浴室へお連れしてください。その後あなたは入浴の介助をします。",
+        "古田さんをベッドから車椅子に移乗してください。",
+        "薬を飲まないでください。",
+        "3時に来てください。",
+        "おむつを交換しましょう。",
+        "食事の介助をお願いします。",
+        "痛いところはありますか？",
+        "です。")
+
+    /** Starts the probe; false when one is running. [done] gets a one-line summary (any thread). Log tag nano_jane_probe. */
+    @JvmStatic
+    fun startProbe(done: (String) -> Unit): Boolean {
+        if (!probing.compareAndSet(false, true)) return false
+        prepare()
+        scope.launch {
+            val tag = "nano_jane_probe"
+            try {
+                var m: GenerativeModel? = null
+                for (i in 0 until 240) { m = model; if (m != null || !preparing.get() && i > 2) break; kotlinx.coroutines.delay(500) }
+                val mm = m
+                if (mm == null) { done("Gemini Nano 4+ が使えません（ログ nano_jane）"); return@launch }
+                val sum = StringBuilder()
+                for ((name, head) in PROBE_HEADS) {
+                    var ok = 0; var ms = 0L; var chars = 0
+                    for (ja in PROBE_SENTENCES) {
+                        val t0 = System.currentTimeMillis()
+                        val out = try {
+                            withTimeoutOrNull(15_000) {
+                                mm.generateContent(generateContentRequest(TextPart(head + "日本語: " + ja)) {
+                                    temperature = 0f; topK = 1; candidateCount = 1; maxOutputTokens = (ja.length * 6 + 32).coerceAtMost(512)
+                                }).candidates.firstOrNull()?.text
+                            }
+                        } catch (e: Exception) { Log.w(tag, "$name: ${describe(e)}"); null }
+                        val dt = System.currentTimeMillis() - t0
+                        val ne = if (out == null) "" else clean(out)
+                        var verdict = if (out == null) "no answer" else check(ja, ne)
+                        if (verdict == "ok") {
+                            val hard = try { nie.translator.rtranslator.jane.TranslationValidator.validateJaToNe(ja, ne, emptyList()).filter { it.hard } } catch (e: Exception) { emptyList() }
+                            if (hard.isNotEmpty()) verdict = "rejected (${hard.joinToString(", ") { it.kind.name }})"
+                        }
+                        if (verdict == "ok") ok++
+                        ms += dt; chars += ne.length
+                        Log.i(tag, "$name $verdict in $dt ms, ${ja.length} -> ${ne.length} chars: ${PrivacyLog.text(ja)} -> ${PrivacyLog.text(ne)}")
+                    }
+                    val line = "$name ok=$ok/${PROBE_SENTENCES.size} ms=$ms chars=$chars"
+                    Log.i(tag, "summary $line")
+                    Log.i("metrics", "nano_jane_probe variant=$name ok=$ok n=${PROBE_SENTENCES.size} ms=$ms out_chars=$chars")
+                    sum.append(line).append("; ")
+                }
+                done(sum.toString())
+            } finally {
+                probing.set(false)
+            }
+        }
+        return true
+    }
+
     internal fun clean(out: String): String {
         var s = out.trim().lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return ""
         for (p in listOf("नेपाली:", "Nepali:", "ネパール語:", "ネパール語：")) s = s.removePrefix(p).trim()

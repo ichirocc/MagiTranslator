@@ -324,4 +324,7 @@
     <string name="nano_ja_ne_loading">Gemini Nanoの翻訳を読み込み中（初回は数分かかることがあります）…</string>
     <string name="nano_ja_ne_ready">Gemini Nanoの翻訳：準備完了</string>
     <string name="nano_ja_ne_unavailable">この端末ではGemini Nano 4以降が使えません。いつもの翻訳を使います</string>
+    <string name="preference_title_nano_jane_probe">試験: Gemini Nanoの翻訳指示を比べる</string>
+    <string name="preference_description_nano_jane_probe">決まった介護の例文を、3種類の指示（今の指示・簡潔な指示・短い英語の指示）でネパール語に訳し、それぞれの時間・長さ・検査結果をログに書きます。終わるまでこの画面を開いたままにしてください。</string>
+    <string name="nano_jane_probe_started">Gemini Nanoの翻訳テストを開始しました…</string>
 </resources>

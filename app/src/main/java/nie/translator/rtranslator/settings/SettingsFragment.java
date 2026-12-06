@@ -287,6 +287,18 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                 return true;
             });
         }
+        Preference nanoJaNeProbe = findPreference("nanoJaNeProbe");
+        if (nanoJaNeProbe != null) {
+            nanoJaNeProbe.setOnPreferenceClickListener(preference -> {
+                final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+                boolean started = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.startProbe(summary -> {
+                    main.post(() -> android.widget.Toast.makeText(activity.getApplicationContext(), summary, android.widget.Toast.LENGTH_LONG).show());
+                    return kotlin.Unit.INSTANCE;
+                });
+                android.widget.Toast.makeText(activity, started ? R.string.nano_jane_probe_started : R.string.genai_probe_running, android.widget.Toast.LENGTH_SHORT).show();
+                return true;
+            });
+        }
         Preference exitApp = findPreference("exitApp");
         if (exitApp != null) {
             exitApp.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {

@@ -123,6 +123,11 @@
             android:title="@string/preference_title_nano_fix_probe"
             android:summary="@string/preference_description_nano_fix_probe"
             app:iconSpaceReserved="false" />
+        <androidx.preference.Preference
+            android:key="nanoJaNeProbe"
+            android:title="@string/preference_title_nano_jane_probe"
+            android:summary="@string/preference_description_nano_jane_probe"
+            app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="cpuSplitLanes"
             android:defaultValue="false"
