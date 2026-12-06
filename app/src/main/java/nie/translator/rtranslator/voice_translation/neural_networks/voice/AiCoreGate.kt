@@ -18,7 +18,8 @@ object AiCoreGate {
     @JvmStatic fun asrQueued() { asr.incrementAndGet() }
 
     @JvmStatic fun asrDone() {
-        if (asr.decrementAndGet() <= 0) { asr.set(0); synchronized(lock) { lock.notifyAll() } }
+        //desk review magi.170: no set(0) here, it could wipe out a recognition queued in between
+        if (asr.decrementAndGet() == 0) synchronized(lock) { lock.notifyAll() }
     }
 
     /** called by Nano before it starts: waits while recognition is queued or running; logs the wait. Returns the
