@@ -2408,6 +2408,9 @@ public class Translator extends NeuralNetworkApi {
         return currentResultID;
     }
 
+    /** the last text the madlad_fix terminator line was written for */
+    private volatile String lastTerminatorLogged = null;
+
     /** the trim + sentence terminator step of correctText alone (for the madlad_fix log) */
     private String correctText0(String text, Locale locale){
         String t = text.trim();
@@ -2437,7 +2440,9 @@ public class Translator extends NeuralNetworkApi {
             if (language.equals("ja")) correctedText = correctedText.replaceAll("[。．]+$", "").trim();
             //measurement only (magi.141): the line above starts again from `text`, so the terminator added at the top
             //is dropped for Madlad (a fork fixed it to `correctedText`). Log what that fix would give before choosing it
-            if (!language.equals("ja") && !language.equals("th")) {
+            //the library calls the model many times per user text (candidates, back-translations): one line per text
+            if (!language.equals("ja") && !language.equals("th") && !text.equals(lastTerminatorLogged)) {
+                lastTerminatorLogged = text;
                 String withTerminator = correctText0(text, locale).replaceAll("\\R", " ").replaceAll("\\p{Cntrl}", "").trim();
                 if (!withTerminator.equals(correctedText)) android.util.Log.i("madlad_fix", "terminator dropped (" + language + "): now "
                         + nie.translator.rtranslator.tools.PrivacyLog.text(correctedText) + " | with it "
