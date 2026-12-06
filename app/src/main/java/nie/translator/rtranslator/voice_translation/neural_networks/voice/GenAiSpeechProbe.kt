@@ -109,6 +109,16 @@ object GenAiSpeechProbe {
             }
             if (status != FeatureStatus.AVAILABLE) return "advanced ${statusName(status)}, basic $basicStatus"
 
+            //the ML Kit sample calls warmup() before each recognition (googlesamples/mlkit android/speech): the model is
+            //loaded here, so the first recognition's time no longer includes it (first run 4.1 s, later ~3.0 s)
+            val w0 = System.currentTimeMillis()
+            try {
+                rec.warmup()
+                Log.i(TAG, "warmup done in ${System.currentTimeMillis() - w0} ms")
+            } catch (e: Exception) {
+                Log.w(TAG, "warmup failed in ${System.currentTimeMillis() - w0} ms: ${e.javaClass.simpleName}: ${e.message}")
+            }
+
             val uri = newestJapanesePart(context)
                 ?: return "advanced AVAILABLE, basic $basicStatus; no saved Japanese audio (turn on saving recognition audio)"
             val t0 = System.currentTimeMillis()
