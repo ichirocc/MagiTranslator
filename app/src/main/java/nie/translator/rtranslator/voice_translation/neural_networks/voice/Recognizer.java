@@ -1472,7 +1472,10 @@ public class Recognizer extends NeuralNetworkApi {
         String fixed = NameHints.fix(JaCareAsrFix.fix(text),
                 androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(NameHints.KEY, ""));
         //trial (Settings, off by default): on-device Gemini Nano 4+ corrects what the rules missed; the input on any failure
-        if (nano && NanoAsrFix.enabled(global)) fixed = NanoAsrFix.fix(fixed);
+        if (NanoAsrFix.enabled(global)) {
+            if (nano) fixed = NanoAsrFix.fix(fixed);
+            else android.util.Log.i("nano_asr", "skipped: the other language's text is likelier");   //why no correction line
+        }
         return fixed;
     }
 

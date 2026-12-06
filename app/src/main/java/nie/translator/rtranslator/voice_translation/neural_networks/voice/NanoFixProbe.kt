@@ -122,7 +122,7 @@ object NanoFixProbe {
             Regex("(?i)nano[-_ ]?(\\d+)"),
             Regex("(?i)gemma[-_ ]?(\\d+)"))
 
-    private fun statusName(s: Int): String = when (s) {
+    internal fun statusName(s: Int): String = when (s) {
         FeatureStatus.AVAILABLE -> "AVAILABLE"
         FeatureStatus.DOWNLOADABLE -> "DOWNLOADABLE"
         FeatureStatus.DOWNLOADING -> "DOWNLOADING"
@@ -130,7 +130,7 @@ object NanoFixProbe {
         else -> "status $s"
     }
 
-    private fun errorName(c: Int): String = when (c) {
+    internal fun errorName(c: Int): String = when (c) {
         GenAiException.ErrorCode.BUSY -> "BUSY"
         GenAiException.ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED -> "QUOTA_EXCEEDED"
         GenAiException.ErrorCode.BACKGROUND_USE_BLOCKED -> "BACKGROUND_USE_BLOCKED"
@@ -139,6 +139,11 @@ object NanoFixProbe {
         GenAiException.ErrorCode.REQUEST_TOO_LARGE -> "REQUEST_TOO_LARGE"
         GenAiException.ErrorCode.NEEDS_SYSTEM_UPDATE -> "NEEDS_SYSTEM_UPDATE"
         GenAiException.ErrorCode.AICORE_INCOMPATIBLE -> "AICORE_INCOMPATIBLE"
+        GenAiException.ErrorCode.CACHE_PROCESSING_ERROR -> "CACHE_PROCESSING_ERROR"
+        GenAiException.ErrorCode.NOT_ENOUGH_DISK_SPACE -> "NOT_ENOUGH_DISK_SPACE"
+        GenAiException.ErrorCode.CANCELLED -> "CANCELLED"
+        GenAiException.ErrorCode.REQUEST_TOO_SMALL -> "REQUEST_TOO_SMALL"
+        GenAiException.ErrorCode.RESPONSE_GENERATION_ERROR -> "RESPONSE_GENERATION_ERROR"
         else -> "code $c"
     }
 

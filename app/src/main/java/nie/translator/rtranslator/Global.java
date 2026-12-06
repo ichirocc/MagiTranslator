@@ -124,6 +124,12 @@ public class Global extends Application implements DefaultLifecycleObserver {
         mainHandler = new Handler(Looper.getMainLooper());
         nie.translator.rtranslator.tools.AudioDump.init(this);  //optional: the recognised Japanese audio for debugging
         nie.translator.rtranslator.tools.PrivacyLog.init(this);  //no conversation content in release logs
+        //first line of every log: which build and which trial switches (a log alone tells what was running)
+        {
+            android.content.SharedPreferences sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this);
+            android.util.Log.i("app", "start " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + "), Android " + android.os.Build.VERSION.RELEASE
+                    + ", " + android.os.Build.MODEL + ", nanoAsrFix=" + sp.getBoolean(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoAsrFix.KEY, false));
+        }
         nie.translator.rtranslator.tools.CpuSplit.init(this);  //settings trial: native worker lanes
         ThemeManager.restore(this);  //this will apply the night mode chose in the settings
         getMicSensitivity();

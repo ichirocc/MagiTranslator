@@ -79,7 +79,7 @@ object NanoAsrFix {
                         //fetched here (bounded), the part goes on uncorrected meanwhile
                         if (status == FeatureStatus.DOWNLOADABLE || status == FeatureStatus.DOWNLOADING) {
                             val d0 = System.currentTimeMillis()
-                            Log.i(TAG, "stage $stage/$pref: downloading the model")
+                            Log.i(TAG, "${stageName(stage)}/${prefName(pref)}: downloading the model")
                             val done = withTimeoutOrNull(DOWNLOAD_TIMEOUT_MS) {
                                 m.download().collect {
                                     if (it is DownloadStatus.DownloadStarted) Log.i(TAG, "download started: ${it.bytesToDownload} bytes")
@@ -88,11 +88,11 @@ object NanoAsrFix {
                                 true
                             }
                             status = m.checkStatus()
-                            Log.i(TAG, "stage $stage/$pref: download ${if (done == true) "ended" else "not finished"} in ${System.currentTimeMillis() - d0} ms, status $status")
+                            Log.i(TAG, "${stageName(stage)}/${prefName(pref)}: download ${if (done == true) "ended" else "not finished"} in ${System.currentTimeMillis() - d0} ms, status ${NanoFixProbe.statusName(status)}")
                         }
                         val name = if (status == FeatureStatus.AVAILABLE) m.getBaseModelName() else null
                         val v = NanoFixProbe.nanoVersion(name)
-                        Log.i(TAG, "stage $stage/$pref: status $status, model $name (version $v)")
+                        Log.i(TAG, "${stageName(stage)}/${prefName(pref)}: status ${NanoFixProbe.statusName(status)}, model $name (version $v)")
                         if (status == FeatureStatus.AVAILABLE && v != null && v >= MIN_NANO_VERSION) {
                             val w0 = System.currentTimeMillis()
                             m.warmup()
@@ -102,7 +102,7 @@ object NanoAsrFix {
                             return@launch
                         }
                     } catch (e: Exception) {
-                        Log.w(TAG, "stage $stage/$pref: ${describe(e)}")
+                        Log.w(TAG, "${stageName(stage)}/${prefName(pref)}: ${describe(e)}")
                     }
                     m.close()
                 }
@@ -128,9 +128,15 @@ object NanoAsrFix {
         }
     }
 
-    private fun describe(e: Exception): String =
-        if (e is GenAiException) "GenAiException ${e.errorCode} (aicore ${e.aiCoreErrorType}/${e.aiCoreErrorCode}) ${e.message}"
+    /** the error by name (BUSY, BACKGROUND_USE_BLOCKED...), also when AICore's exception comes wrapped */
+    private fun describe(e: Throwable): String {
+        val g = generateSequence(e) { it.cause }.take(4).filterIsInstance<GenAiException>().firstOrNull()
+        return if (g != null) "${NanoFixProbe.errorName(g.errorCode)} (aicore ${g.aiCoreErrorType}/${g.aiCoreErrorCode}) ${g.message}"
         else "${e.javaClass.simpleName}: ${e.message}"
+    }
+
+    private fun stageName(s: Int) = if (s == ModelReleaseStage.PREVIEW) "PREVIEW" else "STABLE"
+    private fun prefName(p: Int) = if (p == ModelPreference.FAST) "FAST" else "FULL"
 
     /** Called on the recognizer's worker thread (blocks up to TIMEOUT_MS). Returns [text] itself when not corrected. */
     @JvmStatic
@@ -175,7 +181,8 @@ object NanoAsrFix {
             fixed == text -> "same"
             else -> "changed"
         }
-        Log.i(TAG, "$verdict in $ms ms: ${PrivacyLog.text(text)} -> ${PrivacyLog.text(fixed)}")
+        Log.i(TAG, "$verdict in $ms ms (${if (cacheName != null) "cached" else "whole prompt"}, ${text.length} -> ${fixed.length} chars): "
+                + "${PrivacyLog.text(text)} -> ${PrivacyLog.text(fixed)}")
         return if (verdict == "changed") fixed else text
     }
 
