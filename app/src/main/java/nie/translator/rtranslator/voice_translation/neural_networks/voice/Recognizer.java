@@ -451,6 +451,20 @@ public class Recognizer extends NeuralNetworkApi {
                 android.util.Log.w("gemini_asr", "no answer in time (" + e.getClass().getSimpleName() + "): Whisper used");
             }
             polled.gemini = null;   //a second pass of this audio (prompt copied, Nepali) is Whisper's
+            //desk review magi.152: stopped meanwhile (screen left): answered empty like any dropped part, not shown
+            if (polled.gen != generation.get()) {
+                android.util.Log.i("gemini_asr", "stopped meanwhile: result dropped");
+                notifyResult(UNDEFINED_TEXT, polled.languageCode, 0, true);
+                polled = null;
+                g = null;
+            }
+            //a sound tag or no letter at all (「[音楽]」「…」) is not speech: the same rule as for Whisper's text
+            if (g != null && PhraseSplit.isNoise(g, 0)) {
+                android.util.Log.i("result", "dropped as noise (gemini): " + g.length() + " chars");
+                notifyResult(UNDEFINED_TEXT, polled.languageCode, 0, true);
+                polled = null;
+                g = null;
+            }
             if (g != null) {
                 dumpAudio(polled);
                 android.util.Log.i("result", "result (gemini): " + nie.translator.rtranslator.tools.PrivacyLog.text(g));

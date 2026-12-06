@@ -1449,7 +1449,8 @@ public class Translator extends NeuralNetworkApi {
             }
             String nanoJaNe = null;
             if (nanoJob != null) {
-                if (tatoebaJaNe != null || inPhraseBook(textToTranslate, inputLanguage)) nanoJob.cancel(true);   //those win
+                //those win; an unloaded phrase book does not stop Nano (inPhraseBook answers true then, to keep Tatoeba out)
+                if (tatoebaJaNe != null || (janePhraseBook != null && janePhraseBook.lookupJaNe(textToTranslate) != null)) nanoJob.cancel(true);
                 else {
                     try {
                         nanoJaNe = nanoJob.get(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.timeoutMs() + 500, java.util.concurrent.TimeUnit.MILLISECONDS);
