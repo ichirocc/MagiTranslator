@@ -181,8 +181,15 @@ object NanoJaNe {
         //desk review magi.154: 57 glossary words carry a gloss in brackets (हाँडे (मम्प्स)); the prompt asks for the
         //word as given, so such brackets are allowed, and a word counts as used when its head is there
         var verdict = check(text, ne, allowBrackets = terms.any { it.contains('(') })
-        val missing = required.map { it.substringBefore('(').trim() }.filter { it.isNotEmpty() && !ne.contains(it) }
-        if (verdict == "ok" && missing.isNotEmpty()) verdict = "rejected (glossary terms missing: ${missing.size}/${required.size})"
+        val heads = required.map { it.substringBefore('(').trim() }.filter { it.isNotEmpty() }
+        //the app's ja->ne checks, the ones PLaMo's answers pass (negation kept, numbers, required words with
+        //spelling variants: काठमाडौँ = काठमाडौं); a hard problem sends the sentence to the usual path (desk review magi.156)
+        if (verdict == "ok") {
+            val hard = try {
+                nie.translator.rtranslator.jane.TranslationValidator.validateJaToNe(text, ne, heads).filter { it.hard }
+            } catch (e: Exception) { Log.w(TAG, "validator: ${e.javaClass.simpleName}"); emptyList() }
+            if (hard.isNotEmpty()) verdict = "rejected (${hard.joinToString(", ") { it.kind.name }})"
+        }
         Log.i(TAG, "$verdict in $ms ms (${if (cacheName != null) "cached" else "whole prompt"}, ${terms.size} terms, ${text.length} -> ${ne.length} chars): "
                 + "${PrivacyLog.text(text)} -> ${PrivacyLog.text(ne)}")
         return if (verdict == "ok") ne else null
