@@ -20,14 +20,14 @@ import java.util.concurrent.Executors;
 
 /**
  * Debugging misrecognitions: with the setting {@link #KEY} on (off by default), the audio of each recognised
- * Japanese part is saved as a 16 kHz mono AAC (.m4a, 24 kbps: about 3 KB a second, for listening by a person) in Download/MagiTranslator/ (MediaStore: no permission,
+ * spoken part (every language: Japanese, Vietnamese, Nepali...) is saved as a 16 kHz mono AAC (.m4a, 24 kbps: about 3 KB a second, for listening by a person) in Download/MagiTranslator/ (MediaStore: no permission,
  * reachable with the Files app or a PC). The file name goes into the log next to the recognised text, so a
  * log line can be matched with its audio. Only the newest {@link #MAX_FILES} files, {@link #MAX_BYTES} in all, are kept.
  */
 public final class AudioDump {
-    /** preference key: save the recognised Japanese audio (off by default) */
+    /** preference key: save the recognised source audio of every language (off by default) */
     public static final String KEY = "saveRecognitionAudio";
-    static final int MAX_FILES = 200;
+    static final int MAX_FILES = 500;
     /** and at most this much in all (about 1.8 hours of speech) */
     static final long MAX_BYTES = 20L * 1024 * 1024;
     private static final String DIR = Environment.DIRECTORY_DOWNLOADS + "/MagiTranslator/";

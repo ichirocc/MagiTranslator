@@ -25,6 +25,9 @@ public final class PrivacyLog {
 
     public static boolean isDebuggable() { return debuggable; }
 
+    /** the conversation text is written (debuggable build or the setting on) */
+    public static boolean textOn() { return enabled(); }
+
     private static boolean enabled() {
         if (debuggable) return true;
         SharedPreferences p = prefs;

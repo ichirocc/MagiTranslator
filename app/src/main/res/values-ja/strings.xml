@@ -287,9 +287,9 @@
     <string name="preference_description_name_hints">音声認識で正しく書いてほしい人名や言葉（日本語）。</string>
     <string name="preference_dialog_name_hints">読点（、）で区切ります。例: 古田さん、山田さん。よく出る聞き違いは = の後に / 区切りで: 古田=フルタ/フルッタ</string>
     <string name="preference_title_log_text">ログに会話の文章を出す</string>
-    <string name="preference_description_log_text">認識した日本語・ネパール語と翻訳文をログに書きます（後で誤認識を調べるため）。不要なときはオフに。</string>
-    <string name="preference_title_save_audio">認識した日本語の音声を保存</string>
-    <string name="preference_description_save_audio">日本語の発話ごとに音声を「ダウンロード/MagiTranslator」へ保存(圧縮m4a・1秒約3KB)し、ファイル名をログに書きます（誤認識を後で調べるため。新しい200件・合計20MBまで）。会話が録音されるので不要なときはオフに。</string>
+    <string name="preference_description_log_text">認識した日本語・ベトナム語・ネパール語と翻訳文をログに書き、端末内にも保存します（約1MBまで。後で誤認識を調べるため。「ログを消す」で削除）。不要なときはオフに。</string>
+    <string name="preference_title_save_audio">認識した音声（元の発話）を保存</string>
+    <string name="preference_description_save_audio">日本語・ベトナム語・ネパール語の発話ごとに元の音声を「ダウンロード/MagiTranslator」へ保存(圧縮m4a・1秒約3KB)し、ファイル名をログに書きます（誤認識を後で調べるため。新しい500件・合計20MBまで）。会話が録音されるので不要なときはオフに。</string>
     <string name="preference_title_cpu_split">（試験）認識と翻訳でCPUを分け合う</string>
     <string name="preference_description_cpu_split">音声認識と翻訳が重なったとき、高性能コアを半分ずつ使います。速くなるかをログで比べるための試験機能です。</string>
     <string name="preference_title_cpu_cores">（試験）使うCPUコア</string>

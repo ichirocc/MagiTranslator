@@ -333,9 +333,9 @@
     <string name="preference_description_name_hints">People\'s names and words that speech recognition should write correctly (Japanese).</string>
     <string name="preference_dialog_name_hints">Separate with commas, e.g. 古田さん、山田さん. Frequent mishearings after = separated by /: 古田=フルタ/フルッタ</string>
     <string name="preference_title_log_text">Write conversations in the log</string>
-    <string name="preference_description_log_text">The recognised and translated text goes into the log, to check misrecognitions later. Turn off when not needed.</string>
-    <string name="preference_title_save_audio">Save the recognised Japanese audio</string>
-    <string name="preference_description_save_audio">Each Japanese part is saved as an m4a file (compressed, about 3 KB a second) in Download/MagiTranslator and its name is written in the log (to check misrecognitions later; the newest 200, 20 MB in all, are kept). Conversations are recorded: turn off when not needed.</string>
+    <string name="preference_description_log_text">The recognised and translated text (every language) goes into the log and is also saved on the device (up to about 1 MB; deleted with clear log), to check misrecognitions later. Turn off when not needed.</string>
+    <string name="preference_title_save_audio">Save the recognised source audio</string>
+    <string name="preference_description_save_audio">Each spoken part of every language (Japanese, Vietnamese, Nepali...) is saved as an m4a file (compressed, about 3 KB a second) in Download/MagiTranslator and its name is written in the log (to check misrecognitions later; the newest 500, 20 MB in all, are kept). Conversations are recorded: turn off when not needed.</string>
     <string name="preference_title_cpu_split">(Trial) Share the CPU between recognition and translation</string>
     <string name="preference_description_cpu_split">When speech recognition and translation overlap, each uses half of the performance cores. A trial, to compare the speed in the log.</string>
     <string name="preference_title_cpu_cores">(Trial) CPU cores used</string>

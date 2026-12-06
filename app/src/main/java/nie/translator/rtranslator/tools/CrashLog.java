@@ -34,7 +34,10 @@ public final class CrashLog {
                         .redirectErrorStream(true).start();
                 ringRunning = true;
                 try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
-                    for (String line; (line = r.readLine()) != null; ) RING.add(line);
+                    for (String line; (line = r.readLine()) != null; ) {
+                        RING.add(line);
+                        ConversationLog.offer(line, PrivacyLog.textOn());
+                    }
                 }
             } catch (Throwable ignored) {
             } finally {
@@ -47,6 +50,7 @@ public final class CrashLog {
     }
 
     public static void install(Context context) {
+        ConversationLog.init(context.getFilesDir());
         startRing();
         final File f = new File(context.getFilesDir(), FILE);
         final String version = version(context);
@@ -89,6 +93,7 @@ public final class CrashLog {
         if (RING.size() > 0) {
             sb.append(RING.dump());
             if (!ringRunning) sb.append("(log reader stopped)\n");
+            appendConversation(sb);
             return sb.toString();
         }
         try {
@@ -100,7 +105,15 @@ public final class CrashLog {
         } catch (Exception e) {
             sb.append("(ログを読めませんでした: ").append(e).append(")\n");
         }
+        appendConversation(sb);
         return sb.toString();
+    }
+
+    /** last: the saved conversation (also from before a restart); the share keeps the end of the text */
+    private static void appendConversation(StringBuilder sb) {
+        String c = ConversationLog.tail(400);
+        sb.append("\n=== 会話ログ（保存分・新しい順に下） ===\n");
+        sb.append(c.isEmpty() ? (PrivacyLog.textOn() ? "(記録なし)\n" : "(「ログに会話の文章を出す」がオフのため保存していません)\n") : c);
     }
 
     /** The last {@code n} lines of {@code text}. */
@@ -147,6 +160,7 @@ public final class CrashLog {
     public static void clearAll(Context context) {
         clear(context);
         RING.clear();
+        ConversationLog.clear();
     }
 
     private static String version(Context context) {

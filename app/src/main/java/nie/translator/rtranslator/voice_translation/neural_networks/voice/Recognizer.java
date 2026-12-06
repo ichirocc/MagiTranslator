@@ -1518,11 +1518,10 @@ public class Recognizer extends NeuralNetworkApi {
         return fixed;
     }
 
-    /** Settings "save the recognised Japanese audio": an m4a copy whose name is logged before the result lines */
+    /** Settings "save the recognition audio": an m4a copy of every language's source audio (Japanese, Vietnamese,
+     *  Nepali...), whose name is logged before the result lines (and kept in the conversation log) */
     private static void dumpAudio(DataContainer data) {
         if (data == null || data.reportAsMulti || !nie.translator.rtranslator.tools.AudioDump.enabled()) return;
-        boolean ja = "ja".equals(bareLanguage(data.languageCode)) || (data.languageCode2 != null && "ja".equals(bareLanguage(data.languageCode2)));
-        if (!ja) return;
         String name = nie.translator.rtranslator.tools.AudioDump.save(data.data, Recorder.SAMPLE_RATE_CANDIDATES[0],
                 bareLanguage(data.languageCode) + (data.languageCode2 != null ? "+" + bareLanguage(data.languageCode2) : ""));
         if (name != null) android.util.Log.i("result", "audio: Download/MagiTranslator/" + name + (data.noPrompt ? " (again, no prompt)" : ""));
