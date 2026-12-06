@@ -156,6 +156,8 @@ jobs:
           java -cp /tmp/jtlog nie.translator.rtranslator.tools.LogRingTest   # in-app log ring buffer
           mkdir -p /tmp/jtconv && javac -d /tmp/jtconv app/src/main/java/nie/translator/rtranslator/tools/LogRing.java app/src/main/java/nie/translator/rtranslator/tools/ConversationLog.java app/src/test/java/nie/translator/rtranslator/tools/ConversationLogTest.java
           java -cp /tmp/jtconv nie.translator.rtranslator.tools.ConversationLogTest   # saved conversation log
+          mkdir -p /tmp/jtnv && javac -d /tmp/jtnv app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViCheck.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViCheckTest.java
+          java -cp /tmp/jtnv nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViCheckTest   # Nano ja<->vi answer checks
           java -cp /tmp/jt nie.translator.rtranslator.downloader.ZipSafetyTest
           java -cp /tmp/jt nie.translator.rtranslator.downloader.ModelSourcesTest   # pinned model hashes, no upstream URL
           java -cp /tmp/jt nie.translator.rtranslator.downloader.ModelStoreTest     # atomic install, rollback, manifest signature

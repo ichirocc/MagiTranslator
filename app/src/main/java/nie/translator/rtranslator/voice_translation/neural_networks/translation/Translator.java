@@ -1443,6 +1443,11 @@ public class Translator extends NeuralNetworkApi {
                 }
                 nanoJob = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.start(textToTranslate, terms, required);
             }
+            //magi.163, setting nanoJaVi: Japanese <-> Vietnamese by Gemini Nano before HY-MT (NanoViCheck decides)
+            java.util.concurrent.Future<String> nanoViJob = null;
+            if (nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.enabled(global)) {
+                nanoViJob = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.start(textToTranslate, inputLanguage.getCode(), outputLanguage.getCode());
+            }
             String tatoebaJaNe = null;
             if (isJaNePair(inputLanguage, outputLanguage) && global.isUseTatoeba() && !inPhraseBook(textToTranslate, inputLanguage)) {
                 tatoebaJaNe = performTatoebaTranslation(textToTranslate, inputLanguage, outputLanguage);
@@ -1460,6 +1465,15 @@ public class Translator extends NeuralNetworkApi {
                         nanoJob.cancel(true);
                         android.util.Log.w("nano_jane", "no answer in time (" + e.getClass().getSimpleName() + "): existing translation used");
                     }
+                }
+                ticket.throwIfCancelled();
+            }
+            if (nanoViJob != null) {
+                try {
+                    nanoJaNe = nanoViJob.get(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.timeoutMs() + 500, java.util.concurrent.TimeUnit.MILLISECONDS);
+                } catch (Exception e) {
+                    nanoViJob.cancel(true);
+                    android.util.Log.w("nano_javi", "no answer in time (" + e.getClass().getSimpleName() + "): HY-MT used");
                 }
                 ticket.throwIfCancelled();
             }
@@ -1491,7 +1505,7 @@ public class Translator extends NeuralNetworkApi {
             } else if (nanoJaNe != null) {
                 finalResult = nanoJaNe;
                 nie.translator.rtranslator.jane.PlamoTranslator pt = plamoTranslator;
-                if (pt != null) pt.addTurnJaNe(textToTranslate, nanoJaNe);   //PLaMo's next reply sees this turn
+                if (pt != null && nanoJob != null) pt.addTurnJaNe(textToTranslate, nanoJaNe);   //ja->ne only (not a Nano ja<->vi answer)   //PLaMo's next reply sees this turn
             } else if (plamoDirect != null) {
                 finalResult = plamoDirect;
             } else {

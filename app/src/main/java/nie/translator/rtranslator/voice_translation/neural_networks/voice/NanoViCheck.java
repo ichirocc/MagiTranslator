@@ -1,0 +1,103 @@
+package nie.translator.rtranslator.voice_translation.neural_networks.voice;
+
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * magi.163: the checks a Gemini Nano answer for Japanese <-> Vietnamese must pass (NanoJaVi). Plain Java, no Android,
+ * so CI tests it with javac (NanoViCheckTest). A rejected answer sends the sentence to the usual path (HY-MT): a false
+ * reject only costs speed, a false accept shows a wrong translation, so the checks lean to rejecting.
+ */
+public final class NanoViCheck {
+    private NanoViCheck() {}
+
+    private static final Pattern ASCII_WORD = Pattern.compile("[A-Za-z]+");
+    private static final Pattern DIGITS = Pattern.compile("[0-9]+");
+    /** Japanese negation / prohibition; 少ない・危ない・違いない are not "not" */
+    private static final Pattern JA_NEG = Pattern.compile("ない|ません|ないで|ぬ|ず[、。に]|ずに|禁止|だめ|ダメ|いけない");
+    private static final Pattern JA_NOT_NEG = Pattern.compile("少ない|危ない|違いない|もったいない|汚い");
+    /** bare "không" is not used for vi -> ja: it also ends a yes/no question (có ... không?) */
+    private static final Pattern VI_NEG_ANY = Pattern.compile("(?iU)\\b(không|đừng|chưa|chẳng|cấm|chớ)\\b");
+    private static final Pattern VI_NEG_STRONG = Pattern.compile("(?iU)\\b(đừng|chưa|chẳng|cấm|chớ|không được|không nên|không phải)\\b");
+
+    /** first non-empty line, without a label or quotes the model may add */
+    public static String clean(String out) {
+        if (out == null) return "";
+        String s = "";
+        for (String line : out.trim().split("\\R")) { if (!line.trim().isEmpty()) { s = line.trim(); break; } }
+        for (String p : new String[]{"Tiếng Việt:", "Vietnamese:", "ベトナム語:", "ベトナム語：", "日本語:", "日本語：", "Japanese:", "Tiếng Nhật:"}) {
+            if (s.startsWith(p)) s = s.substring(p.length()).trim();
+        }
+        if (s.length() >= 2 && ((s.charAt(0) == '「' && s.charAt(s.length() - 1) == '」') || (s.charAt(0) == '"' && s.charAt(s.length() - 1) == '"'))) {
+            s = s.substring(1, s.length() - 1).trim();
+        }
+        return s;
+    }
+
+    private static boolean isJaLetter(int c) {
+        Character.UnicodeScript s = Character.UnicodeScript.of(c);
+        return s == Character.UnicodeScript.HAN || s == Character.UnicodeScript.HIRAGANA || s == Character.UnicodeScript.KATAKANA;
+    }
+
+    private static String halfDigits(String s) {
+        StringBuilder b = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) { char c = s.charAt(i); b.append(c >= '０' && c <= '９' ? (char) (c - '０' + '0') : c); }
+        return b.toString();
+    }
+
+    /** every number written in digits in the source is in the answer */
+    static String numbers(String src, String out) {
+        String o = halfDigits(out);
+        Matcher m = DIGITS.matcher(halfDigits(src));
+        while (m.find()) if (!o.contains(m.group())) return "rejected (number " + m.group() + " lost)";
+        return "ok";
+    }
+
+    /** "ok" when [vi] looks like a Vietnamese translation of [ja] */
+    public static String checkJaToVi(String ja, String vi) {
+        if (vi == null || vi.isEmpty()) return "rejected (empty)";
+        if (vi.equals(ja)) return "rejected (copied)";
+        int letters = 0, latin = 0, jaLetters = 0;
+        for (int i = 0; i < vi.length(); ) {
+            int c = vi.codePointAt(i); i += Character.charCount(c);
+            if (!Character.isLetter(c)) continue;
+            letters++;
+            if (Character.UnicodeScript.of(c) == Character.UnicodeScript.LATIN) latin++;
+            else if (isJaLetter(c)) jaLetters++;
+        }
+        if (letters == 0) return "rejected (no letter)";
+        if (jaLetters > 0) return "rejected (Japanese left: " + jaLetters + ")";
+        if (latin < letters) return "rejected (other script: " + (letters - latin) + " letters)";
+        if (vi.length() > ja.length() * 8 + 40 || vi.length() * 3 < ja.length()) return "rejected (length " + ja.length() + " -> " + vi.length() + ")";
+        if ((vi.contains("(") || vi.contains("（")) && !(ja.contains("(") || ja.contains("（"))) return "rejected (an explanation in brackets)";
+        String n = numbers(ja, vi);
+        if (!n.equals("ok")) return n;
+        if (JA_NEG.matcher(JA_NOT_NEG.matcher(ja).replaceAll("")).find() && !VI_NEG_ANY.matcher(vi).find()) return "rejected (negation lost)";
+        return "ok";
+    }
+
+    /** "ok" when [ja] looks like a Japanese translation of [vi] */
+    public static String checkViToJa(String vi, String ja) {
+        if (ja == null || ja.isEmpty()) return "rejected (empty)";
+        if (ja.equals(vi)) return "rejected (copied)";
+        int letters = 0, jaLetters = 0, other = 0;
+        for (int i = 0; i < ja.length(); ) {
+            int c = ja.codePointAt(i); i += Character.charCount(c);
+            if (!Character.isLetter(c)) continue;
+            if (c < 0x80) continue;   //ASCII words: checked below (a name or brand said as it is)
+            letters++;
+            if (isJaLetter(c)) jaLetters++;
+            else other++;   //Vietnamese letters (ă, ư, ...) or another script
+        }
+        Matcher w = ASCII_WORD.matcher(ja);
+        while (w.find()) if (!vi.toLowerCase(java.util.Locale.ROOT).contains(w.group().toLowerCase(java.util.Locale.ROOT))) return "rejected (Latin word not in the source: " + w.group() + ")";
+        if (letters == 0 || jaLetters * 10 < letters * 8) return "rejected (not Japanese: " + jaLetters + "/" + letters + ")";
+        if (other > 0) return "rejected (Vietnamese or other letters left: " + other + ")";
+        if (ja.length() > vi.length() * 2 + 20 || ja.length() * 6 < vi.length()) return "rejected (length " + vi.length() + " -> " + ja.length() + ")";
+        if ((ja.contains("(") || ja.contains("（")) && !(vi.contains("(") || vi.contains("（"))) return "rejected (an explanation in brackets)";
+        String n = numbers(vi, ja);
+        if (!n.equals("ok")) return n;
+        if (VI_NEG_STRONG.matcher(vi).find() && !JA_NEG.matcher(ja).find() && !ja.contains("まだ") && !ja.matches("(?s).*な[。！!]?$")) return "rejected (negation lost)";
+        return "ok";
+    }
+}

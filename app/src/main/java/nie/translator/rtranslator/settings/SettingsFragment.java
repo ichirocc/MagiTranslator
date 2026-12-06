@@ -275,6 +275,11 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             if (Boolean.TRUE.equals(value)) nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare(requireContext(), "vi");
             return true;
         });
+        Preference nanoJaVi = findPreference(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.KEY);
+        if (nanoJaVi != null) nanoJaVi.setOnPreferenceChangeListener((preference, value) -> {
+            if (Boolean.TRUE.equals(value)) nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.prepare(requireContext());
+            return true;
+        });
         Preference nanoJaNe = findPreference(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.KEY);
         if (nanoJaNe != null) nanoJaNe.setOnPreferenceChangeListener((preference, value) -> {
             if (Boolean.TRUE.equals(value)) nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.prepare(requireContext());
