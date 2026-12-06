@@ -178,6 +178,10 @@ object GeminiJaAsr {
                     }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     if (!stop) throw e
+                } catch (e: Exception) {
+                    //desk review magi.154: an IOException of fromFile or an AICore error left this function and was
+                    //logged only as "ExecutionException" by the recognizer
+                    error = "${e.javaClass.simpleName}: ${e.message}"
                 }
                 true
             }

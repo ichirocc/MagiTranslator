@@ -178,8 +178,10 @@ object NanoJaNe {
         val ms = System.currentTimeMillis() - t0
         if (out == null) { Log.w(TAG, "no answer in $ms ms: existing translation used"); return null }
         val ne = clean(out)
-        var verdict = check(text, ne)
-        val missing = required.filter { !ne.contains(it) }
+        //desk review magi.154: 57 glossary words carry a gloss in brackets (हाँडे (मम्प्स)); the prompt asks for the
+        //word as given, so such brackets are allowed, and a word counts as used when its head is there
+        var verdict = check(text, ne, allowBrackets = terms.any { it.contains('(') })
+        val missing = required.map { it.substringBefore('(').trim() }.filter { it.isNotEmpty() && !ne.contains(it) }
         if (verdict == "ok" && missing.isNotEmpty()) verdict = "rejected (glossary terms missing: ${missing.size}/${required.size})"
         Log.i(TAG, "$verdict in $ms ms (${if (cacheName != null) "cached" else "whole prompt"}, ${terms.size} terms, ${text.length} -> ${ne.length} chars): "
                 + "${PrivacyLog.text(text)} -> ${PrivacyLog.text(ne)}")
@@ -194,7 +196,7 @@ object NanoJaNe {
     }
 
     /** "ok" when it looks like a Nepali translation of [ja] */
-    internal fun check(ja: String, ne: String): String {
+    internal fun check(ja: String, ne: String, allowBrackets: Boolean = false): String {
         if (ne.isEmpty()) return "rejected (empty)"
         val letters = ne.count { Character.isLetter(it) }
         val deva = ne.count { it in 'ऀ'..'ॿ' && Character.isLetter(it) }
@@ -205,7 +207,7 @@ object NanoJaNe {
         val latinOk = ja.any { it in 'A'..'Z' || it in 'a'..'z' || it in 'Ａ'..'Ｚ' || it in 'ａ'..'ｚ' }
         val foreign = ne.count { Character.isLetter(it) && it !in '\u0900'..'\u097F' && !(latinOk && (it in 'A'..'Z' || it in 'a'..'z')) }
         if (foreign > 0) return "rejected (other script: $foreign letters)"
-        if ((ne.contains('(') || ne.contains('（')) && !(ja.contains('(') || ja.contains('（'))) return "rejected (an explanation in brackets)"
+        if (!allowBrackets && (ne.contains('(') || ne.contains('（')) && !(ja.contains('(') || ja.contains('（'))) return "rejected (an explanation in brackets)"
         if (ne.length > ja.length * 6 + 40 || ne.length * 4 < ja.length) return "rejected (length ${ja.length} -> ${ne.length})"
         return "ok"
     }
