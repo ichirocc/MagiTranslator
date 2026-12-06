@@ -1689,6 +1689,7 @@ public class Translator extends NeuralNetworkApi {
                     String[] dictionaryResult = performDictionaryTranslation(textToTranslate, inputLanguage, outputLanguage);
                     if(dictionaryResult != null && dictionaryResult.length > 0) {
                         finalResult = dictionaryResult[0];
+                        isDictionaryResult = true;   //magi.172: logged as engine=dictionary
                         if(dictionaryResult.length > 1){
                             synonyms = new String[dictionaryResult.length-1];
                             System.arraycopy(dictionaryResult, 1, synonyms, 0, dictionaryResult.length - 1);

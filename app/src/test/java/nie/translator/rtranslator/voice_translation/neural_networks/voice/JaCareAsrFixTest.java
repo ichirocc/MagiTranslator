@@ -153,6 +153,8 @@ public class JaCareAsrFixTest {
         eq("入浴介助をお願い", JaCareAsrFix.fix("入浴解除をお願い"));
         eq("居室に戻りましょう", JaCareAsrFix.fix("今日室に戻りましょう"));
         eq("教室に行きます", JaCareAsrFix.fix("教室に行きます"));
+        eq("今日室温が高いです", JaCareAsrFix.fix("今日室温が高いです"));
+        eq("今日室内で過ごします", JaCareAsrFix.fix("今日室内で過ごします"));
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }
