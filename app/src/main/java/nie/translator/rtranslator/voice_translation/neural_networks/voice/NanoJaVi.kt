@@ -45,6 +45,16 @@ object NanoJaVi {
         "あなたは日本の介護施設の通訳です。次のベトナム語（ベトナム人の介護職員または利用者の発話）を、自然で丁寧な日本語に翻訳してください。" +
         "書かれていることだけを訳し、付け足さないでください。訳文だけを1行で出力し、説明・ベトナム語・ローマ字は出さないでください。\nベトナム語: "
 
+    /** the head, then "名前: 古田=Furuta" when registered names are in the sentence, then the sentence (magi.165) */
+    internal fun prompt(text: String, jaVi: Boolean, names: List<NanoViNames.Name>): String {
+        val head = if (jaVi) HEAD_JA_VI else HEAD_VI_JA
+        if (names.isEmpty()) return head + text
+        val label = if (jaVi) "\n日本語: " else "\nベトナム語: "
+        val cut = head.lastIndexOf(label)
+        val rule = if (jaVi) "人名は「名前」の表記をそのまま使ってください。" else "人名は「名前」の漢字表記を使ってください。"
+        return head.substring(0, cut) + rule + "\n" + NanoViNames.promptLine(names, jaVi) + label.substring(1) + text
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val preparing = AtomicBoolean(false)
     @Volatile private var model: GenerativeModel? = null
@@ -123,26 +133,31 @@ object NanoJaVi {
     /** Starts translating [text] ([from]/[to]: "ja"/"vi" either way). Null when not ready or not this pair; the
      *  future gives null when HY-MT should translate. */
     @JvmStatic
-    fun start(text: String, from: String, to: String): java.util.concurrent.Future<String?>? {
+    fun start(text: String, from: String, to: String): java.util.concurrent.Future<String?>? = start(text, from, to, "")
+
+    /** [names]: Settings "names" (recognitionNameHints); the ones in [text] go to Nano with their romaji (magi.165) */
+    @JvmStatic
+    fun start(text: String, from: String, to: String, names: String?): java.util.concurrent.Future<String?>? {
         val jaVi = from == "ja" && to == "vi"
         if (!jaVi && !(from == "vi" && to == "ja")) return null
         if (model == null) { Log.i(TAG, "skipped: not ready"); prepare(); return null }
         if (System.currentTimeMillis() < pausedUntil) { Log.i(TAG, "skipped: quota pause"); return null }
         if (text.isBlank()) return null
-        return lane.submit(java.util.concurrent.Callable { translate(text, jaVi) })
+        val found = NanoViNames.found(text, names ?: "", jaVi)
+        return lane.submit(java.util.concurrent.Callable { translate(text, jaVi, found) })
     }
 
     @JvmStatic
     fun timeoutMs(): Long = TIMEOUT_MS
 
-    private fun translate(text: String, jaVi: Boolean): String? {
+    private fun translate(text: String, jaVi: Boolean, names: List<NanoViNames.Name>): String? {
         val m = model ?: return null
         val t0 = System.currentTimeMillis()
         val pair = if (jaVi) "ja->vi" else "vi->ja"
         val outTokens = (text.length * (if (jaVi) 4 else 2) + 32).coerceAtMost(512)
         val out: String? = try {
             val call = scope.async {
-                m.generateContent(generateContentRequest(TextPart((if (jaVi) HEAD_JA_VI else HEAD_VI_JA) + text)) {
+                m.generateContent(generateContentRequest(TextPart(prompt(text, jaVi, names))) {
                     temperature = 0f; topK = 1; candidateCount = 1; maxOutputTokens = outTokens
                 }).candidates.firstOrNull()?.text
             }
@@ -160,8 +175,9 @@ object NanoJaVi {
             return null
         }
         val res = NanoViCheck.clean(out)
-        val verdict = if (jaVi) NanoViCheck.checkJaToVi(text, res) else NanoViCheck.checkViToJa(text, res)
-        Log.i(TAG, "$pair $verdict in $ms ms (${text.length} -> ${res.length} chars): ${PrivacyLog.text(text)} -> ${PrivacyLog.text(res)}")
+        var verdict = if (jaVi) NanoViCheck.checkJaToVi(text, res) else NanoViCheck.checkViToJa(text, res)
+        if (verdict == "ok") NanoViNames.missing(names, res, jaVi)?.let { verdict = it }   //a registered name must be kept
+        Log.i(TAG, "$pair $verdict in $ms ms (${names.size} names, ${text.length} -> ${res.length} chars): ${PrivacyLog.text(text)} -> ${PrivacyLog.text(res)}")
         Log.i("metrics", "nano_javi pair=$pair ms=$ms in_chars=${text.length} out_chars=${res.length} verdict=${verdict.substringBefore(' ')}")
         return if (verdict == "ok") res else null
     }
