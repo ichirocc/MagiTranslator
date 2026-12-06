@@ -1468,6 +1468,13 @@ public class Translator extends NeuralNetworkApi {
                 }
                 ticket.throwIfCancelled();
             }
+            //desk review magi.164: a whole-sentence hit of the user's dictionaries or Tatoeba wins, as on the HY-MT path
+            if (nanoViJob != null && ((global.isUseTranslationDictionaries() && performDictionaryTranslation(textToTranslate, inputLanguage, outputLanguage) != null)
+                    || (global.isUseTatoeba() && performTatoebaTranslation(textToTranslate, inputLanguage, outputLanguage) != null))) {
+                nanoViJob.cancel(true);
+                nanoViJob = null;
+                android.util.Log.i("nano_javi", "dictionary / Tatoeba hit: Nano answer not used");
+            }
             if (nanoViJob != null) {
                 try {
                     nanoJaNe = nanoViJob.get(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.timeoutMs() + 500, java.util.concurrent.TimeUnit.MILLISECONDS);
