@@ -2,6 +2,7 @@ package nie.translator.rtranslator.voice_translation.neural_networks.voice
 
 import android.content.Context
 import android.util.Log
+import com.google.mlkit.genai.common.DownloadStatus
 import com.google.mlkit.genai.common.FeatureStatus
 import com.google.mlkit.genai.common.GenAiException
 import com.google.mlkit.genai.prompt.Generation
@@ -38,6 +39,7 @@ object NanoAsrFix {
     /** an answer this much longer/shorter than the input is not a correction (a translation, an explanation...) */
     private const val MAX_LENGTH_CHANGE = 6
     private const val QUOTA_PAUSE_MS = 3_600_000L
+    private const val DOWNLOAD_TIMEOUT_MS = 600_000L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val preparing = AtomicBoolean(false)
@@ -69,7 +71,22 @@ object NanoAsrFix {
                     //Whisper/Madlad)
                     val m = Generation.getClient(generationConfig { modelConfig = mc })
                     try {
-                        val status = m.checkStatus()
+                        var status = m.checkStatus()
+                        //desk review magi.143: a model that is only downloadable was never fetched unless the probe ran;
+                        //fetched here (bounded), the part goes on uncorrected meanwhile
+                        if (status == FeatureStatus.DOWNLOADABLE || status == FeatureStatus.DOWNLOADING) {
+                            val d0 = System.currentTimeMillis()
+                            Log.i(TAG, "stage $stage: downloading the model")
+                            val done = withTimeoutOrNull(DOWNLOAD_TIMEOUT_MS) {
+                                m.download().collect {
+                                    if (it is DownloadStatus.DownloadStarted) Log.i(TAG, "download started: ${it.bytesToDownload} bytes")
+                                    if (it is DownloadStatus.DownloadFailed) Log.w(TAG, "download failed: ${it.e.message}")
+                                }
+                                true
+                            }
+                            status = m.checkStatus()
+                            Log.i(TAG, "stage $stage: download ${if (done == true) "ended" else "not finished"} in ${System.currentTimeMillis() - d0} ms, status $status")
+                        }
                         val name = if (status == FeatureStatus.AVAILABLE) m.getBaseModelName() else null
                         val v = NanoFixProbe.nanoVersion(name)
                         Log.i(TAG, "stage $stage: status $status, model $name (version $v)")
