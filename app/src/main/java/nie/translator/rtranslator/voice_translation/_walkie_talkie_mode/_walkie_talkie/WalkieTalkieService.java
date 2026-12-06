@@ -101,6 +101,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
     private void translateRecognized(String text, CustomLocale language, int recording) {
         String joined = text;
         long heldSinceKept = -1;
+        boolean dropBare = false;
         synchronized (heldLock) {
             if (heldText != null) {
                 if (heldRecording == Math.abs(recording) && language.equals(heldLanguage)) {
@@ -111,6 +112,14 @@ public class WalkieTalkieService extends VoiceTranslationService {
                     flushHeldLocked();   //another recording or language: the held part goes on its own first
                 }
             }
+            //device magi.150: after 「…介助をします。」 a 2.9 s tail came back as 「です。」 alone and was translated as
+            //यो हो (“this is”); a bare ending with nothing before it says nothing: dropped (with a held part it is joined)
+            if ("ja".equals(language.getLanguage()) && BARE_ENDING.matcher(joined.trim()).matches()) {
+                Log.i("walkieTalkie", "dropped a bare sentence ending: " + joined.trim().length() + " chars");
+                partDone();
+                dropBare = true;
+            }
+            if (!dropBare) {
             //held only while its recording goes on (a later part can still come)
             boolean goesOn = -recording == manualRecordingId && (manualRecognizingFirstLanguage || manualRecognizingSecondLanguage);
             if (recording < 0 && goesOn && "ja".equals(language.getLanguage()) && !isMetaText(joined)
@@ -131,7 +140,9 @@ public class WalkieTalkieService extends VoiceTranslationService {
             if (recording < 0 && joined.length() > HELD_MAX_CHARS && continuesJa(joined)) {
                 Log.d("walkieTalkie", "part not held: " + joined.length() + " chars is no clipped phrase");
             }
+            }
         }
+        if (dropBare) { skipResult(); return; }
         translateIn(joined, language);
     }
 
@@ -142,6 +153,9 @@ public class WalkieTalkieService extends VoiceTranslationService {
             translate(text, secondLanguage, firstLanguage, TRANSLATOR_BEAM_SIZE, false, secondResultTranslateListener);
         }
     }
+
+    /** a part that is only a sentence ending (です。/ます。/でした。/ました。): no content of its own */
+    private static final java.util.regex.Pattern BARE_ENDING = java.util.regex.Pattern.compile("(です|ます|でした|ました|ございます)[。．.、]?");
 
     private static boolean continuesJa(String ja) {
         return nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.jaContinues(ja);
