@@ -121,6 +121,9 @@ public class PhraseSplitTest {
         yes(!PhraseSplit.isNoise("オムツを持ってきてください", -1.2), "a long text is never noise by this rule");
         yes(!PhraseSplit.isNoise("はい。", -1.3) && !PhraseSplit.isNoise("待って", -1.5), "a common short reply over a noise is kept");
         yes(PhraseSplit.isNoise("はい", -1.8), "... but not when very unsure");
+        yes(PhraseSplit.isNoise("(拍手)", -0.1) && PhraseSplit.isNoise("[音楽]", -0.1) && PhraseSplit.isNoise("♪", -0.1)
+                && PhraseSplit.isNoise("<|ja|>", -0.1) && PhraseSplit.isNoise("…", -0.1), "a sound tag / token / no letter is noise");
+        yes(!PhraseSplit.isNoise("38度です", -0.1) && !PhraseSplit.isNoise("ネパール語(ネ)です", -0.1), "a letter or digit text is kept");
         // the length cap: cut at the quietest point of the last 3 s, not inside a word
         {
             int rate = 16000;

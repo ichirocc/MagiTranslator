@@ -67,9 +67,16 @@ public final class PhraseSplit {
      *  (-1.33) were translated as ओका / अकुराल (device magi.30); real short replies come out near -0.1 to -0.4 */
     static final double NOISE_MAX_SCORE = -0.8;
 
+    /** a text starting like a sound tag or a Whisper special token */
+    private static final java.util.regex.Pattern NOISE_TAG = java.util.regex.Pattern.compile("[\\[(（【♪♫]|<\\|");
+
     /** whether a recognition result is a noise read as a short word (dropped like silence) */
     public static boolean isNoise(String text, double avgLogProb) {
         if (text == null) return false;
+        //a sound tag or a special token, whatever the score (「(拍手)」「[音楽]」「♪」「<|ja|>」), or no letter or digit
+        //at all (「…」): never speech (idea from a fork's caption filter, reknottycat/RTranslator PR 3)
+        String raw = text.trim();
+        if (!raw.isEmpty() && (NOISE_TAG.matcher(raw).lookingAt() || raw.codePoints().noneMatch(Character::isLetterOrDigit))) return true;
         String t = text.replaceAll("[\\s。、．，.,!?！？]", "");
         if (t.isEmpty() || t.length() > NOISE_MAX_CHARS || avgLogProb >= NOISE_MAX_SCORE) return false;
         //a common short reply said quietly or over a noise scores lower but is still speech: kept down to REPLY_MIN_SCORE

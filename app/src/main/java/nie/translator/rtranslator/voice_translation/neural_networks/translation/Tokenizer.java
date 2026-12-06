@@ -65,6 +65,7 @@ public class Tokenizer {
             }
             //we translate text into ids via sentencepiece
             int[] ids = spProcessor.encode(text);
+            if (mode == MADLAD || mode == MADLAD_FIXED) logLanguageTag(tgtLanguage, ids);
 
         /* The NLLBTokenizer's dictionary has a different mapping for tokens identified by the first 4 IDs values (from 0 to 3),
            also for the other IDs it has a value equal to those of the dictionary we passed to sentencepiece but with an addition of 1
@@ -167,6 +168,20 @@ public class Tokenizer {
 
             return new TokenizerResult(inputIds, attentionMask);
         }
+    }
+
+    /** languages whose tag encoding was logged already */
+    private final java.util.Set<String> loggedTags = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+
+    /** measurement (magi.141): whether 「<2ne>」 is one sentencepiece token at the start, or split into pieces
+     *  (a fork reported the tag is not one token and puts its id first by hand). Once per language. */
+    private void logLanguageTag(String tgtLanguage, int[] ids) {
+        if (!loggedTags.add(tgtLanguage)) return;
+        String tag = "<2" + tgtLanguage + ">";
+        int tagId = spProcessor.PieceToID(tag), unk = spProcessor.PieceToID("<unk>");
+        int[] head = Arrays.copyOf(ids, Math.min(ids.length, 4));
+        android.util.Log.i("madlad_fix", "tag " + tag + ": id " + tagId + (tagId == unk ? " (unknown piece)" : "")
+                + ", encoded start " + Arrays.toString(head) + (ids.length > 0 && ids[0] == tagId ? " -> one token" : " -> SPLIT"));
     }
 
     public int PieceToID(String token){

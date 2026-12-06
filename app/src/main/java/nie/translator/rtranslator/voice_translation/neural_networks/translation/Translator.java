@@ -2408,6 +2408,13 @@ public class Translator extends NeuralNetworkApi {
         return currentResultID;
     }
 
+    /** the trim + sentence terminator step of correctText alone (for the madlad_fix log) */
+    private String correctText0(String text, Locale locale){
+        String t = text.trim();
+        if (t.length() >= 2 && Character.isLetterOrDigit(t.charAt(t.length() - 1))) t = t + getSentenceTerminator(locale);
+        return t;
+    }
+
     private String correctText(String text, Locale locale){
         String correctedText = text;
         String language = locale.getLanguage();
@@ -2428,6 +2435,14 @@ public class Translator extends NeuralNetworkApi {
             //a Japanese sentence ending in 「。」 makes Madlad write an unrelated sentence (measured ja->ne, 12 of 28:
             //「この雑誌の編集は…」); the same sentence without it translates correctly, so the final 「。」 is removed
             if (language.equals("ja")) correctedText = correctedText.replaceAll("[。．]+$", "").trim();
+            //measurement only (magi.141): the line above starts again from `text`, so the terminator added at the top
+            //is dropped for Madlad (a fork fixed it to `correctedText`). Log what that fix would give before choosing it
+            if (!language.equals("ja") && !language.equals("th")) {
+                String withTerminator = correctText0(text, locale).replaceAll("\\R", " ").replaceAll("\\p{Cntrl}", "").trim();
+                if (!withTerminator.equals(correctedText)) android.util.Log.i("madlad_fix", "terminator dropped (" + language + "): now "
+                        + nie.translator.rtranslator.tools.PrivacyLog.text(correctedText) + " | with it "
+                        + nie.translator.rtranslator.tools.PrivacyLog.text(withTerminator));
+            }
         }
         // collapse whitespace
         correctedText = correctedText.replaceAll("\\s+", " ");

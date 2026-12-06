@@ -35,8 +35,8 @@ android {
     defaultConfig {
         applicationId = "com.magi.translator"
         targetSdk = 36
-        versionName = '3.0.0-magi.140'
-        versionCode = 167
+        versionName = '3.0.0-magi.141'
+        versionCode = 168
         minSdk = 36   //MagiTranslator: Android 16+ only
     }
 
@@ -179,6 +179,9 @@ dependencies {
     implementation 'com.google.guava:guava:33.8.0-android'
     // Gate 0 probe of ML Kit GenAI speech recognition (ja-JP, Gemini Nano): GenAiSpeechProbe, settings only
     implementation 'com.google.mlkit:genai-speech-recognition:1.0.0-alpha2'
+    // Gemini Nano text correction probe (NanoFixProbe, logs only)
+    implementation 'com.google.mlkit:genai-prompt:1.0.0-beta5'
+    implementation 'com.google.mlkit:genai-proofreading:1.0.0-beta1'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
     implementation 'com.google.code.findbugs:jsr305:3.0.2'
     // (no Room: its only database held the recent peers of the removed Bluetooth conversation mode)
