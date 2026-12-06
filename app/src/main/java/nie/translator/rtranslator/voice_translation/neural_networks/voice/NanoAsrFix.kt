@@ -40,7 +40,10 @@ object NanoAsrFix {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val preparing = AtomicBoolean(false)
     @Volatile private var model: GenerativeModel? = null
-    @Volatile private var unusable = false
+    /** no Nano 4+ found: not asked again until then (it may be downloaded later, e.g. with the probe) */
+    @Volatile private var unusableUntil = 0L
+    private const val RETRY_MS = 600_000L
+    private val unusable get() = System.currentTimeMillis() < unusableUntil
     @Volatile private var pausedUntil = 0L
 
     @JvmStatic
@@ -55,6 +58,8 @@ object NanoAsrFix {
             try {
                 for (stage in listOf(ModelReleaseStage.PREVIEW, ModelReleaseStage.STABLE)) {
                     val mc = modelConfig { releaseStage = stage; preference = ModelPreference.FAST }
+                    //the model runs on the TPU in the AICore process; here the calls only suspend (no CPU taken from
+                    //Whisper/Madlad)
                     val m = Generation.getClient(generationConfig { modelConfig = mc })
                     try {
                         val status = m.checkStatus()
@@ -73,7 +78,7 @@ object NanoAsrFix {
                     }
                     m.close()
                 }
-                unusable = true
+                unusableUntil = System.currentTimeMillis() + RETRY_MS
                 Log.w(TAG, "no Gemini Nano $MIN_NANO_VERSION+ on this device: correction off (use the probe to download)")
             } finally {
                 preparing.set(false)
