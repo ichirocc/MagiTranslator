@@ -29,6 +29,12 @@ object AndroidJaAsr {
     private val main = Handler(Looper.getMainLooper())
     private val lane = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "android-asr").apply { isDaemon = true } }
     @Volatile private var unusableUntil = 0L
+    //magi.175b: Whisper waited for Android's answer on every part, also while it failed every time (empty, error 7, error 2:
+    //167-5030 ms each, device log). Only a start failure or a fatal error switched it off. After FAIL_STREAK failed parts in
+    //a row it now rests for PAUSE_MS; one success resets the count. Only the recognizer lane thread touches the count.
+    private const val FAIL_STREAK = 3
+    private const val PAUSE_MS = 120_000L
+    private var failStreak = 0
 
     @JvmStatic
     fun enabled(context: Context, lang: String): Boolean = lang == "ja"
@@ -124,7 +130,19 @@ object AndroidJaAsr {
         val ms = System.currentTimeMillis() - t0
         Log.i(TAG, "$verdict in $ms ms after ${t0 - queued} ms in line (audio $audioMs ms): " + PrivacyLog.text(text ?: ""))
         Log.i("metrics", "asr engine=android lang=ja audio_ms=$audioMs ms=$ms wait_ms=${t0 - queued} rtf=${if (audioMs == 0L) 0.0 else Math.round(ms * 100.0 / audioMs) / 100.0} verdict=${verdict.substringBefore(' ')}")
+        noteOutcome(verdict)
         return if (verdict == "ok") text else null
+    }
+
+    private fun noteOutcome(verdict: String) {
+        if (verdict == "ok") { failStreak = 0; return }
+        if (verdict == "cancelled") return   //stopped by the app, not a failure of the recognizer
+        failStreak++
+        if (failStreak >= FAIL_STREAK && System.currentTimeMillis() >= unusableUntil) {
+            unusableUntil = System.currentTimeMillis() + PAUSE_MS
+            failStreak = FAIL_STREAK - 1   //after the pause one more failure rests it again
+            Log.w(TAG, "$FAIL_STREAK failed parts in a row (last: $verdict): not used for ${PAUSE_MS / 1000} s, Whisper recognises Japanese")
+        }
     }
 
     /** the registered names and the built-in care words */

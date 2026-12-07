@@ -147,6 +147,7 @@ object NanoJaNe {
     fun start(text: String, terms: List<String>, required: List<String>): java.util.concurrent.Future<String?>? {
         if (model == null) { Log.i(TAG, "skipped: not ready"); prepare(); return null }
         if (System.currentTimeMillis() < pausedUntil) { Log.i(TAG, "skipped: quota pause"); return null }
+        if (!nie.translator.rtranslator.tools.AppForeground.isForeground()) { Log.i(TAG, "skipped: app in the background (AICore blocks it)"); return null }
         if (text.isBlank()) return null
         return lane.submit(java.util.concurrent.Callable { translate(text, terms, required) })
     }

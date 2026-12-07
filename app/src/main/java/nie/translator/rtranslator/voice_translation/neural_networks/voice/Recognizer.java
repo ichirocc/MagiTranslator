@@ -1004,11 +1004,13 @@ public class Recognizer extends NeuralNetworkApi {
                             //a hallucination on silence / noise (on the phone: 「ご視聴ありがとうございました」)
                             //judged per row: the max of one row's no_speech and the max of the other row's logprob mixed two
                             //different candidates and could drop real speech
-                            if (noSpeechProb1 > NO_SPEECH_THRESHOLD && outputProbability1 < LOGPROB_THRESHOLD) {
+                            boolean silent1 = noSpeechProb1 > NO_SPEECH_THRESHOLD && outputProbability1 < LOGPROB_THRESHOLD;
+                            boolean silent2 = noSpeechProb2 > NO_SPEECH_THRESHOLD && outputProbability2 < LOGPROB_THRESHOLD;
+                            if (silent1) {
                                 android.util.Log.i("result", "row 1 dropped as silence, no_speech=" + noSpeechProb1);
                                 t1 = UNDEFINED_TEXT;
                             }
-                            if (noSpeechProb2 > NO_SPEECH_THRESHOLD && outputProbability2 < LOGPROB_THRESHOLD) {
+                            if (silent2) {
                                 android.util.Log.i("result", "row 2 dropped as silence, no_speech=" + noSpeechProb2);
                                 t2 = UNDEFINED_TEXT;
                             }
@@ -1026,6 +1028,12 @@ public class Recognizer extends NeuralNetworkApi {
                             if (isWrongScript(t2, bareLanguage(data.languageCode2))) t2 = UNDEFINED_TEXT;
                             boolean neFirst = "ne".equals(bareLanguage(data.languageCode)), neSecond = "ne".equals(bareLanguage(data.languageCode2));
                             boolean neWins = (neFirst && outputProbability1 >= outputProbability2) || (neSecond && outputProbability2 > outputProbability1);
+                            //magi.175: both rows were dropped as silence: nothing to recognise again (device log magi.172: seq 97, 99,
+                            //101, 118... each cost 4-17 s in the Nepali model and the meaningless text went on to translation)
+                            if (silent1 && silent2 && neWins) {
+                                android.util.Log.i("result", "both rows silence: not re-transcribing with the Nepali model (no_speech " + noSpeechProb1 + "/" + noSpeechProb2 + ", score " + outputProbability1 + "/" + outputProbability2 + ")");
+                                neWins = false;
+                            }
                             if (neWins && ensureNeModel()) {
                                 // the base model decided "this is Nepali": transcribe again with the Nepali model and
                                 // report the result in place of the base-model Nepali text (scores kept, so ne still wins)
