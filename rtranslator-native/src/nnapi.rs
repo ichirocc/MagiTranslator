@@ -464,6 +464,43 @@ mod imp {
         }
     }
 
+    /// magi.195: float16 limits on each device, before anything is built on them. Reported: an fp16 path underflowed
+    /// in a pooling head on every accelerator of a Pixel 9 Pro, and its Edge TPU returned NaN for POW with a
+    /// fractional exponent. Whisper's residual stream reaches hundreds, so LayerNorm's x*x (300^2 = 90000) is past
+    /// float16's largest value (65504): this shows whether a device computes it in float16 (inf / clipped) or wider.
+    fn numerics(api: &Api, devs: &[Dev], out: &mut Out) {
+        let xs = [300.0f32, 0.001, 3.0, 255.0];
+        let cases: [(&str, i32, [f32; 4]); 2] = [
+            ("x*x", OP_MUL, [90000.0, 1e-6, 9.0, 65025.0]),
+            ("rsqrt", OP_RSQRT, [1.0 / 300f32.sqrt(), 1.0 / 0.001f32.sqrt(), 1.0 / 3f32.sqrt(), 1.0 / 255f32.sqrt()]),
+        ];
+        let bytes: Vec<u8> = xs.iter().flat_map(|v| v.to_le_bytes()).collect();
+        for (name, op, want) in cases {
+            for d in devs {
+                let res = (|| -> Result<String, String> {
+                    let mut m = Model::new(api)?;
+                    let x = m.tensor(TT_F32, &[4])?;
+                    let y = m.tensor(TT_F32, &[4])?;
+                    if op == OP_MUL {
+                        let a = m.int(0)?;
+                        m.op(op, &[x, x, a], &[y])?;
+                    } else {
+                        m.op(op, &[x], &[y])?;
+                    }
+                    m.finish(&[x], &[y], true)?;
+                    if !m.supported_on(d)? { return Ok("not supported".into()); }
+                    let c = compile(api, &m, d)?;
+                    let mut o = vec![0u8; 16];
+                    execute(api, &c, &[&bytes], &mut o)?;
+                    let got: Vec<f32> = o.chunks(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect();
+                    let worst = got.iter().zip(want.iter()).map(|(g, w)| if g.is_finite() { ((g - w) / w).abs() } else { f32::INFINITY }).fold(0f32, f32::max);
+                    Ok(format!("{got:?} (worst relative error {worst:.2e})"))
+                })();
+                out.line(format!("npu numerics {name} f32relaxed {}: {}", d.name, res.unwrap_or_else(|e| format!("failed: {e}"))));
+            }
+        }
+    }
+
     const T: usize = 1500;
     const D: usize = 768;
     const F: usize = 3072;
@@ -568,6 +605,7 @@ mod imp {
         let devs = devices(&api, out);
         if devs.is_empty() { return; }
         support_table(&api, &devs, out);
+        numerics(&api, &devs, out);
         // fc1 on every device but NNAPI's own reference CPU (slow by design; the app's CPU path is the comparison:
         // its "Encoder done in" lines)
         let x = values(T * D, 11, 1.0);
