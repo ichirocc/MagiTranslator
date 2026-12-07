@@ -32,6 +32,8 @@ public final class NeAnalyzer {
             "सुन्न", "किन्न", "बुन्न", "चिन्न", "थुन्न");   // infinitives of -न् stems (सुन्+न "to hear"), not negation
     // tag question ("…, होइन?" = "…, right?") and "X कि Y-दैन" ("whether or not") are not negated statements
     private static final Pattern TAG_QUESTION = Pattern.compile("[,،]?\\s*(?:होइन|हैन)\\s*(?:र|त|नि)?\\s*[?？]");
+    /** magi.180: तातो त छैन (नि)? = 熱くないですか？ (asks for agreement, as 〜くない？ in JaAnalyzer); …थिएन र? = 〜ましたよね */
+    private static final Pattern CONFIRM_QUESTION = Pattern.compile("त\\s+छैन\\s*(?:नि|र)?\\s*[?？]|(?:थिएन|छैन)\\s*र\\s*[?？]");
     private static final Pattern ALTERNATIVE = Pattern.compile("(\\S+)\\s+कि\\s+\\S+");
     // negative past: गएन / आएन / गरेन / गरेनन् (3rd person), गइनँ / गरिनँ / गइनौं (1st/2nd person).
     // The bare ि+न ending is "day"-like (दिन, बिन) so it only counts with ँ / न् / ौं; loanwords in े+न are listed.
@@ -42,7 +44,7 @@ public final class NeAnalyzer {
     // nouns / adjectives / names that start with न + consonant. Matched as prefixes, so they must not
     // swallow verb negations: "नगर" (city) is listed only with its case endings, because
     // नगर्नुहोस् / नगरेको (do not / not done) are real negations.
-    private static final String[] NOT_NEGATION = {"नमस्ते", "नमस्कार", "नयाँ", "नजिक", "नदी", "नक्सा", "नक्शा", "नम्बर", "नरम", "नर्स", "नवीकरण", "नलको", "नलमा", "नलबाट", "नलका", "नलले", "नसा", "नक्कली", "नतिजा", "नर्सरी",
+    private static final String[] NOT_NEGATION = {"नमस्ते", "नमस्कार", "नर्भस", "नली", "नयाँ", "नजिक", "नदी", "नक्सा", "नक्शा", "नम्बर", "नरम", "नर्स", "नवीकरण", "नलको", "नलमा", "नलबाट", "नलका", "नलले", "नसा", "नक्कली", "नतिजा", "नर्सरी",
             "नगरपालिका", "नगरमा", "नगरको", "नगरका", "नगरले", "नगरबाट", "नगरवासी", "नगद", "नमुना", "नम्र", "नजर", "नरक", "नमन", "नशा", "नकल", "नरिवल", "नवीन", "नवम्बर",
             "नब्बे", "नहर", "नवजात", "नक्सली", "नमक", "नवौं", "नरेन्द्र", "नरेश", "नवराज", "नकारात्मक", "नक्षत्र", "नक्कल", "नवशिशु", "नङ"};
     private static final Pattern WORD = Pattern.compile("[\\u0900-\\u0963\\u0966-\\u097F]+");   // excludes the danda । ॥
@@ -100,13 +102,14 @@ public final class NeAnalyzer {
     private static final Pattern FREELY = Pattern.compile("(?:स[ङं]कोच|सङ्कोच)\\s*नमानी(?:कन)?|नहिचकिचाई(?:कन)?|नरोकी(?:कन)?");   // "freely" / "without pause": adverbs
 
     public static boolean hasNegation(String ne) {
-        String t = ALTERNATIVE.matcher(TAG_QUESTION.matcher(IrText.nfc(ne)).replaceAll("")).replaceAll("$1").replace("काम नलाग्ने", "");   // "useless" = waste products
+        String t = ALTERNATIVE.matcher(CONFIRM_QUESTION.matcher(TAG_QUESTION.matcher(IrText.nfc(ne)).replaceAll("")).replaceAll("")).replaceAll("$1").replace("काम नलाग्ने", "");   // "useless" = waste products
         t = DOUBLE_NEG.matcher(t).replaceAll("");   // नभई नहुने = "indispensable"
         t = FREELY.matcher(t).replaceAll("");
         Matcher m = WORD.matcher(t);
         while (m.find()) {
             String w = m.group();
             if (w.equals("दिन")) continue;                 // "day"
+            if (w.charAt(0) == 'न' && w.endsWith("न्जेल")) continue;   // magi.180: नआउन्जेल = "until it comes"
             if (NEG_WORD.matcher(w).find()) return true;
             if (w.length() >= 3 && NEG_PAST.matcher(w).find() && !NEG_PAST_NOT.contains(w) && !loanEnding(w)) return true;
             if (NEG_NN.matcher(w).find() && !NN_NOT_NEGATION.contains(w)) return true;

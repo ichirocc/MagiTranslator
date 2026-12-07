@@ -304,5 +304,37 @@ class NeJaCoverTest(unittest.TestCase):
             self.assertNotIn("NEGATION_LOST", [i[0] for i in M.validate(ne, ja, "ne-ja")])
         self.assertIn("NEGATION_LOST", [i[0] for i in M.validate("आज म जान्नँ।", "今日は行きます。", "ne-ja")])
 
+
+class Magi180NegationTest(unittest.TestCase):
+    """magi.180: phrase-book false positives (90 -> 64), and the real losses they must not hide"""
+
+    def kinds(self, src, hyp, d):
+        return [i[0] for i in M.validate(src, hyp, d)]
+
+    def test_right_translations_pass(self):
+        for ja, ne in [("入浴前に、血圧や体温に異常がないか必ず測ってね。", "नुहाउनुअघि रक्तचाप र ज्वरो ठीक छ कि सधैं नाप्नुहोस् है।"),
+                       ("問題はない？", "कुनै समस्या छ?"),
+                       ("すみませんが、今日は簡単な言葉でゆっくり話していただけないでしょうか。", "माफ गर्नुहोस्, आज सरल शब्दमा विस्तारै बोलिदिनुहुन्छ कि?"),
+                       ("とりあえず", "अहिलेको लागि"),
+                       ("一口の量が多すぎると飲み込めないので小さくします。", "एक गाँस धेरै ठूलो भयो भने निल्न गाह्रो हुन्छ, त्यसैले सानो बनाउनुहोस्।")]:
+            self.assertNotIn("NEGATION_LOST", self.kinds(ja, ne, "ja-ne"), ja)
+        for ne, ja in [("नुहाऔं है। पानी धेरै तातो त छैन नि?", "お風呂に入りましょう。お湯は熱くないですか？"),
+                       ("लिन आउनुहोस् भनेको थिएन र?", "取りに来るようにって言ってましたよね。"),
+                       ("हड्डी भाँचिएको डर हुन्छ, त्यसैले नर्स नआउन्जेल त्यही अवस्थामा बोलाइरहौं।", "看護師が来るまでそのままの姿勢で声をかけ続けましょう。"),
+                       ("पिसाबको नली तानिएको छ।", "尿道カテーテルが引っ張られています。"),
+                       ("भन्नुभएकोमा धन्यवाद, तर यसपटक म सक्दिनँ।", "せっかくですが、今回は遠慮しておきます。")]:
+            self.assertNotIn("NEGATION_LOST", self.kinds(ne, ja, "ne-ja"), ne)
+
+    def test_losses_still_caught(self):
+        # 「しか」 must not cover 話しかける, nor 「気をつけ」 / 「遠慮して」 a lost ない (opposite meanings)
+        for ne, ja in [("नचिनेको मान्छेलाई सम्बोधन गर्ने बेलामा पनि प्रयोग गर्न सकिन्छ।", "知る人に話しかけるときにも使うことができます。"),
+                       ("ठूलो स्वरमा नभन्न होसियार होऔँ।", "大きな声で言うように気をつけましょう。"),
+                       ("गाह्रो परेको बेला एक-अर्कालाई सहयोग गर्ने हो, सङ्कोच नमान है।", "困ったときはお互い様だから、遠慮してね。"),
+                       ("खान नसक्नु स्वाभाविक परिवर्तन हो, जबरजस्ती नखुवाउनुहोस् है।", "食べられなくなるのは自然なこと。無理に食べさせて。")]:
+            self.assertIn("NEGATION_LOST", self.kinds(ne, ja, "ne-ja"), ja)
+        # "difficult" covers a "cannot" form only
+        self.assertIn("NEGATION_LOST", self.kinds("薬は飲まないでください。", "औषधि खान गाह्रो छ।", "ja-ne"))
+
+
 if __name__ == "__main__":
     unittest.main()
