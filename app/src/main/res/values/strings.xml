@@ -369,6 +369,10 @@
     <string name="preference_description_nano_fix_probe">Checks whether on-device Gemini Nano 4 or newer fixes Japanese recognition errors (解除 → 介助 etc.) on a fixed set of sentences, compared with the app\'s own rules. Keep this screen open until it finishes. Writes the result in the log only.</string>
     <string name="preference_title_gemini_ja_asr">Japanese speech by Gemini (instead of Whisper)</string>
     <string name="preference_description_gemini_ja_asr">Japanese-only speech is recognised by on-device Gemini (AICore) instead of Whisper: faster, and leaves the CPU free. When it is not ready or hears nothing, Whisper recognises the part. Works only while the app is on screen.</string>
+    <string name="preference_title_gelu_neon">(Trial) GELU 4 at a time with NEON</string>
+    <string name="preference_description_gelu_neon">Part of Whisper\'s computation (GELU) runs 4 values at a time with Arm NEON. Same results, only the speed changes (A/B: compare "Encoder done in" in the log). Takes effect after a restart.</string>
+    <string name="preference_title_mic_noise_suppressor">Device noise suppression (under evaluation)</string>
+    <string name="preference_description_mic_noise_suppressor">The device\'s noise suppressor (NoiseSuppressor) on the recording. It may pick up speech better in noisy places, or make recognition worse (for A/B evaluation). Takes effect from the next recording.</string>
     <string name="preference_title_ja_fix_draft">Nepali draft first, then proofread Japanese (Gemini Nano)</string>
     <string name="preference_description_ja_fix_draft">Japanese to Nepali: the sentence is translated and shown at once as a draft (not spoken). Gemini Nano 4 or newer proofreads the Japanese beside it; when it changes the sentence, the draft is replaced by the new translation, which is then spoken. Needs the Gemini Nano model (see the setting above); off when the app is in the background.</string>
     <string name="preference_title_nano_ja_ne">Japanese to Nepali by Gemini Nano</string>

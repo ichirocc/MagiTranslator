@@ -502,11 +502,14 @@ public class Translator extends NeuralNetworkApi {
     public void preloadJaNe(CustomLocale a, CustomLocale b) {
         if (preloadTried || warm || preloading || a == null || b == null || !isJaNePair(a, b)) return;
         if (nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir(), false) == null) return;
+        if (translationLock.isLocked()) return;   //magi.187 desk check: busy, the next poll (0.5 s) asks again; no thread each time
         preloadTried = true;   //once: a skipped or failed preload leaves it to the first translation, as before
         preloading = true;
         Thread t = new Thread(() -> {
             long t0 = android.os.SystemClock.elapsedRealtime();
-            if (!translationLock.tryLock()) { preloading = false; return; }
+            //magi.187: busy (the start-up load or a translation holds the lock): tried again by the next poll. It was
+            //counted as tried, so the first sentence loaded PLaMo itself whenever the screen opened during the load
+            if (!translationLock.tryLock()) { preloadTried = false; preloading = false; return; }
             try {
                 ensureJaneLibrary();
                 java.io.File model = nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir(), false);
@@ -2748,16 +2751,21 @@ public class Translator extends NeuralNetworkApi {
         // highest overall probability with their respective output sentences and then we will use them as the next inputs.
         // Plus, we also check if one of these sentences is finished (ends with eos), if so we don't insert its index in maxProbabilities,
         // but the sentence will be inserted in finishedBeamSentences and its probability in finishedBeamSentencesProbabilities
+        //magi.186: the sibling penalty only decides which candidates are taken at this step (spread over different
+        //words); it is no longer written into the scores the sentences carry on with. It was: a sentence that once had
+        //the same next word as a better one kept -0.2 for good, and the finished sentences were compared with these
+        //marked-down scores, so the pick was not the most probable translation (the N-best order for the checks either)
+        double[] selection = beamsOutputsProbabilitiesTemp.clone();
         ArrayList<Integer> indexesToAvoid = new ArrayList<>();
         for(int i=0; i<beamSize; i++){
-            int largestIndex = Utils.getIndexOfLargest(beamsOutputsProbabilitiesTemp, indexesToAvoid);
+            int largestIndex = Utils.getIndexOfLargest(selection, indexesToAvoid);
             indexesToAvoid.add(largestIndex);
-            // we apply sibling penalty to the remaining sentences
+            // we apply sibling penalty to the remaining candidates (selection only)
             int token = beamMax[largestIndex/beamSize][largestIndex%beamSize];
-            for(int j=0; j<beamsOutputsProbabilitiesTemp.length; j++){
+            for(int j=0; j<selection.length; j++){
                 if(!indexesToAvoid.contains(j)){
                     if(beamMax[j/beamSize][j%beamSize] == token){
-                        beamsOutputsProbabilitiesTemp[j] = beamsOutputsProbabilitiesTemp[j] - SIBLING_PENALTY;
+                        selection[j] = selection[j] - SIBLING_PENALTY;
                     }
                 }
             }

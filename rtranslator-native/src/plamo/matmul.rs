@@ -356,6 +356,51 @@ fn q6k_acc_u(u: &Unpacked, a: &Q8K, gemm: bool, acc: f32) -> f32 {
     if gemm { (isum as f32).mul_add(s, acc) } else { acc + isum as f32 * s }
 }
 
+/// magi.190: whether two weight columns and two prompt rows take the i8mm path (q4k_dots_2x2; aarch64 only)
+#[cfg(target_arch = "aarch64")]
+fn use_mmla() -> bool { crate::onnx::qgemm_neon::i8mm() }
+#[cfg(target_arch = "aarch64")]
+#[inline]
+#[target_feature(enable = "i8mm")]
+unsafe fn smmla(acc: std::arch::aarch64::int32x4_t, a: std::arch::aarch64::int8x16_t, b: std::arch::aarch64::int8x16_t) -> std::arch::aarch64::int32x4_t {
+    let mut r = acc;
+    std::arch::asm!("smmla {r:v}.4s, {a:v}.16b, {b:v}.16b", r = inout(vreg) r, a = in(vreg) a, b = in(vreg) b, options(pure, nomem, nostack));
+    r
+}
+
+/// magi.190: the Q4_K block of two weight columns (u0, u1) against two prompt rows (a0, a1) with SMMLA: one
+/// instruction does 2 rows x 2 columns x 8 values (SDOT does 1 x 1 x 16). Per 32-value sub-block the four raw dots
+/// [r0c0, r0c1, r1c0, r1c1] are exact integers, so after the same scale, min term and q4k_finish the result of each
+/// (row, column) is bit for bit q4k_acc_u's (test mmla_matches_sdot, run on aarch64 under qemu in CI).
+/// Returns the (dots, bias) of r0c0, r0c1, r1c0, r1c1.
+#[cfg(target_arch = "aarch64")]
+#[target_feature(enable = "i8mm")]
+unsafe fn q4k_dots_2x2(u0: &Unpacked, u1: &Unpacked, a0: &Q8K, a1: &Q8K) -> [([i32; 8], i32); 4] {
+    use std::arch::aarch64::*;
+    let mut out = [([0i32; 8], 0i32); 4];
+    for j in 0..8 {
+        let mut acc = vdupq_n_s32(0);
+        for t in 0..4 {
+            let o = 32 * j + 8 * t;
+            let a = vcombine_s8(vld1_s8(a0.qs.as_ptr().add(o)), vld1_s8(a1.qs.as_ptr().add(o)));
+            let b = vcombine_s8(vld1_s8(u0.w.as_ptr().add(o)), vld1_s8(u1.w.as_ptr().add(o)));
+            acc = smmla(acc, a, b);
+        }
+        let mut raw = [0i32; 4];
+        vst1q_s32(raw.as_mut_ptr(), acc);
+        out[0].0[j] = raw[0] * u0.sc[j];
+        out[1].0[j] = raw[1] * u1.sc[j];
+        out[2].0[j] = raw[2] * u0.sc[j];
+        out[3].0[j] = raw[3] * u1.sc[j];
+    }
+    for (i, (a, u)) in [(a0, u0), (a0, u1), (a1, u0), (a1, u1)].into_iter().enumerate() {
+        let mut bias = 0i32;
+        for j in 0..8 { bias += a.bs32[j] * u.m[j]; }
+        out[i].1 = bias;
+    }
+    out
+}
+
 /// y[r][n] = sum_k x[r][k] * W[n][k]; x is rows x k (row-major), W has `n` rows of k values.
 pub fn matmul(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize) -> Vec<f32> { matmul_mt(w, n, k, x, rows, 1) }
 
@@ -393,12 +438,48 @@ pub fn matmul_rows(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize, nth:
     let per = n.div_ceil(tasks);
     let acts = &acts;
     // resident pool (no thread start per matmul; a token runs hundreds of them), same column ranges
+    // magi.190: Q4_K prompts (2 rows or more) take two columns at a time with i8mm when the CPU has it
+    #[cfg(target_arch = "aarch64")]
+    let pair = q4 && rows >= 2 && use_mmla();
     crate::onnx::par::chunks(&mut yt, per * rows, nth, |ci, chunk| {
                 let c0 = ci * per;
                 let mut acc = vec![0f32; rows];
+                #[cfg(target_arch = "aarch64")]
+                let mut acc1 = vec![0f32; rows];
                 let mut u = Unpacked::new();
-                for cc in 0..chunk.len() / rows {
+                #[cfg(target_arch = "aarch64")]
+                let mut u1 = Unpacked::new();
+                let ncols = chunk.len() / rows;
+                let mut cc = 0;
+                while cc < ncols {
                     let c = c0 + cc;
+                    #[cfg(target_arch = "aarch64")]
+                    if pair && cc + 1 < ncols {
+                        acc.iter_mut().for_each(|v| *v = 0.0);
+                        acc1.iter_mut().for_each(|v| *v = 0.0);
+                        for b in 0..nb {
+                            u.q4k(&wb[(c * nb + b) * bb..(c * nb + b + 1) * bb]);
+                            u1.q4k(&wb[((c + 1) * nb + b) * bb..((c + 1) * nb + b + 1) * bb]);
+                            let mut r = 0;
+                            while r + 1 < rows {
+                                let (x0, x1) = (&acts[r][b], &acts[r + 1][b]);
+                                let t = unsafe { q4k_dots_2x2(&u, &u1, x0, x1) };
+                                acc[r] = q4k_finish(t[0].0, t[0].1, u.d, u.dmin, x0.d, r < gemm_rows, acc[r]);
+                                acc1[r] = q4k_finish(t[1].0, t[1].1, u1.d, u1.dmin, x0.d, r < gemm_rows, acc1[r]);
+                                acc[r + 1] = q4k_finish(t[2].0, t[2].1, u.d, u.dmin, x1.d, r + 1 < gemm_rows, acc[r + 1]);
+                                acc1[r + 1] = q4k_finish(t[3].0, t[3].1, u1.d, u1.dmin, x1.d, r + 1 < gemm_rows, acc1[r + 1]);
+                                r += 2;
+                            }
+                            if r < rows {
+                                acc[r] = q4k_acc_u(&u, &acts[r][b], r < gemm_rows, acc[r]);
+                                acc1[r] = q4k_acc_u(&u1, &acts[r][b], r < gemm_rows, acc1[r]);
+                            }
+                        }
+                        chunk[cc * rows..(cc + 1) * rows].copy_from_slice(&acc);
+                        chunk[(cc + 1) * rows..(cc + 2) * rows].copy_from_slice(&acc1);
+                        cc += 2;
+                        continue;
+                    }
                     acc.iter_mut().for_each(|v| *v = 0.0);
                     for b in 0..nb {
                         let blk = &wb[(c * nb + b) * bb..(c * nb + b + 1) * bb];
@@ -413,6 +494,7 @@ pub fn matmul_rows(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize, nth:
                         }
                     }
                     chunk[cc * rows..(cc + 1) * rows].copy_from_slice(&acc);
+                    cc += 1;
                 }
     });
     let mut y = vec![0f32; rows * n];
@@ -425,6 +507,39 @@ mod unpacked_tests {
     use super::*;
 
     fn rnd(seed: &mut u64) -> u64 { *seed ^= *seed << 13; *seed ^= *seed >> 7; *seed ^= *seed << 17; *seed }
+
+    /// magi.190: the i8mm 2x2 path gives, for every (row, column), the bits q4k_acc_u gives (GEMM and GEMV order)
+    #[cfg(target_arch = "aarch64")]
+    #[test]
+    fn mmla_matches_sdot() {
+        if !use_mmla() { eprintln!("no i8mm on this CPU: skipped"); return; }
+        let mut seed = 0x9e37_79b9_7f4a_7c15u64;
+        for case in 0..2000 {
+            let mut blk = [[0u8; Q4_K_BYTES]; 2];
+            for b in blk.iter_mut() {
+                for v in b.iter_mut() { *v = rnd(&mut seed) as u8; }
+                let h = f16_bits(f32::from_bits(rnd(&mut seed) as u32));
+                b[0] = h[0]; b[1] = h[1];
+                let h = f16_bits(f32::from_bits(rnd(&mut seed) as u32));
+                b[2] = h[0]; b[3] = h[1];
+            }
+            let rows: Vec<Vec<f32>> = (0..2).map(|_| (0..QK_K).map(|_| ((rnd(&mut seed) % 2001) as f32 - 1000.0) / 97.0).collect()).collect();
+            let a: Vec<Q8K> = rows.iter().map(|r| quantize_q8_k(r).remove(0)).collect();
+            let (mut u0, mut u1) = (Unpacked::new(), Unpacked::new());
+            u0.q4k(&blk[0]);
+            u1.q4k(&blk[1]);
+            let t = unsafe { q4k_dots_2x2(&u0, &u1, &a[0], &a[1]) };
+            let acc0 = (case as f32) * 0.37 - 3.0;
+            for gemm in [true, false] {
+                for (i, (ai, ui)) in [(0, &u0), (0, &u1), (1, &u0), (1, &u1)].into_iter().enumerate() {
+                    let want = q4k_acc_u(ui, &a[ai], gemm, acc0).to_bits();
+                    let got = q4k_finish(t[i].0, t[i].1, ui.d, ui.dmin, a[ai].d, gemm, acc0).to_bits();
+                    assert_eq!(got, want, "case {case} pair {i} gemm {gemm}");
+                }
+            }
+        }
+    }
+
 
     fn f16_bits(v: f32) -> [u8; 2] {
         // a normal half: sign 0, exponent around 2^-6..2^-3, random mantissa (enough for a scale)

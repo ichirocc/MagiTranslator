@@ -115,6 +115,11 @@ public class Global extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        //magi.188: setting geluNeon off (A/B of the speed; on by default): the native library's Gelu runs scalar. Read
+        //once by the library at its first Gelu, so set here before any model runs; a change applies after a restart
+        if (!androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean("geluNeon", true)) {
+            try { android.system.Os.setenv("RTRANSLATOR_NO_GELU_NEON", "1", true); } catch (android.system.ErrnoException ignored) {}
+        }
         //before the VAD and any model: the app's ONNX sessions share one bounded CPU pool (set only at the first environment)
         nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.initialize();
         nie.translator.rtranslator.tools.AppForeground.init(this);  //magi.175: Nano is not called in the background
@@ -126,12 +131,24 @@ public class Global extends Application {
         {
             android.util.Log.i("app", "start " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + "), Android " + android.os.Build.VERSION.RELEASE
                     + ", " + android.os.Build.MODEL);
+            //magi.190: the native library is built for the owner's Tensor G5 (dotprod, i8mm, fp16, bf16 on): a phone
+            //without them cannot run it, and this line says so before anything else fails
+            try {
+                String features = "";
+                for (String line : java.nio.file.Files.readAllLines(java.nio.file.Paths.get("/proc/cpuinfo"))) {
+                    if (line.startsWith("Features")) { features = line; break; }
+                }
+                boolean ok = features.contains(" asimddp") && features.contains(" i8mm") && features.contains(" asimdhp") && features.contains(" bf16");
+                android.util.Log.println(ok ? android.util.Log.INFO : android.util.Log.ERROR, "app",
+                        "cpu " + (ok ? "has" : "LACKS") + " the build's features (dotprod, i8mm, fp16, bf16)" + (ok ? "" : ": " + features));
+            } catch (Exception ignored) {
+            }
             //settings that change speed or results, as key=value (an A/B comparison groups logs by this line);
             //only on/off and counts: no names, dictionary address or key
             android.content.SharedPreferences sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this);
             nie.translator.rtranslator.settings.AdoptedFlags.apply(sp);   //magi.182: A/B-adopted flags always on, retired ones held
             StringBuilder c = new StringBuilder("config");
-            for (String k : new String[]{"cpuSplitLanes", "cpuAdaptiveShare", "whisperReducedRam", "useTatoeba", "walkieTalkieAutoTTS", "isMicAutomatic",
+            for (String k : new String[]{"cpuSplitLanes", "cpuAdaptiveShare", "geluNeon", "micNoiseSuppressor", "whisperReducedRam", "useTatoeba", "walkieTalkieAutoTTS", "isMicAutomatic",
                     "saveRecognitionAudio", "logConversationText", "geminiJaAsr", "androidJaAsr", "asrCompareJa", "geminiViAsr", "nanoJaNe", "nanoJaVi", "jaFixDraft"}) {
                 Object v = sp.getAll().get(k);
                 c.append(' ').append(k).append('=').append(v == null ? "default" : v);

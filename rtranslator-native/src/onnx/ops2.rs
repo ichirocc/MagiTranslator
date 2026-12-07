@@ -414,22 +414,104 @@ fn fast_gelu(ins: &[Option<&Tensor>]) -> R {
     let a = get(ins, 0)?;
     let x = a.as_f32()?;
     let bias = ins.get(1).copied().flatten().map(|t| t.as_f32()).transpose()?;
-    let c = f32::from_bits(0x3f4c_422a); // sqrt(2/pi)
-    let b = f32::from_bits(0x3d12_2279); // 0.044715 * sqrt(2/pi)
     let d = *a.shape.last().unwrap_or(&1);
-    let v: Vec<f32> = x
-        .iter()
-        .enumerate()
-        .map(|(i, &e)| {
-            let v = match bias {
-                Some(bb) => e + bb[i % d],
-                None => e,
-            };
-            let t = mlas_tanh(v * (b * v).mul_add(v, c));
-            (0.5 * v) * (t + 1.0)
-        })
-        .collect();
-    Ok(vec![Tensor::f32(a.shape.clone(), v)])
+    if let Some(bb) = bias {
+        if bb.len() < d {
+            return Err(format!("FastGelu: bias of {} for rows of {d}", bb.len()));
+        }
+    }
+    // magi.189: rows in parallel (par::for_rows, as Gelu) and 4 lanes at a time with NEON; each lane the same
+    // operations in the same order as fast_gelu_one (bit-identical, fast_gelu_tests). It ran on one thread, one value
+    // at a time: Madlad's and HY-MT's feed-forward activations of every layer and decoding step
+    let mut out = x.to_vec();
+    super::par::for_rows(&mut out, d, |_, row| {
+        if let Some(bb) = bias {
+            for (v, &b) in row.iter_mut().zip(bb) { *v += b; }
+        }
+        fast_gelu_in_place(row);
+    });
+    Ok(vec![Tensor::f32(a.shape.clone(), out)])
+}
+
+const FG_C: u32 = 0x3f4c_422a; // sqrt(2/pi)
+const FG_B: u32 = 0x3d12_2279; // 0.044715 * sqrt(2/pi)
+
+/// FastGelu (tanh form) of one value, bias already added: (v / 2) * (tanh(v * (c + b v^2)) + 1) with mlas_tanh.
+#[inline]
+pub fn fast_gelu_one(v: f32) -> f32 {
+    let t = mlas_tanh(v * (h(FG_B) * v).mul_add(v, h(FG_C)));
+    (0.5 * v) * (t + 1.0)
+}
+
+/// FastGelu over a slice: NEON 4 lanes (unless RTRANSLATOR_NO_GELU_NEON, the geluNeon setting), scalar tail.
+pub fn fast_gelu_in_place(v: &mut [f32]) {
+    #[cfg(target_arch = "aarch64")]
+    if super::ops::gelu_neon_on() {
+        let n4 = v.len() / 4 * 4;
+        unsafe { fast_gelu_neon(&mut v[..n4]) };
+        for x in &mut v[n4..] { *x = fast_gelu_one(*x); }
+        return;
+    }
+    for x in v.iter_mut() { *x = fast_gelu_one(*x); }
+}
+
+/// fast_gelu_one on 4 lanes: max/min as f32::max/min (NaN-ignoring: vmaxnm/vminnm), mul_add as fused vfma, the
+/// division IEEE (vdiv): every lane rounds exactly as the scalar code.
+#[cfg(target_arch = "aarch64")]
+unsafe fn fast_gelu_neon(v: &mut [f32]) {
+    use std::arch::aarch64::*;
+    let k = |b: u32| vdupq_n_f32(f32::from_bits(b));
+    let fma = |acc: float32x4_t, x: float32x4_t, c: float32x4_t| vfmaq_f32(c, acc, x); // acc * x + c, one rounding
+    for ch in v.chunks_exact_mut(4) {
+        let y = vld1q_f32(ch.as_ptr());
+        // v * (b v).mul_add(v, c)
+        let inner = fma(vmulq_f32(k(FG_B), y), y, k(FG_C));
+        let arg = vmulq_f32(y, inner);
+        // mlas_tanh(arg)
+        let x = vminnmq_f32(vmaxnmq_f32(arg, k(0xc110_0000)), k(0x4110_0000));
+        let x2 = vmulq_f32(x, x);
+        let mut p = fma(x2, k(0xa59f_25c0), k(0x2a61_337e));
+        for c in [0xaebd_37ff, 0x335c_0041, 0x3779_434a, 0x3a27_0ded, 0x3ba0_59dc] { p = fma(p, x2, k(c)); }
+        p = vmulq_f32(p, x);
+        let mut q = fma(x2, k(0x35a0_d3d8), k(0x38f8_95d6));
+        for c in [0x3b14_aa05, 0x3ba0_59dd] { q = fma(q, x2, k(c)); }
+        let t = vdivq_f32(p, q);
+        // (0.5 v) (t + 1)
+        let r = vmulq_f32(vmulq_f32(vdupq_n_f32(0.5), y), vaddq_f32(t, vdupq_n_f32(1.0)));
+        vst1q_f32(ch.as_mut_ptr(), r);
+    }
+}
+
+#[cfg(test)]
+mod fast_gelu_tests {
+    /// the slice path (NEON on aarch64, scalar elsewhere) against fast_gelu_one, bit for bit, and fast_gelu_one
+    /// against the formula the operator used before magi.189
+    #[test]
+    fn fast_gelu_slice_matches_scalar() {
+        let mut seed = 7u32;
+        let mut v: Vec<f32> = (0..200_000).map(|i| {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            let u = (seed >> 8) as f32 / (1u32 << 24) as f32 - 0.5;
+            if i % 3 == 0 { u * 30.0 } else if i % 3 == 1 { u * 3.0 } else { f32::from_bits(seed) }
+        }).collect();
+        v.extend([0.0, -0.0, f32::INFINITY, f32::NEG_INFINITY, f32::NAN, 1e-40, -1e-40, f32::MAX, f32::MIN, 2.9, -2.9, 9.0, -9.0]);
+        let old = |e: f32| {
+            let c = f32::from_bits(0x3f4c_422a);
+            let b = f32::from_bits(0x3d12_2279);
+            let t = super::mlas_tanh(e * (b * e).mul_add(e, c));
+            (0.5 * e) * (t + 1.0)
+        };
+        let want: Vec<u32> = v.iter().map(|&x| super::fast_gelu_one(x).to_bits()).collect();
+        for (&x, &w) in v.iter().zip(&want) {
+            let o = old(x).to_bits();
+            assert!(o == w || (f32::from_bits(o).is_nan() && f32::from_bits(w).is_nan()), "formula changed at {x}");
+        }
+        super::fast_gelu_in_place(&mut v);
+        for (i, (g, w)) in v.iter().map(|x| x.to_bits()).zip(&want).enumerate() {
+            let both_nan = f32::from_bits(g).is_nan() && f32::from_bits(*w).is_nan();
+            assert!(g == *w || both_nan, "{i}: {g:08x} != {w:08x}");
+        }
+    }
 }
 
 /// Dispatch for the operators of this module (None = not handled here).

@@ -604,11 +604,13 @@ impl NativeEncoder {
             let h = l.ln2.apply(&x);
             let mut f = l.fc1.apply(h, rows, 0)?;
             let n1 = l.fc1.n();
+            // magi.188: bias, then Gelu 4 lanes at a time, as the decoder's MLP (ops::gelu_in_place: NEON, bit-identical
+            // to the scalar Gelu written here before). The encoder has the most Gelu values of the model (positions x
+            // 4 x 768 per layer) and still ran them one at a time; RTRANSLATOR_NO_GELU_NEON (setting geluNeon off)
+            // gives the scalar path for an A/B of the time
             crate::onnx::par::for_rows(&mut f, n1, |_, fr| {
-                for (j, v) in fr.iter_mut().enumerate() {
-                    let y = l.b1[j] + *v;
-                    *v = (0.5 * y) * (crate::onnx::ops::mlas_erf(y * std::f32::consts::FRAC_1_SQRT_2) + 1.0);
-                }
+                for (v, &b) in fr.iter_mut().zip(&l.b1) { *v = b + *v; }
+                crate::onnx::ops::gelu_in_place(fr);
             });
             let o = l.fc2.apply(f, rows, 0)?;
             crate::onnx::par::for_rows(&mut x, D, |r, xr| { for c in 0..D { xr[c] += l.b2[c] + o[r * D + c]; } });
