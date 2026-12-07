@@ -852,24 +852,16 @@ public class WalkieTalkieService extends VoiceTranslationService {
     /** magi.179: the one row left when the other was dropped ([(und)]: silence, wrong script) is translated only when
      *  Whisper was not very unsure of it (average log probability); a provisional value, see the "score" log lines */
     private static final double ONE_ROW_MIN_SCORE = -1.5;
+    /** magi.180: a row the language detector puts in a third language (Hindi for a Nepali row) is kept from this score up */
+    private static final double ONE_ROW_THIRD_LANGUAGE_SCORE = -1.0;
 
     private void compareResults(NeuralNetworkApiResult firstResult, NeuralNetworkApiResult secondResult) {
         if(isMetaText(firstResult.getText()) && !isMetaText(secondResult.getText())){
-            if (secondResult.getConfidenceScore() >= ONE_ROW_MIN_SCORE) {
-                translate(secondResult.getText(), secondLanguage, firstLanguage, TRANSLATOR_BEAM_SIZE, false, secondResultTranslateListener);
-            } else {
-                Log.i("walkieTalkie", "one row left, too unsure (" + secondResult.getConfidenceScore() + "): not translated");
-                skipResult();
-            }
+            translateOneRow(secondResult, secondLanguage, firstLanguage, secondResultTranslateListener);
             return;
         }
         if(isMetaText(secondResult.getText()) && !isMetaText(firstResult.getText())){
-            if (firstResult.getConfidenceScore() >= ONE_ROW_MIN_SCORE) {
-                translate(firstResult.getText(), firstLanguage, secondLanguage, TRANSLATOR_BEAM_SIZE, false, firstResultTranslateListener);
-            } else {
-                Log.i("walkieTalkie", "one row left, too unsure (" + firstResult.getConfidenceScore() + "): not translated");
-                skipResult();
-            }
+            translateOneRow(firstResult, firstLanguage, secondLanguage, firstResultTranslateListener);
             return;
         }
         translator.detectLanguage(firstResult, secondResult, false, new CustomLocale[]{firstLanguage, secondLanguage}, new Translator.DetectMultiLanguageListener() {
@@ -916,6 +908,44 @@ public class WalkieTalkieService extends VoiceTranslationService {
             startVoiceRecorder();
             notifyMicActivated();
         }
+    }
+
+    /**
+     * magi.180: the one row left (the other was dropped) goes through the language detector as two rows do. Its own
+     * language: translated. The other selected language: not translated (Whisper wrote it under the wrong row). A
+     * third language (Hindi-like text on noise in the Nepali row): translated only when Whisper was fairly sure of it.
+     * Not identified (short, unknown): the score rule of magi.179.
+     */
+    private void translateOneRow(NeuralNetworkApiResult row, CustomLocale rowLanguage, CustomLocale otherLanguage, Translator.TranslateListener listener) {
+        final double score = row.getConfidenceScore();
+        final String text = row.getText();
+        translator.detectLanguage(new NeuralNetworkApiResult(text), false, null, new Translator.DetectLanguageListener() {
+            @Override
+            public void onDetectedText(NeuralNetworkApiResult result) {
+                CustomLocale detected = result.getLanguage();
+                if (detected != null && detected.equalsLanguage(rowLanguage)) {
+                    translate(text, rowLanguage, otherLanguage, TRANSLATOR_BEAM_SIZE, false, listener);
+                } else if (detected != null && detected.equalsLanguage(otherLanguage)) {
+                    Log.i("walkieTalkie", "one row left, detected as the other language (" + detected.getCode() + "): not translated");
+                    skipResult();
+                } else if (score >= ONE_ROW_THIRD_LANGUAGE_SCORE) {
+                    translate(text, rowLanguage, otherLanguage, TRANSLATOR_BEAM_SIZE, false, listener);
+                } else {
+                    Log.i("walkieTalkie", "one row left, detected as " + (detected == null ? "?" : detected.getCode()) + " with score " + score + ": not translated");
+                    skipResult();
+                }
+            }
+
+            @Override
+            public void onFailure(int[] reasons, long value) {
+                if (score >= ONE_ROW_MIN_SCORE) {
+                    translate(text, rowLanguage, otherLanguage, TRANSLATOR_BEAM_SIZE, false, listener);
+                } else {
+                    Log.i("walkieTalkie", "one row left, too unsure (" + score + "): not translated");
+                    skipResult();
+                }
+            }
+        });
     }
 
     private void compareResultsConfidence(NeuralNetworkApiResult firstResult, NeuralNetworkApiResult secondResult) {

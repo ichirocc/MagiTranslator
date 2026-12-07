@@ -1571,8 +1571,14 @@ public class Translator extends NeuralNetworkApi {
             //dictionaries) has it, which wins (applied on the PLaMo path below)
             //setting nanoJaNe: Gemini Nano starts at once on AICore, beside the Tatoeba / phrase book lookups below (CPU);
             //collected after them, cancelled when they answer
+            //magi.180: not for the draft of a jaFixDraft utterance: Gemini Nano is proofreading the same sentence on AICore
+            //at that moment, and the two calls ran one after the other there (the draft waited, or timed out to PLaMo,
+            //and the proofreading came late). The draft is PLaMo's (shown as it is written); a corrected sentence is
+            //translated after the proofreading, when AICore is free, and may use Nano.
+            final Plan nanoPlan = activePlan;
+            final boolean proofreadingNow = nanoPlan != null && nanoPlan.draftOnly;
             java.util.concurrent.Future<String> nanoJob = null;
-            if ("ja".equals(inputLanguage.getCode()) && "ne".equals(outputLanguage.getCode())
+            if ("ja".equals(inputLanguage.getCode()) && "ne".equals(outputLanguage.getCode()) && !proofreadingNow
                     && nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.enabled(global)) {
                 java.util.List<String> terms = new java.util.ArrayList<>(), required = new java.util.ArrayList<>();
                 nie.translator.rtranslator.jane.Glossary gl = janeGlossary;
