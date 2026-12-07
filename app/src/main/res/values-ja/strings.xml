@@ -321,6 +321,8 @@
     <string name="preference_description_nano_fix_probe">端末内のGemini Nano 4以降が日本語の聞き間違い（解除→介助など）を直せるかを、決まった例文でアプリのルールと比べます。終わるまでこの画面を開いたままにしてください。結果はログに書くだけです。</string>
     <string name="preference_title_gemini_ja_asr">日本語の認識をGeminiで（Whisperの代わり）</string>
     <string name="preference_description_gemini_ja_asr">日本語だけの発話を、Whisperの代わりに端末内のGemini（AICore）で認識します。速く、CPUを空けます。準備中や何も聞き取れなかったときはWhisperで認識します。アプリが画面に出ているときだけ動きます。</string>
+    <string name="preference_title_ja_fix_draft">ネパール語の草稿を先に出し、日本語を校正(Gemini Nano)</string>
+    <string name="preference_description_ja_fix_draft">日本語からネパール語へ、翻訳をすぐ草稿として表示します(読み上げません)。同時にGemini Nano 4以降が日本語を校正し、文が変わったときは草稿を新しい訳に置き換えて読み上げます。Gemini Nanoのモデルが必要です(上の設定を参照)。アプリが前面にないときは使いません。</string>
     <string name="preference_title_nano_ja_ne">日本語→ネパール語をGemini Nanoで翻訳</string>
     <string name="preference_description_nano_ja_ne">日本語からネパール語へ、端末内のGemini Nano 4以降で先に翻訳します。準備中・6秒超・ネパール語でない答えのときは、いつもの翻訳を使います。アプリが画面に出ているときだけ動きます。</string>
     <string name="preference_title_android_asr_probe">試験: Android標準の音声認識</string>

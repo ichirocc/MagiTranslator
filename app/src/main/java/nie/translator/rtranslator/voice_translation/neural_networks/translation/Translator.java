@@ -103,6 +103,40 @@ public class Translator extends NeuralNetworkApi {
     @Nullable
     private GuiMessage lastOutputText;
     private long currentResultID = 0;
+
+    // ---- magi.176: draft first, corrected sentence later (translateDraftFirst) ----
+    /** One planned translation of an utterance whose result ID was reserved up front (so another utterance cannot take it). */
+    private static final class Plan {
+        final long resultId;
+        final boolean draftOnly;   //shown with isFinal=false, kept in pendingDrafts until confirmed or rewritten
+        final Plan after;          //the draft this correction replaces (null for the draft itself)
+        volatile boolean superseded;   //draft: the corrected sentence arrived before it started, so it never runs
+        volatile boolean skipped;      //draft: it did not run
+        Plan(long resultId, boolean draftOnly, Plan after) { this.resultId = resultId; this.draftOnly = draftOnly; this.after = after; }
+    }
+
+    private static final class PendingDraft {
+        final String text, translated; final String[] synonyms; final TranslateListener.ResultType type;
+        final CustomLocale in, out; @Nullable final TranslateListener listener;
+        PendingDraft(String text, String translated, String[] synonyms, TranslateListener.ResultType type, CustomLocale in, CustomLocale out, @Nullable TranslateListener listener) {
+            this.text = text; this.translated = translated; this.synonyms = synonyms; this.type = type; this.in = in; this.out = out; this.listener = listener;
+        }
+    }
+
+    /** set by the translation worker around one translation (one worker: no race), null for an ordinary translate() */
+    private volatile Plan activePlan;
+    private final java.util.concurrent.ConcurrentHashMap<Long, PendingDraft> pendingDrafts = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.concurrent.ExecutorService fixWatcher = java.util.concurrent.Executors.newCachedThreadPool(r -> {
+        Thread t = new Thread(r, "ja-fix-wait");
+        t.setDaemon(true);
+        return t;
+    });
+
+    /** the result ID of the translation running now: the reserved one of a plan, else the counter */
+    private long rid() {
+        Plan p = activePlan;
+        return p != null ? p.resultId : currentResultID;
+    }
     //added/removed from any thread while results are delivered on the main thread: copy-on-write iteration
     private final java.util.concurrent.CopyOnWriteArrayList<TranslateListener> callbacks = new java.util.concurrent.CopyOnWriteArrayList<>();
     private android.os.Handler mainHandler;   // handler that can be used to post to the main thread
@@ -1123,6 +1157,72 @@ public class Translator extends NeuralNetworkApi {
 
     /** @param responseListener may be null (the result then goes to the callbacks only) */
     public void translate(final String textToTranslate, final CustomLocale languageInput, final CustomLocale languageOutput, int beamSize, boolean saveResults, Global.RTranslatorMode rtranslatorMode, @Nullable final TranslateListener responseListener) {
+        translateInternal(textToTranslate, languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, responseListener, null);
+    }
+
+    /**
+     * magi.176 (setting jaFixDraft, Japanese -> Nepali voice): the sentence is translated at once and shown as a draft
+     * (isFinal=false, not spoken) while Gemini Nano proofreads the Japanese beside it (AICore, not the translation worker).
+     * Sentence unchanged (or no answer in time): the draft is confirmed as it is, no second translation. Sentence changed:
+     * the corrected one is translated and replaces the draft under the same result ID (isFinal=true, spoken). Ordinary
+     * translate() whenever proofreading cannot run (setting off, not ready, background, other language pair).
+     */
+    public void translateDraftFirst(final String textToTranslate, final CustomLocale languageInput, final CustomLocale languageOutput, int beamSize, boolean saveResults, Global.RTranslatorMode rtranslatorMode, @Nullable final TranslateListener responseListener) {
+        java.util.concurrent.Future<String> fixJob = null;
+        if (rtranslatorMode != Global.RTranslatorMode.TEXT_TRANSLATION_MODE
+                && "ja".equals(languageInput.getCode()) && "ne".equals(languageOutput.getCode())
+                && nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaFix.enabled(global)
+                && nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaFix.ready()) {
+            fixJob = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaFix.start(textToTranslate);
+        }
+        if (fixJob == null) {
+            translate(textToTranslate, languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, responseListener);
+            return;
+        }
+        final java.util.concurrent.Future<String> job = fixJob;
+        final long id = incrementCurrentResultID();   //reserved here: the draft, its confirmation and a rewrite all use it
+        final Plan draft = new Plan(id, true, null);
+        final TranslationCancellation.Ticket confirmTicket = cancellation.newTicket(rtranslatorMode.ordinal());
+        translateInternal(textToTranslate, languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, responseListener, draft);
+        fixWatcher.execute(() -> {
+            String corrected = null;
+            try {
+                corrected = job.get(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaFix.timeoutMs() + 1000L, java.util.concurrent.TimeUnit.MILLISECONDS);
+            } catch (Exception e) {
+                job.cancel(true);   //no answer in time: the sentence stands
+            }
+            if (corrected != null && !corrected.trim().isEmpty() && !corrected.trim().equals(textToTranslate.trim())) {
+                draft.superseded = true;   //a draft that has not started yet never runs
+                Log.i("jafix", "sentence corrected: translating it again under result " + id);
+                translateInternal(corrected.trim(), languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, responseListener, new Plan(id, false, draft));
+            } else {
+                translating.incrementAndGet();   //counted until the draft is confirmed, like a translation
+                try {
+                    translationExecutor.execute(() -> {   //after the draft, which the one worker runs first
+                        try { confirmDraft(id, confirmTicket); } finally { translating.decrementAndGet(); }
+                    });
+                } catch (RuntimeException e) {
+                    translating.decrementAndGet();
+                    Log.w("jafix", "confirm not queued: " + e.getClass().getSimpleName());
+                }
+            }
+        });
+    }
+
+    /** the draft of [id] becomes the final result as it is (translation worker thread) */
+    private void confirmDraft(final long id, final TranslationCancellation.Ticket ticket) {
+        final PendingDraft p = pendingDrafts.remove(id);
+        if (p == null) return;   //never shown (failed, cancelled, empty): nothing to confirm
+        if (ticket.isCancelled()) return;
+        Log.i("jafix", "sentence unchanged: draft confirmed as result " + id);
+        mainHandler.post(() -> {
+            if (ticket.isCancelled()) return;
+            if (p.listener != null) p.listener.onTranslatedText(p.text, p.translated, p.synonyms, id, true, p.type, p.in, p.out);
+            else notifyResult(p.text, p.translated, p.synonyms, id, true, p.type, p.in, p.out);
+        });
+    }
+
+    private void translateInternal(final String textToTranslate, final CustomLocale languageInput, final CustomLocale languageOutput, int beamSize, boolean saveResults, Global.RTranslatorMode rtranslatorMode, @Nullable final TranslateListener responseListener, @Nullable final Plan plan) {
         final TranslationCancellation.Ticket ticket = cancellation.newTicket(rtranslatorMode.ordinal());   //taken at submit time
         terminatorLogPending = true;
         //counted from submission, as the UI may ask right after; for both overloads (the listener one was not
@@ -1139,10 +1239,24 @@ public class Translator extends NeuralNetworkApi {
             public void run() {
                 //how long the request waited for the worker, and how many wait behind it
                 Log.i("queue", "translation waited " + (android.os.SystemClock.elapsedRealtime() - submittedAtMs) + "ms, " + Math.max(0, translating.get() - 1) + " behind");
+                boolean skip = false;
+                if (plan != null) {
+                    if (plan.draftOnly && plan.superseded) {
+                        plan.skipped = true; skip = true;
+                        Log.i("jafix", "draft skipped: the corrected sentence is translated instead");
+                    } else if (plan.after != null && !plan.after.skipped && !pendingDrafts.containsKey(plan.resultId)) {
+                        skip = true;
+                        Log.i("jafix", "correction skipped: the draft was not shown");
+                    }
+                }
                 try {
-                    performTextTranslation(textToTranslate, languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, ticket, responseListener);
+                    if (!skip) {
+                        activePlan = plan;
+                        performTextTranslation(textToTranslate, languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, ticket, responseListener);
+                    }
                 } finally {
-                    warm = true;   //the models this translation needed are loaded now
+                    activePlan = null;
+                    if (!skip) warm = true;   //the models this translation needed are loaded now
                     translating.decrementAndGet();
                     if (keepAlive && textTranslating.decrementAndGet() == 0) {
                         nie.translator.rtranslator.voice_translation._text_translation.TranslationKeepAliveService.stop();
@@ -1395,6 +1509,21 @@ public class Translator extends NeuralNetworkApi {
             Log.i("translator", "translation cancelled (" + TranslationEngineErrorCode.INFERENCE_CANCELLED + ")");
             return;
         }
+        //magi.176: the corrected sentence could not be translated: the draft already shown becomes the result (otherwise it
+        //stays a draft for ever: no speech, no next turn)
+        final Plan failedPlan = activePlan;
+        if (failedPlan != null && failedPlan.after != null) {
+            final PendingDraft draft = pendingDrafts.remove(failedPlan.resultId);
+            if (draft != null) {
+                Log.w("jafix", "correction failed (" + code + "): draft confirmed as result " + failedPlan.resultId);
+                mainHandler.post(() -> {
+                    if (ticket.isCancelled()) return;
+                    if (draft.listener != null) draft.listener.onTranslatedText(draft.text, draft.translated, draft.synonyms, failedPlan.resultId, true, draft.type, draft.in, draft.out);
+                    else notifyResult(draft.text, draft.translated, draft.synonyms, failedPlan.resultId, true, draft.type, draft.in, draft.out);
+                });
+                return;
+            }
+        }
         Log.e("translation_error", "translation failed: " + code);
         final int legacy = code.toLegacyCode();
         if (responseListener != null) {
@@ -1491,7 +1620,7 @@ public class Translator extends NeuralNetworkApi {
             if (plamoTried) {
                 //drafts: shown at once with this result's ID (isFinal=false) and replaced by the checked result;
                 //at most one update per 100 ms
-                final long draftID = currentResultID;
+                final long draftID = rid();
                 final CustomLocale draftIn = inputLanguage, draftOut = outputLanguage;
                 final long[] lastDraftAt = {0};
                 plamoDraft = draft -> {
@@ -1582,7 +1711,7 @@ public class Translator extends NeuralNetworkApi {
                 if (jaNe && beamSize < JA_NE_BEAM_SIZE) beamSize = JA_NE_BEAM_SIZE;
                 String janeResult = null;
                 if (jaNe) {
-                    final long draftID = currentResultID;
+                    final long draftID = rid();
                     final CustomLocale draftIn = inputLanguage, draftOut = outputLanguage;
                     final TranslationCancellation.Ticket draftTicket = ticket;
                     janeDraftInput = textToTranslate;
@@ -1732,9 +1861,9 @@ public class Translator extends NeuralNetworkApi {
                 return;
             }
             if (saveResults) {
-                lastOutputText = new GuiMessage(new Message(global, finalResult), inputLanguage, outputLanguage, currentResultID, false, true);
+                lastOutputText = new GuiMessage(new Message(global, finalResult), inputLanguage, outputLanguage, rid(), false, true);
             }
-            final long currentResultIDCopy = currentResultID;  //we do a copy because otherwise the currentResultID is incremented before notifying the message (due to the notification being executed in the mainThread)
+            final long currentResultIDCopy = rid();  //we do a copy because otherwise the currentResultID is incremented before notifying the message (due to the notification being executed in the mainThread)
             String finalResultConst = finalResult;
             TranslateListener.ResultType resultType;
             if(isDictionaryResult){
@@ -1746,12 +1875,19 @@ public class Translator extends NeuralNetworkApi {
             }
             String[] finalSynonyms = synonyms;
             ticket.throwIfCancelled();
+            //magi.176: the draft of a planned translation is shown as not final (no speech, no next turn) and kept until
+            //confirmed or rewritten; an empty result is never a draft (the listener handles an empty final)
+            final Plan plan = activePlan;
+            final boolean asDraft = plan != null && plan.draftOnly && finalResultConst != null && !finalResultConst.trim().isEmpty();
+            if (asDraft) pendingDrafts.put(currentResultIDCopy, new PendingDraft(textToTranslate, finalResultConst, finalSynonyms, resultType, inputLanguage, outputLanguage, responseListener));
+            else if (plan != null) pendingDrafts.remove(currentResultIDCopy);
+            final boolean finalFlag = !asDraft;
             if (responseListener != null) {
-                mainHandler.post(() -> { if (!ticket.isCancelled()) responseListener.onTranslatedText(textToTranslate, finalResultConst, finalSynonyms, currentResultIDCopy, true, resultType, inputLanguage, outputLanguage); });
+                mainHandler.post(() -> { if (!ticket.isCancelled()) responseListener.onTranslatedText(textToTranslate, finalResultConst, finalSynonyms, currentResultIDCopy, finalFlag, resultType, inputLanguage, outputLanguage); });
             } else {
-                mainHandler.post(() -> { if (!ticket.isCancelled()) notifyResult(textToTranslate, finalResultConst, finalSynonyms, currentResultIDCopy, true, resultType, inputLanguage, outputLanguage); });
+                mainHandler.post(() -> { if (!ticket.isCancelled()) notifyResult(textToTranslate, finalResultConst, finalSynonyms, currentResultIDCopy, finalFlag, resultType, inputLanguage, outputLanguage); });
             }
-            currentResultID++;
+            if (plan == null) currentResultID++;   //a planned translation took its ID when it was planned
         } catch (Exception e) {
             TranslationEngineErrorCode code = TranslationEngineErrorCode.fromThrowable(e);
             if (code != TranslationEngineErrorCode.INFERENCE_CANCELLED) e.printStackTrace();
@@ -1847,9 +1983,9 @@ public class Translator extends NeuralNetworkApi {
                     outputText = joinedStringOutput[0] + " " + translatedText;
                 }
                 if (saveResults) {
-                    lastOutputText = new GuiMessage(new Message(global, outputText), inputLanguage, outputLanguage, currentResultID, false, false);
+                    lastOutputText = new GuiMessage(new Message(global, outputText), inputLanguage, outputLanguage, rid(), false, false);
                 }
-                final long currentResultIDCopy = currentResultID;  //we do a copy because otherwise the currentResultID is incremented before notifying the message (due to the notification being executed in the mainThread)
+                final long currentResultIDCopy = rid();  //we do a copy because otherwise the currentResultID is incremented before notifying the message (due to the notification being executed in the mainThread)
                 final TranslationCancellation.Ticket partialTicket = currentTicket;
                 if (partialTicket != null && partialTicket.isCancelled()) return;   //cancelled: no partial results either
                 if (responseListener != null) {
@@ -2310,9 +2446,9 @@ public class Translator extends NeuralNetworkApi {
                     partialResult = tokenizer.decode(outputIDs);
                 }
                 if(responseListener != null) {
-                    responseListener.onTranslatedText(textToTranslate, partialResult, null, currentResultID, false, TranslateListener.ResultType.NORMAL, inputLanguage, outputLanguage);
+                    responseListener.onTranslatedText(textToTranslate, partialResult, null, rid(), false, TranslateListener.ResultType.NORMAL, inputLanguage, outputLanguage);
                 }else {
-                    notifyResult(textToTranslate, partialResult, null, currentResultID, false, TranslateListener.ResultType.NORMAL, inputLanguage, outputLanguage);
+                    notifyResult(textToTranslate, partialResult, null, rid(), false, TranslateListener.ResultType.NORMAL, inputLanguage, outputLanguage);
                 }
                 j++;
                 //decoded candidates are conversation content: logged only in debuggable builds (PrivacyLog), never in release

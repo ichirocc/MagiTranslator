@@ -142,6 +142,7 @@ object NanoJaVi {
         if (!jaVi && !(from == "vi" && to == "ja")) return null
         if (model == null) { Log.i(TAG, "skipped: not ready"); prepare(); return null }
         if (System.currentTimeMillis() < pausedUntil) { Log.i(TAG, "skipped: quota pause"); return null }
+        if (!nie.translator.rtranslator.tools.AppForeground.isForeground()) { Log.i(TAG, "skipped: app in the background (AICore blocks it)"); return null }
         if (text.isBlank()) return null
         val found = NanoViNames.found(text, names ?: "", jaVi)
         return lane.submit(java.util.concurrent.Callable { translate(text, jaVi, found) })
