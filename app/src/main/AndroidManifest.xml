@@ -36,6 +36,10 @@
 
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- magi.194: Android 17 (API 37) blocks direct NPU access (NNAPI included) for apps targeting it unless they
+         declare this feature; not required, so the app still installs everywhere -->
+    <uses-feature android:name="android.hardware.npu" android:required="false" />
+
     <application
         android:name="nie.translator.rtranslator.Global"
         android:enableOnBackInvokedCallback="true"
