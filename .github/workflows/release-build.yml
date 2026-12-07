@@ -128,6 +128,8 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PromptContextTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NameHints.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NameHintsTest.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/JaFixGuard.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/JaFixGuardTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/TextHistory.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/TextHistoryTest.java \
             app/src/main/java/nie/translator/rtranslator/tools/gui/FontScale.java \
@@ -142,6 +144,7 @@ jobs:
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplitTest   # simultaneous: parts cut at pauses
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.PromptContextTest   # previous part's text as Whisper's prompt
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHintsTest   # names (古田さん) given to Whisper
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.JaFixGuardTest   # when Nano's proofread Japanese is used (magi.177)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.JaCareAsrFixTest   # 移乗 misheard as 異常
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.CareFrameFixTest   # 教室 -> 居室 in a care phrase
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.SingingDetectorTest   # songs are not translated
