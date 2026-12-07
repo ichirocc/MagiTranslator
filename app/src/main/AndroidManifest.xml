@@ -93,6 +93,10 @@
         <service android:name="nie.translator.rtranslator.voice_translation._text_translation.TranslationKeepAliveService"
             android:foregroundServiceType="dataSync"
             android:exported="false" />
+        <!-- magi.193: NNAPI measurement in a process of its own (a vendor-driver crash cannot take the app down) -->
+        <service android:name=".npu.NpuProbeService"
+            android:process=":npuprobe"
+            android:exported="false" />
         <service android:name=".downloader.DownloaderService"
             android:foregroundServiceType="dataSync" />
 

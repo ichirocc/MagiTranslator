@@ -15,6 +15,10 @@ jni = ["dep:jni"]
 fp-contract = []
 no-fp-contract = []
 
+[lints.rust]
+# magi.193: RUSTFLAGS="--cfg nnapi_check" type-checks the Android-only NNAPI code on any host
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(nnapi_check)'] }
+
 [dependencies]
 jni = { version = "0.21", optional = true }
 

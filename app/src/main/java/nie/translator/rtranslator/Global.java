@@ -115,6 +115,9 @@ public class Global extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        //magi.193: the NNAPI probe's own process needs none of the app's start-up (models, AICore, logs)
+        String proc = android.app.Application.getProcessName();
+        if (proc != null && proc.endsWith(":npuprobe")) return;
         //magi.188: setting geluNeon off (A/B of the speed; on by default): the native library's Gelu runs scalar. Read
         //once by the library at its first Gelu, so set here before any model runs; a change applies after a restart
         if (!androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean("geluNeon", true)) {
@@ -125,6 +128,7 @@ public class Global extends Application {
         nie.translator.rtranslator.tools.AppForeground.init(this);  //magi.175: Nano is not called in the background
         nie.translator.rtranslator.tools.CrashLog.install(this);  //keeps the last crash for Settings > show log
         mainHandler = new Handler(Looper.getMainLooper());
+        nie.translator.rtranslator.npu.NpuProbe.schedule(this, mainHandler);   //magi.193: NNAPI measurement, once per version
         nie.translator.rtranslator.tools.AudioDump.init(this);  //optional: the recognised Japanese audio for debugging
         nie.translator.rtranslator.tools.PrivacyLog.init(this);  //no conversation content in release logs
         //first line of every log: which build and device (a log alone tells what was running)
