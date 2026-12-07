@@ -849,13 +849,27 @@ public class WalkieTalkieService extends VoiceTranslationService {
         notifyMicActivated();
     }
 
+    /** magi.179: the one row left when the other was dropped ([(und)]: silence, wrong script) is translated only when
+     *  Whisper was not very unsure of it (average log probability); a provisional value, see the "score" log lines */
+    private static final double ONE_ROW_MIN_SCORE = -1.5;
+
     private void compareResults(NeuralNetworkApiResult firstResult, NeuralNetworkApiResult secondResult) {
         if(isMetaText(firstResult.getText()) && !isMetaText(secondResult.getText())){
-            translate(secondResult.getText(), secondLanguage, firstLanguage, TRANSLATOR_BEAM_SIZE, false, secondResultTranslateListener);
+            if (secondResult.getConfidenceScore() >= ONE_ROW_MIN_SCORE) {
+                translate(secondResult.getText(), secondLanguage, firstLanguage, TRANSLATOR_BEAM_SIZE, false, secondResultTranslateListener);
+            } else {
+                Log.i("walkieTalkie", "one row left, too unsure (" + secondResult.getConfidenceScore() + "): not translated");
+                skipResult();
+            }
             return;
         }
         if(isMetaText(secondResult.getText()) && !isMetaText(firstResult.getText())){
-            translate(firstResult.getText(), firstLanguage, secondLanguage, TRANSLATOR_BEAM_SIZE, false, firstResultTranslateListener);
+            if (firstResult.getConfidenceScore() >= ONE_ROW_MIN_SCORE) {
+                translate(firstResult.getText(), firstLanguage, secondLanguage, TRANSLATOR_BEAM_SIZE, false, firstResultTranslateListener);
+            } else {
+                Log.i("walkieTalkie", "one row left, too unsure (" + firstResult.getConfidenceScore() + "): not translated");
+                skipResult();
+            }
             return;
         }
         translator.detectLanguage(firstResult, secondResult, false, new CustomLocale[]{firstLanguage, secondLanguage}, new Translator.DetectMultiLanguageListener() {

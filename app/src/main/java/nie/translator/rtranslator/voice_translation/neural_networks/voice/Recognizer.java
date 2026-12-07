@@ -1491,6 +1491,8 @@ public class Recognizer extends NeuralNetworkApi {
 
     /** an empty result for a chunk that is not transcribed (stop()), in the form its request expects */
     private void answerDropped(DataContainer d) {
+        //magi.179: its Gemini job is not wanted any more (the gate's count is released by the job's done())
+        if (d.gemini != null) { d.gemini.cancel(true); d.gemini = null; }
         if (d.reportAsMulti) {
             emitNeResult(d, UNDEFINED_TEXT, 0);
         } else if (d.languageCode2 != null && !d.neDual) {

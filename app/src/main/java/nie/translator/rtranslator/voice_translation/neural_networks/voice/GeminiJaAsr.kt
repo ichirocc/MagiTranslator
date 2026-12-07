@@ -46,6 +46,8 @@ object GeminiJaAsr {
         @Volatile var rec: SpeechRecognizer? = null
         @Volatile var mode = "?"
         @Volatile var unusableUntil = 0L
+        /** real failures in a row (timeout, error, too slow for the recognizer); recognizer lane thread only (magi.179) */
+        var failStreak = 0
     }
     private val LANGS = mapOf(
         "ja" to Lang("ja", Locale.JAPAN, KEY),
@@ -59,7 +61,8 @@ object GeminiJaAsr {
     @JvmStatic
     fun enabled(context: Context, lang: String?): Boolean {
         val l = LANGS[lang] ?: return false
-        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getBoolean(l.key, false)
+        return System.currentTimeMillis() >= l.unusableUntil   //magi.179: resting after failures in a row (or not loaded)
+                && androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getBoolean(l.key, false)
     }
 
     private fun client(l: Lang, m: Int): SpeechRecognizer = SpeechRecognition.getClient(speechRecognizerOptions {
@@ -151,7 +154,13 @@ object GeminiJaAsr {
         if (!nie.translator.rtranslator.tools.AppForeground.isForeground()) { Log.i(TAG, "skipped: app in the background, Whisper used"); return null }
         val queued = System.currentTimeMillis()
         AiCoreGate.asrQueued()
-        return lane.submit(java.util.concurrent.Callable { try { recognize(l, audio, queued) } finally { AiCoreGate.asrDone() } })
+        //magi.179: done() runs once whatever happens (finished, failed, or cancelled before it started). The finally
+        //inside the job never ran for a part cancelled while it waited in the lane (stop(), a timeout behind a slow
+        //part): the gate's count stayed up and every later Nano call waited its 3 s
+        val task = object : java.util.concurrent.FutureTask<String?>(java.util.concurrent.Callable { recognize(l, audio, queued) }) {
+            override fun done() { AiCoreGate.asrDone() }
+        }
+        return try { lane.execute(task); task } catch (e: java.util.concurrent.RejectedExecutionException) { AiCoreGate.asrDone(); null }
     }
 
     /** the wait allowed for a started part once the recognizer reaches it (it has run since it arrived) */
@@ -176,6 +185,7 @@ object GeminiJaAsr {
     //length + 4 s (a 10 s part could wait 14 s and then still go to Whisper); file input measured 4.6 s for 10.6 s
 
     private fun recognize(l: Lang, audio: FloatArray, queued: Long): String? {
+        if (Thread.currentThread().isInterrupted) return null
         val r = l.rec ?: return null
         val pcm = ByteArray(audio.size * 2)
         for (i in audio.indices) {
@@ -194,8 +204,12 @@ object GeminiJaAsr {
         try {
             java.io.FileOutputStream(wav).use { out -> out.write(wavHeader(pcm.size)); out.write(pcm) }
         } catch (e: java.io.IOException) { Log.w(TAG, "wav: ${e.message}"); return null }
-        val ended = runBlocking {
-            withTimeoutOrNull(audioMs + EXTRA_WAIT_MS) {
+        //magi.179: the lane stops soon after the recognizer has given the part to Whisper (it went on for the part's
+        //length + 4 s, and the parts behind it waited)
+        val laneBudgetMs = minOf(audioMs + EXTRA_WAIT_MS, waitMs(audio) + 500L)
+        var interrupted = false
+        val ended = try { runBlocking {
+            withTimeoutOrNull(laneBudgetMs) {
                 var stop = false
                 try {
                     AudioSource.fromFile(wav).use { source ->
@@ -220,15 +234,29 @@ object GeminiJaAsr {
                 }
                 true
             }
+        } } catch (_: InterruptedException) {
+            interrupted = true   //cancelled by the recognizer (given up on, or stop())
+            null
+        } finally {
+            wav.delete()
         }
-        wav.delete()
         val ms = System.currentTimeMillis() - t0
         val out = text.toString().trim()
         val verdict = when {
+            interrupted -> "cancelled"
             ended == null -> "timeout"
             error != null -> "error $error"
             out.isEmpty() -> "nothing heard"
             else -> "ok"
+        }
+        //magi.179: 2 real failures in a row: Whisper alone for 60 s. A cancel counts only when the recognizer gave up
+        //because it was too slow (not stop()); "nothing heard" is an answer, not a failure
+        val realFailure = verdict == "timeout" || verdict.startsWith("error") || (interrupted && ms >= waitMs(audio) - 500L)
+        if (verdict == "ok" || verdict == "nothing heard") {
+            l.failStreak = 0
+        } else if (realFailure && ++l.failStreak >= 2) {
+            l.unusableUntil = System.currentTimeMillis() + 60_000L
+            Log.w(TAG, "${l.code}: ${l.failStreak} failures in a row (last: $verdict): Whisper alone for 60 s")
         }
         Log.i(TAG, "$verdict in $ms ms after ${t0 - queued} ms in line (${l.code} ${l.mode}, audio $audioMs ms): " + PrivacyLog.text(out))
         Log.i("metrics", "asr engine=gemini lang=${l.code} audio_ms=$audioMs ms=$ms wait_ms=${t0 - queued} rtf=${if (audioMs == 0L) 0.0 else Math.round(ms * 100.0 / audioMs) / 100.0} verdict=${verdict.substringBefore(' ')}")
