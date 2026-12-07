@@ -14,7 +14,8 @@ import java.util.regex.Pattern;
  * word of it, becomes that word: 教室 / 京室 / 去室 -> 居室 (きょしつ), 遅れ / お釣れ -> お連れ (おつれ). Forms
  * seen for the first time are fixed as well, when their reading is in {@link #READ}. Words that are right where
  * they stand (浴室, 病室, お入れ, お戻し ...) are in {@link #VALID} and never changed; two words as near: unchanged.
- * And 「〜さんをベッドから車椅子に移して / 移動します」 -> 移乗 (only after a person: 荷物を...移して stays).
+ * And 「〜さんをベッドから車椅子に移して / 移動します」 -> 移乗 (only after a person: 荷物を...移して stays); magi.197:
+ * ストレッチャー as a place, ペット / ベット -> ベッド and 車いす -> 車椅子 inside that frame, を / が / の after the person.
  * Device magi.162 (Source 22-25), desk-checked on 34 sentences (frame4.py). Plain Java, unit-tested (CareFrameFixTest).
  */
 public final class CareFrameFix {
@@ -44,7 +45,12 @@ public final class CareFrameFix {
     private static final String PERSON = "(さん|様|さま)を";
     //〜さんを、 X に/へ Y して|します|しました|しましょう (してください starts with して)
     private static final Pattern FRAME = Pattern.compile(PERSON + "(、?)([^、。をにへ]{1,6}?)([にへ])(お[^、。しす]{1,3}|[^、。しすおにへ]{1,3})(して|します|しました|しましょう)");
-    private static final Pattern TRANSFER = Pattern.compile(PERSON + "((?:ベッド|車椅子)から(?:ベッド|車椅子)に)(移し|移動し|移動|異常し|以上し)(て|ます)");
+    //magi.197: transfer places widened: ストレッチャー (asked 12-08), and the forms both recognizers gave for the bed and
+    //the wheelchair on 12-08 07:19-07:20 (ペットから車椅子 from Gemini and Whisper, ベット, 車いす, くるまいす); the
+    //person may be followed by を, が or の (Gemini: 古田さんがベッドから...); the place words are written right
+    private static final String TRANSFER_PLACE = "ベッド|ベット|ペット|車椅子|車いす|くるまいす|クルマイス|ストレッチャー";
+    private static final Pattern TRANSFER = Pattern.compile("(さん|様|さま)([をがの])((?:" + TRANSFER_PLACE + ")から(?:" + TRANSFER_PLACE + ")に)(移し|移動し|移動|異常し|以上し|移乗し|移乗)(て|ます)");
+    private static final Pattern BED = Pattern.compile("ベット|ペット"), CHAIR = Pattern.compile("車いす|くるまいす|クルマイス");
 
     /** @param changes when not null, gets "rule before->after" for each change (the log) */
     public static String fix(String ja, List<String> changes) {
@@ -52,9 +58,11 @@ public final class CareFrameFix {
         Matcher t = TRANSFER.matcher(ja);
         StringBuffer sb = new StringBuffer();
         while (t.find()) {
-            String verb = t.group(3), to = verb.endsWith("し") ? "移乗し" : "移乗";
-            if (changes != null) changes.add("transfer " + verb + "->" + to);
-            t.appendReplacement(sb, Matcher.quoteReplacement(t.group(1) + "を" + t.group(2) + to + t.group(4)));
+            String verb = t.group(4), to = verb.endsWith("し") ? "移乗し" : "移乗";
+            String places = CHAIR.matcher(BED.matcher(t.group(3)).replaceAll("ベッド")).replaceAll("車椅子");
+            if (changes != null && !verb.equals(to)) changes.add("transfer " + verb + "->" + to);
+            if (changes != null && !places.equals(t.group(3))) changes.add("transfer_place " + t.group(3) + "->" + places);
+            t.appendReplacement(sb, Matcher.quoteReplacement(t.group(1) + t.group(2) + places + to + t.group(5)));
         }
         t.appendTail(sb);
         Matcher m = FRAME.matcher(sb.toString());
