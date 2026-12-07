@@ -304,10 +304,6 @@
     <string name="log_clear">Delete</string>
     <string name="log_clear_confirm">The log and all the saved recognition audio (Download/MagiTranslator) are deleted.</string>
     <string name="description_selected">Selected</string>
-    <string name="preference_title_online_key">Online translation key (Microsoft Translator)</string>
-    <string name="preference_description_online_key">Optional. With a key, a sentence is also sent to Microsoft Translator, and its answer is used when it arrives before the on-device one and passes the checks. Empty: everything stays on the device.</string>
-    <string name="preference_title_online_region">Online translation region</string>
-    <string name="preference_description_online_region">Only if your Microsoft Translator key needs one (e.g. japaneast); usually empty.</string>
     <string name="text_history">History</string>
     <string name="text_history_empty">No translations yet</string>
     <string name="text_history_clear">Clear history</string>

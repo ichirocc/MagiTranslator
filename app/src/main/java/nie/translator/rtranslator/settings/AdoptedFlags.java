@@ -30,6 +30,9 @@ public final class AdoptedFlags {
             {"genAiSpeechProbe", null},         // trial button: Gemini Nano speech recognition (done: geminiJaAsr)
     };
 
+    /** settings that no longer exist: removed from the store at start (magi.185: the Microsoft Translator key is a secret) */
+    public static final String[] REMOVED = {"onlineTranslatorKey", "onlineTranslatorRegion"};
+
     /** at start, before any of these settings is read (Global.onCreate) */
     public static void apply(SharedPreferences sp) {
         SharedPreferences.Editor e = null;
@@ -41,6 +44,9 @@ public final class AdoptedFlags {
                 if (e == null) e = sp.edit();
                 e.putBoolean((String) h[0], (Boolean) h[1]);
             }
+        }
+        for (String k : REMOVED) {
+            if (sp.contains(k)) { if (e == null) e = sp.edit(); e.remove(k); }
         }
         if (e != null) e.commit();   //synchronously: the lines right after read them
     }
