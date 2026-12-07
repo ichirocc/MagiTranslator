@@ -32,7 +32,7 @@ public final class TranslationValidator {
     static final java.util.regex.Pattern JA_NEG_MEANING = java.util.regex.Pattern.compile("ませんか|だめ|思わぬ|なけれ|苦手|よかったら|ないように|ううん|ダメ|駄目|いいえ|^いえ|[、。\\s]いえ[、。]|けっこう|結構|まだ(?:です|[。]|$)|嫌い|きらい|防[ぐぎ]|避け|づらい|にくい|違[いうっ]|おかしい|悪い|わるい|不在|無意識|残念|大丈夫|ゆっくりで|[るぐむぶつすくう]な[！!]|[るぐむぶつすく]なって|せず(?![っつ])|でなく|いやです|やめた方|久しぶり|不足|不勉強|拒否|席を外|予防|平気|禁食|滑り止め|洗い残し|抜けて|しか[^。！？]{0,12}?(?:ない|ません)|まだなん|遠慮しておきます|遠慮します|(?<!よう)に気をつけ");
 
     /** magi.180: a "cannot" form in Japanese (potential + ない) and "difficult" in the Nepali say the same */
-    static final java.util.regex.Pattern JA_POTENTIAL_NEG = java.util.regex.Pattern.compile("(?:られ|[えけげせねべめれ])(?:ない|ません)|そうに(?:ない|ありません|もない)");
+    static final java.util.regex.Pattern JA_POTENTIAL_NEG = java.util.regex.Pattern.compile("(?:られ|[えけげせねべめれ])(?:ない(?!で(?![すし]))|ません)|そうに(?:ない|ありません|もない)");
     static final java.util.regex.Pattern NE_DIFFICULT = java.util.regex.Pattern.compile("गाह्रो|मुस्किल|कठिन");
 
     static final java.util.regex.Pattern NE_DIRECTION = java.util.regex.Pattern.compile("उत्तर|दक्षिण|पूर्व|पश्चिम");
