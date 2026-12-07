@@ -17,8 +17,18 @@ public final class NanoViCheck {
     private static final Pattern JA_NEG = Pattern.compile("ない|ません|ないで|ぬ|ず[、。に]|ずに|禁止|だめ|ダメ|いけない");
     private static final Pattern JA_NOT_NEG = Pattern.compile("少ない|危ない|違いない|もったいない|汚い");
     /** bare "không" is not used for vi -> ja: it also ends a yes/no question (có ... không?) */
-    private static final Pattern VI_NEG_ANY = Pattern.compile("(?iU)\\b(không|đừng|chưa|chẳng|cấm|chớ)\\b");
-    private static final Pattern VI_NEG_STRONG = Pattern.compile("(?iU)\\b(đừng|chưa|chẳng|cấm|chớ|không được|không nên|không phải)\\b");
+    //magi.197: no (?U) flag: Android's regex engine (ICU) does not support UNICODE_CHARACTER_CLASS, so the class failed
+    //to initialise on the phone and every Nano ja->vi answer fell back to HY-MT (2.5-6.9 s); the desktop JDK of the
+    //tests accepts it, so the tests passed. Word edges are Unicode letters / marks / digits written out, and the text
+    //is lowercased (and NFC) before matching instead of (?i), which is ASCII-only on the JDK
+    private static final String EDGE_L = "(?<![\\p{L}\\p{M}\\p{N}])", EDGE_R = "(?![\\p{L}\\p{M}\\p{N}])";
+    private static final Pattern VI_NEG_ANY = Pattern.compile(EDGE_L + "(không|đừng|chưa|chẳng|cấm|chớ)" + EDGE_R);
+    private static final Pattern VI_NEG_STRONG = Pattern.compile(EDGE_L + "(đừng|chưa|chẳng|cấm|chớ|không được|không nên|không phải)" + EDGE_R);
+
+    /** the Vietnamese text as the patterns above expect it: NFC, lowercase */
+    private static String viKey(String vi) {
+        return java.text.Normalizer.normalize(vi, java.text.Normalizer.Form.NFC).toLowerCase(java.util.Locale.ROOT);
+    }
 
     /** first non-empty line, without a label or quotes the model may add */
     public static String clean(String out) {
@@ -72,7 +82,7 @@ public final class NanoViCheck {
         if ((vi.contains("(") || vi.contains("（")) && !(ja.contains("(") || ja.contains("（"))) return "rejected (an explanation in brackets)";
         String n = numbers(ja, vi);
         if (!n.equals("ok")) return n;
-        if (JA_NEG.matcher(JA_NOT_NEG.matcher(ja).replaceAll("")).find() && !VI_NEG_ANY.matcher(vi).find()) return "rejected (negation lost)";
+        if (JA_NEG.matcher(JA_NOT_NEG.matcher(ja).replaceAll("")).find() && !VI_NEG_ANY.matcher(viKey(vi)).find()) return "rejected (negation lost)";
         return "ok";
     }
 
@@ -97,7 +107,7 @@ public final class NanoViCheck {
         if ((ja.contains("(") || ja.contains("（")) && !(vi.contains("(") || vi.contains("（"))) return "rejected (an explanation in brackets)";
         String n = numbers(vi, ja);
         if (!n.equals("ok")) return n;
-        if (VI_NEG_STRONG.matcher(vi).find() && !JA_NEG.matcher(ja).find() && !ja.contains("まだ") && !ja.matches("(?s).*な[。！!]?$")) return "rejected (negation lost)";
+        if (VI_NEG_STRONG.matcher(viKey(vi)).find() && !JA_NEG.matcher(ja).find() && !ja.contains("まだ") && !ja.matches("(?s).*な[。！!]?$")) return "rejected (negation lost)";
         return "ok";
     }
 }
