@@ -141,6 +141,14 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         notifyItemInserted(getItemCount() - 1);
     }
 
+    /** magi.191: removes the bubble with this ID (no-op when it is not shown) */
+    public void removeMessage(long messageID) {
+        int index = getMessageIndex(messageID);
+        if (index < 0) return;
+        messages.remove(index);
+        notifyItemRemoved(index);
+    }
+
     public void setMessage(int index, GuiMessage message) {
         messages.set(index, message);
         //notifyItemRangeChanged(0, getItemCount());

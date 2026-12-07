@@ -17,6 +17,9 @@ object AiCoreGate {
     /** a recognition was queued (call [asrDone] when it ends, also on failure) */
     @JvmStatic fun asrQueued() { asr.incrementAndGet() }
 
+    /** magi.191: a recognition is queued or running now */
+    @JvmStatic fun asrBusy(): Boolean = asr.get() > 0
+
     @JvmStatic fun asrDone() {
         //desk review magi.170: no set(0) here, it could wipe out a recognition queued in between
         if (asr.decrementAndGet() == 0) synchronized(lock) { lock.notifyAll() }

@@ -901,7 +901,8 @@ public class WalkieTalkieService extends VoiceTranslationService {
     private void translate(final String textToTranslate, final CustomLocale languageInput, final CustomLocale languageOutput, int beamSize, boolean saveResults, final Translator.TranslateListener responseListener){
         if(!isMetaText(textToTranslate)) {
             //magi.176: ja->ne with setting jaFixDraft: a draft now, the proofread sentence later (ordinary translate otherwise)
-            translator.translateDraftFirst(textToTranslate, languageInput, languageOutput, beamSize, saveResults, Global.RTranslatorMode.WALKIE_TALKIE_MODE, responseListener);
+            final Translator.TranslateListener listener = earlyBubble(textToTranslate, languageInput, languageOutput, responseListener);
+            translator.translateDraftFirst(textToTranslate, languageInput, languageOutput, beamSize, saveResults, Global.RTranslatorMode.WALKIE_TALKIE_MODE, listener);
         }else{
             Log.i("walkieTalkie", "skipped translation of: "+nie.translator.rtranslator.tools.PrivacyLog.text(textToTranslate)+" because it is meta text");
             partDone();
@@ -909,6 +910,76 @@ public class WalkieTalkieService extends VoiceTranslationService {
             startVoiceRecorder();
             notifyMicActivated();
         }
+    }
+
+    // ---- magi.191: the recognised sentence shown at once ----
+    public static final String KEY_EARLY_BUBBLE = "earlySourceBubble";
+    /** an early bubble that no result reached in this time is taken away (translation cancelled or lost) */
+    private static final long EARLY_BUBBLE_TIMEOUT_MS = 60_000;
+    private static final String EARLY_BUBBLE_TEXT = "…";
+    /** IDs of early bubbles: negative (translator result IDs count up from 0; -1 means "no ID") */
+    private long nextEarlyBubbleId = -2;
+
+    /**
+     * magi.191: before the translation starts, the recognised sentence is shown in a bubble of its own with "…" for
+     * the translation, so the speaker sees at once what was heard (and can say it again before showing the screen).
+     * The returned listener passes every result to the original one under the early bubble's ID, so the drafts and
+     * the final translation fill that same bubble (one utterance, one bubble). Only the first result ID of this
+     * translation is mapped; another one (not expected) keeps its own. A final result with nothing to say, a
+     * failure, or no result in time: the early bubble is taken away. Setting earlySourceBubble (on by default).
+     */
+    private Translator.TranslateListener earlyBubble(final String text, final CustomLocale in, final CustomLocale out, final Translator.TranslateListener target) {
+        if (text == null || text.trim().isEmpty()
+                || !androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean(KEY_EARLY_BUBBLE, true)) {
+            return target;
+        }
+        final boolean mine = target == firstResultTranslateListener;
+        final long[] bubble = {0};      //main thread only
+        final long[] mapped = {Long.MIN_VALUE};
+        final boolean[] ended = {false};
+        final Runnable expire = () -> {
+            if (ended[0] || mapped[0] != Long.MIN_VALUE || bubble[0] == 0) return;
+            ended[0] = true;
+            Log.i("walkieTalkie", "early bubble " + bubble[0] + " taken away: no translation came");
+            notifyMessageRemoved(bubble[0]);
+        };
+        mainHandler.post(() -> {
+            bubble[0] = nextEarlyBubbleId--;
+            GuiMessage early = new GuiMessage(new Message(text, WalkieTalkieService.this, EARLY_BUBBLE_TEXT), in, out, bubble[0], mine, false);
+            notifyMessage(early);
+            addOrUpdateMessage(early);
+            mainHandler.postDelayed(expire, EARLY_BUBBLE_TIMEOUT_MS);
+            Log.i("metrics", "early_bubble id=" + bubble[0]);
+        });
+        return new Translator.TranslateListener() {
+            @Override
+            public void onTranslatedText(String textToTranslate, String translatedText, String[] synonyms, long resultID, boolean isFinal, ResultType resultType, CustomLocale inputLanguage, CustomLocale outputLanguage) {
+                //delivered on the main thread, after the post above (queued before the translation started)
+                long id = resultID;
+                if (!ended[0] && bubble[0] != 0 && (mapped[0] == Long.MIN_VALUE || mapped[0] == resultID)) {
+                    mapped[0] = resultID;
+                    id = bubble[0];
+                    mainHandler.removeCallbacks(expire);
+                    if (isFinal) {
+                        ended[0] = true;
+                        if (translatedText == null || translatedText.trim().isEmpty()) notifyMessageRemoved(id);
+                    }
+                }
+                target.onTranslatedText(textToTranslate, translatedText, synonyms, id, isFinal, resultType, inputLanguage, outputLanguage);
+            }
+
+            @Override
+            public void onFailure(int[] reasons, long value) {
+                mainHandler.post(() -> {
+                    if (!ended[0] && bubble[0] != 0) {
+                        ended[0] = true;
+                        mainHandler.removeCallbacks(expire);
+                        notifyMessageRemoved(bubble[0]);
+                    }
+                });
+                target.onFailure(reasons, value);
+            }
+        };
     }
 
     /**

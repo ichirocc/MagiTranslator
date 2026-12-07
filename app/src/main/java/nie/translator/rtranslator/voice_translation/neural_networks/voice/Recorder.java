@@ -141,6 +141,7 @@ public class Recorder {
 
 
     public Recorder(Global global, boolean useBluetoothHeadset, @NonNull Callback callback, @Nullable HeadsetCallback bluetoothHeadsetCallback, VadSilero vad) {
+        LIVE.add(this);   //magi.191: anyRecording()
         this.useBluetoothHeadset = useBluetoothHeadset;
         this.global = global;
         // n to n: the speakers are 1-3 m away, their voice is less above the room's sound than at the phone
@@ -397,6 +398,18 @@ public class Recorder {
 
     public boolean isRecording() {
         return isRecording;
+    }
+
+    /** magi.191: every live recorder (weakly held), so other parts can ask whether speech is being captured now */
+    private static final java.util.Set<Recorder> LIVE = java.util.Collections.synchronizedSet(
+            java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>()));
+
+    /** magi.191: true while any recorder is capturing speech (voice started, not yet ended) */
+    public static boolean anyRecording() {
+        synchronized (LIVE) {
+            for (Recorder r : LIVE) if (r != null && r.isRecording) return true;
+        }
+        return false;
     }
 
     /**

@@ -72,6 +72,26 @@ object NanoJaFix {
     @JvmStatic
     fun timeoutMs(): Long = TIMEOUT_MS
 
+    /**
+     * magi.191: a reason not to proofread this sentence now, null when it may run. The proofreading is the one
+     * AICore call that can be left out (the draft is confirmed as it is):
+     *  - the phone is warm (thermal status MODERATE or above): AICore and the CPU slow down, recognition and
+     *    translation get the time;
+     *  - speech is being captured or recognised now: the next utterance's Gemini recognition needs AICore soon,
+     *    and a proofreading in front of it would make it wait (AiCoreGate only holds back calls not yet started).
+     */
+    @JvmStatic
+    fun skipReason(context: Context): String? {
+        val pm = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+        val thermal = try { pm?.currentThermalStatus ?: 0 } catch (_: Throwable) { 0 }
+        return when {
+            thermal >= android.os.PowerManager.THERMAL_STATUS_MODERATE -> "thermal=$thermal"
+            Recorder.anyRecording() -> "speech being recorded"
+            AiCoreGate.asrBusy() -> "recognition running"
+            else -> null
+        }
+    }
+
     /** loads a Nano 4+ model in the background; FAST first (a short fix, speed matters) */
     @JvmStatic
     fun prepare() {

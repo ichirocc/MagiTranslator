@@ -84,6 +84,12 @@
             android:summary="@string/preference_description_conversation_mode"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="earlySourceBubble"
+            android:defaultValue="true"
+            android:title="@string/preference_title_early_source_bubble"
+            android:summary="@string/preference_description_early_source_bubble"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="micNoiseSuppressor"
             android:defaultValue="false"
             android:title="@string/preference_title_mic_noise_suppressor"
