@@ -185,16 +185,32 @@ fn values(n: usize, seed: u64, a: f32) -> Vec<f32> {
 }
 
 pub(crate) fn f16_bits(v: f32) -> u16 {
-    // round to nearest even (normal range is all the probe needs; tiny values flush to zero)
+    // round to nearest even, subnormals included (desk check magi.196: LayerNorm's eps is one); NaN stays NaN
     let x = v.to_bits();
     let sign = ((x >> 16) & 0x8000) as u16;
-    let exp = ((x >> 23) & 0xff) as i32 - 127 + 15;
+    let e32 = ((x >> 23) & 0xff) as i32;
     let man = x & 0x7f_ffff;
-    if exp <= 0 {
-        return sign;
+    if e32 == 0xff {
+        return sign | 0x7c00 | if man != 0 { 0x200 } else { 0 };
     }
+    let exp = e32 - 127 + 15;
     if exp >= 31 {
         return sign | 0x7c00;
+    }
+    if exp <= 0 {
+        if exp < -10 {
+            return sign;
+        }
+        // subnormal: the implicit 1 joins the mantissa, shifted right by 14 - exp in all
+        let m = man | 0x80_0000;
+        let shift = (14 - exp) as u32;
+        let mut h = m >> shift;
+        let rest = m & ((1 << shift) - 1);
+        let halfway = 1 << (shift - 1);
+        if rest > halfway || (rest == halfway && (h & 1) == 1) {
+            h += 1;
+        }
+        return sign | h as u16;
     }
     let mut h = ((exp as u32) << 10) | (man >> 13);
     let rest = man & 0x1fff;
@@ -673,6 +689,16 @@ mod tests {
             assert!((back - v).abs() <= v.abs() * 1e-3 + 1e-4, "{v} -> {back}");
         }
         assert_eq!(f16_bits(1.0), 0x3c00);
+        // subnormals (desk check magi.196) and the edges
+        assert_eq!(f16_bits(5.960464477539063e-8), 0x0001);   // the smallest
+        assert_eq!(f16_bits(6.0e-8), 0x0001);
+        assert_eq!(f16_bits(2.0e-8), 0x0000);                  // below half of the smallest
+        assert_eq!(f16_bits(6.097555160522461e-5), 0x03ff);   // the largest subnormal
+        assert_eq!(f16_bits(6.103515625e-5), 0x0400);         // the smallest normal
+        assert_eq!(f16_bits(65504.0), 0x7bff);
+        assert_eq!(f16_bits(1.0e6), 0x7c00);
+        assert!(f16_value(f16_bits(f32::NAN)).is_nan() || !f16_value(f16_bits(f32::NAN)).is_finite());
+        for h in 1u16..0x400 { assert_eq!(f16_bits(f16_value(h)), h, "subnormal {h:#x}"); }
         assert_eq!(f16_bits(-2.0), 0xc000);
     }
 

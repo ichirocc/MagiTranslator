@@ -6,7 +6,7 @@
 //! (1500 positions, the app's Japanese export; other lengths stay on the CPU).
 //!
 //! Float16 needs care (reports: an fp16 head underflowed on every Pixel 9 Pro accelerator, POW returned NaN on its
-//! TPU): LayerNorm squares x - mean after dividing it by 16 (Whisper's residual stream reaches hundreds; 300^2 is past
+//! TPU): LayerNorm works on x / 64 (Whisper's residual stream reaches hundreds; 300^2, and a row's sum, are past
 //! float16's 65504), no POW anywhere, GELU in its tanh form (no erf in NNAPI; differs from the exact GELU by < 1e-3).
 //! So the result is close to, not bit-identical with, the CPU encoder: the first runs are checked against the CPU
 //! (cosine of the hidden states); a poor match or a NaN switches the NPU off for the session.
@@ -158,19 +158,22 @@ impl<G: Graph> B<G> {
         self.m.op(OP_SOFTMAX, &[x, beta], &[y])?;
         Ok(y)
     }
-    /// LayerNorm with x - mean divided by 16 before it is squared (float16 range), eps scaled to match
+    /// LayerNorm on x / 64 (desk check magi.196): MEAN sums 768 values, and a float16 accumulator overflows at
+    /// 65504 (a row of 300s sums to 230400; its squares much sooner); x / 64 keeps both sums in range for values to a
+    /// few thousand. LayerNorm does not change with the scale; eps is scaled to match, floored at float16's smallest
+    /// value so it is not 0 (0 would give rsqrt(0) = inf on a constant row)
     fn layer_norm(&mut self, x: u32, n: &Norm, rows: u32) -> Result<u32, String> {
         let dims = [rows, D as u32];
-        let mean = self.mean_last(x, rows)?;
-        let d = self.bin(OP_SUB, x, mean, &dims)?;
-        let s = self.c(1.0 / 16.0)?;
-        let ds = self.bin(OP_MUL, d, s, &dims)?;
-        let sq = self.bin(OP_MUL, ds, ds, &dims)?;
+        let s = self.c(1.0 / 64.0)?;
+        let xs = self.bin(OP_MUL, x, s, &dims)?;
+        let mean = self.mean_last(xs, rows)?;
+        let d = self.bin(OP_SUB, xs, mean, &dims)?;
+        let sq = self.bin(OP_MUL, d, d, &dims)?;
         let var = self.mean_last(sq, rows)?;
-        let eps = self.c(n.eps / 256.0)?;
+        let eps = self.c((n.eps / 4096.0).max(6.0e-8))?;
         let ve = self.bin(OP_ADD, var, eps, &[rows, 1])?;
         let r = self.un(OP_RSQRT, ve, &[rows, 1])?;
-        let nrm = self.bin(OP_MUL, ds, r, &dims)?;
+        let nrm = self.bin(OP_MUL, d, r, &dims)?;
         let g = self.w(&[D as u32], &n.gamma)?;
         let gx = self.bin(OP_MUL, nrm, g, &dims)?;
         let b = self.w(&[D as u32], &n.beta)?;
@@ -434,7 +437,13 @@ mod tests {
                         let x = v(self, ins[0]);
                         let xd = d(self, ins[0]);
                         let k = xd[1];
-                        (0..xd[0]).map(|r| x[r * k..(r + 1) * k].iter().sum::<f32>() / k as f32).collect()
+                        // a float16 graph sums in float16 here (the worst a driver may do): overflow shows as inf
+                        let r16 = |v: f32| crate::nnapi::f16_value(crate::nnapi::f16_bits(v));
+                        let f16 = self.f16[o];
+                        (0..xd[0]).map(|r| {
+                            let sum = x[r * k..(r + 1) * k].iter().fold(0f32, |a, v| if f16 { r16(a + v) } else { a + v });
+                            sum / k as f32
+                        }).collect()
                     }
                     OP_RSQRT => v(self, ins[0]).iter().map(|x| 1.0 / x.sqrt()).collect(),
                     OP_TANH => v(self, ins[0]).iter().map(|x| x.tanh()).collect(),
@@ -589,7 +598,10 @@ mod tests {
         let l = layer();
         let t = 5;
         // a residual stream in the hundreds, as Whisper's (LayerNorm's x*x is past float16 there)
-        let x: Vec<f32> = rnd(t * D, 7, 1.0).iter().enumerate().map(|(i, v)| v * if i % 97 == 0 { 400.0 } else { 3.0 }).collect();
+        // outlier channels to 3000 and whole rows near 300 (a float16 sum of such a row overflows unscaled)
+        let x: Vec<f32> = rnd(t * D, 7, 1.0).iter().enumerate().map(|(i, v)| {
+            if i % 97 == 0 { v * 3000.0 } else if i / D == 2 { 300.0 + v * 5.0 } else { v * 3.0 }
+        }).collect();
         let want = reference(&l, &x, t);
         for f16 in [false, true] {
             let got = graph_layer(&l, &x, t, f16);
