@@ -321,6 +321,8 @@
     <string name="preference_description_npu_encoder">音声認識の重い部分（エンコーダの12層）を NNAPI 経由で NPU に任せます。最初の2回は CPU の結果と照合し、合わなければ自動で CPU に戻ります。変更は再起動後に反映されます。</string>
     <string name="preference_title_gelu_neon">（試験）NEONでGELUを4つずつ計算</string>
     <string name="preference_description_gelu_neon">Whisperの計算の一部（GELU）をArm NEONで4つずつ行います。結果は同じで、速さだけが変わります（A/B評価用：ログの「Encoder done in」を比べます）。アプリの再起動後に効きます。</string>
+    <string name="status_recognizing">認識中…</string>
+    <string name="status_translating">翻訳中…</string>
     <string name="preference_title_early_source_bubble">聞き取った日本語を先に表示</string>
     <string name="preference_description_early_source_bubble">認識が終わった時点で、聞き取った文を「…」付きの吹き出しで先に出し、訳ができたら同じ吹き出しに入れます。</string>
     <string name="preference_title_mic_noise_suppressor">端末の雑音抑制を使う（評価中）</string>

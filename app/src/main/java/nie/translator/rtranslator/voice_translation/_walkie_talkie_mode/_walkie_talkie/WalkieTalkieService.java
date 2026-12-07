@@ -65,12 +65,39 @@ public class WalkieTalkieService extends VoiceTranslationService {
     private void partStarted() {
         partsInFlight.incrementAndGet();
         partsInFlightChanged = System.currentTimeMillis();
+        notifyBusy();
+    }
+
+    // ---- magi.197: what the app is doing, for the operator (asked 12-08: "frozen or working?") ----
+    /** parts given to the recogniser and not answered yet */
+    private final java.util.concurrent.atomic.AtomicInteger recognizing = new java.util.concurrent.atomic.AtomicInteger();
+    private int lastBusy = -1;   //main thread
+
+    private void recognitionStarted() {
+        recognizing.incrementAndGet();
+        notifyBusy();
+    }
+
+    private void recognitionDone() {
+        recognizing.updateAndGet(v -> Math.max(0, v - 1));
+        notifyBusy();
+    }
+
+    /** 1 recognising, 2 translating (a part recognised, its translation not shown yet), 0 idle; sent when it changes */
+    private void notifyBusy() {
+        mainHandler.post(() -> {
+            int state = recognizing.get() > 0 ? BUSY_RECOGNIZING : partsInFlight.get() > 0 ? BUSY_TRANSLATING : BUSY_IDLE;
+            if (state == lastBusy) return;
+            lastBusy = state;
+            notifyBusyState(state);
+        });
     }
 
     /** a part's translation was shown, failed or skipped (auto-mode results also pass here: never below 0) */
     private void partDone() {
         partsInFlight.updateAndGet(v -> Math.max(0, v - 1));
         partsInFlightChanged = System.currentTimeMillis();
+        notifyBusy();
     }
 
     // a Japanese part that stopped mid-sentence (「古田さんを」), waiting to go with the next part of its recording
@@ -251,6 +278,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
         manualVoiceHeard = false;
         partsInFlight.set(0);
         partsInFlightChanged = System.currentTimeMillis();
+        notifyBusy();
         if (mVoiceRecorder != null) {
             mVoiceRecorder.setPhraseSplitting(true);   //simultaneous: translated part by part while speaking
             mVoiceRecorder.setKeepListening(conversationMode());
@@ -524,10 +552,12 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 if (manualRecognizingFirstLanguage) {
                     pendingManualRecordings.add(-manualRecordingId);
                     partStarted();
+                    recognitionStarted();
                     speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, firstLanguage.getCode(), manualRecordingId);   //earlier parts: the prompt
                 } else if (manualRecognizingSecondLanguage) {
                     pendingManualRecordings.add(-manualRecordingId);
                     partStarted();
+                    recognitionStarted();
                     speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, secondLanguage.getCode(), manualRecordingId);   //earlier parts: the prompt
                 }
             }
@@ -548,20 +578,24 @@ public class WalkieTalkieService extends VoiceTranslationService {
                     // we start the speech recognition in only the first language
                     pendingManualRecordings.add(manualRecordingId);   //the result is matched to this recording
                     partStarted();
+                    recognitionStarted();
                     speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, firstLanguage.getCode(), manualRecordingId);   //earlier parts: the prompt
 
                 } else if (manualRecognizingSecondLanguage) {
                     // we start the speech recognition in only the second language
                     pendingManualRecordings.add(manualRecordingId);
                     partStarted();
+                    recognitionStarted();
                     speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, secondLanguage.getCode(), manualRecordingId);   //earlier parts: the prompt
 
                 }else if(manualRecognizingAutoLanguage){
                     // we start the speech recognition in both languages
+                    recognitionStarted();
                     speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, firstLanguage.getCode(), secondLanguage.getCode());
 
                 }else if(isMicAutomatic) {
                     // we start the speech recognition in both languages
+                    recognitionStarted();
                     speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, firstLanguage.getCode(), secondLanguage.getCode());
                 }
             }
@@ -604,6 +638,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
         speechRecognizerCallback = new RecognizerMultiListener() {
             @Override
             public void onSpeechRecognizedResult(String text1, String languageCode1, double confidenceScore1, String text2, String languageCode2, double confidenceScore2) {
+                recognitionDone();   //magi.197: status for the operator
                 NeuralNetworkApiResult firstResult = new NeuralNetworkApiResult(text1, confidenceScore1, true);
                 NeuralNetworkApiResult secondResult = new NeuralNetworkApiResult(text2, confidenceScore2, true);
                 manualRecognizingAutoLanguage = false;
@@ -622,6 +657,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
 
             @Override
             public void onError(int[] reasons, long value) {
+                recognitionDone();
                 manualRecognizingAutoLanguage = false;
                 //we restart the mic here
                 startVoiceRecorder();
@@ -631,6 +667,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
         speechRecognizerSingleCallback = new RecognizerListener() {
             @Override
             public void onSpeechRecognizedResult(String text, String languageCode, double confidenceScore, boolean isFinal) {
+                recognitionDone();   //magi.197: status for the operator
                 //single-language requests are handled in order: this result belongs to the oldest pending recording.
                 //Only the result of the current recording clears its flag: the result of an earlier one (A) arriving
                 //while the same button records B used to clear B's flag, and B was then never recognised
@@ -655,6 +692,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
 
             @Override
             public void onError(int[] reasons, long value) {
+                recognitionDone();
                 Integer recording = pendingManualRecordings.poll();
                 if (recording != null) partDone();
                 if (recording == null || recording == manualRecordingId) {
