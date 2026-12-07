@@ -136,12 +136,12 @@ impl Out {
 }
 
 /// Runs the probe; every line also goes to `out_path` (when given) as soon as it is known. Returns all lines.
-pub fn probe(out_path: Option<&str>) -> String {
+pub fn probe(out_path: Option<&str>, start_step: usize) -> String {
     let file = out_path.and_then(|p| std::fs::File::create(p).ok());
     let mut out = Out { file, lines: Vec::new() };
-    out.line("npu probe start".into());
+    out.line(format!("npu probe start (from step {start_step})"));
     #[cfg(any(target_os = "android", nnapi_check))]
-    imp::run(&mut out);
+    imp::run(&mut out, start_step);
     #[cfg(not(any(target_os = "android", nnapi_check)))]
     out.line("npu probe: not Android".into());
     out.line("npu probe end".into());
@@ -471,8 +471,9 @@ mod imp {
 
     /// fc1 of the encoder (1500 x 768 -> 3072) on one device: as FULLY_CONNECTED in `kind`, or as a 1x1 CONV_2D with
     /// int8 per-channel weights (the form NPUs usually run fastest)
-    fn bench(api: &Api, d: &Dev, kind: Kind, conv: bool, x: &[f32], w: &[f32], b: &[f32], reference: &[f32], out: &mut Out) {
-        let label = format!("npu fc1 {} {}{}", d.name, kind.name(), if conv { " conv1x1-perchannel" } else { "" });
+    fn bench(api: &Api, d: &Dev, kind: Kind, conv: bool, t: usize, x: &[f32], w: &[f32], b: &[f32], reference: &[f32], out: &mut Out) {
+        let x = &x[..t * D];
+        let label = format!("npu fc1 {t}x{D}->{F} {} {}{}", d.name, kind.name(), if conv { " conv1x1-perchannel" } else { "" });
         let res = (|| -> Result<String, String> {
             let mut m = Model::new(api)?;
             // int8: activations symmetric per tensor, weights per output channel (conv) or per tensor (FC)
@@ -482,10 +483,10 @@ mod imp {
             let (xin, y, elem) = match kind {
                 Kind::F32Relaxed | Kind::F16 => {
                     let tt = if let Kind::F16 = kind { TT_F16 } else { TT_F32 };
-                    let xi = m.tensor(tt, &[T as u32, D as u32])?;
+                    let xi = m.tensor(tt, &[t as u32, D as u32])?;
                     let (wi, bi) = if let Kind::F16 = kind { (m.f16s(&[F as u32, D as u32], w)?, m.f16s(&[F as u32], b)?) } else { (m.f32s(&[F as u32, D as u32], w)?, m.f32s(&[F as u32], b)?) };
                     let a = m.int(0)?;
-                    let y = m.tensor(tt, &[T as u32, F as u32])?;
+                    let y = m.tensor(tt, &[t as u32, F as u32])?;
                     m.op(OP_FC, &[xi, wi, bi, a], &[y])?;
                     input_bytes = if let Kind::F16 = kind { x.iter().flat_map(|v| f16_bits(*v).to_le_bytes()).collect() } else { x.iter().flat_map(|v| v.to_le_bytes()).collect() };
                     (xi, y, if let Kind::F16 = kind { 2 } else { 4 })
@@ -494,7 +495,7 @@ mod imp {
                     let xq: Vec<u8> = x.iter().map(|v| ((v / xs).round().clamp(-127.0, 127.0) as i8) as u8).collect();
                     input_bytes = xq;
                     if conv {
-                        let xi = m.operand(TT_Q8S, &[1, 1, T as u32, D as u32], xs, 0)?;
+                        let xi = m.operand(TT_Q8S, &[1, 1, t as u32, D as u32], xs, 0)?;
                         let mut scales = vec![0f32; F];
                         let mut wq = vec![0u8; F * D];
                         for o in 0..F {
@@ -510,18 +511,18 @@ mod imp {
                         let bi = m.constant(TT_I32, &[F as u32], 0.0, bq)?;
                         let mut ins = vec![xi, wi, bi];
                         for v in [0, 0, 0, 0, 1, 1, 0] { ins.push(m.int(v)?); }   //pads l r t b, strides w h, activation
-                        let y = m.operand(TT_Q8S, &[1, 1, T as u32, F as u32], out_scale, 0)?;
+                        let y = m.operand(TT_Q8S, &[1, 1, t as u32, F as u32], out_scale, 0)?;
                         m.op(OP_CONV_2D, &ins, &[y])?;
                         (xi, y, 1)
                     } else {
-                        let xi = m.operand(TT_Q8S, &[T as u32, D as u32], xs, 0)?;
+                        let xi = m.operand(TT_Q8S, &[t as u32, D as u32], xs, 0)?;
                         let ws = w.iter().fold(0f32, |a, v| a.max(v.abs())) / 127.0;
                         let wq: Vec<u8> = w.iter().map(|v| ((v / ws).round().clamp(-127.0, 127.0) as i8) as u8).collect();
                         let wi = m.constant(TT_Q8S, &[F as u32, D as u32], ws, wq)?;
                         let bq: Vec<u8> = b.iter().flat_map(|v| ((v / (xs * ws)).round() as i32).to_le_bytes()).collect();
                         let bi = m.constant(TT_I32, &[F as u32], xs * ws, bq)?;
                         let a = m.int(0)?;
-                        let y = m.operand(TT_Q8S, &[T as u32, F as u32], out_scale, 0)?;
+                        let y = m.operand(TT_Q8S, &[t as u32, F as u32], out_scale, 0)?;
                         m.op(OP_FC, &[xi, wi, bi, a], &[y])?;
                         (xi, y, 1)
                     }
@@ -532,7 +533,7 @@ mod imp {
             let t0 = Instant::now();
             let c = compile(api, &m, d)?;
             let compile_ms = t0.elapsed().as_secs_f64() * 1e3;
-            let mut y_bytes = vec![0u8; T * F * elem];
+            let mut y_bytes = vec![0u8; t * F * elem];
             let mut best = f64::MAX;
             let mut first = 0.0;
             for i in 0..4 {
@@ -553,13 +554,13 @@ mod imp {
                 max_err = max_err.max((value(i) - reference[i]).abs());
                 max_ref = max_ref.max(reference[i].abs());
             }
-            let gflops = 2.0 * (T * D * F) as f64 / (best * 1e-3) / 1e9;
+            let gflops = 2.0 * (t * D * F) as f64 / (best * 1e-3) / 1e9;
             Ok(format!("compile {compile_ms:.0} ms, first run {first:.1} ms, best {best:.1} ms ({gflops:.0} GFLOP/s), max error {max_err:.4} of {max_ref:.2}"))
         })();
         out.line(format!("{label}: {}", res.unwrap_or_else(|e| format!("failed: {e}"))));
     }
 
-    pub fn run(out: &mut Out) {
+    pub fn run(out: &mut Out, start_step: usize) {
         let api = match Api::load() {
             Ok(a) => a,
             Err(e) => { out.line(format!("npu: NNAPI unavailable: {e}")); return; }
@@ -574,9 +575,19 @@ mod imp {
         let b = values(F, 13, 0.1);
         let reference = reference_fc(&x, &w, &b, D, F, CHECK);
         out.line(format!("npu fc1 reference: {CHECK} rows, CPU exact"));
+        // magi.194: numbered steps, the small size first (Tensor drivers have crashed on large shapes only, e.g.
+        // Stable Diffusion on Pixel 7 at 512x512 but not 384x512); "step k" is written before step k runs, so a crash
+        // names its step and the next run (start_step) goes on after it
+        let mut step = 0usize;
         for d in devs.iter().filter(|d| !(d.ty == 2 && d.name == "nnapi-reference")) {
-            for (kind, conv) in [(Kind::F32Relaxed, false), (Kind::F16, false), (Kind::Int8, false), (Kind::Int8, true)] {
-                bench(&api, d, kind, conv, &x, &w, &b, &reference, out);
+            for t in [256usize, T] {
+                for (kind, conv) in [(Kind::F32Relaxed, false), (Kind::F16, false), (Kind::Int8, false), (Kind::Int8, true)] {
+                    let k = step;
+                    step += 1;
+                    if k < start_step { continue; }
+                    out.line(format!("npu step {k}: {} {t} rows {}{}", d.name, kind.name(), if conv { " conv" } else { "" }));
+                    bench(&api, d, kind, conv, t, &x, &w, &b, &reference, out);
+                }
             }
         }
     }
@@ -598,7 +609,7 @@ mod tests {
 
     #[test]
     fn probe_runs_off_android() {
-        let s = probe(None);
+        let s = probe(None, 0);
         assert!(s.contains("npu probe start") && s.contains("npu probe end"));
     }
 
