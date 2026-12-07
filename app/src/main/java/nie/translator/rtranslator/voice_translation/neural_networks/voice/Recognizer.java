@@ -968,7 +968,16 @@ public class Recognizer extends NeuralNetworkApi {
                             boolean unsurePrompted = prompt != null && !silent && !UNDEFINED_TEXT.equals(text)
                                     && outputProbability1 < unsureBelow && !PromptContext.retryCopy(prompt, content, outputProbability1);
                             if (unsurePrompted) android.util.Log.i("result", "prompted and unsure (score " + outputProbability1 + " < " + unsureBelow + ", " + text.length() + " chars): transcribed again without the prompt");
-                            if (prompt != null && !silent && !UNDEFINED_TEXT.equals(text) && (unsurePrompted || PromptContext.retryCopy(prompt, content, outputProbability1))) {
+                            //magi.197: a sure result like the prompt, while Gemini (no prompt) is still to be compared: not decoded
+                            //again. Device 12-08 07:20:09: the same sentence said twice, the first pass 「…ベッドから…」 at
+                            //-0.02 was taken for a copy and the second pass gave 「…ペットから…」 at -0.29, which was used.
+                            //The arbiter weighs a copy itself (w-copy: like the previous part while Gemini is not)
+                            boolean copyRetry = PromptContext.retryCopy(prompt, content, outputProbability1);
+                            if (copyRetry && !unsurePrompted && data == compareData && compareGeminiJob != null && outputProbability1 >= COPY_KEEP_WITH_GEMINI) {
+                                android.util.Log.i("result", "like the prompt but sure (score " + outputProbability1 + "): kept for the comparison with Gemini, not transcribed again");
+                                copyRetry = false;
+                            }
+                            if (prompt != null && !silent && !UNDEFINED_TEXT.equals(text) && (unsurePrompted || copyRetry)) {
                                 //the prompt written out again (on noise or silence): this part once more without it,
                                 //unless it is likely silence anyway (no-speech above COPY_SILENCE_NO_SPEECH and unsure): then it
                                 //is dropped without the second decode, which would only find nothing again
@@ -1190,6 +1199,9 @@ public class Recognizer extends NeuralNetworkApi {
     private static final double NO_SPEECH_THRESHOLD = 0.6;
     /** a copied prompt with no-speech above this (and unsure) is silence: not decoded again without the prompt */
     private static final double COPY_SILENCE_NO_SPEECH = 0.45;
+    /** magi.197: a prompt-like result at or above this score is not decoded again while Gemini is to be compared */
+    static final double COPY_KEEP_WITH_GEMINI = -0.3;
+
     /** a prompted result this short is transcribed again without the prompt below this score (see unsurePrompted) */
     private static final int SHORT_PROMPTED_CHARS = 8;
     private static final double SHORT_PROMPTED_SCORE = -0.8;
@@ -1648,11 +1660,15 @@ public class Recognizer extends NeuralNetworkApi {
      * magi.190: Gemini's answer for the part Whisper has just recognised (it ran beside Whisper), with what was left of
      * its wait, and the same checks as when it was taken first: noise or a wrong script -> Whisper alone.
      */
-    private void resolveCompareGemini() {
+    /** @return false when listening was stopped meanwhile (the part is then dropped, as before magi.190) */
+    private boolean resolveCompareGemini() {
         java.util.concurrent.Future<String> job = compareGeminiJob;
-        if (job == null) return;
+        if (job == null) return true;
         compareGeminiJob = null;
-        if (compareGen != generation.get()) { job.cancel(true); return; }   //stopped meanwhile: no wait (arbitrate drops it)
+        //stopped meanwhile: no wait, and the part is dropped. magi.197: it was not (compareGemini stayed null, so
+        //arbitrate never ran): device 12-08 07:19:34, the screen left during a re-pass, Gemini's 「違うね。」 was cancelled
+        //and Whisper's unsure 「チンガウンレッ」 (-1.24) was translated
+        if (compareGen != generation.get()) { job.cancel(true); return false; }
         String tag = compareGeminiAndroid ? "android_asr" : "gemini_asr";
         String g = null;
         long left = Math.max(0, compareGeminiDeadline - SystemClock.elapsedRealtime());
@@ -1673,10 +1689,14 @@ public class Recognizer extends NeuralNetworkApi {
         }
         if (g != null) android.util.Log.i("asr_compare", "gemini: " + nie.translator.rtranslator.tools.PrivacyLog.text(g) + " (after Whisper, " + left + " ms were left)");
         compareGemini = g;
+        return true;
     }
 
     private void notifyResult(String text, String languageCode, double confidenceScore, boolean isFinal) {
-        if (isFinal && compareGeminiJob != null) resolveCompareGemini();   //magi.190
+        if (isFinal && compareGeminiJob != null && !resolveCompareGemini()) {   //magi.190
+            android.util.Log.i("asr_compare", "stopped meanwhile: the part is dropped");
+            text = UNDEFINED_TEXT;
+        }
         if (isFinal && compareGemini != null) {
             String[] t = {text};
             double[] sc = {confidenceScore};
