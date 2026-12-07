@@ -829,7 +829,11 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
             if (message != null) {
                 int messageIndex = mAdapter.getMessageIndex(message.getMessageID());
                 if(messageIndex != -1) {
-                    if((!mRecyclerView.isAnimating() && !mRecyclerView.getLayoutManager().isSmoothScrolling()) || message.isFinal()) {
+                    //desk check magi.191: an early bubble (negative ID) was just inserted, so its insert animation is usually
+                    //running when the first draft arrives; skipped like other drafts, a single draft (proofreading, Nano)
+                    //left "…" on screen until the final result. Its first fill is always applied
+                    boolean earlyFill = message.getMessageID() < -1 && "\u2026".equals(String.valueOf(mAdapter.getMessage(messageIndex).getMessage().getText()));
+                    if((!mRecyclerView.isAnimating() && !mRecyclerView.getLayoutManager().isSmoothScrolling()) || message.isFinal() || earlyFill) {
                         if(message.isFinal()){
                             if(mRecyclerView.getItemAnimator() != null) {
                                 mRecyclerView.getItemAnimator().endAnimations();
