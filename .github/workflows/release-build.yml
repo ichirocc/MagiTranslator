@@ -196,7 +196,7 @@ jobs:
           rustup component add clippy
           cargo clippy --release --all-targets
 
-      - name: NEON paths under qemu (aarch64 Gelu / FastGelu, bit-identical to the scalar code)
+      - name: NEON paths under qemu (aarch64 Gelu / FastGelu / PLaMo i8mm, bit-identical to the scalar or SDOT code)
         working-directory: rtranslator-native
         # magi.189: the host tests above run the scalar branch only; the NEON kernels are checked on aarch64 here
         env:
@@ -209,6 +209,7 @@ jobs:
           sudo apt-get install -y -q qemu-user gcc-aarch64-linux-gnu
           rustup target add aarch64-unknown-linux-gnu
           cargo test --release --lib --target aarch64-unknown-linux-gnu gelu
+          cargo test --release --lib --target aarch64-unknown-linux-gnu mmla_matches_sdot   # magi.190: PLaMo Q4_K with i8mm
 
       - name: Restore release keystore from secrets (optional)
         shell: bash
