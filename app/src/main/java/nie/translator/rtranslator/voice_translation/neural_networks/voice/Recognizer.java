@@ -915,9 +915,14 @@ public class Recognizer extends NeuralNetworkApi {
                                     && outputProbability1 < unsureBelow && !PromptContext.retryCopy(prompt, content, outputProbability1);
                             if (unsurePrompted) android.util.Log.i("result", "prompted and unsure (score " + outputProbability1 + " < " + unsureBelow + ", " + text.length() + " chars): transcribed again without the prompt");
                             if (prompt != null && !silent && !UNDEFINED_TEXT.equals(text) && (unsurePrompted || PromptContext.retryCopy(prompt, content, outputProbability1))) {
-                                //the prompt written out again (on noise or silence): this part once more without it
+                                //the prompt written out again (on noise or silence): this part once more without it,
+                                //unless it is likely silence anyway (no-speech above COPY_SILENCE_NO_SPEECH and unsure): then it
+                                //is dropped without the second decode, which would only find nothing again
                                 data.noPrompt = true;
-                                if (data.gen != generation.get()) {
+                                if (noSpeechProb1 > COPY_SILENCE_NO_SPEECH && outputProbability1 < LOGPROB_THRESHOLD) {
+                                    android.util.Log.i("result", "the prompt was copied on likely silence (no speech " + noSpeechProb1 + "): dropped, not transcribed again");
+                                    notifyResult(UNDEFINED_TEXT, data.languageCode, outputProbability1, true);
+                                } else if (data.gen != generation.get()) {
                                     //stopped meanwhile (the screen left, the mode closed): its result is dropped anyway,
                                     //so it is not transcribed again (device log magi.62: 1.3 s of work after a cancel)
                                     android.util.Log.i("result", "the prompt was copied; stopped meanwhile: not transcribed again");
@@ -1121,6 +1126,8 @@ public class Recognizer extends NeuralNetworkApi {
     private static final int START_OF_PREV_TOKEN_ID = 50361;
     private static final int NO_SPEECH_TOKEN_ID = 50362;
     private static final double NO_SPEECH_THRESHOLD = 0.6;
+    /** a copied prompt with no-speech above this (and unsure) is silence: not decoded again without the prompt */
+    private static final double COPY_SILENCE_NO_SPEECH = 0.45;
     /** a prompted result this short is transcribed again without the prompt below this score (see unsurePrompted) */
     private static final int SHORT_PROMPTED_CHARS = 8;
     private static final double SHORT_PROMPTED_SCORE = -0.8;
@@ -1375,6 +1382,8 @@ public class Recognizer extends NeuralNetworkApi {
 
         //we remove eventual white space from both ends of the text
         correctedText = correctedText.trim();
+        //one sentence written twice or more: once (U+FFFD is kept: nepaliHardScore rejects broken text by it)
+        correctedText = RepeatCollapse.collapse(correctedText);
 
         if(correctedText.length() >= 2) {
             //if the correctedText start with a lower case letter we make it upper case
