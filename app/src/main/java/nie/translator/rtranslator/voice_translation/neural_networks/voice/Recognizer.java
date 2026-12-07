@@ -453,6 +453,21 @@ public class Recognizer extends NeuralNetworkApi {
         }
         //setting: Japanese-only parts by on-device Gemini speech recognition (faster, the TPU instead of the CPU); Whisper
         //below when it gives nothing. Not for two-language parts (Whisper's scores pick the language) nor re-passes
+        //magi.190: compare mode no longer waits for Gemini before Whisper. Gemini runs on AICore and Whisper on the
+        //CPU, but Whisper started only once Gemini had answered: a compared part took Gemini's time plus Whisper's.
+        //Whisper now starts at once; Gemini's answer is taken when Whisper's result is ready (the same wait limit,
+        //counted from here), then checked and arbitrated as before (resolveCompareGemini, notifyResult)
+        if (polled != null && !polled.reportAsMulti && polled.gemini != null && compareMode(polled)) {
+            compareData = polled;
+            compareGeminiJob = polled.gemini;
+            compareGeminiAndroid = polled.androidAsr;
+            compareGeminiDeadline = SystemClock.elapsedRealtime() + (polled.androidAsr ? AndroidJaAsr.waitMs(polled.data) : GeminiJaAsr.waitMs(polled.data));
+            compareGen = polled.gen;
+            compareAudioMs = polled.data == null ? 0 : polled.data.length / 16L;
+            synchronized (this) { comparePrevious = recentJa.peekLast(); }
+            polled.gemini = null;   //a second pass of this audio (prompt copied, Nepali) is Whisper's
+            android.util.Log.i("asr_compare", (polled.androidAsr ? "android" : "gemini") + " still running: Whisper at once (in parallel)");
+        }
         if (polled != null && !polled.reportAsMulti && polled.gemini != null) {
             String g = null;
             try {
@@ -1584,7 +1599,45 @@ public class Recognizer extends NeuralNetworkApi {
         data.audioName = name;
     }
 
+    /** compare mode (setting asrCompareJa) for a Japanese part */
+    private boolean compareMode(DataContainer d) {
+        return "ja".equals(bareLanguage(d.languageCode))
+                && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(AsrArbiter.KEY, false);
+    }
+
+    /**
+     * magi.190: Gemini's answer for the part Whisper has just recognised (it ran beside Whisper), with what was left of
+     * its wait, and the same checks as when it was taken first: noise or a wrong script -> Whisper alone.
+     */
+    private void resolveCompareGemini() {
+        java.util.concurrent.Future<String> job = compareGeminiJob;
+        if (job == null) return;
+        compareGeminiJob = null;
+        if (compareGen != generation.get()) { job.cancel(true); return; }   //stopped meanwhile: no wait (arbitrate drops it)
+        String tag = compareGeminiAndroid ? "android_asr" : "gemini_asr";
+        String g = null;
+        long left = Math.max(0, compareGeminiDeadline - SystemClock.elapsedRealtime());
+        try {
+            g = job.get(left, java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (Exception e) {
+            job.cancel(true);
+            android.util.Log.w(tag, "no answer in time (" + e.getClass().getSimpleName() + ", " + left + " ms left after Whisper): Whisper used");
+        }
+        DataContainer d = compareData;
+        if (g != null && PhraseSplit.isNoise(g, 0)) {
+            android.util.Log.i("asr_compare", "gemini noise (" + g.length() + " chars): Whisper alone");
+            g = null;
+        }
+        if (g != null && d != null && isWrongScript(g, bareLanguage(d.languageCode))) {
+            android.util.Log.i(tag, "wrong script: Whisper used");
+            g = null;
+        }
+        if (g != null) android.util.Log.i("asr_compare", "gemini: " + nie.translator.rtranslator.tools.PrivacyLog.text(g) + " (after Whisper, " + left + " ms were left)");
+        compareGemini = g;
+    }
+
     private void notifyResult(String text, String languageCode, double confidenceScore, boolean isFinal) {
+        if (isFinal && compareGeminiJob != null) resolveCompareGemini();   //magi.190
         if (isFinal && compareGemini != null) {
             String[] t = {text};
             double[] sc = {confidenceScore};
@@ -1623,10 +1676,17 @@ public class Recognizer extends NeuralNetworkApi {
     //magi.166, setting "compare Gemini and Whisper": the part being compared and Gemini's text for it (recognizer thread)
     private DataContainer compareData;
     private String compareGemini, comparePrevious;
+    /** magi.190: Gemini's (or Android's) job of the compared part, running beside Whisper; taken by notifyResult */
+    @Nullable private java.util.concurrent.Future<String> compareGeminiJob;
+    private boolean compareGeminiAndroid;
+    private long compareGeminiDeadline;
     private int compareGen;
     private long compareAudioMs;
 
     private void clearCompare() {
+        java.util.concurrent.Future<String> job = compareGeminiJob;
+        compareGeminiJob = null;
+        if (job != null && !job.isDone()) job.cancel(true);   //its part was dropped or stopped: not wanted any more
         compareData = null;
         compareGemini = null;
         comparePrevious = null;
