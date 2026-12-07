@@ -162,6 +162,9 @@ jobs:
           java -cp /tmp/jtlog nie.translator.rtranslator.tools.LogRingTest   # in-app log ring buffer
           mkdir -p /tmp/jtconv && javac -d /tmp/jtconv app/src/main/java/nie/translator/rtranslator/tools/LogRing.java app/src/main/java/nie/translator/rtranslator/tools/ConversationLog.java app/src/test/java/nie/translator/rtranslator/tools/ConversationLogTest.java
           java -cp /tmp/jtconv nie.translator.rtranslator.tools.ConversationLogTest   # saved conversation log
+          # magi.197: regex flags Android (ICU) rejects but the JDK accepts: a class with one fails to load on the phone only
+          #   (an explicit UNICODE_CHARACTER_CLASS inside try/catch, as HyTokenizer's, is allowed)
+          if grep -rnE 'compile\("\(\?[a-zA-Z]*U' app/src/main/java; then echo "Android-unsupported regex flag (?U)"; exit 1; fi
           mkdir -p /tmp/jtnv && javac -d /tmp/jtnv app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViCheck.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViCheckTest.java
           java -cp /tmp/jtnv nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViCheckTest   # Nano ja<->vi answer checks
           javac -d /tmp/jtnv app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViNames.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NameHints.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViNamesTest.java

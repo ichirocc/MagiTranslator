@@ -34,6 +34,12 @@ public class NameHintsTest {
         check("大日方さん、上條さん".equals(NameHints.builtInFix("オビナタさん、かみじょうさん")), "built-in Nagano surnames (magi.117)");
         check("落ち着かない様子です".equals(NameHints.builtInFix("落ち着かない様子です")), "様子 is no honorific");
         check("ホリが深い".equals(NameHints.builtInFix("ホリが深い")), "short reading only before an honorific");
+        // magi.197: a long vowel / small tsu added to a built-in name (device 12-08 07:19)
+        check("古田さんをベッドから".equals(NameHints.builtInFix("フルターさんをベッドから")), "フルターさん -> 古田さん: " + NameHints.builtInFix("フルターさんをベッドから"));
+        check("古田さん".equals(NameHints.builtInFix("フルッタさん")), "フルッタさん -> 古田さん");
+        check("フルーツさん".equals(NameHints.builtInFix("フルーツさん")), "an unknown reading stays");
+        check("モーリさん".equals(NameHints.builtInFix("モーリさん")), "2-kana built-in readings are not stretched (モリ)");
+        check("フルタイムさん".equals(NameHints.builtInFix("フルタイムさん")), "not inside a longer word");
         String v = "伊藤=イトウ,鈴木=スズキ";
         check("伊藤さんに会いたいです".equals(NameHints.fix("いどうさんに会いたいです", v)), "other voicing, hiragana -> name");
         check("鈴木さん".equals(NameHints.fix("ススキさん", v)), "voicing dropped -> name");

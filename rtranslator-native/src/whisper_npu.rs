@@ -321,7 +321,15 @@ mod imp {
     /// the 12 layers on the NPU for x [POSITIONS, D] (before the final LayerNorm); None: not used now
     pub(crate) fn run(enc: &NativeEncoder, x: &[f32], t: usize) -> Option<Vec<f32>> {
         let f16 = wanted()?;
-        if t != POSITIONS || x.len() != POSITIONS * D { return None; }
+        if t != POSITIONS || x.len() != POSITIONS * D {
+            //magi.197: the app's Japanese input is not always 1500 positions (device log: 1000 frames = 500), so say
+            //once why the NPU is not used instead of staying silent
+            static SAID: AtomicBool = AtomicBool::new(false);
+            if !SAID.swap(true, Ordering::Relaxed) {
+                crate::log::info("npu", &format!("npu encoder not used: the graph is for {POSITIONS} positions, this input has {t}"));
+            }
+            return None;
+        }
         let slot = enc.npu.get_or_init(|| match build(enc, f16) {
             Ok(e) => Some(std::sync::Mutex::new(e)),
             Err(e) => { crate::log::info("npu", &format!("npu encoder not built: {e}")); None }

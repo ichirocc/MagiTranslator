@@ -461,8 +461,21 @@ public final class NameHints {
         StringBuilder out = new StringBuilder();
         while (m.find()) m.appendReplacement(out, NAGANO_BY_READING.get(m.group(1)));
         m.appendTail(out);
-        return sanNe(out.toString(), NAGANO_KANJI);
+        //magi.197: a built-in name with a long vowel or small tsu added (フルターさん, both recognizers on 12-08 07:19,
+        //left as it was): the reading without them, katakana of 3+ letters, before an honorific only
+        java.util.regex.Matcher st = STRETCHED_KANA.matcher(out.toString());
+        StringBuilder out2 = new StringBuilder();
+        while (st.find()) {
+            String key = stretchless(st.group(1));
+            String kanji = key.length() >= 3 && !key.equals(st.group(1)) ? NAGANO_BY_READING.get(key) : null;
+            st.appendReplacement(out2, java.util.regex.Matcher.quoteReplacement(kanji != null ? kanji : st.group(1)));
+        }
+        st.appendTail(out2);
+        return sanNe(out2.toString(), NAGANO_KANJI);
     }
+
+    private static final java.util.regex.Pattern STRETCHED_KANA = java.util.regex.Pattern.compile(
+            "(?<![\\p{InKatakana}ー])([\\p{InKatakana}ー]{3,8})(?=さん|さま|様(?![子々])|くん|君|ちゃん|先生|氏)");
 
     /** the kanji of the built-in names, longest first, for {@link #sanNe} */
     private static final java.util.List<String> NAGANO_KANJI = new java.util.ArrayList<>();

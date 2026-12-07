@@ -76,7 +76,9 @@ public abstract class VoiceTranslationService extends GeneralService {
     public static final int ON_MIC_ACTIVATED = 10;
     public static final int ON_MIC_DEACTIVATED = 11;
     public static final int ON_MESSAGE = 2;
-    public static final int ON_MESSAGE_REMOVED = 61;   //magi.191: a bubble taken away (an early bubble with nothing to translate)
+    public static final int ON_MESSAGE_REMOVED = 61;
+    public static final int ON_BUSY = 62;   //magi.197: recognising / translating / idle, for the operator
+    public static final int BUSY_IDLE = 0, BUSY_RECOGNIZING = 1, BUSY_TRANSLATING = 2;   //magi.191: a bubble taken away (an early bubble with nothing to translate)
     public static final int ON_CONNECTED_BLUETOOTH_HEADSET = 15;
     public static final int ON_DISCONNECTED_BLUETOOTH_HEADSET = 16;
     public static final int ON_STOPPED = 6;
@@ -488,6 +490,14 @@ public abstract class VoiceTranslationService extends GeneralService {
         super.notifyToClient(bundle);
     }
 
+    /** magi.197: what the app is doing now (BUSY_*), shown to the operator */
+    public void notifyBusyState(int state) {
+        Bundle bundle = new Bundle();
+        bundle.putInt("callback", ON_BUSY);
+        bundle.putInt("state", state);
+        super.notifyToClient(bundle);
+    }
+
     /** magi.191: takes the bubble with this ID away, here (restored lists) and on screen. Main thread. */
     public void notifyMessageRemoved(long messageID) {
         for (int i = messages.size() - 1; i >= 0; i--) {
@@ -645,6 +655,13 @@ public abstract class VoiceTranslationService extends GeneralService {
                         }
                         return true;
                     }
+                    case ON_BUSY: {
+                        int state = data.getInt("state");
+                        for (int i = 0; i < clientCallbacks.size(); i++) {
+                            clientCallbacks.get(i).onBusy(state);
+                        }
+                        return true;
+                    }
                     case ON_MESSAGE_REMOVED: {
                         long id = data.getLong("messageID");
                         for (int i = 0; i < clientCallbacks.size(); i++) {
@@ -785,6 +802,10 @@ public abstract class VoiceTranslationService extends GeneralService {
         }
 
         public void onMessage(GuiMessage message) {
+        }
+
+        /** magi.197: recognising / translating / idle (BUSY_*) */
+        public void onBusy(int state) {
         }
 
         /** magi.191: the bubble with this ID was taken away */

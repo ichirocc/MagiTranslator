@@ -77,8 +77,10 @@ object NanoJaFix {
      * AICore call that can be left out (the draft is confirmed as it is):
      *  - the phone is warm (thermal status MODERATE or above): AICore and the CPU slow down, recognition and
      *    translation get the time;
-     *  - speech is being captured or recognised now: the next utterance's Gemini recognition needs AICore soon,
-     *    and a proofreading in front of it would make it wait (AiCoreGate only holds back calls not yet started).
+     *  - a Gemini recognition is queued or running: it needs AICore now, and a proofreading in front of it would
+     *    make it wait (AiCoreGate only holds back calls not yet started).
+     *  magi.197: "speech being recorded" is no longer a reason: in manual mode the recorder captures for the whole
+     *  session, so the proofreading was skipped on every sentence (device log 12-08: 18 of 18 skipped).
      */
     @JvmStatic
     fun skipReason(context: Context): String? {
@@ -86,7 +88,6 @@ object NanoJaFix {
         val thermal = try { pm?.currentThermalStatus ?: 0 } catch (_: Throwable) { 0 }
         return when {
             thermal >= android.os.PowerManager.THERMAL_STATUS_MODERATE -> "thermal=$thermal"
-            Recorder.anyRecording() -> "speech being recorded"
             AiCoreGate.asrBusy() -> "recognition running"
             else -> null
         }

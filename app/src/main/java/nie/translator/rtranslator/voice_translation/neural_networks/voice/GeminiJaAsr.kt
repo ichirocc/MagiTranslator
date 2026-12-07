@@ -245,6 +245,10 @@ object GeminiJaAsr {
         val verdict = when {
             interrupted -> "cancelled"
             ended == null -> "timeout"
+            //magi.197: the engine reports silence or noise as an error (ERROR_TYPE_NO_SPEECH_DETECTED); it is an answer.
+            //Counted as a failure, two of them in a noisy room (device log 12-08 08:33:58) left Whisper alone for 60 s,
+            //which then transcribed train and TV sound
+            error != null && error.contains("NO_SPEECH_DETECTED") && out.isEmpty() -> "nothing heard"
             error != null -> "error $error"
             out.isEmpty() -> "nothing heard"
             else -> "ok"

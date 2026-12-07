@@ -211,7 +211,7 @@ object NanoJaNe {
             val hard = try {
                 nie.translator.rtranslator.jane.TranslationValidator.validateJaToNe(text, ne, heads).filter { it.hard }
             } catch (e: Exception) { Log.w(TAG, "validator: ${e.javaClass.simpleName}"); emptyList() }
-            if (hard.isNotEmpty()) verdict = "rejected (${hard.joinToString(", ") { it.kind.name }})"
+            if (hard.isNotEmpty()) verdict = "rejected (${hard.joinToString(", ") { it.kind.name + if (it.detail != null && it.kind == nie.translator.rtranslator.jane.TranslationValidator.Kind.TERM_MISSING) " " + it.detail else "" }})"
         }
         Log.i(TAG, "$verdict in $ms ms (${if (cacheName != null) "cached" else "whole prompt"}, ${terms.size} terms, ${text.length} -> ${ne.length} chars): "
                 + "${PrivacyLog.text(text)} -> ${PrivacyLog.text(ne)}")
@@ -272,7 +272,7 @@ object NanoJaNe {
                         var verdict = if (out == null) "no answer" else check(ja, ne)
                         if (verdict == "ok") {
                             val hard = try { nie.translator.rtranslator.jane.TranslationValidator.validateJaToNe(ja, ne, emptyList()).filter { it.hard } } catch (e: Exception) { emptyList() }
-                            if (hard.isNotEmpty()) verdict = "rejected (${hard.joinToString(", ") { it.kind.name }})"
+                            if (hard.isNotEmpty()) verdict = "rejected (${hard.joinToString(", ") { it.kind.name + if (it.detail != null && it.kind == nie.translator.rtranslator.jane.TranslationValidator.Kind.TERM_MISSING) " " + it.detail else "" }})"
                         }
                         if (verdict == "ok") ok++
                         ms += dt; chars += ne.length
