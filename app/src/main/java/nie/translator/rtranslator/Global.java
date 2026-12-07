@@ -30,8 +30,6 @@ import android.provider.Settings;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.lifecycle.DefaultLifecycleObserver;
-import androidx.lifecycle.LifecycleOwner;
 
 import com.konovalov.vad.silero.Vad;
 import com.konovalov.vad.silero.VadSilero;
@@ -57,7 +55,7 @@ import nie.translator.rtranslator.voice_translation.neural_networks.voice.Recogn
 import nie.translator.rtranslator.voice_translation.neural_networks.voice.Recorder;
 
 
-public class Global extends Application implements DefaultLifecycleObserver {
+public class Global extends Application {
     public enum RTranslatorMode {
         TEXT_TRANSLATION_MODE,
         WALKIE_TALKIE_MODE,
@@ -96,7 +94,6 @@ public class Global extends Application implements DefaultLifecycleObserver {
     private int prevVoiceDuration = -1;
     private int beamSize = -1;
     private int amplitudeThreshold = Recorder.DEFAULT_AMPLITUDE_THRESHOLD;
-    private boolean isForeground = false;
     @Nullable
     private AccessActivity accessActivity;
     private Handler mainHandler;
@@ -624,22 +621,9 @@ public class Global extends Application implements DefaultLifecycleObserver {
         if (v != null) { try { v.close(); } catch (Exception e) { android.util.Log.w("global", "vad close: " + e); } }
     }
 
+    /** magi.178: an activity of the app is started (AppForeground); the lifecycle observer here was never registered */
     public boolean isForeground() {
-        return isForeground;
-    }
-
-    @Override
-    public void onStop(@NonNull LifecycleOwner owner) {
-        DefaultLifecycleObserver.super.onStop(owner);
-        //App in background
-        isForeground = false;
-    }
-
-    @Override
-    public void onStart(@NonNull LifecycleOwner owner) {
-        DefaultLifecycleObserver.super.onStart(owner);
-        // App in foreground
-        isForeground = true;
+        return nie.translator.rtranslator.tools.AppForeground.isForeground();
     }
 
     @Nullable
@@ -1281,7 +1265,7 @@ public class Global extends Application implements DefaultLifecycleObserver {
         //only at TRIM_MEMORY_COMPLETE or on onLowMemory, when the system is really short of memory
         int releaseLevel = getTotalRamSize() >= 12000 ? android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE
                 : android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND;
-        if (level >= releaseLevel && !isForeground) {
+        if (level >= releaseLevel && !isForeground()) {
             releaseIdleModels("trim " + level);
         }
     }
