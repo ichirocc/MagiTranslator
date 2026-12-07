@@ -108,6 +108,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         super.onCreate(savedInstanceState);
         // Load the preferences from an XML resource
         addPreferencesFromResource(R.xml.preferences);
+        AdoptedFlags.hide(this);   //magi.182: A/B-adopted and retired items are not shown
     }
 
     @Override
