@@ -1296,7 +1296,7 @@ pub fn gelu(x: f32) -> f32 { (0.5 * x) * (mlas_erf(x * std::f32::consts::FRAC_1_
 
 /// NEON gelu unless RTRANSLATOR_NO_GELU_NEON is set (read once).
 #[cfg(target_arch = "aarch64")]
-fn gelu_neon_on() -> bool {
+pub(crate) fn gelu_neon_on() -> bool {
     static V: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *V.get_or_init(|| std::env::var_os("RTRANSLATOR_NO_GELU_NEON").is_none())
 }

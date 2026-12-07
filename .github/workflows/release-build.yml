@@ -196,6 +196,20 @@ jobs:
           rustup component add clippy
           cargo clippy --release --all-targets
 
+      - name: NEON paths under qemu (aarch64 Gelu / FastGelu, bit-identical to the scalar code)
+        working-directory: rtranslator-native
+        # magi.189: the host tests above run the scalar branch only; the NEON kernels are checked on aarch64 here
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "false"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_RUNNER: qemu-aarch64 -L /usr/aarch64-linux-gnu
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q qemu-user gcc-aarch64-linux-gnu
+          rustup target add aarch64-unknown-linux-gnu
+          cargo test --release --lib --target aarch64-unknown-linux-gnu gelu
+
       - name: Restore release keystore from secrets (optional)
         shell: bash
         env:
