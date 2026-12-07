@@ -26,7 +26,6 @@ public final class AdoptedFlags {
 
     /** retired from the screen (owner, 2026-12-08), code kept: key and the value it is held at (null: a button) */
     public static final Object[][] HIDDEN = {
-            {"androidJaAsr", Boolean.FALSE},   // failed on every part in device logs; it would also replace Gemini
             {"androidAsrProbe", null},          // trial button: Android speech recognition
             {"genAiSpeechProbe", null},         // trial button: Gemini Nano speech recognition (done: geminiJaAsr)
     };

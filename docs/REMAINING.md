@@ -57,7 +57,8 @@
 ### 設定の方針（2026-12-08、オーナー）
 - フラグは設定画面（UI）で切り替える。A/B 評価で効果ありと判断したものは、常に ON にして画面から消す（コードは `settings/AdoptedFlags.java` の一覧で管理）。
 - 2026-12-08 に採用：geminiJaAsr、asrCompareJa、geminiViAsr、cpuSplitLanes、cpuAdaptiveShare（magi.182）。
-- 画面から消しただけ（コードは残す）：androidJaAsr（OFF に固定。ON だと Gemini の代わりに使われる）、試験ボタン2つ（Android の音声認識、Gemini Nano の音声認識）。
+- 画面から消しただけ（コードは残す）：試験ボタン2つ（Android の音声認識、Gemini Nano の音声認識）。
+- androidJaAsr（magi.183）：毎回失敗の原因は、オンラインの標準認識器を使っていたこと（通信なしでエラー2、渡した音声に対応しない認識器はマイクを開くので、話し終えた後の無音を聞いてエラー7・空）。端末内の認識器だけを使い、ja-JP の端末内モデルを起動時に確認（無ければダウンロードを依頼、入るまで Gemini / Whisper）。評価のため画面に戻した（初期 OFF）。
 - 画面に残す（評価中）：nanoJaNe、jaFixDraft、nanoJaVi、CPU のコア数・スレッド数など。
 
 ### 2026-11-30 に済んだもの
