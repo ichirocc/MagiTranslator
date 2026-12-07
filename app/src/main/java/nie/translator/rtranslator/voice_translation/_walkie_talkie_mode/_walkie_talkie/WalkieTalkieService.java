@@ -852,7 +852,8 @@ public class WalkieTalkieService extends VoiceTranslationService {
     /** magi.179: the one row left when the other was dropped ([(und)]: silence, wrong script) is translated only when
      *  Whisper was not very unsure of it (average log probability); a provisional value, see the "score" log lines */
     private static final double ONE_ROW_MIN_SCORE = -1.5;
-    /** magi.180: a row the language detector puts in a third language (Hindi for a Nepali row) is kept from this score up */
+    /** magi.180: a Nepali row the language detector puts in a neighbouring Devanagari language (Hindi-like text on
+     *  noise) is kept from this score up */
     private static final double ONE_ROW_THIRD_LANGUAGE_SCORE = -1.0;
 
     private void compareResults(NeuralNetworkApiResult firstResult, NeuralNetworkApiResult secondResult) {
@@ -913,8 +914,9 @@ public class WalkieTalkieService extends VoiceTranslationService {
     /**
      * magi.180: the one row left (the other was dropped) goes through the language detector as two rows do. Its own
      * language: translated. The other selected language: not translated (Whisper wrote it under the wrong row). A
-     * third language (Hindi-like text on noise in the Nepali row): translated only when Whisper was fairly sure of it.
-     * Not identified (short, unknown): the score rule of magi.179.
+     * Nepali row read as Hindi, Marathi... (Hindi-like text on noise): translated only when Whisper was fairly sure
+     * of it. Any other third language or not identified: the score rule of magi.179 (desk check: a kanji-only
+     * Japanese row can come back as Chinese; the stricter rule dropped it where magi.179 kept it).
      */
     private void translateOneRow(NeuralNetworkApiResult row, CustomLocale rowLanguage, CustomLocale otherLanguage, Translator.TranslateListener listener) {
         final double score = row.getConfidenceScore();
@@ -928,11 +930,14 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 } else if (detected != null && detected.equalsLanguage(otherLanguage)) {
                     Log.i("walkieTalkie", "one row left, detected as the other language (" + detected.getCode() + "): not translated");
                     skipResult();
-                } else if (score >= ONE_ROW_THIRD_LANGUAGE_SCORE) {
-                    translate(text, rowLanguage, otherLanguage, TRANSLATOR_BEAM_SIZE, false, listener);
                 } else {
-                    Log.i("walkieTalkie", "one row left, detected as " + (detected == null ? "?" : detected.getCode()) + " with score " + score + ": not translated");
-                    skipResult();
+                    double min = "ne".equals(rowLanguage.getCode()) && isDevanagariNeighbour(detected) ? ONE_ROW_THIRD_LANGUAGE_SCORE : ONE_ROW_MIN_SCORE;
+                    if (score >= min) {
+                        translate(text, rowLanguage, otherLanguage, TRANSLATOR_BEAM_SIZE, false, listener);
+                    } else {
+                        Log.i("walkieTalkie", "one row left, detected as " + (detected == null ? "?" : detected.getCode()) + " with score " + score + ": not translated");
+                        skipResult();
+                    }
                 }
             }
 
@@ -946,6 +951,18 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 }
             }
         });
+    }
+
+    /** Hindi, Marathi, Sanskrit, Bhojpuri, Maithili, Newari: what a Devanagari hallucination is usually read as */
+    private static boolean isDevanagariNeighbour(CustomLocale l) {
+        if (l == null) return false;
+        String c = l.getCode();
+        if (c != null && java.util.Arrays.asList("hi", "mr", "sa", "bh", "bho", "mai", "new").contains(c)) return true;
+        try {
+            return java.util.Arrays.asList("hin", "mar", "san", "bho", "mai", "new").contains(l.getISO3Language());
+        } catch (java.util.MissingResourceException e) {
+            return false;
+        }
     }
 
     private void compareResultsConfidence(NeuralNetworkApiResult firstResult, NeuralNetworkApiResult secondResult) {

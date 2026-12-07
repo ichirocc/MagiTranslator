@@ -334,6 +334,11 @@ class Magi180NegationTest(unittest.TestCase):
             self.assertIn("NEGATION_LOST", self.kinds(ne, ja, "ne-ja"), ja)
         # "difficult" covers a "cannot" form only
         self.assertIn("NEGATION_LOST", self.kinds("薬は飲まないでください。", "औषधि खान गाह्रो छ।", "ja-ne"))
+        # desk check: a prohibition is not a "cannot" form (食べないで -> "hard to eat" still fails)
+        self.assertIn("NEGATION_LOST", self.kinds("これは食べないでください。", "यो खान गाह्रो छ।", "ja-ne"))
+        # desk check: a plain 〜てくれない。 is a statement, not a request
+        self.assertIn("NEGATION_LOST", self.kinds("夫が手伝ってくれない。", "श्रीमानले सहयोग गर्नुहुन्छ।", "ja-ne"))
+        self.assertNotIn("NEGATION_LOST", self.kinds("手伝ってくれない？", "सहयोग गरिदिनुहुन्छ?", "ja-ne"))
 
 
 if __name__ == "__main__":
