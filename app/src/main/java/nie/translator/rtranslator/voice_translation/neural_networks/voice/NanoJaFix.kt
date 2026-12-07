@@ -46,6 +46,19 @@ object NanoJaFix {
     @Volatile private var unusableUntil = 0L
     @Volatile private var pausedUntil = 0L
 
+    /** magi.179: real failures in a row (no answer, error, timeout; not a cancel by the caller, e.g. a phrase-book
+     *  hit or a timeout in the translator); 2 in a row: not called for 60 s. Lane thread only. */
+    private var failStreak = 0
+
+    private fun noteOutcome(answered: Boolean, cancelled: Boolean) {
+        if (answered) { failStreak = 0; return }
+        if (cancelled) return
+        if (++failStreak >= 2) {
+            pausedUntil = maxOf(pausedUntil, System.currentTimeMillis() + 60_000L)
+            Log.w(TAG, "$failStreak failures in a row: not used for 60 s")
+        }
+    }
+
     private val lane = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "nano-ja-fix").apply { isDaemon = true } }
 
     @JvmStatic
@@ -119,6 +132,7 @@ object NanoJaFix {
         val budget = (TIMEOUT_MS - waited).coerceAtLeast(800L)
         val m = model ?: return null
         val t0 = System.currentTimeMillis()
+        var cancelled = false
         val out: String? = try {
             val call = scope.async {
                 val req = generateContentRequest(TextPart(NanoFixProbe.PROMPT_HEAD + text)) {
@@ -128,13 +142,15 @@ object NanoJaFix {
             }
             runBlocking { withTimeoutOrNull(budget) { call.await() } }.also { if (it == null) call.cancel() }
         } catch (e: Exception) {
+            cancelled = e is InterruptedException || Thread.currentThread().isInterrupted
             val g = generateSequence<Throwable>(e) { it.cause }.take(4).filterIsInstance<GenAiException>().firstOrNull()
             if (g?.errorCode == GenAiException.ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED) pausedUntil = System.currentTimeMillis() + QUOTA_PAUSE_MS
             Log.w(TAG, "error after ${System.currentTimeMillis() - t0} ms: ${describe(e)}")
             null
         }
         val ms = System.currentTimeMillis() - t0
-        if (out == null) { Log.w(TAG, "no answer in $ms ms: the sentence stands"); return null }
+        noteOutcome(out != null, cancelled)
+        if (out == null) { Log.w(TAG, (if (cancelled) "cancelled after $ms ms" else "no answer in $ms ms") + ": the sentence stands"); return null }
         val fixed = out.trim().lineSequence().firstOrNull()?.trim() ?: ""
         val verdict = check(text, fixed)
         Log.i(TAG, "$verdict in $ms ms (${text.length} -> ${fixed.length} chars): ${PrivacyLog.text(text)} -> ${PrivacyLog.text(fixed)}")

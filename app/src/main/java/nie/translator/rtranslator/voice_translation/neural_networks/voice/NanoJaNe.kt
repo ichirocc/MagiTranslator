@@ -56,6 +56,19 @@ object NanoJaNe {
     @Volatile private var unusableUntil = 0L
     @Volatile private var pausedUntil = 0L
 
+    /** magi.179: real failures in a row (no answer, error, timeout; not a cancel by the caller, e.g. a phrase-book
+     *  hit or a timeout in the translator); 2 in a row: not called for 60 s. Lane thread only. */
+    private var failStreak = 0
+
+    private fun noteOutcome(answered: Boolean, cancelled: Boolean) {
+        if (answered) { failStreak = 0; return }
+        if (cancelled) return
+        if (++failStreak >= 2) {
+            pausedUntil = maxOf(pausedUntil, System.currentTimeMillis() + 60_000L)
+            Log.w(TAG, "$failStreak failures in a row: not used for 60 s")
+        }
+    }
+
     @JvmStatic
     fun enabled(context: Context): Boolean =
         androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getBoolean(KEY, false)
@@ -164,6 +177,7 @@ object NanoJaNe {
         val t0 = System.currentTimeMillis()
         val outTokens = (text.length * 6 + 32).coerceAtMost(512)
         val body = (if (terms.isEmpty()) "" else "用語: " + terms.joinToString("、") + "\n") + "日本語: " + text
+        var cancelled = false
         val out: String? = try {
             val call = scope.async {
                 val cache = cacheName
@@ -176,6 +190,7 @@ object NanoJaNe {
             }
             runBlocking { withTimeoutOrNull(budget) { call.await() } }.also { if (it == null) call.cancel() }
         } catch (e: Exception) {
+            cancelled = e is InterruptedException || Thread.currentThread().isInterrupted
             val g = generateSequence<Throwable>(e) { it.cause }.take(4).filterIsInstance<GenAiException>().firstOrNull()
             if (g?.errorCode == GenAiException.ErrorCode.CACHE_PROCESSING_ERROR) cacheName = null
             if (g?.errorCode == GenAiException.ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED) pausedUntil = System.currentTimeMillis() + QUOTA_PAUSE_MS
@@ -183,7 +198,8 @@ object NanoJaNe {
             null
         }
         val ms = System.currentTimeMillis() - t0
-        if (out == null) { Log.w(TAG, "no answer in $ms ms: existing translation used"); return null }
+        noteOutcome(out != null, cancelled)
+        if (out == null) { Log.w(TAG, (if (cancelled) "cancelled after $ms ms" else "no answer in $ms ms") + ": existing translation used"); return null }
         val ne = clean(out)
         //desk review magi.154: 57 glossary words carry a gloss in brackets (हाँडे (मम्प्स)); the prompt asks for the
         //word as given, so such brackets are allowed, and a word counts as used when its head is there
@@ -277,7 +293,7 @@ object NanoJaNe {
 
     internal fun clean(out: String): String {
         var s = out.trim().lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return ""
-        for (p in listOf("नेपाली:", "Nepali:", "Nepali translation:", "ネパール語:", "ネパール語：")) s = s.removePrefix(p).trim()
+        for (p in listOf("नेपाली:", "Nepali:", "Nepali translation:", "ネパール語:", "ネパール語：", "ネパール語訳:", "ネパール語訳：", "訳:", "訳：")) s = s.removePrefix(p).trim()
         if (s.length >= 2 && (s.first() == '「' && s.last() == '」' || s.first() == '"' && s.last() == '"')) s = s.substring(1, s.length - 1).trim()
         return s
     }
