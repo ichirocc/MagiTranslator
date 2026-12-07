@@ -115,6 +115,11 @@ public class Global extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        //magi.188: setting geluNeon off (A/B of the speed; on by default): the native library's Gelu runs scalar. Read
+        //once by the library at its first Gelu, so set here before any model runs; a change applies after a restart
+        if (!androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean("geluNeon", true)) {
+            try { android.system.Os.setenv("RTRANSLATOR_NO_GELU_NEON", "1", true); } catch (android.system.ErrnoException ignored) {}
+        }
         //before the VAD and any model: the app's ONNX sessions share one bounded CPU pool (set only at the first environment)
         nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.initialize();
         nie.translator.rtranslator.tools.AppForeground.init(this);  //magi.175: Nano is not called in the background
@@ -131,7 +136,7 @@ public class Global extends Application {
             android.content.SharedPreferences sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this);
             nie.translator.rtranslator.settings.AdoptedFlags.apply(sp);   //magi.182: A/B-adopted flags always on, retired ones held
             StringBuilder c = new StringBuilder("config");
-            for (String k : new String[]{"cpuSplitLanes", "cpuAdaptiveShare", "whisperReducedRam", "useTatoeba", "walkieTalkieAutoTTS", "isMicAutomatic",
+            for (String k : new String[]{"cpuSplitLanes", "cpuAdaptiveShare", "geluNeon", "whisperReducedRam", "useTatoeba", "walkieTalkieAutoTTS", "isMicAutomatic",
                     "saveRecognitionAudio", "logConversationText", "geminiJaAsr", "androidJaAsr", "asrCompareJa", "geminiViAsr", "nanoJaNe", "nanoJaVi", "jaFixDraft"}) {
                 Object v = sp.getAll().get(k);
                 c.append(' ').append(k).append('=').append(v == null ? "default" : v);

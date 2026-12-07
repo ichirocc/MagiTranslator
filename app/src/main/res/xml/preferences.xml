@@ -219,6 +219,12 @@
             android:title="@string/preference_title_cpu_adaptive"
             android:summary="@string/preference_description_cpu_adaptive"
             app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="geluNeon"
+            android:defaultValue="true"
+            android:title="@string/preference_title_gelu_neon"
+            android:summary="@string/preference_description_gelu_neon"
+            app:iconSpaceReserved="false" />
     </androidx.preference.PreferenceCategory>
 
     <androidx.preference.PreferenceCategory
