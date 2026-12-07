@@ -1,0 +1,81 @@
+package nie.translator.rtranslator.settings;
+
+import android.content.SharedPreferences;
+
+import androidx.preference.Preference;
+import androidx.preference.PreferenceFragmentCompat;
+import androidx.preference.PreferenceGroup;
+
+/**
+ * magi.182: the settings clear-out (owner, 2026-12-08). Flags are changed in the settings screen; a flag the A/B
+ * evaluation judged effective is no longer a choice: it is always on and not shown. A flag that is only retired is
+ * not shown and keeps the value given here. The code behind both stays (a flag can come back by removing it from
+ * these lists).
+ */
+public final class AdoptedFlags {
+    private AdoptedFlags() {}
+
+    /** judged effective by the owner's A/B evaluation (2026-12-08): always on, not shown */
+    public static final String[] ALWAYS_ON = {
+            "geminiJaAsr",       // Japanese speech by Gemini (Whisper as fallback)
+            "asrCompareJa",      // Gemini and Whisper both recognise, AsrArbiter picks
+            "geminiViAsr",       // Vietnamese speech by Gemini
+            "cpuSplitLanes",     // recognition and translation each get their own lane of native workers
+            "cpuAdaptiveShare",  // a free lane's cores go to the busy one
+    };
+
+    /** retired from the screen (owner, 2026-12-08), code kept: key and the value it is held at (null: a button) */
+    public static final Object[][] HIDDEN = {
+            {"androidAsrProbe", null},          // trial button: Android speech recognition
+            {"genAiSpeechProbe", null},         // trial button: Gemini Nano speech recognition (done: geminiJaAsr)
+    };
+
+    /** settings that no longer exist: removed from the store at start (magi.185: the Microsoft Translator key is a secret) */
+    public static final String[] REMOVED = {"onlineTranslatorKey", "onlineTranslatorRegion"};
+
+    /** at start, before any of these settings is read (Global.onCreate) */
+    public static void apply(SharedPreferences sp) {
+        SharedPreferences.Editor e = null;
+        for (String k : ALWAYS_ON) {
+            if (!sp.getBoolean(k, false)) { if (e == null) e = sp.edit(); e.putBoolean(k, true); }
+        }
+        for (Object[] h : HIDDEN) {
+            if (h[1] instanceof Boolean && sp.getBoolean((String) h[0], !(Boolean) h[1]) != (Boolean) h[1]) {
+                if (e == null) e = sp.edit();
+                e.putBoolean((String) h[0], (Boolean) h[1]);
+            }
+        }
+        for (String k : REMOVED) {
+            if (sp.contains(k)) { if (e == null) e = sp.edit(); e.remove(k); }
+        }
+        if (e != null) e.commit();   //synchronously: the lines right after read them
+    }
+
+    /** in the settings screen: these items are not shown, nor a group left with nothing to show */
+    public static void hide(PreferenceFragmentCompat f) {
+        for (String k : ALWAYS_ON) hideKey(f, k);
+        for (Object[] h : HIDDEN) hideKey(f, (String) h[0]);
+        hideEmptyGroups(f.getPreferenceScreen());
+    }
+
+    private static void hideKey(PreferenceFragmentCompat f, String key) {
+        Preference p = f.findPreference(key);
+        if (p != null) p.setVisible(false);
+    }
+
+    /** @return whether the group still shows something */
+    private static boolean hideEmptyGroups(PreferenceGroup g) {
+        if (g == null) return false;
+        boolean any = false;
+        for (int i = 0; i < g.getPreferenceCount(); i++) {
+            Preference p = g.getPreference(i);
+            if (p instanceof PreferenceGroup) {
+                if (hideEmptyGroups((PreferenceGroup) p)) any = true;
+            } else if (p.isVisible()) {
+                any = true;
+            }
+        }
+        if (!any && g.getParent() != null) g.setVisible(false);   //not the screen itself
+        return any && g.isVisible();
+    }
+}

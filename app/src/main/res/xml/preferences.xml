@@ -143,16 +143,6 @@
             android:title="@string/preference_title_nano_ja_vi"
             android:summary="@string/preference_description_nano_ja_vi"
             app:iconSpaceReserved="false" />
-        <androidx.preference.EditTextPreference
-            android:key="onlineTranslatorKey"
-            android:title="@string/preference_title_online_key"
-            android:summary="@string/preference_description_online_key"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.EditTextPreference
-            android:key="onlineTranslatorRegion"
-            android:title="@string/preference_title_online_region"
-            android:summary="@string/preference_description_online_region"
-            app:iconSpaceReserved="false" />
     </androidx.preference.PreferenceCategory>
 
     <androidx.preference.PreferenceCategory

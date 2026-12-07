@@ -304,10 +304,6 @@
     <string name="log_clear">Delete</string>
     <string name="log_clear_confirm">The log and all the saved recognition audio (Download/MagiTranslator) are deleted.</string>
     <string name="description_selected">Selected</string>
-    <string name="preference_title_online_key">Online translation key (Microsoft Translator)</string>
-    <string name="preference_description_online_key">Optional. With a key, a sentence is also sent to Microsoft Translator, and its answer is used when it arrives before the on-device one and passes the checks. Empty: everything stays on the device.</string>
-    <string name="preference_title_online_region">Online translation region</string>
-    <string name="preference_description_online_region">Only if your Microsoft Translator key needs one (e.g. japaneast); usually empty.</string>
     <string name="text_history">History</string>
     <string name="text_history_empty">No translations yet</string>
     <string name="text_history_clear">Clear history</string>
@@ -380,7 +376,7 @@
     <string name="preference_title_android_asr_probe">Test: Android speech recognition</string>
     <string name="preference_description_android_asr_probe">Gives the 5 newest saved Japanese parts to Android\'s own speech recognition (the Google app; online, the audio goes to Google) and to its on-device recognizer, and writes the time and the text in the log. The app\'s recognition is not changed.</string>
     <string name="preference_title_android_ja_asr">Japanese speech by Android\'s recognition (instead of Gemini)</string>
-    <string name="preference_description_android_ja_asr">Japanese speech is recognised by Android\'s own speech recognition (the Google app), registered names and care words preferred. Online, the audio goes to Google. When it fails, is late or hears nothing, Whisper is used. Used instead of Gemini when on.</string>
+    <string name="preference_description_android_ja_asr">Japanese speech is recognised by Android\'s own speech recognition, on the device only (the audio stays on the phone), registered names and care words preferred. When the Japanese on-device model is not installed, its download is requested; until then, and when it fails, is late or hears nothing, Gemini or Whisper recognises the part.</string>
     <string name="preference_title_asr_compare_ja">Compare Gemini and Whisper (Japanese)</string>
     <string name="preference_description_asr_compare_ja">Gemini (or Android\'s recognition) and Whisper both recognise every Japanese part and the better one is used: registered names, care words, the previous sentence and Whisper\'s score are compared. About 1 second slower than Gemini alone.</string>
     <string name="preference_title_gemini_vi_asr">Vietnamese speech by Gemini (instead of Whisper)</string>

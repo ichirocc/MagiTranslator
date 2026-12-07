@@ -108,6 +108,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         super.onCreate(savedInstanceState);
         // Load the preferences from an XML resource
         addPreferencesFromResource(R.xml.preferences);
+        AdoptedFlags.hide(this);   //magi.182: A/B-adopted and retired items are not shown
     }
 
     @Override
@@ -295,6 +296,11 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         Preference nanoJaNe = findPreference(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.KEY);
         if (nanoJaNe != null) nanoJaNe.setOnPreferenceChangeListener((preference, value) -> {
             if (Boolean.TRUE.equals(value)) nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.prepare(requireContext());
+            return true;
+        });
+        Preference androidJaAsr = findPreference(nie.translator.rtranslator.voice_translation.neural_networks.voice.AndroidJaAsr.KEY);
+        if (androidJaAsr != null) androidJaAsr.setOnPreferenceChangeListener((preference, value) -> {
+            if (Boolean.TRUE.equals(value)) nie.translator.rtranslator.voice_translation.neural_networks.voice.AndroidJaAsr.prepare(requireContext());   //magi.183
             return true;
         });
         Preference jaFixDraft = findPreference(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaFix.KEY);

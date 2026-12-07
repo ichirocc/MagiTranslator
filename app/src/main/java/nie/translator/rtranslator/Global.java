@@ -129,8 +129,9 @@ public class Global extends Application {
             //settings that change speed or results, as key=value (an A/B comparison groups logs by this line);
             //only on/off and counts: no names, dictionary address or key
             android.content.SharedPreferences sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this);
+            nie.translator.rtranslator.settings.AdoptedFlags.apply(sp);   //magi.182: A/B-adopted flags always on, retired ones held
             StringBuilder c = new StringBuilder("config");
-            for (String k : new String[]{"cpuSplitLanes", "whisperReducedRam", "useTatoeba", "walkieTalkieAutoTTS", "isMicAutomatic",
+            for (String k : new String[]{"cpuSplitLanes", "cpuAdaptiveShare", "whisperReducedRam", "useTatoeba", "walkieTalkieAutoTTS", "isMicAutomatic",
                     "saveRecognitionAudio", "logConversationText", "geminiJaAsr", "androidJaAsr", "asrCompareJa", "geminiViAsr", "nanoJaNe", "nanoJaVi", "jaFixDraft"}) {
                 Object v = sp.getAll().get(k);
                 c.append(' ').append(k).append('=').append(v == null ? "default" : v);
@@ -143,6 +144,7 @@ public class Global extends Application {
             nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.init(this);
             if (sp.getBoolean("geminiJaAsr", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare();
             if (sp.getBoolean("geminiViAsr", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare("vi");
+            if (sp.getBoolean("androidJaAsr", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.AndroidJaAsr.prepare(this);   //magi.183: ja-JP on the device
             if (sp.getBoolean("nanoJaNe", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.prepare();
             if (sp.getBoolean("nanoJaVi", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.prepare();
             if (sp.getBoolean("jaFixDraft", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaFix.prepare();   //magi.176

@@ -7,7 +7,10 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.speech.ModelDownloadListener
 import android.speech.RecognitionListener
+import android.speech.RecognitionSupport
+import android.speech.RecognitionSupportCallback
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.util.Log
@@ -16,11 +19,17 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * Setting androidJaAsr (magi.169): Japanese parts recognised by Android's own speech recognition (SpeechRecognizer,
- * the Google app's; online the audio goes to Google under the Google app's terms), the part given as 16 kHz PCM16
- * through a pipe (EXTRA_AUDIO_SOURCE), the registered names and care words as biasing strings. It takes the place
- * of Gemini (and is compared with Whisper in the compare mode); Whisper recognises the part when it fails, is late or
- * hears nothing. One part at a time (one recognizer, main thread).
+ * Setting androidJaAsr (magi.169): Japanese parts recognised by Android's own speech recognition, the part given as
+ * 16 kHz PCM16 through a pipe (EXTRA_AUDIO_SOURCE), the registered names and care words as biasing strings. It takes
+ * the place of Gemini (and is compared with Whisper in the compare mode); Whisper recognises the part when it fails,
+ * is late or hears nothing. One part at a time (one recognizer, main thread).
+ *
+ * magi.183: on the device only. It used the default recognizer (the Google app's, online): error 2 (network) without
+ * a connection, the audio sent to Google, and, as RecognizerIntent.EXTRA_AUDIO_SOURCE says, "if the recognizer does
+ * not support this feature, the recognizer will open the mic": the microphone the app's own recording holds, after
+ * the speaker had finished -> error 7 (no match) or an empty result on every part (device logs). Now only
+ * createOnDeviceSpeechRecognizer, and only once ja-JP is installed on the device (checkRecognitionSupport at start;
+ * not installed: triggerModelDownload, and Gemini / Whisper recognise until it is). No account, key or network.
  */
 object AndroidJaAsr {
     const val KEY = "androidJaAsr"
@@ -36,10 +45,62 @@ object AndroidJaAsr {
     private const val PAUSE_MS = 120_000L
     private var failStreak = 0
 
+    /** ja-JP installed for the on-device recognizer (checked by prepare) */
+    @Volatile private var ready = false
+    private val preparing = java.util.concurrent.atomic.AtomicBoolean(false)
+    private const val LANG = "ja-JP"
+
     @JvmStatic
     fun enabled(context: Context, lang: String): Boolean = lang == "ja"
             && androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getBoolean(KEY, false)
             && System.currentTimeMillis() >= unusableUntil
+            && ready.also { if (!it) prepare(context) }
+
+    /**
+     * Checks that the on-device recognizer has ja-JP installed; asks for the download when it is only supported or
+     * pending. Called at start and when the setting is switched on; again at most every 10 min while not ready.
+     */
+    @JvmStatic
+    fun prepare(context: Context) {
+        if (ready || System.currentTimeMillis() < unusableUntil || !preparing.compareAndSet(false, true)) return
+        val app = context.applicationContext
+        main.post {
+            var sr: SpeechRecognizer? = null
+            fun done(isReady: Boolean, why: String) {
+                ready = isReady
+                if (!isReady) unusableUntil = System.currentTimeMillis() + 600_000L
+                Log.i(TAG, (if (isReady) "ready: " else "not ready (Gemini / Whisper recognise Japanese): ") + why)
+                try { sr?.destroy() } catch (_: Exception) {}
+                preparing.set(false)
+            }
+            try {
+                if (!SpeechRecognizer.isOnDeviceRecognitionAvailable(app)) { done(false, "no on-device speech recognition on this device"); return@post }
+                val r = SpeechRecognizer.createOnDeviceSpeechRecognizer(app); sr = r
+                val check = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE, LANG)
+                r.checkRecognitionSupport(check, app.mainExecutor, object : RecognitionSupportCallback {
+                    override fun onSupportResult(s: RecognitionSupport) {
+                        fun ja(l: List<String>) = l.any { it.startsWith("ja") }
+                        when {
+                            ja(s.installedOnDeviceLanguages) -> done(true, "$LANG installed on the device")
+                            ja(s.supportedOnDeviceLanguages) || ja(s.pendingOnDeviceLanguages) -> {
+                                Log.i(TAG, "$LANG not installed: asking for the download")
+                                r.triggerModelDownload(check, app.mainExecutor, object : ModelDownloadListener {
+                                    override fun onProgress(completedPercent: Int) { Log.i(TAG, "download $completedPercent %") }
+                                    override fun onSuccess() { done(true, "$LANG downloaded") }
+                                    override fun onScheduled() { done(false, "$LANG download scheduled by the system") }
+                                    override fun onError(error: Int) { done(false, "$LANG download error $error") }
+                                })
+                            }
+                            else -> done(false, "$LANG not supported by the on-device recognizer")
+                        }
+                    }
+                    override fun onError(error: Int) { done(false, "support check error $error") }
+                })
+            } catch (e: Exception) {
+                done(false, "${e.javaClass.simpleName}: ${e.message}")
+            }
+        }
+    }
 
     /** how long the recognizer thread waits for the answer: the audio may be read in real time */
     @JvmStatic
@@ -72,7 +133,7 @@ object AndroidJaAsr {
         var sr: SpeechRecognizer? = null
         main.post {
             try {
-                val r = SpeechRecognizer.createSpeechRecognizer(app); sr = r
+                val r = SpeechRecognizer.createOnDeviceSpeechRecognizer(app); sr = r   //magi.183: never the online one
                 r.setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(p: Bundle?) {}
                     override fun onBeginningOfSpeech() {}
@@ -88,6 +149,7 @@ object AndroidJaAsr {
                             || error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS || error == SpeechRecognizer.ERROR_TOO_MANY_REQUESTS
                             || error == SpeechRecognizer.ERROR_CLIENT) {
                             unusableUntil = System.currentTimeMillis() + 600_000L
+                            if (error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE || error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED) ready = false   //checked again by prepare
                             Log.w(TAG, "error $error: not used for 10 min, Gemini or Whisper recognise Japanese")
                         }
                         latch.countDown()
@@ -100,7 +162,8 @@ object AndroidJaAsr {
                 })
                 r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ja-JP")
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, LANG)
+                    putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                     putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
                     putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(biasingWords(app)))
                     putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, pipe[0])

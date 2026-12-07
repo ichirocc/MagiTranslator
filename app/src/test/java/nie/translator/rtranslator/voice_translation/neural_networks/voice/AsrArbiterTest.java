@@ -39,6 +39,35 @@ public class AsrArbiterTest {
         //Whisper dropped, Gemini a real sentence: kept
         p = AsrArbiter.pick("伊藤さんを", null, 0, 3188, names, null);
         is("short part kept", true, p.gemini && !p.drop);
+        // ---- magi.184 ----
+        //Whisper copied the previous part (its prompt) as a whole; Gemini heard something else
+        String prev = "古田さんを居室にお連れしてベッドで休んでもらってください。";
+        p = AsrArbiter.pick("お茶をお持ちしましょうか。", "古田さんを居室にお連れしてベッドで休んでもらってください。", -0.2, 3000, names, prev);
+        is("whole copy -> gemini", true, p.gemini);
+        is("whole copy why", true, p.why.contains("w-copy"));
+        //a care word shared with the previous part no longer favours Whisper (it is its prompt): 移動 vs 移乗 still Whisper's
+        p = AsrArbiter.pick("鈴木さんを車椅子に移動します。", "鈴木さんを車椅子に移乗します。", -0.15, 5000, names, "車椅子を持ってきます");
+        is("care word with context -> whisper", false, p.gemini);
+        //Whisper's ending on silence against Gemini's real words
+        p = AsrArbiter.pick("お疲れさまです。", "ご視聴ありがとうございました", -0.3, 3000, names, null);
+        is("ending -> gemini", true, p.gemini);
+        is("ending why", true, p.why.contains("w-ending"));
+        //a decoding loop
+        p = AsrArbiter.pick("トイレに行きます。", "トイレに行きます。トイレに行きます。トイレに行きます。", -0.3, 2500, names, null);
+        is("loop -> gemini", true, p.gemini);
+        //Gemini heard a fraction of a long part, Whisper the whole (not tiny: 5 letters)
+        p = AsrArbiter.pick("お願いします", "田中さんを食堂までお連れして、お昼ご飯の準備をお願いします", -0.2, 9000, names, null);
+        is("short gemini -> whisper", false, p.gemini);
+        //SpO2 is a care word said as letters, not Latin noise
+        p = AsrArbiter.pick("SpO2は98です。", "エスピーオーツーは98です。", -0.2, 3000, names, null);
+        is("SpO2 not latin -> gemini", true, p.gemini);
+        //magi.150: Gemini heard 入浴 as ニューヨーク; Whisper's care word wins, and the context point is Gemini's only
+        p = AsrArbiter.pick("ニューヨークの準備をします。", "入浴の準備をします。", -0.3, 3000, names, "お風呂の後に入浴の準備")
+        ;
+        is("入浴 vs ニューヨーク -> whisper", false, p.gemini);
+        //similar() bounds
+        is("similar same", true, AsrArbiter.similar("鈴木さんを居室に", "鈴木さんを居室に") > 0.99);
+        is("similar none", true, AsrArbiter.similar("鈴木さん", "お茶") < 0.01);
         if (fail > 0) { System.out.println(fail + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

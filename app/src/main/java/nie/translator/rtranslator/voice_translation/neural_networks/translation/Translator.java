@@ -308,73 +308,12 @@ public class Translator extends NeuralNetworkApi {
         return t == null ? null : t.runOptions();
     }
 
-    // ---- online race (settings: Microsoft Translator key). The online answer is used only when it arrives before
-    // the on-device one and the validator finds no hard issue in it; without a key nothing is sent.
-    private static final int RACE_RUNNING = 0, RACE_DEVICE = 1, RACE_ONLINE = 2;
-
-    /**
-     * One request's race: its state, the online answer and the online task belong to that request only, so a late
-     * answer of an earlier request (whose PLaMo call failed or was cancelled) can never become a later request's
-     * translation. The worker writes only into the race it was started for.
-     */
-    private static final class OnlineRace {
-        final java.util.concurrent.atomic.AtomicInteger state = new java.util.concurrent.atomic.AtomicInteger(RACE_RUNNING);
-        volatile String answer;
-        volatile java.util.concurrent.Future<?> future;
-
-        boolean onlineWon() { return state.get() == RACE_ONLINE && answer != null; }
-
-        /** Ends the race (the device answer is used unless the online one already won) and stops the online call. */
-        void finish() {
-            state.compareAndSet(RACE_RUNNING, RACE_DEVICE);
-            java.util.concurrent.Future<?> f = future;
-            if (f != null) f.cancel(true);
-        }
-    }
-
-    /** the race of the request PLaMo is generating for (read by its cancel check); null outside one */
-    private volatile OnlineRace currentRace;
     // the translations run one at a time anyway (translationLock): one worker takes them in submission order
     private final java.util.concurrent.ExecutorService translationExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "textTranslation");
         t.setDaemon(true);
         return t;
     });
-    private final java.util.concurrent.ExecutorService onlineExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "online-translation");
-        t.setDaemon(true);
-        return t;
-    });
-
-    /** Starts the online translation of this request; null when no key is set (nothing is sent). */
-    @Nullable
-    private OnlineRace startOnlineRace(String text, String src, String tgt) {
-        android.content.SharedPreferences prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global);   //the settings screen's store
-        final nie.translator.rtranslator.jane.OnlineTranslator online = new nie.translator.rtranslator.jane.OnlineTranslator(
-                prefs.getString("onlineTranslatorKey", ""), prefs.getString("onlineTranslatorRegion", ""));
-        if (!online.usable() || text == null || text.trim().isEmpty()) return null;
-        final OnlineRace race = new OnlineRace();
-        try {
-            race.future = onlineExecutor.submit(() -> {
-                try {
-                    String o = online.translate(text, src, tgt);
-                    java.util.List<nie.translator.rtranslator.jane.TranslationValidator.Issue> issues = "ne".equals(tgt)
-                            ? nie.translator.rtranslator.jane.TranslationValidator.validateJaToNe(text, o, java.util.Collections.emptyList())
-                            : nie.translator.rtranslator.jane.TranslationValidator.validateNeToJa(text, o);
-                    if (nie.translator.rtranslator.jane.TranslationValidator.hardCount(issues) > 0) return;   //on-device answer then
-                    if (race.state.get() != RACE_RUNNING) return;   //this request is over: the answer belongs to nobody
-                    race.answer = o;
-                    race.state.compareAndSet(RACE_RUNNING, RACE_ONLINE);
-                } catch (Exception e) {
-                    Log.i("online", "online translation not used: " + e.getClass().getSimpleName());
-                }
-            });
-            return race;
-        } catch (java.util.concurrent.RejectedExecutionException e) {
-            return null;
-        }
-    }
-
     private boolean currentRequestCancelled() {
         TranslationCancellation.Ticket t = currentTicket;
         return t != null && t.isCancelled();
@@ -456,7 +395,7 @@ public class Translator extends NeuralNetworkApi {
             if (!MemoryGuard.hasRoomFor(global, model.length())) return null;   //Madlad instead of the low-memory killer
             nie.translator.rtranslator.plamo.PlamoEngine.callLog = line -> Log.i("plamo_call", line);
             plamoEngine = nie.translator.rtranslator.plamo.PlamoEngine.open(model, 0, PLAMO_CONTEXT_TOKENS);
-            plamoEngine.setCancelCheck(() -> { OnlineRace cr = currentRace; return currentRequestCancelled() || (cr != null && cr.state.get() == RACE_ONLINE); });   //a cancelled request (or a faster online answer) stops generating at the next token
+            plamoEngine.setCancelCheck(this::currentRequestCancelled);   //a cancelled request stops generating at the next token
             plamoModelFile = model;
             plamoTranslator = null;
             plamoAdapterStamp = null;
@@ -506,25 +445,15 @@ public class Translator extends NeuralNetworkApi {
             if (pt == null) return null;
             final boolean asrAtStart = nie.translator.rtranslator.voice_translation.neural_networks.voice.Recognizer.isActive();
             pt.setDraftListener(plamoDraft);   //the text as PLaMo writes it, shown before the checked result
-            final OnlineRace race = startOnlineRace(text, in.getCode(), out.getCode());
-            currentRace = race;
+            //magi.185: the online race (Microsoft Translator, a key in the settings) is gone: owner, no service that needs
+            //registration; nothing leaves the device for a translation
             nie.translator.rtranslator.jane.JaNeTranslator.Result r;
             try {
-                try {
-                    pt.retrySkipped = false;
-                    r = pt.translate(text, in.getCode(), out.getCode());
-                    if (pt.retrySkipped) Log.i("plamo", "retry skipped: queue backed up, only NUMBER_LOST");
-                } catch (java.io.IOException stopped) {
-                    if (race != null && race.onlineWon()) return race.answer;   //the online answer came first
-                    throw stopped;
-                } finally {
-                    pt.setDraftListener(null);
-                }
-                if (race != null && !race.state.compareAndSet(RACE_RUNNING, RACE_DEVICE) && race.onlineWon()) return race.answer;
+                pt.retrySkipped = false;
+                r = pt.translate(text, in.getCode(), out.getCode());
+                if (pt.retrySkipped) Log.i("plamo", "retry skipped: queue backed up, only NUMBER_LOST");
             } finally {
-                //every exit (device answer, online answer, failure, cancellation) ends this request's race
-                if (race != null) race.finish();
-                if (currentRace == race) currentRace = null;
+                pt.setDraftListener(null);
             }
             {   //counts and times only, no text: logged in release builds too (a 71 s translation on the device could not be explained)
                 long[] st = plamoEngine.lastStats();
