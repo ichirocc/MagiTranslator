@@ -147,6 +147,8 @@ object GeminiJaAsr {
     fun start(audio: FloatArray, lang: String?): java.util.concurrent.Future<String?>? {
         val l = LANGS[lang] ?: return null
         if (l.rec == null) { Log.i(TAG, "skipped: ${l.code} not ready, Whisper used"); prepare(l.code); return null }
+        //magi.178: AICore blocks background use (as for Nano in magi.175): Whisper at once instead of after the error
+        if (!nie.translator.rtranslator.tools.AppForeground.isForeground()) { Log.i(TAG, "skipped: app in the background, Whisper used"); return null }
         val queued = System.currentTimeMillis()
         AiCoreGate.asrQueued()
         return lane.submit(java.util.concurrent.Callable { try { recognize(l, audio, queued) } finally { AiCoreGate.asrDone() } })

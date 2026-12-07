@@ -283,8 +283,9 @@ public class WalkieTalkieService extends VoiceTranslationService {
     // objects
     private Translator translator;
     private Recognizer speechRecognizer;
-    private CustomLocale firstLanguage;
-    private CustomLocale secondLanguage;
+    //magi.178: written on the main thread, read by the recognizer/audio threads
+    private volatile CustomLocale firstLanguage;
+    private volatile CustomLocale secondLanguage;
     private Translator.TranslateListener firstResultTranslateListener;
     private Translator.TranslateListener secondResultTranslateListener;
 
@@ -741,7 +742,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
 
                     @Override
                     public void onFailure(int[] reasons, long value) {
-                        GuiMessage message = new GuiMessage(new Message(textToTranslate, WalkieTalkieService.this, translatedText), firstLanguage, outputLanguage, resultID, false, isFinal);
+                        GuiMessage message = new GuiMessage(new Message(textToTranslate, WalkieTalkieService.this, translatedText), inputLanguage, outputLanguage, resultID, false, isFinal);  //magi.178: was firstLanguage (the speaker's language swapped when the TTS list failed)
                         WalkieTalkieService.super.notifyMessage(message);
                         // we save every new message in the exchanged messages so that the fragment can restore them
                         WalkieTalkieService.super.addOrUpdateMessage(message);
