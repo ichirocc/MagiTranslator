@@ -491,6 +491,7 @@ public class Recorder {
                 return;
             }
         }
+        syncNoiseSuppressor(mAudioRecord);   //magi.187: the setting as it is now
         commands.clear();
         running = true;
         try {
@@ -540,7 +541,6 @@ public class Recorder {
             this.sampleRate = sampleRate;
             //audioRecord.setPreferredDevice()
             if (audioRecord.getState() == AudioRecord.STATE_INITIALIZED) {
-                attachNoiseSuppressor(audioRecord);
                 int minReadSize = (minSizeInBytes/4)*2;
                 readSize = (int) (VAD_FRAME_SIZE * Math.ceil((float) minReadSize / VAD_FRAME_SIZE));  //readSize will be the closed multiple of VAD_FRAME_SIZE that is > minReadSize
                 mBuffer = new float[((MAX_SPEECH_LENGTH_MILLIS+1000)/1000)*sampleRate];  //the buffer size will be larger (by one second) than the audio data of duration MAX_SPEECH_LENGTH_MILLIS
@@ -822,10 +822,15 @@ public class Recorder {
         }
     }
 
-    /** magi.187: the device's noise suppressor on this recording when the setting is on and the device has one */
-    private void attachNoiseSuppressor(AudioRecord audioRecord) {
-        releaseNoiseSuppressor();
+    /**
+     * magi.187: the device's noise suppressor on this recording when the setting is on and the device has one.
+     * Desk check: called at every start (the AudioRecord is made once and kept for the screen's life, so a setting
+     * read only when it was made changed nothing until the screen was opened again).
+     */
+    private void syncNoiseSuppressor(AudioRecord audioRecord) {
         boolean on = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_NOISE_SUPPRESSOR, false);
+        if (on && noiseSuppressor != null) return;   //already on this recording
+        releaseNoiseSuppressor();
         if (!on) return;
         if (!android.media.audiofx.NoiseSuppressor.isAvailable()) { Log.i(TAG, "noise suppressor: not on this device"); return; }
         try {

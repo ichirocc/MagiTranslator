@@ -290,11 +290,17 @@ public class Recognizer extends NeuralNetworkApi {
      * 1 s of silence, on the recognizer thread (so a real part waits behind it, never beside it), right after the
      * models are loaded: the weights are read into memory and the buffers made then. Nothing is reported; the decoder
      * is not run. Logged as "warm-up" with its time (compare the first "Encoder done in" with and without).
+     * Desk check: inside {@code lock}, as recognize() runs: destroy() and initializeEncoderSession() close the sessions
+     * under that lock, and a run outside it could use a closed session.
      */
     private void warmUpEncoder() {
-        if (destroyed) return;
-        OrtSession init, enc;
-        synchronized (lock) { init = initSession; enc = encoderSession; }
+        synchronized (lock) {
+            if (destroyed) return;
+            warmUpEncoderLocked(initSession, encoderSession);
+        }
+    }
+
+    private void warmUpEncoderLocked(OrtSession init, OrtSession enc) {
         if (init == null || enc == null) return;
         long t0 = SystemClock.elapsedRealtime();
         float[] silence = new float[Recorder.SAMPLE_RATE_CANDIDATES[0]];

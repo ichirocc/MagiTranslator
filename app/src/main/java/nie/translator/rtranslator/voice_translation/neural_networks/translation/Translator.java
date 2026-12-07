@@ -502,6 +502,7 @@ public class Translator extends NeuralNetworkApi {
     public void preloadJaNe(CustomLocale a, CustomLocale b) {
         if (preloadTried || warm || preloading || a == null || b == null || !isJaNePair(a, b)) return;
         if (nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir(), false) == null) return;
+        if (translationLock.isLocked()) return;   //magi.187 desk check: busy, the next poll (0.5 s) asks again; no thread each time
         preloadTried = true;   //once: a skipped or failed preload leaves it to the first translation, as before
         preloading = true;
         Thread t = new Thread(() -> {
