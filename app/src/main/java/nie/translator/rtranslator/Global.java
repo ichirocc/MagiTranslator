@@ -131,6 +131,18 @@ public class Global extends Application {
         {
             android.util.Log.i("app", "start " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + "), Android " + android.os.Build.VERSION.RELEASE
                     + ", " + android.os.Build.MODEL);
+            //magi.190: the native library is built for the owner's Tensor G5 (dotprod, i8mm, fp16, bf16 on): a phone
+            //without them cannot run it, and this line says so before anything else fails
+            try {
+                String features = "";
+                for (String line : java.nio.file.Files.readAllLines(java.nio.file.Paths.get("/proc/cpuinfo"))) {
+                    if (line.startsWith("Features")) { features = line; break; }
+                }
+                boolean ok = features.contains(" asimddp") && features.contains(" i8mm") && features.contains(" asimdhp") && features.contains(" bf16");
+                android.util.Log.println(ok ? android.util.Log.INFO : android.util.Log.ERROR, "app",
+                        "cpu " + (ok ? "has" : "LACKS") + " the build's features (dotprod, i8mm, fp16, bf16)" + (ok ? "" : ": " + features));
+            } catch (Exception ignored) {
+            }
             //settings that change speed or results, as key=value (an A/B comparison groups logs by this line);
             //only on/off and counts: no names, dictionary address or key
             android.content.SharedPreferences sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this);

@@ -126,7 +126,12 @@ tasks.register('cargoBuildRust', Exec) {
         def clang = "${sdkDir}/ndk/${android.ndkVersion}/toolchains/llvm/prebuilt/${host}/bin/aarch64-linux-android36-clang"
         if (!new File(clang).exists()) throw new GradleException("NDK clang not found: " + clang)
         environment 'CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER', clang
-        environment 'CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS', '-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384'
+        // magi.190: built for the owner's phone only (Pixel 10, Tensor G5: Cortex-X4 / A725 / A520, Armv9.2-A): the CPU
+        // features it has are on for the whole library (the compiler may use them anywhere, and the run-time checks of
+        // the dotprod / i8mm kernels become constant). SVE / SVE2 are left out: whether the kernel opens them to apps
+        // was not checked, and an SVE instruction would end the app. Float results do not change (Rust never fuses a
+        // multiply and an add on its own). A phone without these features cannot run this build.
+        environment 'CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS', '-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384 -C target-feature=+dotprod,+i8mm,+fp16,+bf16,+lse,+rcpc'
     }
     commandLine 'cargo', 'build', '--release', '--target', 'aarch64-linux-android', '--features', 'jni'
     doLast {
