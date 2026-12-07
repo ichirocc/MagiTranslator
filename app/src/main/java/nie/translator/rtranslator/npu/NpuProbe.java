@@ -57,7 +57,10 @@ public final class NpuProbe {
             boolean ended = !lines.isEmpty() && lines.get(lines.size() - 1).startsWith("npu probe end");
             if (!ended) Log.i(TAG, "npu probe stopped before its end (still running, or a crash in the step after the last line)");
             Log.i("metrics", "npu_probe lines=" + lines.size() + " ended=" + ended);
-            if (ended) {
+            //desk check magi.193: a probe that crashed left a cut file; reported once it is old (no probe still
+            //writing it), then put aside like a finished one, not reported again at every start
+            boolean stale = System.currentTimeMillis() - result.lastModified() > 5 * 60_000L;
+            if (ended || stale) {
                 File done = new File(app.getFilesDir(), REPORTED);
                 done.delete();
                 if (!result.renameTo(done)) result.delete();

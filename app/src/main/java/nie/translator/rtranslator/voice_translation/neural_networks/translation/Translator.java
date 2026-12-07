@@ -1223,6 +1223,16 @@ public class Translator extends NeuralNetworkApi {
         }
     }
 
+    /** magi.192: the token count of a piece of text (as tokenize(.., true)), counted once per text */
+    private int countTokens(java.util.Map<String, Integer> cache, String text, CustomLocale in, CustomLocale out) {
+        Integer n = cache.get(text);
+        if (n == null) {
+            n = tokenize(text, in, out, true).getInputIDs().length;
+            cache.put(text, n);
+        }
+        return n;
+    }
+
     public abstract static class TranslateListener extends TranslatorListener {
         public static enum ResultType {
             NORMAL,
@@ -1698,12 +1708,15 @@ public class Translator extends NeuralNetworkApi {
                 textSplit.clear();
                 textSplit.addAll(fitted);
                 //we rejoin separated substrings whose union does not exceed the maximum input size
+                //magi.192: token counts kept by text: every pass re-tokenized every piece (quadratic in the pieces of a
+                //long text); a joined piece is a new text and is counted once, so the result is the same as before
+                final java.util.HashMap<String, Integer> tokenCount = new java.util.HashMap<>();
                 boolean joined = true;
                 while (joined) {
                     joined = false;
                     for (int i = 1; i < textSplit.size(); i++) {
-                        int numTokens = tokenize(textSplit.get(i - 1), inputLanguage, outputLanguage, true).getInputIDs().length;
-                        int numTokens2 = tokenize(textSplit.get(i), inputLanguage, outputLanguage, true).getInputIDs().length;
+                        int numTokens = countTokens(tokenCount, textSplit.get(i - 1), inputLanguage, outputLanguage);
+                        int numTokens2 = countTokens(tokenCount, textSplit.get(i), inputLanguage, outputLanguage);
                         //a tiny fragment (< 5 tokens) still joins its neighbour over the target size, but only by a bounded margin:
                         //joining fragment after fragment had no ceiling at all
                         if ((numTokens + numTokens2 < maxLength) || (numTokens2 < 5 && numTokens + numTokens2 < maxLength + 16)) {
