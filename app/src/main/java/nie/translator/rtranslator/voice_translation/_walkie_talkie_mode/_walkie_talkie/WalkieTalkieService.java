@@ -429,6 +429,10 @@ public class WalkieTalkieService extends VoiceTranslationService {
                                     //and the recognizer drops its queued parts and does not transcribe the running one again
                                     Recognizer cancelRecognizer = speechRecognizer;
                                     if (cancelRecognizer != null) cancelRecognizer.stop();
+                                    //desk check magi.197: parts dropped by the stop may get no answer: the status must not stay busy
+                                    recognizing.set(0);
+                                    partsInFlight.set(0);
+                                    notifyBusy();
                                     if (mVoiceRecorder != null) {
                                         mVoiceRecorder.dismiss();
                                         mVoiceRecorder.stop();
