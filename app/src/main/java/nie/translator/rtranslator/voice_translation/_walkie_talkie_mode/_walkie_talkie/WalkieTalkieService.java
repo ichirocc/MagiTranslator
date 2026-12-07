@@ -114,7 +114,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
             }
             //device magi.150: after 「…介助をします。」 a 2.9 s tail came back as 「です。」 alone and was translated as
             //यो हो (“this is”); a bare ending with nothing before it says nothing: dropped (with a held part it is joined)
-            if ("ja".equals(language.getLanguage()) && BARE_ENDING.matcher(joined.trim()).matches()) {
+            if ("ja".equals(language.getLanguage()) && (BARE_ENDING.matcher(joined.trim()).matches() || LONE_PARTICLE.matcher(joined.trim()).matches())) {
                 Log.i("walkieTalkie", "dropped a bare sentence ending: " + joined.trim().length() + " chars");
                 partDone();
                 dropBare = true;
@@ -155,6 +155,9 @@ public class WalkieTalkieService extends VoiceTranslationService {
     }
 
     /** a part that is only a sentence ending (です。/ます。/でした。/ました。): no content of its own */
+    /** magi.197: a particle alone says nothing either (device 12-08 07:19:34: 「の」 from 2.5 s of sound, held, then
+     *  translated on its own as को). Only particles: はい / うん / いや / ね are answers and stay */
+    private static final java.util.regex.Pattern LONE_PARTICLE = java.util.regex.Pattern.compile("(の|が|を|に|へ|と|で|は|や|から|まで|より)[。．.、]?");
     private static final java.util.regex.Pattern BARE_ENDING = java.util.regex.Pattern.compile("(です|ます|でした|ました|ございます)[。．.、]?");
 
     private static boolean continuesJa(String ja) {
@@ -219,6 +222,10 @@ public class WalkieTalkieService extends VoiceTranslationService {
         //held part was dropped by an identity check (device log magi.131: 「…調査中で」 never translated)
         if (!language.equals(firstLanguage) && !language.equals(secondLanguage)) {   //the languages changed meanwhile
             Log.i("walkieTalkie", "held part dropped: its language is no longer selected");
+            return;
+        }
+        if ("ja".equals(language.getLanguage()) && (LONE_PARTICLE.matcher(text.trim()).matches() || BARE_ENDING.matcher(text.trim()).matches())) {
+            Log.i("walkieTalkie", "held part dropped: a particle or ending alone (" + text.trim().length() + " chars)");   //magi.197
             return;
         }
         Log.d("walkieTalkie", "held part translated on its own");
