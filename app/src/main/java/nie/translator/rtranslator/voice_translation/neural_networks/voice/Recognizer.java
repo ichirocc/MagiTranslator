@@ -976,6 +976,7 @@ public class Recognizer extends NeuralNetworkApi {
                             if (copyRetry && !unsurePrompted && data == compareData && compareGeminiJob != null && outputProbability1 >= COPY_KEEP_WITH_GEMINI) {
                                 android.util.Log.i("result", "like the prompt but sure (score " + outputProbability1 + "): kept for the comparison with Gemini, not transcribed again");
                                 copyRetry = false;
+                                compareKeptCopy = true;   //desk check: dropped if Gemini then gives nothing to weigh it against
                             }
                             if (prompt != null && !silent && !UNDEFINED_TEXT.equals(text) && (unsurePrompted || copyRetry)) {
                                 //the prompt written out again (on noise or silence): this part once more without it,
@@ -1697,6 +1698,13 @@ public class Recognizer extends NeuralNetworkApi {
             android.util.Log.i("asr_compare", "stopped meanwhile: the part is dropped");
             text = UNDEFINED_TEXT;
         }
+        //desk check magi.197: a prompt-like result kept only for the comparison, and Gemini gave nothing (silence, noise,
+        //no answer in time): the copy is not weighed by anything, so it is dropped as the second pass used to find
+        if (isFinal && compareKeptCopy && compareGemini == null && text != null && !UNDEFINED_TEXT.equals(text)) {
+            android.util.Log.i("asr_compare", "kept prompt-like result and no Gemini text: dropped");
+            text = UNDEFINED_TEXT;
+        }
+        if (isFinal) compareKeptCopy = false;
         if (isFinal && compareGemini != null) {
             String[] t = {text};
             double[] sc = {confidenceScore};
@@ -1742,6 +1750,9 @@ public class Recognizer extends NeuralNetworkApi {
     private int compareGen;
     private long compareAudioMs;
 
+    /** magi.197: Whisper's prompt-like result was kept for the comparison instead of a second pass */
+    private boolean compareKeptCopy = false;
+
     private void clearCompare() {
         java.util.concurrent.Future<String> job = compareGeminiJob;
         compareGeminiJob = null;
@@ -1749,6 +1760,7 @@ public class Recognizer extends NeuralNetworkApi {
         compareData = null;
         compareGemini = null;
         comparePrevious = null;
+        compareKeptCopy = false;
     }
 
     /** Whisper's final text for the compared part (text[0], score[0]) becomes the picked one (AsrArbiter) */
@@ -1759,7 +1771,7 @@ public class Recognizer extends NeuralNetworkApi {
         long audioMs = compareAudioMs;
         boolean sameGen = compareGen == generation.get();
         clearCompare();
-        if (!sameGen) return;   //stopped meanwhile: dropped as before
+        if (!sameGen) { text[0] = UNDEFINED_TEXT; return; }   //stopped meanwhile: dropped (desk check magi.197: it was not)
         boolean whisperKept = text[0] != null && !UNDEFINED_TEXT.equals(text[0]);
         String w = whisperKept ? careFixed(text[0], languageCode) : null;
         String gf = careFixed(gemini, languageCode);
