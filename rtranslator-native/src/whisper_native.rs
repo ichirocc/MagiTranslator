@@ -484,6 +484,9 @@ fn weighted_values(p: &[f32], v: &[f32], o: &mut [f32]) {
 // ---------------------------------------------------------------------------------------------------------------
 // Encoder
 
+#[path = "whisper_npu.rs"]
+pub(crate) mod npu;
+
 struct ELayer {
     ln1: Norm,
     qkv: Lin,
@@ -509,6 +512,9 @@ pub struct NativeEncoder {
     front_out: String,
     layers: Vec<ELayer>,
     ln_f: Norm,
+    /// magi.196: the layers on the NPU (setting npuEncoder), built at the first run that wants it
+    npu: npu::Slot,
+    npu_checks: std::sync::atomic::AtomicU32,
 }
 
 impl NativeEncoder {
@@ -548,7 +554,7 @@ impl NativeEncoder {
             });
         }
         if layers.is_empty() { return Err("native whisper: not the base encoder export".into()); }
-        Ok(NativeEncoder { front, front_out, layers, ln_f: gg.norm("/layer_norm/Mul/LayerNormFusion/")? })
+        Ok(NativeEncoder { front, front_out, layers, ln_f: gg.norm("/layer_norm/Mul/LayerNormFusion/")?, npu: Default::default(), npu_checks: Default::default() })
     }
 
     pub fn run(&self, inputs: HashMap<String, Tensor>) -> Result<Vec<Tensor>, String> {
@@ -557,6 +563,12 @@ impl NativeEncoder {
         let (b, t) = (x0.shape[0], x0.shape[1]);
         let rows = b * t;
         let mut x = match x0.data { Data::F32(v) => v, _ => return Err("native whisper: front not f32".into()) };
+        // magi.196: the layers on the NPU when switched on; the first runs also on the CPU, compared (npu::check)
+        let npu_out = if b == 1 { npu::run(self, &x, t) } else { None };
+        let npu_checked = match npu_out {
+            Some(y) if !npu::checking(&self.npu_checks) => return Ok(vec![Tensor::f32(vec![b, t, D], self.ln_f.apply(&y))]),
+            other => other,
+        };
         let prof = profile_on();
         let mut tm = [0f64; 4];   // qkv + heads, attention, out projection, mlp
         let mut clock = std::time::Instant::now();
@@ -617,7 +629,9 @@ impl NativeEncoder {
             lap(3, &mut clock);
         }
         if prof { eprintln!("encoder ({t} positions): qkv {:.0} ms, attention {:.0} ms, out {:.0} ms, mlp {:.0} ms", tm[0] * 1e3, tm[1] * 1e3, tm[2] * 1e3, tm[3] * 1e3); }
-        Ok(vec![Tensor::f32(vec![b, t, D], self.ln_f.apply(&x))])
+        let out = self.ln_f.apply(&x);
+        if let Some(y) = npu_checked { npu::check(&self.npu_checks, &self.ln_f.apply(&y), &out); }
+        Ok(vec![Tensor::f32(vec![b, t, D], out)])
     }
 }
 

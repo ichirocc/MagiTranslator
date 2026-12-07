@@ -18,7 +18,7 @@
 use std::io::Write;
 
 #[cfg(any(target_os = "android", nnapi_check))]
-mod ffi {
+pub(crate) mod ffi {
     use std::ffi::{c_char, c_void};
     pub type P = *mut c_void;
 
@@ -88,34 +88,42 @@ mod ffi {
         set_input: "ANeuralNetworksExecution_setInput" => fn(P, i32, *const OperandType, *const c_void, usize) -> i32;
         set_output: "ANeuralNetworksExecution_setOutput" => fn(P, i32, *const OperandType, *mut c_void, usize) -> i32;
         compute: "ANeuralNetworksExecution_compute" => fn(P) -> i32;
+        set_caching: "ANeuralNetworksCompilation_setCaching" => fn(P, *const c_char, *const u8) -> i32;
     }
 }
 
 // operand types and operations (NeuralNetworksTypes.h)
-const T_INT32: i32 = 1;
-const T_FLOAT32: i32 = 0;
-const T_BOOL: i32 = 6;
-const T_FLOAT16: i32 = 10;
-const TT_F32: i32 = 3;
-const TT_I32: i32 = 4;
-const TT_F16: i32 = 8;
-const TT_Q8_PER_CHANNEL: i32 = 11;
-const TT_Q8S: i32 = 14;
+pub(crate) const T_INT32: i32 = 1;
+pub(crate) const T_FLOAT32: i32 = 0;
+pub(crate) const T_BOOL: i32 = 6;
+pub(crate) const T_FLOAT16: i32 = 10;
+pub(crate) const TT_F32: i32 = 3;
+pub(crate) const TT_I32: i32 = 4;
+pub(crate) const TT_F16: i32 = 8;
+pub(crate) const TT_Q8_PER_CHANNEL: i32 = 11;
+pub(crate) const TT_Q8S: i32 = 14;
 
-const OP_ADD: i32 = 0;
-const OP_CONV_2D: i32 = 3;
-const OP_FC: i32 = 9;
-const OP_LOGISTIC: i32 = 14;
-const OP_MUL: i32 = 18;
-const OP_RESHAPE: i32 = 22;
-const OP_SOFTMAX: i32 = 25;
-const OP_TANH: i32 = 28;
-const OP_DIV: i32 = 30;
-const OP_MEAN: i32 = 31;
-const OP_SUB: i32 = 36;
-const OP_TRANSPOSE: i32 = 37;
-const OP_RSQRT: i32 = 83;
-const OP_BATCH_MATMUL: i32 = 102;
+pub(crate) const OP_ADD: i32 = 0;
+pub(crate) const OP_CONV_2D: i32 = 3;
+pub(crate) const OP_FC: i32 = 9;
+pub(crate) const OP_LOGISTIC: i32 = 14;
+pub(crate) const OP_MUL: i32 = 18;
+pub(crate) const OP_RESHAPE: i32 = 22;
+pub(crate) const OP_SOFTMAX: i32 = 25;
+pub(crate) const OP_TANH: i32 = 28;
+pub(crate) const OP_DIV: i32 = 30;
+pub(crate) const OP_MEAN: i32 = 31;
+pub(crate) const OP_SUB: i32 = 36;
+pub(crate) const OP_TRANSPOSE: i32 = 37;
+pub(crate) const OP_RSQRT: i32 = 83;
+pub(crate) const OP_BATCH_MATMUL: i32 = 102;
+
+/// magi.196: NNAPI loaded once for the process (None when the phone has none)
+#[cfg(any(target_os = "android", nnapi_check))]
+pub(crate) fn api() -> Option<&'static ffi::Api> {
+    static API: std::sync::OnceLock<Option<ffi::Api>> = std::sync::OnceLock::new();
+    API.get_or_init(|| ffi::Api::load().ok()).as_ref()
+}
 
 /// Lines to the file (flushed at once) and to logcat (tag "npu").
 struct Out {
@@ -176,7 +184,7 @@ fn values(n: usize, seed: u64, a: f32) -> Vec<f32> {
         .collect()
 }
 
-fn f16_bits(v: f32) -> u16 {
+pub(crate) fn f16_bits(v: f32) -> u16 {
     // round to nearest even (normal range is all the probe needs; tiny values flush to zero)
     let x = v.to_bits();
     let sign = ((x >> 16) & 0x8000) as u16;
@@ -196,7 +204,7 @@ fn f16_bits(v: f32) -> u16 {
     sign | h as u16
 }
 
-fn f16_value(h: u16) -> f32 {
+pub(crate) fn f16_value(h: u16) -> f32 {
     let sign = if h & 0x8000 != 0 { -1.0 } else { 1.0 };
     let exp = ((h >> 10) & 0x1f) as i32;
     let man = (h & 0x3ff) as f32;
@@ -210,69 +218,69 @@ fn f16_value(h: u16) -> f32 {
 }
 
 #[cfg(any(target_os = "android", nnapi_check))]
-mod imp {
+pub(crate) mod imp {
     use super::ffi::{Api, OperandType, PerChannel, P};
     use super::*;
     use std::ffi::CStr;
     use std::time::Instant;
 
-    struct Dev {
-        h: P,
-        name: String,
-        ty: i32,
+    pub(crate) struct Dev {
+        pub(crate) h: P,
+        pub(crate) name: String,
+        pub(crate) ty: i32,
     }
 
     /// One model; the constant buffers live as long as it does (NNAPI keeps pointers to values over 128 bytes).
-    struct Model<'a> {
+    pub(crate) struct Model<'a> {
         api: &'a Api,
-        m: P,
+        pub(crate) m: P,
         n: u32,
         keep: Vec<Vec<u8>>,
-        ops: usize,
+        pub(crate) ops: usize,
     }
 
     impl<'a> Model<'a> {
-        fn new(api: &'a Api) -> Result<Model<'a>, String> {
+        pub(crate) fn new(api: &'a Api) -> Result<Model<'a>, String> {
             let mut m: P = std::ptr::null_mut();
             let rc = unsafe { (api.model_create)(&mut m) };
             if rc != 0 { return Err(format!("Model_create {rc}")); }
             Ok(Model { api, m, n: 0, keep: Vec::new(), ops: 0 })
         }
-        fn operand(&mut self, ty: i32, dims: &[u32], scale: f32, zp: i32) -> Result<u32, String> {
+        pub(crate) fn operand(&mut self, ty: i32, dims: &[u32], scale: f32, zp: i32) -> Result<u32, String> {
             let t = OperandType { ty, dim_count: dims.len() as u32, dims: if dims.is_empty() { std::ptr::null() } else { dims.as_ptr() }, scale, zero_point: zp };
             let rc = unsafe { (self.api.add_operand)(self.m, &t) };
             if rc != 0 { return Err(format!("addOperand type {ty} {rc}")); }
             self.n += 1;
             Ok(self.n - 1)
         }
-        fn tensor(&mut self, ty: i32, dims: &[u32]) -> Result<u32, String> { self.operand(ty, dims, 0.0, 0) }
-        fn constant(&mut self, ty: i32, dims: &[u32], scale: f32, bytes: Vec<u8>) -> Result<u32, String> {
+        pub(crate) fn tensor(&mut self, ty: i32, dims: &[u32]) -> Result<u32, String> { self.operand(ty, dims, 0.0, 0) }
+        pub(crate) fn constant(&mut self, ty: i32, dims: &[u32], scale: f32, bytes: Vec<u8>) -> Result<u32, String> {
             let i = self.operand(ty, dims, scale, 0)?;
             let rc = unsafe { (self.api.set_value)(self.m, i as i32, bytes.as_ptr() as *const _, bytes.len()) };
             if rc != 0 { return Err(format!("setOperandValue {rc}")); }
             self.keep.push(bytes);
             Ok(i)
         }
-        fn f32s(&mut self, dims: &[u32], v: &[f32]) -> Result<u32, String> {
+        pub(crate) fn f32s(&mut self, dims: &[u32], v: &[f32]) -> Result<u32, String> {
             self.constant(TT_F32, dims, 0.0, v.iter().flat_map(|x| x.to_le_bytes()).collect())
         }
-        fn f16s(&mut self, dims: &[u32], v: &[f32]) -> Result<u32, String> {
+        pub(crate) fn f16s(&mut self, dims: &[u32], v: &[f32]) -> Result<u32, String> {
             self.constant(TT_F16, dims, 0.0, v.iter().flat_map(|x| f16_bits(*x).to_le_bytes()).collect())
         }
-        fn i32s(&mut self, dims: &[u32], v: &[i32]) -> Result<u32, String> {
+        pub(crate) fn i32s(&mut self, dims: &[u32], v: &[i32]) -> Result<u32, String> {
             self.constant(TT_I32, dims, 0.0, v.iter().flat_map(|x| x.to_le_bytes()).collect())
         }
-        fn int(&mut self, v: i32) -> Result<u32, String> { self.constant(T_INT32, &[], 0.0, v.to_le_bytes().to_vec()) }
-        fn float(&mut self, v: f32) -> Result<u32, String> { self.constant(T_FLOAT32, &[], 0.0, v.to_le_bytes().to_vec()) }
-        fn half(&mut self, v: f32) -> Result<u32, String> { self.constant(T_FLOAT16, &[], 0.0, f16_bits(v).to_le_bytes().to_vec()) }
-        fn boolean(&mut self, v: bool) -> Result<u32, String> { self.constant(T_BOOL, &[], 0.0, vec![v as u8]) }
-        fn op(&mut self, ty: i32, ins: &[u32], outs: &[u32]) -> Result<(), String> {
+        pub(crate) fn int(&mut self, v: i32) -> Result<u32, String> { self.constant(T_INT32, &[], 0.0, v.to_le_bytes().to_vec()) }
+        pub(crate) fn float(&mut self, v: f32) -> Result<u32, String> { self.constant(T_FLOAT32, &[], 0.0, v.to_le_bytes().to_vec()) }
+        pub(crate) fn half(&mut self, v: f32) -> Result<u32, String> { self.constant(T_FLOAT16, &[], 0.0, f16_bits(v).to_le_bytes().to_vec()) }
+        pub(crate) fn boolean(&mut self, v: bool) -> Result<u32, String> { self.constant(T_BOOL, &[], 0.0, vec![v as u8]) }
+        pub(crate) fn op(&mut self, ty: i32, ins: &[u32], outs: &[u32]) -> Result<(), String> {
             let rc = unsafe { (self.api.add_operation)(self.m, ty, ins.len() as u32, ins.as_ptr(), outs.len() as u32, outs.as_ptr()) };
             if rc != 0 { return Err(format!("addOperation {ty} {rc}")); }
             self.ops += 1;
             Ok(())
         }
-        fn finish(&mut self, ins: &[u32], outs: &[u32], relax: bool) -> Result<(), String> {
+        pub(crate) fn finish(&mut self, ins: &[u32], outs: &[u32], relax: bool) -> Result<(), String> {
             unsafe {
                 let rc = (self.api.identify)(self.m, ins.len() as u32, ins.as_ptr(), outs.len() as u32, outs.as_ptr());
                 if rc != 0 { return Err(format!("identifyInputsAndOutputs {rc}")); }
@@ -283,7 +291,7 @@ mod imp {
             Ok(())
         }
         /// for each device: every operation of the model is supported
-        fn supported_on(&self, d: &Dev) -> Result<bool, String> {
+        pub(crate) fn supported_on(&self, d: &Dev) -> Result<bool, String> {
             let mut ok = vec![false; self.ops];
             let rc = unsafe { (self.api.supported)(self.m, &d.h, 1, ok.as_mut_ptr()) };
             if rc != 0 { return Err(format!("rc {rc}")); }
@@ -295,29 +303,36 @@ mod imp {
         fn drop(&mut self) { unsafe { (self.api.model_free)(self.m) } }
     }
 
-    struct Compiled<'a> {
+    pub(crate) struct Compiled<'a> {
         api: &'a Api,
-        c: P,
+        pub(crate) c: P,
     }
 
     impl Drop for Compiled<'_> {
         fn drop(&mut self) { unsafe { (self.api.compile_free)(self.c) } }
     }
 
-    fn compile<'a>(api: &'a Api, m: &Model, d: &Dev) -> Result<Compiled<'a>, String> {
+    pub(crate) fn compile<'a>(api: &'a Api, m: &Model, d: &Dev) -> Result<Compiled<'a>, String> {
+        compile_on(api, m, &[d], None)
+    }
+
+    /// on one or more devices (NNAPI splits the graph between them), with the compilation cache when given
+    pub(crate) fn compile_on<'a>(api: &'a Api, m: &Model, ds: &[&Dev], cache: Option<(&std::ffi::CStr, &[u8; 32])>) -> Result<Compiled<'a>, String> {
         let mut c: P = std::ptr::null_mut();
+        let hs: Vec<P> = ds.iter().map(|d| d.h).collect();
         unsafe {
-            let rc = (api.compile_for)(m.m, &d.h, 1, &mut c);
+            let rc = (api.compile_for)(m.m, hs.as_ptr(), hs.len() as u32, &mut c);
             if rc != 0 { return Err(format!("createForDevices {rc}")); }
             let comp = Compiled { api, c };
             (api.set_preference)(c, 2 /* SUSTAINED_SPEED */);
+            if let Some((dir, token)) = cache { (api.set_caching)(c, dir.as_ptr(), token.as_ptr()); }
             let rc = (api.compile_finish)(c);
             if rc != 0 { return Err(format!("Compilation_finish {rc}")); }
             Ok(comp)
         }
     }
 
-    fn execute(api: &Api, c: &Compiled, inputs: &[&[u8]], output: &mut [u8]) -> Result<(), String> {
+    pub(crate) fn execute(api: &Api, c: &Compiled, inputs: &[&[u8]], output: &mut [u8]) -> Result<(), String> {
         unsafe {
             let mut e: P = std::ptr::null_mut();
             let rc = (api.exec_create)(c.c, &mut e);
@@ -338,6 +353,22 @@ mod imp {
             (api.exec_free)(e);
             res
         }
+    }
+
+    /// the NNAPI devices, quietly
+    pub(crate) fn list_devices(api: &Api) -> Vec<Dev> {
+        let mut n = 0u32;
+        unsafe { (api.device_count)(&mut n) };
+        let mut v = Vec::new();
+        for i in 0..n {
+            let mut h: P = std::ptr::null_mut();
+            if unsafe { (api.get_device)(i, &mut h) } != 0 { continue; }
+            let (mut name, mut ty) = (std::ptr::null(), 0i32);
+            unsafe { (api.device_name)(h, &mut name); (api.device_type)(h, &mut ty); }
+            let name = if name.is_null() { "?".to_string() } else { unsafe { CStr::from_ptr(name) }.to_string_lossy().into_owned() };
+            v.push(Dev { h, name, ty });
+        }
+        v
     }
 
     fn devices(api: &Api, out: &mut Out) -> Vec<Dev> {
@@ -597,7 +628,7 @@ mod imp {
         out.line(format!("{label}: {}", res.unwrap_or_else(|e| format!("failed: {e}"))));
     }
 
-    pub fn run(out: &mut Out, start_step: usize) {
+    pub(super) fn run(out: &mut Out, start_step: usize) {
         let api = match Api::load() {
             Ok(a) => a,
             Err(e) => { out.line(format!("npu: NNAPI unavailable: {e}")); return; }
