@@ -1106,7 +1106,13 @@ public class Translator extends NeuralNetworkApi {
                 && "ja".equals(languageInput.getCode()) && "ne".equals(languageOutput.getCode())
                 && nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaFix.enabled(global)
                 && nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaFix.ready()) {
-            fixJob = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaFix.start(textToTranslate);
+            String skip = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaFix.skipReason(global);   //magi.191
+            if (skip == null) {
+                fixJob = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaFix.start(textToTranslate);
+            } else {
+                Log.i("jafix", "proofreading skipped: " + skip);
+                Log.i("metrics", "jafix_skip reason=" + skip.replace(' ', '_'));
+            }
         }
         if (fixJob == null) {
             translate(textToTranslate, languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, responseListener);

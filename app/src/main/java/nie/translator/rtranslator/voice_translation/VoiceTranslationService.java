@@ -76,6 +76,7 @@ public abstract class VoiceTranslationService extends GeneralService {
     public static final int ON_MIC_ACTIVATED = 10;
     public static final int ON_MIC_DEACTIVATED = 11;
     public static final int ON_MESSAGE = 2;
+    public static final int ON_MESSAGE_REMOVED = 61;   //magi.191: a bubble taken away (an early bubble with nothing to translate)
     public static final int ON_CONNECTED_BLUETOOTH_HEADSET = 15;
     public static final int ON_DISCONNECTED_BLUETOOTH_HEADSET = 16;
     public static final int ON_STOPPED = 6;
@@ -487,6 +488,17 @@ public abstract class VoiceTranslationService extends GeneralService {
         super.notifyToClient(bundle);
     }
 
+    /** magi.191: takes the bubble with this ID away, here (restored lists) and on screen. Main thread. */
+    public void notifyMessageRemoved(long messageID) {
+        for (int i = messages.size() - 1; i >= 0; i--) {
+            if (messages.get(i).getMessageID() == messageID) messages.remove(i);
+        }
+        Bundle bundle = new Bundle();
+        bundle.putInt("callback", ON_MESSAGE_REMOVED);
+        bundle.putLong("messageID", messageID);
+        super.notifyToClient(bundle);
+    }
+
     protected void notifyVoiceStart() {
         Bundle bundle = new Bundle();
         bundle.clear();
@@ -633,6 +645,13 @@ public abstract class VoiceTranslationService extends GeneralService {
                         }
                         return true;
                     }
+                    case ON_MESSAGE_REMOVED: {
+                        long id = data.getLong("messageID");
+                        for (int i = 0; i < clientCallbacks.size(); i++) {
+                            clientCallbacks.get(i).onMessageRemoved(id);
+                        }
+                        return true;
+                    }
                     case ON_CONNECTED_BLUETOOTH_HEADSET: {
                         for (int i = 0; i < clientCallbacks.size(); i++) {
                             clientCallbacks.get(i).onBluetoothHeadsetConnected();
@@ -766,6 +785,10 @@ public abstract class VoiceTranslationService extends GeneralService {
         }
 
         public void onMessage(GuiMessage message) {
+        }
+
+        /** magi.191: the bubble with this ID was taken away */
+        public void onMessageRemoved(long messageID) {
         }
 
         public void onBluetoothHeadsetConnected() {

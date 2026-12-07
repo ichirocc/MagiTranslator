@@ -817,6 +817,13 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         }
 
         @Override
+        public void onMessageRemoved(long messageID) {   //magi.191: an early bubble with nothing to translate
+            super.onMessageRemoved(messageID);
+            if (mRecyclerView.getItemAnimator() != null) mRecyclerView.getItemAnimator().endAnimations();
+            mAdapter.removeMessage(messageID);
+        }
+
+        @Override
         public void onMessage(GuiMessage message) {
             super.onMessage(message);
             if (message != null) {
