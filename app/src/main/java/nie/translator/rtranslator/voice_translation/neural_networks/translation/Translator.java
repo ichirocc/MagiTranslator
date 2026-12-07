@@ -102,7 +102,7 @@ public class Translator extends NeuralNetworkApi {
     private GuiMessage lastInputText;
     @Nullable
     private GuiMessage lastOutputText;
-    private long currentResultID = 0;
+    private volatile long currentResultID = 0;   //magi.177: taken only through incrementCurrentResultID() (synchronized)
 
     // ---- magi.176: draft first, corrected sentence later (translateDraftFirst) ----
     /** One planned translation of an utterance whose result ID was reserved up front (so another utterance cannot take it). */
@@ -132,7 +132,8 @@ public class Translator extends NeuralNetworkApi {
         return t;
     });
 
-    /** the result ID of the translation running now: the reserved one of a plan, else the counter */
+    /** the result ID of the translation running now (magi.177: every translation reserves one when it starts, a
+     *  draft-first one when it is planned, so two never share an ID); the counter outside a translation */
     private long rid() {
         Plan p = activePlan;
         return p != null ? p.resultId : currentResultID;
@@ -1157,7 +1158,7 @@ public class Translator extends NeuralNetworkApi {
 
     /** @param responseListener may be null (the result then goes to the callbacks only) */
     public void translate(final String textToTranslate, final CustomLocale languageInput, final CustomLocale languageOutput, int beamSize, boolean saveResults, Global.RTranslatorMode rtranslatorMode, @Nullable final TranslateListener responseListener) {
-        translateInternal(textToTranslate, languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, responseListener, null);
+        translateInternal(textToTranslate, languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, responseListener, null, null);
     }
 
     /**
@@ -1183,7 +1184,7 @@ public class Translator extends NeuralNetworkApi {
         final long id = incrementCurrentResultID();   //reserved here: the draft, its confirmation and a rewrite all use it
         final Plan draft = new Plan(id, true, null);
         final TranslationCancellation.Ticket confirmTicket = cancellation.newTicket(rtranslatorMode.ordinal());
-        translateInternal(textToTranslate, languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, responseListener, draft);
+        translateInternal(textToTranslate, languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, responseListener, draft, confirmTicket);
         fixWatcher.execute(() -> {
             String corrected = null;
             try {
@@ -1191,10 +1192,16 @@ public class Translator extends NeuralNetworkApi {
             } catch (Exception e) {
                 job.cancel(true);   //no answer in time: the sentence stands
             }
+            if (confirmTicket.isCancelled()) {   //magi.177: the mode was cancelled (screen left): nothing more for this utterance
+                pendingDrafts.remove(id);
+                Log.i("jafix", "cancelled: result " + id + " dropped");
+                return;
+            }
             if (corrected != null && !corrected.trim().isEmpty() && !corrected.trim().equals(textToTranslate.trim())) {
                 draft.superseded = true;   //a draft that has not started yet never runs
                 Log.i("jafix", "sentence corrected: translating it again under result " + id);
-                translateInternal(corrected.trim(), languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, responseListener, new Plan(id, false, draft));
+                //magi.177: the ticket of the utterance (taken when it was planned): a cancel in between also stops this
+                translateInternal(corrected.trim(), languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, responseListener, new Plan(id, false, draft), confirmTicket);
             } else {
                 translating.incrementAndGet();   //counted until the draft is confirmed, like a translation
                 try {
@@ -1222,8 +1229,9 @@ public class Translator extends NeuralNetworkApi {
         });
     }
 
-    private void translateInternal(final String textToTranslate, final CustomLocale languageInput, final CustomLocale languageOutput, int beamSize, boolean saveResults, Global.RTranslatorMode rtranslatorMode, @Nullable final TranslateListener responseListener, @Nullable final Plan plan) {
-        final TranslationCancellation.Ticket ticket = cancellation.newTicket(rtranslatorMode.ordinal());   //taken at submit time
+    /** @param givenTicket the utterance's ticket for a draft-first translation, null: a new one (taken at submit time) */
+    private void translateInternal(final String textToTranslate, final CustomLocale languageInput, final CustomLocale languageOutput, int beamSize, boolean saveResults, Global.RTranslatorMode rtranslatorMode, @Nullable final TranslateListener responseListener, @Nullable final Plan plan, @Nullable final TranslationCancellation.Ticket givenTicket) {
+        final TranslationCancellation.Ticket ticket = givenTicket != null ? givenTicket : cancellation.newTicket(rtranslatorMode.ordinal());
         terminatorLogPending = true;
         //counted from submission, as the UI may ask right after; for both overloads (the listener one was not
         //counted, so isTranslating() was false while it ran)
@@ -1251,7 +1259,9 @@ public class Translator extends NeuralNetworkApi {
                 }
                 try {
                     if (!skip) {
-                        activePlan = plan;
+                        //magi.177: an ordinary translation reserves its ID now; it read the counter while it ran, and a
+                        //draft-first utterance reserving one meanwhile shared its ID (partials and draft in one bubble)
+                        activePlan = plan != null ? plan : new Plan(incrementCurrentResultID(), false, null);
                         performTextTranslation(textToTranslate, languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, ticket, responseListener);
                     }
                 } finally {
@@ -1506,6 +1516,8 @@ public class Translator extends NeuralNetworkApi {
     /** Posts a failure unless the request was cancelled (a cancelled request delivers nothing, SPEC v2 part 3 §16.5). */
     private void postFailure(final TranslationCancellation.Ticket ticket, @Nullable final TranslateListener responseListener, final TranslationEngineErrorCode code) {
         if (code == TranslationEngineErrorCode.INFERENCE_CANCELLED || ticket.isCancelled()) {
+            final Plan cancelledPlan = activePlan;
+            if (cancelledPlan != null) pendingDrafts.remove(cancelledPlan.resultId);   //magi.177: no draft kept for a cancelled utterance
             Log.i("translator", "translation cancelled (" + TranslationEngineErrorCode.INFERENCE_CANCELLED + ")");
             return;
         }
@@ -1887,7 +1899,7 @@ public class Translator extends NeuralNetworkApi {
             } else {
                 mainHandler.post(() -> { if (!ticket.isCancelled()) notifyResult(textToTranslate, finalResultConst, finalSynonyms, currentResultIDCopy, finalFlag, resultType, inputLanguage, outputLanguage); });
             }
-            if (plan == null) currentResultID++;   //a planned translation took its ID when it was planned
+            //magi.177: no increment here: every translation reserved its ID before it ran
         } catch (Exception e) {
             TranslationEngineErrorCode code = TranslationEngineErrorCode.fromThrowable(e);
             if (code != TranslationEngineErrorCode.INFERENCE_CANCELLED) e.printStackTrace();
@@ -2602,12 +2614,12 @@ public class Translator extends NeuralNetworkApi {
         }
     }
 
-    public long incrementCurrentResultID(){
+    public synchronized long incrementCurrentResultID(){   //magi.177: called by the caller's thread and the worker
         currentResultID++;
         return currentResultID-1;
     }
 
-    public long getCurrentResultID(){
+    public synchronized long getCurrentResultID(){
         return currentResultID;
     }
 

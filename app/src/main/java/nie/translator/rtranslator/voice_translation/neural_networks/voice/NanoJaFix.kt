@@ -29,8 +29,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * corrected sentence and rewrites the draft only when the sentence changed. The prompt is the one NanoFixProbe measures
  * (settings, "nano_fix"); the probe's result decides whether to switch this on. Log tag "nano_fix2".
  *
- * Guards: the answer is used only when it is one line, close to the input (same length +-30 %, at least half of the
- * characters kept), and has no explanation brackets. Otherwise the input stands.
+ * Guards (JaFixGuard): one line, no explanation brackets, close to the input; punctuation-only changes count as
+ * the same sentence. Otherwise the input stands.
  */
 object NanoJaFix {
     const val KEY = "jaFixDraft"
@@ -141,17 +141,6 @@ object NanoJaFix {
         return if (verdict == "changed") fixed else null
     }
 
-    /** "same" (nothing to do), "changed" (use it) or the reason the answer is not used */
-    internal fun check(input: String, fixed: String): String {
-        if (fixed.isEmpty()) return "rejected (empty)"
-        if (fixed == input.trim()) return "same"
-        if (fixed.contains('(') || fixed.contains('（')) return "rejected (brackets)"
-        val lo = (input.length * 0.7).toInt()
-        val hi = (input.length * 1.3).toInt() + 1
-        if (fixed.length < lo || fixed.length > hi) return "rejected (length)"
-        var kept = 0
-        for (ch in fixed) if (input.indexOf(ch) >= 0) kept++
-        if (kept * 2 < fixed.length) return "rejected (too different)"
-        return "changed"
-    }
+    /** "same" (nothing to do), "changed" (use it) or the reason the answer is not used (JaFixGuard, magi.177) */
+    internal fun check(input: String, fixed: String): String = JaFixGuard.check(input, fixed)
 }
