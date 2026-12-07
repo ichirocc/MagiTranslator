@@ -996,7 +996,10 @@ public class Recognizer extends NeuralNetworkApi {
                                     dataToRecognize.addFirst(data);
                                 }
                             } else {
-                                if (!silent && !UNDEFINED_TEXT.equals(text) && !execution1HitMaxLength && !looped1) {
+                                //magi.198: a sound description alone (「(バクの音)」, 「(電車の音)」) is not carried into the next part's
+                                //prompt: device 12-08 08:37:47 one came back in the next two parts as the prompt was copied
+                                boolean soundOnly = text.trim().matches("[(（\\[［【][^)）\\]］】]*[)）\\]］】][。、]?");
+                                if (!silent && !UNDEFINED_TEXT.equals(text) && !execution1HitMaxLength && !looped1 && !soundOnly) {
                                     promptContext.remember(data.contextKey, bareLanguage(data.languageCode), content, outputProbability1);
                                     //the care-word fixed text: a misheard 「解除」 kept 介助 out of the next part's word hints
                                     //(NameHints.builtInWordsIn finds only the right spelling; desk review magi.144)
