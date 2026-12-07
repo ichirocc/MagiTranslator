@@ -123,6 +123,17 @@ public class Global extends Application {
         if (!androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean("geluNeon", true)) {
             try { android.system.Os.setenv("RTRANSLATOR_NO_GELU_NEON", "1", true); } catch (android.system.ErrnoException ignored) {}
         }
+        //magi.196: setting npuEncoder (off by default, A/B): the Whisper encoder's layers on the NPU through NNAPI, in
+        //float16; the first runs are checked against the CPU. Read by the library at its first encoder run
+        if (androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean("npuEncoder", false)) {
+            try {
+                java.io.File cache = new java.io.File(getFilesDir(), "npu_cache");
+                //noinspection ResultOfMethodCallIgnored
+                cache.mkdirs();
+                android.system.Os.setenv("RTRANSLATOR_NPU_ENCODER", "f16", true);
+                android.system.Os.setenv("RTRANSLATOR_NPU_CACHE", cache.getPath(), true);
+            } catch (android.system.ErrnoException ignored) {}
+        }
         //before the VAD and any model: the app's ONNX sessions share one bounded CPU pool (set only at the first environment)
         nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.initialize();
         nie.translator.rtranslator.tools.AppForeground.init(this);  //magi.175: Nano is not called in the background
@@ -152,7 +163,7 @@ public class Global extends Application {
             android.content.SharedPreferences sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this);
             nie.translator.rtranslator.settings.AdoptedFlags.apply(sp);   //magi.182: A/B-adopted flags always on, retired ones held
             StringBuilder c = new StringBuilder("config");
-            for (String k : new String[]{"cpuSplitLanes", "cpuAdaptiveShare", "geluNeon", "micNoiseSuppressor", "earlySourceBubble", "whisperReducedRam", "useTatoeba", "walkieTalkieAutoTTS", "isMicAutomatic",
+            for (String k : new String[]{"cpuSplitLanes", "cpuAdaptiveShare", "geluNeon", "npuEncoder", "micNoiseSuppressor", "earlySourceBubble", "whisperReducedRam", "useTatoeba", "walkieTalkieAutoTTS", "isMicAutomatic",
                     "saveRecognitionAudio", "logConversationText", "geminiJaAsr", "androidJaAsr", "asrCompareJa", "geminiViAsr", "nanoJaNe", "nanoJaVi", "jaFixDraft"}) {
                 Object v = sp.getAll().get(k);
                 c.append(' ').append(k).append('=').append(v == null ? "default" : v);
