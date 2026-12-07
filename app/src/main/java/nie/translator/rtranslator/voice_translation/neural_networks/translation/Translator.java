@@ -506,7 +506,9 @@ public class Translator extends NeuralNetworkApi {
         preloading = true;
         Thread t = new Thread(() -> {
             long t0 = android.os.SystemClock.elapsedRealtime();
-            if (!translationLock.tryLock()) { preloading = false; return; }
+            //magi.187: busy (the start-up load or a translation holds the lock): tried again by the next poll. It was
+            //counted as tried, so the first sentence loaded PLaMo itself whenever the screen opened during the load
+            if (!translationLock.tryLock()) { preloadTried = false; preloading = false; return; }
             try {
                 ensureJaneLibrary();
                 java.io.File model = nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir(), false);

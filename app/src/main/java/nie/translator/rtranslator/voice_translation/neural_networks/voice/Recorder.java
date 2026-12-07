@@ -85,6 +85,11 @@ public class Recorder {
     private volatile AudioRecord mAudioRecord;   //reopened in executeStart() when the mic was busy at construction
     private int mPrevBufferMaxSize;   //the size of the mPrevBuffer (It depends on the settings of the app (prevVoiceDuration))
     private float[] mBuffer;  //PCM FLOAT data, used for Speech recognition and volume level notification
+    /** magi.187: low rumble taken out of every sample before the VAD, the noise gate and Whisper (audio thread only) */
+    private final HighPass highPass = new HighPass(16000);
+    /** magi.187: setting "micNoiseSuppressor" (off by default, A/B): the device's noise suppression on the recording */
+    public static final String KEY_NOISE_SUPPRESSOR = "micNoiseSuppressor";
+    @Nullable private android.media.audiofx.NoiseSuppressor noiseSuppressor;
     private short[] mBufferShort;  //PCM 16bit data, used for VAD
     private int readSize;   //must be smaller than mBuffer.length or the circular mBuffer array will not work
     private int headIndex;
@@ -424,7 +429,7 @@ public class Recorder {
                     }
                 }
             }
-            if (mThread == null && mAudioRecord != null) mAudioRecord.release();
+            if (mThread == null && mAudioRecord != null) { releaseNoiseSuppressor(); mAudioRecord.release(); }
             commands.clear();
         }
     }
@@ -535,6 +540,7 @@ public class Recorder {
             this.sampleRate = sampleRate;
             //audioRecord.setPreferredDevice()
             if (audioRecord.getState() == AudioRecord.STATE_INITIALIZED) {
+                attachNoiseSuppressor(audioRecord);
                 int minReadSize = (minSizeInBytes/4)*2;
                 readSize = (int) (VAD_FRAME_SIZE * Math.ceil((float) minReadSize / VAD_FRAME_SIZE));  //readSize will be the closed multiple of VAD_FRAME_SIZE that is > minReadSize
                 mBuffer = new float[((MAX_SPEECH_LENGTH_MILLIS+1000)/1000)*sampleRate];  //the buffer size will be larger (by one second) than the audio data of duration MAX_SPEECH_LENGTH_MILLIS
@@ -682,6 +688,7 @@ public class Recorder {
         manualLastSpeechMillis = 0;
         phraseCutMillis = 0;
         manualSessionStartMillis = System.currentTimeMillis();
+        highPass.reset();   //magi.187: a new recording
     }
 
     /** Runs on the dying audio thread, after ProcessVoice has released everything. */
@@ -691,6 +698,7 @@ public class Recorder {
             mThread = null;
             running = false;
             if (destroyed) {
+                releaseNoiseSuppressor();
                 if (mAudioRecord != null) mAudioRecord.release();
             } else if (pendingStart) {
                 executeStart();
@@ -814,6 +822,29 @@ public class Recorder {
         }
     }
 
+    /** magi.187: the device's noise suppressor on this recording when the setting is on and the device has one */
+    private void attachNoiseSuppressor(AudioRecord audioRecord) {
+        releaseNoiseSuppressor();
+        boolean on = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_NOISE_SUPPRESSOR, false);
+        if (!on) return;
+        if (!android.media.audiofx.NoiseSuppressor.isAvailable()) { Log.i(TAG, "noise suppressor: not on this device"); return; }
+        try {
+            noiseSuppressor = android.media.audiofx.NoiseSuppressor.create(audioRecord.getAudioSessionId());
+            if (noiseSuppressor != null) noiseSuppressor.setEnabled(true);
+            Log.i(TAG, "noise suppressor: " + (noiseSuppressor != null && noiseSuppressor.getEnabled() ? "on" : "not created"));
+        } catch (RuntimeException e) {
+            Log.w(TAG, "noise suppressor: " + e.getClass().getSimpleName());
+            noiseSuppressor = null;
+        }
+    }
+
+    private void releaseNoiseSuppressor() {
+        if (noiseSuppressor != null) {
+            try { noiseSuppressor.release(); } catch (RuntimeException ignored) {}
+            noiseSuppressor = null;
+        }
+    }
+
     private int readAudio(int offset, int size){
         int outputSize;
         if(ENCODING == AudioFormat.ENCODING_PCM_FLOAT){
@@ -821,6 +852,7 @@ public class Recorder {
             // Using the values just read in mBuffer we convert the values to mBufferShort in the ENCODING_PCM_16BIT format (used for VAD)
             // To do this, we iterate the section just wrote of mBuffer, convert each value from ENCODING_PCM_FLOAT to ENCODING_PCM_16BIT and insert these values in the corresponding section of mBufferShort.
             for(int i=offset; i<offset+outputSize; i++){
+                mBuffer[i] = highPass.process(mBuffer[i]);   //magi.187
                 //The range with ENCODING_PCM_16BIT is [-32768, 32767], while with ENCODING_PCM_FLOAT it is [-1, 1], so we convert accordingly
                 //clamped: a full-scale sample (1.0) became (short) 32768 = -32768, the opposite sign
                 mBufferShort[i] = (short) Math.max(-32768, Math.min(32767, Math.round(mBuffer[i] * 32768)));
@@ -831,7 +863,8 @@ public class Recorder {
             // Tod do this we iterate the section just wrote of mBufferShort, convert each value from ENCODING_PCM_16BIT to ENCODING_PCM_FLOAT and insert these value in the corresponding section of mBuffer.
             for(int i=offset; i<offset+outputSize; i++){
                 //The range with ENCODING_PCM_16BIT is [-32768, 32767], while with ENCODING_PCM_FLOAT it is [-1, 1], so we convert accordingly
-                mBuffer[i] = (float) mBufferShort[i] / 32768;
+                mBuffer[i] = highPass.process((float) mBufferShort[i] / 32768);   //magi.187: the VAD and the gate read the filtered sound too
+                mBufferShort[i] = (short) Math.max(-32768, Math.min(32767, Math.round(mBuffer[i] * 32768)));
             }
         }
 

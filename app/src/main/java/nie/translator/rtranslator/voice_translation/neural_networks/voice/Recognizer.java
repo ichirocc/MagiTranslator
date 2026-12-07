@@ -275,6 +275,7 @@ public class Recognizer extends NeuralNetworkApi {
                     }
                     //destroy() can come between the publish above and here: no "ready" from a destroyed recognizer
                     if (!destroyed) initListener.onInitializationFinished();
+                    enqueue(Recognizer.this::warmUpEncoder);   //magi.187: on the recognizer thread, before any real part
                 } catch (Exception e) {
                     e.printStackTrace();
                     closeAll(made);   //a partly loaded set is never published
@@ -282,6 +283,38 @@ public class Recognizer extends NeuralNetworkApi {
                 }
             }
         }).start();
+    }
+
+    /**
+     * magi.187: the first part of a session no longer pays the cold start. The pre ops and the encoder run once on
+     * 1 s of silence, on the recognizer thread (so a real part waits behind it, never beside it), right after the
+     * models are loaded: the weights are read into memory and the buffers made then. Nothing is reported; the decoder
+     * is not run. Logged as "warm-up" with its time (compare the first "Encoder done in" with and without).
+     */
+    private void warmUpEncoder() {
+        if (destroyed) return;
+        OrtSession init, enc;
+        synchronized (lock) { init = initSession; enc = encoderSession; }
+        if (init == null || enc == null) return;
+        long t0 = SystemClock.elapsedRealtime();
+        float[] silence = new float[Recorder.SAMPLE_RATE_CANDIDATES[0]];
+        try (OnnxTensor audio = OnnxTensor.createTensor(onnxEnv, FloatBuffer.wrap(silence), TensorUtils.tensorShape(1L, (long) silence.length));
+             OrtSession.Result pre = init.run(java.util.Collections.singletonMap("audio_pcm", audio))) {
+            OnnxTensor mel = (OnnxTensor) pre.get(0);
+            int frames = EncoderLength.frames(silence.length, "ja", null, false);
+            long[] shape = mel.getInfo().getShape();
+            FloatBuffer mb = mel.getFloatBuffer();
+            float[] m = new float[mb.remaining()];
+            mb.get(m);
+            try (OnnxTensor input = frames < EncoderLength.FULL_FRAMES
+                    ? OnnxTensor.createTensor(onnxEnv, FloatBuffer.wrap(EncoderLength.cut(m, (int) shape[1], frames)), new long[]{1, shape[1], frames})
+                    : OnnxTensor.createTensor(onnxEnv, FloatBuffer.wrap(m), shape);
+                 OrtSession.Result out = enc.run(java.util.Collections.singletonMap("input_features", input))) {
+                android.util.Log.i("performance", "warm-up: pre ops + encoder (" + frames + " frames) in " + (SystemClock.elapsedRealtime() - t0) + "ms");
+            }
+        } catch (Exception | UnsatisfiedLinkError e) {
+            android.util.Log.w("performance", "warm-up failed: " + e.getClass().getSimpleName());
+        }
     }
 
     private static void closeAll(java.util.List<OrtSession> sessions) {
