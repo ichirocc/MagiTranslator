@@ -1650,10 +1650,10 @@ public class Recognizer extends NeuralNetworkApi {
         String chosen = p.drop ? "drop" : p.gemini ? "gemini" : "whisper";
         boolean agree = gf.equals(w);
         android.util.Log.i("asr_compare", "-> " + chosen + " (points gemini " + p.geminiPoints + " / whisper " + p.whisperPoints
-                + ", score " + Math.round(score[0] * 100) / 100.0 + (agree ? ", same text" : "") + "): gemini "
+                + ", score " + Math.round(score[0] * 100) / 100.0 + (agree ? ", same text" : "") + (p.why.isEmpty() ? "" : ", " + p.why) + "): gemini "
                 + nie.translator.rtranslator.tools.PrivacyLog.text(gf) + " / whisper " + nie.translator.rtranslator.tools.PrivacyLog.text(w == null ? "(none)" : w));
         android.util.Log.i("metrics", "asr_pick pick=" + chosen + " agree=" + agree + " g=" + p.geminiPoints + " w=" + p.whisperPoints
-                + " score=" + Math.round(score[0] * 100) / 100.0 + " audio_ms=" + audioMs);
+                + " score=" + Math.round(score[0] * 100) / 100.0 + " audio_ms=" + audioMs + " why=" + (p.why.isEmpty() ? "-" : p.why.replace(' ', ',')));
         if (p.drop) {
             text[0] = UNDEFINED_TEXT;
         } else if (p.gemini && !agree) {
