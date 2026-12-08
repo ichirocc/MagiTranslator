@@ -173,7 +173,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
 
         @SuppressWarnings("unused")
         void onPartial(byte[] utf8) {
-            if (draft != null) draft.accept(new String(utf8, StandardCharsets.UTF_8));
+            if (draft != null) draft.accept(new String(utf8, 0, wholeUtf8(utf8), StandardCharsets.UTF_8));   //magi.212: as the final text (the native side trims too)
         }
 
         @SuppressWarnings("unused")

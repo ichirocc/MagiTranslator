@@ -503,7 +503,7 @@ public class Downloader {
                 @Override
                 public void run() {
                     boolean success = true;
-                    Path zipPath = Paths.get(path + zipname);
+                    Path zipPath = Paths.get(path, zipname);   //magi.212: with or without a trailing separator on path
                     String topFolder = null;
 
                     if (new File(zipPath.toString()).exists()) {   //if the zip file is not present, very likely it has been deleted after the unzip and there has been some error in updating the status, so we consider the unpack successful.
@@ -513,7 +513,7 @@ public class Downloader {
                              ZipInputStream zis = new ZipInputStream(new BufferedInputStream(is))) {
 
                             ZipEntry ze;
-                            byte[] buffer = new byte[1024];
+                            byte[] buffer = new byte[1 << 16];   //magi.212: 64 KB (1 KB meant ~1.7 million reads for the 1.7 GB model)
                             int count;
 
                             while ((ze = zis.getNextEntry()) != null) {
@@ -584,6 +584,9 @@ public class Downloader {
                                         }
                                         fout.write(buffer, 0, count);
                                     }
+                                } catch (IOException writeFailed) {
+                                    tmpFile.delete();   //magi.212: a full disk left a large .tmp behind
+                                    throw writeFailed;
                                 }
 
                                 if (!fileComplete) {

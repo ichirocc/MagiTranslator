@@ -36,15 +36,19 @@ final class AudioRing {
                 int remaining = readSize - size;
                 if (remaining > 0) {
                     int size2 = src.read(0, remaining);
-                    if (size2 <= 0) return size2;
-                    tail = size2;
-                    size = size + size2;
+                    //magi.212: the part up to the end was read and kept (tail at 0): reported as read, and the
+                    //overwrite check below still runs (an error here returned before it, head left behind)
+                    if (size2 > 0) {
+                        tail = size2;
+                        size = size + size2;
+                    }
                 }
                 jumped = true;
             }
         }
         //we overwrote the oldest data: once full, head == oldTail + 1, so a wrapping read always passes it
-        if ((oldTail < head && (tail > head || jumped)) || (oldTail > head && tail > head && jumped)) {
+        //magi.212: >=: a read ending exactly on head filled the ring, and head == tail read as empty
+        if ((oldTail < head && (tail >= head || jumped)) || (oldTail > head && tail >= head && jumped)) {
             head = (tail + 1) % length;
         }
         return size;

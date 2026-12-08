@@ -123,6 +123,7 @@ public final class ModelStore {
             if (keptPrevious && !active.exists()) {
                 try { move(new File(new File(dir, PREVIOUS_DIR), name).toPath(), active.toPath()); } catch (IOException ignored) {}
             }
+            discard(staged);   //magi.212: the verified copy (up to 1.8 GB) was left in .staging/ when the move failed
             return Result.IO_ERROR;
         }
         return keptPrevious ? Result.INSTALLED_WITH_PREVIOUS : Result.INSTALLED;

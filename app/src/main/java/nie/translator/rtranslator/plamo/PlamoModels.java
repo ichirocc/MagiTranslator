@@ -148,7 +148,17 @@ public final class PlamoModels {
             tmp.delete();
             throw e;
         }
-        Files.move(tmp.toPath(), new File(d, ADAPTER_FILE).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+        //magi.212: the .part is not left behind when the move fails, and a file system without atomic moves still takes it
+        try {
+            try {
+                Files.move(tmp.toPath(), new File(d, ADAPTER_FILE).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+                Files.move(tmp.toPath(), new File(d, ADAPTER_FILE).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException e) {
+            tmp.delete();
+            throw e;
+        }
         return total;
     }
 

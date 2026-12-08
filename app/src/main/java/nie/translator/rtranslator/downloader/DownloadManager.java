@@ -91,8 +91,8 @@ public class DownloadManager implements ServiceConnection {
             if(shouldStopService) {
                 stopAndUnbindService();
             }else{
-                //we just unbind from the service
-                context.unbindService(this);
+                //we just unbind from the service (magi.212: not bound here: nothing to unbind, no exception)
+                try { context.unbindService(this); } catch (IllegalArgumentException notBound) { Log.d("bind download", "not bound"); }
                 downloaderService = null;
             }
             this.callback = null;
@@ -103,9 +103,9 @@ public class DownloadManager implements ServiceConnection {
         DownloadGroupInfo downloadGroupCopy = downloadGroup.clone();
         if(downloaderService == null && !downloadsToStart.contains(downloadGroup)){
             downloadsToStart.add(downloadGroupCopy);
-            if(!DownloaderService.running){
-                startAndBindService();
-            }
+            //magi.212: also when the service already runs (started by another screen): this manager must bind to hand
+            //the download over (it waited for a bind that never came); binding twice with one connection is one bind
+            startAndBindService();
         }else if(downloaderService != null) {
             downloaderService.startDownload(downloadGroupCopy);
         }
@@ -139,9 +139,7 @@ public class DownloadManager implements ServiceConnection {
     public boolean startAllDownloads() {
         if(downloaderService == null && !shouldStartAllDownloads){
             shouldStartAllDownloads = true;
-            if(!DownloaderService.running){
-                startAndBindService();
-            }
+            startAndBindService();   //magi.212: as startDownload
         } else if(downloaderService != null) {
             downloaderService.startAllDownloads();
             return true;
@@ -190,7 +188,14 @@ public class DownloadManager implements ServiceConnection {
         if (!downloadsStatusString.isEmpty()) {
             //we check if there are unfinished downloads that are not paused (or also paused ones if includePaused is true)
             Gson gson = new Gson();
-            return gson.fromJson(downloadsStatusString, new TypeToken<ArrayList<DownloadGroupInfo>>() {}.getType());
+            //magi.212: a broken or "null" saved value gives an empty list (callers iterate it; null and the
+            //JsonSyntaxException crashed them)
+            try {
+                ArrayList<DownloadGroupInfo> list = gson.fromJson(downloadsStatusString, new TypeToken<ArrayList<DownloadGroupInfo>>() {}.getType());
+                if (list != null) return list;
+            } catch (RuntimeException e) {
+                Log.w("downloads", "saved download status unreadable: " + e.getClass().getSimpleName());
+            }
         }
         return new ArrayList<>();
     }
