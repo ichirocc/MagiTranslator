@@ -326,6 +326,11 @@ object NanoJaNe {
         if (foreign > 0) return "rejected (other script: $foreign letters)"
         if (!allowBrackets && (ne.contains('(') || ne.contains('（')) && !(ja.contains('(') || ja.contains('（'))) return "rejected (an explanation in brackets)"
         if (ne.length > ja.length * 6 + 40 || ne.length * 4 < ja.length) return "rejected (length ${ja.length} -> ${ne.length})"
+        //magi.211 (device 12-09 02:47:52): 「下に向かって」 -> नीचे की ओर passed: Hindi in the same script. Words Nepali
+        //does not use (Nepali: तल, तिर, औषधि, छन्, छैन, म, छु, के, आफ्नो, मा, कुर्सी)
+        HINDI.find(ne)?.let { return "rejected (Hindi: ${it.value})" }
         return "ok"
     }
+
+    private val HINDI = Regex("(?<![\\u0900-\\u097F])(नीचे|ओर|दवा|दवाई|हैं|नहीं|मैं|हूँ|हूं|क्या|अपने|में|कुर्सियाँ|कुर्सियां|रहा|रही|चाहिए)(?![\\u0900-\\u097F])")
 }

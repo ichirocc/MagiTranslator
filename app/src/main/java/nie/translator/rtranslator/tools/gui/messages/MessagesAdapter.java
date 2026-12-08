@@ -23,6 +23,7 @@ import android.content.Intent;
 import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.LocaleSpan;
+import android.util.TypedValue;
 import android.view.GestureDetector;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
@@ -47,6 +48,7 @@ import java.util.Locale;
 import nie.translator.rtranslator.Global;
 import nie.translator.rtranslator.R;
 import nie.translator.rtranslator.tools.CustomLocale;
+import nie.translator.rtranslator.tools.gui.AppFontScale;
 import nie.translator.rtranslator.tools.gui.GuiTools;
 import nie.translator.rtranslator.voice_translation.FullScreenTextActivity;
 
@@ -58,6 +60,7 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     private Callback callback;
     private long playingMessageID = -1;
     private static boolean showOriginalTranscriptionMsg;
+    private final float historyFontScale;
 
     public MessagesAdapter(ArrayList<GuiMessage> messages, Application application, long playingMessageID, @NonNull Callback callback) {
         this.callback = callback;
@@ -70,6 +73,7 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             notifyItemRangeInserted(0, messages.size() - 1);
         }
         showOriginalTranscriptionMsg = application.getSharedPreferences("default", Context.MODE_PRIVATE).getBoolean("ShowOriginalTranscriptionMsgPreference", false);
+        this.historyFontScale = AppFontScale.of(application);
     }
 
     @NonNull
@@ -99,7 +103,7 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                     }
                 }
             };
-            messageHolder.bind(message, playingMessageID, playListener);
+            messageHolder.bind(message, playingMessageID, playListener, historyFontScale);
         }
     }
 
@@ -234,8 +238,8 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         }
 
         @Override
-        public void bind(GuiMessage message, long playingMessageID, View.OnClickListener playListener) {
-            super.bind(message, playingMessageID, playListener);
+        public void bind(GuiMessage message, long playingMessageID, View.OnClickListener playListener, float fontScale) {
+            super.bind(message, playingMessageID, playListener, fontScale);
             // the sender's name was shown in the two-phone conversation mode only (removed)
             sender.setVisibility(View.GONE);
         }
@@ -253,6 +257,8 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         protected GuiMessage message;
         protected TextView originalTextToBeTranslated;
         protected TextView text;
+        private final float baseOriginalTextPx;
+        private final float baseTextPx;
         protected ImageView ttsButton;
         protected CardView container;
 
@@ -265,6 +271,8 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                 originalTextToBeTranslated.setVisibility(View.GONE);
             }
             text = itemView.findViewById(R.id.text);
+            baseOriginalTextPx = originalTextToBeTranslated.getTextSize();
+            baseTextPx = text.getTextSize();
             ttsButton = itemView.findViewById(R.id.tts_button);
 
             // Gesture Detector for sighted users
@@ -316,8 +324,10 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             );
         }
 
-        public void bind(GuiMessage message, long playingMessageID, View.OnClickListener playListener){
+        public void bind(GuiMessage message, long playingMessageID, View.OnClickListener playListener, float fontScale){
             this.message = message;
+            originalTextToBeTranslated.setTextSize(TypedValue.COMPLEX_UNIT_PX, baseOriginalTextPx * fontScale);
+            text.setTextSize(TypedValue.COMPLEX_UNIT_PX, baseTextPx * fontScale);
             // Bind message text
             setText(message.getMessage().getTextToTranslate(), message.getMessage().getText());
             // Bind tts button status and listener

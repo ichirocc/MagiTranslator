@@ -13,12 +13,8 @@ public final class AppFontScale {
         return FontScale.parse(androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getString(FontScale.KEY, FontScale.VALUES[0]));
     }
 
-    /** A context whose configuration has the font scale multiplied by the chosen factor (the base one for 1.0). */
+    /** Keeps global UI (buttons, menus, settings) at the system font scale; only translation history scales via {@link #of(Context)}. */
     public static Context wrap(Context base) {
-        float f = of(base);
-        if (f == 1.0f) return base;
-        Configuration cfg = new Configuration(base.getResources().getConfiguration());
-        cfg.fontScale = cfg.fontScale * f;
-        return base.createConfigurationContext(cfg);
+        return base;
     }
 }

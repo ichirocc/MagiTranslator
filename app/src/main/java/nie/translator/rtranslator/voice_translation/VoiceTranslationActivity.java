@@ -340,6 +340,12 @@ public class VoiceTranslationActivity extends GeneralActivity {
         Fragment fragment = getCurrentFragment();
 
         if(requestCode == Global.REQUEST_CODE_PERMISSIONS_WALKIETALKIE){
+            //magi.211: a request interrupted (rotation, another dialog) returns no results: it is not a grant
+            if (grantResults.length == 0 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                startingVoiceMode = -1;
+                if (currentFragment == -1) setFragment(DEFAULT_FRAGMENT);
+                return;
+            }
             for (int grantResult : grantResults) {
                 if (grantResult == PackageManager.PERMISSION_DENIED) {
                     if(fragment instanceof VoiceTranslationFragment) ((VoiceTranslationFragment) fragment).onMicPermissionResult(false);

@@ -154,14 +154,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         // theme preference initialization
         ThemePreference themePreference = (ThemePreference) findPreference("theme");
         themePreference.initialize(activity);
-        // text size: the settings screen is created again at once (the others when they are shown again)
-        Preference fontScalePreference = findPreference(nie.translator.rtranslator.tools.gui.FontScale.KEY);
-        if (fontScalePreference != null) {
-            fontScalePreference.setOnPreferenceChangeListener((p, value) -> {
-                if (getView() != null) getView().post(() -> { if (getActivity() != null) getActivity().recreate(); });
-                return true;
-            });
-        }
+        // text size applies only to translation history (MessagesAdapter reads AppFontScale.of() on screen resume)
 
         // change microphone sensibility initialization
         SeekBarPreference micSensibilityPreference = (SeekBarPreference) findPreference("micSensibilitySetting");
@@ -523,7 +516,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         Messenger selfMessenger = new Messenger(selfHandler);
         Message message = Message.obtain();
         Bundle bundle = new Bundle();
-        bundle.putInt("command", ON_MISSING_GOOGLE_TTS);
+        bundle.putInt("type", ON_MISSING_GOOGLE_TTS);   //magi.211: was "command": the handler reads "type" (showed the no-internet dialog)
         message.setData(bundle);
         try {
             selfMessenger.send(message);
@@ -542,6 +535,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                     break;
                 case ErrorCodes.MISSING_GOOGLE_TTS:
                     notifyMissingGoogleTTSDialog();
+                    break;   //magi.211: fell through to the generic error as well
                 default:
                     activity.onError(aReason, value);
                     break;

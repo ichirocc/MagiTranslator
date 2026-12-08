@@ -1,8 +1,9 @@
 package nie.translator.rtranslator.tools.gui;
 
 /**
- * The app's text size (Settings: 文字の大きさ), a factor on top of the system font size: every screen is created with
- * the font scale multiplied by it ({@link AppFontScale#wrap}), so all text in sp grows alike.
+ * The translation history's text size (Settings: 翻訳履歴の文字の大きさ), a factor on top of the system font size.
+ * magi.211: only the history's text (MessagesAdapter) grows; buttons and labels keep the system size (at 1.75 the
+ * language buttons were cut off: 「パール語」, screenshot 12-03).
  */
 public final class FontScale {
     private FontScale() {}
