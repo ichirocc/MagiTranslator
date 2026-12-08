@@ -28,6 +28,10 @@ public final class AdoptedFlags {
     public static final Object[][] HIDDEN = {
             {"androidAsrProbe", null},          // trial button: Android speech recognition
             {"genAiSpeechProbe", null},         // trial button: Gemini Nano speech recognition (done: geminiJaAsr)
+            // magi.203 (owner, 12-08): held off. Android's recognition took Gemini's place and failed (empty, error 7,
+            // then 120 s of Whisper alone: 勤務交代 -> 金無交代); the NPU runs 311 of the encoder's 576 operations
+            {"androidJaAsr", false},
+            {"npuEncoder", false},
     };
 
     /** settings that no longer exist: removed from the store at start (magi.185: the Microsoft Translator key is a secret) */
