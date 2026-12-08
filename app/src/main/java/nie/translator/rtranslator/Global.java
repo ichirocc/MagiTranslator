@@ -164,7 +164,7 @@ public class Global extends Application {
             nie.translator.rtranslator.settings.AdoptedFlags.apply(sp);   //magi.182: A/B-adopted flags always on, retired ones held
             StringBuilder c = new StringBuilder("config");
             for (String k : new String[]{"cpuSplitLanes", "cpuAdaptiveShare", "geluNeon", "npuEncoder", "micNoiseSuppressor", "earlySourceBubble", "whisperReducedRam", "useTatoeba", "walkieTalkieAutoTTS", "isMicAutomatic",
-                    "saveRecognitionAudio", "logConversationText", "geminiJaAsr", "androidJaAsr", "asrCompareJa", "geminiViAsr", "nanoJaNe", "nanoJaVi", "jaFixDraft"}) {
+                    "saveRecognitionAudio", "logConversationText", "geminiJaAsr", "androidJaAsr", "asrCompareJa", "dualCutInput", "geminiViAsr", "nanoJaNe", "nanoJaVi", "jaFixDraft"}) {
                 Object v = sp.getAll().get(k);
                 c.append(' ').append(k).append('=').append(v == null ? "default" : v);
             }

@@ -115,6 +115,13 @@ public class Translator extends NeuralNetworkApi {
         Plan(long resultId, boolean draftOnly, Plan after) { this.resultId = resultId; this.draftOnly = draftOnly; this.after = after; }
     }
 
+    /** magi.202: how long a draft-first utterance waits for proofreading before the draft is translated */
+    private static final long EARLY_FIX_WAIT_MS = 900;
+    /** magi.202: the Madlad rescue needs this much free Java heap (device 12-08 09:52: OutOfMemoryError at the 512 MB limit) */
+    private static final long RESCUE_MIN_FREE_HEAP = 160L * 1024 * 1024;
+    /** magi.202: the rescue's beam (4 before: four 256k-word logit rows on the Java heap at every step) */
+    private static final int RESCUE_BEAM_SIZE = 2;
+
     private static final class PendingDraft {
         final String text, translated; final String[] synonyms; final TranslateListener.ResultType type;
         final CustomLocale in, out; @Nullable final TranslateListener listener;
@@ -779,11 +786,19 @@ public class Translator extends NeuralNetworkApi {
         //magi.199: a failed rescue keeps PLaMo's translation. Device log 12-08 09:52: the rescue of one sentence of a
         //long text ran the Java heap out (OutOfMemoryError, an Error, not an Exception) and the whole text's
         //translation failed (OUT_OF_MEMORY) after 4 minutes of PLaMo work
+        //magi.202: not started without room on the Java heap: the first OutOfMemoryError itself is avoided (magi.199 only
+        //caught it). Each step's logits are copied to the Java heap; a long text's earlier work fills it too
+        Runtime rt = Runtime.getRuntime();
+        long freeHeap = rt.maxMemory() - (rt.totalMemory() - rt.freeMemory());
+        if (freeHeap < RESCUE_MIN_FREE_HEAP) {
+            Log.i("plamo", "critical problem: rescue skipped (Java heap free " + (freeHeap >> 20) + " MB < " + (RESCUE_MIN_FREE_HEAP >> 20) + " MB)");
+            return null;
+        }
         try {
             if (mode != MADLAD_CACHE) switchModelSync(MADLAD_CACHE);
             if (mode != MADLAD_CACHE) return null;
-            Log.i("plamo", "critical problem: asking Madlad 3B int4");
-            String out = silentTranslate(text, src, tgt, JA_NE_BEAM_SIZE);   //the jane library's ja<->ne beam
+            Log.i("plamo", "critical problem: asking Madlad 3B int4 (beam " + RESCUE_BEAM_SIZE + ", heap free " + (freeHeap >> 20) + " MB)");
+            String out = silentTranslate(text, src, tgt, RESCUE_BEAM_SIZE);
             return out == null || out.trim().isEmpty() ? null : out;
         } catch (OutOfMemoryError e) {
             Log.w("plamo", "critical problem: Madlad rescue out of memory, PLaMo's translation kept (no more rescues this session)");
@@ -1144,11 +1159,38 @@ public class Translator extends NeuralNetworkApi {
         final long id = incrementCurrentResultID();   //reserved here: the draft, its confirmation and a rewrite all use it
         final Plan draft = new Plan(id, true, null);
         final TranslationCancellation.Ticket confirmTicket = cancellation.newTicket(rtranslatorMode.ordinal());
-        translateInternal(textToTranslate, languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, responseListener, draft, confirmTicket);
+        final long fixStartMs = android.os.SystemClock.elapsedRealtime();
+        translating.incrementAndGet();   //magi.202: busy while proofreading is awaited (the status label)
         fixWatcher.execute(() -> {
+            //magi.202: proofreading answers in 0.2-0.6 s, the draft (PLaMo) took 1.3-4.6 s, and a draft confirmed as it
+            //was never let Gemini Nano translate (device 12-08 16:26-16:32: 20 of 20 Japanese -> Nepali by PLaMo, Nano
+            //ready and idle). The answer is awaited a moment first: the sentence (corrected or not) is then translated
+            //once, by the usual path with Nano. The draft comes only when proofreading is slow
+            String early = null;
+            boolean answered = false;
+            try {
+                early = job.get(EARLY_FIX_WAIT_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+                answered = true;
+            } catch (java.util.concurrent.TimeoutException e) {
+                //slow: the draft goes first, as before
+            } catch (Exception e) {
+                answered = true;   //failed: the sentence stands
+            }
+            if (answered) {
+                translating.decrementAndGet();
+                if (confirmTicket.isCancelled()) { Log.i("jafix", "cancelled: result " + id + " dropped"); return; }
+                boolean changed = early != null && !early.trim().isEmpty() && !early.trim().equals(textToTranslate.trim());
+                Log.i("jafix", "proofread before translating (" + (android.os.SystemClock.elapsedRealtime() - fixStartMs) + " ms): "
+                        + (changed ? "corrected sentence" : "sentence unchanged") + ", one translation under result " + id);
+                translateInternal(changed ? early.trim() : textToTranslate, languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, responseListener, new Plan(id, false, null), confirmTicket);
+                return;
+            }
+            translateInternal(textToTranslate, languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, responseListener, draft, confirmTicket);
+            translating.decrementAndGet();   //the draft is counted now
             String corrected = null;
             try {
-                corrected = job.get(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaFix.timeoutMs() + 1000L, java.util.concurrent.TimeUnit.MILLISECONDS);
+                long left = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaFix.timeoutMs() + 1000L - (android.os.SystemClock.elapsedRealtime() - fixStartMs);
+                corrected = job.get(Math.max(1L, left), java.util.concurrent.TimeUnit.MILLISECONDS);
             } catch (Exception e) {
                 job.cancel(true);   //no answer in time: the sentence stands
             }
@@ -1564,7 +1606,7 @@ public class Translator extends NeuralNetworkApi {
             java.util.concurrent.Future<String> nanoViJob = null;
             if (nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.enabled(global)) {
                 nanoViJob = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.start(textToTranslate, inputLanguage.getCode(), outputLanguage.getCode(),
-                        androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints.KEY, ""));   //magi.165: registered names
+                        nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints.withDefaults(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints.KEY, "")));   //magi.165: registered names
             }
             String tatoebaJaNe = null;
             if (isJaNePair(inputLanguage, outputLanguage) && global.isUseTatoeba() && !inPhraseBook(textToTranslate, inputLanguage)) {

@@ -210,7 +210,7 @@ object AndroidJaAsr {
 
     /** the registered names and the built-in care words */
     private fun biasingWords(app: Context): List<String> {
-        val setting = androidx.preference.PreferenceManager.getDefaultSharedPreferences(app).getString(NameHints.KEY, "") ?: ""
+        val setting = NameHints.withDefaults(androidx.preference.PreferenceManager.getDefaultSharedPreferences(app).getString(NameHints.KEY, "")) ?: ""
         val out = LinkedHashSet<String>()
         NameHints.entries(setting).forEach { out.add(NameHints.name(it)) }
         out.addAll(AsrArbiter.CARE_WORDS)

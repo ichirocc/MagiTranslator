@@ -449,10 +449,20 @@ public class Recognizer extends NeuralNetworkApi {
     public void recognize(final float[] data, int beamSize, final String languageCode1, final String languageCode2) {
         final int gen = generation.get();
         if (enqueueExecutor.isShutdown()) return;   //destroyed: a late chunk from an old reference is dropped
+        //magi.202: a two-language part with Japanese (the centre mic, ja+ne) is heard by Gemini too, beside Whisper, as
+        //a Japanese part is in compare mode. Device 12-08 16:27-16:32: only Whisper heard the centre mic, and its
+        //「先に質問でします」「(徳島新聞社)(知事)」「カミジョウス・ビクラム」 went on unchecked; a clear 「はい」 after a
+        //knock was dropped as silence (no_speech 0.72). Used only when Whisper's scores did not choose the other language
+        final boolean dualGemini = data != null && languageCode2 != null
+                && ("ja".equals(bareLanguage(languageCode1)) != "ja".equals(bareLanguage(languageCode2)))
+                && GeminiJaAsr.enabled(global, "ja")
+                && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(AsrArbiter.KEY, false);
+        final java.util.concurrent.Future<String> geminiJob = dualGemini ? GeminiJaAsr.start(data, "ja") : null;
         enqueue(new Runnable() {
             @Override
             public void run() {
                 if (gen != generation.get()) {
+                    if (geminiJob != null) geminiJob.cancel(true);
                     notifyMultiResult(UNDEFINED_TEXT, languageCode1, 0, UNDEFINED_TEXT, languageCode2, 0);   //see above
                     return;
                 }
@@ -461,6 +471,7 @@ public class Recognizer extends NeuralNetworkApi {
                     if (data != null) {
                         DataContainer two = new DataContainer(data, beamSize, languageCode1, languageCode2);
                         two.gen = gen;
+                        two.gemini = geminiJob;
                         dataToRecognize.addLast(two);
                         if (dataToRecognize.size() >= 1 && !recognizing) {
                             recognize();
@@ -483,6 +494,7 @@ public class Recognizer extends NeuralNetworkApi {
         //of audio already judged is not checked again
         if (polled != null && !polled.reportAsMulti && SingingDetector.isSinging(polled.data, Recorder.SAMPLE_RATE_CANDIDATES[0])) {
             android.util.Log.i("result", "singing: not transcribed");
+            if (polled.gemini != null) { polled.gemini.cancel(true); polled.gemini = null; }
             if (polled.languageCode2 != null && !polled.neDual) {
                 notifyMultiResult(UNDEFINED_TEXT, polled.languageCode, SINGING_SCORE, UNDEFINED_TEXT, polled.languageCode2, SINGING_SCORE);
             } else {
@@ -496,6 +508,19 @@ public class Recognizer extends NeuralNetworkApi {
         //CPU, but Whisper started only once Gemini had answered: a compared part took Gemini's time plus Whisper's.
         //Whisper now starts at once; Gemini's answer is taken when Whisper's result is ready (the same wait limit,
         //counted from here), then checked and arbitrated as before (resolveCompareGemini, notifyResult)
+        if (polled != null && !polled.reportAsMulti && polled.gemini != null && polled.languageCode2 != null && !polled.neDual) {
+            //magi.202: two languages; Gemini (Japanese) is taken after Whisper's two rows, only if they did not choose
+            //the other language (see the end of the two-row case)
+            compareData = polled;
+            compareGeminiJob = polled.gemini;
+            compareGeminiAndroid = false;
+            compareGeminiDeadline = SystemClock.elapsedRealtime() + GeminiJaAsr.waitMs(polled.data);
+            compareGen = polled.gen;
+            compareAudioMs = polled.data == null ? 0 : polled.data.length / 16L;
+            synchronized (this) { comparePrevious = recentJa.peekLast(); }
+            polled.gemini = null;
+            android.util.Log.i("asr_compare", "gemini still running (two languages): Whisper at once (in parallel)");
+        }
         if (polled != null && !polled.reportAsMulti && polled.gemini != null && compareMode(polled)) {
             compareData = polled;
             compareGeminiJob = polled.gemini;
@@ -597,6 +622,10 @@ public class Recognizer extends NeuralNetworkApi {
                     //Vietnamese, the two together), not over 30 s of padding (EncoderLength)
                     int encFrames = EncoderLength.frames(data.data.length, bareLanguage(data.languageCode), data.languageCode2, data.neDual,
                             useNeModel && neEncoderAnyLength);
+                    //magi.202 (setting dualCutInput): ja+ne over the spoken length too, when the Nepali Whisper is installed. The
+                    //base model's Nepali row then only weighs the language (a Nepali choice is transcribed again by the Nepali
+                    //model, which keeps its accuracy on a cut input). Device 12-08: 3,000 frames took 2.4-4.1 s for 1-3 s of speech
+                    if (encFrames == EncoderLength.FULL_FRAMES && dualCut(data)) encFrames = EncoderLength.spokenFrames(data.data.length);
                     OnnxTensor encoderInput = outputInit;
                     if (encFrames < EncoderLength.FULL_FRAMES) {
                         long[] melShape = outputInit.getInfo().getShape();   //[1, 80, 3000]
@@ -1095,12 +1124,25 @@ public class Recognizer extends NeuralNetworkApi {
                             if (isWrongScript(t2, bareLanguage(data.languageCode2))) t2 = UNDEFINED_TEXT;
                             boolean neFirst = "ne".equals(bareLanguage(data.languageCode)), neSecond = "ne".equals(bareLanguage(data.languageCode2));
                             boolean neWins = (neFirst && outputProbability1 >= outputProbability2) || (neSecond && outputProbability2 > outputProbability1);
+                            //magi.202: Nepali by a hair is not Nepali. Device 12-08 16:31:04: 「お、はい」 -1.114 against a Nepali row
+                            //-1.106, sent to the Nepali model and translated as 「大丈夫です」. The other row, kept, decides; the base
+                            //model's Nepali row is not used then (Hindi-like text on Japanese speech)
+                            if (neWins) {
+                                String other = neFirst ? t2 : t1;
+                                double lead = neFirst ? outputProbability1 - outputProbability2 : outputProbability2 - outputProbability1;
+                                if (other != null && !UNDEFINED_TEXT.equals(other) && lead < NE_MIN_LEAD) {
+                                    android.util.Log.i("result", "ne ahead by only " + Math.round(lead * 1000) / 1000.0 + " (< " + NE_MIN_LEAD + "): the other language kept");
+                                    neWins = false;
+                                    if (neFirst) t1 = UNDEFINED_TEXT; else t2 = UNDEFINED_TEXT;
+                                }
+                            }
                             //magi.175: both rows were dropped as silence: nothing to recognise again (device log magi.172: seq 97, 99,
                             //101, 118... each cost 4-17 s in the Nepali model and the meaningless text went on to translation)
                             if (silent1 && silent2 && neWins) {
                                 android.util.Log.i("result", "both rows silence: not re-transcribing with the Nepali model (no_speech " + noSpeechProb1 + "/" + noSpeechProb2 + ", score " + outputProbability1 + "/" + outputProbability2 + ")");
                                 neWins = false;
                             }
+                            if (neWins && compareData == data) clearCompare();   //magi.202: Nepali: Gemini's Japanese is not wanted
                             if (neWins && ensureNeModel()) {
                                 // the base model decided "this is Nepali": transcribe again with the Nepali model and
                                 // report the result in place of the base-model Nepali text (scores kept, so ne still wins)
@@ -1115,7 +1157,32 @@ public class Recognizer extends NeuralNetworkApi {
                                 dataToRecognize.addFirst(again);
                                 android.util.Log.i("result", "language detection chose ne: re-transcribing with the Nepali model");
                             } else {
-                                notifyMultiResult(t1, data.languageCode, outputProbability1, t2, data.languageCode2, outputProbability2);
+                                double s1 = outputProbability1, s2 = outputProbability2;
+                                //magi.202: not Nepali, and Gemini heard the part: Japanese is checked as in compare mode (AsrArbiter).
+                                //A kept Japanese row is then the only row (the other language's row is Whisper's text under the
+                                //wrong language); a Japanese row dropped (silence, noise) can come back as Gemini's text
+                                if (!neWins && compareData == data && compareGeminiJob != null) {
+                                    int jaRow = "ja".equals(bareLanguage(data.languageCode)) ? 1 : "ja".equals(bareLanguage(data.languageCode2)) ? 2 : 0;
+                                    if (jaRow == 0) {
+                                        clearCompare();
+                                    } else if (!resolveCompareGemini()) {
+                                        android.util.Log.i("asr_compare", "stopped meanwhile: the part is dropped");
+                                        clearCompare();
+                                        t1 = UNDEFINED_TEXT;
+                                        t2 = UNDEFINED_TEXT;
+                                    } else if (compareGemini == null) {
+                                        clearCompare();
+                                    } else {
+                                        String[] t = {jaRow == 1 ? t1 : t2};
+                                        double[] sc = {jaRow == 1 ? s1 : s2};
+                                        arbitrate(t, sc, "ja");   //clears the comparison
+                                        boolean kept = t[0] != null && !UNDEFINED_TEXT.equals(t[0]);
+                                        if (jaRow == 1) { t1 = t[0]; s1 = sc[0]; if (kept) t2 = UNDEFINED_TEXT; }
+                                        else { t2 = t[0]; s2 = sc[0]; if (kept) t1 = UNDEFINED_TEXT; }
+                                        if (kept) android.util.Log.i("asr_compare", "two languages: Japanese kept, the other row not used");
+                                    }
+                                }
+                                notifyMultiResult(t1, data.languageCode, s1, t2, data.languageCode2, s2);
                             }
                             }
                         }
@@ -1230,7 +1297,7 @@ public class Recognizer extends NeuralNetworkApi {
     /** the tokens of the registered names (Settings) and of the built-in words said lately; null when none */
     @Nullable
     private synchronized int[] nameHintTokens() {
-        String setting = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(NameHints.KEY, "");
+        String setting = NameHints.withDefaults(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(NameHints.KEY, ""));
         String recent = String.join("\n", recentJa);
         String key = setting + " | " + NameHints.builtInWordsIn(recent);
         if (!key.equals(nameHintKey)) {
@@ -1372,6 +1439,25 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     /** Lazily loads the Nepali Whisper (files/Whisper_ne/). Returns false (base model is used) when absent or broken. */
+    /** magi.202: how far the Nepali row must be ahead of the other language's kept row (average log probability) */
+    static final double NE_MIN_LEAD = 0.1;
+    /** magi.202: setting key of {@link #dualCut} */
+    public static final String DUAL_CUT_KEY = "dualCutInput";
+
+    /** magi.202: a ja+ne part encoded over its spoken length (setting dualCutInput, the Nepali Whisper installed) */
+    private boolean dualCut(DataContainer d) {
+        if (d.neDual || d.languageCode2 == null) return false;
+        boolean ne = "ne".equals(bareLanguage(d.languageCode)) || "ne".equals(bareLanguage(d.languageCode2));
+        if (!ne || !androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(DUAL_CUT_KEY, false)) return false;
+        if (neDecoderSession != null) return true;
+        String dir = global.getFilesDir().getPath() + "/Whisper_ne/";
+        if (new java.io.File(dir, nie.translator.rtranslator.downloader.Downloader.UNPACKING).exists()) return false;
+        for (String n : new String[]{"Whisper_encoder.onnx", "Whisper_cache_initializer.onnx", "Whisper_decoder.onnx"}) {
+            if (!new java.io.File(dir + n).exists()) return false;
+        }
+        return true;
+    }
+
     private boolean ensureNeModel() {
         if (neDecoderSession != null) return true;
         if (neModelTried && neModelRetryAt > 0 && System.currentTimeMillis() >= neModelRetryAt) { neModelTried = false; neModelRetryAt = 0; }
@@ -1635,7 +1721,7 @@ public class Recognizer extends NeuralNetworkApi {
         java.util.List<String> frame = new java.util.ArrayList<>();
         String care = CareFrameFix.fix(rules, frame);
         String fixed = NameHints.fix(care,
-                androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(NameHints.KEY, ""));
+                NameHints.withDefaults(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(NameHints.KEY, "")));
         boolean ruleChanged = !text.equals(rules), nameChanged = !care.equals(fixed);
         if (ruleChanged || !frame.isEmpty() || nameChanged) {
             android.util.Log.i("asr_fix", "rules=" + (ruleChanged ? 1 : 0) + " frame=" + frame.size() + " names=" + (nameChanged ? 1 : 0)
@@ -1779,7 +1865,7 @@ public class Recognizer extends NeuralNetworkApi {
         String w = whisperKept ? careFixed(text[0], languageCode) : null;
         String gf = careFixed(gemini, languageCode);
         java.util.List<String> names = new java.util.ArrayList<>();
-        for (String e : NameHints.entries(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(NameHints.KEY, ""))) names.add(NameHints.name(e));
+        for (String e : NameHints.entries(NameHints.withDefaults(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(NameHints.KEY, "")))) names.add(NameHints.name(e));
         AsrArbiter.Pick p = AsrArbiter.pick(gf, w, score[0], audioMs, names, previous);
         String chosen = p.drop ? "drop" : p.gemini ? "gemini" : "whisper";
         boolean agree = gf.equals(w);

@@ -41,6 +41,11 @@ public final class EncoderLength {
         return spoken(samples);
     }
 
+    /** magi.202: the spoken length (at least {@link #MIN_FRAMES}), whatever the languages: the caller decides */
+    public static int spokenFrames(int samples) {
+        return spoken(samples);
+    }
+
     private static int spoken(int samples) {
         long n = (long) Math.max(0, samples) / SAMPLES_PER_FRAME + MARGIN_FRAMES;
         n = Math.max(MIN_FRAMES, Math.min(FULL_FRAMES, n));

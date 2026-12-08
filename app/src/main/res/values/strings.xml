@@ -369,6 +369,8 @@
     <string name="preference_description_nano_fix_probe">Checks whether on-device Gemini Nano 4 or newer fixes Japanese recognition errors (解除 → 介助 etc.) on a fixed set of sentences, compared with the app\'s own rules. Keep this screen open until it finishes. Writes the result in the log only.</string>
     <string name="preference_title_gemini_ja_asr">Japanese speech by Gemini (instead of Whisper)</string>
     <string name="preference_description_gemini_ja_asr">Japanese-only speech is recognised by on-device Gemini (AICore) instead of Whisper: faster, and leaves the CPU free. When it is not ready or hears nothing, Whisper recognises the part. Works only while the app is on screen.</string>
+    <string name="preference_title_dual_cut_input">(Trial) Faster two-language recognition</string>
+    <string name="preference_description_dual_cut_input">Japanese + Nepali (centre mic): Whisper runs over the spoken length instead of 30 s (about 2-4 s faster). Needs the Nepali Whisper: a part judged Nepali is transcribed again by it. Compare how often Nepali speech is still recognised as Nepali.</string>
     <string name="preference_title_npu_encoder">(Trial) Whisper on the NPU</string>
     <string name="preference_description_npu_encoder">The heavy part of recognition (the encoder\'s 12 layers) runs on the NPU through NNAPI. The first two runs are checked against the CPU; on a mismatch it goes back to the CPU by itself. Applies after a restart.</string>
     <string name="preference_title_gelu_neon">(Trial) GELU 4 at a time with NEON</string>
