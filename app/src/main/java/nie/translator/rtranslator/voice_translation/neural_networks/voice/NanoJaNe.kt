@@ -309,8 +309,13 @@ object NanoJaNe {
     }
 
     internal fun clean(out: String): String {
-        var s = out.trim().lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return ""
-        for (p in listOf("नेपाली:", "Nepali:", "Nepali translation:", "ネパール語:", "ネパール語：", "ネパール語訳:", "ネパール語訳：", "訳:", "訳：")) s = s.removePrefix(p).trim()
+        val prefixes = listOf("नेपाली:", "Nepali:", "Nepali translation:", "ネパール語:", "ネパール語：", "ネパール語訳:", "ネパール語訳：", "訳:", "訳：")
+        //magi.212: the first line that is more than a label (「ネパール語:」 alone on line 1, the text on line 2 was lost)
+        var s = out.trim().lineSequence().map { line ->
+            var t = line.trim()
+            for (p in prefixes) t = t.removePrefix(p).trim()
+            t
+        }.firstOrNull { it.isNotEmpty() } ?: return ""
         if (s.length >= 2 && (s.first() == '「' && s.last() == '」' || s.first() == '"' && s.last() == '"')) s = s.substring(1, s.length - 1).trim()
         return s
     }

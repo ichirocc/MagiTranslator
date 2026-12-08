@@ -214,6 +214,15 @@ public abstract class VoiceTranslationService extends GeneralService {
         return super.onStartCommand(intent, flags, startId);
     }
 
+    /** magi.212: Android 15+: a data-sync foreground service (no microphone permission) whose daily time is used up
+     *  must stop, or the system ends the app; the screen starts it again when it comes back */
+    @Override
+    public void onTimeout(int startId, int fgsType) {
+        android.util.Log.w("service", "foreground time used up (type " + fgsType + "): stopping");
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        stopSelf();
+    }
+
     protected boolean isAudioMute() {
         return isAudioMute;
     }
