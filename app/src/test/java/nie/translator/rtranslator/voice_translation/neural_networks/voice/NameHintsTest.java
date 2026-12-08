@@ -84,6 +84,11 @@ public class NameHintsTest {
         check("上條、ビクラム、大島".equals(NameHints.withDefaults("")) && "上條、ビクラム、大島".equals(NameHints.withDefaults(null)), "magi.202 defaults alone");
         check("古田=フルタ、大島、上條、ビクラム".equals(NameHints.withDefaults("古田=フルタ、大島")), "magi.202 defaults after the user's, a name already there not added twice");
         check(" 古田、上條、ビクラム、大島。".equals(NameHints.promptText(NameHints.withDefaults("古田=フルタ"))), "magi.202 defaults in the prompt after the user's names");
+        check("小海町に行きます".equals(NameHints.fix("コウミ町に行きます", "")), "magi.207 place: town reading + 町");
+        check("喬木村の役場".equals(NameHints.fix("タカギムラの役場", "")), "magi.207 place: ambiguous reading only with 村");
+        check("南相木村".equals(NameHints.fix("ミナミアイキ村", "")), "magi.207 place: village");
+        check("タカギさん".equals(NameHints.fix("タカギさん", "")) || "高木さん".equals(NameHints.fix("タカギさん", "")), "magi.207 a surname reading is not made a village");
+        check("立科町と蓼科".equals(NameHints.fix("タテシナマチとタテシナ", "")), "magi.207 立科町 (with 町) and 蓼科 (alone)");
         if (failures > 0) { System.out.println(failures + " failed"); System.exit(1); }
         System.out.println("all passed");
     }
