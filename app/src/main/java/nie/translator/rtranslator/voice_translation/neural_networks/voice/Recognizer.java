@@ -458,6 +458,8 @@ public class Recognizer extends NeuralNetworkApi {
         final java.util.concurrent.Future<String> geminiJob = data == null ? null
                 : androidAsr ? AndroidJaAsr.start(global, data)
                 : GeminiJaAsr.enabled(global, bareLanguage(languageCode)) ? GeminiJaAsr.start(data, bareLanguage(languageCode)) : null;   //ja, vi (magi.163)
+        //magi.212: the recognizer was destroyed meanwhile: the job started above is not left running on AICore
+        if (enqueueExecutor.isShutdown()) { if (geminiJob != null) geminiJob.cancel(true); return; }
         enqueue(new Runnable() {
             @Override
             public void run() {
@@ -506,6 +508,8 @@ public class Recognizer extends NeuralNetworkApi {
                 && GeminiJaAsr.enabled(global, "ja")
                 && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(AsrArbiter.KEY, false);
         final java.util.concurrent.Future<String> geminiJob = dualGemini ? GeminiJaAsr.start(data, "ja") : null;
+        //magi.212: the recognizer was destroyed meanwhile: the job started above is not left running on AICore
+        if (enqueueExecutor.isShutdown()) { if (geminiJob != null) geminiJob.cancel(true); return; }
         enqueue(new Runnable() {
             @Override
             public void run() {

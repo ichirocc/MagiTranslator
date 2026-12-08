@@ -112,10 +112,14 @@ public class LoadingActivity extends GeneralActivity {
             }else{
                 startSettingsActivityWithModelManager();
             }
-        } else {
+        } else if (!initializing) {   //magi.212: a resume during the load (a dialog, the shade) started the chain again
+            initializing = true;
             initializeApp(false);
         }
     }
+
+    /** magi.212: the start-up load runs (cleared when it ends or fails: see initializeApp's listeners) */
+    private boolean initializing = false;
 
     @Override
     protected void onPause() {
@@ -341,6 +345,7 @@ public class LoadingActivity extends GeneralActivity {
         mainHandler.post(new Runnable() {
             @Override
             public void run() {
+                if (!isVisible || isFinishing()) return;   //magi.212: as the other error dialogs (a gone window threw)
                 showGoogleTTSErrorDialog(new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
@@ -453,6 +458,7 @@ public class LoadingActivity extends GeneralActivity {
     }
 
     private void onFailure(int[] reasons, long value) {
+        initializing = false;   //magi.212: a later resume may try again
         for (int aReason : reasons) {
             switch (aReason) {
                 case ErrorCodes.ERROR_LOADING_MODEL:

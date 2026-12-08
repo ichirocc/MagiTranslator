@@ -106,15 +106,16 @@ public abstract class VoiceTranslationService extends GeneralService {
 
     // variables
     private ArrayList<GuiMessage> messages = new ArrayList<>(); // messages exchanged since the beginning of the service
-    protected boolean isMicMute = false;
-    protected boolean isAudioMute = false;
+    //magi.212: volatile: written on the main thread, read by the recorder's and the recognizer's callbacks
+    protected volatile boolean isMicMute = false;
+    protected volatile boolean isAudioMute = false;
     protected boolean isEditTextOpen = false;
     protected final Object mLock = new Object();
-    protected boolean isMicActivated = true;
-    protected boolean isMicAutomatic = true;
-    protected boolean manualRecognizingFirstLanguage = false;
-    protected boolean manualRecognizingSecondLanguage = false;
-    protected boolean manualRecognizingAutoLanguage = false;
+    protected volatile boolean isMicActivated = true;
+    protected volatile boolean isMicAutomatic = true;
+    protected volatile boolean manualRecognizingFirstLanguage = false;
+    protected volatile boolean manualRecognizingSecondLanguage = false;
+    protected volatile boolean manualRecognizingAutoLanguage = false;
 
 
     @Override
@@ -276,14 +277,13 @@ public abstract class VoiceTranslationService extends GeneralService {
     }
 
     protected boolean isMetaText(String text){
-        if(text.equals(Recognizer.UNDEFINED_TEXT)) return true;
-        //returns true if one of the first 3 characters is a '[' or a '('
-        if(text.length() >= 3) {
-            return (text.charAt(0) == '[' || text.charAt(0) == '(') || (text.charAt(1) == '[' || text.charAt(1) == '(') || (text.charAt(2) == '[' || text.charAt(2) == '(');
-        }else{
-            return false;
-        }
+        if(text == null || text.equals(Recognizer.UNDEFINED_TEXT)) return true;
+        //magi.212: only text that is nothing but bracketed tags ([(und)], (笑), (ドアを開ける音)). A bracket within the
+        //first 3 characters dropped real speech (「1(いち)錠」, 「(注)…」); tags inside speech are removed before
+        //(JaCareAsrFix.stripCaptionTags)
+        return META_ONLY.matcher(text).matches();
     }
+    private static final java.util.regex.Pattern META_ONLY = java.util.regex.Pattern.compile("\\s*(?:[\\[(（][^\\])）]*[\\])）][\\s。、.,\\])）]*)+");
 
     // tts
     public synchronized void speak(GuiMessage message, CustomLocale language) {
@@ -342,9 +342,13 @@ public abstract class VoiceTranslationService extends GeneralService {
     }
 
     private void acquireWakeLock() {
+        if (destroyed) return;   //magi.212: a renewal timer firing after onDestroy took a new lock
         PowerManager pm = (PowerManager) this.getSystemService(Context.POWER_SERVICE);
+        PowerManager.WakeLock old = screenWakeLock;
         screenWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "speechGoogleUserEdition:screenWakeLock");
         screenWakeLock.acquire(WAKELOCK_TIMEOUT);
+        //magi.212: the previous lock released once the new one holds (each renewal left one held to its timeout)
+        if (old != null) { try { if (old.isHeld()) old.release(); } catch (RuntimeException ignored) {} }
         android.util.Log.i("performance", "WakeLock acquired");
         startWakeLockReactivationTimer(new OneShotTimer.Callback() {
             @Override

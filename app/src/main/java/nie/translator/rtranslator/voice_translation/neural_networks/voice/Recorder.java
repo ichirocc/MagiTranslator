@@ -112,7 +112,7 @@ public class Recorder {
     private final boolean useBluetoothHeadset;
     /** near speech vs the sound of the room (audio thread only, through isHearingVoice) */
     private final NoiseGate noiseGate;
-    private AudioDeviceInfo connectedBleHeadset = null;
+    private volatile AudioDeviceInfo connectedBleHeadset = null;   //magi.212: device callback (main), destroy and the audio thread
     private AudioDeviceCallback audioDeviceCallback;
     AudioManager audioManager;
     private VadSilero vad;
@@ -231,6 +231,7 @@ public class Recorder {
             this.audioDeviceCallback = new AudioDeviceCallback() {
                 @Override
                 public void onAudioDevicesAdded(AudioDeviceInfo[] addedDevices) {
+                    if (destroyed) return;   //magi.212: a late callback must not start Bluetooth SCO again
                     if(connectedBleHeadset == null) {
                         boolean success = setBLEHeadsetConnection();
                         if (success) {
@@ -762,6 +763,7 @@ public class Recorder {
 
     /** Audio thread only — public callers reach this through {@link #dismiss()}. */
     private void executeDismiss() {
+        isRecording = false;   //magi.212: the utterance is gone (it stayed true until stop(); isAnyRecording read it)
         mLastVoiceHeardMillis = Long.MAX_VALUE;
         manualLastSpeechMillis = 0;
         phraseCutMillis = 0;
@@ -872,7 +874,7 @@ public class Recorder {
         final float[] data = cut == all.length ? all : java.util.Arrays.copyOf(all, cut);
         if (atCap) Log.d(TAG, "phrase cut at the cap: at " + (cut * 1000L / Math.max(1, sampleRate)) + " ms, "
                 + ((all.length - cut) * 1000L / Math.max(1, sampleRate)) + " ms go to the next part");
-        int keep = (all.length - cut) + PhraseSplit.leadInSamples(data.length, sampleRate);
+        int keep = Math.min(all.length, (all.length - cut) + PhraseSplit.leadInSamples(data.length, sampleRate));   //magi.212: never more than was there
         startVoiceIndex = tailIndex - keep >= 0 ? tailIndex - keep : mBuffer.length + (tailIndex - keep);
         // the cut's own time: speech carried over to the next part counts as said after it (else a recording that
         // ended right after the cap judged the carried audio silence and dropped it)
@@ -994,7 +996,7 @@ public class Recorder {
             // we execute the VAD for every chunk, and if one of them is recognized as voice the method returns true
             boolean isVoice = false;
             for (short[] chunk : chunks) {
-                if(chunk.length == VAD_FRAME_SIZE && vad.isSpeech(chunk)) {
+                if(chunk.length == VAD_FRAME_SIZE && vad != null && vad.isSpeech(chunk)) {   //magi.212: as the manual branch
                     isVoice = true;
                     break;
                 }
@@ -1112,15 +1114,15 @@ public class Recorder {
             for (int i=0; i<amplifiedBuffer.length; i++) {
                 sum += amplifiedBuffer[i];
             }
+            if (amplifiedBuffer.length == 0) return;   //magi.212: no samples, no level (0/0 sent NaN)
             float average = sum / (amplifiedBuffer.length /*- nMinValuesToRemove*/);
 
             //Log.d("volume", "volume: " + average);
 
             //we cap the values between 0 and 1 (and we decrease the sensitivity in the [0.8, 1] range)
-            if(average > 1){
-                float surplus = average-1f;
-                surplus = surplus / 5;
-                average = 0.8f + surplus;
+            //magi.212: compressed from 0.8 on (it jumped from 1.0 down to 0.8 just above 1)
+            if(average > 0.8f){
+                average = 0.8f + (average - 0.8f) / 5;
             }
             if(average > 1){
                 average = 1;
@@ -1144,8 +1146,9 @@ public class Recorder {
                 if (mAudioRecord != null) {
                     audioManager.startBluetoothSco();
                     connectedBleHeadset = device;
+                    return true;
                 }
-                return true;
+                return false;   //magi.212: SCO not started (no recording yet): not "connected" (onScoAudioConnected was sent)
             }
             if(deviceType == AudioDeviceInfo.TYPE_BLE_HEADSET || deviceType == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP){  //untested
                 if(mAudioRecord != null) {

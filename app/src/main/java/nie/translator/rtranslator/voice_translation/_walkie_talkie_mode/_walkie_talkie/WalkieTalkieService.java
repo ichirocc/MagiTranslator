@@ -458,6 +458,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                                 //the screen shows the automatic mic unmuted when it comes back: the service must agree,
                                 //or the mic stopped by the next reading was not started again (restart needs !isMicMute)
                                 isMicMute = false;
+                                flushHeld();   //magi.212: a held manual part is translated now, not carried into the automatic mode
                                 if(manualRecognizingFirstLanguage || manualRecognizingSecondLanguage || manualRecognizingAutoLanguage){
                                     if(mVoiceRecorder != null) {
                                         mVoiceRecorder.stop();
@@ -750,9 +751,11 @@ public class WalkieTalkieService extends VoiceTranslationService {
                         WalkieTalkieService.super.notifyMessage(message);
                         // we save every new message in the exchanged messages so that the fragment can restore them
                         WalkieTalkieService.super.addOrUpdateMessage(message);
-                        //we restart the mic here
-                        startVoiceRecorder();
-                        notifyMicActivated();
+                        //we restart the mic here (magi.212: for the final text only, as onSuccess: a draft does not)
+                        if (isFinal) {
+                            startVoiceRecorder();
+                            notifyMicActivated();
+                        }
                     }
                 });
             }
@@ -803,9 +806,11 @@ public class WalkieTalkieService extends VoiceTranslationService {
                         WalkieTalkieService.super.notifyMessage(message);
                         // we save every new message in the exchanged messages so that the fragment can restore them
                         WalkieTalkieService.super.addOrUpdateMessage(message);
-                        //we restart the mic here
-                        startVoiceRecorder();
-                        notifyMicActivated();
+                        //we restart the mic here (magi.212: for the final text only, as onSuccess: a draft does not)
+                        if (isFinal) {
+                            startVoiceRecorder();
+                            notifyMicActivated();
+                        }
                     }
                 });
             }

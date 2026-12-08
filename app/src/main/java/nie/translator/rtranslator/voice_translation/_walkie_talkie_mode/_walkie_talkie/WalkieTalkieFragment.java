@@ -239,7 +239,16 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
             @Override
             public boolean onTouch(View v, MotionEvent event) {
                 switch(event.getAction()) {
+                    //magi.212: the press taken away (a system gesture, a dialog): a hold ends as when released, a tap stays
+                    case MotionEvent.ACTION_CANCEL:
+                        if (lastPressedLeftMic != -1 && System.currentTimeMillis() - lastPressedLeftMic > LONG_PRESS_THRESHOLD_MS
+                                && leftMicrophone.isListening() && walkieTalkieServiceCommunicator != null) {
+                            walkieTalkieServiceCommunicator.stopRecognizingFirstLanguage();
+                        }
+                        lastPressedLeftMic = -1;
+                        return true;
                     case MotionEvent.ACTION_DOWN:  // PRESSED
+                        if (walkieTalkieServiceCommunicator == null) return true;   //magi.212: not connected yet
                         if (leftMicrophone.getActivationStatus() == DeactivableButton.ACTIVATED && leftMicrophone.getState() == ButtonMic.STATE_NORMAL) {
                             if(isMicAutomatic) {
                                 switchMicMode(false);
@@ -284,7 +293,16 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
             @Override
             public boolean onTouch(View v, MotionEvent event) {
                 switch(event.getAction()) {
+                    //magi.212: the press taken away (a system gesture, a dialog): a hold ends as when released, a tap stays
+                    case MotionEvent.ACTION_CANCEL:
+                        if (lastPressedRightMic != -1 && System.currentTimeMillis() - lastPressedRightMic > LONG_PRESS_THRESHOLD_MS
+                                && rightMicrophone.isListening() && walkieTalkieServiceCommunicator != null) {
+                            walkieTalkieServiceCommunicator.stopRecognizingSecondLanguage();
+                        }
+                        lastPressedRightMic = -1;
+                        return true;
                     case MotionEvent.ACTION_DOWN:  // PRESSED
+                        if (walkieTalkieServiceCommunicator == null) return true;   //magi.212: not connected yet
                         if (rightMicrophone.getActivationStatus() == DeactivableButton.ACTIVATED && rightMicrophone.getState() == ButtonMic.STATE_NORMAL) {
                             if(isMicAutomatic) {
                                 switchMicMode(false);

@@ -64,9 +64,11 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     private SupportTtsQualityPreference supportTtsQualityPreference;
     private LanguagePreference languagePreference;
 
-    private Handler selfHandler = new Handler(Looper.myLooper(), new Handler.Callback() {
+    private Handler selfHandler = new Handler(Looper.getMainLooper(), new Handler.Callback() {   //magi.212: the main looper by name
         @Override
         public boolean handleMessage(Message message) {
+            //magi.212: the screen left meanwhile: no dialog on a gone window (BadTokenException)
+            if (!isAdded() || activity == null || activity.isFinishing()) return true;
             final Bundle data = message.getData();
             removeDownload();
             switch (data.getInt("type")) {
@@ -374,6 +376,10 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                 public boolean onPreferenceClick(Preference preference) {
                     nie.translator.rtranslator.jane.UserDictionary.deleteAll(new java.io.File(activity.getFilesDir(), nie.translator.rtranslator.jane.UserDictionary.DIR_NAME));
                     nie.translator.rtranslator.plamo.PlamoModels.deleteAdapter(activity.getFilesDir());   //trained on the same private data
+                    //magi.212: PLaMo loaded with the adapter kept using it until the app restarted: closed (opened again,
+                    //without it, by the next translation); the dictionaries are rebuilt by their file stamp
+                    nie.translator.rtranslator.voice_translation.neural_networks.translation.Translator tr = ((nie.translator.rtranslator.Global) activity.getApplication()).getTranslator();
+                    if (tr != null) new Thread(tr::releaseIdleModel, "dictionaryDeleted").start();
                     new AlertDialog.Builder(activity).setMessage(R.string.user_dictionary_deleted).setPositiveButton(android.R.string.ok, null).show();
                     return true;
                 }
@@ -547,8 +553,9 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         final android.content.Context ctx = requireContext().getApplicationContext();
         new Thread(() -> {
             final String log = nie.translator.rtranslator.tools.CrashLog.read(ctx);
-            if (!isAdded()) return;
-            requireActivity().runOnUiThread(() -> {
+            android.app.Activity act = getActivity();   //magi.212: detached between the check and requireActivity() threw
+            if (act == null || !isAdded()) return;
+            act.runOnUiThread(() -> {
                 if (!isAdded()) return;
                 android.widget.TextView tv = new android.widget.TextView(requireContext());
                 tv.setText(log);

@@ -694,7 +694,7 @@ public class TranslationFragment extends Fragment {
             @Override
             public void onClick(View v) {
                 if(((int) ttsInputButton.getTag()) == R.drawable.stop_icon){
-                    tts.stop();
+                    if (tts != null) tts.stop();   //magi.212: null after a failed TTS start or after onStop
                     ttsListener.onDone("");  //we call this to make eventual visual updates to the tts buttons (stop() doesn't call onDone automatically)
                 }else {
                     CustomLocale firstLanguage = global.getFirstTextLanguage(true);
@@ -702,7 +702,7 @@ public class TranslationFragment extends Fragment {
                         @Override
                         public void onSuccess(ArrayList<CustomLocale> ttsLanguages) {
                             if (CustomLocale.containsLanguage(ttsLanguages, firstLanguage)) { // check if the language can be speak
-                                tts.stop();
+                                if (tts != null) tts.stop();
                                 ttsListener.onDone("");  //we call this to make eventual visual updates to the tts buttons (stop() doesn't call onDone automatically)
                                 speak(inputText.getText().toString(), firstLanguage);
                                 ttsInputButton.setImageResource(R.drawable.stop_icon);
@@ -723,7 +723,7 @@ public class TranslationFragment extends Fragment {
             @Override
             public void onClick(View v) {
                 if(((int) ttsOutputButton.getTag()) == R.drawable.stop_icon){
-                    tts.stop();
+                    if (tts != null) tts.stop();
                     ttsListener.onDone("");  //we call this to make eventual visual updates to the tts buttons (stop() doesn't call onDone automatically)
                 }else {
                     CustomLocale secondLanguage = global.getSecondTextLanguage(true);
@@ -731,7 +731,7 @@ public class TranslationFragment extends Fragment {
                         @Override
                         public void onSuccess(ArrayList<CustomLocale> ttsLanguages) {
                             if (CustomLocale.containsLanguage(ttsLanguages, secondLanguage)) { // check if the language can be speak
-                                tts.stop();
+                                if (tts != null) tts.stop();
                                 ttsListener.onDone("");  //we call this to make eventual visual updates to the tts buttons (stop() doesn't call onDone automatically)
                                 speak(plainOutputText(), secondLanguage);
                                 ttsOutputButton.setImageResource(R.drawable.stop_icon);
@@ -824,7 +824,7 @@ public class TranslationFragment extends Fragment {
 
     public void speak(String text, CustomLocale language) {
         if (tts != null && tts.isActive()) {
-            if (tts.getVoice() != null && language.equals(new CustomLocale(tts.getVoice().getLocale()))) {
+            if (tts.getVoice() != null && tts.getVoice().getLocale() != null && language.equals(new CustomLocale(tts.getVoice().getLocale()))) {
                 tts.speak(text, TextToSpeech.QUEUE_ADD, null, "c01");
             } else {
                 tts.setLanguage(language, activity);
