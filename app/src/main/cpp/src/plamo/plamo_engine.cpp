@@ -107,6 +107,12 @@ Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeLastStats(JNIEnv *env, j
 }
 
 JNIEXPORT void JNICALL
+Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeSetThreads(JNIEnv *, jclass, jlong handle, jint threads) {
+    auto *e = reinterpret_cast<plamo::Engine *>(handle);
+    if (e) e->set_threads((int) threads);
+}
+
+JNIEXPORT void JNICALL
 Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeFree(JNIEnv *, jclass, jlong handle) {
     delete reinterpret_cast<plamo::Engine *>(handle);
 }

@@ -70,7 +70,7 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                 callback.onFirstItemAdded();
             }
             this.messages.addAll(messages);
-            notifyItemRangeInserted(0, messages.size() - 1);
+            notifyItemRangeInserted(0, messages.size());   //magi.212: a count, not the last index
         }
         showOriginalTranscriptionMsg = application.getSharedPreferences("default", Context.MODE_PRIVATE).getBoolean("ShowOriginalTranscriptionMsgPreference", false);
         this.historyFontScale = AppFontScale.of(application);

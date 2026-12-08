@@ -58,11 +58,16 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         if (h == 0) throw new IOException("cannot load the PLaMo model");
         PlamoEngine e = new PlamoEngine(h, contextTokens);
         e.threads = t;
+        e.threadsNow = t;
         return e;
     }
 
     /** the threads the engine was opened with (logged with each translation) */
     private int threads;
+    /** magi.212: the threads set for the calls now (fewer while {@link #contention} says so) */
+    private int threadsNow;
+    /** magi.212: true while speech recognition runs (Translator sets it): calls then use fewer threads */
+    public static volatile java.util.function.BooleanSupplier contention;
     public int threads() { return threads; }
 
     /** Slots of the context, each {@link #contextTokens} long: one per translation direction and one for retries
@@ -87,6 +92,11 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         byte[][] s = new byte[stops.length][];
         for (int i = 0; i < stops.length; i++) s[i] = stops[i].getBytes(StandardCharsets.UTF_8);
         java.util.function.BooleanSupplier cancel = cancelCheck;
+        //magi.212: speech recognition running beside (5 workers on the same 6 cores): PLaMo takes 2 fewer threads for
+        //this call (device magi.208: promptMs 220 alone, 648 with recognition overlapping at 6 threads)
+        java.util.function.BooleanSupplier busy = contention;
+        int want = busy != null && busy.getAsBoolean() ? Math.max(2, threads - 2) : threads;
+        if (want != threadsNow) { nativeSetThreads(handle, want); threadsNow = want; }
         Object bridge = draft == null && cancel == null ? null : new DraftBridge(draft, cancel);
         long t0 = System.nanoTime();
         byte[] out = nativeComplete(handle, slot, prompt.getBytes(StandardCharsets.UTF_8), maxTokens, s, bridge);
@@ -96,7 +106,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
             java.util.function.Consumer<String> log = callLog;
             if (log != null && st != null && st.length >= 5) log.accept("slot=" + slot + " prompt=" + st[0] + " reused=" + st[1]
                     + " generated=" + st[2] + " promptMs=" + st[3] / 1000 + " genMs=" + st[4] / 1000
-                    + " wallMs=" + (System.nanoTime() - t0) / 1_000_000
+                    + " wallMs=" + (System.nanoTime() - t0) / 1_000_000 + " threads=" + threadsNow
                     + (st.length >= 9 && st[8] != 0 ? " calls=" + st[5] + " drafted=" + st[6] + " accepted=" + st[7] : "")
                     + (out == null ? " failed" : ""));
         }
@@ -151,6 +161,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
 
     private static native int nativePerformanceCores();
     private static native long nativeLoad(String path, int threads, int contextTokens);
+    private static native void nativeSetThreads(long handle, int threads);
     private static native byte[] nativeComplete(long handle, int slot, byte[] prompt, int maxTokens, byte[][] stops, Object draftListener);
 
     /** Called from the native generation loop (plamo_engine.cpp looks up onPartial([B)V). */

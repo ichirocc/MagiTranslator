@@ -170,6 +170,14 @@ public class WalkieTalkieService extends VoiceTranslationService {
             }
         }
         if (dropBare) { skipResult(); return; }
+        //magi.212: the languages changed while the part was recognised: it was translated as the second language
+        //into the first (the held path drops such a part already)
+        if (!language.equals(firstLanguage) && !language.equals(secondLanguage)) {
+            Log.i("walkieTalkie", "part dropped: its language is no longer selected");
+            partDone();
+            skipResult();
+            return;
+        }
         translateIn(joined, language);
     }
 

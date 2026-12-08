@@ -604,88 +604,88 @@ public abstract class VoiceTranslationService extends GeneralService {
                     }
                     case ON_VOICE_STARTED: {
                         int mode = data.getInt("mode");
-                        for (int i = 0; i < clientCallbacks.size(); i++) {
-                            clientCallbacks.get(i).onVoiceStarted(mode);
+                        for (VoiceTranslationServiceCallback cb : new ArrayList<>(clientCallbacks)) {   //magi.212: a callback that unregisters did skip the next one
+                            cb.onVoiceStarted(mode);
                         }
                         return true;
                     }
                     case ON_VOICE_ENDED: {
-                        for (int i = 0; i < clientCallbacks.size(); i++) {
-                            clientCallbacks.get(i).onVoiceEnded();
+                        for (VoiceTranslationServiceCallback cb : new ArrayList<>(clientCallbacks)) {
+                            cb.onVoiceEnded();
                         }
                         return true;
                     }
                     case ON_VOLUME_LEVEL: {
                         float volumeLevel = data.getFloat("volumeLevel");
-                        for (int i = 0; i < clientCallbacks.size(); i++) {
-                            clientCallbacks.get(i).onVolumeLevel(volumeLevel);
+                        for (VoiceTranslationServiceCallback cb : new ArrayList<>(clientCallbacks)) {
+                            cb.onVolumeLevel(volumeLevel);
                         }
                         return true;
                     }
                     case ON_MIC_ACTIVATED: {
-                        for (int i = 0; i < clientCallbacks.size(); i++){
-                            clientCallbacks.get(i).onMicActivated();
+                        for (VoiceTranslationServiceCallback cb : new ArrayList<>(clientCallbacks)) {
+                            cb.onMicActivated();
                         }
                         return true;
                     }
                     case ON_MIC_DEACTIVATED: {
-                        for (int i = 0; i < clientCallbacks.size(); i++){
-                            clientCallbacks.get(i).onMicDeactivated();
+                        for (VoiceTranslationServiceCallback cb : new ArrayList<>(clientCallbacks)) {
+                            cb.onMicDeactivated();
                         }
                         return true;
                     }
                     case ON_TTS_STARTED: {
                         String utteranceId = data.getString("utteranceId");
-                        for (int i = 0; i < clientCallbacks.size(); i++) {
-                            clientCallbacks.get(i).onTTSStarted(utteranceId);
+                        for (VoiceTranslationServiceCallback cb : new ArrayList<>(clientCallbacks)) {
+                            cb.onTTSStarted(utteranceId);
                         }
                         return true;
                     }
                     case ON_TTS_DONE: {
                         String utteranceId = data.getString("utteranceId");
-                        for (int i = 0; i < clientCallbacks.size(); i++) {
-                            clientCallbacks.get(i).onTTSDone(utteranceId);
+                        for (VoiceTranslationServiceCallback cb : new ArrayList<>(clientCallbacks)) {
+                            cb.onTTSDone(utteranceId);
                         }
                         return true;
                     }
                     case ON_MESSAGE: {
                         GuiMessage message = data.getParcelable("message", GuiMessage.class);
-                        for (int i = 0; i < clientCallbacks.size(); i++) {
-                            clientCallbacks.get(i).onMessage(message);
+                        for (VoiceTranslationServiceCallback cb : new ArrayList<>(clientCallbacks)) {
+                            cb.onMessage(message);
                         }
                         return true;
                     }
                     case ON_BUSY: {
                         int state = data.getInt("state");
-                        for (int i = 0; i < clientCallbacks.size(); i++) {
-                            clientCallbacks.get(i).onBusy(state);
+                        for (VoiceTranslationServiceCallback cb : new ArrayList<>(clientCallbacks)) {
+                            cb.onBusy(state);
                         }
                         return true;
                     }
                     case ON_MESSAGE_REMOVED: {
                         long id = data.getLong("messageID");
-                        for (int i = 0; i < clientCallbacks.size(); i++) {
-                            clientCallbacks.get(i).onMessageRemoved(id);
+                        for (VoiceTranslationServiceCallback cb : new ArrayList<>(clientCallbacks)) {
+                            cb.onMessageRemoved(id);
                         }
                         return true;
                     }
                     case ON_CONNECTED_BLUETOOTH_HEADSET: {
-                        for (int i = 0; i < clientCallbacks.size(); i++) {
-                            clientCallbacks.get(i).onBluetoothHeadsetConnected();
+                        for (VoiceTranslationServiceCallback cb : new ArrayList<>(clientCallbacks)) {
+                            cb.onBluetoothHeadsetConnected();
                         }
                         return true;
                     }
                     case ON_DISCONNECTED_BLUETOOTH_HEADSET: {
-                        for (int i = 0; i < clientCallbacks.size(); i++) {
-                            clientCallbacks.get(i).onBluetoothHeadsetDisconnected();
+                        for (VoiceTranslationServiceCallback cb : new ArrayList<>(clientCallbacks)) {
+                            cb.onBluetoothHeadsetDisconnected();
                         }
                         return true;
                     }
                     case ON_ERROR: {
                         int[] reasons = data.getIntArray("reasons");
                         long value = data.getLong("value");
-                        for (int i = 0; i < clientCallbacks.size(); i++) {
-                            clientCallbacks.get(i).onError(reasons, value);
+                        for (VoiceTranslationServiceCallback cb : new ArrayList<>(clientCallbacks)) {
+                            cb.onError(reasons, value);
                         }
                         return true;
                     }

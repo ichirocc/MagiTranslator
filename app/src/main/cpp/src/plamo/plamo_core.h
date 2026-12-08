@@ -40,6 +40,9 @@ public:
     // Both slots' caches are dropped (their keys/values were computed with the previous weights).
     bool set_adapter(const std::string &path, float scale);
 
+    // magi.212: worker threads of the next calls (Whisper running beside: fewer, not 11 threads on 6 cores)
+    void set_threads(int n);
+
     // last call: prompt tokens, of which reused from the cache, generated tokens, prompt us, generation us
     const long long *stats() const { return stats_; }
 

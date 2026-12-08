@@ -85,15 +85,17 @@ public class Global extends Application {
     private CustomLocale secondLanguage;
     private CustomLocale firstTextLanguage;
     private CustomLocale secondTextLanguage;
+    //magi.212: volatile: set and cleared under the lock, read without it from the service and recognition threads
     @Nullable
-    private Translator translator;
+    private volatile Translator translator;
     @Nullable
-    private Recognizer speechRecognizer;
-    private int micSensitivity = -1;
-    private int speechTimeout = -1;
-    private int prevVoiceDuration = -1;
-    private int beamSize = -1;
-    private int amplitudeThreshold = Recorder.DEFAULT_AMPLITUDE_THRESHOLD;
+    private volatile Recognizer speechRecognizer;
+    //magi.212: volatile: set from the settings screen, read by the recorder's and the recognizer's threads
+    private volatile int micSensitivity = -1;
+    private volatile int speechTimeout = -1;
+    private volatile int prevVoiceDuration = -1;
+    private volatile int beamSize = -1;
+    private volatile int amplitudeThreshold = Recorder.DEFAULT_AMPLITUDE_THRESHOLD;
     @Nullable
     private AccessActivity accessActivity;
     private Handler mainHandler;
@@ -101,9 +103,9 @@ public class Global extends Application {
     private boolean useTatoeba;
     private boolean useTranslationDictionaries;
     private boolean useMozillaForVoiceTranslation;
-    private boolean whisperReducedRam;
+    private volatile boolean whisperReducedRam;   //magi.212: read by the encoder session thread
     private int translationMode;
-    private VadSilero vad;
+    private volatile VadSilero vad;
     private boolean modelsLoaded = false;
     /** the face-to-face voice mode is n to n (several people around the phone, or one person speaking to many) */
     private volatile boolean groupVoiceMode = false;
@@ -239,7 +241,15 @@ public class Global extends Application {
                     .setSilenceDurationMs(300)
                     .setSpeechDurationMs(50)
                     .build();
-            speechRecognizer = new Recognizer(this, true, initListener);
+            try {
+                speechRecognizer = new Recognizer(this, true, initListener);
+            } catch (RuntimeException e) {
+                //magi.212: the VAD made just above was left open when the recognizer could not be made
+                VadSilero v = vad;
+                vad = null;
+                if (v != null) { try { v.close(); } catch (Exception ignored) {} }
+                throw e;
+            }
         }else{
             initListener.onInitializationFinished();
         }
@@ -661,8 +671,10 @@ public class Global extends Application {
     }
 
     public synchronized void deleteSpeechRecognizer(){
-        if (speechRecognizer != null) speechRecognizer.destroy();   //free its ONNX sessions and thread, not only the reference
+        //magi.212: the reference cleared first (as deleteTranslator), and a failing destroy does not keep the VAD
+        Recognizer r = speechRecognizer;
         speechRecognizer = null;
+        if (r != null) { try { r.destroy(); } catch (RuntimeException e) { android.util.Log.w("global", "recognizer destroy: " + e); } }   //free its ONNX sessions and thread, not only the reference
         //the VAD is made together with the recognizer (initializeSpeechRecognizer): freed with it, so a new one does not
         //leave the old ONNX session behind
         VadSilero v = vad;
@@ -1252,6 +1264,8 @@ public class Global extends Application {
         // Android doesn't have an API that shows the max amount of RAM available for native allocations before a crash occurs,
         // so the best way (also hinted here https://developer.android.com/games/optimize/memory-allocation#conservative-memory-budgets)
         // is to use a percentage of the total RAM between 50% and 25% as a hard limit of native RAM usage for a single app.
+        // magi.212 desk check: the formula below keeps 55% (total minus 45%), more than that advice; kept as it is
+        // (the model choices and the RAM warnings were tuned on it), only this note corrected
         double maxPercentage = 0.45;
 
         // The absolute theoretical maximum you can allocate before the OS targets YOU

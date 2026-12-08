@@ -176,17 +176,20 @@ object NanoJaNe {
         if (System.currentTimeMillis() < pausedUntil) { Log.i(TAG, "skipped: quota pause"); return null }
         if (!nie.translator.rtranslator.tools.AppForeground.isForeground()) { Log.i(TAG, "skipped: app in the background (AICore blocks it)"); return null }
         if (text.isBlank()) return null
-        return lane.submit(java.util.concurrent.Callable { translate(text, terms, required) })
+        val submitted = System.nanoTime()
+        return lane.submit(java.util.concurrent.Callable { translate(text, terms, required, submitted) })
     }
 
     @JvmStatic
     fun timeoutMs(): Long = TIMEOUT_MS
 
-    private fun translate(text: String, terms: List<String>, required: List<String>): String? {
+    private fun translate(text: String, terms: List<String>, required: List<String>, submitted: Long = System.nanoTime()): String? {
         //desk review magi.170: the translator waits TIMEOUT_MS + 500 from the start, the gate's wait included
         val waited = AiCoreGate.beforeNano("nano-jane")
         if (waited < 0) return null
-        val budget = (TIMEOUT_MS - waited).coerceAtLeast(2000L)
+        //magi.212: from the submit (queue included), never past the translator's wait (see NanoJaVi)
+        val budget = TIMEOUT_MS - (System.nanoTime() - submitted) / 1_000_000
+        if (budget < 800L) { Log.i(TAG, "skipped: the translator's wait is used up"); return null }
         val m = model ?: return null
         val t0 = System.currentTimeMillis()
         val outTokens = (text.length * 6 + 32).coerceAtMost(512)

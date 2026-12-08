@@ -284,7 +284,9 @@ public class VoiceTranslationActivity extends GeneralActivity {
         dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
             @Override
             public void onDismiss(DialogInterface dialog) {
-                if(currentFragment == -1){
+                //magi.212: not when Continue asked for the permission (the voice screen follows its answer; the text
+                //screen was set and saved in between)
+                if(currentFragment == -1 && startingVoiceMode == -1){
                     setFragment(DEFAULT_FRAGMENT);
                 }
             }
@@ -303,14 +305,15 @@ public class VoiceTranslationActivity extends GeneralActivity {
         continueButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                startingVoiceMode = voiceMode;   //before dismiss: onDismiss reads it
                 dialog.dismiss();
-                startingVoiceMode = voiceMode;
                 requestPermissions(Global.REQUIRED_PERMISSIONS_VOICE, Global.REQUEST_CODE_PERMISSIONS_WALKIETALKIE);
             }
         });
         cancelButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                startingVoiceMode = -1;
                 dialog.cancel();
             }
         });

@@ -626,8 +626,10 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         //is listening is stopped (the service has one recorder: stopping another side would end this one too).
         if (!isMicAutomatic && walkieTalkieServiceCommunicator != null) {
             //dropped, not recognised: stopping like the button translated the half-said audio behind the next screen
-            if ((leftMicrophone != null && leftMicrophone.isListening()) || (rightMicrophone != null && rightMicrophone.isListening())
-                    || (microphone != null && microphone.isListening())) {
+            //magi.212: always asked (the service checks whether a manual recording runs): in conversation mode the
+            //recording goes on between parts while no button shows it listening (device 12-09 04:26:36-04:28: the
+            //settings screen open, rustling recognised and saved five times behind it)
+            {
                 walkieTalkieServiceCommunicator.cancelManualListening();
                 //magi.210: the service's onVoiceEnded is dropped below (handler cleared): the look is reset here
                 if (leftMicrophone != null) leftMicrophone.onVoiceEnded(false);

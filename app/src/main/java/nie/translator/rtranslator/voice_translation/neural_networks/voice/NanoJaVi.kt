@@ -170,17 +170,22 @@ object NanoJaVi {
         if (text.isBlank()) return null
         val found = NanoViNames.found(text, names ?: "", jaVi)
         val hints = NanoViNames.builtIn(text, jaVi, found)   //magi.207: Vietnamese names, places, dishes (not checked)
-        return lane.submit(java.util.concurrent.Callable { translate(text, jaVi, found, hints) })
+        val submitted = System.nanoTime()
+        return lane.submit(java.util.concurrent.Callable { translate(text, jaVi, found, hints, submitted) })
     }
 
     @JvmStatic
     fun timeoutMs(): Long = TIMEOUT_MS
 
-    private fun translate(text: String, jaVi: Boolean, names: List<NanoViNames.Name>, hints: List<NanoViNames.Name> = emptyList()): String? {
+    private fun translate(text: String, jaVi: Boolean, names: List<NanoViNames.Name>, hints: List<NanoViNames.Name> = emptyList(),
+                          submitted: Long = System.nanoTime()): String? {
         //desk review magi.170: the translator waits TIMEOUT_MS + 500 from the start, the gate's wait included
         val waited = AiCoreGate.beforeNano("nano-javi")
         if (waited < 0) return null
-        val budget = (TIMEOUT_MS - waited).coerceAtLeast(2000L)
+        //magi.212: counted from the submit (the lane's queue too), and never past the translator's own wait: a
+        //2 s minimum ran Nano on after HY-MT had taken over, AICore busy for the next call
+        val budget = TIMEOUT_MS - (System.nanoTime() - submitted) / 1_000_000
+        if (budget < 800L) { Log.i(TAG, "skipped: the translator's wait is used up (${TIMEOUT_MS - budget} ms in line)"); return null }
         val m = model ?: return null
         val t0 = System.currentTimeMillis()
         val pair = if (jaVi) "ja->vi" else "vi->ja"

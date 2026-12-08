@@ -236,6 +236,7 @@ public class Recognizer extends NeuralNetworkApi {
                     initSessionOptions.setMemoryPatternOptimization(false);
                     initSessionOptions.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT);
                     OrtSession newInit = onnxEnv.createSession(modelInitPath, initSessionOptions);
+                    initSessionOptions.close();   //magi.212: the session keeps its own copy (native options were left open)
                     made.add(newInit);
 
                     OrtSession newEncoder = createEncoderSession();
@@ -249,6 +250,7 @@ public class Recognizer extends NeuralNetworkApi {
                     OrtSession newCacheInit = onnxEnv.createSession(cacheInitPath, cacheSessionOptions);
                     made.add(newCacheInit);
                     OrtSession newCacheInitBatch = onnxEnv.createSession(cacheInitBatchPath, cacheSessionOptions);
+                    cacheSessionOptions.close();
                     made.add(newCacheInitBatch);
 
                     OrtSession.SessionOptions decoderSessionOptions = new OrtSession.SessionOptions();
@@ -257,6 +259,7 @@ public class Recognizer extends NeuralNetworkApi {
                     decoderSessionOptions.setMemoryPatternOptimization(false);
                     decoderSessionOptions.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT);
                     OrtSession newDecoder = onnxEnv.createSession(decoderPath, decoderSessionOptions);
+                    decoderSessionOptions.close();
                     made.add(newDecoder);
 
                     WhisperDetokenizer newDetokenizer = WhisperDetokenizer.load(new java.io.File(detokenizerPath));   //vocabulary read from the downloaded Whisper_detokenizer.onnx
@@ -1518,6 +1521,8 @@ public class Recognizer extends NeuralNetworkApi {
 
     /** magi.202: how far the Nepali row must be ahead of the other language's kept row (average log probability) */
     static final double NE_MIN_LEAD = 0.1;
+    /** magi.212: Gemini's wait after Whisper heard nothing in the part */
+    static final long NOTHING_GEMINI_WAIT_MS = 2000;
     /** magi.210: the lead Nepali needs over a Japanese row (short Japanese parts lost to Nepali by 0.27 and 0.34) */
     static final double NE_MIN_LEAD_OVER_JA = 0.4;
     /** magi.210: below this the Nepali row does not win over a Japanese row at all */
@@ -1835,7 +1840,11 @@ public class Recognizer extends NeuralNetworkApi {
      * its wait, and the same checks as when it was taken first: noise or a wrong script -> Whisper alone.
      */
     /** @return false when listening was stopped meanwhile (the part is then dropped, as before magi.190) */
-    private boolean resolveCompareGemini() {
+    private boolean resolveCompareGemini() { return resolveCompareGemini(false); }
+
+    /** @param whisperNothing Whisper found no speech (silence, noise, a caption): Gemini waited for at most
+     *                        {@link #NOTHING_GEMINI_WAIT_MS} more (magi.212) */
+    private boolean resolveCompareGemini(boolean whisperNothing) {
         java.util.concurrent.Future<String> job = compareGeminiJob;
         if (job == null) return true;
         compareGeminiJob = null;
@@ -1846,6 +1855,10 @@ public class Recognizer extends NeuralNetworkApi {
         String tag = compareGeminiAndroid ? "android_asr" : "gemini_asr";
         String g = null;
         long left = Math.max(0, compareGeminiDeadline - SystemClock.elapsedRealtime());
+        //magi.212 (device 12-09 04:27:26): Whisper's 「(笑)」 on rustling was dropped, then Gemini was waited for 5.7 s
+        //(AICore busy) and the microphone stayed off meanwhile; on Whisper's "nothing" Gemini gets 2 s more, enough
+        //for its usual 0.3 x the audio on a part it actually hears
+        if (whisperNothing) left = Math.min(left, NOTHING_GEMINI_WAIT_MS);
         try {
             g = job.get(left, java.util.concurrent.TimeUnit.MILLISECONDS);
         } catch (Exception e) {
@@ -1867,7 +1880,7 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     private void notifyResult(String text, String languageCode, double confidenceScore, boolean isFinal) {
-        if (isFinal && compareGeminiJob != null && !resolveCompareGemini()) {   //magi.190
+        if (isFinal && compareGeminiJob != null && !resolveCompareGemini(text == null || UNDEFINED_TEXT.equals(text))) {   //magi.190
             android.util.Log.i("asr_compare", "stopped meanwhile: the part is dropped");
             text = UNDEFINED_TEXT;
         }
@@ -2045,12 +2058,12 @@ public class Recognizer extends NeuralNetworkApi {
     private void releaseIdleNeModelNow() {
         synchronized (lock) {
             if (recognizing || !dataToRecognize.isEmpty() || neDecoderSession == null) return;
-            try {
-                neEncoderSession.close();
-                neCacheInitSession.close();
-                neDecoderSession.close();
-            } catch (Exception e) {
-                android.util.Log.w("recognizer", "Nepali Whisper release failed: " + e.getClass().getSimpleName());
+            //magi.212: each closed on its own (one null or failing left the others open, and all were dropped)
+            for (OrtSession sess : new OrtSession[]{neEncoderSession, neCacheInitSession, neDecoderSession}) {
+                if (sess == null) continue;
+                try { sess.close(); } catch (Exception e) {
+                    android.util.Log.w("recognizer", "Nepali Whisper release failed: " + e.getClass().getSimpleName());
+                }
             }
             neEncoderSession = null;
             neCacheInitSession = null;
