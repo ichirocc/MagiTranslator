@@ -98,7 +98,8 @@ public class NoticeFragment extends Fragment {
                     writer.close();
                     android.util.Log.i("files", "Readme created");
                 } catch (IOException e) {
-                    throw new RuntimeException(e);
+                    //magi.211: a note file only; external storage missing crashed the first start
+                    android.util.Log.w("files", "Readme not written: " + e.getMessage());
                 }
             }
         }
