@@ -1340,9 +1340,14 @@ public class Global extends Application {
     }
 
     private void releaseIdleModels(String reason) {
-        boolean t = translator != null && translator.releaseIdleModel();
-        boolean r = speechRecognizer != null && speechRecognizer.releaseIdleNeModel();
-        android.util.Log.i("memory", reason + ": translation model released=" + t + ", Nepali Whisper release queued=" + r);
+        //magi.212: off the main thread (closing the sessions and PLaMo can wait for a warm-up step to end)
+        Translator tr = translator;
+        Recognizer rec = speechRecognizer;
+        new Thread(() -> {
+            boolean t = tr != null && tr.releaseIdleModel();
+            boolean r = rec != null && rec.releaseIdleNeModel();
+            android.util.Log.i("memory", reason + ": translation model released=" + t + ", Nepali Whisper release queued=" + r);
+        }, "releaseIdleModels").start();
     }
 }
 

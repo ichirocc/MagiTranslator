@@ -970,7 +970,12 @@ public class Translator extends NeuralNetworkApi {
             hyPrefixResult = decoderSession.run(in, runOpts());
             hyPrefixIds = ids;
             android.util.Log.i("performance", "HY-MT instruction cached: " + ids.length + " tokens in " + (System.currentTimeMillis() - t) + "ms");
-            if (!hyPrefixMatchesFull(ids, nLayers, nHeads, headDim)) {
+            Boolean same = hyPrefixMatchesFull(ids, nLayers, nHeads, headDim);
+            if (same == null) {   //magi.212: the check did not finish (a cancelled run): tried again next time, not turned off
+                closeHyPrefix();
+                return null;
+            }
+            if (!same) {
                 hyPrefixOff = true;
                 closeHyPrefix();
                 return null;
@@ -992,7 +997,9 @@ public class Translator extends NeuralNetworkApi {
      * the full prompt, must agree (same best token, close values); else the model computes positions in a way the cache
      * does not reproduce and the full prompt is used from then on.
      */
-    private boolean hyPrefixMatchesFull(int[] pre, int nLayers, int nHeads, int headDim) {
+    /** @return null when the check could not run (cancelled, failed): unknown, not "different" */
+    @Nullable
+    private Boolean hyPrefixMatchesFull(int[] pre, int nLayers, int nHeads, int headDim) {
         int[] tail = {pre[pre.length - 1], pre[pre.length - 1]};   //any two tokens
         int[] all = Arrays.copyOf(pre, pre.length + 2);
         all[pre.length] = tail[0];
@@ -1026,8 +1033,8 @@ public class Translator extends NeuralNetworkApi {
             android.util.Log.i("performance", "HY-MT instruction cache check: " + (same ? "same" : "DIFFERENT, not used") + " (max logit diff " + maxDiff + ")");
             return same;
         } catch (Exception | Error e) {
-            android.util.Log.w("translator", "HY-MT instruction cache check failed, not used: " + e);
-            return false;
+            android.util.Log.w("translator", "HY-MT instruction cache check failed, not used this time: " + e);
+            return null;
         } finally {
             for (OnnxTensor x : new OnnxTensor[]{idsFull, idsTail, maskT, past}) if (x != null) x.close();
             if (full != null) full.close();
@@ -1484,8 +1491,12 @@ public class Translator extends NeuralNetworkApi {
                 }
                 cur.append(part);
             }
-            if (cur.length() > 0) res.addAll(splitOversize(cur.toString(), maxTokens, in, out));
-            return res;
+            //magi.212 desk check: a piece equal to the whole sentence (token counts not adding up part by part) would
+            //recurse on itself for ever: halved below instead
+            if (cur.length() > 0 && cur.length() < sentence.length()) { res.addAll(splitOversize(cur.toString(), maxTokens, in, out)); return res; }
+            if (cur.length() == 0) return res;
+            res.clear();
+            break;
         }
         //no separator left: halve (on a code point boundary)
         int mid = sentence.offsetByCodePoints(0, sentence.codePointCount(0, sentence.length()) / 2);
@@ -1639,6 +1650,11 @@ public class Translator extends NeuralNetworkApi {
             if ("ja".equals(inputLanguage.getCode()) && "ne".equals(outputLanguage.getCode()) && !proofreadingNow
                     && nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.enabled(global)) {
                 java.util.List<String> terms = new java.util.ArrayList<>(), required = new java.util.ArrayList<>();
+                //magi.212: the glossary is loaded by the preload; when it was skipped (busy), the first sentence went
+                //to Nano with no terms (おむつ / 車椅子 unpinned). Loaded here then (under the translation lock, as there)
+                if (janeGlossary == null) {
+                    try { ensureJaneLibrary(); } catch (Exception e) { Log.w("jane", "glossary not loaded for Nano: " + e.getClass().getSimpleName()); }
+                }
                 nie.translator.rtranslator.jane.Glossary gl = janeGlossary;
                 if (gl != null) for (nie.translator.rtranslator.jane.Glossary.Term t : gl.termsJaNe(textToTranslate, null, 8)) {
                     terms.add(t.source + "=" + t.target);
@@ -1767,11 +1783,15 @@ public class Translator extends NeuralNetworkApi {
                 Log.w("translation_error", "Languages "+inputLanguage.getDisplayLanguage()+", "+outputLanguage.getDisplayLanguage()+" not supported");
                 //if we are using mozilla for a voice mode we can try to fall back to the bigger multilingual model (because it is also loaded in memory)
                 boolean fallback = false;
-                if(mode != performMode && performMode == MOZILLA){
+                //magi.212: the bigger model may be released (mode -1, memory pressure or PLaMo installed): it is the
+                //released one then, loaded first (performMode -1 ran the ONNX path on null sessions)
+                int bigger = mode != -1 ? mode : releasedMode;
+                if(bigger != -1 && bigger != MOZILLA && performMode == MOZILLA){
                     ArrayList<CustomLocale> supportedLanguagesFallback = global.getTranslatorLanguages(rtranslatorMode, true);
                     if(supportedLanguagesFallback.contains(inputLanguage) && supportedLanguagesFallback.contains(outputLanguage)){
                         fallback = true;
-                        performMode = mode;   //we fall back to the bigger multilingual model (only for this translation)
+                        performMode = bigger;   //we fall back to the bigger multilingual model (only for this translation)
+                        if (performMode != mode) switchModelSync(performMode);
                         Log.i("translation_error", "fallback to the bigger model");
                     }
                 }
@@ -1822,6 +1842,7 @@ public class Translator extends NeuralNetworkApi {
                     }
                 }
                 ticket.throwIfCancelled();   //the library swallows backend errors: do not fall back to the plain pipeline
+                if (janeResult == null) {   //magi.212: the split below is for the plain pipeline (it ran and was thrown away)
                 BreakIterator iterator = BreakIterator.getSentenceInstance(inputLanguage.getLocale());
                 iterator.setText(nnInput);
                 int start = iterator.first();
@@ -1860,6 +1881,7 @@ public class Translator extends NeuralNetworkApi {
                     android.util.Log.i("result", nie.translator.rtranslator.tools.PrivacyLog.text(subtext));
                 }
                 android.util.Log.i("performance", "Text split done in: " + (System.currentTimeMillis() - initTime) + "ms");
+                }
 
                 final String[] joinedStringOutput = {""};
                 if (janeResult != null) textSplit.clear();   //already translated by the library
@@ -1943,7 +1965,7 @@ public class Translator extends NeuralNetworkApi {
             android.util.Log.i("metrics", "translation id=" + nie.translator.rtranslator.tools.PrivacyLog.id(textToTranslate) + " pair=" + inputLanguage.getCode() + "->" + outputLanguage.getCode()
                     + " ms=" + (System.currentTimeMillis() - initTime) + " in_chars=" + (textToTranslate == null ? 0 : textToTranslate.length())
                     + " out_chars=" + (finalResult == null ? -1 : finalResult.length())
-                    + " engine=" + (isTatoebaResult ? "tatoeba" : nanoUsed ? "nano" : plamoTried ? "plamo_first" : isDictionaryResult ? "dictionary"
+                    + " engine=" + (isTatoebaResult ? "tatoeba" : nanoUsed ? "nano" : plamoTried && plamoDirect != null ? "plamo_first" : isDictionaryResult ? "dictionary"
                             //magi.172: HY-MT and Bergamot were logged as madlad
                             : performMode == HY_MT ? "hymt" : performMode == MOZILLA ? "bergamot" : "madlad"));
             //with its own input and languages: "Translation input:" is logged when a translation starts, so the line after an
@@ -2486,13 +2508,17 @@ public class Translator extends NeuralNetworkApi {
                         // we search if there still is a continuation of the lastPartialResult sentence in the active or finished results
                         int activeIndex = -1;
                         int finishedIndex = -1;
+                        //magi.212: the best-scoring continuation (it was the last one found)
                         for(int i=0; i<completeBeamOutput.length; i++){
-                            if(Tools.findArray(completeBeamOutput[i], lastPartialResult.ids) != -1){
+                            if(Tools.findArray(completeBeamOutput[i], lastPartialResult.ids) != -1
+                                    && (activeIndex == -1 || normalizeScoreByLength(beamsOutputsProbabilities[i], completeBeamOutput[i].size())
+                                        > normalizeScoreByLength(beamsOutputsProbabilities[activeIndex], completeBeamOutput[activeIndex].size()))){
                                 activeIndex = i;
                             }
                         }
                         for(int i=0; i<finishedBeamSentences.size(); i++){
-                            if(Tools.findArray(finishedBeamSentences.get(i), lastPartialResult.ids) != -1){
+                            if(Tools.findArray(finishedBeamSentences.get(i), lastPartialResult.ids) != -1
+                                    && (finishedIndex == -1 || finishedBeamSentencesProbabilities.get(i) > finishedBeamSentencesProbabilities.get(finishedIndex))){
                                 finishedIndex = i;
                             }
                         }
