@@ -155,6 +155,16 @@ public class JaCareAsrFixTest {
         eq("教室に行きます", JaCareAsrFix.fix("教室に行きます"));
         eq("今日室温が高いです", JaCareAsrFix.fix("今日室温が高いです"));
         eq("今日室内で過ごします", JaCareAsrFix.fix("今日室内で過ごします"));
+        // magi.203: 勤務 / 届 (device 12-08 16:26-16:27)
+        eq("勤務交代を行う場合は、必ず勤務変更届の提出をお願いします。", JaCareAsrFix.fix("金無交代を行う場合は、必ず金無変更届の提出をお願いします。"));
+        eq("勤務シフトを行う場合は必ず勤務シフト届を提出してください", JaCareAsrFix.fix("金ムシフトを行う場合は必ず金ムシフトと時計を提出してください"));
+        eq("金無垢の時計を買った", JaCareAsrFix.fix("金無垢の時計を買った"));
+        // magi.203: caption tags inside speech
+        eq("ありがとうございます", JaCareAsrFix.stripCaptionTags("(人)ありがとうございます"));
+        eq("11日どっちに言っておりますか 先に質問でします", JaCareAsrFix.stripCaptionTags("(徳島新聞社) 11日どっちに言っておりますか(知事) 先に質問でします"));
+        eq("お寿司を…", JaCareAsrFix.stripCaptionTags("お寿司を…(バクの音)"));
+        eq("(ドアを開ける音)", JaCareAsrFix.stripCaptionTags("(ドアを開ける音)"));
+        eq("(音)", JaCareAsrFix.stripCaptionTags("(音)"));
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

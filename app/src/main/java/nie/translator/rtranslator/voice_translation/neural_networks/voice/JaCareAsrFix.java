@@ -143,6 +143,10 @@ public final class JaCareAsrFix {
             Pattern.compile("(入浴|食事|排泄|移乗|更衣|着替え|トイレ)の(会場|解除)を(?=し|す|さ|お願い)"),
             // magi.172 (device logs): 居室 (きょしつ, the resident's room) heard as 今日室, no word (教室 only in a care phrase frame: CareFrameFix, magi.173)
             Pattern.compile("今日室(?!温|内|外|長)"),   //今日、室温 / 室内 written together
+            // magi.203 (device 12-08 16:26-16:27): 勤務 heard as 金無 / 金ム before a duty word (no word there), then sent
+            // to PLaMo as a name (金無交代 -> किनामु बदल्ने); 届 heard as と時計 after シフト (金ムシフトと時計を提出)
+            Pattern.compile("(?:金無|金ム|金む|キンム|筋務|勤無)(?=交代|変更|シフト|表|時間|形態|届|日|地)"),
+            Pattern.compile("(?<=シフト|変更|休暇|欠勤)と?(?:時計|とけい|トケイ)(?=を?(?:提出|出し|お願い))"),
     };
     private static final String[] TO = {"$1$2移乗", "$1$2移乗を", "移乗$2", "$1の移乗を", "移乗を", "目薬",
             "$1$2介助", "$1清拭", "口腔", "誤嚥", "嚥下", "更衣", "端座位", "摘便", "胃ろう",
@@ -157,9 +161,25 @@ public final class JaCareAsrFix {
             "申し訳ございません", "ありがとうございました", "朝食後", "かしこまりました",
             "ガンガン", "ヒリヒリ", "ムカムカ", "カサカサ", "ホッチキス", "夜勤", "入浴", "$1$2全量", "主食", "耳の遠い人たち",
             "車椅子", "$1$2介助",
-            "入浴", "$1の介助を", "居室"};
+            "入浴", "$1の介助を", "居室",
+            "勤務", "届"};
 
     /** the rules here, then the care phrase frames (magi.173, CareFrameFix) */
+    /**
+     * magi.203: Whisper's caption tags inside real speech: a speaker or a sound in brackets before or between the words
+     * (device 12-08: 「(人)ありがとうございます」「(徳島新聞社) 11日どっちに…(知事) 先に…」「お寿司を…(バクの音)」), learnt
+     * from subtitles; nobody speaks brackets. Removed only when words are left (a tag alone is judged as before).
+     */
+    public static String stripCaptionTags(String text) {
+        if (text == null || (text.indexOf('(') < 0 && text.indexOf('（') < 0)) return text;
+        String out = CAPTION_TAG.matcher(text).replaceAll(" ").replaceAll("\\s{2,}", " ").trim();
+        int letters = 0;
+        for (int i = 0; i < out.length(); i++) if (Character.isLetter(out.charAt(i))) letters++;
+        return letters >= 2 ? out : text;
+    }
+
+    private static final java.util.regex.Pattern CAPTION_TAG = java.util.regex.Pattern.compile("[(（][^()（）\\n]{1,10}[)）]");
+
     public static String fix(String ja) { return CareFrameFix.fix(fixRules(ja), null); }
 
     /** the rules here only (Recognizer logs the frame changes apart) */
