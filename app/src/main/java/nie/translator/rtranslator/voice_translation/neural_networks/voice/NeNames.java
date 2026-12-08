@@ -87,10 +87,11 @@ public final class NeNames {
     }
 
     /** magi.211: words of Hindi that Nepali does not use (Nepali: तपाईं, भित्र, ल्याउनु, गर्नु, छ / हो, छैन, यो, त्यो, र).
-     *  है is left out: Nepali uses it as a particle (स्वादिष्ट छ है). Device magi.172: 入れれば -> यदि आप अंदर लाते हैं */
+     *  Left out, being Nepali too: है (a particle: स्वादिष्ट छ है), कहाँ (where), रहे (stayed). Desk check: none of the
+     *  3380 Nepali lines of FLEURS and the built-in phrase and term tables is hit. Device magi.172: 入れれば -> यदि आप अंदर लाते हैं */
     private static final java.util.Set<String> HINDI = new java.util.HashSet<>(java.util.Arrays.asList(
-            "हैं", "आप", "अंदर", "लाते", "करते", "करता", "करती", "रहा", "रही", "रहे", "था", "थी", "थे", "नहीं", "यह", "वह",
-            "और", "क्या", "क्यों", "कहाँ", "मैं", "हम", "आपको", "आपका", "मुझे", "हूँ", "हूं", "जाता", "जाती", "सकते", "चाहिए"));
+            "हैं", "आप", "अंदर", "लाते", "करते", "करता", "करती", "रहा", "रही", "था", "थी", "थे", "नहीं", "यह", "वह",
+            "और", "क्या", "क्यों", "मैं", "हम", "आपको", "आपका", "मुझे", "हूँ", "हूं", "जाता", "जाती", "सकते", "चाहिए"));
 
     /** "hindi <word>" when the answer has a Hindi-only word, else null */
     public static String hindi(String ne) {
