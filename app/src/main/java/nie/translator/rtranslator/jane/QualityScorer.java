@@ -139,7 +139,7 @@ public final class QualityScorer {
         // ... and none may be invented (明日来て -> 明日3時に来て); "1" is left alone: एक is also the article "a"
         for (String n : candNums) if (!n.equals("1")) s -= 0.15;
         // required terminology
-        for (String t : requiredTargets) if (!TranslationValidator.containsTerm(candidateNe, t)) s -= 0.10;
+        for (String t : requiredTargets) if (!TranslationValidator.containsTermLoose(candidateNe, t)) s -= 0.10;
         // script purity
         s -= 0.5 * foreignLetterRatio(candidateNe, sourceJa);
         // register: a polite Japanese source (です/ます) must not become informal Nepali (तिमी / तँ forms)
