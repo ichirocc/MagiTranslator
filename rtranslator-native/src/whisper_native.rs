@@ -486,6 +486,8 @@ fn weighted_values(p: &[f32], v: &[f32], o: &mut [f32]) {
 
 #[path = "whisper_npu.rs"]
 pub(crate) mod npu;
+#[path = "whisper_npu_stage1.rs"]
+pub(crate) mod npu_stage1;
 
 struct ELayer {
     ln1: Norm,
@@ -561,8 +563,9 @@ impl NativeEncoder {
         let x0 = self.front.run(inputs)?.into_iter().next().ok_or_else(|| format!("no {}", self.front_out))?;
         if x0.shape.len() != 3 || x0.shape[2] != D { return Err("native whisper: encoder front shape".into()); }
         let (b, t) = (x0.shape[0], x0.shape[1]);
-        let rows = b * t;
         let mut x = match x0.data { Data::F32(v) => v, _ => return Err("native whisper: front not f32".into()) };
+        // magi.208: the NPU stage-1 probe (setting npuStage1, off by default): two inputs of layer 0, then one report
+        if b == 1 { npu_stage1::observe(self, &x, t); }
         // magi.196: the layers on the NPU when switched on; the first runs also on the CPU, compared (npu::check)
         let npu_out = if b == 1 { npu::run(self, &x, t) } else { None };
         let npu_checked = match npu_out {
@@ -572,67 +575,77 @@ impl NativeEncoder {
         let prof = profile_on();
         let mut tm = [0f64; 4];   // qkv + heads, attention, out projection, mlp
         let mut clock = std::time::Instant::now();
-        let mut lap = |i: usize, clock: &mut std::time::Instant| { if prof { tm[i] += clock.elapsed().as_secs_f64(); *clock = std::time::Instant::now(); } };
-        for l in &self.layers {
-            if crate::onnx::terminated() { return Err("Exiting due to terminate flag being set to true.".into()); }
-            let h = l.ln1.apply(&x);
-            let qkv = l.qkv.apply(h, rows, 0)?;
-            // heads: q (scaled) [b][H][T][HD], keys transposed [b][H][HD][T], values [b][H][T][HD]
-            let per = HEADS * t * HD;
-            let mut q = vec![0f32; b * per];
-            let mut kt = vec![0f32; b * per];
-            let mut v = vec![0f32; b * per];
-            // rows spread over the threads (each row's entries are its own; one thread took ~8% of the encoder)
-            {
-                use crate::onnx::par::SendPtr;
-                let (qp, kp, vp) = (&SendPtr(q.as_mut_ptr()), &SendPtr(kt.as_mut_ptr()), &SendPtr(v.as_mut_ptr()));
-                let qkv = &qkv;
-                crate::onnx::par::for_ranges(rows, 8, &|r0, r1| {
-                    for r in r0..r1 {
-                        let (bb, tt) = (r / t, r % t);
-                        let src = &qkv[r * 3 * D..(r + 1) * 3 * D];
-                        for h in 0..HEADS {
-                            for i in 0..HD {
-                                let c = h * HD + i;
-                                // row r's slots in q, kt, v: written by this range only
-                                unsafe {
-                                    *qp.0.add(bb * per + (h * t + tt) * HD + i) = (l.bq[c] + src[c]) * l.q_scale;
-                                    *kp.0.add(bb * per + (h * HD + i) * t + tt) = src[D + c];
-                                    *vp.0.add(bb * per + (h * t + tt) * HD + i) = l.bv[c] + src[2 * D + c];
-                                }
-                            }
-                        }
-                    }
-                });
+        {
+            let mut lap = |i: usize| { if prof { tm[i] += clock.elapsed().as_secs_f64(); clock = std::time::Instant::now(); } };
+            for l in &self.layers {
+                if crate::onnx::terminated() { return Err("Exiting due to terminate flag being set to true.".into()); }
+                cpu_layer(l, &mut x, b, t, &mut lap)?;
             }
-            lap(0, &mut clock);
-            let use_i8 = int8_attention() && t < INT8_ATTN_MAX_POSITIONS;
-            LAST_INT8.store(use_i8, std::sync::atomic::Ordering::Relaxed);
-            let att = if use_i8 { encoder_attention_i8(&q, &kt, &v, b, t) } else { encoder_attention(&q, &kt, &v, b, t) };
-            lap(1, &mut clock);
-            let o = l.out.apply(att, rows, 0)?;
-            crate::onnx::par::for_rows(&mut x, D, |r, xr| { for c in 0..D { xr[c] += l.bo[c] + o[r * D + c]; } });
-            lap(2, &mut clock);
-            let h = l.ln2.apply(&x);
-            let mut f = l.fc1.apply(h, rows, 0)?;
-            let n1 = l.fc1.n();
-            // magi.188: bias, then Gelu 4 lanes at a time, as the decoder's MLP (ops::gelu_in_place: NEON, bit-identical
-            // to the scalar Gelu written here before). The encoder has the most Gelu values of the model (positions x
-            // 4 x 768 per layer) and still ran them one at a time; RTRANSLATOR_NO_GELU_NEON (setting geluNeon off)
-            // gives the scalar path for an A/B of the time
-            crate::onnx::par::for_rows(&mut f, n1, |_, fr| {
-                for (v, &b) in fr.iter_mut().zip(&l.b1) { *v = b + *v; }
-                crate::onnx::ops::gelu_in_place(fr);
-            });
-            let o = l.fc2.apply(f, rows, 0)?;
-            crate::onnx::par::for_rows(&mut x, D, |r, xr| { for c in 0..D { xr[c] += l.b2[c] + o[r * D + c]; } });
-            lap(3, &mut clock);
         }
         if prof { eprintln!("encoder ({t} positions): qkv {:.0} ms, attention {:.0} ms, out {:.0} ms, mlp {:.0} ms", tm[0] * 1e3, tm[1] * 1e3, tm[2] * 1e3, tm[3] * 1e3); }
         let out = self.ln_f.apply(&x);
         if let Some(y) = npu_checked { npu::check(&self.npu_checks, &self.ln_f.apply(&y), &out); }
         Ok(vec![Tensor::f32(vec![b, t, D], out)])
     }
+}
+
+/// magi.208: one encoder layer on the CPU, x [b * t, D] in place (the encoder's loop; also timed by the NPU stage-1
+/// probe); `lap(i)` closes part i of the profile (qkv + heads, attention, out projection, mlp)
+fn cpu_layer(l: &ELayer, x: &mut Vec<f32>, b: usize, t: usize, lap: &mut dyn FnMut(usize)) -> Result<(), String> {
+    let rows = b * t;
+    let h = l.ln1.apply(x);
+    let qkv = l.qkv.apply(h, rows, 0)?;
+    // heads: q (scaled) [b][H][T][HD], keys transposed [b][H][HD][T], values [b][H][T][HD]
+    let per = HEADS * t * HD;
+    let mut q = vec![0f32; b * per];
+    let mut kt = vec![0f32; b * per];
+    let mut v = vec![0f32; b * per];
+    // rows spread over the threads (each row's entries are its own; one thread took ~8% of the encoder)
+    {
+        use crate::onnx::par::SendPtr;
+        let (qp, kp, vp) = (&SendPtr(q.as_mut_ptr()), &SendPtr(kt.as_mut_ptr()), &SendPtr(v.as_mut_ptr()));
+        let qkv = &qkv;
+        crate::onnx::par::for_ranges(rows, 8, &|r0, r1| {
+            for r in r0..r1 {
+                let (bb, tt) = (r / t, r % t);
+                let src = &qkv[r * 3 * D..(r + 1) * 3 * D];
+                for h in 0..HEADS {
+                    for i in 0..HD {
+                        let c = h * HD + i;
+                        // row r's slots in q, kt, v: written by this range only
+                        unsafe {
+                            *qp.0.add(bb * per + (h * t + tt) * HD + i) = (l.bq[c] + src[c]) * l.q_scale;
+                            *kp.0.add(bb * per + (h * HD + i) * t + tt) = src[D + c];
+                            *vp.0.add(bb * per + (h * t + tt) * HD + i) = l.bv[c] + src[2 * D + c];
+                        }
+                    }
+                }
+            }
+        });
+    }
+    lap(0);
+    let use_i8 = int8_attention() && t < INT8_ATTN_MAX_POSITIONS;
+    LAST_INT8.store(use_i8, std::sync::atomic::Ordering::Relaxed);
+    let att = if use_i8 { encoder_attention_i8(&q, &kt, &v, b, t) } else { encoder_attention(&q, &kt, &v, b, t) };
+    lap(1);
+    let o = l.out.apply(att, rows, 0)?;
+    crate::onnx::par::for_rows(x, D, |r, xr| { for c in 0..D { xr[c] += l.bo[c] + o[r * D + c]; } });
+    lap(2);
+    let h = l.ln2.apply(x);
+    let mut f = l.fc1.apply(h, rows, 0)?;
+    let n1 = l.fc1.n();
+    // magi.188: bias, then Gelu 4 lanes at a time, as the decoder's MLP (ops::gelu_in_place: NEON, bit-identical
+    // to the scalar Gelu written here before). The encoder has the most Gelu values of the model (positions x
+    // 4 x 768 per layer) and still ran them one at a time; RTRANSLATOR_NO_GELU_NEON (setting geluNeon off)
+    // gives the scalar path for an A/B of the time
+    crate::onnx::par::for_rows(&mut f, n1, |_, fr| {
+        for (v, &b) in fr.iter_mut().zip(&l.b1) { *v = b + *v; }
+        crate::onnx::ops::gelu_in_place(fr);
+    });
+    let o = l.fc2.apply(f, rows, 0)?;
+    crate::onnx::par::for_rows(x, D, |r, xr| { for c in 0..D { xr[c] += l.b2[c] + o[r * D + c]; } });
+    lap(3);
+    Ok(())
 }
 
 /// Whether the encoder's attention runs in int8 (encoder_attention_i8): on unless RTRANSLATOR_WHISPER_INT8_ATTN=0.

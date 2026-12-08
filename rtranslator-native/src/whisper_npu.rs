@@ -40,7 +40,7 @@ pub(crate) fn wanted() -> Option<bool> {
 }
 
 /// weight [k, n] int8 with per-column (or one) scale and zero point -> [n][k] float (rows = output columns)
-fn dequant_t(l: &Lin) -> Result<(Vec<f32>, usize, usize), String> {
+pub(super) fn dequant_t(l: &Lin) -> Result<(Vec<f32>, usize, usize), String> {
     let (k, n) = (l.w.shape[0], l.w.shape[1]);
     let sc = l.scale.as_f32()?;
     let zp: Vec<f32> = match &l.zp.data {

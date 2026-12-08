@@ -249,6 +249,12 @@
             android:title="@string/preference_title_npu_encoder"
             android:summary="@string/preference_description_npu_encoder"
             app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="npuStage1"
+            android:defaultValue="false"
+            android:title="@string/preference_title_npu_stage1"
+            android:summary="@string/preference_description_npu_stage1"
+            app:iconSpaceReserved="false" />
     </androidx.preference.PreferenceCategory>
 
     <androidx.preference.PreferenceCategory

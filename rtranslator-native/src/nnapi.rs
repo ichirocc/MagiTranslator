@@ -104,6 +104,7 @@ pub(crate) const TT_Q8_PER_CHANNEL: i32 = 11;
 pub(crate) const TT_Q8S: i32 = 14;
 
 pub(crate) const OP_ADD: i32 = 0;
+pub(crate) const OP_CONCATENATION: i32 = 2;
 pub(crate) const OP_CONV_2D: i32 = 3;
 pub(crate) const OP_FC: i32 = 9;
 pub(crate) const OP_LOGISTIC: i32 = 14;
@@ -296,6 +297,14 @@ pub(crate) mod imp {
             self.ops += 1;
             Ok(())
         }
+        /// magi.208: per-output-channel scales of a TENSOR_QUANT8_SYMM_PER_CHANNEL constant (kept with the model)
+        pub(crate) fn per_channel(&mut self, id: u32, dim: u32, scales: Vec<f32>) -> Result<(), String> {
+            let pc = PerChannel { channel_dim: dim, scale_count: scales.len() as u32, scales: scales.as_ptr() };
+            let rc = unsafe { (self.api.set_per_channel)(self.m, id as i32, &pc) };
+            if rc != 0 { return Err(format!("per-channel params {rc}")); }
+            self.keep.push(scales.iter().flat_map(|v| v.to_le_bytes()).collect());
+            Ok(())
+        }
         pub(crate) fn finish(&mut self, ins: &[u32], outs: &[u32], relax: bool) -> Result<(), String> {
             unsafe {
                 let rc = (self.api.identify)(self.m, ins.len() as u32, ins.as_ptr(), outs.len() as u32, outs.as_ptr());
@@ -349,6 +358,11 @@ pub(crate) mod imp {
     }
 
     pub(crate) fn execute(api: &Api, c: &Compiled, inputs: &[&[u8]], output: &mut [u8]) -> Result<(), String> {
+        execute_into(api, c, inputs, &mut [output])
+    }
+
+    /// magi.208: a model with several outputs, in the order given to finish
+    pub(crate) fn execute_into(api: &Api, c: &Compiled, inputs: &[&[u8]], outputs: &mut [&mut [u8]]) -> Result<(), String> {
         unsafe {
             let mut e: P = std::ptr::null_mut();
             let rc = (api.exec_create)(c.c, &mut e);
@@ -358,9 +372,10 @@ pub(crate) mod imp {
                 let rc = (api.set_input)(e, i as i32, std::ptr::null(), b.as_ptr() as *const _, b.len());
                 if rc != 0 { res = Err(format!("setInput {i} {rc}")); }
             }
-            if res.is_ok() {
-                let rc = (api.set_output)(e, 0, std::ptr::null(), output.as_mut_ptr() as *mut _, output.len());
-                if rc != 0 { res = Err(format!("setOutput {rc}")); }
+            for (i, o) in outputs.iter_mut().enumerate() {
+                if res.is_err() { break; }
+                let rc = (api.set_output)(e, i as i32, std::ptr::null(), o.as_mut_ptr() as *mut _, o.len());
+                if rc != 0 { res = Err(format!("setOutput {i} {rc}")); }
             }
             if res.is_ok() {
                 let rc = (api.compute)(e);

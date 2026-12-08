@@ -373,6 +373,8 @@
     <string name="preference_description_dual_cut_input">Japanese + Nepali (centre mic): Whisper runs over the spoken length instead of 30 s (about 2-4 s faster). Needs the Nepali Whisper: a part judged Nepali is transcribed again by it. Compare how often Nepali speech is still recognised as Nepali.</string>
     <string name="preference_title_npu_encoder">(Trial) Whisper on the NPU</string>
     <string name="preference_description_npu_encoder">The heavy part of recognition (the encoder\'s 12 layers) runs on the NPU through NNAPI. The first two runs are checked against the CPU; on a mismatch it goes back to the CPU by itself. Applies after a restart.</string>
+    <string name="preference_title_npu_stage1">(Trial) NPU measurement, stage 1</string>
+    <string name="preference_description_npu_stage1">Measures one layer of the Whisper encoder in int8 on the NPU, once per start: after two recognitions of 10 seconds or more (the first calibrates, the second is measured) the log gets a line npu_stage1 with the speed and the match with the CPU. The second of those recognitions takes a few seconds longer. Never used for recognition. Applies after a restart.</string>
     <string name="preference_title_gelu_neon">(Trial) GELU 4 at a time with NEON</string>
     <string name="preference_description_gelu_neon">Part of Whisper\'s computation (GELU) runs 4 values at a time with Arm NEON. Same results, only the speed changes (A/B: compare "Encoder done in" in the log). Takes effect after a restart.</string>
     <string name="status_recognizing">Listening…</string>
