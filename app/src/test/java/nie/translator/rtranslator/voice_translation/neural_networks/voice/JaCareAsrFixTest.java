@@ -11,6 +11,7 @@ public class JaCareAsrFixTest {
 
     public static void main(String[] args) {
         newYorkIsBathing();
+        diaperChangeAndPressureSore();
         // device log magi.29
         eq("フルタさんをベッドに移乗して", JaCareAsrFix.fix("フルタさんをベッドに異常して"));
         eq("車椅子からベッドに移乗をしてください", JaCareAsrFix.fix("車椅子からベッドに上をしてください"));
@@ -181,10 +182,9 @@ public class JaCareAsrFixTest {
     }
 
     /** magi.210: settings test 12-09 02:37 */
-    @org.junit.Test
-    public void diaperChangeAndPressureSore() {
-        org.junit.Assert.assertEquals("おむつ交換の介助をお願いします", JaCareAsrFix.fix("おむつ交換の解除をお願いします"));
-        org.junit.Assert.assertEquals("褥瘡の処置をします", JaCareAsrFix.fix("じょくそうの処置をします"));
-        org.junit.Assert.assertEquals("ロックの解除をお願いします", JaCareAsrFix.fix("ロックの解除をお願いします"));
+    static void diaperChangeAndPressureSore() {
+        eq("おむつ交換の介助をお願いします", JaCareAsrFix.fix("おむつ交換の解除をお願いします"));
+        eq("褥瘡の処置をします", JaCareAsrFix.fix("じょくそうの処置をします"));
+        eq("ロックの解除をお願いします", JaCareAsrFix.fix("ロックの解除をお願いします"));
     }
 }
