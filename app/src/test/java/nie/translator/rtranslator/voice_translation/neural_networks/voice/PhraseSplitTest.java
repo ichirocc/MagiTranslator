@@ -151,6 +151,17 @@ public class PhraseSplitTest {
             int c5 = PhraseSplit.quietestCut(fivePart, rate);
             yes(c5 >= PhraseSplit.MIN_PART_MILLIS * rate / 1000, "cap: the part handed on keeps its minimum length");
         }
+        {   // magi.211: short noise in ja+ne, values from device magi.172 08:35-08:45
+            int r = 16000;
+            yes(PhraseSplit.dualNoise(r * 3 / 2, r, -1.35, -1.25), "dual noise: (悲鳴) 1.5 s -1.35/-1.25 dropped");
+            yes(!PhraseSplit.dualNoise(r * 2, r, -0.66, -1.22), "dual noise: ありがとう -0.66 kept");
+            yes(!PhraseSplit.dualNoise(r * 3 / 2, r, -1.02, -1.25), "dual noise: 美味しいな -1.02 kept");
+            yes(!PhraseSplit.dualNoise(r * 3, r, -1.5, -1.5), "dual noise: a 3 s part is not judged");
+            yes(PhraseSplit.dualNoise(r * 5 / 2, r, -1.6, -1.3), "dual noise: 2.5 s is still short");
+            yes(PhraseSplit.neTooUnsure(-1.27), "ne -1.27 (noise, seq 94) not recognised again");
+            yes(!PhraseSplit.neTooUnsure(-1.12), "ne -1.12 (real Nepali, FLEURS 2 s) recognised again");
+            yes(!PhraseSplit.neTooUnsure(-0.94), "ne -0.94 (real Nepali, FLEURS whole clip) recognised again");
+        }
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }
