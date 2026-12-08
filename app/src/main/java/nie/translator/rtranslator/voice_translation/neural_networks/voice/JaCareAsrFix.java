@@ -185,7 +185,9 @@ public final class JaCareAsrFix {
     /** the rules here only (Recognizer logs the frame changes apart) */
     public static String fixRules(String ja) {
         if (ja == null || ja.isEmpty()) return ja;
-        String out = ja;
+        //desk check magi.203: here, so the recent texts kept for Whisper's next prompt (fix(), rememberJa) lose the tags
+        //too: a 「(知事)」 left in the prompt invites more tags
+        String out = stripCaptionTags(ja);
         for (int i = 0; i < FROM.length; i++) out = FROM[i].matcher(out).replaceAll(TO[i]);   // an unmatched group is empty
         return out;
     }

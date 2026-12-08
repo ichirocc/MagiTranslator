@@ -117,6 +117,8 @@ public class Translator extends NeuralNetworkApi {
 
     /** magi.202: how long a draft-first utterance waits for proofreading before the draft is translated */
     private static final long EARLY_FIX_WAIT_MS = 900;
+    /** desk check magi.203: glossary targets of up to this many words are required in Nano's answer, longer ones are hints */
+    private static final int NANO_REQUIRED_MAX_WORDS = 2;
     /** magi.202: the Madlad rescue needs this much free Java heap (device 12-08 09:52: OutOfMemoryError at the 512 MB limit) */
     private static final long RESCUE_MIN_FREE_HEAP = 160L * 1024 * 1024;
     /** magi.202: the rescue's beam (4 before: four 256k-word logit rows on the Java heap at every step) */
@@ -1598,7 +1600,11 @@ public class Translator extends NeuralNetworkApi {
                     terms.add(t.source + "=" + t.target);
                     //all of them, the user's terms (mostly names) too: device magi.150 turned 古田 into फुकुदा; a miss
                     //only sends the sentence to the usual path
-                    required.add(t.target);
+                    //desk check magi.203: a gloss (more than two words, e.g. 誤嚥 -> "खाना वा पानी श्वासनलीमा जानु", 118 of 394
+                    //built-in terms) is a hint in the prompt, not a word Nano must write as it is: required, Nano's
+                    //own wording of it was rejected (TERM_MISSING) and the sentence went to PLaMo (1-32 s)
+                    String head = (t.target.indexOf('(') >= 0 ? t.target.substring(0, t.target.indexOf('(')) : t.target).trim();
+                    if (!head.isEmpty() && head.split("\\s+").length <= NANO_REQUIRED_MAX_WORDS) required.add(t.target);
                 }
                 nanoJob = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.start(textToTranslate, terms, required);
             }

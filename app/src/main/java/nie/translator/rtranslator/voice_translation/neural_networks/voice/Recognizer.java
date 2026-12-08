@@ -1723,7 +1723,6 @@ public class Recognizer extends NeuralNetworkApi {
         //then the misheard forms of names the user listed (古田=フルタ/フルッタ, Settings)
         //magi.173: one asr_fix line when anything changed: which step, the frame changes (care words, shown only with
         //conversation-text logging on), names only counted (a registered name is personal)
-        text = JaCareAsrFix.stripCaptionTags(text);
         String rules = JaCareAsrFix.fixRules(text);
         java.util.List<String> frame = new java.util.ArrayList<>();
         String care = CareFrameFix.fix(rules, frame);
