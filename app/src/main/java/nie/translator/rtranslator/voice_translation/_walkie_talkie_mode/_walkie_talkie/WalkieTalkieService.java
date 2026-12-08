@@ -1094,6 +1094,9 @@ public class WalkieTalkieService extends VoiceTranslationService {
             i += Character.charCount(c);
             if (!Character.isLetter(c)) continue;
             Character.UnicodeScript s = Character.UnicodeScript.of(c);
+            //desk check magi.205: ー (the long vowel mark) is a letter of no script (COMMON): it neither proves nor
+            //disproves Japanese (「スピードのあるジャブ」 fell to the detector)
+            if (s == Character.UnicodeScript.COMMON || s == Character.UnicodeScript.INHERITED) continue;
             if (s != Character.UnicodeScript.HIRAGANA && s != Character.UnicodeScript.KATAKANA && s != Character.UnicodeScript.HAN) return false;
             letters++;
         }
