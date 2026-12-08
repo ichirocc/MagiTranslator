@@ -680,8 +680,12 @@ pub(crate) mod imp {
         // names its step and the next run (start_step) goes on after it
         let mut step = 0usize;
         for d in devs.iter().filter(|d| !(d.ty == 2 && d.name == "nnapi-reference")) {
-            for t in [256usize, T] {
+            // magi.210: no 1,500-row steps any more: the float ones crash the Edge TPU driver (logs magi.208, steps 4
+            // and 5), and the probe starts again at every version, so each update crashed once or twice. 500 rows
+            // (the app's Japanese input, the stage-1 graph) in int8 only: float does not compile on the device at all
+            for t in [256usize, 500] {
                 for (kind, conv) in [(Kind::F32Relaxed, false), (Kind::F16, false), (Kind::Int8, false), (Kind::Int8, true)] {
+                    if t > 256 && !matches!(kind, Kind::Int8) { continue; }
                     let k = step;
                     step += 1;
                     if k < start_step { continue; }

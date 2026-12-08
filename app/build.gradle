@@ -35,8 +35,8 @@ android {
     defaultConfig {
         applicationId = "com.magi.translator"
         targetSdk = 36
-        versionName = '3.0.0-magi.209'
-        versionCode = 235
+        versionName = '3.0.0-magi.210'
+        versionCode = 236
         minSdk = 36   //MagiTranslator: Android 16+ only
     }
 

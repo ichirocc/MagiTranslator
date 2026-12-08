@@ -179,4 +179,12 @@ public class JaCareAsrFixTest {
         eq("ニューヨークに行きました。", JaCareAsrFix.fix("ニューヨークに行きました。"));
         eq("会場を準備します。", JaCareAsrFix.fix("会場を準備します。"));
     }
+
+    /** magi.210: settings test 12-09 02:37 */
+    @org.junit.Test
+    public void diaperChangeAndPressureSore() {
+        org.junit.Assert.assertEquals("おむつ交換の介助をお願いします", JaCareAsrFix.fix("おむつ交換の解除をお願いします"));
+        org.junit.Assert.assertEquals("褥瘡の処置をします", JaCareAsrFix.fix("じょくそうの処置をします"));
+        org.junit.Assert.assertEquals("ロックの解除をお願いします", JaCareAsrFix.fix("ロックの解除をお願いします"));
+    }
 }

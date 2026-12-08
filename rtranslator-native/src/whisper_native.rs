@@ -517,6 +517,8 @@ pub struct NativeEncoder {
     /// magi.196: the layers on the NPU (setting npuEncoder), built at the first run that wants it
     npu: npu::Slot,
     npu_checks: std::sync::atomic::AtomicU32,
+    /// magi.210: single-input runs seen by the NPU stage-1 probe (the first is the warm-up on silence, not counted)
+    stage1_runs: std::sync::atomic::AtomicU32,
 }
 
 impl NativeEncoder {
@@ -531,6 +533,11 @@ impl NativeEncoder {
         let front_out = g.nodes[end].outputs[0].clone();
         let graph = crate::onnx::model::Graph { nodes, initializers, inputs: g.inputs.clone(), outputs: vec![front_out.clone()] };
         let front = Session { model: crate::onnx::model::Model { graph, opsets: s.model.opsets.clone() }, name: format!("{} (front)", s.name), ext: std::sync::OnceLock::new() };
+        // magi.210: the Nepali fine-tune (Whisper_ne, exported by export-nepali-whisper.yml) is the plain dynamic int8
+        // export: MatMulInteger with its weight scale in a separate Mul, LayerNormalization nodes, the q scale a Constant
+        if gg.node("/layers.0/self_attn/q_proj/MatMul_quant").map(|n| n.op_type == "MatMulInteger").unwrap_or(false) {
+            return Self::from_plain(s, &gg, front, front_out);
+        }
         let mut layers = Vec::new();
         for i in 0.. {
             let l = format!("/layers.{i}");
@@ -556,7 +563,74 @@ impl NativeEncoder {
             });
         }
         if layers.is_empty() { return Err("native whisper: not the base encoder export".into()); }
-        Ok(NativeEncoder { front, front_out, layers, ln_f: gg.norm("/layer_norm/Mul/LayerNormFusion/")?, npu: Default::default(), npu_checks: Default::default() })
+        Ok(NativeEncoder { front, front_out, layers, ln_f: gg.norm("/layer_norm/Mul/LayerNormFusion/")?, npu: Default::default(), npu_checks: Default::default(), stage1_runs: Default::default() })
+    }
+
+    /// magi.210: layers of the plain dynamic int8 export (MatMulInteger + Mul by the weight scale; per-tensor int8
+    /// weights, zero point 0; LayerNormalization; the q scale a Constant node; exact Gelu as Div/Erf/Add/Mul/Mul).
+    /// The same arithmetic as the interpreter: activations quantized per tensor (DynamicQuantizeLinear), int8 products,
+    /// times the two scales, plus the bias.
+    fn from_plain(s: &Session, gg: &G, front: Session, front_out: String) -> Result<NativeEncoder, String> {
+        let g = &s.model.graph;
+        // a value by name: an initializer, or the tensor of the Constant node that makes it
+        let value = |name: &str| -> Result<Tensor, String> {
+            if let Some(t) = gg.init.get(name) { return Ok(t.clone()); }
+            g.nodes.iter().find(|n| n.op_type == "Constant" && n.outputs.iter().any(|o| o == name))
+                .and_then(|n| n.attrs.get("value")).and_then(|a| if let Attr::Tensor(t) = a { Some(t.clone()) } else { None })
+                .ok_or_else(|| format!("native whisper: no value {name}"))
+        };
+        let scalar = |name: &str| -> Result<f32, String> { value(name)?.as_f32()?.first().copied().ok_or_else(|| "empty".into()) };
+        // one projection: weight [k, n] int8, its scale and zero point made per column (q|k|v are joined)
+        let proj = |p: &str| -> Result<(Tensor, Tensor, Tensor), String> {
+            let mm = gg.node(&format!("{p}/MatMul_quant"))?;
+            if mm.op_type != "MatMulInteger" { return Err(format!("native whisper: {p} is {}", mm.op_type)); }
+            let w = gg.init.get(mm.inputs.get(1).ok_or("weight")?).ok_or_else(|| format!("native whisper: {p} weight"))?.clone();
+            let zp = gg.init.get(mm.inputs.get(3).ok_or("zero point")?).ok_or_else(|| format!("native whisper: {p} zero point"))?;
+            let sm = gg.node(&format!("{p}/MatMul_quant_scales_mul"))?;
+            let sc = value(sm.inputs.get(1).ok_or("scale")?)?;
+            if w.shape.len() != 2 { return Err("native whisper: weight rank".into()); }
+            let n = w.shape[1];
+            let sc = sc.as_f32()?;
+            let scale = Tensor::f32(vec![n], if sc.len() == 1 { vec![sc[0]; n] } else if sc.len() == n { sc.to_vec() } else { return Err("native whisper: scale size".into()) });
+            let zp = match &zp.data {
+                Data::I8(v) if v.len() == 1 => Tensor { shape: vec![n], data: Data::I8(vec![v[0]; n]) },
+                Data::U8(v) if v.len() == 1 => Tensor { shape: vec![n], data: Data::U8(vec![v[0]; n]) },
+                Data::I8(v) if v.len() == n => Tensor { shape: vec![n], data: Data::I8(v.clone()) },
+                Data::U8(v) if v.len() == n => Tensor { shape: vec![n], data: Data::U8(v.clone()) },
+                _ => return Err("native whisper: zero point".into()),
+            };
+            Ok((w, scale, zp))
+        };
+        let mut layers = Vec::new();
+        for i in 0.. {
+            let l = format!("/layers.{i}");
+            if gg.node(&format!("{l}/self_attn/q_proj/MatMul_quant")).is_err() { break; }
+            // the export scales q by 1/8 (Mul) and then q and k by 1 each (Mul_1, Mul_2: SDPA's split scale)
+            for m in ["Mul_1", "Mul_2"] {
+                let v = scalar(&gg.node(&format!("{l}/self_attn/{m}"))?.inputs.get(1).cloned().unwrap_or_default())?;
+                if v != 1.0 { return Err(format!("native whisper: {l}/self_attn/{m} is {v}, not 1")); }
+            }
+            let (q, k, v) = (proj(&format!("{l}/self_attn/q_proj"))?, proj(&format!("{l}/self_attn/k_proj"))?, proj(&format!("{l}/self_attn/v_proj"))?);
+            let (ow, os, oz) = proj(&format!("{l}/self_attn/out_proj"))?;
+            let (w1, s1, z1) = proj(&format!("{l}/fc1"))?;
+            let (w2, s2, z2) = proj(&format!("{l}/fc2"))?;
+            layers.push(ELayer {
+                ln1: gg.norm(&format!("{l}/self_attn_layer_norm/LayerNormalization"))?,
+                qkv: Lin::new(concat_cols(&[&q.0, &k.0, &v.0])?, concat_vec(&[&q.1, &k.1, &v.1]), concat_vec(&[&q.2, &k.2, &v.2]), false),
+                bq: f32s(gg.input(&format!("{l}/self_attn/q_proj/Add"), 0)?)?,
+                bv: f32s(gg.input(&format!("{l}/self_attn/v_proj/Add"), 0)?)?,
+                q_scale: scalar(&gg.node(&format!("{l}/self_attn/Mul"))?.inputs.get(1).cloned().unwrap_or_default())?,
+                out: Lin::new(ow, os, oz, false),
+                bo: f32s(gg.input(&format!("{l}/self_attn/out_proj/Add"), 0)?)?,
+                ln2: gg.norm(&format!("{l}/final_layer_norm/LayerNormalization"))?,
+                fc1: Lin::new(w1, s1, z1, false),
+                b1: f32s(gg.input(&format!("{l}/fc1/Add"), 0)?)?,
+                fc2: Lin::new(w2, s2, z2, false),
+                b2: f32s(gg.input(&format!("{l}/fc2/Add"), 0)?)?,
+            });
+        }
+        if layers.is_empty() { return Err("native whisper: no layers".into()); }
+        Ok(NativeEncoder { front, front_out, layers, ln_f: gg.norm("/layer_norm/LayerNormalization")?, npu: Default::default(), npu_checks: Default::default(), stage1_runs: Default::default() })
     }
 
     pub fn run(&self, inputs: HashMap<String, Tensor>) -> Result<Vec<Tensor>, String> {
