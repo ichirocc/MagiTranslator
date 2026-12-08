@@ -29,6 +29,26 @@ public final class NameHints {
      */
     static final String[] CARE_PROMPT_WORDS = {"利用者さん", "介護", "移乗", "排泄", "食事介助", "入浴", "臥床", "体位変換", "褥瘡", "口腔ケア", "服薬"};
 
+    /**
+     * magi.202: names of the facility every phone has from the start (Ken, 12-08: 「デフォルトの名前ヒントに入れる」):
+     * device 12-08 16:32, 「上條主任とビクラムくん」 came out as 「カミジョウス・ビクラム」 with no name registered.
+     * Added after the user's own entries (theirs come first in the prompt and win over a same name).
+     */
+    public static final String[] DEFAULT_NAMES = {"上條", "ビクラム", "大島"};
+
+    /** the setting as the recognizer reads it: the user's entries, then {@link #DEFAULT_NAMES} not already there */
+    public static String withDefaults(String setting) {
+        List<String> names = new ArrayList<>();
+        for (String e : entries(setting)) names.add(name(e));
+        StringBuilder b = new StringBuilder(setting == null ? "" : setting.trim());
+        for (String n : DEFAULT_NAMES) {
+            if (names.contains(n)) continue;
+            if (b.length() > 0) b.append('、');
+            b.append(n);
+        }
+        return b.toString();
+    }
+
     /** The registered entries: split at commas, 、, ・, newlines or spaces; empty ones dropped. */
     public static List<String> entries(String setting) {
         List<String> out = new ArrayList<>();

@@ -317,6 +317,8 @@
     <string name="preference_description_nano_fix_probe">端末内のGemini Nano 4以降が日本語の聞き間違い（解除→介助など）を直せるかを、決まった例文でアプリのルールと比べます。終わるまでこの画面を開いたままにしてください。結果はログに書くだけです。</string>
     <string name="preference_title_gemini_ja_asr">日本語の認識をGeminiで（Whisperの代わり）</string>
     <string name="preference_description_gemini_ja_asr">日本語だけの発話を、Whisperの代わりに端末内のGemini（AICore）で認識します。速く、CPUを空けます。準備中や何も聞き取れなかったときはWhisperで認識します。アプリが画面に出ているときだけ動きます。</string>
+    <string name="preference_title_dual_cut_input">（試験）2言語の音声認識を速くする</string>
+    <string name="preference_description_dual_cut_input">日本語＋ネパール語（中央マイク）で、Whisper を30秒ぶんではなく話した長さだけ計算します（2〜4秒速くなる見込み）。ネパール語の Whisper が必要です（ネパール語と判定した発話はそれで認識し直します）。ネパール語の発話が正しくネパール語と判定されるかを比べてください。</string>
     <string name="preference_title_npu_encoder">（試験）Whisper を NPU で計算</string>
     <string name="preference_description_npu_encoder">音声認識の重い部分（エンコーダの12層）を NNAPI 経由で NPU に任せます。最初の2回は CPU の結果と照合し、合わなければ自動で CPU に戻ります。変更は再起動後に反映されます。</string>
     <string name="preference_title_gelu_neon">（試験）NEONでGELUを4つずつ計算</string>

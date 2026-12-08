@@ -25,6 +25,9 @@ public class EncoderLengthTest {
         eq(EncoderLength.frames(2 * s, "ja", "vi", false), 1000, "Japanese + Vietnamese: cut");
         eq(EncoderLength.frames(2 * s, "ja", "vi-VN", false), 1000, "a region suffix on the second code");
         eq(EncoderLength.frames(2 * s, "vi", "ne", false), 3000, "Vietnamese + Nepali: full");
+        eq(EncoderLength.spokenFrames(2 * s), 1000, "magi.202 spokenFrames: floor 10 s");
+        eq(EncoderLength.spokenFrames(16 * s), 1700, "magi.202 spokenFrames: + 1 s");
+        eq(EncoderLength.spokenFrames(40 * s), 3000, "magi.202 spokenFrames: capped at 30 s");
         float[] mel = new float[2 * 6];
         for (int i = 0; i < mel.length; i++) mel[i] = i;
         float[] c = EncoderLength.cut(mel, 2, 4);

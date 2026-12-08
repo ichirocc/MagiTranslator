@@ -81,6 +81,9 @@ public class NameHintsTest {
         check("塩尻駅".equals(NameHints.fix("しおじり駅", "")), "place: hiragana before 駅");
         check("南箕輪村".equals(NameHints.fix("ミナミミノワ村", "")), "place: longest first");
         check("マツモトキヨシ".equals(NameHints.fix("マツモトキヨシ", "")), "place: not inside a longer katakana word");
+        check("上條、ビクラム、大島".equals(NameHints.withDefaults("")) && "上條、ビクラム、大島".equals(NameHints.withDefaults(null)), "magi.202 defaults alone");
+        check("古田=フルタ、大島、上條、ビクラム".equals(NameHints.withDefaults("古田=フルタ、大島")), "magi.202 defaults after the user's, a name already there not added twice");
+        check(" 古田、上條、ビクラム、大島。".equals(NameHints.promptText(NameHints.withDefaults("古田=フルタ"))), "magi.202 defaults in the prompt after the user's names");
         if (failures > 0) { System.out.println(failures + " failed"); System.exit(1); }
         System.out.println("all passed");
     }
