@@ -1046,6 +1046,13 @@ public class WalkieTalkieService extends VoiceTranslationService {
     private void translateOneRow(NeuralNetworkApiResult row, CustomLocale rowLanguage, CustomLocale otherLanguage, Translator.TranslateListener listener) {
         final double score = row.getConfidenceScore();
         final String text = row.getText();
+        //magi.205: a Japanese row in Japanese script only (kana, kanji) is Japanese when the other language is not
+        //written in kanji (Nepali, Vietnamese): the language detector is not asked. Device 12-08 18:38:12, ja+vi:
+        //「全日本」 (-0.91) was read as Vietnamese and not translated (kanji-only short texts are often misread)
+        if ("ja".equals(rowLanguage.getCode()) && !"zh".equals(otherLanguage.getCode()) && japaneseScriptOnly(text)) {
+            translate(text, rowLanguage, otherLanguage, TRANSLATOR_BEAM_SIZE, false, listener);
+            return;
+        }
         translator.detectLanguage(new NeuralNetworkApiResult(text), false, null, new Translator.DetectLanguageListener() {
             @Override
             public void onDetectedText(NeuralNetworkApiResult result) {
@@ -1076,6 +1083,21 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 }
             }
         });
+    }
+
+    /** magi.205: letters only from kana and CJK ideographs (at least one), nothing Latin, Devanagari or other */
+    static boolean japaneseScriptOnly(String text) {
+        if (text == null) return false;
+        int letters = 0;
+        for (int i = 0; i < text.length(); ) {
+            int c = text.codePointAt(i);
+            i += Character.charCount(c);
+            if (!Character.isLetter(c)) continue;
+            Character.UnicodeScript s = Character.UnicodeScript.of(c);
+            if (s != Character.UnicodeScript.HIRAGANA && s != Character.UnicodeScript.KATAKANA && s != Character.UnicodeScript.HAN) return false;
+            letters++;
+        }
+        return letters > 0;
     }
 
     /** Hindi, Marathi, Sanskrit, Bhojpuri, Maithili, Newari: what a Devanagari hallucination is usually read as */

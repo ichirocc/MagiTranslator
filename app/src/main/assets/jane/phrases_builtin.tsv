@@ -43,3 +43,16 @@ A型肝炎	हेपाटाइटिस ए
 お先に	म पहिले जान्छु है।	ja>ne
 わざわざすみません	यति गरिदिनुभएकोमा धेरै धन्यवाद।	ja>ne
 わざわざありがとうございます	यति गरिदिनुभएकोमा धेरै धन्यवाद।	ja>ne
+# --- magi.205 (2026-12-08): everyday replies answered without a model (device: はい / ありがとうございました
+#     went to PLaMo or Nano each time, 0.6-3.8 s). Japanese -> Nepali only; Nepali drafted by Claude (UNVERIFIED)
+はい	हजुर	ja>ne
+いいえ	होइन	ja>ne
+ありがとうございます	धन्यवाद	ja>ne
+ありがとうございました	धन्यवाद	ja>ne
+おはようございます	शुभ प्रभात	ja>ne
+こんにちは	नमस्ते	ja>ne
+お疲れ様です	धेरै मेहनत गर्नुभयो	ja>ne
+お疲れ様でした	धेरै मेहनत गर्नुभयो	ja>ne
+大丈夫です	ठिक छ	ja>ne
+わかりました	बुझेँ	ja>ne
+すみません	माफ गर्नुहोस्	ja>ne
