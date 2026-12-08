@@ -356,6 +356,23 @@ public class Translator extends NeuralNetworkApi {
         return book;
     }
     static final String BUILTIN_PHRASES_ASSET = "jane/phrases_builtin.tsv";
+    static final String BUILTIN_VI_PHRASES_ASSET = "jane/phrases_ja_vi.tsv";
+    private volatile nie.translator.rtranslator.jane.ViPhrases builtinViPhraseBook;
+
+    /** magi.207: Japanese -> Vietnamese whole-sentence phrases, read once (an empty book when the asset is missing) */
+    private nie.translator.rtranslator.jane.ViPhrases builtinViPhrases() {
+        nie.translator.rtranslator.jane.ViPhrases b = builtinViPhraseBook;
+        if (b != null) return b;
+        try (java.io.Reader r = new java.io.InputStreamReader(global.getAssets().open(BUILTIN_VI_PHRASES_ASSET), java.nio.charset.StandardCharsets.UTF_8)) {
+            b = nie.translator.rtranslator.jane.ViPhrases.load(r);
+            android.util.Log.i("jane", "built-in phrases loaded: " + b);
+        } catch (Exception e) {
+            android.util.Log.w("jane", "built-in ja-vi phrases not loaded: " + e.getClass().getSimpleName());
+            try { b = nie.translator.rtranslator.jane.ViPhrases.load(new java.io.StringReader("")); } catch (java.io.IOException ignored) { return null; }
+        }
+        builtinViPhraseBook = b;
+        return b;
+    }
     static final String[] BUILTIN_TERMS_ASSETS = {"jane/terms_builtin_ja_ne.tsv", "jane/terms_builtin_ne_ja.tsv"};
     /** the Nepali side of a dictionary's entries (terms ja->ne and phrases: the target; terms ne->ja: the source) */
     private static void nepaliSides(nie.translator.rtranslator.jane.UserDictionary.Parsed p, List<String> out) {
@@ -1675,6 +1692,17 @@ public class Translator extends NeuralNetworkApi {
                 nanoViJob.cancel(true);
                 nanoViJob = null;
                 android.util.Log.i("nano_javi", "dictionary / Tatoeba hit: Nano answer not used");
+            }
+            //magi.207: a whole sentence in the built-in ja-vi phrases is answered from there (no Nano, no HY-MT)
+            if ("ja".equals(inputLanguage.getCode()) && "vi".equals(outputLanguage.getCode())) {
+                nie.translator.rtranslator.jane.ViPhrases vp = builtinViPhrases();
+                String hit = vp == null ? null : vp.lookupJaVi(textToTranslate);
+                if (hit != null) {
+                    if (nanoViJob != null) nanoViJob.cancel(true);
+                    nanoViJob = null;
+                    nanoJaNe = hit;
+                    android.util.Log.i("nano_javi", "phrase book hit: answered without Nano / HY-MT");
+                }
             }
             if (nanoViJob != null) {
                 try {
