@@ -1163,7 +1163,13 @@ public class Recognizer extends NeuralNetworkApi {
                                 //wrong language); a Japanese row dropped (silence, noise) can come back as Gemini's text
                                 if (!neWins && compareData == data && compareGeminiJob != null) {
                                     int jaRow = "ja".equals(bareLanguage(data.languageCode)) ? 1 : "ja".equals(bareLanguage(data.languageCode2)) ? 2 : 0;
-                                    if (jaRow == 0) {
+                                    //desk check magi.202: ja+vi has no Nepali rule; a Vietnamese row ahead of the Japanese one is
+                                    //Vietnamese speech, and Gemini's Japanese for it must not replace it
+                                    String otherRow = jaRow == 1 ? t2 : t1;
+                                    String otherCode = jaRow == 1 ? data.languageCode2 : data.languageCode;
+                                    boolean jaAhead = jaRow != 0 && (otherRow == null || UNDEFINED_TEXT.equals(otherRow)
+                                            || "ne".equals(bareLanguage(otherCode)) || (jaRow == 1 ? s1 >= s2 : s2 >= s1));
+                                    if (jaRow == 0 || !jaAhead) {
                                         clearCompare();
                                     } else if (!resolveCompareGemini()) {
                                         android.util.Log.i("asr_compare", "stopped meanwhile: the part is dropped");
@@ -1175,7 +1181,7 @@ public class Recognizer extends NeuralNetworkApi {
                                     } else {
                                         String[] t = {jaRow == 1 ? t1 : t2};
                                         double[] sc = {jaRow == 1 ? s1 : s2};
-                                        arbitrate(t, sc, "ja");   //clears the comparison
+                                        arbitrate(t, sc, "ja", false);   //clears the comparison
                                         boolean kept = t[0] != null && !UNDEFINED_TEXT.equals(t[0]);
                                         if (jaRow == 1) { t1 = t[0]; s1 = sc[0]; if (kept) t2 = UNDEFINED_TEXT; }
                                         else { t2 = t[0]; s2 = sc[0]; if (kept) t1 = UNDEFINED_TEXT; }
@@ -1438,7 +1444,6 @@ public class Recognizer extends NeuralNetworkApi {
         }
     }
 
-    /** Lazily loads the Nepali Whisper (files/Whisper_ne/). Returns false (base model is used) when absent or broken. */
     /** magi.202: how far the Nepali row must be ahead of the other language's kept row (average log probability) */
     static final double NE_MIN_LEAD = 0.1;
     /** magi.202: setting key of {@link #dualCut} */
@@ -1458,6 +1463,7 @@ public class Recognizer extends NeuralNetworkApi {
         return true;
     }
 
+    /** Lazily loads the Nepali Whisper (files/Whisper_ne/). Returns false (base model is used) when absent or broken. */
     private boolean ensureNeModel() {
         if (neDecoderSession != null) return true;
         if (neModelTried && neModelRetryAt > 0 && System.currentTimeMillis() >= neModelRetryAt) { neModelTried = false; neModelRetryAt = 0; }
@@ -1854,6 +1860,15 @@ public class Recognizer extends NeuralNetworkApi {
 
     /** Whisper's final text for the compared part (text[0], score[0]) becomes the picked one (AsrArbiter) */
     private void arbitrate(String[] text, double[] score, String languageCode) {
+        arbitrate(text, score, languageCode, true);
+    }
+
+    /**
+     * @param whisperInRecent Whisper's text was already added to the recent Japanese texts (one-language parts). Desk
+     *                        check magi.202: a two-language part's Japanese row is not, and a Gemini pick removed the
+     *                        last entry there, an earlier part's text
+     */
+    private void arbitrate(String[] text, double[] score, String languageCode, boolean whisperInRecent) {
         String gemini = compareGemini;
         String previous = comparePrevious;
         DataContainer data = compareData;
@@ -1882,7 +1897,7 @@ public class Recognizer extends NeuralNetworkApi {
             //Whisper's text is not what was kept: not the next part's prompt nor its word hints
             if (data != null) promptContext.forget(data.contextKey);
             synchronized (this) {
-                if (whisperKept && !recentJa.isEmpty()) recentJa.pollLast();
+                if (whisperKept && whisperInRecent && !recentJa.isEmpty()) recentJa.pollLast();
                 recentJa.addLast(gf);
                 while (recentJa.size() > RECENT_JA_RESULTS) recentJa.removeFirst();
             }
