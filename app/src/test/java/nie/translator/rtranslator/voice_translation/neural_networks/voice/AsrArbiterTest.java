@@ -43,10 +43,12 @@ public class AsrArbiterTest {
         p = AsrArbiter.pick("車椅子に移動します。", "車椅子に移動しますね。", -0.4, 5000, names, null);
         is("tie, whisper -0.40 -> gemini", true, p.gemini);
         //「はい」 in 6 s that is mostly kept silence (voiced 600 ms): not tiny
-        p = AsrArbiter.pick("はい。", null, 0, 6000, 600, names, null);
-        is("short voiced はい kept", true, p.gemini && !p.drop);
-        p = AsrArbiter.pick("ピコ。", null, 0, 6152, 5200, names, null);
-        is("ピコ over 5 s of sound dropped", true, p.drop);
+        p = AsrArbiter.pick("はい。", "はいはい、そうです。", -0.6, 6000, 600, names, null);
+        is("short voiced はい: no g-tiny", false, p.why.contains("g-tiny"));
+        p = AsrArbiter.pick("はい。", "はいはい、そうです。", -0.6, 6000, 5000, names, null);
+        is("5 s of sound: g-tiny", true, p.why.contains("g-tiny"));
+        p = AsrArbiter.pick("ピコ。", null, 0, 6152, 300, names, null);
+        is("ピコ, Whisper empty, little sound: still dropped", true, p.drop);
         is("anchored care word", true, AsrArbiter.anchored("トイレに誘導します", names));
         is("anchored name", true, AsrArbiter.anchored("古田さん", names));
         is("FLEURS ja on Nepali not anchored", false, AsrArbiter.anchored("この動画はここまでです。", names));

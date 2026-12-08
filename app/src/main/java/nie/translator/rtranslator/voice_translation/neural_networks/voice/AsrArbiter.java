@@ -114,7 +114,7 @@ public final class AsrArbiter {
     /** @param voicedMs magi.212: the part's length with sound (PhraseSplit.voicedMillis): 「はい」 in 6 s of mostly
      *                  kept silence is not tiny */
     public static Pick pick(String gemini, String whisper, double score, long audioMs, long voicedMs, List<String> names, String previous) {
-        boolean tiny = letters(gemini) <= 3 && voicedMs >= 4000;   //「ピコ。」 from 6 s of sound
+        boolean tiny = letters(gemini) <= 3 && audioMs >= 4000;   //「ピコ。」 from 6 s of sound
         if (whisper == null || whisper.trim().isEmpty()) {
             //Whisper judged it noise or silence: Gemini's text stands unless it looks like noise as well
             boolean drop = tiny || latin(gemini);
@@ -123,7 +123,9 @@ public final class AsrArbiter {
         StringBuilder why = new StringBuilder();
         int g = points(gemini, whisper, names, previous, true), w = points(whisper, gemini, names, previous, false);
         if (latin(gemini) && !latin(whisper)) { g -= 3; why.append(" g-latin"); }
-        if (tiny && letters(whisper) > letters(gemini)) { g -= 2; why.append(" g-tiny"); }
+        //magi.212: with Whisper's text there, by the length with sound (「はい」 in 6 s of kept silence is not tiny).
+        //Whisper empty (above) stays on the clip length: a click in 6 s of noise has little sound too (desk check)
+        if (tiny && voicedMs >= 4000 && letters(whisper) > letters(gemini)) { g -= 2; why.append(" g-tiny"); }
         if (score < -1.0) { w -= 3; why.append(" w-unsure"); } else if (score < -0.5) { w -= 1; why.append(" w-score"); }
         //magi.184: Whisper copied its prompt (the previous part) as a whole; Gemini has no prompt
         if (previous != null && similar(whisper, previous) >= 0.8 && similar(gemini, previous) < 0.5) { w -= 4; why.append(" w-copy"); }
