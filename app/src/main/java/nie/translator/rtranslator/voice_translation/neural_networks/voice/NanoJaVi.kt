@@ -51,7 +51,7 @@ object NanoJaVi {
         if (names.isEmpty()) return head + text
         val label = if (jaVi) "\n日本語: " else "\nベトナム語: "
         val cut = head.lastIndexOf(label)
-        val rule = if (jaVi) "人名は「名前」の表記をそのまま使ってください。" else "人名は「名前」の漢字表記を使ってください。"
+        val rule = if (jaVi) "人名・地名・料理名は「名前」の表記をそのまま使ってください。" else "人名・地名・料理名は「名前」の日本語表記を使ってください。"
         return head.substring(0, cut) + rule + "\n" + NanoViNames.promptLine(names, jaVi) + label.substring(1) + text
     }
 
@@ -169,13 +169,14 @@ object NanoJaVi {
         if (!nie.translator.rtranslator.tools.AppForeground.isForeground()) { Log.i(TAG, "skipped: app in the background (AICore blocks it)"); return null }
         if (text.isBlank()) return null
         val found = NanoViNames.found(text, names ?: "", jaVi)
-        return lane.submit(java.util.concurrent.Callable { translate(text, jaVi, found) })
+        val hints = NanoViNames.builtIn(text, jaVi, found)   //magi.207: Vietnamese names, places, dishes (not checked)
+        return lane.submit(java.util.concurrent.Callable { translate(text, jaVi, found, hints) })
     }
 
     @JvmStatic
     fun timeoutMs(): Long = TIMEOUT_MS
 
-    private fun translate(text: String, jaVi: Boolean, names: List<NanoViNames.Name>): String? {
+    private fun translate(text: String, jaVi: Boolean, names: List<NanoViNames.Name>, hints: List<NanoViNames.Name> = emptyList()): String? {
         //desk review magi.170: the translator waits TIMEOUT_MS + 500 from the start, the gate's wait included
         val waited = AiCoreGate.beforeNano("nano-javi")
         if (waited < 0) return null
@@ -187,7 +188,7 @@ object NanoJaVi {
         var cancelled = false
         val out: String? = try {
             val call = scope.async {
-                m.generateContent(generateContentRequest(TextPart(prompt(text, jaVi, names))) {
+                m.generateContent(generateContentRequest(TextPart(prompt(text, jaVi, names + hints))) {
                     temperature = 0f; topK = 1; candidateCount = 1; maxOutputTokens = outTokens
                 }).candidates.firstOrNull()?.text
             }

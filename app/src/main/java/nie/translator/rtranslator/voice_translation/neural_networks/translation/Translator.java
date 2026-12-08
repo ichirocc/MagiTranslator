@@ -1636,7 +1636,10 @@ public class Translator extends NeuralNetworkApi {
                     //built-in terms) is a hint in the prompt, not a word Nano must write as it is: required, Nano's
                     //own wording of it was rejected (TERM_MISSING) and the sentence went to PLaMo (1-32 s)
                     String head = (t.target.indexOf('(') >= 0 ? t.target.substring(0, t.target.indexOf('(')) : t.target).trim();
-                    if (!head.isEmpty() && head.split("\\s+").length <= NANO_REQUIRED_MAX_WORDS) required.add(t.target);
+                    //magi.207: a katakana source (a foreign name, place or dish: ビクラム, カトマンズ, ダルバート) is a hint too:
+                    //its Nepali spelling varies (बिक्रम / विक्रम) and one variant must not reject Nano's answer
+                    boolean katakanaSource = t.source.codePoints().allMatch(c -> (c >= 0x30A0 && c <= 0x30FF) || c == 0x30FB || c == 0xFF65);
+                    if (!head.isEmpty() && !katakanaSource && head.split("\\s+").length <= NANO_REQUIRED_MAX_WORDS) required.add(t.target);
                 }
                 nanoJob = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.start(textToTranslate, terms, required);
             }
