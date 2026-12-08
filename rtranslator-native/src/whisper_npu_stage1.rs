@@ -237,19 +237,42 @@ pub(crate) trait Q8 {
 
 /// the graph's input, outputs (normed 1, residual 1, normed 2, layer output) and their forms; the op list for
 /// naming the ones a device refuses
-pub(crate) struct Built { pub(crate) input: u32, pub(crate) xq: Qp, pub(crate) outs: [u32; 4], pub(crate) outq: [Qp; 4], pub(crate) ops: Vec<i32> }
+pub(crate) struct Built { pub(crate) input: u32, pub(crate) xq: Qp, pub(crate) outs: [u32; 4], pub(crate) outq: [Qp; 4], pub(crate) ops: Vec<i32>, pub(crate) widened: usize }
 
 struct Gb<'g, G: Q8> {
     g: &'g mut G,
     t: u32,
     ops: Vec<i32>,
+    /// the form of every int8 tensor made here (MUL's rule needs its inputs' scales)
+    qps: std::collections::HashMap<u32, Qp>,
+    /// MUL outputs whose scale was raised to meet NNAPI's rule
+    widened: usize,
 }
 
 impl<G: Q8> Gb<'_, G> {
     fn op(&mut self, ty: i32, ins: &[u32], outs: &[u32]) -> Result<(), String> { self.ops.push(ty); self.g.op(ty, ins, outs) }
+    fn q8(&mut self, dims: &[u32], qp: Qp) -> Result<u32, String> {
+        let id = self.g.q8(dims, qp)?;
+        self.qps.insert(id, qp);
+        Ok(id)
+    }
     fn bin(&mut self, ty: i32, a: u32, b: u32, c: u32, qp: Qp) -> Result<u32, String> {
+        let mut qp = qp;
+        // magi.209: NNAPI's MUL on quantized tensors requires output_scale > input1_scale * input2_scale
+        // (NeuralNetworksTypes.h, MUL; no feature-level exception): a calibrated range too narrow for that is widened
+        // (same zero value; the range only grows)
+        if ty == OP_MUL {
+            let sc = |i: &u32| self.qps.get(i).map(|q| q.scale).unwrap_or(0.0);
+            let need = sc(&a) * sc(&b);
+            if qp.scale <= need {
+                let s = need * 1.001;
+                let real0 = -(qp.zp as f32 + 128.0) * qp.scale;   // the range's low end, kept
+                qp = Qp { scale: s, zp: (-128.0 - real0 / s).round().clamp(-128.0, 127.0) as i32 };
+                self.widened += 1;
+            }
+        }
         let act = self.g.int(0)?;
-        let y = self.g.q8(&[1, 1, self.t, c], qp)?;
+        let y = self.q8(&[1, 1, self.t, c], qp)?;
         self.op(ty, &[a, b, act], &[y])?;
         Ok(y)
     }
@@ -268,7 +291,7 @@ impl<G: Q8> Gb<'_, G> {
         let bi = self.g.bias(bq)?;
         let mut ins = vec![x, wi, bi];
         for v in [0, 0, 0, 0, 1, 1, 0] { ins.push(self.g.int(v)?); }   // pads l r t b, strides w h, activation
-        let y = self.g.q8(&[1, 1, self.t, n as u32], qp)?;
+        let y = self.q8(&[1, 1, self.t, n as u32], qp)?;
         self.op(OP_CONV_2D, &ins, &[y])?;
         Ok(y)
     }
@@ -276,22 +299,24 @@ impl<G: Q8> Gb<'_, G> {
     /// variance and left out (a variance that rounds to 0 gives the largest 1/sqrt the range holds)
     fn ln(&mut self, x: u32, xq: Qp, r: &LnR) -> Result<(u32, Qp), String> {
         let mean = vec![1.0 / D as f32; D];
-        let (dq, sqq, nq) = (r.d.qp(), r.sq.qp(), r.n.qp());
+        let (dq, sqq) = (r.d.qp(), r.sq.qp());
         let mu = self.conv(x, xq.scale, &mean, &[0.0], 1, D, r.mu.qp())?;
         let d = self.bin(OP_SUB, x, mu, D as u32, dq)?;
         let sq = self.bin(OP_MUL, d, d, D as u32, sqq)?;
         let var = self.conv(sq, sqq.scale, &mean, &[0.0], 1, D, r.var.qp())?;
-        let inv = self.g.q8(&[1, 1, self.t, 1], r.inv.qp())?;
+        let inv = self.q8(&[1, 1, self.t, 1], r.inv.qp())?;
         self.op(OP_RSQRT, &[var], &[inv])?;
-        Ok((self.bin(OP_MUL, d, inv, D as u32, nq)?, nq))
+        let n = self.bin(OP_MUL, d, inv, D as u32, r.n.qp())?;
+        let nq = self.qps[&n];
+        Ok((n, nq))
     }
 }
 
 pub(crate) fn build<G: Q8>(g: &mut G, w: &Weights, r: &Ranges, t: usize) -> Result<Built, String> {
-    let mut b = Gb { g, t: t as u32, ops: Vec::new() };
+    let mut b = Gb { g, t: t as u32, ops: Vec::new(), qps: Default::default(), widened: 0 };
     let tt = t as u32;
     let xq = r.x.qp();
-    let x = b.g.q8(&[1, 1, tt, D as u32], xq)?;
+    let x = b.q8(&[1, 1, tt, D as u32], xq)?;
     let (n1, n1q) = b.ln(x, xq, &r.ln1)?;
     let (qq, kq, vq, sq, cq) = (r.q.qp(), r.k.qp(), r.v.qp(), r.scores.qp(), r.ctx.qp());
     let mut heads = Vec::with_capacity(HEADS + 1);
@@ -301,18 +326,18 @@ pub(crate) fn build<G: Q8>(g: &mut G, w: &Weights, r: &Ranges, t: usize) -> Resu
         let kh = b.conv(n1, n1q.scale, &w.k[w0..w1], &w.bk[c0..c1], HD, D, kq)?;
         let vh = b.conv(n1, n1q.scale, &w.v[w0..w1], &w.bv[c0..c1], HD, D, vq)?;
         let (fx, fy) = (b.g.boolean(false)?, b.g.boolean(true)?);
-        let s = b.g.q8(&[1, 1, tt, tt], sq)?;
+        let s = b.q8(&[1, 1, tt, tt], sq)?;
         b.op(OP_BATCH_MATMUL, &[qh, kh, fx, fy], &[s])?;
         let beta = b.g.float(1.0)?;
-        let p = b.g.q8(&[1, 1, tt, tt], UNIT)?;
+        let p = b.q8(&[1, 1, tt, tt], UNIT)?;
         b.op(OP_SOFTMAX, &[s, beta], &[p])?;
         let (fx, fy) = (b.g.boolean(false)?, b.g.boolean(false)?);
-        let c = b.g.q8(&[1, 1, tt, HD as u32], cq)?;
+        let c = b.q8(&[1, 1, tt, HD as u32], cq)?;
         b.op(OP_BATCH_MATMUL, &[p, vh, fx, fy], &[c])?;
         heads.push(c);
     }
     heads.push(b.g.int(3)?);
-    let ctx = b.g.q8(&[1, 1, tt, D as u32], cq)?;
+    let ctx = b.q8(&[1, 1, tt, D as u32], cq)?;
     b.op(OP_CONCATENATION, &heads, &[ctx])?;
     let ao = b.conv(ctx, cq.scale, &w.o, &w.bo, D, D, r.ao.qp())?;
     let rq = r.res1.qp();
@@ -322,15 +347,16 @@ pub(crate) fn build<G: Q8>(g: &mut G, w: &Weights, r: &Ranges, t: usize) -> Resu
     let f = b.conv(n2, n2q.scale, &w.w1, &w.b1, F, D, fq)?;
     // 1.702 f: f's bytes at 1.702 times its scale (the MUL only rescales)
     let k = b.g.q8_const(&[1], GELU_K / 127.0, vec![127])?;
+    b.qps.insert(k, Qp { scale: GELU_K / 127.0, zp: 0 });
     let fs = b.bin(OP_MUL, f, k, F as u32, Qp { scale: fq.scale * GELU_K, zp: fq.zp })?;
-    let sig = b.g.q8(&[1, 1, tt, F as u32], UNIT)?;
+    let sig = b.q8(&[1, 1, tt, F as u32], UNIT)?;
     b.op(OP_LOGISTIC, &[fs], &[sig])?;
-    let gq = r.g.qp();
-    let gl = b.bin(OP_MUL, f, sig, F as u32, gq)?;
-    let o2 = b.conv(gl, gq.scale, &w.w2, &w.b2, D, F, r.o2.qp())?;
+    let gl = b.bin(OP_MUL, f, sig, F as u32, r.g.qp())?;
+    let gs = b.qps[&gl].scale;
+    let o2 = b.conv(gl, gs, &w.w2, &w.b2, D, F, r.o2.qp())?;
     let yq = r.y.qp();
     let y = b.bin(OP_ADD, res1, o2, D as u32, yq)?;
-    Ok(Built { input: x, xq, outs: [n1, res1, n2, y], outq: [n1q, rq, n2q, yq], ops: b.ops })
+    Ok(Built { input: x, xq, outs: [n1, res1, n2, y], outq: [n1q, rq, n2q, yq], ops: b.ops, widened: b.widened })
 }
 
 pub(crate) fn op_name(ty: i32) -> &'static str {
@@ -440,7 +466,10 @@ mod imp {
         let want = std::env::var("RTRANSLATOR_NPU_DEVICE").unwrap_or_default();
         let dev: &Dev = if want.is_empty() { devs.iter().find(|d| d.ty == 4) } else { devs.iter().find(|d| d.name.contains(&want)) }
             .ok_or_else(|| format!("{head} failed: no accelerator"))?;
-        let head = format!("{head} dev={}", dev.name);
+        // magi.209: the driver's NNAPI feature level (RSQRT on int8 needs level 7: 1000007)
+        let mut level = 0i64;
+        unsafe { (api.device_level)(dev.h, &mut level) };
+        let head = format!("{head} dev={} level={level}", dev.name);
         let e = |s: String| format!("{head} failed: {s}");
         let t0 = std::time::Instant::now();
         let w = weights(l).map_err(e)?;
@@ -480,6 +509,7 @@ mod imp {
         let outs: [Vec<f32>; 4] = [deq[0].clone(), deq[1].clone(), deq[2].clone(), deq[3].clone()];
         let c = cosines(&outs, test);
         let pass = c[3] >= MIN_COSINE && best < cpu_ms;
+        let head = format!("{head} mul_widened={}", built.widened);
         Ok(format!("{head} refused=none compile={compile_ms:.0}ms first={:.1}ms best={best:.1}ms cos_n1={:.4} cos_res1={:.4} cos_n2={:.4} cos_y={:.4} faster={} pass={pass}",
             times[0], c[0], c[1], c[2], c[3], best < cpu_ms))
     }
@@ -676,6 +706,26 @@ mod tests {
         } }
     }
 
+    /// NNAPI's MUL rule (output_scale > input1_scale * input2_scale) holds for every MUL the builder makes, also
+    /// when a calibrated range is far too narrow for it
+    #[test]
+    fn every_mul_meets_nnapi_scale_rule() {
+        let l = layer();
+        let t = 8;
+        let x = input(t, 9);
+        let mut cal = pass(&l, &x, t).unwrap();
+        cal.r.ln1.n = R { lo: -1e-4, hi: 1e-4 };   // a normed range that breaks the rule unless widened
+        let w = weights(&l).unwrap();
+        let mut e = Emu::default();
+        let built = build(&mut e, &w, &cal.r, t).unwrap();
+        assert!(built.widened >= 1);
+        for (code, ins, outs) in &e.ops {
+            if *code != OP_MUL { continue; }
+            let s = |i: u32| e.qp[i as usize].map(|q| q.scale).unwrap_or(0.0);
+            assert!(s(outs[0]) > s(ins[0]) * s(ins[1]), "MUL {ins:?} -> {outs:?}");
+        }
+    }
+
     #[test]
     fn qp_covers_range_with_exact_zero() {
         let r = R { lo: -3.0, hi: 5.0 };
@@ -701,6 +751,7 @@ mod tests {
         let c = cosines(&[outs[0].clone(), outs[1].clone(), outs[2].clone(), outs[3].clone()], &test);
         eprintln!("int8 emulation cosines on an unseen input: n1 {:.4} res1 {:.4} n2 {:.4} y {:.4}", c[0], c[1], c[2], c[3]);
         assert!(c.iter().all(|v| v.is_finite()));
+        eprintln!("MUL outputs widened: {}", built.widened);
         assert!(c[0] > 0.98 && c[1] > 0.98 && c[3] > 0.97, "cosines {c:?}");
     }
 }
