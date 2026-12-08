@@ -317,10 +317,55 @@ public class Recognizer extends NeuralNetworkApi {
                     : OnnxTensor.createTensor(onnxEnv, FloatBuffer.wrap(m), shape);
                  OrtSession.Result out = enc.run(java.util.Collections.singletonMap("input_features", input))) {
                 android.util.Log.i("performance", "warm-up: pre ops + encoder (" + frames + " frames) in " + (SystemClock.elapsedRealtime() - t0) + "ms");
+                warmUpDecoderLocked((OnnxTensor) out.get(0));
             }
         } catch (Exception | UnsatisfiedLinkError e) {
             android.util.Log.w("performance", "warm-up failed: " + e.getClass().getSimpleName());
         }
+    }
+
+    /**
+     * magi.204: the decoder warmed too, one row and two rows (the centre mic), 3 tokens each, on the warm-up's
+     * encoding. Device 12-08 18:33:27: the first two-language part took 1,788 ms of encoder and 6,018 ms of decoder for
+     * 3.2 s of speech (548-667 ms of encoder afterwards). Nothing is reported.
+     */
+    private void warmUpDecoderLocked(OnnxTensor encoded) {
+        if (encoded == null || cacheInitSession == null || decoderSession == null) return;
+        long t0 = SystemClock.elapsedRealtime();
+        int ja = getLanguageID("ja"), ne = getLanguageID("ne");
+        int[] jaPrefix = {START_TOKEN_ID, ja, TRANSCRIBE_TOKEN_ID, NO_TIMESTAMPS_TOKEN_ID};
+        int[] nePrefix = {START_TOKEN_ID, ne, TRANSCRIBE_TOKEN_ID, NO_TIMESTAMPS_TOKEN_ID};
+        try {
+            try (OrtSession.Result init = cacheInitSession.run(java.util.Collections.singletonMap("encoder_hidden_states", encoded))) {
+                ai.onnxruntime.WhisperDecoder.decode(decoderSession, encoderKV(init), new int[][]{jaPrefix}, new int[]{decodeMode("ja")}, getNeAllowedMask(), 3, true);
+            }
+            if (cacheInitBatchSession != null) {
+                long[] shape = encoded.getInfo().getShape();
+                FloatBuffer fb = encoded.getFloatBuffer();
+                int n = fb.remaining();
+                float[] two = new float[2 * n];
+                fb.get(two, 0, n);
+                System.arraycopy(two, 0, two, n, n);
+                try (OnnxTensor batched = OnnxTensor.createTensor(onnxEnv, FloatBuffer.wrap(two), new long[]{2, shape[1], shape[2]});
+                     OrtSession.Result init2 = cacheInitBatchSession.run(java.util.Collections.singletonMap("encoder_hidden_states", batched))) {
+                    ai.onnxruntime.WhisperDecoder.decode(decoderSession, encoderKV(init2), new int[][]{jaPrefix, nePrefix},
+                            new int[]{decodeMode("ja"), decodeMode("ne")}, getNeAllowedMask(), 3, true);
+                }
+            }
+            android.util.Log.i("performance", "warm-up: decoder (1 and 2 rows) in " + (SystemClock.elapsedRealtime() - t0) + "ms");
+        } catch (Exception | UnsatisfiedLinkError e) {
+            android.util.Log.w("performance", "warm-up of the decoder failed: " + e.getClass().getSimpleName());
+        }
+    }
+
+    /** the 24 encoder key / value tensors of a cache initializer's result, in the decoder's order */
+    private static OnnxTensor[] encoderKV(OrtSession.Result init) {
+        OnnxTensor[] kv = new OnnxTensor[24];
+        for (int i = 0; i < 12; i++) {
+            kv[2 * i] = (OnnxTensor) init.get("present." + i + ".encoder.key").get();
+            kv[2 * i + 1] = (OnnxTensor) init.get("present." + i + ".encoder.value").get();
+        }
+        return kv;
     }
 
     private static void closeAll(java.util.List<OrtSession> sessions) {
@@ -1122,6 +1167,20 @@ public class Recognizer extends NeuralNetworkApi {
                             //as 「庭園です」) is not that language: dropped
                             if (isWrongScript(t1, bareLanguage(data.languageCode))) t1 = UNDEFINED_TEXT;
                             if (isWrongScript(t2, bareLanguage(data.languageCode2))) t2 = UNDEFINED_TEXT;
+                            //magi.204: one row dropped, the other row not Japanese and not ahead of it: Whisper judged the
+                            //speech the dropped row's language, the row left is its text under the wrong language (device
+                            //12-08 18:36-18:38, ja+vi: Japanese row [(und)] at -1.34, a Vietnamese row at -1.73 translated as
+                            //「もし銃が鳴ったら…」). Not translated; Gemini can still bring the Japanese back below
+                            boolean drop1 = UNDEFINED_TEXT.equals(t1), drop2 = UNDEFINED_TEXT.equals(t2);
+                            if (drop1 != drop2) {
+                                String leftCode = drop1 ? data.languageCode2 : data.languageCode;
+                                double leftScore = drop1 ? outputProbability2 : outputProbability1, goneScore = drop1 ? outputProbability1 : outputProbability2;
+                                if (!"ja".equals(bareLanguage(leftCode)) && goneScore >= leftScore) {
+                                    android.util.Log.i("result", "row " + (drop1 ? 2 : 1) + " (" + bareLanguage(leftCode) + ", " + Math.round(leftScore * 100) / 100.0
+                                            + ") not used: the dropped row scored higher (" + Math.round(goneScore * 100) / 100.0 + ")");
+                                    if (drop1) t2 = UNDEFINED_TEXT; else t1 = UNDEFINED_TEXT;
+                                }
+                            }
                             boolean neFirst = "ne".equals(bareLanguage(data.languageCode)), neSecond = "ne".equals(bareLanguage(data.languageCode2));
                             boolean neWins = (neFirst && outputProbability1 >= outputProbability2) || (neSecond && outputProbability2 > outputProbability1);
                             //magi.202: Nepali by a hair is not Nepali. Device 12-08 16:31:04: 「お、はい」 -1.114 against a Nepali row
@@ -1167,8 +1226,12 @@ public class Recognizer extends NeuralNetworkApi {
                                     //Vietnamese speech, and Gemini's Japanese for it must not replace it
                                     String otherRow = jaRow == 1 ? t2 : t1;
                                     String otherCode = jaRow == 1 ? data.languageCode2 : data.languageCode;
+                                    //magi.204: or the other row is unsure (device 12-08 18:35:43: 「スケロ」 -2.47 against a Vietnamese
+                                    //-1.64, translated as 「もし銃が鳴ったら…」): Gemini's Japanese is weighed then
+                                    double otherScore = jaRow == 1 ? s2 : s1;
                                     boolean jaAhead = jaRow != 0 && (otherRow == null || UNDEFINED_TEXT.equals(otherRow)
-                                            || "ne".equals(bareLanguage(otherCode)) || (jaRow == 1 ? s1 >= s2 : s2 >= s1));
+                                            || "ne".equals(bareLanguage(otherCode)) || (jaRow == 1 ? s1 >= s2 : s2 >= s1)
+                                            || otherScore < OTHER_ROW_UNSURE);
                                     if (jaRow == 0 || !jaAhead) {
                                         clearCompare();
                                     } else if (!resolveCompareGemini()) {
@@ -1446,6 +1509,8 @@ public class Recognizer extends NeuralNetworkApi {
 
     /** magi.202: how far the Nepali row must be ahead of the other language's kept row (average log probability) */
     static final double NE_MIN_LEAD = 0.1;
+    /** magi.204: a non-Japanese row this unsure (average log probability) does not keep Gemini's Japanese out */
+    static final double OTHER_ROW_UNSURE = -1.3;
     /** magi.202: setting key of {@link #dualCut} */
     public static final String DUAL_CUT_KEY = "dualCutInput";
 

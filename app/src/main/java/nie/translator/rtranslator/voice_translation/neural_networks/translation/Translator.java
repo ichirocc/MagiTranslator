@@ -541,6 +541,38 @@ public class Translator extends NeuralNetworkApi {
         t.start();
     }
 
+    private volatile boolean preloadJaViTried = false;
+
+    /**
+     * magi.204: Japanese <-> Vietnamese loads HY-MT ahead, while nothing runs, so the first sentence Gemini Nano does
+     * not translate (rejected, no answer) does not wait for it (device 12-08 18:34:37: model switched -1 -> 8 took
+     * 4.3 s, the sentence 9.5 s, the next one waited 4.2 s). Once per pair; skipped when HY-MT is not installed, when
+     * memory is short (switchModelSync refuses), during a recognition or a translation (the next poll asks again).
+     */
+    public void preloadJaVi(CustomLocale a, CustomLocale b) {
+        if (preloadJaViTried || a == null || b == null) return;
+        boolean jaVi = ("ja".equals(a.getCode()) && "vi".equals(b.getCode())) || ("vi".equals(a.getCode()) && "ja".equals(b.getCode()));
+        if (!jaVi || !isHyMtDownloaded() || mode == HY_MT) return;
+        if (translationLock.isLocked() || translating.get() > 0 || nie.translator.rtranslator.voice_translation.neural_networks.voice.Recognizer.isActive()) return;
+        preloadJaViTried = true;
+        preloading = true;
+        Thread t = new Thread(() -> {
+            long t0 = android.os.SystemClock.elapsedRealtime();
+            if (!translationLock.tryLock()) { preloadJaViTried = false; preloading = false; return; }
+            try {
+                if (mode != HY_MT) switchModelSync(HY_MT);
+                Log.i("translation", "HY-MT preloaded in " + (android.os.SystemClock.elapsedRealtime() - t0) + "ms");
+            } catch (Exception | OutOfMemoryError | UnsatisfiedLinkError e) {
+                Log.i("translation", "HY-MT preload skipped: " + e.getClass().getSimpleName());
+            } finally {
+                translationLock.unlock();
+                preloading = false;
+            }
+        }, "hymtPreload");
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.start();
+    }
+
     // one idle thread: reads the conversation into PLaMo's cache after a translation (PlamoTranslator.warmUp)
     private final java.util.concurrent.ExecutorService plamoWarmExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "plamoWarmUp");
