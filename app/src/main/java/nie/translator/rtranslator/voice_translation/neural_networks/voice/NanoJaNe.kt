@@ -97,6 +97,14 @@ object NanoJaNe {
         if (model != null || System.currentTimeMillis() < unusableUntil || !preparing.compareAndSet(false, true)) return
         scope.launch {
             try {
+                //magi.199: AICore refuses an app with no activity on screen (BACKGROUND_USE_BLOCKED). Prepared from
+                //Global.onCreate, before the first activity started, the model was found AVAILABLE, refused, the
+                //other stages tried for nothing and Nano set aside for 10 minutes (device log 12-08 09:45: no Nano
+                //translation at all that session). Waits for the screen (up to 2 minutes) and, if still refused, is
+                //tried again at the next use instead of resting
+                var waitedForScreen = 0
+                while (!nie.translator.rtranslator.tools.AppForeground.isForeground() && waitedForScreen < 240) { kotlinx.coroutines.delay(500); waitedForScreen++ }
+                var background = false
                 //STABLE first (device magi.150: nano-v4-full is STABLE; asking PREVIEW first cost two FEATURE_NOT_FOUND
                 //stack traces of ML Kit in every log and ~25 ms); PREVIEW stays as the fallback
                 for ((stage, pref) in listOf(ModelReleaseStage.STABLE to ModelPreference.FULL, ModelReleaseStage.STABLE to ModelPreference.FAST,
@@ -126,9 +134,12 @@ object NanoJaNe {
                         }
                     } catch (e: Exception) {
                         Log.w(TAG, "$label: ${describe(e)}")
+                        if (describe(e).contains("BACKGROUND_USE_BLOCKED")) background = true
                     }
                     m.close()
+                    if (background) break
                 }
+                if (background) { Log.w(TAG, "background use refused: tried again at the next use on screen"); return@launch }
                 unusableUntil = System.currentTimeMillis() + RETRY_MS
                 Log.w(TAG, "no Gemini Nano $MIN_NANO_VERSION+ on this device: the existing translation is used")
             } finally {

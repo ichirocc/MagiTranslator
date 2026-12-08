@@ -757,6 +757,9 @@ public class Translator extends NeuralNetworkApi {
         return currentMode;
     }
 
+    /** magi.199: a rescue ran the Java heap out once: not tried again (each try would cost the same and fail) */
+    private volatile boolean madladRescueOutOfMemory;
+
     /** true while translating speech (conversation / walkie-talkie): no slow Madlad rescue then */
     private volatile boolean liveTranslation;
 
@@ -772,11 +775,21 @@ public class Translator extends NeuralNetworkApi {
         // sentence, while its result was rejected each time (device 2026-12-03, distant TV speech flagged NUMBER_LOST);
         // it also unloaded PLaMo's cache neighbour and the next PLaMo call re-read 600+ tokens (8-12 s)
         if (liveTranslation) { Log.i("plamo", "critical problem: rescue skipped in a voice mode"); return null; }
-        if (mode != MADLAD_CACHE) switchModelSync(MADLAD_CACHE);
-        if (mode != MADLAD_CACHE) return null;
-        Log.i("plamo", "critical problem: asking Madlad 3B int4");
-        String out = silentTranslate(text, src, tgt, JA_NE_BEAM_SIZE);   //the jane library's ja<->ne beam
-        return out == null || out.trim().isEmpty() ? null : out;
+        if (madladRescueOutOfMemory) { Log.i("plamo", "critical problem: rescue skipped (Madlad ran out of memory before)"); return null; }
+        //magi.199: a failed rescue keeps PLaMo's translation. Device log 12-08 09:52: the rescue of one sentence of a
+        //long text ran the Java heap out (OutOfMemoryError, an Error, not an Exception) and the whole text's
+        //translation failed (OUT_OF_MEMORY) after 4 minutes of PLaMo work
+        try {
+            if (mode != MADLAD_CACHE) switchModelSync(MADLAD_CACHE);
+            if (mode != MADLAD_CACHE) return null;
+            Log.i("plamo", "critical problem: asking Madlad 3B int4");
+            String out = silentTranslate(text, src, tgt, JA_NE_BEAM_SIZE);   //the jane library's ja<->ne beam
+            return out == null || out.trim().isEmpty() ? null : out;
+        } catch (OutOfMemoryError e) {
+            Log.w("plamo", "critical problem: Madlad rescue out of memory, PLaMo's translation kept (no more rescues this session)");
+            madladRescueOutOfMemory = true;
+            return null;
+        }
     }
 
     /** Reloads the onnx translation model synchronously (only one big model stays in RAM). */
