@@ -788,6 +788,15 @@ public class Translator extends NeuralNetworkApi {
         } catch (OutOfMemoryError e) {
             Log.w("plamo", "critical problem: Madlad rescue out of memory, PLaMo's translation kept (no more rescues this session)");
             madladRescueOutOfMemory = true;
+            //desk check magi.199: the heap stays full while Madlad is loaded, and the next sentences need it: unloaded
+            //(loaded again only if a later translation asks for Madlad itself)
+            try {
+                synchronized (langResourcesLock) {
+                    if (mode == MADLAD_CACHE) { onnxTranslationModelCleanup(mode); releasedMode = MADLAD_CACHE; mode = -1; }   //as a release on memory pressure
+                }
+            } catch (Throwable t) {
+                Log.w("plamo", "Madlad not unloaded after the rescue failed: " + t);
+            }
             return null;
         }
     }
