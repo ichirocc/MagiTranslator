@@ -120,6 +120,7 @@ public class Recorder {
     private long manualLastSpeechMillis = 0;
     /** Manual mode with phrase splitting (PhraseSplit): when the last part was cut off and handed on, 0 for none. Audio thread. */
     private long phraseCutMillis = 0;
+    private long partSpeechStartMillis = 0;
     /** Manual mode: cut the recording at pauses and hand on each part while recording goes on (simultaneous translation). */
     private volatile boolean phraseSplitting = false;
     /** Conversation mode: a manual recording does not end at a silence, only on a tap or after a long idle time. */
@@ -666,7 +667,7 @@ public class Recorder {
                                 // conversation mode, nothing said yet: the silence before the first words is dropped too
                                 executeSkip(now, PhraseSplit.silenceKeepSamples(sampleRate));
                             } else if (isManualMode && phraseSplitting && PhraseSplit.shouldCut(now, manualLastSpeechMillis,
-                                    phraseCutMillis, getMBufferRangeSize(startVoiceIndex, tailIndex), sampleRate) && phraseGateOpen()) {
+                                    phraseCutMillis, getMBufferRangeSize(startVoiceIndex, tailIndex), sampleRate, partSpeechStartMillis) && phraseGateOpen()) {
                                 // a pause: the part so far is recognised and translated now, recording goes on
                                 executePhrase(now);
                             }
@@ -699,6 +700,7 @@ public class Recorder {
         //vadChunkFill = 0;
         mLastVoiceHeardMillis = Long.MAX_VALUE;
         manualLastSpeechMillis = 0;
+        partSpeechStartMillis = 0;
         phraseCutMillis = 0;
         manualSessionStartMillis = System.currentTimeMillis();
         highPass.reset();   //magi.187: a new recording
@@ -746,6 +748,7 @@ public class Recorder {
 
         mLastVoiceHeardMillis = Long.MAX_VALUE;
         manualLastSpeechMillis = 0;
+        partSpeechStartMillis = 0;
         phraseCutMillis = 0;
         startVoiceIndex = 0;
 
@@ -758,6 +761,7 @@ public class Recorder {
     private void executeDismiss() {
         mLastVoiceHeardMillis = Long.MAX_VALUE;
         manualLastSpeechMillis = 0;
+        partSpeechStartMillis = 0;
         phraseCutMillis = 0;
     }
 
@@ -783,7 +787,8 @@ public class Recorder {
     private int deadWindows = 0;   //audio thread only
     private volatile boolean nsHeldOff = false;
     /** magi.210: a 5 s window whose loudest read stays below this is a dead microphone, not a quiet room */
-    static final double DEAD_LEVEL = 60;
+    //magi.212: device log magi.211: quiet rooms at max 6-54 were taken for a dead microphone at 60; only zeros now
+    static final double DEAD_LEVEL = 2;
     private boolean reopenRecord = false;   //under lifecycleLock
 
     /** magi.210: whether the system gives this recording silence instead of the microphone (Android 10+) */
@@ -1010,7 +1015,12 @@ public class Recorder {
             if (level > windowMaxLevel) windowMaxLevel = level;   //for the "silence dropped" line
             boolean near = noiseGate.isNear(level);
             if (!isSystemSpeaking) noiseGate.observe(level);
-            if (vad != null && near && anySpeechChunk(buffer, begin, end)) manualLastSpeechMillis = System.currentTimeMillis();
+            if (vad != null && near && anySpeechChunk(buffer, begin, end)) {
+                long t = System.currentTimeMillis();
+                //magi.212: the first speech since the last cut (the minimum part length counts from here)
+                if (manualLastSpeechMillis <= phraseCutMillis || partSpeechStartMillis <= phraseCutMillis) partSpeechStartMillis = t;
+                manualLastSpeechMillis = t;
+            }
             return true;
         }
     }

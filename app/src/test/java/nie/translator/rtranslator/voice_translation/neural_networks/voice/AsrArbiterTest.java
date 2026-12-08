@@ -29,13 +29,27 @@ public class AsrArbiterTest {
         is("Latin -> whisper", false, p.gemini);
         //a short real reply when Whisper also heard it: Gemini (a tie)
         p = AsrArbiter.pick("はい。", "はい。", -0.2, 6772, names, null);
-        is("はい tie -> gemini", true, p.gemini && !p.drop);
+        is("はい tie, sure whisper -> whisper (magi.212, same text)", false, p.gemini || p.drop);
         //Whisper unsure, otherwise equal
         p = AsrArbiter.pick("車椅子に移乗します。", "車椅子に移乗します。", -1.3, 5000, names, null);
         is("unsure whisper -> gemini", true, p.gemini);
         //the same name said again: not a copy (Gemini has it too)
         p = AsrArbiter.pick("鈴木さんをトイレに誘導します。", "鈴木さんをトイレに誘導します。", -0.1, 5000, names, "鈴木さんを居室に");
-        is("same name again -> tie gemini", true, p.gemini);
+        is("same name again -> tie, sure whisper (same text)", false, p.gemini);
+        // ---- magi.212 ----
+        //a tie: Whisper sure (>= -0.35) wins, unsure Gemini wins
+        p = AsrArbiter.pick("車椅子に移動します。", "車椅子に移動しますね。", -0.3, 5000, names, null);
+        is("tie, whisper -0.30 -> whisper", false, p.gemini);
+        p = AsrArbiter.pick("車椅子に移動します。", "車椅子に移動しますね。", -0.4, 5000, names, null);
+        is("tie, whisper -0.40 -> gemini", true, p.gemini);
+        //「はい」 in 6 s that is mostly kept silence (voiced 600 ms): not tiny
+        p = AsrArbiter.pick("はい。", null, 0, 6000, 600, names, null);
+        is("short voiced はい kept", true, p.gemini && !p.drop);
+        p = AsrArbiter.pick("ピコ。", null, 0, 6152, 5200, names, null);
+        is("ピコ over 5 s of sound dropped", true, p.drop);
+        is("anchored care word", true, AsrArbiter.anchored("トイレに誘導します", names));
+        is("anchored name", true, AsrArbiter.anchored("古田さん", names));
+        is("FLEURS ja on Nepali not anchored", false, AsrArbiter.anchored("この動画はここまでです。", names));
         //Whisper dropped, Gemini a real sentence: kept
         p = AsrArbiter.pick("伊藤さんを", null, 0, 3188, names, null);
         is("short part kept", true, p.gemini && !p.drop);
@@ -59,8 +73,8 @@ public class AsrArbiterTest {
         p = AsrArbiter.pick("お願いします", "田中さんを食堂までお連れして、お昼ご飯の準備をお願いします", -0.2, 9000, names, null);
         is("short gemini -> whisper", false, p.gemini);
         //SpO2 is a care word said as letters, not Latin noise
-        p = AsrArbiter.pick("SpO2は98です。", "エスピーオーツーは98です。", -0.2, 3000, names, null);
-        is("SpO2 not latin -> gemini", true, p.gemini);
+        p = AsrArbiter.pick("SpO2は98です。", "エスピーオーツーは98です。", -0.4, 3000, names, null);
+        is("SpO2 not latin -> gemini", true, p.gemini && !p.why.contains("g-latin"));
         //magi.150: Gemini heard 入浴 as ニューヨーク; Whisper's care word wins, and the context point is Gemini's only
         p = AsrArbiter.pick("ニューヨークの準備をします。", "入浴の準備をします。", -0.3, 3000, names, "お風呂の後に入浴の準備")
         ;
