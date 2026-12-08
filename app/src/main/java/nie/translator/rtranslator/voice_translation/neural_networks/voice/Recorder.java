@@ -346,8 +346,14 @@ public class Recorder {
     }
 
     public void startRecording() {
+        userStartMillis = System.currentTimeMillis();   //magi.212: a button press (the automatic restarts use start())
         start();
     }
+
+    /** magi.212: when a button last started the recording (0: the dead-microphone check was used for it) */
+    private volatile long userStartMillis = 0;
+    /** magi.212: the dead-microphone check looks only this long after a button press */
+    static final long DEAD_CHECK_MILLIS = 20_000;
 
     /**
      * Manual mode: the recording is cut at the speaker's pauses and each part is handed on through
@@ -816,14 +822,19 @@ public class Recorder {
             //magi.210: device log 2026-12-09 02:47:03-35: the first manual recording after opening the screen got only
             //zeros for 32 s (max level 20-34) while the next ones were fine. Android silences a capture it gives to
             //another client (isClientSilenced): the recording is then opened again (at most once a minute)
-            //Not every silencing is reported: two manual windows in a row near zero (a quiet room is ~100-400 here) are
-            //treated the same, and a noise suppressor on that recording is left off until the screen is opened again
-            //(the log above: noise suppressor on, then 27 s at 20-34)
-            deadWindows = isManualMode && windowMaxLevel < DEAD_LEVEL ? deadWindows + 1 : 0;
+            //Not every silencing is reported: two manual windows in a row near zero right after a button press, with
+            //nothing heard since, are treated the same, and a noise suppressor on that recording is left off until the
+            //screen is opened again (the log above: noise suppressor on, then 27 s at 20-34 after the press).
+            //magi.212: a quiet room is 7-20 too (device 12-09 04:26-04:28): between parts, with nobody speaking, the
+            //recording was opened again every minute; only the first 20 s after a press count now
+            long sincePress = now - userStartMillis;
+            boolean afterPress = userStartMillis != 0 && sincePress >= 0 && sincePress < DEAD_CHECK_MILLIS && manualLastSpeechMillis == 0;
+            deadWindows = isManualMode && afterPress && windowMaxLevel < DEAD_LEVEL ? deadWindows + 1 : 0;
             boolean dead = deadWindows >= 2;
             if ((silenced || dead) && now - lastReopenMillis > 60_000) {
                 lastReopenMillis = now;
                 deadWindows = 0;
+                userStartMillis = 0;   //once per press
                 if (dead && noiseSuppressor != null) nsHeldOff = true;
                 Log.w(TAG, (silenced ? "the microphone is silenced by the system" : "the microphone gives near zero for 10 s")
                         + (nsHeldOff ? " (noise suppressor left off)" : "") + ": opening the recording again");

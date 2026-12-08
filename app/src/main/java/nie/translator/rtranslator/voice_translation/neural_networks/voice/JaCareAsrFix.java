@@ -151,6 +151,10 @@ public final class JaCareAsrFix {
             // 褥瘡 written in kana (じょくそう: Whisper rarely knows the kanji; the glossary has 褥瘡 only)
             Pattern.compile("(おむつ交換|オムツ交換|おむつ|オムツ|清拭|体位変換|洗髪|整容|口腔ケア)(の)?解除(?=を|し|す|さ|お願い|、|。|$)"),
             Pattern.compile("じょくそう|ジョクソウ|褥そう|じょく瘡"),
+            // magi.212 (device 12-09 04:26, said 「…ベッドに移乗してください」): Gemini 「ベッド2上して」 (に as 2, 移乗 as 上),
+            // Whisper 「ベッドに上乗せください」; neither is a phrase after a bed or a chair
+            Pattern.compile(PLACE + "[2２]上(?=し|す|さ)"),
+            Pattern.compile(PLACE + "(に|へ)上乗せ(?:して)?(?=ください|お願い)"),
     };
     private static final String[] TO = {"$1$2移乗", "$1$2移乗を", "移乗$2", "$1の移乗を", "移乗を", "目薬",
             "$1$2介助", "$1清拭", "口腔", "誤嚥", "嚥下", "更衣", "端座位", "摘便", "胃ろう",
@@ -167,7 +171,8 @@ public final class JaCareAsrFix {
             "車椅子", "$1$2介助",
             "入浴", "$1の介助を", "居室",
             "勤務", "届",
-            "$1$2介助", "褥瘡"};
+            "$1$2介助", "褥瘡",
+            "$1に移乗", "$1$2移乗して"};
 
     /** the rules here, then the care phrase frames (magi.173, CareFrameFix) */
     /**
