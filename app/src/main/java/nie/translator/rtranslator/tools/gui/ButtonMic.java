@@ -332,9 +332,39 @@ public class ButtonMic extends DeactivableButton {
         }
     }
 
+    /**
+     * magi.210: the listening look (mic icon made transparent, the three volume lines shown) undone. A button turned
+     * off while it was listening kept it when no onVoiceEnded came after (screenshot 2026-12-06: the Japanese button
+     * dark and empty, no mic icon, while the automatic button was on).
+     */
+    private void clearListeningLook() {
+        isListening = false;
+        volumeLevel = -1;
+        if (animationVoice != null) {
+            animationVoice.cancel();
+            animationVoice = null;
+        }
+        if (leftLine != null && centerLine != null && rightLine != null) {
+            leftLine.setVisibility(GONE);
+            centerLine.setVisibility(GONE);
+            rightLine.setVisibility(GONE);
+        }
+        if (getDrawable() != null && currentColor != null) {
+            getDrawable().setColorFilter(new PorterDuffColorFilter(currentColor.iconColor.getDefaultColor(), PorterDuff.Mode.SRC_IN));
+        }
+    }
+
     @Override
     public void deactivate(int reason) {
         super.deactivate(reason);
+        try {
+            deactivateLook(reason);
+        } finally {
+            clearListeningLook();
+        }
+    }
+
+    private void deactivateLook(int reason) {
         switch (reason) {
             case DEACTIVATED_FOR_MISSING_MIC_PERMISSION:
                 //setImageDrawable(getDrawable(R.drawable.mic));

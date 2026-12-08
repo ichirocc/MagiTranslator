@@ -11,6 +11,7 @@ public class JaCareAsrFixTest {
 
     public static void main(String[] args) {
         newYorkIsBathing();
+        diaperChangeAndPressureSore();
         // device log magi.29
         eq("フルタさんをベッドに移乗して", JaCareAsrFix.fix("フルタさんをベッドに異常して"));
         eq("車椅子からベッドに移乗をしてください", JaCareAsrFix.fix("車椅子からベッドに上をしてください"));
@@ -178,5 +179,12 @@ public class JaCareAsrFixTest {
         // a real New York and a real venue are left alone
         eq("ニューヨークに行きました。", JaCareAsrFix.fix("ニューヨークに行きました。"));
         eq("会場を準備します。", JaCareAsrFix.fix("会場を準備します。"));
+    }
+
+    /** magi.210: settings test 12-09 02:37 */
+    static void diaperChangeAndPressureSore() {
+        eq("おむつ交換の介助をお願いします", JaCareAsrFix.fix("おむつ交換の解除をお願いします"));
+        eq("褥瘡の処置をします", JaCareAsrFix.fix("じょくそうの処置をします"));
+        eq("ロックの解除をお願いします", JaCareAsrFix.fix("ロックの解除をお願いします"));
     }
 }

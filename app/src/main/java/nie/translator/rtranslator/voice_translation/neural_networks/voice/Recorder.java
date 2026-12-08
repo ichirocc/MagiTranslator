@@ -713,6 +713,15 @@ public class Recorder {
             if (destroyed) {
                 releaseNoiseSuppressor();
                 if (mAudioRecord != null) mAudioRecord.release();
+            } else if (reopenRecord) {
+                //magi.210: a silenced recording: a new AudioRecord (executeStart opens one when there is none)
+                reopenRecord = false;
+                pendingStart = false;
+                executeStopAudioRecord();
+                releaseNoiseSuppressor();
+                if (mAudioRecord != null) mAudioRecord.release();
+                mAudioRecord = null;
+                executeStart();
             } else if (pendingStart) {
                 executeStart();
             } else {
@@ -770,6 +779,24 @@ public class Recorder {
     }
 
     private long silenceDroppedMs = 0;   //audio thread only
+    private long lastReopenMillis = 0;   //audio thread only
+    private int deadWindows = 0;   //audio thread only
+    private volatile boolean nsHeldOff = false;
+    /** magi.210: a 5 s window whose loudest read stays below this is a dead microphone, not a quiet room */
+    static final double DEAD_LEVEL = 60;
+    private boolean reopenRecord = false;   //under lifecycleLock
+
+    /** magi.210: whether the system gives this recording silence instead of the microphone (Android 10+) */
+    private boolean clientSilenced() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return false;
+        try {
+            AudioRecord r = mAudioRecord;
+            android.media.AudioRecordingConfiguration c = r == null ? null : r.getActiveRecordingConfiguration();
+            return c != null && c.isClientSilenced();
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
     private long silenceLoggedMillis = 0;
     private double windowMaxLevel = 0;   //audio thread only
 
@@ -782,9 +809,30 @@ public class Recorder {
         if (silenceDroppedMs > 0 && now - silenceLoggedMillis >= 5000) {
             //with the loudest input of the window against the gate: tells a silent / muted microphone (max ~0) from
             //speech kept out by the gate (max near or over the threshold) - the per-buffer "volume" line is gone (magi.144)
+            boolean silenced = clientSilenced();
             Log.d(TAG, "silence dropped: " + silenceDroppedMs + " ms (last 5 s), max level " + Math.round(windowMaxLevel)
                     + ", gate threshold " + Math.round(noiseGate.threshold()) + ", background " + Math.round(noiseGate.background())
-                    + ", amplitude threshold " + global.getAmplitudeThreshold() + (isManualMode ? ", manual" : ""));
+                    + ", amplitude threshold " + global.getAmplitudeThreshold() + (isManualMode ? ", manual" : "") + (silenced ? ", SILENCED by the system" : ""));
+            //magi.210: device log 2026-12-09 02:47:03-35: the first manual recording after opening the screen got only
+            //zeros for 32 s (max level 20-34) while the next ones were fine. Android silences a capture it gives to
+            //another client (isClientSilenced): the recording is then opened again (at most once a minute)
+            //Not every silencing is reported: two manual windows in a row near zero (a quiet room is ~100-400 here) are
+            //treated the same, and a noise suppressor on that recording is left off until the screen is opened again
+            //(the log above: noise suppressor on, then 27 s at 20-34)
+            deadWindows = isManualMode && windowMaxLevel < DEAD_LEVEL ? deadWindows + 1 : 0;
+            boolean dead = deadWindows >= 2;
+            if ((silenced || dead) && now - lastReopenMillis > 60_000) {
+                lastReopenMillis = now;
+                deadWindows = 0;
+                if (dead && noiseSuppressor != null) nsHeldOff = true;
+                Log.w(TAG, (silenced ? "the microphone is silenced by the system" : "the microphone gives near zero for 10 s")
+                        + (nsHeldOff ? " (noise suppressor left off)" : "") + ": opening the recording again");
+                synchronized (lifecycleLock) {
+                    reopenRecord = true;
+                    pendingStart = true;
+                    running = false;
+                }
+            }
             windowMaxLevel = 0;
             silenceDroppedMs = 0;
             silenceLoggedMillis = now;
@@ -842,6 +890,7 @@ public class Recorder {
      */
     private void syncNoiseSuppressor(AudioRecord audioRecord) {
         boolean on = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_NOISE_SUPPRESSOR, false);
+        if (on && nsHeldOff) { releaseNoiseSuppressor(); Log.i(TAG, "noise suppressor: left off (the microphone went silent with it)"); return; }
         if (on && noiseSuppressor != null) return;   //already on this recording
         releaseNoiseSuppressor();
         if (!on) return;

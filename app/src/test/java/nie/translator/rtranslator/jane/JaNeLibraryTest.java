@@ -74,6 +74,10 @@ public class JaNeLibraryTest {
         eq("忘れてしまった。", JaNormalizer.modernize("忘れちゃった。"), "ちゃった -> てしまった");
         eq("薬を飲まなければならないよ。", JaNormalizer.modernize("薬を飲まなきゃよ。").replace("ならないよ", "ならないよ"), "なきゃ at the end");
         eq("कृपया जाँच गरिदिनुहोला कि?", NePostEditor.edit("कृपया कृपया जाँच गरिदिनुहोला कि?"), "कृपया कृपया -> कृपया");
+        // magi.210 (device 12-09 सतोसालाईलाई): a case ending written twice
+        eq("बिरामीलाई पानी दिनुहोस्।", NePostEditor.edit("बिरामीलाईलाई पानी दिनुहोस्।"), "लाईलाई -> लाई");
+        eq("घरको ढोका", NePostEditor.edit("घरकोको ढोका"), "कोको -> को");
+        eq("मामा आमामा", NePostEditor.edit("मामा आमामा"), "मामा kept");
         // similar phrase-book sentences as examples for the model
         {
             ExampleBank eb = new ExampleBank();

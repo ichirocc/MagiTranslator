@@ -26,7 +26,7 @@
 
 use super::npu::{compare, dequant_t};
 use super::{ELayer, NativeEncoder, Norm, D, HD, HEADS};
-use crate::nnapi::{OP_ADD, OP_BATCH_MATMUL, OP_CONCATENATION, OP_CONV_2D, OP_LOGISTIC, OP_MUL, OP_RSQRT, OP_SOFTMAX, OP_SUB};
+use crate::nnapi::{OP_ADD, OP_BATCH_MATMUL, OP_CONCATENATION, OP_CONV_2D, OP_LOGISTIC, OP_MUL, OP_RSQRT, OP_SOFTMAX, OP_SUB, OP_TRANSPOSE};
 use std::sync::Mutex;
 
 /// positions of the probe's graph (the app's Japanese input: 1,000 frames)
@@ -230,6 +230,8 @@ pub(crate) trait Q8 {
     /// a convolution bias (int32, scale = input scale x channel scale)
     fn bias(&mut self, v: Vec<i32>) -> Result<u32, String>;
     fn int(&mut self, v: i32) -> Result<u32, String>;
+    /// an int32 vector constant (a permutation)
+    fn ints(&mut self, v: Vec<i32>) -> Result<u32, String>;
     fn float(&mut self, v: f32) -> Result<u32, String>;
     fn boolean(&mut self, v: bool) -> Result<u32, String>;
     fn op(&mut self, ty: i32, ins: &[u32], outs: &[u32]) -> Result<(), String>;
@@ -312,30 +314,59 @@ impl<G: Q8> Gb<'_, G> {
     }
 }
 
+impl<G: Q8> Gb<'_, G> {
+    /// one head's context [1, 1, t, HD] from the normed input: q, k, v convolutions, scores q k^T (BATCH_MATMUL with
+    /// adj_y, or k transposed first when `transpose`), SOFTMAX, times v
+    fn head(&mut self, n1: u32, n1q: Qp, w: &Weights, r: &Ranges, h: usize, transpose: bool) -> Result<u32, String> {
+        let (tt, hd) = (self.t, HD as u32);
+        let (w0, w1, c0, c1) = (h * HD * D, (h + 1) * HD * D, h * HD, (h + 1) * HD);
+        let qh = self.conv(n1, n1q.scale, &w.q[w0..w1], &w.bq[c0..c1], HD, D, r.q.qp())?;
+        let kh = self.conv(n1, n1q.scale, &w.k[w0..w1], &w.bk[c0..c1], HD, D, r.k.qp())?;
+        let vh = self.conv(n1, n1q.scale, &w.v[w0..w1], &w.bv[c0..c1], HD, D, r.v.qp())?;
+        let p = self.scores_softmax(qh, kh, r, transpose)?;
+        let (fx, fy) = (self.g.boolean(false)?, self.g.boolean(false)?);
+        let c = self.q8(&[1, 1, tt, hd], r.ctx.qp())?;
+        self.op(OP_BATCH_MATMUL, &[p, vh, fx, fy], &[c])?;
+        Ok(c)
+    }
+    fn scores_softmax(&mut self, qh: u32, kh: u32, r: &Ranges, transpose: bool) -> Result<u32, String> {
+        let (tt, hd) = (self.t, HD as u32);
+        let s = self.q8(&[1, 1, tt, tt], r.scores.qp())?;
+        if transpose {
+            let perm = self.g.ints(vec![0, 1, 3, 2])?;
+            let kt = self.q8(&[1, 1, hd, tt], r.k.qp())?;
+            self.op(OP_TRANSPOSE, &[kh, perm], &[kt])?;
+            let (fx, fy) = (self.g.boolean(false)?, self.g.boolean(false)?);
+            self.op(OP_BATCH_MATMUL, &[qh, kt, fx, fy], &[s])?;
+        } else {
+            let (fx, fy) = (self.g.boolean(false)?, self.g.boolean(true)?);
+            self.op(OP_BATCH_MATMUL, &[qh, kh, fx, fy], &[s])?;
+        }
+        let beta = self.g.float(1.0)?;
+        let p = self.q8(&[1, 1, tt, tt], UNIT)?;
+        self.op(OP_SOFTMAX, &[s, beta], &[p])?;
+        Ok(p)
+    }
+    /// x sigmoid(1.702 x): 1.702 f is f's bytes at 1.702 times its scale (the MUL only rescales)
+    fn gelu(&mut self, f: u32, fq: Qp, gq: Qp) -> Result<u32, String> {
+        let k = self.g.q8_const(&[1], GELU_K / 127.0, vec![127])?;
+        self.qps.insert(k, Qp { scale: GELU_K / 127.0, zp: 0 });
+        let fs = self.bin(OP_MUL, f, k, F as u32, Qp { scale: fq.scale * GELU_K, zp: fq.zp })?;
+        let sig = self.q8(&[1, 1, self.t, F as u32], UNIT)?;
+        self.op(OP_LOGISTIC, &[fs], &[sig])?;
+        self.bin(OP_MUL, f, sig, F as u32, gq)
+    }
+}
+
 pub(crate) fn build<G: Q8>(g: &mut G, w: &Weights, r: &Ranges, t: usize) -> Result<Built, String> {
     let mut b = Gb { g, t: t as u32, ops: Vec::new(), qps: Default::default(), widened: 0 };
     let tt = t as u32;
     let xq = r.x.qp();
     let x = b.q8(&[1, 1, tt, D as u32], xq)?;
     let (n1, n1q) = b.ln(x, xq, &r.ln1)?;
-    let (qq, kq, vq, sq, cq) = (r.q.qp(), r.k.qp(), r.v.qp(), r.scores.qp(), r.ctx.qp());
+    let cq = r.ctx.qp();
     let mut heads = Vec::with_capacity(HEADS + 1);
-    for h in 0..HEADS {
-        let (w0, w1, c0, c1) = (h * HD * D, (h + 1) * HD * D, h * HD, (h + 1) * HD);
-        let qh = b.conv(n1, n1q.scale, &w.q[w0..w1], &w.bq[c0..c1], HD, D, qq)?;
-        let kh = b.conv(n1, n1q.scale, &w.k[w0..w1], &w.bk[c0..c1], HD, D, kq)?;
-        let vh = b.conv(n1, n1q.scale, &w.v[w0..w1], &w.bv[c0..c1], HD, D, vq)?;
-        let (fx, fy) = (b.g.boolean(false)?, b.g.boolean(true)?);
-        let s = b.q8(&[1, 1, tt, tt], sq)?;
-        b.op(OP_BATCH_MATMUL, &[qh, kh, fx, fy], &[s])?;
-        let beta = b.g.float(1.0)?;
-        let p = b.q8(&[1, 1, tt, tt], UNIT)?;
-        b.op(OP_SOFTMAX, &[s, beta], &[p])?;
-        let (fx, fy) = (b.g.boolean(false)?, b.g.boolean(false)?);
-        let c = b.q8(&[1, 1, tt, HD as u32], cq)?;
-        b.op(OP_BATCH_MATMUL, &[p, vh, fx, fy], &[c])?;
-        heads.push(c);
-    }
+    for h in 0..HEADS { heads.push(b.head(n1, n1q, w, r, h, false)?); }
     heads.push(b.g.int(3)?);
     let ctx = b.q8(&[1, 1, tt, D as u32], cq)?;
     b.op(OP_CONCATENATION, &heads, &[ctx])?;
@@ -345,13 +376,7 @@ pub(crate) fn build<G: Q8>(g: &mut G, w: &Weights, r: &Ranges, t: usize) -> Resu
     let (n2, n2q) = b.ln(res1, rq, &r.ln2)?;
     let fq = r.f.qp();
     let f = b.conv(n2, n2q.scale, &w.w1, &w.b1, F, D, fq)?;
-    // 1.702 f: f's bytes at 1.702 times its scale (the MUL only rescales)
-    let k = b.g.q8_const(&[1], GELU_K / 127.0, vec![127])?;
-    b.qps.insert(k, Qp { scale: GELU_K / 127.0, zp: 0 });
-    let fs = b.bin(OP_MUL, f, k, F as u32, Qp { scale: fq.scale * GELU_K, zp: fq.zp })?;
-    let sig = b.q8(&[1, 1, tt, F as u32], UNIT)?;
-    b.op(OP_LOGISTIC, &[fs], &[sig])?;
-    let gl = b.bin(OP_MUL, f, sig, F as u32, r.g.qp())?;
+    let gl = b.gelu(f, fq, r.g.qp())?;
     let gs = b.qps[&gl].scale;
     let o2 = b.conv(gl, gs, &w.w2, &w.b2, D, F, r.o2.qp())?;
     let yq = r.y.qp();
@@ -359,10 +384,84 @@ pub(crate) fn build<G: Q8>(g: &mut G, w: &Weights, r: &Ranges, t: usize) -> Resu
     Ok(Built { input: x, xq, outs: [n1, res1, n2, y], outq: [n1q, rq, n2q, yq], ops: b.ops, widened: b.widened })
 }
 
+/// magi.210: parts of the layer compiled on their own. The whole layer passed every op check on the Edge TPU and
+/// still failed in the driver's compiler (magi.208: prepareModel GENERAL_FAILURE, Compilation_finish 5); the parts
+/// say which one it refuses and what each costs
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Piece { Fc1, Gelu, LayerNorm, ScoresSoftmax, HeadAdjY, HeadTranspose, ConcatOut }
+
+pub(crate) const PIECES: [Piece; 7] = [Piece::Fc1, Piece::Gelu, Piece::LayerNorm, Piece::ScoresSoftmax, Piece::HeadAdjY, Piece::HeadTranspose, Piece::ConcatOut];
+
+impl Piece {
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Piece::Fc1 => "fc1", Piece::Gelu => "gelu", Piece::LayerNorm => "layernorm", Piece::ScoresSoftmax => "scores+softmax",
+            Piece::HeadAdjY => "head(adj_y)", Piece::HeadTranspose => "head(transpose)", Piece::ConcatOut => "concat+out",
+        }
+    }
+}
+
+/// a part's inputs and outputs (operand, bytes) and its op list
+pub(crate) struct PieceGraph { pub(crate) ins: Vec<(u32, usize)>, pub(crate) outs: Vec<(u32, usize)>, pub(crate) ops: Vec<i32> }
+
+pub(crate) fn build_piece<G: Q8>(g: &mut G, w: &Weights, r: &Ranges, t: usize, p: Piece) -> Result<PieceGraph, String> {
+    let mut b = Gb { g, t: t as u32, ops: Vec::new(), qps: Default::default(), widened: 0 };
+    let (tt, dd, ff, hd) = (t as u32, D as u32, F as u32, HD as u32);
+    let mut ins = Vec::new();
+    let outs = match p {
+        Piece::Fc1 => {
+            let q = r.ln2.n.qp();
+            let x = b.q8(&[1, 1, tt, dd], q)?;
+            ins.push((x, t * D));
+            vec![(b.conv(x, q.scale, &w.w1, &w.b1, F, D, r.f.qp())?, t * F)]
+        }
+        Piece::Gelu => {
+            let fq = r.f.qp();
+            let f = b.q8(&[1, 1, tt, ff], fq)?;
+            ins.push((f, t * F));
+            vec![(b.gelu(f, fq, r.g.qp())?, t * F)]
+        }
+        Piece::LayerNorm => {
+            let xq = r.x.qp();
+            let x = b.q8(&[1, 1, tt, dd], xq)?;
+            ins.push((x, t * D));
+            vec![(b.ln(x, xq, &r.ln1)?.0, t * D)]
+        }
+        Piece::ScoresSoftmax => {
+            let q = b.q8(&[1, 1, tt, hd], r.q.qp())?;
+            let k = b.q8(&[1, 1, tt, hd], r.k.qp())?;
+            ins.push((q, t * HD));
+            ins.push((k, t * HD));
+            vec![(b.scores_softmax(q, k, r, false)?, t * t)]
+        }
+        Piece::HeadAdjY | Piece::HeadTranspose => {
+            let nq = r.ln1.n.qp();
+            let n1 = b.q8(&[1, 1, tt, dd], nq)?;
+            ins.push((n1, t * D));
+            vec![(b.head(n1, nq, w, r, 0, p == Piece::HeadTranspose)?, t * HD)]
+        }
+        Piece::ConcatOut => {
+            let cq = r.ctx.qp();
+            let mut heads = Vec::with_capacity(HEADS + 1);
+            for _ in 0..HEADS {
+                let c = b.q8(&[1, 1, tt, hd], cq)?;
+                ins.push((c, t * HD));
+                heads.push(c);
+            }
+            heads.push(b.g.int(3)?);
+            let ctx = b.q8(&[1, 1, tt, dd], cq)?;
+            b.op(OP_CONCATENATION, &heads, &[ctx])?;
+            vec![(b.conv(ctx, cq.scale, &w.o, &w.bo, D, D, r.ao.qp())?, t * D)]
+        }
+    };
+    Ok(PieceGraph { ins, outs, ops: b.ops })
+}
+
 pub(crate) fn op_name(ty: i32) -> &'static str {
     match ty {
         OP_ADD => "ADD", OP_SUB => "SUB", OP_MUL => "MUL", OP_CONV_2D => "CONV_2D", OP_RSQRT => "RSQRT",
         OP_BATCH_MATMUL => "BATCH_MATMUL", OP_SOFTMAX => "SOFTMAX", OP_CONCATENATION => "CONCATENATION", OP_LOGISTIC => "LOGISTIC",
+        OP_TRANSPOSE => "TRANSPOSE",
         _ => "?",
     }
 }
@@ -382,9 +481,31 @@ struct State {
     calib: Option<Pass>,
     done: bool,
     said_short: bool,
+    checked_marker: bool,
 }
 
-static STATE: Mutex<State> = Mutex::new(State { calib: None, done: false, said_short: false });
+static STATE: Mutex<State> = Mutex::new(State { calib: None, done: false, said_short: false, checked_marker: false });
+
+/// magi.210: the stage the probe is in, kept in a file while the driver works (RTRANSLATOR_NPU_STAGE1_DIR, set by
+/// Global): a driver crash ends the process, and the next session finds the file, says where it stopped and does not
+/// run the probe again (Global removes the file when the setting is turned off)
+fn marker_path() -> Option<std::path::PathBuf> {
+    std::env::var_os("RTRANSLATOR_NPU_STAGE1_DIR").map(|d| std::path::Path::new(&d).join("npu_stage1_marker"))
+}
+
+pub(crate) fn set_marker(stage: &str) {
+    if let Some(p) = marker_path() {
+        if let Ok(mut f) = std::fs::File::create(&p) {
+            use std::io::Write;
+            let _ = f.write_all(stage.as_bytes());
+            let _ = f.sync_all();
+        }
+    }
+}
+
+fn clear_marker() {
+    if let Some(p) = marker_path() { let _ = std::fs::remove_file(p); }
+}
 
 /// called with each single input of the encoder's layers (front output x [t][D]): the first input of at least
 /// POSITIONS positions calibrates, the second is measured; then nothing more this session. Costs the recognition
@@ -393,6 +514,19 @@ pub(crate) fn observe(enc: &NativeEncoder, x: &[f32], t: usize) {
     if !wanted() { return; }
     let Ok(mut st) = STATE.lock() else { return };
     if st.done || enc.layers.is_empty() { return; }
+    if !st.checked_marker {
+        st.checked_marker = true;
+        if let Some(stage) = marker_path().and_then(|p| std::fs::read_to_string(p).ok()) {
+            st.done = true;
+            let line = format!("npu_stage1 skipped: the last session ended during \"{stage}\" (a driver crash); turn the setting off and on to try again");
+            crate::log::info("npu", &line);
+            crate::log::info("metrics", &line);
+            return;
+        }
+    }
+    // magi.210: the first run of this encoder is the warm-up on 1 s of silence (Recognizer.warmUpEncoder, device log
+    // magi.208: it calibrated the probe); the probe uses real speech only
+    if enc.stage1_runs.fetch_add(1, std::sync::atomic::Ordering::Relaxed) == 0 { return; }
     if t < POSITIONS {
         if !st.said_short {
             st.said_short = true;
@@ -427,6 +561,12 @@ pub(crate) fn observe(enc: &NativeEncoder, x: &[f32], t: usize) {
             };
             crate::log::info("npu", &line);
             crate::log::info("metrics", &line);
+            // magi.210: each part of the layer on its own (which one the compiler refuses, what each costs)
+            for p in imp::pieces(l, &cal) {
+                crate::log::info("npu", &p);
+                crate::log::info("metrics", &p);
+            }
+            clear_marker();
             crate::log::info("npu", &format!("npu stage1 done in {} ms (once per session; setting npuStage1)", t0.elapsed().as_millis()));
         }
     }
@@ -448,9 +588,66 @@ mod imp {
         }
         fn bias(&mut self, v: Vec<i32>) -> Result<u32, String> { let n = v.len() as u32; self.constant(TT_I32, &[n], 0.0, v.iter().flat_map(|x| x.to_le_bytes()).collect()) }
         fn int(&mut self, v: i32) -> Result<u32, String> { Model::int(self, v) }
+        fn ints(&mut self, v: Vec<i32>) -> Result<u32, String> { let n = v.len() as u32; Model::i32s(self, &[n], &v) }
         fn float(&mut self, v: f32) -> Result<u32, String> { Model::float(self, v) }
         fn boolean(&mut self, v: bool) -> Result<u32, String> { Model::boolean(self, v) }
         fn op(&mut self, ty: i32, ins: &[u32], outs: &[u32]) -> Result<(), String> { Model::op(self, ty, ins, outs) }
+    }
+
+    fn device(api: &crate::nnapi::ffi::Api) -> Option<Dev> {
+        let want = std::env::var("RTRANSLATOR_NPU_DEVICE").unwrap_or_default();
+        list_devices(api).into_iter().find(|d| if want.is_empty() { d.ty == 4 } else { d.name.contains(&want) })
+    }
+
+    /// refused op types of a finished model on a device, "OPxN,..." (empty: all taken)
+    fn refused(api: &crate::nnapi::ffi::Api, m: &Model, dev: &Dev, ops: &[i32]) -> Result<String, String> {
+        let mut ok = vec![false; m.ops];
+        let rc = unsafe { (api.supported)(m.m, &dev.h, 1, ok.as_mut_ptr()) };
+        if rc != 0 { return Err(format!("getSupportedOperations {rc}")); }
+        let mut list: Vec<(&str, usize)> = Vec::new();
+        for (ty, s) in ops.iter().zip(&ok) {
+            if *s { continue; }
+            let n = op_name(*ty);
+            match list.iter_mut().find(|(k, _)| *k == n) { Some(p) => p.1 += 1, None => list.push((n, 1)) }
+        }
+        Ok(list.iter().map(|(n, c)| format!("{n}x{c}")).collect::<Vec<_>>().join(","))
+    }
+
+    /// magi.210: each part compiled and timed on its own (zero inputs: the time does not depend on the values)
+    pub(super) fn pieces(l: &ELayer, cal: &Pass) -> Vec<String> {
+        let Some(api) = crate::nnapi::api() else { return vec![] };
+        let Some(dev) = device(api) else { return vec![] };
+        let Ok(w) = weights(l) else { return vec![] };
+        let mut lines = Vec::new();
+        for p in PIECES {
+            let name = p.name();
+            set_marker(&format!("piece {name}"));
+            let res = (|| -> Result<String, String> {
+                let mut m = Model::new(api)?;
+                let pg = build_piece(&mut m, &w, &cal.r, POSITIONS, p)?;
+                let ins: Vec<u32> = pg.ins.iter().map(|x| x.0).collect();
+                let outs: Vec<u32> = pg.outs.iter().map(|x| x.0).collect();
+                m.finish(&ins, &outs, false)?;
+                let r = refused(api, &m, &dev, &pg.ops)?;
+                if !r.is_empty() { return Ok(format!("refused={r}")); }
+                let tc = std::time::Instant::now();
+                let comp = compile_on(api, &m, &[&dev], None).map_err(|e| format!("compile failed ({e})"))?;
+                let compile_ms = tc.elapsed().as_secs_f64() * 1e3;
+                let inputs: Vec<Vec<u8>> = pg.ins.iter().map(|x| vec![0u8; x.1]).collect();
+                let in_refs: Vec<&[u8]> = inputs.iter().map(|v| v.as_slice()).collect();
+                let mut bufs: Vec<Vec<u8>> = pg.outs.iter().map(|x| vec![0u8; x.1]).collect();
+                let mut best = f64::MAX;
+                for i in 0..4 {
+                    let mut o: Vec<&mut [u8]> = bufs.iter_mut().map(|b| b.as_mut_slice()).collect();
+                    let tr = std::time::Instant::now();
+                    execute_into(api, &comp, &in_refs, &mut o).map_err(|e| format!("compile={compile_ms:.0}ms run failed ({e})"))?;
+                    if i > 0 { best = best.min(tr.elapsed().as_secs_f64() * 1e3); }
+                }
+                Ok(format!("ok compile={compile_ms:.0}ms best={best:.2}ms"))
+            })();
+            lines.push(format!("npu_stage1_piece {name}: {}", res.unwrap_or_else(|e| format!("failed: {e}"))));
+        }
+        lines
     }
 
     pub(super) fn probe(l: &ELayer, cal: &Pass, test: &Pass, x: &[f32], cpu_ms: f64) -> String {
@@ -492,8 +689,10 @@ mod imp {
             let list: Vec<String> = refused.iter().map(|(n, c)| format!("{n}x{c}")).collect();
             return Ok(format!("{head} refused={} (not compiled)", list.join(",")));
         }
+        set_marker("layer compile");
         let tc = std::time::Instant::now();
         let comp = compile_on(api, &m, &[dev], None).map_err(|s| format!("{head} compile failed: {s}"))?;
+        set_marker("layer run");
         let compile_ms = tc.elapsed().as_secs_f64() * 1e3;
         let input: Vec<u8> = x.iter().map(|&v| built.xq.q(v) as u8).collect();
         let mut bufs: Vec<Vec<u8>> = (0..4).map(|_| vec![0u8; POSITIONS * D]).collect();
@@ -521,6 +720,7 @@ mod imp {
     pub(super) fn probe(_: &ELayer, _: &Pass, _: &Pass, _: &[f32], cpu_ms: f64) -> String {
         format!("npu_stage1 t={POSITIONS} cpu_layer={cpu_ms:.1}ms failed: not Android")
     }
+    pub(super) fn pieces(_: &ELayer, _: &Pass) -> Vec<String> { vec![] }
 }
 
 #[cfg(test)]
@@ -615,6 +815,14 @@ mod tests {
                         } }
                         y
                     }
+                    OP_TRANSPOSE => {
+                        let (x, xd) = (v(self, ins[0]), d(self, ins[0]));
+                        assert_eq!(self.ints[ins[1] as usize].clone().unwrap(), vec![0, 1, 3, 2]);
+                        let (r, c) = (xd[2], xd[3]);
+                        let mut y = vec![0f32; n];
+                        for i in 0..r { for j in 0..c { y[j * r + i] = x[i * c + j]; } }
+                        y
+                    }
                     OP_CONCATENATION => {
                         let parts: Vec<(Vec<f32>, usize)> = ins[..ins.len() - 1].iter().map(|&i| (v(self, i), *self.dims[i as usize].last().unwrap())).collect();
                         let rows = od[2];
@@ -648,6 +856,7 @@ mod tests {
         }
         fn bias(&mut self, v: Vec<i32>) -> Result<u32, String> { let i = self.add(&[v.len() as u32], None); self.ints[i as usize] = Some(v); Ok(i) }
         fn int(&mut self, v: i32) -> Result<u32, String> { let i = self.add(&[], None); self.ints[i as usize] = Some(vec![v]); Ok(i) }
+        fn ints(&mut self, v: Vec<i32>) -> Result<u32, String> { let i = self.add(&[v.len() as u32], None); self.ints[i as usize] = Some(v); Ok(i) }
         fn float(&mut self, v: f32) -> Result<u32, String> { let i = self.add(&[], None); self.vals[i as usize] = Some(vec![v]); Ok(i) }
         fn boolean(&mut self, v: bool) -> Result<u32, String> { let i = self.add(&[], None); self.ints[i as usize] = Some(vec![v as i32]); Ok(i) }
         fn op(&mut self, ty: i32, ins: &[u32], outs: &[u32]) -> Result<(), String> { self.ops.push((ty, ins.to_vec(), outs.to_vec())); Ok(()) }
@@ -724,6 +933,28 @@ mod tests {
             let s = |i: u32| e.qp[i as usize].map(|q| q.scale).unwrap_or(0.0);
             assert!(s(outs[0]) > s(ins[0]) * s(ins[1]), "MUL {ins:?} -> {outs:?}");
         }
+    }
+
+    /// every part builds, and a head through TRANSPOSE gives the head through adj_y
+    #[test]
+    fn pieces_build_and_head_forms_agree() {
+        let l = layer();
+        let t = 12;
+        let x = input(t, 3);
+        let cal = pass(&l, &x, t).unwrap();
+        let w = weights(&l).unwrap();
+        for p in PIECES {
+            let mut e = Emu::default();
+            let pg = build_piece(&mut e, &w, &cal.r, t, p).unwrap();
+            assert!(!pg.ins.is_empty() && !pg.outs.is_empty(), "{}", p.name());
+        }
+        let run = |p: Piece| {
+            let mut e = Emu::default();
+            let pg = build_piece(&mut e, &w, &cal.r, t, p).unwrap();
+            e.run(pg.ins[0].0, &cal.n1, &[pg.outs[0].0]).remove(0)
+        };
+        let (a, b) = (run(Piece::HeadAdjY), run(Piece::HeadTranspose));
+        assert_eq!(a, b);
     }
 
     #[test]

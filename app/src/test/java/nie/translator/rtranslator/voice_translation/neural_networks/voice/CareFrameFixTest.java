@@ -64,7 +64,7 @@ public class CareFrameFixTest {
         //kept: right words, the old rules
         eq("トイレのロック解除をしてください", JaCareAsrFix.fix("トイレのロック解除をしてください"));
         eq("体に異常をきたしました", JaCareAsrFix.fix("体に異常をきたしました"));
-        eq("おむつ交換の解除をお願いします", JaCareAsrFix.fix("おむつ交換の解除をお願いします"));
+        eq("おむつ交換の介助をお願いします", JaCareAsrFix.fix("おむつ交換の解除をお願いします"));   //magi.210: now fixed (settings test 12-09)
         eq("歩行介助をして食堂まで行きます", JaCareAsrFix.fix("歩行解除をして食堂まで行きます"));
         eq("食事の介助をお願いします", JaCareAsrFix.fix("食事の解除をお願いします"));
         eq("車椅子を介助してお風呂に連れてってください", JaCareAsrFix.fix("車椅子を解除してお風呂に連れてってください"));

@@ -1189,8 +1189,17 @@ public class Recognizer extends NeuralNetworkApi {
                             if (neWins) {
                                 String other = neFirst ? t2 : t1;
                                 double lead = neFirst ? outputProbability1 - outputProbability2 : outputProbability2 - outputProbability1;
-                                if (other != null && !UNDEFINED_TEXT.equals(other) && lead < NE_MIN_LEAD) {
-                                    android.util.Log.i("result", "ne ahead by only " + Math.round(lead * 1000) / 1000.0 + " (< " + NE_MIN_LEAD + "): the other language kept");
+                                double neScore = neFirst ? outputProbability1 : outputProbability2;
+                                //magi.210: against a Japanese row, Nepali must be clearly ahead and itself sure. Device 12-09
+                                //02:47:40 「佐藤さ」 ja -1.02 / ne -0.76 and 02:47:48 「(ト)イレに…」 ja -1.93 / ne -1.59: short Japanese
+                                //parts sent to the Nepali model (6 s each, Nepali text for Japanese speech)
+                                String otherCode = neFirst ? data.languageCode2 : data.languageCode;
+                                boolean otherJa = "ja".equals(bareLanguage(otherCode)) && other != null && !UNDEFINED_TEXT.equals(other);
+                                double needLead = otherJa ? NE_MIN_LEAD_OVER_JA : NE_MIN_LEAD;
+                                boolean unsureNe = otherJa && neScore < NE_MIN_SCORE_OVER_JA;
+                                if (other != null && !UNDEFINED_TEXT.equals(other) && (lead < needLead || unsureNe)) {
+                                    android.util.Log.i("result", "ne ahead by only " + Math.round(lead * 1000) / 1000.0 + " (< " + needLead + ")"
+                                            + (unsureNe ? " or unsure (" + Math.round(neScore * 100) / 100.0 + " < " + NE_MIN_SCORE_OVER_JA + ")" : "") + ": the other language kept");
                                     neWins = false;
                                     if (neFirst) t1 = UNDEFINED_TEXT; else t2 = UNDEFINED_TEXT;
                                 }
@@ -1509,6 +1518,10 @@ public class Recognizer extends NeuralNetworkApi {
 
     /** magi.202: how far the Nepali row must be ahead of the other language's kept row (average log probability) */
     static final double NE_MIN_LEAD = 0.1;
+    /** magi.210: the lead Nepali needs over a Japanese row (short Japanese parts lost to Nepali by 0.27 and 0.34) */
+    static final double NE_MIN_LEAD_OVER_JA = 0.4;
+    /** magi.210: below this the Nepali row does not win over a Japanese row at all */
+    static final double NE_MIN_SCORE_OVER_JA = -1.2;
     /** magi.204: a non-Japanese row this unsure (average log probability) does not keep Gemini's Japanese out */
     static final double OTHER_ROW_UNSURE = -1.3;
     /** magi.202: setting key of {@link #dualCut} */

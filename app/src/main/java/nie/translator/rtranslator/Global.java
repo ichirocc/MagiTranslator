@@ -140,7 +140,14 @@ public class Global extends Application {
         //session against the CPU (two recognitions of 10 s or more: the first calibrates, the second is measured); never
         //used for recognition. Read by the library at its first encoder run
         if (androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean("npuStage1", false)) {
-            try { android.system.Os.setenv("RTRANSLATOR_NPU_STAGE1", "1", true); } catch (android.system.ErrnoException ignored) {}
+            try {
+                android.system.Os.setenv("RTRANSLATOR_NPU_STAGE1", "1", true);
+                //magi.210: where the probe keeps its stage while the driver works (a crash leaves it: not run again)
+                android.system.Os.setenv("RTRANSLATOR_NPU_STAGE1_DIR", getFilesDir().getAbsolutePath(), true);
+            } catch (android.system.ErrnoException ignored) {}
+        } else {
+            //turned off: the next time it is turned on, the probe runs again
+            new java.io.File(getFilesDir(), "npu_stage1_marker").delete();
         }
         //before the VAD and any model: the app's ONNX sessions share one bounded CPU pool (set only at the first environment)
         nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.initialize();

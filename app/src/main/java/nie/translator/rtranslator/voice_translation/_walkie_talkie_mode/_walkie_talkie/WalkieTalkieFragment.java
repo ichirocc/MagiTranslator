@@ -437,6 +437,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
                 Log.d("restore_attributes", "adapter");
                 // restore microphone and sound status
                 if(isMicAutomatic) {
+                    WalkieTalkieFragment.this.isMicAutomatic = true;   //magi.210: the manual branch set it, this one did not
                     microphone.setMute(isMicMute, false);
                     leftMicrophone.setMute(true, false);
                     rightMicrophone.setMute(true, false);
@@ -555,7 +556,10 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
 
     private void switchMicMode(boolean automatic){
         if(isMicAutomatic != automatic){
-            //walkieTalkieServiceCallback.onVoiceEnded();
+            //magi.210: the listening look of the mode left is cleared (it stayed on the button next to the mute look)
+            microphone.onVoiceEnded(false);
+            leftMicrophone.onVoiceEnded(false);
+            rightMicrophone.onVoiceEnded(false);
             isMicAutomatic = automatic;
             if(!isMicAutomatic){  //we switched from automatic to manual
                 microphone.setMute(true);
@@ -623,7 +627,13 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         if (!isMicAutomatic && walkieTalkieServiceCommunicator != null) {
             //dropped, not recognised: stopping like the button translated the half-said audio behind the next screen
             if ((leftMicrophone != null && leftMicrophone.isListening()) || (rightMicrophone != null && rightMicrophone.isListening())
-                    || (microphone != null && microphone.isListening())) walkieTalkieServiceCommunicator.cancelManualListening();
+                    || (microphone != null && microphone.isListening())) {
+                walkieTalkieServiceCommunicator.cancelManualListening();
+                //magi.210: the service's onVoiceEnded is dropped below (handler cleared): the look is reset here
+                if (leftMicrophone != null) leftMicrophone.onVoiceEnded(false);
+                if (rightMicrophone != null) rightMicrophone.onVoiceEnded(false);
+                if (microphone != null) microphone.onVoiceEnded(false);
+            }
         }
         mHandler.removeCallbacksAndMessages(null);
         firstLanguageSelector.setOnClickListener(null);

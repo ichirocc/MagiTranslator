@@ -17,12 +17,17 @@ public final class NePostEditor {
         t = DANDAS.matcher(t).replaceAll("।");
         t = collapseRepeats(SPACES.split(t.trim()));
         t = NEVER_DOUBLED.matcher(t).replaceAll("$1");   // कृपया कृपया जाँच गरिदिनुहोला
+        t = DOUBLED_POSTPOSITION.matcher(t).replaceAll("$1");   // magi.210: बिरामीलाईलाई (device 12-09)
         return t.trim();
     }
 
     // words Nepali never says twice in a row (unlike धेरै धेरै, बिस्तारै बिस्तारै, which are kept)
     private static final java.util.regex.Pattern NEVER_DOUBLED = java.util.regex.Pattern.compile(
             "(?<![\\u0900-\\u097F])(कृपया|पनि|तर|तपाईं|तपाईंले|तपाईंलाई)(?:\\s+\\1)+(?![\\u0900-\\u097F])");
+    // magi.210: a case ending written twice on one word (बिरामीलाईलाई, घरकोको): no Nepali word ends so; only the
+    // endings that are not also word bodies (मा alone is not taken: आमामा, मामा)
+    private static final java.util.regex.Pattern DOUBLED_POSTPOSITION = java.util.regex.Pattern.compile(
+            "(?<=[\\u0900-\\u097F])(लाई|ले|को|बाट|सँग|सित|देखि|सम्म|हरू)\\1(?![\\u0900-\\u097F])");
     private static final java.util.regex.Pattern SPACE_BEFORE_PUNCT = java.util.regex.Pattern.compile("\\s+([।?!,])");
     private static final java.util.regex.Pattern DANDAS = java.util.regex.Pattern.compile("।{2,}");
     private static final java.util.regex.Pattern SPACES = java.util.regex.Pattern.compile("\\s+");

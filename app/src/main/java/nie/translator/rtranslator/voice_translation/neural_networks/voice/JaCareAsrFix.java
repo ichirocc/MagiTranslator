@@ -147,6 +147,10 @@ public final class JaCareAsrFix {
             // to PLaMo as a name (金無交代 -> किनामु बदल्ने); 届 heard as と時計 after シフト (金ムシフトと時計を提出)
             Pattern.compile("(?:金無|金ム|金む|キンム|筋務|勤無)(?=交代|変更|シフト|表|時間|形態|届|日|地)"),
             Pattern.compile("(?<=シフト|変更|休暇|欠勤)と?(?:時計|とけい|トケイ)(?=を?(?:提出|出し|お願い))"),
+            // magi.210 (settings test 12-09 02:37, the two the rules missed): 「おむつ交換の解除をお願いします」 (介助) and
+            // 褥瘡 written in kana (じょくそう: Whisper rarely knows the kanji; the glossary has 褥瘡 only)
+            Pattern.compile("(おむつ交換|オムツ交換|おむつ|オムツ|清拭|体位変換|洗髪|整容|口腔ケア)(の)?解除(?=を|し|す|さ|お願い|、|。|$)"),
+            Pattern.compile("じょくそう|ジョクソウ|褥そう|じょく瘡"),
     };
     private static final String[] TO = {"$1$2移乗", "$1$2移乗を", "移乗$2", "$1の移乗を", "移乗を", "目薬",
             "$1$2介助", "$1清拭", "口腔", "誤嚥", "嚥下", "更衣", "端座位", "摘便", "胃ろう",
@@ -162,7 +166,8 @@ public final class JaCareAsrFix {
             "ガンガン", "ヒリヒリ", "ムカムカ", "カサカサ", "ホッチキス", "夜勤", "入浴", "$1$2全量", "主食", "耳の遠い人たち",
             "車椅子", "$1$2介助",
             "入浴", "$1の介助を", "居室",
-            "勤務", "届"};
+            "勤務", "届",
+            "$1$2介助", "褥瘡"};
 
     /** the rules here, then the care phrase frames (magi.173, CareFrameFix) */
     /**
