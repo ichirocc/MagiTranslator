@@ -356,6 +356,23 @@ public class Translator extends NeuralNetworkApi {
         return book;
     }
     static final String BUILTIN_PHRASES_ASSET = "jane/phrases_builtin.tsv";
+    static final String BUILTIN_VI_PHRASES_ASSET = "jane/phrases_ja_vi.tsv";
+    private volatile nie.translator.rtranslator.jane.ViPhrases builtinViPhraseBook;
+
+    /** magi.207: Japanese -> Vietnamese whole-sentence phrases, read once (an empty book when the asset is missing) */
+    private nie.translator.rtranslator.jane.ViPhrases builtinViPhrases() {
+        nie.translator.rtranslator.jane.ViPhrases b = builtinViPhraseBook;
+        if (b != null) return b;
+        try (java.io.Reader r = new java.io.InputStreamReader(global.getAssets().open(BUILTIN_VI_PHRASES_ASSET), java.nio.charset.StandardCharsets.UTF_8)) {
+            b = nie.translator.rtranslator.jane.ViPhrases.load(r);
+            android.util.Log.i("jane", "built-in phrases loaded: " + b);
+        } catch (Exception e) {
+            android.util.Log.w("jane", "built-in ja-vi phrases not loaded: " + e.getClass().getSimpleName());
+            try { b = nie.translator.rtranslator.jane.ViPhrases.load(new java.io.StringReader("")); } catch (java.io.IOException ignored) { return null; }
+        }
+        builtinViPhraseBook = b;
+        return b;
+    }
     static final String[] BUILTIN_TERMS_ASSETS = {"jane/terms_builtin_ja_ne.tsv", "jane/terms_builtin_ne_ja.tsv"};
     /** the Nepali side of a dictionary's entries (terms ja->ne and phrases: the target; terms ne->ja: the source) */
     private static void nepaliSides(nie.translator.rtranslator.jane.UserDictionary.Parsed p, List<String> out) {
@@ -1636,7 +1653,10 @@ public class Translator extends NeuralNetworkApi {
                     //built-in terms) is a hint in the prompt, not a word Nano must write as it is: required, Nano's
                     //own wording of it was rejected (TERM_MISSING) and the sentence went to PLaMo (1-32 s)
                     String head = (t.target.indexOf('(') >= 0 ? t.target.substring(0, t.target.indexOf('(')) : t.target).trim();
-                    if (!head.isEmpty() && head.split("\\s+").length <= NANO_REQUIRED_MAX_WORDS) required.add(t.target);
+                    //magi.207: a katakana source (a foreign name, place or dish: ビクラム, カトマンズ, ダルバート) is a hint too:
+                    //its Nepali spelling varies (बिक्रम / विक्रम) and one variant must not reject Nano's answer
+                    boolean katakanaSource = t.source.codePoints().allMatch(c -> (c >= 0x30A0 && c <= 0x30FF) || c == 0x30FB || c == 0xFF65);
+                    if (!head.isEmpty() && !katakanaSource && head.split("\\s+").length <= NANO_REQUIRED_MAX_WORDS) required.add(t.target);
                 }
                 nanoJob = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.start(textToTranslate, terms, required);
             }
@@ -1672,6 +1692,17 @@ public class Translator extends NeuralNetworkApi {
                 nanoViJob.cancel(true);
                 nanoViJob = null;
                 android.util.Log.i("nano_javi", "dictionary / Tatoeba hit: Nano answer not used");
+            }
+            //magi.207: a whole sentence in the built-in ja-vi phrases is answered from there (no Nano, no HY-MT)
+            if ("ja".equals(inputLanguage.getCode()) && "vi".equals(outputLanguage.getCode())) {
+                nie.translator.rtranslator.jane.ViPhrases vp = builtinViPhrases();
+                String hit = vp == null ? null : vp.lookupJaVi(textToTranslate);
+                if (hit != null) {
+                    if (nanoViJob != null) nanoViJob.cancel(true);
+                    nanoViJob = null;
+                    nanoJaNe = hit;
+                    android.util.Log.i("nano_javi", "phrase book hit: answered without Nano / HY-MT");
+                }
             }
             if (nanoViJob != null) {
                 try {

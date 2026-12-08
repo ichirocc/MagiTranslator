@@ -1,0 +1,48 @@
+package nie.translator.rtranslator.jane;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.Reader;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * magi.207: whole-sentence Japanese -> Vietnamese phrases (assets/jane/phrases_ja_vi.tsv, Ken's 1000-phrase table).
+ * A sentence that is one of them, under the ja-ne phrase book's key (final punctuation ignored, a question kept
+ * apart), is answered at once instead of by Gemini Nano or HY-MT. Plain Java.
+ */
+public final class ViPhrases {
+    private final Map<String, String> jaVi = new HashMap<>();
+    private int duplicates = 0;
+
+    /** lines "japanese TAB vietnamese"; # comments and blank lines skipped; the first of two equal keys is kept */
+    public static ViPhrases load(Reader reader) throws IOException {
+        ViPhrases p = new ViPhrases();
+        BufferedReader r = new BufferedReader(reader);
+        String line;
+        while ((line = r.readLine()) != null) {
+            if (line.isEmpty() || line.startsWith("#")) continue;
+            int tab = line.indexOf('\t');
+            if (tab <= 0) continue;
+            String ja = line.substring(0, tab).trim(), vi = line.substring(tab + 1).trim();
+            int tab2 = vi.indexOf('\t');
+            if (tab2 >= 0) vi = vi.substring(0, tab2).trim();
+            if (ja.isEmpty() || vi.isEmpty()) continue;
+            String k = PhraseBook.keyJa(ja);
+            if (p.jaVi.containsKey(k)) p.duplicates++;
+            else p.jaVi.put(k, vi);
+        }
+        return p;
+    }
+
+    /** the Vietnamese of a whole Japanese sentence, or null */
+    public String lookupJaVi(String ja) {
+        if (ja == null || ja.trim().isEmpty()) return null;
+        return jaVi.get(PhraseBook.keyJa(ja));
+    }
+
+    public int size() { return jaVi.size(); }
+
+    @Override
+    public String toString() { return "ja-vi phrases accepted=" + jaVi.size() + " duplicates=" + duplicates; }
+}
