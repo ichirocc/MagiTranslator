@@ -47,7 +47,10 @@ object NanoJaNe {
      *  second list kept here */
     internal const val PROMPT_HEAD =
         "あなたは日本の介護施設の通訳です。次の日本語を、ネパール人の介護職員に伝わる自然で丁寧なネパール語（デーヴァナーガリー文字）に翻訳してください。" +
-        "「用語」があれば、その訳語を必ずそのまま使ってください。訳文だけを1行で出力し、説明・ローマ字・日本語は出さないでください。\n"
+        "「用語」があれば、その訳語を必ずそのまま使ってください。訳文だけを1行で出力し、説明・ローマ字・日本語は出さないでください。" +
+        //magi.198: device 12-08 08:45: 28万円 -> २८ लाख रुपैयाँ, 10万円 -> दस लाख रुपैयाँ (yen made rupees, the amount
+        //changed), rejected by the number / currency checks and sent to PLaMo (20-32 s on a long sentence)
+        "数字・金額・日付・時刻は原文の数字のまま訳し、円は येन と書いてください（ルピーに換算しないでください）。\n"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val preparing = AtomicBoolean(false)

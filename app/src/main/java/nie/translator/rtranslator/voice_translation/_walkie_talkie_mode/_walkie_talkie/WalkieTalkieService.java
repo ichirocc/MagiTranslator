@@ -986,12 +986,17 @@ public class WalkieTalkieService extends VoiceTranslationService {
         final long[] bubble = {0};      //main thread only
         final long[] mapped = {Long.MIN_VALUE};
         final boolean[] ended = {false};
+        final Runnable[] expireRef = new Runnable[1];
         final Runnable expire = () -> {
             if (ended[0] || mapped[0] != Long.MIN_VALUE || bubble[0] == 0) return;
+            //magi.198: still waiting in the translation queue (device 12-08 08:44: up to 60 s behind PLaMo on news
+            //speech): the bubble stays; it used to be taken away and the translation came later in a new bubble
+            if (partsInFlight.get() > 0) { mainHandler.postDelayed(expireRef[0], EARLY_BUBBLE_TIMEOUT_MS); return; }
             ended[0] = true;
             Log.i("walkieTalkie", "early bubble " + bubble[0] + " taken away: no translation came");
             notifyMessageRemoved(bubble[0]);
         };
+        expireRef[0] = expire;
         mainHandler.post(() -> {
             bubble[0] = nextEarlyBubbleId--;
             GuiMessage early = new GuiMessage(new Message(text, WalkieTalkieService.this, EARLY_BUBBLE_TEXT), in, out, bubble[0], mine, false);
