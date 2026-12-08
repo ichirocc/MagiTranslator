@@ -375,13 +375,20 @@ def negation_consistent(src, hyp, direction):
 
 
 # ---------------------------------------------------------------- terms / leftover script
+def term_fold(x):
+    """TranslationValidator.termFold (magi.199): NFKC, candrabindu == anusvara, no ZWJ/ZWNJ/nukta, व्ह == ह्व,
+    long == short i / u (required-term checks only)."""
+    c = unicodedata.normalize("NFKC", x).replace("\u0901", "\u0902")
+    c = c.replace("\u200d", "").replace("\u200c", "").replace("\u093c", "")
+    c = c.replace("\u0935\u094d\u0939", "\u0939\u094d\u0935")
+    return c.replace("\u0940", "\u093f").replace("\u0942", "\u0941").replace("\u0908", "\u0907").replace("\u090a", "\u0909")
+
+
 def term_hits(hyp, terms):
-    """(hits, total) of required target terms found verbatim (validateJaToNe uses contains)."""
+    """(hits, total) of required target terms found (validateJaToNe uses containsTermLoose)."""
     terms = [t for t in (terms or []) if t]
-    # same rule as TranslationValidator.containsTerm: NFKC, candrabindu == anusvara
-    canon = lambda x: unicodedata.normalize("NFKC", x).replace("\u0901", "\u0902")
-    h = canon(hyp)
-    return sum(1 for t in terms if canon(t) in h), len(terms)
+    h = term_fold(hyp)
+    return sum(1 for t in terms if term_fold(t) in h), len(terms)
 
 
 def leftover_source_script(hyp, direction):
@@ -639,7 +646,7 @@ def validate(src, hyp, direction, required_targets=None):
         elif t["negated"] and not s["negated"]:
             issues.append(("NEGATION_ADDED", False, None))
         for term in required_targets or []:
-            if canon(term) not in canon(hyp):
+            if term_fold(term) not in term_fold(hyp):
                 issues.append(("TERM_MISSING", True, term))
         if JA_SCRIPT.search(hyp):
             issues.append(("UNTRANSLATED_SOURCE_SCRIPT", True, None))

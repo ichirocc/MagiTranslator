@@ -120,7 +120,7 @@ public final class TranslationValidator {
         //magi.180: 都合がつけられない / 飲み込めない / 間に合いそうにない -> गाह्रो (difficult): the usual Nepali for "cannot"
         if (src.negated && !tgt.negated && !(JA_POTENTIAL_NEG.matcher(src.originalText).find() && NE_DIFFICULT.matcher(ne).find())) issues.add(new Issue(Kind.NEGATION_LOST, true, null));
         if (!src.negated && tgt.negated) issues.add(new Issue(Kind.NEGATION_ADDED, false, null));   // soft: idioms like "大丈夫です" may surface as negated forms
-        if (requiredTargets != null) for (String t : requiredTargets) if (!containsTerm(ne, t)) issues.add(new Issue(Kind.TERM_MISSING, true, t));
+        if (requiredTargets != null) for (String t : requiredTargets) if (!containsTermLoose(ne, t)) issues.add(new Issue(Kind.TERM_MISSING, true, t));
         if (JA_SCRIPT.matcher(ne).find()) issues.add(new Issue(Kind.UNTRANSLATED_SOURCE_SCRIPT, true, null));
         if (src.question && !tgt.question) issues.add(new Issue(Kind.QUESTION_LOST, false, null));
         checkAgreementJaToNe(src, tgt, issues);
@@ -279,6 +279,23 @@ public final class TranslationValidator {
     }
 
     static String canonTerm(String s) { return IrText.canon(s); }
+
+    /**
+     * magi.199: a required glossary term, found also in a spelling Nepali writers use for the same word: व्ह / ह्व
+     * (व्हीलचियर / ह्वीलचियर, device 12-08 07:19: Nano's answer rejected, PLaMo 1.3-2.6 s instead), long / short i and
+     * u (ी/ि, ू/ु, ई/इ, ऊ/उ), nukta, ZWJ / ZWNJ. Only for required terms (TERM_MISSING); containsTerm stays exact for the
+     * name checks (an extra-vowel name form must not match the right one). Mirrored in tools/eval/metrics.py term_fold.
+     */
+    public static boolean containsTermLoose(String text, String term) {
+        if (text == null || term == null) return false;
+        return termFold(text).contains(termFold(term));
+    }
+
+    static String termFold(String s) {
+        String c = canonTerm(s).replace("\u200D", "").replace("\u200C", "").replace("\u093C", "");
+        c = c.replace("\u0935\u094D\u0939", "\u0939\u094D\u0935");   //व्ह -> ह्व
+        return c.replace('\u0940', '\u093F').replace('\u0942', '\u0941').replace('\u0908', '\u0907').replace('\u090A', '\u0909');
+    }
 
     public static int hardCount(List<Issue> issues) {
         int c = 0;

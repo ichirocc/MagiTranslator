@@ -431,7 +431,7 @@ public final class JaNeTranslator {
     private static List<TranslationValidator.Issue> withRequiredTerms(List<TranslationValidator.Issue> issues, String output, List<String> req) {
         if (req == null || req.isEmpty()) return issues;
         List<TranslationValidator.Issue> all = new ArrayList<>(issues);
-        for (String t : req) if (!TranslationValidator.containsTerm(output, t)) all.add(new TranslationValidator.Issue(TranslationValidator.Kind.TERM_MISSING, true, t));
+        for (String t : req) if (!TranslationValidator.containsTermLoose(output, t)) all.add(new TranslationValidator.Issue(TranslationValidator.Kind.TERM_MISSING, true, t));
         return all;
     }
 
