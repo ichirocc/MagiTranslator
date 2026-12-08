@@ -37,6 +37,8 @@ public class NeNamesTest {
         eq(null, NeNames.hindi("स्वादिष्ट छ है।"), "nepali particle है");
         eq(null, NeNames.hindi("म भन्न चाहन्छु, गना ज्यू।"), "nepali 2");
         eq("hindi नहीं", NeNames.hindi("मुझको पता नहीं!"), "hindi with punctuation");
+        eq(null, NeNames.hindi("तपाईं कहाँ जानुहुन्छ?"), "nepali कहाँ");
+        eq(null, NeNames.hindi("उनीहरू त्यहाँ रहे।"), "nepali रहे");
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }
