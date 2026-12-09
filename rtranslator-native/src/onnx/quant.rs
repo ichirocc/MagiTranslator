@@ -146,6 +146,20 @@ fn qgemm(a: &Tensor, aq: &[i32], azps: &[i32], ascales: &[f32], b: &Tensor, bzp:
     if k != k2 {
         return Err(format!("inner dims {k} != {k2}"));
     }
+    // magi.226: A with batches ([2, 1, 768]: Whisper's two-language decoder step) and B without (the 768 x 51,865
+    // output projection): one product over all rows of A. Per batch, B's packed copy was not cached (ib had 2
+    // entries) and was rebuilt twice per step: device 12-09 ja+vi, 230 ms per step with both rows against 55 ms
+    // once one row had ended. Each row's integer sums and scales are those of the batched form: identical output
+    let a_batch: usize = a.shape[..ar - 2].iter().product();
+    if a_batch > 1 && br <= ar && b.shape[..br - 2].iter().product::<usize>() == 1 {
+        let flat = Tensor { shape: vec![a_batch * m, k], data: Data::F32(Vec::new()) };
+        let mut r = qgemm(&flat, aq, azps, ascales, b, bzp, bscale, bias)?;
+        let mut shape = a.shape[..ar - 2].to_vec();
+        shape.push(m);
+        shape.push(n);
+        r[0].shape = shape;
+        return Ok(r);
+    }
     let batch = broadcast_shape(&a.shape[..ar - 2], &b.shape[..br - 2])?;
     let ia = broadcast_index(&a.shape[..ar - 2], &batch);
     let ib = broadcast_index(&b.shape[..br - 2], &batch);
@@ -848,6 +862,42 @@ pub fn matmul_nbits(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
     let mut shape = a.shape.clone();
     *shape.last_mut().unwrap() = n;
     Ok(vec![Tensor::f32(shape, out)])
+}
+
+#[cfg(test)]
+mod batched_a_tests {
+    use super::super::model::{Attr, Node};
+    use super::super::tensor::{Data, Tensor};
+    use std::collections::HashMap;
+
+    /// magi.226: A [2, 1, k] (two decoder rows) against a 2-D B gives exactly the rows of A [2, k], per-row
+    /// quantization on and off, with and without bias
+    #[test]
+    fn batched_a_equals_flat_rows() {
+        let mut seed = 0x1234_5678u64;
+        let mut rnd = move || { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; seed };
+        let (k, n) = (96usize, 70usize);
+        let w = Tensor { shape: vec![k, n], data: Data::U8((0..k * n).map(|_| rnd() as u8).collect()) };
+        let scale = Tensor { shape: vec![n], data: Data::F32((0..n).map(|_| (rnd() % 1000) as f32 / 1e5 + 1e-4).collect()) };
+        let zp = Tensor { shape: vec![n], data: Data::U8((0..n).map(|_| rnd() as u8).collect()) };
+        let bias = Tensor { shape: vec![n], data: Data::F32((0..n).map(|_| (rnd() % 100) as f32 / 10.0 - 5.0).collect()) };
+        for per_row in [false, true] {
+            for with_bias in [false, true] {
+                let mut attrs = HashMap::new();
+                if per_row { attrs.insert(super::super::PER_POSITION.to_string(), Attr::Int(1)); }
+                let node = Node { name: "t".into(), op_type: "DynamicQuantizeMatMul".into(), domain: "com.microsoft".into(),
+                    inputs: vec![], outputs: vec![], attrs, const_inputs: vec![] };
+                let x: Vec<f32> = (0..2 * k).map(|_| (rnd() % 2001) as f32 / 1000.0 - 1.0).collect();
+                let batched = Tensor { shape: vec![2, 1, k], data: Data::F32(x.clone()) };
+                let flat = Tensor { shape: vec![2, k], data: Data::F32(x) };
+                let b = if with_bias { Some(&bias) } else { None };
+                let o1 = super::dynamic_quantize_matmul(&node, &[Some(&batched), Some(&w), Some(&scale), Some(&zp), b], 0).unwrap().remove(0);
+                let o2 = super::dynamic_quantize_matmul(&node, &[Some(&flat), Some(&w), Some(&scale), Some(&zp), b], 0).unwrap().remove(0);
+                assert_eq!(o1.shape, vec![2, 1, n]);
+                assert_eq!(o1.as_f32().unwrap(), o2.as_f32().unwrap(), "per_row {per_row} bias {with_bias}");
+            }
+        }
+    }
 }
 
 #[cfg(test)]
