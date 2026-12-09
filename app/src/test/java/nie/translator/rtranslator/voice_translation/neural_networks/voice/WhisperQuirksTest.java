@@ -1,0 +1,23 @@
+package nie.translator.rtranslator.voice_translation.neural_networks.voice;
+
+/** magi.225 (plain Java, run by the release workflow) */
+public class WhisperQuirksTest {
+    static int failures = 0;
+    static void yes(boolean ok, String what) { System.out.println((ok ? "ok   " : "FAIL ") + what); if (!ok) failures++; }
+
+    public static void main(String[] args) {
+        yes(WhisperQuirks.madeUpDialogue("「アデキダー」", -1.83), "quoted, -1.83: made up");
+        yes(WhisperQuirks.madeUpDialogue("「なお、落ちてな、あそこに」", -1.24), "quoted, -1.24: made up");
+        yes(WhisperQuirks.madeUpDialogue("「おう」「じばん」「おう、わんわん」", -1.23), "several quoted segments: made up");
+        yes(!WhisperQuirks.madeUpDialogue("「帰らないけど、温泉だよ」", -0.60), "quoted but sure: kept");
+        yes(!WhisperQuirks.madeUpDialogue("田中さんが「痛い」と言っています。", -1.3), "a quote inside a sentence: not this rule");
+        yes(!WhisperQuirks.madeUpDialogue("ここは部屋じゃ。", -1.5), "no quotes: not this rule");
+        yes("帰らないけど、温泉だよ".equals(WhisperQuirks.unquoted("「帰らないけど、温泉だよ」")), "unquoted");
+        yes("いただきます。ありがとう".equals(WhisperQuirks.unquoted("「いただきます」「ありがとう」")), "segments joined");
+        yes("田中さんが「痛い」と言っています。".equals(WhisperQuirks.unquoted("田中さんが「痛い」と言っています。")), "inner quote kept");
+        yes("".equals(WhisperQuirks.unquoted("「」")), "empty quotes: nothing left (desk check)");
+        yes("".equals(WhisperQuirks.unquoted("「 」「」。")), "blank segments: nothing left");
+        if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
+        System.out.println("ALL PASSED");
+    }
+}

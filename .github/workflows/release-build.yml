@@ -147,6 +147,8 @@ jobs:
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.VoicingTest   # voiced vs rustling (magi.215)
           javac -encoding UTF-8 -d /tmp/jttl app/src/main/java/nie/translator/rtranslator/tools/Timeline.java app/src/test/java/nie/translator/rtranslator/tools/TimelineTest.java
           java -cp /tmp/jttl nie.translator.rtranslator.tools.TimelineTest   # sentence timeline (magi.220)
+          javac -encoding UTF-8 -d /tmp/jtwq app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/WhisperQuirks.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/WhisperQuirksTest.java
+          java -cp /tmp/jtwq nie.translator.rtranslator.voice_translation.neural_networks.voice.WhisperQuirksTest   # Whisper's quoted dialogue (magi.225)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.DecodeLoopTest   # Whisper loops cut at one copy
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.EncoderLengthTest   # encoder over the spoken length (Japanese)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplitTest   # simultaneous: parts cut at pauses
