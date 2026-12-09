@@ -79,6 +79,7 @@ public abstract class GeneralActivity extends AppCompatActivity {
     }
 
     public void showMissingGoogleTTSDialog(@Nullable DialogInterface.OnClickListener continueListener) {
+        if (isFinishing() || isDestroyed()) return;   //magi.214: a late call on a gone window threw BadTokenException
         final AlertDialog.Builder builder = new AlertDialog.Builder(this);
         builder.setMessage(R.string.error_missing_tts);
         builder.setPositiveButton(android.R.string.ok, new DialogInterface.OnClickListener() {
@@ -109,6 +110,7 @@ public abstract class GeneralActivity extends AppCompatActivity {
     }
 
     public void showGoogleTTSErrorDialog(DialogInterface.OnClickListener continueListener) {
+        if (isFinishing() || isDestroyed()) return;
         final AlertDialog.Builder builder = new AlertDialog.Builder(this);
         builder.setMessage(R.string.error_tts);
         builder.setPositiveButton(R.string.continue_without_tts, continueListener);
@@ -122,6 +124,7 @@ public abstract class GeneralActivity extends AppCompatActivity {
     }
 
     public void showInternetLackDialog(int message, DialogInterface.OnClickListener listener) {
+        if (isFinishing() || isDestroyed()) return;
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
         builder.setCancelable(true);
         builder.setMessage(message);
@@ -131,6 +134,7 @@ public abstract class GeneralActivity extends AppCompatActivity {
     }
 
     public void showApiKeyFileErrorDialog(int message, DialogInterface.OnClickListener confirmListener, DialogInterface.OnClickListener cancelListener) {
+        if (isFinishing() || isDestroyed()) return;
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
         builder.setCancelable(true);
         builder.setMessage(message);
@@ -141,6 +145,7 @@ public abstract class GeneralActivity extends AppCompatActivity {
     }
 
     public void showConfirmDeleteDialog(DialogInterface.OnClickListener confirmListener) {
+        if (isFinishing() || isDestroyed()) return;
         AlertDialog.Builder builder = new AlertDialog.Builder(this);
         builder.setCancelable(true);
         builder.setMessage(R.string.dialog_confirm_delete);
@@ -189,10 +194,12 @@ public abstract class GeneralActivity extends AppCompatActivity {
 
     //MagiTranslator (SPEC 19.9): warn as soon as Nepali is selected while Madlad is missing (the selection itself is not blocked)
     public void warnIfNepaliWithoutMadlad(@Nullable nie.translator.rtranslator.tools.CustomLocale language) {
-        if (language == null || !"ne".equals(language.getCode())) {
+        //magi.214: ne-NP too (the bare language), and no warning when PLaMo, which translates ja⇄ne, is installed
+        if (language == null || language.getLanguage() == null || !"ne".equals(language.getLanguage())) {
             return;
         }
         Global global = (Global) getApplication();
+        if (nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir()) != null) return;
         if (!new nie.translator.rtranslator.downloader.DownloadManager(global).checkDownloadCompleted(global.getMadladDownloadInfo())) {
             showMissingMadladDialog(true);   //explicit user action: always show the dialog, even if dismissed before
         }

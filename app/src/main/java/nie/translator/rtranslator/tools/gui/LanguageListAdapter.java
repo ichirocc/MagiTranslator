@@ -45,6 +45,7 @@ public class LanguageListAdapter extends BaseAdapter implements Filterable {
     public LanguageListAdapter(Activity activity, boolean showTTSInfo, ArrayList<CustomLocale> languages, CustomLocale selectedLanguage) {
         this.activity = activity;
         this.showTTSInfo = showTTSInfo;
+        languages = new ArrayList<>(languages);   //magi.214: a copy is sorted (the caller's list was reordered)
         languages.sort(new Comparator<CustomLocale>() {
             @Override
             public int compare(final CustomLocale locale1, CustomLocale locale2) {
@@ -87,8 +88,10 @@ public class LanguageListAdapter extends BaseAdapter implements Filterable {
         CustomLocale item = filteredLanguages.get(position);
 
         // Use the unique language code's hash as the ID  (we use the code, not the name, because names might be identical in rare cases)
-        if (item != null && item.getISO3Language() != null) {
-            return item.getISO3Language().hashCode();
+        //magi.214: the whole code (pt-BR and pt-PT, zh-CN and zh-TW had one id from their ISO 3 language), and no
+        //exception for a code without an ISO 3 form
+        if (item != null && item.getCode() != null) {
+            return item.getCode().hashCode();
         }
         return position; // Fallback
     }
@@ -131,6 +134,7 @@ public class LanguageListAdapter extends BaseAdapter implements Filterable {
         global.getTTSLanguages(true, new Global.GetLocalesListListener() {
             @Override
             public void onSuccess(ArrayList<CustomLocale> ttsLanguages) {
+                if (activity.isFinishing() || activity.isDestroyed()) return;   //magi.214: the list is gone
                 LanguageListAdapter.this.ttsLanguages = ttsLanguages;
                 ttsLanguagesInitialized = true;
                 notifyDataSetChanged();

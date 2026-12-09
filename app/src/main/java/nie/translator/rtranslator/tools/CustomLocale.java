@@ -57,7 +57,8 @@ public class CustomLocale implements Comparable<CustomLocale>, Serializable {
 
     public static CustomLocale getInstance(String code) {
         CustomLocale locale = null;
-        String[] languageCode = code.split("-");
+        if (code == null || code.isEmpty()) return null;   //magi.214: as before for no code, without the exception
+        String[] languageCode = code.split("[-_]");   //magi.214: ja_JP (Locale.toString) as well as ja-JP
         if (languageCode.length == 1) {
             locale = new CustomLocale(Locale.of(languageCode[0]));
         } else if (languageCode.length == 2) {
@@ -213,7 +214,7 @@ public class CustomLocale implements Comparable<CustomLocale>, Serializable {
 
     @Override
     public Object clone() {
-        return locale.clone();
+        return new CustomLocale((Locale) locale.clone());   //magi.214: a CustomLocale (a cast of the Locale threw)
     }
 
     @Override
@@ -246,7 +247,12 @@ public class CustomLocale implements Comparable<CustomLocale>, Serializable {
 
     public boolean equalsLanguage(CustomLocale locale) {
         if (getLanguage() != null && locale != null && locale.getLanguage() != null) {
-            return getISO3Language().equals(locale.getISO3Language());
+            //magi.214: a code without an ISO 3 form compared by its own code (it threw, as hashCode once did)
+            try {
+                return getISO3Language().equals(locale.getISO3Language());
+            } catch (MissingResourceException e) {
+                return getLanguage().equals(locale.getLanguage());
+            }
         } else {
             return false;
         }
@@ -291,6 +297,6 @@ public class CustomLocale implements Comparable<CustomLocale>, Serializable {
 
     private void initCacheValues(){
         getDisplayNameWithoutTTS();
-        getISO3Language();
+        try { getISO3Language(); } catch (MissingResourceException ignored) { }   //magi.214: a cache warm-up, not a check
     }
 }

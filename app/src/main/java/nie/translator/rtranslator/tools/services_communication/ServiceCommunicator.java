@@ -46,6 +46,8 @@ public abstract class ServiceCommunicator {
             message.setData(bundle);
             try {
                 serviceMessenger.send(message);
+            } catch (android.os.DeadObjectException gone) {
+                serviceMessenger = null;   //magi.214: the service died: no further sends to it
             } catch (RemoteException e) {
                 e.printStackTrace();
             }
@@ -77,4 +79,7 @@ public abstract class ServiceCommunicator {
             return false;
         }
     }
+
+    @Override
+    public int hashCode() { return id; }   //magi.214: consistent with equals
 }

@@ -200,7 +200,8 @@ object GeminiJaAsr {
         //「ニューヨーク」「会場」; the part is given as a WAV file (AudioSource.fromFile), as the probe did
         //one file per part, deleted after: a part given up on (timeout) may still be read by AICore while the next
         //is written (desk review magi.158)
-        val wav = java.io.File(cacheDir ?: return null, "gemini_asr_${t0}_${audio.size}.wav")
+        val dir = cacheDir ?: run { Log.w(TAG, "no cache folder yet: not recognised"); return null }   //magi.214: said in the log
+        val wav = java.io.File(dir, "gemini_asr_${t0}_${audio.size}.wav")
         try {
             java.io.FileOutputStream(wav).use { out -> out.write(wavHeader(pcm.size)); out.write(pcm) }
         } catch (e: java.io.IOException) { Log.w(TAG, "wav: ${e.message}"); return null }

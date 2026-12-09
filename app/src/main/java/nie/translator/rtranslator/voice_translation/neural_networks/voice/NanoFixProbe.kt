@@ -160,6 +160,8 @@ object NanoFixProbe {
                 if (e.errorCode != GenAiException.ErrorCode.BUSY) return null
                 val d = e.retryDelay?.toMillis() ?: 0L
                 delay(if (d > 0) d else wait); wait *= 2
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e   //magi.214: a cancelled probe stops (it was logged as a failure and went on)
             } catch (e: Exception) {
                 Log.w(TAG, "$what: ${e.javaClass.simpleName}: ${e.message}")
                 return null

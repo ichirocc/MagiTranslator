@@ -148,6 +148,7 @@ public class Utils {
      * @return the number of slots filled by a real value (the others are 0)
      */
     public static int topK(float[] array, int k, int[] out){
+        if (array == null || k <= 0) return 0;   //magi.214: k 0 read vals[-1]
         float[] vals = new float[k];
         int count = 0;
         for (int i = 0; i < array.length; i++) {

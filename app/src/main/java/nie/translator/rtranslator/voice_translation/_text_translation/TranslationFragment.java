@@ -230,6 +230,7 @@ public class TranslationFragment extends Fragment {
             @Override
             public void onTranslatedText(String textToTranslate, String translatedText, String[] synonyms, long resultID, boolean isFinal, ResultType resultType, CustomLocale inputLanguage, CustomLocale outputLanguage) {
                 if (outputCleared) return;   //a partial or final result of the request the user cleared
+                if (!isAdded()) return;   //magi.214: posted before onStop removed this listener, run after (getString threw)
                 outputText.setText(isFinal ? withReviewMark(translatedText) : translatedText);
                 if (isFinal) rememberTranslation(textToTranslate, translatedText);
                 if(isFinal){
@@ -277,6 +278,7 @@ public class TranslationFragment extends Fragment {
 
             @Override
             public void onFailure(int[] reasons, long value) {
+                if (!isAdded()) return;   //magi.214
                 activateTranslationButton();
                 if (outputCleared) return;   //the failure of the request the user cleared
                 if (reasons != null && activity != null) {
@@ -396,6 +398,7 @@ public class TranslationFragment extends Fragment {
 
     public void onStart() {
         super.onStart();
+        if (global.getTranslator() == null) return;   //magi.214: models not loaded (the activity goes to the loading screen)
         GuiMessage lastInputText = global.getTranslator().getLastInputText();
         GuiMessage lastOutputText = global.getTranslator().getLastOutputText();
 
@@ -960,11 +963,14 @@ public class TranslationFragment extends Fragment {
             tts = null;
         }
         //we detach the translate listener
-        global.getTranslator().removeCallback(translateListener);
+        Translator tr = global.getTranslator();   //magi.214: null-safe (models released)
+        if (tr != null) tr.removeCallback(translateListener);
         //leaving the app's screen for good: stop the text translation instead of keeping the model busy
-        if (activity != null && activity.isFinishing()) {
-            global.getTranslator().cancelTranslations(Global.RTranslatorMode.TEXT_TRANSLATION_MODE);
+        if (tr != null && activity != null && activity.isFinishing()) {
+            tr.cancelTranslations(Global.RTranslatorMode.TEXT_TRANSLATION_MODE);
         }
+        //magi.214: the button colour animation ends here (its end listener ran on a stopped screen)
+        if (colorAnimator != null) colorAnimator.cancel();
     }
 
     private void setFirstLanguage(CustomLocale language) {
@@ -1162,6 +1168,12 @@ public class TranslationFragment extends Fragment {
         for (int i = 0; i < items.length; i++) items[i] = shorten(list.get(i).source) + "\n→ " + shorten(list.get(i).translation);
         b.setItems(items, (d, which) -> {
             TextHistory.Entry e = list.get(which);
+            //magi.214: a running translation stopped and its late result ignored (it replaced the restored one), as the
+            //clear button does
+            outputCleared = true;
+            Translator tr = global.getTranslator();
+            if (tr != null) tr.cancelTranslations(Global.RTranslatorMode.TEXT_TRANSLATION_MODE);
+            activateTranslationButton();
             inputText.setText(e.source);
             outputText.setText(e.translation);
         });

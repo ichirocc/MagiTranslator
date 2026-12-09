@@ -426,6 +426,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         walkieTalkieServiceCommunicator.getAttributes(new VoiceTranslationService.AttributesListener() {
             @Override
             public void onSuccess(ArrayList<GuiMessage> messages, boolean isMicMute, boolean isAudioMute, boolean isTTSError, final boolean isEditTextOpen, boolean isBluetoothHeadsetConnected, boolean isMicAutomatic, boolean isMicActivated, long speakingUtteranceId, int listeningMic) {
+                if (!isAdded() || getView() == null) return;   //magi.214: the answer came after the screen left
                 // initialization with service values
                 //container.setVisibility(View.VISIBLE);
                 mAdapter = new MessagesAdapter(messages, global, speakingUtteranceId, new MessagesAdapter.Callback() {

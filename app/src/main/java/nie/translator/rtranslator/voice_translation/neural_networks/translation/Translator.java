@@ -261,10 +261,10 @@ public class Translator extends NeuralNetworkApi {
                         languageDetector = new LanguageDetector();
                         languageDetector.initialize(global, languageResourcesManager);
                     }
-                    mainHandler.post(() -> listener.onSuccess());
+                    if (listener != null) mainHandler.post(() -> listener.onSuccess());   //magi.214: null-safe as loadLanguageResources
                 } catch (Exception e) {
                     e.printStackTrace();
-                    mainHandler.post(() -> listener.onFailure(new int[]{ErrorCodes.ERROR_LOADING_MODEL},0));
+                    if (listener != null) mainHandler.post(() -> listener.onFailure(new int[]{ErrorCodes.ERROR_LOADING_MODEL},0));
                 }
             }
         };
@@ -1975,7 +1975,7 @@ public class Translator extends NeuralNetworkApi {
             android.util.Log.i("result", "Translation output (" + inputLanguage.getCode() + "->" + outputLanguage.getCode() + "): "
                     + nie.translator.rtranslator.tools.PrivacyLog.text(finalResult)
                     + "  <= input: " + nie.translator.rtranslator.tools.PrivacyLog.text(textToTranslate));
-            if (finalResult == null || (finalResult.trim().isEmpty() && !textToTranslate.trim().isEmpty())) {
+            if (finalResult == null || (finalResult.trim().isEmpty() && textToTranslate != null && !textToTranslate.trim().isEmpty())) {   //magi.214: null-safe as the metrics line
                 //no engine produced text for a non-empty input (Bergamot's native call can return null): a failure the
                 //caller can tell apart, not an empty "success" saved to the history
                 postFailure(ticket, responseListener, TranslationEngineErrorCode.INVALID_MODEL_OUTPUT);

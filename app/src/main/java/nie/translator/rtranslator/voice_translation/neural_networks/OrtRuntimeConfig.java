@@ -73,6 +73,7 @@ public final class OrtRuntimeConfig {
 
     /** Uses the environment pool only when this class successfully created it with global options. */
     public static void configureSessionOptions(OrtSession.SessionOptions options) throws OrtException {
+        getEnvironment();   //magi.214: the environment (and the decision on the shared pool) first: before it, the flag was false
         if (sharedThreadPoolEnabled) {
             options.disablePerSessionThreads();
         }

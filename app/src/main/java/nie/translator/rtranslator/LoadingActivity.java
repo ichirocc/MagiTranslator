@@ -145,7 +145,10 @@ public class LoadingActivity extends GeneralActivity {
             if(foundNllb){
                 DownloadGroupInfo initialDownloadInfo = global.getInitialDownloadInfo();
                 int firsIncompleteDownload = -1;
-                if(!DownloadManager.getSavedDownloadStatus(this).contains(initialDownloadInfo)) {
+                //magi.214: a saved status of this group is kept as it is (it was overwritten by a fresh copy with the
+                //running index -1: the progress saved there was lost)
+                boolean saved = DownloadManager.getSavedDownloadStatus(this).contains(initialDownloadInfo);
+                if(!saved) {
                     for (int i = 0; i < initialDownloadInfo.downloadsInfo.length; i++) {
                         DownloadInfo download = initialDownloadInfo.downloadsInfo[i];
                         File file = new File(download.getDestinationCompletePath());
@@ -158,8 +161,10 @@ public class LoadingActivity extends GeneralActivity {
                         }
                     }
                 }
-                initialDownloadInfo.setRunningDownloadIndex(firsIncompleteDownload);
-                DownloaderTools.addDownloadGroupInfoPreference(this, initialDownloadInfo);
+                if (!saved) {
+                    initialDownloadInfo.setRunningDownloadIndex(firsIncompleteDownload);
+                    DownloaderTools.addDownloadGroupInfoPreference(this, initialDownloadInfo);
+                }
                 global.setFirstStart(true);
                 return true;
             }else{
@@ -324,7 +329,8 @@ public class LoadingActivity extends GeneralActivity {
             }
         }
         // eventual adaptation of Mozilla for voice translation modes preference
-        if(!availableModels.contains(Translator.MOZILLA)){
+        if(!availableModels.contains(Translator.MOZILLA)
+                && getSharedPreferences("default", Context.MODE_PRIVATE).getBoolean("useMozillaForVoiceTranslation", false)){   //magi.214: written only when it changes
             final SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
             SharedPreferences.Editor editor = sharedPreferences.edit();
             editor.putBoolean("useMozillaForVoiceTranslation", false);

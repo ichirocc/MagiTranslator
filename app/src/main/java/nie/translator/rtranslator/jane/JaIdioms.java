@@ -66,8 +66,11 @@ public final class JaIdioms {
             Pattern.compile("(?<![\\u0900-\\u097F])है(?![\\u0900-\\u097F])"),
             Pattern.compile("(?<![\\u0900-\\u097F])अपने(?![\\u0900-\\u097F])"),
             Pattern.compile("(?<![\\u0900-\\u097F])क्या(?![\\u0900-\\u097F])"),
+            //magi.214: the two HI_STRONG detected and nothing replaced
+            Pattern.compile("(?<![\\u0900-\\u097F])मैं(?![\\u0900-\\u097F])"),
+            Pattern.compile("(?<![\\u0900-\\u097F])हूँ(?![\\u0900-\\u097F])"),
     };
-    private static final String[] NE = {"छैन", "छन्", "छ", "आफ्नो", "के"};
+    private static final String[] NE = {"छैन", "छन्", "छ", "आफ्नो", "के", "म", "छु"};
     // ...unless the है is the Nepali sentence particle after a verb (गर्छु है): only when no Nepali copula is present
     private static final Pattern NE_COPULA = Pattern.compile("(छ|छन्|छु|छौं|छौ|हो|होइन|थियो)(?![\\u0900-\\u097F])");
 

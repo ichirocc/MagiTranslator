@@ -381,6 +381,7 @@ public abstract class VoiceTranslationService extends GeneralService {
         if(ttsEngine != null) {
             ttsEngine.stop();
             ttsEngine.shutdown();
+            ttsEngine = null;   //magi.214: no late call reaches the shut-down engine
         }
         // drop the delayed mic restart that ttsEngine.stop() may just have scheduled (onUtteranceFinished)
         if (mainHandler != null) mainHandler.removeCallbacksAndMessages(null);

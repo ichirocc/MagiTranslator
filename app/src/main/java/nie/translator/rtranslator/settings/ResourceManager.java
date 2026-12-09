@@ -78,17 +78,10 @@ public class ResourceManager implements MozillaLanguagesAdapter.ResourceManagerI
         public void onDeletePressed() {
             DownloadGroupInfo hyMtDownloadInfo = ((Global) activity.getApplication()).getHyMtDownloadInfo();
             DownloadGroupInfo madladDownloadInfo = ((Global) activity.getApplication()).getMadladDownloadInfo();
-            if(isMozillaDownload(downloadInfo) || downloadInfo.equals(hyMtDownloadInfo) || downloadInfo.equals(madladDownloadInfo)) {
-                //this is to prevent the user from deleting all the translation models
+            if(downloadInfo.equals(hyMtDownloadInfo) || downloadInfo.equals(madladDownloadInfo)) {
+                //this is to prevent the user from deleting all the translation models. magi.214: Mozilla (Bergamot) is not
+                //counted: it cannot translate Nepali and is not used; with it counted, the last HY-MT / Madlad could go
                 int numberOfModelsAvailable = 0;
-                for (DownloadGroupInfo downloadGroupInfo : downloadManager.getSavedDownloadStatus()) {
-                    if (isMozillaDownload(downloadGroupInfo)) {
-                        if (downloadGroupInfo.isAllDownloadCompleted()) {
-                            numberOfModelsAvailable++;
-                            break;
-                        }
-                    }
-                }
                 if (downloadManager.checkDownloadCompleted(hyMtDownloadInfo)) {
                     numberOfModelsAvailable++;
                 }

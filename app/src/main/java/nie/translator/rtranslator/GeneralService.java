@@ -31,7 +31,7 @@ public abstract class GeneralService extends Service {
     //callbacks
     public static final int ON_ERROR = 50;
     //objects
-    private Messenger clientMessenger;
+    private volatile Messenger clientMessenger;   //magi.214: set on the main thread, used from the worker threads
 
 
     @Nullable
@@ -61,8 +61,12 @@ public abstract class GeneralService extends Service {
         if (clientMessenger != null) {
             android.os.Message message = android.os.Message.obtain();
             message.setData(bundle);
+            Messenger m = clientMessenger;
+            if (m == null) return;
             try {
-                clientMessenger.send(message);
+                m.send(message);
+            } catch (android.os.DeadObjectException gone) {
+                if (clientMessenger == m) clientMessenger = null;   //magi.214: the screen is gone: not sent to again
             } catch (RemoteException e) {
                 e.printStackTrace();
             }

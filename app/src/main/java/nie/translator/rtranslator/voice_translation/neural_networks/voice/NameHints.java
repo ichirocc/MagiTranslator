@@ -649,6 +649,7 @@ public final class NameHints {
                 int n = p[0].length();
                 if (n < 3 || !allKana(p[0])) continue;
                 String key = unvoiced(stretchless(p[0]));
+                if (key.length() < 2) continue;   //magi.214: a name of long-vowel marks only left an empty key (it matched ーー)
                 for (int m = Math.max(2, n - 1); m <= n + 2 && i + m <= text.length(); m++) {
                     String s = text.substring(i, i + m);
                     if (!allKana(s) || !HONORIFIC_AFTER.matcher(text).region(i + m, text.length()).lookingAt()) continue;

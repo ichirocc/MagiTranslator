@@ -371,13 +371,15 @@ public class WalkieTalkieService extends VoiceTranslationService {
                             }
                             case CHANGE_FIRST_LANGUAGE:
                                 CustomLocale newFirstLanguage = message.getData().getSerializable("language", CustomLocale.class);
-                                if (!firstLanguage.equals(newFirstLanguage)) {
+                                //magi.214: a missing value is ignored, and no language yet (before onStartCommand) is no crash
+                                if (newFirstLanguage != null && !newFirstLanguage.equals(firstLanguage)) {
                                     firstLanguage = newFirstLanguage;
                                 }
                                 break;
                             case CHANGE_SECOND_LANGUAGE:
                                 CustomLocale newSecondLanguage = message.getData().getSerializable("language", CustomLocale.class);
-                                if (!secondLanguage.equals(newSecondLanguage)) {
+                                //magi.214: a missing value is ignored, and no language yet (before onStartCommand) is no crash
+                                if (newSecondLanguage != null && !newSecondLanguage.equals(secondLanguage)) {
                                     secondLanguage = newSecondLanguage;
                                 }
                                 break;
@@ -395,7 +397,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                                 break;
                             case RECEIVE_TEXT:
                                 String text = message.getData().getString("text", null);
-                                if (text != null) {
+                                if (text != null && translator != null) {   //magi.214: no translator yet: nothing to do
                                     //we stop speech recognition
                                     stopVoiceRecorder();
                                     notifyMicDeactivated();   // we notify the client
@@ -856,14 +858,26 @@ public class WalkieTalkieService extends VoiceTranslationService {
         firstLanguage = intent.getSerializableExtra("firstLanguage", CustomLocale.class);
         secondLanguage = intent.getSerializableExtra("secondLanguage", CustomLocale.class);
 
-        if (speechRecognizer == null) speechRecognizer = ((Global) getApplication()).getSpeechRecognizer();   //made after this service
+        //magi.214: the recognizer made again while this service lived (a settings change): the callbacks follow it;
+        //they stayed on the old one and nothing heard reached this service
+        Recognizer current = ((Global) getApplication()).getSpeechRecognizer();
+        boolean attach = finalFirstLanguage == null || finalSecondLanguage == null;
+        if (current != null && current != speechRecognizer) {
+            if (speechRecognizer != null) {
+                speechRecognizer.removeMultiCallback(speechRecognizerCallback);
+                speechRecognizer.removeCallback(speechRecognizerSingleCallback);
+                attach = true;
+            }
+            speechRecognizer = current;
+        }
+        if (translator == null) translator = ((Global) getApplication()).getTranslator();
         if (speechRecognizer == null) {
             //no model loaded (the app was recreated by Android without the loading screen): nothing can be heard here
             android.util.Log.w("walkieTalkie", "no speech recognizer: service stopped");
             stopSelf();
             return START_NOT_STICKY;
         }
-        if(finalFirstLanguage==null || finalSecondLanguage==null ) {  //se è il primo avvio
+        if(attach) {  //se è il primo avvio (or a new recognizer)
             //we attach the speech recognition callbacks
             speechRecognizer.addMultiCallback(speechRecognizerCallback);
             speechRecognizer.addCallback(speechRecognizerSingleCallback);
@@ -953,6 +967,9 @@ public class WalkieTalkieService extends VoiceTranslationService {
                     translate(firstResult.getText(), firstLanguage, secondLanguage, TRANSLATOR_BEAM_SIZE, false, firstResultTranslateListener);
                 }else if(message == ErrorCodes.FIRST_RESULT_FAIL){   // if only the second result language was found
                     translate(secondResult.getText(), secondLanguage, firstLanguage, TRANSLATOR_BEAM_SIZE, false, secondResultTranslateListener);
+                }else{
+                    //magi.214: any other status: chosen by confidence (nothing was translated and the mic stayed off)
+                    compareResultsConfidence(firstResult, secondResult);
                 }
                 // if both results languages were not found the onFailure method is called
             }
