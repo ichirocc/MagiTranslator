@@ -55,8 +55,8 @@ public class TTSEngine {
                                 if (listener != null) {
                                     boolean isLast = messageQueue.isEmpty();
                                     listener.onUtteranceFinished(getExecutingMessage(), isLast);
-                                    executingMessage = null;
                                 }
+                                executingMessage = null;   //magi.212: also with no listener
                                 speak();
                             });
                         }
@@ -75,6 +75,12 @@ public class TTSEngine {
                         @Override
                         public void onStop(String utteranceId, boolean interrupted) {
                             super.onStop(utteranceId, interrupted);
+                            //magi.212: on the main thread like onDone / onError (the queue and the state were changed
+                            //here on the TTS binder thread)
+                            callbackHandler.post(() -> handleStop(interrupted));
+                        }
+
+                        private void handleStop(boolean interrupted) {
 
                             /*
                              * Usually, this interruption is triggered by TalkBack TTS.
@@ -105,6 +111,7 @@ public class TTSEngine {
                                 // put this message in the TTS engine's queue directly behind TalkBack.
                                 handler.removeCallbacksAndMessages(null);  // Clear any pending resumes to avoid duplicates
                                 handler.postDelayed(() -> {
+                                    if (tts == null || pause) return;   //magi.212: shut down or paused meanwhile
                                     tts.stop();
                                     speak();
                                 }, DELAY_AFTER_TTS_INTERRUPTION_MS);
@@ -200,6 +207,7 @@ public class TTSEngine {
     }
 
     public void stop(){
+        handler.removeCallbacksAndMessages(null);   //magi.212: a delayed resume after a TalkBack interruption spoke again after stop()
         if(tts != null) tts.stop();
         boolean notify = listener != null && (executingMessage != null || !messageQueue.isEmpty());
         GuiMessage oldExecutingMessage = getExecutingMessage();
@@ -225,6 +233,11 @@ public class TTSEngine {
     }
 
     public void shutdown() {
+        //magi.212: nothing pending may reach the shut-down engine
+        handler.removeCallbacksAndMessages(null);
+        callbackHandler.removeCallbacksAndMessages(null);
+        messageQueue.clear();
+        ready = false;
         if(tts != null) tts.shutdown();
     }
 

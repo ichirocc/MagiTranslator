@@ -208,6 +208,8 @@ public class Tools {
     public static float convertPixelsToDp(Context context, int px) {
         Resources resources = context.getResources();
         DisplayMetrics metrics = resources.getDisplayMetrics();
+        //magi.212 desk check: an integer ratio (420 dpi gives 2, not 2.625); kept, the text screen's REDUCED_GUI_THRESHOLD_DP
+        //was set against these values
         return (px / (metrics.densityDpi / DisplayMetrics.DENSITY_DEFAULT));
     }
 
@@ -313,7 +315,7 @@ public class Tools {
         int count = 0;
         for (byte[] array : arrays) {
             for (byte anArray : array) {
-                c[count] = anArray;
+                c[count++] = anArray;   //magi.212: count never moved (every byte went to c[0]); no caller uses it now
             }
         }
         return c;

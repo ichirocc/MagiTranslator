@@ -70,7 +70,7 @@ public class TatoebaDbWrapper {
             }
         } catch (RuntimeException e) {
             e.printStackTrace();
-            out = new String[0];
+            out = new String[ids.length];   //magi.212: same length as the input, all missing (callers index it by the ids)
         }
         return out;
     }

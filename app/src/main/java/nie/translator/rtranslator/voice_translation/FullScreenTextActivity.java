@@ -53,6 +53,13 @@ public class FullScreenTextActivity extends AppCompatActivity {
         hideSystemUI();
     }
 
+    /** magi.212: the bars came back after the notification shade or a dialog and stayed over the exit button */
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideSystemUI();
+    }
+
     private void hideSystemUI() {
         // Tells Android that the app will draw over the system window areas
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);

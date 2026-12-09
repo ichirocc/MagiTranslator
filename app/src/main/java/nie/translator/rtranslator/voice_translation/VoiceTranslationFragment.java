@@ -79,7 +79,7 @@ public abstract class VoiceTranslationFragment extends Fragment implements Micro
             public boolean animateChange(RecyclerView.ViewHolder oldHolder, RecyclerView.ViewHolder newHolder, int fromX, int fromY, int toX, int toY) {
                 dispatchChangeFinished(oldHolder, true);
                 dispatchChangeFinished(newHolder, false);
-                return true;
+                return false;   //magi.212: finished already (true asks for a later runPendingAnimations of nothing)
             }
         });
         //mRecyclerView.setItemAnimator(null);
