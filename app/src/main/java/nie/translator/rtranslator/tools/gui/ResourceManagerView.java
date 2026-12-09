@@ -178,7 +178,7 @@ public class ResourceManagerView extends ConstraintLayout {
     public void setState(State state, boolean animate) {
         State oldState = this.state;
         this.state = state;
-        if(animation != null && this.state != oldState && animate) {
+        if(animation != null && this.state != oldState) {   //magi.214: also for a change without animation (the old one ended later and set its state back)
             animation.cancel();
             animation = null;
         }

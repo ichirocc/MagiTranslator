@@ -441,6 +441,7 @@ public class ModelManagerFragment extends Fragment {
 
                     @Override
                     public void onFailure(int[] reasons, long value) {
+                        if (!isAdded() || reasons == null || reasons.length == 0) return;   //magi.214
                         int error = reasons[0];
                         notifyApplyError(ApplySettingsStage.WHISPER_RAM_REDUCTION, error, value, editDialogLayout);
                     }
@@ -449,6 +450,7 @@ public class ModelManagerFragment extends Fragment {
 
             @Override
             public void onFailure(int[] reasons, long value) {
+                if (!isAdded() || reasons == null || reasons.length < 2 || reasons[0] < 0 || reasons[0] >= ApplySettingsStage.values().length) return;   //magi.214
                 ApplySettingsStage stage = ApplySettingsStage.values()[reasons[0]];
                 int error = reasons[1];
                 notifyApplyError(stage, error, value, editDialogLayout);
@@ -511,7 +513,8 @@ public class ModelManagerFragment extends Fragment {
     private void applyTranslationStatus(Translator.GeneralListener listener){
         //check eventual translation model errors
         int checkRadioId = radioGroup.getCheckedRadioButtonId();
-        int model = Translator.MOZILLA;
+        //magi.214: nothing selected keeps the model in use (it became Mozilla, unchecked: no Nepali)
+        int model = checkRadioId == -1 ? global.getTranslationMode() : Translator.MOZILLA;
         if(checkRadioId == R.id.radioMozilla) {
             model = Translator.MOZILLA;
             if(!checkMozillaModelsPresence(downloadManager)){

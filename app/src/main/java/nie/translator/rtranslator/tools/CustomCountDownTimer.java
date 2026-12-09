@@ -69,6 +69,7 @@ public abstract class CustomCountDownTimer {
             return this;
         }
         mStopTimeInFuture = SystemClock.elapsedRealtime() + mMillisInFuture;
+        mHandler.removeMessages(MSG);   //magi.214: a restart while running ran two tick chains
         mHandler.sendMessage(mHandler.obtainMessage(MSG));
         return this;
     }

@@ -131,6 +131,7 @@ object AndroidJaAsr {
         var verdict = "timeout"
         val t0 = System.currentTimeMillis()
         var sr: SpeechRecognizer? = null
+        val words = biasingWords(app)
         main.post {
             try {
                 val r = SpeechRecognizer.createOnDeviceSpeechRecognizer(app); sr = r   //magi.183: never the online one
@@ -155,7 +156,10 @@ object AndroidJaAsr {
                         latch.countDown()
                     }
                     override fun onResults(b: Bundle?) {
-                        text = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()
+                        //magi.214: up to 5 candidates; the first that holds a registered name or care word wins over
+                        //the top one (「ベッドに移乗」 as the second candidate behind 「ベッド2上」), else the top one
+                        val list = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty().map { it.trim() }.filter { it.isNotEmpty() }
+                        text = pick(list, words)
                         verdict = if (text.isNullOrEmpty()) "empty" else "ok"
                         latch.countDown()
                     }
@@ -164,8 +168,8 @@ object AndroidJaAsr {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE, LANG)
                     putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-                    putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(biasingWords(app)))
+                    putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+                    putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(words))
                     putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, pipe[0])
                     putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
                     putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
@@ -212,6 +216,15 @@ object AndroidJaAsr {
     }
 
     /** the registered names and the built-in care words */
+    /** magi.214: the top candidate, unless a later one holds a biasing word the top one lacks */
+    @JvmStatic
+    fun pick(candidates: List<String>, words: List<String>): String? {
+        val top = candidates.firstOrNull() ?: return null
+        fun hits(t: String) = words.count { it.length >= 2 && t.contains(it) }
+        val topHits = hits(top)
+        return candidates.drop(1).firstOrNull { hits(it) > topHits } ?: top
+    }
+
     private fun biasingWords(app: Context): List<String> {
         val setting = NameHints.withDefaults(androidx.preference.PreferenceManager.getDefaultSharedPreferences(app).getString(NameHints.KEY, "")) ?: ""
         val out = LinkedHashSet<String>()

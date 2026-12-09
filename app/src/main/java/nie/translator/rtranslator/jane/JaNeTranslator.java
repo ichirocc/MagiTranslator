@@ -281,7 +281,9 @@ public final class JaNeTranslator {
         List<Candidate> cands = new ArrayList<>();
         // the names are in the source whatever the input variant: every candidate must render them
         for (String k : inputs.keySet()) required.put(k, rev.requiredTargets);
+        int inputsTried = 0;
         for (Map.Entry<String, List<String>> e : new ArrayList<>(inputs.entrySet())) {
+            if (inputsTried++ >= maxCandidates) break;   //magi.214: the same limit as jaToNe (it was ignored here)
             List<String> segs = e.getValue();
             if (segs.size() == 1 && nBest > 1) {
                 // beam alternatives: the baseline turned १,००० रुपैयाँ into 「100万円」 with no other candidate

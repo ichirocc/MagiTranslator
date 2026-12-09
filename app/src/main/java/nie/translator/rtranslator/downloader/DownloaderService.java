@@ -41,7 +41,7 @@ public class DownloaderService extends Service {
     private long lastSummaryUpdateTime = 0;
     private final java.util.Map<Integer, Integer> lastChildProgresses = new java.util.HashMap<>();
     private final java.util.Map<Integer, Long> lastChildUpdateTimes = new java.util.HashMap<>();
-    public static boolean running = false;
+    public static volatile boolean running = false;   //magi.214: read from other classes and threads
     private int nextNotificationId = 2000;  //this will be incremented and used as a unique id for every downloader in this service instance, it will be used as unique id for the notifications
 
     public class LocalBinder extends Binder {
@@ -167,6 +167,9 @@ public class DownloaderService extends Service {
                     }
                 }
             }
+            //magi.214: nothing to restore and nothing handed over: the "Preparing downloads..." notice stayed for good.
+            //A screen that started the service binds and hands its download over within moments; checked after 10 s
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> { if (running && clients.isEmpty()) checkAndStopService(); }, 10_000);
         }
 
         return super.onStartCommand(intent, flags, startId);
@@ -423,6 +426,10 @@ public class DownloaderService extends Service {
         if (index >= 0) {
             int safeId = downloaders.get(index).getId();
             downloaders.remove(index);
+            //magi.214: its notification state goes too (kept for every download ever removed)
+            lastChildStates.remove(safeId);
+            lastChildProgresses.remove(safeId);
+            lastChildUpdateTimes.remove(safeId);
             deleteDownloadNotification(safeId);
             checkAndStopService();
         }

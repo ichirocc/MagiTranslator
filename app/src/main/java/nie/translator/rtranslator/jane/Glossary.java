@@ -224,6 +224,10 @@ public final class Glossary {
         for (Map.Entry<String, String> e : terms.entrySet()) {
             String neTerm = e.getValue(), jaTerm = e.getKey();
             if (jaTerm.endsWith("人") || !neTerm.chars().anyMatch(c -> c >= 0x0900 && c <= 0x097F)) continue;
+            //magi.214: one Nepali word for several Japanese terms (the last one won and was required): the first kept as
+            //a hint, required by none
+            String had = all.get(neTerm);
+            if (had != null && !had.equals(jaTerm)) { if (Boolean.TRUE.equals(req.get(neTerm))) req.put(neTerm, false); continue; }
             all.put(neTerm, jaTerm);
             req.put(neTerm, true);
         }

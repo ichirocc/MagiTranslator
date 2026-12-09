@@ -102,6 +102,8 @@ public class Translator extends NeuralNetworkApi {
     private GuiMessage lastInputText;
     @Nullable
     private GuiMessage lastOutputText;
+    /** magi.214: ja->ne turns Nano translated while there was no PLaMo yet; given to it when it is made */
+    private final java.util.List<String[]> pendingJaNeTurns = new java.util.ArrayList<>();
     private volatile long currentResultID = 0;   //magi.177: taken only through incrementCurrentResultID() (synchronized)
 
     // ---- magi.176: draft first, corrected sentence later (translateDraftFirst) ----
@@ -261,10 +263,10 @@ public class Translator extends NeuralNetworkApi {
                         languageDetector = new LanguageDetector();
                         languageDetector.initialize(global, languageResourcesManager);
                     }
-                    mainHandler.post(() -> listener.onSuccess());
+                    if (listener != null) mainHandler.post(() -> listener.onSuccess());   //magi.214: null-safe as loadLanguageResources
                 } catch (Exception e) {
                     e.printStackTrace();
-                    mainHandler.post(() -> listener.onFailure(new int[]{ErrorCodes.ERROR_LOADING_MODEL},0));
+                    if (listener != null) mainHandler.post(() -> listener.onFailure(new int[]{ErrorCodes.ERROR_LOADING_MODEL},0));
                 }
             }
         };
@@ -453,6 +455,11 @@ public class Translator extends NeuralNetworkApi {
             pt.setBacklog(() -> translating.get() > 2);   //the running one and two or more waiting
             pt.setPhraseBook(janePhraseBook);
             pt.setRescue(this::madladRescue);   //Madlad 3B int4, only for a translation with a critical problem
+            //magi.214: the turns Nano translated before PLaMo existed (they were missing from its conversation)
+            synchronized (pendingJaNeTurns) {
+                for (String[] t : pendingJaNeTurns) pt.addTurnJaNe(t[0], t[1]);
+                pendingJaNeTurns.clear();
+            }
             plamoTranslator = pt;
         }
         return pt;
@@ -508,10 +515,10 @@ public class Translator extends NeuralNetworkApi {
     }
 
     /** true once a translation (or the preload) has run with the models loaded; false again when PLaMo is closed */
-    private static volatile boolean warm = false;
+    private volatile boolean warm = false;   //magi.214: per instance (a new Translator took the old one's "warm" and skipped its preload)
     private volatile boolean preloadTried = false;
     /** true while {@link #preloadJaNe} loads PLaMo */
-    private static volatile boolean preloading = false;
+    private volatile boolean preloading = false;   //magi.214: per instance
 
     /**
      * For the "translation getting ready" icon: true while the first translation after the start cannot be fast
@@ -651,6 +658,7 @@ public class Translator extends NeuralNetworkApi {
         if (jt != null) {
             jt.memory().clear();
         }
+        synchronized (pendingJaNeTurns) { pendingJaNeTurns.clear(); }   //magi.214: a new conversation
         nie.translator.rtranslator.jane.PlamoTranslator pt = plamoTranslator;
         if (pt != null) pt.clearConversation();
         nie.translator.rtranslator.jane.ReviewMarks.clear();
@@ -1755,6 +1763,10 @@ public class Translator extends NeuralNetworkApi {
                 finalResult = nanoJaNe;
                 nie.translator.rtranslator.jane.PlamoTranslator pt = plamoTranslator;
                 if (pt != null && nanoJob != null) pt.addTurnJaNe(textToTranslate, nanoJaNe);   //ja->ne only (not a Nano ja<->vi answer)   //PLaMo's next reply sees this turn
+                else if (nanoJob != null) synchronized (pendingJaNeTurns) {   //magi.214: kept for PLaMo when it starts (last few)
+                    pendingJaNeTurns.add(new String[]{textToTranslate, nanoJaNe});
+                    while (pendingJaNeTurns.size() > 6) pendingJaNeTurns.remove(0);
+                }
             } else if (plamoDirect != null) {
                 finalResult = plamoDirect;
             } else {
@@ -1975,7 +1987,11 @@ public class Translator extends NeuralNetworkApi {
             android.util.Log.i("result", "Translation output (" + inputLanguage.getCode() + "->" + outputLanguage.getCode() + "): "
                     + nie.translator.rtranslator.tools.PrivacyLog.text(finalResult)
                     + "  <= input: " + nie.translator.rtranslator.tools.PrivacyLog.text(textToTranslate));
-            if (finalResult == null || (finalResult.trim().isEmpty() && !textToTranslate.trim().isEmpty())) {
+            //magi.214: Japanese of fillers only (えっと) gives "" on purpose: an empty success (the walkie-talkie listens
+            //again without a bubble), not a failure shown as an error
+            boolean onlyFillers = finalResult != null && finalResult.trim().isEmpty() && textToTranslate != null
+                    && "ja".equals(inputLanguage.getCode()) && nie.translator.rtranslator.jane.JaNormalizer.normalize(textToTranslate).isEmpty();
+            if (!onlyFillers && (finalResult == null || (finalResult.trim().isEmpty() && textToTranslate != null && !textToTranslate.trim().isEmpty()))) {   //magi.214: null-safe as the metrics line
                 //no engine produced text for a non-empty input (Bergamot's native call can return null): a failure the
                 //caller can tell apart, not an empty "success" saved to the history
                 postFailure(ticket, responseListener, TranslationEngineErrorCode.INVALID_MODEL_OUTPUT);

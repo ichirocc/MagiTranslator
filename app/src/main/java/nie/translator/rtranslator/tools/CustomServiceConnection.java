@@ -49,7 +49,11 @@ public class CustomServiceConnection implements ServiceConnection {
     }
 
     @Override
-    public void onServiceDisconnected(ComponentName name) {}
+    public void onServiceDisconnected(ComponentName name) {
+        //magi.214: the service died: the callbacks are taken off (a reconnection adds them again, once) and nothing more
+        //is sent to the dead messenger
+        onServiceDisconnected();
+    }
 
     public void onServiceDisconnected(){
         for(int i=0;i<callbacksToAddOnBind.size();i++) {

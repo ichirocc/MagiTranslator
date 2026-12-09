@@ -105,6 +105,9 @@ public class Downloader {
             }else if(downloadGroupInfo.getRunningDownload().isUnzipping()){
                 if(unzipThread != null){
                     unzipThread.interrupt();
+                    //magi.214: forgotten at once (its own clearing is posted later): a resume right after the pause
+                    //found it set and did not unzip at all; the old thread's posts see it is no longer this one
+                    unzipThread = null;
                 }
             }else if(downloadGroupInfo.getRunningDownload().isTestingIntegrity()){
                 if(testIntegrityThread != null){
@@ -148,6 +151,9 @@ public class Downloader {
             }else if(downloadGroupInfo.getRunningDownload().isUnzipping()){
                 if(unzipThread != null){
                     unzipThread.interrupt();
+                    //magi.214: forgotten at once (its own clearing is posted later): a resume right after the pause
+                    //found it set and did not unzip at all; the old thread's posts see it is no longer this one
+                    unzipThread = null;
                 }
             }else if(downloadGroupInfo.getRunningDownload().isTestingIntegrity()){
                 if(testIntegrityThread != null){
@@ -455,6 +461,7 @@ public class Downloader {
             for (DownloadInfo downloadInfo : downloadGroupInfo.downloadsInfo) {
                 totalSize = totalSize + downloadInfo.getSize();
             }
+            if (totalSize <= 0) return 0;   //magi.214: sizes not known (a division by 0 gave Integer.MAX_VALUE)
             int baseProgress = 0;
             double baseSize = 0;
             for (int i = 0; i <= lastDownloadSuccessIndex; i++) {
@@ -471,6 +478,7 @@ public class Downloader {
     private int calculateProgress(int downloadIndex, long downloadedKb){
         if(downloadIndex >= 0 && downloadIndex < downloadGroupInfo.downloadsInfo.length) {
             double totalSizeKb = downloadGroupInfo.downloadsInfo[downloadIndex].getSize();
+            if (totalSizeKb <= 0) return 0;   //magi.214
             return (int) ((downloadedKb * 100) / totalSizeKb);
         }else{
             return 0;

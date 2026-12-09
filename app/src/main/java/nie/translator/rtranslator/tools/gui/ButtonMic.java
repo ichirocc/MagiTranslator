@@ -201,7 +201,7 @@ public class ButtonMic extends DeactivableButton {
         isMute = mute;
         if (state == STATE_NORMAL) {
             if (mute) {
-                if(leftLine != null && centerLine != null && rightLine != null){
+                if(leftLine != null && centerLine != null && rightLine != null && currentColor != null){   //magi.214: no colour before the first state
                     getDrawable().setColorFilter(new PorterDuffColorFilter(currentColor.iconColor.getDefaultColor(), PorterDuff.Mode.SRC_IN));  //we make the mic icon visible
                     leftLine.setVisibility(GONE);
                     centerLine.setVisibility(GONE);
@@ -209,11 +209,12 @@ public class ButtonMic extends DeactivableButton {
                     volumeLevel = -1;
                 }
                 animator.animateMute(context, this, !animate);
-                currentColor = colorMutedActivated;   //setMute can be called only when the mic is activated
+                //magi.214: the deactivated colours when deactivated (the activated ones were set and the look disagreed)
+                currentColor = activationStatus == DEACTIVATED ? colorMutedDeactivated : colorMutedActivated;
                 describe(R.string.description_start_microphone); // change accessibility description
             } else {
                 animator.animateUnmute(context, this, !animate);
-                currentColor = colorActivated;     //setMute can be called only when the mic is activated
+                currentColor = activationStatus == DEACTIVATED ? colorDeactivated : colorActivated;
                 describe(R.string.description_stop_microphone);  // change accessibility description
             }
         }

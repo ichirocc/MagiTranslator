@@ -42,13 +42,30 @@ public final class NumberEcho {
         if (original == null || translation == null) return null;
         //a temperature 38度2分 is written 38.2 in the translation
         original = original.replaceAll("([0-9０-９]+)度([0-9０-９])分", "$1.$2度");
-        List<String> src = all(SOURCE, original), dst = numbers(translation);
+        List<String> src = sourceNumbers(original), dst = numbers(translation);
         if (src.isEmpty()) return null;
         //a lone 1 is often translated by a word: 1ケアごとに "each care" (प्रत्येक, हरेक), 1年間 "all year" (वर्षभरि);
         //only when nothing else was found, so these words never add a 1 to other numbers
         if (dst.isEmpty() && src.size() == 1 && src.get(0).matches("[1１](?![0-9０-９.]).*") && ONE_WORD.matcher(translation).find())
             dst.add("1");
         return "🔢 " + String.join(" ", src) + " → " + (dst.isEmpty() ? "?" : String.join(" ", dst));
+    }
+
+    /** magi.214: the original's numbers in reading order, kanji ones before a counter too (三時, 二錠: no line was
+     *  shown for them); 十分 alone is "enough", not 10 minutes */
+    private static final Pattern JA_KANJI_SOURCE = Pattern.compile("[〇一二三四五六七八九十百]+(時半|時|分|錠|個|号室|番|回|人|歳|階|週間|日|月|年|割)");
+
+    static List<String> sourceNumbers(String original) {
+        java.util.TreeMap<Integer, String> at = new java.util.TreeMap<>();
+        Matcher m = SOURCE.matcher(original);
+        while (m.find()) at.put(m.start(), ascii(m.group()));
+        m = JA_KANJI_SOURCE.matcher(original);
+        while (m.find()) {
+            String num = m.group().substring(0, m.start(1) - m.start());
+            if (num.equals("十") && m.group(1).equals("分")) continue;
+            at.put(m.start(), kanji(num) + m.group(1));
+        }
+        return new ArrayList<>(at.values());
     }
 
     /** the numbers of a translation in reading order: digits, Nepali number words, kanji numbers */

@@ -81,6 +81,7 @@ public class GuiTools {
         final AlertDialog.Builder builder = new AlertDialog.Builder(activity, R.style.MyThemeOverlay_MaterialComponents_MaterialAlertDialogWithTitle);
         builder.setCancelable(true);
 
+        if (activity.isFinishing() || activity.isDestroyed()) return;   //magi.214: a gone window threw BadTokenException
         dialog = builder.create();
         dialog.setView(editDialogLayout, 0, Tools.convertDpToPixels(activity, 22), 0, 0);
         dialog.show();
@@ -223,6 +224,7 @@ public class GuiTools {
 
     public static boolean isTalkBackActive(Context context){
         AccessibilityManager am = (AccessibilityManager) context.getSystemService(Context.ACCESSIBILITY_SERVICE);
+        if (am == null) return false;   //magi.214
         boolean isAccessibilityEnabled = am.isEnabled();
         boolean isExploreByTouchEnabled = am.isTouchExplorationEnabled();
         return isAccessibilityEnabled && isExploreByTouchEnabled;

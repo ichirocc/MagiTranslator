@@ -113,6 +113,7 @@ public abstract class VoiceTranslationFragment extends Fragment implements Micro
     }
 
     protected void onFailureConnectingWithService(int[] reasons, long value) {
+        if (!isAdded() || activity == null || activity.isFinishing()) return;   //magi.214: no dialog on a gone window
         for (int aReason : reasons) {
             switch (aReason) {
                 case ErrorCodes.MISSED_ARGUMENT:

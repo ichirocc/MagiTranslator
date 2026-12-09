@@ -65,8 +65,8 @@ public final class TensorUtils {
     }
 
     public static OnnxTensor createInt64TensorWithSingleValue(OrtEnvironment onnxEnv, long value, long[] shape){
-        long flat_length = shape[0];
-        for(int i=1; i<shape.length; i++){
+        long flat_length = 1;   //magi.214: a scalar (shape {}) is one value (shape[0] threw)
+        for(int i=0; i<shape.length; i++){
             flat_length = flat_length * shape[i];
         }
         LongBuffer buffer;
@@ -127,7 +127,8 @@ public final class TensorUtils {
     }
 
     public static float[] flattenFloatArray(float[][][] data){
-        float[][] dataFlatTemp = new float[data.length][data[0].length * data[0][0].length];
+        if (data.length == 0) return new float[0];   //magi.214: data[0] threw; rows are filled below (no full allocation first)
+        float[][] dataFlatTemp = new float[data.length][];
         for(int j=0; j<data.length; j++){
             dataFlatTemp[j] = Floats.concat(data[j]);
         }
@@ -135,7 +136,8 @@ public final class TensorUtils {
     }
 
     public static float[] flattenFloatArray(float[][][][] data){
-        float[][] dataFlatTemp = new float[data.length][data[0].length * data[0][0].length * data[0][0][0].length];
+        if (data.length == 0) return new float[0];
+        float[][] dataFlatTemp = new float[data.length][];
         for(int j=0; j<data.length; j++){
             dataFlatTemp[j] = flattenFloatArray(data[j]);
         }
@@ -278,8 +280,8 @@ public final class TensorUtils {
     }
 
     public static OnnxTensor createFloatTensorWithSingleValue(OrtEnvironment env, float value, long[] shape) throws OrtException {
-        long flat_length = shape[0];
-        for(int i=1; i<shape.length; i++){
+        long flat_length = 1;   //magi.214: a scalar (shape {}) is one value (shape[0] threw)
+        for(int i=0; i<shape.length; i++){
             flat_length = flat_length * shape[i];
         }
         FloatBuffer buffer;

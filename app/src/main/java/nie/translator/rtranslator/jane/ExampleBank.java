@@ -78,10 +78,12 @@ public final class ExampleBank {
         }
         scored.sort((a, b) -> Double.compare(b[0], a[0]));
         List<String[]> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();   //magi.214: the same sentence added twice (phrase book and dictionary) took two places
         for (double[] s : scored) {
             String[] p = list.get((int) s[1]);
             String pk = ja ? PhraseBook.keyJa(p[0]) : PhraseBook.keyNe(p[0]);
             if (pk.equals(key)) continue;   // the input itself
+            if (!seen.add(pk)) continue;
             out.add(p);
             if (out.size() >= k) break;
         }

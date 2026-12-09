@@ -73,11 +73,6 @@ public class LanguageDetector {
             @Override
             public void run() {
                 try {
-                    if (nativePtr == 0) {
-                        Log.e(TAG, "Model not initialized.");
-                        listener.onSuccess("und");
-                        return;
-                    }
                     String normalizedText = TextTools.normalizeTextForLid(text);
                     int wordsCount = TextTools.countWords(normalizedText);
                     if (wordsCount < MIN_WORDS) {
@@ -99,11 +94,18 @@ public class LanguageDetector {
                             }
                         }
                         // we use Lingua for detection
-                        String langCode = languageResourcesManager.detectLanguageWithLingua(text);
+                        String langCode = languageResourcesManager != null ? languageResourcesManager.detectLanguageWithLingua(text) : "und";   //magi.214
                         if(!langCode.equals("und") && isSelected(langCode, languages)){
                             listener.onSuccess(langCode);
                             return;
                         }
+                    }
+                    //magi.214: without FastText only its own step is skipped (the special words, the dictionaries and
+                    //Lingua above stopped too)
+                    if (nativePtr == 0) {
+                        Log.e(TAG, "Model not initialized.");
+                        listener.onSuccess("und");
+                        return;
                     }
                     //FastText for every length: it was skipped from 2 words up, so a long utterance (7+ words, where
                     //FastText is most reliable) always came back "und"

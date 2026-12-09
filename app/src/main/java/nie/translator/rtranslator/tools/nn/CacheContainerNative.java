@@ -79,7 +79,13 @@ public class CacheContainerNative {
             shape = new int[]{nLevels*2, batchSize, nHeads, sequenceLength, hiddenSize};
             this.mode = mode;
         } catch (NoSuchMethodException | InvocationTargetException | IllegalAccessException e) {
+            //magi.214: the half-filled native container released (it was kept, tens of MB, and used half filled);
+            //later calls say "closed" instead
             e.printStackTrace();
+            close();
+        } catch (RuntimeException e) {
+            close();   //magi.214: released, then thrown on as before
+            throw e;
         }
     }
 
@@ -97,9 +103,9 @@ public class CacheContainerNative {
 
     public synchronized OrtSession.Result getCacheResult(OrtEnvironment env){
         if (cacheContainerNativePointer == 0) return null;
+        OnnxValue[] values = new OnnxValue[shape[0]];
         try {
             String[] names = new String[shape[0]];
-            OnnxValue[] values = new OnnxValue[shape[0]];
             boolean[] ownedByResult = new boolean[shape[0]];
             Arrays.fill(ownedByResult, true);
             String[] suffixes = {"key", "value"};
@@ -118,6 +124,7 @@ public class CacheContainerNative {
             return constructor.newInstance(names, values, ownedByResult);
         } catch (Exception e) {
             e.printStackTrace();
+            for (OnnxValue v : values) if (v != null) v.close();   //magi.214: the tensors made before the failure
             return null;
         }
     }

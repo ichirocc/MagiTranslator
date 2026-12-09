@@ -45,6 +45,8 @@ public final class NoiseGate {
     static final double MAX_BACKGROUND = 3000;
     /** blocks needed before their percentile is trusted (about 1 s) */
     static final int MIN_BLOCKS_FOR_PERCENTILE = 30;
+    /** magi.214: quiet blocks needed before their median counts (about 0.3 s) */
+    static final int MIN_NOT_NEAR_BLOCKS = 10;
     /** near blocks in a row needed to start a recording (about 100 ms) */
     public static final int START_BLOCKS = 3;
     /**
@@ -103,7 +105,9 @@ public final class NoiseGate {
         // the percentile of every block only once there is about a second of them: from the first few blocks
         // alone (someone talking as the mic opens) it would be the speech's own level
         double p = all.count >= MIN_BLOCKS_FOR_PERCENTILE ? all.percentile(PERCENTILE) : 0;
-        if (notNear.count > 0) p = Math.max(p, notNear.percentile(50));
+        //magi.214: the median of a third of a second of quiet blocks at least (one block set it at once: a soft first
+        //syllable under the threshold became the room's level and raised the threshold over the speaker)
+        if (notNear.count >= MIN_NOT_NEAR_BLOCKS) p = Math.max(p, notNear.percentile(50));
         if (p > 0) background = Math.max(MIN_BACKGROUND, Math.min(MAX_BACKGROUND, p));
         threshold = background * ratio;
         if (notNear.count >= MIN_BLOCKS_FOR_PERCENTILE && background >= STEADY_MIN_BACKGROUND) {

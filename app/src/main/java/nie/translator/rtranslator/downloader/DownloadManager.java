@@ -131,6 +131,7 @@ public class DownloadManager implements ServiceConnection {
                 DownloaderTools.deleteDownloadedFiles(savedDownloadStatus.get(index));
                 // we delete the download status from the preferences
                 DownloaderTools.deleteDownloadGroupInfoPreference(context, savedDownloadStatus.get(index));
+                return true;   //magi.214: deleted here (it said false)
             }
         }
         return false;
