@@ -134,6 +134,9 @@ public class Recorder {
     private volatile java.util.function.BooleanSupplier phraseGate = null;
     /** Manual mode: when this recording (thread run) started. Audio thread. */
     private long manualSessionStartMillis = 0;
+    /** magi.219: the last speech handed on to be recognised (a voiced part): conversation mode's idle end counts from
+     *  here, not from any VAD speech (BGM singing and knocks kept it listening for 11 min in the background, 12-09) */
+    private long lastRecognisedSpeechMillis = 0;
     /** Manual mode: silence after speech that ends the utterance by itself. */
     private static final int MANUAL_SILENCE_END_MILLIS = 1500;
 
@@ -646,7 +649,7 @@ public class Recorder {
                                     executePhrase(now, true, "cap");   // a long talk goes on in parts instead of ending at the cap
                                     // (only while speech goes on: the room's sound alone still ends the recording)
                                 } else if (isManualMode && phraseSplitting && keepListening
-                                        && !PhraseSplit.idleTooLong(now, manualLastSpeechMillis, manualSessionStartMillis)) {
+                                        && !PhraseSplit.idleTooLong(now, lastRecognisedSpeechMillis, manualSessionStartMillis)) {
                                     executeSkip(now);   // conversation mode, nobody speaking: the silence is dropped, listening goes on
                                 } else {
                                     if (isManualMode && keepListening) phraseCutMillis = now;   // idle end: the silence is not recognised
@@ -659,7 +662,7 @@ public class Recorder {
                                 // waiting: nothing more is coming), and listening goes on until a tap or a long idle time
                                 if (PhraseSplit.saidSinceCut(manualLastSpeechMillis, phraseCutMillis)) {
                                     executePhrase(now, false, "speaker stopped");
-                                } else if (PhraseSplit.idleTooLong(now, manualLastSpeechMillis, manualSessionStartMillis)) {
+                                } else if (PhraseSplit.idleTooLong(now, lastRecognisedSpeechMillis, manualSessionStartMillis)) {
                                     phraseCutMillis = now;   // the silence since the last part is not recognised
                                     executeEnd();
                                     running = false;
@@ -715,6 +718,7 @@ public class Recorder {
         partSpeechStartMillis = 0;
         phraseCutMillis = 0;
         manualSessionStartMillis = System.currentTimeMillis();
+        lastRecognisedSpeechMillis = 0;
         highPass.reset();   //magi.187: a new recording
     }
 
@@ -925,7 +929,7 @@ public class Recorder {
         partSpeechReads = 0;
         partVoicedReads = 0;
         partMaxVoicing = 0;
-        if (!unvoiced) mCallback.onPhrase(data, data.length);
+        if (!unvoiced) { lastRecognisedSpeechMillis = manualLastSpeechMillis; mCallback.onPhrase(data, data.length); }
     }
 
     private int getMBufferSize(){
