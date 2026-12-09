@@ -613,9 +613,11 @@ public class WalkieTalkieService extends VoiceTranslationService {
                     speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, firstLanguage.getCode(), secondLanguage.getCode());
 
                 }else if(isMicAutomatic) {
-                    // we start the speech recognition in both languages
+                    // we start the speech recognition in both languages (magi.217: answered with nothing when the
+                    // recorder heard almost no voiced speech)
                     recognitionStarted();
-                    speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, firstLanguage.getCode(), secondLanguage.getCode());
+                    boolean unvoiced = mVoiceRecorder != null && mVoiceRecorder.lastVoiceUnvoiced();
+                    speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, firstLanguage.getCode(), secondLanguage.getCode(), unvoiced);
                 }
             }
 
