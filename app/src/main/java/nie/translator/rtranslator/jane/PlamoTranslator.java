@@ -39,7 +39,9 @@ public final class PlamoTranslator {
     private final Glossary glossary;
     private volatile PhraseBook phrases = new PhraseBook();
     private boolean polite = true;
-    private int historyTurns = 3, historyMaxTurns = 6, historyMaxChars = 900;
+    //magi.222: 500 characters (was 900). Device 12-09 18:12-18:14: when the history was cut back the cache held only
+    //the system prompt (reused 12 of 291 / 374 tokens) and reading the rest took 2.8 / 4.0 s, warm-up up to 7.1 s
+    private int historyTurns = 3, historyMaxTurns = 6, historyMaxChars = 500;
 
     /** conversation turns, oldest first: {japanese, nepali} */
     private final List<String[]> turns = new ArrayList<>();
