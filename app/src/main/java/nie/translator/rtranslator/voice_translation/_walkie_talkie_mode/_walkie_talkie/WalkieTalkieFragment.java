@@ -135,6 +135,13 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         TextView titleView = view.findViewById(R.id.title);
         if (titleView != null) titleView.setText(titleRes);
         gettingReadyIcon = view.findViewById(R.id.translationGettingReady);
+        powerSaveLabel = view.findViewById(R.id.powerSaveLabel);
+        if (powerSaveLabel != null) powerSaveLabel.setOnClickListener(v -> {
+            android.widget.Toast.makeText(v.getContext(), R.string.power_save_hint, android.widget.Toast.LENGTH_LONG).show();
+            try {
+                startActivity(new android.content.Intent(android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS));
+            } catch (Exception ignored) { }
+        });
         description.setText(group ? R.string.description_group : R.string.description_walkie_talkie);
         deactivateInputs(DeactivableButton.DEACTIVATED);
         //container.setVisibility(View.INVISIBLE);  //we make the UI invisible until the restore of the attributes from the service (to avoid instant changes of the UI).
@@ -368,9 +375,31 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         }
     };
 
+    //magi.229: the power save label (Gemini and Nano are not used in power save mode)
+    private TextView powerSaveLabel;
+    private boolean powerSaveRegistered = false;
+    private final android.content.BroadcastReceiver powerSaveReceiver = new android.content.BroadcastReceiver() {
+        @Override
+        public void onReceive(android.content.Context context, android.content.Intent intent) { updatePowerSave(); }
+    };
+
+    private void updatePowerSave() {
+        if (powerSaveLabel == null || getContext() == null) return;
+        android.os.PowerManager pm = (android.os.PowerManager) getContext().getSystemService(android.content.Context.POWER_SERVICE);
+        boolean on = pm != null && pm.isPowerSaveMode();
+        powerSaveLabel.setVisibility(on ? View.VISIBLE : View.GONE);
+    }
+
     @Override
     public void onStart() {
         super.onStart();
+        //magi.229: power save mode shown on the screen, kept up to date while the screen is visible
+        updatePowerSave();
+        try {
+            androidx.core.content.ContextCompat.registerReceiver(requireContext(), powerSaveReceiver,
+                    new android.content.IntentFilter(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
+            powerSaveRegistered = true;
+        } catch (Exception ignored) { }
         mHandler.post(gettingReadyPoll);   //removed in onStop with the handler's other callbacks
         if (getArguments() != null) {
             if (getArguments().getBoolean("firstStart", false)) {
@@ -639,6 +668,10 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
     @Override
     public void onStop() {
         super.onStop();
+        if (powerSaveRegistered) {
+            try { requireContext().unregisterReceiver(powerSaveReceiver); } catch (Exception ignored) { }
+            powerSaveRegistered = false;
+        }
         showBusy(nie.translator.rtranslator.voice_translation.VoiceTranslationService.BUSY_IDLE);   //magi.197: no pulse left running
         //a manual (M) recording still running when the screen goes away was never stopped: each segment ended at the
         //~29 s limit and the next one started, every 27.8 s for 30 minutes (device log magi.27). Only the button that

@@ -42,13 +42,13 @@ object AiCoreGate {
         app = c
         Log.i(TAG, "AICore state at start: ${state()}")
         try {
-            c.registerReceiver(object : android.content.BroadcastReceiver() {
+            androidx.core.content.ContextCompat.registerReceiver(c, object : android.content.BroadcastReceiver() {
                 override fun onReceive(ctx: android.content.Context, i: android.content.Intent) {
                     val on = powerSave()
                     Log.i(TAG, "power save mode ${if (on) "on: AICore not called" else "off: AICore used again"} (${state()})")
                     if (!on) backoff.clear()
                 }
-            }, android.content.IntentFilter(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED))
+            }, android.content.IntentFilter(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         } catch (e: Exception) { Log.w(TAG, "power save receiver: ${e.javaClass.simpleName}") }
     }
 

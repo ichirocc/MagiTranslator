@@ -56,7 +56,7 @@
         android:scrollHorizontally="true"
         android:ellipsize="end"
         app:layout_constraintBottom_toBottomOf="@+id/toolbarWalkieTalkie"
-        app:layout_constraintEnd_toStartOf="@+id/translationGettingReady"
+        app:layout_constraintEnd_toStartOf="@+id/powerSaveLabel"
         app:layout_constraintHorizontal_bias="0"
         app:layout_constraintStart_toEndOf="@+id/exitButton"
         app:layout_constraintTop_toTopOf="@+id/toolbarWalkieTalkie" />
@@ -96,6 +96,28 @@
         app:layout_constraintStart_toStartOf="@+id/toolbarWalkieTalkie"
         app:layout_constraintTop_toTopOf="parent"
         app:srcCompat="@drawable/settings_icon" />
+
+    <!-- magi.229: power save mode is on (Gemini and Nano are not used then); a tap opens the battery saver settings -->
+    <TextView
+        android:id="@+id/powerSaveLabel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="4dp"
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp"
+        android:paddingTop="2dp"
+        android:paddingBottom="2dp"
+        android:background="#33E65100"
+        android:text="@string/power_save_label"
+        android:textColor="#E65100"
+        android:textSize="12sp"
+        android:textStyle="bold"
+        android:visibility="gone"
+        android:contentDescription="@string/power_save_hint"
+        android:accessibilityLiveRegion="polite"
+        app:layout_constraintBottom_toBottomOf="@id/toolbarWalkieTalkie"
+        app:layout_constraintEnd_toStartOf="@+id/translationGettingReady"
+        app:layout_constraintTop_toTopOf="@id/toolbarWalkieTalkie" />
 
     <!-- translation getting ready (models loading after the start): spinner + short label, gone when ready -->
     <LinearLayout
