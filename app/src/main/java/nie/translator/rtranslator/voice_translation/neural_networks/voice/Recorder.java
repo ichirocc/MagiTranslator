@@ -771,6 +771,11 @@ public class Recorder {
                 + (phraseCutMillis > 0 ? ", " + (endNow - phraseCutMillis) + " ms after the last cut" : "")
                 + (manualLastSpeechMillis > 0 ? ", quiet " + (endNow - manualLastSpeechMillis) + " ms" : "")
                 + ", speech reads " + partSpeechReads + ", voiced reads " + partVoicedReads);   //magi.216
+        //magi.220: the timeline of what is handed on to be recognised (the part's first speech, its end)
+        if (!silentTail && data.length > 0) {
+            long first = isManualMode ? (partSpeechStartMillis > phraseCutMillis ? partSpeechStartMillis : 0) : autoSpeechStartMillis;
+            nie.translator.rtranslator.tools.Timeline.handed(first, endNow);
+        }
         mLastVoiceHeardMillis = Long.MAX_VALUE;
         manualLastSpeechMillis = 0;
         partSpeechStartMillis = 0;
@@ -819,6 +824,8 @@ public class Recorder {
     /** magi.217: automatic mode, the recording's speech and voiced reads (audio thread) */
     private int autoSpeechReads = 0, autoVoicedReads = 0;
     private boolean autoCounting = false;
+    /** magi.220: automatic mode, the recording's first speech read (wall clock) */
+    private long autoSpeechStartMillis = 0;
     /** magi.217: the recording just handed on (onVoice) had almost no voiced speech (automatic mode only) */
     private volatile boolean lastVoiceUnvoiced = false;
 
@@ -933,7 +940,11 @@ public class Recorder {
         partSpeechReads = 0;
         partVoicedReads = 0;
         partMaxVoicing = 0;
-        if (!unvoiced) { lastRecognisedSpeechMillis = manualLastSpeechMillis; mCallback.onPhrase(data, data.length); }
+        if (!unvoiced) {
+            lastRecognisedSpeechMillis = manualLastSpeechMillis;
+            nie.translator.rtranslator.tools.Timeline.handed(partSpeechStartMillis > previousCut ? partSpeechStartMillis : 0, now);   //magi.220
+            mCallback.onPhrase(data, data.length);
+        }
     }
 
     private int getMBufferSize(){
@@ -1063,7 +1074,7 @@ public class Recorder {
             //magi.217: automatic mode counts speech and voiced reads too (device 12-09 16:15-16:16: three ja+ne parts
             //of BGM singing and knocks recognised); a read before the start counts when it confirms the start
             if (nearSpeech) {
-                if (mLastVoiceHeardMillis == Long.MAX_VALUE && !autoCounting) { autoSpeechReads = 0; autoVoicedReads = 0; autoCounting = true; }
+                if (mLastVoiceHeardMillis == Long.MAX_VALUE && !autoCounting) { autoSpeechReads = 0; autoVoicedReads = 0; autoCounting = true; autoSpeechStartMillis = System.currentTimeMillis(); }
                 autoSpeechReads++;
                 if (Voicing.periodicity(buffer, begin, end, sampleRate) >= Voicing.VOICED) autoVoicedReads++;
             } else if (mLastVoiceHeardMillis == Long.MAX_VALUE && !confirmed) {

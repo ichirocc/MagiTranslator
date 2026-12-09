@@ -1959,6 +1959,7 @@ public class Recognizer extends NeuralNetworkApi {
             android.util.Log.i("metrics", "asr_out id=" + nie.translator.rtranslator.tools.PrivacyLog.id(text) + " lang=" + bareLanguage(languageCode)
                     + " score=" + Math.round(confidenceScore * 100) / 100.0 + " chars=" + text.length());
         }
+        if (isFinal) nie.translator.rtranslator.tools.Timeline.recognised(System.currentTimeMillis(), text);   //magi.220
         for (RecognizerListener callback : callbacks) {   //a snapshot: removals during the walk do not skip or overflow
             callback.onSpeechRecognizedResult(text, languageCode, confidenceScore, isFinal);
         }
@@ -1967,12 +1968,14 @@ public class Recognizer extends NeuralNetworkApi {
     private void notifyMultiResult(String text1, String languageCode1, double confidenceScore1, String text2, String languageCode2, double confidenceScore2) {
         text1 = careFixed(text1, languageCode1);
         text2 = careFixed(text2, languageCode2);
+        nie.translator.rtranslator.tools.Timeline.recognised(System.currentTimeMillis(), text1, text2);   //magi.220
         for (RecognizerMultiListener callback : multiCallbacks) {
             callback.onSpeechRecognizedResult(text1, languageCode1, confidenceScore1, text2, languageCode2, confidenceScore2);
         }
     }
 
     private void notifyError(int[] reasons, long value) {
+        nie.translator.rtranslator.tools.Timeline.recognised(System.currentTimeMillis());   //magi.220: the part is answered
         for (RecognizerListener callback : callbacks) {
             callback.onError(reasons, value);
         }

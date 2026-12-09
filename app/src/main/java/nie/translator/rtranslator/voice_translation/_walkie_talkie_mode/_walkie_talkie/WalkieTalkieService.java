@@ -986,7 +986,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
     private void translate(final String textToTranslate, final CustomLocale languageInput, final CustomLocale languageOutput, int beamSize, boolean saveResults, final Translator.TranslateListener responseListener){
         if(!isMetaText(textToTranslate)) {
             //magi.176: ja->ne with setting jaFixDraft: a draft now, the proofread sentence later (ordinary translate otherwise)
-            final Translator.TranslateListener listener = earlyBubble(textToTranslate, languageInput, languageOutput, responseListener);
+            final Translator.TranslateListener listener = timed(textToTranslate, earlyBubble(textToTranslate, languageInput, languageOutput, responseListener));
             translator.translateDraftFirst(textToTranslate, languageInput, languageOutput, beamSize, saveResults, Global.RTranslatorMode.WALKIE_TALKIE_MODE, listener);
         }else{
             Log.i("walkieTalkie", "skipped translation of: "+nie.translator.rtranslator.tools.PrivacyLog.text(textToTranslate)+" because it is meta text");
@@ -995,6 +995,28 @@ public class WalkieTalkieService extends VoiceTranslationService {
             startVoiceRecorder();
             notifyMicActivated();
         }
+    }
+
+    /** magi.220: a log line with the sentence's timeline (speech start, cut, recognised, translation start and end) */
+    private static Translator.TranslateListener timed(final String text, final Translator.TranslateListener target) {
+        final long start = System.currentTimeMillis();
+        final java.util.List<nie.translator.rtranslator.tools.Timeline.Entry> parts = nie.translator.rtranslator.tools.Timeline.take(text, start);
+        final boolean[] logged = {false};
+        return new Translator.TranslateListener() {
+            @Override
+            public void onTranslatedText(String textToTranslate, String translatedText, String[] synonyms, long resultID, boolean isFinal, ResultType resultType, CustomLocale inputLanguage, CustomLocale outputLanguage) {
+                if (isFinal && !logged[0]) {
+                    logged[0] = true;
+                    Log.i("metrics", nie.translator.rtranslator.tools.Timeline.line(parts, start, System.currentTimeMillis()) + " id=" + nie.translator.rtranslator.tools.PrivacyLog.id(text));
+                }
+                target.onTranslatedText(textToTranslate, translatedText, synonyms, resultID, isFinal, resultType, inputLanguage, outputLanguage);
+            }
+
+            @Override
+            public void onFailure(int[] reasons, long value) {
+                target.onFailure(reasons, value);
+            }
+        };
     }
 
     // ---- magi.191: the recognised sentence shown at once ----
