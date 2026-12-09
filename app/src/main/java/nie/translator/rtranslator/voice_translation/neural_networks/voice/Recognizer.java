@@ -1552,8 +1552,12 @@ public class Recognizer extends NeuralNetworkApi {
 
     private void emitNeResult(DataContainer data, String text, double score) {
         if (data.reportAsMulti) {
-            if (data.neFirst) notifyMultiResult(text, "ne", data.neScore, data.otherText, data.otherCode, data.otherScore);
-            else notifyMultiResult(data.otherText, data.otherCode, data.otherScore, text, "ne", data.neScore);
+            //magi.218: the recognizer chose Nepali, so the other row is not reported: the service's language detection
+            //could not place a short Nepali text and translated the other row, the low-confidence Japanese the Nepali
+            //model had replaced (device 12-09 16:36:55 「エネーオ」 -1.59 over केनियो -0.31; 16:39:37 「おにそりを」)
+            String other = UNDEFINED_TEXT;
+            if (data.neFirst) notifyMultiResult(text, "ne", data.neScore, other, data.otherCode, data.otherScore);
+            else notifyMultiResult(other, data.otherCode, data.otherScore, text, "ne", data.neScore);
         } else {
             notifyResult(text, data.languageCode, score, true);
         }
