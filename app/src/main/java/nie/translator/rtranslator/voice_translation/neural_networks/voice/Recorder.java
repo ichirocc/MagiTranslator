@@ -643,7 +643,7 @@ public class Recorder {
                                     || (long) getMBufferRangeSize(startVoiceIndex, tailIndex) * 1000 > (long) MAX_SPEECH_LENGTH_MILLIS * sampleRate) {
                                 if (isManualMode && phraseSplitting && manualLastSpeechMillis != 0
                                         && PhraseSplit.saidSinceCut(manualLastSpeechMillis, phraseCutMillis)) {
-                                    executePhrase(now, true);   // a long talk goes on in parts instead of ending at the cap
+                                    executePhrase(now, true, "cap");   // a long talk goes on in parts instead of ending at the cap
                                     // (only while speech goes on: the room's sound alone still ends the recording)
                                 } else if (isManualMode && phraseSplitting && keepListening
                                         && !PhraseSplit.idleTooLong(now, manualLastSpeechMillis, manualSessionStartMillis)) {
@@ -658,7 +658,7 @@ public class Recorder {
                                 // conversation mode: the speaker stopped; what was said is handed on (even when parts are
                                 // waiting: nothing more is coming), and listening goes on until a tap or a long idle time
                                 if (PhraseSplit.saidSinceCut(manualLastSpeechMillis, phraseCutMillis)) {
-                                    executePhrase(now);
+                                    executePhrase(now, false, "speaker stopped");
                                 } else if (PhraseSplit.idleTooLong(now, manualLastSpeechMillis, manualSessionStartMillis)) {
                                     phraseCutMillis = now;   // the silence since the last part is not recognised
                                     executeEnd();
@@ -681,7 +681,7 @@ public class Recorder {
                             } else if (isManualMode && phraseSplitting && PhraseSplit.shouldCut(now, manualLastSpeechMillis,
                                     phraseCutMillis, getMBufferRangeSize(startVoiceIndex, tailIndex), sampleRate, partSpeechStartMillis) && phraseGateOpen()) {
                                 // a pause: the part so far is recognised and translated now, recording goes on
-                                executePhrase(now);
+                                executePhrase(now, false, "pause");
                             }
                         } else if (mLastVoiceHeardMillis != Long.MAX_VALUE) {   // use Long's maximum limit to indicate that we have no voice (the mic is not listening)
                             if ((now - mLastVoiceHeardMillis > global.getSpeechTimeout()) || shouldVirtualMuteMic()) {  //if we had not heard voice for global.getSpeechTimeout() ms or the mic is virtually muted
@@ -757,7 +757,11 @@ public class Recorder {
         final boolean silentTail = phraseCutMillis != 0 && !PhraseSplit.saidSinceCut(manualLastSpeechMillis, phraseCutMillis);
         final float[] data = silentTail ? new float[0] : copyVoice(startVoiceIndex, tailIndex);
         final int voiceLength = data.length;
-
+        long endNow = System.currentTimeMillis();
+        Log.d(TAG, "recording end: " + (silentTail ? "silence after the last cut, nothing sent" : data.length * 1000L / Math.max(1, sampleRate) + " ms sent")
+                + (phraseCutMillis > 0 ? ", " + (endNow - phraseCutMillis) + " ms after the last cut" : "")
+                + (manualLastSpeechMillis > 0 ? ", quiet " + (endNow - manualLastSpeechMillis) + " ms" : "")
+                + ", speech reads " + partSpeechReads + ", voiced reads " + partVoicedReads);   //magi.216
         mLastVoiceHeardMillis = Long.MAX_VALUE;
         manualLastSpeechMillis = 0;
         partSpeechStartMillis = 0;
@@ -869,7 +873,7 @@ public class Recorder {
      * starts with a short lead-in of the pause. Audio thread only.
      */
     private void executePhrase(long now) {
-        executePhrase(now, false);
+        executePhrase(now, false, "pause");
     }
 
     /**
@@ -877,8 +881,9 @@ public class Recorder {
      *              the end (PhraseSplit.quietestCut) instead of at this instant, and the audio after that point
      *              starts the next part
      */
-    private void executePhrase(long now, boolean atCap) {
+    private void executePhrase(long now, boolean atCap, String reason) {
         if (mLastVoiceHeardMillis == Long.MAX_VALUE) return;
+        long previousCut = phraseCutMillis;
         final float[] all = copyVoice(startVoiceIndex, tailIndex);
         final int cut = atCap ? PhraseSplit.quietestCut(all, sampleRate) : all.length;
         final float[] data = cut == all.length ? all : java.util.Arrays.copyOf(all, cut);
@@ -892,7 +897,12 @@ public class Recorder {
         mVoiceStartedMillis = now;   // the length cap counts per part
         //magi.214: how many reads (~120 ms each) held speech in this part: measured first, to tell rustling (device
         //12-09 04:28: five parts of rustling recognised) from a short real word (はい) before any part is dropped for it
-        Log.d(TAG, "phrase cut: " + data.length + " samples, speech reads " + partSpeechReads
+        //magi.216: why and when it was cut, to trace a sentence cut at 「〜と、」 or a part sent twice from the log alone
+        Log.d(TAG, "phrase cut (" + reason + "): " + data.length + " samples (" + data.length * 1000L / Math.max(1, sampleRate)
+                + " ms), quiet " + (manualLastSpeechMillis > 0 ? now - manualLastSpeechMillis : -1) + " ms before the cut, speech from "
+                + (partSpeechStartMillis > 0 ? now - partSpeechStartMillis : -1) + " ms before, "
+                + (previousCut > 0 ? (now - previousCut) + " ms after the last cut" : "first part") + ", lead-in " + keep * 1000L / Math.max(1, sampleRate)
+                + " ms to the next, speech reads " + partSpeechReads
                 + ", voiced reads " + partVoicedReads + ", max voicing " + Math.round(partMaxVoicing * 100) / 100.0);
         partSpeechReads = 0;
         partVoicedReads = 0;
