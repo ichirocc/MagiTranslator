@@ -397,7 +397,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         updatePowerSave();
         try {
             androidx.core.content.ContextCompat.registerReceiver(requireContext(), powerSaveReceiver,
-                    new android.content.IntentFilter(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED);
+                    new android.content.IntentFilter(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), androidx.core.content.ContextCompat.RECEIVER_EXPORTED)   //the codelab: system broadcasts need EXPORTED (docs disagree); the receiver only re-reads PowerManager;
             powerSaveRegistered = true;
         } catch (Exception ignored) { }
         mHandler.post(gettingReadyPoll);   //removed in onStop with the handler's other callbacks
