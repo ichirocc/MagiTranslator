@@ -29,7 +29,7 @@ public final class WhisperQuirks {
         return quotedOnly(text) && score < QUOTED_MIN_SCORE;
     }
 
-    /** the text without the quotes when it is all in quotes (segments joined as sentences), else as it is */
+    /** the text without the quotes when it is all in quotes (segments joined as sentences; "" for empty quotes), else as it is */
     public static String unquoted(String text) {
         if (!quotedOnly(text)) return text;
         StringBuilder b = new StringBuilder();
@@ -43,6 +43,6 @@ public final class WhisperQuirks {
             }
             b.append(s);
         }
-        return b.length() == 0 ? text : b.toString();
+        return b.toString();   //desk check: empty quotes 「」 were kept and translated
     }
 }

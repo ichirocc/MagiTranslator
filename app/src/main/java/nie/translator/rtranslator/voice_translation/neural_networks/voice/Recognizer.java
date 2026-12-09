@@ -1065,10 +1065,7 @@ public class Recognizer extends NeuralNetworkApi {
                             //magi.225: Whisper wrote the whole text as quoted drama dialogue (「…」) and is unsure: made up on TV
                             //sound; surer, the quotes go (they went into the translation)
                             if (!silent && "ja".equals(bareLanguage(data.languageCode)) && !UNDEFINED_TEXT.equals(text)) {
-                                if (WhisperQuirks.madeUpDialogue(text, outputProbability1)) {
-                                    android.util.Log.i("result", "dropped: quoted dialogue and unsure (score " + outputProbability1 + ")");
-                                    text = UNDEFINED_TEXT;
-                                } else text = WhisperQuirks.unquoted(text);
+                                text = dequoted(text, outputProbability1);
                             }
                             //a repeating output that is also unsure: made up on a low rumble (device log magi.74:
                             //「このタイレルは、スタッフのタイレルを使って」 score -1.20 on no speech; real speech scored -0.13..-0.41)
@@ -1212,8 +1209,8 @@ public class Recognizer extends NeuralNetworkApi {
                             if ("ja".equals(bareLanguage(data.languageCode2)) && PhraseSplit.isNoise(t2, outputProbability2)) t2 = UNDEFINED_TEXT;
                             //magi.225: a Japanese row all in 「」 quotes and unsure: made up (device 12-09 20:50-20:52, ja+vi on TV
                             //sound: 「アデキダー」 -1.83 and 「チュンキなあくん、ゆでなよ」 -1.22 translated); surer, without the quotes
-                            if ("ja".equals(bareLanguage(data.languageCode))) t1 = WhisperQuirks.madeUpDialogue(t1, outputProbability1) ? UNDEFINED_TEXT : WhisperQuirks.unquoted(t1);
-                            if ("ja".equals(bareLanguage(data.languageCode2))) t2 = WhisperQuirks.madeUpDialogue(t2, outputProbability2) ? UNDEFINED_TEXT : WhisperQuirks.unquoted(t2);
+                            if ("ja".equals(bareLanguage(data.languageCode))) t1 = dequoted(t1, outputProbability1);
+                            if ("ja".equals(bareLanguage(data.languageCode2))) t2 = dequoted(t2, outputProbability2);
                             //a sound read as one syllable and unsure (device log magi.74, ja+vi: 「ạ」 -2.14, 「Ơn」 -1.65, 「ơ」 -2.21,
                             //each translated): dropped. Not for Nepali (its scores run lower)
                             if (!"ne".equals(bareLanguage(data.languageCode)) && isShortUnsure(t1, outputProbability1)) t1 = UNDEFINED_TEXT;
@@ -1776,6 +1773,25 @@ public class Recognizer extends NeuralNetworkApi {
         if (text.indexOf('\u266A') >= 0 || text.indexOf('\u266B') >= 0 || text.indexOf('\u266C') >= 0
                 || text.contains("\uD83C\uDFB5") || text.contains("\uD83C\uDFB6")) return true;   // ♪ ♫ ♬ 🎵 🎶
         return SOUND_TAG_ONLY.matcher(text).matches();
+    }
+
+    /**
+     * magi.225: a Japanese text all in 「」 quotes: dropped when unsure (made up), else without the quotes. Desk check:
+     * the subtitle phrases are removed again once the quotes are gone (「ご視聴ありがとうございました」 escaped the removal
+     * in correctText, as 「」 is not a sentence boundary), and nothing left means nothing was said.
+     */
+    static String dequoted(String text, double score) {
+        if (text == null || UNDEFINED_TEXT.equals(text) || !WhisperQuirks.quotedOnly(text)) return text;
+        if (WhisperQuirks.madeUpDialogue(text, score)) {
+            android.util.Log.i("result", "dropped: quoted dialogue and unsure (score " + score + ")");
+            return UNDEFINED_TEXT;
+        }
+        String u = stripSubtitleHallucinations(WhisperQuirks.unquoted(text));
+        if (u.isEmpty()) {
+            android.util.Log.i("result", "dropped: quotes with nothing to translate in them (score " + score + ")");
+            return UNDEFINED_TEXT;
+        }
+        return u;
     }
 
     /** Removes Whisper's subtitle hallucinations from the end of a recognised text (may return ""). */

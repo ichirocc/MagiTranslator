@@ -15,6 +15,8 @@ public class WhisperQuirksTest {
         yes("帰らないけど、温泉だよ".equals(WhisperQuirks.unquoted("「帰らないけど、温泉だよ」")), "unquoted");
         yes("いただきます。ありがとう".equals(WhisperQuirks.unquoted("「いただきます」「ありがとう」")), "segments joined");
         yes("田中さんが「痛い」と言っています。".equals(WhisperQuirks.unquoted("田中さんが「痛い」と言っています。")), "inner quote kept");
+        yes("".equals(WhisperQuirks.unquoted("「」")), "empty quotes: nothing left (desk check)");
+        yes("".equals(WhisperQuirks.unquoted("「 」「」。")), "blank segments: nothing left");
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }
