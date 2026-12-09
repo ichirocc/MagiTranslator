@@ -87,7 +87,9 @@ public class Recorder {
     private float[] mBuffer;  //PCM FLOAT data, used for Speech recognition and volume level notification
     /** magi.187: low rumble taken out of every sample before the VAD, the noise gate and Whisper (audio thread only) */
     private final HighPass highPass = new HighPass(16000);
-    /** magi.187: setting "micNoiseSuppressor" (off by default, A/B): the device's noise suppression on the recording */
+    /** magi.187: setting "micNoiseSuppressor" (A/B): the device's noise suppression on the recording. magi.221: on by
+     *  default (device 12-09 17:45-17:53: off, quiet speech under a TV was dropped as silence; on, voiced reads 25);
+     *  a recording that goes silent with it still turns it off (nsHeldOff) */
     public static final String KEY_NOISE_SUPPRESSOR = "micNoiseSuppressor";
     @Nullable private android.media.audiofx.NoiseSuppressor noiseSuppressor;
     private short[] mBufferShort;  //PCM 16bit data, used for VAD
@@ -965,7 +967,7 @@ public class Recorder {
      * read only when it was made changed nothing until the screen was opened again).
      */
     private void syncNoiseSuppressor(AudioRecord audioRecord) {
-        boolean on = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_NOISE_SUPPRESSOR, false);
+        boolean on = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_NOISE_SUPPRESSOR, true);
         if (on && nsHeldOff) { releaseNoiseSuppressor(); Log.i(TAG, "noise suppressor: left off (the microphone went silent with it)"); return; }
         if (on && noiseSuppressor != null) return;   //already on this recording
         releaseNoiseSuppressor();
