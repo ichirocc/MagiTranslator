@@ -68,6 +68,8 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     private int threadsNow;
     /** magi.212: true while speech recognition runs (Translator sets it): calls then use fewer threads */
     public static volatile java.util.function.BooleanSupplier contention;
+    /** magi.224: true while a translation generates (not a one-token warm-up): speech recognition waits for it */
+    public static volatile boolean generating = false;
     public int threads() { return threads; }
 
     /** Slots of the context, each {@link #contextTokens} long: one per translation direction and one for retries
@@ -99,7 +101,13 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         if (want != threadsNow) { nativeSetThreads(handle, want); threadsNow = want; }
         Object bridge = draft == null && cancel == null ? null : new DraftBridge(draft, cancel);
         long t0 = System.nanoTime();
-        byte[] out = nativeComplete(handle, slot, prompt.getBytes(StandardCharsets.UTF_8), maxTokens, s, bridge);
+        byte[] out;
+        if (maxTokens > 1) generating = true;
+        try {
+            out = nativeComplete(handle, slot, prompt.getBytes(StandardCharsets.UTF_8), maxTokens, s, bridge);
+        } finally {
+            generating = false;
+        }
         {   //every call, counts and times only (no text): a translation makes several calls (candidates, back-translation)
             //and Translator logs only the last one, so a 71 s translation on the device could not be broken down
             long[] st = nativeLastStats(handle);

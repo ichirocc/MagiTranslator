@@ -203,6 +203,27 @@ impl Model {
         y
     }
 
+    /// magi.224: llama.cpp's context shift: the cells of `seq` at positions [p0, p1) move `d` positions back and their
+    /// keys are rotated by -d in every layer (with each layer's own RoPE), so a prompt that drops turns from its front
+    /// reuses the turns after them instead of reading them again
+    pub fn kv_shift(&self, kv: &mut KvCache, seq: i32, p0: i32, p1: i32, d: i32) {
+        if d == 0 { return; }
+        let kw = kv.width;
+        let cells: Vec<usize> = kv.cells.iter().enumerate()
+            .filter_map(|(i, c)| c.as_ref().filter(|c| c.seq == seq && c.pos >= p0 && c.pos < p1).map(|_| i)).collect();
+        let mut buf = vec![0f32; kw];
+        for il in 0..self.layers.len() {
+            let rp = self.rope(il);
+            let c = rp.shift_cache(-d);
+            for &cell in &cells {
+                for i in 0..kw { buf[i] = f16_to_f32(kv.k[il][cell * kw + i]); }
+                rp.apply(&c, &mut buf);
+                for i in 0..kw { kv.k[il][cell * kw + i] = f32_to_f16(buf[i]); }
+            }
+        }
+        for &cell in &cells { if let Some(c) = kv.cells[cell].as_mut() { c.pos -= d; } }
+    }
+
     fn rope(&self, il: usize) -> Rope {
         let dense = !self.layers[il].swa;
         Rope { n_dims: HD, n_ctx_orig: 4096, freq_base: if dense { 1e6 } else { 1e4 }, freq_scale: if dense { 1.0 / 256.0 } else { 1.0 }, ext_factor: 1.0, attn_factor: 1.0, beta_fast: 32.0, beta_slow: 1.0 }

@@ -63,6 +63,8 @@ public class Recognizer extends NeuralNetworkApi {
     private boolean recognizing = false;
     /** true while any recognizer transcribes: PLaMo's warm-up waits, so it does not slow the next recognition */
     private static volatile boolean active = false;
+    /** magi.224: the longest Whisper waits for a translation generating (a long one goes on beside after it) */
+    private static final long TRANSLATION_WAIT_MS = 6000;
     public static boolean isActive() { return active; }
     private ArrayDeque<DataContainer> dataToRecognize = new ArrayDeque<>();
     private final Object lock = new Object();
@@ -660,6 +662,21 @@ public class Recognizer extends NeuralNetworkApi {
         final OrtSession decSession = useNeModel ? neDecoderSession : decoderSession;
         if (initSession != null && encoderSession != null && cacheInitSession != null && decoderSession != null && detokenizer != null) {
             if (data != null) {
+                //magi.224: a translation generating on the same cores: Whisper waits for it (up to
+                //TRANSLATION_WAIT_MS) instead of halving its speed. Device 12-09 18:07:57: with recognition beside,
+                //PLaMo at 4 threads took 47 ms a token (16-29 alone), 5.5 s; recognition was slowed as much. One after
+                //the other, the sentence on screen is translated sooner and the next one is recognised no later.
+                //Gemini (TPU) is not waited for: it runs beside as before
+                if (nie.translator.rtranslator.plamo.PlamoEngine.generating) {
+                    active = false;   //PLaMo's next call keeps its threads while Whisper waits
+                    long w0 = SystemClock.elapsedRealtime();
+                    while (nie.translator.rtranslator.plamo.PlamoEngine.generating && SystemClock.elapsedRealtime() - w0 < TRANSLATION_WAIT_MS
+                            && data.gen == generation.get()) {
+                        try { Thread.sleep(20); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
+                    }
+                    active = true;
+                    android.util.Log.i("queue", "recognition waited " + (SystemClock.elapsedRealtime() - w0) + " ms for the translation generating");
+                }
                 //we convert data in an audioTensor and start the transcription
                 try {
                     FloatBuffer floatAudioDataBuffer = FloatBuffer.wrap(data.data);
