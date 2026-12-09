@@ -23,6 +23,8 @@ pub struct Engine {
     eog: Vec<i32>,
     /// last call: prompt tokens, reused tokens, generated tokens, prompt us, generation us
     pub stats: [i64; 5],
+    /// magi.224: last call: tokens of the reused ones that were moved back (K-shift), 0: none
+    pub shifted: i64,
     /// drafts (prompt lookup, REST): at most this many drafted tokens checked with each generated one (0: off)
     pub draft: usize,
     /// last call: decoder calls in generation, drafted tokens, drafted tokens accepted, 1 when drafts were used
@@ -60,7 +62,7 @@ impl Engine {
             if let Some(v) = g.get(k).and_then(|v| v.as_u64()) { if !eog.contains(&(v as i32)) { eog.push(v as i32); } }
         }
         let kv = model.new_kv(slot_ctx * SLOTS);
-        Ok(Engine { model, tok, kv, head: 0, cached: std::array::from_fn(|_| vec![]), slot_ctx, n_batch: slot_ctx, nth: threads.max(1), eog, stats: [0; 5], draft: 0, draft_stats: [0; 4],
+        Ok(Engine { model, tok, kv, head: 0, cached: std::array::from_fn(|_| vec![]), slot_ctx, n_batch: slot_ctx, nth: threads.max(1), eog, stats: [0; 5], shifted: 0, draft: 0, draft_stats: [0; 4],
             stores: std::array::from_fn(|_| Default::default()), speed: [[f64::NAN; 2]; SLOTS], calls: [0; SLOTS],
             heads: std::array::from_fn(|_| None) })
     }
@@ -73,6 +75,20 @@ impl Engine {
         for (i, c) in self.kv.cells.iter_mut().enumerate() {
             if let Some(cc) = c {
                 if cc.seq == seq && cc.pos >= p0 {
+                    *c = None;
+                    if first.is_none() { first = Some(i); }
+                }
+            }
+        }
+        if let Some(f) = first { if f < self.head { self.head = f; } }
+    }
+
+    /// seq_rm for positions [p0, p1) only (the head moves back as there)
+    fn seq_rm_range(&mut self, seq: i32, p0: i32, p1: i32) {
+        let mut first = None;
+        for (i, c) in self.kv.cells.iter_mut().enumerate() {
+            if let Some(cc) = c {
+                if cc.seq == seq && cc.pos >= p0 && cc.pos < p1 {
                     *c = None;
                     if first.is_none() { first = Some(i); }
                 }
@@ -201,10 +217,27 @@ impl Engine {
         let mut keep = 0;
         while keep < cached.len() && keep < toks.len() && cached[keep] == toks[keep] { keep += 1; }
         if keep == toks.len() { keep -= 1; }
-        self.seq_rm(slot as i32, keep as i32);
-        self.cached[slot].truncate(keep);
-        let mut lg = None;
+        // magi.224: the prompt dropped turns from the front of the history (the conversation was cut back): the turns
+        // after them are in the cache further on; they are moved back (K-shift) instead of read again. Device 12-09:
+        // reused 12 of 291 / 374 tokens after a cut, 2.8 / 4.0 s of prompt reading
+        let shift = if kv_shift_on() { find_shift(&self.cached[slot], &toks, keep) } else { None };
         let mut s = keep;
+        let mut shifted = 0;
+        if let Some((b, g, m)) = shift {
+            self.seq_rm(slot as i32, (b + m) as i32);
+            self.seq_rm_range(slot as i32, keep as i32, b as i32);
+            let at = keep + g;
+            self.model.kv_shift(&mut self.kv, slot as i32, b as i32, (b + m) as i32, (b - at) as i32);
+            if g > 0 { let _ = self.decode(slot, &toks[keep..at], keep, false); }   // its own boundary tokens, before the moved run
+            crate::log::info("plamo", &format!("kv shift: slot {slot}, {m} cached tokens moved back by {} (prompt {}, common prefix {keep}, {g} own)", b - at, toks.len()));
+            self.cached[slot] = toks[..at + m].to_vec();
+            s = at + m;
+            shifted = m;
+        } else {
+            self.seq_rm(slot as i32, keep as i32);
+            self.cached[slot].truncate(keep);
+        }
+        let mut lg = None;
         while s < toks.len() {
             let e = (s + self.n_batch).min(toks.len());
             lg = self.decode(slot, &toks[s..e], s, e == toks.len());
@@ -212,7 +245,8 @@ impl Engine {
             s = e;
         }
         self.cached[slot] = toks.clone();
-        self.stats = [toks.len() as i64, keep as i64, 0, t0.elapsed().as_micros() as i64, 0];
+        self.stats = [toks.len() as i64, (keep + shifted) as i64, 0, t0.elapsed().as_micros() as i64, 0];
+        self.shifted = shifted as i64;
         let t1 = std::time::Instant::now();
         let mut out: Vec<u8> = vec![];
         let mut shown = 0;
@@ -385,4 +419,57 @@ pub fn piece_in_script(piece: &[u8], lang: &str) -> bool {
             _ => true,
         }
     })
+}
+
+/// magi.224: RTRANSLATOR_NO_KV_SHIFT turns the K-shift off (A/B; read once)
+fn kv_shift_on() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("RTRANSLATOR_NO_KV_SHIFT").is_none())
+}
+
+/// the shortest run of cached tokens worth moving (fewer are read again as before)
+const MIN_SHIFT: usize = 24;
+
+/// magi.224: where the new prompt's tokens after `keep` (the common prefix), possibly after up to 3 tokens of their
+/// own (a boundary tokenized differently), continue a run of the cached tokens further on: (b, g, m) = cached[b..b+m]
+/// equals toks[keep+g..keep+g+m], b > keep + g, m at least MIN_SHIFT; the longest run. The last prompt token is never
+/// in the run (its logits are needed).
+fn find_shift(cached: &[i32], toks: &[i32], keep: usize) -> Option<(usize, usize, usize)> {
+    let mut best: Option<(usize, usize, usize)> = None;
+    for g in 0..=3usize {
+        let at = keep + g;
+        if at + MIN_SHIFT >= toks.len() { break; }
+        let limit = toks.len() - 1 - at;   // the last token is read again
+        for b in at + 1..cached.len() {
+            if cached[b] != toks[at] { continue; }
+            let mut m = 0;
+            while m < limit && b + m < cached.len() && cached[b + m] == toks[at + m] { m += 1; }
+            if m >= MIN_SHIFT && best.map_or(true, |(_, _, bm)| m > bm) { best = Some((b, g, m)); }
+        }
+        if best.is_some() { break; }   // the fewest own tokens first
+    }
+    best
+}
+
+#[cfg(test)]
+mod shift_tests {
+    use super::*;
+
+    #[test]
+    fn finds_the_turns_after_the_dropped_ones() {
+        let head: Vec<i32> = (0..10).collect();
+        let dropped: Vec<i32> = (100..140).collect();
+        let kept: Vec<i32> = (200..260).collect();
+        let tail_old: Vec<i32> = (300..320).collect();
+        let tail_new: Vec<i32> = (400..430).collect();
+        let cached: Vec<i32> = [head.clone(), dropped, kept.clone(), tail_old].concat();
+        let toks: Vec<i32> = [head.clone(), kept.clone(), tail_new].concat();
+        assert_eq!(find_shift(&cached, &toks, 10), Some((50, 0, 60)));
+        // one token of its own at the boundary
+        let toks2: Vec<i32> = [head.clone(), vec![999], kept.clone(), vec![5, 6]].concat();
+        assert_eq!(find_shift(&cached, &toks2, 10), Some((50, 1, 60)));
+        // too short a run: nothing
+        let toks3: Vec<i32> = [head, kept[..10].to_vec(), vec![1; 40]].concat();
+        assert_eq!(find_shift(&cached, &toks3, 10), None);
+    }
 }

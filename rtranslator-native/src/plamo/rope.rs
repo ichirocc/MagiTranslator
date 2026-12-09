@@ -39,6 +39,19 @@ impl Rope {
         c
     }
 
+    /// magi.224: the pure rotation by `d` positions (no YaRN magnitude): a key rotated at `pos` and then by this is
+    /// the key rotated at `pos + d` (the angles are linear in the position), as llama.cpp's K-shift does
+    pub fn shift_cache(&self, d: i32) -> Vec<f32> {
+        let mut c = self.cache(d);
+        let unit = self.cache(0);   // cos 0 = 1 times the magnitude, sin 0 = 0
+        for i in (0..c.len()).step_by(2) {
+            let m = unit[i];
+            c[i] /= m;
+            c[i + 1] /= m;
+        }
+        c
+    }
+
     /// Rotates each head (`n_dims` values) of `x` in place, NEOX pairing (i, i + n_dims/2).
     pub fn apply(&self, cache: &[f32], x: &mut [f32]) {
         let h = self.n_dims / 2;
@@ -49,6 +62,29 @@ impl Rope {
                 let (x0, x1) = (head[ic], head[ic + h]);
                 head[ic] = mix(x0, c, -x1, s);
                 head[ic + h] = mix(x0, s, x1, c);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// magi.224: a key rotated at p and shifted by -d is the key rotated at p - d (dense YaRN and sliding layers)
+    #[test]
+    fn shift_matches_rotation_at_the_new_position() {
+        for (base, scale) in [(1e6f32, 1.0f32 / 256.0), (1e4, 1.0)] {
+            let r = Rope { n_dims: 128, n_ctx_orig: 4096, freq_base: base, freq_scale: scale, ext_factor: 1.0, attn_factor: 1.0, beta_fast: 32.0, beta_slow: 1.0 };
+            let x: Vec<f32> = (0..256).map(|i| ((i * 37 % 101) as f32 / 50.0) - 1.0).collect();
+            for (p, d) in [(300, 120), (57, 40), (900, 512)] {
+                let mut a = x.clone();
+                r.apply(&r.cache(p), &mut a);
+                r.apply(&r.shift_cache(-d), &mut a);
+                let mut b = x.clone();
+                r.apply(&r.cache(p - d), &mut b);
+                let worst = a.iter().zip(&b).map(|(u, v)| (u - v).abs()).fold(0f32, f32::max);
+                assert!(worst < 2e-3, "base {base} p {p} d {d}: {worst}");
             }
         }
     }

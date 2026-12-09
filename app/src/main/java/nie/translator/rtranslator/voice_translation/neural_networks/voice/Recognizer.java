@@ -63,6 +63,8 @@ public class Recognizer extends NeuralNetworkApi {
     private boolean recognizing = false;
     /** true while any recognizer transcribes: PLaMo's warm-up waits, so it does not slow the next recognition */
     private static volatile boolean active = false;
+    /** magi.224: the longest Whisper waits for a translation generating (a long one goes on beside after it) */
+    private static final long TRANSLATION_WAIT_MS = 6000;
     public static boolean isActive() { return active; }
     private ArrayDeque<DataContainer> dataToRecognize = new ArrayDeque<>();
     private final Object lock = new Object();
@@ -660,6 +662,21 @@ public class Recognizer extends NeuralNetworkApi {
         final OrtSession decSession = useNeModel ? neDecoderSession : decoderSession;
         if (initSession != null && encoderSession != null && cacheInitSession != null && decoderSession != null && detokenizer != null) {
             if (data != null) {
+                //magi.224: a translation generating on the same cores: Whisper waits for it (up to
+                //TRANSLATION_WAIT_MS) instead of halving its speed. Device 12-09 18:07:57: with recognition beside,
+                //PLaMo at 4 threads took 47 ms a token (16-29 alone), 5.5 s; recognition was slowed as much. One after
+                //the other, the sentence on screen is translated sooner and the next one is recognised no later.
+                //Gemini (TPU) is not waited for: it runs beside as before
+                if (nie.translator.rtranslator.plamo.PlamoEngine.generating) {
+                    active = false;   //PLaMo's next call keeps its threads while Whisper waits
+                    long w0 = SystemClock.elapsedRealtime();
+                    while (nie.translator.rtranslator.plamo.PlamoEngine.generating && SystemClock.elapsedRealtime() - w0 < TRANSLATION_WAIT_MS
+                            && data.gen == generation.get()) {
+                        try { Thread.sleep(20); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
+                    }
+                    active = true;
+                    android.util.Log.i("queue", "recognition waited " + (SystemClock.elapsedRealtime() - w0) + " ms for the translation generating");
+                }
                 //we convert data in an audioTensor and start the transcription
                 try {
                     FloatBuffer floatAudioDataBuffer = FloatBuffer.wrap(data.data);
@@ -1720,7 +1737,8 @@ public class Recognizer extends NeuralNetworkApi {
     // where they are appended; a sentence that merely contains such words in the middle is left as it is.
     private static final java.util.regex.Pattern SUBTITLE_TAIL = java.util.regex.Pattern.compile(
             "(?:(?:^|(?<=[\\s、。,.!！]))\\s*(?:"   //at a sentence boundary; the preceding "。" is kept
-                    + "(?:最後まで)?ご視聴(?:いただき|頂き)?(?:本当に|誠に)?ありがとうございました"
+                    //magi.224: also the present tense and a leading はい (device 12-09 20:51 on TV sound: 「はい、ご視聴いただきありがとうございます。」)
+                    + "(?:はい、?)?(?:最後まで)?ご視聴(?:いただき|頂き)?(?:本当に|誠に)?ありがとうございま(?:した|す)"
                     + "|(?:高評価|グッドボタン)(?:と|、)?チャンネル登録[^。！!]*"
                     + "|チャンネル登録(?:を|も)?(?:よろしく(?:お願いします|お願いいたします)?)?"
                     + "|次回もお楽しみに"
@@ -1729,6 +1747,11 @@ public class Recognizer extends NeuralNetworkApi {
                     //Vietnamese (device log magi.74: written on noise with a high score, -0.32, then translated for 20-30 s)
                     + "|(?i:Hãy (?:subscribe|đăng ký)(?: cho)? kênh[^.!?。]*)"
                     + "|(?i:(?:Cảm ơn|Cám ơn) (?:các bạn|bạn) đã (?:xem|theo dõi)[^.!?。]*)"
+                    //magi.224: device 12-09 20:50-20:52, ja+vi on Japanese TV sound: 「Cảm ơn các bạn.」 (thank you all) 12 times,
+                    //「Cảm ơn các bạn đã quay lại.」, 「Hẹn gặp lại các bạn!」 at -0.6 to -1.0, each translated to
+                    //「皆さん、ありがとうございます」. Video endings: the plural audience; one person is thanked as bạn / chị / anh
+                    + "|(?i:(?:Cảm ơn|Cám ơn) các bạn(?: rất nhiều| đã quay lại[^.!?。]*)?)"
+                    + "|(?i:Hẹn gặp lại các bạn[^.!?。]*)"
                     + ")[。！!.]*\\s*)+$");
 
     // Whisper learnt song subtitles: lyrics marked with music notes, or only a sound tag ([音楽], (歌), [Music])
