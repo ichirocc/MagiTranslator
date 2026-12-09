@@ -58,7 +58,8 @@ public final class CareFrameFix {
         Matcher t = TRANSFER.matcher(ja);
         StringBuffer sb = new StringBuffer();
         while (t.find()) {
-            String verb = t.group(4), to = verb.endsWith("し") ? "移乗し" : "移乗";
+            //magi.212: always 移乗し before て / ます (移動て gave 移乗て, no word)
+            String verb = t.group(4), to = "移乗し";
             String places = CHAIR.matcher(BED.matcher(t.group(3)).replaceAll("ベッド")).replaceAll("車椅子");
             if (changes != null && !verb.equals(to)) changes.add("transfer " + verb + "->" + to);
             if (changes != null && !places.equals(t.group(3))) changes.add("transfer_place " + t.group(3) + "->" + places);

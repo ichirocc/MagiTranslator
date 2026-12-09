@@ -455,6 +455,15 @@ public class DownloaderService extends Service {
         }
     }
 
+    /** magi.212: Android 15+: the daily data-sync time of a foreground service is used up. Without this the system
+     *  ends the app with an error; the download stops here and resumes from the saved state when started again */
+    @Override
+    public void onTimeout(int startId, int fgsType) {
+        android.util.Log.w("downloader", "foreground time used up: stopping (resumes when started again)");
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        stopSelf();
+    }
+
     @Override
     public void onDestroy() {
         super.onDestroy();

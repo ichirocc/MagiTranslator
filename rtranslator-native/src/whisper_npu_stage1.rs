@@ -388,15 +388,21 @@ pub(crate) fn build<G: Q8>(g: &mut G, w: &Weights, r: &Ranges, t: usize) -> Resu
 /// still failed in the driver's compiler (magi.208: prepareModel GENERAL_FAILURE, Compilation_finish 5); the parts
 /// say which one it refuses and what each costs
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum Piece { Fc1, Gelu, LayerNorm, ScoresSoftmax, HeadAdjY, HeadTranspose, ConcatOut }
+pub(crate) enum Piece { Fc1, Gelu, LayerNorm, ScoresSoftmax, HeadAdjY, HeadTranspose, ConcatOut, Fc2, Heads4, Attention, Mlp, Layer256 }
 
-pub(crate) const PIECES: [Piece; 7] = [Piece::Fc1, Piece::Gelu, Piece::LayerNorm, Piece::ScoresSoftmax, Piece::HeadAdjY, Piece::HeadTranspose, Piece::ConcatOut];
+/// magi.212: device 12-09 04:26: the seven parts each compiled (fc1 4.6 ms, gelu 8.4, layernorm 3.6, one head 3.8,
+/// concat+out 5.5) and the whole layer still did not: fc2 (3072 inputs), four heads together, the attention half, the
+/// MLP half and the whole layer at 256 positions tell size from structure
+pub(crate) const PIECES: [Piece; 12] = [Piece::Fc1, Piece::Gelu, Piece::LayerNorm, Piece::ScoresSoftmax, Piece::HeadAdjY, Piece::HeadTranspose,
+    Piece::ConcatOut, Piece::Fc2, Piece::Heads4, Piece::Attention, Piece::Mlp, Piece::Layer256];
 
 impl Piece {
     pub(crate) fn name(self) -> &'static str {
         match self {
             Piece::Fc1 => "fc1", Piece::Gelu => "gelu", Piece::LayerNorm => "layernorm", Piece::ScoresSoftmax => "scores+softmax",
             Piece::HeadAdjY => "head(adj_y)", Piece::HeadTranspose => "head(transpose)", Piece::ConcatOut => "concat+out",
+            Piece::Fc2 => "fc2", Piece::Heads4 => "ln+4heads", Piece::Attention => "attention(ln..res1)", Piece::Mlp => "mlp(ln..y)",
+            Piece::Layer256 => "layer(t=256)",
         }
     }
 }
@@ -452,6 +458,56 @@ pub(crate) fn build_piece<G: Q8>(g: &mut G, w: &Weights, r: &Ranges, t: usize, p
             let ctx = b.q8(&[1, 1, tt, dd], cq)?;
             b.op(OP_CONCATENATION, &heads, &[ctx])?;
             vec![(b.conv(ctx, cq.scale, &w.o, &w.bo, D, D, r.ao.qp())?, t * D)]
+        }
+        Piece::Fc2 => {
+            let gq = r.g.qp();
+            let gl = b.q8(&[1, 1, tt, ff], gq)?;
+            ins.push((gl, t * F));
+            vec![(b.conv(gl, gq.scale, &w.w2, &w.b2, D, F, r.o2.qp())?, t * D)]
+        }
+        Piece::Heads4 => {
+            let xq = r.x.qp();
+            let x = b.q8(&[1, 1, tt, dd], xq)?;
+            ins.push((x, t * D));
+            let (n1, n1q) = b.ln(x, xq, &r.ln1)?;
+            let mut heads = Vec::with_capacity(5);
+            for h in 0..4 { heads.push(b.head(n1, n1q, w, r, h, false)?); }
+            heads.push(b.g.int(3)?);
+            let c4 = b.q8(&[1, 1, tt, 4 * hd], r.ctx.qp())?;
+            b.op(OP_CONCATENATION, &heads, &[c4])?;
+            vec![(c4, t * 4 * HD)]
+        }
+        Piece::Attention => {
+            let xq = r.x.qp();
+            let x = b.q8(&[1, 1, tt, dd], xq)?;
+            ins.push((x, t * D));
+            let (n1, n1q) = b.ln(x, xq, &r.ln1)?;
+            let cq = r.ctx.qp();
+            let mut heads = Vec::with_capacity(HEADS + 1);
+            for h in 0..HEADS { heads.push(b.head(n1, n1q, w, r, h, false)?); }
+            heads.push(b.g.int(3)?);
+            let ctx = b.q8(&[1, 1, tt, dd], cq)?;
+            b.op(OP_CONCATENATION, &heads, &[ctx])?;
+            let ao = b.conv(ctx, cq.scale, &w.o, &w.bo, D, D, r.ao.qp())?;
+            vec![(b.bin(OP_ADD, x, ao, dd, r.res1.qp())?, t * D)]
+        }
+        Piece::Mlp => {
+            let rq = r.res1.qp();
+            let res1 = b.q8(&[1, 1, tt, dd], rq)?;
+            ins.push((res1, t * D));
+            let (n2, n2q) = b.ln(res1, rq, &r.ln2)?;
+            let fq = r.f.qp();
+            let f = b.conv(n2, n2q.scale, &w.w1, &w.b1, F, D, fq)?;
+            let gl = b.gelu(f, fq, r.g.qp())?;
+            let gs = b.qps[&gl].scale;
+            let o2 = b.conv(gl, gs, &w.w2, &w.b2, D, F, r.o2.qp())?;
+            vec![(b.bin(OP_ADD, res1, o2, dd, r.y.qp())?, t * D)]
+        }
+        Piece::Layer256 => {
+            let t2 = t.min(256);
+            drop(b);
+            let bl = build(g, w, r, t2)?;
+            return Ok(PieceGraph { ins: vec![(bl.input, t2 * D)], outs: vec![(bl.outs[3], t2 * D)], ops: bl.ops });
         }
     };
     Ok(PieceGraph { ins, outs, ops: b.ops })

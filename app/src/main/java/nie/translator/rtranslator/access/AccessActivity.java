@@ -185,7 +185,7 @@ public class AccessActivity extends GeneralActivity {
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
         //Save the fragment's instance
-        getSupportFragmentManager().putFragment(outState, "fragment_inizialization", fragment);
+        if (fragment != null && fragment.isAdded()) getSupportFragmentManager().putFragment(outState, "fragment_inizialization", fragment);   //magi.212
     }
 
 

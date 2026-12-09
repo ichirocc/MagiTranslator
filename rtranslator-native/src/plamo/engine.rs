@@ -47,6 +47,10 @@ const EOG_TEXTS: &[&str] = &["<|eot_id|>", "<|eot|>", "<|im_end|>", "<|end|>", "
 
 impl Engine {
     /// threads: the C++ engine's thread count (no effect on the result: with kv_rows there is no split-KV path).
+    /// magi.212: worker threads of the next calls (fewer while speech recognition runs beside; the result does not
+    /// depend on it)
+    pub fn set_threads(&mut self, n: usize) { self.nth = n.max(1); }
+
     pub fn open(path: &str, threads: usize, slot_ctx: usize) -> Result<Engine, String> {
         let model = Model::load(path)?;
         let tok = Tokenizer::from_gguf(model.gguf())?;

@@ -152,6 +152,7 @@ public class DownloadFragment extends Fragment {
             @SuppressLint("SetTextI18n")
             @Override
             public void onProgress(DownloadGroupInfo downloadGroup, DownloadInfo download, int totalProgress, int progress, boolean unzipping, boolean testingIntegrity) {
+                if (!isAdded() || getView() == null) return;   //magi.212: the screen left (getString threw)
                 //update of progress bar
                 int progressNormalized = totalProgress * progressBar.getMax() / 100;
                 progressBar.setProgress(progressNormalized, true);

@@ -489,6 +489,7 @@ public class ModelManagerFragment extends Fragment {
                         break;
                     case MOZILLA_FOR_VOICE:
                         textView.setText(getString(R.string.error_missing_mozilla_voice));
+                        break;   //magi.211: fell through to the Tatoeba message
                     case TATOEBA:
                         textView.setText(getString(R.string.error_missing_tatoeba));
                         break;

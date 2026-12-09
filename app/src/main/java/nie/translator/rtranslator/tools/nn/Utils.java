@@ -19,20 +19,27 @@ package nie.translator.rtranslator.tools.nn;
 import java.util.ArrayList;
 
 public class Utils {
+    /** magi.212: with the largest value taken out first (exp of a logit over ~709 was Infinity, the result NaN) */
     public static double softmax(float input, float[] neuronValues) {
+        double max = Double.NEGATIVE_INFINITY;
+        for (float v : neuronValues) if (v > max) max = v;
+        if (max == Double.NEGATIVE_INFINITY) return 0;
         double total = 0;
         for (float neuronValue : neuronValues) {
-            total += Math.exp(neuronValue);
+            total += Math.exp(neuronValue - max);
         }
-        return Math.exp(input) / total;
+        return Math.exp(input - max) / total;
     }
 
     public static double logSumExp(float[] neuronValues) {
+        double max = Double.NEGATIVE_INFINITY;
+        for (float v : neuronValues) if (v > max) max = v;
+        if (max == Double.NEGATIVE_INFINITY) return max;
         double total = 0;
         for (float neuronValue : neuronValues) {
-            total += Math.exp(neuronValue);
+            total += Math.exp(neuronValue - max);
         }
-        return Math.log(total);
+        return max + Math.log(total);
     }
 
     public static double logSumExpFast(float[] neuronValues){

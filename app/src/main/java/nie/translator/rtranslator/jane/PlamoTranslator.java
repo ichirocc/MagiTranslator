@@ -200,11 +200,15 @@ public final class PlamoTranslator {
         List<Glossary.Term> terms = glossary.termsNeJa(q, MAX_TERMS);
         JaNeTranslator.Candidate best = run("ne", "ja", q, terms);
         if (firstPersonPastWithoutSubject(q) && tenseLost(q, best.output)) best = withSubject(q, terms, best);
+        //magi.212: the rescue first (it translates q, without the call: a rescued sentence lost 「すみません、」), then the
+        //call in front, checked with the required terms (an empty list hid a missing term)
+        best = rescued(best, q, "ne", "ja");
         if (!call.isEmpty() && !best.output.startsWith(call)) {
             String out = call + best.output;
-            best = new JaNeTranslator.Candidate(best.label, t, out, null, Double.NaN, JaNeTranslator.validate(t, out, Collections.emptyList(), "ja"));
+            List<String> required = new ArrayList<>();
+            for (Glossary.Term g : terms) if (g.required && !required.contains(g.target)) required.add(g.target);
+            best = new JaNeTranslator.Candidate(best.label, t, out, null, Double.NaN, JaNeTranslator.validate(t, out, required, "ja"));
         }
-        best = rescued(best, q, "ne", "ja");
         lastQuestionJa = isQuestionJa(best.output) ? best.output : null;
         return remember(best.output, t, new JaNeTranslator.Result(best.output, Collections.singletonList(best), best.issues));
     }
@@ -219,7 +223,10 @@ public final class PlamoTranslator {
     private JaNeTranslator.Candidate withSubject(String t, List<Glossary.Term> terms, JaNeTranslator.Candidate first) throws Exception {
         List<String> required = new ArrayList<>();
         for (Glossary.Term g : terms) if (g.required && !required.contains(g.target)) required.add(g.target);
-        JaNeTranslator.Candidate c = candidate("plamo+subject", "ne", "ja", "मैले " + t, Collections.emptyList(), terms, required);
+        //magi.212: in the retry slot (a call without history in the direction's slot dropped its cached conversation)
+        JaNeTranslator.Candidate c;
+        retrying = true;
+        try { c = candidate("plamo+subject", "ne", "ja", "मैले " + t, Collections.emptyList(), terms, required); } finally { retrying = false; }
         String out = JaNeTranslator.finishJa(LEADING_WATASHI.matcher(c.output).replaceFirst(""));
         if (out.isEmpty() || tenseLost(t, out)) return first;
         JaNeTranslator.Candidate fixed = new JaNeTranslator.Candidate("plamo+subject", t, out, null, Double.NaN,
@@ -237,7 +244,10 @@ public final class PlamoTranslator {
         if (explicit.equals(ja)) return first;
         List<String> required = new ArrayList<>();
         for (Glossary.Term g : terms) if (g.required && !required.contains(g.target)) required.add(g.target);
-        JaNeTranslator.Candidate c = candidate("plamo+subject", "ja", "ne", explicit, Collections.emptyList(), terms, required);
+        //magi.212: in the retry slot (a call without history in the direction's slot dropped its cached conversation)
+        JaNeTranslator.Candidate c;
+        retrying = true;
+        try { c = candidate("plamo+subject", "ja", "ne", explicit, Collections.emptyList(), terms, required); } finally { retrying = false; }
         if (c.output.isEmpty() || JaPerson.contradicts(who, c.output)) return first;
         JaNeTranslator.Candidate fixed = new JaNeTranslator.Candidate("plamo+subject", ja, c.output, null, Double.NaN,
                 JaNeTranslator.validate(ja, c.output, required, "ne"));
@@ -388,6 +398,8 @@ public final class PlamoTranslator {
                 activeDraft = null;
                 if (first.hard() == 0 || skipRetry(first)) return first;
             } catch (java.io.IOException tooLong) {
+                //magi.212: a cancelled request is not "too long": no retry for it
+                if (String.valueOf(tooLong.getMessage()).contains("cancelled")) throw tooLong;
                 first = null;   // prompt over the context budget: translate without history below
                 draftPrefix.setLength(0);
             }
@@ -547,11 +559,12 @@ public final class PlamoTranslator {
     private synchronized int conversationTurns(String src, List<PlamoPrompt.Turn> history) {
         if (history == null || history.isEmpty()) return 0;
         List<PlamoPrompt.Turn> h = history(src);
-        if (history.size() > h.size()) return 0;
-        for (int i = 0; i < history.size(); i++) {
-            if (!h.get(i).source.equals(history.get(i).source) || !h.get(i).translation.equals(history.get(i).translation)) return 0;
-        }
-        return history.size();
+        //magi.212: the turns of the conversation the prompt starts with. The examples follow them (run()), so the list
+        //was always longer than the conversation and this gave 0 on every turn: warmUp read the whole history again
+        int n = 0;
+        while (n < history.size() && n < h.size()
+                && h.get(n).source.equals(history.get(n).source) && h.get(n).translation.equals(history.get(n).translation)) n++;
+        return n;
     }
 
     private String complete(String src, String tgt, String text, List<PlamoPrompt.Turn> history, List<Glossary.Term> terms) throws Exception {
@@ -596,7 +609,8 @@ public final class PlamoTranslator {
      * behind it.
      */
     public void warmUp(java.util.function.BooleanSupplier stop) throws Exception {
-        List<PlamoPrompt.Turn> ja = history("ja"), ne = history("ne");
+        List<PlamoPrompt.Turn> ja, ne;
+        synchronized (this) { ja = history("ja"); ne = history("ne"); }   //magi.212: one snapshot (a turn added between made ne shorter: subList threw)
         if (historyTurns == 0 || ja.isEmpty()) return;
         // each slot from the first turn its cache does not hold yet (a one-token step cuts the cache back to its
         // prompt, so stepping again from the first turn read the whole history every time)
@@ -626,8 +640,10 @@ public final class PlamoTranslator {
      */
     public synchronized void addTurnJaNe(String ja, String ne) {
         if (historyTurns == 0 || ja == null || ne == null || ja.isEmpty() || ne.isEmpty()) return;
+        long kept = conversationAtStart;   //magi.212: restored (a translation's own clear check was overwritten here)
         conversationAtStart = conversation;
         remember(ja, ne, new JaNeTranslator.Result(ne, Collections.emptyList(), Collections.emptyList()));
+        conversationAtStart = kept;
         lastQuestionJa = isQuestionJa(ja) ? ja : null;
     }
 

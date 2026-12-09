@@ -22,6 +22,9 @@ public final class NumberEcho {
     /** Nepali number words (a correct translation often writes दुई, not २); छ (6) is left out: it is also "is" */
     private static final String[][] NE_WORDS = {{"एक", "1"}, {"एउटा", "1"}, {"दुई", "2"}, {"तीन", "3"}, {"चार", "4"},
             {"पाँच", "5"}, {"सात", "7"}, {"आठ", "8"}, {"नौ", "9"}, {"दस", "10"},
+            //magi.212: up to 20 and the tens (बाह्र बजे for 12時 showed "?"); सत्र (17) left out: also "session"
+            {"एघार", "11"}, {"बाह्र", "12"}, {"तेह्र", "13"}, {"चौध", "14"}, {"पन्ध्र", "15"}, {"सोह्र", "16"},
+            {"अठार", "18"}, {"उन्नाइस", "19"}, {"बीस", "20"}, {"तीस", "30"}, {"चालीस", "40"}, {"पचास", "50"},
             {"पहिलो", "1"}, {"दोस्रो", "2"}, {"तेस्रो", "3"}, {"चौथो", "4"}};
     private static final Pattern NE_WORD;
     static {

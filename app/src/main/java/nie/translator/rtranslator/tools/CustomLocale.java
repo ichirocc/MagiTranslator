@@ -144,7 +144,7 @@ public class CustomLocale implements Comparable<CustomLocale>, Serializable {
     }
 
     public String getDisplayLanguage(Locale locale) {
-        return locale.getDisplayLanguage(locale);
+        return this.locale.getDisplayLanguage(locale);   //magi.211: the parameter shadowed the field (the argument's own name came back)
     }
 
     public String getDisplayScript() {
@@ -160,7 +160,7 @@ public class CustomLocale implements Comparable<CustomLocale>, Serializable {
     }
 
     public String getDisplayCountry(Locale locale) {
-        return locale.getDisplayCountry(locale);
+        return this.locale.getDisplayCountry(locale);   //magi.211: the parameter shadowed the field (the argument's own name came back)
     }
 
     public String getDisplayVariant() {
@@ -201,7 +201,7 @@ public class CustomLocale implements Comparable<CustomLocale>, Serializable {
     }
 
     public String getDisplayName(Locale locale) {
-        return locale.getDisplayName(locale);
+        return this.locale.getDisplayName(locale);   //magi.211: the parameter shadowed the field (the argument's own name came back)
         /*String displayLanguage;
         if (locale.getDisplayCountry().isEmpty()) {
             displayLanguage = locale.getDisplayLanguage();

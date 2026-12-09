@@ -76,7 +76,7 @@ public final class TensorUtils {
             buffer = LongBuffer.wrap(array);
         }else{
             //This option reduces the execution time by about 2 orders of magnitude (e.g. from 500ms to 4ms) (because using a direct buffer, OnnxTensor.createTensor does not have to copy the buffer values)
-            buffer = ByteBuffer.allocateDirect((int)(flat_length*8)).asLongBuffer();
+            buffer = ByteBuffer.allocateDirect((int)(flat_length*8)).order(java.nio.ByteOrder.nativeOrder()).asLongBuffer();   //magi.212: native order (zeros only, but a non-zero use would have been byte-swapped)
         }
         try {
             return OnnxTensor.createTensor(onnxEnv,buffer,shape);
@@ -289,7 +289,7 @@ public final class TensorUtils {
             buffer = FloatBuffer.wrap(array);
         }else{
             //This option reduces the execution time by about 2 orders of magnitude (e.g. from 500ms to 4ms) (because using a direct buffer, OnnxTensor.createTensor does not have to copy the buffer values)
-            buffer = ByteBuffer.allocateDirect((int)(flat_length*4)).asFloatBuffer();
+            buffer = ByteBuffer.allocateDirect((int)(flat_length*4)).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer();
         }
         return OnnxTensor.createTensor(env,buffer,shape);
     }

@@ -180,17 +180,20 @@ object NanoJaNe {
         if (System.currentTimeMillis() < pausedUntil) { Log.i(TAG, "skipped: quota pause"); return null }
         if (!nie.translator.rtranslator.tools.AppForeground.isForeground()) { Log.i(TAG, "skipped: app in the background (AICore blocks it)"); return null }
         if (text.isBlank()) return null
-        return lane.submit(java.util.concurrent.Callable { translate(text, terms, required, names) })
+        val submitted = System.nanoTime()
+        return lane.submit(java.util.concurrent.Callable { translate(text, terms, required, names, submitted) })
     }
 
     @JvmStatic
     fun timeoutMs(): Long = TIMEOUT_MS
 
-    private fun translate(text: String, terms: List<String>, required: List<String>, names: List<Array<String>>): String? {
+    private fun translate(text: String, terms: List<String>, required: List<String>, names: List<Array<String>>, submitted: Long = System.nanoTime()): String? {
         //desk review magi.170: the translator waits TIMEOUT_MS + 500 from the start, the gate's wait included
         val waited = AiCoreGate.beforeNano("nano-jane")
         if (waited < 0) return null
-        val budget = (TIMEOUT_MS - waited).coerceAtLeast(2000L)
+        //magi.212: from the submit (queue included), never past the translator's wait (see NanoJaVi)
+        val budget = TIMEOUT_MS - (System.nanoTime() - submitted) / 1_000_000
+        if (budget < 800L) { Log.i(TAG, "skipped: the translator's wait is used up"); return null }
         val m = model ?: return null
         val t0 = System.currentTimeMillis()
         val outTokens = (text.length * 6 + 32).coerceAtMost(512)
@@ -314,8 +317,13 @@ object NanoJaNe {
     }
 
     internal fun clean(out: String): String {
-        var s = out.trim().lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return ""
-        for (p in listOf("नेपाली:", "Nepali:", "Nepali translation:", "ネパール語:", "ネパール語：", "ネパール語訳:", "ネパール語訳：", "訳:", "訳：")) s = s.removePrefix(p).trim()
+        val prefixes = listOf("नेपाली:", "Nepali:", "Nepali translation:", "ネパール語:", "ネパール語：", "ネパール語訳:", "ネパール語訳：", "訳:", "訳：")
+        //magi.212: the first line that is more than a label (「ネパール語:」 alone on line 1, the text on line 2 was lost)
+        var s = out.trim().lineSequence().map { line ->
+            var t = line.trim()
+            for (p in prefixes) t = t.removePrefix(p).trim()
+            t
+        }.firstOrNull { it.isNotEmpty() } ?: return ""
         if (s.length >= 2 && (s.first() == '「' && s.last() == '」' || s.first() == '"' && s.last() == '"')) s = s.substring(1, s.length - 1).trim()
         return s
     }
@@ -334,6 +342,11 @@ object NanoJaNe {
         if (foreign > 0) return "rejected (other script: $foreign letters)"
         if (!allowBrackets && (ne.contains('(') || ne.contains('（')) && !(ja.contains('(') || ja.contains('（'))) return "rejected (an explanation in brackets)"
         if (ne.length > ja.length * 6 + 40 || ne.length * 4 < ja.length) return "rejected (length ${ja.length} -> ${ne.length})"
+        //magi.211 (device 12-09 02:47:52): 「下に向かって」 -> नीचे की ओर passed: Hindi in the same script. Words Nepali
+        //does not use (Nepali: तल, तिर, औषधि, छन्, छैन, म, छु, के, आफ्नो, मा, कुर्सी)
+        HINDI.find(ne)?.let { return "rejected (Hindi: ${it.value})" }
         return "ok"
     }
+
+    private val HINDI = Regex("(?<![\\u0900-\\u097F])(नीचे|ओर|दवा|दवाई|हैं|नहीं|मैं|हूँ|हूं|क्या|अपने|में|कुर्सियाँ|कुर्सियां|रहा|रही|चाहिए)(?![\\u0900-\\u097F])")
 }

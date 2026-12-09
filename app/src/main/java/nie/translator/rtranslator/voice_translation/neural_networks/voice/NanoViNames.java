@@ -27,7 +27,7 @@ public final class NanoViNames {
         for (String entry : NameHints.entries(setting)) {
             String ja = NameHints.name(entry);
             int eq = Math.max(entry.indexOf('='), entry.indexOf('＝'));
-            String reading = eq < 0 ? ja : entry.substring(eq + 1).split("/")[0].trim();
+            String reading = eq < 0 ? ja : entry.substring(eq + 1).split("[/／]")[0].trim();   //magi.212: the full-width ／ too (as NameHints)
             String r = romaji(reading);
             if (ja.isEmpty() || r == null || r.length() < 2) continue;
             out.add(new Name(ja, r));

@@ -293,6 +293,7 @@ public class ResourceManagerView extends ConstraintLayout {
     public void setDescription(@Nullable String description) {
         if(description != null && !description.isEmpty()) {
             this.descriptionResource.setText(description);
+            this.descriptionResource.setVisibility(VISIBLE);   //magi.212: hidden once by an empty text, it stayed hidden
         }else{
             this.descriptionResource.setVisibility(GONE);
         }

@@ -156,8 +156,9 @@ public final class AsrArbiter {
             if (n.isEmpty()) continue;
             if (text.contains(n)) {
                 p += 3;
-                //copied from the previous part: the other recognizer heard no such name here
-                if (previous != null && previous.contains(n) && !other.contains(n)) p -= 4;
+                //copied from the previous part: the other recognizer heard no such name here. Whisper only (its prompt is
+                //that part); magi.211: Gemini, which has no prompt, lost a name said twice in a row (+3 -4)
+                if (!context && previous != null && previous.contains(n) && !other.contains(n)) p -= 4;
             }
         }
         for (String c : CARE_WORDS) {

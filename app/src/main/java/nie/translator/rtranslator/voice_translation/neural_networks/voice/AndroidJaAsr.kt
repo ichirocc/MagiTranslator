@@ -187,8 +187,11 @@ object AndroidJaAsr {
         } catch (_: InterruptedException) {
             verdict = "cancelled"
         }
+        //magi.212: a late answer (main thread) after the wait ran out is not read: text and verdict are written there
+        //without ordering against this thread; the latch's count-down is the only point that orders them
+        if (latch.count != 0L) { if (verdict != "cancelled") verdict = "timeout"; text = null }
         main.post { try { sr?.destroy() } catch (_: Exception) {} }
-        try { pipe[0].close() } catch (_: Exception) {}
+        try { pipe[0].close() } catch (_: Exception) {}   //ours; the recognizer has its own copy (parcelled)
         writer.join(500)
         val ms = System.currentTimeMillis() - t0
         Log.i(TAG, "$verdict in $ms ms after ${t0 - queued} ms in line (audio $audioMs ms): " + PrivacyLog.text(text ?: ""))

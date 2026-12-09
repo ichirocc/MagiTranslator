@@ -73,7 +73,7 @@ public class DictionaryTranslator {
         String langCode = lang.getISO3Language();
 
         // Convert to lowercase to ensure the check is case-insensitive
-        switch (langCode.toLowerCase()) {
+        switch (langCode.toLowerCase(java.util.Locale.ROOT)) {   //magi.212: not the default locale (Turkish i)
 
             // Chinese (zho)
             case "cmn": case "cjy": case "czh": case "gan":

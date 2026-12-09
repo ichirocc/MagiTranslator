@@ -248,6 +248,16 @@ public class ButtonMic extends DeactivableButton {
         }
     }
 
+    /** magi.212: the screen gone: the volume animation, which restarts itself while listening, is stopped */
+    @Override
+    protected void onDetachedFromWindow() {
+        isListening = false;   //before the cancel: its end callback restarts the animation while listening
+        Animator a = animationVoice;
+        animationVoice = null;
+        if (a != null) a.cancel();
+        super.onDetachedFromWindow();
+    }
+
     public void updateVolumeLevel(float volumeLevel){
         if(isListening){
             //we make the mic icon invisible (we do this also here because otherwise when the onVoiceStart is called during another animation the icon will not disappear)

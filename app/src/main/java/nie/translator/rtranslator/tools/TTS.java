@@ -32,7 +32,7 @@ import java.util.Set;
 
 public class TTS {
     //object
-    private TextToSpeech tts;
+    private volatile TextToSpeech tts;   //magi.212: set in the init callback, read by any caller
 
     //Attributes used for getting the supported languages
     private static Thread getSupportedLanguageThread;
@@ -144,6 +144,7 @@ public class TTS {
     public void shutdown() {
         if (isActive()) {
             tts.shutdown();
+            tts = null;   //magi.212: isActive() said true for a shut-down engine
         }
     }
 
@@ -221,7 +222,7 @@ public class TTS {
                     if (set != null) {
                         // we filter the languages that have a tts that reflects the quality characteristics we want
                         for (Voice aSet : set) {
-                            if (aSet.getQuality() >= quality && (qualityLow || !aSet.getFeatures().contains("legacySetLanguageVoice"))) {
+                            if (aSet.getQuality() >= quality && (qualityLow || aSet.getFeatures() == null || !aSet.getFeatures().contains("legacySetLanguageVoice"))) {
                                 CustomLocale language;
                                 if(aSet.getLocale() != null){
                                     language = new CustomLocale(aSet.getLocale()); // Use .getLocale() for google
@@ -257,6 +258,8 @@ public class TTS {
                             responseListener.onError(reason);
                         }
                     });
+                    TTS t = tempTts;   //magi.212: released here too (only the success path shut it down)
+                    if (t != null) t.shutdown();
                 }
             });
         }

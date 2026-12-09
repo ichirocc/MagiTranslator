@@ -112,7 +112,7 @@ public class Recorder {
     private final boolean useBluetoothHeadset;
     /** near speech vs the sound of the room (audio thread only, through isHearingVoice) */
     private final NoiseGate noiseGate;
-    private AudioDeviceInfo connectedBleHeadset = null;
+    private volatile AudioDeviceInfo connectedBleHeadset = null;   //magi.212: device callback (main), destroy and the audio thread
     private AudioDeviceCallback audioDeviceCallback;
     AudioManager audioManager;
     private VadSilero vad;
@@ -232,6 +232,7 @@ public class Recorder {
             this.audioDeviceCallback = new AudioDeviceCallback() {
                 @Override
                 public void onAudioDevicesAdded(AudioDeviceInfo[] addedDevices) {
+                    if (destroyed) return;   //magi.212: a late callback must not start Bluetooth SCO again
                     if(connectedBleHeadset == null) {
                         boolean success = setBLEHeadsetConnection();
                         if (success) {
@@ -347,8 +348,14 @@ public class Recorder {
     }
 
     public void startRecording() {
+        userStartMillis = System.currentTimeMillis();   //magi.212: a button press (the automatic restarts use start())
         start();
     }
+
+    /** magi.212: when a button last started the recording (0: the dead-microphone check was used for it) */
+    private volatile long userStartMillis = 0;
+    /** magi.212: the dead-microphone check looks only this long after a button press */
+    static final long DEAD_CHECK_MILLIS = 20_000;
 
     /**
      * Manual mode: the recording is cut at the speaker's pauses and each part is handed on through
@@ -759,6 +766,7 @@ public class Recorder {
 
     /** Audio thread only — public callers reach this through {@link #dismiss()}. */
     private void executeDismiss() {
+        isRecording = false;   //magi.212: the utterance is gone (it stayed true until stop(); isAnyRecording read it)
         mLastVoiceHeardMillis = Long.MAX_VALUE;
         manualLastSpeechMillis = 0;
         partSpeechStartMillis = 0;
@@ -821,14 +829,19 @@ public class Recorder {
             //magi.210: device log 2026-12-09 02:47:03-35: the first manual recording after opening the screen got only
             //zeros for 32 s (max level 20-34) while the next ones were fine. Android silences a capture it gives to
             //another client (isClientSilenced): the recording is then opened again (at most once a minute)
-            //Not every silencing is reported: two manual windows in a row near zero (a quiet room is ~100-400 here) are
-            //treated the same, and a noise suppressor on that recording is left off until the screen is opened again
-            //(the log above: noise suppressor on, then 27 s at 20-34)
-            deadWindows = isManualMode && windowMaxLevel < DEAD_LEVEL ? deadWindows + 1 : 0;
+            //Not every silencing is reported: two manual windows in a row near zero right after a button press, with
+            //nothing heard since, are treated the same, and a noise suppressor on that recording is left off until the
+            //screen is opened again (the log above: noise suppressor on, then 27 s at 20-34 after the press).
+            //magi.212: a quiet room is 7-20 too (device 12-09 04:26-04:28): between parts, with nobody speaking, the
+            //recording was opened again every minute; only the first 20 s after a press count now
+            long sincePress = now - userStartMillis;
+            boolean afterPress = userStartMillis != 0 && sincePress >= 0 && sincePress < DEAD_CHECK_MILLIS && manualLastSpeechMillis == 0;
+            deadWindows = isManualMode && afterPress && windowMaxLevel < DEAD_LEVEL ? deadWindows + 1 : 0;
             boolean dead = deadWindows >= 2;
             if ((silenced || dead) && now - lastReopenMillis > 60_000) {
                 lastReopenMillis = now;
                 deadWindows = 0;
+                userStartMillis = 0;   //once per press
                 if (dead && noiseSuppressor != null) nsHeldOff = true;
                 Log.w(TAG, (silenced ? "the microphone is silenced by the system" : "the microphone gives near zero for 10 s")
                         + (nsHeldOff ? " (noise suppressor left off)" : "") + ": opening the recording again");
@@ -866,7 +879,7 @@ public class Recorder {
         final float[] data = cut == all.length ? all : java.util.Arrays.copyOf(all, cut);
         if (atCap) Log.d(TAG, "phrase cut at the cap: at " + (cut * 1000L / Math.max(1, sampleRate)) + " ms, "
                 + ((all.length - cut) * 1000L / Math.max(1, sampleRate)) + " ms go to the next part");
-        int keep = (all.length - cut) + PhraseSplit.leadInSamples(data.length, sampleRate);
+        int keep = Math.min(all.length, (all.length - cut) + PhraseSplit.leadInSamples(data.length, sampleRate));   //magi.212: never more than was there
         startVoiceIndex = tailIndex - keep >= 0 ? tailIndex - keep : mBuffer.length + (tailIndex - keep);
         // the cut's own time: speech carried over to the next part counts as said after it (else a recording that
         // ended right after the cap judged the carried audio silence and dropped it)
@@ -988,7 +1001,7 @@ public class Recorder {
             // we execute the VAD for every chunk, and if one of them is recognized as voice the method returns true
             boolean isVoice = false;
             for (short[] chunk : chunks) {
-                if(chunk.length == VAD_FRAME_SIZE && vad.isSpeech(chunk)) {
+                if(chunk.length == VAD_FRAME_SIZE && vad != null && vad.isSpeech(chunk)) {   //magi.212: as the manual branch
                     isVoice = true;
                     break;
                 }
@@ -1111,15 +1124,15 @@ public class Recorder {
             for (int i=0; i<amplifiedBuffer.length; i++) {
                 sum += amplifiedBuffer[i];
             }
+            if (amplifiedBuffer.length == 0) return;   //magi.212: no samples, no level (0/0 sent NaN)
             float average = sum / (amplifiedBuffer.length /*- nMinValuesToRemove*/);
 
             //Log.d("volume", "volume: " + average);
 
             //we cap the values between 0 and 1 (and we decrease the sensitivity in the [0.8, 1] range)
-            if(average > 1){
-                float surplus = average-1f;
-                surplus = surplus / 5;
-                average = 0.8f + surplus;
+            //magi.212: compressed from 0.8 on (it jumped from 1.0 down to 0.8 just above 1)
+            if(average > 0.8f){
+                average = 0.8f + (average - 0.8f) / 5;
             }
             if(average > 1){
                 average = 1;
@@ -1143,8 +1156,9 @@ public class Recorder {
                 if (mAudioRecord != null) {
                     audioManager.startBluetoothSco();
                     connectedBleHeadset = device;
+                    return true;
                 }
-                return true;
+                return false;   //magi.212: SCO not started (no recording yet): not "connected" (onScoAudioConnected was sent)
             }
             if(deviceType == AudioDeviceInfo.TYPE_BLE_HEADSET || deviceType == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP){  //untested
                 if(mAudioRecord != null) {

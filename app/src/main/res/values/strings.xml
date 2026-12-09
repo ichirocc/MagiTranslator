@@ -311,7 +311,7 @@
     <string name="text_history_delete_title">Delete this translation?</string>
     <string name="text_history_delete">Delete</string>
     <string name="text_history_clear_confirm">Delete all translations in the history?</string>
-    <string name="font_scale">Text size</string>
+    <string name="font_scale">Text size of the translation history</string>
     <string-array name="font_scale_entries">
         <item>Standard</item>
         <item>Large</item>

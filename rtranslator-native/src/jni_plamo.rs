@@ -127,6 +127,12 @@ pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeL
     }
 }
 
+/// magi.212: threads for the next calls (PlamoEngine.contention)
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeSetThreads(_: JNIEnv, _: JClass, handle: jlong, threads: jint) {
+    if let Ok(h) = crate::handles::get::<Engine>(handle) { crate::handles::lock(&h).set_threads(threads.max(1) as usize); }
+}
+
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeFree(_: JNIEnv, _: JClass, handle: jlong) {
     crate::handles::remove(handle);

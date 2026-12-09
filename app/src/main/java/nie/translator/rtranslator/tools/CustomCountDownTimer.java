@@ -124,7 +124,7 @@ public abstract class CustomCountDownTimer {
 
                         // special case: user's onTick took more than interval to
                         // complete, skip to next interval
-                        while (delay < 0) delay += mCountdownInterval;
+                        if (mCountdownInterval > 0) { while (delay < 0) delay += mCountdownInterval; } else delay = 0;   //magi.212: an interval of 0 looped for ever on the main thread
                     }
 
                     sendMessageDelayed(obtainMessage(MSG), delay);

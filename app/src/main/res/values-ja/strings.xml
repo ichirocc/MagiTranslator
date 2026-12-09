@@ -272,7 +272,7 @@
     <string name="text_history_delete_title">この翻訳を削除しますか？</string>
     <string name="text_history_delete">削除</string>
     <string name="text_history_clear_confirm">履歴の翻訳をすべて削除しますか？</string>
-    <string name="font_scale">文字の大きさ</string>
+    <string name="font_scale">翻訳履歴の文字の大きさ</string>
     <string-array name="font_scale_entries">
         <item>標準</item>
         <item>大</item>

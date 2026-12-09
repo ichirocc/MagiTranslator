@@ -74,6 +74,7 @@ public class TranslationKeepAliveService extends Service {
             }
         } catch (RuntimeException e) {
             Log.w("keepAlive", "startForeground refused: " + e);
+            synchronized (LOCK) { wanted = false; }   //magi.211: left true, start() returned at once from then on
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -95,6 +96,7 @@ public class TranslationKeepAliveService extends Service {
     @Override
     public void onTimeout(int startId, int fgsType) {
         //Android 15+: the daily data-sync time is used up; the translation goes on without the service
+        synchronized (LOCK) { wanted = false; }   //magi.211: so the next translation can ask again
         finish();
     }
 

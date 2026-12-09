@@ -90,7 +90,12 @@ public class UserDataFragment extends Fragment {
                 Intent intent = new Intent();
                 intent.setAction("com.android.settings.TTS_SETTINGS");
                 intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                activity.startActivity(intent);
+                try {
+                    activity.startActivity(intent);
+                } catch (android.content.ActivityNotFoundException e) {
+                    //magi.212: not every system has this (unofficial) screen: the general settings instead of a crash
+                    try { activity.startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Exception ignored) {}
+                }
             }
         });
 

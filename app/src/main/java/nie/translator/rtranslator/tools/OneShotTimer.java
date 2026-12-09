@@ -2,7 +2,7 @@ package nie.translator.rtranslator.tools;
 
 public class OneShotTimer {
     private CustomCountDownTimer countDownTimer;
-    private boolean isFinished = false;
+    private volatile boolean isFinished = false;   //magi.212: read without the lock
     private Callback callback;
     private final Object lock = new Object();
 
@@ -40,7 +40,13 @@ public class OneShotTimer {
     }
 
     public void setCallback(Callback callback) {
-        this.callback = callback;
+        //magi.212: under the lock, and told at once when the timer already ended (it was never told)
+        boolean now;
+        synchronized (lock) {
+            this.callback = callback;
+            now = isFinished && callback != null;
+        }
+        if (now) callback.onFinished();
     }
 
     public static abstract class Callback {
