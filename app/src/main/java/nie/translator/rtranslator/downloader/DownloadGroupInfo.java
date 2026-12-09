@@ -64,6 +64,7 @@ public class DownloadGroupInfo implements Parcelable{
             downloadsInfoTarget = ((ResourceManager) obj).getDownloadInfo().downloadsInfo;
         }
         //if downloadsInfoTarget contains the same downloads as downloadsInfo (order doesn't matter), we return true
+        //magi.215: equal (and symmetric) among DownloadGroupInfo, Downloader and ResourceManager: the files they hold
         if(downloadsInfoTarget != null && downloadsInfo.length == downloadsInfoTarget.length){
             for(DownloadInfo info: downloadsInfo){
                 boolean found = false;
@@ -77,6 +78,18 @@ public class DownloadGroupInfo implements Parcelable{
             return true;
         }
         return false;
+    }
+
+    /** magi.215: consistent with equals (the same files in any order, whichever of the three types holds them);
+     *  there was none, so a hash set or map of these broke the equals contract */
+    @Override
+    public int hashCode() {
+        int h = 0;
+        if (downloadsInfo != null) for (DownloadInfo info : downloadsInfo) {
+            String path = info.getDestinationCompletePath();
+            h += path == null ? 0 : path.hashCode();   //a sum: the order does not count, as in equals
+        }
+        return h;
     }
 
     @NonNull

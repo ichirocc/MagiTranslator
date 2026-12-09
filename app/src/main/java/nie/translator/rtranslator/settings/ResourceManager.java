@@ -217,6 +217,9 @@ public class ResourceManager implements MozillaLanguagesAdapter.ResourceManagerI
         return downloadInfo.equals(obj);
     }
 
+    @Override
+    public int hashCode() { return downloadInfo.hashCode(); }   //magi.215: consistent with equals (as DownloadGroupInfo)
+
     public void showDeleteDialog(){
         final View editDialogLayout = activity.getLayoutInflater().inflate(R.layout.dialog_delete, null);
 
