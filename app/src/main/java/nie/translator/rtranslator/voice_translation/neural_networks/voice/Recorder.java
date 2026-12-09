@@ -89,7 +89,10 @@ public class Recorder {
     private final HighPass highPass = new HighPass(16000);
     /** magi.187: setting "micNoiseSuppressor" (A/B): the device's noise suppression on the recording. magi.221: on by
      *  default (device 12-09 17:45-17:53: off, quiet speech under a TV was dropped as silence; on, voiced reads 25);
-     *  a recording that goes silent with it still turns it off (nsHeldOff) */
+     *  a recording that goes silent with it still turns it off (nsHeldOff). magi.229: off by default again. Android's
+     *  audio docs say not to enable noise suppression for voice recognition (the CDD makes VOICE_RECOGNITION capture
+     *  disable it), and studies found denoised audio transcribed worse by Whisper than the noisy original; the
+     *  magi.221 comparison measured speech detection only, not the transcripts */
     public static final String KEY_NOISE_SUPPRESSOR = "micNoiseSuppressor";
     @Nullable private android.media.audiofx.NoiseSuppressor noiseSuppressor;
     private short[] mBufferShort;  //PCM 16bit data, used for VAD
@@ -967,7 +970,7 @@ public class Recorder {
      * read only when it was made changed nothing until the screen was opened again).
      */
     private void syncNoiseSuppressor(AudioRecord audioRecord) {
-        boolean on = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_NOISE_SUPPRESSOR, true);
+        boolean on = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_NOISE_SUPPRESSOR, false);
         if (on && nsHeldOff) { releaseNoiseSuppressor(); Log.i(TAG, "noise suppressor: left off (the microphone went silent with it)"); return; }
         if (on && noiseSuppressor != null) return;   //already on this recording
         releaseNoiseSuppressor();
