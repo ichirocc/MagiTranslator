@@ -39,7 +39,7 @@ object NanoJaNe {
     private const val QUOTA_PAUSE_MS = 3_600_000L
     private const val DOWNLOAD_TIMEOUT_MS = 600_000L
     private const val RETRY_MS = 600_000L
-    private const val CACHE_NAME = "magi_ja_ne_v2"
+    private const val CACHE_NAME = "magi_ja_ne_v3"   //magi.223: the instruction changed
 
     /** care-home context; per call the glossary terms found in the sentence follow, then the sentence. Terms in the
      *  prompt (dictionary-based prompting, Ghazvininejad et al. 2023) help an LLM most on rare words and low-resource
@@ -50,7 +50,11 @@ object NanoJaNe {
         "「用語」があれば、その訳語を必ずそのまま使ってください。訳文だけを1行で出力し、説明・ローマ字・日本語は出さないでください。" +
         //magi.198: device 12-08 08:45: 28万円 -> २८ लाख रुपैयाँ, 10万円 -> दस लाख रुपैयाँ (yen made rupees, the amount
         //changed), rejected by the number / currency checks and sent to PLaMo (20-32 s on a long sentence)
-        "数字・金額・日付・時刻は原文の数字のまま訳し、円は येन と書いてください（ルピーに換算しないでください）。\n"
+        "数字・金額・日付・時刻は原文の数字のまま訳し、円は येन と書いてください（ルピーに換算しないでください）。" +
+        //magi.223: device 12-09: names guessed from kanji (古田さん -> कुता-सान; now given in Latin letters, Furutaさん),
+        //Hindi words (दवा, नहीं, आप) and explanations in brackets sent 45% of the answers to PLaMo
+        "ローマ字の人名は読みのとおりデーヴァナーガリー文字で書き、「さん」は जी と訳してください。" +
+        "ヒンディー語ではなくネパール語で書き（नहीं・हैं・आप・दवा ではなく छैन・छ・तपाईं・औषधि）、括弧で説明を付け足さないでください。\n"
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val preparing = AtomicBoolean(false)
@@ -197,7 +201,8 @@ object NanoJaNe {
         val m = model ?: return null
         val t0 = System.currentTimeMillis()
         val outTokens = (text.length * 6 + 32).coerceAtMost(512)
-        val body = (if (terms.isEmpty()) "" else "用語: " + terms.joinToString("、") + "\n") + "日本語: " + text
+        //magi.223: the names as Latin letters (Furutaさん): Nano writes them from the reading, not a guess from kanji
+        val body = (if (terms.isEmpty()) "" else "用語: " + terms.joinToString("、") + "\n") + "日本語: " + NeNames.romanized(text, names)
         var cancelled = false
         val out: String? = try {
             val call = scope.async {
@@ -285,9 +290,11 @@ object NanoJaNe {
                     var ok = 0; var ms = 0L; var chars = 0
                     for (ja in PROBE_SENTENCES) {
                         val t0 = System.currentTimeMillis()
+                        //magi.223: as the live path: names in Latin letters, then the names and Hindi checks
+                        val names = NeNames.found(ja, "")
                         val out = try {
                             withTimeoutOrNull(15_000) {
-                                mm.generateContent(generateContentRequest(TextPart(head + label + ja)) {
+                                mm.generateContent(generateContentRequest(TextPart(head + label + NeNames.romanized(ja, names))) {
                                     temperature = 0f; topK = 1; candidateCount = 1; maxOutputTokens = (ja.length * 6 + 32).coerceAtMost(512)
                                 }).candidates.firstOrNull()?.text
                             }
@@ -299,6 +306,8 @@ object NanoJaNe {
                             val hard = try { nie.translator.rtranslator.jane.TranslationValidator.validateJaToNe(ja, ne, emptyList()).filter { it.hard } } catch (e: Exception) { emptyList() }
                             if (hard.isNotEmpty()) verdict = "rejected (${hard.joinToString(", ") { it.kind.name + if (it.detail != null && it.kind == nie.translator.rtranslator.jane.TranslationValidator.Kind.TERM_MISSING) " " + it.detail else "" }})"
                         }
+                        if (verdict == "ok") NeNames.missing(names, ne)?.let { verdict = "rejected ($it)" }
+                        if (verdict == "ok") NeNames.hindi(ne)?.let { verdict = "rejected ($it)" }
                         if (verdict == "ok") ok++
                         ms += dt; chars += ne.length
                         Log.i(tag, "$name $verdict in $dt ms, ${ja.length} -> ${ne.length} chars: ${PrivacyLog.text(ja)} -> ${PrivacyLog.text(ne)}")
