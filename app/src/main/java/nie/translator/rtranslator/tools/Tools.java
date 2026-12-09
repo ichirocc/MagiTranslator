@@ -208,9 +208,10 @@ public class Tools {
     public static float convertPixelsToDp(Context context, int px) {
         Resources resources = context.getResources();
         DisplayMetrics metrics = resources.getDisplayMetrics();
-        //magi.212 desk check: an integer ratio (420 dpi gives 2, not 2.625); kept, the text screen's REDUCED_GUI_THRESHOLD_DP
-        //was set against these values
-        return (px / (metrics.densityDpi / DisplayMetrics.DENSITY_DEFAULT));
+        //magi.214: a float ratio. The integer one gave 2 for 420 dpi (2.625) and 3 for 540 / 560 dpi (a larger display
+        //size): the height in dp came out up to 31% too large, so the text screen's compact layout (under 550 dp,
+        //keyboard open) came on less often exactly where the screen is most crowded. Its only caller is that check
+        return px / ((float) metrics.densityDpi / DisplayMetrics.DENSITY_DEFAULT);
     }
 
     public static int convertSpToPixels(Context context, float sp) {

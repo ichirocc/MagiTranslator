@@ -23,6 +23,10 @@ public class NumberEchoTest {
         eq("🔢 1 → ?", NumberEcho.line("1 छ", "एकदम राम्रो छ"));
         eq("🔢 38.2度 → 38.2", NumberEcho.line("熱が38度2分あります。", "उहाँलाई ३८.२ डिग्री ज्वरो छ।"));
         eq("🔢 8割 7割 → 80 70", NumberEcho.line("主食8割・おかず7割です。", "भात ८० प्रतिशत र तरकारी ७० प्रतिशत"));
+        // magi.214: kanji numbers in the original, Nepali number words to 50, 十分 is "enough"
+        eq("🔢 3時 2錠 → 3 2", NumberEcho.line("三時に二錠飲んでください", "तीन बजे दुई चक्की खानुहोस्"));
+        eq("🔢 12時 → 12", NumberEcho.line("12時に来てください", "बाह्र बजे आउनुहोस्"));
+        eq(null, NumberEcho.line("十分に休んでください", "राम्ररी आराम गर्नुहोस्"));
         if (failed > 0) { System.out.println(failed + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

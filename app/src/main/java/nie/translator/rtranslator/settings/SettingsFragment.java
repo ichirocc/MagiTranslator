@@ -356,10 +356,14 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                             .setPositiveButton(R.string.delete_all_data_ok, new DialogInterface.OnClickListener() {
                                 @Override public void onClick(DialogInterface dialog, int which) {
                                     try { activity.stopService(new Intent(activity, nie.translator.rtranslator.downloader.DownloaderService.class)); } catch (Exception ignored) {}
-                                    nie.translator.rtranslator.tools.DataReset.clear(files, cache);
-                                    // the loaded models are now unlinked; end the process so nothing keeps using them.
-                                    // On the next start the app asks to download the models again.
-                                    nie.translator.rtranslator.tools.AppExit.exit(activity);
+                                    //magi.214: several GB deleted off the main thread (it could pass the 5 s of an ANR), then the exit there
+                                    final android.app.Activity act = activity;
+                                    new Thread(() -> {
+                                        nie.translator.rtranslator.tools.DataReset.clear(files, cache);
+                                        // the loaded models are now unlinked; end the process so nothing keeps using them.
+                                        // On the next start the app asks to download the models again.
+                                        act.runOnUiThread(() -> nie.translator.rtranslator.tools.AppExit.exit(act));
+                                    }, "deleteAllData").start();
                                 }
                             })
                             .setNegativeButton(android.R.string.cancel, null)

@@ -118,6 +118,8 @@ public class Recorder {
     private VadSilero vad;
     /** Manual mode, audio thread only: when the VAD last heard speech in this utterance (0 = not yet). */
     private long manualLastSpeechMillis = 0;
+    /** magi.214: reads with speech in the current manual part (logged at the cut; audio thread only) */
+    private int partSpeechReads = 0;
     /** Manual mode with phrase splitting (PhraseSplit): when the last part was cut off and handed on, 0 for none. Audio thread. */
     private long phraseCutMillis = 0;
     private long partSpeechStartMillis = 0;
@@ -885,7 +887,10 @@ public class Recorder {
         // ended right after the cap judged the carried audio silence and dropped it)
         phraseCutMillis = now - (all.length - cut) * 1000L / Math.max(1, sampleRate);
         mVoiceStartedMillis = now;   // the length cap counts per part
-        Log.d(TAG, "phrase cut: " + data.length + " samples");
+        //magi.214: how many reads (~120 ms each) held speech in this part: measured first, to tell rustling (device
+        //12-09 04:28: five parts of rustling recognised) from a short real word (はい) before any part is dropped for it
+        Log.d(TAG, "phrase cut: " + data.length + " samples, speech reads " + partSpeechReads);
+        partSpeechReads = 0;
         mCallback.onPhrase(data, data.length);
     }
 
@@ -1031,8 +1036,9 @@ public class Recorder {
             if (vad != null && near && anySpeechChunk(buffer, begin, end)) {
                 long t = System.currentTimeMillis();
                 //magi.212: the first speech since the last cut (the minimum part length counts from here)
-                if (manualLastSpeechMillis <= phraseCutMillis || partSpeechStartMillis <= phraseCutMillis) partSpeechStartMillis = t;
+                if (manualLastSpeechMillis <= phraseCutMillis || partSpeechStartMillis <= phraseCutMillis) { partSpeechStartMillis = t; partSpeechReads = 0; }
                 manualLastSpeechMillis = t;
+                partSpeechReads++;
             }
             return true;
         }
