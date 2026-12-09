@@ -48,7 +48,7 @@ object AiCoreGate {
                     Log.i(TAG, "power save mode ${if (on) "on: AICore not called" else "off: AICore used again"} (${state()})")
                     if (!on) backoff.clear()
                 }
-            }, android.content.IntentFilter(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), androidx.core.content.ContextCompat.RECEIVER_EXPORTED)   //the codelab: system broadcasts need EXPORTED (docs disagree); the receiver only re-reads PowerManager
+            }, android.content.IntentFilter(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
         } catch (e: Exception) { Log.w(TAG, "power save receiver: ${e.javaClass.simpleName}") }
     }
 
