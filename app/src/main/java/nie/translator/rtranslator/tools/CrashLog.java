@@ -49,7 +49,11 @@ public final class CrashLog {
         t.start();
     }
 
-    public static void install(Context context) {
+    private static boolean installed;
+
+    public static synchronized void install(Context context) {
+        if (installed) return;   //magi.212: once per process (a second call started a second logcat and wrapped the handler twice)
+        installed = true;
         ConversationLog.init(context.getFilesDir());
         startRing();
         final File f = new File(context.getFilesDir(), FILE);

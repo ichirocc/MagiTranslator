@@ -292,7 +292,7 @@ public class LanguageResourcesManager {
         for (CustomLocale resource : languageResourcesIndicator.getAllUniqueResources()) {
             boolean found = false;
             for(CustomLocale walkieTalkieRes : languageResourcesIndicator.walkieTalkieResources){
-                if(walkieTalkieRes.equalsLanguage(resource)){
+                if(walkieTalkieRes != null && walkieTalkieRes.equalsLanguage(resource)){   //magi.212: an unset slot is null
                     found = true;
                     break;
                 }

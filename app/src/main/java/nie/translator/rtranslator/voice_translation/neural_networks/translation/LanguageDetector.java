@@ -54,7 +54,9 @@ public class LanguageDetector {
         long ptr = initFastText();
         try {
             loadModel(ptr, modelFile.getAbsolutePath());
+            long old = this.nativePtr;
             this.nativePtr = ptr;
+            if (old != 0) release(old);   //magi.212: a second initialize left the first model in native memory
         } catch (RuntimeException e) {
             //missing or broken model file: detection answers "und" (nativePtr stays 0) instead of failing the caller
             Log.e(TAG, "fastText model not loaded", e);

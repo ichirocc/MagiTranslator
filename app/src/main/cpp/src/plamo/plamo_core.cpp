@@ -92,10 +92,6 @@ Engine::~Engine() {
     if (model_) llama_model_free(model_);
 }
 
-void Engine::set_threads(int n) {
-    if (n > 0 && ctx_) llama_set_n_threads(ctx_, n, n);
-}
-
 bool Engine::set_adapter(const std::string &path, float scale) {
     llama_adapter_lora *next = nullptr;
     if (!path.empty()) {

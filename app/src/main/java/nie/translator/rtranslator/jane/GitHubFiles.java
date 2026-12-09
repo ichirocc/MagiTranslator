@@ -57,7 +57,7 @@ public final class GitHubFiles {
      * not a dictionary. Any other address is returned as given.
      */
     static String rawUrl(String url) {
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^https://github\\.com/([^/?#]+)/([^/?#]+)/blob/(.+?)(?:[?#].*)?$").matcher(url);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(?i:https://github\\.com)/([^/?#]+)/([^/?#]+)/blob/(.+?)(?:[?#].*)?$").matcher(url);
         return m.matches() ? "https://raw.githubusercontent.com/" + m.group(1) + "/" + m.group(2) + "/" + m.group(3) : url;
     }
 
@@ -80,7 +80,8 @@ public final class GitHubFiles {
             c.setConnectTimeout(15000);
             c.setReadTimeout(30000);
             c.setRequestProperty("User-Agent", "MagiTranslator");
-            int code = c.getResponseCode();
+            int code;
+            try { code = c.getResponseCode(); } catch (IOException e) { c.disconnect(); throw e; }   //magi.212: not left open
             if (code >= 300 && code < 400) {
                 String next = c.getHeaderField("Location");
                 c.disconnect();
@@ -93,7 +94,12 @@ public final class GitHubFiles {
             if (code != 200) { c.disconnect(); throw new DownloadException("HTTP " + code); }
             long len = c.getContentLengthLong();
             if (len > MAX_BYTES) { c.disconnect(); throw new DownloadException("file too large"); }
-            return capped(c.getInputStream(), MAX_BYTES);
+            InputStream body;
+            try { body = c.getInputStream(); } catch (IOException e) { c.disconnect(); throw e; }
+            InputStream capped = capped(body, MAX_BYTES);
+            return new FilterInputStream(capped) {   //magi.212: closing the stream ends the connection too
+                @Override public void close() throws IOException { try { super.close(); } finally { c.disconnect(); } }
+            };
         }
         throw new DownloadException("too many redirects");
     }
@@ -105,6 +111,8 @@ public final class GitHubFiles {
             private void count(long k) throws IOException { if (k > 0 && (n += k) > max) throw new DownloadException("file too large"); }
             @Override public int read() throws IOException { int b = super.read(); if (b >= 0) count(1); return b; }
             @Override public int read(byte[] b, int off, int len) throws IOException { int r = super.read(b, off, len); count(r); return r; }
+            //magi.212: skipped bytes count too (skip went past the cap unseen)
+            @Override public long skip(long k) throws IOException { long r = super.skip(k); count(r); return r; }
         };
     }
 }

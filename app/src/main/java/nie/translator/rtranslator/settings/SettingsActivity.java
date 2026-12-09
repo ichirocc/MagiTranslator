@@ -46,6 +46,7 @@ public class SettingsActivity extends GeneralActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (isFinishing()) return;   //magi.212: GeneralActivity sent the app to the loading screen (models not loaded)
         setContentView(R.layout.activity_settings);
         //the system's content capture walks every text view of this screen each time it opens, and on the device
         //(Android 17) each one logged "Invalid resource ID 0x00000000" (about 30 error lines per visit, device logs
@@ -139,7 +140,8 @@ public class SettingsActivity extends GeneralActivity {
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
         //Save the fragment's instance
-        getSupportFragmentManager().putFragment(outState, "fragment_inizialization", fragment);
+        //magi.212: only an attached fragment can be saved (none when the screen finished at once)
+        if (fragment != null && fragment.isAdded()) getSupportFragmentManager().putFragment(outState, "fragment_inizialization", fragment);
     }
 
     @Override
