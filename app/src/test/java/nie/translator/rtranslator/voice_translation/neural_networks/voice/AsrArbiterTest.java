@@ -81,6 +81,13 @@ public class AsrArbiterTest {
         p = AsrArbiter.pick("ニューヨークの準備をします。", "入浴の準備をします。", -0.3, 3000, names, "お風呂の後に入浴の準備")
         ;
         is("入浴 vs ニューヨーク -> whisper", false, p.gemini);
+        //magi.216: Whisper empty, 「いいえ」 at the end of 6 s (kept silence): kept when the part is voiced
+        p = AsrArbiter.pick("いいえ。", "", 0, 6000, 400, names, null, 0.9);
+        is("voiced いいえ, whisper empty: kept", false, p.drop);
+        p = AsrArbiter.pick("ピコ。", "", 0, 6000, 6000, names, null, 0.2);
+        is("unvoiced ピコ, whisper empty: g-tiny drop", true, p.drop);
+        p = AsrArbiter.pick("ピコ。", "", 0, 6000, 6000, names, null);
+        is("not measured: g-tiny drop as before", true, p.drop);
         //similar() bounds
         is("similar same", true, AsrArbiter.similar("鈴木さんを居室に", "鈴木さんを居室に") > 0.99);
         is("similar none", true, AsrArbiter.similar("鈴木さん", "お茶") < 0.01);

@@ -176,7 +176,7 @@ jobs:
           java -cp /tmp/jtnv nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViCheckTest   # Nano ja<->vi answer checks
           javac -d /tmp/jtnv app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViNames.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NameHints.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViNamesTest.java
           java -cp /tmp/jtnv nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViNamesTest   # registered names for Nano ja<->vi
-          javac -d /tmp/jtnv app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrArbiter.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrArbiterTest.java
+          javac -d /tmp/jtnv app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrArbiter.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/Voicing.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrArbiterTest.java
           java -cp /tmp/jtnv nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrArbiterTest   # Gemini vs Whisper pick
           javac -d /tmp/jthp app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/HighPass.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/HighPassTest.java
           java -cp /tmp/jthp nie.translator.rtranslator.voice_translation.neural_networks.voice.HighPassTest   # 80 Hz high-pass on the microphone audio (magi.187)

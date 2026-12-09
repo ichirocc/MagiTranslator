@@ -33,7 +33,7 @@ public class CustomTime implements Parcelable {
     private static final long HOUR_IN_MILLIS=60*60*1000;
     public static final long DAY_IN_MILLIS=24*HOUR_IN_MILLIS;
     private static final long MONTH_IN_MILLIS=30*DAY_IN_MILLIS;
-    private static final long YEAR_IN_MILLIS= 365*MONTH_IN_MILLIS;
+    private static final long YEAR_IN_MILLIS= 365*DAY_IN_MILLIS;   //magi.216: was 365 months (unused class, desk check)
     private SparseArray<String> monthsNames;
     private Date date;
 
