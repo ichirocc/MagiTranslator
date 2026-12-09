@@ -182,6 +182,7 @@ object NanoJaNe {
     fun start(text: String, terms: List<String>, required: List<String>, names: List<Array<String>>): java.util.concurrent.Future<String?>? {
         if (model == null) { Log.i(TAG, "skipped: not ready"); prepare(); return null }
         if (System.currentTimeMillis() < pausedUntil) { Log.i(TAG, "skipped: quota pause"); return null }
+        AiCoreGate.pausedMs().let { if (it > 0) { Log.i(TAG, "skipped: AICore limit pause (${it / 1000} s left)"); return null } }   //magi.227
         if (!nie.translator.rtranslator.tools.AppForeground.isForeground()) { Log.i(TAG, "skipped: app in the background (AICore blocks it)"); return null }
         if (text.isBlank()) return null
         val submitted = System.nanoTime()
@@ -195,6 +196,8 @@ object NanoJaNe {
         //desk review magi.170: the translator waits TIMEOUT_MS + 500 from the start, the gate's wait included
         val waited = AiCoreGate.beforeNano("nano-jane")
         if (waited < 0) return null
+        //magi.227: the limit pause began while this waited in line: not called
+        if (AiCoreGate.pausedMs() > 0) { Log.i(TAG, "skipped in line: AICore limit pause"); return null }
         //magi.212: from the submit (queue included), never past the translator's wait (see NanoJaVi)
         val budget = TIMEOUT_MS - (System.nanoTime() - submitted) / 1_000_000
         if (budget < 800L) { Log.i(TAG, "skipped: the translator's wait is used up"); return null }
@@ -204,6 +207,7 @@ object NanoJaNe {
         //magi.223: the names as Latin letters (Furutaさん): Nano writes them from the reading, not a guess from kanji
         val body = (if (terms.isEmpty()) "" else "用語: " + terms.joinToString("、") + "\n") + "日本語: " + NeNames.romanized(text, names)
         var cancelled = false
+        var limitHit = false
         val out: String? = try {
             val call = scope.async {
                 val cache = cacheName
@@ -220,11 +224,17 @@ object NanoJaNe {
             val g = generateSequence<Throwable>(e) { it.cause }.take(4).filterIsInstance<GenAiException>().firstOrNull()
             if (g?.errorCode == GenAiException.ErrorCode.CACHE_PROCESSING_ERROR) cacheName = null
             if (g?.errorCode == GenAiException.ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED) pausedUntil = System.currentTimeMillis() + QUOTA_PAUSE_MS
+            //magi.227: the runtime limit or battery quota pauses every AICore user (Gemini recognition too); not
+            //counted as this model's own failure
+            if (g?.errorCode == GenAiException.ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED || AiCoreGate.isLimit(describe(e))) {
+                AiCoreGate.limited("nano-jane"); limitHit = true
+            }
             Log.w(TAG, "error after ${System.currentTimeMillis() - t0} ms: ${describe(e)}")
             null
         }
         val ms = System.currentTimeMillis() - t0
-        noteOutcome(out != null, cancelled)
+        noteOutcome(out != null, cancelled || limitHit)
+        if (out != null) AiCoreGate.answered()
         if (out == null) { Log.w(TAG, (if (cancelled) "cancelled after $ms ms" else "no answer in $ms ms") + ": existing translation used"); return null }
         val ne = clean(out)
         //desk review magi.154: 57 glossary words carry a gloss in brackets (हाँडे (मम्प्स)); the prompt asks for the

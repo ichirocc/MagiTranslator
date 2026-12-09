@@ -152,6 +152,7 @@ object GeminiJaAsr {
         if (l.rec == null) { Log.i(TAG, "skipped: ${l.code} not ready, Whisper used"); prepare(l.code); return null }
         //magi.178: AICore blocks background use (as for Nano in magi.175): Whisper at once instead of after the error
         if (!nie.translator.rtranslator.tools.AppForeground.isForeground()) { Log.i(TAG, "skipped: app in the background, Whisper used"); return null }
+        AiCoreGate.pausedMs().let { if (it > 0) { Log.i(TAG, "skipped: AICore limit pause (${it / 1000} s left), Whisper used"); return null } }
         val queued = System.currentTimeMillis()
         AiCoreGate.asrQueued()
         //magi.179: done() runs once whatever happens (finished, failed, or cancelled before it started). The finally
@@ -168,7 +169,14 @@ object GeminiJaAsr {
     @Volatile private var cacheDir: java.io.File? = null
 
     @JvmStatic
-    fun init(context: Context) { cacheDir = context.cacheDir }
+    fun init(context: Context) { cacheDir = context.cacheDir; appContext = context.applicationContext }
+
+    @Volatile private var appContext: Context? = null
+
+    /** magi.227: setting "geminiAudioPrep" (GeminiAudioPrep): silence around the part and a quiet part raised */
+    private fun audioPrep(): Boolean = appContext?.let {
+        androidx.preference.PreferenceManager.getDefaultSharedPreferences(it).getBoolean(GeminiAudioPrep.KEY, false)
+    } ?: false
 
     /** 44-byte RIFF header of 16 kHz mono PCM16 */
     private fun wavHeader(dataBytes: Int): ByteArray {
@@ -180,19 +188,23 @@ object GeminiJaAsr {
     }
 
     @JvmStatic
-    fun waitMs(audio: FloatArray): Long = audio.size / 16L * 6 / 10 + 1500
+    fun waitMs(audio: FloatArray): Long = audio.size / 16L * 6 / 10 + 1500 + if (audioPrep()) GeminiAudioPrep.EXTRA_WAIT_MS else 0L
     //adversarial review magi.161: the wait in the recognizer, after which Whisper takes the part. It was the part's
     //length + 4 s (a 10 s part could wait 14 s and then still go to Whisper); file input measured 4.6 s for 10.6 s
 
-    private fun recognize(l: Lang, audio: FloatArray, queued: Long): String? {
+    private fun recognize(l: Lang, raw: FloatArray, queued: Long): String? {
         if (Thread.currentThread().isInterrupted) return null
         val r = l.rec ?: return null
+        //magi.227: a part that waited in line while the limit pause began: Whisper at once, AICore not called
+        AiCoreGate.pausedMs().let { if (it > 0) { Log.i(TAG, "skipped in line: AICore limit pause (${it / 1000} s left), Whisper used"); return null } }
+        val prep = audioPrep()
+        val audio = if (prep) GeminiAudioPrep.apply(raw) else raw
         val pcm = ByteArray(audio.size * 2)
         for (i in audio.indices) {
             val v = (audio[i].coerceIn(-1f, 1f) * 32767f).toInt()
             pcm[2 * i] = (v and 0xff).toByte(); pcm[2 * i + 1] = (v shr 8 and 0xff).toByte()
         }
-        val audioMs = audio.size / 16L
+        val audioMs = raw.size / 16L
         val t0 = System.currentTimeMillis()
         val text = StringBuilder()
         var error: String? = null
@@ -256,14 +268,20 @@ object GeminiJaAsr {
         }
         //magi.179: 2 real failures in a row: Whisper alone for 60 s. A cancel counts only when the recognizer gave up
         //because it was too slow (not stop()); "nothing heard" is an answer, not a failure
-        val realFailure = verdict == "timeout" || verdict.startsWith("error") || (interrupted && ms >= waitMs(audio) - 500L)
+        val limit = error != null && AiCoreGate.isLimit(error)
+        val realFailure = !limit && (verdict == "timeout" || verdict.startsWith("error") || (interrupted && ms >= waitMs(raw) - 500L))
         if (verdict == "ok" || verdict == "nothing heard") {
             l.failStreak = 0
+            AiCoreGate.answered()
+        } else if (limit) {
+            //magi.227: the runtime limit is not a failure of this recogniser: the shared pause, 30 s first (it was
+            //2 errors in a row and 60 s of Whisper alone; device 12-09 02:35 and 20:50)
+            AiCoreGate.limited("gemini_asr[${l.code}]")
         } else if (realFailure && ++l.failStreak >= 2) {
             l.unusableUntil = System.currentTimeMillis() + 60_000L
             Log.w(TAG, "${l.code}: ${l.failStreak} failures in a row (last: $verdict): Whisper alone for 60 s")
         }
-        Log.i(TAG, "$verdict in $ms ms after ${t0 - queued} ms in line (${l.code} ${l.mode}, audio $audioMs ms): " + PrivacyLog.text(out))
+        Log.i(TAG, "$verdict in $ms ms after ${t0 - queued} ms in line (${l.code} ${l.mode}, audio $audioMs ms${if (prep) ", prepared" else ""}): " + PrivacyLog.text(out))
         Log.i("metrics", "asr engine=gemini lang=${l.code} audio_ms=$audioMs ms=$ms wait_ms=${t0 - queued} rtf=${if (audioMs == 0L) 0.0 else Math.round(ms * 100.0 / audioMs) / 100.0} verdict=${verdict.substringBefore(' ')}")
         return if (verdict == "ok") out else null
     }

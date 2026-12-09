@@ -17,6 +17,25 @@ object AiCoreGate {
     /** a recognition was queued (call [asrDone] when it ends, also on failure) */
     @JvmStatic fun asrQueued() { asr.incrementAndGet() }
 
+    //magi.227: AICore's runtime limit / battery quota: every AICore user pauses together (AiCoreBackoff)
+    private val backoff = AiCoreBackoff()
+
+    /** [who] got the runtime limit or battery quota: all AICore users pause 30, 60 or 120 s */
+    @JvmStatic fun limited(who: String) {
+        val ms = backoff.limited(System.currentTimeMillis())
+        Log.w(TAG, "$who: AICore limit, every AICore user pauses ${ms / 1000} s")
+        Log.i("metrics", "aicore_limit who=$who pause_ms=$ms")
+    }
+
+    /** AICore answered: the next limit pauses 30 s again */
+    @JvmStatic fun answered() { backoff.answered() }
+
+    /** ms left of the shared pause (0: AICore may be called) */
+    @JvmStatic fun pausedMs(): Long = backoff.remaining(System.currentTimeMillis())
+
+    /** whether an error text is the runtime limit or the battery quota */
+    @JvmStatic fun isLimit(error: String?): Boolean = AiCoreBackoff.isLimit(error)
+
     /** magi.191: a recognition is queued or running now */
     @JvmStatic fun asrBusy(): Boolean = asr.get() > 0
 
