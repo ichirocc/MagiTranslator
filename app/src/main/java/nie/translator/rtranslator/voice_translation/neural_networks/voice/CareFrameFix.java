@@ -31,7 +31,7 @@ public final class CareFrameFix {
     static {
         put(PLACE, "居室", "きょしつ", "トイレ", "といれ", "食堂", "しょくどう", "浴室", "よくしつ", "ベッド", "べっど",
                 "車椅子", "くるまいす", "ホール", "ほーる", "リビング", "りびんぐ", "お風呂", "おふろ", "洗面所", "せんめんじょ",
-                "部屋", "へや", "玄関", "げんかん");
+                "部屋", "へや", "玄関", "げんかん", "ストレッチャー", "すとれっちゃー");
         put(ACT, "お連れ", "おつれ", "誘導", "ゆうどう", "移乗", "いじょう", "介助", "かいじょ", "案内", "あんない", "お送り", "おおくり");
         //readings of the words that may stand in a slot (the app has no reading dictionary): misheard forms, and
         //right words near a slot word, so that they are seen as near and kept by VALID

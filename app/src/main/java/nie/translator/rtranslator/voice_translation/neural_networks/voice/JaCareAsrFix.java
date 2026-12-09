@@ -155,6 +155,9 @@ public final class JaCareAsrFix {
             // Whisper 「ベッドに上乗せください」; neither is a phrase after a bed or a chair
             Pattern.compile(PLACE + "[2２]上(?=し|す|さ)"),
             Pattern.compile(PLACE + "(に|へ)上乗せ(?:して)?(?=ください|お願い)"),
+            // magi.211 (device magi.172 08:18:00): two requests heard without the full stop between them
+            // (…誘導してくださいその後田中さんを…): the translation of the joined sentence lost its form
+            Pattern.compile("(ください|します|しました)(?=その後|それから)"),
     };
     private static final String[] TO = {"$1$2移乗", "$1$2移乗を", "移乗$2", "$1の移乗を", "移乗を", "目薬",
             "$1$2介助", "$1清拭", "口腔", "誤嚥", "嚥下", "更衣", "端座位", "摘便", "胃ろう",
@@ -172,7 +175,7 @@ public final class JaCareAsrFix {
             "入浴", "$1の介助を", "居室",
             "勤務", "届",
             "$1$2介助", "褥瘡",
-            "$1に移乗", "$1$2移乗して"};
+            "$1に移乗", "$1$2移乗して", "$1。"};
 
     /** the rules here, then the care phrase frames (magi.173, CareFrameFix) */
     /**

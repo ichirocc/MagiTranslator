@@ -422,6 +422,9 @@ public class WalkieTalkieService extends VoiceTranslationService {
                                 break;
                             case START_MANUAL_RECOGNITION:
                                 isMicAutomatic = false;
+                                //magi.211: which mic listens, in the log (device magi.172: the center mic listened in both
+                                //languages for ten minutes; the log had no line saying so)
+                                Log.i("mic", "mode: manual (left / right button, one language)");
                                 if(mVoiceRecorder != null) {
                                     mVoiceRecorder.setManualMode(true);
                                 }
@@ -459,6 +462,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                                 //or the mic stopped by the next reading was not started again (restart needs !isMicMute)
                                 isMicMute = false;
                                 flushHeld();   //magi.212: a held manual part is translated now, not carried into the automatic mode
+                                Log.i("mic", "mode: automatic (center button, both languages)");
                                 if(manualRecognizingFirstLanguage || manualRecognizingSecondLanguage || manualRecognizingAutoLanguage){
                                     if(mVoiceRecorder != null) {
                                         mVoiceRecorder.stop();

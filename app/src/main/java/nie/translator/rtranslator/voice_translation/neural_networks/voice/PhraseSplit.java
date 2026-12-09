@@ -108,6 +108,34 @@ public final class PhraseSplit {
                 && (long) partSamples * 1000 >= (long) MIN_PART_MILLIS * sampleRate;
     }
 
+    /** magi.212: as above, the minimum length counted from the first speech of the part (kept leading silence,
+     *  up to SILENCE_KEEP_MILLIS, made a part "long enough" at the first short pause: 「〜と、」 cut off) */
+    public static boolean shouldCut(long now, long lastSpeech, long lastCut, int partSamples, int sampleRate, long speechStart) {
+        if (!shouldCut(now, lastSpeech, lastCut, partSamples, sampleRate)) return false;
+        return speechStart <= 0 || now - speechStart >= MIN_PART_MILLIS;
+    }
+
+    /** magi.212: milliseconds of 20 ms frames with sound: RMS at least a tenth of the loudest frame and over an
+     *  absolute floor (float samples in -1..1) */
+    public static long voicedMillis(float[] data, int sampleRate) {
+        if (data == null || sampleRate <= 0) return 0;
+        int frame = Math.max(1, sampleRate / 50);
+        int n = data.length / frame;
+        double[] rms = new double[n];
+        double max = 0;
+        for (int f = 0; f < n; f++) {
+            double s = 0;
+            for (int i = f * frame; i < (f + 1) * frame; i++) s += data[i] * data[i];
+            rms[f] = Math.sqrt(s / frame);
+            max = Math.max(max, rms[f]);
+        }
+        double floor = Math.max(VOICED_FLOOR, max * 0.1);
+        int voiced = 0;
+        for (double r : rms) if (r >= floor) voiced++;
+        return voiced * 20L;
+    }
+    static final double VOICED_FLOOR = 0.003;
+
     /** whether anything was said after the last cut (if not, the audio left at the end is silence and is not recognised) */
     public static boolean saidSinceCut(long lastSpeech, long lastCut) {
         return lastCut == 0 || lastSpeech > lastCut;
@@ -144,5 +172,28 @@ public final class PhraseSplit {
             if (e < bestEnergy) { bestEnergy = e; best = s; }   //the earliest of equal windows
         }
         return best < 0 ? part.length : best + win / 2;
+    }
+
+    /** magi.211: parts up to this long are judged by dualNoise */
+    static final int DUAL_NOISE_MAX_MILLIS = 2500;
+    /** magi.211 (device magi.172 08:35-08:45, ja+ne): speech scored -0.13 (申し上げます) to -1.12 (シランになるかも),
+     *  the TV and chatter -1.3 to -2.2 in both rows ((笑), [(und)], ん): below this in both rows a short part is noise.
+     *  Real Nepali 2 s pieces (FLEURS, desk check) never had both rows below it (Nepali row -1.12 at worst) */
+    static final double DUAL_NOISE_MAX_SCORE = -1.2;
+
+    /** magi.211: a short part both languages read unsure: nothing said to the app (not recognised again, not translated) */
+    public static boolean dualNoise(int samples, int sampleRate, double score1, double score2) {
+        return sampleRate > 0 && (long) samples * 1000 <= (long) DUAL_NOISE_MAX_MILLIS * sampleRate
+                && score1 < DUAL_NOISE_MAX_SCORE && score2 < DUAL_NOISE_MAX_SCORE;
+    }
+
+    /** magi.211 (same log): every Nepali row sent to the Nepali model scored -0.93 to -1.75 and came back meaningless
+     *  (4-17 s each, then translated). Desk check on real Nepali (FLEURS ne, 15 clips, whisper-small forced to ne): whole
+     *  clips -0.41 to -0.94, 2 s pieces -0.36 to -1.12; -0.9 would have dropped 3 of the 2 s pieces. Below -1.2 the base
+     *  model's "Nepali" is noise (15 of the 18 rows sent again in the log), not a speaker */
+    static final double NE_RETRANSCRIBE_MIN_SCORE = -1.2;
+
+    public static boolean neTooUnsure(double neScore) {
+        return neScore < NE_RETRANSCRIBE_MIN_SCORE;
     }
 }

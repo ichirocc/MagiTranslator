@@ -92,6 +92,17 @@ public class PhraseSplitTest {
         p = replay(talk(new int[]{5000, 1200}, new int[]{2000, 0}));
         yes(p.size() == 2 && p.get(1) > 0, "a tap during speech: the last part is the end's audio: " + p);
         yes(!PhraseSplit.shouldCut(5000, 0, 0, 16000 * 5, 16000), "nothing said: no cut");
+        //magi.212: 5 s kept silence, speech from 5000 to 7000, pause: 8.2 s of audio but 2 s of speech: no cut
+        yes(PhraseSplit.shouldCut(8200, 7000, 0, (int) (16000 * 8.2), 16000), "old rule cut it");
+        yes(!PhraseSplit.shouldCut(8200, 7000, 0, (int) (16000 * 8.2), 16000, 5000), "counted from speech: no cut");
+        yes(PhraseSplit.shouldCut(10200, 9000, 0, (int) (16000 * 10.2), 16000, 5000), "4 s of speech: cut");
+        yes(PhraseSplit.shouldCut(8200, 7000, 0, (int) (16000 * 8.2), 16000, 0), "no start known: as before");
+        float[] clip = new float[16000 * 6];
+        for (int i = 0; i < 16000 * 6; i++) clip[i] = (float) (0.0005 * Math.sin(i));
+        for (int i = 16000 * 5; i < 16000 * 5 + 8000; i++) clip[i] = (float) (0.2 * Math.sin(i * 0.3));
+        long v = PhraseSplit.voicedMillis(clip, 16000);
+        yes(v >= 480 && v <= 520, "voiced 500 ms of 6 s: " + v);
+        yes(PhraseSplit.voicedMillis(new float[16000], 16000) == 0, "zeros: not voiced");
         // backlog: with two parts still waiting, no new cut while the speaker goes on (held, handed on as one part)
         long t = 1_000_000;
         yes(PhraseSplit.mayCut(0, t, t) && PhraseSplit.mayCut(1, t, t), "0-1 parts waiting: cut");
@@ -150,6 +161,17 @@ public class PhraseSplitTest {
             for (int i = 2 * rate; i < 2 * rate + rate / 5; i++) fivePart[i] = 0;   // quiet before the minimum length
             int c5 = PhraseSplit.quietestCut(fivePart, rate);
             yes(c5 >= PhraseSplit.MIN_PART_MILLIS * rate / 1000, "cap: the part handed on keeps its minimum length");
+        }
+        {   // magi.211: short noise in ja+ne, values from device magi.172 08:35-08:45
+            int r = 16000;
+            yes(PhraseSplit.dualNoise(r * 3 / 2, r, -1.35, -1.25), "dual noise: (悲鳴) 1.5 s -1.35/-1.25 dropped");
+            yes(!PhraseSplit.dualNoise(r * 2, r, -0.66, -1.22), "dual noise: ありがとう -0.66 kept");
+            yes(!PhraseSplit.dualNoise(r * 3 / 2, r, -1.02, -1.25), "dual noise: 美味しいな -1.02 kept");
+            yes(!PhraseSplit.dualNoise(r * 3, r, -1.5, -1.5), "dual noise: a 3 s part is not judged");
+            yes(PhraseSplit.dualNoise(r * 5 / 2, r, -1.6, -1.3), "dual noise: 2.5 s is still short");
+            yes(PhraseSplit.neTooUnsure(-1.27), "ne -1.27 (noise, seq 94) not recognised again");
+            yes(!PhraseSplit.neTooUnsure(-1.12), "ne -1.12 (real Nepali, FLEURS 2 s) recognised again");
+            yes(!PhraseSplit.neTooUnsure(-0.94), "ne -0.94 (real Nepali, FLEURS whole clip) recognised again");
         }
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");

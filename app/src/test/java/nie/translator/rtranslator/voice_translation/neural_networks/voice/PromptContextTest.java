@@ -20,6 +20,9 @@ public class PromptContextTest {
     }
 
     public static void main(String[] args) {
+        //magi.212: a registered name said alone is not a copy of the prompt
+        yes(PromptContext.nameOnly("ユマニチュード。", java.util.Arrays.asList("上條", "ユマニチュード")), "name alone");
+        yes(!PromptContext.nameOnly("ユマニチュードで介助します。", java.util.Arrays.asList("ユマニチュード")), "a sentence is not");
         PromptContext c = new PromptContext();
         yes(c.promptFor(7, "ja") == null, "nothing kept: no prompt");
         // the first part of recording 7, ended by <|endoftext|>

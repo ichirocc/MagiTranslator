@@ -1045,15 +1045,19 @@ public class Recognizer extends NeuralNetworkApi {
                             //「お薬を入れてください。」 score -1.24 on no speech, after 「…お薬になります」): once more without it
                             //a short one needs more: device magi.137 13:26:20 「7のスタート」 score -0.93 (6 chars, 48 prompt tokens)
                             //on sound after the speech was translated as ७ को सुरुवात (real speech scored -0.13..-0.66)
+                            //magi.212: a name said alone is a name hint, so in the prompt: not a copy (「ユマニチュード」 retried)
+                            boolean nameAlone = PromptContext.nameOnly(text, hintNames(true));
+                            boolean copyOfPrompt = PromptContext.retryCopy(prompt, content, outputProbability1) && !nameAlone;
+                            if (nameAlone) android.util.Log.i("result", "a registered name alone: not taken for a copy of the prompt");
                             double unsureBelow = text.length() <= SHORT_PROMPTED_CHARS ? SHORT_PROMPTED_SCORE : LOGPROB_THRESHOLD;
                             boolean unsurePrompted = prompt != null && !silent && !UNDEFINED_TEXT.equals(text)
-                                    && outputProbability1 < unsureBelow && !PromptContext.retryCopy(prompt, content, outputProbability1);
+                                    && outputProbability1 < unsureBelow && !copyOfPrompt;
                             if (unsurePrompted) android.util.Log.i("result", "prompted and unsure (score " + outputProbability1 + " < " + unsureBelow + ", " + text.length() + " chars): transcribed again without the prompt");
                             //magi.197: a sure result like the prompt, while Gemini (no prompt) is still to be compared: not decoded
                             //again. Device 12-08 07:20:09: the same sentence said twice, the first pass 「…ベッドから…」 at
                             //-0.02 was taken for a copy and the second pass gave 「…ペットから…」 at -0.29, which was used.
                             //The arbiter weighs a copy itself (w-copy: like the previous part while Gemini is not)
-                            boolean copyRetry = PromptContext.retryCopy(prompt, content, outputProbability1);
+                            boolean copyRetry = copyOfPrompt;
                             if (copyRetry && !unsurePrompted && data == compareData && compareGeminiJob != null && outputProbability1 >= COPY_KEEP_WITH_GEMINI) {
                                 android.util.Log.i("result", "like the prompt but sure (score " + outputProbability1 + "): kept for the comparison with Gemini, not transcribed again");
                                 copyRetry = false;
@@ -1190,6 +1194,21 @@ public class Recognizer extends NeuralNetworkApi {
                             }
                             boolean neFirst = "ne".equals(bareLanguage(data.languageCode)), neSecond = "ne".equals(bareLanguage(data.languageCode2));
                             boolean neWins = (neFirst && outputProbability1 >= outputProbability2) || (neSecond && outputProbability2 > outputProbability1);
+                            //magi.211: a short part both rows read unsure (TV, chatter: device magi.172 08:35-08:45, 6-15 s each in
+                            //ja+ne): dropped, not recognised again and not translated
+                            if ((neFirst || neSecond) && PhraseSplit.dualNoise(data.data.length, Recorder.SAMPLE_RATE_CANDIDATES[0], outputProbability1, outputProbability2)) {
+                                android.util.Log.i("result", "short and unsure in both languages: dropped (" + (data.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0]) + " ms, score " + outputProbability1 + "/" + outputProbability2 + ")");
+                                t1 = UNDEFINED_TEXT;
+                                t2 = UNDEFINED_TEXT;
+                                neWins = false;
+                            }
+                            //magi.211: the base model's Nepali this unsure is noise: not recognised again (4-17 s, meaningless text);
+                            //its row is dropped and the other row decides alone (the one-row rules)
+                            if (neWins && PhraseSplit.neTooUnsure(neFirst ? outputProbability1 : outputProbability2)) {
+                                android.util.Log.i("result", "ne row unsure (" + (neFirst ? outputProbability1 : outputProbability2) + " < " + PhraseSplit.NE_RETRANSCRIBE_MIN_SCORE + "): not re-transcribing, row dropped");
+                                neWins = false;
+                                if (neFirst) t1 = UNDEFINED_TEXT; else t2 = UNDEFINED_TEXT;
+                            }
                             //magi.202: Nepali by a hair is not Nepali. Device 12-08 16:31:04: 「お、はい」 -1.114 against a Nepali row
                             //-1.106, sent to the Nepali model and translated as 「大丈夫です」. The other row, kept, decides; the base
                             //model's Nepali row is not used then (Hindi-like text on Japanese speech)
@@ -1202,7 +1221,11 @@ public class Recognizer extends NeuralNetworkApi {
                                 //parts sent to the Nepali model (6 s each, Nepali text for Japanese speech)
                                 String otherCode = neFirst ? data.languageCode2 : data.languageCode;
                                 boolean otherJa = "ja".equals(bareLanguage(otherCode)) && other != null && !UNDEFINED_TEXT.equals(other);
-                                double needLead = otherJa ? NE_MIN_LEAD_OVER_JA : NE_MIN_LEAD;
+                                //magi.212: the larger lead only for a Japanese row with an anchor (a care word or a name).
+                                //FLEURS desk check: whisper-small forced to ja on real Nepali gives fluent Japanese
+                                //(「この動画はここまでです。」) and lost 10 of 15 clips to it at 0.4, 6 of 15 at 0.1
+                                boolean anchoredJa = otherJa && AsrArbiter.anchored(other, hintNames(true));
+                                double needLead = anchoredJa ? NE_MIN_LEAD_OVER_JA : NE_MIN_LEAD;
                                 boolean unsureNe = otherJa && neScore < NE_MIN_SCORE_OVER_JA;
                                 if (other != null && !UNDEFINED_TEXT.equals(other) && (lead < needLead || unsureNe)) {
                                     android.util.Log.i("result", "ne ahead by only " + Math.round(lead * 1000) / 1000.0 + " (< " + needLead + ")"
@@ -1527,6 +1550,16 @@ public class Recognizer extends NeuralNetworkApi {
     static final double NE_MIN_LEAD = 0.1;
     /** magi.212: Gemini's wait after Whisper heard nothing in the part */
     static final long NOTHING_GEMINI_WAIT_MS = 2000;
+
+    /** magi.212: the registered names (with the defaults) and, if asked, the built-in ones */
+    private java.util.List<String> hintNames(boolean builtIn) {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        try {
+            for (String e : NameHints.entries(NameHints.withDefaults(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(NameHints.KEY, "")))) names.add(NameHints.name(e));
+        } catch (RuntimeException ignored) { }
+        if (builtIn) for (String[] n : NameHints.builtInNames()) { names.add(n[0]); names.add(n[1]); }
+        return names;
+    }
     /** magi.210: the lead Nepali needs over a Japanese row (short Japanese parts lost to Nepali by 0.27 and 0.34) */
     static final double NE_MIN_LEAD_OVER_JA = 0.4;
     /** magi.210: below this the Nepali row does not win over a Japanese row at all */
@@ -1976,14 +2009,15 @@ public class Recognizer extends NeuralNetworkApi {
         String gf = careFixed(gemini, languageCode);
         java.util.List<String> names = new java.util.ArrayList<>();
         for (String e : NameHints.entries(NameHints.withDefaults(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(NameHints.KEY, "")))) names.add(NameHints.name(e));
-        AsrArbiter.Pick p = AsrArbiter.pick(gf, w, score[0], audioMs, names, previous);
+        long voicedMs = data != null && data.data != null ? PhraseSplit.voicedMillis(data.data, Recorder.SAMPLE_RATE_CANDIDATES[0]) : audioMs;
+        AsrArbiter.Pick p = AsrArbiter.pick(gf, w, score[0], audioMs, voicedMs, names, previous);
         String chosen = p.drop ? "drop" : p.gemini ? "gemini" : "whisper";
         boolean agree = gf.equals(w);
         android.util.Log.i("asr_compare", "-> " + chosen + " (points gemini " + p.geminiPoints + " / whisper " + p.whisperPoints
                 + ", score " + Math.round(score[0] * 100) / 100.0 + (agree ? ", same text" : "") + (p.why.isEmpty() ? "" : ", " + p.why) + "): gemini "
                 + nie.translator.rtranslator.tools.PrivacyLog.text(gf) + " / whisper " + nie.translator.rtranslator.tools.PrivacyLog.text(w == null ? "(none)" : w));
         android.util.Log.i("metrics", "asr_pick pick=" + chosen + " agree=" + agree + " g=" + p.geminiPoints + " w=" + p.whisperPoints
-                + " score=" + Math.round(score[0] * 100) / 100.0 + " audio_ms=" + audioMs + " why=" + (p.why.isEmpty() ? "-" : p.why.replace(' ', ',')));
+                + " score=" + Math.round(score[0] * 100) / 100.0 + " audio_ms=" + audioMs + " voiced_ms=" + voicedMs + " why=" + (p.why.isEmpty() ? "-" : p.why.replace(' ', ',')));
         if (p.drop) {
             text[0] = UNDEFINED_TEXT;
         } else if (p.gemini && !agree) {

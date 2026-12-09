@@ -171,19 +171,23 @@ object NanoJaNe {
      * the PLaMo path). Null when not ready; the future gives null when the usual path should translate.
      */
     @JvmStatic
-    fun start(text: String, terms: List<String>, required: List<String>): java.util.concurrent.Future<String?>? {
+    fun start(text: String, terms: List<String>, required: List<String>): java.util.concurrent.Future<String?>? = start(text, terms, required, emptyList())
+
+    /** magi.211: [names] ({kanji, romaji}, NeNames.found) must be in the answer, else the usual path translates */
+    @JvmStatic
+    fun start(text: String, terms: List<String>, required: List<String>, names: List<Array<String>>): java.util.concurrent.Future<String?>? {
         if (model == null) { Log.i(TAG, "skipped: not ready"); prepare(); return null }
         if (System.currentTimeMillis() < pausedUntil) { Log.i(TAG, "skipped: quota pause"); return null }
         if (!nie.translator.rtranslator.tools.AppForeground.isForeground()) { Log.i(TAG, "skipped: app in the background (AICore blocks it)"); return null }
         if (text.isBlank()) return null
         val submitted = System.nanoTime()
-        return lane.submit(java.util.concurrent.Callable { translate(text, terms, required, submitted) })
+        return lane.submit(java.util.concurrent.Callable { translate(text, terms, required, names, submitted) })
     }
 
     @JvmStatic
     fun timeoutMs(): Long = TIMEOUT_MS
 
-    private fun translate(text: String, terms: List<String>, required: List<String>, submitted: Long = System.nanoTime()): String? {
+    private fun translate(text: String, terms: List<String>, required: List<String>, names: List<Array<String>>, submitted: Long = System.nanoTime()): String? {
         //desk review magi.170: the translator waits TIMEOUT_MS + 500 from the start, the gate's wait included
         val waited = AiCoreGate.beforeNano("nano-jane")
         if (waited < 0) return null
@@ -230,7 +234,11 @@ object NanoJaNe {
             } catch (e: Exception) { Log.w(TAG, "validator: ${e.javaClass.simpleName}"); emptyList() }
             if (hard.isNotEmpty()) verdict = "rejected (${hard.joinToString(", ") { it.kind.name + if (it.detail != null && it.kind == nie.translator.rtranslator.jane.TranslationValidator.Kind.TERM_MISSING) " " + it.detail else "" }})"
         }
-        Log.i(TAG, "$verdict in $ms ms (${if (cacheName != null) "cached" else "whole prompt"}, ${terms.size} terms, ${text.length} -> ${ne.length} chars): "
+        //magi.211: 古田さん -> कुतासा (device magi.172); PLaMo wrote फुरुताजी
+        if (verdict == "ok") NeNames.missing(names, ne)?.let { verdict = "rejected ($it)" }
+        //magi.211: Hindi passed as Nepali (入れれば -> यदि आप अंदर लाते हैं, device magi.172): the usual path translates
+        if (verdict == "ok") NeNames.hindi(ne)?.let { verdict = "rejected ($it)" }
+        Log.i(TAG, "$verdict in $ms ms (${if (cacheName != null) "cached" else "whole prompt"}, ${terms.size} terms, ${names.size} names, ${text.length} -> ${ne.length} chars): "
                 + "${PrivacyLog.text(text)} -> ${PrivacyLog.text(ne)}")
         return if (verdict == "ok") ne else null
     }
