@@ -149,10 +149,12 @@ object GeminiJaAsr {
     @JvmStatic
     fun start(audio: FloatArray, lang: String?): java.util.concurrent.Future<String?>? {
         val l = LANGS[lang] ?: return null
+        //magi.227 (desk check magi.228): the pause first, so that a recogniser closed by the limit is not made again
+        //(checkStatus, warmup: AICore calls) during the pause
+        AiCoreGate.pausedMs().let { if (it > 0) { Log.i(TAG, "skipped: AICore limit pause (${it / 1000} s left), Whisper used"); return null } }
         if (l.rec == null) { Log.i(TAG, "skipped: ${l.code} not ready, Whisper used"); prepare(l.code); return null }
         //magi.178: AICore blocks background use (as for Nano in magi.175): Whisper at once instead of after the error
         if (!nie.translator.rtranslator.tools.AppForeground.isForeground()) { Log.i(TAG, "skipped: app in the background, Whisper used"); return null }
-        AiCoreGate.pausedMs().let { if (it > 0) { Log.i(TAG, "skipped: AICore limit pause (${it / 1000} s left), Whisper used"); return null } }
         val queued = System.currentTimeMillis()
         AiCoreGate.asrQueued()
         //magi.179: done() runs once whatever happens (finished, failed, or cancelled before it started). The finally
@@ -277,6 +279,15 @@ object GeminiJaAsr {
             //magi.227: the runtime limit is not a failure of this recogniser: the shared pause, 30 s first (it was
             //2 errors in a row and 60 s of Whisper alone; device 12-09 02:35 and 20:50)
             AiCoreGate.limited("gemini_asr[${l.code}]")
+            //desk check magi.228: the error says "Speech recognition engine is closed": in every device log no call on
+            //the same recogniser succeeded after it (12-09 20:50-20:51, 18:16-18:17, 02:35, 16:15), so the closed
+            //client may be why, not the limit lasting. It is closed and made again after the pause (start() finds
+            //no recogniser and prepares one; that part goes to Whisper)
+            if (l.rec === r) {
+                l.rec = null
+                try { r.close() } catch (e: Exception) { Log.w(TAG, "close: ${e.javaClass.simpleName}") }
+                Log.w(TAG, "${l.code}: recogniser closed by AICore: made again after the pause")
+            }
         } else if (realFailure && ++l.failStreak >= 2) {
             l.unusableUntil = System.currentTimeMillis() + 60_000L
             Log.w(TAG, "${l.code}: ${l.failStreak} failures in a row (last: $verdict): Whisper alone for 60 s")
