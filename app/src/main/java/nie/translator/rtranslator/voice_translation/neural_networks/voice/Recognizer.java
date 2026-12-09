@@ -1737,7 +1737,8 @@ public class Recognizer extends NeuralNetworkApi {
     // where they are appended; a sentence that merely contains such words in the middle is left as it is.
     private static final java.util.regex.Pattern SUBTITLE_TAIL = java.util.regex.Pattern.compile(
             "(?:(?:^|(?<=[\\s、。,.!！]))\\s*(?:"   //at a sentence boundary; the preceding "。" is kept
-                    + "(?:最後まで)?ご視聴(?:いただき|頂き)?(?:本当に|誠に)?ありがとうございました"
+                    //magi.224: also the present tense and a leading はい (device 12-09 20:51 on TV sound: 「はい、ご視聴いただきありがとうございます。」)
+                    + "(?:はい、?)?(?:最後まで)?ご視聴(?:いただき|頂き)?(?:本当に|誠に)?ありがとうございま(?:した|す)"
                     + "|(?:高評価|グッドボタン)(?:と|、)?チャンネル登録[^。！!]*"
                     + "|チャンネル登録(?:を|も)?(?:よろしく(?:お願いします|お願いいたします)?)?"
                     + "|次回もお楽しみに"
@@ -1746,6 +1747,11 @@ public class Recognizer extends NeuralNetworkApi {
                     //Vietnamese (device log magi.74: written on noise with a high score, -0.32, then translated for 20-30 s)
                     + "|(?i:Hãy (?:subscribe|đăng ký)(?: cho)? kênh[^.!?。]*)"
                     + "|(?i:(?:Cảm ơn|Cám ơn) (?:các bạn|bạn) đã (?:xem|theo dõi)[^.!?。]*)"
+                    //magi.224: device 12-09 20:50-20:52, ja+vi on Japanese TV sound: 「Cảm ơn các bạn.」 (thank you all) 12 times,
+                    //「Cảm ơn các bạn đã quay lại.」, 「Hẹn gặp lại các bạn!」 at -0.6 to -1.0, each translated to
+                    //「皆さん、ありがとうございます」. Video endings: the plural audience; one person is thanked as bạn / chị / anh
+                    + "|(?i:(?:Cảm ơn|Cám ơn) các bạn(?: rất nhiều| đã quay lại[^.!?。]*)?)"
+                    + "|(?i:Hẹn gặp lại các bạn[^.!?。]*)"
                     + ")[。！!.]*\\s*)+$");
 
     // Whisper learnt song subtitles: lyrics marked with music notes, or only a sound tag ([音楽], (歌), [Music])
