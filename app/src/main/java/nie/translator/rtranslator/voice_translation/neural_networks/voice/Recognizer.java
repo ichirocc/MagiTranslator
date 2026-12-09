@@ -1062,6 +1062,14 @@ public class Recognizer extends NeuralNetworkApi {
                                 android.util.Log.i("result", "dropped: too unsure (score " + outputProbability1 + " < " + MIN_SCORE + ")");
                                 text = UNDEFINED_TEXT;
                             }
+                            //magi.225: Whisper wrote the whole text as quoted drama dialogue (「…」) and is unsure: made up on TV
+                            //sound; surer, the quotes go (they went into the translation)
+                            if (!silent && "ja".equals(bareLanguage(data.languageCode)) && !UNDEFINED_TEXT.equals(text)) {
+                                if (WhisperQuirks.madeUpDialogue(text, outputProbability1)) {
+                                    android.util.Log.i("result", "dropped: quoted dialogue and unsure (score " + outputProbability1 + ")");
+                                    text = UNDEFINED_TEXT;
+                                } else text = WhisperQuirks.unquoted(text);
+                            }
                             //a repeating output that is also unsure: made up on a low rumble (device log magi.74:
                             //「このタイレルは、スタッフのタイレルを使って」 score -1.20 on no speech; real speech scored -0.13..-0.41)
                             if (!silent && looped1 && outputProbability1 < LOGPROB_THRESHOLD && !UNDEFINED_TEXT.equals(text)) {
@@ -1202,6 +1210,10 @@ public class Recognizer extends NeuralNetworkApi {
                             //(Nepali scores run lower: the rule is measured on Japanese only)
                             if ("ja".equals(bareLanguage(data.languageCode)) && PhraseSplit.isNoise(t1, outputProbability1)) t1 = UNDEFINED_TEXT;
                             if ("ja".equals(bareLanguage(data.languageCode2)) && PhraseSplit.isNoise(t2, outputProbability2)) t2 = UNDEFINED_TEXT;
+                            //magi.225: a Japanese row all in 「」 quotes and unsure: made up (device 12-09 20:50-20:52, ja+vi on TV
+                            //sound: 「アデキダー」 -1.83 and 「チュンキなあくん、ゆでなよ」 -1.22 translated); surer, without the quotes
+                            if ("ja".equals(bareLanguage(data.languageCode))) t1 = WhisperQuirks.madeUpDialogue(t1, outputProbability1) ? UNDEFINED_TEXT : WhisperQuirks.unquoted(t1);
+                            if ("ja".equals(bareLanguage(data.languageCode2))) t2 = WhisperQuirks.madeUpDialogue(t2, outputProbability2) ? UNDEFINED_TEXT : WhisperQuirks.unquoted(t2);
                             //a sound read as one syllable and unsure (device log magi.74, ja+vi: 「ạ」 -2.14, 「Ơn」 -1.65, 「ơ」 -2.21,
                             //each translated): dropped. Not for Nepali (its scores run lower)
                             if (!"ne".equals(bareLanguage(data.languageCode)) && isShortUnsure(t1, outputProbability1)) t1 = UNDEFINED_TEXT;
