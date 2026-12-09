@@ -114,10 +114,18 @@ public final class AsrArbiter {
     /** @param voicedMs magi.212: the part's length with sound (PhraseSplit.voicedMillis): 「はい」 in 6 s of mostly
      *                  kept silence is not tiny */
     public static Pick pick(String gemini, String whisper, double score, long audioMs, long voicedMs, List<String> names, String previous) {
+        return pick(gemini, whisper, score, audioMs, voicedMs, names, previous, 0);
+    }
+
+    /** @param voicing magi.216: the part's pitch periodicity (Voicing, 0..1; 0 when not measured). With Whisper empty,
+     *                 a short Gemini text from a long part was dropped as noise (g-tiny): right for a click in 6 s of
+     *                 noise, wrong for 「いいえ」 after 4-5 s of kept silence (PhraseSplit.SILENCE_KEEP_MILLIS). A voiced
+     *                 part keeps it */
+    public static Pick pick(String gemini, String whisper, double score, long audioMs, long voicedMs, List<String> names, String previous, double voicing) {
         boolean tiny = letters(gemini) <= 3 && audioMs >= 4000;   //「ピコ。」 from 6 s of sound
         if (whisper == null || whisper.trim().isEmpty()) {
             //Whisper judged it noise or silence: Gemini's text stands unless it looks like noise as well
-            boolean drop = tiny || latin(gemini);
+            boolean drop = (tiny && voicing < Voicing.VOICED) || latin(gemini);
             return new Pick(!drop, drop, 0, 0, drop ? (tiny ? "g-tiny" : "g-latin") : "");
         }
         StringBuilder why = new StringBuilder();

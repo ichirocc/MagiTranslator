@@ -40,6 +40,15 @@ public final class PhraseSplit {
 
     private PhraseSplit() {}
 
+    /** magi.216: a part is not recognised when it had at most this many speech reads (~120 ms each)... */
+    static final int UNVOICED_MAX_SPEECH_READS = 2;
+    /** ...and at most this many voiced ones (Voicing.VOICED): BGM singing gave 1, rustling 0, 「はい」 is voiced through */
+    static final int UNVOICED_MAX_VOICED_READS = 1;
+
+    public static boolean unvoicedPart(int speechReads, int voicedReads) {
+        return speechReads <= UNVOICED_MAX_SPEECH_READS && voicedReads <= UNVOICED_MAX_VOICED_READS;
+    }
+
     /** samples of SILENCE_KEEP_MILLIS */
     public static int silenceKeepSamples(int sampleRate) {
         return (int) ((long) SILENCE_KEEP_MILLIS * Math.max(0, sampleRate) / 1000);
@@ -86,7 +95,7 @@ public final class PhraseSplit {
     /** replies and calls that are words on their own (はい, うん, 待って): not taken as noise unless very unsure */
     static final java.util.Set<String> SHORT_REPLIES = new java.util.HashSet<>(java.util.Arrays.asList(
             "はい", "はーい", "うん", "ええ", "いいえ", "いや", "ううん", "そう", "そうそう", "あった", "ない", "だめ", "ダメ",
-            "待って", "まって", "ちょっと", "大丈夫", "痛い", "いたい", "ここ", "どこ", "なに", "何", "おいしい", "もう", "まだ"));
+            "待って", "まって", "ちょっと", "大丈夫", "痛い", "いたい", "ここ", "どこ", "なに", "何", "おいしい", "もう", "まだ", "いいよ", "眠い", "ねむい"));   //magi.216: 眠い, いいよ (device recordings)
     /** ... down to this score (real ones were seen at -1.5; below -2.0 everything is dropped anyway) */
     static final double REPLY_MIN_SCORE = -1.6;
 

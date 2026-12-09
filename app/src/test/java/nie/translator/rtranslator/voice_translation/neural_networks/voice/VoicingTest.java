@@ -19,7 +19,15 @@ public class VoicingTest {
         if (z >= Voicing.VOICED) { System.out.println("FAIL noise " + z); failed++; }
         if (v < Voicing.VOICED) { System.out.println("FAIL pulses " + v); failed++; }
         if (s != 0) { System.out.println("FAIL silence " + s); failed++; }
-        System.out.println("tone " + t + " noise " + z + " pulses " + v + " silence " + s);
+        //magi.216: a whole part as floats: 「いいえ」 (0.4 s voiced) after 5 s of kept silence, and 6 s of noise
+        float[] late = new float[sr * 6], hiss = new float[sr * 6];
+        for (int i = 0; i < sr * 6; i++) hiss[i] = (float) (r.nextGaussian() * 0.1);
+        for (int i = sr * 5; i < sr * 5 + sr * 2 / 5; i++) late[i] = (float) (0.3 * Math.sin(2 * Math.PI * 180 * i / sr));
+        double fl = Voicing.periodicity(late, sr), fh = Voicing.periodicity(hiss, sr);
+        if (fl < Voicing.VOICED) { System.out.println("FAIL late word " + fl); failed++; }
+        if (fh >= Voicing.VOICED) { System.out.println("FAIL hiss " + fh); failed++; }
+        if (Voicing.periodicity(new float[sr], sr) != 0) { System.out.println("FAIL float silence"); failed++; }
+        System.out.println("tone " + t + " noise " + z + " pulses " + v + " silence " + s + " late word " + fl + " hiss " + fh);
         if (failed > 0) { System.out.println(failed + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

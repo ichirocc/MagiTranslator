@@ -1860,6 +1860,8 @@ public class Recognizer extends NeuralNetworkApi {
      *  Nepali...), whose name is logged before the result lines (and kept in the conversation log) */
     private static void dumpAudio(DataContainer data) {
         if (data == null || data.reportAsMulti || !nie.translator.rtranslator.tools.AudioDump.enabled()) return;
+        //magi.216: the second pass without the prompt is the same audio: not saved again (two files 0.7 s apart)
+        if (data.noPrompt && data.audioName != null) { android.util.Log.i("result", "audio: Download/MagiTranslator/" + data.audioName + " (again, no prompt)"); return; }
         String name = nie.translator.rtranslator.tools.AudioDump.save(data.data, Recorder.SAMPLE_RATE_CANDIDATES[0],
                 bareLanguage(data.languageCode) + (data.languageCode2 != null ? "+" + bareLanguage(data.languageCode2) : ""));
         if (name != null) android.util.Log.i("result", "audio: Download/MagiTranslator/" + name + (data.noPrompt ? " (again, no prompt)" : ""));
@@ -2010,10 +2012,13 @@ public class Recognizer extends NeuralNetworkApi {
         java.util.List<String> names = new java.util.ArrayList<>();
         for (String e : NameHints.entries(NameHints.withDefaults(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(NameHints.KEY, "")))) names.add(NameHints.name(e));
         long voicedMs = data != null && data.data != null ? PhraseSplit.voicedMillis(data.data, Recorder.SAMPLE_RATE_CANDIDATES[0]) : audioMs;
-        AsrArbiter.Pick p = AsrArbiter.pick(gf, w, score[0], audioMs, voicedMs, names, previous);
+        //magi.216: only for a short Gemini text Whisper did not confirm (the one case it decides; ~20 ms for 6 s)
+        double voicing = w == null && gf != null && gf.replaceAll("[\\s、。,.!?！？]", "").length() <= 3 && audioMs >= 4000 && data != null && data.data != null
+                ? Voicing.periodicity(data.data, Recorder.SAMPLE_RATE_CANDIDATES[0]) : 0;
+        AsrArbiter.Pick p = AsrArbiter.pick(gf, w, score[0], audioMs, voicedMs, names, previous, voicing);
         String chosen = p.drop ? "drop" : p.gemini ? "gemini" : "whisper";
         boolean agree = gf.equals(w);
-        android.util.Log.i("asr_compare", "-> " + chosen + " (points gemini " + p.geminiPoints + " / whisper " + p.whisperPoints
+        android.util.Log.i("asr_compare", "-> " + chosen + (voicing > 0 ? " voicing " + Math.round(voicing * 100) / 100.0 : "") + " (points gemini " + p.geminiPoints + " / whisper " + p.whisperPoints
                 + ", score " + Math.round(score[0] * 100) / 100.0 + (agree ? ", same text" : "") + (p.why.isEmpty() ? "" : ", " + p.why) + "): gemini "
                 + nie.translator.rtranslator.tools.PrivacyLog.text(gf) + " / whisper " + nie.translator.rtranslator.tools.PrivacyLog.text(w == null ? "(none)" : w));
         android.util.Log.i("metrics", "asr_pick pick=" + chosen + " agree=" + agree + " g=" + p.geminiPoints + " w=" + p.whisperPoints

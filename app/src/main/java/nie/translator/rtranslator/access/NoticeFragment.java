@@ -88,8 +88,9 @@ public class NoticeFragment extends Fragment {
             //Toast.makeText(getContext(), "Notification permission granted", Toast.LENGTH_SHORT).show();
         }
         //we create the readme file in the externalFilesDir
-        if(getContext() != null) {
-            File readmeFile = new File(getContext().getExternalFilesDir(null) + "/Readme.txt");
+        File externalDir = getContext() != null ? getContext().getExternalFilesDir(null) : null;   //magi.216: null when no storage ("null/Readme.txt")
+        if(externalDir != null) {
+            File readmeFile = new File(externalDir, "Readme.txt");
             if(!readmeFile.exists()){
                 try {
                     FileWriter writer = new FileWriter(readmeFile);
