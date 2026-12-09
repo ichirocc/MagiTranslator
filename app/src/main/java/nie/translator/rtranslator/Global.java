@@ -191,6 +191,7 @@ public class Global extends Application {
             android.util.Log.i("app", c.toString());
             //load the Gemini models at start when switched on (the first part would otherwise go to Whisper / the usual path)
             nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.init(this);
+            nie.translator.rtranslator.voice_translation.neural_networks.voice.AiCoreGate.init(this);   //magi.229: power save state
             if (sp.getBoolean("geminiJaAsr", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare();
             if (sp.getBoolean("geminiViAsr", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare("vi");
             if (sp.getBoolean("androidJaAsr", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.AndroidJaAsr.prepare(this);   //magi.183: ja-JP on the device

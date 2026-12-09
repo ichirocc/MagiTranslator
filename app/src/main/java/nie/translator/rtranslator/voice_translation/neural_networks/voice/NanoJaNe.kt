@@ -182,7 +182,7 @@ object NanoJaNe {
     fun start(text: String, terms: List<String>, required: List<String>, names: List<Array<String>>): java.util.concurrent.Future<String?>? {
         if (model == null) { Log.i(TAG, "skipped: not ready"); prepare(); return null }
         if (System.currentTimeMillis() < pausedUntil) { Log.i(TAG, "skipped: quota pause"); return null }
-        AiCoreGate.pausedMs().let { if (it > 0) { Log.i(TAG, "skipped: AICore limit pause (${it / 1000} s left)"); return null } }   //magi.227
+        if (AiCoreGate.blocked("nano-jane") != null) return null   //magi.227/229: the limit pause or power save mode
         if (!nie.translator.rtranslator.tools.AppForeground.isForeground()) { Log.i(TAG, "skipped: app in the background (AICore blocks it)"); return null }
         if (text.isBlank()) return null
         val submitted = System.nanoTime()
@@ -197,7 +197,7 @@ object NanoJaNe {
         val waited = AiCoreGate.beforeNano("nano-jane")
         if (waited < 0) return null
         //magi.227: the limit pause began while this waited in line: not called
-        if (AiCoreGate.pausedMs() > 0) { Log.i(TAG, "skipped in line: AICore limit pause"); return null }
+        if (AiCoreGate.blocked("nano-jane (in line)") != null) return null
         //magi.212: from the submit (queue included), never past the translator's wait (see NanoJaVi)
         val budget = TIMEOUT_MS - (System.nanoTime() - submitted) / 1_000_000
         if (budget < 800L) { Log.i(TAG, "skipped: the translator's wait is used up"); return null }

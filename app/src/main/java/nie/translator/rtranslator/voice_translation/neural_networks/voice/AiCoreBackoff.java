@@ -29,6 +29,9 @@ public final class AiCoreBackoff {
         return ms;
     }
 
+    /** magi.229: the cause has gone (power save mode off): no pause, the next limit pauses 30 s again */
+    public synchronized void clear() { until = 0L; streak = 0; }
+
     /** AICore answered: the next limit pauses 30 s again */
     public synchronized void answered() { streak = 0; }
 

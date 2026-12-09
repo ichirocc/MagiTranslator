@@ -23,8 +23,55 @@ object AiCoreGate {
     /** [who] got the runtime limit or battery quota: all AICore users pause 30, 60 or 120 s */
     @JvmStatic fun limited(who: String) {
         val ms = backoff.limited(System.currentTimeMillis())
-        Log.w(TAG, "$who: AICore limit, every AICore user pauses ${ms / 1000} s")
-        Log.i("metrics", "aicore_limit who=$who pause_ms=$ms")
+        Log.w(TAG, "$who: AICore limit, every AICore user pauses ${ms / 1000} s (${state()})")
+        Log.i("metrics", "aicore_limit who=$who pause_ms=$ms power_save=${powerSave()} thermal=${thermal()}")
+    }
+
+    /*
+     * magi.229: "AiCore not enabled due to system runtime limits" is what Google's recogniser logs in power save mode
+     * (GitHub cogwheel0/conduit #1429, pingdotgg/t3code #37246: "Device is in power save mode, skip asr enhancement."
+     * right before it; it worked again only once power saving was off). The same text is our RUNTIME_LIMITS error.
+     * In power save mode AICore is not called at all (Whisper, HY-MT, PLaMo do the work); when it ends, the pause of
+     * a limit met meanwhile is cleared. The state is logged at start, on each change and with each limit.
+     */
+    @Volatile private var app: android.content.Context? = null
+
+    @JvmStatic fun init(context: android.content.Context) {
+        if (app != null) return
+        val c = context.applicationContext
+        app = c
+        Log.i(TAG, "AICore state at start: ${state()}")
+        try {
+            c.registerReceiver(object : android.content.BroadcastReceiver() {
+                override fun onReceive(ctx: android.content.Context, i: android.content.Intent) {
+                    val on = powerSave()
+                    Log.i(TAG, "power save mode ${if (on) "on: AICore not called" else "off: AICore used again"} (${state()})")
+                    if (!on) backoff.clear()
+                }
+            }, android.content.IntentFilter(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED))
+        } catch (e: Exception) { Log.w(TAG, "power save receiver: ${e.javaClass.simpleName}") }
+    }
+
+    private fun pm(): android.os.PowerManager? = app?.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
+
+    @JvmStatic fun powerSave(): Boolean = try { pm()?.isPowerSaveMode ?: false } catch (_: Exception) { false }
+
+    @JvmStatic fun thermal(): Int = try { pm()?.currentThermalStatus ?: -1 } catch (_: Throwable) { -1 }
+
+    private fun state(): String = "power save ${if (powerSave()) "on" else "off"}, thermal ${thermal()}"
+
+    @Volatile private var lastBlockLog = 0L
+
+    /** why AICore is not to be called now (power save mode, the limit pause), or null; logged at most every 30 s */
+    @JvmStatic fun blocked(who: String): String? {
+        val why = when {
+            powerSave() -> "power save mode"
+            pausedMs() > 0 -> "AICore limit pause (${pausedMs() / 1000} s left)"
+            else -> return null
+        }
+        val now = System.currentTimeMillis()
+        if (now - lastBlockLog > 30_000L) { lastBlockLog = now; Log.i(TAG, "$who skipped: $why") }
+        return why
     }
 
     /** AICore answered: the next limit pauses 30 s again */

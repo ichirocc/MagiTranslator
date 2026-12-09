@@ -20,6 +20,9 @@ public class AiCoreBackoffTest {
         c.limited(0);
         c.limited(1000);   // 60 s from 1 s
         yes(c.remaining(20_000) == 41_000L, "a pause is never shortened");
+        AiCoreBackoff d = new AiCoreBackoff();
+        d.limited(0); d.limited(1000); d.clear();
+        yes(d.remaining(2000) == 0 && d.limited(3000) == 30_000L, "power save off: pause cleared, 30 s again");
         yes(AiCoreBackoff.isLimit("error 0 Speech recognition engine is closed due to internal error: ERROR_TYPE_AICORE_NOT_ENABLED_RUNTIME_LIMITS"), "runtime limit text");
         yes(AiCoreBackoff.isLimit("PER_APP_BATTERY_USE_QUOTA_EXCEEDED"), "battery quota");
         yes(!AiCoreBackoff.isLimit("BUSY") && !AiCoreBackoff.isLimit("ERROR_TYPE_NO_SPEECH_DETECTED") && !AiCoreBackoff.isLimit(null), "busy, no speech: not a limit");

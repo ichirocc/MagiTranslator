@@ -151,7 +151,7 @@ object GeminiJaAsr {
         val l = LANGS[lang] ?: return null
         //magi.227 (desk check magi.228): the pause first, so that a recogniser closed by the limit is not made again
         //(checkStatus, warmup: AICore calls) during the pause
-        AiCoreGate.pausedMs().let { if (it > 0) { Log.i(TAG, "skipped: AICore limit pause (${it / 1000} s left), Whisper used"); return null } }
+        if (AiCoreGate.blocked("gemini_asr") != null) return null   //magi.229: power save mode or the limit pause
         if (l.rec == null) { Log.i(TAG, "skipped: ${l.code} not ready, Whisper used"); prepare(l.code); return null }
         //magi.178: AICore blocks background use (as for Nano in magi.175): Whisper at once instead of after the error
         if (!nie.translator.rtranslator.tools.AppForeground.isForeground()) { Log.i(TAG, "skipped: app in the background, Whisper used"); return null }
@@ -198,7 +198,7 @@ object GeminiJaAsr {
         if (Thread.currentThread().isInterrupted) return null
         val r = l.rec ?: return null
         //magi.227: a part that waited in line while the limit pause began: Whisper at once, AICore not called
-        AiCoreGate.pausedMs().let { if (it > 0) { Log.i(TAG, "skipped in line: AICore limit pause (${it / 1000} s left), Whisper used"); return null } }
+        AiCoreGate.blocked("gemini_asr (in line)")?.let { return null }
         val prep = audioPrep()
         val audio = if (prep) GeminiAudioPrep.apply(raw) else raw
         val pcm = ByteArray(audio.size * 2)
