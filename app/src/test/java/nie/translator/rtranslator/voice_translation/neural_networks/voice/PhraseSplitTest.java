@@ -176,7 +176,7 @@ public class PhraseSplitTest {
         {   // magi.216: parts with almost no voiced speech, device 12-09 16:15 (audio checked)
             yes(PhraseSplit.unvoicedPart(2, 0), "BGM singing 2/0 not recognised");
             yes(PhraseSplit.unvoicedPart(1, 0), "BGM singing 1/0 not recognised");
-            yes(PhraseSplit.unvoicedPart(1, 1), "BGM singing 1/1 (max voicing 0.89) not recognised");
+            yes(!PhraseSplit.unvoicedPart(1, 1), "1/1 recognised (magi.219: real speech in a loud room counted so)");
             yes(!PhraseSplit.unvoicedPart(19, 17), "the real sentence 19/17 recognised");
             yes(!PhraseSplit.unvoicedPart(3, 2), "a short voiced word (はい) recognised");
             yes(!PhraseSplit.unvoicedPart(2, 2), "two voiced reads recognised");
