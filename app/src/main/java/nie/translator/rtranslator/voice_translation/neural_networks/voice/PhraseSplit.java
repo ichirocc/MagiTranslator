@@ -40,6 +40,15 @@ public final class PhraseSplit {
 
     private PhraseSplit() {}
 
+    /** magi.216: a part is not recognised when it had at most this many speech reads (~120 ms each)... */
+    static final int UNVOICED_MAX_SPEECH_READS = 2;
+    /** ...and at most this many voiced ones (Voicing.VOICED): BGM singing gave 1, rustling 0, 「はい」 is voiced through */
+    static final int UNVOICED_MAX_VOICED_READS = 1;
+
+    public static boolean unvoicedPart(int speechReads, int voicedReads) {
+        return speechReads <= UNVOICED_MAX_SPEECH_READS && voicedReads <= UNVOICED_MAX_VOICED_READS;
+    }
+
     /** samples of SILENCE_KEEP_MILLIS */
     public static int silenceKeepSamples(int sampleRate) {
         return (int) ((long) SILENCE_KEEP_MILLIS * Math.max(0, sampleRate) / 1000);

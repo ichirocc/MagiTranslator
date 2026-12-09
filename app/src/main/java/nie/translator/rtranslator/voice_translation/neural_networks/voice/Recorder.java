@@ -904,10 +904,15 @@ public class Recorder {
                 + (previousCut > 0 ? (now - previousCut) + " ms after the last cut" : "first part") + ", lead-in " + keep * 1000L / Math.max(1, sampleRate)
                 + " ms to the next, speech reads " + partSpeechReads
                 + ", voiced reads " + partVoicedReads + ", max voicing " + Math.round(partMaxVoicing * 100) / 100.0);
+        //magi.216: a part with almost no voiced speech is not recognised (device 12-09 16:15, audio checked: BGM
+        //singing and rustling cut as parts, speech reads 1-2 / voiced reads 0-1, each one costing Whisper two decodes
+        //as it wrote out the previous sentence; the real sentence had 19 / 17). Dropped like silence: nothing pending
+        boolean unvoiced = PhraseSplit.unvoicedPart(partSpeechReads, partVoicedReads);
+        if (unvoiced) Log.i(TAG, "part not recognised: speech reads " + partSpeechReads + ", voiced reads " + partVoicedReads);
         partSpeechReads = 0;
         partVoicedReads = 0;
         partMaxVoicing = 0;
-        mCallback.onPhrase(data, data.length);
+        if (!unvoiced) mCallback.onPhrase(data, data.length);
     }
 
     private int getMBufferSize(){

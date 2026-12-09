@@ -1860,6 +1860,8 @@ public class Recognizer extends NeuralNetworkApi {
      *  Nepali...), whose name is logged before the result lines (and kept in the conversation log) */
     private static void dumpAudio(DataContainer data) {
         if (data == null || data.reportAsMulti || !nie.translator.rtranslator.tools.AudioDump.enabled()) return;
+        //magi.216: the second pass without the prompt is the same audio: not saved again (two files 0.7 s apart)
+        if (data.noPrompt && data.audioName != null) { android.util.Log.i("result", "audio: Download/MagiTranslator/" + data.audioName + " (again, no prompt)"); return; }
         String name = nie.translator.rtranslator.tools.AudioDump.save(data.data, Recorder.SAMPLE_RATE_CANDIDATES[0],
                 bareLanguage(data.languageCode) + (data.languageCode2 != null ? "+" + bareLanguage(data.languageCode2) : ""));
         if (name != null) android.util.Log.i("result", "audio: Download/MagiTranslator/" + name + (data.noPrompt ? " (again, no prompt)" : ""));

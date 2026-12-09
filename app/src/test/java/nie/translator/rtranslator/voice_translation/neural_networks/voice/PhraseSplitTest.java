@@ -173,6 +173,14 @@ public class PhraseSplitTest {
             yes(!PhraseSplit.neTooUnsure(-1.12), "ne -1.12 (real Nepali, FLEURS 2 s) recognised again");
             yes(!PhraseSplit.neTooUnsure(-0.94), "ne -0.94 (real Nepali, FLEURS whole clip) recognised again");
         }
+        {   // magi.216: parts with almost no voiced speech, device 12-09 16:15 (audio checked)
+            yes(PhraseSplit.unvoicedPart(2, 0), "BGM singing 2/0 not recognised");
+            yes(PhraseSplit.unvoicedPart(1, 0), "BGM singing 1/0 not recognised");
+            yes(PhraseSplit.unvoicedPart(1, 1), "BGM singing 1/1 (max voicing 0.89) not recognised");
+            yes(!PhraseSplit.unvoicedPart(19, 17), "the real sentence 19/17 recognised");
+            yes(!PhraseSplit.unvoicedPart(3, 2), "a short voiced word (はい) recognised");
+            yes(!PhraseSplit.unvoicedPart(2, 2), "two voiced reads recognised");
+        }
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }
