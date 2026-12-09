@@ -113,6 +113,9 @@ public final class AsrArbiter {
 
     /** @param voicedMs magi.212: the part's length with sound (PhraseSplit.voicedMillis): 「はい」 in 6 s of mostly
      *                  kept silence is not tiny */
+    /** magi.219: with Whisper empty, a part whose most periodic frame is below this has no voice: Gemini's text dropped */
+    static final double UNVOICED_PART = 0.3;
+
     public static Pick pick(String gemini, String whisper, double score, long audioMs, long voicedMs, List<String> names, String previous) {
         return pick(gemini, whisper, score, audioMs, voicedMs, names, previous, 0);
     }
@@ -125,8 +128,11 @@ public final class AsrArbiter {
         boolean tiny = letters(gemini) <= 3 && audioMs >= 4000;   //「ピコ。」 from 6 s of sound
         if (whisper == null || whisper.trim().isEmpty()) {
             //Whisper judged it noise or silence: Gemini's text stands unless it looks like noise as well
-            boolean drop = (tiny && voicing < Voicing.VOICED) || latin(gemini);
-            return new Pick(!drop, drop, 0, 0, drop ? (tiny ? "g-tiny" : "g-latin") : "");
+            //magi.219: Whisper heard nothing and the part has no pitch period at all: Gemini's text is noise too, any
+            //length (measured, voicing > 0, below 0.3: rustling 0.1, a voiced word 0.9)
+            boolean unvoiced = voicing > 0 && voicing < UNVOICED_PART;
+            boolean drop = (tiny && voicing < Voicing.VOICED) || latin(gemini) || unvoiced;
+            return new Pick(!drop, drop, 0, 0, drop ? (tiny ? "g-tiny" : latin(gemini) ? "g-latin" : "g-unvoiced") : "");
         }
         StringBuilder why = new StringBuilder();
         int g = points(gemini, whisper, names, previous, true), w = points(whisper, gemini, names, previous, false);

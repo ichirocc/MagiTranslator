@@ -134,6 +134,9 @@ public class Recorder {
     private volatile java.util.function.BooleanSupplier phraseGate = null;
     /** Manual mode: when this recording (thread run) started. Audio thread. */
     private long manualSessionStartMillis = 0;
+    /** magi.219: the last speech handed on to be recognised (a voiced part): conversation mode's idle end counts from
+     *  here, not from any VAD speech (BGM singing and knocks kept it listening for 11 min in the background, 12-09) */
+    private long lastRecognisedSpeechMillis = 0;
     /** Manual mode: silence after speech that ends the utterance by itself. */
     private static final int MANUAL_SILENCE_END_MILLIS = 1500;
 
@@ -646,7 +649,7 @@ public class Recorder {
                                     executePhrase(now, true, "cap");   // a long talk goes on in parts instead of ending at the cap
                                     // (only while speech goes on: the room's sound alone still ends the recording)
                                 } else if (isManualMode && phraseSplitting && keepListening
-                                        && !PhraseSplit.idleTooLong(now, manualLastSpeechMillis, manualSessionStartMillis)) {
+                                        && !PhraseSplit.idleTooLong(now, lastRecognisedSpeechMillis, manualSessionStartMillis)) {
                                     executeSkip(now);   // conversation mode, nobody speaking: the silence is dropped, listening goes on
                                 } else {
                                     if (isManualMode && keepListening) phraseCutMillis = now;   // idle end: the silence is not recognised
@@ -659,7 +662,7 @@ public class Recorder {
                                 // waiting: nothing more is coming), and listening goes on until a tap or a long idle time
                                 if (PhraseSplit.saidSinceCut(manualLastSpeechMillis, phraseCutMillis)) {
                                     executePhrase(now, false, "speaker stopped");
-                                } else if (PhraseSplit.idleTooLong(now, manualLastSpeechMillis, manualSessionStartMillis)) {
+                                } else if (PhraseSplit.idleTooLong(now, lastRecognisedSpeechMillis, manualSessionStartMillis)) {
                                     phraseCutMillis = now;   // the silence since the last part is not recognised
                                     executeEnd();
                                     running = false;
@@ -715,6 +718,7 @@ public class Recorder {
         partSpeechStartMillis = 0;
         phraseCutMillis = 0;
         manualSessionStartMillis = System.currentTimeMillis();
+        lastRecognisedSpeechMillis = 0;
         highPass.reset();   //magi.187: a new recording
     }
 
@@ -767,6 +771,11 @@ public class Recorder {
                 + (phraseCutMillis > 0 ? ", " + (endNow - phraseCutMillis) + " ms after the last cut" : "")
                 + (manualLastSpeechMillis > 0 ? ", quiet " + (endNow - manualLastSpeechMillis) + " ms" : "")
                 + ", speech reads " + partSpeechReads + ", voiced reads " + partVoicedReads);   //magi.216
+        //magi.220: the timeline of what is handed on to be recognised (the part's first speech, its end)
+        if (!silentTail && data.length > 0) {
+            long first = isManualMode ? (partSpeechStartMillis > phraseCutMillis ? partSpeechStartMillis : 0) : autoSpeechStartMillis;
+            nie.translator.rtranslator.tools.Timeline.handed(first, endNow);
+        }
         mLastVoiceHeardMillis = Long.MAX_VALUE;
         manualLastSpeechMillis = 0;
         partSpeechStartMillis = 0;
@@ -815,6 +824,8 @@ public class Recorder {
     /** magi.217: automatic mode, the recording's speech and voiced reads (audio thread) */
     private int autoSpeechReads = 0, autoVoicedReads = 0;
     private boolean autoCounting = false;
+    /** magi.220: automatic mode, the recording's first speech read (wall clock) */
+    private long autoSpeechStartMillis = 0;
     /** magi.217: the recording just handed on (onVoice) had almost no voiced speech (automatic mode only) */
     private volatile boolean lastVoiceUnvoiced = false;
 
@@ -899,7 +910,11 @@ public class Recorder {
         long previousCut = phraseCutMillis;
         final float[] all = copyVoice(startVoiceIndex, tailIndex);
         final int cut = atCap ? PhraseSplit.quietestCut(all, sampleRate) : all.length;
-        final float[] data = cut == all.length ? all : java.util.Arrays.copyOf(all, cut);
+        float[] cutData = cut == all.length ? all : java.util.Arrays.copyOf(all, cut);
+        //magi.219: the silence kept before the first speech (up to SILENCE_KEEP_MILLIS) is trimmed to LEAD_SILENCE_MILLIS:
+        //Gemini's time grows with the audio (12-09 17:54:17: 「こんにちは。」 in 12.2 s, Gemini 3.56 s, Whisper 1.18 s)
+        if (!atCap) cutData = PhraseSplit.trimLead(cutData, sampleRate, partSpeechStartMillis > 0 ? now - partSpeechStartMillis : -1);
+        final float[] data = cutData;
         if (atCap) Log.d(TAG, "phrase cut at the cap: at " + (cut * 1000L / Math.max(1, sampleRate)) + " ms, "
                 + ((all.length - cut) * 1000L / Math.max(1, sampleRate)) + " ms go to the next part");
         int keep = Math.min(all.length, (all.length - cut) + PhraseSplit.leadInSamples(data.length, sampleRate));   //magi.212: never more than was there
@@ -925,7 +940,11 @@ public class Recorder {
         partSpeechReads = 0;
         partVoicedReads = 0;
         partMaxVoicing = 0;
-        if (!unvoiced) mCallback.onPhrase(data, data.length);
+        if (!unvoiced) {
+            lastRecognisedSpeechMillis = manualLastSpeechMillis;
+            nie.translator.rtranslator.tools.Timeline.handed(partSpeechStartMillis > previousCut ? partSpeechStartMillis : 0, now);   //magi.220
+            mCallback.onPhrase(data, data.length);
+        }
     }
 
     private int getMBufferSize(){
@@ -1055,7 +1074,7 @@ public class Recorder {
             //magi.217: automatic mode counts speech and voiced reads too (device 12-09 16:15-16:16: three ja+ne parts
             //of BGM singing and knocks recognised); a read before the start counts when it confirms the start
             if (nearSpeech) {
-                if (mLastVoiceHeardMillis == Long.MAX_VALUE && !autoCounting) { autoSpeechReads = 0; autoVoicedReads = 0; autoCounting = true; }
+                if (mLastVoiceHeardMillis == Long.MAX_VALUE && !autoCounting) { autoSpeechReads = 0; autoVoicedReads = 0; autoCounting = true; autoSpeechStartMillis = System.currentTimeMillis(); }
                 autoSpeechReads++;
                 if (Voicing.periodicity(buffer, begin, end, sampleRate) >= Voicing.VOICED) autoVoicedReads++;
             } else if (mLastVoiceHeardMillis == Long.MAX_VALUE && !confirmed) {
@@ -1079,7 +1098,12 @@ public class Recorder {
             if (vad != null && near && anySpeechChunk(buffer, begin, end)) {
                 long t = System.currentTimeMillis();
                 //magi.212: the first speech since the last cut (the minimum part length counts from here)
-                if (manualLastSpeechMillis <= phraseCutMillis || partSpeechStartMillis <= phraseCutMillis) { partSpeechStartMillis = t; partSpeechReads = 0; partVoicedReads = 0; partMaxVoicing = 0; }
+                if (manualLastSpeechMillis <= phraseCutMillis || partSpeechStartMillis <= phraseCutMillis) {
+                    partSpeechStartMillis = t; partSpeechReads = 0; partVoicedReads = 0; partMaxVoicing = 0;
+                    //magi.219: the first speech of a part, apart from the button press (which starts listening only)
+                    Log.i(TAG, "speech start: level " + Math.round(level) + ", gate threshold " + Math.round(noiseGate.threshold())
+                            + ", background " + Math.round(noiseGate.background()) + (manualSessionStartMillis > 0 ? ", " + (t - manualSessionStartMillis) + " ms after the press" : ""));
+                }
                 manualLastSpeechMillis = t;
                 partSpeechReads++;
                 //magi.215: also how voiced (periodic) the read is: rustling passes the VAD and the gate as often as a

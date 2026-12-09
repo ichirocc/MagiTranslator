@@ -88,6 +88,11 @@ public class AsrArbiterTest {
         is("unvoiced ピコ, whisper empty: g-tiny drop", true, p.drop);
         p = AsrArbiter.pick("ピコ。", "", 0, 6000, 6000, names, null);
         is("not measured: g-tiny drop as before", true, p.drop);
+        //magi.219: Whisper empty, a long Gemini text from a part with no pitch period: dropped; voiced: kept
+        p = AsrArbiter.pick("おじさん、うん、これが、あ、", "", 0, 3000, 3000, names, null, 0.15);
+        is("unvoiced long gemini, whisper empty: dropped", true, p.drop);
+        p = AsrArbiter.pick("翻訳できない理由を教えてください。", "", 0, 3000, 3000, names, null, 0.95);
+        is("voiced gemini, whisper empty: kept", false, p.drop);
         //similar() bounds
         is("similar same", true, AsrArbiter.similar("鈴木さんを居室に", "鈴木さんを居室に") > 0.99);
         is("similar none", true, AsrArbiter.similar("鈴木さん", "お茶") < 0.01);

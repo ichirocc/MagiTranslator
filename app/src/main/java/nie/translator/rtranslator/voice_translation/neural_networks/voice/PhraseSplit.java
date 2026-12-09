@@ -42,11 +42,25 @@ public final class PhraseSplit {
 
     /** magi.216: a part is not recognised when it had at most this many speech reads (~120 ms each)... */
     static final int UNVOICED_MAX_SPEECH_READS = 2;
-    /** ...and at most this many voiced ones (Voicing.VOICED): BGM singing gave 1, rustling 0, 「はい」 is voiced through */
-    static final int UNVOICED_MAX_VOICED_READS = 1;
+    /** ...and at most this many voiced ones (Voicing.VOICED): rustling gave 0, 「はい」 is voiced through. magi.219: 0,
+     *  not 1: in a loud room (gate threshold 1763-2673, 12-09 17:15-17:20) real 6 s sentences were counted with 1
+     *  voiced read (the reads under the gate are not counted); one BGM part with 1 is recognised rather than lose those */
+    static final int UNVOICED_MAX_VOICED_READS = 0;
 
     public static boolean unvoicedPart(int speechReads, int voicedReads) {
         return speechReads <= UNVOICED_MAX_SPEECH_READS && voicedReads <= UNVOICED_MAX_VOICED_READS;
+    }
+
+    /** magi.219: silence kept before a part's first speech read (the VAD judges speech up to ~1 s late, magi.35) */
+    static final int LEAD_SILENCE_MILLIS = 1500;
+
+    /** magi.219: the part without the silence more than LEAD_SILENCE_MILLIS before its first speech read
+     *  ({@code speechMillisFromEnd} before the part's end; -1: unknown, kept whole) */
+    public static float[] trimLead(float[] part, int sampleRate, long speechMillisFromEnd) {
+        if (part == null || speechMillisFromEnd < 0 || sampleRate <= 0) return part;
+        long keep = (speechMillisFromEnd + LEAD_SILENCE_MILLIS) * sampleRate / 1000;
+        if (keep >= part.length) return part;
+        return java.util.Arrays.copyOfRange(part, (int) (part.length - keep), part.length);
     }
 
     /** samples of SILENCE_KEEP_MILLIS */
