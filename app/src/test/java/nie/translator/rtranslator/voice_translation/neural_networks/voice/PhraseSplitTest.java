@@ -92,6 +92,17 @@ public class PhraseSplitTest {
         p = replay(talk(new int[]{5000, 1200}, new int[]{2000, 0}));
         yes(p.size() == 2 && p.get(1) > 0, "a tap during speech: the last part is the end's audio: " + p);
         yes(!PhraseSplit.shouldCut(5000, 0, 0, 16000 * 5, 16000), "nothing said: no cut");
+        //magi.212: 5 s kept silence, speech from 5000 to 7000, pause: 8.2 s of audio but 2 s of speech: no cut
+        yes(PhraseSplit.shouldCut(8200, 7000, 0, (int) (16000 * 8.2), 16000), "old rule cut it");
+        yes(!PhraseSplit.shouldCut(8200, 7000, 0, (int) (16000 * 8.2), 16000, 5000), "counted from speech: no cut");
+        yes(PhraseSplit.shouldCut(10200, 9000, 0, (int) (16000 * 10.2), 16000, 5000), "4 s of speech: cut");
+        yes(PhraseSplit.shouldCut(8200, 7000, 0, (int) (16000 * 8.2), 16000, 0), "no start known: as before");
+        float[] clip = new float[16000 * 6];
+        for (int i = 0; i < 16000 * 6; i++) clip[i] = (float) (0.0005 * Math.sin(i));
+        for (int i = 16000 * 5; i < 16000 * 5 + 8000; i++) clip[i] = (float) (0.2 * Math.sin(i * 0.3));
+        long v = PhraseSplit.voicedMillis(clip, 16000);
+        yes(v >= 480 && v <= 520, "voiced 500 ms of 6 s: " + v);
+        yes(PhraseSplit.voicedMillis(new float[16000], 16000) == 0, "zeros: not voiced");
         // backlog: with two parts still waiting, no new cut while the speaker goes on (held, handed on as one part)
         long t = 1_000_000;
         yes(PhraseSplit.mayCut(0, t, t) && PhraseSplit.mayCut(1, t, t), "0-1 parts waiting: cut");

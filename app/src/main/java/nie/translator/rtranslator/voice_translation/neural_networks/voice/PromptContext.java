@@ -115,6 +115,14 @@ public final class PromptContext {
         return false;
     }
 
+    /** magi.212: the text is one of the names (a hint, so in the prompt): said alone, not a copy */
+    public static boolean nameOnly(String text, List<String> names) {
+        if (text == null || names == null) return false;
+        String t = text.replaceAll("[\\s、。,.!?！？「」]", "");
+        for (String n : names) if (!n.isEmpty() && t.equals(n.replaceAll("\\s", ""))) return true;
+        return false;
+    }
+
     /** A copy of the prompt (see {@link #copiesPrompt}) to transcribe again: not when Whisper was sure and the text
      *  adds tokens of its own (a repeated similar sentence, not the prompt on noise). */
     public static boolean retryCopy(int[] prompt, List<Integer> output, double score) {

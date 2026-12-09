@@ -36,6 +36,16 @@ public final class AsrArbiter {
     /** preference key (Settings): on with geminiJaAsr, both recognise every Japanese part */
     public static final String KEY = "asrCompareJa";
 
+    static final double TIE_WHISPER_SCORE = -0.35;
+
+    /** magi.212: whether a Japanese text has a care word or a name in it (an anchor: not made up on Nepali sound) */
+    public static boolean anchored(String text, List<String> names) {
+        if (text == null) return false;
+        for (String c : CARE_WORDS) if (text.contains(c)) return true;
+        if (names != null) for (String n : names) if (!n.isEmpty() && text.contains(n)) return true;
+        return false;
+    }
+
     static final String[] CARE_WORDS = {"移乗", "介助", "誘導", "居室", "褥瘡", "車椅子", "排泄", "口腔", "誤嚥", "嚥下", "清拭",
             "更衣", "臥床", "体位変換", "服薬", "摘便", "端座位", "おむつ", "トイレ", "ベッド", "食堂", "入浴"};
 
@@ -98,6 +108,12 @@ public final class AsrArbiter {
      * @param previous the last kept Japanese text, or null
      */
     public static Pick pick(String gemini, String whisper, double score, long audioMs, List<String> names, String previous) {
+        return pick(gemini, whisper, score, audioMs, audioMs, names, previous);
+    }
+
+    /** @param voicedMs magi.212: the part's length with sound (PhraseSplit.voicedMillis): 「はい」 in 6 s of mostly
+     *                  kept silence is not tiny */
+    public static Pick pick(String gemini, String whisper, double score, long audioMs, long voicedMs, List<String> names, String previous) {
         boolean tiny = letters(gemini) <= 3 && audioMs >= 4000;   //「ピコ。」 from 6 s of sound
         if (whisper == null || whisper.trim().isEmpty()) {
             //Whisper judged it noise or silence: Gemini's text stands unless it looks like noise as well
@@ -107,7 +123,9 @@ public final class AsrArbiter {
         StringBuilder why = new StringBuilder();
         int g = points(gemini, whisper, names, previous, true), w = points(whisper, gemini, names, previous, false);
         if (latin(gemini) && !latin(whisper)) { g -= 3; why.append(" g-latin"); }
-        if (tiny && letters(whisper) > letters(gemini)) { g -= 2; why.append(" g-tiny"); }
+        //magi.212: with Whisper's text there, by the length with sound (「はい」 in 6 s of kept silence is not tiny).
+        //Whisper empty (above) stays on the clip length: a click in 6 s of noise has little sound too (desk check)
+        if (tiny && voicedMs >= 4000 && letters(whisper) > letters(gemini)) { g -= 2; why.append(" g-tiny"); }
         if (score < -1.0) { w -= 3; why.append(" w-unsure"); } else if (score < -0.5) { w -= 1; why.append(" w-score"); }
         //magi.184: Whisper copied its prompt (the previous part) as a whole; Gemini has no prompt
         if (previous != null && similar(whisper, previous) >= 0.8 && similar(gemini, previous) < 0.5) { w -= 4; why.append(" w-copy"); }
@@ -125,7 +143,10 @@ public final class AsrArbiter {
             if (audioMs >= 4000 && lw / sec < 0.75 && lg >= 2 * Math.max(1, lw)) { w -= 2; why.append(" w-short"); }
             if (!tiny && audioMs >= 4000 && lg / sec < 0.75 && lw >= 2 * Math.max(1, lg)) { g -= 2; why.append(" g-short"); }
         }
-        return new Pick(g >= w, false, g, w, why.toString().trim());
+        //magi.212: a tie goes to a sure Whisper (it was Gemini's always)
+        boolean geminiWins = g > w || (g == w && score < TIE_WHISPER_SCORE);
+        if (g == w && !geminiWins) why.append(" tie-w");
+        return new Pick(geminiWins, false, g, w, why.toString().trim());
     }
 
     /** @param context whether a care word the previous part had counts +1 (Gemini only: Whisper's prompt is that part) */

@@ -108,6 +108,34 @@ public final class PhraseSplit {
                 && (long) partSamples * 1000 >= (long) MIN_PART_MILLIS * sampleRate;
     }
 
+    /** magi.212: as above, the minimum length counted from the first speech of the part (kept leading silence,
+     *  up to SILENCE_KEEP_MILLIS, made a part "long enough" at the first short pause: 「〜と、」 cut off) */
+    public static boolean shouldCut(long now, long lastSpeech, long lastCut, int partSamples, int sampleRate, long speechStart) {
+        if (!shouldCut(now, lastSpeech, lastCut, partSamples, sampleRate)) return false;
+        return speechStart <= 0 || now - speechStart >= MIN_PART_MILLIS;
+    }
+
+    /** magi.212: milliseconds of 20 ms frames with sound: RMS at least a tenth of the loudest frame and over an
+     *  absolute floor (float samples in -1..1) */
+    public static long voicedMillis(float[] data, int sampleRate) {
+        if (data == null || sampleRate <= 0) return 0;
+        int frame = Math.max(1, sampleRate / 50);
+        int n = data.length / frame;
+        double[] rms = new double[n];
+        double max = 0;
+        for (int f = 0; f < n; f++) {
+            double s = 0;
+            for (int i = f * frame; i < (f + 1) * frame; i++) s += data[i] * data[i];
+            rms[f] = Math.sqrt(s / frame);
+            max = Math.max(max, rms[f]);
+        }
+        double floor = Math.max(VOICED_FLOOR, max * 0.1);
+        int voiced = 0;
+        for (double r : rms) if (r >= floor) voiced++;
+        return voiced * 20L;
+    }
+    static final double VOICED_FLOOR = 0.003;
+
     /** whether anything was said after the last cut (if not, the audio left at the end is silence and is not recognised) */
     public static boolean saidSinceCut(long lastSpeech, long lastCut) {
         return lastCut == 0 || lastSpeech > lastCut;
