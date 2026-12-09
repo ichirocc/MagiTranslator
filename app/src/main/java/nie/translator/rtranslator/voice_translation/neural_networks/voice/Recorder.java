@@ -903,7 +903,11 @@ public class Recorder {
         long previousCut = phraseCutMillis;
         final float[] all = copyVoice(startVoiceIndex, tailIndex);
         final int cut = atCap ? PhraseSplit.quietestCut(all, sampleRate) : all.length;
-        final float[] data = cut == all.length ? all : java.util.Arrays.copyOf(all, cut);
+        float[] cutData = cut == all.length ? all : java.util.Arrays.copyOf(all, cut);
+        //magi.219: the silence kept before the first speech (up to SILENCE_KEEP_MILLIS) is trimmed to LEAD_SILENCE_MILLIS:
+        //Gemini's time grows with the audio (12-09 17:54:17: 「こんにちは。」 in 12.2 s, Gemini 3.56 s, Whisper 1.18 s)
+        if (!atCap) cutData = PhraseSplit.trimLead(cutData, sampleRate, partSpeechStartMillis > 0 ? now - partSpeechStartMillis : -1);
+        final float[] data = cutData;
         if (atCap) Log.d(TAG, "phrase cut at the cap: at " + (cut * 1000L / Math.max(1, sampleRate)) + " ms, "
                 + ((all.length - cut) * 1000L / Math.max(1, sampleRate)) + " ms go to the next part");
         int keep = Math.min(all.length, (all.length - cut) + PhraseSplit.leadInSamples(data.length, sampleRate));   //magi.212: never more than was there
@@ -1083,7 +1087,12 @@ public class Recorder {
             if (vad != null && near && anySpeechChunk(buffer, begin, end)) {
                 long t = System.currentTimeMillis();
                 //magi.212: the first speech since the last cut (the minimum part length counts from here)
-                if (manualLastSpeechMillis <= phraseCutMillis || partSpeechStartMillis <= phraseCutMillis) { partSpeechStartMillis = t; partSpeechReads = 0; partVoicedReads = 0; partMaxVoicing = 0; }
+                if (manualLastSpeechMillis <= phraseCutMillis || partSpeechStartMillis <= phraseCutMillis) {
+                    partSpeechStartMillis = t; partSpeechReads = 0; partVoicedReads = 0; partMaxVoicing = 0;
+                    //magi.219: the first speech of a part, apart from the button press (which starts listening only)
+                    Log.i(TAG, "speech start: level " + Math.round(level) + ", gate threshold " + Math.round(noiseGate.threshold())
+                            + ", background " + Math.round(noiseGate.background()) + (manualSessionStartMillis > 0 ? ", " + (t - manualSessionStartMillis) + " ms after the press" : ""));
+                }
                 manualLastSpeechMillis = t;
                 partSpeechReads++;
                 //magi.215: also how voiced (periodic) the read is: rustling passes the VAD and the gate as often as a

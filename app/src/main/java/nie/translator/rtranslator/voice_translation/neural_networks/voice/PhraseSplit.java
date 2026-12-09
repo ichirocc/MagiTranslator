@@ -51,6 +51,18 @@ public final class PhraseSplit {
         return speechReads <= UNVOICED_MAX_SPEECH_READS && voicedReads <= UNVOICED_MAX_VOICED_READS;
     }
 
+    /** magi.219: silence kept before a part's first speech read (the VAD judges speech up to ~1 s late, magi.35) */
+    static final int LEAD_SILENCE_MILLIS = 1500;
+
+    /** magi.219: the part without the silence more than LEAD_SILENCE_MILLIS before its first speech read
+     *  ({@code speechMillisFromEnd} before the part's end; -1: unknown, kept whole) */
+    public static float[] trimLead(float[] part, int sampleRate, long speechMillisFromEnd) {
+        if (part == null || speechMillisFromEnd < 0 || sampleRate <= 0) return part;
+        long keep = (speechMillisFromEnd + LEAD_SILENCE_MILLIS) * sampleRate / 1000;
+        if (keep >= part.length) return part;
+        return java.util.Arrays.copyOfRange(part, (int) (part.length - keep), part.length);
+    }
+
     /** samples of SILENCE_KEEP_MILLIS */
     public static int silenceKeepSamples(int sampleRate) {
         return (int) ((long) SILENCE_KEEP_MILLIS * Math.max(0, sampleRate) / 1000);

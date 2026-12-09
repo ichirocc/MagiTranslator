@@ -173,6 +173,13 @@ public class PhraseSplitTest {
             yes(!PhraseSplit.neTooUnsure(-1.12), "ne -1.12 (real Nepali, FLEURS 2 s) recognised again");
             yes(!PhraseSplit.neTooUnsure(-0.94), "ne -0.94 (real Nepali, FLEURS whole clip) recognised again");
         }
+        {   // magi.219: leading silence trimmed to 1.5 s before the first speech
+            int r = 16000;
+            float[] lead = new float[r * 12];
+            yes(PhraseSplit.trimLead(lead, r, 2000).length == r * 7 / 2, "12 s part, speech 2 s before the end: 3.5 s kept");
+            yes(PhraseSplit.trimLead(lead, r, 11000).length == r * 12, "speech from the start: whole");
+            yes(PhraseSplit.trimLead(lead, r, -1).length == r * 12, "unknown: whole");
+        }
         {   // magi.216: parts with almost no voiced speech, device 12-09 16:15 (audio checked)
             yes(PhraseSplit.unvoicedPart(2, 0), "BGM singing 2/0 not recognised");
             yes(PhraseSplit.unvoicedPart(1, 0), "BGM singing 1/0 not recognised");
