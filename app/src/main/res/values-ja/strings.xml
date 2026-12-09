@@ -244,6 +244,10 @@
     <string name="preference_description_exit_app">翻訳・音声モードを止めてアプリを閉じます（メモリを解放）</string>
     <string name="exit_app_confirm">MagiTranslator を終了しますか？実行中の翻訳と音声モードは止まります。</string>
     <string name="exit_app_ok">終了</string>
+    <string name="preference_title_reset_flags">設定（試験・評価用）を既定値に戻す</string>
+    <string name="preference_description_reset_flags">音声認識・翻訳エンジン・CPU・NPUの切り替えを、実機ログのA/B評価で決めた既定値に戻します。名前の登録・文字の大きさ・会話モード・ログの設定はそのままです。【再起動が必要】戻したあとアプリを終了します。開き直すと反映されます。</string>
+    <string name="reset_flags_confirm">試験・評価用の設定を既定値に戻し、アプリを終了します。よろしいですか？</string>
+    <string name="reset_flags_ok">戻して終了</string>
     <string name="preference_title_delete_all_data">ダウンロードしたデータをすべて削除</string>
     <string name="preference_description_delete_all_data">AIモデル・辞書などのダウンロードしたファイルを削除（再ダウンロードが必要）</string>
     <string name="delete_all_data_confirm">ダウンロードしたAIモデルと辞書をすべて削除しますか（%1$s）？アプリは閉じます。翻訳するには再度モデルのダウンロードが必要です。</string>

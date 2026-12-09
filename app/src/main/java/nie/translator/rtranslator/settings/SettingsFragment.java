@@ -344,6 +344,23 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             });
         }
 
+        //magi.221: the evaluated switches back to their defaults, then the app ends (most are read at start)
+        Preference resetFlags = findPreference("resetFlags");
+        if (resetFlags != null) {
+            resetFlags.setOnPreferenceClickListener(preference -> {
+                new AlertDialog.Builder(activity)
+                        .setMessage(R.string.reset_flags_confirm)
+                        .setPositiveButton(R.string.reset_flags_ok, (dialog, which) -> {
+                            int n = FlagDefaults.reset(activity);
+                            android.util.Log.i("settings", "flags back to their defaults: " + n + " had their own value");
+                            nie.translator.rtranslator.tools.AppExit.exit(activity);
+                        })
+                        .setNegativeButton(android.R.string.cancel, null)
+                        .show();
+                return true;
+            });
+        }
+
         Preference deleteAllData = findPreference("deleteAllData");
         if (deleteAllData != null) {
             deleteAllData.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {

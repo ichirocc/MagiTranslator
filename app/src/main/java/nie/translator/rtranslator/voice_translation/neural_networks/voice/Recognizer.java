@@ -450,6 +450,7 @@ public class Recognizer extends NeuralNetworkApi {
     public void recognize(final float[] data, int beamSize, final String languageCode, final int contextKey) {
         final int gen = generation.get();
         if (enqueueExecutor.isShutdown()) return;   //destroyed: a late chunk from an old reference is dropped
+        nie.translator.rtranslator.tools.Timeline.queued(data, System.currentTimeMillis());   //desk check magi.221: one answer comes for it
         //adversarial desk review magi.161: started here, on the caller's thread. Started inside the queued task it
         //waited on the single "recognizer" thread until the part before was recognised (Whisper included), so
         //Gemini never ran beside Whisper as magi.149 meant
@@ -505,6 +506,7 @@ public class Recognizer extends NeuralNetworkApi {
     public void recognize(final float[] data, int beamSize, final String languageCode1, final String languageCode2, final boolean unvoiced) {
         final int gen = generation.get();
         if (enqueueExecutor.isShutdown()) return;   //destroyed: a late chunk from an old reference is dropped
+        nie.translator.rtranslator.tools.Timeline.queued(data, System.currentTimeMillis());   //desk check magi.221
         //magi.202: a two-language part with Japanese (the centre mic, ja+ne) is heard by Gemini too, beside Whisper, as
         //a Japanese part is in compare mode. Device 12-08 16:27-16:32: only Whisper heard the centre mic, and its
         //「先に質問でします」「(徳島新聞社)(知事)」「カミジョウス・ビクラム」 went on unchecked; a clear 「はい」 after a
