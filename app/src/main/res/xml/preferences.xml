@@ -143,6 +143,12 @@
             android:title="@string/preference_title_gemini_vi_asr"
             android:summary="@string/preference_description_gemini_vi_asr"
             app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="geminiAudioPrep"
+            android:defaultValue="false"
+            android:title="@string/preference_title_gemini_audio_prep"
+            android:summary="@string/preference_description_gemini_audio_prep"
+            app:iconSpaceReserved="false" />
     </androidx.preference.PreferenceCategory>
 
     <androidx.preference.PreferenceCategory
