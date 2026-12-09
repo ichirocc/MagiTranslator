@@ -86,7 +86,7 @@ public final class PhraseSplit {
     /** replies and calls that are words on their own (はい, うん, 待って): not taken as noise unless very unsure */
     static final java.util.Set<String> SHORT_REPLIES = new java.util.HashSet<>(java.util.Arrays.asList(
             "はい", "はーい", "うん", "ええ", "いいえ", "いや", "ううん", "そう", "そうそう", "あった", "ない", "だめ", "ダメ",
-            "待って", "まって", "ちょっと", "大丈夫", "痛い", "いたい", "ここ", "どこ", "なに", "何", "おいしい", "もう", "まだ"));
+            "待って", "まって", "ちょっと", "大丈夫", "痛い", "いたい", "ここ", "どこ", "なに", "何", "おいしい", "もう", "まだ", "いいよ", "眠い", "ねむい"));   //magi.216: 眠い, いいよ (device recordings)
     /** ... down to this score (real ones were seen at -1.5; below -2.0 everything is dropped anyway) */
     static final double REPLY_MIN_SCORE = -1.6;
 
