@@ -33,6 +33,24 @@ public final class NeNames {
         return out;
     }
 
+    /**
+     * magi.223: the names of {@code names} in ja written in Latin letters before their honorific (古田さん -> Furutaさん),
+     * for Gemini Nano: from the kanji it guessed a reading (device 12-09: 古田さん -> कुता-सान, PLaMo फुरुताजी); from
+     * the reading it writes the name. The longest names first (a name inside another is not split).
+     */
+    public static String romanized(String ja, List<String[]> names) {
+        if (ja == null || names == null || names.isEmpty()) return ja;
+        List<String[]> byLength = new ArrayList<>(names);
+        byLength.sort((a, b) -> b[0].length() - a[0].length());
+        String s = ja;
+        for (String[] n : byLength) {
+            if (n[0].isEmpty() || n[1] == null || n[1].isEmpty()) continue;
+            String latin = Character.toUpperCase(n[1].charAt(0)) + n[1].substring(1).toLowerCase();
+            s = s.replaceAll(java.util.regex.Pattern.quote(n[0]) + "(?=" + HONORIFIC + ")", java.util.regex.Matcher.quoteReplacement(latin));
+        }
+        return s;
+    }
+
     /** null when every name is in the answer, else "name_missing" (no name: the log may not show text) */
     public static String missing(List<String[]> names, String ne) {
         String answer = skeleton(devanagari(ne));

@@ -31,6 +31,10 @@ public class NeNamesTest {
         //the full stop between two requests (JaCareAsrFix, magi.211)
         eq("伊藤さんをトイレに誘導してください。その後田中さんを", JaCareAsrFix.fix("伊藤さんをトイレに誘導してくださいその後田中さんを"), "split");
         eq("伊藤さんをトイレに誘導してください。その後", JaCareAsrFix.fix("伊藤さんをトイレに誘導してください。その後"), "already split");
+        //magi.223: names in Latin letters for Nano
+        java.util.List<String[]> fn = java.util.Arrays.asList(new String[]{"古田", "furuta"}, new String[]{"田", "ta"});
+        eq("Furutaさんをベッドから車椅子に移乗してください。", NeNames.romanized("古田さんをベッドから車椅子に移乗してください。", fn), "romanized, longest first");
+        eq("古田の畑", NeNames.romanized("古田の畑", fn), "no honorific: kept");
         //Hindi in Nano's answer (magi.211, device magi.172 08:30:41)
         eq("hindi आप", NeNames.hindi("यदि आप अंदर लाते हैं"), "hindi");
         eq(null, NeNames.hindi("तपाईंले भित्र ल्याउनुहुन्छ भने"), "nepali");
