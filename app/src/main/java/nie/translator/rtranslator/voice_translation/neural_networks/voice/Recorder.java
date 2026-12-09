@@ -758,6 +758,11 @@ public class Recorder {
         final float[] data = silentTail ? new float[0] : copyVoice(startVoiceIndex, tailIndex);
         final int voiceLength = data.length;
         long endNow = System.currentTimeMillis();
+        //magi.217: automatic mode, almost no voiced speech: still handed on (the recognizer answers it, so listening
+        //resumes as after any result) but marked not to be recognised
+        lastVoiceUnvoiced = !isManualMode && !silentTail && data.length > 0 && PhraseSplit.unvoicedPart(autoSpeechReads, autoVoicedReads);
+        if (!isManualMode) Log.d(TAG, "automatic recording: speech reads " + autoSpeechReads + ", voiced reads " + autoVoicedReads + (lastVoiceUnvoiced ? ": not recognised" : ""));
+        autoCounting = false;
         Log.d(TAG, "recording end: " + (silentTail ? "silence after the last cut, nothing sent" : data.length * 1000L / Math.max(1, sampleRate) + " ms sent")
                 + (phraseCutMillis > 0 ? ", " + (endNow - phraseCutMillis) + " ms after the last cut" : "")
                 + (manualLastSpeechMillis > 0 ? ", quiet " + (endNow - manualLastSpeechMillis) + " ms" : "")
@@ -807,6 +812,14 @@ public class Recorder {
     //magi.212: device log magi.211: quiet rooms at max 6-54 were taken for a dead microphone at 60; only zeros now
     static final double DEAD_LEVEL = 2;
     private boolean reopenRecord = false;   //under lifecycleLock
+    /** magi.217: automatic mode, the recording's speech and voiced reads (audio thread) */
+    private int autoSpeechReads = 0, autoVoicedReads = 0;
+    private boolean autoCounting = false;
+    /** magi.217: the recording just handed on (onVoice) had almost no voiced speech (automatic mode only) */
+    private volatile boolean lastVoiceUnvoiced = false;
+
+    /** magi.217: whether the recording just handed on by onVoice had almost no voiced speech (automatic mode) */
+    public boolean lastVoiceUnvoiced() { return lastVoiceUnvoiced; }
 
     /** magi.210: whether the system gives this recording silence instead of the microphone (Android 10+) */
     private boolean clientSilenced() {
@@ -1039,6 +1052,15 @@ public class Recorder {
             if (!isSystemSpeaking) noiseGate.observe(level);   // the app's own voice is not the room's sound
             boolean nearSpeech = numberOfThreshold <= 0 && isVoice && near;
             boolean confirmed = noiseGate.startConfirmed(nearSpeech);
+            //magi.217: automatic mode counts speech and voiced reads too (device 12-09 16:15-16:16: three ja+ne parts
+            //of BGM singing and knocks recognised); a read before the start counts when it confirms the start
+            if (nearSpeech) {
+                if (mLastVoiceHeardMillis == Long.MAX_VALUE && !autoCounting) { autoSpeechReads = 0; autoVoicedReads = 0; autoCounting = true; }
+                autoSpeechReads++;
+                if (Voicing.periodicity(buffer, begin, end, sampleRate) >= Voicing.VOICED) autoVoicedReads++;
+            } else if (mLastVoiceHeardMillis == Long.MAX_VALUE && !confirmed) {
+                autoCounting = false;   //a short near run that did not start a recording
+            }
             if (confirmed && mLastVoiceHeardMillis == Long.MAX_VALUE)
                 android.util.Log.i(TAG, "gate start: level " + Math.round(level) + " threshold " + Math.round(noiseGate.threshold())
                         + " background " + Math.round(noiseGate.background()));

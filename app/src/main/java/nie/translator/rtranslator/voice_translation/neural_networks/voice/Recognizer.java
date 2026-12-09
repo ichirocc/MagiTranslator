@@ -497,13 +497,19 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     public void recognize(final float[] data, int beamSize, final String languageCode1, final String languageCode2) {
+        recognize(data, beamSize, languageCode1, languageCode2, false);
+    }
+
+    /** @param unvoiced magi.217: the recorder heard almost no voiced speech in it (BGM singing, knocks): answered in
+     *                  turn with nothing, not recognised (no Whisper, no Gemini) */
+    public void recognize(final float[] data, int beamSize, final String languageCode1, final String languageCode2, final boolean unvoiced) {
         final int gen = generation.get();
         if (enqueueExecutor.isShutdown()) return;   //destroyed: a late chunk from an old reference is dropped
         //magi.202: a two-language part with Japanese (the centre mic, ja+ne) is heard by Gemini too, beside Whisper, as
         //a Japanese part is in compare mode. Device 12-08 16:27-16:32: only Whisper heard the centre mic, and its
         //「先に質問でします」「(徳島新聞社)(知事)」「カミジョウス・ビクラム」 went on unchecked; a clear 「はい」 after a
         //knock was dropped as silence (no_speech 0.72). Used only when Whisper's scores did not choose the other language
-        final boolean dualGemini = data != null && languageCode2 != null
+        final boolean dualGemini = !unvoiced && data != null && languageCode2 != null
                 && ("ja".equals(bareLanguage(languageCode1)) != "ja".equals(bareLanguage(languageCode2)))
                 && GeminiJaAsr.enabled(global, "ja")
                 && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(AsrArbiter.KEY, false);
@@ -523,6 +529,7 @@ public class Recognizer extends NeuralNetworkApi {
                     if (data != null) {
                         DataContainer two = new DataContainer(data, beamSize, languageCode1, languageCode2);
                         two.gen = gen;
+                        two.unvoiced = unvoiced;
                         two.gemini = geminiJob;
                         dataToRecognize.addLast(two);
                         if (dataToRecognize.size() >= 1 && !recognizing) {
@@ -544,6 +551,12 @@ public class Recognizer extends NeuralNetworkApi {
         }
         //MagiTranslator: a song (someone singing nearby, a radio, a recreation session) is not translated; the re-pass
         //of audio already judged is not checked again
+        if (polled != null && polled.unvoiced) {   //magi.217
+            android.util.Log.i("result", "almost no voiced speech: not transcribed (" + (polled.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0]) + " ms)");
+            if (polled.gemini != null) { polled.gemini.cancel(true); polled.gemini = null; }
+            notifyMultiResult(UNDEFINED_TEXT, polled.languageCode, 0, UNDEFINED_TEXT, polled.languageCode2, 0);
+            polled = null;
+        }
         if (polled != null && !polled.reportAsMulti && SingingDetector.isSinging(polled.data, Recorder.SAMPLE_RATE_CANDIDATES[0])) {
             android.util.Log.i("result", "singing: not transcribed");
             if (polled.gemini != null) { polled.gemini.cancel(true); polled.gemini = null; }
@@ -2044,6 +2057,8 @@ public class Recognizer extends NeuralNetworkApi {
     private static class DataContainer{
         private String audioName = null;
         private float[] data;
+        /** magi.217: the recorder heard almost no voiced speech in it: answered with nothing */
+        private boolean unvoiced = false;
         /** magi.169: gemini is Android's own recognition (setting androidJaAsr), not Gemini */
         private boolean androidAsr = false;
         /** Gemini recognition started when the part arrived (setting geminiJaAsr), null: Whisper */
