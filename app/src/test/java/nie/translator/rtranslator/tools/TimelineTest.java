@@ -32,6 +32,17 @@ public class TimelineTest {
         List<Timeline.Entry> yes = Timeline.take("हो", t0 + 24100);
         yes(yes.size() == 1 && yes.get(0).speechStart == t0 + 22000, "a dropped part keeps the order; the other row matches");
         yes(Timeline.line(Timeline.take("unknown", t0), t0, t0 + 500).contains("speech start ?"), "unknown: times known only");
+        // magi.221: audio the service did not recognise (a cancelled recording) does not shift the next part's times
+        float[] cancelled = new float[10], spoken = new float[10];
+        Timeline.audio(cancelled, t0 + 30000, t0 + 31000);
+        Timeline.audio(spoken, t0 + 40000, t0 + 41000);
+        Timeline.queued(spoken, t0 + 41000);
+        Timeline.recognised(t0 + 42000, "ありがとう。");
+        List<Timeline.Entry> own = Timeline.take("ありがとう。", t0 + 42100);
+        yes(own.size() == 1 && own.get(0).speechStart == t0 + 40000, "the recognised audio's own times, not the cancelled one's");
+        Timeline.queued(new float[3], t0 + 50000);   // unknown audio: still one answer
+        Timeline.recognised(t0 + 51000, "はい。");
+        yes(Timeline.take("はい。", t0 + 51100).get(0).speechStart == 0, "unknown audio: speech start unknown, order kept");
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

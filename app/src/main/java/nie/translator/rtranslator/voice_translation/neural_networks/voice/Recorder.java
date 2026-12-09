@@ -774,7 +774,7 @@ public class Recorder {
         //magi.220: the timeline of what is handed on to be recognised (the part's first speech, its end)
         if (!silentTail && data.length > 0) {
             long first = isManualMode ? (partSpeechStartMillis > phraseCutMillis ? partSpeechStartMillis : 0) : autoSpeechStartMillis;
-            nie.translator.rtranslator.tools.Timeline.handed(first, endNow);
+            nie.translator.rtranslator.tools.Timeline.audio(data, first, endNow);
         }
         mLastVoiceHeardMillis = Long.MAX_VALUE;
         manualLastSpeechMillis = 0;
@@ -942,7 +942,7 @@ public class Recorder {
         partMaxVoicing = 0;
         if (!unvoiced) {
             lastRecognisedSpeechMillis = manualLastSpeechMillis;
-            nie.translator.rtranslator.tools.Timeline.handed(partSpeechStartMillis > previousCut ? partSpeechStartMillis : 0, now);   //magi.220
+            nie.translator.rtranslator.tools.Timeline.audio(data, partSpeechStartMillis > previousCut ? partSpeechStartMillis : 0, now);   //magi.220
             mCallback.onPhrase(data, data.length);
         }
     }

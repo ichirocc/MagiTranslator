@@ -32,9 +32,35 @@ public final class Timeline {
 
     private Timeline() {}
 
+    /** audio the recorder handed on, by identity, with its times (the service may not recognise it: a cancelled
+     *  recording), until the recognizer takes it */
+    private static final ArrayDeque<Object[]> audio = new ArrayDeque<>();
+
     /** the recorder handed a part on: its first speech (0: unknown) and the cut, wall clock */
+    public static synchronized void audio(float[] data, long speechStart, long cut) {
+        if (data == null) return;
+        audio.addLast(new Object[]{data, new Entry(speechStart, cut)});
+        while (audio.size() > 8) audio.pollFirst();
+    }
+
+    /** desk check magi.221: the recognizer queued this audio (one answer will come for it): its times, or unknown
+     *  ones (the order of the answers is kept either way) */
+    public static synchronized void queued(float[] data, long now) {
+        Entry e = null;
+        for (Iterator<Object[]> it = audio.iterator(); it.hasNext(); ) {
+            Object[] a = it.next();
+            if (a[0] == data) { e = (Entry) a[1]; it.remove(); break; }
+        }
+        handed(e != null ? e : new Entry(0, now));
+    }
+
+    /** a part queued for recognition (tests: without audio) */
     public static synchronized void handed(long speechStart, long cut) {
-        handed.addLast(new Entry(speechStart, cut));
+        handed(new Entry(speechStart, cut));
+    }
+
+    private static void handed(Entry e) {
+        handed.addLast(e);
         while (handed.size() > MAX_ENTRIES) handed.pollFirst();
     }
 
