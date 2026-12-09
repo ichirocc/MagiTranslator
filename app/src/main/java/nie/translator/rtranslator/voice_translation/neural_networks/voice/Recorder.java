@@ -120,6 +120,9 @@ public class Recorder {
     private long manualLastSpeechMillis = 0;
     /** magi.214: reads with speech in the current manual part (logged at the cut; audio thread only) */
     private int partSpeechReads = 0;
+    /** magi.215: of those, the voiced ones (Voicing >= 0.5), and the most voiced read (audio thread only) */
+    private int partVoicedReads = 0;
+    private double partMaxVoicing = 0;
     /** Manual mode with phrase splitting (PhraseSplit): when the last part was cut off and handed on, 0 for none. Audio thread. */
     private long phraseCutMillis = 0;
     private long partSpeechStartMillis = 0;
@@ -889,8 +892,11 @@ public class Recorder {
         mVoiceStartedMillis = now;   // the length cap counts per part
         //magi.214: how many reads (~120 ms each) held speech in this part: measured first, to tell rustling (device
         //12-09 04:28: five parts of rustling recognised) from a short real word (はい) before any part is dropped for it
-        Log.d(TAG, "phrase cut: " + data.length + " samples, speech reads " + partSpeechReads);
+        Log.d(TAG, "phrase cut: " + data.length + " samples, speech reads " + partSpeechReads
+                + ", voiced reads " + partVoicedReads + ", max voicing " + Math.round(partMaxVoicing * 100) / 100.0);
         partSpeechReads = 0;
+        partVoicedReads = 0;
+        partMaxVoicing = 0;
         mCallback.onPhrase(data, data.length);
     }
 
@@ -1036,9 +1042,14 @@ public class Recorder {
             if (vad != null && near && anySpeechChunk(buffer, begin, end)) {
                 long t = System.currentTimeMillis();
                 //magi.212: the first speech since the last cut (the minimum part length counts from here)
-                if (manualLastSpeechMillis <= phraseCutMillis || partSpeechStartMillis <= phraseCutMillis) { partSpeechStartMillis = t; partSpeechReads = 0; }
+                if (manualLastSpeechMillis <= phraseCutMillis || partSpeechStartMillis <= phraseCutMillis) { partSpeechStartMillis = t; partSpeechReads = 0; partVoicedReads = 0; partMaxVoicing = 0; }
                 manualLastSpeechMillis = t;
                 partSpeechReads++;
+                //magi.215: also how voiced (periodic) the read is: rustling passes the VAD and the gate as often as a
+                //short word does, but has no pitch period
+                double v = Voicing.periodicity(buffer, begin, end, sampleRate);
+                if (v >= Voicing.VOICED) partVoicedReads++;
+                if (v > partMaxVoicing) partMaxVoicing = v;
             }
             return true;
         }

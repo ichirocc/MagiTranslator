@@ -176,11 +176,17 @@ public class Downloader {
 
     @Override
     public boolean equals(@Nullable Object obj) {
-        if(obj instanceof DownloadGroupInfo) {
+        //magi.215: by the files held, for all three types (a Downloader against a Downloader or a ResourceManager fell
+        //back to identity, while a DownloadGroupInfo against a Downloader compared files: not symmetric)
+        if (obj == this) return true;
+        if (obj instanceof DownloadGroupInfo || obj instanceof Downloader || obj instanceof nie.translator.rtranslator.settings.ResourceManager) {
             return downloadGroupInfo.equals(obj);
         }
-        return super.equals(obj);
+        return false;
     }
+
+    @Override
+    public int hashCode() { return downloadGroupInfo.hashCode(); }   //magi.215: as DownloadGroupInfo
 
     public int findFirstIncompletedDownload(){
         return DownloaderTools.findFirstIncompletedDownload(downloadGroupInfo);

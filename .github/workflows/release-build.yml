@@ -140,8 +140,11 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/tools/gui/NumberEcho.java \
             app/src/test/java/nie/translator/rtranslator/tools/gui/NumberEchoTest.java \
             app/src/main/java/nie/translator/rtranslator/downloader/NotifyBudget.java \
-            app/src/test/java/nie/translator/rtranslator/downloader/NotifyBudgetTest.java
+            app/src/test/java/nie/translator/rtranslator/downloader/NotifyBudgetTest.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/Voicing.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/VoicingTest.java
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.NoiseGateTest
+          java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.VoicingTest   # voiced vs rustling (magi.215)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.DecodeLoopTest   # Whisper loops cut at one copy
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.EncoderLengthTest   # encoder over the spoken length (Japanese)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplitTest   # simultaneous: parts cut at pauses
