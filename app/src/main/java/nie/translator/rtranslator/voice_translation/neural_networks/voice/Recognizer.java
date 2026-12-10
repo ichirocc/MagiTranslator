@@ -1122,7 +1122,20 @@ public class Recognizer extends NeuralNetworkApi {
                                 //prompt: device 12-08 08:37:47 one came back in the next two parts as the prompt was copied
                                 boolean soundOnly = text.trim().matches("[(（\\[［【][^)）\\]］】]*[)）\\]］】][。、]?");
                                 if (!silent && !UNDEFINED_TEXT.equals(text) && !execution1HitMaxLength && !looped1 && !soundOnly) {
-                                    promptContext.remember(data.contextKey, bareLanguage(data.languageCode), content, outputProbability1);
+                                    //magi.233: the corrected text is the next part's context, not Whisper's misheard words.
+                                    //Device 12-10 09:44-09:49 (Ken: 「前の誤認識に引きずられます」): 入出 for 入室 three
+                                    //times in a row, 様相 for 様子 four times, イマニチュード twice, each carried by the prompt
+                                    java.util.List<Integer> remembered = content;
+                                    String fixedJa = "ja".equals(bareLanguage(data.languageCode)) ? JaCareAsrFix.fix(text) : text;
+                                    if (fixedJa != null && !fixedJa.equals(text) && detokenizer != null) {
+                                        int[] ids = detokenizer.encode(fixedJa);
+                                        if (ids != null && ids.length > 0) {
+                                            remembered = new java.util.ArrayList<>();
+                                            for (int id : ids) remembered.add(id);
+                                            android.util.Log.i("result", "the corrected text is the next prompt (" + ids.length + " tokens)");
+                                        }
+                                    }
+                                    promptContext.remember(data.contextKey, bareLanguage(data.languageCode), remembered, outputProbability1);
                                     //the care-word fixed text: a misheard 「解除」 kept 介助 out of the next part's word hints
                                     //(NameHints.builtInWordsIn finds only the right spelling; desk review magi.144)
                                     if ("ja".equals(bareLanguage(data.languageCode))) rememberJa(JaCareAsrFix.fix(text));
