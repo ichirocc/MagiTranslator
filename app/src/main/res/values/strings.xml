@@ -420,4 +420,6 @@
     <string name="preference_description_mic_voice_recognition">Records from the input Android meant for speech recognition (VOICE_RECOGNITION: no noise reduction or automatic gain, flat response) instead of the plain microphone (MIC). Compare logs and transcripts with it on and off. Takes effect from the next recording; no restart needed.</string>
     <string name="preference_title_parakeet_ja">Use Parakeet for Japanese</string>
     <string name="preference_description_parakeet_ja">On (default): Japanese is recognised by Parakeet once downloaded in the model manager (no restart needed). Off: Whisper, as before.</string>
+    <string name="preference_title_parakeet_shadow_ja">Compare mode: Whisper shown, Parakeet logged</string>
+    <string name="preference_description_parakeet_shadow_ja">On: Japanese is shown and translated from Whisper as before; Parakeet recognises the same audio too and both results and times go to the log (asr_model_diff). The next part waits a little. No restart needed.</string>
 </resources>

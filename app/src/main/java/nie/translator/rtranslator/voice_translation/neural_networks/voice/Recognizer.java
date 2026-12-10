@@ -678,7 +678,13 @@ public class Recognizer extends NeuralNetworkApi {
         //Gemini's comparison (notifyResult) and everything after the text stay as they are
         if (data != null && !data.reportAsMulti && !data.neDual && data.languageCode2 == null
                 && "ja".equals(bareLanguage(data.languageCode)) && ParakeetJa.enabled(global) && ensureParakeet()) {
-            if (recognizeWithParakeet(data)) data = null;
+            if (ParakeetJa.shadow(global)) {
+                //magi.240 compare mode (Ken 18:08): Whisper's text is used; Parakeet recognises the same part after it
+                //(below, once Whisper's result is out) and the two are logged side by side (asr_model_diff)
+                shadowData = data;
+                shadowWhisper = null;
+                shadowStart = SystemClock.elapsedRealtime();
+            } else if (recognizeWithParakeet(data)) data = null;
         }
         final boolean useNeModel = data != null && data.neDual && ensureNeModel();
         final OrtSession encSession = useNeModel ? neEncoderSession : encoderSession;
@@ -1413,6 +1419,7 @@ public class Recognizer extends NeuralNetworkApi {
                 }
             }
         }
+        if (shadowData != null) runShadowParakeet();
         if (!dataToRecognize.isEmpty()){
             recognize();
         }else {
@@ -1700,6 +1707,36 @@ public class Recognizer extends NeuralNetworkApi {
         }
         parakeet = ParakeetJa.load(global, onnxEnv);
         return parakeet != null;
+    }
+
+    // magi.240 compare mode: the part Whisper recognises, Parakeet after it
+    @Nullable
+    private DataContainer shadowData;
+    @Nullable
+    private String shadowWhisper;
+    private long shadowStart, shadowWhisperMs;
+
+    /** compare mode: Parakeet on the part Whisper just recognised (its result already out, so nothing waits on this
+     *  part; the next part waits this long). One line: asr_model_diff, the two texts and their difference */
+    private void runShadowParakeet() {
+        DataContainer d = shadowData;
+        String w = shadowWhisper;
+        long wMs = shadowWhisperMs;
+        shadowData = null;
+        shadowWhisper = null;
+        if (d == null || w == null || parakeet == null || d.gen != generation.get()) return;
+        long t0 = SystemClock.elapsedRealtime();
+        ParakeetJa.Result r = parakeet.transcribe(d.data);
+        long pMs = SystemClock.elapsedRealtime() - t0;
+        if (r == null) { android.util.Log.w("asr_model_diff", "parakeet failed"); return; }
+        String wt = UNDEFINED_TEXT.equals(w) ? "" : w;
+        String pt = r.text.isEmpty() ? "" : careFixed(r.text, d.languageCode);
+        long audioMs = d.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0];
+        android.util.Log.i("asr_model_diff", "audio_ms=" + audioMs + " whisper_ms=" + wMs + " parakeet_ms=" + pMs
+                + " diff=" + ParakeetJa.difference(wt, pt) + (wt.equals(pt) ? " same" : "")
+                + " p_score=" + Math.round(r.score * 100) / 100.0
+                + " | whisper: " + nie.translator.rtranslator.tools.PrivacyLog.text(wt.isEmpty() ? "(none)" : wt)
+                + " / parakeet: " + nie.translator.rtranslator.tools.PrivacyLog.text(pt.isEmpty() ? "(none)" : pt));
     }
 
     /** recognises a Japanese part with Parakeet and reports it as Whisper's result would be; false on an error */
@@ -2140,6 +2177,10 @@ public class Recognizer extends NeuralNetworkApi {
         if (isFinal && text != null && !UNDEFINED_TEXT.equals(text)) {
             android.util.Log.i("metrics", "asr_out id=" + nie.translator.rtranslator.tools.PrivacyLog.id(text) + " lang=" + bareLanguage(languageCode)
                     + " score=" + Math.round(confidenceScore * 100) / 100.0 + " chars=" + text.length());
+        }
+        if (isFinal && shadowData != null && shadowWhisper == null) {   //magi.240: Whisper's text, for the comparison
+            shadowWhisper = text == null ? UNDEFINED_TEXT : text;
+            shadowWhisperMs = SystemClock.elapsedRealtime() - shadowStart;
         }
         if (isFinal) nie.translator.rtranslator.tools.Timeline.recognised(System.currentTimeMillis(), text);   //magi.220
         for (RecognizerListener callback : callbacks) {   //a snapshot: removals during the walk do not skip or overflow

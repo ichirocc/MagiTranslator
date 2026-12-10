@@ -368,4 +368,6 @@
     <string name="preference_description_mic_voice_recognition">通常のマイク入力（MIC）の代わりに、Android が音声認識用に定めた入力（VOICE_RECOGNITION：雑音低減や自動の音量調整をかけず、音質を平らに保つ入力）で録音します。オンとオフでログと書き起こしを比べてください。次の録音から有効で、再起動は不要です。</string>
     <string name="preference_title_parakeet_ja">日本語の認識にParakeetを使う</string>
     <string name="preference_description_parakeet_ja">オン（標準）：日本語はParakeetで文字にします（モデル管理でダウンロード後。再起動は不要）。オフ：今までどおりWhisper。</string>
+    <string name="preference_title_parakeet_shadow_ja">比較モード：表示はWhisper、Parakeetは裏で記録</string>
+    <string name="preference_description_parakeet_shadow_ja">オン：日本語の表示と翻訳は今までどおりWhisper。同じ音声をParakeetでも認識し、2つの結果と時間の差をログ（asr_model_diff）に書きます。次のパートは少し待ちます。再起動は不要です。</string>
 </resources>
