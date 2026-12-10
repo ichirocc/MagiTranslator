@@ -502,6 +502,10 @@ pub fn conv_integer(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
     if let Some(ap) = node.attr_s("auto_pad") {
         if ap != b"NOTSET" { return Err("ConvInteger: auto_pad not supported".into()); }
     }
+    // magi.242 (device 12-10 20:01: Parakeet's warm-up, ConvInteger 679 ms of 1987 for 1 s): the FastConformer's
+    // 1x1 convolutions (48 of 2048x1024 and 1024x1024) are matrix products: the NEON integer kernels of MatMulInteger
+    #[cfg(target_arch = "aarch64")]
+    if let Some(t) = conv_integer_pointwise_neon(node, x, w, &xq, xz, &wz) { return Ok(vec![t]); }
     let sd = x.shape.len() - 2;
     let (n, c) = (x.shape[0], x.shape[1]);
     let m = w.shape[0];
@@ -563,6 +567,72 @@ pub fn conv_integer(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
     let mut shape = vec![n, m];
     shape.extend(osp);
     Ok(vec![Tensor { shape, data: Data::I32(out) }])
+}
+
+/// magi.242: a 1x1 ConvInteger (kernel all ones, stride 1, no padding, no dilation) as Y[co][t] = W[co][:] . X[:][t]
+/// on the packed NEON kernels (weights packed once, cached by the address of W, as MatMulInteger's B). Integer sums:
+/// exactly the generic path's values (conv_pointwise_matches_generic, under qemu). None: not this case.
+#[cfg(target_arch = "aarch64")]
+pub(crate) fn conv_integer_pointwise_neon(node: &super::model::Node, x: &Tensor, w: &Tensor, xq: &[i32], xz: i32, wz: &[i32]) -> Option<Tensor> {
+    use super::qgemm_neon as q;
+    if !q::available() || x.shape.len() < 3 || w.shape.len() != x.shape.len() { return None; }
+    let sd = x.shape.len() - 2;
+    if w.shape[2..].iter().any(|&k| k != 1) || w.shape[1] != x.shape[1] { return None; }
+    if node.attr_ints("strides").is_some_and(|v| v.iter().any(|&s| s != 1)) { return None; }
+    if node.attr_ints("dilations").is_some_and(|v| v.iter().any(|&s| s != 1)) { return None; }
+    if node.attr_ints("pads").is_some_and(|v| v.iter().any(|&s| s != 0)) { return None; }
+    if !xq.iter().all(|&v| (0..=255).contains(&v)) || !(0..=255).contains(&xz) { return None; }
+    let (nb, c, m) = (x.shape[0], x.shape[1], w.shape[0]);
+    let on: usize = x.shape[2..].iter().product();
+    let w_u8 = matches!(w.data, Data::U8(_));
+    let shift = if w_u8 { 128 } else { 0 };
+    let addr = match &w.data { Data::U8(v) => v.as_ptr() as usize, Data::I8(v) => v.as_ptr() as usize, _ => return None };
+    // B[k = ci][n = co] = W[co][ci] (minus 128 for u8 weights)
+    let p = q::packed(addr, || {
+        let mut b = vec![0i8; c * m];
+        match &w.data {
+            Data::U8(v) => for co in 0..m { for ci in 0..c { b[ci * m + co] = (v[co * c + ci] as i32 - shift) as i8; } },
+            Data::I8(v) => for co in 0..m { for ci in 0..c { b[ci * m + co] = v[co * c + ci]; } },
+            _ => unreachable!(),
+        }
+        b
+    }, c, m, true);
+    let bz8: Vec<i32> = (0..m).map(|j| wz[if wz.len() == 1 { 0 } else { j }] - shift).collect();
+    let za8 = xz - 128;
+    let kp = p.kp;
+    let mut out = vec![0i32; nb * m * on];
+    for b in 0..nb {
+        // A[t][ci] = X[ci][t] - 128
+        let mut a8 = vec![0i8; on * kp];
+        let mut rowsum = vec![0i32; on];
+        for ci in 0..c {
+            let xr = &xq[(b * c + ci) * on..(b * c + ci + 1) * on];
+            for t in 0..on {
+                let v = (xr[t] - 128) as i8;
+                a8[t * kp + ci] = v;
+                rowsum[t] += v as i32;
+            }
+        }
+        let mut yt = vec![0i32; on * m];   // [t][co]
+        let (a8r, rowsum, p, bz8) = (&a8, &rowsum, &p, &bz8);
+        super::par::for_column_chunks_k(&mut yt, on, m, c, |j0, j1, o| {
+            let wdt = j1 - j0;
+            let mut d = vec![0i32; on * wdt];
+            unsafe { q::dots(a8r, on, p, j0, j1, &mut d) };
+            for i in 0..on {
+                for jj in 0..wdt {
+                    let j = j0 + jj;
+                    o[i * wdt + jj] = d[i * wdt + jj] - bz8[j] * rowsum[i] - za8 * p.colsum[j] + (c as i32) * za8 * bz8[j];
+                }
+            }
+        });
+        let ob = &mut out[b * m * on..(b + 1) * m * on];
+        for t in 0..on { for co in 0..m { ob[co * on + t] = yt[t * m + co]; } }
+    }
+    let _ = sd;
+    let mut shape = vec![nb, m];
+    shape.extend_from_slice(&x.shape[2..]);
+    Some(Tensor { shape, data: Data::I32(out) })
 }
 
 /// Grouped ConvInteger, 1-D (the depthwise case: group = channels = output channels, one kernel per channel).
@@ -1115,6 +1185,51 @@ mod nbits8_tests {
                         corr + acc
                     };
                     assert_eq!(got[i * n + j].to_bits(), acc.to_bits(), "m{m} k{k} n{n} i{i} j{j}");
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod conv_pointwise_tests {
+    use super::*;
+    use crate::onnx::model::{Attr, Node};
+
+    fn node() -> Node {
+        let mut attrs = std::collections::HashMap::new();
+        attrs.insert("kernel_shape".to_string(), Attr::Ints(vec![1]));
+        Node { name: "c".into(), op_type: "ConvInteger".into(), domain: String::new(), inputs: vec![], outputs: vec!["y".into()], attrs, const_inputs: vec![] }
+    }
+
+    /// magi.242: the 1x1 ConvInteger (NEON on aarch64, checked under qemu) equals the plain integer sums
+    #[test]
+    fn conv_pointwise_matches_generic() {
+        let (c, m, t) = (70usize, 50usize, 37usize);
+        let mut s = 12345u32;
+        let mut r = || { s = s.wrapping_mul(1103515245).wrapping_add(12345); (s >> 16) as u8 };
+        let xv: Vec<u8> = (0..c * t).map(|_| r()).collect();
+        for w_u8 in [false, true] {
+            let wraw: Vec<u8> = (0..m * c).map(|_| r()).collect();
+            let wzr: Vec<u8> = (0..m).map(|_| r()).collect();
+            let x = Tensor { shape: vec![1, c, t], data: Data::U8(xv.clone()) };
+            let xz = Tensor { shape: vec![], data: Data::U8(vec![131]) };
+            let (w, wz) = if w_u8 {
+                (Tensor { shape: vec![m, c, 1], data: Data::U8(wraw.clone()) }, Tensor { shape: vec![m], data: Data::U8(wzr.clone()) })
+            } else {
+                (Tensor { shape: vec![m, c, 1], data: Data::I8(wraw.iter().map(|&v| v as i8).collect()) },
+                 Tensor { shape: vec![m], data: Data::I8(wzr.iter().map(|&v| v as i8).collect()) })
+            };
+            let y = conv_integer(&node(), &[Some(&x), Some(&w), Some(&xz), Some(&wz)]).unwrap().remove(0);
+            assert_eq!(y.shape, vec![1, m, t]);
+            let Data::I32(yv) = &y.data else { panic!() };
+            let wi = |i: usize| if w_u8 { wraw[i] as i32 } else { wraw[i] as i8 as i32 };
+            let wzi = |j: usize| if w_u8 { wzr[j] as i32 } else { wzr[j] as i8 as i32 };
+            for co in 0..m {
+                for tt in 0..t {
+                    let mut want = 0i32;
+                    for ci in 0..c { want += (xv[ci * t + tt] as i32 - 131) * (wi(co * c + ci) - wzi(co)); }
+                    assert_eq!(yv[co * t + tt], want, "w_u8={w_u8} co={co} t={tt}");
                 }
             }
         }
