@@ -1622,14 +1622,19 @@ public class Translator extends NeuralNetworkApi {
         }
     }
 
-    private void performTextTranslationLocked(final String textToTranslate, final CustomLocale inputLanguage, final CustomLocale outputLanguage, int beamSize, boolean saveResults, Global.RTranslatorMode rtranslatorMode, final TranslationCancellation.Ticket ticket, @Nullable final TranslateListener responseListener) {
+    private void performTextTranslationLocked(final String shownText, final CustomLocale inputLanguage, final CustomLocale outputLanguage, int beamSize, boolean saveResults, Global.RTranslatorMode rtranslatorMode, final TranslationCancellation.Ticket ticket, @Nullable final TranslateListener responseListener) {
         liveTranslation = rtranslatorMode != Global.RTranslatorMode.TEXT_TRANSLATION_MODE;
+        //magi.234: Shinshu dialect words in standard Japanese for the translator (ShinshuDialect); the result keeps the
+        //text as it was said (shownText), as the bubble shows it
+        final String textToTranslate = inputLanguage != null && "ja".equals(inputLanguage.getCode())
+                ? nie.translator.rtranslator.jane.ShinshuDialect.toStandard(shownText) : shownText;
+        if (textToTranslate != null && !textToTranslate.equals(shownText)) android.util.Log.i("dialect", "standardised for the translator: " + nie.translator.rtranslator.tools.PrivacyLog.text(textToTranslate));
         try {
             long initTime = System.currentTimeMillis();
             String finalResult = null;
             android.util.Log.i("result", "Translation input: " + nie.translator.rtranslator.tools.PrivacyLog.text(textToTranslate));
             if(saveResults) {
-                lastInputText = new GuiMessage(new Message(global, textToTranslate), inputLanguage, outputLanguage, false, true);
+                lastInputText = new GuiMessage(new Message(global, shownText), inputLanguage, outputLanguage, false, true);
             }
             boolean isTatoebaResult = false;  //will be true and remain true is one of the splits of the text is translated by tatoeba
             boolean isDictionaryResult = false;  //will be true and remain true only if all the splits of the text are translated by a dictionary
@@ -1747,8 +1752,8 @@ public class Translator extends NeuralNetworkApi {
                     long now = android.os.SystemClock.uptimeMillis();
                     if (draft == null || draft.trim().isEmpty() || ticket.isCancelled() || now - lastDraftAt[0] < 100) return;
                     lastDraftAt[0] = now;
-                    if (responseListener != null) mainHandler.post(() -> { if (!ticket.isCancelled()) responseListener.onTranslatedText(textToTranslate, draft, null, draftID, false, TranslateListener.ResultType.NORMAL, draftIn, draftOut); });
-                    else mainHandler.post(() -> { if (!ticket.isCancelled()) notifyResult(textToTranslate, draft, null, draftID, false, TranslateListener.ResultType.NORMAL, draftIn, draftOut); });
+                    if (responseListener != null) mainHandler.post(() -> { if (!ticket.isCancelled()) responseListener.onTranslatedText(shownText, draft, null, draftID, false, TranslateListener.ResultType.NORMAL, draftIn, draftOut); });
+                    else mainHandler.post(() -> { if (!ticket.isCancelled()) notifyResult(shownText, draft, null, draftID, false, TranslateListener.ResultType.NORMAL, draftIn, draftOut); });
                 };
                 try {
                     plamoDirect = translateJaNeWithLibrary(textToTranslate, inputLanguage, outputLanguage, beamSize, JANE_PLAMO_ONLY);
@@ -1845,8 +1850,8 @@ public class Translator extends NeuralNetworkApi {
                     janeDraftInput = textToTranslate;
                     janeFirstDraft = draft -> {
                         if (draft == null || draft.trim().isEmpty() || draftTicket.isCancelled()) return;
-                        if (responseListener != null) mainHandler.post(() -> { if (!draftTicket.isCancelled()) responseListener.onTranslatedText(textToTranslate, draft, null, draftID, false, TranslateListener.ResultType.NORMAL, draftIn, draftOut); });
-                        else mainHandler.post(() -> { if (!draftTicket.isCancelled()) notifyResult(textToTranslate, draft, null, draftID, false, TranslateListener.ResultType.NORMAL, draftIn, draftOut); });
+                        if (responseListener != null) mainHandler.post(() -> { if (!draftTicket.isCancelled()) responseListener.onTranslatedText(shownText, draft, null, draftID, false, TranslateListener.ResultType.NORMAL, draftIn, draftOut); });
+                        else mainHandler.post(() -> { if (!draftTicket.isCancelled()) notifyResult(shownText, draft, null, draftID, false, TranslateListener.ResultType.NORMAL, draftIn, draftOut); });
                     };
                     try {
                         janeResult = translateJaNeWithLibrary(textToTranslate, inputLanguage, outputLanguage, beamSize, plamoTried ? JANE_WITHOUT_PLAMO : JANE_ALL);
@@ -2016,13 +2021,13 @@ public class Translator extends NeuralNetworkApi {
             //confirmed or rewritten; an empty result is never a draft (the listener handles an empty final)
             final Plan plan = activePlan;
             final boolean asDraft = plan != null && plan.draftOnly && finalResultConst != null && !finalResultConst.trim().isEmpty();
-            if (asDraft) pendingDrafts.put(currentResultIDCopy, new PendingDraft(textToTranslate, finalResultConst, finalSynonyms, resultType, inputLanguage, outputLanguage, responseListener));
+            if (asDraft) pendingDrafts.put(currentResultIDCopy, new PendingDraft(shownText, finalResultConst, finalSynonyms, resultType, inputLanguage, outputLanguage, responseListener));
             else if (plan != null) pendingDrafts.remove(currentResultIDCopy);
             final boolean finalFlag = !asDraft;
             if (responseListener != null) {
-                mainHandler.post(() -> { if (!ticket.isCancelled()) responseListener.onTranslatedText(textToTranslate, finalResultConst, finalSynonyms, currentResultIDCopy, finalFlag, resultType, inputLanguage, outputLanguage); });
+                mainHandler.post(() -> { if (!ticket.isCancelled()) responseListener.onTranslatedText(shownText, finalResultConst, finalSynonyms, currentResultIDCopy, finalFlag, resultType, inputLanguage, outputLanguage); });
             } else {
-                mainHandler.post(() -> { if (!ticket.isCancelled()) notifyResult(textToTranslate, finalResultConst, finalSynonyms, currentResultIDCopy, finalFlag, resultType, inputLanguage, outputLanguage); });
+                mainHandler.post(() -> { if (!ticket.isCancelled()) notifyResult(shownText, finalResultConst, finalSynonyms, currentResultIDCopy, finalFlag, resultType, inputLanguage, outputLanguage); });
             }
             //magi.177: no increment here: every translation reserved its ID before it ran
         } catch (Exception e) {
