@@ -688,6 +688,61 @@ fn conv_integer_grouped(node: &super::model::Node, x: &Tensor, w: &Tensor, xq: &
 /// Grouped ConvInteger of any rank (the 2-D depthwise convolutions of Parakeet's subsampling): each group is a
 /// group-1 ConvInteger on its channels, the outputs put side by side.
 fn conv_integer_grouped_nd(node: &super::model::Node, x: &Tensor, w: &Tensor, xz: i32, wz: &[i32], g: usize) -> R {
+    // magi.242 (NEON stage 3, A): the 2-D depthwise case (Parakeet's subsampling, 256 channels, 3x3, stride 2),
+    // computed per channel directly instead of 256 one-channel convolutions (an im2col and its tables each)
+    if x.shape.len() == 4 && w.shape.len() == 4 && w.shape[1] == 1 && g == x.shape[1] && w.shape[0] == g {
+        if let Some(t) = conv_integer_depthwise_2d(node, x, w, xz, wz)? { return Ok(vec![t]); }
+    }
+    conv_integer_grouped_nd_split(node, x, w, xz, wz, g)
+}
+
+/// Depthwise 2-D ConvInteger: Y[b][ch][oy][ox] = sum (X - xz)(W[ch] - wz[ch]) over the kernel. Exact integer sums,
+/// the values of the per-group path (depthwise_2d_matches_split). None: auto_pad set (left to the general path).
+fn conv_integer_depthwise_2d(node: &super::model::Node, x: &Tensor, w: &Tensor, xz: i32, wz: &[i32]) -> Result<Option<Tensor>, String> {
+    if node.attr_s("auto_pad").is_some_and(|a| a != b"NOTSET") { return Ok(None); }
+    let (nb, c, ih, iw) = (x.shape[0], x.shape[1], x.shape[2], x.shape[3]);
+    let (kh, kw) = (w.shape[2], w.shape[3]);
+    let st = node.attr_ints("strides").map(|v| v.to_vec()).unwrap_or(vec![1, 1]);
+    let dl = node.attr_ints("dilations").map(|v| v.to_vec()).unwrap_or(vec![1, 1]);
+    let pd = node.attr_ints("pads").map(|v| v.to_vec()).unwrap_or(vec![0, 0, 0, 0]);
+    if st.len() != 2 || dl.len() != 2 || pd.len() != 4 { return Ok(None); }
+    let oh = ((ih as i64 + pd[0] + pd[2] - dl[0] * (kh as i64 - 1) - 1) / st[0] + 1).max(0) as usize;
+    let ow = ((iw as i64 + pd[1] + pd[3] - dl[1] * (kw as i64 - 1) - 1) / st[1] + 1).max(0) as usize;
+    let xq = ints(x)?;
+    let wq = ints(w)?;
+    let mut out = vec![0i32; nb * c * oh * ow];
+    let osz = oh * ow;
+    let nth = super::par::threads().min(nb * c).max(1);
+    let per = (nb * c + nth - 1) / nth;
+    let (xq, wq) = (&xq, &wq);
+    super::par::chunks(&mut out, per * osz, nth, |ci, chunk| {
+        for (j, o) in chunk.chunks_mut(osz).enumerate() {
+            let bc = ci * per + j;
+            let ch = bc % c;
+            let xb = &xq[bc * ih * iw..(bc + 1) * ih * iw];
+            let wb = &wq[ch * kh * kw..(ch + 1) * kh * kw];
+            let z = wz[if wz.len() == 1 { 0 } else { ch }];
+            for oy in 0..oh {
+                for ox in 0..ow {
+                    let mut acc = 0i32;
+                    for ky in 0..kh {
+                        let y = oy as i64 * st[0] - pd[0] + ky as i64 * dl[0];
+                        if y < 0 || y >= ih as i64 { continue; }
+                        for kx in 0..kw {
+                            let xx = ox as i64 * st[1] - pd[1] + kx as i64 * dl[1];
+                            if xx < 0 || xx >= iw as i64 { continue; }
+                            acc += (xb[y as usize * iw + xx as usize] - xz) * (wb[ky * kw + kx] - z);
+                        }
+                    }
+                    o[oy * ow + ox] = acc;
+                }
+            }
+        }
+    });
+    Ok(Some(Tensor { shape: vec![nb, c, oh, ow], data: Data::I32(out) }))
+}
+
+fn conv_integer_grouped_nd_split(node: &super::model::Node, x: &Tensor, w: &Tensor, xz: i32, wz: &[i32], g: usize) -> R {
     let (n, c) = (x.shape[0], x.shape[1]);
     let m = w.shape[0];
     let cg = w.shape[1];
@@ -1232,6 +1287,36 @@ mod conv_pointwise_tests {
                     assert_eq!(yv[co * t + tt], want, "w_u8={w_u8} co={co} t={tt}");
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod depthwise_tests {
+    use super::*;
+    use crate::onnx::model::{Attr, Node};
+
+    /// magi.242: the direct 2-D depthwise ConvInteger equals the per-group split
+    #[test]
+    fn depthwise_2d_matches_split() {
+        let (c, h, wd) = (6usize, 11usize, 9usize);
+        let mut s = 777u32;
+        let mut r = || { s = s.wrapping_mul(1103515245).wrapping_add(12345); (s >> 16) as u8 };
+        let x = Tensor { shape: vec![1, c, h, wd], data: Data::U8((0..c * h * wd).map(|_| r()).collect()) };
+        let w = Tensor { shape: vec![c, 1, 3, 3], data: Data::I8((0..c * 9).map(|_| r() as i8).collect()) };
+        let wz: Vec<i32> = (0..c).map(|_| r() as i8 as i32).collect();
+        for (stride, pad) in [(2i64, 1i64), (1, 0), (1, 1)] {
+            let mut attrs = std::collections::HashMap::new();
+            attrs.insert("group".to_string(), Attr::Int(c as i64));
+            attrs.insert("kernel_shape".to_string(), Attr::Ints(vec![3, 3]));
+            attrs.insert("strides".to_string(), Attr::Ints(vec![stride, stride]));
+            attrs.insert("pads".to_string(), Attr::Ints(vec![pad, pad, pad, pad]));
+            let node = Node { name: "d".into(), op_type: "ConvInteger".into(), domain: String::new(), inputs: vec![], outputs: vec!["y".into()], attrs, const_inputs: vec![] };
+            let a = conv_integer_depthwise_2d(&node, &x, &w, 128, &wz).unwrap().unwrap();
+            let b = conv_integer_grouped_nd_split(&node, &x, &w, 128, &wz, c).unwrap().remove(0);
+            assert_eq!(a.shape, b.shape, "stride {stride} pad {pad}");
+            let (Data::I32(av), Data::I32(bv)) = (&a.data, &b.data) else { panic!() };
+            assert_eq!(av, bv, "stride {stride} pad {pad}");
         }
     }
 }
