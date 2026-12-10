@@ -99,9 +99,6 @@ object NanoJaNe {
     @JvmStatic
     fun prepare() {
         if (model != null || System.currentTimeMillis() < unusableUntil) return
-        //desk check magi.230: not in power save mode (AICore refuses then, and a failed preparation rested 10 minutes
-        //after power saving ended); start() prepares again when the model is still missing
-        if (AiCoreGate.powerSave()) { Log.i(TAG, "not prepared: power save mode"); return }
         if (!preparing.compareAndSet(false, true)) return
         scope.launch {
             try {

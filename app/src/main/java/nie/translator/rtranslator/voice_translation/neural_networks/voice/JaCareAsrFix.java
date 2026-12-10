@@ -160,6 +160,18 @@ public final class JaCareAsrFix {
             // magi.211 (device magi.172 08:18:00): two requests heard without the full stop between them
             // (…誘導してくださいその後田中さんを…): the translation of the joined sentence lost its form
             Pattern.compile("(ください|します|しました)(?=その後|それから)"),
+            // magi.232 (device 12-10 09:42-09:51, Ken's care sentences, Whisper):
+            // 「リフトを使ってペットに移動してください」 -> लिफ्ट प्रयोग गरेर पाल्तु जनावरलाई (a pet) सार्नुहोस्
+            Pattern.compile("ペット(?=(?:に|へ)(?:移動|移乗|寝|戻|座|横|上)|から(?:車|移|起)|柵|上で)"),
+            // 「…確認できれば入出します」 (入室) -> भित्र पस्नुहोस् वा बाहिर निस्कनुहोस् (enter or leave); 入出 alone is no word
+            Pattern.compile("入出(?!金|庫|国|力|荷|港|場|口|管|門|者|記録)"),
+            // 「ノックは3回行い様相3秒確認します」 (様子を3秒)
+            Pattern.compile("様相を?(?=[0-9０-９一二三四五六七八九十]+秒)"),
+            // 「車い水」 (車いす)
+            Pattern.compile("車[いイ]水"),
+            // 「イマニチュードの地方を使って」 (ユマニチュードの技法), translated इमानिट्युडको क्षेत्र (region)
+            Pattern.compile("イマニチュード|ユマニチュウド"),
+            Pattern.compile("(?<=ユマニチュードの)地方(?=を)"),
     };
     private static final String[] TO = {"$1$2移乗", "$1$2移乗を", "移乗$2", "$1の移乗を", "移乗を", "目薬",
             "$1$2介助", "$1清拭", "口腔", "誤嚥", "嚥下", "更衣", "端座位", "摘便", "胃ろう",
@@ -177,7 +189,8 @@ public final class JaCareAsrFix {
             "入浴", "$1の介助を", "居室",
             "勤務", "届",
             "$1$2介助", "褥瘡",
-            "$1に移乗", "$1$2移乗して", "$1。"};
+            "$1に移乗", "$1$2移乗して", "$1。",
+            "ベッド", "入室", "様子を", "車椅子", "ユマニチュード", "技法"};
 
     /** the rules here, then the care phrase frames (magi.173, CareFrameFix) */
     /**

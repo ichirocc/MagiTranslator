@@ -413,7 +413,7 @@
     <string name="preference_description_nano_jane_probe">Translates fixed care sentences into Nepali with three instructions (the one in use, a concise one, a short English one) and writes time, length and the checks of each to the log. Keep this screen open until it ends.</string>
     <string name="nano_jane_probe_started">Gemini Nano translation test started…</string>
     <string name="power_save_label">Power saving</string>
-    <string name="power_save_hint">Power saving is on: Gemini and Nano are not used (Whisper recognises). Tap to open the battery saver settings.</string>
+    <string name="power_save_hint">Power saving is on: Gemini speech recognition is not used (Whisper recognises). Tap to open the battery saver settings.</string>
     <string name="preference_title_mic_voice_recognition">Speech-recognition microphone input (for comparison)</string>
     <string name="preference_description_mic_voice_recognition">Records from the input Android meant for speech recognition (VOICE_RECOGNITION: no noise reduction or automatic gain, flat response) instead of the plain microphone (MIC). Compare logs and transcripts with it on and off. Takes effect from the next recording; no restart needed.</string>
 </resources>

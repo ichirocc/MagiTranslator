@@ -190,6 +190,14 @@ public class JaCareAsrFixTest {
         eq("古田さんと伊藤さんと鈴木さんはベッドに移乗してください。", JaCareAsrFix.fix("古田さんと伊藤さんと鈴木さんはベッド2上してください。"));
         eq("伊藤さんをベッドに移乗してください。", JaCareAsrFix.fix("伊藤さんをベットに上してください。"));   //magi.232
         eq("荷物を棚に上げてください。", JaCareAsrFix.fix("荷物を棚に上げてください。"));
+        eq("リフトを使ってベッドに移動してください。", JaCareAsrFix.fix("リフトを使ってペットに移動してください。"));
+        eq("ペットを飼っています。", JaCareAsrFix.fix("ペットを飼っています。"));
+        eq("3秒以内に様子が確認できれば入室します。", JaCareAsrFix.fix("3秒以内に様子が確認できれば入出します。"));
+        eq("入出金を確認します。", JaCareAsrFix.fix("入出金を確認します。"));
+        eq("ノックは3回行い様子を3秒確認します。", JaCareAsrFix.fix("ノックは3回行い様相3秒確認します。"));
+        eq("社会の様相を見る。", JaCareAsrFix.fix("社会の様相を見る。"));
+        eq("ユマニチュードの技法を使ってケアを進めてください。", JaCareAsrFix.fix("イマニチュードの地方を使ってケアを進めてください。"));
+        eq("地方を使って", JaCareAsrFix.fix("地方を使って"));
         eq("鈴木さんは、ベッドに移乗してください。", JaCareAsrFix.fix("鈴木さんは、ベッドに上乗せください。"));
         eq("2上します", JaCareAsrFix.fix("2上します"));
     }
