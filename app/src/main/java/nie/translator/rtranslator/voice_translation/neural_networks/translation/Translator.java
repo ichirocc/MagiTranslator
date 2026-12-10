@@ -1683,7 +1683,10 @@ public class Translator extends NeuralNetworkApi {
                     //magi.207: a katakana source (a foreign name, place or dish: ビクラム, カトマンズ, ダルバート) is a hint too:
                     //its Nepali spelling varies (बिक्रम / विक्रम) and one variant must not reject Nano's answer
                     boolean katakanaSource = t.source.codePoints().allMatch(c -> (c >= 0x30A0 && c <= 0x30FF) || c == 0x30FB || c == 0xFF65);
-                    if (!head.isEmpty() && !katakanaSource && head.split("\\s+").length <= NANO_REQUIRED_MAX_WORDS) required.add(t.target);
+                    //magi.237: the glossary's own terms only (t.required): the user's 2151 terms are hints. Device 12-10 12:06-12:07:
+                    //Nano's right answers were rejected for हुनुहुन्छ / यस्तै रहनु and for आँखा, औँला, निधार (目, 指, 額 of 目指す
+                    //and 増額) and went to PLaMo (7-27 s each, the queue grew). Names are checked by NeNames (names below)
+                    if (t.required && !head.isEmpty() && !katakanaSource && head.split("\\s+").length <= NANO_REQUIRED_MAX_WORDS) required.add(t.target);
                 }
                 nanoJob = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.start(textToTranslate, terms, required,
                         nie.translator.rtranslator.voice_translation.neural_networks.voice.NeNames.found(textToTranslate,

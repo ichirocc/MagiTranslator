@@ -96,10 +96,11 @@ public final class PlamoTranslator {
 
     /** only NUMBER_LOST: on distant TV speech it was a false alarm each time (device magi.90: 12月 -> डिसेम्बर) and its
      *  retry cost 3-9 s while the queue grew to 9; the first translation is kept then (still marked for review) */
+    //magi.237: TERM_MISSING too (device 12-10 12:06-12:07: translations waited 12-14 s behind such retries); kept marked
     private boolean skipRetry(JaNeTranslator.Candidate first) {
         java.util.function.BooleanSupplier b = backlog;
         if (b == null || !b.getAsBoolean()) return false;
-        for (TranslationValidator.Issue i : first.issues) if (i.hard && i.kind != TranslationValidator.Kind.NUMBER_LOST) return false;
+        for (TranslationValidator.Issue i : first.issues) if (i.hard && i.kind != TranslationValidator.Kind.NUMBER_LOST && i.kind != TranslationValidator.Kind.TERM_MISSING) return false;
         retrySkipped = true;
         return true;
     }

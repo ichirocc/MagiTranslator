@@ -629,7 +629,11 @@ public class Recorder {
                         ring.head = headIndex;
                         ring.tail = tailIndex;
                         int size = ring.step(Recorder.this::readAudio, readSize);
-                        if (size <= 0) break;  // Break thread on error or closed stream
+                        if (size <= 0) {  // Break thread on error or closed stream
+                            //magi.237: a dead or failed record is not used again by the next start
+                            if (size == AudioRecord.ERROR_DEAD_OBJECT || size == AudioRecord.ERROR) { recordBroken = true; Log.w(TAG, "audio read failed: " + size); }
+                            break;
+                        }
                         headIndex = ring.head;
                         tailIndex = ring.tail;
                         //we notify volume level
@@ -753,6 +757,13 @@ public class Recorder {
                 if (mAudioRecord != null) mAudioRecord.release();
                 mAudioRecord = null;
                 executeStart();
+            } else if (recordBroken) {
+                recordBroken = false;
+                executeStopAudioRecord();
+                releaseNoiseSuppressor();
+                if (mAudioRecord != null) mAudioRecord.release();
+                mAudioRecord = null;   //executeStart opens a new one
+                if (pendingStart) executeStart();
             } else if (pendingStart) {
                 executeStart();
             } else {
@@ -834,6 +845,7 @@ public class Recorder {
     //magi.212: device log magi.211: quiet rooms at max 6-54 were taken for a dead microphone at 60; only zeros now
     static final double DEAD_LEVEL = 2;
     private boolean reopenRecord = false;   //under lifecycleLock
+    private volatile boolean recordBroken = false;   //magi.237: the read loop ended on ERROR / ERROR_DEAD_OBJECT
     /** magi.217: automatic mode, the recording's speech and voiced reads (audio thread) */
     private int autoSpeechReads = 0, autoVoicedReads = 0;
     private boolean autoCounting = false;

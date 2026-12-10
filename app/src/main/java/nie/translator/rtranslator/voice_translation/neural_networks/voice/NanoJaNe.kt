@@ -36,7 +36,6 @@ object NanoJaNe {
     private const val TAG = "nano_jane"
     private const val MIN_NANO_VERSION = 4
     private const val TIMEOUT_MS = 6000L
-    private const val QUOTA_PAUSE_MS = 3_600_000L
     private const val DOWNLOAD_TIMEOUT_MS = 600_000L
     private const val RETRY_MS = 600_000L
     private const val CACHE_NAME = "magi_ja_ne_v3"   //magi.223: the instruction changed
@@ -163,6 +162,22 @@ object NanoJaNe {
         Log.w(TAG, "cache: ${describe(e)}; whole prompt each call"); null
     }
 
+    private val cacheRebuilding = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** magi.237: a broken cache was dropped for good (the whole prompt every call, slower): made again a minute later */
+    private fun rebuildCache(m: GenerativeModel) {
+        if (!cacheRebuilding.compareAndSet(false, true)) return
+        scope.launch {
+            try {
+                kotlinx.coroutines.delay(60_000L)
+                if (cacheName == null && model === m && AiCoreGate.blocked("nano-jane cache") == null) {
+                    cacheName = createCache(m)
+                    Log.i(TAG, "cache made again: " + (cacheName != null))
+                }
+            } finally { cacheRebuilding.set(false) }
+        }
+    }
+
     private fun describe(e: Throwable): String {
         val g = generateSequence(e) { it.cause }.take(4).filterIsInstance<GenAiException>().firstOrNull()
         return if (g != null) "${NanoFixProbe.errorName(g.errorCode)} ${g.message}" else "${e.javaClass.simpleName}: ${e.message}"
@@ -223,8 +238,8 @@ object NanoJaNe {
         } catch (e: Exception) {
             cancelled = e is InterruptedException || Thread.currentThread().isInterrupted
             val g = generateSequence<Throwable>(e) { it.cause }.take(4).filterIsInstance<GenAiException>().firstOrNull()
-            if (g?.errorCode == GenAiException.ErrorCode.CACHE_PROCESSING_ERROR) cacheName = null
-            if (g?.errorCode == GenAiException.ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED) pausedUntil = System.currentTimeMillis() + QUOTA_PAUSE_MS
+            if (g?.errorCode == GenAiException.ErrorCode.CACHE_PROCESSING_ERROR) { cacheName = null; rebuildCache(m) }
+            //magi.237: the battery quota pause is AiCoreGate's (Google's retryDelay, else 1 h), no fixed hour of its own here
             //magi.227: the runtime limit or battery quota pauses every AICore user (Gemini recognition too); not
             //counted as this model's own failure
             if (AiCoreGate.reportError("nano-jane", e, describe(e))) limitHit = true

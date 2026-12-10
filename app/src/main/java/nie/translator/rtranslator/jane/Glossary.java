@@ -203,6 +203,15 @@ public final class Glossary {
             if (ja.indexOf(k) < 0) continue;   // cheap test before the regex
             Matcher m = jaTerm(k).matcher(work);
             if (!m.find()) continue;
+            //magi.237: a user term of one kanji (目, 指, 額) only as a word of its own, not inside a compound (目指す,
+            //増額): it was given to Nano and PLaMo as a term of the sentence (device 12-10 12:07:29)
+            if (!req.get(k) && k.length() == 1 && isHan(k.charAt(0))) {
+                boolean alone = false;
+                do { if (!hanAt(ja, m.start() - 1) && !hanAt(ja, m.end())) { alone = true; break; } } while (m.find());
+                if (!alone) continue;
+                m = jaTerm(k).matcher(work);
+                m.find();
+            }
             at.add(new int[]{m.start(), out.size()});
             out.add(new Term(k, all.get(k), req.get(k)));
             do { for (int i = m.start(); i < m.end(); i++) work.setCharAt(i, '\u0000'); } while (m.find());
@@ -267,6 +276,9 @@ public final class Glossary {
     });
 
     /** A Japanese term not followed by a derivational suffix (日本語 is not 日本); compiled once per term. */
+    private static boolean isHan(char c) { return Character.UnicodeScript.of(c) == Character.UnicodeScript.HAN; }
+    private static boolean hanAt(String s, int i) { return i >= 0 && i < s.length() && isHan(s.charAt(i)); }
+
     static Pattern jaTerm(String k) {
         Pattern p = JA_TERM_CACHE.get(k);
         if (p == null) {
