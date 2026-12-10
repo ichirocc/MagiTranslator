@@ -231,10 +231,21 @@ public abstract class GeneralActivity extends AppCompatActivity {
         missingMadladDialog.show();
     }
 
+    private long lastMemoryNotice = 0;
+
     public void onError(int reason, long value) {
         if (reason == ErrorCodes.ERROR_MISSING_MADLAD) {
             showMissingMadladDialog();
             return;
+        }
+        //magi.243: the conversation modes reached here with a translation's OUT_OF_MEMORY and it was dropped (only the
+        //text screen showed it): device 12-10, 12 failures without a word. Shown at most once a minute
+        if (reason == ErrorCodes.ERROR_OUT_OF_MEMORY) {
+            long now = android.os.SystemClock.elapsedRealtime();
+            if (now - lastMemoryNotice > 60_000L || lastMemoryNotice == 0) {
+                lastMemoryNotice = now;
+                runOnUiThread(() -> android.widget.Toast.makeText(this, R.string.error_translation_out_of_memory, android.widget.Toast.LENGTH_LONG).show());
+            }
         }
         /*switch (reason) {
             case ErrorCodes.MISSING_PLAY_SERVICES: {

@@ -885,7 +885,15 @@ public class Translator extends NeuralNetworkApi {
             if (oldMode != -1 && oldMode != MOZILLA) {
                 onnxTranslationModelCleanup(oldMode);
             }
-            if (!MemoryGuard.hasRoomFor(global, MemoryGuard.sizeOf(modelFilesFor(newMode)))) {
+            long need = MemoryGuard.sizeOf(modelFilesFor(newMode));
+            //magi.243: device 12-10 20:49-21:08 (ja+vi, app in the background, Gemini Nano blocked there): HY-MT
+            //(2021 MB) refused 12 times for 1561-1616 MB free while PLaMo (Japanese -> Nepali, ~550 MB) stayed loaded
+            //unused. PLaMo is closed first (loaded again by the next sentence that needs it) and the room asked again
+            if (!MemoryGuard.hasRoomFor(global, need) && plamoEngine != null) {
+                android.util.Log.i("translation", "not enough memory for model " + newMode + ": PLaMo closed to make room");
+                closePlamo();
+            }
+            if (!MemoryGuard.hasRoomFor(global, need)) {
                 //refuse the load instead of letting the low-memory killer end the process (spec v2 part 11)
                 mode = -1;
                 releasedMode = newMode;
