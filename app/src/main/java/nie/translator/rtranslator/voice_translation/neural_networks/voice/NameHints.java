@@ -356,6 +356,8 @@ public final class NameHints {
         for (int i = 0; i < NAGANO.length; i += 2) out.add(new String[]{NAGANO[i + 1], NAGANO[i]});
         return out;
     }
+    /** built-in surnames whose hiragana reading is a common word before さん (ながいさんぽ): matched in katakana only */
+    private static final java.util.Set<String> HIRAGANA_COMMON_WORDS = new java.util.HashSet<>(java.util.Arrays.asList("ナガイ"));
     private static final java.util.regex.Pattern NAGANO_KANA;
     static {
         java.util.List<String> keys = new java.util.ArrayList<>();
@@ -364,7 +366,8 @@ public final class NameHints {
             NAGANO_BY_READING.put(kata, NAGANO[i + 1]);
             keys.add(kata);
             //a 2-kana hiragana reading is too often the end of another word (おはらさん, こもりさん): katakana only
-            if (kata.length() >= 3) {
+            //desk check magi.235: ながい is also 長い (ながいさんぽ = 長い散歩 became 永井さんぽ): katakana only
+            if (kata.length() >= 3 && !HIRAGANA_COMMON_WORDS.contains(kata)) {
                 NAGANO_BY_READING.put(hira, NAGANO[i + 1]);
                 keys.add(hira);
             }

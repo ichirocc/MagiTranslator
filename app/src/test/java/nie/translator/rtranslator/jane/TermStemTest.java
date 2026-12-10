@@ -12,6 +12,7 @@ public class TermStemTest {
         yes(TranslationValidator.containsTermLoose("बेडबाट ह्वीलचियरमा सार्ने काम", "सार्नु"), "सार्नु in सार्ने");
         yes(!TranslationValidator.containsTermLoose("भात खान्छु।", "खानु"), "a 2-letter stem (खा) does not count");
         yes(!TranslationValidator.containsTermLoose("ढोका ढक्नुहोस्।", "पक्का गर्नु"), "another verb: missing");
+        yes(!TranslationValidator.containsTermLoose("नियम अनुसार काम गर्छु।", "सार्नु"), "सार्नु not in अनुसार (a word start only)");
         yes(TranslationValidator.containsTermLoose("ह्वीलचियर", "ह्वीलचियर"), "a noun as before");
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");

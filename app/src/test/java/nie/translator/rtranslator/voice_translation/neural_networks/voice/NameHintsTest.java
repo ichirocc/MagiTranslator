@@ -36,6 +36,8 @@ public class NameHintsTest {
         check("ホリが深い".equals(NameHints.builtInFix("ホリが深い")), "short reading only before an honorific");
         check("岡田さんと望月さん".equals(NameHints.builtInFix("オカダさんとモチヅキさん")), "magi.235 surnames: " + NameHints.builtInFix("オカダさんとモチヅキさん"));
         check("長谷川さま".equals(NameHints.builtInFix("はせがわさま")), "magi.235 hiragana reading: " + NameHints.builtInFix("はせがわさま"));
+        check("ながいさんぽ".equals(NameHints.builtInFix("ながいさんぽ")), "desk check: ながい (長い) not 永井: " + NameHints.builtInFix("ながいさんぽ"));
+        check("永井さん".equals(NameHints.builtInFix("ナガイさん")), "ナガイさん still 永井さん");
         check("チバに行く".equals(NameHints.builtInFix("チバに行く")), "magi.235: no honorific, no change");
         // magi.197: a long vowel / small tsu added to a built-in name (device 12-08 07:19)
         check("古田さんをベッドから".equals(NameHints.builtInFix("フルターさんをベッドから")), "フルターさん -> 古田さん: " + NameHints.builtInFix("フルターさんをベッドから"));

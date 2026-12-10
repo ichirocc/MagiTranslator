@@ -294,7 +294,12 @@ public final class TranslationValidator {
         //गर्नेछु / पक्का गरी): its stem counts. Device 12-10: Nano's right answers were rejected (TERM_MISSING पक्का
         //गर्नु) and the sentence went to PLaMo (7-27 s). The stem is kept only when long enough not to be anywhere
         String stem = verbStem(w);
-        return stem != null && t.contains(stem);
+        if (stem == null) return false;
+        //desk check: at the start of a word only (सार is in अनुसार and संसार, which are everywhere)
+        for (int i = t.indexOf(stem); i >= 0; i = t.indexOf(stem, i + 1)) {
+            if (i == 0 || t.charAt(i - 1) < '\u0900' || t.charAt(i - 1) > '\u097F') return true;
+        }
+        return false;
     }
 
     /** the stem of a Nepali infinitive (…नु, dropping a halant before it), or null when too short to be specific */
