@@ -202,6 +202,8 @@ public class JaCareAsrFixTest {
         eq("リフトを使ってベッドに移動してください。", JaCareAsrFix.fix("リュフトを使ってベッドに動してください。"));
         eq("前の誤認識に引きずられます", JaCareAsrFix.fix("前の5人式に引きずられます"));
         eq("今に見ていろ。", JaCareAsrFix.fix("今に見ていろ。"));
+        eq("1人用の昇降テーブル", JaCareAsrFix.fix("1人用の商工テーブル"));
+        eq("商工会議所", JaCareAsrFix.fix("商工会議所"));
         eq("鈴木さんは、ベッドに移乗してください。", JaCareAsrFix.fix("鈴木さんは、ベッドに上乗せください。"));
         eq("2上します", JaCareAsrFix.fix("2上します"));
     }

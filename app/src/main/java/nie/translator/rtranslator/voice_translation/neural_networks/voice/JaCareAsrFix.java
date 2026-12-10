@@ -179,6 +179,8 @@ public final class JaCareAsrFix {
             Pattern.compile(PLACE + "(に|へ)動(?=し|す|さ)"),
             // 「前の5人式に引きずられます」 (誤認識, ごにんしき)
             Pattern.compile("[5５五]人式"),
+            // 「1人用の商工テーブル」 (昇降テーブル, a height-adjustable table; Ken's table, 10:00:38)
+            Pattern.compile("商工(?=テーブル|台|机)"),
     };
     private static final String[] TO = {"$1$2移乗", "$1$2移乗を", "移乗$2", "$1の移乗を", "移乗を", "目薬",
             "$1$2介助", "$1清拭", "口腔", "誤嚥", "嚥下", "更衣", "端座位", "摘便", "胃ろう",
@@ -198,7 +200,7 @@ public final class JaCareAsrFix {
             "$1$2介助", "褥瘡",
             "$1に移乗", "$1$2移乗して", "$1。",
             "ベッド", "入室", "様子を", "車椅子", "ユマニチュード", "技法",
-            "ユマニチュードの技法", "リフト", "$1$2移動", "誤認識"};
+            "ユマニチュードの技法", "リフト", "$1$2移動", "誤認識", "昇降"};
 
     /** the rules here, then the care phrase frames (magi.173, CareFrameFix) */
     /**
