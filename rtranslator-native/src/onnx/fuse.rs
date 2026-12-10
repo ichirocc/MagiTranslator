@@ -330,9 +330,128 @@ fn fuse_quantized_matmul(g: &mut Graph) -> bool {
     false
 }
 
-/// magi.242: the rewrites of BASIC level and above that keep the arithmetic exactly (one so far)
+/// magi.246 (NEON stage 3, B for the convolutions): a 1x1 ConvInteger of quantize_dynamic's form,
+/// Transpose(h, [0,2,1]) -> DynamicQuantizeLinear -> ConvInteger(W [Co,Ci,1]) -> Cast -> Mul(x_scale*w_scale)
+/// [-> Add(Reshape(bias))], is the product h · Wᵀ: DynamicQuantizeMatMul(h, Wᵀ, w_scale, wz, bias) and a Transpose
+/// back to [1, Co, T]. The quantization of h equals that of its transpose (the same values), the integer sums and
+/// the f32 epilogue are the same: identical outputs (Parakeet's 48 pointwise convolutions; fingerprint checked).
+fn fuse_quantized_conv1x1(g: &mut Graph) -> bool {
+    let Some((del, n, back, front, inits)) = plan_quantized_conv1x1(g) else { return false };
+    for (k, v) in inits { g.initializers.insert(k, v); }
+    let pos = *del.iter().max().unwrap();
+    replace(g, &del, n);
+    let at = pos - del.iter().filter(|&&d| d < pos).count();   //the fused node's index
+    let mut back = back;
+    back.const_inputs = vec![false];
+    g.nodes.insert(at + 1, back);
+    if let Some(mut f) = front {   //the activation turned to [1, T, Ci] first (its producer comes before)
+        f.const_inputs = vec![false];
+        g.nodes.insert(at, f);
+    }
+    true
+}
+
+#[allow(clippy::type_complexity)]
+fn plan_quantized_conv1x1(g: &Graph) -> Option<(Vec<usize>, Node, Node, Option<Node>, Vec<(String, Tensor)>)> {
+    let ix = index(g);
+    let used = |v: &str| ix.uses.get(v).copied().unwrap_or(0);
+    for (mi, m) in g.nodes.iter().enumerate() {
+        if m.op_type != "ConvInteger" || !m.domain.is_empty() || m.inputs.len() < 3 { continue; }
+        if m.attr_i("group", 1) != 1 { continue; }
+        if m.attr_ints("strides").is_some_and(|v| v.iter().any(|&s| s != 1))
+            || m.attr_ints("dilations").is_some_and(|v| v.iter().any(|&s| s != 1))
+            || m.attr_ints("pads").is_some_and(|v| v.iter().any(|&s| s != 0))
+            || m.attr_s("auto_pad").is_some_and(|a| a != b"NOTSET") { continue; }
+        let Some(wt) = g.initializers.get(&m.inputs[1]) else { continue };
+        if wt.shape.len() != 3 || wt.shape[2] != 1 { continue; }
+        let (co, ci) = (wt.shape[0], wt.shape[1]);
+        let xq = &m.inputs[0];
+        let Some(&qi) = ix.prod.get(xq) else { continue };
+        let q = &g.nodes[qi];
+        if q.op_type != "DynamicQuantizeLinear" || q.outputs.len() != 3 || q.outputs[0] != *xq || m.inputs[2] != q.outputs[2] { continue; }
+        let own_quant = used(xq) == 1 && used(&q.outputs[1]) == 1 && used(&q.outputs[2]) == 1;
+        // its input: the [1, T, Ci] activation transposed to [1, Ci, T] (pointwise_conv1), else [1, Ci, T] made by
+        // another node (pointwise_conv2, after the depthwise convolution): transposed here first
+        let tq = ix.prod.get(&q.inputs[0]).map(|&ti| (ti, &g.nodes[ti])).filter(|(_, t)| t.op_type == "Transpose" && t.attr_ints("perm") == Some(&[0, 2, 1][..]));
+        let mut front: Option<Node> = None;
+        let h = match tq {
+            Some((_, t)) => t.inputs[0].clone(),
+            None => {
+                let hn = format!("{}/rt_rows_in", q.inputs[0]);
+                front = Some(node("Transpose", "", format!("{}/ConvAsDynamicQuantizeMatMul/front", m.name), vec![q.inputs[0].clone()], vec![hn.clone()], vec![("perm", Attr::Ints(vec![0, 2, 1]))]));
+                hn
+            }
+        };
+        let wz = m.inputs.get(3).cloned().unwrap_or_default();
+        if !wz.is_empty() && !g.initializers.get(&wz).is_some_and(|z| z.len() == 1 || z.len() == co) { continue; }
+        let Some(ci_) = sole_consumer(g, &ix, &m.outputs[0]) else { continue };
+        let c = &g.nodes[ci_];
+        if c.op_type != "Cast" || c.attr_i("to", 0) != 1 { continue; }
+        let Some(li) = sole_consumer(g, &ix, &c.outputs[0]) else { continue };
+        let l = &g.nodes[li];
+        if l.op_type != "Mul" || !l.domain.is_empty() { continue; }
+        let Some(sv) = other(l, &c.outputs[0]) else { continue };
+        let Some(&si) = ix.prod.get(sv) else { continue };
+        let sm = &g.nodes[si];
+        if sm.op_type != "Mul" || !sm.domain.is_empty() || used(sv) != 1 { continue; }
+        let Some(ws) = other(sm, &q.outputs[1]) else { continue };
+        let Some(wst) = g.initializers.get(ws) else { continue };
+        let Data::F32(wsv) = &wst.data else { continue };
+        if !(wsv.len() == 1 || wsv.len() == co) { continue; }
+        // a bias: Add(., Reshape(bias [Co], shape)) or Add(., bias of Co values)
+        let mut del = vec![mi, si, ci_, li];
+        let mut bias: Option<Vec<f32>> = None;
+        let mut out = l.outputs[0].clone();
+        if let Some(ai) = sole_consumer(g, &ix, &l.outputs[0]) {
+            let a = &g.nodes[ai];
+            if a.op_type == "Add" && a.domain.is_empty() {
+                if let Some(b) = other(a, &l.outputs[0]) {
+                    let direct = g.initializers.get(b);
+                    let via = ix.prod.get(b).map(|&ri| &g.nodes[ri]).filter(|r| r.op_type == "Reshape" && used(b) == 1)
+                        .and_then(|r| g.initializers.get(&r.inputs[0]).map(|t| (t, ix.prod[b])));
+                    let src = direct.map(|t| (t, None)).or(via.map(|(t, ri)| (t, Some(ri))));
+                    if let Some((bt, ri)) = src {
+                        if let Data::F32(bv) = &bt.data {
+                            if bv.len() == co {
+                                bias = Some(bv.clone());
+                                out = a.outputs[0].clone();
+                                del.push(ai);
+                                if let Some(ri) = ri { del.push(ri); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if own_quant { del.push(qi); if let Some((ti, t)) = tq { if used(&t.outputs[0]) == 1 { del.push(ti); } } }
+        // new constants: Wᵀ [Ci, Co], the scale as one or Co values, the bias [Co]
+        let base = m.inputs[1].clone();
+        let wt_name = format!("{base}/rt_transposed");
+        let wt_t = match &wt.data {
+            Data::I8(v) => Tensor { shape: vec![ci, co], data: Data::I8((0..ci * co).map(|k| v[(k % co) * ci + k / co]).collect()) },
+            Data::U8(v) => Tensor { shape: vec![ci, co], data: Data::U8((0..ci * co).map(|k| v[(k % co) * ci + k / co]).collect()) },
+            _ => continue,
+        };
+        let ws_name = format!("{base}/rt_scale");
+        let ws_t = Tensor::f32(if wsv.len() == 1 { vec![] } else { vec![co] }, wsv.clone());
+        let mut inputs = vec![h, wt_name.clone(), ws_name.clone(), wz];
+        let mut inits = vec![(wt_name, wt_t), (ws_name, ws_t)];
+        let bias_name = format!("{base}/rt_bias");
+        if let Some(b) = bias { inits.push((bias_name.clone(), Tensor::f32(vec![co], b))); inputs.push(bias_name); }
+        let mid = format!("{out}/rt_rows");
+        let mut n = node("DynamicQuantizeMatMul", "com.microsoft", format!("{}/ConvAsDynamicQuantizeMatMul/", m.name), inputs, vec![mid.clone()], vec![]);
+        for (k, v) in &q.attrs { n.attrs.insert(k.clone(), v.clone()); }
+        let back = node("Transpose", "", format!("{}/ConvAsDynamicQuantizeMatMul/back", m.name), vec![mid], vec![out], vec![("perm", Attr::Ints(vec![0, 2, 1]))]);
+        // both where the last removed node was (all their inputs are produced before it)
+        return Some((del, n, back, front, inits));
+    }
+    None
+}
+
+/// magi.242: the rewrites of BASIC level and above that keep the arithmetic exactly
 pub fn basic(g: &mut Graph) {
     while fuse_quantized_matmul(g) {}
+    while fuse_quantized_conv1x1(g) {}   //magi.246
     // a shared quantization whose products were all fused: nothing reads it any more
     let ix = index(g);
     g.nodes.retain(|n| !(n.op_type == "DynamicQuantizeLinear" && n.outputs.iter().all(|o| ix.uses.get(o).copied().unwrap_or(0) == 0)));
