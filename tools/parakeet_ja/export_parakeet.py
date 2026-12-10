@@ -66,6 +66,12 @@ def main():
     print(json.dumps(conf, indent=1))
     json.dump(conf, open(os.path.join(a.out, "config.json"), "w"), indent=1)
 
+    # the export's input example is longer than the positional table (10073 vs 5073 frames): the table is widened
+    # first (the shipped model then takes parts of any length the app cuts, 30 s at most)
+    try:
+        m.encoder.update_max_seq_length(seq_length=12000, device=next(m.parameters()).device)
+    except Exception as e:
+        print("update_max_seq_length:", e)
     # NeMo's own export: encoder-model.onnx and decoder_joint-model.onnx
     path = os.path.join(a.out, "model.onnx")
     m.export(path, onnx_opset_version=17, check_trace=False)
