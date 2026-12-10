@@ -54,6 +54,7 @@ public final class ModelSources {
         m.put("HY-MT.zip", "15d5dd9b0634fa0daac27fd50a06ec46c940eaadac2409d51361d3aa0ce3aff8");
         m.put("Whisper_ne_v2.zip", "0f510d8a50f177a48e93c946c354dff3a44e41d7f694ec7ae13f320b57c1ec84");
         m.put("Parakeet_ja_v2.zip", "f0d579a332cce9a8fddd723aca6eafe0233d0cd81a3bbee7684dc2cfdc185c85");   //magi.240
+        m.put("Parakeet_ja_v3.zip", "b2824ffbc3d5a46f43c6f4606f652dfd261cbae6b29957f57448393c958048d0");   //magi.248: decoder + joint apart
         m.put("Whisper_ne_v3.zip", "7a0db407d4703b1e96d009ea216a2ec00a46e59405c0befa8fe4d53ade844d10");
         SHA256 = Collections.unmodifiableMap(m);
     }
