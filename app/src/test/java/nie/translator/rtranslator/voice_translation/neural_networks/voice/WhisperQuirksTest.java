@@ -17,6 +17,12 @@ public class WhisperQuirksTest {
         yes("田中さんが「痛い」と言っています。".equals(WhisperQuirks.unquoted("田中さんが「痛い」と言っています。")), "inner quote kept");
         yes("".equals(WhisperQuirks.unquoted("「」")), "empty quotes: nothing left (desk check)");
         yes("".equals(WhisperQuirks.unquoted("「 」「」。")), "blank segments: nothing left");
+        yes(WhisperQuirks.keepPrompted("リフトを使ってベッドに移動してください。ユマニチュードの技法を使ってケアを進めてください。", -0.015,
+                "リュフトを使ってベッドに動してください。今に中止の技法を使ってケアを進めてください。", -0.198), "09:51:07: the first pass kept");
+        yes(!WhisperQuirks.keepPrompted("ユマニチュードの技法を使ってケアを進めてください。", -0.21, "(音)", -1.72), "retry heard a tag: not kept");
+        yes(!WhisperQuirks.keepPrompted("お薬を入れてください。", -1.24, "お薬を入れてください。", -1.5), "first pass unsure: not kept");
+        yes(!WhisperQuirks.keepPrompted("ノックは3回行い様子を3秒確認します。", -0.1, "雨が降っています。", -0.3), "other words: not kept");
+        yes(!WhisperQuirks.keepPrompted("入室します。", -0.2, "入室します。", -0.1), "retry surer: the retry stands");
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

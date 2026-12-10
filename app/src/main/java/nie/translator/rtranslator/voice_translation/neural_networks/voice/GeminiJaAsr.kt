@@ -174,6 +174,13 @@ object GeminiJaAsr {
     /** where the part's WAV is written (set by prepare(Context)/init) */
     @Volatile private var cacheDir: java.io.File? = null
 
+    /** magi.233: the parts Gemini answered "nothing heard" (by the audio array: the recognizer passes the same one) */
+    private val heardNothingParts = java.util.Collections.synchronizedMap(java.util.WeakHashMap<FloatArray, Boolean>())
+
+    /** whether Gemini answered "nothing heard" for [audio] (false when it failed, was skipped or not asked) */
+    @JvmStatic
+    fun heardNothing(audio: FloatArray?): Boolean = audio != null && heardNothingParts[audio] == true
+
     @JvmStatic
     fun init(context: Context) { cacheDir = context.cacheDir; appContext = context.applicationContext }
 
@@ -278,6 +285,7 @@ object GeminiJaAsr {
         //magi.229: a limit (runtime limit, battery quota, BUSY with a retryDelay) starts the shared pause right here
         val limit = error != null && AiCoreGate.reportError("gemini_asr[${l.code}]", errorCause, error)
         val realFailure = !limit && (verdict == "timeout" || verdict.startsWith("error") || (interrupted && ms >= waitMs(raw) - 500L))
+        if (verdict == "nothing heard") heardNothingParts[raw] = true
         if (verdict == "ok" || verdict == "nothing heard") {
             l.failStreak = 0
             AiCoreGate.answeredAsr()

@@ -29,6 +29,32 @@ public final class WhisperQuirks {
         return quotedOnly(text) && score < QUOTED_MIN_SCORE;
     }
 
+    /** magi.233: the first pass is kept from at least this score */
+    public static final double KEEP_PROMPTED_SCORE = -0.3;
+
+    /**
+     * magi.233: whether the prompted first pass is kept over its retry without the prompt: it was sure (score at least
+     * {@link #KEEP_PROMPTED_SCORE}) and surer than the retry, and the retry heard the same words (at least half of its
+     * character pairs are in the first pass), so the speech was real and said again, not the prompt written out on
+     * silence (then the retry finds a tag, a syllable or other words).
+     */
+    public static boolean keepPrompted(String prompted, double promptedScore, String retry, double retryScore) {
+        if (prompted == null || retry == null || promptedScore < KEEP_PROMPTED_SCORE || promptedScore <= retryScore) return false;
+        String a = letters(prompted), b = letters(retry);
+        if (b.length() < 4 || a.length() < 4) return false;
+        java.util.Set<String> pairs = new java.util.HashSet<>();
+        for (int i = 0; i + 1 < a.length(); i++) pairs.add(a.substring(i, i + 2));
+        int shared = 0, all = 0;
+        for (int i = 0; i + 1 < b.length(); i++) { all++; if (pairs.contains(b.substring(i, i + 2))) shared++; }
+        return all > 0 && shared * 2 >= all;
+    }
+
+    private static String letters(String s) {
+        StringBuilder b = new StringBuilder();
+        s.codePoints().filter(Character::isLetterOrDigit).forEach(b::appendCodePoint);
+        return b.toString();
+    }
+
     /** the text without the quotes when it is all in quotes (segments joined as sentences; "" for empty quotes), else as it is */
     public static String unquoted(String text) {
         if (!quotedOnly(text)) return text;
