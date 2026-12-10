@@ -68,8 +68,22 @@ public final class AsrArbiter {
     /** a phrase of 3+ characters said 3+ times in a row */
     private static final java.util.regex.Pattern LOOP = java.util.regex.Pattern.compile("(.{3,}?)(?:[、。,\\s]*\\1){2,}");
 
-    private static boolean latin(String s) {
+    private static boolean anyLatin(String s) {
         return CARE_ABBREVIATIONS.matcher(s).replaceAll("").matches(LATIN);
+    }
+
+    /** magi.239: Latin noise only when the letters are mostly Latin ("Thank you."): a Japanese sentence with a model
+     *  or a name in letters (device 12-10 13:46 「認められた特許技術 FTC 比例制御回路」, Whisper empty) was dropped */
+    private static boolean latin(String s) {
+        String t = CARE_ABBREVIATIONS.matcher(s).replaceAll("");
+        if (!t.matches(LATIN)) return false;
+        int latin = 0, ja = 0;
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= 'Ａ' && c <= 'Ｚ') || (c >= 'ａ' && c <= 'ｚ')) latin++;
+            else if ((c >= '\u3040' && c <= '\u30FF') || Character.UnicodeScript.of(c) == Character.UnicodeScript.HAN) ja++;
+        }
+        return latin >= ja;
     }
 
     private static boolean endingOrLoop(String s, StringBuilder kind) {
@@ -136,7 +150,7 @@ public final class AsrArbiter {
         }
         StringBuilder why = new StringBuilder();
         int g = points(gemini, whisper, names, previous, true), w = points(whisper, gemini, names, previous, false);
-        if (latin(gemini) && !latin(whisper)) { g -= 3; why.append(" g-latin"); }
+        if (anyLatin(gemini) && !anyLatin(whisper)) { g -= 3; why.append(" g-latin"); }   //beside Whisper's text: any letters count (「Then ちゃん」)
         //magi.212: with Whisper's text there, by the length with sound (「はい」 in 6 s of kept silence is not tiny).
         //Whisper empty (above) stays on the clip length: a click in 6 s of noise has little sound too (desk check)
         if (tiny && voicedMs >= 4000 && letters(whisper) > letters(gemini)) { g -= 2; why.append(" g-tiny"); }
