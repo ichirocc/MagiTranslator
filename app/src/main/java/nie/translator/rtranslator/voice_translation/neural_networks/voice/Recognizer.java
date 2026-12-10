@@ -655,6 +655,12 @@ public class Recognizer extends NeuralNetworkApi {
             }
         }
         DataContainer data = polled;
+        //magi.240: a Japanese part is recognised by Parakeet (setting parakeetJa, model downloaded) instead of Whisper;
+        //Gemini's comparison (notifyResult) and everything after the text stay as they are
+        if (data != null && !data.reportAsMulti && !data.neDual && data.languageCode2 == null
+                && "ja".equals(bareLanguage(data.languageCode)) && ParakeetJa.enabled(global) && ensureParakeet()) {
+            if (recognizeWithParakeet(data)) data = null;
+        }
         final boolean useNeModel = data != null && data.neDual && ensureNeModel();
         final OrtSession encSession = useNeModel ? neEncoderSession : encoderSession;
         final OrtSession cInitSession = useNeModel ? neCacheInitSession : cacheInitSession;
@@ -1655,6 +1661,69 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     /** Lazily loads the Nepali Whisper (files/Whisper_ne/). Returns false (base model is used) when absent or broken. */
+    // ===== magi.240: Parakeet ja =====
+    @Nullable
+    private ParakeetJa parakeet;
+    private boolean parakeetTried = false;
+
+    /** loads Parakeet once (on the recognizer thread); false when it cannot be used (Whisper then recognises) */
+    private boolean ensureParakeet() {
+        if (parakeet != null) return true;
+        if (parakeetTried) return false;
+        parakeetTried = true;
+        if (!nie.translator.rtranslator.tools.MemoryGuard.hasRoomFor(global,
+                nie.translator.rtranslator.tools.MemoryGuard.sizeOf(ParakeetJa.dir(global)))) {
+            parakeetTried = false;   //try again later
+            android.util.Log.w("parakeet_ja", "not enough free memory: Whisper used");
+            return false;
+        }
+        parakeet = ParakeetJa.load(global, onnxEnv);
+        return parakeet != null;
+    }
+
+    /** recognises a Japanese part with Parakeet and reports it as Whisper's result would be; false on an error */
+    private boolean recognizeWithParakeet(DataContainer data) {
+        //a translation generating on the same cores: waited for, as Whisper does (magi.224)
+        if (nie.translator.rtranslator.plamo.PlamoEngine.generating) {
+            active = false;
+            long w0 = SystemClock.elapsedRealtime();
+            while (nie.translator.rtranslator.plamo.PlamoEngine.generating && SystemClock.elapsedRealtime() - w0 < TRANSLATION_WAIT_MS
+                    && data.gen == generation.get()) {
+                try { Thread.sleep(20); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
+            }
+            active = true;
+            android.util.Log.i("queue", "recognition waited " + (SystemClock.elapsedRealtime() - w0) + " ms for the translation generating");
+        }
+        long t0 = SystemClock.elapsedRealtime();
+        ParakeetJa.Result r = parakeet.transcribe(data.data);
+        if (r == null) return false;   //logged: Whisper recognises this part
+        long ms = SystemClock.elapsedRealtime() - t0;
+        long audioMs = data.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0];
+        dumpAudio(data);
+        String text = r.text.isEmpty() ? UNDEFINED_TEXT : r.text;
+        android.util.Log.i("result", "result: " + nie.translator.rtranslator.tools.PrivacyLog.text(text));
+        android.util.Log.i("score", "score: " + r.score);
+        android.util.Log.i("parakeet_ja", "ok in " + ms + " ms (features " + r.featMs + ", encoder " + r.encMs + ", decoding " + r.decMs
+                + " ms; " + r.frames + " frames, " + r.tokens + " tokens) for " + audioMs + " ms of audio");
+        android.util.Log.i("metrics", "asr engine=parakeet lang=ja audio_ms=" + audioMs + " ms=" + ms + " rtf="
+                + (audioMs == 0 ? 0 : Math.round(ms * 100.0 / audioMs) / 100.0) + " enc_ms=" + r.encMs + " dec_ms=" + r.decMs
+                + " frames=" + r.frames + " tokens=" + r.tokens);
+        if (data.gen != generation.get()) {
+            notifyResult(UNDEFINED_TEXT, data.languageCode, 0, true);
+            return true;
+        }
+        if (!UNDEFINED_TEXT.equals(text) && r.score < MIN_SCORE) {
+            android.util.Log.i("result", "dropped: too unsure (score " + r.score + " < " + MIN_SCORE + ")");
+            text = UNDEFINED_TEXT;
+        }
+        if (!UNDEFINED_TEXT.equals(text)) {
+            rememberJa(JaCareAsrFix.fix(text));   //word hints for a later part Whisper recognises
+            if (data.audioName != null) lastKeptAudio = data.audioName;
+        }
+        notifyResult(text, data.languageCode, r.score, true);
+        return true;
+    }
+
     private boolean ensureNeModel() {
         if (neDecoderSession != null) return true;
         if (neModelTried && neModelRetryAt > 0 && System.currentTimeMillis() >= neModelRetryAt) { neModelTried = false; neModelRetryAt = 0; }
@@ -1898,6 +1967,7 @@ public class Recognizer extends NeuralNetworkApi {
                     }
                     session = initSession = encoderSession = cacheInitSession = cacheInitBatchSession = decoderSession = null;
                     neEncoderSession = neCacheInitSession = neDecoderSession = null;
+                    if (parakeet != null) { parakeet.close(); parakeet = null; }   //magi.240
                 }
             });
         } catch (java.util.concurrent.RejectedExecutionException alreadyDestroyed) {

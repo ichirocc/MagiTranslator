@@ -180,7 +180,7 @@ public class Global extends Application {
             android.content.SharedPreferences sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this);
             nie.translator.rtranslator.settings.AdoptedFlags.apply(sp);   //magi.182: A/B-adopted flags always on, retired ones held
             StringBuilder c = new StringBuilder("config");
-            for (String k : new String[]{"cpuSplitLanes", "cpuAdaptiveShare", "geluNeon", "npuEncoder", "npuStage1", "micNoiseSuppressor", "micVoiceRecognition", "earlySourceBubble", "whisperReducedRam", "useTatoeba", "walkieTalkieAutoTTS", "isMicAutomatic",
+            for (String k : new String[]{"cpuSplitLanes", "cpuAdaptiveShare", "geluNeon", "npuEncoder", "npuStage1", "micNoiseSuppressor", "micVoiceRecognition", "parakeetJa", "earlySourceBubble", "whisperReducedRam", "useTatoeba", "walkieTalkieAutoTTS", "isMicAutomatic",
                     "saveRecognitionAudio", "logConversationText", "geminiJaAsr", "androidJaAsr", "asrCompareJa", "dualCutInput", "geminiViAsr", "nanoJaNe", "nanoJaVi", "jaFixDraft"}) {
                 Object v = sp.getAll().get(k);
                 c.append(' ').append(k).append('=').append(v == null ? "default" : v);
@@ -497,6 +497,20 @@ public class Global extends Application {
                         nie.translator.rtranslator.downloader.ModelSources.url("Whisper_ne_v3.zip"),
                         getFilesDir().getAbsolutePath() + "/",
                         205571,
+                        true,
+                        true)
+        });
+    }
+
+    /** magi.240: Japanese speech recognition by Parakeet (DeNA parakeet-tdt_ctc-0.6b-ja-dialogue, CC BY 4.0): Parakeet_ja_v2.zip
+     *  unpacks to files/Parakeet_ja/, which Recognizer uses for Japanese (setting parakeetJa) */
+    public DownloadGroupInfo getParakeetJaDownloadInfo(){
+        return new DownloadGroupInfo(new DownloadInfo[]{
+                new DownloadInfo(
+                        "Parakeet_ja_v2.zip",
+                        nie.translator.rtranslator.downloader.ModelSources.url("Parakeet_ja_v2.zip"),
+                        getFilesDir().getAbsolutePath() + "/",
+                        539434,
                         true,
                         true)
         });
