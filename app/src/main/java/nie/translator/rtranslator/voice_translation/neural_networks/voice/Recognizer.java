@@ -1665,6 +1665,8 @@ public class Recognizer extends NeuralNetworkApi {
     @Nullable
     private ParakeetJa parakeet;
     private boolean parakeetTried = false;
+    /** set while Parakeet's result goes through notifyResult (arbitrate reads it) */
+    private boolean compareFromParakeet = false;
 
     /** loads Parakeet once (on the recognizer thread); false when it cannot be used (Whisper then recognises) */
     private boolean ensureParakeet() {
@@ -1720,7 +1722,12 @@ public class Recognizer extends NeuralNetworkApi {
             rememberJa(JaCareAsrFix.fix(text));   //word hints for a later part Whisper recognises
             if (data.audioName != null) lastKeptAudio = data.audioName;
         }
-        notifyResult(text, data.languageCode, r.score, true);
+        compareFromParakeet = true;   //for the comparison with Gemini (no prompt: not judged as copying the previous part)
+        try {
+            notifyResult(text, data.languageCode, r.score, true);
+        } finally {
+            compareFromParakeet = false;
+        }
         return true;
     }
 
@@ -2193,8 +2200,9 @@ public class Recognizer extends NeuralNetworkApi {
         //「おじさん、うん、これが、あ、」 went on to translation)
         double voicing = w == null && gf != null && !gf.trim().isEmpty() && data != null && data.data != null
                 ? Voicing.periodicity(data.data, Recorder.SAMPLE_RATE_CANDIDATES[0]) : 0;
-        AsrArbiter.Pick p = AsrArbiter.pick(gf, w, score[0], audioMs, voicedMs, names, previous, voicing);
-        String chosen = p.drop ? "drop" : p.gemini ? "gemini" : "whisper";
+        boolean fromParakeet = compareFromParakeet;
+        AsrArbiter.Pick p = AsrArbiter.pick(gf, w, score[0], audioMs, voicedMs, names, previous, voicing, !fromParakeet);
+        String chosen = p.drop ? "drop" : p.gemini ? "gemini" : fromParakeet ? "parakeet" : "whisper";
         boolean agree = gf.equals(w);
         android.util.Log.i("asr_compare", "-> " + chosen + (voicing > 0 ? " voicing " + Math.round(voicing * 100) / 100.0 : "") + " (points gemini " + p.geminiPoints + " / whisper " + p.whisperPoints
                 + ", score " + Math.round(score[0] * 100) / 100.0 + (agree ? ", same text" : "") + (p.why.isEmpty() ? "" : ", " + p.why) + "): gemini "
