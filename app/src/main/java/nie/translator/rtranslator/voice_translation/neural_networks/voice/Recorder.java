@@ -521,6 +521,17 @@ public class Recorder {
     private void executeStart() {
         pendingStart = false;
         if (destroyed || mThread != null) return;
+        //magi.239 (device 12-10 13:28): the setting was turned on after the record was opened (MIC) and stayed MIC,
+        //though its description says "from the next recording": a record of the other source is opened again here
+        if (mAudioRecord != null) {
+            boolean vr = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_VOICE_RECOGNITION_SOURCE, false);
+            int wanted = vr ? MediaRecorder.AudioSource.VOICE_RECOGNITION : MediaRecorder.AudioSource.MIC;
+            if (mAudioRecord.getAudioSource() != wanted) {
+                releaseNoiseSuppressor();
+                try { mAudioRecord.release(); } catch (Exception ignored) {}
+                mAudioRecord = null;
+            }
+        }
         if (mAudioRecord == null) {
             //the mic was busy (a call, another app) when this Recorder was built: try again now instead of staying
             //silent for the whole session
