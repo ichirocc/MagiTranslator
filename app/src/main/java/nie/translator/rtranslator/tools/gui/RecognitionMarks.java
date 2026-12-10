@@ -29,8 +29,10 @@ public final class RecognitionMarks {
     private static final String K = "[〇一二三四五六七八九十百千]";
     /** dates and times: a number with 年/月/日/時/分, a weekday, the days around today, 午前/午後 */
     private static final Pattern DATE_P = Pattern.compile(
-            "(?:" + D + "+|" + K + "+)(?:年|月|日|時半|時|分)(?:" + D + "+|" + K + "+)?(?:分|日)?"
-                    + "|[月火水木金土日]曜日?(?=[にはのもまで、。\\s]|$)"
+            //desk check: kanji numerals without 分 (十分 is "enough"); a weekday needs 曜 (水は, 火に, 毎日に are not)
+            D + "+(?:年|月|日|時半|時|分)(?:" + D + "+(?:分|日))?"
+                    + "|" + K + "+(?:年|月|日|時半|時)(?:" + K + "+(?:分|日))?"
+                    + "|[月火水木金土日]曜日?"
                     + "|一昨日|明後日|今日|明日|昨日|午前|午後|今朝|今夜|来週|先週|今週");
     /** other numbers: digits (with a unit), or kanji numerals before a counter (一緒 is not a number) */
     private static final Pattern NUMBER_P = Pattern.compile(

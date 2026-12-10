@@ -65,8 +65,14 @@ public final class Glossary {
      *  (Parakeet favours them, ParakeetHotwords); stem patterns (~) left out */
     public List<String> japaneseTerms() {
         java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
-        for (String k : userTerms.keySet()) if (!k.contains(STEM_MARK)) out.add(k);
-        for (String v : userReverse.values()) if (!v.contains(STEM_MARK)) out.add(v);
+        //desk check: the user's own files are loaded after the built-in lists, so the latest first (Parakeet keeps
+        //at most 800: a big user dictionary is not crowded out by the ~600 built-in terms)
+        List<String> keys = new ArrayList<>(userTerms.keySet());
+        java.util.Collections.reverse(keys);
+        for (String k : keys) if (!k.contains(STEM_MARK)) out.add(k);
+        List<String> rev = new ArrayList<>(userReverse.values());
+        java.util.Collections.reverse(rev);
+        for (String v : rev) if (!v.contains(STEM_MARK)) out.add(v);
         for (String k : terms.keySet()) if (!k.contains(STEM_MARK)) out.add(k);
         return new ArrayList<>(out);
     }

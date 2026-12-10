@@ -36,6 +36,12 @@ public class RecognitionMarksTest {
         is("room number", "#[205号室]", marked("205号室の方", null));
         is("money", "#[80兆円]".replace("兆", ""), marked("80円", null));
         is("percent", "#[95%]", marked("SpO2は95%", null).replace("#[2]", ""));
+        //desk check magi.242
+        is("水は is not a weekday", "", marked("水は飲みましたか", null));
+        is("毎日に is not a weekday", "", marked("毎日に散歩", null));
+        is("十分 is not a time", "", marked("十分です", null));
+        is("kanji date", "D[三月三日]", marked("三月三日に", null));
+        is("weekday short form", "D[金曜]", marked("金曜に", null));
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }
