@@ -1,0 +1,40 @@
+package nie.translator.rtranslator.voice_translation.neural_networks.voice;
+
+import java.util.Arrays;
+
+/** magi.240 (plain Java, run by the release workflow): names favoured in Parakeet's decoding */
+public class ParakeetHotwordsTest {
+    static int failures = 0;
+    static void yes(boolean ok, String what) { System.out.println((ok ? "ok   " : "FAIL ") + what); if (!ok) failures++; }
+
+    public static void main(String[] args) {
+        //0 <unk>, 1 ▁, 2 り, 3 な, 4 ちゃん, 5 ▁り, 6 は, 7 い, 8 古, 9 田, 10 古田
+        String[] vocab = {"<unk>", "▁", "り", "な", "ちゃん", "▁り", "は", "い", "古", "田", "古田"};
+        ParakeetHotwords h = new ParakeetHotwords(Arrays.asList("りなちゃん", "古田", "は", "Zed"), vocab);
+        yes(h.size() == 2, "one-character and unknown names left out: " + h.size());
+        int n = vocab.length + 1;   //blank last
+        float[] flat = new float[n];
+        float[] b = h.boosted(flat, n);
+        yes(b[2] == ParakeetHotwords.START && b[5] == ParakeetHotwords.START, "first piece (and its word-start form) +START");
+        yes(b[10] == ParakeetHotwords.START && b[8] == 0, "longest piece: 古田 is one piece");
+        yes(flat[2] == 0, "the model's logits untouched (the score stays its own)");
+        h.emitted(5);   //▁り
+        b = h.boosted(flat, n);
+        yes(b[3] == ParakeetHotwords.CONTINUE, "after り: な +CONTINUE");
+        h.emitted(6);   //は: the name broken off
+        b = h.boosted(flat, n);
+        yes(b[3] == 0 && b[2] == ParakeetHotwords.START, "broken off: back to the start");
+        h.emitted(2); h.emitted(3); h.emitted(4);   //りなちゃん complete
+        b = h.boosted(flat, n);
+        yes(b[4] == 0 && b[2] == ParakeetHotwords.START, "complete: starts again");
+        //a near tie is decided by the name, a clear choice is not
+        float[] near = new float[n]; near[6] = 0.5f; near[2] = 0f;
+        float[] nb = h.boosted(near, n);
+        yes(nb[2] > nb[6], "near tie (0.5): the name's piece wins");
+        float[] clear = new float[n]; clear[6] = 3f;
+        float[] cb = h.boosted(clear, n);
+        yes(cb[6] > cb[2], "clear choice (3.0): kept");
+        if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
+        System.out.println("ALL PASSED");
+    }
+}

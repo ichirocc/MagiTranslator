@@ -1725,6 +1725,7 @@ public class Recognizer extends NeuralNetworkApi {
         shadowData = null;
         shadowWhisper = null;
         if (d == null || w == null || parakeet == null || d.gen != generation.get()) return;
+        parakeet.setNames(ParakeetJa.nameBoost(global) ? parakeetNames() : java.util.Collections.emptyList());
         long t0 = SystemClock.elapsedRealtime();
         ParakeetJa.Result r = parakeet.transcribe(d.data);
         long pMs = SystemClock.elapsedRealtime() - t0;
@@ -1737,6 +1738,14 @@ public class Recognizer extends NeuralNetworkApi {
                 + " p_score=" + Math.round(r.score * 100) / 100.0
                 + " | whisper: " + nie.translator.rtranslator.tools.PrivacyLog.text(wt.isEmpty() ? "(none)" : wt)
                 + " / parakeet: " + nie.translator.rtranslator.tools.PrivacyLog.text(pt.isEmpty() ? "(none)" : pt));
+    }
+
+    /** the names in Settings (with the built-in ones, as the comparison with Gemini uses them) */
+    private java.util.List<String> parakeetNames() {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        for (String e : NameHints.entries(NameHints.withDefaults(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(NameHints.KEY, ""))))
+            names.add(NameHints.name(e));
+        return names;
     }
 
     /** recognises a Japanese part with Parakeet and reports it as Whisper's result would be; false on an error */
@@ -1752,6 +1761,7 @@ public class Recognizer extends NeuralNetworkApi {
             active = true;
             android.util.Log.i("queue", "recognition waited " + (SystemClock.elapsedRealtime() - w0) + " ms for the translation generating");
         }
+        parakeet.setNames(ParakeetJa.nameBoost(global) ? parakeetNames() : java.util.Collections.emptyList());
         long t0 = SystemClock.elapsedRealtime();
         ParakeetJa.Result r = parakeet.transcribe(data.data);
         if (r == null) return false;   //logged: Whisper recognises this part

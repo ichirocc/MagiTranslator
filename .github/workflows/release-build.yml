@@ -129,6 +129,8 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NeNamesTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/ParakeetFeatures.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/ParakeetFeaturesTest.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/ParakeetHotwords.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/ParakeetHotwordsTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/JaCareAsrFixTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PhraseSplitTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PromptContext.java \
@@ -167,6 +169,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.CareFrameFixTest   # 教室 -> 居室 in a care phrase
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.NeNamesTest   # names in Nano's Nepali
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.ParakeetFeaturesTest   # Parakeet ja log-mel (magi.240)
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.ParakeetHotwordsTest   # names favoured by Parakeet
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.SingingDetectorTest   # songs are not translated
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.TextHistoryTest   # text screen history
           java -cp /tmp/jtng nie.translator.rtranslator.tools.gui.FontScaleTest   # text size setting

@@ -422,4 +422,6 @@
     <string name="preference_description_parakeet_ja">On (default): Japanese is recognised by Parakeet once downloaded in the model manager (no restart needed). Off: Whisper, as before.</string>
     <string name="preference_title_parakeet_shadow_ja">Compare mode: Whisper shown, Parakeet logged</string>
     <string name="preference_description_parakeet_shadow_ja">On: Japanese is shown and translated from Whisper as before; Parakeet recognises the same audio too and both results and times go to the log (asr_model_diff). The next part waits a little. No restart needed.</string>
+    <string name="preference_title_parakeet_name_boost">Parakeet favours names</string>
+    <string name="preference_description_parakeet_name_boost">On (default): the names registered in Settings are slightly favoured when Parakeet writes the text (names of 2+ characters). A name hardly heard is not written. No restart needed.</string>
 </resources>

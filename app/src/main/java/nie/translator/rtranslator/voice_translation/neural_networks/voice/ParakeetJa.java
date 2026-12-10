@@ -88,6 +88,13 @@ final class ParakeetJa {
     /** setting (off by default): compare mode, Whisper's text used and Parakeet's logged beside it (asr_model_diff) */
     static final String KEY_SHADOW = "parakeetShadowJa";
 
+    /** setting (on by default): the names in Settings favoured while decoding (ParakeetHotwords) */
+    static final String KEY_NAMES = "parakeetNameBoost";
+
+    static boolean nameBoost(Context c) {
+        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_NAMES, true);
+    }
+
     static boolean shadow(Context c) {
         return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_SHADOW, false);
     }
@@ -184,6 +191,19 @@ final class ParakeetJa {
 
     // ------------------------------------------------------------------ recognition
 
+    @Nullable
+    private ParakeetHotwords hotwords;
+    private java.util.List<String> hotwordNames = java.util.Collections.emptyList();
+
+    /** magi.240: the names to favour (Settings, NameHints); rebuilt only when the list changed */
+    void setNames(java.util.List<String> names) {
+        if (names == null) names = java.util.Collections.emptyList();
+        if (names.equals(hotwordNames)) return;
+        hotwordNames = new java.util.ArrayList<>(names);
+        hotwords = names.isEmpty() ? null : new ParakeetHotwords(names, vocab);
+        Log.i(TAG, "names favoured: " + (hotwords == null ? 0 : hotwords.size()) + " of " + names.size());
+    }
+
     /** recognises 16 kHz mono audio; null on an error (logged) */
     @Nullable
     Result transcribe(float[] pcm) {
@@ -231,6 +251,8 @@ final class ParakeetJa {
         int last = blank;
         float[] col = new float[dModel];
         int t = 0, emitted = 0;
+        ParakeetHotwords hw = hotwords;
+        if (hw != null) hw.reset();
         try {
             while (t < encLen) {
                 for (int dd = 0; dd < dModel; dd++) col[dd] = enc[dd * frames + t];
@@ -250,8 +272,9 @@ final class ParakeetJa {
                     }
                 }
                 int nTok = vocabSize + 1;
+                float[] pickFrom = hw == null ? logits : hw.boosted(logits, nTok);   //names favoured (the score stays the model's)
                 int tok = 0;
-                for (int k = 1; k < nTok; k++) if (logits[k] > logits[tok]) tok = k;
+                for (int k = 1; k < nTok; k++) if (pickFrom[k] > pickFrom[tok]) tok = k;
                 int step = 0;
                 if (logits.length > nTok) {
                     int bestD = nTok;
@@ -266,6 +289,7 @@ final class ParakeetJa {
                     logSum += -Math.log(z);
                     tokens++;
                     if (tok < vocab.length) text.append(vocab[tok]);
+                    if (hw != null) hw.emitted(tok);
                     last = tok;
                     s1 = n1;
                     s2 = n2;
