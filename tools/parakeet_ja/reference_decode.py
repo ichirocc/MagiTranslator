@@ -160,6 +160,12 @@ class Parakeet:
         sfx = ".int8.onnx" if int8 else ".onnx"
         self.enc = ort.InferenceSession(os.path.join(d, "encoder" + sfx), so, providers=["CPUExecutionProvider"])
         self.dj = ort.InferenceSession(os.path.join(d, "decoder_joint" + sfx), so, providers=["CPUExecutionProvider"])
+        # magi.248: the split prediction network / joint, when exported (the app's path for Parakeet_ja_v3)
+        dec = os.path.join(d, "decoder" + sfx)
+        self.split = None
+        if os.path.exists(dec):
+            self.split = (ort.InferenceSession(dec, so, providers=["CPUExecutionProvider"]),
+                          ort.InferenceSession(os.path.join(d, "joint" + sfx), so, providers=["CPUExecutionProvider"]))
         self.c = json.load(open(os.path.join(d, "config.json")))
         self.vocab = [l.rstrip("\n") for l in open(os.path.join(d, "vocab.txt"), encoding="utf-8")]
         self.ei = [i.name for i in self.enc.get_inputs()]
@@ -168,6 +174,40 @@ class Parakeet:
         print("encoder", self.ei, [o.name for o in self.enc.get_outputs()], "| decoder_joint", self.di, self.do, flush=True)
         shp = [i.shape for i in self.dj.get_inputs()]
         print("decoder_joint shapes", shp, flush=True)
+
+    def split_decode(self, feats):
+        """magi.248: greedy TDT with the prediction network run once per emitted token (decoder.onnx) and the joint
+        once per frame (joint.onnx): the app's path. Same rules as __call__."""
+        c = self.c
+        dec, joint = self.split
+        enc, enc_len = self.enc.run(None, {self.ei[0]: feats[None], self.ei[1]: np.array([feats.shape[1]], dtype=np.int64)})
+        T = int(enc_len[0])
+        blank, V = c["blank"], c["vocab_size"]
+        durations = c["durations"] or [0, 1, 2, 3, 4]
+        L, H = c["pred_layers"], c["pred_hidden"]
+        h = np.zeros((L, 1, H), dtype=np.float32)
+        cc = np.zeros((L, 1, H), dtype=np.float32)
+        g, h2, c2 = dec.run(None, {"targets": np.array([[blank]], dtype=np.int32), "h_in": h, "c_in": cc})
+        toks, t, emitted, calls = [], 0, 0, 1
+        while t < T:
+            f = enc[:, :, t:t + 1].transpose(0, 2, 1)
+            logits = joint.run(None, {"encoder_frame": f, "pred": g})[0].reshape(-1)
+            tok = int(np.argmax(logits[:V + 1]))
+            step = durations[int(np.argmax(logits[V + 1:]))] if len(logits) > V + 1 else 0
+            if tok != blank:
+                toks.append(tok)
+                h, cc = h2, c2
+                g, h2, c2 = dec.run(None, {"targets": np.array([[tok]], dtype=np.int32), "h_in": h, "c_in": cc})
+                calls += 1
+                emitted += 1
+            if step > 0:
+                t += step
+                emitted = 0
+            elif tok == blank or emitted >= 10:
+                t += 1
+                emitted = 0
+        self.split_calls = calls
+        return "".join(self.vocab[i] for i in toks).replace("▁", " ").strip()
 
     def __call__(self, feats, hotwords=None, terms=()):
         c = self.c
@@ -243,8 +283,15 @@ def main():
     for i, name in enumerate(names, 1):
         x, sr = sf.read(os.path.join(a.wavdir, name), dtype="float32")
         t = time.time()
-        hyp = model(feat(x))
+        fx = feat(x)
+        hyp = model(fx)
         sec = time.time() - t
+        split_same = None
+        if model.split is not None:
+            t2 = time.time()
+            hs = model.split_decode(fx)
+            split_same = hs == hyp
+            split_sec = time.time() - t2
         nr, nh = norm(refs[name]), norm(hyp)
         d = edits(nr, nh)
         e += d
@@ -252,6 +299,10 @@ def main():
         row = {"file": name, "ref": refs[name], "hyp": hyp, "cer": round(d / max(1, len(nr)), 3), "sec": round(sec, 2),
                "audio_sec": round(len(x) / 16000, 1)}
         line = f"  [app pipeline{' int8' if a.int8 else ''}] {i}/{len(names)}  CER so far {e / max(1, r) * 100:.1f}%  {sec:.2f} s for {len(x) / 16000:.1f} s"
+        if split_same is not None:
+            row["split_same"] = split_same
+            row["split_sec"] = round(split_sec, 2)
+            line += f"  | split: same={split_same} {split_sec:.2f} s ({model.split_calls} prediction runs)"
         if nemo is not None:
             out = nemo.transcribe([os.path.join(a.wavdir, name)], batch_size=1, verbose=False)
             if isinstance(out, tuple):
@@ -262,6 +313,11 @@ def main():
             line += f"  | NeMo CER so far {en / max(1, r) * 100:.1f}%  same={nh == norm(nh2)}"
         per.append(row)
         print(line + f"  | {hyp[:30]}", flush=True)
+    if any("split_same" in p for p in per):
+        diff = [p["file"] for p in per if p.get("split_same") is False]
+        print(f"split decoder: {len(per) - len(diff)}/{len(per)} identical to decoder_joint", flush=True)
+        if diff and os.environ.get("REQUIRE_SPLIT_SAME"):
+            raise SystemExit(f"split decoder differs on {diff}")
     res = {"cer": e / max(1, r), "nemo_cer": (en / max(1, r)) if nemo is not None else None, "sec": time.time() - t0,
            "audio_sec": sum(p["audio_sec"] for p in per), "per": per}
     json.dump(res, open(a.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)

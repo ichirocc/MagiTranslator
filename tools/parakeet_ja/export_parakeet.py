@@ -7,7 +7,9 @@ Writes to --out:
     encoder.onnx        audio_signal f32[1,80,T] + length i64[1] -> outputs f32[1,1024,T'] + encoded_lengths   (NeMo export)
     decoder_joint.onnx  encoder_outputs f32[1,1024,1], targets i32[1,1], target_length i32[1], input_states_1/2
                         -> outputs f32[1,1,1,V+1+D], prednet_lengths, output_states_1/2                       (NeMo export)
-    encoder.int8.onnx, decoder_joint.int8.onnx   dynamic int8 (weights), the shipped files
+    decoder.onnx        targets i32[1,1], h_in / c_in f32[L,1,H] -> pred f32[1,1,H], h_out, c_out    (magi.248)
+    joint.onnx          encoder_frame f32[1,1,D], pred f32[1,1,H] -> logits f32[1,1,1,V+1+D]         (magi.248)
+    *.int8.onnx         dynamic int8 (weights; the LSTM stays float); shipped: encoder, decoder, joint
     vocab.txt           one SentencePiece piece per line (id = line number); blank = len(vocab)
     mel_fb.bin          f32[80*257] mel filterbank of the model's preprocessor (row major)
     window.bin          f32[400] its analysis window
@@ -83,16 +85,46 @@ def main():
             os.replace(s, os.path.join(a.out, dst))
     print(sorted(os.listdir(a.out)))
 
+    # magi.248: the prediction network and the joint as two models besides NeMo's decoder_joint. In greedy TDT the
+    # prediction network's output only changes when a token is emitted: the app runs decoder.onnx once per token and
+    # joint.int8.onnx once per frame (decoder_joint ran the LSTM again on every frame, blank or not)
+    class PredNet(torch.nn.Module):
+        def __init__(self, dec):
+            super().__init__()
+            self.dec = dec
+
+        def forward(self, targets, h, c):          # targets i32[1,1], h / c f32[L,1,H]
+            g, st = self.dec.predict(targets.long(), state=[h, c], add_sos=False, batch_size=None)
+            return g, st[0], st[1]                  # g f32[1,1,H]
+
+    class Joint(torch.nn.Module):
+        def __init__(self, joint):
+            super().__init__()
+            self.j = joint
+
+        def forward(self, f, g):                     # f f32[1,1,D] (one encoder frame), g f32[1,1,H]
+            return self.j.joint(f, g)               # f32[1,1,1,V+1+durations]
+
+    L, H, D = conf["pred_layers"], conf["pred_hidden"], conf["d_model"]
+    with torch.inference_mode():
+        tg = torch.tensor([[conf["blank"]]], dtype=torch.int32)
+        hz = torch.zeros(L, 1, H)
+        torch.onnx.export(PredNet(m.decoder).eval(), (tg, hz, hz), os.path.join(a.out, "decoder.onnx"), opset_version=17,
+                          input_names=["targets", "h_in", "c_in"], output_names=["pred", "h_out", "c_out"], dynamo=False)
+        g0, _, _ = PredNet(m.decoder).eval()(tg, hz, hz)
+        torch.onnx.export(Joint(m.joint).eval(), (torch.zeros(1, 1, D), g0), os.path.join(a.out, "joint.onnx"), opset_version=17,
+                          input_names=["encoder_frame", "pred"], output_names=["logits"], dynamo=False)
+
     import onnx
     from onnxruntime.quantization import quantize_dynamic, QuantType
-    for name in ("encoder", "decoder_joint"):
+    for name in ("encoder", "decoder_joint", "decoder", "joint"):
         src = os.path.join(a.out, name + ".onnx")
         g = onnx.load(src, load_external_data=False)
         print(name, [(i.name, [d.dim_param or d.dim_value for d in i.type.tensor_type.shape.dim]) for i in g.graph.input],
               "->", [o.name for o in g.graph.output])
         # the prediction network's LSTM stays float (the app's interpreter has LSTM, not DynamicQuantizeLSTM;
         # the decoder is small): only its MatMuls are quantised
-        kw = {"op_types_to_quantize": ["MatMul"]} if name == "decoder_joint" else {}
+        kw = {"op_types_to_quantize": ["MatMul"]} if name in ("decoder_joint", "decoder", "joint") else {}
         quantize_dynamic(src, os.path.join(a.out, name + ".int8.onnx"), weight_type=QuantType.QInt8,
                          use_external_data_format=False, **kw)
     for fn in sorted(os.listdir(a.out)):

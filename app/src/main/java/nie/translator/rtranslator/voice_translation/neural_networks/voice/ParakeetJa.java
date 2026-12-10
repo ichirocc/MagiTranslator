@@ -43,7 +43,11 @@ final class ParakeetJa {
     /** setting (on by default): Japanese parts are recognised by Parakeet once its model is downloaded */
     static final String KEY = "parakeetJa";
     static final String DIR = "Parakeet_ja";
-    private static final String[] FILES = {"encoder.int8.onnx", "decoder_joint.int8.onnx", "vocab.txt", "mel_fb.bin", "window.bin", "config.json"};
+    private static final String[] FILES = {"encoder.int8.onnx", "vocab.txt", "mel_fb.bin", "window.bin", "config.json"};
+    /** magi.248 (Parakeet_ja_v3): the prediction network and the joint apart: the LSTM runs once per emitted token
+     *  instead of on every frame (v2's decoder_joint, still read when it is what is installed) */
+    private static final String[] SPLIT = {"decoder.int8.onnx", "joint.int8.onnx"};
+    private static final String COMBINED = "decoder_joint.int8.onnx";
     /** a greedy step emits at most this many tokens on one frame before it moves on (NeMo's max_symbols) */
     private static final int MAX_SYMBOLS = 10;
 
@@ -60,7 +64,7 @@ final class ParakeetJa {
     }
 
     private final OrtEnvironment env;
-    private OrtSession encoder, decoderJoint;
+    private OrtSession encoder, decoderJoint, predNet, joint;
     private String[] vocab;
     private float[] melFb;   //[features][nFft/2+1]
     private float[] window;  //nFft, the analysis window centred
@@ -82,7 +86,7 @@ final class ParakeetJa {
         File d = dir(c);
         if (new File(d, nie.translator.rtranslator.downloader.Downloader.UNPACKING).exists()) return false;
         for (String f : FILES) if (!new File(d, f).isFile()) return false;
-        return true;
+        return split(d) || new File(d, COMBINED).isFile();
     }
 
     /** setting (off by default): compare mode, Whisper's text used and Parakeet's logged beside it (asr_model_diff) */
@@ -112,6 +116,11 @@ final class ParakeetJa {
             int[] t = prev; prev = cur; cur = t;
         }
         return prev[b.length()];
+    }
+
+    private static boolean split(File d) {
+        for (String f : SPLIT) if (!new File(d, f).isFile()) return false;
+        return true;
     }
 
     static boolean enabled(Context c) {
@@ -157,9 +166,20 @@ final class ParakeetJa {
                 so.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT);
                 so2.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT);
                 p.encoder = env.createSession(new File(d, "encoder.int8.onnx").getPath(), so);
-                p.decoderJoint = env.createSession(new File(d, "decoder_joint.int8.onnx").getPath(), so2);
+                if (split(d)) {
+                    p.predNet = env.createSession(new File(d, SPLIT[0]).getPath(), so2);
+                    p.joint = env.createSession(new File(d, SPLIT[1]).getPath(), so2);
+                } else {
+                    p.decoderJoint = env.createSession(new File(d, COMBINED).getPath(), so2);
+                }
             }
             String[] ei = p.encoder.getInputNames().toArray(new String[0]);
+            if (p.joint != null) {
+                if (ei.length < 2 || p.predNet.getInputNames().size() < 3 || p.joint.getInputNames().size() < 2) { Log.w(TAG, "unexpected inputs of the split decoder"); p.close(); return null; }
+                p.encIn0 = pick(ei, "audio_signal", 0); p.encIn1 = pick(ei, "length", 1);
+                Log.i(TAG, "loaded in " + (System.currentTimeMillis() - t0) + " ms (split decoder; vocab " + p.vocabSize + ", durations " + java.util.Arrays.toString(p.durations) + ")");
+                return p;
+            }
             String[] di = p.decoderJoint.getInputNames().toArray(new String[0]);
             if (ei.length < 2 || di.length < 5) { Log.w(TAG, "unexpected inputs " + java.util.Arrays.toString(ei) + " / " + java.util.Arrays.toString(di)); p.close(); return null; }
             //by name where NeMo's export names them, else by position (the export's order)
@@ -181,10 +201,10 @@ final class ParakeetJa {
     }
 
     void close() {
-        for (OrtSession s : new OrtSession[]{encoder, decoderJoint}) {
+        for (OrtSession s : new OrtSession[]{encoder, decoderJoint, predNet, joint}) {
             if (s != null) { try { s.close(); } catch (Exception ignored) {} }
         }
-        encoder = decoderJoint = null;
+        encoder = decoderJoint = predNet = joint = null;
     }
 
     float[][] features(float[] pcm) {
@@ -260,12 +280,20 @@ final class ParakeetJa {
         int t = 0, emitted = 0;
         ParakeetHotwords hw = hotwords;
         if (hw != null) hw.reset();
+        final boolean splitMode = joint != null;
+        float[][] pred = null;   //split: the prediction network's output and new states for (last, s1, s2)
+        int predRuns = 0;
         try {
+            if (splitMode) { pred = predict(last, s1, s2); predRuns++; }
             while (t < encLen) {
                 for (int dd = 0; dd < dModel; dd++) col[dd] = enc[dd * frames + t];
                 float[] logits;
                 float[] n1, n2;
-                try (OnnxTensor e = OnnxTensor.createTensor(env, FloatBuffer.wrap(col), new long[]{1, dModel, 1});
+                if (splitMode) {
+                    logits = jointLogits(col, pred[0]);
+                    n1 = pred[1];
+                    n2 = pred[2];
+                } else try (OnnxTensor e = OnnxTensor.createTensor(env, FloatBuffer.wrap(col), new long[]{1, dModel, 1});
                      OnnxTensor tg = OnnxTensor.createTensor(env, IntBuffer.wrap(new int[]{last}), new long[]{1, 1});
                      OnnxTensor tl = OnnxTensor.createTensor(env, IntBuffer.wrap(new int[]{1}), new long[]{1});
                      OnnxTensor a1 = OnnxTensor.createTensor(env, FloatBuffer.wrap(s1), new long[]{predLayers, 1, predHidden});
@@ -300,6 +328,7 @@ final class ParakeetJa {
                     last = tok;
                     s1 = n1;
                     s2 = n2;
+                    if (splitMode) { pred = predict(last, s1, s2); predRuns++; }
                     emitted++;
                 }
                 if (step > 0) { t += step; emitted = 0; }
@@ -310,8 +339,34 @@ final class ParakeetJa {
             return null;
         }
         long t3 = System.currentTimeMillis();
+        if (splitMode) Log.d(TAG, "decoding: " + predRuns + " prediction runs for " + encLen + " frames");
         String out = text.toString().replace('▁', ' ').trim();
         return new Result(out, tokens == 0 ? 0 : logSum / tokens, t1 - t0, t2 - t1, t3 - t2, encLen, tokens);
+    }
+
+    /** magi.248: the prediction network on the last token: {pred [H], h [L*H], c [L*H]} */
+    private float[][] predict(int last, float[] h, float[] c) throws OrtException {
+        try (OnnxTensor tg = OnnxTensor.createTensor(env, IntBuffer.wrap(new int[]{last}), new long[]{1, 1});
+             OnnxTensor a1 = OnnxTensor.createTensor(env, FloatBuffer.wrap(h), new long[]{predLayers, 1, predHidden});
+             OnnxTensor a2 = OnnxTensor.createTensor(env, FloatBuffer.wrap(c), new long[]{predLayers, 1, predHidden})) {
+            Map<String, OnnxTensor> in = new HashMap<>();
+            in.put("targets", tg); in.put("h_in", a1); in.put("c_in", a2);
+            try (OrtSession.Result r = predNet.run(in)) {
+                return new float[][]{floatsOf((OnnxTensor) r.get(0)), floatsOf((OnnxTensor) r.get(1)), floatsOf((OnnxTensor) r.get(2))};
+            }
+        }
+    }
+
+    /** magi.248: the joint of one encoder frame and the prediction: token logits, then duration logits */
+    private float[] jointLogits(float[] frame, float[] pred) throws OrtException {
+        try (OnnxTensor f = OnnxTensor.createTensor(env, FloatBuffer.wrap(frame), new long[]{1, 1, frame.length});
+             OnnxTensor g = OnnxTensor.createTensor(env, FloatBuffer.wrap(pred), new long[]{1, 1, pred.length})) {
+            Map<String, OnnxTensor> in = new HashMap<>();
+            in.put("encoder_frame", f); in.put("pred", g);
+            try (OrtSession.Result r = joint.run(in)) {
+                return floatsOf((OnnxTensor) r.get(0));
+            }
+        }
     }
 
     private static float[] floatsOf(OnnxTensor t) {
