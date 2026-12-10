@@ -34,6 +34,9 @@ public class NameHintsTest {
         check("大日方さん、上條さん".equals(NameHints.builtInFix("オビナタさん、かみじょうさん")), "built-in Nagano surnames (magi.117)");
         check("落ち着かない様子です".equals(NameHints.builtInFix("落ち着かない様子です")), "様子 is no honorific");
         check("ホリが深い".equals(NameHints.builtInFix("ホリが深い")), "short reading only before an honorific");
+        check("岡田さんと望月さん".equals(NameHints.builtInFix("オカダさんとモチヅキさん")), "magi.235 surnames: " + NameHints.builtInFix("オカダさんとモチヅキさん"));
+        check("長谷川さま".equals(NameHints.builtInFix("はせがわさま")), "magi.235 hiragana reading: " + NameHints.builtInFix("はせがわさま"));
+        check("チバに行く".equals(NameHints.builtInFix("チバに行く")), "magi.235: no honorific, no change");
         // magi.197: a long vowel / small tsu added to a built-in name (device 12-08 07:19)
         check("古田さんをベッドから".equals(NameHints.builtInFix("フルターさんをベッドから")), "フルターさん -> 古田さん: " + NameHints.builtInFix("フルターさんをベッドから"));
         check("古田さん".equals(NameHints.builtInFix("フルッタさん")), "フルッタさん -> 古田さん");
