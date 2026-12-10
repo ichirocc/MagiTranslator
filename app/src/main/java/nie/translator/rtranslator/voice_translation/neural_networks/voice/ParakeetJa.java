@@ -152,8 +152,10 @@ final class ParakeetJa {
             try (OrtSession.SessionOptions so = new OrtSession.SessionOptions(); OrtSession.SessionOptions so2 = new OrtSession.SessionOptions()) {
                 nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(so);
                 nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(so2);
-                so.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT);
-                so2.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT);
+                //magi.242 (NEON stage 3): BASIC fuses quantize -> MatMulInteger -> Cast -> Mul -> Add into one
+                //DynamicQuantizeMatMul (217 in the encoder, packed at load); the same outputs bit for bit
+                so.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT);
+                so2.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT);
                 p.encoder = env.createSession(new File(d, "encoder.int8.onnx").getPath(), so);
                 p.decoderJoint = env.createSession(new File(d, "decoder_joint.int8.onnx").getPath(), so2);
             }

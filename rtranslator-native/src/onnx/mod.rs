@@ -44,6 +44,9 @@ impl Session {
         let mut model = Model::load(path)?;
         mark_position_tables(&mut model.graph);
         mark_causal_self_attention(&mut model.graph);
+        if level >= 1 {
+            fuse::basic(&mut model.graph);   //magi.242: exact (DynamicQuantizeMatMul fusion)
+        }
         if level >= 2 {
             fuse::extended(&mut model.graph);
         }
