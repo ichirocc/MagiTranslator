@@ -94,6 +94,11 @@ public class Recorder {
      *  disable it), and studies found denoised audio transcribed worse by Whisper than the noisy original; the
      *  magi.221 comparison measured speech detection only, not the transcripts */
     public static final String KEY_NOISE_SUPPRESSOR = "micNoiseSuppressor";
+    /** magi.231: setting "micVoiceRecognition" (A/B, off): record from AudioSource.VOICE_RECOGNITION instead of MIC.
+     *  The Android CDD asks VOICE_RECOGNITION capture to have no noise reduction and no automatic gain by default and
+     *  a flat response (100 Hz - 4 kHz, +-3 dB); MIC's processing is the device's own. RTranslator's note that MIC
+     *  gave better results has no measurement behind it. Read when the recorder is created (the next recording) */
+    public static final String KEY_VOICE_RECOGNITION_SOURCE = "micVoiceRecognition";
     @Nullable private android.media.audiofx.NoiseSuppressor noiseSuppressor;
     private short[] mBufferShort;  //PCM 16bit data, used for VAD
     private int readSize;   //must be smaller than mBuffer.length or the circular mBuffer array will not work
@@ -567,7 +572,10 @@ public class Recorder {
             }
             AudioRecord audioRecord;
             try {
-                audioRecord = new AudioRecord(MediaRecorder.AudioSource.MIC, sampleRate, CHANNEL, ENCODING, minSizeInBytes);   //the option MIC produce better results than the option VOICE_RECOGNITION
+                boolean vr = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_VOICE_RECOGNITION_SOURCE, false);
+                int source = vr ? MediaRecorder.AudioSource.VOICE_RECOGNITION : MediaRecorder.AudioSource.MIC;   //RTranslator: MIC (unmeasured); magi.231 A/B
+                audioRecord = new AudioRecord(source, sampleRate, CHANNEL, ENCODING, minSizeInBytes);
+                Log.i(TAG, "audio source " + (vr ? "VOICE_RECOGNITION" : "MIC") + ", " + sampleRate + " Hz");
             } catch (IllegalArgumentException e) {   //parameters this device refuses: try the next rate
                 Log.w(TAG, "AudioRecord refused " + sampleRate + " Hz", e);
                 continue;
