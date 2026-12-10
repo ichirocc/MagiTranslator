@@ -1105,6 +1105,8 @@ public class Recognizer extends NeuralNetworkApi {
                                 //unless it is likely silence anyway (no-speech above COPY_SILENCE_NO_SPEECH and unsure): then it
                                 //is dropped without the second decode, which would only find nothing again
                                 data.noPrompt = true;
+                                data.promptedText = text;   //magi.233: the first pass, kept for the retry (WhisperQuirks.keepPrompted)
+                                data.promptedScore = outputProbability1;
                                 if (noSpeechProb1 > COPY_SILENCE_NO_SPEECH && outputProbability1 < LOGPROB_THRESHOLD) {
                                     android.util.Log.i("result", "the prompt was copied on likely silence (no speech " + noSpeechProb1 + "): dropped, not transcribed again");
                                     notifyResult(UNDEFINED_TEXT, data.languageCode, outputProbability1, true);
@@ -1118,11 +1120,35 @@ public class Recognizer extends NeuralNetworkApi {
                                     dataToRecognize.addFirst(data);
                                 }
                             } else {
+                                //magi.233 (device 12-10 09:51:07): a sentence said again was taken for a copy of the prompt (score
+                                //-0.015), and the pass without it (-0.20, 「リュフト…今に中止の技法」) was used. When the retry hears
+                                //the same words, worse, the first pass is kept; a retry that finds nothing still drops it
+                                boolean restoredPrompted = false;
+                                if (data.noPrompt && data.promptedText != null && !silent && !UNDEFINED_TEXT.equals(text)
+                                        && WhisperQuirks.keepPrompted(data.promptedText, data.promptedScore, text, outputProbability1)) {
+                                    android.util.Log.i("result", "the retry heard the same words, less sure (" + outputProbability1 + " < " + data.promptedScore + "): the first pass kept");
+                                    text = data.promptedText;
+                                    outputProbability1 = data.promptedScore;
+                                    restoredPrompted = true;
+                                }
                                 //magi.198: a sound description alone (「(バクの音)」, 「(電車の音)」) is not carried into the next part's
                                 //prompt: device 12-08 08:37:47 one came back in the next two parts as the prompt was copied
                                 boolean soundOnly = text.trim().matches("[(（\\[［【][^)）\\]］】]*[)）\\]］】][。、]?");
                                 if (!silent && !UNDEFINED_TEXT.equals(text) && !execution1HitMaxLength && !looped1 && !soundOnly) {
-                                    promptContext.remember(data.contextKey, bareLanguage(data.languageCode), content, outputProbability1);
+                                    //magi.233: the corrected text is the next part's context, not Whisper's misheard words.
+                                    //Device 12-10 09:44-09:49 (Ken: 「前の誤認識に引きずられます」): 入出 for 入室 three
+                                    //times in a row, 様相 for 様子 four times, イマニチュード twice, each carried by the prompt
+                                    java.util.List<Integer> remembered = content;
+                                    String fixedJa = "ja".equals(bareLanguage(data.languageCode)) ? JaCareAsrFix.fix(text) : text;
+                                    if (fixedJa != null && (restoredPrompted || !fixedJa.equals(text)) && detokenizer != null) {
+                                        int[] ids = detokenizer.encode(fixedJa);
+                                        if (ids != null && ids.length > 0) {
+                                            remembered = new java.util.ArrayList<>();
+                                            for (int id : ids) remembered.add(id);
+                                            android.util.Log.i("result", "the corrected text is the next prompt (" + ids.length + " tokens)");
+                                        }
+                                    }
+                                    promptContext.remember(data.contextKey, bareLanguage(data.languageCode), remembered, outputProbability1);
                                     //the care-word fixed text: a misheard 「解除」 kept 介助 out of the next part's word hints
                                     //(NameHints.builtInWordsIn finds only the right spelling; desk review magi.144)
                                     if ("ja".equals(bareLanguage(data.languageCode))) rememberJa(JaCareAsrFix.fix(text));
@@ -1996,8 +2022,15 @@ public class Recognizer extends NeuralNetworkApi {
         //desk check magi.197: a prompt-like result kept only for the comparison, and Gemini gave nothing (silence, noise,
         //no answer in time): the copy is not weighed by anything, so it is dropped as the second pass used to find
         if (isFinal && compareKeptCopy && compareGemini == null && text != null && !UNDEFINED_TEXT.equals(text)) {
-            android.util.Log.i("asr_compare", "kept prompt-like result and no Gemini text: dropped");
-            text = UNDEFINED_TEXT;
+            //magi.233 (device 12-10 09:50:34): Gemini had failed (RUNTIME_LIMITS), not heard nothing, and Whisper's sure
+            //result (-0.08) of a sentence said again was dropped. Only Gemini's "nothing heard" weighs against it
+            DataContainer cd = compareData;
+            if (cd != null && GeminiJaAsr.heardNothing(cd.data)) {
+                android.util.Log.i("asr_compare", "kept prompt-like result and Gemini heard nothing: dropped");
+                text = UNDEFINED_TEXT;
+            } else {
+                android.util.Log.i("asr_compare", "kept prompt-like result, Gemini gave no answer (not \"nothing heard\"): Whisper's result used");
+            }
         }
         if (isFinal) compareKeptCopy = false;
         if (isFinal && compareGemini != null) {
@@ -2144,6 +2177,9 @@ public class Recognizer extends NeuralNetworkApi {
         private final long queuedAtMs = SystemClock.elapsedRealtime();
         /** transcribed again without the prompt (the first pass copied it) */
         private boolean noPrompt = false;
+        /** magi.233: the first (prompted) pass's text and score, when it is transcribed again without the prompt */
+        private String promptedText = null;
+        private double promptedScore = -10;
 
         private DataContainer(float[] data, int beamSize, String languageCode){
             this.data = data;

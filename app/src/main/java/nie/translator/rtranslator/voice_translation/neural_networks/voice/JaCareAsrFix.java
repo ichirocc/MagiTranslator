@@ -172,6 +172,15 @@ public final class JaCareAsrFix {
             // 「イマニチュードの地方を使って」 (ユマニチュードの技法), translated इमानिट्युडको क्षेत्र (region)
             Pattern.compile("イマニチュード|ユマニチュウド"),
             Pattern.compile("(?<=ユマニチュードの)地方(?=を)"),
+            // magi.233 (Ken's table of the 12-10 recordings): 「今に移動の技法」「今に中止の技法」 (ユマニチュードの技法)
+            Pattern.compile("(?:今に|いまに)(?:移動|中止|チュード|ニチュード)?の技法"),
+            // 「リュフトを使ってベッドに動してください」 (リフト, 移動して): に+動して is no phrase
+            Pattern.compile("リュフト"),
+            Pattern.compile(PLACE + "(に|へ)動(?=し|す|さ)"),
+            // 「前の5人式に引きずられます」 (誤認識, ごにんしき)
+            Pattern.compile("[5５五]人式"),
+            // 「1人用の商工テーブル」 (昇降テーブル, a height-adjustable table; Ken's table, 10:00:38)
+            Pattern.compile("商工(?=テーブル|台|机)"),
     };
     private static final String[] TO = {"$1$2移乗", "$1$2移乗を", "移乗$2", "$1の移乗を", "移乗を", "目薬",
             "$1$2介助", "$1清拭", "口腔", "誤嚥", "嚥下", "更衣", "端座位", "摘便", "胃ろう",
@@ -190,7 +199,8 @@ public final class JaCareAsrFix {
             "勤務", "届",
             "$1$2介助", "褥瘡",
             "$1に移乗", "$1$2移乗して", "$1。",
-            "ベッド", "入室", "様子を", "車椅子", "ユマニチュード", "技法"};
+            "ベッド", "入室", "様子を", "車椅子", "ユマニチュード", "技法",
+            "ユマニチュードの技法", "リフト", "$1$2移動", "誤認識", "昇降"};
 
     /** the rules here, then the care phrase frames (magi.173, CareFrameFix) */
     /**
