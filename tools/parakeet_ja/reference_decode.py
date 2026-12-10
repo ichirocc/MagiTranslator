@@ -67,6 +67,54 @@ class Features:
         return mel.astype(np.float32)
 
 
+class Hotwords:
+    """mirror of ParakeetHotwords.java (magi.240): names favoured in the greedy decoding"""
+    START, CONTINUE, MIN_CHARS = 1.0, 2.5, 2
+
+    def __init__(self, names, vocab):
+        ids = {}
+        for i, v in enumerate(vocab):
+            if v and not v.startswith("<"):
+                ids.setdefault(v, i)
+        longest = max(len(v) for v in ids)
+        self.seqs, self.alt = [], []
+        for n in names:
+            n = n.strip()
+            if len(n) < self.MIN_CHARS:
+                continue
+            seq, i = [], 0
+            while i < len(n):
+                for l in range(min(longest, len(n) - i), 0, -1):
+                    if n[i:i + l] in ids:
+                        seq.append(ids[n[i:i + l]]); i += l; break
+                else:
+                    seq = None; break
+            if not seq:
+                continue
+            self.seqs.append(seq)
+            self.alt.append(ids.get("\u2581" + vocab[seq[0]], -1))
+        self.prog = [0] * len(self.seqs)
+
+    def boosted(self, logits):
+        b = logits.copy()
+        for k, s in enumerate(self.seqs):
+            p = self.prog[k]
+            add = self.START if p == 0 else self.CONTINUE
+            b[s[p]] += add
+            if p == 0 and self.alt[k] >= 0:
+                b[self.alt[k]] += add
+        return b
+
+    def emitted(self, tok):
+        for k, s in enumerate(self.seqs):
+            p = self.prog[k]
+            if s[p] == tok or (p == 0 and self.alt[k] == tok):
+                p += 1
+                self.prog[k] = 0 if p == len(s) else p
+            else:
+                self.prog[k] = (0 if len(s) == 1 else 1) if (s[0] == tok or self.alt[k] == tok) else 0
+
+
 class Parakeet:
     def __init__(self, d, int8):
         import onnxruntime as ort
@@ -84,8 +132,9 @@ class Parakeet:
         shp = [i.shape for i in self.dj.get_inputs()]
         print("decoder_joint shapes", shp, flush=True)
 
-    def __call__(self, feats):
+    def __call__(self, feats, hotwords=None):
         c = self.c
+        hw = Hotwords(hotwords, self.vocab) if hotwords else None
         enc, enc_len = self.enc.run(None, {self.ei[0]: feats[None], self.ei[1]: np.array([feats.shape[1]], dtype=np.int64)})
         T = int(enc_len[0])
         blank, V = c["blank"], c["vocab_size"]
@@ -98,10 +147,13 @@ class Parakeet:
             out = self.dj.run(None, {self.di[0]: enc[:, :, t:t + 1], self.di[1]: np.array([[last]], dtype=np.int32),
                                      self.di[2]: np.array([1], dtype=np.int32), self.di[3]: s1, self.di[4]: s2})
             logits = out[0].reshape(-1)
-            tok = int(np.argmax(logits[:V + 1]))
+            pick = logits[:V + 1] if hw is None else hw.boosted(logits[:V + 1])
+            tok = int(np.argmax(pick))
             step = durations[int(np.argmax(logits[V + 1:]))] if len(logits) > V + 1 else 0
             if tok != blank:
                 toks.append(tok)
+                if hw is not None:
+                    hw.emitted(tok)
                 last = tok
                 s1, s2 = out[2], out[3]
                 emitted += 1
