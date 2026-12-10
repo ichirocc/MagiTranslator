@@ -37,9 +37,11 @@ def main():
     if hasattr(m, "change_decoding_strategy") and hasattr(m, "ctc_decoder"):
         m.change_decoding_strategy(decoder_type="rnnt")   # hybrid TDT-CTC: the TDT branch
     try:
-        m.set_export_config({"decoder_type": "rnnt", "cache_support": "False"})
+        m.set_export_config({"decoder_type": "rnnt"})
     except Exception as e:
         print("set_export_config:", e)
+    # offline encoder: no streaming cache inputs (bool("False") turned them on in the first try)
+    m.encoder.export_cache_support = False
 
     f = m.preprocessor.featurizer
     cfg = m.cfg
