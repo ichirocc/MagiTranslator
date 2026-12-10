@@ -262,6 +262,82 @@ fn replace(g: &mut Graph, del: &[usize], mut n: Node) {
     }
 }
 
+/// magi.242 (NEON stage 3, B): DynamicQuantizeLinear(x) -> MatMulInteger(xq, W, xz, wz) -> Cast(float) ->
+/// Mul(., Mul(x_scale, w_scale)) [-> Add(., bias)] -> com.microsoft.DynamicQuantizeMatMul(x, W, w_scale, wz, bias),
+/// as onnxruntime's DynamicQuantizeMatMulFusion does (quantize_dynamic writes the unfused form: Parakeet ja has
+/// 217). The same arithmetic: the same quantization of x, the same integer sums, then
+/// sum * (x_scale * w_scale) + bias in f32 (qgemm), so the outputs are identical; one node instead of five, no
+/// int32 / f32 intermediates, and the weights packed at load (prepack) instead of at the first run.
+/// Left alone: a product marked to compute only its last rows (a decoder's logits, LOGITS_LAST_ROWS).
+fn fuse_quantized_matmul(g: &mut Graph) -> bool {
+    let ix = index(g);
+    let used = |v: &str| ix.uses.get(v).copied().unwrap_or(0);
+    for (mi, m) in g.nodes.iter().enumerate() {
+        if m.op_type != "MatMulInteger" || !m.domain.is_empty() || m.inputs.len() < 3 { continue; }
+        if m.attrs.contains_key(super::LOGITS_LAST_ROWS) { continue; }
+        let (xq, w) = (&m.inputs[0], &m.inputs[1]);
+        let Some(&qi) = ix.prod.get(xq) else { continue };
+        let q = &g.nodes[qi];
+        if q.op_type != "DynamicQuantizeLinear" || q.outputs.len() != 3 || q.outputs[0] != *xq || m.inputs[2] != q.outputs[2] { continue; }
+        // one quantization shared by several products (attention's q, k, v): each becomes its own fused node
+        // (x quantized again per product: the same values); the DynamicQuantizeLinear goes with the last one
+        let own_quant = used(xq) == 1 && used(&q.outputs[1]) == 1 && used(&q.outputs[2]) == 1;
+        let Some(wt) = g.initializers.get(w) else { continue };
+        if wt.shape.len() != 2 || !matches!(wt.data, Data::U8(_) | Data::I8(_)) { continue; }
+        let ncol = wt.shape[1];
+        let wz = m.inputs.get(3).cloned().unwrap_or_default();
+        if !wz.is_empty() && !g.initializers.contains_key(&wz) { continue; }
+        // Cast to float, then the Mul by the scale product
+        let Some(ci) = sole_consumer(g, &ix, &m.outputs[0]) else { continue };
+        let c = &g.nodes[ci];
+        if c.op_type != "Cast" || c.attr_i("to", 0) != 1 { continue; }
+        let Some(li) = sole_consumer(g, &ix, &c.outputs[0]) else { continue };
+        let l = &g.nodes[li];
+        if l.op_type != "Mul" || !l.domain.is_empty() { continue; }
+        let Some(sv) = other(l, &c.outputs[0]) else { continue };
+        // the scale product Mul(x_scale, w_scale), used here only; w_scale a constant of one value or one per column
+        let Some(&si) = ix.prod.get(sv) else { continue };
+        let sm = &g.nodes[si];
+        if sm.op_type != "Mul" || !sm.domain.is_empty() || used(sv) != 1 { continue; }
+        let Some(ws) = other(sm, &q.outputs[1]) else { continue };
+        let Some(wst) = g.initializers.get(ws) else { continue };
+        if !matches!(wst.data, Data::F32(_)) || !(wst.len() == 1 || (wst.shape.len() == 1 && wst.shape[0] == ncol)) { continue; }
+        // an Add of a bias [N] after it joins too
+        let mut del = vec![mi, si, ci, li];
+        if own_quant { del.push(qi); }
+        let mut bias = String::new();
+        let mut out = l.outputs[0].clone();
+        if let Some(ai) = sole_consumer(g, &ix, &l.outputs[0]) {
+            let a = &g.nodes[ai];
+            if a.op_type == "Add" && a.domain.is_empty() {
+                if let Some(b) = other(a, &l.outputs[0]) {
+                    if g.initializers.get(b).is_some_and(|t| matches!(t.data, Data::F32(_)) && t.shape.len() == 1 && t.shape[0] == ncol) {
+                        bias = b.to_string();
+                        out = a.outputs[0].clone();
+                        del.push(ai);
+                    }
+                }
+            }
+        }
+        let mut inputs = vec![q.inputs[0].clone(), w.clone(), ws.to_string(), wz];
+        if !bias.is_empty() { inputs.push(bias); }
+        let mut n = node("DynamicQuantizeMatMul", "com.microsoft", format!("{}/DynamicQuantizeMatMulFusion/", m.name), inputs, vec![out], vec![]);
+        // the quantization's own marks (one scale per row: PER_POSITION) go with it
+        for (k, v) in &q.attrs { n.attrs.insert(k.clone(), v.clone()); }
+        replace(g, &del, n);
+        return true;
+    }
+    false
+}
+
+/// magi.242: the rewrites of BASIC level and above that keep the arithmetic exactly (one so far)
+pub fn basic(g: &mut Graph) {
+    while fuse_quantized_matmul(g) {}
+    // a shared quantization whose products were all fused: nothing reads it any more
+    let ix = index(g);
+    g.nodes.retain(|n| !(n.op_type == "DynamicQuantizeLinear" && n.outputs.iter().all(|o| ix.uses.get(o).copied().unwrap_or(0) == 0)));
+}
+
 /// Applies the EXTENDED-level rewrites until none matches.
 pub fn extended(g: &mut Graph) {
     while fuse_rms(g) {}

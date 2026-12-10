@@ -340,7 +340,7 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
         private void setText(String originalTextToBeTranslated, String text){
             if(originalTextToBeTranslated != null && !originalTextToBeTranslated.isEmpty()){
-                this.originalTextToBeTranslated.setText(originalTextToBeTranslated);
+                this.originalTextToBeTranslated.setText(marked(this.originalTextToBeTranslated.getContext(), originalTextToBeTranslated));
                 this.originalTextToBeTranslated.setVisibility(View.VISIBLE);   //a recycled row may have hidden it
             }else{
                 this.originalTextToBeTranslated.setVisibility(View.GONE);
@@ -354,6 +354,27 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                 shown = shown + "\n" + this.text.getContext().getString(R.string.translation_needs_review);
             }
             this.text.setText(shown);
+        }
+
+        /** magi.242: names, numbers and dates of the recognised text coloured (display only; setting markRecognition) */
+        private static CharSequence marked(Context c, String text) {
+            android.content.SharedPreferences sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(c);
+            if (!sp.getBoolean(nie.translator.rtranslator.tools.gui.RecognitionMarks.KEY, true)) return text;
+            java.util.List<String> names = new java.util.ArrayList<>();
+            for (String e : nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints.entries(
+                    nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints.withDefaults(
+                            sp.getString(nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints.KEY, ""))))
+                names.add(nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints.name(e));
+            java.util.List<nie.translator.rtranslator.tools.gui.RecognitionMarks.Mark> marks = nie.translator.rtranslator.tools.gui.RecognitionMarks.find(text, names);
+            if (marks.isEmpty()) return text;
+            SpannableString s = new SpannableString(text);
+            for (nie.translator.rtranslator.tools.gui.RecognitionMarks.Mark m : marks) {
+                //translucent, readable on light and dark bubbles: names blue, numbers and dates orange
+                int bg = m.kind == nie.translator.rtranslator.tools.gui.RecognitionMarks.NAME ? 0x552196F3 : 0x55FF9800;
+                s.setSpan(new android.text.style.BackgroundColorSpan(bg), m.start, m.end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                s.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), m.start, m.end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            return s;
         }
 
         public boolean isPlayingTTS() {

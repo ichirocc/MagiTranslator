@@ -152,8 +152,10 @@ final class ParakeetJa {
             try (OrtSession.SessionOptions so = new OrtSession.SessionOptions(); OrtSession.SessionOptions so2 = new OrtSession.SessionOptions()) {
                 nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(so);
                 nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(so2);
-                so.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT);
-                so2.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT);
+                //magi.242 (NEON stage 3): BASIC fuses quantize -> MatMulInteger -> Cast -> Mul -> Add into one
+                //DynamicQuantizeMatMul (217 in the encoder, packed at load); the same outputs bit for bit
+                so.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT);
+                so2.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT);
                 p.encoder = env.createSession(new File(d, "encoder.int8.onnx").getPath(), so);
                 p.decoderJoint = env.createSession(new File(d, "decoder_joint.int8.onnx").getPath(), so2);
             }
@@ -194,14 +196,19 @@ final class ParakeetJa {
     @Nullable
     private ParakeetHotwords hotwords;
     private java.util.List<String> hotwordNames = java.util.Collections.emptyList();
+    private java.util.List<String> hotwordTerms = java.util.Collections.emptyList();
 
-    /** magi.240: the names to favour (Settings, NameHints); rebuilt only when the list changed */
-    void setNames(java.util.List<String> names) {
+    /** magi.240: the names to favour (Settings, NameHints); magi.242: and the dictionary terms (continued only);
+     *  rebuilt only when a list changed */
+    void setNames(java.util.List<String> names, java.util.List<String> terms) {
         if (names == null) names = java.util.Collections.emptyList();
-        if (names.equals(hotwordNames)) return;
+        if (terms == null) terms = java.util.Collections.emptyList();
+        if (names.equals(hotwordNames) && terms == hotwordTerms) return;
         hotwordNames = new java.util.ArrayList<>(names);
-        hotwords = names.isEmpty() ? null : new ParakeetHotwords(names, vocab);
-        Log.i(TAG, "names favoured: " + (hotwords == null ? 0 : hotwords.size()) + " of " + names.size());
+        hotwordTerms = terms;
+        hotwords = names.isEmpty() && terms.isEmpty() ? null : new ParakeetHotwords(names, terms, vocab);
+        Log.i(TAG, "favoured: names " + (hotwords == null ? 0 : hotwords.size()) + " of " + names.size()
+                + ", terms " + (hotwords == null ? 0 : hotwords.terms()) + " of " + terms.size());
     }
 
     /** recognises 16 kHz mono audio; null on an error (logged) */

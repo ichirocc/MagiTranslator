@@ -184,6 +184,10 @@ public class PhraseSplitTest {
             yes(PhraseSplit.unvoicedPart(2, 0), "BGM singing 2/0 not recognised");
             yes(PhraseSplit.unvoicedPart(1, 0), "BGM singing 1/0 not recognised");
             yes(!PhraseSplit.unvoicedPart(1, 1), "1/1 recognised (magi.219: real speech in a loud room counted so)");
+            yes(PhraseSplit.unvoicedPart(7, 0), "magi.242: door at night 7/0 not recognised");
+            yes(PhraseSplit.unvoicedPart(4, 0), "magi.242: 4/0 not recognised");
+            yes(!PhraseSplit.unvoicedPart(9, 0), "magi.242: 9/0 (over 1 s) still recognised");
+            yes(!PhraseSplit.unvoicedPart(7, 1), "magi.242: 7/1 recognised");
             yes(!PhraseSplit.unvoicedPart(19, 17), "the real sentence 19/17 recognised");
             yes(!PhraseSplit.unvoicedPart(3, 2), "a short voiced word (はい) recognised");
             yes(!PhraseSplit.unvoicedPart(2, 2), "two voiced reads recognised");

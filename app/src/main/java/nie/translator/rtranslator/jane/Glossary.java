@@ -61,6 +61,22 @@ public final class Glossary {
 
     public int userSize() { return userTerms.size() + userReverse.size(); }
 
+    /** magi.242: the Japanese side of the terms (user and built-in dictionaries first), for the speech recognizer
+     *  (Parakeet favours them, ParakeetHotwords); stem patterns (~) left out */
+    public List<String> japaneseTerms() {
+        java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
+        //desk check: the user's own files are loaded after the built-in lists, so the latest first (Parakeet keeps
+        //at most 800: a big user dictionary is not crowded out by the ~600 built-in terms)
+        List<String> keys = new ArrayList<>(userTerms.keySet());
+        java.util.Collections.reverse(keys);
+        for (String k : keys) if (!k.contains(STEM_MARK)) out.add(k);
+        List<String> rev = new ArrayList<>(userReverse.values());
+        java.util.Collections.reverse(rev);
+        for (String v : rev) if (!v.contains(STEM_MARK)) out.add(v);
+        for (String k : terms.keySet()) if (!k.contains(STEM_MARK)) out.add(k);
+        return new ArrayList<>(out);
+    }
+
     /**
      * Nepali renderings of user terms found in a Japanese source: longest first, a matched span is not
      * reused by a shorter term, and a term followed by a derivational suffix is skipped (日本語 is not 日本).

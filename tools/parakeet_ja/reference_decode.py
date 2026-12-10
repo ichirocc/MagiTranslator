@@ -71,7 +71,9 @@ class Hotwords:
     """mirror of ParakeetHotwords.java (magi.240): names favoured in the greedy decoding"""
     START, CONTINUE, MIN_CHARS = 1.0, 2.5, 2
 
-    def __init__(self, names, vocab):
+    MAX_TERMS, MAX_ACTIVE = 800, 64
+
+    def __init__(self, names, vocab, terms=()):
         ids = {}
         for i, v in enumerate(vocab):
             if v and not v.startswith("<"):
@@ -94,6 +96,34 @@ class Hotwords:
             self.seqs.append(seq)
             self.alt.append(ids.get("\u2581" + vocab[seq[0]], -1))
         self.prog = [0] * len(self.seqs)
+        # magi.242: terms, continued only (their first piece is never pushed)
+        self.by_first, self.active, seen, count = {}, [], set(names), 0
+        for t in terms:
+            t = t.strip()
+            if count >= self.MAX_TERMS:
+                break
+            if len(t) < self.MIN_CHARS or t in seen:
+                continue
+            seen.add(t)
+            seq = self._cut(t, ids, longest)
+            if not seq or len(seq) < 2:
+                continue
+            self.by_first.setdefault(seq[0], []).append(seq)
+            alt = ids.get("\u2581" + vocab[seq[0]])
+            if alt is not None:
+                self.by_first.setdefault(alt, []).append(seq)
+            count += 1
+
+    @staticmethod
+    def _cut(n, ids, longest):
+        seq, i = [], 0
+        while i < len(n):
+            for l in range(min(longest, len(n) - i), 0, -1):
+                if n[i:i + l] in ids:
+                    seq.append(ids[n[i:i + l]]); i += l; break
+            else:
+                return None
+        return seq
 
     def boosted(self, logits):
         b = logits.copy()
@@ -103,9 +133,16 @@ class Hotwords:
             b[s[p]] += add
             if p == 0 and self.alt[k] >= 0:
                 b[self.alt[k]] += add
+        for seq, pos in self.active:
+            b[seq[pos]] += self.CONTINUE
         return b
 
     def emitted(self, tok):
+        self.active = [(q, p + 1) for q, p in self.active if q[p] == tok and p + 1 < len(q)]
+        for q in self.by_first.get(tok, []):
+            if len(self.active) >= self.MAX_ACTIVE:
+                break
+            self.active.append((q, 1))
         for k, s in enumerate(self.seqs):
             p = self.prog[k]
             if s[p] == tok or (p == 0 and self.alt[k] == tok):
@@ -132,9 +169,9 @@ class Parakeet:
         shp = [i.shape for i in self.dj.get_inputs()]
         print("decoder_joint shapes", shp, flush=True)
 
-    def __call__(self, feats, hotwords=None):
+    def __call__(self, feats, hotwords=None, terms=()):
         c = self.c
-        hw = Hotwords(hotwords, self.vocab) if hotwords else None
+        hw = Hotwords(hotwords or [], self.vocab, terms) if (hotwords or terms) else None
         enc, enc_len = self.enc.run(None, {self.ei[0]: feats[None], self.ei[1]: np.array([feats.shape[1]], dtype=np.int64)})
         T = int(enc_len[0])
         blank, V = c["blank"], c["vocab_size"]
