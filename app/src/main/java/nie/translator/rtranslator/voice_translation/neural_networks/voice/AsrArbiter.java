@@ -62,7 +62,7 @@ public final class AsrArbiter {
 
     private static final String LATIN = "(?s).*[A-Za-zＡ-Ｚａ-ｚ].*";
     /** care abbreviations that are said as letters: not "Latin noise" */
-    private static final java.util.regex.Pattern CARE_ABBREVIATIONS = java.util.regex.Pattern.compile("(?i)SpO2|ADL|BMI|MRI|CT|OK|PT|OT|ST|IVH|HOT|AED");
+    private static final java.util.regex.Pattern CARE_ABBREVIATIONS = java.util.regex.Pattern.compile("(?i)SpO2|ADL|BMI|MRI|CT|OK|PT|OT|ST|IVH|HOT|AED|LINE|WC|NG|ID|PC");   //magi.237: LINE..PC
     /** Whisper's known text on silence or noise (subtitles of its training videos) */
     static final String[] WHISPER_ENDINGS = {"ご視聴ありがとうございました", "チャンネル登録", "高評価", "字幕", "最後までご覧いただき"};
     /** a phrase of 3+ characters said 3+ times in a row */

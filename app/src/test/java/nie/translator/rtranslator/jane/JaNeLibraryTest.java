@@ -287,6 +287,11 @@ public class JaNeLibraryTest {
         eq("तानाकाさんは明日टोकियोでरात्रि ड्युटीです。", inj.text, "inject names + terms");
         eq(2, inj.requiredTargets.size(), "required targets (glossary terms)");
         eq("[तानाका]", inj.preferredTargets, "rule-transliterated name is preferred, not required");
+        // magi.237: a one-kanji user term only as a word of its own
+        Glossary gu = new Glossary();
+        gu.putUser("目", "आँखा"); gu.putUser("額", "निधार"); gu.putUser("希望", "चाहना");
+        eq("[希望=चाहना?]", gu.termsJaNe("8兆円の確保を目指す防衛省。増額の希望", null, 8).toString(), "目/額 inside 目指す/増額 are not terms");
+        eq("[目=आँखा?]", gu.termsJaNe("目が赤い", null, 8).toString(), "目 on its own is");
         // scorer
         yes(QualityScorer.chrF("明日東京に行きます", "明日東京に行きます") > 0.99, "chrF identical");
         yes(QualityScorer.chrF("明日東京に行きます", "昨日大阪にいました") < 0.4, "chrF different");

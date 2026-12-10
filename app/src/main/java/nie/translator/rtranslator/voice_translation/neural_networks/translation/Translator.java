@@ -1660,7 +1660,10 @@ public class Translator extends NeuralNetworkApi {
             final Plan nanoPlan = activePlan;
             final boolean proofreadingNow = nanoPlan != null && nanoPlan.draftOnly;
             java.util.concurrent.Future<String> nanoJob = null;
-            if ("ja".equals(inputLanguage.getCode()) && "ne".equals(outputLanguage.getCode()) && !proofreadingNow
+            //magi.236: a sentence of the phrase book is answered from it at once: Nano is not started for it (it was started,
+            //took AICore and the nano-jane lane, and was cancelled a moment later)
+            boolean phraseHit = janePhraseBook != null && janePhraseBook.lookupJaNe(textToTranslate) != null;
+            if ("ja".equals(inputLanguage.getCode()) && "ne".equals(outputLanguage.getCode()) && !proofreadingNow && !phraseHit
                     && nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.enabled(global)) {
                 java.util.List<String> terms = new java.util.ArrayList<>(), required = new java.util.ArrayList<>();
                 //magi.212: the glossary is loaded by the preload; when it was skipped (busy), the first sentence went
@@ -1680,7 +1683,10 @@ public class Translator extends NeuralNetworkApi {
                     //magi.207: a katakana source (a foreign name, place or dish: ビクラム, カトマンズ, ダルバート) is a hint too:
                     //its Nepali spelling varies (बिक्रम / विक्रम) and one variant must not reject Nano's answer
                     boolean katakanaSource = t.source.codePoints().allMatch(c -> (c >= 0x30A0 && c <= 0x30FF) || c == 0x30FB || c == 0xFF65);
-                    if (!head.isEmpty() && !katakanaSource && head.split("\\s+").length <= NANO_REQUIRED_MAX_WORDS) required.add(t.target);
+                    //magi.237: the glossary's own terms only (t.required): the user's 2151 terms are hints. Device 12-10 12:06-12:07:
+                    //Nano's right answers were rejected for हुनुहुन्छ / यस्तै रहनु and for आँखा, औँला, निधार (目, 指, 額 of 目指す
+                    //and 増額) and went to PLaMo (7-27 s each, the queue grew). Names are checked by NeNames (names below)
+                    if (t.required && !head.isEmpty() && !katakanaSource && head.split("\\s+").length <= NANO_REQUIRED_MAX_WORDS) required.add(t.target);
                 }
                 nanoJob = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.start(textToTranslate, terms, required,
                         nie.translator.rtranslator.voice_translation.neural_networks.voice.NeNames.found(textToTranslate,

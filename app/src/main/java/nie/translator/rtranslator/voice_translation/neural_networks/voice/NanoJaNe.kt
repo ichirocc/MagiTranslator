@@ -36,7 +36,6 @@ object NanoJaNe {
     private const val TAG = "nano_jane"
     private const val MIN_NANO_VERSION = 4
     private const val TIMEOUT_MS = 6000L
-    private const val QUOTA_PAUSE_MS = 3_600_000L
     private const val DOWNLOAD_TIMEOUT_MS = 600_000L
     private const val RETRY_MS = 600_000L
     private const val CACHE_NAME = "magi_ja_ne_v3"   //magi.223: the instruction changed
@@ -163,6 +162,22 @@ object NanoJaNe {
         Log.w(TAG, "cache: ${describe(e)}; whole prompt each call"); null
     }
 
+    private val cacheRebuilding = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** magi.237: a broken cache was dropped for good (the whole prompt every call, slower): made again a minute later */
+    private fun rebuildCache(m: GenerativeModel) {
+        if (!cacheRebuilding.compareAndSet(false, true)) return
+        scope.launch {
+            try {
+                kotlinx.coroutines.delay(60_000L)
+                if (cacheName == null && model === m && AiCoreGate.blocked("nano-jane cache") == null) {
+                    cacheName = createCache(m)
+                    Log.i(TAG, "cache made again: " + (cacheName != null))
+                }
+            } finally { cacheRebuilding.set(false) }
+        }
+    }
+
     private fun describe(e: Throwable): String {
         val g = generateSequence(e) { it.cause }.take(4).filterIsInstance<GenAiException>().firstOrNull()
         return if (g != null) "${NanoFixProbe.errorName(g.errorCode)} ${g.message}" else "${e.javaClass.simpleName}: ${e.message}"
@@ -223,8 +238,8 @@ object NanoJaNe {
         } catch (e: Exception) {
             cancelled = e is InterruptedException || Thread.currentThread().isInterrupted
             val g = generateSequence<Throwable>(e) { it.cause }.take(4).filterIsInstance<GenAiException>().firstOrNull()
-            if (g?.errorCode == GenAiException.ErrorCode.CACHE_PROCESSING_ERROR) cacheName = null
-            if (g?.errorCode == GenAiException.ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED) pausedUntil = System.currentTimeMillis() + QUOTA_PAUSE_MS
+            if (g?.errorCode == GenAiException.ErrorCode.CACHE_PROCESSING_ERROR) { cacheName = null; rebuildCache(m) }
+            //magi.237: the battery quota pause is AiCoreGate's (Google's retryDelay, else 1 h), no fixed hour of its own here
             //magi.227: the runtime limit or battery quota pauses every AICore user (Gemini recognition too); not
             //counted as this model's own failure
             if (AiCoreGate.reportError("nano-jane", e, describe(e))) limitHit = true
@@ -343,6 +358,9 @@ object NanoJaNe {
             t
         }.firstOrNull { it.isNotEmpty() } ?: return ""
         if (s.length >= 2 && (s.first() == '「' && s.last() == '」' || s.first() == '"' && s.last() == '"')) s = s.substring(1, s.length - 1).trim()
+        //magi.236 (device 12-10 12:07:04): the source word added in brackets (कर वृद्धिको विरोध (増税)) rejected the whole
+        //answer (Japanese left) and PLaMo took 27 s; a bracket holding Japanese is a note, not the translation
+        s = s.replace(JA_NOTE, "").replace(Regex("\\s{2,}"), " ").replace(Regex("\\s+([।?!,])"), "$1").trim()
         return s
     }
 
@@ -366,5 +384,10 @@ object NanoJaNe {
         return "ok"
     }
 
-    private val HINDI = Regex("(?<![\\u0900-\\u097F])(नीचे|ओर|दवा|दवाई|हैं|नहीं|मैं|हूँ|हूं|क्या|अपने|में|कुर्सियाँ|कुर्सियां|रहा|रही|चाहिए)(?![\\u0900-\\u097F])")
+    private val JA_NOTE = Regex("\\s*[(（][^()（）]*[\\u3040-\\u30FF\\u4E00-\\u9FFF][^()（）]*[)）]")
+
+    //magi.236 (device 12-10 12:07:36): 「…देखा है, लेकिन किस तरह का निर्णय लेंगे?」 passed: Hindi but, which kind, the
+    //future in -गे / -गा (Nepali: तर, कस्तो, -नेछ / -ला); है alone stays allowed (a Nepali particle: जाऔँ है); देखा only
+    //before है (Nepali देखा पर्नु, "appear", is common)
+    private val HINDI = Regex("(?<![\\u0900-\\u097F])(नीचे|ओर|दवा|दवाई|हैं|नहीं|मैं|हूँ|हूं|क्या|अपने|में|कुर्सियाँ|कुर्सियां|रहा|रही|चाहिए|लेकिन|किस|तरह|देखा(?=\\s*है)|[\\u0900-\\u097F]+(?:ेंगे|ेंगी|ेगा|ेगी))(?![\\u0900-\\u097F])")
 }

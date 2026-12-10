@@ -307,6 +307,46 @@ public final class NameHints {
             "ホリ", "堀",
             "フセ", "布施",
             "ニキ", "二木",
+            //magi.235: Nagano surnames of the dictionary file (12-10), one reading and one spelling only
+            "ミツイ", "三井",
+            "ミウラ", "三浦",
+            "クラタ", "倉田",
+            "ヤギ", "八木",
+            "ナイトウ", "内藤",
+            "カツヤマ", "勝山",
+            "キタムラ", "北村",
+            "チバ", "千葉",
+            "ハンダ", "半田",
+            "ワダ", "和田",
+            "ツカハラ", "塚原",
+            "オカムラ", "岡村",
+            "オカダ", "岡田",
+            "シマダ", "島田",
+            "カワカミ", "川上",
+            "トクタケ", "徳武",
+            "シガ", "志賀",
+            "ハットリ", "服部",
+            "モチヅキ", "望月",
+            "スギヤマ", "杉山",
+            "ムラカミ", "村上",
+            "マツダ", "松田",
+            "ヤナギダイラ", "柳平",
+            "サクライ", "桜井",
+            "ヨコタ", "横田",
+            "ハシヅメ", "橋爪",
+            "タケイ", "武井",
+            "ナガイ", "永井",
+            "カサイ", "河西",
+            "ユザワ", "湯沢",
+            "マチダ", "町田",
+            "ホソカワ", "細川",
+            "ハニュウダ", "羽生田",
+            "トオヤマ", "遠山",
+            "ハセガワ", "長谷川",
+            "セキグチ", "関口",
+            "スドウ", "須藤",
+            "イイヅカ", "飯塚",
+            "ツルタ", "鶴田",
     };
     private static final java.util.Map<String, String> NAGANO_BY_READING = new java.util.HashMap<>();
 
@@ -316,6 +356,8 @@ public final class NameHints {
         for (int i = 0; i < NAGANO.length; i += 2) out.add(new String[]{NAGANO[i + 1], NAGANO[i]});
         return out;
     }
+    /** built-in surnames whose hiragana reading is a common word before さん (ながいさんぽ): matched in katakana only */
+    private static final java.util.Set<String> HIRAGANA_COMMON_WORDS = new java.util.HashSet<>(java.util.Arrays.asList("ナガイ"));
     private static final java.util.regex.Pattern NAGANO_KANA;
     static {
         java.util.List<String> keys = new java.util.ArrayList<>();
@@ -324,7 +366,8 @@ public final class NameHints {
             NAGANO_BY_READING.put(kata, NAGANO[i + 1]);
             keys.add(kata);
             //a 2-kana hiragana reading is too often the end of another word (おはらさん, こもりさん): katakana only
-            if (kata.length() >= 3) {
+            //desk check magi.235: ながい is also 長い (ながいさんぽ = 長い散歩 became 永井さんぽ): katakana only
+            if (kata.length() >= 3 && !HIRAGANA_COMMON_WORDS.contains(kata)) {
                 NAGANO_BY_READING.put(hira, NAGANO[i + 1]);
                 keys.add(hira);
             }
