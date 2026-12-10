@@ -374,4 +374,7 @@
     <string name="preference_description_parakeet_name_boost">オン（標準）：設定の名前を少し優先し、辞書の介護用語（内蔵とユーザー辞書、最大800語）は言い始めた語の続きを優先します。ほとんど聞こえない語は書きません。再起動は不要です。</string>
     <string name="preference_title_mark_recognition">認識した文の名前・数字・日付に色を付ける</string>
     <string name="preference_description_mark_recognition">オン（標準）：吹き出しの認識した文で、名前を青、数字と日付・時刻をオレンジで目立たせます。聞き間違い（古田→田中、5時→15時）に気づきやすくなります。表示だけで、翻訳・読み上げ・履歴は変わりません。</string>
+    <string name="preference_title_asr_replacements">聞き間違いの置き換え</string>
+    <string name="preference_description_asr_replacements">認識した日本語で、決まった聞き間違いを正しい語に置き換えてから翻訳します（Parakeet・Whisper・Gemini 共通、再起動は不要）。</string>
+    <string name="preference_dialog_asr_replacements">「聞き間違い→正しい語」を「、」か改行で区切って入れてください。例：かみいな→上伊那、ゆまにちゅーど→ユマニチュード、異常→移乗（聞き間違いは2文字以上）</string>
 </resources>

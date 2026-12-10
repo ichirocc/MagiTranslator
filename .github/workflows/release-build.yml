@@ -133,6 +133,8 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/ParakeetHotwordsTest.java \
             app/src/main/java/nie/translator/rtranslator/tools/gui/RecognitionMarks.java \
             app/src/test/java/nie/translator/rtranslator/tools/gui/RecognitionMarksTest.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrReplacements.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrReplacementsTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/JaCareAsrFixTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PhraseSplitTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PromptContext.java \
@@ -173,6 +175,7 @@ jobs:
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.ParakeetFeaturesTest   # Parakeet ja log-mel (magi.240)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.ParakeetHotwordsTest   # names favoured by Parakeet
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.tools.gui.RecognitionMarksTest   # names, numbers, dates coloured (magi.242)
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrReplacementsTest   # the user's replacements (magi.242)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.SingingDetectorTest   # songs are not translated
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.TextHistoryTest   # text screen history
           java -cp /tmp/jtng nie.translator.rtranslator.tools.gui.FontScaleTest   # text size setting

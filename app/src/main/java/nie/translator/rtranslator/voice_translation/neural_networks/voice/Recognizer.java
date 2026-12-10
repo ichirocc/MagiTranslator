@@ -2089,9 +2089,13 @@ public class Recognizer extends NeuralNetworkApi {
         String care = CareFrameFix.fix(rules, frame);
         String fixed = NameHints.fix(care,
                 NameHints.withDefaults(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(NameHints.KEY, "")));
-        boolean ruleChanged = !text.equals(rules), nameChanged = !care.equals(fixed);
-        if (ruleChanged || !frame.isEmpty() || nameChanged) {
-            android.util.Log.i("asr_fix", "rules=" + (ruleChanged ? 1 : 0) + " frame=" + frame.size() + " names=" + (nameChanged ? 1 : 0)
+        //magi.242: the user's own replacements (Settings), after the built-in fixes
+        String named = fixed;
+        fixed = AsrReplacements.apply(named, AsrReplacements.parse(
+                androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(AsrReplacements.KEY, "")));
+        boolean ruleChanged = !text.equals(rules), nameChanged = !care.equals(named), userChanged = !named.equals(fixed);
+        if (ruleChanged || !frame.isEmpty() || nameChanged || userChanged) {
+            android.util.Log.i("asr_fix", "rules=" + (ruleChanged ? 1 : 0) + " frame=" + frame.size() + " names=" + (nameChanged ? 1 : 0) + " user=" + (userChanged ? 1 : 0)
                     + (frame.isEmpty() ? "" : " " + nie.translator.rtranslator.tools.PrivacyLog.text(String.join(", ", frame))));
         }
         return fixed;
