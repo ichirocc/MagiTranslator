@@ -280,7 +280,7 @@ object GeminiJaAsr {
         val realFailure = !limit && (verdict == "timeout" || verdict.startsWith("error") || (interrupted && ms >= waitMs(raw) - 500L))
         if (verdict == "ok" || verdict == "nothing heard") {
             l.failStreak = 0
-            AiCoreGate.answered()
+            AiCoreGate.answeredAsr()
         } else if (limit) {
             //magi.227: the runtime limit is not a failure of this recogniser: the shared pause, 30 s first (it was
             //2 errors in a row and 60 s of Whisper alone; device 12-09 02:35 and 20:50)

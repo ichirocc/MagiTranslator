@@ -19,6 +19,15 @@ object AiCoreGate {
 
     //magi.227: AICore's runtime limit / battery quota: every AICore user pauses together (AiCoreBackoff)
     private val backoff = AiCoreBackoff()
+    /*
+     * magi.232: the runtime limit pauses Gemini recognition only. Device 12-10 09:46: Nano answered (nano_fix2 in
+     * 343 ms, nano_jane in 1068 ms) while Gemini recognition got RUNTIME_LIMITS 3 s later, on a recogniser made
+     * again; the shared pause had kept Nano from running for minutes, and Nano's answer reset recognition's steps
+     * (30 s again instead of 120 s). The battery quota (per app) and BUSY with a retryDelay still pause everyone.
+     */
+    private val asrBackoff = AiCoreBackoff()
+
+    private fun isAsr(who: String) = who.startsWith("gemini_asr")
 
     /** [who] got the runtime limit or battery quota: all AICore users pause 30, 60 or 120 s */
     @JvmStatic fun limited(who: String) = limited(who, 0L)
@@ -35,6 +44,12 @@ object AiCoreGate {
         val min = AiCoreBackoff.pauseFor(text, code == com.google.mlkit.genai.common.GenAiException.ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED,
             code == com.google.mlkit.genai.common.GenAiException.ErrorCode.BUSY, delay)
         if (min < 0) return false
+        if (isAsr(who) && text != null && text.contains("RUNTIME_LIMITS")) {
+            val ms = asrBackoff.limited(System.currentTimeMillis(), min)
+            Log.w(TAG, "$who: recognition limit (RUNTIME_LIMITS), Gemini recognition pauses ${ms / 1000} s; Nano is not paused (${state()})")
+            Log.i("metrics", "aicore_limit who=$who scope=asr pause_ms=$ms power_save=${powerSave()} thermal=${thermal()}")
+            return true
+        }
         limited(who, min)
         return true
     }
@@ -63,8 +78,8 @@ object AiCoreGate {
             androidx.core.content.ContextCompat.registerReceiver(c, object : android.content.BroadcastReceiver() {
                 override fun onReceive(ctx: android.content.Context, i: android.content.Intent) {
                     val on = powerSave()
-                    Log.i(TAG, "power save mode ${if (on) "on: AICore not called" else "off: AICore used again"} (${state()})")
-                    if (!on) backoff.clear()
+                    Log.i(TAG, "power save mode ${if (on) "on: Gemini recognition not called" else "off: Gemini recognition used again"} (${state()})")
+                    if (!on) { backoff.clear(); asrBackoff.clear() }
                 }
             }, android.content.IntentFilter(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
         } catch (e: Exception) { Log.w(TAG, "power save receiver: ${e.javaClass.simpleName}") }
@@ -80,10 +95,14 @@ object AiCoreGate {
 
     @Volatile private var lastBlockLog = 0L
 
-    /** why AICore is not to be called now (power save mode, the limit pause), or null; logged at most every 30 s */
+    /** why AICore is not to be called now by [who], or null; logged at most every 30 s. magi.232: power save mode and
+     *  the runtime limit stop Gemini recognition only (Nano answered meanwhile); the shared pause stops everyone */
     @JvmStatic fun blocked(who: String): String? {
+        val asr = isAsr(who)
+        val now0 = System.currentTimeMillis()
         val why = when {
-            powerSave() -> "power save mode"
+            asr && powerSave() -> "power save mode"
+            asr && asrBackoff.remaining(now0) > 0 -> "recognition limit pause (${asrBackoff.remaining(now0) / 1000} s left)"
             pausedMs() > 0 -> "AICore limit pause (${pausedMs() / 1000} s left)"
             else -> return null
         }
@@ -92,8 +111,11 @@ object AiCoreGate {
         return why
     }
 
-    /** AICore answered: the next limit pauses 30 s again */
+    /** AICore answered (Nano): the next shared limit pauses 30 s again */
     @JvmStatic fun answered() { backoff.answered() }
+
+    /** magi.232: Gemini recognition answered: its own steps start again too */
+    @JvmStatic fun answeredAsr() { backoff.answered(); asrBackoff.answered() }
 
     /** ms left of the shared pause (0: AICore may be called) */
     @JvmStatic fun pausedMs(): Long = backoff.remaining(System.currentTimeMillis())
