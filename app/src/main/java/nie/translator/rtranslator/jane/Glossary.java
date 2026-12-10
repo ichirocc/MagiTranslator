@@ -76,6 +76,10 @@ public final class Glossary {
             if (work.indexOf(k) < 0) continue;   // the pattern needs the literal term: cheap test first
             Matcher m = jaTerm(k).matcher(work);
             if (!m.find()) continue;
+            //magi.238 desk check: as termsJaNe (目 of 目指す was a preferred word of PLaMo's candidates too)
+            if (insideCompoundOnly(k, ja, work)) continue;
+            m = jaTerm(k).matcher(work);
+            m.find();
             String v = userTerms.get(k);
             if (!out.contains(v)) out.add(v);
             do { for (int i = m.start(); i < m.end(); i++) work.setCharAt(i, '\u0000'); } while (m.find());
@@ -205,13 +209,9 @@ public final class Glossary {
             if (!m.find()) continue;
             //magi.237: a user term of one kanji (目, 指, 額) only as a word of its own, not inside a compound (目指す,
             //増額): it was given to Nano and PLaMo as a term of the sentence (device 12-10 12:07:29)
-            if (!req.get(k) && k.length() == 1 && isHan(k.charAt(0))) {
-                boolean alone = false;
-                do { if (!hanAt(ja, m.start() - 1) && !hanAt(ja, m.end())) { alone = true; break; } } while (m.find());
-                if (!alone) continue;
-                m = jaTerm(k).matcher(work);
-                m.find();
-            }
+            if (!req.get(k) && insideCompoundOnly(k, ja, work)) continue;
+            m = jaTerm(k).matcher(work);
+            m.find();
             at.add(new int[]{m.start(), out.size()});
             out.add(new Term(k, all.get(k), req.get(k)));
             do { for (int i = m.start(); i < m.end(); i++) work.setCharAt(i, '\u0000'); } while (m.find());
@@ -276,6 +276,14 @@ public final class Glossary {
     });
 
     /** A Japanese term not followed by a derivational suffix (日本語 is not 日本); compiled once per term. */
+    /** a one-kanji term found only inside kanji compounds (目 of 目指す, 額 of 増額): no term of the sentence */
+    private static boolean insideCompoundOnly(String k, String ja, CharSequence work) {
+        if (k.length() != 1 || !isHan(k.charAt(0))) return false;
+        Matcher m = jaTerm(k).matcher(work);
+        while (m.find()) if (!hanAt(ja, m.start() - 1) && !hanAt(ja, m.end())) return false;
+        return true;
+    }
+
     private static boolean isHan(char c) { return Character.UnicodeScript.of(c) == Character.UnicodeScript.HAN; }
     private static boolean hanAt(String s, int i) { return i >= 0 && i < s.length() && isHan(s.charAt(i)); }
 
