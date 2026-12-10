@@ -34,6 +34,23 @@ public class ParakeetHotwordsTest {
         float[] clear = new float[n]; clear[6] = 3f;
         float[] cb = h.boosted(clear, n);
         yes(cb[6] > cb[2], "clear choice (3.0): kept");
+        // ---- magi.242: terms, continued only ----
+        //11 褥, 12 瘡, 13 ▁褥
+        String[] v2 = {"<unk>", "\u2581", "り", "な", "ちゃん", "\u2581り", "は", "い", "古", "田", "古田", "褥", "瘡", "\u2581褥"};
+        ParakeetHotwords t = new ParakeetHotwords(java.util.Collections.<String>emptyList(), Arrays.asList("褥瘡", "は", "古田"), v2);
+        yes(t.terms() == 1, "terms of one piece or one character left out: " + t.terms());
+        int n2 = v2.length + 1;
+        float[] f2 = new float[n2];
+        yes(t.boosted(f2, n2) == f2, "a term's first piece is not pushed");
+        t.emitted(13);   //▁褥
+        yes(t.boosted(f2, n2)[12] == ParakeetHotwords.CONTINUE, "begun (word-start form): 瘡 +CONTINUE");
+        t.emitted(12);
+        yes(t.boosted(f2, n2) == f2, "complete: nothing pushed");
+        t.emitted(11); t.emitted(6);
+        yes(t.boosted(f2, n2) == f2, "broken off: nothing pushed");
+        java.util.List<String> many = new java.util.ArrayList<>();
+        for (int i = 0; i < 900; i++) many.add("褥瘡" + "褥瘡".substring(0, i % 2 + 1) + i);
+        yes(new ParakeetHotwords(java.util.Collections.<String>emptyList(), many, v2).terms() <= ParakeetHotwords.MAX_TERMS, "at most " + ParakeetHotwords.MAX_TERMS + " terms");
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

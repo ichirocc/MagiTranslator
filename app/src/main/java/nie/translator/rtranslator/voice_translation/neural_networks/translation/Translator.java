@@ -699,6 +699,7 @@ public class Translator extends NeuralNetworkApi {
                 android.util.Log.i("jane", "user dictionary loaded: " + p);
                 nepaliSides(p, neTexts);
             }
+            nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrTerms.set(glossary.japaneseTerms());   //magi.242: Parakeet favours them
             janeTranslator = new nie.translator.rtranslator.jane.JaNeTranslator(new nie.translator.rtranslator.jane.Backend() {
                 @Override
                 public String translate(String t, String src, String tgt) throws Exception {

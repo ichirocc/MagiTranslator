@@ -1725,7 +1725,8 @@ public class Recognizer extends NeuralNetworkApi {
         shadowData = null;
         shadowWhisper = null;
         if (d == null || w == null || parakeet == null || d.gen != generation.get()) return;
-        parakeet.setNames(ParakeetJa.nameBoost(global) ? parakeetNames() : java.util.Collections.emptyList());
+        parakeet.setNames(ParakeetJa.nameBoost(global) ? parakeetNames() : java.util.Collections.emptyList(),
+                ParakeetJa.nameBoost(global) ? AsrTerms.get() : java.util.Collections.<String>emptyList());
         long t0 = SystemClock.elapsedRealtime();
         ParakeetJa.Result r = parakeet.transcribe(d.data);
         long pMs = SystemClock.elapsedRealtime() - t0;
@@ -1761,7 +1762,8 @@ public class Recognizer extends NeuralNetworkApi {
             active = true;
             android.util.Log.i("queue", "recognition waited " + (SystemClock.elapsedRealtime() - w0) + " ms for the translation generating");
         }
-        parakeet.setNames(ParakeetJa.nameBoost(global) ? parakeetNames() : java.util.Collections.emptyList());
+        parakeet.setNames(ParakeetJa.nameBoost(global) ? parakeetNames() : java.util.Collections.emptyList(),
+                ParakeetJa.nameBoost(global) ? AsrTerms.get() : java.util.Collections.<String>emptyList());
         long t0 = SystemClock.elapsedRealtime();
         ParakeetJa.Result r = parakeet.transcribe(data.data);
         if (r == null) return false;   //logged: Whisper recognises this part

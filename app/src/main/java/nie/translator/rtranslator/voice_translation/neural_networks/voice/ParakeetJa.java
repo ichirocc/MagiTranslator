@@ -194,14 +194,19 @@ final class ParakeetJa {
     @Nullable
     private ParakeetHotwords hotwords;
     private java.util.List<String> hotwordNames = java.util.Collections.emptyList();
+    private java.util.List<String> hotwordTerms = java.util.Collections.emptyList();
 
-    /** magi.240: the names to favour (Settings, NameHints); rebuilt only when the list changed */
-    void setNames(java.util.List<String> names) {
+    /** magi.240: the names to favour (Settings, NameHints); magi.242: and the dictionary terms (continued only);
+     *  rebuilt only when a list changed */
+    void setNames(java.util.List<String> names, java.util.List<String> terms) {
         if (names == null) names = java.util.Collections.emptyList();
-        if (names.equals(hotwordNames)) return;
+        if (terms == null) terms = java.util.Collections.emptyList();
+        if (names.equals(hotwordNames) && terms == hotwordTerms) return;
         hotwordNames = new java.util.ArrayList<>(names);
-        hotwords = names.isEmpty() ? null : new ParakeetHotwords(names, vocab);
-        Log.i(TAG, "names favoured: " + (hotwords == null ? 0 : hotwords.size()) + " of " + names.size());
+        hotwordTerms = terms;
+        hotwords = names.isEmpty() && terms.isEmpty() ? null : new ParakeetHotwords(names, terms, vocab);
+        Log.i(TAG, "favoured: names " + (hotwords == null ? 0 : hotwords.size()) + " of " + names.size()
+                + ", terms " + (hotwords == null ? 0 : hotwords.terms()) + " of " + terms.size());
     }
 
     /** recognises 16 kHz mono audio; null on an error (logged) */

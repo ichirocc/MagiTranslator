@@ -25,7 +25,25 @@ final class ParakeetHotwords {
     private final List<Integer> altFirst = new ArrayList<>();
     private int[] progress = new int[0];
 
+    /** magi.242 (Ken 19:32, Aqua Voice's dictionary: up to 800 words): care terms (built-in and the user's
+     *  dictionaries), at most this many. A term gets only {@link #CONTINUE}, once the model itself has begun it
+     *  (褥 -> 瘡): its first piece is never pushed, so a big dictionary cannot put words into speech */
+    static final int MAX_TERMS = 800;
+    /** partial terms followed at once (a piece shared by many terms) */
+    static final int MAX_ACTIVE = 64;
+
+    /** terms by their first piece (and its word-start form) */
+    private final Map<Integer, List<int[]>> termsByFirst = new HashMap<>();
+    private int termCount = 0;
+    /** partial terms: the term and the next piece's index */
+    private final List<int[]> activeSeq = new ArrayList<>();
+    private final List<Integer> activePos = new ArrayList<>();
+
     ParakeetHotwords(List<String> names, String[] vocab) {
+        this(names, java.util.Collections.emptyList(), vocab);
+    }
+
+    ParakeetHotwords(List<String> names, List<String> terms, String[] vocab) {
         Map<String, Integer> ids = new HashMap<>();
         int longest = 1;
         for (int i = 0; i < vocab.length; i++) {
@@ -46,7 +64,22 @@ final class ParakeetHotwords {
             altFirst.add(alt == null ? -1 : alt);
         }
         progress = new int[seqs.size()];
+        java.util.Set<String> seen = new java.util.HashSet<>(names);
+        for (String t : terms) {
+            if (termCount >= MAX_TERMS) break;
+            if (t == null) continue;
+            t = t.trim();
+            if (t.codePointCount(0, t.length()) < MIN_CHARS || !seen.add(t)) continue;
+            int[] s = cut(t, ids, longest);
+            if (s == null || s.length < 2) continue;   //one piece: nothing to continue
+            termsByFirst.computeIfAbsent(s[0], k -> new ArrayList<>()).add(s);
+            Integer alt = ids.get("\u2581" + vocab[s[0]]);
+            if (alt != null) termsByFirst.computeIfAbsent(alt, k -> new ArrayList<>()).add(s);
+            termCount++;
+        }
     }
+
+    int terms() { return termCount; }
 
     /** longest-match cut into vocabulary pieces; null when a character is not in the vocabulary */
     static int[] cut(String text, Map<String, Integer> ids, int longest) {
@@ -69,11 +102,11 @@ final class ParakeetHotwords {
 
     int size() { return seqs.size(); }
 
-    void reset() { java.util.Arrays.fill(progress, 0); }
+    void reset() { java.util.Arrays.fill(progress, 0); activeSeq.clear(); activePos.clear(); }
 
     /** adds the bonuses to a copy of logits[0..nTok) when there is any (the caller picks from it) */
     float[] boosted(float[] logits, int nTok) {
-        if (seqs.isEmpty()) return logits;
+        if (seqs.isEmpty() && activeSeq.isEmpty()) return logits;
         float[] b = null;
         for (int k = 0; k < seqs.size(); k++) {
             int[] s = seqs.get(k);
@@ -82,6 +115,10 @@ final class ParakeetHotwords {
             if (b == null) b = logits.clone();
             bump(b, s[p], nTok, add);
             if (p == 0 && altFirst.get(k) >= 0) bump(b, altFirst.get(k), nTok, add);
+        }
+        for (int a = 0; a < activeSeq.size(); a++) {
+            if (b == null) b = logits.clone();
+            bump(b, activeSeq.get(a)[activePos.get(a)], nTok, CONTINUE);
         }
         return b == null ? logits : b;
     }
@@ -92,6 +129,21 @@ final class ParakeetHotwords {
 
     /** the token emitted: each name's progress moves on, restarts, or completes */
     void emitted(int tok) {
+        //terms: partial ones move on or end; the ones this piece begins start
+        for (int a = activeSeq.size() - 1; a >= 0; a--) {
+            int[] s = activeSeq.get(a);
+            int p = activePos.get(a);
+            if (s[p] == tok && p + 1 < s.length) activePos.set(a, p + 1);
+            else { activeSeq.remove(a); activePos.remove(a); }
+        }
+        List<int[]> begun = termsByFirst.get(tok);
+        if (begun != null) {
+            for (int[] s : begun) {
+                if (activeSeq.size() >= MAX_ACTIVE) break;
+                activeSeq.add(s);
+                activePos.add(1);
+            }
+        }
         for (int k = 0; k < seqs.size(); k++) {
             int[] s = seqs.get(k);
             int p = progress[k];
