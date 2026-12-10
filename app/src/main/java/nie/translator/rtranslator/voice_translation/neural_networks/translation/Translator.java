@@ -1686,7 +1686,10 @@ public class Translator extends NeuralNetworkApi {
                     //magi.237: the glossary's own terms only (t.required): the user's 2151 terms are hints. Device 12-10 12:06-12:07:
                     //Nano's right answers were rejected for हुनुहुन्छ / यस्तै रहनु and for आँखा, औँला, निधार (目, 指, 額 of 目指す
                     //and 増額) and went to PLaMo (7-27 s each, the queue grew). Names are checked by NeNames (names below)
-                    if (t.required && !head.isEmpty() && !katakanaSource && head.split("\\s+").length <= NANO_REQUIRED_MAX_WORDS) required.add(t.target);
+                    //magi.239 desk check: a user term written as a name (古田さん) stays required: names of the user's dictionary
+                    //are not all registered names (NeNames checks only those and the built-in ones; magi.150 古田 -> फुकुदा)
+                    boolean must = t.required || nie.translator.rtranslator.voice_translation.neural_networks.voice.NeNames.asName(textToTranslate, t.source);
+                    if (must && !head.isEmpty() && !katakanaSource && head.split("\\s+").length <= NANO_REQUIRED_MAX_WORDS) required.add(t.target);
                 }
                 nanoJob = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.start(textToTranslate, terms, required,
                         nie.translator.rtranslator.voice_translation.neural_networks.voice.NeNames.found(textToTranslate,
