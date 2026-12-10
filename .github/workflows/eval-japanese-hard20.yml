@@ -5,6 +5,10 @@ name: Japanese ASR hard 20
 # 2. one job per candidate in parallel on those 20 (one log line per utterance), a summary row each as it ends.
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: "labels to run, space separated (empty: all)"
+        default: ""
   push:
     branches: [ 'claude/magi240-ja-eval' ]
     paths: [ '.github/workflows/eval-japanese-hard20.yml', 'tools/whisper_ja/eval_ja_any.py' ]
@@ -76,17 +80,24 @@ jobs:
           - { label: parakeet-tdt_ctc-0.6b-ja, engine: nemo, model: nvidia/parakeet-tdt_ctc-0.6b-ja }
           - { label: reazonspeech-k2-v2, engine: sherpa-transducer, model: sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01 }
           - { label: sensevoice-small, engine: sherpa-sensevoice, model: sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17 }
+          - { label: dena-parakeet-ja-dialogue, engine: nemo, model: dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue }
     name: ${{ matrix.label }}
+    env:
+      RUN: ${{ github.event.inputs.only == '' || github.event.inputs.only == null || contains(format(' {0} ', github.event.inputs.only), format(' {0} ', matrix.label)) }}
     steps:
       - uses: actions/checkout@v7
+        if: env.RUN == 'true'
       - uses: actions/setup-python@v6
+        if: env.RUN == 'true'
         with:
           python-version: "3.11"
       - uses: actions/download-artifact@v7
+        if: env.RUN == 'true'
         with:
           name: hard20
           path: tools/whisper_ja
       - name: Install
+        if: env.RUN == 'true'
         run: |
           pip install numpy soundfile
           case "${{ matrix.engine }}" in
@@ -97,6 +108,7 @@ jobs:
                       tar -xjf m.tar.bz2 -C tools/whisper_ja && ls tools/whisper_ja/${{ matrix.model }} ;;
           esac
       - name: FLEURS ja_jp test
+        if: env.RUN == 'true'
         working-directory: tools/whisper_ja
         run: |
           mkdir -p fleurs
@@ -104,6 +116,7 @@ jobs:
           curl -fsL --retry 5 -o fleurs/test.tar.gz https://huggingface.co/datasets/google/fleurs/resolve/main/data/ja_jp/audio/test.tar.gz
           tar -xzf fleurs/test.tar.gz -C fleurs
       - name: CER on the hard 20 (one line per utterance)
+        if: env.RUN == 'true'
         working-directory: tools/whisper_ja
         run: |
           python eval_ja_any.py --engine ${{ matrix.engine }} --model ${{ matrix.model }} --label ${{ matrix.label }} \
@@ -114,7 +127,7 @@ jobs:
           print(f"### {d['label']}: CER {d['cer']*100:.1f}% on the hard 20, {d['sec']:.0f} s for {d['audio_sec']:.0f} s of audio")
           EOF
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: always() && env.RUN == 'true'
         with:
           name: r-${{ matrix.label }}
           path: tools/whisper_ja/r.json
