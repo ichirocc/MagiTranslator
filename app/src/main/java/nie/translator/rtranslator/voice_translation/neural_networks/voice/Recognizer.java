@@ -667,12 +667,20 @@ public class Recognizer extends NeuralNetworkApi {
             }
         }
         DataContainer data = polled;
-        //magi.240 (desk check): the setting turned off: Parakeet's memory (about 0.6 GB) is given back
-        if (parakeet != null && !ParakeetJa.enabled(global)) {
-            parakeet.close();
-            parakeet = null;
-            parakeetTried = false;
-            android.util.Log.i("parakeet_ja", "setting off: released");
+        //magi.240 (desk check): the setting turned off: Parakeet's memory (about 0.6 GB) is given back.
+        //magi.242: device 12-10 20:47-21:12: ja+vi parts only (two languages: Whisper) for 70 min, Parakeet loaded all
+        //the time, the Vietnamese translation refused for memory 12 times: unused for PARAKEET_IDLE_MS, released too
+        if (parakeet != null) {
+            boolean off = !ParakeetJa.enabled(global);
+            boolean jaPart = data != null && !data.reportAsMulti && !data.neDual && data.languageCode2 == null
+                    && "ja".equals(bareLanguage(data.languageCode));   //about to use it: not released and loaded again
+            boolean idle = !jaPart && SystemClock.elapsedRealtime() - parakeetUsedAt > PARAKEET_IDLE_MS;
+            if (off || idle) {
+                parakeet.close();
+                parakeet = null;
+                parakeetTried = false;   //loaded again by the next Japanese part that uses it
+                android.util.Log.i("parakeet_ja", (off ? "setting off" : "unused for " + PARAKEET_IDLE_MS / 60000 + " min") + ": released");
+            }
         }
         //magi.240: a Japanese part is recognised by Parakeet (setting parakeetJa, model downloaded) instead of Whisper;
         //Gemini's comparison (notifyResult) and everything after the text stay as they are
@@ -1691,6 +1699,9 @@ public class Recognizer extends NeuralNetworkApi {
     @Nullable
     private ParakeetJa parakeet;
     private boolean parakeetTried = false;
+    /** when Parakeet last recognised (or was loaded): released after PARAKEET_IDLE_MS without use */
+    private long parakeetUsedAt = 0;
+    private static final long PARAKEET_IDLE_MS = 10 * 60_000L;
     /** set while Parakeet's result goes through notifyResult (arbitrate reads it) */
     private boolean compareFromParakeet = false;
 
@@ -1706,6 +1717,7 @@ public class Recognizer extends NeuralNetworkApi {
             return false;
         }
         parakeet = ParakeetJa.load(global, onnxEnv);
+        parakeetUsedAt = SystemClock.elapsedRealtime();
         return parakeet != null;
     }
 
@@ -1728,6 +1740,7 @@ public class Recognizer extends NeuralNetworkApi {
         parakeet.setNames(ParakeetJa.nameBoost(global) ? parakeetNames() : java.util.Collections.emptyList(),
                 ParakeetJa.nameBoost(global) ? AsrTerms.get() : java.util.Collections.<String>emptyList());
         long t0 = SystemClock.elapsedRealtime();
+        parakeetUsedAt = t0;
         ParakeetJa.Result r = parakeet.transcribe(d.data);
         long pMs = SystemClock.elapsedRealtime() - t0;
         if (r == null) { android.util.Log.w("asr_model_diff", "parakeet failed"); return; }
@@ -1765,6 +1778,7 @@ public class Recognizer extends NeuralNetworkApi {
         parakeet.setNames(ParakeetJa.nameBoost(global) ? parakeetNames() : java.util.Collections.emptyList(),
                 ParakeetJa.nameBoost(global) ? AsrTerms.get() : java.util.Collections.<String>emptyList());
         long t0 = SystemClock.elapsedRealtime();
+        parakeetUsedAt = t0;
         ParakeetJa.Result r = parakeet.transcribe(data.data);
         if (r == null) return false;   //logged: Whisper recognises this part
         long ms = SystemClock.elapsedRealtime() - t0;
@@ -1925,7 +1939,8 @@ public class Recognizer extends NeuralNetworkApi {
                     + "|Thanks? (?:you )?for watching"
                     //Vietnamese (device log magi.74: written on noise with a high score, -0.32, then translated for 20-30 s)
                     + "|(?i:Hãy (?:subscribe|đăng ký)(?: cho)? kênh[^.!?。]*)"
-                    + "|(?i:(?:Cảm ơn|Cám ơn) (?:các bạn|bạn) đã (?:xem|theo dõi)[^.!?。]*)"
+                    //magi.242: device 12-10 21:03-21:04 (ja+vi, TV at night): 「Cảm ơn các bạn đã đón xem video này.」 3 times
+                    + "|(?i:(?:Cảm ơn|Cám ơn) (?:các bạn|bạn) đã (?:đón )?(?:xem|theo dõi)[^.!?。]*)"
                     //magi.224: device 12-09 20:50-20:52, ja+vi on Japanese TV sound: 「Cảm ơn các bạn.」 (thank you all) 12 times,
                     //「Cảm ơn các bạn đã quay lại.」, 「Hẹn gặp lại các bạn!」 at -0.6 to -1.0, each translated to
                     //「皆さん、ありがとうございます」. Video endings: the plural audience; one person is thanked as bạn / chị / anh
@@ -2361,13 +2376,20 @@ public class Recognizer extends NeuralNetworkApi {
      * utterance in progress) and this returns at once: true when the Nepali model is loaded and a release was queued.
      */
     public boolean releaseIdleNeModel() {
-        if (neDecoderSession == null || enqueueExecutor.isShutdown()) return false;   //racy read, only to skip an obviously useless request
+        if ((neDecoderSession == null && parakeet == null) || enqueueExecutor.isShutdown()) return false;   //racy read, only to skip an obviously useless request
         return enqueue(this::releaseIdleNeModelNow);   //false when destroy() shut the queue down meanwhile
     }
 
     private void releaseIdleNeModelNow() {
         synchronized (lock) {
-            if (recognizing || !dataToRecognize.isEmpty() || neDecoderSession == null) return;
+            if (recognizing || !dataToRecognize.isEmpty()) return;
+            if (parakeet != null) {   //magi.242: Parakeet too (about 0.6 GB), loaded again by the next Japanese part
+                parakeet.close();
+                parakeet = null;
+                parakeetTried = false;
+                android.util.Log.i("parakeet_ja", "released on memory pressure");
+            }
+            if (neDecoderSession == null) return;
             //magi.212: each closed on its own (one null or failing left the others open, and all were dropped)
             for (OrtSession sess : new OrtSession[]{neEncoderSession, neCacheInitSession, neDecoderSession}) {
                 if (sess == null) continue;
