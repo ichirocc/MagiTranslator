@@ -139,6 +139,12 @@ public final class AsrArbiter {
      *                 noise, wrong for 「いいえ」 after 4-5 s of kept silence (PhraseSplit.SILENCE_KEEP_MILLIS). A voiced
      *                 part keeps it */
     public static Pick pick(String gemini, String whisper, double score, long audioMs, long voicedMs, List<String> names, String previous, double voicing) {
+        return pick(gemini, whisper, score, audioMs, voicedMs, names, previous, voicing, true);
+    }
+
+    /** @param prompted magi.240 (desk check): false when the second text is Parakeet's, which has no prompt: the
+     *                  "copied the previous part" rules (w-copy, a name only the previous part had -4) are Whisper's */
+    public static Pick pick(String gemini, String whisper, double score, long audioMs, long voicedMs, List<String> names, String previous, double voicing, boolean prompted) {
         boolean tiny = letters(gemini) <= 3 && audioMs >= 4000;   //「ピコ。」 from 6 s of sound
         if (whisper == null || whisper.trim().isEmpty()) {
             //Whisper judged it noise or silence: Gemini's text stands unless it looks like noise as well
@@ -149,14 +155,14 @@ public final class AsrArbiter {
             return new Pick(!drop, drop, 0, 0, drop ? (tiny ? "g-tiny" : latin(gemini) ? "g-latin" : "g-unvoiced") : "");
         }
         StringBuilder why = new StringBuilder();
-        int g = points(gemini, whisper, names, previous, true), w = points(whisper, gemini, names, previous, false);
+        int g = points(gemini, whisper, names, previous, true, true), w = points(whisper, gemini, names, previous, false, prompted);
         if (anyLatin(gemini) && !anyLatin(whisper)) { g -= 3; why.append(" g-latin"); }   //beside Whisper's text: any letters count (「Then ちゃん」)
         //magi.212: with Whisper's text there, by the length with sound (「はい」 in 6 s of kept silence is not tiny).
         //Whisper empty (above) stays on the clip length: a click in 6 s of noise has little sound too (desk check)
         if (tiny && voicedMs >= 4000 && letters(whisper) > letters(gemini)) { g -= 2; why.append(" g-tiny"); }
         if (score < -1.0) { w -= 3; why.append(" w-unsure"); } else if (score < -0.5) { w -= 1; why.append(" w-score"); }
         //magi.184: Whisper copied its prompt (the previous part) as a whole; Gemini has no prompt
-        if (previous != null && similar(whisper, previous) >= 0.8 && similar(gemini, previous) < 0.5) { w -= 4; why.append(" w-copy"); }
+        if (prompted && previous != null && similar(whisper, previous) >= 0.8 && similar(gemini, previous) < 0.5) { w -= 4; why.append(" w-copy"); }
         //magi.184: endings on silence and decoding loops, when only one text has them
         StringBuilder gk = new StringBuilder(), wk = new StringBuilder();
         boolean gBad = endingOrLoop(gemini, gk), wBad = endingOrLoop(whisper, wk);
@@ -178,7 +184,7 @@ public final class AsrArbiter {
     }
 
     /** @param context whether a care word the previous part had counts +1 (Gemini only: Whisper's prompt is that part) */
-    private static int points(String text, String other, List<String> names, String previous, boolean context) {
+    private static int points(String text, String other, List<String> names, String previous, boolean context, boolean prompted) {
         int p = 0;
         for (String n : names) {
             if (n.isEmpty()) continue;
@@ -186,7 +192,7 @@ public final class AsrArbiter {
                 p += 3;
                 //copied from the previous part: the other recognizer heard no such name here. Whisper only (its prompt is
                 //that part); magi.211: Gemini, which has no prompt, lost a name said twice in a row (+3 -4)
-                if (!context && previous != null && previous.contains(n) && !other.contains(n)) p -= 4;
+                if (!context && prompted && previous != null && previous.contains(n) && !other.contains(n)) p -= 4;
             }
         }
         for (String c : CARE_WORDS) {

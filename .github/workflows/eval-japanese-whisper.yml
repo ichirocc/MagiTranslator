@@ -1,0 +1,69 @@
+name: Evaluate Japanese Whisper models
+
+# magi.240: Japanese CER of whisper-small (the app's), large-v3-turbo and kotoba-whisper-v2.0 on the same FLEURS ja_jp
+# test utterances (tools/whisper_ja/eval_ja_models.py: the models alone, HF greedy, no prompt). Decides whether a
+# bigger model is worth bringing into the app (Ken 12-10: the aim is better Japanese recognition).
+on:
+  workflow_dispatch:
+    inputs:
+      n:
+        description: utterances
+        default: "100"
+  push:
+    branches: [ 'claude/magi240-ja-eval' ]
+    paths: [ '.github/workflows/eval-japanese-whisper.yml', 'tools/whisper_ja/**' ]
+
+# Ken 12-10: progress must be visible while it runs. One job per model (in parallel, each with its own result in
+# the run summary as soon as it ends), and every 10 utterances a line with the running CER in the log.
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [ 'openai/whisper-small', 'openai/whisper-large-v3-turbo', 'kotoba-tech/kotoba-whisper-v2.0' ]
+    name: ${{ matrix.model }}
+    env:
+      N: ${{ github.event.inputs.n || '100' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Install
+        run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+          pip install "transformers<5" numpy soundfile
+
+      - name: FLEURS ja_jp test
+        working-directory: tools/whisper_ja
+        run: |
+          mkdir -p fleurs
+          curl -fL --retry 5 -o fleurs/test.tsv https://huggingface.co/datasets/google/fleurs/resolve/main/data/ja_jp/test.tsv
+          curl -fL --retry 5 -o fleurs/test.tar.gz https://huggingface.co/datasets/google/fleurs/resolve/main/data/ja_jp/audio/test.tar.gz
+          tar -xzf fleurs/test.tar.gz -C fleurs
+          ls fleurs/test | head -3; ls fleurs/test | wc -l; head -2 fleurs/test.tsv
+
+      - name: CER
+        working-directory: tools/whisper_ja
+        run: |
+          python eval_ja_models.py --wavdir fleurs/test --tsv fleurs/test.tsv --n "$N" \
+            --models "${{ matrix.model }}" --out ja.json
+          python - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          d = json.load(open("ja.json"))
+          print(f"FLEURS ja_jp test, {d['n']} utterances, {d['audio_sec']:.0f} s of audio (CPU fp32, 4-core runner)\n")
+          print("| model | params | CER | sec |\n|---|---:|---:|---:|")
+          for m, s in d["systems"].items():
+              print(f"| {m} | {s['params_m']}M | {s['cer']*100:.1f}% | {s['sec']:.0f} |")
+          EOF
+          cat "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: japanese-eval-${{ strategy.job-index }}
+          path: tools/whisper_ja/ja.json
+          retention-days: 14

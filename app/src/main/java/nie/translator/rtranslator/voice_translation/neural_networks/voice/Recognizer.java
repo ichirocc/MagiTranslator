@@ -281,6 +281,7 @@ public class Recognizer extends NeuralNetworkApi {
                     //destroy() can come between the publish above and here: no "ready" from a destroyed recognizer
                     if (!destroyed) initListener.onInitializationFinished();
                     enqueue(Recognizer.this::warmUpEncoder);   //magi.187: on the recognizer thread, before any real part
+                    enqueue(Recognizer.this::preloadParakeet);   //magi.240: Parakeet too, not on the first Japanese part
                 } catch (Exception e) {
                     e.printStackTrace();
                     closeAll(made);   //a partly loaded set is never published
@@ -302,6 +303,17 @@ public class Recognizer extends NeuralNetworkApi {
         synchronized (lock) {
             if (destroyed) return;
             warmUpEncoderLocked(initSession, encoderSession);
+        }
+    }
+
+    /** magi.240: Parakeet loaded and run once on 1 s of silence right after Whisper is ready (on the recognizer thread,
+     *  under {@code lock} as recognize() runs), so the first Japanese part does not pay the load (logged "warm-up") */
+    private void preloadParakeet() {
+        synchronized (lock) {
+            if (destroyed || !ParakeetJa.enabled(global) || !ensureParakeet()) return;
+            long t0 = SystemClock.elapsedRealtime();
+            ParakeetJa.Result r = parakeet.transcribe(new float[Recorder.SAMPLE_RATE_CANDIDATES[0]]);
+            android.util.Log.i("parakeet_ja", "warm-up " + (r == null ? "failed" : "done") + " in " + (SystemClock.elapsedRealtime() - t0) + " ms");
         }
     }
 
@@ -655,6 +667,25 @@ public class Recognizer extends NeuralNetworkApi {
             }
         }
         DataContainer data = polled;
+        //magi.240 (desk check): the setting turned off: Parakeet's memory (about 0.6 GB) is given back
+        if (parakeet != null && !ParakeetJa.enabled(global)) {
+            parakeet.close();
+            parakeet = null;
+            parakeetTried = false;
+            android.util.Log.i("parakeet_ja", "setting off: released");
+        }
+        //magi.240: a Japanese part is recognised by Parakeet (setting parakeetJa, model downloaded) instead of Whisper;
+        //Gemini's comparison (notifyResult) and everything after the text stay as they are
+        if (data != null && !data.reportAsMulti && !data.neDual && data.languageCode2 == null
+                && "ja".equals(bareLanguage(data.languageCode)) && ParakeetJa.enabled(global) && ensureParakeet()) {
+            if (ParakeetJa.shadow(global)) {
+                //magi.240 compare mode (Ken 18:08): Whisper's text is used; Parakeet recognises the same part after it
+                //(below, once Whisper's result is out) and the two are logged side by side (asr_model_diff)
+                shadowData = data;
+                shadowWhisper = null;
+                shadowStart = SystemClock.elapsedRealtime();
+            } else if (recognizeWithParakeet(data)) data = null;
+        }
         final boolean useNeModel = data != null && data.neDual && ensureNeModel();
         final OrtSession encSession = useNeModel ? neEncoderSession : encoderSession;
         final OrtSession cInitSession = useNeModel ? neCacheInitSession : cacheInitSession;
@@ -1388,6 +1419,7 @@ public class Recognizer extends NeuralNetworkApi {
                 }
             }
         }
+        if (shadowData != null) runShadowParakeet();
         if (!dataToRecognize.isEmpty()){
             recognize();
         }else {
@@ -1655,6 +1687,106 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     /** Lazily loads the Nepali Whisper (files/Whisper_ne/). Returns false (base model is used) when absent or broken. */
+    // ===== magi.240: Parakeet ja =====
+    @Nullable
+    private ParakeetJa parakeet;
+    private boolean parakeetTried = false;
+    /** set while Parakeet's result goes through notifyResult (arbitrate reads it) */
+    private boolean compareFromParakeet = false;
+
+    /** loads Parakeet once (on the recognizer thread); false when it cannot be used (Whisper then recognises) */
+    private boolean ensureParakeet() {
+        if (parakeet != null) return true;
+        if (parakeetTried) return false;
+        parakeetTried = true;
+        if (!nie.translator.rtranslator.tools.MemoryGuard.hasRoomFor(global,
+                nie.translator.rtranslator.tools.MemoryGuard.sizeOf(ParakeetJa.dir(global)))) {
+            parakeetTried = false;   //try again later
+            android.util.Log.w("parakeet_ja", "not enough free memory: Whisper used");
+            return false;
+        }
+        parakeet = ParakeetJa.load(global, onnxEnv);
+        return parakeet != null;
+    }
+
+    // magi.240 compare mode: the part Whisper recognises, Parakeet after it
+    @Nullable
+    private DataContainer shadowData;
+    @Nullable
+    private String shadowWhisper;
+    private long shadowStart, shadowWhisperMs;
+
+    /** compare mode: Parakeet on the part Whisper just recognised (its result already out, so nothing waits on this
+     *  part; the next part waits this long). One line: asr_model_diff, the two texts and their difference */
+    private void runShadowParakeet() {
+        DataContainer d = shadowData;
+        String w = shadowWhisper;
+        long wMs = shadowWhisperMs;
+        shadowData = null;
+        shadowWhisper = null;
+        if (d == null || w == null || parakeet == null || d.gen != generation.get()) return;
+        long t0 = SystemClock.elapsedRealtime();
+        ParakeetJa.Result r = parakeet.transcribe(d.data);
+        long pMs = SystemClock.elapsedRealtime() - t0;
+        if (r == null) { android.util.Log.w("asr_model_diff", "parakeet failed"); return; }
+        String wt = UNDEFINED_TEXT.equals(w) ? "" : w;
+        String pt = r.text.isEmpty() ? "" : careFixed(r.text, d.languageCode);
+        long audioMs = d.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0];
+        android.util.Log.i("asr_model_diff", "audio_ms=" + audioMs + " whisper_ms=" + wMs + " parakeet_ms=" + pMs
+                + " diff=" + ParakeetJa.difference(wt, pt) + (wt.equals(pt) ? " same" : "")
+                + " p_score=" + Math.round(r.score * 100) / 100.0
+                + " | whisper: " + nie.translator.rtranslator.tools.PrivacyLog.text(wt.isEmpty() ? "(none)" : wt)
+                + " / parakeet: " + nie.translator.rtranslator.tools.PrivacyLog.text(pt.isEmpty() ? "(none)" : pt));
+    }
+
+    /** recognises a Japanese part with Parakeet and reports it as Whisper's result would be; false on an error */
+    private boolean recognizeWithParakeet(DataContainer data) {
+        //a translation generating on the same cores: waited for, as Whisper does (magi.224)
+        if (nie.translator.rtranslator.plamo.PlamoEngine.generating) {
+            active = false;
+            long w0 = SystemClock.elapsedRealtime();
+            while (nie.translator.rtranslator.plamo.PlamoEngine.generating && SystemClock.elapsedRealtime() - w0 < TRANSLATION_WAIT_MS
+                    && data.gen == generation.get()) {
+                try { Thread.sleep(20); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
+            }
+            active = true;
+            android.util.Log.i("queue", "recognition waited " + (SystemClock.elapsedRealtime() - w0) + " ms for the translation generating");
+        }
+        long t0 = SystemClock.elapsedRealtime();
+        ParakeetJa.Result r = parakeet.transcribe(data.data);
+        if (r == null) return false;   //logged: Whisper recognises this part
+        long ms = SystemClock.elapsedRealtime() - t0;
+        long audioMs = data.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0];
+        dumpAudio(data);
+        String text = r.text.isEmpty() ? UNDEFINED_TEXT : r.text;
+        android.util.Log.i("result", "result: " + nie.translator.rtranslator.tools.PrivacyLog.text(text));
+        android.util.Log.i("score", "score: " + r.score);
+        android.util.Log.i("parakeet_ja", "ok in " + ms + " ms (features " + r.featMs + ", encoder " + r.encMs + ", decoding " + r.decMs
+                + " ms; " + r.frames + " frames, " + r.tokens + " tokens) for " + audioMs + " ms of audio");
+        android.util.Log.i("metrics", "asr engine=parakeet lang=ja audio_ms=" + audioMs + " ms=" + ms + " rtf="
+                + (audioMs == 0 ? 0 : Math.round(ms * 100.0 / audioMs) / 100.0) + " enc_ms=" + r.encMs + " dec_ms=" + r.decMs
+                + " frames=" + r.frames + " tokens=" + r.tokens);
+        if (data.gen != generation.get()) {
+            notifyResult(UNDEFINED_TEXT, data.languageCode, 0, true);
+            return true;
+        }
+        if (!UNDEFINED_TEXT.equals(text) && r.score < MIN_SCORE) {
+            android.util.Log.i("result", "dropped: too unsure (score " + r.score + " < " + MIN_SCORE + ")");
+            text = UNDEFINED_TEXT;
+        }
+        if (!UNDEFINED_TEXT.equals(text)) {
+            rememberJa(JaCareAsrFix.fix(text));   //word hints for a later part Whisper recognises
+            if (data.audioName != null) lastKeptAudio = data.audioName;
+        }
+        compareFromParakeet = true;   //for the comparison with Gemini (no prompt: not judged as copying the previous part)
+        try {
+            notifyResult(text, data.languageCode, r.score, true);
+        } finally {
+            compareFromParakeet = false;
+        }
+        return true;
+    }
+
     private boolean ensureNeModel() {
         if (neDecoderSession != null) return true;
         if (neModelTried && neModelRetryAt > 0 && System.currentTimeMillis() >= neModelRetryAt) { neModelTried = false; neModelRetryAt = 0; }
@@ -1898,6 +2030,7 @@ public class Recognizer extends NeuralNetworkApi {
                     }
                     session = initSession = encoderSession = cacheInitSession = cacheInitBatchSession = decoderSession = null;
                     neEncoderSession = neCacheInitSession = neDecoderSession = null;
+                    if (parakeet != null) { parakeet.close(); parakeet = null; }   //magi.240
                 }
             });
         } catch (java.util.concurrent.RejectedExecutionException alreadyDestroyed) {
@@ -2045,6 +2178,10 @@ public class Recognizer extends NeuralNetworkApi {
             android.util.Log.i("metrics", "asr_out id=" + nie.translator.rtranslator.tools.PrivacyLog.id(text) + " lang=" + bareLanguage(languageCode)
                     + " score=" + Math.round(confidenceScore * 100) / 100.0 + " chars=" + text.length());
         }
+        if (isFinal && shadowData != null && shadowWhisper == null) {   //magi.240: Whisper's text, for the comparison
+            shadowWhisper = text == null ? UNDEFINED_TEXT : text;
+            shadowWhisperMs = SystemClock.elapsedRealtime() - shadowStart;
+        }
         if (isFinal) nie.translator.rtranslator.tools.Timeline.recognised(System.currentTimeMillis(), text);   //magi.220
         for (RecognizerListener callback : callbacks) {   //a snapshot: removals during the walk do not skip or overflow
             callback.onSpeechRecognizedResult(text, languageCode, confidenceScore, isFinal);
@@ -2123,8 +2260,9 @@ public class Recognizer extends NeuralNetworkApi {
         //「おじさん、うん、これが、あ、」 went on to translation)
         double voicing = w == null && gf != null && !gf.trim().isEmpty() && data != null && data.data != null
                 ? Voicing.periodicity(data.data, Recorder.SAMPLE_RATE_CANDIDATES[0]) : 0;
-        AsrArbiter.Pick p = AsrArbiter.pick(gf, w, score[0], audioMs, voicedMs, names, previous, voicing);
-        String chosen = p.drop ? "drop" : p.gemini ? "gemini" : "whisper";
+        boolean fromParakeet = compareFromParakeet;
+        AsrArbiter.Pick p = AsrArbiter.pick(gf, w, score[0], audioMs, voicedMs, names, previous, voicing, !fromParakeet);
+        String chosen = p.drop ? "drop" : p.gemini ? "gemini" : fromParakeet ? "parakeet" : "whisper";
         boolean agree = gf.equals(w);
         android.util.Log.i("asr_compare", "-> " + chosen + (voicing > 0 ? " voicing " + Math.round(voicing * 100) / 100.0 : "") + " (points gemini " + p.geminiPoints + " / whisper " + p.whisperPoints
                 + ", score " + Math.round(score[0] * 100) / 100.0 + (agree ? ", same text" : "") + (p.why.isEmpty() ? "" : ", " + p.why) + "): gemini "

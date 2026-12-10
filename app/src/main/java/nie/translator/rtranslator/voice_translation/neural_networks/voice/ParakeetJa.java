@@ -1,0 +1,312 @@
+package nie.translator.rtranslator.voice_translation.neural_networks.voice;
+
+import android.content.Context;
+import android.util.Log;
+
+import androidx.annotation.Nullable;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
+import java.nio.IntBuffer;
+import java.nio.LongBuffer;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+
+import ai.onnxruntime.OnnxTensor;
+import ai.onnxruntime.OrtEnvironment;
+import ai.onnxruntime.OrtException;
+import ai.onnxruntime.OrtSession;
+
+/**
+ * magi.240 (Ken 12-10: 「Parakeet 0.6B ja を私のスマホ特化して、アプリで動くようにする」): Japanese speech recognition
+ * with DeNA's Parakeet TDT-CTC 0.6B ja dialogue model (CC BY 4.0, nvidia/parakeet-tdt_ctc-0.6b-ja fine-tuned against
+ * noise and for spoken dialogue), exported by tools/parakeet_ja (Parakeet_ja_v2.zip -> files/Parakeet_ja/).
+ *
+ * Measured before it came here: on the 20 FLEURS utterances whisper-small got most wrong, CER 10.6% (int8, the
+ * shipped files) against about 23% for whisper-small; on Ken's recordings of 12-10 (TV news, a cooking show) 2-21%
+ * against Whisper's 14-24%. Quiet speech far behind other sound may come back empty (trained to give nothing for
+ * noise): Gemini's text is then used, as for a part Whisper drops.
+ *
+ * Pipeline, the same as tools/parakeet_ja/reference_decode.py (which matched NeMo's own transcription on all 20):
+ * preemphasis 0.97, 512-point STFT (hop 160, Hann 400 centred, zero padding), power, 80 mel (the model's own
+ * filterbank, mel_fb.bin), log(x + 2^-24), per-feature normalisation; the int8 FastConformer encoder; greedy TDT
+ * decoding one frame at a time with decoder_joint (token + duration logits). Runs on the app's ONNX interpreter
+ * (rtranslator-native), CPU (the Pixel's big cores, the shared pool); no new library.
+ */
+final class ParakeetJa {
+    private static final String TAG = "parakeet_ja";
+    /** setting (on by default): Japanese parts are recognised by Parakeet once its model is downloaded */
+    static final String KEY = "parakeetJa";
+    static final String DIR = "Parakeet_ja";
+    private static final String[] FILES = {"encoder.int8.onnx", "decoder_joint.int8.onnx", "vocab.txt", "mel_fb.bin", "window.bin", "config.json"};
+    /** a greedy step emits at most this many tokens on one frame before it moves on (NeMo's max_symbols) */
+    private static final int MAX_SYMBOLS = 10;
+
+    static final class Result {
+        final String text;
+        /** average log probability of the chosen tokens (like Whisper's score: 0 sure, negative less so); 0 when empty */
+        final double score;
+        final long featMs, encMs, decMs;
+        final int frames, tokens;
+
+        Result(String text, double score, long featMs, long encMs, long decMs, int frames, int tokens) {
+            this.text = text; this.score = score; this.featMs = featMs; this.encMs = encMs; this.decMs = decMs; this.frames = frames; this.tokens = tokens;
+        }
+    }
+
+    private final OrtEnvironment env;
+    private OrtSession encoder, decoderJoint;
+    private String[] vocab;
+    private float[] melFb;   //[features][nFft/2+1]
+    private float[] window;  //nFft, the analysis window centred
+    private int nFft, hop, features, blank, vocabSize, predLayers, predHidden;
+    private float preemph, logGuard;
+    private int[] durations;
+    private String encIn0, encIn1, djEnc, djTarget, djTargetLen, djS1, djS2;
+
+    private ParakeetJa(OrtEnvironment env) {
+        this.env = env;
+    }
+
+    static File dir(Context c) {
+        return new File(c.getFilesDir(), DIR);
+    }
+
+    /** whether the model is downloaded (all files, no unpack in progress) */
+    static boolean installed(Context c) {
+        File d = dir(c);
+        if (new File(d, nie.translator.rtranslator.downloader.Downloader.UNPACKING).exists()) return false;
+        for (String f : FILES) if (!new File(d, f).isFile()) return false;
+        return true;
+    }
+
+    /** setting (off by default): compare mode, Whisper's text used and Parakeet's logged beside it (asr_model_diff) */
+    static final String KEY_SHADOW = "parakeetShadowJa";
+
+    static boolean shadow(Context c) {
+        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_SHADOW, false);
+    }
+
+    /** characters that differ between two texts (edit distance), punctuation and spaces left out */
+    static int difference(String a, String b) {
+        a = a.replaceAll("[\\s、。，．,.!?！？「」]", "");
+        b = b.replaceAll("[\\s、。，．,.!?！？「」]", "");
+        int[] prev = new int[b.length() + 1], cur = new int[b.length() + 1];
+        for (int j = 0; j <= b.length(); j++) prev[j] = j;
+        for (int i = 1; i <= a.length(); i++) {
+            cur[0] = i;
+            for (int j = 1; j <= b.length(); j++)
+                cur[j] = Math.min(Math.min(cur[j - 1] + 1, prev[j] + 1), prev[j - 1] + (a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1));
+            int[] t = prev; prev = cur; cur = t;
+        }
+        return prev[b.length()];
+    }
+
+    static boolean enabled(Context c) {
+        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY, true) && installed(c);
+    }
+
+    /** loads the sessions and the preprocessing tables; null when something is missing or broken (logged) */
+    @Nullable
+    static ParakeetJa load(Context c, OrtEnvironment env) {
+        long t0 = System.currentTimeMillis();
+        ParakeetJa p = new ParakeetJa(env);
+        File d = dir(c);
+        try {
+            org.json.JSONObject cfg = new org.json.JSONObject(new String(readAll(new File(d, "config.json")), StandardCharsets.UTF_8));
+            p.nFft = cfg.getInt("n_fft");
+            p.hop = cfg.getInt("hop");
+            p.features = cfg.getInt("features");
+            p.preemph = (float) cfg.optDouble("preemph", 0.97);
+            p.logGuard = (float) cfg.optDouble("log_zero_guard", Math.pow(2, -24));
+            p.blank = cfg.getInt("blank");
+            p.vocabSize = cfg.getInt("vocab_size");
+            p.predLayers = cfg.getInt("pred_layers");
+            p.predHidden = cfg.getInt("pred_hidden");
+            org.json.JSONArray du = cfg.optJSONArray("durations");
+            if (du == null || du.length() == 0) p.durations = new int[]{0, 1, 2, 3, 4};
+            else { p.durations = new int[du.length()]; for (int i = 0; i < du.length(); i++) p.durations[i] = du.getInt(i); }
+            if (!"per_feature".equals(cfg.optString("normalize", "per_feature")) || !"constant".equals(cfg.optString("pad_mode", "constant"))) {
+                Log.w(TAG, "unexpected preprocessing in config.json: " + cfg);
+                return null;
+            }
+            p.melFb = floats(new File(d, "mel_fb.bin"));
+            float[] w = floats(new File(d, "window.bin"));
+            p.window = new float[p.nFft];
+            int off = (p.nFft - w.length) / 2;
+            System.arraycopy(w, 0, p.window, off, w.length);
+            if (p.melFb.length != p.features * (p.nFft / 2 + 1)) { Log.w(TAG, "mel_fb.bin has " + p.melFb.length + " values"); return null; }
+            p.vocab = new String(readAll(new File(d, "vocab.txt")), StandardCharsets.UTF_8).split("\n", -1);
+            try (OrtSession.SessionOptions so = new OrtSession.SessionOptions(); OrtSession.SessionOptions so2 = new OrtSession.SessionOptions()) {
+                nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(so);
+                nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(so2);
+                so.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT);
+                so2.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT);
+                p.encoder = env.createSession(new File(d, "encoder.int8.onnx").getPath(), so);
+                p.decoderJoint = env.createSession(new File(d, "decoder_joint.int8.onnx").getPath(), so2);
+            }
+            String[] ei = p.encoder.getInputNames().toArray(new String[0]);
+            String[] di = p.decoderJoint.getInputNames().toArray(new String[0]);
+            if (ei.length < 2 || di.length < 5) { Log.w(TAG, "unexpected inputs " + java.util.Arrays.toString(ei) + " / " + java.util.Arrays.toString(di)); p.close(); return null; }
+            //by name where NeMo's export names them, else by position (the export's order)
+            p.encIn0 = pick(ei, "audio_signal", 0); p.encIn1 = pick(ei, "length", 1);
+            p.djEnc = pick(di, "encoder_outputs", 0); p.djTarget = pick(di, "targets", 1); p.djTargetLen = pick(di, "target_length", 2);
+            p.djS1 = pick(di, "input_states_1", 3); p.djS2 = pick(di, "input_states_2", 4);
+            Log.i(TAG, "loaded in " + (System.currentTimeMillis() - t0) + " ms (vocab " + p.vocabSize + ", durations " + java.util.Arrays.toString(p.durations) + ")");
+            return p;
+        } catch (Exception | OutOfMemoryError e) {
+            Log.w(TAG, "not loaded: " + e);
+            p.close();
+            return null;
+        }
+    }
+
+    private static String pick(String[] names, String want, int pos) {
+        for (String n : names) if (n.equals(want)) return n;
+        return names[pos];
+    }
+
+    void close() {
+        for (OrtSession s : new OrtSession[]{encoder, decoderJoint}) {
+            if (s != null) { try { s.close(); } catch (Exception ignored) {} }
+        }
+        encoder = decoderJoint = null;
+    }
+
+    float[][] features(float[] pcm) {
+        return new ParakeetFeatures(nFft, hop, features, preemph, logGuard, melFb, window).compute(pcm);
+    }
+
+    // ------------------------------------------------------------------ recognition
+
+    /** recognises 16 kHz mono audio; null on an error (logged) */
+    @Nullable
+    Result transcribe(float[] pcm) {
+        long t0 = System.currentTimeMillis();
+        float[][] mel = features(pcm);
+        int frames = mel[0].length;
+        float[] flat = new float[features * frames];
+        for (int m = 0; m < features; m++) System.arraycopy(mel[m], 0, flat, m * frames, frames);
+        long t1 = System.currentTimeMillis();
+        float[] enc;
+        int dModel, encLen;
+        try (OnnxTensor a = OnnxTensor.createTensor(env, FloatBuffer.wrap(flat), new long[]{1, features, frames});
+             OnnxTensor l = OnnxTensor.createTensor(env, LongBuffer.wrap(new long[]{frames}), new long[]{1})) {
+            Map<String, OnnxTensor> in = new HashMap<>();
+            in.put(encIn0, a);
+            in.put(encIn1, l);
+            try (OrtSession.Result r = encoder.run(in)) {
+                OnnxTensor out = (OnnxTensor) r.get(0);
+                long[] shape = out.getInfo().getShape();   //[1, d, T']
+                dModel = (int) shape[1];
+                int t = (int) shape[2];
+                FloatBuffer fb = out.getFloatBuffer();
+                enc = new float[fb.remaining()];
+                fb.get(enc);
+                long len = t;
+                if (r.size() > 1) {
+                    LongBuffer lb = ((OnnxTensor) r.get(1)).getLongBuffer();
+                    if (lb != null && lb.remaining() > 0) len = lb.get(0);
+                }
+                encLen = (int) Math.min(t, len);
+                if (encLen != t) Log.d(TAG, "encoded length " + encLen + " of " + t);
+                encLen = Math.min(encLen, t);
+                //keep the frame stride of the full tensor
+                frames = t;
+            }
+        } catch (OrtException | RuntimeException e) {
+            Log.w(TAG, "encoder: " + e);
+            return null;
+        }
+        long t2 = System.currentTimeMillis();
+        StringBuilder text = new StringBuilder();
+        double logSum = 0;
+        int tokens = 0;
+        float[] s1 = new float[predLayers * predHidden], s2 = new float[predLayers * predHidden];
+        int last = blank;
+        float[] col = new float[dModel];
+        int t = 0, emitted = 0;
+        try {
+            while (t < encLen) {
+                for (int dd = 0; dd < dModel; dd++) col[dd] = enc[dd * frames + t];
+                float[] logits;
+                float[] n1, n2;
+                try (OnnxTensor e = OnnxTensor.createTensor(env, FloatBuffer.wrap(col), new long[]{1, dModel, 1});
+                     OnnxTensor tg = OnnxTensor.createTensor(env, IntBuffer.wrap(new int[]{last}), new long[]{1, 1});
+                     OnnxTensor tl = OnnxTensor.createTensor(env, IntBuffer.wrap(new int[]{1}), new long[]{1});
+                     OnnxTensor a1 = OnnxTensor.createTensor(env, FloatBuffer.wrap(s1), new long[]{predLayers, 1, predHidden});
+                     OnnxTensor a2 = OnnxTensor.createTensor(env, FloatBuffer.wrap(s2), new long[]{predLayers, 1, predHidden})) {
+                    Map<String, OnnxTensor> in = new HashMap<>();
+                    in.put(djEnc, e); in.put(djTarget, tg); in.put(djTargetLen, tl); in.put(djS1, a1); in.put(djS2, a2);
+                    try (OrtSession.Result r = decoderJoint.run(in)) {
+                        logits = floatsOf((OnnxTensor) r.get(0));
+                        n1 = floatsOf((OnnxTensor) r.get(r.size() - 2));
+                        n2 = floatsOf((OnnxTensor) r.get(r.size() - 1));
+                    }
+                }
+                int nTok = vocabSize + 1;
+                int tok = 0;
+                for (int k = 1; k < nTok; k++) if (logits[k] > logits[tok]) tok = k;
+                int step = 0;
+                if (logits.length > nTok) {
+                    int bestD = nTok;
+                    for (int k = nTok + 1; k < logits.length; k++) if (logits[k] > logits[bestD]) bestD = k;
+                    int di = bestD - nTok;
+                    step = di < durations.length ? durations[di] : 1;
+                }
+                if (tok != blank) {
+                    //log-softmax of the chosen token among the tokens (blank included)
+                    double mx = logits[tok], z = 0;
+                    for (int k = 0; k < nTok; k++) z += Math.exp(logits[k] - mx);
+                    logSum += -Math.log(z);
+                    tokens++;
+                    if (tok < vocab.length) text.append(vocab[tok]);
+                    last = tok;
+                    s1 = n1;
+                    s2 = n2;
+                    emitted++;
+                }
+                if (step > 0) { t += step; emitted = 0; }
+                else if (tok == blank || emitted >= MAX_SYMBOLS) { t += 1; emitted = 0; }
+            }
+        } catch (OrtException | RuntimeException e) {
+            Log.w(TAG, "decoding: " + e);
+            return null;
+        }
+        long t3 = System.currentTimeMillis();
+        String out = text.toString().replace('▁', ' ').trim();
+        return new Result(out, tokens == 0 ? 0 : logSum / tokens, t1 - t0, t2 - t1, t3 - t2, encLen, tokens);
+    }
+
+    private static float[] floatsOf(OnnxTensor t) {
+        FloatBuffer b = t.getFloatBuffer();
+        float[] v = new float[b.remaining()];
+        b.get(v);
+        return v;
+    }
+
+    private static byte[] readAll(File f) throws IOException {
+        try (FileInputStream in = new FileInputStream(f)) {
+            byte[] b = new byte[(int) f.length()];
+            int off = 0;
+            while (off < b.length) {
+                int r = in.read(b, off, b.length - off);
+                if (r < 0) break;
+                off += r;
+            }
+            return b;
+        }
+    }
+
+    private static float[] floats(File f) throws IOException {
+        ByteBuffer bb = ByteBuffer.wrap(readAll(f)).order(ByteOrder.LITTLE_ENDIAN);
+        float[] v = new float[bb.remaining() / 4];
+        bb.asFloatBuffer().get(v);
+        return v;
+    }
+}

@@ -102,6 +102,19 @@
             android:summary="@string/preference_description_mic_noise_suppressor"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="parakeetJa"
+            android:defaultValue="true"
+            android:title="@string/preference_title_parakeet_ja"
+            android:summary="@string/preference_description_parakeet_ja"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="parakeetShadowJa"
+            android:defaultValue="false"
+            android:dependency="parakeetJa"
+            android:title="@string/preference_title_parakeet_shadow_ja"
+            android:summary="@string/preference_description_parakeet_shadow_ja"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="micVoiceRecognition"
             android:defaultValue="false"
             android:title="@string/preference_title_mic_voice_recognition"

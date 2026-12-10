@@ -1,0 +1,134 @@
+name: Japanese ASR hard 20
+
+# magi.240 (Ken 12-10): about 20 utterances, past mistakes first, quick, progress visible.
+# 1. pick: the app's whisper-small on the first 60 FLEURS ja_jp test utterances; the 20 it got most wrong are the set.
+# 2. one job per candidate in parallel on those 20 (one log line per utterance), a summary row each as it ends.
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "labels to run, space separated (empty: all)"
+        default: ""
+  push:
+    branches: [ 'claude/magi240-ja-eval' ]
+    paths: [ '.github/workflows/eval-japanese-hard20.yml', 'tools/whisper_ja/eval_ja_any.py' ]
+
+jobs:
+  pick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu torch
+          pip install "transformers<5" numpy soundfile
+      - name: FLEURS ja_jp test
+        working-directory: tools/whisper_ja
+        run: |
+          mkdir -p fleurs
+          curl -fsL --retry 5 -o fleurs/test.tsv https://huggingface.co/datasets/google/fleurs/resolve/main/data/ja_jp/test.tsv
+          curl -fsL --retry 5 -o fleurs/test.tar.gz https://huggingface.co/datasets/google/fleurs/resolve/main/data/ja_jp/audio/test.tar.gz
+          tar -xzf fleurs/test.tar.gz -C fleurs
+      - name: whisper-small on 60, worst 20 kept
+        working-directory: tools/whisper_ja
+        run: |
+          python eval_ja_any.py --engine whisper --model openai/whisper-small --label whisper-small --wavdir fleurs/test --tsv fleurs/test.tsv --n 60 --out small60.json
+          python - <<'EOF'
+          import json
+          d = json.load(open("small60.json"))
+          per = sorted(d["per"], key=lambda p: -p["cer"])[:20]
+          open("hard.txt", "w").write("\n".join(p["file"] for p in per) + "\n")
+          e = sum(p["cer"] * len(p["ref"]) for p in per)
+          print("hard 20 chosen")
+          with open("small20.json", "w", encoding="utf-8") as f:
+              json.dump({"label": "whisper-small (app)", "per": per, "sec": sum(p["sec"] for p in per)}, f, ensure_ascii=False)
+          EOF
+      - name: Summary (whisper-small)
+        working-directory: tools/whisper_ja
+        run: |
+          python - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import json, unicodedata
+          def norm(s):
+              s = unicodedata.normalize("NFKC", s)
+              return "".join(c for c in s if not unicodedata.category(c).startswith(("P","S","Z")) and not c.isspace())
+          d = json.load(open("small20.json"))
+          ref = sum(len(norm(p["ref"])) for p in d["per"]); err = sum(p["cer"] * len(norm(p["ref"])) for p in d["per"])
+          print(f"### whisper-small (app): CER {err/ref*100:.1f}% on the hard 20, {d['sec']:.0f} s (the 20 it got most wrong of 60)")
+          EOF
+      - uses: actions/upload-artifact@v7
+        with:
+          name: hard20
+          path: |
+            tools/whisper_ja/hard.txt
+            tools/whisper_ja/small20.json
+          retention-days: 14
+
+  eval:
+    needs: pick
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { label: kotoba-whisper-v2.0, engine: whisper, model: kotoba-tech/kotoba-whisper-v2.0 }
+          - { label: whisper-large-v3-turbo, engine: whisper, model: openai/whisper-large-v3-turbo }
+          - { label: parakeet-tdt_ctc-0.6b-ja, engine: nemo, model: nvidia/parakeet-tdt_ctc-0.6b-ja }
+          - { label: reazonspeech-k2-v2, engine: sherpa-transducer, model: sherpa-onnx-zipformer-ja-reazonspeech-2024-08-01 }
+          - { label: sensevoice-small, engine: sherpa-sensevoice, model: sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17 }
+          - { label: dena-parakeet-ja-dialogue, engine: nemo, model: dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue }
+    name: ${{ matrix.label }}
+    env:
+      RUN: ${{ github.event.inputs.only == '' || github.event.inputs.only == null || contains(format(' {0} ', github.event.inputs.only), format(' {0} ', matrix.label)) }}
+    steps:
+      - uses: actions/checkout@v7
+        if: env.RUN == 'true'
+      - uses: actions/setup-python@v6
+        if: env.RUN == 'true'
+        with:
+          python-version: "3.11"
+      - uses: actions/download-artifact@v7
+        if: env.RUN == 'true'
+        with:
+          name: hard20
+          path: tools/whisper_ja
+      - name: Install
+        if: env.RUN == 'true'
+        run: |
+          pip install numpy soundfile
+          case "${{ matrix.engine }}" in
+            whisper) pip install --index-url https://download.pytorch.org/whl/cpu torch && pip install "transformers<5" ;;
+            nemo) pip install --index-url https://download.pytorch.org/whl/cpu torch torchaudio && pip install "nemo_toolkit[asr]" ;;
+            sherpa-*) pip install sherpa-onnx
+                      curl -fsL --retry 5 -o m.tar.bz2 "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/${{ matrix.model }}.tar.bz2"
+                      tar -xjf m.tar.bz2 -C tools/whisper_ja && ls tools/whisper_ja/${{ matrix.model }} ;;
+          esac
+      - name: FLEURS ja_jp test
+        if: env.RUN == 'true'
+        working-directory: tools/whisper_ja
+        run: |
+          mkdir -p fleurs
+          curl -fsL --retry 5 -o fleurs/test.tsv https://huggingface.co/datasets/google/fleurs/resolve/main/data/ja_jp/test.tsv
+          curl -fsL --retry 5 -o fleurs/test.tar.gz https://huggingface.co/datasets/google/fleurs/resolve/main/data/ja_jp/audio/test.tar.gz
+          tar -xzf fleurs/test.tar.gz -C fleurs
+      - name: CER on the hard 20 (one line per utterance)
+        if: env.RUN == 'true'
+        working-directory: tools/whisper_ja
+        run: |
+          python eval_ja_any.py --engine ${{ matrix.engine }} --model ${{ matrix.model }} --label ${{ matrix.label }} \
+            --wavdir fleurs/test --tsv fleurs/test.tsv --ids hard.txt --out r.json
+          python - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          d = json.load(open("r.json"))
+          print(f"### {d['label']}: CER {d['cer']*100:.1f}% on the hard 20, {d['sec']:.0f} s for {d['audio_sec']:.0f} s of audio")
+          EOF
+      - uses: actions/upload-artifact@v7
+        if: always() && env.RUN == 'true'
+        with:
+          name: r-${{ matrix.label }}
+          path: tools/whisper_ja/r.json
+          retention-days: 14

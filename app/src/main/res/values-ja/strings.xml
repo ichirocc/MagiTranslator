@@ -255,6 +255,8 @@
     <!-- PLaMo 3 Translate（端末内の日本語⇄ネパール語） -->
     <string name="title_plamo">PLaMo 3 Translate（日本語⇄ネパール語）</string>
     <string name="description_plamo">Built with PLaMo。日本語⇄ネパール語を端末内で翻訳します（0.8Bモデル、RAM約1GB）。このアプリ独自のエンジンで動かし、介護向けに改造しています：介護用語の辞書、名前の読み、それまでの会話、方言を標準語に直した文を渡して訳させ、重大な誤りがある訳はMadladで訳し直します。PLaMoコミュニティライセンスに同意すると、Hugging FaceのPreferred Networks公式リポジトリからダウンロードします。</string>
+    <string name="title_parakeet_ja">日本語の音声認識（Parakeet）</string>
+    <string name="description_parakeet_ja">DeNAが会話向けに追加学習したParakeet（dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue、CC BY 4.0）。試験で今のWhisperより誤りが約半分でした（難しい20文で10.6%、Whisperは約23%）。雑音だけの音は文字にしません。ダウンロード後、設定「日本語の認識にParakeetを使う」がオンなら日本語の認識に使います（再起動は不要）。</string>
     <string name="title_whisper_ne">ネパール語の音声認識</string>
     <string name="description_whisper_ne">ネパール語向けに学習したWhisper（devrahulbanjara/whisper-small-nepali、Apache-2.0）。内蔵モデルはネパール語をヒンディー語風の言葉で書き取りがちですが、これを入れると大きく改善します（試験の文字誤り率26.8%、前のネパール語モデルは33.0%）。ダウンロード後はネパール語の認識に自動で使います。</string>
     <string name="plamo_license_title">PLaMoコミュニティライセンス</string>
@@ -364,4 +366,8 @@
     <string name="power_save_hint">省電力モードがオンです。Gemini の音声認識は使われず、Whisper で認識します。タップすると省電力の設定を開きます。</string>
     <string name="preference_title_mic_voice_recognition">音声認識用のマイク入力（比較用）</string>
     <string name="preference_description_mic_voice_recognition">通常のマイク入力（MIC）の代わりに、Android が音声認識用に定めた入力（VOICE_RECOGNITION：雑音低減や自動の音量調整をかけず、音質を平らに保つ入力）で録音します。オンとオフでログと書き起こしを比べてください。次の録音から有効で、再起動は不要です。</string>
+    <string name="preference_title_parakeet_ja">日本語の認識にParakeetを使う</string>
+    <string name="preference_description_parakeet_ja">オン（標準）：日本語はParakeetで文字にします（モデル管理でダウンロード後。再起動は不要）。オフ：今までどおりWhisper。</string>
+    <string name="preference_title_parakeet_shadow_ja">比較モード：表示はWhisper、Parakeetは裏で記録</string>
+    <string name="preference_description_parakeet_shadow_ja">オン：日本語の表示と翻訳は今までどおりWhisper。同じ音声をParakeetでも認識し、2つの結果と時間の差をログ（asr_model_diff）に書きます。次のパートは少し待ちます。再起動は不要です。</string>
 </resources>

@@ -1,0 +1,86 @@
+name: Export Parakeet ja
+
+# magi.240 (Ken 12-10: Parakeet 0.6B ja on his phone, in the app). Exports the NeMo model to ONNX (encoder +
+# decoder_joint, int8) with the files the app's own preprocessing needs, then checks the app's pipeline
+# (tools/parakeet_ja/reference_decode.py) against NeMo on the hard 20 (one log line per utterance). Packaging and
+# the release upload come once the check passes (upload: true).
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: NeMo model
+        default: dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue
+      upload:
+        description: upload the zip to the models release
+        default: "false"
+  push:
+    branches: [ 'claude/magi240-ja-eval' ]
+    paths: [ '.github/workflows/export-parakeet-ja.yml', 'tools/parakeet_ja/**' ]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MODEL: ${{ github.event.inputs.model || 'dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue' }}
+      TAG: models-v1
+      ASSET: Parakeet_ja_v2.zip   # v2: the decoder's LSTM float (v1 had DynamicQuantizeLSTM)
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu torch torchaudio
+          pip install "nemo_toolkit[asr]" onnx onnxruntime numpy soundfile
+      - uses: actions/download-artifact@v7
+        with:
+          name: hard20
+          path: tools/parakeet_ja
+          run-id: 48496811666
+          github-token: ${{ github.token }}
+      - name: FLEURS ja_jp test
+        working-directory: tools/parakeet_ja
+        run: |
+          mkdir -p fleurs
+          curl -fsL --retry 5 -o fleurs/test.tsv https://huggingface.co/datasets/google/fleurs/resolve/main/data/ja_jp/test.tsv
+          curl -fsL --retry 5 -o fleurs/test.tar.gz https://huggingface.co/datasets/google/fleurs/resolve/main/data/ja_jp/audio/test.tar.gz
+          tar -xzf fleurs/test.tar.gz -C fleurs
+      - name: Export
+        working-directory: tools/parakeet_ja
+        run: python export_parakeet.py --model "$MODEL" --out out
+      - name: Check fp32 against NeMo (one line per utterance)
+        working-directory: tools/parakeet_ja
+        run: python reference_decode.py --dir out --wavdir fleurs/test --tsv fleurs/test.tsv --ids hard.txt --nemo "$MODEL" --out fp32.json
+      - name: Check int8 (the shipped files)
+        working-directory: tools/parakeet_ja
+        run: python reference_decode.py --dir out --wavdir fleurs/test --tsv fleurs/test.tsv --ids hard.txt --int8 --out int8.json
+      - name: Package
+        working-directory: tools/parakeet_ja
+        run: |
+          mkdir -p pkg/Parakeet_ja
+          cp out/encoder.int8.onnx out/decoder_joint.int8.onnx out/vocab.txt out/mel_fb.bin out/window.bin out/config.json pkg/Parakeet_ja/
+          (cd pkg && zip -r -X "../$ASSET" Parakeet_ja)
+          sha=$(sha256sum "$ASSET" | cut -d' ' -f1); size=$(stat -c %s "$ASSET")
+          ls -l pkg/Parakeet_ja
+          python - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          f, i = json.load(open("fp32.json")), json.load(open("int8.json"))
+          print(f"### Parakeet ja (hard 20): app pipeline fp32 CER {f['cer']*100:.1f}% (NeMo {f['nemo_cer']*100:.1f}%), int8 {i['cer']*100:.1f}% in {i['sec']:.0f} s for {i['audio_sec']:.0f} s")
+          EOF
+          printf '%s\t%s\t%s\t%s\n' "$ASSET" "$sha" "$size" "https://huggingface.co/$MODEL (converted by tools/parakeet_ja)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Upload to the release (never replaces an existing asset)
+        if: github.event.inputs.upload == 'true'
+        working-directory: tools/parakeet_ja
+        run: |
+          if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx "$ASSET"; then
+            echo "::warning::$ASSET is already in $TAG: not replaced"
+          else
+            gh release upload "$TAG" "$ASSET"
+          fi

@@ -34,6 +34,12 @@ pub fn run_node(node: &Node, ins: &[Option<&Tensor>], scope: &[&HashMap<String, 
             "Equal" => equal(ins),
             "Where" => where_(ins),
             "Not" => not(ins),
+            // magi.240: the Parakeet ja encoder (NeMo FastConformer export)
+            "And" => and(ins),
+            "Sigmoid" => unary_f32(ins, super::ops2::mlas_logistic),
+            "Split" => split(node, ins),
+            "Range" => range(ins),
+            "Tile" => tile(ins),
             "Cast" => cast(node, ins),
             "Relu" => unary_f32(ins, |x| if x > 0.0 { x } else { 0.0 }),
             "Floor" => unary_f32(ins, f32::floor),
@@ -256,6 +262,102 @@ fn not(ins: &[Option<&Tensor>]) -> R {
         Data::Bool(v) => Ok(vec![Tensor { shape: a.shape.clone(), data: Data::Bool(v.iter().map(|x| !x).collect()) }]),
         _ => Err("Not expects bool".into()),
     }
+}
+
+fn and(ins: &[Option<&Tensor>]) -> R {
+    let (a, b) = (get(ins, 0)?, get(ins, 1)?);
+    let (x, y) = match (&a.data, &b.data) {
+        (Data::Bool(x), Data::Bool(y)) => (x, y),
+        _ => return Err("And expects bool".into()),
+    };
+    let shape = broadcast_shape(&a.shape, &b.shape)?;
+    let (ia, ib) = (broadcast_index(&a.shape, &shape), broadcast_index(&b.shape, &shape));
+    let v: Vec<bool> = ia.iter().zip(&ib).map(|(&i, &j)| x[i] && y[j]).collect();
+    Ok(vec![Tensor { shape, data: Data::Bool(v) }])
+}
+
+/// Split (opset 13: sizes as the optional second input; else equal parts, one per output; opset 18 num_outputs
+/// gives the same count as the outputs).
+fn split(node: &Node, ins: &[Option<&Tensor>]) -> R {
+    let a = get(ins, 0)?;
+    let rank = a.shape.len();
+    let axis = norm_axis(node.attr_i("axis", 0), rank)?;
+    let dim = a.shape[axis];
+    let n_out = node.outputs.len().max(1);
+    let sizes: Vec<usize> = if let Some(s) = opt(ins, 1) {
+        s.to_i64_vec()?.iter().map(|&v| v.max(0) as usize).collect()
+    } else if let Some(s) = node.attr_ints("split") {
+        s.iter().map(|&v| v.max(0) as usize).collect()
+    } else {
+        let part = dim.div_ceil(n_out);
+        (0..n_out).map(|i| part.min(dim.saturating_sub(i * part))).collect()
+    };
+    if sizes.iter().sum::<usize>() != dim {
+        return Err(format!("Split sizes {sizes:?} do not add up to {dim}"));
+    }
+    let outer: usize = a.shape[..axis].iter().product();
+    let inner: usize = a.shape[axis + 1..].iter().product();
+    let mut outs = Vec::with_capacity(sizes.len());
+    let mut start = 0usize;
+    for &sz in &sizes {
+        let mut idx = Vec::with_capacity(outer * sz * inner);
+        for o in 0..outer {
+            let base = o * dim * inner + start * inner;
+            idx.extend(base..base + sz * inner);
+        }
+        let mut shape = a.shape.clone();
+        shape[axis] = sz;
+        outs.push(a.take(&idx, shape));
+        start += sz;
+    }
+    Ok(outs)
+}
+
+fn range(ins: &[Option<&Tensor>]) -> R {
+    let (s, l, d) = (get(ins, 0)?, get(ins, 1)?, get(ins, 2)?);
+    match (&s.data, &l.data, &d.data) {
+        (Data::F32(a), Data::F32(b), Data::F32(c)) => {
+            let (start, limit, delta) = (a[0], b[0], c[0]);
+            let n = (((limit - start) / delta).ceil()).max(0.0) as usize;
+            Ok(vec![Tensor::f32(vec![n], (0..n).map(|i| start + i as f32 * delta).collect())])
+        }
+        _ => {
+            let (start, limit, delta) = (s.to_i64_vec()?[0], l.to_i64_vec()?[0], d.to_i64_vec()?[0]);
+            if delta == 0 {
+                return Err("Range delta 0".into());
+            }
+            let n = (((limit - start) as f64 / delta as f64).ceil()).max(0.0) as usize;
+            let v: Vec<i64> = (0..n).map(|i| start + i as i64 * delta).collect();
+            match &s.data {
+                Data::I32(_) => Ok(vec![Tensor { shape: vec![n], data: Data::I32(v.iter().map(|&x| x as i32).collect()) }]),
+                _ => Ok(vec![Tensor::i64(vec![n], v)]),
+            }
+        }
+    }
+}
+
+fn tile(ins: &[Option<&Tensor>]) -> R {
+    let (a, r) = (get(ins, 0)?, get(ins, 1)?);
+    let reps = r.to_i64_vec()?;
+    if reps.len() != a.shape.len() {
+        return Err("Tile repeats must match the rank".into());
+    }
+    let out_shape: Vec<usize> = a.shape.iter().zip(&reps).map(|(&d, &k)| d * k.max(0) as usize).collect();
+    let n: usize = out_shape.iter().product();
+    let st = strides(&a.shape);
+    let ost = strides(&out_shape);
+    let mut idx = Vec::with_capacity(n);
+    for flat in 0..n {
+        let mut src = 0usize;
+        let mut rem = flat;
+        for d in 0..out_shape.len() {
+            let c = rem / ost[d];
+            rem %= ost[d];
+            src += (c % a.shape[d].max(1)) * st[d];
+        }
+        idx.push(src);
+    }
+    Ok(vec![a.take(&idx, out_shape)])
 }
 
 fn where_(ins: &[Option<&Tensor>]) -> R {

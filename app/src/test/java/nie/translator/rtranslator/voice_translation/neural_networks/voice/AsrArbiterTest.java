@@ -61,6 +61,9 @@ public class AsrArbiterTest {
         p = AsrArbiter.pick("お茶をお持ちしましょうか。", "古田さんを居室にお連れしてベッドで休んでもらってください。", -0.2, 3000, names, prev);
         is("whole copy -> gemini", true, p.gemini);
         is("whole copy why", true, p.why.contains("w-copy"));
+        //magi.240: Parakeet has no prompt: the same text said again is not a copy
+        p = AsrArbiter.pick("お茶をお持ちしましょうか。", "古田さんを居室にお連れしてベッドで休んでもらってください。", -0.2, 3000, 3000, names, prev, 0, false);
+        is("parakeet: no w-copy", false, p.why.contains("w-copy"));
         //a care word shared with the previous part no longer favours Whisper (it is its prompt): 移動 vs 移乗 still Whisper's
         p = AsrArbiter.pick("鈴木さんを車椅子に移動します。", "鈴木さんを車椅子に移乗します。", -0.15, 5000, names, "車椅子を持ってきます");
         is("care word with context -> whisper", false, p.gemini);
