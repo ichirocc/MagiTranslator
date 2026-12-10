@@ -521,6 +521,17 @@ public class Recorder {
     private void executeStart() {
         pendingStart = false;
         if (destroyed || mThread != null) return;
+        //magi.239 (device 12-10 13:28): the setting was turned on after the record was opened (MIC) and stayed MIC,
+        //though its description says "from the next recording": a record of the other source is opened again here
+        if (mAudioRecord != null) {
+            boolean vr = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_VOICE_RECOGNITION_SOURCE, false);
+            int wanted = vr ? MediaRecorder.AudioSource.VOICE_RECOGNITION : MediaRecorder.AudioSource.MIC;
+            if (mAudioRecord.getAudioSource() != wanted) {
+                releaseNoiseSuppressor();
+                try { mAudioRecord.release(); } catch (Exception ignored) {}
+                mAudioRecord = null;
+            }
+        }
         if (mAudioRecord == null) {
             //the mic was busy (a call, another app) when this Recorder was built: try again now instead of staying
             //silent for the whole session
@@ -970,6 +981,9 @@ public class Recorder {
             nie.translator.rtranslator.tools.Timeline.audio(data, partSpeechStartMillis > previousCut ? partSpeechStartMillis : 0, now);   //magi.220
             mCallback.onPhrase(data, data.length);
         }
+        //magi.239: the speaker stopped at this cut (the recording goes on): a part held for the next one waits
+        //HELD_MAX, not the 15 s cap (device 12-10 13:38: 「…この」 waited 15 s after 「speaker stopped」)
+        if (!atCap) mCallback.onPartSpeech(false);
     }
 
     private int getMBufferSize(){
@@ -1126,6 +1140,7 @@ public class Recorder {
                 if (manualLastSpeechMillis <= phraseCutMillis || partSpeechStartMillis <= phraseCutMillis) {
                     partSpeechStartMillis = t; partSpeechReads = 0; partVoicedReads = 0; partMaxVoicing = 0;
                     //magi.219: the first speech of a part, apart from the button press (which starts listening only)
+                    mCallback.onPartSpeech(true);   //magi.239
                     Log.i(TAG, "speech start: level " + Math.round(level) + ", gate threshold " + Math.round(noiseGate.threshold())
                             + ", background " + Math.round(noiseGate.background()) + (manualSessionStartMillis > 0 ? ", " + (t - manualSessionStartMillis) + " ms after the press" : ""));
                 }
@@ -1299,6 +1314,10 @@ public class Recorder {
          */
         public void onPhrase(@NonNull float[] data, int size) {
             onVoice(data, size);
+        }
+
+        /** magi.239: manual mode, speech of a part started (true) or stopped at a cut (false), the recording going on */
+        public void onPartSpeech(boolean on) {
         }
 
         /**

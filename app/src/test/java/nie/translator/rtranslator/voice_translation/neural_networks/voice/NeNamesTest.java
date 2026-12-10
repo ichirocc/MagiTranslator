@@ -43,6 +43,9 @@ public class NeNamesTest {
         eq("hindi नहीं", NeNames.hindi("मुझको पता नहीं!"), "hindi with punctuation");
         eq(null, NeNames.hindi("तपाईं कहाँ जानुहुन्छ?"), "nepali कहाँ");
         eq(null, NeNames.hindi("उनीहरू त्यहाँ रहे।"), "nepali रहे");
+        eq(true, NeNames.asName("古田さんをベッドへ", "古田"), "magi.239: 古田さん is a name");
+        eq(false, NeNames.asName("古田の町へ", "古田"), "no honorific: no name");
+        eq(false, NeNames.asName("目指す", "目"), "a word");
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

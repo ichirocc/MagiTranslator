@@ -89,7 +89,8 @@ public final class NeAnalyzer {
     private static final List<String> PAST_NOT = Arrays.asList("यो", "त्यो", "जो", "उनको");
 
     private static final Pattern RUPEE = Pattern.compile("रुपैयाँ|रुपैयां|रुपियाँ|रुपियां|" + NE_L + "(रु|रू)\\.?\\s*[0-9०-९]|NPR|Rs\\.?\\s*[0-9]");
-    private static final Pattern YEN = Pattern.compile(NE_L + "(येन|जापानी येन)" + NE_R);
+    //magi.239: with a case ending too (येनको, येनमा): device 12-10 13:45 / 13:48 「…円の…」 -> ४५,००० येनको was CURRENCY_MISMATCH
+    private static final Pattern YEN = Pattern.compile(NE_L + "(येन|जापानी येन)(?:को|का|की|मा|ले|लाई|सम्म|भन्दा|बाट|जति)?" + NE_R);
     private static final Pattern DOLLAR = Pattern.compile(NE_L + "डलर");
 
     // loanwords / names that end like a negative past (लाइन line, साइन sign, रामेन ramen, आरिमासेन ありません) and

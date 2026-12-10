@@ -622,6 +622,11 @@ public class WalkieTalkieService extends VoiceTranslationService {
             }
 
             @Override
+            public void onPartSpeech(boolean on) {
+                heldVoice(on);   //magi.239: a held part waits while the next part is spoken only
+            }
+
+            @Override
             public void onVoiceEnd() {
                 super.onVoiceEnd();
                 heldVoice(false);

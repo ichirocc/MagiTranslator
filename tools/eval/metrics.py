@@ -215,10 +215,50 @@ def kanji_to_digits(text):
         v = _parse_kanji(k)
         return k if v < 0 else str(v)
 
+    text = _mixed(text)
     out = _HALF_HOUR.sub(r"\1時30分", _NUM_COUNTER.sub(repl, text))
     for i, idiom in enumerate(saved):
         out = out.replace("\ue000%d\ue001" % i, idiom)
     return _same_value(out.replace("\ue002", "一時"))
+
+
+_MIXED = re.compile(r"(?<![0-9０-９.,．])((?:[0-9０-９]+(?:[.．][0-9０-９]+)?[億万千百])+[0-9０-９]*)(?![0-9０-９])")
+
+
+def _mixed(t):
+    """Port of KanjiNumber.mixed (magi.239): 4万5千 -> 45000, 50万 -> 500000, 1億2000万 -> 120000000."""
+    from decimal import Decimal
+    if not any(u in t for u in "万千百億"):
+        return t
+
+    def repl(m):
+        total = section = Decimal(0)
+        num = ""
+        for c in m.group(1):
+            if "０" <= c <= "９":
+                c = chr(ord("0") + ord(c) - ord("０"))
+            if c == "．":
+                c = "."
+            if c.isdigit() or c == ".":
+                num += c
+                continue
+            n = Decimal(num) if num else Decimal(1)
+            num = ""
+            if c == "百":
+                section += n * 100
+            elif c == "千":
+                section += n * 1000
+            elif c == "万":
+                total += (section + n) * 10000
+                section = Decimal(0)
+            else:
+                total += (section + n) * 100000000
+                section = Decimal(0)
+        if num:
+            section += Decimal(num)
+        v = (total + section).normalize()
+        return format(v, "f")
+    return _MIXED.sub(repl, t)
 
 
 _TEMP_BU = re.compile(r"([0-9]+)度([0-9])分")
@@ -457,7 +497,7 @@ NE_PAST_NOT = {"यो", "त्यो", "जो", "उनको"}
 _JA_CUR = [("RUPEE", re.compile("ルピー")), ("YEN", re.compile(r"[0-9０-９〇一二三四五六七八九十百千万億]\s*円|円(?![滑満形熟周])")),
            ("DOLLAR", re.compile("(?<![ァ-ヶー])ドル"))]  # not ハンドル / アイドル
 _NE_CUR = [("RUPEE", re.compile("रुपैयाँ|रुपैयां|रुपियाँ|रुपियां|" + _NE_L + r"(रु|रू)\.?\s*[0-9०-९]|NPR|Rs\.?\s*[0-9]")),
-           ("YEN", re.compile(_NE_L + "(येन|जापानी येन)" + _NE_R)), ("DOLLAR", re.compile(_NE_L + "डलर"))]
+           ("YEN", re.compile(_NE_L + "(येन|जापानी येन)(?:को|का|की|मा|ले|लाई|सम्म|भन्दा|बाट|जति)?" + _NE_R)), ("DOLLAR", re.compile(_NE_L + "डलर"))]
 _DEMONYM = re.compile("(ネパール|日本|インド|中国|アメリカ)(語|人|料理|食|風|式|製|の方)|インドネシア")
 # a loop: a unit of 3+ kana repeated, or a 2-kana unit repeated 3 times, or doubled when it is not a mimetic word.
 # Mimetic words double a 2-kana unit ending in ラ/カ/タ/サ-row, ワ, ン or パ-row (バタバタ, ソワソワ, サラサラ, ゼロゼロ);

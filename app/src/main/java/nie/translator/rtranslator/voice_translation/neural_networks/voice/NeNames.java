@@ -15,6 +15,12 @@ public final class NeNames {
     private static final String HONORIFIC = "(さん|様|さま|ちゃん|くん|君)";
 
     /** {kanji, romaji} of the names said in ja (before an honorific) */
+    /** magi.239: whether {@code source} stands before an honorific in ja (古田さん): a person's name */
+    public static boolean asName(String ja, String source) {
+        return ja != null && source != null && !source.isEmpty()
+                && ja.matches("(?s).*" + java.util.regex.Pattern.quote(source) + HONORIFIC + ".*");
+    }
+
     public static List<String[]> found(String ja, String setting) {
         List<String[]> out = new ArrayList<>();
         if (ja == null) return out;

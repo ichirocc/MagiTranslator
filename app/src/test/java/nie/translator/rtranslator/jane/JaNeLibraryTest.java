@@ -293,6 +293,11 @@ public class JaNeLibraryTest {
         eq("[希望=चाहना?]", gu.termsJaNe("8兆円の確保を目指す防衛省。増額の希望", null, 8).toString(), "目/額 inside 目指す/増額 are not terms");
         eq("[目=आँखा?]", gu.termsJaNe("目が赤い", null, 8).toString(), "目 on its own is");
         eq("[चाहना]", gu.userPreferred("目指す防衛省。増額の希望").toString(), "userPreferred: 目/額 inside compounds skipped");
+        // magi.239: 4万5千 / 50万 as one number, येनको as yen
+        eq("およそ45000円", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("およそ4万5千円"), "4万5千 -> 45000");
+        eq("[]", TranslationValidator.validateJaToNe("およそ4万5千円の電気代がかかってしまいます。", "लगभग ४५,००० येनको बिजुली खर्च आउँछ।", null).toString(), "4万5千円 = ४५,००० येनको");
+        eq("[]", TranslationValidator.validateJaToNe("50万円です。", "५ लाख येन हो।", null).toString(), "50万 = ५ लाख");
+        eq("万年筆", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("万年筆"), "万年筆 stays");
         // scorer
         yes(QualityScorer.chrF("明日東京に行きます", "明日東京に行きます") > 0.99, "chrF identical");
         yes(QualityScorer.chrF("明日東京に行きます", "昨日大阪にいました") < 0.4, "chrF different");

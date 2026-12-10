@@ -38,6 +38,8 @@ public class NameHintsTest {
         check("長谷川さま".equals(NameHints.builtInFix("はせがわさま")), "magi.235 hiragana reading: " + NameHints.builtInFix("はせがわさま"));
         check("ながいさんぽ".equals(NameHints.builtInFix("ながいさんぽ")), "desk check: ながい (長い) not 永井: " + NameHints.builtInFix("ながいさんぽ"));
         check("永井さん".equals(NameHints.builtInFix("ナガイさん")), "ナガイさん still 永井さん");
+        check("大島さんと上條主任".equals(NameHints.builtInFix("オオシマさんとカミジョウ主任")), "magi.239 大島 / 上條主任: " + NameHints.builtInFix("オオシマさんとカミジョウ主任"));
+        check("ビクラム".equals(NameHints.withDefaults("")), "magi.239 default names: " + NameHints.withDefaults(""));
         check("チバに行く".equals(NameHints.builtInFix("チバに行く")), "magi.235: no honorific, no change");
         // magi.197: a long vowel / small tsu added to a built-in name (device 12-08 07:19)
         check("古田さんをベッドから".equals(NameHints.builtInFix("フルターさんをベッドから")), "フルターさん -> 古田さん: " + NameHints.builtInFix("フルターさんをベッドから"));
@@ -86,9 +88,9 @@ public class NameHintsTest {
         check("塩尻駅".equals(NameHints.fix("しおじり駅", "")), "place: hiragana before 駅");
         check("南箕輪村".equals(NameHints.fix("ミナミミノワ村", "")), "place: longest first");
         check("マツモトキヨシ".equals(NameHints.fix("マツモトキヨシ", "")), "place: not inside a longer katakana word");
-        check("上條、ビクラム、大島".equals(NameHints.withDefaults("")) && "上條、ビクラム、大島".equals(NameHints.withDefaults(null)), "magi.202 defaults alone");
-        check("古田=フルタ、大島、上條、ビクラム".equals(NameHints.withDefaults("古田=フルタ、大島")), "magi.202 defaults after the user's, a name already there not added twice");
-        check(" 古田、上條、ビクラム、大島。".equals(NameHints.promptText(NameHints.withDefaults("古田=フルタ"))), "magi.202 defaults in the prompt after the user's names");
+        check("ビクラム".equals(NameHints.withDefaults("")) && "ビクラム".equals(NameHints.withDefaults(null)), "magi.202 defaults alone (magi.239: ビクラム only)");
+        check("古田=フルタ、大島、ビクラム".equals(NameHints.withDefaults("古田=フルタ、大島")), "magi.202 defaults after the user's, a name already there not added twice");
+        check(" 古田、ビクラム。".equals(NameHints.promptText(NameHints.withDefaults("古田=フルタ"))), "magi.202 defaults in the prompt after the user's names");
         check("小海町に行きます".equals(NameHints.fix("コウミ町に行きます", "")), "magi.207 place: town reading + 町");
         check("喬木村の役場".equals(NameHints.fix("タカギムラの役場", "")), "magi.207 place: ambiguous reading only with 村");
         check("南相木村".equals(NameHints.fix("ミナミアイキ村", "")), "magi.207 place: village");

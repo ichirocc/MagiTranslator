@@ -77,6 +77,11 @@ public class AsrArbiterTest {
         //SpO2 is a care word said as letters, not Latin noise
         p = AsrArbiter.pick("SpO2は98です。", "エスピーオーツーは98です。", -0.4, 3000, names, null);
         is("SpO2 not latin -> gemini", true, p.gemini && !p.why.contains("g-latin"));
+        //magi.239: Whisper empty, a Japanese sentence with letters in it is kept; mostly Latin is still noise
+        p = AsrArbiter.pick("認められた特許技術 FTC 比例制御回路", "", -1.95, 4050, 4040, names, null, 0.92);
+        is("FTC in a Japanese sentence -> gemini", true, p.gemini && !p.drop);
+        p = AsrArbiter.pick("Thank you.", "", -1.95, 4050, 4040, names, null, 0.92);
+        is("Thank you. -> drop", true, p.drop);
         //magi.150: Gemini heard 入浴 as ニューヨーク; Whisper's care word wins, and the context point is Gemini's only
         p = AsrArbiter.pick("ニューヨークの準備をします。", "入浴の準備をします。", -0.3, 3000, names, "お風呂の後に入浴の準備")
         ;

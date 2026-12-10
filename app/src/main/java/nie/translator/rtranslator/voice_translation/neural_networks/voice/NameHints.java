@@ -34,7 +34,10 @@ public final class NameHints {
      * device 12-08 16:32, 「上條主任とビクラムくん」 came out as 「カミジョウス・ビクラム」 with no name registered.
      * Added after the user's own entries (theirs come first in the prompt and win over a same name).
      */
-    public static final String[] DEFAULT_NAMES = {"上條", "ビクラム", "大島"};
+    //magi.239 (Ken, 12-10: 「上條と大島は辞書などに移す」): in the prompt Whisper wrote them on noise (「大島 山崎駅」,
+    //「「大島」の中で、大島」, device 12-10 13:29-14:02), and each such part was recognised a second time (0.9 s). They are
+    //built-in readings now (カミジョウ / オオシマ before an honorific -> 上條 / 大島), as the Nagano surnames
+    public static final String[] DEFAULT_NAMES = {"ビクラム"};
 
     /** the setting as the recognizer reads it: the user's entries, then {@link #DEFAULT_NAMES} not already there */
     public static String withDefaults(String setting) {
@@ -271,6 +274,7 @@ public final class NameHints {
             "オオツキ", "大月",
             // magi.117: more common Nagano surnames (one spelling per reading; 伊東/中嶋/澤 share a reading, 武井/河西 have several)
             "カミジョウ", "上條",
+            "オオシマ", "大島",   //magi.239: from the default name hints
             "サカイ", "酒井",
             "オオイケ", "大池",
             "ツカダ", "塚田",
@@ -376,7 +380,7 @@ public final class NameHints {
         String alt = String.join("|", keys);
         //not inside a longer katakana word (ナカムラタさん stays); a hiragana name may follow a particle (と, の)
         NAGANO_KANA = java.util.regex.Pattern.compile("(?<![\\p{InKatakana}ー])(" + alt
-                + ")(?=さん|さま|様(?![子々])|くん|君|ちゃん|先生|氏)");   //様子 / 様々 are no honorific (落ち着かない様子)
+                + ")(?=さん|さま|様(?![子々])|くん|君|ちゃん|先生|氏|主任)");   //様子 / 様々 are no honorific (落ち着かない様子); magi.239: 主任 (上條主任)
     }
 
     private static String toHiragana(String katakana) {
