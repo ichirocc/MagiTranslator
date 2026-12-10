@@ -1791,6 +1791,13 @@ public class Recognizer extends NeuralNetworkApi {
         parakeetUsedAt = t0;
         ParakeetJa.Result r = parakeet.transcribe(data.data);
         if (r == null) return false;   //logged: Whisper recognises this part
+        //magi.246 (Ken 12-11: quiet Japanese not recognised): the model leaves quiet speech out (trained to give nothing
+        //for noise); nothing written, or too unsure: Whisper recognises the part as before Parakeet
+        if (r.text.isEmpty() || r.score < MIN_SCORE) {
+            android.util.Log.i("parakeet_ja", (r.text.isEmpty() ? "nothing written" : "unsure (" + r.score + ")")
+                    + " in " + (SystemClock.elapsedRealtime() - t0) + " ms: Whisper recognises the part");
+            return false;
+        }
         long ms = SystemClock.elapsedRealtime() - t0;
         long audioMs = data.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0];
         dumpAudio(data);

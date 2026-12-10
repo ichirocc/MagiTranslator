@@ -50,10 +50,11 @@ public final class PhraseSplit {
     /** magi.242: device 12-10 20:57-02:49 (screen off, a room at night): parts of 3-7 speech reads with not one voiced
      *  read (doors, steps) were recognised, 3-5 s each in the background, into 「(ドアの音)」「(スタッフ)」「ビクラム」.
      *  With no voiced read at all, up to this many speech reads (~1 s) are not recognised either */
-    static final int UNVOICED_ZERO_MAX_SPEECH_READS = 8;
+    static final int UNVOICED_ZERO_MAX_SPEECH_READS = 8;   //magi.246: not used (kept for the record)
 
     public static boolean unvoicedPart(int speechReads, int voicedReads) {
-        if (voicedReads == 0 && speechReads <= UNVOICED_ZERO_MAX_SPEECH_READS) return true;
+        //magi.246: off again (Ken 12-11: Japanese spoken quietly at the first press was not recognised); the night
+        //noise it was for no longer comes: recording stops in the background (magi.244)
         return speechReads <= UNVOICED_MAX_SPEECH_READS && voicedReads <= UNVOICED_MAX_VOICED_READS;
     }
 
