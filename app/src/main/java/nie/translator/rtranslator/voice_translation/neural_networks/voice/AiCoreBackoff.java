@@ -16,6 +16,9 @@ public final class AiCoreBackoff {
     public static final long FORGET_MS = 300_000L;
 
     private long until = 0L;
+    /** desk check magi.230: the end of a pause AICore asked for (retryDelay, the battery quota's hour): power save
+     *  mode ending does not clear it (clear() cleared the battery quota's hour too) */
+    private long hardUntil = 0L;
     private long lastLimit = Long.MIN_VALUE / 2;
     private int streak = 0;
 
@@ -32,6 +35,7 @@ public final class AiCoreBackoff {
         streak++;
         long ms = Math.max(Math.max(0L, minMs), Math.min(MAX_MS, FIRST_MS << Math.min(2, streak - 1)));
         until = Math.max(until, now + ms);
+        if (minMs > 0) hardUntil = Math.max(hardUntil, now + minMs);
         return ms;
     }
 
@@ -52,7 +56,7 @@ public final class AiCoreBackoff {
     }
 
     /** magi.229: the cause has gone (power save mode off): no pause, the next limit pauses 30 s again */
-    public synchronized void clear() { until = 0L; streak = 0; }
+    public synchronized void clear() { until = hardUntil; streak = 0; }
 
     /** AICore answered: the next limit pauses 30 s again */
     public synchronized void answered() { streak = 0; }

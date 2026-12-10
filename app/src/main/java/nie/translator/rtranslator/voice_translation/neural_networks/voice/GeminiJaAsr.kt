@@ -97,7 +97,11 @@ object GeminiJaAsr {
     @JvmStatic
     fun prepare(lang: String) {
         val l = LANGS[lang] ?: return
-        if (l.rec != null || System.currentTimeMillis() < l.unusableUntil || !l.preparing.compareAndSet(false, true)) return
+        if (l.rec != null || System.currentTimeMillis() < l.unusableUntil) return
+        //desk check magi.230: not in power save mode (checkStatus / warmup fail then, and a failed preparation left
+        //Whisper alone for 10 minutes after power saving ended); start() prepares again once it has ended
+        if (AiCoreGate.powerSave()) { Log.i(TAG, "${l.code} not prepared: power save mode"); return }
+        if (!l.preparing.compareAndSet(false, true)) return
         val tag = "$TAG[${l.code}]"
         scope.launch {
             try {

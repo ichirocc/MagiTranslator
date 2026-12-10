@@ -23,6 +23,9 @@ public class AiCoreBackoffTest {
         AiCoreBackoff d = new AiCoreBackoff();
         d.limited(0); d.limited(1000); d.clear();
         yes(d.remaining(2000) == 0 && d.limited(3000) == 30_000L, "power save off: pause cleared, 30 s again");
+        AiCoreBackoff h = new AiCoreBackoff();
+        h.limited(0, AiCoreBackoff.BATTERY_QUOTA_MS); h.limited(1000); h.clear();
+        yes(h.remaining(2000) == 3_598_000L, "power save off: the battery quota's hour stays");
         AiCoreBackoff q = new AiCoreBackoff();
         yes(q.limited(0, AiCoreBackoff.BATTERY_QUOTA_MS) == 3_600_000L && q.remaining(1000) == 3_599_000L, "battery quota: an hour");
         yes(AiCoreBackoff.pauseFor("PER_APP_BATTERY_USE_QUOTA_EXCEEDED", false, false, 0) == 3_600_000L, "battery quota, no retryDelay: 1 h");

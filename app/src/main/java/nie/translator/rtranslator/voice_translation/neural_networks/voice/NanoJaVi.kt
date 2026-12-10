@@ -96,7 +96,11 @@ object NanoJaVi {
     /** loads a Nano 4+ model in the background; the same order as NanoJaNe (STABLE first, FULL before FAST) */
     @JvmStatic
     fun prepare() {
-        if (model != null || System.currentTimeMillis() < unusableUntil || !preparing.compareAndSet(false, true)) return
+        if (model != null || System.currentTimeMillis() < unusableUntil) return
+        //desk check magi.230: not in power save mode (AICore refuses then, and a failed preparation rested 10 minutes
+        //after power saving ended); start() prepares again when the model is still missing
+        if (AiCoreGate.powerSave()) { Log.i(TAG, "not prepared: power save mode"); return }
+        if (!preparing.compareAndSet(false, true)) return
         scope.launch {
             try {
                 //magi.199: AICore refuses an app with no activity on screen (BACKGROUND_USE_BLOCKED). Prepared from
