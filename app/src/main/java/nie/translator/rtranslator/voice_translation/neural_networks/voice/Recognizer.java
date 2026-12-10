@@ -281,6 +281,7 @@ public class Recognizer extends NeuralNetworkApi {
                     //destroy() can come between the publish above and here: no "ready" from a destroyed recognizer
                     if (!destroyed) initListener.onInitializationFinished();
                     enqueue(Recognizer.this::warmUpEncoder);   //magi.187: on the recognizer thread, before any real part
+                    enqueue(Recognizer.this::preloadParakeet);   //magi.240: Parakeet too, not on the first Japanese part
                 } catch (Exception e) {
                     e.printStackTrace();
                     closeAll(made);   //a partly loaded set is never published
@@ -302,6 +303,17 @@ public class Recognizer extends NeuralNetworkApi {
         synchronized (lock) {
             if (destroyed) return;
             warmUpEncoderLocked(initSession, encoderSession);
+        }
+    }
+
+    /** magi.240: Parakeet loaded and run once on 1 s of silence right after Whisper is ready (on the recognizer thread,
+     *  under {@code lock} as recognize() runs), so the first Japanese part does not pay the load (logged "warm-up") */
+    private void preloadParakeet() {
+        synchronized (lock) {
+            if (destroyed || !ParakeetJa.enabled(global) || !ensureParakeet()) return;
+            long t0 = SystemClock.elapsedRealtime();
+            ParakeetJa.Result r = parakeet.transcribe(new float[Recorder.SAMPLE_RATE_CANDIDATES[0]]);
+            android.util.Log.i("parakeet_ja", "warm-up " + (r == null ? "failed" : "done") + " in " + (SystemClock.elapsedRealtime() - t0) + " ms");
         }
     }
 
@@ -655,6 +667,13 @@ public class Recognizer extends NeuralNetworkApi {
             }
         }
         DataContainer data = polled;
+        //magi.240 (desk check): the setting turned off: Parakeet's memory (about 0.6 GB) is given back
+        if (parakeet != null && !ParakeetJa.enabled(global)) {
+            parakeet.close();
+            parakeet = null;
+            parakeetTried = false;
+            android.util.Log.i("parakeet_ja", "setting off: released");
+        }
         //magi.240: a Japanese part is recognised by Parakeet (setting parakeetJa, model downloaded) instead of Whisper;
         //Gemini's comparison (notifyResult) and everything after the text stay as they are
         if (data != null && !data.reportAsMulti && !data.neDual && data.languageCode2 == null
