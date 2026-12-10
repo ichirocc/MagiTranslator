@@ -672,8 +672,8 @@ public class Recognizer extends NeuralNetworkApi {
         //the time, the Vietnamese translation refused for memory 12 times: unused for PARAKEET_IDLE_MS, released too
         if (parakeet != null) {
             boolean off = !ParakeetJa.enabled(global);
-            boolean jaPart = data != null && !data.reportAsMulti && !data.neDual && data.languageCode2 == null
-                    && "ja".equals(bareLanguage(data.languageCode));   //about to use it: not released and loaded again
+            boolean jaPart = data != null && ("ja".equals(bareLanguage(data.languageCode))
+                    || (data.languageCode2 != null && "ja".equals(bareLanguage(data.languageCode2))));   //about to use it (magi.245: two languages too)
             boolean idle = !jaPart && SystemClock.elapsedRealtime() - parakeetUsedAt > PARAKEET_IDLE_MS;
             if (off || idle) {
                 parakeet.close();
@@ -693,6 +693,15 @@ public class Recognizer extends NeuralNetworkApi {
                 shadowWhisper = null;
                 shadowStart = SystemClock.elapsedRealtime();
             } else if (recognizeWithParakeet(data)) data = null;
+        }
+        //magi.245 (Ken 12-11 「次」): a part heard in two languages (the centre mic, ja+vi / ja+ne): Whisper still decides
+        //the language; when its Japanese row is the one reported, Parakeet's text of the same audio replaces it
+        //(device 12-10 20:15-21:12: 62 ja+vi parts, Parakeet never used). See parakeetForJapaneseRow
+        dualParakeet = null;
+        if (data != null && data.languageCode2 != null
+                && ("ja".equals(bareLanguage(data.languageCode)) || "ja".equals(bareLanguage(data.languageCode2)))
+                && ParakeetJa.enabled(global) && ensureParakeet()) {
+            dualParakeet = data;
         }
         final boolean useNeModel = data != null && data.neDual && ensureNeModel();
         final OrtSession encSession = useNeModel ? neEncoderSession : encoderSession;
@@ -1427,6 +1436,7 @@ public class Recognizer extends NeuralNetworkApi {
                 }
             }
         }
+        dualParakeet = null;   //magi.245: the part is answered (its rows were not Japanese, or already replaced)
         if (shadowData != null) runShadowParakeet();
         if (!dataToRecognize.isEmpty()){
             recognize();
@@ -2179,6 +2189,61 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     private void notifyResult(String text, String languageCode, double confidenceScore, boolean isFinal) {
+        if (isFinal && dualParakeet != null && "ja".equals(bareLanguage(languageCode))) {   //magi.245
+            String[] t = {text};
+            double[] sc = {confidenceScore};
+            if (parakeetForJapaneseRow(t, sc)) {
+                text = t[0];
+                confidenceScore = sc[0];
+                compareFromParakeet = true;   //judged by the comparison with Gemini as Parakeet's (no prompt)
+                try {
+                    notifyResultChecked(text, languageCode, confidenceScore, isFinal);
+                } finally {
+                    compareFromParakeet = false;
+                }
+                return;
+            }
+        }
+        notifyResultChecked(text, languageCode, confidenceScore, isFinal);
+    }
+
+    // magi.245: the two-language part whose Japanese row Parakeet may replace (recognizer thread; one use)
+    @Nullable
+    private DataContainer dualParakeet;
+
+    /**
+     * Parakeet's text of the two-language part in place of Whisper's Japanese row: used when Parakeet wrote something
+     * sure enough (an empty Parakeet keeps Whisper's row: the model leaves quiet speech out). In compare mode only
+     * logged (asr_model_diff). True when text[0] / score[0] were replaced.
+     */
+    private boolean parakeetForJapaneseRow(String[] text, double[] score) {
+        DataContainer d = dualParakeet;
+        dualParakeet = null;
+        if (d == null || parakeet == null || d.gen != generation.get()) return false;
+        long t0 = SystemClock.elapsedRealtime();
+        parakeetUsedAt = t0;
+        parakeet.setNames(ParakeetJa.nameBoost(global) ? parakeetNames() : java.util.Collections.emptyList(),
+                ParakeetJa.nameBoost(global) ? AsrTerms.get() : java.util.Collections.<String>emptyList());
+        ParakeetJa.Result r = parakeet.transcribe(d.data);
+        long ms = SystemClock.elapsedRealtime() - t0;
+        if (r == null) return false;
+        long audioMs = d.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0];
+        String w = text[0] == null || UNDEFINED_TEXT.equals(text[0]) ? "" : text[0];
+        String p = r.text;
+        android.util.Log.i("metrics", "asr engine=parakeet lang=ja dual=1 audio_ms=" + audioMs + " ms=" + ms + " rtf="
+                + (audioMs == 0 ? 0 : Math.round(ms * 100.0 / audioMs) / 100.0) + " enc_ms=" + r.encMs + " dec_ms=" + r.decMs + " tokens=" + r.tokens);
+        android.util.Log.i("asr_model_diff", "dual audio_ms=" + audioMs + " parakeet_ms=" + ms + " diff=" + ParakeetJa.difference(w, p)
+                + " p_score=" + Math.round(r.score * 100) / 100.0
+                + " | whisper: " + nie.translator.rtranslator.tools.PrivacyLog.text(w.isEmpty() ? "(none)" : w)
+                + " / parakeet: " + nie.translator.rtranslator.tools.PrivacyLog.text(p.isEmpty() ? "(none)" : p));
+        if (ParakeetJa.shadow(global) || p.isEmpty() || r.score < MIN_SCORE) return false;
+        text[0] = p;
+        score[0] = r.score;
+        rememberJa(JaCareAsrFix.fix(p));
+        return true;
+    }
+
+    private void notifyResultChecked(String text, String languageCode, double confidenceScore, boolean isFinal) {
         if (isFinal && compareGeminiJob != null && !resolveCompareGemini(text == null || UNDEFINED_TEXT.equals(text))) {   //magi.190
             android.util.Log.i("asr_compare", "stopped meanwhile: the part is dropped");
             text = UNDEFINED_TEXT;
@@ -2220,6 +2285,17 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     private void notifyMultiResult(String text1, String languageCode1, double confidenceScore1, String text2, String languageCode2, double confidenceScore2) {
+        if (dualParakeet != null) {   //magi.245: the Japanese row by Parakeet (see parakeetForJapaneseRow)
+            boolean first = "ja".equals(bareLanguage(languageCode1));
+            if (first || "ja".equals(bareLanguage(languageCode2))) {
+                String[] t = {first ? text1 : text2};
+                double[] sc = {first ? confidenceScore1 : confidenceScore2};
+                if (parakeetForJapaneseRow(t, sc)) {
+                    if (first) { text1 = t[0]; confidenceScore1 = sc[0]; } else { text2 = t[0]; confidenceScore2 = sc[0]; }
+                }
+            }
+            dualParakeet = null;
+        }
         text1 = careFixed(text1, languageCode1);
         text2 = careFixed(text2, languageCode2);
         nie.translator.rtranslator.tools.Timeline.recognised(System.currentTimeMillis(), text1, text2);   //magi.220
