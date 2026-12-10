@@ -85,7 +85,7 @@ def main():
         e = r = 0
         samples = []
         t0 = time.time()
-        for (name, ref), x in zip(rows, audio):
+        for i, ((name, ref), x) in enumerate(zip(rows, audio), 1):
             feats = proc(x, sampling_rate=16000, return_tensors="pt").input_features
             with torch.inference_mode():
                 ids = model.generate(feats, language="ja", task="transcribe", num_beams=1, do_sample=False,
@@ -97,6 +97,8 @@ def main():
             r += len(nr)
             if len(samples) < 15 or d > len(nr) * 0.3:
                 samples.append({"file": name, "ref": ref, "hyp": hyp, "cer": round(d / max(1, len(nr)), 3)})
+            if i % 10 == 0 or i == len(rows):   #Ken 12-10: progress visible in the live log
+                print(f"  {model_id}: {i}/{len(rows)}  CER so far {e / max(1, r) * 100:.1f}%  {time.time() - t0:.0f} s", flush=True)
         sec = time.time() - t0
         result["systems"][model_id] = {"cer": e / max(1, r), "sec": sec, "params_m": round(params / 1e6),
                                        "samples": samples[:40]}

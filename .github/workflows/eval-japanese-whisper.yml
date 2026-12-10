@@ -13,10 +13,17 @@ on:
     branches: [ 'claude/magi240-ja-eval' ]
     paths: [ '.github/workflows/eval-japanese-whisper.yml', 'tools/whisper_ja/**' ]
 
+# Ken 12-10: progress must be visible while it runs. One job per model (in parallel, each with its own result in
+# the run summary as soon as it ends), and every 10 utterances a line with the running CER in the log.
 jobs:
   eval:
     runs-on: ubuntu-latest
     timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [ 'openai/whisper-small', 'openai/whisper-large-v3-turbo', 'kotoba-tech/kotoba-whisper-v2.0' ]
+    name: ${{ matrix.model }}
     env:
       N: ${{ github.event.inputs.n || '100' }}
     steps:
@@ -44,7 +51,7 @@ jobs:
         working-directory: tools/whisper_ja
         run: |
           python eval_ja_models.py --wavdir fleurs/test --tsv fleurs/test.tsv --n "$N" \
-            --models openai/whisper-small openai/whisper-large-v3-turbo kotoba-tech/kotoba-whisper-v2.0 --out ja.json
+            --models "${{ matrix.model }}" --out ja.json
           python - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
           import json
           d = json.load(open("ja.json"))
@@ -57,6 +64,6 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: japanese-eval
+          name: japanese-eval-${{ strategy.job-index }}
           path: tools/whisper_ja/ja.json
           retention-days: 14
