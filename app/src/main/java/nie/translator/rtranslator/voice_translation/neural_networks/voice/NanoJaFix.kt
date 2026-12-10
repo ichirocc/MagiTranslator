@@ -153,7 +153,7 @@ object NanoJaFix {
     fun start(text: String): java.util.concurrent.Future<String?>? {
         if (model == null) { prepare(); return null }
         if (System.currentTimeMillis() < pausedUntil) return null
-        AiCoreGate.pausedMs().let { if (it > 0) { Log.i(TAG, "skipped: AICore limit pause (${it / 1000} s left)"); return null } }   //magi.227
+        if (AiCoreGate.blocked("nano-fix") != null) return null   //magi.227/229: the limit pause or power save mode
         if (!AppForeground.isForeground()) { Log.i(TAG, "skipped: app in the background (AICore blocks it)"); return null }
         if (text.isBlank()) return null
         return lane.submit(java.util.concurrent.Callable { fix(text) })
@@ -163,7 +163,7 @@ object NanoJaFix {
         val waited = AiCoreGate.beforeNano("nano-fix")
         if (waited < 0) return null
         //magi.227: the limit pause began while this waited in line: not called
-        if (AiCoreGate.pausedMs() > 0) { Log.i(TAG, "skipped in line: AICore limit pause"); return null }
+        if (AiCoreGate.blocked("nano-fix (in line)") != null) return null
         val budget = (TIMEOUT_MS - waited).coerceAtLeast(800L)
         val m = model ?: return null
         val t0 = System.currentTimeMillis()
@@ -183,9 +183,7 @@ object NanoJaFix {
             if (g?.errorCode == GenAiException.ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED) pausedUntil = System.currentTimeMillis() + QUOTA_PAUSE_MS
             //magi.227: the runtime limit or battery quota pauses every AICore user (Gemini recognition too); not
             //counted as this model's own failure
-            if (g?.errorCode == GenAiException.ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED || AiCoreGate.isLimit(describe(e))) {
-                AiCoreGate.limited("nano-fix"); limitHit = true
-            }
+            if (AiCoreGate.reportError("nano-fix", e, describe(e))) limitHit = true
             Log.w(TAG, "error after ${System.currentTimeMillis() - t0} ms: ${describe(e)}")
             null
         }

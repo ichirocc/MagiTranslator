@@ -166,7 +166,7 @@ object NanoJaVi {
         if (!jaVi && !(from == "vi" && to == "ja")) return null
         if (model == null) { Log.i(TAG, "skipped: not ready"); prepare(); return null }
         if (System.currentTimeMillis() < pausedUntil) { Log.i(TAG, "skipped: quota pause"); return null }
-        AiCoreGate.pausedMs().let { if (it > 0) { Log.i(TAG, "skipped: AICore limit pause (${it / 1000} s left)"); return null } }   //magi.227
+        if (AiCoreGate.blocked("nano-javi") != null) return null   //magi.227/229: the limit pause or power save mode
         if (!nie.translator.rtranslator.tools.AppForeground.isForeground()) { Log.i(TAG, "skipped: app in the background (AICore blocks it)"); return null }
         if (text.isBlank()) return null
         val found = NanoViNames.found(text, names ?: "", jaVi)
@@ -184,7 +184,7 @@ object NanoJaVi {
         val waited = AiCoreGate.beforeNano("nano-javi")
         if (waited < 0) return null
         //magi.227: the limit pause began while this waited in line: not called
-        if (AiCoreGate.pausedMs() > 0) { Log.i(TAG, "skipped in line: AICore limit pause"); return null }
+        if (AiCoreGate.blocked("nano-javi (in line)") != null) return null
         //magi.212: counted from the submit (the lane's queue too), and never past the translator's own wait: a
         //2 s minimum ran Nano on after HY-MT had taken over, AICore busy for the next call
         val budget = TIMEOUT_MS - (System.nanoTime() - submitted) / 1_000_000
@@ -208,9 +208,7 @@ object NanoJaVi {
             if (g?.errorCode == GenAiException.ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED) pausedUntil = System.currentTimeMillis() + QUOTA_PAUSE_MS
             //magi.227: the runtime limit or battery quota pauses every AICore user (Gemini recognition too); not
             //counted as this model's own failure
-            if (g?.errorCode == GenAiException.ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED || AiCoreGate.isLimit(describe(e))) {
-                AiCoreGate.limited("nano-javi"); limitHit = true
-            }
+            if (AiCoreGate.reportError("nano-javi", e, describe(e))) limitHit = true
             Log.w(TAG, "$pair error after ${System.currentTimeMillis() - t0} ms: ${describe(e)}")
             null
         }

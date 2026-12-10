@@ -360,4 +360,6 @@
     <string name="preference_title_nano_jane_probe">試験: Gemini Nanoの翻訳指示を比べる</string>
     <string name="preference_description_nano_jane_probe">決まった介護の例文を、3種類の指示（今の指示・簡潔な指示・短い英語の指示）でネパール語に訳し、それぞれの時間・長さ・検査結果をログに書きます。終わるまでこの画面を開いたままにしてください。</string>
     <string name="nano_jane_probe_started">Gemini Nanoの翻訳テストを開始しました…</string>
+    <string name="power_save_label">省電力モード</string>
+    <string name="power_save_hint">省電力モードがオンです。Gemini と Nano は使われず、Whisper で認識します。タップすると省電力の設定を開きます。</string>
 </resources>

@@ -97,7 +97,7 @@
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="micNoiseSuppressor"
-            android:defaultValue="true"
+            android:defaultValue="false"
             android:title="@string/preference_title_mic_noise_suppressor"
             android:summary="@string/preference_description_mic_noise_suppressor"
             app:iconSpaceReserved="false" />
