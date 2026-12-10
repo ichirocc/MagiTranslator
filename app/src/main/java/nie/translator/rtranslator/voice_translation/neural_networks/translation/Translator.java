@@ -1660,7 +1660,10 @@ public class Translator extends NeuralNetworkApi {
             final Plan nanoPlan = activePlan;
             final boolean proofreadingNow = nanoPlan != null && nanoPlan.draftOnly;
             java.util.concurrent.Future<String> nanoJob = null;
-            if ("ja".equals(inputLanguage.getCode()) && "ne".equals(outputLanguage.getCode()) && !proofreadingNow
+            //magi.236: a sentence of the phrase book is answered from it at once: Nano is not started for it (it was started,
+            //took AICore and the nano-jane lane, and was cancelled a moment later)
+            boolean phraseHit = janePhraseBook != null && janePhraseBook.lookupJaNe(textToTranslate) != null;
+            if ("ja".equals(inputLanguage.getCode()) && "ne".equals(outputLanguage.getCode()) && !proofreadingNow && !phraseHit
                     && nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.enabled(global)) {
                 java.util.List<String> terms = new java.util.ArrayList<>(), required = new java.util.ArrayList<>();
                 //magi.212: the glossary is loaded by the preload; when it was skipped (busy), the first sentence went
