@@ -23,6 +23,14 @@ public class AiCoreBackoffTest {
         AiCoreBackoff d = new AiCoreBackoff();
         d.limited(0); d.limited(1000); d.clear();
         yes(d.remaining(2000) == 0 && d.limited(3000) == 30_000L, "power save off: pause cleared, 30 s again");
+        AiCoreBackoff q = new AiCoreBackoff();
+        yes(q.limited(0, AiCoreBackoff.BATTERY_QUOTA_MS) == 3_600_000L && q.remaining(1000) == 3_599_000L, "battery quota: an hour");
+        yes(AiCoreBackoff.pauseFor("PER_APP_BATTERY_USE_QUOTA_EXCEEDED", false, false, 0) == 3_600_000L, "battery quota, no retryDelay: 1 h");
+        yes(AiCoreBackoff.pauseFor(null, true, false, 120_000) == 120_000L, "battery quota with retryDelay: that");
+        yes(AiCoreBackoff.pauseFor("ERROR_TYPE_AICORE_NOT_ENABLED_RUNTIME_LIMITS", false, false, 0) == 0L, "runtime limit: the steps");
+        yes(AiCoreBackoff.pauseFor("BUSY", false, true, 5000) == 5000L && AiCoreBackoff.pauseFor("BUSY", false, true, 0) == -1L, "BUSY: shared only with a retryDelay");
+        yes(AiCoreBackoff.pauseFor("NO_SPEECH_DETECTED", false, false, 0) == -1L, "other errors: no pause");
+        yes(new AiCoreBackoff().limited(0, 5000) == 30_000L, "a short retryDelay: the step is longer");
         yes(AiCoreBackoff.isLimit("error 0 Speech recognition engine is closed due to internal error: ERROR_TYPE_AICORE_NOT_ENABLED_RUNTIME_LIMITS"), "runtime limit text");
         yes(AiCoreBackoff.isLimit("PER_APP_BATTERY_USE_QUOTA_EXCEEDED"), "battery quota");
         yes(!AiCoreBackoff.isLimit("BUSY") && !AiCoreBackoff.isLimit("ERROR_TYPE_NO_SPEECH_DETECTED") && !AiCoreBackoff.isLimit(null), "busy, no speech: not a limit");

@@ -20,13 +20,35 @@ public final class AiCoreBackoff {
     private int streak = 0;
 
     /** a limit was reported at [now]: returns the pause in ms */
-    public synchronized long limited(long now) {
+    public synchronized long limited(long now) { return limited(now, 0L); }
+
+    /**
+     * magi.229: a limit with a pause of at least [minMs] (AICore's retryDelay; for the battery quota one hour when it
+     * gives none, as ML Kit's overview says: wait for e.retryDelay, or an hour if it is zero, instead of retrying)
+     */
+    public synchronized long limited(long now, long minMs) {
         if (now - lastLimit > FORGET_MS) streak = 0;
         lastLimit = now;
         streak++;
-        long ms = Math.min(MAX_MS, FIRST_MS << Math.min(2, streak - 1));
+        long ms = Math.max(Math.max(0L, minMs), Math.min(MAX_MS, FIRST_MS << Math.min(2, streak - 1)));
         until = Math.max(until, now + ms);
         return ms;
+    }
+
+    /** one hour: the battery quota's pause when AICore gives no retryDelay */
+    public static final long BATTERY_QUOTA_MS = 3_600_000L;
+
+    /**
+     * the pause an AICore error asks for, or -1 when it is no limit: the runtime limit (power save) the steps above,
+     * the battery quota its retryDelay or one hour, BUSY its retryDelay when it gives one (else not shared: a BUSY
+     * without a delay is a call in contention, retried by its caller)
+     */
+    public static long pauseFor(String error, boolean batteryCode, boolean busyCode, long retryDelayMs) {
+        long d = Math.max(0L, retryDelayMs);
+        if (batteryCode || (error != null && error.contains("PER_APP_BATTERY_USE_QUOTA"))) return d > 0 ? d : BATTERY_QUOTA_MS;
+        if (error != null && error.contains("RUNTIME_LIMITS")) return d;
+        if (busyCode && d > 0) return d;
+        return -1L;
     }
 
     /** magi.229: the cause has gone (power save mode off): no pause, the next limit pauses 30 s again */

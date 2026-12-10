@@ -21,8 +21,26 @@ object AiCoreGate {
     private val backoff = AiCoreBackoff()
 
     /** [who] got the runtime limit or battery quota: all AICore users pause 30, 60 or 120 s */
-    @JvmStatic fun limited(who: String) {
-        val ms = backoff.limited(System.currentTimeMillis())
+    @JvmStatic fun limited(who: String) = limited(who, 0L)
+
+    /**
+     * magi.229: an AICore error from [who] (Gemini recognition, the Nano translators): when it is a limit, every AICore
+     * user pauses (AiCoreBackoff.pauseFor: the battery quota its retryDelay or an hour, the runtime limit 30/60/120 s,
+     * BUSY with a retryDelay that long). Returns whether it was a limit (not counted as the caller's own failure).
+     */
+    @JvmStatic fun reportError(who: String, e: Throwable?, text: String?): Boolean {
+        val g = generateSequence(e) { it.cause }.take(4).filterIsInstance<com.google.mlkit.genai.common.GenAiException>().firstOrNull()
+        val delay = try { g?.retryDelay?.toMillis() ?: 0L } catch (_: Throwable) { 0L }
+        val code = g?.errorCode
+        val min = AiCoreBackoff.pauseFor(text, code == com.google.mlkit.genai.common.GenAiException.ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED,
+            code == com.google.mlkit.genai.common.GenAiException.ErrorCode.BUSY, delay)
+        if (min < 0) return false
+        limited(who, min)
+        return true
+    }
+
+    @JvmStatic fun limited(who: String, minMs: Long) {
+        val ms = backoff.limited(System.currentTimeMillis(), minMs)
         Log.w(TAG, "$who: AICore limit, every AICore user pauses ${ms / 1000} s (${state()})")
         Log.i("metrics", "aicore_limit who=$who pause_ms=$ms power_save=${powerSave()} thermal=${thermal()}")
     }

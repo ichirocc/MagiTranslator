@@ -210,6 +210,7 @@ object GeminiJaAsr {
         val t0 = System.currentTimeMillis()
         val text = StringBuilder()
         var error: String? = null
+        var errorCause: Throwable? = null   //magi.229: for AICore's error code and retryDelay
         //device magi.150: on the same recording the probe's file input heard 「入浴室」「入浴の介助」 and the stream
         //「ニューヨーク」「会場」; the part is given as a WAV file (AudioSource.fromFile), as the probe did
         //one file per part, deleted after: a part given up on (timeout) may still be read by AICore while the next
@@ -233,7 +234,7 @@ object GeminiJaAsr {
                                 is SpeechRecognizerResponse.FinalTextResponse -> text.append(resp.text)
                                 is SpeechRecognizerResponse.CompletedResponse -> { stop = true; throw kotlinx.coroutines.CancellationException("completed") }
                                 is SpeechRecognizerResponse.ErrorResponse -> {
-                                    error = "${resp.e.errorCode} ${resp.e.message}"; stop = true
+                                    error = "${resp.e.errorCode} ${resp.e.message}"; errorCause = resp.e; stop = true
                                     throw kotlinx.coroutines.CancellationException("error")
                                 }
                                 else -> {}
@@ -245,7 +246,7 @@ object GeminiJaAsr {
                 } catch (e: Exception) {
                     //desk review magi.154: an IOException of fromFile or an AICore error left this function and was
                     //logged only as "ExecutionException" by the recognizer
-                    error = "${e.javaClass.simpleName}: ${e.message}"
+                    error = "${e.javaClass.simpleName}: ${e.message}"; errorCause = e
                 }
                 true
             }
@@ -270,7 +271,8 @@ object GeminiJaAsr {
         }
         //magi.179: 2 real failures in a row: Whisper alone for 60 s. A cancel counts only when the recognizer gave up
         //because it was too slow (not stop()); "nothing heard" is an answer, not a failure
-        val limit = error != null && AiCoreGate.isLimit(error)
+        //magi.229: a limit (runtime limit, battery quota, BUSY with a retryDelay) starts the shared pause right here
+        val limit = error != null && AiCoreGate.reportError("gemini_asr[${l.code}]", errorCause, error)
         val realFailure = !limit && (verdict == "timeout" || verdict.startsWith("error") || (interrupted && ms >= waitMs(raw) - 500L))
         if (verdict == "ok" || verdict == "nothing heard") {
             l.failStreak = 0
@@ -278,7 +280,6 @@ object GeminiJaAsr {
         } else if (limit) {
             //magi.227: the runtime limit is not a failure of this recogniser: the shared pause, 30 s first (it was
             //2 errors in a row and 60 s of Whisper alone; device 12-09 02:35 and 20:50)
-            AiCoreGate.limited("gemini_asr[${l.code}]")
             //desk check magi.228: the error says "Speech recognition engine is closed": in every device log no call on
             //the same recogniser succeeded after it (12-09 20:50-20:51, 18:16-18:17, 02:35, 16:15), so the closed
             //client may be why, not the limit lasting. It is closed and made again after the pause (start() finds

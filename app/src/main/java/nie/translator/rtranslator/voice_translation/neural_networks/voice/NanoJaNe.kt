@@ -226,9 +226,7 @@ object NanoJaNe {
             if (g?.errorCode == GenAiException.ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED) pausedUntil = System.currentTimeMillis() + QUOTA_PAUSE_MS
             //magi.227: the runtime limit or battery quota pauses every AICore user (Gemini recognition too); not
             //counted as this model's own failure
-            if (g?.errorCode == GenAiException.ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED || AiCoreGate.isLimit(describe(e))) {
-                AiCoreGate.limited("nano-jane"); limitHit = true
-            }
+            if (AiCoreGate.reportError("nano-jane", e, describe(e))) limitHit = true
             Log.w(TAG, "error after ${System.currentTimeMillis() - t0} ms: ${describe(e)}")
             null
         }
