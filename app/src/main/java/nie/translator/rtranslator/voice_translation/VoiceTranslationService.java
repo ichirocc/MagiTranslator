@@ -132,6 +132,7 @@ public abstract class VoiceTranslationService extends GeneralService {
         }*/
         // wake lock initialization (to keep the process active when the phone is on standby)
         acquireWakeLock();
+        getApplication().registerActivityLifecycleCallbacks(uiLifecycle);   //magi.244
         // tts initialization
         ttsListener = new TTSEngine.TTSEngineListener() {
             @Override
@@ -350,6 +351,55 @@ public abstract class VoiceTranslationService extends GeneralService {
         });
     }
 
+    // ===== magi.244 (Ken 12-11: the conversation is not used with the screen off): device 12-10 20:42-02:53, the app
+    // in the background kept the microphone and its wake lock for 6 hours: 56 parts of household noise recognised at
+    // 3-5 s each (the background CPU is slower), translations refused for memory. Once no screen of the app has been
+    // visible for BACKGROUND_STOP_MS, recording stops and the wake lock is let go; it starts again when the app is
+    // shown (unless the user had turned the microphone off himself) =====
+    static final long BACKGROUND_STOP_MS = 60_000L;
+    private boolean stoppedInBackground = false;
+    private final Runnable backgroundStop = this::stopInBackground;
+    private final android.app.Application.ActivityLifecycleCallbacks uiLifecycle = new android.app.Application.ActivityLifecycleCallbacks() {
+        @Override public void onActivityStarted(@androidx.annotation.NonNull android.app.Activity a) {
+            mainHandler.removeCallbacks(backgroundStop);
+            if (stoppedInBackground && !destroyed) {
+                stoppedInBackground = false;
+                isMicMute = false;
+                acquireWakeLock();
+                startVoiceRecorder();
+                android.util.Log.i("background", "app shown again: recording restarted");
+            }
+        }
+        @Override public void onActivityStopped(@androidx.annotation.NonNull android.app.Activity a) {
+            mainHandler.removeCallbacks(backgroundStop);
+            mainHandler.postDelayed(backgroundStop, BACKGROUND_STOP_MS);
+        }
+        @Override public void onActivityCreated(@androidx.annotation.NonNull android.app.Activity a, android.os.Bundle b) {}
+        @Override public void onActivityResumed(@androidx.annotation.NonNull android.app.Activity a) {}
+        @Override public void onActivityPaused(@androidx.annotation.NonNull android.app.Activity a) {}
+        @Override public void onActivitySaveInstanceState(@androidx.annotation.NonNull android.app.Activity a, @androidx.annotation.NonNull android.os.Bundle b) {}
+        @Override public void onActivityDestroyed(@androidx.annotation.NonNull android.app.Activity a) {}
+    };
+
+    /** the app's screens are no longer visible (checked again here: another screen of the app may have come up) */
+    private void stopInBackground() {
+        if (destroyed || stoppedInBackground) return;
+        android.app.ActivityManager.RunningAppProcessInfo info = new android.app.ActivityManager.RunningAppProcessInfo();
+        android.app.ActivityManager.getMyMemoryState(info);
+        if (info.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE) return;
+        if (!isMicMute) {   //the user's own "off" is kept as it is (not turned on again on return)
+            stoppedInBackground = true;
+            isMicMute = true;
+            stopVoiceRecorder();
+        }
+        resetWakeLockReactivationTimer();
+        if (screenWakeLock != null) {
+            try { while (screenWakeLock.isHeld()) screenWakeLock.release(); } catch (RuntimeException ignored) {}
+            screenWakeLock = null;
+        }
+        android.util.Log.i("background", "app not shown for " + BACKGROUND_STOP_MS / 1000 + " s: recording stopped, wake lock released");
+    }
+
     private void acquireWakeLock() {
         if (destroyed) return;   //magi.212: a renewal timer firing after onDestroy took a new lock
         PowerManager pm = (PowerManager) this.getSystemService(Context.POWER_SERVICE);
@@ -370,6 +420,8 @@ public abstract class VoiceTranslationService extends GeneralService {
     @Override
     public synchronized void onDestroy() {
         destroyed = true;
+        try { getApplication().unregisterActivityLifecycleCallbacks(uiLifecycle); } catch (RuntimeException ignored) {}   //magi.244
+        if (mainHandler != null) mainHandler.removeCallbacks(backgroundStop);
         super.onDestroy();
         // Stop listening to voice
         stopVoiceRecorder();
