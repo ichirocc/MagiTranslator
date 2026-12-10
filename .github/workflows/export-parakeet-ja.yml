@@ -14,7 +14,7 @@ on:
         description: upload the zip to the models release
         default: "false"
   push:
-    branches: [ 'claude/magi240-ja-eval' ]
+    branches: [ 'claude/magi240-ja-eval', 'claude/magi248-parakeet-split' ]
     paths: [ '.github/workflows/export-parakeet-ja.yml', 'tools/parakeet_ja/**' ]
 
 permissions:
@@ -29,7 +29,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       MODEL: ${{ github.event.inputs.model || 'dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue' }}
       TAG: models-v1
-      ASSET: Parakeet_ja_v2.zip   # v2: the decoder's LSTM float (v1 had DynamicQuantizeLSTM)
+      ASSET: Parakeet_ja_v3.zip   # v3 (magi.248): decoder.int8 + joint.int8 instead of decoder_joint (v2: float LSTM)
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
@@ -60,12 +60,14 @@ jobs:
         run: python reference_decode.py --dir out --wavdir fleurs/test --tsv fleurs/test.tsv --ids hard.txt --nemo "$MODEL" --out fp32.json
       - name: Check int8 (the shipped files)
         working-directory: tools/parakeet_ja
+        env:
+          REQUIRE_SPLIT_SAME: "1"   # magi.248: the split decoder must give decoder_joint's text on all 20
         run: python reference_decode.py --dir out --wavdir fleurs/test --tsv fleurs/test.tsv --ids hard.txt --int8 --out int8.json
       - name: Package
         working-directory: tools/parakeet_ja
         run: |
           mkdir -p pkg/Parakeet_ja
-          cp out/encoder.int8.onnx out/decoder_joint.int8.onnx out/vocab.txt out/mel_fb.bin out/window.bin out/config.json pkg/Parakeet_ja/
+          cp out/encoder.int8.onnx out/decoder.int8.onnx out/joint.int8.onnx out/vocab.txt out/mel_fb.bin out/window.bin out/config.json pkg/Parakeet_ja/
           (cd pkg && zip -r -X "../$ASSET" Parakeet_ja)
           sha=$(sha256sum "$ASSET" | cut -d' ' -f1); size=$(stat -c %s "$ASSET")
           ls -l pkg/Parakeet_ja
