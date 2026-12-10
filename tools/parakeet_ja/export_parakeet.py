@@ -90,8 +90,11 @@ def main():
         g = onnx.load(src, load_external_data=False)
         print(name, [(i.name, [d.dim_param or d.dim_value for d in i.type.tensor_type.shape.dim]) for i in g.graph.input],
               "->", [o.name for o in g.graph.output])
+        # the prediction network's LSTM stays float (the app's interpreter has LSTM, not DynamicQuantizeLSTM;
+        # the decoder is small): only its MatMuls are quantised
+        kw = {"op_types_to_quantize": ["MatMul"]} if name == "decoder_joint" else {}
         quantize_dynamic(src, os.path.join(a.out, name + ".int8.onnx"), weight_type=QuantType.QInt8,
-                         use_external_data_format=False)
+                         use_external_data_format=False, **kw)
     for fn in sorted(os.listdir(a.out)):
         print(f"{fn}\t{os.path.getsize(os.path.join(a.out, fn)) / 1e6:.1f} MB")
 

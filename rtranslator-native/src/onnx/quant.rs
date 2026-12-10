@@ -494,8 +494,10 @@ pub fn conv_integer(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
     let wq = ints(w)?;
     let xz = opt_ints(ins.get(2).copied().flatten())?[0];
     let wz = opt_ints(ins.get(3).copied().flatten())?;
-    if node.attr_i("group", 1) != 1 {
-        return Err("ConvInteger: group != 1 not supported".into());
+    let group = node.attr_i("group", 1).max(1) as usize;
+    if group != 1 {
+        // magi.240 (Parakeet ja: the FastConformer depthwise convolutions, int8 by quantize_dynamic)
+        return conv_integer_grouped(node, x, w, &xq, &wq, xz, &wz, group);
     }
     if let Some(ap) = node.attr_s("auto_pad") {
         if ap != b"NOTSET" { return Err("ConvInteger: auto_pad not supported".into()); }
@@ -561,6 +563,115 @@ pub fn conv_integer(node: &super::model::Node, ins: &[Option<&Tensor>]) -> R {
     let mut shape = vec![n, m];
     shape.extend(osp);
     Ok(vec![Tensor { shape, data: Data::I32(out) }])
+}
+
+/// Grouped ConvInteger, 1-D (the depthwise case: group = channels = output channels, one kernel per channel).
+/// Integer sums, exact, in any order: the same values as ORT's kernel.
+#[allow(clippy::too_many_arguments)]
+fn conv_integer_grouped(node: &super::model::Node, x: &Tensor, w: &Tensor, xq: &[i32], wq: &[i32], xz: i32, wz: &[i32], g: usize) -> R {
+    if x.shape.len() != 3 || w.shape.len() != 3 {
+        return conv_integer_grouped_nd(node, x, w, xz, wz, g);
+    }
+    if let Some(ap) = node.attr_s("auto_pad") {
+        if ap != b"NOTSET" { return Err("ConvInteger: auto_pad not supported".into()); }
+    }
+    let (n, c, l) = (x.shape[0], x.shape[1], x.shape[2]);
+    let (m, cg, k) = (w.shape[0], w.shape[1], w.shape[2]);
+    if cg * g != c || m % g != 0 {
+        return Err("ConvInteger: channel / group mismatch".into());
+    }
+    let mg = m / g;
+    let st = node.attr_ints("strides").map_or(1, |v| v[0]) as i64;
+    let dl = node.attr_ints("dilations").map_or(1, |v| v[0]) as i64;
+    let (p0, p1) = node.attr_ints("pads").map_or((0, 0), |v| (v[0], v[1]));
+    let ol = ((l as i64 + p0 + p1 - dl * (k as i64 - 1) - 1) / st + 1).max(0) as usize;
+    let mut out = vec![0i32; n * m * ol];
+    let nth = super::par::threads().min(m).max(1);
+    let per = m.div_ceil(nth);
+    for b in 0..n {
+        let ob = &mut out[b * m * ol..(b + 1) * m * ol];
+        super::par::chunks(ob, per * ol, nth, |ci, chunk| {
+            for (j, orow) in chunk.chunks_mut(ol).enumerate() {
+                let oc = ci * per + j;
+                let gi = oc / mg;
+                let wzv = wz[if wz.len() == 1 { 0 } else { oc }];
+                for icl in 0..cg {
+                    let ic = gi * cg + icl;
+                    let xr = &xq[(b * c + ic) * l..(b * c + ic + 1) * l];
+                    for kk in 0..k {
+                        let wv = wq[(oc * cg + icl) * k + kk] - wzv;
+                        if wv == 0 { continue; }
+                        for (o, r) in orow.iter_mut().enumerate() {
+                            let p = o as i64 * st - p0 + kk as i64 * dl;
+                            if p >= 0 && (p as usize) < l {
+                                *r = r.wrapping_add(wv.wrapping_mul(xr[p as usize] - xz));
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+    Ok(vec![Tensor { shape: vec![n, m, ol], data: Data::I32(out) }])
+}
+
+/// Grouped ConvInteger of any rank (the 2-D depthwise convolutions of Parakeet's subsampling): each group is a
+/// group-1 ConvInteger on its channels, the outputs put side by side.
+fn conv_integer_grouped_nd(node: &super::model::Node, x: &Tensor, w: &Tensor, xz: i32, wz: &[i32], g: usize) -> R {
+    let (n, c) = (x.shape[0], x.shape[1]);
+    let m = w.shape[0];
+    let cg = w.shape[1];
+    if cg * g != c || m % g != 0 {
+        return Err("ConvInteger: channel / group mismatch".into());
+    }
+    let mg = m / g;
+    let xsp: usize = x.shape[2..].iter().product();
+    let wsz: usize = w.shape[1..].iter().product();
+    let mut sub = node.clone();
+    sub.attrs.remove("group");
+    let mut outs: Vec<Tensor> = Vec::with_capacity(g);
+    for gi in 0..g {
+        let mut xi = Vec::with_capacity(n * cg * xsp);
+        for b in 0..n {
+            let base = (b * c + gi * cg) * xsp;
+            xi.extend(base..base + cg * xsp);
+        }
+        let mut xs = x.shape.clone();
+        xs[1] = cg;
+        let xt = x.take(&xi, xs);
+        let wi: Vec<usize> = (gi * mg * wsz..(gi + 1) * mg * wsz).collect();
+        let mut ws = w.shape.clone();
+        ws[0] = mg;
+        let wt = w.take(&wi, ws);
+        // zero points as 8-bit tensors of the input's types; per-channel weight zero points follow their channels
+        let zt = |v: i32, like: &Tensor| -> Tensor {
+            match &like.data { Data::U8(_) => Tensor { shape: vec![], data: Data::U8(vec![v as u8]) }, _ => Tensor { shape: vec![], data: Data::I8(vec![v as i8]) } }
+        };
+        let xzt = zt(xz, x);
+        let wzt = if wz.len() == 1 {
+            zt(wz[0], w)
+        } else {
+            let part = &wz[gi * mg..(gi + 1) * mg];
+            match &w.data {
+                Data::U8(_) => Tensor { shape: vec![mg], data: Data::U8(part.iter().map(|&v| v as u8).collect()) },
+                _ => Tensor { shape: vec![mg], data: Data::I8(part.iter().map(|&v| v as i8).collect()) },
+            }
+        };
+        let r = conv_integer(&sub, &[Some(&xt), Some(&wt), Some(&xzt), Some(&wzt)])?;
+        outs.push(r.into_iter().next().ok_or("ConvInteger: no output")?);
+    }
+    let osp: usize = outs[0].shape[2..].iter().product();
+    let mut data = vec![0i32; n * m * osp];
+    for (gi, o) in outs.iter().enumerate() {
+        let v = match &o.data { Data::I32(v) => v, _ => return Err("ConvInteger: int32 expected".into()) };
+        for b in 0..n {
+            let dst = (b * m + gi * mg) * osp;
+            data[dst..dst + mg * osp].copy_from_slice(&v[b * mg * osp..(b + 1) * mg * osp]);
+        }
+    }
+    let mut shape = vec![n, m];
+    shape.extend_from_slice(&outs[0].shape[2..]);
+    Ok(vec![Tensor { shape, data: Data::I32(data) }])
 }
 
 /// com.microsoft.MatMulNBits with accuracy_level 4 (int8 activations), as

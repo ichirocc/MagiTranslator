@@ -29,7 +29,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       MODEL: ${{ github.event.inputs.model || 'dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue' }}
       TAG: models-v1
-      ASSET: Parakeet_ja_v1.zip
+      ASSET: Parakeet_ja_v2.zip   # v2: the decoder's LSTM float (v1 had DynamicQuantizeLSTM)
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
