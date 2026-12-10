@@ -153,7 +153,9 @@ public final class JaCareAsrFix {
             Pattern.compile("じょくそう|ジョクソウ|褥そう|じょく瘡"),
             // magi.212 (device 12-09 04:26, said 「…ベッドに移乗してください」): Gemini 「ベッド2上して」 (に as 2, 移乗 as 上),
             // Whisper 「ベッドに上乗せください」; neither is a phrase after a bed or a chair
-            Pattern.compile(PLACE + "[2２]上(?=し|す|さ)"),
+            //magi.232 (device 12-10 09:41:41, said 「伊藤さんをベッドに移乗してください」): Whisper 「ベットに上して」 at -0.31,
+            //translated as उठाउनुहोस् (lift up); 「上して」 is no verb form (上げて is)
+            Pattern.compile(PLACE + "(?:[2２]|に|へ)上(?=し|す|さ)"),
             Pattern.compile(PLACE + "(に|へ)上乗せ(?:して)?(?=ください|お願い)"),
             // magi.211 (device magi.172 08:18:00): two requests heard without the full stop between them
             // (…誘導してくださいその後田中さんを…): the translation of the joined sentence lost its form

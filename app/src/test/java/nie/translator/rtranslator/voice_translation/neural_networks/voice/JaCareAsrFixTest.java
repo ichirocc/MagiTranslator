@@ -188,6 +188,8 @@ public class JaCareAsrFixTest {
         eq("ロックの解除をお願いします", JaCareAsrFix.fix("ロックの解除をお願いします"));
         // magi.212: device 12-09 04:26
         eq("古田さんと伊藤さんと鈴木さんはベッドに移乗してください。", JaCareAsrFix.fix("古田さんと伊藤さんと鈴木さんはベッド2上してください。"));
+        eq("伊藤さんをベッドに移乗してください。", JaCareAsrFix.fix("伊藤さんをベットに上してください。"));   //magi.232
+        eq("荷物を棚に上げてください。", JaCareAsrFix.fix("荷物を棚に上げてください。"));
         eq("鈴木さんは、ベッドに移乗してください。", JaCareAsrFix.fix("鈴木さんは、ベッドに上乗せください。"));
         eq("2上します", JaCareAsrFix.fix("2上します"));
     }
