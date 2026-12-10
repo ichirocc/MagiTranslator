@@ -343,6 +343,9 @@ object NanoJaNe {
             t
         }.firstOrNull { it.isNotEmpty() } ?: return ""
         if (s.length >= 2 && (s.first() == '「' && s.last() == '」' || s.first() == '"' && s.last() == '"')) s = s.substring(1, s.length - 1).trim()
+        //magi.236 (device 12-10 12:07:04): the source word added in brackets (कर वृद्धिको विरोध (増税)) rejected the whole
+        //answer (Japanese left) and PLaMo took 27 s; a bracket holding Japanese is a note, not the translation
+        s = s.replace(JA_NOTE, "").replace(Regex("\\s{2,}"), " ").replace(Regex("\\s+([।?!,])"), "$1").trim()
         return s
     }
 
@@ -366,5 +369,9 @@ object NanoJaNe {
         return "ok"
     }
 
-    private val HINDI = Regex("(?<![\\u0900-\\u097F])(नीचे|ओर|दवा|दवाई|हैं|नहीं|मैं|हूँ|हूं|क्या|अपने|में|कुर्सियाँ|कुर्सियां|रहा|रही|चाहिए)(?![\\u0900-\\u097F])")
+    private val JA_NOTE = Regex("\\s*[(（][^()（）]*[\\u3040-\\u30FF\\u4E00-\\u9FFF][^()（）]*[)）]")
+
+    //magi.236 (device 12-10 12:07:36): 「…देखा है, लेकिन किस तरह का निर्णय लेंगे?」 passed: Hindi but, which kind, the
+    //future in -गे / -गा (Nepali: तर, कस्तो, -नेछ / -ला); है alone stays allowed (a Nepali particle: जाऔँ है)
+    private val HINDI = Regex("(?<![\\u0900-\\u097F])(नीचे|ओर|दवा|दवाई|हैं|नहीं|मैं|हूँ|हूं|क्या|अपने|में|कुर्सियाँ|कुर्सियां|रहा|रही|चाहिए|लेकिन|किस|तरह|देखा|[\\u0900-\\u097F]+(?:ेंगे|ेंगी|ेगा|ेगी))(?![\\u0900-\\u097F])")
 }

@@ -288,7 +288,22 @@ public final class TranslationValidator {
      */
     public static boolean containsTermLoose(String text, String term) {
         if (text == null || term == null) return false;
-        return termFold(text).contains(termFold(term));
+        String t = termFold(text), w = termFold(term);
+        if (t.contains(w)) return true;
+        //magi.236: a verb term in its dictionary form (पक्का गर्नु, 確認) is written conjugated in a sentence (पक्का
+        //गर्नेछु / पक्का गरी): its stem counts. Device 12-10: Nano's right answers were rejected (TERM_MISSING पक्का
+        //गर्नु) and the sentence went to PLaMo (7-27 s). The stem is kept only when long enough not to be anywhere
+        String stem = verbStem(w);
+        return stem != null && t.contains(stem);
+    }
+
+    /** the stem of a Nepali infinitive (…नु, dropping a halant before it), or null when too short to be specific */
+    static String verbStem(String folded) {
+        if (folded == null || !folded.endsWith("\u0928\u0941")) return null;
+        String s = folded.substring(0, folded.length() - 2);
+        if (s.endsWith("\u094D")) s = s.substring(0, s.length() - 1);
+        //a phrase (पक्का गर) keeps its first word; one word needs 3 characters of stem (सार; खा, गर alone are everywhere)
+        return s.indexOf(' ') > 0 || s.length() >= 3 ? s : null;
     }
 
     static String termFold(String s) {
