@@ -1866,6 +1866,16 @@ public class Recognizer extends NeuralNetworkApi {
                 return true;
             }
         }
+        if (r.text.isEmpty()) {
+            double[] pv = PhraseSplit.partVoicing(data.data);
+            if (pv != null && PhraseSplit.skipWhisperAfterEmpty((int) pv[0], pv[1])) {
+                android.util.Log.i("parakeet_ja", "nothing written, voiced reads " + (int) pv[0] + ", max voicing "
+                        + Math.round(pv[1] * 100) / 100.0 + ": noise, Whisper not run");
+                if (data.gemini != null) { data.gemini.cancel(true); data.gemini = null; }
+                notifyResult(UNDEFINED_TEXT, data.languageCode, 0, true);
+                return true;
+            }
+        }
         if (r.text.isEmpty() || r.score < MIN_SCORE) {
             data.parakeetEmpty = r.text.isEmpty();   //magi.250
             android.util.Log.i("parakeet_ja", (r.text.isEmpty() ? "nothing written" : "unsure (" + r.score + ")")

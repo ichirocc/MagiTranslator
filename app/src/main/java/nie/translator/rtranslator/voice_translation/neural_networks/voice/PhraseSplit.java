@@ -52,6 +52,32 @@ public final class PhraseSplit {
      *  With no voiced read at all, up to this many speech reads (~1 s) are not recognised either */
     static final int UNVOICED_ZERO_MAX_SPEECH_READS = 8;   //magi.246: not used (kept for the record)
 
+    /** magi.271 (device 12-12 06:43-06:51): Parakeet wrote nothing 17 times and Whisper ran each time; the 9 parts with at
+     *  most 2 voiced reads and a max voicing under 0.70 all came out as noise ((笑) (パンッ) (音) (ドアを開ける音) ん~),
+     *  while the 「はい」 Whisper did recognise had max voicing 0.77-0.78. Such a part is not given to Whisper. */
+    static final int WHISPER_SKIP_MAX_VOICED_READS = 2;
+    static final double WHISPER_SKIP_MAX_VOICING = 0.70;
+
+    /** magi.271: after Parakeet wrote nothing, this part (its recorder counts; voicedReads < 0: unknown) is noise */
+    public static boolean skipWhisperAfterEmpty(int voicedReads, double maxVoicing) {
+        return voicedReads >= 0 && voicedReads <= WHISPER_SKIP_MAX_VOICED_READS && maxVoicing < WHISPER_SKIP_MAX_VOICING;
+    }
+
+    /** magi.271: the recorder's voicing counts of the last parts it handed on, by identity (read by the recognizer) */
+    private static final java.util.ArrayDeque<Object[]> partVoicing = new java.util.ArrayDeque<>();
+
+    public static synchronized void putPartVoicing(float[] data, int voicedReads, double maxVoicing) {
+        if (data == null) return;
+        partVoicing.addLast(new Object[]{data, voicedReads, maxVoicing});
+        while (partVoicing.size() > 8) partVoicing.pollFirst();
+    }
+
+    /** {voicedReads, maxVoicing} of this audio, or null when the recorder did not hand it on */
+    public static synchronized double[] partVoicing(float[] data) {
+        for (Object[] a : partVoicing) if (a[0] == data) return new double[]{(Integer) a[1], (Double) a[2]};
+        return null;
+    }
+
     public static boolean unvoicedPart(int speechReads, int voicedReads) {
         //magi.246: off again (Ken 12-11: Japanese spoken quietly at the first press was not recognised); the night
         //noise it was for no longer comes: recording stops in the background (magi.244)
