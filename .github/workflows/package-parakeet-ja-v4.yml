@@ -1,0 +1,69 @@
+name: Package Parakeet ja v4
+
+# magi.269: Parakeet_ja_v4.zip = v3 + the model's CTC head (ctc_w.bin [3073][1024] f32, ctc_b.bin [3073]) for the
+# CTC word spotting of the names (magi.268, rtranslator-native/src/parakeet.rs Parakeet::spot). The head is read
+# from the .nemo's checkpoint (ctc_decoder.decoder_layers.0, a 1x1 Conv1d) and checked against the files the desk
+# test used (sha256). Never replaces an existing asset.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ 'claude/magi269-pk-v4' ]
+    paths: [ '.github/workflows/package-parakeet-ja-v4.yml' ]
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MODEL: dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue
+      TAG: models-v1
+      ASSET: Parakeet_ja_v4.zip
+      W_SHA: ea0bcba5988a2ce71e199bcd77ed9dd1849b063f71997e8c214765c2d79d3bf3
+      B_SHA: b8e06389f606bab316d8107c1e03509218598ea5cf7ad369221a0ef2f7434eae
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: pip install --index-url https://download.pytorch.org/whl/cpu torch && pip install huggingface_hub numpy
+      - name: CTC head from the .nemo
+        run: |
+          python - <<'PY'
+          import os, tarfile, numpy as np, torch
+          from huggingface_hub import hf_hub_download, list_repo_files
+          repo = os.environ["MODEL"]
+          nemo = [f for f in list_repo_files(repo) if f.endswith(".nemo")][0]
+          path = hf_hub_download(repo, nemo)
+          with tarfile.open(path) as t:
+              m = [n for n in t.getnames() if n.endswith("model_weights.ckpt")][0]
+              t.extract(m, "nemo", filter="data")
+          sd = torch.load(os.path.join("nemo", m), map_location="cpu", weights_only=True)
+          w = sd["ctc_decoder.decoder_layers.0.weight"].float().numpy()
+          b = sd["ctc_decoder.decoder_layers.0.bias"].float().numpy()
+          print("ctc head", w.shape, b.shape)
+          os.makedirs("pkg/Parakeet_ja", exist_ok=True)
+          np.ascontiguousarray(w.reshape(w.shape[0], w.shape[1]), dtype="<f4").tofile("pkg/Parakeet_ja/ctc_w.bin")
+          np.ascontiguousarray(b, dtype="<f4").tofile("pkg/Parakeet_ja/ctc_b.bin")
+          PY
+          cd pkg/Parakeet_ja
+          echo "$W_SHA  ctc_w.bin" | sha256sum -c
+          echo "$B_SHA  ctc_b.bin" | sha256sum -c
+      - name: v3 + CTC head
+        run: |
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p Parakeet_ja_v3.zip
+          cp Parakeet_ja_v3.zip "$ASSET"
+          (cd pkg && zip -0 -X "../$ASSET" Parakeet_ja/ctc_w.bin Parakeet_ja/ctc_b.bin)
+          unzip -l "$ASSET"
+          unzip -tq "$ASSET"
+          printf '%s\t%s\t%s\n' "$ASSET" "$(sha256sum "$ASSET" | cut -d' ' -f1)" "$(stat -c %s "$ASSET")" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Upload to the release (never replaces an existing asset)
+        run: |
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx "$ASSET"; then
+            echo "::warning::$ASSET is already in $TAG: not replaced"
+          else
+            gh release upload "$TAG" "$ASSET" -R "$GITHUB_REPOSITORY"
+          fi
