@@ -1794,8 +1794,10 @@ public class Recognizer extends NeuralNetworkApi {
 
     /** recognises a Japanese part with Parakeet and reports it as Whisper's result would be; false on an error */
     private boolean recognizeWithParakeet(DataContainer data) {
-        //a translation generating on the same cores: waited for, as Whisper does (magi.224)
-        if (nie.translator.rtranslator.plamo.PlamoEngine.generating) {
+        //a translation generating on the same cores: waited for, as Whisper does (magi.224); magi.264: not when parallel
+        final boolean overlap = nie.translator.rtranslator.plamo.PlamoEngine.generating;
+        if (overlap && ParakeetJa.parallel(global)) android.util.Log.i("queue", "recognition beside the translation generating (parallel)");
+        if (overlap && !ParakeetJa.parallel(global)) {
             active = false;
             long w0 = SystemClock.elapsedRealtime();
             while (nie.translator.rtranslator.plamo.PlamoEngine.generating && SystemClock.elapsedRealtime() - w0 < TRANSLATION_WAIT_MS
@@ -1851,7 +1853,7 @@ public class Recognizer extends NeuralNetworkApi {
         android.util.Log.i("score", "score: " + r.score);
         android.util.Log.i("parakeet_ja", "ok in " + ms + " ms (features " + r.featMs + ", encoder " + r.encMs + ", decoding " + r.decMs
                 + " ms; " + r.frames + " frames, " + r.tokens + " tokens) for " + audioMs + " ms of audio");
-        android.util.Log.i("metrics", "asr engine=parakeet lang=ja audio_ms=" + audioMs + " ms=" + ms + " rtf="
+        android.util.Log.i("metrics", "asr engine=parakeet lang=ja overlap=" + (overlap ? 1 : 0) + " audio_ms=" + audioMs + " ms=" + ms + " rtf="
                 + (audioMs == 0 ? 0 : Math.round(ms * 100.0 / audioMs) / 100.0) + " enc_ms=" + r.encMs + " dec_ms=" + r.decMs
                 + " frames=" + r.frames + " tokens=" + r.tokens);
         if (data.gen != generation.get()) {
