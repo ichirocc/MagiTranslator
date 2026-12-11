@@ -53,7 +53,11 @@ public final class PlamoTranslator {
 
     /** magi.263: the next translation is a fallback after Nano (set by Translator, cleared when read) */
     private volatile boolean noHistoryNext;
-    public void fallbackAfterNano() { noHistoryNext = true; }
+    public void fallbackAfterNano() { noHistoryNext = true; nanoHandlesJaNe = true; }
+    /** magi.272 (device 12-12 06:44-06:51): Gemini Nano translates ja -> ne and its fallback runs without the
+     *  conversation in the retry slot, so the ja -> ne history slot warmed after each turn (up to 5 steps, 1-2 s of
+     *  CPU) was never read. Set by a fallback after Nano, cleared by a ja -> ne translation PLaMo makes on its own */
+    private volatile boolean nanoHandlesJaNe;
     private boolean skipConversation;
 
     public void setPhraseBook(PhraseBook p) { phrases = p == null ? new PhraseBook() : p; }
@@ -135,6 +139,7 @@ public final class PlamoTranslator {
         // a conversation cleared (language change) while this runs: its turn is not added to the new one
         synchronized (this) { conversationAtStart = conversation; }
         skipConversation = noHistoryNext;   //magi.263: for this translation only (a phrase hit does not leave it set)
+        if ("ja".equals(src) && !noHistoryNext) nanoHandlesJaNe = false;   //magi.272: PLaMo translates ja -> ne itself again
         noHistoryNext = false;
         if ("ja".equals(src) && "ne".equals(tgt)) return jaToNe(text);
         if ("ne".equals(src) && "ja".equals(tgt)) return neToJa(text);
@@ -628,7 +633,7 @@ public final class PlamoTranslator {
         // each slot from the first turn its cache does not hold yet (a one-token step cuts the cache back to its
         // prompt, so stepping again from the first turn read the whole history every time)
         for (int k = 1; k <= ja.size(); k++) {
-            if (usedJaNe && k > cachedTurnsJaNe) {
+            if (usedJaNe && !nanoHandlesJaNe && k > cachedTurnsJaNe) {
                 if (stop.getAsBoolean()) return;
                 model.complete(SLOT_JA_NE, PlamoPrompt.prefix("ja", "ne", ja.subList(0, k)), 1, PlamoPrompt.STOPS);
                 cachedTurnsJaNe = k;

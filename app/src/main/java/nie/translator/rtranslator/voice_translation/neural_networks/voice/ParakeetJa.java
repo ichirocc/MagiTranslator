@@ -302,16 +302,21 @@ final class ParakeetJa {
     void setNames(java.util.List<String> names, java.util.List<String> terms) {
         if (names == null) names = java.util.Collections.emptyList();
         if (terms == null) terms = java.util.Collections.emptyList();
-        if (names.equals(hotwordNames) && terms == hotwordTerms) return;
-        hotwordNames = new java.util.ArrayList<>(names);
-        hotwordTerms = terms;
-        if (nativeHandle != 0) {
-            long r = nativeSetNames(nativeHandle, names.toArray(new String[0]), terms.toArray(new String[0]));
+        //magi.272: compared by content (a list changed in place was missed), remembered only once set (a native
+        //failure was taken as set and never sent again)
+        if (names.equals(hotwordNames) && terms.equals(hotwordTerms)) return;
+        long h = nativeHandle;
+        if (h != 0) {
+            long r = nativeSetNames(h, names.toArray(new String[0]), terms.toArray(new String[0]));
             if (r < 0) { Log.w(TAG, "favoured names not set (native " + r + ")"); return; }
+            hotwordNames = new java.util.ArrayList<>(names);
+            hotwordTerms = new java.util.ArrayList<>(terms);
             Log.i(TAG, "favoured: names " + Math.max(0, r / 100000) + " of " + names.size() + ", terms " + Math.max(0, r % 100000) + " of " + terms.size() + " (native)");
             return;
         }
         hotwords = names.isEmpty() && terms.isEmpty() ? null : new ParakeetHotwords(names, terms, vocab);
+        hotwordNames = new java.util.ArrayList<>(names);
+        hotwordTerms = new java.util.ArrayList<>(terms);
         Log.i(TAG, "favoured: names " + (hotwords == null ? 0 : hotwords.size()) + " of " + names.size()
                 + ", terms " + (hotwords == null ? 0 : hotwords.terms()) + " of " + terms.size());
     }
@@ -322,9 +327,10 @@ final class ParakeetJa {
 
     @Nullable
     Result transcribe(float[] pcm, int valid) {
-        if (nativeHandle != 0) {
+        long h = nativeHandle;   //magi.272: read once (the idle close could set it to 0 between the check and the call)
+        if (h != 0) {
             double[] st = new double[9];
-            String text = nativeTranscribe(nativeHandle, pcm, valid, st);
+            String text = nativeTranscribe(h, pcm, valid, st);
             if (text == null) { Log.w(TAG, "native decoding failed"); return null; }
             Log.i(TAG, "decoding: " + (long) st[6] + " prediction runs, " + (long) st[7] + " joint runs for " + (long) st[4]
                     + " frames (native)" + (st[8] > 0 ? ", " + (long) st[8] + " name(s) by CTC spotting" : ""));
