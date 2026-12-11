@@ -1801,13 +1801,16 @@ public class Recognizer extends NeuralNetworkApi {
 
     private boolean recognizeWithParakeet(DataContainer data) {
         pendingTailCompare = null;
+        boolean done = false;
         try {
-            return recognizeWithParakeetNow(data);
+            done = recognizeWithParakeetNow(data);
+            return done;
         } finally {
-            //magi.266: the comparison's second encoder run after the result (it held the text and the translation back)
+            //magi.266: the comparison's second encoder run after the result (it held the text and the translation back);
+            //not when Whisper recognises the part next (it would wait for the comparison)
             Runnable c = pendingTailCompare;
             pendingTailCompare = null;
-            if (c != null) c.run();
+            if (c != null && done) c.run();
         }
     }
 

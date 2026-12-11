@@ -325,6 +325,7 @@ final class ParakeetJa {
                     + " frames (native" + (st[8] > 0 ? ", joint by windows of " + JOINT_WINDOW : ", one frame per joint run") + ")");
             return new Result(text, st[0], (long) st[1], (long) st[2], (long) st[3], (int) st[4], (int) st[5]);
         }
+        if (encoder == null || melFb == null) { Log.w(TAG, "transcribe after close"); return null; }   //magi.266
         long t0 = System.currentTimeMillis();
         float[][] mel = features(pcm);
         int frames = mel[0].length;
