@@ -6,10 +6,12 @@ fn floats(p: &str) -> Vec<f32> { std::fs::read(p).unwrap().chunks_exact(4).map(|
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let p = Parakeet::load(&a[1]).unwrap();
+    for file in a[2].split(';') { let mut a = a.clone(); a[2] = file.to_string();
     let w = floats(&format!("{}/ctc_w.bin", a[1]));
     let bias = floats(&format!("{}/ctc_b.bin", a[1]));
     let nv = bias.len();
     let pcm = floats(&a[2]);
+    println!("== {}", a[2].rsplit('/').next().unwrap());
     let (mel, f) = p.features(&pcm);
     let (enc, d, len) = p.encode(mel, f).unwrap();
     // log-softmax per frame
@@ -50,17 +52,16 @@ fn main() {
                     let mut prevb = if e == s { if st <= 1 { 0.0 } else { f32::MIN } } else { dp[st] };
                     if e > s && st >= 1 { prevb = prevb.max(dp[st - 1]); }
                     if e > s && st >= 3 && st % 2 == 1 && seq[st / 2] != seq[st / 2 - 1] { prevb = prevb.max(dp[st - 2]); }
-                    if prevb > f32::MIN { nd[st] = prevb + row[tok]; }
+                    if prevb > -1e30 { nd[st] = prevb + row[tok]; }
                 }
                 dp = nd;
                 let sc = dp[ns - 1].max(dp[ns - 2]);
                 if let Some((_, b)) = win { if e != b { continue; } }
                 let greedy: f32 = (s..=e).map(|t| lp[t * nv + best[t]]).sum();
                 let gap = sc - greedy;   // 0: the name is as likely as what CTC wrote; negative: less
-                let norm = gap / (e - s + 1) as f32;
-                if e > s && norm > best_seg.3 || best_seg.0 == f32::MIN { best_seg = (sc, s, e, norm); }
+                if sc > -1e30 && (gap > best_seg.3 || best_seg.0 == f32::MIN) { best_seg = (sc, s, e, gap); }
             }
         }
-        println!("{n} pieces {:?}: best frames {}..{} gap per frame {:.3}", seq.iter().map(|&k| p.vocab[k].clone()).collect::<Vec<_>>(), best_seg.1, best_seg.2, best_seg.3);
+        println!("{n} pieces {:?}: best frames {}..{} total gap {:.2}", seq.iter().map(|&k| p.vocab[k].clone()).collect::<Vec<_>>(), best_seg.1, best_seg.2, best_seg.3);
     }
-}
+}}
