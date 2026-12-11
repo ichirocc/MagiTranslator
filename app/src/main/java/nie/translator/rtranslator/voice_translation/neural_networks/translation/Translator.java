@@ -699,7 +699,17 @@ public class Translator extends NeuralNetworkApi {
                 android.util.Log.i("jane", "user dictionary loaded: " + p);
                 nepaliSides(p, neTexts);
             }
-            nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrTerms.set(glossary.japaneseTerms());   //magi.242: Parakeet favours them
+            //magi.253 (device 12-11: "terms 800 of 2474"): the built-in care terms and Nagano places first, then the
+            //user's: Parakeet keeps the first 800 and a big user dictionary had taken all of them
+            java.util.LinkedHashSet<String> asrTerms = new java.util.LinkedHashSet<>();
+            for (nie.translator.rtranslator.jane.UserDictionary.Parsed p : builtinTerms()) {
+                boolean neSource = p.kind == nie.translator.rtranslator.jane.UserDictionary.Kind.NE_JA_TERMS;
+                for (nie.translator.rtranslator.jane.UserDictionary.Entry e : p.entries) asrTerms.add((neSource ? e.target : e.source).trim());
+            }
+            int builtInAsr = asrTerms.size();
+            asrTerms.addAll(glossary.japaneseTerms());
+            android.util.Log.i("jane", "speech recognition terms: " + builtInAsr + " built-in first, " + asrTerms.size() + " in all");
+            nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrTerms.set(new ArrayList<>(asrTerms));   //magi.242: Parakeet favours them
             janeTranslator = new nie.translator.rtranslator.jane.JaNeTranslator(new nie.translator.rtranslator.jane.Backend() {
                 @Override
                 public String translate(String t, String src, String tgt) throws Exception {
