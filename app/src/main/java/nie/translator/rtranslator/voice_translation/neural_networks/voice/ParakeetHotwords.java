@@ -64,7 +64,8 @@ final class ParakeetHotwords {
             altFirst.add(alt == null ? -1 : alt);
         }
         progress = new int[seqs.size()];
-        java.util.Set<String> seen = new java.util.HashSet<>(names);
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (String n : names) if (n != null) seen.add(n.trim());   //magi.266: compared with trimmed terms
         for (String t : terms) {
             if (termCount >= MAX_TERMS) break;
             if (t == null) continue;

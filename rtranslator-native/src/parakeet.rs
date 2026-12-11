@@ -1,14 +1,14 @@
 //! magi.265: Parakeet TDT (dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue) recognition in one native call:
 //! features (ParakeetFeatures.java), the encoder, and the greedy TDT decoding with the hotwords
 //! (ParakeetHotwords.java). Java made one JNI round trip per prediction / joint run (hundreds per long part, each
-//! with tensor marshalling); here the whole loop stays in Rust and the joint runs over windows of frames.
+//! with tensor marshalling); here the whole loop stays in Rust. The joint runs one frame at a time: a run over
+//! several frames quantizes them together and differed by up to 1.9 (magi.264 windows, removed in magi.266).
 //! The algorithm is the Java one step for step (examples/parakeet_check.rs compares them on real audio).
 
 use crate::onnx::tensor::{Data, Tensor};
 use crate::onnx::Session;
 use std::collections::HashMap;
 
-pub const JOINT_WINDOW: usize = 16;
 pub const MAX_SYMBOLS: usize = 10;
 
 pub struct Parakeet {
@@ -28,10 +28,6 @@ pub struct Parakeet {
     pub encoder: Session,
     pub pred_net: Session,
     pub joint: Session,
-    /// false once a window run failed or differed from a one-frame run: one frame per run
-    pub window_ok: std::sync::atomic::AtomicBool,
-    /** the window check done for this model (per load: a reloaded model is checked again) */
-    pub window_checked: std::sync::atomic::AtomicBool,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -112,8 +108,6 @@ impl Parakeet {
             encoder,
             pred_net,
             joint,
-            window_ok: std::sync::atomic::AtomicBool::new(true),
-            window_checked: std::sync::atomic::AtomicBool::new(false),
         })
     }
 
@@ -215,7 +209,7 @@ impl Parakeet {
     }
 
     /// greedy TDT decoding as ParakeetJa.transcribe (split decoder)
-    pub fn decode(&self, enc: &[f32], d: usize, len: usize, hw: Option<&mut Hotwords>, window: bool) -> Result<(String, f64, usize, usize, usize), String> {
+    pub fn decode(&self, enc: &[f32], d: usize, len: usize, hw: Option<&mut Hotwords>) -> Result<(String, f64, usize, usize, usize), String> {
         let n_tok = self.vocab_size + 1;
         let mut text = String::new();
         let (mut log_sum, mut tokens) = (0f64, 0usize);
@@ -225,32 +219,12 @@ impl Parakeet {
         if let Some(h) = hw.as_deref_mut() { h.reset(); }
         let mut pred = self.predict(last, &vec![0f32; st], &vec![0f32; st])?;
         let (mut pred_runs, mut joint_runs) = (1usize, 0usize);
-        let mut win: Option<Vec<f32>> = None;
-        let (mut win_start, mut win_len, mut per) = (0usize, 0usize, 0usize);
-        // magi.266: windows only once a full window was checked (a first part of 1 frame compared 1 frame with itself)
-        let use_window = window && self.window_ok.load(std::sync::atomic::Ordering::Acquire) && self.window_checked.load(std::sync::atomic::Ordering::Acquire);
         let (mut t, mut emitted) = (0usize, 0usize);
         let mut boosted = Vec::new();
         while t < len {
-            let one;
-            let logits: &[f32] = if use_window {
-                if win.is_none() || t < win_start || t >= win_start + win_len {
-                    let n = JOINT_WINDOW.min(len - t);
-                    let w = self.joint_run(enc[t * d..(t + n) * d].to_vec(), n, d, &pred[0])?;
-                    joint_runs += 1;
-                    if w.len() % n != 0 { return Err(format!("window output {} for {n}", w.len())); }
-                    per = w.len() / n;
-                    win = Some(w);
-                    win_start = t;
-                    win_len = n;
-                }
-                let w = win.as_ref().unwrap();
-                &w[(t - win_start) * per..(t - win_start + 1) * per]
-            } else {
-                one = self.joint_run(enc[t * d..(t + 1) * d].to_vec(), 1, d, &pred[0])?;
-                joint_runs += 1;
-                &one
-            };
+            let one = self.joint_run(enc[t * d..(t + 1) * d].to_vec(), 1, d, &pred[0])?;
+            joint_runs += 1;
+            let logits: &[f32] = &one;
             if logits.len() < n_tok { return Err(format!("joint gave {} values for {n_tok} tokens", logits.len())); }
             let pick: &[f32] = match hw.as_deref() {
                 Some(h) if h.active() => { boosted.clear(); boosted.extend_from_slice(logits); h.boost(&mut boosted, n_tok); &boosted }
@@ -277,7 +251,6 @@ impl Parakeet {
                 let [_, h1, c1] = std::mem::take(&mut pred);
                 pred = self.predict(last, &h1, &c1)?;
                 pred_runs += 1;
-                win = None;
                 emitted += 1;
             }
             if step > 0 { t += step; emitted = 0; } else if tok == self.blank || emitted >= MAX_SYMBOLS { t += 1; emitted = 0; }
@@ -286,32 +259,13 @@ impl Parakeet {
         Ok((out, if tokens == 0 { 0.0 } else { log_sum / tokens as f64 }, tokens, pred_runs, joint_runs))
     }
 
-    /// once per model: a window's frames equal one run per frame (else windows are turned off)
-    pub fn check_window(&self, enc: &[f32], d: usize, len: usize) -> Result<f32, String> {
-        let n = JOINT_WINDOW.min(len);
-        if n == 0 { return Ok(0.0); }
-        let st = self.pred_layers * self.pred_hidden;
-        let pred = self.predict(self.blank, &vec![0f32; st], &vec![0f32; st])?;
-        let w = self.joint_run(enc[..n * d].to_vec(), n, d, &pred[0])?;
-        let per = w.len() / n;
-        let one = self.joint_run(enc[(n - 1) * d..n * d].to_vec(), 1, d, &pred[0])?;
-        if one.len() != per { return Err(format!("window {per} vs one {}", one.len())); }
-        Ok(one.iter().zip(&w[(n - 1) * per..]).map(|(a, b)| (a - b).abs()).fold(0f32, f32::max))
-    }
-
     pub fn transcribe(&self, pcm: &[f32], hw: Option<&mut Hotwords>) -> Result<Output, String> {
         let t0 = std::time::Instant::now();
         let (mel, frames) = self.features(pcm);
         let t1 = std::time::Instant::now();
         let (enc, d, len) = self.encode(mel, frames)?;
         let t2 = std::time::Instant::now();
-        use std::sync::atomic::Ordering::{Acquire, Release};
-        if self.window_ok.load(Acquire) && !self.window_checked.load(Acquire) && len >= JOINT_WINDOW {
-            let ok = matches!(self.check_window(&enc, d, len), Ok(diff) if diff <= 1e-2);
-            if !ok { self.window_ok.store(false, Release); }
-            self.window_checked.store(true, Release);
-        }
-        let (text, log_prob, tokens, pred_runs, joint_runs) = self.decode(&enc, d, len, hw, true)?;
+        let (text, log_prob, tokens, pred_runs, joint_runs) = self.decode(&enc, d, len, hw)?;
         let t3 = std::time::Instant::now();
         let ms = |a: std::time::Instant, b: std::time::Instant| (b - a).as_millis() as u64;
         Ok(Output { text, log_prob, feat_ms: ms(t0, t1), enc_ms: ms(t1, t2), dec_ms: ms(t2, t3), frames: len, tokens, pred_runs, joint_runs })
@@ -383,7 +337,7 @@ impl Hotwords {
             h.seqs.push(s);
         }
         h.progress = vec![0; h.seqs.len()];
-        let mut seen: std::collections::HashSet<String> = names.iter().cloned().collect();
+        let mut seen: std::collections::HashSet<String> = names.iter().map(|s| s.trim().to_string()).collect();
         for t in terms {
             if h.term_count >= MAX_TERMS { break; }
             let t = t.trim();

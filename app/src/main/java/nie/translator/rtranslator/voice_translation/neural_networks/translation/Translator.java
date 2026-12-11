@@ -1678,11 +1678,18 @@ public class Translator extends NeuralNetworkApi {
             //translated after the proofreading, when AICore is free, and may use Nano.
             final Plan nanoPlan = activePlan;
             final boolean proofreadingNow = nanoPlan != null && nanoPlan.draftOnly;
+            //magi.266: Tatoeba first (a hash lookup): a sentence it answers no longer starts Nano only to cancel it
+            String tatoebaJaNe = null;
+            if (isJaNePair(inputLanguage, outputLanguage) && global.isUseTatoeba() && !inPhraseBook(textToTranslate, inputLanguage)) {
+                tatoebaJaNe = performTatoebaTranslation(textToTranslate, inputLanguage, outputLanguage);
+                if (tatoebaJaNe != null && tatoebaJaNe.trim().isEmpty()) tatoebaJaNe = null;
+                if (tatoebaJaNe != null) isTatoebaResult = true;
+            }
             java.util.concurrent.Future<String> nanoJob = null;
             //magi.236: a sentence of the phrase book is answered from it at once: Nano is not started for it (it was started,
             //took AICore and the nano-jane lane, and was cancelled a moment later)
             boolean phraseHit = janePhraseBook != null && janePhraseBook.lookupJaNe(textToTranslate) != null;
-            if ("ja".equals(inputLanguage.getCode()) && "ne".equals(outputLanguage.getCode()) && !proofreadingNow && !phraseHit
+            if ("ja".equals(inputLanguage.getCode()) && "ne".equals(outputLanguage.getCode()) && !proofreadingNow && !phraseHit && tatoebaJaNe == null
                     && nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.enabled(global)) {
                 java.util.List<String> terms = new java.util.ArrayList<>(), required = new java.util.ArrayList<>();
                 //magi.212: the glossary is loaded by the preload; when it was skipped (busy), the first sentence went
@@ -1719,12 +1726,6 @@ public class Translator extends NeuralNetworkApi {
             if (nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.enabled(global)) {
                 nanoViJob = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.start(textToTranslate, inputLanguage.getCode(), outputLanguage.getCode(),
                         nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints.withDefaults(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints.KEY, "")));   //magi.165: registered names
-            }
-            String tatoebaJaNe = null;
-            if (isJaNePair(inputLanguage, outputLanguage) && global.isUseTatoeba() && !inPhraseBook(textToTranslate, inputLanguage)) {
-                tatoebaJaNe = performTatoebaTranslation(textToTranslate, inputLanguage, outputLanguage);
-                if (tatoebaJaNe != null && tatoebaJaNe.trim().isEmpty()) tatoebaJaNe = null;
-                if (tatoebaJaNe != null) isTatoebaResult = true;
             }
             String nanoJaNe = null;
             if (nanoJob != null) {

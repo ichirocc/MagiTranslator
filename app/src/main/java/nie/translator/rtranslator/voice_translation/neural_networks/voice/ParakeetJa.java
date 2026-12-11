@@ -318,11 +318,11 @@ final class ParakeetJa {
     @Nullable
     Result transcribe(float[] pcm) {
         if (nativeHandle != 0) {
-            double[] st = new double[9];
+            double[] st = new double[8];
             String text = nativeTranscribe(nativeHandle, pcm, st);
             if (text == null) { Log.w(TAG, "native decoding failed"); return null; }
             Log.i(TAG, "decoding: " + (long) st[6] + " prediction runs, " + (long) st[7] + " joint runs for " + (long) st[4]
-                    + " frames (native" + (st[8] > 0 ? ", joint by windows of " + JOINT_WINDOW : ", one frame per joint run") + ")");
+                    + " frames (native)");
             return new Result(text, st[0], (long) st[1], (long) st[2], (long) st[3], (int) st[4], (int) st[5]);
         }
         if (encoder == null || melFb == null) { Log.w(TAG, "transcribe after close"); return null; }   //magi.266
@@ -377,49 +377,15 @@ final class ParakeetJa {
         int predRuns = 0, jointRuns = 0;
         try {
             if (splitMode) { pred = predict(last, s1, s2); predRuns++; }
-            float[] win = null;
-            int winStart = 0, winLen = 0, perFrame = -1;
             while (t < encLen) {
                 if (!splitMode) for (int dd = 0; dd < dModel; dd++) col[dd] = enc[dd * frames + t];
                 float[] logits;
                 float[] n1, n2;
                 if (splitMode) {
-                    logits = null;
-                    //magi.264: the joint for up to JOINT_WINDOW frames in one run (same pred: it changes only when a token
-                    //is written); a window is used until a token is written or t leaves it. Hundreds of runs per long
-                    //part become about frames / 16 + tokens
-                    //magi.266: the first window run is a full one (a short window compared 1 frame with itself and passed)
-                    if (jointWindowOk && (jointWindowChecked || encLen - t >= JOINT_WINDOW || win != null)) {
-                        if (win == null || t < winStart || t >= winStart + winLen) {
-                            int n = Math.min(JOINT_WINDOW, encLen - t);
-                            float[] frm = new float[n * dModel];
-                            for (int k = 0; k < n; k++) for (int dd = 0; dd < dModel; dd++) frm[k * dModel + dd] = enc[dd * frames + t + k];
-                            try {
-                                float[] w = jointLogitsWindow(frm, n, dModel, pred[0]);
-                                jointRuns++;
-                                if (w.length % n != 0 || (perFrame > 0 && w.length / n != perFrame)) throw new OrtException("window output " + w.length + " for " + n);
-                                if (!jointWindowChecked) {
-                                    //once per model: the window's frames are laid out as one run per frame would give them
-                                    int pf = w.length / n, k = n - 1;
-                                    float[] c = new float[dModel];
-                                    for (int dd = 0; dd < dModel; dd++) c[dd] = enc[dd * frames + t + k];
-                                    float[] one = jointLogits(c, pred[0]);
-                                    double diff = one.length == pf ? 0 : Double.MAX_VALUE;
-                                    for (int q = 0; q < pf && diff < Double.MAX_VALUE; q++) diff = Math.max(diff, Math.abs(one[q] - w[k * pf + q]));
-                                    if (diff > 1e-2) throw new OrtException("window differs from one frame by " + diff);
-                                    jointWindowChecked = true;
-                                    Log.i(TAG, "joint by windows of " + JOINT_WINDOW + " frames: same logits (max diff " + diff + ")");
-                                }
-                                win = w; winStart = t; winLen = n; perFrame = w.length / n;
-                            } catch (OrtException | RuntimeException e) {
-                                jointWindowOk = false;   //this model's joint takes one frame: one run per frame as before
-                                win = null;
-                                Log.i(TAG, "joint by windows not possible (" + e.getMessage() + "): one frame per run");
-                            }
-                        }
-                        if (win != null) logits = java.util.Arrays.copyOfRange(win, (t - winStart) * perFrame, (t - winStart + 1) * perFrame);
-                    }
-                    if (logits == null) { for (int dd = 0; dd < dModel; dd++) col[dd] = enc[dd * frames + t]; logits = jointLogits(col, pred[0]); jointRuns++; if (perFrame <= 0) perFrame = logits.length; }
+                    //magi.266: one frame per run (magi.264's windows quantized several frames together: up to 1.9 apart)
+                    for (int dd = 0; dd < dModel; dd++) col[dd] = enc[dd * frames + t];
+                    logits = jointLogits(col, pred[0]);
+                    jointRuns++;
                     n1 = pred[1];
                     n2 = pred[2];
                 } else try (OnnxTensor e = OnnxTensor.createTensor(env, FloatBuffer.wrap(col), new long[]{1, dModel, 1});
@@ -457,7 +423,7 @@ final class ParakeetJa {
                     last = tok;
                     s1 = n1;
                     s2 = n2;
-                    if (splitMode) { pred = predict(last, s1, s2); predRuns++; win = null; }
+                    if (splitMode) { pred = predict(last, s1, s2); predRuns++; }
                     emitted++;
                 }
                 if (step > 0) { t += step; emitted = 0; }
@@ -487,22 +453,6 @@ final class ParakeetJa {
     }
 
     /** magi.248: the joint of one encoder frame and the prediction: token logits, then duration logits */
-    /** magi.264: frames per joint run (0: one per run); false once this model's joint refused a window */
-    static final int JOINT_WINDOW = 16;
-    private volatile boolean jointWindowOk = true, jointWindowChecked = false;
-
-    /** the joint for n frames [n*D] with one pred: logits of each frame, one after the other */
-    private float[] jointLogitsWindow(float[] frames, int n, int d, float[] pred) throws OrtException {
-        try (OnnxTensor f = OnnxTensor.createTensor(env, FloatBuffer.wrap(frames), new long[]{1, n, d});
-             OnnxTensor g = OnnxTensor.createTensor(env, FloatBuffer.wrap(pred), new long[]{1, 1, pred.length})) {
-            Map<String, OnnxTensor> in = new HashMap<>();
-            in.put("encoder_frame", f); in.put("pred", g);
-            try (OrtSession.Result r = joint.run(in)) {
-                return floatsOf((OnnxTensor) r.get(0));
-            }
-        }
-    }
-
     private float[] jointLogits(float[] frame, float[] pred) throws OrtException {
         try (OnnxTensor f = OnnxTensor.createTensor(env, FloatBuffer.wrap(frame), new long[]{1, 1, frame.length});
              OnnxTensor g = OnnxTensor.createTensor(env, FloatBuffer.wrap(pred), new long[]{1, 1, pred.length})) {
