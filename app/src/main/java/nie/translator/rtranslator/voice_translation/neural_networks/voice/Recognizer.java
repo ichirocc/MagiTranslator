@@ -1524,9 +1524,11 @@ public class Recognizer extends NeuralNetworkApi {
     private synchronized int[] nameHintTokens() {
         String setting = NameHints.withDefaults(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(NameHints.KEY, ""));
         String recent = String.join("\n", recentJa);
-        String key = setting + " | " + NameHints.builtInWordsIn(recent);
+        //magi.252: the dictionary terms Parakeet favours (AsrTerms) too, when said lately (Whisper and Parakeet unified)
+        java.util.List<String> terms = AsrTerms.get();
+        String key = setting + " | " + NameHints.builtInWordsIn(recent) + " | " + NameHints.termsIn(recent, terms);
         if (!key.equals(nameHintKey)) {
-            String text = NameHints.promptText(setting, recent);
+            String text = NameHints.promptText(setting, recent, terms);
             nameHintIds = text == null || detokenizer == null ? null : detokenizer.encode(text);
             nameHintKey = key;
         }

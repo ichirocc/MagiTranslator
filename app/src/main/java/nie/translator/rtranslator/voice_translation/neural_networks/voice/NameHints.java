@@ -78,14 +78,38 @@ public final class NameHints {
      * them: always in the prompt, Whisper wrote them on unrelated speech and noise (device magi.86: 「それよりも前の
      * 姿は」 -> 「褥瘡の前の姿は」, and 「褥瘡、口腔ケア、服薬、長野県」 copied out on background sound 7 times).
      */
-    public static String promptText(String setting, String recent) {
+    public static String promptText(String setting, String recent) { return promptText(setting, recent, null); }
+
+    /** magi.252: as above, with the dictionary terms (AsrTerms: built-in glossary and the user's dictionaries, as
+     *  Parakeet has them) that {@code recent} holds: the same rule as the built-in words, never always on */
+    public static String promptText(String setting, String recent, List<String> terms) {
         List<String> e = new ArrayList<>();
         for (String entry : entries(setting)) {
             String n = name(entry);
             if (!n.isEmpty() && !e.contains(n)) e.add(n);
         }
         for (String w : builtInWordsIn(recent)) if (!e.contains(w)) e.add(w);
+        for (String w : termsIn(recent, terms)) if (!e.contains(w)) e.add(w);
         return e.isEmpty() ? null : " " + String.join("、", e) + "。";
+    }
+
+    /** magi.252: at most this many dictionary terms in the prompt (it is capped at MAX_TOKENS, names first) */
+    static final int MAX_PROMPT_TERMS = 6;
+
+    /** magi.252: the dictionary terms (2+ characters) that {@code recent} holds, longest first, at most MAX_PROMPT_TERMS */
+    public static List<String> termsIn(String recent, List<String> terms) {
+        List<String> out = new ArrayList<>();
+        if (recent == null || recent.isEmpty() || terms == null) return out;
+        List<String> sorted = new ArrayList<>(terms);
+        sorted.sort((a, b) -> b.length() - a.length());
+        for (String t : sorted) {
+            if (out.size() >= MAX_PROMPT_TERMS) break;
+            if (t == null || t.length() < 2 || !recent.contains(t)) continue;
+            boolean inLonger = false;   //松本 when 松本市 is already in
+            for (String o : out) if (o.contains(t)) { inLonger = true; break; }
+            if (!inLonger) out.add(t);
+        }
+        return out;
     }
 
     /** The built-in care and Nagano words that {@code recent} holds, in the lists' order. */
