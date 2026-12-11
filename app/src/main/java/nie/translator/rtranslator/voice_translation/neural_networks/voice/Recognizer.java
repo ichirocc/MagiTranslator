@@ -2227,6 +2227,14 @@ public class Recognizer extends NeuralNetworkApi {
         DataContainer d = dualParakeet;
         dualParakeet = null;
         if (d == null || parakeet == null || d.gen != generation.get()) return false;
+        //magi.249 (desk check of magi.245): a Japanese row Whisper dropped stays dropped. The rows come here as
+        //UNDEFINED_TEXT when the part was silence or noise in both languages (magi.211 dualNoise, the silence rows) or
+        //when the Nepali / Vietnamese row won; Parakeet's text there brought noise back and put a Japanese row
+        //beside the winning one
+        if (text[0] == null || UNDEFINED_TEXT.equals(text[0]) || text[0].trim().isEmpty()) {
+            android.util.Log.i("parakeet_ja", "two-language part: Whisper's Japanese row was dropped, not recognised by Parakeet");
+            return false;
+        }
         long t0 = SystemClock.elapsedRealtime();
         parakeetUsedAt = t0;
         parakeet.setNames(ParakeetJa.nameBoost(global) ? parakeetNames() : java.util.Collections.emptyList(),
@@ -2298,7 +2306,10 @@ public class Recognizer extends NeuralNetworkApi {
                 String[] t = {first ? text1 : text2};
                 double[] sc = {first ? confidenceScore1 : confidenceScore2};
                 if (parakeetForJapaneseRow(t, sc)) {
-                    if (first) { text1 = t[0]; confidenceScore1 = sc[0]; } else { text2 = t[0]; confidenceScore2 = sc[0]; }
+                    //magi.249: the text only. With both rows written the service picks the row by confidence
+                    //(WalkieTalkieService.compareResultsConfidence): Parakeet's score, on another scale, decided the
+                    //language, which is Whisper's to decide (magi.245's own rule)
+                    if (first) text1 = t[0]; else text2 = t[0];
                 }
             }
             dualParakeet = null;
