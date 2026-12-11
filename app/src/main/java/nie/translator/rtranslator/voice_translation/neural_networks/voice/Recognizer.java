@@ -1205,6 +1205,14 @@ public class Recognizer extends NeuralNetworkApi {
                                     promptContext.forget(data.contextKey);
                                 }
                                 if (prompt != null) android.util.Log.i("result", "prompted with " + prompt.length + " tokens (names and previous part)");
+                                //magi.250 (device 12-11 09:38:16, rustling only): Parakeet wrote nothing and Whisper only a
+                                //registered name (「ビクラム」, a default hint, from its prompt): not speech. A name really
+                                //said alone Parakeet writes itself (it has the names as hotwords)
+                                if (data.parakeetEmpty && !UNDEFINED_TEXT.equals(text) && PromptContext.nameOnly(text, hintNames(true))) {
+                                    android.util.Log.i("result", "dropped: only a registered name after Parakeet wrote nothing");
+                                    promptContext.forget(data.contextKey);
+                                    text = UNDEFINED_TEXT;
+                                }
                                 if (!silent && !UNDEFINED_TEXT.equals(text) && data.audioName != null) lastKeptAudio = data.audioName;
                                 notifyResult(text, data.languageCode, outputProbability1, true);
                             }
@@ -1794,6 +1802,7 @@ public class Recognizer extends NeuralNetworkApi {
         //magi.246 (Ken 12-11: quiet Japanese not recognised): the model leaves quiet speech out (trained to give nothing
         //for noise); nothing written, or too unsure: Whisper recognises the part as before Parakeet
         if (r.text.isEmpty() || r.score < MIN_SCORE) {
+            data.parakeetEmpty = r.text.isEmpty();   //magi.250
             android.util.Log.i("parakeet_ja", (r.text.isEmpty() ? "nothing written" : "unsure (" + r.score + ")")
                     + " in " + (SystemClock.elapsedRealtime() - t0) + " ms: Whisper recognises the part");
             return false;
@@ -2429,6 +2438,8 @@ public class Recognizer extends NeuralNetworkApi {
         private final long queuedAtMs = SystemClock.elapsedRealtime();
         /** transcribed again without the prompt (the first pass copied it) */
         private boolean noPrompt = false;
+        /** magi.250: Parakeet wrote nothing for this part (Whisper recognises it) */
+        private boolean parakeetEmpty = false;
         /** magi.233: the first (prompted) pass's text and score, when it is transcribed again without the prompt */
         private String promptedText = null;
         private double promptedScore = -10;
