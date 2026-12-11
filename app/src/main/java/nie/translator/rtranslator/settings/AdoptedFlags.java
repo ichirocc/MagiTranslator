@@ -15,10 +15,11 @@ import androidx.preference.PreferenceGroup;
 public final class AdoptedFlags {
     private AdoptedFlags() {}
 
-    /** judged effective by the owner's A/B evaluation (2026-12-08): always on, not shown */
+    /** judged effective by the owner's A/B evaluation (2026-12-08): always on, not shown. magi.262: asrCompareJa is
+     *  a choice again (shown, value kept): the 12-11 log had Gemini's text picked over a right one
+     *  (お尻を上げてください -> シリアに行ってください) */
     public static final String[] ALWAYS_ON = {
             "geminiJaAsr",       // Japanese speech by Gemini (Whisper as fallback)
-            "asrCompareJa",      // Gemini and Whisper both recognise, AsrArbiter picks
             "geminiViAsr",       // Vietnamese speech by Gemini
             "cpuSplitLanes",     // recognition and translation each get their own lane of native workers
             "cpuAdaptiveShare",  // a free lane's cores go to the busy one
@@ -32,6 +33,13 @@ public final class AdoptedFlags {
             // then 120 s of Whisper alone: 勤務交代 -> 金無交代); the NPU runs 311 of the encoder's 576 operations
             {"androidJaAsr", false},
             {"npuEncoder", false},
+            // magi.262 (owner 12-11 "flags back, options not needed removed"): the A/B options found not to help
+            // VOICE_RECOGNITION records without the device's gain: 2 m speech stayed under the 1500 amplitude threshold
+            // of speech detection (desk check of the 12-11 recordings: 0 samples over it); MIC again
+            {"micVoiceRecognition", false},
+            {"micNoiseSuppressor", false},   // Android's audio docs: no noise suppression for recognition (magi.229)
+            {"parakeetShadowJa", false},     // comparison log only (Parakeet is the main recognizer since magi.240)
+            {"geminiAudioPrep", false},      // never adopted; its quiet floor (0.02) left the 12-11 quiet parts as they were
     };
 
     /** settings that no longer exist: removed from the store at start (magi.185: the Microsoft Translator key is a secret) */
