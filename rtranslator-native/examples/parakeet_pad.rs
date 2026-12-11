@@ -9,13 +9,18 @@ fn main() {
         let pcm: Vec<f32> = b.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
         let mut padded = pcm.clone();
         padded.extend(std::iter::repeat(0f32).take(8000));
-        let run = |x: &[f32], valid: usize| {
-            let (mel, fr) = p.features_valid(x, valid);
+        let run = |x: &[f32], valid: usize, zero: bool| {
+            let (mut mel, fr) = p.features_valid(x, valid);
+            if zero {
+                // frames of the padding only (a frame centred past the speech): set to the normalised mean
+                let sf = (valid / p.hop + 1).min(fr);
+                for m in 0..p.features { for f in sf..fr { mel[m * fr + f] = 0.0; } }
+            }
             let (enc, d, len) = p.encode(mel, fr).unwrap();
             let r = p.decode(&enc, d, len, None, false).unwrap();
             format!("{} ({:.2})", r.0, r.1)
         };
-        println!("{} {:.1}s\n  none : {}\n  pad  : {}\n  pad/n: {}", f.rsplit('/').next().unwrap(), pcm.len() as f64 / 16000.0,
-            run(&pcm, usize::MAX), run(&padded, usize::MAX), run(&padded, pcm.len()));
+        println!("{} {:.1}s\n  none : {}\n  pad  : {}\n  pad/n: {}\n  pad/0: {}", f.rsplit('/').next().unwrap(), pcm.len() as f64 / 16000.0,
+            run(&pcm, usize::MAX, false), run(&padded, usize::MAX, false), run(&padded, pcm.len(), false), run(&padded, pcm.len(), true));
     }
 }
