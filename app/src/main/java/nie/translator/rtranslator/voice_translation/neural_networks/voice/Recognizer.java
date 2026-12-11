@@ -692,7 +692,9 @@ public class Recognizer extends NeuralNetworkApi {
         }
         //magi.240: a Japanese part is recognised by Parakeet (setting parakeetJa, model downloaded) instead of Whisper;
         //Gemini's comparison (notifyResult) and everything after the text stay as they are
-        if (data != null && !data.reportAsMulti && !data.neDual && data.languageCode2 == null
+        //magi.263 (device 12-11 16:48:43-48): Whisper's pass again without the prompt came back here and Parakeet
+        //recognised the same audio a second time (719 ms, empty again): a part Parakeet already had goes to Whisper
+        if (data != null && !data.reportAsMulti && !data.neDual && data.languageCode2 == null && !data.noPrompt && !data.parakeetEmpty
                 && "ja".equals(bareLanguage(data.languageCode)) && ParakeetJa.enabled(global) && ensureParakeet()) {
             if (ParakeetJa.shadow(global)) {
                 //magi.240 compare mode (Ken 18:08): Whisper's text is used; Parakeet recognises the same part after it
