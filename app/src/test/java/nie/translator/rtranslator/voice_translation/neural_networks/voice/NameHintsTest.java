@@ -18,6 +18,11 @@ public class NameHintsTest {
         check(NameHints.promptText("") == null && NameHints.promptText("", "こんにちは") == null, "nothing said lately, no names -> no prompt");
         check(" 古田さん、移乗、褥瘡、松本。".equals(NameHints.promptText("古田さん", "松本の褥瘡を見て、移乗します")), "only the built-in words said lately, care then Nagano");
         check(NameHints.builtInWordsIn("それよりも前の姿").isEmpty(), "unrelated speech: no care words");
+        //magi.252: dictionary terms said lately join the prompt (Whisper and Parakeet share the dictionary)
+        java.util.List<String> terms = java.util.Arrays.asList("ユマニチュード", "上伊那", "松本", "松本市", "x");
+        check(" 古田さん、ユマニチュード。".equals(NameHints.promptText("古田さん", "ユマニチュードで介助します", terms)), "a dictionary term said lately");
+        check(" 古田さん。".equals(NameHints.promptText("古田さん", "こんにちは", terms)), "dictionary terms not said: not in the prompt");
+        check(NameHints.termsIn("松本市から来ました", terms).equals(java.util.Arrays.asList("松本市")), "longest only: 松本市, not 松本 too");
         check(Arrays.equals(NameHints.join(new int[]{1, 2}, new int[]{3}), new int[]{1, 2, 3}), "hints first");
         check(NameHints.join(null, null) == null, "nothing -> null");
         check(Arrays.equals(NameHints.join(null, new int[]{3}), new int[]{3}), "previous only");
