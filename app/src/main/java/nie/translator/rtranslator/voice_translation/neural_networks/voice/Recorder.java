@@ -920,7 +920,7 @@ public class Recorder {
             boolean silenced = clientSilenced();
             Log.d(TAG, "silence dropped: " + silenceDroppedMs + " ms (last 5 s), max level " + Math.round(windowMaxLevel)
                     + ", gate threshold " + Math.round(noiseGate.threshold()) + ", background " + Math.round(noiseGate.background())
-                    + ", amplitude threshold " + global.getAmplitudeThreshold() + (isManualMode ? ", manual" : "") + (silenced ? ", SILENCED by the system" : ""));
+                    + ", amplitude threshold " + amplitudeThreshold() + "/" + global.getAmplitudeThreshold() + (isManualMode ? ", manual" : "") + (silenced ? ", SILENCED by the system" : ""));
             //magi.210: device log 2026-12-09 02:47:03-35: the first manual recording after opening the screen got only
             //zeros for 32 s (max level 20-34) while the next ones were fine. Android silences a capture it gives to
             //another client (isClientSilenced): the recording is then opened again (at most once a minute)
@@ -1108,7 +1108,7 @@ public class Recorder {
                 }
                 chunks.get(chunks.size()-1)[chunkCount] = buffer[count];
                 chunkCount++;
-                int amplitudeThreshold = global.getAmplitudeThreshold();
+                int amplitudeThreshold = amplitudeThreshold();
                 // check the volume level
                 int s = Math.abs(buffer[count]);
                 if (s > amplitudeThreshold) {
@@ -1182,9 +1182,21 @@ public class Recorder {
         }
     }
 
+    /** magi.268: a voice 2 m away is about 12 dB quieter than at 50 cm: the fixed sample threshold (1500 at the default
+     *  sensitivity) let 3% of such speech blocks through (desk test: 37 recordings at -12 dB, median). In a quiet room
+     *  it comes down to 3x the room's level (NoiseGate background), never under FAR_VOICE_MIN_THRESHOLD and never over
+     *  the user's setting: 60% of those blocks pass, 6% of the quietest blocks (the VAD and the noise gate still decide) */
+    static final int FAR_VOICE_MIN_THRESHOLD = 250;
+    static final double FAR_VOICE_BACKGROUND_RATIO = 3.0;
+
+    private int amplitudeThreshold() {
+        int user = global.getAmplitudeThreshold();
+        return Math.min(user, Math.max(FAR_VOICE_MIN_THRESHOLD, (int) Math.round(noiseGate.background() * FAR_VOICE_BACKGROUND_RATIO)));
+    }
+
     /** Whether any full VAD frame between begin and end (circular) is loud enough and recognized as speech. */
     private boolean anySpeechChunk(short[] buffer, int begin, int end) {
-        int threshold = global.getAmplitudeThreshold();
+        int threshold = amplitudeThreshold();
         short[] chunk = new short[VAD_FRAME_SIZE];
         int fill = 0, loud = 0;
         for (int i = begin; i != end; i = (i + 1 == buffer.length) ? 0 : i + 1) {
