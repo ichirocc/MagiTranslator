@@ -165,6 +165,9 @@ object NanoJaFix {
         if (waited < 0) return null
         //magi.227: the limit pause began while this waited in line: not called
         if (AiCoreGate.blocked("nano-fix (in line)") != null) return null
+        //magi.270 (desk check): the translator gives up TIMEOUT_MS + 1 s after start(); a call begun after waiting so
+        //long that 800 ms no longer fit would finish unheard and only hold AICore from the next Nano call
+        if (waited > TIMEOUT_MS + 1000L - 800L) { Log.i(TAG, "skipped: waited $waited ms for Gemini Nano, no answer would be heard"); return null }
         val budget = (TIMEOUT_MS - waited).coerceAtLeast(800L)
         val m = model ?: return null
         val t0 = System.currentTimeMillis()
