@@ -51,6 +51,11 @@ public final class PlamoTranslator {
         this.glossary = glossary == null ? Glossary.withDefaults() : glossary;
     }
 
+    /** magi.263: the next translation is a fallback after Nano (set by Translator, cleared when read) */
+    private volatile boolean noHistoryNext;
+    public void fallbackAfterNano() { noHistoryNext = true; }
+    private boolean skipConversation;
+
     public void setPhraseBook(PhraseBook p) { phrases = p == null ? new PhraseBook() : p; }
 
     /** examples given after the conversation history: at most this many, at least this similar (Dice on character bigrams) */
@@ -129,6 +134,8 @@ public final class PlamoTranslator {
     public JaNeTranslator.Result translate(String text, String src, String tgt) throws Exception {
         // a conversation cleared (language change) while this runs: its turn is not added to the new one
         synchronized (this) { conversationAtStart = conversation; }
+        skipConversation = noHistoryNext;   //magi.263: for this translation only (a phrase hit does not leave it set)
+        noHistoryNext = false;
         if ("ja".equals(src) && "ne".equals(tgt)) return jaToNe(text);
         if ("ne".equals(src) && "ja".equals(tgt)) return neToJa(text);
         throw new IllegalArgumentException("PLaMo path is for ja <-> ne only: " + src + " -> " + tgt);
@@ -385,7 +392,10 @@ public final class PlamoTranslator {
     private JaNeTranslator.Candidate run(String src, String tgt, String text, List<Glossary.Term> terms) throws Exception {
         List<String> required = new ArrayList<>();
         for (Glossary.Term g : terms) if (g.required && !required.contains(g.target)) required.add(g.target);
-        List<PlamoPrompt.Turn> ex = examples(src, text), conversation = history(src);
+        //magi.263 (device 12-11 16:45-16:47): after Nano's answer was rejected, the conversation's cache was cold (Nano's
+        //turns had grown it without PLaMo reading them): prompt 371-597 tokens, reused 12, 9-16 s per sentence while
+        //the queue grew. Such a fallback is translated without the conversation, in the retry slot
+        List<PlamoPrompt.Turn> ex = examples(src, text), conversation = skipConversation ? new ArrayList<>() : history(src);
         // conversation first, examples after: the examples are picked for each sentence, so placed first they changed
         // the prompt right after its header and PLaMo's cached prefix was lost on every turn (device 2026-12-02:
         // prompt 131 reused 6, 289 reused 146); the conversation only grows at its end, so its prefix is reused
@@ -407,7 +417,7 @@ public final class PlamoTranslator {
                 draftPrefix.setLength(0);
             }
         }
-        retrying = !conversation.isEmpty();   // the direction's slot keeps the conversation for the next sentence
+        retrying = !conversation.isEmpty() || skipConversation;   // the direction's slot keeps the conversation for the next sentence
         try {
             return retry(src, tgt, text, terms, required, ex, first);
         } finally {
