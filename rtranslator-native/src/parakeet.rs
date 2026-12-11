@@ -30,6 +30,8 @@ pub struct Parakeet {
     pub joint: Session,
     /// false once a window run failed or differed from a one-frame run: one frame per run
     pub window_ok: std::sync::atomic::AtomicBool,
+    /** the window check done for this model (per load: a reloaded model is checked again) */
+    pub window_checked: std::sync::atomic::AtomicBool,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -111,6 +113,7 @@ impl Parakeet {
             pred_net,
             joint,
             window_ok: std::sync::atomic::AtomicBool::new(true),
+            window_checked: std::sync::atomic::AtomicBool::new(false),
         })
     }
 
@@ -297,11 +300,10 @@ impl Parakeet {
         let (enc, d, len) = self.encode(mel, frames)?;
         let t2 = std::time::Instant::now();
         use std::sync::atomic::Ordering::Relaxed;
-        static CHECKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-        if self.window_ok.load(Relaxed) && !CHECKED.load(Relaxed) && len > 0 {
+        if self.window_ok.load(Relaxed) && !self.window_checked.load(Relaxed) && len > 0 {
             let ok = matches!(self.check_window(&enc, d, len), Ok(diff) if diff <= 1e-2);
             if !ok { self.window_ok.store(false, Relaxed); }
-            CHECKED.store(true, Relaxed);
+            self.window_checked.store(true, Relaxed);
         }
         let (text, log_prob, tokens, pred_runs, joint_runs) = self.decode(&enc, d, len, hw, true)?;
         let t3 = std::time::Instant::now();

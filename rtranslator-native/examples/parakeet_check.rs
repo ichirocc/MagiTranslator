@@ -16,9 +16,13 @@ fn main() {
         println!("window: {:?}", o);
     }
     let (mel, f) = p.features(&pcm);
+    if let Ok(o) = std::env::var("MEL_OUT") { std::fs::write(o, mel.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>()).unwrap(); }
     let (enc, d, len) = p.encode(mel, f).unwrap();
     println!("window check diff {:?}", p.check_window(&enc, d, len));
     let t = std::time::Instant::now();
     let r = p.decode(&enc, d, len, Some(&mut hw), false).unwrap();
     println!("one frame per run: {:?} {} ms", r, t.elapsed().as_millis());
 }
+// MEL_OUT=<file>: the features (f32 le, [80][frames]) for a comparison with ParakeetFeatures.java
+#[allow(dead_code)]
+fn _unused() {}
