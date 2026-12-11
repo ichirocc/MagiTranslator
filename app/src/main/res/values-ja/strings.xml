@@ -378,4 +378,9 @@
     <string name="preference_description_asr_replacements">認識した日本語で、決まった聞き間違いを正しい語に置き換えてから翻訳します（Parakeet・Whisper・Gemini 共通、再起動は不要）。</string>
     <string name="preference_dialog_asr_replacements">「聞き間違い→正しい語」を「、」か改行で区切って入れてください。例：かみいな→上伊那、ゆまにちゅーど→ユマニチュード、異常→移乗（聞き間違いは2文字以上）</string>
     <string name="error_mic_start_failed">マイクを開始できませんでした。他のアプリや通話が使っている可能性があります。もう一度押してください。</string>
+    <string name="mic_source_guide_title">マイクの声が小さくなる設定です</string>
+    <string name="mic_source_guide_message">「音声認識用のマイク入力（比較用）」がオンです。この入力は端末の自動音量調整を使わないため、離れた人の声が小さく録れます。通常のマイクに戻しますか？（設定の「入力」でいつでも変えられます）</string>
+    <string name="mic_source_guide_switch">通常のマイクに戻す</string>
+    <string name="mic_source_guide_keep">このまま</string>
+    <string name="mic_source_guide_done">通常のマイクに戻しました。次にマイクを入れたときから効きます</string>
 </resources>

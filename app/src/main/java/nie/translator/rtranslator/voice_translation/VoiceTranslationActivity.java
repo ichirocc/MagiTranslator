@@ -138,6 +138,7 @@ public class VoiceTranslationActivity extends GeneralActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        showMicSourceGuide();
         // when we return to the app's gui based on the service that was saved in the last closure we choose which fragment to start
         // or we start the fragment indicated by an eventual intent received (usually by the widget but also from any third party way).
         int fragment = DEFAULT_FRAGMENT;
@@ -270,6 +271,27 @@ public class VoiceTranslationActivity extends GeneralActivity {
         if(getResources() != null) {
             config = getResources().getConfiguration();
         }
+    }
+
+    /** magi.261 (Ken 12-11: speech 2 m away recorded too quietly): the comparison setting "micVoiceRecognition" records
+     *  without the device's automatic gain (the CDD), so a voice from afar stays quiet. Asked once, while it is on:
+     *  "back to the normal microphone?" (the recorder reads the setting at its next start) */
+    private static final String KEY_MIC_SOURCE_GUIDE = "micSourceGuideShown";
+
+    private void showMicSourceGuide() {
+        android.content.SharedPreferences sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this);
+        if (!sp.getBoolean(nie.translator.rtranslator.voice_translation.neural_networks.voice.Recorder.KEY_VOICE_RECOGNITION_SOURCE, false) || sp.getBoolean(KEY_MIC_SOURCE_GUIDE, false)) return;
+        sp.edit().putBoolean(KEY_MIC_SOURCE_GUIDE, true).apply();
+        new MaterialAlertDialogBuilder(this, R.style.MyThemeOverlay_MaterialComponents_MaterialAlertDialog)
+                .setTitle(R.string.mic_source_guide_title)
+                .setMessage(R.string.mic_source_guide_message)
+                .setPositiveButton(R.string.mic_source_guide_switch, (d, w) -> {
+                    sp.edit().putBoolean(nie.translator.rtranslator.voice_translation.neural_networks.voice.Recorder.KEY_VOICE_RECOGNITION_SOURCE, false).apply();
+                    android.util.Log.i("mic", "guide: back to the normal microphone (MIC)");
+                    android.widget.Toast.makeText(this, R.string.mic_source_guide_done, android.widget.Toast.LENGTH_LONG).show();
+                })
+                .setNegativeButton(R.string.mic_source_guide_keep, (d, w) -> android.util.Log.i("mic", "guide: VOICE_RECOGNITION kept"))
+                .show();
     }
 
     public void showPermissionDialog(int mode){
