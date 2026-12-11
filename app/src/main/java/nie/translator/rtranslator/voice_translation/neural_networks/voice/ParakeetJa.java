@@ -95,6 +95,38 @@ final class ParakeetJa {
     /** setting (on by default): the names in Settings favoured while decoding (ParakeetHotwords) */
     static final String KEY_NAMES = "parakeetNameBoost";
 
+    /** magi.259 setting (on by default): silence added after the part before decoding. The 12-11 log: 「はい、足をね」
+     *  ended 0.4 s before the part's end and was left out; a transducer needs frames after the last word to write it */
+    static final String KEY_TAIL_PAD = "parakeetTailPad";
+    static final int TAIL_PAD_MILLIS = 500;
+
+    static boolean tailPad(Context c) {
+        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_TAIL_PAD, true);
+    }
+
+    /** pcm followed by millis of silence (16 kHz) */
+    static float[] padded(float[] pcm, int millis) {
+        float[] out = new float[pcm.length + millis * 16];
+        System.arraycopy(pcm, 0, out, 0, pcm.length);
+        return out;
+    }
+
+    /** true when the last 300 ms still holds speech (RMS at least a tenth of the loudest 20 ms frame): the parts where
+     *  the padding can change the text, so the comparison is only run for them */
+    static boolean speechAtEnd(float[] pcm) {
+        int frame = 320, n = pcm.length / frame;
+        if (n < 15) return false;
+        double peak = 0, tail = 0;
+        for (int f = 0; f < n; f++) {
+            double e = 0;
+            for (int i = f * frame; i < (f + 1) * frame; i++) e += pcm[i] * pcm[i];
+            e = Math.sqrt(e / frame);
+            if (e > peak) peak = e;
+            if (f >= n - 15 && e > tail) tail = e;
+        }
+        return peak > 0 && tail >= peak * 0.1;
+    }
+
     static boolean nameBoost(Context c) {
         return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_NAMES, true);
     }
