@@ -323,11 +323,11 @@ final class ParakeetJa {
     @Nullable
     Result transcribe(float[] pcm, int valid) {
         if (nativeHandle != 0) {
-            double[] st = new double[8];
+            double[] st = new double[9];
             String text = nativeTranscribe(nativeHandle, pcm, valid, st);
             if (text == null) { Log.w(TAG, "native decoding failed"); return null; }
             Log.i(TAG, "decoding: " + (long) st[6] + " prediction runs, " + (long) st[7] + " joint runs for " + (long) st[4]
-                    + " frames (native)");
+                    + " frames (native)" + (st[8] > 0 ? ", " + (long) st[8] + " name(s) by CTC spotting" : ""));
             return new Result(text, st[0], (long) st[1], (long) st[2], (long) st[3], (int) st[4], (int) st[5]);
         }
         if (encoder == null || melFb == null) { Log.w(TAG, "transcribe after close"); return null; }   //magi.266

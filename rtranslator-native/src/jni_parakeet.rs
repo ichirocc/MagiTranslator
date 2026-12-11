@@ -64,7 +64,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     }));
     match r {
         Ok(Ok(o)) => {
-            let s = [o.log_prob, o.feat_ms as f64, o.enc_ms as f64, o.dec_ms as f64, o.frames as f64, o.tokens as f64, o.pred_runs as f64, o.joint_runs as f64];
+            let s = [o.log_prob, o.feat_ms as f64, o.enc_ms as f64, o.dec_ms as f64, o.frames as f64, o.tokens as f64, o.pred_runs as f64, o.joint_runs as f64, o.spotted as f64];
             if !stats.is_null() {
                 let m = (env.get_array_length(&stats).unwrap_or(0) as usize).min(s.len());
                 let _ = env.set_double_array_region(&stats, 0, &s[..m]);

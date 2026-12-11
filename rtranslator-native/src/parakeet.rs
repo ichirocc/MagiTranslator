@@ -28,6 +28,8 @@ pub struct Parakeet {
     pub encoder: Session,
     pub pred_net: Session,
     pub joint: Session,
+    /// magi.267: the CTC head (ctc_w.bin [V+1][D] f32, ctc_b.bin), optional: CTC word spotting of the names
+    pub ctc: Option<(Vec<f32>, Vec<f32>)>,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -41,6 +43,8 @@ pub struct Output {
     pub tokens: usize,
     pub pred_runs: usize,
     pub joint_runs: usize,
+    /// names put in by CTC word spotting
+    pub spotted: usize,
 }
 
 fn floats(path: &std::path::Path) -> Result<Vec<f32>, String> {
@@ -91,6 +95,10 @@ impl Parakeet {
         let encoder = Session::load_with_level(&path("encoder.int8.onnx"), 1)?;
         let pred_net = Session::load_with_level(&path("decoder.int8.onnx"), 1)?;
         let joint = Session::load_with_level(&path("joint.int8.onnx"), 1)?;
+        let ctc = match (floats(&d.join("ctc_w.bin")), floats(&d.join("ctc_b.bin"))) {
+            (Ok(w), Ok(b)) if !b.is_empty() && w.len() % b.len() == 0 => Some((w, b)),
+            _ => None,
+        };
         Ok(Parakeet {
             n_fft,
             hop: num("hop")? as usize,
@@ -108,6 +116,7 @@ impl Parakeet {
             encoder,
             pred_net,
             joint,
+            ctc,
         })
     }
 
@@ -274,10 +283,87 @@ impl Parakeet {
         let t1 = std::time::Instant::now();
         let (enc, d, len) = self.encode(mel, frames)?;
         let t2 = std::time::Instant::now();
-        let (text, log_prob, tokens, pred_runs, joint_runs) = self.decode(&enc, d, len, hw)?;
+        let mut hw = hw;
+        let (mut text, log_prob, tokens, pred_runs, joint_runs) = self.decode(&enc, d, len, hw.as_deref_mut())?;
+        let mut spotted = 0;
+        if let Some(h) = hw.as_deref() { if h.names() > 0 { (text, spotted) = self.spot(&enc, d, len, h, text); } }
         let t3 = std::time::Instant::now();
         let ms = |a: std::time::Instant, b: std::time::Instant| (b - a).as_millis() as u64;
-        Ok(Output { text, log_prob, feat_ms: ms(t0, t1), enc_ms: ms(t1, t2), dec_ms: ms(t2, t3), frames: len, tokens, pred_runs, joint_runs })
+        Ok(Output { text, log_prob, feat_ms: ms(t0, t1), enc_ms: ms(t1, t2), dec_ms: ms(t2, t3), frames: len, tokens, pred_runs, joint_runs, spotted })
+    }
+}
+
+/// magi.267: a name is put in when its best CTC alignment is within SPOT_GAP of the greedy CTC path over the same
+/// frames (measured: the spoken name -1.1, the other 33 recordings' best -12.7)
+pub const SPOT_GAP: f32 = -5.0;
+
+impl Parakeet {
+    /// CTC word spotting (Andrusenko & Laptev, Interspeech 2024): for each name, the frames where the CTC head finds
+    /// it almost as likely as what it heard; what the greedy CTC path wrote there is replaced in the text by the name
+    fn spot(&self, enc: &[f32], d: usize, len: usize, hw: &Hotwords, text: String) -> (String, usize) {
+        let Some((w, bias)) = &self.ctc else { return (text, 0) };
+        let nv = bias.len();
+        if len == 0 || w.len() != nv * d { return (text, 0); }
+        let blank = nv - 1;
+        let mut lp = vec![0f32; len * nv];
+        let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).min(8);
+        let per = len.div_ceil(threads);
+        std::thread::scope(|sc| {
+            for (ci, chunk) in lp.chunks_mut(per * nv).enumerate() {
+                sc.spawn(move || {
+                    for (r, row) in chunk.chunks_mut(nv).enumerate() {
+                        let t = ci * per + r;
+                        let x = &enc[t * d..(t + 1) * d];
+                        for v in 0..nv { row[v] = bias[v] + w[v * d..(v + 1) * d].iter().zip(x).map(|(a, b)| a * b).sum::<f32>(); }
+                        let m = row.iter().cloned().fold(f32::MIN, f32::max);
+                        let z = row.iter().map(|v| (v - m).exp()).sum::<f32>().ln() + m;
+                        row.iter_mut().for_each(|v| *v -= z);
+                    }
+                });
+            }
+        });
+        let best: Vec<usize> = (0..len).map(|t| { let r = &lp[t * nv..(t + 1) * nv]; (0..nv).fold(0, |b, i| if r[i] > r[b] { i } else { b }) }).collect();
+        let mut text = text;
+        let mut n = 0;
+        for (k, seq) in hw.seqs.iter().enumerate() {
+            let name = &hw.name_text[k];
+            if text.contains(name.as_str()) { continue; }
+            let ns = 2 * seq.len() + 1;
+            let mut top: Option<(f32, usize, usize)> = None;
+            for s in 0..len {
+                let mut dp = vec![f32::MIN; ns];
+                let mut greedy = 0f32;
+                for e in s..len.min(s + 6 * seq.len() + 10) {
+                    let row = &lp[e * nv..(e + 1) * nv];
+                    greedy += row[best[e]];
+                    let mut nd = vec![f32::MIN; ns];
+                    for st in 0..ns {
+                        let tok = if st % 2 == 0 { blank } else { seq[st / 2] };
+                        let mut p = if e == s { if st <= 1 { 0.0 } else { f32::MIN } } else { dp[st] };
+                        if e > s && st >= 1 { p = p.max(dp[st - 1]); }
+                        if e > s && st >= 3 && st % 2 == 1 && seq[st / 2] != seq[st / 2 - 1] { p = p.max(dp[st - 2]); }
+                        if p > -1e30 { nd[st] = p + row[tok]; }
+                    }
+                    dp = nd;
+                    let sc = dp[ns - 1].max(dp[ns - 2]);
+                    if sc > -1e30 && top.map_or(true, |t| sc - greedy > t.0) { top = Some((sc - greedy, s, e)); }
+                }
+            }
+            let Some((gap, s, e)) = top else { continue };
+            if gap < SPOT_GAP { continue; }
+            // what the greedy CTC path wrote over those frames
+            let mut heard = String::new();
+            let mut prev = if s > 0 { best[s - 1] } else { blank };
+            for &b in &best[s..=e] { if b != blank && b != prev { heard.push_str(&self.vocab[b]); } prev = b; }
+            let heard = heard.replace('\u{2581}', "");
+            let hc = heard.chars().count();
+            if hc == 0 || hc > name.chars().count() + 2 || heard == *name { continue; }
+            if let Some(i) = text.find(heard.as_str()) {
+                text.replace_range(i..i + heard.len(), name);
+                n += 1;
+            }
+        }
+        (text, n)
     }
 }
 
@@ -314,6 +400,7 @@ pub fn fft(re: &mut [f64], im: &mut [f64]) {
 /// once the model began one)
 pub struct Hotwords {
     seqs: Vec<Vec<usize>>,
+    name_text: Vec<String>,
     alt_first: Vec<isize>,
     progress: Vec<usize>,
     terms_by_first: HashMap<usize, Vec<std::sync::Arc<Vec<usize>>>>,
@@ -336,7 +423,7 @@ impl Hotwords {
             ids.entry(v.as_str()).or_insert(i);
             longest = longest.max(v.encode_utf16().count());
         }
-        let mut h = Hotwords { seqs: vec![], alt_first: vec![], progress: vec![], terms_by_first: HashMap::new(), active: vec![], term_count: 0 };
+        let mut h = Hotwords { seqs: vec![], name_text: vec![], alt_first: vec![], progress: vec![], terms_by_first: HashMap::new(), active: vec![], term_count: 0 };
         let alt = |ids: &HashMap<&str, usize>, first: usize| ids.get(format!("\u{2581}{}", vocab[first]).as_str()).copied();
         for n in names {
             let n = n.trim();
@@ -344,6 +431,7 @@ impl Hotwords {
             let Some(s) = cut(n, &ids, longest) else { continue };
             h.alt_first.push(alt(&ids, s[0]).map_or(-1, |a| a as isize));
             h.seqs.push(s);
+            h.name_text.push(n.to_string());
         }
         h.progress = vec![0; h.seqs.len()];
         let mut seen: std::collections::HashSet<String> = names.iter().map(|s| s.trim().to_string()).collect();
