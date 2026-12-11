@@ -150,7 +150,7 @@ final class ParakeetJa {
     private static native long nativeSetNames(long handle, String[] names, String[] terms);
     private static native String nativeTranscribe(long handle, float[] pcm, double[] stats);
     private static native void nativeFree(long handle);
-    private long nativeHandle = 0;
+    private volatile long nativeHandle = 0;
 
     boolean isNative() { return nativeHandle != 0; }
 
@@ -305,6 +305,7 @@ final class ParakeetJa {
         hotwordTerms = terms;
         if (nativeHandle != 0) {
             long r = nativeSetNames(nativeHandle, names.toArray(new String[0]), terms.toArray(new String[0]));
+            if (r < 0) { Log.w(TAG, "favoured names not set (native " + r + ")"); return; }
             Log.i(TAG, "favoured: names " + Math.max(0, r / 100000) + " of " + names.size() + ", terms " + Math.max(0, r % 100000) + " of " + terms.size() + " (native)");
             return;
         }
@@ -386,7 +387,8 @@ final class ParakeetJa {
                     //magi.264: the joint for up to JOINT_WINDOW frames in one run (same pred: it changes only when a token
                     //is written); a window is used until a token is written or t leaves it. Hundreds of runs per long
                     //part become about frames / 16 + tokens
-                    if (jointWindowOk) {
+                    //magi.266: the first window run is a full one (a short window compared 1 frame with itself and passed)
+                    if (jointWindowOk && (jointWindowChecked || encLen - t >= JOINT_WINDOW || win != null)) {
                         if (win == null || t < winStart || t >= winStart + winLen) {
                             int n = Math.min(JOINT_WINDOW, encLen - t);
                             float[] frm = new float[n * dModel];

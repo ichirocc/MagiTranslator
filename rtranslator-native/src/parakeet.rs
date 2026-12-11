@@ -227,7 +227,8 @@ impl Parakeet {
         let (mut pred_runs, mut joint_runs) = (1usize, 0usize);
         let mut win: Option<Vec<f32>> = None;
         let (mut win_start, mut win_len, mut per) = (0usize, 0usize, 0usize);
-        let use_window = window && self.window_ok.load(std::sync::atomic::Ordering::Relaxed);
+        // magi.266: windows only once a full window was checked (a first part of 1 frame compared 1 frame with itself)
+        let use_window = window && self.window_ok.load(std::sync::atomic::Ordering::Acquire) && self.window_checked.load(std::sync::atomic::Ordering::Acquire);
         let (mut t, mut emitted) = (0usize, 0usize);
         let mut boosted = Vec::new();
         while t < len {
@@ -250,6 +251,7 @@ impl Parakeet {
                 joint_runs += 1;
                 &one
             };
+            if logits.len() < n_tok { return Err(format!("joint gave {} values for {n_tok} tokens", logits.len())); }
             let pick: &[f32] = match hw.as_deref() {
                 Some(h) if h.active() => { boosted.clear(); boosted.extend_from_slice(logits); h.boost(&mut boosted, n_tok); &boosted }
                 _ => logits,
@@ -303,11 +305,11 @@ impl Parakeet {
         let t1 = std::time::Instant::now();
         let (enc, d, len) = self.encode(mel, frames)?;
         let t2 = std::time::Instant::now();
-        use std::sync::atomic::Ordering::Relaxed;
-        if self.window_ok.load(Relaxed) && !self.window_checked.load(Relaxed) && len > 0 {
+        use std::sync::atomic::Ordering::{Acquire, Release};
+        if self.window_ok.load(Acquire) && !self.window_checked.load(Acquire) && len >= JOINT_WINDOW {
             let ok = matches!(self.check_window(&enc, d, len), Ok(diff) if diff <= 1e-2);
-            if !ok { self.window_ok.store(false, Relaxed); }
-            self.window_checked.store(true, Relaxed);
+            if !ok { self.window_ok.store(false, Release); }
+            self.window_checked.store(true, Release);
         }
         let (text, log_prob, tokens, pred_runs, joint_runs) = self.decode(&enc, d, len, hw, true)?;
         let t3 = std::time::Instant::now();

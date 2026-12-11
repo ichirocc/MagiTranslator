@@ -1796,7 +1796,22 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     /** recognises a Japanese part with Parakeet and reports it as Whisper's result would be; false on an error */
+    /** magi.266: the padded / unpadded comparison waiting for the result to be delivered (recognition thread) */
+    private Runnable pendingTailCompare;
+
     private boolean recognizeWithParakeet(DataContainer data) {
+        pendingTailCompare = null;
+        try {
+            return recognizeWithParakeetNow(data);
+        } finally {
+            //magi.266: the comparison's second encoder run after the result (it held the text and the translation back)
+            Runnable c = pendingTailCompare;
+            pendingTailCompare = null;
+            if (c != null) c.run();
+        }
+    }
+
+    private boolean recognizeWithParakeetNow(DataContainer data) {
         //a translation generating on the same cores: waited for, as Whisper does (magi.224); magi.264: not when parallel
         final boolean overlap = nie.translator.rtranslator.plamo.PlamoEngine.generating;
         if (overlap && ParakeetJa.parallel(global)) android.util.Log.i("queue", "recognition beside the translation generating (parallel)");
@@ -1820,14 +1835,18 @@ public class Recognizer extends NeuralNetworkApi {
         if (pad && ParakeetJa.speechAtEnd(data.data) && SystemClock.elapsedRealtime() - tailCompareAt >= TAIL_COMPARE_EVERY_MS) {
             //magi.259: measured before keeping the padding: the same part without it, logged beside
             //magi.265: a second encoder run before the result: at most once a minute (a sample is enough to measure)
-            long c0 = SystemClock.elapsedRealtime();
-            tailCompareAt = c0;
-            ParakeetJa.Result u = parakeet.transcribe(data.data);
-            if (u != null) android.util.Log.i("parakeet_tail", "speech at the end, " + (SystemClock.elapsedRealtime() - c0) + " ms: diff="
-                    + ParakeetJa.difference(r.text, u.text) + (r.text.equals(u.text) ? " same" : "")
-                    + " | padded: " + nie.translator.rtranslator.tools.PrivacyLog.text(r.text.isEmpty() ? "(none)" : r.text)
-                    + " (" + Math.round(r.score * 100) / 100.0 + ") / unpadded: "
+            tailCompareAt = SystemClock.elapsedRealtime();
+            final ParakeetJa.Result r0 = r;
+            final ParakeetJa pk = parakeet;
+            pendingTailCompare = () -> {
+                long c0 = SystemClock.elapsedRealtime();
+                ParakeetJa.Result u = pk.transcribe(data.data);
+                if (u != null) android.util.Log.i("parakeet_tail", "speech at the end, " + (SystemClock.elapsedRealtime() - c0) + " ms: diff="
+                    + ParakeetJa.difference(r0.text, u.text) + (r0.text.equals(u.text) ? " same" : "")
+                    + " | padded: " + nie.translator.rtranslator.tools.PrivacyLog.text(r0.text.isEmpty() ? "(none)" : r0.text)
+                    + " (" + Math.round(r0.score * 100) / 100.0 + ") / unpadded: "
                     + nie.translator.rtranslator.tools.PrivacyLog.text(u.text.isEmpty() ? "(none)" : u.text) + " (" + Math.round(u.score * 100) / 100.0 + ")");
+            };
         }
         //magi.246 (Ken 12-11: quiet Japanese not recognised): the model leaves quiet speech out (trained to give nothing
         //for noise); nothing written, or too unsure: Whisper recognises the part as before Parakeet
