@@ -51,6 +51,12 @@ public class ParakeetHotwordsTest {
         java.util.List<String> many = new java.util.ArrayList<>();
         for (int i = 0; i < 900; i++) many.add("褥瘡" + "褥瘡".substring(0, i % 2 + 1) + i);
         yes(new ParakeetHotwords(java.util.Collections.<String>emptyList(), many, v2).terms() <= ParakeetHotwords.MAX_TERMS, "at most " + ParakeetHotwords.MAX_TERMS + " terms");
+        // ---- magi.266: one bonus per piece, not one per name / term ----
+        ParakeetHotwords same = new ParakeetHotwords(Arrays.asList("りな", "りい", "りは"), vocab);
+        yes(same.boosted(flat, n)[2] == ParakeetHotwords.START, "three names sharing り: +START once, not 3x: " + same.boosted(flat, n)[2]);
+        ParakeetHotwords st = new ParakeetHotwords(java.util.Collections.<String>emptyList(), Arrays.asList("褥瘡い", "褥瘡な", "褥瘡は"), v2);
+        st.emitted(11);
+        yes(st.boosted(f2, n2)[12] == ParakeetHotwords.CONTINUE, "three terms continuing with 瘡: +CONTINUE once: " + st.boosted(f2, n2)[12]);
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

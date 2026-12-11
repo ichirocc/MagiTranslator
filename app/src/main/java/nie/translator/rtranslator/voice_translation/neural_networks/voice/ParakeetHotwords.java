@@ -107,24 +107,23 @@ final class ParakeetHotwords {
     /** adds the bonuses to a copy of logits[0..nTok) when there is any (the caller picks from it) */
     float[] boosted(float[] logits, int nTok) {
         if (seqs.isEmpty() && activeSeq.isEmpty()) return logits;
-        float[] b = null;
+        //magi.266: one bonus per piece, the largest: names sharing a first piece (佐藤/佐々木) or many active terms
+        //sharing the next piece (介 -> 護 for every 介護… term, up to MAX_ACTIVE) added theirs one on top of another
+        Map<Integer, Float> add = new HashMap<>();
         for (int k = 0; k < seqs.size(); k++) {
             int[] s = seqs.get(k);
             int p = progress[k];
-            float add = p == 0 ? START : CONTINUE;
-            if (b == null) b = logits.clone();
-            bump(b, s[p], nTok, add);
-            if (p == 0 && altFirst.get(k) >= 0) bump(b, altFirst.get(k), nTok, add);
+            float a = p == 0 ? START : CONTINUE;
+            add.merge(s[p], a, Math::max);
+            if (p == 0 && altFirst.get(k) >= 0) add.merge(altFirst.get(k), a, Math::max);
         }
-        for (int a = 0; a < activeSeq.size(); a++) {
-            if (b == null) b = logits.clone();
-            bump(b, activeSeq.get(a)[activePos.get(a)], nTok, CONTINUE);
+        for (int a = 0; a < activeSeq.size(); a++) add.merge(activeSeq.get(a)[activePos.get(a)], CONTINUE, Math::max);
+        float[] b = logits.clone();
+        for (Map.Entry<Integer, Float> e : add.entrySet()) {
+            int id = e.getKey();
+            if (id >= 0 && id < nTok) b[id] = logits[id] + e.getValue();
         }
-        return b == null ? logits : b;
-    }
-
-    private static void bump(float[] b, int id, int nTok, float add) {
-        if (id >= 0 && id < nTok) b[id] = Math.max(b[id], b[id] + add);
+        return b;
     }
 
     /** the token emitted: each name's progress moves on, restarts, or completes */

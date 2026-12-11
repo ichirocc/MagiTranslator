@@ -401,14 +401,18 @@ impl Hotwords {
     pub fn reset(&mut self) { self.progress.iter_mut().for_each(|p| *p = 0); self.active.clear(); }
 
     fn boost(&self, b: &mut [f32], n_tok: usize) {
-        let bump = |b: &mut [f32], id: usize, add: f32| if id < n_tok { b[id] = b[id].max(b[id] + add); };
+        // magi.266: one bonus per piece, the largest (ParakeetHotwords.boosted): names sharing a first piece or
+        // active terms sharing the next one no longer add theirs on top of one another
+        let mut add: Vec<(usize, f32)> = Vec::new();
+        let mut put = |id: usize, a: f32| match add.iter_mut().find(|e| e.0 == id) { Some(e) => e.1 = e.1.max(a), None => add.push((id, a)) };
         for (k, s) in self.seqs.iter().enumerate() {
             let p = self.progress[k];
-            let add = if p == 0 { START } else { CONTINUE };
-            bump(b, s[p], add);
-            if p == 0 && self.alt_first[k] >= 0 { bump(b, self.alt_first[k] as usize, add); }
+            let a = if p == 0 { START } else { CONTINUE };
+            put(s[p], a);
+            if p == 0 && self.alt_first[k] >= 0 { put(self.alt_first[k] as usize, a); }
         }
-        for (s, p) in &self.active { bump(b, s[*p], CONTINUE); }
+        for (s, p) in &self.active { put(s[*p], CONTINUE); }
+        for (id, a) in add { if id < n_tok { b[id] += a; } }
     }
 
     fn emitted(&mut self, tok: usize) {
