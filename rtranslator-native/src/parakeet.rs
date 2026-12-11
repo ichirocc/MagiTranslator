@@ -246,7 +246,8 @@ impl Parakeet {
                 _ => logits,
             };
             let mut tok = 0;
-            for k in 1..n_tok { if pick[k] > pick[tok] { tok = k; } }
+            // magi.272: a NaN first value no longer wins every comparison (it emitted piece 0 each frame)
+            for k in 1..n_tok { if pick[k] > pick[tok] || pick[tok].is_nan() { tok = k; } }
             let mut step = 0;
             if logits.len() > n_tok {
                 let mut bd = n_tok;
