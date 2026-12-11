@@ -19,9 +19,19 @@ public final class Beamformer {
 
     private final float[] histL = new float[2 * MAX_LAG], histR = new float[2 * MAX_LAG];
     private int lag = 0, candidate = 0, candidateReads = 0;
+    /** the delays searched: +-searchLag (the microphones' own spacing when the phone tells it) */
+    private int searchLag = MAX_LAG;
     private double lastCorrelation = 0;
 
     public void reset() { java.util.Arrays.fill(histL, 0); java.util.Arrays.fill(histR, 0); lag = 0; candidate = 0; candidateReads = 0; }
+
+    /** magi.268: microphones `metres` apart: delays beyond spacing / speed of sound are not looked for */
+    public void setSpacing(double metres, int sampleRate) {
+        searchLag = Math.max(1, Math.min(MAX_LAG, (int) Math.ceil(metres / 343.0 * sampleRate) + 1));
+        lag = Math.max(-searchLag, Math.min(searchLag, lag));
+    }
+
+    public int searchLag() { return searchLag; }
 
     /** the delay in use (samples; positive: the right channel hears the voice first) */
     public int lag() { return lag; }
@@ -54,7 +64,7 @@ public final class Beamformer {
         double el = 0;
         for (int i = h; i < end; i++) el += (double) l[i] * l[i];
         double best = -2; int bestLag = 0;
-        for (int d = -MAX_LAG; d <= MAX_LAG; d++) {
+        for (int d = -searchLag; d <= searchLag; d++) {
             double xy = 0, er = 0;
             for (int i = h; i < end; i++) { double b = r[i - d]; xy += l[i] * b; er += b * b; }
             double c = (el > 0 && er > 0) ? xy / Math.sqrt(el * er) : 0;

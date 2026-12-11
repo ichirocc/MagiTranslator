@@ -71,6 +71,8 @@ public class Recorder {
      *  (Beamformer, delay-and-sum, about 3 dB against the room's sound). Read when the record is opened */
     public static final String KEY_BEAMFORM = "micBeamform";
     private boolean stereo = false;
+    /** the settings the open record was made with (UNPROCESSED / a mono fallback must not reopen it every start) */
+    private boolean openedBf = false, openedVr = false;
     private final Beamformer beamformer = new Beamformer();
     private float[] stereoBuffer = new float[0];
     private short[] stereoShorts = new short[0];
@@ -555,7 +557,7 @@ public class Recorder {
             boolean vr = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_VOICE_RECOGNITION_SOURCE, false);
             int wanted = vr ? MediaRecorder.AudioSource.VOICE_RECOGNITION : MediaRecorder.AudioSource.MIC;
             boolean bf = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_BEAMFORM, false);
-            if (mAudioRecord.getAudioSource() != wanted || (mAudioRecord.getChannelCount() == 2) != bf) {
+            if (openedBf != bf || openedVr != vr || (!bf && mAudioRecord.getAudioSource() != wanted)) {
                 releaseNoiseSuppressor();
                 try { mAudioRecord.release(); } catch (Exception ignored) {}
                 mAudioRecord = null;
@@ -621,8 +623,12 @@ public class Recorder {
             try {
                 boolean vr = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_VOICE_RECOGNITION_SOURCE, false);
                 int source = vr ? MediaRecorder.AudioSource.VOICE_RECOGNITION : MediaRecorder.AudioSource.MIC;   //RTranslator: MIC (unmeasured); magi.231 A/B
+                //magi.268: the beamformer wants each microphone as it is: UNPROCESSED (no noise suppression, no gain, no
+                //mixing of the microphones by the device) where the phone has it
+                if (st && unprocessedSupported()) source = MediaRecorder.AudioSource.UNPROCESSED;
                 audioRecord = new AudioRecord(source, sampleRate, channel, ENCODING, minSizeInBytes);
-                Log.i(TAG, "audio source " + (vr ? "VOICE_RECOGNITION" : "MIC") + ", " + sampleRate + " Hz" + (st ? ", stereo (beamforming)" : ""));
+                openedVr = vr;
+                Log.i(TAG, "audio source " + (source == MediaRecorder.AudioSource.UNPROCESSED ? "UNPROCESSED" : vr ? "VOICE_RECOGNITION" : "MIC") + ", " + sampleRate + " Hz" + (st ? ", stereo (beamforming)" : ""));
             } catch (IllegalArgumentException e) {   //parameters this device refuses: try the next rate
                 Log.w(TAG, "AudioRecord refused " + sampleRate + " Hz", e);
                 continue;
@@ -631,7 +637,9 @@ public class Recorder {
             //audioRecord.setPreferredDevice()
             if (audioRecord.getState() == AudioRecord.STATE_INITIALIZED) {
                 stereo = st && audioRecord.getChannelCount() == 2;
+                openedBf = bf;
                 beamformer.reset();
+                if (stereo) microphoneMetadata(audioRecord, sampleRate);
                 int minReadSize = (minSizeInBytes/4)*2 / (st ? 2 : 1);   //mono frames
                 readSize = (int) (VAD_FRAME_SIZE * Math.ceil((float) minReadSize / VAD_FRAME_SIZE));  //readSize will be the closed multiple of VAD_FRAME_SIZE that is > minReadSize
                 mBuffer = new float[((MAX_SPEECH_LENGTH_MILLIS+1000)/1000)*sampleRate];  //the buffer size will be larger (by one second) than the audio data of duration MAX_SPEECH_LENGTH_MILLIS
@@ -1220,6 +1228,43 @@ public class Recorder {
      *  the user's setting: 60% of those blocks pass, 6% of the quietest blocks (the VAD and the noise gate still decide) */
     static final int FAR_VOICE_MIN_THRESHOLD = 250;
     static final double FAR_VOICE_BACKGROUND_RATIO = 3.0;
+
+    private boolean unprocessedSupported() {
+        try {
+            android.media.AudioManager am = (android.media.AudioManager) global.getSystemService(android.content.Context.AUDIO_SERVICE);
+            return am != null && "true".equals(am.getProperty(android.media.AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED));
+        } catch (RuntimeException e) { return false; }
+    }
+
+    /** magi.268: the phone's description of the microphones in use (position in metres, directionality): logged,
+     *  and their spacing bounds the beamformer's delays. Before startRecording the active list can be empty: then every microphone the phone has */
+    private void microphoneMetadata(AudioRecord audioRecord, int sampleRate) {
+        try {
+            java.util.List<android.media.MicrophoneInfo> mics = audioRecord.getActiveMicrophones();
+            if (mics.isEmpty()) mics = ((android.media.AudioManager) global.getSystemService(android.content.Context.AUDIO_SERVICE)).getMicrophones();
+            StringBuilder sb = new StringBuilder("microphones:");
+            java.util.List<android.media.MicrophoneInfo.Coordinate3F> pos = new java.util.ArrayList<>();
+            for (android.media.MicrophoneInfo m : mics) {
+                if (m.getType() != android.media.AudioDeviceInfo.TYPE_BUILTIN_MIC) continue;
+                android.media.MicrophoneInfo.Coordinate3F p = m.getPosition();
+                sb.append(" [").append(m.getDescription()).append(" dir ").append(m.getDirectionality());
+                if (p != android.media.MicrophoneInfo.POSITION_UNKNOWN) { sb.append(String.format(java.util.Locale.ROOT, " at %.3f,%.3f,%.3f m", p.x, p.y, p.z)); pos.add(p); }
+                sb.append(']');
+            }
+            if (pos.size() >= 2) {
+                double far = 0;
+                for (int i = 0; i < pos.size(); i++) for (int j = i + 1; j < pos.size(); j++) {
+                    double dx = pos.get(i).x - pos.get(j).x, dy = pos.get(i).y - pos.get(j).y, dz = pos.get(i).z - pos.get(j).z;
+                    far = Math.max(far, Math.sqrt(dx * dx + dy * dy + dz * dz));
+                }
+                if (far > 0.01 && far < 0.5) beamformer.setSpacing(far, sampleRate);
+                sb.append(String.format(java.util.Locale.ROOT, ", spacing %.3f m -> delays +-%d", far, beamformer.searchLag()));
+            }
+            Log.i(TAG, sb.toString());
+        } catch (Exception e) {
+            Log.w(TAG, "no microphone metadata: " + e);
+        }
+    }
 
     private int amplitudeThreshold() {
         int user = global.getAmplitudeThreshold();
