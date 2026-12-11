@@ -127,6 +127,15 @@ final class ParakeetJa {
         return peak > 0 && tail >= peak * 0.1;
     }
 
+    /** magi.264 setting (on by default, owner 12-11 "parallel multithreading first"): Parakeet starts at once while
+     *  a translation generates, instead of waiting for it (magi.224, up to 6 s: device 12-11 16:45-16:47 waited
+     *  4704-6017 ms). Measured with metrics overlap=1 (Parakeet's rtf, PLaMo's genMs) against off */
+    static final String KEY_PARALLEL = "parakeetParallel";
+
+    static boolean parallel(Context c) {
+        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_PARALLEL, true);
+    }
+
     static boolean nameBoost(Context c) {
         return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_NAMES, true);
     }
