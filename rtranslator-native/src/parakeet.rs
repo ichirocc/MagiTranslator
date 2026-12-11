@@ -119,7 +119,11 @@ impl Parakeet {
 
     /// log-mel features [features][frames] flat (row = feature), frames = samples / hop + 1. The frames are
     /// independent until the normalisation: computed by the cores in parallel
-    pub fn features(&self, pcm: &[f32]) -> (Vec<f32>, usize) {
+    pub fn features(&self, pcm: &[f32]) -> (Vec<f32>, usize) { self.features_valid(pcm, usize::MAX) }
+
+    /// as features, the normalisation's mean and deviation taken over the frames of the first `valid` samples only
+    /// (NeMo normalises over each item's length; appended silence is log(guard) = -16.6 in every bin)
+    pub fn features_valid(&self, pcm: &[f32], valid: usize) -> (Vec<f32>, usize) {
         let n = pcm.len();
         let mut x = vec![0f32; n];
         if n > 0 { x[0] = pcm[0]; }
@@ -162,13 +166,14 @@ impl Parakeet {
             }
         });
         let mut mel = vec![0f32; nf * frames];
+        let sf = if valid >= n { frames } else { (valid / self.hop + 1).min(frames) };
         for m in 0..nf {
             let mut mean = 0f64;
-            for f in 0..frames { mean += fm[f * nf + m] as f64; }
-            mean /= frames as f64;
+            for f in 0..sf { mean += fm[f * nf + m] as f64; }
+            mean /= sf as f64;
             let mut var = 0f64;
-            for f in 0..frames { let d = fm[f * nf + m] as f64 - mean; var += d * d; }
-            let std = (var / (frames.saturating_sub(1).max(1)) as f64).sqrt() + 1e-5;
+            for f in 0..sf { let d = fm[f * nf + m] as f64 - mean; var += d * d; }
+            let std = (var / (sf.saturating_sub(1).max(1)) as f64).sqrt() + 1e-5;
             for f in 0..frames { mel[m * frames + f] = ((fm[f * nf + m] as f64 - mean) / std) as f32; }
         }
         (mel, frames)
