@@ -666,7 +666,9 @@ public class Recorder {
                         int size = ring.step(Recorder.this::readAudio, readSize);
                         if (size <= 0) {  // Break thread on error or closed stream
                             //magi.237: a dead or failed record is not used again by the next start
-                            if (size == AudioRecord.ERROR_DEAD_OBJECT || size == AudioRecord.ERROR) { recordBroken = true; Log.w(TAG, "audio read failed: " + size); }
+                            //magi.255: any error code (also ERROR_INVALID_OPERATION / ERROR_BAD_VALUE, which ended the loop
+                            //with the record kept): opened anew at the next start; 0 is a closed stream (stopped)
+                            if (size < 0) { recordBroken = true; Log.w(TAG, "audio read failed: " + size); }
                             break;
                         }
                         headIndex = ring.head;
