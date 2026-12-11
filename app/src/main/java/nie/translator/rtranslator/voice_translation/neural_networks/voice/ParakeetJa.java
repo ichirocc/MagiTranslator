@@ -136,6 +136,24 @@ final class ParakeetJa {
         return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_PARALLEL, true);
     }
 
+    /** magi.265 setting (on by default, owner 12-11 "improve the hundreds of calls"): the whole recognition (features,
+     *  encoder, the decoding loop with the names) in one native call (rtranslator-native src/parakeet.rs) instead of
+     *  one JNI round trip per prediction / joint run; the features on all cores. Off, or when it cannot load: the
+     *  sessions below as before */
+    static final String KEY_NATIVE = "parakeetNative";
+
+    static boolean nativeMode(Context c) {
+        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_NATIVE, true);
+    }
+
+    private static native long nativeLoad(String dir);
+    private static native long nativeSetNames(long handle, String[] names, String[] terms);
+    private static native String nativeTranscribe(long handle, float[] pcm, double[] stats);
+    private static native void nativeFree(long handle);
+    private long nativeHandle = 0;
+
+    boolean isNative() { return nativeHandle != 0; }
+
     static boolean nameBoost(Context c) {
         return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_NAMES, true);
     }
@@ -174,6 +192,23 @@ final class ParakeetJa {
         long t0 = System.currentTimeMillis();
         ParakeetJa p = new ParakeetJa(env);
         File d = dir(c);
+        if (nativeMode(c) && split(d)) {
+            try {
+                if (nie.translator.rtranslator.tools.NativeLibs.isRust()) p.nativeHandle = nativeLoad(d.getPath());
+            } catch (UnsatisfiedLinkError e) {
+                p.nativeHandle = 0;
+            }
+            if (p.nativeHandle != 0) {
+                try {
+                    p.vocab = new String(readAll(new File(d, "vocab.txt")), StandardCharsets.UTF_8).split("\n", -1);
+                } catch (IOException e) {
+                    p.vocab = new String[0];
+                }
+                Log.i(TAG, "loaded in " + (System.currentTimeMillis() - t0) + " ms (native: features, encoder and decoding in one call)");
+                return p;
+            }
+            Log.w(TAG, "native not loaded: the sessions as before");
+        }
         try {
             org.json.JSONObject cfg = new org.json.JSONObject(new String(readAll(new File(d, "config.json")), StandardCharsets.UTF_8));
             p.nFft = cfg.getInt("n_fft");
@@ -242,6 +277,7 @@ final class ParakeetJa {
     }
 
     void close() {
+        if (nativeHandle != 0) { nativeFree(nativeHandle); nativeHandle = 0; }
         for (OrtSession s : new OrtSession[]{encoder, decoderJoint, predNet, joint}) {
             if (s != null) { try { s.close(); } catch (Exception ignored) {} }
         }
@@ -267,6 +303,11 @@ final class ParakeetJa {
         if (names.equals(hotwordNames) && terms == hotwordTerms) return;
         hotwordNames = new java.util.ArrayList<>(names);
         hotwordTerms = terms;
+        if (nativeHandle != 0) {
+            long r = nativeSetNames(nativeHandle, names.toArray(new String[0]), terms.toArray(new String[0]));
+            Log.i(TAG, "favoured: names " + Math.max(0, r / 100000) + " of " + names.size() + ", terms " + Math.max(0, r % 100000) + " of " + terms.size() + " (native)");
+            return;
+        }
         hotwords = names.isEmpty() && terms.isEmpty() ? null : new ParakeetHotwords(names, terms, vocab);
         Log.i(TAG, "favoured: names " + (hotwords == null ? 0 : hotwords.size()) + " of " + names.size()
                 + ", terms " + (hotwords == null ? 0 : hotwords.terms()) + " of " + terms.size());
@@ -275,6 +316,14 @@ final class ParakeetJa {
     /** recognises 16 kHz mono audio; null on an error (logged) */
     @Nullable
     Result transcribe(float[] pcm) {
+        if (nativeHandle != 0) {
+            double[] st = new double[9];
+            String text = nativeTranscribe(nativeHandle, pcm, st);
+            if (text == null) { Log.w(TAG, "native decoding failed"); return null; }
+            Log.i(TAG, "decoding: " + (long) st[6] + " prediction runs, " + (long) st[7] + " joint runs for " + (long) st[4]
+                    + " frames (native" + (st[8] > 0 ? ", joint by windows of " + JOINT_WINDOW : ", one frame per joint run") + ")");
+            return new Result(text, st[0], (long) st[1], (long) st[2], (long) st[3], (int) st[4], (int) st[5]);
+        }
         long t0 = System.currentTimeMillis();
         float[][] mel = features(pcm);
         int frames = mel[0].length;

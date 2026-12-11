@@ -422,6 +422,8 @@
     <string name="preference_description_parakeet_ja">On (default): Japanese is recognised by Parakeet once downloaded in the model manager (no restart needed). Off: Whisper, as before.</string>
     <string name="preference_title_parakeet_shadow_ja">Compare mode: Whisper shown, Parakeet logged</string>
     <string name="preference_description_parakeet_shadow_ja">On: Japanese is shown and translated from Whisper as before; Parakeet recognises the same audio too and both results and times go to the log (asr_model_diff). The next part waits a little. No restart needed.</string>
+    <string name="preference_title_parakeet_native">Parakeet in one native call</string>
+    <string name="preference_description_parakeet_native">On (default): features, encoder and decoding run together in Rust (one call instead of hundreds). Off: as before. Takes effect the next time the model loads.</string>
     <string name="preference_title_parakeet_parallel">Parakeet runs beside translation</string>
     <string name="preference_description_parakeet_parallel">On (default): the next part is recognised at once while a translation is generated. Off: recognition waits for the translation (up to 6 s).</string>
     <string name="preference_title_parakeet_tail_pad">Parakeet keeps the last word</string>

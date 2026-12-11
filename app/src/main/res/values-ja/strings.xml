@@ -370,6 +370,8 @@
     <string name="preference_description_parakeet_ja">オン（標準）：日本語はParakeetで文字にします（モデル管理でダウンロード後。再起動は不要）。オフ：今までどおりWhisper。</string>
     <string name="preference_title_parakeet_shadow_ja">比較モード：表示はWhisper、Parakeetは裏で記録</string>
     <string name="preference_description_parakeet_shadow_ja">オン：日本語の表示と翻訳は今までどおりWhisper。同じ音声をParakeetでも認識し、2つの結果と時間の差をログ（asr_model_diff）に書きます。次のパートは少し待ちます。再起動は不要です。</string>
+    <string name="preference_title_parakeet_native">Parakeetを1回のネイティブ呼び出しで認識</string>
+    <string name="preference_description_parakeet_native">オン（標準）：特徴量・エンコーダ・デコードをまとめてRustで実行します（数百回の呼び出しを1回に）。オフ：従来の方法。次にモデルを読み込んだときから有効です。</string>
     <string name="preference_title_parakeet_parallel">Parakeetを翻訳と並列に動かす</string>
     <string name="preference_description_parakeet_parallel">オン（標準）：翻訳を作っている間も、次の発話の認識をすぐ始めます。オフ：翻訳が終わるまで（最大6秒）認識を待ちます。</string>
     <string name="preference_title_parakeet_tail_pad">Parakeetで文末を聞き逃さない</string>

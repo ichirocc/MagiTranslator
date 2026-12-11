@@ -121,6 +121,13 @@
             android:summary="@string/preference_description_parakeet_name_boost"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="parakeetNative"
+            android:defaultValue="true"
+            android:dependency="parakeetJa"
+            android:title="@string/preference_title_parakeet_native"
+            android:summary="@string/preference_description_parakeet_native"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="parakeetParallel"
             android:defaultValue="true"
             android:dependency="parakeetJa"

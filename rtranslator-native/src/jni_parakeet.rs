@@ -1,0 +1,83 @@
+//! magi.265: JNI of the native Parakeet (src/parakeet.rs) for ParakeetJa: one call per part instead of one per
+//! prediction / joint run.
+
+use jni::objects::{JClass, JDoubleArray, JFloatArray, JObjectArray, JString};
+use jni::sys::{jlong, jstring};
+use jni::JNIEnv;
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::Mutex;
+
+use crate::parakeet::{Hotwords, Parakeet};
+
+pub struct Native {
+    p: Parakeet,
+    hw: Mutex<Option<Hotwords>>,
+}
+
+
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeLoad(mut env: JNIEnv, _: JClass, dir: JString) -> jlong {
+    let Ok(d) = env.get_string(&dir) else { return 0 };
+    let d: String = d.into();
+    match catch_unwind(|| Parakeet::load(&d)) {
+        Ok(Ok(p)) => crate::handles::insert_shared(Native { p, hw: Mutex::new(None) }),
+        Ok(Err(e)) => { crate::log::info("parakeet_ja", &format!("native load: {e}")); 0 }
+        Err(_) => 0,
+    }
+}
+
+fn strings(env: &mut JNIEnv, a: &JObjectArray) -> Vec<String> {
+    let mut v = vec![];
+    if a.is_null() { return v; }
+    let n = env.get_array_length(a).unwrap_or(0);
+    for i in 0..n {
+        let Ok(o) = env.get_object_array_element(a, i) else { continue };
+        let s = JString::from(o);
+        if let Ok(x) = env.get_string(&s) { v.push(x.into()); }
+        let _ = env.delete_local_ref(s);
+    }
+    v
+}
+
+/// the names and terms favoured (ParakeetHotwords); returns names kept * 100000 + terms kept
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeSetNames<'l>(mut env: JNIEnv<'l>, _: JClass, handle: jlong, names: JObjectArray<'l>, terms: JObjectArray<'l>) -> jlong {
+    let Ok(n) = crate::handles::get_shared::<Native>(handle) else { return -1 };
+    let (names, terms) = (strings(&mut env, &names), strings(&mut env, &terms));
+    let hw = if names.is_empty() && terms.is_empty() { None } else { Some(Hotwords::new(&names, &terms, &n.p.vocab)) };
+    let r = hw.as_ref().map_or(0, |h| h.names() as jlong * 100000 + h.term_count as jlong);
+    *n.hw.lock().unwrap_or_else(|e| e.into_inner()) = hw;
+    r
+}
+
+/// the text, or null on an error; stats: log prob, feature ms, encoder ms, decoding ms, frames, tokens,
+/// prediction runs, joint runs
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeTranscribe<'l>(mut env: JNIEnv<'l>, _: JClass, handle: jlong, pcm: JFloatArray<'l>, stats: JDoubleArray<'l>) -> jstring {
+    let Ok(n) = crate::handles::get_shared::<Native>(handle) else { return std::ptr::null_mut() };
+    let len = env.get_array_length(&pcm).unwrap_or(0) as usize;
+    let mut a = vec![0f32; len];
+    if env.get_float_array_region(&pcm, 0, &mut a).is_err() { return std::ptr::null_mut(); }
+    let r = catch_unwind(AssertUnwindSafe(|| {
+        let mut g = n.hw.lock().unwrap_or_else(|e| e.into_inner());
+        n.p.transcribe(&a, g.as_mut())
+    }));
+    match r {
+        Ok(Ok(o)) => {
+            let s = [o.log_prob, o.feat_ms as f64, o.enc_ms as f64, o.dec_ms as f64, o.frames as f64, o.tokens as f64, o.pred_runs as f64, o.joint_runs as f64,
+                if n.p.window_ok.load(std::sync::atomic::Ordering::Relaxed) { 1.0 } else { 0.0 }];
+            if !stats.is_null() {
+                let m = (env.get_array_length(&stats).unwrap_or(0) as usize).min(s.len());
+                let _ = env.set_double_array_region(&stats, 0, &s[..m]);
+            }
+            env.new_string(o.text).map(|j| j.into_raw()).unwrap_or(std::ptr::null_mut())
+        }
+        Ok(Err(e)) => { crate::log::info("parakeet_ja", &format!("native transcribe: {e}")); std::ptr::null_mut() }
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeFree(_: JNIEnv, _: JClass, handle: jlong) {
+    crate::handles::remove(handle);
+}

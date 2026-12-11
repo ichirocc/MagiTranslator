@@ -23,6 +23,8 @@ pub mod jni_api;
 pub mod jni_plamo;
 #[cfg(feature = "jni")]
 pub mod jni_npu;
+#[cfg(feature = "jni")]
+pub mod jni_parakeet;
 pub mod marian;
 pub mod bergamot;
 pub mod onnx;
@@ -30,5 +32,6 @@ pub mod plamo;
 pub mod handles;
 pub mod whisper_decode;
 pub mod whisper_native;
+pub mod parakeet;
 pub mod nnapi;
 pub mod log;
