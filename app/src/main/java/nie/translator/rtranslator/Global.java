@@ -507,10 +507,10 @@ public class Global extends Application {
     public DownloadGroupInfo getParakeetJaDownloadInfo(){
         return new DownloadGroupInfo(new DownloadInfo[]{
                 new DownloadInfo(
-                        "Parakeet_ja_v3.zip",
-                        nie.translator.rtranslator.downloader.ModelSources.url("Parakeet_ja_v3.zip"),
+                        "Parakeet_ja_v4.zip",
+                        nie.translator.rtranslator.downloader.ModelSources.url("Parakeet_ja_v4.zip"),
                         getFilesDir().getAbsolutePath() + "/",
-                        539435,   //magi.248: v3 (split decoder)
+                        551739,   //magi.269: v4 = v3 + the CTC head (ctc_w.bin, ctc_b.bin) for the CTC word spotting of the names
                         true,
                         true)
         });

@@ -1,0 +1,51 @@
+name: Package Parakeet ja v4
+
+# magi.269: Parakeet_ja_v4.zip = v3 + the model's CTC head (split in tools/parakeet_ja/ctc_parts, 4 MB parts, joined here) (ctc_w.bin [3073][1024] f32, ctc_b.bin [3073]) for the
+# CTC word spotting of the names (magi.268, rtranslator-native/src/parakeet.rs Parakeet::spot): the .nemo's
+# ctc_decoder.decoder_layers.0 (a 1x1 Conv1d), the files the desk test used (sha256 checked). Never replaces an
+# existing asset.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ 'claude/magi269-pk-v4' ]
+    paths: [ '.github/workflows/package-parakeet-ja-v4.yml', 'tools/parakeet_ja/ctc_parts/**' ]
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      MODEL: dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue
+      TAG: models-v1
+      ASSET: Parakeet_ja_v4.zip
+      W_SHA: ea0bcba5988a2ce71e199bcd77ed9dd1849b063f71997e8c214765c2d79d3bf3
+      B_SHA: b8e06389f606bab316d8107c1e03509218598ea5cf7ad369221a0ef2f7434eae
+    steps:
+      - uses: actions/checkout@v7
+      - name: CTC head from the parts in the repository
+        run: |
+          mkdir -p pkg/Parakeet_ja
+          cat tools/parakeet_ja/ctc_parts/ctc_w.bin.part* > pkg/Parakeet_ja/ctc_w.bin
+          cp tools/parakeet_ja/ctc_parts/ctc_b.bin pkg/Parakeet_ja/ctc_b.bin
+          cd pkg/Parakeet_ja
+          echo "$W_SHA  ctc_w.bin" | sha256sum -c
+          echo "$B_SHA  ctc_b.bin" | sha256sum -c
+      - name: v3 + CTC head
+        run: |
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p Parakeet_ja_v3.zip
+          cp Parakeet_ja_v3.zip "$ASSET"
+          (cd pkg && zip -0 -X "../$ASSET" Parakeet_ja/ctc_w.bin Parakeet_ja/ctc_b.bin)
+          unzip -l "$ASSET"
+          unzip -tq "$ASSET"
+          printf '%s\t%s\t%s\n' "$ASSET" "$(sha256sum "$ASSET" | cut -d' ' -f1)" "$(stat -c %s "$ASSET")" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Upload to the release (never replaces an existing asset)
+        run: |
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx "$ASSET"; then
+            echo "::warning::$ASSET is already in $TAG: not replaced"
+          else
+            gh release upload "$TAG" "$ASSET" -R "$GITHUB_REPOSITORY"
+          fi
