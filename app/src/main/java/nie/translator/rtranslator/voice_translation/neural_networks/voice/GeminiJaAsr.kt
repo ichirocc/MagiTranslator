@@ -151,7 +151,11 @@ object GeminiJaAsr {
     fun start(audio: FloatArray): java.util.concurrent.Future<String?>? = start(audio, "ja")
 
     @JvmStatic
-    fun start(audio: FloatArray, lang: String?): java.util.concurrent.Future<String?>? {
+    fun start(audio: FloatArray, lang: String?): java.util.concurrent.Future<String?>? = start(audio, lang, false)
+
+    /** [optional]: only to compare with Parakeet's text (magi.263): Nano translations do not wait for it */
+    @JvmStatic
+    fun start(audio: FloatArray, lang: String?, optional: Boolean): java.util.concurrent.Future<String?>? {
         val l = LANGS[lang] ?: return null
         //magi.227 (desk check magi.228): the pause first, so that a recogniser closed by the limit is not made again
         //(checkStatus, warmup: AICore calls) during the pause
@@ -160,14 +164,16 @@ object GeminiJaAsr {
         //magi.178: AICore blocks background use (as for Nano in magi.175): Whisper at once instead of after the error
         if (!nie.translator.rtranslator.tools.AppForeground.isForeground()) { Log.i(TAG, "skipped: app in the background, Whisper used"); return null }
         val queued = System.currentTimeMillis()
-        AiCoreGate.asrQueued()
+        if (optional) AiCoreGate.optionalAsrQueued() else AiCoreGate.asrQueued()
         //magi.179: done() runs once whatever happens (finished, failed, or cancelled before it started). The finally
         //inside the job never ran for a part cancelled while it waited in the lane (stop(), a timeout behind a slow
         //part): the gate's count stayed up and every later Nano call waited its 3 s
         val task = object : java.util.concurrent.FutureTask<String?>(java.util.concurrent.Callable { recognize(l, audio, queued) }) {
-            override fun done() { AiCoreGate.asrDone() }
+            override fun done() { if (optional) AiCoreGate.optionalAsrDone() else AiCoreGate.asrDone() }
         }
-        return try { lane.execute(task); task } catch (e: java.util.concurrent.RejectedExecutionException) { AiCoreGate.asrDone(); null }
+        return try { lane.execute(task); task } catch (e: java.util.concurrent.RejectedExecutionException) {
+            if (optional) AiCoreGate.optionalAsrDone() else AiCoreGate.asrDone(); null
+        }
     }
 
     /** the wait allowed for a started part once the recognizer reaches it (it has run since it arrived) */

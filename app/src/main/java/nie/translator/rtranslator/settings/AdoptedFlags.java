@@ -15,9 +15,7 @@ import androidx.preference.PreferenceGroup;
 public final class AdoptedFlags {
     private AdoptedFlags() {}
 
-    /** judged effective by the owner's A/B evaluation (2026-12-08): always on, not shown. magi.262: asrCompareJa is
-     *  a choice again (shown, value kept): the 12-11 log had Gemini's text picked over a right one
-     *  (お尻を上げてください -> シリアに行ってください) */
+    /** judged effective by the owner's A/B evaluation (2026-12-08): always on, not shown */
     public static final String[] ALWAYS_ON = {
             "geminiJaAsr",       // Japanese speech by Gemini (Whisper as fallback)
             "geminiViAsr",       // Vietnamese speech by Gemini
@@ -39,7 +37,11 @@ public final class AdoptedFlags {
             {"micVoiceRecognition", false},
             {"micNoiseSuppressor", false},   // Android's audio docs: no noise suppression for recognition (magi.229)
             {"parakeetShadowJa", false},     // comparison log only (Parakeet is the main recognizer since magi.240)
-            {"geminiAudioPrep", false},      // never adopted; its quiet floor (0.02) left the 12-11 quiet parts as they were
+            {"geminiAudioPrep", false},
+            // magi.263 (owner 12-11: "has the comparison done its job? remove it if not needed"): Parakeet is the Japanese
+            // recognizer (scores -0.002..-0.05 on long speech); the comparison picked Gemini's wrong text over a right
+            // one (お尻を上げてください -> シリアに行ってください) and held AICore while Nano waited. Off and not shown
+            {"asrCompareJa", false},      // never adopted; its quiet floor (0.02) left the 12-11 quiet parts as they were
     };
 
     /** settings that no longer exist: removed from the store at start (magi.185: the Microsoft Translator key is a secret) */

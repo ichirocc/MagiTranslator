@@ -470,9 +470,17 @@ public class Recognizer extends NeuralNetworkApi {
         //Gemini never ran beside Whisper as magi.149 meant
         //magi.169: Android's own recognition (setting androidJaAsr) takes Gemini's place for Japanese when on
         final boolean androidAsr = data != null && AndroidJaAsr.enabled(global, bareLanguage(languageCode));
-        final java.util.concurrent.Future<String> geminiJob = data == null ? null
+        //magi.263 (owner 12-11 "AICore congestion and duplicates"): Parakeet recognises Japanese since magi.240, but
+        //Gemini was still started for every Japanese part: with compare off it was even taken first (Parakeet never
+        //ran), with compare on it held AICore while Nano waited to translate (device 12-11 16:47: nano-jane waited
+        //918-2888 ms for recognition). Gemini now runs for Japanese only to be compared (setting asrCompareJa)
+        final boolean parakeetAlone = data != null && "ja".equals(bareLanguage(languageCode)) && !androidAsr
+                && ParakeetJa.enabled(global) && !ParakeetJa.shadow(global)
+                && !androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(AsrArbiter.KEY, false);
+        final java.util.concurrent.Future<String> geminiJob = data == null || parakeetAlone ? null
                 : androidAsr ? AndroidJaAsr.start(global, data)
-                : GeminiJaAsr.enabled(global, bareLanguage(languageCode)) ? GeminiJaAsr.start(data, bareLanguage(languageCode)) : null;   //ja, vi (magi.163)
+                : GeminiJaAsr.enabled(global, bareLanguage(languageCode)) ? GeminiJaAsr.start(data, bareLanguage(languageCode),
+                        "ja".equals(bareLanguage(languageCode)) && ParakeetJa.enabled(global)) : null;   //ja, vi (magi.163); magi.263: ja beside Parakeet only compares
         //magi.212: the recognizer was destroyed meanwhile: the job started above is not left running on AICore
         if (enqueueExecutor.isShutdown()) { if (geminiJob != null) geminiJob.cancel(true); return; }
         enqueue(new Runnable() {
@@ -684,7 +692,9 @@ public class Recognizer extends NeuralNetworkApi {
         }
         //magi.240: a Japanese part is recognised by Parakeet (setting parakeetJa, model downloaded) instead of Whisper;
         //Gemini's comparison (notifyResult) and everything after the text stay as they are
-        if (data != null && !data.reportAsMulti && !data.neDual && data.languageCode2 == null
+        //magi.263 (device 12-11 16:48:43-48): Whisper's pass again without the prompt came back here and Parakeet
+        //recognised the same audio a second time (719 ms, empty again): a part Parakeet already had goes to Whisper
+        if (data != null && !data.reportAsMulti && !data.neDual && data.languageCode2 == null && !data.noPrompt && !data.parakeetEmpty
                 && "ja".equals(bareLanguage(data.languageCode)) && ParakeetJa.enabled(global) && ensureParakeet()) {
             if (ParakeetJa.shadow(global)) {
                 //magi.240 compare mode (Ken 18:08): Whisper's text is used; Parakeet recognises the same part after it
@@ -1814,6 +1824,19 @@ public class Recognizer extends NeuralNetworkApi {
         }
         //magi.246 (Ken 12-11: quiet Japanese not recognised): the model leaves quiet speech out (trained to give nothing
         //for noise); nothing written, or too unsure: Whisper recognises the part as before Parakeet
+        //magi.263 (device 12-11 16:48:43 / 16:48:52): Parakeet wrote nothing for a part with no voiced sound (rustling,
+        //breath): Whisper then made up 「パスパスインフレーティング」 and Gemini 「綺麗すぎ。感謝ベールバック。」, both translated.
+        //Quiet speech (magi.246) still has voiced frames (vowels) and goes on to Whisper as before
+        if (r.text.isEmpty()) {
+            double voicing = Voicing.periodicity(data.data, Recorder.SAMPLE_RATE_CANDIDATES[0]);
+            if (voicing < Voicing.VOICED) {
+                android.util.Log.i("parakeet_ja", "nothing written and no voiced sound (max voicing " + Math.round(voicing * 100) / 100.0
+                        + "): not recognised, Whisper not run");
+                if (data.gemini != null) { data.gemini.cancel(true); data.gemini = null; }
+                notifyResult(UNDEFINED_TEXT, data.languageCode, 0, true);
+                return true;
+            }
+        }
         if (r.text.isEmpty() || r.score < MIN_SCORE) {
             data.parakeetEmpty = r.text.isEmpty();   //magi.250
             android.util.Log.i("parakeet_ja", (r.text.isEmpty() ? "nothing written" : "unsure (" + r.score + ")")

@@ -1783,6 +1783,11 @@ public class Translator extends NeuralNetworkApi {
                     if (responseListener != null) mainHandler.post(() -> { if (!ticket.isCancelled()) responseListener.onTranslatedText(shownText, draft, null, draftID, false, TranslateListener.ResultType.NORMAL, draftIn, draftOut); });
                     else mainHandler.post(() -> { if (!ticket.isCancelled()) notifyResult(shownText, draft, null, draftID, false, TranslateListener.ResultType.NORMAL, draftIn, draftOut); });
                 };
+                nie.translator.rtranslator.jane.PlamoTranslator fallbackPt = plamoTranslator;
+                if (nanoJob != null && fallbackPt != null) {   //magi.263: Nano tried, not used
+                    fallbackPt.fallbackAfterNano();
+                    android.util.Log.i("plamo", "fallback after Nano: translated without the conversation");
+                }
                 try {
                     plamoDirect = translateJaNeWithLibrary(textToTranslate, inputLanguage, outputLanguage, beamSize, JANE_PLAMO_ONLY);
                 } finally {
