@@ -1731,6 +1731,9 @@ public class Recognizer extends NeuralNetworkApi {
     private boolean parakeetTried = false;
     /** when Parakeet last recognised (or was loaded): released after PARAKEET_IDLE_MS without use */
     private long parakeetUsedAt = 0;
+    /** magi.265: when the padded / unpadded comparison (parakeet_tail) last ran */
+    private long tailCompareAt = Long.MIN_VALUE / 2;
+    private static final long TAIL_COMPARE_EVERY_MS = 60_000;
     private static final long PARAKEET_IDLE_MS = 10 * 60_000L;
     /** set while Parakeet's result goes through notifyResult (arbitrate reads it) */
     private boolean compareFromParakeet = false;
@@ -1814,9 +1817,11 @@ public class Recognizer extends NeuralNetworkApi {
         boolean pad = ParakeetJa.tailPad(global);
         ParakeetJa.Result r = parakeet.transcribe(pad ? ParakeetJa.padded(data.data, ParakeetJa.TAIL_PAD_MILLIS) : data.data);
         if (r == null) return false;   //logged: Whisper recognises this part
-        if (pad && ParakeetJa.speechAtEnd(data.data)) {
+        if (pad && ParakeetJa.speechAtEnd(data.data) && SystemClock.elapsedRealtime() - tailCompareAt >= TAIL_COMPARE_EVERY_MS) {
             //magi.259: measured before keeping the padding: the same part without it, logged beside
+            //magi.265: a second encoder run before the result: at most once a minute (a sample is enough to measure)
             long c0 = SystemClock.elapsedRealtime();
+            tailCompareAt = c0;
             ParakeetJa.Result u = parakeet.transcribe(data.data);
             if (u != null) android.util.Log.i("parakeet_tail", "speech at the end, " + (SystemClock.elapsedRealtime() - c0) + " ms: diff="
                     + ParakeetJa.difference(r.text, u.text) + (r.text.equals(u.text) ? " same" : "")

@@ -18,6 +18,7 @@ fn main() {
     let (mel, f) = p.features(&pcm);
     if let Ok(o) = std::env::var("MEL_OUT") { std::fs::write(o, mel.iter().flat_map(|v| v.to_le_bytes()).collect::<Vec<u8>>()).unwrap(); }
     let (enc, d, len) = p.encode(mel, f).unwrap();
+    for (k, v) in rtranslator_native::onnx::profile_report().iter().take(15) { println!("prof {k} {v:.3}"); }
     println!("window check diff {:?}", p.check_window(&enc, d, len));
     let t = std::time::Instant::now();
     let r = p.decode(&enc, d, len, Some(&mut hw), false).unwrap();
