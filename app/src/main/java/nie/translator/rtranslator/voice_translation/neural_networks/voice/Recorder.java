@@ -67,6 +67,13 @@ public class Recorder {
     private volatile boolean isManualMode = false;
     public static final int[] SAMPLE_RATE_CANDIDATES = new int[]{16000};
     private static final int CHANNEL = AudioFormat.CHANNEL_IN_MONO;
+    /** magi.268: setting "micBeamform" (A/B, off): record both microphones (stereo) and steer at the voice
+     *  (Beamformer, delay-and-sum, about 3 dB against the room's sound). Read when the record is opened */
+    public static final String KEY_BEAMFORM = "micBeamform";
+    private boolean stereo = false;
+    private final Beamformer beamformer = new Beamformer();
+    private float[] stereoBuffer = new float[0];
+    private short[] stereoShorts = new short[0];
     private int ENCODING;   //per Recorder: one AudioRecord is created and read with the same format
     private static int VAD_FRAME_SIZE = 512;
     public static final int MAX_AMPLITUDE_THRESHOLD = 15000;
@@ -547,7 +554,8 @@ public class Recorder {
         if (mAudioRecord != null) {
             boolean vr = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_VOICE_RECOGNITION_SOURCE, false);
             int wanted = vr ? MediaRecorder.AudioSource.VOICE_RECOGNITION : MediaRecorder.AudioSource.MIC;
-            if (mAudioRecord.getAudioSource() != wanted) {
+            boolean bf = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_BEAMFORM, false);
+            if (mAudioRecord.getAudioSource() != wanted || (mAudioRecord.getChannelCount() == 2) != bf) {
                 releaseNoiseSuppressor();
                 try { mAudioRecord.release(); } catch (Exception ignored) {}
                 mAudioRecord = null;
@@ -599,8 +607,12 @@ public class Recorder {
      * permissions?).
      */
     private AudioRecord createAudioRecord() {
+        boolean bf = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_BEAMFORM, false);
+        for (int attempt = 0; attempt < (bf ? 2 : 1); attempt++) {
+        boolean st = bf && attempt == 0;   //stereo refused: mono as before
+        int channel = st ? AudioFormat.CHANNEL_IN_STEREO : CHANNEL;
         for (int sampleRate : SAMPLE_RATE_CANDIDATES) {
-            final int minSizeInBytes = AudioRecord.getMinBufferSize(sampleRate, CHANNEL, ENCODING);
+            final int minSizeInBytes = AudioRecord.getMinBufferSize(sampleRate, channel, ENCODING);
             if (minSizeInBytes <= 0) {   //ERROR_BAD_VALUE, and also ERROR (the device could not be queried), which was passed on as a size
                 Log.w(TAG, "no minimum buffer size for " + sampleRate + " Hz: " + minSizeInBytes);
                 continue;
@@ -609,8 +621,8 @@ public class Recorder {
             try {
                 boolean vr = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_VOICE_RECOGNITION_SOURCE, false);
                 int source = vr ? MediaRecorder.AudioSource.VOICE_RECOGNITION : MediaRecorder.AudioSource.MIC;   //RTranslator: MIC (unmeasured); magi.231 A/B
-                audioRecord = new AudioRecord(source, sampleRate, CHANNEL, ENCODING, minSizeInBytes);
-                Log.i(TAG, "audio source " + (vr ? "VOICE_RECOGNITION" : "MIC") + ", " + sampleRate + " Hz");
+                audioRecord = new AudioRecord(source, sampleRate, channel, ENCODING, minSizeInBytes);
+                Log.i(TAG, "audio source " + (vr ? "VOICE_RECOGNITION" : "MIC") + ", " + sampleRate + " Hz" + (st ? ", stereo (beamforming)" : ""));
             } catch (IllegalArgumentException e) {   //parameters this device refuses: try the next rate
                 Log.w(TAG, "AudioRecord refused " + sampleRate + " Hz", e);
                 continue;
@@ -618,7 +630,9 @@ public class Recorder {
             this.sampleRate = sampleRate;
             //audioRecord.setPreferredDevice()
             if (audioRecord.getState() == AudioRecord.STATE_INITIALIZED) {
-                int minReadSize = (minSizeInBytes/4)*2;
+                stereo = st && audioRecord.getChannelCount() == 2;
+                beamformer.reset();
+                int minReadSize = (minSizeInBytes/4)*2 / (st ? 2 : 1);   //mono frames
                 readSize = (int) (VAD_FRAME_SIZE * Math.ceil((float) minReadSize / VAD_FRAME_SIZE));  //readSize will be the closed multiple of VAD_FRAME_SIZE that is > minReadSize
                 mBuffer = new float[((MAX_SPEECH_LENGTH_MILLIS+1000)/1000)*sampleRate];  //the buffer size will be larger (by one second) than the audio data of duration MAX_SPEECH_LENGTH_MILLIS
                 mBufferShort = new short[((MAX_SPEECH_LENGTH_MILLIS+1000)/1000)*sampleRate];
@@ -626,6 +640,7 @@ public class Recorder {
             } else {
                 audioRecord.release();
             }
+        }
         }
         return null;
     }
@@ -920,7 +935,8 @@ public class Recorder {
             boolean silenced = clientSilenced();
             Log.d(TAG, "silence dropped: " + silenceDroppedMs + " ms (last 5 s), max level " + Math.round(windowMaxLevel)
                     + ", gate threshold " + Math.round(noiseGate.threshold()) + ", background " + Math.round(noiseGate.background())
-                    + ", amplitude threshold " + amplitudeThreshold() + "/" + global.getAmplitudeThreshold() + (isManualMode ? ", manual" : "") + (silenced ? ", SILENCED by the system" : ""));
+                    + ", amplitude threshold " + amplitudeThreshold() + "/" + global.getAmplitudeThreshold()
+                    + (stereo ? ", beam lag " + beamformer.lag() + " corr " + Math.round(beamformer.lastCorrelation() * 100) / 100.0 : "") + (isManualMode ? ", manual" : "") + (silenced ? ", SILENCED by the system" : ""));
             //magi.210: device log 2026-12-09 02:47:03-35: the first manual recording after opening the screen got only
             //zeros for 32 s (max level 20-34) while the next ones were fine. Android silences a capture it gives to
             //another client (isClientSilenced): the recording is then opened again (at most once a minute)
@@ -1055,7 +1071,23 @@ public class Recorder {
 
     private int readAudio(int offset, int size){
         int outputSize;
-        if(ENCODING == AudioFormat.ENCODING_PCM_FLOAT){
+        if (stereo) {   //magi.268: both microphones, steered to one channel
+            if (stereoBuffer.length < 2 * size) { stereoBuffer = new float[2 * size]; stereoShorts = new short[2 * size]; }
+            int got;
+            if (ENCODING == AudioFormat.ENCODING_PCM_FLOAT) {
+                got = mAudioRecord.read(stereoBuffer, 0, 2 * size, AudioRecord.READ_BLOCKING);
+            } else {
+                got = mAudioRecord.read(stereoShorts, 0, 2 * size, AudioRecord.READ_BLOCKING);
+                for (int i = 0; i < Math.max(0, got); i++) stereoBuffer[i] = stereoShorts[i] / 32768f;
+            }
+            if (got < 0) return got;
+            outputSize = got / 2;
+            beamformer.process(stereoBuffer, outputSize, mBuffer, offset);
+            for (int i = offset; i < offset + outputSize; i++) {
+                mBuffer[i] = highPass.process(mBuffer[i]);
+                mBufferShort[i] = (short) Math.max(-32768, Math.min(32767, Math.round(mBuffer[i] * 32768)));
+            }
+        } else if(ENCODING == AudioFormat.ENCODING_PCM_FLOAT){
             outputSize = mAudioRecord.read(mBuffer, offset, size, AudioRecord.READ_BLOCKING);
             // Using the values just read in mBuffer we convert the values to mBufferShort in the ENCODING_PCM_16BIT format (used for VAD)
             // To do this, we iterate the section just wrote of mBuffer, convert each value from ENCODING_PCM_FLOAT to ENCODING_PCM_16BIT and insert these values in the corresponding section of mBufferShort.

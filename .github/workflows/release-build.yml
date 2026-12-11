@@ -155,6 +155,8 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/VoicingTest.java
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.NoiseGateTest
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.VoicingTest   # voiced vs rustling (magi.215)
+          javac -encoding UTF-8 -d /tmp/jtbf app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/Beamformer.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/BeamformerTest.java
+          java -cp /tmp/jtbf nie.translator.rtranslator.voice_translation.neural_networks.voice.BeamformerTest   # two-microphone beamformer (magi.268)
           javac -encoding UTF-8 -d /tmp/jttl app/src/main/java/nie/translator/rtranslator/tools/Timeline.java app/src/test/java/nie/translator/rtranslator/tools/TimelineTest.java
           java -cp /tmp/jttl nie.translator.rtranslator.tools.TimelineTest   # sentence timeline (magi.220)
           javac -encoding UTF-8 -d /tmp/jtwq app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/WhisperQuirks.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/WhisperQuirksTest.java
