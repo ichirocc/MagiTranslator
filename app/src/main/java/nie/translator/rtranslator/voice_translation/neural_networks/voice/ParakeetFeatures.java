@@ -18,7 +18,11 @@ final class ParakeetFeatures {
     }
 
     /** [features][frames], frames = samples / hop + 1 */
-    float[][] compute(float[] pcm) {
+    float[][] compute(float[] pcm) { return compute(pcm, -1); }
+
+    /** magi.267: the first `valid` samples are speech, the rest appended silence; statistics over the speech frames
+     *  only and the padded frames left at 0 (NeMo PR #15562). valid < 0: everything is speech */
+    float[][] compute(float[] pcm, int valid) {
         int n = pcm.length;
         float[] x = new float[n];
         if (n > 0) x[0] = pcm[0];
@@ -45,14 +49,16 @@ final class ParakeetFeatures {
                 mel[m][f] = (float) Math.log(s + logGuard);
             }
         }
+        int sf = (valid < 0 || valid >= n) ? frames : Math.min(frames, valid / hop + 1);
         for (int m = 0; m < features; m++) {
             double mean = 0;
-            for (int f = 0; f < frames; f++) mean += mel[m][f];
-            mean /= frames;
+            for (int f = 0; f < sf; f++) mean += mel[m][f];
+            mean /= sf;
             double var = 0;
-            for (int f = 0; f < frames; f++) { double d = mel[m][f] - mean; var += d * d; }
-            double std = Math.sqrt(var / Math.max(1, frames - 1)) + 1e-5;
-            for (int f = 0; f < frames; f++) mel[m][f] = (float) ((mel[m][f] - mean) / std);
+            for (int f = 0; f < sf; f++) { double d = mel[m][f] - mean; var += d * d; }
+            double std = Math.sqrt(var / Math.max(1, sf - 1)) + 1e-5;
+            for (int f = 0; f < sf; f++) mel[m][f] = (float) ((mel[m][f] - mean) / std);
+            for (int f = sf; f < frames; f++) mel[m][f] = 0f;
         }
         return mel;
     }

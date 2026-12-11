@@ -154,6 +154,12 @@
             android:title="@string/preference_title_mic_voice_recognition"
             android:summary="@string/preference_description_mic_voice_recognition"
             app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="micBeamform"
+            android:defaultValue="false"
+            android:title="@string/preference_title_mic_beamform"
+            android:summary="@string/preference_description_mic_beamform"
+            app:iconSpaceReserved="false" />
         <androidx.preference.EditTextPreference
             android:key="recognitionNameHints"
             android:title="@string/preference_title_name_hints"

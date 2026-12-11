@@ -17,7 +17,7 @@ public final class FlagDefaults {
 
     /** the evaluated switches (settings screen order) */
     public static final String[] KEYS = {
-            "earlySourceBubble", "micNoiseSuppressor", "micVoiceRecognition",
+            "earlySourceBubble", "micNoiseSuppressor", "micVoiceRecognition", "micBeamform",
             "geminiJaAsr", "androidJaAsr", "asrCompareJa", "dualCutInput", "geminiViAsr", "geminiAudioPrep",
             "nanoJaNe", "jaFixDraft", "nanoJaVi",
             "cpuSplitLanes", "cpuCores", "cpuThreads", "cpuDecoderThreads", "cpuAdaptiveShare",

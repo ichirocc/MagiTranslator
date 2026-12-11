@@ -1723,7 +1723,15 @@ public class Translator extends NeuralNetworkApi {
             }
             //magi.163, setting nanoJaVi: Japanese <-> Vietnamese by Gemini Nano before HY-MT (NanoViCheck decides)
             java.util.concurrent.Future<String> nanoViJob = null;
-            if (nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.enabled(global)) {
+            //desk review magi.164: a whole-sentence hit of the user's dictionaries or Tatoeba wins, as on the HY-MT path;
+            //magi.267: looked up before Nano starts (it was started on AICore and cancelled when they answered)
+            final boolean jaViPair = ("ja".equals(inputLanguage.getCode()) && "vi".equals(outputLanguage.getCode()))
+                    || ("vi".equals(inputLanguage.getCode()) && "ja".equals(outputLanguage.getCode()));
+            if (jaViPair && nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.enabled(global)
+                    && ((global.isUseTranslationDictionaries() && performDictionaryTranslation(textToTranslate, inputLanguage, outputLanguage) != null)
+                    || (global.isUseTatoeba() && performTatoebaTranslation(textToTranslate, inputLanguage, outputLanguage) != null))) {
+                android.util.Log.i("nano_javi", "dictionary / Tatoeba hit: Nano not started");
+            } else if (nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.enabled(global)) {
                 nanoViJob = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.start(textToTranslate, inputLanguage.getCode(), outputLanguage.getCode(),
                         nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints.withDefaults(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints.KEY, "")));   //magi.165: registered names
             }
@@ -1740,13 +1748,6 @@ public class Translator extends NeuralNetworkApi {
                     }
                 }
                 ticket.throwIfCancelled();
-            }
-            //desk review magi.164: a whole-sentence hit of the user's dictionaries or Tatoeba wins, as on the HY-MT path
-            if (nanoViJob != null && ((global.isUseTranslationDictionaries() && performDictionaryTranslation(textToTranslate, inputLanguage, outputLanguage) != null)
-                    || (global.isUseTatoeba() && performTatoebaTranslation(textToTranslate, inputLanguage, outputLanguage) != null))) {
-                nanoViJob.cancel(true);
-                nanoViJob = null;
-                android.util.Log.i("nano_javi", "dictionary / Tatoeba hit: Nano answer not used");
             }
             //magi.207: a whole sentence in the built-in ja-vi phrases is answered from there (no Nano, no HY-MT)
             if ("ja".equals(inputLanguage.getCode()) && "vi".equals(outputLanguage.getCode())) {
