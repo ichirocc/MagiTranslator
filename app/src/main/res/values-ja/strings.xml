@@ -377,4 +377,5 @@
     <string name="preference_title_asr_replacements">聞き間違いの置き換え</string>
     <string name="preference_description_asr_replacements">認識した日本語で、決まった聞き間違いを正しい語に置き換えてから翻訳します（Parakeet・Whisper・Gemini 共通、再起動は不要）。</string>
     <string name="preference_dialog_asr_replacements">「聞き間違い→正しい語」を「、」か改行で区切って入れてください。例：かみいな→上伊那、ゆまにちゅーど→ユマニチュード、異常→移乗（聞き間違いは2文字以上）</string>
+    <string name="error_mic_start_failed">マイクを開始できませんでした。他のアプリや通話が使っている可能性があります。もう一度押してください。</string>
 </resources>

@@ -517,6 +517,27 @@ public class Recorder {
         }
     }
 
+    /** magi.255: the microphone could not start (a call or another app has it): the record is let go, so the next
+     *  press opens a new one, and the person is told (it looked like recording, in silence). Caller holds lifecycleLock */
+    private long micFailShownAt = -60_000;   //under lifecycleLock
+    private void micStartFailed() {
+        if (mAudioRecord != null) {
+            releaseNoiseSuppressor();
+            try { mAudioRecord.release(); } catch (Exception ignored) {}
+            mAudioRecord = null;
+        }
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (now - micFailShownAt < 10_000) return;   //an automatic restart failing again: told once per 10 s
+        micFailShownAt = now;
+        if (handler != null) handler.post(() -> {
+            try {
+                android.widget.Toast.makeText(global, global.getString(nie.translator.rtranslator.R.string.error_mic_start_failed), android.widget.Toast.LENGTH_LONG).show();
+            } catch (RuntimeException e) {
+                Log.w(TAG, "mic start failure not shown", e);
+            }
+        });
+    }
+
     /** Caller must hold lifecycleLock. */
     private void executeStart() {
         pendingStart = false;
@@ -538,6 +559,7 @@ public class Recorder {
             mAudioRecord = createAudioRecord();
             if (mAudioRecord == null) {
                 Log.e(TAG, "cannot open the microphone (16 kHz)");
+                micStartFailed();
                 return;
             }
         }
@@ -549,11 +571,13 @@ public class Recorder {
         } catch (IllegalStateException e) {
             running = false;
             Log.e(TAG, "startRecording() failed", e);
+            micStartFailed();
             return;
         }
         if (mAudioRecord.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
             running = false;
             Log.e(TAG, "AudioRecord did not enter RECORDING state");
+            micStartFailed();
             return;
         }
         final ProcessVoice processVoice = new ProcessVoice();
@@ -642,7 +666,9 @@ public class Recorder {
                         int size = ring.step(Recorder.this::readAudio, readSize);
                         if (size <= 0) {  // Break thread on error or closed stream
                             //magi.237: a dead or failed record is not used again by the next start
-                            if (size == AudioRecord.ERROR_DEAD_OBJECT || size == AudioRecord.ERROR) { recordBroken = true; Log.w(TAG, "audio read failed: " + size); }
+                            //magi.255: any error code (also ERROR_INVALID_OPERATION / ERROR_BAD_VALUE, which ended the loop
+                            //with the record kept): opened anew at the next start; 0 is a closed stream (stopped)
+                            if (size < 0) { recordBroken = true; Log.w(TAG, "audio read failed: " + size); }
                             break;
                         }
                         headIndex = ring.head;
