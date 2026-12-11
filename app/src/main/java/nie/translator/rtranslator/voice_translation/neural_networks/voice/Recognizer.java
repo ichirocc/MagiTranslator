@@ -479,7 +479,8 @@ public class Recognizer extends NeuralNetworkApi {
                 && !androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(AsrArbiter.KEY, false);
         final java.util.concurrent.Future<String> geminiJob = data == null || parakeetAlone ? null
                 : androidAsr ? AndroidJaAsr.start(global, data)
-                : GeminiJaAsr.enabled(global, bareLanguage(languageCode)) ? GeminiJaAsr.start(data, bareLanguage(languageCode)) : null;   //ja, vi (magi.163)
+                : GeminiJaAsr.enabled(global, bareLanguage(languageCode)) ? GeminiJaAsr.start(data, bareLanguage(languageCode),
+                        "ja".equals(bareLanguage(languageCode)) && ParakeetJa.enabled(global)) : null;   //ja, vi (magi.163); magi.263: ja beside Parakeet only compares
         //magi.212: the recognizer was destroyed meanwhile: the job started above is not left running on AICore
         if (enqueueExecutor.isShutdown()) { if (geminiJob != null) geminiJob.cancel(true); return; }
         enqueue(new Runnable() {

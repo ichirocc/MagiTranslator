@@ -17,6 +17,14 @@ object AiCoreGate {
     /** a recognition was queued (call [asrDone] when it ends, also on failure) */
     @JvmStatic fun asrQueued() { asr.incrementAndGet() }
 
+    /** magi.263: comparison-only recognitions (Gemini beside Parakeet, setting asrCompareJa): Parakeet has already
+     *  written the text, Gemini only checks it. Nano does not wait for these (device 12-11 16:47: nano-jane waited
+     *  918-2888 ms for them while the translation was what the speaker waited for); a comparison Gemini answer
+     *  that comes too late is simply not weighed (Parakeet's text stands) */
+    private val optionalAsr = AtomicInteger(0)
+    @JvmStatic fun optionalAsrQueued() { optionalAsr.incrementAndGet() }
+    @JvmStatic fun optionalAsrDone() { optionalAsr.updateAndGet { if (it > 0) it - 1 else 0 } }
+
     //magi.227: AICore's runtime limit / battery quota: every AICore user pauses together (AiCoreBackoff)
     private val backoff = AiCoreBackoff()
     /*
@@ -136,7 +144,10 @@ object AiCoreGate {
      *  ms waited (taken from Nano's own timeout: the translator waits for Nano a fixed time), -1 when interrupted
      *  (the translator gave up: Nano should not start) */
     @JvmStatic fun beforeNano(who: String): Long {
-        if (asr.get() == 0) return 0
+        if (asr.get() == 0) {
+            if (optionalAsr.get() > 0) Log.i(TAG, "$who did not wait for a comparison-only recognition")
+            return 0
+        }
         val t0 = System.nanoTime() / 1_000_000   //magi.212: monotonic (a clock change moved the wall-clock deadline)
         val end = t0 + MAX_WAIT_MS
         synchronized(lock) {
