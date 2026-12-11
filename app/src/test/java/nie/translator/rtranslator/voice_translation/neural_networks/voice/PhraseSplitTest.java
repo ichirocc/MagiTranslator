@@ -184,6 +184,11 @@ public class PhraseSplitTest {
             yes(PhraseSplit.unvoicedPart(2, 0), "BGM singing 2/0 not recognised");
             yes(PhraseSplit.unvoicedPart(1, 0), "BGM singing 1/0 not recognised");
             yes(!PhraseSplit.unvoicedPart(1, 1), "1/1 recognised (magi.219: real speech in a loud room counted so)");
+            yes(PhraseSplit.skipWhisperAfterEmpty(1, 0.60), "magi.271: (笑) 1/0.60 not given to Whisper");
+            yes(PhraseSplit.skipWhisperAfterEmpty(2, 0.64), "magi.271: ん~ 2/0.64 not given to Whisper");
+            yes(!PhraseSplit.skipWhisperAfterEmpty(1, 0.77), "magi.271: はい 1/0.77 given to Whisper");
+            yes(!PhraseSplit.skipWhisperAfterEmpty(5, 0.50), "magi.271: 5 voiced reads given to Whisper");
+            yes(!PhraseSplit.skipWhisperAfterEmpty(-1, 0.0), "magi.271: unknown counts given to Whisper");
             yes(!PhraseSplit.unvoicedPart(7, 0), "magi.246: 7/0 recognised again (quiet speech)");
             yes(!PhraseSplit.unvoicedPart(3, 0), "magi.246: 3/0 recognised again");
             yes(!PhraseSplit.unvoicedPart(7, 1), "magi.242: 7/1 recognised");
