@@ -113,7 +113,12 @@ impl Parakeet {
 
     /// log-mel features [features][frames] flat (row = feature), frames = samples / hop + 1. The frames are
     /// independent until the normalisation: computed by the cores in parallel
-    pub fn features(&self, pcm: &[f32]) -> (Vec<f32>, usize) {
+    pub fn features(&self, pcm: &[f32]) -> (Vec<f32>, usize) { self.features_valid(pcm, usize::MAX) }
+
+    /// magi.267: `valid` samples are speech, the rest appended silence (tail padding): the normalisation's mean and
+    /// deviation over the speech's frames only, the padding's frames 0 after it (NeMo PR #15562: padded frames
+    /// normalised with the valid frames' statistics, then masked). usize::MAX: all frames, as before
+    pub fn features_valid(&self, pcm: &[f32], valid: usize) -> (Vec<f32>, usize) {
         let n = pcm.len();
         let mut x = vec![0f32; n];
         if n > 0 { x[0] = pcm[0]; }
@@ -156,14 +161,15 @@ impl Parakeet {
             }
         });
         let mut mel = vec![0f32; nf * frames];
+        let sf = if valid >= n { frames } else { (valid / self.hop + 1).min(frames) };
         for m in 0..nf {
             let mut mean = 0f64;
-            for f in 0..frames { mean += fm[f * nf + m] as f64; }
-            mean /= frames as f64;
+            for f in 0..sf { mean += fm[f * nf + m] as f64; }
+            mean /= sf as f64;
             let mut var = 0f64;
-            for f in 0..frames { let d = fm[f * nf + m] as f64 - mean; var += d * d; }
-            let std = (var / (frames.saturating_sub(1).max(1)) as f64).sqrt() + 1e-5;
-            for f in 0..frames { mel[m * frames + f] = ((fm[f * nf + m] as f64 - mean) / std) as f32; }
+            for f in 0..sf { let d = fm[f * nf + m] as f64 - mean; var += d * d; }
+            let std = (var / (sf.saturating_sub(1).max(1)) as f64).sqrt() + 1e-5;
+            for f in 0..sf { mel[m * frames + f] = ((fm[f * nf + m] as f64 - mean) / std) as f32; }
         }
         (mel, frames)
     }
@@ -259,9 +265,12 @@ impl Parakeet {
         Ok((out, if tokens == 0 { 0.0 } else { log_sum / tokens as f64 }, tokens, pred_runs, joint_runs))
     }
 
-    pub fn transcribe(&self, pcm: &[f32], hw: Option<&mut Hotwords>) -> Result<Output, String> {
+    pub fn transcribe(&self, pcm: &[f32], hw: Option<&mut Hotwords>) -> Result<Output, String> { self.transcribe_valid(pcm, usize::MAX, hw) }
+
+    /// as transcribe, the samples after `valid` appended silence (features_valid)
+    pub fn transcribe_valid(&self, pcm: &[f32], valid: usize, hw: Option<&mut Hotwords>) -> Result<Output, String> {
         let t0 = std::time::Instant::now();
-        let (mel, frames) = self.features(pcm);
+        let (mel, frames) = self.features_valid(pcm, valid);
         let t1 = std::time::Instant::now();
         let (enc, d, len) = self.encode(mel, frames)?;
         let t2 = std::time::Instant::now();

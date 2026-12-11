@@ -53,14 +53,14 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
 /// the text, or null on an error; stats: log prob, feature ms, encoder ms, decoding ms, frames, tokens,
 /// prediction runs, joint runs
 #[no_mangle]
-pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeTranscribe<'l>(env: JNIEnv<'l>, _: JClass, handle: jlong, pcm: JFloatArray<'l>, stats: JDoubleArray<'l>) -> jstring {
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeTranscribe<'l>(env: JNIEnv<'l>, _: JClass, handle: jlong, pcm: JFloatArray<'l>, valid: jni::sys::jint, stats: JDoubleArray<'l>) -> jstring {
     let Ok(n) = crate::handles::get_shared::<Native>(handle) else { return std::ptr::null_mut() };
     let len = env.get_array_length(&pcm).unwrap_or(0) as usize;
     let mut a = vec![0f32; len];
     if env.get_float_array_region(&pcm, 0, &mut a).is_err() { return std::ptr::null_mut(); }
     let r = catch_unwind(AssertUnwindSafe(|| {
         let mut g = n.hw.lock().unwrap_or_else(|e| e.into_inner());
-        n.p.transcribe(&a, g.as_mut())
+        n.p.transcribe_valid(&a, if valid < 0 { usize::MAX } else { valid as usize }, g.as_mut())
     }));
     match r {
         Ok(Ok(o)) => {

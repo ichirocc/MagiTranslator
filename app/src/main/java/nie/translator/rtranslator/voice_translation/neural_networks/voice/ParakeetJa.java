@@ -98,7 +98,7 @@ final class ParakeetJa {
     /** magi.259 setting (on by default): silence added after the part before decoding. The 12-11 log: 「はい、足をね」
      *  ended 0.4 s before the part's end and was left out; a transducer needs frames after the last word to write it */
     static final String KEY_TAIL_PAD = "parakeetTailPad";
-    static final int TAIL_PAD_MILLIS = 500;
+    static final int TAIL_PAD_MILLIS = 500;   //magi.267: 1.0 s / zero-fill (transcribe(pcm, valid)) pending measurement
 
     static boolean tailPad(Context c) {
         return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_TAIL_PAD, true);
@@ -148,7 +148,7 @@ final class ParakeetJa {
 
     private static native long nativeLoad(String dir);
     private static native long nativeSetNames(long handle, String[] names, String[] terms);
-    private static native String nativeTranscribe(long handle, float[] pcm, double[] stats);
+    private static native String nativeTranscribe(long handle, float[] pcm, int valid, double[] stats);
     private static native void nativeFree(long handle);
     private volatile long nativeHandle = 0;
 
@@ -284,8 +284,10 @@ final class ParakeetJa {
         encoder = decoderJoint = predNet = joint = null;
     }
 
-    float[][] features(float[] pcm) {
-        return new ParakeetFeatures(nFft, hop, features, preemph, logGuard, melFb, window).compute(pcm);
+    float[][] features(float[] pcm) { return features(pcm, -1); }
+
+    float[][] features(float[] pcm, int valid) {
+        return new ParakeetFeatures(nFft, hop, features, preemph, logGuard, melFb, window).compute(pcm, valid);
     }
 
     // ------------------------------------------------------------------ recognition
@@ -316,10 +318,13 @@ final class ParakeetJa {
 
     /** recognises 16 kHz mono audio; null on an error (logged) */
     @Nullable
-    Result transcribe(float[] pcm) {
+    Result transcribe(float[] pcm) { return transcribe(pcm, -1); }
+
+    @Nullable
+    Result transcribe(float[] pcm, int valid) {
         if (nativeHandle != 0) {
             double[] st = new double[8];
-            String text = nativeTranscribe(nativeHandle, pcm, st);
+            String text = nativeTranscribe(nativeHandle, pcm, valid, st);
             if (text == null) { Log.w(TAG, "native decoding failed"); return null; }
             Log.i(TAG, "decoding: " + (long) st[6] + " prediction runs, " + (long) st[7] + " joint runs for " + (long) st[4]
                     + " frames (native)");
@@ -327,7 +332,7 @@ final class ParakeetJa {
         }
         if (encoder == null || melFb == null) { Log.w(TAG, "transcribe after close"); return null; }   //magi.266
         long t0 = System.currentTimeMillis();
-        float[][] mel = features(pcm);
+        float[][] mel = features(pcm, valid);
         int frames = mel[0].length;
         float[] flat = new float[features * frames];
         for (int m = 0; m < features; m++) System.arraycopy(mel[m], 0, flat, m * frames, frames);
