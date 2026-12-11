@@ -1761,7 +1761,7 @@ public class Recognizer extends NeuralNetworkApi {
                 ParakeetJa.nameBoost(global) ? AsrTerms.get() : java.util.Collections.<String>emptyList());
         long t0 = SystemClock.elapsedRealtime();
         parakeetUsedAt = t0;
-        ParakeetJa.Result r = parakeet.transcribe(d.data);
+        ParakeetJa.Result r = parakeet.transcribe(ParakeetJa.tailPad(global) ? ParakeetJa.padded(d.data, ParakeetJa.TAIL_PAD_MILLIS) : d.data);
         long pMs = SystemClock.elapsedRealtime() - t0;
         if (r == null) { android.util.Log.w("asr_model_diff", "parakeet failed"); return; }
         String wt = UNDEFINED_TEXT.equals(w) ? "" : w;
@@ -1799,8 +1799,19 @@ public class Recognizer extends NeuralNetworkApi {
                 ParakeetJa.nameBoost(global) ? AsrTerms.get() : java.util.Collections.<String>emptyList());
         long t0 = SystemClock.elapsedRealtime();
         parakeetUsedAt = t0;
-        ParakeetJa.Result r = parakeet.transcribe(data.data);
+        boolean pad = ParakeetJa.tailPad(global);
+        ParakeetJa.Result r = parakeet.transcribe(pad ? ParakeetJa.padded(data.data, ParakeetJa.TAIL_PAD_MILLIS) : data.data);
         if (r == null) return false;   //logged: Whisper recognises this part
+        if (pad && ParakeetJa.speechAtEnd(data.data)) {
+            //magi.259: measured before keeping the padding: the same part without it, logged beside
+            long c0 = SystemClock.elapsedRealtime();
+            ParakeetJa.Result u = parakeet.transcribe(data.data);
+            if (u != null) android.util.Log.i("parakeet_tail", "speech at the end, " + (SystemClock.elapsedRealtime() - c0) + " ms: diff="
+                    + ParakeetJa.difference(r.text, u.text) + (r.text.equals(u.text) ? " same" : "")
+                    + " | padded: " + nie.translator.rtranslator.tools.PrivacyLog.text(r.text.isEmpty() ? "(none)" : r.text)
+                    + " (" + Math.round(r.score * 100) / 100.0 + ") / unpadded: "
+                    + nie.translator.rtranslator.tools.PrivacyLog.text(u.text.isEmpty() ? "(none)" : u.text) + " (" + Math.round(u.score * 100) / 100.0 + ")");
+        }
         //magi.246 (Ken 12-11: quiet Japanese not recognised): the model leaves quiet speech out (trained to give nothing
         //for noise); nothing written, or too unsure: Whisper recognises the part as before Parakeet
         if (r.text.isEmpty() || r.score < MIN_SCORE) {
@@ -2250,7 +2261,7 @@ public class Recognizer extends NeuralNetworkApi {
         parakeetUsedAt = t0;
         parakeet.setNames(ParakeetJa.nameBoost(global) ? parakeetNames() : java.util.Collections.emptyList(),
                 ParakeetJa.nameBoost(global) ? AsrTerms.get() : java.util.Collections.<String>emptyList());
-        ParakeetJa.Result r = parakeet.transcribe(d.data);
+        ParakeetJa.Result r = parakeet.transcribe(ParakeetJa.tailPad(global) ? ParakeetJa.padded(d.data, ParakeetJa.TAIL_PAD_MILLIS) : d.data);
         long ms = SystemClock.elapsedRealtime() - t0;
         if (r == null) return false;
         long audioMs = d.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0];

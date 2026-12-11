@@ -121,6 +121,13 @@
             android:summary="@string/preference_description_parakeet_name_boost"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="parakeetTailPad"
+            android:defaultValue="true"
+            android:dependency="parakeetJa"
+            android:title="@string/preference_title_parakeet_tail_pad"
+            android:summary="@string/preference_description_parakeet_tail_pad"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="parakeetShadowJa"
             android:defaultValue="false"
             android:dependency="parakeetJa"
