@@ -91,7 +91,7 @@
 頑張ってください	Hãy cố gắng lên nhé
 応援しています	Tôi luôn ủng hộ bạn
 ファイト	Cố lên nào!
-健闘を祈ります	Chúc bạn thi đấu tốt
+健闘を祈ります	Chúc bạn thành công
 楽しんで	Chúc vui vẻ
 楽しんできてください	Chúc bạn đi chơi vui vẻ
 ゆっくり休んでね	Nghỉ ngơi cho khỏe nhé
@@ -255,7 +255,7 @@ OKです	OK rồi
 お断りいたします	Tôi xin phép được từ chối ạ
 ご遠慮します	Tôi xin kiếu
 ご遠慮いたします	Tôi xin phép được từ chối khéo ạ
-ご遠慮ください	Xin vui lòng kiềm chế
+ご遠慮ください	Xin vui lòng không làm như vậy
 遠慮しておきます	Tôi xin phép không nhận đâu
 結構です	Đủ rồi
 もう結構です	Đã quá đủ rồi
@@ -878,7 +878,7 @@ QRコード決済は使えますか	Có dùng thanh toán mã QR được không
 トイレはどこですか	Nhà vệ sinh ở đâu vậy?
 出口はどこですか	Lối ra ở đâu vậy?
 入り口はどこですか	Lối vào ở đâu vậy?
-乗り場はどこですか	Bến xe
+乗り場はどこですか	Chỗ lên xe ở đâu?
 切符売り場はどこですか	Quầy bán vé ở đâu vậy?
 ここまでお願いします	Cho tôi đến chỗ này
 ここで降ります	Tôi xuống ở đây
@@ -912,7 +912,7 @@ Wi-Fiはありますか	Ở đây có Wi-Fi không?
 営業時間は何時までですか	Giờ mở cửa đến mấy giờ vậy?
 定休日はいつですか	Ngày nghỉ định kỳ là thứ mấy?
 混んでいますか	Có đông đúc không?
-空いていますか	Có vắng
+空いていますか	Còn chỗ trống không?
 待ち時間はどのくらいですか	Thời gian chờ khoảng bao lâu?
 整理券を取ってください	Hãy lấy phiếu số thứ tự
 番号でお呼びします	Chúng tôi sẽ gọi theo số thứ tự
