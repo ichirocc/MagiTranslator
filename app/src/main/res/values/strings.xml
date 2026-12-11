@@ -432,4 +432,9 @@
     <string name="preference_description_asr_replacements">Recognised Japanese: fixed mishearings are replaced by the right word before translation (Parakeet, Whisper and Gemini; no restart needed).</string>
     <string name="preference_dialog_asr_replacements">Enter "misheard→right" pairs separated by 、 or new lines, e.g. かみいな→上伊那、ゆまにちゅーど→ユマニチュード (the misheard form: 2+ characters)</string>
     <string name="error_mic_start_failed">The microphone could not start. Another app or a call may be using it: please press again.</string>
+    <string name="mic_source_guide_title">This setting makes voices quiet</string>
+    <string name="mic_source_guide_message">Voice recognition microphone input (comparison) is on. It records without the automatic level of the device, so a voice from afar is quiet. Back to the normal microphone? (Settings, Input, any time)</string>
+    <string name="mic_source_guide_switch">Back to the normal microphone</string>
+    <string name="mic_source_guide_keep">Keep</string>
+    <string name="mic_source_guide_done">Back to the normal microphone from the next time the mic starts</string>
 </resources>
