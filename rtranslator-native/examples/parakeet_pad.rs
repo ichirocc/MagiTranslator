@@ -8,7 +8,7 @@ fn main() {
         let b = std::fs::read(f).unwrap();
         let pcm: Vec<f32> = b.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
         let mut padded = pcm.clone();
-        padded.extend(std::iter::repeat(0f32).take(8000));
+        padded.extend(std::iter::repeat(0f32).take(std::env::var("PAD_MS").ok().and_then(|v| v.parse::<usize>().ok()).unwrap_or(500) * 16));
         let run = |x: &[f32], valid: usize, zero: bool| {
             let (mut mel, fr) = p.features_valid(x, valid);
             if zero {
