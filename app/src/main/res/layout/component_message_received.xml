@@ -37,7 +37,7 @@
         android:theme="@style/ThemeOverlay.AppCompat.Light"
         android:backgroundTint="?attr/colorBackgroundMessageReceived"
         android:visibility="visible"
-        app:cardCornerRadius="24sp"
+        app:cardCornerRadius="20dp"
         app:cardElevation="0dp"
         app:cardUseCompatPadding="true"
         app:layout_constraintBottom_toBottomOf="parent"

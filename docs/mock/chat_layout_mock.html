@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>会話画面の見本</title>
+<style>
+:root{--bg:#0b0d12;--bar:#171b22;--yellow:#f9c22e;--ja:#0f3c55;--other:#2b3038;--meta:#8a93a3;--text:#f2f4f7;--sub:#b9c2cf;--hl:#6b6234}
+*{box-sizing:border-box}body{margin:0;background:#000;font-family:"Noto Sans JP",system-ui,sans-serif;color:var(--text);display:flex;justify-content:center}
+.phone{width:390px;max-width:100%;min-height:100vh;background:var(--bg);display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--bar)}
+.top .back{color:var(--yellow);font-size:22px}.top .t{color:var(--yellow);font-size:22px;font-weight:700;flex:1}
+.top .gear{color:var(--yellow);font-size:22px}
+.langs{display:flex;justify-content:space-around;padding:12px 16px;background:var(--bar)}
+.langs div{background:var(--yellow);color:#111;border-radius:999px;padding:10px 26px;font-weight:700}
+.log{flex:1;padding:12px 12px 4px;display:flex;flex-direction:column;gap:10px}
+.day{align-self:center;background:#222833;color:var(--sub);font-size:12px;padding:3px 12px;border-radius:999px;margin:4px 0}
+.row{display:flex;align-items:flex-end;gap:6px;max-width:88%}
+.row.me{align-self:flex-end;flex-direction:row-reverse}.row.you{align-self:flex-start}
+.b{position:relative;padding:10px 13px;border-radius:16px;line-height:1.45;font-size:16px}
+.me .b{background:var(--ja);border-bottom-right-radius:4px}
+.you .b{background:var(--other);border-bottom-left-radius:4px}
+.me .b::after{content:"";position:absolute;right:-6px;bottom:0;border-left:8px solid var(--ja);border-top:8px solid transparent}
+.you .b::after{content:"";position:absolute;left:-6px;bottom:0;border-right:8px solid var(--other);border-top:8px solid transparent}
+.src{color:var(--sub);font-size:14px;margin-bottom:6px}
+.src mark{background:var(--hl);color:var(--text);padding:0 2px;border-radius:3px}
+.num{font-size:13px;color:var(--sub);margin-top:6px}
+.time{font-size:11px;color:var(--meta);white-space:nowrap;margin-bottom:2px}
+.mics{display:flex;justify-content:space-between;align-items:flex-end;padding:12px 26px 22px}
+.mic{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;color:var(--sub)}
+.mic span{width:64px;height:64px;border-radius:50%;background:var(--yellow);display:grid;place-items:center;font-size:26px;color:#111}
+.mic.auto span{width:52px;height:52px;background:#1d222b;color:var(--yellow)}
+.note{font-size:12px;color:var(--meta);padding:0 16px 14px}
+</style></head><body><div class="phone">
+<div class="top"><span class="back">←</span><span class="t">n対n</span><span class="gear">⚙</span></div>
+<div class="langs"><div>日本語</div><div>ベトナム語</div></div>
+<div class="log">
+  <div class="day">今日</div>
+  <div class="row me"><div class="b"><div class="src">おはようございます。今日は10時にお風呂です。</div>Chào buổi sáng. Hôm nay 10 giờ là giờ tắm.<div class="num">🔢 10時 → 10 giờ</div></div><div class="time">9:02</div></div>
+  <div class="row you"><div class="b"><div class="src">Vâng, tôi hiểu rồi.</div>はい、わかりました。</div><div class="time">9:02</div></div>
+  <div class="row me"><div class="b"><div class="src"><mark>山田さん</mark>、右を向いてください。</div>Ông Yamada, xin hãy quay sang phải.</div><div class="time">9:05</div></div>
+  <div class="row you"><div class="b"><div class="src">Ông ấy đã uống thuốc chưa?</div>山田さんはもう薬を飲みましたか？</div><div class="time">9:06</div></div>
+</div>
+<div class="note">見本：日本語（左ボタン）＝右・紺、相手の言語（右ボタン）＝左・灰。尻尾・時刻・日付の区切りを追加。色は MagiTranslator 独自（LINE の色・ロゴは不使用）。</div>
+<div class="mics"><div class="mic"><span>🎙</span>日本語</div><div class="mic auto"><span>🎙</span>自動</div><div class="mic"><span>🎙</span>ベトナム語</div></div>
+</div></body></html>

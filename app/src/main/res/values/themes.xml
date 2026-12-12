@@ -22,8 +22,8 @@
         <item name="colorBackgroundColoredDialog">@color/primary_very_lite</item>
         <item name="colorBackgroundDialog">@color/accent_white</item>
 
-        <item name="colorBackgroundMessageSend">@color/secondary_very_lite</item>
-        <item name="colorBackgroundMessageReceived">@color/very_very_light_gray</item>
+        <item name="colorBackgroundMessageSend">@color/ud_bubble_ja_light</item>
+        <item name="colorBackgroundMessageReceived">@color/ud_bubble_other_light</item>
 
         <item name="colorTextLevel0">@color/accent_black</item>
         <item name="colorTextLevel1">@color/light_black</item>
