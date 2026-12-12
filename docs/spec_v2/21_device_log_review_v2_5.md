@@ -102,3 +102,16 @@
 | 4 | recorder started 多重発火 | `startVoiceRecorder` は `startIfIdle`（録音中は何もしない）、手動モードでは開かない。ログ行が先に出るだけ | 誤り・変更なし |
 | 5 | Parakeet 空→Whisper にプロンプト注入で幻覚 | 事実（「バター。」12-11/12-12、「ビクラム」も同型）。Parakeet 空は大半がノイズ | **採用 magi.279**: `parakeetEmpty` 時はプロンプト無し |
 | 6 | 起動時 Whisper を Parakeet より先に全展開 | Whisper は Parakeet 空/不確実時のフォールバックで即必要。読込はバックグラウンドで操作を待たせず、メモリ余裕あり（avail 5 GB）。遅延化すると初回フォールバックが +1.5 s | 不採用 |
+
+## 11. 追補（スレッド競合・ライフサイクル 6 件）
+
+前提: 読み上げ（TTS）は運用で使わない（ユーザー確認 12-12）。
+
+| # | 指摘 | 照合結果 | 判定 |
+|---|---|---|---|
+| 1 | startVoiceRecorder と onDestroy の競合でゾンビ録音 | 窓は狭いが事実（認識スレッドが `destroyed` 確認後に onDestroy が走り得る）。synchronized 化はデッドロック懸念 | **採用 magi.279**: 末尾で `destroyed` を再確認し、作った/開始した Recorder を即 stop+destroy（destroy は冪等） |
+| 2 | TTS 終了後の notifyMicActivated がミュート中も発火 | TTS 不使用のため対象外 | 不要 |
+| 3 | WakeLock 更新で旧インスタンスをリーク | 現行は新規取得後に旧を `release()`（L410）、onDestroy 後の更新も停止（magi.212） | 既対応 |
+| 4 | AiCoreGate asr アンダーフロー／漏れで永久3秒 | `asrDone` は下限0（magi.212）、`FutureTask.done()` で必ず1回（キャンセル・拒否含む, magi.179） | 既対応 |
+| 5 | containsWord が正規化なし | 唯一の呼び元 LanguageDetector が正規化済みテキストを渡す | 誤り・変更なし |
+| 6 | 並列時の確定順ずれ／定型文が PLaMo 履歴に残らない | 定型文ヒットも `remember()` で履歴に入る。順序ずれは具体的な再現ログなし | 誤り／保留（再現ログ待ち） |
