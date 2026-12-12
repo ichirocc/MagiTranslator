@@ -173,9 +173,9 @@ bool Engine::complete(int slot, const std::string &prompt, int max_tokens, const
     const int n_vocab = llama_vocab_n_tokens(vocab_);
     int generated = 0;
     size_t shown = 0;
-    bool ok = true;
+    bool ok = true, cancelled = false;
     for (; generated < max_tokens; generated++) {
-        if (should_stop && should_stop()) { ok = false; break; }   // cancelled: stop the CPU work now, not after max_tokens
+        if (should_stop && should_stop()) { cancelled = true; break; }   // cancelled: stop the CPU work now, not after max_tokens
         const float *logits = llama_get_logits_ith(ctx_, -1);
         if (!logits) { ok = false; break; }
         llama_token t = argmax(logits, n_vocab);
@@ -207,6 +207,9 @@ bool Engine::complete(int slot, const std::string &prompt, int max_tokens, const
     stats_[3] = t1 - t0;
     stats_[4] = t2 - t1;
     if (!ok) { drop(slot); out->clear(); return false; }
+    // magi.274: a cancel stops before the next decode, so the slot's cache holds exactly `cached` (the prompt and
+    // the tokens decoded so far): kept, so the next prompt reuses its prefix (dropped, it was read again in 1-2 s)
+    if (cancelled) { out->clear(); return false; }
     return true;
 }
 
