@@ -138,6 +138,29 @@ public class NoiseGateTest {
         yes(talk(group, 150, 150, 120) < 0.1, "n to n: the room itself (a faint far voice) is still not speech");
         yes(talk(group, 1200, 150, 300) > 0.95, "n to n: one person speaking to the room for 10 s is heard throughout");
 
+        // magi.292: a speaker just under the gate next to a TV: their voice-heard blocks no longer lift the background
+        double[] heard = new double[2];
+        for (int fix = 0; fix < 2; fix++) {
+            NoiseGate tvg = new NoiseGate();
+            Random tvr = new Random(1);
+            int h = 0, n = 0;
+            for (int t = 0; t < 3000; t++) {
+                double tv = Math.max(50, 450 + 120 * tvr.nextGaussian());
+                boolean talking = (t / 40) % 2 == 1 && t > 500;
+                double sp = talking ? 600 * (1 + 0.2 * tvr.nextGaussian()) : 0;
+                double l = Math.sqrt(tv * tv + sp * sp);
+                if (talking) { n++; if (tvg.isNear(l)) h++; }
+                if (fix == 1) tvg.observe(l, talking); else tvg.observe(l);
+            }
+            heard[fix] = (double) h / n;
+        }
+        System.out.println("     (TV 450 + speaker 600: heard " + Math.round(heard[0] * 100) + "% -> " + Math.round(heard[1] * 100) + "%)");
+        yes(heard[1] > 0.5 && heard[1] > heard[0] + 0.3, "next to a TV a speaker just over it is no longer locked out");
+        NoiseGate rg = new NoiseGate();
+        room(rg, 1500, 300);
+        rg.reset();
+        yes(rg.background() < 200, "reset forgets a loud room: " + Math.round(rg.background()));
+
         short[] ring = {0, 0, 3, 4, 0, 0};
         yes(Math.abs(NoiseGate.rms(ring, 2, 4) - Math.sqrt(12.5)) < 1e-9, "rms of a range");
         short[] wrap = {4, 0, 0, 0, 3};

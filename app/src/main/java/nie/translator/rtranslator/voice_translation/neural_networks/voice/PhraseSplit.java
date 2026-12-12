@@ -24,7 +24,7 @@ public final class PhraseSplit {
     static final int LEAD_IN_MILLIS = 500;   // more of the boundary is heard again: a word cut at it is not lost
 
     /** conversation mode: a recording that has heard no speech for this long ends (the room is not recorded for hours) */
-    static final int KEEP_LISTENING_IDLE_MILLIS = 3 * 60 * 1000;
+    static final int KEEP_LISTENING_IDLE_MILLIS = 10 * 60 * 1000;   //magi.292: 3 -> 10 min (in a pocket a quiet spell of a few minutes ended the conversation)
     /** parts recognised or translated but not yet shown, above which no new part is cut while the speaker goes on:
      *  the talk is held and handed on as one longer part, so the delay does not keep growing */
     static final int MAX_PARTS_IN_FLIGHT = 2;
