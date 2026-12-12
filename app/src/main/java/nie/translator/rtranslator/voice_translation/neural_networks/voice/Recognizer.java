@@ -651,6 +651,12 @@ public class Recognizer extends NeuralNetworkApi {
                 polled = null;
                 g = null;
             }
+            //magi.299: the made-up checks, as for Whisper
+            if (g != null && madeUpAnyEngine(polled.androidAsr ? "android" : "gemini", g, polled.data)) {
+                notifyResult(UNDEFINED_TEXT, polled.languageCode, 0, true);
+                polled = null;
+                g = null;
+            }
             //magi.163 desk review: a letter outside the language's scripts (vi: Latin only) -> Whisper recognises it
             if (g != null && isWrongScript(g, bareLanguage(polled.languageCode))) {
                 android.util.Log.i("gemini_asr", "wrong script: Whisper used");
@@ -1684,7 +1690,26 @@ public class Recognizer extends NeuralNetworkApi {
         return logits;
     }
 
+    /**
+     * magi.299: the made-up checks found for Whisper (whisper_made_up.txt, magi.296; more text than the speech heard,
+     * magi.298), applied to every engine and language: true when this text is to be dropped
+     */
+    private static boolean madeUpAnyEngine(String engine, String text, @Nullable float[] audio) {
+        if (text == null || text.isEmpty() || UNDEFINED_TEXT.equals(text)) return false;
+        if (WhisperQuirks.madeUpText(text)) {
+            android.util.Log.i("result", "dropped (" + engine + "): a made-up form (whisper_made_up.txt)");
+            return true;
+        }
+        int reads = audio == null ? -1 : PhraseSplit.partSpeechReads(audio);
+        if (PhraseSplit.tooMuchText(text, reads)) {
+            android.util.Log.i("result", "dropped (" + engine + "): " + text.length() + " chars over " + reads + " speech reads (more than was said)");
+            return true;
+        }
+        return false;
+    }
+
     private void emitNeResult(DataContainer data, String text, double score) {
+        if (madeUpAnyEngine("whisper ne", text, data.data)) text = UNDEFINED_TEXT;   //magi.299
         if (data.reportAsMulti) {
             //magi.218: the recognizer chose Nepali, so the other row is not reported: the service's language detection
             //could not place a short Nepali text and translated the other row, the low-confidence Japanese the Nepali
@@ -1844,6 +1869,11 @@ public class Recognizer extends NeuralNetworkApi {
                 notifyResult(UNDEFINED_TEXT, data.languageCode, 0, true);
                 return true;
             }
+        }
+        if (madeUpAnyEngine("parakeet", r.text, data.data)) {   //magi.299: the made-up checks, as for Whisper
+            if (data.gemini != null) { data.gemini.cancel(true); data.gemini = null; }
+            notifyResult(UNDEFINED_TEXT, data.languageCode, 0, true);
+            return true;
         }
         if (r.text.isEmpty()) {
             double[] pv = PhraseSplit.partVoicing(data.data);
