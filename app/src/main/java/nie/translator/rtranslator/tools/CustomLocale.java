@@ -174,7 +174,8 @@ public class CustomLocale implements Comparable<CustomLocale>, Serializable {
 
     public String getDisplayName(ArrayList<CustomLocale> ttsLanguages) {
         String name = getDisplayNameWithoutTTS();
-        if (containsLanguage(ttsLanguages, this)) {
+        //magi.289: no TTS list at all (reading aloud off, res tts_enabled=false): no mark on every language
+        if (ttsLanguages == null || ttsLanguages.isEmpty() || containsLanguage(ttsLanguages, this)) {
             return name;
         } else {
             return name + " (no TTS)";    // Notice that users cannot use TTS for this language.

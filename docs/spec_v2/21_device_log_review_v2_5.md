@@ -167,3 +167,6 @@
 - `resources/jane/care_frame_words.tsv`: `CareFrameFix` の枠の語（place / act / read / valid）。
 - `resources/jane/short_replies.txt`: `PhraseSplit.SHORT_REPLIES`（29 語）。
 語を足すときはこれらのファイルに行を足す。
+
+- magi.289: 読み上げ停止中は言語名の「(no TTS)」を付けない（TTS 一覧が空なら付けない）、トランシーバー画面の読み上げボタン（スピーカー A）を隠す。
+- magi.289: 設定「指向性マイク（2マイク・比較用）」を「ビームフォーミング（指向性マイク・2マイク）」に改名（設定 → 入力）。

@@ -120,6 +120,8 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         secondLanguageSelector = view.findViewById(R.id.second_lang_selector);
         exitButton = view.findViewById(R.id.exitButton);
         sound = view.findViewById(R.id.soundButton);
+        //magi.289: reading aloud is off (res tts_enabled=false): its button is not shown
+        if (!nie.translator.rtranslator.tools.TTS.enabled(view.getContext())) sound.setVisibility(View.GONE);
         microphone = view.findViewById(R.id.buttonMic);
         microphone.initialize(this, view.findViewById(R.id.leftLine), view.findViewById(R.id.centerLine), view.findViewById(R.id.rightLine));
         leftMicrophone = view.findViewById(R.id.buttonMicFirst);
