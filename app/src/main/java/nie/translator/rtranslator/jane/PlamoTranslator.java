@@ -139,7 +139,6 @@ public final class PlamoTranslator {
         // a conversation cleared (language change) while this runs: its turn is not added to the new one
         synchronized (this) { conversationAtStart = conversation; }
         skipConversation = noHistoryNext;   //magi.263: for this translation only (a phrase hit does not leave it set)
-        if ("ja".equals(src) && !noHistoryNext) nanoHandlesJaNe = false;   //magi.272: PLaMo translates ja -> ne itself again
         noHistoryNext = false;
         if ("ja".equals(src) && "ne".equals(tgt)) return jaToNe(text);
         if ("ne".equals(src) && "ja".equals(tgt)) return neToJa(text);
@@ -162,6 +161,9 @@ public final class PlamoTranslator {
         // then older forms in today's Japanese, and subjectless set phrases (手が離せない, お待たせしました) with
         // the subject stated. What the model reads; the history keeps what was said
         String m = JaIdioms.rewrite(JaNormalizer.modernize(JaAnswer.declines(q == null ? norm : JaAnswer.clarify(q, norm))));
+        //magi.273 (desk check of magi.272): PLaMo translates ja -> ne with the conversation again: its history slot is
+        //warmed again. Not on a phrase-book hit (「はい」 came between Nano's turns and turned the warm-up back on)
+        if (!skipConversation) nanoHandlesJaNe = false;
         List<Glossary.Term> terms = withSurnames(m, commonDropped(glossary.termsJaNe(m, null, MAX_TERMS)));
         JaNeTranslator.Candidate best = run("ja", "ne", m, terms);
         JaPerson.Person who = JaPerson.of(m);
