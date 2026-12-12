@@ -24,22 +24,26 @@ public final class CareFrameFix {
     private static final Map<String, String> PLACE = new HashMap<>(), ACT = new HashMap<>(), READ = new HashMap<>();
     private static final Set<String> VALID = new HashSet<>();
 
-    private static void put(Map<String, String> m, String... wordReading) {
-        for (int i = 0; i < wordReading.length; i += 2) m.put(wordReading[i], wordReading[i + 1]);
-    }
-
+    /** magi.288: the slot words are data (resources jane/care_frame_words.tsv: kind TAB word TAB reading), not code */
     static {
-        put(PLACE, "居室", "きょしつ", "トイレ", "といれ", "食堂", "しょくどう", "浴室", "よくしつ", "ベッド", "べっど",
-                "車椅子", "くるまいす", "ホール", "ほーる", "リビング", "りびんぐ", "お風呂", "おふろ", "洗面所", "せんめんじょ",
-                "部屋", "へや", "玄関", "げんかん", "ストレッチャー", "すとれっちゃー");
-        put(ACT, "お連れ", "おつれ", "誘導", "ゆうどう", "移乗", "いじょう", "介助", "かいじょ", "案内", "あんない", "お送り", "おおくり");
-        //readings of the words that may stand in a slot (the app has no reading dictionary): misheard forms, and
-        //right words near a slot word, so that they are seen as near and kept by VALID
-        put(READ, "教室", "きょうしつ", "今日室", "きょうしつ", "京室", "きょうしつ", "去室", "きょしつ", "遅れ", "おくれ",
-                "お追入れ", "おおいれ", "お釣れ", "おつれ", "お疲れ", "おつかれ", "お入れ", "おいれ", "お通し", "おとおし",
-                "お戻し", "おもどし", "お越し", "おこし", "移動", "いどう", "運動", "うんどう", "病室", "びょうしつ",
-                "温室", "おんしつ", "和室", "わしつ", "寝室", "しんしつ", "私室", "ししつ");
-        for (String v : new String[]{"お入れ", "病室", "和室", "温室", "寝室", "私室", "浴室", "運動", "お通し", "お戻し", "お越し", "移動"}) VALID.add(v);
+        try (java.io.InputStream in = CareFrameFix.class.getResourceAsStream("/jane/care_frame_words.tsv")) {
+            if (in != null) {
+                java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8));
+                for (String line; (line = r.readLine()) != null; ) {
+                    if (line.isEmpty() || line.startsWith("#")) continue;
+                    String[] f = line.split("\t", -1);
+                    if (f.length < 2 || f[1].isEmpty()) continue;
+                    String reading = f.length > 2 ? f[2] : "";
+                    switch (f[0]) {
+                        case "place": PLACE.put(f[1], reading); break;
+                        case "act": ACT.put(f[1], reading); break;
+                        case "read": READ.put(f[1], reading); break;
+                        case "valid": VALID.add(f[1]); break;
+                        default: break;
+                    }
+                }
+            }
+        } catch (java.io.IOException ignored) { }
     }
 
     private static final String PERSON = "(さん|様|さま)を";
