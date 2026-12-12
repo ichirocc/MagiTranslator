@@ -1733,9 +1733,6 @@ public class Recognizer extends NeuralNetworkApi {
     private boolean parakeetTried = false;
     /** when Parakeet last recognised (or was loaded): released after PARAKEET_IDLE_MS without use */
     private long parakeetUsedAt = 0;
-    /** magi.265: when the padded / unpadded comparison (parakeet_tail) last ran */
-    private long tailCompareAt = Long.MIN_VALUE / 2;
-    private static final long TAIL_COMPARE_EVERY_MS = 60_000;
     private static final long PARAKEET_IDLE_MS = 10 * 60_000L;
     /** set while Parakeet's result goes through notifyResult (arbitrate reads it) */
     private boolean compareFromParakeet = false;
@@ -1798,22 +1795,8 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     /** recognises a Japanese part with Parakeet and reports it as Whisper's result would be; false on an error */
-    /** magi.266: the padded / unpadded comparison waiting for the result to be delivered (recognition thread) */
-    private Runnable pendingTailCompare;
-
     private boolean recognizeWithParakeet(DataContainer data) {
-        pendingTailCompare = null;
-        boolean done = false;
-        try {
-            done = recognizeWithParakeetNow(data);
-            return done;
-        } finally {
-            //magi.266: the comparison's second encoder run after the result (it held the text and the translation back);
-            //not when Whisper recognises the part next (it would wait for the comparison)
-            Runnable c = pendingTailCompare;
-            pendingTailCompare = null;
-            if (c != null && done) c.run();
-        }
+        return recognizeWithParakeetNow(data);
     }
 
     private boolean recognizeWithParakeetNow(DataContainer data) {
@@ -1837,23 +1820,8 @@ public class Recognizer extends NeuralNetworkApi {
         boolean pad = ParakeetJa.tailPad(global);
         ParakeetJa.Result r = parakeet.transcribe(pad ? ParakeetJa.padded(data.data, ParakeetJa.TAIL_PAD_MILLIS) : data.data);
         if (r == null) return false;   //logged: Whisper recognises this part
-        if (pad && ParakeetJa.speechAtEnd(data.data) && SystemClock.elapsedRealtime() - tailCompareAt >= TAIL_COMPARE_EVERY_MS
-                && !nie.translator.rtranslator.voice_translation.neural_networks.translation.Translator.translationBusy()) {   //magi.290
-            //magi.259: measured before keeping the padding: the same part without it, logged beside
-            //magi.265: a second encoder run before the result: at most once a minute (a sample is enough to measure)
-            tailCompareAt = SystemClock.elapsedRealtime();
-            final ParakeetJa.Result r0 = r;
-            final ParakeetJa pk = parakeet;
-            pendingTailCompare = () -> {
-                long c0 = SystemClock.elapsedRealtime();
-                ParakeetJa.Result u = pk.transcribe(data.data);
-                if (u != null) android.util.Log.i("parakeet_tail", "speech at the end, " + (SystemClock.elapsedRealtime() - c0) + " ms: diff="
-                    + ParakeetJa.difference(r0.text, u.text) + (r0.text.equals(u.text) ? " same" : "")
-                    + " | padded: " + nie.translator.rtranslator.tools.PrivacyLog.text(r0.text.isEmpty() ? "(none)" : r0.text)
-                    + " (" + Math.round(r0.score * 100) / 100.0 + ") / unpadded: "
-                    + nie.translator.rtranslator.tools.PrivacyLog.text(u.text.isEmpty() ? "(none)" : u.text) + " (" + Math.round(u.score * 100) / 100.0 + ")");
-            };
-        }
+        //magi.293: the padded / unpadded comparison (parakeet_tail, magi.259-290) removed: the padding was measured, the
+        //second encoder run only cost CPU
         //magi.246 (Ken 12-11: quiet Japanese not recognised): the model leaves quiet speech out (trained to give nothing
         //for noise); nothing written, or too unsure: Whisper recognises the part as before Parakeet
         //magi.263 (device 12-11 16:48:43 / 16:48:52): Parakeet wrote nothing for a part with no voiced sound (rustling,
