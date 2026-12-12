@@ -427,6 +427,20 @@ public class Translator extends NeuralNetworkApi {
     /** per slot: prompt + translation tokens (PFML3 header, history, glossary, text, output) */
     private static final int PLAMO_CONTEXT_TOKENS = 2048;
 
+    /** magi.296: PLaMo's state for ja-vi in one line (license, installed variants, adapter), for the log */
+    private String plamoViStatus() {
+        java.io.File fd = global.getFilesDir();
+        boolean license = nie.translator.rtranslator.plamo.PlamoModels.isLicenseAccepted(fd);
+        StringBuilder inst = new StringBuilder();
+        for (nie.translator.rtranslator.plamo.PlamoModels.Variant v : nie.translator.rtranslator.plamo.PlamoModels.Variant.values())
+            if (nie.translator.rtranslator.plamo.PlamoModels.isInstalled(fd, v)) inst.append(inst.length() > 0 ? "+" : "").append(v.name());
+        boolean adapter = nie.translator.rtranslator.plamo.PlamoModels.adapter(fd) != null;
+        String verdict = !license ? "license not accepted" : inst.length() == 0 ? "model not installed"
+                : adapter ? "personal adapter installed (ja-ne only)" : "usable";
+        return verdict + " (license " + (license ? "accepted" : "not accepted") + ", installed " + (inst.length() == 0 ? "none" : inst)
+                + ", adapter " + (adapter ? "yes" : "no") + ")";
+    }
+
     /** magi.294: PLaMo serves Japanese <-> Vietnamese in place of HY-MT (installed, usable, no personal adapter) */
     private boolean plamoForJaVi() {
         return nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir()) != null
@@ -650,9 +664,12 @@ public class Translator extends NeuralNetworkApi {
      * 4.3 s, the sentence 9.5 s, the next one waited 4.2 s). Once per pair; skipped when HY-MT is not installed, when
      * memory is short (switchModelSync refuses), during a recognition or a translation (the next poll asks again).
      */
+    private volatile boolean plamoViLogged;
+
     public void preloadJaVi(CustomLocale a, CustomLocale b) {
         if (preloadJaViTried || a == null || b == null) return;
         boolean jaVi = ("ja".equals(a.getCode()) && "vi".equals(b.getCode())) || ("vi".equals(a.getCode()) && "ja".equals(b.getCode()));
+        if (jaVi && !plamoViLogged) { plamoViLogged = true; Log.i("plamo_vi", "ja-vi pair: PLaMo " + plamoViStatus()); }   //magi.296: at the screen's start
         if (!jaVi || !isHyMtDownloaded() || mode == HY_MT) return;
         if (plamoForJaVi()) { preloadJaViTried = true; Log.i("translation", "ja-vi: PLaMo translates, HY-MT not preloaded"); return; }   //magi.294
         if (translationLock.isLocked() || translating.get() > 0 || nie.translator.rtranslator.voice_translation.neural_networks.voice.Recognizer.isActive()) return;
@@ -1884,9 +1901,7 @@ public class Translator extends NeuralNetworkApi {
             //magi.294: Japanese <-> Vietnamese not answered by Nano or the phrase table: PLaMo before HY-MT; the user's
             //dictionaries and Tatoeba still win (looked up as on the HY-MT path)
             if (jaViPair && !nanoUsed && plamoDirect == null && !plamoForJaVi()) {   //magi.296: why HY-MT translates
-                java.io.File fd = global.getFilesDir();
-                Log.i("plamo_vi", "PLaMo not used: " + (!nie.translator.rtranslator.plamo.PlamoModels.isLicenseAccepted(fd) ? "license not accepted"
-                        : nie.translator.rtranslator.plamo.PlamoModels.usable(fd) == null ? "model not installed" : "personal adapter installed (ja-ne only)"));
+                Log.i("plamo_vi", "PLaMo not used: " + plamoViStatus());
             }
             if (jaViPair && !nanoUsed && plamoDirect == null && plamoForJaVi()
                     && !(global.isUseTranslationDictionaries() && performDictionaryTranslation(textToTranslate, inputLanguage, outputLanguage) != null)
