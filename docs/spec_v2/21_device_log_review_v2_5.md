@@ -91,3 +91,14 @@
 | 4 | 毎発話 cgroup の avc denied | 事実。`parakeet.rs` の features と CTC spotting が `available_parallelism()`（cgroup 読み）を毎回呼んでいた | **採用 magi.278**: `onnx::pool::cpu_count()`（sysfs・OnceLock）へ |
 | 5 | 介護語「静養→整容」「おつるし→お連れし」 | 録音 114115 で確認 | **採用 magi.278**: `CareFrameFix.grooming`（洗面/洗顔/化粧/歯磨き/整髪がある文のみ。「ゆっくり静養」は不変、テスト追加） |
 | 6 | Whisper 起動を voiced reads ≥4 に締める | 114117 は voiced 3 / max 0.93 で Whisper 795 ms →「バター。」幻覚だが後段で破棄済み。短い「はい」等の取りこぼし回復を失うリスクの方が大きい | 保留（同型が溜まれば再測定） |
+
+## 10. 追補（AudioRing 境界＋magi.275 ログ細部 6 件）
+
+| # | 指摘 | 照合結果 | 判定 |
+|---|---|---|---|
+| 1 | AudioRing tail==head で全消失（`>` 判定） | 現行 L51 は `tail >= head`（magi.212 で修正済み）。例 head=0,oldTail=900→tail=0,jumped で head=1 | 既対応 |
+| 2 | 折り返し後の2回目 read 失敗で head 補正を通らず return | 現行は size2<=0 でも return せず補正へ進む（magi.212） | 既対応 |
+| 3 | 定型文ヒットで古い lastStats を出力 | 事実（PLaMo 未実行なのにプリロードの値）。ログのみの誤計測 | **採用 magi.279**: phrase 時は「PLaMo not run」と出す |
+| 4 | recorder started 多重発火 | `startVoiceRecorder` は `startIfIdle`（録音中は何もしない）、手動モードでは開かない。ログ行が先に出るだけ | 誤り・変更なし |
+| 5 | Parakeet 空→Whisper にプロンプト注入で幻覚 | 事実（「バター。」12-11/12-12、「ビクラム」も同型）。Parakeet 空は大半がノイズ | **採用 magi.279**: `parakeetEmpty` 時はプロンプト無し |
+| 6 | 起動時 Whisper を Parakeet より先に全展開 | Whisper は Parakeet 空/不確実時のフォールバックで即必要。読込はバックグラウンドで操作を待たせず、メモリ余裕あり（avail 5 GB）。遅延化すると初回フォールバックが +1.5 s | 不採用 |

@@ -870,7 +870,9 @@ public class Recognizer extends NeuralNetworkApi {
                     }
                     //the previous text of the same recording as the prompt (Whisper's condition_on_previous_text)
                     int[] prompt = null;
-                    if (batchSize == 1 && !data.neDual && !data.noPrompt) {
+                    //magi.279: not after Parakeet wrote nothing (device 12-12 11:41:17 and 12-11 16:54:41: 「バター。」 from
+                    //rustling, 「ビクラム」 from the name hint): Parakeet empty is mostly noise, and a prompt gives Whisper words to write
+                    if (batchSize == 1 && !data.neDual && !data.noPrompt && !data.parakeetEmpty) {
                         int[] previous = data.contextKey != 0 ? promptContext.promptFor(data.contextKey, bareLanguage(data.languageCode)) : null;
                         //registered names (古田さん ...) first: Whisper writes what its prompt spelled (Japanese only)
                         prompt = NameHints.join("ja".equals(bareLanguage(data.languageCode)) ? nameHintTokens() : null, previous);
