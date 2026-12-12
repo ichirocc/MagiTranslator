@@ -49,7 +49,7 @@ public final class CareFrameFix {
     //the wheelchair on 12-08 07:19-07:20 (ペットから車椅子 from Gemini and Whisper, ベット, 車いす, くるまいす); the
     //person may be followed by を, が or の (Gemini: 古田さんがベッドから...); the place words are written right
     private static final String TRANSFER_PLACE = "ベッド|ベット|ペット|車椅子|車いす|くるまいす|クルマイス|ストレッチャー";
-    private static final Pattern TRANSFER = Pattern.compile("(さん|様|さま)([をがの])((?:" + TRANSFER_PLACE + ")から(?:" + TRANSFER_PLACE + ")に)(移し|移動し|移動|異常し|以上し|移乗し|移乗)(て|ます)");
+    private static final Pattern TRANSFER = Pattern.compile("(さん|様|さま)([をがの]、?)((?:" + TRANSFER_PLACE + ")から(?:" + TRANSFER_PLACE + ")に)(移し|移動し|移動|異常し|以上し|移乗し|移乗)(て|ます)");
     private static final Pattern BED = Pattern.compile("ベット|ペット"), CHAIR = Pattern.compile("車いす|くるまいす|クルマイス");
 
     /** @param changes when not null, gets "rule before->after" for each change (the log) */
