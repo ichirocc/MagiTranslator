@@ -13,6 +13,9 @@ public class NanoViCheckTest {
         eq("ja->vi fullwidth digit", NanoViCheck.checkJaToVi("３時に来てください。", "Hãy đến lúc 3 giờ."), true);
         eq("ja->vi negation ok", NanoViCheck.checkJaToVi("薬を飲まないでください。", "Đừng uống thuốc."), true);
         eq("ja->vi negation lost", NanoViCheck.checkJaToVi("薬を飲まないでください。", "Hãy uống thuốc."), false);
+        eq("ja->vi しかない not negation (magi.291)", NanoViCheck.checkJaToVi("パワーを使うしかないね。", "Phải dùng sức thôi."), true);
+        eq("ja->vi かもしれない not negation", NanoViCheck.checkJaToVi("雨が降るかもしれません。", "Có thể trời sẽ mưa."), true);
+        eq("ja->vi real negation still checked", NanoViCheck.checkJaToVi("しかないと言わないでください。", "Hãy nói."), false);
         eq("ja->vi 少ない not negation", NanoViCheck.checkJaToVi("水が少ないです。", "Nước ít."), true);
         eq("ja->vi kana left", NanoViCheck.checkJaToVi("おむつを交換しましょう。", "Hãy thay おむつ."), false);
         eq("ja->vi copied", NanoViCheck.checkJaToVi("はい", "はい"), false);

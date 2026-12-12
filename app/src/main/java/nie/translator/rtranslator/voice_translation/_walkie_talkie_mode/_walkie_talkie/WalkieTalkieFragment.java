@@ -370,6 +370,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
             if (tr != null) {
                 tr.preloadJaNe(global.getFirstLanguage(true), global.getSecondLanguage(true));   //once; nothing for other pairs
                 tr.preloadJaVi(global.getFirstLanguage(true), global.getSecondLanguage(true));   //magi.204: HY-MT, once for ja<->vi
+                tr.preloadAsrTerms(global.getFirstLanguage(true), global.getSecondLanguage(true));   //magi.291: dictionaries for Parakeet, any pair
                 on = tr.isGettingReady();
             }
             if (gettingReadyIcon != null) gettingReadyIcon.setVisibility(on ? View.VISIBLE : View.GONE);

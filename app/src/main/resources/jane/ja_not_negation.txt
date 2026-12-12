@@ -1,0 +1,32 @@
+# magi.291: ない / ません inside these is not a negation (NanoViCheck: "negation lost" is not checked for them).
+# One per line, matched as plain text; longer forms first.
+# words with ない that are not a negation (before magi.291 in the code)
+少ない
+危ない
+もったいない
+汚い
+# negative in form, affirmative in meaning
+しかない
+しかありません
+かもしれない
+かもしれません
+に違いない
+に違いありません
+違いない
+ざるを得ない
+ざるをえない
+じゃないか
+じゃないですか
+ではないか
+ではないですか
+ではないでしょうか
+じゃないでしょうか
+なければならない
+なければなりません
+なければいけない
+なければいけません
+ないといけない
+ないといけません
+なくてはいけない
+なくてはいけません
+なくてはならない
