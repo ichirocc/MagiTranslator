@@ -1987,6 +1987,10 @@ public class Recognizer extends NeuralNetworkApi {
             //if the correctedText contains a "..." we remove it
             correctedText = correctedText.replace("...", "");
         }
+        if (!correctedText.equals(UNDEFINED_TEXT) && WhisperQuirks.madeUpText(correctedText)) {
+            android.util.Log.i("result", "dropped: a text Whisper makes up (whisper_made_up.txt)");   //magi.296
+            correctedText = UNDEFINED_TEXT;
+        }
         if (!correctedText.equals(UNDEFINED_TEXT) && isSongTranscript(correctedText)) {
             correctedText = UNDEFINED_TEXT;   //a song: not translated
         }

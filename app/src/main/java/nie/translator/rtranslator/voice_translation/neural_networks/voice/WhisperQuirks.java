@@ -71,4 +71,28 @@ public final class WhisperQuirks {
         }
         return b.toString();   //desk check: empty quotes 「」 were kept and translated
     }
+
+    /** magi.296: patterns of texts Whisper makes up (data: /jane/whisper_made_up.txt) */
+    private static final java.util.List<Pattern> MADE_UP = loadMadeUp();
+
+    private static java.util.List<Pattern> loadMadeUp() {
+        java.util.List<Pattern> out = new java.util.ArrayList<>();
+        try (java.io.InputStream in = WhisperQuirks.class.getResourceAsStream("/jane/whisper_made_up.txt")) {
+            if (in == null) return out;
+            java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8));
+            for (String line; (line = r.readLine()) != null; ) {
+                line = line.trim();
+                if (line.isEmpty() || line.startsWith("#")) continue;
+                try { out.add(Pattern.compile(line)); } catch (RuntimeException ignored) { }   //a broken line is skipped
+            }
+        } catch (java.io.IOException ignored) { }
+        return out;
+    }
+
+    /** magi.296: whether the text has one of Whisper's made-up forms (the whole text is then dropped) */
+    public static boolean madeUpText(String text) {
+        if (text == null) return false;
+        for (Pattern p : MADE_UP) if (p.matcher(text).find()) return true;
+        return false;
+    }
 }
