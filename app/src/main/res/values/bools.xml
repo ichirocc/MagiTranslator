@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- magi.285: 読み上げ (TTS)。false の間は TTS エンジンに接続しない（ユーザー指示 12-12: 読み上げ不要） -->
+    <bool name="tts_enabled">false</bool>
+</resources>

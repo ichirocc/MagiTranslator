@@ -78,7 +78,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p /tmp/jt
-          javac -encoding UTF-8 -d /tmp/jt app/src/main/java/nie/translator/rtranslator/jane/*.java app/src/main/java/nie/translator/rtranslator/jane/ir/*.java app/src/main/java/nie/translator/rtranslator/jane/text/*.java \
+          mkdir -p /tmp/jt && cp -r app/src/main/resources/. /tmp/jt/ && javac -encoding UTF-8 -d /tmp/jt app/src/main/java/nie/translator/rtranslator/jane/*.java app/src/main/java/nie/translator/rtranslator/jane/ir/*.java app/src/main/java/nie/translator/rtranslator/jane/text/*.java \
             app/src/main/java/nie/translator/rtranslator/downloader/ZipSafety.java \
             app/src/test/java/nie/translator/rtranslator/jane/JaNeLibraryTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/CareRegisterTest.java \

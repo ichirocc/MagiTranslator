@@ -296,6 +296,7 @@ public class Global extends Application {
      * and this device has no Nepali TTS voice. Translation is still shown; it is simply not spoken.
      */
     public void notifyTtsUnavailableOnce(@Nullable CustomLocale outputLanguage, @Nullable ArrayList<CustomLocale> ttsLanguages) {
+        if (!nie.translator.rtranslator.tools.TTS.enabled(this)) return;   //magi.285: reading aloud is off, nothing to tell
         if (outputLanguage == null || !"ne".equals(outputLanguage.getLanguage())) return;
         if (ttsLanguages != null && CustomLocale.containsLanguage(ttsLanguages, outputLanguage)) return;
         final SharedPreferences sharedPreferences = getSharedPreferences("default", Context.MODE_PRIVATE);

@@ -18,6 +18,7 @@ public final class NePostEditor {
         t = collapseRepeats(SPACES.split(t.trim()));
         t = NEVER_DOUBLED.matcher(t).replaceAll("$1");   // कृपया कृपया जाँच गरिदिनुहोला
         t = DOUBLED_POSTPOSITION.matcher(t).replaceAll("$1");   // magi.210: बिरामीलाईलाई (device 12-09)
+        t = NeWordFix.fix(t);   // magi.283: Hindi words, from the data file
         return t.trim();
     }
 
