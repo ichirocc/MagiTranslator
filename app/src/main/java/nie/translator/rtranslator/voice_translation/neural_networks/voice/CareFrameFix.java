@@ -80,15 +80,35 @@ public final class CareFrameFix {
         return grooming(out.toString(), changes);
     }
 
-    /** magi.278 (device 12-12 11:41:15): in a grooming sentence (洗面 / 洗顔 / 化粧 / 歯磨き / 整髪) 静養 is 整容, and
-     *  洗面台(所)前に おつるし is お連れし. Only with those words present, so 静養 elsewhere (rest) stays. */
-    private static final Pattern GROOM_CTX = Pattern.compile("洗面|洗顔|化粧|歯磨き|整髪");
-    private static final Pattern OTSURESHI = Pattern.compile("(洗面(?:台|所)(?:の)?前に)おつるし");
+    /** magi.282: context rules from the data file jane/asr_context_fix.tsv (name, context regex, wrong regex,
+     *  replacement): applied only when the context is in the sentence. The words live in the data, not here */
+    private static final List<Pattern[]> CONTEXT_RULES = new java.util.ArrayList<>();
+    private static final List<String[]> CONTEXT_TEXT = new java.util.ArrayList<>();
+    static {
+        try (java.io.InputStream in = CareFrameFix.class.getResourceAsStream("/jane/asr_context_fix.tsv")) {
+            if (in != null) {
+                java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8));
+                for (String line; (line = r.readLine()) != null; ) {
+                    if (line.isEmpty() || line.startsWith("#")) continue;
+                    String[] f = line.split("\t", -1);
+                    if (f.length < 4) continue;
+                    try {
+                        CONTEXT_RULES.add(new Pattern[]{Pattern.compile(f[1]), Pattern.compile(f[2])});
+                        CONTEXT_TEXT.add(new String[]{f[0], f[3]});
+                    } catch (RuntimeException ignored) { }   //a bad line is skipped, the others still apply
+                }
+            }
+        } catch (java.io.IOException ignored) { }
+    }
     static String grooming(String s, List<String> changes) {
-        if (!GROOM_CTX.matcher(s).find()) return s;
-        String r = OTSURESHI.matcher(s).replaceAll("$1お連れし");
-        if (r.contains("静養")) r = r.replace("静養", "整容");
-        if (changes != null && !r.equals(s)) changes.add("grooming " + s.length() + " chars");
+        String r = s;
+        for (int i = 0; i < CONTEXT_RULES.size(); i++) {
+            Pattern[] p = CONTEXT_RULES.get(i);
+            if (!p[0].matcher(r).find()) continue;
+            String next = p[1].matcher(r).replaceAll(CONTEXT_TEXT.get(i)[1]);
+            if (changes != null && !next.equals(r)) changes.add(CONTEXT_TEXT.get(i)[0] + " " + r.length() + " chars");
+            r = next;
+        }
         return r;
     }
 
