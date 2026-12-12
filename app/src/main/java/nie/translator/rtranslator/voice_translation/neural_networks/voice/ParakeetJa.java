@@ -187,6 +187,14 @@ final class ParakeetJa {
     }
 
     /** loads the sessions and the preprocessing tables; null when something is missing or broken (logged) */
+    /** magi.284: which download the files are (the log shows it): v4 has the CTC head (name spotting), v3 the
+     *  split prediction / joint networks, v2 neither */
+    static String modelVersion(File d) {
+        if (new File(d, "ctc_w.bin").isFile() && new File(d, "ctc_b.bin").isFile()) return "model v4 (CTC head: name spotting on)";
+        if (split(d)) return "model v3 (no CTC head: name spotting off, re-download for v4)";
+        return "model v2 (re-download for v4)";
+    }
+
     @Nullable
     static ParakeetJa load(Context c, OrtEnvironment env) {
         long t0 = System.currentTimeMillis();
@@ -204,7 +212,7 @@ final class ParakeetJa {
                 } catch (IOException e) {
                     p.vocab = new String[0];
                 }
-                Log.i(TAG, "loaded in " + (System.currentTimeMillis() - t0) + " ms (native: features, encoder and decoding in one call)");
+                Log.i(TAG, "loaded in " + (System.currentTimeMillis() - t0) + " ms (native: features, encoder and decoding in one call), " + modelVersion(d));
                 return p;
             }
             Log.w(TAG, "native not loaded: the sessions as before");
@@ -253,7 +261,7 @@ final class ParakeetJa {
             if (p.joint != null) {
                 if (ei.length < 2 || p.predNet.getInputNames().size() < 3 || p.joint.getInputNames().size() < 2) { Log.w(TAG, "unexpected inputs of the split decoder"); p.close(); return null; }
                 p.encIn0 = pick(ei, "audio_signal", 0); p.encIn1 = pick(ei, "length", 1);
-                Log.i(TAG, "loaded in " + (System.currentTimeMillis() - t0) + " ms (split decoder; vocab " + p.vocabSize + ", durations " + java.util.Arrays.toString(p.durations) + ")");
+                Log.i(TAG, "loaded in " + (System.currentTimeMillis() - t0) + " ms, " + modelVersion(d) + " (split decoder; vocab " + p.vocabSize + ", durations " + java.util.Arrays.toString(p.durations) + ")");
                 return p;
             }
             String[] di = p.decoderJoint.getInputNames().toArray(new String[0]);
@@ -262,7 +270,7 @@ final class ParakeetJa {
             p.encIn0 = pick(ei, "audio_signal", 0); p.encIn1 = pick(ei, "length", 1);
             p.djEnc = pick(di, "encoder_outputs", 0); p.djTarget = pick(di, "targets", 1); p.djTargetLen = pick(di, "target_length", 2);
             p.djS1 = pick(di, "input_states_1", 3); p.djS2 = pick(di, "input_states_2", 4);
-            Log.i(TAG, "loaded in " + (System.currentTimeMillis() - t0) + " ms (vocab " + p.vocabSize + ", durations " + java.util.Arrays.toString(p.durations) + ")");
+            Log.i(TAG, "loaded in " + (System.currentTimeMillis() - t0) + " ms, " + modelVersion(d) + " (vocab " + p.vocabSize + ", durations " + java.util.Arrays.toString(p.durations) + ")");
             return p;
         } catch (Exception | OutOfMemoryError e) {
             Log.w(TAG, "not loaded: " + e);
