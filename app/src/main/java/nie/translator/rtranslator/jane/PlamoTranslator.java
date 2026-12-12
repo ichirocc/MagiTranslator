@@ -26,7 +26,7 @@ public final class PlamoTranslator {
     static final int SLOT_JA_NE = 0, SLOT_NE_JA = 1;
     /** retries without the conversation (both directions). Device log (magi.56): the retry in the direction's slot
      *  evicted its cached history, and the next sentence read 557-765 prompt tokens again (7.8-14.3 s). */
-    static final int SLOT_RETRY = 2;
+    public static final int SLOT_RETRY = 2;
     /** true while the calls after the first (history) one run: they go to {@link #SLOT_RETRY} */
     private boolean retrying;
     static final int MAX_TERMS = 24;
