@@ -26,6 +26,7 @@ public class GuiMessage implements Parcelable {
     private boolean isMine;
     private boolean isFinal;
     private long messageID = -1;
+    private long time = System.currentTimeMillis();   //magi.302: when the message was made, shown under the bubble
     private CustomLocale sourceLanguage;    //the language of the original transcription (message -> textToTranslate)
     private CustomLocale contentLanguage;   //the language of the message translated (message -> data)
 
@@ -99,6 +100,7 @@ public class GuiMessage implements Parcelable {
         isFinal = in.readByte() != 0;
         sourceLanguage = in.readSerializable(CustomLocale.class.getClassLoader(), CustomLocale.class);
         contentLanguage = in.readSerializable(CustomLocale.class.getClassLoader(), CustomLocale.class);
+        time = in.readLong();
     }
 
     @Override
@@ -114,6 +116,11 @@ public class GuiMessage implements Parcelable {
         parcel.writeByte((byte) (isFinal ? 1 : 0));
         parcel.writeSerializable(sourceLanguage);
         parcel.writeSerializable(contentLanguage);
+        parcel.writeLong(time);
+    }
+
+    public long getTime() {
+        return time;
     }
 
     public long getMessageID() {

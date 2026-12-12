@@ -262,6 +262,7 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         private final android.content.res.ColorStateList mainColors;
         private final android.content.res.ColorStateList subColors;
         protected ImageView ttsButton;
+        protected TextView timeView;
         protected CardView container;
 
         @SuppressLint("ClickableViewAccessibility")
@@ -278,6 +279,7 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             mainColors = text.getTextColors();
             subColors = originalTextToBeTranslated.getTextColors();
             ttsButton = itemView.findViewById(R.id.tts_button);
+            timeView = itemView.findViewById(R.id.message_time);
 
             // Gesture Detector for sighted users
             GestureDetector gestureDetector = new GestureDetector(itemView.getContext(), new GestureDetector.SimpleOnGestureListener() {
@@ -341,6 +343,7 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             small.setTypeface(null, android.graphics.Typeface.NORMAL);
             big.setTextColor(mainColors);
             small.setTextColor(subColors);
+            if (timeView != null) timeView.setText(timeLabel(message.getTime(), System.currentTimeMillis()));
             // Bind message text
             setText(message.getMessage().getTextToTranslate(), message.getMessage().getText());
             // Bind tts button status and listener
@@ -353,6 +356,16 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
         private static final float JA_SCALE = 1.15f;
         private static final float OTHER_SCALE = 0.95f;
+
+        /** magi.302: "9:02" for today, "12/11 9:02" for an earlier day (the date stands in for a day divider) */
+        static String timeLabel(long time, long now) {
+            java.util.Calendar a = java.util.Calendar.getInstance(), b = java.util.Calendar.getInstance();
+            a.setTimeInMillis(time); b.setTimeInMillis(now);
+            String hm = a.get(java.util.Calendar.HOUR_OF_DAY) + ":" + String.format(java.util.Locale.ROOT, "%02d", a.get(java.util.Calendar.MINUTE));
+            boolean sameDay = a.get(java.util.Calendar.YEAR) == b.get(java.util.Calendar.YEAR)
+                    && a.get(java.util.Calendar.DAY_OF_YEAR) == b.get(java.util.Calendar.DAY_OF_YEAR);
+            return sameDay ? hm : (a.get(java.util.Calendar.MONTH) + 1) + "/" + a.get(java.util.Calendar.DAY_OF_MONTH) + " " + hm;
+        }
 
         private static boolean isJa(CustomLocale l) {
             return l != null && "ja".equals(l.getLanguage());
