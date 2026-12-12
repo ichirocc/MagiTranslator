@@ -141,3 +141,9 @@
 - 「ご自分で行っていただきます」の主語ずれ（職員への申し送りか本人への依頼か）は文だけでは決まらないため保留。
 
 - magi.284: Parakeet の読み込みログに版を出す（`loaded in … ms, model v4 (CTC head: name spotting on)` / v3 / v2）。v4 は ctc_w.bin・ctc_b.bin の有無で判定。
+
+## 15. 読み上げ停止 magi.285（ユーザー指示 12-12）
+
+- `res/values/bools.xml` の `tts_enabled=false`（設定値はデータ側）。false の間は TTS エンジンに接続しない（起動時・画面表示ごとの `TextToSpeech: bound` が消える）。
+- 対応可能言語は空で返す→翻訳後の読み上げは呼ばれず、マイク再開は既存の「読み上げ不可」経路。「ネパール語の音声が無い」通知も出さない。
+- 読み上げのコードは残す（true に戻せば復帰）。

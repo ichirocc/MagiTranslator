@@ -40,7 +40,13 @@ public class TTS {
     private static final Object lock = new Object();
 
 
+    /** magi.285: whether reading aloud is on (res/values/bools.xml tts_enabled): off, no TTS engine is bound */
+    public static boolean enabled(Context context) {
+        try { return context.getResources().getBoolean(nie.translator.rtranslator.R.bool.tts_enabled); } catch (RuntimeException e) { return true; }
+    }
+
     public TTS(Context context, final InitListener listener) {
+        if (!enabled(context)) { tts = null; return; }   //inactive: speak() and the others do nothing
         tts = new TextToSpeech(context, new TextToSpeech.OnInitListener() {
             @Override
             public void onInit(int status) {
@@ -149,6 +155,10 @@ public class TTS {
     }
 
     public static void getSupportedLanguages(Context context, SupportedLanguagesListener responseListener){
+        if (!enabled(context)) {   //magi.285: no engine to ask: no voices, no error
+            if (responseListener != null) new android.os.Handler(Looper.getMainLooper()).post(() -> responseListener.onLanguagesListAvailable(new ArrayList<>()));
+            return;
+        }
         synchronized (lock) {
             if (responseListener != null) {
                 supportedLanguagesListeners.addLast(responseListener);
