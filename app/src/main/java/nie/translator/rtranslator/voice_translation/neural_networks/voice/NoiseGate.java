@@ -98,10 +98,18 @@ public final class NoiseGate {
      * Adds a block and updates the background. Call it for every block, except while the app itself is speaking
      * (its own voice is not the room's sound).
      */
-    public void observe(double blockRms) {
+    public void observe(double blockRms) { observe(blockRms, false); }
+
+    /**
+     * magi.292: as {@link #observe(double)}; {@code voiceHeard} = the VAD heard speech in this block. Such a block is
+     * not taken as the room's quiet level even when under the threshold: a speaker just under it (a TV raised the
+     * background) otherwise fed the quiet median with their own voice, the threshold rose further and they were
+     * never heard again (device magi.287: three periods without a response next to a TV).
+     */
+    public void observe(double blockRms, boolean voiceHeard) {
         boolean near = isNear(blockRms);
         all.add(blockRms);
-        if (!near) notNear.add(blockRms);
+        if (!near && !voiceHeard) notNear.add(blockRms);
         // the percentile of every block only once there is about a second of them: from the first few blocks
         // alone (someone talking as the mic opens) it would be the speech's own level
         double p = all.count >= MIN_BLOCKS_FOR_PERCENTILE ? all.percentile(PERCENTILE) : 0;
@@ -137,11 +145,21 @@ public final class NoiseGate {
             if (count < WINDOW_BLOCKS) count++;
         }
 
+        void clear() { count = 0; next = 0; }
+
         double percentile(int pct) {
             System.arraycopy(values, 0, sorted, 0, count);
             Arrays.sort(sorted, 0, count);
             return sorted[Math.min(count - 1, (count * pct) / 100)];
         }
+    }
+
+    /** magi.292: forgets the room (a listening that starts again after the screen was left may be in another room) */
+    public void reset() {
+        all.clear(); notNear.clear();
+        background = MIN_BACKGROUND * 2;
+        threshold = background * ratio;
+        nearRun = 0;
     }
 
     /** the level a block needs to be near speech now */

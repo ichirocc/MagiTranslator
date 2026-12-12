@@ -113,8 +113,9 @@ public class PhraseSplitTest {
         yes(held.size() == 2 && held.get(1) > held.get(0) * 2, "backlog: sentences 2 and 3 handed on together at the end: " + held);
         // conversation mode: idle for 3 minutes ends the recording
         yes(!PhraseSplit.idleTooLong(t + 60_000, t, t - 1000), "1 min without speech: listening goes on");
-        yes(PhraseSplit.idleTooLong(t + PhraseSplit.KEEP_LISTENING_IDLE_MILLIS + 1, t, t - 1000), "3 min without speech: ends");
-        yes(PhraseSplit.idleTooLong(t + PhraseSplit.KEEP_LISTENING_IDLE_MILLIS + 1, 0, t), "nothing said since the start: ends after 3 min");
+        yes(!PhraseSplit.idleTooLong(t + 5 * 60_000, t, t - 1000), "5 min without speech (pocket): listening goes on");
+        yes(PhraseSplit.idleTooLong(t + PhraseSplit.KEEP_LISTENING_IDLE_MILLIS + 1, t, t - 1000), "10 min without speech: ends");
+        yes(PhraseSplit.idleTooLong(t + PhraseSplit.KEEP_LISTENING_IDLE_MILLIS + 1, 0, t), "nothing said since the start: ends after 10 min");
         yes(PhraseSplit.leadInSamples(100, 16000) == 100, "lead-in never longer than the part");
         yes(PhraseSplit.silenceKeepSamples(16000) == 80000, "conversation mode keeps 5 s of silence before speech");
         // a part cut in the middle of a sentence waits for the next one

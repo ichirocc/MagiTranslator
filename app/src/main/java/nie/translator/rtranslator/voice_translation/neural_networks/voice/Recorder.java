@@ -131,6 +131,8 @@ public class Recorder {
     private final boolean useBluetoothHeadset;
     /** near speech vs the sound of the room (audio thread only, through isHearingVoice) */
     private final NoiseGate noiseGate;
+    /** magi.292: set when manual mode starts again, consumed on the audio thread */
+    private volatile boolean gateResetPending = false;
     private volatile AudioDeviceInfo connectedBleHeadset = null;   //magi.212: device callback (main), destroy and the audio thread
     private AudioDeviceCallback audioDeviceCallback;
     AudioManager audioManager;
@@ -361,6 +363,7 @@ public class Recorder {
         // onVoiceEnd() on its way out if an utterance was in progress. No callback is
         // invoked from this thread, so there is no cross-thread callback race.
         if (manualMode) {
+            gateResetPending = true;   //magi.292: the screen came back (maybe another room): the gate learns it anew
             Log.d(TAG, "manual mode activating");
             stop();
             Log.d(TAG, "manual mode activated");
@@ -1199,9 +1202,13 @@ public class Recorder {
             // utterance ran to the 29 s cap (device 2026-12-02: a 2 s sentence ended 28 s after the press)
             double level = NoiseGate.rms(buffer, begin, end);
             if (level > windowMaxLevel) windowMaxLevel = level;   //for the "silence dropped" line
+            if (gateResetPending) { gateResetPending = false; noiseGate.reset(); Log.i(TAG, "noise gate reset (listening again)"); }
             boolean near = noiseGate.isNear(level);
-            if (!isSystemSpeaking) noiseGate.observe(level);
-            if (vad != null && near && anySpeechChunk(buffer, begin, end)) {
+            boolean voiceHeard = vad != null && anySpeechChunk(buffer, begin, end);
+            //magi.292: a read the VAD hears as speech is not the room's quiet level (a speaker under the threshold next
+            //to a TV raised it with their own voice: desk sim TV 450 + speaker 600, heard 4% -> 68%)
+            if (!isSystemSpeaking) noiseGate.observe(level, voiceHeard);
+            if (near && voiceHeard) {
                 long t = System.currentTimeMillis();
                 //magi.212: the first speech since the last cut (the minimum part length counts from here)
                 if (manualLastSpeechMillis <= phraseCutMillis || partSpeechStartMillis <= phraseCutMillis) {
