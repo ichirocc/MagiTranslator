@@ -68,3 +68,15 @@
 | 動的 INT8 の per-tensor スケールが突発ノイズで潰れる | 推測のみ。量子化は各層の活性化に対してで、入力の 1 フレームが直接スケールを決めるわけではない。fp32 との雑音録音比較が要るため保留 |
 | Nano の「用語は必ず使う」が多義語で誤訳を強制 | 検証での強制（required）は magi.203/207/237 で辞書の短い語と名前だけに絞り済み（利用者辞書・長い説明・カタカナはヒント）。プロンプト文言の緩和は Nano キャッシュ作り直しを伴うため保留 |
 | PLaMo slot=2 に REST の下書きデータがない | **事実・採用（magi.275）**。Nano 時の ja→ne は slot=2 のフォールバックなので Nepali データを slot=2 にも設定。訳文は不変（REST） |
+
+## 8. 追補（GitHub issue 由来 5 件の机上照合）
+
+| # | 指摘 | 照合結果 | 判定 |
+|---|---|---|---|
+| 1 | Nano BUSY(9)/バッテリー枠で固定1時間停止 | `AiCoreGate` が Google の `retryDelay` を優先し、無い時のみ1時間。BUSY は retryDelay 付きのみ共有停止。NanoJaNe に固定時間なし | 既対応・変更なし |
+| 2 | 長い無音で予測網(LSTM)状態が固着 | `parakeet.rs decode` は発話ごとに状態0・blank から開始（hotword も `reset`）。発話をまたいで状態を持ち越さない | 誤り・変更なし |
+| 3 | 末尾パディング/長さ処理 | encoder に実フレーム長 `length` を渡し、出力の有効長で decode を打ち切る。正規化は音声区間のみ（magi.267, NeMo #15562 準拠） | 既対応・変更なし |
+| 4 | Rust PLaMo に swa_full が必要 | Rust 版 KV はセルを削除せず SWA はマスクのみ（`model.rs` の可視判定）＝ swa_full 相当。キャッシュ再利用は壊れない | 既対応・変更なし |
+| 5 | ビームサーチは罠 | greedy を維持（ビーム未使用） | 方針一致・変更なし |
+
+補足: magi.276 で boost-over-blank の A/B（step 制限・blank マージン）を端末音声37本で測定。全件 off と同一出力のため不採用（`AB_MODE=0` 既定、計測ツール `examples/parakeet_ab.rs` のみ残す）。
