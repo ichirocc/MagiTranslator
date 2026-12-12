@@ -140,9 +140,22 @@ public final class PhraseSplit {
     }
 
     /** replies and calls that are words on their own (はい, うん, 待って): not taken as noise unless very unsure */
-    static final java.util.Set<String> SHORT_REPLIES = new java.util.HashSet<>(java.util.Arrays.asList(
-            "はい", "はーい", "うん", "ええ", "いいえ", "いや", "ううん", "そう", "そうそう", "あった", "ない", "だめ", "ダメ",
-            "待って", "まって", "ちょっと", "大丈夫", "痛い", "いたい", "ここ", "どこ", "なに", "何", "おいしい", "もう", "まだ", "いいよ", "眠い", "ねむい"));   //magi.216: 眠い, いいよ (device recordings)
+    //magi.288: the words are data (resources jane/short_replies.txt, one per line), not code
+    static final java.util.Set<String> SHORT_REPLIES = loadWords("/jane/short_replies.txt");
+
+    static java.util.Set<String> loadWords(String path) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        try (java.io.InputStream in = PhraseSplit.class.getResourceAsStream(path)) {
+            if (in != null) {
+                java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8));
+                for (String line; (line = r.readLine()) != null; ) {
+                    line = line.trim();
+                    if (!line.isEmpty() && !line.startsWith("#")) out.add(line);
+                }
+            }
+        } catch (java.io.IOException ignored) { }
+        return out;
+    }
     /** ... down to this score (real ones were seen at -1.5; below -2.0 everything is dropped anyway) */
     static final double REPLY_MIN_SCORE = -1.6;
 
