@@ -436,15 +436,15 @@ public class Translator extends NeuralNetworkApi {
             if (nie.translator.rtranslator.plamo.PlamoModels.isInstalled(fd, v)) inst.append(inst.length() > 0 ? "+" : "").append(v.name());
         boolean adapter = nie.translator.rtranslator.plamo.PlamoModels.adapter(fd) != null;
         String verdict = !license ? "license not accepted" : inst.length() == 0 ? "model not installed"
-                : adapter ? "personal adapter installed (ja-ne only)" : "usable";
+                : "usable";
         return verdict + " (license " + (license ? "accepted" : "not accepted") + ", installed " + (inst.length() == 0 ? "none" : inst)
                 + ", adapter " + (adapter ? "yes" : "no") + ")";
     }
 
     /** magi.294: PLaMo serves Japanese <-> Vietnamese in place of HY-MT (installed, usable, no personal adapter) */
     private boolean plamoForJaVi() {
-        return nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir()) != null
-                && nie.translator.rtranslator.plamo.PlamoModels.adapter(global.getFilesDir()) == null;   //the adapter is trained on ja-ne only: not measured on vi
+        //magi.296 (owner 12-12): the personal adapter in use is trained on Nepali and Vietnamese: it no longer blocks ja-vi
+        return nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir()) != null;
     }
 
     /**
@@ -457,7 +457,7 @@ public class Translator extends NeuralNetworkApi {
     @Nullable
     private String translateJaViWithPlamo(String text, String src, String tgt) {
         java.io.File model = nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir());
-        if (model == null || nie.translator.rtranslator.plamo.PlamoModels.adapter(global.getFilesDir()) != null) return null;
+        if (model == null) return null;
         try {
             if (preparePlamo(model) == null || plamoEngine == null) return null;   //memory short
             long t0 = android.os.SystemClock.elapsedRealtime();
