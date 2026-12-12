@@ -75,7 +75,7 @@ public final class NanoViCheck {
     }
 
     /** every number written in digits in the source is in the answer */
-    static String numbers(String src, String out) {
+    public static String numbers(String src, String out) {
         String o = halfDigits(out);
         Matcher m = DIGITS.matcher(halfDigits(src));
         while (m.find()) if (!o.contains(m.group())) return "rejected (number " + m.group() + " lost)";
