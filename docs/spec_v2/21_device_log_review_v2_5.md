@@ -228,3 +228,11 @@
 - PLaMo が使えるとき HY-MT の先読みはしない（約2GB を読まない）。
 - 個人用アダプタ（ja-ne で学習）が入っているときは vi で未測定のため PLaMo を使わず HY-MT。
 - LoRA によるベトナム語の追加学習は見送り（ユーザー判断）。この環境で 0.8B の学習は 1ステップ 7.7〜9.0秒＝2エポック約2.5時間と実測済み。
+
+## 23. 役目を終えた設定項目の整理（magi.295）
+
+既存の AdoptedFlags（magi.182）に追加。コードは残し、画面から隠す（戻すときは一覧から消すだけ）。
+- 常時ON（既定ONで測定済み、OFFにする理由がない）：parakeetTailPad（効果測定済み・比較は magi.293 で削除）、parakeetNative、geluNeon。
+- 隠す（結論が出た試行）：npuStage1（NPU 経路は magi.203 で保留）、nanoFixProbe・nanoJaNeProbe（試行ボタン）、tts（TTS 不要）。
+- 既に隠し済み（magi.182〜263）：parakeetShadowJa、asrCompareJa、geminiAudioPrep、npuEncoder、androidJaAsr、androidAsrProbe、genAiSpeechProbe、micVoiceRecognition、micNoiseSuppressor。
+- 残す：parakeetParallel（CPU 競合との兼ね合いで選択余地あり）、dualCutInput（Whisper 二言語の試行、判断材料なし）、CPU 系の試行設定、ログ・録音保存、表示系。

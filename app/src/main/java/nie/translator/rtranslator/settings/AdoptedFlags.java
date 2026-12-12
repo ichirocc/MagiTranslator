@@ -21,6 +21,10 @@ public final class AdoptedFlags {
             "geminiViAsr",       // Vietnamese speech by Gemini
             "cpuSplitLanes",     // recognition and translation each get their own lane of native workers
             "cpuAdaptiveShare",  // a free lane's cores go to the busy one
+            // magi.295 (owner 12-12 "retire the options that have done their job"): on by default, measured, never turned off
+            "parakeetTailPad",   // 0.5 s of silence after a part: measured with parakeet_tail (magi.259-290), comparison removed in magi.293
+            "parakeetNative",    // features + encoder + decoding in one Rust call
+            "geluNeon",          // same results, faster (magi.188 A/B)
     };
 
     /** retired from the screen (owner, 2026-12-08), code kept: key and the value it is held at (null: a button) */
@@ -42,6 +46,11 @@ public final class AdoptedFlags {
             // recognizer (scores -0.002..-0.05 on long speech); the comparison picked Gemini's wrong text over a right
             // one (お尻を上げてください -> シリアに行ってください) and held AICore while Nano waited. Off and not shown
             {"asrCompareJa", false},      // never adopted; its quiet floor (0.02) left the 12-11 quiet parts as they were
+            // magi.295 (owner 12-12): trial buttons and measurements whose answer is in (code kept)
+            {"npuStage1", false},         // NPU measurement of one encoder layer: the NPU path (npuEncoder) is held off since magi.203
+            {"nanoFixProbe", null},       // trial button: Gemini Nano fixing recognition errors
+            {"nanoJaNeProbe", null},      // trial button: three Nano ja->ne instructions compared (the one in use was chosen)
+            {"tts", null},                // speech output is not used (owner: TTS not needed)
     };
 
     /** settings that no longer exist: removed from the store at start (magi.185: the Microsoft Translator key is a secret) */
