@@ -343,7 +343,7 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             small.setTypeface(null, android.graphics.Typeface.NORMAL);
             big.setTextColor(mainColors);
             small.setTextColor(subColors);
-            if (timeView != null) timeView.setText(timeLabel(message.getTime(), System.currentTimeMillis()));
+            if (timeView != null) timeView.setText(timeLabel(message.getTime()));
             // Bind message text
             setText(message.getMessage().getTextToTranslate(), message.getMessage().getText());
             // Bind tts button status and listener
@@ -357,14 +357,11 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         private static final float JA_SCALE = 1.15f;
         private static final float OTHER_SCALE = 0.95f;
 
-        /** magi.302: "9:02" for today, "12/11 9:02" for an earlier day (the date stands in for a day divider) */
-        static String timeLabel(long time, long now) {
-            java.util.Calendar a = java.util.Calendar.getInstance(), b = java.util.Calendar.getInstance();
-            a.setTimeInMillis(time); b.setTimeInMillis(now);
-            String hm = a.get(java.util.Calendar.HOUR_OF_DAY) + ":" + String.format(java.util.Locale.ROOT, "%02d", a.get(java.util.Calendar.MINUTE));
-            boolean sameDay = a.get(java.util.Calendar.YEAR) == b.get(java.util.Calendar.YEAR)
-                    && a.get(java.util.Calendar.DAY_OF_YEAR) == b.get(java.util.Calendar.DAY_OF_YEAR);
-            return sameDay ? hm : (a.get(java.util.Calendar.MONTH) + 1) + "/" + a.get(java.util.Calendar.DAY_OF_MONTH) + " " + hm;
+        /** magi.302: hours and minutes only ("9:02") */
+        static String timeLabel(long time) {
+            java.util.Calendar a = java.util.Calendar.getInstance();
+            a.setTimeInMillis(time);
+            return a.get(java.util.Calendar.HOUR_OF_DAY) + ":" + String.format(java.util.Locale.ROOT, "%02d", a.get(java.util.Calendar.MINUTE));
         }
 
         private static boolean isJa(CustomLocale l) {
