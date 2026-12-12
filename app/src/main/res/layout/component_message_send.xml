@@ -103,4 +103,19 @@
         </LinearLayout>
 
     </androidx.cardview.widget.CardView>
+
+    <!-- magi.302: time under the bubble -->
+    <TextView
+        android:id="@+id/message_time"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_below="@id/cardContainer"
+        android:layout_alignParentEnd="true"
+        android:layout_marginStart="10dp"
+        android:layout_marginEnd="10dp"
+        android:layout_marginTop="-4dp"
+        android:textSize="12sp"
+        android:textColor="?attr/colorTextLevel4"
+        android:importantForAccessibility="no"
+        tool:text="9:02"/>
 </RelativeLayout>

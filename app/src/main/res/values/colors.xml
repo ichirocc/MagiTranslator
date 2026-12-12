@@ -60,9 +60,9 @@
     <color name="widget_background">@color/primary_very_lite</color>
     <color name="widget_icon">@color/primary_very_dark</color>
     <!-- dark theme palette for the OLED display (used by values-night/themes.xml) -->
-    <color name="magi_pitch">#07090D</color>
-    <color name="magi_card">#10151E</color>
-    <color name="magi_elevated">#18202E</color>
+    <color name="magi_pitch">#0D0F12</color>
+    <color name="magi_card">#1A1E24</color>
+    <color name="magi_elevated">#262C35</color>
     <color name="magi_border">#2B3648</color>
     <color name="magi_amber">#FBBF24</color>
     <color name="magi_amber_dark">#F59E0B</color>
