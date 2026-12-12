@@ -1748,6 +1748,7 @@ public class Translator extends NeuralNetworkApi {
                 else {
                     try {
                         nanoJaNe = nanoJob.get(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.timeoutMs() + 500, java.util.concurrent.TimeUnit.MILLISECONDS);
+                        nanoJaNe = nie.translator.rtranslator.jane.NeWordFix.fix(nanoJaNe);   //magi.283: Nano's Hindi words too
                     } catch (Exception e) {
                         nanoJob.cancel(true);
                         android.util.Log.w("nano_jane", "no answer in time (" + e.getClass().getSimpleName() + "): existing translation used");
