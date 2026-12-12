@@ -427,6 +427,40 @@ public class Translator extends NeuralNetworkApi {
     /** per slot: prompt + translation tokens (PFML3 header, history, glossary, text, output) */
     private static final int PLAMO_CONTEXT_TOKENS = 2048;
 
+    /** magi.294: PLaMo serves Japanese <-> Vietnamese in place of HY-MT (installed, usable, no personal adapter) */
+    private boolean plamoForJaVi() {
+        return nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir()) != null
+                && nie.translator.rtranslator.plamo.PlamoModels.adapter(global.getFilesDir()) == null;   //the adapter is trained on ja-ne only: not measured on vi
+    }
+
+    /**
+     * magi.294: Japanese <-> Vietnamese by PLaMo 3 Translate, the bare PFML3 prompt (no history, no glossary), in the
+     * retry slot (the ja-ne conversation slots stay warm). Measured on a PC (0.8B Q4_K_M, 60 sentences of the ja-vi
+     * phrase table, one reference): ja->vi chrF++ 41.3, vi->ja 46.2, about 0.5 s a sentence on 4 threads, where HY-MT
+     * took 20-68 s a sentence on the phone (device magi.287). Null when PLaMo cannot run it (HY-MT then translates).
+     * Under translationLock.
+     */
+    @Nullable
+    private String translateJaViWithPlamo(String text, String src, String tgt) {
+        java.io.File model = nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir());
+        if (model == null || nie.translator.rtranslator.plamo.PlamoModels.adapter(global.getFilesDir()) != null) return null;
+        try {
+            if (preparePlamo(model) == null || plamoEngine == null) return null;   //memory short
+            long t0 = android.os.SystemClock.elapsedRealtime();
+            String prompt = nie.translator.rtranslator.jane.PlamoPrompt.build(src, tgt, text, null, null, "ja".equals(tgt));
+            int maxTokens = 48 + 2 * text.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;   //bounds a looping output
+            String out = plamoEngine.complete(nie.translator.rtranslator.jane.PlamoTranslator.SLOT_RETRY, prompt, maxTokens,
+                    nie.translator.rtranslator.jane.PlamoPrompt.STOPS);
+            out = out == null ? "" : out.trim();
+            Log.i("plamo_vi", src + "->" + tgt + " in " + (android.os.SystemClock.elapsedRealtime() - t0) + " ms: "
+                    + nie.translator.rtranslator.tools.PrivacyLog.text(out.isEmpty() ? "(none)" : out));
+            return out.isEmpty() ? null : out;
+        } catch (Exception | OutOfMemoryError | UnsatisfiedLinkError e) {
+            Log.w("plamo_vi", "not translated (" + e.getClass().getSimpleName() + "): HY-MT used");
+            return null;
+        }
+    }
+
     /** Opens PLaMo and applies the dictionaries' drafts and the personal adapter; null when memory is short. Under translationLock. */
     @Nullable
     private nie.translator.rtranslator.jane.PlamoTranslator preparePlamo(java.io.File model) throws Exception {
@@ -620,6 +654,7 @@ public class Translator extends NeuralNetworkApi {
         if (preloadJaViTried || a == null || b == null) return;
         boolean jaVi = ("ja".equals(a.getCode()) && "vi".equals(b.getCode())) || ("vi".equals(a.getCode()) && "ja".equals(b.getCode()));
         if (!jaVi || !isHyMtDownloaded() || mode == HY_MT) return;
+        if (plamoForJaVi()) { preloadJaViTried = true; Log.i("translation", "ja-vi: PLaMo translates, HY-MT not preloaded"); return; }   //magi.294
         if (translationLock.isLocked() || translating.get() > 0 || nie.translator.rtranslator.voice_translation.neural_networks.voice.Recognizer.isActive()) return;
         preloadJaViTried = true;
         preloading = true;
@@ -1844,6 +1879,14 @@ public class Translator extends NeuralNetworkApi {
                 } finally {
                     plamoDraft = null;
                 }
+                ticket.throwIfCancelled();
+            }
+            //magi.294: Japanese <-> Vietnamese not answered by Nano or the phrase table: PLaMo before HY-MT; the user's
+            //dictionaries and Tatoeba still win (looked up as on the HY-MT path)
+            if (jaViPair && !nanoUsed && plamoDirect == null && plamoForJaVi()
+                    && !(global.isUseTranslationDictionaries() && performDictionaryTranslation(textToTranslate, inputLanguage, outputLanguage) != null)
+                    && !(global.isUseTatoeba() && performTatoebaTranslation(textToTranslate, inputLanguage, outputLanguage) != null)) {
+                plamoDirect = translateJaViWithPlamo(textToTranslate, inputLanguage.getCode(), outputLanguage.getCode());
                 ticket.throwIfCancelled();
             }
             if (tatoebaJaNe != null) {
