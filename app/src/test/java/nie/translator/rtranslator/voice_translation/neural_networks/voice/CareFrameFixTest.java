@@ -80,6 +80,9 @@ public class CareFrameFixTest {
         ch.clear();
         CareFrameFix.fix("鈴木さんを居室にお連れして", ch);
         eq("[]", ch.toString());
+        //magi.278: grooming context
+        eq("洗面台前にお連れし、整容を行っていただこう。化粧水は顔につけます。", CareFrameFix.fix("洗面台前におつるし、静養を行っていただこう。化粧水は顔につけます。", null));
+        eq("ゆっくり静養してください。", CareFrameFix.fix("ゆっくり静養してください。", null));
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

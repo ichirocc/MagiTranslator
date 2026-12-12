@@ -136,7 +136,7 @@ impl Parakeet {
         let nf = self.features;
         // frame-major while computing: each thread writes its own frames
         let mut fm = vec![0f32; frames * nf];
-        let threads = std::thread::available_parallelism().map(|v| v.get()).unwrap_or(1).clamp(1, 8);
+        let threads = crate::onnx::pool::cpu_count().clamp(1, 8); // magi.278: sysfs once, not the cgroup (avc denied at every call);
         let per = frames.div_ceil(threads).max(1);
         std::thread::scope(|s| {
             for (ci, chunk) in fm.chunks_mut(per * nf).enumerate() {
@@ -319,7 +319,7 @@ impl Parakeet {
         if len == 0 || w.len() != nv * d { return (text, 0); }
         let blank = nv - 1;
         let mut lp = vec![0f32; len * nv];
-        let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).min(8);
+        let threads = crate::onnx::pool::cpu_count().clamp(1, 8);
         let per = len.div_ceil(threads);
         std::thread::scope(|sc| {
             for (ci, chunk) in lp.chunks_mut(per * nv).enumerate() {

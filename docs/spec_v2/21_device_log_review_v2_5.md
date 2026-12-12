@@ -80,3 +80,14 @@
 | 5 | ビームサーチは罠 | greedy を維持（ビーム未使用） | 方針一致・変更なし |
 
 補足: magi.276 で boost-over-blank の A/B（step 制限・blank マージン）を端末音声37本で測定。全件 off と同一出力のため不採用（`AB_MODE=0` 既定、計測ツール `examples/parakeet_ab.rs` のみ残す）。
+
+## 9. 追補（magi.275 実機ログ 12-12 11:40 の照合）
+
+| # | 指摘 | 照合結果 | 判定 |
+|---|---|---|---|
+| 1 | voiced 0 でも speech reads 3 で事前ゲートをすり抜ける | `PhraseSplit.unvoicedPart` は magi.246 で意図的に緩和（小声の日本語が認識されなかった）。すり抜けた分も Parakeet 後の `skipWhisperAfterEmpty` で止まり、損失は Parakeet 533 ms のみ | 不採用（小声取りこぼしの再発リスク） |
+| 2 | 画面離脱キャンセル後に recorder started | ログは出るが `startVoiceRecorder` は手動モード（`isMicAutomatic=false`）では何も開かない。マイク再開は起きていない | 誤り（ログのみ）・変更なし |
+| 3 | 初回翻訳で辞書・datastore を二重ロード | `ensureJaneLibrary` はファイルの stamp 変化時のみ再構築。直前に設定画面で辞書を取り込み直したため正しく再読込。127 ms の大半は PLaMo 生成 | 誤り・変更なし |
+| 4 | 毎発話 cgroup の avc denied | 事実。`parakeet.rs` の features と CTC spotting が `available_parallelism()`（cgroup 読み）を毎回呼んでいた | **採用 magi.278**: `onnx::pool::cpu_count()`（sysfs・OnceLock）へ |
+| 5 | 介護語「静養→整容」「おつるし→お連れし」 | 録音 114115 で確認 | **採用 magi.278**: `CareFrameFix.grooming`（洗面/洗顔/化粧/歯磨き/整髪がある文のみ。「ゆっくり静養」は不変、テスト追加） |
+| 6 | Whisper 起動を voiced reads ≥4 に締める | 114117 は voiced 3 / max 0.93 で Whisper 795 ms →「バター。」幻覚だが後段で破棄済み。短い「はい」等の取りこぼし回復を失うリスクの方が大きい | 保留（同型が溜まれば再測定） |
