@@ -380,7 +380,8 @@ object NanoJaNe {
         if (ne.length > ja.length * 6 + 40 || ne.length * 4 < ja.length) return "rejected (length ${ja.length} -> ${ne.length})"
         //magi.211 (device 12-09 02:47:52): 「下に向かって」 -> नीचे की ओर passed: Hindi in the same script. Words Nepali
         //does not use (Nepali: तल, तिर, औषधि, छन्, छैन, म, छु, के, आफ्नो, मा, कुर्सी)
-        HINDI.find(ne)?.let { return "rejected (Hindi: ${it.value})" }
+        //magi.286: after the word fixes (अब से -> अब, हाँ -> हजुर are fixed, not a reason to retry on PLaMo)
+        HINDI.find(nie.translator.rtranslator.jane.NeWordFix.fix(ne))?.let { return "rejected (Hindi: ${it.value})" }
         return "ok"
     }
 
@@ -390,5 +391,14 @@ object NanoJaNe {
     //future in -गे / -गा (Nepali: तर, कस्तो, -नेछ / -ला); है alone stays allowed (a Nepali particle: जाऔँ है); देखा only
     //before है (Nepali देखा पर्नु, "appear", is common). magi.263 (device 12-11 16:49:00 「बड़ा मंच समाप्त हो गया है।」 passed):
     //गया / गयी / गई / किया (Nepali गयो / गर्यो) and बड़ा / बड़ी / बड़े (Nepali ठूलो), none of them in the 1300 Nepali phrases
-    private val HINDI = Regex("(?<![\\u0900-\\u097F])(नीचे|ओर|दवा|दवाई|हैं|नहीं|मैं|हूँ|हूं|क्या|अपने|में|कुर्सियाँ|कुर्सियां|रहा|रही|चाहिए|लेकिन|किस|तरह|गया|गयी|गई|किया|बड़ा|बड़ी|बड़े|देखा(?=\\s*है)|[\\u0900-\\u097F]+(?:ेंगे|ेंगी|ेगा|ेगी))(?![\\u0900-\\u097F])")
+    //magi.286: the words are data (resources jane/ne_hindi_reject.txt, one per line), not code
+    private val HINDI: Regex by lazy {
+        val words = try {
+            NanoJaNe::class.java.getResourceAsStream("/jane/ne_hindi_reject.txt")?.bufferedReader(Charsets.UTF_8)?.useLines { l ->
+                l.map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toList()
+            } ?: emptyList()
+        } catch (e: Exception) { emptyList() }
+        if (words.isEmpty()) Regex("(?!)")
+        else Regex("(?<![\\u0900-\\u097F])(" + words.joinToString("|") + ")(?![\\u0900-\\u097F])")
+    }
 }
