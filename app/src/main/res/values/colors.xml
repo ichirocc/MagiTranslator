@@ -69,4 +69,9 @@
     <color name="magi_amber_deep">#B45309</color>
     <color name="magi_on_amber">#05070A</color>
     <color name="magi_cyan_deep">#0C3B52</color>
+    <!-- magi.301: chat bubbles (UD mock): Japanese right / blue, partner left / warm grey -->
+    <color name="ud_bubble_ja_dark">#162B3A</color>
+    <color name="ud_bubble_other_dark">#24221E</color>
+    <color name="ud_bubble_ja_light">#E1F0FA</color>
+    <color name="ud_bubble_other_light">#F5F1E8</color>
 </resources>

@@ -22,8 +22,8 @@
         <item name="colorBackgroundColoredDialog">@color/magi_elevated</item>
         <item name="colorBackgroundDialog">@color/magi_elevated</item>
 
-        <item name="colorBackgroundMessageSend">@color/magi_cyan_deep</item>
-        <item name="colorBackgroundMessageReceived">@color/magi_elevated</item>
+        <item name="colorBackgroundMessageSend">@color/ud_bubble_ja_dark</item>
+        <item name="colorBackgroundMessageReceived">@color/ud_bubble_other_dark</item>
 
         <item name="colorTextLevel0">@color/white</item>
         <item name="colorTextLevel1">@color/very_very_light_gray</item>

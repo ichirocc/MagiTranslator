@@ -32,7 +32,7 @@
         android:layout_height="wrap_content"
         android:theme="@style/ThemeOverlay.AppCompat.Dark"
         android:backgroundTint="?attr/colorBackgroundMessageSend"
-        app:cardCornerRadius="24sp"
+        app:cardCornerRadius="20dp"
         app:cardElevation="0dp"
         app:cardUseCompatPadding="true"
         app:layout_constraintBottom_toBottomOf="parent"

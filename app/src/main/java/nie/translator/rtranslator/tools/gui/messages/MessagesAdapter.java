@@ -259,6 +259,8 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         protected TextView text;
         private final float baseOriginalTextPx;
         private final float baseTextPx;
+        private final android.content.res.ColorStateList mainColors;
+        private final android.content.res.ColorStateList subColors;
         protected ImageView ttsButton;
         protected CardView container;
 
@@ -273,6 +275,8 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             text = itemView.findViewById(R.id.text);
             baseOriginalTextPx = originalTextToBeTranslated.getTextSize();
             baseTextPx = text.getTextSize();
+            mainColors = text.getTextColors();
+            subColors = originalTextToBeTranslated.getTextColors();
             ttsButton = itemView.findViewById(R.id.tts_button);
 
             // Gesture Detector for sighted users
@@ -326,8 +330,17 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
         public void bind(GuiMessage message, long playingMessageID, View.OnClickListener playListener, float fontScale){
             this.message = message;
-            originalTextToBeTranslated.setTextSize(TypedValue.COMPLEX_UNIT_PX, baseOriginalTextPx * fontScale);
-            text.setTextSize(TypedValue.COMPLEX_UNIT_PX, baseTextPx * fontScale);
+            //magi.301 (UD mock): the Japanese line is the big one in both bubbles, the other language smaller
+            boolean srcJa = isJa(message.getSourceLanguage());
+            boolean dstJa = isJa(message.getContentLanguage());
+            TextView big = (srcJa && !dstJa) ? originalTextToBeTranslated : text;
+            TextView small = big == text ? originalTextToBeTranslated : text;
+            big.setTextSize(TypedValue.COMPLEX_UNIT_PX, baseTextPx * JA_SCALE * fontScale);
+            small.setTextSize(TypedValue.COMPLEX_UNIT_PX, baseTextPx * OTHER_SCALE * fontScale);
+            big.setTypeface(null, android.graphics.Typeface.BOLD);
+            small.setTypeface(null, android.graphics.Typeface.NORMAL);
+            big.setTextColor(mainColors);
+            small.setTextColor(subColors);
             // Bind message text
             setText(message.getMessage().getTextToTranslate(), message.getMessage().getText());
             // Bind tts button status and listener
@@ -336,6 +349,13 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             // insert language infos in the views for accessibility
             GuiTools.setTextLanguageInfoForAccessibility(originalTextToBeTranslated, message.getSourceLanguage());
             GuiTools.setTextLanguageInfoForAccessibility(text, message.getContentLanguage());
+        }
+
+        private static final float JA_SCALE = 1.15f;
+        private static final float OTHER_SCALE = 0.95f;
+
+        private static boolean isJa(CustomLocale l) {
+            return l != null && "ja".equals(l.getLanguage());
         }
 
         private void setText(String originalTextToBeTranslated, String text){
