@@ -113,6 +113,11 @@ public class PhraseSplitTest {
         yes(held.size() == 2 && held.get(1) > held.get(0) * 2, "backlog: sentences 2 and 3 handed on together at the end: " + held);
         // conversation mode: idle for 3 minutes ends the recording
         yes(!PhraseSplit.idleTooLong(t + 60_000, t, t - 1000), "1 min without speech: listening goes on");
+        yes(PhraseSplit.tooMuchText("1987年(昭和62年)4月1日 東京都交通局(東京都交通局)の駅として開業", 3), "magi.298: 19:38 made up, 3 reads");
+        yes(!PhraseSplit.tooMuchText("翻訳が何できているか確認しますご注文はこちら、カウンター4番、スマートフォンでqrコードを読み取って注文してください。お席から注文可能、スタッフを呼まずに注文できます。", 215), "a real sentence, 215 reads");
+        yes(!PhraseSplit.tooMuchText("はい、ありがとうございます。", 2), "a short reply: not checked");
+        yes(!PhraseSplit.tooMuchText("1987年(昭和62年)4月1日", -1), "reads unknown: not checked");
+        yes(!PhraseSplit.tooMuchText("Bạn có nghĩ sẽ tìm ra điều này không?", 10), "Vietnamese spoken over 10 reads: kept");
         yes(!PhraseSplit.idleTooLong(t + 5 * 60_000, t, t - 1000), "5 min without speech (pocket): listening goes on");
         yes(PhraseSplit.idleTooLong(t + PhraseSplit.KEEP_LISTENING_IDLE_MILLIS + 1, t, t - 1000), "10 min without speech: ends");
         yes(PhraseSplit.idleTooLong(t + PhraseSplit.KEEP_LISTENING_IDLE_MILLIS + 1, 0, t), "nothing said since the start: ends after 10 min");
