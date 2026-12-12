@@ -62,6 +62,25 @@ public class OnnxTensor extends OnnxTensorLike {
 
     private static native byte[] nativeBytes(long handle);
     private static native void nativeFree(long handle);
+    private static native int nativeArgmaxLastRow(long handle, int row);
+
+    /** magi.290: index of the largest value in the last row of a float tensor (a decoder step's logits), read in place
+     *  while the data is native (no copy into Java); same rule as Utils.getIndexOfLargest. -1 when not float */
+    public synchronized int argmaxLastRow() {
+        if (type != OnnxJavaType.FLOAT || shape.length == 0) return -1;
+        int row = (int) shape[shape.length - 1];
+        if (buffer == null && free != null && free.h != 0) return nativeArgmaxLastRow(free.h, row);
+        ByteBuffer d = data();
+        int n = d.capacity() / 4;
+        if (row <= 0 || n < row) return -1;
+        int best = 0;
+        float largest = -Float.MAX_VALUE;
+        for (int i = 0; i < row; i++) {
+            float x = d.getFloat((n - row + i) * 4);
+            if (x > largest) { best = i; largest = x; }
+        }
+        return best;
+    }
 
     private static long elements(long[] shape) {
         long n = 1;

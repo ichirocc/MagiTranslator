@@ -1837,7 +1837,8 @@ public class Recognizer extends NeuralNetworkApi {
         boolean pad = ParakeetJa.tailPad(global);
         ParakeetJa.Result r = parakeet.transcribe(pad ? ParakeetJa.padded(data.data, ParakeetJa.TAIL_PAD_MILLIS) : data.data);
         if (r == null) return false;   //logged: Whisper recognises this part
-        if (pad && ParakeetJa.speechAtEnd(data.data) && SystemClock.elapsedRealtime() - tailCompareAt >= TAIL_COMPARE_EVERY_MS) {
+        if (pad && ParakeetJa.speechAtEnd(data.data) && SystemClock.elapsedRealtime() - tailCompareAt >= TAIL_COMPARE_EVERY_MS
+                && !nie.translator.rtranslator.voice_translation.neural_networks.translation.Translator.translationBusy()) {   //magi.290
             //magi.259: measured before keeping the padding: the same part without it, logged beside
             //magi.265: a second encoder run before the result: at most once a minute (a sample is enough to measure)
             tailCompareAt = SystemClock.elapsedRealtime();
