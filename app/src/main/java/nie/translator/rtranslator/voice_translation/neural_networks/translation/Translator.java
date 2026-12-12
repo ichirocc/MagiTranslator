@@ -434,6 +434,10 @@ public class Translator extends NeuralNetworkApi {
         List<String> neTexts = plamoNeTexts;
         if (neTexts != null && !java.util.Objects.equals(janeGlossaryStamp, plamoDatastoreStamp)) {
             plamoEngine.setDatastore(0, neTexts);
+            //magi.275: the retry slot too: with Nano on, PLaMo's ja->ne translations are its fallbacks, run there without the
+            //conversation (device 12-12: slot=2, 3-9% of drafts accepted from the prompt alone). A ne->ja retry finds no
+            //Nepali n-gram to draft from; the engine keeps drafts only while they are faster. The output is unchanged (REST)
+            plamoEngine.setDatastore(nie.translator.rtranslator.jane.PlamoTranslator.SLOT_RETRY, neTexts);
             plamoDatastoreStamp = janeGlossaryStamp;
             Log.i("plamo", "draft datastore: " + neTexts.size() + " Nepali texts");
         }
