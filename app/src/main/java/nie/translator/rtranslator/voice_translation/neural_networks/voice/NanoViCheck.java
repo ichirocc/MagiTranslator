@@ -15,7 +15,26 @@ public final class NanoViCheck {
     private static final Pattern DIGITS = Pattern.compile("[0-9]+");
     /** Japanese negation / prohibition; 少ない・危ない・違いない are not "not" */
     private static final Pattern JA_NEG = Pattern.compile("ない|ません|ないで|ぬ|ず[、。に]|ずに|禁止|だめ|ダメ|いけない");
-    private static final Pattern JA_NOT_NEG = Pattern.compile("少ない|危ない|違いない|もったいない|汚い");
+    /** magi.291: words with ない that are not a negation (少ない), and forms negative in shape but affirmative in
+     *  meaning (しかない, かもしれない, じゃないか); the list is data: resources/jane/ja_not_negation.txt */
+    private static final Pattern JA_NOT_NEG = loadNotNeg();
+
+    private static Pattern loadNotNeg() {
+        StringBuilder alt = new StringBuilder();
+        try (java.io.InputStream in = NanoViCheck.class.getResourceAsStream("/jane/ja_not_negation.txt")) {
+            if (in != null) {
+                java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8));
+                for (String line; (line = r.readLine()) != null; ) {
+                    line = line.trim();
+                    if (line.isEmpty() || line.startsWith("#")) continue;
+                    if (alt.length() > 0) alt.append('|');
+                    alt.append(Pattern.quote(line));
+                }
+            }
+        } catch (java.io.IOException ignored) {
+        }
+        return Pattern.compile(alt.length() > 0 ? alt.toString() : "(?!)");
+    }
     /** bare "không" is not used for vi -> ja: it also ends a yes/no question (có ... không?) */
     //magi.197: no (?U) flag: Android's regex engine (ICU) does not support UNICODE_CHARACTER_CLASS, so the class failed
     //to initialise on the phone and every Nano ja->vi answer fell back to HY-MT (2.5-6.9 s); the desktop JDK of the

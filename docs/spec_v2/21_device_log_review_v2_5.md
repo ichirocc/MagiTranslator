@@ -185,3 +185,12 @@
   - 1 ビーム時は logits を Java に写さず、ネイティブ側で最終行の argmax だけ取る（`OnnxTensor.argmaxLastRow`、Rust `nativeArgmaxLastRow`）。結果は `Utils.getIndexOfLargest` と同じ規則（最初の最大値）。
   - 翻訳が実行中・待機中なら parakeet_tail の比較（2回目のエンコード）を省く（`Translator.translationBusy`）。
 - 利用者側: ベトナム語は「Nano でベトナム語」（nanoJaVi）を ON に。
+
+## 19. 端末ログ 12-12 16:12–16:25（nanoJaVi=true）の机上検証と magi.291
+
+- nanoJaVi=true で ja->vi は平均 0.83 秒、待ち 0（報告どおり）。
+- 採用: 「パワーを使うしかないね」を negation lost で棄却 → 確認。`NanoViCheck.JA_NOT_NEG` が少ない等のみだった。形は否定・意味は肯定の表現（しかない・かもしれない・に違いない・ざるを得ない・じゃないか・なければならない 等）を除外。一覧はコードから出し `resources/jane/ja_not_negation.txt` に（データ分離）。本物の否定（〜ないでください）は従来どおり検査（テスト追加）。
+- 採用: ja->vi の内蔵フレーズ命中でも Nano を起動してから取り消していた（ログ「cancelled: HY-MT used」が紛らわしい）→ 照合を Nano 起動前に移動。
+- 採用: ユーザー辞書・内蔵用語の音声認識用リスト（Parakeet の favoured terms）が ja<->ne の初回翻訳時にしか作られず、ja->vi だけだと 22 語 → 画面表示時に組み合わせを問わず背景で 1 回読み込む（`Translator.preloadAsrTerms`、モデルは読み込まない）。
+- 保留: ja->ne 入力がフレーズ命中でも PLaMo を先に読み込む件。通常は画面表示時の事前読み込みで既に読み込み済みで、テキスト翻訳から初めて ja->ne を使うときだけ起きる。フレーズ照合が PlamoTranslator の中にあり、外に出すには会話履歴の扱いも変わるため、効果測定とあわせて別途。
+- 仕様どおり（対応なし）: 省電力モード中は Gemini を呼ばない／AICore の autoUnbind（Google 側の挙動）。

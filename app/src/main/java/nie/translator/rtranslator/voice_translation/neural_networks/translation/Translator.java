@@ -551,6 +551,30 @@ public class Translator extends NeuralNetworkApi {
      * the first spoken sentence is not the one that waits for the model. Does nothing when already loaded, when
      * PLaMo is not installed or when a translation is running (that one loads it).
      */
+    private volatile boolean asrTermsTried = false;
+
+    /**
+     * magi.291 (device 12-12: ja->vi from the start gave Parakeet 22 terms; 2546 only after one ja->ne translation):
+     * the built-in terms and the user's dictionaries are read for speech recognition whatever the pair, in the
+     * background, once (no model is loaded; ja<->ne does it in preloadJaNe). Busy: the next poll asks again.
+     */
+    public void preloadAsrTerms(CustomLocale a, CustomLocale b) {
+        if (asrTermsTried || a == null || b == null || isJaNePair(a, b)) return;
+        if (!"ja".equals(a.getCode()) && !"ja".equals(b.getCode())) return;   //Parakeet is for Japanese only
+        if (translationLock.isLocked()) return;
+        asrTermsTried = true;
+        new Thread(() -> {
+            if (!translationLock.tryLock()) { asrTermsTried = false; return; }
+            try {
+                ensureJaneLibrary();
+            } catch (Exception e) {
+                Log.w("jane", "speech recognition terms not loaded: " + e.getClass().getSimpleName());
+            } finally {
+                translationLock.unlock();
+            }
+        }, "asrTermsPreload").start();
+    }
+
     public void preloadJaNe(CustomLocale a, CustomLocale b) {
         if (preloadTried || warm || preloading || a == null || b == null || !isJaNePair(a, b)) return;
         if (nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir(), false) == null) return;
@@ -1745,7 +1769,13 @@ public class Translator extends NeuralNetworkApi {
             //magi.267: looked up before Nano starts (it was started on AICore and cancelled when they answered)
             final boolean jaViPair = ("ja".equals(inputLanguage.getCode()) && "vi".equals(outputLanguage.getCode()))
                     || ("vi".equals(inputLanguage.getCode()) && "ja".equals(outputLanguage.getCode()));
-            if (jaViPair && nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.enabled(global)
+            //magi.291: a built-in ja-vi phrase is looked up before Nano starts too (Nano was started and then cancelled,
+            //logged as "cancelled: HY-MT used" although the phrase book answered)
+            final boolean viPhraseHit = "ja".equals(inputLanguage.getCode()) && "vi".equals(outputLanguage.getCode())
+                    && builtinViPhrases() != null && builtinViPhrases().lookupJaVi(textToTranslate) != null;
+            if (viPhraseHit) {
+                android.util.Log.i("nano_javi", "phrase book hit: Nano not started");
+            } else if (jaViPair && nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.enabled(global)
                     && ((global.isUseTranslationDictionaries() && performDictionaryTranslation(textToTranslate, inputLanguage, outputLanguage) != null)
                     || (global.isUseTatoeba() && performTatoebaTranslation(textToTranslate, inputLanguage, outputLanguage) != null))) {
                 android.util.Log.i("nano_javi", "dictionary / Tatoeba hit: Nano not started");
