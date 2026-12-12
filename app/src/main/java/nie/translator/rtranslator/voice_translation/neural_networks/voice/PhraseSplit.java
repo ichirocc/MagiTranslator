@@ -67,8 +67,13 @@ public final class PhraseSplit {
     private static final java.util.ArrayDeque<Object[]> partVoicing = new java.util.ArrayDeque<>();
 
     public static synchronized void putPartVoicing(float[] data, int voicedReads, double maxVoicing) {
+        putPartVoicing(data, voicedReads, maxVoicing, -1);
+    }
+
+    /** magi.298: with the part's speech reads too (-1: unknown) */
+    public static synchronized void putPartVoicing(float[] data, int voicedReads, double maxVoicing, int speechReads) {
         if (data == null) return;
-        partVoicing.addLast(new Object[]{data, voicedReads, maxVoicing});
+        partVoicing.addLast(new Object[]{data, voicedReads, maxVoicing, speechReads});
         while (partVoicing.size() > 8) partVoicing.pollFirst();
     }
 
@@ -76,6 +81,32 @@ public final class PhraseSplit {
     public static synchronized double[] partVoicing(float[] data) {
         for (Object[] a : partVoicing) if (a[0] == data) return new double[]{(Integer) a[1], (Double) a[2]};
         return null;
+    }
+
+    /** magi.298: the speech reads the recorder counted in this part, or -1 when unknown */
+    public static synchronized int partSpeechReads(float[] data) {
+        for (Object[] a : partVoicing) if (a[0] == data) return (Integer) a[3];
+        return -1;
+    }
+
+    /** magi.298: letters (no spaces or punctuation) a recognised text may have per speech read (~70 ms): about 57 a
+     *  second, several times the fastest speech (Japanese ~12, Vietnamese ~20 letters a second); a quiet speaker the
+     *  gate heard only in part still fits under it */
+    static final double MAX_LETTERS_PER_SPEECH_READ = 4.0;
+    /** ...checked only from this many letters (a short reply over one or two reads is left alone) */
+    static final int MIN_LETTERS_CHECKED = 16;
+
+    /** magi.298: far more text than the speech heard could hold (device 12-12 19:38: 25 letters over 3 speech reads,
+     *  Whisper's 「1987年(昭和62年)4月1日 東京都交通局…」; a real sentence: 84 letters over 215 reads) */
+    public static boolean tooMuchText(String text, int speechReads) {
+        if (text == null || speechReads < 0) return false;
+        int letters = 0;
+        for (int i = 0; i < text.length(); ) {
+            int c = text.codePointAt(i);
+            if (Character.isLetterOrDigit(c)) letters++;
+            i += Character.charCount(c);
+        }
+        return letters >= MIN_LETTERS_CHECKED && letters > MAX_LETTERS_PER_SPEECH_READ * Math.max(1, speechReads);
     }
 
     public static boolean unvoicedPart(int speechReads, int voicedReads) {

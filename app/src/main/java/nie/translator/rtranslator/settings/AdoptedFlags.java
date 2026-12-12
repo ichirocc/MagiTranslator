@@ -18,7 +18,7 @@ public final class AdoptedFlags {
     /** judged effective by the owner's A/B evaluation (2026-12-08): always on, not shown */
     public static final String[] ALWAYS_ON = {
             "geminiJaAsr",       // Japanese speech by Gemini (Whisper as fallback)
-            "geminiViAsr",       // Vietnamese speech by Gemini
+            // magi.297 (owner 12-12): geminiViAsr is a choice again (shown, on by default in preferences.xml)
             "cpuSplitLanes",     // recognition and translation each get their own lane of native workers
             "cpuAdaptiveShare",  // a free lane's cores go to the busy one
             // magi.295 (owner 12-12 "retire the options that have done their job"): on by default, measured, never turned off

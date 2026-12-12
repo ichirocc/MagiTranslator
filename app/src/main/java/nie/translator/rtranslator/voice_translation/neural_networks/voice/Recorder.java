@@ -1025,7 +1025,7 @@ public class Recorder {
         //singing and rustling cut as parts, speech reads 1-2 / voiced reads 0-1, each one costing Whisper two decodes
         //as it wrote out the previous sentence; the real sentence had 19 / 17). Dropped like silence: nothing pending
         boolean unvoiced = PhraseSplit.unvoicedPart(partSpeechReads, partVoicedReads);
-        PhraseSplit.putPartVoicing(data, partVoicedReads, partMaxVoicing);   //magi.271
+        PhraseSplit.putPartVoicing(data, partVoicedReads, partMaxVoicing, partSpeechReads);   //magi.271
         if (unvoiced) Log.i(TAG, "part not recognised: speech reads " + partSpeechReads + ", voiced reads " + partVoicedReads);
         partSpeechReads = 0;
         partVoicedReads = 0;

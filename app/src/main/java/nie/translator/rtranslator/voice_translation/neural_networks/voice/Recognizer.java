@@ -1127,6 +1127,14 @@ public class Recognizer extends NeuralNetworkApi {
                             if (!silent && "ja".equals(bareLanguage(data.languageCode)) && !UNDEFINED_TEXT.equals(text)) {
                                 text = dequoted(text, outputProbability1);
                             }
+                            //magi.298: more text than the speech heard could hold: made up (Whisper, one language)
+                            if (!silent && !UNDEFINED_TEXT.equals(text)) {
+                                int reads = PhraseSplit.partSpeechReads(data.data);
+                                if (PhraseSplit.tooMuchText(text, reads)) {
+                                    android.util.Log.i("result", "dropped: " + text.length() + " chars over " + reads + " speech reads (more than was said)");
+                                    text = UNDEFINED_TEXT;
+                                }
+                            }
                             //a repeating output that is also unsure: made up on a low rumble (device log magi.74:
                             //「このタイレルは、スタッフのタイレルを使って」 score -1.20 on no speech; real speech scored -0.13..-0.41)
                             if (!silent && looped1 && outputProbability1 < LOGPROB_THRESHOLD && !UNDEFINED_TEXT.equals(text)) {
