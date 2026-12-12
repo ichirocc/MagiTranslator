@@ -111,7 +111,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jttok nie.translator.rtranslator.voice_translation.neural_networks.voice.WhisperDetokenizerTest
           java -Dstdout.encoding=UTF-8 -cp /tmp/jttok nie.translator.rtranslator.voice_translation.neural_networks.translation.HyTokenizerTest
           # near speech vs the room's sound (simulated rooms: quiet, fan, far voices, a bang)
-          mkdir -p /tmp/jtng && javac -encoding UTF-8 -d /tmp/jtng \
+          mkdir -p /tmp/jtng && cp -r app/src/main/resources/. /tmp/jtng/ && javac -encoding UTF-8 -d /tmp/jtng \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NoiseGate.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NoiseGateTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SingingDetector.java \
