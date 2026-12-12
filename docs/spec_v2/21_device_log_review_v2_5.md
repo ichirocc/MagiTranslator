@@ -236,3 +236,9 @@
 - 隠す（結論が出た試行）：npuStage1（NPU 経路は magi.203 で保留）、nanoFixProbe・nanoJaNeProbe（試行ボタン）、tts（TTS 不要）。
 - 既に隠し済み（magi.182〜263）：parakeetShadowJa、asrCompareJa、geminiAudioPrep、npuEncoder、androidJaAsr、androidAsrProbe、genAiSpeechProbe、micVoiceRecognition、micNoiseSuppressor。
 - 残す：parakeetParallel（CPU 競合との兼ね合いで選択余地あり）、dualCutInput（Whisper 二言語の試行、判断材料なし）、CPU 系の試行設定、ログ・録音保存、表示系。
+
+## 24. 「東京都交通局」の作り話（端末 magi.294, 12-12 19:30/19:38）と magi.296
+
+- 事実：Parakeet が何も書かなかった 3.1秒の切り出し（音声と判定された読み 3回、voicing 最大 0.75）で、Whisper が「1987年(昭和62年)4月1日 東京都交通局(東京都交通局)の駅として開業」（score -0.83）を書いた。19:30 と 19:38 で一字一句同じ。発話時間に対して長すぎ、話し言葉にない括弧書き。
+- 対応：作り話の型をデータ（resources/jane/whisper_made_up.txt、1行1正規表現）に置き、当てはまる認識結果は捨てる。型＝西暦の後の括弧付き和暦、同じ名前の括弧での繰り返し。WhisperQuirksTest に回帰テスト。
+- 訳側：同じ回の ja→vi は HY-MT（nanoJaVi=false、20.4秒）で、「路面電車の駅」「Đông Kinh」「4番カウンターへ行って」と原文にない内容を足した。magi.294 の PLaMo が使われなかった理由（ライセンス／未導入／個人アダプタ）をログ `plamo_vi` に出すようにした。

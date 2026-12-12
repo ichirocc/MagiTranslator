@@ -23,6 +23,11 @@ public class WhisperQuirksTest {
         yes(!WhisperQuirks.keepPrompted("お薬を入れてください。", -1.24, "お薬を入れてください。", -1.5), "first pass unsure: not kept");
         yes(!WhisperQuirks.keepPrompted("ノックは3回行い様子を3秒確認します。", -0.1, "雨が降っています。", -0.3), "other words: not kept");
         yes(!WhisperQuirks.keepPrompted("入室します。", -0.2, "入室します。", -0.1), "retry surer: the retry stands");
+        yes(WhisperQuirks.madeUpText("1987年(昭和62年)4月1日 東京都交通局(東京都交通局)の駅として開業"), "magi.296: device 19:38 made up");
+        yes(WhisperQuirks.madeUpText("東京都交通局(東京都交通局)の駅"), "a name repeated in brackets");
+        yes(!WhisperQuirks.madeUpText("1987年4月1日に開業しました。"), "a plain date: kept");
+        yes(!WhisperQuirks.madeUpText("体温(37度)を測ります。"), "brackets with other words: kept");
+        yes(!WhisperQuirks.madeUpText("翻訳は何語で動いてますか。"), "speech: kept");
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

@@ -1,0 +1,8 @@
+# magi.296: Whisper's made-up texts (written on noise, TV or silence, learnt from encyclopedia-like captions).
+# One Java regular expression per line; a recognised Japanese text where one is found is dropped (nothing was said).
+# Device 12-12 19:30 and 19:38, twice word for word on a 3 s part Parakeet wrote nothing for (score -0.83):
+#   1987年(昭和62年)4月1日 東京都交通局(東京都交通局)の駅として開業
+# an era year in brackets after a Western year: 1987年(昭和62年)
+\d{3,4}年[(（](?:明治|大正|昭和|平成|令和)\d{1,2}年[)）]
+# a name followed by itself in brackets: 東京都交通局(東京都交通局)
+(\p{IsHan}{2,}|\p{IsKatakana}{2,})[(（]\1[)）]

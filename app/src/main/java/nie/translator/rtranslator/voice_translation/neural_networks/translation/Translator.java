@@ -1883,6 +1883,11 @@ public class Translator extends NeuralNetworkApi {
             }
             //magi.294: Japanese <-> Vietnamese not answered by Nano or the phrase table: PLaMo before HY-MT; the user's
             //dictionaries and Tatoeba still win (looked up as on the HY-MT path)
+            if (jaViPair && !nanoUsed && plamoDirect == null && !plamoForJaVi()) {   //magi.296: why HY-MT translates
+                java.io.File fd = global.getFilesDir();
+                Log.i("plamo_vi", "PLaMo not used: " + (!nie.translator.rtranslator.plamo.PlamoModels.isLicenseAccepted(fd) ? "license not accepted"
+                        : nie.translator.rtranslator.plamo.PlamoModels.usable(fd) == null ? "model not installed" : "personal adapter installed (ja-ne only)"));
+            }
             if (jaViPair && !nanoUsed && plamoDirect == null && plamoForJaVi()
                     && !(global.isUseTranslationDictionaries() && performDictionaryTranslation(textToTranslate, inputLanguage, outputLanguage) != null)
                     && !(global.isUseTatoeba() && performTatoebaTranslation(textToTranslate, inputLanguage, outputLanguage) != null)) {
