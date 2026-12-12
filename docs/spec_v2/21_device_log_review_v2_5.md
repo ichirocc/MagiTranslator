@@ -68,3 +68,50 @@
 | 動的 INT8 の per-tensor スケールが突発ノイズで潰れる | 推測のみ。量子化は各層の活性化に対してで、入力の 1 フレームが直接スケールを決めるわけではない。fp32 との雑音録音比較が要るため保留 |
 | Nano の「用語は必ず使う」が多義語で誤訳を強制 | 検証での強制（required）は magi.203/207/237 で辞書の短い語と名前だけに絞り済み（利用者辞書・長い説明・カタカナはヒント）。プロンプト文言の緩和は Nano キャッシュ作り直しを伴うため保留 |
 | PLaMo slot=2 に REST の下書きデータがない | **事実・採用（magi.275）**。Nano 時の ja→ne は slot=2 のフォールバックなので Nepali データを slot=2 にも設定。訳文は不変（REST） |
+
+## 8. 追補（GitHub issue 由来 5 件の机上照合）
+
+| # | 指摘 | 照合結果 | 判定 |
+|---|---|---|---|
+| 1 | Nano BUSY(9)/バッテリー枠で固定1時間停止 | `AiCoreGate` が Google の `retryDelay` を優先し、無い時のみ1時間。BUSY は retryDelay 付きのみ共有停止。NanoJaNe に固定時間なし | 既対応・変更なし |
+| 2 | 長い無音で予測網(LSTM)状態が固着 | `parakeet.rs decode` は発話ごとに状態0・blank から開始（hotword も `reset`）。発話をまたいで状態を持ち越さない | 誤り・変更なし |
+| 3 | 末尾パディング/長さ処理 | encoder に実フレーム長 `length` を渡し、出力の有効長で decode を打ち切る。正規化は音声区間のみ（magi.267, NeMo #15562 準拠） | 既対応・変更なし |
+| 4 | Rust PLaMo に swa_full が必要 | Rust 版 KV はセルを削除せず SWA はマスクのみ（`model.rs` の可視判定）＝ swa_full 相当。キャッシュ再利用は壊れない | 既対応・変更なし |
+| 5 | ビームサーチは罠 | greedy を維持（ビーム未使用） | 方針一致・変更なし |
+
+補足: magi.276 で boost-over-blank の A/B（step 制限・blank マージン）を端末音声37本で測定。全件 off と同一出力のため不採用（`AB_MODE=0` 既定、計測ツール `examples/parakeet_ab.rs` のみ残す）。
+
+## 9. 追補（magi.275 実機ログ 12-12 11:40 の照合）
+
+| # | 指摘 | 照合結果 | 判定 |
+|---|---|---|---|
+| 1 | voiced 0 でも speech reads 3 で事前ゲートをすり抜ける | `PhraseSplit.unvoicedPart` は magi.246 で意図的に緩和（小声の日本語が認識されなかった）。すり抜けた分も Parakeet 後の `skipWhisperAfterEmpty` で止まり、損失は Parakeet 533 ms のみ | 不採用（小声取りこぼしの再発リスク） |
+| 2 | 画面離脱キャンセル後に recorder started | ログは出るが `startVoiceRecorder` は手動モード（`isMicAutomatic=false`）では何も開かない。マイク再開は起きていない | 誤り（ログのみ）・変更なし |
+| 3 | 初回翻訳で辞書・datastore を二重ロード | `ensureJaneLibrary` はファイルの stamp 変化時のみ再構築。直前に設定画面で辞書を取り込み直したため正しく再読込。127 ms の大半は PLaMo 生成 | 誤り・変更なし |
+| 4 | 毎発話 cgroup の avc denied | 事実。`parakeet.rs` の features と CTC spotting が `available_parallelism()`（cgroup 読み）を毎回呼んでいた | **採用 magi.278**: `onnx::pool::cpu_count()`（sysfs・OnceLock）へ |
+| 5 | 介護語「静養→整容」「おつるし→お連れし」 | 録音 114115 で確認 | **採用 magi.278**: `CareFrameFix.grooming`（洗面/洗顔/化粧/歯磨き/整髪がある文のみ。「ゆっくり静養」は不変、テスト追加） |
+| 6 | Whisper 起動を voiced reads ≥4 に締める | 114117 は voiced 3 / max 0.93 で Whisper 795 ms →「バター。」幻覚だが後段で破棄済み。短い「はい」等の取りこぼし回復を失うリスクの方が大きい | 保留（同型が溜まれば再測定） |
+
+## 10. 追補（AudioRing 境界＋magi.275 ログ細部 6 件）
+
+| # | 指摘 | 照合結果 | 判定 |
+|---|---|---|---|
+| 1 | AudioRing tail==head で全消失（`>` 判定） | 現行 L51 は `tail >= head`（magi.212 で修正済み）。例 head=0,oldTail=900→tail=0,jumped で head=1 | 既対応 |
+| 2 | 折り返し後の2回目 read 失敗で head 補正を通らず return | 現行は size2<=0 でも return せず補正へ進む（magi.212） | 既対応 |
+| 3 | 定型文ヒットで古い lastStats を出力 | 事実（PLaMo 未実行なのにプリロードの値）。ログのみの誤計測 | **採用 magi.279**: phrase 時は「PLaMo not run」と出す |
+| 4 | recorder started 多重発火 | `startVoiceRecorder` は `startIfIdle`（録音中は何もしない）、手動モードでは開かない。ログ行が先に出るだけ | 誤り・変更なし |
+| 5 | Parakeet 空→Whisper にプロンプト注入で幻覚 | 事実（「バター。」12-11/12-12、「ビクラム」も同型）。Parakeet 空は大半がノイズ | **採用 magi.279**: `parakeetEmpty` 時はプロンプト無し |
+| 6 | 起動時 Whisper を Parakeet より先に全展開 | Whisper は Parakeet 空/不確実時のフォールバックで即必要。読込はバックグラウンドで操作を待たせず、メモリ余裕あり（avail 5 GB）。遅延化すると初回フォールバックが +1.5 s | 不採用 |
+
+## 11. 追補（スレッド競合・ライフサイクル 6 件）
+
+前提: 読み上げ（TTS）は運用で使わない（ユーザー確認 12-12）。
+
+| # | 指摘 | 照合結果 | 判定 |
+|---|---|---|---|
+| 1 | startVoiceRecorder と onDestroy の競合でゾンビ録音 | 窓は狭いが事実（認識スレッドが `destroyed` 確認後に onDestroy が走り得る）。synchronized 化はデッドロック懸念 | **採用 magi.279**: 末尾で `destroyed` を再確認し、作った/開始した Recorder を即 stop+destroy（destroy は冪等） |
+| 2 | TTS 終了後の notifyMicActivated がミュート中も発火 | TTS 不使用のため対象外 | 不要 |
+| 3 | WakeLock 更新で旧インスタンスをリーク | 現行は新規取得後に旧を `release()`（L410）、onDestroy 後の更新も停止（magi.212） | 既対応 |
+| 4 | AiCoreGate asr アンダーフロー／漏れで永久3秒 | `asrDone` は下限0（magi.212）、`FutureTask.done()` で必ず1回（キャンセル・拒否含む, magi.179） | 既対応 |
+| 5 | containsWord が正規化なし | 唯一の呼び元 LanguageDetector が正規化済みテキストを渡す | 誤り・変更なし |
+| 6 | 並列時の確定順ずれ／定型文が PLaMo 履歴に残らない | 定型文ヒットも `remember()` で履歴に入る。順序ずれは具体的な再現ログなし | 誤り／保留（再現ログ待ち） |

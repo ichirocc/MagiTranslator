@@ -262,6 +262,12 @@ public abstract class VoiceTranslationService extends GeneralService {
                 //speaker was already saying was lost
                 mVoiceRecorder.startIfIdle();
             }
+            //magi.279 (desk check): onDestroy may have run between the check above and here (this runs on the
+            //recognition thread): a recorder made or started after it is released at once, never left holding the mic
+            if (destroyed) {
+                Recorder r = mVoiceRecorder;
+                if (r != null) { try { r.stop(); r.destroy(); } catch (RuntimeException ignored) {} }
+            }
         }
     }
 

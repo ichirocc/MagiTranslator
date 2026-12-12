@@ -495,7 +495,9 @@ public class Translator extends NeuralNetworkApi {
             }
             {   //counts and times only, no text: logged in release builds too (a 71 s translation on the device could not be explained)
                 long[] st = plamoEngine.lastStats();
-                Log.i("plamo", r.candidates.isEmpty() ? "empty" : r.candidates.get(0).label + " prompt=" + st[0] + " reused=" + st[1] + " generated=" + st[2] + " promptMs=" + st[3] / 1000 + " genMs=" + st[4] / 1000
+                //magi.279: a phrase-book hit ran no PLaMo: lastStats() is the previous call's (device 12-12: the preload's figures)
+                if (!r.candidates.isEmpty() && "phrase".equals(r.candidates.get(0).label)) Log.i("plamo", "phrase: phrase book, PLaMo not run");
+                else Log.i("plamo", r.candidates.isEmpty() ? "empty" : r.candidates.get(0).label + " prompt=" + st[0] + " reused=" + st[1] + " generated=" + st[2] + " promptMs=" + st[3] / 1000 + " genMs=" + st[4] / 1000
                         + (st.length >= 9 && st[8] != 0 ? " calls=" + st[5] + " drafted=" + st[6] + " accepted=" + st[7] : "")
                         //which model and CPU setting: one pasted log is enough to compare (no separate note needed)
                         //per generated token, the drafts' hit rate, the threads and whether recognition overlapped:

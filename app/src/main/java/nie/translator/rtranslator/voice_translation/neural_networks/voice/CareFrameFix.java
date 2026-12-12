@@ -77,7 +77,19 @@ public final class CareFrameFix {
                     + m.group(4) + (a != null ? a : act) + m.group(6)));
         }
         m.appendTail(out);
-        return out.toString();
+        return grooming(out.toString(), changes);
+    }
+
+    /** magi.278 (device 12-12 11:41:15): in a grooming sentence (洗面 / 洗顔 / 化粧 / 歯磨き / 整髪) 静養 is 整容, and
+     *  洗面台(所)前に おつるし is お連れし. Only with those words present, so 静養 elsewhere (rest) stays. */
+    private static final Pattern GROOM_CTX = Pattern.compile("洗面|洗顔|化粧|歯磨き|整髪");
+    private static final Pattern OTSURESHI = Pattern.compile("(洗面(?:台|所)(?:の)?前に)おつるし");
+    static String grooming(String s, List<String> changes) {
+        if (!GROOM_CTX.matcher(s).find()) return s;
+        String r = OTSURESHI.matcher(s).replaceAll("$1お連れし");
+        if (r.contains("静養")) r = r.replace("静養", "整容");
+        if (changes != null && !r.equals(s)) changes.add("grooming " + s.length() + " chars");
+        return r;
     }
 
     /** the one word of the slot one kana away from w, or null (w right, unknown, or two words as near) */
