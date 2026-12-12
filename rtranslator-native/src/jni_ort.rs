@@ -6,7 +6,7 @@
 //! onnxruntime's Java binding does (so strings stop at the first NUL byte).
 
 use jni::objects::{JByteArray, JClass, JLongArray, JObject, JObjectArray, JString};
-use jni::sys::{jlong, jobjectArray, jsize};
+use jni::sys::{jint, jlong, jobjectArray, jsize};
 use jni::JNIEnv;
 use std::collections::HashMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -78,6 +78,30 @@ pub extern "system" fn Java_ai_onnxruntime_OnnxTensor_nativeBytes<'l>(mut env: J
         let (_, b) = tensor_bytes(&t);
         Ok(env.byte_array_from_slice(&b).map_err(|e| e.to_string())?.into_raw())
     })
+}
+
+/// magi.290: index of the largest value in the last row of a float tensor, read in place: a decoder step's
+/// logits are not copied into Java (each step made a vocabulary-sized array, the prompt step a prompt x vocabulary one).
+/// Same rule as Utils.getIndexOfLargest: the first strictly larger value wins; -1 when not a float tensor.
+#[no_mangle]
+pub extern "system" fn Java_ai_onnxruntime_OnnxTensor_nativeArgmaxLastRow(mut env: JNIEnv, _c: JClass, h: jlong, row: jint) -> jint {
+    guard(&mut env, -1, |_env| {
+        let t = crate::handles::get_shared::<Tensor>(h)?;
+        Ok(match &t.data {
+            Data::F32(v) => argmax_last_row(v, row as usize),
+            _ => -1,
+        })
+    })
+}
+
+fn argmax_last_row(v: &[f32], row: usize) -> i32 {
+    if row == 0 || v.len() < row { return -1; }
+    let r = &v[v.len() - row..];
+    let (mut best, mut largest) = (0usize, -f32::MAX);
+    for (i, &x) in r.iter().enumerate() {
+        if x > largest { best = i; largest = x; }
+    }
+    best as i32
 }
 
 /// Frees a native tensor (OnnxTensor.close or its cleaner).

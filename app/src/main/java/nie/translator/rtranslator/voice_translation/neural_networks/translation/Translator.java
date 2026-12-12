@@ -173,6 +173,18 @@ public class Translator extends NeuralNetworkApi {
     // text translations in flight (a counter: with two at once, the first to finish reset a boolean to false
     // while the second ran, and the translate button came back early); read from the UI thread
     private final java.util.concurrent.atomic.AtomicInteger translating = new java.util.concurrent.atomic.AtomicInteger();
+    /** magi.290: the last created Translator's counter, read by the recognizer (translationBusy) */
+    private static volatile java.util.concurrent.atomic.AtomicInteger translatingNow;
+    {
+        translatingNow = translating;
+    }
+
+    /** magi.290: a translation runs or waits: optional extra work on the recognizer thread (parakeet_tail's second
+     *  encoder run, 7-10 s on 20-28 s parts) is skipped then, as it takes the same CPU (device 12-12: queue up to 99 s) */
+    public static boolean translationBusy() {
+        java.util.concurrent.atomic.AtomicInteger t = translatingNow;
+        return t != null && t.get() > 0;
+    }
     /** text-screen translations submitted and not finished (TranslationKeepAliveService runs while > 0) */
     private final java.util.concurrent.atomic.AtomicInteger textTranslating = new java.util.concurrent.atomic.AtomicInteger();
     private LanguageResourcesManager languageResourcesManager;
@@ -2473,15 +2485,16 @@ public class Translator extends NeuralNetworkApi {
                     decoderOutput = (OnnxTensor) result.get("logits").get();
                 }
                 //we take the logits and the larger "beamSize" values
-                logits = (float[][][]) decoderOutput.getValue();
+                //magi.290: one beam reads only the argmax of the last row (in native memory): the whole logits as Java
+                //arrays were 0.5 MB a step and prompt x vocabulary at the first one (HY-MT: GC of 85-270 MB, UI blocked 100-300 ms)
+                logits = beamSize > 1 ? (float[][][]) decoderOutput.getValue() : null;
                 if(j == 1) {  //if we are at the first iteration
                     if(mode != NLLB && mode != NLLB_CACHE) {
                         if (beamSize > 1) {
                             //based on the logits, we initialize max, completeBeamOutput and beamsOutputsProbabilities
                             initBeamSearchData(logits, beamSize, max, completeBeamOutput, beamsOutputsProbabilities);
                         } else {
-                            int seqLen = logits[0].length;
-                            max[0] = Utils.getIndexOfLargest(logits[0][seqLen - 1]);
+                            max[0] = decoderOutput.argmaxLastRow();
                             completeBeamOutput[0].add(max[0]);
                         }
                     }
@@ -2505,8 +2518,7 @@ public class Translator extends NeuralNetworkApi {
                             //based on the logits, we initialize max, completeBeamOutput and beamsOutputsProbabilities
                             initBeamSearchData(logits, beamSize, max, completeBeamOutput, beamsOutputsProbabilities);
                         } else {
-                            int seqLen = logits[0].length;
-                            max[0] = Utils.getIndexOfLargest(logits[0][seqLen - 1]);
+                            max[0] = decoderOutput.argmaxLastRow();
                             completeBeamOutput[0].add(max[0]);
                         }
                     }else {
@@ -2516,8 +2528,7 @@ public class Translator extends NeuralNetworkApi {
                             int sequenceLength = mode == HY_MT ? attentionMask.length : j;
                             cacheContainer = updateBeamSearchData(logits, beamSize, eos, result, sequenceLength, nLayers, nHeads, hiddenSizeAttention, cacheContainer, maxProbabilities, beamMax, max, completeBeamOutput, beamsOutputsProbabilities, finishedBeamSentences, finishedBeamSentencesProbabilities);
                         } else {
-                            int seqLen = logits[0].length;
-                            max[0] = Utils.getIndexOfLargest(logits[0][seqLen - 1]);
+                            max[0] = decoderOutput.argmaxLastRow();
                             completeBeamOutput[0].add(max[0]);
                         }
                     }
