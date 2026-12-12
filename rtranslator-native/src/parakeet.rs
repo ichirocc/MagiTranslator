@@ -248,6 +248,17 @@ impl Parakeet {
             let mut tok = 0;
             // magi.272: a NaN first value no longer wins every comparison (it emitted piece 0 each frame)
             for k in 1..n_tok { if pick[k] > pick[tok] || pick[tok].is_nan() { tok = k; } }
+            // A/B (magi.276 measurement, off by default): the boost turned the model's blank into a piece
+            let ab = AB_MODE.load(std::sync::atomic::Ordering::Relaxed);
+            let mut flipped = false;
+            if ab != 0 && tok != self.blank {
+                let mut raw = 0;
+                for k in 1..n_tok { if logits[k] > logits[raw] || logits[raw].is_nan() { raw = k; } }
+                if raw == self.blank {
+                    flipped = true;
+                    if ab & 2 != 0 && logits[self.blank] - logits[tok] > AB_MARGIN { tok = self.blank; flipped = false; }
+                }
+            }
             let mut step = 0;
             if logits.len() > n_tok {
                 let mut bd = n_tok;
@@ -255,6 +266,7 @@ impl Parakeet {
                 let di = bd - n_tok;
                 step = if di < self.durations.len() { self.durations[di].max(0) as usize } else { 1 };
             }
+            if flipped && ab & 1 != 0 { step = step.min(1); }
             if tok != self.blank {
                 let mx = logits[tok] as f64;
                 let mut z = 0f64;
@@ -409,6 +421,10 @@ pub struct Hotwords {
     pub term_count: usize,
 }
 
+/// measurement switch (examples/parakeet_ab.rs): 1 = a boosted piece over the model's blank moves one frame at most,
+/// 2 = no boost over a blank leading by more than AB_MARGIN. 0 (the app) = off
+pub static AB_MODE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+pub const AB_MARGIN: f32 = 2.0;
 pub const START: f32 = 1.0;
 pub const CONTINUE: f32 = 2.5;
 pub const MIN_CHARS: usize = 2;
