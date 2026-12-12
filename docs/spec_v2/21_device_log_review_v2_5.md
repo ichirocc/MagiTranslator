@@ -264,3 +264,12 @@
   - 声の時間に対して文字数が多すぎる（magi.298）
 - 対象：Gemini／Android の認識（日本語・ベトナム語）、Parakeet（日本語）、Whisper ネパール語（二言語の経路）。Whisper の1言語の経路は magi.296/298 のまま。
 - 捨てたときのログ：`dropped (エンジン名): …`。Gemini・Parakeet は作り話が少ないので、ほぼ発火しない想定。発火したら本物の発話でないか確認する。
+
+## 28. 数字の誤り・繰り返しの暴走（掲示板・論文の対策との照合、magi.300）
+
+- 数字：原文と訳文の数字の一致検査（arXiv 2501.04927, 2107.08357 で一般的な対策）は、ネパール語（TranslationValidator）と Nano の ja→vi（NanoViCheck）にはあったが、ja→vi の PLaMo（magi.294）と HY-MT には無かった。
+  - PLaMo の ja→vi：数字が抜けたら HY-MT で訳し直す（ログ `plamo_vi: rejected (number N lost): HY-MT used`）。
+  - どのエンジンでも ja→vi の結果から数字が抜けたら警告ログ `translation: ja->vi rejected (number N lost) in the result`。
+  - 数字を記号に置き換えて訳す方式は、位置崩れの危険と未測定のため見送り。
+- 繰り返し：前の文を前置きに使った結果の再認識（PromptContext）、繰り返しの圧縮（RepeatCollapse）、ネパール語の no-repeat 3-gram、PLaMo の出力上限は既にある。HY-MT にも入力の3〜8倍の手数での打ち切りが既にあった（magi.290 で保留とした「出力上限」は不要と判明）。温度を上げての再認識は精度低下の報告があり見送り。
+- 不具合修正：PLaMo が ja-vi を訳したとき、ログ `metrics` の engine が `hymt` と出ていた → `plamo_vi`。

@@ -468,7 +468,13 @@ public class Translator extends NeuralNetworkApi {
             out = out == null ? "" : out.trim();
             Log.i("plamo_vi", src + "->" + tgt + " in " + (android.os.SystemClock.elapsedRealtime() - t0) + " ms: "
                     + nie.translator.rtranslator.tools.PrivacyLog.text(out.isEmpty() ? "(none)" : out));
-            return out.isEmpty() ? null : out;
+            if (out.isEmpty()) return null;
+            //magi.300: a number of the Japanese lost in the Vietnamese (the check Nano's answers get): HY-MT instead
+            if ("ja".equals(src)) {
+                String n = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViCheck.numbers(text, out);
+                if (!"ok".equals(n)) { Log.i("plamo_vi", n + ": HY-MT used"); return null; }
+            }
+            return out;
         } catch (Exception | OutOfMemoryError | UnsatisfiedLinkError e) {
             Log.w("plamo_vi", "not translated (" + e.getClass().getSimpleName() + "): HY-MT used");
             return null;
@@ -1872,6 +1878,7 @@ public class Translator extends NeuralNetworkApi {
             }
             final boolean nanoUsed = nanoJaNe != null;
             String plamoDirect = null;
+            boolean plamoViUsed = false;   //magi.300: for the engine in the log
             final boolean plamoTried = tatoebaJaNe == null && !nanoUsed && isJaNePair(inputLanguage, outputLanguage) && nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir()) != null;
             if (plamoTried) {
                 //drafts: shown at once with this result's ID (isFinal=false) and replaced by the checked result;
@@ -1907,6 +1914,7 @@ public class Translator extends NeuralNetworkApi {
                     && !(global.isUseTranslationDictionaries() && performDictionaryTranslation(textToTranslate, inputLanguage, outputLanguage) != null)
                     && !(global.isUseTatoeba() && performTatoebaTranslation(textToTranslate, inputLanguage, outputLanguage) != null)) {
                 plamoDirect = translateJaViWithPlamo(textToTranslate, inputLanguage.getCode(), outputLanguage.getCode());
+                plamoViUsed = plamoDirect != null;
                 ticket.throwIfCancelled();
             }
             if (tatoebaJaNe != null) {
@@ -2131,9 +2139,14 @@ public class Translator extends NeuralNetworkApi {
             android.util.Log.i("metrics", "translation id=" + nie.translator.rtranslator.tools.PrivacyLog.id(textToTranslate) + " pair=" + inputLanguage.getCode() + "->" + outputLanguage.getCode()
                     + " ms=" + (System.currentTimeMillis() - initTime) + " in_chars=" + (textToTranslate == null ? 0 : textToTranslate.length())
                     + " out_chars=" + (finalResult == null ? -1 : finalResult.length())
-                    + " engine=" + (isTatoebaResult ? "tatoeba" : nanoUsed ? "nano" : plamoTried && plamoDirect != null ? "plamo_first" : isDictionaryResult ? "dictionary"
+                    + " engine=" + (isTatoebaResult ? "tatoeba" : nanoUsed ? "nano" : plamoViUsed ? "plamo_vi" : plamoTried && plamoDirect != null ? "plamo_first" : isDictionaryResult ? "dictionary"
                             //magi.172: HY-MT and Bergamot were logged as madlad
                             : performMode == HY_MT ? "hymt" : performMode == MOZILLA ? "bergamot" : "madlad"));
+            //magi.300: ja -> vi, a number of the Japanese missing from the result (whatever engine): logged
+            if ("ja".equals(inputLanguage.getCode()) && "vi".equals(outputLanguage.getCode()) && finalResult != null && textToTranslate != null) {
+                String n = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViCheck.numbers(textToTranslate, finalResult);
+                if (!"ok".equals(n)) android.util.Log.w("translation", "ja->vi " + n + " in the result");
+            }
             //with its own input and languages: "Translation input:" is logged when a translation starts, so the line after an
             //output is the NEXT request's input (an outside log review paired them and saw wrong translations)
             android.util.Log.i("result", "Translation output (" + inputLanguage.getCode() + "->" + outputLanguage.getCode() + "): "
