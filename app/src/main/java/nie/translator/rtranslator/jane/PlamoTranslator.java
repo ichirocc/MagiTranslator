@@ -370,6 +370,21 @@ public final class PlamoTranslator {
     /** how much of PLaMo's text a rescue must share (Dice on character bigrams; the median of the 60 test pairs: 0.27) */
     static final double RESCUE_MIN_OVERLAP = 0.3;
 
+    /** magi.309: an output this close to an earlier translation is a copy of it, when the inputs are this far apart */
+    static final double COPY_MIN_OUTPUT_OVERLAP = 0.85;
+    static final double COPY_MAX_INPUT_OVERLAP = 0.5;
+
+    /** the index of the conversation turn whose translation the output repeats for a different input, or null */
+    static Integer copiedTurn(String input, String output, List<PlamoPrompt.Turn> conversation) {
+        if (input == null || output == null || output.trim().length() < 5 || conversation == null) return null;   //short replies (はい。) repeat honestly
+        for (int i = conversation.size() - 1; i >= 0; i--) {
+            PlamoPrompt.Turn t = conversation.get(i);
+            if (t.translation == null || t.source == null) continue;
+            if (dice(output, t.translation) >= COPY_MIN_OUTPUT_OVERLAP && dice(input, t.source) < COPY_MAX_INPUT_OVERLAP) return i;
+        }
+        return null;
+    }
+
     /** Dice coefficient of the character bigrams (spaces left out, counted with repeats) of two texts. */
     static double dice(String a, String b) {
         java.util.Map<String, Integer> ca = bigrams(a), cb = bigrams(b);
@@ -416,7 +431,13 @@ public final class PlamoTranslator {
             try {
                 first = candidate("plamo+history", src, tgt, text, history, terms, required);
                 activeDraft = null;
-                if (first.hard() == 0 || skipRetry(first)) return first;
+                //magi.309: a garbled short input (खैला, बाचु) gave back an earlier turn's translation word for word
+                //(device 12-13 13:17-13:19: もう眠くなります。/ 開いてます。); clean text, so no issue caught it
+                Integer copied = copiedTurn(text, first.output, conversation);
+                if (copied != null) {
+                    android.util.Log.i("plamo", "plamo+history repeats turn " + copied + " of " + conversation.size() + " for another input: retried without the conversation");
+                    first = null;
+                } else if (first.hard() == 0 || skipRetry(first)) return first;
             } catch (java.io.IOException tooLong) {
                 //magi.212: a cancelled request is not "too long": no retry for it
                 if (String.valueOf(tooLong.getMessage()).contains("cancelled")) throw tooLong;
