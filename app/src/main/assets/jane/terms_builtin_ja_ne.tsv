@@ -595,3 +595,6 @@ ADL	दैनिक जीवनका क्रियाकलाप
 古田	फुरुता
 杉江	सुगिए
 曽谷	सोया
+# --- magi.304: words the personal LoRA (Stage 6) still got wrong (dialect, place name, care term)
+ごしたい	थाकेको
+上伊那生協病院	कामिइना सेइक्यो अस्पताल

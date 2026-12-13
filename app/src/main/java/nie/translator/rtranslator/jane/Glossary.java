@@ -198,6 +198,8 @@ public final class Glossary {
         /** glossary (and conversation memory) entries: the output must contain the target; user terms are not */
         public final boolean required;
         Term(String source, String target, boolean required) { this.source = source; this.target = target; this.required = required; }
+        /** a hint the output need not contain (magi.304: the ja->vi PLaMo glossary) */
+        public static Term hint(String source, String target) { return new Term(source, target, false); }
         @Override public String toString() { return source + "=" + target + (required ? "" : "?"); }
     }
 
