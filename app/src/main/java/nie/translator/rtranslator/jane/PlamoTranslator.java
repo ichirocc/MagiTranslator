@@ -101,6 +101,8 @@ public final class PlamoTranslator {
     private volatile java.util.function.BooleanSupplier backlog;
     /** set when the last translation kept its first result for {@link #skipRetry} (read by Translator for the log) */
     public volatile boolean retrySkipped;
+    /** magi.309: the last translation with the conversation repeated an earlier turn and was made again without it */
+    public volatile boolean historyCopied;
     public void setBacklog(java.util.function.BooleanSupplier b) { backlog = b; }
 
     /** only NUMBER_LOST: on distant TV speech it was a false alarm each time (device magi.90: 12月 -> डिसेम्बर) and its
@@ -425,6 +427,7 @@ public final class PlamoTranslator {
         history.addAll(ex);
         JaNeTranslator.Candidate first = null;
         retrySkipped = false;
+        historyCopied = false;
         activeDraft = draftListener;   // drafts during the first model call only: a retry is not shown half-done
         draftPrefix.setLength(0);
         if (!conversation.isEmpty()) {   // with no conversation the call below is the same prompt
@@ -435,7 +438,7 @@ public final class PlamoTranslator {
                 //(device 12-13 13:17-13:19: もう眠くなります。/ 開いてます。); clean text, so no issue caught it
                 Integer copied = copiedTurn(text, first.output, conversation);
                 if (copied != null) {
-                    android.util.Log.i("plamo", "plamo+history repeats turn " + copied + " of " + conversation.size() + " for another input: retried without the conversation");
+                    historyCopied = true;
                     first = null;
                 } else if (first.hard() == 0 || skipRetry(first)) return first;
             } catch (java.io.IOException tooLong) {
