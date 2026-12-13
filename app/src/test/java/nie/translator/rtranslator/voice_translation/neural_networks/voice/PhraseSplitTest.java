@@ -201,6 +201,10 @@ public class PhraseSplitTest {
             yes(!PhraseSplit.unvoicedPart(19, 17), "the real sentence 19/17 recognised");
             yes(!PhraseSplit.unvoicedPart(3, 2), "a short voiced word (はい) recognised");
             yes(!PhraseSplit.unvoicedPart(2, 2), "two voiced reads recognised");
+            yes(PhraseSplit.skipWithoutVoice(true, 1, 0), "magi.307: no voice, a part waiting behind: skipped");
+            yes(PhraseSplit.skipWithoutVoice(true, 0, 9000), "magi.307: no voice, waited 9 s: skipped");
+            yes(!PhraseSplit.skipWithoutVoice(true, 0, 500), "magi.307: no voice, nothing waiting: still recognised (quiet speech)");
+            yes(!PhraseSplit.skipWithoutVoice(false, 3, 9000), "magi.307: voiced or manual parts never skipped");
         }
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");

@@ -573,6 +573,13 @@ public class Recognizer extends NeuralNetworkApi {
         if (polled != null) {   //how long the audio waited for the recognizer, and how many wait behind it
             android.util.Log.i("queue", "recognition waited " + (SystemClock.elapsedRealtime() - polled.queuedAtMs) + "ms, " + dataToRecognize.size() + " behind");
         }
+        if (polled != null && !polled.unvoiced && !polled.reportAsMulti) {   //magi.307
+            long waited = SystemClock.elapsedRealtime() - polled.queuedAtMs;
+            if (PhraseSplit.skipWithoutVoice(PhraseSplit.automaticWithoutVoice(polled.data), dataToRecognize.size(), waited)) {
+                android.util.Log.i("result", "no voiced speech while busy: not transcribed (" + dataToRecognize.size() + " behind, waited " + waited + " ms)");
+                polled.unvoiced = true;   //answered with nothing just below, as a part the recorder marked
+            }
+        }
         //MagiTranslator: a song (someone singing nearby, a radio, a recreation session) is not translated; the re-pass
         //of audio already judged is not checked again
         if (polled != null && polled.unvoiced) {   //magi.217
