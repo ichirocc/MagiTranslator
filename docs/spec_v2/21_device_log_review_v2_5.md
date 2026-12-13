@@ -344,3 +344,24 @@
 - 「省電力OFFで Gemini が #17/#11 を文脈補正」: 誤り。magi.263 以降 parakeetJa=true かつ asrCompareJa=false では日本語に Gemini を起動しない（Recognizer 476-483）。Gemini は補正器ではなく別認識器。power save 中は準備をスキップし RETRY_MS(10分)にも入らない（magi.230）。
 - Parakeet N-best リランク: 現行は greedy 1 候補で、ネイティブ改修が大きく、例3件は介護外。
 - Parakeet 現場微調整: 人手検証済み書き起こし数百件が前提。今回30本は家族会話・推定書き起こしで不適（将来課題）。
+
+## §37 外部文献（DeNA Parakeet-ja 追加学習・Whisper 幻聴論文・BPB・GER）の机上検証
+
+実在確認: DeNA Engineering Blog 2026-11-26（雑音のみ・空正解を約1割混合 → 雑音幻聴 38/40→0/40、dena-ai で公開。ライセンス・形式は記事に記載なし）、arXiv:2609.04561（Whisper 幻聴空間射影）。他は未確認。
+
+- DeNA 追加学習版 Parakeet-ja への差し替え: **導入済み**（magi.240 から dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue, CC BY 4.0 を tools/parakeet_ja で int8 変換し使用。v4 は CTC ヘッド付き）。雑音で空を返すのはこの追加学習の効果。今回の幻聴は Whisper フォールバック由来で magi.310 で遮断済み。Haas-ja-v1.0-dialogue（Apache-2.0）は TDT+KDA・CTC なし・haas-asr 依存で、CTC 名前照合が使えず長発話で計算量約1.4倍のため不採用。
+- Whisper 幻聴空間射影: 不採用。デコーダー活性化への介入でネイティブ改修が大きく、実害は既存フィルター＋magi.310 で遮断。
+- 複合しきい値（no_speech/logprob/compression）: 実装済み（silent・repeating・tooMuchText）。「MIN_SCORE -2.0→-1.20 と整合」は誤記：全経路は不変、Parakeet 空経路のみ -1.2。
+- BPB 文脈バイアス: parakeetNameBoost（CTC name spotting）＋名前ヒントで同思想を実装済み。
+- N-best GER: 不採用（§36 と同じ。greedy 1 候補・遅延増）。
+
+## §38 外部論文6件の机上検証（magi.311 時点のコードと照合）
+
+- Less can be More（終端検出は音響＋韻律のみ）: **既に同方針**。Recorder は振幅しきい値（既定1500）＋無音1300ms で区切り、ASR テキストを使わない（Recorder.java:82-85）。韻律（ピッチ・エネルギー減衰）追加は区切り失敗の実機ログが出てから測定して判断。
+- Whisper-CD（無音対照デコード）: **保留**。バッチ2経路（Whisper_cache_initializer_batch.onnx, Recognizer.java:366）は実在するが用途はネパール語の制約あり／なし2行。Rust デコーダー（rtranslator-native/src/whisper_decode.rs）は行を独立に処理し、終了行はバッチから抜ける設計で、行間の logits 減算（row0 − α·row1）には毎ステップの結合処理への改修が要る。無音入力のエンコーダー追加実行（最も重い部分）も必要で「再変換なしで軽量」は不正確。救える実例もログに無い。
+- 「MIN_SCORE -2.0→-1.20 一律」: **不採用**（§36 と同じ）。magi.310 の Parakeet 空経路限定 -1.2 で実例2件は遮断済み。一律化は自信の低い正しい発話を落とす。
+- COALA（候補語は上位少数のみ注入）: **実装済み**。名前ヒントは区切り記号で複数登録（NameHints.java:59）、プロンプトは MAX_TOKENS=64・名前優先・辞書語 MAX_PROMPT_TERMS=6。
+- Unified ASR Transducer: 日本語チェックポイント未公開のため追跡のみ。現行 Parakeet-ja（CTC 名前照合あり）を維持。
+- Whisper Hallucination Steering: 不採用（§37 と同じ）。arXiv 2606.07473 で確認: 重みは変えず再学習不要（生活性化版は SAE 学習も不要）。ただしエンコーダー内部介入のため ONNX 再エクスポート＋多言語検証が必要。
+- Samsone: 不採用（英語中心の環境音QA・キャプション用途で ASR/翻訳の代替にならない）。
+- 前提の「Rust 一括デコード」: 確認（whisper_decode.rs＝1認識1回の JNI 呼び出し）。
