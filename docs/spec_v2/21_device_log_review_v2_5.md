@@ -349,7 +349,7 @@
 
 実在確認: DeNA Engineering Blog 2026-11-26（雑音のみ・空正解を約1割混合 → 雑音幻聴 38/40→0/40、dena-ai で公開。ライセンス・形式は記事に記載なし）、arXiv:2609.04561（Whisper 幻聴空間射影）。他は未確認。
 
-- DeNA 追加学習版 Parakeet-ja への差し替え: 候補として記録・未着手。当方の Parakeet は雑音で空を返せており（nothing written / noise, Whisper not run）、今回の幻聴は Whisper フォールバック由来で magi.310 で遮断済み。着手時はライセンス・形式確認 → int8 ネイティブ変換 → 保存 m4a で現行と CER・相づち・幻聴を A/B。
+- DeNA 追加学習版 Parakeet-ja への差し替え: **導入済み**（magi.240 から dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue, CC BY 4.0 を tools/parakeet_ja で int8 変換し使用。v4 は CTC ヘッド付き）。雑音で空を返すのはこの追加学習の効果。今回の幻聴は Whisper フォールバック由来で magi.310 で遮断済み。Haas-ja-v1.0-dialogue（Apache-2.0）は TDT+KDA・CTC なし・haas-asr 依存で、CTC 名前照合が使えず長発話で計算量約1.4倍のため不採用。
 - Whisper 幻聴空間射影: 不採用。デコーダー活性化への介入でネイティブ改修が大きく、実害は既存フィルター＋magi.310 で遮断。
 - 複合しきい値（no_speech/logprob/compression）: 実装済み（silent・repeating・tooMuchText）。「MIN_SCORE -2.0→-1.20 と整合」は誤記：全経路は不変、Parakeet 空経路のみ -1.2。
 - BPB 文脈バイアス: parakeetNameBoost（CTC name spotting）＋名前ヒントで同思想を実装済み。
