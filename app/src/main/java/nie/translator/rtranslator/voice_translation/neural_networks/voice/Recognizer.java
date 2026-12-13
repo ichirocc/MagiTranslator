@@ -573,10 +573,18 @@ public class Recognizer extends NeuralNetworkApi {
         if (polled != null) {   //how long the audio waited for the recognizer, and how many wait behind it
             android.util.Log.i("queue", "recognition waited " + (SystemClock.elapsedRealtime() - polled.queuedAtMs) + "ms, " + dataToRecognize.size() + " behind");
         }
+        if (polled != null && !polled.unvoiced && !polled.reportAsMulti) {   //magi.307
+            long waited = SystemClock.elapsedRealtime() - polled.queuedAtMs;
+            if (PhraseSplit.skipWithoutVoice(PhraseSplit.automaticWithoutVoice(polled.data), dataToRecognize.size(), waited)) {
+                android.util.Log.i("result", "no voiced speech while busy: not transcribed (" + dataToRecognize.size() + " behind, waited " + waited + " ms)");
+                polled.unvoiced = true;   //answered with nothing just below, as a part the recorder marked
+            }
+        }
         //MagiTranslator: a song (someone singing nearby, a radio, a recreation session) is not translated; the re-pass
         //of audio already judged is not checked again
         if (polled != null && polled.unvoiced) {   //magi.217
             android.util.Log.i("result", "almost no voiced speech: not transcribed (" + (polled.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0]) + " ms)");
+            dumpNoise(polled.data);
             if (polled.gemini != null) { polled.gemini.cancel(true); polled.gemini = null; }
             notifyMultiResult(UNDEFINED_TEXT, polled.languageCode, 0, UNDEFINED_TEXT, polled.languageCode2, 0);
             polled = null;
@@ -2240,6 +2248,17 @@ public class Recognizer extends NeuralNetworkApi {
                 bareLanguage(data.languageCode) + (data.languageCode2 != null ? "+" + bareLanguage(data.languageCode2) : ""));
         if (name != null) android.util.Log.i("result", "audio: Download/MagiTranslator/" + name + (data.noPrompt ? " (again, no prompt)" : ""));
         data.audioName = name;
+    }
+
+    /** magi.307: a part not transcribed as noise (rustling, beeps) is saved too, as asr_..._noise.m4a with its recorder
+     *  counts in the log, to build a noise filter from (setting "save the recognition audio") */
+    private static void dumpNoise(float[] audio) {
+        if (audio == null || !nie.translator.rtranslator.tools.AudioDump.enabled()) return;
+        String name = nie.translator.rtranslator.tools.AudioDump.save(audio, Recorder.SAMPLE_RATE_CANDIDATES[0], "noise");
+        if (name == null) return;
+        double[] v = PhraseSplit.partVoicing(audio);
+        android.util.Log.i("result", "noise audio: Download/MagiTranslator/" + name + ", " + (audio.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0]) + " ms"
+                + (v != null ? ", speech reads " + PhraseSplit.partSpeechReads(audio) + ", voiced reads " + (int) v[0] + ", max voicing " + Math.round(v[1] * 100) / 100.0 : ""));
     }
 
     /** compare mode (setting asrCompareJa) for a Japanese part */

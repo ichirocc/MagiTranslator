@@ -852,6 +852,8 @@ public class Recorder {
         //magi.217: automatic mode, almost no voiced speech: still handed on (the recognizer answers it, so listening
         //resumes as after any result) but marked not to be recognised
         lastVoiceUnvoiced = !isManualMode && !silentTail && data.length > 0 && PhraseSplit.unvoicedPart(autoSpeechReads, autoVoicedReads);
+        //magi.307: the end of an automatic recording too (only cut parts were kept): the recognizer skips it while busy
+        if (!isManualMode && !silentTail && data.length > 0) PhraseSplit.putPartVoicing(data, autoVoicedReads, partMaxVoicing, autoSpeechReads, true);
         if (!isManualMode) Log.d(TAG, "automatic recording: speech reads " + autoSpeechReads + ", voiced reads " + autoVoicedReads + (lastVoiceUnvoiced ? ": not recognised" : ""));
         autoCounting = false;
         Log.d(TAG, "recording end: " + (silentTail ? "silence after the last cut, nothing sent" : data.length * 1000L / Math.max(1, sampleRate) + " ms sent")
@@ -1025,7 +1027,7 @@ public class Recorder {
         //singing and rustling cut as parts, speech reads 1-2 / voiced reads 0-1, each one costing Whisper two decodes
         //as it wrote out the previous sentence; the real sentence had 19 / 17). Dropped like silence: nothing pending
         boolean unvoiced = PhraseSplit.unvoicedPart(partSpeechReads, partVoicedReads);
-        PhraseSplit.putPartVoicing(data, partVoicedReads, partMaxVoicing, partSpeechReads);   //magi.271
+        PhraseSplit.putPartVoicing(data, partVoicedReads, partMaxVoicing, partSpeechReads, !isManualMode);   //magi.271, 307
         if (unvoiced) Log.i(TAG, "part not recognised: speech reads " + partSpeechReads + ", voiced reads " + partVoicedReads);
         partSpeechReads = 0;
         partVoicedReads = 0;

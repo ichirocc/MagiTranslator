@@ -72,9 +72,30 @@ public final class PhraseSplit {
 
     /** magi.298: with the part's speech reads too (-1: unknown) */
     public static synchronized void putPartVoicing(float[] data, int voicedReads, double maxVoicing, int speechReads) {
+        putPartVoicing(data, voicedReads, maxVoicing, speechReads, false);
+    }
+
+    /** magi.307: with whether the automatic mode (center button) recorded it */
+    public static synchronized void putPartVoicing(float[] data, int voicedReads, double maxVoicing, int speechReads, boolean automatic) {
         if (data == null) return;
-        partVoicing.addLast(new Object[]{data, voicedReads, maxVoicing, speechReads});
-        while (partVoicing.size() > 8) partVoicing.pollFirst();
+        partVoicing.addLast(new Object[]{data, voicedReads, maxVoicing, speechReads, automatic});
+        while (partVoicing.size() > 32) partVoicing.pollFirst();   //magi.307: was 8; a jammed queue holds more parts
+    }
+
+    /** magi.307: an automatic-mode part the recorder heard no voiced read in (-1 voiced: unknown, false) */
+    public static synchronized boolean automaticWithoutVoice(float[] data) {
+        for (Object[] a : partVoicing) if (a[0] == data) return (Boolean) a[4] && (Integer) a[1] == 0;
+        return false;
+    }
+
+    /** magi.307: such a part is not recognised while other parts wait behind it or it has waited long: in a care room
+     *  the automatic mode recorded rustling and beeps (voiced reads 0) every few seconds, Whisper took 8-11 s on each
+     *  to write (音) or [(und)], and real speech waited up to 131 s (device 12-13). Quiet speech can also count 0 voiced
+     *  reads (magi.246), so with nothing waiting such a part is still recognised */
+    static final long NO_VOICE_MAX_WAIT_MILLIS = 4000;
+
+    public static boolean skipWithoutVoice(boolean automaticWithoutVoice, int behind, long waitedMillis) {
+        return automaticWithoutVoice && (behind > 0 || waitedMillis > NO_VOICE_MAX_WAIT_MILLIS);
     }
 
     /** {voicedReads, maxVoicing} of this audio, or null when the recorder did not hand it on */
