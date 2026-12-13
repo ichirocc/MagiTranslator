@@ -28,6 +28,10 @@ public class WhisperQuirksTest {
         yes(!WhisperQuirks.madeUpText("1987年4月1日に開業しました。"), "a plain date: kept");
         yes(!WhisperQuirks.madeUpText("体温(37度)を測ります。"), "brackets with other words: kept");
         yes(!WhisperQuirks.madeUpText("翻訳は何語で動いてますか。"), "speech: kept");
+        yes(WhisperQuirks.madeUpAfterEmpty(true, -1.71), "magi.310: 18:20:54 dropped");
+        yes(WhisperQuirks.madeUpAfterEmpty(true, -1.30), "magi.310: 18:28:56 clerk dropped");
+        yes(!WhisperQuirks.madeUpAfterEmpty(true, -0.47), "magi.310: 18:24:53 speech kept");
+        yes(!WhisperQuirks.madeUpAfterEmpty(false, -1.71), "magi.310: Parakeet not empty: other rules");
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

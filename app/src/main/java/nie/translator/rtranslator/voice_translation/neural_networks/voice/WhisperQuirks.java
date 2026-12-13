@@ -95,4 +95,15 @@ public final class WhisperQuirks {
         for (Pattern p : MADE_UP) if (p.matcher(text).find()) return true;
         return false;
     }
+
+    /** magi.310: Whisper's score below which its text for a part Parakeet left empty is dropped */
+    public static final double AFTER_EMPTY_MIN_SCORE = -1.2;
+
+    /**
+     * magi.310 (device 12-13 18:20:54 「2番線は「鶴山海」」 -1.71, 18:28:56 a shop clerk heard as 「アリオタルグラム…」 -1.30):
+     * Parakeet wrote nothing and Whisper's text is unsure: made up, dropped. Speech Whisper recovered scored -0.47.
+     */
+    public static boolean madeUpAfterEmpty(boolean parakeetEmpty, double score) {
+        return parakeetEmpty && score < AFTER_EMPTY_MIN_SCORE;
+    }
 }

@@ -1149,6 +1149,10 @@ public class Recognizer extends NeuralNetworkApi {
                                     text = UNDEFINED_TEXT;
                                 }
                             }
+                            if (!silent && !UNDEFINED_TEXT.equals(text) && WhisperQuirks.madeUpAfterEmpty(data.parakeetEmpty, outputProbability1)) {
+                                android.util.Log.i("result", "dropped: Parakeet wrote nothing and Whisper unsure (score " + outputProbability1 + ")");
+                                text = UNDEFINED_TEXT;
+                            }
                             //a repeating output that is also unsure: made up on a low rumble (device log magi.74:
                             //「このタイレルは、スタッフのタイレルを使って」 score -1.20 on no speech; real speech scored -0.13..-0.41)
                             if (!silent && looped1 && outputProbability1 < LOGPROB_THRESHOLD && !UNDEFINED_TEXT.equals(text)) {
