@@ -41,6 +41,8 @@ public class CareFrameFixTest {
         eq("鈴木さんをストレッチャーにお連れしてください", JaCareAsrFix.fix("鈴木さんをストレッチャーにお連れしてください"));
         eq("鈴木さんを居室にお連れしてください", JaCareAsrFix.fix("鈴木さんを教室にお連れしてください"));
         eq("上伊那生協病院。", JaCareAsrFix.fix("カミーナ生協病院。"));   //magi.305 device 12-13
+        eq("これから誤嚥性肺炎で発熱するかもしれません", JaCareAsrFix.fix("これから誤えん性肺炎で発熱するかもしれません"));   //magi.306
+        eq("ごえんがありますね", JaCareAsrFix.fix("ごえんがありますね"));
         eq("カミーナさん", JaCareAsrFix.fix("カミーナさん"));
         has("荷物をストレッチャーからベッドに移して", "移して");
         has("ペットからエサを移して", "ペット");
