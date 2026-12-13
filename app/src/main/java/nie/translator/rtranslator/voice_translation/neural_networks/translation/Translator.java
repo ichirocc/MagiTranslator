@@ -541,6 +541,11 @@ public class Translator extends NeuralNetworkApi {
             if (!ok && adapter != null) {
                 Log.w("plamo", "personal adapter does not fit this model: not used");
                 plamoEngine.setAdapter(null, 0f);
+            } else {
+                //magi.305: the device log could not tell whether the personal adapter was in use
+                Log.i("plamo", adapter == null ? "personal adapter: none"
+                        : "personal adapter: applied (" + adapter.getName() + ", " + (adapter.length() >> 10) + " KB, "
+                        + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT).format(new java.util.Date(adapter.lastModified())) + ")");
             }
             plamoAdapterStamp = stamp;
             plamoTranslator = null;   //history computed with the other weights

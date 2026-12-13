@@ -40,6 +40,8 @@ public class CareFrameFixTest {
         // magi.211: ストレッチャー as a place of the frame: it is right where it stands
         eq("鈴木さんをストレッチャーにお連れしてください", JaCareAsrFix.fix("鈴木さんをストレッチャーにお連れしてください"));
         eq("鈴木さんを居室にお連れしてください", JaCareAsrFix.fix("鈴木さんを教室にお連れしてください"));
+        eq("上伊那生協病院。", JaCareAsrFix.fix("カミーナ生協病院。"));   //magi.305 device 12-13
+        eq("カミーナさん", JaCareAsrFix.fix("カミーナさん"));
         has("荷物をストレッチャーからベッドに移して", "移して");
         has("ペットからエサを移して", "ペット");
         has("鈴木さんを食堂に案内します", "食堂に案内");
