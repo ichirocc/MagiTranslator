@@ -169,6 +169,10 @@ public class JaNeLibraryTest {
             rr = rt.translate("हो, ती झोला बाकसमा तीसवटा हाल्नुहोस्।", "ne", "ja");
             yes(rr.text.contains("33") && rr.needsReview(), "an unrelated second translation that keeps the number does not replace it");
             yes(PlamoTranslator.dice("はい、その袋を箱に33個入れてください。", "はい、30個入れてください。") > 0.5, "dice: two translations that differ in a number overlap");
+            { java.util.List<PlamoPrompt.Turn> conv = java.util.Arrays.asList(new PlamoPrompt.Turn("अब निद्रा लाग्छ।", "もう眠くなります。"), new PlamoPrompt.Turn("खुला छ।", "開いてます。"));
+              yes(Integer.valueOf(0).equals(PlamoTranslator.copiedTurn("खैला", "もう眠くなります。", conv)), "magi.309: an earlier translation repeated for a garbled input");
+              yes(PlamoTranslator.copiedTurn("अब निद्रा लाग्छ है।", "もう眠くなります。", conv) == null, "magi.309: the same sentence said again is not a copy");
+              yes(PlamoTranslator.copiedTurn("हो।", "はい。", conv) == null, "magi.309: short replies are not checked"); }
             rt.setRescue((text, src, tgt) -> null);
             rr = rt.translate("हो, ती झोला बाकसमा तीसवटा हाल्नुहोस्।", "ne", "ja");
             yes(rr.text.contains("33") && rr.needsReview(), "no second translation (Madlad not installed): PLaMo's, marked for review");
