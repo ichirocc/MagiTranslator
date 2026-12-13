@@ -362,6 +362,6 @@
 - 「MIN_SCORE -2.0→-1.20 一律」: **不採用**（§36 と同じ）。magi.310 の Parakeet 空経路限定 -1.2 で実例2件は遮断済み。一律化は自信の低い正しい発話を落とす。
 - COALA（候補語は上位少数のみ注入）: **実装済み**。名前ヒントは区切り記号で複数登録（NameHints.java:59）、プロンプトは MAX_TOKENS=64・名前優先・辞書語 MAX_PROMPT_TERMS=6。
 - Unified ASR Transducer: 日本語チェックポイント未公開のため追跡のみ。現行 Parakeet-ja（CTC 名前照合あり）を維持。
-- Whisper Hallucination Steering: 不採用（§37 と同じ。エンコーダー内部介入で ONNX 再エクスポート＋多言語検証が必要）。
+- Whisper Hallucination Steering: 不採用（§37 と同じ）。arXiv 2606.07473 で確認: 重みは変えず再学習不要（生活性化版は SAE 学習も不要）。ただしエンコーダー内部介入のため ONNX 再エクスポート＋多言語検証が必要。
 - Samsone: 不採用（英語中心の環境音QA・キャプション用途で ASR/翻訳の代替にならない）。
 - 前提の「Rust 一括デコード」: 確認（whisper_decode.rs＝1認識1回の JNI 呼び出し）。
