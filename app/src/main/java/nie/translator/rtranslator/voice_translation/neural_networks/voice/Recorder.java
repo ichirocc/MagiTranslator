@@ -853,7 +853,7 @@ public class Recorder {
         //resumes as after any result) but marked not to be recognised
         lastVoiceUnvoiced = !isManualMode && !silentTail && data.length > 0 && PhraseSplit.unvoicedPart(autoSpeechReads, autoVoicedReads);
         //magi.307: the end of an automatic recording too (only cut parts were kept): the recognizer skips it while busy
-        if (!isManualMode && !silentTail && data.length > 0) PhraseSplit.putPartVoicing(data, autoVoicedReads, partMaxVoicing, autoSpeechReads, true);
+        if (!isManualMode && !silentTail && data.length > 0) PhraseSplit.putPartVoicing(data, autoVoicedReads, autoMaxVoicing, autoSpeechReads, true);
         if (!isManualMode) Log.d(TAG, "automatic recording: speech reads " + autoSpeechReads + ", voiced reads " + autoVoicedReads + (lastVoiceUnvoiced ? ": not recognised" : ""));
         autoCounting = false;
         Log.d(TAG, "recording end: " + (silentTail ? "silence after the last cut, nothing sent" : data.length * 1000L / Math.max(1, sampleRate) + " ms sent")
@@ -913,6 +913,8 @@ public class Recorder {
     private volatile boolean recordBroken = false;   //magi.237: the read loop ended on ERROR / ERROR_DEAD_OBJECT
     /** magi.217: automatic mode, the recording's speech and voiced reads (audio thread) */
     private int autoSpeechReads = 0, autoVoicedReads = 0;
+    /** magi.308: the most voiced read of the automatic recording (magi.307 logged the manual part's value instead) */
+    private double autoMaxVoicing = 0;
     private boolean autoCounting = false;
     /** magi.220: automatic mode, the recording's first speech read (wall clock) */
     private long autoSpeechStartMillis = 0;
@@ -1185,9 +1187,11 @@ public class Recorder {
             //magi.217: automatic mode counts speech and voiced reads too (device 12-09 16:15-16:16: three ja+ne parts
             //of BGM singing and knocks recognised); a read before the start counts when it confirms the start
             if (nearSpeech) {
-                if (mLastVoiceHeardMillis == Long.MAX_VALUE && !autoCounting) { autoSpeechReads = 0; autoVoicedReads = 0; autoCounting = true; autoSpeechStartMillis = System.currentTimeMillis(); }
+                if (mLastVoiceHeardMillis == Long.MAX_VALUE && !autoCounting) { autoSpeechReads = 0; autoVoicedReads = 0; autoMaxVoicing = 0; autoCounting = true; autoSpeechStartMillis = System.currentTimeMillis(); }
                 autoSpeechReads++;
-                if (Voicing.periodicity(buffer, begin, end, sampleRate) >= Voicing.VOICED) autoVoicedReads++;
+                double v = Voicing.periodicity(buffer, begin, end, sampleRate);
+                if (v >= Voicing.VOICED) autoVoicedReads++;
+                if (v > autoMaxVoicing) autoMaxVoicing = v;   //magi.308
             } else if (mLastVoiceHeardMillis == Long.MAX_VALUE && !confirmed) {
                 autoCounting = false;   //a short near run that did not start a recording
             }
