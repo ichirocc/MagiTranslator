@@ -454,6 +454,32 @@ public class Translator extends NeuralNetworkApi {
      * took 20-68 s a sentence on the phone (device magi.287). Null when PLaMo cannot run it (HY-MT then translates).
      * Under translationLock.
      */
+    private volatile java.util.List<String[]> jaViTermList;
+
+    /** magi.304: the built-in ja->vi terms (jane/terms_builtin_ja_vi.tsv) found in a Japanese text, as PLaMo glossary hints */
+    private java.util.List<nie.translator.rtranslator.jane.Glossary.Term> jaViTerms(String text, String src) {
+        java.util.List<nie.translator.rtranslator.jane.Glossary.Term> out = new java.util.ArrayList<>();
+        if (!"ja".equals(src) || text == null) return out;
+        java.util.List<String[]> list = jaViTermList;
+        if (list == null) {
+            list = new java.util.ArrayList<>();
+            try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(
+                    global.getAssets().open("jane/terms_builtin_ja_vi.tsv"), java.nio.charset.StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = r.readLine()) != null) {
+                    if (line.startsWith("#")) continue;
+                    String[] f = line.split("\t");
+                    if (f.length >= 2 && !f[0].trim().isEmpty() && !f[1].trim().isEmpty()) list.add(new String[]{f[0].trim(), f[1].trim()});
+                }
+            } catch (java.io.IOException e) {
+                Log.w("plamo_vi", "ja-vi terms not read: " + e.getMessage());
+            }
+            jaViTermList = list;
+        }
+        for (String[] t : list) if (text.contains(t[0])) out.add(nie.translator.rtranslator.jane.Glossary.Term.hint(t[0], t[1]));
+        return out;
+    }
+
     @Nullable
     private String translateJaViWithPlamo(String text, String src, String tgt) {
         java.io.File model = nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir());
@@ -461,7 +487,7 @@ public class Translator extends NeuralNetworkApi {
         try {
             if (preparePlamo(model) == null || plamoEngine == null) return null;   //memory short
             long t0 = android.os.SystemClock.elapsedRealtime();
-            String prompt = nie.translator.rtranslator.jane.PlamoPrompt.build(src, tgt, text, null, null, "ja".equals(tgt));
+            String prompt = nie.translator.rtranslator.jane.PlamoPrompt.build(src, tgt, text, null, jaViTerms(text, src), "ja".equals(tgt));
             int maxTokens = 48 + 2 * text.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;   //bounds a looping output
             String out = plamoEngine.complete(nie.translator.rtranslator.jane.PlamoTranslator.SLOT_RETRY, prompt, maxTokens,
                     nie.translator.rtranslator.jane.PlamoPrompt.STOPS);
