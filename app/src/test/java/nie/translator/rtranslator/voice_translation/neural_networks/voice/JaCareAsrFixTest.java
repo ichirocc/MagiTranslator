@@ -19,6 +19,10 @@ public class JaCareAsrFixTest {
         eq("トイレへの移乗介助をお願いします。", JaCareAsrFix.fix("トイレへの異常介助をお願いします。"));
         eq("移乗の介助が必要です。", JaCareAsrFix.fix("以上の介助が必要です。"));
         eq("移乗動作を確認します。", JaCareAsrFix.fix("移譲動作を確認します。"));
+        eq("古田さんをストレッチャーからベッドに二人で移乗します。", JaCareAsrFix.fix("古田さんをストレッチャーからベッドに二人で移動します。"));   //magi.319
+        eq("ベッドから車椅子へ移乗します。", JaCareAsrFix.fix("ベッドから車椅子へ移動します。"));
+        eq("食堂からホールへ移動します。", JaCareAsrFix.fix("食堂からホールへ移動します。"));
+        eq("ベッドに移動します。", JaCareAsrFix.fix("ベッドに移動します。"));
         // device magi.35: 車椅子 written クルマイス (written as 車椅子 since magi.138)
         eq("鈴木さんをベッドから車椅子に移乗してください。", JaCareAsrFix.fix("鈴木さんをベッドからクルマイスに異常してください。"));
         eq("ベッドから車椅子に移乗します。", JaCareAsrFix.fix("ベットから車椅子に以上します。"));
