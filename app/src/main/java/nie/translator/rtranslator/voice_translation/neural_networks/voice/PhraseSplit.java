@@ -95,7 +95,14 @@ public final class PhraseSplit {
     static final long NO_VOICE_MAX_WAIT_MILLIS = 4000;
 
     public static boolean skipWithoutVoice(boolean automaticWithoutVoice, int behind, long waitedMillis) {
-        return automaticWithoutVoice && (behind > 0 || waitedMillis > NO_VOICE_MAX_WAIT_MILLIS);
+        return skipWithoutVoice(automaticWithoutVoice, behind, waitedMillis, false);
+    }
+
+    /** magi.328: with the screen off too (device 12-14 night, screen off 8 h: doors, wind and knocks, voiced reads 0,
+     *  each took Whisper 3-4 s, and its 「Cảm ơn các bạn đã đón tìm về video này.」 was translated). Nobody reads the
+     *  screen then; quiet speech next to the phone is still recognised while the screen is on */
+    public static boolean skipWithoutVoice(boolean automaticWithoutVoice, int behind, long waitedMillis, boolean screenOff) {
+        return automaticWithoutVoice && (screenOff || behind > 0 || waitedMillis > NO_VOICE_MAX_WAIT_MILLIS);
     }
 
     /** {voicedReads, maxVoicing} of this audio, or null when the recorder did not hand it on */
