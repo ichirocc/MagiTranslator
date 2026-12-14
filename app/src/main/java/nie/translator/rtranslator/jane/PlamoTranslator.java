@@ -137,7 +137,23 @@ public final class PlamoTranslator {
 
     public synchronized int historySize() { return turns.size(); }
 
+    /** magi.315 (device 12-14: TV speech at 09:55 was still the history of 10:15, 19 minutes later): after this
+     *  long without a turn the conversation is over and its turns are dropped before the next translation */
+    public static final long HISTORY_IDLE_MS = 5 * 60 * 1000L;
+    private long lastTurnAt = 0;
+    /** set when the history was dropped as too old for this translation (read by Translator for the log) */
+    public volatile int historyExpired;
+
+    /** drops the turns when the last one is older than HISTORY_IDLE_MS at {@code now}; how many were dropped */
+    synchronized int expireHistory(long now) {
+        if (turns.isEmpty() || now - lastTurnAt <= HISTORY_IDLE_MS) return 0;
+        int n = turns.size();
+        turns.clear(); lastQuestionJa = null; cachedTurnsJaNe = 0; cachedTurnsNeJa = 0;
+        return n;
+    }
+
     public JaNeTranslator.Result translate(String text, String src, String tgt) throws Exception {
+        historyExpired = expireHistory(System.currentTimeMillis());
         // a conversation cleared (language change) while this runs: its turn is not added to the new one
         synchronized (this) { conversationAtStart = conversation; }
         skipConversation = noHistoryNext;   //magi.263: for this translation only (a phrase hit does not leave it set)
@@ -695,6 +711,7 @@ public final class PlamoTranslator {
         // a translation marked for review is not fed back: a wrong rendering would steer the next turns
         if (historyTurns == 0 || r.needsReview() || ja.isEmpty() || ne.isEmpty() || conversationAtStart != conversation) return r;
         turns.add(new String[]{ja, ne});
+        lastTurnAt = System.currentTimeMillis();
         int chars = 0;
         for (String[] t : turns) chars += t[0].length() + t[1].length();
         if (turns.size() > historyMaxTurns || chars > historyMaxChars) {
