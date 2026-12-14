@@ -324,6 +324,37 @@ public class WalkieTalkieService extends VoiceTranslationService {
     public static final int GET_FIRST_LANGUAGE = 24;
     public static final int GET_SECOND_LANGUAGE = 25;
     public static final int START_MANUAL_RECOGNITION = 26;
+    /** the manual recording is dropped (screen left, or recording stopped in the background) */
+    private void cancelManualListening() {
+        if (manualRecognizingFirstLanguage || manualRecognizingSecondLanguage || manualRecognizingAutoLanguage) {
+            manualRecordingId++;   //a result already on its way belongs to no recording now
+            //a held part was fully recognised: translated now (it was lost before), not dropped
+            flushHeld();
+            //and the recognizer drops its queued parts and does not transcribe the running one again
+            Recognizer cancelRecognizer = speechRecognizer;
+            if (cancelRecognizer != null) cancelRecognizer.stop();
+            //desk check magi.197: parts dropped by the stop may get no answer: the status must not stay busy
+            recognizing.set(0);
+            partsInFlight.set(0);
+            notifyBusy();
+            if (mVoiceRecorder != null) {
+                mVoiceRecorder.dismiss();
+                mVoiceRecorder.stop();
+            }
+            manualRecognizingFirstLanguage = false;
+            manualRecognizingSecondLanguage = false;
+            manualRecognizingAutoLanguage = false;
+            manualVoiceHeard = false;
+            handOverTo = 0;
+            Log.d("voice", "manual listening cancelled (screen left)");
+        }
+    }
+
+    @Override
+    protected void cancelManualInBackground() {
+        cancelManualListening();
+    }
+
     public static final int STOP_MANUAL_RECOGNITION = 27;
     /** leaving the screen during a manual recording: the audio is dropped, not recognised */
     public static final int CANCEL_MANUAL_LISTENING = 451;
@@ -453,28 +484,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                                 //the screen went away (settings, home, back) while a manual recording ran: it was stopped
                                 //like the button, so the half-said audio was recognised and translated behind the settings
                                 //screen (device log magi.28, twice). Dropped instead.
-                                if (manualRecognizingFirstLanguage || manualRecognizingSecondLanguage || manualRecognizingAutoLanguage) {
-                                    manualRecordingId++;   //a result already on its way belongs to no recording now
-                                    //a held part was fully recognised: translated now (it was lost before), not dropped
-                                    flushHeld();
-                                    //and the recognizer drops its queued parts and does not transcribe the running one again
-                                    Recognizer cancelRecognizer = speechRecognizer;
-                                    if (cancelRecognizer != null) cancelRecognizer.stop();
-                                    //desk check magi.197: parts dropped by the stop may get no answer: the status must not stay busy
-                                    recognizing.set(0);
-                                    partsInFlight.set(0);
-                                    notifyBusy();
-                                    if (mVoiceRecorder != null) {
-                                        mVoiceRecorder.dismiss();
-                                        mVoiceRecorder.stop();
-                                    }
-                                    manualRecognizingFirstLanguage = false;
-                                    manualRecognizingSecondLanguage = false;
-                                    manualRecognizingAutoLanguage = false;
-                                    manualVoiceHeard = false;
-                                    handOverTo = 0;
-                                    Log.d("voice", "manual listening cancelled (screen left)");
-                                }
+                                cancelManualListening();
                                 break;
                             case STOP_MANUAL_RECOGNITION:
                                 isMicAutomatic = true;

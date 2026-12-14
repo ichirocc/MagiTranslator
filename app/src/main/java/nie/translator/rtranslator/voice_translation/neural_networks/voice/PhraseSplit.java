@@ -178,13 +178,22 @@ public final class PhraseSplit {
     /** a text starting like a sound tag or a Whisper special token */
     private static final java.util.regex.Pattern NOISE_TAG = java.util.regex.Pattern.compile("[\\[(（【♪♫]|<\\|");
 
+    private static final java.util.regex.Pattern TAGS = java.util.regex.Pattern.compile("[\\[(（【][^\\])）】]*[\\])）】]|<\\|[^|]*\\|>|[♪♫]");
+
     /** whether a recognition result is a noise read as a short word (dropped like silence) */
     public static boolean isNoise(String text, double avgLogProb) {
         if (text == null) return false;
         //a sound tag or a special token, whatever the score (「(拍手)」「[音楽]」「♪」「<|ja|>」), or no letter or digit
         //at all (「…」): never speech (idea from a fork's caption filter, reknottycat/RTranslator PR 3)
         String raw = text.trim();
-        if (!raw.isEmpty() && (NOISE_TAG.matcher(raw).lookingAt() || raw.codePoints().noneMatch(Character::isLetterOrDigit))) return true;
+        if (!raw.isEmpty() && NOISE_TAG.matcher(raw).lookingAt()) {
+            if (raw.startsWith("♪") || raw.startsWith("♫") || raw.startsWith("<|")) return true;   //music / a special token
+            //magi.326: only when nothing but tags: 「（笑）はい、そうです。」 is speech after its tag (the tag is removed later)
+            raw = TAGS.matcher(raw).replaceAll("").trim();
+            if (raw.isEmpty()) return true;
+            text = raw;
+        }
+        if (!raw.isEmpty() && raw.codePoints().noneMatch(Character::isLetterOrDigit)) return true;
         String t = text.replaceAll("[\\s。、．，.,!?！？]", "");
         if (t.isEmpty() || t.length() > NOISE_MAX_CHARS || avgLogProb >= NOISE_MAX_SCORE) return false;
         //a common short reply said quietly or over a noise scores lower but is still speech: kept down to REPLY_MIN_SCORE

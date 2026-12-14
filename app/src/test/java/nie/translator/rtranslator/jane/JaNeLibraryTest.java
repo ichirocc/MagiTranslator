@@ -302,6 +302,13 @@ public class JaNeLibraryTest {
         eq("[]", TranslationValidator.validateJaToNe("およそ4万5千円の電気代がかかってしまいます。", "लगभग ४५,००० येनको बिजुली खर्च आउँछ।", null).toString(), "4万5千円 = ४५,००० येनको");
         eq("[]", TranslationValidator.validateJaToNe("50万円です。", "५ लाख येन हो।", null).toString(), "50万 = ५ लाख");
         eq("万年筆", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("万年筆"), "万年筆 stays");
+        eq("三分の一だけ", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("三分の一だけ"), "magi.326 三分の一だけ");
+        eq("五分五分", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("五分五分"), "magi.326 五分五分");
+        eq("九分九厘", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("九分九厘"), "magi.326 九分九厘");
+        eq("37.5度", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("三十七度五分"), "magi.326 三十七度五分");
+        eq("5分の休憩", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("五分の休憩"), "magi.326 五分の休憩");
+        eq("半年", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("半年"), "magi.326 半年");
+        eq("一度だけ", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("一度だけ"), "magi.326 一度だけ");
         // scorer
         yes(QualityScorer.chrF("明日東京に行きます", "明日東京に行きます") > 0.99, "chrF identical");
         yes(QualityScorer.chrF("明日東京に行きます", "昨日大阪にいました") < 0.4, "chrF different");
