@@ -65,6 +65,11 @@ public final class PlamoTranslator {
         return waitedMs >= BUSY_WAIT_MS || behind > 0 || (text != null && text.length() >= LONG_CHARS);
     }
 
+    /** magi.318: a translation of only punctuation (device 12-14 13:27 「。」 for misheard Nepali): nothing to say */
+    public static boolean punctOnly(String t) {
+        return t != null && !t.trim().isEmpty() && t.replaceAll("[\\p{P}\\p{S}\\s।॥]", "").isEmpty();
+    }
+
     /** magi.318: text with Latin letters and no Japanese (kana/kanji) or Devanagari: e.g. English heard as Japanese
      *  (device 12-14 13:29 「I know you love them…」). Shown as it is, not translated. */
     public static boolean latinOnly(String t) {

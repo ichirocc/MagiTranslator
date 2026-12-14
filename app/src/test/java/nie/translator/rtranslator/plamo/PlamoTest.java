@@ -316,6 +316,11 @@ public class PlamoTest {
         check(!nie.translator.rtranslator.jane.PlamoTranslator.latinOnly("bbcの担当者から電話がかかってきます。"), "Japanese with BBC: translated");
         check(!nie.translator.rtranslator.jane.PlamoTranslator.latinOnly("13倍。"), "digits only: not latin");
         check(!nie.translator.rtranslator.jane.PlamoTranslator.latinOnly("ああああああ"), "kana: translated");
+        check(nie.translator.rtranslator.jane.PlamoTranslator.punctOnly("。"), "only 。: dropped");
+        check(nie.translator.rtranslator.jane.PlamoTranslator.punctOnly(" । "), "only danda: dropped");
+        check(!nie.translator.rtranslator.jane.PlamoTranslator.punctOnly("नमस्ते।"), "real text kept");
+        check(!nie.translator.rtranslator.jane.PlamoTranslator.punctOnly("１３"), "digits kept");
+        check(!nie.translator.rtranslator.jane.PlamoTranslator.punctOnly(""), "empty is handled elsewhere");
         System.out.println(failures == 0 ? "ALL PASSED" : failures + " FAILED");
         if (failures > 0) System.exit(1);
     }

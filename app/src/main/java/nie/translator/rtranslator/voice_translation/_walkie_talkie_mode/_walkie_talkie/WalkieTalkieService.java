@@ -1010,6 +1010,11 @@ public class WalkieTalkieService extends VoiceTranslationService {
         return new Translator.TranslateListener() {
             @Override
             public void onTranslatedText(String textToTranslate, String translatedText, String[] synonyms, long resultID, boolean isFinal, ResultType resultType, CustomLocale inputLanguage, CustomLocale outputLanguage) {
+                //magi.318: a final translation of only punctuation is nothing to say (no bubble, not read out)
+                if (isFinal && nie.translator.rtranslator.jane.PlamoTranslator.punctOnly(translatedText)) {
+                    Log.i("walkieTalkie", "translation was only punctuation: not shown");
+                    translatedText = "";
+                }
                 if (isFinal && !logged[0]) {
                     logged[0] = true;
                     Log.i("metrics", nie.translator.rtranslator.tools.Timeline.line(parts, start, System.currentTimeMillis()) + " id=" + nie.translator.rtranslator.tools.PrivacyLog.id(text));
