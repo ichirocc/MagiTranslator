@@ -75,6 +75,7 @@ public final class JaAnswer {
         if ((m = Pattern.compile("(て|で)いません$").matcher(s)).find()) return s.substring(0, m.start()) + m.group(1) + "います";
         if ((m = Pattern.compile("(て|で)いない$").matcher(s)).find()) return s.substring(0, m.start()) + m.group(1) + "います";
         if (s.endsWith("くない")) return s.substring(0, s.length() - 3) + "いです";
+        if (s.endsWith("くありません")) return s.substring(0, s.length() - 6) + "いです";   // magi.333: 痛くありません -> 痛いです
         if (s.endsWith("ありません")) return s.substring(0, s.length() - 5) + "あります";
         if (s.endsWith("ない")) return s.substring(0, s.length() - 2) + "あります";
         return s;

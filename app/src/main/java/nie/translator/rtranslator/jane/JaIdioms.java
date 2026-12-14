@@ -33,6 +33,8 @@ public final class JaIdioms {
     private static final Pattern SENTENCE_END = Pattern.compile("(?<=[。！!？?])");
     private static final Pattern HAS_SUBJECT = Pattern.compile("[はが]");
     private static final Pattern NOT_SELF = Pattern.compile("ください|下さい|ましょう|ませんか|[か？?][。]?$|て[ねよ]?[。！!]?$");
+    // magi.333: an object before 見て is something watched (テレビを見ています), not a person watched over
+    private static final Pattern WATCHED_OBJECT = Pattern.compile("を見て");
 
     public static String rewrite(String ja) {
         if (ja == null || ja.isEmpty()) return ja;
@@ -45,7 +47,8 @@ public final class JaIdioms {
 
     private static String selfSubject(String s) {
         Matcher m = SELF_WATCH.matcher(s);
-        if (!m.find() || HAS_SUBJECT.matcher(s).find() || NOT_SELF.matcher(s.substring(m.start())).find()) return s;
+        if (!m.find() || HAS_SUBJECT.matcher(s).find() || NOT_SELF.matcher(s.substring(m.start())).find()
+                || WATCHED_OBJECT.matcher(s).find()) return s;
         return s.substring(0, m.start()) + "私が" + s.substring(m.start());
     }
 
