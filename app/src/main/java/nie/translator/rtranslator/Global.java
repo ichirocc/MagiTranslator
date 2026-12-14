@@ -181,7 +181,7 @@ public class Global extends Application {
             nie.translator.rtranslator.settings.AdoptedFlags.apply(sp);   //magi.182: A/B-adopted flags always on, retired ones held
             StringBuilder c = new StringBuilder("config");
             for (String k : new String[]{"cpuSplitLanes", "cpuAdaptiveShare", "geluNeon", "npuEncoder", "npuStage1", "micNoiseSuppressor", "micVoiceRecognition", "micBeamform", "markRecognition", "parakeetJa", "parakeetNameBoost", "parakeetTailPad", "parakeetParallel", "parakeetNative", "parakeetShadowJa", "earlySourceBubble", "whisperReducedRam", "useTatoeba", "walkieTalkieAutoTTS", "isMicAutomatic",
-                    "saveRecognitionAudio", "logConversationText", "geminiJaAsr", "androidJaAsr", "asrCompareJa", "dualCutInput", "geminiViAsr", "nanoJaNe", "nanoJaVi", "jaFixDraft"}) {
+                    "saveRecognitionAudio", "logConversationText", "geminiJaAsr", "androidJaAsr", "asrCompareJa", "abCompareAsr", "abCompareTranslation", "dualCutInput", "geminiViAsr", "nanoJaNe", "nanoJaVi", "jaFixDraft"}) {
                 Object v = sp.getAll().get(k);
                 c.append(' ').append(k).append('=').append(v == null ? "default" : v);
             }
@@ -196,6 +196,9 @@ public class Global extends Application {
             if (sp.getBoolean("geminiViAsr", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare("vi");
             if (sp.getBoolean("androidJaAsr", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.AndroidJaAsr.prepare(this);   //magi.183: ja-JP on the device
             if (sp.getBoolean("nanoJaNe", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.prepare();
+            //magi.320: A/B evaluations (AbCompare): their Gemini models are loaded at start too
+            if (sp.getBoolean("abCompareAsr", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare();
+            if (sp.getBoolean("abCompareTranslation", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.prepare();
             if (sp.getBoolean("nanoJaVi", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.prepare();
             if (sp.getBoolean("jaFixDraft", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaFix.prepare();   //magi.176
         }

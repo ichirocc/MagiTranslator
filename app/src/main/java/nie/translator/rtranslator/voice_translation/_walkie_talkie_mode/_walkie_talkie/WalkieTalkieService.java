@@ -185,6 +185,21 @@ public class WalkieTalkieService extends VoiceTranslationService {
     }
 
     private void translateIn(String text, CustomLocale language) {
+        //magi.320: a long Japanese part sentence by sentence (PlamoTranslator.sentencePieces): each piece is a part of
+        //its own (counted, with its own bubble), so the first sentence shows while the rest is translated
+        if ("ja".equals(language.getLanguage()) && !isMetaText(text)) {
+            java.util.List<String> pieces = nie.translator.rtranslator.jane.PlamoTranslator.sentencePieces(text);
+            if (pieces.size() > 1) {
+                Log.i("walkieTalkie", "long part translated in " + pieces.size() + " pieces (" + text.length() + " chars)");
+                for (int i = 1; i < pieces.size(); i++) partStarted();
+                for (String piece : pieces) translateInOne(piece, language);
+                return;
+            }
+        }
+        translateInOne(text, language);
+    }
+
+    private void translateInOne(String text, CustomLocale language) {
         if (language.equals(firstLanguage)) {
             translate(text, firstLanguage, secondLanguage, TRANSLATOR_BEAM_SIZE, false, firstResultTranslateListener);
         } else {

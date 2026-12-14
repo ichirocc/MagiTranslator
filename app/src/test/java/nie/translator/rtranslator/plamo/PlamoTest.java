@@ -328,6 +328,11 @@ public class PlamoTest {
             check(nie.translator.rtranslator.jane.PlamoTranslator.fragmentJa("以上の。"), "fragment の");
             check(nie.translator.rtranslator.jane.PlamoTranslator.fragmentJa("以上のアルバムを。"), "fragment を");
             check(!nie.translator.rtranslator.jane.PlamoTranslator.fragmentJa("なの?"), "question");
+            java.util.List<String> pc = nie.translator.rtranslator.jane.PlamoTranslator.sentencePieces("佐伯さんだったんですけど、下のお名前、ちょっと振り仮名なんか正しいか分からない、奏でる音ですよ、下の名前が。だってもう、きっともしかしたら八十年続いてるから、親御さんがもうそこの願いも込めて付けられた名前なんじゃないかというぐらい。");
+            check(pc.size() == 2 && pc.get(0).endsWith("下の名前が。"), "116 chars in two pieces: " + pc);
+            check(nie.translator.rtranslator.jane.PlamoTranslator.sentencePieces("古田さんをストレッチャーからベッドに二人で移乗します。").size() == 1, "short: one piece");
+            pc = nie.translator.rtranslator.jane.PlamoTranslator.sentencePieces("はい。今日はこのあと、日本海側の地域を中心に断続的に雨が降るでしょう。明日は太平洋側を中心に晴れます。");
+            check(pc.size() == 2 && pc.get(0).startsWith("はい。今日は") && pc.get(1).equals("明日は太平洋側を中心に晴れます。"), "short pieces join: " + pc);
             check(!nie.translator.rtranslator.jane.PlamoTranslator.fragmentJa("こんにちは。"), "greeting");
             check(!nie.translator.rtranslator.jane.PlamoTranslator.fragmentJa("ご飯を食べました。"), "full sentence");
         }

@@ -200,6 +200,7 @@ object AndroidJaAsr {
         val ms = System.currentTimeMillis() - t0
         Log.i(TAG, "$verdict in $ms ms after ${t0 - queued} ms in line (audio $audioMs ms): " + PrivacyLog.text(text ?: ""))
         Log.i("metrics", "asr engine=android lang=ja audio_ms=$audioMs ms=$ms wait_ms=${t0 - queued} rtf=${if (audioMs == 0L) 0.0 else Math.round(ms * 100.0 / audioMs) / 100.0} verdict=${verdict.substringBefore(' ')}")
+        Log.i("metrics", nie.translator.rtranslator.voice_translation.neural_networks.translation.SpeedVsNano.asr("ja", "android", ms, audioMs))   //magi.320
         noteOutcome(verdict)
         return if (verdict == "ok") text else null
     }

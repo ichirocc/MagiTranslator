@@ -438,4 +438,8 @@
     <string name="preference_description_asr_replacements">Recognised Japanese: fixed mishearings are replaced by the right word before translation (Parakeet, Whisper and Gemini; no restart needed).</string>
     <string name="preference_dialog_asr_replacements">Enter "misheard→right" pairs separated by 、 or new lines, e.g. かみいな→上伊那、ゆまにちゅーど→ユマニチュード (the misheard form: 2+ characters)</string>
     <string name="error_mic_start_failed">The microphone could not start. Another app or a call may be using it: please press again.</string>
+    <string name="preference_title_ab_compare_asr">A/B: speech recognition against Gemini</string>
+    <string name="preference_description_ab_compare_asr">After Parakeet, Gemini\'s on-device recognition reads the same Japanese part too. Only for the log (ab_compare, speed_vs_nano): what is shown does not change. Uses AICore; the device works more.</string>
+    <string name="preference_title_ab_compare_translation">A/B: translation against Gemini Nano</string>
+    <string name="preference_description_ab_compare_translation">After PLaMo, Gemini Nano translates the same Japanese sentence into Nepali too. Only for the log (ab_compare, speed_vs_nano): what is shown does not change. Uses AICore; the device works more.</string>
 </resources>

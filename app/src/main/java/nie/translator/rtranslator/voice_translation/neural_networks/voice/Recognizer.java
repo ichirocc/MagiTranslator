@@ -1918,6 +1918,8 @@ public class Recognizer extends NeuralNetworkApi {
         android.util.Log.i("metrics", "asr engine=parakeet lang=ja overlap=" + (overlap ? 1 : 0) + " audio_ms=" + audioMs + " ms=" + ms + " rtf="
                 + (audioMs == 0 ? 0 : Math.round(ms * 100.0 / audioMs) / 100.0) + " enc_ms=" + r.encMs + " dec_ms=" + r.decMs
                 + " frames=" + r.frames + " tokens=" + r.tokens);
+        android.util.Log.i("metrics", nie.translator.rtranslator.voice_translation.neural_networks.translation.SpeedVsNano.asr("ja", "parakeet", ms, audioMs));   //magi.320
+        AbCompare.asr(global, data.data, text, ms);   //magi.320: A/B, Gemini on the same audio (log only)
         if (data.gen != generation.get()) {
             notifyResult(UNDEFINED_TEXT, data.languageCode, 0, true);
             return true;
