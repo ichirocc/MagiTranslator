@@ -1492,7 +1492,7 @@ public class Translator extends NeuralNetworkApi {
                 if (pt != null && unsure != null && unsure.equals(textToTranslate)) {
                     noHistoryText = null;
                     pt.noHistoryNext();
-                    Log.i("plamo", "no history for this sentence (Nepali row of unsure language)");
+                    Log.i("plamo", "no history for this sentence (unsure recognition)");
                 }
                 boolean skip = false;
                 if (plan != null) {

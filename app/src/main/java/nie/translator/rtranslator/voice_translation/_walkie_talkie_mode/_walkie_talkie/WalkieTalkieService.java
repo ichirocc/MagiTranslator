@@ -125,6 +125,9 @@ public class WalkieTalkieService extends VoiceTranslationService {
      * the same recording goes in front; a Japanese part that stops in the middle of a sentence waits for the next
      * one (PhraseSplit.jaContinues: translated alone, 「古田さんを」 became फिल्टरजीलाई).
      */
+    /** magi.319: a result less sure than this is translated without the conversation history */
+    private static final double NO_HISTORY_SCORE = -0.9;
+
     private void translateRecognized(String text, CustomLocale language, int recording) {
         String joined = text;
         long heldSinceKept = -1;
@@ -707,6 +710,9 @@ public class WalkieTalkieService extends VoiceTranslationService {
                         partDone();
                         skipResult();
                     } else {
+                        //magi.319 (device 12-14 14:48:59): an unsure result (score -1.11, words that make no sense)
+                        //went in with the history and took 11.2 s (prompt 478 read again); unsure: no history
+                        if (confidenceScore < NO_HISTORY_SCORE) translator.noHistoryFor(text);
                         translateRecognized(text, language, recording);
                     }
                 }
