@@ -267,6 +267,18 @@ public final class PhraseSplit {
         return (int) Math.max(0, Math.min(partSamples, (long) LEAD_IN_MILLIS * sampleRate / 1000));
     }
 
+    /**
+     * magi.322 (device magi.320 16:36-16:46, a TV on): the TV kept "speech" going, so no pause came and parts of 26 s,
+     * 22 s and 19 s held one short sentence each; the translation came 24-33 s after the speaker began. In manual
+     * phrase splitting a part is handed on once it holds this much audio (cut at its quietest point, as at the 29 s cap).
+     */
+    public static final int PART_CAP_MILLIS = 15000;
+
+    /** magi.322: whether a part of {@code partSamples} reached {@link #PART_CAP_MILLIS} */
+    public static boolean partTooLong(int partSamples, int sampleRate) {
+        return sampleRate > 0 && (long) partSamples * 1000 > (long) PART_CAP_MILLIS * sampleRate;
+    }
+
     /** a part cut at the length cap is cut at the quietest point of its last this many milliseconds */
     static final int CAP_SEARCH_MILLIS = 3000;
     /** the loudness of a point: RMS over a window this long, tried every CAP_STEP_MILLIS */

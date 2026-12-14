@@ -739,6 +739,10 @@ public class Recorder {
                                     executeEnd();
                                     if (isManualMode) running = false;   // one press, one utterance (see below)
                                 }
+                            } else if (isManualMode && phraseSplitting && manualLastSpeechMillis != 0
+                                    && PhraseSplit.saidSinceCut(manualLastSpeechMillis, phraseCutMillis)
+                                    && PhraseSplit.partTooLong(getMBufferRangeSize(startVoiceIndex, tailIndex), sampleRate)) {
+                                executePhrase(now, true, "part cap");   //magi.322: a TV's sound must not hold a part for 26 s
                             } else if (isManualMode && phraseSplitting && keepListening && manualLastSpeechMillis != 0
                                     && now - manualLastSpeechMillis > Math.max(global.getSpeechTimeout(), MANUAL_SILENCE_END_MILLIS)) {
                                 // conversation mode: the speaker stopped; what was said is handed on (even when parts are
