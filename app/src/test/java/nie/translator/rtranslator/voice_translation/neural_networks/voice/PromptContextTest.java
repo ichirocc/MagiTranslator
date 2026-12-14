@@ -68,6 +68,10 @@ public class PromptContextTest {
         yes(PromptContext.retryCopy(prompt, out(12, 13, 14, 15, 50257), -0.05), "only the prompt again, even sure: transcribed again");
         yes(PromptContext.copiesWhole(prompt, out(12, 13, 14, 15)) && !PromptContext.copiesWhole(prompt, out(12, 13, 14, 90)), "whole copy told apart");
         yes(!PromptContext.retryCopy(prompt, out(12, 13, 14, 15, 90, 91, 92, 93, 94, 95), -2.0), "not a copy: never retried");
+        for (String t : new String[]{"お金、お金。", "ここ、お金。", "ここ、ここ、ここ、", "やだ。"})
+            yes(PromptContext.fragmentsOnly(t), "magi.330: fragments only: " + t);
+        for (String t : new String[]{"ちょっと待ってて。", "お金のまま。", "メダルに変えようね。", "Cảm ơn.", "Cái này, cái này.", "", "  "})
+            yes(!PromptContext.fragmentsOnly(t), "magi.330: kept as context: " + t);
         if (failures > 0) { System.out.println(failures + " failed"); System.exit(1); }
         System.out.println("all passed");
     }

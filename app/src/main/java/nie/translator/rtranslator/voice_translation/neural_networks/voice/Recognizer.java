@@ -1231,7 +1231,9 @@ public class Recognizer extends NeuralNetworkApi {
                                 //magi.198: a sound description alone (「(バクの音)」, 「(電車の音)」) is not carried into the next part's
                                 //prompt: device 12-08 08:37:47 one came back in the next two parts as the prompt was copied
                                 boolean soundOnly = text.trim().matches("[(（\\[［【][^)）\\]］】]*[)）\\]］】][。、]?");
-                                if (!silent && !UNDEFINED_TEXT.equals(text) && !execution1HitMaxLength && !looped1 && !soundOnly) {
+                                boolean fragments = PromptContext.fragmentsOnly(text);   //magi.330
+                                if (fragments && !silent && !UNDEFINED_TEXT.equals(text)) android.util.Log.i("result", "short pieces only: not the next prompt");
+                                if (!silent && !UNDEFINED_TEXT.equals(text) && !execution1HitMaxLength && !looped1 && !soundOnly && !fragments) {
                                     //magi.233: the corrected text is the next part's context, not Whisper's misheard words.
                                     //Device 12-10 09:44-09:49 (Ken: 「前の誤認識に引きずられます」): 入出 for 入室 three
                                     //times in a row, 様相 for 様子 four times, イマニチュード twice, each carried by the prompt
