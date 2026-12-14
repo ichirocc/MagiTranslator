@@ -88,6 +88,21 @@ public final class PhraseSplit {
         return false;
     }
 
+    /** magi.329: with the screen off, a part counts as without voice also when few of its speech reads were voiced */
+    static final int SCREEN_OFF_MAX_VOICED_PERCENT = 20;
+
+    /** magi.329 (device 12-14 23:01 to 12-15 04:09, screen off: 11 parts checked by ear held no speech, only rustling;
+     *  their voiced / speech reads 0/10 to 3/64, under 20 %; parts of real speech counted 6/6, 8/8, 12/12): an automatic
+     *  part with fewer than SCREEN_OFF_MAX_VOICED_PERCENT of its speech reads voiced. Used only with the screen off */
+    public static boolean fewVoiced(int speechReads, int voicedReads) {
+        return speechReads > 0 && voicedReads >= 0 && voicedReads * 100 < speechReads * SCREEN_OFF_MAX_VOICED_PERCENT;
+    }
+
+    public static synchronized boolean automaticFewVoiced(float[] data) {
+        for (Object[] a : partVoicing) if (a[0] == data) return (Boolean) a[4] && fewVoiced((Integer) a[3], (Integer) a[1]);
+        return false;
+    }
+
     /** magi.307: such a part is not recognised while other parts wait behind it or it has waited long: in a care room
      *  the automatic mode recorded rustling and beeps (voiced reads 0) every few seconds, Whisper took 8-11 s on each
      *  to write (音) or [(und)], and real speech waited up to 131 s (device 12-13). Quiet speech can also count 0 voiced
