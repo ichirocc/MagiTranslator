@@ -444,4 +444,17 @@
     <string name="preference_description_ab_compare_translation">After PLaMo, Gemini Nano translates the same Japanese sentence into Nepali too. Only for the log (ab_compare, speed_vs_nano): what is shown does not change. Uses AICore; the device works more.</string>
     <string name="preference_title_ab_compare_mic">A/B: microphone noise gate</string>
     <string name="preference_description_ab_compare_mic">For the log only: the same sound also goes through a noise gate with a capped threshold, and how many voice reads each one lets through is logged. Recording does not change.</string>
+    <string name="preference_title_screen_off_stop">Recording with the screen off (stop after no voice for)</string>
+    <string-array name="screen_off_stop_entries">
+        <item>Never stop (record all the time)</item>
+        <item>Stop after 10 min without voice</item>
+        <item>Stop after 30 min without voice</item>
+        <item>Stop after 60 min without voice</item>
+    </string-array>
+    <string-array name="screen_off_stop_values" translatable="false">
+        <item>0</item>
+        <item>10</item>
+        <item>30</item>
+        <item>60</item>
+    </string-array>
 </resources>

@@ -370,6 +370,7 @@ public abstract class VoiceTranslationService extends GeneralService {
             mainHandler.removeCallbacks(backgroundStop);
             if (stoppedInBackground && !destroyed) {
                 stoppedInBackground = false;
+                lastVoiceAt = android.os.SystemClock.elapsedRealtime();   //magi.325: the quiet time counts again from here
                 isMicMute = false;
                 acquireWakeLock();
                 startVoiceRecorder();
@@ -396,10 +397,19 @@ public abstract class VoiceTranslationService extends GeneralService {
         //magi.324: the screen only turned off over the app: recording goes on (asked again later: once the screen is
         //on and another app is shown, it stops as before)
         PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+        boolean screenOffIdle = false;
         if (pm != null && !pm.isInteractive()) {
-            mainHandler.removeCallbacks(backgroundStop);
-            mainHandler.postDelayed(backgroundStop, BACKGROUND_STOP_MS);
-            return;
+            //magi.325 (Ken 12-14: chosen in the settings): with the screen off, recording stops once no voice came for
+            //the chosen time (a forgotten microphone overnight: device 12-10, 6 hours of household noise; a manual
+            //recording left on cut every 29 s); 0 = never (magi.324 as it was)
+            long limit = screenOffStopMillis();
+            long quiet = android.os.SystemClock.elapsedRealtime() - lastVoiceAt;
+            if (limit <= 0 || quiet < limit) {
+                mainHandler.removeCallbacks(backgroundStop);
+                mainHandler.postDelayed(backgroundStop, BACKGROUND_STOP_MS);
+                return;
+            }
+            screenOffIdle = true;
         }
         if (!isMicMute) {   //the user's own "off" is kept as it is (not turned on again on return)
             stoppedInBackground = true;
@@ -411,7 +421,22 @@ public abstract class VoiceTranslationService extends GeneralService {
             try { while (screenWakeLock.isHeld()) screenWakeLock.release(); } catch (RuntimeException ignored) {}
             screenWakeLock = null;
         }
-        android.util.Log.i("background", "app not shown for " + BACKGROUND_STOP_MS / 1000 + " s: recording stopped, wake lock released");
+        android.util.Log.i("background", (screenOffIdle ? "screen off and no voice for " + screenOffStopMillis() / 60000 + " min"
+                : "app not shown for " + BACKGROUND_STOP_MS / 1000 + " s") + ": recording stopped, wake lock released");
+    }
+
+    /** magi.325: setting screenOffStop, minutes without voice before recording stops with the screen off (0: never) */
+    public static final String KEY_SCREEN_OFF_STOP = "screenOffStop";
+    /** when a voice last began (or the service started) */
+    private volatile long lastVoiceAt = android.os.SystemClock.elapsedRealtime();
+
+    private long screenOffStopMillis() {
+        try {
+            String v = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getString(KEY_SCREEN_OFF_STOP, "30");
+            return Math.max(0, Long.parseLong(v)) * 60_000L;
+        } catch (RuntimeException e) {
+            return 30 * 60_000L;
+        }
     }
 
     private void acquireWakeLock() {
@@ -590,6 +615,7 @@ public abstract class VoiceTranslationService extends GeneralService {
     }
 
     protected void notifyVoiceStart() {
+        lastVoiceAt = android.os.SystemClock.elapsedRealtime();   //magi.325
         Bundle bundle = new Bundle();
         bundle.clear();
         if(manualRecognizingFirstLanguage){
