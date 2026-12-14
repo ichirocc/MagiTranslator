@@ -54,6 +54,18 @@ public final class PlamoTranslator {
     /** magi.263: the next translation is a fallback after Nano (set by Translator, cleared when read) */
     private volatile boolean noHistoryNext;
     public void fallbackAfterNano() { noHistoryNext = true; nanoHandlesJaNe = true; }
+
+    /** magi.317 (device 12-14 11:11-11:12, TV speech): with sentences waiting or a long one, the history (near 500
+     *  tokens, its start cut each turn) was read again from token 12: 4.3-5.2 s per prompt and 15.5 s in the queue.
+     *  Such a sentence is translated without it, in the retry slot, so the history slot stays warm. */
+    static final int BUSY_WAIT_MS = 1500, LONG_CHARS = 40;
+
+    /** true when the next translation should skip the history: it waited {@code waitedMs}, {@code behind} wait after it */
+    public static boolean busy(long waitedMs, int behind, String text) {
+        return waitedMs >= BUSY_WAIT_MS || behind > 0 || (text != null && text.length() >= LONG_CHARS);
+    }
+
+    public void noHistoryNext() { noHistoryNext = true; }
     /** magi.272 (device 12-12 06:44-06:51): Gemini Nano translates ja -> ne and its fallback runs without the
      *  conversation in the retry slot, so the ja -> ne history slot warmed after each turn (up to 5 steps, 1-2 s of
      *  CPU) was never read. Set by a fallback after Nano, cleared by a ja -> ne translation PLaMo makes on its own */

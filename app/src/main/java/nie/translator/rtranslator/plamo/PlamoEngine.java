@@ -99,7 +99,9 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         java.util.function.BooleanSupplier busy = contention;
         int want = busy != null && busy.getAsBoolean() ? Math.max(2, threads - 2) : threads;
         if (want != threadsNow) { nativeSetThreads(handle, want); threadsNow = want; }
-        Object bridge = draft == null && cancel == null ? null : new DraftBridge(draft, cancel);
+        //magi.317: always a bridge, which also watches the text for a loop (device 12-14 11:12:08: 207 tokens in 13.9 s,
+        //「किसिमको किसिमको」, then thrown away and translated again: 19.3 s)
+        DraftBridge bridge = new DraftBridge(draft, cancel);
         long t0 = System.nanoTime();
         byte[] out;
         if (maxTokens > 1) generating = true;
@@ -118,9 +120,48 @@ public final class PlamoEngine implements TextCompletion, Closeable {
                     + (st.length >= 9 && st[8] != 0 ? " calls=" + st[5] + " drafted=" + st[6] + " accepted=" + st[7] : "")
                     + (out == null ? " failed" : ""));
         }
+        if (out == null && bridge.loopAt >= 0) {
+            String kept = bridge.last.substring(0, bridge.loopAt).trim();
+            java.util.function.Consumer<String> log = callLog;
+            if (log != null) log.accept("loop stopped: the same words 3 times, kept " + kept.length() + " chars");
+            return kept;
+        }
         if (out == null && cancel != null && cancel.getAsBoolean()) throw new IOException("PLaMo generation cancelled");
         if (out == null) throw new IOException("PLaMo generation failed (prompt too long or decode error)");
         return new String(out, 0, wholeUtf8(out), StandardCharsets.UTF_8);
+    }
+
+    /**
+     * magi.317: where a loop at the end of {@code t} starts to repeat: the last complete words are one group of 1-4
+     * words three times in a row (punctuation ignored). Returns the index after the first copy (the text to keep),
+     * or -1. A word still being written (no space after it) is not counted.
+     */
+    public static int loopCut(String t) {
+        if (t == null) return -1;
+        java.util.List<int[]> w = new java.util.ArrayList<>();   // [start, end] of each word
+        int i = 0, n = t.length();
+        while (i < n) {
+            while (i < n && Character.isWhitespace(t.charAt(i))) i++;
+            int b = i;
+            while (i < n && !Character.isWhitespace(t.charAt(i))) i++;
+            if (i > b) w.add(new int[]{b, i});
+        }
+        if (!w.isEmpty() && n > 0 && !Character.isWhitespace(t.charAt(n - 1))) w.remove(w.size() - 1);
+        for (int g = 1; g <= 4; g++) {
+            int m = w.size();
+            if (m < 3 * g) break;
+            boolean same = true;
+            for (int k = 0; k < g && same; k++) {
+                String a = key(t, w.get(m - 3 * g + k)), b = key(t, w.get(m - 2 * g + k)), c = key(t, w.get(m - g + k));
+                same = a.length() >= 2 && a.equals(b) && a.equals(c);
+            }
+            if (same) return w.get(m - 2 * g - 1)[1];
+        }
+        return -1;
+    }
+
+    private static String key(String t, int[] r) {
+        return t.substring(r[0], r[1]).replaceAll("[\\p{P}।॥]", "");
     }
 
     /** Length without a last UTF-8 character cut by the token limit (it would show as U+FFFD), as the drafts. */
@@ -177,16 +218,22 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         private final java.util.function.Consumer<String> draft;
         private final java.util.function.BooleanSupplier cancel;
 
+        volatile String last = "";
+        volatile int loopAt = -1;
+
         DraftBridge(java.util.function.Consumer<String> draft, java.util.function.BooleanSupplier cancel) { this.draft = draft; this.cancel = cancel; }
 
         @SuppressWarnings("unused")
         void onPartial(byte[] utf8) {
-            if (draft != null) draft.accept(new String(utf8, 0, wholeUtf8(utf8), StandardCharsets.UTF_8));   //magi.212: as the final text (the native side trims too)
+            String t = new String(utf8, 0, wholeUtf8(utf8), StandardCharsets.UTF_8);
+            last = t;
+            if (loopAt < 0) loopAt = loopCut(t);
+            if (draft != null) draft.accept(t);   //magi.212: as the final text (the native side trims too)
         }
 
         @SuppressWarnings("unused")
         boolean isCancelled() {   //polled by the native loop before each token
-            return cancel != null && cancel.getAsBoolean();
+            return loopAt >= 0 || cancel != null && cancel.getAsBoolean();
         }
     }
 
