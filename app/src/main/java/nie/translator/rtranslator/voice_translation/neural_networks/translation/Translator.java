@@ -587,6 +587,7 @@ public class Translator extends NeuralNetworkApi {
                 pt.retrySkipped = false;
                 r = pt.translate(text, in.getCode(), out.getCode());
                 if (pt.retrySkipped) Log.i("plamo", "retry skipped: queue backed up, only NUMBER_LOST");
+                if (pt.historyExpired > 0) Log.i("plamo", "history dropped: " + pt.historyExpired + " turn(s) older than " + (nie.translator.rtranslator.jane.PlamoTranslator.HISTORY_IDLE_MS / 60000) + " min");
                 if (pt.historyCopied) Log.i("plamo", "plamo+history repeated an earlier turn for another input: translated again without the conversation");
             } finally {
                 pt.setDraftListener(null);
