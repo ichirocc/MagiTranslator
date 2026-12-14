@@ -73,6 +73,12 @@ public final class NoiseGate {
     /** @param ratio how many times louder than the background near speech is ({@link #NEAR_SPEECH_RATIO}, {@link #GROUP_SPEECH_RATIO}) */
     public NoiseGate(double ratio) { this.ratio = ratio; this.threshold = background * ratio; }
 
+    /** magi.322: the threshold is never over this (16-bit RMS); infinite = no cap (the live gate) */
+    private double maxThreshold = Double.POSITIVE_INFINITY;
+
+    /** magi.322 (mic A/B, variant B): as {@link #NoiseGate(double)}, the threshold capped at {@code maxThreshold} */
+    public NoiseGate(double ratio, double maxThreshold) { this(ratio); this.maxThreshold = maxThreshold; this.threshold = Math.min(threshold, maxThreshold); }
+
     /**
      * RMS of buffer[begin..end) read circularly (end before begin wraps around; end may equal the length),
      * 16-bit scale; 0 for an empty range.
@@ -122,6 +128,7 @@ public final class NoiseGate {
             double steady = Math.max(background * STEADY_MIN_RATIO, notNear.percentile(90) * STEADY_MARGIN);
             threshold = Math.min(threshold, steady);
         }
+        threshold = Math.min(threshold, maxThreshold);
     }
 
     /**
@@ -158,7 +165,7 @@ public final class NoiseGate {
     public void reset() {
         all.clear(); notNear.clear();
         background = MIN_BACKGROUND * 2;
-        threshold = background * ratio;
+        threshold = Math.min(background * ratio, maxThreshold);
         nearRun = 0;
     }
 

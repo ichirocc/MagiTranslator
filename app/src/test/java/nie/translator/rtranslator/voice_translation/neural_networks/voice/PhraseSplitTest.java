@@ -206,6 +206,10 @@ public class PhraseSplitTest {
             yes(!PhraseSplit.skipWithoutVoice(true, 0, 500), "magi.307: no voice, nothing waiting: still recognised (quiet speech)");
             yes(!PhraseSplit.skipWithoutVoice(false, 3, 9000), "magi.307: voiced or manual parts never skipped");
         }
+        //magi.322: the part cap (device: TV-held parts of 26 s, 22 s, 19 s)
+        yes(PhraseSplit.partTooLong(26194 * 16, 16000), "a 26 s part is over the part cap");
+        yes(!PhraseSplit.partTooLong(12631 * 16, 16000), "a 12.6 s part is not");
+        yes(!PhraseSplit.partTooLong(1, 0), "no sample rate, no cap");
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

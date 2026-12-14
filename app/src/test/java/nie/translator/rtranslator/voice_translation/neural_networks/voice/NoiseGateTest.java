@@ -167,6 +167,16 @@ public class NoiseGateTest {
         yes(Math.abs(NoiseGate.rms(wrap, 4, 1) - Math.sqrt(12.5)) < 1e-9, "rms of a wrapped range");
         yes(NoiseGate.rms(ring, 0, ring.length) > 0, "a range up to the length ends");
 
+        { //magi.322: device magi.320 next to a TV: background ~1500, speaker peaks 1100-2000; B caps the threshold at 1200
+            NoiseGate a = new NoiseGate(NoiseGate.NEAR_SPEECH_RATIO), b = new NoiseGate(NoiseGate.NEAR_SPEECH_RATIO, 1200);
+            for (int i = 0; i < 300; i++) { double l = level(1500); a.observe(l); b.observe(l); }
+            yes(a.threshold() > 1900, "TV room: live gate threshold over 1900 (" + Math.round(a.threshold()) + ")");
+            yes(b.threshold() <= 1200, "TV room: capped gate threshold at most 1200 (" + Math.round(b.threshold()) + ")");
+            yes(!a.isNear(1500) && b.isNear(1500), "TV room: a 1500 voice heard only with the cap");
+            NoiseGate q = new NoiseGate(NoiseGate.NEAR_SPEECH_RATIO, 1200);
+            for (int i = 0; i < 300; i++) q.observe(level(100));
+            yes(q.threshold() < 400, "quiet room: the cap changes nothing (" + Math.round(q.threshold()) + ")");
+        }
         System.out.println(failures == 0 ? "ALL PASSED" : failures + " FAILED");
         if (failures != 0) System.exit(1);
     }

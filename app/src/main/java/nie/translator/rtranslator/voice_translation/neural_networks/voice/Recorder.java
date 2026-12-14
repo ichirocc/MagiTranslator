@@ -131,6 +131,8 @@ public class Recorder {
     private final boolean useBluetoothHeadset;
     /** near speech vs the sound of the room (audio thread only, through isHearingVoice) */
     private final NoiseGate noiseGate;
+    /** magi.322: setting abCompareMic, null when off */
+    private final MicAbGate micAb;
     /** magi.292: set when manual mode starts again, consumed on the audio thread */
     private volatile boolean gateResetPending = false;
     private volatile AudioDeviceInfo connectedBleHeadset = null;   //magi.212: device callback (main), destroy and the audio thread
@@ -176,6 +178,7 @@ public class Recorder {
         this.global = global;
         // n to n: the speakers are 1-3 m away, their voice is less above the room's sound than at the phone
         this.noiseGate = new NoiseGate(global.isGroupVoiceMode() ? NoiseGate.GROUP_SPEECH_RATIO : NoiseGate.NEAR_SPEECH_RATIO);
+        this.micAb = MicAbGate.create(global, global.isGroupVoiceMode() ? NoiseGate.GROUP_SPEECH_RATIO : NoiseGate.NEAR_SPEECH_RATIO);
         headIndex = 0;
         tailIndex = 0;
         global.getMicSensitivity();
@@ -736,6 +739,10 @@ public class Recorder {
                                     executeEnd();
                                     if (isManualMode) running = false;   // one press, one utterance (see below)
                                 }
+                            } else if (isManualMode && phraseSplitting && manualLastSpeechMillis != 0
+                                    && PhraseSplit.saidSinceCut(manualLastSpeechMillis, phraseCutMillis)
+                                    && PhraseSplit.partTooLong(getMBufferRangeSize(startVoiceIndex, tailIndex), sampleRate)) {
+                                executePhrase(now, true, "part cap");   //magi.322: a TV's sound must not hold a part for 26 s
                             } else if (isManualMode && phraseSplitting && keepListening && manualLastSpeechMillis != 0
                                     && now - manualLastSpeechMillis > Math.max(global.getSpeechTimeout(), MANUAL_SILENCE_END_MILLIS)) {
                                 // conversation mode: the speaker stopped; what was said is handed on (even when parts are
@@ -1181,6 +1188,7 @@ public class Recorder {
             double level = NoiseGate.rms(buffer, begin, end);
             if (level > windowMaxLevel) windowMaxLevel = level;   //for the "silence dropped" line
             boolean near = noiseGate.isNear(level);
+            if (micAb != null && !isSystemSpeaking) micAb.read(level, isVoice, near, noiseGate, false);
             if (!isSystemSpeaking) noiseGate.observe(level);   // the app's own voice is not the room's sound
             boolean nearSpeech = numberOfThreshold <= 0 && isVoice && near;
             boolean confirmed = noiseGate.startConfirmed(nearSpeech);
@@ -1208,11 +1216,12 @@ public class Recorder {
             // utterance ran to the 29 s cap (device 2026-12-02: a 2 s sentence ended 28 s after the press)
             double level = NoiseGate.rms(buffer, begin, end);
             if (level > windowMaxLevel) windowMaxLevel = level;   //for the "silence dropped" line
-            if (gateResetPending) { gateResetPending = false; noiseGate.reset(); Log.i(TAG, "noise gate reset (listening again)"); }
+            if (gateResetPending) { gateResetPending = false; noiseGate.reset(); if (micAb != null) micAb.reset(); Log.i(TAG, "noise gate reset (listening again)"); }
             boolean near = noiseGate.isNear(level);
             boolean voiceHeard = vad != null && anySpeechChunk(buffer, begin, end);
             //magi.292: a read the VAD hears as speech is not the room's quiet level (a speaker under the threshold next
             //to a TV raised it with their own voice: desk sim TV 450 + speaker 600, heard 4% -> 68%)
+            if (micAb != null && !isSystemSpeaking) micAb.read(level, voiceHeard, near, noiseGate, true);
             if (!isSystemSpeaking) noiseGate.observe(level, voiceHeard);
             if (near && voiceHeard) {
                 long t = System.currentTimeMillis();
