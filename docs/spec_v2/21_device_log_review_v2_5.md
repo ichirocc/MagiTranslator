@@ -380,3 +380,15 @@
 - 採用（magi.312）: Parakeet が空で Whisper が無音時の定型句（AsrArbiter.WHISPER_ENDINGS: ご視聴ありがとうございました・チャンネル登録・高評価・最後までご覧いただき）を返したら score に関わらず捨てる（WhisperQuirks.endingAfterEmpty、ログ "Whisper wrote its silence ending"）。従来この一覧は Parakeet×Whisper 比較（AsrArbiter）でしか使われず、-1.09 の定型句は magi.310 の -1.2 をすり抜け得た。「字幕」単独は実発話にあり得るため除外。CI の WhisperQuirksTest に AsrArbiter/Voicing を追加。
 - 不採用: パッケージの一覧の「おやすみなさい。おやすみなさい」（介護現場の実発話）、「字幕」部分一致、繰り返し検出（RepeatCollapse と repeating&unsure で既存）、外国文字混入（AsrArbiter の latin>=ja で既存）。
 - 不採用: TranslationSafetyGuard。NG 語の単純文字列置換は語形を壊す（आँखा मिलाउनुहोस् → आँखामा हेरेरउनुहोस्）。既存 jane/CareRegister が全語形を आँखा जुधाउनु へ。数字の順序完全一致は漢数字・万→लाख を扱えず誤検知。既存 TranslationValidator.checkNumbers（助数詞・月名・通貨）が上位互換。
+
+## §41 Parakeet エンコーダーの細かい演算の並列化（magi.313）と実機ログ 12-14 の机上検証
+- 実機 12-14（magi.311）: 認識時間の約9割がエンコーダー（12.7秒の発話で encoder 3678 / decoding 377 / features 40 ms、読み込み 2811 ms）。エンコーダー内訳は DynamicQuantizeMatMul 約35%、残りの約半分が Transpose・Pad・Where・Add・Mul で、Transpose・Pad・Where は1スレッドの添字表方式だった。
+- magi.313（src/onnx/ops.rs）: Transpose を添字表なしの並列ストライド走査に、定数 Pad を行単位の並列コピーに、Where（f32・同形/接尾辞の繰り返し）を並列に、Add/Sub/Mul/Div の高速経路の要素ごとの剰余を巻き戻しカウンタに。値は同一（データ移動のみ）。
+- 検証（PC, examples/parakeet_bench.rs, ENC_HASH=1 RT_PROFILE=1, 10秒音声）: エンコーダー出力のハッシュ一致（cedbf2318ccd1682）。Pad 135→<31 ms、Where 75→<31 ms、Transpose 156→74 ms、Mul 142→99 ms、Add 166→144 ms。PC は int8 行列積が遅く全体差は小さい（19.7→19.1 s）が、実機では行列積以外の比率が高く効果はより大きい見込み（実機の rt_profile で確認する）。cargo test 58/58。
+- 貼り付け分析（7録音）の机上確認: 10:14:20 の CM は "(und)" で翻訳・履歴に入っていない（誤り）。履歴は 3〜6 発話・500 文字の上限のみで時間上限がなく、10:15:14 の翻訳に 19 分前の TV 音声2件が入った（事実）→ 次の候補: 古い履歴の時間切れ。promptMs 4.7〜5.8 s は新規 290〜320 トークン＋同時に走った Parakeet との CPU 競合も要因。「異常→移乗」は asr_care_fix.tsv:5 で実装済み。
+
+## §42 実録音 7件の書き起こし（12-14 09:55〜10:15）との突合 → magi.314
+- 正解（本人の書き起こし）と照合: 10:15:17「古田さんをストレッチャーに移乗します」が「移動します」のまま翻訳されていた。CareFrameFix の移乗補正は「〜さんを X から Y に」の形だけで、行き先だけ（〜さんを Y に）は対象外だった。
+- magi.314: 行き先だけの形も移乗補正の対象に（Y はベッド・車椅子・ストレッチャー等の移乗先のみ。トイレ等は移動のまま。人が前に無い「荷物を…に移動」は変えない）。テスト4件追加。
+- 「二人で移動を行います／します」（正解は移乗）は直さない: 「移動」が正しい場面と区別できない。
+- 09:55:54・09:55:58・10:14:20 はテレビ音声（手動モードでボタンを押した間に入った）。10:14:20 は "(und)" で翻訳されず。
