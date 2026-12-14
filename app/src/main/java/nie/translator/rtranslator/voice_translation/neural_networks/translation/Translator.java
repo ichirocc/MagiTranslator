@@ -1461,7 +1461,18 @@ public class Translator extends NeuralNetworkApi {
         final Runnable t = new Runnable() {
             public void run() {
                 //how long the request waited for the worker, and how many wait behind it
-                Log.i("queue", "translation waited " + (android.os.SystemClock.elapsedRealtime() - submittedAtMs) + "ms, " + Math.max(0, translating.get() - 1) + " behind");
+                long waitedMs = android.os.SystemClock.elapsedRealtime() - submittedAtMs;
+                int behind = Math.max(0, translating.get() - 1);
+                Log.i("queue", "translation waited " + waitedMs + "ms, " + behind + " behind");
+                //magi.317: busy or long: PLaMo translates this one without the conversation history
+                nie.translator.rtranslator.jane.PlamoTranslator pt = plamoTranslator;
+                if (pt != null && textToTranslate != null && languageInput != null && languageOutput != null
+                        && ("ja".equals(languageInput.getCode()) || "ne".equals(languageInput.getCode()))
+                        && ("ja".equals(languageOutput.getCode()) || "ne".equals(languageOutput.getCode()))
+                        && nie.translator.rtranslator.jane.PlamoTranslator.busy(waitedMs, behind, textToTranslate)) {
+                    pt.noHistoryNext();
+                    Log.i("plamo", "no history for this sentence (busy: waited " + waitedMs + "ms, " + behind + " behind, " + textToTranslate.length() + " chars)");
+                }
                 boolean skip = false;
                 if (plan != null) {
                     if (plan.draftOnly && plan.superseded) {

@@ -298,6 +298,19 @@ public class PlamoTest {
             new PlamoTranslator(ft, Glossary.withDefaults()).translate("一時は空いていますが、二時は予約済みです。", "ja", "ne");
             check(ft.prompts.get(0).contains("1時は空いていますが、2時は予約済み") && !ft.prompts.get(0).contains("一時期"), "clock 一時 reaches the model as 1時");
         }
+        // ---- magi.317: loop stop and busy (no history) ----
+        String lp = "यो पनि किसिमको किसिमको किसिमको ";
+        check(PlamoEngine.loopCut(lp) == "यो पनि किसिमको".length(), "loop of one word 3 times: keeps one copy: " + PlamoEngine.loopCut(lp));
+        check(PlamoEngine.loopCut("यो पनि किसिमको किसिमको ") == -1, "twice is not a loop");
+        check(PlamoEngine.loopCut("यो पनि किसिमको किसिमको किसिम") == -1, "a word still being written is not counted");
+        check(PlamoEngine.loopCut("क ख ग क ख ग क ख ग ") == "क ख ग".length() || PlamoEngine.loopCut("कक खख कक खख कक खख ") == "कक खख".length(), "a loop of a word group");
+        check(PlamoEngine.loopCut("१३ गुणा, १३ गुणा पनि हुन्छ।") == -1, "an honest repeat (twice) is kept");
+        check(PlamoEngine.loopCut("सार्छु। सार्छु। सार्छु। ") >= 0, "punctuation ignored");
+        check(PlamoEngine.loopCut("はいはいはい") == -1, "no spaces: no check");
+        check(!nie.translator.rtranslator.jane.PlamoTranslator.busy(216, 0, "これから古田さんを、ストレッチャーから二人介助でベッドに移動します。"), "care sentence (34 chars, 216 ms) keeps the history");
+        check(nie.translator.rtranslator.jane.PlamoTranslator.busy(15479, 0, "黒酢と黒ニンニク、発酵のパワーが凝縮された。"), "waited 15.5 s: no history");
+        check(nie.translator.rtranslator.jane.PlamoTranslator.busy(0, 1, "はい"), "one waiting behind: no history");
+        check(nie.translator.rtranslator.jane.PlamoTranslator.busy(1, 0, "生と黒を比べますと、栄養価が上がるっていうのが黒の特徴です。生を熟成させると、ポリフェノールが増えます。"), "long sentence: no history");
         System.out.println(failures == 0 ? "ALL PASSED" : failures + " FAILED");
         if (failures > 0) System.exit(1);
     }
