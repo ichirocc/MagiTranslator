@@ -4,35 +4,49 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * magi.320: translation speed of PLaMo against Gemini Nano on this device, in the log: per language pair, the mean
- * milliseconds per input character of each engine since the app started. Nano is measured only when it translated
- * (settings nanoJaNe / nanoJaVi); without a Nano measurement the line says so. Pure Java.
+ * magi.320: speed of the on-device engines against Gemini Nano on this device, in the log. Translation: per language
+ * pair, the mean milliseconds per input character of PLaMo and of Nano (setting nanoJaNe / nanoJaVi). Speech
+ * recognition: per language, the mean real-time factor (processing ms / audio ms) of each engine and of Gemini's
+ * on-device recognizer (engine "gemini", setting geminiJaAsr). Means since the app started; without a Gemini Nano
+ * measurement the line says so. Pure Java.
  */
 public final class SpeedVsNano {
-    private static final Map<String, long[]> SUMS = new HashMap<>();   //pair|engine -> {ms, chars, count}
+    private static final Map<String, long[]> SUMS = new HashMap<>();   //kind|key|engine -> {ms, units, count}
 
     private SpeedVsNano() {}
 
-    /** records one translation and returns the log line, e.g. "speed_vs_nano pair=ja->ne plamo=120ms/char(n=8) nano=95ms/char(n=3) ratio=1.26 slower" */
-    public static synchronized String add(String pair, String engine, long ms, int chars) {
-        long[] a = SUMS.computeIfAbsent(pair + "|" + engine, k -> new long[3]);
-        a[0] += Math.max(0, ms); a[1] += Math.max(1, chars); a[2]++;
-        long[] p = SUMS.get(pair + "|plamo"), n = SUMS.get(pair + "|nano");
-        StringBuilder b = new StringBuilder("speed_vs_nano pair=").append(pair)
-                .append(" this=").append(engine).append(' ').append(perChar(ms, chars)).append("ms/char")
-                .append(" plamo=").append(p == null ? "-" : perChar(p[0], p[1]) + "ms/char(n=" + p[2] + ")")
-                .append(" nano=").append(n == null ? "-" : perChar(n[0], n[1]) + "ms/char(n=" + n[2] + ")");
-        if (p != null && n != null && n[0] > 0) {
-            double r = ((double) p[0] / p[1]) / ((double) n[0] / n[1]);
-            b.append(String.format(java.util.Locale.ROOT, " ratio=%.2f", r))
-                    .append(r <= 1.1 ? " nano_level" : " slower_than_nano");
-        } else {
-            b.append(" ratio=- (no nano measurement yet)");
+    /** one translation: e.g. "speed_vs_nano kind=translation key=ja->ne this=plamo 120ms/char plamo=... nano=... ratio=1.26 slower_than_nano" */
+    public static String add(String pair, String engine, long ms, int chars) {
+        return line("translation", pair, engine, "nano", ms, chars, 1, "ms/char");
+    }
+
+    /** one recognition (audio in ms): real-time factor against the Gemini recognizer, e.g. "... kind=asr key=ja this=parakeet rtf 0.25 ..." */
+    public static String asr(String lang, String engine, long ms, long audioMs) {
+        return line("asr", lang, engine, "gemini", ms, audioMs, 100, "rtf%");
+    }
+
+    private static synchronized String line(String kind, String key, String engine, String ref, long ms, long units, int scale, String unit) {
+        long[] a = SUMS.computeIfAbsent(kind + "|" + key + "|" + engine, k -> new long[3]);
+        a[0] += Math.max(0, ms); a[1] += Math.max(1, units); a[2]++;
+        StringBuilder b = new StringBuilder("speed_vs_nano kind=").append(kind).append(" key=").append(key)
+                .append(" this=").append(engine).append(' ').append(per(ms, units, scale)).append(unit);
+        long[] r = SUMS.get(kind + "|" + key + "|" + ref);
+        for (Map.Entry<String, long[]> e : new java.util.TreeMap<>(SUMS).entrySet()) {
+            if (!e.getKey().startsWith(kind + "|" + key + "|")) continue;
+            long[] v = e.getValue();
+            b.append(' ').append(e.getKey().substring(kind.length() + key.length() + 2)).append('=')
+                    .append(per(v[0], v[1], scale)).append(unit).append("(n=").append(v[2]).append(')');
+        }
+        if (!engine.equals(ref) && r != null && r[0] > 0) {
+            double ratio = ((double) a[0] / a[1]) / ((double) r[0] / r[1]);
+            b.append(String.format(java.util.Locale.ROOT, " ratio=%.2f", ratio)).append(ratio <= 1.1 ? " nano_level" : " slower_than_nano");
+        } else if (!engine.equals(ref)) {
+            b.append(" ratio=- (no ").append(ref).append(" measurement yet)");
         }
         return b.toString();
     }
 
-    static long perChar(long ms, long chars) { return Math.round((double) ms / Math.max(1, chars)); }
+    static long per(long ms, long units, int scale) { return Math.round((double) ms * scale / Math.max(1, units)); }
 
     static synchronized void reset() { SUMS.clear(); }
 }
