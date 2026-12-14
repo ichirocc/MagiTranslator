@@ -2238,6 +2238,16 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     /** Japanese care words misheard as homophones (ベッドに異常して -> 移乗して), fixed before anyone sees the text */
+    /** magi.332: a final Japanese text for the context words (setting asrContextTerms, off by default) */
+    private void rememberContext(String text, String languageCode, double score) {
+        boolean on = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(AsrContextTerms.KEY, false);
+        AsrContextTerms.enabled = on;
+        if (!on) { AsrContextTerms.get().clear(); return; }
+        if (text == null || UNDEFINED_TEXT.equals(text) || !"ja".equals(bareLanguage(languageCode))) return;
+        AsrContextTerms.get().add(text, score, System.currentTimeMillis());
+        android.util.Log.i("result", "context words: " + AsrContextTerms.get().terms(System.currentTimeMillis()).size());
+    }
+
     private String careFixed(String text, String languageCode) {
         if (!"ja".equals(bareLanguage(languageCode)) || text == null || text.equals(UNDEFINED_TEXT)) return text;
         //then the misheard forms of names the user listed (古田=フルタ/フルッタ, Settings)
@@ -2423,6 +2433,7 @@ public class Recognizer extends NeuralNetworkApi {
             confidenceScore = sc[0];
         }
         text = careFixed(text, languageCode);
+        if (isFinal) rememberContext(text, languageCode, confidenceScore);   //magi.332
         if (isFinal && text != null && !UNDEFINED_TEXT.equals(text)) {
             android.util.Log.i("metrics", "asr_out id=" + nie.translator.rtranslator.tools.PrivacyLog.id(text) + " lang=" + bareLanguage(languageCode)
                     + " score=" + Math.round(confidenceScore * 100) / 100.0 + " chars=" + text.length());
@@ -2454,6 +2465,9 @@ public class Recognizer extends NeuralNetworkApi {
         }
         text1 = careFixed(text1, languageCode1);
         text2 = careFixed(text2, languageCode2);
+        //magi.332: the Japanese row, when the service will take it (the higher score; WalkieTalkieService compares them)
+        if ("ja".equals(bareLanguage(languageCode1)) && confidenceScore1 >= confidenceScore2) rememberContext(text1, languageCode1, confidenceScore1);
+        else if ("ja".equals(bareLanguage(languageCode2)) && confidenceScore2 > confidenceScore1) rememberContext(text2, languageCode2, confidenceScore2);
         nie.translator.rtranslator.tools.Timeline.recognised(System.currentTimeMillis(), text1, text2);   //magi.220
         for (RecognizerMultiListener callback : multiCallbacks) {
             callback.onSpeechRecognizedResult(text1, languageCode1, confidenceScore1, text2, languageCode2, confidenceScore2);
