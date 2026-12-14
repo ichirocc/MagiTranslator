@@ -375,3 +375,8 @@
 - 候補（実機ログで実害が出たら測定して判断）:
   1. Whisper-CD の無音側エンコーダー出力を起動時に1回計算して使い回す（§38 の「重い」理由の半分が消える。デコーダーは毎ステップ2行必要なまま。パッケージの「誤差 0.00e0」は減算関数の試験のみ）。
   2. 日本語向けの区切り: 発話開始確定前 160ms の前取り（語頭欠け防止）、促音の無音（〜220ms）で切らない、「〜けど」「えーと」後の区切り延長（+200ms）。数値は実機音声で決める。
+
+## §40 外部パッケージ「magi311_safety_guards」（2クラス）の机上検証 → magi.312
+- 採用（magi.312）: Parakeet が空で Whisper が無音時の定型句（AsrArbiter.WHISPER_ENDINGS: ご視聴ありがとうございました・チャンネル登録・高評価・最後までご覧いただき）を返したら score に関わらず捨てる（WhisperQuirks.endingAfterEmpty、ログ "Whisper wrote its silence ending"）。従来この一覧は Parakeet×Whisper 比較（AsrArbiter）でしか使われず、-1.09 の定型句は magi.310 の -1.2 をすり抜け得た。「字幕」単独は実発話にあり得るため除外。CI の WhisperQuirksTest に AsrArbiter/Voicing を追加。
+- 不採用: パッケージの一覧の「おやすみなさい。おやすみなさい」（介護現場の実発話）、「字幕」部分一致、繰り返し検出（RepeatCollapse と repeating&unsure で既存）、外国文字混入（AsrArbiter の latin>=ja で既存）。
+- 不採用: TranslationSafetyGuard。NG 語の単純文字列置換は語形を壊す（आँखा मिलाउनुहोस् → आँखामा हेरेरउनुहोस्）。既存 jane/CareRegister が全語形を आँखा जुधाउनु へ。数字の順序完全一致は漢数字・万→लाख を扱えず誤検知。既存 TranslationValidator.checkNumbers（助数詞・月名・通貨）が上位互換。
