@@ -32,6 +32,11 @@ public class WhisperQuirksTest {
         yes(WhisperQuirks.madeUpAfterEmpty(true, -1.30), "magi.310: 18:28:56 clerk dropped");
         yes(!WhisperQuirks.madeUpAfterEmpty(true, -0.47), "magi.310: 18:24:53 speech kept");
         yes(!WhisperQuirks.madeUpAfterEmpty(false, -1.71), "magi.310: Parakeet not empty: other rules");
+        yes(WhisperQuirks.endingAfterEmpty(true, "ご視聴ありがとうございました"), "magi.312: ending dropped");
+        yes(WhisperQuirks.endingAfterEmpty(true, "チャンネル登録よろしくお願いします"), "magi.312: channel ending dropped");
+        yes(!WhisperQuirks.endingAfterEmpty(true, "おやすみなさい。おやすみなさい"), "magi.312: real goodnight kept");
+        yes(!WhisperQuirks.endingAfterEmpty(true, "字幕が見えません"), "magi.312: 字幕 alone kept");
+        yes(!WhisperQuirks.endingAfterEmpty(false, "ご視聴ありがとうございました"), "magi.312: Parakeet not empty: other rules");
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

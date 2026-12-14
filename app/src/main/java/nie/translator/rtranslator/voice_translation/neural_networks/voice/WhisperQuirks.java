@@ -106,4 +106,15 @@ public final class WhisperQuirks {
     public static boolean madeUpAfterEmpty(boolean parakeetEmpty, double score) {
         return parakeetEmpty && score < AFTER_EMPTY_MIN_SCORE;
     }
+
+    /**
+     * magi.312 (field clip: 「ご視聴ありがとうございました」 at -1.09 on a part Parakeet left empty, above the -1.2 of
+     * madeUpAfterEmpty): Whisper's known endings on silence ({@link AsrArbiter#WHISPER_ENDINGS}) are dropped whatever
+     * the score when Parakeet wrote nothing. 「字幕」 alone is left out here: a short word real speech can hold.
+     */
+    public static boolean endingAfterEmpty(boolean parakeetEmpty, String text) {
+        if (!parakeetEmpty || text == null) return false;
+        for (String e : AsrArbiter.WHISPER_ENDINGS) if (!"字幕".equals(e) && text.contains(e)) return true;
+        return false;
+    }
 }

@@ -1149,6 +1149,10 @@ public class Recognizer extends NeuralNetworkApi {
                                     text = UNDEFINED_TEXT;
                                 }
                             }
+                            if (!silent && !UNDEFINED_TEXT.equals(text) && WhisperQuirks.endingAfterEmpty(data.parakeetEmpty, text)) {
+                                android.util.Log.i("result", "dropped: Parakeet wrote nothing and Whisper wrote its silence ending (score " + outputProbability1 + ")");
+                                text = UNDEFINED_TEXT;
+                            }
                             if (!silent && !UNDEFINED_TEXT.equals(text) && WhisperQuirks.madeUpAfterEmpty(data.parakeetEmpty, outputProbability1)) {
                                 android.util.Log.i("result", "dropped: Parakeet wrote nothing and Whisper unsure (score " + outputProbability1 + ")");
                                 text = UNDEFINED_TEXT;
