@@ -6,3 +6,6 @@
 \d{3,4}年[(（](?:明治|大正|昭和|平成|令和)\d{1,2}年[)）]
 # a name followed by itself in brackets: 東京都交通局(東京都交通局)
 (\p{IsHan}{2,}|\p{IsKatakana}{2,})[(（]\1[)）]
+# magi.328: device 12-14 20:30 to 12-15 04:09 (ja+vi, night, screen off, doors, wind, knocks): the Vietnamese row wrote
+# 「Ấn Độ Phạm」「Ấn Đại Pháp」「Ấn Độ.」 (India...) more than 20 times, 「Ấn Độ.」 translated to 「インド。」. The whole text only
+^\s*Ấn (?:Độ|Đại|Động)(?:,? (?:Phạm|Pháp|Phật|Cà Hà))?\s*[.。,]?\s*$

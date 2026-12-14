@@ -575,8 +575,13 @@ public class Recognizer extends NeuralNetworkApi {
         }
         if (polled != null && !polled.unvoiced && !polled.reportAsMulti) {   //magi.307
             long waited = SystemClock.elapsedRealtime() - polled.queuedAtMs;
-            if (PhraseSplit.skipWithoutVoice(PhraseSplit.automaticWithoutVoice(polled.data), dataToRecognize.size(), waited)) {
-                android.util.Log.i("result", "no voiced speech while busy: not transcribed (" + dataToRecognize.size() + " behind, waited " + waited + " ms)");
+            boolean screenOff = false;   //magi.328
+            try {
+                android.os.PowerManager pm = (android.os.PowerManager) global.getSystemService(Context.POWER_SERVICE);
+                screenOff = pm != null && !pm.isInteractive();
+            } catch (Exception ignored) { }
+            if (PhraseSplit.skipWithoutVoice(PhraseSplit.automaticWithoutVoice(polled.data), dataToRecognize.size(), waited, screenOff)) {
+                android.util.Log.i("result", "no voiced speech " + (screenOff ? "with the screen off" : "while busy") + ": not transcribed (" + dataToRecognize.size() + " behind, waited " + waited + " ms)");
                 polled.unvoiced = true;   //answered with nothing just below, as a part the recorder marked
             }
         }
@@ -2073,6 +2078,9 @@ public class Recognizer extends NeuralNetworkApi {
                     + "|(?i:Hãy (?:subscribe|đăng ký)(?: cho)? kênh[^.!?。]*)"
                     //magi.242: device 12-10 21:03-21:04 (ja+vi, TV at night): 「Cảm ơn các bạn đã đón xem video này.」 3 times
                     + "|(?i:(?:Cảm ơn|Cám ơn) (?:các bạn|bạn) đã (?:đón )?(?:xem|theo dõi)[^.!?。]*)"
+                    //magi.328: device 12-14 00:32 (night, screen off, wind): 「Cảm ơn các bạn đã đón tìm về video này.」 translated
+                    //to 「この動画をご視聴いただき…」; any thanks to the audience that names the video or channel
+                    + "|(?i:(?:Cảm ơn|Cám ơn) (?:các bạn|bạn|mọi người) đã [^.!?。]*(?:video|kênh)[^.!?。]*)"
                     //magi.224: device 12-09 20:50-20:52, ja+vi on Japanese TV sound: 「Cảm ơn các bạn.」 (thank you all) 12 times,
                     //「Cảm ơn các bạn đã quay lại.」, 「Hẹn gặp lại các bạn!」 at -0.6 to -1.0, each translated to
                     //「皆さん、ありがとうございます」. Video endings: the plural audience; one person is thanked as bạn / chị / anh

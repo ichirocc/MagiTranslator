@@ -28,6 +28,10 @@ public class WhisperQuirksTest {
         yes(!WhisperQuirks.madeUpText("1987年4月1日に開業しました。"), "a plain date: kept");
         yes(!WhisperQuirks.madeUpText("体温(37度)を測ります。"), "brackets with other words: kept");
         yes(!WhisperQuirks.madeUpText("翻訳は何語で動いてますか。"), "speech: kept");
+        for (String t : new String[]{"Ấn Độ Phạm.", "Ấn Độ Phạm", "Ấn Độ.", "Ấn Đại Pháp.", "Ấn Đại Phật", "Ấn Động, Cà Hà", "Ấn Đại."})
+            yes(WhisperQuirks.madeUpText(t), "magi.328: night noise written as " + t);
+        yes(!WhisperQuirks.madeUpText("Tôi đã đi Ấn Độ."), "magi.328: India in a sentence: kept");
+        yes(!WhisperQuirks.madeUpText("Ấn Độ, đúng rồi."), "magi.328: India with more words: kept");
         yes(WhisperQuirks.madeUpAfterEmpty(true, -1.71), "magi.310: 18:20:54 dropped");
         yes(WhisperQuirks.madeUpAfterEmpty(true, -1.30), "magi.310: 18:28:56 clerk dropped");
         yes(!WhisperQuirks.madeUpAfterEmpty(true, -0.47), "magi.310: 18:24:53 speech kept");
