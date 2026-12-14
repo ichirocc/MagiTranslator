@@ -390,4 +390,6 @@
     <string name="preference_description_ab_compare_asr">Parakeetのあと、同じ日本語の音声をGeminiの端末内認識でも読みます。ログ（ab_compare、speed_vs_nano）用で、表示は変わりません。AICoreを使い、端末の負荷が増えます。</string>
     <string name="preference_title_ab_compare_translation">A/B評価：翻訳をGemini Nanoと比べる</string>
     <string name="preference_description_ab_compare_translation">PLaMoのあと、同じ日本語の文をGemini Nanoでもネパール語に訳します。ログ（ab_compare、speed_vs_nano）用で、表示は変わりません。AICoreを使い、端末の負荷が増えます。</string>
+    <string name="preference_title_ab_compare_mic">A/B評価：マイクの雑音判定</string>
+    <string name="preference_description_ab_compare_mic">ログ用のみ。同じ音を「判定基準に上限を設けた雑音判定」にも通し、声をどれだけ拾えたかを記録します。録音・認識は変わりません。</string>
 </resources>
