@@ -2237,7 +2237,6 @@ public class Recognizer extends NeuralNetworkApi {
         multiCallbacks.remove(callback);
     }
 
-    /** Japanese care words misheard as homophones (ベッドに異常して -> 移乗して), fixed before anyone sees the text */
     /** magi.332: a final Japanese text for the context words (setting asrContextTerms, off by default) */
     private void rememberContext(String text, String languageCode, double score) {
         boolean on = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(AsrContextTerms.KEY, false);
@@ -2248,6 +2247,7 @@ public class Recognizer extends NeuralNetworkApi {
         android.util.Log.i("result", "context words: " + AsrContextTerms.get().terms(System.currentTimeMillis()).size());
     }
 
+    /** Japanese care words misheard as homophones (ベッドに異常して -> 移乗して), fixed before anyone sees the text */
     private String careFixed(String text, String languageCode) {
         if (!"ja".equals(bareLanguage(languageCode)) || text == null || text.equals(UNDEFINED_TEXT)) return text;
         //then the misheard forms of names the user listed (古田=フルタ/フルッタ, Settings)
