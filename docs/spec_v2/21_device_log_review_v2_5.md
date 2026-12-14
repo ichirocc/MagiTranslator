@@ -431,3 +431,4 @@
 - 3 NUMBER_LOST: 誤検知（四人→चारैजना）と 10.8 s（4.8 s＋再訳 6.0 s）は確認。修正 (D) は別ブランチ。
 - 4 対象外音声の素通り: 135904_100 は meta text として翻訳されておらず**不採用**。पोज युरो の履歴補完は確認 → 採用 (C): 1行残りのネパール語行で LID が ne 以外/判定不能のとき、その文は履歴なし（`Translator.noHistoryFor`、WalkieTalkieService）。
 - 他AIの magi.317 分析「無音で二重 ASR」: `recording end` 行の speech reads は計数リセット後の値（314 ログで実発話でも 0）→ 誤読の可能性大。317 ログで要確認。
+- (D) 一部: 「四人→चारैजना」の NUMBER_LOST 誤検知を修正（`Numbers.NE_NUMBER_WORD` が強調の ै を許容）。3億8500万→३८५ लाख は既に HARD NUMBER_LOST で検出済み（テスト追加）＝検出は正常で、問題は音声モードの表示側。
