@@ -621,7 +621,7 @@ public class CustomAnimator {
     public Animator animateInputAppearance(final VoiceTranslationActivity activity, FloatingActionButton ttsInputButton, FloatingActionButton copyInputButton, FloatingActionButton cancelInputButton, Listener listener){
         int duration = activity.getResources().getInteger(R.integer.durationStandard);
 
-        ttsInputButton.setVisibility(View.VISIBLE);
+        if (ttsInputButton.getVisibility() != View.GONE) ttsInputButton.setVisibility(View.VISIBLE);   //magi.327: reading aloud removed (GONE)
         copyInputButton.setVisibility(View.VISIBLE);
         cancelInputButton.setVisibility(View.VISIBLE);
 
@@ -693,7 +693,7 @@ public class CustomAnimator {
             }
             @Override
             public void onAnimationEnd(Animator animator) {
-                ttsInputButton.setVisibility(View.INVISIBLE);
+                if (ttsInputButton.getVisibility() != View.GONE) ttsInputButton.setVisibility(View.INVISIBLE);
                 copyInputButton.setVisibility(View.INVISIBLE);
                 cancelInputButton.setVisibility(View.INVISIBLE);
                 if (listener != null) {

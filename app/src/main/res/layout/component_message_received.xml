@@ -122,7 +122,7 @@
                     app:elevation="0dp"
                     app:fabSize="mini"
                     android:alpha="1"
-                    android:visibility="visible"
+                    android:visibility="gone"
                     app:rippleColor="#12000000"
                     app:tint="?attr/colorTextLevel3"
                     android:layout_gravity="center_vertical"
