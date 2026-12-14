@@ -65,6 +65,19 @@ public final class PlamoTranslator {
         return waitedMs >= BUSY_WAIT_MS || behind > 0 || (text != null && text.length() >= LONG_CHARS);
     }
 
+    /** magi.318: text with Latin letters and no Japanese (kana/kanji) or Devanagari: e.g. English heard as Japanese
+     *  (device 12-14 13:29 「I know you love them…」). Shown as it is, not translated. */
+    public static boolean latinOnly(String t) {
+        if (t == null) return false;
+        boolean latin = false;
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '\uFF21' && c <= '\uFF3A') || (c >= '\uFF41' && c <= '\uFF5A')) latin = true;
+            else if ((c >= '\u3040' && c <= '\u30FF') || (c >= '\u3400' && c <= '\u9FFF') || (c >= '\uFF66' && c <= '\uFF9F') || (c >= '\u0900' && c <= '\u097F')) return false;
+        }
+        return latin;
+    }
+
     public void noHistoryNext() { noHistoryNext = true; }
     /** magi.272 (device 12-12 06:44-06:51): Gemini Nano translates ja -> ne and its fallback runs without the
      *  conversation in the retry slot, so the ja -> ne history slot warmed after each turn (up to 5 steps, 1-2 s of

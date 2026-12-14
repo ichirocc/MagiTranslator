@@ -1351,6 +1351,17 @@ public class Translator extends NeuralNetworkApi {
      * translate() whenever proofreading cannot run (setting off, not ready, background, other language pair).
      */
     public void translateDraftFirst(final String textToTranslate, final CustomLocale languageInput, final CustomLocale languageOutput, int beamSize, boolean saveResults, Global.RTranslatorMode rtranslatorMode, @Nullable final TranslateListener responseListener) {
+        //magi.318: Latin-only text on the Japanese side (English speech): shown as it is, not translated
+        if (rtranslatorMode != Global.RTranslatorMode.TEXT_TRANSLATION_MODE && "ja".equals(languageInput.getCode())
+                && nie.translator.rtranslator.jane.PlamoTranslator.latinOnly(textToTranslate)) {
+            final long id = incrementCurrentResultID();
+            Log.i("plamo", "latin-only text on the Japanese side: shown untranslated");
+            mainHandler.post(() -> {
+                if (responseListener != null) responseListener.onTranslatedText(textToTranslate, textToTranslate, null, id, true, TranslateListener.ResultType.NORMAL, languageInput, languageOutput);
+                else notifyResult(textToTranslate, textToTranslate, null, id, true, TranslateListener.ResultType.NORMAL, languageInput, languageOutput);
+            });
+            return;
+        }
         java.util.concurrent.Future<String> fixJob = null;
         if (rtranslatorMode != Global.RTranslatorMode.TEXT_TRANSLATION_MODE
                 && "ja".equals(languageInput.getCode()) && "ne".equals(languageOutput.getCode())
