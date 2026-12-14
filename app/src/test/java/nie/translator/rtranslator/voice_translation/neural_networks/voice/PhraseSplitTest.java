@@ -141,6 +141,9 @@ public class PhraseSplitTest {
         yes(PhraseSplit.isNoise("(拍手)", -0.1) && PhraseSplit.isNoise("[音楽]", -0.1) && PhraseSplit.isNoise("♪", -0.1)
                 && PhraseSplit.isNoise("<|ja|>", -0.1) && PhraseSplit.isNoise("…", -0.1), "a sound tag / token / no letter is noise");
         yes(!PhraseSplit.isNoise("38度です", -0.1) && !PhraseSplit.isNoise("ネパール語(ネ)です", -0.1), "a letter or digit text is kept");
+        //magi.326: speech after a leading tag is kept (the tag is removed later); a tag alone is still noise
+        yes(!PhraseSplit.isNoise("（笑）はい、そうです。", -0.1) && !PhraseSplit.isNoise("(人)ありがとうございます", -0.1)
+                && PhraseSplit.isNoise("(拍手)(笑)", -0.1) && PhraseSplit.isNoise("♪ラララ", -0.1), "speech after a leading tag is kept");
         // the length cap: cut at the quietest point of the last 3 s, not inside a word
         {
             int rate = 16000;
