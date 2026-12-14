@@ -433,6 +433,35 @@ public final class PlamoTranslator {
         return null;
     }
 
+    /** magi.319 (device 12-14 13:57-13:58): なぜ。-> किन? then four other sentences (ユーロビジョン。...) all came back as
+     *  किन?, too short for copiedTurn. A short output equal to the last turn's translation, for an input of at least
+     *  4 letters unlike that turn's, is a copy too; a short input (はい。 after はい。) repeats honestly */
+    public static boolean repeatsLastShort(String input, String output, List<PlamoPrompt.Turn> conversation) {
+        if (input == null || output == null || conversation == null || conversation.isEmpty()) return false;
+        PlamoPrompt.Turn t = conversation.get(conversation.size() - 1);
+        if (t.translation == null || t.source == null) return false;
+        if (!output.trim().equals(t.translation.trim())) return false;
+        if (letters(input) < 4) return false;
+        return dice(input, t.source) < COPY_MAX_INPUT_OVERLAP;
+    }
+
+    private static int letters(String s) {
+        String t = s.replaceAll("[\\p{P}\\p{S}\\s]", "");
+        return t.codePointCount(0, t.length());
+    }
+
+    /** magi.319 (device 12-14 14:00): the cut piece 以上の。 became यत्ति नै (that is all) and the next piece
+     *  以上のアルバムを。 took it over. A Japanese piece ending in a particle (not a question) is translated but not kept
+     *  in the history */
+    public static boolean fragmentJa(String ja) {
+        if (ja == null) return false;
+        String t = ja.trim().replaceAll("[。．.、，,\\s]+$", "");
+        if (t.isEmpty() || t.endsWith("?") || t.endsWith("？")) return false;
+        if (t.endsWith("こんにちは") || t.endsWith("こんばんは") || t.endsWith("では") || t.endsWith("それでは")) return false;
+        char c = t.charAt(t.length() - 1);
+        return "のをはがにへとも".indexOf(c) >= 0;
+    }
+
     /** Dice coefficient of the character bigrams (spaces left out, counted with repeats) of two texts. */
     static double dice(String a, String b) {
         java.util.Map<String, Integer> ca = bigrams(a), cb = bigrams(b);
@@ -483,6 +512,7 @@ public final class PlamoTranslator {
                 //magi.309: a garbled short input (खैला, बाचु) gave back an earlier turn's translation word for word
                 //(device 12-13 13:17-13:19: もう眠くなります。/ 開いてます。); clean text, so no issue caught it
                 Integer copied = copiedTurn(text, first.output, conversation);
+                if (copied == null && repeatsLastShort(text, first.output, conversation)) copied = conversation.size() - 1;
                 if (copied != null) {
                     historyCopied = true;
                     first = null;
@@ -740,6 +770,7 @@ public final class PlamoTranslator {
     private synchronized JaNeTranslator.Result remember(String ja, String ne, JaNeTranslator.Result r) {
         // a translation marked for review is not fed back: a wrong rendering would steer the next turns
         if (historyTurns == 0 || r.needsReview() || ja.isEmpty() || ne.isEmpty() || conversationAtStart != conversation) return r;
+        if (fragmentJa(ja)) return r;   //magi.319: a cut piece is not kept as context
         turns.add(new String[]{ja, ne});
         lastTurnAt = System.currentTimeMillis();
         int chars = 0;

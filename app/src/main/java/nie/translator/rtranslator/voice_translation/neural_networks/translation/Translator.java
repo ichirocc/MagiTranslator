@@ -413,6 +413,10 @@ public class Translator extends NeuralNetworkApi {
         builtinTermsParsed = out;
         return out;
     }
+    /** magi.319 (device 12-14 13:56/13:58): a Nepali row the detector read as another language (hi) took words from
+     *  the Japanese history (पोज युरो -> ポーズはユーロビジョンソングです): that text is translated without history */
+    private volatile String noHistoryText;
+    public void noHistoryFor(String text) { noHistoryText = text; }
     @Nullable
     private volatile nie.translator.rtranslator.jane.PlamoTranslator plamoTranslator;
     @Nullable
@@ -1483,6 +1487,12 @@ public class Translator extends NeuralNetworkApi {
                         && nie.translator.rtranslator.jane.PlamoTranslator.busy(waitedMs, behind, textToTranslate)) {
                     pt.noHistoryNext();
                     Log.i("plamo", "no history for this sentence (busy: waited " + waitedMs + "ms, " + behind + " behind, " + textToTranslate.length() + " chars)");
+                }
+                String unsure = noHistoryText;
+                if (pt != null && unsure != null && unsure.equals(textToTranslate)) {
+                    noHistoryText = null;
+                    pt.noHistoryNext();
+                    Log.i("plamo", "no history for this sentence (unsure recognition)");
                 }
                 boolean skip = false;
                 if (plan != null) {

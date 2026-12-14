@@ -21,6 +21,7 @@ public class ShinshuDialectTest {
         eq("今日はやる気がない。", ShinshuDialect.toStandard("今日はずくがない。"));
         eq("面倒くさがりだね。", ShinshuDialect.toStandard("ずくなしだに。"));
         eq("雨が降るだろう。", ShinshuDialect.toStandard("雨が降るずら。"));
+        eq("そうだろう?違うだろうか", ShinshuDialect.toStandard("そうずら?違うずらか"));
         eq("そうだね。", ShinshuDialect.toStandard("そうだに。"));
         eq("雨だから、行かない。", ShinshuDialect.toStandard("雨だもんで、行かない。"));
         eq("私たちの村", ShinshuDialect.toStandard("おらほの村"));
