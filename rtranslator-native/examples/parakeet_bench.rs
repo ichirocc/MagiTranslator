@@ -15,7 +15,7 @@ fn main() {
             let tt = i as f32 / 16000.0;
             let f0 = 140.0 + 30.0 * (tt * 2.1).sin();
             let env = (0.5 + 0.5 * (tt * 3.7).sin()).max(0.0);
-            env * (0.2 * (6.283 * f0 * tt).sin() + 0.1 * (6.283 * 2.0 * f0 * tt).sin() + 0.05 * (6.283 * 700.0 * tt).sin())
+            env * (0.2 * (std::f32::consts::TAU * f0 * tt).sin() + 0.1 * (std::f32::consts::TAU * 2.0 * f0 * tt).sin() + 0.05 * (std::f32::consts::TAU * 700.0 * tt).sin())
                 + 0.01 * ((seed >> 9) as f32 / 8388608.0 - 1.0)
         }).collect();
         if std::env::var_os("ENC_HASH").is_some() {
