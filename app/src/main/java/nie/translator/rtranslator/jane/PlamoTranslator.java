@@ -587,6 +587,32 @@ public final class PlamoTranslator {
         return out;
     }
 
+    /** magi.320 (device 12-14 14:44:36): a 116-character utterance took 17.6 s in one piece (253 tokens) and the
+     *  parts after it waited 7.1 s; translated sentence by sentence the first one shows after a few seconds. A long
+     *  Japanese text (at least PIECES_FROM_CHARS) is cut after 。！？; a piece shorter than PIECE_CHARS goes with the next
+     *  one (the last with the one before). One piece: the text as it is. */
+    public static final int PIECES_FROM_CHARS = 50;
+    public static final int PIECE_CHARS = 15;
+
+    public static List<String> sentencePieces(String ja) {
+        List<String> out = new java.util.ArrayList<>();
+        if (ja == null) return out;
+        String t = ja.trim();
+        if (t.length() < PIECES_FROM_CHARS) { out.add(t); return out; }
+        StringBuilder cur = new StringBuilder();
+        for (String s : JA_SENTENCE.split(t)) {
+            if (s.trim().isEmpty()) continue;
+            cur.append(s.trim());
+            if (cur.length() >= PIECE_CHARS) { out.add(cur.toString()); cur.setLength(0); }
+        }
+        if (cur.length() > 0) {
+            if (out.isEmpty()) out.add(cur.toString());
+            else out.set(out.size() - 1, out.get(out.size() - 1) + cur);
+        }
+        if (out.size() < 2) { out.clear(); out.add(t); }
+        return out;
+    }
+
     private static final java.util.regex.Pattern JA_SENTENCE = java.util.regex.Pattern.compile("(?<=[。！？!?])");
     private static final java.util.regex.Pattern NE_SENTENCE = java.util.regex.Pattern.compile("(?<=[।!?？])");
 
