@@ -580,7 +580,9 @@ public class Recognizer extends NeuralNetworkApi {
                 android.os.PowerManager pm = (android.os.PowerManager) global.getSystemService(Context.POWER_SERVICE);
                 screenOff = pm != null && !pm.isInteractive();
             } catch (Exception ignored) { }
-            if (PhraseSplit.skipWithoutVoice(PhraseSplit.automaticWithoutVoice(polled.data), dataToRecognize.size(), waited, screenOff)) {
+            boolean noVoice = PhraseSplit.automaticWithoutVoice(polled.data)
+                    || (screenOff && PhraseSplit.automaticFewVoiced(polled.data));   //magi.329
+            if (PhraseSplit.skipWithoutVoice(noVoice, dataToRecognize.size(), waited, screenOff)) {
                 android.util.Log.i("result", "no voiced speech " + (screenOff ? "with the screen off" : "while busy") + ": not transcribed (" + dataToRecognize.size() + " behind, waited " + waited + " ms)");
                 polled.unvoiced = true;   //answered with nothing just below, as a part the recorder marked
             }
