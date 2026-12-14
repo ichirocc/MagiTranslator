@@ -184,7 +184,9 @@ public abstract class VoiceTranslationService extends GeneralService {
     }
 
     private void initializeTTS() {
-        ttsEngine = new TTSEngine(this, ttsListener);
+        //magi.327 (owner 12-14: reading aloud is not needed): no engine is made. Every use checks ttsEngine for null,
+        //so nothing is spoken, no TextToSpeech is bound, and a translation goes on as one that is not read aloud
+        ttsEngine = null;
     }
 
     public abstract void initializeVoiceRecorder();
@@ -365,8 +367,12 @@ public abstract class VoiceTranslationService extends GeneralService {
     static final long BACKGROUND_STOP_MS = 60_000L;
     private boolean stoppedInBackground = false;
     private final Runnable backgroundStop = this::stopInBackground;
+    /** magi.326: screens of the app started and not stopped (the process importance is always 125 while a foreground
+     *  service runs, so it never told that the app was out of sight) */
+    private final java.util.Set<Integer> shownActivities = new java.util.HashSet<>();
     private final android.app.Application.ActivityLifecycleCallbacks uiLifecycle = new android.app.Application.ActivityLifecycleCallbacks() {
         @Override public void onActivityStarted(@androidx.annotation.NonNull android.app.Activity a) {
+            shownActivities.add(System.identityHashCode(a));
             mainHandler.removeCallbacks(backgroundStop);
             if (stoppedInBackground && !destroyed) {
                 stoppedInBackground = false;
@@ -378,7 +384,9 @@ public abstract class VoiceTranslationService extends GeneralService {
             }
         }
         @Override public void onActivityStopped(@androidx.annotation.NonNull android.app.Activity a) {
+            shownActivities.remove(System.identityHashCode(a));   //one started before the service is not in it
             mainHandler.removeCallbacks(backgroundStop);
+            if (!shownActivities.isEmpty()) return;   //another screen of the app is shown
             mainHandler.postDelayed(backgroundStop, BACKGROUND_STOP_MS);
         }
         @Override public void onActivityCreated(@androidx.annotation.NonNull android.app.Activity a, android.os.Bundle b) {}
@@ -391,9 +399,7 @@ public abstract class VoiceTranslationService extends GeneralService {
     /** the app's screens are no longer visible (checked again here: another screen of the app may have come up) */
     private void stopInBackground() {
         if (destroyed || stoppedInBackground) return;
-        android.app.ActivityManager.RunningAppProcessInfo info = new android.app.ActivityManager.RunningAppProcessInfo();
-        android.app.ActivityManager.getMyMemoryState(info);
-        if (info.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE) return;
+        if (!shownActivities.isEmpty()) return;   //magi.326: a screen of the app is shown (its own stop posts the check again)
         //magi.324: the screen only turned off over the app: recording goes on (asked again later: once the screen is
         //on and another app is shown, it stops as before)
         PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
@@ -411,6 +417,7 @@ public abstract class VoiceTranslationService extends GeneralService {
             }
             screenOffIdle = true;
         }
+        cancelManualInBackground();   //magi.326: a manual recording went on (stopVoiceRecorder stops the automatic one only)
         if (!isMicMute) {   //the user's own "off" is kept as it is (not turned on again on return)
             stoppedInBackground = true;
             isMicMute = true;
@@ -424,6 +431,9 @@ public abstract class VoiceTranslationService extends GeneralService {
         android.util.Log.i("background", (screenOffIdle ? "screen off and no voice for " + screenOffStopMillis() / 60000 + " min"
                 : "app not shown for " + BACKGROUND_STOP_MS / 1000 + " s") + ": recording stopped, wake lock released");
     }
+
+    /** magi.326: a manual recording still running is dropped when recording stops in the background */
+    protected void cancelManualInBackground() {}
 
     /** magi.325: setting screenOffStop, minutes without voice before recording stops with the screen off (0: never) */
     public static final String KEY_SCREEN_OFF_STOP = "screenOffStop";

@@ -400,11 +400,9 @@ public class VoiceTranslationActivity extends GeneralActivity {
         intent.putExtra("firstLanguage", firstLanguage);
         CustomLocale secondLanguage = global.getSecondLanguage(false);
         intent.putExtra("secondLanguage", secondLanguage);
-        if(NotificationManagerCompat.from(VoiceTranslationActivity.this).areNotificationsEnabled()) {
-            intent.putExtra("notification", notification);
-        }else{
-            //Toast.makeText(VoiceTranslationActivity.this, getResources().getString(R.string.toast_missing_notification_permission), Toast.LENGTH_LONG).show();
-        }
+        //magi.326: always (a foreground service runs with notifications turned off too, only not shown): without it
+        //the service was no microphone foreground service and the mic went silent with the screen off or in the background
+        intent.putExtra("notification", notification);
         startService(intent);
         if(responseListener != null) responseListener.onSuccess();
     }

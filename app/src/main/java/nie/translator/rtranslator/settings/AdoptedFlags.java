@@ -51,6 +51,7 @@ public final class AdoptedFlags {
             {"nanoFixProbe", null},       // trial button: Gemini Nano fixing recognition errors
             {"nanoJaNeProbe", null},      // trial button: three Nano ja->ne instructions compared (the one in use was chosen)
             {"tts", null},                // speech output is not used (owner: TTS not needed)
+            {"languagesQualityLow", false}, // magi.327: TTS voice quality filter, reading aloud removed
     };
 
     /** settings that no longer exist: removed from the store at start (magi.185: the Microsoft Translator key is a secret) */

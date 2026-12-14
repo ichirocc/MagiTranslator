@@ -13,6 +13,8 @@ public final class KanjiNumber {
     private static final String DIGITS = "〇一二三四五六七八九";
     private static final Pattern NUM_COUNTER = Pattern.compile(
             "([〇一二三四五六七八九十百千万億兆]+)(?=時|分|秒|円|人|名|日|月|年|歳|才|個|回|本|枚|階|週間|時間|ヶ月|か月|キロ|メートル)");
+    private static final Pattern KANJI_TEMP = Pattern.compile("([〇一二三四五六七八九十]+)度(?=[〇一二三四五六七八九]分)");
+    private static final Pattern FRACTION = Pattern.compile("分の[〇一二三四五六七八九十0-9０-９]");
     private static final Pattern HALF_HOUR = Pattern.compile("(\\d+)時半");
 
     private KanjiNumber() {}
@@ -20,7 +22,7 @@ public final class KanjiNumber {
     // idioms whose numerals are not quantities (一度 = once, 一番 = most, 一人前 = full-fledged ...)
     private static final String[] IDIOMS = {"一時金", "何十", "も一日", "一人前", "一人っ子", "一人ひとり", "一日中", "一時的", "一回り", "二人三脚", "一枚岩", "十人十色", "一年中",
             "三日月", "三日坊主", "万年筆", "万年床", "一時停止", "一時期", "一時帰国", "一時保存", "二日酔い", "百人一首", "五月雨", "五月蝿",
-            "一時中断", "一時外出", "一時退院", "一時預かり"};
+            "一時中断", "一時外出", "一時退院", "一時預かり", "五分五分", "九分九厘"};
     // a bare 一時 before 、/は/の is "for a while / at one point" (いっとき), unless the text talks about clock
     // times (一時は空いていますが、二時は予約済み): decided here, before any numeral is converted
     private static final Pattern ICHIJI = Pattern.compile("(?<![〇一二三四五六七八九十百千0-9０-９])一時(?=[、,はの])");
@@ -56,14 +58,14 @@ public final class KanjiNumber {
     private static final Pattern TEMP_BU = Pattern.compile("(\\d+)度(\\d)分");
     private static final Pattern WARI = Pattern.compile("(\\d+)割(?![引増合りか])");
 
-    /** The same value as Nepali writes it: 38度2分 -> 38.2度 (body temperature), 8割 -> 80%, 半年 -> 6か月. */
+    /** The same value as Nepali writes it: 38度2分 -> 38.2度 (body temperature), 8割 -> 80%. */
     private static String sameValue(String t) {
         t = TEMP_BU.matcher(t).replaceAll("$1.$2度");
         Matcher m = WARI.matcher(t);
         StringBuffer sb = new StringBuffer();
         while (m.find()) m.appendReplacement(sb, Long.parseLong(m.group(1)) * 10 + "%");
         m.appendTail(sb);
-        return sb.toString().replace("半年", "6か月");
+        return sb.toString();   //magi.326: 半年 stays (6か月 made आधा वर्ष fail with NUMBER_LOST(6))
     }
 
     /** magi.239: digits with 万 / 千 / 百 / 億 (4万5千円, 50万, 1億2000万) as one number, as Nepali writes it (४५,०००,
@@ -100,6 +102,12 @@ public final class KanjiNumber {
     }
 
     private static String toDigitsRaw(String text) {
+        //magi.326: a kanji body temperature (三十七度五分): the degrees too, so that 37度5分 becomes 37.5度 like digits
+        Matcher t = KANJI_TEMP.matcher(text);
+        StringBuffer tb = new StringBuffer();
+        while (t.find()) { long v = parse(t.group(1)); t.appendReplacement(tb, (v < 0 ? t.group(1) : Long.toString(v)) + "度"); }
+        t.appendTail(tb);
+        text = tb.toString();
         Matcher m = NUM_COUNTER.matcher(text);
         StringBuffer sb = new StringBuffer();
         while (m.find()) {
@@ -115,6 +123,8 @@ public final class KanjiNumber {
         String k = m.group(1);
         // a bare 万 is not "10000" (万年筆, 万一): real amounts are written 一万
         if (k.equals("万") || k.equals("億") || k.equals("兆")) return false;   //億万長者: a bare unit is not an amount
+        //magi.326: a fraction (三分の一 = one third) is not minutes
+        if (FRACTION.matcher(text).region(m.end(), text.length()).lookingAt()) return false;
         if (k.equals("十") && text.startsWith("分", m.end())) {
             boolean afterHour = m.start() > 0 && text.charAt(m.start() - 1) == '時';
             return afterHour || JUPPUN_AFTER.matcher(text.substring(m.end())).lookingAt();
