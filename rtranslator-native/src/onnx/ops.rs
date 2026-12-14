@@ -175,11 +175,16 @@ fn binary_f32_fast(op: &str, a: &Tensor, b: &Tensor, shape: &[usize]) -> Option<
         _ => return None,
     };
     let mut out = vec![0f32; n];
+    // magi.313: the repeating side's position wraps instead of a division per element (same values)
     super::par::for_rows(&mut out, 4096, |r, row| {
         let o = r * 4096;
-        for (k, v) in row.iter_mut().enumerate() {
-            let i = o + k;
-            *v = f(x[i % xa], y[i % ya]);
+        let (mut i, mut j) = (o % xa, o % ya);
+        for v in row.iter_mut() {
+            *v = f(x[i], y[j]);
+            i += 1;
+            if i == xa { i = 0; }
+            j += 1;
+            if j == ya { j = 0; }
         }
     });
     Some(out)
@@ -367,6 +372,30 @@ fn where_(ins: &[Option<&Tensor>]) -> R {
         _ => return Err("Where condition must be bool".into()),
     };
     let shape = broadcast_shape(&broadcast_shape(&c.shape, &x.shape)?, &y.shape)?;
+    // magi.313: f32 with each input the whole shape or a repeating suffix of it: on the pool, no index tables
+    if let (Data::F32(a), Data::F32(b)) = (&x.data, &y.data) {
+        let n: usize = shape.iter().product();
+        let suffix = |t: &Tensor| -> bool {
+            let lead = t.shape.iter().take_while(|&&d| d == 1).count();
+            let ts = &t.shape[lead..];
+            t.len() > 0 && (t.len() == n || (ts.len() <= shape.len() && ts == &shape[shape.len() - ts.len()..]))
+        };
+        if n > 0 && suffix(c) && suffix(x) && suffix(y) {
+            let (lc, la, lb) = (cond.len(), a.len(), b.len());
+            let mut out = vec![0f32; n];
+            super::par::for_rows(&mut out, 4096, |r, row| {
+                let o = r * 4096;
+                let (mut k, mut i, mut j) = (o % lc, o % la, o % lb);
+                for v in row.iter_mut() {
+                    *v = if cond[k] { a[i] } else { b[j] };
+                    k += 1; if k == lc { k = 0; }
+                    i += 1; if i == la { i = 0; }
+                    j += 1; if j == lb { j = 0; }
+                }
+            });
+            return Ok(vec![Tensor::f32(shape, out)]);
+        }
+    }
     let (ic, ix, iy) = (broadcast_index(&c.shape, &shape), broadcast_index(&x.shape, &shape), broadcast_index(&y.shape, &shape));
     macro_rules! go {
         ($a:expr, $b:expr, $C:ident) => {
@@ -534,6 +563,38 @@ fn conv(node: &Node, ins: &[Option<&Tensor>]) -> R {
     Ok(vec![Tensor::f32(vec![nb, m, lo], out)])
 }
 
+/// magi.313: out[o] = x[src(o)] for the output in row-major order, src stepping by `pst` per output dim; chunks of the
+/// output on the resident pool, each starting its walk from its own first position
+pub(crate) fn permute<T: Copy + Send + Sync>(x: &[T], shape: &[usize], pst: &[usize]) -> Vec<T> {
+    let n: usize = shape.iter().product();
+    if n == 0 { return Vec::new(); }
+    let rank = shape.len();
+    let mut out = vec![x[0]; n];
+    let len = 16384usize;
+    let nth = if n < 2 * len { 1 } else { super::par::threads() };
+    super::par::chunks(&mut out, len, nth, |ci, chunk| {
+        let mut counter = vec![0usize; rank];
+        let mut rest = ci * len;
+        let mut cur = 0usize;
+        for d in (0..rank).rev() {
+            counter[d] = rest % shape[d];
+            rest /= shape[d];
+            cur += counter[d] * pst[d];
+        }
+        for slot in chunk.iter_mut() {
+            *slot = x[cur];
+            for d in (0..rank).rev() {
+                counter[d] += 1;
+                cur += pst[d];
+                if counter[d] < shape[d] { break; }
+                cur -= pst[d] * counter[d];
+                counter[d] = 0;
+            }
+        }
+    });
+    out
+}
+
 fn transpose(node: &Node, ins: &[Option<&Tensor>]) -> R {
     let a = get(ins, 0)?;
     let rank = a.shape.len();
@@ -544,9 +605,20 @@ fn transpose(node: &Node, ins: &[Option<&Tensor>]) -> R {
     let shape: Vec<usize> = perm.iter().map(|&p| a.shape[p]).collect();
     let ist = strides(&a.shape);
     let n = a.len();
+    let pst: Vec<usize> = perm.iter().map(|&p| ist[p]).collect();
+    // magi.313: the strided walk per chunk of the output on the pool, no index table (same elements)
+    macro_rules! fast { ($v:expr, $C:ident) => { return Ok(vec![Tensor { shape: shape.clone(), data: Data::$C(permute(&$v, &shape, &pst)) }]) }; }
+    match &a.data {
+        Data::F32(v) => fast!(v, F32),
+        Data::I64(v) => fast!(v, I64),
+        Data::I32(v) => fast!(v, I32),
+        Data::U8(v) => fast!(v, U8),
+        Data::I8(v) => fast!(v, I8),
+        Data::Bool(v) => fast!(v, Bool),
+        Data::Str(_) => {}
+    }
     let mut idx = Vec::with_capacity(n);
     let mut counter = vec![0usize; rank];
-    let pst: Vec<usize> = perm.iter().map(|&p| ist[p]).collect();
     let mut cur = 0usize;
     for _ in 0..n {
         idx.push(cur);
@@ -774,6 +846,33 @@ fn pad(node: &Node, ins: &[Option<&Tensor>]) -> R {
     let n: usize = shape.iter().product();
     let ost = strides(&shape);
     let ist = strides(&a.shape);
+    // magi.313: constant padding row by row (the last dim) on the pool: a row is the fill or a copy of a source row
+    // between its fills (same values, no per-element division)
+    if mode == "constant" && rank > 0 && n > 0 && before.iter().chain(after.iter()).all(|&p| p >= 0) {
+        let last = shape[rank - 1];
+        let (b0, src_last) = (before[rank - 1] as usize, a.shape[rank - 1]);
+        let rows = n / last;
+        let per = (16384 / last).max(1);
+        let nth = if n < 32768 { 1 } else { super::par::threads() };
+        let mut out = vec![cval; n];
+        super::par::chunks(&mut out, per * last, nth, |ci, chunk| {
+            for (k, row) in chunk.chunks_mut(last).enumerate() {
+                let r = ci * per + k;
+                let o = r * last;
+                let mut src = 0usize;
+                let mut inside = true;
+                for d in 0..rank - 1 {
+                    let c = (o / ost[d]) % shape[d];
+                    let i = c as i64 - before[d];
+                    if i < 0 || i >= a.shape[d] as i64 { inside = false; break; }
+                    src += i as usize * ist[d];
+                }
+                if inside && src_last > 0 { row[b0..b0 + src_last].copy_from_slice(&x[src..src + src_last]); }
+            }
+        });
+        let _ = rows;
+        return Ok(vec![Tensor::f32(shape, out)]);
+    }
     let mut out = vec![cval; n];
     for (o, slot) in out.iter_mut().enumerate() {
         let mut src = 0usize;
