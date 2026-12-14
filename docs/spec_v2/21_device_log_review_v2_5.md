@@ -446,3 +446,5 @@
 - 318 14:44:36: 116字を一括翻訳 17.6 s（253 tokens）→ 後続 7.1 s / 4.6 s 待ち。
 - 50字以上の日本語パートを 。！？ で区切り、15字未満の断片は次（最後は前）と結合して、各片を独立パートとして翻訳（原文バブルも片ごと）。partsInFlight は片数ぶん加算。
 - 期待: 最初の片が数秒で出る。実機ログ `long part translated in N pieces` で確認する。
+- magi.320: PLaMo と Gemini Nano の速度比較をログに追加: `metrics speed_vs_nano pair=ja->ne this=plamo 120ms/char plamo=..(n=) nano=..(n=) ratio=1.26 slower_than_nano`（ratio≤1.1 で nano_level）。Nano の値は同じ端末で nanoJaNe / nanoJaVi を使った翻訳から取る（未使用なら「no nano measurement yet」）。
+- PLaMo 高速化 1,2 の机上確認: ①先読み（REST）はネイティブ側が「速いときだけ」使う設計で既に適応的、②履歴は「後ろに足すだけ」＋上限で一括切り戻し（setHistory keep/max）で既に実装済み。478 トークンの読み直しは切り戻し時の再計算。新規実装は不要と判断。

@@ -2207,6 +2207,13 @@ public class Translator extends NeuralNetworkApi {
                     + " engine=" + (isTatoebaResult ? "tatoeba" : nanoUsed ? "nano" : plamoViUsed ? "plamo_vi" : plamoTried && plamoDirect != null ? "plamo_first" : isDictionaryResult ? "dictionary"
                             //magi.172: HY-MT and Bergamot were logged as madlad
                             : performMode == HY_MT ? "hymt" : performMode == MOZILLA ? "bergamot" : "madlad"));
+            //magi.320: is PLaMo as fast as Gemini Nano? Per pair, the mean ms per input character of each engine on this
+            //device since the start (Nano: when it translated, setting nanoJaNe / nanoJaVi); one line per translation
+            if (textToTranslate != null && textToTranslate.length() > 0 && finalResult != null) {
+                String eng = nanoUsed ? "nano" : (plamoTried && plamoDirect != null) || plamoViUsed ? "plamo" : null;
+                if (eng != null) android.util.Log.i("metrics", SpeedVsNano.add(inputLanguage.getCode() + "->" + outputLanguage.getCode(),
+                        eng, System.currentTimeMillis() - initTime, textToTranslate.length()));
+            }
             //magi.300: ja -> vi, a number of the Japanese missing from the result (whatever engine): logged
             if ("ja".equals(inputLanguage.getCode()) && "vi".equals(outputLanguage.getCode()) && finalResult != null && textToTranslate != null) {
                 String n = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViCheck.numbers(textToTranslate, finalResult);
