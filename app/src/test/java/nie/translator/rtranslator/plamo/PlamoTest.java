@@ -311,6 +311,18 @@ public class PlamoTest {
         check(nie.translator.rtranslator.jane.PlamoTranslator.busy(15479, 0, "黒酢と黒ニンニク、発酵のパワーが凝縮された。"), "waited 15.5 s: no history");
         check(nie.translator.rtranslator.jane.PlamoTranslator.busy(0, 1, "はい"), "one waiting behind: no history");
         check(nie.translator.rtranslator.jane.PlamoTranslator.busy(1, 0, "生と黒を比べますと、栄養価が上がるっていうのが黒の特徴です。生を熟成させると、ポリフェノールが増えます。"), "long sentence: no history");
+        {   //magi.319
+            java.util.List<nie.translator.rtranslator.jane.PlamoPrompt.Turn> h319 = new java.util.ArrayList<>();
+            h319.add(new nie.translator.rtranslator.jane.PlamoPrompt.Turn("なぜ。", "किन?"));
+            check(nie.translator.rtranslator.jane.PlamoTranslator.repeatsLastShort("ユーロビジョン。", "किन?", h319), "short copy of the last turn");
+            check(!nie.translator.rtranslator.jane.PlamoTranslator.repeatsLastShort("なぜ?", "किन?", h319), "short input repeats honestly");
+            check(!nie.translator.rtranslator.jane.PlamoTranslator.repeatsLastShort("ユーロビジョン。", "युरोभिजन।", h319), "a different output");
+            check(nie.translator.rtranslator.jane.PlamoTranslator.fragmentJa("以上の。"), "fragment の");
+            check(nie.translator.rtranslator.jane.PlamoTranslator.fragmentJa("以上のアルバムを。"), "fragment を");
+            check(!nie.translator.rtranslator.jane.PlamoTranslator.fragmentJa("なの?"), "question");
+            check(!nie.translator.rtranslator.jane.PlamoTranslator.fragmentJa("こんにちは。"), "greeting");
+            check(!nie.translator.rtranslator.jane.PlamoTranslator.fragmentJa("ご飯を食べました。"), "full sentence");
+        }
         check(nie.translator.rtranslator.jane.PlamoTranslator.latinOnly("I know you love them millions of years."), "English: shown as it is");
         check(nie.translator.rtranslator.jane.PlamoTranslator.latinOnly("And there's no song."), "English 2");
         check(!nie.translator.rtranslator.jane.PlamoTranslator.latinOnly("bbcの担当者から電話がかかってきます。"), "Japanese with BBC: translated");

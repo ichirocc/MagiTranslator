@@ -1133,6 +1133,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 } else {
                     double min = "ne".equals(rowLanguage.getCode()) && isDevanagariNeighbour(detected) ? ONE_ROW_THIRD_LANGUAGE_SCORE : ONE_ROW_MIN_SCORE;
                     if (score >= min) {
+                        if ("ne".equals(rowLanguage.getCode())) translator.noHistoryFor(text);   //magi.319
                         translate(text, rowLanguage, otherLanguage, TRANSLATOR_BEAM_SIZE, false, listener);
                     } else {
                         Log.i("walkieTalkie", "one row left, detected as " + (detected == null ? "?" : detected.getCode()) + " with score " + score + ": not translated");
@@ -1144,6 +1145,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
             @Override
             public void onFailure(int[] reasons, long value) {
                 if (score >= ONE_ROW_MIN_SCORE) {
+                    if ("ne".equals(rowLanguage.getCode())) translator.noHistoryFor(text);   //magi.319
                     translate(text, rowLanguage, otherLanguage, TRANSLATOR_BEAM_SIZE, false, listener);
                 } else {
                     Log.i("walkieTalkie", "one row left, too unsure (" + score + "): not translated");
