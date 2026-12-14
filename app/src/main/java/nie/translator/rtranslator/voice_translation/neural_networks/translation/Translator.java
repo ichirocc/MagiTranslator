@@ -121,6 +121,43 @@ public class Translator extends NeuralNetworkApi {
     private static final long EARLY_FIX_WAIT_MS = 900;
     /** desk check magi.203: glossary targets of up to this many words are required in Nano's answer, longer ones are hints */
     private static final int NANO_REQUIRED_MAX_WORDS = 2;
+
+    /** magi.321: the glossary terms (hints) and the words Nano must write for {@code text}, as the live Nano path and
+     *  the A/B comparison both give them (the A/B Nano had none: 古田 -> कुटा, 秀長 -> सुईचो on device 12-14 15:57) */
+    private void nanoTerms(String textToTranslate, java.util.List<String> terms, java.util.List<String> required) {
+        //magi.212: the glossary is loaded by the preload; when it was skipped (busy), the first sentence went
+        //to Nano with no terms (おむつ / 車椅子 unpinned). Loaded here then (under the translation lock, as there)
+        if (janeGlossary == null) {
+            try { ensureJaneLibrary(); } catch (Exception e) { Log.w("jane", "glossary not loaded for Nano: " + e.getClass().getSimpleName()); }
+        }
+        nie.translator.rtranslator.jane.Glossary gl = janeGlossary;
+        if (gl != null) for (nie.translator.rtranslator.jane.Glossary.Term t : gl.termsJaNe(textToTranslate, null, 8)) {
+            terms.add(t.source + "=" + t.target);
+            //all of them, the user's terms (mostly names) too: device magi.150 turned 古田 into फुकुदा; a miss
+            //only sends the sentence to the usual path
+            //desk check magi.203: a gloss (more than two words, e.g. 誤嚥 -> "खाना वा पानी श्वासनलीमा जानु", 118 of 394
+            //built-in terms) is a hint in the prompt, not a word Nano must write as it is: required, Nano's
+            //own wording of it was rejected (TERM_MISSING) and the sentence went to PLaMo (1-32 s)
+            String head = (t.target.indexOf('(') >= 0 ? t.target.substring(0, t.target.indexOf('(')) : t.target).trim();
+            //magi.207: a katakana source (a foreign name, place or dish: ビクラム, カトマンズ, ダルバート) is a hint too:
+            //its Nepali spelling varies (बिक्रम / विक्रम) and one variant must not reject Nano's answer
+            boolean katakanaSource = t.source.codePoints().allMatch(c -> (c >= 0x30A0 && c <= 0x30FF) || c == 0x30FB || c == 0xFF65);
+            //magi.237: the glossary's own terms only (t.required): the user's 2151 terms are hints. Device 12-10 12:06-12:07:
+            //Nano's right answers were rejected for हुनुहुन्छ / यस्तै रहनु and for आँखा, औँला, निधार (目, 指, 額 of 目指す
+            //and 増額) and went to PLaMo (7-27 s each, the queue grew). Names are checked by NeNames (names below)
+            //magi.239 desk check: a user term written as a name (古田さん) stays required: names of the user's dictionary
+            //are not all registered names (NeNames checks only those and the built-in ones; magi.150 古田 -> फुकुदा)
+            boolean must = t.required || nie.translator.rtranslator.voice_translation.neural_networks.voice.NeNames.asName(textToTranslate, t.source);
+            if (must && !head.isEmpty() && !katakanaSource && head.split("\\s+").length <= NANO_REQUIRED_MAX_WORDS) required.add(t.target);
+        }
+    }
+
+    /** magi.321: the names of {@code text} ({kanji, romaji}) with the user's name hints, for Nano */
+    private java.util.List<String[]> nanoNames(String text) {
+        return nie.translator.rtranslator.voice_translation.neural_networks.voice.NeNames.found(text,
+                androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints.KEY, ""));
+    }
+
     /** magi.202: the Madlad rescue needs this much free Java heap (device 12-08 09:52: OutOfMemoryError at the 512 MB limit) */
     private static final long RESCUE_MIN_FREE_HEAP = 160L * 1024 * 1024;
     /** magi.202: the rescue's beam (4 before: four 256k-word logit rows on the Java heap at every step) */
@@ -1857,34 +1894,8 @@ public class Translator extends NeuralNetworkApi {
             if ("ja".equals(inputLanguage.getCode()) && "ne".equals(outputLanguage.getCode()) && !proofreadingNow && !phraseHit && tatoebaJaNe == null
                     && nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.enabled(global)) {
                 java.util.List<String> terms = new java.util.ArrayList<>(), required = new java.util.ArrayList<>();
-                //magi.212: the glossary is loaded by the preload; when it was skipped (busy), the first sentence went
-                //to Nano with no terms (おむつ / 車椅子 unpinned). Loaded here then (under the translation lock, as there)
-                if (janeGlossary == null) {
-                    try { ensureJaneLibrary(); } catch (Exception e) { Log.w("jane", "glossary not loaded for Nano: " + e.getClass().getSimpleName()); }
-                }
-                nie.translator.rtranslator.jane.Glossary gl = janeGlossary;
-                if (gl != null) for (nie.translator.rtranslator.jane.Glossary.Term t : gl.termsJaNe(textToTranslate, null, 8)) {
-                    terms.add(t.source + "=" + t.target);
-                    //all of them, the user's terms (mostly names) too: device magi.150 turned 古田 into फुकुदा; a miss
-                    //only sends the sentence to the usual path
-                    //desk check magi.203: a gloss (more than two words, e.g. 誤嚥 -> "खाना वा पानी श्वासनलीमा जानु", 118 of 394
-                    //built-in terms) is a hint in the prompt, not a word Nano must write as it is: required, Nano's
-                    //own wording of it was rejected (TERM_MISSING) and the sentence went to PLaMo (1-32 s)
-                    String head = (t.target.indexOf('(') >= 0 ? t.target.substring(0, t.target.indexOf('(')) : t.target).trim();
-                    //magi.207: a katakana source (a foreign name, place or dish: ビクラム, カトマンズ, ダルバート) is a hint too:
-                    //its Nepali spelling varies (बिक्रम / विक्रम) and one variant must not reject Nano's answer
-                    boolean katakanaSource = t.source.codePoints().allMatch(c -> (c >= 0x30A0 && c <= 0x30FF) || c == 0x30FB || c == 0xFF65);
-                    //magi.237: the glossary's own terms only (t.required): the user's 2151 terms are hints. Device 12-10 12:06-12:07:
-                    //Nano's right answers were rejected for हुनुहुन्छ / यस्तै रहनु and for आँखा, औँला, निधार (目, 指, 額 of 目指す
-                    //and 増額) and went to PLaMo (7-27 s each, the queue grew). Names are checked by NeNames (names below)
-                    //magi.239 desk check: a user term written as a name (古田さん) stays required: names of the user's dictionary
-                    //are not all registered names (NeNames checks only those and the built-in ones; magi.150 古田 -> फुकुदा)
-                    boolean must = t.required || nie.translator.rtranslator.voice_translation.neural_networks.voice.NeNames.asName(textToTranslate, t.source);
-                    if (must && !head.isEmpty() && !katakanaSource && head.split("\\s+").length <= NANO_REQUIRED_MAX_WORDS) required.add(t.target);
-                }
-                nanoJob = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.start(textToTranslate, terms, required,
-                        nie.translator.rtranslator.voice_translation.neural_networks.voice.NeNames.found(textToTranslate,
-                                androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints.KEY, "")));
+                nanoTerms(textToTranslate, terms, required);
+                nanoJob = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.start(textToTranslate, terms, required, nanoNames(textToTranslate));
             }
             //magi.163, setting nanoJaVi: Japanese <-> Vietnamese by Gemini Nano before HY-MT (NanoViCheck decides)
             java.util.concurrent.Future<String> nanoViJob = null;
@@ -2215,8 +2226,13 @@ public class Translator extends NeuralNetworkApi {
                         eng, System.currentTimeMillis() - initTime, textToTranslate.length()));
             }
             //magi.320: A/B (setting abCompareTranslation): Nano translates the same sentence after PLaMo, for the log only
-            if (!nanoUsed && plamoTried && plamoDirect != null && finalResult != null && "ja".equals(inputLanguage.getCode()) && "ne".equals(outputLanguage.getCode())) {
-                nie.translator.rtranslator.voice_translation.neural_networks.voice.AbCompare.translation(global, textToTranslate, finalResult, System.currentTimeMillis() - initTime);
+            if (!nanoUsed && plamoTried && plamoDirect != null && finalResult != null && "ja".equals(inputLanguage.getCode()) && "ne".equals(outputLanguage.getCode())
+                    && nie.translator.rtranslator.voice_translation.neural_networks.voice.AbCompare.enabled(global, nie.translator.rtranslator.voice_translation.neural_networks.voice.AbCompare.KEY_TRANSLATION)) {
+                //magi.321: the same glossary terms and names as the live Nano path (PLaMo has them too), a fair comparison
+                java.util.List<String> abTerms = new java.util.ArrayList<>(), abRequired = new java.util.ArrayList<>();
+                nanoTerms(textToTranslate, abTerms, abRequired);
+                nie.translator.rtranslator.voice_translation.neural_networks.voice.AbCompare.translation(global, textToTranslate, finalResult, System.currentTimeMillis() - initTime,
+                        abTerms, abRequired, nanoNames(textToTranslate));
             }
             //magi.300: ja -> vi, a number of the Japanese missing from the result (whatever engine): logged
             if ("ja".equals(inputLanguage.getCode()) && "vi".equals(outputLanguage.getCode()) && finalResult != null && textToTranslate != null) {

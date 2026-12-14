@@ -39,7 +39,7 @@ public final class AbCompare {
             long ms = android.os.SystemClock.elapsedRealtime() - t0;
             String p = parakeetText == null ? "" : parakeetText, q = g == null ? "" : g;
             Log.i("ab_compare", "kind=asr audio_ms=" + audioMs + " parakeet_ms=" + parakeetMs + " gemini_ms=" + ms
-                    + " same=" + p.equals(q) + " diff=" + ParakeetJa.difference(p, q));
+                    + " same=" + p.equals(q.replace(" ", "")) + " diff=" + ParakeetJa.difference(p, q.replace(" ", "")));
             Log.i("ab_compare", "parakeet: " + PrivacyLog.text(p));
             Log.i("ab_compare", "gemini:   " + PrivacyLog.text(q));
         });
@@ -47,15 +47,21 @@ public final class AbCompare {
 
     /** a Japanese sentence PLaMo translated into Nepali as {@code plamoText} in {@code plamoMs} */
     public static void translation(Context c, final String ja, final String plamoText, final long plamoMs) {
+        translation(c, ja, plamoText, plamoMs, java.util.Collections.emptyList(), java.util.Collections.emptyList(), java.util.Collections.emptyList());
+    }
+
+    /** magi.321: with the glossary terms, required words and names the live Nano path gives (PLaMo has them too) */
+    public static void translation(Context c, final String ja, final String plamoText, final long plamoMs,
+                                   java.util.List<String> terms, java.util.List<String> required, java.util.List<String[]> names) {
         if (!enabled(c, KEY_TRANSLATION) || ja == null || ja.trim().isEmpty()) return;
         final long t0 = android.os.SystemClock.elapsedRealtime();
-        final java.util.concurrent.Future<String> job = NanoJaNe.start(ja, java.util.Collections.emptyList(), java.util.Collections.emptyList());
+        final java.util.concurrent.Future<String> job = NanoJaNe.start(ja, terms, required, names);
         if (job == null) { Log.i("ab_compare", "kind=translation nano not started (not ready or paused)"); return; }
         WAITER.execute(() -> {
             String n;
             try { n = job.get(NanoJaNe.timeoutMs() + 3000, java.util.concurrent.TimeUnit.MILLISECONDS); }
             catch (Exception e) { job.cancel(true); Log.i("ab_compare", "kind=translation nano no answer (" + e.getClass().getSimpleName() + ")"); return; }
-            if (n == null) { Log.i("ab_compare", "kind=translation nano gave nothing"); return; }
+            if (n == null) { Log.i("ab_compare", "kind=translation nano gave nothing (rejected: see the nano_jane line)"); return; }
             long ms = android.os.SystemClock.elapsedRealtime() - t0;
             Log.i("ab_compare", "kind=translation pair=ja->ne in_chars=" + ja.length() + " plamo_ms=" + plamoMs + " nano_ms=" + ms
                     + " same=" + n.trim().equals(plamoText == null ? "" : plamoText.trim()));
