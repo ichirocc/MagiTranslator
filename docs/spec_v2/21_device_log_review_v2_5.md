@@ -453,3 +453,14 @@
   - `abCompareAsr`「A/B評価：音声認識をGeminiと比べる」: Parakeet のあと同じ音声を Gemini 端末内認識でも読み、`ab_compare kind=asr audio_ms parakeet_ms gemini_ms same diff` と両テキストを記録。
   - `abCompareTranslation`「A/B評価：翻訳をGemini Nanoと比べる」: PLaMo(ja→ne) のあと同じ文を Nano でも訳し、`ab_compare kind=translation plamo_ms nano_ms same` と両訳を記録。どちらも speed_vs_nano に値が貯まる。
   - 注: Gemini/Nano 側は自分の結果を出したあとに AICore で走るため表示の待ちは増えないが、端末負荷は増える。Nano の時間には AICore 待ちを含む。
+
+## §51 magi.320 端末ログ（12-14 15:55〜16:16）と別AI分析の机上検証
+- 「フリーズ」はANR/クラッシュなし。待ち行列の滞留（翻訳待ち最大24.5 s、発話→訳 最大35.7 s、自動モードの認識 最大36.8 s）。
+- A/B: Parakeet は Gemini より速く正確（Gemini は全件崩れ）。Nano は約3〜4倍速いが名前崩れ・ヒンディー混入で不採用多数。A/B 側 Nano に用語・名前が渡っていなかった → magi.321 で本番経路と同じものを渡す。
+- 別AI分析の検証:
+  - NUMBER_LOST で履歴なし再試行（二重翻訳）: コード上正しい。skipRetry は待ちがある時だけ再試行を省く。16:00:06 の該当行は貼付ログ範囲外で未確認。16:04:48 は待ちありで再試行なし（1回）＝整合。
+  - 序数（2位→दोस्रो）で NUMBER_LOST、円髄の「円」で CURRENCY_MISMATCH: 誤検知と判断（検証器が序数・数字なしの円を扱わない）。「8てん8」→8.8 の正規化は未実装（確認済み）。
+  - 分割文の slot=2 で reused=6〜9: 正しい（毎回プロンプト読み直し）。
+  - ja+ne の Whisper が毎回 3000 フレーム: 正しい。ただし「recognition waited 2253 ms」は認識が翻訳を待った値で、逆向きの因果。
+  - gemini_asr ERROR_TYPE_INVALID_REQUEST 3回: 貼付ログに該当なし（不採用）。A/B の CPU 負荷が主因: 不採用（AICore 上、影響小）。
+  - 準備処理（warm-up）の長プロンプト再読込 4.9 s / 11.3 s が CPU を占有（別AIは未指摘）。発熱で Whisper 2.4→5.8 s。
