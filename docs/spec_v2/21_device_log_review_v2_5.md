@@ -487,3 +487,8 @@
 1. 設定画面 Skipped 42/43 frames（16:34:13/16:47:15）: 事実。ただし120Hz端末なら約0.35秒。npu probe 起因はこのログに npu 行が無く未確認。
 2. 長い部分 26.2秒/22.5秒・発話開始から訳完了まで最大32.8秒: 事実。原因は区切りが来ない連続音声（テレビ番組）。magi.323 の部分上限15秒で対処済み。主スレッドの blocking GC 待ちは1回最大40.8ms で体感フリーズの原因ではない（誇張）。
 3. 16:43台の 66〜78ms/token: 事実だが、78ms は slot=2 threads=4・投機(drafted)受理15%、66ms も受理28%で、認識並列だけが原因ではない。translation waited 3215ms は直前の長い訳（112トークン 4.5秒）待ちでCPU競合ではない。parakeetParallel は変更不要。
+
+## §54 magi.324 画面が消えても動く
+- 従来: 画面オフでも WalkieTalkieFragment.onStop が手動録音を取り消し（ログ「manual listening cancelled (screen left)」）、60秒後には VoiceTranslationService.stopInBackground が録音停止。
+- 変更: PowerManager.isInteractive()==false（画面オフ）なら両方とも止めない。録音はマイク型フォアグラウンドサービスと部分 WakeLock で継続し、結果は画面復帰時に表示。
+- 設定画面・ホームなど「画面から離れた」場合は従来どおり取り消し／60秒で停止（画面オフ中は判定を60秒ごとに再確認）。

@@ -679,7 +679,15 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         //a manual (M) recording still running when the screen goes away was never stopped: each segment ended at the
         //~29 s limit and the next one started, every 27.8 s for 30 minutes (device log magi.27). Only the button that
         //is listening is stopped (the service has one recorder: stopping another side would end this one too).
-        if (!isMicAutomatic && walkieTalkieServiceCommunicator != null) {
+        //magi.324: the screen only turned off (power button, timeout): the recording goes on in the foreground service
+        //(microphone type) and the results show when the screen comes back; only leaving the screen cancels it
+        boolean screenOff = false;
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager) requireContext().getSystemService(android.content.Context.POWER_SERVICE);
+            screenOff = pm != null && !pm.isInteractive();
+        } catch (Exception ignored) { }
+        if (screenOff) Log.d("voice", "screen off: listening goes on");
+        if (!screenOff && !isMicAutomatic && walkieTalkieServiceCommunicator != null) {
             //dropped, not recognised: stopping like the button translated the half-said audio behind the next screen
             //magi.212: always asked (the service checks whether a manual recording runs): in conversation mode the
             //recording goes on between parts while no button shows it listening (device 12-09 04:26:36-04:28: the

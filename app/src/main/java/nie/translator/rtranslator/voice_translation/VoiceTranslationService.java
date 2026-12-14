@@ -393,6 +393,14 @@ public abstract class VoiceTranslationService extends GeneralService {
         android.app.ActivityManager.RunningAppProcessInfo info = new android.app.ActivityManager.RunningAppProcessInfo();
         android.app.ActivityManager.getMyMemoryState(info);
         if (info.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE) return;
+        //magi.324: the screen only turned off over the app: recording goes on (asked again later: once the screen is
+        //on and another app is shown, it stops as before)
+        PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+        if (pm != null && !pm.isInteractive()) {
+            mainHandler.removeCallbacks(backgroundStop);
+            mainHandler.postDelayed(backgroundStop, BACKGROUND_STOP_MS);
+            return;
+        }
         if (!isMicMute) {   //the user's own "off" is kept as it is (not turned on again on return)
             stoppedInBackground = true;
             isMicMute = true;
