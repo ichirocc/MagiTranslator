@@ -184,7 +184,9 @@ public abstract class VoiceTranslationService extends GeneralService {
     }
 
     private void initializeTTS() {
-        ttsEngine = new TTSEngine(this, ttsListener);
+        //magi.327 (owner 12-14: reading aloud is not needed): no engine is made. Every use checks ttsEngine for null,
+        //so nothing is spoken, no TextToSpeech is bound, and a translation goes on as one that is not read aloud
+        ttsEngine = null;
     }
 
     public abstract void initializeVoiceRecorder();
