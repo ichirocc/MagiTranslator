@@ -30,6 +30,10 @@ public class JaCareAsrFixTest {
         // the same kind: care words heard as everyday words
         eq("食事介助をお願いします。", JaCareAsrFix.fix("食事解除をお願いします。"));
         eq("入浴の介助をします。", JaCareAsrFix.fix("入浴の解除をします。"));
+        eq("これから古田さんをストレッチャーから二人介助で。", JaCareAsrFix.fix("これから古田さんをストレッチャーから二人解除で。"));   //magi.316
+        eq("全介助が必要です。", JaCareAsrFix.fix("全解除が必要です。"));
+        eq("一部介助でお願いします。", JaCareAsrFix.fix("一部解除でお願いします。"));
+        eq("二人で解除しました。", JaCareAsrFix.fix("二人で解除しました。"));
         eq("全身清拭をしてください。", JaCareAsrFix.fix("全身正式をしてください。"));
         eq("清拭タオルを持ってきて", JaCareAsrFix.fix("正式タオルを持ってきて"));
         eq("口腔ケアをします。", JaCareAsrFix.fix("航空ケアをします。"));
