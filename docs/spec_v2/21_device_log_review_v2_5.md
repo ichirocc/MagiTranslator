@@ -493,6 +493,13 @@
 - 変更: PowerManager.isInteractive()==false（画面オフ）なら両方とも止めない。録音はマイク型フォアグラウンドサービスと部分 WakeLock で継続し、結果は画面復帰時に表示。
 - 設定画面・ホームなど「画面から離れた」場合は従来どおり取り消し／60秒で停止（画面オフ中は判定を60秒ごとに再確認）。
 
+## §55 magi.324 の机上検証
+- 手動録音を止めない変更（WalkieTalkieFragment.onStop の isInteractive 判定）: 妥当。Android は画面オフ開始時に isInteractive=false にしてから onStop を呼ぶ（実機ログ「screen off: listening goes on」で要確認）。録音はマイク型フォアグラウンドサービス＋部分 WakeLock で続く。結果は service の messages に保存され、画面復帰時に復元される（addOrUpdateMessage→ON_ATTRIBUTES）。読み上げも画面オフ中に鳴る。
+- 会話モードの手動録音は、最後に認識された発話から10分（KEEP_LISTENING_IDLE_MILLIS）で自動終了。テレビの声が認識され続ける間は終わらない。
+- 画面復帰時のボタン表示: listeningMic は mVoiceRecorder.isRecording() で決まるため、会話モードの部分と部分の間に戻ると「聞いていない」表示になり得る（既知、magi.212 のコメントどおり）。
+- 誤り発見: magi.244 の「見えなくなって60秒で停止」は、フォアグラウンドサービス稼働中は働かない。stopInBackground の getMyMemoryState が IMPORTANCE_FOREGROUND_SERVICE(125) ≤ IMPORTANCE_VISIBLE(200) を返して先頭で戻るため。実機ログ（magi.320）でも 16:47〜17:24 の37分間アプリ非表示のまま「app not shown」行が無く、WakeLock 更新が約10分ごとに続いた。よって magi.324 で stopInBackground に足した画面オフ判定は到達しない（無害）。また「自動モードは画面オフ60秒で止まっていた」という magi.324 の説明は誤りで、自動モードは元から止まっていなかった可能性が高い。
+- 対策案: 可視判定を getMyMemoryState ではなく ActivityLifecycleCallbacks の開始中画面数で行う（画面オフ中は止めない）。owner 判断待ち。
+
 ## §56 夜間ログ（magi.324, 12-14 20:29〜12-15 04:12）と音声照合、magi.328 / magi.329
 **音声照合（別AIの聞き取り 11〜40 の計30本）**: 23:01〜04:09 の11本（11,12,13,15,17,20,22,25,26,27,29）はすべて発話なしのガサゴソ音。10本は無音判定などで破棄されたが、11番（00:32:18）はベトナム語側が「Cảm ơn các bạn đã đón tìm về video này.」（-1.37）と幻聴し、「この動画をご視聴いただき…」と訳された。20:12〜20:27 の17本は子どもと母親の日越会話（ログ範囲外のため認識結果とは照合できず）。
 - 机上検証: 別AIの「voiced reads 0〜3、比率チェックで確実に遮断できる」は、照合済み11本では事実（0/10〜3/64、すべて20%未満）。ただし夜間ログには 16/6（21:02）や 6/3 もあり（中身は未照合）、voiced reads の数だけで遮断はできない。昼の本当の発話は 6/6・8/8 と比率がほぼ1。
