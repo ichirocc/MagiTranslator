@@ -449,3 +449,7 @@
 - magi.320: PLaMo と Gemini Nano の速度比較をログに追加: `metrics speed_vs_nano pair=ja->ne this=plamo 120ms/char plamo=..(n=) nano=..(n=) ratio=1.26 slower_than_nano`（ratio≤1.1 で nano_level）。Nano の値は同じ端末で nanoJaNe / nanoJaVi を使った翻訳から取る（未使用なら「no nano measurement yet」）。
 - PLaMo 高速化 1,2 の机上確認: ①先読み（REST）はネイティブ側が「速いときだけ」使う設計で既に適応的、②履歴は「後ろに足すだけ」＋上限で一括切り戻し（setHistory keep/max）で既に実装済み。478 トークンの読み直しは切り戻し時の再計算。新規実装は不要と判断。
 - magi.320: 音声認識も Gemini 比較をログに: `metrics speed_vs_nano kind=asr key=ja this=parakeet 25rtf% parakeet=..(n=) gemini=..(n=) ratio=1.3 slower_than_nano`。基準は Gemini の端末内認識（geminiJaAsr）。速度のみで、認識精度は比較しない（正解文がないため）。
+- magi.320: A/B評価スイッチ2つ（既定オフ、表示は変えずログのみ）:
+  - `abCompareAsr`「A/B評価：音声認識をGeminiと比べる」: Parakeet のあと同じ音声を Gemini 端末内認識でも読み、`ab_compare kind=asr audio_ms parakeet_ms gemini_ms same diff` と両テキストを記録。
+  - `abCompareTranslation`「A/B評価：翻訳をGemini Nanoと比べる」: PLaMo(ja→ne) のあと同じ文を Nano でも訳し、`ab_compare kind=translation plamo_ms nano_ms same` と両訳を記録。どちらも speed_vs_nano に値が貯まる。
+  - 注: Gemini/Nano 側は自分の結果を出したあとに AICore で走るため表示の待ちは増えないが、端末負荷は増える。Nano の時間には AICore 待ちを含む。

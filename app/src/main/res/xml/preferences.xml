@@ -197,6 +197,18 @@
             android:summary="@string/preference_description_asr_compare_ja"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="abCompareAsr"
+            android:defaultValue="false"
+            android:title="@string/preference_title_ab_compare_asr"
+            android:summary="@string/preference_description_ab_compare_asr"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="abCompareTranslation"
+            android:defaultValue="false"
+            android:title="@string/preference_title_ab_compare_translation"
+            android:summary="@string/preference_description_ab_compare_translation"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="dualCutInput"
             android:defaultValue="false"
             android:title="@string/preference_title_dual_cut_input"

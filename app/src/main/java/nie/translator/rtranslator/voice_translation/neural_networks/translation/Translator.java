@@ -2214,6 +2214,10 @@ public class Translator extends NeuralNetworkApi {
                 if (eng != null) android.util.Log.i("metrics", SpeedVsNano.add(inputLanguage.getCode() + "->" + outputLanguage.getCode(),
                         eng, System.currentTimeMillis() - initTime, textToTranslate.length()));
             }
+            //magi.320: A/B (setting abCompareTranslation): Nano translates the same sentence after PLaMo, for the log only
+            if (!nanoUsed && plamoTried && plamoDirect != null && finalResult != null && "ja".equals(inputLanguage.getCode()) && "ne".equals(outputLanguage.getCode())) {
+                nie.translator.rtranslator.voice_translation.neural_networks.voice.AbCompare.translation(global, textToTranslate, finalResult, System.currentTimeMillis() - initTime);
+            }
             //magi.300: ja -> vi, a number of the Japanese missing from the result (whatever engine): logged
             if ("ja".equals(inputLanguage.getCode()) && "vi".equals(outputLanguage.getCode()) && finalResult != null && textToTranslate != null) {
                 String n = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViCheck.numbers(textToTranslate, finalResult);
