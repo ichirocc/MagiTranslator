@@ -21,7 +21,7 @@ public class JaCareAsrFixTest {
         // magi.333: misfires of the bug audit (#45-52): ordinary sentences left as they are
         for (String t : new String[]{"田中さんの異常をすぐに報告して", "トイレに異常時は呼んでください", "以上の方法で行います", "これ以上の支援は難しい",
                 "ネパールごはんを食べた", "ベトナムごはんが好き", "薬を食物に混ぜて飲ませて", "季節性があります", "基本は一度確認します",
-                "今日はくじに当たりました", "3号出口で待って"})
+                "今日はくじに当たりました", "3号出口で待って", "見守り以上の介助が必要です。", "一部介助以上の動作は難しい"})
             eq(t, JaCareAsrFix.fix(t));
         eq("田中さんの移乗をしてください", JaCareAsrFix.fix("田中さんの異常をしてください"));
         eq("ベッドに移乗します", JaCareAsrFix.fix("ベッドに異常します"));

@@ -25,6 +25,7 @@ public class JaNeLibraryTest {
         eq("ここにいます", JaNormalizer.modernize("ここに居ます"), "居ます -> います kept");
         eq("ずっといてね", JaNormalizer.modernize("ずっといてね"), "#41 ずっといて is not a contraction");
         eq("こっちでやっておくよ", JaNormalizer.modernize("こっちでやっとくよ"), "やっとく -> やっておく kept");
+        eq("ほっておいて", JaNormalizer.modernize("ほっといて"), "magi.336: ほっといて (放っておいて) is a contraction");
         eq("またいたずら？", JaNormalizer.modernize("またいたずら？"), "#42 いたずら kept");
         eq("そうでしょう。", JaNormalizer.modernize("そうずら。"), "ずら -> でしょう kept");
         eq("テレビを見ています。", JaIdioms.rewrite("テレビを見ています。"), "#43 an object watched: no 私が");
@@ -318,6 +319,10 @@ public class JaNeLibraryTest {
         eq("五分五分", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("五分五分"), "magi.326 五分五分");
         eq("九分九厘", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("九分九厘"), "magi.326 九分九厘");
         eq("37.5度", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("三十七度五分"), "magi.326 三十七度五分");
+        eq("38.2度", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("三十八度二分"), "magi.336 三十八度二分");
+        eq("もう一度5分後に来てください", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("もう一度五分後に来てください"), "magi.336: 一度五分後 is not a temperature");
+        eq("もう1度5分後に", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("もう1度5分後に"), "magi.336: 1度5分 is not a temperature");
+        eq("熱は37.5度", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("熱は37度5分"), "magi.336: 37度5分 kept");
         eq("5分の休憩", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("五分の休憩"), "magi.326 五分の休憩");
         eq("半年", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("半年"), "magi.326 半年");
         eq("一度だけ", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("一度だけ"), "magi.326 一度だけ");
