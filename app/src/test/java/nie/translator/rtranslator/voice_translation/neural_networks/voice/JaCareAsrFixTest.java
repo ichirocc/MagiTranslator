@@ -27,6 +27,9 @@ public class JaCareAsrFixTest {
         eq("ベッドに移乗します", JaCareAsrFix.fix("ベッドに異常します"));
         eq("移乗動作を確認します。", JaCareAsrFix.fix("移譲動作を確認します。"));
         eq("古田さんをストレッチャーからベッドに二人で移乗します。", JaCareAsrFix.fix("古田さんをストレッチャーからベッドに二人で移動します。"));   //magi.319
+        eq("眠いですね。古田さんを二人で介助して、ベッドに移乗します。", JaCareAsrFix.fix("眠いですね。古田さんを二人で介助して、ベッドに移動します。"));   //magi.335
+        eq("ベッドに移動します。", JaCareAsrFix.fix("ベッドに移動します。"));   //magi.335 介助 が無ければそのまま
+        eq("介助して、食堂に移動します。", JaCareAsrFix.fix("介助して、食堂に移動します。"));   //magi.335 席でなければそのまま
         eq("ベッドから車椅子へ移乗します。", JaCareAsrFix.fix("ベッドから車椅子へ移動します。"));
         eq("食堂からホールへ移動します。", JaCareAsrFix.fix("食堂からホールへ移動します。"));
         eq("ベッドに移動します。", JaCareAsrFix.fix("ベッドに移動します。"));
