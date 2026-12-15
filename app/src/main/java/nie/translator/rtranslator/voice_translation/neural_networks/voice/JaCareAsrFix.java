@@ -68,4 +68,44 @@ public final class JaCareAsrFix {
         for (int i = 0; i < FROM.length; i++) out = FROM[i].matcher(out).replaceAll(TO[i]);   // an unmatched group is empty
         return out;
     }
+
+    // magi.344: rules that need the conversation (jane/asr_care_context.tsv): {context, pattern} and the replacement
+    private static final Pattern[][] CTX;
+    private static final String[] CTX_TO;
+    static {
+        java.util.List<Pattern[]> from = new java.util.ArrayList<>();
+        java.util.List<String> to = new java.util.ArrayList<>();
+        try (java.io.InputStream in = JaCareAsrFix.class.getResourceAsStream("/jane/asr_care_context.tsv")) {
+            if (in != null) {
+                java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8));
+                for (String line; (line = r.readLine()) != null; ) {
+                    if (line.isEmpty() || line.startsWith("#")) continue;
+                    String[] f = line.split("\t", -1);
+                    if (f.length != 3) continue;
+                    try {
+                        from.add(new Pattern[]{Pattern.compile(f[0]), Pattern.compile(f[1])});
+                        to.add(f[2]);
+                    } catch (RuntimeException ignored) { }
+                }
+            }
+        } catch (java.io.IOException ignored) { }
+        CTX = from.toArray(new Pattern[0][]);
+        CTX_TO = to.toArray(new String[0]);
+    }
+
+    /** magi.344: setting (off by default) */
+    public static final String CONTEXT_KEY = "jaTransferContext";
+
+    public static int contextRuleCount() { return CTX.length; }
+
+    /** magi.344: the rules that apply only when {@code text} or {@code recent} (the last Japanese texts) holds their context word */
+    public static String fixWithContext(String text, String recent) {
+        if (text == null || text.isEmpty()) return text;
+        String out = text;
+        for (int i = 0; i < CTX.length; i++) {
+            if (!CTX[i][0].matcher(out).find() && (recent == null || !CTX[i][0].matcher(recent).find())) continue;
+            out = CTX[i][1].matcher(out).replaceAll(CTX_TO[i]);
+        }
+        return out;
+    }
 }

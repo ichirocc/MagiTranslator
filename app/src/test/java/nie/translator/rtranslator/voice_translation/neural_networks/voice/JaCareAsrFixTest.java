@@ -11,6 +11,16 @@ public class JaCareAsrFixTest {
 
     public static void main(String[] args) {
         newYorkIsBathing();
+        // magi.344: the context rules (setting jaTransferContext)
+        eq("1", String.valueOf(JaCareAsrFix.contextRuleCount()));
+        eq("じゃあ移乗しましょう。", JaCareAsrFix.fixWithContext("じゃあ以上しましょう。", "車椅子のブレーキをかけてください。"));
+        eq("二人で移乗をお願いします。", JaCareAsrFix.fixWithContext("二人で異常をお願いします。", "ベッドを下げます。"));
+        eq("車椅子に乗ったら移乗します。", JaCareAsrFix.fixWithContext("車椅子に乗ったら以上します。", null));
+        eq("じゃあ以上しましょう。", JaCareAsrFix.fixWithContext("じゃあ以上しましょう。", "お茶を飲みましょう。"));
+        eq("これ以上しないでください。", JaCareAsrFix.fixWithContext("これ以上しないでください。", "ベッドで休みます。"));
+        eq("3回以上してください。", JaCareAsrFix.fixWithContext("3回以上してください。", "ベッドで体操します。"));
+        eq("以上です。", JaCareAsrFix.fixWithContext("以上です。", "車椅子を片付けました。"));
+        eq("血圧に異常はありません。", JaCareAsrFix.fixWithContext("血圧に異常はありません。", "ベッドで測りました。"));
         diaperChangeAndPressureSore();
         // device log magi.29
         eq("フルタさんをベッドに移乗して", JaCareAsrFix.fix("フルタさんをベッドに異常して"));

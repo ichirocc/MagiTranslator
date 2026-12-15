@@ -1621,6 +1621,14 @@ public class Recognizer extends NeuralNetworkApi {
     private final java.util.ArrayDeque<String> recentJa = new java.util.ArrayDeque<>();
     private static final int RECENT_JA_RESULTS = 10;
 
+    /** magi.344: the Japanese texts of the last parts that the context rules look at */
+    private static final int CONTEXT_TEXTS = 3;
+
+    private synchronized String recentJaTail(int n) {
+        java.util.List<String> all = new java.util.ArrayList<>(recentJa);
+        return String.join("\n", all.subList(Math.max(0, all.size() - n), all.size()));
+    }
+
     private synchronized void rememberJa(String text) {
         recentJa.addLast(text);
         while (recentJa.size() > RECENT_JA_RESULTS) recentJa.removeFirst();
@@ -2316,6 +2324,13 @@ public class Recognizer extends NeuralNetworkApi {
         //magi.173: one asr_fix line when anything changed: which step, the frame changes (care words, shown only with
         //conversation-text logging on), names only counted (a registered name is personal)
         String rules = JaCareAsrFix.fixRules(text);
+        //magi.344 (setting jaTransferContext, off by default): 移乗 told by the last Japanese texts (車椅子, ベッド...)
+        boolean contextChanged = false;
+        if (androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(JaCareAsrFix.CONTEXT_KEY, false)) {
+            String withContext = JaCareAsrFix.fixWithContext(rules, recentJaTail(CONTEXT_TEXTS));
+            contextChanged = !withContext.equals(rules);
+            rules = withContext;
+        }
         java.util.List<String> frame = new java.util.ArrayList<>();
         String care = CareFrameFix.fix(rules, frame);
         String fixed = NameHints.fix(care,
@@ -2326,7 +2341,7 @@ public class Recognizer extends NeuralNetworkApi {
                 androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(AsrReplacements.KEY, "")));
         boolean ruleChanged = !text.equals(rules), nameChanged = !care.equals(named), userChanged = !named.equals(fixed);
         if (ruleChanged || !frame.isEmpty() || nameChanged || userChanged) {
-            android.util.Log.i("asr_fix", "rules=" + (ruleChanged ? 1 : 0) + " frame=" + frame.size() + " names=" + (nameChanged ? 1 : 0) + " user=" + (userChanged ? 1 : 0)
+            android.util.Log.i("asr_fix", "rules=" + (ruleChanged ? 1 : 0) + (contextChanged ? " context=1" : "") + " frame=" + frame.size() + " names=" + (nameChanged ? 1 : 0) + " user=" + (userChanged ? 1 : 0)
                     + (frame.isEmpty() ? "" : " " + nie.translator.rtranslator.tools.PrivacyLog.text(String.join(", ", frame))));
         }
         return fixed;
