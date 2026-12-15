@@ -20,4 +20,13 @@ public interface TextCompletion {
     default String complete(int slot, String prompt, int maxTokens, java.util.function.Consumer<String> draft, String... stops) throws Exception {
         return complete(slot, prompt, maxTokens, stops);
     }
+
+    /**
+     * magi.337: same, for a source that says one phrase {@code sourceRepeats} times in a row (走る、走る、走る、走る、走る):
+     * a loop guard lets the output repeat it as often (device 12-15 16:48: cut after one copy, and the sentence after
+     * it was lost). Default: the call above.
+     */
+    default String complete(int slot, String prompt, int maxTokens, java.util.function.Consumer<String> draft, int sourceRepeats, String... stops) throws Exception {
+        return complete(slot, prompt, maxTokens, draft, stops);
+    }
 }

@@ -516,7 +516,12 @@ public final class PlamoTranslator {
                 if (copied != null) {
                     historyCopied = true;
                     first = null;
-                } else if (first.hard() == 0 || skipRetry(first)) return first;
+                } else {
+                    //magi.337 (device 12-15 16:53: サンタさんからのプレゼント、届きましたか?まだです。 -> only the question): the
+                    //dropped-sentence check ran on the retry only, and this translation had no hard problem to be retried
+                    first = bySentenceIfDropped("plamo+history-by-sentence", src, tgt, text, history, terms, required, first);
+                    if (first.hard() == 0 || skipRetry(first)) return first;
+                }
             } catch (java.io.IOException tooLong) {
                 //magi.212: a cancelled request is not "too long": no retry for it
                 if (String.valueOf(tooLong.getMessage()).contains("cancelled")) throw tooLong;
@@ -546,25 +551,7 @@ public final class PlamoTranslator {
         } finally {
             activeDraft = null;
         }
-        if ("ja".equals(src) && droppedSentence(text, plain.output)) {
-            // the model sometimes stops after the first sentence (ありがとうございました。…できました。 -> only the thanks):
-            // then each sentence on its own, kept unless it is worse
-            // an empty sentence makes the whole retry unusable: joining the rest would silently drop it
-            StringBuilder joined = new StringBuilder();
-            boolean allSentences = true;
-            for (String sentence : JA_SENTENCE.split(text)) {
-                if (sentence.trim().isEmpty()) continue;
-                String o = complete(src, tgt, sentence.trim(), ex, terms).trim();
-                if (o.isEmpty()) { allSentences = false; break; }
-                joined.append(joined.length() > 0 ? " " : "").append(o);
-            }
-            if (allSentences) {
-            String out = CareRegister.fix(text, JaIdioms.neParticles(text, JaNeTranslator.finishNe(joined.toString(), text)));
-            JaNeTranslator.Candidate split = new JaNeTranslator.Candidate("plamo-by-sentence", text, out, null, Double.NaN,
-                    JaNeTranslator.validate(text, out, required, tgt));
-            if (!JaNeTranslator.better(plain, split)) plain = split;
-            }
-        }
+        plain = bySentenceIfDropped("plamo-by-sentence", src, tgt, text, ex, terms, required, plain);
         if (!terms.isEmpty() && loops(plain)) {
             // a glossary hint can start the model on a loop (पहिलो पहिलो पहिलो ...): once more without it
             JaNeTranslator.Candidate bare = candidate("plamo-noterms", src, tgt, text, Collections.emptyList(), Collections.emptyList(), required);
@@ -572,6 +559,30 @@ public final class PlamoTranslator {
         }
         if (first == null) return plain;
         return JaNeTranslator.better(plain, first) ? plain : first;
+    }
+
+    /**
+     * The model sometimes stops after the first sentence (ありがとうございました。…できました。 -> only the thanks): then each
+     * sentence on its own, with the same history as {@code c}, kept unless it is worse. An empty sentence makes it
+     * unusable (joining the rest would silently drop it): {@code c} then. Japanese source only.
+     */
+    private JaNeTranslator.Candidate bySentenceIfDropped(String label, String src, String tgt, String text, List<PlamoPrompt.Turn> history,
+                                                          List<Glossary.Term> terms, List<String> required, JaNeTranslator.Candidate c) throws Exception {
+        //magi.337: both directions (ne -> ja too: the Nepali's sentences against the Japanese's)
+        boolean ja = "ja".equals(src);
+        if (!droppedSentence(text, c.output, ja)) return c;
+        StringBuilder joined = new StringBuilder();
+        for (String sentence : (ja ? JA_SENTENCE : NE_SENTENCE).split(text)) {
+            if (sentence.trim().isEmpty()) continue;
+            String o = complete(src, tgt, sentence.trim(), history, terms).trim();
+            if (o.isEmpty()) return c;
+            joined.append(joined.length() > 0 && ja ? " " : "").append(o);
+        }
+        String out = ja ? CareRegister.fix(text, JaIdioms.neParticles(text, JaNeTranslator.finishNe(joined.toString(), text)))
+                : JaNeTranslator.finishJa(joined.toString(), text);
+        JaNeTranslator.Candidate split = new JaNeTranslator.Candidate(label, text, out, null, Double.NaN,
+                JaNeTranslator.validate(text, out, required, tgt));
+        return JaNeTranslator.better(c, split) ? c : split;
     }
 
     /** Glossary hints for everyday words (in more than 0.5% of the phrase-book sentences: これ, 少し, 確認 ...)
@@ -617,11 +628,22 @@ public final class PlamoTranslator {
     private static final java.util.regex.Pattern NE_SENTENCE = java.util.regex.Pattern.compile("(?<=[।!?？])");
 
     /** The Japanese has two or more sentences and the Nepali fewer (measured: 1 of 29 such inputs). */
-    static boolean droppedSentence(String ja, String ne) {
+    static boolean droppedSentence(String ja, String ne) { return droppedSentence(ja, ne, true); }
+
+    /** magi.337: source and output in either direction ({@code jaSource}: Japanese to Nepali) */
+    static boolean droppedSentence(String source, String output, boolean jaSource) {
+        if (!jaSource) { int n = countIn(NE_SENTENCE, source); return n >= 2 && countIn(JA_SENTENCE, output) < n; }
+        String ja = source, ne = output;
         int j = 0, n = 0;
         for (String x : JA_SENTENCE.split(ja)) if (!x.trim().isEmpty()) j++;
         for (String x : NE_SENTENCE.split(ne == null ? "" : ne)) if (!x.trim().isEmpty()) n++;
         return j >= 2 && n < j;
+    }
+
+    private static int countIn(java.util.regex.Pattern p, String t) {
+        int k = 0;
+        for (String x : p.split(t == null ? "" : t)) if (!x.trim().isEmpty()) k++;
+        return k;
     }
 
     private static boolean loops(JaNeTranslator.Candidate c) {
@@ -720,10 +742,10 @@ public final class PlamoTranslator {
         java.util.function.Consumer<String> draft = activeDraft;
         String prefix = draftPrefix.toString();
         int slot = retrying ? SLOT_RETRY : "ja".equals(src) ? SLOT_JA_NE : SLOT_NE_JA;
-        String out = draft == null
-                ? model.complete(slot, prompt, maxTokens(text), PlamoPrompt.STOPS)
-                : model.complete(slot, prompt, maxTokens(text),
-                        part -> draft.accept(prefix + PlamoPrompt.clean(Normalizer.normalize(part, Normalizer.Form.NFC))), PlamoPrompt.STOPS);
+        //magi.337: the times the Japanese says one phrase in a row, for the engine's loop guard (as the validator's REPETITION)
+        int repeats = "ja".equals(src) ? nie.translator.rtranslator.jane.ir.Traps.jaRepeats(text) : 0;
+        String out = model.complete(slot, prompt, maxTokens(text), draft == null ? null
+                : part -> draft.accept(prefix + PlamoPrompt.clean(Normalizer.normalize(part, Normalizer.Form.NFC))), repeats, PlamoPrompt.STOPS);
         return PlamoPrompt.clean(Normalizer.normalize(out == null ? "" : out, Normalizer.Form.NFC));
     }
 

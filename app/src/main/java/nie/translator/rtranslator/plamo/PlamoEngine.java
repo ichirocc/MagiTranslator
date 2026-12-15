@@ -89,6 +89,12 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     /** With drafts: {@code draft} gets the text so far after each generated token (complete characters, no stop string). */
     @Override
     public synchronized String complete(int slot, String prompt, int maxTokens, java.util.function.Consumer<String> draft, String... stops) throws IOException {
+        return complete(slot, prompt, maxTokens, draft, 0, stops);
+    }
+
+    /** magi.337: with the number of times the source says one phrase in a row ({@link #loopCut(String, int)}) */
+    @Override
+    public synchronized String complete(int slot, String prompt, int maxTokens, java.util.function.Consumer<String> draft, int sourceRepeats, String... stops) throws IOException {
         if (handle == 0) throw new IOException("engine closed");
         if (slot < 0 || slot >= SLOTS) throw new IllegalArgumentException("slot " + slot);
         byte[][] s = new byte[stops.length][];
@@ -101,7 +107,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         if (want != threadsNow) { nativeSetThreads(handle, want); threadsNow = want; }
         //magi.317: always a bridge, which also watches the text for a loop (device 12-14 11:12:08: 207 tokens in 13.9 s,
         //「किसिमको किसिमको」, then thrown away and translated again: 19.3 s)
-        DraftBridge bridge = new DraftBridge(draft, cancel);
+        DraftBridge bridge = new DraftBridge(draft, cancel, sourceRepeats);
         long t0 = System.nanoTime();
         byte[] out;
         if (maxTokens > 1) generating = true;
@@ -123,7 +129,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         if (out == null && bridge.loopAt >= 0) {
             String kept = bridge.last.substring(0, bridge.loopAt).trim();
             java.util.function.Consumer<String> log = callLog;
-            if (log != null) log.accept("loop stopped: the same words 3 times, kept " + kept.length() + " chars");
+            if (log != null) log.accept("loop stopped: the same words " + loopCopies(sourceRepeats) + " times, kept " + kept.length() + " chars");
             return kept;
         }
         if (out == null && cancel != null && cancel.getAsBoolean()) throw new IOException("PLaMo generation cancelled");
@@ -137,6 +143,23 @@ public final class PlamoEngine implements TextCompletion, Closeable {
      * or -1. A word still being written (no space after it) is not counted.
      */
     public static int loopCut(String t) {
+        return loopCut(t, 0);
+    }
+
+    /**
+     * magi.337 (device 12-15 16:48: はい、走る、走る、走る、走る、走る。がんばって走ります。 -> 「हजुर, दौडिन्छु,।」): a source
+     * that says one phrase {@code sourceRepeats} times in a row (3 or more) may be translated with it as often; a loop
+     * is one copy more, and the copies the source has are kept. Less than 3: {@link #loopCut(String)}.
+     */
+    public static int loopCut(String t, int sourceRepeats) {
+        int copies = loopCopies(sourceRepeats);
+        return loopCut(t, copies, copies - 1 >= 3 ? copies - 1 : 1);
+    }
+
+    /** the copies in a row that make a loop: 3, or one more than the source has */
+    static int loopCopies(int sourceRepeats) { return sourceRepeats >= 3 ? sourceRepeats + 1 : 3; }
+
+    private static int loopCut(String t, int copies, int keep) {
         if (t == null) return -1;
         java.util.List<int[]> w = new java.util.ArrayList<>();   // [start, end] of each word
         int i = 0, n = t.length();
@@ -149,13 +172,14 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         if (!w.isEmpty() && n > 0 && !Character.isWhitespace(t.charAt(n - 1))) w.remove(w.size() - 1);
         for (int g = 1; g <= 4; g++) {
             int m = w.size();
-            if (m < 3 * g) break;
+            if (m < copies * g) break;
             boolean same = true;
             for (int k = 0; k < g && same; k++) {
-                String a = key(t, w.get(m - 3 * g + k)), b = key(t, w.get(m - 2 * g + k)), c = key(t, w.get(m - g + k));
-                same = a.length() >= 2 && a.equals(b) && a.equals(c);
+                String a = key(t, w.get(m - copies * g + k));
+                same = a.length() >= 2;
+                for (int c = 1; c < copies && same; c++) same = a.equals(key(t, w.get(m - copies * g + c * g + k)));
             }
-            if (same) return w.get(m - 2 * g - 1)[1];
+            if (same) return w.get(m - copies * g + keep * g - 1)[1];
         }
         return -1;
     }
@@ -218,16 +242,19 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         private final java.util.function.Consumer<String> draft;
         private final java.util.function.BooleanSupplier cancel;
 
+        private final int sourceRepeats;
         volatile String last = "";
         volatile int loopAt = -1;
 
-        DraftBridge(java.util.function.Consumer<String> draft, java.util.function.BooleanSupplier cancel) { this.draft = draft; this.cancel = cancel; }
+        DraftBridge(java.util.function.Consumer<String> draft, java.util.function.BooleanSupplier cancel, int sourceRepeats) {
+            this.draft = draft; this.cancel = cancel; this.sourceRepeats = sourceRepeats;
+        }
 
         @SuppressWarnings("unused")
         void onPartial(byte[] utf8) {
             String t = new String(utf8, 0, wholeUtf8(utf8), StandardCharsets.UTF_8);
             last = t;
-            if (loopAt < 0) loopAt = loopCut(t);
+            if (loopAt < 0) loopAt = loopCut(t, sourceRepeats);
             if (draft != null) draft.accept(t);   //magi.212: as the final text (the native side trims too)
         }
 

@@ -307,6 +307,55 @@ public class PlamoTest {
         check(PlamoEngine.loopCut("१३ गुणा, १३ गुणा पनि हुन्छ।") == -1, "an honest repeat (twice) is kept");
         check(PlamoEngine.loopCut("सार्छु। सार्छु। सार्छु। ") >= 0, "punctuation ignored");
         check(PlamoEngine.loopCut("はいはいはい") == -1, "no spaces: no check");
+        // magi.337 (device 12-15 16:48): the source says 走る five times: five copies are the translation, a sixth is a loop
+        {
+            String run3 = "हजुर, दौडिन्छु, दौडिन्छु, दौडिन्छु, ";
+            check(PlamoEngine.loopCut(run3) == "हजुर, दौडिन्छु,".length(), "no repeat in the source: three copies stop, one kept");
+            check(PlamoEngine.loopCut(run3, 2) == PlamoEngine.loopCut(run3) && PlamoEngine.loopCut(run3, 0) == PlamoEngine.loopCut(run3), "a source repeat under 3 changes nothing");
+            check(PlamoEngine.loopCut(run3, 5) == -1, "five in the source: three copies go on");
+            String five = "हजुर, दौडिन्छु, दौडिन्छु, दौडिन्छु, दौडिन्छु, दौडिन्छु,";
+            check(PlamoEngine.loopCut(five + " ", 5) == -1, "five in the source: five copies are the translation");
+            check(PlamoEngine.loopCut(five + " दौडिन्छु, ", 5) == five.length(), "five in the source: a sixth copy stops, five kept: " + PlamoEngine.loopCut(five + " दौडिन्छु, ", 5));
+            check(PlamoEngine.loopCut("क ख क ख क ख क ख ", 3) == "क ख क ख क ख".length() || PlamoEngine.loopCut("कक खख कक खख कक खख कक खख ", 3) == "कक खख कक खख कक खख".length(), "a word group: four copies stop when the source has three");
+            check(nie.translator.rtranslator.jane.ir.Traps.jaRepeats("はい、走る、走る、走る、走る、走る。がんばって走ります。") == 5, "the source's repeat count");
+            // the translator passes the count to the engine (Japanese source only)
+            final int[] seen = {-1, -1};
+            TextCompletion counting = new TextCompletion() {
+                @Override public String complete(String prompt, int maxTokens, String... stops) { return "दौडिन्छु।"; }
+                @Override public String complete(int slot, String prompt, int maxTokens, java.util.function.Consumer<String> draft, int sourceRepeats, String... stops) {
+                    if (seen[0] < 0) { seen[0] = sourceRepeats; return "हजुर, दौडिन्छु।"; }
+                    seen[1] = sourceRepeats;
+                    return "はい、走ります。";
+                }
+            };
+            PlamoTranslator rt = new PlamoTranslator(counting, Glossary.withDefaults());
+            rt.translate("はい、走る、走る、走る、走る、走る。", "ja", "ne");
+            rt.translate("म दौडिन्छु, दौडिन्छु, दौडिन्छु।", "ne", "ja");
+            check(seen[0] == 5 && seen[1] == 0, "ja->ne passes the source's repeats, ne->ja none: " + seen[0] + " " + seen[1]);
+        }
+        // magi.337 (device 12-15 16:53): with the conversation, the model dropped the second sentence and nothing was hard,
+        // so the dropped-sentence check (retry only) never ran: now each sentence again, with the same conversation
+        {
+            Fake fs = new Fake("नमस्ते।", "सान्ताबाट उपहार आइपुग्यो?", "सान्ताबाट उपहार आइपुग्यो?", "अझै आएको छैन।");
+            PlamoTranslator tsent = new PlamoTranslator(fs, Glossary.withDefaults());
+            tsent.translate("こんにちは。", "ja", "ne");
+            JaNeTranslator.Result rsent = tsent.translate("サンタさんからのプレゼント、届きましたか?まだです。", "ja", "ne");
+            check(rsent.text.contains("आइपुग्यो") && rsent.text.contains("अझै"), "both sentences translated: " + rsent.text);
+            check(!rsent.candidates.isEmpty() && "plamo+history-by-sentence".equals(rsent.candidates.get(0).label), "by sentence with the conversation: " + (rsent.candidates.isEmpty() ? "-" : rsent.candidates.get(0).label));
+            check(fs.prompts.size() == 4 && fs.slots.subList(1, 4).equals(Arrays.asList(0, 0, 0))
+                    && fs.prompts.get(2).contains("<|plamo:msg|>こんにちは。") && fs.prompts.get(3).contains("<|plamo:msg|>こんにちは。")
+                    && fs.prompts.get(3).endsWith("<|plamo:val|>ja<|plamo:msg|>まだです。<|plamo:tag|>output<|plamo:key|>lang<|plamo:val|>ne<|plamo:msg|>"),
+                    "each sentence in the conversation's slot, the conversation kept: " + fs.slots);
+            Fake fo = new Fake("नमस्ते।", "उपहार आइपुग्यो? अझै छैन।");   // both sentences there: no extra call
+            PlamoTranslator to = new PlamoTranslator(fo, Glossary.withDefaults());
+            to.translate("こんにちは。", "ja", "ne");
+            to.translate("プレゼント、届きましたか?まだです。", "ja", "ne");
+            check(fo.prompts.size() == 2, "no sentence dropped: one call: " + fo.prompts.size());
+            // the same for ne -> ja (3 languages, mutual): the Nepali's second sentence dropped in the Japanese
+            Fake fn = new Fake("プレゼントは届きましたか?", "プレゼントは届きましたか?", "まだです。");
+            JaNeTranslator.Result rn = new PlamoTranslator(fn, Glossary.withDefaults()).translate("उपहार आइपुग्यो? अझै छैन।", "ne", "ja");
+            check(rn.text.contains("届きましたか") && rn.text.contains("まだ"), "ne->ja: both sentences translated: " + rn.text);
+        }
         check(!nie.translator.rtranslator.jane.PlamoTranslator.busy(216, 0, "これから古田さんを、ストレッチャーから二人介助でベッドに移動します。"), "care sentence (34 chars, 216 ms) keeps the history");
         check(nie.translator.rtranslator.jane.PlamoTranslator.busy(15479, 0, "黒酢と黒ニンニク、発酵のパワーが凝縮された。"), "waited 15.5 s: no history");
         check(nie.translator.rtranslator.jane.PlamoTranslator.busy(0, 1, "はい"), "one waiting behind: no history");
