@@ -379,7 +379,7 @@
     <string name="preference_title_parakeet_tail_pad">Parakeetで文末を聞き逃さない</string>
     <string name="preference_description_parakeet_tail_pad">オン（標準）：区切りの直後まで話していたとき、最後の一言（「足をね」など）が抜けないよう、後ろに0.5秒の無音を足して認識します。</string>
     <string name="preference_title_asr_context_terms">直近3分の会話で聞き取りを補正</string>
-    <string name="preference_description_asr_context_terms">標準はオフ。オンにすると、直近3分に自信をもって認識した日本語の漢字・カタカナの語を、辞書の用語と同じく言い始めた語の続きとして優先します。否定と数字は変えません。相手側の訳は使いません。</string>
+    <string name="preference_description_asr_context_terms">標準はオフ。オンにすると、直近3分に自信をもって認識した日本語から、辞書の用語は1回で、それ以外の漢字・カタカナの語は2回以上出たものだけを、言い始めた語の続きとして優先します（1回だけの聞き違いは使いません）。否定と数字は変えません。相手側の訳は使いません。</string>
     <string name="preference_title_parakeet_name_boost">Parakeetで名前と用語を優先する</string>
     <string name="preference_description_parakeet_name_boost">オン（標準）：設定の名前を少し優先し、辞書の介護用語（内蔵とユーザー辞書、最大800語）は言い始めた語の続きを優先します。ほとんど聞こえない語は書きません。再起動は不要です。</string>
     <string name="preference_title_mark_recognition">認識した文の名前・数字・日付に色を付ける</string>

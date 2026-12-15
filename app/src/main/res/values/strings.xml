@@ -431,7 +431,7 @@
     <string name="preference_title_parakeet_tail_pad">Parakeet keeps the last word</string>
     <string name="preference_description_parakeet_tail_pad">On (default): 0.5 s of silence is added after each part, so a last word spoken right before the cut is not left out.</string>
     <string name="preference_title_asr_context_terms">Parakeet uses the last 3 minutes</string>
-    <string name="preference_description_asr_context_terms">Off by default. When on, the kanji and katakana words of the Japanese recognised in the last 3 minutes are helped like dictionary terms, once begun. Negation and numbers are never changed. Only Japanese recognised with confidence is used.</string>
+    <string name="preference_description_asr_context_terms">Off by default. When on, Japanese recognised with confidence in the last 3 minutes is used: dictionary terms after one mention, other kanji/katakana words only after two or more (a word misheard once is not used), favoured as the continuation of a word already begun. Negation and numbers are never changed. The other side\\'s translations are not used.</string>
     <string name="preference_title_parakeet_name_boost">Parakeet favours names and terms</string>
     <string name="preference_description_parakeet_name_boost">On (default): the names in Settings are slightly favoured, and dictionary care terms (built-in and your dictionaries, up to 800) are helped once begun. A word hardly heard is not written. No restart needed.</string>
     <string name="preference_title_mark_recognition">Colour names, numbers and dates in recognised text</string>
