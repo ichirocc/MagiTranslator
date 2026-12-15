@@ -433,6 +433,23 @@ public class Translator extends NeuralNetworkApi {
 
     private List<nie.translator.rtranslator.jane.UserDictionary.Parsed> builtinTermsParsed;   //read once
 
+    /** magi.340: Nepali words PLaMo mistranslated (ne -> ja hints only, not for speech recognition) */
+    static final String EXTRA_NE_JA_TERMS_ASSET = "jane/terms_extra_ne_ja.tsv";
+    private List<nie.translator.rtranslator.jane.UserDictionary.Entry> extraNeJaParsed;   //read once
+
+    private List<nie.translator.rtranslator.jane.UserDictionary.Entry> extraNeJaTerms() {
+        if (extraNeJaParsed != null) return extraNeJaParsed;
+        List<nie.translator.rtranslator.jane.UserDictionary.Entry> out = new ArrayList<>();
+        try (java.io.Reader r = new java.io.InputStreamReader(global.getAssets().open(EXTRA_NE_JA_TERMS_ASSET), java.nio.charset.StandardCharsets.UTF_8)) {
+            nie.translator.rtranslator.jane.UserDictionary.Parsed p = nie.translator.rtranslator.jane.UserDictionary.parse(r);
+            if (p.kind == nie.translator.rtranslator.jane.UserDictionary.Kind.NE_JA_TERMS) out.addAll(p.entries);
+        } catch (Exception e) {
+            android.util.Log.w("jane", "extra ne->ja hints not loaded", e);
+        }
+        extraNeJaParsed = out;
+        return out;
+    }
+
     /** Built-in term lists (medical and care words the models mistranslate); empty when an asset is unreadable. */
     private List<nie.translator.rtranslator.jane.UserDictionary.Parsed> builtinTerms() {
         if (builtinTermsParsed != null) return builtinTermsParsed;
@@ -524,7 +541,8 @@ public class Translator extends NeuralNetworkApi {
     /** magi.337: sentences of a Japanese or Vietnamese text (after 。？！?!.) */
     static int sentences(String t) {
         int k = 0;
-        for (String x : (t == null ? "" : t).split("(?<=[。？！?!.])")) if (!x.trim().isEmpty() && !x.trim().matches("[\\d.]+")) k++;
+        //magi.340 (desk check): a decimal point (37.5度, 1.000) and a pause (Ừ... được) are not a sentence end
+        for (String x : (t == null ? "" : t).split("(?<=[。？！?!])|(?<=[^.]\\.)(?![\\d.])")) if (!x.trim().isEmpty() && !x.trim().matches("[\\d.]+")) k++;
         return k;
     }
 
@@ -895,6 +913,11 @@ public class Translator extends NeuralNetworkApi {
             asrTerms.addAll(glossary.japaneseTerms());
             android.util.Log.i("jane", "speech recognition terms: " + builtInAsr + " built-in first, " + asrTerms.size() + " in all");
             nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrTerms.set(new ArrayList<>(asrTerms));   //magi.242: Parakeet favours them
+            //magi.340: the extra ne->ja hints after the recognition terms are set (they never take Parakeet's 800 places)
+            //and only where no dictionary has the Nepali word
+            int extra = 0;
+            for (nie.translator.rtranslator.jane.UserDictionary.Entry e : extraNeJaTerms()) if (glossary.putUserReverseIfAbsent(e.source, e.target)) extra++;
+            android.util.Log.i("jane", "extra ne->ja hints: " + extra);
             janeTranslator = new nie.translator.rtranslator.jane.JaNeTranslator(new nie.translator.rtranslator.jane.Backend() {
                 @Override
                 public String translate(String t, String src, String tgt) throws Exception {

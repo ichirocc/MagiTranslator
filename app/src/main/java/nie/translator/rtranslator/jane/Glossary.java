@@ -59,6 +59,14 @@ public final class Glossary {
         if (ja != null && ne != null && !ja.trim().isEmpty() && !ne.trim().isEmpty()) userReverse.put(ne.trim(), ja.trim());
     }
 
+    /** magi.340: a hint that never replaces an entry already there (the built-in and the user's dictionaries win);
+     *  true when added */
+    public boolean putUserReverseIfAbsent(String ne, String ja) {
+        if (ja == null || ne == null || ja.trim().isEmpty() || ne.trim().isEmpty() || userReverse.containsKey(ne.trim())) return false;
+        userReverse.put(ne.trim(), ja.trim());
+        return true;
+    }
+
     public int userSize() { return userTerms.size() + userReverse.size(); }
 
     /** magi.242: the Japanese side of the terms (user and built-in dictionaries first), for the speech recognizer

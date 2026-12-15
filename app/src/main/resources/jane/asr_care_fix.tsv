@@ -11,8 +11,8 @@
 (ベッド|べッド|ベット|車椅子|車いす|くるまいす|車イス|クルマイス|くるま椅子|ポータブルトイレ|トイレ|便座|ストレッチャー|ソファ|椅子|いす|浴槽|シャワーチェア)(に|へ)上を(?=し|す|さ|手伝|お願い)	$1$2移乗を
 # 異常介助 / 以上の介助 (care staff talk: transfer assistance)
 (?<!これ|それ|あれ|この|その)(異常|移譲|委譲|異状|医常)(の)?(?=介助|動作|支援|練習|方法|の仕方)	移乗$2
-# magi.336: 以上 only at the start of a clause (見守り以上の介助 = more than supervision)
-(?<=^|[、。\s])以上(の)?(?=介助|動作)	移乗$1
+# magi.336: 以上 only at the start of a clause (見守り以上の介助 = more than supervision); magi.340: ^ outside the look-behind (ICU)
+(?:^|(?<=[、。\s]))以上(の)?(?=介助|動作)	移乗$1
 # フルタさんの異常をしてください (device magi.50): someone's 移乗 to do or ask for
 (さん|様|さま|くん|君|ちゃん)の(異常|以上|移譲|委譲|異状|医常)を(?=して|しま|する|させ|お願い|手伝)	$1の移乗を
 # 異常をしてください: 異常 is not done (以上をして "do the above" is left alone)
