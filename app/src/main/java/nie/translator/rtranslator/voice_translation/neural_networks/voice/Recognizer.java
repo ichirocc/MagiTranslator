@@ -1125,6 +1125,7 @@ public class Recognizer extends NeuralNetworkApi {
                         if (data.neDual) {
                             //single-row Nepali decoding (fine-tuned model): same silence rule as the dual path
                             boolean silent = noSpeechProb1 > NO_SPEECH_THRESHOLD && outputProbability1 < LOGPROB_THRESHOLD;
+                            if (silent) android.util.Log.i("result", "dropped as silence: no_speech=" + noSpeechProb1 + ", score " + outputProbability1);
                             String neText = correctText(finalText);
                             //broken bytes (U+FFFD): report nothing rather than garbage
                             if (!silent && nepaliHardScore(neText, execution1HitMaxLength) >= BROKEN_TEXT_PENALTY) neText = UNDEFINED_TEXT;
@@ -1132,6 +1133,8 @@ public class Recognizer extends NeuralNetworkApi {
                         } else {
                             //one language: Whisper's silence rule too (「ご視聴ありがとうございました」 on noise)
                             boolean silent = noSpeechProb1 > NO_SPEECH_THRESHOLD && outputProbability1 < LOGPROB_THRESHOLD;
+                            //magi.336 (review: 「(記者) インテイ1点表れてる」 became [(und)] with no reason in the log)
+                            if (silent) android.util.Log.i("result", "dropped as silence: no_speech=" + noSpeechProb1 + ", score " + outputProbability1);
                             String text = silent ? UNDEFINED_TEXT : correctText(finalText);
                             if (!silent && "ja".equals(bareLanguage(data.languageCode)) && PhraseSplit.isNoise(text, outputProbability1)) {
                                 android.util.Log.i("result", "dropped as noise: " + text.length() + " chars, score " + outputProbability1);
