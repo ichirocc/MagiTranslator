@@ -1005,7 +1005,7 @@ public class JaNeLibraryTest {
                 eq(0, unreachable, "built-in phrases: every line is used in its direction(s)");
             } else System.out.println("skip built-in phrases asset check (not run from the project root)");
             // built-in term lists: every line valid, no duplicate source
-            for (String name : new String[]{"terms_builtin_ja_ne.tsv", "terms_builtin_ne_ja.tsv"}) {
+            for (String name : new String[]{"terms_builtin_ja_ne.tsv", "terms_builtin_ne_ja.tsv", "terms_extra_ne_ja.tsv"}) {
                 java.io.File f = new java.io.File("app/src/main/assets/jane/" + name);
                 if (!f.exists()) f = new java.io.File("src/main/assets/jane/" + name);
                 if (!f.exists()) { System.out.println("skip " + name + " (not run from the project root)"); continue; }
@@ -1014,6 +1014,14 @@ public class JaNeLibraryTest {
                     eq(0, tp.rejected + tp.duplicates, name + ": no rejected or duplicate lines");
                     yes(tp.kind != UserDictionary.Kind.PHRASES && tp.accepted() > 20, name + ": a term list");
                 }
+            }
+            // magi.340: an extra ne->ja hint never replaces a dictionary entry
+            {
+                Glossary gx = new Glossary();
+                gx.putUserReverse("केरा", "バナナ（利用者辞書）");
+                yes(!gx.putUserReverseIfAbsent("केरा", "バナナ") && gx.putUserReverseIfAbsent("भान्जा", "姉妹の息子"), "magi.340: hint added only where absent");
+                yes(gx.termsNeJa("केरा खानुभयो।", 8).get(0).target.equals("バナナ（利用者辞書）"), "magi.340: the dictionary's entry kept");
+                yes(!gx.termsNeJa("भान्जाको फोन आयो।", 8).isEmpty() && !gx.termsNeJa("भान्जाको फोन आयो।", 8).get(0).required, "magi.340: the extra word is a hint, not required");
             }
             // ne -> ja: a 彼 / 彼女 guessed for the gender-neutral उहाँ is dropped
             eq("右手が動きません。", JaNeTranslator.finishJa("彼の右手が動きません。", "उहाँको दाहिने हात चल्दैन।"), "guessed 彼の dropped");
