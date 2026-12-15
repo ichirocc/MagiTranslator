@@ -1360,6 +1360,13 @@ public class Recognizer extends NeuralNetworkApi {
                             //speech the dropped row's language, the row left is its text under the wrong language (device
                             //12-08 18:36-18:38, ja+vi: Japanese row [(und)] at -1.34, a Vietnamese row at -1.73 translated as
                             //「もし銃が鳴ったら…」). Not translated; Gemini can still bring the Japanese back below
+                            //magi.342 (device 12-04 19:37-19:38, ja+vi, children's voices and laughter): with the Japanese row
+                            //dropped, the Vietnamese row was a word said over and over (「Mẹ, mẹ, mẹ, mẹ.」) or a short stock
+                            //phrase (「Cảm ơn.」, 「Bây giờ,」) at -0.6..-0.8 and was translated. See viHallucination
+                            if ("ja".equals(bareLanguage(data.languageCode)) && UNDEFINED_TEXT.equals(t1) && "vi".equals(bareLanguage(data.languageCode2))
+                                    && viHallucination(t2, outputProbability2)) t2 = UNDEFINED_TEXT;
+                            if ("ja".equals(bareLanguage(data.languageCode2)) && UNDEFINED_TEXT.equals(t2) && "vi".equals(bareLanguage(data.languageCode))
+                                    && viHallucination(t1, outputProbability1)) t1 = UNDEFINED_TEXT;
                             boolean drop1 = UNDEFINED_TEXT.equals(t1), drop2 = UNDEFINED_TEXT.equals(t2);
                             if (drop1 != drop2) {
                                 String leftCode = drop1 ? data.languageCode2 : data.languageCode;
@@ -1510,6 +1517,27 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     /** at most 2 letters or digits and a score under LOGPROB_THRESHOLD (logged when it drops) */
+    /** magi.342: below this score a Vietnamese row of at most VI_SHORT_WORDS words is not taken, the Japanese row dropped */
+    static final double VI_SHORT_MIN_SCORE = -0.5;
+    static final int VI_SHORT_WORDS = 2;
+
+    /**
+     * magi.342: a Vietnamese row read on sound the Japanese row could not place: one word said 3+ times and nothing
+     * else (「Mẹ, mẹ, mẹ.」), or at most VI_SHORT_WORDS words and unsure. Logged when it drops.
+     */
+    static boolean viHallucination(String text, double score) {
+        if (text == null || UNDEFINED_TEXT.equals(text)) return false;
+        String[] w = text.toLowerCase(java.util.Locale.ROOT).split("[^\\p{L}\\p{N}]+");
+        java.util.List<String> words = new java.util.ArrayList<>();
+        for (String x : w) if (!x.isEmpty()) words.add(x);
+        if (words.isEmpty()) return false;
+        boolean repeated = words.size() >= 3 && new java.util.HashSet<>(words).size() == 1;
+        boolean shortUnsure = words.size() <= VI_SHORT_WORDS && score < VI_SHORT_MIN_SCORE;
+        if (!repeated && !shortUnsure) return false;
+        android.util.Log.i("result", "vi row dropped with the Japanese row gone: " + (repeated ? "one word " + words.size() + " times" : words.size() + " words, score " + Math.round(score * 100) / 100.0));
+        return true;
+    }
+
     static boolean isShortUnsure(String text, double score) {
         if (text == null || UNDEFINED_TEXT.equals(text) || score >= LOGPROB_THRESHOLD) return false;
         long letters = text.codePoints().filter(Character::isLetterOrDigit).count();
