@@ -1520,6 +1520,8 @@ public class Recognizer extends NeuralNetworkApi {
     /** magi.342: below this score a Vietnamese row of at most VI_SHORT_WORDS words is not taken, the Japanese row dropped */
     static final double VI_SHORT_MIN_SCORE = -0.5;
     static final int VI_SHORT_WORDS = 2;
+    /** magi.343: a Vietnamese row of this many words or more with at most this share of different words goes round */
+    static final int VI_ROUND_MIN_WORDS = 8, VI_ROUND_MAX_KINDS_PERCENT = 35;
 
     /**
      * magi.342: a Vietnamese row read on sound the Japanese row could not place: one word said 3+ times and nothing
@@ -1531,10 +1533,13 @@ public class Recognizer extends NeuralNetworkApi {
         java.util.List<String> words = new java.util.ArrayList<>();
         for (String x : w) if (!x.isEmpty()) words.add(x);
         if (words.isEmpty()) return false;
-        boolean repeated = words.size() >= 3 && new java.util.HashSet<>(words).size() == 1;
+        int kinds = new java.util.HashSet<>(words).size();
+        //one word over and over, or (desk check magi.343, device 19:37:25 「Tụi mẹ ta là tụi mẹ ta, mẹ ta là tụi mẹ ta.」
+        //-0.79: 4 kinds in 13 words) a few words going round
+        boolean repeated = (words.size() >= 3 && kinds == 1) || (words.size() >= VI_ROUND_MIN_WORDS && kinds * 100 <= words.size() * VI_ROUND_MAX_KINDS_PERCENT);
         boolean shortUnsure = words.size() <= VI_SHORT_WORDS && score < VI_SHORT_MIN_SCORE;
         if (!repeated && !shortUnsure) return false;
-        android.util.Log.i("result", "vi row dropped with the Japanese row gone: " + (repeated ? "one word " + words.size() + " times" : words.size() + " words, score " + Math.round(score * 100) / 100.0));
+        android.util.Log.i("result", "vi row dropped with the Japanese row gone: " + (repeated ? kinds + " kinds of word in " + words.size() : words.size() + " words, score " + Math.round(score * 100) / 100.0));
         return true;
     }
 
