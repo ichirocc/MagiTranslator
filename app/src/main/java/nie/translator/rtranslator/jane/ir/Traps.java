@@ -229,7 +229,7 @@ public final class Traps {
     private static final Pattern JA_GAP = Pattern.compile("[\\s、。,.!?！？・…ー〜~「」『』]*");
 
     /** the most times one phrase (2+ chars) is said in a row in the Japanese, punctuation between them allowed; 1 = none */
-    static int jaRepeats(String ja) {
+    public static int jaRepeats(String ja) {   //magi.337: also PLaMo's loop guard (PlamoTranslator)
         if (ja == null) return 1;
         String t = JA_GAP.matcher(ja).replaceAll("");
         int best = 1;
