@@ -1570,6 +1570,17 @@ public class Recognizer extends NeuralNetworkApi {
 
     /** below this average log-probability a one-language result is dropped (real speech scored above -1.9 on the device) */
     static final double MIN_SCORE = -2.0;
+    /** magi.341: Parakeet's score from which its Japanese replaces the other language's row in a two-language part */
+    static final double PARAKEET_SURE_OVER_OTHER = -0.3;
+
+    static boolean hasKana(String t) {
+        if (t == null) return false;
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            if (c >= '\u3041' && c <= '\u30FA') return true;
+        }
+        return false;
+    }
     private String nameHintKey;
     private int[] nameHintIds;
     /** the last accepted Japanese results: which built-in care / place words the prompt may hold (NameHints) */
@@ -2466,6 +2477,18 @@ public class Recognizer extends NeuralNetworkApi {
                     //(WalkieTalkieService.compareResultsConfidence): Parakeet's score, on another scale, decided the
                     //language, which is Whisper's to decide (magi.245's own rule)
                     if (first) text1 = t[0]; else text2 = t[0];
+                    //magi.341 (device 12-04 19:37:12, ja+vi): Parakeet wrote 「めっちゃ冷たい。」 at -0.10, Whisper's Japanese
+                    //row lost to its Vietnamese row by Whisper's score and the sure Japanese was thrown away. Parakeet this
+                    //sure, with kana in its text, is Japanese speech: the other row (not Nepali, which has its own rules) is
+                    //not used
+                    String otherCode = first ? languageCode2 : languageCode1;
+                    String otherText = first ? text2 : text1;
+                    if (sc[0] >= PARAKEET_SURE_OVER_OTHER && hasKana(t[0]) && !"ne".equals(bareLanguage(otherCode))
+                            && otherText != null && !UNDEFINED_TEXT.equals(otherText)) {
+                        android.util.Log.i("parakeet_ja", "two languages: Parakeet sure (" + Math.round(sc[0] * 100) / 100.0
+                                + "): the " + bareLanguage(otherCode) + " row not used");
+                        if (first) text2 = UNDEFINED_TEXT; else text1 = UNDEFINED_TEXT;
+                    }
                 }
             }
             dualParakeet = null;
@@ -2473,8 +2496,9 @@ public class Recognizer extends NeuralNetworkApi {
         text1 = careFixed(text1, languageCode1);
         text2 = careFixed(text2, languageCode2);
         //magi.332: the Japanese row, when the service will take it (the higher score; WalkieTalkieService compares them)
-        if ("ja".equals(bareLanguage(languageCode1)) && confidenceScore1 >= confidenceScore2) rememberContext(text1, languageCode1, confidenceScore1);
-        else if ("ja".equals(bareLanguage(languageCode2)) && confidenceScore2 > confidenceScore1) rememberContext(text2, languageCode2, confidenceScore2);
+        boolean gone1 = text1 == null || UNDEFINED_TEXT.equals(text1), gone2 = text2 == null || UNDEFINED_TEXT.equals(text2);
+        if ("ja".equals(bareLanguage(languageCode1)) && !gone1 && (gone2 || confidenceScore1 >= confidenceScore2)) rememberContext(text1, languageCode1, confidenceScore1);
+        else if ("ja".equals(bareLanguage(languageCode2)) && !gone2 && (gone1 || confidenceScore2 > confidenceScore1)) rememberContext(text2, languageCode2, confidenceScore2);
         nie.translator.rtranslator.tools.Timeline.recognised(System.currentTimeMillis(), text1, text2);   //magi.220
         for (RecognizerMultiListener callback : multiCallbacks) {
             callback.onSpeechRecognizedResult(text1, languageCode1, confidenceScore1, text2, languageCode2, confidenceScore2);
