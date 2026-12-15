@@ -136,6 +136,12 @@
             android:summary="@string/preference_description_asr_context_terms"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="jaTransferContext"
+            android:defaultValue="false"
+            android:title="@string/preference_title_ja_transfer_context"
+            android:summary="@string/preference_description_ja_transfer_context"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="parakeetNative"
             android:defaultValue="true"
             android:dependency="parakeetJa"
