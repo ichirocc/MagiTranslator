@@ -1322,6 +1322,7 @@ public class Recognizer extends NeuralNetworkApi {
                                     notifyMultiResult(UNDEFINED_TEXT, data.languageCode, outputProbability1, UNDEFINED_TEXT, data.languageCode2, outputProbability2);
                                 } else {
                                     android.util.Log.i("result", "the names were copied: transcribed again without them");
+                                    forgetContextOnCopy();
                                     dataToRecognize.addFirst(data);
                                 }
                             } else {
@@ -1598,7 +1599,10 @@ public class Recognizer extends NeuralNetworkApi {
         String setting = NameHints.withDefaults(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(NameHints.KEY, ""));
         String recent = String.join("\n", recentJa);
         //magi.252: the dictionary terms Parakeet favours (AsrTerms) too, when said lately (Whisper and Parakeet unified)
-        java.util.List<String> terms = AsrTerms.get();
+        //magi.341 (device 12-04 19:36-19:37): not the context words. A misheard word (アイルジョイ, データ) became a
+        //context word, Whisper's prompt spelled it, Whisper copied it on the next parts (5 times, each transcribed
+        //again) and the copies counted it once more. The dictionary only; the context words stay with Parakeet
+        java.util.List<String> terms = AsrTerms.dictionary();
         String key = setting + " | " + NameHints.builtInWordsIn(recent) + " | " + NameHints.termsIn(recent, terms);
         if (!key.equals(nameHintKey)) {
             String text = NameHints.promptText(setting, recent, terms);
@@ -2252,6 +2256,13 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     /** magi.332: a final Japanese text for the context words (setting asrContextTerms, off by default) */
+    /** magi.341: the prompt was copied: the context words of the last minutes may hold the misheard word; cleared */
+    private void forgetContextOnCopy() {
+        if (!AsrContextTerms.enabled) return;
+        AsrContextTerms.get().clear();
+        android.util.Log.i("result", "context words cleared (the prompt was copied)");
+    }
+
     private void rememberContext(String text, String languageCode, double score) {
         boolean on = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(AsrContextTerms.KEY, false);
         AsrContextTerms.enabled = on;
