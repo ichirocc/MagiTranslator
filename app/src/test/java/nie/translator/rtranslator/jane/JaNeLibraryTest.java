@@ -18,6 +18,18 @@ public class JaNeLibraryTest {
         eq("駅はどこですか？", JaNormalizer.normalize("えーと、駅はどこですか?"), "filler + ascii ?");
         // literary forms rewritten for the model
         eq("今よく寝ていらっしゃるよ", JaNormalizer.modernize("今よく寝てお出でだよ"), "お出でだ -> いらっしゃる");
+        // magi.333: rewrites that changed ordinary sentences (bug audit #39-44)
+        eq("田中さん歩けますか", JaNormalizer.modernize("田中さん歩けますか"), "#39 さん歩け is not 散歩");
+        eq("散歩に行こう", JaNormalizer.modernize("さん歩に行こう"), "さん歩に -> 散歩 kept");
+        eq("入居までに", JaNormalizer.modernize("入居までに"), "#40 入居 kept");
+        eq("ここにいます", JaNormalizer.modernize("ここに居ます"), "居ます -> います kept");
+        eq("ずっといてね", JaNormalizer.modernize("ずっといてね"), "#41 ずっといて is not a contraction");
+        eq("こっちでやっておくよ", JaNormalizer.modernize("こっちでやっとくよ"), "やっとく -> やっておく kept");
+        eq("またいたずら？", JaNormalizer.modernize("またいたずら？"), "#42 いたずら kept");
+        eq("そうでしょう。", JaNormalizer.modernize("そうずら。"), "ずら -> でしょう kept");
+        eq("テレビを見ています。", JaIdioms.rewrite("テレビを見ています。"), "#43 an object watched: no 私が");
+        eq("私が見守っています。", JaIdioms.rewrite("見守っています。"), "watching over: 私が kept");
+        eq("いいえ、痛いです。", JaAnswer.clarify("痛くありませんか？", "いいえ。"), "#44 痛くありません -> 痛いです");
         eq("今よく寝ていらっしゃるよ", JaNormalizer.modernize("今よく寝てお出だよ"), "お出だ (no で) -> いらっしゃる");
         eq("看護婦さんを、やとってください", JaNormalizer.modernize("看護婦さんを、やとって頂戴"), "頂戴 -> ください");
         eq("病人には言わないようにしなさい。", JaNormalizer.modernize("病人には言わぬようにしたまえ。"), "ぬ / たまえ");
