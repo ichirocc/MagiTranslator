@@ -85,7 +85,8 @@ public final class PhraseBook {
     public String lookupJaNe(String ja) {
         if (ja == null) return null;
         String v = jaNe.get(keyJa(ja));
-        return v != null || fallback == null ? v : fallback.lookupJaNe(ja);
+        if (v != null) return questionGuard(ja, v, true);
+        return fallback == null ? null : fallback.lookupJaNe(ja);
     }
 
     public String lookupNeJa(String ne) {
@@ -93,8 +94,21 @@ public final class PhraseBook {
         String kn = keyNe(ne);
         String v = neJa.get(kn);
         // a Nepali this book knows but does not read back (ambiguous or ja>ne) is not handed to the fallback
-        if (v != null || fallback == null || ambiguousNe.contains(kn) || oneWayJa.containsKey(kn)) return v;
+        if (v != null) return questionGuard(ne, v, false);
+        if (fallback == null || ambiguousNe.contains(kn) || oneWayJa.containsKey(kn)) return null;
         return fallback.lookupNeJa(ne);
+    }
+
+    // Keys ignore the end punctuation, so "ठिक छ?" (is it OK?) found the entry "ठिक छ।" and was answered
+    // with the statement 大丈夫です (same fault in MPtranslation's phrasebook). A question asked with
+    // only the question mark gets an entry only if the entry is a question too; otherwise the model translates it.
+    private static final java.util.regex.Pattern ENDS_QUESTION = java.util.regex.Pattern.compile("[?？]\\s*$");
+    private static final java.util.regex.Pattern JA_QUESTION_END = java.util.regex.Pattern.compile("([?？]|か[。．.]?)\\s*$");
+
+    static String questionGuard(String input, String value, boolean valueIsNe) {
+        if (!ENDS_QUESTION.matcher(input).find()) return value;
+        boolean valueAsks = valueIsNe ? ENDS_QUESTION.matcher(value).find() : JA_QUESTION_END.matcher(value).find();
+        return valueAsks ? value : null;
     }
 
     // compiled once (keys are built for every lookup and every loaded line)

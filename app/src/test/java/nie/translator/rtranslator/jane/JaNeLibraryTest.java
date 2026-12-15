@@ -576,6 +576,18 @@ public class JaNeLibraryTest {
         yes(!TranslationValidator.validateJaToNe("昨日は行きませんでした。", "म हिजो गइनँ।", null).toString().contains("PAST_LOST"), "negative past is past");
         yes(PhraseBook.keyNe("तपाईंलाई कस्तो छ?").equals(PhraseBook.keyNe("तपाइँलाई कस्तो छ")), "ne phrase key folds candrabindu and long/short i");
         yes(PhraseBook.keyNe("धन्यवाद, ठीक छ।").equals(PhraseBook.keyNe("धन्यवाद, ठिक छ")), "ne phrase key folds ी/ि");
+        {
+            // a yes/no question must not get the statement of the same words
+            PhraseBook qmark = new PhraseBook();
+            qmark.add("大丈夫です。", "ठिक छ।", false);
+            qmark.add("お元気ですか。", "तपाईंलाई कस्तो छ", false);
+            qmark.add("はい。", "हजुर।", false);
+            eq("大丈夫です。", qmark.lookupNeJa("ठिक छ"), "phrase: statement for statement");
+            eq(null, qmark.lookupNeJa("ठिक छ?"), "phrase: question not answered with a statement");
+            eq("お元気ですか。", qmark.lookupNeJa("तपाईंलाई कस्तो छ?"), "phrase: question entry still used for a question");
+            eq(null, qmark.lookupJaNe("はい？"), "phrase: ja question not given a statement");
+            eq("हजुर।", qmark.lookupJaNe("はい"), "phrase: ja statement found");
+        }
         yes(TranslationValidator.validateJaToNe("もう少し待ってください。", "कृपया पर्खन सकियो।", null).toString().contains("HARD ADVERB_REVERSED"), "もう少し as finished");
         yes(TranslationValidator.validateJaToNe("ペンを貸してください。", "कलम सापटी लिनुहोस्।", null).toString().contains("HARD DIRECTION_REVERSED"), "lend request as borrow");
         yes(!TranslationValidator.validateJaToNe("ペンを貸してください。", "कलम सापटी दिनुहोस्।", null).toString().contains("DIRECTION_REVERSED"), "lend kept");
