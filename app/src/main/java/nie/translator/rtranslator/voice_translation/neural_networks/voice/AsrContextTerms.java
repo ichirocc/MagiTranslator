@@ -51,23 +51,51 @@ public final class AsrContextTerms {
     /** a final Japanese result (score: Whisper's or Parakeet's; below PromptContext.MIN_SCORE it is not kept) */
     public synchronized void add(String text, double score, long nowMillis) {
         if (text == null || score < PromptContext.MIN_SCORE || PromptContext.fragmentsOnly(text)) return;
-        List<String> w = words(text);
-        if (w.isEmpty()) return;
-        texts.addLast(new Object[]{nowMillis, w});
+        texts.addLast(new Object[]{nowMillis, words(text), text});
         while (texts.size() > MAX_TEXTS) texts.pollFirst();
     }
 
-    /** the words of the texts not older than TTL_MILLIS, newest first */
-    public synchronized List<String> terms(long nowMillis) {
+    /** {@link #terms(long, List)} without a dictionary */
+    public synchronized List<String> terms(long nowMillis) { return terms(nowMillis, null); }
+
+    /**
+     * magi.338 (rework for real use): the words of the texts not older than TTL_MILLIS, newest first.
+     * 1) dictionary terms said in them (移乗 inside 移乗介助 too): one time is enough, the dictionary is checked words,
+     *    and a term past the native table's 800 gets in while the talk is about it;
+     * 2) other kanji/katakana words only when said in two or more texts: a word misheard once (TV, 参謀員) is not helped.
+     */
+    public synchronized List<String> terms(long nowMillis, List<String> dictionary) {
         for (Iterator<Object[]> it = texts.iterator(); it.hasNext(); ) {
             if (nowMillis - (Long) it.next()[0] > TTL_MILLIS) it.remove();
         }
         LinkedHashSet<String> out = new LinkedHashSet<>();
+        if (dictionary != null) {
+            for (Iterator<Object[]> it = texts.descendingIterator(); it.hasNext() && out.size() < MAX_TERMS; ) {
+                String t = (String) it.next()[2];
+                for (String d : dictionary) {
+                    if (out.size() >= MAX_TERMS) break;
+                    if (d != null && d.length() >= 2 && !NUMERAL.matcher(d).find() && t.contains(d)) out.add(d);
+                }
+            }
+        }
+        java.util.Map<String, Integer> seen = new java.util.HashMap<>();
+        for (Object[] e : texts) {
+            @SuppressWarnings("unchecked") List<String> w = (List<String>) e[1];
+            for (String s : w) seen.merge(s, 1, Integer::sum);
+        }
         for (Iterator<Object[]> it = texts.descendingIterator(); it.hasNext(); ) {
             @SuppressWarnings("unchecked") List<String> w = (List<String>) it.next()[1];
-            for (String s : w) { if (out.size() >= MAX_TERMS) break; out.add(s); }
+            for (String s : w) { if (out.size() >= MAX_TERMS) break; if (seen.get(s) >= 2) out.add(s); }
         }
         return new ArrayList<>(out);
+    }
+
+    /** magi.338: how many of the favoured context words a new text holds (for the log: counts only) */
+    public synchronized int hits(String text, long nowMillis, List<String> dictionary) {
+        if (text == null) return 0;
+        int n = 0;
+        for (String w : terms(nowMillis, dictionary)) if (text.contains(w)) n++;
+        return n;
     }
 
     public synchronized void clear() { texts.clear(); }

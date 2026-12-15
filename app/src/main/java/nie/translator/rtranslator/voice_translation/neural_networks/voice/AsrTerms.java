@@ -16,12 +16,18 @@ public final class AsrTerms {
         terms = japanese == null ? null : Collections.unmodifiableList(new java.util.ArrayList<>(japanese));
     }
 
+    /** magi.338: the dictionary terms alone (no context words), for the context log */
+    static List<String> dictionary() {
+        List<String> t = terms;
+        return t != null && !t.isEmpty() ? t : CARE;
+    }
+
     static List<String> get() {
         List<String> t = terms;
         List<String> base = t != null && !t.isEmpty() ? t : CARE;
         if (!AsrContextTerms.enabled) return base;
         //magi.332: the words of the last minutes first (the native table keeps at most ParakeetHotwords.MAX_TERMS)
-        List<String> ctx = AsrContextTerms.get().terms(System.currentTimeMillis());
+        List<String> ctx = AsrContextTerms.get().terms(System.currentTimeMillis(), base);   //magi.338: dictionary terms heard
         if (ctx.isEmpty()) return base;
         java.util.LinkedHashSet<String> joined = new java.util.LinkedHashSet<>(ctx);
         joined.addAll(base);

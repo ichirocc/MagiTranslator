@@ -2246,8 +2246,12 @@ public class Recognizer extends NeuralNetworkApi {
         AsrContextTerms.enabled = on;
         if (!on) { AsrContextTerms.get().clear(); return; }
         if (text == null || UNDEFINED_TEXT.equals(text) || !"ja".equals(bareLanguage(languageCode))) return;
-        AsrContextTerms.get().add(text, score, System.currentTimeMillis());
-        android.util.Log.i("result", "context words: " + AsrContextTerms.get().terms(System.currentTimeMillis()).size());
+        long now = System.currentTimeMillis();
+        java.util.List<String> dict = AsrTerms.dictionary();
+        //magi.338: counts only (no words): how many favoured context words this text holds, then the new total
+        int hits = AsrContextTerms.get().hits(text, now, dict);
+        AsrContextTerms.get().add(text, score, now);
+        android.util.Log.i("result", "context words: " + AsrContextTerms.get().terms(now, dict).size() + " (hits in this text: " + hits + ")");
     }
 
     /** Japanese care words misheard as homophones (ベッドに異常して -> 移乗して), fixed before anyone sees the text */
