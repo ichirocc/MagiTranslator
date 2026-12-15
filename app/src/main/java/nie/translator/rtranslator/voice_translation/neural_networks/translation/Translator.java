@@ -521,6 +521,13 @@ public class Translator extends NeuralNetworkApi {
         return out;
     }
 
+    /** magi.337: sentences of a Japanese or Vietnamese text (after 。？！?!.) */
+    static int sentences(String t) {
+        int k = 0;
+        for (String x : (t == null ? "" : t).split("(?<=[。？！?!.])")) if (!x.trim().isEmpty() && !x.trim().matches("[\\d.]+")) k++;
+        return k;
+    }
+
     @Nullable
     private String translateJaViWithPlamo(String text, String src, String tgt) {
         java.io.File model = nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir());
@@ -538,6 +545,8 @@ public class Translator extends NeuralNetworkApi {
             Log.i("plamo_vi", src + "->" + tgt + " in " + (android.os.SystemClock.elapsedRealtime() - t0) + " ms: "
                     + nie.translator.rtranslator.tools.PrivacyLog.text(out.isEmpty() ? "(none)" : out));
             if (out.isEmpty()) return null;
+            //magi.337 (as ja<->ne): fewer sentences than the source (the second one dropped): HY-MT instead
+            if (sentences(text) >= 2 && sentences(out) < sentences(text)) { Log.i("plamo_vi", "sentence dropped: HY-MT used"); return null; }
             //magi.300: a number of the Japanese lost in the Vietnamese (the check Nano's answers get): HY-MT instead
             if ("ja".equals(src)) {
                 String n = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViCheck.numbers(text, out);

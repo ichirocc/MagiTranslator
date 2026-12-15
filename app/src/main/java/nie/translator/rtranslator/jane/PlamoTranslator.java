@@ -568,15 +568,18 @@ public final class PlamoTranslator {
      */
     private JaNeTranslator.Candidate bySentenceIfDropped(String label, String src, String tgt, String text, List<PlamoPrompt.Turn> history,
                                                           List<Glossary.Term> terms, List<String> required, JaNeTranslator.Candidate c) throws Exception {
-        if (!"ja".equals(src) || !droppedSentence(text, c.output)) return c;
+        //magi.337: both directions (ne -> ja too: the Nepali's sentences against the Japanese's)
+        boolean ja = "ja".equals(src);
+        if (!droppedSentence(text, c.output, ja)) return c;
         StringBuilder joined = new StringBuilder();
-        for (String sentence : JA_SENTENCE.split(text)) {
+        for (String sentence : (ja ? JA_SENTENCE : NE_SENTENCE).split(text)) {
             if (sentence.trim().isEmpty()) continue;
             String o = complete(src, tgt, sentence.trim(), history, terms).trim();
             if (o.isEmpty()) return c;
-            joined.append(joined.length() > 0 ? " " : "").append(o);
+            joined.append(joined.length() > 0 && ja ? " " : "").append(o);
         }
-        String out = CareRegister.fix(text, JaIdioms.neParticles(text, JaNeTranslator.finishNe(joined.toString(), text)));
+        String out = ja ? CareRegister.fix(text, JaIdioms.neParticles(text, JaNeTranslator.finishNe(joined.toString(), text)))
+                : JaNeTranslator.finishJa(joined.toString(), text);
         JaNeTranslator.Candidate split = new JaNeTranslator.Candidate(label, text, out, null, Double.NaN,
                 JaNeTranslator.validate(text, out, required, tgt));
         return JaNeTranslator.better(c, split) ? c : split;
@@ -625,11 +628,22 @@ public final class PlamoTranslator {
     private static final java.util.regex.Pattern NE_SENTENCE = java.util.regex.Pattern.compile("(?<=[।!?？])");
 
     /** The Japanese has two or more sentences and the Nepali fewer (measured: 1 of 29 such inputs). */
-    static boolean droppedSentence(String ja, String ne) {
+    static boolean droppedSentence(String ja, String ne) { return droppedSentence(ja, ne, true); }
+
+    /** magi.337: source and output in either direction ({@code jaSource}: Japanese to Nepali) */
+    static boolean droppedSentence(String source, String output, boolean jaSource) {
+        if (!jaSource) { int n = countIn(NE_SENTENCE, source); return n >= 2 && countIn(JA_SENTENCE, output) < n; }
+        String ja = source, ne = output;
         int j = 0, n = 0;
         for (String x : JA_SENTENCE.split(ja)) if (!x.trim().isEmpty()) j++;
         for (String x : NE_SENTENCE.split(ne == null ? "" : ne)) if (!x.trim().isEmpty()) n++;
         return j >= 2 && n < j;
+    }
+
+    private static int countIn(java.util.regex.Pattern p, String t) {
+        int k = 0;
+        for (String x : p.split(t == null ? "" : t)) if (!x.trim().isEmpty()) k++;
+        return k;
     }
 
     private static boolean loops(JaNeTranslator.Candidate c) {

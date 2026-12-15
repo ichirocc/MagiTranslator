@@ -351,6 +351,10 @@ public class PlamoTest {
             to.translate("こんにちは。", "ja", "ne");
             to.translate("プレゼント、届きましたか?まだです。", "ja", "ne");
             check(fo.prompts.size() == 2, "no sentence dropped: one call: " + fo.prompts.size());
+            // the same for ne -> ja (3 languages, mutual): the Nepali's second sentence dropped in the Japanese
+            Fake fn = new Fake("プレゼントは届きましたか?", "プレゼントは届きましたか?", "まだです。");
+            JaNeTranslator.Result rn = new PlamoTranslator(fn, Glossary.withDefaults()).translate("उपहार आइपुग्यो? अझै छैन।", "ne", "ja");
+            check(rn.text.contains("届きましたか") && rn.text.contains("まだ"), "ne->ja: both sentences translated: " + rn.text);
         }
         check(!nie.translator.rtranslator.jane.PlamoTranslator.busy(216, 0, "これから古田さんを、ストレッチャーから二人介助でベッドに移動します。"), "care sentence (34 chars, 216 ms) keeps the history");
         check(nie.translator.rtranslator.jane.PlamoTranslator.busy(15479, 0, "黒酢と黒ニンニク、発酵のパワーが凝縮された。"), "waited 15.5 s: no history");
