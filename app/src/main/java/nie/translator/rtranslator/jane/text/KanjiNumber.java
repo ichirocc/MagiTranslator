@@ -13,7 +13,8 @@ public final class KanjiNumber {
     private static final String DIGITS = "〇一二三四五六七八九";
     private static final Pattern NUM_COUNTER = Pattern.compile(
             "([〇一二三四五六七八九十百千万億兆]+)(?=時|分|秒|円|人|名|日|月|年|歳|才|個|回|本|枚|階|週間|時間|ヶ月|か月|キロ|メートル)");
-    private static final Pattern KANJI_TEMP = Pattern.compile("([〇一二三四五六七八九十]+)度(?=[〇一二三四五六七八九]分)");
+    //magi.336 (review of magi.326): body temperatures only (34-42 度): もう一度五分後に became もう1.5度後に
+    private static final Pattern KANJI_TEMP = Pattern.compile("(三十[四五六七八九]|四十[一二]?)度(?=[〇一二三四五六七八九]分)");
     private static final Pattern FRACTION = Pattern.compile("分の[〇一二三四五六七八九十0-9０-９]");
     private static final Pattern HALF_HOUR = Pattern.compile("(\\d+)時半");
 
@@ -55,7 +56,8 @@ public final class KanjiNumber {
         return sameValue(converted.replace("\uE002", "一時"));
     }
 
-    private static final Pattern TEMP_BU = Pattern.compile("(\\d+)度(\\d)分");
+    //magi.336: a body temperature only (34-42 度): もう1度5分後に is "once more, 5 minutes later", not 1.5度
+    private static final Pattern TEMP_BU = Pattern.compile("(?<![0-9])(3[4-9]|4[0-2])度(\\d)分");
     private static final Pattern WARI = Pattern.compile("(\\d+)割(?![引増合りか])");
 
     /** The same value as Nepali writes it: 38度2分 -> 38.2度 (body temperature), 8割 -> 80%. */
