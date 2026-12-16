@@ -142,6 +142,12 @@
             android:summary="@string/preference_description_ja_transfer_context"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="plamoBusyLastTurn"
+            android:defaultValue="false"
+            android:title="@string/preference_title_plamo_busy_last_turn"
+            android:summary="@string/preference_description_plamo_busy_last_turn"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="parakeetNative"
             android:defaultValue="true"
             android:dependency="parakeetJa"

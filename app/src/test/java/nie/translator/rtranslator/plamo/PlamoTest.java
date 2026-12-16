@@ -359,6 +359,10 @@ public class PlamoTest {
         check(!nie.translator.rtranslator.jane.PlamoTranslator.busy(216, 0, "これから古田さんを、ストレッチャーから二人介助でベッドに移動します。"), "care sentence (34 chars, 216 ms) keeps the history");
         check(nie.translator.rtranslator.jane.PlamoTranslator.busy(15479, 0, "黒酢と黒ニンニク、発酵のパワーが凝縮された。"), "waited 15.5 s: no history");
         check(nie.translator.rtranslator.jane.PlamoTranslator.busy(0, 1, "はい"), "one waiting behind: no history");
+        //magi.348: a short sentence with nothing behind keeps the last turn (setting plamoBusyLastTurn)
+        check(nie.translator.rtranslator.jane.PlamoTranslator.keepLastTurn(0, "数十キロ。"), "magi.348: 数十キロ。 keeps the last turn");
+        check(!nie.translator.rtranslator.jane.PlamoTranslator.keepLastTurn(1, "数十キロ。"), "magi.348: one behind: no turn");
+        check(!nie.translator.rtranslator.jane.PlamoTranslator.keepLastTurn(0, "そんな野草を使って、新潟県で作られています。"), "magi.348: long: no turn");
         check(nie.translator.rtranslator.jane.PlamoTranslator.busy(1, 0, "生と黒を比べますと、栄養価が上がるっていうのが黒の特徴です。生を熟成させると、ポリフェノールが増えます。"), "long sentence: no history");
         {   //magi.319: 四人 -> चारैजना is the number kept; 3億8500万円 -> ३८५ लाख is a lost (10x) number
             java.util.List<nie.translator.rtranslator.jane.TranslationValidator.Issue> a = nie.translator.rtranslator.jane.TranslationValidator.validateJaToNe("パパは四人みんなで。", "बुबा चारैजना मिलेर।", java.util.Collections.emptyList());
