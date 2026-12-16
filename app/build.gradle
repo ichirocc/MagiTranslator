@@ -35,8 +35,8 @@ android {
     defaultConfig {
         applicationId = "com.magi.translator"
         targetSdk = 36
-        versionName = '3.0.0-magi.360'
-        versionCode = 386
+        versionName = '3.0.0-magi.361'
+        versionCode = 387
         minSdk = 36   //MagiTranslator: Android 16+ only
     }
 
@@ -106,9 +106,19 @@ android {
                 java.srcDirs += '../rtranslator-native/java'   // ai.onnxruntime drop-in (the Rust ONNX interpreter)
                 jniLibs.srcDirs += "$buildDir/rustJniLibs"
             }
+            assets.srcDirs += "$buildDir/generated/legalAssets"   // LICENSE / NOTICE in the APK (Apache 2.0 4(a)(d))
         }
     }
 }
+
+// Apache 2.0 4(a)(d): the licence and NOTICE go to whoever gets the APK (assets/licenses/), with llama.cpp's MIT licence
+tasks.register('copyLegalAssets', Copy) {
+    from(rootProject.file('LICENSE.txt'))
+    from(rootProject.file('NOTICE.txt'))
+    from(file('src/main/cpp/src/libs/llama.cpp/LICENSE')) { rename { 'llama.cpp-LICENSE.txt' } }
+    into("$buildDir/generated/legalAssets/licenses")
+}
+tasks.named('preBuild') { dependsOn 'copyLegalAssets' }
 
 // librtranslator_native.so for arm64-v8a: cargo with the NDK's clang as linker (no cargo-ndk needed),
 // 16 KB page aligned like the C++ libraries
