@@ -96,7 +96,7 @@
 | 端末側のお願い | magi.360 以降へ更新、ユーザー辞書に 村役場 → गाउँपालिका、asr_priority.txt に 南箕輪 / 南箕輪村 / ベルシャイン / 伊那市 / 田畑 / 辰野、車内では Gemini 認識オフ（§81 で20回連続失敗） |
 | 提案のみ | Tatoeba（LinksData）が使われているかの確認、LICENSE と NOTICE を APK に同梱（Apache 2.0 §4(a)(d)） |
 | 保留 | 会話履歴の上限 B（翻訳前の処理 2.6〜3.1 秒を縮める本命）、「こしょう」→「故障」の音声認識の副作用 |
-| 古いブランチ | magi106 / magi174 / magi197 / magi266 / whisper-native-jni / whisper-ne-v3 / mptranslation-crossport はセッションから削除できない（プロキシが拒否）。GitHub の画面で削除。magi106（808号室）は main に無い |
+| 古いブランチ | magi106 / magi174 / magi197 / magi266 / whisper-native-jni / whisper-ne-v3 / mptranslation-crossport はセッションから削除できない（プロキシが拒否）。GitHub の画面で削除。magi106（808号室）の置換は main に入っている（magi.288 で asr_care_fix.tsv に移動、テストあり）ので削除してよい |
 
 ## ユーザーにお願いすること
 | # | 項目 | メモ |
