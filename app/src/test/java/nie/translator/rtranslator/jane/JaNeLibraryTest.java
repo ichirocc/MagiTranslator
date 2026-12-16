@@ -309,6 +309,10 @@ public class JaNeLibraryTest {
         gu.putUser("目", "आँखा"); gu.putUser("額", "निधार"); gu.putUser("希望", "चाहना");
         eq("[希望=चाहना?]", gu.termsJaNe("8兆円の確保を目指す防衛省。増額の希望", null, 8).toString(), "目/額 inside 目指す/増額 are not terms");
         eq("[目=आँखा?]", gu.termsJaNe("目が赤い", null, 8).toString(), "目 on its own is");
+        // From MPtranslation: 錠 after a numeral is a tablet hint; 施錠 is not
+        eq("[錠=गोली?]", gu.termsJaNe("2錠飲んでください", null, 8).toString(), "2錠: tablet hint");
+        eq("[錠=गोली?]", gu.termsJaNe("半錠ずつです", null, 8).toString(), "半錠: tablet hint");
+        eq("[]", gu.termsJaNe("ドアを施錠します", null, 8).toString(), "施錠: no tablet");
         eq("[चाहना]", gu.userPreferred("目指す防衛省。増額の希望").toString(), "userPreferred: 目/額 inside compounds skipped");
         // magi.239: 4万5千 / 50万 as one number, येनको as yen
         eq("およそ45000円", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("およそ4万5千円"), "4万5千 -> 45000");

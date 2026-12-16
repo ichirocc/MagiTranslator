@@ -242,7 +242,23 @@ public final class Glossary {
             out.add(new Term(k, all.get(k), req.get(k)));
             do { for (int i = m.start(); i < m.end(); i++) work.setCharAt(i, '\u0000'); } while (m.find());
         }
+        //From MPtranslation: 錠 as a counter (2錠) names the tablets (without it PLaMo wrote ２ वटा औषधि, "2 medicines");
+        //a one-kanji term would also hit 施錠 (locking), so only right after a numeral, and only as a hint
+        int tab = tabletCounterAt(ja);
+        if (tab >= 0 && out.stream().noneMatch(t -> t.source.indexOf('錠') >= 0)) {
+            at.add(new int[]{tab, out.size()});
+            out.add(Term.hint("錠", "गोली"));
+        }
         return limit(out, at, max);
+    }
+
+    /** where 錠 follows a numeral (2錠, ２錠, 半錠, 何錠), or -1 */
+    static int tabletCounterAt(String ja) {
+        for (int i = ja.indexOf('錠'); i > 0; i = ja.indexOf('錠', i + 1)) {
+            char c = ja.charAt(i - 1);
+            if ((c >= '0' && c <= '9') || (c >= '０' && c <= '９') || "一二三四五六七八九十半何数".indexOf(c) >= 0) return i;
+        }
+        return -1;
     }
 
     /**
