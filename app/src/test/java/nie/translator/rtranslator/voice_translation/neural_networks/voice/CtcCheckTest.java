@@ -1,0 +1,31 @@
+package nie.translator.rtranslator.voice_translation.neural_networks.voice;
+
+/** magi.365: the CTC tail and the number comparison */
+public class CtcCheckTest {
+    static int failed = 0;
+    static void eq(Object want, Object got, String what) {
+        if (want == null ? got != null : !want.equals(got)) { System.out.println("FAIL " + what + ": " + got + " (want " + want + ")"); failed++; }
+        else System.out.println("ok " + what);
+    }
+
+    public static void main(String[] a) {
+        // the second sentence the transducer left out
+        String tail = CtcCheck.tailToAdd("南箕輪村の役場に行きました。", "伊那市の郵便局にも行きました");
+        eq("伊那市の郵便局にも行きました", tail, "dropped second sentence is taken");
+        eq("南箕輪村の役場に行きました。伊那市の郵便局にも行きました", CtcCheck.withTail("南箕輪村の役場に行きました。", tail), "joined after the full stop");
+        eq("はい。そうです", CtcCheck.withTail("はい", "そうです"), "a full stop put between");
+        eq(null, CtcCheck.tailToAdd("はい、わかりました。", "た"), "one character (a shifted last piece) is not taken");
+        eq(null, CtcCheck.tailToAdd("はい、わかりました。", "。"), "punctuation only is not taken");
+        eq(null, CtcCheck.tailToAdd("はい、わかりました。", ""), "nothing after the transducer");
+        eq(null, CtcCheck.tailToAdd("今日は寒いですね。", "寒いですね"), "already at the end");
+        eq("お茶です", CtcCheck.tailToAdd("", "お茶です"), "transducer wrote nothing: the CTC text");
+        // numbers
+        eq(java.util.Arrays.asList("15"), CtcCheck.numbers("一箱十五本です"), "kanji numeral read");
+        eq(java.util.Arrays.asList("15"), CtcCheck.numbers("一箱１５本です"), "full-width digits");
+        eq(true, CtcCheck.numbersDiffer("一箱十本です", "一箱15本です"), "十本 against 15本 differs");
+        eq(false, CtcCheck.numbersDiffer("一箱15本です", "一箱十五本です"), "15 and 十五 agree");
+        eq(false, CtcCheck.numbersDiffer("はい", "3時です"), "no number on one side: not a disagreement");
+        eq(true, CtcCheck.numbersDiffer("24時間です", "201時間です"), "24 against 201 differs");
+        if (failed > 0) { System.out.println(failed + " failed"); System.exit(1); }
+    }
+}

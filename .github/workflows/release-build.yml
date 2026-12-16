@@ -154,10 +154,14 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/Voicing.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/VoicingTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SceneFeatures.java \
-            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SceneFeaturesTest.java
+            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SceneFeaturesTest.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/CtcCheck.java \
+            app/src/main/java/nie/translator/rtranslator/jane/text/KanjiNumber.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/CtcCheckTest.java
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.NoiseGateTest
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.VoicingTest   # voiced vs rustling (magi.215)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.SceneFeaturesTest   # background-sound scene guess (magi.362)
+          java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.CtcCheckTest   # Parakeet's two heads compared (magi.365)
           javac -encoding UTF-8 -d /tmp/jtbf app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/Beamformer.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/BeamformerTest.java
           java -cp /tmp/jtbf nie.translator.rtranslator.voice_translation.neural_networks.voice.BeamformerTest   # two-microphone beamformer (magi.268)
           javac -encoding UTF-8 -d /tmp/jttl app/src/main/java/nie/translator/rtranslator/tools/Timeline.java app/src/test/java/nie/translator/rtranslator/tools/TimelineTest.java
