@@ -1,3 +1,4 @@
+// Modified for MagiTranslator by the MagiTranslator contributors (2026); the changes are in the git history.
 /*
  * Copyright (C) 2017 The Android Open Source Project
  *
