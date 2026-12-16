@@ -2351,6 +2351,8 @@ public class Recognizer extends NeuralNetworkApi {
     /** Settings "save the recognition audio": an m4a copy of every language's source audio (Japanese, Vietnamese,
      *  Nepali...), whose name is logged before the result lines (and kept in the conversation log) */
     private static void dumpAudio(DataContainer data) {
+        //magi.362: the scene of the part (setting sceneLog, off by default), once per part (not for the no-prompt re-pass)
+        if (data != null && !data.reportAsMulti && !data.noPrompt) nie.translator.rtranslator.tools.SceneLog.log(data.data, Recorder.SAMPLE_RATE_CANDIDATES[0], "part");
         if (data == null || data.reportAsMulti || !nie.translator.rtranslator.tools.AudioDump.enabled()) return;
         //magi.216: the second pass without the prompt is the same audio: not saved again (two files 0.7 s apart)
         if (data.noPrompt && data.audioName != null) { android.util.Log.i("result", "audio: Download/MagiTranslator/" + data.audioName + " (again, no prompt)"); return; }
@@ -2363,6 +2365,7 @@ public class Recognizer extends NeuralNetworkApi {
     /** magi.307: a part not transcribed as noise (rustling, beeps) is saved too, as asr_..._noise.m4a with its recorder
      *  counts in the log, to build a noise filter from (setting "save the recognition audio") */
     private static void dumpNoise(float[] audio) {
+        nie.translator.rtranslator.tools.SceneLog.log(audio, Recorder.SAMPLE_RATE_CANDIDATES[0], "noise");   //magi.362
         if (audio == null || !nie.translator.rtranslator.tools.AudioDump.enabled()) return;
         String name = nie.translator.rtranslator.tools.AudioDump.save(audio, Recorder.SAMPLE_RATE_CANDIDATES[0], "noise");
         if (name == null) return;
