@@ -55,7 +55,11 @@ public final class CareFrameFix {
     private static final String TRANSFER_PLACE = "ベッド|ベット|ペット|車椅子|車いす|くるまいす|クルマイス|ストレッチャー";
     //magi.314 (device 12-14 10:15:17, said 「古田さんをストレッチャーに移乗します」, heard 移動): the destination alone
     //(〜さんをストレッチャーに移動します) is the frame as well; トイレ etc. are not transfer places, 移動 there stays
-    private static final Pattern TRANSFER = Pattern.compile("(さん|様|さま)([をがの]、?)((?:(?:" + TRANSFER_PLACE + ")から)?(?:" + TRANSFER_PLACE + ")に)(移し|移動し|移動|異常し|以上し|移乗し|移乗)(て|ます)");
+    //magi.354 (device magi.345 12-16 15:08, 「古田さんを三人でベッドに移動します」 twice): how many help may stand before
+    //or after the places (三人で, 二人介助で, 三名介助で)
+    private static final String TRANSFER_HOW = "(?:[一二三四五1-5１-５](?:人|名)(?:介助)?で、?)";
+    private static final Pattern TRANSFER = Pattern.compile("(さん|様|さま)([をがの]、?)(" + TRANSFER_HOW + "?(?:(?:" + TRANSFER_PLACE + ")から)?"
+            + TRANSFER_HOW + "?(?:" + TRANSFER_PLACE + ")に" + TRANSFER_HOW + "?)(移し|移動し|移動|異常し|以上し|移乗し|移乗)(て|ます)");
     private static final Pattern BED = Pattern.compile("ベット|ペット"), CHAIR = Pattern.compile("車いす|くるまいす|クルマイス");
 
     /** @param changes when not null, gets "rule before->after" for each change (the log) */
