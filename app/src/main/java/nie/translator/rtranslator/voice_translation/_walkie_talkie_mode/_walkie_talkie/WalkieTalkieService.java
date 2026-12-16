@@ -129,10 +129,31 @@ public class WalkieTalkieService extends VoiceTranslationService {
     /** magi.319: a result less sure than this is translated without the conversation history */
     private static final double NO_HISTORY_SCORE = -0.9;
 
+    /** the last recognised part of a recording (heldLock): the next part's lead-in may repeat its last words */
+    private String lastPartText = null;
+    private CustomLocale lastPartLanguage = null;
+    private int lastPartRecording = 0;
+
     private void translateRecognized(String text, CustomLocale language, int recording) {
-        String joined = text;
         long heldSinceKept = -1;
         boolean dropBare = false;
+        synchronized (heldLock) {
+            //the lead-in of this part heard the end of the previous one again (device 12-16: 「…中村さんめん」 then
+            //「村さんです…」): the repeated start is dropped (PhraseSplit.dropOverlap)
+            if (!isMetaText(text)) {
+                if (lastPartText != null && lastPartRecording == Math.abs(recording) && language.equals(lastPartLanguage)) {
+                    String trimmed = nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.dropOverlap(lastPartText, text);
+                    if (!trimmed.equals(text)) Log.i("walkieTalkie", "lead-in heard twice: " + (text.length() - trimmed.length()) + " chars dropped");
+                    lastPartText = text;
+                    text = trimmed;
+                } else {
+                    lastPartText = text;
+                }
+                lastPartLanguage = language;
+                lastPartRecording = Math.abs(recording);
+            }
+        }
+        String joined = text;
         synchronized (heldLock) {
             if (heldText != null) {
                 if (heldRecording == Math.abs(recording) && language.equals(heldLanguage)) {
@@ -158,7 +179,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                     && nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.jaContinues(joined)) {
                 //a noise part between keeps the first hold time (it does not stretch the wait)
                 long since = heldSinceKept >= 0 ? heldSinceKept : android.os.SystemClock.uptimeMillis();
-                heldText = joined;
+                heldText = nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.withoutCutPeriod(joined);
                 heldLanguage = language;
                 heldRecording = -recording;
                 heldSince = since;
