@@ -556,6 +556,9 @@ public class Translator extends NeuralNetworkApi {
             long t0 = android.os.SystemClock.elapsedRealtime();
             String prompt = nie.translator.rtranslator.jane.PlamoPrompt.build(src, tgt, text, null, jaViTerms(text, src), "ja".equals(tgt));
             int maxTokens = 48 + 2 * text.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;   //bounds a looping output
+            if ("ja".equals(tgt) && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                    .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.TIGHT_JA_CAP_KEY, false))   //magi.351
+                maxTokens = nie.translator.rtranslator.jane.PlamoTranslator.maxTokens(text, true, true);
             //magi.337: the times the Japanese says one phrase in a row (走る、走る、走る): the loop guard lets the Vietnamese repeat it
             String out = plamoEngine.complete(nie.translator.rtranslator.jane.PlamoTranslator.SLOT_RETRY, prompt, maxTokens, null,
                     "ja".equals(src) ? nie.translator.rtranslator.jane.ir.Traps.jaRepeats(text) : 0,
@@ -1557,6 +1560,8 @@ public class Translator extends NeuralNetworkApi {
                 Log.i("queue", "translation waited " + waitedMs + "ms, " + behind + " behind");
                 //magi.317: busy or long: PLaMo translates this one without the conversation history
                 nie.translator.rtranslator.jane.PlamoTranslator pt = plamoTranslator;
+                if (pt != null) pt.setTightJaCap(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                        .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.TIGHT_JA_CAP_KEY, false));   //magi.351
                 if (pt != null && textToTranslate != null && languageInput != null && languageOutput != null
                         && ("ja".equals(languageInput.getCode()) || "ne".equals(languageInput.getCode()))
                         && ("ja".equals(languageOutput.getCode()) || "ne".equals(languageOutput.getCode()))

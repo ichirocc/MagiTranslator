@@ -430,6 +430,8 @@
     <string name="preference_description_parakeet_parallel">On (default): the next part is recognised at once while a translation is generated. Off: recognition waits for the translation (up to 6 s).</string>
     <string name="preference_title_parakeet_tail_pad">Parakeet keeps the last word</string>
     <string name="preference_description_parakeet_tail_pad">On (default): 0.5 s of silence is added after each part, so a last word spoken right before the cut is not left out.</string>
+    <string name="preference_title_plamo_tight_ja_cap">Shorter output limit into Japanese</string>
+    <string name="preference_description_plamo_tight_ja_cap">Off by default. When on, translations into Japanese (from Nepali or Vietnamese) stop at 48 tokens plus one per source character, so a repeating output ends sooner. No sample translation needed more.</string>
     <string name="preference_title_plamo_busy_last_turn">Keep the last sentence when busy</string>
     <string name="preference_description_plamo_busy_last_turn">Off by default. When on, a short sentence (10 characters or less) translated without the conversation because the one before took long still gets the sentence just before it (and its translation), so 数十キロ after a sentence about weight is read as kilograms. About 0.5 s slower for such a sentence.</string>
     <string name="preference_title_ja_transfer_context">Tell transfer from the sentences before</string>
