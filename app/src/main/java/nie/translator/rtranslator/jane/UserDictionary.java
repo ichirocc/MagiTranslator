@@ -26,6 +26,8 @@ import java.util.Set;
  *   #!jane ne-ja-terms   nepali&lt;TAB&gt;japanese        terms for ne -> ja
  *   #!jane phrases       japanese&lt;TAB&gt;nepali[&lt;TAB&gt;ja&gt;ne|ne&gt;ja]   whole sentences ("ja&gt;ne" = ja -> ne only,
  *                        "ne&gt;ja" = ne -> ja only: another Nepali wording of a Japanese phrase listed elsewhere)
+ *   #!jane asr-priority  japanese                      magi.350: words the speech recognizer (Parakeet) favours
+ *                        first, before the built-in and dictionary terms (it keeps 800); not used for translation
  * </pre>
  * Lines starting with # are comments. Entries are user data, not verified dictionary truth (SPEC v2
  * Part 4): terms only steer the ranking (PREFERRED), phrases only add a candidate that still goes
@@ -36,7 +38,8 @@ public final class UserDictionary {
     public enum Kind {
         JA_NE_TERMS("ja-ne-terms", "ja_ne_terms.tsv"),
         NE_JA_TERMS("ne-ja-terms", "ne_ja_terms.tsv"),
-        PHRASES("phrases", "phrases.tsv");
+        PHRASES("phrases", "phrases.tsv"),
+        ASR_PRIORITY("asr-priority", "asr_priority.txt");
         public final String header, fileName;
         Kind(String header, String fileName) { this.header = header; this.fileName = fileName; }
     }
@@ -88,7 +91,7 @@ public final class UserDictionary {
     public static Parsed parse(Reader reader) throws IOException {
         BufferedReader br = new BufferedReader(reader);
         Kind kind = kindOf(br.readLine());
-        if (kind == null) throw new IllegalArgumentException("not a jane dictionary (first line must be #!jane ja-ne-terms|ne-ja-terms|phrases)");
+        if (kind == null) throw new IllegalArgumentException("not a jane dictionary (first line must be #!jane ja-ne-terms|ne-ja-terms|phrases|asr-priority)");
         List<Entry> out = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         int rejected = 0, dup = 0;
@@ -105,6 +108,10 @@ public final class UserDictionary {
     }
 
     static Entry entry(Kind kind, String line) {
+        if (kind == Kind.ASR_PRIORITY) {   //magi.350: one Japanese word a line (text after a tab is a note)
+            String w = clean(line.split("\t", -1)[0]);
+            return w == null || hasDevanagari(w) ? null : new Entry(w, "", false, false);
+        }
         String[] c = line.split("\t", -1);
         if (c.length < 2 || c.length > 3) return null;
         String a = clean(c[0]), b = clean(c[1]);
@@ -144,6 +151,7 @@ public final class UserDictionary {
                 case JA_NE_TERMS: glossary.putUser(e.source, e.target); break;
                 case NE_JA_TERMS: glossary.putUserReverse(e.source, e.target); break;
                 case PHRASES: phrases.add(e.source, e.target, e.jaToNeOnly, e.neToJaOnly); break;
+                case ASR_PRIORITY: break;   // for the speech recognizer only (Translator reads the entries)
             }
         }
     }

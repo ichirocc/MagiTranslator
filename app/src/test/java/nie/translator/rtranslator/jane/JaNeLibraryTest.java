@@ -961,6 +961,17 @@ public class JaNeLibraryTest {
             UserDictionary.apply(ut, ug, upb);
             java.util.List<String> pref = ug.userPreferred("高血圧の薬です。");
             yes(pref.contains("उच्च रक्तचाप") && !pref.contains("रक्तचाप"), "userPreferred: longest term wins, no overlap");
+            {   //magi.350: the recognizer's priority words, one a line (a note after a tab; Nepali rejected; not in the glossary)
+                UserDictionary.Parsed pr = UserDictionary.parse(new java.io.StringReader("#!jane asr-priority\n移乗\n誤嚥\tむせ\nरक्तचाप\n移乗\n"));
+                eq(UserDictionary.Kind.ASR_PRIORITY, pr.kind, "magi.350: asr-priority kind");
+                eq(2, pr.accepted(), "magi.350: two words");
+                eq("誤嚥", pr.entries.get(1).source, "magi.350: the note after a tab is left out");
+                eq(1, pr.rejected, "magi.350: Nepali rejected");
+                eq(1, pr.duplicates, "magi.350: duplicate counted");
+                Glossary gp = new Glossary();
+                UserDictionary.apply(pr, gp, new PhraseBook());
+                eq(0, gp.userSize(), "magi.350: priority words do not join the glossary");
+            }
             UserDictionary.Parsed udRv = UserDictionary.parse(new java.io.StringReader("#!jane ne-ja-terms\nरक्तचाप\t血圧\n"));
             UserDictionary.apply(udRv, ug, upb);
             Glossary.Injection udRi = ug.injectReverseUser("मेरो रक्तचापमा समस्या छ।");
