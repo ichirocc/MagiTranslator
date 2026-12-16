@@ -86,7 +86,7 @@
     <string name="description_start_walkietalkie">音声翻訳を開始</string>
     <string name="description_manage_mozilla_button">高速モードの言語を管理</string>
     <string name="notification_channel_name">バックグラウンド動作の通知</string>
-    <string name="privacy_check_box"><a href="https://github.com/niedev/RTranslator/blob/v2.00/privacy/Privacy_Policy_en.md">プライバシーポリシー</a>を読んだことを確認します</string>
+    <string name="privacy_check_box"><a href="https://github.com/ichirocc/MagiTranslator/blob/main/privacy/Privacy_Policy_MagiTranslator_ja.md">プライバシーポリシー</a>を読んだことを確認します</string>
     <string name="toast_working_background">MagiTranslatorはバックグラウンドで動作します</string>
     <string name="toast_download_completed">ダウンロードが完了しました</string>
     <string name="toast_download_error">ダウンロード中にエラーが発生しました。MagiTranslatorを開いて再試行してください</string>
