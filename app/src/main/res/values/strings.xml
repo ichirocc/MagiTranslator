@@ -268,7 +268,7 @@
     <string name="open_models_manager">Open Models Manager</string>
     <string name="toast_ne_tts_unavailable">Nepali speech output is not available on this device. Translations are shown as text.</string>
     <string name="preference_title_user_dictionary_import">Load a dictionary file</string>
-    <string name="preference_description_user_dictionary_import">Your own jane dictionary (#!jane ja-ne-terms / ne-ja-terms / phrases), or a PLaMo adapter trained on it (.gguf). Kept only on this device; never uploaded or backed up.</string>
+    <string name="preference_description_user_dictionary_import">Your own jane dictionary (#!jane ja-ne-terms / ne-ja-terms / phrases; asr-priority for the words speech recognition favours first), or a PLaMo adapter trained on it (.gguf). Kept only on this device; never uploaded or backed up.</string>
     <string name="preference_title_user_dictionary_delete">Delete loaded dictionaries</string>
     <string name="user_dictionary_import_result">Loaded %1$s: %2$d entries (%3$d lines rejected, %4$d duplicates skipped).</string>
     <string name="preference_title_user_dictionary_import_url">Load a dictionary from GitHub</string>

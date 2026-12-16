@@ -427,6 +427,7 @@ public class Translator extends NeuralNetworkApi {
     static final String[] BUILTIN_TERMS_ASSETS = {"jane/terms_builtin_ja_ne.tsv", "jane/terms_builtin_ne_ja.tsv"};
     /** the Nepali side of a dictionary's entries (terms ja->ne and phrases: the target; terms ne->ja: the source) */
     private static void nepaliSides(nie.translator.rtranslator.jane.UserDictionary.Parsed p, List<String> out) {
+        if (p.kind == nie.translator.rtranslator.jane.UserDictionary.Kind.ASR_PRIORITY) return;   //magi.350: no Nepali
         boolean neSource = p.kind == nie.translator.rtranslator.jane.UserDictionary.Kind.NE_JA_TERMS;
         for (nie.translator.rtranslator.jane.UserDictionary.Entry e : p.entries) out.add(neSource ? e.source : e.target);
     }
@@ -898,20 +899,24 @@ public class Translator extends NeuralNetworkApi {
             }
             nie.translator.rtranslator.jane.PhraseBook phraseBook = new nie.translator.rtranslator.jane.PhraseBook().withFallback(builtinPhrases());
             //counts only: dictionary contents are never logged
+            //magi.350: the user's priority words (#!jane asr-priority) go first in the recognizer's 800
+            java.util.LinkedHashSet<String> asrTerms = new java.util.LinkedHashSet<>();
             for (nie.translator.rtranslator.jane.UserDictionary.Parsed p : nie.translator.rtranslator.jane.UserDictionary.loadDirectory(userDictDir, glossary, phraseBook)) {
                 android.util.Log.i("jane", "user dictionary loaded: " + p);
                 nepaliSides(p, neTexts);
+                if (p.kind == nie.translator.rtranslator.jane.UserDictionary.Kind.ASR_PRIORITY)
+                    for (nie.translator.rtranslator.jane.UserDictionary.Entry e : p.entries) asrTerms.add(e.source.trim());
             }
+            int priorityAsr = asrTerms.size();
             //magi.253 (device 12-11: "terms 800 of 2474"): the built-in care terms and Nagano places first, then the
             //user's: Parakeet keeps the first 800 and a big user dictionary had taken all of them
-            java.util.LinkedHashSet<String> asrTerms = new java.util.LinkedHashSet<>();
             for (nie.translator.rtranslator.jane.UserDictionary.Parsed p : builtinTerms()) {
                 boolean neSource = p.kind == nie.translator.rtranslator.jane.UserDictionary.Kind.NE_JA_TERMS;
                 for (nie.translator.rtranslator.jane.UserDictionary.Entry e : p.entries) asrTerms.add((neSource ? e.target : e.source).trim());
             }
-            int builtInAsr = asrTerms.size();
+            int builtInAsr = asrTerms.size() - priorityAsr;
             asrTerms.addAll(glossary.japaneseTerms());
-            android.util.Log.i("jane", "speech recognition terms: " + builtInAsr + " built-in first, " + asrTerms.size() + " in all");
+            android.util.Log.i("jane", "speech recognition terms: " + priorityAsr + " priority first, " + builtInAsr + " built-in next, " + asrTerms.size() + " in all");
             nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrTerms.set(new ArrayList<>(asrTerms));   //magi.242: Parakeet favours them
             //magi.340: the extra ne->ja hints after the recognition terms are set (they never take Parakeet's 800 places)
             //and only where no dictionary has the Nepali word
