@@ -363,6 +363,9 @@ public class PlamoTest {
         check(nie.translator.rtranslator.jane.PlamoTranslator.keepLastTurn(0, "数十キロ。"), "magi.348: 数十キロ。 keeps the last turn");
         check(!nie.translator.rtranslator.jane.PlamoTranslator.keepLastTurn(1, "数十キロ。"), "magi.348: one behind: no turn");
         check(!nie.translator.rtranslator.jane.PlamoTranslator.keepLastTurn(0, "そんな野草を使って、新潟県で作られています。"), "magi.348: long: no turn");
+        check(nie.translator.rtranslator.jane.PlamoTranslator.recentTurn(100_000L, 80_000L), "magi.349: a turn 20 s old is given");
+        check(!nie.translator.rtranslator.jane.PlamoTranslator.recentTurn(200_000L, 80_000L), "magi.349: a turn 2 min old is not");
+        check(!nie.translator.rtranslator.jane.PlamoTranslator.recentTurn(100_000L, 0L), "magi.349: no turn kept");
         check(nie.translator.rtranslator.jane.PlamoTranslator.busy(1, 0, "生と黒を比べますと、栄養価が上がるっていうのが黒の特徴です。生を熟成させると、ポリフェノールが増えます。"), "long sentence: no history");
         {   //magi.319: 四人 -> चारैजना is the number kept; 3億8500万円 -> ३८५ लाख is a lost (10x) number
             java.util.List<nie.translator.rtranslator.jane.TranslationValidator.Issue> a = nie.translator.rtranslator.jane.TranslationValidator.validateJaToNe("パパは四人みんなで。", "बुबा चारैजना मिलेर।", java.util.Collections.emptyList());

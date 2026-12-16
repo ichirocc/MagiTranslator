@@ -71,6 +71,9 @@ public final class PlamoTranslator {
      *  setting plamoBusyLastTurn, off by default */
     public static final String BUSY_LAST_TURN_KEY = "plamoBusyLastTurn";
     static final int BUSY_LAST_TURN_CHARS = 10;
+    /** magi.349: the last turn is given only when it was kept this recently */
+    static final long LAST_TURN_RECENT_MS = 30_000L;
+    public static boolean recentTurn(long now, long lastTurnAt) { return lastTurnAt > 0 && now - lastTurnAt <= LAST_TURN_RECENT_MS; }
 
     /** true when a sentence skipped from the history as busy still gets the turn just before it: short, nothing behind */
     public static boolean keepLastTurn(int behind, String text) {
@@ -823,8 +826,10 @@ public final class PlamoTranslator {
     }
 
     /** magi.348: the conversation's last turn when this translation has it only (else empty) */
-    private List<PlamoPrompt.Turn> lastTurn(String src) {
-        if (!lastTurnOnly) return Collections.emptyList();
+    private synchronized List<PlamoPrompt.Turn> lastTurn(String src) {
+        //magi.349 (desk check): a turn marked for review is not remembered, so the last turn kept can be an older
+        //talk: only one said just before
+        if (!lastTurnOnly || !recentTurn(System.currentTimeMillis(), lastTurnAt)) return Collections.emptyList();
         List<PlamoPrompt.Turn> h = history(src);
         return h.isEmpty() ? Collections.<PlamoPrompt.Turn>emptyList() : Collections.singletonList(h.get(h.size() - 1));
     }
