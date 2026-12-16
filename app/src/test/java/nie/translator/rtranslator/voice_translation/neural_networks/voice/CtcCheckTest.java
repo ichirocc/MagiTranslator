@@ -26,6 +26,11 @@ public class CtcCheckTest {
         eq(false, CtcCheck.numbersDiffer("一箱15本です", "一箱十五本です"), "15 and 十五 agree");
         eq(false, CtcCheck.numbersDiffer("はい", "3時です"), "no number on one side: not a disagreement");
         eq(true, CtcCheck.numbersDiffer("24時間です", "201時間です"), "24 against 201 differs");
+        // magi.366: the transducer's last word repeated at the start of the tail is taken off
+        eq(null, CtcCheck.tailToAdd("行きました", "したよ"), "repeated last word: one character left is dropped");
+        eq("郵便局にも行きました", CtcCheck.tailToAdd("役場に行きました。", "した。郵便局にも行きました"), "repeated last word taken off the tail");
+        eq(false, CtcCheck.numbersDiffer("3時に来ます。", "3時に来ます。5時にも来ます", "5時にも来ます"), "a number in the dropped tail is not a disagreement");
+        eq(true, CtcCheck.numbersDiffer("一箱十本です。", "一箱15本です。", ""), "misheard number with no tail still differs");
         if (failed > 0) { System.out.println(failed + " failed"); System.exit(1); }
     }
 }
