@@ -121,7 +121,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
             long[] st = nativeLastStats(handle);
             java.util.function.Consumer<String> log = callLog;
             if (log != null && st != null && st.length >= 5) log.accept("slot=" + slot + " prompt=" + st[0] + " reused=" + st[1]
-                    + " generated=" + st[2] + " promptMs=" + st[3] / 1000 + " genMs=" + st[4] / 1000
+                    + " generated=" + st[2] + "/" + maxTokens + (maxTokens > 1 && st[2] >= maxTokens ? " (hit the cap)" : "") + " promptMs=" + st[3] / 1000 + " genMs=" + st[4] / 1000
                     + " wallMs=" + (System.nanoTime() - t0) / 1_000_000 + " threads=" + threadsNow
                     + (st.length >= 9 && st[8] != 0 ? " calls=" + st[5] + " drafted=" + st[6] + " accepted=" + st[7] : "")
                     + (out == null ? " failed" : ""));

@@ -70,6 +70,11 @@ public final class PlamoTranslator {
     /** magi.348 (device 12-16 10:36:21: 数十キロ after 一度に使用するのは… waited 2 s, lost the history and became km):
      *  setting plamoBusyLastTurn, off by default */
     public static final String BUSY_LAST_TURN_KEY = "plamoBusyLastTurn";
+
+    /** magi.351: the setting for a tighter output cap into Japanese, off by default */
+    public static final String TIGHT_JA_CAP_KEY = "plamoTightJaCap";
+    private volatile boolean tightJaCap;
+    public void setTightJaCap(boolean on) { tightJaCap = on; }
     static final int BUSY_LAST_TURN_CHARS = 10;
     /** magi.349: the last turn is given only when it was kept this recently */
     static final long LAST_TURN_RECENT_MS = 30_000L;
@@ -773,13 +778,23 @@ public final class PlamoTranslator {
         int slot = retrying ? SLOT_RETRY : "ja".equals(src) ? SLOT_JA_NE : SLOT_NE_JA;
         //magi.337: the times the Japanese says one phrase in a row, for the engine's loop guard (as the validator's REPETITION)
         int repeats = "ja".equals(src) ? nie.translator.rtranslator.jane.ir.Traps.jaRepeats(text) : 0;
-        String out = model.complete(slot, prompt, maxTokens(text), draft == null ? null
+        String out = model.complete(slot, prompt, maxTokens(text, "ja".equals(tgt), tightJaCap), draft == null ? null
                 : part -> draft.accept(prefix + PlamoPrompt.clean(Normalizer.normalize(part, Normalizer.Form.NFC))), repeats, PlamoPrompt.STOPS);
         return PlamoPrompt.clean(Normalizer.normalize(out == null ? "" : out, Normalizer.Form.NFC));
     }
 
     /** generous for Nepali written from short Japanese (more tokens per meaning); bounds a looping output */
     static int maxTokens(String text) { return Math.min(512, 48 + 3 * text.length()); }
+
+    /**
+     * magi.351: into Japanese the output is short. Estimated with PLaMo's vocabulary on train.jsonl (3,224 ne->ja) and
+     * 110 vi->ja pairs: at most 1.00 token per source character and 40 tokens in all, so 48 + 1 per character cuts none
+     * and stops a loop at a third of the old cap. With {@code tight} off (the default) the old cap.
+     */
+    public static int maxTokens(String text, boolean intoJapanese, boolean tight) {
+        if (!tight || !intoJapanese) return maxTokens(text);
+        return Math.min(512, 48 + (text == null ? 0 : text.length()));
+    }
 
     // ---------------- conversation history ----------------
 

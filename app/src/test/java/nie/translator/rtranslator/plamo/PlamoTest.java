@@ -360,6 +360,10 @@ public class PlamoTest {
         check(nie.translator.rtranslator.jane.PlamoTranslator.busy(15479, 0, "黒酢と黒ニンニク、発酵のパワーが凝縮された。"), "waited 15.5 s: no history");
         check(nie.translator.rtranslator.jane.PlamoTranslator.busy(0, 1, "はい"), "one waiting behind: no history");
         //magi.348: a short sentence with nothing behind keeps the last turn (setting plamoBusyLastTurn)
+        check(nie.translator.rtranslator.jane.PlamoTranslator.maxTokens("あいうえお", false, true) == 63, "magi.351: ja->ne keeps 48+3/char");
+        check(nie.translator.rtranslator.jane.PlamoTranslator.maxTokens("abcde", true, false) == 63, "magi.351: off keeps the old cap");
+        check(nie.translator.rtranslator.jane.PlamoTranslator.maxTokens("abcde", true, true) == 53, "magi.351: into Japanese 48+1/char");
+        check(nie.translator.rtranslator.jane.PlamoTranslator.maxTokens("x".repeat(600), true, true) == 512, "magi.351: at most 512");
         check(nie.translator.rtranslator.jane.PlamoTranslator.keepLastTurn(0, "数十キロ。"), "magi.348: 数十キロ。 keeps the last turn");
         check(!nie.translator.rtranslator.jane.PlamoTranslator.keepLastTurn(1, "数十キロ。"), "magi.348: one behind: no turn");
         check(!nie.translator.rtranslator.jane.PlamoTranslator.keepLastTurn(0, "そんな野草を使って、新潟県で作られています。"), "magi.348: long: no turn");
