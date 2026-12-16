@@ -1,3 +1,4 @@
+// Modified for MagiTranslator by the MagiTranslator contributors (2026); the changes are in the git history.
 package nie.translator.rtranslator.downloader;
 
 import static android.content.Context.BIND_ABOVE_CLIENT;

@@ -1,3 +1,4 @@
+// Modified for MagiTranslator by the MagiTranslator contributors (2026); the changes are in the git history.
 package nie.translator.rtranslator.voice_translation._text_translation;
 
 import static android.content.Context.CLIPBOARD_SERVICE;
