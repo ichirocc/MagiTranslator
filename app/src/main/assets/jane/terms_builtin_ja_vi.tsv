@@ -362,3 +362,12 @@ JR飯田線	tuyến tàu JR Iida
 氷のう	túi chườm đá
 吐き気	buồn nôn
 めまい	chóng mặt
+# magi.346: care verbs the LoRA eval missed (とかす alone left out: 溶かす)
+髪をとかす	chải tóc
+髪をとかし	chải tóc
+髪の毛をとかし	chải tóc
+羽織る	khoác (áo)
+羽織っ	khoác (áo)
+羽織ら	khoác áo cho
+驚かせ	làm giật mình
+驚かす	làm giật mình
