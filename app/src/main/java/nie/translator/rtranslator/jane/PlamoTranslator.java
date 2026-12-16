@@ -53,7 +53,9 @@ public final class PlamoTranslator {
 
     /** magi.263: the next translation is a fallback after Nano (set by Translator, cleared when read) */
     private volatile boolean noHistoryNext;
-    public void fallbackAfterNano() { noHistoryNext = true; nanoHandlesJaNe = true; }
+    /** magi.348: this translation has the conversation's last turn only */
+    private boolean lastTurnOnly;
+    public void fallbackAfterNano() { noHistoryNext = true; lastTurnNext = false; nanoHandlesJaNe = true; }
 
     /** magi.317 (device 12-14 11:11-11:12, TV speech): with sentences waiting or a long one, the history (near 500
      *  tokens, its start cut each turn) was read again from token 12: 4.3-5.2 s per prompt and 15.5 s in the queue.
@@ -64,6 +66,20 @@ public final class PlamoTranslator {
     public static boolean busy(long waitedMs, int behind, String text) {
         return waitedMs >= BUSY_WAIT_MS || behind > 0 || (text != null && text.length() >= LONG_CHARS);
     }
+
+    /** magi.348 (device 12-16 10:36:21: 数十キロ after 一度に使用するのは… waited 2 s, lost the history and became km):
+     *  setting plamoBusyLastTurn, off by default */
+    public static final String BUSY_LAST_TURN_KEY = "plamoBusyLastTurn";
+    static final int BUSY_LAST_TURN_CHARS = 10;
+
+    /** true when a sentence skipped from the history as busy still gets the turn just before it: short, nothing behind */
+    public static boolean keepLastTurn(int behind, String text) {
+        return behind == 0 && text != null && text.trim().length() <= BUSY_LAST_TURN_CHARS;
+    }
+
+    /** the next translation, skipped from the history as busy, gets the last turn only (as an example, retry slot) */
+    private volatile boolean lastTurnNext;
+    public void lastTurnNext() { noHistoryNext = true; lastTurnNext = true; }
 
     /** magi.318: a translation of only punctuation (device 12-14 13:27 「。」 for misheard Nepali): nothing to say */
     public static boolean punctOnly(String t) {
@@ -83,7 +99,7 @@ public final class PlamoTranslator {
         return latin;
     }
 
-    public void noHistoryNext() { noHistoryNext = true; }
+    public void noHistoryNext() { noHistoryNext = true; lastTurnNext = false; }   //magi.348: no turn at all
     /** magi.272 (device 12-12 06:44-06:51): Gemini Nano translates ja -> ne and its fallback runs without the
      *  conversation in the retry slot, so the ja -> ne history slot warmed after each turn (up to 5 steps, 1-2 s of
      *  CPU) was never read. Set by a fallback after Nano, cleared by a ja -> ne translation PLaMo makes on its own */
@@ -188,6 +204,8 @@ public final class PlamoTranslator {
         synchronized (this) { conversationAtStart = conversation; }
         skipConversation = noHistoryNext;   //magi.263: for this translation only (a phrase hit does not leave it set)
         noHistoryNext = false;
+        lastTurnOnly = skipConversation && lastTurnNext;
+        lastTurnNext = false;
         if ("ja".equals(src) && "ne".equals(tgt)) return jaToNe(text);
         if ("ne".equals(src) && "ja".equals(tgt)) return neToJa(text);
         throw new IllegalArgumentException("PLaMo path is for ja <-> ne only: " + src + " -> " + tgt);
@@ -531,6 +549,14 @@ public final class PlamoTranslator {
         }
         retrying = !conversation.isEmpty() || skipConversation;   // the direction's slot keeps the conversation for the next sentence
         try {
+            List<PlamoPrompt.Turn> last = lastTurn(src);
+            if (last.isEmpty()) return retry(src, tgt, text, terms, required, ex, first);
+            //magi.348: the turn just before, ahead of the examples, in the retry slot (a few tokens, not the history)
+            List<PlamoPrompt.Turn> withLast = new ArrayList<>(last);
+            withLast.addAll(ex);
+            JaNeTranslator.Candidate c = retry(src, tgt, text, terms, required, withLast, first);
+            //magi.309: a short input can give back the turn's translation word for word: then without it
+            if (copiedTurn(text, c.output, last) == null && !repeatsLastShort(text, c.output, last)) return c;
             return retry(src, tgt, text, terms, required, ex, first);
         } finally {
             retrying = false;
@@ -794,6 +820,13 @@ public final class PlamoTranslator {
                 cachedTurnsNeJa = k;
             }
         }
+    }
+
+    /** magi.348: the conversation's last turn when this translation has it only (else empty) */
+    private List<PlamoPrompt.Turn> lastTurn(String src) {
+        if (!lastTurnOnly) return Collections.emptyList();
+        List<PlamoPrompt.Turn> h = history(src);
+        return h.isEmpty() ? Collections.<PlamoPrompt.Turn>emptyList() : Collections.singletonList(h.get(h.size() - 1));
     }
 
     private synchronized List<PlamoPrompt.Turn> history(String src) {

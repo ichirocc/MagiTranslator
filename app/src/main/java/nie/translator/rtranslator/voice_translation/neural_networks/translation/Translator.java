@@ -1556,8 +1556,12 @@ public class Translator extends NeuralNetworkApi {
                         && ("ja".equals(languageInput.getCode()) || "ne".equals(languageInput.getCode()))
                         && ("ja".equals(languageOutput.getCode()) || "ne".equals(languageOutput.getCode()))
                         && nie.translator.rtranslator.jane.PlamoTranslator.busy(waitedMs, behind, textToTranslate)) {
-                    pt.noHistoryNext();
-                    Log.i("plamo", "no history for this sentence (busy: waited " + waitedMs + "ms, " + behind + " behind, " + textToTranslate.length() + " chars)");
+                    boolean last = nie.translator.rtranslator.jane.PlamoTranslator.keepLastTurn(behind, textToTranslate)
+                            && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                                    .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.BUSY_LAST_TURN_KEY, false);
+                    if (last) pt.lastTurnNext(); else pt.noHistoryNext();
+                    Log.i("plamo", "no history for this sentence (busy: waited " + waitedMs + "ms, " + behind + " behind, " + textToTranslate.length() + " chars)"
+                            + (last ? ": the last turn only" : ""));
                 }
                 String unsure = noHistoryText;
                 if (pt != null && unsure != null && unsure.equals(textToTranslate)) {

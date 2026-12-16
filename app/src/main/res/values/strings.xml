@@ -430,6 +430,8 @@
     <string name="preference_description_parakeet_parallel">On (default): the next part is recognised at once while a translation is generated. Off: recognition waits for the translation (up to 6 s).</string>
     <string name="preference_title_parakeet_tail_pad">Parakeet keeps the last word</string>
     <string name="preference_description_parakeet_tail_pad">On (default): 0.5 s of silence is added after each part, so a last word spoken right before the cut is not left out.</string>
+    <string name="preference_title_plamo_busy_last_turn">Keep the last sentence when busy</string>
+    <string name="preference_description_plamo_busy_last_turn">Off by default. When on, a short sentence (10 characters or less) translated without the conversation because the one before took long still gets the sentence just before it (and its translation), so 数十キロ after a sentence about weight is read as kilograms. About 0.5 s slower for such a sentence.</string>
     <string name="preference_title_ja_transfer_context">Tell transfer from the sentences before</string>
     <string name="preference_description_ja_transfer_context">Off by default. When on, and only when the last few parts or this one mention a wheelchair, bed, brake and the like, a mishearing such as 以上します or 異常して becomes 移乗 (transfer). Not after これ or a number (これ以上, 3回以上).</string>
     <string name="preference_title_asr_context_terms">Parakeet uses the last 3 minutes</string>

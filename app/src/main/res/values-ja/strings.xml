@@ -378,6 +378,8 @@
     <string name="preference_description_parakeet_parallel">オン（標準）：翻訳を作っている間も、次の発話の認識をすぐ始めます。オフ：翻訳が終わるまで（最大6秒）認識を待ちます。</string>
     <string name="preference_title_parakeet_tail_pad">Parakeetで文末を聞き逃さない</string>
     <string name="preference_description_parakeet_tail_pad">オン（標準）：区切りの直後まで話していたとき、最後の一言（「足をね」など）が抜けないよう、後ろに0.5秒の無音を足して認識します。</string>
+    <string name="preference_title_plamo_busy_last_turn">混雑時も直前の1文を渡す</string>
+    <string name="preference_description_plamo_busy_last_turn">標準はオフ。オンにすると、前の文の翻訳待ちで会話履歴なしになった短い文（10字以下）にも、直前の1文とその訳を渡します。重さの話の後の「数十キロ」をキログラムと読めるようになります。その文の訳が0.5秒ほど遅くなります。</string>
     <string name="preference_title_ja_transfer_context">前後の文から「移乗」を判断</string>
     <string name="preference_description_ja_transfer_context">標準はオフ。オンにすると、直前の数発話か今の文に車椅子・ベッド・ブレーキなどの語があるときだけ、「以上します」「異常して」のような聞き違いを「移乗」に直します。「これ以上」や「3回以上」は変えません。</string>
     <string name="preference_title_asr_context_terms">直近3分の会話で聞き取りを補正</string>
