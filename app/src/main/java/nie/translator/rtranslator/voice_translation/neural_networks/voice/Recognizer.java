@@ -1936,8 +1936,21 @@ public class Recognizer extends NeuralNetworkApi {
         long t0 = SystemClock.elapsedRealtime();
         parakeetUsedAt = t0;
         boolean pad = ParakeetJa.tailPad(global);
+        ParakeetJa.setCtcCheck(ParakeetJa.ctcCheck(global));   //magi.365
         ParakeetJa.Result r = parakeet.transcribe(pad ? ParakeetJa.padded(data.data, ParakeetJa.TAIL_PAD_MILLIS) : data.data);
         if (r == null) return false;   //logged: Whisper recognises this part
+        //magi.365 (setting parakeetCtcCheck): the CTC head's opinion. A second sentence the transducer stopped before is
+        //added from it; numbers that differ between the two heads are logged (the text keeps the transducer's).
+        //Not when the transducer wrote nothing: an empty part goes the noise / Whisper way below as before
+        if (r.ctcText != null) {
+            String add = r.text.isEmpty() ? null : CtcCheck.tailToAdd(r.text, r.ctcTail);
+            boolean numbers = CtcCheck.numbersDiffer(r.text, r.ctcText);
+            android.util.Log.i("asr_ctc", "tail=" + (add == null ? "none" : add.length() + " chars added") + (numbers ? " numbers differ "
+                    + CtcCheck.numbers(r.text) + " / ctc " + CtcCheck.numbers(r.ctcText) : "")
+                    + " | tdt: " + nie.translator.rtranslator.tools.PrivacyLog.text(r.text.isEmpty() ? "(none)" : r.text)
+                    + " / ctc: " + nie.translator.rtranslator.tools.PrivacyLog.text(r.ctcText.isEmpty() ? "(none)" : r.ctcText));
+            if (add != null) r = r.withText(CtcCheck.withTail(r.text, add));
+        }
         //magi.293: the padded / unpadded comparison (parakeet_tail, magi.259-290) removed: the padding was measured, the
         //second encoder run only cost CPU
         //magi.246 (Ken 12-11: quiet Japanese not recognised): the model leaves quiet speech out (trained to give nothing

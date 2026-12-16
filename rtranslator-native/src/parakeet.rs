@@ -45,7 +45,18 @@ pub struct Output {
     pub joint_runs: usize,
     /// names put in by CTC word spotting
     pub spotted: usize,
+    /// magi.365 (CTC_CHECK on and a CTC head): the CTC head's greedy text over the whole part, and the part of it
+    /// after the transducer's last written frame (the whole CTC text when the transducer wrote nothing)
+    pub ctc_text: Option<String>,
+    pub ctc_tail: String,
 }
+
+/// magi.365: the CTC head read as a second opinion on every part (setting parakeetCtcCheck, off by default). The
+/// transducer decodes with a prediction network that can stop writing after a pause (the habit of models trained on
+/// broadcast speech: the second sentence left out, device 12-16 14:35:20); the CTC head of the same encoder decides
+/// each frame on its own, so what it wrote after the transducer's last written frame is what the transducer skipped.
+/// No threshold to tune: the model's own two heads are compared.
+pub static CTC_CHECK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn floats(path: &std::path::Path) -> Result<Vec<f32>, String> {
     let b = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -225,6 +236,11 @@ impl Parakeet {
 
     /// greedy TDT decoding as ParakeetJa.transcribe (split decoder)
     pub fn decode(&self, enc: &[f32], d: usize, len: usize, hw: Option<&mut Hotwords>) -> Result<(String, f64, usize, usize, usize), String> {
+        self.decode_last(enc, d, len, hw).map(|(a, b, c, e, f, _)| (a, b, c, e, f))
+    }
+
+    /// decode, with the frame of the last written piece (None: nothing written)
+    fn decode_last(&self, enc: &[f32], d: usize, len: usize, hw: Option<&mut Hotwords>) -> Result<(String, f64, usize, usize, usize, Option<usize>), String> {
         let n_tok = self.vocab_size + 1;
         let mut text = String::new();
         let (mut log_sum, mut tokens) = (0f64, 0usize);
@@ -235,6 +251,7 @@ impl Parakeet {
         let mut pred = self.predict(last, &vec![0f32; st], &vec![0f32; st])?;
         let (mut pred_runs, mut joint_runs) = (1usize, 0usize);
         let (mut t, mut emitted) = (0usize, 0usize);
+        let mut last_frame: Option<usize> = None;
         let mut boosted = Vec::new();
         while t < len {
             let one = self.joint_run(enc[t * d..(t + 1) * d].to_vec(), 1, d, &pred[0])?;
@@ -273,6 +290,7 @@ impl Parakeet {
                 for k in 0..n_tok { z += (logits[k] as f64 - mx).exp(); }
                 log_sum += -z.ln();
                 tokens += 1;
+                last_frame = Some(t);
                 if tok < self.vocab.len() { text.push_str(&self.vocab[tok]); }
                 if let Some(h) = hw.as_deref_mut() { h.emitted(tok); }
                 last = tok;
@@ -284,7 +302,7 @@ impl Parakeet {
             if step > 0 { t += step; emitted = 0; } else if tok == self.blank || emitted >= MAX_SYMBOLS { t += 1; emitted = 0; }
         }
         let out = text.replace('\u{2581}', " ").trim().to_string();
-        Ok((out, if tokens == 0 { 0.0 } else { log_sum / tokens as f64 }, tokens, pred_runs, joint_runs))
+        Ok((out, if tokens == 0 { 0.0 } else { log_sum / tokens as f64 }, tokens, pred_runs, joint_runs, last_frame))
     }
 
     pub fn transcribe(&self, pcm: &[f32], hw: Option<&mut Hotwords>) -> Result<Output, String> { self.transcribe_valid(pcm, usize::MAX, hw) }
@@ -297,12 +315,21 @@ impl Parakeet {
         let (enc, d, len) = self.encode(mel, frames)?;
         let t2 = std::time::Instant::now();
         let mut hw = hw;
-        let (mut text, log_prob, tokens, pred_runs, joint_runs) = self.decode(&enc, d, len, hw.as_deref_mut())?;
+        let (mut text, log_prob, tokens, pred_runs, joint_runs, last_frame) = self.decode_last(&enc, d, len, hw.as_deref_mut())?;
         let mut spotted = 0;
-        if let Some(h) = hw.as_deref() { if h.names() > 0 { (text, spotted) = self.spot(&enc, d, len, h, text); } }
+        let lp = if self.ctc.is_some() && (CTC_CHECK.load(std::sync::atomic::Ordering::Relaxed)
+            || hw.as_deref().is_some_and(|h| h.names() > 0)) { self.ctc_logprobs(&enc, d, len) } else { None };
+        if let (Some(h), Some(lp)) = (hw.as_deref(), lp.as_ref()) { if h.names() > 0 { (text, spotted) = self.spot(lp, len, h, text); } }
+        let (ctc_text, ctc_tail) = match lp.as_ref() {
+            Some(lp) if CTC_CHECK.load(std::sync::atomic::Ordering::Relaxed) => {
+                let (all, tail) = self.ctc_greedy(lp, len, last_frame);
+                (Some(all), tail)
+            }
+            _ => (None, String::new()),
+        };
         let t3 = std::time::Instant::now();
         let ms = |a: std::time::Instant, b: std::time::Instant| (b - a).as_millis() as u64;
-        Ok(Output { text, log_prob, feat_ms: ms(t0, t1), enc_ms: ms(t1, t2), dec_ms: ms(t2, t3), frames: len, tokens, pred_runs, joint_runs, spotted })
+        Ok(Output { text, log_prob, feat_ms: ms(t0, t1), enc_ms: ms(t1, t2), dec_ms: ms(t2, t3), frames: len, tokens, pred_runs, joint_runs, spotted, ctc_text, ctc_tail })
     }
 }
 
@@ -313,11 +340,11 @@ pub const SPOT_GAP: f32 = -5.0;
 impl Parakeet {
     /// CTC word spotting (Andrusenko & Laptev, Interspeech 2024): for each name, the frames where the CTC head finds
     /// it almost as likely as what it heard; what the greedy CTC path wrote there is replaced in the text by the name
-    fn spot(&self, enc: &[f32], d: usize, len: usize, hw: &Hotwords, text: String) -> (String, usize) {
-        let Some((w, bias)) = &self.ctc else { return (text, 0) };
+    /// the CTC head's log probabilities [len][V+1], or None without a head
+    fn ctc_logprobs(&self, enc: &[f32], d: usize, len: usize) -> Option<Vec<f32>> {
+        let (w, bias) = self.ctc.as_ref()?;
         let nv = bias.len();
-        if len == 0 || w.len() != nv * d { return (text, 0); }
-        let blank = nv - 1;
+        if len == 0 || w.len() != nv * d { return None; }
         let mut lp = vec![0f32; len * nv];
         let threads = crate::onnx::pool::cpu_count().clamp(1, 8);
         let per = len.div_ceil(threads);
@@ -335,6 +362,36 @@ impl Parakeet {
                 });
             }
         });
+        Some(lp)
+    }
+
+    /// magi.365: the greedy CTC text of the whole part and of the frames after `last` (all of it when None)
+    fn ctc_greedy(&self, lp: &[f32], len: usize, last: Option<usize>) -> (String, String) {
+        let nv = self.ctc.as_ref().map(|c| c.1.len()).unwrap_or(0);
+        if nv == 0 || lp.len() < len * nv { return (String::new(), String::new()); }
+        let blank = nv - 1;
+        let (mut all, mut tail) = (String::new(), String::new());
+        let mut prev = blank;
+        for t in 0..len {
+            let r = &lp[t * nv..(t + 1) * nv];
+            let b = (0..nv).fold(0, |b, i| if r[i] > r[b] { i } else { b });
+            if b != blank && b != prev && b < self.vocab.len() {
+                all.push_str(&self.vocab[b]);
+                // a piece the CTC head begins two frames or more after the transducer's last one: not a shifted copy
+                // of the transducer's last piece (the two heads place a piece up to a frame apart)
+                if last.is_none_or(|l| t > l + 1) { tail.push_str(&self.vocab[b]); }
+            }
+            prev = b;
+        }
+        let clean = |s: String| s.replace('\u{2581}', " ").trim().to_string();
+        (clean(all), clean(tail))
+    }
+
+    fn spot(&self, lp: &[f32], len: usize, hw: &Hotwords, text: String) -> (String, usize) {
+        let Some((_, bias)) = &self.ctc else { return (text, 0) };
+        let nv = bias.len();
+        if len == 0 || lp.len() < len * nv { return (text, 0); }
+        let blank = nv - 1;
         let best: Vec<usize> = (0..len).map(|t| { let r = &lp[t * nv..(t + 1) * nv]; (0..nv).fold(0, |b, i| if r[i] > r[b] { i } else { b }) }).collect();
         let mut text = text;
         let mut n = 0;
