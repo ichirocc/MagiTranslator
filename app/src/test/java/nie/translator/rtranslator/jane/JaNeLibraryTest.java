@@ -309,6 +309,10 @@ public class JaNeLibraryTest {
         gu.putUser("目", "आँखा"); gu.putUser("額", "निधार"); gu.putUser("希望", "चाहना");
         eq("[希望=चाहना?]", gu.termsJaNe("8兆円の確保を目指す防衛省。増額の希望", null, 8).toString(), "目/額 inside 目指す/増額 are not terms");
         eq("[目=आँखा?]", gu.termsJaNe("目が赤い", null, 8).toString(), "目 on its own is");
+        // From MPtranslation: 錠 after a numeral is a tablet hint; 施錠 is not
+        eq("[錠=गोली?]", gu.termsJaNe("2錠飲んでください", null, 8).toString(), "2錠: tablet hint");
+        eq("[錠=गोली?]", gu.termsJaNe("半錠ずつです", null, 8).toString(), "半錠: tablet hint");
+        eq("[]", gu.termsJaNe("ドアを施錠します", null, 8).toString(), "施錠: no tablet");
         eq("[चाहना]", gu.userPreferred("目指す防衛省。増額の希望").toString(), "userPreferred: 目/額 inside compounds skipped");
         // magi.239: 4万5千 / 50万 as one number, येनको as yen
         eq("およそ45000円", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("およそ4万5千円"), "4万5千 -> 45000");
@@ -816,6 +820,18 @@ public class JaNeLibraryTest {
         eq(PhraseBook.keyJa("痛いですか"), PhraseBook.keyJa("痛いですか？"), "か question with or without ?");
         yes(!PhraseBook.keyNe("मलाई दुख्छ।").equals(PhraseBook.keyNe("मलाई दुख्छ?")), "ne statement vs question");
         yes(PhraseBook.keyNe("धन्यवाद, ठीक छ।").equals(PhraseBook.keyNe("धन्यवाद, ठिक छ")), "ne phrase key folds ी/ि");
+        {
+            // a yes/no question must not get the statement of the same words
+            PhraseBook qmark = new PhraseBook();
+            qmark.add("大丈夫です。", "ठिक छ।", false);
+            qmark.add("お元気ですか。", "तपाईंलाई कस्तो छ", false);
+            qmark.add("はい。", "हजुर।", false);
+            eq("大丈夫です。", qmark.lookupNeJa("ठिक छ"), "phrase: statement for statement");
+            eq(null, qmark.lookupNeJa("ठिक छ?"), "phrase: question not answered with a statement");
+            eq("お元気ですか。", qmark.lookupNeJa("तपाईंलाई कस्तो छ?"), "phrase: question entry still used for a question");
+            eq(null, qmark.lookupJaNe("はい？"), "phrase: ja question not given a statement");
+            eq("हजुर।", qmark.lookupJaNe("はい"), "phrase: ja statement found");
+        }
         yes(TranslationValidator.validateJaToNe("もう少し待ってください。", "कृपया पर्खन सकियो।", null).toString().contains("HARD ADVERB_REVERSED"), "もう少し as finished");
         yes(TranslationValidator.validateJaToNe("ペンを貸してください。", "कलम सापटी लिनुहोस्।", null).toString().contains("HARD DIRECTION_REVERSED"), "lend request as borrow");
         yes(!TranslationValidator.validateJaToNe("ペンを貸してください。", "कलम सापटी दिनुहोस्।", null).toString().contains("DIRECTION_REVERSED"), "lend kept");
