@@ -132,6 +132,12 @@ public class PhraseSplitTest {
         yes(!PhraseSplit.jaContinues("大丈夫ですか？"), "a question ends it");
         yes(!PhraseSplit.jaContinues(""), "empty: nothing to wait for");
         yes(PhraseSplit.jaContinues("倉庫から必要な"), "必要な: a noun follows");
+        //magi.345: the recogniser's full stop at a cut after a particle
+        yes(PhraseSplit.jaContinues("古田さんを三人で。"), "「古田さんを三人で。」 goes on");
+        yes(PhraseSplit.withoutCutPeriod("古田さんを三人で。").equals("古田さんを三人で"), "its full stop goes before the join");
+        yes(!PhraseSplit.jaContinues("ちょっと待って。"), "「待って。」 is a request");
+        yes(!PhraseSplit.jaContinues("だから。") && !PhraseSplit.jaContinues("私も。"), "から / も with a full stop end it");
+        yes(PhraseSplit.withoutCutPeriod("お願いします。").equals("お願いします。"), "a sentence keeps its full stop");
         // a noise read as a short word is dropped; a confident short reply is kept
         yes(PhraseSplit.isNoise("おか", -0.85) && PhraseSplit.isNoise("アクラル", -1.33), "noise: おか / アクラル (device magi.30)");
         yes(!PhraseSplit.isNoise("はい", -0.2) && !PhraseSplit.isNoise("はい。", -0.3), "a short reply is kept");
@@ -220,6 +226,16 @@ public class PhraseSplitTest {
         yes(PhraseSplit.partTooLong(26194 * 16, 16000), "a 26 s part is over the part cap");
         yes(!PhraseSplit.partTooLong(12631 * 16, 16000), "a 12.6 s part is not");
         yes(!PhraseSplit.partTooLong(1, 0), "no sample rate, no cap");
+        //the lead-in heard twice (device 12-16, TV voice): 「…中村さんめん」 + 「村さんです…」
+        yes(PhraseSplit.dropOverlap("株式会社の中村大学SESからまかげて 中村さんめん", "村さんですよろしくお願いいたします")
+                .equals("ですよろしくお願いいたします"), "the repeated 村さん is dropped");
+        yes(PhraseSplit.dropOverlap("古田さんを三人で。", "ベッドに移動します。").equals("ベッドに移動します。"), "no overlap: kept");
+        yes(PhraseSplit.dropOverlap("お願いします。", "お願いします。").equals("お願いします。"), "a part said again is kept");
+        yes(PhraseSplit.dropOverlap("はい。", "はい、わかりました").equals("はい、わかりました"), "two characters are not taken");
+        yes(PhraseSplit.dropOverlap("車椅子からベッドに", "ベッドに移乗します").equals("移乗します"), "the end heard again");
+        yes(PhraseSplit.dropOverlap("ベッドに移乗してから食事をします", "ベッドにもどります").equals("ベッドにもどります"),
+                "words far from the end are not the lead-in");
+        yes(PhraseSplit.dropOverlap(null, "あいう").equals("あいう") && PhraseSplit.dropOverlap("あいう", "") .isEmpty(), "empty sides");
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

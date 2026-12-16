@@ -188,7 +188,56 @@ public final class PhraseSplit {
     public static boolean jaContinues(String text) {
         if (text == null) return false;
         String t = text.trim();
+        if (JA_CUT_PERIOD.matcher(t).find()) return true;
         return !t.isEmpty() && !JA_SENTENCE_END.matcher(t).find() && JA_CONTINUES.matcher(t).find();
+    }
+
+    /**
+     * A case particle with a full stop after it: the recogniser ends every part with 。, also one cut in the middle
+     * of a sentence (device magi.345 12-16 15:08: 「古田さんを三人で。」 was translated alone as फुरुता जी त्रिजोडी मिलेर।,
+     * its 「ベッドに移動します」 came in the next part). Not て (「待って。」 is a request) nor から / の / も (「だから。」
+     * 「行くの。」 「私も。」 end a sentence).
+     */
+    private static final java.util.regex.Pattern JA_CUT_PERIOD = java.util.regex.Pattern.compile(
+            "(を|に|が|で|と|へ|まで|けど|ので|のに|ながら|ように|ための|という)[。．.]\\s*$");
+
+    /** the text without a full stop put at the cut after a case particle (see {@link #jaContinues}), to be joined */
+    public static String withoutCutPeriod(String text) {
+        if (text == null) return null;
+        String t = text.trim();
+        return JA_CUT_PERIOD.matcher(t).find() ? t.replaceAll("[。．.]\\s*$", "") : text;
+    }
+
+    /** the shortest repeated start taken for the lead-in heard twice (two characters are often a real repetition) */
+    static final int OVERLAP_MIN_CHARS = 3;
+    /** the longest one looked for */
+    static final int OVERLAP_MAX_CHARS = 10;
+    /** the repeated words end at most this many characters before the end of the previous part (its cut syllable) */
+    static final int OVERLAP_END_SLACK = 4;
+
+    /**
+     * The next part of a recording without the words it heard again: each part starts with the last 0.5 s before
+     * its cut (the lead-in, so a word cut there is not lost), and when that was speech, its words come out twice.
+     * Device 12-16 (TV voice, n to n): 「…中村さんめん」 then 「村さんですよろしくお願いいたします」 (shown and translated
+     * as मुरा जी हुँ). The start of {@code next} is dropped when it is found at the end of {@code prev} (3 to 10
+     * characters, ending within the last 4, which may be the cut syllable misheard). A repeated part as a whole is
+     * kept (the speaker said it again).
+     */
+    public static String dropOverlap(String prev, String next) {
+        if (prev == null || next == null) return next;
+        String p = prev.trim().replaceAll("[。．.、，,！!？?\\s]+$", "");
+        String n = next.trim();
+        if (p.isEmpty() || n.isEmpty()) return next;
+        String tail = p.length() > OVERLAP_MAX_CHARS + OVERLAP_END_SLACK ? p.substring(p.length() - OVERLAP_MAX_CHARS - OVERLAP_END_SLACK) : p;
+        for (int k = Math.min(OVERLAP_MAX_CHARS, n.length()); k >= OVERLAP_MIN_CHARS; k--) {
+            String head = n.substring(0, k);
+            if (!head.matches("[^。．.、，,！!？?\\s]+")) continue;
+            int at = tail.lastIndexOf(head);
+            if (at < 0 || at + k < tail.length() - OVERLAP_END_SLACK) continue;
+            String rest = n.substring(k).replaceAll("^[。．.、，,\\s]+", "");
+            return rest.isEmpty() ? next : rest;
+        }
+        return next;
     }
 
     /** a recognised text this short ... */
