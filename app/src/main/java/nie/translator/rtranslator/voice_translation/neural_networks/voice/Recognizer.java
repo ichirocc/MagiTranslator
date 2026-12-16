@@ -2666,6 +2666,17 @@ public class Recognizer extends NeuralNetworkApi {
                 while (recentJa.size() > RECENT_JA_RESULTS) recentJa.removeFirst();
             }
         }
+        //magi.367 (setting asrCompareTail, off by default): magi.365's CTC check across recognizers. The other recognizer's
+        //second sentence that the kept text stopped before is added, and numbers the two heard differently are logged
+        if (!p.drop && !agree && w != null && gf != null && text[0] != null && !UNDEFINED_TEXT.equals(text[0])
+                && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean("asrCompareTail", false)) {
+            String other = p.gemini ? w : gf;
+            String add = CtcCheck.tailFromOther(text[0], other);
+            boolean numbers = CtcCheck.numbersDiffer(text[0], other, add);
+            android.util.Log.i("asr_compare", "tail=" + (add == null ? "none" : add.length() + " chars added") + (numbers ? " numbers differ "
+                    + CtcCheck.numbers(text[0]) + " / other " + CtcCheck.numbers(other) : ""));
+            if (add != null) text[0] = CtcCheck.withTail(text[0], add);
+        }
     }
 
     /** file name of the last saved Japanese part that was kept (recognised, not noise): the GenAI probe's input */

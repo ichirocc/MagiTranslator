@@ -432,6 +432,8 @@
     <string name="preference_description_parakeet_parallel">On (default): the next part is recognised at once while a translation is generated. Off: recognition waits for the translation (up to 6 s).</string>
     <string name="preference_title_parakeet_tail_pad">Parakeet keeps the last word</string>
     <string name="preference_description_parakeet_tail_pad">On (default): 0.5 s of silence is added after each part, so a last word spoken right before the cut is not left out.</string>
+    <string name="preference_title_asr_compare_tail">Complete with the other recognizer</string>
+    <string name="preference_description_asr_compare_tail">Off by default. Works when two recognizers are compared: a sentence the kept text stopped before is added from the other one, and numbers the two heard differently are written in the log (tag asr_compare).</string>
     <string name="preference_title_parakeet_ctc_check">Check Parakeet with its second head</string>
     <string name="preference_description_parakeet_ctc_check">Off by default. Parakeet\'s CTC head reads every part too: a sentence the recognizer stopped before (after a pause) is added from it, and numbers the two heads heard differently are written in the log (tag asr_ctc).</string>
     <string name="preference_title_plamo_short_history">Shorter conversation history</string>
