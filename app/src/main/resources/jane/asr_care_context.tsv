@@ -1,6 +1,7 @@
 # magi.344 (setting jaTransferContext, off by default): 移乗 misheard where the sentence alone cannot tell.
 # Applied only when the current text or a recent Japanese text (the last few parts) holds a seat/transfer word.
 # Format: context regex TAB pattern TAB replacement. A bad line is skipped.
-# Not after これ/それ/この/その (これ以上して) or a number or count (3回以上して).
+# Not after これ/それ/この/その (これ以上して) a number with up to 3 non-hiragana characters of unit (3回以上して, 1時間以上して, 何週間以上),
+# or a count word.
 # 「以上します」「異常しましょう」「委譲して」: after the transfer was being talked about, the word before する is 移乗
-(ベッド|べッド|ベット|車椅子|車いす|車イス|くるまいす|ブレーキ|フットレスト|アームレスト|ポータブルトイレ|ストレッチャー|スライディングボード|移乗)	(?<!これ|それ|あれ|この|その|あの)(?<![0-9０-９〇一二三四五六七八九十百千回人個分度つ枚歳年日時割%％])(以上|異常|移譲|委譲|異状|医常)(を)?(?=して|します|しま|しよう|する|させ|お願い|手伝)	移乗$2
+(ベッド|べッド|ベット|車椅子|車いす|車イス|くるまいす|ブレーキ|フットレスト|アームレスト|ポータブルトイレ|ストレッチャー|スライディングボード|移乗)	(?<!これ|それ|あれ|この|その|あの)(?<![0-9０-９〇一二三四五六七八九十百千数何][^、。\s\u3040-\u309F]{0,3})(?<![回人個分度つ枚歳年日時割%％])(以上|異常|移譲|委譲|異状|医常)(を)?(?=して|します|しま|しよう|する|させ|お願い|手伝)	移乗$2

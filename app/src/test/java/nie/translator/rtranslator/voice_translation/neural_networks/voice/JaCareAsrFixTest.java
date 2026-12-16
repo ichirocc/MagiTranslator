@@ -19,6 +19,9 @@ public class JaCareAsrFixTest {
         eq("じゃあ以上しましょう。", JaCareAsrFix.fixWithContext("じゃあ以上しましょう。", "お茶を飲みましょう。"));
         eq("これ以上しないでください。", JaCareAsrFix.fixWithContext("これ以上しないでください。", "ベッドで休みます。"));
         eq("3回以上してください。", JaCareAsrFix.fixWithContext("3回以上してください。", "ベッドで体操します。"));
+        eq("1時間以上してから戻ります。", JaCareAsrFix.fixWithContext("1時間以上してから戻ります。", "ベッドで休みます。"));
+        eq("二週間以上してください。", JaCareAsrFix.fixWithContext("二週間以上してください。", "車椅子で散歩。"));
+        eq("10キロ以上します。", JaCareAsrFix.fixWithContext("10キロ以上します。", "車椅子の重さ。"));
         eq("以上です。", JaCareAsrFix.fixWithContext("以上です。", "車椅子を片付けました。"));
         eq("血圧に異常はありません。", JaCareAsrFix.fixWithContext("血圧に異常はありません。", "ベッドで測りました。"));
         diaperChangeAndPressureSore();
