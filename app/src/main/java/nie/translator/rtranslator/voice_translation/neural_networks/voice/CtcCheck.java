@@ -35,7 +35,19 @@ public final class CtcCheck {
         while (m.find()) words++;
         if (words < 2) return null;
         if (tdt != null && strip(tdt).endsWith(strip(tail))) return null;   // already there
-        return tail;
+        // magi.366 (desk check): the CTC head can place the transducer's last word a few frames later, so the tail may
+        // start with it (「行きました」 + tail 「したよ」): the part already written is taken off the tail's start
+        String rest = tail;
+        if (tdt != null) {
+            String t = strip(tdt), u = strip(tail);
+            for (int k = Math.min(t.length(), u.length()); k > 0; k--) {
+                if (t.endsWith(u.substring(0, k))) { rest = dropLeading(tail, k); break; }
+            }
+        }
+        int left = 0;
+        Matcher r = WORD.matcher(rest);
+        while (r.find()) left++;
+        return left < 2 ? null : rest.replaceFirst("^[\\s。、，．,.？！?!]+", "").trim();
     }
 
     /** the transducer's text with the tail added (a full stop between them when the text ends a sentence without one) */
@@ -57,10 +69,30 @@ public final class CtcCheck {
         return out;
     }
 
-    /** true when both heads wrote numbers and they differ (not when one wrote none: a number in a dropped tail) */
+    /** true when both heads wrote numbers and they differ (not when one wrote none: a number in a dropped tail).
+     *  magi.366: {@code ctcTail}, the CTC text after the transducer's last piece, is left out of the comparison, so a
+     *  dropped second sentence with a number in it is not counted as a misheard number */
+    public static boolean numbersDiffer(String tdt, String ctc, String ctcTail) {
+        String c = ctc == null ? "" : ctc.trim();
+        String t = ctcTail == null ? "" : ctcTail.trim();
+        if (!t.isEmpty() && c.endsWith(t)) c = c.substring(0, c.length() - t.length());
+        return numbersDiffer(tdt, c);
+    }
+
+    /** true when both heads wrote numbers and they differ (not when one wrote none) */
     public static boolean numbersDiffer(String tdt, String ctc) {
         List<String> a = numbers(tdt), b = numbers(ctc);
         return !a.isEmpty() && !b.isEmpty() && !a.equals(b);
+    }
+
+    /** {@code s} without its first {@code n} characters that are not spaces or punctuation */
+    private static String dropLeading(String s, int n) {
+        int i = 0;
+        while (i < s.length() && n > 0) {
+            if (!strip(String.valueOf(s.charAt(i))).isEmpty()) n--;
+            i++;
+        }
+        return s.substring(i);
     }
 
     private static String strip(String s) { return s.replaceAll("[\\s。、，．,.？！?!]", ""); }

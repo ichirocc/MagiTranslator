@@ -1944,7 +1944,7 @@ public class Recognizer extends NeuralNetworkApi {
         //Not when the transducer wrote nothing: an empty part goes the noise / Whisper way below as before
         if (r.ctcText != null) {
             String add = r.text.isEmpty() ? null : CtcCheck.tailToAdd(r.text, r.ctcTail);
-            boolean numbers = CtcCheck.numbersDiffer(r.text, r.ctcText);
+            boolean numbers = CtcCheck.numbersDiffer(r.text, r.ctcText, r.ctcTail);
             android.util.Log.i("asr_ctc", "tail=" + (add == null ? "none" : add.length() + " chars added") + (numbers ? " numbers differ "
                     + CtcCheck.numbers(r.text) + " / ctc " + CtcCheck.numbers(r.ctcText) : "")
                     + " | tdt: " + nie.translator.rtranslator.tools.PrivacyLog.text(r.text.isEmpty() ? "(none)" : r.text)
