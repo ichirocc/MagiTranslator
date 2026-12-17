@@ -42,6 +42,13 @@ public class VoicingTest {
         if (lv < Voicing.VOICED) { System.out.println("FAIL 100 Hz vowel " + lv); failed++; }
         System.out.println("fan " + ff + " fan(short) " + fs + " 100 Hz vowel " + lv);
         System.out.println("tone " + t + " noise " + z + " pulses " + v + " silence " + s + " late word " + fl + " hiss " + fh);
+        //magi.385: a voiced read across the ring's wrap (end < begin) is the same read as when it does not wrap
+        short[] ring = new short[sr];
+        int wb = sr - sr / 10, we = sr / 10;   // 0.2 s across the end of the ring
+        for (int k = 0; k < sr / 5; k++) ring[(wb + k) % sr] = (short) (8000 * Math.sin(2 * Math.PI * 180 * k / sr));
+        double wrapped = Voicing.periodicity(ring, wb, we, sr);
+        if (wrapped < Voicing.VOICED) { System.out.println("FAIL wrapped read " + wrapped); failed++; }
+        System.out.println("wrapped read " + wrapped);
         if (failed > 0) { System.out.println(failed + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

@@ -1003,3 +1003,16 @@ magi.371 のコミットが §83 を挙げていたが、本文が書かれて�
 - onStop: 省電力の受信の解除、状態表示を待機に戻す（点滅と秒数の Runnable を止める）、ハンドラの全消去、手動録音の取り消し（画面が消えただけのときは続ける、magi.324）、サービスからの切断が揃っている。
 - 属性の答えが画面を離れた後に来た場合は無視する（magi.214）。
 - 読み上げの ID は常にメッセージ ID（数字）なので、Long.parseLong は失敗しない。
+
+## §98 精読: Recorder の補助クラス（PhraseSplit・NoiseGate・AudioRing・Beamformer・HighPass・SpectralLevel・Voicing・MicAbGate、計1,050行）（magi.385 に同梱）
+
+観点は「リングバッファの添字（折り返し）」「ゼロ除算・空入力」「部分の長さの下限と上限」。
+
+修正（magi.385）
+1. Voicing.periodicity(short[], begin, end) は直線の範囲だけを読む前提で、Recorder はリングの添字をそのまま渡している。折り返しをまたぐ読み取り（end < begin）では1フレームも読まれずに 0 を返し、その読み取りは「無声」に数えられた。リング1周（約31秒）に1回、そこに重なった短い返事（はい）は有声の読み取りが 0 になり、部分ごと雑音として捨てられうる（unvoicedPart）→ 折り返すときは直線に写してから測る。VoicingTest に折り返しの読み取りを追加（修正前は 0.0 で失敗、修正後は 0.99998 で合格）。
+
+問題なし
+- NoiseGate.rms・SpectralLevel.level は折り返しを数えて扱う（end == 長さでも止まる）。AudioRing は短い読み取り・折り返し・最古の音の上書きを扱う（単体テストあり）。
+- PhraseSplit: quietestCut は部分の最低長（4秒）より前では切らない。trimLead・leadInSamples・silenceKeepSamples は長さを超えない。partVoicing は最大32件で古いものから捨てる。
+- Beamformer: 遅れの探索は配列の内側に収まり（r[i−d]、d は ±searchLag ≤ MAX_LAG）、相関が低いときは遅れを変えない。
+- HighPass: 2次の Butterworth（Q=1/√2）。シーン変更で作り直す（係数は 16 kHz で、サンプルレートも 16 kHz のみ）。
