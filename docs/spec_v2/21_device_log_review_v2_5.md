@@ -882,3 +882,5 @@ magi.371 のコミットが §83 を挙げていたが、本文が書かれて�
 端末側のお願いの整理: 村役場と地名5語は magi.364 の内蔵辞書にあるので端末での追加は不要。
 
 確認: BusyClockTest・PlamoTest はローカルで全件成功。サービスと画面の変更はコンパイルできないため波括弧の数と呼び出し元（onBusy / notifyBusyState）を照合し、ビルドは CI。
+
+追記（magi.380）: asrCompareTail はオーナー判断（推奨どおり）で AdoptedFlags.HIDDEN に入れ、オフ・非表示にした。比較モード（asrCompareJa）を戻すときは一緒に戻す。
