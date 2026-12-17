@@ -104,15 +104,17 @@ public class Recorder {
 
     /** magi.376 (desk check): the room's raw level while the gate reads the denoised one, for what is compared with
      *  raw samples (amplitudeThreshold: 3x the background) and the dead-microphone check (a quiet room reads ~0
-     *  denoised and was taken for a dead microphone) */
-    private final NoiseGate rawRoom = new NoiseGate();
+     *  denoised and was taken for a dead microphone).
+     *  magi.378 (desk check of the A/B): told what the live gate is told, where it is told (manual mode: a read the VAD
+     *  hears as speech is not the room, magi.292; it took every read, so the speaker's own voice raised the background and
+     *  the threshold their voice had to pass), and forgotten when the gate forgets the room (it was at every listening start) */
+    private final NoiseGate rawRoom;   //magi.378: the live gate's ratio (made with it in the constructor)
     private double lastRawLevel = 0;
 
     /** the level the noise gate reads for buffer[begin..end) (audio thread); lastRawLevel is set too */
     private double gateLevel(short[] buffer, int begin, int end) {
         lastRawLevel = NoiseGate.rms(buffer, begin, end);
         if (!gateDenoised) return lastRawLevel;
-        if (!isSystemSpeaking) rawRoom.observe(lastRawLevel);
         return spectralLevel.level(buffer, begin, end);
     }
 
@@ -212,6 +214,7 @@ public class Recorder {
         this.global = global;
         // n to n: the speakers are 1-3 m away, their voice is less above the room's sound than at the phone
         this.noiseGate = new NoiseGate(global.isGroupVoiceMode() ? NoiseGate.GROUP_SPEECH_RATIO : NoiseGate.NEAR_SPEECH_RATIO);
+        this.rawRoom = new NoiseGate(global.isGroupVoiceMode() ? NoiseGate.GROUP_SPEECH_RATIO : NoiseGate.NEAR_SPEECH_RATIO);   //magi.378
         this.micAb = MicAbGate.create(global, global.isGroupVoiceMode() ? NoiseGate.GROUP_SPEECH_RATIO : NoiseGate.NEAR_SPEECH_RATIO);
         headIndex = 0;
         tailIndex = 0;
@@ -843,7 +846,6 @@ public class Recorder {
         lastRecognisedSpeechMillis = 0;
         highPass.reset();   //magi.187: a new recording
         spectralLevel.reset();   //magi.375
-        rawRoom.reset();
     }
 
     /** Runs on the dying audio thread, after ProcessVoice has released everything. */
@@ -1226,8 +1228,11 @@ public class Recorder {
             double level = gateLevel(buffer, begin, end);   //magi.375
             if (lastRawLevel > windowMaxLevel) windowMaxLevel = lastRawLevel;   //for the "silence dropped" line and the dead-microphone check (raw: magi.376)
             boolean near = noiseGate.isNear(level);
-            if (micAb != null && !isSystemSpeaking) micAb.read(level, isVoice, near, noiseGate, false);
-            if (!isSystemSpeaking) noiseGate.observe(level);   // the app's own voice is not the room's sound
+            if (micAb != null && !isSystemSpeaking) micAb.read(level, isVoice, near, noiseGate, false, gateDenoised);
+            if (!isSystemSpeaking) {   // the app's own voice is not the room's sound
+                noiseGate.observe(level);
+                if (gateDenoised) rawRoom.observe(lastRawLevel);   //magi.378: as the live gate
+            }
             boolean nearSpeech = numberOfThreshold <= 0 && isVoice && near;
             boolean confirmed = noiseGate.startConfirmed(nearSpeech);
             //magi.217: automatic mode counts speech and voiced reads too (device 12-09 16:15-16:16: three ja+ne parts
@@ -1254,13 +1259,16 @@ public class Recorder {
             // utterance ran to the 29 s cap (device 2026-12-02: a 2 s sentence ended 28 s after the press)
             double level = gateLevel(buffer, begin, end);   //magi.375
             if (lastRawLevel > windowMaxLevel) windowMaxLevel = lastRawLevel;   //for the "silence dropped" line and the dead-microphone check (raw: magi.376)
-            if (gateResetPending) { gateResetPending = false; noiseGate.reset(); if (micAb != null) micAb.reset(); Log.i(TAG, "noise gate reset (listening again)"); }
+            if (gateResetPending) { gateResetPending = false; noiseGate.reset(); rawRoom.reset(); if (micAb != null) micAb.reset(); Log.i(TAG, "noise gate reset (listening again)"); }
             boolean near = noiseGate.isNear(level);
             boolean voiceHeard = vad != null && anySpeechChunk(buffer, begin, end);
             //magi.292: a read the VAD hears as speech is not the room's quiet level (a speaker under the threshold next
             //to a TV raised it with their own voice: desk sim TV 450 + speaker 600, heard 4% -> 68%)
-            if (micAb != null && !isSystemSpeaking) micAb.read(level, voiceHeard, near, noiseGate, true);
-            if (!isSystemSpeaking) noiseGate.observe(level, voiceHeard);
+            if (micAb != null && !isSystemSpeaking) micAb.read(level, voiceHeard, near, noiseGate, true, gateDenoised);
+            if (!isSystemSpeaking) {
+                noiseGate.observe(level, voiceHeard);
+                if (gateDenoised) rawRoom.observe(lastRawLevel, voiceHeard);   //magi.378: as the live gate (magi.292)
+            }
             if (near && voiceHeard) {
                 long t = System.currentTimeMillis();
                 //magi.212: the first speech since the last cut (the minimum part length counts from here)

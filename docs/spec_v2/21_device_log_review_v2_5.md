@@ -824,3 +824,28 @@
 - Glossary.nameTablets: 日→ネパール語のみ、「飲」を含み、数字・漢数字・半＋「錠」があり、薬の語が無いとき文頭に「錠剤を」を足す。何錠・数錠は対象外。テスト5件は妥当。
 - 足すのは翻訳への入力だけで、吹き出しの表示（shownText）は変わらない。フレーズ帳に「錠飲」を含む項目は無く、ヒットを逃すことはない。
 - 誤りなし。軽微（未修正）: ①最初の「数字＋錠」だけを見るので、「何錠飲みましたか。2錠飲んで」は補われない ②ログの見出しが「dialect / standardised」のままで、方言の変換と区別できない ③複数文の発話でも文頭に足す。
+
+## §88 机上検証: A/B 評価（magi.320〜322 と、その後の変更との関係, 2026-12-17）
+
+対象: AbCompare（音声認識 Parakeet と Gemini、翻訳 PLaMo と Nano）、MicAbGate（マイクのゲート上限）、評価用の設定（既定値に戻すボタン、ログの config 行）。
+
+修正（magi.378）
+1. 翻訳 A/B の Nano の時間に、先に始まった音声認識 A/B（Gemini）の待ちが混ざっていた。2種類の比較が1本の待ちスレッドを共有していたため。速度の平均（speed_vs_nano の nano）も遅く出る → 種類ごとに待ちスレッドを分けた。
+2. PLaMo の時間（speed_vs_nano の plamo、A/B 行の plamo_ms）を依頼の開始から数えていた。本番の Nano（nanoJaNe）が答えなかったときは、その待ち（最大6.5秒）が PLaMo の時間に入る → PLaMo を呼んでいた時間だけを数える。表示までの時間（metrics translation ms=）は今まで通り。
+3. A/B の Nano の訳に NeWordFix（magi.283）がかかっていなかった。本番の Nano にはかかるので、same= と記録される訳が本番と違った → 同じようにかける。
+4. 本番の Nano が同じ文を試して使えなかったとき、A/B がもう一度 Nano に聞いていた（AICore を2回使う） → 聞き直さず「tried live」と記録。
+5. 音声認識 A/B は Parakeet が採用した区間だけを比べていた。自信がない・何も書かなかった区間（Whisper に回る難しい区間）は Gemini で読まれず、比較が Parakeet に有利だった → その区間も比べ、kept=0/1 で区別。
+6. マイク A/B: 場面制御（magi.372）の「話し声」場面では本番のゲート（A）も上限1200になり、A と B が同じになる。雑音除去（magi.375）がオンだと、生の音量で決めた B の上限1200を雑音除去後の音量に当てていた。どちらもログに出ていなかった → mic_ab 行に A_cap（A の上限）と levels（raw / denoised / mixed）を追加。
+7. 雑音除去オン時の生の背景（magi.376 の rawRoom）: 手動モードで話者の声の区間も部屋の音として数えていた（magi.292 で直した不具合と同じ型。声が背景を押し上げ、声が越えるべきしきい値が上がる）。聞き始めるたびに忘れてもいた（本番のゲートは覚えたまま） → 本番のゲートと同じ場所・同じ条件・同じ比率で学習し、同じときに忘れる。
+8. 「設定（試験・評価用）を既定値に戻す」: magi.221 以降に追加した試験スイッチ13個（Parakeet・PLaMo・話題・場面・雑音除去など）が戻らなかった。説明文は「音声認識・翻訳エンジン…の切り替えを戻す」 → 追加。新しいスイッチの入れ忘れを防ぐ FlagDefaultsTest を CI に追加（画面の全スイッチが「戻す・利用者のもの・採用/保留」のどれかにあること、戻すスイッチが config 行にあること）。
+9. ログの config 行（A/B でログを分ける行）に jaTransferContext（magi.344）と plamoBusyLastTurn（magi.348）が無かった → 追加。
+
+該当なし
+- 音声認識 A/B と本番の比較モード（asrCompareJa）で Gemini を2回呼ぶ: asrCompareJa は AdoptedFlags でオフに固定され、画面にもないので起きない。
+
+ログを読むときの注意
+- magi.320〜377 の ab_compare の gemini_ms / nano_ms / plamo_ms と speed_vs_nano は 1・2 の偏りを含むので、速度の比較に使わない。文字の比較では、翻訳の same= だけが 3 の影響を受ける。
+- ab_compare の gemini_ms は「Parakeet の結果から Gemini の答えまで」で、AICore の順番待ちを含む。Gemini の処理時間だけなら metrics の「asr engine=gemini ... ms=」を見る。
+- A/B を取る前に「設定（試験・評価用）を既定値に戻す」を押し、比べる設定だけをオンにする。
+
+確認: FlagDefaultsTest（10項目、修正前の設定では失敗）、NoiseGateTest、MicAbGate の行（仮の stub で出力を確認）、AbCompare は仮の stub でコンパイル。アプリ全体のビルドは CI。

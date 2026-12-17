@@ -222,6 +222,8 @@ jobs:
           java -cp /tmp/jtnv nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrArbiterTest   # Gemini vs Whisper pick
           javac -d /tmp/jthp app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/HighPass.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/HighPassTest.java
           java -cp /tmp/jthp nie.translator.rtranslator.voice_translation.neural_networks.voice.HighPassTest   # 80 Hz high-pass on the microphone audio (magi.187)
+          javac -encoding UTF-8 -d /tmp/jtfd app/src/test/java/nie/translator/rtranslator/settings/FlagDefaultsTest.java
+          java -cp /tmp/jtfd nie.translator.rtranslator.settings.FlagDefaultsTest   # magi.378: every trial switch reset, kept or adopted; the config line
           java -cp /tmp/jt nie.translator.rtranslator.downloader.ZipSafetyTest
           java -cp /tmp/jt nie.translator.rtranslator.downloader.ModelSourcesTest   # pinned model hashes, no upstream URL
           java -cp /tmp/jt nie.translator.rtranslator.downloader.ModelStoreTest     # atomic install, rollback, manifest signature
