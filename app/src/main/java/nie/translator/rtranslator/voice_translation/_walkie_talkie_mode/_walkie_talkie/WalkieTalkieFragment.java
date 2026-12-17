@@ -131,7 +131,9 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         rightMicrophone.initialize(null, view.findViewById(R.id.leftLineR), view.findViewById(R.id.centerLineR), view.findViewById(R.id.rightLineR));
         leftMicLanguage = view.findViewById(R.id.textButton1);
         rightMicLanguage = view.findViewById(R.id.textButton2);
-        busyLabel = view.findViewById(R.id.textButtonPlaceHolder);   //magi.197: 認識中… / 翻訳中… for the operator
+        //magi.374 (desk check): the label under the centre mic (自動), not the layout's invisible placeholder: the status of
+        //magi.197 / 370 / 371 was written to a view never shown
+        busyLabel = view.findViewById(R.id.textButton3);   //magi.197: 認識中… / 翻訳中… for the operator
         settingsButton = view.findViewById(R.id.settingsButton);
         boolean group = getArguments() != null && getArguments().getBoolean("group", false);
         int titleRes = group ? R.string.title_fragment_group : R.string.title_fragment_walkie_talkie;
@@ -998,9 +1000,10 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
             long ms = android.os.SystemClock.elapsedRealtime() - (rec ? busySince : busyLeftIdle);
             boolean stuck = ms >= (rec ? STUCK_RECOGNIZING_MS : STUCK_TRANSLATING_MS);
             String s = busyLabel.getContext().getString(rec ? R.string.status_recognizing : R.string.status_translating) + " " + (ms / 1000) + "s";
-            if (stuck) {
+            if (stuck) {   //magi.374: short, to fit the 116 dp label: 「◐ 翻訳 詰まり 35s」
                 spinnerFrame = (spinnerFrame + 1) % SPINNER.length;
-                s = SPINNER[spinnerFrame] + " " + s + busyLabel.getContext().getString(R.string.status_stuck);
+                s = SPINNER[spinnerFrame] + " " + busyLabel.getContext().getString(rec ? R.string.status_recognizing_short : R.string.status_translating_short)
+                        + busyLabel.getContext().getString(R.string.status_stuck) + " " + (ms / 1000) + "s";
             }
             busyLabel.setText(s);
             if (stuck) busyLabel.setTextColor(0xFFE53935);
