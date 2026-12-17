@@ -575,13 +575,22 @@ public final class PlamoTranslator {
                                            List<PlamoPrompt.Turn> ex, JaNeTranslator.Candidate first) throws Exception {
         JaNeTranslator.Candidate plain;
         try {
-            plain = candidate(ex.isEmpty() ? "plamo" : "plamo+examples", src, tgt, text, ex, terms, required);
+            try {
+                plain = candidate(ex.isEmpty() ? "plamo" : "plamo+examples", src, tgt, text, ex, terms, required);
+            } catch (java.io.IOException tooLong) {
+                // examples can take the prompt over the context budget: then without them (a cancel is passed on)
+                String why = tooLong.getMessage();
+                if (ex.isEmpty() || (why != null && why.contains("cancel"))) throw tooLong;
+                draftPrefix.setLength(0);
+                plain = candidate("plamo", src, tgt, text, Collections.emptyList(), terms, required);
+            }
         } catch (java.io.IOException tooLong) {
-            // examples can take the prompt over the context budget: then without them (a cancel is passed on)
+            // a long input with many glossary terms can still be over the budget: then without the terms
+            // (as MPtranslation does); a cancel is passed on
             String why = tooLong.getMessage();
-            if (ex.isEmpty() || (why != null && why.contains("cancel"))) throw tooLong;
+            if (terms.isEmpty() || (why != null && why.contains("cancel"))) throw tooLong;
             draftPrefix.setLength(0);
-            plain = candidate("plamo", src, tgt, text, Collections.emptyList(), terms, required);
+            plain = candidate("plamo-noterms", src, tgt, text, Collections.emptyList(), Collections.emptyList(), required);
         } finally {
             activeDraft = null;
         }
