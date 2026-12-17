@@ -1870,13 +1870,22 @@ public class Translator extends NeuralNetworkApi {
             Log.i("translator", "translation cancelled (" + TranslationEngineErrorCode.INFERENCE_CANCELLED + ")");
             return;
         }
+        Log.e("translation_error", "translation failed: " + code);
+        postFailure(ticket, responseListener, code.toLegacyCode(), code.toString());
+    }
+
+    /**
+     * magi.383: a failure with a legacy code (also the "Madlad missing" / "languages not supported" exits, which posted
+     * the error themselves and so left a draft-first utterance's draft a draft for ever when its correction failed there).
+     */
+    private void postFailure(final TranslationCancellation.Ticket ticket, @Nullable final TranslateListener responseListener, final int legacy, final String why) {
         //magi.176: the corrected sentence could not be translated: the draft already shown becomes the result (otherwise it
         //stays a draft for ever: no speech, no next turn)
         final Plan failedPlan = activePlan;
         if (failedPlan != null && failedPlan.after != null) {
             final PendingDraft draft = pendingDrafts.remove(failedPlan.resultId);
             if (draft != null) {
-                Log.w("jafix", "correction failed (" + code + "): draft confirmed as result " + failedPlan.resultId);
+                Log.w("jafix", "correction failed (" + why + "): draft confirmed as result " + failedPlan.resultId);
                 mainHandler.post(() -> {
                     if (ticket.isCancelled()) return;
                     if (draft.listener != null) draft.listener.onTranslatedText(draft.text, draft.translated, draft.synonyms, failedPlan.resultId, true, draft.type, draft.in, draft.out);
@@ -1885,8 +1894,6 @@ public class Translator extends NeuralNetworkApi {
                 return;
             }
         }
-        Log.e("translation_error", "translation failed: " + code);
-        final int legacy = code.toLegacyCode();
         if (responseListener != null) {
             mainHandler.post(() -> { if (!ticket.isCancelled()) responseListener.onFailure(new int[]{legacy}, 0); });
         } else {
@@ -2077,11 +2084,7 @@ public class Translator extends NeuralNetworkApi {
             //Nepali needs Madlad: fail clearly instead of feeding Nepali to a model that cannot handle it
             if(("ne".equals(inputLanguage.getCode()) || "ne".equals(outputLanguage.getCode())) && performMode != MADLAD && performMode != MADLAD_CACHE){
                 Log.e("translation_error", "Nepali requires the Madlad model, download it in Models Manager");
-                if (responseListener != null) {
-                    mainHandler.post(() -> { if (!ticket.isCancelled()) responseListener.onFailure(new int[]{ErrorCodes.ERROR_MISSING_MADLAD}, 0); });   //not for a cancelled request
-                } else {
-                    mainHandler.post(() -> { if (!ticket.isCancelled()) notifyError(new int[]{ErrorCodes.ERROR_MISSING_MADLAD}, 0); });   //not for a cancelled request
-                }
+                postFailure(ticket, responseListener, ErrorCodes.ERROR_MISSING_MADLAD, "ERROR_MISSING_MADLAD");   //magi.383: through postFailure (a correction's draft is confirmed)
                 return;
             }
 
@@ -2108,11 +2111,7 @@ public class Translator extends NeuralNetworkApi {
                 if(!fallback){
                     Log.e("translation_error", "languages not supported");
                     // if the performMode and mode models don't support the input or output language we interrupt the translation and launch an error
-                    if (responseListener != null) {
-                        mainHandler.post(() -> { if (!ticket.isCancelled()) responseListener.onFailure(new int[]{ErrorCodes.ERROR_LANGUAGE_NOT_SUPPORTED}, 0); });   //not for a cancelled request
-                    } else {
-                        mainHandler.post(() -> { if (!ticket.isCancelled()) notifyError(new int[]{ErrorCodes.ERROR_LANGUAGE_NOT_SUPPORTED}, 0); });   //not for a cancelled request
-                    }
+                    postFailure(ticket, responseListener, ErrorCodes.ERROR_LANGUAGE_NOT_SUPPORTED, "ERROR_LANGUAGE_NOT_SUPPORTED");   //magi.383: through postFailure (a correction's draft is confirmed)
                     return;
                 }
             }
