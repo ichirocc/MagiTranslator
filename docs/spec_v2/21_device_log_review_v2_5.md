@@ -939,3 +939,17 @@ magi.371 のコミットが §83 を挙げていたが、本文が書かれて�
 - performTextTranslationLocked は Exception と OutOfMemoryError だけを受け止める。それ以外の Error（例: UnsatisfiedLinkError）では答えが返らず、作業スレッドも終わる。めったに起きないので保留。
 - translateDraftFirst の遅い経路で、translateInternal が投入を拒否すると（destroy の後だけ）、translating の数が1つ残る。
 - PlamoTranslator 本体（916行）、ONNX のデコーダ（executeCacheDecoder ほか）は未精読。次の回で読む。
+
+## §94 精読: PLaMo（PlamoTranslator 916行・PlamoEngine 275行）
+
+読んだ範囲: translate / jaToNe / neToJa / run / retry / bySentenceIfDropped / candidate / translatePieces / capLength / complete / warmUp / history 系（remember・cutHistoryIfOver・expireHistory・addTurnJaNe・lastTurn）/ rescued / copiedTurn・repeatsLastShort / PlamoEngine.complete・loopCut・wholeUtf8・DraftBridge。観点は「取り消しが取り消しのまま伝わるか」「スロットとキャッシュの目安がずれないか」「履歴の上限」「長文の切り方」「同時実行」。
+
+結果: 直すべき不具合なし（アプリの変更なし・版上げなし）。
+- 取り消し: 再試行・語の表を外した再試行・Madlad による救済のどれも "cancel" を含む例外は投げ直す。ループ検出で止めた場合は途中までの文を返すが、取り消された依頼は Translator 側の throwIfCancelled で止まる。
+- 同時実行: complete / close / setAdapter は同じロックで、閉じた後は "engine closed"。暖機は履歴を1回だけ写し取って使う（magi.212）。
+- 長文の切り方（capLength）: 切る位置は必ず1以上進み、文字の途中（virama の後・結合記号の前・サロゲートの間）では切らない。
+- 履歴: 追加・設定変更・5分経過のどれでも上限を守る。会話を消した後に終わった翻訳は、新しい会話に入らない（conversationAtStart）。
+
+気づいた点（直していない・害なし）
+- 暖機中に翻訳が履歴を切り詰めると、cachedTurns の目安が古い値で上書きされうる。目安にすぎず、エンジンは一致する接頭部を毎回自分で探すので、結果は変わらない（読み直しが少し増えるだけ）。
+- setHistory は同期していない。呼び出しは初期化時だけ。
