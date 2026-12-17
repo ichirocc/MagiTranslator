@@ -2319,6 +2319,7 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     private void rememberContext(String text, String languageCode, double score) {
+        rememberTopic(text, languageCode, score);   //magi.369
         boolean on = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(AsrContextTerms.KEY, false);
         AsrContextTerms.enabled = on;
         if (!on) { AsrContextTerms.get().clear(); return; }
@@ -2329,6 +2330,27 @@ public class Recognizer extends NeuralNetworkApi {
         int hits = AsrContextTerms.get().hits(text, now, dict);
         AsrContextTerms.get().add(text, score, now);
         android.util.Log.i("result", "context words: " + AsrContextTerms.get().terms(now, dict).size() + " (hits in this text: " + hits + ")");
+    }
+
+    /** magi.369 (setting asrTopicTerms, off by default): the texts the topic of the last minutes is read from */
+    private void rememberTopic(String text, String languageCode, double score) {
+        boolean on = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(AsrTopicTerms.KEY, false);
+        AsrTopicTerms.enabled = on;
+        if (!on) { AsrTopicTerms.clear(); return; }
+        if (!AsrTopicTerms.hasSections()) {
+            java.util.List<AsrTopicTerms.Section> all = new java.util.ArrayList<>();
+            for (String f : new String[]{"jane/terms_builtin_ja_ne.tsv", "jane/terms_builtin_ja_vi.tsv"}) {
+                try (java.io.Reader r = new java.io.InputStreamReader(global.getAssets().open(f), java.nio.charset.StandardCharsets.UTF_8)) {
+                    all.addAll(AsrTopicTerms.parse(r));
+                } catch (java.io.IOException e) {
+                    android.util.Log.w("asr_topic", f + " not read: " + e.getClass().getSimpleName());
+                }
+            }
+            AsrTopicTerms.setSections(all);
+            android.util.Log.i("asr_topic", all.size() + " topic sections");
+        }
+        if (text == null || UNDEFINED_TEXT.equals(text) || !"ja".equals(bareLanguage(languageCode)) || score < PromptContext.MIN_SCORE) return;
+        AsrTopicTerms.add(text, System.currentTimeMillis());
     }
 
     /** Japanese care words misheard as homophones (ベッドに異常して -> 移乗して), fixed before anyone sees the text */
