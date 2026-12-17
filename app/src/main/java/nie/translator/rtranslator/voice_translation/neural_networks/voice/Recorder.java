@@ -860,12 +860,14 @@ public class Recorder {
             } else if (reopenRecord) {
                 //magi.210: a silenced recording: a new AudioRecord (executeStart opens one when there is none)
                 reopenRecord = false;
-                pendingStart = false;
                 executeStopAudioRecord();
                 releaseNoiseSuppressor();
                 if (mAudioRecord != null) mAudioRecord.release();
                 mAudioRecord = null;
-                executeStart();
+                //magi.384 (desk check): only when the start the reopen asked for still stands. A stop() between the
+                //reopen and this exit (a tap, manual mode turned on) clears pendingStart, and the microphone was started
+                //again anyway, recording after the person had stopped it
+                if (pendingStart) executeStart();
             } else if (recordBroken) {
                 recordBroken = false;
                 executeStopAudioRecord();
