@@ -158,6 +158,7 @@ public class Global extends Application {
         nie.translator.rtranslator.tools.CrashLog.install(this);  //keeps the last crash for Settings > show log
         mainHandler = new Handler(Looper.getMainLooper());
         nie.translator.rtranslator.npu.NpuProbe.schedule(this, mainHandler);   //magi.193: NNAPI measurement, once per version
+        nie.translator.rtranslator.tools.SceneLog.init(this);   //magi.362: background-sound log (off by default)
         nie.translator.rtranslator.tools.AudioDump.init(this);  //optional: the recognised Japanese audio for debugging
         nie.translator.rtranslator.tools.PrivacyLog.init(this);  //no conversation content in release logs
         //first line of every log: which build and device (a log alone tells what was running)
@@ -182,7 +183,7 @@ public class Global extends Application {
             nie.translator.rtranslator.settings.AdoptedFlags.apply(sp);   //magi.182: A/B-adopted flags always on, retired ones held
             StringBuilder c = new StringBuilder("config");
             for (String k : new String[]{"cpuSplitLanes", "cpuAdaptiveShare", "geluNeon", "npuEncoder", "npuStage1", "micNoiseSuppressor", "micVoiceRecognition", "micBeamform", "markRecognition", "parakeetJa", "parakeetNameBoost", "asrContextTerms", "parakeetTailPad", "parakeetParallel", "parakeetNative", "parakeetShadowJa", "earlySourceBubble", "whisperReducedRam", "useTatoeba", "walkieTalkieAutoTTS", "isMicAutomatic",
-                    "saveRecognitionAudio", "logConversationText", "geminiJaAsr", "androidJaAsr", "asrCompareJa", "abCompareAsr", "abCompareTranslation", "abCompareMic", "dualCutInput", "geminiViAsr", "nanoJaNe", "nanoJaVi", "jaFixDraft"}) {
+                    "saveRecognitionAudio", "sceneLog", "sceneControl", "gateDenoised", "plamoShortHistory", "plamoTightJaCap", "parakeetCtcCheck", "asrCompareTail", "asrTopicTerms", "logConversationText", "geminiJaAsr", "androidJaAsr", "asrCompareJa", "abCompareAsr", "abCompareTranslation", "abCompareMic", "dualCutInput", "geminiViAsr", "nanoJaNe", "nanoJaVi", "jaFixDraft"}) {
                 Object v = sp.getAll().get(k);
                 c.append(' ').append(k).append('=').append(v == null ? "default" : v);
             }

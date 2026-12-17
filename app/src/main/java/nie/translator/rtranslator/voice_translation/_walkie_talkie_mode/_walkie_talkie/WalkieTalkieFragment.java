@@ -131,7 +131,9 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         rightMicrophone.initialize(null, view.findViewById(R.id.leftLineR), view.findViewById(R.id.centerLineR), view.findViewById(R.id.rightLineR));
         leftMicLanguage = view.findViewById(R.id.textButton1);
         rightMicLanguage = view.findViewById(R.id.textButton2);
-        busyLabel = view.findViewById(R.id.textButtonPlaceHolder);   //magi.197: 認識中… / 翻訳中… for the operator
+        //magi.374 (desk check): the label under the centre mic (自動), not the layout's invisible placeholder: the status of
+        //magi.197 / 370 / 371 was written to a view never shown
+        busyLabel = view.findViewById(R.id.textButton3);   //magi.197: 認識中… / 翻訳中… for the operator
         settingsButton = view.findViewById(R.id.settingsButton);
         boolean group = getArguments() != null && getArguments().getBoolean("group", false);
         int titleRes = group ? R.string.title_fragment_group : R.string.title_fragment_walkie_talkie;
@@ -976,18 +978,57 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
     private CharSequence busyLabelIdleText;
     private android.animation.ObjectAnimator busyPulse;
 
+    // magi.370: the seconds in the state, counted on the screen, and a stuck warning past STUCK_*_MS. A frozen screen
+    // stops the pulse and the count; a stuck engine keeps them going while the seconds grow past the warning
+    static final long STUCK_RECOGNIZING_MS = 20_000, STUCK_TRANSLATING_MS = 30_000;
+    private int busyState = nie.translator.rtranslator.voice_translation.VoiceTranslationService.BUSY_IDLE;
+    private long busySince = 0;
+    /** magi.371 (desk check): when the app last left idle. A translation's seconds are counted from here: speech
+     *  recognised meanwhile (state back to recognising) no longer starts them again at 0, so a stuck translation under
+     *  continuous talk reaches the warning */
+    private long busyLeftIdle = 0;
+    private int spinnerFrame = 0;
+    /** magi.371: a turning circle while stuck (red), one frame every SPINNER_MS */
+    private static final String[] SPINNER = {"◐", "◓", "◑", "◒"};
+    private static final long SPINNER_MS = 250;
+    private android.content.res.ColorStateList busyLabelColors;
+    private final android.os.Handler busyTicker = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable busyTick = new Runnable() {
+        @Override public void run() {
+            if (busyLabel == null || busyState == nie.translator.rtranslator.voice_translation.VoiceTranslationService.BUSY_IDLE) return;
+            boolean rec = busyState == nie.translator.rtranslator.voice_translation.VoiceTranslationService.BUSY_RECOGNIZING;
+            long ms = android.os.SystemClock.elapsedRealtime() - (rec ? busySince : busyLeftIdle);
+            boolean stuck = ms >= (rec ? STUCK_RECOGNIZING_MS : STUCK_TRANSLATING_MS);
+            String s = busyLabel.getContext().getString(rec ? R.string.status_recognizing : R.string.status_translating) + " " + (ms / 1000) + "s";
+            if (stuck) {   //magi.374: short, to fit the 116 dp label: 「◐ 翻訳 詰まり 35s」
+                spinnerFrame = (spinnerFrame + 1) % SPINNER.length;
+                s = SPINNER[spinnerFrame] + " " + busyLabel.getContext().getString(rec ? R.string.status_recognizing_short : R.string.status_translating_short)
+                        + busyLabel.getContext().getString(R.string.status_stuck) + " " + (ms / 1000) + "s";
+            }
+            busyLabel.setText(s);
+            if (stuck) busyLabel.setTextColor(0xFFE53935);
+            else if (busyLabelColors != null) busyLabel.setTextColor(busyLabelColors);
+            busyTicker.postDelayed(this, stuck ? SPINNER_MS : 1000);
+        }
+    };
+
     private void showBusy(int state) {
         if (busyLabel == null) return;
         if (busyLabelIdleText == null) busyLabelIdleText = busyLabel.getText();
+        if (busyLabelColors == null) busyLabelColors = busyLabel.getTextColors();
+        busyTicker.removeCallbacks(busyTick);
+        if (state != busyState) busySince = android.os.SystemClock.elapsedRealtime();
+        if (busyState == nie.translator.rtranslator.voice_translation.VoiceTranslationService.BUSY_IDLE && state != busyState) busyLeftIdle = busySince;
+        busyState = state;
         if (state == nie.translator.rtranslator.voice_translation.VoiceTranslationService.BUSY_IDLE) {
             if (busyPulse != null) busyPulse.cancel();
             busyPulse = null;
             busyLabel.setAlpha(1f);
+            busyLabel.setTextColor(busyLabelColors);
             busyLabel.setText(busyLabelIdleText);
             return;
         }
-        busyLabel.setText(state == nie.translator.rtranslator.voice_translation.VoiceTranslationService.BUSY_RECOGNIZING
-                ? R.string.status_recognizing : R.string.status_translating);
+        busyTick.run();
         if (busyPulse == null) {
             busyPulse = android.animation.ObjectAnimator.ofFloat(busyLabel, "alpha", 1f, 0.35f);
             busyPulse.setDuration(600);

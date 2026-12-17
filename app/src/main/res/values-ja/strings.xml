@@ -86,7 +86,7 @@
     <string name="description_start_walkietalkie">音声翻訳を開始</string>
     <string name="description_manage_mozilla_button">高速モードの言語を管理</string>
     <string name="notification_channel_name">バックグラウンド動作の通知</string>
-    <string name="privacy_check_box"><a href="https://github.com/niedev/RTranslator/blob/v2.00/privacy/Privacy_Policy_en.md">プライバシーポリシー</a>を読んだことを確認します</string>
+    <string name="privacy_check_box"><a href="https://github.com/ichirocc/MagiTranslator/blob/main/privacy/Privacy_Policy_MagiTranslator_ja.md">プライバシーポリシー</a>を読んだことを確認します</string>
     <string name="toast_working_background">MagiTranslatorはバックグラウンドで動作します</string>
     <string name="toast_download_completed">ダウンロードが完了しました</string>
     <string name="toast_download_error">ダウンロード中にエラーが発生しました。MagiTranslatorを開いて再試行してください</string>
@@ -295,6 +295,8 @@
     <string name="preference_dialog_name_hints">読点（、）で区切ります。例: 古田さん、山田さん。よく出る聞き違いは = の後に / 区切りで: 古田=フルタ/フルッタ</string>
     <string name="preference_title_log_text">ログに会話の文章を出す</string>
     <string name="preference_description_log_text">認識した日本語・ベトナム語・ネパール語と翻訳文をログに書き、端末内にも保存します（約1MBまで。後で誤認識を調べるため。「ログを消す」で削除）。不要なときはオフに。</string>
+    <string name="preference_title_scene_log">周りの音をログに出す</string>
+    <string name="preference_description_scene_log">話した区間ごとに、周りの音の大きさ・低い音の多さ・後ろで別の声がしているか と、場所の推定（静か／乗り物／人の声／騒がしい）をログに書きます。数値だけで、音声は保存しません</string>
     <string name="preference_title_save_audio">認識した音声（元の発話）を保存</string>
     <string name="preference_description_save_audio">日本語・ベトナム語・ネパール語の発話ごとに元の音声を「ダウンロード/MagiTranslator」へ保存(圧縮m4a・1秒約3KB)し、ファイル名をログに書きます（誤認識を後で調べるため。新しい500件・合計20MBまで）。会話が録音されるので不要なときはオフに。</string>
     <string name="preference_title_cpu_split">（試験）認識と翻訳でCPUを分け合う</string>
@@ -333,6 +335,9 @@
     <string name="preference_description_gelu_neon">Whisperの計算の一部（GELU）をArm NEONで4つずつ行います。結果は同じで、速さだけが変わります（A/B評価用：ログの「Encoder done in」を比べます）。【再起動が必要】アプリを完全に終了して開き直すと反映されます。</string>
     <string name="status_recognizing">認識中…</string>
     <string name="status_translating">翻訳中…</string>
+    <string name="status_stuck"> 詰まり</string>
+    <string name="status_recognizing_short">認識</string>
+    <string name="status_translating_short">翻訳</string>
     <string name="preference_title_early_source_bubble">聞き取った日本語を先に表示</string>
     <string name="preference_description_early_source_bubble">認識が終わった時点で、聞き取った文を「…」付きの吹き出しで先に出し、訳ができたら同じ吹き出しに入れます。</string>
     <string name="preference_title_mic_noise_suppressor">端末の雑音抑制を使う（評価中）</string>
@@ -379,6 +384,18 @@
     <string name="preference_title_parakeet_tail_pad">Parakeetで文末を聞き逃さない</string>
     <string name="preference_description_parakeet_tail_pad">オン（標準）：区切りの直後まで話していたとき、最後の一言（「足をね」など）が抜けないよう、後ろに0.5秒の無音を足して認識します。</string>
     <string name="preference_title_plamo_busy_last_turn">混雑時も直前の1文を渡す</string>
+    <string name="preference_title_gate_denoised">発話の検出だけ定常的な雑音を除く</string>
+    <string name="preference_description_gate_denoised">標準はオフ。換気扇・エアコン・エンジンのような続く雑音を除いた音で発話を検出し、小さな声も拾えるようにします。音声認識には元の音を渡します（雑音除去は認識を悪くするため）。ログ recorder の speech start … (denoised; raw …)。</string>
+    <string name="preference_title_scene_control">環境音に合わせてマイクを調整する</string>
+    <string name="preference_description_scene_control">標準はオフ。車内（エンジンのうなり）では低い音を高めに切り（150Hz）、テレビや人の話し声が後ろにあるときは、ノイズゲートが話し声より上がらないようにします。2回続けて同じ場面なら切り替え、3回違えば戻します（ログ scene_ctl / recorder）。</string>
+    <string name="preference_title_asr_topic_terms">話題に合わせて認識の語を選ぶ</string>
+    <string name="preference_description_asr_topic_terms">標準はオフ。音声認識が優先する辞書の語（最大800語）を、直近3分の話題（医療・介護・調理・地名など）の語から選びます。語の表は話題が変わったときだけ作り直します（ログ asr_topic）。</string>
+    <string name="preference_title_asr_compare_tail">もう一方の音声認識で補う</string>
+    <string name="preference_description_asr_compare_tail">標準はオフ。2つの音声認識を比べているときに働きます。採用した方が落とした2文目をもう一方から補い、数字が違ったときはログ（asr_compare）に書きます。</string>
+    <string name="preference_title_parakeet_ctc_check">Parakeet をもう一つの出力で確かめる</string>
+    <string name="preference_description_parakeet_ctc_check">標準はオフ。Parakeet のもう一つの出力（CTC）でも聞き取り、間の後で落ちた2文目を補います。2つの出力で数字が違ったときはログ（asr_ctc）に書きます。</string>
+    <string name="preference_title_plamo_short_history">会話の履歴を短くする</string>
+    <string name="preference_description_plamo_short_history">標準はオフ。オンにすると、PLaMo に渡す会話の履歴を直前の1ターン（200文字まで）にします（オフは最大6ターン・500文字）。訳す前の読み込みが短くなります。オン・オフでログの時間と訳を比べてください。</string>
     <string name="preference_title_plamo_tight_ja_cap">日本語への訳の長さ上限を短くする</string>
     <string name="preference_description_plamo_tight_ja_cap">標準はオフ。オンにすると、ネパール語・ベトナム語から日本語への訳を「48＋原文の文字数」トークンで打ち切り、同じ語の繰り返しが起きたときに早く止まります。学習データの訳はすべてこの範囲に収まります。</string>
     <string name="preference_description_plamo_busy_last_turn">標準はオフ。オンにすると、前の文の翻訳待ちで会話履歴なしになった短い文（10字以下）にも、直前の1文とその訳を渡します。重さの話の後の「数十キロ」をキログラムと読めるようになります。その文の訳が0.5秒ほど遅くなります。</string>

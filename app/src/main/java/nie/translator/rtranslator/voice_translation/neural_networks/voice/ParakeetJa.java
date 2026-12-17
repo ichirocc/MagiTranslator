@@ -58,6 +58,18 @@ final class ParakeetJa {
         final long featMs, encMs, decMs;
         final int frames, tokens;
 
+        /** magi.365 (setting parakeetCtcCheck): the CTC head's text, and what it wrote after the transducer's last
+         *  piece; null / "" with the check off */
+        String ctcText = null, ctcTail = "";
+
+        /** the same result with another text (the CTC tail added) */
+        Result withText(String t) {
+            Result r = new Result(t, score, featMs, encMs, decMs, frames, tokens);
+            r.ctcText = ctcText;
+            r.ctcTail = ctcTail;
+            return r;
+        }
+
         Result(String text, double score, long featMs, long encMs, long decMs, int frames, int tokens) {
             this.text = text; this.score = score; this.featMs = featMs; this.encMs = encMs; this.decMs = decMs; this.frames = frames; this.tokens = tokens;
         }
@@ -149,6 +161,19 @@ final class ParakeetJa {
     private static native long nativeLoad(String dir);
     private static native long nativeSetNames(long handle, String[] names, String[] terms);
     private static native String nativeTranscribe(long handle, float[] pcm, int valid, double[] stats);
+    private static native void nativeSetCtcCheck(boolean on);
+
+    /** magi.365 setting (off by default): the CTC head of the same encoder as a second opinion on each part (native only) */
+    static final String KEY_CTC_CHECK = "parakeetCtcCheck";
+
+    static boolean ctcCheck(Context c) {
+        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_CTC_CHECK, false);
+    }
+
+    /** passes the setting to the native decoder before a part; no effect without the native library */
+    static void setCtcCheck(boolean on) {
+        try { nativeSetCtcCheck(on); } catch (UnsatisfiedLinkError ignored) { }
+    }
     private static native void nativeFree(long handle);
     private volatile long nativeHandle = 0;
 
@@ -315,7 +340,9 @@ final class ParakeetJa {
         if (names.equals(hotwordNames) && terms.equals(hotwordTerms)) return;
         long h = nativeHandle;
         if (h != 0) {
+            long t0 = android.os.SystemClock.elapsedRealtime();
             long r = nativeSetNames(h, names.toArray(new String[0]), terms.toArray(new String[0]));
+            Log.i(TAG, "favoured table rebuilt in " + (android.os.SystemClock.elapsedRealtime() - t0) + " ms");   //magi.369
             if (r < 0) { Log.w(TAG, "favoured names not set (native " + r + ")"); return; }
             hotwordNames = new java.util.ArrayList<>(names);
             hotwordTerms = new java.util.ArrayList<>(terms);
@@ -340,9 +367,20 @@ final class ParakeetJa {
             double[] st = new double[9];
             String text = nativeTranscribe(h, pcm, valid, st);
             if (text == null) { Log.w(TAG, "native decoding failed"); return null; }
+            String ctcText = null, ctcTail = "";
+            int sep = text.indexOf('\u001f');
+            if (sep >= 0) {   //magi.365: text US ctc US tail
+                String[] f = text.split("\u001f", -1);
+                text = f[0];
+                ctcText = f.length > 1 ? f[1] : "";
+                ctcTail = f.length > 2 ? f[2] : "";
+            }
             Log.i(TAG, "decoding: " + (long) st[6] + " prediction runs, " + (long) st[7] + " joint runs for " + (long) st[4]
                     + " frames (native)" + (st[8] > 0 ? ", " + (long) st[8] + " name(s) by CTC spotting" : ""));
-            return new Result(text, st[0], (long) st[1], (long) st[2], (long) st[3], (int) st[4], (int) st[5]);
+            Result res = new Result(text, st[0], (long) st[1], (long) st[2], (long) st[3], (int) st[4], (int) st[5]);
+            res.ctcText = ctcText;
+            res.ctcTail = ctcTail;
+            return res;
         }
         if (encoder == null || melFb == null) { Log.w(TAG, "transcribe after close"); return null; }   //magi.266
         long t0 = System.currentTimeMillis();

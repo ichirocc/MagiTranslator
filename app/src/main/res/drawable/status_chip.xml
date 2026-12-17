@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- magi.373: the status under the centre mic as a pill (認識中… / 翻訳中… / 自動) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="?attr/colorBackgroundColored" />
+    <corners android:radius="999dp" />
+</shape>

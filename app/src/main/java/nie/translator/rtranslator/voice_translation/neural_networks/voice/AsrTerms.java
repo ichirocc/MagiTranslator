@@ -25,6 +25,7 @@ public final class AsrTerms {
     static List<String> get() {
         List<String> t = terms;
         List<String> base = t != null && !t.isEmpty() ? t : CARE;
+        base = AsrTopicTerms.order(base, System.currentTimeMillis());   //magi.369: the topic decides what fits the 800
         if (!AsrContextTerms.enabled) return base;
         //magi.332: the words of the last minutes first (the native table keeps at most ParakeetHotwords.MAX_TERMS)
         List<String> ctx = AsrContextTerms.get().terms(System.currentTimeMillis(), base);   //magi.338: dictionary terms heard
