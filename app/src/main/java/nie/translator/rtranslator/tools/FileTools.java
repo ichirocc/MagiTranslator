@@ -60,20 +60,28 @@ public class FileTools {
         return byteArrayOutputStream.toByteArray();
     }
 
+    /**
+     * magi.382 (desk check): written to a temporary file and renamed when complete. Callers copy only when the file
+     * does not exist, so a copy cut short (the app killed, the storage full) left a truncated model (fasttext.ftz,
+     * sentencepiece_bpe.model) that was never copied again; the streams also stayed open on an error
+     */
     public static boolean copyAssetToInternalMemory(Context context, String assetFileName){
-        try {
-            File outFile = new File(context.getFilesDir(), assetFileName);
-            InputStream in = context.getAssets().open(assetFileName);
-            OutputStream out = new FileOutputStream(outFile);
+        File outFile = new File(context.getFilesDir(), assetFileName);
+        File part = new File(context.getFilesDir(), assetFileName + ".part");
+        try (InputStream in = context.getAssets().open(assetFileName);
+             OutputStream out = new FileOutputStream(part)) {
             copyFile(in, out);
-            in.close();
             out.flush();
-            out.close();
-            return true;
         } catch (IOException e) {
             e.printStackTrace();
+            part.delete();
             return false;
         }
+        if (!part.renameTo(outFile)) {
+            part.delete();
+            return false;
+        }
+        return true;
     }
 
     public static void copyFile(InputStream in, OutputStream out) throws IOException {

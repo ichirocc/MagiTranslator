@@ -44,7 +44,14 @@ fn strings(env: &mut JNIEnv, a: &JObjectArray) -> Vec<String> {
 pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeSetNames<'l>(mut env: JNIEnv<'l>, _: JClass, handle: jlong, names: JObjectArray<'l>, terms: JObjectArray<'l>) -> jlong {
     let Ok(n) = crate::handles::get_shared::<Native>(handle) else { return -1 };
     let (names, terms) = (strings(&mut env, &names), strings(&mut env, &terms));
-    let hw = if names.is_empty() && terms.is_empty() { None } else { Some(Hotwords::new(&names, &terms, &n.p.vocab)) };
+    // magi.382 (desk check): built from the user's names and the term tables; a panic here crossed the JNI boundary
+    // (the only Parakeet entry doing work outside catch_unwind) and aborted the app: the table set before is kept
+    let hw = if names.is_empty() && terms.is_empty() { None } else {
+        match catch_unwind(AssertUnwindSafe(|| Hotwords::new(&names, &terms, &n.p.vocab))) {
+            Ok(h) => Some(h),
+            Err(_) => { crate::log::info("parakeet_ja", "hotwords not built (panic): the previous table kept"); return -1; }
+        }
+    };
     let r = hw.as_ref().map_or(0, |h| h.names() as jlong * 100000 + h.term_count as jlong);
     *n.hw.lock().unwrap_or_else(|e| e.into_inner()) = hw;
     r
