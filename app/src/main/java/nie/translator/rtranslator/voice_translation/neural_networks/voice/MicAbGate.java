@@ -11,6 +11,10 @@ import android.util.Log;
  * utterance was dropped as silence. Every {@link #REPORT_MS} with reads: one line "mic_ab gate ..." with the reads
  * the VAD heard as voice, how many of them A and B let through, and both thresholds; when B would have taken more,
  * the cap helps; when B also takes many reads without voice, it lets the room in.
+ * magi.378 (desk check of the A/B): the line also says what A was. A_cap: the live gate's own cap in the window
+ * (SceneControl's "voices" scene, magi.372, caps it at 1200 too: A and B are then the same gate, and no difference is
+ * the cap's doing). levels: "denoised" when the gates read the level with the room's steady noise taken out
+ * (gateDenoised, magi.375), "raw" when not, "mixed" when it changed; B's 1200 was chosen on raw levels.
  */
 public final class MicAbGate {
     public static final String KEY = "abCompareMic";
@@ -19,8 +23,8 @@ public final class MicAbGate {
     static final long REPORT_MS = 10000;
 
     private final NoiseGate b;
-    private int voiceReads, aVoice, bVoice, quietReads, aQuiet, bQuiet;
-    private double aThrMax, bThrMax;
+    private int voiceReads, aVoice, bVoice, quietReads, aQuiet, bQuiet, denoisedReads;
+    private double aThrMax, bThrMax, aCapMin = Double.POSITIVE_INFINITY;
     private long since = 0;
 
     private MicAbGate(double ratio) { b = new NoiseGate(ratio, B_MAX_THRESHOLD); }
@@ -33,9 +37,10 @@ public final class MicAbGate {
 
     /**
      * One block, before the live gate observes it. {@code voiceHeard} = the VAD heard speech; {@code aNear} = the live
-     * gate's verdict; {@code observeVoice} = the live gate is told about the voice (manual mode), so B is told the same.
+     * gate's verdict; {@code observeVoice} = the live gate is told about the voice (manual mode), so B is told the same;
+     * {@code denoised} = the level is the denoised one (gateDenoised).
      */
-    public void read(double level, boolean voiceHeard, boolean aNear, NoiseGate a, boolean observeVoice) {
+    public void read(double level, boolean voiceHeard, boolean aNear, NoiseGate a, boolean observeVoice, boolean denoised) {
         long now = android.os.SystemClock.elapsedRealtime();
         if (since == 0) since = now;
         boolean bNear = b.isNear(level);
@@ -43,6 +48,8 @@ public final class MicAbGate {
         else { quietReads++; if (aNear) aQuiet++; if (bNear) bQuiet++; }
         aThrMax = Math.max(aThrMax, a.threshold());
         bThrMax = Math.max(bThrMax, b.threshold());
+        aCapMin = Math.min(aCapMin, a.maxThreshold());
+        if (denoised) denoisedReads++;
         if (observeVoice) b.observe(level, voiceHeard); else b.observe(level);
         if (now - since >= REPORT_MS) report(now);
     }
@@ -52,11 +59,19 @@ public final class MicAbGate {
             Log.i("mic_ab", "gate voice_reads=" + voiceReads + " A=" + aVoice + " B=" + bVoice
                     + " quiet_reads=" + quietReads + " A_near=" + aQuiet + " B_near=" + bQuiet
                     + " A_thr_max=" + Math.round(aThrMax) + " B_thr_max=" + Math.round(bThrMax)
-                    + " background=" + Math.round(b.background()) + " ms=" + (now - since));
-        voiceReads = aVoice = bVoice = quietReads = aQuiet = bQuiet = 0;
-        aThrMax = bThrMax = 0;
+                    + " background=" + Math.round(b.background())
+                    + " A_cap=" + (Double.isInfinite(aCapMin) ? "none" : String.valueOf(Math.round(aCapMin)))
+                    + " levels=" + (denoisedReads == 0 ? "raw" : denoisedReads == voiceReads + quietReads ? "denoised" : "mixed")
+                    + " ms=" + (now - since));
+        clearCounts();
         since = now;
     }
 
-    public void reset() { b.reset(); since = 0; voiceReads = aVoice = bVoice = quietReads = aQuiet = bQuiet = 0; aThrMax = bThrMax = 0; }
+    private void clearCounts() {
+        voiceReads = aVoice = bVoice = quietReads = aQuiet = bQuiet = denoisedReads = 0;
+        aThrMax = bThrMax = 0;
+        aCapMin = Double.POSITIVE_INFINITY;
+    }
+
+    public void reset() { b.reset(); since = 0; clearCounts(); }
 }

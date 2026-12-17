@@ -2008,6 +2008,9 @@ public class Translator extends NeuralNetworkApi {
             final boolean nanoUsed = nanoJaNe != null;
             String plamoDirect = null;
             boolean plamoViUsed = false;   //magi.300: for the engine in the log
+            //magi.378 (desk check of the A/B): PLaMo's own time, for speed_vs_nano and the A/B line. From the start of the
+            //request it also held the wait for a Nano answer that did not come (ja->ne up to 6.5 s), counted as PLaMo's
+            long plamoMs = -1;
             final boolean plamoTried = tatoebaJaNe == null && !nanoUsed && isJaNePair(inputLanguage, outputLanguage) && nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir()) != null;
             if (plamoTried) {
                 //drafts: shown at once with this result's ID (isFinal=false) and replaced by the checked result;
@@ -2027,11 +2030,13 @@ public class Translator extends NeuralNetworkApi {
                     fallbackPt.fallbackAfterNano();
                     android.util.Log.i("plamo", "fallback after Nano: translated without the conversation");
                 }
+                long plamoT0 = System.currentTimeMillis();
                 try {
                     plamoDirect = translateJaNeWithLibrary(textToTranslate, inputLanguage, outputLanguage, beamSize, JANE_PLAMO_ONLY);
                 } finally {
                     plamoDraft = null;
                 }
+                plamoMs = System.currentTimeMillis() - plamoT0;
                 ticket.throwIfCancelled();
             }
             //magi.294: Japanese <-> Vietnamese not answered by Nano or the phrase table: PLaMo before HY-MT; the user's
@@ -2042,7 +2047,9 @@ public class Translator extends NeuralNetworkApi {
             if (jaViPair && !nanoUsed && plamoDirect == null && plamoForJaVi()
                     && !(global.isUseTranslationDictionaries() && performDictionaryTranslation(textToTranslate, inputLanguage, outputLanguage) != null)
                     && !(global.isUseTatoeba() && performTatoebaTranslation(textToTranslate, inputLanguage, outputLanguage) != null)) {
+                long plamoT0 = System.currentTimeMillis();
                 plamoDirect = translateJaViWithPlamo(textToTranslate, inputLanguage.getCode(), outputLanguage.getCode());
+                plamoMs = System.currentTimeMillis() - plamoT0;
                 plamoViUsed = plamoDirect != null;
                 ticket.throwIfCancelled();
             }
@@ -2276,16 +2283,22 @@ public class Translator extends NeuralNetworkApi {
             if (textToTranslate != null && textToTranslate.length() > 0 && finalResult != null) {
                 String eng = nanoUsed ? "nano" : (plamoTried && plamoDirect != null) || plamoViUsed ? "plamo" : null;
                 if (eng != null) android.util.Log.i("metrics", SpeedVsNano.add(inputLanguage.getCode() + "->" + outputLanguage.getCode(),
-                        eng, System.currentTimeMillis() - initTime, textToTranslate.length()));
+                        eng, "plamo".equals(eng) && plamoMs >= 0 ? plamoMs : System.currentTimeMillis() - initTime, textToTranslate.length()));
             }
             //magi.320: A/B (setting abCompareTranslation): Nano translates the same sentence after PLaMo, for the log only
             if (!nanoUsed && plamoTried && plamoDirect != null && finalResult != null && "ja".equals(inputLanguage.getCode()) && "ne".equals(outputLanguage.getCode())
                     && nie.translator.rtranslator.voice_translation.neural_networks.voice.AbCompare.enabled(global, nie.translator.rtranslator.voice_translation.neural_networks.voice.AbCompare.KEY_TRANSLATION)) {
-                //magi.321: the same glossary terms and names as the live Nano path (PLaMo has them too), a fair comparison
-                java.util.List<String> abTerms = new java.util.ArrayList<>(), abRequired = new java.util.ArrayList<>();
-                nanoTerms(textToTranslate, abTerms, abRequired);
-                nie.translator.rtranslator.voice_translation.neural_networks.voice.AbCompare.translation(global, textToTranslate, finalResult, System.currentTimeMillis() - initTime,
-                        abTerms, abRequired, nanoNames(textToTranslate));
+                if (nanoJob != null) {
+                    //magi.378: the live Nano (setting nanoJaNe) was asked this sentence and gave nothing usable: asked again
+                    //it took AICore a second time for the same answer
+                    android.util.Log.i("ab_compare", "kind=translation nano tried live, not used (see the nano_jane line): not asked again");
+                } else {
+                    //magi.321: the same glossary terms and names as the live Nano path (PLaMo has them too), a fair comparison
+                    java.util.List<String> abTerms = new java.util.ArrayList<>(), abRequired = new java.util.ArrayList<>();
+                    nanoTerms(textToTranslate, abTerms, abRequired);
+                    nie.translator.rtranslator.voice_translation.neural_networks.voice.AbCompare.translation(global, textToTranslate, finalResult,
+                            plamoMs >= 0 ? plamoMs : System.currentTimeMillis() - initTime, abTerms, abRequired, nanoNames(textToTranslate));
+                }
             }
             //magi.300: ja -> vi, a number of the Japanese missing from the result (whatever engine): logged
             if ("ja".equals(inputLanguage.getCode()) && "vi".equals(outputLanguage.getCode()) && finalResult != null && textToTranslate != null) {

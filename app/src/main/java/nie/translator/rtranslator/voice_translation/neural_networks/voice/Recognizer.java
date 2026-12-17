@@ -1987,6 +1987,9 @@ public class Recognizer extends NeuralNetworkApi {
             data.parakeetEmpty = r.text.isEmpty();   //magi.250
             android.util.Log.i("parakeet_ja", (r.text.isEmpty() ? "nothing written" : "unsure (" + r.score + ")")
                     + " in " + (SystemClock.elapsedRealtime() - t0) + " ms: Whisper recognises the part");
+            //magi.378 (desk check of the A/B): the parts Parakeet is unsure of are compared too (kept=0); only the sure
+            //ones were, so Gemini was never measured on the hard parts
+            AbCompare.asr(global, data.data, r.text, SystemClock.elapsedRealtime() - t0, false);
             return false;
         }
         long ms = SystemClock.elapsedRealtime() - t0;
@@ -2001,7 +2004,7 @@ public class Recognizer extends NeuralNetworkApi {
                 + (audioMs == 0 ? 0 : Math.round(ms * 100.0 / audioMs) / 100.0) + " enc_ms=" + r.encMs + " dec_ms=" + r.decMs
                 + " frames=" + r.frames + " tokens=" + r.tokens);
         android.util.Log.i("metrics", nie.translator.rtranslator.voice_translation.neural_networks.translation.SpeedVsNano.asr("ja", "parakeet", ms, audioMs));   //magi.320
-        AbCompare.asr(global, data.data, text, ms);   //magi.320: A/B, Gemini on the same audio (log only)
+        AbCompare.asr(global, data.data, text, ms, true);   //magi.320: A/B, Gemini on the same audio (log only)
         if (data.gen != generation.get()) {
             notifyResult(UNDEFINED_TEXT, data.languageCode, 0, true);
             return true;
