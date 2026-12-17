@@ -17,3 +17,8 @@ The optional Japanese <-> Nepali model "PLaMo 3 Translate" is provided by Prefer
 PLaMo Community License (https://huggingface.co/pfnet/plamo-3-translate-0.8b/blob/main/LICENSE/en). It is not
 part of this repository or of the app package: the app downloads it from the publisher only after the user
 has accepted that license in the app.
+
+Tatoeba
+The optional "Tatoeba" sentence-pair database (downloaded only when the user turns it on in the model manager)
+contains sentences and translations from Tatoeba (https://tatoeba.org), licensed under Creative Commons
+Attribution 2.0 France (CC BY 2.0 FR, https://creativecommons.org/licenses/by/2.0/fr/).

@@ -17,11 +17,26 @@ public final class FlagDefaults {
 
     /** the evaluated switches (settings screen order) */
     public static final String[] KEYS = {
-            "earlySourceBubble", "micNoiseSuppressor", "micVoiceRecognition", "micBeamform",
+            "earlySourceBubble", "micNoiseSuppressor",
+            //magi.378 (desk check of the A/B): the switches added since magi.221 were not reset, though the button says
+            //the recognition and translation switches go back to their defaults (an evaluation after it kept them on)
+            "parakeetJa", "parakeetNameBoost", "asrContextTerms", "jaTransferContext", "plamoBusyLastTurn", "plamoTightJaCap",
+            "plamoShortHistory", "parakeetCtcCheck", "gateDenoised", "sceneControl", "asrTopicTerms", "asrCompareTail", "parakeetParallel",
+            "micVoiceRecognition", "micBeamform",
             "geminiJaAsr", "androidJaAsr", "asrCompareJa", "abCompareAsr", "abCompareTranslation", "abCompareMic", "dualCutInput", "geminiViAsr", "geminiAudioPrep",
             "nanoJaNe", "jaFixDraft", "nanoJaVi",
             "cpuSplitLanes", "cpuCores", "cpuThreads", "cpuDecoderThreads", "cpuAdaptiveShare",
             "geluNeon", "npuEncoder", "npuStage1",
+    };
+
+    /**
+     * magi.378: the user's own, kept: the conversation mode, the text size, the screen-off stop, the colouring of the
+     * text, the log settings. Every switch and list of the settings screen is in KEYS, here or in AdoptedFlags
+     * (FlagDefaultsTest checks it, so a new switch is not forgotten again).
+     */
+    public static final String[] KEPT = {
+            "conversationMode", "fontScale", "screenOffStop", "markRecognition",
+            "logConversationText", "saveRecognitionAudio", "sceneLog",
     };
 
     /** @return how many of the switches had a value of their own */

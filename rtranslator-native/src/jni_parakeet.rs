@@ -69,7 +69,10 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
                 let m = (env.get_array_length(&stats).unwrap_or(0) as usize).min(s.len());
                 let _ = env.set_double_array_region(&stats, 0, &s[..m]);
             }
-            env.new_string(o.text).map(|j| j.into_raw()).unwrap_or(std::ptr::null_mut())
+            // magi.365: with the CTC check on, the CTC head's text and its tail after the transducer's last piece follow
+            // the text, each after a unit separator (U+001F)
+            let out = match o.ctc_text { Some(c) => format!("{}\u{1f}{}\u{1f}{}", o.text, c, o.ctc_tail), None => o.text };
+            env.new_string(out).map(|j| j.into_raw()).unwrap_or(std::ptr::null_mut())
         }
         Ok(Err(e)) => { crate::log::info("parakeet_ja", &format!("native transcribe: {e}")); std::ptr::null_mut() }
         Err(_) => std::ptr::null_mut(),
@@ -79,4 +82,10 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeFree(_: JNIEnv, _: JClass, handle: jlong) {
     crate::handles::remove(handle);
+}
+
+/// magi.365: setting parakeetCtcCheck (off by default): the CTC head as a second opinion on every part
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeSetCtcCheck(_: JNIEnv, _: JClass, on: jni::sys::jboolean) {
+    crate::parakeet::CTC_CHECK.store(on != 0, std::sync::atomic::Ordering::Relaxed);
 }

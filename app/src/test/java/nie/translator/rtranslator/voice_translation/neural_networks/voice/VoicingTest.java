@@ -27,6 +27,20 @@ public class VoicingTest {
         if (fl < Voicing.VOICED) { System.out.println("FAIL late word " + fl); failed++; }
         if (fh >= Voicing.VOICED) { System.out.println("FAIL hiss " + fh); failed++; }
         if (Voicing.periodicity(new float[sr], sr) != 0) { System.out.println("FAIL float silence"); failed++; }
+        //from MPtranslation: low-pass noise (a fan, wind) is not a voice; a vowel at a low pitch still is
+        float[] fan = new float[sr * 3];
+        short[] fanS = new short[n];
+        double y = 0;
+        for (int i = 0; i < fan.length; i++) { y = 0.98 * y + 0.02 * r.nextGaussian(); fan[i] = (float) y; }
+        for (int i = 0; i < n; i++) fanS[i] = (short) (fan[i] * 60000);
+        double ff = Voicing.periodicity(fan, sr), fs = Voicing.periodicity(fanS, 0, n, sr);
+        if (ff >= Voicing.VOICED) { System.out.println("FAIL fan " + ff); failed++; }
+        if (fs >= Voicing.VOICED) { System.out.println("FAIL fan (short) " + fs); failed++; }
+        float[] low = new float[sr];
+        for (int i = 0; i < sr; i++) { double ph = (i % 160) / 160.0; low[i] = (float) (0.3 * Math.exp(-ph * 5) * Math.sin(2 * Math.PI * 600 * i / sr)); }
+        double lv = Voicing.periodicity(low, sr);
+        if (lv < Voicing.VOICED) { System.out.println("FAIL 100 Hz vowel " + lv); failed++; }
+        System.out.println("fan " + ff + " fan(short) " + fs + " 100 Hz vowel " + lv);
         System.out.println("tone " + t + " noise " + z + " pulses " + v + " silence " + s + " late word " + fl + " hiss " + fh);
         if (failed > 0) { System.out.println(failed + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");

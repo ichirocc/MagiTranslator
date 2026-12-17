@@ -46,6 +46,7 @@ public final class AdoptedFlags {
             // recognizer (scores -0.002..-0.05 on long speech); the comparison picked Gemini's wrong text over a right
             // one (お尻を上げてください -> シリアに行ってください) and held AICore while Nano waited. Off and not shown
             {"asrCompareJa", false},      // never adopted; its quiet floor (0.02) left the 12-11 quiet parts as they were
+            {"asrCompareTail", false},    // magi.380 (owner 12-17): works only in the comparison above, held off: not shown
             // magi.295 (owner 12-12): trial buttons and measurements whose answer is in (code kept)
             {"npuStage1", false},         // NPU measurement of one encoder layer: the NPU path (npuEncoder) is held off since magi.203
             {"nanoFixProbe", null},       // trial button: Gemini Nano fixing recognition errors

@@ -13,27 +13,46 @@ public final class Voicing {
     /** a read counts as voiced from this periodicity on */
     public static final double VOICED = 0.5;
 
+    /** how far the autocorrelation must fall before the pitch peak (from MPtranslation's core, voice.rs) */
+    static final double DIP = 0.5;
+
+    /**
+     * The highest pitch-period peak of the normalised autocorrelation r[1..maxLag+1]: a local maximum between minLag
+     * and maxLag that rises at least {@link #DIP} above the lowest value at a shorter lag. Low-pass noise (a fan, wind,
+     * traffic rumble) has a high autocorrelation at every short lag that only falls slowly, with no dip and no peak:
+     * the plain maximum read it as voiced (brown noise about 0.9). A vowel falls and comes back at its pitch period.
+     */
+    static double pitchPeak(double[] r, int minLag, int maxLag) {
+        double lowest = Double.MAX_VALUE, best = 0;
+        for (int lag = 1; lag <= maxLag; lag++) {
+            if (lag >= minLag && r[lag] >= r[lag - 1] && r[lag] >= r[lag + 1] && r[lag] - lowest >= DIP && r[lag] > best)
+                best = r[lag];
+            lowest = Math.min(lowest, r[lag]);
+        }
+        return best;
+    }
+
     /** magi.216: the same for float samples (a part as the recognizer gets it) */
     public static double periodicity(float[] audio, int sampleRate) {
         if (audio == null || sampleRate <= 0) return 0;
         int frame = Math.max(64, sampleRate * 32 / 1000);
         int minLag = sampleRate / 400, maxLag = sampleRate / 70;
         double best = 0;
-        for (int start = 0; start + frame + maxLag <= audio.length; start += frame) {
+        for (int start = 0; start + frame + maxLag + 1 <= audio.length; start += frame) {
             double energy0 = 0;
             for (int i = 0; i < frame; i++) { double a = audio[start + i]; energy0 += a * a; }
             if (energy0 < 1e-8) continue;   //silent frame (the kept silence before a short word)
-            for (int lag = minLag; lag <= maxLag; lag++) {
+            double[] r = new double[maxLag + 2];
+            for (int lag = 1; lag <= maxLag + 1; lag++) {
                 double dot = 0, energyL = 0;
                 for (int i = 0; i < frame; i++) {
                     double a = audio[start + i], b = audio[start + i + lag];
                     dot += a * b;
                     energyL += b * b;
                 }
-                if (energyL <= 0) continue;
-                double r = dot / Math.sqrt(energy0 * energyL);
-                if (r > best) best = r;
+                r[lag] = energyL <= 0 ? 0 : dot / Math.sqrt(energy0 * energyL);
             }
+            best = Math.max(best, pitchPeak(r, minLag, maxLag));
         }
         return Math.max(0, Math.min(1, best));
     }
@@ -44,21 +63,21 @@ public final class Voicing {
         int frame = Math.max(64, sampleRate * 32 / 1000);
         int minLag = sampleRate / 400, maxLag = sampleRate / 70;
         double best = 0;
-        for (int start = begin; start + frame + maxLag <= end; start += frame) {
+        for (int start = begin; start + frame + maxLag + 1 <= end; start += frame) {
             double energy0 = 0;
             for (int i = 0; i < frame; i++) { double a = buffer[start + i]; energy0 += a * a; }
             if (energy0 <= 0) continue;
-            for (int lag = minLag; lag <= maxLag; lag++) {
+            double[] r = new double[maxLag + 2];
+            for (int lag = 1; lag <= maxLag + 1; lag++) {
                 double dot = 0, energyL = 0;
                 for (int i = 0; i < frame; i++) {
                     double a = buffer[start + i], b = buffer[start + i + lag];
                     dot += a * b;
                     energyL += b * b;
                 }
-                if (energyL <= 0) continue;
-                double r = dot / Math.sqrt(energy0 * energyL);
-                if (r > best) best = r;
+                r[lag] = energyL <= 0 ? 0 : dot / Math.sqrt(energy0 * energyL);
             }
+            best = Math.max(best, pitchPeak(r, minLag, maxLag));
         }
         return Math.max(0, Math.min(1, best));
     }

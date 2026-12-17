@@ -1,0 +1,124 @@
+package nie.translator.rtranslator.voice_translation.neural_networks.voice;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * magi.365 (setting parakeetCtcCheck, off by default): Parakeet's two heads compared on each part. The transducer
+ * (TDT) writes the text; the CTC head of the same encoder decides each frame on its own and so does not share the
+ * transducer's habit of stopping after a pause (models trained on broadcast speech leave the second sentence out;
+ * device 12-16 14:35:20, 「伊那市の郵便局…」 lost).
+ * <ul>
+ *   <li>Tail: what the CTC head wrote after the transducer's last piece is added to the text when it holds words
+ *   (kana / kanji / letters / digits, two or more), so a dropped second sentence comes back. No pause length or
+ *   voicing threshold is involved: the model's own heads decide.</li>
+ *   <li>Numbers: the numbers of both texts (kanji numerals read as digits) are compared and a disagreement logged
+ *   (「15本」 against 「十本」: the transducer assembles the digits wrongly). The text is not changed for it: the log
+ *   collects the cases before either head is trusted for numbers.</li>
+ * </ul>
+ * Plain Java (CtcCheckTest).
+ */
+public final class CtcCheck {
+    private CtcCheck() {}
+
+    private static final Pattern WORD = Pattern.compile("[\\p{IsHiragana}\\p{IsKatakana}\\p{IsHan}\\p{L}\\p{N}]");
+    private static final Pattern NUMBER = Pattern.compile("[0-9]+");
+
+    /** the CTC tail to add to the transducer's text, or null when it holds fewer than two word characters */
+    public static String tailToAdd(String tdt, String ctcTail) {
+        if (ctcTail == null) return null;
+        String tail = ctcTail.trim();
+        int words = 0;
+        Matcher m = WORD.matcher(tail);
+        while (m.find()) words++;
+        if (words < 2) return null;
+        if (tdt != null && strip(tdt).endsWith(strip(tail))) return null;   // already there
+        // magi.366 (desk check): the CTC head can place the transducer's last word a few frames later, so the tail may
+        // start with it (「行きました」 + tail 「したよ」): the part already written is taken off the tail's start
+        String rest = tail;
+        if (tdt != null) {
+            String t = strip(tdt), u = strip(tail);
+            // magi.377 (re-check): two characters at least. One kana in common is as often a new sentence beginning with
+            // the same sound (「行きます」 + 「すぐ戻ります」 lost its す: 「ぐ戻ります」) as the last piece written twice
+            for (int k = Math.min(t.length(), u.length()); k >= 2; k--) {
+                if (t.endsWith(u.substring(0, k))) { rest = dropLeading(tail, k); break; }
+            }
+        }
+        int left = 0;
+        Matcher r = WORD.matcher(rest);
+        while (r.find()) left++;
+        return left < 2 ? null : rest.replaceFirst("^[\\s。、，．,.？！?!]+", "").trim();
+    }
+
+    /** the transducer's text with the tail added (a full stop between them when the text ends a sentence without one) */
+    public static String withTail(String tdt, String tail) {
+        if (tail == null) return tdt;
+        String t = tdt == null ? "" : tdt.trim();
+        if (t.isEmpty()) return tail;
+        boolean ended = t.endsWith("。") || t.endsWith("？") || t.endsWith("！") || t.endsWith("?") || t.endsWith("!") || t.endsWith("、");
+        return t + (ended ? "" : "。") + tail;
+    }
+
+    /** the numbers of a Japanese text, kanji numerals read as digits, in order */
+    public static List<String> numbers(String ja) {
+        List<String> out = new ArrayList<>();
+        if (ja == null || ja.isEmpty()) return out;
+        String d = nie.translator.rtranslator.jane.text.KanjiNumber.toDigits(toHalfWidth(ja));
+        Matcher m = NUMBER.matcher(d);
+        while (m.find()) out.add(m.group().replaceFirst("^0+(?=.)", ""));
+        return out;
+    }
+
+    /** true when both heads wrote numbers and they differ (not when one wrote none: a number in a dropped tail).
+     *  magi.366: {@code ctcTail}, the CTC text after the transducer's last piece, is left out of the comparison, so a
+     *  dropped second sentence with a number in it is not counted as a misheard number */
+    public static boolean numbersDiffer(String tdt, String ctc, String ctcTail) {
+        String c = ctc == null ? "" : ctc.trim();
+        String t = ctcTail == null ? "" : ctcTail.trim();
+        if (!t.isEmpty() && c.endsWith(t)) c = c.substring(0, c.length() - t.length());
+        return numbersDiffer(tdt, c);
+    }
+
+    /** true when both heads wrote numbers and they differ (not when one wrote none) */
+    public static boolean numbersDiffer(String tdt, String ctc) {
+        List<String> a = numbers(tdt), b = numbers(ctc);
+        return !a.isEmpty() && !b.isEmpty() && !a.equals(b);
+    }
+
+    /**
+     * magi.367 (setting asrCompareTail): the same tail rule between two recognizers (Whisper or Parakeet against Gemini or
+     * Android's recognizer). The kept text's last characters are found in the other text, and what the other text has
+     * after them is the sentence the kept one stopped before; null when there is none or the end is not found.
+     */
+    public static String tailFromOther(String kept, String other) {
+        if (kept == null || other == null) return null;
+        String k = strip(kept), o = strip(other);
+        int n = Math.min(4, k.length());
+        if (n < 3) return null;
+        String anchor = k.substring(k.length() - n);
+        int at = o.indexOf(anchor, Math.max(0, k.length() - n - 4));   // first match near where the kept text ends
+        if (at < 0) return null;
+        String rest = dropLeading(other, at + n);
+        return rest.trim().isEmpty() ? null : tailToAdd(kept, rest);
+    }
+
+    /** {@code s} without its first {@code n} characters that are not spaces or punctuation */
+    private static String dropLeading(String s, int n) {
+        int i = 0;
+        while (i < s.length() && n > 0) {
+            if (!strip(String.valueOf(s.charAt(i))).isEmpty()) n--;
+            i++;
+        }
+        return s.substring(i);
+    }
+
+    private static String strip(String s) { return s.replaceAll("[\\s。、，．,.？！?!]", ""); }
+
+    private static String toHalfWidth(String s) {
+        StringBuilder b = new StringBuilder(s.length());
+        for (char c : s.toCharArray()) b.append(c >= '０' && c <= '９' ? (char) (c - '０' + '0') : c);
+        return b.toString();
+    }
+}

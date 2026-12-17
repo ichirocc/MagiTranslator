@@ -107,7 +107,7 @@
 
     <string name="notification_channel_name">use in background notification</string>
 
-    <string name="privacy_check_box">I declare that I have read the <a href="https://github.com/niedev/RTranslator/blob/v2.00/privacy/Privacy_Policy_en.md">privacy policy</a></string>
+    <string name="privacy_check_box">I declare that I have read the <a href="https://github.com/ichirocc/MagiTranslator/blob/main/privacy/Privacy_Policy_MagiTranslator_ja.md">privacy policy</a></string>
 
     <string name="toast_working_background">MagiTranslator will work in background</string>
     <string name="toast_download_completed">Download completed</string>
@@ -341,6 +341,8 @@
     <string name="preference_dialog_name_hints">Separate with commas, e.g. 古田さん、山田さん. Frequent mishearings after = separated by /: 古田=フルタ/フルッタ</string>
     <string name="preference_title_log_text">Write conversations in the log</string>
     <string name="preference_description_log_text">The recognised and translated text (every language) goes into the log and is also saved on the device (up to about 1 MB; deleted with clear log), to check misrecognitions later. Turn off when not needed.</string>
+    <string name="preference_title_scene_log">Log the background sound</string>
+    <string name="preference_description_scene_log">For each spoken part, the level of the background sound, its rumble and whether a voice runs behind it, and a guess of the place (quiet / vehicle / voices / noisy). Numbers only: no audio is kept</string>
     <string name="preference_title_save_audio">Save the recognised source audio</string>
     <string name="preference_description_save_audio">Each spoken part of every language (Japanese, Vietnamese, Nepali...) is saved as an m4a file (compressed, about 3 KB a second) in Download/MagiTranslator and its name is written in the log (to check misrecognitions later; the newest 500, 20 MB in all, are kept). Conversations are recorded: turn off when not needed.</string>
     <string name="preference_title_cpu_split">(Trial) Share the CPU between recognition and translation</string>
@@ -385,6 +387,9 @@
     <string name="preference_description_gelu_neon">Part of Whisper\'s computation (GELU) runs 4 values at a time with Arm NEON. Same results, only the speed changes (A/B: compare "Encoder done in" in the log). Takes effect after a restart.</string>
     <string name="status_recognizing">Listening…</string>
     <string name="status_translating">Translating…</string>
+    <string name="status_stuck">" stuck"</string>
+    <string name="status_recognizing_short">ASR</string>
+    <string name="status_translating_short">MT</string>
     <string name="preference_title_early_source_bubble">Show the heard sentence first</string>
     <string name="preference_description_early_source_bubble">As soon as recognition ends, the heard sentence is shown in a bubble with \u2026; the translation fills the same bubble when it is ready.</string>
     <string name="preference_title_mic_noise_suppressor">Device noise suppression (under evaluation)</string>
@@ -430,6 +435,18 @@
     <string name="preference_description_parakeet_parallel">On (default): the next part is recognised at once while a translation is generated. Off: recognition waits for the translation (up to 6 s).</string>
     <string name="preference_title_parakeet_tail_pad">Parakeet keeps the last word</string>
     <string name="preference_description_parakeet_tail_pad">On (default): 0.5 s of silence is added after each part, so a last word spoken right before the cut is not left out.</string>
+    <string name="preference_title_gate_denoised">Detect speech without the room\'s steady noise</string>
+    <string name="preference_description_gate_denoised">Off by default. Speech is detected on the sound with steady noise (fan, air conditioning, engine) taken out, so a quiet voice is heard over it; the recognizer still gets the sound as it is (noise removal makes recognition worse). Log tag recorder: speech start … (denoised; raw …).</string>
+    <string name="preference_title_scene_control">Set the microphone by the background sound</string>
+    <string name="preference_description_scene_control">Off by default. In a car (engine rumble) the low sounds are cut higher (150 Hz); with a TV or people talking behind, the noise gate is kept from rising over your voice. Switched after 2 parts that agree and back after 3 (log tags scene_ctl, recorder).</string>
+    <string name="preference_title_asr_topic_terms">Recognizer words by topic</string>
+    <string name="preference_description_asr_topic_terms">Off by default. The recognizer favours at most 800 dictionary words: those of the topic of the last 3 minutes (care, cooking, places …) are kept first, and the word table is rebuilt only when the topic changes (log tag asr_topic).</string>
+    <string name="preference_title_asr_compare_tail">Complete with the other recognizer</string>
+    <string name="preference_description_asr_compare_tail">Off by default. Works when two recognizers are compared: a sentence the kept text stopped before is added from the other one, and numbers the two heard differently are written in the log (tag asr_compare).</string>
+    <string name="preference_title_parakeet_ctc_check">Check Parakeet with its second head</string>
+    <string name="preference_description_parakeet_ctc_check">Off by default. Parakeet\'s CTC head reads every part too: a sentence the recognizer stopped before (after a pause) is added from it, and numbers the two heads heard differently are written in the log (tag asr_ctc).</string>
+    <string name="preference_title_plamo_short_history">Shorter conversation history</string>
+    <string name="preference_description_plamo_short_history">Off by default. When on, PLaMo is given only the last turn of the conversation (at most 200 characters) instead of up to 6 turns / 500 characters, so it reads less before translating. Compare the time and the translations in the log with it on and off.</string>
     <string name="preference_title_plamo_tight_ja_cap">Shorter output limit into Japanese</string>
     <string name="preference_description_plamo_tight_ja_cap">Off by default. When on, translations into Japanese (from Nepali or Vietnamese) stop at 48 tokens plus one per source character, so a repeating output ends sooner. No sample translation needed more.</string>
     <string name="preference_title_plamo_busy_last_turn">Keep the last sentence when busy</string>

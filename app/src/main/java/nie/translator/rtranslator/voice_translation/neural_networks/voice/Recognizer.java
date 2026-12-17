@@ -1936,8 +1936,21 @@ public class Recognizer extends NeuralNetworkApi {
         long t0 = SystemClock.elapsedRealtime();
         parakeetUsedAt = t0;
         boolean pad = ParakeetJa.tailPad(global);
+        ParakeetJa.setCtcCheck(ParakeetJa.ctcCheck(global));   //magi.365
         ParakeetJa.Result r = parakeet.transcribe(pad ? ParakeetJa.padded(data.data, ParakeetJa.TAIL_PAD_MILLIS) : data.data);
         if (r == null) return false;   //logged: Whisper recognises this part
+        //magi.365 (setting parakeetCtcCheck): the CTC head's opinion. A second sentence the transducer stopped before is
+        //added from it; numbers that differ between the two heads are logged (the text keeps the transducer's).
+        //Not when the transducer wrote nothing: an empty part goes the noise / Whisper way below as before
+        if (r.ctcText != null) {
+            String add = r.text.isEmpty() ? null : CtcCheck.tailToAdd(r.text, r.ctcTail);
+            boolean numbers = CtcCheck.numbersDiffer(r.text, r.ctcText, r.ctcTail);
+            android.util.Log.i("asr_ctc", "tail=" + (add == null ? "none" : add.length() + " chars added") + (numbers ? " numbers differ "
+                    + CtcCheck.numbers(r.text) + " / ctc " + CtcCheck.numbers(r.ctcText) : "")
+                    + " | tdt: " + nie.translator.rtranslator.tools.PrivacyLog.text(r.text.isEmpty() ? "(none)" : r.text)
+                    + " / ctc: " + nie.translator.rtranslator.tools.PrivacyLog.text(r.ctcText.isEmpty() ? "(none)" : r.ctcText));
+            if (add != null) r = r.withText(CtcCheck.withTail(r.text, add));
+        }
         //magi.293: the padded / unpadded comparison (parakeet_tail, magi.259-290) removed: the padding was measured, the
         //second encoder run only cost CPU
         //magi.246 (Ken 12-11: quiet Japanese not recognised): the model leaves quiet speech out (trained to give nothing
@@ -1974,6 +1987,9 @@ public class Recognizer extends NeuralNetworkApi {
             data.parakeetEmpty = r.text.isEmpty();   //magi.250
             android.util.Log.i("parakeet_ja", (r.text.isEmpty() ? "nothing written" : "unsure (" + r.score + ")")
                     + " in " + (SystemClock.elapsedRealtime() - t0) + " ms: Whisper recognises the part");
+            //magi.378 (desk check of the A/B): the parts Parakeet is unsure of are compared too (kept=0); only the sure
+            //ones were, so Gemini was never measured on the hard parts
+            AbCompare.asr(global, data.data, r.text, SystemClock.elapsedRealtime() - t0, false);
             return false;
         }
         long ms = SystemClock.elapsedRealtime() - t0;
@@ -1988,7 +2004,7 @@ public class Recognizer extends NeuralNetworkApi {
                 + (audioMs == 0 ? 0 : Math.round(ms * 100.0 / audioMs) / 100.0) + " enc_ms=" + r.encMs + " dec_ms=" + r.decMs
                 + " frames=" + r.frames + " tokens=" + r.tokens);
         android.util.Log.i("metrics", nie.translator.rtranslator.voice_translation.neural_networks.translation.SpeedVsNano.asr("ja", "parakeet", ms, audioMs));   //magi.320
-        AbCompare.asr(global, data.data, text, ms);   //magi.320: A/B, Gemini on the same audio (log only)
+        AbCompare.asr(global, data.data, text, ms, true);   //magi.320: A/B, Gemini on the same audio (log only)
         if (data.gen != generation.get()) {
             notifyResult(UNDEFINED_TEXT, data.languageCode, 0, true);
             return true;
@@ -2306,6 +2322,7 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     private void rememberContext(String text, String languageCode, double score) {
+        rememberTopic(text, languageCode, score);   //magi.369
         boolean on = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(AsrContextTerms.KEY, false);
         AsrContextTerms.enabled = on;
         if (!on) { AsrContextTerms.get().clear(); return; }
@@ -2316,6 +2333,27 @@ public class Recognizer extends NeuralNetworkApi {
         int hits = AsrContextTerms.get().hits(text, now, dict);
         AsrContextTerms.get().add(text, score, now);
         android.util.Log.i("result", "context words: " + AsrContextTerms.get().terms(now, dict).size() + " (hits in this text: " + hits + ")");
+    }
+
+    /** magi.369 (setting asrTopicTerms, off by default): the texts the topic of the last minutes is read from */
+    private void rememberTopic(String text, String languageCode, double score) {
+        boolean on = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(AsrTopicTerms.KEY, false);
+        AsrTopicTerms.enabled = on;
+        if (!on) { AsrTopicTerms.clear(); return; }
+        if (!AsrTopicTerms.hasSections()) {
+            java.util.List<AsrTopicTerms.Section> all = new java.util.ArrayList<>();
+            for (String f : new String[]{"jane/terms_builtin_ja_ne.tsv", "jane/terms_builtin_ja_vi.tsv"}) {
+                try (java.io.Reader r = new java.io.InputStreamReader(global.getAssets().open(f), java.nio.charset.StandardCharsets.UTF_8)) {
+                    all.addAll(AsrTopicTerms.parse(r));
+                } catch (java.io.IOException e) {
+                    android.util.Log.w("asr_topic", f + " not read: " + e.getClass().getSimpleName());
+                }
+            }
+            AsrTopicTerms.setSections(all);
+            android.util.Log.i("asr_topic", all.size() + " topic sections");
+        }
+        if (text == null || UNDEFINED_TEXT.equals(text) || !"ja".equals(bareLanguage(languageCode)) || score < PromptContext.MIN_SCORE) return;
+        AsrTopicTerms.add(text, System.currentTimeMillis());
     }
 
     /** Japanese care words misheard as homophones (ベッドに異常して -> 移乗して), fixed before anyone sees the text */
@@ -2351,6 +2389,8 @@ public class Recognizer extends NeuralNetworkApi {
     /** Settings "save the recognition audio": an m4a copy of every language's source audio (Japanese, Vietnamese,
      *  Nepali...), whose name is logged before the result lines (and kept in the conversation log) */
     private static void dumpAudio(DataContainer data) {
+        //magi.362: the scene of the part (setting sceneLog, off by default), once per part (not for the no-prompt re-pass)
+        if (data != null && !data.reportAsMulti && !data.noPrompt) nie.translator.rtranslator.tools.SceneLog.log(data.data, Recorder.SAMPLE_RATE_CANDIDATES[0], "part");
         if (data == null || data.reportAsMulti || !nie.translator.rtranslator.tools.AudioDump.enabled()) return;
         //magi.216: the second pass without the prompt is the same audio: not saved again (two files 0.7 s apart)
         if (data.noPrompt && data.audioName != null) { android.util.Log.i("result", "audio: Download/MagiTranslator/" + data.audioName + " (again, no prompt)"); return; }
@@ -2363,6 +2403,7 @@ public class Recognizer extends NeuralNetworkApi {
     /** magi.307: a part not transcribed as noise (rustling, beeps) is saved too, as asr_..._noise.m4a with its recorder
      *  counts in the log, to build a noise filter from (setting "save the recognition audio") */
     private static void dumpNoise(float[] audio) {
+        nie.translator.rtranslator.tools.SceneLog.log(audio, Recorder.SAMPLE_RATE_CANDIDATES[0], "noise");   //magi.362
         if (audio == null || !nie.translator.rtranslator.tools.AudioDump.enabled()) return;
         String name = nie.translator.rtranslator.tools.AudioDump.save(audio, Recorder.SAMPLE_RATE_CANDIDATES[0], "noise");
         if (name == null) return;
@@ -2511,6 +2552,7 @@ public class Recognizer extends NeuralNetworkApi {
             confidenceScore = sc[0];
         }
         text = careFixed(text, languageCode);
+        text = collapsedAnyEngine(text);   //magi.368
         if (isFinal) rememberContext(text, languageCode, confidenceScore);   //magi.332
         if (isFinal && text != null && !UNDEFINED_TEXT.equals(text)) {
             android.util.Log.i("metrics", "asr_out id=" + nie.translator.rtranslator.tools.PrivacyLog.id(text) + " lang=" + bareLanguage(languageCode)
@@ -2524,6 +2566,18 @@ public class Recognizer extends NeuralNetworkApi {
         for (RecognizerListener callback : callbacks) {   //a snapshot: removals during the walk do not skip or overflow
             callback.onSpeechRecognizedResult(text, languageCode, confidenceScore, isFinal);
         }
+    }
+
+    /**
+     * magi.368 (cross-port): Whisper's 「one sentence written twice」 fix (RepeatCollapse, in correctText) for every engine.
+     * Parakeet, Gemini and Android's recognizer reach the result without correctText, and magi.365 / 367 add a tail
+     * that can repeat the sentence already there
+     */
+    private static String collapsedAnyEngine(String text) {
+        if (text == null || UNDEFINED_TEXT.equals(text)) return text;
+        String c = RepeatCollapse.collapse(text);
+        if (!c.equals(text)) android.util.Log.i("result", "one sentence written twice: once (" + text.length() + " -> " + c.length() + " chars)");
+        return c;
     }
 
     private void notifyMultiResult(String text1, String languageCode1, double confidenceScore1, String text2, String languageCode2, double confidenceScore2) {
@@ -2553,8 +2607,8 @@ public class Recognizer extends NeuralNetworkApi {
             }
             dualParakeet = null;
         }
-        text1 = careFixed(text1, languageCode1);
-        text2 = careFixed(text2, languageCode2);
+        text1 = collapsedAnyEngine(careFixed(text1, languageCode1));   //magi.368
+        text2 = collapsedAnyEngine(careFixed(text2, languageCode2));
         //magi.332: the Japanese row, when the service will take it (the higher score; WalkieTalkieService compares them)
         boolean gone1 = text1 == null || UNDEFINED_TEXT.equals(text1), gone2 = text2 == null || UNDEFINED_TEXT.equals(text2);
         if ("ja".equals(bareLanguage(languageCode1)) && !gone1 && (gone2 || confidenceScore1 >= confidenceScore2)) rememberContext(text1, languageCode1, confidenceScore1);
@@ -2649,6 +2703,17 @@ public class Recognizer extends NeuralNetworkApi {
                 recentJa.addLast(gf);
                 while (recentJa.size() > RECENT_JA_RESULTS) recentJa.removeFirst();
             }
+        }
+        //magi.367 (setting asrCompareTail, off by default): magi.365's CTC check across recognizers. The other recognizer's
+        //second sentence that the kept text stopped before is added, and numbers the two heard differently are logged
+        if (!p.drop && !agree && w != null && gf != null && text[0] != null && !UNDEFINED_TEXT.equals(text[0])
+                && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean("asrCompareTail", false)) {
+            String other = p.gemini ? w : gf;
+            String add = CtcCheck.tailFromOther(text[0], other);
+            boolean numbers = CtcCheck.numbersDiffer(text[0], other, add);
+            android.util.Log.i("asr_compare", "tail=" + (add == null ? "none" : add.length() + " chars added") + (numbers ? " numbers differ "
+                    + CtcCheck.numbers(text[0]) + " / other " + CtcCheck.numbers(other) : ""));
+            if (add != null) text[0] = CtcCheck.withTail(text[0], add);
         }
     }
 

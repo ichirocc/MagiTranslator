@@ -75,6 +75,20 @@ public final class PlamoTranslator {
     public static final String TIGHT_JA_CAP_KEY = "plamoTightJaCap";
     private volatile boolean tightJaCap;
     public void setTightJaCap(boolean on) { tightJaCap = on; }
+
+    /** magi.363 (pending item B): the setting for a shorter conversation history, off by default. Device logs put
+     *  2.6-3.1 s of each plamo+history call in reading the prompt; with it on the history keeps the last turn, is cut
+     *  back after 2 turns and holds at most 200 characters (off: 3 / 6 / 500). Measured on the device first:
+     *  promptMs and the translations with it on and off. */
+    public static final String SHORT_HISTORY_KEY = "plamoShortHistory";
+    public synchronized void setShortHistory(boolean on) {
+        if (on == (historyMaxChars == 200)) return;   // unchanged: read before every translation
+        if (on) { historyTurns = 1; historyMaxTurns = 2; historyMaxChars = 200; }
+        else { historyTurns = 3; historyMaxTurns = 6; historyMaxChars = 500; }
+        // turned on mid-conversation: the longer history goes now, not at the next turn. magi.379 (desk check): by its
+        // 200 characters too (two long turns stayed whole for one more translation: only the turn count was checked)
+        cutHistoryIfOver();
+    }
     static final int BUSY_LAST_TURN_CHARS = 10;
     /** magi.349: the last turn is given only when it was kept this recently */
     static final long LAST_TURN_RECENT_MS = 30_000L;
@@ -883,6 +897,12 @@ public final class PlamoTranslator {
         if (fragmentJa(ja)) return r;   //magi.319: a cut piece is not kept as context
         turns.add(new String[]{ja, ne});
         lastTurnAt = System.currentTimeMillis();
+        cutHistoryIfOver();
+        return r;
+    }
+
+    /** over its turns or characters, the history is cut back to the last historyTurns turns (and characters). Locked */
+    private void cutHistoryIfOver() {
         int chars = 0;
         for (String[] t : turns) chars += t[0].length() + t[1].length();
         if (turns.size() > historyMaxTurns || chars > historyMaxChars) {
@@ -892,6 +912,5 @@ public final class PlamoTranslator {
             for (String[] t : turns) chars += t[0].length() + t[1].length();
             while (!turns.isEmpty() && chars > historyMaxChars) { String[] t = turns.remove(0); chars -= t[0].length() + t[1].length(); }
         }
-        return r;
     }
 }

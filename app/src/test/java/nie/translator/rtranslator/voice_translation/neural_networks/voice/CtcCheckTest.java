@@ -1,0 +1,44 @@
+package nie.translator.rtranslator.voice_translation.neural_networks.voice;
+
+/** magi.365: the CTC tail and the number comparison */
+public class CtcCheckTest {
+    static int failed = 0;
+    static void eq(Object want, Object got, String what) {
+        if (want == null ? got != null : !want.equals(got)) { System.out.println("FAIL " + what + ": " + got + " (want " + want + ")"); failed++; }
+        else System.out.println("ok " + what);
+    }
+
+    public static void main(String[] a) {
+        // the second sentence the transducer left out
+        String tail = CtcCheck.tailToAdd("南箕輪村の役場に行きました。", "伊那市の郵便局にも行きました");
+        eq("伊那市の郵便局にも行きました", tail, "dropped second sentence is taken");
+        eq("南箕輪村の役場に行きました。伊那市の郵便局にも行きました", CtcCheck.withTail("南箕輪村の役場に行きました。", tail), "joined after the full stop");
+        eq("はい。そうです", CtcCheck.withTail("はい", "そうです"), "a full stop put between");
+        eq(null, CtcCheck.tailToAdd("はい、わかりました。", "た"), "one character (a shifted last piece) is not taken");
+        eq(null, CtcCheck.tailToAdd("はい、わかりました。", "。"), "punctuation only is not taken");
+        eq(null, CtcCheck.tailToAdd("はい、わかりました。", ""), "nothing after the transducer");
+        eq(null, CtcCheck.tailToAdd("今日は寒いですね。", "寒いですね"), "already at the end");
+        eq("お茶です", CtcCheck.tailToAdd("", "お茶です"), "transducer wrote nothing: the CTC text");
+        // numbers
+        eq(java.util.Arrays.asList("15"), CtcCheck.numbers("一箱十五本です"), "kanji numeral read");
+        eq(java.util.Arrays.asList("15"), CtcCheck.numbers("一箱１５本です"), "full-width digits");
+        eq(true, CtcCheck.numbersDiffer("一箱十本です", "一箱15本です"), "十本 against 15本 differs");
+        eq(false, CtcCheck.numbersDiffer("一箱15本です", "一箱十五本です"), "15 and 十五 agree");
+        eq(false, CtcCheck.numbersDiffer("はい", "3時です"), "no number on one side: not a disagreement");
+        eq(true, CtcCheck.numbersDiffer("24時間です", "201時間です"), "24 against 201 differs");
+        // magi.366: the transducer's last word repeated at the start of the tail is taken off
+        eq(null, CtcCheck.tailToAdd("行きました", "したよ"), "repeated last word: one character left is dropped");
+        eq("郵便局にも行きました", CtcCheck.tailToAdd("役場に行きました。", "した。郵便局にも行きました"), "repeated last word taken off the tail");
+        eq(false, CtcCheck.numbersDiffer("3時に来ます。", "3時に来ます。5時にも来ます", "5時にも来ます"), "a number in the dropped tail is not a disagreement");
+        eq(true, CtcCheck.numbersDiffer("一箱十本です。", "一箱15本です。", ""), "misheard number with no tail still differs");
+        // magi.367: between two recognizers
+        eq("郵便局にも行きました。", CtcCheck.tailFromOther("役場に行きました。", "役場へ行きました。郵便局にも行きました。"), "other recognizer's second sentence");
+        eq(null, CtcCheck.tailFromOther("役場に行きました。", "役場へ行きました。"), "nothing more in the other text");
+        eq(null, CtcCheck.tailFromOther("はい", "はい、そうです"), "kept text too short to find");
+        eq(null, CtcCheck.tailFromOther("お茶を飲みました。", "お水を飲んだ。"), "end not found in the other text");
+        // magi.377: one character in common is not taken for the transducer's last piece written again
+        eq("すぐ戻ります", CtcCheck.tailToAdd("行きます", "すぐ戻ります"), "one shared kana kept (a new sentence)");
+        eq("たくさんあります", CtcCheck.tailToAdd("見ました。", "たくさんあります"), "one shared kana kept after a full stop");
+        if (failed > 0) { System.out.println(failed + " failed"); System.exit(1); }
+    }
+}

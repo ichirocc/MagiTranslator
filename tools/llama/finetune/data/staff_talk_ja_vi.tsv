@@ -1,0 +1,113 @@
+# 職員どうしの会話 日本語<TAB>ベトナム語<TAB>向き。staff_talk_pairs.tsv から自動で作成（直すときは元ファイルも直す）。
+# 向き: ja>vi = 日本人職員が話す（日本語が原文）、vi>ja = 外国人職員が話す（ベトナム語が原文。自然なベトナム語か特に確認）。
+# ネイティブ未確認。確認したら行末の向きはそのまま、訳だけ直す。
+Aさんを二人で移乗しましょう。	Hai chúng ta cùng chuyển cụ A sang nhé.	ja>vi
+Aさんをベッドから車椅子に移乗するので、手伝ってください。	Tôi sẽ chuyển cụ A từ giường sang xe lăn, bạn giúp tôi với.	ja>vi
+車椅子のブレーキをかけてから移乗してください。	Hãy khóa phanh xe lăn rồi mới chuyển cụ sang.	ja>vi
+フットレストを上げておいてください。	Hãy gập chỗ để chân lên trước nhé.	ja>vi
+Bさんをベッドに横にしてください。	Hãy đặt cụ B nằm xuống giường nhé.	ja>vi
+Bさんを右向きに寝かせてください。	Hãy cho cụ B nằm nghiêng sang bên phải.	ja>vi
+Aさんの体の向きを変えてきてください。	Bạn đi đổi tư thế cho cụ A nhé.	ja>vi
+Aさんのお茶にとろみをつけてください。	Hãy cho chất làm sánh vào trà của cụ A.	ja>vi
+とろみは少し濃いめにしてください。	Hãy pha đặc hơn một chút.	ja>vi
+Aさんの髪をとかしてあげてください。	Bạn chải tóc cho cụ A giúp nhé.	ja>vi
+寒いので、Bさんにカーディガンを羽織らせてください。	Trời lạnh, bạn khoác áo len cho cụ B nhé.	ja>vi
+Aさんのおむつを交換してきてください。	Bạn đi thay tã cho cụ A nhé.	ja>vi
+Bさんをトイレに誘導してください。	Hãy đưa cụ B đi vệ sinh.	ja>vi
+食事の前にAさんの手を拭いてください。	Trước bữa ăn, hãy lau tay cho cụ A.	ja>vi
+Aさんの血圧を測っておいてください。	Bạn đo huyết áp cho cụ A trước nhé.	ja>vi
+Bさんの体温を測ってください。	Hãy đo nhiệt độ cơ thể cho cụ B.	ja>vi
+それ、こっちに持ってきてよ。	Mang cái đó lại đây giúp tôi nhé.	ja>vi
+シーツ、替えといて。	Thay ga giường giúp nhé.	ja>vi
+あとでゴミを捨てといてね。	Lát nữa bạn đổ rác giúp nhé.	ja>vi
+ちょっと手を貸して。	Giúp tôi một chút.	ja>vi
+お風呂の準備をお願いします。	Nhờ bạn chuẩn bị phòng tắm.	ja>vi
+Aさんの入浴はシャワーだけにしてください。	Hôm nay chỉ tắm vòi sen cho cụ A thôi nhé.	ja>vi
+ナースコールが鳴ったら出てください。	Nếu chuông gọi reo thì bạn ra xem nhé.	ja>vi
+何かあったらすぐに呼んでください。	Có chuyện gì thì gọi tôi ngay nhé.	ja>vi
+一人で移乗しないでください。	Đừng chuyển người một mình.	ja>vi
+危ないので、必ず二人でやってください。	Nguy hiểm lắm, nhất định phải làm hai người.	ja>vi
+Aさんは昨日の夜、よく眠れませんでした。	Tối qua cụ A ngủ không ngon.	ja>vi
+Bさんは朝ごはんを半分残しました。	Cụ B ăn sáng bỏ lại một nửa.	ja>vi
+Aさんは今日、熱が37度5分あります。	Hôm nay cụ A sốt 37,5 độ.	ja>vi
+Bさんの右腕にあざがあります。	Cánh tay phải của cụ B có vết bầm.	ja>vi
+Aさんは水分をあまり取っていません。	Cụ A uống rất ít nước.	ja>vi
+Bさんは昼から便が出ていません。	Từ trưa đến giờ cụ B chưa đi đại tiện.	ja>vi
+Aさんは夜中に三回トイレに起きました。	Đêm qua cụ A dậy đi vệ sinh ba lần.	ja>vi
+Bさんは食事中によくむせます。	Cụ B hay bị sặc khi ăn.	ja>vi
+Aさんのご家族が午後に面会に来ます。	Chiều nay gia đình cụ A sẽ đến thăm.	ja>vi
+Bさんは今日から薬が変わりました。	Từ hôm nay thuốc của cụ B đã đổi.	ja>vi
+Aさんは午前中、ずっと横になっていました。	Cả buổi sáng cụ A nằm nghỉ.	ja>vi
+Bさんがさっき転びそうになりました。	Lúc nãy cụ B suýt bị ngã.	ja>vi
+けがはありませんでしたが、様子を見てください。	Không bị thương, nhưng hãy theo dõi thêm.	ja>vi
+Aさんは今日、機嫌がいいです。	Hôm nay cụ A vui vẻ.	ja>vi
+Bさんは少し落ち着きがありません。	Cụ B hơi bồn chồn.	ja>vi
+Aさんの入浴は明日に変更です。	Lịch tắm của cụ A đổi sang ngày mai.	ja>vi
+Aさんはもうお昼を食べましたか。	Cụ A đã ăn trưa chưa?	ja>vi
+Bさんのおむつはもう替えましたか。	Bạn đã thay tã cho cụ B chưa?	ja>vi
+Aさんの薬は飲ませましたか。	Bạn đã cho cụ A uống thuốc chưa?	ja>vi
+今、手が空いていますか。	Bây giờ bạn có rảnh tay không?	ja>vi
+一緒にAさんの移乗をお願いできますか。	Bạn cùng tôi chuyển cụ A được không?	ja>vi
+とろみはつけましたか。	Bạn đã cho chất làm sánh chưa?	ja>vi
+記録はもう書きましたか。	Bạn đã ghi chép chưa?	ja>vi
+Bさんの部屋の電気、消しましたか。	Bạn đã tắt đèn phòng cụ B chưa?	ja>vi
+今日の夜勤は誰ですか。	Tối nay ai trực ca đêm?	ja>vi
+分かりましたか。	Bạn hiểu chưa?	ja>vi
+もう一回言ってもらえますか。	Bạn nói lại một lần nữa được không?	ja>vi
+ゆっくり話してもらえますか。	Bạn nói chậm lại được không?	ja>vi
+はい、分かりました。	Vâng, tôi hiểu rồi.	ja>vi
+今行きます。	Tôi đến ngay.	ja>vi
+ちょっと待ってください。	Chờ tôi một chút.	ja>vi
+終わりました。	Xong rồi.	ja>vi
+まだです。	Chưa xong.	ja>vi
+すみません、忘れていました。	Xin lỗi, tôi quên mất.	ja>vi
+大丈夫です、一人でできます。	Không sao, tôi làm một mình được.	ja>vi
+ありがとう、助かりました。	Cảm ơn, bạn giúp tôi nhiều lắm.	ja>vi
+お疲れさまです。休憩に行ってください。	Bạn vất vả rồi. Đi nghỉ giải lao đi.	ja>vi
+先に休憩に行ってもいいですよ。	Bạn đi nghỉ trước cũng được.	ja>vi
+無理しないでくださいね。	Đừng cố quá sức nhé.	ja>vi
+今日は忙しいですね。	Hôm nay bận quá nhỉ.	ja>vi
+腰を痛めないように気をつけてください。	Cẩn thận kẻo đau lưng nhé.	ja>vi
+Aさんを起こします。そのあと着替えを手伝ってください。	Tôi sẽ đánh thức cụ A. Sau đó bạn giúp thay quần áo nhé.	ja>vi
+Bさんは熱があります。看護師さんに伝えてください。	Cụ B bị sốt. Bạn báo cho y tá nhé.	ja>vi
+Aさんは今トイレです。終わったら教えてください。	Cụ A đang ở nhà vệ sinh. Xong thì báo tôi nhé.	ja>vi
+お茶を配ります。Bさんのはとろみをつけてください。	Tôi đi phát trà. Phần của cụ B thì cho chất làm sánh nhé.	ja>vi
+Aさんが呼んでいます。私は手が離せません。行ってもらえますか。	Cụ A đang gọi. Tôi không rời tay được. Bạn đi giúp được không?	ja>vi
+サンタの衣装はまだです。明日届きます。	Trang phục ông già Noel vẫn chưa có. Ngày mai sẽ đến.	ja>vi
+早く、早く、早く来てください。	Nhanh, nhanh, nhanh lên!	ja>vi
+ゆっくり、ゆっくりね。	Từ từ, từ từ thôi nhé.	ja>vi
+だめ、だめ、一人で立たないで。	Không được, không được, đừng tự đứng dậy.	ja>vi
+雨、やんだね。	Mưa tạnh rồi nhỉ.	ja>vi
+鍵、見つけた。	Tìm thấy chìa khóa rồi.	ja>vi
+今、どうもそれが増えてます。	Dạo này hình như cái đó đang tăng lên.	ja>vi
+どうもありがとう。	Cảm ơn nhiều.	ja>vi
+Aさんの部屋に行ってきました。Aさんは寝ています。	Tôi vừa đến phòng cụ A. Cụ A đang ngủ.	vi>ja
+Bさんのおむつを替えました。おしっこがたくさん出ていました。	Tôi đã thay tã cho cụ B. Cụ đi tiểu nhiều.	vi>ja
+Aさんがご飯を食べたくないと言っています。	Cụ A nói là không muốn ăn cơm.	vi>ja
+Bさんが胸が痛いと言っています。	Cụ B kêu đau ngực.	vi>ja
+Aさんの熱を測ったら、38度ありました。	Tôi đo nhiệt độ cho cụ A thì thấy 38 độ.	vi>ja
+Bさんがベッドの横で座り込んでいました。	Cụ B đang ngồi bệt dưới sàn cạnh giường.	vi>ja
+Aさんがお茶でむせました。今は落ち着いています。	Cụ A bị sặc khi uống trà. Bây giờ đã ổn rồi.	vi>ja
+Bさんの足がむくんでいます。	Chân cụ B bị phù.	vi>ja
+Aさんの背中が赤くなっています。	Lưng cụ A bị đỏ.	vi>ja
+Bさんの移乗が終わりました。	Tôi đã chuyển cụ B xong rồi.	vi>ja
+Aさんのとろみをつけたお茶を出しました。	Tôi đã đưa trà có pha chất làm sánh cho cụ A.	vi>ja
+Bさんのご家族から電話がありました。	Gia đình cụ B vừa gọi điện đến.	vi>ja
+記録を書き終わりました。	Tôi đã ghi chép xong.	vi>ja
+コップを割ってしまいました。すみません。	Tôi lỡ làm vỡ cốc. Xin lỗi.	vi>ja
+一人では移乗できないので、手伝ってもらえますか。	Tôi không chuyển cụ một mình được, bạn giúp tôi được không?	vi>ja
+Aさんが嫌がって、お風呂に入りません。どうしたらいいですか。	Cụ A không chịu tắm. Tôi nên làm thế nào?	vi>ja
+Bさんの言っていることが分かりません。来てもらえますか。	Tôi không hiểu cụ B nói gì. Bạn đến giúp được không?	vi>ja
+とろみの量はどのくらいですか。	Cho chất làm sánh bao nhiêu?	vi>ja
+このやり方で合っていますか。	Tôi làm thế này có đúng không?	vi>ja
+今日は体調が悪いので、早く帰ってもいいですか。	Hôm nay tôi không khỏe, tôi về sớm được không?	vi>ja
+明日、休みを取りたいです。	Ngày mai tôi muốn xin nghỉ.	vi>ja
+腰が痛いので、重いものは手伝ってください。	Tôi bị đau lưng, việc nặng thì bạn giúp tôi nhé.	vi>ja
+すみません、その言葉の意味が分かりません。	Xin lỗi, tôi không hiểu nghĩa của từ đó.	vi>ja
+次は何をすればいいですか。	Tiếp theo tôi nên làm gì?	vi>ja
+Aさんはもう薬を飲みましたか。	Cụ A đã uống thuốc chưa?	vi>ja
+Bさんは今日、お風呂の日ですか。	Hôm nay có phải ngày tắm của cụ B không?	vi>ja
+シーツはどこにありますか。	Ga giường để ở đâu?	vi>ja
+休憩は何時からですか。	Mấy giờ thì nghỉ giải lao?	vi>ja
+明日のシフトは何ですか。	Ca của tôi ngày mai là ca nào?	vi>ja
+漢字が読めません。読んでもらえますか。	Tôi không đọc được chữ Hán. Bạn đọc giúp tôi được không?	vi>ja

@@ -9,3 +9,9 @@
 # magi.328: device 12-14 20:30 to 12-15 04:09 (ja+vi, night, screen off, doors, wind, knocks): the Vietnamese row wrote
 # 「Ấn Độ Phạm」「Ấn Đại Pháp」「Ấn Độ.」 (India...) more than 20 times, 「Ấn Độ.」 translated to 「インド。」. The whole text only
 ^\s*Ấn (?:Độ|Đại|Động)(?:,? (?:Phạm|Pháp|Phật|Cà Hà))?\s*[.。,]?\s*$
+# From MPtranslation (Windows) noise tests, 12 kinds of noise into Whisper large-v3-turbo for vi and ne:
+# 「Hãy subscribe cho kênh Ghiền Mì Gõ…」, 「…La La School…」, 「Cảm ơn các bạn đã theo dõi và hẹn gặp lại.」, 「सब्सक्राइब…」
+(?i)ghiền mì gõ
+(?i)la la school
+(?i)theo dõi và hẹn gặp lại
+सब्सक्राइब
