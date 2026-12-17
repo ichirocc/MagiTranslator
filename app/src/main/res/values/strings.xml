@@ -435,6 +435,8 @@
     <string name="preference_description_parakeet_parallel">On (default): the next part is recognised at once while a translation is generated. Off: recognition waits for the translation (up to 6 s).</string>
     <string name="preference_title_parakeet_tail_pad">Parakeet keeps the last word</string>
     <string name="preference_description_parakeet_tail_pad">On (default): 0.5 s of silence is added after each part, so a last word spoken right before the cut is not left out.</string>
+    <string name="preference_title_gate_denoised">Detect speech without the room\'s steady noise</string>
+    <string name="preference_description_gate_denoised">Off by default. Speech is detected on the sound with steady noise (fan, air conditioning, engine) taken out, so a quiet voice is heard over it; the recognizer still gets the sound as it is (noise removal makes recognition worse). Log tag recorder: speech start … (denoised; raw …).</string>
     <string name="preference_title_scene_control">Set the microphone by the background sound</string>
     <string name="preference_description_scene_control">Off by default. In a car (engine rumble) the low sounds are cut higher (150 Hz); with a TV or people talking behind, the noise gate is kept from rising over your voice. Switched after 2 parts that agree and back after 3 (log tags scene_ctl, recorder).</string>
     <string name="preference_title_asr_topic_terms">Recognizer words by topic</string>

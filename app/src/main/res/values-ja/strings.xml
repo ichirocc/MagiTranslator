@@ -384,6 +384,8 @@
     <string name="preference_title_parakeet_tail_pad">Parakeetで文末を聞き逃さない</string>
     <string name="preference_description_parakeet_tail_pad">オン（標準）：区切りの直後まで話していたとき、最後の一言（「足をね」など）が抜けないよう、後ろに0.5秒の無音を足して認識します。</string>
     <string name="preference_title_plamo_busy_last_turn">混雑時も直前の1文を渡す</string>
+    <string name="preference_title_gate_denoised">発話の検出だけ定常的な雑音を除く</string>
+    <string name="preference_description_gate_denoised">標準はオフ。換気扇・エアコン・エンジンのような続く雑音を除いた音で発話を検出し、小さな声も拾えるようにします。音声認識には元の音を渡します（雑音除去は認識を悪くするため）。ログ recorder の speech start … (denoised; raw …)。</string>
     <string name="preference_title_scene_control">環境音に合わせてマイクを調整する</string>
     <string name="preference_description_scene_control">標準はオフ。車内（エンジンのうなり）では低い音を高めに切り（150Hz）、テレビや人の話し声が後ろにあるときは、ノイズゲートが話し声より上がらないようにします。2回続けて同じ場面なら切り替え、3回違えば戻します（ログ scene_ctl / recorder）。</string>
     <string name="preference_title_asr_topic_terms">話題に合わせて認識の語を選ぶ</string>
