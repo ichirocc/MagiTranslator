@@ -1897,7 +1897,9 @@ public class Translator extends NeuralNetworkApi {
         //magi.234: Shinshu dialect words in standard Japanese for the translator (ShinshuDialect); the result keeps the
         //text as it was said (shownText), as the bubble shows it
         final String textToTranslate = inputLanguage != null && "ja".equals(inputLanguage.getCode())
-                ? nie.translator.rtranslator.jane.ShinshuDialect.toStandard(shownText) : shownText;
+                ? nie.translator.rtranslator.jane.Glossary.nameTablets(nie.translator.rtranslator.jane.ShinshuDialect.toStandard(shownText),
+                        outputLanguage != null ? outputLanguage.getCode() : null)
+                : shownText;
         if (textToTranslate != null && !textToTranslate.equals(shownText)) android.util.Log.i("dialect", "standardised for the translator: " + nie.translator.rtranslator.tools.PrivacyLog.text(textToTranslate));
         try {
             long initTime = System.currentTimeMillis();

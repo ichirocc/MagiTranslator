@@ -252,6 +252,20 @@ public final class Glossary {
         return limit(out, at, max);
     }
 
+    /**
+     * From MPtranslation: the ja -> ne input when tablets are counted with no word for them. PLaMo wrote
+     * 「2錠飲んでください」 as २ वटा लिनुहोस् ("take 2"); with 「錠剤を」 in front, २ वटा चक्की सेवन गर्नुहोस्. Only with
+     * 飲む (to take), a digit / kanji numeral / 半 before 錠, and no medicine word in the sentence; 何錠 is left
+     * alone (with the prefix, 「…何錠飲みましたか」 was answered with a made-up 3). Other targets: unchanged.
+     */
+    public static String nameTablets(String ja, String target) {
+        if (ja == null || !"ne".equals(target) || ja.indexOf('飲') < 0) return ja;
+        for (String m : new String[]{"薬", "くすり", "クスリ", "錠剤", "カプセル", "サプリ"}) if (ja.contains(m)) return ja;
+        int at = tabletCounterAt(ja);
+        if (at < 0 || "何数".indexOf(ja.charAt(at - 1)) >= 0) return ja;
+        return "錠剤を" + ja;
+    }
+
     /** where 錠 follows a numeral (2錠, ２錠, 半錠, 何錠), or -1 */
     static int tabletCounterAt(String ja) {
         for (int i = ja.indexOf('錠'); i > 0; i = ja.indexOf('錠', i + 1)) {

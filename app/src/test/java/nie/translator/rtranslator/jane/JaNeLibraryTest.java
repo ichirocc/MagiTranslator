@@ -313,6 +313,11 @@ public class JaNeLibraryTest {
         eq("[錠=गोली?]", gu.termsJaNe("2錠飲んでください", null, 8).toString(), "2錠: tablet hint");
         eq("[錠=गोली?]", gu.termsJaNe("半錠ずつです", null, 8).toString(), "半錠: tablet hint");
         eq("[]", gu.termsJaNe("ドアを施錠します", null, 8).toString(), "施錠: no tablet");
+        eq("錠剤を2錠飲んでください", Glossary.nameTablets("2錠飲んでください", "ne"), "tablets named for ne");
+        eq("2錠飲んでください", Glossary.nameTablets("2錠飲んでください", "vi"), "vi: unchanged (2 viên)");
+        eq("お薬を2錠飲んでください", Glossary.nameTablets("お薬を2錠飲んでください", "ne"), "medicine word already there");
+        eq("何錠飲みましたか", Glossary.nameTablets("何錠飲みましたか", "ne"), "何錠: unchanged");
+        eq("半錠にしましょう", Glossary.nameTablets("半錠にしましょう", "ne"), "no 飲む: unchanged");
         eq("[चाहना]", gu.userPreferred("目指す防衛省。増額の希望").toString(), "userPreferred: 目/額 inside compounds skipped");
         // magi.239: 4万5千 / 50万 as one number, येनको as yen
         eq("およそ45000円", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("およそ4万5千円"), "4万5千 -> 45000");
