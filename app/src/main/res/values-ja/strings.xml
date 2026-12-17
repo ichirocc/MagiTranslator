@@ -335,7 +335,7 @@
     <string name="preference_description_gelu_neon">Whisperの計算の一部（GELU）をArm NEONで4つずつ行います。結果は同じで、速さだけが変わります（A/B評価用：ログの「Encoder done in」を比べます）。【再起動が必要】アプリを完全に終了して開き直すと反映されます。</string>
     <string name="status_recognizing">認識中…</string>
     <string name="status_translating">翻訳中…</string>
-    <string name="status_stuck"> 詰まり</string>
+    <string name="status_stuck">詰まり</string>
     <string name="status_recognizing_short">認識</string>
     <string name="status_translating_short">翻訳</string>
     <string name="preference_title_early_source_bubble">聞き取った日本語を先に表示</string>
