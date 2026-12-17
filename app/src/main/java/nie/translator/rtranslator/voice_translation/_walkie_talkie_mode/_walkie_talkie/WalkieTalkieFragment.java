@@ -976,18 +976,44 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
     private CharSequence busyLabelIdleText;
     private android.animation.ObjectAnimator busyPulse;
 
+    // magi.370: the seconds in the state, counted on the screen, and a stuck warning past STUCK_*_MS. A frozen screen
+    // stops the pulse and the count; a stuck engine keeps them going while the seconds grow past the warning
+    static final long STUCK_RECOGNIZING_MS = 20_000, STUCK_TRANSLATING_MS = 30_000;
+    private int busyState = nie.translator.rtranslator.voice_translation.VoiceTranslationService.BUSY_IDLE;
+    private long busySince = 0;
+    private android.content.res.ColorStateList busyLabelColors;
+    private final android.os.Handler busyTicker = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable busyTick = new Runnable() {
+        @Override public void run() {
+            if (busyLabel == null || busyState == nie.translator.rtranslator.voice_translation.VoiceTranslationService.BUSY_IDLE) return;
+            long ms = android.os.SystemClock.elapsedRealtime() - busySince;
+            boolean rec = busyState == nie.translator.rtranslator.voice_translation.VoiceTranslationService.BUSY_RECOGNIZING;
+            boolean stuck = ms >= (rec ? STUCK_RECOGNIZING_MS : STUCK_TRANSLATING_MS);
+            String s = busyLabel.getContext().getString(rec ? R.string.status_recognizing : R.string.status_translating) + " " + (ms / 1000) + "s";
+            if (stuck) s += busyLabel.getContext().getString(R.string.status_stuck);
+            busyLabel.setText(s);
+            if (stuck) busyLabel.setTextColor(0xFFE53935);
+            else if (busyLabelColors != null) busyLabel.setTextColor(busyLabelColors);
+            busyTicker.postDelayed(this, 1000);
+        }
+    };
+
     private void showBusy(int state) {
         if (busyLabel == null) return;
         if (busyLabelIdleText == null) busyLabelIdleText = busyLabel.getText();
+        if (busyLabelColors == null) busyLabelColors = busyLabel.getTextColors();
+        busyTicker.removeCallbacks(busyTick);
+        if (state != busyState) busySince = android.os.SystemClock.elapsedRealtime();
+        busyState = state;
         if (state == nie.translator.rtranslator.voice_translation.VoiceTranslationService.BUSY_IDLE) {
             if (busyPulse != null) busyPulse.cancel();
             busyPulse = null;
             busyLabel.setAlpha(1f);
+            busyLabel.setTextColor(busyLabelColors);
             busyLabel.setText(busyLabelIdleText);
             return;
         }
-        busyLabel.setText(state == nie.translator.rtranslator.voice_translation.VoiceTranslationService.BUSY_RECOGNIZING
-                ? R.string.status_recognizing : R.string.status_translating);
+        busyTick.run();
         if (busyPulse == null) {
             busyPulse = android.animation.ObjectAnimator.ofFloat(busyLabel, "alpha", 1f, 0.35f);
             busyPulse.setDuration(600);

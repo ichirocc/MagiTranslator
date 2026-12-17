@@ -31,6 +31,11 @@ public class CtcCheckTest {
         eq("郵便局にも行きました", CtcCheck.tailToAdd("役場に行きました。", "した。郵便局にも行きました"), "repeated last word taken off the tail");
         eq(false, CtcCheck.numbersDiffer("3時に来ます。", "3時に来ます。5時にも来ます", "5時にも来ます"), "a number in the dropped tail is not a disagreement");
         eq(true, CtcCheck.numbersDiffer("一箱十本です。", "一箱15本です。", ""), "misheard number with no tail still differs");
+        // magi.367: between two recognizers
+        eq("郵便局にも行きました。", CtcCheck.tailFromOther("役場に行きました。", "役場へ行きました。郵便局にも行きました。"), "other recognizer's second sentence");
+        eq(null, CtcCheck.tailFromOther("役場に行きました。", "役場へ行きました。"), "nothing more in the other text");
+        eq(null, CtcCheck.tailFromOther("はい", "はい、そうです"), "kept text too short to find");
+        eq(null, CtcCheck.tailFromOther("お茶を飲みました。", "お水を飲んだ。"), "end not found in the other text");
         if (failed > 0) { System.out.println(failed + " failed"); System.exit(1); }
     }
 }

@@ -335,6 +335,7 @@
     <string name="preference_description_gelu_neon">Whisperの計算の一部（GELU）をArm NEONで4つずつ行います。結果は同じで、速さだけが変わります（A/B評価用：ログの「Encoder done in」を比べます）。【再起動が必要】アプリを完全に終了して開き直すと反映されます。</string>
     <string name="status_recognizing">認識中…</string>
     <string name="status_translating">翻訳中…</string>
+    <string name="status_stuck">（詰まり？）</string>
     <string name="preference_title_early_source_bubble">聞き取った日本語を先に表示</string>
     <string name="preference_description_early_source_bubble">認識が終わった時点で、聞き取った文を「…」付きの吹き出しで先に出し、訳ができたら同じ吹き出しに入れます。</string>
     <string name="preference_title_mic_noise_suppressor">端末の雑音抑制を使う（評価中）</string>
@@ -381,6 +382,10 @@
     <string name="preference_title_parakeet_tail_pad">Parakeetで文末を聞き逃さない</string>
     <string name="preference_description_parakeet_tail_pad">オン（標準）：区切りの直後まで話していたとき、最後の一言（「足をね」など）が抜けないよう、後ろに0.5秒の無音を足して認識します。</string>
     <string name="preference_title_plamo_busy_last_turn">混雑時も直前の1文を渡す</string>
+    <string name="preference_title_asr_topic_terms">話題に合わせて認識の語を選ぶ</string>
+    <string name="preference_description_asr_topic_terms">標準はオフ。音声認識が優先する辞書の語（最大800語）を、直近3分の話題（医療・介護・調理・地名など）の語から選びます。語の表は話題が変わったときだけ作り直します（ログ asr_topic）。</string>
+    <string name="preference_title_asr_compare_tail">もう一方の音声認識で補う</string>
+    <string name="preference_description_asr_compare_tail">標準はオフ。2つの音声認識を比べているときに働きます。採用した方が落とした2文目をもう一方から補い、数字が違ったときはログ（asr_compare）に書きます。</string>
     <string name="preference_title_parakeet_ctc_check">Parakeet をもう一つの出力で確かめる</string>
     <string name="preference_description_parakeet_ctc_check">標準はオフ。Parakeet のもう一つの出力（CTC）でも聞き取り、間の後で落ちた2文目を補います。2つの出力で数字が違ったときはログ（asr_ctc）に書きます。</string>
     <string name="preference_title_plamo_short_history">会話の履歴を短くする</string>

@@ -85,6 +85,23 @@ public final class CtcCheck {
         return !a.isEmpty() && !b.isEmpty() && !a.equals(b);
     }
 
+    /**
+     * magi.367 (setting asrCompareTail): the same tail rule between two recognizers (Whisper or Parakeet against Gemini or
+     * Android's recognizer). The kept text's last characters are found in the other text, and what the other text has
+     * after them is the sentence the kept one stopped before; null when there is none or the end is not found.
+     */
+    public static String tailFromOther(String kept, String other) {
+        if (kept == null || other == null) return null;
+        String k = strip(kept), o = strip(other);
+        int n = Math.min(4, k.length());
+        if (n < 3) return null;
+        String anchor = k.substring(k.length() - n);
+        int at = o.indexOf(anchor, Math.max(0, k.length() - n - 4));   // first match near where the kept text ends
+        if (at < 0) return null;
+        String rest = dropLeading(other, at + n);
+        return rest.trim().isEmpty() ? null : tailToAdd(kept, rest);
+    }
+
     /** {@code s} without its first {@code n} characters that are not spaces or punctuation */
     private static String dropLeading(String s, int n) {
         int i = 0;

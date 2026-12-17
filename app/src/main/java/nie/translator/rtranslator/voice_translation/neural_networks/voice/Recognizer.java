@@ -2319,6 +2319,7 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     private void rememberContext(String text, String languageCode, double score) {
+        rememberTopic(text, languageCode, score);   //magi.369
         boolean on = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(AsrContextTerms.KEY, false);
         AsrContextTerms.enabled = on;
         if (!on) { AsrContextTerms.get().clear(); return; }
@@ -2329,6 +2330,27 @@ public class Recognizer extends NeuralNetworkApi {
         int hits = AsrContextTerms.get().hits(text, now, dict);
         AsrContextTerms.get().add(text, score, now);
         android.util.Log.i("result", "context words: " + AsrContextTerms.get().terms(now, dict).size() + " (hits in this text: " + hits + ")");
+    }
+
+    /** magi.369 (setting asrTopicTerms, off by default): the texts the topic of the last minutes is read from */
+    private void rememberTopic(String text, String languageCode, double score) {
+        boolean on = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(AsrTopicTerms.KEY, false);
+        AsrTopicTerms.enabled = on;
+        if (!on) { AsrTopicTerms.clear(); return; }
+        if (!AsrTopicTerms.hasSections()) {
+            java.util.List<AsrTopicTerms.Section> all = new java.util.ArrayList<>();
+            for (String f : new String[]{"jane/terms_builtin_ja_ne.tsv", "jane/terms_builtin_ja_vi.tsv"}) {
+                try (java.io.Reader r = new java.io.InputStreamReader(global.getAssets().open(f), java.nio.charset.StandardCharsets.UTF_8)) {
+                    all.addAll(AsrTopicTerms.parse(r));
+                } catch (java.io.IOException e) {
+                    android.util.Log.w("asr_topic", f + " not read: " + e.getClass().getSimpleName());
+                }
+            }
+            AsrTopicTerms.setSections(all);
+            android.util.Log.i("asr_topic", all.size() + " topic sections");
+        }
+        if (text == null || UNDEFINED_TEXT.equals(text) || !"ja".equals(bareLanguage(languageCode)) || score < PromptContext.MIN_SCORE) return;
+        AsrTopicTerms.add(text, System.currentTimeMillis());
     }
 
     /** Japanese care words misheard as homophones (ベッドに異常して -> 移乗して), fixed before anyone sees the text */
@@ -2527,6 +2549,7 @@ public class Recognizer extends NeuralNetworkApi {
             confidenceScore = sc[0];
         }
         text = careFixed(text, languageCode);
+        text = collapsedAnyEngine(text);   //magi.368
         if (isFinal) rememberContext(text, languageCode, confidenceScore);   //magi.332
         if (isFinal && text != null && !UNDEFINED_TEXT.equals(text)) {
             android.util.Log.i("metrics", "asr_out id=" + nie.translator.rtranslator.tools.PrivacyLog.id(text) + " lang=" + bareLanguage(languageCode)
@@ -2540,6 +2563,18 @@ public class Recognizer extends NeuralNetworkApi {
         for (RecognizerListener callback : callbacks) {   //a snapshot: removals during the walk do not skip or overflow
             callback.onSpeechRecognizedResult(text, languageCode, confidenceScore, isFinal);
         }
+    }
+
+    /**
+     * magi.368 (cross-port): Whisper's 「one sentence written twice」 fix (RepeatCollapse, in correctText) for every engine.
+     * Parakeet, Gemini and Android's recognizer reach the result without correctText, and magi.365 / 367 add a tail
+     * that can repeat the sentence already there
+     */
+    private static String collapsedAnyEngine(String text) {
+        if (text == null || UNDEFINED_TEXT.equals(text)) return text;
+        String c = RepeatCollapse.collapse(text);
+        if (!c.equals(text)) android.util.Log.i("result", "one sentence written twice: once (" + text.length() + " -> " + c.length() + " chars)");
+        return c;
     }
 
     private void notifyMultiResult(String text1, String languageCode1, double confidenceScore1, String text2, String languageCode2, double confidenceScore2) {
@@ -2569,8 +2604,8 @@ public class Recognizer extends NeuralNetworkApi {
             }
             dualParakeet = null;
         }
-        text1 = careFixed(text1, languageCode1);
-        text2 = careFixed(text2, languageCode2);
+        text1 = collapsedAnyEngine(careFixed(text1, languageCode1));   //magi.368
+        text2 = collapsedAnyEngine(careFixed(text2, languageCode2));
         //magi.332: the Japanese row, when the service will take it (the higher score; WalkieTalkieService compares them)
         boolean gone1 = text1 == null || UNDEFINED_TEXT.equals(text1), gone2 = text2 == null || UNDEFINED_TEXT.equals(text2);
         if ("ja".equals(bareLanguage(languageCode1)) && !gone1 && (gone2 || confidenceScore1 >= confidenceScore2)) rememberContext(text1, languageCode1, confidenceScore1);
@@ -2665,6 +2700,17 @@ public class Recognizer extends NeuralNetworkApi {
                 recentJa.addLast(gf);
                 while (recentJa.size() > RECENT_JA_RESULTS) recentJa.removeFirst();
             }
+        }
+        //magi.367 (setting asrCompareTail, off by default): magi.365's CTC check across recognizers. The other recognizer's
+        //second sentence that the kept text stopped before is added, and numbers the two heard differently are logged
+        if (!p.drop && !agree && w != null && gf != null && text[0] != null && !UNDEFINED_TEXT.equals(text[0])
+                && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean("asrCompareTail", false)) {
+            String other = p.gemini ? w : gf;
+            String add = CtcCheck.tailFromOther(text[0], other);
+            boolean numbers = CtcCheck.numbersDiffer(text[0], other, add);
+            android.util.Log.i("asr_compare", "tail=" + (add == null ? "none" : add.length() + " chars added") + (numbers ? " numbers differ "
+                    + CtcCheck.numbers(text[0]) + " / other " + CtcCheck.numbers(other) : ""));
+            if (add != null) text[0] = CtcCheck.withTail(text[0], add);
         }
     }
 

@@ -340,7 +340,9 @@ final class ParakeetJa {
         if (names.equals(hotwordNames) && terms.equals(hotwordTerms)) return;
         long h = nativeHandle;
         if (h != 0) {
+            long t0 = android.os.SystemClock.elapsedRealtime();
             long r = nativeSetNames(h, names.toArray(new String[0]), terms.toArray(new String[0]));
+            Log.i(TAG, "favoured table rebuilt in " + (android.os.SystemClock.elapsedRealtime() - t0) + " ms");   //magi.369
             if (r < 0) { Log.w(TAG, "favoured names not set (native " + r + ")"); return; }
             hotwordNames = new java.util.ArrayList<>(names);
             hotwordTerms = new java.util.ArrayList<>(terms);
