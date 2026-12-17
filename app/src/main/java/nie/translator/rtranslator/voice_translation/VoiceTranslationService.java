@@ -592,6 +592,7 @@ public abstract class VoiceTranslationService extends GeneralService {
                         bundle.putInt("listeningMic", -1);
                     }
                     super.notifyToClient(bundle);
+                    if (lastBusyState != BUSY_IDLE) notifyBusyState(lastBusyState);   //magi.379: after the attributes (same order)
                     return true;
             }
             return false;
@@ -606,11 +607,25 @@ public abstract class VoiceTranslationService extends GeneralService {
         super.notifyToClient(bundle);
     }
 
+    /** magi.379 (desk check): the last state sent (main thread). The screen sets its label to idle when it stops and
+     *  the state is sent only when it changes, so a screen that came back during a recognition or translation showed
+     *  idle (no seconds, no stuck warning) until the state changed: sent again with the attributes */
+    private int lastBusyState = BUSY_IDLE;
+
     /** magi.197: what the app is doing now (BUSY_*), shown to the operator */
     public void notifyBusyState(int state) {
+        notifyBusyState(state, BUSY_IDLE);
+    }
+
+    /** magi.379 (desk check): with what ended meanwhile (progress: BUSY_RECOGNIZING a recognition, BUSY_TRANSLATING a
+     *  part's translation, BUSY_IDLE nothing), sent even when the state stays the same: the screen counts the wait
+     *  from the last one that ended (tools.BusyClock) */
+    public void notifyBusyState(int state, int progress) {
+        lastBusyState = state;
         Bundle bundle = new Bundle();
         bundle.putInt("callback", ON_BUSY);
         bundle.putInt("state", state);
+        bundle.putInt("progress", progress);
         super.notifyToClient(bundle);
     }
 
@@ -774,8 +789,9 @@ public abstract class VoiceTranslationService extends GeneralService {
                     }
                     case ON_BUSY: {
                         int state = data.getInt("state");
+                        int progress = data.getInt("progress", BUSY_IDLE);   //magi.379
                         for (VoiceTranslationServiceCallback cb : new ArrayList<>(clientCallbacks)) {
-                            cb.onBusy(state);
+                            cb.onBusy(state, progress);
                         }
                         return true;
                     }
@@ -921,8 +937,9 @@ public abstract class VoiceTranslationService extends GeneralService {
         public void onMessage(GuiMessage message) {
         }
 
-        /** magi.197: recognising / translating / idle (BUSY_*) */
-        public void onBusy(int state) {
+        /** magi.197: recognising / translating / idle (BUSY_*); magi.379: progress is what ended meanwhile (BUSY_RECOGNIZING
+         *  a recognition, BUSY_TRANSLATING a part's translation, BUSY_IDLE nothing; the state may be the same) */
+        public void onBusy(int state, int progress) {
         }
 
         /** magi.191: the bubble with this ID was taken away */

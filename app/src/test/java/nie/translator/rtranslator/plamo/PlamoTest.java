@@ -157,6 +157,25 @@ public class PlamoTest {
         th.clearConversation();
         check(th.historySize() == 0, "clearConversation forgets the history");
 
+        // magi.379 (desk check of magi.363): the short history (plamoShortHistory) turned on mid-conversation is cut at
+        // once by its 200 characters too, not only by its 2 turns; turned off again, nothing is cut
+        {
+            Fake sh = new Fake();
+            PlamoTranslator ts = new PlamoTranslator(sh, Glossary.withDefaults());
+            String[] shJa = {"今日はとても良い天気なので、午後から家族と一緒に近くの公園まで散歩に行こうと思っています。",
+                    "公園の池には大きな鯉がたくさん泳いでいて、子どもたちはそれを見るのをいつも楽しみにしています。"};
+            String[] shNe = {"आज मौसम धेरै राम्रो छ, त्यसैले दिउँसो परिवारसँग नजिकैको पार्कसम्म हिँड्न जाने सोच्दैछु।",
+                    "पार्कको पोखरीमा धेरै ठूला माछाहरू पौडिरहेका हुन्छन्, र केटाकेटीहरू सधैं तिनलाई हेर्न रमाउँछन्।"};
+            for (int i = 0; i < 2; i++) { sh.outputs.add(shNe[i]); ts.translate(shJa[i], "ja", "ne"); }
+            check(ts.historySize() == 2, "two long turns remembered (" + (shJa[0].length() + shNe[0].length() + shJa[1].length() + shNe[1].length()) + " chars): " + ts.historySize());
+            ts.setShortHistory(false);
+            check(ts.historySize() == 2, "short history off (unchanged): nothing cut");
+            ts.setShortHistory(true);
+            check(ts.historySize() == 1, "short history turned on with 2 turns over 200 characters: cut to the last turn at once: " + ts.historySize());
+            ts.setShortHistory(false);
+            check(ts.historySize() == 1, "turned off again: nothing more cut");
+        }
+
         // warm-up reads only the turn the cache does not hold yet (device magi.50: it read the whole history again
         // after every translation, 2.3 s of CPU by the fifth turn)
         Fake warm = new Fake();

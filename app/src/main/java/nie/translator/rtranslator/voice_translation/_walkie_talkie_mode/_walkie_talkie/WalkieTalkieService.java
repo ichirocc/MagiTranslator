@@ -81,16 +81,23 @@ public class WalkieTalkieService extends VoiceTranslationService {
 
     private void recognitionDone() {
         recognizing.updateAndGet(v -> Math.max(0, v - 1));
-        notifyBusy();
+        notifyBusy(BUSY_RECOGNIZING);   //magi.379: a recognition ended
     }
 
     /** 1 recognising, 2 translating (a part recognised, its translation not shown yet), 0 idle; sent when it changes */
     private void notifyBusy() {
+        notifyBusy(BUSY_IDLE);
+    }
+
+    /** magi.379 (desk check): also sent when a recognition or a part's translation ended (progress) while the app stays
+     *  busy, so the screen counts the wait from the last one that ended: a long talk whose parts keep coming out is
+     *  not shown as stuck, a translation that never ends is, though parts are still recognised (tools.BusyClock) */
+    private void notifyBusy(int progress) {
         mainHandler.post(() -> {
             int state = recognizing.get() > 0 ? BUSY_RECOGNIZING : partsInFlight.get() > 0 ? BUSY_TRANSLATING : BUSY_IDLE;
-            if (state == lastBusy) return;
+            if (state == lastBusy && (progress == BUSY_IDLE || state == BUSY_IDLE)) return;
             lastBusy = state;
-            notifyBusyState(state);
+            notifyBusyState(state, progress);
         });
     }
 
@@ -98,7 +105,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
     private void partDone() {
         partsInFlight.updateAndGet(v -> Math.max(0, v - 1));
         partsInFlightChanged = System.currentTimeMillis();
-        notifyBusy();
+        notifyBusy(BUSY_TRANSLATING);   //magi.379: a part's translation ended
     }
 
     // a Japanese part that stopped mid-sentence (「古田さんを」), waiting to go with the next part of its recording

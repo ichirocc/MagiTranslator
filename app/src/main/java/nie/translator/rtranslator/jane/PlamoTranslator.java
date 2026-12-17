@@ -85,11 +85,9 @@ public final class PlamoTranslator {
         if (on == (historyMaxChars == 200)) return;   // unchanged: read before every translation
         if (on) { historyTurns = 1; historyMaxTurns = 2; historyMaxChars = 200; }
         else { historyTurns = 3; historyMaxTurns = 6; historyMaxChars = 500; }
-        // turned on mid-conversation: the longer history goes now, not at the next turn
-        if (turns.size() > historyMaxTurns) {
-            while (turns.size() > historyTurns) turns.remove(0);
-            cachedTurnsJaNe = 0; cachedTurnsNeJa = 0;
-        }
+        // turned on mid-conversation: the longer history goes now, not at the next turn. magi.379 (desk check): by its
+        // 200 characters too (two long turns stayed whole for one more translation: only the turn count was checked)
+        cutHistoryIfOver();
     }
     static final int BUSY_LAST_TURN_CHARS = 10;
     /** magi.349: the last turn is given only when it was kept this recently */
@@ -890,6 +888,12 @@ public final class PlamoTranslator {
         if (fragmentJa(ja)) return r;   //magi.319: a cut piece is not kept as context
         turns.add(new String[]{ja, ne});
         lastTurnAt = System.currentTimeMillis();
+        cutHistoryIfOver();
+        return r;
+    }
+
+    /** over its turns or characters, the history is cut back to the last historyTurns turns (and characters). Locked */
+    private void cutHistoryIfOver() {
         int chars = 0;
         for (String[] t : turns) chars += t[0].length() + t[1].length();
         if (turns.size() > historyMaxTurns || chars > historyMaxChars) {
@@ -899,6 +903,5 @@ public final class PlamoTranslator {
             for (String[] t : turns) chars += t[0].length() + t[1].length();
             while (!turns.isEmpty() && chars > historyMaxChars) { String[] t = turns.remove(0); chars -= t[0].length() + t[1].length(); }
         }
-        return r;
     }
 }
