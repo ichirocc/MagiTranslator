@@ -2527,6 +2527,7 @@ public class Recognizer extends NeuralNetworkApi {
             confidenceScore = sc[0];
         }
         text = careFixed(text, languageCode);
+        text = collapsedAnyEngine(text);   //magi.368
         if (isFinal) rememberContext(text, languageCode, confidenceScore);   //magi.332
         if (isFinal && text != null && !UNDEFINED_TEXT.equals(text)) {
             android.util.Log.i("metrics", "asr_out id=" + nie.translator.rtranslator.tools.PrivacyLog.id(text) + " lang=" + bareLanguage(languageCode)
@@ -2540,6 +2541,18 @@ public class Recognizer extends NeuralNetworkApi {
         for (RecognizerListener callback : callbacks) {   //a snapshot: removals during the walk do not skip or overflow
             callback.onSpeechRecognizedResult(text, languageCode, confidenceScore, isFinal);
         }
+    }
+
+    /**
+     * magi.368 (cross-port): Whisper's 「one sentence written twice」 fix (RepeatCollapse, in correctText) for every engine.
+     * Parakeet, Gemini and Android's recognizer reach the result without correctText, and magi.365 / 367 add a tail
+     * that can repeat the sentence already there
+     */
+    private static String collapsedAnyEngine(String text) {
+        if (text == null || UNDEFINED_TEXT.equals(text)) return text;
+        String c = RepeatCollapse.collapse(text);
+        if (!c.equals(text)) android.util.Log.i("result", "one sentence written twice: once (" + text.length() + " -> " + c.length() + " chars)");
+        return c;
     }
 
     private void notifyMultiResult(String text1, String languageCode1, double confidenceScore1, String text2, String languageCode2, double confidenceScore2) {
@@ -2569,8 +2582,8 @@ public class Recognizer extends NeuralNetworkApi {
             }
             dualParakeet = null;
         }
-        text1 = careFixed(text1, languageCode1);
-        text2 = careFixed(text2, languageCode2);
+        text1 = collapsedAnyEngine(careFixed(text1, languageCode1));   //magi.368
+        text2 = collapsedAnyEngine(careFixed(text2, languageCode2));
         //magi.332: the Japanese row, when the service will take it (the higher score; WalkieTalkieService compares them)
         boolean gone1 = text1 == null || UNDEFINED_TEXT.equals(text1), gone2 = text2 == null || UNDEFINED_TEXT.equals(text2);
         if ("ja".equals(bareLanguage(languageCode1)) && !gone1 && (gone2 || confidenceScore1 >= confidenceScore2)) rememberContext(text1, languageCode1, confidenceScore1);
