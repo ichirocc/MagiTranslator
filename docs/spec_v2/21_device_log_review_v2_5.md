@@ -953,3 +953,17 @@ magi.371 のコミットが §83 を挙げていたが、本文が書かれて�
 気づいた点（直していない・害なし）
 - 暖機中に翻訳が履歴を切り詰めると、cachedTurns の目安が古い値で上書きされうる。目安にすぎず、エンジンは一致する接頭部を毎回自分で探すので、結果は変わらない（読み直しが少し増えるだけ）。
 - setHistory は同期していない。呼び出しは初期化時だけ。
+
+## §95 精読: ONNX の訳文生成（Translator: performNNTextTranslation・executeEncoder・executeCacheDecoder・ビーム探索）
+
+読んだ範囲: performNNTextTranslation / executeEncoder / executeCacheDecoder（1歩ごとの入力組立て・途中結果・停止条件・最良の選択）/ batchEncoderKvCache / batchDecoderKvCache / initBeamSearchData / updateBeamSearchData（top-k・兄弟ペナルティ・終わった文・キャッシュの並べ替え）。観点は「ネイティブのオブジェクトをどの出口でも閉じるか」「取り消し」「ビーム探索が止まるか・候補が足りるか」。
+
+結果: 直すべき不具合なし（アプリの変更なし・版上げなし）。
+- 解放: 1歩ごとの作業オブジェクトは各歩の finally で、実行全体のものは外側の finally で閉じる。ORT のオブジェクトは2回閉じても害がなく、2回閉じると壊れるネイティブのキャッシュ容器は、閉じたら null にしている。decoderSession.run が失敗しても oldResult と result は同じものを指すだけで、漏れも二重解放の害もない。
+- 取り消し: 歩と歩の間で確認し、実行中は RunOptions の terminate で止める。止めたときは null を返し、呼び出し元が「取り消し」として何も出さない（空の結果を成功扱いにしない）。
+- ビーム探索: 各ビームの top-k は別々の語なので、終わり記号（eos）の候補は全体で beamSize 個まで。続ける候補（beamSize²−beamSize 個以上）が必ず足り、選択の繰り返し（i--）は終わる。停止は「終わった文が patience 個」か、入力の長さから決める上限で必ず止まる。
+- 兄弟ペナルティは候補を選ぶときだけ使い、スコアには残さない（magi.186 のとおり）。
+
+気づいた点（直していない・害なし）
+- batch*KvCache の途中で例外が出ると（実質メモリ不足のときだけ）、作りかけのテンソルが閉じられない。
+- HY-MT の打ち切り上限は、指示文込みの入力長から計算しているので長めになる。元からの動作で、ループは別の仕組みで止まる。
