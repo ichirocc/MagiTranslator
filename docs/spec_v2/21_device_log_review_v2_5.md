@@ -923,3 +923,19 @@ magi.371 のコミットが §83 を挙げていたが、本文が書かれて�
 1. 資産のコピー（言語判定 fasttext.ftz、語彙 sentencepiece_bpe.model）: 呼び出し元は「ファイルが無いときだけ」コピーするため、途中で切れた（アプリが落ちた・容量不足）コピーが壊れたまま残り、二度と作り直されなかった。エラー時はファイルも開いたままだった → 一時ファイル（.part）に書いて完成後に名前を変える。すでに壊れたファイルが残っている端末は直らない（その場合はアプリのデータ削除で作り直される）。
 2. Parakeet の優先語の表を作る処理（nativeSetNames）だけが panic を受け止めておらず、利用者の名前や語の表で panic するとアプリが落ちる → 受け止めて、前の表のままにする（Java 側は -1 を扱い済み）。cargo check で確認。
 
+
+## §93 精読: 翻訳（Translator）— 受付から結果まで・寿命管理（magi.383）
+
+読んだ範囲: translate / translateDraftFirst / translateInternal / performTextTranslation(Locked) / postFailure / switchModelSync / destroy / warmPlamo / closePlamo / releaseDeletedModels / releaseIdleModel。観点は「受け付けた依頼に必ず1回答えるか」「下書きが下書きのまま残らないか」「閉じたモデルを使わないか」。
+
+修正（magi.383）
+1. 下書き先行（jaFixDraft、日本語→ネパール語）で、直した文の翻訳が「Madlad が無い」「言語に非対応」で失敗すると、その2か所だけ自前でエラーを送っていて postFailure を通らず、表示済みの下書きが下書きのまま残った（読み上げなし・次の番に進まない）。PLaMo を入れて Madlad を入れていない端末で、直した文の PLaMo が失敗したときに起こる → 2か所とも postFailure を通し、下書きを結果として確定する。
+
+問題なし
+- PLaMo の解放（closePlamo）と暖機（warmPlamo）の同時実行: PlamoEngine の complete / close は同じロック（synchronized）で、閉じた後は "engine closed" になるので、解放済みメモリを使わない。
+- 実行器が止まった後の投入: translateInternal は数を戻して投げ直す。
+
+保留（直していない）
+- performTextTranslationLocked は Exception と OutOfMemoryError だけを受け止める。それ以外の Error（例: UnsatisfiedLinkError）では答えが返らず、作業スレッドも終わる。めったに起きないので保留。
+- translateDraftFirst の遅い経路で、translateInternal が投入を拒否すると（destroy の後だけ）、translating の数が1つ残る。
+- PlamoTranslator 本体（916行）、ONNX のデコーダ（executeCacheDecoder ほか）は未精読。次の回で読む。
