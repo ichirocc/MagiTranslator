@@ -387,6 +387,7 @@
     <string name="preference_description_gelu_neon">Part of Whisper\'s computation (GELU) runs 4 values at a time with Arm NEON. Same results, only the speed changes (A/B: compare "Encoder done in" in the log). Takes effect after a restart.</string>
     <string name="status_recognizing">Listening…</string>
     <string name="status_translating">Translating…</string>
+    <string name="status_stuck"> (stuck?)</string>
     <string name="preference_title_early_source_bubble">Show the heard sentence first</string>
     <string name="preference_description_early_source_bubble">As soon as recognition ends, the heard sentence is shown in a bubble with \u2026; the translation fills the same bubble when it is ready.</string>
     <string name="preference_title_mic_noise_suppressor">Device noise suppression (under evaluation)</string>
