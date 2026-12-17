@@ -40,7 +40,9 @@ public final class CtcCheck {
         String rest = tail;
         if (tdt != null) {
             String t = strip(tdt), u = strip(tail);
-            for (int k = Math.min(t.length(), u.length()); k > 0; k--) {
+            // magi.377 (re-check): two characters at least. One kana in common is as often a new sentence beginning with
+            // the same sound (「行きます」 + 「すぐ戻ります」 lost its す: 「ぐ戻ります」) as the last piece written twice
+            for (int k = Math.min(t.length(), u.length()); k >= 2; k--) {
                 if (t.endsWith(u.substring(0, k))) { rest = dropLeading(tail, k); break; }
             }
         }

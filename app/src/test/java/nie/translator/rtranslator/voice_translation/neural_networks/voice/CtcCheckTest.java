@@ -36,6 +36,9 @@ public class CtcCheckTest {
         eq(null, CtcCheck.tailFromOther("役場に行きました。", "役場へ行きました。"), "nothing more in the other text");
         eq(null, CtcCheck.tailFromOther("はい", "はい、そうです"), "kept text too short to find");
         eq(null, CtcCheck.tailFromOther("お茶を飲みました。", "お水を飲んだ。"), "end not found in the other text");
+        // magi.377: one character in common is not taken for the transducer's last piece written again
+        eq("すぐ戻ります", CtcCheck.tailToAdd("行きます", "すぐ戻ります"), "one shared kana kept (a new sentence)");
+        eq("たくさんあります", CtcCheck.tailToAdd("見ました。", "たくさんあります"), "one shared kana kept after a full stop");
         if (failed > 0) { System.out.println(failed + " failed"); System.exit(1); }
     }
 }
