@@ -78,25 +78,30 @@ public final class AsrTopicTerms {
         return out;
     }
 
-    /** {@link #table(List, List, List, int)} with the stored sections and texts; base itself when off */
+    /** {@link #table(List, List, List)} with the stored sections and texts; base itself when off */
     static List<String> order(List<String> base, long nowMillis) {
         List<Section> s = sections;
         if (!enabled || s == null) return base;
-        return table(base, s, recent(nowMillis), ParakeetHotwords.MAX_TERMS);
+        return table(base, s, recent(nowMillis));
     }
 
     /**
-     * The table Parakeet gets: the first {@code max} terms of {@link #order(List, List, List)}, written back in the
-     * dictionary's own order. The same set of terms then gives the same list, and ParakeetJa.setNames (compared by
-     * content) does not rebuild its table on every part while the topic stays: a reordering alone costs a rebuild
-     * and changes nothing in the decoding (the table is looked up by first piece, not walked).
+     * The list Parakeet gets: the terms of the topics heard first, then the rest, both in the dictionary's own order.
+     * The same topics then give the same list, and ParakeetJa.setNames (compared by content) does not rebuild its table
+     * on every part while the topic stays (a reordering alone costs a rebuild and changes nothing in the decoding: the
+     * table is looked up by first piece, not walked). magi.377 (re-check): nothing is cut here. The native table skips
+     * terms it cannot use (one piece, too short, a name) without counting them, and fills its 800 from further down
+     * the list; a list cut at 800 left it with fewer.
      */
-    public static List<String> table(List<String> base, List<Section> sections, List<String> recentTexts, int max) {
-        if (base.size() <= max) return base;   // all of it fits: nothing to choose
-        java.util.Set<String> keep = new java.util.HashSet<>(order(base, sections, recentTexts).subList(0, max));
-        List<String> out = new ArrayList<>(max);
-        for (String t : base) if (keep.contains(t) && out.size() < max) out.add(t);
-        return out;
+    public static List<String> table(List<String> base, List<Section> sections, List<String> recentTexts) {
+        List<Section> top = topics(sections, recentTexts);
+        if (top.isEmpty()) return base;
+        java.util.Set<String> heard = new java.util.HashSet<>();
+        for (Section s : top) heard.addAll(s.terms);
+        List<String> first = new ArrayList<>(), rest = new ArrayList<>();
+        for (String t : base) (heard.contains(t) ? first : rest).add(t);
+        first.addAll(rest);
+        return first;
     }
 
     /** the sections whose terms were said, most distinct terms first (ties: the earlier section) */

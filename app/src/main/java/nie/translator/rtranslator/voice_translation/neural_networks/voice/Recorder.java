@@ -102,9 +102,18 @@ public class Recorder {
     private volatile boolean gateDenoised = false;
     private final SpectralLevel spectralLevel = new SpectralLevel(16000);
 
-    /** the level the noise gate reads for buffer[begin..end) (audio thread) */
+    /** magi.376 (desk check): the room's raw level while the gate reads the denoised one, for what is compared with
+     *  raw samples (amplitudeThreshold: 3x the background) and the dead-microphone check (a quiet room reads ~0
+     *  denoised and was taken for a dead microphone) */
+    private final NoiseGate rawRoom = new NoiseGate();
+    private double lastRawLevel = 0;
+
+    /** the level the noise gate reads for buffer[begin..end) (audio thread); lastRawLevel is set too */
     private double gateLevel(short[] buffer, int begin, int end) {
-        return gateDenoised ? spectralLevel.level(buffer, begin, end) : NoiseGate.rms(buffer, begin, end);
+        lastRawLevel = NoiseGate.rms(buffer, begin, end);
+        if (!gateDenoised) return lastRawLevel;
+        if (!isSystemSpeaking) rawRoom.observe(lastRawLevel);
+        return spectralLevel.level(buffer, begin, end);
     }
 
     /** magi.372: the SceneControl version the filter and the gate were last set for */
@@ -834,6 +843,7 @@ public class Recorder {
         lastRecognisedSpeechMillis = 0;
         highPass.reset();   //magi.187: a new recording
         spectralLevel.reset();   //magi.375
+        rawRoom.reset();
     }
 
     /** Runs on the dying audio thread, after ProcessVoice has released everything. */
@@ -1214,7 +1224,7 @@ public class Recorder {
             }
             // the room's sound: a voice or a sound farther away than the two speakers is quieter than them
             double level = gateLevel(buffer, begin, end);   //magi.375
-            if (level > windowMaxLevel) windowMaxLevel = level;   //for the "silence dropped" line
+            if (lastRawLevel > windowMaxLevel) windowMaxLevel = lastRawLevel;   //for the "silence dropped" line and the dead-microphone check (raw: magi.376)
             boolean near = noiseGate.isNear(level);
             if (micAb != null && !isSystemSpeaking) micAb.read(level, isVoice, near, noiseGate, false);
             if (!isSystemSpeaking) noiseGate.observe(level);   // the app's own voice is not the room's sound
@@ -1243,7 +1253,7 @@ public class Recorder {
             // the room's sound after the speaker had finished, so the 1.5 s of silence never came and every manual
             // utterance ran to the 29 s cap (device 2026-12-02: a 2 s sentence ended 28 s after the press)
             double level = gateLevel(buffer, begin, end);   //magi.375
-            if (level > windowMaxLevel) windowMaxLevel = level;   //for the "silence dropped" line
+            if (lastRawLevel > windowMaxLevel) windowMaxLevel = lastRawLevel;   //for the "silence dropped" line and the dead-microphone check (raw: magi.376)
             if (gateResetPending) { gateResetPending = false; noiseGate.reset(); if (micAb != null) micAb.reset(); Log.i(TAG, "noise gate reset (listening again)"); }
             boolean near = noiseGate.isNear(level);
             boolean voiceHeard = vad != null && anySpeechChunk(buffer, begin, end);
@@ -1258,7 +1268,7 @@ public class Recorder {
                     partSpeechStartMillis = t; partSpeechReads = 0; partVoicedReads = 0; partMaxVoicing = 0;
                     //magi.219: the first speech of a part, apart from the button press (which starts listening only)
                     mCallback.onPartSpeech(true);   //magi.239
-                    Log.i(TAG, "speech start: level " + Math.round(level) + (gateDenoised ? " (denoised; raw " + Math.round(NoiseGate.rms(buffer, begin, end)) + ")" : "") + ", gate threshold " + Math.round(noiseGate.threshold())
+                    Log.i(TAG, "speech start: level " + Math.round(level) + (gateDenoised ? " (denoised; raw " + Math.round(lastRawLevel) + ")" : "") + ", gate threshold " + Math.round(noiseGate.threshold())
                             + ", background " + Math.round(noiseGate.background()) + (manualSessionStartMillis > 0 ? ", " + (t - manualSessionStartMillis) + " ms after the press" : ""));
                 }
                 manualLastSpeechMillis = t;
@@ -1319,7 +1329,8 @@ public class Recorder {
 
     private int amplitudeThreshold() {
         int user = global.getAmplitudeThreshold();
-        return Math.min(user, Math.max(FAR_VOICE_MIN_THRESHOLD, (int) Math.round(noiseGate.background() * FAR_VOICE_BACKGROUND_RATIO)));
+        double bg = gateDenoised ? rawRoom.background() : noiseGate.background();   //magi.376: raw samples, raw background
+        return Math.min(user, Math.max(FAR_VOICE_MIN_THRESHOLD, (int) Math.round(bg * FAR_VOICE_BACKGROUND_RATIO)));
     }
 
     /** Whether any full VAD frame between begin and end (circular) is loud enough and recognized as speech. */

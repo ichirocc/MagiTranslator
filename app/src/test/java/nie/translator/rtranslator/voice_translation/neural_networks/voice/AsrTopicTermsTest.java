@@ -28,11 +28,11 @@ public class AsrTopicTermsTest {
         List<String> small = Arrays.asList("車椅子", "嚥下");
         eq(Arrays.asList("嚥下", "車椅子"), AsrTopicTerms.order(small, s, Arrays.asList("嚥下")), "only terms the dictionary has");
         eq(base.size(), AsrTopicTerms.order(base, s, Arrays.asList("包丁と伊那")).size(), "nothing added or lost");
-        // the table: the dictionary's order kept, the topic decides what fits
-        eq(base, AsrTopicTerms.table(base, s, Arrays.asList("味噌汁"), 10), "all fits: the dictionary as it is");
-        eq(Arrays.asList("嚥下", "服薬", "味噌汁"), AsrTopicTerms.table(base, s, Arrays.asList("おはよう"), 3), "no topic: the first terms");
-        eq(Arrays.asList("味噌汁", "包丁", "伊那"), AsrTopicTerms.table(base, s, Arrays.asList("包丁と伊那"), 3), "topics heard: their terms fit");
-        eq(AsrTopicTerms.table(base, s, Arrays.asList("包丁"), 3), AsrTopicTerms.table(base, s, Arrays.asList("味噌汁"), 3), "same topic, same table (no rebuild)");
+        // the table (magi.377): topic terms first, then the rest, both in the dictionary's order; nothing cut
+        eq(base, AsrTopicTerms.table(base, s, Arrays.asList("おはよう")), "no topic: the dictionary as it is");
+        eq(Arrays.asList("味噌汁", "包丁", "伊那", "嚥下", "服薬", "車椅子"), AsrTopicTerms.table(base, s, Arrays.asList("包丁と伊那")), "topics heard: their terms first");
+        eq(AsrTopicTerms.table(base, s, Arrays.asList("包丁")), AsrTopicTerms.table(base, s, Arrays.asList("味噌汁")), "same topic, same list (no rebuild)");
+        eq(base.size(), AsrTopicTerms.table(base, s, Arrays.asList("包丁と伊那と嚥下")).size(), "nothing cut");
         if (failed > 0) { System.out.println(failed + " failed"); System.exit(1); }
     }
 }
