@@ -2270,7 +2270,10 @@ public class Recognizer extends NeuralNetworkApi {
         try {
             enqueueExecutor.execute(() -> {
                 synchronized (lock) {
-                    dataToRecognize.clear();
+                    //magi.381 (desk check): each queued chunk is answered (empty), as stop() does: cleared unanswered,
+                    //the service's count of parts being recognised never went back down (the status stayed 「認識中」
+                    //and turned into the stuck warning) and its manual results were matched to the wrong requests
+                    for (DataContainer d; (d = dataToRecognize.pollFirst()) != null; ) answerDropped(d);
                     for (OrtSession s : new OrtSession[]{session, initSession, encoderSession, cacheInitSession, cacheInitBatchSession,
                             decoderSession, neEncoderSession, neCacheInitSession, neDecoderSession}) {
                         if (s != null) { try { s.close(); } catch (Exception ignored) {} }
