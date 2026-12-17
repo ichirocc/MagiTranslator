@@ -96,7 +96,21 @@ public class Recorder {
     private int mPrevBufferMaxSize;   //the size of the mPrevBuffer (It depends on the settings of the app (prevVoiceDuration))
     private float[] mBuffer;  //PCM FLOAT data, used for Speech recognition and volume level notification
     /** magi.187: low rumble taken out of every sample before the VAD, the noise gate and Whisper (audio thread only) */
-    private final HighPass highPass = new HighPass(16000);
+    private HighPass highPass = new HighPass(16000);
+    /** magi.372: the SceneControl version the filter and the gate were last set for */
+    private int sceneVersion = 0;
+
+    /** magi.372 (setting sceneControl, off by default): the scene's high-pass and gate cap, when the scene changed */
+    private void syncScene() {
+        SceneControl c = SceneControl.get();
+        int v = c.version();
+        if (v == sceneVersion) return;
+        sceneVersion = v;
+        highPass = new HighPass(16000, c.highPassHz());
+        noiseGate.setMaxThreshold(c.gateCap());
+        Log.i(TAG, "scene " + c.active() + ": high-pass " + Math.round(c.highPassHz()) + " Hz, gate cap "
+                + (Double.isInfinite(c.gateCap()) ? "none" : String.valueOf(Math.round(c.gateCap()))));
+    }
     /** magi.187: setting "micNoiseSuppressor" (A/B): the device's noise suppression on the recording. magi.221: on by
      *  default (device 12-09 17:45-17:53: off, quiet speech under a TV was dropped as silence; on, voiced reads 25);
      *  a recording that goes silent with it still turns it off (nsHeldOff). magi.229: off by default again. Android's
@@ -1094,6 +1108,7 @@ public class Recorder {
     }
 
     private int readAudio(int offset, int size){
+        syncScene();   //magi.372
         int outputSize;
         if (stereo) {   //magi.268: both microphones, steered to one channel
             if (stereoBuffer.length < 2 * size) { stereoBuffer = new float[2 * size]; stereoShorts = new short[2 * size]; }

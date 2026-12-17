@@ -76,6 +76,12 @@ public final class NoiseGate {
     /** magi.322: the threshold is never over this (16-bit RMS); infinite = no cap (the live gate) */
     private double maxThreshold = Double.POSITIVE_INFINITY;
 
+    /** magi.372 (SceneControl): the cap changed while listening (infinite: none) */
+    public void setMaxThreshold(double cap) {
+        maxThreshold = cap;
+        threshold = Math.min(background * ratio, maxThreshold);
+    }
+
     /** magi.322 (mic A/B, variant B): as {@link #NoiseGate(double)}, the threshold capped at {@code maxThreshold} */
     public NoiseGate(double ratio, double maxThreshold) { this(ratio); this.maxThreshold = maxThreshold; this.threshold = Math.min(threshold, maxThreshold); }
 

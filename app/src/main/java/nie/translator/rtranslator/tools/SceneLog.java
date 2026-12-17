@@ -36,13 +36,25 @@ public final class SceneLog {
     }
 
     /** @param what "part" (recognised) or "noise" (not transcribed); the audio is not changed */
+    /** magi.372: setting sceneControl (off by default): the scene sets the microphone (SceneControl) */
+    public static boolean control() {
+        SharedPreferences p = prefs;
+        boolean on = p != null && p.getBoolean(nie.translator.rtranslator.voice_translation.neural_networks.voice.SceneControl.KEY, false);
+        if (!on && !"default".equals(nie.translator.rtranslator.voice_translation.neural_networks.voice.SceneControl.get().active())) nie.translator.rtranslator.voice_translation.neural_networks.voice.SceneControl.get().reset();   // turned off: back to the defaults
+        return on;
+    }
+
     public static void log(float[] audio, int sampleRate, String what) {
-        if (audio == null || !enabled()) return;
+        boolean log = enabled(), control = control();
+        if (audio == null || (!log && !control)) return;
         final float[] copy = audio.clone();   // the recognizer keeps using its array
         worker.execute(() -> {
             try {
                 SceneFeatures s = SceneFeatures.of(copy, sampleRate);
-                if (s != null) android.util.Log.i("scene", what + " " + s.line(copy.length * 1000L / sampleRate));
+                if (s != null && log) android.util.Log.i("scene", what + " " + s.line(copy.length * 1000L / sampleRate));
+                //magi.372: only recognised parts (speech with its background); "noise" parts are the room alone
+                if (s != null && control && "part".equals(what) && nie.translator.rtranslator.voice_translation.neural_networks.voice.SceneControl.get().update(s.scene))
+                    android.util.Log.i("scene_ctl", "scene now " + nie.translator.rtranslator.voice_translation.neural_networks.voice.SceneControl.get().active());
             } catch (RuntimeException e) {
                 android.util.Log.w("scene", "not measured: " + e.getClass().getSimpleName());
             }
