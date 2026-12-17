@@ -981,20 +981,31 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
     static final long STUCK_RECOGNIZING_MS = 20_000, STUCK_TRANSLATING_MS = 30_000;
     private int busyState = nie.translator.rtranslator.voice_translation.VoiceTranslationService.BUSY_IDLE;
     private long busySince = 0;
+    /** magi.371 (desk check): when the app last left idle. A translation's seconds are counted from here: speech
+     *  recognised meanwhile (state back to recognising) no longer starts them again at 0, so a stuck translation under
+     *  continuous talk reaches the warning */
+    private long busyLeftIdle = 0;
+    private int spinnerFrame = 0;
+    /** magi.371: a turning circle while stuck (red), one frame every SPINNER_MS */
+    private static final String[] SPINNER = {"◐", "◓", "◑", "◒"};
+    private static final long SPINNER_MS = 250;
     private android.content.res.ColorStateList busyLabelColors;
     private final android.os.Handler busyTicker = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable busyTick = new Runnable() {
         @Override public void run() {
             if (busyLabel == null || busyState == nie.translator.rtranslator.voice_translation.VoiceTranslationService.BUSY_IDLE) return;
-            long ms = android.os.SystemClock.elapsedRealtime() - busySince;
             boolean rec = busyState == nie.translator.rtranslator.voice_translation.VoiceTranslationService.BUSY_RECOGNIZING;
+            long ms = android.os.SystemClock.elapsedRealtime() - (rec ? busySince : busyLeftIdle);
             boolean stuck = ms >= (rec ? STUCK_RECOGNIZING_MS : STUCK_TRANSLATING_MS);
             String s = busyLabel.getContext().getString(rec ? R.string.status_recognizing : R.string.status_translating) + " " + (ms / 1000) + "s";
-            if (stuck) s += busyLabel.getContext().getString(R.string.status_stuck);
+            if (stuck) {
+                spinnerFrame = (spinnerFrame + 1) % SPINNER.length;
+                s = SPINNER[spinnerFrame] + " " + s + busyLabel.getContext().getString(R.string.status_stuck);
+            }
             busyLabel.setText(s);
             if (stuck) busyLabel.setTextColor(0xFFE53935);
             else if (busyLabelColors != null) busyLabel.setTextColor(busyLabelColors);
-            busyTicker.postDelayed(this, 1000);
+            busyTicker.postDelayed(this, stuck ? SPINNER_MS : 1000);
         }
     };
 
@@ -1004,6 +1015,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         if (busyLabelColors == null) busyLabelColors = busyLabel.getTextColors();
         busyTicker.removeCallbacks(busyTick);
         if (state != busyState) busySince = android.os.SystemClock.elapsedRealtime();
+        if (busyState == nie.translator.rtranslator.voice_translation.VoiceTranslationService.BUSY_IDLE && state != busyState) busyLeftIdle = busySince;
         busyState = state;
         if (state == nie.translator.rtranslator.voice_translation.VoiceTranslationService.BUSY_IDLE) {
             if (busyPulse != null) busyPulse.cancel();
