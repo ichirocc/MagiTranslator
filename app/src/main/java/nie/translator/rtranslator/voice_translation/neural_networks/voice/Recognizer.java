@@ -2535,10 +2535,32 @@ public class Recognizer extends NeuralNetworkApi {
                 + " | whisper: " + nie.translator.rtranslator.tools.PrivacyLog.text(w.isEmpty() ? "(none)" : w)
                 + " / parakeet: " + nie.translator.rtranslator.tools.PrivacyLog.text(p.isEmpty() ? "(none)" : p));
         if (ParakeetJa.shadow(global) || p.isEmpty() || r.score < MIN_SCORE) return false;
+        //magi.391 (device 12-19 06:28:48): Whisper "スタッフをストレッチしてください。" (16 letters), Parakeet "打算を。" (3):
+        //Parakeet kept a sliver of the part and it was translated as the whole. Far shorter than Whisper's row: Whisper's kept
+        if (tooShortBeside(p, w)) {
+            android.util.Log.i("parakeet_ja", "two-language part: Parakeet's text far shorter than Whisper's, Whisper's row kept");
+            return false;
+        }
         text[0] = p;
         score[0] = r.score;
         rememberJa(JaCareAsrFix.fix(p));
         return true;
+    }
+
+    /** magi.391: Parakeet's text under half of Whisper's letters, Whisper's having at least 8 (punctuation and spaces not counted) */
+    static boolean tooShortBeside(String parakeet, String whisper) {
+        int p = letters(parakeet), w = letters(whisper);
+        return w >= 8 && p * 2 < w;
+    }
+
+    private static int letters(String s) {
+        int n = 0;
+        for (int i = 0; i < s.length(); ) {
+            int c = s.codePointAt(i);
+            if (Character.isLetterOrDigit(c)) n++;
+            i += Character.charCount(c);
+        }
+        return n;
     }
 
     private void notifyResultChecked(String text, String languageCode, double confidenceScore, boolean isFinal) {

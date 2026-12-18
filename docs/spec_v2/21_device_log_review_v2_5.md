@@ -1054,3 +1054,9 @@ magi.371 のコミットが §83 を挙げていたが、本文が書かれて�
 - 修正: `DownloadFragment.showDownloadError` は UI 更新を post しており、実行時に画面が既に離れていると getResources() で落ちた。isAdded で捨てる。
 - 修正: onAllCompleted は保存状態からの復元と完了通知の両方から呼ばれ得る。既にモデル管理画面へ置き換え中なら二度目の置き換えをしない（isAdded / isRemoving）。
 - 問題なし: onStart で初回のみ startDownload、購読と解除の対、進捗表示の isAdded ガード（magi.212）。DownloadManager の引き渡し待ち（magi.389）とも整合。
+
+## §105 自動モードで Parakeet の短すぎる結果を採らない（magi.391）
+
+端末ログ 12-19 06:28:48: 2言語の区切りで Whisper「スタッフをストレッチしてください。」に対し Parakeet が「打算を。」を出し、Parakeet 側が採られて訳された。`parakeetForJapaneseRow` に、Parakeet の文字数（句読点・空白を除く）が Whisper の半分未満で Whisper が8文字以上なら Whisper の行を残す判定 `tooShortBeside` を追加。ログの6例で確認し、外れるのはこの1例だけ（「フルタス」→「古田さん。」、「…上下にしてください。」→「ストレッチャーからベッドに移動した。」などは従来どおり Parakeet）。
+
+同じログの未対応: 自動モードで約3秒の発話が0.3〜0.9秒ごとに4つに切れ、2言語認識の待ちで訳が最大 +23.4 秒遅れた。自動モードの終了は「待ち時間」(speechTimeout, 既定1.3秒) 経過だが実測は約0.3秒で終わっており、端末の設定値の確認待ち。
