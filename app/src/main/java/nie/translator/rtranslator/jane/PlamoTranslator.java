@@ -145,7 +145,9 @@ public final class PlamoTranslator {
     public void setExamples(boolean on) { useExamples = on; }
 
     private List<PlamoPrompt.Turn> examples(String src, String text) {
-        if (!useExamples) return Collections.emptyList();
+        //ja -> ne only: for ne -> ja the examples brought in medical words the Nepali does not say (MPtranslation's
+        //measurement, the same model, 2026-12-19)
+        if (!useExamples || !"ja".equals(src)) return Collections.emptyList();
         List<PlamoPrompt.Turn> out = new ArrayList<>();
         for (String[] e : phrases.examples().similar(text, src, MAX_EXAMPLES, minExampleSimilarity))
             out.add(0, new PlamoPrompt.Turn(e[0], e[1]));   // the closest one last, next to the input
@@ -257,6 +259,14 @@ public final class PlamoTranslator {
         JaPerson.Person who = JaPerson.of(m);
         if (JaPerson.contradicts(who, best.output)) best = withJaSubject(m, who, terms, best);
         best = rescued(best, m, "ja", "ne");
+        //the negation put at the end as the particle न (माफी माग्नुहोला न -> माफी नमाग्नुहोस्), from MPtranslation
+        String repaired = NegRequest.repair(m, best.output);
+        if (repaired != null) {
+            List<String> required = new ArrayList<>();
+            for (Glossary.Term g : terms) if (g.required && !required.contains(g.target)) required.add(g.target);
+            best = new JaNeTranslator.Candidate(best.label + "+neg-repair", best.input, repaired, best.backTranslation,
+                    best.score, JaNeTranslator.validate(m, repaired, required, "ne"));
+        }
         return remember(norm, best.output, new JaNeTranslator.Result(best.output, Collections.singletonList(best), best.issues));
     }
 
@@ -527,8 +537,40 @@ public final class PlamoTranslator {
         return new JaNeTranslator.Result(out, Collections.singletonList(c), iss);
     }
 
-    // the model with history, and once more without it when the first translation has a hard problem
+    /**
+     * From MPtranslation (2026-12-19): the examples can carry the model away from the input. A ja -> ne translation
+     * made with them that has a hard problem, or that no longer asks not to do what 〜ないでください asks not to
+     * ({@link NegRequest}), is made once more without them, in the retry slot. The request kept decides; otherwise
+     * the better one, the one with the examples when they are as good. Measured there (ja -> ne, chrF++, no
+     * phrase-book answer): requests not to lost in 98 sentences, examples off -> on with this check 7 -> 3, and 4 -> 1
+     * with {@link NegRequest#repair} as well.
+     */
     private JaNeTranslator.Candidate run(String src, String tgt, String text, List<Glossary.Term> terms) throws Exception {
+        JaNeTranslator.Candidate c = runOnce(src, tgt, text, terms);
+        if (!"ja".equals(src)) return c;
+        boolean lostEx = NegRequest.lost(text, c.output);
+        if ((c.hard() == 0 && !lostEx) || examples(src, text).isEmpty()) return c;
+        List<String> required = new ArrayList<>();
+        for (Glossary.Term g : terms) if (g.required && !required.contains(g.target)) required.add(g.target);
+        JaNeTranslator.Candidate no;
+        retrying = true;
+        try {
+            no = retry(src, tgt, text, terms, required, Collections.emptyList(), null);
+        } catch (java.io.IOException tooLong) {
+            if (String.valueOf(tooLong.getMessage()).contains("cancel")) throw tooLong;
+            return c;
+        } finally {
+            retrying = false;
+        }
+        boolean lostNo = NegRequest.lost(text, no.output);
+        boolean take = lostEx != lostNo ? !lostNo && !no.output.trim().isEmpty() : JaNeTranslator.better(no, c);
+        if (!take) return c;
+        return new JaNeTranslator.Candidate(no.label + "+examples-dropped", no.input, no.output, no.backTranslation,
+                no.score, no.issues);
+    }
+
+    // the model with history, and once more without it when the first translation has a hard problem
+    private JaNeTranslator.Candidate runOnce(String src, String tgt, String text, List<Glossary.Term> terms) throws Exception {
         List<String> required = new ArrayList<>();
         for (Glossary.Term g : terms) if (g.required && !required.contains(g.target)) required.add(g.target);
         //magi.263 (device 12-11 16:45-16:47): after Nano's answer was rejected, the conversation's cache was cold (Nano's
