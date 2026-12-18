@@ -301,7 +301,8 @@ public class TranslationFragment extends Fragment {
             public void onClick(View view) {
                 String text = inputText.getText().toString();
                 //while translating the button is a stop button: the running text translation is cancelled
-                if(!translateButton.isActivated() && global.getTranslator().isTranslating()) {
+                //magi.386 (desk check): the text screen's own translations (isTranslating counted the walkie-talkie's too)
+                if(!translateButton.isActivated() && global.getTranslator().isTextTranslating()) {
                     global.getTranslator().cancelTranslations(Global.RTranslatorMode.TEXT_TRANSLATION_MODE);
                     activateTranslationButton();
                     return;
@@ -586,7 +587,10 @@ public class TranslationFragment extends Fragment {
             }
         });
         //we restore the translation button state based on the translation status
-        if(global.getTranslator().isTranslating()){
+        //magi.386 (desk check): only a text translation makes it the stop button. Counting the voice translations, a screen
+        //opened from the walkie-talkie while its last sentence was translated showed 「停止」 with nothing of its own to
+        //wait for: no result came to turn it back, and a tap with an empty field did nothing
+        if(global.getTranslator().isTextTranslating()){
             deactivateTranslationButton();
         }else{
             activateTranslationButton();
