@@ -60,6 +60,14 @@ public final class Voicing {
     /** the most periodic 32 ms frame of buffer[begin, end) at sampleRate, 0..1 */
     public static double periodicity(short[] buffer, int begin, int end, int sampleRate) {
         if (buffer == null || sampleRate <= 0) return 0;
+        //magi.385 (desk check): Recorder passes its ring's indices, and a read that wraps has end < begin: no frame was
+        //read and it counted as unvoiced (a short はい on the wrap, once per ring turn, could be dropped as noise)
+        if (end < begin) {
+            short[] lin = new short[buffer.length - begin + end];
+            System.arraycopy(buffer, begin, lin, 0, buffer.length - begin);
+            System.arraycopy(buffer, 0, lin, buffer.length - begin, end);
+            return periodicity(lin, 0, lin.length, sampleRate);
+        }
         int frame = Math.max(64, sampleRate * 32 / 1000);
         int minLag = sampleRate / 400, maxLag = sampleRate / 70;
         double best = 0;

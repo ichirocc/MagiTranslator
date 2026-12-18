@@ -819,7 +819,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         @Override
         public void onTTSStarted(String utteranceId) {
             super.onTTSStarted(utteranceId);
-            if(utteranceId != null) {
+            if(utteranceId != null && mAdapter != null) {   //magi.385: see onMessage
                 long id = Long.parseLong(utteranceId);
                 mAdapter.setPlayingMessageID(id);
             }
@@ -828,7 +828,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         @Override
         public void onTTSDone(String utteranceId) {
             super.onTTSDone(utteranceId);
-            if (utteranceId != null) {
+            if (utteranceId != null && mAdapter != null) {   //magi.385: see onMessage
                 mAdapter.setPlayingMessageID(-1);
             }
         }
@@ -906,6 +906,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         @Override
         public void onMessageRemoved(long messageID) {   //magi.191: an early bubble with nothing to translate
             super.onMessageRemoved(messageID);
+            if (mAdapter == null) return;   //magi.385: see onMessage
             if (mRecyclerView.getItemAnimator() != null) mRecyclerView.getItemAnimator().endAnimations();
             mAdapter.removeMessage(messageID);
         }
@@ -913,6 +914,10 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         @Override
         public void onMessage(GuiMessage message) {
             super.onMessage(message);
+            //magi.385 (desk check): the callbacks are registered when the service connects, the adapter is made when the
+            //attributes come back (a message later). A result arriving between them on a new screen (opened again while
+            //a translation finished) hit a null adapter and the app crashed; skipped, the attributes' list holds it
+            if (mAdapter == null) return;
             if (message != null) {
                 int messageIndex = mAdapter.getMessageIndex(message.getMessageID());
                 if(messageIndex != -1) {

@@ -991,3 +991,28 @@ magi.371 のコミットが §83 を挙げていたが、本文が書かれて�
 - 自動モードの音声判定（isHearingVoice）で、最後の VAD フレームが途中まで（残りは0）でも VAD に渡る。読み取りの単位は VAD フレームの倍数なので、半端が出るのはリングの折り返しや短い読み取りのときだけ。手動モードの anySpeechChunk は満杯のフレームだけを見る。元からの動作。
 - Bluetooth のヘッドセット（BLE_HEADSET / A2DP、未テストの経路）では、AudioRecord を開き直すと（開き直し・壊れた録音・音源の設定変更）setPreferredDevice が新しい録音にかからない。SCO は端末全体の経路なので影響なし。
 - 録音マイクの開き直しの後の CI で、リリース公開だけが GitHub の HTTP 500 で失敗し、失敗したジョブを再実行して成功（magi.384 の APK 公開済み）。
+
+## §97 精読: 画面（WalkieTalkieFragment 1042行）— 寿命・サービスからの知らせ（magi.385）
+
+読んだ範囲: onActivityCreated（ボタン）/ onStart・onStop / connectToService / restoreAttributesFromService / マイク・音の開始停止 / switchMicMode / 言語の選択 / WalkieTalkieServiceCallback（TTS・声・音量・マイク・状態・メッセージ・エラー）/ busyTick・showBusy。観点は「画面とサービスの順序」「画面が離れた後の処理」「後片付け」。
+
+修正（magi.385）
+1. サービスへの接続で知らせの受け口（callback）が登録され、メッセージ一覧（mAdapter）は、そのあと送る属性の問い合わせ（GET_ATTRIBUTES）の答えで作られる。その間に翻訳結果・読み上げの開始と終了・早出しの吹き出しの削除が届くと、新しく作られた画面（画面を開き直したときに翻訳が終わった）では mAdapter が null のままで、アプリが落ちた → 一覧ができるまで、それらの知らせは無視する。サービスはメッセージを知らせた直後に自分の一覧へ入れるので、属性の答えにそのメッセージが入っている（取りこぼさない）。
+
+問題なし
+- onStop: 省電力の受信の解除、状態表示を待機に戻す（点滅と秒数の Runnable を止める）、ハンドラの全消去、手動録音の取り消し（画面が消えただけのときは続ける、magi.324）、サービスからの切断が揃っている。
+- 属性の答えが画面を離れた後に来た場合は無視する（magi.214）。
+- 読み上げの ID は常にメッセージ ID（数字）なので、Long.parseLong は失敗しない。
+
+## §98 精読: Recorder の補助クラス（PhraseSplit・NoiseGate・AudioRing・Beamformer・HighPass・SpectralLevel・Voicing・MicAbGate、計1,050行）（magi.385 に同梱）
+
+観点は「リングバッファの添字（折り返し）」「ゼロ除算・空入力」「部分の長さの下限と上限」。
+
+修正（magi.385）
+1. Voicing.periodicity(short[], begin, end) は直線の範囲だけを読む前提で、Recorder はリングの添字をそのまま渡している。折り返しをまたぐ読み取り（end < begin）では1フレームも読まれずに 0 を返し、その読み取りは「無声」に数えられた。リング1周（約31秒）に1回、そこに重なった短い返事（はい）は有声の読み取りが 0 になり、部分ごと雑音として捨てられうる（unvoicedPart）→ 折り返すときは直線に写してから測る。VoicingTest に折り返しの読み取りを追加（修正前は 0.0 で失敗、修正後は 0.99998 で合格）。
+
+問題なし
+- NoiseGate.rms・SpectralLevel.level は折り返しを数えて扱う（end == 長さでも止まる）。AudioRing は短い読み取り・折り返し・最古の音の上書きを扱う（単体テストあり）。
+- PhraseSplit: quietestCut は部分の最低長（4秒）より前では切らない。trimLead・leadInSamples・silenceKeepSamples は長さを超えない。partVoicing は最大32件で古いものから捨てる。
+- Beamformer: 遅れの探索は配列の内側に収まり（r[i−d]、d は ±searchLag ≤ MAX_LAG）、相関が低いときは遅れを変えない。
+- HighPass: 2次の Butterworth（Q=1/√2）。シーン変更で作り直す（係数は 16 kHz で、サンプルレートも 16 kHz のみ）。
