@@ -58,9 +58,9 @@ public final class JaPerson {
 
     // Nepali subject / verb person, last sentence only. मलाई / मेरो / तपाईंको are objects or owners, not subjects.
     private static final Pattern NE_FIRST = Pattern.compile(
-            "(?<![\\u0900-\\u097F])(म|मैले|हामी|हामीले)(?![\\u0900-\\u097F])|(छु|छौं|छौँ|एँ|ें|नेछु|नेछौं|ूँ|ुँला|ौँला|सक्छु)(?=$|[\\s,।?!])");
+            "(?<![\\u0900-\\u0963\\u0966-\\u097F])(म|मैले|हामी|हामीले)(?![\\u0900-\\u0963\\u0966-\\u097F])|(छु|छौं|छौँ|एँ|ें|नेछु|नेछौं|ूँ|ुँला|ौँला|सक्छु)(?=$|[\\s,।?!])");
     private static final Pattern NE_OTHER = Pattern.compile(
-            "(?<![\\u0900-\\u097F])(तपाईं|तपाईँ|तिमी|उहाँ|उनी|ऊ)(ले)?(?=$|[\\s,।?!])|(नुहुन्छ|नुभयो|नुहोस्|नुहोला|छौ|छन्|यौ|ौ)(?=$|[\\s,।?!])");
+            "(?<![\\u0900-\\u0963\\u0966-\\u097F])(तपाईं|तपाईँ|तिमी|उहाँ|उनी|ऊ)(ले)?(?=$|[\\s,।?!])|(नुहुन्छ|नुभयो|नुहोस्|नुहोला|छौ|छन्|यौ|ौ)(?=$|[\\s,।?!])");
 
     /** Whether the Nepali of a sentence contradicts the person its Japanese ending fixes. */
     public static boolean contradicts(Person p, String ne) {

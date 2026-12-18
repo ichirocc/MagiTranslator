@@ -19,7 +19,7 @@ public final class Person {
     private static final Pattern JA_STRONG = Pattern.compile(
             "(私|僕|わたし|わたくし|自分)[がはも]|ますね[。！]?$|(てきます|でてきます|てまいります|てきますね)[。！]?$");
     private static final Pattern NE_IMPERATIVE_END = Pattern.compile("(नुहोस्|नुहोला|नुस्)[!।\\s]*$");
-    private static final Pattern NE_FIRST = Pattern.compile("(छु|छौं|छौँ|एँ|यौं|औं|औँ|उँला|ौंला|ुँला|थें|थिएँ)(?![\\u0900-\\u097F])");
+    private static final Pattern NE_FIRST = Pattern.compile("(छु|छौं|छौँ|एँ|यौं|औं|औँ|उँला|ौंला|ुँला|थें|थिएँ)(?![\\u0900-\\u0963\\u0966-\\u097F])");
 
     static String lastJa(String s) {
         String[] p = s.trim().split("(?<=[。！!？?])");

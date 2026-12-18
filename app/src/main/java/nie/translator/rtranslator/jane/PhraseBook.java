@@ -121,7 +121,7 @@ public final class PhraseBook {
     // a sentence marked as a question by its words is a question with or without "?" (「痛いですか」, "कस्तो छ")
     private static final java.util.regex.Pattern JA_QUESTION_WORDS = java.util.regex.Pattern.compile("(?:か|かな|かしら)$");
     private static final java.util.regex.Pattern NE_QUESTION_WORDS = java.util.regex.Pattern.compile(
-            "(?<![\\u0900-\\u097F])(?:के|कस्तो|कस्ता|कस्ती|कहाँ|कहां|किन|कति|कसरी|कुन|कसको|कसलाई|कसले|कहिले)(?![\\u0900-\\u097F])");
+            "(?<![\\u0900-\\u0963\\u0966-\\u097F])(?:के|कस्तो|कस्ता|कस्ती|कहाँ|कहां|किन|कति|कसरी|कुन|कसको|कसलाई|कसले|कहिले)(?![\\u0900-\\u0963\\u0966-\\u097F])");
 
     /**
      * Lookup keys ignore the final punctuation but not whether the sentence asks: 「痛い。」 and 「痛い」 share a

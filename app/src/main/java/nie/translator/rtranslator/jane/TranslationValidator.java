@@ -134,7 +134,8 @@ public final class TranslationValidator {
         String[] m = {"जनवरी", "फेब्रुअरी|फेब्रुवरी|फेब्रुअरि", "मार्च", "अप्रिल|अप्रैल", "मे", "जुन|जून",
                 "जुलाई|जुलाइ", "अगस्ट|अगस्त|अगष्ट", "सेप्टेम्बर|सेप्टेम्बर|सेप्टेम्वर", "अक्टोबर|अक्टुबर|अक्टोम्बर",
                 "नोभेम्बर|नोवेम्बर", "डिसेम्बर|दिसम्बर"};
-        for (int i = 0; i < 12; i++) NE_MONTHS[i] = Pattern.compile("(?<![\\u0900-\\u097F])(?:" + m[i] + ")(?![\\u0900-\\u097F])");
+        //a case ending may follow (डिसेम्बरमा = in December, from 12月に), and so may the danda
+        for (int i = 0; i < 12; i++) NE_MONTHS[i] = Pattern.compile("(?<![\\u0900-\\u0963\\u0966-\\u097F])(?:" + m[i] + ")(?:मा|को|देखि|सम्म|बाट)?(?![\\u0900-\\u0963\\u0966-\\u097F])");
     }
     private static final Pattern JA_MONTH = Pattern.compile("(?<![0-9])(1[0-2]|[1-9])月");
 

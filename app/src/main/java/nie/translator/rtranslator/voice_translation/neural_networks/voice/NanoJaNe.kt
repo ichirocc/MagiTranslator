@@ -399,6 +399,6 @@ object NanoJaNe {
             } ?: emptyList()
         } catch (e: Exception) { emptyList() }
         if (words.isEmpty()) Regex("(?!)")
-        else Regex("(?<![\\u0900-\\u097F])(" + words.joinToString("|") + ")(?![\\u0900-\\u097F])")
+        else Regex("(?<![\\u0900-\\u0963\\u0966-\\u097F])(" + words.joinToString("|") + ")(?![\\u0900-\\u0963\\u0966-\\u097F])")
     }
 }

@@ -609,6 +609,15 @@ public class JaNeLibraryTest {
         eq("[]", QualityScorer.numbers("यो राम्रो छ।"), "छ (is) is not 6");
         eq("[]", QualityScorer.numbers("एकदम राम्रो"), "एकदम is not 1");
         eq(0, TranslationValidator.hardCount(TranslationValidator.validateJaToNe("3人です。", "तीन जना हुनुहुन्छ।", java.util.Collections.emptyList())), "3人 -> तीन जना: no NUMBER_LOST");
+        // the danda । ends a word: a Nepali word right before it is a whole word
+        eq("म ठीक छु।", JaIdioms.hindiToNe("मैं ठीक हूँ।"), "danda: हूँ। -> छु।");
+        eq("के आप ठीक छन्?", JaIdioms.hindiToNe("क्या आप ठीक हैं?"), "Hindi before ? (unchanged rule)");
+        eq("म जान्छु। मैं", JaIdioms.hindiToNe("म जान्छु। मैं"), "danda: a Nepali copula before । is seen, nothing replaced");
+        eq("मिकावाजी।", JaIdioms.neHonorific("三川さんです。", "मिकावा-सान।"), "danda: -सान। -> जी।");
+        eq("हजुर।", NeWordFix.fix("हाँ।"), "danda: a word fix before ।");
+        yes(!TranslationValidator.validateJaToNe("会議は12月です。", "बैठक डिसेम्बर।", java.util.Collections.emptyList()).toString().contains("NUMBER_LOST"), "danda: month before ।");
+        yes(!TranslationValidator.validateJaToNe("12月に会議があります。", "डिसेम्बरमा बैठक छ।", java.util.Collections.emptyList()).toString().contains("NUMBER_LOST"), "month with a case ending (डिसेम्बरमा)");
+        yes(TranslationValidator.validateJaToNe("12月に会議があります。", "नोभेम्बरमा बैठक छ।", java.util.Collections.emptyList()).toString().contains("NUMBER_LOST"), "another month is still a lost number");
         yes(!TranslationValidator.validateJaToNe("こんな早くない?", "यति चाँडै होइन र?", java.util.Collections.emptyList()).toString().contains("NEGATION_LOST"), "こんな早くない? (agreement) -> होइन र?: no NEGATION_LOST");
         yes(TranslationValidator.validateJaToNe("早くない。", "छिटो छ।", java.util.Collections.emptyList()).toString().contains("NEGATION_LOST"), "早くない。 (statement) still needs a negation");
         eq("[征矢=सोया?, 中島=नाकाजिमा?]", PlamoTranslator.withSurnames("はい、征矢さん。中島さんね", java.util.Collections.emptyList()).toString(), "surnames before an honorific: reading hints for PLaMo");

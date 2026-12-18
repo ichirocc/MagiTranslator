@@ -20,7 +20,7 @@ public final class NeParaphrase {
         String t = b.toString();
         t = t.replaceAll("(?<=\\d)[,،](?=\\d{3})", "");
         for (String stem : Places.nepaliStems())
-            t = t.replaceAll("(?<![\\u0900-\\u097F])" + java.util.regex.Pattern.quote(stem) + "(बाट|मा|को|का|की|लाई|देखि|सम्म)", stem + " $1");
+            t = t.replaceAll("(?<![\\u0900-\\u0963\\u0966-\\u097F])" + java.util.regex.Pattern.quote(stem) + "(बाट|मा|को|का|की|लाई|देखि|सम्म)", stem + " $1");
         return t;
     }
 }

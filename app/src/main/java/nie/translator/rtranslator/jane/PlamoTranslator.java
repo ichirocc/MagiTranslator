@@ -362,7 +362,7 @@ public final class PlamoTranslator {
     private static final java.util.regex.Pattern LEADING_WATASHI = java.util.regex.Pattern.compile("^(私|わたし)(は|が)、?");
     // last word of the text: a first person past (बिर्सें, लेखिसकें, भएँ) or its negative (बुझिनँ, गरिनँ)
     private static final java.util.regex.Pattern NE_FIRST_PERSON_PAST = java.util.regex.Pattern.compile("(ें|ेँ|एँ|िनँ|इनँ)[।?!\\s]*$");
-    private static final java.util.regex.Pattern NE_SUBJECT = java.util.regex.Pattern.compile("(?<![\\u0900-\\u097F])(म|मैले|हामी|हामीले)(?![\\u0900-\\u097F])");
+    private static final java.util.regex.Pattern NE_SUBJECT = java.util.regex.Pattern.compile("(?<![\\u0900-\\u0963\\u0966-\\u097F])(म|मैले|हामी|हामीले)(?![\\u0900-\\u0963\\u0966-\\u097F])");
     // Japanese ending in a request or an invitation, with no past tense
     private static final java.util.regex.Pattern JA_REQUEST_END = java.util.regex.Pattern.compile("(ください|下さい|ましょう|ましょうか|なさい|しよう)[。！？!?]*$");
 
@@ -404,7 +404,7 @@ public final class PlamoTranslator {
 
     private static final java.util.regex.Pattern NE_DELIBERATIVE = java.util.regex.Pattern.compile("[\\u0915-\\u0939\\u094D\\u093E-\\u094C](ने)\\s*\\?\\s*$");
     private static final java.util.regex.Pattern NE_QUESTION_WORD = java.util.regex.Pattern.compile(
-            "(?<![\\u0900-\\u097F])(के|कहाँ|कहां|कति|कसरी|कुन|कहिले|किन|कसलाई|कसले)(?![\\u0900-\\u097F])");
+            "(?<![\\u0900-\\u0963\\u0966-\\u097F])(के|कहाँ|कहां|कति|कसरी|कुन|कहिले|किन|कसलाई|कसले)(?![\\u0900-\\u0963\\u0966-\\u097F])");
     private static final java.util.regex.Pattern NE_SECOND_PERSON = java.util.regex.Pattern.compile("तपाई|तपाइ|तिमी|तँ|हजुर");
 
     static boolean requestOrVolitional(String ja) {

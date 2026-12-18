@@ -27,6 +27,8 @@ public class NumberEchoTest {
         eq("🔢 3時 2錠 → 3 2", NumberEcho.line("三時に二錠飲んでください", "तीन बजे दुई चक्की खानुहोस्"));
         eq("🔢 12時 → 12", NumberEcho.line("12時に来てください", "बाह्र बजे आउनुहोस्"));
         eq(null, NumberEcho.line("十分に休んでください", "राम्ररी आराम गर्नुहोस्"));
+        // a number word right before the danda is a word too (the danda is no letter)
+        eq("🔢 2錠 → 2", NumberEcho.line("薬は2錠です。", "औषधि दुई।"));
         if (failed > 0) { System.out.println(failed + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

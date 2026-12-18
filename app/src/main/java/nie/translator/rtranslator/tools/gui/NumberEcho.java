@@ -31,7 +31,7 @@ public final class NumberEcho {
         StringBuilder b = new StringBuilder();
         for (String[] w : NE_WORDS) b.append(b.length() == 0 ? "" : "|").append(w[0]);
         //a counter may follow (दुईवटा, तीनजना, दोस्रो पटक); no other letter
-        NE_WORD = Pattern.compile("(?<![\\u0900-\\u097F])(" + b + ")(?:वटा|ओटा|जना|पटक)?(?![\\u0900-\\u097F])");
+        NE_WORD = Pattern.compile("(?<![\\u0900-\\u0963\\u0966-\\u097F])(" + b + ")(?:वटा|ओटा|जना|पटक)?(?![\\u0900-\\u0963\\u0966-\\u097F])");
     }
     private static final Pattern ONE_WORD = Pattern.compile("प्रत्येक|हरेक|वर्षभरि");
     /** kanji numbers before a counter in a Japanese translation (三時, 二錠) */

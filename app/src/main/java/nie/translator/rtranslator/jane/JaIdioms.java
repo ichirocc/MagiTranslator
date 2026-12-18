@@ -64,20 +64,20 @@ public final class JaIdioms {
      *  sides have the same number of sentences, otherwise the text is returned unchanged. */
     // Nepali speech recognition sometimes writes Hindi (अपने ... हैं): map the unambiguous Hindi forms to Nepali
     private static final Pattern[] HI = {
-            Pattern.compile("(?<![\\u0900-\\u097F])नहीं(?![\\u0900-\\u097F])"),
-            Pattern.compile("(?<![\\u0900-\\u097F])हैं(?![\\u0900-\\u097F])"),
-            Pattern.compile("(?<![\\u0900-\\u097F])है(?![\\u0900-\\u097F])"),
-            Pattern.compile("(?<![\\u0900-\\u097F])अपने(?![\\u0900-\\u097F])"),
-            Pattern.compile("(?<![\\u0900-\\u097F])क्या(?![\\u0900-\\u097F])"),
+            Pattern.compile("(?<![\\u0900-\\u0963\\u0966-\\u097F])नहीं(?![\\u0900-\\u0963\\u0966-\\u097F])"),
+            Pattern.compile("(?<![\\u0900-\\u0963\\u0966-\\u097F])हैं(?![\\u0900-\\u0963\\u0966-\\u097F])"),
+            Pattern.compile("(?<![\\u0900-\\u0963\\u0966-\\u097F])है(?![\\u0900-\\u0963\\u0966-\\u097F])"),
+            Pattern.compile("(?<![\\u0900-\\u0963\\u0966-\\u097F])अपने(?![\\u0900-\\u0963\\u0966-\\u097F])"),
+            Pattern.compile("(?<![\\u0900-\\u0963\\u0966-\\u097F])क्या(?![\\u0900-\\u0963\\u0966-\\u097F])"),
             //magi.214: the two HI_STRONG detected and nothing replaced
-            Pattern.compile("(?<![\\u0900-\\u097F])मैं(?![\\u0900-\\u097F])"),
-            Pattern.compile("(?<![\\u0900-\\u097F])हूँ(?![\\u0900-\\u097F])"),
+            Pattern.compile("(?<![\\u0900-\\u0963\\u0966-\\u097F])मैं(?![\\u0900-\\u0963\\u0966-\\u097F])"),
+            Pattern.compile("(?<![\\u0900-\\u0963\\u0966-\\u097F])हूँ(?![\\u0900-\\u0963\\u0966-\\u097F])"),
     };
     private static final String[] NE = {"छैन", "छन्", "छ", "आफ्नो", "के", "म", "छु"};
     // ...unless the है is the Nepali sentence particle after a verb (गर्छु है): only when no Nepali copula is present
-    private static final Pattern NE_COPULA = Pattern.compile("(छ|छन्|छु|छौं|छौ|हो|होइन|थियो)(?![\\u0900-\\u097F])");
+    private static final Pattern NE_COPULA = Pattern.compile("(छ|छन्|छु|छौं|छौ|हो|होइन|थियो)(?![\\u0900-\\u0963\\u0966-\\u097F])");
 
-    private static final Pattern HI_STRONG = Pattern.compile("(?<![\\u0900-\\u097F])(हैं|नहीं|अपने|क्या|मैं|हूँ)(?![\\u0900-\\u097F])");
+    private static final Pattern HI_STRONG = Pattern.compile("(?<![\\u0900-\\u0963\\u0966-\\u097F])(हैं|नहीं|अपने|क्या|मैं|हूँ)(?![\\u0900-\\u0963\\u0966-\\u097F])");
 
     public static String hindiToNe(String ne) {
         if (ne == null || NE_COPULA.matcher(ne).find() || !HI_STRONG.matcher(ne).find()) return ne;
@@ -88,7 +88,7 @@ public final class JaIdioms {
 
     // Japanese honorifics copied as sounds (मिकावा-सानले): Nepali uses जी. Only a whole word ending -सान/-सामा/-सेन्सेई,
     // bare or with a case ending (-सानले, -सानलाई ...); पेड्रो-सान्चेज (Sánchez) is a name, not an honorific
-    private static final Pattern NE_HONORIFIC = Pattern.compile("-(सान|सामा|सेन्सेई)(?=(?:ले|लाई|को|का|की|सँग|बाट|मा|हरू|हरु)?(?![\\u0900-\\u097F]))");
+    private static final Pattern NE_HONORIFIC = Pattern.compile("-(सान|सामा|सेन्सेई)(?=(?:ले|लाई|को|का|की|सँग|बाट|मा|हरू|हरु)?(?![\\u0900-\\u0963\\u0966-\\u097F]))");
     private static final Pattern JA_HONORIFIC = Pattern.compile("さん|さま|様|先生|せんせい");
 
     /** Rewrites copied Japanese honorifics, only when the Japanese text has one. */
