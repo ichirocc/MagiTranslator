@@ -1666,6 +1666,11 @@ public class Translator extends NeuralNetworkApi {
         return translating.get() > 0;
     }
 
+    /** magi.386: a text screen translation queued or running (isTranslating counts the voice modes' too) */
+    public boolean isTextTranslating(){
+        return textTranslating.get() > 0;
+    }
+
     public void detectLanguage(final NeuralNetworkApiResult result, boolean forceResult, CustomLocale[] languages, final DetectLanguageListener responseListener) {
         float confidenceThreshold = 0.5F;
         if(forceResult){

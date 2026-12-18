@@ -1016,3 +1016,15 @@ magi.371 のコミットが §83 を挙げていたが、本文が書かれて�
 - PhraseSplit: quietestCut は部分の最低長（4秒）より前では切らない。trimLead・leadInSamples・silenceKeepSamples は長さを超えない。partVoicing は最大32件で古いものから捨てる。
 - Beamformer: 遅れの探索は配列の内側に収まり（r[i−d]、d は ±searchLag ≤ MAX_LAG）、相関が低いときは遅れを変えない。
 - HighPass: 2次の Butterworth（Q=1/√2）。シーン変更で作り直す（係数は 16 kHz で、サンプルレートも 16 kHz のみ）。
+
+## §99 精読: 文字翻訳の画面（TranslationFragment 1,228行）（magi.386）
+
+読んだ範囲: onActivityCreated（翻訳ボタン・結果の受け口）/ onStart（前回の入力と出力の復元・入力欄の監視・ボタンの状態）/ 読み上げ（TTS の初期化・ボタン）/ キーボードと画面サイズ / activate・deactivateTranslationButton / 言語の選択 / onStop。観点は「ボタンの状態が結果と食い違わないか」「画面が離れた後」「後片付け」。
+
+修正（magi.386）
+1. 翻訳ボタンを「停止」にするかどうかを、onStart とボタンの押下で Translator.isTranslating() で決めていた。この数は音声翻訳（トランシーバー）の分も数える。トランシーバーの最後の文を訳している最中に文字翻訳の画面へ移ると、ボタンは「停止」で始まり、文字の結果は来ないので戻らない。入力欄が空のまま押しても何も起きない → 文字翻訳だけの数（isTextTranslating、TranslationKeepAliveService と同じ textTranslating）で決める。音声の各モードは自分の受け口（responseListener）で結果を受けるので、この画面の受け口には来ない（確認済み）。
+
+問題なし
+- 結果の受け口: 画面を離れた後に届いた結果・失敗は isAdded で捨てる（magi.214）。消した出力への結果は outputCleared で捨てる。
+- 読み上げ: onStart ごとに作り、onStop で止めて閉じる。TTS のスレッドからの完了・エラーは UI スレッドでボタンを戻す（magi.211）。
+- ボタンの色アニメーション: 途中で取り消されても、終わり処理は状態を正しい側に合わせる。onStop でも取り消す。
