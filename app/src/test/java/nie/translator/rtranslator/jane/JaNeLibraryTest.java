@@ -104,6 +104,13 @@ public class JaNeLibraryTest {
             eb.add("どうぞお入りください。", "कृपया भित्र आउनुहोस्।", false, false);
             yes(eb.similar("どうぞ。", "ja", 2, 0.1).isEmpty(), "a very short input gets no example");
             yes(eb.similar("ओछ्यानको रेलिङ माथि उठाउनुहोस् है।", "ne", 2, 0.4).isEmpty(), "a ja>ne line is not an ne -> ja example");
+            // equally similar examples in book order: line 16 hashed before line 1 and came first
+            ExampleBank tie = new ExampleBank();
+            tie.add("今日は晴れです。", "आज घाम लागेको छ।", false, false);
+            tie.add("お薬を飲んでください。", "कृपया औषधि खानुहोस्।", false, false);
+            for (int i = 2; i < 16; i++) tie.add("メモ" + i + "番を見ます。", "नोट " + i + " हेर्छु।", false, false);
+            tie.add("お水を飲んでください。", "कृपया पानी पिउनुहोस्।", false, false);
+            eq("お薬を飲んでください。", tie.similar("お茶を飲んでください。", "ja", 2, 0.4).get(0)[0], "equal similarity: the earlier line first");
             PhraseBook epb = new PhraseBook().withFallback(new PhraseBook());
             epb.add("お茶をどうぞ。", "चिया लिनुहोस्।", false);
             eq(1, epb.examples().size(), "phrase book lines become examples");

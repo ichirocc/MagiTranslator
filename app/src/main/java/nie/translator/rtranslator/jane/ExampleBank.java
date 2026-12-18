@@ -76,7 +76,9 @@ public final class ExampleBank {
             double dice = 2.0 * e.getValue() / (q.size() + sizes.get(e.getKey()));
             if (dice >= min) scored.add(new double[]{dice, e.getKey()});
         }
-        scored.sort((a, b) -> Double.compare(b[0], a[0]));
+        // equally similar ones in book order (the user's lines first): the hits come out of a HashMap, whose
+        // order put a later line first when its id hashed to a lower bucket; MPtranslation picks the same ones
+        scored.sort((a, b) -> a[0] != b[0] ? Double.compare(b[0], a[0]) : Double.compare(a[1], b[1]));
         List<String[]> out = new ArrayList<>();
         Set<String> seen = new HashSet<>();   //magi.214: the same sentence added twice (phrase book and dictionary) took two places
         for (double[] s : scored) {
