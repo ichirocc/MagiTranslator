@@ -296,9 +296,11 @@ public final class TranslationValidator {
         //गर्नु) and the sentence went to PLaMo (7-27 s). The stem is kept only when long enough not to be anywhere
         String stem = verbStem(w);
         if (stem == null) return false;
-        //desk check: at the start of a word only (सार is in अनुसार and संसार, which are everywhere)
+        //desk check: at the start of a word only (सार is in अनुसार and संसार, which are everywhere); the danda ends a
+        //word (।सारेर after a sentence with no space; from MPtranslation)
         for (int i = t.indexOf(stem); i >= 0; i = t.indexOf(stem, i + 1)) {
-            if (i == 0 || t.charAt(i - 1) < '\u0900' || t.charAt(i - 1) > '\u097F') return true;
+            char b = i == 0 ? ' ' : t.charAt(i - 1);
+            if (b < '\u0900' || b > '\u097F' || b == '\u0964' || b == '\u0965') return true;
         }
         return false;
     }
