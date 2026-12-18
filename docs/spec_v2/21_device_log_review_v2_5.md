@@ -1048,3 +1048,9 @@ magi.371 のコミットが §83 を挙げていたが、本文が書かれて�
 
 - 修正: magi.387 で「接続前に画面を閉じたら bind を解除して停止」にしたため、ダウンロードを押した直後（サービス接続前）に画面を離れると、まだ保存されていない引き渡し待ち（downloadsToStart / shouldStartAllDownloads）が捨てられるようになっていた（magi.387 以前は接続が漏れる代わりにダウンロードは始まっていた）。引き渡し待ちがある間は bind を保ち、onServiceConnected で引き渡した後にクライアント登録を外して unbind する（unbindAfterHandover）。その前に画面へ戻れば取り消す。
 - 問題なし: ModelManagerFragment の購読（onStart で subscribe、onStop で unsubscribe）、DownloadManager のコールバックはメインスレッドへ post し callback null を確認、結果の受け口は isAdded で捨てる（magi.214）。
+
+## §103 初回ダウンロード画面の精読（magi.390）
+
+- 修正: `DownloadFragment.showDownloadError` は UI 更新を post しており、実行時に画面が既に離れていると getResources() で落ちた。isAdded で捨てる。
+- 修正: onAllCompleted は保存状態からの復元と完了通知の両方から呼ばれ得る。既にモデル管理画面へ置き換え中なら二度目の置き換えをしない（isAdded / isRemoving）。
+- 問題なし: onStart で初回のみ startDownload、購読と解除の対、進捗表示の isAdded ガード（magi.212）。DownloadManager の引き渡し待ち（magi.389）とも整合。

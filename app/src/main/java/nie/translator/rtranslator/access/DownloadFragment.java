@@ -142,6 +142,7 @@ public class DownloadFragment extends Fragment {
 
             @Override
             public void onAllCompleted(DownloadGroupInfo downloadGroup) {
+                if (!isAdded() || isRemoving()) return;   //magi.390: already moved on (a second completion replaced the screen again)
                 activity.startFragment(AccessActivity.MODEL_MANAGER, null);
             }
 
@@ -263,6 +264,7 @@ public class DownloadFragment extends Fragment {
     private void showDownloadError(){
         //we show the download error and the retry button
         mainHandler.post(() -> {
+            if (!isAdded()) return;   //magi.390: posted, so it can run after the screen left (getResources() threw)
             downloadErrorText.setVisibility(View.VISIBLE);
             transferErrorText.setVisibility(View.GONE);
             retryButton.setVisibility(View.VISIBLE);
