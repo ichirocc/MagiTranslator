@@ -1054,3 +1054,10 @@ magi.371 のコミットが §83 を挙げていたが、本文が書かれて�
 - 修正: `DownloadFragment.showDownloadError` は UI 更新を post しており、実行時に画面が既に離れていると getResources() で落ちた。isAdded で捨てる。
 - 修正: onAllCompleted は保存状態からの復元と完了通知の両方から呼ばれ得る。既にモデル管理画面へ置き換え中なら二度目の置き換えをしない（isAdded / isRemoving）。
 - 問題なし: onStart で初回のみ startDownload、購読と解除の対、進捗表示の isAdded ガード（magi.212）。DownloadManager の引き渡し待ち（magi.389）とも整合。
+
+## §106 設定ダンプに「アプリ内の設定」を追加（magi.392）
+
+- 症状: 共有ログの「=== 設定 ===」に、話し終わりの判定時間(speechTimeout)・話し始め前の録音時間(prevVoiceDuration)・マイク感度・言語などが出ていなかった。これらは既定の設定ファイルではなく、アプリ独自のファイル("default")に保存されているため。
+- 修正: CrashLog.settings に「--- アプリ内の設定 ---」節を追加し、"default" ファイルの値も全部出すようにした。未設定の speechTimeout / prevVoiceDuration は実際に使われる初期値を表示する。
+- 秘匿: キー・トークン・URL は従来どおり非表示。テキスト翻訳の履歴(textTranslationHistory)は文字数だけを出す。名前ヒントは従来どおり。
+- 目的: §105 の自動モード細切れ（話し終わりの判定時間が短い疑い）を、端末の実際の値で確認するため。

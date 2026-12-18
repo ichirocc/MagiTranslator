@@ -134,25 +134,46 @@ public final class CrashLog {
      */
     static String settings(Context context) {
         StringBuilder sb = new StringBuilder();
+        boolean text = false;
         try {
             java.util.Map<String, ?> all = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getAll();
-            boolean text = all.get(PrivacyLog.KEY) instanceof Boolean && (Boolean) all.get(PrivacyLog.KEY);
-            for (String k : new java.util.TreeSet<>(all.keySet())) {
-                String s = String.valueOf(all.get(k));
-                String lk = k.toLowerCase(java.util.Locale.ROOT);
-                if (lk.contains("key") || lk.contains("token") || lk.contains("secret") || lk.contains("password") || lk.contains("url")) {
-                    s = s.isEmpty() ? "(空)" : "(設定あり・非表示)";
-                } else if (k.equals("recognitionNameHints") && !text) {
-                    s = "(" + s.length() + "文字・「ログに会話の文章を出す」がオフのため非表示)";
-                } else if (s.length() > 300) {
-                    s = s.substring(0, 300) + "…(" + s.length() + "文字)";
-                }
-                sb.append(k).append(" = ").append(s).append('\n');
-            }
+            text = all.get(PrivacyLog.KEY) instanceof Boolean && (Boolean) all.get(PrivacyLog.KEY);
+            appendAll(sb, all, text);
+        } catch (Exception e) {
+            sb.append("(読めませんでした: ").append(e).append(")\n");
+        }
+        //magi.392: the values the app keeps in its own file ("default"): the speech end time, the pre-roll, the mic
+        //sensitivity, the languages and so on were missing from the dump; an unset one shows the value in use
+        sb.append("--- アプリ内の設定 ---\n");
+        try {
+            java.util.Map<String, ?> own = context.getSharedPreferences("default", Context.MODE_PRIVATE).getAll();
+            appendAll(sb, own, text);
+            if (!own.containsKey("speechTimeout"))
+                sb.append("speechTimeout = (未設定・初期値 ").append(nie.translator.rtranslator.voice_translation.neural_networks.voice.Recorder.DEFAULT_SPEECH_TIMEOUT_MILLIS).append(")\n");
+            if (!own.containsKey("prevVoiceDuration"))
+                sb.append("prevVoiceDuration = (未設定・初期値 ").append(nie.translator.rtranslator.voice_translation.neural_networks.voice.Recorder.DEFAULT_PREV_VOICE_DURATION).append(")\n");
         } catch (Exception e) {
             sb.append("(読めませんでした: ").append(e).append(")\n");
         }
         return sb.toString();
+    }
+
+    /** every entry, sorted; secrets hidden, people's names and conversation text only by length unless allowed */
+    private static void appendAll(StringBuilder sb, java.util.Map<String, ?> all, boolean text) {
+        for (String k : new java.util.TreeSet<>(all.keySet())) {
+            String s = String.valueOf(all.get(k));
+            String lk = k.toLowerCase(java.util.Locale.ROOT);
+            if (lk.contains("key") || lk.contains("token") || lk.contains("secret") || lk.contains("password") || lk.contains("url")) {
+                s = s.isEmpty() ? "(空)" : "(設定あり・非表示)";
+            } else if (k.equals("textTranslationHistory")) {
+                s = "(" + s.length() + "文字・非表示)";   //the text translation history: what was written
+            } else if (k.equals("recognitionNameHints") && !text) {
+                s = "(" + s.length() + "文字・「ログに会話の文章を出す」がオフのため非表示)";
+            } else if (s.length() > 300) {
+                s = s.substring(0, 300) + "…(" + s.length() + "文字)";
+            }
+            sb.append(k).append(" = ").append(s).append('\n');
+        }
     }
 
     public static void clear(Context context) {
