@@ -1032,3 +1032,10 @@ magi.371 のコミットが §83 を挙げていたが、本文が書かれて�
 ### §99 訂正: 文字翻訳の画面へは通常たどり着けない
 
 §99 の「トランシーバーの最後の文を訳している最中に文字翻訳の画面へ移ると」は、実際の使い方では起きない。「トランシーバー」はコード上の名前（WalkieTalkieFragment = この版の1台対面の音声画面）で、アプリにトランシーバーモードはなく、音声の画面から文字翻訳の画面へ移るボタンもない（setFragment(TRANSLATION_FRAGMENT) を呼ぶ箇所が無い）。文字翻訳の画面が開くのは、保存された「最後に開いた画面」が文字翻訳のとき（以前の版で開いた端末）と、外部からの起動指定（start_mode）のときだけ。magi.386 の修正は、その場合に音声画面の翻訳が裏で終わっていないと起きる不具合への対処として正しいが、影響はほぼない。画面の名前の取り違えは利用者の指摘による。
+
+## §100 設定とDLの精読（magi.387）
+
+- 修正: `DownloadManager.stopAndUnbindService` は `downloaderService != null` の時だけ unbind/stopService していた。画面が `onServiceConnected` 前に閉じると bind と起動済みサービスが残り、遅れて来た接続がクライアントを登録するため 10 秒後の自動停止も効かず、通知とサービスが残り続けた。`bound` フラグで bind 済みなら解除・停止するよう修正（unbind は例外を握る）。
+- 問題なし: DownloaderService の起動・復元・停止（onStartCommand / removeDownload→checkAndStopService / onTimeout / onDestroy）、Downloader の世代ガード（runningDownloadIndex / stopGeneration / installGeneration）、進捗計算のゼロ除算ガード。
+- 記録のみ: `Downloader.pauseDownloads` は解凍スレッドを interrupt 後すぐ null にするため、直後の再開で旧スレッドと新スレッドが同じ `.tmp` を扱い、まれに UNZIP_FAILED（再試行で回復）。窓が狭く未修正。
+- 未精読: ModelManagerFragment / SettingsFragment / MozillaManagerFragment の UI 部は grep で requireActivity 系のみ確認（magi.212 対策済み）。
