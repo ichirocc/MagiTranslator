@@ -45,7 +45,7 @@ fn main() {
         let enc2: Vec<(Arc<Tensor>, Arc<Tensor>)> = (0..layers).map(|i| (Arc::new(rep2(&kv1[2 * i])), Arc::new(rep2(&kv1[2 * i + 1])))).collect();
         let base = |lang: i64| vec![50258, lang, 50359, 50363];
         let prompted = |lang: i64| { let mut v = vec![50361i64, 48449, 8485, 101, 21981, 3941, 103, 17937]; v.extend(base(lang)); v };
-        let mask = Arc::new(vec![true; 51865]);
+        let mask = Arc::new(NeMask::from_allowed(vec![true; 51865]));
         let cases: Vec<(&str, Vec<RowSpec>, bool)> = vec![
             ("ja+en", vec![RowSpec { prefix: base(50266), constraint: Constraint::NoTimestamps }, RowSpec { prefix: base(50259), constraint: Constraint::NoTimestamps }], true),
             ("ja+ne prompted", vec![RowSpec { prefix: prompted(50266), constraint: Constraint::NoTimestamps }, RowSpec { prefix: prompted(50300), constraint: Constraint::Nepali(mask.clone()) }], true),

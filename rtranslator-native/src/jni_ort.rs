@@ -314,6 +314,34 @@ pub extern "system" fn Java_ai_onnxruntime_OrtEnvironment_nativeSetThreads(_: JN
     crate::onnx::par::set_threads(n.max(0) as usize);
 }
 
+/// The vocabulary's bytes for the Nepali rows' whole-UTF-8 rule (WhisperDecoder.setTokenBytes); None until given.
+static TOKEN_BYTES: std::sync::RwLock<Option<std::sync::Arc<crate::whisper_decode::TokenBytes>>> = std::sync::RwLock::new(None);
+
+/// WhisperDecoder.nativeSetTokenBytes: token t is `bytes[ends[t - 1]..ends[t]]` (ends[-1] = 0). Ends that go back
+/// or past the bytes are refused (an OrtException), and the bytes given before stay.
+#[no_mangle]
+pub extern "system" fn Java_ai_onnxruntime_WhisperDecoder_nativeSetTokenBytes<'l>(
+    mut env: JNIEnv<'l>,
+    _c: JClass,
+    bytes: JByteArray<'l>,
+    ends: jni::objects::JIntArray<'l>,
+) {
+    guard(&mut env, (), |env| {
+        let b = env.convert_byte_array(&bytes).map_err(|e| e.to_string())?;
+        let n = env.get_array_length(&ends).map_err(|e| e.to_string())? as usize;
+        let mut e = vec![0i32; n];
+        env.get_int_array_region(&ends, 0, &mut e).map_err(|e| e.to_string())?;
+        let mut prev = 0i64;
+        for &x in &e {
+            if (x as i64) < prev || x as usize > b.len() { return Err(format!("token bytes: end {x} after {prev} of {} bytes", b.len())); }
+            prev = x as i64;
+        }
+        let tb = crate::whisper_decode::TokenBytes { bytes: b, ends: e.iter().map(|&x| x as u32).collect() };
+        *TOKEN_BYTES.write().map_err(|e| e.to_string())? = Some(std::sync::Arc::new(tb));
+        Ok(())
+    })
+}
+
 /// WhisperDecoder.nativeDecode: Whisper's whole greedy decode loop in one call (src/whisper_decode.rs).
 /// `enc` = encoder key/value handles per layer (2 * layers), `prefixes` = the rows' prefixes back to back,
 /// `modes` per row: 0 no timestamps, 1 Nepali (with `ne_mask`, one byte per token), 2 none.
@@ -348,7 +376,8 @@ pub extern "system" fn Java_ai_onnxruntime_WhisperDecoder_nativeDecode<'l>(
         let mut m = vec![0i32; batch];
         env.get_int_array_region(&modes, 0, &mut m).map_err(|e| e.to_string())?;
         let mask = if ne_mask.is_null() { Vec::new() } else { env.convert_byte_array(&ne_mask).map_err(|e| e.to_string())? };
-        let mask = std::sync::Arc::new(mask.iter().map(|&b| b != 0).collect::<Vec<bool>>());
+        let pieces = TOKEN_BYTES.read().map_err(|e| e.to_string())?.clone();
+        let mask = std::sync::Arc::new(NeMask { allowed: mask.iter().map(|&b| b != 0).collect(), pieces });
         if pl % batch != 0 || enc_kv.iter().any(|(k, _)| k.shape.first() != Some(&batch)) {
             return Err(format!("whisper decode: {pl} prefix ids or encoder batch do not fit batch {batch}"));
         }

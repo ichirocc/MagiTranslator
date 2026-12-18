@@ -185,7 +185,10 @@ public class Recognizer extends NeuralNetworkApi {
     private OrtSession cacheInitSession;
     private OrtSession cacheInitBatchSession;
     private OrtSession decoderSession;
-    private WhisperDetokenizer detokenizer;   //token ids -> text in Java (no onnxruntime-extensions: its .so files are not 16 KB aligned)
+    private WhisperDetokenizer detokenizer;
+    /** the vocabulary's bytes for the Nepali rows' whole-UTF-8 rule (DecodeLoop.keepUtf8Whole); null until loaded */
+    @Nullable
+    private volatile WhisperDetokenizer.TokenBytes tokenBytes;   //token ids -> text in Java (no onnxruntime-extensions: its .so files are not 16 KB aligned)
     // MagiTranslator: optional Nepali fine-tuned Whisper-small (files/Whisper_ne/*). Same vocabulary and log-mel,
     // so the initializer and detokenizer sessions are shared with the base model.
     private OrtSession neEncoderSession, neCacheInitSession, neDecoderSession;
@@ -266,6 +269,12 @@ public class Recognizer extends NeuralNetworkApi {
                     made.add(newDecoder);
 
                     WhisperDetokenizer newDetokenizer = WhisperDetokenizer.load(new java.io.File(detokenizerPath));   //vocabulary read from the downloaded Whisper_detokenizer.onnx
+                    WhisperDetokenizer.TokenBytes newTokenBytes = newDetokenizer.tokenBytes();
+                    try {
+                        ai.onnxruntime.WhisperDecoder.setTokenBytes(newTokenBytes.bytes, newTokenBytes.ends);   //the native decode's Nepali rows
+                    } catch (Throwable e) {
+                        android.util.Log.w("performance", "Whisper token bytes not given to the native decoder: " + e);
+                    }
 
                     synchronized (lock) {
                         if (destroyed) {
@@ -278,6 +287,7 @@ public class Recognizer extends NeuralNetworkApi {
                         cacheInitBatchSession = newCacheInitBatch;
                         decoderSession = newDecoder;
                         detokenizer = newDetokenizer;
+                        tokenBytes = newTokenBytes;
                     }
                     //destroy() can come between the publish above and here: no "ready" from a destroyed recognizer
                     if (!destroyed) initListener.onInitializationFinished();
@@ -1772,6 +1782,9 @@ public class Recognizer extends NeuralNetworkApi {
                 }
             }
         }
+        //the best token that keeps the transcript whole UTF-8, as the native decode (whisper_decode.rs) picks it
+        WhisperDetokenizer.TokenBytes tb = tokenBytes;
+        if (tb != null) DecodeLoop.keepUtf8Whole(logits, tb.bytes, tb.ends, generated, start, EOS_TOKEN_ID);
         return logits;
     }
 

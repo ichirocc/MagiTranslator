@@ -176,6 +176,7 @@ enum class DecodingProfile {
 
 - 微調整モデル時に2本とも制約なしになるのは 7741ba4 の副作用で、**batch=2 の計算が無駄**。改善案：微調整時は batch=1 に落とす、または2本目を「mask にバイト片 BPE を追加した版」にして A/B する（**未実装**）。
 - mask の既知の欠陥：許可ビット集合がデーヴァナーガリーの**部分バイト BPE トークン**を禁じ、不正 UTF-8（U+FFFD）を生む（§10.2、15件中7件）。base 時にも同じ欠陥があるはずで、**バイト片トークンを許可集合に加える修正**が必要（未実装、`whisper_ne_allowed_tokens.bin` の再生成）。
+  - 制約付きの行（MODE_NEPALI）のデコードは、文字の途中で切れない（ASCII とデーヴァナーガリーの UTF-8 として続けられる）トークンのうち最良のものを選ぶ。EOS はいつでも選べる。ネイティブ（`whisper_decode.rs` の `ne_utf8_advance`）と Java の代替ループ（`DecodeLoop.keepUtf8Whole`）は同じトークンを選ぶ（`DecodeLoopTest.nepaliUtf8` と Rust のテストが同じ例）。トークンのバイト列は `WhisperDetokenizer.tokenBytes()` から `WhisperDecoder.setTokenBytes` で渡す。
 
 ## 7.3 禁止事項
 - 反復罰・no-repeat を強くしすぎない（ネパール語の正当な反復 धेरै धेरै を壊す。第3部 §11.4）。

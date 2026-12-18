@@ -29,10 +29,79 @@ const NE_NO_REPEAT_NGRAM: usize = 3;
 pub enum Constraint {
     /// timestamps ruled out when one would win (withoutTimestamps)
     NoTimestamps,
-    /// Nepali: allowed-token mask, repetition penalty, no repeated 3-gram
-    Nepali(Arc<Vec<bool>>),
+    /// Nepali: allowed-token mask, repetition penalty, no repeated 3-gram, whole UTF-8
+    Nepali(Arc<NeMask>),
     /// no constraint (Nepali with an unreadable mask)
     Raw,
+}
+
+/// The vocabulary's bytes (WhisperDecoder.setTokenBytes, from Java's WhisperDetokenizer): token t is
+/// bytes[ends[t - 1]..ends[t]] (ends[-1] = 0); special and added tokens have none.
+#[derive(Default)]
+pub struct TokenBytes {
+    pub bytes: Vec<u8>,
+    pub ends: Vec<u32>,
+}
+
+impl TokenBytes {
+    /// Token `t`'s bytes; None when `t` is outside the table or its ends do not fit the bytes.
+    fn piece(&self, t: i32) -> Option<&[u8]> {
+        let t = usize::try_from(t).ok()?;
+        let end = *self.ends.get(t)? as usize;
+        let start = if t == 0 { 0 } else { self.ends[t - 1] as usize };
+        self.bytes.get(start..end)
+    }
+}
+
+/// The Nepali token mask (res/raw/whisper_ne_allowed_tokens.bin) and the vocabulary's bytes.
+#[derive(Default)]
+pub struct NeMask {
+    pub allowed: Vec<bool>,
+    /// None until Java gives the bytes (detokenizer not loaded): the transcript is then not checked. A token
+    /// without bytes (special, added) is not limited.
+    pub pieces: Option<Arc<TokenBytes>>,
+}
+
+impl NeMask {
+    /// The mask alone (no bytes: UTF-8 not checked).
+    pub fn from_allowed(allowed: Vec<bool>) -> NeMask {
+        NeMask { allowed, pieces: None }
+    }
+
+    fn piece(&self, t: i32) -> Option<&[u8]> {
+        self.pieces.as_deref()?.piece(t)
+    }
+}
+
+/// The script filter of MPtranslation (core-rs/src/script.rs) for the Nepali mask: the transcript's bytes
+/// must stay a prefix of ASCII and Devanagari text (U+0900-U+097F, E0 A4|A5 80-BF). The mask lets through pieces of a
+/// Devanagari letter (a lone E0, "A4 95" without its lead), each fine alone; two that do not fit together (a
+/// continuation byte after a whole letter, a letter left unfinished before a space) made invalid UTF-8, U+FFFD on
+/// screen, and nepaliHardScore then rejected the whole row. States: 0 at a character start, 1 after E0, 2 after
+/// E0 A4|A5; None: the bytes cannot continue the text. Recognizer's DecodeLoop.neUtf8Advance is the same.
+pub fn ne_utf8_advance(mut s: u8, b: &[u8]) -> Option<u8> {
+    for &x in b {
+        s = match (s, x) {
+            (0, 0x00..=0x7F) => 0,
+            (0, 0xE0) => 1,
+            (1, 0xA4 | 0xA5) => 2,
+            (2, 0x80..=0xBF) => 0,
+            _ => return None,
+        };
+    }
+    Some(s)
+}
+
+/// The state after the transcript so far (`generated` from `start`); None when it is already not whole text
+/// (or no bytes are known: nothing to check).
+fn ne_utf8_state(m: &NeMask, generated: &[i32], start: usize) -> Option<u8> {
+    m.pieces.as_ref()?;
+    let mut s = 0u8;
+    for &t in &generated[start..] {
+        if t == EOS { continue; }
+        if let Some(p) = m.piece(t) { s = ne_utf8_advance(s, p)?; }
+    }
+    Some(s)
 }
 
 pub struct RowSpec {
@@ -116,7 +185,8 @@ fn constrained_argmax(raw: &[f32], c: &Constraint, generated: &[i32]) -> i32 {
             for t in 1..raw.len() { if raw[t] > raw[best] { best = t; } }
             if best < TIMESTAMP_BEGIN { index_of_largest(raw) } else { index_of_largest(&raw[..TIMESTAMP_BEGIN]) }
         }
-        Constraint::Nepali(allowed) => {
+        Constraint::Nepali(m) => {
+            let allowed = &m.allowed;
             if allowed.is_empty() { return index_of_largest(raw); }
             let mut logits = raw.to_vec();
             for (t, l) in logits.iter_mut().enumerate() {
@@ -143,7 +213,20 @@ fn constrained_argmax(raw: &[f32], c: &Constraint, generated: &[i32]) -> i32 {
                     k += 1;
                 }
             }
-            index_of_largest(&logits)
+            let mut best = index_of_largest(&logits);
+            // the best token that keeps the transcript whole UTF-8 (EOS always may end it)
+            if let Some(s) = ne_utf8_state(m, generated, start) {
+                while best != EOS && logits[best as usize] > -f32::MAX {
+                    match m.piece(best) {
+                        Some(p) if ne_utf8_advance(s, p).is_none() => {
+                            logits[best as usize] = f32::NEG_INFINITY;
+                            best = index_of_largest(&logits);
+                        }
+                        _ => break,
+                    }
+                }
+            }
+            best
         }
     }
 }
@@ -340,5 +423,67 @@ mod tests {
         l[42] = 5.0;
         assert_eq!(constrained_argmax(&l, &Constraint::NoTimestamps, &[]), 42);
         assert_eq!(constrained_argmax(&l, &Constraint::Raw, &[]), 50400);
+    }
+
+    /// The same cases as DecodeLoopTest.nepaliUtf8 (Java): both decoders must pick the same tokens.
+    pub(crate) fn ne_case() -> NeMask {
+        // token: 0 "क" whole, 1 E0, 2 A4, 3 "A4 95", 4 0x95, 5 " ", 6 "95 " (end of a letter, then a space),
+        // 7 E0 A4, 8 "E0 AB A7" (Gujarati), 9 "क" again (another id)
+        let pieces: [&[u8]; 10] = [&[0xE0, 0xA4, 0x95], &[0xE0], &[0xA4], &[0xA4, 0x95], &[0x95], b" ", &[0x95, b' '],
+            &[0xE0, 0xA4], &[0xE0, 0xAB, 0xA7], &[0xE0, 0xA4, 0x95]];
+        let mut tb = TokenBytes { bytes: Vec::new(), ends: vec![0; 51865] };
+        let mut end = 0u32;
+        for t in 0..51865 {
+            if let Some(p) = pieces.get(t) { tb.bytes.extend_from_slice(p); end += p.len() as u32; }
+            tb.ends[t] = end;
+        }
+        NeMask { allowed: vec![true; 51865], pieces: Some(Arc::new(tb)) }
+    }
+
+    #[test]
+    fn ne_utf8_states() {
+        assert_eq!(ne_utf8_advance(0, "नमस्ते 12.".as_bytes()), Some(0));
+        assert_eq!(ne_utf8_advance(0, &[0xE0]), Some(1));
+        assert_eq!(ne_utf8_advance(1, &[0xA5]), Some(2));
+        assert_eq!(ne_utf8_advance(2, &[0xBF]), Some(0));
+        assert_eq!(ne_utf8_advance(0, &[0x95]), None, "a continuation byte cannot start a character");
+        assert_eq!(ne_utf8_advance(1, &[0xAB]), None, "E0 AB is Gujarati");
+        assert_eq!(ne_utf8_advance(1, b" "), None);
+        assert_eq!(ne_utf8_advance(2, b" "), None);
+        assert_eq!(ne_utf8_advance(0, "日".as_bytes()), None);
+        assert_eq!(ne_utf8_advance(0, &[]), Some(0));
+    }
+
+    #[test]
+    fn nepali_picks_the_best_token_that_keeps_utf8_whole() {
+        let m = Arc::new(ne_case());
+        let c = Constraint::Nepali(m.clone());
+        let p = vec![50258, 50313, 50359];   // the 3 recorded prefix outputs (not content)
+        let logits = |order: &[usize]| {
+            let mut l = vec![-5f32; 51865];
+            for (k, &t) in order.iter().enumerate() { l[t] = 10.0 - k as f32; }
+            l
+        };
+        let seq = |content: &[i32]| { let mut v = p.clone(); v.extend_from_slice(content); v };
+        // at a character start a lone continuation byte (4) or "95 " (6) cannot come: "क" (0)
+        assert_eq!(constrained_argmax(&logits(&[4, 6, 0]), &c, &seq(&[])), 0);
+        // after E0: "A4 95" (3) finishes क; A4 alone (2) is fine too; Gujarati AB is not (8 starts with E0: not after E0)
+        assert_eq!(constrained_argmax(&logits(&[5, 8, 3]), &c, &seq(&[1])), 3);
+        assert_eq!(constrained_argmax(&logits(&[0, 2]), &c, &seq(&[1])), 2);
+        // after E0 A4: 0x95 (4) or "95 " (6); not a space (5) nor a whole letter (0)
+        assert_eq!(constrained_argmax(&logits(&[5, 0, 6]), &c, &seq(&[7])), 6);
+        assert_eq!(constrained_argmax(&logits(&[5, 0, 6]), &c, &seq(&[1, 2])), 6);
+        // EOS always may end the transcript, even inside a letter
+        assert_eq!(constrained_argmax(&logits(&[EOS as usize, 4]), &c, &seq(&[1])), EOS);
+        // the mask and the repetition rules still apply first: 9 is not allowed by the mask
+        let mut m2 = ne_case();
+        m2.allowed[0] = false;
+        let c2 = Constraint::Nepali(Arc::new(m2));
+        assert_eq!(constrained_argmax(&logits(&[0, 4, 9]), &c2, &seq(&[])), 9);
+        // a transcript already broken (a lone continuation byte): not checked any more
+        assert_eq!(constrained_argmax(&logits(&[6, 0]), &c, &seq(&[4])), 6);
+        // without bytes: the old behaviour (the best allowed token, whole or not)
+        let c3 = Constraint::Nepali(Arc::new(NeMask::from_allowed(vec![true; 51865])));
+        assert_eq!(constrained_argmax(&logits(&[4, 0]), &c3, &seq(&[])), 4);
     }
 }

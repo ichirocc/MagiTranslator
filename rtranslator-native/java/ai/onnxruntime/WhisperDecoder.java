@@ -63,6 +63,17 @@ public final class WhisperDecoder {
         return new Result(r, batch);
     }
 
+    /**
+     * The vocabulary's bytes for the Nepali rows (MODE_NEPALI): the decode then picks the best token that keeps the
+     * transcript whole UTF-8 (whisper_decode.rs ne_utf8_advance). Token t is bytes[ends[t - 1]..ends[t]] (ends[-1] = 0).
+     * Given once, when the detokenizer is loaded; until then the transcript is not checked.
+     */
+    public static void setTokenBytes(byte[] bytes, int[] ends) throws OrtException {
+        nativeSetTokenBytes(bytes, ends);
+    }
+
+    private static native void nativeSetTokenBytes(byte[] bytes, int[] ends) throws OrtException;
+
     private static native Object[] nativeDecode(long session, long[] encoderKV, int[] prefixes, int batch, int[] modes,
                                                 byte[] neMask, int maxTokens, boolean prefixAtOnce);
 }

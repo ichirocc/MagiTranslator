@@ -181,6 +181,34 @@ public final class WhisperDetokenizer {
         return vocab.length;
     }
 
+    /** Every token's bytes back to back: token t is bytes[ends[t - 1]..ends[t]] (ends[-1] = 0). */
+    public static final class TokenBytes {
+        public final byte[] bytes;
+        public final int[] ends;
+
+        TokenBytes(byte[] bytes, int[] ends) { this.bytes = bytes; this.ends = ends; }
+    }
+
+    /**
+     * The vocabulary tokens' bytes, as {@link #decode} writes them (special and added tokens have none), for the
+     * Nepali decoding rule that keeps the transcript whole UTF-8 (DecodeLoop.keepUtf8Whole, WhisperDecoder).
+     */
+    public TokenBytes tokenBytes() {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        int[] ends = new int[vocab.length];
+        for (int id = 0; id < vocab.length; id++) {
+            if (!special.contains(id) && !added.containsKey(id)) {
+                String t = vocab[id];
+                for (int k = 0; k < t.length(); k++) {
+                    int b = byteOf[t.charAt(k)];
+                    if (b >= 0) out.write(b);
+                }
+            }
+            ends[id] = out.size();
+        }
+        return new TokenBytes(out.toByteArray(), ends);
+    }
+
     /** The few protobuf wire-format reads the ONNX file needs (no protobuf library). */
     private static final class Proto {
         private final byte[] b;
