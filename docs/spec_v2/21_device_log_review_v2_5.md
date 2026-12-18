@@ -1039,3 +1039,7 @@ magi.371 のコミットが §83 を挙げていたが、本文が書かれて�
 - 問題なし: DownloaderService の起動・復元・停止（onStartCommand / removeDownload→checkAndStopService / onTimeout / onDestroy）、Downloader の世代ガード（runningDownloadIndex / stopGeneration / installGeneration）、進捗計算のゼロ除算ガード。
 - 記録のみ: `Downloader.pauseDownloads` は解凍スレッドを interrupt 後すぐ null にするため、直後の再開で旧スレッドと新スレッドが同じ `.tmp` を扱い、まれに UNZIP_FAILED（再試行で回復）。窓が狭く未修正。
 - 未精読: ModelManagerFragment / SettingsFragment / MozillaManagerFragment の UI 部は grep で requireActivity 系のみ確認（magi.212 対策済み）。
+
+## §101 介護・バイタル用語の追加（magi.388）
+
+利用者提示の24語（Dev 159 の「体温」直訳ミスを含む）を内蔵用語集 terms_builtin_ja_{ne,vi}.tsv と照合。体温(शरीरको तापक्रम / thân nhiệt) など大半は既存で、既存訳は変えず未登録分のみ追加（ne 7語: SpO2・とろみ剤・おむつ交換・平熱・巡視・処方薬・軟膏 / vi 8語: SpO2・検温・車いす・排泄・おむつ交換・むせ・離床・処方薬）。注意: この用語集は PLaMo へのヒントと Madlad 候補順位づけに使われ、訳語を強制置換する層ではない（「固定」ではない）。ネパール語・ベトナム語話者の確認は未実施。
