@@ -1028,3 +1028,10 @@ magi.371 のコミットが §83 を挙げていたが、本文が書かれて�
 - 結果の受け口: 画面を離れた後に届いた結果・失敗は isAdded で捨てる（magi.214）。消した出力への結果は outputCleared で捨てる。
 - 読み上げ: onStart ごとに作り、onStop で止めて閉じる。TTS のスレッドからの完了・エラーは UI スレッドでボタンを戻す（magi.211）。
 - ボタンの色アニメーション: 途中で取り消されても、終わり処理は状態を正しい側に合わせる。onStop でも取り消す。
+
+## §100 設定とDLの精読（magi.387）
+
+- 修正: `DownloadManager.stopAndUnbindService` は `downloaderService != null` の時だけ unbind/stopService していた。画面が `onServiceConnected` 前に閉じると bind と起動済みサービスが残り、遅れて来た接続がクライアントを登録するため 10 秒後の自動停止も効かず、通知とサービスが残り続けた。`bound` フラグで bind 済みなら解除・停止するよう修正（unbind は例外を握る）。
+- 問題なし: DownloaderService の起動・復元・停止（onStartCommand / removeDownload→checkAndStopService / onTimeout / onDestroy）、Downloader の世代ガード（runningDownloadIndex / stopGeneration / installGeneration）、進捗計算のゼロ除算ガード。
+- 記録のみ: `Downloader.pauseDownloads` は解凍スレッドを interrupt 後すぐ null にするため、直後の再開で旧スレッドと新スレッドが同じ `.tmp` を扱い、まれに UNZIP_FAILED（再試行で回復）。窓が狭く未修正。
+- 未精読: ModelManagerFragment / SettingsFragment / MozillaManagerFragment の UI 部は grep で requireActivity 系のみ確認（magi.212 対策済み）。

@@ -94,6 +94,7 @@ public class DownloadManager implements ServiceConnection {
             }else{
                 //we just unbind from the service (magi.212: not bound here: nothing to unbind, no exception)
                 try { context.unbindService(this); } catch (IllegalArgumentException notBound) { Log.d("bind download", "not bound"); }
+                bound = false;
                 downloaderService = null;
             }
             this.callback = null;
@@ -215,19 +216,25 @@ public class DownloadManager implements ServiceConnection {
         return found;
     }
 
+    private boolean bound = false;
+
     private void startAndBindService(){
         // start the service
         final Intent intent = new Intent(context, DownloaderService.class);
         context.startService(intent);
         //we bind to the service
         boolean result = context.bindService(new Intent(context, DownloaderService.class), this, BIND_ABOVE_CLIENT);
+        bound = result;
         Log.d("bind download", result ? "success" : "failed");
     }
 
     private void stopAndUnbindService(){
-        if (downloaderService != null) {
+        //magi.387: also when the screen leaves before onServiceConnected (bound, service not yet known): the bind and
+        //the started service used to stay for good (the late connection registered a client, so it never stopped)
+        if (downloaderService != null || bound) {
             //we unbind from the service
-            context.unbindService(this);
+            try { context.unbindService(this); } catch (IllegalArgumentException notBound) { Log.d("bind download", "not bound"); }
+            bound = false;
             downloaderService = null;
             // stop the service
             final Intent intent = new Intent(context, DownloaderService.class);
