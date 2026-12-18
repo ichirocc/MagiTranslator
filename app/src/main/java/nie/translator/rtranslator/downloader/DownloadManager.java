@@ -74,6 +74,7 @@ public class DownloadManager implements ServiceConnection {
     public boolean subscribeAndResumeDownload(@Nullable Callback callback) {
         if(this.callback == null) {
             this.callback = callback;
+            unbindAfterHandover = false;   //magi.389: back before the pending handover: keep the bind
             boolean shouldStartService = areDownloadsRunning(true);
             if(shouldStartService) {
                 startAndBindService();
@@ -85,6 +86,13 @@ public class DownloadManager implements ServiceConnection {
 
     public void unsubscribe() {
         if(callback != null) {
+            //magi.389: a download asked for before the service connected is not yet saved anywhere: unbinding now
+            //(magi.387) dropped it. Keep the bind until onServiceConnected hands it over, then unbind there
+            if (downloaderService == null && bound && (!downloadsToStart.isEmpty() || shouldStartAllDownloads)) {
+                unbindAfterHandover = true;
+                this.callback = null;
+                return;
+            }
             if (downloaderService != null) {
                 downloaderService.unregisterClient(serviceCallback);
             }
@@ -217,6 +225,7 @@ public class DownloadManager implements ServiceConnection {
     }
 
     private boolean bound = false;
+    private boolean unbindAfterHandover = false;
 
     private void startAndBindService(){
         // start the service
@@ -274,6 +283,13 @@ public class DownloadManager implements ServiceConnection {
         if(shouldStartAllDownloads){
             downloaderService.startAllDownloads();
             shouldStartAllDownloads = false;
+        }
+        if (unbindAfterHandover) {   //magi.389: the screen left before the connection: hand over, then let go
+            unbindAfterHandover = false;
+            downloaderService.unregisterClient(serviceCallback);
+            try { context.unbindService(this); } catch (IllegalArgumentException notBound) { Log.d("bind download", "not bound"); }
+            bound = false;
+            downloaderService = null;
         }
     }
 

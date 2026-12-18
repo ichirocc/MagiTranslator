@@ -1043,3 +1043,8 @@ magi.371 のコミットが §83 を挙げていたが、本文が書かれて�
 ## §101 介護・バイタル用語の追加（magi.388）
 
 利用者提示の24語（Dev 159 の「体温」直訳ミスを含む）を内蔵用語集 terms_builtin_ja_{ne,vi}.tsv と照合。体温(शरीरको तापक्रम / thân nhiệt) など大半は既存で、既存訳は変えず未登録分のみ追加（ne 7語: SpO2・とろみ剤・おむつ交換・平熱・巡視・処方薬・軟膏 / vi 8語: SpO2・検温・車いす・排泄・おむつ交換・むせ・離床・処方薬）。注意: この用語集は PLaMo へのヒントと Madlad 候補順位づけに使われ、訳語を強制置換する層ではない（「固定」ではない）。ネパール語・ベトナム語話者の確認は未実施。
+
+## §102 設定画面の精読と magi.387 の退行修正（magi.389）
+
+- 修正: magi.387 で「接続前に画面を閉じたら bind を解除して停止」にしたため、ダウンロードを押した直後（サービス接続前）に画面を離れると、まだ保存されていない引き渡し待ち（downloadsToStart / shouldStartAllDownloads）が捨てられるようになっていた（magi.387 以前は接続が漏れる代わりにダウンロードは始まっていた）。引き渡し待ちがある間は bind を保ち、onServiceConnected で引き渡した後にクライアント登録を外して unbind する（unbindAfterHandover）。その前に画面へ戻れば取り消す。
+- 問題なし: ModelManagerFragment の購読（onStart で subscribe、onStop で unsubscribe）、DownloadManager のコールバックはメインスレッドへ post し callback null を確認、結果の受け口は isAdded で捨てる（magi.214）。
