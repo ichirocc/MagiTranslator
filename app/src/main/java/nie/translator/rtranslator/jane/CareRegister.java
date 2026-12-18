@@ -15,6 +15,9 @@ public final class CareRegister {
     private CareRegister() {}
 
     private static final String NE = "\\u0900-\\u0963\\u0966-\\u097F";
+    // a message given (not a mail sent): up to three words between सन्देश and the verb
+    private static final String MESSAGE = "(सन्देश(?:[" + NE + "]*)(?:\\s+[^\\s।]+){0,3}?\\s+)";
+    private static final String MAIL = "メール|LINE|ライン|送信|手紙|ファックス|FAX";
 
     private static final class Rule {
         final Pattern ja, jaUnless, ne;
@@ -28,24 +31,28 @@ public final class CareRegister {
     }
 
     private static final Rule[] RULES = {
-            // 3: तकनीक (machine / engineering word) -> तरिका, case endings kept (तकनीकको -> तरिकाको)
-            new Rule("接し方|関わり方", null, "व्यवहार(?:को)?\\s+तकनीक़?", "व्यवहार गर्ने तरिका"),
-            new Rule("テクニック|技術|技法|接し方", null, "(?<![" + NE + "])तकनीक़?", "तरिका"),
+            // 3: तकनीक (machine / engineering word) -> तरिका, case endings kept (तकनीकको -> तरिकाको); not तकनीकी
+            // (technical): a vowel sign after it made तरिकाी
+            new Rule("接し方|関わり方", null, "व्यवहार(?:को)?\\s+तकनीक़?(?![\\u093C-\\u094D])", "व्यवहार गर्ने तरिका"),
+            new Rule("テクニック|技術|技法|接し方", null, "(?<![" + NE + "])तकनीक़?(?![\\u093C-\\u094D])", "तरिका"),
             // 4: आँखा मिलाउनु (literal) -> आँखा जुधाउनु, any form (मिलाएर, मिलाउने, मिलाइ...)
             new Rule("目を合わせ|アイコンタクト", null, "आँखा(\\s+)मिला(?=[उएइ])", "आँखा$1जुधा"),
             // 5: कार्यहरू हराए(पछि|मा) ("the tasks got lost") -> क्षमताहरू कमजोर हुँदै गए...
             new Rule("機能が(失われ|なくな|低下)", null, "कार्य(हरू|हरु)?\\s+हराए", "क्षमताहरू कमजोर हुँदै गए"),
             // 6: एउटै मानिस (one and the same person) -> समान मानिस
             new Rule("同じ人間", null, "एउटै\\s+मानिस", "समान मानिस"),
-            // 6: सन्देश ... पठाउ- (mail / send) -> दि-, up to three words between
-            new Rule("メッセージ", "メール|LINE|ライン|送信|手紙|ファックス|FAX",
-                    "(सन्देश(?:[" + NE + "]*)(?:\\s+[^\\s।]+){0,3}?\\s+)पठाउँ", "$1दिँ"),
-            new Rule("メッセージ", "メール|LINE|ライン|送信|手紙|ファックス|FAX",
-                    "(सन्देश(?:[" + NE + "]*)(?:\\s+[^\\s।]+){0,3}?\\s+)पठा(उ|ए|इ)", "$1दि$2"),
-            // 7: अनिच्छुक (office language) -> नमान्नु, the infinitive and the -ने / -मा forms
-            new Rule("嫌が", null, "अनिच्छुक\\s+हुनु", "नमान्नु"),
-            new Rule("嫌が", null, "अनिच्छुक\\s+हुने", "नमान्ने"),
-            new Rule("嫌が", null, "अनिच्छुक\\s+भएमा", "नमानेमा"),
+            // 6: सन्देश ... पठाउ- (mail / send) -> दि-: पठाउँदै -> दिँदै, पठाउँछ -> दिन्छ, पठाउनु(होस्) / पठाउने ->
+            // दिनु(होस्) / दिने, पठाए(र) -> दिए(र), पठाइ- -> दिइ-; any other form (पठाउँला) stays rather than become
+            // no word (पठाउनुहोस् had become दिउनुहोस्, पठाउँछु दिँछु)
+            new Rule("メッセージ", MAIL, MESSAGE + "पठाउँद", "$1दिँद"),
+            new Rule("メッセージ", MAIL, MESSAGE + "पठाउँ(छ|थ)", "$1दिन्$2"),
+            new Rule("メッセージ", MAIL, MESSAGE + "पठाउन", "$1दिन"),
+            new Rule("メッセージ", MAIL, MESSAGE + "पठा(ए|इ)", "$1दि$2"),
+            // 7: अनिच्छुक (office language) -> नमान्नु, the infinitive and the -ने / -मा forms as words (अनिच्छुक
+            // हुनुहुन्छ had become नमान्नुहुन्छ)
+            new Rule("嫌が", null, "अनिच्छुक\\s+हुनु(?![" + NE + "])", "नमान्नु"),
+            new Rule("嫌が", null, "अनिच्छुक\\s+हुने(?![" + NE + "])", "नमान्ने"),
+            new Rule("嫌が", null, "अनिच्छुक\\s+भएमा(?![" + NE + "])", "नमानेमा"),
             // 8: हात हटाएर टाढा गर्- (word for word) -> हात पन्छाउ-
             new Rule("払いのけ|払い除け|はらいのけ", null, "हात\\s+हटाएर\\s+टाढा\\s+गर्नु", "हात पन्छाउनु"),
             new Rule("払いのけ|払い除け|はらいのけ", null, "हात\\s+हटाएर\\s+टाढा\\s+गर्ने", "हात पन्छाउने"),
@@ -60,8 +67,9 @@ public final class CareRegister {
             // 12: मानसिक सिद्धान्त -> मानसिक सोच; अभ्यास (practice / drill) for 現場 -> कार्यस्थल
             new Rule("精神論", null, "मानसिक\\s+सिद्धान्त", "मानसिक सोच"),
             new Rule("現場", "練習|実習|訓練|演習|研修", "(?<![" + NE + "])अभ्यास(?=(को|का|की|मा|मै|बाट)?(?![" + NE + "]))", "कार्यस्थल"),
-            // 2: पाउने मान्छे (colloquial) -> हेरचाह पाउने व्यक्ति
-            new Rule("(ケア|介護|介助|支援)を受ける(人|方)", null, "(हेरचाह\\s+)?पाउने\\s+मान्छे", "हेरचाह पाउने व्यक्ति"),
+            // 2: पाउने मान्छे (colloquial) -> हेरचाह पाउने व्यक्ति, the one wording of the table (सेवा पाउने मान्छे too:
+            // it had become सेवा हेरचाह पाउने व्यक्ति)
+            new Rule("(ケア|介護|介助|支援)を受ける(人|方)", null, "((?<![" + NE + "])(?:हेरचाह|सेवा)\\s+)?पाउने\\s+मान्छे", "हेरचाह पाउने व्यक्ति"),
             // 1: a person kept "available" like a thing (को रूपमा उपलब्ध राख-) -> respected
             new Rule("人間として|人として|存在", null, "मानिस(['’]?)(\\s*)को\\s+रूपमा\\s+उपलब्ध\\s+राख्(नु|न|ने)(?![" + NE + "])",
                     "व्यक्ति$1$2को रूपमा सम्मान गर्$3"),
