@@ -1054,3 +1054,9 @@ magi.371 のコミットが §83 を挙げていたが、本文が書かれて�
 - 修正: `DownloadFragment.showDownloadError` は UI 更新を post しており、実行時に画面が既に離れていると getResources() で落ちた。isAdded で捨てる。
 - 修正: onAllCompleted は保存状態からの復元と完了通知の両方から呼ばれ得る。既にモデル管理画面へ置き換え中なら二度目の置き換えをしない（isAdded / isRemoving）。
 - 問題なし: onStart で初回のみ startDownload、購読と解除の対、進捗表示の isAdded ガード（magi.212）。DownloadManager の引き渡し待ち（magi.389）とも整合。
+
+## §104 MozillaManagerFragment / SettingsFragment の精読（修正なし）
+
+- MozillaManagerFragment: 購読（onStart/onStop）、保存状態からの表示復元（index の範囲確認あり）、コールバックの Mozilla 判定。問題なし。
+- SettingsFragment: selfHandler は画面が離れたら捨てる（magi.212）、辞書取り込みは別スレッドで IOException/IllegalArgumentException/SecurityException を受け、結果ダイアログは activity の終了を確認、ダウンロード件数の増減も対。UserDictionary の解析は不正入力を IllegalArgumentException/IOException で返すため取り込み失敗で落ちない。問題なし。
+- これで設定とDLの範囲（Downloader / DownloaderService / DownloadManager / DownloadFragment / ModelManagerFragment / MozillaManagerFragment / SettingsFragment）の精読を終える。
