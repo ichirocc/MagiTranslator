@@ -233,6 +233,8 @@ public class PhraseSplitTest {
         yes(PhraseSplit.dropOverlap("お願いします。", "お願いします。").equals("お願いします。"), "a part said again is kept");
         yes(PhraseSplit.dropOverlap("はい。", "はい、わかりました").equals("はい、わかりました"), "two characters are not taken");
         yes(PhraseSplit.dropOverlap("車椅子からベッドに", "ベッドに移乗します").equals("移乗します"), "the end heard again");
+        yes(PhraseSplit.dropOverlap("はい、じゃあね、ベッド動きます。", "ベッドは上に動いています。").equals("ベッドは上に動いています。"),
+                "magi.395: a word followed by a whole word in the previous part is not a lead-in heard twice");
         yes(PhraseSplit.dropOverlap("ベッドに移乗してから食事をします", "ベッドにもどります").equals("ベッドにもどります"),
                 "words far from the end are not the lead-in");
         yes(PhraseSplit.dropOverlap(null, "あいう").equals("あいう") && PhraseSplit.dropOverlap("あいう", "") .isEmpty(), "empty sides");
