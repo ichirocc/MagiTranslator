@@ -81,6 +81,7 @@ public final class CpuSplit {
 
     private static void setBudget(boolean on) {
         budget = on;
+        if (!on) { nie.translator.rtranslator.plamo.PlamoEngine.setThreadCap(0); limitRecognition(false); }
         nie.translator.rtranslator.plamo.PlamoEngine.threadBudget = on;
         Log.i("cpu_split", "thread budget (half the cores each when both run): " + (on ? "on" : "off"));
     }
@@ -105,6 +106,21 @@ public final class CpuSplit {
         } catch (UnsatisfiedLinkError e) {
             limited = false;
         }
+    }
+
+    /** magi.401: recognition starts (budget on): the translation capped to the other half; limit: recognition takes half */
+    public static void recognitionStarts(boolean limit) {
+        int perf = nie.translator.rtranslator.plamo.PlamoEngine.performanceCores();
+        nie.translator.rtranslator.plamo.PlamoEngine.setThreadCap(Math.max(2, perf - limitedThreads()));
+        if (limit) limitRecognition(true);
+        Log.i("cpu_split", "recognition starts: translation capped to " + Math.max(2, perf - limitedThreads())
+                + (limit ? ", recognition " + limitedThreads() + " (translation generating)" : ""));
+    }
+
+    /** magi.401: recognition ended: both get every core back */
+    public static void recognitionEnds() {
+        nie.translator.rtranslator.plamo.PlamoEngine.setThreadCap(0);
+        limitRecognition(false);
     }
 
     /** the configuration in effect (threads, cores, caps), for the log lines that compare settings */

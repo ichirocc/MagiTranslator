@@ -1971,17 +1971,17 @@ public class Recognizer extends NeuralNetworkApi {
         parakeetUsedAt = t0;
         boolean pad = ParakeetJa.tailPad(global);
         ParakeetJa.setCtcCheck(ParakeetJa.ctcCheck(global));   //magi.365
-        //magi.401 (setting cpuThreadBudget): beside the translation generating, half of the performance cores
-        boolean limit = nie.translator.rtranslator.plamo.PlamoEngine.generating && nie.translator.rtranslator.tools.CpuSplit.budget();
-        if (limit) {
-            nie.translator.rtranslator.tools.CpuSplit.limitRecognition(true);
-            android.util.Log.i("cpu_split", "recognition beside the translation: half of the performance cores");
-        }
+        //magi.401 (setting cpuThreadBudget): while recognition runs, the translation (also one already generating or one
+        //starting meanwhile) is capped to the other half of the performance cores, at its next forward pass; recognition
+        //itself takes half only when the translation is generating as it starts (alone it keeps every core)
+        boolean budget = nie.translator.rtranslator.tools.CpuSplit.budget();
+        boolean limit = budget && nie.translator.rtranslator.plamo.PlamoEngine.generating;
+        if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionStarts(limit);
         ParakeetJa.Result r;
         try {
             r = parakeet.transcribe(pad ? ParakeetJa.padded(data.data, ParakeetJa.TAIL_PAD_MILLIS) : data.data);
         } finally {
-            if (limit) nie.translator.rtranslator.tools.CpuSplit.limitRecognition(false);
+            if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionEnds();
         }
         if (r == null) return false;   //logged: Whisper recognises this part
         //magi.365 (setting parakeetCtcCheck): the CTC head's opinion. A second sentence the transducer stopped before is

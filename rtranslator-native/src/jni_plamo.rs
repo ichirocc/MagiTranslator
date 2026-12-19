@@ -133,6 +133,12 @@ pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeS
     if let Ok(h) = crate::handles::get::<Engine>(handle) { crate::handles::lock(&h).set_threads(threads.max(1) as usize); }
 }
 
+/// magi.401: the thread cap of every forward pass from now on (0 = none), also inside a call generating
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeSetThreadCap(_: JNIEnv, _: JClass, cap: jint) {
+    crate::plamo::engine::THREAD_CAP.store(cap.max(0) as usize, std::sync::atomic::Ordering::Relaxed);
+}
+
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeFree(_: JNIEnv, _: JClass, handle: jlong) {
     crate::handles::remove(handle);

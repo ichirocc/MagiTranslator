@@ -239,6 +239,16 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     private static native int nativePerformanceCores();
     private static native long nativeLoad(String path, int threads, int contextTokens);
     private static native void nativeSetThreads(long handle, int threads);
+    private static native void nativeSetThreadCap(int cap);
+
+    /**
+     * magi.401 (setting cpuThreadBudget): caps the threads of the generation running now and of later ones (0 = no cap).
+     * Read by the engine before every forward pass, so a call already generating gives cores up to recognition at once.
+     */
+    public static void setThreadCap(int cap) {
+        if (!loadLibrary()) return;   // the C++ engine has no cap (UnsatisfiedLinkError below): call-start threads only
+        try { nativeSetThreadCap(cap); } catch (UnsatisfiedLinkError ignored) { }
+    }
     private static native byte[] nativeComplete(long handle, int slot, byte[] prompt, int maxTokens, byte[][] stops, Object draftListener);
 
     /** Called from the native generation loop (plamo_engine.cpp looks up onPartial([B)V). */
