@@ -81,6 +81,13 @@ public final class PlamoTranslator {
      *  back after 2 turns and holds at most 200 characters (off: 3 / 6 / 500). Measured on the device first:
      *  promptMs and the translations with it on and off. */
     public static final String SHORT_HISTORY_KEY = "plamoShortHistory";
+    /** magi.403: counting fixes (the next number in hiragana; counting kept Japanese in two languages) */
+    public static final String COUNTING_FIX_KEY = "countingFix";
+    static final long COUNT_FOLLOW_MS = 10_000;
+    private volatile boolean countingFix = false;
+    private int lastCount = -1;
+    private long lastCountAt = 0;
+    public void setCountingFix(boolean on) { countingFix = on; }
     public synchronized void setShortHistory(boolean on) {
         if (on == (historyMaxChars == 200)) return;   // unchanged: read before every translation
         if (on) { historyTurns = 1; historyMaxTurns = 2; historyMaxChars = 200; }
@@ -242,6 +249,16 @@ public final class PlamoTranslator {
         // too: otherwise a later 「はい」 was read against an older question)
         String q = historyTurns > 0 ? lastQuestionJa : null;
         lastQuestionJa = null;
+        //magi.403 (setting countingFix): 「に。」「さん。」 right after counting: the next number (before the phrase book)
+        long now = System.currentTimeMillis();
+        int before = countingFix && now - lastCountAt <= COUNT_FOLLOW_MS ? lastCount : -1;
+        lastCount = -1;
+        String follow = CountingNumbers.followNe(norm, before);
+        if (follow != null) {
+            lastCount = before + 1;
+            lastCountAt = now;
+            return remember(norm, follow, phraseResult(norm, follow, "ne"));
+        }
         String phrase = phrases.lookupJaNe(norm);
         if (phrase != null) {
             String out = JaNeTranslator.finishNe(phrase, norm);
@@ -249,7 +266,11 @@ public final class PlamoTranslator {
         }
         //magi.399: counting aloud (十五十六十七) in Nepali digits, not by PLaMo (it lost and added numbers)
         String counted = CountingNumbers.toNe(norm);
-        if (counted != null) return remember(norm, counted, phraseResult(norm, counted, "ne"));
+        if (counted != null) {
+            lastCount = CountingNumbers.last(norm);
+            lastCountAt = now;
+            return remember(norm, counted, phraseResult(norm, counted, "ne"));
+        }
         // a short answer (はい, 結構です ...) means what the question just asked decides: written out in full;
         // then older forms in today's Japanese, and subjectless set phrases (手が離せない, お待たせしました) with
         // the subject stated. What the model reads; the history keeps what was said

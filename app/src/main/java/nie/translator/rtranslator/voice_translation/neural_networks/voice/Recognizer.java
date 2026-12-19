@@ -1433,6 +1433,17 @@ public class Recognizer extends NeuralNetworkApi {
                             //magi.202: Nepali by a hair is not Nepali. Device 12-08 16:31:04: 「お、はい」 -1.114 against a Nepali row
                             //-1.106, sent to the Nepali model and translated as 「大丈夫です」. The other row, kept, decides; the base
                             //model's Nepali row is not used then (Hindi-like text on Japanese speech)
+                            //magi.403 (setting countingFix): the Japanese row is counting only (「十八」「二十九」): Japanese, even when
+                            //the Nepali row scored higher (device 12-19 06:52-06:55: counting translated as made-up Japanese)
+                            if (neWins && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                                    .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.COUNTING_FIX_KEY, false)) {
+                                String jaText = "ja".equals(bareLanguage(data.languageCode)) ? t1 : "ja".equals(bareLanguage(data.languageCode2)) ? t2 : null;
+                                if (jaText != null && nie.translator.rtranslator.jane.CountingNumbers.isCounting(jaText)) {
+                                    android.util.Log.i("result", "Japanese row is counting only: Japanese, the Nepali row not used");
+                                    if (neFirst) t1 = UNDEFINED_TEXT; else t2 = UNDEFINED_TEXT;
+                                    neWins = false;
+                                }
+                            }
                             if (neWins) {
                                 String other = neFirst ? t2 : t1;
                                 double lead = neFirst ? outputProbability1 - outputProbability2 : outputProbability2 - outputProbability1;

@@ -381,6 +381,8 @@
     <string name="preference_description_parakeet_shadow_ja">オン：日本語の表示と翻訳は今までどおりWhisper。同じ音声をParakeetでも認識し、2つの結果と時間の差をログ（asr_model_diff）に書きます。次のパートは少し待ちます。再起動は不要です。</string>
     <string name="preference_title_parakeet_native">Parakeetを1回のネイティブ呼び出しで認識</string>
     <string name="preference_description_parakeet_native">オン（標準）：特徴量・エンコーダ・デコードをまとめてRustで実行します（数百回の呼び出しを1回に）。オフ：従来の方法。次にモデルを読み込んだときから有効です。</string>
+    <string name="preference_title_counting_fix">数を数える声を正しく扱う（試験）</string>
+    <string name="preference_description_counting_fix">オン：2言語で聞くとき、数だけ（十八、二十九）の日本語はネパール語と判定されても日本語として扱います。数え上げの直後10秒以内に「に」「さん」など次の数だけが聞こえたら数字に訳します。オフ（標準）：これまでどおり。</string>
     <string name="preference_title_parakeet_first_dual">会話モードの日本語をParakeetで先に聞く（評価中）</string>
     <string name="preference_description_parakeet_first_dual">オン：2言語で聞く部分を、まずParakeetで認識します。日本語とはっきり分かればそのまま使い、Whisperは使いません（速くなります）。分からないときだけWhisperで言語を決めます。オフ（標準）：これまでどおりWhisperが先です。</string>
     <string name="preference_title_parakeet_parallel">Parakeetを翻訳と並列に動かす</string>

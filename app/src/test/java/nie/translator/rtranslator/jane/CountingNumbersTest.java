@@ -20,6 +20,15 @@ public class CountingNumbersTest {
         eq(CountingNumbers.toNe("はい二十六で終わりました。"), null, "a sentence: PLaMo");
         eq(CountingNumbers.toNe("一緒に。"), null, "a word");
         eq(CountingNumbers.toNe("。"), null, "punctuation only");
+        eq(CountingNumbers.followNe("に。", 1), "२।", "magi.403 に after 1");
+        eq(CountingNumbers.followNe("さん。", 2), "३।", "さん after 2");
+        eq(CountingNumbers.followNe("じゅうはち", 17), "१८।", "じゅうはち after 17");
+        eq(CountingNumbers.followNe("にじゅう。", 19), "२०।", "にじゅう after 19");
+        eq(CountingNumbers.followNe("に。", 5), null, "not the next number");
+        eq(CountingNumbers.followNe("さん。", -1), null, "no counting before");
+        eq(CountingNumbers.followNe("いちじゅう", 9), null, "いちじゅう is not said");
+        eq(CountingNumbers.followNe("はい。", 3), null, "a word");
+        eq(String.valueOf(CountingNumbers.last("十五、十六十七十八。")), "18", "last");
         if (failures > 0) { System.out.println(failures + " failure(s)"); System.exit(1); }
     }
 }

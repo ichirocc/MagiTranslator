@@ -17,6 +17,66 @@ public final class CountingNumbers {
 
     /** The Nepali text for a counting-only Japanese text, or null when the text is anything else */
     public static String toNe(String ja) {
+        List<Integer> nums = numbers(ja);
+        if (nums == null) return null;
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < nums.size(); i++) {
+            if (i > 0) out.append(", ");
+            out.append(devanagari(nums.get(i)));
+        }
+        return out.append("।").toString();
+    }
+
+    /** magi.403: the last number of a counting-only text, or -1 */
+    public static int last(String ja) {
+        List<Integer> nums = numbers(ja);
+        return nums == null ? -1 : nums.get(nums.size() - 1);
+    }
+
+    /** magi.403: true when the text is counting only (kanji numerals 1-99 and punctuation) */
+    public static boolean isCounting(String ja) { return numbers(ja) != null; }
+
+    private static final String[] KANA_ONES = {"", "いち", "に", "さん", "よん", "ご", "ろく", "なな", "はち", "きゅう"};
+    private static final String[][] KANA_ALT = {{"し", "4"}, {"しち", "7"}, {"く", "9"}};
+
+    /** 1-99 read in hiragana (に, さん, じゅうはち, にじゅう), or 0 */
+    static int kanaValue(String k) {
+        int ten = k.indexOf("じゅう");
+        if (ten < 0) return kanaOne(k);
+        if (k.indexOf("じゅう", ten + 3) >= 0) return 0;
+        String a = k.substring(0, ten), b = k.substring(ten + 3);
+        int tens = a.isEmpty() ? 1 : kanaOne(a), ones = b.isEmpty() ? 0 : kanaOne(b);
+        if (tens <= 0 || tens == 1 && !a.isEmpty() || (!b.isEmpty() && ones <= 0)) return 0;
+        return tens * 10 + ones;
+    }
+
+    private static int kanaOne(String k) {
+        for (int i = 1; i < KANA_ONES.length; i++) if (KANA_ONES[i].equals(k)) return i;
+        for (String[] a : KANA_ALT) if (a[0].equals(k)) return Integer.parseInt(a[1]);
+        return 0;
+    }
+
+    /**
+     * magi.403 (setting countingFix): during counting aloud, a short part recognised as one hiragana number
+     * (「に。」「さん。」: the counting's next number, heard without context) in Nepali digits. Only the number after
+     * the one counted before ({@code before}), so a particle or 「さん」 on its own is never taken for a number.
+     */
+    public static String followNe(String ja, int before) {
+        if (ja == null || before < 0) return null;
+        String t = ja.trim();
+        StringBuilder k = new StringBuilder();
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            if ("、。・，．,. 　!！".indexOf(c) >= 0) continue;
+            if (c < 'ぁ' || c > 'ゖ') return null;
+            k.append(c);
+        }
+        if (k.length() == 0 || k.length() > 6) return null;
+        int v = kanaValue(k.toString());
+        return v > 0 && v == before + 1 ? devanagari(v) + "।" : null;
+    }
+
+    private static List<Integer> numbers(String ja) {
         if (ja == null) return null;
         String t = ja.trim();
         if (t.isEmpty() || t.length() > MAX_CHARS) return null;
@@ -36,12 +96,7 @@ public final class CountingNumbers {
             if (best == null) return null;
             nums.addAll(best);
         }
-        StringBuilder out = new StringBuilder();
-        for (int i = 0; i < nums.size(); i++) {
-            if (i > 0) out.append(", ");
-            out.append(devanagari(nums.get(i)));
-        }
-        return out.append("।").toString();
+        return nums;
     }
 
     /** the parse of a run of numerals with the most steps of +1 (the number before it counted), then the fewest numbers */
