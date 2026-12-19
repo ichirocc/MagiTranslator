@@ -29,6 +29,11 @@ public class CountingNumbersTest {
         eq(CountingNumbers.followNe("いちじゅう", 9), null, "いちじゅう is not said");
         eq(CountingNumbers.followNe("はい。", 3), null, "a word");
         eq(String.valueOf(CountingNumbers.last("十五、十六十七十八。")), "18", "last");
+        eq(String.valueOf(CountingNumbers.isCounting("18。")), "true", "magi.404 digits");
+        eq(String.valueOf(CountingNumbers.isCounting("１９、２０。")), "true", "full-width digits");
+        eq(String.valueOf(CountingNumbers.isCounting("2026。")), "false", "a year is not counting");
+        eq(String.valueOf(CountingNumbers.isCounting("18時です。")), "false", "a sentence");
+        eq(String.valueOf(CountingNumbers.isCounting("。")), "false", "punctuation only");
         if (failures > 0) { System.out.println(failures + " failure(s)"); System.exit(1); }
     }
 }

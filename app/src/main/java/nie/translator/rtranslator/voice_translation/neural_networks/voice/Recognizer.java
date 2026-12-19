@@ -2610,7 +2610,15 @@ public class Recognizer extends NeuralNetworkApi {
         parakeetUsedAt = t0;
         parakeet.setNames(ParakeetJa.nameBoost(global) ? parakeetNames() : java.util.Collections.emptyList(),
                 ParakeetJa.nameBoost(global) ? AsrTerms.get() : java.util.Collections.<String>emptyList());
-        ParakeetJa.Result r = parakeet.transcribe(ParakeetJa.tailPad(global) ? ParakeetJa.padded(d.data, ParakeetJa.TAIL_PAD_MILLIS) : d.data);
+        //magi.404 (review of magi.401): the thread budget here too (Parakeet first, before Whisper's own budget)
+        boolean budget = nie.translator.rtranslator.tools.CpuSplit.budget();
+        if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionStarts(nie.translator.rtranslator.plamo.PlamoEngine.generating);
+        ParakeetJa.Result r;
+        try {
+            r = parakeet.transcribe(ParakeetJa.tailPad(global) ? ParakeetJa.padded(d.data, ParakeetJa.TAIL_PAD_MILLIS) : d.data);
+        } finally {
+            if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionEnds();
+        }
         long ms = SystemClock.elapsedRealtime() - t0;
         long audioMs = d.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0];
         if (r == null) {

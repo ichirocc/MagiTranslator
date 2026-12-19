@@ -34,7 +34,28 @@ public final class CountingNumbers {
     }
 
     /** magi.403: true when the text is counting only (kanji numerals 1-99 and punctuation) */
-    public static boolean isCounting(String ja) { return numbers(ja) != null; }
+    public static boolean isCounting(String ja) { return numbers(ja) != null || digitsOnly(ja); }
+
+    /**
+     * magi.404 (review of magi.403): Whisper often writes Japanese numbers in digits (「18。」「19、20」): numbers of
+     * 1-99 in ASCII or full-width digits and punctuation only. Used for the language choice only (the translation of
+     * such a text is left as before)
+     */
+    static boolean digitsOnly(String ja) {
+        if (ja == null) return false;
+        String t = ja.trim();
+        if (t.isEmpty() || t.length() > MAX_CHARS) return false;
+        int run = 0, numbers = 0;
+        for (int i = 0; i <= t.length(); i++) {
+            char c = i < t.length() ? t.charAt(i) : '。';
+            if ((c >= '0' && c <= '9') || (c >= '０' && c <= '９')) { run++; continue; }
+            if ("、。・，．,. 　!！".indexOf(c) < 0) return false;
+            if (run > 2) return false;
+            if (run > 0) numbers++;
+            run = 0;
+        }
+        return numbers > 0;
+    }
 
     private static final String[] KANA_ONES = {"", "いち", "に", "さん", "よん", "ご", "ろく", "なな", "はち", "きゅう"};
     private static final String[][] KANA_ALT = {{"し", "4"}, {"しち", "7"}, {"く", "9"}};
