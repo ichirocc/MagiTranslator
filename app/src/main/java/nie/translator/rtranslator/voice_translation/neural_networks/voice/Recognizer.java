@@ -2595,6 +2595,15 @@ public class Recognizer extends NeuralNetworkApi {
         android.util.Log.i("metrics", "asr engine=parakeet lang=ja first=1 audio_ms=" + audioMs + " ms=" + ms + " rtf="
                 + (audioMs == 0 ? 0 : Math.round(ms * 100.0 / audioMs) / 100.0) + " p_score=" + Math.round(r.score * 100) / 100.0
                 + " taken=" + sure);
+        if (p.isEmpty() && PhraseSplit.emptyShortInDual(PhraseSplit.partSpeechReads(d.data))) {
+            if (d.gen != generation.get()) return false;
+            //magi.399 (device 12-19 13:22:13, 13:23:50-58): Parakeet empty and only a few speech reads: Whisper (3.5 s
+            //each) gave only (音)/ん, or a Nepali row (रआज, translated 今日) on Japanese talk
+            android.util.Log.i("parakeet_ja", "first (two languages): nothing written, short: Whisper not run");
+            dualParakeet = null;
+            notifyMultiResult(UNDEFINED_TEXT, d.languageCode, 0, UNDEFINED_TEXT, d.languageCode2, 0);
+            return true;
+        }
         if (!sure) {
             android.util.Log.i("parakeet_ja", "first (two languages): " + nie.translator.rtranslator.tools.PrivacyLog.text(p.isEmpty() ? "(none)" : p)
                     + " not sure Japanese: Whisper decides");

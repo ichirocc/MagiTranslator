@@ -405,7 +405,11 @@ public abstract class VoiceTranslationService extends GeneralService {
         //on and another app is shown, it stops as before)
         PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
         boolean screenOffIdle = false;
-        if (pm != null && !pm.isInteractive()) {
+        //magi.399 (device 12-19 13:22:40): the lock screen shown over the app counts as the screen off (it stopped
+        //recording as "another app shown" 60 s after the screen went off)
+        android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+        boolean locked = km != null && km.isKeyguardLocked();
+        if (pm != null && (!pm.isInteractive() || locked)) {
             //magi.325 (Ken 12-14: chosen in the settings): with the screen off, recording stops once no voice came for
             //the chosen time (a forgotten microphone overnight: device 12-10, 6 hours of household noise; a manual
             //recording left on cut every 29 s); 0 = never (magi.324 as it was)

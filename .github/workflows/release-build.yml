@@ -84,6 +84,7 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/jane/CareRegisterTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/TermStemTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/NegRequestTest.java \
+            app/src/test/java/nie/translator/rtranslator/jane/CountingNumbersTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/ValidatorParityDump.java \
             app/src/test/java/nie/translator/rtranslator/downloader/ZipSafetyTest.java \
             app/src/main/java/nie/translator/rtranslator/downloader/ModelSources.java \
@@ -99,6 +100,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.CareRegisterTest   # care-register NG -> OK (owner's table)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.TermStemTest   # a verb term counts conjugated (magi.236)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.NegRequestTest   # a request not to (from MPtranslation)
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.CountingNumbersTest   # counting aloud without PLaMo (magi.399)
           # view logic on Android stand-ins (app/src/test/stubs), compiled apart so the stand-ins never meet other code
           mkdir -p /tmp/jtui && javac -encoding UTF-8 -d /tmp/jtui $(find app/src/test/stubs -name '*.java') \
             app/src/main/java/nie/translator/rtranslator/widgets/NestedRadioGroup.java \

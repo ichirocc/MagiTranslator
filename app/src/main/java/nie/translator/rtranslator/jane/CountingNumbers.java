@@ -1,0 +1,95 @@
+package nie.translator.rtranslator.jane;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * magi.399 (device 12-19 13:18-13:19): counting aloud (十五十六十七十八, 九十十一十二, 二十五。二十六。) went to PLaMo,
+ * which lost numbers (१०, १६, १८), read 九十十一 as ९० or added numbers from the conversation (२५, २०, २१, २३। २६।).
+ * A text that is only kanji numerals (1-99) and punctuation is written in Nepali digits here instead. Run together,
+ * the reading that counts up by one is chosen (九十十一十二: 9, 10, 11, 12); otherwise the fewest numbers.
+ */
+public final class CountingNumbers {
+    private CountingNumbers() {}
+
+    private static final String ONE_TO_NINE = "一二三四五六七八九";
+    private static final int MAX_CHARS = 40;
+
+    /** The Nepali text for a counting-only Japanese text, or null when the text is anything else */
+    public static String toNe(String ja) {
+        if (ja == null) return null;
+        String t = ja.trim();
+        if (t.isEmpty() || t.length() > MAX_CHARS) return null;
+        List<String> chunks = new ArrayList<>();
+        StringBuilder cur = new StringBuilder();
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            if (c == '十' || ONE_TO_NINE.indexOf(c) >= 0) cur.append(c);
+            else if ("、。・，．,. 　!！".indexOf(c) >= 0) { if (cur.length() > 0) { chunks.add(cur.toString()); cur.setLength(0); } }
+            else return null;
+        }
+        if (cur.length() > 0) chunks.add(cur.toString());
+        if (chunks.isEmpty()) return null;
+        List<Integer> nums = new ArrayList<>();
+        for (String ch : chunks) {
+            List<Integer> best = bestParse(ch, nums.isEmpty() ? -1 : nums.get(nums.size() - 1));
+            if (best == null) return null;
+            nums.addAll(best);
+        }
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < nums.size(); i++) {
+            if (i > 0) out.append(", ");
+            out.append(devanagari(nums.get(i)));
+        }
+        return out.append("।").toString();
+    }
+
+    /** the parse of a run of numerals with the most steps of +1 (the number before it counted), then the fewest numbers */
+    static List<Integer> bestParse(String s, int before) {
+        List<List<Integer>> all = new ArrayList<>();
+        parse(s, 0, new ArrayList<>(), all);
+        List<Integer> best = null;
+        int bestSteps = -1;
+        for (List<Integer> p : all) {
+            int steps = 0, prev = before;
+            for (int n : p) { if (prev >= 0 && n == prev + 1) steps++; prev = n; }
+            if (best == null || steps > bestSteps || (steps == bestSteps && p.size() < best.size())) { best = p; bestSteps = steps; }
+        }
+        return best;
+    }
+
+    private static void parse(String s, int at, List<Integer> sofar, List<List<Integer>> all) {
+        if (all.size() > 2000) return;
+        if (at == s.length()) { all.add(new ArrayList<>(sofar)); return; }
+        for (int len = 1; len <= 3 && at + len <= s.length(); len++) {
+            int v = value(s.substring(at, at + len));
+            if (v <= 0) continue;
+            sofar.add(v);
+            parse(s, at + len, sofar, all);
+            sofar.remove(sofar.size() - 1);
+        }
+    }
+
+    /** 1-99 in kanji (九, 十, 十五, 二十, 三十五), or 0 when not such a number */
+    static int value(String k) {
+        if (k.length() == 1) {
+            if (k.charAt(0) == '十') return 10;
+            return ONE_TO_NINE.indexOf(k.charAt(0)) + 1;
+        }
+        int ten = k.indexOf('十');
+        if (ten < 0 || k.indexOf('十', ten + 1) >= 0) return 0;
+        String a = k.substring(0, ten), b = k.substring(ten + 1);
+        int tens = a.isEmpty() ? 1 : ONE_TO_NINE.indexOf(a.charAt(0)) + 1;
+        int ones = b.isEmpty() ? 0 : ONE_TO_NINE.indexOf(b.charAt(0)) + 1;
+        if (tens <= 0 || (!b.isEmpty() && ones <= 0) || a.length() > 1 || b.length() > 1) return 0;
+        if (a.equals("一")) return 0;   //一十 is not said
+        return tens * 10 + ones;
+    }
+
+    static String devanagari(int n) {
+        String d = Integer.toString(n);
+        StringBuilder sb = new StringBuilder();
+        for (char c : d.toCharArray()) sb.append((char) ('०' + (c - '0')));
+        return sb.toString();
+    }
+}
