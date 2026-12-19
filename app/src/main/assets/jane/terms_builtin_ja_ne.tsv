@@ -667,3 +667,6 @@ SpO2	अक्सिजनको मात्रा (SpO2)
 # --- magi.393: お尻 was translated as पिठ्युँ (back) three times (device 12-19); चाक as in the correct turns ---
 お尻	चाक
 おしり	चाक
+# magi.393: 体位変換の「向く」 was translated as हेर्नु (look) and आउने बेला (when coming); फर्कनु (turn) as in the correct turns
+向いてください	फर्कनुहोस्
+向きます	फर्कनुहुन्छ
