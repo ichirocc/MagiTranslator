@@ -788,6 +788,10 @@ public class Recognizer extends NeuralNetworkApi {
                     active = true;
                     android.util.Log.i("queue", "recognition waited " + (SystemClock.elapsedRealtime() - w0) + " ms for the translation generating");
                 }
+                //magi.402 (setting cpuThreadBudget): Whisper too, as Parakeet (magi.401): a translation still generating after
+                //the wait (or one starting meanwhile) is capped to the other half of the performance cores
+                final boolean wBudget = nie.translator.rtranslator.tools.CpuSplit.budget();
+                if (wBudget) nie.translator.rtranslator.tools.CpuSplit.recognitionStarts(nie.translator.rtranslator.plamo.PlamoEngine.generating);
                 //we convert data in an audioTensor and start the transcription
                 try {
                     FloatBuffer floatAudioDataBuffer = FloatBuffer.wrap(data.data);
@@ -1535,6 +1539,8 @@ public class Recognizer extends NeuralNetworkApi {
                 } catch (Exception e) {
                     e.printStackTrace();
                     notifyError(new int[]{ErrorCodes.ERROR_EXECUTING_MODEL}, 0);
+                } finally {
+                    if (wBudget) nie.translator.rtranslator.tools.CpuSplit.recognitionEnds();
                 }
             }
         }
