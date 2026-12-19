@@ -1119,3 +1119,10 @@ magi.371 のコミットが §83 を挙げていたが、本文が書かれて�
 - 制限:
   - 比較モード（Gemini の2言語比較 AsrArbiter）と同時に使うことは想定していない。
   - Parakeet が確定しなかった部分の Whisper は、これまでどおり 3000 フレームのまま。
+
+## §111 声が一瞬しかない部分は Parakeet が空なら Whisper に回さない（magi.398）
+
+- 症状: 端末ログ 12-19 06:57:37（手動モード）。最後の声から 1535 ms 後に切られた部分（speech reads 1, voiced reads 1, max voicing 0.74）を Parakeet が空と判定した。その部分が Whisper に回され、「アイリーとラスト」と作り話が出た。捨てられはしたが、0.75 秒の認識と、翻訳待ちの 3.2 秒を使った。
+- 原因: magi.271 の「Parakeet が空で、声がほとんどない部分は Whisper に回さない」条件（voiced reads 2 以下かつ max voicing 0.70 未満）で、max voicing が 0.74 だったためすり抜けた。
+- 修正: speech reads（約 120 ms の読み取り）が 1 以下の部分も、Parakeet が空なら Whisper に回さない（`skipWhisperAfterEmpty` の3引数版）。speech reads が分からない（-1）ときは従来どおり。PhraseSplitTest に例を追加した。
+- 残るリスク: 1回の読み取りに収まる、ごく短い「はい」を落とす可能性。magi.271 で確認した「はい」は max voicing 0.77 で、speech reads は記録がない。端末ログの「nothing written … Whisper not run」で確かめる。

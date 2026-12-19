@@ -202,6 +202,9 @@ public class PhraseSplitTest {
             yes(PhraseSplit.skipWhisperAfterEmpty(1, 0.60), "magi.271: (笑) 1/0.60 not given to Whisper");
             yes(PhraseSplit.skipWhisperAfterEmpty(2, 0.64), "magi.271: ん~ 2/0.64 not given to Whisper");
             yes(!PhraseSplit.skipWhisperAfterEmpty(1, 0.77), "magi.271: はい 1/0.77 given to Whisper");
+            yes(PhraseSplit.skipWhisperAfterEmpty(1, 0.74, 1), "magi.398: one speech read (アイリーとラスト 12-19) not given to Whisper");
+            yes(!PhraseSplit.skipWhisperAfterEmpty(1, 0.77, 3), "magi.398: はい with more speech reads still given to Whisper");
+            yes(!PhraseSplit.skipWhisperAfterEmpty(1, 0.77, -1), "magi.398: speech reads unknown: as before");
             yes(!PhraseSplit.skipWhisperAfterEmpty(5, 0.50), "magi.271: 5 voiced reads given to Whisper");
             yes(!PhraseSplit.skipWhisperAfterEmpty(-1, 0.0), "magi.271: unknown counts given to Whisper");
             yes(!PhraseSplit.unvoicedPart(7, 0), "magi.246: 7/0 recognised again (quiet speech)");
