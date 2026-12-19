@@ -1060,6 +1060,12 @@ magi.371 のコミットが §83 を挙げていたが、本文が書かれて�
 - SettingsFragment: selfHandler は画面が離れたら捨てる（magi.212）、辞書取り込みは別スレッドで IOException/IllegalArgumentException/SecurityException を受け、結果ダイアログは activity の終了を確認、ダウンロード件数の増減も対。UserDictionary の解析は不正入力を IllegalArgumentException/IOException で返すため取り込み失敗で落ちない。問題なし。
 - これで設定とDLの範囲（Downloader / DownloaderService / DownloadManager / DownloadFragment / ModelManagerFragment / MozillaManagerFragment / SettingsFragment）の精読を終える。
 
+## §105 自動モードで Parakeet の短すぎる結果を採らない（magi.391）
+
+端末ログ 12-19 06:28:48: 2言語の区切りで Whisper「スタッフをストレッチしてください。」に対し Parakeet が「打算を。」を出し、Parakeet 側が採られて訳された。`parakeetForJapaneseRow` に、Parakeet の文字数（句読点・空白を除く）が Whisper の半分未満で Whisper が8文字以上なら Whisper の行を残す判定 `tooShortBeside` を追加。ログの6例で確認し、外れるのはこの1例だけ（「フルタス」→「古田さん。」、「…上下にしてください。」→「ストレッチャーからベッドに移動した。」などは従来どおり Parakeet）。
+
+同じログの未対応: 自動モードで約3秒の発話が0.3〜0.9秒ごとに4つに切れ、2言語認識の待ちで訳が最大 +23.4 秒遅れた。自動モードの終了は「待ち時間」(speechTimeout, 既定1.3秒) 経過だが実測は約0.3秒で終わっており、端末の設定値の確認待ち。
+
 ## §106 設定ダンプに「アプリ内の設定」を追加（magi.392）
 
 - 症状: 共有ログの「=== 設定 ===」に、話し終わりの判定時間(speechTimeout)・話し始め前の録音時間(prevVoiceDuration)・マイク感度・言語などが出ていなかった。これらは既定の設定ファイルではなく、アプリ独自のファイル("default")に保存されているため。
