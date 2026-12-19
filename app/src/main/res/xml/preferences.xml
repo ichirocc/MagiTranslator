@@ -204,6 +204,13 @@
             android:summary="@string/preference_description_parakeet_parallel"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="parakeetFirstDual"
+            android:defaultValue="false"
+            android:dependency="parakeetJa"
+            android:title="@string/preference_title_parakeet_first_dual"
+            android:summary="@string/preference_description_parakeet_first_dual"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="parakeetTailPad"
             android:defaultValue="true"
             android:dependency="parakeetJa"

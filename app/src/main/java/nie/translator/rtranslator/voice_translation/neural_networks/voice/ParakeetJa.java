@@ -143,6 +143,19 @@ final class ParakeetJa {
      *  a translation generates, instead of waiting for it (magi.224, up to 6 s: device 12-11 16:45-16:47 waited
      *  4704-6017 ms). Measured with metrics overlap=1 (Parakeet's rtf, PLaMo's genMs) against off */
     static final String KEY_PARALLEL = "parakeetParallel";
+    /**
+     * magi.397 setting parakeetFirstDual (off by default, to be measured): a two-language part with Japanese (ja+ne,
+     * the centre mic) is heard by Parakeet first; a sure Japanese text is taken at once and Whisper is not run.
+     * Device 12-19 06:52-06:55: Whisper's two rows took 4-6 s a 3 s part (3000 frames), Parakeet 1.1 s, and the
+     * counting (「十八」「二十九」) lost to the Nepali row and was translated as made-up Japanese.
+     */
+    static final String KEY_FIRST_DUAL = "parakeetFirstDual";
+    /** a Parakeet text at least this sure (average log-probability) is Japanese speech without Whisper */
+    static final double FIRST_DUAL_MIN_SCORE = -0.3;
+
+    static boolean firstInDual(Context c) {
+        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_FIRST_DUAL, false);
+    }
 
     static boolean parallel(Context c) {
         return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_PARALLEL, true);

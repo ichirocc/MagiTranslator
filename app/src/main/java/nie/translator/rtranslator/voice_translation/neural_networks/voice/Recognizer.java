@@ -760,6 +760,11 @@ public class Recognizer extends NeuralNetworkApi {
                 && ("ja".equals(bareLanguage(data.languageCode)) || "ja".equals(bareLanguage(data.languageCode2)))
                 && ParakeetJa.enabled(global) && ensureParakeet()) {
             dualParakeet = data;
+            //magi.397: setting parakeetFirstDual: Parakeet first; sure Japanese is the result, Whisper is not run
+            if (ParakeetJa.firstInDual(global) && !ParakeetJa.shadow(global) && !data.neDual && !data.reportAsMulti
+                    && data.gen == generation.get() && parakeetFirstInDual(data)) {
+                data = null;
+            }
         }
         final boolean useNeModel = data != null && data.neDual && ensureNeModel();
         final OrtSession encSession = useNeModel ? neEncoderSession : encoderSession;
@@ -2536,9 +2541,12 @@ public class Recognizer extends NeuralNetworkApi {
         }
         long t0 = SystemClock.elapsedRealtime();
         parakeetUsedAt = t0;
-        parakeet.setNames(ParakeetJa.nameBoost(global) ? parakeetNames() : java.util.Collections.emptyList(),
-                ParakeetJa.nameBoost(global) ? AsrTerms.get() : java.util.Collections.<String>emptyList());
-        ParakeetJa.Result r = parakeet.transcribe(ParakeetJa.tailPad(global) ? ParakeetJa.padded(d.data, ParakeetJa.TAIL_PAD_MILLIS) : d.data);
+        ParakeetJa.Result r = d.parakeetFirst;   //magi.397: heard first already
+        if (r == null) {
+            parakeet.setNames(ParakeetJa.nameBoost(global) ? parakeetNames() : java.util.Collections.emptyList(),
+                    ParakeetJa.nameBoost(global) ? AsrTerms.get() : java.util.Collections.<String>emptyList());
+            r = parakeet.transcribe(ParakeetJa.tailPad(global) ? ParakeetJa.padded(d.data, ParakeetJa.TAIL_PAD_MILLIS) : d.data);
+        }
         long ms = SystemClock.elapsedRealtime() - t0;
         if (r == null) return false;
         long audioMs = d.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0];
@@ -2561,6 +2569,57 @@ public class Recognizer extends NeuralNetworkApi {
         score[0] = r.score;
         rememberJa(JaCareAsrFix.fix(p));
         return true;
+    }
+
+    /**
+     * magi.397: the two-language part heard by Parakeet before Whisper. Sure Japanese (score at least
+     * FIRST_DUAL_MIN_SCORE, kana or kanji in it, not noise) is reported as the Japanese row with the other row empty,
+     * and true is returned (Whisper is not run). Otherwise the result is kept for the row (parakeetForJapaneseRow
+     * does not recognise it again) and Whisper decides the language as before.
+     */
+    private boolean parakeetFirstInDual(DataContainer d) {
+        long t0 = SystemClock.elapsedRealtime();
+        parakeetUsedAt = t0;
+        parakeet.setNames(ParakeetJa.nameBoost(global) ? parakeetNames() : java.util.Collections.emptyList(),
+                ParakeetJa.nameBoost(global) ? AsrTerms.get() : java.util.Collections.<String>emptyList());
+        ParakeetJa.Result r = parakeet.transcribe(ParakeetJa.tailPad(global) ? ParakeetJa.padded(d.data, ParakeetJa.TAIL_PAD_MILLIS) : d.data);
+        long ms = SystemClock.elapsedRealtime() - t0;
+        long audioMs = d.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0];
+        if (r == null) {
+            android.util.Log.i("parakeet_ja", "first (two languages): no result in " + ms + " ms: Whisper decides");
+            return false;
+        }
+        d.parakeetFirst = r;
+        String p = r.text == null ? "" : r.text;
+        boolean sure = !p.isEmpty() && r.score >= ParakeetJa.FIRST_DUAL_MIN_SCORE && japaneseScript(p) && !PhraseSplit.isNoise(p, r.score);
+        android.util.Log.i("metrics", "asr engine=parakeet lang=ja first=1 audio_ms=" + audioMs + " ms=" + ms + " rtf="
+                + (audioMs == 0 ? 0 : Math.round(ms * 100.0 / audioMs) / 100.0) + " p_score=" + Math.round(r.score * 100) / 100.0
+                + " taken=" + sure);
+        if (!sure) {
+            android.util.Log.i("parakeet_ja", "first (two languages): " + nie.translator.rtranslator.tools.PrivacyLog.text(p.isEmpty() ? "(none)" : p)
+                    + " not sure Japanese: Whisper decides");
+            return false;
+        }
+        if (d.gen != generation.get()) return false;   //stopped meanwhile: Whisper's path answers it empty
+        dumpAudio(d);
+        android.util.Log.i("parakeet_ja", "first (two languages): Japanese taken, Whisper not run");
+        rememberJa(JaCareAsrFix.fix(p));
+        dualParakeet = null;   //the row is Parakeet's already
+        boolean first = "ja".equals(bareLanguage(d.languageCode));
+        if (first) notifyMultiResult(p, d.languageCode, r.score, UNDEFINED_TEXT, d.languageCode2, 0);
+        else notifyMultiResult(UNDEFINED_TEXT, d.languageCode, 0, p, d.languageCode2, r.score);
+        return true;
+    }
+
+    /** magi.397: kana or a kanji in the text (Parakeet's Japanese; digits alone are not taken as Japanese) */
+    static boolean japaneseScript(String t) {
+        for (int i = 0; i < t.length(); ) {
+            int c = t.codePointAt(i);
+            Character.UnicodeScript s = Character.UnicodeScript.of(c);
+            if (s == Character.UnicodeScript.HIRAGANA || s == Character.UnicodeScript.KATAKANA || s == Character.UnicodeScript.HAN) return true;
+            i += Character.charCount(c);
+        }
+        return false;
     }
 
     /** magi.391: Parakeet's text under half of Whisper's letters, Whisper's having at least 8 (punctuation and spaces not counted) */
@@ -2802,6 +2861,8 @@ public class Recognizer extends NeuralNetworkApi {
         private long queuedAtMs = SystemClock.elapsedRealtime();   //magi.396: set to when the audio was handed in
         /** transcribed again without the prompt (the first pass copied it) */
         private boolean noPrompt = false;
+        /** magi.397: Parakeet's result of this two-language part, heard first (parakeetFirstDual), reused for the row */
+        private ParakeetJa.Result parakeetFirst = null;
         /** magi.250: Parakeet wrote nothing for this part (Whisper recognises it) */
         private boolean parakeetEmpty = false;
         /** magi.233: the first (prompted) pass's text and score, when it is transcribed again without the prompt */
