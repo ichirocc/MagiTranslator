@@ -1020,20 +1020,20 @@ public class WalkieTalkieService extends VoiceTranslationService {
                         if (secondResult.getLanguage().equalsLanguage(secondLanguage)) {  // if both have recognized their respective language
                             compareResultsConfidence(firstResult, secondResult);
                         } else {  // if only the first result language is recognized
-                            translate(firstResult.getText(), firstLanguage, secondLanguage, TRANSLATOR_BEAM_SIZE, false, firstResultTranslateListener);
+                            translateAuto(firstResult.getText(), firstLanguage, secondLanguage, TRANSLATOR_BEAM_SIZE, false, firstResultTranslateListener);
                         }
                     } else {
                         if (secondResult.getLanguage().equalsLanguage(secondLanguage)) {  // if only the second result language is recognized
 
-                            translate(secondResult.getText(), secondLanguage, firstLanguage, TRANSLATOR_BEAM_SIZE, false, secondResultTranslateListener);
+                            translateAuto(secondResult.getText(), secondLanguage, firstLanguage, TRANSLATOR_BEAM_SIZE, false, secondResultTranslateListener);
                         } else {  // if neither of them recognized his language but another (or none)
                             compareResultsConfidence(firstResult, secondResult);
                         }
                     }
                 }else if(message == ErrorCodes.SECOND_RESULT_FAIL){  // if only the first result language was found
-                    translate(firstResult.getText(), firstLanguage, secondLanguage, TRANSLATOR_BEAM_SIZE, false, firstResultTranslateListener);
+                    translateAuto(firstResult.getText(), firstLanguage, secondLanguage, TRANSLATOR_BEAM_SIZE, false, firstResultTranslateListener);
                 }else if(message == ErrorCodes.FIRST_RESULT_FAIL){   // if only the second result language was found
-                    translate(secondResult.getText(), secondLanguage, firstLanguage, TRANSLATOR_BEAM_SIZE, false, secondResultTranslateListener);
+                    translateAuto(secondResult.getText(), secondLanguage, firstLanguage, TRANSLATOR_BEAM_SIZE, false, secondResultTranslateListener);
                 }else{
                     //magi.214: any other status: chosen by confidence (nothing was translated and the mic stayed off)
                     compareResultsConfidence(firstResult, secondResult);
@@ -1046,6 +1046,14 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 compareResultsConfidence(firstResult, secondResult);
             }
         });
+    }
+
+    /** §89: a result of the automatic mode (centre microphone) going to translation is counted like a manual part,
+     *  so the status shows 翻訳中 and the stuck warning works there too; the translate listeners end the count
+     *  (partDone on the final translation or a failure, as for manual parts) */
+    private void translateAuto(final String textToTranslate, final CustomLocale languageInput, final CustomLocale languageOutput, int beamSize, boolean saveResults, final Translator.TranslateListener responseListener) {
+        if (!isMetaText(textToTranslate)) partStarted();
+        translate(textToTranslate, languageInput, languageOutput, beamSize, saveResults, responseListener);
     }
 
     private void translate(final String textToTranslate, final CustomLocale languageInput, final CustomLocale languageOutput, int beamSize, boolean saveResults, final Translator.TranslateListener responseListener){
@@ -1178,7 +1186,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
         //written in kanji (Nepali, Vietnamese): the language detector is not asked. Device 12-08 18:38:12, ja+vi:
         //「全日本」 (-0.91) was read as Vietnamese and not translated (kanji-only short texts are often misread)
         if ("ja".equals(rowLanguage.getCode()) && !"zh".equals(otherLanguage.getCode()) && japaneseScriptOnly(text)) {
-            translate(text, rowLanguage, otherLanguage, TRANSLATOR_BEAM_SIZE, false, listener);
+            translateAuto(text, rowLanguage, otherLanguage, TRANSLATOR_BEAM_SIZE, false, listener);
             return;
         }
         translator.detectLanguage(new NeuralNetworkApiResult(text), false, null, new Translator.DetectLanguageListener() {
@@ -1186,7 +1194,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
             public void onDetectedText(NeuralNetworkApiResult result) {
                 CustomLocale detected = result.getLanguage();
                 if (detected != null && detected.equalsLanguage(rowLanguage)) {
-                    translate(text, rowLanguage, otherLanguage, TRANSLATOR_BEAM_SIZE, false, listener);
+                    translateAuto(text, rowLanguage, otherLanguage, TRANSLATOR_BEAM_SIZE, false, listener);
                 } else if (detected != null && detected.equalsLanguage(otherLanguage)) {
                     Log.i("walkieTalkie", "one row left, detected as the other language (" + detected.getCode() + "): not translated");
                     skipResult();
@@ -1194,7 +1202,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                     double min = "ne".equals(rowLanguage.getCode()) && isDevanagariNeighbour(detected) ? ONE_ROW_THIRD_LANGUAGE_SCORE : ONE_ROW_MIN_SCORE;
                     if (score >= min) {
                         if ("ne".equals(rowLanguage.getCode())) translator.noHistoryFor(text);   //magi.319
-                        translate(text, rowLanguage, otherLanguage, TRANSLATOR_BEAM_SIZE, false, listener);
+                        translateAuto(text, rowLanguage, otherLanguage, TRANSLATOR_BEAM_SIZE, false, listener);
                     } else {
                         Log.i("walkieTalkie", "one row left, detected as " + (detected == null ? "?" : detected.getCode()) + " with score " + score + ": not translated");
                         skipResult();
@@ -1206,7 +1214,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
             public void onFailure(int[] reasons, long value) {
                 if (score >= ONE_ROW_MIN_SCORE) {
                     if ("ne".equals(rowLanguage.getCode())) translator.noHistoryFor(text);   //magi.319
-                    translate(text, rowLanguage, otherLanguage, TRANSLATOR_BEAM_SIZE, false, listener);
+                    translateAuto(text, rowLanguage, otherLanguage, TRANSLATOR_BEAM_SIZE, false, listener);
                 } else {
                     Log.i("walkieTalkie", "one row left, too unsure (" + score + "): not translated");
                     skipResult();
@@ -1247,9 +1255,9 @@ public class WalkieTalkieService extends VoiceTranslationService {
 
     private void compareResultsConfidence(NeuralNetworkApiResult firstResult, NeuralNetworkApiResult secondResult) {
         if (firstResult.getConfidenceScore() >= secondResult.getConfidenceScore()) {
-            translate(firstResult.getText(), firstLanguage, secondLanguage, TRANSLATOR_BEAM_SIZE, false, firstResultTranslateListener);
+            translateAuto(firstResult.getText(), firstLanguage, secondLanguage, TRANSLATOR_BEAM_SIZE, false, firstResultTranslateListener);
         } else {
-            translate(secondResult.getText(), secondLanguage, firstLanguage, TRANSLATOR_BEAM_SIZE, false, secondResultTranslateListener);
+            translateAuto(secondResult.getText(), secondLanguage, firstLanguage, TRANSLATOR_BEAM_SIZE, false, secondResultTranslateListener);
         }
     }
 
