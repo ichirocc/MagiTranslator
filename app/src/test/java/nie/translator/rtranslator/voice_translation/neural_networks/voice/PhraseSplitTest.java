@@ -203,6 +203,10 @@ public class PhraseSplitTest {
             yes(PhraseSplit.skipWhisperAfterEmpty(2, 0.64), "magi.271: ん~ 2/0.64 not given to Whisper");
             yes(!PhraseSplit.skipWhisperAfterEmpty(1, 0.77), "magi.271: はい 1/0.77 given to Whisper");
             yes(PhraseSplit.skipWhisperAfterEmpty(1, 0.74, 1), "magi.398: one speech read (アイリーとラスト 12-19) not given to Whisper");
+            yes(PhraseSplit.emptyShortInDual(4), "magi.399: two languages, Parakeet empty, 4 speech reads: Whisper not run");
+            yes(PhraseSplit.emptyShortInDual(6), "magi.399: 13:22:13 (6 reads, Nepali row) not run");
+            yes(!PhraseSplit.emptyShortInDual(56), "magi.399: 56 speech reads still given to Whisper");
+            yes(!PhraseSplit.emptyShortInDual(-1), "magi.399: unknown reads given to Whisper");
             yes(!PhraseSplit.skipWhisperAfterEmpty(1, 0.77, 3), "magi.398: はい with more speech reads still given to Whisper");
             yes(!PhraseSplit.skipWhisperAfterEmpty(1, 0.77, -1), "magi.398: speech reads unknown: as before");
             yes(!PhraseSplit.skipWhisperAfterEmpty(5, 0.50), "magi.271: 5 voiced reads given to Whisper");

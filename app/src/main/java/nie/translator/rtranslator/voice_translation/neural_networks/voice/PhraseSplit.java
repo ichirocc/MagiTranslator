@@ -72,6 +72,13 @@ public final class PhraseSplit {
      * into 「アイリーとラスト」 (dropped, but after 0.75 s and a 3 s wait). One read of speech is no word Parakeet missed.
      * speechReads -1: unknown (as before).
      */
+    /** magi.399: a two-language part Parakeet left empty with at most this many speech reads (~120 ms each) */
+    static final int DUAL_EMPTY_MAX_SPEECH_READS = 7;
+    /** magi.399: Parakeet heard first in a two-language part wrote nothing and the part is short: Whisper is not run (-1: unknown, run) */
+    public static boolean emptyShortInDual(int speechReads) {
+        return speechReads >= 0 && speechReads <= DUAL_EMPTY_MAX_SPEECH_READS;
+    }
+
     public static boolean skipWhisperAfterEmpty(int voicedReads, double maxVoicing, int speechReads) {
         return skipWhisperAfterEmpty(voicedReads, maxVoicing) || (speechReads >= 0 && speechReads <= WHISPER_SKIP_MAX_SPEECH_READS);
     }

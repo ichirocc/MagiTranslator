@@ -247,6 +247,9 @@ public final class PlamoTranslator {
             String out = JaNeTranslator.finishNe(phrase, norm);
             if (!out.isEmpty()) return remember(norm, out, phraseResult(norm, out, "ne"));
         }
+        //magi.399: counting aloud (十五十六十七) in Nepali digits, not by PLaMo (it lost and added numbers)
+        String counted = CountingNumbers.toNe(norm);
+        if (counted != null) return remember(norm, counted, phraseResult(norm, counted, "ne"));
         // a short answer (はい, 結構です ...) means what the question just asked decides: written out in full;
         // then older forms in today's Japanese, and subjectless set phrases (手が離せない, お待たせしました) with
         // the subject stated. What the model reads; the history keeps what was said
@@ -630,6 +633,13 @@ public final class PlamoTranslator {
     private JaNeTranslator.Candidate retry(String src, String tgt, String text, List<Glossary.Term> terms, List<String> required,
                                            List<PlamoPrompt.Turn> ex, JaNeTranslator.Candidate first) throws Exception {
         JaNeTranslator.Candidate plain;
+        //magi.399 (device 12-19 13:26:45): a 60-letter turn of 4 sentences looped twice as a whole (the same words 3
+        //times, 9 s and 1 s) before it was translated by sentence: 23 s, 4 turns waited 20 s behind it. A long turn of
+        //several sentences, not given the conversation, goes by sentence first
+        if (first == null && longTurn(src, text)) {
+            JaNeTranslator.Candidate split = bySentence("plamo-by-sentence", src, tgt, text, ex, terms, required);
+            if (split != null && split.hard() == 0) return split;
+        }
         try {
             try {
                 plain = candidate(ex.isEmpty() ? "plamo" : "plamo+examples", src, tgt, text, ex, terms, required);
@@ -670,18 +680,34 @@ public final class PlamoTranslator {
         //magi.337: both directions (ne -> ja too: the Nepali's sentences against the Japanese's)
         boolean ja = "ja".equals(src);
         if (!droppedSentence(text, c.output, ja)) return c;
+        JaNeTranslator.Candidate split = bySentence(label, src, tgt, text, history, terms, required);
+        if (split == null) return c;
+        return JaNeTranslator.better(c, split) ? c : split;
+    }
+
+    /** each sentence translated alone and joined; null when one came back empty */
+    private JaNeTranslator.Candidate bySentence(String label, String src, String tgt, String text, List<PlamoPrompt.Turn> history,
+                                                List<Glossary.Term> terms, List<String> required) throws Exception {
+        boolean ja = "ja".equals(src);
         StringBuilder joined = new StringBuilder();
         for (String sentence : (ja ? JA_SENTENCE : NE_SENTENCE).split(text)) {
             if (sentence.trim().isEmpty()) continue;
             String o = complete(src, tgt, sentence.trim(), history, terms).trim();
-            if (o.isEmpty()) return c;
+            if (o.isEmpty()) return null;
             joined.append(joined.length() > 0 && ja ? " " : "").append(o);
         }
         String out = ja ? CareRegister.fix(text, JaIdioms.neParticles(text, JaNeTranslator.finishNe(joined.toString(), text)))
                 : JaNeTranslator.finishJa(joined.toString(), text);
-        JaNeTranslator.Candidate split = new JaNeTranslator.Candidate(label, text, out, null, Double.NaN,
-                JaNeTranslator.validate(text, out, required, tgt));
-        return JaNeTranslator.better(c, split) ? c : split;
+        return new JaNeTranslator.Candidate(label, text, out, null, Double.NaN, JaNeTranslator.validate(text, out, required, tgt));
+    }
+
+    /** magi.399: a Japanese turn of at least LONG_TURN_CHARS letters in at least LONG_TURN_SENTENCES sentences */
+    static final int LONG_TURN_CHARS = 50, LONG_TURN_SENTENCES = 3;
+    static boolean longTurn(String src, String text) {
+        if (!"ja".equals(src) || text == null || text.codePointCount(0, text.length()) < LONG_TURN_CHARS) return false;
+        int n = 0;
+        for (String s : JA_SENTENCE.split(text)) if (!s.trim().isEmpty()) n++;
+        return n >= LONG_TURN_SENTENCES;
     }
 
     /** Glossary hints for everyday words (in more than 0.5% of the phrase-book sentences: これ, 少し, 確認 ...)
