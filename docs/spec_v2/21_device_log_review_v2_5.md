@@ -573,7 +573,6 @@
 - 変更: 直近3分・自信のある日本語だけを使うのは同じ。そのうえで ①辞書の用語は1回出れば優先（長い語の中も拾う。800語の外でも話題の間は入る）②辞書に無い漢字・カタカナの語は2つ以上の発話に出たときだけ優先。ログ「context words: N (hits in this text: K)」で、優先中の語が今回の認識結果にいくつ含まれたかを件数だけ出す（語そのものは出さない）。
 - 限界（変わらず）: 優先は「言い始めた語の続き」だけ。「移動」が1つの単位で出る場合は「移乗」に変えられない（文脈による言い換えルールは未導入、標準オフで提案中）。標準はオフ。
 
-
 ## §64 magi.339: ne→ja の用語ヒントに 265語を追加（誤訳 3000件から）
 - 出典: ユーザー提供の ne_ja_distill_failures_3000（PLaMo が ne→ja で誤訳した文と教師訳）。型文（category が gen-）は同じ文型で語だけが替わるので、文型の共通部分を除いて「ネパール語の語 → 日本語」の組を機械的に取り出した。
 - 分野: 親族の呼び方（देवर→夫の弟、साली→妻の妹、भान्जा→姉妹の息子 など）、行事と月の名、料理・野菜・果物・植物・動物、体の部位、衣服、家財道具・道具、職業、楽器、地名。既に入っている語、数（数字は別処理）、意味が紛らわしい語（कामी・चुरा）は除いた。
@@ -702,6 +701,7 @@
   ヒットは語が文に出たことを示すだけで、認識を変えた効果の証明ではない。
 - 「jaTransferContext=true / plamo+history」は誤り: jaTransferContext は「移乗」の文脈ルール。翻訳の会話履歴は設定でなく常に使う。
 - 履歴なしになった文（長文 #12/#16/#24/#32、待ち 1.5 s 以上 #19/#22/#25/#26/#33）はログと一致。#22 の対策は magi.348（直前の1往復、設定・標準オフ）。
+
 ## §75 magi.348 の机上検証（magi.349）
 - 確認済み: 認識が不確かな文・Nano の後では付けない（noHistoryNext / fallbackAfterNano が lastTurnNext を消す）、retry スロットで
   訳し履歴スロットのキャッシュ数を変えない（retrying 中は setCachedTurns しない）、写しなら付けずに訳し直す、長すぎる prompt は
@@ -923,7 +923,6 @@ magi.371 のコミットが §83 を挙げていたが、本文が書かれて�
 1. 資産のコピー（言語判定 fasttext.ftz、語彙 sentencepiece_bpe.model）: 呼び出し元は「ファイルが無いときだけ」コピーするため、途中で切れた（アプリが落ちた・容量不足）コピーが壊れたまま残り、二度と作り直されなかった。エラー時はファイルも開いたままだった → 一時ファイル（.part）に書いて完成後に名前を変える。すでに壊れたファイルが残っている端末は直らない（その場合はアプリのデータ削除で作り直される）。
 2. Parakeet の優先語の表を作る処理（nativeSetNames）だけが panic を受け止めておらず、利用者の名前や語の表で panic するとアプリが落ちる → 受け止めて、前の表のままにする（Java 側は -1 を扱い済み）。cargo check で確認。
 
-
 ## §93 精読: 翻訳（Translator）— 受付から結果まで・寿命管理（magi.383）
 
 読んだ範囲: translate / translateDraftFirst / translateInternal / performTextTranslation(Locked) / postFailure / switchModelSync / destroy / warmPlamo / closePlamo / releaseDeletedModels / releaseIdleModel。観点は「受け付けた依頼に必ず1回答えるか」「下書きが下書きのまま残らないか」「閉じたモデルを使わないか」。
@@ -1055,6 +1054,12 @@ magi.371 のコミットが §83 を挙げていたが、本文が書かれて�
 - 修正: onAllCompleted は保存状態からの復元と完了通知の両方から呼ばれ得る。既にモデル管理画面へ置き換え中なら二度目の置き換えをしない（isAdded / isRemoving）。
 - 問題なし: onStart で初回のみ startDownload、購読と解除の対、進捗表示の isAdded ガード（magi.212）。DownloadManager の引き渡し待ち（magi.389）とも整合。
 
+## §104 MozillaManagerFragment / SettingsFragment の精読（修正なし）
+
+- MozillaManagerFragment: 購読（onStart/onStop）、保存状態からの表示復元（index の範囲確認あり）、コールバックの Mozilla 判定。問題なし。
+- SettingsFragment: selfHandler は画面が離れたら捨てる（magi.212）、辞書取り込みは別スレッドで IOException/IllegalArgumentException/SecurityException を受け、結果ダイアログは activity の終了を確認、ダウンロード件数の増減も対。UserDictionary の解析は不正入力を IllegalArgumentException/IOException で返すため取り込み失敗で落ちない。問題なし。
+- これで設定とDLの範囲（Downloader / DownloaderService / DownloadManager / DownloadFragment / ModelManagerFragment / MozillaManagerFragment / SettingsFragment）の精読を終える。
+
 ## §106 設定ダンプに「アプリ内の設定」を追加（magi.392）
 
 - 症状: 共有ログの「=== 設定 ===」に、話し終わりの判定時間(speechTimeout)・話し始め前の録音時間(prevVoiceDuration)・マイク感度・言語などが出ていなかった。これらは既定の設定ファイルではなく、アプリ独自のファイル("default")に保存されているため。
@@ -1070,4 +1075,3 @@ magi.371 のコミットが §83 を挙げていたが、本文が書かれて�
 - Windows 版の測定（定型文帳からの直接の訳なし、chrF++）:「〜しないでください」98 文で否定の依頼が消えた訳 例文なし 4 → 例文あり 1、chrF++ 42.1 → 46.3。日常 120 文 35.3 → 36.6、介護の職員会話 80 文 45.8 → 49.4。
 - 検査の判定は Windows 版 `core-rs/src/neg_request.rs` と同じ（`NegRequestTest` は同じ例）。参照訳で確かめると、否定の依頼を頼む日本語 98 文のうち 96 文の参照訳を「否定の依頼あり」と読む。
 - あわせて `containsTermLoose`: 動詞の語幹の直前のダンダ「।」を語の区切りとする（「।सारेर」で सार्नु を数える。Windows 版と同時に修正）。
-
