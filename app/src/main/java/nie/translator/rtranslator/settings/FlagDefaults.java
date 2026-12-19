@@ -25,7 +25,7 @@ public final class FlagDefaults {
             "micVoiceRecognition", "micBeamform",
             "geminiJaAsr", "androidJaAsr", "asrCompareJa", "abCompareAsr", "abCompareTranslation", "abCompareMic", "dualCutInput", "geminiViAsr", "geminiAudioPrep",
             "nanoJaNe", "jaFixDraft", "nanoJaVi",
-            "cpuSplitLanes", "cpuCores", "cpuThreads", "cpuDecoderThreads", "cpuAdaptiveShare",
+            "cpuSplitLanes", "cpuCores", "cpuThreads", "cpuDecoderThreads", "cpuAdaptiveShare", "cpuThreadBudget",
             "geluNeon", "npuEncoder", "npuStage1",
     };
 

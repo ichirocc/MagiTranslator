@@ -1971,7 +1971,18 @@ public class Recognizer extends NeuralNetworkApi {
         parakeetUsedAt = t0;
         boolean pad = ParakeetJa.tailPad(global);
         ParakeetJa.setCtcCheck(ParakeetJa.ctcCheck(global));   //magi.365
-        ParakeetJa.Result r = parakeet.transcribe(pad ? ParakeetJa.padded(data.data, ParakeetJa.TAIL_PAD_MILLIS) : data.data);
+        //magi.401 (setting cpuThreadBudget): beside the translation generating, half of the performance cores
+        boolean limit = nie.translator.rtranslator.plamo.PlamoEngine.generating && nie.translator.rtranslator.tools.CpuSplit.budget();
+        if (limit) {
+            nie.translator.rtranslator.tools.CpuSplit.limitRecognition(true);
+            android.util.Log.i("cpu_split", "recognition beside the translation: half of the performance cores");
+        }
+        ParakeetJa.Result r;
+        try {
+            r = parakeet.transcribe(pad ? ParakeetJa.padded(data.data, ParakeetJa.TAIL_PAD_MILLIS) : data.data);
+        } finally {
+            if (limit) nie.translator.rtranslator.tools.CpuSplit.limitRecognition(false);
+        }
         if (r == null) return false;   //logged: Whisper recognises this part
         //magi.365 (setting parakeetCtcCheck): the CTC head's opinion. A second sentence the transducer stopped before is
         //added from it; numbers that differ between the two heads are logged (the text keeps the transducer's).

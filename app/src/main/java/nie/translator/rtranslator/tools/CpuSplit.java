@@ -20,6 +20,14 @@ public final class CpuSplit {
     public static final String KEY_CORES = "cpuCores";
     public static final String KEY_SMALL_M = "cpuDecoderThreads";
     public static final String KEY_ADAPTIVE = "cpuAdaptiveShare";
+    /** magi.401: recognition and translation at once use half of the performance cores each (off by default) */
+    public static final String KEY_BUDGET = "cpuThreadBudget";
+    private static volatile boolean budget = false;
+    /** the settings last applied by configure (restored after a recognition beside the translation) */
+    private static volatile int cfgThreads, cfgCores, cfgSmallM;
+    private static volatile boolean cfgAdaptive;
+    private static volatile boolean limited = false;
+    public static boolean budget() { return budget; }
 
     private static volatile boolean on = false;
 
@@ -31,10 +39,12 @@ public final class CpuSplit {
     public static synchronized void init(Context context) {
         SharedPreferences p = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context.getApplicationContext());
         apply(p.getBoolean(KEY, false));
+        setBudget(p.getBoolean(KEY_BUDGET, false));
         configure(p);
         if (listener == null) {
             listener = (prefs, key) -> {
                 if (KEY.equals(key)) apply(prefs.getBoolean(KEY, false));
+                else if (KEY_BUDGET.equals(key)) setBudget(prefs.getBoolean(KEY_BUDGET, false));
                 else if (KEY_THREADS.equals(key) || KEY_CORES.equals(key) || KEY_SMALL_M.equals(key) || KEY_ADAPTIVE.equals(key)) configure(prefs);
             };
             p.registerOnSharedPreferenceChangeListener(listener);
@@ -60,10 +70,40 @@ public final class CpuSplit {
     private static void configure(SharedPreferences p) {
         if (!NativeLibs.isRust()) return;
         try {
-            nativeConfigure(intPref(p, KEY_THREADS), intPref(p, KEY_CORES), intPref(p, KEY_SMALL_M), p.getBoolean(KEY_ADAPTIVE, false));
+            cfgThreads = intPref(p, KEY_THREADS); cfgCores = intPref(p, KEY_CORES); cfgSmallM = intPref(p, KEY_SMALL_M);
+            cfgAdaptive = p.getBoolean(KEY_ADAPTIVE, false);
+            nativeConfigure(limited ? limitedThreads() : cfgThreads, cfgCores, cfgSmallM, cfgAdaptive);
             Log.i("cpu_split", "cpu config: " + nativeDescribe() + " split=" + (on ? "on" : "off"));
         } catch (UnsatisfiedLinkError e) {
             Log.w("cpu_split", "cpu config not in this native library");
+        }
+    }
+
+    private static void setBudget(boolean on) {
+        budget = on;
+        nie.translator.rtranslator.plamo.PlamoEngine.threadBudget = on;
+        Log.i("cpu_split", "thread budget (half the cores each when both run): " + (on ? "on" : "off"));
+    }
+
+    /** magi.401: half of the performance cores, at least 2 */
+    static int limitedThreads() {
+        int perf = nie.translator.rtranslator.plamo.PlamoEngine.performanceCores();
+        return Math.max(2, perf / 2);
+    }
+
+    /**
+     * magi.401 (setting cpuThreadBudget): recognition beside the translation generating uses half of the
+     * performance cores (the translation the other half), not its full thread count; false restores the setting.
+     * Called by the recognition thread only (one recognition at a time).
+     */
+    public static synchronized void limitRecognition(boolean limit) {
+        if (!NativeLibs.isRust() || limit == limited) return;
+        if (limit && !budget) return;
+        try {
+            limited = limit;
+            nativeConfigure(limit ? limitedThreads() : cfgThreads, cfgCores, cfgSmallM, cfgAdaptive);
+        } catch (UnsatisfiedLinkError e) {
+            limited = false;
         }
     }
 

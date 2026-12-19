@@ -304,6 +304,8 @@
     <string name="preference_title_cpu_cores">（試験）使うCPUコア</string>
     <string name="preference_title_cpu_threads">（試験）計算スレッド数</string>
     <string name="preference_title_cpu_decoder_threads">（試験）1語ずつの計算のスレッド数</string>
+    <string name="preference_title_cpu_thread_budget">（試験）認識と翻訳でコアを半分ずつ使う</string>
+    <string name="preference_description_cpu_thread_budget">認識と翻訳が同時に動くとき、6コアに5＋4スレッドを乗せず、高性能コアを半分ずつ（3＋3）使います。ログの plamo_call の msPerToken と認識時間で比べてください。</string>
     <string name="preference_title_cpu_adaptive">（試験）空いたコアを相手に回す</string>
     <string name="preference_description_cpu_adaptive">CPUを分け合うとき、認識と翻訳の片方が使っていないコアをもう片方が使います。すぐ反映されます。ログで比べてください。</string>
     <string-array name="cpu_cores_entries">
