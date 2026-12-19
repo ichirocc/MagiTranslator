@@ -1971,7 +1971,18 @@ public class Recognizer extends NeuralNetworkApi {
         parakeetUsedAt = t0;
         boolean pad = ParakeetJa.tailPad(global);
         ParakeetJa.setCtcCheck(ParakeetJa.ctcCheck(global));   //magi.365
-        ParakeetJa.Result r = parakeet.transcribe(pad ? ParakeetJa.padded(data.data, ParakeetJa.TAIL_PAD_MILLIS) : data.data);
+        //magi.401 (setting cpuThreadBudget): while recognition runs, the translation (also one already generating or one
+        //starting meanwhile) is capped to the other half of the performance cores, at its next forward pass; recognition
+        //itself takes half only when the translation is generating as it starts (alone it keeps every core)
+        boolean budget = nie.translator.rtranslator.tools.CpuSplit.budget();
+        boolean limit = budget && nie.translator.rtranslator.plamo.PlamoEngine.generating;
+        if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionStarts(limit);
+        ParakeetJa.Result r;
+        try {
+            r = parakeet.transcribe(pad ? ParakeetJa.padded(data.data, ParakeetJa.TAIL_PAD_MILLIS) : data.data);
+        } finally {
+            if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionEnds();
+        }
         if (r == null) return false;   //logged: Whisper recognises this part
         //magi.365 (setting parakeetCtcCheck): the CTC head's opinion. A second sentence the transducer stopped before is
         //added from it; numbers that differ between the two heads are logged (the text keeps the transducer's).

@@ -62,6 +62,9 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         return e;
     }
 
+    /** magi.401: setting cpuThreadBudget (Translator sets it): recognition and translation at once use half the cores each */
+    public static volatile boolean threadBudget = false;
+
     /** the threads the engine was opened with (logged with each translation) */
     private int threads;
     /** magi.212: the threads set for the calls now (fewer while {@link #contention} says so) */
@@ -103,7 +106,8 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         //magi.212: speech recognition running beside (5 workers on the same 6 cores): PLaMo takes 2 fewer threads for
         //this call (device magi.208: promptMs 220 alone, 648 with recognition overlapping at 6 threads)
         java.util.function.BooleanSupplier busy = contention;
-        int want = busy != null && busy.getAsBoolean() ? Math.max(2, threads - 2) : threads;
+        //magi.401 (setting cpuThreadBudget): half of the threads instead (recognition takes the other half)
+        int want = busy != null && busy.getAsBoolean() ? (threadBudget ? Math.max(2, threads / 2) : Math.max(2, threads - 2)) : threads;
         if (want != threadsNow) { nativeSetThreads(handle, want); threadsNow = want; }
         //magi.317: always a bridge, which also watches the text for a loop (device 12-14 11:12:08: 207 tokens in 13.9 s,
         //「किसिमको किसिमको」, then thrown away and translated again: 19.3 s)
@@ -235,6 +239,16 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     private static native int nativePerformanceCores();
     private static native long nativeLoad(String path, int threads, int contextTokens);
     private static native void nativeSetThreads(long handle, int threads);
+    private static native void nativeSetThreadCap(int cap);
+
+    /**
+     * magi.401 (setting cpuThreadBudget): caps the threads of the generation running now and of later ones (0 = no cap).
+     * Read by the engine before every forward pass, so a call already generating gives cores up to recognition at once.
+     */
+    public static void setThreadCap(int cap) {
+        if (!loadLibrary()) return;   // the C++ engine has no cap (UnsatisfiedLinkError below): call-start threads only
+        try { nativeSetThreadCap(cap); } catch (UnsatisfiedLinkError ignored) { }
+    }
     private static native byte[] nativeComplete(long handle, int slot, byte[] prompt, int maxTokens, byte[][] stops, Object draftListener);
 
     /** Called from the native generation loop (plamo_engine.cpp looks up onPartial([B)V). */

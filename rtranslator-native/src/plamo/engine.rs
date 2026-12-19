@@ -11,6 +11,10 @@ use super::tokenizer::Tokenizer;
 pub const SLOTS: usize = 3;
 const N_UBATCH: usize = 512;
 
+/// magi.401 (setting cpuThreadBudget): a cap on the worker threads read before every forward pass (0 = none), so a
+/// call already generating gives cores up the moment recognition starts beside it and takes them back when it ends
+pub static THREAD_CAP: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 pub struct Engine {
     pub model: Model,
     pub tok: Tokenizer,
@@ -52,6 +56,10 @@ impl Engine {
     /// magi.212: worker threads of the next calls (fewer while speech recognition runs beside; the result does not
     /// depend on it)
     pub fn set_threads(&mut self, n: usize) { self.nth = n.max(1); }
+    fn nth_now(nth: usize) -> usize {
+        let c = THREAD_CAP.load(std::sync::atomic::Ordering::Relaxed);
+        if c > 0 { nth.min(c) } else { nth }
+    }
 
     pub fn open(path: &str, threads: usize, slot_ctx: usize) -> Result<Engine, String> {
         let model = Model::load(path)?;
@@ -135,7 +143,7 @@ impl Engine {
             let e = (s + N_UBATCH).min(n);
             let cells = self.find_slot(e - s)?;
             let ub: Vec<Tok> = (s..e).map(|i| Tok { id: toks[i], pos: (pos0 + i) as i32, seq: slot as i32, cell: cells[i - s] }).collect();
-            out = self.model.forward_head(&ub, &mut self.kv, self.nth, usize::from(logits && e == n), false, self.heads[slot].as_ref());
+            out = self.model.forward_head(&ub, &mut self.kv, Self::nth_now(self.nth), usize::from(logits && e == n), false, self.heads[slot].as_ref());
             s = e;
         }
         out
@@ -192,7 +200,7 @@ impl Engine {
     fn decode_rows(&mut self, slot: usize, toks: &[i32], pos0: usize) -> Option<Vec<f32>> {
         let cells = self.find_slot(toks.len())?;
         let ub: Vec<Tok> = toks.iter().enumerate().map(|(i, &id)| Tok { id, pos: (pos0 + i) as i32, seq: slot as i32, cell: cells[i] }).collect();
-        self.model.forward_head(&ub, &mut self.kv, self.nth, toks.len(), true, self.heads[slot].as_ref())
+        self.model.forward_head(&ub, &mut self.kv, Self::nth_now(self.nth), toks.len(), true, self.heads[slot].as_ref())
     }
 
     /// Restricts what `slot` can generate to the tokens of a language ("ne": Devanagari, "ja": kana, kanji and

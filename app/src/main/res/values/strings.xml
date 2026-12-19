@@ -350,6 +350,8 @@
     <string name="preference_title_cpu_cores">(Trial) CPU cores used</string>
     <string name="preference_title_cpu_threads">(Trial) Worker threads</string>
     <string name="preference_title_cpu_decoder_threads">(Trial) Threads for word-by-word steps</string>
+    <string name="preference_title_cpu_thread_budget">(Trial) Recognition and translation share the cores half and half</string>
+    <string name="preference_description_cpu_thread_budget">When recognition and the translation run at once, each uses half of the performance cores (3 + 3), not 5 + 4 on 6 cores. Compare plamo_call msPerToken and the recognition times in the log.</string>
     <string name="preference_title_cpu_adaptive">(Trial) Give unused cores to the other task</string>
     <string name="preference_description_cpu_adaptive">With the CPU shared, recognition or translation may use the cores the other one leaves free. Applied at once; compare the log.</string>
     <string-array name="cpu_cores_entries">
