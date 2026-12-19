@@ -213,7 +213,7 @@ public final class PhraseSplit {
     /** the longest one looked for */
     static final int OVERLAP_MAX_CHARS = 10;
     /** the repeated words end at most this many characters before the end of the previous part (its cut syllable) */
-    //magi.393: 4 -> 2 (device 12-19 06:57:24: 「…ベッド動きます。」 then 「ベッドは上に…」 lost its ベッド, 4 characters
+    //magi.395: 4 -> 2 (device 12-19 06:57:24: 「…ベッド動きます。」 then 「ベッドは上に…」 lost its ベッド, 4 characters
     //after it were a whole word, not a cut syllable; the cut one of 「…中村さんめん」 is 2)
     static final int OVERLAP_END_SLACK = 2;
 
