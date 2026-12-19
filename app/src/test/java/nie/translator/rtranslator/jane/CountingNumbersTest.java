@@ -34,6 +34,10 @@ public class CountingNumbersTest {
         eq(String.valueOf(CountingNumbers.isCounting("2026。")), "false", "a year is not counting");
         eq(String.valueOf(CountingNumbers.isCounting("18時です。")), "false", "a sentence");
         eq(String.valueOf(CountingNumbers.isCounting("。")), "false", "punctuation only");
+        eq(CountingNumbers.toVi("八十三五。"), "83, 5.", "magi.405 vi: 八十三五 (device 12-19 8:50: 835)");
+        eq(CountingNumbers.toVi("九五。"), "9, 5.", "vi: 九五 (device: 95)");
+        eq(CountingNumbers.toVi("一二三。"), "1, 2, 3.", "vi: one two three");
+        eq(CountingNumbers.toVi("はい。"), null, "vi: a word");
         if (failures > 0) { System.out.println(failures + " failure(s)"); System.exit(1); }
     }
 }

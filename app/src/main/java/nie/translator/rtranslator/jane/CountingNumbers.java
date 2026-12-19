@@ -27,6 +27,21 @@ public final class CountingNumbers {
         return out.append("।").toString();
     }
 
+    /**
+     * magi.405 (setting countingFix; device 12-19 8:50, ja->vi): counting aloud in digits for Vietnamese. The model joined
+     * the numerals into one number (八十三五 -> 835, 九五 -> 95); here 83, 5 and 9, 5.
+     */
+    public static String toVi(String ja) {
+        List<Integer> nums = numbers(ja);
+        if (nums == null) return null;
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < nums.size(); i++) {
+            if (i > 0) out.append(", ");
+            out.append(nums.get(i));
+        }
+        return out.append(".").toString();
+    }
+
     /** magi.403: the last number of a counting-only text, or -1 */
     public static int last(String ja) {
         List<Integer> nums = numbers(ja);
