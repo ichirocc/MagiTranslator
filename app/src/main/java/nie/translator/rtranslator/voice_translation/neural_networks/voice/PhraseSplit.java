@@ -63,6 +63,19 @@ public final class PhraseSplit {
         return voicedReads >= 0 && voicedReads <= WHISPER_SKIP_MAX_VOICED_READS && maxVoicing < WHISPER_SKIP_MAX_VOICING;
     }
 
+    /** magi.398: a part with at most this many speech reads (~120 ms each) that Parakeet left empty is not speech */
+    static final int WHISPER_SKIP_MAX_SPEECH_READS = 1;
+
+    /**
+     * magi.398 (device 12-19 06:57:37, manual): a part cut 1535 ms after its only speech read (speech reads 1, voiced 1,
+     * max voicing 0.74, just over WHISPER_SKIP_MAX_VOICING) came out of Parakeet empty, went to Whisper and was made up
+     * into 「アイリーとラスト」 (dropped, but after 0.75 s and a 3 s wait). One read of speech is no word Parakeet missed.
+     * speechReads -1: unknown (as before).
+     */
+    public static boolean skipWhisperAfterEmpty(int voicedReads, double maxVoicing, int speechReads) {
+        return skipWhisperAfterEmpty(voicedReads, maxVoicing) || (speechReads >= 0 && speechReads <= WHISPER_SKIP_MAX_SPEECH_READS);
+    }
+
     /** magi.271: the recorder's voicing counts of the last parts it handed on, by identity (read by the recognizer) */
     private static final java.util.ArrayDeque<Object[]> partVoicing = new java.util.ArrayDeque<>();
 
