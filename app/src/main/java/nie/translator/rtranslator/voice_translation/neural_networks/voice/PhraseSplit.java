@@ -213,14 +213,16 @@ public final class PhraseSplit {
     /** the longest one looked for */
     static final int OVERLAP_MAX_CHARS = 10;
     /** the repeated words end at most this many characters before the end of the previous part (its cut syllable) */
-    static final int OVERLAP_END_SLACK = 4;
+    //magi.393: 4 -> 2 (device 12-19 06:57:24: 「…ベッド動きます。」 then 「ベッドは上に…」 lost its ベッド, 4 characters
+    //after it were a whole word, not a cut syllable; the cut one of 「…中村さんめん」 is 2)
+    static final int OVERLAP_END_SLACK = 2;
 
     /**
      * The next part of a recording without the words it heard again: each part starts with the last 0.5 s before
      * its cut (the lead-in, so a word cut there is not lost), and when that was speech, its words come out twice.
      * Device 12-16 (TV voice, n to n): 「…中村さんめん」 then 「村さんですよろしくお願いいたします」 (shown and translated
      * as मुरा जी हुँ). The start of {@code next} is dropped when it is found at the end of {@code prev} (3 to 10
-     * characters, ending within the last 4, which may be the cut syllable misheard). A repeated part as a whole is
+     * characters, ending within the last 2, which may be the cut syllable misheard). A repeated part as a whole is
      * kept (the speaker said it again).
      */
     public static String dropOverlap(String prev, String next) {
