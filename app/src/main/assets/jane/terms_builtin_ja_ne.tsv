@@ -664,3 +664,6 @@ SpO2	अक्सिजनको मात्रा (SpO2)
 巡視	राउन्ड (जाँच)
 処方薬	प्रेस्क्रिप्शन औषधि
 軟膏	मलम
+# --- magi.393: お尻 was translated as पिठ्युँ (back) three times (device 12-19); चाक as in the correct turns ---
+お尻	चाक
+おしり	चाक
