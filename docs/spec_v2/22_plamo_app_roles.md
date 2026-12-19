@@ -27,13 +27,17 @@
 | 6 | 用語ヒント・人名・例文の選択 | アプリ | `Glossary`（`terms_builtin_ja_ne.tsv`）、`withSurnames`、`ExampleBank` | 何を渡すかの判断はアプリ。訳語の決定権も最終的にアプリ |
 | 7 | 会話履歴の長さ・使う/使わない | アプリ | `historyTurns`、`plamoShortHistory`、`plamoBusyLastTurn` | 速度と誤用（前の訳の流用）の管理 |
 | 8 | **翻訳** | **PLaMo** | `PlamoEngine`（Rust エンジン） | ここだけがモデルの仕事 |
-| 9 | 結果の検査 | アプリ | `TranslationValidator`（数・否定・用語の欠落）、`NegRequest`、`QualityScorer`、`copiedTurn` / `repeatsLastShort` | モデルの出力は保証がない |
+| 9 | 結果の検査 | アプリ | `TranslationValidator`（数・否定・用語の欠落、`JaNeTranslator.validate` 経由）、`copiedTurn` / `repeatsLastShort`（前の訳の流用）、`JaPerson.contradicts`（人称の食い違い） | モデルの出力は保証がない |
 | 10 | 再試行（履歴なし・文ごと・主語付き） | アプリが判断、PLaMo が再訳 | `retry`、`bySentence`、`withSubject` | 何をどう変えてもう一度訊くかはアプリ |
 | 11 | 救済（別モデル） | アプリ | `rescue`（Madlad 等） | PLaMo で直らない重い誤り |
-| 12 | 後処理（語の置換・句読点・時制/主語の補正） | アプリ | `NeWordFix`、`NePunctuation`、`NePostEditor`、`deliberative`、`tenseLost` | 決まった直し方がある誤り |
+| 12 | 後処理（否定の修復・語の置換・句読点） | アプリ | `NegRequest.repair`（〜しないで の否定）、`JaNeTranslator.finishNe`（`NePostEditor`・ダンダ）、`CareRegister.fix`・`JaIdioms.neParticles`（長文の分割訳）、`NeWordFix`（Translator で全エンジン共通） | 決まった直し方がある誤り |
 | 13 | 表示の目印（要確認） | アプリ | `ReviewMarks` | 直せなかったことを利用者に知らせる |
 
-ne→ja（`neToJa`）も同じ構造で、検査・修正は `JaRepair` などが担う。
+ne→ja（`neToJa`）も同じ構造で、後処理は `JaNeTranslator.finishJa`。`QualityScorer`（往復訳の採点）と `JaRepair` は複数候補を比べる `JaNeTranslator` の経路（Madlad 等）のもので、PLaMo の経路では使わない。
+
+実際の順序（`jaToNe`）: 翻訳（`run`、内部で検査と再試行）→ 人称の食い違いなら主語付きで再訳（`withJaSubject`）→ 救済（`rescued`）→ 否定の修復（`NegRequest.repair`）。
+
+アプリに読み上げ（音声合成）の機能はない。出力は画面表示だけ（ユーザー確認 2026-12-19）。
 
 ## 3. どこで直すかの決め方（新しい誤訳が見つかったとき）
 
