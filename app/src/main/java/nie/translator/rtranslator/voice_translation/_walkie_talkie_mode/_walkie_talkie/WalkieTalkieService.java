@@ -623,6 +623,13 @@ public class WalkieTalkieService extends VoiceTranslationService {
             }
 
             @Override
+            public void onSpeculate(@NonNull float[] data, long token) {   //magi.409
+                Recorder r = mVoiceRecorder;
+                if (isMicAutomatic && speechRecognizer != null && r != null)
+                    speechRecognizer.speculate(data, token, r::voiceToken, firstLanguage.getCode(), secondLanguage.getCode());
+            }
+
+            @Override
             public void onPhrase(@NonNull float[] data, int size) {
                 //simultaneous translation: a part of a manual recording that goes on; recognised and translated now
                 if (manualRecognizingFirstLanguage) {

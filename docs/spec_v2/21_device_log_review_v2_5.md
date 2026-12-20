@@ -1214,3 +1214,10 @@ magi.404 のログ（ja+vi・自動録音・TV/家族の声）から、アプリ
 - ③ 途切れた語の翻訳（09:49:55 「Bạn chơi, b」→「プレイ、b」、09:54:11 「Bây giờ, b」→「今、b」）: `dualGuard` オンで、読点の後に1文字だけで終わる行を使わない（`Recognizer.cutWord`）。
 - ④ 長い自動録音（12〜20秒）で認識待ち最大15秒: `latencyGuards` オンで自動録音を10秒（`Recorder.AUTO_PART_CAP_MILLIS`）で区切る。
 - 未対応: TV・CM の音声を訳す（音楽/TVの場面なし）、PLaMo 側の cụ 挿入・パン買ってきて→Để tôi mua・積もる→cháy・こぼす→Rưng rượu（学習データ側）。mic_ab は今回も全窓 A=B。
+
+## §122 話し終わりを待つ間の先読み認識（magi.409）
+話し終わり→翻訳終わりの短縮（ユーザー承認「推奨で」）。12-20 のログは自動録音（ja+vi）で、声が途切れてから speechTimeout(1000 ms) 待って録音を終え、その後 Parakeet が 2〜3 秒かけていた。
+- 新設 `speculateAsr`（既定オフ、`parakeetFirstDual` に依存）: 自動録音で声が `Recorder.SPECULATE_QUIET_MILLIS`(300 ms) 途切れたら、その時点の録音を `Callback.onSpeculate` → `Recognizer.speculate` で Parakeet に先に聞かせる。録音の終わりで渡す音声には同じトークン（最後に声を聞いた時刻）を `PhraseSplit.putSpeculationToken` で付け、`parakeetFirstInDual` でトークンが一致すれば先読み結果を使う（声が続いた・停止された場合は従来どおり聞き直す）。
+- 安全側: 先読みは認識スレッドで順番に走り、他の録音が待っているとき・声が続いたときは走らない。Whisper・判定ロジックは不変。
+- 効果の見込み: 声の途切れから録音終了まで約0.7秒＋Parakeet の時間の重なりで、日本語表示が約0.7〜1秒早くなる。ログ `speculate: hit / miss / skipped / heard ahead` で測る。
+- 未対応（次段）: 文末形での早めの区切り、話している途中の日本語表示、手動モード。

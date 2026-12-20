@@ -2620,6 +2620,54 @@ public class Recognizer extends NeuralNetworkApi {
      * and true is returned (Whisper is not run). Otherwise the result is kept for the row (parakeetForJapaneseRow
      * does not recognise it again) and Whisper decides the language as before.
      */
+    // magi.409: the result heard ahead (recognizer thread)
+    @Nullable
+    private ParakeetJa.Result speculated;
+    private long speculatedToken, speculatedAt, speculatedMs;
+    private int speculatedGen;
+
+    /**
+     * magi.409 (setting speculateAsr): an automatic two-language recording (Japanese and another language) heard by
+     * Parakeet as soon as it went quiet, while the recorder waits for its end. Run only with nothing else to recognise,
+     * and only while no voice came after (current: the recorder's voice time). parakeetFirstInDual uses it when the
+     * recording handed on carries the same token.
+     */
+    public void speculate(final float[] data, final long token, final java.util.function.LongSupplier current,
+                          final String languageCode1, final String languageCode2) {
+        if (parakeet == null || data == null || data.length == 0 || enqueueExecutor.isShutdown()) return;
+        if (!ParakeetJa.firstInDual(global) || "ja".equals(bareLanguage(languageCode1)) == "ja".equals(bareLanguage(languageCode2))) return;
+        if (handedIn.get() > 0) return;   //recordings wait: no room
+        final int gen = generation.get();
+        enqueue(() -> {
+            if (gen != generation.get() || handedIn.get() > 0 || current.getAsLong() != token) {
+                android.util.Log.i("speculate", "skipped: " + (handedIn.get() > 0 ? "a recording waits" : "voice came after it"));
+                return;
+            }
+            synchronized (lock) {
+                if (parakeet == null) return;
+                long t0 = SystemClock.elapsedRealtime();
+                parakeetUsedAt = t0;
+                parakeet.setNames(ParakeetJa.nameBoost(global) ? parakeetNames() : java.util.Collections.emptyList(),
+                        ParakeetJa.nameBoost(global) ? AsrTerms.get() : java.util.Collections.<String>emptyList());
+                boolean budget = nie.translator.rtranslator.tools.CpuSplit.budget();
+                if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionStarts(nie.translator.rtranslator.plamo.PlamoEngine.generating);
+                ParakeetJa.Result r;
+                try {
+                    r = parakeet.transcribe(ParakeetJa.tailPad(global) ? ParakeetJa.padded(data, ParakeetJa.TAIL_PAD_MILLIS) : data);
+                } finally {
+                    if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionEnds();
+                }
+                speculatedMs = SystemClock.elapsedRealtime() - t0;
+                speculatedAt = SystemClock.elapsedRealtime();
+                speculated = r;
+                speculatedToken = token;
+                speculatedGen = gen;
+                android.util.Log.i("speculate", "heard ahead: " + data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0]
+                        + " ms of audio in " + speculatedMs + " ms" + (r == null ? ", no result" : ""));
+            }
+        });
+    }
+
     private boolean parakeetFirstInDual(DataContainer d) {
         long t0 = SystemClock.elapsedRealtime();
         parakeetUsedAt = t0;
@@ -2629,10 +2677,22 @@ public class Recognizer extends NeuralNetworkApi {
         boolean budget = nie.translator.rtranslator.tools.CpuSplit.budget();
         if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionStarts(nie.translator.rtranslator.plamo.PlamoEngine.generating);
         ParakeetJa.Result r;
-        try {
-            r = parakeet.transcribe(ParakeetJa.tailPad(global) ? ParakeetJa.padded(d.data, ParakeetJa.TAIL_PAD_MILLIS) : d.data);
-        } finally {
+        //magi.409: heard already while the recording waited for its end, and no voice came after
+        long token = PhraseSplit.speculationToken(d.data);
+        ParakeetJa.Result spec = speculated;
+        speculated = null;
+        if (spec != null && token != 0 && token == speculatedToken && speculatedGen == d.gen) {
             if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionEnds();
+            r = spec;
+            android.util.Log.i("speculate", "hit: the result heard " + (SystemClock.elapsedRealtime() - speculatedAt)
+                    + " ms ago used (" + speculatedMs + " ms of recognition saved)");
+        } else {
+            if (spec != null) android.util.Log.i("speculate", "miss: " + (token == speculatedToken ? "stopped meanwhile" : "voice came after it") + ", heard again");
+            try {
+                r = parakeet.transcribe(ParakeetJa.tailPad(global) ? ParakeetJa.padded(d.data, ParakeetJa.TAIL_PAD_MILLIS) : d.data);
+            } finally {
+                if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionEnds();
+            }
         }
         long ms = SystemClock.elapsedRealtime() - t0;
         long audioMs = d.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0];

@@ -140,6 +140,21 @@ public final class PhraseSplit {
         return automaticWithoutVoice && (screenOff || behind > 0 || waitedMillis > NO_VOICE_MAX_WAIT_MILLIS);
     }
 
+    /** magi.409: the recorder's voice token (its last voice time) of each automatic recording it handed on, by identity */
+    private static final java.util.ArrayDeque<Object[]> speculationTokens = new java.util.ArrayDeque<>();
+
+    public static synchronized void putSpeculationToken(float[] data, long token) {
+        if (data == null) return;
+        speculationTokens.addLast(new Object[]{data, token});
+        while (speculationTokens.size() > 8) speculationTokens.pollFirst();
+    }
+
+    /** the token the recorder gave this audio, 0 when none */
+    public static synchronized long speculationToken(float[] data) {
+        for (Object[] a : speculationTokens) if (a[0] == data) return (Long) a[1];
+        return 0;
+    }
+
     /** {voicedReads, maxVoicing} of this audio, or null when the recorder did not hand it on */
     public static synchronized double[] partVoicing(float[] data) {
         for (Object[] a : partVoicing) if (a[0] == data) return new double[]{(Integer) a[1], (Double) a[2]};

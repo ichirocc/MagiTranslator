@@ -164,7 +164,13 @@ public class Recorder {
     /**
      * The timestamp of the last time that voice is heard.
      */
-    private long mLastVoiceHeardMillis = Long.MAX_VALUE;
+    private volatile long mLastVoiceHeardMillis = Long.MAX_VALUE;   //magi.409: volatile, read by the recognizer (voiceToken)
+    /** magi.409 setting speculateAsr (off by default): the automatic recording is heard by Parakeet after
+     *  SPECULATE_QUIET_MILLIS of quiet, before the recording ends; the result is used when no voice came after */
+    public static final String KEY_SPECULATE = "speculateAsr";
+    static final int SPECULATE_QUIET_MILLIS = 300;
+    private volatile boolean speculate;
+    private long speculatedVoice = 0;
     /**
      * The timestamp when the current voice is started.
      */
@@ -624,6 +630,7 @@ public class Recorder {
         }
         syncNoiseSuppressor(mAudioRecord);   //magi.187: the setting as it is now
         gateDenoised = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(SpectralLevel.KEY, false);   //magi.375
+        speculate = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_SPECULATE, false);   //magi.409
         latencyGuards = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_LATENCY_GUARDS, false);   //magi.408
         commands.clear();
         running = true;
@@ -825,6 +832,11 @@ public class Recorder {
                         } else if (mLastVoiceHeardMillis != Long.MAX_VALUE) {   // use Long's maximum limit to indicate that we have no voice (the mic is not listening)
                             if ((now - mLastVoiceHeardMillis > global.getSpeechTimeout()) || shouldVirtualMuteMic()) {  //if we had not heard voice for global.getSpeechTimeout() ms or the mic is virtually muted
                                 executeEnd();
+                            } else if (!isManualMode && speculate && now - mLastVoiceHeardMillis >= SPECULATE_QUIET_MILLIS
+                                    && speculatedVoice != mLastVoiceHeardMillis) {
+                                //magi.409: quiet for a moment: the recording so far is heard now, while the end is waited for
+                                speculatedVoice = mLastVoiceHeardMillis;
+                                mCallback.onSpeculate(copyVoice(startVoiceIndex, tailIndex), speculatedVoice);
                             }
                         }
                     }
@@ -912,6 +924,7 @@ public class Recorder {
         //resumes as after any result) but marked not to be recognised
         lastVoiceUnvoiced = !isManualMode && !silentTail && data.length > 0 && PhraseSplit.unvoicedPart(autoSpeechReads, autoVoicedReads);
         //magi.307: the end of an automatic recording too (only cut parts were kept): the recognizer skips it while busy
+        if (!isManualMode && speculate && data.length > 0) PhraseSplit.putSpeculationToken(data, mLastVoiceHeardMillis);   //magi.409
         if (!isManualMode && !silentTail && data.length > 0) PhraseSplit.putPartVoicing(data, autoVoicedReads, autoMaxVoicing, autoSpeechReads, true);
         if (!isManualMode) Log.d(TAG, "automatic recording: speech reads " + autoSpeechReads + ", voiced reads " + autoVoicedReads + (lastVoiceUnvoiced ? ": not recognised" : ""));
         autoCounting = false;
@@ -982,6 +995,9 @@ public class Recorder {
 
     /** magi.217: whether the recording just handed on by onVoice had almost no voiced speech (automatic mode) */
     public boolean lastVoiceUnvoiced() { return lastVoiceUnvoiced; }
+
+    /** magi.409: the time voice was last heard in the recording in progress (Long.MAX_VALUE: none) */
+    public long voiceToken() { return mLastVoiceHeardMillis; }
 
     /** magi.210: whether the system gives this recording silence instead of the microphone (Android 10+) */
     private boolean clientSilenced() {
@@ -1512,6 +1528,11 @@ public class Recorder {
          */
         public void onPhrase(@NonNull float[] data, int size) {
             onVoice(data, size);
+        }
+
+        /** magi.409: automatic mode, quiet for a moment: the recording so far, to be heard before it ends.
+         *  token: the recorder's last voice time, given again to the audio that is handed on (PhraseSplit) */
+        public void onSpeculate(@NonNull float[] data, long token) {
         }
 
         /** magi.239: manual mode, speech of a part started (true) or stopped at a cut (false), the recording going on */
