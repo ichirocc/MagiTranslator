@@ -371,8 +371,19 @@ public abstract class VoiceTranslationService extends GeneralService {
     /** magi.326: screens of the app started and not stopped (the process importance is always 125 while a foreground
      *  service runs, so it never told that the app was out of sight) */
     private final java.util.Set<Integer> shownActivities = new java.util.HashSet<>();
+    /** magi.406: settings screens shown (recording stops while one is shown) */
+    private final java.util.Set<Integer> settingsShown = new java.util.HashSet<>();
     private final android.app.Application.ActivityLifecycleCallbacks uiLifecycle = new android.app.Application.ActivityLifecycleCallbacks() {
         @Override public void onActivityStarted(@androidx.annotation.NonNull android.app.Activity a) {
+            //magi.406 (device 12-20 08:56:31-08:57:44): the settings screen counted as the app shown and the microphone
+            //went on cutting the TV's songs (6 parts). The settings screen stops recording at once; the conversation
+            //screen shown again starts it as after the background stop
+            if (a instanceof nie.translator.rtranslator.settings.SettingsActivity) {
+                settingsShown.add(System.identityHashCode(a));
+                mainHandler.removeCallbacks(backgroundStop);
+                if (shownActivities.isEmpty()) mainHandler.post(backgroundStop);
+                return;
+            }
             shownActivities.add(System.identityHashCode(a));
             mainHandler.removeCallbacks(backgroundStop);
             if (stoppedInBackground && !destroyed) {
@@ -385,10 +396,16 @@ public abstract class VoiceTranslationService extends GeneralService {
             }
         }
         @Override public void onActivityStopped(@androidx.annotation.NonNull android.app.Activity a) {
+            if (settingsShown.remove(System.identityHashCode(a))) {   //magi.406
+                if (!shownActivities.isEmpty() || stoppedInBackground) return;
+                mainHandler.removeCallbacks(backgroundStop);
+                mainHandler.postDelayed(backgroundStop, BACKGROUND_STOP_MS);
+                return;
+            }
             shownActivities.remove(System.identityHashCode(a));   //one started before the service is not in it
             mainHandler.removeCallbacks(backgroundStop);
             if (!shownActivities.isEmpty()) return;   //another screen of the app is shown
-            mainHandler.postDelayed(backgroundStop, BACKGROUND_STOP_MS);
+            mainHandler.postDelayed(backgroundStop, settingsShown.isEmpty() ? BACKGROUND_STOP_MS : 0);
         }
         @Override public void onActivityCreated(@androidx.annotation.NonNull android.app.Activity a, android.os.Bundle b) {}
         @Override public void onActivityResumed(@androidx.annotation.NonNull android.app.Activity a) {}
@@ -434,7 +451,7 @@ public abstract class VoiceTranslationService extends GeneralService {
             screenWakeLock = null;
         }
         android.util.Log.i("background", (screenOffIdle ? "screen off and no voice for " + screenOffStopMillis() / 60000 + " min"
-                : "app not shown for " + BACKGROUND_STOP_MS / 1000 + " s") + ": recording stopped, wake lock released");
+                : !settingsShown.isEmpty() ? "settings shown" : "app not shown for " + BACKGROUND_STOP_MS / 1000 + " s") + ": recording stopped, wake lock released");
     }
 
     /** magi.326: a manual recording still running is dropped when recording stops in the background */

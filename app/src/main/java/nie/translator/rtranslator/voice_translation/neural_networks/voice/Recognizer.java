@@ -2012,6 +2012,14 @@ public class Recognizer extends NeuralNetworkApi {
                     + " | tdt: " + nie.translator.rtranslator.tools.PrivacyLog.text(r.text.isEmpty() ? "(none)" : r.text)
                     + " / ctc: " + nie.translator.rtranslator.tools.PrivacyLog.text(r.ctcText.isEmpty() ? "(none)" : r.ctcText));
             if (add != null) r = r.withText(CtcCheck.withTail(r.text, add));
+            if (androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                    .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.COUNTING_FIX_KEY, false)) {
+                String c = nie.translator.rtranslator.jane.CountingNumbers.fromCtc(r.text, r.ctcText);   //magi.406
+                if (c != null) {
+                    android.util.Log.i("asr_ctc", "counting: the CTC head's numerals used (" + c.length() + " chars)");
+                    r = r.withText(c);
+                }
+            }
         }
         //magi.293: the padded / unpadded comparison (parakeet_tail, magi.259-290) removed: the padding was measured, the
         //second encoder run only cost CPU
@@ -2628,6 +2636,12 @@ public class Recognizer extends NeuralNetworkApi {
         d.parakeetFirst = r;
         String p = r.text == null ? "" : r.text;
         boolean sure = !p.isEmpty() && r.score >= ParakeetJa.FIRST_DUAL_MIN_SCORE && japaneseScript(p) && !PhraseSplit.isNoise(p, r.score);
+        //magi.406 (setting dualGuard; device 12-20 08:56:05): 7.8 s of audio, Parakeet wrote only 「パパ。」 (-0.07) and the
+        //6 s of Vietnamese after it were lost. Far too few letters for a long part: Whisper hears it too
+        if (sure && ParakeetJa.dualGuard(global) && sparse(p, audioMs)) {
+            android.util.Log.i("parakeet_ja", "first (two languages): " + letters(p) + " letters for " + audioMs + " ms: Whisper decides");
+            sure = false;
+        }
         android.util.Log.i("metrics", "asr engine=parakeet lang=ja first=1 audio_ms=" + audioMs + " ms=" + ms + " rtf="
                 + (audioMs == 0 ? 0 : Math.round(ms * 100.0 / audioMs) / 100.0) + " p_score=" + Math.round(r.score * 100) / 100.0
                 + " taken=" + sure);
@@ -2655,6 +2669,18 @@ public class Recognizer extends NeuralNetworkApi {
         else notifyMultiResult(UNDEFINED_TEXT, d.languageCode, 0, p, d.languageCode2, r.score);
         return true;
     }
+
+    /** magi.406: a part of at least SPARSE_MIN_MS with fewer than one letter for every SPARSE_MS_PER_LETTER */
+    static final long SPARSE_MIN_MS = 4000, SPARSE_MS_PER_LETTER = 2000;
+
+    static boolean sparse(String t, long audioMs) {
+        return audioMs >= SPARSE_MIN_MS && letters(t) * SPARSE_MS_PER_LETTER < audioMs;
+    }
+
+    /** magi.406: the row the service takes scored below this (Whisper), with no sure Parakeet text for it: not used */
+    static final double DUAL_LOW_SCORE = -1.2;
+    /** magi.406: a Parakeet text for the Japanese row at least this sure keeps the row */
+    static final double DUAL_PARAKEET_KEEP = -0.8;
 
     /** magi.397: kana or a kanji in the text (Parakeet's Japanese; digits alone are not taken as Japanese) */
     static boolean japaneseScript(String t) {
@@ -2739,6 +2765,9 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     private void notifyMultiResult(String text1, String languageCode1, double confidenceScore1, String text2, String languageCode2, double confidenceScore2) {
+        boolean guard = dualParakeet != null && ParakeetJa.dualGuard(global);   //magi.406
+        boolean jaReplaced = false;
+        double jaParakeet = 0;
         if (dualParakeet != null) {   //magi.245: the Japanese row by Parakeet (see parakeetForJapaneseRow)
             boolean first = "ja".equals(bareLanguage(languageCode1));
             if (first || "ja".equals(bareLanguage(languageCode2))) {
@@ -2749,6 +2778,8 @@ public class Recognizer extends NeuralNetworkApi {
                     //(WalkieTalkieService.compareResultsConfidence): Parakeet's score, on another scale, decided the
                     //language, which is Whisper's to decide (magi.245's own rule)
                     if (first) text1 = t[0]; else text2 = t[0];
+                    jaReplaced = true;
+                    jaParakeet = sc[0];
                     //magi.341 (device 12-04 19:37:12, ja+vi): Parakeet wrote 「めっちゃ冷たい。」 at -0.10, Whisper's Japanese
                     //row lost to its Vietnamese row by Whisper's score and the sure Japanese was thrown away. Parakeet this
                     //sure, with kana in its text, is Japanese speech: the other row (not Nepali, which has its own rules) is
@@ -2764,6 +2795,25 @@ public class Recognizer extends NeuralNetworkApi {
                 }
             }
             dualParakeet = null;
+        }
+        //magi.406 (setting dualGuard; device 12-20 08:53:15, 08:55:23): the row the service would take scored low and no
+        //sure Parakeet text stands for it. 08:53:15: Whisper's Japanese row dropped, its Vietnamese row (-1.27) was made up
+        //and translated; 08:55:23: Vietnamese speech, Whisper's Japanese row -1.44 beat -1.55 and Parakeet's -0.90 text
+        //was translated. Neither row is used (Nepali has its own rules)
+        if (guard && !"ne".equals(bareLanguage(languageCode1)) && !"ne".equals(bareLanguage(languageCode2))) {
+            boolean g1 = text1 == null || UNDEFINED_TEXT.equals(text1), g2 = text2 == null || UNDEFINED_TEXT.equals(text2);
+            if (!g1 || !g2) {
+                boolean firstWins = !g1 && (g2 || confidenceScore1 >= confidenceScore2);
+                double win = firstWins ? confidenceScore1 : confidenceScore2;
+                boolean jaWins = "ja".equals(bareLanguage(firstWins ? languageCode1 : languageCode2));
+                boolean kept = jaWins && jaReplaced && jaParakeet >= DUAL_PARAKEET_KEEP;
+                if (win < DUAL_LOW_SCORE && !kept) {
+                    android.util.Log.i("result", "two languages: the " + bareLanguage(firstWins ? languageCode1 : languageCode2)
+                            + " row unsure (" + Math.round(win * 100) / 100.0 + ") and no sure Parakeet text: not used");
+                    text1 = UNDEFINED_TEXT;
+                    text2 = UNDEFINED_TEXT;
+                }
+            }
         }
         text1 = collapsedAnyEngine(careFixed(text1, languageCode1));   //magi.368
         text2 = collapsedAnyEngine(careFixed(text2, languageCode2));

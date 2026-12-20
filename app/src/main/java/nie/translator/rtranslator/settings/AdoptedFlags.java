@@ -25,6 +25,11 @@ public final class AdoptedFlags {
             "parakeetTailPad",   // 0.5 s of silence after a part: measured with parakeet_tail (magi.259-290), comparison removed in magi.293
             "parakeetNative",    // features + encoder + decoding in one Rust call
             "geluNeon",          // same results, faster (magi.188 A/B)
+            // magi.407 (owner 12-20 "flags whose job is done are removed"): on by default since they came, never turned off
+            "parakeetJa",        // Parakeet is the Japanese recognizer (since magi.240)
+            "parakeetNameBoost", // names and terms favoured in Parakeet's decoding
+            "parakeetParallel",  // Parakeet starts while a translation generates (magi.264)
+            "earlySourceBubble", // the recognised sentence shown before its translation (magi.191)
     };
 
     /** retired from the screen (owner, 2026-12-08), code kept: key and the value it is held at (null: a button) */

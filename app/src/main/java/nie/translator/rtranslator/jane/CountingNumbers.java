@@ -42,6 +42,27 @@ public final class CountingNumbers {
         return out.append(".").toString();
     }
 
+    /**
+     * magi.406 (setting countingFix; device 12-20 08:50:39): said 「し、80、35」, the transducer wrote 八十三五 (a 十 lost) and
+     * the CTC head し八十三十五. Both counting only (the CTC text after one leading kana), the CTC one with more 十:
+     * its numerals are used. Null when the transducer's text stays.
+     */
+    public static String fromCtc(String tdt, String ctc) {
+        if (tdt == null || ctc == null || numbers(tdt) == null) return null;
+        String c = ctc.trim();
+        int k = 0;
+        while (k < c.length() && k < 1 && c.charAt(k) >= 'ぁ' && c.charAt(k) <= 'ゖ') k++;
+        c = c.substring(k).trim();
+        if (c.isEmpty() || numbers(c) == null) return null;
+        return tens(c) > tens(tdt) ? c : null;
+    }
+
+    private static int tens(String s) {
+        int n = 0;
+        for (int i = 0; i < s.length(); i++) if (s.charAt(i) == '十') n++;
+        return n;
+    }
+
     /** magi.403: the last number of a counting-only text, or -1 */
     public static int last(String ja) {
         List<Integer> nums = numbers(ja);

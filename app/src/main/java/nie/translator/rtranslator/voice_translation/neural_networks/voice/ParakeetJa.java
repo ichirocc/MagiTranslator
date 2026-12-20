@@ -153,6 +153,13 @@ final class ParakeetJa {
     /** a Parakeet text at least this sure (average log-probability) is Japanese speech without Whisper */
     static final double FIRST_DUAL_MIN_SCORE = -0.3;
 
+    /** magi.406 setting dualGuard (off by default, to be measured): see Recognizer.sparse and DUAL_LOW_SCORE */
+    static final String KEY_DUAL_GUARD = "dualGuard";
+
+    static boolean dualGuard(Context c) {
+        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_DUAL_GUARD, false);
+    }
+
     static boolean firstInDual(Context c) {
         return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_FIRST_DUAL, false);
     }
