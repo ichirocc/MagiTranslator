@@ -1972,6 +1972,8 @@ public class Translator extends NeuralNetworkApi {
                     || ("vi".equals(inputLanguage.getCode()) && "ja".equals(outputLanguage.getCode()));
             //magi.291: a built-in ja-vi phrase is looked up before Nano starts too (Nano was started and then cancelled,
             //logged as "cancelled: HY-MT used" although the phrase book answered)
+            nie.translator.rtranslator.jane.ViPhrases.countingFix = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                    .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.COUNTING_FIX_KEY, false);   //magi.405
             final boolean viPhraseHit = "ja".equals(inputLanguage.getCode()) && "vi".equals(outputLanguage.getCode())
                     && builtinViPhrases() != null && builtinViPhrases().lookupJaVi(textToTranslate) != null;
             if (viPhraseHit) {

@@ -38,8 +38,13 @@ public final class ViPhrases {
     /** the Vietnamese of a whole Japanese sentence, or null */
     public String lookupJaVi(String ja) {
         if (ja == null || ja.trim().isEmpty()) return null;
-        return jaVi.get(PhraseBook.keyJa(ja));
+        String hit = jaVi.get(PhraseBook.keyJa(ja));
+        //magi.405 (setting countingFix): counting aloud (八十三五, 九五) in digits, not by the model (835, 95)
+        return hit != null || !countingFix ? hit : CountingNumbers.toVi(ja);
     }
+
+    /** magi.405: setting countingFix (Translator sets it before each translation) */
+    public static volatile boolean countingFix = false;
 
     public int size() { return jaVi.size(); }
 
