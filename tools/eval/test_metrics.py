@@ -341,5 +341,87 @@ class Magi180NegationTest(unittest.TestCase):
         self.assertNotIn("NEGATION_LOST", self.kinds("手伝ってくれない？", "सहयोग गरिदिनुहुन्छ?", "ja-ne"))
 
 
+class Row28FalseAlarmTest(unittest.TestCase):
+    """#28: phrase-book false alarms 68 -> 50 (Java count), and the real losses the new rules must not hide"""
+
+    def kinds(self, src, hyp, d):
+        return [i[0] for i in M.validate(src, hyp, d) if i[1]]
+
+    def test_right_translations_pass(self):
+        for ja, ne in [("駅前の「は、な、ず、し」・・・。", "स्टेशन अगाडिको हा, ना, जु, सी।"),  # ず spelled out, no verb before it
+                       ("この時間のお迎えがちょっと難しくなるかもしれなくて...。", "यही समयमा बच्चा लिन आउन अलिक गाह्रो हुन्छ कि भनेर।"),
+                       ("「帰りたい」と言われたら止めず、気持ちに寄り添おう。", "\"घर जान्छु\" भन्नुभए जबरजस्ती नरोकी भावना बुझेर साथ दिऔं।"),
+                       ("それ、どこでもらえますか。", "त्यो कहाँ पाइन्छ?"),  # どこ + で, not a て-form request
+                       ("うん、ゆっくり進めてくれるから、大丈夫だよ。", "हजुर, विस्तारै सिकाउँदै जाने भएकोले ठिक छ नि।"),  # 〜てくれるから = because
+                       ("えっと、よかったら、いただいて...ください。", "अँ, राम्रो लाग्यो भने खानू लिनू न।"),  # -नू imperative
+                       ("ん~、何人分も作るんだから、手の込んだ料理はやめない?", "उम्, धेरै जनाको लागि भएकोले धेरै मेहनत गरेर पकाउनुपर्ने परिकार चाहिँ नगरौँ कि?"),  # 何人分も = many (the phrase-book row: WH_LOST on main)
+                       ("何人分も作りました。", "धेरै जनाको लागि बनाएँ।"),
+                       ("ここに座ってください。", "यहाँ बस्नू।"), ("ここに座ってください。", "यहाँ बस्नू है।"),
+                       ("職場では『４Ｓ』が基本です。", "कार्यस्थलमा चारएस आधारभूत हो।")]:
+            self.assertEqual([], self.kinds(ja, ne, "ja-ne"), ja)
+        for ne, ja in [("बानी भए पछि त त्यत्ति झ्याउ लाग्दो होइन जस्तो छ।", "慣れれば、そんなにめんどうじゃないかも。"),
+                       ("होइन, हामीलाई पनि बच्चाहरूले कुकुर पालौँ न भनेर बारम्बार भनिरहेका थिए।", "いやいや、うちもね、ずっと子どもに「犬、飼いたい」って言われてたからさ。"),
+                       ("आज चाहिँ काराआगे चिकेन फ्राई सेट हो।", "今日はね、唐揚げ定食。"),  # चिकेन is not a negative past
+                       ("हतार गराए नचपाई निल्नुहुन्छ, कुराकानी गर्दै बिस्तारै खुवाउनुहोस् है।", "急かすと丸飲みするから、会話を挟みながらゆっくり進めてね。"), ("नचपाई निल्नुहुन्छ।", "丸呑みします。"),
+                       ("६ महिना बितेपछि तपाईं शान्त भएर काम सम्हाल्न सक्ने हुनुभएको छ।", "半年経って、落ち着いて対応できるようになりましたね。")]:
+            self.assertEqual([], self.kinds(ne, ja, "ne-ja"), ne)
+
+    def test_losses_still_caught(self):
+        # 〜じゃないかも is a real negation ("may not be"); it used to be read as the question 〜じゃないか
+        self.assertIn("NEGATION_LOST", self.kinds("慣れれば、そんなにめんどうじゃないかも。", "बानी भए पछि त त्यत्ति झ्याउ लाग्दो हो जस्तो छ।", "ja-ne"))
+        # a verb + ず is still a negation; かもしれなくて does not hide another ない
+        self.assertIn("NEGATION_LOST", self.kinds("無理に引っ張らず、見守ってください。", "जबरजस्ती तान्नुहोस्, रेखदेख गर्नुहोस्।", "ja-ne"))
+        self.assertIn("NEGATION_LOST", self.kinds("明日は行けないかもしれなくて。", "भोलि जान सक्छु होला।", "ja-ne"))
+        # requests: a て-form before もらえますか / くれるか / くれない？ still counts, also after ん / い (読んで, 急いで)
+        for ja in ["これを読んでもらえますか。", "急いでくれる？", "手伝ってくれるか。", "見せていただけないか。"]:
+            self.assertIn("REQUEST_LOST", self.kinds(ja, "यो पढ्छु।", "ja-ne"), ja)
+        self.assertIn("WH_LOST", self.kinds("何人来ますか。", "मान्छे आउँछन्?", "ja-ne"))
+        self.assertIn("NUMBER_LOST", self.kinds("4人来ます。", "पाँचएस आउँछ।", "ja-ne"))
+        # नरोकी(कन) alone stays the adverb "without pause"; a plain छैन statement stays a negation
+        self.assertTrue(M.ne_has_negation("जबरजस्ती नरोकी साथ दिऔं।"))
+        self.assertFalse(M.ne_has_negation("नरोकीकन थिचिरहनुपर्छ।"))
+        self.assertIn("NEGATION_LOST", self.kinds("रिंगटा त लागेको छैन।", "めまいがあります。", "ne-ja"))
+        self.assertIn("NEGATION_LOST", self.kinds("रिंगटा त लागेको छैन नि?", "めまいがします。", "ne-ja"))
+        # «X त छैन?» asks for agreement only with त as a whole word (not the end of सुरक्षित)
+        self.assertIn("NEGATION_LOST", self.kinds("सुरक्षित छैन?", "安全です。", "ne-ja"))
+        self.assertEqual([], self.kinds("तातो त छैन नि?", "熱くないですか？", "ne-ja"))
+        # 丸飲み only stands for नचपाई (without chewing): any other negation must still be kept
+        for ne, ja in [("नचपाई ननिल्नुहोस्।", "丸飲みしてください。"), ("खाना नखानुहोस्।", "丸飲みしてください。"), ("औषधि ननिल्नुहोस्।", "丸飲みしてください。"),
+                       ("नचपाई निल्नु हुँदैन।", "丸飲みしてもいいです。"), ("उहाँले औषधि निल्नुभएन।", "薬を丸呑みしました。")]:
+            self.assertIn("NEGATION_LOST", self.kinds(ne, ja, "ne-ja"), ne)
+        # होइन must be the answer word of its own (a separator after it)
+        for ne, ja in [("होइन भने औषधि खानुहोस्।", "いや、薬を飲んでください。"), ("होइनन्, उनीहरू डाक्टर हुन्।", "いや、彼らは医者です。"),
+                       ("होइन यो मेरो झोला।", "いや、これは私のかばんです。")]:
+            self.assertIn("NEGATION_LOST", self.kinds(ne, ja, "ne-ja"), ne)
+        # U+3000 / NBSP are no \s in Java: this port must agree (Java gives these three verdicts)
+        self.assertIn("NEGATION_LOST", self.kinds("होइन, म जान्छु।", "いや\u3000、行きます。", "ne-ja"))
+        self.assertIn("NUMBER_LOST", self.kinds("६\u00a0महिना बित्यो।", "半年経ちました。", "ne-ja"))
+        self.assertIn("REQUEST_LOST", self.kinds("ここに座ってください。", "यहाँ बस्नू\u00a0न।", "ja-ne"))
+        # で as a particle before くれ / ちょうだい / もらえ is still a request; only どこで is not
+        for ja, ne in [("それ、後でちょうだい。", "त्यो पछि दिन्छु।"), ("ここでくれ。", "यहाँ छ।"), ("半分でもらえますか。", "आधा छ।")]:
+            self.assertIn("REQUEST_LOST", self.kinds(ja, ne, "ja-ne"), ja)
+        # review: いや、 only answers a leading होइन whose rest is not negated; it hides no other lost negation
+        for ne, ja in [("म आज जान्नँ।", "いや、今日は行きます。"), ("म आज जान्नँ।", "いやいや、今日は行きます。"), ("औषधि नखानुहोस्।", "いや、薬を飲んでください。"),
+                       ("होइन, म आज जान्नँ।", "いやいや、今日は行きます。"), ("होइन, म आज जान्नँ।", "いや、今日は行きます。")]:
+            self.assertIn("NEGATION_LOST", self.kinds(ne, ja, "ne-ja"), ja)
+        self.assertEqual([], self.kinds("होइन, म आज जान्छु।", "いや、今日は行きます。", "ne-ja"))
+        # चिकेन is a loanword, but a real negative past next to it is still caught
+        self.assertIn("NEGATION_LOST", self.kinds("उसले चिकेन खाएन।", "彼はチキンを食べました。", "ne-ja"))
+        # review: -नू is a request only after a verb stem, as the last word (+ न / है / ल after a space): not a noun or a name
+        for ne in ["सानू यहाँ बस्छ।", "नानू यहाँ बस्छिन्।", "यहाँ बस्ने भानू।", "यो नेपालको कानून।", "औषधि खानू अघि हात धुन्छु।",
+                   "यो मेरो छोरी सोनू।", "मेरो नाम मनू।"]:
+            self.assertIn("REQUEST_LOST", self.kinds("ここに座ってください。", ne, "ja-ne"), ne)
+        self.assertIn("REQUEST_LOST", self.kinds("メニューを持ってきてください。", "यो आजको मेनू।", "ja-ne"))
+        # review: 何人も / 何人分も + a verb in kana still asks; only 何人分も + something else is "many portions"
+        for ja, ne in [("何人分もらえますか。", "यो पाइन्छ?"), ("何人も来ますか。", "मान्छे आउँछन्?"), ("何人分もってきますか。", "खाना ल्याउनुहुन्छ?"),
+                       ("何人分もりつけますか。", "खाना पस्कनुहुन्छ?"), ("何人分もうしこみますか。", "आवेदन दिनुहुन्छ?"),
+                       ("今日は何人分もちますか。", "आज बोक्नुहुन्छ?"), ("何人もどりましたか。", "फर्किए?")]:
+            self.assertIn("WH_LOST", self.kinds(ja, ne, "ja-ne"), ja)
+        self.assertNotIn("WH_LOST", self.kinds("ん~、何人分も作るんだから、手の込んだ料理はやめない?", "उम्, धेरै जनाको लागि भएकोले धेरै मेहनत गरेर पकाउनुपर्ने परिकार चाहिँ नगरौँ कि?", "ja-ne"))
+        # 半年 only stands for ६ महिना
+        self.assertIn("NUMBER_LOST", self.kinds("७ महिना बितेपछि बानी पर्‍यो।", "半年経って、慣れました。", "ne-ja"))
+        self.assertIn("NUMBER_LOST", self.kinds("१६ महिना बितेपछि बानी पर्‍यो।", "半年経って、慣れました。", "ne-ja"))
+
+
 if __name__ == "__main__":
     unittest.main()

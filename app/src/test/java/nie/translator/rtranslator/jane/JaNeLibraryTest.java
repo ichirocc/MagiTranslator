@@ -1289,6 +1289,67 @@ public class JaNeLibraryTest {
         }
         yes(same, "packed chrF identical to the reference on 5000 random pairs");
 
+        // #28: phrase-book false alarms (same cases as tools/eval/test_metrics.py Row28FalseAlarmTest)
+        {
+            String[][] jn = {{"駅前の「は、な、ず、し」・・・。", "स्टेशन अगाडिको हा, ना, जु, सी।"},
+                    {"この時間のお迎えがちょっと難しくなるかもしれなくて...。", "यही समयमा बच्चा लिन आउन अलिक गाह्रो हुन्छ कि भनेर।"},
+                    {"「帰りたい」と言われたら止めず、気持ちに寄り添おう。", "\"घर जान्छु\" भन्नुभए जबरजस्ती नरोकी भावना बुझेर साथ दिऔं।"},
+                    {"それ、どこでもらえますか。", "त्यो कहाँ पाइन्छ?"},
+                    {"うん、ゆっくり進めてくれるから、大丈夫だよ。", "हजुर, विस्तारै सिकाउँदै जाने भएकोले ठिक छ नि।"},
+                    {"えっと、よかったら、いただいて...ください。", "अँ, राम्रो लाग्यो भने खानू लिनू न।"},
+                    {"ん~、何人分も作るんだから、手の込んだ料理はやめない?", "उम्, धेरै जनाको लागि भएकोले धेरै मेहनत गरेर पकाउनुपर्ने परिकार चाहिँ नगरौँ कि?"}, {"何人分も作りました。", "धेरै जनाको लागि बनाएँ।"},
+                    {"ここに座ってください。", "यहाँ बस्नू।"}, {"ここに座ってください。", "यहाँ बस्नू है।"},
+                    {"職場では『４Ｓ』が基本です。", "कार्यस्थलमा चारएस आधारभूत हो।"}};
+            for (String[] c : jn) yes(!TranslationValidator.validateJaToNe(c[0], c[1], none).toString().contains("HARD"), "#28 ja->ne passes: " + c[0]);
+            String[][] nj = {{"बानी भए पछि त त्यत्ति झ्याउ लाग्दो होइन जस्तो छ।", "慣れれば、そんなにめんどうじゃないかも。"},
+                    {"होइन, हामीलाई पनि बच्चाहरूले कुकुर पालौँ न भनेर बारम्बार भनिरहेका थिए।", "いやいや、うちもね、ずっと子どもに「犬、飼いたい」って言われてたからさ。"},
+                    {"आज चाहिँ काराआगे चिकेन फ्राई सेट हो।", "今日はね、唐揚げ定食。"},
+                    {"हतार गराए नचपाई निल्नुहुन्छ, कुराकानी गर्दै बिस्तारै खुवाउनुहोस् है।", "急かすと丸飲みするから、会話を挟みながらゆっくり進めてね。"}, {"नचपाई निल्नुहुन्छ।", "丸呑みします。"},
+                    {"६ महिना बितेपछि तपाईं शान्त भएर काम सम्हाल्न सक्ने हुनुभएको छ।", "半年経って、落ち着いて対応できるようになりましたね。"}};
+            for (String[] c : nj) yes(!TranslationValidator.validateNeToJa(c[0], c[1]).toString().contains("HARD"), "#28 ne->ja passes: " + c[1]);
+            // the real losses stay caught
+            String[][] lostJn = {{"慣れれば、そんなにめんどうじゃないかも。", "बानी भए पछि त त्यत्ति झ्याउ लाग्दो हो जस्तो छ।", "NEGATION_LOST"},
+                    {"無理に引っ張らず、見守ってください。", "जबरजस्ती तान्नुहोस्, रेखदेख गर्नुहोस्।", "NEGATION_LOST"},
+                    {"明日は行けないかもしれなくて。", "भोलि जान सक्छु होला।", "NEGATION_LOST"},
+                    {"これを読んでもらえますか。", "यो पढ्छु।", "REQUEST_LOST"}, {"急いでくれる？", "यो पढ्छु।", "REQUEST_LOST"},
+                    {"手伝ってくれるか。", "यो पढ्छु।", "REQUEST_LOST"}, {"見せていただけないか。", "यो पढ्छु।", "REQUEST_LOST"},
+                    {"何人来ますか。", "मान्छे आउँछन्?", "WH_LOST"}, {"4人来ます。", "पाँचएस आउँछ।", "NUMBER_LOST"},
+                    // で as a particle before くれ / ちょうだい / もらえ is still a request; only どこで is not
+                    {"それ、後でちょうだい。", "त्यो पछि दिन्छु।", "REQUEST_LOST"}, {"ここでくれ。", "यहाँ छ।", "REQUEST_LOST"}, {"半分でもらえますか。", "आधा छ।", "REQUEST_LOST"},
+                    // -नू is a request only after a verb stem, as the last word (+ न / है / ल after a space): not a noun or a name
+                    {"ここに座ってください。", "सानू यहाँ बस्छ।", "REQUEST_LOST"}, {"ここに座ってください。", "नानू यहाँ बस्छिन्।", "REQUEST_LOST"}, {"ここに座ってください。", "यहाँ बस्ने भानू।", "REQUEST_LOST"},
+                    {"ここに座ってください。", "यो नेपालको कानून।", "REQUEST_LOST"}, {"ここに座ってください。", "औषधि खानू अघि हात धुन्छु।", "REQUEST_LOST"},
+                    {"メニューを持ってきてください。", "यो आजको मेनू।", "REQUEST_LOST"}, {"ここに座ってください。", "यो मेरो छोरी सोनू।", "REQUEST_LOST"}, {"ここに座ってください。", "मेरो नाम मनू।", "REQUEST_LOST"},
+                    {"ここに座ってください。", "यहाँ बस्नू\u00a0न।", "REQUEST_LOST"},   // Java \\s is ASCII: the Python port must agree
+                    // 何人も / 何人分も + a verb in kana still asks; only 何人分も + something else is "many portions"
+                    {"何人分もらえますか。", "यो पाइन्छ?", "WH_LOST"}, {"何人も来ますか。", "मान्छे आउँछन्?", "WH_LOST"}, {"何人分もってきますか。", "खाना ल्याउनुहुन्छ?", "WH_LOST"},
+                    {"何人分もりつけますか。", "खाना पस्कनुहुन्छ?", "WH_LOST"}, {"何人分もうしこみますか。", "आवेदन दिनुहुन्छ?", "WH_LOST"}, {"今日は何人分もちますか。", "आज बोक्नुहुन्छ?", "WH_LOST"},
+                    {"何人もどりましたか。", "फर्किए?", "WH_LOST"}};
+            for (String[] c : lostJn) yes(TranslationValidator.validateJaToNe(c[0], c[1], none).toString().contains("HARD " + c[2]), "#28 ja->ne still " + c[2] + ": " + c[0]);
+            String[][] lostNj = {{"रिंगटा त लागेको छैन।", "めまいがあります。", "NEGATION_LOST"}, {"रिंगटा त लागेको छैन नि?", "めまいがします。", "NEGATION_LOST"},
+                    // चिकेन is a loanword, but a real negative past next to it is still caught
+                    {"उसले चिकेन खाएन।", "彼はチキンを食べました。", "NEGATION_LOST"},
+                    // «X त छैन?» asks for agreement only with त as a whole word (not the end of सुरक्षित)
+                    {"सुरक्षित छैन?", "安全です。", "NEGATION_LOST"},
+                    // 丸飲み only stands for नचपाई (without chewing): any other negation must still be kept
+                    {"नचपाई ननिल्नुहोस्।", "丸飲みしてください。", "NEGATION_LOST"}, {"खाना नखानुहोस्।", "丸飲みしてください。", "NEGATION_LOST"}, {"औषधि ननिल्नुहोस्।", "丸飲みしてください。", "NEGATION_LOST"},
+                    {"नचपाई निल्नु हुँदैन।", "丸飲みしてもいいです。", "NEGATION_LOST"}, {"उहाँले औषधि निल्नुभएन।", "薬を丸呑みしました。", "NEGATION_LOST"},
+                    // होइन must be the answer word of its own (a separator after it)
+                    {"होइन भने औषधि खानुहोस्।", "いや、薬を飲んでください。", "NEGATION_LOST"}, {"होइनन्, उनीहरू डाक्टर हुन्।", "いや、彼らは医者です。", "NEGATION_LOST"}, {"होइन यो मेरो झोला।", "いや、これは私のかばんです。", "NEGATION_LOST"},
+                    // U+3000 / NBSP are no \\s in Java: the Python port must agree
+                    {"होइन, म जान्छु।", "いや\u3000、行きます。", "NEGATION_LOST"}, {"६\u00a0महिना बित्यो।", "半年経ちました。", "NUMBER_LOST"},
+                    // review: いや、 hides no lost negation
+                    {"म आज जान्नँ।", "いや、今日は行きます。", "NEGATION_LOST"}, {"म आज जान्नँ।", "いやいや、今日は行きます。", "NEGATION_LOST"}, {"औषधि नखानुहोस्।", "いや、薬を飲んでください。", "NEGATION_LOST"},
+                    {"होइन, म आज जान्नँ।", "いやいや、今日は行きます。", "NEGATION_LOST"}, {"होइन, म आज जान्नँ।", "いや、今日は行きます。", "NEGATION_LOST"},
+                    {"७ महिना बितेपछि बानी पर्‍यो।", "半年経って、慣れました。", "NUMBER_LOST"}, {"१६ महिना बितेपछि बानी पर्‍यो।", "半年経って、慣れました。", "NUMBER_LOST"}};
+            for (String[] c : lostNj) yes(TranslationValidator.validateNeToJa(c[0], c[1]).toString().contains("HARD " + c[2]), "#28 ne->ja still " + c[2] + ": " + c[0]);
+            yes(!TranslationValidator.validateJaToNe("ん~、何人分も作るんだから、手の込んだ料理はやめない?", "उम्, धेरै जनाको लागि भएकोले धेरै मेहनत गरेर पकाउनुपर्ने परिकार चाहिँ नगरौँ कि?", none).toString().contains("WH_LOST"), "#28 何人分も作る is no question word");
+            yes(!TranslationValidator.validateNeToJa("तातो त छैन नि?", "熱くないですか？").toString().contains("HARD"), "#28 X त छैन नि? still asks for agreement");
+            yes(!TranslationValidator.validateNeToJa("होइन, म आज जान्छु।", "いや、今日は行きます。").toString().contains("HARD"), "#28 いや、 answers होइन");
+            yes(TranslationValidator.neHasNegation("जबरजस्ती नरोकी साथ दिऔं।"), "#28 जबरजस्ती नरोकी is a negation");
+            yes(!TranslationValidator.neHasNegation("नरोकीकन थिचिरहनुपर्छ।"), "#28 नरोकीकन stays an adverb");
+        }
+
         System.out.println(failures == 0 ? "ALL PASSED" : failures + " FAILED");
         if (failures > 0) System.exit(1);
     }

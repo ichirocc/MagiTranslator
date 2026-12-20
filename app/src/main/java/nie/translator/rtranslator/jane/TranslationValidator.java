@@ -38,13 +38,33 @@ public final class TranslationValidator {
     static final java.util.regex.Pattern NE_DIRECTION = java.util.regex.Pattern.compile("उत्तर|दक्षिण|पूर्व|पश्चिम");
 
     private static final java.util.regex.Pattern NE_ANSWER_NO = java.util.regex.Pattern.compile("^\\s*(?:होइन|हैन|अहँ|अँह|अहं)\\s*[,،।]?\\s*");
-    private static final java.util.regex.Pattern JA_ANSWER_NO = java.util.regex.Pattern.compile("^\\s*(?:いいえ|いえ|いや)\\s*[、,。]?\\s*");
+    private static final java.util.regex.Pattern JA_ANSWER_NO = java.util.regex.Pattern.compile("^\\s*(?:いいえ|いえ|(?:いや)+)\\s*[、,。]?\\s*");
 
     /** A leading いいえ only covers the Nepali "no" word: if the rest of the Nepali is negated too, the rest of the Japanese must be. */
     static String jaForNegCover(String ne, String ja) {
         String rest = NE_ANSWER_NO.matcher(ne).replaceFirst("");
         if (!rest.equals(ne) && nie.translator.rtranslator.jane.ir.NeAnalyzer.hasNegation(rest)) return JA_ANSWER_NO.matcher(ja).replaceFirst("");
         return ja;
+    }
+
+    private static final java.util.regex.Pattern JA_ANSWER_IYA = java.util.regex.Pattern.compile("^\\s*(?:いや)+\\s*[、,。]");
+    /** the "no" as an answer word of its own: a separator must follow (not होइन भने / होइनन् / होइन यो ...) */
+    private static final java.util.regex.Pattern NE_ANSWER_NO_ALONE = java.util.regex.Pattern.compile("^\\s*(?:होइन|हैन|अहँ|अँह|अहं)\\s*[,،।]\\s*");
+
+    /** #28: a leading いや、/ いやいや、 is the "no" of a leading होइन, only when the rest of the Nepali is not negated. */
+    static boolean answerNoKept(String ne, String ja) {
+        String rest = NE_ANSWER_NO_ALONE.matcher(ne).replaceFirst("");
+        return !rest.equals(ne) && !nie.translator.rtranslator.jane.ir.NeAnalyzer.hasNegation(rest) && JA_ANSWER_IYA.matcher(ja).find();
+    }
+
+    private static final java.util.regex.Pattern JA_SWALLOW_WHOLE = java.util.regex.Pattern.compile("丸[飲呑]み");
+    private static final java.util.regex.Pattern NE_UNCHEWED = java.util.regex.Pattern.compile("नचपाई(?:कन)?");
+
+    /** #28: नचपाई निल्नु (swallow without chewing) = 丸飲み: the only negation of the Nepali is that adverb. */
+    static boolean swallowWholeKept(String ne, String ja) {
+        if (!JA_SWALLOW_WHOLE.matcher(ja).find()) return false;
+        String rest = NE_UNCHEWED.matcher(ne).replaceAll("");
+        return !rest.equals(ne) && !nie.translator.rtranslator.jane.ir.NeAnalyzer.hasNegation(rest);
     }
 
     // every candidate of one request is checked against the same source: its IR (immutable) is analysed once per
@@ -179,10 +199,20 @@ public final class TranslationValidator {
 
     private static final java.util.regex.Pattern NE_ECHO = java.util.regex.Pattern.compile("([\\u0900-\\u0963\\u0966-\\u097F]{2,})[\\s-]?\\1");
 
+    private static final Pattern NE_SIX_MONTHS = Pattern.compile("(?<![0-9०-९.])[6६]\\s*महिना");
+
+    /** ६ महिना = 半年: the Japanese has no numeral (KanjiNumber keeps 半年 as text since magi.326), so the 6 counts as kept. */
+    static List<String> withHalfYear(String ne, String ja, List<String> jaNumbers) {
+        if (ne == null || ja == null || !ja.contains("半年") || !NE_SIX_MONTHS.matcher(ne).find()) return jaNumbers;
+        List<String> out = new ArrayList<>(jaNumbers);
+        out.add("6");
+        return out;
+    }
+
     /** ne -> ja, on IRs already built. */
     public static List<Issue> compareNeToJa(LanguageIR src, LanguageIR tgt, List<Issue> issues) {
-        checkNumbers(src.numbers, tgt.numbersNormalized, issues);   // 三人 in the output = 3 in the source
-        if (src.negated && !tgt.negated && !JA_NEG_MEANING.matcher(jaForNegCover(src.originalText, tgt.originalText)).find()) issues.add(new Issue(Kind.NEGATION_LOST, true, null));
+        checkNumbers(src.numbers, withHalfYear(src.originalText, tgt.originalText, tgt.numbersNormalized), issues);   // 三人 in the output = 3 in the source
+        if (src.negated && !tgt.negated && !JA_NEG_MEANING.matcher(jaForNegCover(src.originalText, tgt.originalText)).find() && !answerNoKept(src.originalText, tgt.originalText) && !swallowWholeKept(src.originalText, tgt.originalText)) issues.add(new Issue(Kind.NEGATION_LOST, true, null));
         if (!src.negated && tgt.negated) issues.add(new Issue(Kind.NEGATION_ADDED, false, null));
         if (NE_SCRIPT.matcher(tgt.originalText).find()) issues.add(new Issue(Kind.UNTRANSLATED_SOURCE_SCRIPT, true, null));
         // a 2-letter katakana echo word (ドキドキ) is a translation when the Nepali has an echo word too (ढुकढुक)

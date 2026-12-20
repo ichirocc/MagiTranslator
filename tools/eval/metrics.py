@@ -114,7 +114,7 @@ _NE_LETTER = "\u0900-\u0963\u0966-\u097F"
 _NE_NUMBER_VALUE = {"एक": "1", "एक्लै": "1", "दुई": "2", "तीन": "3", "चार": "4", "पाँच": "5", "सात": "7", "आठ": "8", "नौ": "9", "दश": "10", "दस": "10", "एघार": "11", "बाह्र": "12", "तेह्र": "13", "चौध": "14", "पन्ध्र": "15", "सोह्र": "16", "अठार": "18", "उन्नाइस": "19", "बीस": "20", "पच्चीस": "25", "तीस": "30", "चालीस": "40", "पचास": "50", "साठी": "60", "सत्तरी": "70", "असी": "80", "नब्बे": "90"}
 # एक in एक छिन (a moment), एक पटक (once), एक-एक / एक-अर्का (one by one, each other) ... is not a count
 _NE_ONE_IDIOM = "(?!\\s*(?:छिन|पटक|चोटि|चोटी|गाँस|किसिम|प्रकार|दम|साथ|-|‑))"
-_NE_NUMBER_WORD = re.compile("(?<![" + _NE_LETTER + "])(" + "|".join("(?<![-‑])" + w + _NE_ONE_IDIOM if w == "एक" else w for w in sorted(_NE_NUMBER_VALUE, key=len, reverse=True)) + ")(?=(?:(?<!एक)ै)?(?:वटा|ओटा|जना)?(?![" + _NE_LETTER + "]))")   # तीनवटा, दसजना: a counter suffix
+_NE_NUMBER_WORD = re.compile("(?<![" + _NE_LETTER + "])(" + "|".join("(?<![-‑])" + w + _NE_ONE_IDIOM if w == "एक" else w for w in sorted(_NE_NUMBER_VALUE, key=len, reverse=True)) + ")(?=(?:(?<!एक)ै)?(?:वटा|ओटा|जना|एस)?(?![" + _NE_LETTER + "]))")   # तीनवटा, दसजना: a counter suffix
 _NE_REPEATED = re.compile("(?<![" + _NE_LETTER + "])((" + "|".join(sorted(_NE_NUMBER_VALUE, key=len, reverse=True)) + ")(?:वटा|ओटा)?)[\\s\\-‑]+\\1(?![" + _NE_LETTER + "])")
 _NE_ORDINAL = re.compile("(?<![" + _NE_LETTER + "])(दोस्रो|तेस्रो|चौथो)(?![" + _NE_LETTER + "])")
 _NE_MULTIPLIED = re.compile("(?<![0-9.])([0-9]+(?:\\.[0-9]+)?)\\s*(सय|हजार|लाख|करोड)(?![" + _NE_LETTER + "])")
@@ -266,10 +266,10 @@ _WARI = re.compile(r"([0-9]+)割(?![引増合りか])")
 
 
 def _same_value(t):
-    """Port of KanjiNumber.sameValue: 38度2分 -> 38.2度, 8割 -> 80%, 半年 -> 6か月."""
+    """Port of KanjiNumber.sameValue: 38度2分 -> 38.2度, 8割 -> 80% (半年 stays as text, as in Java since magi.326)."""
     t = _TEMP_BU.sub(r"\1.\2度", t)
     t = _WARI.sub(lambda m: str(int(m.group(1)) * 10) + "%", t)
-    return t.replace("半年", "6か月")
+    return t
 
 
 def numbers_preserved(src, hyp, hyp_lang=None):
@@ -288,24 +288,24 @@ def numbers_preserved(src, hyp, hyp_lang=None):
 
 
 # ---------------------------------------------------------------- negation (TranslationValidator)
-JA_NEG = re.compile(r"(ない|なかった|なくて|ないで|ません|ませんでした|(?:では|じゃ)なく|ず(?=[、。に]|$)|(?<=[さかがたばまらわな])ず(?=[一-龯そすこあ])|ぬ(?=[、。]|$))")
+JA_NEG = re.compile(r"(ない|なかった|なくて|ないで|ません|ませんでした|(?:では|じゃ)なく|(?<=[ぁ-ん一-龯])ず(?=[、。に]|$)|(?<=[さかがたばまらわな])ず(?=[一-龯そすこあ])|ぬ(?=[、。]|$))")
 # 〜くない? / 〜じゃない? asks for agreement, like the Nepali tag question …होइन र? (mirrors JaAnalyzer.CONFIRM_QUESTION)
 JA_CONFIRM_QUESTION = re.compile(r"(く|じゃ|では|でわ)ない(?:ですか|でしょうか|の|かな|よね|か)?(?=[?？])")
 JA_NOT_NEGATION = re.compile(
     r"((?:少|すく|危|あぶ|切|せつ|だらし|つまら|くだら|もったい|勿体|仕方が?|しかたが?|間違い|違い|半端|きた|おさ|はか|儚|ぎこち|"
     r"情け|なさけ|頼り|たより|物足り|もの足り|ものたり|申し訳|申しわけ|そっけ|素っ気|あどけ|あっけ|呆気|味気|あじけ)な(?:い|く|かっ|さ|け)|"
-    r"汚い|幼い|ない形|必ず|死ぬ|欠かせ(?:ない|ません)|しか[^。！？、]{0,12}?(?:ない|ません|ず|なかっ)|なきゃなり(?:ません|ない)|(?:よく|いいんじゃ)ない(?=？|\?|。?$)|欠かさ(?:ず|ない)|すみません|すいません|申し訳(あり|ござい)ません|かもしれ(ない|ません)|なければ(なら|なり|いけ)(ない|ません)|なくては(なら|なり|いけ)(ない|ません)|ないと(いけ|だめ|ダメ)(ない|ません|なく|なかっ)?|ませんか(?!ら)|(?:じゃ|では)ない(?:です|でしょう)?か|ないか(?=[、]?[^。！？]{0,16}?(?:確認|見|観察|チェック|調べ|伸ばし|直し|点検|検査|測))|ないうちに|手が離せ(?:ない|ません)|変わり(?:は)?(?:ない|ありません)|(?<![一-龯])まず|はず|ずつ|ずっと|(?:し)?なきゃ(?:いけ|なら)(?:ない|ません)|ないかどうか|なくちゃ(?:いけ|なら|だめ|ダメ)(?:ない|ません)?|なくはない|ないわけには(?:いか|行か)(?:ない|ず|ん)|ないと(?=[ねな]?[。！]?$|ね)|なかったか(?=[、]?[^。！？]{0,16}?(?:どうか|確認|見|調べ|点検|チェック|測))|ないか(?=[、]?考え)|(?:いただけ|もらえ|くれ)ない(?:(?:でしょうか|ですか|か)(?=[?？。]|$)|(?=[?？]))|ない(?:ですか|でしょうか|の|かな|か)?(?=[?？])|とりあえず|相変わらず|何となく|なんとなく|間もなく|まもなく|遠慮なく|限りなく)")
+    r"汚い|幼い|ない形|必ず|死ぬ|欠かせ(?:ない|ません)|しか[^。！？、]{0,12}?(?:ない|ません|ず|なかっ)|なきゃなり(?:ません|ない)|(?:よく|いいんじゃ)ない(?=？|\?|。?$)|欠かさ(?:ず|ない)|すみません|すいません|申し訳(あり|ござい)ません|かもしれ(ない|ません|なく|なかっ)|なければ(なら|なり|いけ)(ない|ません)|なくては(なら|なり|いけ)(ない|ません)|ないと(いけ|だめ|ダメ)(ない|ません|なく|なかっ)?|ませんか(?!ら)|(?:じゃ|では)ない(?:です|でしょう)?か(?!も)|ないか(?=[、]?[^。！？]{0,16}?(?:確認|見|観察|チェック|調べ|伸ばし|直し|点検|検査|測))|ないうちに|手が離せ(?:ない|ません)|変わり(?:は)?(?:ない|ありません)|(?<![一-龯])まず|はず|ずつ|ずっと|(?:し)?なきゃ(?:いけ|なら)(?:ない|ません)|ないかどうか|なくちゃ(?:いけ|なら|だめ|ダメ)(?:ない|ません)?|なくはない|ないわけには(?:いか|行か)(?:ない|ず|ん)|ないと(?=[ねな]?[。！]?$|ね)|なかったか(?=[、]?[^。！？]{0,16}?(?:どうか|確認|見|調べ|点検|チェック|測))|ないか(?=[、]?考え)|(?:いただけ|もらえ|くれ)ない(?:(?:でしょうか|ですか|か)(?=[?？。]|$)|(?=[?？]))|ない(?:ですか|でしょうか|の|かな|か)?(?=[?？])|とりあえず|相変わらず|何となく|なんとなく|間もなく|まもなく|遠慮なく|限りなく)")
 NE_NEG_WORD = re.compile(r"(छैन|छैनन्|छैनौं|छैनौ|होइन|होइनन्|हुँदैन|हुन्न|दैन|दैनन्|दैनौं|दैनौ|दिनँ|दिनौं|दिनौ|हुन्नँ|न्नँ)[ँं]?(?:थ्यो|थे|थिन्|थ्यौं)?$")
 NE_NEG_NN = re.compile(r"[\u093E-\u094C\u0901\u0902]न्नँ?$")
 NE_NN_NOT_NEGATION = {"भिन्न", "विभिन्न", "खिन्न", "छिन्न", "छिन्नभिन्न", "सुन्न", "किन्न", "बुन्न", "चिन्न", "थुन्न"}
 NE_TAG_QUESTION = re.compile(r"[,،]?\s*(?:होइन|हैन)\s*(?:र|त|नि)?\s*[?？]")
 NE_ALTERNATIVE = re.compile(r"(\S+)\s+कि\s+\S+")
 # magi.180: तातो त छैन (नि)? = 熱くないですか？ (agreement, as JA_CONFIRM_QUESTION); …थिएन र? = 〜ましたよね (mirrors NeAnalyzer)
-NE_CONFIRM_QUESTION = re.compile(r"त\s+छैन\s*(?:नि|र)?\s*[?？]|(?:थिएन|छैन)\s*र\s*[?？]")
+NE_CONFIRM_QUESTION = re.compile(r"(?<![\u0900-\u0963\u0966-\u097F])त\s+छैन\s*(?:नि|र)?\s*[?？]|(?:थिएन|छैन)\s*र\s*[?？]")
 # negative past: गएन / आएन / गरेन (3rd person), गइनँ / गरिनँ (1st/2nd person); loanwords in े+न listed
 NE_NEG_PAST = re.compile("(?:[एइ]न|ेन|िनँ|िनन्|िनौं|िनौ)(?:ँ|न्|ौं|ौँ|ौ)?(?:छ)?$")
 NE_NEG_PAST_NOT = {"येन", "ट्रेन", "प्लेन", "ब्रेन", "स्पेन", "चेन", "लेन", "सेन", "मेन", "जेन", "डेन", "केन", "पेन", "टेन",
-                   "हेन", "क्रेन", "भेन", "सुमिमासेन", "ब्योउइन", "ब्योइन"}
+                   "हेन", "क्रेन", "भेन", "चिकेन", "सुमिमासेन", "ब्योउइन", "ब्योइन"}
 NE_NEG_PREFIX = re.compile(r"^न(?:[क-ह]|[अआइईउऊएऐओऔ])")
 NE_NOT_NEGATION = ("नमस्ते", "नमस्कार", "नर्भस", "नली", "नयाँ", "नजिक", "नदी", "नक्सा", "नक्शा", "नम्बर", "नरम", "नर्स", "नवीकरण", "नलको", "नलमा", "नलबाट", "नलका", "नलले", "नसा",
                    "नक्कली", "नतिजा", "नर्सरी", "नगरपालिका", "नगरमा", "नगरको", "नगरका", "नगरले", "नगरबाट", "नगरवासी",
@@ -343,7 +343,7 @@ def antonym_swapped(src, hyp, src_lang):
 
 
 NE_ANSWER_NO = re.compile(r"^\s*(?:होइन|हैन|अहँ|अँह|अहं)\s*[,،।]?\s*")
-JA_ANSWER_NO = re.compile(r"^\s*(?:いいえ|いえ|いや)\s*[、,。]?\s*")
+JA_ANSWER_NO = re.compile(r"^\s*(?:いいえ|いえ|(?:いや)+)\s*[、,。]?\s*")
 
 
 def _ja_for_neg_cover(ne, ja):
@@ -353,6 +353,32 @@ def _ja_for_neg_cover(ne, ja):
     if rest != ne and ne_has_negation(rest):
         return JA_ANSWER_NO.sub("", ja, count=1)
     return ja
+
+
+# Java \s is ASCII only ([ \t\n\x0b\f\r]); Python \s also matches U+3000 / NBSP: the #28 patterns spell the class out
+JA_ANSWER_IYA = re.compile(r"^[ \t\n\x0b\f\r]*(?:いや)+[ \t\n\x0b\f\r]*[、,。]")
+# the "no" as an answer word of its own: a separator must follow (not होइन भने / होइनन् / होइन यो ...)
+NE_ANSWER_NO_ALONE = re.compile(r"^[ \t\n\x0b\f\r]*(?:होइन|हैन|अहँ|अँह|अहं)[ \t\n\x0b\f\r]*[,،।][ \t\n\x0b\f\r]*")
+
+
+def _answer_no_kept(ne, ja):
+    """Port of TranslationValidator.answerNoKept: a leading いや、/ いやいや、 is the "no" of a leading होइन,
+    only when the rest of the Nepali is not negated."""
+    rest = NE_ANSWER_NO_ALONE.sub("", ne, count=1)
+    return rest != ne and not ne_has_negation(rest) and bool(JA_ANSWER_IYA.search(ja))
+
+
+JA_SWALLOW_WHOLE = re.compile("丸[飲呑]み")
+NE_UNCHEWED = re.compile("नचपाई(?:कन)?")
+
+
+def _swallow_whole_kept(ne, ja):
+    """Port of TranslationValidator.swallowWholeKept: नचपाई निल्नु (swallow without chewing) = 丸飲み,
+    when that adverb is the only negation of the Nepali."""
+    if not JA_SWALLOW_WHOLE.search(ja):
+        return False
+    rest = NE_UNCHEWED.sub("", ne)
+    return rest != ne and not ne_has_negation(rest)
 
 
 NE_WORD = re.compile("[ऀ-ॣ०-ॿ]+")  # excludes danda । ॥
@@ -377,7 +403,7 @@ def _ne_loan_ending(w):
 
 
 _NE_DOUBLE_NEG = re.compile(r"नभई(?:कन)?\s+नहुने")
-_NE_FREELY = re.compile(r"(?:स[ङं]कोच|सङ्कोच)\s*नमानी(?:कन)?|नहिचकिचाई(?:कन)?|नरोकी(?:कन)?")  # "freely" / "without pause": adverbs
+_NE_FREELY = re.compile(r"(?:स[ङं]कोच|सङ्कोच)\s*नमानी(?:कन)?|नहिचकिचाई(?:कन)?|(?<!जबरजस्ती )नरोकी(?:कन)?")  # "freely" / "without pause": adverbs
 
 
 def ne_has_negation(ne):
@@ -458,7 +484,7 @@ NE_QUESTION = re.compile(
     r"(\?|？|को हो|(?<![ऀ-ॣ०-ॿ])(?:के|किन|कसरी|कस्तो|कस्ती|कस्ता|कुन|कुनचाहिँ|कुनचाहिं|कहाँ\S*|"
     r"कति(?!पय)\S*|कहिले(?!काहीं|काहीँ|काहिँ|काहिं))(?![ऀ-ॣ०-ॿ]))")
 
-_JA_WH = [("TIME_OCLOCK", re.compile("何時(?![間代])")), ("COUNT_PERSON", re.compile("何人")), ("PRICE", re.compile("いくら")),
+_JA_WH = [("TIME_OCLOCK", re.compile("何時(?![間代])")), ("COUNT_PERSON", re.compile("何人(?!分も(?![らっりどうちとつ]))")), ("PRICE", re.compile("いくら")),
           ("WHO", re.compile("(?:誰|だれ|どなた)(?![かも])")), ("WHERE", re.compile("どこ(?![かも])(?!の[^。？?]{0,8}でも)")),
           ("WHEN", re.compile("いつ(?![かも])(?![^。？?]{0,10}ても)")), ("WHY", re.compile("(?:なぜ|どうして(?!も|い|る)|なんで(?!す|しょう))")),
           ("HOW", re.compile("(?:どうやって|どのように|どうすれば)")), ("WHICH", re.compile("(?:どれ|どの(?!よう|くらい|ぐらい|位)|どちら|どっち)(?![かも])"))]
@@ -480,11 +506,11 @@ _NE_WH_COVER = [("TIME_OCLOCK", _ne_word(r"बजे\S*|बज्यो|बे�
                 ("WHERE", _ne_word(r"कहाँ\S*|कता\S*|कुन ठाउँ\S*")), ("WHEN", _ne_word(r"कहिले\S*|कुन दिन\S*|कति बेला|कति बजे|कतिखेर\S*|कुन बेला\S*")),
                 ("WHY", _ne_word(r"किन|कारण\S*|कसरी")), ("HOW", _ne_word(r"कसरी|के गर\S*")), ("WHICH", _ne_word(r"कुन\S*|कुनचाहिँ|कुनचाहिं|कि\s.+\sकि|कति\S*|कस्तो\S*|कता\S*|कहाँ\S*|के|\S+\sकि\s.+[?？]"))]
 _JA_MOD = [("OBLIGATION", re.compile("(なければ(なら|なり|いけ)|なくては(なら|なり|いけ)|ないと(いけ|だめ|ダメ)|なきゃ|なくちゃ|べき)")),
-           ("REQUEST", re.compile("(ください|下さい|[てで](くれ(?:ませんか|ますか|る[?？か]|ない[?？か]|るかな|ないかな|[。！!？?]|$)|ちょうだい|もらえ(?:ませんか|ますか|る[?？か]|ない[?？か]|るかな|ないかな)|いただけ(?:ませんか|ますか|る[?？か]|ない[?？か]|るかな|ないかな))|(?<!よろしく)お願い(?!し(?:まし|てい|た)|する(?:か|の)|でき(?:ます|る)(?![か?？])))")),
+           ("REQUEST", re.compile("(ください|下さい|(?:て|(?<!どこ)で)(くれ(?:ませんか|ますか|る(?:[?？]|か(?!ら))|ない(?:[?？]|か(?!ら))|るかな|ないかな|[。！!？?]|$)|ちょうだい|もらえ(?:ませんか|ますか|る(?:[?？]|か(?!ら))|ない(?:[?？]|か(?!ら))|るかな|ないかな)|いただけ(?:ませんか|ますか|る(?:[?？]|か(?!ら))|ない(?:[?？]|か(?!ら))|るかな|ないかな))|(?<!よろしく)お願い(?!し(?:まし|てい|た)|する(?:か|の)|でき(?:ます|る)(?![か?？])))")),
            ("CONJECTURE", re.compile("(でしょう(?!か)|だろう|かもしれ|と思い|と思う|みたい|らしい|はず)")),
            ("PERMISSION", re.compile("[てで]も(いい|良い|よい|大丈夫|かまわ|構わ)"))]
 _NE_MOD = [("OBLIGATION", re.compile("(पर्दो|न\\S+[िीइई]\\s+हुँदैन|पर्छ|पर्छन्|पर्ने|पर्यो|पर्‍यो|पर्थ्यो|पर्दछ|पर्नेछ|पर्नुहुन्छ|नुपर|चाहिन्छ|अनिवार्य)")),
-           ("REQUEST", re.compile("(नुहोस्|नुस्|नुहोला|होस्|देऊ|देउ|दिनु|कृपया|अनुरोध|सक्नुहुन्छ|नुहुन्छ\\s*(?:कि\\s*)?\\?|सक्छौ|दिन्छौ|दिन्छ्यौ|(?:पाउँछु|सक्छु)\\s*कि|मिल्छ\\s*\\?|(?:ौं|ौँ|औं|औँ)(?=\\s*(?:है|न|कि)?\\s*[।?!]?\\s*$)|(?<=[" + _NE_CH + "])ऊ(?![" + _NE_CH + "])|(?<=[" + _NE_CH + "])ओ(?![" + _NE_CH + "]))")),
+           ("REQUEST", re.compile("(नुहोस्|नुस्|नुहोला|होस्|देऊ|देउ|दिनु|कृपया|अनुरोध|सक्नुहुन्छ|नुहुन्छ\\s*(?:कि\\s*)?\\?|सक्छौ|दिन्छौ|दिन्छ्यौ|(?:(?<=[्उ])|(?<=खा|ला|दि|लि|हु|धु|रु|छु))नू(?=(?:[ \\t\\n\\x0b\\f\\r]+(?:न|है|ल))?[ \\t\\n\\x0b\\f\\r]*[।?!]?[ \\t\\n\\x0b\\f\\r]*\\Z)|(?:पाउँछु|सक्छु)\\s*कि|मिल्छ\\s*\\?|(?:ौं|ौँ|औं|औँ)(?=\\s*(?:है|न|कि)?\\s*[।?!]?\\s*$)|(?<=[" + _NE_CH + "])ऊ(?![" + _NE_CH + "])|(?<=[" + _NE_CH + "])ओ(?![" + _NE_CH + "]))")),
            ("CONJECTURE", re.compile("(होला|ला(?![" + _NE_CH + "])|सक्छ|सक्छन्|जस्तो|जस्तै|लाग्छ|लाग्यो|ठान्छु|सायद|शायद|पक्का|हुनुपर्छ|होइन र)")),
            ("PERMISSION", re.compile("(हुन्छ|सकिन्छ|सक्नुहुन्छ|सक्छ|ठीक|ठिक|अनुमति|पाइन्छ|पर्दैन|मिल्छ)"))]
 # past in form only: set phrases (ありがとうございました, お疲れさまでした, かしこまりました ...) and the explanatory
@@ -598,6 +624,16 @@ def _ne_loop(ne):
             if w[i + n:i + 2 * n] == g and w[i + 2 * n:i + 3 * n] == g:
                 return " ".join(g)
     return None
+
+
+_NE_SIX_MONTHS = re.compile(r"(?<![0-9०-९.])[6६][ \t\n\x0b\f\r]*महिना")
+
+
+def _with_half_year(ne, ja, ja_numbers):
+    """Port of TranslationValidator.withHalfYear: ६ महिना = 半年, which has no numeral."""
+    if "半年" in ja and _NE_SIX_MONTHS.search(ne):
+        return list(ja_numbers) + ["6"]
+    return ja_numbers
 
 
 def _check_numbers(a, b, issues):
@@ -752,8 +788,8 @@ def validate(src, hyp, direction, required_targets=None):
             issues.append(("CURRENCY_MISMATCH", True, "युआन"))
         return issues
     s, t = analyze_ne(src), analyze_ja(hyp)
-    _check_numbers(s["numbers"], t["numbers_norm"], issues)
-    if s["negated"] and not t["negated"] and not JA_NEG_MEANING.search(_ja_for_neg_cover(src, hyp)):
+    _check_numbers(s["numbers"], _with_half_year(src, hyp, t["numbers_norm"]), issues)
+    if s["negated"] and not t["negated"] and not JA_NEG_MEANING.search(_ja_for_neg_cover(src, hyp)) and not _answer_no_kept(src, hyp) and not _swallow_whole_kept(src, hyp):
         issues.append(("NEGATION_LOST", True, None))
     if t["negated"] and not s["negated"]:
         issues.append(("NEGATION_ADDED", False, None))

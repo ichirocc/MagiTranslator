@@ -33,12 +33,12 @@ public final class NeAnalyzer {
     // tag question ("…, होइन?" = "…, right?") and "X कि Y-दैन" ("whether or not") are not negated statements
     private static final Pattern TAG_QUESTION = Pattern.compile("[,،]?\\s*(?:होइन|हैन)\\s*(?:र|त|नि)?\\s*[?？]");
     /** magi.180: तातो त छैन (नि)? = 熱くないですか？ (asks for agreement, as 〜くない？ in JaAnalyzer); …थिएन र? = 〜ましたよね */
-    private static final Pattern CONFIRM_QUESTION = Pattern.compile("त\\s+छैन\\s*(?:नि|र)?\\s*[?？]|(?:थिएन|छैन)\\s*र\\s*[?？]");
+    private static final Pattern CONFIRM_QUESTION = Pattern.compile("(?<![\\u0900-\\u0963\\u0966-\\u097F])त\\s+छैन\\s*(?:नि|र)?\\s*[?？]|(?:थिएन|छैन)\\s*र\\s*[?？]");
     private static final Pattern ALTERNATIVE = Pattern.compile("(\\S+)\\s+कि\\s+\\S+");
     // negative past: गएन / आएन / गरेन / गरेनन् (3rd person), गइनँ / गरिनँ / गइनौं (1st/2nd person).
     // The bare ि+न ending is "day"-like (दिन, बिन) so it only counts with ँ / न् / ौं; loanwords in े+न are listed.
     private static final Pattern NEG_PAST = Pattern.compile("(?:[एइ]न|ेन|िनँ|िनन्|िनौं|िनौ)(?:ँ|न्|ौं|ौँ|ौ)?(?:छ)?$");
-    private static final List<String> NEG_PAST_NOT = Arrays.asList("येन", "ट्रेन", "प्लेन", "ब्रेन", "स्पेन", "चेन", "लेन", "सेन", "मेन", "जेन", "डेन", "केन", "पेन", "टेन", "हेन", "क्रेन", "भेन", "सुमिमासेन", "ब्योउइन", "ब्योइन");
+    private static final List<String> NEG_PAST_NOT = Arrays.asList("येन", "ट्रेन", "प्लेन", "ब्रेन", "स्पेन", "चेन", "लेन", "सेन", "मेन", "जेन", "डेन", "केन", "पेन", "टेन", "हेन", "क्रेन", "भेन", "चिकेन", "सुमिमासेन", "ब्योउइन", "ब्योइन");
     // न- before a consonant (नगर्नुहोस्, नजानु) or an independent vowel (नआउनु, नआएको)
     private static final Pattern NEG_PREFIX = Pattern.compile("^न(?:[क-ह]|[अआइईउऊएऐओऔ])");
     // nouns / adjectives / names that start with न + consonant. Matched as prefixes, so they must not
@@ -80,7 +80,7 @@ public final class NeAnalyzer {
 
     // modality cover: lenient (any accepted form passes)
     private static final Pattern OBLIGATION = Pattern.compile("(पर्दो|न\\S+[िीइई]\\s+हुँदैन|पर्छ|पर्छन्|पर्ने|पर्यो|पर्‍यो|पर्थ्यो|पर्दछ|पर्नेछ|पर्नुहुन्छ|नुपर|चाहिन्छ|अनिवार्य)");
-    private static final Pattern REQUEST = Pattern.compile("(नुहोस्|नुस्|नुहोला|होस्|देऊ|देउ|दिनु|कृपया|अनुरोध|सक्नुहुन्छ|नुहुन्छ\\s*(?:कि\\s*)?\\?|सक्छौ|दिन्छौ|दिन्छ्यौ|(?:पाउँछु|सक्छु)\\s*कि|मिल्छ\\s*\\?|(?:ौं|ौँ|औं|औँ)(?=\\s*(?:है|न|कि)?\\s*[।?!]?\\s*$)|(?<=[" + NE_CH + "])ऊ(?![" + NE_CH + "])|(?<=[" + NE_CH + "])ओ(?![" + NE_CH + "]))");   // खाऊ / आओ, not the pronoun ऊ
+    private static final Pattern REQUEST = Pattern.compile("(नुहोस्|नुस्|नुहोला|होस्|देऊ|देउ|दिनु|कृपया|अनुरोध|सक्नुहुन्छ|नुहुन्छ\\s*(?:कि\\s*)?\\?|सक्छौ|दिन्छौ|दिन्छ्यौ|(?:(?<=[्उ])|(?<=खा|ला|दि|लि|हु|धु|रु|छु))नू(?=(?:\\s+(?:न|है|ल))?\\s*[।?!]?\\s*\\z)|(?:पाउँछु|सक्छु)\\s*कि|मिल्छ\\s*\\?|(?:ौं|ौँ|औं|औँ)(?=\\s*(?:है|न|कि)?\\s*[।?!]?\\s*$)|(?<=[" + NE_CH + "])ऊ(?![" + NE_CH + "])|(?<=[" + NE_CH + "])ओ(?![" + NE_CH + "]))");   // खाऊ / आओ, not the pronoun ऊ
     private static final Pattern CONJECTURE = Pattern.compile("(होला|ला(?![" + NE_CH + "])|सक्छ|सक्छन्|जस्तो|जस्तै|लाग्छ|लाग्यो|ठान्छु|सायद|शायद|पक्का|हुनुपर्छ|होइन र)");
     private static final Pattern PERMISSION = Pattern.compile("(हुन्छ|सकिन्छ|सक्नुहुन्छ|सक्छ|ठीक|ठिक|अनुमति|पाइन्छ|पर्दैन|मिल्छ)");
     /** past, perfect and negative past (गयो, गए, गएका छन्, थियो, गर्नुभयो, गएन). Vowel-sign ए (गरे) is not
@@ -100,7 +100,7 @@ public final class NeAnalyzer {
     }
 
     private static final Pattern DOUBLE_NEG = Pattern.compile("नभई(?:कन)?\\s+नहुने");
-    private static final Pattern FREELY = Pattern.compile("(?:स[ङं]कोच|सङ्कोच)\\s*नमानी(?:कन)?|नहिचकिचाई(?:कन)?|नरोकी(?:कन)?");   // "freely" / "without pause": adverbs
+    private static final Pattern FREELY = Pattern.compile("(?:स[ङं]कोच|सङ्कोच)\\s*नमानी(?:कन)?|नहिचकिचाई(?:कन)?|(?<!जबरजस्ती )नरोकी(?:कन)?");   // "freely" / "without pause": adverbs
 
     public static boolean hasNegation(String ne) {
         String t = ALTERNATIVE.matcher(CONFIRM_QUESTION.matcher(TAG_QUESTION.matcher(IrText.nfc(ne)).replaceAll("")).replaceAll("")).replaceAll("$1").replace("काम नलाग्ने", "");   // "useless" = waste products
