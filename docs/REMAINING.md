@@ -1,4 +1,42 @@
-# 残件一覧（2026-12-17 更新）
+# 残件一覧（2026-12-20 更新）
+
+## 引き継ぎ（2026-12-20、main = magi.410 / versionCode 436）
+新しい会話はここから読む。直近の修正の詳細は `docs/spec_v2/21_device_log_review_v2_5.md` の §121〜§123。
+
+### 直近に入れたもの（すべて既定オフ・実機で未計測）
+| 版 | 設定キー | 内容 |
+|---|---|---|
+| magi.408 | latencyGuards | 自動モードで10秒を超えた録音を切る／PLaMo が文を落としても HY-MT に切り替えず PLaMo の訳を使う（HY-MT で36秒の待ちを防ぐ） |
+| magi.408 | dualGuard（拡張） | 確からしさが低い Parakeet より Whisper の日本語を優先する／「Bạn chơi, b」のような途中で切れた語を捨てる |
+| magi.409 | speculateAsr | 自動モードで無音が300ミリ秒続いた時点で Parakeet に先に聞き取らせ、話し終わりの判定を待つ時間を短くする（parakeetFirstDual に依存） |
+| magi.410 | なし（常に有効） | 話題別の並び替えでも利用者の優先語を先頭に保つ／自動モードの録音終了ログで回数が0,0になるのを修正／「・」で区切ったカタカナの歌詞を翻訳しない（dualGuard オン時） |
+
+### 実機での計測待ち（利用者にお願いする）
+| # | 項目 | やること | 見るログ |
+|---|---|---|---|
+| H1 | speculateAsr | 自動モード・2言語で、オンとオフをそれぞれ10〜20分使う | `speculate: hit/miss/skipped`、`metrics : timeline` の cut→recognised の差 |
+| H2 | latencyGuards / dualGuard | 同じ条件でオンにする | `sentence dropped: PLaMo's answer kept`、`part cap`、`not used` |
+| H3 | 認識待ちの詰まり | H1・H2 のログを見てから判断する | `queue : recognition waited` の behind |
+| H4 | mic_ab | テレビの音が大きい場面で録音する。静かな室内では閾値（96〜145）が B の上限1200に届かず、A=B になるのは仕様 | `mic_ab gate` |
+| H5 | speechTimeout | 任意：1000ミリ秒から700ミリ秒に下げて試す | timeline |
+
+### アプリでは直せない（理由つき）
+- テレビ・広告の音声：本物の人の声なので、話者を見分ける仕組みがないと区別できない。
+- PLaMo の「cụ」の入りすぎや誤訳、短い文に内容を足す（例：12-20 15:06「あげました。」→「Tôi đã cho cụ ăn xong rồi.」）：会話の履歴が無い初回の訳でも出るので、PLaMo 本体か個人用の追加学習（personal_lora）の偏りが原因。直すには reboot_v4（FieldReg-48・学習データ）側の対応が必要。
+- 話し途中で文を切る・話しながら画面に出す：Parakeet は1フレーズに1.5〜3秒かかり、残りの待ちは約0.7秒しかない。話している間に認識すると認識器と CPU がふさがり、この端末では速くならない。
+
+### 利用者側の作業
+- 名前ヒントに「大槻」を追加する（名前は端末の設定にだけ入れ、リポジトリには入れない）。
+- 不要になったブランチを削除する（claude/magi401〜410、magi406-asr-guards、magi407-retire-flags、magi408-fixes、magi409-speculate、magi410-remaining、plamo-app-roles、roles-desk、dict-roles、handoff-410 など）。この会話からは削除できない。
+
+### 作業ルール（要点）
+- 1タスク1ブランチ（名前は `claude/` で始める。そうしないと CI が走らない）。PR は作らない。修正は §として上記の docs に記録する。
+- アプリを変えたら versionName `3.0.0-magi.NNN` と versionCode を上げる。docs だけの変更では上げない。
+- ブランチの Release Build が成功してから main にマージし、main の CI も確認する。別の会話も main に push するので、最新の版と §番号を先に確認する。
+- 新機能は既定オフで入れ、計測してから採用する。役目を終えたフラグは AdoptedFlags に移す。
+- アプリに読み上げ（TTS）機能は無い。「トランシーバモード」は無い（WalkieTalkieFragment はクラス名だけ）。
+- APIキー・個人データ・利用者や家族の実名をリポジトリに入れない。
+
 
 ## 方針（2026-12-01 ユーザー決定）
 - **C++ は中止し Rust のみにする。** アプリのネイティブコードは rtranslator-native（Rust）だけ。C++ NDK ライブラリと onnxruntime-android のビルドは廃止（`app/src/main/cpp` は Rust 移植を照合する参照として残すが、ビルドしない）。
