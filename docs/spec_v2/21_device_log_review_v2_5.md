@@ -1201,3 +1201,8 @@ magi.371 のコミットが §83 を挙げていたが、本文が書かれて�
 - D（dualGuard）：採用される行の Whisper スコアが -1.2 未満で、日本語行に -0.8 以上の Parakeet の文がなければ訳さない（08:53:15 vi 幻覚 -1.27、08:55:23 ja -1.44＋Parakeet -0.90）。ネパール語は従来の規則のまま。
 - E：設定画面は「アプリ表示中」に数えられ、録音が続いてテレビの歌を6本切り出した。設定画面を開いたら録音をすぐ止め、会話画面に戻ると再開する（VoiceTranslationService）。
 - 未対応：08:49:08 の破棄（実音声が不明）、Gemini 日本語認識が使われない件（要コード確認）、`recording end` のカウンタ 0,0（表示のみ）。
+
+## §120 役目を終えたフラグの整理（magi.407）
+
+オーナー 12-20「役目が終えたフラグは削除する」。追加以来初期値オンで、一度も切られていない4つを `AdoptedFlags.ALWAYS_ON`（常にオン・画面に出さない。コードは残す）へ：parakeetJa、parakeetNameBoost、parakeetParallel、earlySourceBubble。
+残したもの：評価中（countingFix、cpuThreadBudget、parakeetFirstDual、dualGuard、asrTopicTerms、sceneControl ほか初期値オフの改善）、A/B 用（abCompare*：結果がまだ出ていない）、利用者のもの（markRecognition など KEPT）。
