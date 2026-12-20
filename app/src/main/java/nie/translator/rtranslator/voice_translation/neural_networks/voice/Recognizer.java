@@ -2755,6 +2755,17 @@ public class Recognizer extends NeuralNetworkApi {
         return t.isEmpty() || "(（「『[".indexOf(t.charAt(0)) >= 0;
     }
 
+    /** magi.410: a text in quotes (closed or not) of only katakana words joined by at least two ・ */
+    static boolean katakanaLyrics(String t) {
+        if (t == null) return false;
+        String u = t.trim();
+        if (!u.startsWith("「")) return false;
+        u = u.replaceAll("^「|」?[。.!！?？]*$", "");
+        int dots = 0;
+        for (int i = 0; i < u.length(); i++) if (u.charAt(i) == '・') dots++;
+        return dots >= 2 && u.matches("[\\u30A0-\\u30FF\\s]+");
+    }
+
     /** magi.408: a row ending in a lone letter after a comma (「Bạn chơi, b」): a word cut by the repeating-tail stop */
     static boolean cutWord(String t) {
         return t != null && java.util.regex.Pattern.compile("[,、]\\s*\\p{L}\\s*$").matcher(t.trim()).find();
@@ -2882,6 +2893,10 @@ public class Recognizer extends NeuralNetworkApi {
         //was translated. Neither row is used (Nepali has its own rules)
         if (guard && !"ne".equals(bareLanguage(languageCode1)) && !"ne".equals(bareLanguage(languageCode2))) {
             //magi.408 (device 12-20 09:49:55, 09:54:11): 「Bạn chơi, b」 and 「Bây giờ, b」 were translated with the stray letter
+            //magi.410 (device 12-20 08:56:53, an English song on TV): 「アイブ・ウォー・アイブ・ウォー・アイジュース・ワンコー」
+            //was translated. Katakana words joined by ・ in quotes: lyrics written out, not speech
+            if (katakanaLyrics(text1)) { android.util.Log.i("result", "row 1 looks like song lyrics: not used"); text1 = UNDEFINED_TEXT; }
+            if (katakanaLyrics(text2)) { android.util.Log.i("result", "row 2 looks like song lyrics: not used"); text2 = UNDEFINED_TEXT; }
             if (cutWord(text1)) { android.util.Log.i("result", "row 1 ends in a cut word: not used"); text1 = UNDEFINED_TEXT; }
             if (cutWord(text2)) { android.util.Log.i("result", "row 2 ends in a cut word: not used"); text2 = UNDEFINED_TEXT; }
             boolean g1 = text1 == null || UNDEFINED_TEXT.equals(text1), g2 = text2 == null || UNDEFINED_TEXT.equals(text2);

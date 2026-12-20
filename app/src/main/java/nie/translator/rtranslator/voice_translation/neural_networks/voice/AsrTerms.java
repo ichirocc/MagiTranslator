@@ -12,8 +12,25 @@ public final class AsrTerms {
     /** one list (ParakeetJa rebuilds its table only when it gets another) */
     private static final List<String> CARE = Collections.unmodifiableList(java.util.Arrays.asList(AsrArbiter.CARE_WORDS));
 
+    /** magi.410: how many terms at the head of the list are the user's priority words (#!jane asr-priority) */
+    private static volatile int priority = 0;
+
     public static void set(List<String> japanese) {
+        set(japanese, 0);
+    }
+
+    public static void set(List<String> japanese, int priorityCount) {
         terms = japanese == null ? null : Collections.unmodifiableList(new java.util.ArrayList<>(japanese));
+        priority = japanese == null ? 0 : Math.max(0, Math.min(priorityCount, japanese.size()));
+    }
+
+    /** magi.410: the topic order (asrTopicTerms) after the priority words, which stay first */
+    static List<String> topicOrdered(List<String> base, int head, long nowMillis) {
+        if (head <= 0 || head > base.size()) return AsrTopicTerms.order(base, nowMillis);
+        List<String> rest = AsrTopicTerms.order(base.subList(head, base.size()), nowMillis);
+        List<String> out = new java.util.ArrayList<>(base.subList(0, head));
+        out.addAll(rest);
+        return out;
     }
 
     /** magi.338: the dictionary terms alone (no context words), for the context log */
@@ -25,7 +42,8 @@ public final class AsrTerms {
     static List<String> get() {
         List<String> t = terms;
         List<String> base = t != null && !t.isEmpty() ? t : CARE;
-        base = AsrTopicTerms.order(base, System.currentTimeMillis());   //magi.369: the topic decides what fits the 800
+        //magi.369: the topic decides what fits the 800. magi.410: the user's priority words stay ahead of the topic
+        base = t != null && !t.isEmpty() && AsrTopicTerms.enabled ? topicOrdered(base, priority, System.currentTimeMillis()) : AsrTopicTerms.order(base, System.currentTimeMillis());
         if (!AsrContextTerms.enabled) return base;
         //magi.332: the words of the last minutes first (the native table keeps at most ParakeetHotwords.MAX_TERMS)
         List<String> ctx = AsrContextTerms.get().terms(System.currentTimeMillis(), base);   //magi.338: dictionary terms heard

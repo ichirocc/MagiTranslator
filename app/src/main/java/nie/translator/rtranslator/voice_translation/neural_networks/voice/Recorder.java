@@ -931,7 +931,8 @@ public class Recorder {
         Log.d(TAG, "recording end: " + (silentTail ? "silence after the last cut, nothing sent" : data.length * 1000L / Math.max(1, sampleRate) + " ms sent")
                 + (phraseCutMillis > 0 ? ", " + (endNow - phraseCutMillis) + " ms after the last cut" : "")
                 + (manualLastSpeechMillis > 0 ? ", quiet " + (endNow - manualLastSpeechMillis) + " ms" : "")
-                + ", speech reads " + partSpeechReads + ", voiced reads " + partVoicedReads);   //magi.216
+                + ", speech reads " + (isManualMode ? partSpeechReads : autoSpeechReads)
+                + ", voiced reads " + (isManualMode ? partVoicedReads : autoVoicedReads));   //magi.216 (magi.410: the automatic counts)
         //magi.220: the timeline of what is handed on to be recognised (the part's first speech, its end)
         if (!silentTail && data.length > 0) {
             long first = isManualMode ? (partSpeechStartMillis > phraseCutMillis ? partSpeechStartMillis : 0) : autoSpeechStartMillis;
