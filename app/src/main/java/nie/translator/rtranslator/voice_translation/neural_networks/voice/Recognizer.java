@@ -2597,6 +2597,13 @@ public class Recognizer extends NeuralNetworkApi {
         if (ParakeetJa.shadow(global) || p.isEmpty() || r.score < MIN_SCORE) return false;
         //magi.391 (device 12-19 06:28:48): Whisper "スタッフをストレッチしてください。" (16 letters), Parakeet "打算を。" (3):
         //Parakeet kept a sliver of the part and it was translated as the whole. Far shorter than Whisper's row: Whisper's kept
+        //magi.408 (setting dualGuard; device 12-20 09:41:49): Parakeet unsure (「あーまー」) replaced Whisper's real Japanese
+        //(「お母さん、お母さん。」 -1.00). Whisper's row, not a bracketed sound label, at least WHISPER_KEEP_OVER_UNSURE: kept
+        if (ParakeetJa.dualGuard(global) && r.score < ParakeetJa.FIRST_DUAL_MIN_SCORE && score[0] >= WHISPER_KEEP_OVER_UNSURE
+                && !bracketed(w)) {
+            android.util.Log.i("parakeet_ja", "two-language part: Parakeet unsure, Whisper's row (" + Math.round(score[0] * 100) / 100.0 + ") kept");
+            return false;
+        }
         if (tooShortBeside(p, w)) {
             android.util.Log.i("parakeet_ja", "two-language part: Parakeet's text far shorter than Whisper's, Whisper's row kept");
             return false;
@@ -2679,6 +2686,19 @@ public class Recognizer extends NeuralNetworkApi {
 
     /** magi.406: the row the service takes scored below this (Whisper), with no sure Parakeet text for it: not used */
     static final double DUAL_LOW_SCORE = -1.2;
+    /** magi.408: Whisper's Japanese row this sure is kept over an unsure Parakeet text */
+    static final double WHISPER_KEEP_OVER_UNSURE = -1.05;
+
+    /** magi.408: Whisper's sound labels and quoted lines: 「(小声)」「「おう、」 */
+    static boolean bracketed(String w) {
+        String t = w == null ? "" : w.trim();
+        return t.isEmpty() || "(（「『[".indexOf(t.charAt(0)) >= 0;
+    }
+
+    /** magi.408: a row ending in a lone letter after a comma (「Bạn chơi, b」): a word cut by the repeating-tail stop */
+    static boolean cutWord(String t) {
+        return t != null && java.util.regex.Pattern.compile("[,、]\\s*\\p{L}\\s*$").matcher(t.trim()).find();
+    }
     /** magi.406: a Parakeet text for the Japanese row at least this sure keeps the row */
     static final double DUAL_PARAKEET_KEEP = -0.8;
 
@@ -2801,6 +2821,9 @@ public class Recognizer extends NeuralNetworkApi {
         //and translated; 08:55:23: Vietnamese speech, Whisper's Japanese row -1.44 beat -1.55 and Parakeet's -0.90 text
         //was translated. Neither row is used (Nepali has its own rules)
         if (guard && !"ne".equals(bareLanguage(languageCode1)) && !"ne".equals(bareLanguage(languageCode2))) {
+            //magi.408 (device 12-20 09:49:55, 09:54:11): 「Bạn chơi, b」 and 「Bây giờ, b」 were translated with the stray letter
+            if (cutWord(text1)) { android.util.Log.i("result", "row 1 ends in a cut word: not used"); text1 = UNDEFINED_TEXT; }
+            if (cutWord(text2)) { android.util.Log.i("result", "row 2 ends in a cut word: not used"); text2 = UNDEFINED_TEXT; }
             boolean g1 = text1 == null || UNDEFINED_TEXT.equals(text1), g2 = text2 == null || UNDEFINED_TEXT.equals(text2);
             if (!g1 || !g2) {
                 boolean firstWins = !g1 && (g2 || confidenceScore1 >= confidenceScore2);

@@ -435,8 +435,10 @@
     <string name="preference_description_parakeet_native">On (default): features, encoder and decoding run together in Rust (one call instead of hundreds). Off: as before. Takes effect the next time the model loads.</string>
     <string name="preference_title_counting_fix">Handle counting aloud (trial)</string>
     <string name="preference_description_counting_fix">On: in two languages, Japanese that is only numbers (十八, 二十九) stays Japanese even when Nepali scored higher; within 10 s after counting, the next number alone in hiragana (に, さん) is translated as that number. Into Vietnamese, counting (八十三五) is written in digits (83, 5). Off (default): as before.</string>
+    <string name="preference_title_latency_guards">Avoid long waits (trial)</string>
+    <string name="preference_description_latency_guards">On: an automatic recording ends at 10 s; a PLaMo translation missing a sentence is used instead of waiting for the slow fallback. Off (default): as before.</string>
     <string name="preference_title_dual_guard">Skip doubtful results in two languages (trial)</string>
-    <string name="preference_description_dual_guard">On: a long part recognised as only a few Japanese letters is heard by Whisper too; when both languages are recognised with low confidence, nothing is translated. Off (default): as before.</string>
+    <string name="preference_description_dual_guard">On: a long part recognised as only a few Japanese letters is heard by Whisper too; when both languages are recognised with low confidence, nothing is translated, nor a row ending in a cut-off word; an unsure Parakeet text does not replace Whisper\'s Japanese. Off (default): as before.</string>
     <string name="preference_title_parakeet_first_dual">Parakeet first for Japanese in conversation mode (being evaluated)</string>
     <string name="preference_description_parakeet_first_dual">On: a part heard in two languages is recognised by Parakeet first; clear Japanese is used at once, without Whisper (faster). Otherwise Whisper decides the language. Off (default): Whisper first, as before.</string>
     <string name="preference_title_parakeet_parallel">Parakeet runs beside translation</string>
