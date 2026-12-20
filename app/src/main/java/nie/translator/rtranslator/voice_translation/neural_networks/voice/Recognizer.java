@@ -2625,6 +2625,50 @@ public class Recognizer extends NeuralNetworkApi {
     private ParakeetJa.Result speculated;
     private long speculatedToken, speculatedAt, speculatedMs;
     private int speculatedGen;
+    /** magi.413 (setting speculateStabilityLog, log only): the texts heard ahead since the last recording handed on;
+     *  empty with the setting off (recognizer thread) */
+    private final java.util.ArrayList<HeardAhead> heardAhead = new java.util.ArrayList<>(0);
+    private static final int HEARD_AHEAD_MAX = 8;
+
+    private static final class HeardAhead {
+        final ParakeetJa.Result result;
+        final int samples;
+        final float[] probes;
+        /** recognition time; from the recorder's last voice to the text (the recorder's clock); when the text was there */
+        final long asrMs, afterVoiceMs, at;
+
+        HeardAhead(ParakeetJa.Result result, float[] data, long asrMs, long afterVoiceMs, long at) {
+            this.result = result;
+            this.samples = data.length;
+            this.probes = SpeculateStability.probes(data);
+            this.asrMs = asrMs;
+            this.afterVoiceMs = afterVoiceMs;
+            this.at = at;
+        }
+    }
+
+    /**
+     * magi.413: one line of numbers for each text heard ahead of this recording (no text): how much of it, and of its
+     * first half, is still in Parakeet's text of the whole recording (see SpeculateStability), and when it was there.
+     * Nothing is recognised for it and nothing shown changes.
+     */
+    private void logHeardAheadStability(java.util.ArrayList<HeardAhead> ahead, DataContainer d, ParakeetJa.Result r, boolean taken) {
+        long now = SystemClock.elapsedRealtime();
+        int rate = Recorder.SAMPLE_RATE_CANDIDATES[0];
+        String tail = " final_audio_ms=" + d.data.length * 1000L / rate + " pair=" + bareLanguage(d.languageCode) + "+" + bareLanguage(d.languageCode2) + " taken=" + taken;
+        for (int i = 0; i < ahead.size(); i++) {
+            HeardAhead h = ahead.get(i);
+            boolean hit = h.result == r;
+            String n = "stability: n=" + (i + 1) + "/" + ahead.size() + " hit=" + (hit ? 1 : 0);
+            if (!hit && !SpeculateStability.startsWith(d.data, h.samples, h.probes)) {
+                android.util.Log.i("speculate", n + " other audio, not compared");
+                continue;
+            }
+            android.util.Log.i("speculate", n + " " + SpeculateStability.compare(h.result.text, r.text).numbers()
+                    + " spec_audio_ms=" + h.samples * 1000L / rate + " asr_ms=" + h.asrMs + " after_voice_ms=" + h.afterVoiceMs
+                    + " lead_ms=" + (now - h.at) + tail);
+        }
+    }
 
     /**
      * magi.409 (setting speculateAsr): an automatic two-language recording (Japanese and another language) heard by
@@ -2662,6 +2706,11 @@ public class Recognizer extends NeuralNetworkApi {
                 speculated = r;
                 speculatedToken = token;
                 speculatedGen = gen;
+                //magi.413: kept for the stability log (the text itself is compared later and never logged)
+                if (r != null && ParakeetJa.speculateStabilityLog(global)) {
+                    if (heardAhead.size() >= HEARD_AHEAD_MAX) heardAhead.remove(0);
+                    heardAhead.add(new HeardAhead(r, data, speculatedMs, System.currentTimeMillis() - token, speculatedAt));
+                }
                 android.util.Log.i("speculate", "heard ahead: " + data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0]
                         + " ms of audio in " + speculatedMs + " ms" + (r == null ? ", no result" : ""));
             }
@@ -2681,6 +2730,11 @@ public class Recognizer extends NeuralNetworkApi {
         long token = PhraseSplit.speculationToken(d.data);
         ParakeetJa.Result spec = speculated;
         speculated = null;
+        java.util.ArrayList<HeardAhead> ahead = null;   //magi.413: log only
+        if (!heardAhead.isEmpty()) {
+            ahead = new java.util.ArrayList<>(heardAhead);
+            heardAhead.clear();
+        }
         if (spec != null && token != 0 && token == speculatedToken && speculatedGen == d.gen) {
             if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionEnds();
             r = spec;
@@ -2712,6 +2766,7 @@ public class Recognizer extends NeuralNetworkApi {
         android.util.Log.i("metrics", "asr engine=parakeet lang=ja first=1 audio_ms=" + audioMs + " ms=" + ms + " rtf="
                 + (audioMs == 0 ? 0 : Math.round(ms * 100.0 / audioMs) / 100.0) + " p_score=" + Math.round(r.score * 100) / 100.0
                 + " taken=" + sure);
+        if (ahead != null) logHeardAheadStability(ahead, d, r, sure);   //magi.413
         if (p.isEmpty() && PhraseSplit.emptyShortInDual(PhraseSplit.partSpeechReads(d.data))) {
             if (d.gen != generation.get()) return false;
             //magi.399 (device 12-19 13:22:13, 13:23:50-58): Parakeet empty and only a few speech reads: Whisper (3.5 s

@@ -224,6 +224,13 @@
             android:summary="@string/preference_description_speculate_asr"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="speculateStabilityLog"
+            android:defaultValue="false"
+            android:dependency="speculateAsr"
+            android:title="@string/preference_title_speculate_stability_log"
+            android:summary="@string/preference_description_speculate_stability_log"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="latencyGuards"
             android:defaultValue="false"
             android:title="@string/preference_title_latency_guards"

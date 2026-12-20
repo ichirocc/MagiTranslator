@@ -167,7 +167,9 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SceneControl.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SceneControlTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SpectralLevel.java \
-            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SpectralLevelTest.java
+            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SpectralLevelTest.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SpeculateStability.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SpeculateStabilityTest.java
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.NoiseGateTest
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.VoicingTest   # voiced vs rustling (magi.215)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.SceneFeaturesTest   # background-sound scene guess (magi.362)
@@ -175,6 +177,7 @@ jobs:
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrTopicTermsTest   # recognizer words by topic (magi.369)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.SceneControlTest   # microphone by the background sound (magi.372)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.SpectralLevelTest   # speech detection without steady noise (magi.375)
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeculateStabilityTest   # text heard ahead against the final text (magi.413)
           javac -encoding UTF-8 -d /tmp/jtbf app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/Beamformer.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/BeamformerTest.java
           java -cp /tmp/jtbf nie.translator.rtranslator.voice_translation.neural_networks.voice.BeamformerTest   # two-microphone beamformer (magi.268)
           javac -encoding UTF-8 -d /tmp/jttl app/src/main/java/nie/translator/rtranslator/tools/Timeline.java app/src/test/java/nie/translator/rtranslator/tools/TimelineTest.java

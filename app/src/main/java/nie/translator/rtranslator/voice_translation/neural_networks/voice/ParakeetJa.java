@@ -160,6 +160,14 @@ final class ParakeetJa {
         return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_DUAL_GUARD, false);
     }
 
+    /** magi.413 setting speculateStabilityLog (off by default, log only): with speculateAsr, how much of a text heard
+     *  ahead is still in the text of the whole recording (Recognizer.logHeardAheadStability, SpeculateStability) */
+    static final String KEY_SPECULATE_STABILITY_LOG = "speculateStabilityLog";
+
+    static boolean speculateStabilityLog(Context c) {
+        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_SPECULATE_STABILITY_LOG, false);
+    }
+
     static boolean firstInDual(Context c) {
         return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_FIRST_DUAL, false);
     }

@@ -1,7 +1,7 @@
 # 残件一覧（2026-12-20 更新）
 
-## 引き継ぎ（2026-12-20、main = magi.412 / versionCode 438）
-新しい会話はここから読む。直近の修正の詳細は `docs/spec_v2/21_device_log_review_v2_5.md` の §121〜§125。
+## 引き継ぎ（2026-12-20、main = magi.413 / versionCode 439）
+新しい会話はここから読む。直近の修正の詳細は `docs/spec_v2/21_device_log_review_v2_5.md` の §121〜§126。
 
 ### 直近に入れたもの（すべて既定オフ・実機で未計測）
 | 版 | 設定キー | 内容 |
@@ -12,6 +12,7 @@
 | magi.410 | なし（常に有効） | 話題別の並び替えでも利用者の優先語を先頭に保つ／自動モードの録音終了ログで回数が0,0になるのを修正／「・」で区切ったカタカナの歌詞を翻訳しない（dualGuard オン時） |
 | magi.411 | なし（常に有効） | 検査が正しい訳を止める文を 68→52 に減らす（#28、§124）。辞書の食い違い110組を分類（#36、アプリの動作は変わらない） |
 | magi.412 | なし（常に有効） | magi.411 のレビューで見つけた3点（6か月半→半年、-नू の自問、全角空白・NBSP の扱い。§125）。実機では未確認 |
+| magi.413 | speculateStabilityLog | 計測のみ：speculateAsr が先に聞き取った文の前半が、録音の終わりで確定した文にどれだけ残ったか、どれだけ早く出たかを数値だけログに残す（§126）。認識・翻訳・表示は変えない。speculateAsr に依存 |
 
 ### 実機での計測待ち（利用者にお願いする）
 | # | 項目 | やること | 見るログ |
@@ -20,7 +21,8 @@
 | H2 | latencyGuards / dualGuard | 同じ条件でオンにする | `sentence dropped: PLaMo's answer kept`、`part cap`、`not used` |
 | H3 | 認識待ちの詰まり | H1・H2 のログを見てから判断する | `queue : recognition waited` の behind |
 | H4 | mic_ab | テレビの音が大きい場面で録音する。静かな室内では閾値（96〜145）が B の上限1200に届かず、A=B になるのは仕様 | `mic_ab gate` |
-| H5 | speechTimeout | 任意：1000ミリ秒から700ミリ秒に下げて試す | timeline |
+| H5 | speechTimeout | 任意：既定の1300ミリ秒（`Recorder.DEFAULT_SPEECH_TIMEOUT_MILLIS`）から700ミリ秒に下げて試す | timeline |
+| H6 | speculateStabilityLog | H1 と同じ条件で、speculateAsr と一緒にオンにして10〜20分使う（parakeetFirstDual もオン）。途中で少し間を置いて話し続ける場面を含める | `speculate: stability:` の hit=0 の行の half・lead_ms・after_voice_ms（読み方は §126）。話している途中に文を出す価値があるかの判断材料 |
 
 ### アプリでは直せない（理由つき）
 - テレビ・広告の音声：本物の人の声なので、話者を見分ける仕組みがないと区別できない。
