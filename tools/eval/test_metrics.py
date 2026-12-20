@@ -393,10 +393,15 @@ class Row28FalseAlarmTest(unittest.TestCase):
         for ne, ja in [("होइन भने औषधि खानुहोस्।", "いや、薬を飲んでください。"), ("होइनन्, उनीहरू डाक्टर हुन्।", "いや、彼らは医者です。"),
                        ("होइन यो मेरो झोला।", "いや、これは私のかばんです。")]:
             self.assertIn("NEGATION_LOST", self.kinds(ne, ja, "ne-ja"), ne)
-        # U+3000 / NBSP are no \s in Java: this port must agree (Java gives these three verdicts)
-        self.assertIn("NEGATION_LOST", self.kinds("होइन, म जान्छु।", "いや\u3000、行きます。", "ne-ja"))
-        self.assertIn("NUMBER_LOST", self.kinds("६\u00a0महिना बित्यो।", "半年経ちました。", "ne-ja"))
-        self.assertIn("REQUEST_LOST", self.kinds("ここに座ってください。", "यहाँ बस्नू\u00a0न।", "ja-ne"))
+        # magi.412: a full-width space / NBSP is a blank everywhere (JVM, Android, this port)
+        self.assertEqual([], self.kinds("होइन, म जान्छु।", "いや\u3000、行きます。", "ne-ja"))
+        self.assertEqual([], self.kinds("६\u00a0महिना बित्यो।", "半年経ちました。", "ne-ja"))
+        self.assertEqual([], self.kinds("ここに座ってください。", "यहाँ बस्नू\u00a0न।", "ja-ne"))
+        # magi.412: साढे ६ महिना is six and a half months; -नू? asks oneself, it is no request
+        self.assertIn("NUMBER_LOST", self.kinds("साढे ६ महिना भयो।", "半年です。", "ne-ja"))
+        self.assertIn("NUMBER_LOST", self.kinds("साढे\u00a0६ महिना भयो।", "半年です。", "ne-ja"))
+        self.assertIn("REQUEST_LOST", self.kinds("薬を飲んでください。", "औषधि खानू?", "ja-ne"))
+        self.assertEqual([], self.kinds("薬を飲んでください。", "औषधि खानू!", "ja-ne"))
         # で as a particle before くれ / ちょうだい / もらえ is still a request; only どこで is not
         for ja, ne in [("それ、後でちょうだい。", "त्यो पछि दिन्छु।"), ("ここでくれ。", "यहाँ छ।"), ("半分でもらえますか。", "आधा छ।")]:
             self.assertIn("REQUEST_LOST", self.kinds(ja, ne, "ja-ne"), ja)

@@ -1320,7 +1320,7 @@ public class JaNeLibraryTest {
                     {"ここに座ってください。", "सानू यहाँ बस्छ।", "REQUEST_LOST"}, {"ここに座ってください。", "नानू यहाँ बस्छिन्।", "REQUEST_LOST"}, {"ここに座ってください。", "यहाँ बस्ने भानू।", "REQUEST_LOST"},
                     {"ここに座ってください。", "यो नेपालको कानून।", "REQUEST_LOST"}, {"ここに座ってください。", "औषधि खानू अघि हात धुन्छु।", "REQUEST_LOST"},
                     {"メニューを持ってきてください。", "यो आजको मेनू।", "REQUEST_LOST"}, {"ここに座ってください。", "यो मेरो छोरी सोनू।", "REQUEST_LOST"}, {"ここに座ってください。", "मेरो नाम मनू।", "REQUEST_LOST"},
-                    {"ここに座ってください。", "यहाँ बस्नू\u00a0न।", "REQUEST_LOST"},   // Java \\s is ASCII: the Python port must agree
+                    {"薬を飲んでください。", "औषधि खानू?", "REQUEST_LOST"},   // magi.412: -नू? asks oneself   // Java \\s is ASCII: the Python port must agree
                     // 何人も / 何人分も + a verb in kana still asks; only 何人分も + something else is "many portions"
                     {"何人分もらえますか。", "यो पाइन्छ?", "WH_LOST"}, {"何人も来ますか。", "मान्छे आउँछन्?", "WH_LOST"}, {"何人分もってきますか。", "खाना ल्याउनुहुन्छ?", "WH_LOST"},
                     {"何人分もりつけますか。", "खाना पस्कनुहुन्छ?", "WH_LOST"}, {"何人分もうしこみますか。", "आवेदन दिनुहुन्छ?", "WH_LOST"}, {"今日は何人分もちますか。", "आज बोक्नुहुन्छ?", "WH_LOST"},
@@ -1336,8 +1336,8 @@ public class JaNeLibraryTest {
                     {"नचपाई निल्नु हुँदैन।", "丸飲みしてもいいです。", "NEGATION_LOST"}, {"उहाँले औषधि निल्नुभएन।", "薬を丸呑みしました。", "NEGATION_LOST"},
                     // होइन must be the answer word of its own (a separator after it)
                     {"होइन भने औषधि खानुहोस्।", "いや、薬を飲んでください。", "NEGATION_LOST"}, {"होइनन्, उनीहरू डाक्टर हुन्।", "いや、彼らは医者です。", "NEGATION_LOST"}, {"होइन यो मेरो झोला।", "いや、これは私のかばんです。", "NEGATION_LOST"},
-                    // U+3000 / NBSP are no \\s in Java: the Python port must agree
-                    {"होइन, म जान्छु।", "いや\u3000、行きます。", "NEGATION_LOST"}, {"६\u00a0महिना बित्यो।", "半年経ちました。", "NUMBER_LOST"},
+                    // magi.412: साढे ६ महिना is not 半年 (blanks: see the pass cases below)
+                    {"साढे ६ महिना भयो।", "半年です。", "NUMBER_LOST"}, {"साढे\u00a0६ महिना भयो।", "半年です。", "NUMBER_LOST"},   // magi.412: six and a half months
                     // review: いや、 hides no lost negation
                     {"म आज जान्नँ।", "いや、今日は行きます。", "NEGATION_LOST"}, {"म आज जान्नँ।", "いやいや、今日は行きます。", "NEGATION_LOST"}, {"औषधि नखानुहोस्।", "いや、薬を飲んでください。", "NEGATION_LOST"},
                     {"होइन, म आज जान्नँ।", "いやいや、今日は行きます。", "NEGATION_LOST"}, {"होइन, म आज जान्नँ।", "いや、今日は行きます。", "NEGATION_LOST"},
@@ -1346,6 +1346,11 @@ public class JaNeLibraryTest {
             yes(!TranslationValidator.validateJaToNe("ん~、何人分も作るんだから、手の込んだ料理はやめない?", "उम्, धेरै जनाको लागि भएकोले धेरै मेहनत गरेर पकाउनुपर्ने परिकार चाहिँ नगरौँ कि?", none).toString().contains("WH_LOST"), "#28 何人分も作る is no question word");
             yes(!TranslationValidator.validateNeToJa("तातो त छैन नि?", "熱くないですか？").toString().contains("HARD"), "#28 X त छैन नि? still asks for agreement");
             yes(!TranslationValidator.validateNeToJa("होइन, म आज जान्छु।", "いや、今日は行きます。").toString().contains("HARD"), "#28 いや、 answers होइन");
+            // magi.412: a full-width space / NBSP is a blank everywhere (JVM, Android, the Python port)
+            yes(!TranslationValidator.validateNeToJa("होइन, म जान्छु।", "いや\u3000、行きます。").toString().contains("HARD"), "#28 いや + full-width space");
+            yes(!TranslationValidator.validateNeToJa("६\u00a0महिना बित्यो।", "半年経ちました。").toString().contains("HARD"), "#28 ६ NBSP महिना = 半年");
+            yes(!TranslationValidator.validateJaToNe("ここに座ってください。", "यहाँ बस्नू\u00a0न।", none).toString().contains("HARD"), "#28 -नू NBSP न");
+            yes(!TranslationValidator.validateJaToNe("薬を飲んでください。", "औषधि खानू!", none).toString().contains("HARD"), "#28 -नू!");
             yes(TranslationValidator.neHasNegation("जबरजस्ती नरोकी साथ दिऔं।"), "#28 जबरजस्ती नरोकी is a negation");
             yes(!TranslationValidator.neHasNegation("नरोकीकन थिचिरहनुपर्छ।"), "#28 नरोकीकन stays an adverb");
         }

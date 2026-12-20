@@ -47,9 +47,11 @@ public final class TranslationValidator {
         return ja;
     }
 
-    private static final java.util.regex.Pattern JA_ANSWER_IYA = java.util.regex.Pattern.compile("^\\s*(?:いや)+\\s*[、,。]");
+    /** magi.412: the same blanks on the JVM (ASCII \\s) and on Android (ICU, Unicode \\s): the class is spelled out, with NBSP and the full-width space */
+    static final String WS = "[ \\t\\n\\u000B\\f\\r\\u00A0\\u3000]";
+    private static final java.util.regex.Pattern JA_ANSWER_IYA = java.util.regex.Pattern.compile("^" + WS + "*(?:いや)+" + WS + "*[、,。]");
     /** the "no" as an answer word of its own: a separator must follow (not होइन भने / होइनन् / होइन यो ...) */
-    private static final java.util.regex.Pattern NE_ANSWER_NO_ALONE = java.util.regex.Pattern.compile("^\\s*(?:होइन|हैन|अहँ|अँह|अहं)\\s*[,،।]\\s*");
+    private static final java.util.regex.Pattern NE_ANSWER_NO_ALONE = java.util.regex.Pattern.compile("^" + WS + "*(?:होइन|हैन|अहँ|अँह|अहं)" + WS + "*[,،।]" + WS + "*");
 
     /** #28: a leading いや、/ いやいや、 is the "no" of a leading होइन, only when the rest of the Nepali is not negated. */
     static boolean answerNoKept(String ne, String ja) {
@@ -199,7 +201,7 @@ public final class TranslationValidator {
 
     private static final java.util.regex.Pattern NE_ECHO = java.util.regex.Pattern.compile("([\\u0900-\\u0963\\u0966-\\u097F]{2,})[\\s-]?\\1");
 
-    private static final Pattern NE_SIX_MONTHS = Pattern.compile("(?<![0-9०-९.])[6६]\\s*महिना");
+    private static final Pattern NE_SIX_MONTHS = Pattern.compile("(?<![0-9०-९.])(?<!साढे)(?<!साढे" + WS + ")[6६]" + WS + "*महिना");   // साढे ६ महिना = 6.5 months, not 半年 (magi.412)
 
     /** ६ महिना = 半年: the Japanese has no numeral (KanjiNumber keeps 半年 as text since magi.326), so the 6 counts as kept. */
     static List<String> withHalfYear(String ne, String ja, List<String> jaNumbers) {

@@ -355,10 +355,11 @@ def _ja_for_neg_cover(ne, ja):
     return ja
 
 
-# Java \s is ASCII only ([ \t\n\x0b\f\r]); Python \s also matches U+3000 / NBSP: the #28 patterns spell the class out
-JA_ANSWER_IYA = re.compile(r"^[ \t\n\x0b\f\r]*(?:いや)+[ \t\n\x0b\f\r]*[、,。]")
+# magi.412: the blanks are spelled out (ASCII blanks + NBSP + full-width space), the same class as TranslationValidator.WS,
+# so that the JVM (ASCII \s), Android (ICU, Unicode \s) and this port agree
+JA_ANSWER_IYA = re.compile(r"^[ \t\n\x0b\f\r\u00a0\u3000]*(?:いや)+[ \t\n\x0b\f\r\u00a0\u3000]*[、,。]")
 # the "no" as an answer word of its own: a separator must follow (not होइन भने / होइनन् / होइन यो ...)
-NE_ANSWER_NO_ALONE = re.compile(r"^[ \t\n\x0b\f\r]*(?:होइन|हैन|अहँ|अँह|अहं)[ \t\n\x0b\f\r]*[,،।][ \t\n\x0b\f\r]*")
+NE_ANSWER_NO_ALONE = re.compile(r"^[ \t\n\x0b\f\r\u00a0\u3000]*(?:होइन|हैन|अहँ|अँह|अहं)[ \t\n\x0b\f\r\u00a0\u3000]*[,،।][ \t\n\x0b\f\r\u00a0\u3000]*")
 
 
 def _answer_no_kept(ne, ja):
@@ -510,7 +511,7 @@ _JA_MOD = [("OBLIGATION", re.compile("(なければ(なら|なり|いけ)|なく
            ("CONJECTURE", re.compile("(でしょう(?!か)|だろう|かもしれ|と思い|と思う|みたい|らしい|はず)")),
            ("PERMISSION", re.compile("[てで]も(いい|良い|よい|大丈夫|かまわ|構わ)"))]
 _NE_MOD = [("OBLIGATION", re.compile("(पर्दो|न\\S+[िीइई]\\s+हुँदैन|पर्छ|पर्छन्|पर्ने|पर्यो|पर्‍यो|पर्थ्यो|पर्दछ|पर्नेछ|पर्नुहुन्छ|नुपर|चाहिन्छ|अनिवार्य)")),
-           ("REQUEST", re.compile("(नुहोस्|नुस्|नुहोला|होस्|देऊ|देउ|दिनु|कृपया|अनुरोध|सक्नुहुन्छ|नुहुन्छ\\s*(?:कि\\s*)?\\?|सक्छौ|दिन्छौ|दिन्छ्यौ|(?:(?<=[्उ])|(?<=खा|ला|दि|लि|हु|धु|रु|छु))नू(?=(?:[ \\t\\n\\x0b\\f\\r]+(?:न|है|ल))?[ \\t\\n\\x0b\\f\\r]*[।?!]?[ \\t\\n\\x0b\\f\\r]*\\Z)|(?:पाउँछु|सक्छु)\\s*कि|मिल्छ\\s*\\?|(?:ौं|ौँ|औं|औँ)(?=\\s*(?:है|न|कि)?\\s*[।?!]?\\s*$)|(?<=[" + _NE_CH + "])ऊ(?![" + _NE_CH + "])|(?<=[" + _NE_CH + "])ओ(?![" + _NE_CH + "]))")),
+           ("REQUEST", re.compile("(नुहोस्|नुस्|नुहोला|होस्|देऊ|देउ|दिनु|कृपया|अनुरोध|सक्नुहुन्छ|नुहुन्छ\\s*(?:कि\\s*)?\\?|सक्छौ|दिन्छौ|दिन्छ्यौ|(?:(?<=[्उ])|(?<=खा|ला|दि|लि|हु|धु|रु|छु))नू(?=(?:[ \\t\\n\\x0b\\f\\r\\u00a0\\u3000]+(?:न|है|ल))?[ \\t\\n\\x0b\\f\\r\\u00a0\\u3000]*[।!]?[ \\t\\n\\x0b\\f\\r\\u00a0\\u3000]*\\Z)|(?:पाउँछु|सक्छु)\\s*कि|मिल्छ\\s*\\?|(?:ौं|ौँ|औं|औँ)(?=\\s*(?:है|न|कि)?\\s*[।?!]?\\s*$)|(?<=[" + _NE_CH + "])ऊ(?![" + _NE_CH + "])|(?<=[" + _NE_CH + "])ओ(?![" + _NE_CH + "]))")),
            ("CONJECTURE", re.compile("(होला|ला(?![" + _NE_CH + "])|सक्छ|सक्छन्|जस्तो|जस्तै|लाग्छ|लाग्यो|ठान्छु|सायद|शायद|पक्का|हुनुपर्छ|होइन र)")),
            ("PERMISSION", re.compile("(हुन्छ|सकिन्छ|सक्नुहुन्छ|सक्छ|ठीक|ठिक|अनुमति|पाइन्छ|पर्दैन|मिल्छ)"))]
 # past in form only: set phrases (ありがとうございました, お疲れさまでした, かしこまりました ...) and the explanatory
@@ -626,7 +627,7 @@ def _ne_loop(ne):
     return None
 
 
-_NE_SIX_MONTHS = re.compile(r"(?<![0-9०-९.])[6६][ \t\n\x0b\f\r]*महिना")
+_NE_SIX_MONTHS = re.compile(r"(?<![0-9०-९.])(?<!साढे)(?<!साढे[ \t\n\x0b\f\r\u00a0\u3000])[6६][ \t\n\x0b\f\r\u00a0\u3000]*महिना")   # साढे ६ महिना = 6.5 months (magi.412)
 
 
 def _with_half_year(ne, ja, ja_numbers):
