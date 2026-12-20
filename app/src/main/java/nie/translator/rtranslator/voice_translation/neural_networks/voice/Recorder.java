@@ -88,6 +88,12 @@ public class Recorder {
     public static final int MAX_PREV_VOICE_DURATION = 1800;
     public static final int DEFAULT_PREV_VOICE_DURATION = 1300;
     public static final int MIN_PREV_VOICE_DURATION = 100;
+    /** magi.408 setting latencyGuards (off by default): a long automatic recording ends at AUTO_PART_CAP_MILLIS, and
+     *  PLaMo's ja<->vi answer missing a sentence is kept instead of waiting for HY-MT (Translator) */
+    public static final String KEY_LATENCY_GUARDS = "latencyGuards";
+    /** device 12-20 09:42-09:54: automatic recordings of 12-20 s (TV, voices) held the queue 15 s behind */
+    static final int AUTO_PART_CAP_MILLIS = 10 * 1000;
+    private volatile boolean latencyGuards;
     private static final int MAX_SPEECH_LENGTH_MILLIS = 29 * 1000; //original: 30 * 1000
     private final Callback mCallback;
     private int sampleRate;
@@ -618,6 +624,7 @@ public class Recorder {
         }
         syncNoiseSuppressor(mAudioRecord);   //magi.187: the setting as it is now
         gateDenoised = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(SpectralLevel.KEY, false);   //magi.375
+        latencyGuards = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_LATENCY_GUARDS, false);   //magi.408
         commands.clear();
         running = true;
         try {
@@ -781,6 +788,10 @@ public class Recorder {
                                     && PhraseSplit.saidSinceCut(manualLastSpeechMillis, phraseCutMillis)
                                     && PhraseSplit.partTooLong(getMBufferRangeSize(startVoiceIndex, tailIndex), sampleRate)) {
                                 executePhrase(now, true, "part cap");   //magi.322: a TV's sound must not hold a part for 26 s
+                            } else if (!isManualMode && latencyGuards
+                                    && (long) getMBufferRangeSize(startVoiceIndex, tailIndex) * 1000 > (long) AUTO_PART_CAP_MILLIS * sampleRate) {
+                                Log.d(TAG, "automatic recording at the cap (" + AUTO_PART_CAP_MILLIS + " ms): ended");   //magi.408
+                                executeEnd();
                             } else if (isManualMode && phraseSplitting && keepListening && manualLastSpeechMillis != 0
                                     && now - manualLastSpeechMillis > Math.max(global.getSpeechTimeout(), MANUAL_SILENCE_END_MILLIS)) {
                                 // conversation mode: the speaker stopped; what was said is handed on (even when parts are

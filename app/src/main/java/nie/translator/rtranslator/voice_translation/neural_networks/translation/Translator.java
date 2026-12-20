@@ -569,7 +569,16 @@ public class Translator extends NeuralNetworkApi {
                     + nie.translator.rtranslator.tools.PrivacyLog.text(out.isEmpty() ? "(none)" : out));
             if (out.isEmpty()) return null;
             //magi.337 (as ja<->ne): fewer sentences than the source (the second one dropped): HY-MT instead
-            if (sentences(text) >= 2 && sentences(out) < sentences(text)) { Log.i("plamo_vi", "sentence dropped: HY-MT used"); return null; }
+            if (sentences(text) >= 2 && sentences(out) < sentences(text)) {
+                //magi.408 (setting latencyGuards; device 12-20 09:40:46): HY-MT took 36.5 s and made up a sentence while the
+                //recognition queue waited. PLaMo's shorter answer is kept
+                if (androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                        .getBoolean(nie.translator.rtranslator.voice_translation.neural_networks.voice.Recorder.KEY_LATENCY_GUARDS, false)) {
+                    Log.i("plamo_vi", "sentence dropped: PLaMo's answer kept (latencyGuards)");
+                    return out;
+                }
+                Log.i("plamo_vi", "sentence dropped: HY-MT used"); return null;
+            }
             //magi.300: a number of the Japanese lost in the Vietnamese (the check Nano's answers get): HY-MT instead
             if ("ja".equals(src)) {
                 String n = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViCheck.numbers(text, out);

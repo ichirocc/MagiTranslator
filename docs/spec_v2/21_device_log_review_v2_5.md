@@ -1206,3 +1206,11 @@ magi.371 のコミットが §83 を挙げていたが、本文が書かれて�
 
 オーナー 12-20「役目が終えたフラグは削除する」。追加以来初期値オンで、一度も切られていない4つを `AdoptedFlags.ALWAYS_ON`（常にオン・画面に出さない。コードは残す）へ：parakeetJa、parakeetNameBoost、parakeetParallel、earlySourceBubble。
 残したもの：評価中（countingFix、cpuThreadBudget、parakeetFirstDual、dualGuard、asrTopicTerms、sceneControl ほか初期値オフの改善）、A/B 用（abCompare*：結果がまだ出ていない）、利用者のもの（markRecognition など KEPT）。
+
+## §121 端末ログ 12-20 09:35〜09:54 の待ちと誤採用（magi.408）
+magi.404 のログ（ja+vi・自動録音・TV/家族の声）から、アプリ側で直せる4件。すべて試験スイッチ（既定オフ）。
+- ① HY-MT 待ち36.5秒（09:40:46）: PLaMo の訳で文が1つ欠けると HY-MT に回り、36.5秒かけて文を創作し、その間認識が詰まった（発話開始から54.1秒）。新設 `latencyGuards` オンで PLaMo の訳をそのまま使う（`Translator.translateJaViWithPlamo`）。数字の欠落は従来どおり HY-MT。
+- ② 自信のない Parakeet が Whisper の日本語を置換（09:41:49 「お母さん、お母さん。」-1.00 → 「あーまー」）: `dualGuard` オンで、Parakeet が FIRST_DUAL_MIN_SCORE(-0.3)未満かつ Whisper 行が -1.05 以上で括弧ラベル（「(小声)」「「おう、」等）でなければ Whisper 行を残す（`parakeetForJapaneseRow`）。ペットボトル（Whisper が「「チャキゴラテ…」）・マグカップ（-1.18）は従来どおり Parakeet。
+- ③ 途切れた語の翻訳（09:49:55 「Bạn chơi, b」→「プレイ、b」、09:54:11 「Bây giờ, b」→「今、b」）: `dualGuard` オンで、読点の後に1文字だけで終わる行を使わない（`Recognizer.cutWord`）。
+- ④ 長い自動録音（12〜20秒）で認識待ち最大15秒: `latencyGuards` オンで自動録音を10秒（`Recorder.AUTO_PART_CAP_MILLIS`）で区切る。
+- 未対応: TV・CM の音声を訳す（音楽/TVの場面なし）、PLaMo 側の cụ 挿入・パン買ってきて→Để tôi mua・積もる→cháy・こぼす→Rưng rượu（学習データ側）。mic_ab は今回も全窓 A=B。
