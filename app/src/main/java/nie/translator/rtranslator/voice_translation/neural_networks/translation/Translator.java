@@ -930,7 +930,7 @@ public class Translator extends NeuralNetworkApi {
             int builtInAsr = asrTerms.size() - priorityAsr;
             asrTerms.addAll(glossary.japaneseTerms());
             android.util.Log.i("jane", "speech recognition terms: " + priorityAsr + " priority first, " + builtInAsr + " built-in next, " + asrTerms.size() + " in all");
-            nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrTerms.set(new ArrayList<>(asrTerms));   //magi.242: Parakeet favours them
+            nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrTerms.set(new ArrayList<>(asrTerms), priorityAsr);   //magi.242 (magi.410: the priority words kept first): Parakeet favours them
             //magi.340: the extra ne->ja hints after the recognition terms are set (they never take Parakeet's 800 places)
             //and only where no dictionary has the Nepali word
             int extra = 0;
