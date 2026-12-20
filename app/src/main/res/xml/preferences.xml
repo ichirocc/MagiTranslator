@@ -217,6 +217,13 @@
             android:summary="@string/preference_description_dual_guard"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="speculateAsr"
+            android:defaultValue="false"
+            android:dependency="parakeetFirstDual"
+            android:title="@string/preference_title_speculate_asr"
+            android:summary="@string/preference_description_speculate_asr"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="latencyGuards"
             android:defaultValue="false"
             android:title="@string/preference_title_latency_guards"

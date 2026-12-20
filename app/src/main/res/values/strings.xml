@@ -435,6 +435,8 @@
     <string name="preference_description_parakeet_native">On (default): features, encoder and decoding run together in Rust (one call instead of hundreds). Off: as before. Takes effect the next time the model loads.</string>
     <string name="preference_title_counting_fix">Handle counting aloud (trial)</string>
     <string name="preference_description_counting_fix">On: in two languages, Japanese that is only numbers (十八, 二十九) stays Japanese even when Nepali scored higher; within 10 s after counting, the next number alone in hiragana (に, さん) is translated as that number. Into Vietnamese, counting (八十三五) is written in digits (83, 5). Off (default): as before.</string>
+    <string name="preference_title_speculate_asr">Recognise while waiting for the end (trial)</string>
+    <string name="preference_description_speculate_asr">On: in automatic recording, Parakeet starts hearing the speech after 0.3 s of quiet instead of waiting for the recording to end; the result is used when no voice follows (about 1 s sooner). Off (default): as before.</string>
     <string name="preference_title_latency_guards">Avoid long waits (trial)</string>
     <string name="preference_description_latency_guards">On: an automatic recording ends at 10 s; a PLaMo translation missing a sentence is used instead of waiting for the slow fallback. Off (default): as before.</string>
     <string name="preference_title_dual_guard">Skip doubtful results in two languages (trial)</string>

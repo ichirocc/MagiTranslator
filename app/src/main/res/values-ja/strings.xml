@@ -383,6 +383,8 @@
     <string name="preference_description_parakeet_native">オン（標準）：特徴量・エンコーダ・デコードをまとめてRustで実行します（数百回の呼び出しを1回に）。オフ：従来の方法。次にモデルを読み込んだときから有効です。</string>
     <string name="preference_title_counting_fix">数を数える声を正しく扱う（試験）</string>
     <string name="preference_description_counting_fix">オン：2言語で聞くとき、数だけ（十八、二十九）の日本語はネパール語と判定されても日本語として扱います。数え上げの直後10秒以内に「に」「さん」など次の数だけが聞こえたら数字に訳します。ベトナム語へは、数え上げ（八十三五）を数字（83, 5）で訳します。オフ（標準）：これまでどおり。</string>
+    <string name="preference_title_speculate_asr">話し終わりを待つ間に先に聞き取る（試験）</string>
+    <string name="preference_description_speculate_asr">オン：自動録音で声が0.3秒途切れたら、録音の終わりを待たずにParakeetで聞き取り始めます。その後に声が続かなければ、その結果を使います（約1秒早く表示）。オフ（標準）：これまでどおり。</string>
     <string name="preference_title_latency_guards">長い待ちを防ぐ（試験）</string>
     <string name="preference_description_latency_guards">オン：自動録音は10秒で区切ります。PLaMoの訳で文が1つ欠けても、遅い予備の翻訳を待たずにPLaMoの訳を使います。オフ（標準）：これまでどおり。</string>
     <string name="preference_title_dual_guard">2言語の聞き取りで怪しい結果を訳さない（試験）</string>
