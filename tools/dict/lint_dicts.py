@@ -6,7 +6,15 @@ the wrong script (no Japanese on the ja side, no Devanagari on the ne side), a p
 Warnings (exit 0, listed with --warnings): the same key twice with different targets, and terms whose two
 directions disagree (ja->ne X but ne->ja X -> another Japanese word). Warnings are often legitimate (synonyms).
 
-Usage: python3 tools/dict/lint_dicts.py [dictionaries_dir] [--warnings]
+Reviewed two-way disagreements: review/direction_synonyms.tsv lists pairs somebody has looked at
+(japanese <TAB> nepali <TAB> japanese that comes back <TAB> class [<TAB> note]). Class "variant" (same word,
+other spelling or register) and "synonym" (the word that comes back is acceptable) are no longer reported;
+class "shift" (the word that comes back can mislead; waits for a native speaker) is still reported. A row only
+counts while all three columns match the dictionaries, so a changed entry is reported again. The file is only
+read by this script (the app does not load it).
+
+Usage: python3 tools/dict/lint_dicts.py [dictionaries_dir] [--warnings] [--all]
+  --warnings  list the warnings        --all  with --warnings, also list the reviewed pairs that are hidden
 """
 import os
 import re
@@ -19,6 +27,8 @@ NE = re.compile(r"[ऀ-ॿ]")
 FILES = {"ja_ne_terms.tsv": ("#!jane ja-ne-terms", "ja", "ne", 2),
          "ne_ja_terms.tsv": ("#!jane ne-ja-terms", "ne", "ja", 2),
          "phrases.tsv": ("#!jane phrases", "ja", "ne", 3)}
+REVIEWED = os.path.join("review", "direction_synonyms.tsv")
+HIDDEN, SHOWN = ("variant", "synonym"), ("shift",)
 
 
 def script_ok(text, lang):
@@ -34,8 +44,30 @@ def rows(path):
             yield n, line
 
 
+def load_reviewed(d, warnings):
+    """{(ja, ne, back): class} from review/direction_synonyms.tsv; a bad row is a warning and is not used."""
+    out = {}
+    path = os.path.join(d, REVIEWED)
+    if not os.path.exists(path):
+        return out
+    for n, line in rows(path):
+        if not line.strip() or line.startswith("#"):
+            continue
+        cols = [unicodedata.normalize("NFC", c.strip()) for c in line.split("\t")]
+        if len(cols) < 4 or len(cols) > 5 or not all(cols[:4]) or cols[3] not in HIDDEN + SHOWN:
+            warnings.append("%s:%d: not used (need japanese, nepali, back, class = %s)"
+                            % (REVIEWED, n, " / ".join(HIDDEN + SHOWN)))
+            continue
+        if tuple(cols[:3]) in out:
+            warnings.append("%s:%d: not used (the same pair twice)" % (REVIEWED, n))
+            continue
+        out[tuple(cols[:3])] = cols[3]
+    return out
+
+
 def lint(d):
-    errors, warnings = [], []
+    """(errors, warnings, reviewed): reviewed = two-way disagreements hidden by review/direction_synonyms.tsv."""
+    errors, warnings, hidden = [], [], []
     terms = {}
     for name, (header, a, b, maxcols) in FILES.items():
         path = os.path.join(d, name)
@@ -74,24 +106,41 @@ def lint(d):
         if name != "phrases.tsv":
             terms[(a, b)] = seen
     jn, nj = terms.get(("ja", "ne"), {}), terms.get(("ne", "ja"), {})
+    reviewed = load_reviewed(d, warnings)
+    used = set()
     for ja, nes in jn.items():
         for ne in nes:
             back = nj.get(ne)
             if back and ja not in back:
-                warnings.append("terms: %s -> %s, but %s -> %s" % (ja, ne, ne, " / ".join(sorted(back))[:80]))
-    return errors, warnings
+                text = "terms: %s -> %s, but %s -> %s" % (ja, ne, ne, " / ".join(sorted(back))[:80])
+                key = (ja, ne, " / ".join(sorted(back)))
+                cls = reviewed.get(key)
+                if cls:
+                    used.add(key)
+                if cls in HIDDEN:
+                    hidden.append("%s  [%s]" % (text, cls))
+                else:
+                    warnings.append(text + ("  [shift: native review]" if cls else ""))
+    for key in reviewed:
+        if key not in used:   # the dictionaries changed: the row no longer describes them
+            warnings.append("%s: stale row (no such disagreement now): %s -> %s -> %s" % ((REVIEWED,) + key))
+    return errors, warnings, hidden
 
 
 def main(argv):
     args = [x for x in argv if not x.startswith("--")]
     d = args[0] if args else os.path.join(os.path.dirname(__file__), "..", "..", "dictionaries")
-    errors, warnings = lint(d)
+    errors, warnings, hidden = lint(d)
     for e in errors:
         print("ERROR", e)
     if "--warnings" in argv:
         for w in warnings:
             print("warn ", w)
-    print("%d errors, %d warnings" % (len(errors), len(warnings)))
+        if "--all" in argv:
+            for h in hidden:
+                print("ok   ", h)
+    print("%d errors, %d warnings%s" % (len(errors), len(warnings),
+                                        " (%d reviewed two-way pairs not shown)" % len(hidden) if hidden else ""))
     return 1 if errors else 0
 
 

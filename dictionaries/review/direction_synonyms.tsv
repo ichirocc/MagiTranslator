@@ -1,0 +1,120 @@
+# Two-way disagreements of ja_ne_terms.tsv / ne_ja_terms.tsv that have been looked at (tools/dict/lint_dicts.py).
+# Columns: japanese <TAB> nepali <TAB> japanese that comes back (ne_ja_terms.tsv) <TAB> class [<TAB> note]
+#   variant = the same word in another spelling, script or register        -> not reported any more
+#   synonym = the word that comes back is an acceptable synonym / wider word -> not reported any more
+#   shift   = the word that comes back can mislead; still reported, waits for a native Nepali speaker
+# 2026-12-20: classified by Claude (not a Nepali speaker) from the Japanese side and the wording of
+# phrases.tsv. UNVERIFIED: a native speaker may move any row to another class. No dictionary entry was
+# changed for the shift rows: ne_ja_terms.tsv holds one Japanese word per Nepali word, and no
+# replacement wording could be justified without a native speaker (see the note on each row).
+# Only the lint script reads this file; the app does not.
+東京都	टोकियो	東京	synonym
+発熱	ज्वरो	熱	synonym
+弟さん	भाइ	弟	variant
+妹さん	बहिनी	妹	variant
+娘さん	छोरी	娘	variant
+介護職員	केयरगिभर	介護士	synonym
+車いす	ह्वीलचियर	車椅子	variant
+心筋梗塞	हृदयाघात	心臓発作	synonym
+アルツハイマー	अल्जाइमर	アルツハイマー病	variant
+怪我	चोट	けが	variant
+疼痛	दुखाइ	痛み	synonym
+熱傷	पोलेको घाउ	やけど	synonym
+血液	रगत	血	synonym
+腋の下	काखी	脇の下	variant
+介護福祉職	केयरगिभर	介護士	synonym
+感染対策	संक्रमण रोकथाम	感染予防	synonym
+説明と同意	सुसूचित सहमति	インフォームド・コンセント	synonym
+インフォームドコンセント	सुसूचित सहमति	インフォームド・コンセント	variant
+排せつ	दिसापिसाब	排泄	variant
+介護支援専門員	केयर म्यानेजर	ケアマネジャー	synonym
+床ずれ	बेडसोर	褥瘡	synonym
+訪問介護	होम हेल्प सर्भिस	ホームヘルプサービス	synonym
+訪問介護員	होम हेल्पर	ホームヘルパー	synonym
+熱射病	हिट स्ट्रोक	熱中症	synonym
+浮腫	सुजन	むくみ	synonym
+リフト	लिफ्ट	エレベーター	shift	care lift comes back as elevator; लिफ्ट is the everyday word for an elevator (cf. 移動用リフト -> ट्रान्सफर लिफ्ट)
+手浴	हात धुने	手洗い	shift	hand bath (care procedure) comes back as hand washing (infection control); needs its own Nepali wording
+着替え	लुगा फेर्ने	更衣	synonym
+ネグレクト	नेग्लेक्ट	介護放棄	synonym
+はしか	दादुरा	麻疹	synonym
+スタンダードプリコーション	स्ट्याण्डर्ड प्रिकसन	標準予防策	synonym
+手首	नाडी	脈拍	shift	नाडी is both wrist (phrases.tsv) and pulse; a wrist comes back as 脈拍
+上肢	हात	手	synonym
+入れ歯	नक्कली दाँत	義歯	synonym
+ナースコール	बोलाउने बटन	呼び出しボタン	synonym
+ボディソープ	लिकुइड साबुन	液体石鹸	synonym
+背部	ढाड	背中	synonym
+足の裏	पैताला	足底	synonym
+あおむけ	टाउको माथि फर्काएर सुतेको पोजिसन	仰臥位	synonym
+よこむき	कोल्टे परेर सुतेको पोजिसन	側臥位	synonym
+うつぶせ	पेटमा सुतेको पोजिसन	腹臥位	synonym
+身支度	पहिरन तथा कोरीबाटी	身じたく	variant
+診察	जाँच	確認	shift	जाँच comes back as 確認; a medical examination is lost (確認 itself is पक्का गर्नु in ja->ne)
+干す	सुकाउनु	乾かす	synonym
+ひたい	निधार	額	variant
+まつ毛	परेला	まつげ	variant
+かかと	कुर्कुच्चो	踵	variant
+肌着	भित्री लुगा	下着	synonym
+浴そう	बाथटब	浴槽	variant
+半座位	फोलर पोजिसन	ファーラー位	synonym
+道具	औजार	工具	synonym
+火災	आगलागी	火事	synonym
+保護めがね	सुरक्षा चस्मा	防護めがね	synonym
+金属片	धातुको टुक्रा	金属くず	synonym
+ハンマー	हथौडा	ハンマ	variant
+欠陥品	खराब सामान	不良品	synonym
+検査	जाँच	確認	shift	जाँच comes back as 確認; a test / inspection is lost
+労働災害	व्यावसायिक दुर्घटना	労災	variant
+衝突	ठोक्किने	激突	synonym
+厨房	भान्सा	台所	synonym
+エレベータ	लिफ्ट	エレベーター	variant
+乗り換える	परिवर्तन गर्नु	変更	shift	changing trains comes back as 変更
+サイズ	नाप	寸法	synonym
+交換	परिवर्तन गर्नु	変更	shift	exchange / replace comes back as 変更 (phrases.tsv also has साट्नु, फेर्नु)
+申し込み	आवेदन	申請	synonym
+給湯室	भान्सा	台所	synonym
+軍手	पन्जा	手袋	synonym
+持ってくる	लिएर आउनु	お持ち	shift	ne->ja target is an honorific fragment (お持ち) for an infinitive verb; 持ってくる expected
+参加する	भाग लिनु	参加	variant
+かぜ	रुघा	風邪	variant
+あいさつ	अभिवादन गर्नु	挨拶	variant
+何名	कति जना	何名様	variant
+食パン	पाउरोटी	パン	synonym
+変換	परिवर्तन गर्नु	変更	shift	conversion comes back as 変更
+資料	सामग्री	材料	shift	documents come back as 材料 (materials)
+入社	जागिर खानु	就職	synonym
+迎えに行く	लिन जानु	お迎え	shift	ne->ja target is a noun/honorific fragment (お迎え) for an infinitive verb; 迎えに行く expected
+効く	काम लाग्नु	効き目	shift	ne->ja target is a noun (効き目) for an infinitive verb; check काम लाग्नु = 役に立つ (to be useful)? dictionary has 役に立つ -> उपयोगी हुनु
+物件	कोठा	部屋	synonym
+相談する	सल्लाह गर्नु	相談	variant
+内見	अवलोकन	観察	shift	viewing a flat comes back as 観察 (observation)
+レバー	ह्यान्डल	ハンドル	shift	lever comes back as ハンドル
+復唱する	फेरि भन्नु	復唱	variant
+本日	आज	今日	variant
+進入禁止	प्रवेश निषेध	立入禁止	synonym
+申込用紙	आवेदन फाराम	申込書	synonym
+勤める	जागिर खानु	就職	synonym
+つわり	वाकवाकी	吐き気	shift	वाकवाकी is the wording of the MEXT source for つわり (phrases.tsv), but back to Japanese it loses 'pregnancy'
+副反応	साइड इफेक्ट	副作用	shift	vaccine reaction vs medicine side effect; Nepali uses साइड इफेक्ट for both (phrases.tsv)
+申し込む	आवेदन दिनु	申請	synonym
+準備	तयारी गर्नु	用意	synonym
+検討	विचार गर्नु	考える	synonym
+うんち	दिसा	便	variant
+脇	काखी	脇の下	synonym
+尻	चाकको भाग	臀部	synonym
+腹	पेट	お腹	variant
+姿勢	शरीरको पोजिसन	体位	synonym
+あげもの	तेलमा तारेको खानेकुरा	揚げ物	variant
+いためもの	फ्राइ गरेको खानेकुरा	炒め物	variant
+ねまき	सुत्ने बेला लगाउने लुगा	寝巻き	variant
+みじたく	पहिरन तथा कोरीबाटी	身じたく	variant
+通所介護	डे सर्भिस	デイサービス	synonym
+短期入所生活介護	सर्ट स्टे	ショートステイ	synonym
+自己負担	आफ्नो खर्च	自費	shift	co-payment comes back as 自費 (fully out of pocket); matters for care-insurance billing
+健康診断	स्वास्थ्य जाँच	健診	variant
+父	बुबा	お父さん	variant
+母	आमा	お母さん	variant
+兄	दाइ	お兄さん	variant
+調理師	कुक	調理員	synonym
+点眼薬	आँखाको औषधि	目薬	synonym

@@ -243,6 +243,7 @@ jobs:
           python3 -I tools/eval/check_validator_parity.py /tmp/validator_dump.tsv
           python3 -I tools/dict/test_textbook_terms.py   # textbook vocabulary tool
           python3 -I tools/dict/lint_dicts.py   # dictionaries: header, columns, script per side (synonym / two-way warnings with --warnings)
+          python3 -I tools/dict/test_lint_dicts.py   # reviewed two-way pairs (dictionaries/review/direction_synonyms.tsv): no stale row, never hides an error
           python3 -I tools/distill/test_build.py   # PC-side distillation data builder
 
       - name: Rust tests (host)
