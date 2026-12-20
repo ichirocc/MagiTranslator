@@ -2677,12 +2677,6 @@ public class Recognizer extends NeuralNetworkApi {
         return audioMs >= SPARSE_MIN_MS && letters(t) * SPARSE_MS_PER_LETTER < audioMs;
     }
 
-    static int letters(String t) {
-        int n = 0;
-        for (int i = 0; i < t.length(); i++) if (Character.isLetterOrDigit(t.charAt(i))) n++;
-        return n;
-    }
-
     /** magi.406: the row the service takes scored below this (Whisper), with no sure Parakeet text for it: not used */
     static final double DUAL_LOW_SCORE = -1.2;
     /** magi.406: a Parakeet text for the Japanese row at least this sure keeps the row */
