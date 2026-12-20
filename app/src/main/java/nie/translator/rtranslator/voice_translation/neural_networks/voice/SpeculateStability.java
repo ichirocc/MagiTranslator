@@ -16,6 +16,8 @@ import java.util.Locale;
  * Its edits are the smallest edit distance (insert, delete, replace: 1 each) between that half and any prefix of the
  * final text; the agreement is 1 - edits / half length, not below 0. 1.000 is a half that stays as it was written,
  * 0.000 a half that is written again from the start. The same is counted for the whole text heard ahead.
+ * The comparison is anchored at the start: text the final pass adds in front (a filler) counts as edits of the half,
+ * as the text on screen would shift. A text heard ahead without any letter or digit is not compared (-1).
  */
 public final class SpeculateStability {
     private SpeculateStability() {}
@@ -59,6 +61,7 @@ public final class SpeculateStability {
 
     public static Result compare(String speculative, String finalText) {
         int[] s = normalise(speculative), f = normalise(finalText);
+        if (!hasLetterOrDigit(s)) s = new int[0];   //marks only: nothing to compare (half = full = -1)
         int half = halfLength(s);
         int lcp = 0;
         while (lcp < s.length && lcp < f.length && s[lcp] == f[lcp]) lcp++;
@@ -78,6 +81,11 @@ public final class SpeculateStability {
             if (i == half) halfEdits = min(prev);
         }
         return new Result(s.length, half, f.length, halfEdits, min(prev), lcp);
+    }
+
+    private static boolean hasLetterOrDigit(int[] a) {
+        for (int cp : a) if (Character.isLetterOrDigit(cp)) return true;
+        return false;
     }
 
     private static int min(int[] a) {

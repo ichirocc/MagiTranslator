@@ -22,10 +22,14 @@ public class SpeculateStabilityTest {
         eq("0.750 0.857 0 7/4/7", r("教室に行きます", "居室に行きます"), "one character of the first half replaced");
         eq("0.000 0.000 0 4/2/4", r("あいうえ", "かきくけ"), "nothing in common");
         eq("1.000 0.500 4 8/4/4", r("今日は寒いですね", "今日は寒"), "heard ahead longer than the final text");
+        // anchored at the start: text added in front of the final text counts as edits (on screen the text would shift)
+        eq("0.250 0.571 0 7/4/10", r("今日は寒いです", "えーと今日は寒いです"), "a filler in front of the final text lowers the half");
+        eq("0.500 0.750 0 4/2/5", r("abcd", "xabcd"), "one character in front");
         // empty sides
         eq("-1 -1 0 0/0/5", r("", "こんにちは"), "nothing heard ahead: not defined");
         eq("-1 -1 0 0/0/0", r(null, null), "null on both sides");
         eq("-1 -1 0 0/0/2", r("。、 ！", "はい"), "punctuation only is nothing");
+        eq("-1 -1 0 0/0/1", r("\u0301\u0301", "a"), "combining marks only is nothing");
         eq("0.000 0.000 0 2/1/0", r("はい", ""), "final text empty: all of it rewritten");
         eq("0.000 0.000 0 2/1/0", r("はい", null), "final text null");
         // normalisation

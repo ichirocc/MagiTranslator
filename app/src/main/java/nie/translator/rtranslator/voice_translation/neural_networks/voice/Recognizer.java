@@ -2626,8 +2626,9 @@ public class Recognizer extends NeuralNetworkApi {
     private long speculatedToken, speculatedAt, speculatedMs;
     private int speculatedGen;
     /** magi.413 (setting speculateStabilityLog, log only): the texts heard ahead since the last recording handed on;
-     *  empty with the setting off (recognizer thread) */
-    private final java.util.ArrayList<HeardAhead> heardAhead = new java.util.ArrayList<>(0);
+     *  null until the setting is first on, emptied without a log once it is off (recognizer thread) */
+    @Nullable
+    private java.util.ArrayList<HeardAhead> heardAhead;
     private static final int HEARD_AHEAD_MAX = 8;
 
     private static final class HeardAhead {
@@ -2708,6 +2709,7 @@ public class Recognizer extends NeuralNetworkApi {
                 speculatedGen = gen;
                 //magi.413: kept for the stability log (the text itself is compared later and never logged)
                 if (r != null && ParakeetJa.speculateStabilityLog(global)) {
+                    if (heardAhead == null) heardAhead = new java.util.ArrayList<>();
                     if (heardAhead.size() >= HEARD_AHEAD_MAX) heardAhead.remove(0);
                     heardAhead.add(new HeardAhead(r, data, speculatedMs, System.currentTimeMillis() - token, speculatedAt));
                 }
@@ -2731,8 +2733,9 @@ public class Recognizer extends NeuralNetworkApi {
         ParakeetJa.Result spec = speculated;
         speculated = null;
         java.util.ArrayList<HeardAhead> ahead = null;   //magi.413: log only
-        if (!heardAhead.isEmpty()) {
-            ahead = new java.util.ArrayList<>(heardAhead);
+        if (heardAhead != null && !heardAhead.isEmpty()) {
+            //the setting is read only when something was kept; turned off meanwhile: dropped, no log
+            if (ParakeetJa.speculateStabilityLog(global)) ahead = new java.util.ArrayList<>(heardAhead);
             heardAhead.clear();
         }
         if (spec != null && token != 0 && token == speculatedToken && speculatedGen == d.gen) {
