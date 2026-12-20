@@ -38,6 +38,12 @@ public class CountingNumbersTest {
         eq(CountingNumbers.toVi("九五。"), "9, 5.", "vi: 九五 (device: 95)");
         eq(CountingNumbers.toVi("一二三。"), "1, 2, 3.", "vi: one two three");
         eq(CountingNumbers.toVi("はい。"), null, "vi: a word");
+        eq(CountingNumbers.toVi("八十。"), "80.", "vi: one number (device 12-20: 80 tuổi)");
+        eq(CountingNumbers.fromCtc("八十三五。", "し八十三十五。"), "八十三十五。", "magi.406 CTC numerals (device 12-20 08:50:39)");
+        eq(CountingNumbers.toVi(CountingNumbers.fromCtc("八十三五。", "し八十三十五。")), "80, 35.", "magi.406 then vi");
+        eq(CountingNumbers.fromCtc("八十三十五。", "八十三五。"), null, "fewer 十 in CTC: kept");
+        eq(CountingNumbers.fromCtc("はい。", "八十。"), null, "not counting: kept");
+        eq(CountingNumbers.fromCtc("八十。", "やま八十十。"), null, "CTC not counting");
         if (failures > 0) { System.out.println(failures + " failure(s)"); System.exit(1); }
     }
 }
