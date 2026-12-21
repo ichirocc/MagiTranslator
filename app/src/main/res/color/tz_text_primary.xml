@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- magi.415: android:textColorPrimary of the theme (disabled text is dimmed, as Material does) -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="false" android:alpha="0.38" android:color="@color/tz_ink" />
+    <item android:color="@color/tz_ink" />
+</selector>

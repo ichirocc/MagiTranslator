@@ -34,7 +34,7 @@
     <string name="translate">Translate</string>
     <string name="stop_translation">Stop</string>
     <string name="fix">fix</string>
-    <string name="automatic">Automatic</string>
+    <string name="automatic">Auto-detect</string>
     <string name="chat">Chat</string>
     <string name="select_tts">Select TTS</string>
     <string name="unzipping">Unzipping...</string>
@@ -180,10 +180,10 @@
     <string name="home_conversation_mode">Conversation Mode</string>
     <string name="title_fragment_conversation">Conversation</string>
     <string name="translation_getting_ready">Getting ready…</string>
-    <string name="title_fragment_walkie_talkie">1 to 1</string>
-    <string name="title_fragment_group">n to n</string>
-    <string name="description_group">n to n mode is for several people around one phone (meetings, handovers) or one person speaking to a group (training, morning meetings). It also hears voices 1 to 3 m from the phone, detects the language spoken and translates it</string>
-    <string name="group_mode_running">n to n mode is running...</string>
+    <string name="title_fragment_walkie_talkie">Two people</string>
+    <string name="title_fragment_group">Group</string>
+    <string name="description_group">For several people around one phone, or one person speaking to a group. It also hears voices 1 to 3 m away, detects the language and translates.</string>
+    <string name="group_mode_running">Group mode is running...</string>
     <string name="title_fragment_notice">Notice</string>
     <string name="title_fragment_setup">Before you start</string>
     <string name="description_fragment_setup">Choose the voice used to read translations aloud, and agree to the privacy policy.</string>
@@ -205,8 +205,7 @@
     <string name="description_fragment_download">Now MagiTranslator will download the neural network models necessary for translation and speech recognition, once finished you can start using the app (even offline).</string>
     <string name="description_conversation">The Conversation mode is the main feature of MagiTranslator, it allows you to translate a conversation between several people in real time, for a better experience it is recommended to connect bluetooth headphones to the phone,
         furthermore the application will continue to work also in background and with the phone on standby (however, some phones may have performance issues when the app runs in the background)</string>
-    <string name="description_walkie_talkie">WalkieTalkie mode is the secondary functionality of MagiTranslator, it does not allow real-time translation but is designed to work with just one phone,
-        it automatically detects and translates a speech in a language into another language, and the application will continue to work in background and with the phone on standby</string>
+    <string name="description_walkie_talkie">Put the phone between two people and talk. It hears nearby voices, detects which of the two languages was spoken and translates into the other. It keeps working with the screen off.</string>
     <string name="description_notice">MagiTranslator uses <a href="https://openai.com/index/whisper/">OpenAI\'s Whisper</a> for speech recognition and Madlad, HY-MT and other models for translation. These models require quite a bit of power and at least 6GB of RAM to run, so make sure you\'re using a modern smartphone to avoid slowdowns or crashes. MagiTranslator is based on MagiTranslator; for more info visit the GitHub project of the app <a href="https://github.com/ichirocc/MagiTranslator">here</a></string>
     <string name="description_download">Downloading %1$s</string>
     <string name="description_transfer">Transferring %1$s in internal memory</string>
@@ -264,7 +263,7 @@
     <string name="missing_madlad_nepali_title">Nepali needs the Madlad model</string>
     <string name="missing_madlad_nepali_message">Translating Nepali requires the Madlad model, which has not been downloaded yet. Open Settings → Models Manager and download Madlad.</string>
     <string name="error_translation_out_of_memory">Not enough memory to translate this text. Try a shorter text or close other apps.</string>
-    <string name="translation_needs_review">⚠ Please check: this translation may be inaccurate</string>
+    <string name="translation_needs_review">⚠ This translation may be wrong. Please check</string>
     <string name="open_models_manager">Open Models Manager</string>
     <string name="toast_ne_tts_unavailable">Nepali speech output is not available on this device. Translations are shown as text.</string>
     <string name="preference_title_user_dictionary_import">Load a dictionary file</string>
@@ -389,9 +388,9 @@
     <string name="preference_description_gelu_neon">Part of Whisper\'s computation (GELU) runs 4 values at a time with Arm NEON. Same results, only the speed changes (A/B: compare "Encoder done in" in the log). Takes effect after a restart.</string>
     <string name="status_recognizing">Listening…</string>
     <string name="status_translating">Translating…</string>
-    <string name="status_stuck">" stuck"</string>
-    <string name="status_recognizing_short">ASR</string>
-    <string name="status_translating_short">MT</string>
+    <string name="status_stuck">" is slow"</string>
+    <string name="status_recognizing_short">Listening</string>
+    <string name="status_translating_short">Translating</string>
     <string name="preference_title_early_source_bubble">Show the heard sentence first</string>
     <string name="preference_description_early_source_bubble">As soon as recognition ends, the heard sentence is shown in a bubble with \u2026; the translation fills the same bubble when it is ready.</string>
     <string name="instant_row_listening">Listening\u2026</string>
@@ -503,4 +502,10 @@
         <item>30</item>
         <item>60</item>
     </string-array>
+    <!-- magi.415: the redesigned conversation screen (empty state, a row whose translation has not arrived) -->
+    <string name="empty_headline">Just start talking</string>
+    <string name="empty_hint_side">%1$s mic: tap, then speak %1$s. Hold it to listen only while pressed</string>
+    <string name="empty_hint_center">Centre mic: detects which of the two languages is spoken</string>
+    <string name="empty_note">Translations can be wrong. Rephrase and check anything important.</string>
+    <string name="row_translating">Translating…</string>
 </resources>

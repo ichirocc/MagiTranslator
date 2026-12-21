@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- magi.415: a flat surface card (the hints of the empty conversation) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="?attr/colorBackgroundColored" />
+    <corners android:radius="20dp" />
+</shape>

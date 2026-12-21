@@ -1,44 +1,76 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Lite application theme. -->
-    <style name="Theme.RTranslator" parent="Theme.MaterialComponents.DayNight.NoActionBar">  <!-- Theme.AppCompat.Light.DarkActionBar-->
-        <item name="colorOnPrimary">@color/white</item>
+    <!-- magi.415 ("つづき"): light theme. Both themes.xml files have the same items and point at the same @color/tz_*
+         names (the values differ in values/colors.xml and values-night/colors.xml); only the two windowLight* flags differ.
+         The parent stays Material Components (material 1.14.0): the new look is reached by remapping the attrs. -->
+    <style name="Theme.RTranslator" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/tz_key</item>
+        <item name="colorPrimaryVariant">@color/tz_key</item>
+        <item name="colorOnPrimary">@color/tz_on_key</item>
+        <item name="colorSecondary">@color/tz_key</item>
+        <item name="colorSecondaryVariant">@color/tz_key</item>
+        <item name="colorOnSecondary">@color/tz_on_key</item>
+        <item name="colorSurface">@color/tz_dialog</item>
+        <item name="colorOnSurface">@color/tz_ink</item>
+        <item name="android:colorBackground">@color/tz_bg</item>
+        <item name="colorOnBackground">@color/tz_ink</item>
+        <item name="android:windowBackground">@color/tz_bg</item>
+        <item name="android:textColorPrimary">@color/tz_text_primary</item>
+        <item name="android:textColorSecondary">@color/tz_ink2</item>
+        <item name="android:textColorHint">@color/tz_ink3</item>
+        <item name="colorControlNormal">@color/tz_ink2</item>
+        <item name="colorControlActivated">@color/tz_key</item>
 
-        <item name="color">@color/primary</item>
-        <item name="colorPrimary">@color/primary</item>
-        <item name="colorPrimaryAlt">@color/primary_dark</item>
-        <item name="colorPrimaryStrong">@color/primary_very_dark</item>
-        <item name="colorPrimaryLite">@color/primary_lite</item>
-        <item name="colorAccent">@color/accent</item>
-        <item name="colorError">@color/red</item>
-        <item name="colorDeactivated">@color/gray</item>
-        <item name="colorDeactivatedLite">@color/very_very_light_gray</item>
+        <item name="colorPrimaryAlt">@color/tz_ink</item>
+        <item name="colorPrimaryStrong">@color/tz_ink</item>
+        <item name="colorPrimaryLite">@color/tz_ink2</item>
+        <item name="colorAccent">@color/tz_key</item>
+        <item name="colorError">@color/tz_error</item>
+        <item name="colorDeactivated">@color/tz_thread</item>
+        <item name="colorDeactivatedLite">@color/tz_surface2</item>
 
-        <item name="colorBackground">@color/white</item>
-        <item name="colorBackgroundStrong">@color/very_very_light_gray</item>
-        <item name="colorBackgroundLite">@color/accent_white</item>
-        <item name="colorBackgroundColored">@color/primary_very_lite</item>
+        <item name="colorBackground">@color/tz_bg</item>
+        <item name="colorBackgroundStrong">@color/tz_surface2</item>
+        <item name="colorBackgroundLite">@color/tz_bg</item>
+        <item name="colorBackgroundColored">@color/tz_surface</item>
 
-        <item name="colorBackgroundColoredDialog">@color/primary_very_lite</item>
-        <item name="colorBackgroundDialog">@color/accent_white</item>
+        <item name="colorBackgroundColoredDialog">@color/tz_dialog_header</item>
+        <item name="colorBackgroundDialog">@color/tz_dialog</item>
 
-        <item name="colorBackgroundMessageSend">@color/ud_bubble_ja_light</item>
-        <item name="colorBackgroundMessageReceived">@color/ud_bubble_other_light</item>
+        <!-- not used by the rows since magi.415 (no bubbles); kept defined for any other reference -->
+        <item name="colorBackgroundMessageSend">@color/tz_a_soft</item>
+        <item name="colorBackgroundMessageReceived">@color/tz_b_soft</item>
 
-        <item name="colorTextLevel0">@color/accent_black</item>
-        <item name="colorTextLevel1">@color/light_black</item>
-        <item name="colorTextLevel2">@color/very_light_black</item>
-        <item name="colorTextLevel3">@color/very_very_dark_gray</item>
-        <item name="colorTextLevel4Plus">@color/very_dark_gray_plus</item>
-        <item name="colorTextLevel4">@color/very_dark_gray</item>
-        <item name="colorTextLevel5">@color/dark_gray</item>
-        <item name="colorTextLevel6">@color/gray</item>
-        <item name="colorTextLevel7">@color/light_gray</item>
-        <item name="colorTextInverted">@color/accent_white</item>
+        <item name="colorTextLevel0">@color/tz_ink</item>
+        <item name="colorTextLevel1">@color/tz_ink</item>
+        <item name="colorTextLevel2">@color/tz_ink</item>
+        <item name="colorTextLevel3">@color/tz_ink2</item>
+        <item name="colorTextLevel4Plus">@color/tz_ink2</item>
+        <item name="colorTextLevel4">@color/tz_ink3</item>
+        <item name="colorTextLevel5">@color/tz_ink3</item>
+        <item name="colorTextLevel6">@color/tz_ink3</item>
+        <item name="colorTextLevel7">@color/tz_ink3</item>
+        <item name="colorTextInverted">@color/tz_on_key</item>
+
+        <!-- magi.415: a language keeps one colour everywhere. A = the first language, B = the second -->
+        <item name="magiSpeakerA">@color/tz_a</item>
+        <item name="magiOnSpeakerA">@color/tz_on_a</item>
+        <item name="magiSpeakerAText">@color/tz_a_text</item>
+        <item name="magiSpeakerASoft">@color/tz_a_soft</item>
+        <item name="magiSpeakerB">@color/tz_b</item>
+        <item name="magiOnSpeakerB">@color/tz_on_b</item>
+        <item name="magiSpeakerBText">@color/tz_b_text</item>
+        <item name="magiSpeakerBSoft">@color/tz_b_soft</item>
+        <item name="magiLive">@color/tz_live</item>
+        <item name="magiThread">@color/tz_thread</item>
+        <item name="magiLine">@color/tz_line</item>
+        <item name="magiLineStrong">@color/tz_line_strong</item>
+        <item name="magiWarn">@color/tz_warn</item>
+        <item name="magiWarnSoft">@color/tz_warn_soft</item>
 
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:navigationBarColor">@color/accent_white</item>
+        <item name="android:navigationBarColor">@color/tz_bg</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
         <item name="cardViewStyle">@style/CardView</item>
@@ -50,13 +82,16 @@
         <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.RTranslator.Large</item>
         <item name="android:textAppearanceListItem">@style/TextAppearance.RTranslator.ListItem</item>
         <item name="android:textAppearanceListItemSecondary">@style/TextAppearance.RTranslator.ListItemSecondary</item>
+        <!-- dialogs built without a theme argument: the same surface and corners as the styled ones -->
+        <item name="materialAlertDialogTheme">@style/MyThemeOverlay.MaterialComponents.MaterialAlertDialog</item>
+        <item name="alertDialogTheme">@style/ThemeOverlay.RTranslator.AlertDialog</item>
     </style>
 
     <style name="Theme.App.Starting" parent="Theme.SplashScreen.IconBackground">
         <!-- Set the splash screen background -->
-        <item name="windowSplashScreenBackground">@android:color/white</item>
+        <item name="windowSplashScreenBackground">@color/tz_bg</item>
         <!-- Set a background behind the splash screen icon. -->
-        <item name="windowSplashScreenIconBackgroundColor">@android:color/white</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/tz_bg</item>
         <!-- Use windowSplashScreenAnimatedIcon to add a drawable or an animated drawable. -->
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>   <!-- the redesigned launcher icon (was the old logo) -->
         <!-- Set the theme of the Activity that follows your splash screen. -->

@@ -8,6 +8,6 @@
     <shape android:shape="rectangle">
         <solid android:color="?attr/colorSurface" />
         <!-- Material rounded corners -->
-        <corners android:radius="24dp" />
+        <corners android:radius="20dp" />
     </shape>
 </inset>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- magi.415: the dot beside the label of the microphone that is open (also tinted for the empty-state hints) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="?attr/magiLive" />
+</shape>

@@ -1,8 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Dark theme for the Pixel 10 Pro XL's OLED: near-black background, slate cards, MAGI amber accent,
-         sky cyan for the second side (high contrast, distinguishable with colour-vision differences) -->
-    <!-- colors for the widget-->
-    <color name="widget_background">@color/magi_card</color>
-    <color name="widget_icon">@color/magi_amber</color>
+    <!-- magi.415: dark values of the design tokens (same names as values/colors.xml, so both themes.xml map the
+         same names). widget_background / widget_icon point at tz_surface / tz_ink in values/colors.xml and follow. -->
+    <color name="tz_bg">#16151F</color>
+    <color name="tz_surface">#201F2C</color>
+    <color name="tz_surface2">#2B2939</color>
+    <color name="tz_line">#34324A</color>
+    <color name="tz_line_strong">#4A4763</color>
+    <color name="tz_thread">#77738F</color>
+    <color name="tz_ink">#F4F2F9</color>
+    <color name="tz_ink2">#BDB8CC</color>
+    <color name="tz_ink3">#9A95AD</color>
+    <color name="tz_key">#F4F2F9</color>
+    <color name="tz_on_key">#16151F</color>
+    <color name="tz_a">#5ADBC4</color>
+    <color name="tz_on_a">#04211D</color>
+    <color name="tz_a_text">#6FE3CE</color>
+    <color name="tz_a_soft">#133430</color>
+    <color name="tz_b">#B9A2FF</color>
+    <color name="tz_on_b">#1B0E45</color>
+    <color name="tz_b_text">#C2AEFF</color>
+    <color name="tz_b_soft">#2B2250</color>
+    <color name="tz_live">#FF7088</color>
+    <color name="tz_warn">#F0BE5A</color>
+    <color name="tz_warn_soft">#3A2F14</color>
+    <color name="tz_error">#FFB4AB</color>
+    <color name="tz_dialog">#201F2C</color>
+    <color name="tz_dialog_header">#2B2939</color>
+    <color name="red">#FFB4AB</color>
+    <color name="orange">#F5A868</color>
 </resources>

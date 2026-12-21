@@ -50,15 +50,15 @@
     <color name="very_very_light_gray">#F5F5F5</color>
     <color name="white">#fafafa</color>
     <color name="accent_white">#ffffff</color>
-    <color name="red">#d50000</color>
+    <color name="red">#B3261E</color>   <!-- magi.415: was #d50000 (3.30:1 on the dark page) -->
     <color name="yellow">#ffd600</color>
     <color name="green">#00c853</color>
     <color name="blue">#6faffc</color>
     <color name="purple">#BA68C8</color>
-    <color name="orange">#FF7043</color>
+    <color name="orange">#B4500A</color>   <!-- magi.415: was #FF7043 (2.74:1 on white) -->
     <!-- colors for the widget-->
-    <color name="widget_background">@color/primary_very_lite</color>
-    <color name="widget_icon">@color/primary_very_dark</color>
+    <color name="widget_background">@color/tz_surface</color>
+    <color name="widget_icon">@color/tz_ink</color>
     <!-- dark theme palette for the OLED display (used by values-night/themes.xml) -->
     <color name="magi_pitch">#0D0F12</color>
     <color name="magi_card">#1A1E24</color>
@@ -74,4 +74,31 @@
     <color name="ud_bubble_other_dark">#24221E</color>
     <color name="ud_bubble_ja_light">#E1F0FA</color>
     <color name="ud_bubble_other_light">#F5F1E8</color>
+    <!-- magi.415 design tokens ("つづき"): one name per role, the dark value is in values-night/colors.xml.
+         Contrast numbers: docs/spec_v2/21_device_log_review_v2_5.md §128 -->
+    <color name="tz_bg">#FFFFFF</color>
+    <color name="tz_surface">#F6F4FA</color>
+    <color name="tz_surface2">#ECE9F3</color>
+    <color name="tz_line">#E2DEEB</color>
+    <color name="tz_line_strong">#C9C4D6</color>
+    <color name="tz_thread">#8E889E</color>
+    <color name="tz_ink">#14131C</color>
+    <color name="tz_ink2">#4D495E</color>
+    <color name="tz_ink3">#6A657C</color>
+    <color name="tz_key">#14131C</color>
+    <color name="tz_on_key">#FFFFFF</color>
+    <color name="tz_a">#00796B</color>
+    <color name="tz_on_a">#FFFFFF</color>
+    <color name="tz_a_text">#00695C</color>
+    <color name="tz_a_soft">#D9F2EE</color>
+    <color name="tz_b">#6D3BD9</color>
+    <color name="tz_on_b">#FFFFFF</color>
+    <color name="tz_b_text">#5F2FC7</color>
+    <color name="tz_b_soft">#ECE5FC</color>
+    <color name="tz_live">#D4274A</color>
+    <color name="tz_warn">#8A5A00</color>
+    <color name="tz_warn_soft">#FBEFD5</color>
+    <color name="tz_error">#B3261E</color>
+    <color name="tz_dialog">#FFFFFF</color>
+    <color name="tz_dialog_header">#F6F4FA</color>
 </resources>

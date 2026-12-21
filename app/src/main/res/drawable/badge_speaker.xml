@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- magi.415: the language badge of the speaker in a conversation row (36dp; a glyph such as 日 / ने / Vi, never a
+     person). One tight corner points at the text. MessagesAdapter sets the fill (and a dashed outline while the row
+     is not confirmed) per row. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="?attr/magiSpeakerA" />
+    <corners
+        android:radius="18dp"
+        android:topLeftRadius="18dp"
+        android:topRightRadius="18dp"
+        android:bottomRightRadius="18dp"
+        android:bottomLeftRadius="6dp" />
+</shape>

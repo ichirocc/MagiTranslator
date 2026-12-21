@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- magi.415: the notice pill (power save) in the conversation screen. The inset keeps the 48dp touch height
+     of the view while the pill itself is 32dp high. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetTop="8dp"
+    android:insetBottom="8dp">
+    <shape android:shape="rectangle">
+        <solid android:color="?attr/magiWarnSoft" />
+        <corners android:radius="999dp" />
+    </shape>
+</inset>

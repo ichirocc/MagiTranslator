@@ -18,12 +18,12 @@
 <resources>
     <style name="TextAppearance.RTranslator.ToolbarTitle" parent="TextAppearance.AppCompat.Widget.ActionBar.Title">
         <item name="android:textSize">22sp</item>
-        <item name="android:fontFamily">@font/nunito_sans_semibold</item>
+        <item name="android:fontFamily">sans-serif-medium</item>   <!-- magi.415: Nunito has no Japanese or Devanagari glyphs -->
     </style>
 
     <style name="Widget.RTranslator.Button" parent="Widget.MaterialComponents.Button">
         <item name="rippleColor">#33000000</item>   <!-- This will make ripple effects dark even if the colorOnPrimary is white -->
-        <item name="cornerRadius">14dp</item>
+        <item name="cornerRadius">12dp</item>
     </style>
 
     <!-- 2026-11-30 calmer, rounder UI: buttons in normal case, softer corners, larger list titles (theme-wide) -->
@@ -32,12 +32,12 @@
         <item name="textAllCaps">false</item>
         <item name="android:letterSpacing">0</item>
         <item name="android:textSize">15sp</item>
-        <item name="android:fontFamily">@font/nunito_sans_semibold</item>
+        <item name="android:fontFamily">sans-serif-medium</item>   <!-- magi.415: Nunito has no Japanese or Devanagari glyphs -->
     </style>
 
     <style name="TextAppearance.RTranslator.ListItem" parent="TextAppearance.AppCompat.Subhead">
-        <item name="android:textSize">17sp</item>
-        <item name="android:fontFamily">@font/nunito_sans_semibold</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>   <!-- magi.415: Nunito has no Japanese or Devanagari glyphs -->
         <item name="android:textColor">?attr/colorTextLevel0</item>
     </style>
 
@@ -54,12 +54,12 @@
 
     <style name="ShapeAppearance.RTranslator.Medium" parent="ShapeAppearance.MaterialComponents.MediumComponent">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">16dp</item>
+        <item name="cornerSize">20dp</item>
     </style>
 
     <style name="ShapeAppearance.RTranslator.Large" parent="ShapeAppearance.MaterialComponents.LargeComponent">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">24dp</item>
+        <item name="cornerSize">20dp</item>
     </style>
 
     <style name="CustomCardViewStyle" parent="@style/Widget.MaterialComponents.CardView">
@@ -81,13 +81,58 @@
     </style>
 
     <style name="MyThemeOverlay.MaterialComponents.MaterialAlertDialogWithTitle" parent="@style/ThemeOverlay.MaterialComponents.MaterialAlertDialog">
-        <item name="colorSurface">?attr/colorBackground</item>
+        <item name="colorSurface">?attr/colorBackgroundDialog</item>
         <item name="android:windowBackground">@drawable/bg_custom_material_dialog</item>
         <item name="android:backgroundDimAmount">0.7</item>
     </style>
 
     <style name="ShapeAppearanceOverlay.RTranslator.Dialog.Rounded" parent="">
         <item name="cornerFamily">rounded</item>
-        <item name="cornerSize">24dp</item>
+        <item name="cornerSize">20dp</item>
+    </style>
+
+    <!-- magi.415: the dialogs built with androidx.appcompat.app.AlertDialog.Builder and no theme argument
+         (theme attr alertDialogTheme). The AppCompat dialog background is tinted with android:colorBackground. -->
+    <style name="ThemeOverlay.RTranslator.AlertDialog" parent="@style/ThemeOverlay.MaterialComponents.Dialog.Alert">
+        <item name="colorSurface">?attr/colorBackgroundDialog</item>
+        <item name="android:colorBackground">?attr/colorBackgroundDialog</item>
+        <item name="dialogCornerRadius">20dp</item>
+        <item name="elevationOverlayEnabled">false</item>
+    </style>
+
+    <!-- magi.415: the language pair in the conversation header. A chip is tinted in its language's colour
+         (.A = first language, .B = second); a tap opens the language list as before. -->
+    <style name="Widget.RTranslator.LangChip" parent="@style/Widget.MaterialComponents.Button.UnelevatedButton">
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">72dp</item>
+        <item name="android:insetTop">6dp</item>
+        <item name="android:insetBottom">6dp</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:paddingTop">0dp</item>
+        <item name="android:paddingBottom">0dp</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:outlineProvider">none</item>
+        <item name="cornerRadius">18dp</item>
+        <item name="icon">@drawable/dropdown_icon</item>
+        <item name="iconGravity">end</item>
+        <item name="iconSize">18dp</item>
+        <item name="iconPadding">2dp</item>
+        <item name="rippleColor">?attr/magiLineStrong</item>
+    </style>
+
+    <style name="Widget.RTranslator.LangChip.A">
+        <item name="backgroundTint">?attr/magiSpeakerASoft</item>
+        <item name="android:textColor">?attr/magiSpeakerAText</item>
+        <item name="iconTint">?attr/magiSpeakerAText</item>
+    </style>
+
+    <style name="Widget.RTranslator.LangChip.B">
+        <item name="backgroundTint">?attr/magiSpeakerBSoft</item>
+        <item name="android:textColor">?attr/magiSpeakerBText</item>
+        <item name="iconTint">?attr/magiSpeakerBText</item>
     </style>
 </resources>

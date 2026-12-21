@@ -20,6 +20,14 @@
     <dimen name="spacing_small">8dp</dimen>
     <dimen name="spacing_medium">16dp</dimen>
     <dimen name="spacing_tiny">4dp</dimen>
+    <!-- magi.415 spacing scale -->
+    <dimen name="tz_space_4">4dp</dimen>
+    <dimen name="tz_space_8">8dp</dimen>
+    <dimen name="tz_space_12">12dp</dimen>
+    <dimen name="tz_space_16">16dp</dimen>
+    <dimen name="tz_space_20">20dp</dimen>
+    <dimen name="tz_space_24">24dp</dimen>
+    <dimen name="tz_space_32">32dp</dimen>
 
     <dimen name="tablet_list_width">300dp</dimen>
     <dimen name="phone_list_height">200dp</dimen>

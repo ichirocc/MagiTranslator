@@ -51,5 +51,22 @@
         <attr name="colorTextLevel6" format="color"/>
         <attr name="colorTextLevel7" format="color"/>
         <attr name="colorTextInverted" format="color"/>
+
+        <!-- magi.415: speaker colours (A = first language, B = second), thread, hairlines, live, notices.
+             Every one of them must be set in BOTH values/themes.xml and values-night/themes.xml. -->
+        <attr name="magiSpeakerA" format="color"/>
+        <attr name="magiOnSpeakerA" format="color"/>
+        <attr name="magiSpeakerAText" format="color"/>
+        <attr name="magiSpeakerASoft" format="color"/>
+        <attr name="magiSpeakerB" format="color"/>
+        <attr name="magiOnSpeakerB" format="color"/>
+        <attr name="magiSpeakerBText" format="color"/>
+        <attr name="magiSpeakerBSoft" format="color"/>
+        <attr name="magiLive" format="color"/>
+        <attr name="magiThread" format="color"/>
+        <attr name="magiLine" format="color"/>
+        <attr name="magiLineStrong" format="color"/>
+        <attr name="magiWarn" format="color"/>
+        <attr name="magiWarnSoft" format="color"/>
     </declare-styleable>
 </resources>
