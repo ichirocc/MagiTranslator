@@ -2014,6 +2014,16 @@ public class Recognizer extends NeuralNetworkApi {
                     + " | tdt: " + nie.translator.rtranslator.tools.PrivacyLog.text(r.text.isEmpty() ? "(none)" : r.text)
                     + " / ctc: " + nie.translator.rtranslator.tools.PrivacyLog.text(r.ctcText.isEmpty() ? "(none)" : r.ctcText));
             if (add != null) r = r.withText(CtcCheck.withTail(r.text, add));
+            //magi.423 (setting ctcDigitFill, device magi.419: tdt 一二三五。 / ctc 一二三4五。): one number the transducer
+            //left out between two tokens, put back from the CTC head when nothing else differs
+            if (!r.text.isEmpty() && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                    .getBoolean(nie.translator.rtranslator.jane.CtcDigitFill.KEY, false)) {
+                String f = nie.translator.rtranslator.jane.CtcDigitFill.fill(r.text, r.ctcText);
+                if (f != null) {
+                    android.util.Log.i("asr_ctc", "digit filled " + nie.translator.rtranslator.jane.CtcDigitFill.inserted(r.text, f));
+                    r = r.withText(f);
+                }
+            }
             if (androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
                     .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.COUNTING_FIX_KEY, false)) {
                 String c = nie.translator.rtranslator.jane.CountingNumbers.fromCtc(r.text, r.ctcText);   //magi.406

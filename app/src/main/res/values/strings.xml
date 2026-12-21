@@ -408,6 +408,8 @@
     <string name="preference_description_scene_control">Tells a car or a TV in the background apart and adjusts so the voice is picked up</string>
     <string name="preference_title_asr_topic_terms">Prefer topic words (trial)</string>
     <string name="preference_description_asr_topic_terms">Dictionary words of the current topic (medical, care, cooking, …) are preferred in recognition</string>
+    <string name="preference_title_ctc_digit_fill">Put back a number missed, from CTC (trial)</string>
+    <string name="preference_description_ctc_digit_fill">With the dropped-sentence check on: when only the second decoding heard one number more and all else is the same, that number is put in</string>
     <string name="preference_title_parakeet_ctc_check">Recover a dropped sentence (trial)</string>
     <string name="preference_description_parakeet_ctc_check">A second decoding is run too, and a sentence dropped after a pause is added back</string>
     <string name="preference_title_plamo_short_history">Shorter context (trial)</string>

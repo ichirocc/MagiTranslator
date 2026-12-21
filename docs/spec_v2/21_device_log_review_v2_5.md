@@ -2014,3 +2014,23 @@ PR #137（503fd4d）で入れた `NeNumberNormalizer`（ネ語の数詞→数字
 1. `jaBelowZero` オンで「明日は氷点下5度です」：訳にマイナス（माइनस など）が入るか、入らないときに NUMBER_LOST(-5) で言い直しに回るか。
 2. `plamoBusyNoExamples` オンで続けて話す：`no history for this sentence (busy …), no examples` が出て、その文の plamo の行に examples が無い。
 3. `voiceQueueDropStale` オンで長く話し続けて待ち行列を溜める：`queue: dropped stale` の行の文の「…」が消え、マイクが止まらず、後の文が追いつく。`instant_row` の行が残らない。
+
+## §136 Parakeet の数字の聞き落としを CTC で補う（magi.423）
+magi.419 の実機ログで「1、2、3、4、5」と話したのに2回とも `asr_ctc : tail=none | tdt: 一二三五。 / ctc: 一二三4五。` となり、CTC は正しく 4 を聞いていたが、`parakeetCtcCheck` は末尾の文の補完（`CtcCheck.tailToAdd`）しか見ないため TDT の「一二三五。」が使われた（§134 の BUG-08 の一部）。
+
+新しい設定 `ctcDigitFill`「聞き落とした数字をCTCで補う（試）」（既定オフ、`parakeetCtcCheck` がオンで CTC の文があるときだけ働く）。つなぎ方は `numberRepair` と同じ（Global の config 行・`FlagDefaults.KEYS`・`preferences_advanced.xml` の `parakeetCtcCheck` の直後・英日の文字列）。Recognizer の CTC 確認で、末尾の補完の後に `CtcDigitFill.fill(tdt, ctc)` を呼ぶ。ログ `asr_ctc: digit filled <数>`（数だけ）。オフなら従来と同じ動き。
+
+規則（`jane/CtcDigitFill`、純 Java）：
+- 文字を単位に分ける。半角・全角の数字の連なりは1単位、漢数字（〇一二三四五六七八九十百千万）は1字1単位、他の文字も1字1単位。「、」「。」と空白は区切りとして比べない。数の単位は値で比べる（CTC の 4 と TDT の 四 は同じ）。
+- CTC が TDT よりちょうど1単位多く、その1単位が数で、ほかがすべて同じときだけ入れる。CTC が短い・ほかにも違いがある・増えたのが数でない、はどれも何もしない。
+- 入れる位置は TDT の2つの単位の間で、少なくとも片方が数のとき（数え上げ）。文頭・文末には入れない。
+- 数字の連なりは1単位なので「1235」と「12345」は別の数とみなし、補わない（連なりの中のどの桁が抜けたかは決められない）。区切りなしで半角数字の隣に半角数字を入れる形（連なりになる）も入れない。
+- 書き方は TDT に合わせる：隣が漢数字なら1桁は漢数字、それ以外は CTC の書いたまま。TDT が2つの間に置いた区切り（「、」など）を数の後にも付ける（1、2、3、5 → 1、2、3、4、5）。
+
+変わらないこと（テストで確認）：会社の／車の、進んだ進行／進行、今度は全て入れた。／今ドアて。、氷点下5度／氷点下度（CTC の方が数を落とした）。
+
+テスト：新規 `CtcDigitFillTest`（CI に追加）。jane の JVM テスト・`FlagDefaultsTest`・`SettingsScreensTest` は手元で通過。Android のビルドと実機は未確認。
+
+実機で見ること：`parakeetCtcCheck` と `ctcDigitFill` をオンにして「1、2、3、4、5」「いち、に、さん、し、ご」を数回。`asr_ctc: digit filled 四` が出て画面が「一二三四五」になるか。数のない普通の会話で `digit filled` が出ないこと。
+
+- 追記（レビュー）: 入れる数、または隙間の隣が位取りの漢数字（十百千万）なら補わない。三五／三十五 や 一人／一万人 は桁が変わるだけで、数の抜けではないため。
