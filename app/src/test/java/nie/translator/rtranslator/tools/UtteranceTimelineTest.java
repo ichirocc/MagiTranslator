@@ -189,6 +189,21 @@ public class UtteranceTimelineTest {
         yes(tr == u2 && out.size() == 2 && ("u=" + u2).equals(out.get(1).split(" ")[0]) && "parakeet".equals(field(out.get(1), "asr_engine"))
                 && "ok".equals(field(out.get(1), "outcome")), "the next answer is the next recording's: " + out);
 
+        // magi.419: 「はい」 recognised after 「はい、わかりました」: each text finds its own utterance (exact text first)
+        out.clear();
+        UtteranceTimeline ex = new UtteranceTimeline(out::add);
+        ex.voiceStart(0); ex.handedToRecogniser(1000); ex.recognised(2000, "parakeet", "はい、わかりました");
+        ex.voiceStart(3000); int u6 = ex.handedToRecogniser(4000); ex.recognised(5000, "parakeet", "はい");
+        ex.notTranslated("はい", 5001, "bare_ending");
+        yes(out.size() == 1 && ("u=" + u6).equals(out.get(0).split(" ")[0]) && ex.size() == 1, "discarding はい leaves はい、わかりました: " + out);
+        out.clear();
+        UtteranceTimeline ex2 = new UtteranceTimeline(out::add);
+        ex2.voiceStart(0); int u5 = ex2.handedToRecogniser(1000); ex2.recognised(2000, "parakeet", "はい、わかりました");
+        ex2.voiceStart(3000); int u6b = ex2.handedToRecogniser(4000); ex2.recognised(5000, "parakeet", "はい");
+        int tr6 = ex2.translationStarts("はい", "ja-vi", 5100);
+        int tr5 = ex2.translationStarts("はい、わかりました", "ja-vi", 5200);
+        yes(tr6 == u6b && tr5 == u5 && out.isEmpty(), "translating はい takes its own utterance: " + tr6 + "/" + tr5 + " " + out);
+
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("UtteranceTimelineTest: all passed");
     }

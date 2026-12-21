@@ -1338,6 +1338,9 @@ public class JaNeLibraryTest {
                     {"होइन भने औषधि खानुहोस्।", "いや、薬を飲んでください。", "NEGATION_LOST"}, {"होइनन्, उनीहरू डाक्टर हुन्।", "いや、彼らは医者です。", "NEGATION_LOST"}, {"होइन यो मेरो झोला।", "いや、これは私のかばんです。", "NEGATION_LOST"},
                     // magi.412: साढे ६ महिना is not 半年 (blanks: see the pass cases below)
                     {"साढे ६ महिना भयो।", "半年です。", "NUMBER_LOST"}, {"साढे\u00a0६ महिना भयो।", "半年です。", "NUMBER_LOST"},   // magi.412: six and a half months
+                    // magi.419: more blanks, a hyphen, the nukta spelling (also precomposed U+095D)
+                    {"साढे  ६ महिना भयो।", "半年です。", "NUMBER_LOST"}, {"साढे-६ महिना भयो।", "半年です。", "NUMBER_LOST"}, {"साढ़े ६ महिना भयो।", "半年です。", "NUMBER_LOST"},
+                    {"साढ़े६ महिना भयो।", "半年です。", "NUMBER_LOST"}, {"साढे \u3000 ६ महिना भयो।", "半年です。", "NUMBER_LOST"}, {"सा\u095Dे ६ महिना भयो।", "半年です。", "NUMBER_LOST"},
                     // review: いや、 hides no lost negation
                     {"म आज जान्नँ।", "いや、今日は行きます。", "NEGATION_LOST"}, {"म आज जान्नँ।", "いやいや、今日は行きます。", "NEGATION_LOST"}, {"औषधि नखानुहोस्।", "いや、薬を飲んでください。", "NEGATION_LOST"},
                     {"होइन, म आज जान्नँ।", "いやいや、今日は行きます。", "NEGATION_LOST"}, {"होइन, म आज जान्नँ।", "いや、今日は行きます。", "NEGATION_LOST"},

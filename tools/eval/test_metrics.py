@@ -400,6 +400,9 @@ class Row28FalseAlarmTest(unittest.TestCase):
         # magi.412: साढे ६ महिना is six and a half months; -नू? asks oneself, it is no request
         self.assertIn("NUMBER_LOST", self.kinds("साढे ६ महिना भयो।", "半年です。", "ne-ja"))
         self.assertIn("NUMBER_LOST", self.kinds("साढे\u00a0६ महिना भयो।", "半年です。", "ne-ja"))
+        # magi.419: more blanks, a hyphen, the nukta spelling (also precomposed U+095D)
+        for ne in ("साढे  ६ महिना भयो।", "साढे-६ महिना भयो।", "साढ़े ६ महिना भयो।", "साढ़े६ महिना भयो।", "साढे \u3000 ६ महिना भयो।", "सा\u095Dे ६ महिना भयो।"):
+            self.assertIn("NUMBER_LOST", self.kinds(ne, "半年です。", "ne-ja"), ne)
         self.assertIn("REQUEST_LOST", self.kinds("薬を飲んでください。", "औषधि खानू?", "ja-ne"))
         self.assertEqual([], self.kinds("薬を飲んでください。", "औषधि खानू!", "ja-ne"))
         # で as a particle before くれ / ちょうだい / もらえ is still a request; only どこで is not

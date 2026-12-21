@@ -201,7 +201,7 @@ public final class TranslationValidator {
 
     private static final java.util.regex.Pattern NE_ECHO = java.util.regex.Pattern.compile("([\\u0900-\\u0963\\u0966-\\u097F]{2,})[\\s-]?\\1");
 
-    private static final Pattern NE_SIX_MONTHS = Pattern.compile("(?<![0-9०-९.])(?<!साढे)(?<!साढे" + WS + ")[6६]" + WS + "*महिना");   // साढे ६ महिना = 6.5 months, not 半年 (magi.412)
+    private static final Pattern NE_SIX_MONTHS = Pattern.compile("(?<![0-9०-९.])(?<!(?:साढे|साढ़े|सा\u095Dे)" + WS.replace("]", "-]") + "{0,3})[6६]" + WS + "*महिना");   // साढे ६ महिना = 6.5 months, not 半年 (magi.412; nukta / up to 3 blanks or hyphens magi.419)
 
     /** ६ महिना = 半年: the Japanese has no numeral (KanjiNumber keeps 半年 as text since magi.326), so the 6 counts as kept. */
     static List<String> withHalfYear(String ne, String ja, List<String> jaNumbers) {

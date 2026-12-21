@@ -129,7 +129,7 @@ public final class UtteranceTimeline {
     public synchronized void notTranslated(String text, long now, String reason) {
         //every utterance the text was made of (a held part and the part joined to it are dropped together)
         String t = squash(text);
-        for (Entry e : new ArrayList<>(entries)) if (e.state == RECOGNISED && matches(e, t)) finish(e, now, "discarded:" + reason);
+        for (Entry e : matching(t)) finish(e, now, "discarded:" + reason);
     }
 
     /**
@@ -141,8 +141,7 @@ public final class UtteranceTimeline {
         sweep(now);
         String t = squash(text);
         Entry first = null;
-        for (Entry e : new ArrayList<>(entries)) {
-            if (e.state != RECOGNISED || !matches(e, t)) continue;
+        for (Entry e : matching(t)) {
             if (first == null) first = e;
             else finish(e, now, "joined");
         }
@@ -210,6 +209,22 @@ public final class UtteranceTimeline {
     private Entry byId(int id) {
         for (Entry e : entries) if (e.id == id) return e;
         return null;
+    }
+
+    /**
+     * The recognised utterances a text stands for: the newest one with exactly that text when there is one (so 「はい」
+     * never takes 「はい、わかりました」 recognised before it, magi.419), else every one that matches by containment.
+     */
+    private List<Entry> matching(String t) {
+        List<Entry> found = new ArrayList<>();
+        if (t.isEmpty()) return found;
+        for (int i = entries.size() - 1; i >= 0; i--) {
+            Entry e = entries.get(i);
+            if (e.state != RECOGNISED) continue;
+            for (String p : e.texts) if (t.equals(p)) { found.add(e); return found; }
+        }
+        for (Entry e : entries) if (e.state == RECOGNISED && matches(e, t)) found.add(e);
+        return found;
     }
 
     /** the same text, the text a joined sentence contains, or the text a piece was cut from */

@@ -627,12 +627,21 @@ def _ne_loop(ne):
     return None
 
 
-_NE_SIX_MONTHS = re.compile(r"(?<![0-9०-९.])(?<!साढे)(?<!साढे[ \t\n\x0b\f\r\u00a0\u3000])[6६][ \t\n\x0b\f\r\u00a0\u3000]*महिना")   # साढे ६ महिना = 6.5 months (magi.412)
+_NE_SIX_MONTHS = re.compile(r"(?<![0-9०-९.])[6६][ \t\n\x0b\f\r\u00a0\u3000]*महिना")   # साढे ६ महिना = 6.5 months (magi.412)
+# Python's re has no variable-width lookbehind: साढे/साढ़े + up to 3 blanks or hyphens is checked by hand (magi.419)
+_NE_HALF_PREFIX = re.compile(r"(?:साढे|साढ़े|सा\u095Dे)[ \t\n\x0b\f\r\u00a0\u3000-]{0,3}$")
+
+
+def _six_months(ne):
+    for m in _NE_SIX_MONTHS.finditer(ne):
+        if not _NE_HALF_PREFIX.search(ne, 0, m.start()):
+            return True
+    return False
 
 
 def _with_half_year(ne, ja, ja_numbers):
     """Port of TranslationValidator.withHalfYear: ६ महिना = 半年, which has no numeral."""
-    if "半年" in ja and _NE_SIX_MONTHS.search(ne):
+    if "半年" in ja and _six_months(ne):
         return list(ja_numbers) + ["6"]
     return ja_numbers
 
