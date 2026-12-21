@@ -189,8 +189,23 @@ public final class PlamoTranslator {
         java.util.function.BooleanSupplier b = backlog;
         if (b == null || !b.getAsBoolean()) return false;
         for (TranslationValidator.Issue i : first.issues) if (i.hard && i.kind != TranslationValidator.Kind.NUMBER_LOST && i.kind != TranslationValidator.Kind.TERM_MISSING) return false;
+        // magi.419 (device 12-21 16:41:44): 8億5000万 came out a hundred times too large and the retry was skipped.
+        // A lost number of 5 digits or more is retried even when the queue is backed up
+        for (TranslationValidator.Issue i : first.issues) if (i.hard && i.kind == TranslationValidator.Kind.NUMBER_LOST && bigNumber(i.detail)) return false;
         retrySkipped = true;
         return true;
+    }
+
+    /** true when the number has 5 digits or more before any decimal point (85000 and above) */
+    static boolean bigNumber(String n) {
+        if (n == null) return false;
+        int digits = 0;
+        for (int i = 0; i < n.length(); i++) {
+            char c = n.charAt(i);
+            if (c == '.') break;
+            if (c >= '0' && c <= '9') digits++;
+        }
+        return digits >= 5;
     }
 
     /** Receives the translation as it is generated (first model call of each translation only); null = none. */
