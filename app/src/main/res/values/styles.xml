@@ -100,6 +100,37 @@
         <item name="elevationOverlayEnabled">false</item>
     </style>
 
+    <!-- magi.417: bottom sheets (the language list, the text screen's history, the mode and text size choices).
+         Theme attr bottomSheetDialogTheme in both themes.xml. Surface and corners as the dialogs; the top corners stay
+         round when the sheet is fully open (the Material Components default squares them). -->
+    <style name="ThemeOverlay.RTranslator.BottomSheetDialog" parent="@style/ThemeOverlay.MaterialComponents.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.RTranslator.BottomSheet</item>
+        <item name="colorSurface">?attr/colorBackgroundDialog</item>
+        <item name="elevationOverlayEnabled">false</item>
+    </style>
+
+    <style name="Widget.RTranslator.BottomSheet" parent="@style/Widget.MaterialComponents.BottomSheet.Modal">
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearanceOverlay.RTranslator.BottomSheet</item>
+        <item name="backgroundTint">?attr/colorBackgroundDialog</item>
+        <item name="shouldRemoveExpandedCorners">false</item>
+    </style>
+
+    <style name="ShapeAppearanceOverlay.RTranslator.BottomSheet" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">20dp</item>
+        <item name="cornerSizeTopRight">20dp</item>
+        <item name="cornerSizeBottomLeft">0dp</item>
+        <item name="cornerSizeBottomRight">0dp</item>
+    </style>
+
+    <!-- magi.417: the language selectors of the text screen: the chip of the conversation header without a speaker
+         colour (the text screen has its own language pair, and neither side is "speaker A") -->
+    <style name="Widget.RTranslator.LangChip.Neutral">
+        <item name="backgroundTint">?attr/colorBackgroundStrong</item>
+        <item name="android:textColor">?attr/colorTextLevel0</item>
+        <item name="iconTint">?attr/colorTextLevel3</item>
+    </style>
+
     <!-- magi.415: the language pair in the conversation header. A chip is tinted in its language's colour
          (.A = first language, .B = second); a tap opens the language list as before. -->
     <style name="Widget.RTranslator.LangChip" parent="@style/Widget.MaterialComponents.Button.UnelevatedButton">

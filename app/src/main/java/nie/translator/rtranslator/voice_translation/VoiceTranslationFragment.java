@@ -23,7 +23,6 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -103,10 +102,9 @@ public abstract class VoiceTranslationFragment extends Fragment implements Micro
     public void onStop() {
         super.onStop();
         deactivateInputs(DeactivableButton.DEACTIVATED);
-        //isChangingConfigurations is true when the screen rotates or in general we recreate the activity for some other changes
-        if (activity.getCurrentFragmentId() != VoiceTranslationActivity.DEFAULT_FRAGMENT && !activity.isChangingConfigurations()) {
-            Toast.makeText(activity, getResources().getString(R.string.toast_working_background), Toast.LENGTH_SHORT).show();
-        }
+        //magi.417: the toast "works in the background" is gone. It was shown whenever this screen stopped: also for
+        //Settings (where recording stops), for the full-screen view, and now it would show after Back (which stops
+        //listening) and without the microphone permission (nothing runs). The ongoing notification says what runs.
     }
 
     protected void onFailureConnectingWithService(int[] reasons, long value) {
@@ -122,7 +120,7 @@ public abstract class VoiceTranslationFragment extends Fragment implements Micro
                     builder.setNegativeButton(R.string.exit, new DialogInterface.OnClickListener() {
                         @Override
                         public void onClick(DialogInterface dialog, int which) {
-                            activity.exitFromVoiceTranslation();
+                            activity.leaveConversation();   //magi.417: stops listening and leaves (it opened the text screen)
                         }
                     });
                     builder.setPositiveButton(R.string.retry, new DialogInterface.OnClickListener() {

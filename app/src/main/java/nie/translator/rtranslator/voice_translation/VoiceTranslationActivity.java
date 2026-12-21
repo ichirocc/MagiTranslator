@@ -20,7 +20,6 @@ package nie.translator.rtranslator.voice_translation;
 import android.app.Notification;
 import android.app.PendingIntent;
 import android.content.Context;
-import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -28,15 +27,15 @@ import android.content.res.Configuration;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
+import android.net.Uri;
+import android.view.inputmethod.InputMethodManager;
 import android.view.View;
-import android.widget.ImageView;
-import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.CallSuper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
 import androidx.coordinatorlayout.widget.CoordinatorLayout;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
@@ -45,8 +44,6 @@ import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentTransaction;
 
-import com.google.android.material.button.MaterialButton;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -54,6 +51,7 @@ import java.util.List;
 import nie.translator.rtranslator.GeneralActivity;
 import nie.translator.rtranslator.Global;
 import nie.translator.rtranslator.R;
+import nie.translator.rtranslator.settings.SettingsActivity;
 import nie.translator.rtranslator.tools.CustomLocale;
 import nie.translator.rtranslator.tools.CustomServiceConnection;
 import nie.translator.rtranslator.tools.Tools;
@@ -74,12 +72,29 @@ public class VoiceTranslationActivity extends GeneralActivity {
     public static final int TRANSLATION_FRAGMENT = 3;
     /** n to n: the same face-to-face screen and service, for several people around the phone or one speaking to many */
     public static final int GROUP_FRAGMENT = 4;
-    public static final int DEFAULT_FRAGMENT = TRANSLATION_FRAGMENT;
     //objects
     private Global global;
     private CoordinatorLayout fragmentContainer;
     private int currentFragment = -1;
-    private int startingVoiceMode = -1;   //the face-to-face mode (1 to 1 or n to n) to open once the mic permission is granted
+    /** magi.417: the face-to-face mode last shown by this instance (the stored "voiceMode" is written on a thread) */
+    private int lastVoiceMode = StartRoute.NONE;
+    /**
+     * magi.417: the intent of this instance has not been looked at yet. True for a newly started activity and after
+     * onNewIntent; false for an instance the system created again (text size or colours changed, rotation on the text
+     * screen, the activity destroyed in the background): that one gets the first intent back, extras included, and a
+     * "start_mode" in it must not move the user to the conversation a second time.
+     */
+    private boolean intentIsNew = false;
+    /**
+     * magi.417: Back left the conversation and stopped the listening service. Until this activity is started again
+     * nothing may start the service (the conversation screen connects 300 ms after it opens, and a finishing
+     * activity is stopped seconds later: the microphone would record behind the closed app).
+     */
+    private boolean leaving = false;
+    /** magi.417: the system no longer shows its microphone dialog (denied twice): only the system settings can grant it */
+    private boolean micBlocked = false;
+    private boolean micRationaleBefore = false;
+    private long micAskedAt = 0;
     private ArrayList<CustomServiceConnection> walkieTalkieServiceConnections = new ArrayList<>();
     private Handler mainHandler;  // handler that can be used to post to the main thread
     @Nullable
@@ -92,11 +107,14 @@ public class VoiceTranslationActivity extends GeneralActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        intentIsNew = savedInstanceState == null;
         global = (Global) getApplication();
         if (global.getTranslator() == null || (!Global.ONLY_TEXT_TRANSLATION_MODE && global.getSpeechRecognizer() == null)) {
             //Android recreated the app here after killing it: the models were never loaded (no voice input, and leaving
             //the walkie-talkie crashed). The loading screen loads them and comes back here
-            startActivity(new Intent(this, nie.translator.rtranslator.LoadingActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK));
+            //magi.417: marked as a restore ("general", as GeneralActivity does), not a launch: the loading screen then asks
+            //for no screen and the one the user was on comes back
+            startActivity(new Intent(this, nie.translator.rtranslator.LoadingActivity.class).putExtra("activity", "general").addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK));
             finish();
             return;
         }
@@ -134,68 +152,65 @@ public class VoiceTranslationActivity extends GeneralActivity {
         // This is used when this activity is launched when it is already running.
         // If we don't set the newIntent, the new one passed in the launch is ignored.
         setIntent(intent);
+        intentIsNew = true;
+    }
+
+    @Override
+    protected void onStart() {
+        leaving = false;   //before the screens start: the app is shown again, the conversation may connect
+        super.onStart();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        // when we return to the app's gui based on the service that was saved in the last closure we choose which fragment to start
-        // or we start the fragment indicated by an eventual intent received (usually by the widget but also from any third party way).
-        int fragment = DEFAULT_FRAGMENT;
-        boolean startedByIntent = false;
+        // magi.417: a launch and a return to the app are two things (StartRoute). Until magi.416 this ran the same way
+        // on every resume: the saved screen, or the conversation whenever the intent still carried "start_mode".
         Intent intent = getIntent();
-        if(intent != null && intent.hasExtra("start_mode")) {
-            if("walkieTalkie".equals(intent.getStringExtra("start_mode"))){
-                fragment = WALKIE_TALKIE_FRAGMENT;
-                startedByIntent = true;
-                /* We remove the extra from the activity intent.
-                 * This is because otherwise, the next time we launch this Activity without an intent, this intent will be used again and again.
-                 * For this reason, the intent request must be executed only one time for each time it is passed from outside.
-                 */
-                intent.removeExtra("start_mode");
-            }
+        String startMode = null;
+        if (intent != null && intent.hasExtra("start_mode")) {
+            startMode = intent.getStringExtra("start_mode");
+            // removed: a request counts once for each time it is passed from outside
+            intent.removeExtra("start_mode");
         }
-        if(!startedByIntent){
-            SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
-            fragment = sharedPreferences.getInt("fragment", WALKIE_TALKIE_FRAGMENT);  //MagiTranslator: first launch opens the 1-phone face-to-face mode
-            if (fragment != WALKIE_TALKIE_FRAGMENT && fragment != TRANSLATION_FRAGMENT && fragment != GROUP_FRAGMENT) fragment = WALKIE_TALKIE_FRAGMENT;
-        }
-        setFragment(fragment, fragment == WALKIE_TALKIE_FRAGMENT || fragment == GROUP_FRAGMENT);
+        boolean asked = intentIsNew && StartRoute.asksConversation(startMode);
+        intentIsNew = false;
+        SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
+        int saved = sharedPreferences.getInt("fragment", StartRoute.NONE);
+        int savedVoice = sharedPreferences.getInt("voiceMode", StartRoute.NONE);
+        setFragment(StartRoute.target(asked, currentFragment, saved, savedVoice));
         if(getResources() != null) {
             config = getResources().getConfiguration();
         }
     }
 
+    /**
+     * Shows one of the three screens. Opening the text screen stops the listening service (as before); one
+     * face-to-face mode replacing the other restarts it (the recorder and the notification are built for one mode).
+     * magi.417: the conversation is shown without the microphone permission too (it shows how to grant it and does
+     * not start the service: WalkieTalkieFragment.onStart); the dialog that asked before the screen opened is gone.
+     */
     public void setFragment(int fragmentName) {
-        setFragment(fragmentName, false);
-    }
-
-    public void setFragment(int fragmentName, boolean requestPermission) {
         switch (fragmentName) {
             case WALKIE_TALKIE_FRAGMENT:
             case GROUP_FRAGMENT: {
-                // the two face-to-face modes share the screen and the service; the recorder is set up for one of them
-                // when the service starts, so switching between them restarts the service
                 boolean group = fragmentName == GROUP_FRAGMENT;
                 int current = getCurrentFragmentId();
                 if (current != fragmentName) {
-                    if (Tools.hasPermissions(this, Global.REQUIRED_PERMISSIONS_VOICE) || !requestPermission) {
-                        if (current == WALKIE_TALKIE_FRAGMENT || current == GROUP_FRAGMENT) stopWalkieTalkieService();
-                        global.setGroupVoiceMode(group);
-                        WalkieTalkieFragment walkieTalkieFragment = new WalkieTalkieFragment();
-                        FragmentTransaction transaction = getSupportFragmentManager().beginTransaction();
-                        Bundle bundle = new Bundle();
-                        bundle.putBoolean("firstStart", true);
-                        bundle.putBoolean("group", group);
-                        walkieTalkieFragment.setArguments(bundle);
-                        transaction.setTransition(FragmentTransaction.TRANSIT_FRAGMENT_OPEN);
-                        transaction.replace(R.id.fragment_container, walkieTalkieFragment);
-                        transaction.commit();
-                        currentFragment = fragmentName;
-                        saveFragment();
-                    }else{
-                        showPermissionDialog(fragmentName);
-                    }
+                    if (StartRoute.stopsService(current, fragmentName)) stopWalkieTalkieService();
+                    global.setGroupVoiceMode(group);
+                    WalkieTalkieFragment walkieTalkieFragment = new WalkieTalkieFragment();
+                    FragmentTransaction transaction = getSupportFragmentManager().beginTransaction();
+                    Bundle bundle = new Bundle();
+                    bundle.putBoolean("firstStart", true);
+                    bundle.putBoolean("group", group);
+                    walkieTalkieFragment.setArguments(bundle);
+                    transaction.setTransition(FragmentTransaction.TRANSIT_FRAGMENT_OPEN);
+                    transaction.replace(R.id.fragment_container, walkieTalkieFragment);
+                    transaction.commit();
+                    currentFragment = fragmentName;
+                    lastVoiceMode = fragmentName;
+                    saveFragment();
                 }
                 break;
             }
@@ -213,14 +228,50 @@ public class VoiceTranslationActivity extends GeneralActivity {
                     transaction.commit();
                     currentFragment = TRANSLATION_FRAGMENT;
                     saveFragment();
-                    //fragment=paringFragment;
                 }
                 break;
             }
         }
     }
 
+    /** magi.417: the place switch's テキスト. Listening stops and the conversation's rows are gone, as Back did before. */
+    public void openText() {
+        setFragment(TRANSLATION_FRAGMENT);
+    }
+
+    /**
+     * magi.417: the place switch's 会話 and Back on the text screen: the conversation in the mode last used. Listening
+     * starts when that screen has connected (about 300 ms after it opens), as the text screen's mode buttons did.
+     */
+    public void openConversation() {
+        if (Global.ONLY_TEXT_TRANSLATION_MODE) return;
+        try {
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null && fragmentContainer != null) imm.hideSoftInputFromWindow(fragmentContainer.getWindowToken(), 0);
+        } catch (Exception ignored) { }
+        int mode = lastVoiceMode;
+        if (!StartRoute.isVoice(mode)) {
+            SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
+            mode = StartRoute.voiceMode(sharedPreferences.getInt("fragment", StartRoute.NONE), sharedPreferences.getInt("voiceMode", StartRoute.NONE));
+        }
+        setFragment(mode);
+    }
+
+    /** magi.417: ふたり / グループ chosen in the conversation's mode sheet. The service restarts; the rows are not kept. */
+    public void switchVoiceMode(boolean group) {
+        if (Global.ONLY_TEXT_TRANSLATION_MODE) return;
+        setFragment(group ? GROUP_FRAGMENT : WALKIE_TALKIE_FRAGMENT);
+    }
+
+    /** magi.417: the one gear of both screens */
+    public void openSettings() {
+        Intent intent = new Intent(this, SettingsActivity.class);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        startActivity(intent);
+    }
+
     public void saveFragment() {
+        final int shown = getCurrentFragmentId();   //read here: the thread below may run after the next change
         new Thread("saveFragment") {
             @Override
             public void run() {
@@ -228,7 +279,9 @@ public class VoiceTranslationActivity extends GeneralActivity {
                 //save fragment
                 SharedPreferences sharedPreferences = VoiceTranslationActivity.this.getSharedPreferences("default", Context.MODE_PRIVATE);
                 SharedPreferences.Editor editor = sharedPreferences.edit();
-                editor.putInt("fragment", getCurrentFragmentId());
+                editor.putInt("fragment", shown);
+                //magi.417: the face-to-face mode last used, kept when the text screen is the saved one (a launch opens it)
+                if (StartRoute.isVoice(shown)) editor.putInt("voiceMode", shown);
                 editor.apply();
             }
         }.start();
@@ -273,61 +326,46 @@ public class VoiceTranslationActivity extends GeneralActivity {
         }
     }
 
-    public void showPermissionDialog(int mode){
-        final View editDialogLayout = this.getLayoutInflater().inflate(R.layout.dialog_permission, null);
+    // magi.417: the microphone permission. The conversation screen is shown without it and carries a panel with one
+    // button (WalkieTalkieFragment); nothing here opens a dialog by itself, so nothing can stack or repeat. Until
+    // magi.416 a dialog was shown before the screen opened, on every resume, and a denial fell back to the text screen.
 
-        final MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(this, R.style.MyThemeOverlay_MaterialComponents_MaterialAlertDialog);
-        builder.setCancelable(true);
-
-        AlertDialog dialog = builder.create();
-        dialog.setView(editDialogLayout, 0, Tools.convertDpToPixels(this, 16), 0, 0);
-        dialog.show();
-        dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
-            @Override
-            public void onDismiss(DialogInterface dialog) {
-                //magi.212: not when Continue asked for the permission (the voice screen follows its answer; the text
-                //screen was set and saved in between)
-                if(currentFragment == -1 && startingVoiceMode == -1){
-                    setFragment(DEFAULT_FRAGMENT);
-                }
-            }
-        });
-
-        ImageView icon = editDialogLayout.findViewById(R.id.dialogIcon);
-        TextView text = editDialogLayout.findViewById(R.id.textView);
-        MaterialButton continueButton = editDialogLayout.findViewById(R.id.apply_button);
-        MaterialButton cancelButton = editDialogLayout.findViewById(R.id.cancel_button);
-
-        //the only permission asked here is the mic, for the walkie-talkie mode
-        icon.setImageDrawable(getResources().getDrawable(R.drawable.mic, null));
-        text.setText(getString(R.string.description_permission_walkietalkie));
-        final int voiceMode = mode == GROUP_FRAGMENT ? GROUP_FRAGMENT : WALKIE_TALKIE_FRAGMENT;
-
-        continueButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startingVoiceMode = voiceMode;   //before dismiss: onDismiss reads it
-                dialog.dismiss();
-                requestPermissions(Global.REQUIRED_PERMISSIONS_VOICE, Global.REQUEST_CODE_PERMISSIONS_WALKIETALKIE);
-            }
-        });
-        cancelButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startingVoiceMode = -1;
-                dialog.cancel();
-            }
-        });
+    public boolean hasMicPermission() {
+        return Tools.hasPermissions(this, Global.REQUIRED_PERMISSIONS_VOICE);
     }
 
+    /** true once the system answered a request without showing its dialog, or after the second denial */
+    public boolean isMicBlocked() {
+        return micBlocked;
+    }
 
-
-    /*@Override
-    protected void onSaveInstanceState(Bundle outState) {
-        super.onSaveInstanceState(outState);
-        //Save the fragment's instance
-        getSupportFragmentManager().putFragment(outState, "myFragmentName", fragment);
-    }*/
+    /** The panel's button and a tap on a microphone that cannot be used: the system's dialog, or its settings page. */
+    public void requestMicPermission() {
+        boolean granted = hasMicPermission();
+        switch (StartRoute.micButton(granted, micBlocked)) {
+            case StartRoute.MIC_NOTHING: {
+                micBlocked = false;
+                Fragment fragment = getCurrentFragment();
+                if (fragment instanceof VoiceTranslationFragment) ((VoiceTranslationFragment) fragment).onMicPermissionResult(true);
+                break;
+            }
+            case StartRoute.MIC_OPEN_SYSTEM_SETTINGS: {
+                try {
+                    Intent intent = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null));
+                    startActivity(intent);
+                } catch (Exception e) {
+                    Toast.makeText(this, R.string.error_missing_mic_permissions_walkietalkie, Toast.LENGTH_LONG).show();
+                }
+                break;
+            }
+            default: {
+                micRationaleBefore = shouldShowRequestPermissionRationale(android.Manifest.permission.RECORD_AUDIO);
+                micAskedAt = SystemClock.elapsedRealtime();
+                requestPermissions(Global.REQUIRED_PERMISSIONS_VOICE, Global.REQUEST_CODE_PERMISSIONS_WALKIETALKIE);
+                break;
+            }
+        }
+    }
 
     /**
      * Handles user acceptance (or denial) of our permission request.
@@ -340,60 +378,55 @@ public class VoiceTranslationActivity extends GeneralActivity {
         if (requestCode != Global.REQUEST_CODE_PERMISSIONS_WALKIETALKIE) {
             return;
         }
-
-        Fragment fragment = getCurrentFragment();
-
-        if(requestCode == Global.REQUEST_CODE_PERMISSIONS_WALKIETALKIE){
-            //magi.211: a request interrupted (rotation, another dialog) returns no results: it is not a grant
-            if (grantResults.length == 0 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                startingVoiceMode = -1;
-                if (currentFragment == -1) setFragment(DEFAULT_FRAGMENT);
-                return;
-            }
-            for (int grantResult : grantResults) {
-                if (grantResult == PackageManager.PERMISSION_DENIED) {
-                    if(fragment instanceof VoiceTranslationFragment) ((VoiceTranslationFragment) fragment).onMicPermissionResult(false);
-                    Toast.makeText(global,  getString(R.string.error_missing_mic_permissions_walkietalkie), Toast.LENGTH_LONG).show();
-                    startingVoiceMode = -1;
-                    if(currentFragment == -1){
-                        setFragment(DEFAULT_FRAGMENT);
-                    }
-                    return;
-                }else{
-                    if(fragment instanceof VoiceTranslationFragment) ((VoiceTranslationFragment) fragment).onMicPermissionResult(true);
-                }
-            }
-            //mic permission is granted
-            if(startingVoiceMode != -1) {
-                int mode = startingVoiceMode;
-                startingVoiceMode = -1;
-                setFragment(mode);
-            }
+        boolean granted = hasMicPermission();
+        if (granted) {
+            micBlocked = false;
+        } else if (grantResults.length > 0) {
+            //magi.211: a request interrupted (rotation, another dialog) returns no results: neither a grant nor a denial
+            micBlocked = StartRoute.micBlocked(micRationaleBefore, shouldShowRequestPermissionRationale(android.Manifest.permission.RECORD_AUDIO), SystemClock.elapsedRealtime() - micAskedAt);
+            Toast.makeText(global, getString(R.string.error_missing_mic_permissions_walkietalkie), Toast.LENGTH_LONG).show();
         }
+        //the screen stays: the conversation shows its panel (or connects), the text screen is not concerned
+        Fragment fragment = getCurrentFragment();
+        if (fragment instanceof VoiceTranslationFragment) ((VoiceTranslationFragment) fragment).onMicPermissionResult(granted);
     }
 
+    /**
+     * magi.417: Back on the conversation leaves the app and stops listening (StartRoute.back). Until magi.416 it
+     * opened the text screen. Back on the text screen opens the conversation.
+     */
     @Override
     public void onBackPressed() {
-        Fragment fragment = getSupportFragmentManager().findFragmentById(R.id.fragment_container);
-        if (fragment != null) {
-            if (fragment instanceof WalkieTalkieFragment) {
-                setFragment(DEFAULT_FRAGMENT);
-            }else{
+        switch (StartRoute.back(getCurrentFragmentId())) {
+            case StartRoute.BACK_LEAVE_AND_STOP:
+                leaveConversation();
+                break;
+            case StartRoute.BACK_TO_CONVERSATION:
+                openConversation();
+                break;
+            default:
                 super.onBackPressed();
-            }
-        } else {
-            super.onBackPressed();
+                break;
         }
     }
 
-    public void exitFromVoiceTranslation() {
-        setFragment(VoiceTranslationActivity.DEFAULT_FRAGMENT);
+    /**
+     * magi.417: the listening service is stopped first (microphone, notification and the conversation's rows are
+     * gone: the rows live only in the service and are not written anywhere), then the app is left the way the
+     * system does it for Back. Also the 「終了」 of the connection error dialog.
+     */
+    public void leaveConversation() {
+        leaving = true;
+        stopWalkieTalkieService();
+        super.onBackPressed();
     }
 
 
     // services management
 
     public void startWalkieTalkieService(Notification notification, final Global.ResponseListener responseListener) {
+        //magi.417: see StartRoute.mayStartService (after Back, on a finishing activity, on the text screen, without the permission)
+        if (!StartRoute.mayStartService(leaving, isFinishing(), getCurrentFragmentId(), hasMicPermission())) return;
         if(notification == null) notification = buildNotification(WALKIE_TALKIE_FRAGMENT);
         final Intent intent = new Intent(this, WalkieTalkieService.class);
         // initialization of the WalkieTalkieService
@@ -409,6 +442,7 @@ public class VoiceTranslationActivity extends GeneralActivity {
     }
 
     public synchronized void connectToWalkieTalkieService(final VoiceTranslationService.VoiceTranslationServiceCallback callback, final ServiceCommunicatorListener responseListener) {
+        if (!StartRoute.mayStartService(leaving, isFinishing(), getCurrentFragmentId(), hasMicPermission())) return;   //magi.417
         // possible start of WalkieTalkieService
         startWalkieTalkieService(buildNotification(WALKIE_TALKIE_FRAGMENT), new Global.ResponseListener() {
             @Override
@@ -453,6 +487,7 @@ public class VoiceTranslationActivity extends GeneralActivity {
         String channelID = "service_background_notification";
         // creation of the click on the notification
         Intent resultIntent = new Intent(this, VoiceTranslationActivity.class);
+        resultIntent.putExtra("start_mode", "conversation");   //magi.417: the conversation in the running mode, also when the text screen was saved by an older version
         TaskStackBuilder stackBuilder = TaskStackBuilder.create(this);
         stackBuilder.addNextIntentWithParentStack(resultIntent);
         PendingIntent resultPendingIntent = stackBuilder.getPendingIntent(0, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE);

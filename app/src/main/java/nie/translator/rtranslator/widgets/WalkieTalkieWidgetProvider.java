@@ -19,7 +19,9 @@ public class WalkieTalkieWidgetProvider extends AppWidgetProvider {
             intent.setAction(Intent.ACTION_MAIN);
             intent.addCategory(Intent.CATEGORY_LAUNCHER);
 
-            // Add the command flag
+            // Add the command flag. magi.417: "walkieTalkie" (the old name, kept: widgets already placed carry it) now
+            // means the conversation in the mode it is in or was last in; until magi.416 it forced ふたり and
+            // restarted the service when グループ was running (StartRoute.target)
             intent.putExtra("start_mode", "walkieTalkie");
 
             intent.putExtra("from_widget", true);

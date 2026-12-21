@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- magi.417: the place switch at the top of both screens: 会話 (the conversation) and テキスト (typed text).
+     tools.gui.PlaceSwitch marks the shown place as selected and makes the other label open its screen.
+     It sits at the top of the screen, away from the microphones: a missed microphone tap cannot change screen. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/placeSwitch"
+    android:layout_width="wrap_content"
+    android:layout_height="48dp"
+    android:background="@drawable/place_track"
+    android:orientation="horizontal">
+
+    <TextView
+        android:id="@+id/placeConversation"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:minWidth="56dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:gravity="center"
+        android:background="@drawable/place_segment"
+        android:fontFamily="sans-serif-medium"
+        android:maxLines="1"
+        android:text="@string/place_conversation"
+        android:textColor="@color/place_text"
+        android:textSize="13sp" />
+
+    <TextView
+        android:id="@+id/placeText"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:minWidth="56dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:gravity="center"
+        android:background="@drawable/place_segment"
+        android:fontFamily="sans-serif-medium"
+        android:maxLines="1"
+        android:text="@string/place_text"
+        android:textColor="@color/place_text"
+        android:textSize="13sp" />
+</LinearLayout>

@@ -34,7 +34,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -66,7 +65,8 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     private Callback callback;
     private long playingMessageID = -1;
     private static boolean showOriginalTranscriptionMsg;
-    private final float historyFontScale;
+    /** the text size factor of the rows; magi.417: not final (the conversation's "Aa" sheet changes it in place) */
+    private float historyFontScale;
 
     public MessagesAdapter(ArrayList<GuiMessage> messages, Application application, long playingMessageID, @NonNull Callback callback) {
         this.callback = callback;
@@ -81,6 +81,20 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         showOriginalTranscriptionMsg = application.getSharedPreferences("default", Context.MODE_PRIVATE).getBoolean("ShowOriginalTranscriptionMsgPreference", false);
         this.historyFontScale = AppFontScale.of(application);
     }
+
+    /**
+     * magi.417: a new text size for the rows, applied at once (every shown row is bound again). Until magi.416 the
+     * size was read once here and a change needed the activity created again.
+     */
+    public void setFontScale(float scale) {
+        if (scale != historyFontScale) {
+            historyFontScale = scale;
+            notifyDataSetChanged();
+        }
+    }
+
+    /** magi.417: uptime of the last full-screen opening by a tap, shared by all rows (RowTap.GUARD_MS) */
+    private static long lastRowOpen = 0;
 
     @NonNull
     @Override
@@ -326,18 +340,12 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
             // Gesture Detector for sighted users
             GestureDetector gestureDetector = new GestureDetector(itemView.getContext(), new GestureDetector.SimpleOnGestureListener() {
+                //magi.417: one tap opens the row in full screen (it was a double tap; a single tap showed a hint).
+                //Not the listening row (magi.414), not a row still being written, not a row without text; a second
+                //tap right after an opening is ignored (RowTap)
                 @Override
-                public boolean onSingleTapConfirmed(@NonNull MotionEvent e) {
-                    Context context = itemView.getContext();
-                    Toast.makeText(context, context.getResources().getString(R.string.description_double_tap_fullscreen), Toast.LENGTH_SHORT).show();
-                    return true;
-                }
-
-                @Override
-                public boolean onDoubleTap(@NonNull MotionEvent e) {
-                    if(message != null && message.getState() == GuiMessage.STATE_NORMAL) {   //magi.414: not a listening row
-                        startFullScreenTextActivity(itemView.getContext(), message.getMessage().getText(), message.getContentLanguage());
-                    }
+                public boolean onSingleTapUp(@NonNull MotionEvent e) {
+                    openFullScreenByTap();
                     return true;
                 }
 
@@ -364,9 +372,7 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                     new AccessibilityViewCommand() {
                         @Override
                         public boolean perform(@NonNull View view, @Nullable CommandArguments arguments) {
-                            if(message != null && message.getState() == GuiMessage.STATE_NORMAL) {   //magi.414
-                                startFullScreenTextActivity(itemView.getContext(), message.getMessage().getText(), message.getContentLanguage());
-                            }
+                            openFullScreenByTap();   //magi.417: the same rule as a tap
                             return true;
                         }
                     }
@@ -386,6 +392,17 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
          * dashed badges (RowLook); italics and alpha are not used (alpha 0.55 was below AA, and italics are
          * synthetic for Japanese and Devanagari). Every property is set on every bind: rows are recycled.
          */
+        /** magi.417: a tap (or the screen reader's click) on this row: full screen when RowTap allows it */
+        private void openFullScreenByTap() {
+            GuiMessage m = message;
+            if (m == null || m.getMessage() == null) return;
+            String shown = m.getMessage().getText();
+            long now = android.os.SystemClock.uptimeMillis();
+            if (!RowTap.opens(m.getState() == GuiMessage.STATE_NORMAL, m.isFinal(), shown, lastRowOpen, now)) return;
+            lastRowOpen = now;
+            startFullScreenTextActivity(itemView.getContext(), shown, m.getContentLanguage());
+        }
+
         public void bind(GuiMessage message, long playingMessageID, View.OnClickListener playListener, float fontScale){
             this.message = message;
             String source = message.getMessage().getTextToTranslate();

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- magi.417: the track of the place switch (会話 / テキスト). The inset keeps the 48dp touch height of the row
+     while the track itself is 36dp high. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetTop="6dp"
+    android:insetBottom="6dp">
+    <shape android:shape="rectangle">
+        <solid android:color="?attr/colorBackgroundStrong" />
+        <corners android:radius="999dp" />
+    </shape>
+</inset>

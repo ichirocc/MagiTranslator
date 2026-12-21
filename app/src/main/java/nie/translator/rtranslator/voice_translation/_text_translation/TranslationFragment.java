@@ -8,7 +8,6 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.Rect;
 import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
@@ -21,7 +20,6 @@ import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.ViewTreeObserver;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.AdapterView;
 import android.widget.EditText;
@@ -49,7 +47,6 @@ import nie.translator.rtranslator.Global;
 import nie.translator.rtranslator.R;
 import nie.translator.rtranslator.tools.ErrorCodes;
 import nie.translator.rtranslator.tools.gui.messages.Message;
-import nie.translator.rtranslator.settings.SettingsActivity;
 import nie.translator.rtranslator.tools.CustomLocale;
 import nie.translator.rtranslator.tools.TTS;
 import nie.translator.rtranslator.tools.Tools;
@@ -73,23 +70,13 @@ public class TranslationFragment extends Fragment {
 
     //TranslatorFragment's GUI
     private MaterialButton translateButton;
-    private FloatingActionButton walkieTalkieButton;
-    private FloatingActionButton conversationButton;
-    private FloatingActionButton walkieTalkieButtonSmall;
-    private FloatingActionButton conversationButtonSmall;
-    private TextView walkieTalkieButtonText;
-    private TextView conversationButtonText;
     private EditText inputText;
     private EditText outputText;
     private MaterialButton firstLanguageSelector;
     private MaterialButton secondLanguageSelector;
     private AppCompatImageButton invertLanguagesButton;
     private View lineSeparator;
-    private ConstraintLayout toolbarContainer;
-    private TextView title;
     private AppCompatImageButton settingsButton;
-    private AppCompatImageButton settingsButtonReduced;
-    private AppCompatImageButton backButton;
     private FloatingActionButton copyInputButton;
     private FloatingActionButton copyOutputButton;
     private FloatingActionButton fullScreenOutputButton;
@@ -105,8 +92,6 @@ public class TranslationFragment extends Fragment {
     private Animator colorAnimator = null;
     private int activatedColor = R.attr.colorPrimary;
     private int deactivatedColor = R.attr.colorDeactivated;
-    private boolean isKeyboardShowing = false;
-    private boolean isScreenReduced = false;
     private boolean isInputEmpty = true;
     private boolean isOutputEmpty = true;
     private boolean isOutputTypeVisible = false;
@@ -114,21 +99,9 @@ public class TranslationFragment extends Fragment {
     private boolean isRestoringOutputText = false;
     /** set by the clear button until the next translation starts: results of the cleared request are not shown */
     private boolean outputCleared = false;
-    ViewTreeObserver.OnGlobalLayoutListener layoutListener;
-    private static final int REDUCED_GUI_THRESHOLD_DP = 550;
     private static final int synonymsTopMargin = 4;
 
     //animations
-    private int textActionButtonHeight;
-    private int textActionButtonBottomMargin;
-    private int actionButtonHeight;
-    private int translateButtonHeight;
-    private int actionButtonTopMargin;
-    private int actionButtonBottomMargin;
-    @Nullable
-    private Animator animationKeyboardButton;
-    @Nullable
-    private Animator animationKeyboardTop;
     @Nullable
     private Animator animationInput;
     @Nullable
@@ -157,22 +130,12 @@ public class TranslationFragment extends Fragment {
         secondLanguageSelector = view.findViewById(R.id.second_lang_selector);
         invertLanguagesButton = view.findViewById(R.id.invertLanguages);
         translateButton = view.findViewById(R.id.buttonTranslate);
-        walkieTalkieButton = view.findViewById(R.id.buttonMicFirst);
-        conversationButton = view.findViewById(R.id.buttonMicSecond);
-        walkieTalkieButtonSmall = view.findViewById(R.id.buttonWalkieTalkieSmall);
-        conversationButtonSmall = view.findViewById(R.id.buttonConversationSmall);
-        walkieTalkieButtonText = view.findViewById(R.id.textButton1);
-        conversationButtonText = view.findViewById(R.id.textButton2);
         inputText = view.findViewById(R.id.multiAutoCompleteTextView);
         outputText = view.findViewById(R.id.multiAutoCompleteTextView2);
         lineSeparator = view.findViewById(R.id.lineSeparator);
-        toolbarContainer = view.findViewById(R.id.toolbarTranslatorContainer);
-        title = view.findViewById(R.id.title2);
         settingsButton = view.findViewById(R.id.settingsButton);
         View historyButton = view.findViewById(R.id.historyButton);
         if (historyButton != null) historyButton.setOnClickListener(v -> showHistory());
-        settingsButtonReduced = view.findViewById(R.id.settingsButton2);
-        backButton = view.findViewById(R.id.backButton);
         copyInputButton = view.findViewById(R.id.copyButtonInput);
         copyOutputButton = view.findViewById(R.id.copyButtonOutput);
         fullScreenOutputButton = view.findViewById(R.id.fullscreenButtonOutput);
@@ -203,30 +166,9 @@ public class TranslationFragment extends Fragment {
         setDisplayedFirstLanguage(global.getFirstTextLanguage(true));
         setDisplayedSecondLanguage(global.getSecondTextLanguage(true));
 
-        View.OnClickListener walkieTalkieButtonListener = new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                if(!Global.ONLY_TEXT_TRANSLATION_MODE) {
-                    activity.setFragment(VoiceTranslationActivity.WALKIE_TALKIE_FRAGMENT, true);
-                }else{
-                    Toast.makeText(global, "'Only text translation mode' is active", Toast.LENGTH_SHORT).show();
-                }
-            }
-        };
-        walkieTalkieButton.setOnClickListener(walkieTalkieButtonListener);
-        walkieTalkieButtonSmall.setOnClickListener(walkieTalkieButtonListener);
-        View.OnClickListener groupButtonListener = new View.OnClickListener() {
-            @Override
-            public void onClick(View view) {
-                if(!Global.ONLY_TEXT_TRANSLATION_MODE) {
-                    activity.setFragment(VoiceTranslationActivity.GROUP_FRAGMENT, true);
-                }else{
-                    Toast.makeText(global, "'Only text translation mode' is active", Toast.LENGTH_SHORT).show();
-                }
-            }
-        };
-        conversationButton.setOnClickListener(groupButtonListener);
-        conversationButtonSmall.setOnClickListener(groupButtonListener);
+        //magi.417: this screen is one of the app's two places, not the hub: its four mode buttons are gone. The
+        //conversation is reached by the place switch at the top (or Back); the mode is chosen on the conversation.
+        nie.translator.rtranslator.tools.gui.PlaceSwitch.bind(getView(), activity, true);
         translateListener = new Translator.TranslateListener() {
             @Override
             public void onTranslatedText(String textToTranslate, String translatedText, String[] synonyms, long resultID, boolean isFinal, ResultType resultType, CustomLocale inputLanguage, CustomLocale outputLanguage) {
@@ -321,36 +263,7 @@ public class TranslationFragment extends Fragment {
                 }
             }
         });
-        settingsButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent intent = new Intent(activity, SettingsActivity.class);
-                intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(intent);
-            }
-        });
-        settingsButtonReduced.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent intent = new Intent(activity, SettingsActivity.class);
-                intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(intent);
-            }
-        });
-        backButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if(!isKeyboardShowing) {
-                    activity.onBackPressed();
-                }else {
-                    View view = activity.getCurrentFocus();
-                    if (view != null) {
-                        InputMethodManager imm = (InputMethodManager) activity.getSystemService(Context.INPUT_METHOD_SERVICE);
-                        imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
-                    }
-                }
-            }
-        });
+        settingsButton.setOnClickListener(v -> activity.openSettings());   //magi.417: the one gear (the second one and the back arrow are gone)
         copyInputButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -595,71 +508,8 @@ public class TranslationFragment extends Fragment {
         }else{
             activateTranslationButton();
         }
-        //we set some buttons to not clickable (it is done here as well as in the xml because Android sets clickable to true when we set an onClickListener)
-        backButton.setClickable(false);
-        settingsButtonReduced.setClickable(false);
-        walkieTalkieButtonSmall.setClickable(false);
-        conversationButtonSmall.setClickable(false);
-        //we set the listener for the keyboard opening or changes in virtual screen size (rotation or window resize)
-        layoutListener = new ViewTreeObserver.OnGlobalLayoutListener() {
-            @Override
-            public void onGlobalLayout() {
-                if(translateButtonHeight == 0){
-                    //we set the animations parameters
-                    textActionButtonHeight = walkieTalkieButtonText.getHeight();
-                    textActionButtonBottomMargin = ((ConstraintLayout.LayoutParams) walkieTalkieButtonText.getLayoutParams()).bottomMargin;
-                    actionButtonHeight = walkieTalkieButton.getHeight();
-                    translateButtonHeight = translateButton.getHeight();
-                    ConstraintLayout.LayoutParams layoutParams = (ConstraintLayout.LayoutParams) walkieTalkieButton.getLayoutParams();
-                    actionButtonTopMargin = layoutParams.topMargin;
-                    actionButtonBottomMargin = layoutParams.bottomMargin;
-                }
-
-                if(getView() != null && translateButtonHeight > 0) {  //we start detecting keyboard only when the view is rendered (we use the translateButtonHeight to detect that)
-                    int screenHeight = getView().getRootView().getHeight();
-                    int screenHeightDp = (int) Tools.convertPixelsToDp(activity, screenHeight);
-
-                    if(screenHeightDp < REDUCED_GUI_THRESHOLD_DP){
-                        //screen is reduced
-                        if(!isScreenReduced){
-                            isScreenReduced = true;
-
-                            onScreenSizeChanged(true);
-                        }
-                    }else{
-                        //screen is not reduced
-                        if(isScreenReduced){
-                            isScreenReduced = false;
-                            onScreenSizeChanged(false);
-                        }
-                    }
-                    // r.bottom is the bottom position of the window of the fragment (number of pixels from the top of the screen).
-                    // keyboardHeight is the difference between screenHeight (pixels from top to bottom of the screen) and r.button (pixels from the top of the screen and the bottom of the window of the Fragment).
-                    Rect r = new Rect();
-                    getView().getWindowVisibleDisplayFrame(r);
-                    int keyboardHeight = screenHeight - r.bottom;
-
-                    Log.d("keyboard", "keypadHeight = " + keyboardHeight);
-
-                    if (keyboardHeight > screenHeight * 0.15) { // 0.15 ratio is perhaps enough to determine keyboard height.
-                        // keyboard is opened
-                        if (!isKeyboardShowing) {
-                            isKeyboardShowing = true;
-                            onKeyboardVisibilityChanged(true);
-                        }
-                    } else {
-                        // keyboard is closed
-                        if (isKeyboardShowing) {
-                            isKeyboardShowing = false;
-                            onKeyboardVisibilityChanged(false);
-                        }
-                    }
-                }
-            }
-        };
-        if(getView() != null) {
-            getView().getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
-        }
+        //magi.417: the header no longer collapses when the keyboard opens (the layout listener that measured the
+        //keyboard, the smaller mode buttons, the second gear and the back arrow went with the mode buttons)
 
         // tts initialization
         ttsListener = new UtteranceProgressListener() {
@@ -755,62 +605,6 @@ public class TranslationFragment extends Fragment {
                 }
             }
         });
-    }
-
-    private void onKeyboardVisibilityChanged(boolean opened) {
-        if(!isScreenReduced) {
-            changeGuiCompression(opened, true);
-        }
-    }
-
-    private void onScreenSizeChanged(boolean reduced){
-        if(!reduced && isKeyboardShowing){
-            changeGuiCompression(true, true);
-        } else {
-            changeGuiCompression(reduced, false);
-        }
-    }
-
-    private void changeGuiCompression(boolean compress, boolean hideActionButtons){
-        if(activity != null) {
-            if (animationKeyboardButton != null) {
-                animationKeyboardButton.cancel();
-            }
-            if(animationKeyboardTop != null){
-                animationKeyboardTop.cancel();
-            }
-            if (compress) {
-                animationKeyboardButton = animator.animateTranslationButtonsCompress(activity, this, walkieTalkieButton, walkieTalkieButtonText, conversationButton, conversationButtonText, walkieTalkieButtonSmall, conversationButtonSmall, hideActionButtons, new CustomAnimator.Listener() {
-                    @Override
-                    public void onAnimationEnd() {
-                        super.onAnimationEnd();
-                        animationKeyboardButton = null;
-                    }
-                });
-                animationKeyboardTop = animator.animateCompressActionBar(activity, toolbarContainer, title, settingsButton, settingsButtonReduced, backButton, new CustomAnimator.Listener() {
-                    @Override
-                    public void onAnimationEnd() {
-                        super.onAnimationEnd();
-                        animationKeyboardTop = null;
-                    }
-                });
-            } else {
-                animationKeyboardButton = animator.animateTranslationButtonsEnlarge(activity, this, walkieTalkieButton, walkieTalkieButtonText, conversationButton, conversationButtonText, walkieTalkieButtonSmall, conversationButtonSmall, new CustomAnimator.Listener() {
-                    @Override
-                    public void onAnimationEnd() {
-                        super.onAnimationEnd();
-                        animationKeyboardButton = null;
-                    }
-                });
-                animationKeyboardTop = animator.animateEnlargeActionBar(activity, toolbarContainer, title, settingsButton, settingsButtonReduced, backButton, new CustomAnimator.Listener() {
-                    @Override
-                    public void onAnimationEnd() {
-                        super.onAnimationEnd();
-                        animationKeyboardTop = null;
-                    }
-                });
-            }
-        }
     }
 
     private void initializeTTS() {
@@ -951,9 +745,6 @@ public class TranslationFragment extends Fragment {
     @Override
     public void onStop() {
         super.onStop();
-        if(getView() != null) {
-            getView().getViewTreeObserver().removeOnGlobalLayoutListener(layoutListener);
-        }
         firstLanguageSelector.setOnClickListener(null);
         secondLanguageSelector.setOnClickListener(null);
         invertLanguagesButton.setOnClickListener(null);
@@ -1061,30 +852,6 @@ public class TranslationFragment extends Fragment {
         startActivity(intent);
     }
 
-    public int getTextActionButtonHeight() {
-        return textActionButtonHeight;
-    }
-
-    public int getTextActionButtonBottomMargin() {
-        return textActionButtonBottomMargin;
-    }
-
-    public int getActionButtonHeight() {
-        return actionButtonHeight;
-    }
-
-    public int getTranslateButtonHeight(){
-        return translateButtonHeight;
-    }
-
-    public int getActionButtonTopMargin() {
-        return actionButtonTopMargin;
-    }
-
-    public int getActionButtonBottomMargin() {
-        return actionButtonBottomMargin;
-    }
-
     private void setTextLanguageInfoForAccessibility(View view, Global.LanguageNumber languageNumber){
         // Intercepts TalkBack interaction with the passed view and adds the language info to the text read by it.
         // This way, if the system TTS supports the language, TalkBack with read it with that language (otherwise it will use the default system language).
@@ -1157,48 +924,51 @@ public class TranslationFragment extends Fragment {
     }
 
     /**
-     * The recent translations as a list: a tap puts that text and its translation back on the screen, a long press
-     * (or the × of a row) asks whether to delete that one translation.
+     * The recent translations. magi.417: a bottom sheet (it was a centred dialog whose rows were deleted by a long
+     * press, told by a toast). A tap on a row puts that text and its translation back on the screen; the × of a row
+     * asks whether to delete that one translation; 「履歴を消去」 asks before clearing all of them.
      */
     private void showHistory() {
-        android.content.Context c = getContext();
-        if (c == null) return;
+        if (activity == null || !isAdded() || getContext() == null) return;
         final java.util.List<TextHistory.Entry> list = loadHistory().entries();
-        androidx.appcompat.app.AlertDialog.Builder b = new androidx.appcompat.app.AlertDialog.Builder(c).setTitle(R.string.text_history);
+        final LayoutInflater inflater = activity.getLayoutInflater();
+        final View content = inflater.inflate(R.layout.sheet_history, null);
+        final com.google.android.material.bottomsheet.BottomSheetDialog sheet = nie.translator.rtranslator.tools.gui.Sheets.create(activity, content);
+        if (sheet == null) return;
+        View clear = content.findViewById(R.id.historyClear);
+        View empty = content.findViewById(R.id.historyEmpty);
+        View scroll = content.findViewById(R.id.historyScroll);
+        LinearLayout rows = content.findViewById(R.id.historyRows);
         if (list.isEmpty()) {
-            b.setMessage(R.string.text_history_empty).setPositiveButton(android.R.string.ok, null).show();
-            return;
+            empty.setVisibility(View.VISIBLE);
+            scroll.setVisibility(View.GONE);
+            clear.setVisibility(View.GONE);
         }
-        String[] items = new String[list.size()];
-        for (int i = 0; i < items.length; i++) items[i] = shorten(list.get(i).source) + "\n→ " + shorten(list.get(i).translation);
-        b.setItems(items, (d, which) -> {
-            TextHistory.Entry e = list.get(which);
-            //magi.214: a running translation stopped and its late result ignored (it replaced the restored one), as the
-            //clear button does
-            outputCleared = true;
-            Translator tr = global.getTranslator();
-            if (tr != null) tr.cancelTranslations(Global.RTranslatorMode.TEXT_TRANSLATION_MODE);
-            activateTranslationButton();
-            inputText.setText(e.source);
-            outputText.setText(e.translation);
-        });
-        b.setNeutralButton(R.string.text_history_clear, (d, w) -> confirmClearHistory());
-        b.setNegativeButton(android.R.string.cancel, null);
-        final androidx.appcompat.app.AlertDialog dialog = b.create();
-        dialog.setOnShowListener(x -> {
-            android.widget.ListView lv = dialog.getListView();
-            if (lv == null) return;
-            lv.setOnItemLongClickListener((parent, view, which, id) -> {
-                confirmDeleteHistory(dialog, list.get(which));
-                return true;
+        for (final TextHistory.Entry e : list) {
+            View row = inflater.inflate(R.layout.component_row_history, rows, false);
+            ((TextView) row.findViewById(R.id.historySource)).setText(shorten(e.source));
+            ((TextView) row.findViewById(R.id.historyTranslation)).setText(shorten(e.translation));
+            row.setOnClickListener(v -> {
+                sheet.dismiss();
+                if (!isAdded() || getView() == null) return;
+                //magi.214: a running translation stopped and its late result ignored (it replaced the restored one), as the
+                //clear button does
+                outputCleared = true;
+                Translator tr = global.getTranslator();
+                if (tr != null) tr.cancelTranslations(Global.RTranslatorMode.TEXT_TRANSLATION_MODE);
+                activateTranslationButton();
+                inputText.setText(e.source);
+                outputText.setText(e.translation);
             });
-        });
-        dialog.show();
-        android.widget.Toast.makeText(c, R.string.text_history_hint, android.widget.Toast.LENGTH_SHORT).show();
+            row.findViewById(R.id.historyDelete).setOnClickListener(v -> confirmDeleteHistory(sheet, e));
+            rows.addView(row);
+        }
+        clear.setOnClickListener(v -> confirmClearHistory(sheet));
+        sheet.show();
     }
 
     /** Asks whether to delete one translation from the history; deletes it and shows the list again. */
-    private void confirmDeleteHistory(androidx.appcompat.app.AlertDialog listDialog, TextHistory.Entry e) {
+    private void confirmDeleteHistory(android.app.Dialog listDialog, TextHistory.Entry e) {
         android.content.Context c = getContext();
         if (c == null) return;
         new androidx.appcompat.app.AlertDialog.Builder(c)
@@ -1215,12 +985,15 @@ public class TranslationFragment extends Fragment {
     }
 
     /** Asks before the whole history is cleared (it was cleared on one tap). */
-    private void confirmClearHistory() {
+    private void confirmClearHistory(android.app.Dialog listDialog) {
         android.content.Context c = getContext();
         if (c == null) return;
         new androidx.appcompat.app.AlertDialog.Builder(c)
                 .setMessage(R.string.text_history_clear_confirm)
-                .setPositiveButton(R.string.text_history_clear, (d, w) -> saveHistory(new TextHistory()))
+                .setPositiveButton(R.string.text_history_clear, (d, w) -> {
+                    saveHistory(new TextHistory());
+                    listDialog.dismiss();   //magi.417: the sheet showed the cleared rows until it was closed
+                })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
     }

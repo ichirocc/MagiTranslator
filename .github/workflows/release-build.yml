@@ -151,6 +151,10 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/TextHistoryTest.java \
             app/src/main/java/nie/translator/rtranslator/tools/gui/FontScale.java \
             app/src/test/java/nie/translator/rtranslator/tools/gui/FontScaleTest.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/StartRoute.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/StartRouteTest.java \
+            app/src/main/java/nie/translator/rtranslator/tools/gui/messages/RowTap.java \
+            app/src/test/java/nie/translator/rtranslator/tools/gui/messages/RowTapTest.java \
             app/src/main/java/nie/translator/rtranslator/tools/gui/NumberEcho.java \
             app/src/test/java/nie/translator/rtranslator/tools/gui/NumberEchoTest.java \
             app/src/main/java/nie/translator/rtranslator/tools/gui/LangBadge.java \
@@ -214,6 +218,8 @@ jobs:
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.SingingDetectorTest   # songs are not translated
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.TextHistoryTest   # text screen history
           java -cp /tmp/jtng nie.translator.rtranslator.tools.gui.FontScaleTest   # text size setting
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.StartRouteTest   # magi.417: launch vs return, what Back does, when the listening service may start, microphone permission
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.tools.gui.messages.RowTapTest   # magi.417: one tap on a finished row opens the full screen
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.tools.gui.NumberEchoTest   # numbers shown under a translation
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.tools.gui.LangBadgeTest   # magi.415: language badge glyphs, the look of a row per state
           java -cp /tmp/jtng nie.translator.rtranslator.downloader.NotifyBudgetTest   # download notifications under Android's rate limit

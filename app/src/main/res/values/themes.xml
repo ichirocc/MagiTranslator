@@ -85,6 +85,8 @@
         <!-- dialogs built without a theme argument: the same surface and corners as the styled ones -->
         <item name="materialAlertDialogTheme">@style/MyThemeOverlay.MaterialComponents.MaterialAlertDialog</item>
         <item name="alertDialogTheme">@style/ThemeOverlay.RTranslator.AlertDialog</item>
+        <!-- magi.417: bottom sheets -->
+        <item name="bottomSheetDialogTheme">@style/ThemeOverlay.RTranslator.BottomSheetDialog</item>
     </style>
 
     <style name="Theme.App.Starting" parent="Theme.SplashScreen.IconBackground">

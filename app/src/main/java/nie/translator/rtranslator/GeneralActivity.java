@@ -67,6 +67,14 @@ public abstract class GeneralActivity extends AppCompatActivity {
         if (overlay != 0) theme.applyStyle(overlay, true);
     }
 
+    /**
+     * magi.417: the text size was changed on this screen (the conversation's "Aa" sheet) and already applied to its
+     * rows: taken as this activity's size, so that the next onResume does not create the activity again for it.
+     */
+    public void adoptFontScale() {
+        fontScale = nie.translator.rtranslator.tools.gui.AppFontScale.of(this);
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
@@ -120,13 +128,6 @@ public abstract class GeneralActivity extends AppCompatActivity {
         builder.create().show();
     }
 
-    public void showGoogleTTSErrorDialog() {
-        final AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setMessage(R.string.error_tts);
-        builder.setPositiveButton(android.R.string.ok, null);
-        builder.create().show();
-    }
-
     public void showGoogleTTSErrorDialog(DialogInterface.OnClickListener continueListener) {
         if (isFinishing() || isDestroyed()) return;
         final AlertDialog.Builder builder = new AlertDialog.Builder(this);
@@ -147,39 +148,6 @@ public abstract class GeneralActivity extends AppCompatActivity {
         builder.setCancelable(true);
         builder.setMessage(message);
         builder.setPositiveButton(android.R.string.ok, listener);
-        AlertDialog dialog = builder.create();
-        dialog.show();
-    }
-
-    public void showApiKeyFileErrorDialog(int message, DialogInterface.OnClickListener confirmListener, DialogInterface.OnClickListener cancelListener) {
-        if (isFinishing() || isDestroyed()) return;
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setCancelable(true);
-        builder.setMessage(message);
-        builder.setPositiveButton(android.R.string.ok, confirmListener);
-        builder.setNegativeButton(R.string.exit, cancelListener);
-        AlertDialog dialog = builder.create();
-        dialog.show();
-    }
-
-    public void showConfirmDeleteDialog(DialogInterface.OnClickListener confirmListener) {
-        if (isFinishing() || isDestroyed()) return;
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setCancelable(true);
-        builder.setMessage(R.string.dialog_confirm_delete);
-        builder.setPositiveButton(android.R.string.ok, confirmListener);
-        builder.setNegativeButton(android.R.string.cancel, null);
-        builder.create().show();
-    }
-
-    protected void showConfirmExitDialog(DialogInterface.OnClickListener confirmListener) {
-        //creazione del dialog.
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setCancelable(true);
-        builder.setMessage(R.string.dialog_confirm_exit);
-        builder.setPositiveButton(android.R.string.ok, confirmListener);
-        builder.setNegativeButton(android.R.string.cancel, null);
-
         AlertDialog dialog = builder.create();
         dialog.show();
     }

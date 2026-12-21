@@ -38,12 +38,13 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.widget.SearchView;
 import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.textfield.TextInputLayout;
 
 import java.util.ArrayList;
@@ -71,29 +72,43 @@ public class GuiTools {
     }
 
 
+    /**
+     * The language list. magi.417: a bottom sheet (it was a centred dialog); the signature and the three callers
+     * (the conversation, the text screen, the setting わたしの言語) are unchanged.
+     */
     public static void showLanguageListDialog(Activity activity, String title, ArrayList<CustomLocale> languages, CustomLocale selectedLanguage, boolean showTTSInfo, OnLanguageClickListener clickListener) {
-        LanguageListAdapter listViewAdapter;
-        ListView listView;
-        AlertDialog dialog;
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;   //magi.214: a gone window threw BadTokenException
+        final LanguageListAdapter listViewAdapter;
+        final ListView listView;
 
-        //initialize and show dialog
-        final View editDialogLayout = activity.getLayoutInflater().inflate(R.layout.dialog_languages, null);
-
-        final AlertDialog.Builder builder = new AlertDialog.Builder(activity, R.style.MyThemeOverlay_MaterialComponents_MaterialAlertDialogWithTitle);
-        builder.setCancelable(true);
-
-        if (activity.isFinishing() || activity.isDestroyed()) return;   //magi.214: a gone window threw BadTokenException
-        dialog = builder.create();
-        dialog.setView(editDialogLayout, 0, Tools.convertDpToPixels(activity, 22), 0, 0);
-        dialog.show();
+        final View content = activity.getLayoutInflater().inflate(R.layout.dialog_languages, null);
+        final BottomSheetDialog dialog = Sheets.create(activity, content);
+        if (dialog == null) return;
 
         //initialize dialog gui
-        TextView titleView = editDialogLayout.findViewById(R.id.title);
-        listView = editDialogLayout.findViewById(R.id.list_view_dialog);
-        SearchView searchView = editDialogLayout.findViewById(R.id.search);
-        TextView emptyTextView = editDialogLayout.findViewById(R.id.empty_text_view);
+        TextView titleView = content.findViewById(R.id.title);
+        listView = content.findViewById(R.id.list_view_dialog);
+        final SearchView searchView = content.findViewById(R.id.search);
+        TextView emptyTextView = content.findViewById(R.id.empty_text_view);
+        View listContainer = content.findViewById(R.id.listContainer);
 
         titleView.setText(title);
+
+        //the list area keeps one height whatever the search leaves in it: about 6/10 of the screen, so that the
+        //sheet does not shrink to the bottom edge (behind the keyboard) when few languages match
+        if (listContainer != null && listContainer.getLayoutParams() != null) {
+            int screen = activity.getResources().getDisplayMetrics().heightPixels;
+            listContainer.getLayoutParams().height = Math.max(Tools.convertDpToPixels(activity, 240), Math.round(screen * 0.6f));
+        }
+        //the list scrolls inside the sheet (without this a drag on the list moved the sheet)
+        listView.setNestedScrollingEnabled(true);
+        //the keyboard's height is added under the last row, so that every language can be scrolled above it
+        final int basePaddingBottom = listView.getPaddingBottom();
+        ViewCompat.setOnApplyWindowInsetsListener(listView, (v, insets) -> {
+            int ime = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
+            v.setPadding(v.getPaddingLeft(), v.getPaddingTop(), v.getPaddingRight(), basePaddingBottom + ime);
+            return insets;
+        });
 
         //initialize and show dialog list
         listViewAdapter = new LanguageListAdapter(activity, showTTSInfo, languages, selectedLanguage);
@@ -128,6 +143,13 @@ public class GuiTools {
                 return true;
             }
         });
+
+        //the keyboard comes when the search field is tapped, not by itself when the sheet opens
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
+        dialog.show();
+        searchView.clearFocus();
 
         Log.i("languages_list", "List Showed");
     }

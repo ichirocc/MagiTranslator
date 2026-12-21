@@ -1,0 +1,98 @@
+package nie.translator.rtranslator.voice_translation;
+
+/**
+ * magi.417: which screen {@link VoiceTranslationActivity} shows, what Back does there, and when the listening service
+ * may run. Pure Java (no Android types): unit-tested on the JVM (StartRouteTest).
+ *
+ * Until magi.416 the routing ran on every onResume from the saved screen alone, and the text screen was the place
+ * Back led to. Now a launch (the icon, the widget, the notification) opens the conversation, a return to the app
+ * stays on the screen that was shown, and Back on the conversation leaves the app with the microphone stopped.
+ */
+public final class StartRoute {
+    private StartRoute() {}
+
+    /** the screens: the values of VoiceTranslationActivity's fragment constants (the same numbers are stored) */
+    public static final int NONE = -1, TWO = 2, TEXT = 3, GROUP = 4;
+
+    /** what Back does */
+    public static final int BACK_LEAVE_AND_STOP = 0, BACK_TO_CONVERSATION = 1, BACK_DEFAULT = 2;
+
+    /** the values of the intent extra "start_mode" that ask for the conversation ("walkieTalkie": the widget's old name) */
+    public static boolean asksConversation(String startMode) {
+        return "conversation".equals(startMode) || "walkieTalkie".equals(startMode);
+    }
+
+    /**
+     * The screen to show when the activity resumes.
+     * @param asked      a NEW intent asked for the conversation (launcher icon, widget, notification). An intent the
+     *                   system hands back to a re-created activity is not new.
+     * @param current    the screen this activity instance shows (NONE right after it was created)
+     * @param saved      the stored screen (preference "fragment"); anything else than the three screens is unknown
+     * @param savedVoice the stored face-to-face mode (preference "voiceMode"); NONE before magi.417
+     */
+    public static int target(boolean asked, int current, int saved, int savedVoice) {
+        int voice = voiceMode(saved, savedVoice);
+        if (asked) return isVoice(current) ? current : voice;   //a running mode is never restarted by a launch
+        if (current == TWO || current == TEXT || current == GROUP) return current;   //a return to the app: stay
+        return saved == TEXT ? TEXT : voice;   //the activity was created again: where the user was
+    }
+
+    /** The face-to-face mode the conversation opens in: the last one used, ふたり when there is none. */
+    public static int voiceMode(int saved, int savedVoice) {
+        if (isVoice(savedVoice)) return savedVoice;
+        return saved == GROUP ? GROUP : TWO;   //an upgrade from magi.416 has no "voiceMode" yet
+    }
+
+    public static boolean isVoice(int screen) {
+        return screen == TWO || screen == GROUP;
+    }
+
+    /** Back: the conversation leaves the app and stops listening; the text screen goes to the conversation. */
+    public static int back(int current) {
+        if (isVoice(current)) return BACK_LEAVE_AND_STOP;
+        if (current == TEXT) return BACK_TO_CONVERSATION;
+        return BACK_DEFAULT;
+    }
+
+    /**
+     * Whether the listening service must be stopped when the shown screen changes from one to another: always when
+     * the text screen is opened (as before), and when one face-to-face mode replaces the other (the recorder and
+     * the notification are built for one mode). Not when a new activity instance (NONE) meets the running mode.
+     */
+    public static boolean stopsService(int from, int to) {
+        if (to == TEXT) return true;
+        return isVoice(from) && isVoice(to) && from != to;
+    }
+
+    /**
+     * Whether the listening service may be started (and bound) now. Not after Back left the conversation (the
+     * screen's delayed connection would start the microphone again behind the closed app), not on a finishing
+     * activity, not while another screen than the conversation is shown, and not without the microphone permission.
+     */
+    public static boolean mayStartService(boolean leaving, boolean finishing, int current, boolean micPermission) {
+        return !leaving && !finishing && isVoice(current) && micPermission;
+    }
+
+    /** what the button of the "microphone not allowed" panel does */
+    public static final int MIC_NOTHING = 0, MIC_ASK = 1, MIC_OPEN_SYSTEM_SETTINGS = 2;
+
+    public static int micButton(boolean granted, boolean blocked) {
+        if (granted) return MIC_NOTHING;
+        return blocked ? MIC_OPEN_SYSTEM_SETTINGS : MIC_ASK;
+    }
+
+    /** an answer that comes back sooner than this was given by the system without showing its dialog */
+    public static final long NO_DIALOG_MS = 400;
+
+    /**
+     * Whether the system no longer shows its permission dialog after this denial, so that only the system settings
+     * can grant the microphone.
+     * @param rationaleBefore shouldShowRequestPermissionRationale when the request was made (true after one denial)
+     * @param rationaleAfter  the same when the denial came back
+     * @param elapsedMs       time between the request and the denial
+     */
+    public static boolean micBlocked(boolean rationaleBefore, boolean rationaleAfter, long elapsedMs) {
+        if (rationaleAfter) return false;   //the system will ask once more
+        return rationaleBefore || elapsedMs < NO_DIALOG_MS;   //denied a second time, or answered without a dialog
+    }
+}

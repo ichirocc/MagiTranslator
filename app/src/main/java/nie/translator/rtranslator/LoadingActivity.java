@@ -244,6 +244,11 @@ public class LoadingActivity extends GeneralActivity {
             * For this reason, the intent request must be executed only one time for each time it is passed from outside.
             */
             mainIntent.removeExtra("start_mode");
+        } else if (mainIntent == null || !"general".equals(mainIntent.getStringExtra("activity"))) {
+            //magi.417: a launch (the icon, the end of the first-run set-up) opens the conversation, in the mode last
+            //used. Not when this screen was started to load the models again after Android killed the app
+            //("general": GeneralActivity and VoiceTranslationActivity): the screen the user was on comes back then.
+            intent.putExtra("start_mode", "conversation");
         }
 
         startActivity(intent, fade().toBundle());   //fade for this launch only (overridePendingTransition is deprecated)

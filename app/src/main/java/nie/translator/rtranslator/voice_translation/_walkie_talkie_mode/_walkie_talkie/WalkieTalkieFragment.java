@@ -53,7 +53,6 @@ import java.util.Locale;
 
 import nie.translator.rtranslator.Global;
 import nie.translator.rtranslator.R;
-import nie.translator.rtranslator.settings.SettingsActivity;
 import nie.translator.rtranslator.tools.CustomLocale;
 import nie.translator.rtranslator.tools.ErrorCodes;
 import nie.translator.rtranslator.tools.Tools;
@@ -83,7 +82,15 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
     private AutoScrollTextView leftMicLanguage;
     private AutoScrollTextView rightMicLanguage;
     private ConstraintLayout constraintLayout;
-    private AppCompatImageButton exitButton;
+    //magi.417: the panel shown while the microphone is not allowed, and whether this start asked for the service
+    @Nullable
+    private View micPermissionPanel;
+    @Nullable
+    private TextView micPermissionText;
+    @Nullable
+    private MaterialButton micPermissionButton;
+    private boolean connectAsked = false;
+    private boolean started = false;
     private MaterialButton firstLanguageSelector;
     private MaterialButton secondLanguageSelector;
     private AppCompatImageButton settingsButton;
@@ -119,7 +126,6 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         container = view.findViewById(R.id.walkie_talkie_main_container);
         firstLanguageSelector = view.findViewById(R.id.first_lang_selector);
         secondLanguageSelector = view.findViewById(R.id.second_lang_selector);
-        exitButton = view.findViewById(R.id.exitButton);
         sound = view.findViewById(R.id.soundButton);
         //magi.289: reading aloud is off (res tts_enabled=false): its button is not shown
         if (!nie.translator.rtranslator.tools.TTS.enabled(view.getContext())) sound.setVisibility(View.GONE);
@@ -157,8 +163,21 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         settingsButton = view.findViewById(R.id.settingsButton);
         boolean group = getArguments() != null && getArguments().getBoolean("group", false);
         int titleRes = group ? R.string.title_fragment_group : R.string.title_fragment_walkie_talkie;
+        //magi.417: the mode is a chip that opens the sheet to choose ふたり / グループ
         TextView titleView = view.findViewById(R.id.title);
-        if (titleView != null) titleView.setText(titleRes);
+        if (titleView != null) {
+            titleView.setText(titleRes);
+            titleView.setContentDescription(getString(R.string.mode_chip_description, getString(titleRes)));
+            titleView.setOnClickListener(v -> showModeSheet());
+        }
+        View textSizeButton = view.findViewById(R.id.textSizeButton);
+        if (textSizeButton != null) textSizeButton.setOnClickListener(v -> showTextSizeSheet());
+        micPermissionPanel = view.findViewById(R.id.micPermissionPanel);
+        micPermissionText = view.findViewById(R.id.micPermissionText);
+        micPermissionButton = view.findViewById(R.id.micPermissionButton);
+        if (micPermissionButton != null) micPermissionButton.setOnClickListener(v -> {
+            if (activity != null && !activity.isFinishing()) activity.requestMicPermission();
+        });
         gettingReadyIcon = view.findViewById(R.id.translationGettingReady);
         powerSaveLabel = view.findViewById(R.id.powerSaveLabel);
         if (powerSaveLabel != null) powerSaveLabel.setOnClickListener(v -> {
@@ -236,7 +255,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         final View.OnClickListener micMissingClickListener = new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                activity.showPermissionDialog(VoiceTranslationActivity.WALKIE_TALKIE_FRAGMENT);
+                activity.requestMicPermission();   //magi.417: the system's dialog or its settings page (it was the app's own dialog)
             }
         };
         Toolbar toolbar = activity.findViewById(R.id.toolbarWalkieTalkie);
@@ -252,14 +271,9 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         setFirstLanguage(global.getFirstLanguage(true));
         setSecondLanguage(global.getSecondLanguage(true));
 
-        settingsButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Intent intent = new Intent(activity, SettingsActivity.class);
-                intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(intent);
-            }
-        });
+        settingsButton.setOnClickListener(v -> activity.openSettings());
+        //magi.417: 会話 / テキスト at the top of the screen
+        nie.translator.rtranslator.tools.gui.PlaceSwitch.bind(getView(), activity, false);
 
         sound.setOnClickListenerForDeactivated(deactivatedClickListener);
         sound.setOnClickListenerForTTSError(new View.OnClickListener() {
@@ -405,13 +419,77 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         setManualMicClickListenerForAccessibility(rightMicrophone, Global.LanguageNumber.SECOND);
         setManualMicDescriptionHandlerForAccessibility(rightMicrophone, Global.LanguageNumber.SECOND);
 
-        exitButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                Log.d("button", "exitButton pressed");
-                activity.onBackPressed();
-            }
-        });
+    }
+
+    // ===== magi.417: the mode sheet, the text size sheet, the microphone permission panel =====
+
+    /**
+     * ふたり / グループ. Choosing the other mode restarts the screen and the listening service the way the text
+     * screen's two mode buttons did (the recorder's noise gate and the notification are built for one mode):
+     * the rows shown now are not kept, and the sheet says so.
+     */
+    private void showModeSheet() {
+        if (activity == null || !isAdded() || activity.isFinishing()) return;
+        final boolean group = getArguments() != null && getArguments().getBoolean("group", false);
+        nie.translator.rtranslator.tools.gui.Sheets.choices(activity, getString(R.string.mode_sheet_title), getString(R.string.mode_sheet_note),
+                new CharSequence[]{getString(R.string.title_fragment_walkie_talkie), getString(R.string.title_fragment_group)},
+                new CharSequence[]{getString(R.string.mode_two_hint), getString(R.string.mode_group_hint)},
+                null, group ? 1 : 0, true, index -> {
+                    boolean wantGroup = index == 1;
+                    if (wantGroup != group && activity != null && !activity.isFinishing() && isAdded()) activity.switchVoiceMode(wantGroup);
+                });
+    }
+
+    /**
+     * The text size of the rows (the setting 文字の大きさ, key fontScale, the same five values). Applied at once to
+     * the rows on screen; the activity takes the new size as its own, so nothing is left to rebuild on the next
+     * resume. The sheet stays open to try sizes. The conversation goes on listening under it.
+     */
+    private void showTextSizeSheet() {
+        if (activity == null || !isAdded() || activity.isFinishing()) return;
+        final String[] entries = getResources().getStringArray(R.array.font_scale_entries);
+        final String[] values = getResources().getStringArray(R.array.font_scale_values);
+        if (entries.length == 0 || entries.length != values.length) return;
+        final android.content.SharedPreferences prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(activity);
+        float now = nie.translator.rtranslator.tools.gui.AppFontScale.of(activity);
+        int checked = 0;
+        float[] scales = new float[values.length];
+        for (int i = 0; i < values.length; i++) {
+            scales[i] = nie.translator.rtranslator.tools.gui.FontScale.parse(values[i]);
+            if (scales[i] == now) checked = i;
+        }
+        nie.translator.rtranslator.tools.gui.Sheets.choices(activity, getString(R.string.font_scale), getString(R.string.text_size_note),
+                entries, null, scales, checked, false, index -> {
+                    if (activity == null || index < 0 || index >= values.length) return;
+                    prefs.edit().putString(nie.translator.rtranslator.tools.gui.FontScale.KEY, values[index]).apply();
+                    activity.adoptFontScale();   //no recreate on the next resume for a size already shown
+                    if (mAdapter != null) mAdapter.setFontScale(nie.translator.rtranslator.tools.gui.FontScale.parse(values[index]));
+                });
+    }
+
+    /**
+     * The panel under the header while the microphone is not allowed: what is missing and one button. The button
+     * asks the system; once the system no longer shows its dialog it opens the app's page in the system settings.
+     */
+    private void updateMicPermissionPanel() {
+        if (micPermissionPanel == null || activity == null) return;
+        boolean granted = activity.hasMicPermission();
+        micPermissionPanel.setVisibility(granted ? View.GONE : View.VISIBLE);
+        if (granted) return;
+        boolean blocked = activity.isMicBlocked();
+        if (micPermissionText != null) micPermissionText.setText(blocked ? R.string.mic_permission_blocked : R.string.description_permission_walkietalkie);
+        if (micPermissionButton != null) micPermissionButton.setText(blocked ? R.string.mic_permission_open_settings : R.string.mic_permission_grant);
+    }
+
+    /** the answer to the permission request (also called when it was already granted) */
+    @Override
+    public void onMicPermissionResult(boolean granted) {
+        if (!isAdded() || getView() == null) return;
+        updateMicPermissionPanel();
+        if (granted && started && !connectAsked) {
+            connectAsked = true;
+            connectToService();   //the service starts now; the inputs open when its attributes arrive
+        }
     }
 
     /** shown while the translation models load (first translation after the start): the operator knows to wait */
@@ -459,6 +537,18 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
             powerSaveRegistered = true;
         } catch (Exception ignored) { }
         mHandler.post(gettingReadyPoll);   //removed in onStop with the handler's other callbacks
+        started = true;
+        //magi.417: without the microphone permission the screen is shown but nothing is connected: the listening
+        //service (a microphone foreground service) is not started, the microphones say what is missing and the
+        //panel offers the button. Until magi.416 this screen was not opened without the permission.
+        updateMicPermissionPanel();
+        if (!activity.hasMicPermission()) {
+            connectAsked = false;
+            if (getArguments() != null) getArguments().remove("firstStart");
+            deactivateInputs(DeactivableButton.DEACTIVATED_FOR_MISSING_MIC_PERMISSION);
+            return;
+        }
+        connectAsked = true;
         if (getArguments() != null) {
             if (getArguments().getBoolean("firstStart", false)) {
                 getArguments().remove("firstStart");
@@ -726,6 +816,8 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
     @Override
     public void onStop() {
         super.onStop();
+        started = false;
+        connectAsked = false;
         if (powerSaveRegistered) {
             try { requireContext().unregisterReceiver(powerSaveReceiver); } catch (Exception ignored) { }
             powerSaveRegistered = false;

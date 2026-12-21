@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- magi.417: the two labels of the place switch (会話 / テキスト): the shown place in ink, the other one quieter -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_selected="true" android:color="?attr/colorTextLevel0" />
+    <item android:color="?attr/colorTextLevel3" />
+</selector>

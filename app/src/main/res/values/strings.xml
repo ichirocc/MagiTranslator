@@ -93,7 +93,6 @@
     <string name="description_stop_automatic_recognition">Stop automatic recognition</string>
     <string name="description_start_manual_recognition">Start manual recognition of %1$s</string>
     <string name="description_stop_manual_recognition">Stop manual recognition of %1$s</string>
-    <string name="description_double_tap_fullscreen">Double tap to open in full screen</string>
     <string name="description_message_fullscreen">Open message in fullscreen</string>
     <string name="description_exit_fullscreen">Exit full screen</string>
     <string name="description_mode">Mode description</string>
@@ -108,13 +107,10 @@
 
     <string name="privacy_check_box">I declare that I have read the <a href="https://github.com/ichirocc/MagiTranslator/blob/main/privacy/Privacy_Policy_MagiTranslator_ja.md">privacy policy</a></string>
 
-    <string name="toast_working_background">MagiTranslator will work in background</string>
     <string name="toast_download_completed">Download completed</string>
     <string name="toast_download_error">There was an error with the download, open MagiTranslator to try again</string>
     <string name="toast_missing_notification_permission">To ensure this mode works properly in the background, enable notifications</string>
 
-    <string name="dialog_confirm_delete">Confirm cancellation</string>
-    <string name="dialog_confirm_exit">Confirm exit</string>
     <string name="dialog_confirm_disconnection">Are you sure you want to disconnect from&#160;</string>
     <string name="dialog_confirm_connection">Are you sure to connect with&#160;</string>
     <string name="dialog_confirm_connection_request">Accept connection request from&#160;</string>
@@ -298,7 +294,6 @@
     <string name="text_history">History</string>
     <string name="text_history_empty">No translations yet</string>
     <string name="text_history_clear">Clear history</string>
-    <string name="text_history_hint">Long-press a translation to delete it</string>
     <string name="text_history_delete_title">Delete this translation?</string>
     <string name="text_history_delete">Delete</string>
     <string name="text_history_clear_confirm">Delete all translations in the history?</string>
@@ -489,4 +484,19 @@
         <item>sakura</item>
         <item>ai</item>
     </string-array>
+    <!-- magi.417: navigation (the place switch, the mode sheet, the text size sheet, the microphone panel) -->
+    <string name="place_conversation">Talk</string>
+    <string name="place_text">Text</string>
+    <string name="place_open_conversation">Open the conversation screen</string>
+    <string name="place_open_text">Open the text screen</string>
+    <string name="mode_chip_description">Mode: %1$s. Tap to change</string>
+    <string name="mode_sheet_title">Mode</string>
+    <string name="mode_two_hint">Two people with the phone between them</string>
+    <string name="mode_group_hint">Several people, or one speaking to many. Voices 1 to 3 m away are heard too</string>
+    <string name="mode_sheet_note">Changing the mode clears the conversation shown now.</string>
+    <string name="text_size_note">The size of the text in the conversation. It changes right away.</string>
+    <string name="mic_permission_grant">Allow the microphone</string>
+    <string name="mic_permission_open_settings">Open settings</string>
+    <string name="mic_permission_blocked">The microphone is turned off for this app. Open the settings, choose Permissions, and allow the microphone.</string>
+    <string name="text_size_button" translatable="false">Aa</string>
 </resources>

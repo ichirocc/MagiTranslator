@@ -74,7 +74,6 @@
     <string name="description_stop_automatic_recognition">自動認識を停止</string>
     <string name="description_start_manual_recognition">%1$sの手動認識を開始</string>
     <string name="description_stop_manual_recognition">%1$sの手動認識を停止</string>
-    <string name="description_double_tap_fullscreen">ダブルタップで大きく表示します</string>
     <string name="description_message_fullscreen">メッセージを全画面で開く</string>
     <string name="description_exit_fullscreen">全画面表示を終了</string>
     <string name="description_mode">モードの説明</string>
@@ -86,12 +85,9 @@
     <string name="description_manage_mozilla_button">高速モードの言語を管理</string>
     <string name="notification_channel_name">バックグラウンド動作の通知</string>
     <string name="privacy_check_box"><a href="https://github.com/ichirocc/MagiTranslator/blob/main/privacy/Privacy_Policy_MagiTranslator_ja.md">プライバシーポリシー</a>を読んだことを確認します</string>
-    <string name="toast_working_background">MagiTranslatorはバックグラウンドで動作します</string>
     <string name="toast_download_completed">ダウンロードが完了しました</string>
     <string name="toast_download_error">ダウンロード中にエラーが発生しました。MagiTranslatorを開いて再試行してください</string>
     <string name="toast_missing_notification_permission">このモードをバックグラウンドで正しく動作させるには、通知を許可してください</string>
-    <string name="dialog_confirm_delete">取り消しの確認</string>
-    <string name="dialog_confirm_exit">終了の確認</string>
     <string name="dialog_confirm_disconnection">次の相手との接続を切りますか：&#160;</string>
     <string name="dialog_confirm_connection">次の相手と接続しますか：&#160;</string>
     <string name="dialog_confirm_connection_request">次の相手からの接続要求を承認しますか：&#160;</string>
@@ -260,7 +256,6 @@
     <string name="text_history">履歴</string>
     <string name="text_history_empty">まだ翻訳がありません</string>
     <string name="text_history_clear">履歴を消去</string>
-    <string name="text_history_hint">長押しでその翻訳を削除できます</string>
     <string name="text_history_delete_title">この翻訳を削除しますか？</string>
     <string name="text_history_delete">削除</string>
     <string name="text_history_clear_confirm">履歴の翻訳をすべて削除しますか？</string>
@@ -426,4 +421,18 @@
         <item>さくら × わかば</item>
         <item>あい × うぐいす</item>
     </string-array>
+    <!-- magi.417: navigation (the place switch, the mode sheet, the text size sheet, the microphone panel) -->
+    <string name="place_conversation">会話</string>
+    <string name="place_text">テキスト</string>
+    <string name="place_open_conversation">会話の画面を開く</string>
+    <string name="place_open_text">テキストの画面を開く</string>
+    <string name="mode_chip_description">モード：%1$s。タップで切り替え</string>
+    <string name="mode_sheet_title">モード</string>
+    <string name="mode_two_hint">スマホを2人の間に置いて話す</string>
+    <string name="mode_group_hint">数人で囲む・1人が大勢に話す。1〜3m離れた声も聞き取ります</string>
+    <string name="mode_sheet_note">切り替えると、いまの会話の表示は消えます。</string>
+    <string name="text_size_note">会話の文字の大きさです。すぐに変わります。</string>
+    <string name="mic_permission_grant">マイクを許可する</string>
+    <string name="mic_permission_open_settings">設定を開く</string>
+    <string name="mic_permission_blocked">このアプリのマイクがオフになっています。設定を開き、「権限」からマイクを許可してください。</string>
 </resources>
