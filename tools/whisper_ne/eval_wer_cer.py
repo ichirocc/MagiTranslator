@@ -19,7 +19,8 @@ casefold, collapse whitespace. WER = word edit distance / ref words, CER = char 
 
 Additional fields (wer/cer above are unchanged and stay the headline numbers):
   wer_norm / cer_norm  same scoring after spelling-variant normalisation only (norm_spelling): the above plus
-                       ZWJ/ZWNJ/BOM removed, nukta U+093C dropped, chandrabindu U+0901 -> anusvara U+0902.
+                       ZWJ/ZWNJ/BOM removed, nukta U+093C dropped (also from the precomposed letters),
+                       chandrabindu U+0901 -> anusvara U+0902. None when the references are empty after this.
                        No word is replaced: app/src/main/resources/jane/ne_word_fix.tsv swaps Hindi words for
                        Nepali ones (a vocabulary change, not a spelling variant) and is NOT applied here.
   hindi                share of words that are Hindi-only function forms (hindi_markers.tsv, rows with use=1),
@@ -65,8 +66,9 @@ MARKERS_TSV = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hindi_ma
 
 def norm_spelling(s):
     """norm() plus spelling variants only: zero-width joiners, nukta, chandrabindu vs anusvara. No word changes."""
-    s = unicodedata.normalize("NFC", s).translate(ZERO_WIDTH)  # NFC leaves U+0958..095F as base + nukta
-    return norm(s).replace(NUKTA, "").replace(CHANDRABINDU, ANUSVARA)
+    # NFD first: NFC keeps the nukta inside the precomposed U+0929 / U+0931 / U+0934, where it could not be dropped
+    s = unicodedata.normalize("NFD", s).translate(ZERO_WIDTH).replace(NUKTA, "")
+    return norm(s).replace(CHANDRABINDU, ANUSVARA)
 
 
 def load_markers(path=MARKERS_TSV):
@@ -123,16 +125,19 @@ def _edits(pairs, normalise):
         we += ed(r.split(), h.split()); wn += len(r.split())
         rc, hc = r.replace(" ", ""), h.replace(" ", "")
         ce += ed(list(rc), list(hc)); cn += len(rc)
-    return we / wn, ce / cn, wn, cn
+    return we, ce, wn, cn
 
 
 def score(pairs, markers=None):
     """wer / cer / ref_words / ref_chars are the raw numbers (norm), unchanged; the other keys are additions."""
     pairs = list(pairs)
-    wer, cer, wn, cn = _edits(pairs, norm)
-    wer_n, cer_n, wn_n, cn_n = _edits(pairs, norm_spelling)
-    return {"wer": wer, "cer": cer, "ref_words": wn, "ref_chars": cn,
-            "wer_norm": wer_n, "cer_norm": cer_n, "ref_words_norm": wn_n, "ref_chars_norm": cn_n,
+    we, ce, wn, cn = _edits(pairs, norm)
+    we_n, ce_n, wn_n, cn_n = _edits(pairs, norm_spelling)
+    # the raw pair divides as before (no reference text at all still raises ZeroDivisionError); the normalised pair is
+    # None when the references hold nothing but zero-width characters or nukta, so the raw numbers are still returned
+    return {"wer": we / wn, "cer": ce / cn, "ref_words": wn, "ref_chars": cn,
+            "wer_norm": we_n / wn_n if wn_n else None, "cer_norm": ce_n / cn_n if cn_n else None,
+            "ref_words_norm": wn_n, "ref_chars_norm": cn_n,
             "hindi": hindi_forms(pairs, load_markers() if markers is None else markers)}
 
 
@@ -141,7 +146,8 @@ def extra_lines(systems):
     out = []
     for k, v in systems.items():
         h = v["hindi"]
-        out.append(f"{k:9s} norm WER {v['wer_norm']*100:6.2f}%  CER {v['cer_norm']*100:6.2f}%  "
+        pct = ["   n/a " if x is None else f"{x*100:6.2f}%" for x in (v["wer_norm"], v["cer_norm"])]
+        out.append(f"{k:9s} norm WER {pct[0]}  CER {pct[1]}  "
                    f"Hindi forms hyp {h['hyp_ratio']*100:5.2f}% ({h['hyp_markers']}/{h['hyp_words']})  "
                    f"ref {h['ref_ratio']*100:5.2f}% ({h['ref_markers']}/{h['ref_words']})  "
                    f"not in ref {h['extra_markers']}")

@@ -51,6 +51,38 @@ class RawScore(unittest.TestCase):
         self.assertGreater(s["wer_norm"], 0.0)
 
 
+class RawEdgeCases(unittest.TestCase):
+    """Raw keys on tokenisation edge cases; the expected values are what origin/main returned for the same input."""
+
+    def raw(self, pairs):
+        s = e.score(pairs, frozenset())
+        return s, tuple(s[k] for k in RAW_KEYS)
+
+    def test_empty_and_punctuation_only_hypothesis(self):
+        self.assertEqual(self.raw([("म घर जान्छु", "")])[1], (1.0, 1.0, 3, 9))
+        self.assertEqual(self.raw([("म घर जान्छु", "।, ?")])[1], (1.0, 1.0, 3, 9))
+
+    def test_mixed_scripts_and_digits(self):
+        s, raw = self.raw([("Kathmandu मा १२ जना", "kathmandu मा 12 जना।")])
+        self.assertEqual(raw, (0.0, 0.0, 4, 16))
+        self.assertEqual((s["wer_norm"], s["cer_norm"]), (0.0, 0.0))
+
+    def test_one_empty_reference_among_others(self):
+        self.assertEqual(self.raw([("", "छ"), ("छ", "छ")])[1], (1.0, 1.0, 1, 1))
+
+    def test_reference_empty_only_after_spelling_normalisation(self):
+        for ref in ("\u200d", "\u093c"):
+            s, raw = self.raw([(ref, "छ")])
+            self.assertEqual(raw, (1.0, 1.0, 1, 1))
+            self.assertEqual((s["wer_norm"], s["cer_norm"], s["ref_words_norm"], s["ref_chars_norm"]),
+                             (None, None, 0, 0))
+            self.assertIn("n/a", e.extra_lines({"s": s})[0])
+
+    def test_no_reference_text_at_all_still_raises(self):
+        with self.assertRaises(ZeroDivisionError):
+            e.score([("।", "छ")], frozenset())
+
+
 class Spelling(unittest.TestCase):
     def test_variants(self):
         n = e.norm_spelling
@@ -58,6 +90,9 @@ class Spelling(unittest.TestCase):
         self.assertEqual(n("ज़रा"), "जरा")                       # combining nukta
         self.assertEqual(n("\u0958"), "क")                      # precomposed qa: NFC gives base + nukta
         self.assertEqual(n("\u095c"), "ड")
+        for pre, base in (("\u0929", "न"), ("\u0931", "र"), ("\u0934", "ळ")):   # NFC keeps these precomposed
+            self.assertEqual(n(pre), base)
+            self.assertEqual(n(base + "\u093c"), base)
         self.assertEqual(n("गर्\u200dयो"), n("गर्यो"))            # ZWJ
         self.assertEqual(n("श्री\u200cमान"), "श्रीमान")            # ZWNJ
         self.assertEqual(n("\ufeffछ। ॥ छ, छ?"), "छ छ छ")         # BOM, danda, double danda, punctuation
@@ -99,7 +134,7 @@ class Markers(unittest.TestCase):
         for w in ("हैं", "में", "नहीं", "और", "मैं"):
             self.assertIn(e.norm_spelling(w), self.m, w)
         self.assertIn(e.norm_spelling("हूं"), self.m)           # anusvara spelling of हूँ
-        for w in ("है", "का", "की", "था", "पर", "कर", "क्या", "छ", "को", "मा", "छैन", "र", "थियो", "म", "मै", "हुँ"):
+        for w in ("है", "का", "की", "था", "पर", "कर", "क्या", "भी", "किया", "होता", "छ", "को", "मा", "छैन", "र", "थियो", "म", "मै", "हुँ"):
             self.assertNotIn(e.norm_spelling(w), self.m, w)
 
     def test_bad_rows_are_rejected(self):
@@ -141,6 +176,11 @@ class HindiForms(unittest.TestCase):
         h = e.hindi_forms([("x", "मेरो घरमा पानी छैन र खाना पनि थिएन है")], self.m)
         self.assertEqual(h["hyp_markers"], 0)
         self.assertEqual(e.hindi_forms([("x", "औरत हमला सेतो")], self.m)["hyp_markers"], 0)
+
+    def test_nepali_letter_v_and_brand_names_are_not_counted(self):
+        for t in ("एच.आई.भी. को परीक्षण", "म टी भी हेर्छु ।", "एन.टी.भी.", "उसले किया गाडी किन्यो ।"):
+            h = e.hindi_forms([(t, t)], self.m)
+            self.assertEqual((h["hyp_markers"], h["ref_markers"]), (0, 0), t)
 
     def test_empty_hypothesis(self):
         h = e.hindi_forms([("छ", "")], self.m)

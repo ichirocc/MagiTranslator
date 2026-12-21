@@ -3,6 +3,7 @@
 #   use      1 = counted, 0 = candidate left out because the same spelling can be an ordinary Nepali word
 #   verified every row is "unverified": written by a non-native (Claude), NOT checked by a native speaker
 # Forms are compared after spelling-variant normalisation (nukta dropped, chandrabindu -> anusvara), one word per row.
+# Punctuation is removed first, so a dotted abbreviation is split into its letters (टी.भी. -> टी भी): a form that is also a letter name is left out.
 # The app's own list for translations is app/src/main/resources/jane/ne_hindi_reject.txt (other purpose, not shared).
 हैं	छन् / हुन्	1	unverified	plural copula; Nepali has है (particle) but not हैं
 में	मा	1	unverified	locative postposition
@@ -14,15 +15,15 @@
 वह	त्यो / उ	1	unverified	demonstrative / 3sg pronoun
 इस	यस	1	unverified	oblique demonstrative
 से	बाट / देखि / ले	1	unverified	postposition
-भी	पनि	1	unverified	"also"
 हम	हामी	1	unverified	1pl pronoun
 अपने	आफ्नो	1	unverified	reflexive possessive
 क्यों	किन	1	unverified	"why"
 कैसे	कसरी	1	unverified	"how"
 हुआ	भयो	1	unverified	past of "be / happen"
 रहा	रह्यो / -दै छ	1	unverified	progressive auxiliary (masculine singular only)
-होता	हुन्छ	1	unverified	habitual of "be"
-किया	गर्‍यो	1	unverified	past of "do"
+भी	पनि	0	unverified	left out: Nepali spells the letter V as भी in abbreviations (टी.भी., एच.आई.भी., भी.आई.पी.), and punctuation is removed before counting
+होता	हुन्छ	0	unverified	left out: Sanskrit loan होता (priest of a fire ritual) in Nepali text
+किया	गर्‍यो	0	unverified	left out: Nepali spelling of the car brand Kia
 है	छ / हो	0	unverified	left out: Nepali sentence-final particle है (ल है, हुन्छ है)
 का	को	0	unverified	left out: Nepali oblique/plural of को (उनका छोराहरू); a recogniser may write it as a separate word
 की	को	0	unverified	left out: Nepali feminine of को (उनकी छोरी), and a spelling of कि
