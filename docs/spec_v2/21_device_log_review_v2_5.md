@@ -2041,3 +2041,9 @@ magi.419 の実機ログで「1、2、3、4、5」と話したのに2回とも `
 - `app/src/main/resources/jane/ne_hindi_reject.txt` にこの4語を足した。NanoJaNe はこの一覧の語を含む訳を捨てる（単語境界で判定）。
 - पैंतीस（35）と का はネパール語でも使うので足さない。
 - データだけの変更。Nano（nanoJaNe）がオンのときだけ効く。
+
+## §138 「recorder started」ログを実際の状態に合わせる（magi.425）
+
+- 12-21 18:22:28 の「app not shown for 60 s: recording stopped」と 18:39:29 の「settings shown: recording stopped」のあと、遅れて終わった認識の後始末（18:22:33 / 18:39:30）が `recorder: recorder started` を出していた。外部の分析はこれを BUG-01 の再発と読んだ。
+- コード上は誤り。`startVoiceRecorder()` はログを書いてからマイク停止（`isMicMute`）を確かめており、停止中は録音を始めない。ログにもその後の `gate start` は無い。
+- 停止中は `recorder not started: stopped in the background`（またはユーザーがマイクを切ったとき `… microphone off`）と出すようにした。動作は変わらない。
