@@ -185,6 +185,9 @@ public final class PlamoTranslator {
     /** only NUMBER_LOST: on distant TV speech it was a false alarm each time (device magi.90: 12月 -> डिसेम्बर) and its
      *  retry cost 3-9 s while the queue grew to 9; the first translation is kept then (still marked for review) */
     //magi.237: TERM_MISSING too (device 12-10 12:06-12:07: translations waited 12-14 s behind such retries); kept marked
+    /** magi.419: -Djane.bigNumberFix=false turns the rule off */
+    private static final boolean bigNumberFix = !"false".equals(System.getProperty("jane.bigNumberFix"));
+
     private boolean skipRetry(JaNeTranslator.Candidate first) {
         java.util.function.BooleanSupplier b = backlog;
         if (b == null || !b.getAsBoolean()) return false;
@@ -816,6 +819,10 @@ public final class PlamoTranslator {
                                                List<Glossary.Term> terms, List<String> required) throws Exception {
         String out = "ne".equals(tgt) ? CareRegister.fix(text, JaIdioms.neParticles(text, JaNeTranslator.finishNe(translatePieces(src, tgt, text, history, terms), text)))
                 : JaNeTranslator.finishJa(translatePieces(src, tgt, text, history, terms), text);
+        if ("ne".equals(tgt) && bigNumberFix) {   //magi.419: a large number with the wrong count of zeros, written from the source
+            String fixed = BigNumberFix.ne(text, out);
+            if (fixed != null) out = fixed;
+        }
         List<TranslationValidator.Issue> iss = JaNeTranslator.validate(text, out, required, tgt);
         return new JaNeTranslator.Candidate(label, text, out, null, Double.NaN, iss);
     }
