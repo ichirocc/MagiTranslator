@@ -260,7 +260,9 @@ public final class JaNeTranslator {
         String t = Normalizer.normalize(raw == null ? "" : raw, Normalizer.Form.NFC).replace('|', '।').trim();
         // number words -> digits before the model sees them (सत्तरी -> 70, सवा दुई बजे -> 2:15 बजे, अठतीस करोड -> 380000000):
         // the model read सत्तरी as 77/17 and असी मिनेट as 8時25分 (Colab gate 2026-12-21); it copies digits reliably. -Djane.neNumbers=false turns it off
-        if (Boolean.parseBoolean(System.getProperty("jane.neNumbers", "true"))) t = NeNumberNormalizer.normalize(t);
+        // PlamoTranslator.neToJa does the same (the same source for both engines and their checks); it never throws
+        String said = t;   // the phrase book is looked up as said first (an entry may be written with the number words)
+        t = NeNumberNormalizer.forNeJa(t);
         if (t.isEmpty()) return new Result("", Collections.emptyList());
         if (Boolean.parseBoolean(System.getProperty("jane.nePunct", "false"))) t = NePunctuation.restore(t);   // speech recognition drops the final mark; restore it before translating
         Map<String, List<String>> inputs = new LinkedHashMap<>();
@@ -304,7 +306,8 @@ public final class JaNeTranslator {
                 cands.add(new Candidate(e.getKey(), String.join(" ", segs), out, null, Double.NaN));
             }
         }
-        String phrase = phrases.lookupNeJa(t);
+        String phrase = phrases.lookupNeJa(said);
+        if (phrase == null && !t.equals(said)) phrase = phrases.lookupNeJa(t);
         if (phrase != null) {
             String out = finishJa(phrase);
             if (!out.isEmpty()) {

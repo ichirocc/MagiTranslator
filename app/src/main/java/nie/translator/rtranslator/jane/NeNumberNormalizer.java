@@ -1,16 +1,19 @@
 package nie.translator.rtranslator.jane;
 
+import java.math.BigDecimal;
 import java.util.*;
-import java.util.regex.*;
 
 /**
- * ネパール語の数詞を数字に置き換える前処理（ne->ja 翻訳の直前、ASR 出力の表記統一にも使える）。
- * - 11〜99 の数詞（不規則な単語・綴りの揺れ込み）を数字へ。例: सत्तरी मिनेट -> 70 मिनेट
- * - सवा/साढे/पौने + 数 + बजे（時刻）-> 2:15 / 2:30 / 1:45 बजे
- * - सवा/साढे/पौने + 数（量）-> 2.25 / 2.5 / 1.75、डेढ -> 1.5、अढाई -> 2.5
- * - デーヴァナーガリー数字 ०-९ -> 0-9
- * 1 桁の数（एक, छ など）は単独では変換しない（छ は「〜です」とも読めるため）。सवा/पौने/साढे の後ろだけ読む。
- * 後ろに सय/हजार/लाख/करोड が続く数は大きな数の一部なので変換しない。
+ * ネパール語の数詞を数字に置き換える前処理（ne->ja 翻訳の直前。JaNeTranslator と PlamoTranslator の両方が {@link #forNeJa} を通す）。
+ * - 11〜99 の数詞（不規則な単語・綴りの揺れ込み）を数字へ。例: सत्तरी मिनेट -> 70 मिनेट。सत्र（17）は「会期」とも読めるので、
+ *   後ろに単位・数え方（मिनेट, दिन, जना, बजे ...）か सय/हजार/लाख/करोड があるときだけ
+ * - 大きな数: दुई सय तीन हजार -> 203000、साढे तीन लाख -> 350000、डेढ सय -> 150（整数になるときだけ。ならない・並びがおかしい
+ *   （दुई करोड करोड）ときは語のまま。数字と सय などが混ざった形は出さない）
+ * - 時刻: सवा/साढे/पौने + 数 + बजे -> 2:15 / 2:30 / 1:45 बजे、डेढ बजे -> 1:30 बजे、अढाई बजे -> 2:30 बजे
+ * - 時刻でない半端（सवा दुई घण्टा, डेढ घण्टा, अढाई किलो）は語のまま残す（1.5 にすると「1時間半」と照合できず、検査が NUMBER_LOST にした）
+ * - デーヴァナーガリー数字 ०-९ -> 0-9。U+200C/U+200D は取り除く
+ * 1 桁の数（एक, छ など）は単独では変換しない（छ は「〜です」とも読めるため）。
+ * 語の切れ目はデーヴァナーガリーの文字（ダンダ । ॥ は除く）と数字で判定する。正規表現の繰り返しを使わず Java で走査し、例外は出さない。
  * Generated from ColabMagi pipeline _NE_NUM_WORDS_11_99 (2026-12-21).
  */
 public final class NeNumberNormalizer {
@@ -43,6 +46,7 @@ public final class NeNumberNormalizer {
         {"अट्ठाइस", "28"},
         {"अठ्ठाइस", "28"},
         {"अठ्ठाईस", "28"},
+        {"अट्ठाईस", "28"},
         {"उनन्तीस", "29"},
         {"तीस", "30"},
         {"एकतीस", "31"},
@@ -139,113 +143,236 @@ public final class NeNumberNormalizer {
         {"दस", "10"},
         {"दश", "10"}
     };
-    private static final Map<String, Integer> NUM = new HashMap<>();
-    private static final Pattern WORD_RE, FRAC_RE, BIG_AFTER = Pattern.compile("^\\s*(सय|हजार|लाख|करोड)");
-    private static final String DEV = "\\u0900-\\u097F";
+    private static final Map<String, Integer> NUM = new HashMap<>();   // 1〜99
+    private static final Set<String> WORD_11_99 = new HashSet<>();
     static {
-        List<String> keys = new ArrayList<>();
-        for (String[] e : WORDS) { NUM.put(e[0], Integer.parseInt(e[1])); keys.add(e[0]); }
-        List<String> any = new ArrayList<>(keys);
-        for (String[] e : SMALL) { NUM.putIfAbsent(e[0], Integer.parseInt(e[1])); any.add(e[0]); }
-        Comparator<String> byLen = (a, b) -> b.length() - a.length();
-        keys.sort(byLen); any.sort(byLen);
-        WORD_RE = Pattern.compile("(?<![" + DEV + "])(" + alt(keys) + ")(?![" + DEV + "])");
-        FRAC_RE = Pattern.compile("(?<![" + DEV + "])(सवा|साढे|साढ़े|पौने)\\s+(" + alt(any) + "|[0-9]+)(?![" + DEV + "0-9])(\\s+बजे)?");
+        for (String[] e : WORDS) { NUM.put(e[0], Integer.parseInt(e[1])); WORD_11_99.add(e[0]); }
+        for (String[] e : SMALL) NUM.putIfAbsent(e[0], Integer.parseInt(e[1]));
     }
-    private static String alt(List<String> ws) {
-        StringBuilder b = new StringBuilder();
-        for (String w : ws) { if (b.length() > 0) b.append('|'); b.append(Pattern.quote(w)); }
-        return b.toString();
-    }
-    private static String digits(String s) {
-        StringBuilder b = new StringBuilder(s.length());
-        for (char c : s.toCharArray()) b.append(c >= '०' && c <= '९' ? (char) ('0' + (c - '०')) : c);
-        return b.toString();
-    }
-    private static int val(String w) { Integer v = NUM.get(w); return v != null ? v : Integer.parseInt(w); }
-    private static String dec(double v) {
-        String s = String.valueOf(v);
-        return s.endsWith(".0") ? s.substring(0, s.length() - 2) : s;
+    private static final String[] SCALE_WORDS = {"करोड", "लाख", "हजार", "सय"};
+    private static final long[] SCALE_VALUES = {10000000L, 100000L, 1000L, 100L};
+    // सत्र is also "session/term": a number only before one of these (or a scale word)
+    private static final String[] UNITS = {"मिनेट", "मिनट", "घण्टा", "घन्टा", "घंटा", "सेकेन्ड", "दिन", "हप्ता", "वर्ष", "बर्ष", "साल",
+            "महिना", "जना", "वटा", "ओटा", "पटक", "रुपैयाँ", "रुपियाँ", "बजे", "किलो", "ग्राम", "लिटर", "मिलि", "मिटर", "प्रतिशत", "डिग्री", "गते"};
+    private static final BigDecimal HUNDRED = BigDecimal.valueOf(100), LIMIT = new BigDecimal("1e15");
+
+    /** The ne->ja hook of both engines: normalised unless -Djane.neNumbers=false, the raw text on any failure. */
+    public static String forNeJa(String t) {
+        if (t == null || !Boolean.parseBoolean(System.getProperty("jane.neNumbers", "true"))) return t;
+        return normalize(t);
     }
 
-    private static final Pattern BIG_RE;
-    static {
-        List<String> any = new ArrayList<>(NUM.keySet());
-        any.sort((a, b) -> b.length() - a.length());
-        String n = "(?:" + alt(any) + "|[0-9]+(?:\\.[0-9]+)?)";
-        String g = n + "\\s*(?:करोड|लाख|हजार|सय)";
-        BIG_RE = Pattern.compile("(?<![" + DEV + "0-9])(?:(?:सवा|साढे|साढ़े|पौने)\\s+)?" + g + "(?:\\s+" + g + ")*(?:\\s+" + n + ")?(?![" + DEV + "0-9])");
-    }
-    private static final Pattern PART = Pattern.compile("(\\S+?)\\s*(करोड|लाख|हजार|सय)?(?:\\s+|$)");
-    /** 大きな数（करोड=1000万, लाख=10万, हजार=千, सय=百）をまとめて数字へ。例: अठतीस करोड -> 380000000 */
-    private static String bigNumbers(String s) {
-        Matcher m = BIG_RE.matcher(s);
-        StringBuffer out = new StringBuffer();
-        while (m.find()) {
-            String span = m.group();
-            String[] tok = span.trim().split("\\s+");
-            double total = 0, cur = 0, adj = 0; boolean ok = true;
-            int i0 = 0;
-            if (tok[0].equals("सवा")) { adj = 0.25; i0 = 1; }
-            else if (tok[0].startsWith("साढ")) { adj = 0.5; i0 = 1; }
-            else if (tok[0].equals("पौने")) { adj = -0.25; i0 = 1; }
-            for (int i = i0; i < tok.length; i++) {
-                String t = tok[i], mult = null;
-                for (String u : new String[]{"करोड", "लाख", "हजार", "सय"}) {
-                    if (t.equals(u)) { mult = u; t = null; break; }
-                    if (t.endsWith(u) && t.length() > u.length()) { mult = u; t = t.substring(0, t.length() - u.length()); break; }
-                }
-                if (t != null) {
-                    try { cur = val(t) + (i == i0 ? adj : 0); } catch (RuntimeException e) { ok = false; break; }
-                    if (mult == null && i + 1 < tok.length) continue;
-                }
-                if (mult != null) {
-                    long f = mult.equals("करोड") ? 10000000L : mult.equals("लाख") ? 100000L : mult.equals("हजार") ? 1000L : 100L;
-                    total += cur * f; cur = 0;
-                }
-            }
-            total += cur;
-            String r = ok ? dec(Math.round(total * 100) / 100.0).replace("E", "e") : span;
-            if (ok && total >= 1e7) r = String.valueOf(Math.round(total));
-            m.appendReplacement(out, Matcher.quoteReplacement(r));
-        }
-        m.appendTail(out);
-        return out.toString();
-    }
-
+    /** Never throws: on any failure the text comes back as it was. */
     public static String normalize(String text) {
         if (text == null || text.isEmpty()) return text;
-        String s = bigNumbers(digits(text));
-        // 1) सवा/साढे/पौने + 数 (+ बजे)
-        Matcher m = FRAC_RE.matcher(s);
-        StringBuffer out = new StringBuffer();
-        while (m.find()) {
-            if (BIG_AFTER.matcher(s.substring(m.end())).find()) { m.appendReplacement(out, Matcher.quoteReplacement(m.group())); continue; }
-            String q = m.group(1); int n = val(m.group(2)); boolean clock = m.group(3) != null;
-            String r;
-            if (clock) {
-                if (q.equals("सवा")) r = n + ":15";
-                else if (q.startsWith("साढ")) r = n + ":30";
-                else r = (n == 1 ? 12 : n - 1) + ":45";
-                r += " बजे";
-            } else {
-                double v = q.equals("सवा") ? n + 0.25 : q.startsWith("साढ") ? n + 0.5 : n - 0.25;
-                r = dec(v);
+        try {
+            return normalizeUnsafe(text);
+        } catch (RuntimeException | StackOverflowError e) {
+            return text;
+        }
+    }
+
+    private static boolean wordChar(char c) {
+        return (c >= '\u0900' && c <= '\u097F' && c != '\u0964' && c != '\u0965') || (c >= '0' && c <= '9');
+    }
+
+    private static boolean isDigit(char c) { return c >= '0' && c <= '9'; }
+
+    private static String digits(String s) {
+        StringBuilder b = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '\u200C' || c == '\u200D') continue;
+            b.append(c >= '०' && c <= '९' ? (char) ('0' + (c - '०')) : c);
+        }
+        return b.toString();
+    }
+
+    private static boolean allDigits(String t, int from, int to) {
+        if (from >= to) return false;
+        for (int i = from; i < to; i++) if (!isDigit(t.charAt(i))) return false;
+        return true;
+    }
+
+    /** A plain number: a known word (1〜99), up to 12 digits, or digits with a decimal part; null otherwise. */
+    private static BigDecimal number(String t) {
+        Integer v = NUM.get(t);
+        if (v != null) return BigDecimal.valueOf(v);
+        if (t.length() > 15) return null;
+        int dot = t.indexOf('.');
+        if (dot < 0) return t.length() <= 12 && allDigits(t, 0, t.length()) ? new BigDecimal(t) : null;
+        return allDigits(t, 0, dot) && allDigits(t, dot + 1, t.length()) ? new BigDecimal(t) : null;
+    }
+
+    private static long scale(String t) {
+        for (int i = 0; i < SCALE_WORDS.length; i++) if (SCALE_WORDS[i].equals(t)) return SCALE_VALUES[i];
+        return 0;
+    }
+
+    /** दुईसय: the number part of a number with its scale written on (उनान्सय is a word of its own: number() first). */
+    private static BigDecimal attachedNumber(String t) {
+        for (String u : SCALE_WORDS)
+            if (t.endsWith(u) && t.length() > u.length()) return number(t.substring(0, t.length() - u.length()));
+        return null;
+    }
+
+    private static long attachedScale(String t) {
+        for (int i = 0; i < SCALE_WORDS.length; i++) if (t.endsWith(SCALE_WORDS[i])) return SCALE_VALUES[i];
+        return 0;
+    }
+
+    /** सवा +1/4, साढे +1/2, पौने -1/4: in quarters, 0 when not one of them */
+    private static int fractionQuarters(String t) {
+        if (t.equals("सवा")) return 1;
+        if (t.equals("साढे") || t.equals("साढ़े")) return 2;
+        if (t.equals("पौने")) return -1;
+        return 0;
+    }
+
+    /** डेढ 1.5, अढाई 2.5 */
+    private static BigDecimal halfWord(String t) {
+        if (t.equals("डेढ")) return new BigDecimal("1.5");
+        if (t.equals("अढाई") || t.equals("अढाइ")) return new BigDecimal("2.5");
+        return null;
+    }
+
+    private static boolean unitOrScale(String t) {
+        if (t == null) return false;
+        if (scale(t) > 0) return true;
+        for (String u : UNITS) if (t.startsWith(u)) return true;
+        return false;
+    }
+
+    /** A whole number as digits, null when it has a fraction. */
+    private static String whole(BigDecimal v) {
+        BigDecimal s = v.stripTrailingZeros();
+        return s.scale() <= 0 ? s.toPlainString() : null;
+    }
+
+    private static String normalizeUnsafe(String text) {
+        String s = digits(text);
+        int n = s.length();
+        // words: maximal runs of Devanagari letters (not the danda) and digits; 37.5 stays one word
+        List<int[]> spans = new ArrayList<>();
+        for (int i = 0; i < n; ) {
+            if (!wordChar(s.charAt(i))) { i++; continue; }
+            int j = i;
+            while (j < n && (wordChar(s.charAt(j)) || (s.charAt(j) == '.' && j + 1 < n && isDigit(s.charAt(j - 1)) && isDigit(s.charAt(j + 1))))) j++;
+            spans.add(new int[]{i, j});
+            i = j;
+        }
+        int w = spans.size();
+        String[] tok = new String[w];
+        boolean[] joined = new boolean[w];   // joined[k]: only white space between word k-1 and word k
+        for (int k = 0; k < w; k++) {
+            tok[k] = s.substring(spans.get(k)[0], spans.get(k)[1]);
+            if (k > 0) {
+                boolean ws = true;
+                for (int i = spans.get(k - 1)[1]; i < spans.get(k)[0]; i++) if (!Character.isWhitespace(s.charAt(i))) { ws = false; break; }
+                joined[k] = ws;
             }
-            m.appendReplacement(out, Matcher.quoteReplacement(r));
         }
-        m.appendTail(out);
-        s = out.toString();
-        // 2) डेढ / अढाई
-        s = s.replaceAll("(?<![" + DEV + "])डेढ(?![" + DEV + "])", "1.5").replaceAll("(?<![" + DEV + "])अढा(ई|इ)(?![" + DEV + "])", "2.5");
-        // 3) 11〜99 の数詞
-        m = WORD_RE.matcher(s);
-        out = new StringBuffer();
-        while (m.find()) {
-            String r = BIG_AFTER.matcher(s.substring(m.end())).find() ? m.group() : String.valueOf(NUM.get(m.group(1)));
-            m.appendReplacement(out, Matcher.quoteReplacement(r));
+        String[] repl = new String[w];   // the replacement of words k..runEnd[k]
+        int[] runEnd = new int[w];
+        int[] last = new int[1];
+        for (int k = 0; k < w; k++) {
+            String next = k + 1 < w && joined[k + 1] ? tok[k + 1] : null;
+            int q = fractionQuarters(tok[k]);
+            BigDecimal half = halfWord(tok[k]);
+            if (q != 0 || half != null) {
+                int numAt = q != 0 ? k + 1 : k;
+                BigDecimal v = q != 0 ? (next != null ? number(next) : null) : half;
+                if (v == null) continue;
+                String after = numAt + 1 < w && joined[numAt + 1] ? tok[numAt + 1] : null;
+                if (after != null && after.startsWith("बजे")) {   // a clock time
+                    String r = null;
+                    if (q == 0) r = (half.intValue()) + ":30";   // डेढ 1:30, अढाई 2:30
+                    else {
+                        String hs = whole(v);
+                        int h = hs != null && hs.length() <= 2 ? Integer.parseInt(hs) : -1;
+                        if (h >= 1 && h <= 24) r = q == 1 ? h + ":15" : q == 2 ? h + ":30" : (h == 1 ? 12 : h - 1) + ":45";
+                    }
+                    if (r != null) { repl[k] = r; runEnd[k] = numAt; }
+                    k = numAt;
+                    continue;
+                }
+                BigDecimal first = q != 0 ? v.add(BigDecimal.valueOf(q).divide(BigDecimal.valueOf(4))) : v;
+                String r = big(tok, joined, numAt, first, last);
+                if (r != null) { repl[k] = r; runEnd[k] = last[0]; }
+                k = Math.max(numAt, last[0]);   // not a clock, not a whole number: the words stay (no 2.25, no "1.5 सय")
+                continue;
+            }
+            if (number(tok[k]) == null && attachedNumber(tok[k]) == null) continue;
+            last[0] = -1;
+            String r = big(tok, joined, k, null, last);
+            if (r != null) { repl[k] = r; runEnd[k] = last[0]; k = last[0]; continue; }
+            if (last[0] >= k) { k = last[0]; continue; }   // a run of scale words that is not a number: left as written
+            if (!WORD_11_99.contains(tok[k])) continue;
+            if (tok[k].equals("सत्र") && !unitOrScale(next)) continue;
+            repl[k] = String.valueOf(NUM.get(tok[k])); runEnd[k] = k;
         }
-        m.appendTail(out);
-        return out.toString();
+        StringBuilder out = new StringBuilder(n);
+        int pos = 0;
+        for (int k = 0; k < w; k++) {
+            if (repl[k] == null) continue;
+            out.append(s, pos, spans.get(k)[0]).append(repl[k]);
+            pos = spans.get(runEnd[k])[1];
+            k = runEnd[k];
+        }
+        return out.append(s, pos, n).toString();
+    }
+
+    /**
+     * A number with scale words from word {@code at}: करोड > लाख > हजार each at most once and falling, सय once per
+     * group after a number below 100 (दुई सय तीन हजार = 203000, तीन करोड असी लाख = 38000000, एक हजार पाँच = 1005).
+     * {@code firstValue} stands for the value of word {@code at} (साढे तीन -> 3.5). Returns the digits and sets
+     * last[0] to the last word read; null when there is no scale word (last[0] = -1), or when the scales are out of order
+     * (दुई करोड करोड) or the total is not a whole number (last[0] = the last word looked at, all of it left as written).
+     */
+    private static String big(String[] tok, boolean[] joined, int at, BigDecimal firstValue, int[] last) {
+        BigDecimal total = BigDecimal.ZERO, cur = BigDecimal.ZERO;
+        long lastBig = Long.MAX_VALUE;
+        boolean hundred = false, units = false, lastNum = false;
+        int scales = 0, end = at;
+        last[0] = -1;
+        for (int k = at; k < tok.length; k++) {
+            if (k > at && !joined[k]) break;
+            String t = tok[k];
+            long sc = scale(t);
+            if (sc == 0) {
+                BigDecimal v = k == at && firstValue != null ? firstValue : number(t);
+                long attached = 0;
+                if (v == null) {
+                    v = attachedNumber(t);
+                    if (v == null) break;
+                    attached = attachedScale(t);
+                }
+                if (lastNum) break;   // two numbers in a row: the number ended before
+                if (cur.signum() != 0) {
+                    if (!hundred || units || v.compareTo(HUNDRED) >= 0) break;
+                    cur = cur.add(v);
+                    units = true;
+                } else cur = v;
+                lastNum = true;
+                end = k;
+                if (attached == 0) continue;
+                sc = attached;
+            }
+            // a scale word (or one written on the number)
+            boolean ok;
+            if (cur.signum() <= 0) ok = false;
+            else if (sc == 100) ok = !hundred && cur.compareTo(HUNDRED) < 0;
+            else ok = sc < lastBig;
+            if (!ok) { last[0] = k; return null; }
+            if (sc == 100) { cur = cur.multiply(HUNDRED); hundred = true; units = false; }
+            else { total = total.add(cur.multiply(BigDecimal.valueOf(sc))); cur = BigDecimal.ZERO; lastBig = sc; hundred = false; units = false; }
+            lastNum = false;
+            scales++;
+            end = k;
+        }
+        if (scales == 0) return null;
+        BigDecimal sum = total.add(cur);
+        last[0] = end;
+        return sum.signum() > 0 && sum.compareTo(LIMIT) < 0 ? whole(sum) : null;
     }
 }

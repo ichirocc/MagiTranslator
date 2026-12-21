@@ -4,7 +4,7 @@ package nie.translator.rtranslator.jane;
 public class NeNumberNormalizerTest {
     static int failures = 0;
     static void eq(String got, String want, String what) {
-        boolean ok = want.equals(got);
+        boolean ok = java.util.Objects.equals(want, got);
         System.out.println((ok ? "ok   " : "FAIL ") + what + " -> " + got);
         if (!ok) failures++;
     }
@@ -15,12 +15,12 @@ public class NeNumberNormalizerTest {
         eq(NeNumberNormalizer.normalize("सतहत्तर वटा"), "77 वटा", "सतहत्तर वटा");
         eq(NeNumberNormalizer.normalize("सत्र दिन"), "17 दिन", "सत्र दिन");
         eq(NeNumberNormalizer.normalize("असी प्रतिशत"), "80 प्रतिशत", "असी प्रतिशत");
-        eq(NeNumberNormalizer.normalize("सवा दुई घण्टा लाग्छ।"), "2.25 घण्टा लाग्छ।", "सवा दुई घण्टा लाग्छ।");
+        eq(NeNumberNormalizer.normalize("सवा दुई घण्टा लाग्छ।"), "सवा दुई घण्टा लाग्छ।", "सवा दुई घण्टा लाग्छ।");
         eq(NeNumberNormalizer.normalize("सवा दुई बजे आउनुहोस्।"), "2:15 बजे आउनुहोस्।", "सवा दुई बजे आउनुहोस्।");
         eq(NeNumberNormalizer.normalize("पौने तीन बजे"), "2:45 बजे", "पौने तीन बजे");
         eq(NeNumberNormalizer.normalize("साढे चार बजे"), "4:30 बजे", "साढे चार बजे");
-        eq(NeNumberNormalizer.normalize("डेढ घण्टा"), "1.5 घण्टा", "डेढ घण्टा");
-        eq(NeNumberNormalizer.normalize("अढाई किलो"), "2.5 किलो", "अढाई किलो");
+        eq(NeNumberNormalizer.normalize("डेढ घण्टा"), "डेढ घण्टा", "डेढ घण्टा");
+        eq(NeNumberNormalizer.normalize("अढाई किलो"), "अढाई किलो", "अढाई किलो");
         eq(NeNumberNormalizer.normalize("यो राम्रो छ।"), "यो राम्रो छ।", "यो राम्रो छ।");
         eq(NeNumberNormalizer.normalize("एक कप चिया"), "एक कप चिया", "एक कप चिया");
         eq(NeNumberNormalizer.normalize("पचास हजार रुपैयाँ"), "50000 रुपैयाँ", "पचास हजार रुपैयाँ");
@@ -34,6 +34,77 @@ public class NeNumberNormalizerTest {
         eq(NeNumberNormalizer.normalize("सत्तरीको दशक"), "सत्तरीको दशक", "सत्तरीको दशक");
         eq(NeNumberNormalizer.normalize("छ जना आउनुभयो।"), "छ जना आउनुभयो।", "single small number stays");
         eq(NeNumberNormalizer.normalize(""), "", "empty");
+        // magi.419 (§132): the danda is not part of a word
+        eq(NeNumberNormalizer.normalize("उनी सत्तरी।"), "उनी 70।", "danda after a number word");
+        eq(NeNumberNormalizer.normalize("दुई सय।"), "200।", "danda after a scale word");
+        eq(NeNumberNormalizer.normalize("पचास॥"), "50॥", "double danda");
+        // never throws, falls back to the text
+        eq(NeNumberNormalizer.normalize("साढे 99999999999"), "साढे 99999999999", "a huge number after साढे");
+        eq(NeNumberNormalizer.normalize("साढे 99999999999 बजे"), "साढे 99999999999 बजे", "a huge clock hour");
+        StringBuilder longIn = new StringBuilder();
+        for (int i = 0; i < 600; i++) longIn.append("एक सय ");
+        String got = NeNumberNormalizer.normalize(longIn.toString());
+        eq(got, longIn.toString(), "600 x एक सय: no StackOverflowError (an ambiguous run stays as written)");
+        StringBuilder huge = new StringBuilder();
+        for (int i = 0; i < 20000; i++) huge.append("सत्तरी ");
+        eq(NeNumberNormalizer.normalize(huge.toString()).startsWith("70 70 ") ? "ok" : "bad", "ok", "20000 words");
+        eq(NeNumberNormalizer.normalize("१२३४५६७८९०१२३४५६७८९० करोड"), "12345678901234567890 करोड", "too many digits stay");
+        eq(NeNumberNormalizer.normalize(null), null, "null");
+        // halves that are not a clock stay as words; clock forms convert
+        eq(NeNumberNormalizer.normalize("डेढ महिना"), "डेढ महिना", "डेढ महिना stays");
+        eq(NeNumberNormalizer.normalize("साढे छ महिना"), "साढे छ महिना", "साढे छ महिना stays");
+        eq(NeNumberNormalizer.normalize("साढे पचास किलो"), "साढे पचास किलो", "no half-converted साढे 50");
+        eq(NeNumberNormalizer.normalize("पौने एघार बजे"), "10:45 बजे", "पौने एघार बजे");
+        eq(NeNumberNormalizer.normalize("पौने एक बजे"), "12:45 बजे", "पौने एक बजे");
+        eq(NeNumberNormalizer.normalize("डेढ बजे"), "1:30 बजे", "डेढ बजे");
+        eq(NeNumberNormalizer.normalize("अढाई बजेसम्म"), "2:30 बजेसम्म", "अढाई बजेसम्म");
+        eq(NeNumberNormalizer.normalize("सवा ३ बजे"), "3:15 बजे", "सवा ३ बजे");
+        // a half with a scale: a whole number or nothing (no "1.5 लाख", no "1.5 सय")
+        eq(NeNumberNormalizer.normalize("1.5 लाख रुपैयाँ"), "150000 रुपैयाँ", "1.5 लाख");
+        eq(NeNumberNormalizer.normalize("डेढ सय"), "150", "डेढ सय");
+        eq(NeNumberNormalizer.normalize("अढाई हजार"), "2500", "अढाई हजार");
+        eq(NeNumberNormalizer.normalize("सवा दुई सय"), "225", "सवा दुई सय");
+        eq(NeNumberNormalizer.normalize("1.333 सय"), "1.333 सय", "not a whole number: stays");
+        // compound multipliers
+        eq(NeNumberNormalizer.normalize("दुई सय तीन हजार"), "203000", "दुई सय तीन हजार");
+        eq(NeNumberNormalizer.normalize("उनान्सय हजार"), "99000", "उनान्सय हजार");
+        eq(NeNumberNormalizer.normalize("दुई करोड करोड"), "दुई करोड करोड", "repeated scale stays");
+        eq(NeNumberNormalizer.normalize("पचास हजार हजार"), "पचास हजार हजार", "repeated हजार stays");
+        eq(NeNumberNormalizer.normalize("एक हजार पाँच"), "1005", "एक हजार पाँच");
+        eq(NeNumberNormalizer.normalize("दुईसय रुपैयाँ"), "200 रुपैयाँ", "scale written on");
+        eq(NeNumberNormalizer.normalize("एक लाख पच्चीस हजार"), "125000", "एक लाख पच्चीस हजार");
+        // सत्र only with a numeric context
+        eq(NeNumberNormalizer.normalize("यो सत्र राम्रो थियो।"), "यो सत्र राम्रो थियो।", "सत्र = session stays");
+        eq(NeNumberNormalizer.normalize("सत्र।"), "सत्र।", "सत्र alone stays");
+        eq(NeNumberNormalizer.normalize("सत्र जना"), "17 जना", "सत्र जना");
+        eq(NeNumberNormalizer.normalize("सत्र मिनेटमा"), "17 मिनेटमा", "सत्र मिनेटमा");
+        eq(NeNumberNormalizer.normalize("सत्र सय"), "1700", "सत्र सय");
+        // variants
+        eq(NeNumberNormalizer.normalize("अट्ठाईस दिन"), "28 दिन", "अट्ठाईस");
+        eq(NeNumberNormalizer.normalize("अट्\u200Dठाइस दिन"), "28 दिन", "ZWJ inside");
+        eq(NeNumberNormalizer.normalize("सत्\u200Cतरी मिनेट"), "70 मिनेट", "ZWNJ inside");
+        // the ne->ja check reads the normalised source: natural Japanese keeps every number (no NUMBER_LOST)
+        String[][] pairs = {
+            {"डेढ घण्टा लाग्छ।", "1時間半かかります。"},
+            {"अढाई दिन बस्नुहोस्।", "2日半いてください。"},
+            {"साढे छ महिना भयो।", "6か月半になりました。"},
+            {"सवा दुई बजे आउनुहोस्।", "2時15分に来てください。"},
+            {"पौने तीन बजे खाना।", "2時45分にご飯です。"},
+            {"सत्तरी मिनेट आराम गरें।", "70分休みました。"},
+            {"डेढ सय रुपैयाँ।", "150ルピーです。"},
+        };
+        for (String[] p : pairs) {
+            String src = NeNumberNormalizer.forNeJa(p[0]);
+            boolean lost = false;
+            for (TranslationValidator.Issue i : JaNeTranslator.validate(src, p[1], java.util.Collections.emptyList(), "ja"))
+                if (i.hard && i.kind == TranslationValidator.Kind.NUMBER_LOST) lost = true;
+            eq(lost ? "NUMBER_LOST " + src : "ok", "ok", "check: " + p[0] + " / " + p[1]);
+        }
+        // the hook of both engines
+        eq(NeNumberNormalizer.forNeJa("सत्तरी मिनेट"), "70 मिनेट", "forNeJa on by default");
+        System.setProperty("jane.neNumbers", "false");
+        eq(NeNumberNormalizer.forNeJa("सत्तरी मिनेट"), "सत्तरी मिनेट", "forNeJa off");
+        System.clearProperty("jane.neNumbers");
         System.out.println(failures == 0 ? "ALL OK" : failures + " FAILED");
         if (failures > 0) System.exit(1);
     }
