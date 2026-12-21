@@ -258,6 +258,9 @@ public final class JaNeTranslator {
     // ---------------- ne -> ja ----------------
     private Result neToJa(String raw) throws Exception {
         String t = Normalizer.normalize(raw == null ? "" : raw, Normalizer.Form.NFC).replace('|', '।').trim();
+        // number words -> digits before the model sees them (सत्तरी -> 70, सवा दुई बजे -> 2:15 बजे, अठतीस करोड -> 380000000):
+        // the model read सत्तरी as 77/17 and असी मिनेट as 8時25分 (Colab gate 2026-12-21); it copies digits reliably. -Djane.neNumbers=false turns it off
+        if (Boolean.parseBoolean(System.getProperty("jane.neNumbers", "true"))) t = NeNumberNormalizer.normalize(t);
         if (t.isEmpty()) return new Result("", Collections.emptyList());
         if (Boolean.parseBoolean(System.getProperty("jane.nePunct", "false"))) t = NePunctuation.restore(t);   // speech recognition drops the final mark; restore it before translating
         Map<String, List<String>> inputs = new LinkedHashMap<>();
