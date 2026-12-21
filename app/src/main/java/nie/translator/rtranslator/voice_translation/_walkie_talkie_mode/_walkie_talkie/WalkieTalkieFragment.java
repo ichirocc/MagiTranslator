@@ -512,6 +512,13 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
     public void onMicPermissionResult(boolean granted) {
         if (!isAdded() || getView() == null) return;
         updateMicPermissionPanel();
+        if (granted && activity != null && activity.isConversationStoppedByBack()) {
+            //magi.420: granted while Back's stop holds: do not connect (the gate would refuse and leave connectAsked
+            //stuck true, so 再開 would do nothing). The microphones become tappable to resume.
+            connectAsked = false;
+            deactivateInputs(DeactivableButton.DEACTIVATED);
+            return;
+        }
         if (granted && started && !connectAsked) {
             connectAsked = true;
             connectToService();   //the service starts now; the inputs open when its attributes arrive
