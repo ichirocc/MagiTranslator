@@ -98,13 +98,37 @@ public final class StartRoute {
 
     /**
      * Whether the system no longer shows its permission dialog after this denial, so that only the system settings
-     * can grant the microphone.
+     * can grant the microphone. The system does not tell; three signs are used, the time alone is not relied on
+     * (a slow device answers a silent denial late):
+     * the system asked for a rationale earlier (in this request, or in an earlier one: deniedBefore, which is stored)
+     * and no longer does; or the answer came at once; or the request before this one ended the same unclear way
+     * (the second press of the button then opens the settings instead of doing nothing visible again).
      * @param rationaleBefore shouldShowRequestPermissionRationale when the request was made (true after one denial)
      * @param rationaleAfter  the same when the denial came back
      * @param elapsedMs       time between the request and the denial
+     * @param deniedBefore    the stored mark: the system asked for a rationale at some earlier time (micDeniedMark)
+     * @param unclearBefore   the previous denial in this activity had no rationale before or after and was not
+     *                        taken as blocked
      */
-    public static boolean micBlocked(boolean rationaleBefore, boolean rationaleAfter, long elapsedMs) {
+    public static boolean micBlocked(boolean rationaleBefore, boolean rationaleAfter, long elapsedMs, boolean deniedBefore, boolean unclearBefore) {
         if (rationaleAfter) return false;   //the system will ask once more
-        return rationaleBefore || elapsedMs < NO_DIALOG_MS;   //denied a second time, or answered without a dialog
+        return rationaleBefore || deniedBefore || unclearBefore || elapsedMs < NO_DIALOG_MS;
+    }
+
+    /**
+     * The same question with no request made (a new activity or process): blocked when a denial was seen earlier
+     * (the stored mark) and the system does not ask for a rationale now. No timing.
+     */
+    public static boolean micBlockedAtRest(boolean granted, boolean rationaleNow, boolean deniedBefore) {
+        return !granted && deniedBefore && !rationaleNow;
+    }
+
+    /**
+     * The stored mark "the system asked for a rationale" (a denial was seen): set while the rationale is asked for,
+     * cleared by a grant, otherwise kept.
+     */
+    public static boolean micDeniedMark(boolean stored, boolean granted, boolean rationaleNow) {
+        if (granted) return false;
+        return stored || rationaleNow;
     }
 }

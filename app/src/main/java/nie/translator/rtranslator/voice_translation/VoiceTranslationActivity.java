@@ -94,6 +94,8 @@ public class VoiceTranslationActivity extends GeneralActivity {
     /** magi.417: the system no longer shows its microphone dialog (denied twice): only the system settings can grant it */
     private boolean micBlocked = false;
     private boolean micRationaleBefore = false;
+    /** the last denial had no rationale before or after and came back late: unclear, the next one counts as blocked */
+    private boolean micUnclearDenial = false;
     private long micAskedAt = 0;
     private ArrayList<CustomServiceConnection> walkieTalkieServiceConnections = new ArrayList<>();
     private Handler mainHandler;  // handler that can be used to post to the main thread
@@ -334,17 +336,40 @@ public class VoiceTranslationActivity extends GeneralActivity {
         return Tools.hasPermissions(this, Global.REQUIRED_PERMISSIONS_VOICE);
     }
 
-    /** true once the system answered a request without showing its dialog, or after the second denial */
+    /**
+     * true once the system no longer shows its dialog: seen at a denial (StartRoute.micBlocked), or, in a new
+     * activity or process, known from the stored mark of an earlier denial (StartRoute.micBlockedAtRest).
+     */
     public boolean isMicBlocked() {
-        return micBlocked;
+        boolean granted = hasMicPermission();
+        if (granted) {
+            updateMicDeniedMark(true, false);   //a grant made in the system settings clears the mark too
+            return false;
+        }
+        boolean rationale = shouldShowRequestPermissionRationale(android.Manifest.permission.RECORD_AUDIO);
+        return micBlocked || StartRoute.micBlockedAtRest(false, rationale, updateMicDeniedMark(false, rationale));
+    }
+
+    /**
+     * The stored mark "a denial of the microphone was seen" (one boolean, preference "micDeniedSeen"; nothing of the
+     * conversation). It lets a later process tell "never asked" from "the system no longer asks" without timing.
+     */
+    private boolean updateMicDeniedMark(boolean granted, boolean rationale) {
+        SharedPreferences sharedPreferences = getSharedPreferences("default", Context.MODE_PRIVATE);
+        boolean stored = sharedPreferences.getBoolean("micDeniedSeen", false);
+        boolean mark = StartRoute.micDeniedMark(stored, granted, rationale);
+        if (mark != stored) sharedPreferences.edit().putBoolean("micDeniedSeen", mark).apply();
+        return mark;
     }
 
     /** The panel's button and a tap on a microphone that cannot be used: the system's dialog, or its settings page. */
     public void requestMicPermission() {
         boolean granted = hasMicPermission();
-        switch (StartRoute.micButton(granted, micBlocked)) {
+        switch (StartRoute.micButton(granted, isMicBlocked())) {
             case StartRoute.MIC_NOTHING: {
                 micBlocked = false;
+                micUnclearDenial = false;
+                updateMicDeniedMark(true, false);
                 Fragment fragment = getCurrentFragment();
                 if (fragment instanceof VoiceTranslationFragment) ((VoiceTranslationFragment) fragment).onMicPermissionResult(true);
                 break;
@@ -360,6 +385,7 @@ public class VoiceTranslationActivity extends GeneralActivity {
             }
             default: {
                 micRationaleBefore = shouldShowRequestPermissionRationale(android.Manifest.permission.RECORD_AUDIO);
+                updateMicDeniedMark(false, micRationaleBefore);
                 micAskedAt = SystemClock.elapsedRealtime();
                 requestPermissions(Global.REQUIRED_PERMISSIONS_VOICE, Global.REQUEST_CODE_PERMISSIONS_WALKIETALKIE);
                 break;
@@ -381,9 +407,17 @@ public class VoiceTranslationActivity extends GeneralActivity {
         boolean granted = hasMicPermission();
         if (granted) {
             micBlocked = false;
+            micUnclearDenial = false;
+            updateMicDeniedMark(true, false);
         } else if (grantResults.length > 0) {
             //magi.211: a request interrupted (rotation, another dialog) returns no results: neither a grant nor a denial
-            micBlocked = StartRoute.micBlocked(micRationaleBefore, shouldShowRequestPermissionRationale(android.Manifest.permission.RECORD_AUDIO), SystemClock.elapsedRealtime() - micAskedAt);
+            boolean rationaleAfter = shouldShowRequestPermissionRationale(android.Manifest.permission.RECORD_AUDIO);
+            SharedPreferences sharedPreferences = getSharedPreferences("default", Context.MODE_PRIVATE);
+            boolean deniedBefore = sharedPreferences.getBoolean("micDeniedSeen", false);   //as stored before this answer
+            micBlocked = StartRoute.micBlocked(micRationaleBefore, rationaleAfter, SystemClock.elapsedRealtime() - micAskedAt, deniedBefore, micUnclearDenial);
+            //a late answer with no rationale on either side says nothing by itself: the next such answer is taken as blocked
+            micUnclearDenial = !micBlocked && !micRationaleBefore && !rationaleAfter;
+            updateMicDeniedMark(false, rationaleAfter);
             //no toast (it said "settings or reinstall" while the panel offers the button): the panel states it
         }
         //the screen stays: the conversation shows its panel (or connects), the text screen is not concerned

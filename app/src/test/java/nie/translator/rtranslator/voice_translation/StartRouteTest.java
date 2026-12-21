@@ -75,11 +75,21 @@ public class StartRouteTest {
         yes(micButton(true, false) == MIC_NOTHING && micButton(true, true) == MIC_NOTHING, "granted: nothing to ask");
         yes(micButton(false, false) == MIC_ASK, "not granted: the system's dialog");
         yes(micButton(false, true) == MIC_OPEN_SYSTEM_SETTINGS, "blocked: the app's page in the system settings");
-        yes(!micBlocked(false, true, 3000), "first denial (the system will ask again): not blocked");
-        yes(micBlocked(true, false, 3000), "second denial: blocked");
-        yes(micBlocked(false, false, 50), "answered at once without a dialog: blocked");
-        yes(!micBlocked(false, false, 3000), "the dialog was shown and dismissed without a choice: not blocked");
-        yes(!micBlocked(true, true, 10), "the system still asks: never blocked");
+        yes(!micBlocked(false, true, 3000, false, false), "first denial (the system will ask again): not blocked");
+        yes(micBlocked(true, false, 3000, false, false), "second denial: blocked");
+        yes(micBlocked(false, false, 50, false, false), "answered at once without a dialog: blocked");
+        yes(!micBlocked(false, false, 3000, false, false), "the dialog was shown and dismissed without a choice: not blocked");
+        yes(!micBlocked(true, true, 10, true, true), "the system still asks: never blocked");
+        // a slow device: the silent denial comes back late, the time says nothing
+        yes(micBlocked(false, false, 3000, true, false), "slow silent denial after a denial seen in an earlier process: blocked");
+        yes(micBlocked(false, false, 3000, false, true), "slow silent denial twice in a row: the second one is blocked");
+        yes(micBlockedAtRest(false, false, true), "a new process, denied earlier, the system no longer asks: blocked without a request");
+        yes(!micBlockedAtRest(false, true, true), "denied once, the system still asks: not blocked");
+        yes(!micBlockedAtRest(false, false, false), "never asked: not blocked");
+        yes(!micBlockedAtRest(true, false, true), "granted: not blocked");
+        yes(micDeniedMark(false, false, true) && micDeniedMark(true, false, false), "the mark is set by a rationale and kept");
+        yes(!micDeniedMark(false, false, false), "no denial seen: no mark");
+        yes(!micDeniedMark(true, true, false) && !micDeniedMark(true, true, true), "a grant clears the mark");
 
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
