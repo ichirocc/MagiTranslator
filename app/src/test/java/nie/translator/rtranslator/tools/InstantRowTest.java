@@ -102,6 +102,56 @@ public class InstantRowTest {
         r.takeOver(2100);
         yes(!r.showsText(), "taken over: the text mark is cleared");
 
+        // text heard ahead of an answer that is dropped while the next voice goes on: the row goes back to listening
+        r = row();
+        id = r.voiceStarted(0).show;
+        r.provisionalText(900);
+        r.handed(1500); r.voiceEnded(1500);
+        r.voiceStarted(1800);
+        r.answered(2500);
+        c = r.dropped(2501);
+        yes(c.remove == 0 && c.show == id && c.again && !r.showsText() && r.id() == id, "dropped with the next voice going on: same row, back to listening");
+        yes(r.dropped(2502).none(), "and only once");
+
+        // a recording the recogniser never answers, and speech going on after it: the lost one runs out on its own
+        r = row();
+        r.handed(0);   //never answered
+        long now0 = 0;
+        int silencesWithRow = 0, late = 0;
+        for (int cycle = 0; cycle < 60; cycle++) {
+            now0 += 5_000;
+            r.voiceStarted(now0);
+            r.handed(now0 + 2_000); r.voiceEnded(now0 + 2_000);
+            r.answered(now0 + 3_000);
+            r.takeOver(now0 + 3_100); r.afterTakeOver(now0 + 3_100);
+            boolean rowAllSilence = true;
+            for (long t = now0 + 3_500; t < now0 + 58_000; t += 500) { r.tick(t, false); if (r.id() == 0) rowAllSilence = false; }
+            if (rowAllSilence) { silencesWithRow++; if (now0 > InstantRow.PENDING_MAX_MS) late++; }
+            now0 += 55_000;
+        }
+        yes(late == 0 && silencesWithRow <= 2, "a lost answer keeps a row for its own time limit only (silences with a row: " + silencesWithRow + ")");
+
+        // a part cut at the length cap after the speaker stopped (no end of voice is sent): the tick ends the voice
+        r = row();
+        id = r.voiceStarted(0).show;
+        r.handed(15_000); r.answered(16_500);
+        yes(r.takeOver(16_600) == id, "the part's sentence takes the row");
+        second = r.afterTakeOver(16_600).show;
+        yes(second != 0, "the voice counts as going on: a new row");
+        yes(r.tick(17_100, false).remove == second, "the recorder heard no speech lately: removed at the next tick");
+
+        // the tick does not end a voice that has only just started (the recorder's state is read on another thread)
+        r = row();
+        id = r.voiceStarted(1000).show;
+        yes(r.tick(1000 + InstantRow.VOICE_SETTLE_MS, false).none() && r.tick(1001 + InstantRow.VOICE_SETTLE_MS, false).remove == id, "a voice just started is kept for a moment");
+
+        // the end of a recording: counted before the tick can run, the row stays
+        r = row();
+        id = r.voiceStarted(0).show;
+        r.handed(2000);                      //recorder thread, at once
+        yes(r.tick(2001, false).none() && r.id() == id, "tick between the hand-over and the end of voice: kept");
+        yes(r.voiceEnded(2002).none(), "end of voice: kept for the answer");
+
         // whatever the order of events, a row with nothing expected is gone after one tick
         java.util.Random rnd = new java.util.Random(414);
         boolean stuck = false;

@@ -18,6 +18,11 @@ import java.util.function.Consumer;
  * Plain Java (no Android), every method synchronized: the recorder, recogniser and main threads call it. Memory is
  * bounded: at most {@link #MAX_ENTRIES} utterances are followed, and one that never finishes is written as
  * discarded:timeout by the next call after its time ran out.
+ *
+ * Known limit: answers are matched to recordings by order alone. When the recogniser gives no answer for a
+ * recording (it was destroyed while the service still held it), each line after it carries the next recording's
+ * recognition and result. They are right again after the first pause longer than {@link #AWAITING_MAX_MS} (the
+ * recording left without an answer times out and leaves the queue) or when the service starts again.
  */
 public final class UtteranceTimeline {
     public static final int MAX_ENTRIES = 32;
@@ -122,8 +127,9 @@ public final class UtteranceTimeline {
 
     /** a recognised text is not translated (reason: a code, e.g. bare_ending, language, unsure) */
     public synchronized void notTranslated(String text, long now, String reason) {
-        Entry e = match(text);
-        if (e != null) finish(e, now, "discarded:" + reason);
+        //every utterance the text was made of (a held part and the part joined to it are dropped together)
+        String t = squash(text);
+        for (Entry e : new ArrayList<>(entries)) if (e.state == RECOGNISED && matches(e, t)) finish(e, now, "discarded:" + reason);
     }
 
     /**
@@ -180,6 +186,14 @@ public final class UtteranceTimeline {
         for (Entry e : new ArrayList<>(entries)) if (e.state != TRANSLATING) finish(e, now, "discarded:" + reason);
     }
 
+    /** the service stops: as {@link #reset}, and what is in translation is written too (a cancelled translation
+     *  delivers neither a result nor a failure, and nothing calls this object afterwards) */
+    public synchronized void resetAll(long now, String reason) {
+        if (open != null) { Entry e = open; open = null; finish(e, now, "discarded:" + reason); }
+        for (Entry e : new ArrayList<>(entries)) finish(e, now, "discarded:" + reason);
+        awaiting.clear();
+    }
+
     /** utterances followed now (tests, bounded memory) */
     public synchronized int size() { return entries.size(); }
 
@@ -198,12 +212,6 @@ public final class UtteranceTimeline {
         return null;
     }
 
-    private Entry match(String text) {
-        String t = squash(text);
-        for (Entry e : entries) if (e.state == RECOGNISED && matches(e, t)) return e;
-        return null;
-    }
-
     /** the same text, the text a joined sentence contains, or the text a piece was cut from */
     private static boolean matches(Entry e, String t) {
         if (t.isEmpty()) return false;
@@ -216,6 +224,9 @@ public final class UtteranceTimeline {
             long max = e.state == OPEN ? OPEN_MAX_MS : e.state == AWAITING ? AWAITING_MAX_MS
                     : e.state == RECOGNISED ? RECOGNISED_MAX_MS : TRANSLATING_MAX_MS;
             if (now - e.changed <= max) continue;
+            //no answer in time: it is taken for lost, and leaves the answer queue so the answers after it meet their
+            //own audio again (until then each answer was counted for the recording before its own)
+            if (e.state == AWAITING) awaiting.remove(e);
             finish(e, now, e.state == RECOGNISED ? "discarded:not_translated" : "discarded:timeout");
         }
     }

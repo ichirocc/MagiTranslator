@@ -733,6 +733,8 @@ public class Translator extends NeuralNetworkApi {
     /** true once a translation (or the preload) has run with the models loaded; false again when PLaMo is closed */
     private volatile boolean warm = false;   //magi.214: per instance (a new Translator took the old one's "warm" and skipped its preload)
     private volatile boolean preloadTried = false;
+    /** magi.414: preloadJaNe on a ja-vi screen without a usable PLaMo does not check again before this (elapsedRealtime) */
+    private volatile long viPreloadNotBefore = 0;
     /** true while {@link #preloadJaNe} loads PLaMo */
     private volatile boolean preloading = false;   //magi.214: per instance
 
@@ -778,7 +780,15 @@ public class Translator extends NeuralNetworkApi {
         //speaker waited). Asked here, not in preloadJaVi: that one returns when HY-MT is not installed, and PLaMo
         //serves ja-vi without it. Only the model open and its pages are saved: the header read below is ja->ne's
         final boolean viPair = a != null && b != null && jaVi(a.getCode(), b.getCode());
-        if (preloadTried || warm || preloading || a == null || b == null || !(isJaNePair(a, b) || (viPair && plamoForJaVi()))) return;
+        if (preloadTried || warm || preloading || a == null || b == null) return;
+        if (!isJaNePair(a, b)) {
+            if (!viPair) return;
+            //PLaMo not usable for ja-vi (not installed, licence not accepted): asked again at most every 10 s, not by
+            //every poll (0.5 s): the answer is read from the disk on the main thread
+            long now = android.os.SystemClock.elapsedRealtime();
+            if (now < viPreloadNotBefore) return;
+            if (!plamoForJaVi()) { viPreloadNotBefore = now + 10_000; return; }
+        }
         if (nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir(), false) == null) return;
         if (translationLock.isLocked()) return;   //magi.187 desk check: busy, the next poll (0.5 s) asks again; no thread each time
         preloadTried = true;   //once: a skipped or failed preload leaves it to the first translation, as before

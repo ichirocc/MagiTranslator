@@ -9,23 +9,33 @@ package nie.translator.rtranslator.tools;
  * voice starts; a row was taken over while more speech is on its way) and it is kept only while something is still
  * expected: a voice going on, a recording not yet answered by the recogniser, or an answer on its way to translation
  * (a short grace). {@link #tick} drops it as soon as nothing is expected, and each of the three has a time limit of
- * its own, so a lost callback cannot keep the row.
+ * its own, so a lost callback cannot keep the row. Each recording handed to the recogniser ages on its own: one
+ * that is never answered stops counting {@link #PENDING_MAX_MS} after it was handed over, however much is said
+ * after it (until then a listening row can stand between utterances).
  *
- * Plain Java (no Android). The service calls it on the main thread; the methods are synchronized all the same.
- * Every method returns what the screen must do: {@link Change#remove} (an ID, 0: nothing) first, then
- * {@link Change#show} (0: nothing).
+ * Plain Java (no Android), every method synchronized. The counters ({@link #handed}, {@link #answered}) are called
+ * on the recorder's and recogniser's threads at the moment it happens (not posted: a tick between the end of the
+ * recording and a posted count took the row away); everything that changes the screen is called on the main thread.
+ * Every such method returns what the screen must do: {@link Change#remove} (an ID, 0: nothing) first, then
+ * {@link Change#show} (0: nothing; with {@link Change#again} the row is there already and is set back to the
+ * listening state).
  */
 public final class InstantRow {
     /** an answer of the recogniser reaches translation (language detection in between) within this, or the row goes */
     public static final long GRACE_MS = 2_000;
     /** a voice that never ended (the recorder cuts a part well before this) */
     public static final long VOICE_MAX_MS = 60_000;
-    /** recordings handed to the recogniser with no answer and no other progress for this long */
+    /** a voice just started is not ended by {@link #tick} reading the recorder */
+    public static final long VOICE_SETTLE_MS = 300;
+    /** a recording handed to the recogniser and not answered counts for this long */
     public static final long PENDING_MAX_MS = 120_000;
 
     public static final class Change {
         public final long remove, show;
-        Change(long remove, long show) { this.remove = remove; this.show = show; }
+        /** show is a row on screen already: its text heard ahead is another utterance's now, back to "listening" */
+        public final boolean again;
+        Change(long remove, long show) { this(remove, show, false); }
+        Change(long remove, long show, boolean again) { this.remove = remove; this.show = show; this.again = again; }
         public boolean none() { return remove == 0 && show == 0; }
     }
 
@@ -39,8 +49,9 @@ public final class InstantRow {
     private boolean text;       //the row shows provisional text
     private boolean voice;
     private long voiceSince;
-    private int pending;        //handed to the recogniser, not answered
-    private long pendingChanged;
+    /** when each recording not yet answered was handed to the recogniser, oldest first */
+    private final java.util.ArrayDeque<Long> pending = new java.util.ArrayDeque<>();
+    private static final int PENDING_MAX = 64;
     private int resolving;      //answered, not yet at translation or dropped
     private long graceUntil;
 
@@ -68,14 +79,16 @@ public final class InstantRow {
 
     /** a recording was handed to the recogniser */
     public synchronized void handed(long now) {
-        pending++;
-        pendingChanged = now;
+        expire(now);
+        pending.addLast(now);
+        while (pending.size() > PENDING_MAX) pending.pollFirst();
     }
 
     /** the recogniser answered a recording: its result is on its way to translation, or to nothing */
     public synchronized void answered(long now) {
-        if (pending > 0) pending--;
-        pendingChanged = now;
+        //the newest goes: it is not known which recording an answer is for when one was lost, and this way the lost
+        //one keeps its own (old) time and runs out, instead of every later recording renewing it
+        pending.pollLast();
         resolving++;
         graceUntil = now + GRACE_MS;
     }
@@ -83,7 +96,11 @@ public final class InstantRow {
     /** an answer came to nothing (noise, an unsure row, a held part...): the row goes unless more is expected */
     public synchronized Change dropped(long now) {
         if (resolving > 0) resolving--;
-        return settle(now);
+        Change c = settle(now);
+        if (!c.none() || id == 0 || !text) return c;
+        //the row stays for the speech after it, and the text heard ahead in it was of the answer just dropped
+        text = false;
+        return new Change(0, id, true);
     }
 
     /**
@@ -102,7 +119,7 @@ public final class InstantRow {
     /** after {@link #takeOver}: a new row when more speech is on its way (a voice going on, a recording not answered) */
     public synchronized Change afterTakeOver(long now) {
         expire(now);
-        if (id != 0 || !(voice || pending > 0)) return NONE;
+        if (id != 0 || !(voice || !pending.isEmpty())) return NONE;
         id = ids.next();
         text = false;
         return new Change(0, id);
@@ -114,7 +131,7 @@ public final class InstantRow {
      * @return whether the row may show it
      */
     public synchronized boolean provisionalText(long now) {
-        if (id == 0 || !voice || pending > 0 || resolving > 0) return false;
+        if (id == 0 || !voice || !pending.isEmpty() || resolving > 0) return false;
         text = true;
         return true;
     }
@@ -122,7 +139,7 @@ public final class InstantRow {
     /** nothing is expected any more (recording cancelled, languages changed, service stopped) */
     public synchronized Change reset() {
         voice = false;
-        pending = 0;
+        pending.clear();
         resolving = 0;
         graceUntil = 0;
         return removeRow();
@@ -135,24 +152,26 @@ public final class InstantRow {
 
     /** called regularly while there is a row: the limits, then {@link #settle} */
     public synchronized Change tick(long now, boolean recorderHearsVoice) {
-        if (voice && !recorderHearsVoice) voice = false;   //the recorder dropped the voice without saying so
+        //the recorder dropped the voice without saying so. A voice that just started is kept: the recorder's own
+        //state is read on another thread and may be a moment behind the start
+        if (voice && !recorderHearsVoice && now - voiceSince > VOICE_SETTLE_MS) voice = false;
         return settle(now);
     }
 
     public synchronized boolean expected(long now) {
         expire(now);
-        return voice || pending > 0 || (resolving > 0 && now < graceUntil);
+        return voice || !pending.isEmpty() || (resolving > 0 && now < graceUntil);
     }
 
     private void expire(long now) {
         if (voice && now - voiceSince > VOICE_MAX_MS) voice = false;
-        if (pending > 0 && now - pendingChanged > PENDING_MAX_MS) pending = 0;
+        while (!pending.isEmpty() && now - pending.peekFirst() > PENDING_MAX_MS) pending.pollFirst();
         if (resolving > 0 && now >= graceUntil) resolving = 0;
     }
 
     private Change settle(long now) {
         expire(now);
-        if (id == 0 || voice || pending > 0 || resolving > 0) return NONE;
+        if (id == 0 || voice || !pending.isEmpty() || resolving > 0) return NONE;
         return removeRow();
     }
 

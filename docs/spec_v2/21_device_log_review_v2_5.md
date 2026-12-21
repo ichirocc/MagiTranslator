@@ -1280,14 +1280,20 @@ magi.404 のログ（ja+vi・自動録音・TV/家族の声）から、アプリ
 | 一覧のアニメーションをやめる | なし（常に有効） | `VoiceTranslationFragment` の `setItemAnimator(null)`。行の追加・移動のアニメーション中は途中の訳（isFinal=false）を捨てていた（`WalkieTalkieFragment.onMessage`）。アニメーションが無いので捨てるのはスムーズスクロール中だけになる。捨てた回数を確定時に `display : drafts skipped while the list scrolled: N` と出す |
 | 日本語⇔ベトナム語の訳を書きながら出す | `plamoViDraft`（オン） | PLaMo の日⇔越は訳が全部できてから出していた（`translateJaViWithPlamo` の draft が null）。日⇔ネと同じく、同じ結果 ID・isFinal=false・100 ms に1回まで（`tools.DraftThrottle`）で途中から出す。検査（文の数・数字）で通らず HY-MT に回るときは、出していた訳を「…」に戻す（同じ ID の isFinal=false）。画面はこの「…」を、スクロール中でも必ず反映する |
 | 長い発話の途中の訳を残す | なし（常に有効） | `PlamoTranslator.bySentence`：長い日本語を文ごとに訳すとき（magi.399）、途中表示が「今の文だけ」に入れ替わっていた。訳し終えた文を前に付けたまま出す（`translatePieces` と同じ）。前に付ける文は try/finally で必ず空に戻す（空の文で打ち切り・例外・正常終了）。確定した訳・履歴は変わらない |
-| 日⇔越でも PLaMo を先に読み込む | なし（常に有効） | `Translator.preloadJaNe` の対象に「日⇔越で PLaMo が訳す場合」を足した。起動後の最初の日⇔越の文が、モデルを開く時間を待たなくなる見込み。省けるのはモデルを開く分とページの読み込みだけ（`warmHeader` が読むのは日→ネの先頭で、日⇔越のプロンプトは温まらない）。メモリ逼迫で PLaMo を閉じた後は読み直さない（`preloadTried` は戻らない。日⇔ネと同じ）。ログ `plamo : preload done in N ms model=… pair=ja-vi` |
+| 日⇔越でも PLaMo を先に読み込む | なし（常に有効） | `Translator.preloadJaNe` の対象に「日⇔越で PLaMo が訳す場合」を足した。起動後の最初の日⇔越の文が、モデルを開く時間を待たなくなる見込み。省けるのはモデルを開く分とページの読み込みだけ（`warmHeader` が読むのは日→ネの先頭で、日⇔越のプロンプトは温まらない）。メモリ逼迫で PLaMo を閉じた後は読み直さない（`preloadTried` は戻らない。日⇔ネと同じ）。PLaMo が使えない（未導入・ライセンス未同意）日⇔越の画面では、使えるかの確認（ファイルの有無、メインスレッド）を10秒に1回までにした。ログ `plamo : preload done in Nms model=… pair=ja-vi`（`ms` の前に空白は無い） |
 | 1発話1行のログ | なし（常に出る） | タグ `timeline`。下の「読み方」 |
 
 ### 話し始めの行：仕組み
 - 声の始まり：自動モード（中央マイク）は `Recorder.Callback.onVoiceStart`。言語ボタン（手動）では `onVoiceStart` はボタンを押した時点なので、部分の最初の声 `onPartSpeech(true)` を使う。
 - 行の位置：言語ボタンで録音中はその話者の側（左ボタン＝第1言語の側）。自動モードは話者がまだ分からないので中央（`component_message_listening.xml`、送信側の吹き出しを中央に置いたもの）。文が決まると普通の吹き出しとして話者の側に移る。
 - 行は1つだけ（`tools.InstantRow`）。作るのは2つの時点だけ：声が始まった時（行が無ければ）と、行を文に渡した直後にまだ声が続いているか認識待ちの録音がある時。
-- 行を残す条件は「まだ何か来る」の間だけ：①声が続いている、②認識器に渡して答えがまだ、③答えが翻訳に向かっている途中（2秒まで）。どれでもなくなれば消す。0.5秒ごとに見直す（`instantTick`）ので、通知が1つ抜けても行は残らない。それぞれに上限がある（声60秒、認識待ち120秒、③は2秒）。
+- 行を残す条件は「まだ何か来る」の間だけ：①声が続いている、②認識器に渡して答えがまだ、③答えが翻訳に向かっている途中（2秒まで）。どれでもなくなれば消す。0.5秒ごとに見直す（`instantTick`）。それぞれに上限がある（声60秒、認識待ちは録音1件ごとに渡してから120秒、③は2秒）。
+- 通知が抜けたとき：声の終わりが抜けても、見直しが録音側の状態（自動モード＝録音中か、言語ボタン＝最後に声を聞いてから「話し終わり」の時間＋1秒以内か。`Recorder.heardSpeechLately`）を見て声なしにする。認識器が答えを返さなかった録音（破棄された認識器に渡した場合など）は、その1件が渡してから120秒で数から外れる。**それまでの最長120秒は、発話の合間に「聞き取り中…」の行が残りうる**（後から話し続けても延びない。レビューで見つかり、1件ごとの期限に直した）。
+- 数えるのは呼び出したスレッドでその場（`handed`・`answered`）。行の出し入れだけメインスレッドに回す。数えるのを後回しにすると、録音の終わりと見直しが重なった時に行を消してしまう（レビュー指摘）。
+- 長さの上限で部分を切った時（言語ボタン）は録音側から声の終わりが来ない。話者がその直前に話しやめていた場合は、最後に声を聞いてから約2.5秒（既定の設定）たった後の見直し（0.5秒ごと）で行を消す。直す前は最長で約44秒残った。
+- 先読みの文を出した行が、その発話を訳さないと決まった後も次の声のために残る場合は、同じ行を「聞き取り中…」に戻す（ログ `back to listening id=`）。
+- 最初の行：会話が空の画面では、行が出ると説明文が隠れる。行が何も認識されずに消えて一覧が空になったら説明文を戻す（聞き取り中の行のときだけ。訳す文の吹き出しが消えた場合は magi.413 と同じ）。
+- 「聞き取り中…」の行は読み上げボタン・ダブルタップ（全画面）が働かない。読み上げソフト向けの言語の印も付けない（文言はアプリの言語）。
 - 表示：「聞き取り中…」と先読みの文は薄い斜体（`MessagesAdapter`、不透明度0.55）。確定した文・訳は普通の表示に戻る。
 
 ### 話し始めの行が消える・引き継がれる経路（すべて）
@@ -1301,10 +1307,10 @@ magi.404 のログ（ja+vi・自動録音・TV/家族の声）から、アプリ
 | 6 | 認識器のエラー | 消す | `why=asr_error` |
 | 7 | 手動録音の取り消し（画面を離れた・バックグラウンド）。録音は `dismiss` で `onVoiceEnd` が来ない | `cancelManualListening` で消し、数え直す | `why=cancelled` |
 | 8 | 言語を切り替えた | 行だけ消す（側と言語が古い）。認識待ちの結果は従来どおり自分の吹き出しで出る | `why=language_changed` |
-| 9 | サービスの終了（`onDestroy`） | 消す | `why=service_stopped` |
+| 9 | サービスの終了（`onDestroy`） | 消す。翻訳中の発話も `timeline` に `discarded:service_stopped` として出す | `why=service_stopped` |
 | 10 | 設定 `instantRow` をオフにした | 次の見直し（0.5秒以内）で消す | `why=switched_off` |
 | 11 | `earlySourceBubble` がオフ（引き継ぐ吹き出しが無い） | 消す。訳は従来どおり自分の行で出る | `why=no_early_bubble` |
-| 12 | 上のどれも通知されなかった（想定外） | 見直しで消す：声が無い・認識待ちが無い・答えから2秒たった。録音側が声を黙って捨てた場合（`isRecording()` が false）も声なしとして扱う | `why=nothing_expected` |
+| 12 | 上のどれも通知されなかった（想定外） | 見直しで消す：声が無い・認識待ちが無い・答えから2秒たった。録音側が声を黙って捨てた場合・長さの上限で切った後に話者が黙っている場合（`Recorder.heardSpeechLately()` が false）も声なしとして扱う | `why=nothing_expected` |
 | 13 | 単独の言語の答えに対応する録音が無い | 消す | `why=no_recording` |
 - 引き継いだ後は magi.191 の吹き出しそのものなので、その後の扱いは従来どおり（訳が空・失敗なら消す、60秒たって翻訳待ちも無ければ消す）。
 - 翻訳の取り消し（サービス終了時の `cancelTranslations`）は結果も失敗も返さない。行は #9 で消える。
@@ -1325,22 +1331,23 @@ magi.404 のログ（ja+vi・自動録音・TV/家族の声）から、アプリ
 | `text` | 先読みの文を行に出した時刻（`speculateAsr`＋`instantRowText`）。出なければ `-` |
 | `end` | 話し終わりと判定して録音を認識器に渡した時刻。手動の同時通訳では部分を切った時刻 |
 | `asr` | 認識の答えが来た時刻 |
-| `asr_engine` | その答えを書いた認識器：`parakeet`、`whisper`、`whisper_ne`（ネパール語モデル）、`whisper+parakeet`（2言語で日本語の行だけ Parakeet）、`gemini`、`android`、`none`（何も認識されなかった）。比較の設定（`asrCompareJa`）がオンのときは最後に動いた認識器で、比較で選ばれた側とは限らない |
+| `asr_engine` | その答えを書いた認識器：`parakeet`、`whisper`、`whisper_ne`（ネパール語モデル）、`whisper+parakeet`（2言語で日本語の行だけ Parakeet）、`gemini`、`android`、`none`（何も認識されなかった）、`-`（答えがまだ無い、または認識器のエラー。エラーのときは `asr` に時刻が入り `asr_engine=-`）。比較の設定（`asrCompareJa`）がオンのときは最後に動いた認識器で、比較で選ばれた側とは限らない |
 | `draft` | 訳の途中表示が最初に届いた時刻（「…」は数えない）。途中表示が無い訳は `-` |
 | `final` | 訳が確定した時刻 |
-| `end_to_final` | 話し終わり（`end`）から訳の確定まで。どちらかが無ければ `-`。体感の待ち時間に一番近い値 |
+| `end_to_final` | 話し終わり（`end`）から訳の確定まで。どちらかが無ければ `-`。体感の待ち時間に一番近い値（保留した部分がつながった発話を除く。`outcome` の `joined` を参照） |
 | `withdrawn` | 1＝途中の訳を「…」に戻した（日⇔越で PLaMo の訳が検査に通らず HY-MT に回った） |
-| `outcome` | `ok`＝訳を出した。`fallback`＝PLaMo を試して使わず、別のエンジンの訳を出した。`joined`＝保留した部分で、次の部分と一緒に訳した（訳した側の行に時間が出る）。`discarded:<理由>`＝訳を出さなかった |
-- `discarded:` の理由：`no_recognition`（声は始まったが認識器に渡さなかった）、`silence`（最後の区切りの後が無音）、`empty`（何も認識されなかった）、`asr_error`（認識器のエラー）、`language`（選んでいない言語）、`other_language`（相手の言語と判定）、`unsure`（自信が低い）、`bare_ending`（「です。」や助詞だけ）、`not_translated`（認識したが30秒たっても翻訳に進まなかった。理由の通知が無い経路）、`empty_translation`（訳が空。「えっと」だけなど）、`translation_failed`（翻訳の失敗）、`cancelled`（手動録音の取り消し）、`service_stopped`、`timeout`（終わらなかった発話。声120秒・認識待ち180秒・翻訳300秒）、`overflow`（同時に追う発話は32まで。古いものから出す）。
+| `outcome` | `ok`＝訳を出した。`fallback`＝PLaMo を試して使わず、別のエンジンの訳を出した。`joined`＝保留した部分に**後からつながった側**の部分（後の部分の行が `joined` になり、訳の時間は出ない）。訳の時間は**保留した（先の）部分**の行に `ok` などで出る。その行の `end` は先の部分の話し終わりなので、`end_to_final` には保留の待ち時間と後の部分を話していた時間が含まれる（体感の待ち時間より長く出る）。`discarded:<理由>`＝訳を出さなかった |
+- `discarded:` の理由：`no_recognition`（声は始まったが認識器に渡さなかった）、`silence`（最後の区切りの後が無音）、`empty`（何も認識されなかった）、`asr_error`（認識器のエラー）、`language`（選んでいない言語）、`other_language`（相手の言語と判定）、`unsure`（自信が低い）、`bare_ending`（「です。」や助詞だけ。保留した部分と一緒に捨てたときは両方の行がこの理由で出る）、`not_translated`（認識したが30秒たっても翻訳に進まなかった。理由の通知が無い経路）、`empty_translation`（訳が空。「えっと」だけなど）、`translation_failed`（翻訳の失敗）、`cancelled`（手動録音の取り消し）、`service_stopped`、`timeout`（終わらなかった発話。声120秒・認識待ち180秒・翻訳300秒）、`overflow`（同時に追う発話は32まで。古いものから出す）。
 - 正確でない点：
   - `row`・`draft` はサービスが画面に送った時刻で、実際に描かれた時刻ではない（メインスレッドの順番待ちの分だけ遅れうる）。
   - 認識の答えは「渡した順に返る」前提で発話に対応づけている（`Timeline` と同じ前提）。翻訳は文字列の一致（同じ・含む・含まれる）で発話に対応づける。短い文が別の発話の文に含まれると取り違えうる。
+  - **行がずれる場合**：認識器が1件の録音に答えを返さなかったとき（破棄された認識器に渡した場合。通常の動作では見つかっていない）、それ以降の行は1件ずつ前の発話に付く（`asr`・`asr_engine`・`end_to_final`・`outcome` が次の発話のもの）。180秒以上の間が空くと、答えの無い録音が `timeout` で外れて元に戻る。サービスを開始し直しても戻る。`discarded:timeout` の行があれば、その前後の行はずれている可能性がある。
   - 手動の同時通訳では、1回のボタン押しが部分ごとに別の発話になる。長い日本語を文ごとに分けて訳すとき、2文目以降は `base=translation` の別の行になる。
   - `fallback` は「PLaMo を試して、その訳を使わなかった」の意味。日⇔越は HY-MT、日⇔ネは従来のエンジン。
 - 実装：`tools.UtteranceTimeline`（Android に依存しない。全メソッド synchronized。追う発話は最大32、終わらないものは次の呼び出しで `timeout` として出して捨てる）。`UtteranceTimelineTest`・`InstantRowTest`・`DraftThrottleTest` を CI で実行。日⇔ネの途中表示の残し方は `PlamoTest` に3件足した（うち1件は修正前のコードで失敗することを確認）。
 
 ### 足したその他のログ
-- `instant_row : shown id=-7 side=unknown|first|second`、`taken over id=`、`removed id= why=`、`text heard ahead shown id= chars=`（文字数だけ）。
+- `instant_row : shown id=-7 side=unknown|first|second`、`back to listening id=`（同じ行を聞き取り中に戻した。`shown` には数えない）、`taken over id=`、`removed id= why=`、`text heard ahead shown id= chars=`（文字数だけ）。
 - `plamo_vi : first draft after N ms`（1回の翻訳につき1行。プロンプト読み込み＋最初の文字まで）、`plamo_vi : draft withdrawn: HY-MT used`。既存の `plamo_vi : ja->vi in N ms` との差が「先に読み始められた時間」。
 - `display : drafts skipped while the list scrolled: N`（確定時、0 のときは出さない）。
 
@@ -1356,4 +1363,5 @@ magi.404 のログ（ja+vi・自動録音・TV/家族の声）から、アプリ
 - 中央の行のレイアウト（新しい `component_message_listening.xml`）と、薄い斜体の見え方。行が中央から左右に移る時の見え方。
 - アニメーションをやめた一覧の見え方（唐突でないか）。
 - 日⇔越の途中表示：`first draft after` と `in N ms` の差、`draft withdrawn` の回数。
+- レビュー後に直した箇所（説明文の復帰、読み上げボタンの無効化、`heardSpeechLately`、数え方のスレッド、`back to listening`）はどれも実機で動かしていない。`InstantRow`・`UtteranceTimeline` の中身だけ JVM のテストで確かめた。
 - 日⇔越の先読み込み：起動直後の `preload done … pair=ja-vi` と、最初の `plamo_vi … in N ms`。

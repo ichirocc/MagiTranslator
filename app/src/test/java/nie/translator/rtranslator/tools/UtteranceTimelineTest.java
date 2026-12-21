@@ -156,6 +156,39 @@ public class UtteranceTimelineTest {
         for (Thread x : th) x.join();
         yes(out.size() == 2000 && m.size() == 0, "4 threads x 500: " + out.size() + " lines, " + m.size() + " left");
 
+        // a held part and a bare ending dropped together: both lines at once, with the reason
+        out.clear();
+        UtteranceTimeline be = new UtteranceTimeline(out::add);
+        be.voiceStart(0); be.handedToRecogniser(1000); be.recognised(2000, "parakeet", "ご飯を");
+        be.voiceStart(3000); be.handedToRecogniser(4000); be.recognised(5000, "parakeet", "です。");
+        be.notTranslated("ご飯をです。", 5001, "bare_ending");
+        yes(out.size() == 2 && be.size() == 0 && "discarded:bare_ending".equals(field(out.get(0), "outcome"))
+                && "discarded:bare_ending".equals(field(out.get(1), "outcome")), "held part + bare ending: " + out);
+
+        // the service stops while a sentence is in translation: it gets its line too
+        out.clear();
+        UtteranceTimeline s = new UtteranceTimeline(out::add);
+        s.voiceStart(0); s.handedToRecogniser(1000); s.recognised(2000, "parakeet", "こんにちは");
+        s.translationStarts("こんにちは", "ja-vi", 2100);
+        s.reset(2500, "cancelled");
+        yes(out.isEmpty() && s.size() == 1, "reset keeps what is in translation (its result still comes)");
+        s.resetAll(3000, "service_stopped");
+        yes(out.size() == 1 && s.size() == 0 && "discarded:service_stopped".equals(field(out.get(0), "outcome"))
+                && "ja-vi".equals(field(out.get(0), "pair")), "resetAll writes it: " + out);
+
+        // a recording that gets no answer: after it timed out the answers meet their own recordings again
+        out.clear();
+        UtteranceTimeline q = new UtteranceTimeline(out::add);
+        q.voiceStart(0); q.handedToRecogniser(1000);                  //u=1: no answer ever
+        long later = 1000 + UtteranceTimeline.AWAITING_MAX_MS + 1;
+        q.voiceStart(later); int u2 = q.handedToRecogniser(later + 1000);
+        yes(out.size() == 1 && "discarded:timeout".equals(field(out.get(0), "outcome")), "the lost one is written as timeout: " + out);
+        q.recognised(later + 2000, "parakeet", "はい");
+        int tr = q.translationStarts("はい", "ja-vi", later + 2100);
+        q.translated(tr, later + 3000, false, false);
+        yes(tr == u2 && out.size() == 2 && ("u=" + u2).equals(out.get(1).split(" ")[0]) && "parakeet".equals(field(out.get(1), "asr_engine"))
+                && "ok".equals(field(out.get(1), "outcome")), "the next answer is the next recording's: " + out);
+
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("UtteranceTimelineTest: all passed");
     }

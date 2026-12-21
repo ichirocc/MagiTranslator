@@ -34,12 +34,13 @@ Android のビルドはこの作業では行っていない（CI の Release Bui
 | # | 見ること | 見るログ・画面 | おかしいとき |
 |---|---|---|---|
 | I1 | 「聞き取り中…」の行が残らないか | 話し終えて数秒後に薄い行が残っていないか。`instant_row : shown` の数 ＝ `taken over` ＋ `removed` の数 | `removed … why=nothing_expected` が多い＝通知が抜けた経路がある。設定「話し始めたらすぐに行を表示」をオフにすれば magi.413 の動きに戻る |
+| I1b | 発話の合間に「聞き取り中…」が残らないか（認識器の答えが1件抜けると最長120秒残りうる）／会話が空の画面で、雑音で行が出て消えた後に説明文が戻るか／言語ボタンで長く話して上限で切れた後、黙っても行が残らないか | 画面。`timeline` の `discarded:timeout`（出ていれば前後の行は1件ずれている可能性。§127「行がずれる場合」） | 同上 |
 | I2 | 行が重複しないか | 1つの発話に吹き出しが2つ（「聞き取り中…」と文）出ていないか。`taken over id=N` の直後に同じ文の `early_bubble id=` が別の番号で出ていないか | 同上 |
 | I3 | テレビなどの音で行が出ては消えないか | `timeline` の `outcome=discarded:empty`／`no_recognition` の数 | 目障りなら I1 と同じくオフにする |
 | I4 | 日⇔越で訳を取り下げた回数 | `plamo_vi : draft withdrawn: HY-MT used` の数、`timeline` の `withdrawn=1` | 多ければ `plamoViDraft` をオフにする（読める訳が「…」に戻るのは読みにくい） |
 | I5 | 体感の待ち時間 | `timeline` の `end_to_final`、`draft`（訳の最初の文字）、`plamo_vi : first draft after N ms` | - |
 | I6 | 一覧の見え方 | アニメーション無しで唐突でないか、中央の行の位置、薄い斜体 | レイアウトは `component_message_listening.xml` |
-| I7 | 起動直後の日⇔越 | `plamo : preload done in N ms … pair=ja-vi` と最初の `plamo_vi : … in N ms` | - |
+| I7 | 起動直後の日⇔越 | `plamo : preload done in Nms … pair=ja-vi` と最初の `plamo_vi : … in N ms` | - |
 
 ### アプリでは直せない（理由つき）
 - テレビ・広告の音声：本物の人の声なので、話者を見分ける仕組みがないと区別できない。

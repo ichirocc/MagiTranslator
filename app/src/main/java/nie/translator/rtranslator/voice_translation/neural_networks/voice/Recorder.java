@@ -188,7 +188,7 @@ public class Recorder {
     AudioManager audioManager;
     private VadSilero vad;
     /** Manual mode, audio thread only: when the VAD last heard speech in this utterance (0 = not yet). */
-    private long manualLastSpeechMillis = 0;
+    private volatile long manualLastSpeechMillis = 0;   //magi.414: volatile, read by heardSpeechLately (main thread)
     /** magi.214: reads with speech in the current manual part (logged at the cut; audio thread only) */
     private int partSpeechReads = 0;
     /** magi.215: of those, the voiced ones (Voicing >= 0.5), and the most voiced read (audio thread only) */
@@ -488,6 +488,19 @@ public class Recorder {
 
     public boolean isRecording() {
         return isRecording;
+    }
+
+    /**
+     * magi.414 (the listening row's check, main thread): is a voice going on? Automatic mode: a recording is. With a
+     * language button the recording lasts as long as the session, so it is: speech was heard within the time after
+     * which the recorder itself takes the speaker to have stopped (plus a second). A part cut at the length cap
+     * sends no onPartSpeech(false); when the speaker stopped just before that cut, this is what ends the voice.
+     */
+    public boolean heardSpeechLately() {
+        if (!isManualMode) return isRecording;
+        long last = manualLastSpeechMillis;
+        return isRecording && last != 0
+                && System.currentTimeMillis() - last <= Math.max(global.getSpeechTimeout(), MANUAL_SILENCE_END_MILLIS) + 1000L;
     }
 
     /** magi.191: every live recorder (weakly held), so other parts can ask whether speech is being captured now */

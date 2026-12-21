@@ -306,7 +306,7 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
                 @Override
                 public boolean onDoubleTap(@NonNull MotionEvent e) {
-                    if(message != null) {
+                    if(message != null && message.getState() == GuiMessage.STATE_NORMAL) {   //magi.414: not a listening row
                         startFullScreenTextActivity(itemView.getContext(), message.getMessage().getText(), message.getContentLanguage());
                     }
                     return true;
@@ -335,7 +335,7 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                     new AccessibilityViewCommand() {
                         @Override
                         public boolean perform(@NonNull View view, @Nullable CommandArguments arguments) {
-                            if(message != null) {
+                            if(message != null && message.getState() == GuiMessage.STATE_NORMAL) {   //magi.414
                                 startFullScreenTextActivity(itemView.getContext(), message.getMessage().getText(), message.getContentLanguage());
                             }
                             return true;
@@ -370,10 +370,14 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             setText(message.getMessage().getTextToTranslate(), message.getMessage().getText());
             // Bind tts button status and listener
             setIsPlayingTTS(message.getMessageID() == playingMessageID);
-            ttsButton.setOnClickListener(playListener);
+            //magi.414: a listening row has nothing to read aloud (its text is the placeholder); a recycled row is set back
+            ttsButton.setOnClickListener(provisional ? null : playListener);
+            ttsButton.setClickable(!provisional);
             // insert language infos in the views for accessibility
             GuiTools.setTextLanguageInfoForAccessibility(originalTextToBeTranslated, message.getSourceLanguage());
-            GuiTools.setTextLanguageInfoForAccessibility(text, message.getContentLanguage());
+            //magi.414: the placeholder of a listening row is in the app's language, not the translation's: no language tag
+            if (message.getState() == GuiMessage.STATE_LISTENING) ViewCompat.setAccessibilityDelegate(text, null);
+            else GuiTools.setTextLanguageInfoForAccessibility(text, message.getContentLanguage());
         }
 
         private static final float PROVISIONAL_ALPHA = 0.55f;

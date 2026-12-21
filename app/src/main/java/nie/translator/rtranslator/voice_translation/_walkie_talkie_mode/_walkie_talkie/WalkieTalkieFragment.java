@@ -908,7 +908,16 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
             super.onMessageRemoved(messageID);
             if (mAdapter == null) return;   //magi.385: see onMessage
             if (mRecyclerView.getItemAnimator() != null) mRecyclerView.getItemAnimator().endAnimations();
+            //magi.414: a listening row that was the only row (the first voice on a new screen, a noise) hid the
+            //description; when it goes with nothing recognised the description comes back, or the screen stayed
+            //blank. Only for a listening row: an early bubble taken away leaves the list as in magi.413
+            int index = mAdapter.getMessageIndex(messageID);
+            boolean listening = index != -1 && mAdapter.getMessage(index).getState() != GuiMessage.STATE_NORMAL;
             mAdapter.removeMessage(messageID);
+            if (listening && mAdapter.getItemCount() == 0) {
+                mRecyclerView.setVisibility(View.GONE);
+                descriptionContainer.setVisibility(View.VISIBLE);
+            }
         }
 
         /** magi.414: drafts not shown because the list was scrolling, logged with each final result (a count only) */

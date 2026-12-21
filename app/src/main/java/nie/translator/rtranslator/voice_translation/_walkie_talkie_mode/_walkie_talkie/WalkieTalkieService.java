@@ -1001,7 +1001,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
         //disconnect speechRecognizerCallback. The recognizer can already be gone (released when the model
         //settings changed, or never loaded): leaving the screen then crashed here (NullPointerException, 2026-11-30)
         //magi.414: the listening row is taken away while the screen can still be told (the handler is emptied below)
-        utterances.reset(instantNow(), "service_stopped");
+        utterances.resetAll(instantNow(), "service_stopped");   //also what is in translation: nothing is delivered after this
         applyInstant(instantRow.reset(), "service_stopped");
         Recognizer recognizer = speechRecognizer;
         if (recognizer != null) {
@@ -1165,7 +1165,8 @@ public class WalkieTalkieService extends VoiceTranslationService {
     public static final String KEY_INSTANT_ROW_TEXT = "instantRowText";
     private static final long INSTANT_TICK_MS = 500;
     private static final Object INSTANT_TICK = new Object();
-    /** the one listening row (tools.InstantRow; used on the main thread only). Its IDs come from the early bubbles'
+    /** the one listening row (tools.InstantRow; its row is made and removed on the main thread only, its counters
+     *  are fed on the recorder's and recogniser's threads). Its IDs come from the early bubbles'
      *  counter, so the sentence's bubble takes the row over by using its ID: one utterance, one row */
     private final nie.translator.rtranslator.tools.InstantRow instantRow = new nie.translator.rtranslator.tools.InstantRow(() -> this.nextEarlyBubbleId--);
     /** tag "timeline": one line per utterance when its row is final or it is dropped; numbers and codes only */
@@ -1186,20 +1187,25 @@ public class WalkieTalkieService extends VoiceTranslationService {
             notifyMessageRemoved(c.remove);
             Log.i("instant_row", "removed id=" + c.remove + " why=" + why);
         }
-        if (c.show != 0) showListeningRow(c.show);
+        if (c.show != 0) showListeningRow(c.show, c.again);
         if (instantRow.id() == 0) mainHandler.removeCallbacksAndMessages(INSTANT_TICK);
     }
 
     /** main thread: the listening row, on the speaker's side when a language button records, else in the middle */
-    private void showListeningRow(long id) {
+    private void showListeningRow(long id, boolean again) {
         CustomLocale a = firstLanguage, b = secondLanguage;
-        if (a == null || b == null) { instantRow.removeOnly(); return; }
+        if (a == null || b == null) {
+            nie.translator.rtranslator.tools.InstantRow.Change gone = instantRow.removeOnly();
+            if (again && gone.remove != 0) notifyMessageRemoved(gone.remove);   //it is on screen: taken away there too
+            return;
+        }
         boolean first = manualRecognizingFirstLanguage, second = !first && manualRecognizingSecondLanguage;
         GuiMessage row = new GuiMessage(new Message(null, WalkieTalkieService.this, getString(nie.translator.rtranslator.R.string.instant_row_listening)),
                 second ? b : a, second ? a : b, id, !second, false).asInstant(GuiMessage.STATE_LISTENING, !first && !second);
         notifyMessage(row);
         addOrUpdateMessage(row);
-        Log.i("instant_row", "shown id=" + id + " side=" + (first ? "first" : second ? "second" : "unknown"));
+        //again: the same row, its text heard ahead taken out (not counted as shown: shown = taken over + removed)
+        Log.i("instant_row", (again ? "back to listening id=" : "shown id=") + id + " side=" + (first ? "first" : second ? "second" : "unknown"));
         mainHandler.removeCallbacksAndMessages(INSTANT_TICK);
         mainHandler.postDelayed(instantTick, INSTANT_TICK, INSTANT_TICK_MS);
     }
@@ -1212,7 +1218,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
             if (instantRow.id() == 0) return;
             if (!instantRowEnabled()) { applyInstant(instantRow.reset(), "switched_off"); return; }
             Recorder r = mVoiceRecorder;
-            applyInstant(instantRow.tick(instantNow(), r != null && r.isRecording()), "nothing_expected");
+            applyInstant(instantRow.tick(instantNow(), r != null && r.heardSpeechLately()), "nothing_expected");
             if (instantRow.id() != 0) mainHandler.postDelayed(this, INSTANT_TICK, INSTANT_TICK_MS);
         }
     };
@@ -1237,16 +1243,16 @@ public class WalkieTalkieService extends VoiceTranslationService {
     /** recorder thread: the audio was handed to the recogniser (one answer comes for it, in order) */
     private void instantHanded() {
         utterances.handedToRecogniser(instantNow());
-        if (!instantRowEnabled()) return;
-        mainHandler.post(() -> instantRow.handed(instantNow()));
+        //counted here, not posted: the tick (main thread) may run between the end of the recording and a posted count,
+        //and took the row away with nothing counted yet. Counted with the setting off too (nothing shows a row then)
+        instantRow.handed(instantNow());
     }
 
     private final Recognizer.HeardAheadListener heardAheadListener = this::instantHeardAhead;
 
     /** recogniser thread: an answer came (before it is known what becomes of it) */
     private void instantAnswered() {
-        if (!instantRowEnabled()) return;
-        mainHandler.post(() -> instantRow.answered(instantNow()));
+        instantRow.answered(instantNow());   //counted here, not posted (see instantHanded)
     }
 
     /** any thread: an answer came to nothing (not translated): the row goes unless more speech is on its way */
