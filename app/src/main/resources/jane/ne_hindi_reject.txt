@@ -43,3 +43,8 @@
 ठहर
 पर
 [ऀ-ॿ]*़[ऀ-ॿ]*
+# magi.424 (device 12-21 A/B: Nano leaked these Hindi words. पैंतीस and का are also Nepali, so not added)
+दो
+भी
+देखो
+रुको
