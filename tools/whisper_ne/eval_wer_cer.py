@@ -16,6 +16,19 @@ Not reproduced: dual-hypothesis keep-best, no-speech rejection, VAD/recorder, th
 Normalization: Unicode NFC, Devanagari digits -> ASCII, drop all Unicode punctuation (category P*, includes danda U+0964/U+0965),
 casefold, collapse whitespace. WER = word edit distance / ref words, CER = char edit distance
 (spaces excluded) / ref chars, both corpus-level (sum of edits / sum of ref length).
+
+Additional fields (wer/cer above are unchanged and stay the headline numbers):
+  wer_norm / cer_norm  same scoring after spelling-variant normalisation only (norm_spelling): the above plus
+                       ZWJ/ZWNJ/BOM removed, nukta U+093C dropped (also from the precomposed letters),
+                       chandrabindu U+0901 -> anusvara U+0902. None when the references are empty after this.
+                       No word is replaced: app/src/main/resources/jane/ne_word_fix.tsv swaps Hindi words for
+                       Nepali ones (a vocabulary change, not a spelling variant) and is NOT applied here.
+  hindi                share of words that are Hindi-only function forms (hindi_markers.tsv, rows with use=1),
+                       for the hypotheses and for the references, and the count of marker words in a hypothesis
+                       beyond what its own reference holds. The table is NOT verified by a native speaker.
+
+Rescore stored hypotheses without any model or audio (pure Python, prints the table, writes only with --out):
+    python eval_wer_cer.py --rescore results_fleurs_ne15.json [--out rescored.json]
 """
 import argparse
 import csv
@@ -24,7 +37,10 @@ import os
 import time
 import unicodedata
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:  # scoring and --rescore are pure Python; only the ONNX decoding needs numpy
+    np = None
 
 EOS, SOT, TRANSCRIBE, NOTS, SOP = 50257, 50258, 50359, 50363, 50361
 NE_PROMPT_IDS = [48449, 8485, 101, 21981, 3941, 103, 17937, 46758, 31881, 8485, 105, 33926, 46758,
@@ -43,6 +59,55 @@ def norm(s):
     return " ".join(s.casefold().split())
 
 
+ZERO_WIDTH = {0x200C: None, 0x200D: None, 0xFEFF: None}  # ZWNJ, ZWJ, BOM
+NUKTA, CHANDRABINDU, ANUSVARA = "\u093c", "\u0901", "\u0902"
+MARKERS_TSV = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hindi_markers.tsv")
+
+
+def norm_spelling(s):
+    """norm() plus spelling variants only: zero-width joiners, nukta, chandrabindu vs anusvara. No word changes."""
+    # NFD first: NFC keeps the nukta inside the precomposed U+0929 / U+0931 / U+0934, where it could not be dropped
+    s = unicodedata.normalize("NFD", s).translate(ZERO_WIDTH).replace(NUKTA, "")
+    return norm(s).replace(CHANDRABINDU, ANUSVARA)
+
+
+def load_markers(path=MARKERS_TSV):
+    """hindi_markers.tsv: form TAB nepali TAB use TAB verified TAB comment. Only rows with use == 1 count."""
+    out = set()
+    with open(path, encoding="utf-8") as f:
+        for n, line in enumerate(f, 1):
+            line = line.rstrip("\r\n")
+            if not line or line.startswith("#"):
+                continue
+            c = line.split("\t")
+            if len(c) != 5 or c[2] not in ("0", "1") or not c[0].strip():
+                raise ValueError(f"{path}:{n}: expected form, nepali, use (0/1), verified, comment")
+            w = norm_spelling(c[0])
+            if not w or " " in w:
+                raise ValueError(f"{path}:{n}: the form must be one word")
+            if c[2] == "1":
+                out.add(w)
+    return frozenset(out)
+
+
+def hindi_forms(pairs, markers):
+    """Marker words among all words, hypotheses and references, compared in norm_spelling form."""
+    hw = hm = rw = rm = extra = 0
+    for ref, hyp in pairs:
+        r, h = norm_spelling(ref).split(), norm_spelling(hyp).split()
+        rc, hc = {}, {}
+        for words, cnt in ((r, rc), (h, hc)):
+            for w in words:
+                if w in markers:
+                    cnt[w] = cnt.get(w, 0) + 1
+        hw += len(h); hm += sum(hc.values())
+        rw += len(r); rm += sum(rc.values())
+        extra += sum(max(0, v - rc.get(w, 0)) for w, v in hc.items())  # per utterance, not netted across them
+    return {"hyp_words": hw, "hyp_markers": hm, "hyp_ratio": hm / hw if hw else 0.0,
+            "ref_words": rw, "ref_markers": rm, "ref_ratio": rm / rw if rw else 0.0,
+            "extra_markers": extra, "marker_forms": len(markers), "markers_verified": False}
+
+
 def ed(a, b):
     prev = list(range(len(b) + 1))
     for i, x in enumerate(a, 1):
@@ -53,14 +118,60 @@ def ed(a, b):
     return prev[-1]
 
 
-def score(pairs):
+def _edits(pairs, normalise):
     we = wn = ce = cn = 0
     for ref, hyp in pairs:
-        r, h = norm(ref), norm(hyp)
+        r, h = normalise(ref), normalise(hyp)
         we += ed(r.split(), h.split()); wn += len(r.split())
         rc, hc = r.replace(" ", ""), h.replace(" ", "")
         ce += ed(list(rc), list(hc)); cn += len(rc)
-    return {"wer": we / wn, "cer": ce / cn, "ref_words": wn, "ref_chars": cn}
+    return we, ce, wn, cn
+
+
+def score(pairs, markers=None):
+    """wer / cer / ref_words / ref_chars are the raw numbers (norm), unchanged; the other keys are additions."""
+    pairs = list(pairs)
+    we, ce, wn, cn = _edits(pairs, norm)
+    we_n, ce_n, wn_n, cn_n = _edits(pairs, norm_spelling)
+    # the raw pair divides as before (no reference text at all still raises ZeroDivisionError); the normalised pair is
+    # None when the references hold nothing but zero-width characters or nukta, so the raw numbers are still returned
+    return {"wer": we / wn, "cer": ce / cn, "ref_words": wn, "ref_chars": cn,
+            "wer_norm": we_n / wn_n if wn_n else None, "cer_norm": ce_n / cn_n if cn_n else None,
+            "ref_words_norm": wn_n, "ref_chars_norm": cn_n,
+            "hindi": hindi_forms(pairs, load_markers() if markers is None else markers)}
+
+
+def extra_lines(systems):
+    """Printed after the unchanged WER/CER lines."""
+    out = []
+    for k, v in systems.items():
+        h = v["hindi"]
+        pct = ["   n/a " if x is None else f"{x*100:6.2f}%" for x in (v["wer_norm"], v["cer_norm"])]
+        out.append(f"{k:9s} norm WER {pct[0]}  CER {pct[1]}  "
+                   f"Hindi forms hyp {h['hyp_ratio']*100:5.2f}% ({h['hyp_markers']}/{h['hyp_words']})  "
+                   f"ref {h['ref_ratio']*100:5.2f}% ({h['ref_markers']}/{h['ref_words']})  "
+                   f"not in ref {h['extra_markers']}")
+    if out:
+        out.append("norm = spelling variants only; Hindi-form table (hindi_markers.tsv) is not verified by a native speaker")
+    return out
+
+
+def rescore(path, out=None):
+    """Recompute every stored system from its hypotheses: no model, no audio. The input file is not modified."""
+    with open(path, encoding="utf-8") as f:
+        res = json.load(f)
+    markers = load_markers()
+    for v in res["systems"].values():
+        if len(v["hyps"]) != len(res["refs"]):
+            raise SystemExit(f"{path}: a system has {len(v['hyps'])} hypotheses for {len(res['refs'])} references")
+        v.update(score(zip(res["refs"], v["hyps"]), markers))
+    if out:
+        with open(out, "w", encoding="utf-8") as f:
+            json.dump(res, f, ensure_ascii=False, indent=1)
+    for k, v in res["systems"].items():
+        print(f"{k:9s} WER {v['wer']*100:6.2f}%  CER {v['cer']*100:6.2f}%")
+    print("\n".join(extra_lines(res["systems"])))
+    return res
 
 
 def load_allowed(path):
@@ -144,14 +255,24 @@ class Onnx:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--wavdir", required=True)
-    ap.add_argument("--tsv", required=True)
-    ap.add_argument("--onnx-dir", required=True)
-    ap.add_argument("--allowed", required=True)
+    ap.add_argument("--wavdir")
+    ap.add_argument("--tsv")
+    ap.add_argument("--onnx-dir")
+    ap.add_argument("--allowed")
     ap.add_argument("--n", type=int, default=30)
-    ap.add_argument("--out", default="results.json")
+    ap.add_argument("--out")
     ap.add_argument("--systems", default="hf_base,hf_ne,onnx_raw,onnx_app")
+    ap.add_argument("--rescore", metavar="JSON",
+                    help="rescore the hypotheses stored in a results file (no model, no audio); writes only with --out")
     a = ap.parse_args()
+    if a.rescore:
+        rescore(a.rescore, a.out)
+        return
+    missing = [f for f, v in (("--wavdir", a.wavdir), ("--tsv", a.tsv), ("--onnx-dir", a.onnx_dir),
+                              ("--allowed", a.allowed)) if v is None]
+    if missing:
+        ap.error("the following arguments are required: " + ", ".join(missing))
+    a.out = a.out or "results.json"
 
     import soundfile as sf
     import torch
@@ -212,6 +333,8 @@ def main():
 
     for k, v in res["systems"].items():
         print(f"{k:9s} WER {v['wer']*100:6.2f}%  CER {v['cer']*100:6.2f}%  ({v['sec']:.0f}s)")
+    # systems kept from an older results file have no added fields: only the ones scored with them are listed
+    print("\n".join(extra_lines({k: v for k, v in res["systems"].items() if "hindi" in v})))
 
 
 if __name__ == "__main__":
