@@ -12,6 +12,10 @@ public class CountingNumbersTest {
     public static void main(String[] args) {
         eq(CountingNumbers.toNe("十五、十六十七十八。"), "१५, १६, १७, १८।", "12-19 13:19:03");
         eq(CountingNumbers.toNe("九十十一十二。"), "९, १०, ११, १२।", "12-19 13:18:53 (not ९०)");
+        eq(CountingNumbers.toNe("一、二、三、三十五、八十、九十。"), "१, २, ३, ३५, ८०, ९०।", "magi.419 12-21 16:41:37 (not ९, १०)");
+        eq(CountingNumbers.toNe("八、九十。"), "८, ९, १०।", "split kept when it continues the count");
+        eq(CountingNumbers.toNe("二十、三十、四十。"), "२०, ३०, ४०।", "tens stay whole");
+        eq(CountingNumbers.toVi("八十、九十。"), "80, 90.", "magi.419, Vietnamese side");
         eq(CountingNumbers.toNe("二十五。二十六。"), "२५, २६।", "12-19 13:19:17 (nothing added)");
         eq(CountingNumbers.toNe("三十五四十九。"), "३५, ४९।", "two numbers");
         eq(CountingNumbers.toNe("十九二十二十一二十三。"), "१९, २०, २१, २३।", "12-19 13:19:13");
