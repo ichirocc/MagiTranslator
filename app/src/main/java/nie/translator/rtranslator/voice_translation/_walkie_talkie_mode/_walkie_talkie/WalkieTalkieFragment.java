@@ -93,6 +93,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
     private boolean started = false;
     private MaterialButton firstLanguageSelector;
     private MaterialButton secondLanguageSelector;
+    private AppCompatImageButton invertLanguagesButton;   //magi.418: ⇄ between the chips
     private AppCompatImageButton settingsButton;
     private ButtonSound sound;
     private long lastPressedLeftMic = -1;
@@ -126,6 +127,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         container = view.findViewById(R.id.walkie_talkie_main_container);
         firstLanguageSelector = view.findViewById(R.id.first_lang_selector);
         secondLanguageSelector = view.findViewById(R.id.second_lang_selector);
+        invertLanguagesButton = view.findViewById(R.id.invertLanguages);
         sound = view.findViewById(R.id.soundButton);
         //magi.289: reading aloud is off (res tts_enabled=false): its button is not shown
         if (!nie.translator.rtranslator.tools.TTS.enabled(view.getContext())) sound.setVisibility(View.GONE);
@@ -573,6 +575,21 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
     private void bindLanguageSelectors() {
         firstLanguageSelector.setOnClickListener(v -> showLanguageListDialog(Global.LanguageNumber.FIRST));
         secondLanguageSelector.setOnClickListener(v -> showLanguageListDialog(Global.LanguageNumber.SECOND));
+        invertLanguagesButton.setOnClickListener(v -> swapLanguages());
+    }
+
+    /** magi.418: ⇄ swaps the two conversation languages. The same path as two picks in the language sheet (the
+     *  service is told each new language, which drops a listening row of the old pair; the pair is stored), but the
+     *  pair is stored and its resources loaded once (Global.switchLanguages), not through an intermediate pair. */
+    private void swapLanguages() {
+        CustomLocale first = global.getFirstLanguage(true);
+        CustomLocale second = global.getSecondLanguage(true);
+        if (first == null || second == null || first.equals(second)) return;
+        walkieTalkieServiceCommunicator.changeFirstLanguage(second);
+        walkieTalkieServiceCommunicator.changeSecondLanguage(first);
+        global.switchLanguages(null);
+        showFirstLanguage(second);
+        showSecondLanguage(first);
     }
 
     @Override
@@ -848,6 +865,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         mHandler.removeCallbacksAndMessages(null);
         firstLanguageSelector.setOnClickListener(null);
         secondLanguageSelector.setOnClickListener(null);
+        invertLanguagesButton.setOnClickListener(null);
         activity.disconnectFromWalkieTalkieService(walkieTalkieServiceCommunicator);
     }
 
@@ -856,7 +874,11 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         walkieTalkieServiceCommunicator.changeFirstLanguage(language);
         // save firstLanguage selected
         global.setFirstLanguage(language, null);
-        // change language displayed
+        showFirstLanguage(language);
+    }
+
+    /** the first language on the screen: chip, microphone label, empty hint, screen-reader label */
+    private void showFirstLanguage(CustomLocale language) {
         firstLanguageSelector.setText(language.getDisplayNameWithoutTTS());
         leftMicLanguage.setText(nativeName(language));   //magi.415: in its own language (the selector above keeps the app's)
         if (emptyHintFirst != null) emptyHintFirst.setText(getString(R.string.empty_hint_side, language.getDisplayNameWithoutTTS(), hintMicName(language)));
@@ -868,7 +890,10 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         walkieTalkieServiceCommunicator.changeSecondLanguage(language);
         // save secondLanguage selected
         global.setSecondLanguage(language, null);
-        // change language displayed
+        showSecondLanguage(language);
+    }
+
+    private void showSecondLanguage(CustomLocale language) {
         secondLanguageSelector.setText(language.getDisplayNameWithoutTTS());
         rightMicLanguage.setText(nativeName(language));
         if (emptyHintSecond != null) emptyHintSecond.setText(getString(R.string.empty_hint_side, language.getDisplayNameWithoutTTS(), hintMicName(language)));

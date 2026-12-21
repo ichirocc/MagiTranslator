@@ -279,6 +279,7 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         protected TextView originalTextToBeTranslated;
         protected TextView text;
         private final float baseTextPx;
+        private final float baseSourcePx;   //magi.418: what was said has its own (smaller) base size
         private final android.content.res.ColorStateList mainColors;
         private final android.content.res.ColorStateList subColors;
         protected ImageView ttsButton;
@@ -315,6 +316,7 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             }
             text = itemView.findViewById(R.id.text);
             baseTextPx = text.getTextSize();
+            baseSourcePx = originalTextToBeTranslated.getTextSize();
             mainColors = text.getTextColors();
             subColors = originalTextToBeTranslated.getTextColors();
             ttsButton = itemView.findViewById(R.id.tts_button);
@@ -398,8 +400,10 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         }
 
         /**
-         * magi.415: both lines at the same size (base 20sp x the fontScale setting). The translation, which the
-         * partner reads, is the stronger line (ink); what was said is ink2. A row that is not final is grey with
+         * magi.415: both lines at the same size (base 20sp x the fontScale setting). magi.418: the translation, which
+         * the partner reads, is larger and medium weight (base 22sp, ink); what was said is smaller (base 17sp, ink2).
+         * Both bases come from the XML and are multiplied by the fontScale setting (Aa); a listening row uses the
+         * same sizes and weight, so the row does not change size when its text arrives. A row that is not final is grey with
          * dashed badges (RowLook); italics and alpha are not used (alpha 0.55 was below AA, and italics are
          * synthetic for Japanese and Devanagari). Every property is set on every bind: rows are recycled.
          */
@@ -412,8 +416,8 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             boolean provisional = message.getState() != GuiMessage.STATE_NORMAL;
 
             text.setTextSize(TypedValue.COMPLEX_UNIT_PX, baseTextPx * fontScale);
-            originalTextToBeTranslated.setTextSize(TypedValue.COMPLEX_UNIT_PX, baseTextPx * fontScale);
-            text.setTypeface(null, android.graphics.Typeface.NORMAL);
+            originalTextToBeTranslated.setTextSize(TypedValue.COMPLEX_UNIT_PX, baseSourcePx * fontScale);
+            text.setTypeface(TRANSLATION_TYPEFACE);
             originalTextToBeTranslated.setTypeface(null, android.graphics.Typeface.NORMAL);
             text.setAlpha(1f);
             originalTextToBeTranslated.setAlpha(1f);
@@ -440,6 +444,10 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             if (ownText) ViewCompat.setAccessibilityDelegate(text, null);
             else GuiTools.setTextLanguageInfoForAccessibility(text, message.getContentLanguage());
         }
+
+        /** magi.418: the translation's weight (medium; the system falls back to bold-less regular where a script has no medium) */
+        private static final android.graphics.Typeface TRANSLATION_TYPEFACE =
+                android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL);
 
         private void setInk(TextView view, int ink) {
             if (ink == RowLook.INK) view.setTextColor(mainColors);

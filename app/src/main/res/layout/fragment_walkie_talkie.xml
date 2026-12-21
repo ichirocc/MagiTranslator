@@ -138,15 +138,17 @@
             android:text="@string/loading"
             tools:text="日本語" />
 
-        <!-- a plain separator, not the ⇄ glyph: on テキスト the same glyph is a button that swaps the languages,
-             here nothing is swapped (both languages are heard at once) -->
-        <View
-            android:layout_width="10dp"
-            android:layout_height="2dp"
-            android:layout_marginStart="9dp"
-            android:layout_marginEnd="9dp"
-            android:background="@drawable/sheet_handle"
-            android:importantForAccessibility="no" />
+        <!-- magi.418: the same ⇄ button as テキスト's invertLanguages: a tap swaps the two conversation languages
+             (WalkieTalkieFragment, the same path as a pick in the language sheet) -->
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/invertLanguages"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:scaleType="center"
+            android:tint="?attr/colorTextLevel3"
+            android:contentDescription="@string/description_switch_languages"
+            app:srcCompat="@drawable/invert_arrows" />
 
         <nie.translator.rtranslator.tools.gui.AutoScrollMaterialButton
             android:id="@+id/second_lang_selector"
@@ -312,7 +314,9 @@
             app:layout_constraintStart_toStartOf="parent" />
 
         <!-- the microphone dock: the first language's microphone, the automatic one, the second language's.
-             The invisible 76dp placeholder keeps the dock's height when a microphone grows while it records. -->
+             magi.418: no invisible placeholder any more. Each microphone sits in a 76dp box (minWidth/minHeight, the
+             size ButtonMic.SIZE_LISTENING_DP it grows to while it records), so the dock's height comes from the
+             microphones themselves and does not jump when one grows. -->
         <androidx.constraintlayout.widget.ConstraintLayout
             android:id="@+id/micDock"
             android:layout_width="0dp"
@@ -320,6 +324,8 @@
             android:background="?attr/colorBackgroundLite"
             android:paddingStart="8dp"
             android:paddingEnd="8dp"
+            android:paddingTop="10dp"
+            android:paddingBottom="8dp"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent">
@@ -339,6 +345,8 @@
                 <androidx.constraintlayout.widget.ConstraintLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:minWidth="76dp"
+                    android:minHeight="76dp"
                     android:layout_gravity="center">
 
                     <!-- idle: a tint of the language's colour; open: the solid colour (set in WalkieTalkieFragment
@@ -452,6 +460,8 @@
                 <androidx.constraintlayout.widget.ConstraintLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:minWidth="76dp"
+                    android:minHeight="76dp"
                     android:layout_gravity="center">
 
                     <nie.translator.rtranslator.tools.gui.ButtonMic
@@ -533,40 +543,6 @@
                     android:importantForAccessibility="no"/>
             </LinearLayout>
 
-            <ImageButton
-                android:id="@+id/buttonPlaceHolder"
-                android:layout_width="76dp"
-                android:layout_height="76dp"
-                android:layout_marginTop="12dp"
-                android:layout_marginBottom="4dp"
-                android:background="@drawable/circle"
-                android:src="@drawable/mic_icon"
-                android:visibility="invisible"
-                android:importantForAccessibility="no"
-                android:contentDescription="@null"
-                app:layout_constraintBottom_toTopOf="@+id/textButtonPlaceHolder"
-                app:layout_constraintEnd_toStartOf="@+id/rightMic"
-                app:layout_constraintStart_toEndOf="@+id/leftMic"
-                app:layout_constraintTop_toTopOf="parent" />
-
-            <!-- invisible: keeps the height of a label line under the placeholder -->
-            <TextView
-                android:id="@+id/textButtonPlaceHolder"
-                android:layout_width="90dp"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="8dp"
-                android:paddingTop="4dp"
-                android:paddingBottom="4dp"
-                android:gravity="center"
-                android:lines="1"
-                android:text="@string/automatic"
-                android:textSize="13sp"
-                android:visibility="invisible"
-                android:importantForAccessibility="no"
-                app:layout_constraintBottom_toBottomOf="parent"
-                app:layout_constraintEnd_toEndOf="@+id/buttonPlaceHolder"
-                app:layout_constraintStart_toStartOf="@+id/buttonPlaceHolder" />
-
             <LinearLayout
                 android:id="@+id/rightMic"
                 android:layout_width="104dp"
@@ -582,6 +558,8 @@
                 <androidx.constraintlayout.widget.ConstraintLayout
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:minWidth="76dp"
+                    android:minHeight="76dp"
                     android:layout_gravity="center">
 
                     <!-- idle: a tint of the language's colour; open: the solid colour (set in WalkieTalkieFragment

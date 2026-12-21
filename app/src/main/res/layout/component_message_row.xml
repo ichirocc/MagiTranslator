@@ -18,7 +18,7 @@
 <!-- magi.415 ("つづき"): one conversation row for every state (was component_message_send / _received / _listening).
      No bubble. Left column: the speaker's language badge, a thin thread, the reader's language badge.
      Right column: language name + time, what was said (ink2), its translation (ink: the line the partner reads is
-     the stronger one). Both lines are 20sp x the fontScale setting. MessagesAdapter sets glyphs, colours and the
+     the stronger one). magi.418: translation 22sp medium, what was said 17sp, both x the fontScale setting. MessagesAdapter sets glyphs, colours and the
      provisional look (dashed badges, grey text) on every bind.
      No includeFontPadding=false, no maxLines, no fixed lineHeight: Devanagari and Vietnamese marks need the font's
      own ascent and descent.
@@ -98,13 +98,13 @@
         android:lineSpacingMultiplier="1.25"
         android:textAlignment="viewStart"
         android:textColor="?attr/colorTextLevel3"
-        android:textSize="20sp"
+        android:textSize="17sp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="@+id/row_header"
         app:layout_constraintTop_toBottomOf="@+id/row_header"
         tools:text="九時にお願いします。" />
 
-    <!-- the translation: its XML textSize is the base size and its colour the main colour (MessagesAdapter reads both) -->
+    <!-- the translation (magi.418: 22sp medium; what was said 17sp): its XML textSize is the base size and its colour the main colour (MessagesAdapter reads both) -->
     <TextView
         android:id="@+id/text"
         android:layout_width="0dp"
@@ -115,7 +115,8 @@
         android:lineSpacingMultiplier="1.25"
         android:textAlignment="viewStart"
         android:textColor="?attr/colorTextLevel0"
-        android:textSize="20sp"
+        android:textSize="22sp"
+        android:fontFamily="sans-serif-medium"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="@+id/row_header"
         app:layout_constraintTop_toBottomOf="@+id/original_text_to_be_translated"

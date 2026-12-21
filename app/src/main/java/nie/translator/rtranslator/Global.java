@@ -953,6 +953,23 @@ public class Global extends Application {
         loadLanguagesResources(getFirstTextLanguage(true), language, RTranslatorMode.TEXT_TRANSLATION_MODE, listener);
     }
 
+    /** magi.418: the conversation's ⇄ (WalkieTalkieFragment): the pair swapped, stored and loaded once */
+    public void switchLanguages(@Nullable Translator.GeneralListener listener) {
+        CustomLocale firstLanguage = getFirstLanguage(true);
+        CustomLocale secondLanguage = getSecondLanguage(true);
+        this.firstLanguage = secondLanguage;
+        this.secondLanguage = firstLanguage;
+        SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
+        SharedPreferences.Editor editor = sharedPreferences.edit();
+        editor.putString("firstLanguage", this.firstLanguage.getCode());
+        editor.putString("secondLanguage", this.secondLanguage.getCode());
+        editor.apply();
+        if (translator != null) {
+            translator.resetConversationMemory();   //new language pair: drop jane term memory
+        }
+        loadLanguagesResources(secondLanguage, firstLanguage, RTranslatorMode.WALKIE_TALKIE_MODE, listener);
+    }
+
     public void switchTextLanguages(@Nullable Translator.GeneralListener listener) {
         CustomLocale firstLanguage = getFirstTextLanguage(true);
         CustomLocale secondLanguage = getSecondTextLanguage(true);
