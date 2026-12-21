@@ -16,9 +16,11 @@ import java.util.regex.Pattern;
  * magi.378 (desk check of the A/B evaluations), plain Java, run from the repository root. The "reset the trial settings"
  * button (FlagDefaults.KEYS) had missed the 13 switches added since magi.221, and the config line of the log (Global,
  * what an A/B comparison groups the logs by) two of them. Read from the sources as ModelSourcesTest does:
- *  - every switch and list of preferences.xml is reset (KEYS), the user's own (KEPT) or AdoptedFlags' (always on / held);
+ *  - every switch and list of the settings files is reset (KEYS), the user's own (KEPT) or AdoptedFlags' (always on / held);
  *  - KEYS and KEPT do not overlap and name only keys that exist;
  *  - every switch KEYS resets (not held by AdoptedFlags) is in the config line.
+ * magi.416: the settings are several files (res/xml/preferences*.xml, one per screen): all of them are read. The rows
+ * AdoptedFlags holds are no longer in the files (nor in KEYS); the count below is the switches that are left.
  */
 public class FlagDefaultsTest {
     static int fail = 0;
@@ -50,8 +52,23 @@ public class FlagDefaultsTest {
         return out;
     }
 
+    /** every settings file (res/xml/preferences*.xml), in name order, as one text */
+    static String settingsXml() throws Exception {
+        List<String> names = new ArrayList<>();
+        try (java.nio.file.DirectoryStream<java.nio.file.Path> d = Files.newDirectoryStream(Paths.get("app/src/main/res/xml"), "preferences*.xml")) {
+            for (java.nio.file.Path f : d) names.add(f.toString());
+        }
+        java.util.Collections.sort(names);
+        StringBuilder b = new StringBuilder();
+        for (String n : names) b.append(read(n)).append('\n');
+        settingsFiles = names.size();
+        return b.toString();
+    }
+
+    static int settingsFiles = 0;
+
     public static void main(String[] args) throws Exception {
-        String xml = read("app/src/main/res/xml/preferences.xml");
+        String xml = settingsXml();
         Set<String> switches = new LinkedHashSet<>(), lists = new LinkedHashSet<>(), all = new LinkedHashSet<>();
         Matcher e = Pattern.compile("<([\\w.]+)\\s([^>]*?)/?>").matcher(xml);
         while (e.find()) {
@@ -62,7 +79,10 @@ public class FlagDefaultsTest {
             if (tag.equals("SwitchPreference") || tag.equals("SwitchPreferenceCompat")) switches.add(k.group(1));
             if (tag.equals("ListPreference")) lists.add(k.group(1));
         }
-        check(switches.size() > 30 && switches.contains("sceneControl"), "preferences.xml read: " + switches.size() + " switches, " + lists.size() + " lists");
+        //magi.416: 33 switches and 6 lists are left (25 rows held by AdoptedFlags went out of the files); a file not read
+        //or a group of rows lost shows here
+        check(settingsFiles >= 4 && switches.size() >= 33 && lists.size() >= 6 && switches.contains("sceneControl") && switches.contains("instantRow") && switches.contains("conversationMode"),
+                "settings files read: " + settingsFiles + " files, " + switches.size() + " switches, " + lists.size() + " lists");
 
         String fd = read("app/src/main/java/nie/translator/rtranslator/settings/FlagDefaults.java");
         String af = read("app/src/main/java/nie/translator/rtranslator/settings/AdoptedFlags.java");
@@ -89,7 +109,7 @@ public class FlagDefaultsTest {
         List<String> stale = new ArrayList<>();
         for (String k : keys) if (!all.contains(k)) stale.add(k);
         for (String k : kept) if (!all.contains(k)) stale.add(k);
-        check(stale.isEmpty(), "KEYS and KEPT name existing settings" + (stale.isEmpty() ? "" : ": not in preferences.xml " + stale));
+        check(stale.isEmpty(), "KEYS and KEPT name existing settings" + (stale.isEmpty() ? "" : ": not in the settings files " + stale));
         check(keys.contains("sceneControl") && keys.contains("gateDenoised") && keys.contains("plamoShortHistory") && keys.contains("asrTopicTerms"),
                 "the magi.344-376 trial switches are reset");
 

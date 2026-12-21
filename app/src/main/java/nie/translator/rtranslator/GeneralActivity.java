@@ -46,17 +46,34 @@ public abstract class GeneralActivity extends AppCompatActivity {
     /** the text size factor this activity was created with (Settings: 文字の大きさ) */
     private float fontScale = 1.0f;
 
+    /** magi.416: the speaker colour pair this activity was created with (Settings: ふたりの色) */
+    private String accentPalette = nie.translator.rtranslator.tools.gui.AccentPalette.DEFAULT;
+
     @Override
     protected void attachBaseContext(android.content.Context base) {
         fontScale = nie.translator.rtranslator.tools.gui.AppFontScale.of(base);
+        accentPalette = nie.translator.rtranslator.tools.gui.AccentPalette.of(base);   //before the theme is built
         super.attachBaseContext(nie.translator.rtranslator.tools.gui.AppFontScale.wrap(base));
+    }
+
+    /**
+     * magi.416: the chosen speaker colours are laid over the activity theme each time the theme is built (also when the
+     * splash screen swaps the theme). The default pair has no overlay: the theme stays exactly as in magi.415.
+     */
+    @Override
+    protected void onApplyThemeResource(android.content.res.Resources.Theme theme, int resid, boolean first) {
+        super.onApplyThemeResource(theme, resid, first);
+        int overlay = nie.translator.rtranslator.tools.gui.AccentPalette.overlay(accentPalette);
+        if (overlay != 0) theme.applyStyle(overlay, true);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         // the text size was changed in Settings while this activity was in the back stack: create it again
-        if (!(this instanceof LoadingActivity) && nie.translator.rtranslator.tools.gui.AppFontScale.of(this) != fontScale) recreate();
+        // magi.416: the same for the speaker colours
+        if (!(this instanceof LoadingActivity) && (nie.translator.rtranslator.tools.gui.AppFontScale.of(this) != fontScale
+                || !nie.translator.rtranslator.tools.gui.AccentPalette.of(this).equals(accentPalette))) recreate();
     }
 
     @Override

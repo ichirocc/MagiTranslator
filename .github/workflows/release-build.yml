@@ -241,6 +241,8 @@ jobs:
           java -cp /tmp/jthp nie.translator.rtranslator.voice_translation.neural_networks.voice.HighPassTest   # 80 Hz high-pass on the microphone audio (magi.187)
           javac -encoding UTF-8 -d /tmp/jtfd app/src/test/java/nie/translator/rtranslator/settings/FlagDefaultsTest.java
           java -cp /tmp/jtfd nie.translator.rtranslator.settings.FlagDefaultsTest   # magi.378: every trial switch reset, kept or adopted; the config line
+          javac -encoding UTF-8 -d /tmp/jtss app/src/test/java/nie/translator/rtranslator/settings/SettingsScreensTest.java
+          java -cp /tmp/jtss nie.translator.rtranslator.settings.SettingsScreensTest   # magi.416: the four settings files (one key one file, dependencies, defaults of every file, null-checked lookups, colour pairs)
           javac -encoding UTF-8 -d /tmp/jtbc app/src/main/java/nie/translator/rtranslator/tools/BusyClock.java app/src/test/java/nie/translator/rtranslator/tools/BusyClockTest.java
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtbc nie.translator.rtranslator.tools.BusyClockTest   # magi.379: busy seconds from the last recognition / translation that ended
           java -cp /tmp/jt nie.translator.rtranslator.downloader.ZipSafetyTest

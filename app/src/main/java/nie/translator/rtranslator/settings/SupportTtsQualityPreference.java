@@ -77,7 +77,7 @@ public class SupportTtsQualityPreference extends SwitchPreference {
             fragment.addDownload();
             global.getLanguages(Global.RTranslatorMode.TEXT_TRANSLATION_MODE, false);
             fragment.removeDownload();
-            fragment.getLanguagePreference().initializeLanguagesList();
+            if (fragment.getLanguagePreference() != null) fragment.getLanguagePreference().initializeLanguagesList();
         }
     }
 

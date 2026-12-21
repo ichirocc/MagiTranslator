@@ -129,6 +129,20 @@ public class SettingsActivity extends GeneralActivity {
         }
     }
 
+    /**
+     * magi.416: a settings sub-screen (names and dictionaries, conversation display, more settings). The same fragment
+     * class with another file, put on the back stack: Back (and the arrow of the bar) returns to the screen before.
+     * {@link #fragment} is left as it is (it is only used for the model manager, which opens from the first screen).
+     */
+    public void openSettingsScreen(String screen) {
+        if (isFinishing() || getSupportFragmentManager().isStateSaved()) return;
+        FragmentTransaction transaction = getSupportFragmentManager().beginTransaction();
+        transaction.setTransition(FragmentTransaction.TRANSIT_FRAGMENT_OPEN);
+        transaction.replace(R.id.fragment_settings_container, SettingsFragment.newInstance(screen));
+        transaction.addToBackStack(screen);
+        transaction.commit();
+    }
+
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         switch (item.getItemId()) {

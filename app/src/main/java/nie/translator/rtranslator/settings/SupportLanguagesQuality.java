@@ -61,7 +61,9 @@ public class SupportLanguagesQuality extends SwitchPreference {
             fragment.addDownload();
             global.getLanguages(Global.RTranslatorMode.TEXT_TRANSLATION_MODE, false);
             fragment.removeDownload();
-            fragment.getLanguagePreference().initializeLanguagesList();
+            //magi.416: this row is on the "more settings" screen, the language row on the first one (which builds its
+            //list again when it comes back into view)
+            if (fragment.getLanguagePreference() != null) fragment.getLanguagePreference().initializeLanguagesList();
         }
     }
 

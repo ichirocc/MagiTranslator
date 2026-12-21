@@ -46,6 +46,14 @@ import nie.translator.rtranslator.tools.ErrorCodes;
 
 public class SettingsFragment extends PreferenceFragmentCompat {
     public static final String DEFAULT_NAME = "user";
+    //magi.416: the settings are four screens, one XML file each, all shown by this one class (the handlers below look
+    //a row up and skip it when the screen does not have it). A key is in exactly one file; FlagDefaults.XML lists the
+    //same four files for the defaults.
+    public static final String ARG_SCREEN = "screen";
+    public static final String SCREEN_MAIN = "main";
+    public static final String SCREEN_WORDS = "words";
+    public static final String SCREEN_DISPLAY = "display";
+    public static final String SCREEN_ADVANCED = "advanced";
     //self callbacks
     public static final int ON_INTERNET_LACK = 0;
     //internet Lack types
@@ -84,7 +92,9 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                             builder.setPositiveButton(R.string.retry, new DialogInterface.OnClickListener() {
                                 @Override
                                 public void onClick(DialogInterface dialogInterface, int i) {
-                                    supportTtsQualityPreference.downloadLanguages();
+                                    //magi.416: the TTS row is gone; the retry goes to the row that is there
+                                    if (supportTtsQualityPreference != null) supportTtsQualityPreference.downloadLanguages();
+                                    else if (supportLanguagesQualityPreference != null) supportLanguagesQualityPreference.downloadLanguages();
                                 }
                             });
                             builder.setNegativeButton(android.R.string.cancel, null);
@@ -106,11 +116,47 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     });
 
 
+    public static SettingsFragment newInstance(String screen) {
+        SettingsFragment f = new SettingsFragment();
+        Bundle b = new Bundle();
+        b.putString(ARG_SCREEN, screen);
+        f.setArguments(b);
+        return f;
+    }
+
+    /** the screen this instance shows (the first one when started without arguments, as before magi.416) */
+    String screen() {
+        Bundle b = getArguments();
+        String s = b == null ? null : b.getString(ARG_SCREEN);
+        return s == null ? SCREEN_MAIN : s;
+    }
+
+    static int xmlOf(String screen) {
+        switch (screen) {
+            case SCREEN_WORDS: return R.xml.preferences_words;
+            case SCREEN_DISPLAY: return R.xml.preferences_display;
+            case SCREEN_ADVANCED: return R.xml.preferences_advanced;
+            default: return R.xml.preferences;
+        }
+    }
+
+    static int titleOf(String screen) {
+        switch (screen) {
+            case SCREEN_WORDS: return R.string.settings_screen_words;
+            case SCREEN_DISPLAY: return R.string.settings_screen_display;
+            case SCREEN_ADVANCED: return R.string.settings_screen_advanced;
+            default: return R.string.title_activity_settings;
+        }
+    }
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        //magi.416: until magi.415 the one settings file wrote the default of every row when the screen opened. The rows
+        //are in four files now, so the defaults of all four are written here (only for keys that have no value yet)
+        if (SCREEN_MAIN.equals(screen())) FlagDefaults.writeDefaults(requireContext());
         // Load the preferences from an XML resource
-        addPreferencesFromResource(R.xml.preferences);
+        addPreferencesFromResource(xmlOf(screen()));
         AdoptedFlags.hide(this);   //magi.182: A/B-adopted and retired items are not shown
     }
 
@@ -156,33 +202,37 @@ public class SettingsFragment extends PreferenceFragmentCompat {
 
         // theme preference initialization
         ThemePreference themePreference = (ThemePreference) findPreference("theme");
-        themePreference.initialize(activity);
+        if (themePreference != null) themePreference.initialize(activity);
         // text size applies only to translation history (MessagesAdapter reads AppFontScale.of() on screen resume)
 
         // change microphone sensibility initialization
         SeekBarPreference micSensibilityPreference = (SeekBarPreference) findPreference("micSensibilitySetting");
-        micSensibilityPreference.initialize(activity, SeekBarPreference.MIC_SENSIBILITY_MODE);
+        if (micSensibilityPreference != null) micSensibilityPreference.initialize(activity, SeekBarPreference.MIC_SENSIBILITY_MODE);
 
         // language support option with low quality initialization
         supportLanguagesQualityPreference = (SupportLanguagesQuality) findPreference("languagesNNQualityLow");
-        supportLanguagesQualityPreference.setFragment(this);
+        if (supportLanguagesQualityPreference != null) supportLanguagesQualityPreference.setFragment(this);
 
         // show transcription option initialization
         showOriginalTranscriptionMsgPreference = (ShowOriginalTranscriptionMsgPreference) findPreference("ShowOriginalTranscriptionMsgPreference");
-        showOriginalTranscriptionMsgPreference.setFragment(this);
+        if (showOriginalTranscriptionMsgPreference != null) showOriginalTranscriptionMsgPreference.setFragment(this);
 
         // language support option with low quality tts initialization
+        //magi.416: the rows "languagesQualityLow" and "tts" are no longer in the settings files (retired, AdoptedFlags.HIDDEN):
+        //both lookups give null and are skipped. Putting a row back in a file is enough to have it work again
         supportTtsQualityPreference = (SupportTtsQualityPreference) findPreference("languagesQualityLow");
-        supportTtsQualityPreference.setFragment(this);
+        if (supportTtsQualityPreference != null) supportTtsQualityPreference.setFragment(this);
 
         // languages list initialization
         languagePreference = (LanguagePreference) findPreference("language");
-        languagePreference.setFragment(this);
-        languagePreference.initializeLanguagesList();
+        if (languagePreference != null) {
+            languagePreference.setFragment(this);
+            languagePreference.initializeLanguagesList();
+        }
 
         // link tts settings initialization
         Preference ttsPreference = findPreference("tts");
-        ttsPreference.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
+        if (ttsPreference != null) ttsPreference.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
             @Override
             public boolean onPreferenceClick(Preference preference) {
                 Intent intent = new Intent();
@@ -195,13 +245,22 @@ public class SettingsFragment extends PreferenceFragmentCompat {
 
         // link models manager initialization
         Preference modelsManagerPreference = findPreference("modelsManager");
-        modelsManagerPreference.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
+        if (modelsManagerPreference != null) modelsManagerPreference.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
             @Override
             public boolean onPreferenceClick(Preference preference) {
                 activity.startFragment(SettingsActivity.MODEL_MANAGER, null);
                 return true;
             }
         });
+
+        //magi.416: the rows that open another settings screen (they store nothing)
+        openScreenOnClick("openWords", SCREEN_WORDS);
+        openScreenOnClick("openDisplay", SCREEN_DISPLAY);
+        openScreenOnClick("openAdvanced", SCREEN_ADVANCED);
+
+        //magi.416: "faster Vietnamese translation" (nanoJaVi) is on the first screen, shown only while one of the chosen
+        //languages is Vietnamese. Its key, its default (off) and its listener below are unchanged
+        showVietnameseRow();
 
         // user dictionary (device-only): pick a file with the system picker, validate, store in files/user_dict/
         Preference userDictionaryImport = findPreference("userDictionaryImport");
@@ -396,13 +455,14 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             userDictionaryDelete.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
                 @Override
                 public boolean onPreferenceClick(Preference preference) {
-                    nie.translator.rtranslator.jane.UserDictionary.deleteAll(new java.io.File(activity.getFilesDir(), nie.translator.rtranslator.jane.UserDictionary.DIR_NAME));
-                    nie.translator.rtranslator.plamo.PlamoModels.deleteAdapter(activity.getFilesDir());   //trained on the same private data
-                    //magi.212: PLaMo loaded with the adapter kept using it until the app restarted: closed (opened again,
-                    //without it, by the next translation); the dictionaries are rebuilt by their file stamp
-                    nie.translator.rtranslator.voice_translation.neural_networks.translation.Translator tr = ((nie.translator.rtranslator.Global) activity.getApplication()).getTranslator();
-                    if (tr != null) new Thread(tr::releaseIdleModel, "dictionaryDeleted").start();
-                    new AlertDialog.Builder(activity).setMessage(R.string.user_dictionary_deleted).setPositiveButton(android.R.string.ok, null).show();
+                    //magi.416: asked first (until magi.415 one tap deleted the dictionaries and the adapter at once)
+                    new AlertDialog.Builder(activity)
+                            .setMessage(R.string.user_dictionary_delete_confirm)
+                            .setPositiveButton(R.string.user_dictionary_delete_ok, new DialogInterface.OnClickListener() {
+                                @Override public void onClick(DialogInterface dialog, int which) { deleteUserDictionaries(); }
+                            })
+                            .setNegativeButton(android.R.string.cancel, null)
+                            .show();
                     return true;
                 }
             });
@@ -410,20 +470,71 @@ public class SettingsFragment extends PreferenceFragmentCompat {
 
         // change microphone sensibility initialization
         SeekBarPreference beamSizePreference = (SeekBarPreference) findPreference("BeamSizeSetting");
-        beamSizePreference.initialize(activity, SeekBarPreference.BEAM_SIZE_MODE);
+        if (beamSizePreference != null) beamSizePreference.initialize(activity, SeekBarPreference.BEAM_SIZE_MODE);
 
         // change microphone sensibility initialization
         SeekBarPreference speechTimeoutPreference = (SeekBarPreference) findPreference("SpeechTimeoutSetting");
-        speechTimeoutPreference.initialize(activity, SeekBarPreference.SPEECH_TIMEOUT_MODE);
+        if (speechTimeoutPreference != null) speechTimeoutPreference.initialize(activity, SeekBarPreference.SPEECH_TIMEOUT_MODE);
 
         // change microphone sensibility initialization
         SeekBarPreference prevVoiceDurationPreference = (SeekBarPreference) findPreference("PrevVoiceDurationSetting");
-        prevVoiceDurationPreference.initialize(activity, SeekBarPreference.PREV_VOICE_DURATION_MODE);
+        if (prevVoiceDurationPreference != null) prevVoiceDurationPreference.initialize(activity, SeekBarPreference.PREV_VOICE_DURATION_MODE);
+    }
+
+    private void openScreenOnClick(String key, final String screen) {
+        Preference p = findPreference(key);
+        if (p != null) p.setOnPreferenceClickListener(preference -> { activity.openSettingsScreen(screen); return true; });
+    }
+
+    private void showVietnameseRow() {
+        Preference row = findPreference(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.KEY);
+        if (row != null && activity != null) row.setVisible(vietnameseChosen(activity.getSharedPreferences("default", android.content.Context.MODE_PRIVATE)));
+    }
+
+    //the user's own language is chosen on this same screen: the Vietnamese row follows it at once (a field: the
+    //preferences keep only a weak reference to their listeners)
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener languageListener = (sp, key) -> {
+        if ("language".equals(key) || "firstLanguage".equals(key) || "secondLanguage".equals(key)) showVietnameseRow();
+    };
+
+    /** whether the user's own language or one of the two conversation languages is Vietnamese (codes as Global stores them) */
+    static boolean vietnameseChosen(android.content.SharedPreferences languages) {
+        for (String k : new String[]{"language", "firstLanguage", "secondLanguage"}) {
+            String code = languages.getString(k, null);
+            if (code != null && code.toLowerCase(java.util.Locale.ROOT).startsWith("vi")) return true;
+        }
+        return false;
+    }
+
+    /** the imported dictionaries and the adapter trained on them, deleted (after the user's confirmation) */
+    private void deleteUserDictionaries() {
+        final SettingsActivity a = activity;
+        if (a == null) return;
+        nie.translator.rtranslator.jane.UserDictionary.deleteAll(new java.io.File(a.getFilesDir(), nie.translator.rtranslator.jane.UserDictionary.DIR_NAME));
+        nie.translator.rtranslator.plamo.PlamoModels.deleteAdapter(a.getFilesDir());   //trained on the same private data
+        //magi.212: PLaMo loaded with the adapter kept using it until the app restarted: closed (opened again,
+        //without it, by the next translation); the dictionaries are rebuilt by their file stamp
+        nie.translator.rtranslator.voice_translation.neural_networks.translation.Translator tr = ((nie.translator.rtranslator.Global) a.getApplication()).getTranslator();
+        if (tr != null) new Thread(tr::releaseIdleModel, "dictionaryDeleted").start();
+        if (a.isFinishing() || a.isDestroyed()) return;
+        new AlertDialog.Builder(a).setMessage(R.string.user_dictionary_deleted).setPositiveButton(android.R.string.ok, null).show();
     }
 
     @Override
     public void onResume() {
         super.onResume();
+        //magi.416: the bar names the screen shown (a sub-screen is this same class with another file)
+        if (activity != null && activity.getSupportActionBar() != null) activity.getSupportActionBar().setTitle(titleOf(screen()));
+        if (activity != null) {
+            showVietnameseRow();
+            activity.getSharedPreferences("default", android.content.Context.MODE_PRIVATE).registerOnSharedPreferenceChangeListener(languageListener);
+        }
+    }
+
+    @Override
+    public void onPause() {
+        if (activity != null) activity.getSharedPreferences("default", android.content.Context.MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(languageListener);
+        super.onPause();
     }
 
     @Override

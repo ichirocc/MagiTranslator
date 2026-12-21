@@ -101,4 +101,30 @@
     <color name="tz_error">#B3261E</color>
     <color name="tz_dialog">#FFFFFF</color>
     <color name="tz_dialog_header">#F6F4FA</color>
+    <!-- magi.416: the other speaker-colour pairs of the setting accentPalette (the default pair is tz_a / tz_b above).
+         Each has the same four roles as tz_a/tz_b; contrast numbers in §129 of the device log review. -->
+    <color name="pal_sora_a">#1A5FD0</color>
+    <color name="pal_sora_on_a">#FFFFFF</color>
+    <color name="pal_sora_a_text">#1553BA</color>
+    <color name="pal_sora_a_soft">#E0EAFB</color>
+    <color name="pal_sora_b">#B4500A</color>
+    <color name="pal_sora_on_b">#FFFFFF</color>
+    <color name="pal_sora_b_text">#9C4508</color>
+    <color name="pal_sora_b_soft">#FBE9DC</color>
+    <color name="pal_sakura_a">#C2245C</color>
+    <color name="pal_sakura_on_a">#FFFFFF</color>
+    <color name="pal_sakura_a_text">#AD1F52</color>
+    <color name="pal_sakura_a_soft">#FBE3EC</color>
+    <color name="pal_sakura_b">#2E7D32</color>
+    <color name="pal_sakura_on_b">#FFFFFF</color>
+    <color name="pal_sakura_b_text">#256B29</color>
+    <color name="pal_sakura_b_soft">#E1F2E2</color>
+    <color name="pal_ai_a">#3949AB</color>
+    <color name="pal_ai_on_a">#FFFFFF</color>
+    <color name="pal_ai_a_text">#303F9F</color>
+    <color name="pal_ai_a_soft">#E4E7F8</color>
+    <color name="pal_ai_b">#5C6B12</color>
+    <color name="pal_ai_on_b">#FFFFFF</color>
+    <color name="pal_ai_b_text">#4F5D0E</color>
+    <color name="pal_ai_b_soft">#EDF1D6</color>
 </resources>

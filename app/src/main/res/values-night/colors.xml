@@ -29,4 +29,29 @@
     <color name="tz_dialog_header">#2B2939</color>
     <color name="red">#FFB4AB</color>
     <color name="orange">#F5A868</color>
+    <!-- magi.416: dark values of the accentPalette pairs -->
+    <color name="pal_sora_a">#8AB4FF</color>
+    <color name="pal_sora_on_a">#06204F</color>
+    <color name="pal_sora_a_text">#9CC0FF</color>
+    <color name="pal_sora_a_soft">#172B4D</color>
+    <color name="pal_sora_b">#FFB077</color>
+    <color name="pal_sora_on_b">#3D1A00</color>
+    <color name="pal_sora_b_text">#FFBB8A</color>
+    <color name="pal_sora_b_soft">#40260F</color>
+    <color name="pal_sakura_a">#FF9DBB</color>
+    <color name="pal_sakura_on_a">#4A0A22</color>
+    <color name="pal_sakura_a_text">#FFAAC4</color>
+    <color name="pal_sakura_a_soft">#45182A</color>
+    <color name="pal_sakura_b">#8FD694</color>
+    <color name="pal_sakura_on_b">#0B2E0E</color>
+    <color name="pal_sakura_b_text">#9EDDA2</color>
+    <color name="pal_sakura_b_soft">#1A3A1D</color>
+    <color name="pal_ai_a">#A9B4FF</color>
+    <color name="pal_ai_on_a">#12194F</color>
+    <color name="pal_ai_a_text">#B6BFFF</color>
+    <color name="pal_ai_a_soft">#222848</color>
+    <color name="pal_ai_b">#C6D46A</color>
+    <color name="pal_ai_on_b">#252C00</color>
+    <color name="pal_ai_b_text">#D0DC80</color>
+    <color name="pal_ai_b_soft">#2F3516</color>
 </resources>
