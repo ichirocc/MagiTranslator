@@ -70,6 +70,11 @@ public class StartRouteTest {
         yes(!mayStartService(false, true, TWO, true), "not on a finishing activity");
         yes(!mayStartService(false, false, TEXT, true) && !mayStartService(false, false, NONE, true), "not while the text screen or nothing is shown");
         yes(!mayStartService(false, false, TWO, false), "not without the microphone permission");
+        //magi.420: after Back, a return to the app stays stopped; a launch the user asked for clears it
+        yes(!staysStopped(false, ASK_NONE, false) && !staysStopped(false, ASK_NONE, true), "not stopped: nothing kept");
+        yes(staysStopped(true, ASK_NONE, false), "Recents / re-created activity after Back: stays stopped");
+        yes(!staysStopped(true, ASK_LAUNCH, false) && !staysStopped(true, ASK_CONVERSATION, false), "icon, notification, widget: listens as before");
+        yes(staysStopped(true, ASK_LAUNCH, true), "the task re-opened from Recents through the loading screen: stays stopped");
 
         // microphone permission
         yes(micButton(true, false) == MIC_NOTHING && micButton(true, true) == MIC_NOTHING, "granted: nothing to ask");

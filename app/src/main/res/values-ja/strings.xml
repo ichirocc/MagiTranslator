@@ -437,6 +437,8 @@
     <string name="mode_sheet_note">切り替えると、いまの会話の表示は消えます。</string>
     <string name="text_size_note">会話の文字の大きさです。すぐに変わります。</string>
     <string name="mic_permission_grant">マイクを許可する</string>
+    <string name="conversation_paused_by_back">会話は停止中です。マイクをタップすると再開します。</string>
+    <string name="conversation_resume">再開</string>
     <string name="mic_permission_open_settings">設定を開く</string>
     <string name="mic_permission_blocked">このアプリのマイクがオフになっています。設定を開き、「権限」からマイクを許可してください。</string>
 </resources>

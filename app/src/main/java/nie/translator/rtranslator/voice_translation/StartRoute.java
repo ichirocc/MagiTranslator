@@ -85,6 +85,20 @@ public final class StartRoute {
         return !leaving && !finishing && isVoice(current) && micPermission;
     }
 
+    /**
+     * magi.420: whether the conversation stays stopped after the activity resumes. Back stopped it (stopped, kept in
+     * the process: Global): a return to the app (Recents, or the activity created again while the process lives:
+     * ASK_NONE) shows the conversation paused, and only a tap on a microphone (or 再開) starts listening. A launch
+     * the user asked for (the icon, the notification, the widget: ASK_LAUNCH / ASK_CONVERSATION) behaves as before
+     * magi.420 and clears it, unless that launch was the system re-opening the task from Recents (fromHistory).
+     * After the process died nothing is stored: the app starts fresh as before.
+     */
+    public static boolean staysStopped(boolean stopped, int ask, boolean fromHistory) {
+        if (!stopped) return false;
+        if (fromHistory) return true;
+        return ask == ASK_NONE;
+    }
+
     /** what the button of the "microphone not allowed" panel does */
     public static final int MIC_NOTHING = 0, MIC_ASK = 1, MIC_OPEN_SYSTEM_SETTINGS = 2;
 

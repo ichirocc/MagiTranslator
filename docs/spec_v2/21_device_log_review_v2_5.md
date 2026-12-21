@@ -1936,3 +1936,34 @@ PR #137（503fd4d）で入れた `NeNumberNormalizer`（ネ語の数詞→数字
 | 9 | 発話ログ（`UtteranceTimeline.matches`）が部分一致を両向きに取るため、「はい、わかりました」(u5) と「はい」(u6) が共に認識済みのとき、u6 を捨てると u5 も捨てられ、「はい」の翻訳開始が u5 を拾った | まず正規化後の文の完全一致を探し（新しい方を優先、その1件だけ）、無いときだけ従来の部分一致に戻す。UtteranceTimelineTest に組を追加。ログだけの挙動で翻訳には影響しない |
 
 実機で見ること：ネ→日で「डेढ घण्टा」「सवा दुई बजे」「दुई सय पचास」を話して、訳と「要確認」の有無。会話集の数詞を含む文がこれまでどおり当たるか。
+
+## §133 戻るで止めた会話を、戻ってきても勝手に再開しない（magi.420）
+
+**オーナー判断（2026-12-21）**
+- 会話で戻る（magi.417 の `leaveConversation()`）で聞き取りを止めたあと、最近のアプリ（Recents）やアプリが生きたままの再表示で戻ってきても、マイクを自動で再開しない。利用者がマイクか「再開」を押したときだけ始める（この変更）。
+- `jane.neNumbers` は既定オンのまま（§132）。
+
+**これまで**：戻るは WalkieTalkieService を止めてから `super.onBackPressed()`（新しい Android ではタスクを後ろへ回すだけで、画面は終わらない）。戻ってくると `VoiceTranslationActivity.onStart` が `leaving=false` に戻し、`WalkieTalkieFragment.onStart` → `connectToService()` → `connectToWalkieTalkieService` → `startWalkieTalkieService` で聞き取りが勝手に始まっていた。
+
+**作り**
+| 場所 | 変更 |
+|---|---|
+| `Global` | `conversationStoppedByBack`（プロセスの間だけ保持。保存はしない）。画面が作り直されても残る。プロセスが終われば消え、従来どおり新しく始まる |
+| `VoiceTranslationActivity.leaveConversation` | 印を立てる |
+| `VoiceTranslationActivity.onStart`（画面の onStart より前） | `StartRoute.staysStopped(印, ask, fromHistory)` で印を残すか決める。onNewIntent は onStart より前に来るので、新しい intent の start_mode をここで読む（取り除くのは従来どおり onResume） |
+| `StartRoute.staysStopped` | 印が無ければ false。Recents からの再表示（ask=ASK_NONE、または LoadingActivity 経由でも `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY` 付き）は止めたまま。アイコン・通知・ウィジェット（ASK_LAUNCH / ASK_CONVERSATION）は利用者が求めた起動なので印を消し、従来どおり聞き取る |
+| `LoadingActivity` | 受けた intent が Recents からのとき `from_history` を付けて渡す（画面が終わっていた場合に Recents がタスクを開き直す経路） |
+| `startWalkieTalkieService` / `connectToWalkieTalkieService` | `mayStartService(leaving || 印, …)`：印がある間は何もサービスを起こさない（安全網） |
+| `WalkieTalkieFragment.onStart` | 印があればサービスにつながず、マイクは DEACTIVATED のまま。マイクの許可の枠を「会話は停止中です。マイクをタップすると再開します。」＋「再開」ボタンに使う。言語のチップはサービスが無いので結ばない |
+| `WalkieTalkieFragment.resumeAfterBack` | マイク（DEACTIVATED のときの押下）か「再開」で印を消して `connectToService()`。始まり方は画面を開いたときと同じ |
+
+ほかの画面の行き来（§130）は変えていない。マイクの許可が無いときは従来どおり許可の枠が優先（許可されたあとに停止中の枠になる）。
+
+テスト：`StartRouteTest` に `staysStopped` の4件（印なし／Recents で止めたまま／アイコン・通知・ウィジェットで解除／Recents 経由の LoadingActivity は止めたまま）。CI の純 Java の StartRouteTest は手元の javac で ALL PASSED。Android のビルドと実機は未確認。
+
+実機で見ること：
+1. 会話中に戻る → Recents から戻る：聞き取りが始まらない（通知も出ない）、停止中の枠が出る。マイクを押すと聞き取りが始まる。「再開」でも同じ。
+2. 戻る → アイコン：従来どおり聞き取る。戻る → 通知・ウィジェット：同じ。
+3. 戻る → 画面の回転や開発者オプション「アクティビティを保持しない」で作り直し → Recents：止めたまま。
+4. 戻る → アプリを強制終了 → アイコン：従来どおり。
+5. マイクの許可を外した状態で戻る → Recents：許可の枠が出る（停止中の枠ではない）。許可後に停止中の枠。

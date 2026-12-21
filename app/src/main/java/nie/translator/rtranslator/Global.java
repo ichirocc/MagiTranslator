@@ -114,6 +114,10 @@ public class Global extends Application {
     public boolean isGroupVoiceMode() { return groupVoiceMode; }
 
     public void setGroupVoiceMode(boolean group) { groupVoiceMode = group; }
+    /** magi.420: Back stopped the conversation; kept while the process lives (StartRoute.staysStopped), not stored */
+    private volatile boolean conversationStoppedByBack = false;
+    public boolean isConversationStoppedByBack() { return conversationStoppedByBack; }
+    public void setConversationStoppedByBack(boolean stopped) { conversationStoppedByBack = stopped; }
 
     @Override
     public void onCreate() {

@@ -178,6 +178,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         micPermissionText = view.findViewById(R.id.micPermissionText);
         micPermissionButton = view.findViewById(R.id.micPermissionButton);
         if (micPermissionButton != null) micPermissionButton.setOnClickListener(v -> {
+            if (activity != null && activity.hasMicPermission() && activity.isConversationStoppedByBack()) { resumeAfterBack(); return; }   //magi.420
             if (activity != null && !activity.isFinishing()) activity.requestMicPermission();
         });
         gettingReadyIcon = view.findViewById(R.id.translationGettingReady);
@@ -252,6 +253,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
             @Override
             public void onClick(View v) {
                 //Toast.makeText(activity, getResources().getString(R.string.error_wait_initialization), Toast.LENGTH_SHORT).show();
+                if (activity != null && activity.isConversationStoppedByBack()) resumeAfterBack();   //magi.420: a tap resumes
             }
         };
         final View.OnClickListener micMissingClickListener = new View.OnClickListener() {
@@ -477,11 +479,32 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
     private void updateMicPermissionPanel() {
         if (micPermissionPanel == null || activity == null) return;
         boolean granted = activity.hasMicPermission();
+        if (granted && activity.isConversationStoppedByBack()) {
+            //magi.420: Back stopped the conversation: the same panel says it is paused, its button (or a microphone) resumes
+            micPermissionPanel.setVisibility(View.VISIBLE);
+            if (micPermissionText != null) micPermissionText.setText(R.string.conversation_paused_by_back);
+            if (micPermissionButton != null) micPermissionButton.setText(R.string.conversation_resume);
+            return;
+        }
         micPermissionPanel.setVisibility(granted ? View.GONE : View.VISIBLE);
         if (granted) return;
         boolean blocked = activity.isMicBlocked();
         if (micPermissionText != null) micPermissionText.setText(blocked ? R.string.mic_permission_blocked : R.string.description_permission_walkietalkie);
         if (micPermissionButton != null) micPermissionButton.setText(blocked ? R.string.mic_permission_open_settings : R.string.mic_permission_grant);
+    }
+
+    /**
+     * magi.420: the user resumes the conversation Back stopped: the service starts as when the screen opens (it
+     * listens as it did before Back, in the mode it was in).
+     */
+    private void resumeAfterBack() {
+        if (activity == null || !isAdded() || getView() == null) return;
+        activity.resumeConversationAfterBack();
+        updateMicPermissionPanel();
+        if (started && !connectAsked && activity.hasMicPermission()) {
+            connectAsked = true;
+            connectToService();
+        }
     }
 
     /** the answer to the permission request (also called when it was already granted) */
@@ -551,6 +574,15 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
             deactivateInputs(DeactivableButton.DEACTIVATED_FOR_MISSING_MIC_PERMISSION);
             //the languages can be chosen without the service (they are stored; the service reads them when it starts)
             bindLanguageSelectors();
+            return;
+        }
+        if (activity.isConversationStoppedByBack()) {
+            //magi.420: Back stopped the conversation: coming back does not start listening by itself. The service is
+            //not started; the microphones stay tappable (deactivatedClickListener) and the panel offers 再開.
+            //The language chips are not bound: they talk to the service (null here).
+            connectAsked = false;
+            if (getArguments() != null) getArguments().remove("firstStart");
+            deactivateInputs(DeactivableButton.DEACTIVATED);
             return;
         }
         connectAsked = true;

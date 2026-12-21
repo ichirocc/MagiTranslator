@@ -239,6 +239,8 @@ public class LoadingActivity extends GeneralActivity {
         if(mainIntent != null && mainIntent.hasExtra("start_mode")){
             String mode = mainIntent.getStringExtra("start_mode");
             intent.putExtra("start_mode", mode);
+            //magi.420: the system re-opened the task from Recents (the intent it keeps): not a launch the user asked for
+            if ((mainIntent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) intent.putExtra("from_history", true);
             /* We remove the extra from the activity intent.
             * This is because otherwise, the next time we launch this Activity without an intent, this intent will be used again and again.
             * For this reason, the intent request must be executed only one time for each time it is passed from outside.
@@ -250,6 +252,8 @@ public class LoadingActivity extends GeneralActivity {
             //Not sent when this screen was started from inside the app ("general": the models are loaded again
             //after Android killed the app; "download": the model manager): the screen the user was on comes back.
             intent.putExtra("start_mode", "launch");
+            //magi.420: the system re-opened the task from Recents (the intent it keeps): not a launch the user asked for
+            if (mainIntent != null && (mainIntent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) intent.putExtra("from_history", true);
         }
 
         startActivity(intent, fade().toBundle());   //fade for this launch only (overridePendingTransition is deprecated)

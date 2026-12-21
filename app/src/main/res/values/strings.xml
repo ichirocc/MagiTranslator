@@ -500,6 +500,8 @@
     <string name="mode_sheet_note">Changing the mode clears the conversation shown now.</string>
     <string name="text_size_note">The size of the text in the conversation. It changes right away.</string>
     <string name="mic_permission_grant">Allow the microphone</string>
+    <string name="conversation_paused_by_back">The conversation was stopped. Tap a microphone to resume.</string>
+    <string name="conversation_resume">Resume</string>
     <string name="mic_permission_open_settings">Open settings</string>
     <string name="mic_permission_blocked">The microphone is turned off for this app. Open the settings, choose Permissions, and allow the microphone.</string>
     <string name="text_size_button" translatable="false">Aa</string>

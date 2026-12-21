@@ -160,6 +160,18 @@ public class VoiceTranslationActivity extends GeneralActivity {
     @Override
     protected void onStart() {
         leaving = false;   //before the screens start: the app is shown again, the conversation may connect
+        //magi.420: after Back a return to the app does not start listening by itself. Decided here, before the screen's
+        //onStart reads it (onNewIntent comes before onStart; onResume removes the extras afterwards)
+        if (global != null) {
+            Intent intent = getIntent();
+            int ask = StartRoute.ASK_NONE;
+            boolean fromHistory = false;
+            if (intentIsNew && intent != null) {
+                ask = StartRoute.ask(intent.getStringExtra("start_mode"));
+                fromHistory = intent.getBooleanExtra("from_history", false);
+            }
+            global.setConversationStoppedByBack(StartRoute.staysStopped(global.isConversationStoppedByBack(), ask, fromHistory));
+        }
         super.onStart();
     }
 
@@ -175,6 +187,7 @@ public class VoiceTranslationActivity extends GeneralActivity {
             // removed: a request counts once for each time it is passed from outside
             intent.removeExtra("start_mode");
         }
+        if (intent != null) intent.removeExtra("from_history");   //magi.420: read in onStart
         int ask = intentIsNew ? StartRoute.ask(startMode) : StartRoute.ASK_NONE;
         intentIsNew = false;
         SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
@@ -451,6 +464,7 @@ public class VoiceTranslationActivity extends GeneralActivity {
      */
     public void leaveConversation() {
         leaving = true;
+        global.setConversationStoppedByBack(true);   //magi.420: coming back shows the conversation paused (StartRoute.staysStopped)
         stopWalkieTalkieService();
         super.onBackPressed();
     }
@@ -460,7 +474,7 @@ public class VoiceTranslationActivity extends GeneralActivity {
 
     public void startWalkieTalkieService(Notification notification, final Global.ResponseListener responseListener) {
         //magi.417: see StartRoute.mayStartService (after Back, on a finishing activity, on the text screen, without the permission)
-        if (!StartRoute.mayStartService(leaving, isFinishing(), getCurrentFragmentId(), hasMicPermission())) return;
+        if (!StartRoute.mayStartService(leaving || isConversationStoppedByBack(), isFinishing(), getCurrentFragmentId(), hasMicPermission())) return;
         if(notification == null) notification = buildNotification(WALKIE_TALKIE_FRAGMENT);
         final Intent intent = new Intent(this, WalkieTalkieService.class);
         // initialization of the WalkieTalkieService
@@ -475,8 +489,18 @@ public class VoiceTranslationActivity extends GeneralActivity {
         if(responseListener != null) responseListener.onSuccess();
     }
 
+    /** magi.420: Back stopped the conversation and the user has not resumed it yet */
+    public boolean isConversationStoppedByBack() {
+        return global != null && global.isConversationStoppedByBack();
+    }
+
+    /** magi.420: the user tapped a microphone (or 再開) on the paused conversation */
+    public void resumeConversationAfterBack() {
+        if (global != null) global.setConversationStoppedByBack(false);
+    }
+
     public synchronized void connectToWalkieTalkieService(final VoiceTranslationService.VoiceTranslationServiceCallback callback, final ServiceCommunicatorListener responseListener) {
-        if (!StartRoute.mayStartService(leaving, isFinishing(), getCurrentFragmentId(), hasMicPermission())) return;   //magi.417
+        if (!StartRoute.mayStartService(leaving || isConversationStoppedByBack(), isFinishing(), getCurrentFragmentId(), hasMicPermission())) return;   //magi.417, magi.420
         // possible start of WalkieTalkieService
         startWalkieTalkieService(buildNotification(WALKIE_TALKIE_FRAGMENT), new Global.ResponseListener() {
             @Override
