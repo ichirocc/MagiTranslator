@@ -342,6 +342,13 @@
     <string name="status_translating_short">翻訳</string>
     <string name="preference_title_early_source_bubble">聞き取った日本語を先に表示</string>
     <string name="preference_description_early_source_bubble">認識が終わった時点で、聞き取った文を「…」付きの吹き出しで先に出し、訳ができたら同じ吹き出しに入れます。</string>
+    <string name="instant_row_listening">聞き取り中…</string>
+    <string name="preference_title_instant_row">話し始めたらすぐに行を表示</string>
+    <string name="preference_description_instant_row">オン（標準）：声が始まった時点で「聞き取り中…」の行を出し、聞き取った文と訳を同じ行に入れます。何も聞き取れなかったときは行を消します。オフ：これまでどおり、認識が終わってから行を出します。</string>
+    <string name="preference_title_instant_row_text">先に聞き取った文をその行に表示</string>
+    <string name="preference_description_instant_row_text">オン（標準）：「話し終わりを待つ間に先に聞き取る」がオンのとき、先に聞き取った日本語を薄い文字でその行に出し、確定した文で置き換えます。その設定がオフなら何も変わりません。</string>
+    <string name="preference_title_plamo_vi_draft">日本語⇔ベトナム語：訳を書きながら表示</string>
+    <string name="preference_description_plamo_vi_draft">オン（標準）：日本語⇔ネパール語と同じように、訳を書いている途中から表示します。検査で通らず別のエンジンで訳し直すときは、出していた訳を「…」に戻します。オフ：これまでどおり、訳ができてから表示します。</string>
     <string name="preference_title_mic_noise_suppressor">端末の雑音抑制を使う（評価中）</string>
     <string name="preference_description_mic_noise_suppressor">録音に端末の雑音抑制（NoiseSuppressor）をかけます。騒がしい場所で声を拾いやすくなる場合と、認識が悪くなる場合があります（A/B評価用）。次の録音から効きます（初回の録音の比較をするときは、アプリを完全に終了して開き直してください）。</string>
     <string name="preference_title_ja_fix_draft">ネパール語の草稿を先に出し、日本語を校正(Gemini Nano)</string>

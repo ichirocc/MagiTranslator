@@ -96,6 +96,19 @@
             android:summary="@string/preference_description_early_source_bubble"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="instantRow"
+            android:defaultValue="true"
+            android:title="@string/preference_title_instant_row"
+            android:summary="@string/preference_description_instant_row"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="instantRowText"
+            android:defaultValue="true"
+            android:dependency="instantRow"
+            android:title="@string/preference_title_instant_row_text"
+            android:summary="@string/preference_description_instant_row_text"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="micNoiseSuppressor"
             android:defaultValue="false"
             android:title="@string/preference_title_mic_noise_suppressor"
@@ -152,6 +165,12 @@
             android:defaultValue="false"
             android:title="@string/preference_title_plamo_tight_ja_cap"
             android:summary="@string/preference_description_plamo_tight_ja_cap"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="plamoViDraft"
+            android:defaultValue="true"
+            android:title="@string/preference_title_plamo_vi_draft"
+            android:summary="@string/preference_description_plamo_vi_draft"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="plamoShortHistory"

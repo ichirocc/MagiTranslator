@@ -1,9 +1,9 @@
-# 残件一覧（2026-12-20 更新）
+# 残件一覧（2026-12-21 更新）
 
-## 引き継ぎ（2026-12-20、main = magi.413 / versionCode 439）
-新しい会話はここから読む。直近の修正の詳細は `docs/spec_v2/21_device_log_review_v2_5.md` の §121〜§126。
+## 引き継ぎ（2026-12-21、main = magi.414 / versionCode 440）
+新しい会話はここから読む。直近の修正の詳細は `docs/spec_v2/21_device_log_review_v2_5.md` の §121〜§127。
 
-### 直近に入れたもの（すべて既定オフ・実機で未計測）
+### 直近に入れたもの（magi.413 までは既定オフ。magi.414 は利用者の指示で既定オン。どれも実機で未計測）
 | 版 | 設定キー | 内容 |
 |---|---|---|
 | magi.408 | latencyGuards | 自動モードで10秒を超えた録音を切る／PLaMo が文を落としても HY-MT に切り替えず PLaMo の訳を使う（HY-MT で36秒の待ちを防ぐ） |
@@ -13,6 +13,11 @@
 | magi.411 | なし（常に有効） | 検査が正しい訳を止める文を 68→52 に減らす（#28、§124）。辞書の食い違い110組を分類（#36、アプリの動作は変わらない） |
 | magi.412 | なし（常に有効） | magi.411 のレビューで見つけた3点（6か月半→半年、-नू の自問、全角空白・NBSP の扱い。§125）。実機では未確認 |
 | magi.413 | speculateStabilityLog | 計測のみ：speculateAsr が先に聞き取った文の前半が、録音の終わりで確定した文にどれだけ残ったか、どれだけ早く出たかを数値だけログに残す（§126）。認識・翻訳・表示は変えない。speculateAsr に依存 |
+| magi.414 | instantRow（既定オン） | 声が始まった時点で「聞き取り中…」の行を出し、聞き取った文と訳を同じ行に入れる。訳さないときは行を消す（消える経路は §127 の表）。オフで magi.413 と同じ |
+| magi.414 | instantRowText（既定オン、instantRow に依存） | speculateAsr がオンのときだけ、先読みの日本語を薄い文字でその行に出す。speculateAsr は既定オフのままなので、既定の設定では何も変わらない |
+| magi.414 | plamoViDraft（既定オン） | 日本語⇔ベトナム語の PLaMo の訳を書きながら出す。検査で通らず HY-MT に回るときは出した訳を「…」に戻す |
+| magi.414 | なし（常に有効） | 一覧の追加・移動のアニメーションをやめる（途中の訳が捨てられない）／長い発話を文ごとに訳す間、訳し終えた文を途中表示に残す／日⇔越でも PLaMo を画面の開始時に読み込む |
+| magi.414 | なし（常に出る） | ログ `timeline`：1発話につき1行（声の始まり→行→先読みの文→話し終わり→認識→訳の最初の文字→訳の確定、結果）。読み方は §127 |
 
 ### 実機での計測待ち（利用者にお願いする）
 | # | 項目 | やること | 見るログ |
@@ -23,6 +28,18 @@
 | H4 | mic_ab | テレビの音が大きい場面で録音する。静かな室内では閾値（96〜145）が B の上限1200に届かず、A=B になるのは仕様 | `mic_ab gate` |
 | H5 | speechTimeout | 任意：既定の1300ミリ秒（`Recorder.DEFAULT_SPEECH_TIMEOUT_MILLIS`）から700ミリ秒に下げて試す | timeline |
 | H6 | speculateStabilityLog | H1 と同じ条件で、speculateAsr と一緒にオンにして10〜20分使う（parakeetFirstDual もオン）。途中で少し間を置いて話し続ける場面を含める | `speculate: stability:` の hit=0 の行の half・lead_ms・after_voice_ms（読み方は §126）。話している途中に文を出す価値があるかの判断材料 |
+
+### magi.414 を実機で最初に見ること
+Android のビルドはこの作業では行っていない（CI の Release Build が最初の確認）。実機では次の順で見る。
+| # | 見ること | 見るログ・画面 | おかしいとき |
+|---|---|---|---|
+| I1 | 「聞き取り中…」の行が残らないか | 話し終えて数秒後に薄い行が残っていないか。`instant_row : shown` の数 ＝ `taken over` ＋ `removed` の数 | `removed … why=nothing_expected` が多い＝通知が抜けた経路がある。設定「話し始めたらすぐに行を表示」をオフにすれば magi.413 の動きに戻る |
+| I2 | 行が重複しないか | 1つの発話に吹き出しが2つ（「聞き取り中…」と文）出ていないか。`taken over id=N` の直後に同じ文の `early_bubble id=` が別の番号で出ていないか | 同上 |
+| I3 | テレビなどの音で行が出ては消えないか | `timeline` の `outcome=discarded:empty`／`no_recognition` の数 | 目障りなら I1 と同じくオフにする |
+| I4 | 日⇔越で訳を取り下げた回数 | `plamo_vi : draft withdrawn: HY-MT used` の数、`timeline` の `withdrawn=1` | 多ければ `plamoViDraft` をオフにする（読める訳が「…」に戻るのは読みにくい） |
+| I5 | 体感の待ち時間 | `timeline` の `end_to_final`、`draft`（訳の最初の文字）、`plamo_vi : first draft after N ms` | - |
+| I6 | 一覧の見え方 | アニメーション無しで唐突でないか、中央の行の位置、薄い斜体 | レイアウトは `component_message_listening.xml` |
+| I7 | 起動直後の日⇔越 | `plamo : preload done in N ms … pair=ja-vi` と最初の `plamo_vi : … in N ms` | - |
 
 ### アプリでは直せない（理由つき）
 - テレビ・広告の音声：本物の人の声なので、話者を見分ける仕組みがないと区別できない。
@@ -37,7 +54,7 @@
 - 1タスク1ブランチ（名前は `claude/` で始める。そうしないと CI が走らない）。PR は作らない。修正は §として上記の docs に記録する。
 - アプリを変えたら versionName `3.0.0-magi.NNN` と versionCode を上げる。docs だけの変更では上げない。
 - ブランチの Release Build が成功してから main にマージし、main の CI も確認する。別の会話も main に push するので、最新の版と §番号を先に確認する。
-- 新機能は既定オフで入れ、計測してから採用する。役目を終えたフラグは AdoptedFlags に移す。
+- 新機能は既定オフで入れ、計測してから採用する。役目を終えたフラグは AdoptedFlags に移す。利用者が既定オンを直接指示したもの（magi.414 の instantRow・instantRowText・plamoViDraft）は例外で、理由を §に書く。
 - アプリに読み上げ（TTS）機能は無い。「トランシーバモード」は無い（WalkieTalkieFragment はクラス名だけ）。
 - APIキー・個人データ・利用者や家族の実名をリポジトリに入れない。
 

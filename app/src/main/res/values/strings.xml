@@ -394,6 +394,13 @@
     <string name="status_translating_short">MT</string>
     <string name="preference_title_early_source_bubble">Show the heard sentence first</string>
     <string name="preference_description_early_source_bubble">As soon as recognition ends, the heard sentence is shown in a bubble with \u2026; the translation fills the same bubble when it is ready.</string>
+    <string name="instant_row_listening">Listening\u2026</string>
+    <string name="preference_title_instant_row">Show a row as soon as speech starts</string>
+    <string name="preference_description_instant_row">On (default): a \"Listening\u2026\" row appears when a voice starts; the heard sentence and its translation then fill the same row, and the row is taken away when nothing was recognised. Off: the row appears when recognition ends, as before.</string>
+    <string name="preference_title_instant_row_text">Show text heard ahead in that row</string>
+    <string name="preference_description_instant_row_text">On (default): with \"Recognise while waiting for the end\" on, the Japanese heard ahead is shown dimmed in the row until the confirmed sentence replaces it. Without that setting nothing changes.</string>
+    <string name="preference_title_plamo_vi_draft">Japanese\u2194Vietnamese: show the translation while it is written</string>
+    <string name="preference_description_plamo_vi_draft">On (default): the translation appears word by word, as Japanese\u2194Nepali already does. When its check fails and another engine translates, the text shown is taken back (\u2026). Off: shown only when complete, as before.</string>
     <string name="preference_title_mic_noise_suppressor">Device noise suppression (under evaluation)</string>
     <string name="preference_description_mic_noise_suppressor">The device\'s noise suppressor (NoiseSuppressor) on the recording. It may pick up speech better in noisy places, or make recognition worse (for A/B evaluation). Takes effect from the next recording (to compare the first recording, close the app completely and open it again).</string>
     <string name="preference_title_ja_fix_draft">Nepali draft first, then proofread Japanese (Gemini Nano)</string>

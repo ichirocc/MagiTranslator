@@ -718,6 +718,7 @@ public class Recognizer extends NeuralNetworkApi {
                 dumpAudio(polled);
                 android.util.Log.i("result", "result (" + (polled.androidAsr ? "android" : "gemini") + "): " + nie.translator.rtranslator.tools.PrivacyLog.text(g));
                 if ("ja".equals(bareLanguage(polled.languageCode))) rememberJa(JaCareAsrFix.fix(g));   //word hints for a later part that Whisper recognises (Japanese only: magi.163 desk review)
+                answerEngine = polled.androidAsr ? "android" : "gemini";   //magi.414
                 notifyResult(g, polled.languageCode, 0, true);
                 polled = null;
             }
@@ -1846,6 +1847,7 @@ public class Recognizer extends NeuralNetworkApi {
 
     private void emitNeResult(DataContainer data, String text, double score) {
         if (madeUpAnyEngine("whisper ne", text, data.data)) text = UNDEFINED_TEXT;   //magi.299
+        answerEngine = "whisper_ne";   //magi.414
         if (data.reportAsMulti) {
             //magi.218: the recognizer chose Nepali, so the other row is not reported: the service's language detection
             //could not place a short Nepali text and translated the other row, the low-confidence Japanese the Nepali
@@ -2089,6 +2091,7 @@ public class Recognizer extends NeuralNetworkApi {
         }
         compareFromParakeet = true;   //for the comparison with Gemini (no prompt: not judged as copying the previous part)
         try {
+            answerEngine = "parakeet";   //magi.414
             notifyResult(text, data.languageCode, r.score, true);
         } finally {
             compareFromParakeet = false;
@@ -2671,6 +2674,31 @@ public class Recognizer extends NeuralNetworkApi {
         }
     }
 
+    // ---- magi.414: for the screen's listening row and the "timeline" log line ----
+    /** magi.414: Japanese heard ahead of the end of speech (speculate), when Parakeet is as sure of it as it must be
+     *  to be taken first; called on the recognizer thread. The text goes to the screen only, never to the log */
+    public interface HeardAheadListener { void onHeardAhead(String text, long token); }
+
+    private volatile HeardAheadListener heardAheadListener;
+
+    public void setHeardAheadListener(HeardAheadListener l) { heardAheadListener = l; }
+
+    public void clearHeardAheadListener(HeardAheadListener l) { if (heardAheadListener == l) heardAheadListener = null; }
+
+    /** magi.414: the engine whose text the answer being given carries (recognizer thread, set just before an answer) */
+    private String answerEngine = null;
+    private volatile String lastAnswerEngine = "-";
+
+    /**
+     * magi.414: which recogniser wrote the answer being delivered: parakeet, whisper, whisper_ne (the Nepali model),
+     * whisper+parakeet (two rows, the Japanese one by Parakeet), gemini, android, or none (nothing recognised). For the
+     * listeners, inside their callback. With the comparison settings on (asrCompareJa) it names the engine that ran
+     * last, not the one the comparison chose.
+     */
+    public String lastAnswerEngine() { return lastAnswerEngine; }
+
+    private static boolean nothing(String text) { return text == null || UNDEFINED_TEXT.equals(text); }
+
     /**
      * magi.409 (setting speculateAsr): an automatic two-language recording (Japanese and another language) heard by
      * Parakeet as soon as it went quiet, while the recorder waits for its end. Run only with nothing else to recognise,
@@ -2715,6 +2743,14 @@ public class Recognizer extends NeuralNetworkApi {
                 }
                 android.util.Log.i("speculate", "heard ahead: " + data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0]
                         + " ms of audio in " + speculatedMs + " ms" + (r == null ? ", no result" : ""));
+                //magi.414: shown in the listening row as not confirmed, by the rule that lets Parakeet's text be taken
+                //first (parakeetFirstInDual): sure, Japanese script, no noise, not far too few letters for the audio
+                HeardAheadListener heard = heardAheadListener;
+                if (heard != null && r != null && r.text != null && !r.text.isEmpty() && r.score >= ParakeetJa.FIRST_DUAL_MIN_SCORE
+                        && japaneseScript(r.text) && !PhraseSplit.isNoise(r.text, r.score)
+                        && !sparse(r.text, data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0])) {
+                    try { heard.onHeardAhead(r.text, token); } catch (RuntimeException ignored) { }
+                }
             }
         });
     }
@@ -2790,6 +2826,7 @@ public class Recognizer extends NeuralNetworkApi {
         rememberJa(JaCareAsrFix.fix(p));
         dualParakeet = null;   //the row is Parakeet's already
         boolean first = "ja".equals(bareLanguage(d.languageCode));
+        answerEngine = "parakeet";   //magi.414
         if (first) notifyMultiResult(p, d.languageCode, r.score, UNDEFINED_TEXT, d.languageCode2, 0);
         else notifyMultiResult(UNDEFINED_TEXT, d.languageCode, 0, p, d.languageCode2, r.score);
         return true;
@@ -2896,6 +2933,9 @@ public class Recognizer extends NeuralNetworkApi {
             shadowWhisperMs = SystemClock.elapsedRealtime() - shadowStart;
         }
         if (isFinal) nie.translator.rtranslator.tools.Timeline.recognised(System.currentTimeMillis(), text);   //magi.220
+        //magi.414: the engine of this answer, for the listeners (Whisper unless a path above named another)
+        lastAnswerEngine = nothing(text) ? "none" : answerEngine != null ? answerEngine : "whisper";
+        answerEngine = null;
         for (RecognizerListener callback : callbacks) {   //a snapshot: removals during the walk do not skip or overflow
             callback.onSpeechRecognizedResult(text, languageCode, confidenceScore, isFinal);
         }
@@ -2978,6 +3018,10 @@ public class Recognizer extends NeuralNetworkApi {
         if ("ja".equals(bareLanguage(languageCode1)) && !gone1 && (gone2 || confidenceScore1 >= confidenceScore2)) rememberContext(text1, languageCode1, confidenceScore1);
         else if ("ja".equals(bareLanguage(languageCode2)) && !gone2 && (gone1 || confidenceScore2 > confidenceScore1)) rememberContext(text2, languageCode2, confidenceScore2);
         nie.translator.rtranslator.tools.Timeline.recognised(System.currentTimeMillis(), text1, text2);   //magi.220
+        //magi.414: the engine of this answer, for the listeners
+        lastAnswerEngine = nothing(text1) && nothing(text2) ? "none" : answerEngine != null ? answerEngine
+                : jaReplaced ? "whisper+parakeet" : "whisper";
+        answerEngine = null;
         for (RecognizerMultiListener callback : multiCallbacks) {
             callback.onSpeechRecognizedResult(text1, languageCode1, confidenceScore1, text2, languageCode2, confidenceScore2);
         }
@@ -2985,6 +3029,8 @@ public class Recognizer extends NeuralNetworkApi {
 
     private void notifyError(int[] reasons, long value) {
         nie.translator.rtranslator.tools.Timeline.recognised(System.currentTimeMillis());   //magi.220: the part is answered
+        lastAnswerEngine = "none";   //magi.414
+        answerEngine = null;
         for (RecognizerListener callback : callbacks) {
             callback.onError(reasons, value);
         }

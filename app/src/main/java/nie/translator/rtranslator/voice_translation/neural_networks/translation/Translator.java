@@ -548,8 +548,33 @@ public class Translator extends NeuralNetworkApi {
         return k;
     }
 
+    /** magi.414 setting plamoViDraft (on by default): ja<->vi by PLaMo shows its text while it is written, as ja<->ne does */
+    public static final String KEY_PLAMO_VI_DRAFT = "plamoViDraft";
+
+    /** magi.414: result IDs whose first engine (PLaMo) was tried and not used, so another engine answered; for the
+     *  "timeline" log line (outcome=fallback). The last few only */
+    private final java.util.ArrayDeque<Long> fallbackIds = new java.util.ArrayDeque<>();
+
+    private void noteFallback(long resultId) {
+        synchronized (fallbackIds) {
+            fallbackIds.addLast(resultId);
+            while (fallbackIds.size() > 16) fallbackIds.pollFirst();
+        }
+    }
+
+    /** magi.414: whether the result with this ID came from another engine after PLaMo's answer was not used */
+    public boolean wasFallback(long resultId) {
+        synchronized (fallbackIds) { return fallbackIds.contains(resultId); }
+    }
+
+    /** magi.414: Japanese and Vietnamese, either way round */
+    static boolean jaVi(String a, String b) {
+        return ("ja".equals(a) && "vi".equals(b)) || ("vi".equals(a) && "ja".equals(b));
+    }
+
+    /** @param draft magi.414: gets the text so far while it is written (cleaned as the result is), null: none */
     @Nullable
-    private String translateJaViWithPlamo(String text, String src, String tgt) {
+    private String translateJaViWithPlamo(String text, String src, String tgt, @Nullable java.util.function.Consumer<String> draft) {
         java.io.File model = nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir());
         if (model == null) return null;
         try {
@@ -561,7 +586,9 @@ public class Translator extends NeuralNetworkApi {
                     .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.TIGHT_JA_CAP_KEY, false))   //magi.351
                 maxTokens = nie.translator.rtranslator.jane.PlamoTranslator.maxTokens(text, true, true);
             //magi.337: the times the Japanese says one phrase in a row (走る、走る、走る): the loop guard lets the Vietnamese repeat it
-            String out = plamoEngine.complete(nie.translator.rtranslator.jane.PlamoTranslator.SLOT_RETRY, prompt, maxTokens, null,
+            String out = plamoEngine.complete(nie.translator.rtranslator.jane.PlamoTranslator.SLOT_RETRY, prompt, maxTokens,
+                    draft == null ? null : part -> draft.accept(nie.translator.rtranslator.jane.PlamoPrompt.clean(
+                            java.text.Normalizer.normalize(part, java.text.Normalizer.Form.NFC))),   //as PlamoTranslator.complete
                     "ja".equals(src) ? nie.translator.rtranslator.jane.ir.Traps.jaRepeats(text) : 0,
                     nie.translator.rtranslator.jane.PlamoPrompt.STOPS);
             out = out == null ? "" : out.trim();
@@ -747,7 +774,11 @@ public class Translator extends NeuralNetworkApi {
     }
 
     public void preloadJaNe(CustomLocale a, CustomLocale b) {
-        if (preloadTried || warm || preloading || a == null || b == null || !isJaNePair(a, b)) return;
+        //magi.414: also for ja<->vi when PLaMo translates it (the first ja-vi sentence opened the model while the
+        //speaker waited). Asked here, not in preloadJaVi: that one returns when HY-MT is not installed, and PLaMo
+        //serves ja-vi without it. Only the model open and its pages are saved: the header read below is ja->ne's
+        final boolean viPair = a != null && b != null && jaVi(a.getCode(), b.getCode());
+        if (preloadTried || warm || preloading || a == null || b == null || !(isJaNePair(a, b) || (viPair && plamoForJaVi()))) return;
         if (nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir(), false) == null) return;
         if (translationLock.isLocked()) return;   //magi.187 desk check: busy, the next poll (0.5 s) asks again; no thread each time
         preloadTried = true;   //once: a skipped or failed preload leaves it to the first translation, as before
@@ -764,7 +795,8 @@ public class Translator extends NeuralNetworkApi {
                 if (pt != null) {
                     pt.warmHeader();
                     warm = true;
-                    Log.i("plamo", "preload done in " + (android.os.SystemClock.elapsedRealtime() - t0) + "ms model=" + model.getName());
+                    Log.i("plamo", "preload done in " + (android.os.SystemClock.elapsedRealtime() - t0) + "ms model=" + model.getName()
+                            + " pair=" + (viPair ? "ja-vi" : "ja-ne"));
                 } else {
                     Log.i("plamo", "preload skipped: no model or not enough memory");
                 }
@@ -791,7 +823,7 @@ public class Translator extends NeuralNetworkApi {
 
     public void preloadJaVi(CustomLocale a, CustomLocale b) {
         if (preloadJaViTried || a == null || b == null) return;
-        boolean jaVi = ("ja".equals(a.getCode()) && "vi".equals(b.getCode())) || ("vi".equals(a.getCode()) && "ja".equals(b.getCode()));
+        boolean jaVi = jaVi(a.getCode(), b.getCode());
         if (jaVi && !plamoViLogged) { plamoViLogged = true; Log.i("plamo_vi", "ja-vi pair: PLaMo " + plamoViStatus()); }   //magi.296: at the screen's start
         if (!jaVi || !isHyMtDownloaded() || mode == HY_MT) return;
         if (plamoForJaVi()) { preloadJaViTried = true; Log.i("translation", "ja-vi: PLaMo translates, HY-MT not preloaded"); return; }   //magi.294
@@ -2062,6 +2094,7 @@ public class Translator extends NeuralNetworkApi {
                     plamoDraft = null;
                 }
                 plamoMs = System.currentTimeMillis() - plamoT0;
+                if (plamoDirect == null) noteFallback(draftID);   //magi.414: for the "timeline" line
                 ticket.throwIfCancelled();
             }
             //magi.294: Japanese <-> Vietnamese not answered by Nano or the phrase table: PLaMo before HY-MT; the user's
@@ -2073,9 +2106,35 @@ public class Translator extends NeuralNetworkApi {
                     && !(global.isUseTranslationDictionaries() && performDictionaryTranslation(textToTranslate, inputLanguage, outputLanguage) != null)
                     && !(global.isUseTatoeba() && performTatoebaTranslation(textToTranslate, inputLanguage, outputLanguage) != null)) {
                 long plamoT0 = System.currentTimeMillis();
-                plamoDirect = translateJaViWithPlamo(textToTranslate, inputLanguage.getCode(), outputLanguage.getCode());
+                //magi.414 (setting plamoViDraft): the text is shown while it is written, under this result's ID
+                //(isFinal=false), as the ja<->ne drafts above: not an empty one, none after a cancel, one per 100 ms.
+                //The consumer runs inside the engine's call on this thread: it only decides and posts
+                final nie.translator.rtranslator.tools.DraftThrottle viDrafts = new nie.translator.rtranslator.tools.DraftThrottle(100);
+                final long viDraftID = rid();
+                final CustomLocale viIn = inputLanguage, viOut = outputLanguage;
+                final long viT0 = android.os.SystemClock.uptimeMillis();
+                final java.util.function.Consumer<String> viDraft = !androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                        .getBoolean(KEY_PLAMO_VI_DRAFT, true) ? null : viPart -> {
+                    boolean viFirst = !viDrafts.shown();
+                    if (!viDrafts.accept(viPart, ticket.isCancelled(), android.os.SystemClock.uptimeMillis())) return;
+                    if (viFirst) Log.i("plamo_vi", "first draft after " + (viDrafts.firstAt() - viT0) + " ms");
+                    if (responseListener != null) mainHandler.post(() -> { if (!ticket.isCancelled()) responseListener.onTranslatedText(shownText, viPart, null, viDraftID, false, TranslateListener.ResultType.NORMAL, viIn, viOut); });
+                    else mainHandler.post(() -> { if (!ticket.isCancelled()) notifyResult(shownText, viPart, null, viDraftID, false, TranslateListener.ResultType.NORMAL, viIn, viOut); });
+                };
+                plamoDirect = translateJaViWithPlamo(textToTranslate, inputLanguage.getCode(), outputLanguage.getCode(), viDraft);
                 plamoMs = System.currentTimeMillis() - plamoT0;
                 plamoViUsed = plamoDirect != null;
+                if (plamoDirect == null) {
+                    noteFallback(viDraftID);   //for the "timeline" line: another engine answers
+                    //PLaMo's answer was not used (a sentence dropped, a number lost, empty, an error) and HY-MT translates,
+                    //which took 20-36 s on the device: a draft already on screen is taken back ("…" again, the same ID),
+                    //so the rejected text is not read for that long
+                    if (viDrafts.shown() && !ticket.isCancelled()) {
+                        Log.i("plamo_vi", "draft withdrawn: HY-MT used");
+                        if (responseListener != null) mainHandler.post(() -> { if (!ticket.isCancelled()) responseListener.onTranslatedText(shownText, "\u2026", null, viDraftID, false, TranslateListener.ResultType.NORMAL, viIn, viOut); });
+                        else mainHandler.post(() -> { if (!ticket.isCancelled()) notifyResult(shownText, "\u2026", null, viDraftID, false, TranslateListener.ResultType.NORMAL, viIn, viOut); });
+                    }
+                }
                 ticket.throwIfCancelled();
             }
             if (tatoebaJaNe != null) {

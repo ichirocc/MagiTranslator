@@ -278,6 +278,62 @@ public class PlamoTest {
         ts.translate("はい。", "ja", "ne");
         check(drafts.isEmpty(), "no listener, no drafts");
 
+        // ---- magi.414: a long turn going sentence by sentence keeps the sentences already written in the draft ----
+        final class Scripted implements TextCompletion {
+            final List<String> outputs;
+            Scripted(String... o) { outputs = new ArrayList<>(Arrays.asList(o)); }
+            @Override public String complete(String prompt, int maxTokens, String... stops) { throw new AssertionError(); }
+            @Override public String complete(int slot, String prompt, int maxTokens, java.util.function.Consumer<String> draft, String... stops) {
+                String out = outputs.isEmpty() ? "अन्त।" : outputs.remove(0);
+                if (draft != null) for (int k = 1; k <= out.length(); k++) draft.accept(out.substring(0, k));
+                return out;
+            }
+            @Override public String complete(int slot, String prompt, int maxTokens, String... stops) {
+                return complete(slot, prompt, maxTokens, (java.util.function.Consumer<String>) null, stops);
+            }
+        }
+        String turn414 = "今日は朝から利用者さんの体調を確認しました。昼ご飯のあとで一緒に散歩に行きました。夕方には家族の方が面会に来られます。";
+        PlamoTranslator tl = new PlamoTranslator(new Scripted("एक।", "दुई।", "तीन।"), Glossary.withDefaults());
+        List<String> ld = new ArrayList<>();
+        tl.setDraftListener(ld::add);
+        tl.translate(turn414, "ja", "ne");
+        check(ld.contains("एक।") && ld.contains("एक। दुई।") && ld.contains("एक। दुई। तीन।"), "the draft keeps the earlier sentences: " + ld.size() + " drafts");
+        int shrink = 0;
+        for (int k = 1; k < ld.size() && ld.get(k).startsWith("एक। "); k++) if (ld.get(k).length() < ld.get(k - 1).length()) shrink++;
+        check(shrink == 0, "the draft only grows while the sentences are written");
+        // a sentence left empty: by-sentence is given up and the whole turn is drawn without the old sentences in front
+        PlamoTranslator te = new PlamoTranslator(new Scripted("एक।", "", "पूरा अनुवाद भयो।"), Glossary.withDefaults());
+        List<String> ed = new ArrayList<>();
+        te.setDraftListener(ed::add);
+        te.translate(turn414, "ja", "ne");
+        boolean stale = false;
+        for (String d : ed) if (d.startsWith("एक। ") ) stale = true;
+        check(ed.contains("पूरा अनुवाद भयो।") && !stale, "given up: the next draft has no stale sentence in front");
+        // the model throwing in the middle: the next translation's draft starts clean
+        final class Throwing implements TextCompletion {
+            int n = 0;
+            @Override public String complete(String prompt, int maxTokens, String... stops) { throw new AssertionError(); }
+            @Override public String complete(int slot, String prompt, int maxTokens, java.util.function.Consumer<String> draft, String... stops) throws java.io.IOException {
+                n++;
+                if (n == 2) throw new java.io.IOException("engine closed");
+                String out = n == 1 ? "एक।" : "हो।";
+                if (draft != null) for (int k = 1; k <= out.length(); k++) draft.accept(out.substring(0, k));
+                return out;
+            }
+            @Override public String complete(int slot, String prompt, int maxTokens, String... stops) throws java.io.IOException {
+                return complete(slot, prompt, maxTokens, (java.util.function.Consumer<String>) null, stops);
+            }
+        }
+        PlamoTranslator tt = new PlamoTranslator(new Throwing(), Glossary.withDefaults());
+        List<String> td = new ArrayList<>();
+        tt.setDraftListener(td::add);
+        try { tt.translate(turn414, "ja", "ne"); } catch (Exception expected) { }
+        td.clear();
+        try { tt.translate("はい。", "ja", "ne"); } catch (Exception ignored) { }
+        boolean stale2 = false;
+        for (String d : td) if (d.startsWith("एक।")) stale2 = true;
+        check(!stale2, "after an error: the next translation's draft has no stale sentence in front (" + td.size() + " drafts)");
+
         // CPU features line of /proc/cpuinfo
         check(CpuFeatures.hasAll("fp asimd evtstrm aes asimddp sha512 i8mm bf16", "asimddp", "i8mm"), "features found");
         check(!CpuFeatures.hasAll("fp asimd asimddp", "asimddp", "i8mm"), "missing i8mm detected");

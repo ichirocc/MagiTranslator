@@ -18,6 +18,8 @@ public final class FlagDefaults {
     /** the evaluated switches (settings screen order) */
     public static final String[] KEYS = {
             "earlySourceBubble", "micNoiseSuppressor",
+            //magi.414: on by default (the owner's instruction); the button sets them back to on
+            "instantRow", "instantRowText", "plamoViDraft",
             //magi.378 (desk check of the A/B): the switches added since magi.221 were not reset, though the button says
             //the recognition and translation switches go back to their defaults (an evaluation after it kept them on)
             "parakeetJa", "parakeetNameBoost", "asrContextTerms", "jaTransferContext", "plamoBusyLastTurn", "plamoTightJaCap",

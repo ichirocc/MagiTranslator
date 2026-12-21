@@ -29,7 +29,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
-import androidx.recyclerview.widget.DefaultItemAnimator;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -75,15 +74,12 @@ public abstract class VoiceTranslationFragment extends Fragment implements Micro
         LinearLayoutManager layoutManager = new LinearLayoutManager(activity);
         layoutManager.setStackFromEnd(true);
         mRecyclerView.setLayoutManager(layoutManager);
-        mRecyclerView.setItemAnimator(new DefaultItemAnimator(){
-            @Override
-            public boolean animateChange(RecyclerView.ViewHolder oldHolder, RecyclerView.ViewHolder newHolder, int fromX, int fromY, int toX, int toY) {
-                dispatchChangeFinished(oldHolder, true);
-                dispatchChangeFinished(newHolder, false);
-                return false;   //magi.212: finished already (true asks for a later runPendingAnimations of nothing)
-            }
-        });
-        //mRecyclerView.setItemAnimator(null);
+        //magi.414: no item animations. A new bubble was faded in after the others had moved (the recognised sentence
+        //became visible late), and while a move ran every draft was skipped (WalkieTalkieFragment.onMessage drops a
+        //draft while the list animates), so written text came in jumps at each line wrap. Earlier workarounds:
+        //magi.212 (the change animation ended at once), magi.191 (the first fill of an early bubble always applied).
+        //getItemAnimator() is null from here on; every use checks for it
+        mRecyclerView.setItemAnimator(null);
         mRecyclerView.setHasFixedSize(true);
     }
 

@@ -57,6 +57,8 @@ import nie.translator.rtranslator.voice_translation.FullScreenTextActivity;
 public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     private static final int MINE = 0;
     private static final int NON_MINE = 1;
+    /** magi.414: the listening row while the speaker is not known (in the middle) */
+    private static final int UNKNOWN_SIDE = 2;
     private ArrayList<GuiMessage> messages = new ArrayList<>();
     private Callback callback;
     private long playingMessageID = -1;
@@ -85,6 +87,8 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                 return new SendHolder(LayoutInflater.from(parent.getContext()), parent);
             case NON_MINE:
                 return new ReceivedHolder(LayoutInflater.from(parent.getContext()), parent);
+            case UNKNOWN_SIDE:
+                return new ListeningHolder(LayoutInflater.from(parent.getContext()), parent);
         }
         return new SendHolder(LayoutInflater.from(parent.getContext()), parent);  // to not return null
     }
@@ -111,7 +115,9 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     @Override
     public int getItemViewType(int position) {
         GuiMessage message = messages.get(position);
-        if (message.isMine()) {
+        if (message.getState() != GuiMessage.STATE_NORMAL && message.isSideUnknown()) {
+            return UNKNOWN_SIDE;   //magi.414
+        } else if (message.isMine()) {
             return MINE;
         } else {
             return NON_MINE;
@@ -253,6 +259,13 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         }
     }
 
+    /** magi.414: the listening row in the middle (the speaker is not known yet): the send layout's views, centred */
+    private static class ListeningHolder extends MessageHolder {
+        ListeningHolder(LayoutInflater inflater, ViewGroup parent) {
+            super(inflater.inflate(R.layout.component_message_listening, parent, false));
+        }
+    }
+
     private static abstract class MessageHolder extends RecyclerView.ViewHolder {
         @Nullable
         protected GuiMessage message;
@@ -344,6 +357,14 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             small.setTypeface(null, android.graphics.Typeface.NORMAL);
             big.setTextColor(mainColors);
             small.setTextColor(subColors);
+            //magi.414: a listening row or text heard ahead is not confirmed: dimmed and slanted (a recycled row is set back)
+            boolean provisional = message.getState() != GuiMessage.STATE_NORMAL;
+            if (provisional) {
+                big.setTypeface(null, android.graphics.Typeface.BOLD_ITALIC);
+                small.setTypeface(null, android.graphics.Typeface.ITALIC);
+            }
+            text.setAlpha(provisional ? PROVISIONAL_ALPHA : 1f);
+            originalTextToBeTranslated.setAlpha(provisional ? PROVISIONAL_ALPHA : 1f);
             if (timeView != null) timeView.setText(timeLabel(message.getTime()));
             // Bind message text
             setText(message.getMessage().getTextToTranslate(), message.getMessage().getText());
@@ -355,6 +376,7 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             GuiTools.setTextLanguageInfoForAccessibility(text, message.getContentLanguage());
         }
 
+        private static final float PROVISIONAL_ALPHA = 0.55f;
         private static final float JA_SCALE = 1.15f;
         private static final float OTHER_SCALE = 0.95f;
 

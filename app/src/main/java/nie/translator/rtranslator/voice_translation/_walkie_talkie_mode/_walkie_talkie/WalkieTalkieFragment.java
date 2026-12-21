@@ -911,6 +911,9 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
             mAdapter.removeMessage(messageID);
         }
 
+        /** magi.414: drafts not shown because the list was scrolling, logged with each final result (a count only) */
+        private int draftsSkipped = 0;
+
         @Override
         public void onMessage(GuiMessage message) {
             super.onMessage(message);
@@ -925,11 +928,24 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
                     //running when the first draft arrives; skipped like other drafts, a single draft (proofreading, Nano)
                     //left "…" on screen until the final result. Its first fill is always applied
                     boolean earlyFill = message.getMessageID() < -1 && "\u2026".equals(String.valueOf(mAdapter.getMessage(messageIndex).getMessage().getText()));
-                    if((!mRecyclerView.isAnimating() && !mRecyclerView.getLayoutManager().isSmoothScrolling()) || message.isFinal() || earlyFill) {
+                    //magi.414: a draft taken back ("…" again: its answer was rejected and another engine translates) is
+                    //always applied, or the rejected text stayed readable for the whole fallback; and so is every change
+                    //of a listening row (its text heard ahead, the recognised sentence taking the row over)
+                    boolean draftReset = !message.isFinal() && "\u2026".equals(String.valueOf(message.getMessage().getText()));
+                    boolean instant = message.getState() != GuiMessage.STATE_NORMAL
+                            || mAdapter.getMessage(messageIndex).getState() != GuiMessage.STATE_NORMAL;
+                    boolean listBusy = mRecyclerView.isAnimating() || mRecyclerView.getLayoutManager().isSmoothScrolling();
+                    //magi.414: how often a draft is skipped (item animations are off, so only a smooth scroll does it)
+                    if (listBusy && !message.isFinal() && !earlyFill && !draftReset && !instant) draftsSkipped++;
+                    if(!listBusy || message.isFinal() || earlyFill || draftReset || instant) {
                         if(message.isFinal()){
                             if(mRecyclerView.getItemAnimator() != null) {
                                 mRecyclerView.getItemAnimator().endAnimations();
                             }
+                        }
+                        if (message.isFinal() && draftsSkipped > 0) {
+                            android.util.Log.i("display", "drafts skipped while the list scrolled: " + draftsSkipped);
+                            draftsSkipped = 0;
                         }
                         mAdapter.setMessage(messageIndex, message);
                     }

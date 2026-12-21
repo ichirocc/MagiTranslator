@@ -182,6 +182,12 @@ jobs:
           java -cp /tmp/jtbf nie.translator.rtranslator.voice_translation.neural_networks.voice.BeamformerTest   # two-microphone beamformer (magi.268)
           javac -encoding UTF-8 -d /tmp/jttl app/src/main/java/nie/translator/rtranslator/tools/Timeline.java app/src/test/java/nie/translator/rtranslator/tools/TimelineTest.java
           java -cp /tmp/jttl nie.translator.rtranslator.tools.TimelineTest   # sentence timeline (magi.220)
+          # magi.414: the listening row's state, the per-utterance log line, which translation drafts are shown
+          javac -encoding UTF-8 -d /tmp/jtir app/src/main/java/nie/translator/rtranslator/tools/InstantRow.java app/src/main/java/nie/translator/rtranslator/tools/UtteranceTimeline.java app/src/main/java/nie/translator/rtranslator/tools/DraftThrottle.java \
+            app/src/test/java/nie/translator/rtranslator/tools/InstantRowTest.java app/src/test/java/nie/translator/rtranslator/tools/UtteranceTimelineTest.java app/src/test/java/nie/translator/rtranslator/tools/DraftThrottleTest.java
+          java -cp /tmp/jtir nie.translator.rtranslator.tools.InstantRowTest   # no listening row is left behind (magi.414)
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtir nie.translator.rtranslator.tools.UtteranceTimelineTest   # one log line per utterance (magi.414)
+          java -cp /tmp/jtir nie.translator.rtranslator.tools.DraftThrottleTest   # ja<->vi drafts: one per 100 ms, none after a cancel (magi.414)
           mkdir -p /tmp/jtwq && cp -r app/src/main/resources/. /tmp/jtwq/
           javac -encoding UTF-8 -d /tmp/jtwq app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/WhisperQuirks.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrArbiter.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/Voicing.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/WhisperQuirksTest.java
           java -cp /tmp/jtwq nie.translator.rtranslator.voice_translation.neural_networks.voice.WhisperQuirksTest   # Whisper's quoted dialogue (magi.225)

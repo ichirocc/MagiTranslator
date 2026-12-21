@@ -30,6 +30,15 @@ public class GuiMessage implements Parcelable {
     private long time = System.currentTimeMillis();   //magi.302: when the message was made, shown under the bubble
     private CustomLocale sourceLanguage;    //the language of the original transcription (message -> textToTranslate)
     private CustomLocale contentLanguage;   //the language of the message translated (message -> data)
+    /** magi.414 (setting instantRow): an ordinary row */
+    public static final int STATE_NORMAL = 0;
+    /** magi.414: a voice is being heard, nothing is recognised yet (the row says "listening") */
+    public static final int STATE_LISTENING = 1;
+    /** magi.414: the row shows text heard ahead of the end of speech, not confirmed */
+    public static final int STATE_HEARD = 2;
+    private int state = STATE_NORMAL;
+    /** magi.414: who speaks is not known yet (automatic mode): the row is shown in the middle */
+    private boolean sideUnknown = false;
 
 
     public GuiMessage(Message message, CustomLocale sourceLanguage, CustomLocale contentLanguage, boolean isMine, boolean isFinal) {
@@ -102,6 +111,8 @@ public class GuiMessage implements Parcelable {
         sourceLanguage = in.readSerializable(CustomLocale.class.getClassLoader(), CustomLocale.class);
         contentLanguage = in.readSerializable(CustomLocale.class.getClassLoader(), CustomLocale.class);
         time = in.readLong();
+        state = in.readInt();
+        sideUnknown = in.readByte() != 0;
     }
 
     @Override
@@ -118,6 +129,24 @@ public class GuiMessage implements Parcelable {
         parcel.writeSerializable(sourceLanguage);
         parcel.writeSerializable(contentLanguage);
         parcel.writeLong(time);
+        parcel.writeInt(state);
+        parcel.writeByte((byte) (sideUnknown ? 1 : 0));
+    }
+
+    /** magi.414: STATE_NORMAL, STATE_LISTENING or STATE_HEARD */
+    public int getState() {
+        return state;
+    }
+
+    /** magi.414: a row of the instant display (listening, or text heard ahead); sideUnknown: shown in the middle */
+    public GuiMessage asInstant(int state, boolean sideUnknown) {
+        this.state = state;
+        this.sideUnknown = sideUnknown;
+        return this;
+    }
+
+    public boolean isSideUnknown() {
+        return sideUnknown;
     }
 
     public long getTime() {

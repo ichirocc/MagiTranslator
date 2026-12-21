@@ -711,11 +711,20 @@ public final class PlamoTranslator {
                                                 List<Glossary.Term> terms, List<String> required) throws Exception {
         boolean ja = "ja".equals(src);
         StringBuilder joined = new StringBuilder();
-        for (String sentence : (ja ? JA_SENTENCE : NE_SENTENCE).split(text)) {
-            if (sentence.trim().isEmpty()) continue;
-            String o = complete(src, tgt, sentence.trim(), history, terms).trim();
-            if (o.isEmpty()) return null;
-            joined.append(joined.length() > 0 && ja ? " " : "").append(o);
+        //magi.414: while drafts are shown (a long turn going by sentence first, retry), the sentences already written
+        //stay in the draft: each sentence's text was sent as the whole draft, so the bubble showed the latest sentence
+        //only and what was being read disappeared. As translatePieces does. The prefix is emptied on every way out
+        //(a sentence left empty, an exception, the normal end): the caller's next call draws its own draft
+        try {
+            for (String sentence : (ja ? JA_SENTENCE : NE_SENTENCE).split(text)) {
+                if (sentence.trim().isEmpty()) continue;
+                String o = complete(src, tgt, sentence.trim(), history, terms).trim();
+                if (o.isEmpty()) return null;
+                joined.append(joined.length() > 0 && ja ? " " : "").append(o);
+                if (activeDraft != null) { draftPrefix.setLength(0); draftPrefix.append(joined).append(ja ? " " : ""); }
+            }
+        } finally {
+            draftPrefix.setLength(0);
         }
         String out = ja ? CareRegister.fix(text, JaIdioms.neParticles(text, JaNeTranslator.finishNe(joined.toString(), text)))
                 : JaNeTranslator.finishJa(joined.toString(), text);

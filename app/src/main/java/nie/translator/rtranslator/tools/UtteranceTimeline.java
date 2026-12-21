@@ -1,0 +1,251 @@
+package nie.translator.rtranslator.tools;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+/**
+ * magi.414: one log line per utterance, written when its row is final or it is discarded. Numbers and codes only (no
+ * recognised or translated text is ever put in a line; the texts are held in memory only to find the utterance a
+ * translation belongs to, and dropped with it).
+ *
+ * <pre>u=17 pair=ja-vi base=voice row=35 text=- end=2140 asr=3310 asr_engine=parakeet draft=3650 final=4480 end_to_final=2340 withdrawn=0 outcome=ok</pre>
+ *
+ * Every time is in milliseconds from the base (the voice start, or the first stage known when the voice start is
+ * not); a stage that did not happen is "-", never 0. The fields are explained in docs/spec_v2/21_device_log_review_v2_5.md §127.
+ *
+ * Plain Java (no Android), every method synchronized: the recorder, recogniser and main threads call it. Memory is
+ * bounded: at most {@link #MAX_ENTRIES} utterances are followed, and one that never finishes is written as
+ * discarded:timeout by the next call after its time ran out.
+ */
+public final class UtteranceTimeline {
+    public static final int MAX_ENTRIES = 32;
+    /** a voice that started and was never handed on or ended */
+    static final long OPEN_MAX_MS = 120_000;
+    /** handed to the recogniser, no answer (the recogniser's queue can be a minute behind) */
+    static final long AWAITING_MAX_MS = 180_000;
+    /** recognised and not translated: longer than a held part waits (15 s) for the part it joins */
+    static final long RECOGNISED_MAX_MS = 30_000;
+    /** in translation, no final result (a cancelled translation delivers nothing) */
+    static final long TRANSLATING_MAX_MS = 300_000;
+
+    /** answers still expected (finished utterances included, see Entry.done) */
+    static final int MAX_AWAITING = 64;
+    private static final int OPEN = 0, AWAITING = 1, RECOGNISED = 2, TRANSLATING = 3;
+    private static final long NONE = Long.MIN_VALUE;
+
+    private static final class Entry {
+        final int id;
+        int state;
+        long voice = NONE, row = NONE, text = NONE, end = NONE, asr = NONE, draft = NONE, fin = NONE;
+        long changed;
+        String engine = "-", pair = "-";
+        boolean withdrawn;
+        boolean done;   //written already; kept in the answer queue so later answers still meet their own audio
+        String[] texts = new String[0];
+        Entry(int id, int state, long now) { this.id = id; this.state = state; this.changed = now; }
+    }
+
+    private final Consumer<String> sink;
+    private final List<Entry> entries = new ArrayList<>();
+    private final ArrayDeque<Entry> awaiting = new ArrayDeque<>();
+    private Entry open;
+    private int nextId = 1;
+
+    /** @param sink gets each finished line (the service logs it under the tag "timeline") */
+    public UtteranceTimeline(Consumer<String> sink) { this.sink = sink; }
+
+    /** voice started (recorder thread). A voice already open is kept. @return the utterance's id */
+    public synchronized int voiceStart(long now) {
+        sweep(now);
+        if (open != null) return open.id;
+        open = add(OPEN, now);
+        open.voice = now;
+        return open.id;
+    }
+
+    /** the listening row of the open utterance is on its way to the screen (first time only) */
+    public synchronized void rowShown(long now) {
+        if (open != null && open.row == NONE) open.row = now;
+    }
+
+    /** provisional recognised text was put in the open utterance's row (first time only) */
+    public synchronized void provisionalText(long now) {
+        if (open != null && open.text == NONE) open.text = now;
+    }
+
+    /** the end of speech was decided and the audio handed to the recogniser, which answers in the order handed */
+    public synchronized int handedToRecogniser(long now) {
+        sweep(now);
+        Entry e = open != null ? open : add(OPEN, now);
+        open = null;
+        e.end = now;
+        e.state = AWAITING;
+        e.changed = now;
+        awaiting.addLast(e);
+        while (awaiting.size() > MAX_AWAITING) awaiting.pollFirst();
+        return e.id;
+    }
+
+    /** the voice ended with nothing handed on (dropped recording, silence after the last part, cancelled) */
+    public synchronized void voiceDiscarded(long now, String reason) {
+        if (open == null) return;
+        Entry e = open;
+        open = null;
+        finish(e, now, "discarded:" + reason);
+    }
+
+    /**
+     * The recogniser answered the oldest audio handed to it.
+     * @param texts the texts that may be translated (no empty or meta text); none: nothing was recognised
+     */
+    public synchronized void recognised(long now, String engine, String... texts) {
+        sweep(now);
+        Entry e = awaiting.pollFirst();
+        if (e == null || e.done) return;   //done: dropped meanwhile (cancelled, timed out), its answer is nothing
+        e.asr = now;
+        e.engine = engine == null || engine.isEmpty() ? "-" : engine;
+        List<String> kept = new ArrayList<>();
+        if (texts != null) for (String t : texts) if (!squash(t).isEmpty()) kept.add(squash(t));
+        if (kept.isEmpty()) { finish(e, now, "discarded:empty"); return; }
+        e.texts = kept.toArray(new String[0]);
+        e.state = RECOGNISED;
+        e.changed = now;
+    }
+
+    /** the recogniser answered the oldest audio with an error */
+    public synchronized void recognitionFailed(long now) {
+        Entry e = awaiting.pollFirst();
+        if (e != null && !e.done) { e.asr = now; finish(e, now, "discarded:asr_error"); }
+    }
+
+    /** a recognised text is not translated (reason: a code, e.g. bare_ending, language, unsure) */
+    public synchronized void notTranslated(String text, long now, String reason) {
+        Entry e = match(text);
+        if (e != null) finish(e, now, "discarded:" + reason);
+    }
+
+    /**
+     * A text goes to translation: the utterance it was recognised from (the others a joined sentence was made of are
+     * written as outcome=joined), or a new one when none is known (a later piece of a long part, typed text).
+     * @return the id for {@link #draftShown}, {@link #translated} and {@link #translationFailed}
+     */
+    public synchronized int translationStarts(String text, String pair, long now) {
+        sweep(now);
+        String t = squash(text);
+        Entry first = null;
+        for (Entry e : new ArrayList<>(entries)) {
+            if (e.state != RECOGNISED || !matches(e, t)) continue;
+            if (first == null) first = e;
+            else finish(e, now, "joined");
+        }
+        if (first == null) first = add(TRANSLATING, now);
+        first.state = TRANSLATING;
+        first.changed = now;
+        first.pair = pair == null || pair.isEmpty() ? "-" : pair;
+        first.texts = new String[0];
+        return first.id;
+    }
+
+    /** a translation draft reached the screen's listener (first time only) */
+    public synchronized void draftShown(int id, long now) {
+        Entry e = byId(id);
+        if (e != null && e.draft == NONE) e.draft = now;
+    }
+
+    /** a draft was taken back (its answer was rejected and another engine translates) */
+    public synchronized void draftWithdrawn(int id) {
+        Entry e = byId(id);
+        if (e != null) e.withdrawn = true;
+    }
+
+    /** the final translation: outcome ok, fallback (another engine than the first one tried) or discarded:empty_translation */
+    public synchronized void translated(int id, long now, boolean empty, boolean fallback) {
+        Entry e = byId(id);
+        if (e == null) return;
+        e.fin = now;
+        finish(e, now, empty ? "discarded:empty_translation" : fallback ? "fallback" : "ok");
+    }
+
+    public synchronized void translationFailed(int id, long now) {
+        Entry e = byId(id);
+        if (e != null) finish(e, now, "discarded:translation_failed");
+    }
+
+    /** everything not yet translating is dropped (recording cancelled, service stopped): each is written. The
+     *  recogniser still answers what it was handed (empty, in order), so the answer queue is kept */
+    public synchronized void reset(long now, String reason) {
+        if (open != null) { Entry e = open; open = null; finish(e, now, "discarded:" + reason); }
+        for (Entry e : new ArrayList<>(entries)) if (e.state != TRANSLATING) finish(e, now, "discarded:" + reason);
+    }
+
+    /** utterances followed now (tests, bounded memory) */
+    public synchronized int size() { return entries.size(); }
+
+    // ---- internals (under the lock) ----
+
+    private Entry add(int state, long now) {
+        while (entries.size() >= MAX_ENTRIES) finish(entries.get(0), now, "discarded:overflow");
+        Entry e = new Entry(nextId++, state, now);
+        if (nextId == Integer.MAX_VALUE) nextId = 1;
+        entries.add(e);
+        return e;
+    }
+
+    private Entry byId(int id) {
+        for (Entry e : entries) if (e.id == id) return e;
+        return null;
+    }
+
+    private Entry match(String text) {
+        String t = squash(text);
+        for (Entry e : entries) if (e.state == RECOGNISED && matches(e, t)) return e;
+        return null;
+    }
+
+    /** the same text, the text a joined sentence contains, or the text a piece was cut from */
+    private static boolean matches(Entry e, String t) {
+        if (t.isEmpty()) return false;
+        for (String p : e.texts) if (t.equals(p) || t.contains(p) || p.contains(t)) return true;
+        return false;
+    }
+
+    private void sweep(long now) {
+        for (Entry e : new ArrayList<>(entries)) {
+            long max = e.state == OPEN ? OPEN_MAX_MS : e.state == AWAITING ? AWAITING_MAX_MS
+                    : e.state == RECOGNISED ? RECOGNISED_MAX_MS : TRANSLATING_MAX_MS;
+            if (now - e.changed <= max) continue;
+            finish(e, now, e.state == RECOGNISED ? "discarded:not_translated" : "discarded:timeout");
+        }
+    }
+
+    private void finish(Entry e, long now, String outcome) {
+        entries.remove(e);
+        e.done = true;
+        if (open == e) open = null;
+        e.texts = new String[0];
+        if (sink != null) sink.accept(line(e, outcome));
+    }
+
+    private static String squash(String s) {
+        return s == null ? "" : s.replaceAll("[\\s、。,.!?！？「」]", "");
+    }
+
+    private static String line(Entry e, String outcome) {
+        long base = e.voice != NONE ? e.voice : e.end != NONE ? e.end : e.asr != NONE ? e.asr : e.changed;
+        String baseName = e.voice != NONE ? "voice" : e.end != NONE ? "end" : e.asr != NONE ? "asr" : "translation";
+        StringBuilder b = new StringBuilder();
+        b.append("u=").append(e.id).append(" pair=").append(e.pair).append(" base=").append(baseName);
+        b.append(" row=").append(ms(e.row, base)).append(" text=").append(ms(e.text, base));
+        b.append(" end=").append(ms(e.end, base)).append(" asr=").append(ms(e.asr, base)).append(" asr_engine=").append(e.engine);
+        b.append(" draft=").append(ms(e.draft, base)).append(" final=").append(ms(e.fin, base));
+        b.append(" end_to_final=").append(e.end != NONE && e.fin != NONE ? String.valueOf(e.fin - e.end) : "-");
+        b.append(" withdrawn=").append(e.withdrawn ? 1 : 0).append(" outcome=").append(outcome);
+        return b.toString();
+    }
+
+    private static String ms(long at, long base) {
+        return at == NONE ? "-" : String.valueOf(Math.max(0, at - base));
+    }
+}
