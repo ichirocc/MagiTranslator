@@ -69,6 +69,10 @@ public class ButtonMic extends DeactivableButton {
     //magi.415: a dot beside this button's label, shown while this microphone is the one recording
     @Nullable
     private View liveIndicator;
+    //magi.415 (review): true for the two language microphones. In the mode of the language buttons both are open at
+    //once, and both were drawn in the solid colour: the one recording differed only in size, bars and the dot. With
+    //this, an open microphone that is not recording keeps the soft tint and only the recording one is solid.
+    private boolean solidOnlyWhileListening = false;
 
     private boolean isMute = false;
     private int state = STATE_NORMAL;
@@ -226,7 +230,7 @@ public class ButtonMic extends DeactivableButton {
                 describe(R.string.description_start_microphone); // change accessibility description
             } else {
                 animator.animateUnmute(context, this, !animate);
-                currentColor = activationStatus == DEACTIVATED ? colorDeactivated : getActivatedColors();
+                currentColor = activationStatus == DEACTIVATED ? colorDeactivated : getOpenColors();
                 describe(R.string.description_stop_microphone);  // change accessibility description
             }
         }
@@ -244,6 +248,13 @@ public class ButtonMic extends DeactivableButton {
                     rightLine.setVisibility(VISIBLE);
                 }
                 animator.animateOnVoiceStart(context, this, !animate);
+                if (solidOnlyWhileListening) {
+                    applyRecordingBackground();
+                    //once more after a colour animation that may still be running (a tap in the automatic mode opens
+                    //this microphone and starts the recording at once): its last frames would put the tint back
+                    removeCallbacks(recordingBackground);
+                    postDelayed(recordingBackground, getResources().getInteger(R.integer.durationStandard) + 50);
+                }
             }
         }
         updateLiveIndicator();
@@ -260,6 +271,7 @@ public class ButtonMic extends DeactivableButton {
                 volumeLevel = -1;
             }
             animator.animateOnVoiceEnd(context, this, !animate);
+            restoreBackgroundAfterRecording();
         }
         updateLiveIndicator();
     }
@@ -268,6 +280,7 @@ public class ButtonMic extends DeactivableButton {
     @Override
     protected void onDetachedFromWindow() {
         isListening = false;   //before the cancel: its end callback restarts the animation while listening
+        removeCallbacks(recordingBackground);
         Animator a = animationVoice;
         animationVoice = null;
         if (a != null) a.cancel();
@@ -352,7 +365,7 @@ public class ButtonMic extends DeactivableButton {
     public void activate(boolean start) {
         super.activate(start);
         animator.animateActivation(context, this);
-        currentColor = isMute ? getMutedColors() : getActivatedColors();
+        currentColor = isMute ? getMutedColors() : getOpenColors();
         if (start && fragment != null) {
             fragment.startMicrophone(false);
         }
@@ -378,6 +391,7 @@ public class ButtonMic extends DeactivableButton {
         if (getDrawable() != null && currentColor != null) {
             getDrawable().setColorFilter(new PorterDuffColorFilter(currentColor.iconColor.getDefaultColor(), PorterDuff.Mode.SRC_IN));
         }
+        restoreBackgroundAfterRecording();
         updateLiveIndicator();
     }
 
@@ -447,6 +461,40 @@ public class ButtonMic extends DeactivableButton {
 
     public ButtonMicColor getMutedColors() {
         return mutedColors != null ? mutedColors : colorMutedActivated;
+    }
+
+    /**
+     * magi.415 (review): the colours of this button while it is open (can record) and no voice is being recorded:
+     * the solid colours, or the soft tint when {@link #setSolidOnlyWhileListening} is on.
+     */
+    public ButtonMicColor getOpenColors() {
+        return solidOnlyWhileListening ? getMutedColors() : getActivatedColors();
+    }
+
+    /** magi.415 (review): see the field. Call it with setPalette, before the first state is set. */
+    public void setSolidOnlyWhileListening(boolean on) {
+        this.solidOnlyWhileListening = on;
+    }
+
+    private final Runnable recordingBackground = new Runnable() {
+        @Override
+        public void run() {
+            applyRecordingBackground();
+        }
+    };
+
+    /** the solid colour behind the volume bars, only while this microphone is the one recording */
+    private void applyRecordingBackground() {
+        if (!solidOnlyWhileListening || !isListening || isMute || activationStatus != ACTIVATED || getBackground() == null) return;
+        getBackground().setColorFilter(new PorterDuffColorFilter(getActivatedColors().backgroundColor.getDefaultColor(), PorterDuff.Mode.SRC_IN));
+    }
+
+    /** the recording ended (or was cleared): back to the colour of the state this button is in */
+    private void restoreBackgroundAfterRecording() {
+        if (!solidOnlyWhileListening) return;
+        removeCallbacks(recordingBackground);
+        if (currentColor == null || getBackground() == null) return;
+        getBackground().setColorFilter(new PorterDuffColorFilter(currentColor.backgroundColor.getDefaultColor(), PorterDuff.Mode.SRC_IN));
     }
 
     /** magi.415: a view shown only while this microphone is recording a voice (hidden when idle, muted or deactivated) */

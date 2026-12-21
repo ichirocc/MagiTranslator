@@ -143,6 +143,10 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
                 micColor(themed, R.attr.magiSpeakerBText, R.attr.magiSpeakerBSoft));
         //the centre microphone: open = the key colour as before, idle = a neutral surface a little stronger than the dock
         microphone.setPalette(null, micColor(themed, R.attr.colorPrimaryStrong, R.attr.colorBackgroundStrong));
+        //magi.415 (review): with the language buttons both side microphones are open at once: only the one recording is
+        //solid, the other keeps its tint (the centre one stays solid while open: it is listening all the time)
+        leftMicrophone.setSolidOnlyWhileListening(true);
+        rightMicrophone.setSolidOnlyWhileListening(true);
         leftMicrophone.setLiveIndicator(view.findViewById(R.id.liveDotFirst));
         rightMicrophone.setLiveIndicator(view.findViewById(R.id.liveDotSecond));
         emptyHintFirst = view.findViewById(R.id.emptyHintFirst);
@@ -188,6 +192,17 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
      * magi.415: the language's own name ("日本語", "नेपाली", "Tiếng Việt") for the label under its microphone, so that
      * the partner can read which microphone is theirs. The app-language name is used when the platform has none.
      */
+    /**
+     * magi.415 (review): the name of a language's microphone in the empty screen's hint: the app-language name (as on
+     * the header chip) with the name written under that microphone, e.g. 「ネパール語（नेपाली）」. One name when both are equal.
+     */
+    private String hintMicName(CustomLocale language) {
+        String name = language.getDisplayNameWithoutTTS();
+        String own = nativeName(language);
+        if (own == null || own.equalsIgnoreCase(name)) return name;
+        return getString(R.string.empty_hint_name_pair, name, own);
+    }
+
     private static String nativeName(CustomLocale language) {
         java.util.Locale locale = language.getLocale();
         String name = locale == null ? null : locale.getDisplayLanguage(locale);
@@ -754,7 +769,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         // change language displayed
         firstLanguageSelector.setText(language.getDisplayNameWithoutTTS());
         leftMicLanguage.setText(nativeName(language));   //magi.415: in its own language (the selector above keeps the app's)
-        if (emptyHintFirst != null) emptyHintFirst.setText(getString(R.string.empty_hint_side, language.getDisplayNameWithoutTTS()));
+        if (emptyHintFirst != null) emptyHintFirst.setText(getString(R.string.empty_hint_side, language.getDisplayNameWithoutTTS(), hintMicName(language)));
         leftMicrophone.setLanguageLabel(language.getDisplayNameWithoutTTS());   // screen readers: which mic is which
     }
 
@@ -766,7 +781,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         // change language displayed
         secondLanguageSelector.setText(language.getDisplayNameWithoutTTS());
         rightMicLanguage.setText(nativeName(language));
-        if (emptyHintSecond != null) emptyHintSecond.setText(getString(R.string.empty_hint_side, language.getDisplayNameWithoutTTS()));
+        if (emptyHintSecond != null) emptyHintSecond.setText(getString(R.string.empty_hint_side, language.getDisplayNameWithoutTTS(), hintMicName(language)));
         rightMicrophone.setLanguageLabel(language.getDisplayNameWithoutTTS());
     }
 
@@ -1066,7 +1081,9 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
             long ms = busyClock.waitedMs(now);
             boolean stuck = busyClock.stuck(now);
             String s = busyLabel.getContext().getString(rec ? R.string.status_recognizing : R.string.status_translating) + " " + (ms / 1000) + "s";
-            //magi.374: short, to fit the 116 dp label: 「◐ 翻訳詰まり 35s」. magi.379 (desk check): a string's leading space
+            //magi.374: short, to fit the label: 「◐ 聞き取り遅延 35s」 / "◐ Transl. slow 35s". magi.415 (review): the label
+            //has 124 dp for the text at 13sp and is rewritten every 250 ms (a text that scrolls would never show its
+            //end, the seconds); measured at a desk with another font, the longest (3-digit seconds) is about 117. magi.379 (desk check): a string's leading space
             //is dropped when the app is built (aapt2 trims an unquoted string), so English read 「◐ MTstuck 35s」: quoted there
             if (stuck) {
                 spinnerFrame = (spinnerFrame + 1) % SPINNER.length;
@@ -1096,14 +1113,19 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
             if (busyPulse != null) busyPulse.cancel();
             busyPulse = null;
             busyLabel.setAlpha(1f);
+            if (busyLabel.getBackground() != null) busyLabel.getBackground().setAlpha(255);
             busyLabel.setTextColor(busyLabelColors);
             busyLabel.setText(busyLabelIdleText);
             return;
         }
         busyTick.run();
         if (busyPulse == null) {
-            //magi.415: the low point raised from 0.35 (the text was 1.8:1 there) to 0.6
-            busyPulse = android.animation.ObjectAnimator.ofFloat(busyLabel, "alpha", 1f, 0.6f);
+            //magi.415 (review): the chip behind the text pulses, not the text (a text at alpha 0.6 was under 4.5:1 for a
+            //part of every cycle, red included). With the chip faded the text is on the dock's background, where its
+            //contrast is higher than on the chip in both themes.
+            android.graphics.drawable.Drawable chip = busyLabel.getBackground() == null ? null : busyLabel.getBackground().mutate();
+            if (chip == null) return;
+            busyPulse = android.animation.ObjectAnimator.ofInt(chip, "alpha", 255, 60);
             busyPulse.setDuration(600);
             busyPulse.setRepeatMode(android.animation.ValueAnimator.REVERSE);
             busyPulse.setRepeatCount(android.animation.ValueAnimator.INFINITE);

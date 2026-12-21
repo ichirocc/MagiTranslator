@@ -337,11 +337,11 @@
     <string name="preference_description_gelu_neon">Whisperの計算の一部（GELU）をArm NEONで4つずつ行います。結果は同じで、速さだけが変わります（A/B評価用：ログの「Encoder done in」を比べます）。【再起動が必要】アプリを完全に終了して開き直すと反映されます。</string>
     <string name="status_recognizing">聞き取り中…</string>
     <string name="status_translating">翻訳中…</string>
-    <string name="status_stuck">が遅れています</string>
+    <string name="status_stuck">遅延</string>
     <string name="status_recognizing_short">聞き取り</string>
     <string name="status_translating_short">翻訳</string>
     <string name="preference_title_early_source_bubble">聞き取った日本語を先に表示</string>
-    <string name="preference_description_early_source_bubble">認識が終わった時点で、聞き取った文を「…」付きの吹き出しで先に出し、訳ができたら同じ吹き出しに入れます。</string>
+    <string name="preference_description_early_source_bubble">認識が終わった時点で、聞き取った文を先に表示し、訳ができたら同じ行に入れます。</string>
     <string name="instant_row_listening">聞き取り中…</string>
     <string name="preference_title_instant_row">話し始めたらすぐに行を表示</string>
     <string name="preference_description_instant_row">オン（標準）：声が始まった時点で「聞き取り中…」の行を出し、聞き取った文と訳を同じ行に入れます。何も聞き取れなかったときは行を消します。オフ：これまでどおり、認識が終わってから行を出します。</string>
@@ -447,7 +447,8 @@
     </string-array>
     <!-- magi.415: the redesigned conversation screen (empty state, a row whose translation has not arrived) -->
     <string name="empty_headline">話しかけてみてください</string>
-    <string name="empty_hint_side">%1$sのマイク：タップして%1$sで話します。長押しすると、押している間だけ聞き取ります</string>
+    <string name="empty_hint_name_pair">%1$s（%2$s）</string>
+    <string name="empty_hint_side">%2$sのマイク：タップして%1$sで話します。長押しすると、押している間だけ聞き取ります</string>
     <string name="empty_hint_center">まん中のマイク：2つの言語を自動で聞き分けます</string>
     <string name="empty_note">訳は間違うことがあります。大事な内容は言い直して確かめてください。</string>
     <string name="row_translating">翻訳中…</string>

@@ -50,12 +50,12 @@
 
         <!-- magi.415: the empty conversation: a headline, the mode's short description (set from the fragment), what
              each microphone does (the side hints are filled with the language names), and one caution line.
-             Centred in the list area and scrollable (landscape, large font). -->
+             magi.415 (review): from the top of the list area (it was centred, which left a blank band above the
+             headline and another above the microphones). Scrollable (landscape, large font). -->
         <ScrollView
             android:id="@+id/descriptionContainer"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:fillViewport="true"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
@@ -65,10 +65,9 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
                 android:orientation="vertical"
                 android:paddingStart="24dp"
-                android:paddingTop="16dp"
+                android:paddingTop="24dp"
                 android:paddingEnd="24dp"
                 android:paddingBottom="16dp">
 

@@ -91,16 +91,20 @@
         app:layout_constraintTop_toTopOf="@+id/toolbarWalkieTalkie" />
 
     <!-- the language pair: each chip is in its language's colour (the same colour as its badge, its microphone and its
-         label); a tap opens the language list -->
+         label); a tap opens the language list.
+         magi.415 (review): under the title, not on the toolbar's bottom edge: with a large system font the title is
+         taller than the 18dp left above a bottom-anchored row and ran into the chips. At the standard size the row
+         ends where it did (6 + about 17 + 1 + 48 = 72dp); the divider below follows this row. -->
     <LinearLayout
         android:id="@+id/langRow"
         android:layout_width="0dp"
         android:layout_height="48dp"
         android:layout_marginStart="2dp"
+        android:layout_marginTop="1dp"
         android:layout_marginEnd="2dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        app:layout_constraintBottom_toBottomOf="@+id/toolbarWalkieTalkie"
+        app:layout_constraintTop_toBottomOf="@+id/title"
         app:layout_constraintEnd_toStartOf="@+id/settingsButton"
         app:layout_constraintStart_toEndOf="@+id/exitButton">
 
@@ -155,7 +159,7 @@
         android:importantForAccessibility="no"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/toolbarWalkieTalkie" />
+        app:layout_constraintTop_toBottomOf="@+id/langRow" />
 
     <!-- notices: power save, models still loading. Both are gone most of the time and the strip then has no height. -->
     <LinearLayout
@@ -457,8 +461,8 @@
                     android:layout_gravity="center"
                     android:layout_marginTop="4dp"
                     android:background="@drawable/status_chip"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
                     android:paddingTop="4dp"
                     android:paddingBottom="4dp"
                     android:ellipsize="end"

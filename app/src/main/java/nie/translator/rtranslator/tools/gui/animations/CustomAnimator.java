@@ -261,9 +261,9 @@ public class CustomAnimator {
         int finalSizeInPixels = Tools.convertDpToPixels(context, ButtonMic.SIZE_MUTED_DP);
 
         //magi.415: this button's own colours (a side microphone is in its language's colour), not the shared attrs
-        int initialColorIcon = buttonMic.getActivatedColors().iconColor.getDefaultColor();
+        int initialColorIcon = buttonMic.getOpenColors().iconColor.getDefaultColor();
         int finalColorIcon = buttonMic.getMutedColors().iconColor.getDefaultColor();
-        int initialColor = buttonMic.getActivatedColors().backgroundColor.getDefaultColor();
+        int initialColor = buttonMic.getOpenColors().backgroundColor.getDefaultColor();
         int finalColor = buttonMic.getMutedColors().backgroundColor.getDefaultColor();
 
         if(!instant) {
@@ -303,9 +303,9 @@ public class CustomAnimator {
 
         //magi.415: this button's own colours
         int initialColorIcon = buttonMic.getMutedColors().iconColor.getDefaultColor();
-        int finalColorIcon = buttonMic.getActivatedColors().iconColor.getDefaultColor();
+        int finalColorIcon = buttonMic.getOpenColors().iconColor.getDefaultColor();
         int initialColor = buttonMic.getMutedColors().backgroundColor.getDefaultColor();
-        int finalColor = buttonMic.getActivatedColors().backgroundColor.getDefaultColor();
+        int finalColor = buttonMic.getOpenColors().backgroundColor.getDefaultColor();
 
         if(!instant) {
             AnimatorSet animatorSet = new AnimatorSet();
@@ -372,8 +372,8 @@ public class CustomAnimator {
             finalColorIcon = buttonMic.getMutedColors().iconColor.getDefaultColor();   //magi.415: this button's own colours
             finalColorBackground = buttonMic.getMutedColors().backgroundColor.getDefaultColor();
         }else{
-            finalColorIcon = buttonMic.getActivatedColors().iconColor.getDefaultColor();
-            finalColorBackground = buttonMic.getActivatedColors().backgroundColor.getDefaultColor();
+            finalColorIcon = buttonMic.getOpenColors().iconColor.getDefaultColor();
+            finalColorBackground = buttonMic.getOpenColors().backgroundColor.getDefaultColor();
         }
 
         // change color of icon animation

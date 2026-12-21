@@ -388,11 +388,11 @@
     <string name="preference_description_gelu_neon">Part of Whisper\'s computation (GELU) runs 4 values at a time with Arm NEON. Same results, only the speed changes (A/B: compare "Encoder done in" in the log). Takes effect after a restart.</string>
     <string name="status_recognizing">Listening…</string>
     <string name="status_translating">Translating…</string>
-    <string name="status_stuck">" is slow"</string>
-    <string name="status_recognizing_short">Listening</string>
-    <string name="status_translating_short">Translating</string>
+    <string name="status_stuck">" slow"</string>
+    <string name="status_recognizing_short">Listen</string>
+    <string name="status_translating_short">Transl.</string>
     <string name="preference_title_early_source_bubble">Show the heard sentence first</string>
-    <string name="preference_description_early_source_bubble">As soon as recognition ends, the heard sentence is shown in a bubble with \u2026; the translation fills the same bubble when it is ready.</string>
+    <string name="preference_description_early_source_bubble">As soon as recognition ends, the heard sentence is shown first; the translation fills the same row when it is ready.</string>
     <string name="instant_row_listening">Listening\u2026</string>
     <string name="preference_title_instant_row">Show a row as soon as speech starts</string>
     <string name="preference_description_instant_row">On (default): a \"Listening\u2026\" row appears when a voice starts; the heard sentence and its translation then fill the same row, and the row is taken away when nothing was recognised. Off: the row appears when recognition ends, as before.</string>
@@ -504,7 +504,8 @@
     </string-array>
     <!-- magi.415: the redesigned conversation screen (empty state, a row whose translation has not arrived) -->
     <string name="empty_headline">Just start talking</string>
-    <string name="empty_hint_side">%1$s mic: tap, then speak %1$s. Hold it to listen only while pressed</string>
+    <string name="empty_hint_name_pair">%1$s (%2$s)</string>
+    <string name="empty_hint_side">%2$s mic: tap, then speak %1$s. Hold it to listen only while pressed</string>
     <string name="empty_hint_center">Centre mic: detects which of the two languages is spoken</string>
     <string name="empty_note">Translations can be wrong. Rephrase and check anything important.</string>
     <string name="row_translating">Translating…</string>

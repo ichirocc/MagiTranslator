@@ -21,7 +21,9 @@
      the stronger one). Both lines are 20sp x the fontScale setting. MessagesAdapter sets glyphs, colours and the
      provisional look (dashed badges, grey text) on every bind.
      No includeFontPadding=false, no maxLines, no fixed lineHeight: Devanagari and Vietnamese marks need the font's
-     own ascent and descent. -->
+     own ascent and descent.
+     magi.415 (review): the two badge glyphs are sized in dp: they are marks in fixed 36dp / 28dp circles, not reading
+     text, and a large system font pushed them out of the circle. -->
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -43,7 +45,8 @@
         android:includeFontPadding="true"
         android:maxLines="1"
         android:textColor="?attr/magiOnSpeakerA"
-        android:textSize="16sp"
+        android:textSize="16dp"
+        tools:ignore="SpUsage"
         android:textStyle="bold"
         android:importantForAccessibility="no"
         app:layout_constraintStart_toStartOf="parent"
@@ -129,7 +132,8 @@
         android:gravity="center"
         android:maxLines="1"
         android:textColor="?attr/magiSpeakerBText"
-        android:textSize="13sp"
+        android:textSize="13dp"
+        tools:ignore="SpUsage"
         android:textStyle="bold"
         android:importantForAccessibility="no"
         app:layout_constraintEnd_toEndOf="@+id/badge_source"
