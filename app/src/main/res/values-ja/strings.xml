@@ -231,7 +231,7 @@
     <string name="exit_app_confirm">MagiTranslator を終了しますか？実行中の翻訳と音声モードは止まります。</string>
     <string name="exit_app_ok">終了</string>
     <string name="preference_title_reset_flags">お試しのスイッチを戻す</string>
-    <string name="preference_description_reset_flags">この画面のスイッチ（下の例外を除く）と CPU の設定、「話し始めたらすぐ表示」「聞き取り中の文も表示」「ベトナム語を速く訳す」を最初の状態に戻して、アプリを終了します。ログの3つのスイッチ、「品質の低い言語も表示」、スライダー、会話モード、文字の大きさ、テーマと色、名前と辞書はそのままです。</string>
+    <string name="preference_description_reset_flags">この画面のスイッチ（下の例外を除く）と CPU の設定、「話し始めたらすぐ表示」「聞き取り中の文も表示」「ベトナム語を速く訳す」を最初の状態に戻して、アプリを終了します。ログの3つのスイッチ、「品質の低い言語も表示」、スライダー、会話モード、わたしの言語、画面オフ中の録音、文字の大きさ、「名前・数字に色を付ける」、「元の文も表示」、テーマと色、名前と辞書はそのままです。</string>
     <string name="reset_flags_confirm">お試しのスイッチを最初の状態に戻して、アプリを終了します。よろしいですか？</string>
     <string name="reset_flags_ok">戻して終了</string>
     <string name="preference_title_delete_all_data">すべてのデータを消す</string>
