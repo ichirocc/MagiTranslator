@@ -31,9 +31,9 @@ public final class AccentPalette {
     public static int overlay(String value) {
         if (value == null) return 0;
         switch (value) {
-            case "sora": return R.style.ThemeOverlay_RTranslator_Palette_Sora;
-            case "sakura": return R.style.ThemeOverlay_RTranslator_Palette_Sakura;
-            case "ai": return R.style.ThemeOverlay_RTranslator_Palette_Ai;
+            case "sora": return R.style.MagiPaletteSora;
+            case "sakura": return R.style.MagiPaletteSakura;
+            case "ai": return R.style.MagiPaletteAi;
             default: return 0;
         }
     }

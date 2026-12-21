@@ -14,7 +14,7 @@ import androidx.preference.PreferenceGroup;
  * magi.416: the rows of these keys were taken out of the settings files (they were never visible). The keys, the stored
  * values and the values held here are unchanged; {@link #hide} still hides a row of these keys if one is put back in a
  * file. To bring a flag back: remove it from the list here and add its row to res/xml/preferences_advanced.xml (the
- * rows and their texts as they were are in the git history at magi.415: res/xml/preferences.xml, values*/strings.xml).
+ * rows and their texts as they were are in the git history at magi.415: res/xml/preferences.xml and the two strings.xml).
  */
 public final class AdoptedFlags {
     private AdoptedFlags() {}

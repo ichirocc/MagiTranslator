@@ -137,8 +137,9 @@
     </style>
 
     <!-- magi.416: setting accentPalette. One overlay per pair, applied over the activity theme (GeneralActivity);
-         the default pair has none (the theme's own magiSpeaker* values). Only the eight speaker attrs change. -->
-    <style name="ThemeOverlay.RTranslator.Palette.Sora" parent="">
+         the default pair has none (the theme's own magiSpeaker* values). Only the eight speaker attrs change.
+         The names have no dot: a dotted name would take the style before the last dot as its parent. -->
+    <style name="MagiPaletteSora">
         <item name="magiSpeakerA">@color/pal_sora_a</item>
         <item name="magiOnSpeakerA">@color/pal_sora_on_a</item>
         <item name="magiSpeakerAText">@color/pal_sora_a_text</item>
@@ -148,7 +149,7 @@
         <item name="magiSpeakerBText">@color/pal_sora_b_text</item>
         <item name="magiSpeakerBSoft">@color/pal_sora_b_soft</item>
     </style>
-    <style name="ThemeOverlay.RTranslator.Palette.Sakura" parent="">
+    <style name="MagiPaletteSakura">
         <item name="magiSpeakerA">@color/pal_sakura_a</item>
         <item name="magiOnSpeakerA">@color/pal_sakura_on_a</item>
         <item name="magiSpeakerAText">@color/pal_sakura_a_text</item>
@@ -158,7 +159,7 @@
         <item name="magiSpeakerBText">@color/pal_sakura_b_text</item>
         <item name="magiSpeakerBSoft">@color/pal_sakura_b_soft</item>
     </style>
-    <style name="ThemeOverlay.RTranslator.Palette.Ai" parent="">
+    <style name="MagiPaletteAi">
         <item name="magiSpeakerA">@color/pal_ai_a</item>
         <item name="magiOnSpeakerA">@color/pal_ai_on_a</item>
         <item name="magiSpeakerAText">@color/pal_ai_a_text</item>

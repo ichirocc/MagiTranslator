@@ -217,9 +217,9 @@ public class SettingsScreensTest {
         List<String> missing = new ArrayList<>();
         for (String v : values) {
             if (v.equals("tsuzuki")) continue;
-            String style = "ThemeOverlay.RTranslator.Palette." + Character.toUpperCase(v.charAt(0)) + v.substring(1);
+            String style = "MagiPalette" + Character.toUpperCase(v.charAt(0)) + v.substring(1);
             if (!styles.contains("<style name=\"" + style + "\"")) missing.add(style);
-            if (!ap.contains("case \"" + v + "\": return R.style." + style.replace('.', '_') + ";")) missing.add("AccentPalette case " + v);
+            if (!ap.contains("case \"" + v + "\": return R.style." + style + ";")) missing.add("AccentPalette case " + v);
             for (String role : new String[]{"_a", "_on_a", "_a_text", "_a_soft", "_b", "_on_b", "_b_text", "_b_soft"}) {
                 String c = "<color name=\"pal_" + v + role + "\">";
                 if (!day.contains(c)) missing.add("values " + c);

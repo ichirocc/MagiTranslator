@@ -1495,3 +1495,241 @@ A＝第1言語、B＝第2言語。ヘッダーのチップ・行のバッジ・�
 ### 段階の計画
 - **第2段（設定）**：設定画面の再編（キーと既定値は変えない）、言語の色を選ぶ設定（**新しい設定キーが要る**。8つの `magiSpeaker*` 属性をテーマの上書きで切り替える）、初回の案内・モデル管理・文字入力画面のレイアウト、ウィジェット、アイコン、使っていないフォントと古い色の削除。
 - **第3段（画面の行き来）**：会話画面を最初の画面にする、ふたり／グループの切り替え、文字入力への行き方、履歴、言語の一覧をシートにする。戻るの動きとサービスの止まり方に関わるので、案のレビューで出た問題（戻るで録音が続く、など）を先に解く。
+
+## §129 見た目の作り直し 第2段：設定画面の再編（magi.416）
+
+利用者の指示：「オプションUIを項目などを見直す」。§128（第1段）に続く第2段で、設定の画面だけを作り直す。画面の行き来（会話を最初の画面にする等）は第3段で、この版には入れていない。
+
+**確認できていないこと（先に書く）**：この環境に Android SDK は無く、コンパイルも実機表示もしていない。CI の Release Build が最初のコンパイル。下の「プレビュー」は Android の画面ではなく、実際の `res/xml/preferences*.xml`・文言・色から描いた HTML（フォントと行の寸法は近似）。
+
+**設定のキーと既定値は変えていない**。新しいキーは1つ（`accentPalette`、既定は magi.415 の色の組）。値を保存しない入口の行が3つ（`openWords`・`openDisplay`・`openAdvanced`）。
+
+### 画面の構成
+| 画面（ファイル） | 区分と行 |
+|---|---|
+| 設定（`preferences.xml`）5区分・13行（ベトナム語を選んでいるときは14行） | **話しかた**：会話モード／マイクの感度／話し終わりの待ち時間（スライダーのまま）／画面オフ中の録音。**ことば**：わたしの言語／（ベトナム語を選んでいるときだけ）ベトナム語を速く訳す／名前と辞書 ›。**見た目**：テーマ／ふたりの色／文字の大きさ／会話の表示 ›。**データ**：翻訳データ ›／くわしい設定 ›。**終了**：アプリを終了 |
+| 名前と辞書（`preferences_words.xml`） | 名前・よく使う言葉／聞きまちがいを直す／辞書ファイルを読み込む／ネットから辞書を読み込む／読み込んだ辞書を消す（注意の色・確認あり） |
+| 会話の表示（`preferences_display.xml`） | 話し始めたらすぐ表示／聞き取り中の文も表示／元の文も表示／名前・数字に色を付ける |
+| くわしい設定（`preferences_advanced.xml`） | 冒頭に注記。**計測セット**：ログを見る／日本語を先に判定／先読み／先読みの安定度を記録／長い待ちを防ぐ／あやしい結果は訳さない／比較3つ／お試しのスイッチを戻す。**聞き取り**（9行）。**ベトナム語**（2行）。**ネパール語**（3行）。**翻訳の調整**（5行。文字入力の翻訳のていねいさ＝`BeamSizeSetting`、品質の低い言語も表示＝`languagesNNQualityLow` を含む）。**CPU（開発者向け）**（4行）。**ログ**（3行）。**データを消す**：すべてのデータを消す（注意の色・確認あり） |
+
+提案（作業メモ）から変えた点：
+- 会話モードの要約に、始め方・交代・止め方を残した。
+- 「すべてのデータを消す」は最初の画面に置かず、くわしい設定の一番下に置いた。題と確認の文に「読み込んだ辞書と学習データも消える」と書いた（動作は同じ。`DataReset.clear` は files/ と cache/ をすべて消し、設定は残す）。モデル管理の画面（`ModelManagerFragment`、独自のレイアウト）の中に置く案は、その画面に手を入れることになるので取らなかった。
+- `nanoJaVi`（ベトナム語を速く訳す）は、自分の言語・会話の2言語のどれかがベトナム語のとき最初の画面に出る（`SettingsFragment.vietnameseChosen`。保存されている言語コードが vi で始まるか）。**既定値はオフのまま**。ベトナム語を選んでいないときは、この行はどの画面にも出ない（キーは1つのファイルにしか置けないため）。
+- 「速さ」の区分は作らず、計測で一緒に切り替えるスイッチを**計測セット**に集めた。`docs/REMAINING.md` の H1（先読み＋日本語を先に判定）、H2（長い待ちを防ぐ・あやしい結果は訳さない）、H4（比較：マイクの雑音判定）、H6（先読みの安定度を記録）と、ログを見る・お試しのスイッチを戻すが1つの区分にある。H5（話し終わりの待ち時間）は最初の画面のスライダー。計測が終わったら目的別の区分に戻す。
+- 画面オフ中の録音：題を短くし、選択肢を「止めない（電池を使います）」「声がなければ◯分で止める」にした（値 0／10／30／60 は同じ）。
+- 文字の大きさ：選択肢の名前を 標準／大／特大／超特大／最大 にした（以前は 特大 → 最大 → 超特大 の順で、最大が最大でなかった。値 1.0〜1.75 は同じ）。
+- お試しの印は題の末尾の「（試）」。題は1行に収まる長さ（スイッチの行で全角15字以内）にした。最初の画面にはエンジンの名前を出していない。
+
+### 仕組み（どう分けたか）
+- **1つのフラグメントが画面ごとに別のファイルを読む**（`SettingsFragment.newInstance(screen)`・`xmlOf`）。入口の行を押すと `SettingsActivity.openSettingsScreen` が同じクラスを戻る履歴に積む。戻る（と上の矢印）で前の画面に戻る。バーの題は画面の名前になる。
+- この形にした理由：行を探して設定する処理（スライダーの初期化、Gemini の準備、辞書の読み込みと結果の受け取り、ログ、リセットなど約30か所）が `SettingsFragment` に集まっていて、`ShowOriginalTranscriptionMsgPreference`・`SupportLanguagesQuality`・`LanguagePreference` は `setFragment(SettingsFragment)` と型で結び付き、ダウンロード中の戻るの抑止（`SettingsActivity.onBackPressed`）も `instanceof SettingsFragment` で見ている。画面ごとに別のクラスにすると、これらを分けて移す必要がある。同じクラスなら、どの処理も「行があれば設定し、無ければ飛ばす」だけで済む。1つのファイルに画面を入れ子にする形は、androidx が自動では開かず、既定値とテストの読み方も変わるので取らなかった。
+- **行を探した結果はすべて null を確かめる**。magi.415 では11か所（テーマ、マイクの感度、`languagesNNQualityLow`、`ShowOriginalTranscriptionMsgPreference`、`languagesQualityLow`、`language`、`tts`、モデル管理、3つのスライダー）が確かめずに使っていた。`SupportLanguagesQuality` は別の画面にある言語の行を呼んでいたので、行があるときだけ呼ぶ（最初の画面は表示し直すときに言語の一覧を作り直す）。`SettingsScreensTest` がこの形を機械的に確かめる（magi.415 のソースに当てると11か所を見つける）。
+- **`android:dependency`** は同じファイルの行だけを指す：`parakeetFirstDual` → `speculateAsr` → `speculateStabilityLog`（くわしい設定）、`instantRow` → `instantRowText`（会話の表示）。`parakeetJa` の行を外したので、`asrContextTerms` と `parakeetFirstDual` の `android:dependency="parakeetJa"` は外した（`parakeetJa` は常にオンなので、効き目は同じ）。
+- **既定値の書き込み**：`FlagDefaults.XML` が4つのファイルを並べ、`FlagDefaults.writeDefaults` が全部に `PreferenceManager.setDefaultValues(…, true)` を呼ぶ（値がまだ無いキーにだけ既定値を書く。保存されている値は変えない）。呼ぶのは「お試しのスイッチを戻す」（`reset`）と、**最初の設定画面を開いたとき**。後者は、magi.415 まで1つのファイルを開いた時点で全部の行の既定値が書かれていたのと同じ結果にするため（分けたままだと、くわしい設定を開くまで `geminiViAsr` の true が書かれなくなる）。アプリの起動時には、これまでどおり書かない。
+
+### 行を外したもの（25行）
+`AdoptedFlags` が固定していて、実行時に一度も表示されなかった行。**キー・保存されている値・固定している値は同じ**（`AdoptedFlags.apply` は設定ファイルを読まない。起動時と `reset` の最後に値を入れる）。
+- 常にオン（10）：`geminiJaAsr`・`cpuSplitLanes`・`cpuAdaptiveShare`・`parakeetTailPad`・`parakeetNative`・`geluNeon`・`parakeetJa`・`parakeetNameBoost`・`parakeetParallel`・`earlySourceBubble`
+- 非表示で値を false に固定（10）：`androidJaAsr`・`npuEncoder`・`micVoiceRecognition`・`micNoiseSuppressor`・`parakeetShadowJa`・`geminiAudioPrep`・`asrCompareJa`・`asrCompareTail`・`npuStage1`・`languagesQualityLow`
+- 非表示のボタン（5、値は無い）：`tts`・`androidAsrProbe`・`genAiSpeechProbe`・`nanoFixProbe`・`nanoJaNeProbe`
+
+外してよい根拠（grep）：`findPreference` を呼ぶのは `SettingsFragment` と `AdoptedFlags.hideKey` だけで、どちらも結果が null なら何もしない（上の「null を確かめる」）。この中のスイッチを読む側（`getBoolean`）は設定ファイルを見ない。`FlagDefaults.KEYS` からは、この中にあった16個を外した（`FlagDefaultsTest` が「KEYS は実在する行だけ」を見るため）。外しても結果は同じ：以前は「消す→ファイルの既定値→`AdoptedFlags.apply` が固定値」、今は「そのまま→`apply` が固定値」。
+試験ボタンと `geminiJaAsr`・`androidJaAsr` のクリック・変更の処理、Probe のクラスは残した（行をファイルに戻せばそのまま動く）。外した行の題と説明の文言60個、古い区分名（全般・入力・音声認識エンジンなど）は `strings.xml` の両方から消した。戻すときは magi.415 の `preferences.xml` と `strings.xml` を git の履歴から取る。
+
+### 各キーの行き先
+| キー | magi.415 の場所 | magi.416 の場所 | 新しい題 |
+|---|---|---|---|
+| `exitApp` | （区分なし） | 最初の画面／終了 | アプリを終了 |
+| `resetFlags` | （区分なし） | くわしい設定／計測セット | お試しのスイッチを戻す |
+| `deleteAllData` | （区分なし） | くわしい設定／データを消す | すべてのデータを消す |
+| `theme` | 全般 | 最初の画面／見た目 | テーマ |
+| `fontScale` | 全般 | 最初の画面／見た目 | 文字の大きさ |
+| `modelsManager` | 全般 | 最初の画面／データ | 翻訳データ |
+| `userDictionaryImport` | 全般 | 名前と辞書／— | 辞書ファイルを読み込む |
+| `userDictionaryImportUrl` | 全般 | 名前と辞書／— | ネットから辞書を読み込む |
+| `userDictionaryDelete` | 全般 | 名前と辞書／— | 読み込んだ辞書を消す |
+| `micSensibilitySetting` | 入力 | 最初の画面／話しかた | マイクの感度 |
+| `conversationMode` | 入力 | 最初の画面／話しかた | 会話モード |
+| `earlySourceBubble` | 入力 | 行を削除（常にオン（ALWAYS_ON）） | — |
+| `instantRow` | 入力 | 会話の表示／— | 話し始めたらすぐ表示 |
+| `instantRowText` | 入力 | 会話の表示／— | 聞き取り中の文も表示 |
+| `micNoiseSuppressor` | 入力 | 行を削除（非表示・false に固定） | — |
+| `screenOffStop` | 入力 | 最初の画面／話しかた | 画面オフ中の録音 |
+| `markRecognition` | 入力 | 会話の表示／— | 名前・数字に色を付ける |
+| `parakeetJa` | 入力 | 行を削除（常にオン（ALWAYS_ON）） | — |
+| `parakeetNameBoost` | 入力 | 行を削除（常にオン（ALWAYS_ON）） | — |
+| `asrContextTerms` | 入力 | くわしい設定／聞き取り | 直近の言葉を優先（試） |
+| `jaTransferContext` | 入力 | くわしい設定／聞き取り | 「移乗」を文脈で直す（試） |
+| `plamoBusyLastTurn` | 入力 | くわしい設定／翻訳の調整 | 混雑時も直前の文を渡す（試） |
+| `plamoTightJaCap` | 入力 | くわしい設定／翻訳の調整 | 訳の長さ上限を短く（試） |
+| `plamoViDraft` | 入力 | くわしい設定／ベトナム語 | 訳を書きながら表示 |
+| `plamoShortHistory` | 入力 | くわしい設定／翻訳の調整 | 渡す会話を短くする（試） |
+| `parakeetCtcCheck` | 入力 | くわしい設定／聞き取り | 抜けた2文目を補う（試） |
+| `gateDenoised` | 入力 | くわしい設定／聞き取り | 雑音を除いて声を検出（試） |
+| `sceneControl` | 入力 | くわしい設定／聞き取り | 場面でマイクを調整（試） |
+| `asrTopicTerms` | 入力 | くわしい設定／聞き取り | 話題の言葉を優先（試） |
+| `asrCompareTail` | 入力 | 行を削除（非表示・false に固定） | — |
+| `parakeetNative` | 入力 | 行を削除（常にオン（ALWAYS_ON）） | — |
+| `parakeetParallel` | 入力 | 行を削除（常にオン（ALWAYS_ON）） | — |
+| `parakeetFirstDual` | 入力 | くわしい設定／計測セット | 日本語を先に判定（試） |
+| `dualGuard` | 入力 | くわしい設定／計測セット | あやしい結果は訳さない（試） |
+| `speculateAsr` | 入力 | くわしい設定／計測セット | 先読み（試） |
+| `speculateStabilityLog` | 入力 | くわしい設定／計測セット | 先読みの安定度を記録 |
+| `latencyGuards` | 入力 | くわしい設定／計測セット | 長い待ちを防ぐ（試） |
+| `countingFix` | 入力 | くわしい設定／聞き取り | 数える声を正しく扱う（試） |
+| `parakeetTailPad` | 入力 | 行を削除（常にオン（ALWAYS_ON）） | — |
+| `parakeetShadowJa` | 入力 | 行を削除（非表示・false に固定） | — |
+| `micVoiceRecognition` | 入力 | 行を削除（非表示・false に固定） | — |
+| `micBeamform` | 入力 | くわしい設定／聞き取り | 2つのマイクで声をねらう |
+| `recognitionNameHints` | 入力 | 名前と辞書／— | 名前・よく使う言葉 |
+| `asrReplacements` | 入力 | 名前と辞書／— | 聞きまちがいを直す |
+| `geminiJaAsr` | 音声認識エンジン | 行を削除（常にオン（ALWAYS_ON）） | — |
+| `androidJaAsr` | 音声認識エンジン | 行を削除（非表示・false に固定） | — |
+| `asrCompareJa` | 音声認識エンジン | 行を削除（非表示・false に固定） | — |
+| `abCompareAsr` | 音声認識エンジン | くわしい設定／計測セット | 比較：聞き取り |
+| `abCompareTranslation` | 音声認識エンジン | くわしい設定／計測セット | 比較：翻訳 |
+| `abCompareMic` | 音声認識エンジン | くわしい設定／計測セット | 比較：マイクの雑音判定 |
+| `dualCutInput` | 音声認識エンジン | くわしい設定／ネパール語 | 2言語の聞き取りを速く（試） |
+| `geminiViAsr` | 音声認識エンジン | くわしい設定／ベトナム語 | 聞き取りに Gemini を使う |
+| `geminiAudioPrep` | 音声認識エンジン | 行を削除（非表示・false に固定） | — |
+| `nanoJaNe` | 翻訳エンジン | くわしい設定／ネパール語 | Gemini Nano で訳す（試） |
+| `jaFixDraft` | 翻訳エンジン | くわしい設定／ネパール語 | 下書きを先に表示（試） |
+| `nanoJaVi` | 翻訳エンジン | 最初の画面／ことば | ベトナム語を速く訳す |
+| `languagesNNQualityLow` | 言語 | くわしい設定／翻訳の調整 | 品質の低い言語も表示 |
+| `languagesQualityLow` | 言語 | 行を削除（非表示・false に固定） | — |
+| `language` | 言語 | 最初の画面／ことば | わたしの言語 |
+| `tts` | 出力 | 行を削除（非表示・ボタン） | — |
+| `cpuSplitLanes` | 処理速度（CPU） | 行を削除（常にオン（ALWAYS_ON）） | — |
+| `cpuCores` | 処理速度（CPU） | くわしい設定／CPU（開発者向け） | 使うCPUコア（試） |
+| `cpuThreads` | 処理速度（CPU） | くわしい設定／CPU（開発者向け） | 計算スレッド数（試） |
+| `cpuDecoderThreads` | 処理速度（CPU） | くわしい設定／CPU（開発者向け） | 1語ずつの計算のスレッド数（試） |
+| `cpuAdaptiveShare` | 処理速度（CPU） | 行を削除（常にオン（ALWAYS_ON）） | — |
+| `cpuThreadBudget` | 処理速度（CPU） | くわしい設定／CPU（開発者向け） | コアを半分ずつ使う（試） |
+| `geluNeon` | 処理速度（CPU） | 行を削除（常にオン（ALWAYS_ON）） | — |
+| `npuEncoder` | 処理速度（CPU） | 行を削除（非表示・false に固定） | — |
+| `npuStage1` | 処理速度（CPU） | 行を削除（非表示・false に固定） | — |
+| `logConversationText` | 記録 | くわしい設定／ログ | ログに会話の文章を残す |
+| `saveRecognitionAudio` | 記録 | くわしい設定／ログ | 話した音声を保存 |
+| `sceneLog` | 記録 | くわしい設定／ログ | 周りの音の数値を記録 |
+| `showLog` | 記録 | くわしい設定／計測セット | ログを見る |
+| `genAiSpeechProbe` | 試験（ログに結果を書くだけ） | 行を削除（非表示・ボタン） | — |
+| `androidAsrProbe` | 試験（ログに結果を書くだけ） | 行を削除（非表示・ボタン） | — |
+| `nanoFixProbe` | 試験（ログに結果を書くだけ） | 行を削除（非表示・ボタン） | — |
+| `nanoJaNeProbe` | 試験（ログに結果を書くだけ） | 行を削除（非表示・ボタン） | — |
+| `ShowOriginalTranscriptionMsgPreference` | 詳細 | 会話の表示／— | 元の文も表示 |
+| `BeamSizeSetting` | 詳細 | くわしい設定／翻訳の調整 | 文字入力の翻訳のていねいさ |
+| `SpeechTimeoutSetting` | 詳細 | 最初の画面／話しかた | 話し終わりの待ち時間 |
+| `PrevVoiceDurationSetting` | 詳細 | くわしい設定／聞き取り | 話し始めの前を含める長さ |
+| `openWords` | （新規） | 最初の画面／ことば | 名前と辞書 |
+| `accentPalette` | （新規） | 最初の画面／見た目 | ふたりの色 |
+| `openDisplay` | （新規） | 最初の画面／見た目 | 会話の表示 |
+| `openAdvanced` | （新規） | 最初の画面／データ | くわしい設定 |
+
+### 既定値（真偽のキーすべて。ファイルの既定・読む側の既定・リセット）
+| キー | XML の既定 | 読む側の既定 | 読む場所の数 | リセット | 一致 |
+|---|---|---|---|---|---|
+| `conversationMode` | false | false | 1 | 残す | ○ |
+| `nanoJaVi` | false | false | 2 | 戻す | ○ |
+| `parakeetFirstDual` | false | false | 1 | 戻す | ○ |
+| `speculateAsr` | false | false | 1 | 戻す | ○ |
+| `speculateStabilityLog` | false | false | 1 | 戻す | ○ |
+| `latencyGuards` | false | false | 2 | 戻す | ○ |
+| `dualGuard` | false | false | 1 | 戻す | ○ |
+| `abCompareAsr` | false | false | 1 | 戻す | ○ |
+| `abCompareTranslation` | false | false | 1 | 戻す | ○ |
+| `abCompareMic` | false | false | 1 | 戻す | ○ |
+| `micBeamform` | false | false | 2 | 戻す | ○ |
+| `gateDenoised` | false | false | 1 | 戻す | ○ |
+| `sceneControl` | false | false | 1 | 戻す | ○ |
+| `asrContextTerms` | false | false | 1 | 戻す | ○ |
+| `asrTopicTerms` | false | false | 1 | 戻す | ○ |
+| `jaTransferContext` | false | false | 1 | 戻す | ○ |
+| `parakeetCtcCheck` | false | false | 1 | 戻す | ○ |
+| `countingFix` | false | false | 4 | 戻す | ○ |
+| `geminiViAsr` | true | false | 1 | 戻す | **×** |
+| `plamoViDraft` | true | true | 1 | 戻す | ○ |
+| `nanoJaNe` | false | false | 2 | 戻す | ○ |
+| `jaFixDraft` | false | false | 2 | 戻す | ○ |
+| `dualCutInput` | false | false | 1 | 戻す | ○ |
+| `plamoBusyLastTurn` | false | false | 1 | 戻す | ○ |
+| `plamoShortHistory` | false | false | 1 | 戻す | ○ |
+| `plamoTightJaCap` | false | false | 2 | 戻す | ○ |
+| `languagesNNQualityLow` | false | false | 2 | 対象外 | ○ |
+| `cpuThreadBudget` | false | false | 2 | 戻す | ○ |
+| `logConversationText` | false | false | 1 | 残す | ○ |
+| `saveRecognitionAudio` | false | false | 1 | 残す | ○ |
+| `sceneLog` | false | false | 1 | 残す | ○ |
+| `instantRow` | true | true | 1 | 戻す | ○ |
+| `instantRowText` | true | true | 1 | 戻す | ○ |
+| `ShowOriginalTranscriptionMsgPreference` | false | false | 1 | 対象外 | ○ |
+| `markRecognition` | true | true | 1 | 残す | ○ |
+
+- 食い違いは **`geminiViAsr` だけ**（ファイルは true、読む側は `Global.java` の起動時の準備と `GeminiJaAsr.kt` の `getBoolean(l.key, false)` がどちらも false）。新しく入れた直後は、設定画面を一度開くか「お試しのスイッチを戻す」を押すまで false で動く。**動作は変えていない**（利用者に決めてほしいこと）。「設定画面を開くと既定値が書かれる」は androidx の作りからの推定で、実機では未確認。
+- magi.414 の3つ（`instantRow`・`instantRowText`・`plamoViDraft`）は、読む側の既定も true で一致している（変更不要だった）。
+- `AdoptedFlags` が固定するキー（行を外した25個のうちスイッチ20個）は、ファイルの既定値に関係なく固定値になる。
+- リセットが**戻す**もの（`FlagDefaults.KEYS` 31個）：上の表の「戻す」と `cpuCores`・`cpuThreads`・`cpuDecoderThreads`。**残す**もの（`KEPT` 8個）：会話モード、文字の大きさ、画面オフ中の録音、名前・数字の色付け、ログの3つ、ふたりの色。**どちらでもない**（触らない）：テーマ、4つのスライダー、わたしの言語、名前・聞きまちがい・辞書、元の文も表示、品質の低い言語も表示。設定の行の説明はこのとおりに書いた。
+
+### 安全のための変更
+- 読み込んだ辞書を消す：以前は1回押すだけで消えた。確認を足した（辞書と、それで学習したアダプターが消えると書いた）。
+- ログを見る：消すボタンを「ログと音声を消す」にし、確認の文に、会話の文章の記録と保存した音声が消え、設定と辞書は消えないと書いた（動作は同じ：`CrashLog.clearAll` と `AudioDump.deleteAll`）。
+- 消す行（読み込んだ辞書を消す・すべてのデータを消す）は題を注意の色（`magiWarn`。背景との比 5.93／10.52）にした。
+
+### 見た目
+- 区分の見出しは小さい灰色の字（`preference_category_magi.xml`。13sp・ink3）。行は平らで、影や枠は無い（設定画面の外枠は以前から影なし・背景と同じ色）。別の画面を開く行に矢印（`preference_widget_chevron.xml`）。色は第1段の `tz_*` と属性だけを使った。
+- 文字の比（§128 の表のとおり）：題 ink：bg 18.43／16.29、要約・見出し ink3：bg 5.58／6.27、注意の色 warn：bg 5.93／10.52。すべて AA。
+
+### ふたりの色（`accentPalette`、新しいキー）
+会話画面の話者の色は、第1段ですべてテーマの属性8個（`magiSpeakerA`〜`magiSpeakerBSoft`）から取るようにしてあった（バッジ、言語名、マイク、ヘッダーのチップ）。色の組は、その8個だけを上書きするスタイル（`MagiPaletteSora` など）で、`GeneralActivity.onApplyThemeResource` がテーマの上に重ねる。**会話の処理（行・マイク・サービス）は変えていない**。既定（`tsuzuki`）は重ねるものが無く、magi.415 と同じ。選び直すと、会話画面に戻ったときに作り直される（文字の大きさと同じ仕組み）。ウィジェットと全画面表示は話者の色を使っていないので変わらない。
+
+| 値 | 名前 | 言語A（塗り／上の字／文字／薄い面）ライト | 同 ダーク | 言語B ライト | 同 ダーク |
+|---|---|---|---|---|---|
+| `tsuzuki`（既定） | ミント × ぶどう | #00796B／#FFFFFF／#00695C／#D9F2EE | #5ADBC4／#04211D／#6FE3CE／#133430 | #6D3BD9／#FFFFFF／#5F2FC7／#ECE5FC | #B9A2FF／#1B0E45／#C2AEFF／#2B2250 |
+| `sora` | そら × みかん | #1A5FD0／#FFFFFF／#1553BA／#E0EAFB | #8AB4FF／#06204F／#9CC0FF／#172B4D | #B4500A／#FFFFFF／#9C4508／#FBE9DC | #FFB077／#3D1A00／#FFBB8A／#40260F |
+| `sakura` | さくら × わかば | #C2245C／#FFFFFF／#AD1F52／#FBE3EC | #FF9DBB／#4A0A22／#FFAAC4／#45182A | #2E7D32／#FFFFFF／#256B29／#E1F2E2 | #8FD694／#0B2E0E／#9EDDA2／#1A3A1D |
+| `ai` | あい × うぐいす | #3949AB／#FFFFFF／#303F9F／#E4E7F8 | #A9B4FF／#12194F／#B6BFFF／#222848 | #5C6B12／#FFFFFF／#4F5D0E／#EDF1D6 | #C6D46A／#252C00／#D0DC80／#2F3516 |
+
+比（ライト／ダーク。文字は 4.5 以上、文字でないものは 3.0 以上）：
+| 組・言語 | 上の字：塗り | 文字：bg | 文字：surface | 文字：薄い面 | ink：薄い面 | 塗り：bg | 塗り：薄い面 |
+|---|---|---|---|---|---|---|---|
+| そら A | 5.85／7.57 | 7.05／9.82 | 6.46／8.81 | 5.82／7.65 | 15.21／12.70 | 5.85／8.66 | 4.83／6.75 |
+| みかん B | 5.13／8.71 | 6.43／10.96 | 5.89／9.84 | 5.44／8.47 | 15.61／12.59 | 5.13／10.10 | 4.35／7.81 |
+| さくら A | 5.67／7.95 | 6.79／10.16 | 6.22／9.12 | 5.59／8.33 | 15.18／13.35 | 5.67／9.29 | 4.67／7.62 |
+| わかば B | 5.13／8.65 | 6.53／11.47 | 5.99／10.29 | 5.60／7.99 | 15.79／11.35 | 5.13／10.52 | 4.40／7.33 |
+| あい A | 7.73／8.34 | 8.98／10.24 | 8.23／9.19 | 7.31／8.11 | 14.99／12.91 | 7.73／9.18 | 6.29／7.28 |
+| うぐいす B | 5.89／9.05 | 7.23／12.26 | 6.62／11.00 | 6.25／8.67 | 15.93／11.52 | 5.89／11.22 | 5.09／7.93 |
+
+最小は 5.13（文字）と 4.35（文字でないもの）。既定の組は §128 の表のまま。案（モック）は話者ごとに6色から選ぶ形だったが、組で選ぶ一覧にした（どの組み合わせでも読めることを保証でき、標準の一覧の部品で済む）。色の見本は一覧に出ない（名前だけ）。「さくら」は録音中の赤い点（`tz_live`）と色が近い。
+
+### テストと確認（この環境で）
+- `FlagDefaultsTest`：4つのファイルすべてを読むようにした（スイッチ33・一覧6。数が減る・ファイルが読めないと落ちる）。意図は同じ（どのスイッチ・一覧も 戻す／残す／固定 のどれかにある、戻すスイッチはログの config 行にある）。
+- `SettingsScreensTest`（新規、CI に追加）：1つのキーは1つのファイルだけ／依存先は同じファイル／全ファイルが `FlagDefaults.XML` と `SettingsFragment.xmlOf` にある／行を探した結果を null を確かめずに使っていない／固定されている25行はどのファイルにも無く、固定は残っている／magi.415 の81個のキーは行があるか固定されている／最初の画面は15行以内で、消す行とリセットは無い／計測のスイッチ・ログ・リセットが最初の区分にある／色の組はスタイルと8色（ライト・ダーク）がそろっている。
+- リポジトリの外の確認スクリプト：すべての XML が読める／残したキーの既定値・型・選択肢が origin/main と同じ／`@string`・`@color`・`@layout`・`@drawable`・`@style`・`R.*` に実体がある／文言が `values` と `values-ja` の両方にある／同じ名前の二重定義なし／使われなくなった文言なし／題が1行に収まる長さ。第1段の確認スクリプトもこの版に当てて通した。
+- Java はコンパイルしていない。変更したファイルは `javac` の構文解析だけ通した（型は見ていない）。
+- HTML のプレビュー（ライト・ダーク。最初の画面、ベトナム語を選んだときの最初の画面、3つの下位画面、色の組）。
+
+### 未確認（実機で見ること）
+| # | 見ること | おかしいとき |
+|---|---|---|
+| K1 | CI の Release Build が通るか（新しいレイアウト4つ、スタイル3つ、`onApplyThemeResource`） | - |
+| K2 | 設定を開く → 名前と辞書・会話の表示・くわしい設定を開いて戻る。バーの題が変わるか、戻るで前の画面に戻るか、下位画面で画面を回転・テーマを変えても落ちないか | `SettingsActivity.openSettingsScreen` |
+| K3 | くわしい設定のスライダー2つ（話し始めの前を含める長さ・文字入力の翻訳のていねいさ）と最初の画面の2つが、値を表示して保存するか | `SettingsFragment.onActivityCreated` の初期化 |
+| K4 | 「日本語を先に判定」がオフのとき「先読み」が灰色になるか。**この画面は一覧を自前の `RecyclerView` に載せていて、androidx が依存関係を登録する処理（`bindPreferences`）を通っていない可能性がある**。その場合、magi.415 までも灰色にならず、スイッチは単独で切り替えられていた（先読みは `parakeetFirstDual` がオフなら動かないので、動作には影響しない）。今回は変えていない | 灰色にしたいなら `getPreferenceScreen().onAttached()` を呼ぶ変更を別に入れる |
+| K5 | 言語にベトナム語を選ぶと最初の画面に「ベトナム語を速く訳す」が出るか。わたしの言語をこの画面でベトナム語にした直後にも出るか | `SettingsFragment.showVietnameseRow` |
+| K6 | 読み込んだ辞書を消す：確認が出て、キャンセルで消えないか。すべてのデータを消す：確認の文と大きさの表示 | - |
+| K7 | ふたりの色：組を選んで会話画面に戻ると、バッジ・言語名・マイク・チップの色が変わるか。ライトとダークの両方。色が変わるアニメーション（マイク）が新しい色で動くか。起動直後（スプラッシュの後）も選んだ色か | 標準の組に戻せば magi.415 と同じ |
+| K8 | 区分の見出し・注意の色の行・矢印・冒頭の注記の見え方。行の左端がほかの行とそろっているか（自前のレイアウト3つは標準の行の余白をまねたもの） | `preference_*.xml` |
+| K9 | お試しのスイッチを戻す：押したあと開き直して、計測セットのスイッチがオフ、`instantRow`・`instantRowText`・`plamoViDraft`・`geminiViAsr` がオン、ログの3つ・色・スライダーがそのままか。ログの `config` 行 | `FlagDefaults` |
+| K10 | 文字の大きさを「最大」にしたとき、題が折り返しても行が崩れないか | - |
+
+### 利用者に決めてほしいこと
+- `nanoJaVi` の既定値：オフのまま。実機ログ（§18・§19）ではオフで長文 20〜68 秒、オンで平均 0.83 秒。既定をオンにするか。
+- `geminiViAsr` の食い違い：ファイルは true、読む側は false。読む側を true にする（新しく入れた直後からオン）か、ファイルを false にするか、このままか。
+- 「すべてのデータを消す」が読み込んだ辞書も消すこと：題と確認に書いただけ。辞書を残すように動作を変えるか。
+- `languagesNNQualityLow`（品質の低い言語も表示）と `BeamSizeSetting`：くわしい設定に残した。要らなければ行を外す。
+- `saveRecognitionAudio`・`logConversationText` をオンにするときに確認を出すか。
+- `micBeamform` を採用して最初の画面に出すか。
+- 色の組の名前と数（4組）。話者ごとに1色ずつ選ぶ形にするか。
+
+### 段階の計画（§128 の続き）
+第2段のうち、この版に入れたもの：設定画面の再編、言語の色を選ぶ設定。**入れていないもの**：初回の案内・モデル管理・文字入力画面のレイアウト、ウィジェット・アイコン、使っていないフォントと古い色の削除、ログを見る画面を専用の画面にすること（今はダイアログのまま）。第3段（画面の行き来）は未着手。
