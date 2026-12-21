@@ -260,10 +260,11 @@ public class CustomAnimator {
         int duration = buttonMic.getResources().getInteger(R.integer.durationStandard);
         int finalSizeInPixels = Tools.convertDpToPixels(context, ButtonMic.SIZE_MUTED_DP);
 
-        int initialColorIcon = GuiTools.getColor(buttonMic.getContext(), R.attr.colorTextInverted);
-        int finalColorIcon = GuiTools.getColor(buttonMic.getContext(), R.attr.colorPrimaryStrong);
-        int initialColor = GuiTools.getColor(buttonMic.getContext(), R.attr.colorPrimary);
-        int finalColor = GuiTools.getColor(buttonMic.getContext(), R.attr.colorBackgroundColored);
+        //magi.415: this button's own colours (a side microphone is in its language's colour), not the shared attrs
+        int initialColorIcon = buttonMic.getActivatedColors().iconColor.getDefaultColor();
+        int finalColorIcon = buttonMic.getMutedColors().iconColor.getDefaultColor();
+        int initialColor = buttonMic.getActivatedColors().backgroundColor.getDefaultColor();
+        int finalColor = buttonMic.getMutedColors().backgroundColor.getDefaultColor();
 
         if(!instant) {
             AnimatorSet animatorSet = new AnimatorSet();
@@ -300,10 +301,11 @@ public class CustomAnimator {
         int duration = buttonMic.getResources().getInteger(R.integer.durationStandard);
         int finalSizeInPixels = Tools.convertDpToPixels(context, ButtonMic.SIZE_NORMAL_DP);
 
-        int initialColorIcon = GuiTools.getColor(buttonMic.getContext(),R.attr.colorPrimaryStrong);
-        int finalColorIcon = GuiTools.getColor(buttonMic.getContext(),R.attr.colorTextInverted);
-        int initialColor = GuiTools.getColor(buttonMic.getContext(),R.attr.colorBackgroundColored);
-        int finalColor = GuiTools.getColor(buttonMic.getContext(),R.attr.colorPrimary);
+        //magi.415: this button's own colours
+        int initialColorIcon = buttonMic.getMutedColors().iconColor.getDefaultColor();
+        int finalColorIcon = buttonMic.getActivatedColors().iconColor.getDefaultColor();
+        int initialColor = buttonMic.getMutedColors().backgroundColor.getDefaultColor();
+        int finalColor = buttonMic.getActivatedColors().backgroundColor.getDefaultColor();
 
         if(!instant) {
             AnimatorSet animatorSet = new AnimatorSet();
@@ -367,11 +369,11 @@ public class CustomAnimator {
         int finalColorIcon;
         int finalColorBackground;
         if(buttonMic.isMute()){
-            finalColorIcon = ButtonMic.colorMutedActivated.iconColor.getDefaultColor();
-            finalColorBackground = ButtonMic.colorMutedActivated.backgroundColor.getDefaultColor();
+            finalColorIcon = buttonMic.getMutedColors().iconColor.getDefaultColor();   //magi.415: this button's own colours
+            finalColorBackground = buttonMic.getMutedColors().backgroundColor.getDefaultColor();
         }else{
-            finalColorIcon = ButtonMic.colorActivated.iconColor.getDefaultColor();
-            finalColorBackground = ButtonMic.colorActivated.backgroundColor.getDefaultColor();
+            finalColorIcon = buttonMic.getActivatedColors().iconColor.getDefaultColor();
+            finalColorBackground = buttonMic.getActivatedColors().backgroundColor.getDefaultColor();
         }
 
         // change color of icon animation

@@ -59,6 +59,17 @@ public class ButtonMic extends DeactivableButton {
     public static ButtonMicColor colorDeactivated;
     public static ButtonMicColor colorMutedDeactivated;
 
+    //magi.415: the colours of this button when it can be used (open / idle). The two side microphones are in their
+    //language's colour; without setPalette the shared colours above are used, as before. The deactivated colours stay
+    //shared: grey means "cannot be used" for every microphone.
+    @Nullable
+    private ButtonMicColor activatedColors;
+    @Nullable
+    private ButtonMicColor mutedColors;
+    //magi.415: a dot beside this button's label, shown while this microphone is the one recording
+    @Nullable
+    private View liveIndicator;
+
     private boolean isMute = false;
     private int state = STATE_NORMAL;
     private boolean isListening = false;
@@ -211,14 +222,15 @@ public class ButtonMic extends DeactivableButton {
                 }
                 animator.animateMute(context, this, !animate);
                 //magi.214: the deactivated colours when deactivated (the activated ones were set and the look disagreed)
-                currentColor = activationStatus == DEACTIVATED ? colorMutedDeactivated : colorMutedActivated;
+                currentColor = activationStatus == DEACTIVATED ? colorMutedDeactivated : getMutedColors();
                 describe(R.string.description_start_microphone); // change accessibility description
             } else {
                 animator.animateUnmute(context, this, !animate);
-                currentColor = activationStatus == DEACTIVATED ? colorDeactivated : colorActivated;
+                currentColor = activationStatus == DEACTIVATED ? colorDeactivated : getActivatedColors();
                 describe(R.string.description_stop_microphone);  // change accessibility description
             }
         }
+        updateLiveIndicator();
     }
 
     public void onVoiceStarted(boolean animate) {
@@ -234,6 +246,7 @@ public class ButtonMic extends DeactivableButton {
                 animator.animateOnVoiceStart(context, this, !animate);
             }
         }
+        updateLiveIndicator();
     }
 
     public void onVoiceEnded(boolean animate) {
@@ -248,6 +261,7 @@ public class ButtonMic extends DeactivableButton {
             }
             animator.animateOnVoiceEnd(context, this, !animate);
         }
+        updateLiveIndicator();
     }
 
     /** magi.212: the screen gone: the volume animation, which restarts itself while listening, is stopped */
@@ -338,7 +352,7 @@ public class ButtonMic extends DeactivableButton {
     public void activate(boolean start) {
         super.activate(start);
         animator.animateActivation(context, this);
-        currentColor = isMute ? colorMutedActivated : colorActivated;
+        currentColor = isMute ? getMutedColors() : getActivatedColors();
         if (start && fragment != null) {
             fragment.startMicrophone(false);
         }
@@ -364,6 +378,7 @@ public class ButtonMic extends DeactivableButton {
         if (getDrawable() != null && currentColor != null) {
             getDrawable().setColorFilter(new PorterDuffColorFilter(currentColor.iconColor.getDefaultColor(), PorterDuff.Mode.SRC_IN));
         }
+        updateLiveIndicator();
     }
 
     @Override
@@ -414,6 +429,36 @@ public class ButtonMic extends DeactivableButton {
         Drawable drawable = getResources().getDrawable(id, getContext().getTheme());
         drawable.setTintList(currentColor.iconColor);
         return drawable;
+    }
+
+    /**
+     * magi.415: this button's own colours. Call it before the first state is set (right after initialize).
+     * @param activated icon and background while the microphone is open
+     * @param muted     icon and background while it is idle but can be tapped
+     */
+    public void setPalette(@Nullable ButtonMicColor activated, @Nullable ButtonMicColor muted) {
+        this.activatedColors = activated;
+        this.mutedColors = muted;
+    }
+
+    public ButtonMicColor getActivatedColors() {
+        return activatedColors != null ? activatedColors : colorActivated;
+    }
+
+    public ButtonMicColor getMutedColors() {
+        return mutedColors != null ? mutedColors : colorMutedActivated;
+    }
+
+    /** magi.415: a view shown only while this microphone is recording a voice (hidden when idle, muted or deactivated) */
+    public void setLiveIndicator(@Nullable View dot) {
+        this.liveIndicator = dot;
+        updateLiveIndicator();
+    }
+
+    private void updateLiveIndicator() {
+        if (liveIndicator == null) return;
+        boolean live = isListening && !isMute && activationStatus == ACTIVATED;
+        liveIndicator.setVisibility(live ? VISIBLE : INVISIBLE);
     }
 
     public ButtonMicColor getCurrentColor(){

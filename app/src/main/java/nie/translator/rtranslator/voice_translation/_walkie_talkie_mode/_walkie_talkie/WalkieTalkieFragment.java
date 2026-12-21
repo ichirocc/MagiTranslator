@@ -131,6 +131,22 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         rightMicrophone.initialize(null, view.findViewById(R.id.leftLineR), view.findViewById(R.id.centerLineR), view.findViewById(R.id.rightLineR));
         leftMicLanguage = view.findViewById(R.id.textButton1);
         rightMicLanguage = view.findViewById(R.id.textButton2);
+        //magi.415: a language keeps one colour everywhere (header chip, row badge, microphone, label): the first
+        //language's microphone is in colour A, the second's in colour B. Idle = a tint, open = the solid colour.
+        //Set before the first state (deactivateInputs below), so no state is drawn with the shared colours.
+        android.content.Context themed = view.getContext();
+        leftMicrophone.setPalette(
+                micColor(themed, R.attr.magiOnSpeakerA, R.attr.magiSpeakerA),
+                micColor(themed, R.attr.magiSpeakerAText, R.attr.magiSpeakerASoft));
+        rightMicrophone.setPalette(
+                micColor(themed, R.attr.magiOnSpeakerB, R.attr.magiSpeakerB),
+                micColor(themed, R.attr.magiSpeakerBText, R.attr.magiSpeakerBSoft));
+        //the centre microphone: open = the key colour as before, idle = a neutral surface a little stronger than the dock
+        microphone.setPalette(null, micColor(themed, R.attr.colorPrimaryStrong, R.attr.colorBackgroundStrong));
+        leftMicrophone.setLiveIndicator(view.findViewById(R.id.liveDotFirst));
+        rightMicrophone.setLiveIndicator(view.findViewById(R.id.liveDotSecond));
+        emptyHintFirst = view.findViewById(R.id.emptyHintFirst);
+        emptyHintSecond = view.findViewById(R.id.emptyHintSecond);
         //magi.374 (desk check): the label under the centre mic (自動), not the layout's invisible placeholder: the status of
         //magi.197 / 370 / 371 was written to a view never shown
         busyLabel = view.findViewById(R.id.textButton3);   //magi.197: 認識中… / 翻訳中… for the operator
@@ -156,6 +172,27 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
                 + globalApp.getFirstLanguage(true).getDisplayNameWithoutTTS() + " " + getResources().getString(R.string.to) + " "
                 + globalApp.getSecondLanguage(true).getDisplayNameWithoutTTS();
         view.setAccessibilityPaneTitle(accessibilityBrief);
+    }
+
+    //magi.415: the two side hints of the empty conversation (which microphone is whose)
+    @Nullable
+    private TextView emptyHintFirst;
+    @Nullable
+    private TextView emptyHintSecond;
+
+    private static ButtonMic.ButtonMicColor micColor(android.content.Context context, int iconAttr, int backgroundAttr) {
+        return new ButtonMic.ButtonMicColor(GuiTools.getColorStateList(context, iconAttr), GuiTools.getColorStateList(context, backgroundAttr));
+    }
+
+    /**
+     * magi.415: the language's own name ("日本語", "नेपाली", "Tiếng Việt") for the label under its microphone, so that
+     * the partner can read which microphone is theirs. The app-language name is used when the platform has none.
+     */
+    private static String nativeName(CustomLocale language) {
+        java.util.Locale locale = language.getLocale();
+        String name = locale == null ? null : locale.getDisplayLanguage(locale);
+        if (name == null || name.isEmpty()) return language.getDisplayNameWithoutTTS();
+        return name.substring(0, 1).toUpperCase(locale) + name.substring(1);
     }
 
     private String getViewName(View view) {
@@ -716,7 +753,8 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         global.setFirstLanguage(language, null);
         // change language displayed
         firstLanguageSelector.setText(language.getDisplayNameWithoutTTS());
-        leftMicLanguage.setText(language.getDisplayNameWithoutTTS());
+        leftMicLanguage.setText(nativeName(language));   //magi.415: in its own language (the selector above keeps the app's)
+        if (emptyHintFirst != null) emptyHintFirst.setText(getString(R.string.empty_hint_side, language.getDisplayNameWithoutTTS()));
         leftMicrophone.setLanguageLabel(language.getDisplayNameWithoutTTS());   // screen readers: which mic is which
     }
 
@@ -727,7 +765,8 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         global.setSecondLanguage(language, null);
         // change language displayed
         secondLanguageSelector.setText(language.getDisplayNameWithoutTTS());
-        rightMicLanguage.setText(language.getDisplayNameWithoutTTS());
+        rightMicLanguage.setText(nativeName(language));
+        if (emptyHintSecond != null) emptyHintSecond.setText(getString(R.string.empty_hint_side, language.getDisplayNameWithoutTTS()));
         rightMicrophone.setLanguageLabel(language.getDisplayNameWithoutTTS());
     }
 
@@ -1035,7 +1074,8 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
                         + busyLabel.getContext().getString(R.string.status_stuck) + " " + (ms / 1000) + "s";
             }
             busyLabel.setText(s);
-            if (stuck) busyLabel.setTextColor(0xFFE53935);
+            //magi.415: the theme's error colour (0xFFE53935 was 3.87:1 on the chip; this is 5.99 light / 9.56 dark)
+            if (stuck) busyLabel.setTextColor(GuiTools.getColor(busyLabel.getContext(), R.attr.colorError));
             else if (busyLabelColors != null) busyLabel.setTextColor(busyLabelColors);
             busyTicker.postDelayed(this, stuck ? SPINNER_MS : 1000);
         }
@@ -1062,7 +1102,8 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         }
         busyTick.run();
         if (busyPulse == null) {
-            busyPulse = android.animation.ObjectAnimator.ofFloat(busyLabel, "alpha", 1f, 0.35f);
+            //magi.415: the low point raised from 0.35 (the text was 1.8:1 there) to 0.6
+            busyPulse = android.animation.ObjectAnimator.ofFloat(busyLabel, "alpha", 1f, 0.6f);
             busyPulse.setDuration(600);
             busyPulse.setRepeatMode(android.animation.ValueAnimator.REVERSE);
             busyPulse.setRepeatCount(android.animation.ValueAnimator.INFINITE);

@@ -8,14 +8,20 @@
     android:background="?attr/colorBackground"
     tools:ignore="UseAppTint">
 
+    <!-- magi.415: full ink, room for stacked marks (Devanagari, Vietnamese), and the last line is not under the exit
+         button. The autosize range is unchanged. -->
     <TextView
         android:id="@+id/fullscreen_text_view"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_gravity="center"
         android:gravity="center"
-        android:padding="24dp"
-        android:textColor="?attr/colorTextLevel2"
+        android:paddingStart="24dp"
+        android:paddingTop="24dp"
+        android:paddingEnd="24dp"
+        android:paddingBottom="88dp"
+        android:lineSpacingMultiplier="1.15"
+        android:textColor="?attr/colorTextLevel0"
         android:textSize="32sp"
         android:textStyle="bold"
         app:autoSizeTextType="uniform"
@@ -30,19 +36,18 @@
 
     <ImageButton
         android:id="@+id/button_exit"
-        android:layout_width="60dp"
-        android:layout_height="60dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="16dp"
+        android:background="@drawable/circle"
+        android:backgroundTint="?attr/colorBackgroundStrong"
         android:contentDescription="@string/description_exit_fullscreen"
         android:src="@drawable/fullscreen_exit_icon"
-        android:scaleType="fitXY"
+        android:scaleType="centerInside"
         android:padding="12dp"
-        android:tint="?attr/colorTextLevel3"
+        android:tint="?attr/colorTextLevel0"
         app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHorizontal_bias="1.0"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintVertical_bias="1.0" />
+        app:layout_constraintEnd_toEndOf="parent" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>
