@@ -443,7 +443,6 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             else GuiTools.setTextLanguageInfoForAccessibility(text, message.getContentLanguage());
         }
 
-
         private void setInk(TextView view, int ink) {
             if (ink == RowLook.INK) view.setTextColor(mainColors);
             else if (ink == RowLook.INK2) view.setTextColor(subColors);

@@ -210,10 +210,6 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
     }
 
     /**
-     * magi.415: the language's own name ("日本語", "नेपाली", "Tiếng Việt") for the label under its microphone, so that
-     * the partner can read which microphone is theirs. The app-language name is used when the platform has none.
-     */
-    /**
      * magi.415 (review): the name of a language's microphone in the empty screen's hint: the app-language name (as on
      * the header chip) with the name written under that microphone, e.g. 「ネパール語（नेपाली）」. One name when both are equal.
      */
@@ -224,6 +220,10 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         return getString(R.string.empty_hint_name_pair, name, own);
     }
 
+    /**
+     * magi.415: the language's own name ("日本語", "नेपाली", "Tiếng Việt") for the label under its microphone, so that
+     * the partner can read which microphone is theirs. The app-language name is used when the platform has none.
+     */
     private static String nativeName(CustomLocale language) {
         java.util.Locale locale = language.getLocale();
         String name = locale == null ? null : locale.getDisplayLanguage(locale);
