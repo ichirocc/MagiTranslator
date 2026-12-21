@@ -21,7 +21,9 @@ import android.annotation.SuppressLint;
 import android.app.Application;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.drawable.GradientDrawable;
 import android.text.SpannableString;
+import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.LocaleSpan;
 import android.util.TypedValue;
@@ -36,7 +38,6 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.cardview.widget.CardView;
 import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
@@ -51,6 +52,8 @@ import nie.translator.rtranslator.R;
 import nie.translator.rtranslator.tools.CustomLocale;
 import nie.translator.rtranslator.tools.gui.AppFontScale;
 import nie.translator.rtranslator.tools.gui.GuiTools;
+import nie.translator.rtranslator.tools.gui.LangBadge;
+import nie.translator.rtranslator.tools.gui.RowLook;
 import nie.translator.rtranslator.voice_translation.FullScreenTextActivity;
 
 /** Is used to connect to the RecycleView, which functions as a ListView, a list of strings, which will be inserted in the ViewHolder layout and this will be inserted in the list**/
@@ -235,34 +238,24 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         }
     }
 
-    /** The layout for each item in the RecycleView list*/
+    //magi.415: one layout for every row (component_message_row). The three view types stay: a listening row taken
+    //over by the recognised text changes its type, so the list makes a fresh holder for it as in magi.414
     private static class ReceivedHolder extends MessageHolder {
-        TextView sender;
-
         ReceivedHolder(LayoutInflater inflater, ViewGroup parent) {
-            super(inflater.inflate(R.layout.component_message_received, parent, false));
-            sender = itemView.findViewById(R.id.text_sender);
-        }
-
-        @Override
-        public void bind(GuiMessage message, long playingMessageID, View.OnClickListener playListener, float fontScale) {
-            super.bind(message, playingMessageID, playListener, fontScale);
-            // the sender's name was shown in the two-phone conversation mode only (removed)
-            sender.setVisibility(View.GONE);
+            super(inflater.inflate(R.layout.component_message_row, parent, false));
         }
     }
 
-    /** The layout for each item in the RecycleView list*/
     private static class SendHolder extends MessageHolder {
         SendHolder(LayoutInflater inflater, ViewGroup parent) {
-            super(inflater.inflate(R.layout.component_message_send, parent, false));
+            super(inflater.inflate(R.layout.component_message_row, parent, false));
         }
     }
 
-    /** magi.414: the listening row in the middle (the speaker is not known yet): the send layout's views, centred */
+    /** magi.414: the listening row while the speaker is not known yet (magi.415: start-aligned like every row) */
     private static class ListeningHolder extends MessageHolder {
         ListeningHolder(LayoutInflater inflater, ViewGroup parent) {
-            super(inflater.inflate(R.layout.component_message_listening, parent, false));
+            super(inflater.inflate(R.layout.component_message_row, parent, false));
         }
     }
 
@@ -271,13 +264,32 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         protected GuiMessage message;
         protected TextView originalTextToBeTranslated;
         protected TextView text;
-        private final float baseOriginalTextPx;
         private final float baseTextPx;
         private final android.content.res.ColorStateList mainColors;
         private final android.content.res.ColorStateList subColors;
         protected ImageView ttsButton;
         protected TextView timeView;
-        protected CardView container;
+        protected View container;
+        //magi.415: the badge column and the row header
+        private final TextView badgeSource;
+        private final TextView badgeTarget;
+        private final TextView sourceName;
+        private final View threadLine;
+        @Nullable
+        private final GradientDrawable badgeSourceShape;
+        @Nullable
+        private final GradientDrawable badgeTargetShape;
+        private final int strokePx;
+        private final int dashPx;
+        private final int gapPx;
+        private final int badgeTargetPx;
+        //slot A = the first language, slot B = the second: {fill, on fill, text, soft}
+        private final int[] slotA;
+        private final int[] slotB;
+        private final int ink3;
+        private final int neutralFill;
+        private final int neutralLine;
+        private final int warnColor;
 
         @SuppressLint("ClickableViewAccessibility")
         public MessageHolder(@NonNull View itemView) {
@@ -288,12 +300,29 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                 originalTextToBeTranslated.setVisibility(View.GONE);
             }
             text = itemView.findViewById(R.id.text);
-            baseOriginalTextPx = originalTextToBeTranslated.getTextSize();
             baseTextPx = text.getTextSize();
             mainColors = text.getTextColors();
             subColors = originalTextToBeTranslated.getTextColors();
             ttsButton = itemView.findViewById(R.id.tts_button);
             timeView = itemView.findViewById(R.id.message_time);
+            badgeSource = itemView.findViewById(R.id.badge_source);
+            badgeTarget = itemView.findViewById(R.id.badge_target);
+            sourceName = itemView.findViewById(R.id.source_name);
+            threadLine = itemView.findViewById(R.id.thread_line);
+            badgeSourceShape = shapeOf(badgeSource);
+            badgeTargetShape = shapeOf(badgeTarget);
+            Context c = itemView.getContext();
+            float density = c.getResources().getDisplayMetrics().density;
+            strokePx = Math.max(1, Math.round(2 * density));
+            dashPx = Math.round(5 * density);
+            gapPx = Math.round(3 * density);
+            badgeTargetPx = Math.round(28 * density);
+            slotA = new int[]{GuiTools.getColor(c, R.attr.magiSpeakerA), GuiTools.getColor(c, R.attr.magiOnSpeakerA), GuiTools.getColor(c, R.attr.magiSpeakerAText), GuiTools.getColor(c, R.attr.magiSpeakerASoft)};
+            slotB = new int[]{GuiTools.getColor(c, R.attr.magiSpeakerB), GuiTools.getColor(c, R.attr.magiOnSpeakerB), GuiTools.getColor(c, R.attr.magiSpeakerBText), GuiTools.getColor(c, R.attr.magiSpeakerBSoft)};
+            ink3 = GuiTools.getColor(c, R.attr.colorTextLevel4);
+            neutralFill = GuiTools.getColor(c, R.attr.colorBackgroundStrong);
+            neutralLine = GuiTools.getColor(c, R.attr.magiLineStrong);
+            warnColor = GuiTools.getColor(c, R.attr.magiWarn);
 
             // Gesture Detector for sighted users
             GestureDetector gestureDetector = new GestureDetector(itemView.getContext(), new GestureDetector.SimpleOnGestureListener() {
@@ -344,30 +373,45 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             );
         }
 
+        /** the badge's own copy of its shape (each row colours it); null if the background is not a shape */
+        @Nullable
+        private static GradientDrawable shapeOf(View badge) {
+            if (badge == null || !(badge.getBackground() instanceof GradientDrawable)) return null;
+            return (GradientDrawable) badge.getBackground().mutate();
+        }
+
+        /**
+         * magi.415: both lines at the same size (base 20sp x the fontScale setting). The translation, which the
+         * partner reads, is the stronger line (ink); what was said is ink2. A row that is not final is grey with
+         * dashed badges (RowLook); italics and alpha are not used (alpha 0.55 was below AA, and italics are
+         * synthetic for Japanese and Devanagari). Every property is set on every bind: rows are recycled.
+         */
         public void bind(GuiMessage message, long playingMessageID, View.OnClickListener playListener, float fontScale){
             this.message = message;
-            //magi.301 (UD mock): the Japanese line is the big one in both bubbles, the other language smaller
-            boolean srcJa = isJa(message.getSourceLanguage());
-            boolean dstJa = isJa(message.getContentLanguage());
-            TextView big = (srcJa && !dstJa) ? originalTextToBeTranslated : text;
-            TextView small = big == text ? originalTextToBeTranslated : text;
-            big.setTextSize(TypedValue.COMPLEX_UNIT_PX, baseTextPx * JA_SCALE * fontScale);
-            small.setTextSize(TypedValue.COMPLEX_UNIT_PX, baseTextPx * OTHER_SCALE * fontScale);
-            big.setTypeface(null, android.graphics.Typeface.BOLD);
-            small.setTypeface(null, android.graphics.Typeface.NORMAL);
-            big.setTextColor(mainColors);
-            small.setTextColor(subColors);
-            //magi.414: a listening row or text heard ahead is not confirmed: dimmed and slanted (a recycled row is set back)
+            String source = message.getMessage().getTextToTranslate();
+            String shownText = message.getMessage().getText();
+            boolean hasSource = source != null && !source.isEmpty();
+            RowLook look = RowLook.of(message.getState(), message.isFinal(), hasSource, shownText, message.isSideUnknown());
             boolean provisional = message.getState() != GuiMessage.STATE_NORMAL;
-            if (provisional) {
-                big.setTypeface(null, android.graphics.Typeface.BOLD_ITALIC);
-                small.setTypeface(null, android.graphics.Typeface.ITALIC);
-            }
-            text.setAlpha(provisional ? PROVISIONAL_ALPHA : 1f);
-            originalTextToBeTranslated.setAlpha(provisional ? PROVISIONAL_ALPHA : 1f);
+
+            text.setTextSize(TypedValue.COMPLEX_UNIT_PX, baseTextPx * fontScale);
+            originalTextToBeTranslated.setTextSize(TypedValue.COMPLEX_UNIT_PX, baseTextPx * fontScale);
+            text.setTypeface(null, android.graphics.Typeface.NORMAL);
+            originalTextToBeTranslated.setTypeface(null, android.graphics.Typeface.NORMAL);
+            text.setAlpha(1f);
+            originalTextToBeTranslated.setAlpha(1f);
+            setInk(text, look.textInk);
+            setInk(originalTextToBeTranslated, look.sourceInk);
+            //line breaking and the font fall-back follow the language of each line; the placeholders are in the app's language
+            Locale appLocale = Locale.getDefault();
+            originalTextToBeTranslated.setTextLocale(localeOf(message.getSourceLanguage(), appLocale));
+            boolean ownText = message.getState() == GuiMessage.STATE_LISTENING || look.translatingLabel;
+            text.setTextLocale(ownText ? appLocale : localeOf(message.getContentLanguage(), appLocale));
+
             if (timeView != null) timeView.setText(timeLabel(message.getTime()));
             // Bind message text
-            setText(message.getMessage().getTextToTranslate(), message.getMessage().getText());
+            setText(source, shownText, look);
+            bindBadges(message, look);
             // Bind tts button status and listener
             setIsPlayingTTS(message.getMessageID() == playingMessageID);
             //magi.414: a listening row has nothing to read aloud (its text is the placeholder); a recycled row is set back
@@ -376,13 +420,83 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             // insert language infos in the views for accessibility
             GuiTools.setTextLanguageInfoForAccessibility(originalTextToBeTranslated, message.getSourceLanguage());
             //magi.414: the placeholder of a listening row is in the app's language, not the translation's: no language tag
-            if (message.getState() == GuiMessage.STATE_LISTENING) ViewCompat.setAccessibilityDelegate(text, null);
+            if (ownText) ViewCompat.setAccessibilityDelegate(text, null);
             else GuiTools.setTextLanguageInfoForAccessibility(text, message.getContentLanguage());
         }
 
-        private static final float PROVISIONAL_ALPHA = 0.55f;
-        private static final float JA_SCALE = 1.15f;
-        private static final float OTHER_SCALE = 0.95f;
+        private void setInk(TextView view, int ink) {
+            if (ink == RowLook.INK) view.setTextColor(mainColors);
+            else if (ink == RowLook.INK2) view.setTextColor(subColors);
+            else view.setTextColor(ink3);
+        }
+
+        private static Locale localeOf(@Nullable CustomLocale language, Locale fallback) {
+            Locale l = language == null ? null : language.getLocale();
+            return l == null ? fallback : l;
+        }
+
+        /** the language's own name ("日本語", "नेपाली", "Tiếng Việt"): the partner can read which line is theirs */
+        private static String nativeName(@Nullable CustomLocale language) {
+            Locale l = language == null ? null : language.getLocale();
+            if (l == null) return "";
+            String name = l.getDisplayLanguage(l);
+            if (name == null || name.isEmpty()) return "";
+            return name.substring(0, 1).toUpperCase(l) + name.substring(1);
+        }
+
+        /** magi.415: who spoke (filled badge), who reads (outlined badge), the thread between them */
+        private void bindBadges(GuiMessage message, RowLook look) {
+            //the first language is slot A wherever it appears (isMine: the first language spoke)
+            int[] speaker = message.isMine() ? slotA : slotB;
+            int[] reader = message.isMine() ? slotB : slotA;
+            if (look.sourceBadge == RowLook.BADGE_NEUTRAL) {
+                badgeSource.setText(LangBadge.UNKNOWN);
+                badgeSource.setTextColor(ink3);
+                if (badgeSourceShape != null) {
+                    badgeSourceShape.setColor(neutralFill);
+                    badgeSourceShape.setStroke(strokePx, neutralLine, dashPx, gapPx);
+                }
+            } else {
+                badgeSource.setText(LangBadge.glyph(message.getSourceLanguage() == null ? null : message.getSourceLanguage().getLanguage()));
+                boolean dashed = look.sourceBadge == RowLook.BADGE_DASHED;
+                badgeSource.setTextColor(dashed ? speaker[2] : speaker[1]);
+                if (badgeSourceShape != null) {
+                    badgeSourceShape.setColor(dashed ? speaker[3] : speaker[0]);
+                    if (dashed) badgeSourceShape.setStroke(strokePx, speaker[0], dashPx, gapPx);
+                    else badgeSourceShape.setStroke(0, android.graphics.Color.TRANSPARENT);
+                }
+            }
+            if (look.showName) {
+                sourceName.setText(nativeName(message.getSourceLanguage()));
+                sourceName.setTextColor(speaker[2]);
+                sourceName.setVisibility(View.VISIBLE);
+            } else {
+                sourceName.setVisibility(View.GONE);
+            }
+            if (look.showReader) {
+                badgeTarget.setText(LangBadge.glyph(message.getContentLanguage() == null ? null : message.getContentLanguage().getLanguage()));
+                badgeTarget.setTextColor(reader[2]);
+                if (badgeTargetShape != null) {
+                    badgeTargetShape.setColor(reader[3]);
+                    if (look.readerDashed) badgeTargetShape.setStroke(strokePx, reader[0], dashPx, gapPx);
+                    else badgeTargetShape.setStroke(strokePx, reader[0]);
+                }
+                //on the first line of the translation at every text size (the thread ends above it)
+                if (badgeTarget.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                    ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) badgeTarget.getLayoutParams();
+                    int top = Math.max(0, Math.round((text.getLineHeight() - badgeTargetPx) / 2f));
+                    if (lp.topMargin != top) {
+                        lp.topMargin = top;
+                        badgeTarget.setLayoutParams(lp);
+                    }
+                }
+                badgeTarget.setVisibility(View.VISIBLE);
+                threadLine.setVisibility(View.VISIBLE);
+            } else {
+                badgeTarget.setVisibility(View.GONE);
+                threadLine.setVisibility(View.GONE);
+            }
+        }
 
         /** magi.302: hours and minutes only ("9:02") */
         static String timeLabel(long time) {
@@ -391,26 +505,39 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             return a.get(java.util.Calendar.HOUR_OF_DAY) + ":" + String.format(java.util.Locale.ROOT, "%02d", a.get(java.util.Calendar.MINUTE));
         }
 
-        private static boolean isJa(CustomLocale l) {
-            return l != null && "ja".equals(l.getLanguage());
-        }
-
-        private void setText(String originalTextToBeTranslated, String text){
+        private void setText(String originalTextToBeTranslated, String text, RowLook look){
             if(originalTextToBeTranslated != null && !originalTextToBeTranslated.isEmpty()){
-                this.originalTextToBeTranslated.setText(marked(this.originalTextToBeTranslated.getContext(), originalTextToBeTranslated));
+                //grey text is not marked: a mark behind ink3 would fall below the AA contrast
+                this.originalTextToBeTranslated.setText(look.marks ? marked(this.originalTextToBeTranslated.getContext(), originalTextToBeTranslated) : originalTextToBeTranslated);
                 this.originalTextToBeTranslated.setVisibility(View.VISIBLE);   //a recycled row may have hidden it
             }else{
                 this.originalTextToBeTranslated.setVisibility(View.GONE);
             }
-            String shown = text;
-            //display only: the numbers of the original next to those of the translation (9時 -> 9), not spoken
-            String numbers = nie.translator.rtranslator.tools.gui.NumberEcho.line(originalTextToBeTranslated, text);
-            if (numbers != null) shown = shown + "\n" + numbers;
-            if (nie.translator.rtranslator.jane.ReviewMarks.isMarked(text)) {
-                //display only: the message text itself (TTS, copy, history) stays unchanged
-                shown = shown + "\n" + this.text.getContext().getString(R.string.translation_needs_review);
+            if (look.translatingLabel) {
+                //display only: the message keeps its "…" (WalkieTalkieFragment and the service compare it)
+                this.text.setText(R.string.row_translating);
+                return;
+            }
+            SpannableStringBuilder shown = new SpannableStringBuilder(text == null ? "" : text);
+            if (look.extras) {
+                //display only: the numbers of the original next to those of the translation (9時 -> 9), not spoken
+                String numbers = nie.translator.rtranslator.tools.gui.NumberEcho.line(originalTextToBeTranslated, text);
+                if (numbers != null) appendSmall(shown, numbers, subColors.getDefaultColor());
+                if (nie.translator.rtranslator.jane.ReviewMarks.isMarked(text)) {
+                    //display only: the message text itself (TTS, copy, history) stays unchanged
+                    appendSmall(shown, this.text.getContext().getString(R.string.translation_needs_review), warnColor);
+                }
             }
             this.text.setText(shown);
+        }
+
+        /** magi.415: a display-only line under the translation, smaller and in its own colour */
+        private static void appendSmall(SpannableStringBuilder to, String line, int color) {
+            to.append('\n');
+            int start = to.length();
+            to.append(line);
+            to.setSpan(new android.text.style.RelativeSizeSpan(0.7f), start, to.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            to.setSpan(new android.text.style.ForegroundColorSpan(color), start, to.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
 
         /** magi.242: names, numbers and dates of the recognised text coloured (display only; setting markRecognition) */

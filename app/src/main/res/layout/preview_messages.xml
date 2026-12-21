@@ -4,16 +4,16 @@
     android:layout_height="wrap_content"
     android:orientation="vertical">
 
-    <include layout="@layout/component_message_received" />
-    <include layout="@layout/component_message_received" />
-    <include layout="@layout/component_message_send" />
-    <include layout="@layout/component_message_received" />
-    <include layout="@layout/component_message_send" />
-    <include layout="@layout/component_message_send" />
-    <include layout="@layout/component_message_received" />
-    <include layout="@layout/component_message_send" />
-    <include layout="@layout/component_message_received" />
-    <include layout="@layout/component_message_send" />
-    <include layout="@layout/component_message_received" />
+    <include layout="@layout/component_message_row" />
+    <include layout="@layout/component_message_row" />
+    <include layout="@layout/component_message_row" />
+    <include layout="@layout/component_message_row" />
+    <include layout="@layout/component_message_row" />
+    <include layout="@layout/component_message_row" />
+    <include layout="@layout/component_message_row" />
+    <include layout="@layout/component_message_row" />
+    <include layout="@layout/component_message_row" />
+    <include layout="@layout/component_message_row" />
+    <include layout="@layout/component_message_row" />
 
 </LinearLayout>

@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    * Copyright 2016 Luca Martino.
+    *
+    * Licensed under the Apache License, Version 2.0 (the "License");
+    * you may not use this file except in compliance with the License.
+    * You may obtain a copyFile of the License at
+    *
+    * http://www.apache.org/licenses/LICENSE-2.0
+    *
+    * Unless required by applicable law or agreed to in writing, software
+    * distributed under the License is distributed on an "AS IS" BASIS,
+    * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    * See the License for the specific language governing permissions and
+    * limitations under the License.
+    *-->
+
+<!-- magi.415 ("つづき"): one conversation row for every state (was component_message_send / _received / _listening).
+     No bubble. Left column: the speaker's language badge, a thin thread, the reader's language badge.
+     Right column: language name + time, what was said (ink2), its translation (ink: the line the partner reads is
+     the stronger one). Both lines are 20sp x the fontScale setting. MessagesAdapter sets glyphs, colours and the
+     provisional look (dashed badges, grey text) on every bind.
+     No includeFontPadding=false, no maxLines, no fixed lineHeight: Devanagari and Vietnamese marks need the font's
+     own ascent and descent. -->
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/cardContainer"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minHeight="48dp"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:paddingTop="14dp"
+    android:paddingBottom="14dp">
+
+    <TextView
+        android:id="@+id/badge_source"
+        android:layout_width="36dp"
+        android:layout_height="36dp"
+        android:background="@drawable/badge_speaker"
+        android:gravity="center"
+        android:includeFontPadding="true"
+        android:maxLines="1"
+        android:textColor="?attr/magiOnSpeakerA"
+        android:textSize="16sp"
+        android:textStyle="bold"
+        android:importantForAccessibility="no"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        tools:text="日" />
+
+    <LinearLayout
+        android:id="@+id/row_header"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:baselineAligned="true"
+        android:orientation="horizontal"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toEndOf="@+id/badge_source"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <TextView
+            android:id="@+id/source_name"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingEnd="8dp"
+            android:singleLine="true"
+            android:textColor="?attr/magiSpeakerAText"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:importantForAccessibility="no"
+            tools:text="日本語" />
+
+        <TextView
+            android:id="@+id/message_time"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:singleLine="true"
+            android:textColor="?attr/colorTextLevel4"
+            android:textSize="13sp"
+            android:importantForAccessibility="no"
+            tools:text="9:02" />
+    </LinearLayout>
+
+    <!-- what was said -->
+    <TextView
+        android:id="@+id/original_text_to_be_translated"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:hyphenationFrequency="none"
+        android:lineBreakWordStyle="phrase"
+        android:lineSpacingMultiplier="1.25"
+        android:textAlignment="viewStart"
+        android:textColor="?attr/colorTextLevel3"
+        android:textSize="20sp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="@+id/row_header"
+        app:layout_constraintTop_toBottomOf="@+id/row_header"
+        tools:text="九時にお願いします。" />
+
+    <!-- the translation: its XML textSize is the base size and its colour the main colour (MessagesAdapter reads both) -->
+    <TextView
+        android:id="@+id/text"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:hyphenationFrequency="none"
+        android:lineBreakWordStyle="phrase"
+        android:lineSpacingMultiplier="1.25"
+        android:textAlignment="viewStart"
+        android:textColor="?attr/colorTextLevel0"
+        android:textSize="20sp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="@+id/row_header"
+        app:layout_constraintTop_toBottomOf="@+id/original_text_to_be_translated"
+        app:layout_goneMarginTop="2dp"
+        tools:text="कृपया नौ बजे आउनुहोस्।" />
+
+    <!-- the language of the translation: who this line is for. Its top margin is set in MessagesAdapter so that it
+         sits on the first line of the translation at every text size. -->
+    <TextView
+        android:id="@+id/badge_target"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:background="@drawable/badge_reader"
+        android:gravity="center"
+        android:maxLines="1"
+        android:textColor="?attr/magiSpeakerBText"
+        android:textSize="13sp"
+        android:textStyle="bold"
+        android:importantForAccessibility="no"
+        app:layout_constraintEnd_toEndOf="@+id/badge_source"
+        app:layout_constraintStart_toStartOf="@+id/badge_source"
+        app:layout_constraintTop_toTopOf="@+id/text"
+        tools:text="ने" />
+
+    <!-- from the utterance to its translation (inside one row only) -->
+    <View
+        android:id="@+id/thread_line"
+        android:layout_width="2dp"
+        android:layout_height="0dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="4dp"
+        android:background="?attr/magiThread"
+        android:importantForAccessibility="no"
+        app:layout_constraintBottom_toTopOf="@+id/badge_target"
+        app:layout_constraintEnd_toEndOf="@+id/badge_source"
+        app:layout_constraintStart_toStartOf="@+id/badge_source"
+        app:layout_constraintTop_toBottomOf="@+id/badge_source" />
+
+    <!-- reading aloud is off (bools.xml tts_enabled=false); MessagesAdapter still sets its tag, image and listener -->
+    <ImageView
+        android:id="@+id/tts_button"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:visibility="gone"
+        android:importantForAccessibility="no"
+        android:contentDescription="@null"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+</androidx.constraintlayout.widget.ConstraintLayout>
