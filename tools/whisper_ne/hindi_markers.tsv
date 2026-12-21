@@ -1,0 +1,48 @@
+# Hindi-only function forms for the Hindi-form ratio of eval_wer_cer.py (PC evaluation only; the app does not read this file).
+# Columns: form <TAB> nepali <TAB> use <TAB> verified <TAB> comment
+#   use      1 = counted, 0 = candidate left out because the same spelling can be an ordinary Nepali word
+#   verified every row is "unverified": written by a non-native (Claude), NOT checked by a native speaker
+# Forms are compared after spelling-variant normalisation (nukta dropped, chandrabindu -> anusvara), one word per row.
+# The app's own list for translations is app/src/main/resources/jane/ne_hindi_reject.txt (other purpose, not shared).
+हैं	छन् / हुन्	1	unverified	plural copula; Nepali has है (particle) but not हैं
+में	मा	1	unverified	locative postposition
+नहीं	छैन / होइन	1	unverified	negation
+और	र	1	unverified	conjunction; archaic/poetic Nepali only, not ordinary speech
+मैं	म	1	unverified	1sg pronoun; Nepali emphatic मै has no anusvara and is not matched
+हूँ	हुँ	1	unverified	1sg copula with long ū (Nepali हुँ has short u); हूं is the same row after normalisation
+यह	यो	1	unverified	demonstrative
+वह	त्यो / उ	1	unverified	demonstrative / 3sg pronoun
+इस	यस	1	unverified	oblique demonstrative
+से	बाट / देखि / ले	1	unverified	postposition
+भी	पनि	1	unverified	"also"
+हम	हामी	1	unverified	1pl pronoun
+अपने	आफ्नो	1	unverified	reflexive possessive
+क्यों	किन	1	unverified	"why"
+कैसे	कसरी	1	unverified	"how"
+हुआ	भयो	1	unverified	past of "be / happen"
+रहा	रह्यो / -दै छ	1	unverified	progressive auxiliary (masculine singular only)
+होता	हुन्छ	1	unverified	habitual of "be"
+किया	गर्‍यो	1	unverified	past of "do"
+है	छ / हो	0	unverified	left out: Nepali sentence-final particle है (ल है, हुन्छ है)
+का	को	0	unverified	left out: Nepali oblique/plural of को (उनका छोराहरू); a recogniser may write it as a separate word
+की	को	0	unverified	left out: Nepali feminine of को (उनकी छोरी), and a spelling of कि
+था	थियो	0	unverified	left out: colloquial Nepali था = थाहा (मलाई था छैन)
+थी	थिई	0	unverified	left out: in doubt (Nepali feminine past endings are close)
+थे	थिए	0	unverified	left out: in doubt (close to Nepali थिए / थें)
+क्या	के	0	unverified	left out: Nepali exclamation (क्या राम्रो)
+पर	मा / तर	0	unverified	left out: Nepali पर = "far, away"
+लिए	लागि	0	unverified	left out: Nepali past of लिनु (उनीहरूले लिए)
+गया	गयो	0	unverified	left out: place name गया (बोधगया)
+कर	गरेर	0	unverified	left out: Nepali कर = "tax"
+रहे	रहे	0	unverified	left out: Nepali conditional/past of रहनु
+रही	रही	0	unverified	left out: in doubt (Nepali feminine forms)
+उस	उस	0	unverified	left out: also a Nepali oblique pronoun
+यहाँ	यहाँ	0	unverified	left out: same word in Nepali
+वहाँ	वहाँ	0	unverified	left out: Nepali honorific pronoun
+लेकिन	तर	0	unverified	left out: in doubt (heard as a loan in Nepali speech)
+चाहिए	चाहिन्छ	0	unverified	left out: in doubt (close to Nepali चाहिए- forms)
+बहुत	धेरै	0	unverified	left out: in doubt (used in formal Nepali)
+अच्छा	राम्रो	0	unverified	left out: used as an interjection in Nepali
+तो	त	0	unverified	left out: in doubt, and a short syllable a recogniser may emit as a fragment
+ने	ले	0	unverified	left out: a fragment of Nepali -ने (गर्ने) if a recogniser splits the word
+आप	तपाईं	0	unverified	left out: in doubt (आपस, आफू are near)

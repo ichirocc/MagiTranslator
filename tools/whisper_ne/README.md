@@ -7,6 +7,9 @@ HF の Whisper チェックポイント（既定 `ilprl/Whisper-Small-Nepali-ASR
 |---|---|
 | `export_whisper_split.py` | 6 ファイル出力（任意で encoder/decoder を int8 動的量子化 `--quantize`） |
 | `verify_contract.py` | 名前/dtype/rank 照合＋log-mel 一致＋アプリと同じ逐次 greedy デコード vs HF forward greedy の一致＋batch2 経路 |
+| `eval_wer_cer.py` | WER/CER（生）＋表記ゆれをそろえた WER/CER＋ヒンディー語形の割合。`--rescore 結果.json` で保存済みの認識結果を計算し直す（モデル・音声不要） |
+| `hindi_markers.tsv` | ヒンディー語にしかない機能語の表（**母語話者が未確認**。use=1 の行だけ数える） |
+| `test_eval_wer_cer.py` | 上の採点部分のテスト（`python3 -I`、モデル・音声・numpy 不要） |
 
 ## 方式（要点）
 - initializer: WhisperFeatureExtractor を標準 ONNX 演算（DFT 基底の conv1d）で再実装。カスタム op 不要。

@@ -248,6 +248,7 @@ jobs:
           python3 -I tools/dict/lint_dicts.py   # dictionaries: header, columns, script per side (synonym / two-way warnings with --warnings)
           python3 -I tools/dict/test_lint_dicts.py   # reviewed two-way pairs (dictionaries/review/direction_synonyms.tsv): no stale row, never hides an error
           python3 -I tools/distill/test_build.py   # PC-side distillation data builder
+          python3 -I tools/whisper_ne/test_eval_wer_cer.py   # Nepali ASR scoring: raw WER/CER unchanged, normalised WER/CER, Hindi-form ratio (no model, no audio)
 
       - name: Rust tests (host)
         working-directory: rtranslator-native
