@@ -10,38 +10,46 @@ public class StartRouteTest {
         // the numbers are stored in the preferences "fragment" and "voiceMode": they must not move
         yes(TWO == 2 && TEXT == 3 && GROUP == 4 && NONE == -1, "screen numbers are the stored ones");
 
-        // a launch (icon, widget, notification): the conversation, in the last mode
-        yes(target(true, NONE, TEXT, TWO) == TWO, "launch after the text screen was the last one: conversation, not text");
-        yes(target(true, NONE, TEXT, GROUP) == GROUP, "launch: the last face-to-face mode is remembered");
-        yes(target(true, NONE, TEXT, NONE) == TWO, "launch after an upgrade (no voiceMode stored, text saved): ふたり");
-        yes(target(true, NONE, GROUP, NONE) == GROUP, "launch after an upgrade with グループ saved: グループ");
-        yes(target(true, NONE, NONE, NONE) == TWO && target(true, NONE, 0, 1) == TWO && target(true, NONE, 99, 99) == TWO, "first launch or stored nonsense: ふたり");
-        yes(target(true, TEXT, TEXT, GROUP) == GROUP, "icon while the app is alive on the text screen: conversation");
-        yes(target(true, GROUP, GROUP, GROUP) == GROUP && target(true, TWO, TWO, TWO) == TWO, "widget or notification while a mode runs: the same mode");
-        yes(target(true, GROUP, TWO, TWO) == GROUP, "a running mode wins over what is stored (never restarted by a launch)");
+        final int N = ASK_NONE, L = ASK_LAUNCH, C = ASK_CONVERSATION;
+        // the icon on a main screen that shows nothing yet: the conversation, in the last mode
+        yes(target(L, NONE, TEXT, TWO) == TWO, "launch after the text screen was the last one: conversation, not text");
+        yes(target(L, NONE, TEXT, GROUP) == GROUP, "launch: the last face-to-face mode is remembered");
+        yes(target(L, NONE, TEXT, NONE) == TWO, "launch after an upgrade (no voiceMode stored, text saved): ふたり");
+        yes(target(L, NONE, GROUP, NONE) == GROUP, "launch after an upgrade with グループ saved: グループ");
+        yes(target(L, NONE, NONE, NONE) == TWO && target(L, NONE, 0, 1) == TWO && target(L, NONE, 99, 99) == TWO, "first launch or stored nonsense: ふたり");
+        // the icon while the app is alive: a return, the shown screen stays (the microphone is not started from text)
+        yes(target(L, TEXT, TEXT, GROUP) == TEXT && target(L, TEXT, TWO, TWO) == TEXT, "icon while the app is alive on the text screen: text stays");
+        yes(target(L, GROUP, TWO, TWO) == GROUP && target(L, TWO, TEXT, GROUP) == TWO, "icon while a mode is shown: the same mode");
+        // the widget and the notification ask for the conversation itself
+        yes(target(C, NONE, TEXT, GROUP) == GROUP && target(C, NONE, TEXT, NONE) == TWO, "widget or notification on a new screen: conversation in the last mode");
+        yes(target(C, TEXT, TEXT, GROUP) == GROUP, "widget or notification while the text screen is shown: conversation");
+        yes(target(C, GROUP, GROUP, GROUP) == GROUP && target(C, TWO, TWO, TWO) == TWO, "widget or notification while a mode runs: the same mode");
+        yes(target(C, GROUP, TWO, TWO) == GROUP, "a running mode wins over what is stored (never restarted)");
 
         // a return to the app: the screen that was shown
-        yes(target(false, TEXT, TEXT, TWO) == TEXT, "resume on text (unlock, settings, full screen): text");
-        yes(target(false, TEXT, TWO, TWO) == TEXT, "resume on text even when the stored screen differs");
-        yes(target(false, TWO, TEXT, GROUP) == TWO && target(false, GROUP, TEXT, TWO) == GROUP, "resume on the conversation: the same mode");
+        yes(target(N, TEXT, TEXT, TWO) == TEXT, "resume on text (unlock, settings, full screen): text");
+        yes(target(N, TEXT, TWO, TWO) == TEXT, "resume on text even when the stored screen differs");
+        yes(target(N, TWO, TEXT, GROUP) == TWO && target(N, GROUP, TEXT, TWO) == GROUP, "resume on the conversation: the same mode");
 
-        // the activity created again without a new intent (text size or colours changed, rotation, process death)
-        yes(target(false, NONE, TEXT, TWO) == TEXT, "re-created on text: text");
-        yes(target(false, NONE, GROUP, GROUP) == GROUP && target(false, NONE, TWO, TWO) == TWO, "re-created on the conversation: its mode");
-        yes(target(false, NONE, TWO, GROUP) == GROUP, "re-created: voiceMode decides the mode");
-        yes(target(false, NONE, NONE, NONE) == TWO && target(false, NONE, 0, NONE) == TWO && target(false, NONE, 1, NONE) == TWO, "re-created with nothing stored or an old screen number: ふたり");
+        // the activity created again without a request (text size or colours changed, rotation, process death, model manager)
+        yes(target(N, NONE, TEXT, TWO) == TEXT, "re-created on text: text");
+        yes(target(N, NONE, GROUP, GROUP) == GROUP && target(N, NONE, TWO, TWO) == TWO, "re-created on the conversation: its mode");
+        yes(target(N, NONE, TWO, GROUP) == GROUP, "re-created: voiceMode decides the mode");
+        yes(target(N, NONE, NONE, NONE) == TWO && target(N, NONE, 0, NONE) == TWO && target(N, NONE, 1, NONE) == TWO, "re-created with nothing stored or an old screen number: ふたり");
 
         // never anything but the three screens
         boolean three = true;
         int[] vals = {NONE, 0, 1, TWO, TEXT, GROUP, 5, 99};
-        for (int asked = 0; asked < 2; asked++) for (int c : vals) for (int s : vals) for (int v : vals) {
-            int t = target(asked == 1, c, s, v);
+        for (int ask = 0; ask < 3; ask++) for (int c : vals) for (int s : vals) for (int v : vals) {
+            int t = target(ask, c, s, v);
             three &= t == TWO || t == TEXT || t == GROUP;
-            if (asked == 1) three &= t != TEXT;   //a launch never opens the text screen
+            if (ask == C) three &= t != TEXT;   //the widget and the notification never open the text screen
+            if (ask == L && c == NONE) three &= t != TEXT;   //a fresh launch never opens the text screen
+            if (ask == L && c != NONE) three &= t == target(N, c, s, v);   //the icon on a live screen is a plain return
         }
-        yes(three, "every combination gives one of the three screens, and a launch never gives text");
+        yes(three, "every combination gives one of the three screens; a fresh launch, the widget and the notification never give text");
 
-        yes(asksConversation("conversation") && asksConversation("walkieTalkie") && !asksConversation(null) && !asksConversation("") && !asksConversation("text"), "start_mode values");
+        yes(ask("launch") == L && ask("conversation") == C && ask("walkieTalkie") == C && ask(null) == N && ask("") == N && ask("text") == N, "start_mode values");
 
         // Back
         yes(back(TWO) == BACK_LEAVE_AND_STOP && back(GROUP) == BACK_LEAVE_AND_STOP, "Back on the conversation: leave and stop listening");

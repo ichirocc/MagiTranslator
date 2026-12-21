@@ -132,7 +132,7 @@
 
     <string name="error_missing_location_permissions">It is not possible to use the Conversation mode without location and bluetooth permissions, go to the settings to grant them, or reinstall the app</string>
     <string name="error_missing_mic_permissions">Without the microphone permission the voice recognition does not work, go to the settings to grant the permission or reinstall the app</string>
-    <string name="error_missing_mic_permissions_walkietalkie">It is not possible to use the WalkieTalkie mode without microphone permission, go to the settings to grant it, or reinstall the app</string>
+    <string name="error_missing_mic_permissions_walkietalkie">The settings could not be opened. Allow the microphone for this app in the device settings, under Apps.</string>
     <string name="error_tts_toast">Missing tts</string>
     <string name="error_tts">There was an error with the tts initialization, do you want to continue without tts?</string>
     <string name="error_missing_tts">In this device there is no google tts engine, download it to be able to use the tts</string>
@@ -209,7 +209,7 @@
     <string name="description_tts">To speak, MagiTranslator uses the system\'s default TTS engine, the recommended TTS is the <a href="https://play.google.com/store/apps/details?id=com.google.android.tts">Google TTS</a>, but you can choose the one you prefer, to select it, click on the button below</string>
     <string name="description_permission_notification">Notifications will be used only to improve background operations like the downloads or other background tasks. This app will never send notifications.</string>
     <string name="description_permission_pairing">To use Conversation mode, allow MagiTranslator to use Bluetooth.</string>
-    <string name="description_permission_walkietalkie">To use WalkieTalkie mode, allow MagiTranslator to access your microphone.</string>
+    <string name="description_permission_walkietalkie">To use the conversation, allow MagiTranslator to access your microphone.</string>
     <string name="description_permission_conversation">To translate your voice in Conversation mode, allow MagiTranslator to access your microphone. If you don\'t grant this permission, the mode will still work, but you will only be able to send text messages or receive and play translations.</string>
     <string name="description_model_mozilla">Mono language lightweight models created by Mozilla; they have a similar quality to 2024\'s Google Translate. \n\nModel: Mozilla 16-60M fp32</string>
     <string name="description_model_hy">Middleweight model created by Tencent; it has the best quality, better than Google Translate, comparable to Deepseek v3 and Gemini 3.0. \n\nModel: HY-MT-1.5 1.8B int8</string>
@@ -489,6 +489,10 @@
     <string name="place_text">Text</string>
     <string name="place_open_conversation">Open the conversation screen</string>
     <string name="place_open_text">Open the text screen</string>
+    <string name="place_text_confirm_title">Open Text?</string>
+    <string name="place_text_confirm_note">Listening stops and the conversation shown now is cleared.</string>
+    <string name="place_text_confirm_open">Open Text</string>
+    <string name="place_text_confirm_stay">Stay in the conversation</string>
     <string name="mode_chip_description">Mode: %1$s. Tap to change</string>
     <string name="mode_sheet_title">Mode</string>
     <string name="mode_two_hint">Two people with the phone between them</string>

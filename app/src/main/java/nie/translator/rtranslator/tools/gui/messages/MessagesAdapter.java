@@ -386,12 +386,6 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             return (GradientDrawable) badge.getBackground().mutate();
         }
 
-        /**
-         * magi.415: both lines at the same size (base 20sp x the fontScale setting). The translation, which the
-         * partner reads, is the stronger line (ink); what was said is ink2. A row that is not final is grey with
-         * dashed badges (RowLook); italics and alpha are not used (alpha 0.55 was below AA, and italics are
-         * synthetic for Japanese and Devanagari). Every property is set on every bind: rows are recycled.
-         */
         /** magi.417: a tap (or the screen reader's click) on this row: full screen when RowTap allows it */
         private void openFullScreenByTap() {
             GuiMessage m = message;
@@ -403,6 +397,12 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             startFullScreenTextActivity(itemView.getContext(), shown, m.getContentLanguage());
         }
 
+        /**
+         * magi.415: both lines at the same size (base 20sp x the fontScale setting). The translation, which the
+         * partner reads, is the stronger line (ink); what was said is ink2. A row that is not final is grey with
+         * dashed badges (RowLook); italics and alpha are not used (alpha 0.55 was below AA, and italics are
+         * synthetic for Japanese and Devanagari). Every property is set on every bind: rows are recycled.
+         */
         public void bind(GuiMessage message, long playingMessageID, View.OnClickListener playListener, float fontScale){
             this.message = message;
             String source = message.getMessage().getTextToTranslate();

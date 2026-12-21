@@ -7,6 +7,7 @@ package nie.translator.rtranslator.voice_translation;
  * Until magi.416 the routing ran on every onResume from the saved screen alone, and the text screen was the place
  * Back led to. Now a launch (the icon, the widget, the notification) opens the conversation, a return to the app
  * stays on the screen that was shown, and Back on the conversation leaves the app with the microphone stopped.
+ * The icon pressed while the app is alive is a return, not a launch: the screen that is shown stays (ASK_LAUNCH).
  */
 public final class StartRoute {
     private StartRoute() {}
@@ -17,22 +18,33 @@ public final class StartRoute {
     /** what Back does */
     public static final int BACK_LEAVE_AND_STOP = 0, BACK_TO_CONVERSATION = 1, BACK_DEFAULT = 2;
 
-    /** the values of the intent extra "start_mode" that ask for the conversation ("walkieTalkie": the widget's old name) */
-    public static boolean asksConversation(String startMode) {
-        return "conversation".equals(startMode) || "walkieTalkie".equals(startMode);
+    /**
+     * What a new intent asks for. ASK_LAUNCH: the launcher icon (LoadingActivity sends "launch"); it opens the
+     * conversation only in an activity instance that shows nothing yet. ASK_CONVERSATION: the notification
+     * ("conversation") and the widget ("walkieTalkie", its old name) ask for the conversation itself.
+     */
+    public static final int ASK_NONE = 0, ASK_LAUNCH = 1, ASK_CONVERSATION = 2;
+
+    public static int ask(String startMode) {
+        if ("launch".equals(startMode)) return ASK_LAUNCH;
+        if ("conversation".equals(startMode) || "walkieTalkie".equals(startMode)) return ASK_CONVERSATION;
+        return ASK_NONE;
     }
 
     /**
      * The screen to show when the activity resumes.
-     * @param asked      a NEW intent asked for the conversation (launcher icon, widget, notification). An intent the
-     *                   system hands back to a re-created activity is not new.
+     * @param ask        what a NEW intent asked for (ASK_*). An intent the system hands back to a re-created
+     *                   activity is not new: ASK_NONE.
      * @param current    the screen this activity instance shows (NONE right after it was created)
      * @param saved      the stored screen (preference "fragment"); anything else than the three screens is unknown
      * @param savedVoice the stored face-to-face mode (preference "voiceMode"); NONE before magi.417
      */
-    public static int target(boolean asked, int current, int saved, int savedVoice) {
+    public static int target(int ask, int current, int saved, int savedVoice) {
         int voice = voiceMode(saved, savedVoice);
-        if (asked) return isVoice(current) ? current : voice;   //a running mode is never restarted by a launch
+        if (ask == ASK_CONVERSATION) return isVoice(current) ? current : voice;   //a running mode is never restarted
+        //the icon: the conversation when nothing is shown yet. On a live screen (the text screen too) it is a return
+        //to the app: moving to the conversation would start the microphone without the user asking for it.
+        if (ask == ASK_LAUNCH && current == NONE) return voice;
         if (current == TWO || current == TEXT || current == GROUP) return current;   //a return to the app: stay
         return saved == TEXT ? TEXT : voice;   //the activity was created again: where the user was
     }

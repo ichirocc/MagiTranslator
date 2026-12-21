@@ -173,12 +173,12 @@ public class VoiceTranslationActivity extends GeneralActivity {
             // removed: a request counts once for each time it is passed from outside
             intent.removeExtra("start_mode");
         }
-        boolean asked = intentIsNew && StartRoute.asksConversation(startMode);
+        int ask = intentIsNew ? StartRoute.ask(startMode) : StartRoute.ASK_NONE;
         intentIsNew = false;
         SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
         int saved = sharedPreferences.getInt("fragment", StartRoute.NONE);
         int savedVoice = sharedPreferences.getInt("voiceMode", StartRoute.NONE);
-        setFragment(StartRoute.target(asked, currentFragment, saved, savedVoice));
+        setFragment(StartRoute.target(ask, currentFragment, saved, savedVoice));
         if(getResources() != null) {
             config = getResources().getConfiguration();
         }
@@ -384,7 +384,7 @@ public class VoiceTranslationActivity extends GeneralActivity {
         } else if (grantResults.length > 0) {
             //magi.211: a request interrupted (rotation, another dialog) returns no results: neither a grant nor a denial
             micBlocked = StartRoute.micBlocked(micRationaleBefore, shouldShowRequestPermissionRationale(android.Manifest.permission.RECORD_AUDIO), SystemClock.elapsedRealtime() - micAskedAt);
-            Toast.makeText(global, getString(R.string.error_missing_mic_permissions_walkietalkie), Toast.LENGTH_LONG).show();
+            //no toast (it said "settings or reinstall" while the panel offers the button): the panel states it
         }
         //the screen stays: the conversation shows its panel (or connects), the text screen is not concerned
         Fragment fragment = getCurrentFragment();

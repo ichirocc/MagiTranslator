@@ -87,7 +87,9 @@
 
     <!-- the mode (ふたり / グループ): a chip that opens the sheet to choose. Two deliberate taps change the mode
          (the chip, then a row of the sheet), and nothing of it is near the microphones. -->
-    <nie.translator.rtranslator.tools.gui.AutoScrollTextView
+    <!-- a plain TextView: the scrolling one ran its marquee without end when the label did not fit (large system
+         font, narrow screen); a label that does not fit ends in "…" -->
+    <TextView
         android:id="@+id/title"
         android:layout_width="wrap_content"
         android:layout_height="48dp"
@@ -103,7 +105,6 @@
         android:maxLines="1"
         android:paddingStart="10dp"
         android:paddingEnd="8dp"
-        android:scrollHorizontally="true"
         android:text="@string/title_fragment_walkie_talkie"
         android:textColor="?attr/colorTextLevel0"
         android:textSize="13sp"
@@ -137,15 +138,15 @@
             android:text="@string/loading"
             tools:text="日本語" />
 
-        <ImageView
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:layout_marginStart="4dp"
-            android:layout_marginEnd="4dp"
-            android:src="@drawable/invert_arrows"
-            android:tint="?attr/colorTextLevel4"
-            android:importantForAccessibility="no"
-            android:contentDescription="@null" />
+        <!-- a plain separator, not the ⇄ glyph: on テキスト the same glyph is a button that swaps the languages,
+             here nothing is swapped (both languages are heard at once) -->
+        <View
+            android:layout_width="10dp"
+            android:layout_height="2dp"
+            android:layout_marginStart="9dp"
+            android:layout_marginEnd="9dp"
+            android:background="@drawable/sheet_handle"
+            android:importantForAccessibility="no" />
 
         <nie.translator.rtranslator.tools.gui.AutoScrollMaterialButton
             android:id="@+id/second_lang_selector"

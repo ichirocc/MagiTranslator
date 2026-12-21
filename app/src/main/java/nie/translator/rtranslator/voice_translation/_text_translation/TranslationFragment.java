@@ -132,6 +132,11 @@ public class TranslationFragment extends Fragment {
         translateButton = view.findViewById(R.id.buttonTranslate);
         inputText = view.findViewById(R.id.multiAutoCompleteTextView);
         outputText = view.findViewById(R.id.multiAutoCompleteTextView2);
+        //magi.417: the setting 文字の大きさ applies here too (the layout's 18sp and 22sp are the sizes at "標準").
+        //A change of the setting re-creates the activity (GeneralActivity), so the size is read once.
+        float textScale = nie.translator.rtranslator.tools.gui.AppFontScale.of(view.getContext());
+        if (inputText != null) inputText.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 18f * textScale);
+        if (outputText != null) outputText.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 22f * textScale);
         lineSeparator = view.findViewById(R.id.lineSeparator);
         settingsButton = view.findViewById(R.id.settingsButton);
         View historyButton = view.findViewById(R.id.historyButton);
@@ -168,7 +173,7 @@ public class TranslationFragment extends Fragment {
 
         //magi.417: this screen is one of the app's two places, not the hub: its four mode buttons are gone. The
         //conversation is reached by the place switch at the top (or Back); the mode is chosen on the conversation.
-        nie.translator.rtranslator.tools.gui.PlaceSwitch.bind(getView(), activity, true);
+        nie.translator.rtranslator.tools.gui.PlaceSwitch.bind(getView(), activity, true, null);
         translateListener = new Translator.TranslateListener() {
             @Override
             public void onTranslatedText(String textToTranslate, String translatedText, String[] synonyms, long resultID, boolean isFinal, ResultType resultType, CustomLocale inputLanguage, CustomLocale outputLanguage) {

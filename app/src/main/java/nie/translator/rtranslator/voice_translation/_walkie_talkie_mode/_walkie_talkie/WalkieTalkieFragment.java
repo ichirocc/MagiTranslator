@@ -273,7 +273,8 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
 
         settingsButton.setOnClickListener(v -> activity.openSettings());
         //magi.417: 会話 / テキスト at the top of the screen
-        nie.translator.rtranslator.tools.gui.PlaceSwitch.bind(getView(), activity, false);
+        //opening テキスト stops listening and the rows are not kept: asked first when there are rows to lose
+        nie.translator.rtranslator.tools.gui.PlaceSwitch.bind(getView(), activity, false, () -> mAdapter != null && mAdapter.getItemCount() > 0);
 
         sound.setOnClickListenerForDeactivated(deactivatedClickListener);
         sound.setOnClickListenerForTTSError(new View.OnClickListener() {
@@ -546,6 +547,8 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
             connectAsked = false;
             if (getArguments() != null) getArguments().remove("firstStart");
             deactivateInputs(DeactivableButton.DEACTIVATED_FOR_MISSING_MIC_PERMISSION);
+            //the languages can be chosen without the service (they are stored; the service reads them when it starts)
+            bindLanguageSelectors();
             return;
         }
         connectAsked = true;
@@ -566,6 +569,12 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         }
     }
 
+    /** the two language chips open the language list (removed in onStop) */
+    private void bindLanguageSelectors() {
+        firstLanguageSelector.setOnClickListener(v -> showLanguageListDialog(Global.LanguageNumber.FIRST));
+        secondLanguageSelector.setOnClickListener(v -> showLanguageListDialog(Global.LanguageNumber.SECOND));
+    }
+
     @Override
     protected void connectToService() {
         activity.connectToWalkieTalkieService(walkieTalkieServiceCallback, new ServiceCommunicatorListener() {
@@ -574,18 +583,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
                 walkieTalkieServiceCommunicator = (WalkieTalkieService.WalkieTalkieServiceCommunicator) serviceCommunicator;
                 restoreAttributesFromService();
                 // listener setting for the two language selectors
-                firstLanguageSelector.setOnClickListener(new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        showLanguageListDialog(Global.LanguageNumber.FIRST);
-                    }
-                });
-                secondLanguageSelector.setOnClickListener(new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        showLanguageListDialog(Global.LanguageNumber.SECOND);
-                    }
-                });
+                bindLanguageSelectors();
                 Log.d("restore_attributes", "language selector listeners");
 
                 // the selected languages are already set from the service above (a second, commented-out copy was removed)

@@ -106,7 +106,7 @@
     <string name="hint_text">テキストを入力</string>
     <string name="error_missing_location_permissions">位置情報とBluetoothの権限がないと会話モードは使えません。設定で許可するか、アプリを再インストールしてください</string>
     <string name="error_missing_mic_permissions">マイクの権限がないと音声認識は動作しません。設定で許可するか、アプリを再インストールしてください</string>
-    <string name="error_missing_mic_permissions_walkietalkie">マイクの権限がないと音声翻訳モードは使えません。設定で許可するか、アプリを再インストールしてください</string>
+    <string name="error_missing_mic_permissions_walkietalkie">設定を開けませんでした。端末の設定のアプリの一覧から、このアプリのマイクを許可してください。</string>
     <string name="error_tts_toast">読み上げエンジンがありません</string>
     <string name="error_tts">読み上げエンジンの初期化でエラーが発生しました。読み上げなしで続けますか？</string>
     <string name="error_missing_tts">この端末にはGoogleの読み上げエンジンがありません。読み上げを使うにはダウンロードしてください</string>
@@ -176,7 +176,7 @@
     <string name="description_tts">読み上げにはシステムの既定の読み上げエンジンを使います。<a href="https://play.google.com/store/apps/details?id=com.google.android.tts">Google 音声合成</a>を推奨しますが、お好みのものを選べます。下のボタンから選択してください</string>
     <string name="description_permission_notification">通知はダウンロードなどバックグラウンド処理の改善にのみ使います。このアプリから宣伝の通知を送ることはありません。</string>
     <string name="description_permission_pairing">会話モードを使うには、Bluetoothの使用を許可してください。</string>
-    <string name="description_permission_walkietalkie">音声翻訳モード（ふたり・グループ）を使うには、マイクへのアクセスを許可してください。</string>
+    <string name="description_permission_walkietalkie">会話を使うには、マイクを許可してください。</string>
     <string name="description_permission_conversation">会話モードで自分の声を翻訳するには、マイクへのアクセスを許可してください。許可しなくてもモードは使えますが、テキストメッセージの送信と、翻訳の受信・再生だけになります。</string>
     <string name="description_model_mozilla">Mozillaの言語別の軽量モデル。品質は2024年のGoogle翻訳程度です。ネパール語には対応していません。\n\nモデル: Mozilla 16-60M fp32</string>
     <string name="description_model_hy">Tencentの中量級モデル。品質が最も高いモデルの1つですが、ネパール語には対応していません（ベトナム語に使用）。\n\nモデル: HY-MT-1.5 1.8B int8</string>
@@ -426,6 +426,10 @@
     <string name="place_text">テキスト</string>
     <string name="place_open_conversation">会話の画面を開く</string>
     <string name="place_open_text">テキストの画面を開く</string>
+    <string name="place_text_confirm_title">テキストを開きますか？</string>
+    <string name="place_text_confirm_note">開くと聞き取りが止まり、いまの会話の表示は消えます。</string>
+    <string name="place_text_confirm_open">テキストを開く</string>
+    <string name="place_text_confirm_stay">会話にもどる</string>
     <string name="mode_chip_description">モード：%1$s。タップで切り替え</string>
     <string name="mode_sheet_title">モード</string>
     <string name="mode_two_hint">スマホを2人の間に置いて話す</string>
