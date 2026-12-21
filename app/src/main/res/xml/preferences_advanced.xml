@@ -199,6 +199,24 @@
             android:title="@string/preference_title_number_repair"
             android:summary="@string/preference_description_number_repair"
             app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="jaBelowZero"
+            android:defaultValue="false"
+            android:title="@string/preference_title_ja_below_zero"
+            android:summary="@string/preference_description_ja_below_zero"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="plamoBusyNoExamples"
+            android:defaultValue="false"
+            android:title="@string/preference_title_plamo_busy_no_examples"
+            android:summary="@string/preference_description_plamo_busy_no_examples"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="voiceQueueDropStale"
+            android:defaultValue="false"
+            android:title="@string/preference_title_voice_queue_drop_stale"
+            android:summary="@string/preference_description_voice_queue_drop_stale"
+            app:iconSpaceReserved="false" />
     </androidx.preference.PreferenceCategory>
 
     <androidx.preference.PreferenceCategory

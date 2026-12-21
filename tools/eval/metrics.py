@@ -119,6 +119,8 @@ _NE_REPEATED = re.compile("(?<![" + _NE_LETTER + "])((" + "|".join(sorted(_NE_NU
 _NE_ORDINAL = re.compile("(?<![" + _NE_LETTER + "])(दोस्रो|तेस्रो|चौथो)(?![" + _NE_LETTER + "])")
 _NE_MULTIPLIED = re.compile("(?<![0-9.])([0-9]+(?:\\.[0-9]+)?)\\s*(सय|हजार|लाख|करोड)(?![" + _NE_LETTER + "])")
 _NE_HALF_PAST = re.compile(r"साढे\s*([0-9]+)\s*(?=बजे)")
+# magi.422: a minus said in words before a number is its sign (same rule as Numbers.java NE_MINUS)
+_NE_MINUS = re.compile("(?<![" + _NE_LETTER + "])(?:माइनस|शून्यभन्दा\\s*तल(?:को)?|ऋण(?=\\s*[0-9]+(?:\\.[0-9]+)?\\s*डिग्री))\\s*(?=[0-9])")
 _NE_MULT = {"सय": 100, "हजार": 1000, "लाख": 100000, "करोड": 10000000}
 
 
@@ -131,6 +133,7 @@ def numbers(s):
     t = _NE_REPEATED.sub(r"\1", t)   # दुईवटा दुईवटा, एक-एक (= 2個ずつ, 一つずつ): one number
     t = _NE_ORDINAL.sub(lambda m: {"दोस्रो": "2", "तेस्रो": "3", "चौथो": "4"}[m.group(1)], t)   # दोस्रो वर्ष = 2年目
     t = _NE_NUMBER_WORD.sub(lambda m: _NE_NUMBER_VALUE[m.group(1)], t)
+    t = _NE_MINUS.sub(" -", t)   # माइनस पाँच = -5 (magi.422)
     t = _NE_HALF_PAST.sub(r"\1 30 ", t)   # साढे दुई बजे = 2時半 (2:30)
     # up to 12 digits are multiplied (a longer digit run is left as written: no overflow, same as Java)
     t = _NE_MULTIPLIED.sub(_multiply, t)

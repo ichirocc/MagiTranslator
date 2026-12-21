@@ -1612,6 +1612,12 @@ public class Translator extends NeuralNetworkApi {
                 long waitedMs = android.os.SystemClock.elapsedRealtime() - submittedAtMs;
                 int behind = Math.max(0, translating.get() - 1);
                 Log.i("queue", "translation waited " + waitedMs + "ms, " + behind + " behind");
+                //magi.422 (setting voiceQueueDropStale): decided first, so a dropped sentence sets no PLaMo flags
+                //(no history / no examples) that the next sentence would inherit
+                final boolean stale = nie.translator.rtranslator.tools.StaleQueueDrop.drop(
+                        rtranslatorMode != Global.RTranslatorMode.TEXT_TRANSLATION_MODE, plan != null, waitedMs, behind,
+                        androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                                .getBoolean(nie.translator.rtranslator.tools.StaleQueueDrop.KEY, false));
                 //magi.317: busy or long: PLaMo translates this one without the conversation history
                 nie.translator.rtranslator.jane.PlamoTranslator pt = plamoTranslator;
                 if (pt != null) pt.setTightJaCap(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
@@ -1622,7 +1628,9 @@ public class Translator extends NeuralNetworkApi {
                         .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.COUNTING_FIX_KEY, false));   //magi.403
                 if (pt != null) pt.setNumberRepair(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
                         .getBoolean(nie.translator.rtranslator.jane.NumberRepair.KEY, false));   //magi.421
-                if (pt != null && textToTranslate != null && languageInput != null && languageOutput != null
+                nie.translator.rtranslator.jane.JaBelowZero.enabled = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                        .getBoolean(nie.translator.rtranslator.jane.JaBelowZero.KEY, false);   //magi.422
+                if (!stale && pt != null && textToTranslate != null && languageInput != null && languageOutput != null
                         && ("ja".equals(languageInput.getCode()) || "ne".equals(languageInput.getCode()))
                         && ("ja".equals(languageOutput.getCode()) || "ne".equals(languageOutput.getCode()))
                         && nie.translator.rtranslator.jane.PlamoTranslator.busy(waitedMs, behind, textToTranslate)) {
@@ -1630,11 +1638,16 @@ public class Translator extends NeuralNetworkApi {
                             && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
                                     .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.BUSY_LAST_TURN_KEY, false);
                     if (last) pt.lastTurnNext(); else pt.noHistoryNext();
+                    //magi.422 (setting plamoBusyNoExamples): very busy: no phrase-book examples either
+                    boolean noEx = nie.translator.rtranslator.jane.PlamoTranslator.busyNoExamples(waitedMs, behind)
+                            && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                                    .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.BUSY_NO_EXAMPLES_KEY, false);
+                    if (noEx) pt.noExamplesNext();
                     Log.i("plamo", "no history for this sentence (busy: waited " + waitedMs + "ms, " + behind + " behind, " + textToTranslate.length() + " chars)"
-                            + (last ? ": the last turn only" : ""));
+                            + (last ? ": the last turn only" : "") + (noEx ? ", no examples" : ""));
                 }
                 String unsure = noHistoryText;
-                if (pt != null && unsure != null && unsure.equals(textToTranslate)) {
+                if (!stale && pt != null && unsure != null && unsure.equals(textToTranslate)) {
                     noHistoryText = null;
                     pt.noHistoryNext();
                     Log.i("plamo", "no history for this sentence (unsure recognition)");
@@ -1647,6 +1660,21 @@ public class Translator extends NeuralNetworkApi {
                     } else if (plan.after != null && !plan.after.skipped && !pendingDrafts.containsKey(plan.resultId)) {
                         skip = true;
                         Log.i("jafix", "correction skipped: the draft was not shown");
+                    }
+                }
+                //magi.422 (setting voiceQueueDropStale): a voice sentence left far behind is not translated; it ends as
+                //a final result with nothing to say (the path of a filler-only sentence: its bubble goes, the mic and
+                //the counters move on). Never the text screen, never a planned (jaFix) draft or correction
+                if (!skip && stale) {
+                    skip = true;
+                    Log.i("queue", "queue: dropped stale (waited " + waitedMs + "ms, " + behind + " behind)");
+                    if (!ticket.isCancelled()) {   //a cancelled request delivers nothing, as before
+                        final long droppedId = incrementCurrentResultID();
+                        mainHandler.post(() -> {
+                            if (ticket.isCancelled()) return;
+                            if (responseListener != null) responseListener.onTranslatedText(textToTranslate, "", null, droppedId, true, TranslateListener.ResultType.NORMAL, languageInput, languageOutput);
+                            else notifyResult(textToTranslate, "", null, droppedId, true, TranslateListener.ResultType.NORMAL, languageInput, languageOutput);
+                        });
                     }
                 }
                 try {

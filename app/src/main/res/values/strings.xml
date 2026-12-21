@@ -386,6 +386,12 @@
     <string name="preference_description_counting_fix">Counting aloud (one, two, three) is taken as Japanese numbers and translated as digits</string>
     <string name="preference_title_number_repair">Fix a wrong number of zeros (trial)</string>
     <string name="preference_description_number_repair">A number written with zeros too many or too few in Nepali is put back as said, when nothing else is wrong</string>
+    <string name="preference_title_ja_below_zero">Read 氷点下 as minus (trial)</string>
+    <string name="preference_description_ja_below_zero">氷点下5度 is given to PLaMo as -5度, so a lost minus sign is noticed and the sentence translated again (one temperature only, not a range)</string>
+    <string name="preference_title_plamo_busy_no_examples">Skip examples when busy (trial)</string>
+    <string name="preference_description_plamo_busy_no_examples">With 2 or more sentences waiting, or 10 s waited, a sentence is translated without phrase-book examples too (a shorter prompt, sooner)</string>
+    <string name="preference_title_voice_queue_drop_stale">Skip translations that came too late (trial)</string>
+    <string name="preference_description_voice_queue_drop_stale">In the voice modes, a sentence that waited over 60 s with 3 or more behind it is not translated, so the talk catches up. Never the text screen</string>
     <string name="preference_title_speculate_asr">Listen ahead (trial)</string>
     <string name="preference_description_speculate_asr">After 0.3 s without voice, recognition starts without waiting for the end of speech (about 1 s sooner). Needs \"Japanese first\" above</string>
     <string name="preference_title_speculate_stability_log">Log listen-ahead stability</string>

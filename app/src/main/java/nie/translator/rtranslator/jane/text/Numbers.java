@@ -33,6 +33,10 @@ public final class Numbers {
     // the whole number before the word, decimals included: "१.५ लाख" = 150000, not "1." + "5 लाख"
     private static final Pattern NE_MULTIPLIED = Pattern.compile("(?<![\\d.])(\\d+(?:\\.\\d+)?)\\s*(सय|हजार|लाख|करोड)(?![\\u0900-\\u0963\\u0966-\\u097F])");
 
+    // magi.422: a minus said in words before a number is its sign (माइनस ५ डिग्री = -5度, so a right translation of
+    // -5度 is not NUMBER_LOST); ऋण also means "loan", so only before degrees. Kept identical in tools/eval/metrics.py
+    private static final Pattern NE_MINUS = Pattern.compile("(?<![\\u0900-\\u0963\\u0966-\\u097F])(?:माइनस|शून्यभन्दा\\s*तल(?:को)?|ऋण(?=\\s*\\d+(?:\\.\\d+)?\\s*डिग्री))\\s*(?=\\d)");
+
     private Numbers() {}
 
     /**
@@ -56,6 +60,7 @@ public final class Numbers {
         while (w.find()) w.appendReplacement(wb, NE_NUMBER_VALUE.get(w.group(1)));
         w.appendTail(wb);
         a = wb.toString();
+        a = NE_MINUS.matcher(a).replaceAll(" -");   // माइनस पाँच = -5 (the number word is a digit now)
         a = NE_HALF_PAST.matcher(a).replaceAll("$1 30 ");   // साढे दुई बजे = 2時半 (2:30)
         Matcher mu = NE_MULTIPLIED.matcher(a);
         StringBuffer mb = new StringBuffer();

@@ -39,6 +39,7 @@ public final class FlagDefaults {
             "abCompareAsr", "abCompareTranslation", "abCompareMic", "dualCutInput", "geminiViAsr",
             "nanoJaNe", "jaFixDraft", "nanoJaVi",
             "cpuCores", "cpuThreads", "cpuDecoderThreads", "cpuThreadBudget", "countingFix", "numberRepair",
+            "jaBelowZero", "plamoBusyNoExamples", "voiceQueueDropStale",
     };
 
     /**

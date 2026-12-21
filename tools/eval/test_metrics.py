@@ -129,6 +129,12 @@ class ReviewFixesTest(unittest.TestCase):
         self.assertEqual(M.numbers("यो राम्रो छ।"), [])
         self.assertEqual(M.numbers("एकदम राम्रो"), [])
 
+    def test_numbers_ne_minus_words(self):   # magi.422: a minus said in words is the sign (as Numbers.java)
+        self.assertEqual(M.numbers("तापक्रम माइनस ५ डिग्री"), ["-5"])
+        self.assertEqual(M.numbers("शून्यभन्दा तल पाँच डिग्री"), ["-5"])
+        self.assertEqual(M.numbers("ऋण ५ डिग्री"), ["-5"])
+        self.assertEqual(M.numbers("ऋण ५ लाख"), ["500000"])   # a loan: not a sign
+
     def test_kanji_to_digits(self):
         self.assertEqual(M.kanji_to_digits("三人が来ました。"), "3人が来ました。")
         self.assertEqual(M.kanji_to_digits("十分です。"), "十分です。")

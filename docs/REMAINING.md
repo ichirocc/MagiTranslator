@@ -26,6 +26,7 @@ magi.417・magi.418 はブランチにコミットしただけで、push も CI 
 | magi.419 | jane.neNumbers（既定オンのまま） | PR #137 のネ語数詞の前処理を直す：文末のダンダ、PLaMo の経路でも変換、例外を出さない、時刻でない半端は語のまま、位取り（203000）、सत्र は単位があるときだけ、अट्ठाईस と ZWJ。検査の साढे ६ महिना≠半年を空白・ハイフン・ヌクタ綴りにも、発話ログの「はい」と「はい、わかりました」の取り違え（§132） |
 | magi.420 | なし（常に有効。オーナー判断 2026-12-21） | 会話で戻って聞き取りを止めたあと、最近のアプリ（Recents）から戻っても聞き取りを勝手に始めない。会話は「停止中」の枠と「再開」ボタンを出し、マイクか「再開」を押すと始まる。アイコン・通知・ウィジェットからの起動はこれまでどおり（聞き取る）。プロセスが終わっていれば従来どおり新しく始まる。同日のオーナー判断：jane.neNumbers は既定オンのまま（§133） |
 | magi.421 | numberRepair（新規・既定オフ）ほか | magi.419 の実機ログのレビューの修正：数え上げ「八十、九十」の九十が ९, १० になる／手動モードで声の読みが0回の録音を送らない／「」の文が次とつながる／末尾1字欠けの繰り返しを REPETITION にする誤り／Nano の数字だけの訳を捨てる誤り／plamo のログの threads と asrOverlap／文に切った訳の timeline。`numberRepair` は数字の0の数の書き違いを話した数に直す（§134） |
+| magi.422 | jaBelowZero・plamoBusyNoExamples・voiceQueueDropStale（新規・既定オフ）ほか | §134 で見送った3件：氷点下N度を -N度 にして PLaMo に渡す（符号の抜けを検査で見つける）／混雑時は例文も付けない／音声モードで60秒超・後ろ3文以上の古い文を訳さず飛ばす。ネ語の「माइनस ५」を -5 と読む（常に有効、Python も同じ）（§135） |
 
 ### 見た目の作り直しの段階（§128）
 | 段階 | 内容 | 状態 |
@@ -81,6 +82,13 @@ Android のビルドも実機表示もこの作業では行っていない。詳
 | H4 | mic_ab | テレビの音が大きい場面で録音する。静かな室内では閾値（96〜145）が B の上限1200に届かず、A=B になるのは仕様 | `mic_ab gate` |
 | H5 | speechTimeout | 任意：既定の1300ミリ秒（`Recorder.DEFAULT_SPEECH_TIMEOUT_MILLIS`）から700ミリ秒に下げて試す | timeline |
 | H6 | speculateStabilityLog | H1 と同じ条件で、speculateAsr と一緒にオンにして10〜20分使う（parakeetFirstDual もオン）。途中で少し間を置いて話し続ける場面を含める | `speculate: stability:` の hit=0 の行の half・lead_ms・after_voice_ms（読み方は §126）。話している途中に文を出す価値があるかの判断材料 |
+
+### magi.422 を実機で最初に見ること（§135）
+| # | 見ること | 見るログ |
+|---|---|---|
+| Z1 | `jaBelowZero` オンで「明日は氷点下5度です」：訳にマイナスが入る／抜けたら言い直しに回る | `plamo` の検査（NUMBER_LOST -5）と訳の画面 |
+| Z2 | `plamoBusyNoExamples` オンで続けて話す | `no history for this sentence (busy …), no examples` |
+| Z3 | `voiceQueueDropStale` オンで待ち行列を溜める：飛ばした文の「…」の行が消え、マイクが止まらない | `queue: dropped stale`・`timeline`・`instant_row` |
 
 ### magi.421 を実機で最初に見ること（§134）
 | # | 見ること | 見るログ |

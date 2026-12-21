@@ -335,6 +335,12 @@
     <string name="preference_description_counting_fix">「いち、に、さん」のような数え上げを、日本語の数字として聞き取り、数字で訳します</string>
     <string name="preference_title_number_repair">数字の桁ちがいを自動で直す（試）</string>
     <string name="preference_description_number_repair">ネパール語訳で数字の0が多すぎ・少なすぎるときだけ、話した数に直します（ほかに問題がない場合のみ）</string>
+    <string name="preference_title_ja_below_zero">氷点下を−の数字にして訳す（試）</string>
+    <string name="preference_description_ja_below_zero">「氷点下5度」を「-5度」にしてPLaMoに渡します。訳でマイナスが抜けると気づいて訳し直します（温度が1つのときだけ。「5〜10度」のような幅は対象外）</string>
+    <string name="preference_title_plamo_busy_no_examples">混雑時は例文を省いて速く訳す（試）</string>
+    <string name="preference_description_plamo_busy_no_examples">後ろに2文以上待っているか10秒以上待ったとき、その文は例文も付けずに訳します（入力が短くなり速く出ます）</string>
+    <string name="preference_title_voice_queue_drop_stale">古くなった音声の訳を飛ばす（試）</string>
+    <string name="preference_description_voice_queue_drop_stale">音声モードで、60秒以上待ち後ろに3文以上たまった文は訳さずに飛ばし、会話に追いつきます（テキスト翻訳画面は対象外）</string>
     <string name="preference_title_speculate_asr">先読み（試）</string>
     <string name="preference_description_speculate_asr">声が0.3秒途切れたら、話し終わりを待たずに聞き取り始めます（約1秒早く表示）。上の「日本語を先に判定」がオンのとき使えます</string>
     <string name="preference_title_speculate_stability_log">先読みの安定度を記録</string>

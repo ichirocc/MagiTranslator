@@ -1995,3 +1995,22 @@ PR #137（503fd4d）で入れた `NeNumberNormalizer`（ネ語の数詞→数字
 3. 「」付きの Whisper の文が次の文とつながらない。
 4. plamo のログに `threads=4/6` のような表示、認識と重なったとき asrOverlap=true。
 5. `numberRepair` をオンにして大きな数を話す：`num-repair` が出たときの訳の数字が話した数と一致する。
+
+## §135 §134 で見送った3件を既定オフの設定で入れる（magi.422）
+§134 で「入れるなら既定オフ」とした3件を、`numberRepair` と同じつなぎ方（Global の config 行・`FlagDefaults.KEYS`・`preferences_advanced.xml`・英日の文字列・Translator が設定を読む）で入れた。3つとも既定オフ。
+
+| 設定キー | ラベル | 内容 |
+|---|---|---|
+| `jaBelowZero` | 氷点下を−の数字にして訳す（試） | ja→ne の PLaMo が読む日本語で「氷点下／零下＋数1つ＋度」を「-N度」にする（`JaBelowZero`。数字は `KanjiNumber.toDigits` の後。度の前に残る漢数字「零下十二度」もここで読む）。「氷点下5〜10度」「氷点下5度から10度」のような幅はそのまま。検査の原文にも -5 が入るので、実機の「५ डिग्री माथि」（上）は NUMBER_LOST(-5) として見つかり、救済・言い直しに回る。`JaNormalizer` が static のため、Translator が毎回 static volatile のフラグを設定から入れる |
+| （常に有効） | — | ネパール語側の数の読み（`Numbers.numbers`）：数の前の「माइनस」「शून्यभन्दा तल（को）」を符号と読む（「माइनस ५ डिग्री」＝-5）。「ऋण」は「借金」の意味もあるため、後ろが「数＋डिग्री」のときだけ。-5度の正しい訳が NUMBER_LOST(-5) にならないための変更で、設定オフでも誤検出は増えない（これらの語が数の前に来る文だけが変わる）。`tools/eval/metrics.py` も同じ規則にし、検証器のパリティ（59,038件）が一致 |
+| `plamoBusyNoExamples` | 混雑時は例文を省いて速く訳す（試） | 「no history for this sentence (busy …)」を決める箇所で、さらに後ろに2文以上待つか10秒以上待ったとき、その文だけ例文も付けない（`PlamoTranslator.noExamplesNext`、`skipConversation` と同じく1回限り）。plamo+examples のプロンプトを作らない。ログの同じ行の末尾に `, no examples` |
+| `voiceQueueDropStale` | 古くなった音声の訳を飛ばす（試） | 翻訳の作業スレッドで、音声モードのみ（テキスト翻訳画面は除く）、jaFix の下書き・訂正（Plan のあるもの）は除き、60秒を超えて待ち後ろに3文以上あるとき訳さない。ログ `queue: dropped stale (waited Nms, K behind)` |
+
+`voiceQueueDropStale` の終わらせ方：訳さない文は「言うことのない確定結果」（空の訳、isFinal=true）として返す。フィラーだけの文と同じ経路で、早出しの行（「…」の行）を消し、`partDone`・マイクの再開・timeline の `translated` が通常どおり進む。作業スレッドの finally（`translating`・`textTranslating` の減算、`activePlan` の解除）はそのまま通る。Plan のある文は対象外なので `pendingDrafts` には触れない。取り消し済みの依頼は従来どおり何も返さない。判定は待ち時間のログの直後に行い、飛ばす文が次の文に「履歴なし・例文なし」の指示を残さないようにした。原文を行に残す表示は入れていない（エラーの表示は「翻訳失敗」の扱いで誤解を招き、原文をそのまま訳として返すと読み上げられるため）。
+
+テスト：新規 `JaBelowZeroTest`（言い換え・幅は対象外・設定オフ・ネ語のマイナス・「-5度」対「माइनस ५ डिग्री」は NUMBER_LOST なし／対「५ डिग्री माथि」は NUMBER_LOST(-5)・混雑の判定）、新規 `StaleQueueDropTest`、`test_metrics.py` に1件。どちらも CI に追加。既存の jane の JVM テスト・`FlagDefaultsTest`・`SettingsScreensTest`・`test_metrics.py`・検証器パリティは手元で通過。Android のビルドと実機は未確認。
+
+実機で見ること：
+1. `jaBelowZero` オンで「明日は氷点下5度です」：訳にマイナス（माइनस など）が入るか、入らないときに NUMBER_LOST(-5) で言い直しに回るか。
+2. `plamoBusyNoExamples` オンで続けて話す：`no history for this sentence (busy …), no examples` が出て、その文の plamo の行に examples が無い。
+3. `voiceQueueDropStale` オンで長く話し続けて待ち行列を溜める：`queue: dropped stale` の行の文の「…」が消え、マイクが止まらず、後の文が追いつく。`instant_row` の行が残らない。

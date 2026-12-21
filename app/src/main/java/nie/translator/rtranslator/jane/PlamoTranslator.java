@@ -71,6 +71,17 @@ public final class PlamoTranslator {
      *  setting plamoBusyLastTurn, off by default */
     public static final String BUSY_LAST_TURN_KEY = "plamoBusyLastTurn";
 
+    /** magi.422 (setting plamoBusyNoExamples, off by default): a sentence translated while busy (2 or more waiting
+     *  after it, or 10 s waited) gets no phrase-book examples either: the plamo+examples prompt is not built */
+    public static final String BUSY_NO_EXAMPLES_KEY = "plamoBusyNoExamples";
+    static final int BUSY_NO_EXAMPLES_BEHIND = 2;
+    static final long BUSY_NO_EXAMPLES_WAIT_MS = 10_000;
+
+    /** true when a busy sentence should go without examples: {@code behind} wait after it, it waited {@code waitedMs} */
+    public static boolean busyNoExamples(long waitedMs, int behind) {
+        return behind >= BUSY_NO_EXAMPLES_BEHIND || waitedMs >= BUSY_NO_EXAMPLES_WAIT_MS;
+    }
+
     /** magi.351: the setting for a tighter output cap into Japanese, off by default */
     public static final String TIGHT_JA_CAP_KEY = "plamoTightJaCap";
     private volatile boolean tightJaCap;
@@ -139,6 +150,10 @@ public final class PlamoTranslator {
      *  CPU) was never read. Set by a fallback after Nano, cleared by a ja -> ne translation PLaMo makes on its own */
     private volatile boolean nanoHandlesJaNe;
     private boolean skipConversation;
+    /** magi.422: no examples for the next translation / this one (as noHistoryNext / skipConversation) */
+    private volatile boolean noExamplesNext;
+    private boolean skipExamples;
+    public void noExamplesNext() { noExamplesNext = true; }
 
     public void setPhraseBook(PhraseBook p) { phrases = p == null ? new PhraseBook() : p; }
 
@@ -159,7 +174,7 @@ public final class PlamoTranslator {
     private List<PlamoPrompt.Turn> examples(String src, String text) {
         //ja -> ne only: for ne -> ja the examples brought in medical words the Nepali does not say (MPtranslation's
         //measurement, the same model, 2026-12-19)
-        if (!useExamples || !"ja".equals(src)) return Collections.emptyList();
+        if (!useExamples || skipExamples || !"ja".equals(src)) return Collections.emptyList();
         List<PlamoPrompt.Turn> out = new ArrayList<>();
         for (String[] e : phrases.examples().similar(text, src, MAX_EXAMPLES, minExampleSimilarity))
             out.add(0, new PlamoPrompt.Turn(e[0], e[1]));   // the closest one last, next to the input
@@ -240,6 +255,8 @@ public final class PlamoTranslator {
         synchronized (this) { conversationAtStart = conversation; }
         skipConversation = noHistoryNext;   //magi.263: for this translation only (a phrase hit does not leave it set)
         noHistoryNext = false;
+        skipExamples = noExamplesNext;   //magi.422: for this translation only
+        noExamplesNext = false;
         lastTurnOnly = skipConversation && lastTurnNext;
         lastTurnNext = false;
         if ("ja".equals(src) && "ne".equals(tgt)) return jaToNe(text);
@@ -280,6 +297,7 @@ public final class PlamoTranslator {
         // then older forms in today's Japanese, and subjectless set phrases (手が離せない, お待たせしました) with
         // the subject stated. What the model reads; the history keeps what was said
         String m = JaIdioms.rewrite(JaNormalizer.modernize(JaAnswer.declines(q == null ? norm : JaAnswer.clarify(q, norm))));
+        m = JaBelowZero.apply(m);   //magi.422 (setting jaBelowZero): 氷点下5度 -> -5度, the sign kept and checked
         //magi.273 (desk check of magi.272): PLaMo translates ja -> ne with the conversation again: its history slot is
         //warmed again. Not on a phrase-book hit (「はい」 came between Nano's turns and turned the warm-up back on)
         if (!skipConversation) nanoHandlesJaNe = false;
