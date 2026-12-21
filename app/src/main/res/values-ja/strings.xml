@@ -242,7 +242,7 @@
     <string name="title_plamo">PLaMo 3 Translate（日本語⇄ネパール語）</string>
     <string name="description_plamo">Built with PLaMo。日本語⇄ネパール語を端末内で翻訳します（0.8Bモデル、RAM約1GB）。このアプリ独自のエンジンで動かし、介護向けに改造しています：介護用語の辞書、名前の読み、それまでの会話、方言を標準語に直した文を渡して訳させ、重大な誤りがある訳はMadladで訳し直します。PLaMoコミュニティライセンスに同意すると、Hugging FaceのPreferred Networks公式リポジトリからダウンロードします。</string>
     <string name="title_parakeet_ja">日本語の音声認識（Parakeet）</string>
-    <string name="description_parakeet_ja">DeNAが会話向けに追加学習したParakeet（dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue、CC BY 4.0）。試験で今のWhisperより誤りが約半分でした（難しい20文で10.6%、Whisperは約23%）。雑音だけの音は文字にしません。ダウンロード後、設定「日本語の認識にParakeetを使う」がオンなら日本語の認識に使います（再起動は不要）。</string>
+    <string name="description_parakeet_ja">DeNAが会話向けに追加学習したParakeet（dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue、CC BY 4.0）。試験で今のWhisperより誤りが約半分でした（難しい20文で10.6%、Whisperは約23%）。雑音だけの音は文字にしません。ダウンロード後は日本語の認識に自動で使います（再起動は不要）。</string>
     <string name="title_whisper_ne">ネパール語の音声認識</string>
     <string name="description_whisper_ne">ネパール語向けに学習したWhisper（devrahulbanjara/whisper-small-nepali、Apache-2.0）。内蔵モデルはネパール語をヒンディー語風の言葉で書き取りがちですが、これを入れると大きく改善します（試験の文字誤り率26.8%、前のネパール語モデルは33.0%）。ダウンロード後はネパール語の認識に自動で使います。</string>
     <string name="plamo_license_title">PLaMoコミュニティライセンス</string>

@@ -494,12 +494,44 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     //the user's own language is chosen on this same screen: the Vietnamese row follows it at once (a field: the
     //preferences keep only a weak reference to their listeners)
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener languageListener = (sp, key) -> {
-        if ("language".equals(key) || "firstLanguage".equals(key) || "secondLanguage".equals(key)) showVietnameseRow();
+        for (String k : LANGUAGE_KEYS) if (k.equals(key)) { showVietnameseRow(); return; }
     };
 
-    /** whether the user's own language or one of the two conversation languages is Vietnamese (codes as Global stores them) */
+    //the language keys Global stores: the user's own language, the conversation pair and the text-translation pair
+    //(the faster ja<->vi path also serves the text screen)
+    static final String[] LANGUAGE_KEYS = {"language", "firstLanguage", "secondLanguage", "firstTextLanguage", "secondTextLanguage"};
+
+    //magi.416 review: android:dependency is never registered here (this fragment shows its own list and does not
+    //call the base onViewCreated, the only place androidx binds the screen), so the greying is applied by hand.
+    //{dependent, parent}, parents first; both rows of a pair are in the same file
+    static final String[][] DEPENDENCIES = {{"speculateAsr", "parakeetFirstDual"}, {"speculateStabilityLog", "speculateAsr"}, {"instantRowText", "instantRow"}};
+
+    /** a dependent row is usable only while its parent switch is on and usable (as androidx's dependency does) */
+    private void applyDependencies() {
+        for (String[] pair : DEPENDENCIES) {
+            Preference dependent = rowOf(pair[0]);
+            Preference parent = rowOf(pair[1]);
+            if (dependent != null && parent instanceof androidx.preference.TwoStatePreference) {
+                dependent.setEnabled(parent.isEnabled() && ((androidx.preference.TwoStatePreference) parent).isChecked());
+            }
+        }
+    }
+
+    /** the row of a key on the screen shown, or null (the row is on another screen or was removed) */
+    @Nullable
+    private Preference rowOf(String key) {
+        return findPreference(key);
+    }
+
+    //a field for the same reason as languageListener; listens to the settings' own store, so the rows' own
+    //change listeners are left alone
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener dependencyListener = (sp, key) -> {
+        for (String[] pair : DEPENDENCIES) if (pair[1].equals(key)) { applyDependencies(); return; }
+    };
+
+    /** whether the user's own language or one of the conversation or text-translation languages is Vietnamese (codes as Global stores them) */
     static boolean vietnameseChosen(android.content.SharedPreferences languages) {
-        for (String k : new String[]{"language", "firstLanguage", "secondLanguage"}) {
+        for (String k : LANGUAGE_KEYS) {
             String code = languages.getString(k, null);
             if (code != null && code.toLowerCase(java.util.Locale.ROOT).startsWith("vi")) return true;
         }
@@ -529,10 +561,15 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             showVietnameseRow();
             activity.getSharedPreferences("default", android.content.Context.MODE_PRIVATE).registerOnSharedPreferenceChangeListener(languageListener);
         }
+        applyDependencies();
+        android.content.SharedPreferences store = getPreferenceManager().getSharedPreferences();
+        if (store != null) store.registerOnSharedPreferenceChangeListener(dependencyListener);
     }
 
     @Override
     public void onPause() {
+        android.content.SharedPreferences store = getPreferenceManager().getSharedPreferences();
+        if (store != null) store.unregisterOnSharedPreferenceChangeListener(dependencyListener);
         if (activity != null) activity.getSharedPreferences("default", android.content.Context.MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(languageListener);
         super.onPause();
     }

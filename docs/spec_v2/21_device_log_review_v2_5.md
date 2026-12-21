@@ -1515,7 +1515,7 @@ A＝第1言語、B＝第2言語。ヘッダーのチップ・行のバッジ・�
 提案（作業メモ）から変えた点：
 - 会話モードの要約に、始め方・交代・止め方を残した。
 - 「すべてのデータを消す」は最初の画面に置かず、くわしい設定の一番下に置いた。題と確認の文に「読み込んだ辞書と学習データも消える」と書いた（動作は同じ。`DataReset.clear` は files/ と cache/ をすべて消し、設定は残す）。モデル管理の画面（`ModelManagerFragment`、独自のレイアウト）の中に置く案は、その画面に手を入れることになるので取らなかった。
-- `nanoJaVi`（ベトナム語を速く訳す）は、自分の言語・会話の2言語のどれかがベトナム語のとき最初の画面に出る（`SettingsFragment.vietnameseChosen`。保存されている言語コードが vi で始まるか）。**既定値はオフのまま**。ベトナム語を選んでいないときは、この行はどの画面にも出ない（キーは1つのファイルにしか置けないため）。
+- `nanoJaVi`（ベトナム語を速く訳す）は、自分の言語・会話の2言語・文字の翻訳の2言語（`firstTextLanguage`／`secondTextLanguage`。速い経路は文字の翻訳でも使われるため、レビューで追加）のどれかがベトナム語のとき最初の画面に出る（`SettingsFragment.vietnameseChosen`。保存されている言語コードが vi で始まるか）。**既定値はオフのまま**。ベトナム語を選んでいないときは、この行はどの画面にも出ない（キーは1つのファイルにしか置けないため）。
 - 「速さ」の区分は作らず、計測で一緒に切り替えるスイッチを**計測セット**に集めた。`docs/REMAINING.md` の H1（先読み＋日本語を先に判定）、H2（長い待ちを防ぐ・あやしい結果は訳さない）、H4（比較：マイクの雑音判定）、H6（先読みの安定度を記録）と、ログを見る・お試しのスイッチを戻すが1つの区分にある。H5（話し終わりの待ち時間）は最初の画面のスライダー。計測が終わったら目的別の区分に戻す。
 - 画面オフ中の録音：題を短くし、選択肢を「止めない（電池を使います）」「声がなければ◯分で止める」にした（値 0／10／30／60 は同じ）。
 - 文字の大きさ：選択肢の名前を 標準／大／特大／超特大／最大 にした（以前は 特大 → 最大 → 超特大 の順で、最大が最大でなかった。値 1.0〜1.75 は同じ）。
@@ -1525,7 +1525,7 @@ A＝第1言語、B＝第2言語。ヘッダーのチップ・行のバッジ・�
 - **1つのフラグメントが画面ごとに別のファイルを読む**（`SettingsFragment.newInstance(screen)`・`xmlOf`）。入口の行を押すと `SettingsActivity.openSettingsScreen` が同じクラスを戻る履歴に積む。戻る（と上の矢印）で前の画面に戻る。バーの題は画面の名前になる。
 - この形にした理由：行を探して設定する処理（スライダーの初期化、Gemini の準備、辞書の読み込みと結果の受け取り、ログ、リセットなど約30か所）が `SettingsFragment` に集まっていて、`ShowOriginalTranscriptionMsgPreference`・`SupportLanguagesQuality`・`LanguagePreference` は `setFragment(SettingsFragment)` と型で結び付き、ダウンロード中の戻るの抑止（`SettingsActivity.onBackPressed`）も `instanceof SettingsFragment` で見ている。画面ごとに別のクラスにすると、これらを分けて移す必要がある。同じクラスなら、どの処理も「行があれば設定し、無ければ飛ばす」だけで済む。1つのファイルに画面を入れ子にする形は、androidx が自動では開かず、既定値とテストの読み方も変わるので取らなかった。
 - **行を探した結果はすべて null を確かめる**。magi.415 では11か所（テーマ、マイクの感度、`languagesNNQualityLow`、`ShowOriginalTranscriptionMsgPreference`、`languagesQualityLow`、`language`、`tts`、モデル管理、3つのスライダー）が確かめずに使っていた。`SupportLanguagesQuality` は別の画面にある言語の行を呼んでいたので、行があるときだけ呼ぶ（最初の画面は表示し直すときに言語の一覧を作り直す）。`SettingsScreensTest` がこの形を機械的に確かめる（magi.415 のソースに当てると11か所を見つける）。
-- **`android:dependency`** は同じファイルの行だけを指す：`parakeetFirstDual` → `speculateAsr` → `speculateStabilityLog`（くわしい設定）、`instantRow` → `instantRowText`（会話の表示）。`parakeetJa` の行を外したので、`asrContextTerms` と `parakeetFirstDual` の `android:dependency="parakeetJa"` は外した（`parakeetJa` は常にオンなので、効き目は同じ）。
+- **`android:dependency`** は同じファイルの行だけを指す：`parakeetFirstDual` → `speculateAsr` → `speculateStabilityLog`（くわしい設定）、`instantRow` → `instantRowText`（会話の表示）。`parakeetJa` の行を外したので、`asrContextTerms` と `parakeetFirstDual` の `android:dependency="parakeetJa"` は外した（`parakeetJa` は常にオンなので、効き目は同じ）。**ただし androidx はこの画面では依存関係を登録しない**（一覧を自前の `RecyclerView` に載せ、基底の `onViewCreated` を呼ばないので `bindPreferences` を通らない。androidx.preference 1.2.1 のソースで確認。magi.415 までも灰色にならなかった）。レビューで `SettingsFragment.applyDependencies` を足し、親がオフ（または使えない）のとき子の行を手で使えなくする（表示するときと、親の値が変わったとき。親子の組は `DEPENDENCIES`）。
 - **既定値の書き込み**：`FlagDefaults.XML` が4つのファイルを並べ、`FlagDefaults.writeDefaults` が全部に `PreferenceManager.setDefaultValues(…, true)` を呼ぶ（値がまだ無いキーにだけ既定値を書く。保存されている値は変えない）。呼ぶのは「お試しのスイッチを戻す」（`reset`）と、**最初の設定画面を開いたとき**。後者は、magi.415 まで1つのファイルを開いた時点で全部の行の既定値が書かれていたのと同じ結果にするため（分けたままだと、くわしい設定を開くまで `geminiViAsr` の true が書かれなくなる）。アプリの起動時には、これまでどおり書かない。
 
 ### 行を外したもの（25行）
@@ -1668,7 +1668,7 @@ A＝第1言語、B＝第2言語。ヘッダーのチップ・行のバッジ・�
 - 食い違いは **`geminiViAsr` だけ**（ファイルは true、読む側は `Global.java` の起動時の準備と `GeminiJaAsr.kt` の `getBoolean(l.key, false)` がどちらも false）。新しく入れた直後は、設定画面を一度開くか「お試しのスイッチを戻す」を押すまで false で動く。**動作は変えていない**（利用者に決めてほしいこと）。「設定画面を開くと既定値が書かれる」は androidx の作りからの推定で、実機では未確認。
 - magi.414 の3つ（`instantRow`・`instantRowText`・`plamoViDraft`）は、読む側の既定も true で一致している（変更不要だった）。
 - `AdoptedFlags` が固定するキー（行を外した25個のうちスイッチ20個）は、ファイルの既定値に関係なく固定値になる。
-- リセットが**戻す**もの（`FlagDefaults.KEYS` 31個）：上の表の「戻す」と `cpuCores`・`cpuThreads`・`cpuDecoderThreads`。**残す**もの（`KEPT` 8個）：会話モード、文字の大きさ、画面オフ中の録音、名前・数字の色付け、ログの3つ、ふたりの色。**どちらでもない**（触らない）：テーマ、4つのスライダー、わたしの言語、名前・聞きまちがい・辞書、元の文も表示、品質の低い言語も表示。設定の行の説明はこのとおりに書いた。
+- リセットが**戻す**もの（`FlagDefaults.KEYS` 31個）：上の表の「戻す」と `cpuCores`・`cpuThreads`・`cpuDecoderThreads`。**残す**もの（`KEPT` 8個）：会話モード、文字の大きさ、画面オフ中の録音、名前・数字の色付け、ログの3つ、ふたりの色。**どちらでもない**（触らない）：テーマ、4つのスライダー、わたしの言語、名前・聞きまちがい・辞書、元の文も表示、品質の低い言語も表示。設定の行の説明はこのとおりに書いた（レビューで、画面オフ中の録音・言語・「会話の表示」のほかの設定を残すものに足した）。
 
 ### 安全のための変更
 - 読み込んだ辞書を消す：以前は1回押すだけで消えた。確認を足した（辞書と、それで学習したアダプターが消えると書いた）。
@@ -1714,7 +1714,7 @@ A＝第1言語、B＝第2言語。ヘッダーのチップ・行のバッジ・�
 | K1 | CI の Release Build が通るか（新しいレイアウト4つ、スタイル3つ、`onApplyThemeResource`） | - |
 | K2 | 設定を開く → 名前と辞書・会話の表示・くわしい設定を開いて戻る。バーの題が変わるか、戻るで前の画面に戻るか、下位画面で画面を回転・テーマを変えても落ちないか | `SettingsActivity.openSettingsScreen` |
 | K3 | くわしい設定のスライダー2つ（話し始めの前を含める長さ・文字入力の翻訳のていねいさ）と最初の画面の2つが、値を表示して保存するか | `SettingsFragment.onActivityCreated` の初期化 |
-| K4 | 「日本語を先に判定」がオフのとき「先読み」が灰色になるか。**この画面は一覧を自前の `RecyclerView` に載せていて、androidx が依存関係を登録する処理（`bindPreferences`）を通っていない可能性がある**。その場合、magi.415 までも灰色にならず、スイッチは単独で切り替えられていた（先読みは `parakeetFirstDual` がオフなら動かないので、動作には影響しない）。今回は変えていない | 灰色にしたいなら `getPreferenceScreen().onAttached()` を呼ぶ変更を別に入れる |
+| K4 | 「日本語を先に判定」がオフのとき「先読み」が、「先読み」がオフのとき安定度の記録が、「話し始めたらすぐ表示」がオフのとき「聞き取り中の文も表示」が灰色になるか。親を切り替えた直後に変わるか。androidx の依存関係はこの画面では登録されないので、`SettingsFragment.applyDependencies` が手で行っている（magi.415 までは灰色にならなかった） | 灰色にならなくても動作は同じ（先読みは `parakeetFirstDual` がオフなら動かない） |
 | K5 | 言語にベトナム語を選ぶと最初の画面に「ベトナム語を速く訳す」が出るか。わたしの言語をこの画面でベトナム語にした直後にも出るか | `SettingsFragment.showVietnameseRow` |
 | K6 | 読み込んだ辞書を消す：確認が出て、キャンセルで消えないか。すべてのデータを消す：確認の文と大きさの表示 | - |
 | K7 | ふたりの色：組を選んで会話画面に戻ると、バッジ・言語名・マイク・チップの色が変わるか。ライトとダークの両方。色が変わるアニメーション（マイク）が新しい色で動くか。起動直後（スプラッシュの後）も選んだ色か | 標準の組に戻せば magi.415 と同じ |

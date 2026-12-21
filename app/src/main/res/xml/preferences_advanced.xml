@@ -18,7 +18,8 @@
 
 <!-- magi.416: "more settings": the trial switches by purpose, the logs, the data. The first group holds the
      switches the device measurements (docs/REMAINING.md H1-H6) flip together, with the log viewer and the reset.
-     android:dependency targets are all in this file. -->
+     android:dependency targets are all in this file; androidx never registers them for this fragment
+     (own list), SettingsFragment.applyDependencies does the greying. -->
 <androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <androidx.preference.Preference
