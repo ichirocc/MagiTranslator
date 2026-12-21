@@ -158,6 +158,17 @@ public final class CountingNumbers {
 
     /** the parse of a run of numerals with the most steps of +1 (the number before it counted), then the fewest numbers */
     static List<Integer> bestParse(String s, int before) {
+        // magi.419 (device 12-21 16:41:37): 「一、二、三、三十五、八十、九十。」 gave ९, १० for the last part. A part that
+        // is one number by itself (九十) stays one number unless its split continues the count (八、九十 -> 8, 9, 10)
+        int whole = value(s);
+        if (whole > 0 && s.length() > 1) {
+            int first = value(s.substring(0, 1));
+            if (before < 0 || first != before + 1) {
+                List<Integer> one = new ArrayList<>();
+                one.add(whole);
+                return one;
+            }
+        }
         List<List<Integer>> all = new ArrayList<>();
         parse(s, 0, new ArrayList<>(), all);
         List<Integer> best = null;
