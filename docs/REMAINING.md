@@ -208,7 +208,7 @@ Android のビルドはこの作業では行っていない（CI の Release Bui
 | 保留 | 「こしょう」→「故障」の音声認識の副作用 |
 | Parakeet の2文目欠落（候補） | DeNA の Parakeet ja の記事: 放送系データで学習したモデルは間の後の2文目以降を落とす癖がある。§81 の郵便局の欠落と一致。候補: 区間内に長い間があり後半に有声音が十分あるのに文字が前半だけのとき、後半を Whisper で認識し直す（既定オフ）。音声ファイルと scene ログで事例を集めてから |
 | 数字 | 同記事: 算用数字で出させると桁を組み立て損ねる（一箱15本→十本も同型）。漢数字で受けて後で変換する方針を、実機ログの数字の誤りを集めてから検討 |
-| 古いブランチ | magi106 / magi174 / magi197 / magi266 / whisper-native-jni / whisper-ne-v3 / mptranslation-crossport はセッションから削除できない（プロキシが拒否）。GitHub の画面で削除。magi106（808号室）の置換は main に入っている（magi.288 で asr_care_fix.tsv に移動、テストあり）ので削除してよい |
+| 古いブランチ | 2026-12-21 に未マージのコミットを全件確認し、main に取り込むものは無かった（どれも別の形で main に入っているか、実験用）。どれもセッションから削除できない（プロキシが拒否）ので GitHub の画面で削除してよい。magi106（808号室）：置換は main に入っている（magi.288 で asr_care_fix.tsv に移動、テストあり）。magi174-ne-names-split：Nano のネパール語で名前が消えた訳を捨てる NeNames と「ください→その後」の句点。NeNames は magi.211 以降で main に入り拡張済み、句点の規則は asr_care_fix.tsv にある。magi197-mic-noise-ne：magi.208（短い雑音の除去、ヒンディー語だけの訳を捨てる等）とその確認。同じ内容が main の 3eb66e8f・cbcaa899。magi266-pad-norm：Parakeet の正規化を音声部分だけで計算。main の parakeet.rs の features_valid（magi.267）に同じコード。残りは実験用の例 parakeet_pad.rs だけで、main には不要。magi393-overlap-oshiri：OVERLAP_END_SLACK 4→2 とお尻→चाक。main に magi.395（fbbd89d6、§108）として入っている。mptranslation-crossport：疑問文に平叙文の定型訳を返さない questionGuard。main に mptranslation-crossport-2 経由（8a8efbc2、magi.360）で入り拡張済み。whisper-native-jni：nativeRun でも Whisper のネイティブ実行を使う。main の ff1787d2（magi.50）が同じ修正。whisper-ne-v3：Whisper_ne_v3.zip を作る一回限りの書き出しワークフロー。作った v3 は main で配布済み（magi.131、ModelSources の hash あり）、--processor は main の export_whisper_split.py にある |
 
 ## 2026-12-17 時点の残件（magi.364〜374 の後）
 | 項目 | 状態・メモ |
