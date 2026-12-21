@@ -165,6 +165,9 @@ public final class CountingNumbers {
         for (List<Integer> p : all) {
             int steps = 0, prev = before;
             for (int n : p) { if (prev >= 0 && n == prev + 1) steps++; prev = n; }
+            // magi.421 (BUG-03): a run counts on only when it continues the number before it (九十 after 八十 is 90, not 9, 10);
+            // with nothing before, a lone +1 step is not counting (二十一 stays 21)
+            if (before >= 0 ? p.get(0) != before + 1 : steps < 2) steps = 0;
             if (best == null || steps > bestSteps || (steps == bestSteps && p.size() < best.size())) { best = p; bestSteps = steps; }
         }
         return best;

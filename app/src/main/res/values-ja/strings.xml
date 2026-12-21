@@ -333,6 +333,8 @@
     <string name="preference_description_mic_beamform">2つのマイクで録音し、話す人の方向に合わせます。周りの音が少し下がります。次の録音から有効。対応していない端末では1つのマイクのままです</string>
     <string name="preference_title_counting_fix">数える声を正しく扱う（試）</string>
     <string name="preference_description_counting_fix">「いち、に、さん」のような数え上げを、日本語の数字として聞き取り、数字で訳します</string>
+    <string name="preference_title_number_repair">数字の桁ちがいを自動で直す（試）</string>
+    <string name="preference_description_number_repair">ネパール語訳で数字の0が多すぎ・少なすぎるときだけ、話した数に直します（ほかに問題がない場合のみ）</string>
     <string name="preference_title_speculate_asr">先読み（試）</string>
     <string name="preference_description_speculate_asr">声が0.3秒途切れたら、話し終わりを待たずに聞き取り始めます（約1秒早く表示）。上の「日本語を先に判定」がオンのとき使えます</string>
     <string name="preference_title_speculate_stability_log">先読みの安定度を記録</string>

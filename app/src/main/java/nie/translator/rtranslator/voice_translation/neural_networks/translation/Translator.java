@@ -690,6 +690,7 @@ public class Translator extends NeuralNetworkApi {
             nie.translator.rtranslator.jane.PlamoTranslator pt = preparePlamo(model);
             if (pt == null) return null;
             final boolean asrAtStart = nie.translator.rtranslator.voice_translation.neural_networks.voice.Recognizer.isActive();
+            plamoEngine.resetContended();   //magi.421: whether a call of this translation ran on fewer threads
             pt.setDraftListener(plamoDraft);   //the text as PLaMo writes it, shown before the checked result
             //magi.185: the online race (Microsoft Translator, a key in the settings) is gone: owner, no service that needs
             //registration; nothing leaves the device for a translation
@@ -700,6 +701,7 @@ public class Translator extends NeuralNetworkApi {
                 if (pt.retrySkipped) Log.i("plamo", "retry skipped: queue backed up, only NUMBER_LOST");
                 if (pt.historyExpired > 0) Log.i("plamo", "history dropped: " + pt.historyExpired + " turn(s) older than " + (nie.translator.rtranslator.jane.PlamoTranslator.HISTORY_IDLE_MS / 60000) + " min");
                 if (pt.historyCopied) Log.i("plamo", "plamo+history repeated an earlier turn for another input: translated again without the conversation");
+                if (pt.numberRepaired != null) Log.i("plamo", "num-repair: the zeros of a number put back as said (numberRepair)");   //magi.421, no number in the log
             } finally {
                 pt.setDraftListener(null);
             }
@@ -714,8 +716,8 @@ public class Translator extends NeuralNetworkApi {
                         //to decide on adaptive drafting and PLaMo's thread count from device numbers
                         + (st[2] > 0 ? " msPerToken=" + (st[4] / 1000 / st[2]) : "")
                         + (st.length >= 9 && st[8] != 0 && st[6] > 0 ? " acceptPct=" + (100 * st[7] / st[6]) : "")
-                        + " threads=" + plamoEngine.threads()
-                        + " asrOverlap=" + (asrAtStart || nie.translator.rtranslator.voice_translation.neural_networks.voice.Recognizer.isActive())
+                        + " threads=" + plamoEngine.threadsNow() + "/" + plamoEngine.threads()   //magi.421: now/max
+                        + " asrOverlap=" + (asrAtStart || plamoEngine.contended() || nie.translator.rtranslator.voice_translation.neural_networks.voice.Recognizer.isActive())
                         + " model=" + (plamoModelFile != null ? plamoModelFile.getName() : "?")
                         + " cpuSplit=" + (nie.translator.rtranslator.tools.CpuSplit.isOn() ? "on" : "off"));
             }
@@ -1618,6 +1620,8 @@ public class Translator extends NeuralNetworkApi {
                         .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.SHORT_HISTORY_KEY, false));   //magi.363
                 if (pt != null) pt.setCountingFix(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
                         .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.COUNTING_FIX_KEY, false));   //magi.403
+                if (pt != null) pt.setNumberRepair(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                        .getBoolean(nie.translator.rtranslator.jane.NumberRepair.KEY, false));   //magi.421
                 if (pt != null && textToTranslate != null && languageInput != null && languageOutput != null
                         && ("ja".equals(languageInput.getCode()) || "ne".equals(languageInput.getCode()))
                         && ("ja".equals(languageOutput.getCode()) || "ne".equals(languageOutput.getCode()))

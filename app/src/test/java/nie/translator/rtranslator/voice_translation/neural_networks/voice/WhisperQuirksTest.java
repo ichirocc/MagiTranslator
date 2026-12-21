@@ -12,8 +12,9 @@ public class WhisperQuirksTest {
         yes(!WhisperQuirks.madeUpDialogue("「帰らないけど、温泉だよ」", -0.60), "quoted but sure: kept");
         yes(!WhisperQuirks.madeUpDialogue("田中さんが「痛い」と言っています。", -1.3), "a quote inside a sentence: not this rule");
         yes(!WhisperQuirks.madeUpDialogue("ここは部屋じゃ。", -1.5), "no quotes: not this rule");
-        yes("帰らないけど、温泉だよ".equals(WhisperQuirks.unquoted("「帰らないけど、温泉だよ」")), "unquoted");
-        yes("いただきます。ありがとう".equals(WhisperQuirks.unquoted("「いただきます」「ありがとう」")), "segments joined");
+        yes("帰らないけど、温泉だよ。".equals(WhisperQuirks.unquoted("「帰らないけど、温泉だよ」")), "unquoted");
+        yes("いただきます。ありがとう。".equals(WhisperQuirks.unquoted("「いただきます」「ありがとう」")), "segments joined");
+        yes("はい!".equals(WhisperQuirks.unquoted("「はい!」")), "magi.421 ending mark kept, no 。 added");
         yes("田中さんが「痛い」と言っています。".equals(WhisperQuirks.unquoted("田中さんが「痛い」と言っています。")), "inner quote kept");
         yes("".equals(WhisperQuirks.unquoted("「」")), "empty quotes: nothing left (desk check)");
         yes("".equals(WhisperQuirks.unquoted("「 」「」。")), "blank segments: nothing left");

@@ -38,7 +38,7 @@ public final class FlagDefaults {
             "micBeamform",
             "abCompareAsr", "abCompareTranslation", "abCompareMic", "dualCutInput", "geminiViAsr",
             "nanoJaNe", "jaFixDraft", "nanoJaVi",
-            "cpuCores", "cpuThreads", "cpuDecoderThreads", "cpuThreadBudget", "countingFix",
+            "cpuCores", "cpuThreads", "cpuDecoderThreads", "cpuThreadBudget", "countingFix", "numberRepair",
     };
 
     /**

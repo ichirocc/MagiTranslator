@@ -1969,3 +1969,29 @@ PR #137（503fd4d）で入れた `NeNumberNormalizer`（ネ語の数詞→数字
 5. マイクの許可を外した状態で戻る → Recents：許可の枠が出る（停止中の枠ではない）。許可後に停止中の枠。
 
 追記（レビュー指摘の修正）：確認5 の流れで許可を与えたとき、`onMicPermissionResult(true)` が停止フラグを見ずに `connectAsked=true` として接続を試み、ゲートで拒否されたまま `connectAsked` が真に残るため「再開」もマイクも効かなかった。許可時に停止フラグが立っていれば接続せず、`connectAsked=false` のままマイクを `DEACTIVATED`（押すと再開）にして戻るよう修正した。
+
+## §134 magi.419 実機ログのレビューで確かめた不具合の修正（magi.421）
+外部レビュー（BUG-01〜12・JAM・MT）をコードで1件ずつ照合し、確かめた不具合だけを直した。新しい挙動の設定は1つ（`numberRepair`、既定オフ）。
+
+| # | ログの症状 | 原因 | 修正 |
+|---|---|---|---|
+| BUG-03 | 「一、二、三、三十五、八十、九十。」の九十が ९, १० | `CountingNumbers.bestParse` が直前の数（80）とつながらない +1 の段（9→10）も数えた | 直前の数があるときは最初の数がその次（before+1）のときだけ段を数える。直前が無いときは段が2つ以上のときだけ。八九十（7の後）＝8,9,10、九十（8の後）＝9,10、九十十一十二＝9〜12 は従来どおり |
+| BUG-02 | 手動モードで声の読みが0回のまま録音終了し、499 ms が送られて Parakeet と Whisper が走った | `Recorder.executeEnd` が silentTail のときしか空にしていなかった | 手動モードで speech reads・voiced reads が両方0のときだけ空で渡し、`recording end: no speech read, nothing sent` を出す（片方でも読みがあれば従来どおり送る。magi.246 の教訓） |
+| BUG-05 | 「」で囲んだ文が次の文と1文につながった | `WhisperQuirks.unquoted` が閉じ 」 を外したあと文末記号を付けず、文の途中と扱われた | 最後が 、。,.!?！？ 以外なら 。 を付ける |
+| BUG-09 | 「触らないよ、触らないよ、触らない。」→ नछुन्छु ×3 が REPETITION | `Traps.jaRepeats` が末尾1字欠けの3回目を数えず2回とした | 2回以上続いた後、最後の1字を除いた形が続けば1回と数える |
+| BUG-07 | Nano の ja→ne で数字だけの訳（३५।）が「not Devanagari」で捨てられた | 文字が0なので文字種の検査で落ちた | 訳にデーヴァナーガリーの文字が無く数字があり、日本語が漢数字以外の文字を持たないときは文字種で落とさず、残りの検査へ進む（A/B 経路のみ） |
+| BUG-10 | plamo のログの threads が開いたときの数のままで、実際に減らしたかが分からない | ログに初期値だけを出していた | `threads=今/最大`、asrOverlap は1回でも減らした呼び出し（contended）があれば true（ログのみ） |
+| BUG-11 | 文に切った訳の timeline が `speech start ?` | `Timeline.take` が文と認識結果の一致・包含しか見なかった | 見つからないとき、その文（2字以上）を含む最新の認識結果の時刻を使う（取り除かない＝同じ部分の次の文にも使う） |
+| BUG-04 | 850000000 を PLaMo が ८५०००००००००（0が2つ多い）と書いた | 0 の数え間違い | 設定 `numberRepair`（「数字の桁ちがいを自動で直す」、既定オフ）：救済のあと、検査が重大な NUMBER_LOST(a) 1件と NUMBER_ADDED(b) 1件だけで、b が a と末尾の0の数だけ違うとき、訳の該当する数字の並び（`Numbers.numbers` と同じく3桁区切りのカンマを読む）を a のデーヴァナーガリー数字に置き換え、再検査で重大が無いときだけ採る。ラベルに `+num-repair`、ログ `num-repair` |
+
+**バグではないと判断したもの**：BUG-01（録音開始は内部でゲート済み）、BUG-06、BUG-08、BUG-12、JAM-03、JAM-04。
+**見送り（入れるなら既定オフの案）**：氷点下の言い換え（MT-01）、混雑時に例文を外す（JAM-02）、古い待ち行列を捨てる。
+
+テスト：`CountingNumbersTest`（3件追加）、`JaNeLibraryTest`（末尾1字欠けの繰り返し）、`WhisperQuirksTest`（期待値2件更新・1件追加）、`TimelineTest`（3件追加）、新規 `NumberRepairTest`（CI に追加）。手元の javac ですべて通過。Android のビルド（Recorder・NanoJaNe.kt・PlamoEngine・Translator・設定画面）と実機は未確認。
+
+実機で見ること：
+1. 数え上げ「八十、九十」が ८०, ९०。
+2. 手動モードで黙ったまま止める：`recording end: no speech read, nothing sent`、認識が走らない。
+3. 「」付きの Whisper の文が次の文とつながらない。
+4. plamo のログに `threads=4/6` のような表示、認識と重なったとき asrOverlap=true。
+5. `numberRepair` をオンにして大きな数を話す：`num-repair` が出たときの訳の数字が話した数と一致する。

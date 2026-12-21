@@ -43,6 +43,14 @@ public class TimelineTest {
         Timeline.queued(new float[3], t0 + 50000);   // unknown audio: still one answer
         Timeline.recognised(t0 + 51000, "はい。");
         yes(Timeline.take("はい。", t0 + 51100).get(0).speechStart == 0, "unknown audio: speech start unknown, order kept");
+        // magi.421: a sentence cut out of a recognised part: the part found by containing it, and kept for the next sentence
+        Timeline.handed(t0 + 60000, t0 + 63000);
+        Timeline.recognised(t0 + 64000, "お茶です。熱いですよ。");
+        List<Timeline.Entry> cut1 = Timeline.take("お茶です。", t0 + 64100);
+        yes(cut1.size() == 1 && cut1.get(0).speechStart == t0 + 60000, "a sentence inside a part: the part's times");
+        List<Timeline.Entry> cut2 = Timeline.take("熱いですよ。", t0 + 64200);
+        yes(cut2.size() == 1 && cut2.get(0).speechStart == t0 + 60000, "the part's next sentence: same times");
+        yes(Timeline.take("お", t0 + 64300).isEmpty(), "one char: not matched inside a part");
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

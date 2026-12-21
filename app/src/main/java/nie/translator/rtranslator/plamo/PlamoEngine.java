@@ -74,6 +74,11 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     /** magi.224: true while a translation generates (not a one-token warm-up): speech recognition waits for it */
     public static volatile boolean generating = false;
     public int threads() { return threads; }
+    /** magi.421 (BUG-10, log only): the threads set now, and whether a call since {@link #resetContended()} ran on fewer */
+    public int threadsNow() { return threadsNow; }
+    private volatile boolean contended = false;
+    public boolean contended() { return contended; }
+    public void resetContended() { contended = false; }
 
     /** Slots of the context, each {@link #contextTokens} long: one per translation direction and one for retries
      *  without the conversation (engine.rs SLOTS) */
@@ -109,6 +114,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         //magi.401 (setting cpuThreadBudget): half of the threads instead (recognition takes the other half)
         int want = busy != null && busy.getAsBoolean() ? (threadBudget ? Math.max(2, threads / 2) : Math.max(2, threads - 2)) : threads;
         if (want != threadsNow) { nativeSetThreads(handle, want); threadsNow = want; }
+        if (want != threads) contended = true;
         //magi.317: always a bridge, which also watches the text for a loop (device 12-14 11:12:08: 207 tokens in 13.9 s,
         //「किसिमको किसिमको」, then thrown away and translated again: 19.3 s)
         DraftBridge bridge = new DraftBridge(draft, cancel, sourceRepeats);

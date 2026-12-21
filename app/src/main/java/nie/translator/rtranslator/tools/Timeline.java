@@ -98,6 +98,14 @@ public final class Timeline {
                 if (!p.isEmpty() && (t.equals(p) || t.contains(p))) { out.add(e); it.remove(); break; }
             }
         }
+        //magi.421 (BUG-11): a sentence cut out of a recognised part (the part held more): the newest part containing it,
+        //kept for the rest of its sentences
+        if (out.isEmpty() && t.length() >= 2) {
+            for (int i = recognisedParts.size() - 1; i >= 0 && out.isEmpty(); i--) {
+                Entry e = recognisedParts.get(i);
+                for (String x : e.texts) if (squash(x).contains(t)) { out.add(e); break; }
+            }
+        }
         return out;
     }
 

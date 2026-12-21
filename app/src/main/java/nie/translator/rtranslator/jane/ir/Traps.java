@@ -238,6 +238,8 @@ public final class Traps {
                 String g = t.substring(i, i + len);
                 int k = 1;
                 while (t.startsWith(g, i + k * len)) k++;
+                //magi.421 (BUG-09): the last copy cut short by one char (触らないよ x2 then 触らない) still counts
+                if (k >= 2 && len - 1 >= 2 && t.startsWith(g.substring(0, len - 1), i + k * len)) k++;
                 best = Math.max(best, k);
             }
         }

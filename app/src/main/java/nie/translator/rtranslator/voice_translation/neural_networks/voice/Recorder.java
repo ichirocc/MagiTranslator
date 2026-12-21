@@ -930,7 +930,10 @@ public class Recorder {
         // after a phrase cut with nothing said since, what is left is silence: handed on empty (the recording is
         // over, nothing to recognise; Whisper makes up text for silence)
         final boolean silentTail = phraseCutMillis != 0 && !PhraseSplit.saidSinceCut(manualLastSpeechMillis, phraseCutMillis);
-        final float[] data = silentTail ? new float[0] : copyVoice(startVoiceIndex, tailIndex);
+        //magi.421 (BUG-02): manual mode, not one speech read in the whole part: nothing to recognise, handed on empty
+        //like the silent tail (both counts zero only: a part with any read is kept, magi.246)
+        final boolean noSpeech = isManualMode && !silentTail && partSpeechReads == 0 && partVoicedReads == 0;
+        final float[] data = silentTail || noSpeech ? new float[0] : copyVoice(startVoiceIndex, tailIndex);
         final int voiceLength = data.length;
         long endNow = System.currentTimeMillis();
         //magi.217: automatic mode, almost no voiced speech: still handed on (the recognizer answers it, so listening
@@ -941,7 +944,7 @@ public class Recorder {
         if (!isManualMode && !silentTail && data.length > 0) PhraseSplit.putPartVoicing(data, autoVoicedReads, autoMaxVoicing, autoSpeechReads, true);
         if (!isManualMode) Log.d(TAG, "automatic recording: speech reads " + autoSpeechReads + ", voiced reads " + autoVoicedReads + (lastVoiceUnvoiced ? ": not recognised" : ""));
         autoCounting = false;
-        Log.d(TAG, "recording end: " + (silentTail ? "silence after the last cut, nothing sent" : data.length * 1000L / Math.max(1, sampleRate) + " ms sent")
+        Log.d(TAG, "recording end: " + (silentTail ? "silence after the last cut, nothing sent" : noSpeech ? "no speech read, nothing sent" : data.length * 1000L / Math.max(1, sampleRate) + " ms sent")
                 + (phraseCutMillis > 0 ? ", " + (endNow - phraseCutMillis) + " ms after the last cut" : "")
                 + (manualLastSpeechMillis > 0 ? ", quiet " + (endNow - manualLastSpeechMillis) + " ms" : "")
                 + ", speech reads " + (isManualMode ? partSpeechReads : autoSpeechReads)

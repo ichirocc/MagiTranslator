@@ -370,7 +370,10 @@ object NanoJaNe {
         val letters = ne.count { Character.isLetter(it) }
         val deva = ne.count { it in 'ऀ'..'ॿ' && Character.isLetter(it) }
         val kana = ne.count { it in '぀'..'ヿ' || it in '一'..'鿿' }
-        if (letters == 0 || deva * 10 < letters * 8) return "rejected (not Devanagari: $deva/$letters)"
+        //magi.421 (BUG-07): numbers only (「三十五。」 -> 35।): no letters to be Devanagari, the other checks still run
+        val numbersOnly = deva == 0 && letters == 0 && ne.any { Character.isDigit(it) } &&
+            ja.filter { Character.isLetter(it) }.all { it in "〇零一二三四五六七八九十百千万億" }
+        if (!numbersOnly && (letters == 0 || deva * 10 < letters * 8)) return "rejected (not Devanagari: $deva/$letters)"
         if (kana > 0) return "rejected (Japanese left: $kana)"
         //device magi.150: 「নিউयोर्क」 (Bengali letters inside Nepali) and a made-up 「सेन्ड्रिक (या सम्बन्धित नाम)」 passed
         val latinOk = ja.any { it in 'A'..'Z' || it in 'a'..'z' || it in 'Ａ'..'Ｚ' || it in 'ａ'..'ｚ' }

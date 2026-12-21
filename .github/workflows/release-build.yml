@@ -86,6 +86,7 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/jane/NegRequestTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/CountingNumbersTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/NeNumberNormalizerTest.java \
+            app/src/test/java/nie/translator/rtranslator/jane/NumberRepairTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/ValidatorParityDump.java \
             app/src/test/java/nie/translator/rtranslator/downloader/ZipSafetyTest.java \
             app/src/main/java/nie/translator/rtranslator/downloader/ModelSources.java \
@@ -103,6 +104,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.NegRequestTest   # a request not to (from MPtranslation)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.CountingNumbersTest   # counting aloud without PLaMo (magi.399)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.NeNumberNormalizerTest   # Nepali number words -> digits before ne->ja
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.NumberRepairTest   # a number's zeros put back as said (magi.421, numberRepair)
           # view logic on Android stand-ins (app/src/test/stubs), compiled apart so the stand-ins never meet other code
           mkdir -p /tmp/jtui && javac -encoding UTF-8 -d /tmp/jtui $(find app/src/test/stubs -name '*.java') \
             app/src/main/java/nie/translator/rtranslator/widgets/NestedRadioGroup.java \

@@ -16,6 +16,9 @@ public class CountingNumbersTest {
         eq(CountingNumbers.toNe("三十五四十九。"), "३५, ४९।", "two numbers");
         eq(CountingNumbers.toNe("十九二十二十一二十三。"), "१९, २०, २१, २३।", "12-19 13:19:13");
         eq(CountingNumbers.toNe("十二。"), "१२।", "one number");
+        eq(CountingNumbers.toNe("一、二、三、三十五、八十、九十。"), "१, २, ३, ३५, ८०, ९०।", "magi.421 BUG-03 九十 after 八十 is 90");
+        eq(CountingNumbers.toNe("七、八九十。"), "७, ८, ९, १०।", "magi.421 八九十 after 7");
+        eq(CountingNumbers.toNe("八、九十。"), "८, ९, १०।", "magi.421 九十 after 8");
         eq(CountingNumbers.toNe("一二三。"), "१, २, ३।", "one two three");
         eq(CountingNumbers.toNe("はい二十六で終わりました。"), null, "a sentence: PLaMo");
         eq(CountingNumbers.toNe("一緒に。"), null, "a word");

@@ -384,6 +384,8 @@
     <string name="preference_description_mic_beamform">Records both microphones and points them at the speaker: a little less room sound. From the next recording; one microphone as before on phones without stereo</string>
     <string name="preference_title_counting_fix">Handle counting aloud (trial)</string>
     <string name="preference_description_counting_fix">Counting aloud (one, two, three) is taken as Japanese numbers and translated as digits</string>
+    <string name="preference_title_number_repair">Fix a wrong number of zeros (trial)</string>
+    <string name="preference_description_number_repair">A number written with zeros too many or too few in Nepali is put back as said, when nothing else is wrong</string>
     <string name="preference_title_speculate_asr">Listen ahead (trial)</string>
     <string name="preference_description_speculate_asr">After 0.3 s without voice, recognition starts without waiting for the end of speech (about 1 s sooner). Needs \"Japanese first\" above</string>
     <string name="preference_title_speculate_stability_log">Log listen-ahead stability</string>

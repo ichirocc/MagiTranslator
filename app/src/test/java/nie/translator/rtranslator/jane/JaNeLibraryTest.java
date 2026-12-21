@@ -462,6 +462,7 @@ public class JaNeLibraryTest {
         // magi.93: a phrase the Japanese says three times is translated three times, not a loop
         yes(!TranslationValidator.validateJaToNe("洗いづらい、洗いづらい、洗いづらい", "धुन गाह्रो हुन्छ, धुन गाह्रो हुन्छ, धुन गाह्रो हुन्छ।", java.util.Collections.emptyList()).toString().contains("REPETITION"), "repeated as said: not a loop");
         yes(!TranslationValidator.validateJaToNe("はい、はい、はい。", "हजुर, हजुर, हजुर।", java.util.Collections.emptyList()).toString().contains("REPETITION"), "はい x3: not a loop");
+        yes(!TranslationValidator.validateJaToNe("なに?触らないよ、触らないよ、触らない。", "के हो? नछुन्छु, नछुन्छु, नछुन्छु।", java.util.Collections.emptyList()).toString().contains("REPETITION"), "magi.421 last copy one char short: said 3 times, not a loop");
         yes(TranslationValidator.validateJaToNe("洗いづらい。", "धुन गाह्रो हुन्छ, धुन गाह्रो हुन्छ, धुन गाह्रो हुन्छ।", java.util.Collections.emptyList()).toString().contains("REPETITION"), "said once, written three times: a loop");
         { StringBuilder sb = new StringBuilder(); for (int k = 0; k < 10; k++) sb.append("धुन गाह्रो हुन्छ, ");
           yes(TranslationValidator.validateJaToNe("洗いづらい、洗いづらい、洗いづらい", sb.toString(), java.util.Collections.emptyList()).toString().contains("REPETITION"), "said 3 times, written 10 times: a loop"); }

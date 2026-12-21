@@ -69,6 +69,8 @@ public final class WhisperQuirks {
             }
             b.append(s);
         }
+        //magi.421 (BUG-05): the closing 」 ended the sentence: kept ended, not held as mid-sentence and joined to the next
+        if (b.length() > 0 && "、。,.!?！？".indexOf(b.charAt(b.length() - 1)) < 0) b.append('。');
         return b.toString();   //desk check: empty quotes 「」 were kept and translated
     }
 

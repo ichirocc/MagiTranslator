@@ -88,6 +88,11 @@ public final class PlamoTranslator {
     private int lastCount = -1;
     private long lastCountAt = 0;
     public void setCountingFix(boolean on) { countingFix = on; }
+    /** magi.421 (setting numberRepair): a number written with zeros too many or too few put back as said */
+    private volatile boolean numberRepair = false;
+    public void setNumberRepair(boolean on) { numberRepair = on; }
+    /** set when the last ja->ne translation's number was put back: "lost<-added" (read by Translator for the log) */
+    public volatile String numberRepaired;
     public synchronized void setShortHistory(boolean on) {
         if (on == (historyMaxChars == 200)) return;   // unchanged: read before every translation
         if (on) { historyTurns = 1; historyMaxTurns = 2; historyMaxChars = 200; }
@@ -283,6 +288,20 @@ public final class PlamoTranslator {
         JaPerson.Person who = JaPerson.of(m);
         if (JaPerson.contradicts(who, best.output)) best = withJaSubject(m, who, terms, best);
         best = rescued(best, m, "ja", "ne");
+        numberRepaired = null;
+        if (numberRepair) {   //magi.421 (BUG-04): ८५००००००००० for 850000000: the zeros put back as said
+            String fixed = NumberRepair.repair(best.output, best.issues);
+            if (fixed != null) {
+                List<String> required = new ArrayList<>();
+                for (Glossary.Term g : terms) if (g.required && !required.contains(g.target)) required.add(g.target);
+                JaNeTranslator.Candidate c = new JaNeTranslator.Candidate(best.label + "+num-repair", best.input, fixed, best.backTranslation,
+                        best.score, JaNeTranslator.validate(m, fixed, required, "ne"));
+                if (c.hard() == 0) {
+                    for (TranslationValidator.Issue i : best.issues) if (i.kind == TranslationValidator.Kind.NUMBER_LOST) numberRepaired = i.detail;
+                    best = c;
+                }
+            }
+        }
         //the negation put at the end as the particle न (माफी माग्नुहोला न -> माफी नमाग्नुहोस्), from MPtranslation
         String repaired = NegRequest.repair(m, best.output);
         if (repaired != null) {
