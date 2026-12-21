@@ -417,8 +417,6 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
 
             text.setTextSize(TypedValue.COMPLEX_UNIT_PX, baseTextPx * fontScale);
             originalTextToBeTranslated.setTextSize(TypedValue.COMPLEX_UNIT_PX, baseSourcePx * fontScale);
-            text.setTypeface(TRANSLATION_TYPEFACE);
-            originalTextToBeTranslated.setTypeface(null, android.graphics.Typeface.NORMAL);
             text.setAlpha(1f);
             originalTextToBeTranslated.setAlpha(1f);
             setInk(text, look.textInk);
@@ -445,9 +443,6 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             else GuiTools.setTextLanguageInfoForAccessibility(text, message.getContentLanguage());
         }
 
-        /** magi.418: the translation's weight (medium; the system falls back to bold-less regular where a script has no medium) */
-        private static final android.graphics.Typeface TRANSLATION_TYPEFACE =
-                android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL);
 
         private void setInk(TextView view, int ink) {
             if (ink == RowLook.INK) view.setTextColor(mainColors);
