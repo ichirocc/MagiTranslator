@@ -236,11 +236,17 @@ public final class TranslationValidator {
      *  is no question of its own: the Japanese may say it with a noun. Kept in sync with metrics._ne_embedded_wh. */
     private static final java.util.regex.Pattern NE_EMBED_AFTER = java.util.regex.Pattern.compile("(जाँच गर्नुहोस्|जानकारी दिनुहोस्|पक्का भइसकेको)");
 
+    private static final java.util.regex.Pattern NE_SENTENCE_END = java.util.regex.Pattern.compile("[?？।.!！]");
+
     static boolean neEmbeddedWh(String src, String surface) {
         int i = src == null || surface == null ? -1 : src.indexOf(surface);
         if (i < 0) return false;
-        java.util.regex.Matcher m = NE_EMBED_AFTER.matcher(src);
-        return m.find(i + surface.length());
+        //magi.431: within the question word's own sentence only (an instruction in the next sentence made a lost
+        //question word pass: 「कहाँ जानुहुन्छ? तापक्रम जाँच गर्नुहोस्।」)
+        int from = i + surface.length();
+        java.util.regex.Matcher s = NE_SENTENCE_END.matcher(src);
+        int stop = s.find(from) ? s.start() : src.length();
+        return NE_EMBED_AFTER.matcher(src).region(from, stop).find();
     }
 
     /** ne -> ja meaning checks (question word, currency, place names). All hard: each one is a meaning change. */

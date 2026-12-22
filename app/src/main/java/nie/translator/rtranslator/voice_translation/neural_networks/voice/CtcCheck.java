@@ -79,7 +79,10 @@ public final class CtcCheck {
         if (tail.length() == 1 && ONE_CHAR_TAILS.indexOf(tail.charAt(0)) >= 0) {
             int e = t.length();
             while (e > 0 && "。．.？！?!".indexOf(t.charAt(e - 1)) >= 0) e--;
-            return t.substring(0, e) + tail + t.substring(e);
+            //magi.431: a trailing 、 is dropped (「そうです、」+ね was 「そうです、ね」)
+            String end = t.substring(e);
+            while (e > 0 && "、，,".indexOf(t.charAt(e - 1)) >= 0) e--;
+            return t.substring(0, e) + tail + (end.isEmpty() ? "" : end);
         }
         boolean ended = t.endsWith("。") || t.endsWith("？") || t.endsWith("！") || t.endsWith("?") || t.endsWith("!") || t.endsWith("、");
         return t + (ended ? "" : "。") + tail;

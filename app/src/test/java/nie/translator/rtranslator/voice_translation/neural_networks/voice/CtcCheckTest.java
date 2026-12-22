@@ -44,6 +44,7 @@ public class CtcCheckTest {
         eq("ね", CtcCheck.tailToAdd("そうです。", "ね", "そうですね。", true), "one kana: on, taken");
         eq("そうですね。", CtcCheck.withTail("そうです。", "ね"), "one kana put before the full stop");
         eq("行きますか", CtcCheck.withTail("行きます", "か"), "one kana, no full stop");
+        eq("そうですね", CtcCheck.withTail("そうです、", "ね"), "magi.431: one kana, a trailing comma dropped");
         eq(null, CtcCheck.tailToAdd("そうです。", "ね", "そうですね、はい", true), "the CTC text does not end with it");
         eq(null, CtcCheck.tailToAdd("そうです。", "は", "そうですは", true), "not a sentence-final kana");
         eq(null, CtcCheck.tailToAdd("はい、わかりました。", "た", "はい、わかりました", true), "already at the end (shifted last piece)");

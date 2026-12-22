@@ -368,12 +368,17 @@ NE_ANSWER_NO_ALONE = re.compile(r"^[ \t\n\x0b\f\r\u00a0\u3000]*(?:होइन|�
 # magi.429 (#28): a question word inside an instruction to check or report (「どこから煙が出たか確認して」 → 火元を確認して,
 # 「どこにいるか電話で知らせて」 → 居場所を…知らせて, 「いつかは決まっていますか」 → もう決まっていますか) is no question
 # of its own: the Japanese may say it with a noun. Kept in sync with TranslationValidator.neEmbeddedWh.
+_NE_SENTENCE_END = re.compile(r"[?？।.!！]")
 _NE_EMBED_AFTER = re.compile(r"(जाँच गर्नुहोस्|जानकारी दिनुहोस्|पक्का भइसकेको)")
 
 
 def _ne_embedded_wh(src, surface):
     i = src.find(surface) if surface else -1
-    return i >= 0 and bool(_NE_EMBED_AFTER.search(src, i + len(surface)))
+    if i < 0:
+        return False
+    j = i + len(surface)
+    end = _NE_SENTENCE_END.search(src, j)   # magi.431: within the question word's own sentence only
+    return bool(_NE_EMBED_AFTER.search(src, j, end.start() if end else len(src)))
 
 
 def _answer_no_kept(ne, ja):

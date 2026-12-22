@@ -242,7 +242,7 @@ final class ParakeetJa {
         try {
             int n = on ? nativeSetSoundTerms(h, resource("/jane/asr_sound_terms.tsv"), resource("/jane/asr_sound_guard.txt"), resource("/jane/asr_sound_context.tsv"))
                     : nativeSetSoundTerms(h, "", "", "");
-            soundTerms = on;
+            if (!on || n > 0) soundTerms = on;   //magi.431: tables not read: tried again at the next call
             Log.i(TAG, "terms put right by their sound: " + n);
         } catch (UnsatisfiedLinkError ignored) { }   //a native library of before
     }

@@ -448,3 +448,6 @@ def test_ne_embedded_question_word_magi429():
     # a real question still needs it
     lost = M.validate("तपाईं कहाँ जानुहुन्छ?", "行きますか。", "ne-ja")
     assert [i for i in lost if i[0] == "QUESTION_WORD_LOST"]
+    # magi.431: an instruction in the next sentence does not hide a lost question word
+    nxt = M.validate("कहाँ जानुहुन्छ? तापक्रम जाँच गर्नुहोस्।", "行きますか。体温を確認してください。", "ne-ja")
+    assert [i for i in nxt if i[0] == "QUESTION_WORD_LOST"]

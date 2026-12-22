@@ -881,6 +881,8 @@ public class JaNeLibraryTest {
         yes(!TranslationValidator.validateJaToNe("早めに共有してもらえれば対策を考えられます。", "छिट्टै भन्नुभयो भने उपाय सोच्न सकिन्छ।", null).toString().contains("REQUEST_LOST"), "てもらえれば is a condition, not a request");
         // speaker/listener reversal (ir/Person)
         yes(TranslationValidator.validateJaToNe("確認しますね。", "कृपया जाँच गर्नुहोस्।", null).toString().contains("HARD PERSON_REVERSED"), "self announcement rendered as request is hard");
+        yes(TranslationValidator.neEmbeddedWh("कहाँबाट धुवाँ निस्कियो जाँच गर्नुहोस्!", "कहाँ"), "magi.429: an instruction in the same sentence holds the question word");
+        yes(!TranslationValidator.neEmbeddedWh("कहाँ जानुहुन्छ? तापक्रम जाँच गर्नुहोस्।", "कहाँ"), "magi.431: an instruction in the next sentence does not");
         yes(TranslationValidator.validateJaToNe("私が対応します。", "तपाईं सम्हाल्नुहोस्।", null).toString().contains("PERSON_REVERSED"), "explicit 私 rendered as request");
         yes(!TranslationValidator.validateJaToNe("確認しますね。", "म जाँच गर्छु है।", null).toString().contains("PERSON_REVERSED"), "first person kept");
         yes(!TranslationValidator.validateJaToNe("「確認」を押します。", "पक्का बटन थिच्नुहोस्।", null).toString().contains("PERSON_REVERSED"), "manual instruction is ambiguous, not flagged");
