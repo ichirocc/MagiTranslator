@@ -10,7 +10,11 @@ import java.util.*;
  * - 大きな数: दुई सय तीन हजार -> 203000、साढे तीन लाख -> 350000、डेढ सय -> 150（整数になるときだけ。ならない・並びがおかしい
  *   （दुई करोड करोड）ときは語のまま。数字と सय などが混ざった形は出さない）
  * - 時刻: सवा/साढे/पौने + 数 + बजे -> 2:15 / 2:30 / 1:45 बजे、डेढ बजे -> 1:30 बजे、अढाई बजे -> 2:30 बजे
- * - 時刻でない半端（सवा दुई घण्टा, डेढ घण्टा, अढाई किलो）は語のまま残す（1.5 にすると「1時間半」と照合できず、検査が NUMBER_LOST にした）
+ * - 4 分の 1 の半端（सवा・पौने・पौन）は、長さ・重さ・量・金額でも数字へ。モデルはほぼ全部まちがえる（सवा दुई किलो -> 82キロ、
+ *   पौन घण्टा -> 56時間。54 文で 2 文しか合わず、数字にすると 54 文とも合う。2026-12-23 測定）:
+ *   सवा दुई घण्टा -> 2 घण्टा 15 मिनेट、पौन घण्टा -> 45 मिनेट、सवा दुई किलो -> 2.25 किलो、सवा सय -> 125。日・週・月・年は語のまま
+ * - 時刻でないほかの半端（साढे तीन घण्टा, डेढ घण्टा, अढाई किलो）は語のまま残す（モデルは正しく訳す。1.5 にすると「1時間半」と
+ *   照合できず、検査が NUMBER_LOST にした）
  * - デーヴァナーガリー数字 ०-९ -> 0-9。U+200C/U+200D は取り除く
  * 1 桁の数（एक, छ など）は単独では変換しない（छ は「〜です」とも読めるため）。
  * 語の切れ目はデーヴァナーガリーの文字（ダンダ । ॥ は除く）と数字で判定する。正規表現の繰り返しを使わず Java で走査し、例外は出さない。
@@ -154,7 +158,11 @@ public final class NeNumberNormalizer {
     // सत्र is also "session/term": a number only before one of these (or a scale word)
     private static final String[] UNITS = {"मिनेट", "मिनट", "घण्टा", "घन्टा", "घंटा", "सेकेन्ड", "दिन", "हप्ता", "वर्ष", "बर्ष", "साल",
             "महिना", "जना", "वटा", "ओटा", "पटक", "रुपैयाँ", "रुपियाँ", "बजे", "किलो", "ग्राम", "लिटर", "मिलि", "मिटर", "प्रतिशत", "डिग्री", "गते"};
+    // a quarter more or less of these is written out in digits (an ending may be written on: घण्टासम्म)
+    private static final String[] HOURS = {"घण्टा", "घन्टा", "घंटा"};
+    private static final String[] MEASURES = {"किलो", "लिटर", "मिटर", "ग्राम", "केजी"};
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100), LIMIT = new BigDecimal("1e15");
+    private static final BigDecimal QUARTER = new BigDecimal("0.25");
 
     /** The ne->ja hook of both engines: normalised unless -Djane.neNumbers=false, the raw text on any failure. */
     public static String forNeJa(String t) {
@@ -229,6 +237,22 @@ public final class NeNumberNormalizer {
         return 0;
     }
 
+    /**
+     * {@code n} and a quarter ({@code q} = 1) or a quarter less ({@code q} = -1) of {@code unit}: सवा दुई घण्टा -> 2 घण्टा 15 मिनेट,
+     * पौने एक घण्टाको -> 45 मिनेटको, सवा दुई किलो -> 2.25 किलो. Null for any other unit or number.
+     */
+    private static String quarter(BigDecimal n, int q, String unit) {
+        String hs = whole(n);
+        if (unit == null || hs == null || hs.length() > 3 || n.signum() <= 0) return null;
+        for (String h : HOURS)
+            if (unit.startsWith(h)) {
+                int m = Integer.parseInt(hs) * 60 + q * 15;
+                return (m >= 60 ? m / 60 + " " + h + " " : "") + m % 60 + " मिनेट" + unit.substring(h.length());
+            }
+        for (String u : MEASURES) if (unit.startsWith(u)) return n.add(QUARTER.multiply(BigDecimal.valueOf(q))).toPlainString() + " " + unit;
+        return null;
+    }
+
     /** डेढ 1.5, अढाई 2.5 */
     private static BigDecimal halfWord(String t) {
         if (t.equals("डेढ")) return new BigDecimal("1.5");
@@ -278,6 +302,14 @@ public final class NeNumberNormalizer {
         for (int k = 0; k < w; k++) {
             String next = k + 1 < w && joined[k + 1] ? tok[k + 1] : null;
             int q = fractionQuarters(tok[k]);
+            if (next != null && number(next) == null && (q == 1 || q == -1 || tok[k].equals("पौन"))) {
+                // no number of its own: सवा घण्टा = one and a quarter, पौन किलो = three quarters, सवा सय = 125
+                String r = quarter(BigDecimal.ONE, q == 1 ? 1 : -1, next);
+                last[0] = k + 1;
+                if (r == null && q == 1 && scale(next) > 0) r = big(tok, joined, k, QUARTER.add(BigDecimal.ONE), last);
+                if (r != null) { repl[k] = r; runEnd[k] = last[0]; k = last[0]; }
+                continue;
+            }
             BigDecimal half = halfWord(tok[k]);
             if (q != 0 || half != null) {
                 int numAt = q != 0 ? k + 1 : k;
@@ -296,6 +328,8 @@ public final class NeNumberNormalizer {
                     k = numAt;
                     continue;
                 }
+                String part = q == 1 || q == -1 ? quarter(v, q, after) : null;
+                if (part != null) { repl[k] = part; runEnd[k] = numAt + 1; k = numAt + 1; continue; }
                 BigDecimal first = q != 0 ? v.add(BigDecimal.valueOf(q).divide(BigDecimal.valueOf(4))) : v;
                 String r = big(tok, joined, numAt, first, last);
                 if (r != null) { repl[k] = r; runEnd[k] = last[0]; }
