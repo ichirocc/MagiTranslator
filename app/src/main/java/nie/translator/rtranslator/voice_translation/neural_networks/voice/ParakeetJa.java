@@ -218,6 +218,43 @@ final class ParakeetJa {
     static void setCtcCheck(boolean on) {
         try { nativeSetCtcCheck(on); } catch (UnsatisfiedLinkError ignored) { }
     }
+
+    /**
+     * setting parakeetSoundTerms (on by default, native only): care terms written as another word of the same or nearly
+     * the same sound (体交 as 太鼓, 誤嚥 as ご縁) are put right after the decoding, when both the CTC head and the sound
+     * agree (rtranslator-native src/sound_repair.rs). The tables are data: resources jane/asr_sound_terms.tsv (the
+     * terms), asr_sound_guard.txt (everyday words left alone), asr_sound_context.tsv (what follows a term, never the
+     * everyday word). Measured in ColabMagi (asr/app_terms).
+     */
+    static final String KEY_SOUND_TERMS = "parakeetSoundTerms";
+    private static native int nativeSetSoundTerms(long handle, String terms, String guard, String cues);
+    private static native String nativeSoundFixes(long handle);
+    private boolean soundTerms;
+
+    static boolean soundTerms(Context c) {
+        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_SOUND_TERMS, true);
+    }
+
+    /** turns the repair on or off for the loaded model; the tables are read when it is turned on */
+    void setSoundTerms(boolean on) {
+        long h = nativeHandle;
+        if (h == 0 || on == soundTerms) return;
+        try {
+            int n = on ? nativeSetSoundTerms(h, resource("/jane/asr_sound_terms.tsv"), resource("/jane/asr_sound_guard.txt"), resource("/jane/asr_sound_context.tsv"))
+                    : nativeSetSoundTerms(h, "", "", "");
+            soundTerms = on;
+            Log.i(TAG, "terms put right by their sound: " + n);
+        } catch (UnsatisfiedLinkError ignored) { }   //a native library of before
+    }
+
+    private static String resource(String path) {
+        try (java.io.InputStream in = ParakeetJa.class.getResourceAsStream(path)) {
+            return in == null ? "" : new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            return "";
+        }
+    }
+
     private static native void nativeFree(long handle);
     private volatile long nativeHandle = 0;
 
@@ -282,6 +319,7 @@ final class ParakeetJa {
                     p.vocab = new String[0];
                 }
                 Log.i(TAG, "loaded in " + (System.currentTimeMillis() - t0) + " ms (native: features, encoder and decoding in one call), " + modelVersion(d));
+                p.setSoundTerms(soundTerms(c));
                 return p;
             }
             Log.w(TAG, "native not loaded: the sessions as before");
@@ -421,6 +459,11 @@ final class ParakeetJa {
             }
             Log.i(TAG, "decoding: " + (long) st[6] + " prediction runs, " + (long) st[7] + " joint runs for " + (long) st[4]
                     + " frames (native)" + (st[8] > 0 ? ", " + (long) st[8] + " name(s) by CTC spotting" : ""));
+            String fixes = soundTerms ? nativeSoundFixes(h) : null;   //written, term, log-probability difference, distance in sound
+            if (fixes != null && !fixes.isEmpty()) {
+                String[] f = fixes.trim().split("\n");
+                Log.i(TAG, f.length + " term(s) by sound" + (nie.translator.rtranslator.tools.PrivacyLog.textOn() ? ": " + String.join("; ", f).replace('\t', ' ') : ""));
+            }
             Result res = new Result(text, st[0], (long) st[1], (long) st[2], (long) st[3], (int) st[4], (int) st[5]);
             res.ctcText = ctcText;
             res.ctcTail = ctcTail;

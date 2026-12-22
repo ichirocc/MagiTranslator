@@ -30,6 +30,8 @@ pub struct Parakeet {
     pub joint: Session,
     /// magi.267: the CTC head (ctc_w.bin [V+1][D] f32, ctc_b.bin), optional: CTC word spotting of the names
     pub ctc: Option<(Vec<f32>, Vec<f32>)>,
+    /// care terms put right by their sound after the decoding (sound_repair.rs; needs the CTC head), None: off
+    pub sound: std::sync::RwLock<Option<std::sync::Arc<crate::sound_repair::SoundTerms>>>,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -49,6 +51,8 @@ pub struct Output {
     /// after the transducer's last written frame (the whole CTC text when the transducer wrote nothing)
     pub ctc_text: Option<String>,
     pub ctc_tail: String,
+    /// the terms put right by their sound
+    pub fixes: Vec<crate::sound_repair::Fix>,
 }
 
 /// magi.365: the CTC head read as a second opinion on every part (setting parakeetCtcCheck, off by default). The
@@ -128,6 +132,7 @@ impl Parakeet {
             pred_net,
             joint,
             ctc,
+            sound: Default::default(),
         })
     }
 
@@ -236,11 +241,11 @@ impl Parakeet {
 
     /// greedy TDT decoding as ParakeetJa.transcribe (split decoder)
     pub fn decode(&self, enc: &[f32], d: usize, len: usize, hw: Option<&mut Hotwords>) -> Result<(String, f64, usize, usize, usize), String> {
-        self.decode_last(enc, d, len, hw).map(|(a, b, c, e, f, _)| (a, b, c, e, f))
+        self.decode_pieces(enc, d, len, hw).map(|(a, b, c, e, f, _)| (a, b, c, e, f))
     }
 
-    /// decode, with the frame of the last written piece (None: nothing written)
-    fn decode_last(&self, enc: &[f32], d: usize, len: usize, hw: Option<&mut Hotwords>) -> Result<(String, f64, usize, usize, usize, Option<usize>), String> {
+    /// decode, with the written pieces and the frame each was written at
+    pub fn decode_pieces(&self, enc: &[f32], d: usize, len: usize, hw: Option<&mut Hotwords>) -> Result<(String, f64, usize, usize, usize, Vec<(usize, usize)>), String> {
         let n_tok = self.vocab_size + 1;
         let mut text = String::new();
         let (mut log_sum, mut tokens) = (0f64, 0usize);
@@ -251,7 +256,7 @@ impl Parakeet {
         let mut pred = self.predict(last, &vec![0f32; st], &vec![0f32; st])?;
         let (mut pred_runs, mut joint_runs) = (1usize, 0usize);
         let (mut t, mut emitted) = (0usize, 0usize);
-        let mut last_frame: Option<usize> = None;
+        let mut written: Vec<(usize, usize)> = Vec::new();
         let mut boosted = Vec::new();
         while t < len {
             let one = self.joint_run(enc[t * d..(t + 1) * d].to_vec(), 1, d, &pred[0])?;
@@ -290,7 +295,7 @@ impl Parakeet {
                 for k in 0..n_tok { z += (logits[k] as f64 - mx).exp(); }
                 log_sum += -z.ln();
                 tokens += 1;
-                last_frame = Some(t);
+                written.push((tok, t));
                 if tok < self.vocab.len() { text.push_str(&self.vocab[tok]); }
                 if let Some(h) = hw.as_deref_mut() { h.emitted(tok); }
                 last = tok;
@@ -302,7 +307,7 @@ impl Parakeet {
             if step > 0 { t += step; emitted = 0; } else if tok == self.blank || emitted >= MAX_SYMBOLS { t += 1; emitted = 0; }
         }
         let out = text.replace('\u{2581}', " ").trim().to_string();
-        Ok((out, if tokens == 0 { 0.0 } else { log_sum / tokens as f64 }, tokens, pred_runs, joint_runs, last_frame))
+        Ok((out, if tokens == 0 { 0.0 } else { log_sum / tokens as f64 }, tokens, pred_runs, joint_runs, written))
     }
 
     pub fn transcribe(&self, pcm: &[f32], hw: Option<&mut Hotwords>) -> Result<Output, String> { self.transcribe_valid(pcm, usize::MAX, hw) }
@@ -315,21 +320,27 @@ impl Parakeet {
         let (enc, d, len) = self.encode(mel, frames)?;
         let t2 = std::time::Instant::now();
         let mut hw = hw;
-        let (mut text, log_prob, tokens, pred_runs, joint_runs, last_frame) = self.decode_last(&enc, d, len, hw.as_deref_mut())?;
+        let (mut text, log_prob, tokens, pred_runs, joint_runs, written) = self.decode_pieces(&enc, d, len, hw.as_deref_mut())?;
         let mut spotted = 0;
+        let sound = self.sound.read().unwrap_or_else(|e| e.into_inner()).clone();
         let lp = if self.ctc.is_some() && (CTC_CHECK.load(std::sync::atomic::Ordering::Relaxed)
-            || hw.as_deref().is_some_and(|h| h.names() > 0)) { self.ctc_logprobs(&enc, d, len) } else { None };
+            || sound.is_some() || hw.as_deref().is_some_and(|h| h.names() > 0)) { self.ctc_logprobs(&enc, d, len) } else { None };
+        let mut fixes = vec![];
+        if let (Some(s), Some(lp)) = (&sound, lp.as_ref()) {
+            let keep = hw.as_deref().map_or(&[][..], |h| &h.words);
+            (text, fixes) = s.repair(lp, lp.len() / len, len, &written, &self.vocab, keep.iter().map(|w| w.as_str()));
+        }
         if let (Some(h), Some(lp)) = (hw.as_deref(), lp.as_ref()) { if h.names() > 0 { (text, spotted) = self.spot(lp, len, h, text); } }
         let (ctc_text, ctc_tail) = match lp.as_ref() {
             Some(lp) if CTC_CHECK.load(std::sync::atomic::Ordering::Relaxed) => {
-                let (all, tail) = self.ctc_greedy(lp, len, last_frame);
+                let (all, tail) = self.ctc_greedy(lp, len, written.last().map(|w| w.1));
                 (Some(all), tail)
             }
             _ => (None, String::new()),
         };
         let t3 = std::time::Instant::now();
         let ms = |a: std::time::Instant, b: std::time::Instant| (b - a).as_millis() as u64;
-        Ok(Output { text, log_prob, feat_ms: ms(t0, t1), enc_ms: ms(t1, t2), dec_ms: ms(t2, t3), frames: len, tokens, pred_runs, joint_runs, spotted, ctc_text, ctc_tail })
+        Ok(Output { text, log_prob, feat_ms: ms(t0, t1), enc_ms: ms(t1, t2), dec_ms: ms(t2, t3), frames: len, tokens, pred_runs, joint_runs, spotted, ctc_text, ctc_tail, fixes })
     }
 }
 
@@ -476,6 +487,8 @@ pub struct Hotwords {
     terms_by_first: HashMap<usize, Vec<std::sync::Arc<Vec<usize>>>>,
     active: Vec<(std::sync::Arc<Vec<usize>>, usize)>,
     pub term_count: usize,
+    /// every name and term given (sound_repair.rs leaves them as they are when written)
+    pub words: Vec<String>,
 }
 
 /// measurement switch (examples/parakeet_ab.rs): 1 = a boosted piece over the model's blank moves one frame at most,
@@ -490,14 +503,8 @@ pub const MAX_ACTIVE: usize = 64;
 
 impl Hotwords {
     pub fn new(names: &[String], terms: &[String], vocab: &[String]) -> Hotwords {
-        let mut ids: HashMap<&str, usize> = HashMap::new();
-        let mut longest = 1;
-        for (i, v) in vocab.iter().enumerate() {
-            if v.is_empty() || v.starts_with('<') { continue; }
-            ids.entry(v.as_str()).or_insert(i);
-            longest = longest.max(v.encode_utf16().count());
-        }
-        let mut h = Hotwords { seqs: vec![], name_text: vec![], alt_first: vec![], progress: vec![], terms_by_first: HashMap::new(), active: vec![], term_count: 0 };
+        let (ids, longest) = pieces(vocab);
+        let mut h = Hotwords { seqs: vec![], name_text: vec![], alt_first: vec![], progress: vec![], terms_by_first: HashMap::new(), active: vec![], term_count: 0, words: names.iter().chain(terms).map(|w| w.trim().to_string()).collect() };
         let alt = |ids: &HashMap<&str, usize>, first: usize| ids.get(format!("\u{2581}{}", vocab[first]).as_str()).copied();
         for n in names {
             let n = n.trim();
@@ -569,8 +576,20 @@ impl Hotwords {
     }
 }
 
+/// the vocabulary's pieces with their numbers, and the length of the longest in UTF-16 units
+pub(crate) fn pieces(vocab: &[String]) -> (HashMap<&str, usize>, usize) {
+    let mut ids: HashMap<&str, usize> = HashMap::new();
+    let mut longest = 1;
+    for (i, v) in vocab.iter().enumerate() {
+        if v.is_empty() || v.starts_with('<') { continue; }
+        ids.entry(v.as_str()).or_insert(i);
+        longest = longest.max(v.encode_utf16().count());
+    }
+    (ids, longest)
+}
+
 /// longest match on vocabulary pieces, measured in UTF-16 units as Java's substring
-fn cut(text: &str, ids: &HashMap<&str, usize>, longest: usize) -> Option<Vec<usize>> {
+pub(crate) fn cut(text: &str, ids: &HashMap<&str, usize>, longest: usize) -> Option<Vec<usize>> {
     let u: Vec<u16> = text.encode_utf16().collect();
     let mut out = vec![];
     let mut i = 0;

@@ -12,6 +12,7 @@ use crate::parakeet::{Hotwords, Parakeet};
 pub struct Native {
     p: Parakeet,
     hw: Mutex<Option<Hotwords>>,
+    fixes: Mutex<String>,
 }
 
 
@@ -20,7 +21,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     let Ok(d) = env.get_string(&dir) else { return 0 };
     let d: String = d.into();
     match catch_unwind(|| Parakeet::load(&d)) {
-        Ok(Ok(p)) => crate::handles::insert_shared(Native { p, hw: Mutex::new(None) }),
+        Ok(Ok(p)) => crate::handles::insert_shared(Native { p, hw: Mutex::new(None), fixes: Mutex::default() }),
         Ok(Err(e)) => { crate::log::info("parakeet_ja", &format!("native load: {e}")); 0 }
         Err(_) => 0,
     }
@@ -57,6 +58,27 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     r
 }
 
+/// care terms put right by their sound after the decoding (src/sound_repair.rs); `terms` null or empty: off. Returns the
+/// number of terms kept, -1 on an error
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeSetSoundTerms<'l>(mut env: JNIEnv<'l>, _: JClass, handle: jlong, terms: JString<'l>, guard: JString<'l>, cues: JString<'l>) -> jni::sys::jint {
+    let Ok(n) = crate::handles::get_shared::<Native>(handle) else { return -1 };
+    let mut read = |s: &JString| -> String { if s.is_null() { String::new() } else { env.get_string(s).map(|x| x.into()).unwrap_or_default() } };
+    let (terms, guard, cues) = (read(&terms), read(&guard), read(&cues));
+    let Ok(t) = catch_unwind(AssertUnwindSafe(|| crate::sound_repair::SoundTerms::new(&terms, &guard, &cues, &n.p.vocab))) else { return -1 };
+    let kept = t.len();
+    *n.p.sound.write().unwrap_or_else(|e| e.into_inner()) = (kept > 0).then(|| std::sync::Arc::new(t));
+    kept as jni::sys::jint
+}
+
+/// what the last part's repair changed, one per line: written, term, difference in log probability, distance in sound
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeSoundFixes<'l>(env: JNIEnv<'l>, _: JClass, handle: jlong) -> jstring {
+    let Ok(n) = crate::handles::get_shared::<Native>(handle) else { return std::ptr::null_mut() };
+    let s = n.fixes.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    env.new_string(s).map(|j| j.into_raw()).unwrap_or(std::ptr::null_mut())
+}
+
 /// the text, or null on an error; stats: log prob, feature ms, encoder ms, decoding ms, frames, tokens,
 /// prediction runs, joint runs
 #[no_mangle]
@@ -71,6 +93,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     }));
     match r {
         Ok(Ok(o)) => {
+            *n.fixes.lock().unwrap_or_else(|e| e.into_inner()) = o.fixes.iter().map(|f| format!("{}\t{}\t{:.1}\t{:.2}\n", f.from, f.to, f.gap, f.distance)).collect();
             let s = [o.log_prob, o.feat_ms as f64, o.enc_ms as f64, o.dec_ms as f64, o.frames as f64, o.tokens as f64, o.pred_runs as f64, o.joint_runs as f64, o.spotted as f64];
             if !stats.is_null() {
                 let m = (env.get_array_length(&stats).unwrap_or(0) as usize).min(s.len());

@@ -33,5 +33,6 @@ pub mod handles;
 pub mod whisper_decode;
 pub mod whisper_native;
 pub mod parakeet;
+pub mod sound_repair;
 pub mod nnapi;
 pub mod log;

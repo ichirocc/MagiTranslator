@@ -22,3 +22,14 @@ Tatoeba
 The optional "Tatoeba" sentence-pair database (downloaded only when the user turns it on in the model manager)
 contains sentences and translations from Tatoeba (https://tatoeba.org), licensed under Creative Commons
 Attribution 2.0 France (CC BY 2.0 FR, https://creativecommons.org/licenses/by/2.0/fr/).
+
+KANJIDIC2
+The readings of the kanji used to put care terms right by their sound (rtranslator-native/data/kanji_yomi.tsv) are
+taken from KANJIDIC2 (https://www.edrdg.org/wiki/index.php/KANJIDIC_Project), the property of the Electronic
+Dictionary Research and Development Group, used in conformance with the Group's licence, Creative Commons
+Attribution-ShareAlike 4.0 (CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/).
+
+wordfreq
+The everyday words left alone by that repair (app/src/main/resources/jane/asr_sound_guard.txt) are chosen from the
+Japanese word list of wordfreq by Robyn Speer (https://github.com/rspeer/wordfreq), licensed under
+CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
