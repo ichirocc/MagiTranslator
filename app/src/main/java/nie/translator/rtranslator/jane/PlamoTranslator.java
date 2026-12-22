@@ -307,10 +307,11 @@ public final class PlamoTranslator {
         // the subject stated. What the model reads; the history keeps what was said
         String m = JaIdioms.rewrite(JaNormalizer.modernize(JaAnswer.declines(q == null ? norm : JaAnswer.clarify(q, norm))));
         m = JaBelowZero.apply(m);   //magi.422 (setting jaBelowZero): 氷点下5度 -> -5度, the sign kept and checked
+        m = JaNumberPhrases.apply(m);   //8時10分前 -> 7時50分, 再来週 -> 2週間後: misread as they are
         //magi.273 (desk check of magi.272): PLaMo translates ja -> ne with the conversation again: its history slot is
         //warmed again. Not on a phrase-book hit (「はい」 came between Nano's turns and turned the warm-up back on)
         if (!skipConversation) nanoHandlesJaNe = false;
-        List<Glossary.Term> terms = withSurnames(m, commonDropped(glossary.termsJaNe(m, null, MAX_TERMS)));
+        List<Glossary.Term> terms = FixedTerms.add("ja", "ne", m, withSurnames(m, commonDropped(glossary.termsJaNe(m, null, MAX_TERMS))));
         JaNeTranslator.Candidate best = run("ja", "ne", m, terms);
         JaPerson.Person who = JaPerson.of(m);
         if (JaPerson.contradicts(who, best.output)) best = withJaSubject(m, who, terms, best);
@@ -388,7 +389,7 @@ public final class PlamoTranslator {
             call = NE_ELDER.matcher(v.group(2)).matches() ? "すみません、" : "ねえ、";
         }
         q = deliberative(q);
-        List<Glossary.Term> terms = glossary.termsNeJa(q, MAX_TERMS);
+        List<Glossary.Term> terms = FixedTerms.add("ne", "ja", q, glossary.termsNeJa(q, MAX_TERMS));   //पर्सि = あさって, आधा चक्की = 半錠
         JaNeTranslator.Candidate best = run("ne", "ja", q, terms);
         if (firstPersonPastWithoutSubject(q) && tenseLost(q, best.output)) best = withSubject(q, terms, best);
         //magi.212: the rescue first (it translates q, without the call: a rescued sentence lost 「すみません、」), then the
