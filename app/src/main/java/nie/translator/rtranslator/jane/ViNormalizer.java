@@ -37,9 +37,10 @@ public final class ViNormalizer {
     // a word that is counted: lần thứ ba này is still the third time
     private static final Set<String> COUNTED = new HashSet<>(Arrays.asList("lần", "người", "đứa", "con", "trai", "gái", "cháu", "ngày", "tháng", "tuần", "tầng", "mũi",
             "liều", "viên", "cái", "phòng", "giường", "bữa", "ca", "bước", "điều", "câu", "số", "đứng", "xếp", "hạng"));
-    private static final Set<String> AFTER_WEEKDAY = new HashSet<>(Arrays.asList("tuần", "này", "tới", "hàng", "hằng"));
+    private static final Set<String> AFTER_WEEKDAY = new HashSet<>(Arrays.asList("tuần", "hàng", "hằng"));
     private static final Set<String> KILO = new HashSet<>(Arrays.asList("cân", "ký", "kí"));
     private static final BigDecimal HALF = new BigDecimal("0.5");
+    private static final BigDecimal MILLION = BigDecimal.valueOf(1_000_000);
     // a number before one of these counts it: tháng hai lần (twice a month) is not February
     private static final Set<String> AMOUNT = new HashSet<>(Arrays.asList("lần", "viên", "ngày", "buổi", "tuần", "kỳ", "tiếng", "giờ", "phút", "người", "cái", "đồng", "yên",
             "nghìn", "ngàn", "triệu", "trăm", "mươi", "kg", "cân", "ký", "lít", "hôm", "bữa", "lượt"));
@@ -54,7 +55,8 @@ public final class ViNormalizer {
     public static String normalize(String text) {
         if (text == null || text.isEmpty()) return text;
         try {
-            return new Run(Normalizer.normalize(text, Normalizer.Form.NFC)).result();
+            String nfc = Normalizer.normalize(text, Normalizer.Form.NFC), t = new Run(nfc).result();
+            return t.equals(nfc) ? text : t;
         } catch (RuntimeException e) {
             return text;
         }
@@ -111,7 +113,9 @@ public final class ViNormalizer {
                 if (v == null) continue;
                 int e = next;   // the word after the number
                 if (clock(k, v, e) || kilo(k, v, e) || degrees(k, v, e) || share(k, v, e) || (pressure && pressure(k, v, e))) { k = runEnd[k]; continue; }
-                if ((v.compareTo(BigDecimal.TEN) > 0 || v.scale() > 0) && !digit(tok[k].charAt(0))) put(k, e - 1, v.toPlainString().replace('.', ','));
+                // one to ten, and a million and more (tám mươi triệu, một ngàn tỷ), are read right as words
+                boolean misread = (v.scale() > 0 || (v.compareTo(BigDecimal.TEN) > 0 && v.compareTo(MILLION) < 0)) && !SCALE.containsKey(at(e));
+                if (misread && !digit(tok[k].charAt(0))) put(k, e - 1, v.toPlainString().replace('.', ','));
                 k = e - 1;
             }
             StringBuilder b = new StringBuilder(s.length());
@@ -132,8 +136,14 @@ public final class ViNormalizer {
             String before = before(k), after = at(k + 2);
             boolean listed = before.isEmpty();   // the first word of a sentence, or after a comma
             if (listed && (s.contains("thứ nhất") || s.contains("Thứ nhất"))) return false;
+            // "Thứ ba, ..." and "Và thứ ba, ..." go through a list (third); after another weekday "và thứ tư," is Wednesday
+            int end = spans.get(k + 1)[1];
+            boolean comma = end < s.length() && (s.charAt(end) == ',' || s.charAt(end) == ':');
+            boolean paired = before.equals("và") && k >= 3 && repl[k - 3] != null && runEnd[k - 3] == k - 2;
+            if (comma && (listed || before.equals("và")) && !paired) return false;
             if (before.equals("ngày") && before(k - 1).equals("vào") && !after.equals("sau")) before = "vào";   // vào ngày thứ ba
             if (COUNTED.contains(before)) return false;
+            // after another word only with "of the week": lần nỗ lực thứ ba này is the third attempt
             if (!listed && !BEFORE_WEEKDAY.contains(before) && !AFTER_WEEKDAY.contains(after)) return false;
             put(k, k + 1, "thứ " + day);
             return true;
@@ -165,7 +175,8 @@ public final class ViNormalizer {
         /** hai cân rưỡi -> 2,5 kg, 48 ký -> 48 kg; cân nặng, cân lại (to weigh) stay */
         boolean kilo(int k, BigDecimal v, int e) {
             if (at(e).equals("lạng")) { put(k, e, v.multiply(BigDecimal.valueOf(100)).stripTrailingZeros().toPlainString() + " g"); return true; }
-            if (!KILO.contains(at(e)) || Arrays.asList("nặng", "đo", "lại", "thử", "điện", "bằng", "tên", "hiệu", "vào").contains(at(e + 1))) return false;
+            // cân bằng, cân đối, cân xứng, cân nhắc are words of their own (không cân xứng: not in proportion)
+            if (v.signum() == 0 || !KILO.contains(at(e)) || Arrays.asList("nặng", "đo", "lại", "thử", "điện", "bằng", "tên", "hiệu", "vào", "đối", "xứng", "nhắc").contains(at(e + 1))) return false;
             int end = e;
             if (Arrays.asList("lô", "gam", "gram").contains(at(e + 1))) end++;   // ký lô
             if (at(end + 1).equals("rưỡi")) { v = v.add(HALF); end++; }
