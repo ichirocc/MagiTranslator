@@ -38,7 +38,7 @@ public final class NeAnalyzer {
     // negative past: गएन / आएन / गरेन / गरेनन् (3rd person), गइनँ / गरिनँ / गइनौं (1st/2nd person).
     // The bare ि+न ending is "day"-like (दिन, बिन) so it only counts with ँ / न् / ौं; loanwords in े+न are listed.
     private static final Pattern NEG_PAST = Pattern.compile("(?:[एइ]न|ेन|िनँ|िनन्|िनौं|िनौ)(?:ँ|न्|ौं|ौँ|ौ)?(?:छ)?$");
-    private static final List<String> NEG_PAST_NOT = Arrays.asList("येन", "ट्रेन", "प्लेन", "ब्रेन", "स्पेन", "चेन", "लेन", "सेन", "मेन", "जेन", "डेन", "केन", "पेन", "टेन", "हेन", "क्रेन", "भेन", "चिकेन", "सुमिमासेन", "ब्योउइन", "ब्योइन");
+    private static final List<String> NEG_PAST_NOT = Arrays.asList("येन", "ट्रेन", "प्लेन", "ब्रेन", "स्पेन", "चेन", "लेन", "सेन", "मेन", "जेन", "डेन", "केन", "पेन", "टेन", "हेन", "क्रेन", "भेन", "चिकेन", "सुमिमासेन", "ब्योउइन", "ब्योइन", "किन्डरगार्टेन");
     // न- before a consonant (नगर्नुहोस्, नजानु) or an independent vowel (नआउनु, नआएको)
     private static final Pattern NEG_PREFIX = Pattern.compile("^न(?:[क-ह]|[अआइईउऊएऐओऔ])");
     // nouns / adjectives / names that start with न + consonant. Matched as prefixes, so they must not
@@ -46,7 +46,7 @@ public final class NeAnalyzer {
     // नगर्नुहोस् / नगरेको (do not / not done) are real negations.
     private static final String[] NOT_NEGATION = {"नमस्ते", "नमस्कार", "नर्भस", "नली", "नयाँ", "नजिक", "नदी", "नक्सा", "नक्शा", "नम्बर", "नरम", "नर्स", "नवीकरण", "नलको", "नलमा", "नलबाट", "नलका", "नलले", "नसा", "नक्कली", "नतिजा", "नर्सरी",
             "नगरपालिका", "नगरमा", "नगरको", "नगरका", "नगरले", "नगरबाट", "नगरवासी", "नगद", "नमुना", "नम्र", "नजर", "नरक", "नमन", "नशा", "नकल", "नरिवल", "नवीन", "नवम्बर",
-            "नब्बे", "नहर", "नवजात", "नक्सली", "नमक", "नवौं", "नरेन्द्र", "नरेश", "नवराज", "नकारात्मक", "नक्षत्र", "नक्कल", "नवशिशु", "नङ"};
+            "नब्बे", "नहर", "नवजात", "नक्सली", "नमक", "नवौं", "नरेन्द्र", "नरेश", "नवराज", "नकारात्मक", "नक्षत्र", "नक्कल", "नवशिशु", "नङ", "नलिहाड"};
     private static final Pattern WORD = Pattern.compile("[\\u0900-\\u0963\\u0966-\\u097F]+");   // excludes the danda । ॥
     // whole-word question words: plain substrings matched किन्छु (I buy), किनभने (because), कुनै (any),
     // कतिपय (some) and कहिलेकाहीं (sometimes)

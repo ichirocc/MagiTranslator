@@ -308,12 +308,12 @@ NE_CONFIRM_QUESTION = re.compile(r"(?<![\u0900-\u0963\u0966-\u097F])त\s+छै
 # negative past: गएन / आएन / गरेन (3rd person), गइनँ / गरिनँ (1st/2nd person); loanwords in े+न listed
 NE_NEG_PAST = re.compile("(?:[एइ]न|ेन|िनँ|िनन्|िनौं|िनौ)(?:ँ|न्|ौं|ौँ|ौ)?(?:छ)?$")
 NE_NEG_PAST_NOT = {"येन", "ट्रेन", "प्लेन", "ब्रेन", "स्पेन", "चेन", "लेन", "सेन", "मेन", "जेन", "डेन", "केन", "पेन", "टेन",
-                   "हेन", "क्रेन", "भेन", "चिकेन", "सुमिमासेन", "ब्योउइन", "ब्योइन"}
+                   "हेन", "क्रेन", "भेन", "चिकेन", "सुमिमासेन", "ब्योउइन", "ब्योइन", "किन्डरगार्टेन"}
 NE_NEG_PREFIX = re.compile(r"^न(?:[क-ह]|[अआइईउऊएऐओऔ])")
 NE_NOT_NEGATION = ("नमस्ते", "नमस्कार", "नर्भस", "नली", "नयाँ", "नजिक", "नदी", "नक्सा", "नक्शा", "नम्बर", "नरम", "नर्स", "नवीकरण", "नलको", "नलमा", "नलबाट", "नलका", "नलले", "नसा",
                    "नक्कली", "नतिजा", "नर्सरी", "नगरपालिका", "नगरमा", "नगरको", "नगरका", "नगरले", "नगरबाट", "नगरवासी",
                    "नगद", "नमुना", "नम्र", "नजर", "नरक", "नमन", "नशा", "नकल", "नरिवल", "नवीन", "नवम्बर", "नब्बे", "नहर",
-                   "नवजात", "नक्सली", "नमक", "नवौं", "नरेन्द्र", "नरेश", "नवराज", "नकारात्मक", "नक्षत्र", "नक्कल", "नवशिशु", "नङ")
+                   "नवजात", "नक्सली", "नमक", "नवौं", "नरेन्द्र", "नरेश", "नवराज", "नकारात्मक", "नक्षत्र", "नक्कल", "नवशिशु", "नङ", "नलिहाड")
 # ne->ja: the Japanese says "no" without ない (だめ, 防ぐ, 〜な！, だけでなく, いいえ, まだです ...)
 JA_POTENTIAL_NEG = re.compile(r"(?:られ|[えけげせねべめれ])(?:ない(?!で(?![すし]))|ません)|そうに(?:ない|ありません|もない)")
 NE_DIFFICULT = re.compile(r"गाह्रो|मुस्किल|कठिन")
@@ -505,7 +505,7 @@ NE_QUESTION = re.compile(
     r"कति(?!पय)\S*|कहिले(?!काहीं|काहीँ|काहिँ|काहिं))(?![ऀ-ॣ०-ॿ]))")
 
 _JA_WH = [("TIME_OCLOCK", re.compile("何時(?![間代])")), ("COUNT_PERSON", re.compile("何人(?!分も(?![らっりどうちとつ]))")), ("PRICE", re.compile("いくら")),
-          ("WHO", re.compile("(?:誰|だれ|どなた)(?![かも])")), ("WHERE", re.compile("どこ(?![かも])(?!の[^。？?]{0,8}でも)")),
+          ("WHO", re.compile("(?:誰|(?<!よ)だれ|どなた)(?![かも])")), ("WHERE", re.compile("どこ(?![かも])(?!の[^。？?]{0,8}でも)")),
           ("WHEN", re.compile("いつ(?![かも])(?![^。？?]{0,10}ても)")), ("WHY", re.compile("(?:なぜ|どうして(?!も|い|る)|なんで(?!す|しょう))")),
           ("HOW", re.compile("(?:どうやって|どのように|どうすれば)")), ("WHICH", re.compile("(?:どれ|どの(?!よう|くらい|ぐらい|位)|どちら|どっち)(?![かも])"))]
 _JA_WH_COVER = [("QUANTITY", re.compile("いくら|幾ら|いくつ|幾つ|どれ(くらい|ぐらい|位)|どの(くらい|ぐらい|位)|"
@@ -544,7 +544,8 @@ _JA_CUR = [("RUPEE", re.compile("ルピー")), ("YEN", re.compile(r"[0-9０-９�
            ("DOLLAR", re.compile("(?<![ァ-ヶー])ドル"))]  # not ハンドル / アイドル
 _NE_CUR = [("RUPEE", re.compile("रुपैयाँ|रुपैयां|रुपियाँ|रुपियां|" + _NE_L + r"(रु|रू)\.?\s*[0-9०-९]|NPR|Rs\.?\s*[0-9]")),
            ("YEN", re.compile(_NE_L + "(येन|जापानी येन)(?:को|का|की|मा|ले|लाई|सम्म|भन्दा|बाट|जति)?" + _NE_R)), ("DOLLAR", re.compile(_NE_L + "डलर"))]
-_DEMONYM = re.compile("(ネパール|日本|インド|中国|アメリカ)(語|人|料理|食|風|式|製|の方)|インドネシア")
+_DEMONYM = re.compile("(ネパール|日本|インド|中国|アメリカ)(語|人|料理|食|風|式|製|酒|茶|の方)|インドネシア")
+_DAY_THEN_HON = re.compile("(?<=[昨明毎先翌])日(?=本)")  # 昨日本屋に: yesterday + 本屋, no 日本 (mirrors JaAnalyzer)
 # a loop: a unit of 3+ kana repeated, or a 2-kana unit repeated 3 times, or doubled when it is not a mimetic word.
 # Mimetic words double a 2-kana unit ending in ラ/カ/タ/サ-row, ワ, ン or パ-row (バタバタ, ソワソワ, サラサラ, ゼロゼロ);
 # ラムラム (a name doubled by the recognizer) is not one
@@ -570,7 +571,8 @@ def analyze_ja(text):
     """Port of JaAnalyzer.analyze (Stage 1 IR) as a dict."""
     raw = text or ""
     ja = unicodedata.normalize("NFKC", raw)
-    as_place = _DEMONYM.sub("", ja)
+    place_text = _DAY_THEN_HON.sub("日、", ja)
+    as_place = _DEMONYM.sub("", place_text)
     return {
         "negated": ja_has_negation(raw), "question": JA_QUESTION.search(ja.strip()) is not None,
         "wh": [(k, m.group()) for k, p in _JA_WH for m in [p.search(ja)] if m],
@@ -579,7 +581,7 @@ def analyze_ja(text):
         "tense": "PAST" if JA_PAST.search(_last_sentence(ja)) and not JA_PAST_NOT.search(_last_sentence(ja)) else "NON_PAST",
         "numbers": numbers(raw), "numbers_norm": numbers(kanji_to_digits(raw)),
         "cur": {k for k, p in _JA_CUR if p.search(ja)},
-        "places": {p[0] for p in PLACES if p[0] in ja}, "places_as_place": {p[0] for p in PLACES if p[0] in as_place},
+        "places": {p[0] for p in PLACES if p[0] in place_text}, "places_as_place": {p[0] for p in PLACES if p[0] in as_place},
         "repeat": _KATAKANA_REPEAT.search(raw) is not None,
     }
 

@@ -37,7 +37,7 @@ public final class JaAnalyzer {
             {WhConcept.TIME_OCLOCK, Pattern.compile("何時(?![間代])")},
             {WhConcept.COUNT_PERSON, Pattern.compile("何人(?!分も(?![らっりどうちとつ]))")},
             {WhConcept.PRICE, Pattern.compile("いくら")},
-            {WhConcept.WHO, Pattern.compile("(?:誰|だれ|どなた)(?![かも])")},
+            {WhConcept.WHO, Pattern.compile("(?:誰|(?<!よ)だれ|どなた)(?![かも])")},
             {WhConcept.WHERE, Pattern.compile("どこ(?![かも])(?!の[^。？?]{0,8}でも)")},
             {WhConcept.WHEN, Pattern.compile("いつ(?![かも])(?![^。？?]{0,10}ても)")},
             {WhConcept.WHY, Pattern.compile("(?:なぜ|どうして(?!も|い|る)|なんで(?!す|しょう))")},
@@ -69,7 +69,9 @@ public final class JaAnalyzer {
     private static final Pattern RUPEE = Pattern.compile("ルピー");
     private static final Pattern YEN = Pattern.compile("[0-9０-９〇一二三四五六七八九十百千万億]\\s*円|円(?![滑満形熟周])");
     private static final Pattern DOLLAR = Pattern.compile("(?<![ァ-ヶー])ドル");   // not ハンドル / アイドル
-    private static final Pattern DEMONYM = Pattern.compile("(ネパール|日本|インド|中国|アメリカ)(語|人|料理|食|風|式|製|の方)|インドネシア");
+    private static final Pattern DEMONYM = Pattern.compile("(ネパール|日本|インド|中国|アメリカ)(語|人|料理|食|風|式|製|酒|茶|の方)|インドネシア");
+    /** 昨日本屋に行きました: yesterday + 本屋, no 日本 (今日本 can be 今 + 日本, so it is left alone) */
+    private static final Pattern DAY_THEN_HON = Pattern.compile("(?<=[昨明毎先翌])日(?=本)");
     // a katakana word of 2+ chars immediately repeated (ネパールネパール): degenerate output
     // a loop: a unit of 3+ kana repeated, or a 2-kana unit repeated 3 times, or doubled when it is not a mimetic word
     // (バタバタ, ソワソワ, サラサラ, ゼロゼロ end in ラ/カ/タ/サ-row, ワ, ン or パ-row; ラムラム does not). Same as metrics.py
@@ -119,10 +121,11 @@ public final class JaAnalyzer {
         if (YEN.matcher(ja).find()) cur.add(Currency.YEN);
         if (DOLLAR.matcher(ja).find()) cur.add(Currency.DOLLAR);
 
-        String asPlaceText = DEMONYM.matcher(ja).replaceAll("");
+        String placeText = DAY_THEN_HON.matcher(ja).replaceAll("日、");
+        String asPlaceText = DEMONYM.matcher(placeText).replaceAll("");
         LinkedHashSet<String> places = new LinkedHashSet<>(), asPlace = new LinkedHashSet<>();
         for (String[] p : Places.TABLE) {
-            if (ja.contains(p[0])) places.add(p[0]);
+            if (placeText.contains(p[0])) places.add(p[0]);
             if (asPlaceText.contains(p[0])) asPlace.add(p[0]);
         }
         List<String> names = new ArrayList<>();
