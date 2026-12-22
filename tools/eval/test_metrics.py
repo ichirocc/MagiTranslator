@@ -439,3 +439,12 @@ class Row28FalseAlarmTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_ne_embedded_question_word_magi429():
+    # an instruction to check / report holds the question word: no QUESTION_WORD_LOST for a noun translation
+    ok = M.validate("आगोको साइरन बजिरहेको छ! कहाँबाट धुवाँ वा आगो निस्कियो जाँच गर्नुहोस्!", "火災報知器が鳴っています！火元を確認して！", "ne-ja")
+    assert not [i for i in ok if i[0] == "QUESTION_WORD_LOST"]
+    # a real question still needs it
+    lost = M.validate("तपाईं कहाँ जानुहुन्छ?", "行きますか。", "ne-ja")
+    assert [i for i in lost if i[0] == "QUESTION_WORD_LOST"]

@@ -365,6 +365,17 @@ JA_ANSWER_IYA = re.compile(r"^[ \t\n\x0b\f\r\u00a0\u3000]*(?:いや)+[ \t\n\x0b\
 NE_ANSWER_NO_ALONE = re.compile(r"^[ \t\n\x0b\f\r\u00a0\u3000]*(?:होइन|हैन|अहँ|अँह|अहं)[ \t\n\x0b\f\r\u00a0\u3000]*[,،।][ \t\n\x0b\f\r\u00a0\u3000]*")
 
 
+# magi.429 (#28): a question word inside an instruction to check or report (「どこから煙が出たか確認して」 → 火元を確認して,
+# 「どこにいるか電話で知らせて」 → 居場所を…知らせて, 「いつかは決まっていますか」 → もう決まっていますか) is no question
+# of its own: the Japanese may say it with a noun. Kept in sync with TranslationValidator.neEmbeddedWh.
+_NE_EMBED_AFTER = re.compile(r"(जाँच गर्नुहोस्|जानकारी दिनुहोस्|पक्का भइसकेको)")
+
+
+def _ne_embedded_wh(src, surface):
+    i = src.find(surface) if surface else -1
+    return i >= 0 and bool(_NE_EMBED_AFTER.search(src, i + len(surface)))
+
+
 def _answer_no_kept(ne, ja):
     """Port of TranslationValidator.answerNoKept: a leading いや、/ いやいや、 is the "no" of a leading होइन,
     only when the rest of the Nepali is not negated."""
@@ -644,9 +655,19 @@ def _six_months(ne):
 
 def _with_half_year(ne, ja, ja_numbers):
     """Port of TranslationValidator.withHalfYear: ६ महिना = 半年, which has no numeral."""
+    out = list(ja_numbers)
     if "半年" in ja and _six_months(ne):
-        return list(ja_numbers) + ["6"]
-    return ja_numbers
+        out.append("6")
+    # magi.429 (#28): 直角 = ९० डिग्री, 先々週 = दुई हप्ता अगाडि (Japanese words with no numeral)
+    if "直角" in ja and _NE_90_DEG.search(ne):
+        out.append("90")
+    if "先々週" in ja and _NE_TWO_WEEKS_AGO.search(ne):
+        out.append("2")
+    return out
+
+
+_NE_90_DEG = re.compile(r"(?<![0-9०-९.])(90|९०)\s*डिग्री")
+_NE_TWO_WEEKS_AGO = re.compile(r"(दुई|२|2)\s*हप्ता\s*(अगाडि|अघि|पहिले)")
 
 
 def _check_numbers(a, b, issues):
@@ -810,7 +831,7 @@ def validate(src, hyp, direction, required_targets=None):
         issues.append(("UNTRANSLATED_SOURCE_SCRIPT", True, None))
     if t["repeat"] and (_KATAKANA_LOOP.search(hyp) or not _NE_ECHO.search(src)):
         issues.append(("REPETITION", True, None))
-    issues += [("QUESTION_WORD_LOST", True, surface) for k, surface in s["wh"] if k not in t["wh_cover"]]
+    issues += [("QUESTION_WORD_LOST", True, surface) for k, surface in s["wh"] if k not in t["wh_cover"] and not _ne_embedded_wh(src, surface)]
     if "RUPEE" in s["cur"] and "RUPEE" not in t["cur"]:
         issues.append(("CURRENCY_MISMATCH", True, "ルピー"))
     if "YEN" not in s["cur"] and "YEN" in t["cur"]:

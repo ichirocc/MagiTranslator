@@ -203,11 +203,17 @@ public final class TranslationValidator {
 
     private static final Pattern NE_SIX_MONTHS = Pattern.compile("(?<![0-9०-९.])(?<!(?:साढे|साढ़े|सा\u095Dे)" + WS.replace("]", "-]") + "{0,3})[6६]" + WS + "*महिना");   // साढे ६ महिना = 6.5 months, not 半年 (magi.412; nukta / up to 3 blanks or hyphens magi.419)
 
+    private static final Pattern NE_90_DEG = Pattern.compile("(?<![0-9०-९.])(90|९०)\\s*डिग्री");
+    private static final Pattern NE_TWO_WEEKS_AGO = Pattern.compile("(दुई|२|2)\\s*हप्ता\\s*(अगाडि|अघि|पहिले)");
+
     /** ६ महिना = 半年: the Japanese has no numeral (KanjiNumber keeps 半年 as text since magi.326), so the 6 counts as kept. */
     static List<String> withHalfYear(String ne, String ja, List<String> jaNumbers) {
-        if (ne == null || ja == null || !ja.contains("半年") || !NE_SIX_MONTHS.matcher(ne).find()) return jaNumbers;
+        if (ne == null || ja == null) return jaNumbers;
         List<String> out = new ArrayList<>(jaNumbers);
-        out.add("6");
+        if (ja.contains("半年") && NE_SIX_MONTHS.matcher(ne).find()) out.add("6");
+        //magi.429 (#28): 直角 = ९० डिग्री, 先々週 = दुई हप्ता अगाडि (Japanese words with no numeral; metrics._with_half_year)
+        if (ja.contains("直角") && NE_90_DEG.matcher(ne).find()) out.add("90");
+        if (ja.contains("先々週") && NE_TWO_WEEKS_AGO.matcher(ne).find()) out.add("2");
         return out;
     }
 
@@ -226,10 +232,21 @@ public final class TranslationValidator {
         return issues;
     }
 
+    /** magi.429 (#28): a question word inside an instruction to check or report (「कहाँबाट धुवाँ … जाँच गर्नुहोस्」 → 火元を確認して)
+     *  is no question of its own: the Japanese may say it with a noun. Kept in sync with metrics._ne_embedded_wh. */
+    private static final java.util.regex.Pattern NE_EMBED_AFTER = java.util.regex.Pattern.compile("(जाँच गर्नुहोस्|जानकारी दिनुहोस्|पक्का भइसकेको)");
+
+    static boolean neEmbeddedWh(String src, String surface) {
+        int i = src == null || surface == null ? -1 : src.indexOf(surface);
+        if (i < 0) return false;
+        java.util.regex.Matcher m = NE_EMBED_AFTER.matcher(src);
+        return m.find(i + surface.length());
+    }
+
     /** ne -> ja meaning checks (question word, currency, place names). All hard: each one is a meaning change. */
     static void checkNeToJaMeaning(LanguageIR src, LanguageIR tgt, List<Issue> issues) {
         for (Map.Entry<WhConcept, String> w : src.whWords.entrySet())
-            if (!tgt.whCover.contains(w.getKey())) issues.add(new Issue(Kind.QUESTION_WORD_LOST, true, w.getValue()));
+            if (!tgt.whCover.contains(w.getKey()) && !neEmbeddedWh(src.originalText, w.getValue())) issues.add(new Issue(Kind.QUESTION_WORD_LOST, true, w.getValue()));
         if (src.currencies.contains(Currency.RUPEE) && !tgt.currencies.contains(Currency.RUPEE)) issues.add(new Issue(Kind.CURRENCY_MISMATCH, true, "ルピー"));
         if (!src.currencies.contains(Currency.YEN) && tgt.currencies.contains(Currency.YEN)) issues.add(new Issue(Kind.CURRENCY_MISMATCH, true, "円"));
         if (!src.currencies.contains(Currency.DOLLAR) && tgt.currencies.contains(Currency.DOLLAR)) issues.add(new Issue(Kind.CURRENCY_MISMATCH, true, "ドル"));
