@@ -942,9 +942,32 @@ public final class PlamoTranslator {
         int slot = retrying ? SLOT_RETRY : "ja".equals(src) ? SLOT_JA_NE : SLOT_NE_JA;
         //magi.337: the times the Japanese says one phrase in a row, for the engine's loop guard (as the validator's REPETITION)
         int repeats = "ja".equals(src) ? nie.translator.rtranslator.jane.ir.Traps.jaRepeats(text) : 0;
+        java.util.function.Consumer<String> parts = partsLog;
+        if (parts != null) parts.accept(partsLine(slot, history, conversationTurns(src, history), terms, text, prompt));   //magi.427
         String out = model.complete(slot, prompt, maxTokens(text, "ja".equals(tgt), tightJaCap), draft == null ? null
                 : part -> draft.accept(prefix + PlamoPrompt.clean(Normalizer.normalize(part, Normalizer.Form.NFC))), repeats, PlamoPrompt.STOPS);
         return PlamoPrompt.clean(Normalizer.normalize(out == null ? "" : out, Normalizer.Form.NFC));
+    }
+
+    /** magi.427 (prefill ~half of a translation, device 12-21): one line per call with the size of each prompt part
+     *  (characters, no text), so the log tells the conversation (cacheable) from the examples, glossary and sentence
+     *  (new every call). Set by the app to its log, null in tests. */
+    public static volatile java.util.function.Consumer<String> partsLog;
+
+    static String partsLine(int slot, List<PlamoPrompt.Turn> history, int conversation, List<Glossary.Term> terms, String text, String prompt) {
+        int n = history == null ? 0 : history.size();
+        int conv = Math.max(0, Math.min(conversation, n));
+        int convChars = 0, exChars = 0;
+        for (int i = 0; i < n; i++) {
+            PlamoPrompt.Turn t = history.get(i);
+            int c = t.source.length() + t.translation.length();
+            if (i < conv) convChars += c; else exChars += c;
+        }
+        int termChars = 0;
+        if (terms != null) for (Glossary.Term g : terms) termChars += g.source.length() + g.target.length();
+        return "parts slot=" + slot + " conversation=" + conv + "/" + convChars + "c examples=" + (n - conv) + "/" + exChars
+                + "c glossary=" + (terms == null ? 0 : terms.size()) + "/" + termChars + "c input=" + (text == null ? 0 : text.length())
+                + "c prompt=" + (prompt == null ? 0 : prompt.length()) + "c";
     }
 
     /** generous for Nepali written from short Japanese (more tokens per meaning); bounds a looping output */

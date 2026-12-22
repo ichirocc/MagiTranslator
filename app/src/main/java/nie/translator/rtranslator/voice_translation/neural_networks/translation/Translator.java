@@ -625,6 +625,7 @@ public class Translator extends NeuralNetworkApi {
             closePlamo();
             if (!MemoryGuard.hasRoomFor(global, model.length())) return null;   //Madlad instead of the low-memory killer
             nie.translator.rtranslator.plamo.PlamoEngine.callLog = line -> Log.i("plamo_call", line);
+            nie.translator.rtranslator.jane.PlamoTranslator.partsLog = line -> Log.i("plamo_call", line);   //magi.427
             nie.translator.rtranslator.plamo.PlamoEngine.contention = nie.translator.rtranslator.voice_translation.neural_networks.voice.Recognizer::isActive;   //magi.212
             plamoEngine = nie.translator.rtranslator.plamo.PlamoEngine.open(model, 0, PLAMO_CONTEXT_TOKENS);
             plamoEngine.setCancelCheck(this::currentRequestCancelled);   //a cancelled request stops generating at the next token
