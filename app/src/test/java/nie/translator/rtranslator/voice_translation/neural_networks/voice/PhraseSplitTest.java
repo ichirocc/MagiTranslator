@@ -118,6 +118,10 @@ public class PhraseSplitTest {
         yes(!PhraseSplit.tooMuchText("はい、ありがとうございます。", 2), "a short reply: not checked");
         yes(!PhraseSplit.tooMuchText("1987年(昭和62年)4月1日", -1), "reads unknown: not checked");
         yes(!PhraseSplit.tooMuchText("Bạn có nghĩ sẽ tìm ra điều này không?", 10), "Vietnamese spoken over 10 reads: kept");
+        //magi.426 (BUG-14): 36 letters in a 4.5 s part fit; 25 letters in 1 s do not
+        yes(PhraseSplit.fitsPartLength("あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもや", 72000, 16000), "magi.426: 36 letters over 4.5 s fit");
+        yes(!PhraseSplit.fitsPartLength("1987年(昭和62年)4月1日 東京都交通局の駅", 16000, 16000), "magi.426: 25 letters over 1 s do not");
+        yes(!PhraseSplit.fitsPartLength("あいう", 0, 16000), "magi.426: length unknown: not kept");
         yes(!PhraseSplit.idleTooLong(t + 5 * 60_000, t, t - 1000), "5 min without speech (pocket): listening goes on");
         yes(PhraseSplit.idleTooLong(t + PhraseSplit.KEEP_LISTENING_IDLE_MILLIS + 1, t, t - 1000), "10 min without speech: ends");
         yes(PhraseSplit.idleTooLong(t + PhraseSplit.KEEP_LISTENING_IDLE_MILLIS + 1, 0, t), "nothing said since the start: ends after 10 min");

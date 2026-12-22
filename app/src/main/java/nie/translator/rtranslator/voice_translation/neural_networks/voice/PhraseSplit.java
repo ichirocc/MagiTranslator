@@ -187,6 +187,23 @@ public final class PhraseSplit {
         return letters >= MIN_LETTERS_CHECKED && letters > MAX_LETTERS_PER_SPEECH_READ * Math.max(1, speechReads);
     }
 
+    /** magi.426 (BUG-14, device magi.419: 36-41 correct letters from Parakeet dropped as "more than was said" with a
+     *  background of 240-362, where the raised gate counted few speech reads): letters a second of the part that
+     *  real speech still fits under (Japanese ~8 a second, fast ~12) */
+    static final double MAX_LETTERS_PER_SECOND = 12.0;
+
+    /** magi.426: the text fits the part's whole length at a speaking rate; false when unknown */
+    public static boolean fitsPartLength(String text, int samples, int sampleRate) {
+        if (text == null || samples <= 0 || sampleRate <= 0) return false;
+        int letters = 0;
+        for (int i = 0; i < text.length(); ) {
+            int c = text.codePointAt(i);
+            if (Character.isLetterOrDigit(c)) letters++;
+            i += Character.charCount(c);
+        }
+        return letters <= MAX_LETTERS_PER_SECOND * samples / sampleRate;
+    }
+
     public static boolean unvoicedPart(int speechReads, int voicedReads) {
         //magi.246: off again (Ken 12-11: Japanese spoken quietly at the first press was not recognised); the night
         //noise it was for no longer comes: recording stops in the background (magi.244)

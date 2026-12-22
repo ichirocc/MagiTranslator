@@ -2047,3 +2047,11 @@ magi.419 の実機ログで「1、2、3、4、5」と話したのに2回とも `
 - 12-21 18:22:28 の「app not shown for 60 s: recording stopped」と 18:39:29 の「settings shown: recording stopped」のあと、遅れて終わった認識の後始末（18:22:33 / 18:39:30）が `recorder: recorder started` を出していた。外部の分析はこれを BUG-01 の再発と読んだ。
 - コード上は誤り。`startVoiceRecorder()` はログを書いてからマイク停止（`isMicMute`）を確かめており、停止中は録音を始めない。ログにもその後の `gate start` は無い。
 - 停止中は `recorder not started: stopped in the background`（またはユーザーがマイクを切ったとき `… microphone off`）と出すようにした。動作は変わらない。
+
+## §139 騒音下の Parakeet 結果・速度集計・訳語ヒント（magi.426）
+
+- **BUG-14**: 背景音が大きい（background 240〜362）とゲートのしきい値が上がり、音声読み取り（speech reads）が少なく数えられる。その結果、正しい Parakeet の認識（36〜41字）が「more than was said」で捨てられていた。Parakeet は長い文を作り出さないので、区間全体の長さに収まる文字数（毎秒12字以内、`PhraseSplit.fitsPartLength`）なら残し、`kept (parakeet): …` と記録する。Whisper・Gemini・Android の判定は今まで通り。
+- **BUG-13**: Gemini 音声認識の失敗（verdict が ok 以外）も `speed_vs_nano` の平均に入っていた。ok のときだけ数える。
+- **JAM-07**（plamo_call threads=3 と plamo threads=6 の食い違い）: magi.421 で `threads=今/最大` の表記にして解消済み。
+- **JAM-06**（優先語表の作り直し）: 一覧が変わったときだけ作り直し、4ms。直さない。
+- **訳語ヒント**: 介護で学習したモデルが日常語を誤訳した（管理会社→बिरामी、キー→बटन）。`terms_builtin_ja_ne.tsv` に 管理会社 / スペアキー / 合鍵 / 鍵 / カギ を追加。ヒントのみで強制はしない。翻訳学習で直ったら外す（学習担当に一覧を送付）。

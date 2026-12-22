@@ -313,7 +313,8 @@ object GeminiJaAsr {
         }
         Log.i(TAG, "$verdict in $ms ms after ${t0 - queued} ms in line (${l.code} ${l.mode}, audio $audioMs ms${if (prep) ", prepared" else ""}): " + PrivacyLog.text(out))
         Log.i("metrics", "asr engine=gemini lang=${l.code} audio_ms=$audioMs ms=$ms wait_ms=${t0 - queued} rtf=${if (audioMs == 0L) 0.0 else Math.round(ms * 100.0 / audioMs) / 100.0} verdict=${verdict.substringBefore(' ')}")
-        Log.i("metrics", nie.translator.rtranslator.voice_translation.neural_networks.translation.SpeedVsNano.asr(l.code, "gemini", ms, audioMs))   //magi.320
+        //magi.426 (BUG-13): only answers count in the speed averages (an instant error pulled Gemini's average down)
+        if (verdict == "ok") Log.i("metrics", nie.translator.rtranslator.voice_translation.neural_networks.translation.SpeedVsNano.asr(l.code, "gemini", ms, audioMs))   //magi.320
         return if (verdict == "ok") out else null
     }
 }

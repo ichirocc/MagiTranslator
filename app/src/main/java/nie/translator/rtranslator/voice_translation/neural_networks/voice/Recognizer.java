@@ -1839,6 +1839,13 @@ public class Recognizer extends NeuralNetworkApi {
         }
         int reads = audio == null ? -1 : PhraseSplit.partSpeechReads(audio);
         if (PhraseSplit.tooMuchText(text, reads)) {
+            //magi.426 (BUG-14): Parakeet does not make up long text; in loud noise the gate counts few speech reads,
+            //so its text is kept when it fits the part's whole length at a speaking rate
+            if ("parakeet".equals(engine) && audio != null && PhraseSplit.fitsPartLength(text, audio.length, Recorder.SAMPLE_RATE_CANDIDATES[0])) {
+                android.util.Log.i("result", "kept (parakeet): " + text.length() + " chars over " + reads
+                        + " speech reads, but it fits the part's " + (audio.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0]) + " ms");
+                return false;
+            }
             android.util.Log.i("result", "dropped (" + engine + "): " + text.length() + " chars over " + reads + " speech reads (more than was said)");
             return true;
         }
