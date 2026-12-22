@@ -9,7 +9,14 @@ pub enum Data {
     I8(Vec<i8>),
     Bool(Vec<bool>),
     Str(Vec<Vec<u8>>),
+    /// An 8-bit B [k, n] of DynamicQuantizeMatMul in its packed form only (quant::pack_only); true: it was uint8,
+    /// packed as b - 128.
+    Packed(std::sync::Arc<PackedB>, bool),
 }
+
+/// B (k x n, row-major, as i8 after the shift) transposed to n rows of kp bytes, with column sums (qgemm_neon).
+#[derive(Debug, PartialEq)]
+pub struct PackedB { pub n: usize, pub k: usize, pub kp: usize, pub data: Vec<i8>, pub colsum: Vec<i32> }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Tensor {
@@ -33,6 +40,7 @@ impl Tensor {
             Data::I8(v) => v.len(),
             Data::Bool(v) => v.len(),
             Data::Str(v) => v.len(),
+            Data::Packed(p, _) => p.k * p.n,
         }
     }
     pub fn is_empty(&self) -> bool {
@@ -47,6 +55,7 @@ impl Tensor {
             Data::I8(_) => "int8",
             Data::Bool(_) => "bool",
             Data::Str(_) => "string",
+            Data::Packed(..) => "packed int8",
         }
     }
     pub fn as_f32(&self) -> Result<&[f32], String> {
@@ -81,6 +90,7 @@ impl Tensor {
             Data::I8(v) => t!(v, I8),
             Data::Bool(v) => t!(v, Bool),
             Data::Str(v) => t!(v, Str),
+            Data::Packed(..) => unreachable!("packed weights are read by DynamicQuantizeMatMul only"),
         };
         Tensor { shape, data }
     }
@@ -106,6 +116,7 @@ impl Tensor {
             Data::I8(v) => t!(v, I8),
             Data::Bool(v) => t!(v, Bool),
             Data::Str(v) => t!(v, Str),
+            Data::Packed(..) => unreachable!("packed weights are read by DynamicQuantizeMatMul only"),
         };
         Tensor { shape, data }
     }

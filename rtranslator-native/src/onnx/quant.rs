@@ -137,7 +137,7 @@ pub fn dequantize_linear(axis: i64, ins: &[Option<&Tensor>]) -> R {
 /// Integer matmul A(u8/i8, zp scalar) x B(u8/i8, per-column zp) -> f32 with
 /// output = acc * (a_scale * b_scale[j]) (+ bias[j]). a_scale / a_zp: one, or one per row of A (all its matrices).
 fn qgemm(a: &Tensor, aq: &[i32], azps: &[i32], ascales: &[f32], b: &Tensor, bzp: &[i32], bscale: &[f32], bias: Option<&[f32]>) -> R {
-    if !matches!(b.data, Data::U8(_) | Data::I8(_)) {
+    if !matches!(b.data, Data::U8(_) | Data::I8(_) | Data::Packed(..)) {
         return Err(format!("expected 8-bit tensor, got {}", b.type_name()));
     }
     let (ar, br) = (a.shape.len(), b.shape.len());
@@ -176,7 +176,7 @@ fn qgemm(a: &Tensor, aq: &[i32], azps: &[i32], ascales: &[f32], b: &Tensor, bzp:
     if super::qgemm_neon::available() && aq.iter().all(|&v| (0..=255).contains(&v)) {   // u8 activations
         use super::qgemm_neon as q;
         // B as i8 (u8 weights shifted by 128, their zero points too), packed once per initializer
-        let b_u8 = matches!(b.data, Data::U8(_));
+        let b_u8 = matches!(b.data, Data::U8(_) | Data::Packed(_, true));
         let shift = if b_u8 { 128 } else { 0 };
         let bz8: Vec<i32> = bz.iter().map(|&z| z - shift).collect();
         let za8: Vec<i32> = azps.iter().map(|&z| z - 128).collect();
@@ -186,11 +186,14 @@ fn qgemm(a: &Tensor, aq: &[i32], azps: &[i32], ascales: &[f32], b: &Tensor, bzp:
             // B converted only when it is packed (once per initializer): converting the whole of B to i32 on every
             // call cost a Whisper decoder step ~200 ms for its 768 x 51,865 output projection (device log magi.29:
             // 17 tokens took 3.6 s), although the packed copy was cached
-            let p = q::packed(addr + pb, || match &b.data {
-                Data::U8(v) => v[pb * k * n..(pb + 1) * k * n].iter().map(|&x| (x as i32 - shift) as i8).collect(),
-                Data::I8(v) => v[pb * k * n..(pb + 1) * k * n].to_vec(),
-                _ => unreachable!(),
-            }, k, n, cacheable);
+            let p = match &b.data {
+                Data::Packed(p, _) => p.clone(),   // pack_only
+                _ => q::packed(addr + pb, || match &b.data {
+                    Data::U8(v) => v[pb * k * n..(pb + 1) * k * n].iter().map(|&x| (x as i32 - shift) as i8).collect(),
+                    Data::I8(v) => v[pb * k * n..(pb + 1) * k * n].to_vec(),
+                    _ => unreachable!(),
+                }, k, n, cacheable),
+            };
             let kp = p.kp;
             let mut a8 = vec![0i8; m * kp];
             let mut rowsum = vec![0i32; m];
@@ -315,6 +318,25 @@ pub fn prepack(b: &Tensor) {
         let (addr, shift) = match &b.data { Data::U8(v) => (v.as_ptr() as usize, 128), Data::I8(v) => (v.as_ptr() as usize, 0), _ => return };
         let Ok(bq) = ints(b) else { return };
         super::qgemm_neon::packed(addr, || bq.iter().map(|&v| (v - shift) as i8).collect(), k, n, true);
+    }
+    #[cfg(not(target_arch = "aarch64"))]
+    let _ = b;
+}
+
+/// Leaves a constant B [k, n] in its packed form only: the product reads nothing else on arm64 (A is always uint8),
+/// and the source bytes beside it were as much memory again. For a B that only DynamicQuantizeMatMul reads. Unchanged
+/// where the packed kernels are not used.
+pub fn pack_only(b: &mut Tensor) {
+    #[cfg(target_arch = "aarch64")]
+    {
+        if b.shape.len() != 2 || !super::qgemm_neon::available() { return; }
+        let (k, n) = (b.shape[0], b.shape[1]);
+        let (p, u8_) = match &b.data {
+            Data::I8(v) => (super::qgemm_neon::pack(v, k, n), false),
+            Data::U8(v) => (super::qgemm_neon::pack(&v.iter().map(|&x| (x as i32 - 128) as i8).collect::<Vec<_>>(), k, n), true),
+            _ => return,
+        };
+        b.data = Data::Packed(std::sync::Arc::new(p), u8_);
     }
     #[cfg(not(target_arch = "aarch64"))]
     let _ = b;
@@ -1356,18 +1378,31 @@ mod packed_weights_tests {
     fn product(b: &Tensor) -> Tensor {
         let node = Node { name: String::new(), op_type: "DynamicQuantizeMatMul".into(), domain: "com.microsoft".into(), inputs: vec![], outputs: vec![], attrs: HashMap::new(), const_inputs: vec![] };
         let a = Tensor::f32(vec![9, K], (0..9 * K).map(|i| ((i * 131) % 97) as f32 * 0.03 - 1.1).collect());
-        let zp = Tensor { shape: vec![], data: Data::I8(vec![-3]) };
+        let zp = Tensor { shape: vec![], data: if matches!(b.data, Data::U8(_) | Data::Packed(_, true)) { Data::U8(vec![131]) } else { Data::I8(vec![-3]) } };
         super::dynamic_quantize_matmul(&node, &[Some(&a), Some(b), Some(&Tensor::f32(vec![], vec![0.5])), Some(&zp), None], 0).unwrap().remove(0)
     }
 
-    fn weight() -> Tensor {
-        Tensor { shape: vec![K, N], data: Data::I8((0..K * N).map(|i| (((i * 7919) % 255) as i32 - 127) as i8).collect()) }
+    fn weight(uint8: bool) -> Tensor {
+        let v = (0..K * N).map(|i| ((i * 7919) % 255) as i32 - 127);
+        Tensor { shape: vec![K, N], data: if uint8 { Data::U8(v.map(|x| (x + 128) as u8).collect()) } else { Data::I8(v.map(|x| x as i8).collect()) } }
+    }
+
+    /// the packed form alone gives the product of the source bytes
+    #[test]
+    fn packed_weights_only() {
+        for uint8 in [false, true] {
+            let mut b = weight(uint8);
+            let want = product(&b);
+            super::pack_only(&mut b);
+            assert_eq!(matches!(b.data, Data::Packed(..)), super::super::qgemm_neon::available());
+            assert!(b.len() == K * N && product(&b) == want);
+        }
     }
 
     /// kept while their owner lives; after it (and without one) other bytes at the same address are not taken for them
     #[test]
     fn packed_weights_go_with_their_owner() {
-        let mut b = weight();
+        let mut b = weight(false);
         let turn = |b: &mut Tensor| if let Data::I8(v) = &mut b.data { v.iter_mut().for_each(|x| *x = -*x) };
         let want = product(&b);
         let owner = super::Weights::new([&b]);

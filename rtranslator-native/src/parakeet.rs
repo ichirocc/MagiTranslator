@@ -103,7 +103,7 @@ impl Parakeet {
         let vocab: Vec<String> = std::fs::read_to_string(d.join("vocab.txt")).map_err(|e| format!("vocab.txt: {e}"))?.split('\n').map(|s| s.to_string()).collect();
         let durations = json_ints(&cfg, "durations").filter(|v| !v.is_empty()).unwrap_or(vec![0, 1, 2, 3, 4]);
         let path = |f: &str| d.join(f).to_string_lossy().into_owned();
-        let encoder = Session::load_with_level(&path("encoder.int8.onnx"), 1)?;
+        let encoder = Session::load_packed(&path("encoder.int8.onnx"), 1)?;
         let pred_net = Session::load_with_level(&path("decoder.int8.onnx"), 1)?;
         let joint = Session::load_with_level(&path("joint.int8.onnx"), 1)?;
         let ctc = match (floats(&d.join("ctc_w.bin")), floats(&d.join("ctc_b.bin"))) {

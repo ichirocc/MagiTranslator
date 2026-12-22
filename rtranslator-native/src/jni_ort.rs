@@ -66,7 +66,7 @@ fn tensor_from_bytes(code: i32, shape: Vec<usize>, b: &[u8]) -> Result<Tensor, S
 fn tensor_bytes_code(t: &Tensor) -> i32 {
     match &t.data {
         Data::F32(_) => FLOAT, Data::I32(_) => INT32, Data::I64(_) => INT64, Data::U8(_) => UINT8,
-        Data::I8(_) => INT8, Data::Bool(_) => BOOL, Data::Str(_) => STRING,
+        Data::I8(_) => INT8, Data::Bool(_) => BOOL, Data::Str(_) => STRING, Data::Packed(..) => unreachable!("packed weights are read by DynamicQuantizeMatMul only"),
     }
 }
 
@@ -119,6 +119,7 @@ fn tensor_bytes(t: &Tensor) -> (i32, Vec<u8>) {
         Data::I8(v) => (INT8, v.iter().map(|&x| x as u8).collect()),
         Data::Bool(v) => (BOOL, v.iter().map(|&x| x as u8).collect()),
         Data::Str(_) => (STRING, vec![]),
+        Data::Packed(..) => unreachable!("packed weights are read by DynamicQuantizeMatMul only"),
     }
 }
 

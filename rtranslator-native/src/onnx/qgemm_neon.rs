@@ -16,10 +16,9 @@ pub fn available() -> bool {
     *A.get_or_init(|| std::arch::is_aarch64_feature_detected!("dotprod") && std::env::var_os("RTRANSLATOR_NO_SDOT").is_none())
 }
 
-/// B (k x n, row-major, as i8 after the shift) transposed to n rows of kp bytes, with column sums.
-pub struct PackedB { pub n: usize, pub k: usize, pub kp: usize, pub data: Vec<i8>, pub colsum: Vec<i32> }
+pub use super::tensor::PackedB;
 
-fn pack(b: &[i8], k: usize, n: usize) -> PackedB {
+pub fn pack(b: &[i8], k: usize, n: usize) -> PackedB {
     let kp = (k + 15) / 16 * 16;
     let mut data = vec![0i8; n * kp];
     let mut colsum = vec![0i32; n];

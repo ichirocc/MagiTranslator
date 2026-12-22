@@ -616,6 +616,7 @@ fn transpose(node: &Node, ins: &[Option<&Tensor>]) -> R {
         Data::I8(v) => fast!(v, I8),
         Data::Bool(v) => fast!(v, Bool),
         Data::Str(_) => {}
+        Data::Packed(..) => return Err("Transpose of packed weights".into()),
     }
     let mut idx = Vec::with_capacity(n);
     let mut counter = vec![0usize; rank];
@@ -669,6 +670,7 @@ fn concat(node: &Node, ins: &[Option<&Tensor>]) -> R {
         Data::U8(_) => go!(U8),
         Data::I8(_) => go!(I8),
         Data::Str(_) => go!(Str),
+        Data::Packed(..) => return Err("Concat of packed weights".into()),
     };
     Ok(vec![Tensor { shape, data }])
 }

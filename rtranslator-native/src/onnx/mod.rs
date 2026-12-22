@@ -48,7 +48,13 @@ impl Session {
     /// Loads a model and applies the graph rewrites onnxruntime performs at
     /// the given optimisation level (0 = NO_OPT, 1 = BASIC, 2 = EXTENDED,
     /// 99 = ALL). Only the arithmetic-changing EXTENDED fusions are needed.
-    pub fn load_with_level(path: &str, level: i32) -> Result<Session, String> {
+    pub fn load_with_level(path: &str, level: i32) -> Result<Session, String> { Self::load_as(path, level, false) }
+
+    /// load_with_level for a model that nothing but this interpreter reads: its int8 weights are held in the packed
+    /// form only (quant::pack_only). Parakeet's encoder: 600 MB less.
+    pub fn load_packed(path: &str, level: i32) -> Result<Session, String> { Self::load_as(path, level, true) }
+
+    fn load_as(path: &str, level: i32, packed_only: bool) -> Result<Session, String> {
         let mut model = Model::load(path)?;
         mark_position_tables(&mut model.graph);
         mark_causal_self_attention(&mut model.graph);
@@ -59,6 +65,8 @@ impl Session {
             fuse::extended(&mut model.graph);
         }
         fold_reshapes_into_matmul(&mut model.graph);
+        drop_unread(&mut model.graph);
+        if packed_only { pack_weights(&mut model.graph); }
         let s = Session::new(model, file_name(path));
         prepack(&s.model.graph);
         Ok(s)
@@ -265,6 +273,25 @@ static PROFILE: std::sync::Mutex<std::collections::BTreeMap<String, f64>> = std:
 fn profile_enabled() -> bool {
     static P: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *P.get_or_init(|| std::env::var("RT_PROFILE").is_ok())
+}
+
+/// Drops the weights nothing reads after the rewrites (a fused convolution reads a transposed copy of its weight:
+/// 72 MB of Parakeet's encoder were held twice).
+fn drop_unread(g: &mut Graph) {
+    let read: std::collections::HashSet<String> = g.reads().iter().map(|x| x.to_string()).collect();
+    g.initializers.retain(|k, _| read.contains(k));
+}
+
+/// quant::pack_only for every weight that is read as the B of DynamicQuantizeMatMul nodes and nowhere else.
+fn pack_weights(g: &mut Graph) {
+    if std::env::var_os("RTRANSLATOR_NO_PREPACK").is_some() { return; }
+    let bs: Vec<&str> = g.nodes.iter().filter(|n| n.op_type == "DynamicQuantizeMatMul").filter_map(|n| n.inputs.get(1)).map(|x| x.as_str()).collect();
+    let mut other: HashMap<&str, isize> = HashMap::new();   // how often it is read as anything else
+    for x in g.reads() { *other.entry(x).or_default() += 1; }
+    for b in &bs { *other.entry(b).or_default() -= 1; }
+    let names: std::collections::HashSet<String> = bs.iter().filter(|b| other[*b] == 0).map(|b| b.to_string()).collect();
+    let ts: Vec<std::sync::Mutex<&mut Tensor>> = g.initializers.iter_mut().filter(|(k, _)| names.contains(*k)).map(|(_, t)| std::sync::Mutex::new(t)).collect();
+    pool::run(ts.len(), par::threads(), &|i| par::serial(|| quant::pack_only(&mut ts[i].lock().unwrap_or_else(|e| e.into_inner()))));
 }
 
 /// Packs every constant integer weight of the graph at load, in parallel on the resident pool
