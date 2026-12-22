@@ -281,8 +281,31 @@ fn opt_ints(t: Option<&Tensor>) -> Result<Vec<i32>, String> {
     t.map(ints).unwrap_or(Ok(vec![0]))
 }
 
+/// Constant weights whose packed copies (arm64: qgemm_neon) are kept while this lives. The owner of the weights holds
+/// it and drops it before them.
+pub struct Weights(#[cfg_attr(not(target_arch = "aarch64"), allow(dead_code))] Vec<(usize, usize)>);
+
+impl Weights {
+    pub fn new<'a>(ts: impl IntoIterator<Item = &'a Tensor>) -> Weights {
+        let w = Weights(ts.into_iter().filter_map(|t| match &t.data {
+            Data::U8(v) => Some((v.as_ptr() as usize, v.len())),
+            Data::I8(v) => Some((v.as_ptr() as usize, v.len())),
+            _ => None,
+        }).collect());
+        #[cfg(target_arch = "aarch64")]
+        super::qgemm_neon::keep(&w.0);
+        w
+    }
+}
+
+#[cfg(target_arch = "aarch64")]
+impl Drop for Weights {
+    fn drop(&mut self) { super::qgemm_neon::forget(&self.0); }
+}
+
 /// Packs a constant B of DynamicQuantizeMatMul / MatMulIntegerToFloat at load (the same cache entry qgemm
-/// looks up), so the first inference does not pay for it: about 2/3 of a cold decoder step on arm64.
+/// looks up; B belongs to a `Weights`), so the first inference does not pay for it: about 2/3 of a cold decoder step
+/// on arm64.
 pub fn prepack(b: &Tensor) {
     #[cfg(target_arch = "aarch64")]
     {
@@ -1318,5 +1341,42 @@ mod depthwise_tests {
             let (Data::I32(av), Data::I32(bv)) = (&a.data, &b.data) else { panic!() };
             assert_eq!(av, bv, "stride {stride} pad {pad}");
         }
+    }
+}
+
+#[cfg(all(test, target_arch = "aarch64"))]
+mod packed_weights_tests {
+    use super::super::model::Node;
+    use super::super::tensor::{Data, Tensor};
+    use std::collections::HashMap;
+
+    const K: usize = 37;
+    const N: usize = 21;
+
+    fn product(b: &Tensor) -> Tensor {
+        let node = Node { name: String::new(), op_type: "DynamicQuantizeMatMul".into(), domain: "com.microsoft".into(), inputs: vec![], outputs: vec![], attrs: HashMap::new(), const_inputs: vec![] };
+        let a = Tensor::f32(vec![9, K], (0..9 * K).map(|i| ((i * 131) % 97) as f32 * 0.03 - 1.1).collect());
+        let zp = Tensor { shape: vec![], data: Data::I8(vec![-3]) };
+        super::dynamic_quantize_matmul(&node, &[Some(&a), Some(b), Some(&Tensor::f32(vec![], vec![0.5])), Some(&zp), None], 0).unwrap().remove(0)
+    }
+
+    fn weight() -> Tensor {
+        Tensor { shape: vec![K, N], data: Data::I8((0..K * N).map(|i| (((i * 7919) % 255) as i32 - 127) as i8).collect()) }
+    }
+
+    /// kept while their owner lives; after it (and without one) other bytes at the same address are not taken for them
+    #[test]
+    fn packed_weights_go_with_their_owner() {
+        let mut b = weight();
+        let turn = |b: &mut Tensor| if let Data::I8(v) = &mut b.data { v.iter_mut().for_each(|x| *x = -*x) };
+        let want = product(&b);
+        let owner = super::Weights::new([&b]);
+        super::prepack(&b);
+        assert_eq!(product(&b), want);
+        drop(owner);
+        turn(&mut b);
+        assert_ne!(product(&b), want);
+        turn(&mut b);
+        assert_eq!(product(&b), want);
     }
 }

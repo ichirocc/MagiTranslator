@@ -10,6 +10,7 @@
 //! base export (the fine-tuned Nepali one names its nodes differently and stays on the interpreter).
 
 use crate::onnx::model::{Attr, Node};
+use crate::onnx::quant::Weights;
 use crate::onnx::tensor::{Data, Tensor};
 use crate::onnx::Session;
 use std::collections::HashMap;
@@ -33,6 +34,7 @@ pub fn profile_take() -> [f64; 8] { std::mem::replace(&mut *PROFILE.lock().unwra
 
 /// An int8 projection [k, n] as DynamicQuantizeMatMul computes it (A quantized by row when `per_row`).
 struct Lin {
+    _packed: Weights,   // first: dropped before `w`
     w: Tensor,
     scale: Tensor,
     zp: Tensor,
@@ -49,8 +51,9 @@ impl Lin {
         // first run: these are new tensors (q|k|v joined, copies), not the initializers packed when the model was
         // loaded. Device log magi.53: the first recognition's encoder 938 ms (then 735), first decoder step 272 ms
         // (then 15). The buffer does not move with the Tensor, so qgemm finds this cache entry by its address.
+        let packed = Weights::new([&w]);
         crate::onnx::quant::prepack(&w);
-        Lin { w, scale, zp, node }
+        Lin { _packed: packed, w, scale, zp, node }
     }
     fn n(&self) -> usize { *self.w.shape.last().unwrap() }
     /// x [rows, k] -> [rows, n]

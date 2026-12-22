@@ -20,6 +20,8 @@ use std::collections::HashMap;
 use tensor::Tensor;
 
 pub struct Session {
+    /// The packed copies of the model's weights live as long as the session (first field: dropped before `model`).
+    _weights: quant::Weights,
     pub model: Model,
     /// The model file's name (for the per-run timing log).
     pub name: String,
@@ -32,7 +34,7 @@ pub struct Session {
 
 impl Session {
     pub fn new(model: Model, name: String) -> Session {
-        Session { model, name, ext: std::sync::OnceLock::new(), dead: std::sync::OnceLock::new() }
+        Session { _weights: quant::Weights::new(model.graph.tensors()), model, name, ext: std::sync::OnceLock::new(), dead: std::sync::OnceLock::new() }
     }
 
     pub fn load(path: &str) -> Result<Session, String> {
@@ -57,8 +59,9 @@ impl Session {
             fuse::extended(&mut model.graph);
         }
         fold_reshapes_into_matmul(&mut model.graph);
-        prepack(&model.graph);
-        Ok(Session::new(model, file_name(path)))
+        let s = Session::new(model, file_name(path));
+        prepack(&s.model.graph);
+        Ok(s)
     }
 
     pub fn input_names(&self) -> &[String] {

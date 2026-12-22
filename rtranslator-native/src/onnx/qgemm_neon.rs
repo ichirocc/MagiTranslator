@@ -8,8 +8,8 @@
 #![cfg(target_arch = "aarch64")]
 
 use std::arch::aarch64::*;
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::collections::{BTreeMap, HashMap};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 pub fn available() -> bool {
     static A: OnceLock<bool> = OnceLock::new();
@@ -30,16 +30,37 @@ fn pack(b: &[i8], k: usize, n: usize) -> PackedB {
     PackedB { n, k, kp, data, colsum }
 }
 
-/// Packed weights, cached by the address and size of the source bytes (initializers live as long as their
-/// session; a dynamic B is packed per call by passing cache = false).
+/// The packed copies, by the address of their source bytes, k and n; and the constant weights (address, length) they
+/// may be kept for: see `keep`.
+#[derive(Default)]
+struct Store { packed: HashMap<(usize, usize, usize), Arc<PackedB>>, consts: BTreeMap<usize, usize> }
+
+fn store() -> MutexGuard<'static, Store> {
+    static S: OnceLock<Mutex<Store>> = OnceLock::new();
+    S.get_or_init(Mutex::default).lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// The bytes at `ranges` (address, length) are constant weights: `packed` keeps their packed copies until `forget`.
+pub fn keep(ranges: &[(usize, usize)]) { store().consts.extend(ranges.iter().copied()); }
+
+/// The weights at `ranges` are about to be freed: their packed copies go too. A copy that stayed behind was memory
+/// lost for good (a model released and loaded again: 600 MB a time for Parakeet), and the next model's weight at the
+/// same address would have been computed with it.
+pub fn forget(ranges: &[(usize, usize)]) {
+    let mut s = store();
+    for (a, _) in ranges { s.consts.remove(a); }
+    s.packed.retain(|k, _| !ranges.iter().any(|&(a, len)| (a..a + len).contains(&k.0)));
+}
+
+/// Packed weights, cached by the address and size of the source bytes when these are constant weights (`keep`); any
+/// other B is packed per call, as with cache = false.
 pub fn packed(src_addr: usize, b: impl FnOnce() -> Vec<i8>, k: usize, n: usize, cache: bool) -> Arc<PackedB> {
-    static C: OnceLock<Mutex<HashMap<(usize, usize, usize), Arc<PackedB>>>> = OnceLock::new();
     if !cache { return Arc::new(pack(&b(), k, n)); }
     let key = (src_addr, k, n);
-    let c = C.get_or_init(|| Mutex::new(HashMap::new()));
-    if let Some(p) = c.lock().unwrap_or_else(|e| e.into_inner()).get(&key) { return p.clone(); }
+    if let Some(p) = store().packed.get(&key) { return p.clone(); }
     let p = Arc::new(pack(&b(), k, n));
-    c.lock().unwrap_or_else(|e| e.into_inner()).insert(key, p.clone());
+    let mut s = store();
+    if s.consts.range(..=src_addr).next_back().is_some_and(|(&a, &len)| src_addr < a + len) { s.packed.insert(key, p.clone()); }
     p
 }
 

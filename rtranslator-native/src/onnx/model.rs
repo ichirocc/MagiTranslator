@@ -72,6 +72,13 @@ pub struct Graph {
 }
 
 impl Graph {
+    /// Every initializer, those of the branches (If) too.
+    pub fn tensors(&self) -> Vec<&Tensor> {
+        let mut v: Vec<&Tensor> = self.initializers.values().collect();
+        for a in self.nodes.iter().flat_map(|n| n.attrs.values()) { if let Attr::Graph(g) = a { v.extend(g.tensors()); } }
+        v
+    }
+
     /// Every name the graph reads: the inputs of its nodes and its outputs.
     pub fn reads(&self) -> Vec<&str> {
         self.nodes.iter().flat_map(|n| n.reads()).chain(self.outputs.iter().map(|x| x.as_str())).collect()

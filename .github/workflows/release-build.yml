@@ -306,6 +306,7 @@ jobs:
           cargo test --release --lib --target aarch64-unknown-linux-gnu gelu
           cargo test --release --lib --target aarch64-unknown-linux-gnu mmla_matches_sdot   # magi.190: PLaMo Q4_K with i8mm
           cargo test --release --lib --target aarch64-unknown-linux-gnu conv_pointwise   # magi.242: Parakeet's 1x1 ConvInteger on NEON
+          cargo test --release --lib --target aarch64-unknown-linux-gnu packed_weights   # weights held in the packed form, packed copies gone with their model
 
       - name: Restore release keystore from secrets (optional)
         shell: bash
