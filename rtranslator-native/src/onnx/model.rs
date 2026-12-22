@@ -30,6 +30,13 @@ pub struct Node {
 }
 
 impl Node {
+    /// Every name the node reads: its inputs and, with branches (If), what these read (values of the enclosing graph too).
+    pub fn reads(&self) -> Vec<&str> {
+        let mut v: Vec<&str> = self.inputs.iter().map(|x| x.as_str()).collect();
+        for a in self.attrs.values() { if let Attr::Graph(g) = a { v.extend(g.reads()); } }
+        v
+    }
+
     pub fn attr_i(&self, k: &str, default: i64) -> i64 {
         match self.attrs.get(k) {
             Some(Attr::Int(v)) => *v,
@@ -62,6 +69,13 @@ pub struct Graph {
     pub initializers: HashMap<String, Tensor>,
     pub inputs: Vec<String>,
     pub outputs: Vec<String>,
+}
+
+impl Graph {
+    /// Every name the graph reads: the inputs of its nodes and its outputs.
+    pub fn reads(&self) -> Vec<&str> {
+        self.nodes.iter().flat_map(|n| n.reads()).chain(self.outputs.iter().map(|x| x.as_str())).collect()
+    }
 }
 
 #[derive(Debug, Clone)]

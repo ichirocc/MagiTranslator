@@ -26,15 +26,21 @@ pub struct Session {
     /// Built once from this session on first use by a caller that runs the model natively (the native Whisper
     /// decoder); empty otherwise.
     pub ext: std::sync::OnceLock<Option<std::sync::Arc<dyn std::any::Any + Send + Sync>>>,
+    /// What a run drops after each node (dead_after), worked out at the first run.
+    dead: std::sync::OnceLock<Vec<Vec<String>>>,
 }
 
 impl Session {
+    pub fn new(model: Model, name: String) -> Session {
+        Session { model, name, ext: std::sync::OnceLock::new(), dead: std::sync::OnceLock::new() }
+    }
+
     pub fn load(path: &str) -> Result<Session, String> {
         let mut model = Model::load(path)?;
         mark_position_tables(&mut model.graph);
         mark_causal_self_attention(&mut model.graph);
         fold_reshapes_into_matmul(&mut model.graph);
-        Ok(Session { model, name: file_name(path), ext: std::sync::OnceLock::new() })
+        Ok(Session::new(model, file_name(path)))
     }
 
     /// Loads a model and applies the graph rewrites onnxruntime performs at
@@ -52,7 +58,7 @@ impl Session {
         }
         fold_reshapes_into_matmul(&mut model.graph);
         prepack(&model.graph);
-        Ok(Session { model, name: file_name(path), ext: std::sync::OnceLock::new() })
+        Ok(Session::new(model, file_name(path)))
     }
 
     pub fn input_names(&self) -> &[String] {
@@ -69,14 +75,23 @@ impl Session {
         // the base Whisper encoder / cache initializer run natively (src/whisper_native.rs: the same outputs)
         let inputs = match crate::whisper_native::try_run(self, inputs) { Ok(out) => return out, Err(inputs) => inputs };
         let mut env = inputs;
-        run_graph(&self.model.graph, &mut env, &[])?;
+        run_nodes(&self.model.graph, &mut env, &[], Some(self.dead()))?;
         let g = &self.model.graph;
         g.outputs.iter().map(|o| env.get(o).or_else(|| g.initializers.get(o)).cloned().ok_or_else(|| format!("output {o} not produced"))).collect()
     }
 
-    /// Runs the graph and returns every intermediate value. A run longer than 300 ms logs its slowest operator
-    /// types (tag `rt_profile`: model, total, top 6) so a device log shows where the time goes.
-    pub fn run_all(&self, inputs: HashMap<String, Tensor>) -> Result<HashMap<String, Tensor>, String> {
+    fn dead(&self) -> &[Vec<String>] { self.dead.get_or_init(|| dead_after(&self.model.graph)) }
+
+    /// Runs the graph and returns every intermediate value (the node-by-node checks: memory grows with every node).
+    pub fn run_all(&self, inputs: HashMap<String, Tensor>) -> Result<HashMap<String, Tensor>, String> { self.run_timed(inputs, None) }
+
+    /// Runs the graph and returns its outputs by name, as the app runs its models: every other value is dropped
+    /// after the last node that reads it.
+    pub fn run_outputs(&self, inputs: HashMap<String, Tensor>) -> Result<HashMap<String, Tensor>, String> { self.run_timed(inputs, Some(self.dead())) }
+
+    /// A run longer than 300 ms logs its slowest operator types (tag `rt_profile`: model, total, top 6) so a device
+    /// log shows where the time goes.
+    fn run_timed(&self, inputs: HashMap<String, Tensor>, dead: Option<&[Vec<String>]>) -> Result<HashMap<String, Tensor>, String> {
         let t0 = std::time::Instant::now();
         // the app runs every model through here (jni_ort): the base Whisper encoder / cache initializer run
         // natively as in run() (magi.47-48 checked only run(), so the app's encoder still went through the interpreter)
@@ -93,7 +108,7 @@ impl Session {
         };
         let mut env = inputs;
         let prev = RUN_PROFILE.with(|p| p.replace(Some(HashMap::new())));
-        let r = run_graph(&self.model.graph, &mut env, &[]);
+        let r = run_nodes(&self.model.graph, &mut env, &[], dead);
         let prof = RUN_PROFILE.with(|p| p.replace(prev)).unwrap_or_default();
         let total = t0.elapsed().as_secs_f64();
         if total > 0.3 {
@@ -320,7 +335,27 @@ pub(crate) fn shared_input<'a>(name: &str) -> Option<&'a Tensor> {
 /// Values are looked up in `env`, then the graph's initializers (never
 /// copied), then the enclosing scopes `outer` (innermost first).
 pub fn run_graph(graph: &Graph, env: &mut HashMap<String, Tensor>, outer: &[&HashMap<String, Tensor>]) -> Result<(), String> {
-    for node in &graph.nodes {
+    run_nodes(graph, env, outer, None)
+}
+
+/// For each node, the values that nothing reads after it (its own unread results too), never an output of the graph.
+/// Without this every intermediate result stayed until the end of the run: Parakeet's encoder held 166 MB per second
+/// of audio (29 s, the longest part the app recognises at once: 6 GB).
+fn dead_after(g: &Graph) -> Vec<Vec<String>> {
+    let mut last: HashMap<&str, usize> = HashMap::new();
+    for (i, n) in g.nodes.iter().enumerate() {
+        for x in n.outputs.iter().map(|x| x.as_str()).chain(n.reads()) { last.insert(x, i); }
+    }
+    let mut dead = vec![Vec::new(); g.nodes.len()];
+    for (x, i) in last {
+        if !x.is_empty() && !g.initializers.contains_key(x) && !g.outputs.iter().any(|o| o == x) { dead[i].push(x.to_string()); }
+    }
+    dead
+}
+
+/// run_graph, dropping the values `dead[i]` after node i.
+fn run_nodes(graph: &Graph, env: &mut HashMap<String, Tensor>, outer: &[&HashMap<String, Tensor>], dead: Option<&[Vec<String>]>) -> Result<(), String> {
+    for (idx, node) in graph.nodes.iter().enumerate() {
         if terminated() {
             return Err("Exiting due to terminate flag being set to true.".into());
         }
@@ -352,6 +387,7 @@ pub fn run_graph(graph: &Graph, env: &mut HashMap<String, Tensor>, outer: &[&Has
                 env.insert(name.clone(), t);
             }
         }
+        if let Some(d) = dead { for x in &d[idx] { env.remove(x); } }
     }
     Ok(())
 }
@@ -368,5 +404,41 @@ mod cancel_tests {
         // the flag above is gone: no pointer to it may remain
         assert!(!super::terminated(), "a panic left the terminate flag pointer set");
         assert!(super::CANCEL.with(|c| c.get().is_null()));
+    }
+}
+
+#[cfg(test)]
+mod dead_value_tests {
+    use super::model::{Attr, Graph, Model, Node};
+    use super::tensor::{Data, Tensor};
+    use std::collections::HashMap;
+
+    fn node(op: &str, ins: &[&str], outs: &[&str]) -> Node {
+        let v = |x: &[&str]| x.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        Node { name: outs[0].into(), op_type: op.into(), domain: String::new(), inputs: v(ins), outputs: v(outs), attrs: HashMap::new(), const_inputs: vec![] }
+    }
+
+    /// only the outputs are left, with the values of a run that keeps everything; `b` is read by a branch only,
+    /// `s` and `z` by nothing, `c` is an output that a later node reads too
+    #[test]
+    fn run_keeps_the_outputs_only() {
+        let mut cond = node("If", &["yes"], &["c"]);
+        for b in ["then_branch", "else_branch"] {
+            cond.attrs.insert(b.into(), Attr::Graph(Box::new(Graph { nodes: vec![node("Relu", &["b"], &["i"])], outputs: vec!["i".into()], ..Graph::default() })));
+        }
+        let graph = Graph {
+            nodes: vec![node("Relu", &["x"], &["a"]), node("Identity", &["a"], &["b"]), cond, node("DynamicQuantizeLinear", &["c"], &["q", "s", "z"]), node("Identity", &["q"], &["out"])],
+            initializers: HashMap::from([("yes".to_string(), Tensor { shape: vec![], data: Data::Bool(vec![true]) })]),
+            inputs: vec!["x".into()],
+            outputs: vec!["out".into(), "c".into()],
+        };
+        let s = super::Session::new(Model { graph, opsets: HashMap::new() }, "test".into());
+        let x = || HashMap::from([("x".to_string(), Tensor::f32(vec![3], vec![-1.0, 0.5, 2.0]))]);
+        let all = s.run_all(x()).unwrap();
+        assert_eq!(all.len(), 8);
+        let out = s.run_outputs(x()).unwrap();
+        assert_eq!(out.len(), 2);
+        assert!(out["out"] == all["out"] && out["c"] == all["c"]);
+        assert_eq!(s.run(x()).unwrap(), vec![all["out"].clone(), all["c"].clone()]);
     }
 }

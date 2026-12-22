@@ -219,8 +219,8 @@ impl Parakeet {
         let pick = |want: &str, pos: usize| names.iter().find(|n| *n == want).cloned().unwrap_or_else(|| names[pos].clone());
         inp.insert(pick("audio_signal", 0), Tensor::f32(vec![1, self.features, frames], mel));
         inp.insert(pick("length", 1), Tensor::i64(vec![1], vec![frames as i64]));
-        // run_all: a run over 300 ms logs its slowest operators (rt_profile), as the sessions did through jni_ort
-        let mut all = self.encoder.run_all(inp)?;
+        // run_outputs: a run over 300 ms logs its slowest operators (rt_profile), as the sessions did through jni_ort
+        let mut all = self.encoder.run_outputs(inp)?;
         let g = &self.encoder.model.graph;
         let out: Vec<Tensor> = g.outputs.iter().map(|o| all.remove(o).or_else(|| g.initializers.get(o).cloned()).ok_or_else(|| format!("output {o} not produced"))).collect::<Result<_, _>>()?;
         drop(all);

@@ -238,7 +238,7 @@ pub extern "system" fn Java_ai_onnxruntime_OrtSession_nativeRun<'l>(
         }
         let flag_h = if run_options == 0 { None } else { Some(crate::handles::get_shared::<std::sync::atomic::AtomicBool>(run_options)?) };
         let flag = flag_h.as_deref();
-        let mut all = crate::onnx::with_shared_inputs(&shared, || crate::onnx::with_terminate_flag(flag, || s.run_all(inputs)))?;
+        let mut all = crate::onnx::with_shared_inputs(&shared, || crate::onnx::with_terminate_flag(flag, || s.run_outputs(inputs)))?;
         let on = env.get_array_length(&out_names).map_err(|e| e.to_string())? as usize;
         let res = env.new_object_array((3 * on) as jsize, "java/lang/Object", JObject::null()).map_err(|e| e.to_string())?;
         for i in 0..on {

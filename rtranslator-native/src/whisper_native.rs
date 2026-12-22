@@ -532,7 +532,7 @@ impl NativeEncoder {
         let initializers: HashMap<String, Tensor> = g.initializers.iter().filter(|(k, _)| used.contains(k)).map(|(k, v)| (k.clone(), v.clone())).collect();
         let front_out = g.nodes[end].outputs[0].clone();
         let graph = crate::onnx::model::Graph { nodes, initializers, inputs: g.inputs.clone(), outputs: vec![front_out.clone()] };
-        let front = Session { model: crate::onnx::model::Model { graph, opsets: s.model.opsets.clone() }, name: format!("{} (front)", s.name), ext: std::sync::OnceLock::new() };
+        let front = Session::new(crate::onnx::model::Model { graph, opsets: s.model.opsets.clone() }, format!("{} (front)", s.name));
         // magi.210: the Nepali fine-tune (Whisper_ne, exported by export-nepali-whisper.yml) is the plain dynamic int8
         // export: MatMulInteger with its weight scale in a separate Mul, LayerNormalization nodes, the q scale a Constant
         if gg.node("/layers.0/self_attn/q_proj/MatMul_quant").map(|n| n.op_type == "MatMulInteger").unwrap_or(false) {
