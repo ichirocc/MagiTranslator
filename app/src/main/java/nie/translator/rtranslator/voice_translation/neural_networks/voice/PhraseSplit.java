@@ -260,6 +260,24 @@ public final class PhraseSplit {
         return JA_CUT_PERIOD.matcher(t).find() ? t.replaceAll("[。．.]\\s*$", "") : text;
     }
 
+    /** magi.428 (setting capPartJoin, off by default): a Japanese part cut at the length cap (the speaker goes on)
+     *  translates its earlier sentences now and holds its last one for the next part (the cut fell inside it) */
+    public static final String CAP_PART_JOIN_KEY = "capPartJoin";
+
+    /** magi.428: {earlier sentences, last sentence} of a part cut at the cap, a trailing 「。」 taken off the last
+     *  sentence only; earlier is "" when there is one sentence; null when there is nothing to hold */
+    public static String[] capSplit(String text) {
+        if (text == null) return null;
+        String t = text.trim();
+        while (t.endsWith("。") || t.endsWith("．")) t = t.substring(0, t.length() - 1).trim();
+        if (t.isEmpty()) return null;
+        int i = t.length() - 1;
+        while (i >= 0 && "。．？！?!".indexOf(t.charAt(i)) < 0) i--;
+        String earlier = t.substring(0, i + 1).trim(), last = t.substring(i + 1).trim();
+        if (last.isEmpty()) return null;   // ends with ？ or ！: a whole sentence, nothing held
+        return new String[]{earlier, last};
+    }
+
     /** the shortest repeated start taken for the lead-in heard twice (two characters are often a real repetition) */
     static final int OVERLAP_MIN_CHARS = 3;
     /** the longest one looked for */

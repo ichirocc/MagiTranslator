@@ -341,6 +341,14 @@
     <string name="preference_description_plamo_busy_no_examples">後ろに2文以上待っているか10秒以上待ったとき、その文は例文も付けずに訳します（入力が短くなり速く出ます）</string>
     <string name="preference_title_voice_queue_drop_stale">古くなった音声の訳を飛ばす（試）</string>
     <string name="preference_description_voice_queue_drop_stale">音声モードで、60秒以上待ち後ろに3文以上たまった文は訳さずに飛ばし、会話に追いつきます（テキスト翻訳画面は対象外）</string>
+    <string name="preference_title_plamo_one_example">例文を1つだけ付ける（試）</string>
+    <string name="preference_description_plamo_one_example">PLaMo に付ける似た例文を3つから1つに減らします（訳の質はほぼ同じで、入力が短くなり速く出ます）</string>
+    <string name="preference_title_parakeet_valid_length">Parakeet に本当の長さを渡す（試）</string>
+    <string name="preference_description_parakeet_valid_length">区切りの後ろに足した無音を、Parakeet の音の正規化に入れません</string>
+    <string name="preference_title_ctc_one_char_tail">CTC 確認で語尾1文字も足す（試）</string>
+    <string name="preference_description_ctc_one_char_tail">文末の よ・ね・た・す・か・な・の を CTC だけが聞き取ったとき、その1文字を足します</string>
+    <string name="preference_title_cap_part_join">長さの上限で切れた文をつなぐ（試）</string>
+    <string name="preference_description_cap_part_join">長さの上限で切れた日本語の区切りは、前の文を先に訳し、最後の文は次の区切りとつなげて訳します</string>
     <string name="preference_title_speculate_asr">先読み（試）</string>
     <string name="preference_description_speculate_asr">声が0.3秒途切れたら、話し終わりを待たずに聞き取り始めます（約1秒早く表示）。上の「日本語を先に判定」がオンのとき使えます</string>
     <string name="preference_title_speculate_stability_log">先読みの安定度を記録</string>

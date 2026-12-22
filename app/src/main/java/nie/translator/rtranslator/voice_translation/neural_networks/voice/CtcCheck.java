@@ -27,13 +27,22 @@ public final class CtcCheck {
     private static final Pattern NUMBER = Pattern.compile("[0-9]+");
 
     /** the CTC tail to add to the transducer's text, or null when it holds fewer than two word characters */
-    public static String tailToAdd(String tdt, String ctcTail) {
+    public static String tailToAdd(String tdt, String ctcTail) { return tailToAdd(tdt, ctcTail, null, false); }
+
+    /** magi.428 (setting ctcOneCharTail, off by default): a one-character tail is taken too when it is one of these
+     *  sentence-final kana and the CTC text ends with it (「そうです」 + 「ね」) */
+    public static final String ONE_CHAR_KEY = "ctcOneCharTail";
+    static final String ONE_CHAR_TAILS = "よねたすかなの";
+
+    /** as {@link #tailToAdd(String, String)}; with {@code oneChar}, a one-character tail from {@link #ONE_CHAR_TAILS}
+     *  that {@code ctcText} ends with is returned as well //magi.428 */
+    public static String tailToAdd(String tdt, String ctcTail, String ctcText, boolean oneChar) {
         if (ctcTail == null) return null;
         String tail = ctcTail.trim();
         int words = 0;
         Matcher m = WORD.matcher(tail);
         while (m.find()) words++;
-        if (words < 2) return null;
+        if (words < (oneChar ? 1 : 2)) return null;
         if (tdt != null && strip(tdt).endsWith(strip(tail))) return null;   // already there
         // magi.366 (desk check): the CTC head can place the transducer's last word a few frames later, so the tail may
         // start with it (「行きました」 + tail 「したよ」): the part already written is taken off the tail's start
@@ -49,7 +58,16 @@ public final class CtcCheck {
         int left = 0;
         Matcher r = WORD.matcher(rest);
         while (r.find()) left++;
+        if (left == 1 && oneChar) return oneCharTail(rest, ctcText);
         return left < 2 ? null : rest.replaceFirst("^[\\s。、，．,.？！?!]+", "").trim();
+    }
+
+    /** magi.428: the one kana of {@code rest} when it is a sentence-final one the CTC text ends with, else null */
+    private static String oneCharTail(String rest, String ctcText) {
+        String u = strip(rest);
+        if (u.length() != 1 || ONE_CHAR_TAILS.indexOf(u.charAt(0)) < 0) return null;
+        if (ctcText == null || !strip(ctcText).endsWith(u)) return null;
+        return u;
     }
 
     /** the transducer's text with the tail added (a full stop between them when the text ends a sentence without one) */
@@ -57,6 +75,12 @@ public final class CtcCheck {
         if (tail == null) return tdt;
         String t = tdt == null ? "" : tdt.trim();
         if (t.isEmpty()) return tail;
+        //magi.428: a one-kana tail (ctcOneCharTail) ends the sentence: put before its final mark, not after a 。
+        if (tail.length() == 1 && ONE_CHAR_TAILS.indexOf(tail.charAt(0)) >= 0) {
+            int e = t.length();
+            while (e > 0 && "。．.？！?!".indexOf(t.charAt(e - 1)) >= 0) e--;
+            return t.substring(0, e) + tail + t.substring(e);
+        }
         boolean ended = t.endsWith("。") || t.endsWith("？") || t.endsWith("！") || t.endsWith("?") || t.endsWith("!") || t.endsWith("、");
         return t + (ended ? "" : "。") + tail;
     }

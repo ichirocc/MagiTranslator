@@ -39,6 +39,18 @@ public class CtcCheckTest {
         // magi.377: one character in common is not taken for the transducer's last piece written again
         eq("すぐ戻ります", CtcCheck.tailToAdd("行きます", "すぐ戻ります"), "one shared kana kept (a new sentence)");
         eq("たくさんあります", CtcCheck.tailToAdd("見ました。", "たくさんあります"), "one shared kana kept after a full stop");
+        // magi.428 (ctcOneCharTail): a sentence-final kana the transducer left out
+        eq(null, CtcCheck.tailToAdd("そうです。", "ね", "そうですね。", false), "one kana: off, not taken");
+        eq("ね", CtcCheck.tailToAdd("そうです。", "ね", "そうですね。", true), "one kana: on, taken");
+        eq("そうですね。", CtcCheck.withTail("そうです。", "ね"), "one kana put before the full stop");
+        eq("行きますか", CtcCheck.withTail("行きます", "か"), "one kana, no full stop");
+        eq(null, CtcCheck.tailToAdd("そうです。", "ね", "そうですね、はい", true), "the CTC text does not end with it");
+        eq(null, CtcCheck.tailToAdd("そうです。", "は", "そうですは", true), "not a sentence-final kana");
+        eq(null, CtcCheck.tailToAdd("はい、わかりました。", "た", "はい、わかりました", true), "already at the end (shifted last piece)");
+        eq("よ", CtcCheck.tailToAdd("行きました", "したよ", "行きましたよ", true), "after the repeated last word, one kana left");
+        eq(null, CtcCheck.tailToAdd("行きました", "したよ", "行きましたよ", false), "the same, off");
+        eq(null, CtcCheck.tailToAdd("そうです。", "ね", null, true), "no CTC text");
+        eq("伊那市の郵便局にも行きました", CtcCheck.tailToAdd("南箕輪村の役場に行きました。", "伊那市の郵便局にも行きました", "x", true), "on: longer tails as before");
         if (failed > 0) { System.out.println(failed + " failed"); System.exit(1); }
     }
 }

@@ -1129,7 +1129,7 @@ public class Recorder {
         if (!unvoiced) {
             lastRecognisedSpeechMillis = manualLastSpeechMillis;
             nie.translator.rtranslator.tools.Timeline.audio(data, partSpeechStartMillis > previousCut ? partSpeechStartMillis : 0, now);   //magi.220
-            mCallback.onPhrase(data, data.length);
+            mCallback.onPhrase(data, data.length, atCap);   //magi.428: a cut at the cap ("cap" / "part cap") said so
         }
         //magi.239: the speaker stopped at this cut (the recording goes on): a part held for the next one waits
         //HELD_MAX, not the 15 s cap (device 12-10 13:38: 「…この」 waited 15 s after 「speaker stopped」)
@@ -1545,6 +1545,12 @@ public class Recorder {
          */
         public void onPhrase(@NonNull float[] data, int size) {
             onVoice(data, size);
+        }
+
+        /** magi.428: as {@link #onPhrase(float[], int)}; atCap: the part was cut at the length cap while the speaker
+         *  goes on (not at a pause), so its last sentence may go on in the next part */
+        public void onPhrase(@NonNull float[] data, int size, boolean atCap) {
+            onPhrase(data, size);
         }
 
         /** magi.409: automatic mode, quiet for a moment: the recording so far, to be heard before it ends.

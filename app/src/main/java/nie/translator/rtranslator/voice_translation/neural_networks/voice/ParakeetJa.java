@@ -116,6 +116,22 @@ final class ParakeetJa {
         return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_TAIL_PAD, true);
     }
 
+    /** magi.428 (setting parakeetValidLength, off by default): with the tail padding, the real length goes with the
+     *  audio (transcribe(pcm, valid)), so the normalisation's statistics leave out the padded zero frames */
+    static final String KEY_VALID_LENGTH = "parakeetValidLength";
+
+    static boolean validLength(Context c) {
+        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_VALID_LENGTH, false);
+    }
+
+    /** magi.428: pcm recognised, padded with {@link #TAIL_PAD_MILLIS} when {@code pad}; with {@code valid} the speech's
+     *  sample count is passed (frames valid / hop + 1, as without the padding), otherwise -1 as before */
+    @Nullable
+    Result transcribeTail(float[] pcm, boolean pad, boolean valid) {
+        if (!pad) return transcribe(pcm);
+        return transcribe(padded(pcm, TAIL_PAD_MILLIS), valid ? pcm.length : -1);
+    }
+
     /** pcm followed by millis of silence (16 kHz) */
     static float[] padded(float[] pcm, int millis) {
         float[] out = new float[pcm.length + millis * 16];

@@ -40,6 +40,7 @@ public final class FlagDefaults {
             "nanoJaNe", "jaFixDraft", "nanoJaVi",
             "cpuCores", "cpuThreads", "cpuDecoderThreads", "cpuThreadBudget", "countingFix", "numberRepair",
             "jaBelowZero", "plamoBusyNoExamples", "voiceQueueDropStale", "ctcDigitFill",
+            "plamoOneExample", "parakeetValidLength", "ctcOneCharTail", "capPartJoin",   //magi.428
     };
 
     /**

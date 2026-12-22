@@ -141,7 +141,29 @@ public class WalkieTalkieService extends VoiceTranslationService {
     private CustomLocale lastPartLanguage = null;
     private int lastPartRecording = 0;
 
-    private void translateRecognized(String text, CustomLocale language, int recording) {
+    /** magi.428: per pending recognition (in the order of pendingManualRecordings), whether its part was cut at the
+     *  length cap; both queues change together under this lock */
+    private final java.util.ArrayDeque<Boolean> pendingCapCuts = new java.util.ArrayDeque<>();
+
+    private void pendingAdd(int recording, boolean capCut) {
+        synchronized (pendingCapCuts) {
+            pendingManualRecordings.add(recording);
+            pendingCapCuts.add(capCut);
+        }
+    }
+
+    /** the oldest pending recording (null when none); capCut[0], when given, is set to whether it was cut at the cap */
+    private Integer pendingPoll(boolean[] capCut) {
+        synchronized (pendingCapCuts) {
+            Integer r = pendingManualRecordings.poll();
+            Boolean c = pendingCapCuts.poll();
+            if (capCut != null) capCut[0] = r != null && Boolean.TRUE.equals(c);
+            return r;
+        }
+    }
+
+    private void translateRecognized(String text, CustomLocale language, int recording, boolean capCut) {
+        String now = null;   //magi.428: the earlier sentences of a part cut at the cap, translated now
         long heldSinceKept = -1;
         boolean dropBare = false;
         synchronized (heldLock) {
@@ -182,7 +204,30 @@ public class WalkieTalkieService extends VoiceTranslationService {
             if (!dropBare) {
             //held only while its recording goes on (a later part can still come)
             boolean goesOn = -recording == manualRecordingId && (manualRecognizingFirstLanguage || manualRecognizingSecondLanguage);
-            if (recording < 0 && goesOn && "ja".equals(language.getLanguage()) && !isMetaText(joined)
+            //magi.428 (setting capPartJoin): a part cut at the length cap stops inside its last sentence. The earlier
+            //sentences go now; the last one (its 「。」 off) waits for the next part, whatever its length (no
+            //HELD_MAX_CHARS), and goes alone through the held flush (HELD_CAP_MILLIS at the latest) if none comes
+            String[] cap = capCut && recording < 0 && goesOn && "ja".equals(language.getLanguage()) && !isMetaText(joined)
+                    && androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
+                            .getBoolean(nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.CAP_PART_JOIN_KEY, false)
+                    ? nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.capSplit(joined) : null;
+            if (cap != null) {
+                long since = heldSinceKept >= 0 ? heldSinceKept : android.os.SystemClock.uptimeMillis();
+                heldText = cap[1];
+                heldLanguage = language;
+                heldRecording = -recording;
+                heldSince = since;
+                scheduleHeldFlushLocked();
+                Log.i("walkieTalkie", "cap part: last sentence held (" + cap[1].length() + " chars)");
+                if (cap[0].isEmpty()) {
+                    partDone();   //nothing translated now; the part it joins is counted
+                    instantDropped("held");   //magi.414
+                    return;
+                }
+                now = cap[0];
+            }
+            if (now == null
+                    && recording < 0 && goesOn && "ja".equals(language.getLanguage()) && !isMetaText(joined)
                     && joined.length() <= HELD_MAX_CHARS
                     && nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.jaContinues(joined)) {
                 //a noise part between keeps the first hold time (it does not stretch the wait)
@@ -198,7 +243,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                         + (android.os.SystemClock.uptimeMillis() - since) + " ms)");
                 return;
             }
-            if (recording < 0 && joined.length() > HELD_MAX_CHARS && continuesJa(joined)) {
+            if (now == null && recording < 0 && joined.length() > HELD_MAX_CHARS && continuesJa(joined)) {
                 Log.d("walkieTalkie", "part not held: " + joined.length() + " chars is no clipped phrase");
             }
             }
@@ -213,7 +258,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
             skipResult();
             return;
         }
-        translateIn(joined, language);
+        translateIn(now != null ? now : joined, language);
     }
 
     private void translateIn(String text, CustomLocale language) {
@@ -641,16 +686,16 @@ public class WalkieTalkieService extends VoiceTranslationService {
             }
 
             @Override
-            public void onPhrase(@NonNull float[] data, int size) {
+            public void onPhrase(@NonNull float[] data, int size, boolean atCap) {
                 //simultaneous translation: a part of a manual recording that goes on; recognised and translated now
                 if (manualRecognizingFirstLanguage) {
-                    pendingManualRecordings.add(-manualRecordingId);
+                    pendingAdd(-manualRecordingId, atCap);
                     partStarted();
                     recognitionStarted();
                     instantHanded();   //magi.414
                     speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, firstLanguage.getCode(), manualRecordingId);   //earlier parts: the prompt
                 } else if (manualRecognizingSecondLanguage) {
-                    pendingManualRecordings.add(-manualRecordingId);
+                    pendingAdd(-manualRecordingId, atCap);
                     partStarted();
                     recognitionStarted();
                     instantHanded();   //magi.414
@@ -673,7 +718,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 }
                 if(manualRecognizingFirstLanguage){
                     // we start the speech recognition in only the first language
-                    pendingManualRecordings.add(manualRecordingId);   //the result is matched to this recording
+                    pendingAdd(manualRecordingId, false);   //the result is matched to this recording
                     partStarted();
                     recognitionStarted();
                     instantHanded();   //magi.414
@@ -681,7 +726,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
 
                 } else if (manualRecognizingSecondLanguage) {
                     // we start the speech recognition in only the second language
-                    pendingManualRecordings.add(manualRecordingId);
+                    pendingAdd(manualRecordingId, false);
                     partStarted();
                     recognitionStarted();
                     instantHanded();   //magi.414
@@ -792,7 +837,8 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 //single-language requests are handled in order: this result belongs to the oldest pending recording.
                 //Only the result of the current recording clears its flag: the result of an earlier one (A) arriving
                 //while the same button records B used to clear B's flag, and B was then never recognised
-                Integer recording = pendingManualRecordings.poll();
+                boolean[] capCut = new boolean[1];
+                Integer recording = pendingPoll(capCut);
                 if(recording != null){
                     //translated from the language it was recognised in, which may no longer be the button's
                     //(the languages changed or were swapped meanwhile); dropped when it is in neither language now
@@ -806,7 +852,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                         //magi.319 (device 12-14 14:48:59): an unsure result (score -1.11, words that make no sense)
                         //went in with the history and took 11.2 s (prompt 478 read again); unsure: no history
                         if (confidenceScore < NO_HISTORY_SCORE) translator.noHistoryFor(text);
-                        translateRecognized(text, language, recording);
+                        translateRecognized(text, language, recording, capCut[0]);
                     }
                 } else {
                     instantDropped("no_recording");   //magi.414: an answer for no recording goes nowhere
@@ -820,7 +866,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
             @Override
             public void onError(int[] reasons, long value) {
                 recognitionDone();
-                Integer recording = pendingManualRecordings.poll();
+                Integer recording = pendingPoll(null);
                 if (recording != null) partDone();
                 if (recording == null || recording == manualRecordingId) {
                     manualRecognizingFirstLanguage = false;

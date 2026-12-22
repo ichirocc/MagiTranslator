@@ -45,6 +45,16 @@ public class JaBelowZeroTest {
         eq(PlamoTranslator.busyNoExamples(0, 2), true, "2 behind: no examples");
         eq(PlamoTranslator.busyNoExamples(10_000, 0), true, "10 s waited: no examples");
         eq(PlamoTranslator.busyNoExamples(9_999, 1), false, "less busy: examples kept");
+        // magi.428: one example with plamoOneExample; the parts log line never throws
+        eq(PlamoTranslator.maxExamples(false), 3, "examples: 3 by default");
+        eq(PlamoTranslator.maxExamples(true), 1, "examples: 1 with plamoOneExample");
+        List<PlamoPrompt.Turn> h = new java.util.ArrayList<>();
+        h.add(null);
+        h.add(new PlamoPrompt.Turn("あ", "a"));
+        eq(PlamoTranslator.partsLine(PlamoTranslator.SLOT_RETRY, h, 0, java.util.Arrays.asList((Glossary.Term) null), null, null),
+                "parts slot=2 conversation=0/0c examples=2/2c glossary=1/0c input=0c prompt=0c", "parts line: nulls counted as empty");
+        eq(PlamoTranslator.partsLine(0, null, 5, null, "x", "yz"),
+                "parts slot=0 conversation=0/0c examples=0/0c glossary=0/0c input=1c prompt=2c", "parts line: no history");
         if (failures > 0) { System.out.println(failures + " failure(s)"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

@@ -392,6 +392,14 @@
     <string name="preference_description_plamo_busy_no_examples">With 2 or more sentences waiting, or 10 s waited, a sentence is translated without phrase-book examples too (a shorter prompt, sooner)</string>
     <string name="preference_title_voice_queue_drop_stale">Skip translations that came too late (trial)</string>
     <string name="preference_description_voice_queue_drop_stale">In the voice modes, a sentence that waited over 60 s with 3 or more behind it is not translated, so the talk catches up. Never the text screen</string>
+    <string name="preference_title_plamo_one_example">One phrase-book example (trial)</string>
+    <string name="preference_description_plamo_one_example">PLaMo gets at most 1 similar example instead of 3 (about as good; a shorter prompt, sooner)</string>
+    <string name="preference_title_parakeet_valid_length">Parakeet: the real length with the tail padding (trial)</string>
+    <string name="preference_description_parakeet_valid_length">The silence added after a part is left out of Parakeet\'s sound normalisation</string>
+    <string name="preference_title_ctc_one_char_tail">CTC check: one-kana endings (trial)</string>
+    <string name="preference_description_ctc_one_char_tail">A sentence-final よ ね た す か な の that only the CTC head heard at the end is added</string>
+    <string name="preference_title_cap_part_join">Join a sentence cut at the length cap (trial)</string>
+    <string name="preference_description_cap_part_join">A Japanese part cut at the length cap translates its earlier sentences now and keeps its last one for the next part</string>
     <string name="preference_title_speculate_asr">Listen ahead (trial)</string>
     <string name="preference_description_speculate_asr">After 0.3 s without voice, recognition starts without waiting for the end of speech (about 1 s sooner). Needs \"Japanese first\" above</string>
     <string name="preference_title_speculate_stability_log">Log listen-ahead stability</string>

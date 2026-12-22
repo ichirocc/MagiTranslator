@@ -163,6 +163,15 @@ public final class PlamoTranslator {
     static final int MAX_EXAMPLES = 3;
     static final double MIN_EXAMPLE_SIMILARITY = 0.3;
     private volatile boolean useExamples = true;
+    /** magi.428 (setting plamoOneExample, off by default; training thread: 1 example as good as 3, chrF++ +0.57 n.s.,
+     *  ~39% fewer newly read prompt tokens on sentences with examples): at most one example, same 0.3 minimum */
+    public static final String ONE_EXAMPLE_KEY = "plamoOneExample";
+    static final int ONE_EXAMPLE_MAX = 1;
+    private volatile boolean oneExample;
+    public void setOneExample(boolean on) { oneExample = on; }
+
+    /** the most examples given: {@link #MAX_EXAMPLES}, or 1 with plamoOneExample //magi.428 */
+    static int maxExamples(boolean one) { return one ? ONE_EXAMPLE_MAX : MAX_EXAMPLES; }
     private volatile double minExampleSimilarity = MIN_EXAMPLE_SIMILARITY;
 
     /** How similar an example must be (0..1, Dice on character bigrams). */
@@ -176,7 +185,7 @@ public final class PlamoTranslator {
         //measurement, the same model, 2026-12-19)
         if (!useExamples || skipExamples || !"ja".equals(src)) return Collections.emptyList();
         List<PlamoPrompt.Turn> out = new ArrayList<>();
-        for (String[] e : phrases.examples().similar(text, src, MAX_EXAMPLES, minExampleSimilarity))
+        for (String[] e : phrases.examples().similar(text, src, maxExamples(oneExample), minExampleSimilarity))
             out.add(0, new PlamoPrompt.Turn(e[0], e[1]));   // the closest one last, next to the input
         return out;
     }
@@ -943,7 +952,14 @@ public final class PlamoTranslator {
         //magi.337: the times the Japanese says one phrase in a row, for the engine's loop guard (as the validator's REPETITION)
         int repeats = "ja".equals(src) ? nie.translator.rtranslator.jane.ir.Traps.jaRepeats(text) : 0;
         java.util.function.Consumer<String> parts = partsLog;
-        if (parts != null) parts.accept(partsLine(slot, history, conversationTurns(src, history), terms, text, prompt));   //magi.427
+        if (parts != null) {
+            //magi.428: the log line never stops a translation; the retry slot holds no conversation
+            try {
+                String line = partsLine(slot, history, slot == SLOT_RETRY ? 0 : conversationTurns(src, history), terms, text, prompt);
+                parts.accept(slot == SLOT_RETRY ? line + " retry=1" : line);
+            } catch (RuntimeException ignored) {
+            }
+        }
         String out = model.complete(slot, prompt, maxTokens(text, "ja".equals(tgt), tightJaCap), draft == null ? null
                 : part -> draft.accept(prefix + PlamoPrompt.clean(Normalizer.normalize(part, Normalizer.Form.NFC))), repeats, PlamoPrompt.STOPS);
         return PlamoPrompt.clean(Normalizer.normalize(out == null ? "" : out, Normalizer.Form.NFC));
@@ -960,15 +976,17 @@ public final class PlamoTranslator {
         int convChars = 0, exChars = 0;
         for (int i = 0; i < n; i++) {
             PlamoPrompt.Turn t = history.get(i);
-            int c = t.source.length() + t.translation.length();
+            int c = t == null ? 0 : len(t.source) + len(t.translation);   //magi.428: null-safe
             if (i < conv) convChars += c; else exChars += c;
         }
         int termChars = 0;
-        if (terms != null) for (Glossary.Term g : terms) termChars += g.source.length() + g.target.length();
+        if (terms != null) for (Glossary.Term g : terms) if (g != null) termChars += len(g.source) + len(g.target);
         return "parts slot=" + slot + " conversation=" + conv + "/" + convChars + "c examples=" + (n - conv) + "/" + exChars
                 + "c glossary=" + (terms == null ? 0 : terms.size()) + "/" + termChars + "c input=" + (text == null ? 0 : text.length())
                 + "c prompt=" + (prompt == null ? 0 : prompt.length()) + "c";
     }
+
+    private static int len(String s) { return s == null ? 0 : s.length(); }
 
     /** generous for Nepali written from short Japanese (more tokens per meaning); bounds a looping output */
     static int maxTokens(String text) { return Math.min(512, 48 + 3 * text.length()); }

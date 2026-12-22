@@ -223,6 +223,30 @@
             android:title="@string/preference_title_voice_queue_drop_stale"
             android:summary="@string/preference_description_voice_queue_drop_stale"
             app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="plamoOneExample"
+            android:defaultValue="false"
+            android:title="@string/preference_title_plamo_one_example"
+            android:summary="@string/preference_description_plamo_one_example"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="parakeetValidLength"
+            android:defaultValue="false"
+            android:title="@string/preference_title_parakeet_valid_length"
+            android:summary="@string/preference_description_parakeet_valid_length"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="ctcOneCharTail"
+            android:defaultValue="false"
+            android:title="@string/preference_title_ctc_one_char_tail"
+            android:summary="@string/preference_description_ctc_one_char_tail"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="capPartJoin"
+            android:defaultValue="false"
+            android:title="@string/preference_title_cap_part_join"
+            android:summary="@string/preference_description_cap_part_join"
+            app:iconSpaceReserved="false" />
     </androidx.preference.PreferenceCategory>
 
     <androidx.preference.PreferenceCategory

@@ -1951,7 +1951,7 @@ public class Recognizer extends NeuralNetworkApi {
                 ParakeetJa.nameBoost(global) ? AsrTerms.get() : java.util.Collections.<String>emptyList());
         long t0 = SystemClock.elapsedRealtime();
         parakeetUsedAt = t0;
-        ParakeetJa.Result r = parakeet.transcribe(ParakeetJa.tailPad(global) ? ParakeetJa.padded(d.data, ParakeetJa.TAIL_PAD_MILLIS) : d.data);
+        ParakeetJa.Result r = parakeet.transcribeTail(d.data, ParakeetJa.tailPad(global), ParakeetJa.validLength(global));
         long pMs = SystemClock.elapsedRealtime() - t0;
         if (r == null) { android.util.Log.w("asr_model_diff", "parakeet failed"); return; }
         String wt = UNDEFINED_TEXT.equals(w) ? "" : w;
@@ -2005,7 +2005,7 @@ public class Recognizer extends NeuralNetworkApi {
         if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionStarts(limit);
         ParakeetJa.Result r;
         try {
-            r = parakeet.transcribe(pad ? ParakeetJa.padded(data.data, ParakeetJa.TAIL_PAD_MILLIS) : data.data);
+            r = parakeet.transcribeTail(data.data, pad, ParakeetJa.validLength(global));
         } finally {
             if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionEnds();
         }
@@ -2014,7 +2014,9 @@ public class Recognizer extends NeuralNetworkApi {
         //added from it; numbers that differ between the two heads are logged (the text keeps the transducer's).
         //Not when the transducer wrote nothing: an empty part goes the noise / Whisper way below as before
         if (r.ctcText != null) {
-            String add = r.text.isEmpty() ? null : CtcCheck.tailToAdd(r.text, r.ctcTail);
+            //magi.428 (setting ctcOneCharTail): a sentence-final kana (よ ね た す か な の) the CTC text ends with is taken too
+            boolean oneChar = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(CtcCheck.ONE_CHAR_KEY, false);
+            String add = r.text.isEmpty() ? null : CtcCheck.tailToAdd(r.text, r.ctcTail, r.ctcText, oneChar);
             boolean numbers = CtcCheck.numbersDiffer(r.text, r.ctcText, r.ctcTail);
             android.util.Log.i("asr_ctc", "tail=" + (add == null ? "none" : add.length() + " chars added") + (numbers ? " numbers differ "
                     + CtcCheck.numbers(r.text) + " / ctc " + CtcCheck.numbers(r.ctcText) : "")
@@ -2074,8 +2076,16 @@ public class Recognizer extends NeuralNetworkApi {
         }
         if (r.text.isEmpty() || r.score < MIN_SCORE) {
             data.parakeetEmpty = r.text.isEmpty();   //magi.250
+            //magi.428 (music, log only): the part's voicing beside the empty result, to tell singing from quiet speech
+            String sound = "";
+            if (r.text.isEmpty()) {
+                double[] pv = PhraseSplit.partVoicing(data.data);
+                sound = " (voiced reads " + (pv == null ? "-" : String.valueOf((int) pv[0])) + ", max voicing "
+                        + (pv == null ? "-" : String.valueOf(Math.round(pv[1] * 100) / 100.0)) + ", speech reads "
+                        + PhraseSplit.partSpeechReads(data.data) + ", part " + data.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0] + " ms)";
+            }
             android.util.Log.i("parakeet_ja", (r.text.isEmpty() ? "nothing written" : "unsure (" + r.score + ")")
-                    + " in " + (SystemClock.elapsedRealtime() - t0) + " ms: Whisper recognises the part");
+                    + " in " + (SystemClock.elapsedRealtime() - t0) + " ms" + sound + ": Whisper recognises the part");
             //magi.378 (desk check of the A/B): the parts Parakeet is unsure of are compared too (kept=0); only the sure
             //ones were, so Gemini was never measured on the hard parts
             AbCompare.asr(global, data.data, r.text, SystemClock.elapsedRealtime() - t0, false);
@@ -2601,7 +2611,7 @@ public class Recognizer extends NeuralNetworkApi {
         if (r == null) {
             parakeet.setNames(ParakeetJa.nameBoost(global) ? parakeetNames() : java.util.Collections.emptyList(),
                     ParakeetJa.nameBoost(global) ? AsrTerms.get() : java.util.Collections.<String>emptyList());
-            r = parakeet.transcribe(ParakeetJa.tailPad(global) ? ParakeetJa.padded(d.data, ParakeetJa.TAIL_PAD_MILLIS) : d.data);
+            r = parakeet.transcribeTail(d.data, ParakeetJa.tailPad(global), ParakeetJa.validLength(global));
         }
         long ms = SystemClock.elapsedRealtime() - t0;
         if (r == null) return false;
@@ -2743,7 +2753,7 @@ public class Recognizer extends NeuralNetworkApi {
                 if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionStarts(nie.translator.rtranslator.plamo.PlamoEngine.generating);
                 ParakeetJa.Result r;
                 try {
-                    r = parakeet.transcribe(ParakeetJa.tailPad(global) ? ParakeetJa.padded(data, ParakeetJa.TAIL_PAD_MILLIS) : data);
+                    r = parakeet.transcribeTail(data, ParakeetJa.tailPad(global), ParakeetJa.validLength(global));
                 } finally {
                     if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionEnds();
                 }
@@ -2799,7 +2809,7 @@ public class Recognizer extends NeuralNetworkApi {
         } else {
             if (spec != null) android.util.Log.i("speculate", "miss: " + (token == speculatedToken ? "stopped meanwhile" : "voice came after it") + ", heard again");
             try {
-                r = parakeet.transcribe(ParakeetJa.tailPad(global) ? ParakeetJa.padded(d.data, ParakeetJa.TAIL_PAD_MILLIS) : d.data);
+                r = parakeet.transcribeTail(d.data, ParakeetJa.tailPad(global), ParakeetJa.validLength(global));
             } finally {
                 if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionEnds();
             }

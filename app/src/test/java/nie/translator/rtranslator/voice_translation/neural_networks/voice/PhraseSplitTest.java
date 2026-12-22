@@ -249,6 +249,14 @@ public class PhraseSplitTest {
         yes(PhraseSplit.dropOverlap("ベッドに移乗してから食事をします", "ベッドにもどります").equals("ベッドにもどります"),
                 "words far from the end are not the lead-in");
         yes(PhraseSplit.dropOverlap(null, "あいう").equals("あいう") && PhraseSplit.dropOverlap("あいう", "") .isEmpty(), "empty sides");
+        // magi.428 (capPartJoin): a part cut at the cap holds its last sentence
+        String[] cs = PhraseSplit.capSplit("今日は晴れです。午後から散歩に行って。");
+        yes(cs != null && cs[0].equals("今日は晴れです。") && cs[1].equals("午後から散歩に行って"), "cap: earlier sentences now, the last held without its 。");
+        cs = PhraseSplit.capSplit("午後から散歩に行って。");
+        yes(cs != null && cs[0].isEmpty() && cs[1].equals("午後から散歩に行って"), "cap: one sentence held whole");
+        cs = PhraseSplit.capSplit("お元気ですか？まだ寒い");
+        yes(cs != null && cs[0].equals("お元気ですか？") && cs[1].equals("まだ寒い"), "cap: a question mark ends a sentence");
+        yes(PhraseSplit.capSplit("お元気ですか？") == null && PhraseSplit.capSplit("。") == null && PhraseSplit.capSplit(null) == null, "cap: nothing to hold");
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

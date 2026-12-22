@@ -1623,6 +1623,8 @@ public class Translator extends NeuralNetworkApi {
                 nie.translator.rtranslator.jane.PlamoTranslator pt = plamoTranslator;
                 if (pt != null) pt.setTightJaCap(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
                         .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.TIGHT_JA_CAP_KEY, false));   //magi.351
+                if (pt != null) pt.setOneExample(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                        .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.ONE_EXAMPLE_KEY, false));   //magi.428
                 if (pt != null) pt.setShortHistory(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
                         .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.SHORT_HISTORY_KEY, false));   //magi.363
                 if (pt != null) pt.setCountingFix(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
