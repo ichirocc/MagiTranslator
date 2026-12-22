@@ -1,0 +1,117 @@
+package nie.translator.rtranslator.jane;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * ふだんの言葉の用語のヒント。PLaMo が訳せない体・物・人・食べ物などの言葉に、訳を用語として添える（読ませる文は変えない）。
+ * 言葉は resources/jane/hint_words.tsv。音声認識の優先語には入れない（terms_extra_ne_ja.tsv と同じ理由: 800 語の枠を取るため）。
+ * 用語集と利用者の辞書にある言葉は、そちらを使う。
+ */
+public final class HintWords {
+    private HintWords() {}
+
+    static final int MAX = 8;
+    private static final String RESOURCE = "/jane/hint_words.tsv";
+    // 今日銀行に行く: the word before is a time word, so 銀行 is a word of its own
+    private static final String TIME = "今日|明日|昨日|毎日|今朝|毎朝|今晩|毎晩|昨夜|今夜|午前|午後|先日|今週|先週|来週|毎週|今月|先月|来月|今年|去年|来年|時|分|頃|前|後|回|度";
+    // 森さん, 桃ちゃん, アリさん: a name, not the wood, the peach or the ant
+    private static final String TITLE = "さん|さま|様|氏|君|くん|ちゃん|殿|先生";
+    private static final Pattern HAN = Pattern.compile("\\p{IsHan}"), KATAKANA = Pattern.compile("[\\u30A1-\\u30FAー]");
+
+    private static final class Word {
+        final String key, target;
+        final Pattern p;
+        Word(String key, String target, Pattern p) { this.key = key; this.target = target; this.p = p; }
+    }
+
+    private static volatile Map<String, List<Word>> words;   // "ja>ne": longest first
+
+    /** {@code terms} and the hints for the everyday words of {@code text}; {@code terms} itself when there is none. */
+    public static List<Glossary.Term> add(String src, String tgt, String text, List<Glossary.Term> terms) {
+        if (text == null || text.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.hintWords", "true"))) return terms;
+        List<Word> list = words().get(src + ">" + tgt);
+        if (list == null) return terms;
+        String t = Normalizer.normalize(text, Normalizer.Form.NFC);
+        StringBuilder work = new StringBuilder(t);
+        // a span that is a term already (車椅子) is not read again for a shorter word (椅子)
+        if (terms != null) for (Glossary.Term g : terms)
+            for (int i = g.source.isEmpty() ? -1 : t.indexOf(g.source); i >= 0; i = t.indexOf(g.source, i + g.source.length())) blank(work, i, i + g.source.length());
+        List<int[]> at = new ArrayList<>();
+        List<Glossary.Term> found = new ArrayList<>();
+        String key = key(src, t);
+        for (Word w : list) {
+            if (!key.contains(w.key)) continue;   // cheap test before the regex
+            Matcher m = w.p.matcher(work);
+            if (!m.find()) continue;
+            at.add(new int[]{m.start(), found.size()});
+            found.add(Glossary.Term.hint(m.group(), w.target));
+            do blank(work, m.start(), m.end()); while (m.find());
+        }
+        if (found.isEmpty()) return terms;
+        at.sort(Comparator.comparingInt(a -> a[0]));   // in the order of the text
+        List<Glossary.Term> out = terms == null ? new ArrayList<>() : new ArrayList<>(terms);
+        for (int[] a : at.subList(0, Math.min(MAX, at.size()))) out.add(found.get(a[1]));
+        return out;
+    }
+
+    /** what the cheap test compares: Vietnamese without case, ँ/ं as one (they are interchangeable in nepaliWord) */
+    private static String key(String lang, String s) { return lang.equals("vi") ? s.toLowerCase(Locale.ROOT) : s.replace('ँ', 'ं'); }
+
+    private static void blank(StringBuilder b, int from, int to) { for (int i = from; i < to; i++) b.setCharAt(i, '\u0000'); }
+
+    private static Map<String, List<Word>> words() {
+        Map<String, List<Word>> w = words;
+        if (w != null) return w;
+        w = new HashMap<>();
+        try (InputStream in = HintWords.class.getResourceAsStream(RESOURCE)) {
+            if (in != null) {
+                BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+                for (String line; (line = r.readLine()) != null; ) {
+                    if (line.isEmpty() || line.startsWith("#")) continue;
+                    String[] c = Normalizer.normalize(line, Normalizer.Form.NFC).split("\t", -1);
+                    if (c.length < 6) continue;
+                    put(w, "ja>ne", c[0], c[1]);
+                    put(w, "ja>vi", c[0], c[2]);
+                    put(w, "ne>ja", c[4], c[3]);
+                    put(w, "vi>ja", c[5], c[3]);
+                }
+            }
+        } catch (IOException e) {
+            w.clear();   // the translation goes on without hints
+        }
+        for (List<Word> l : w.values()) l.sort(Collections.reverseOrder(Comparator.comparingInt(x -> x.key.length())));
+        words = w;
+        return w;
+    }
+
+    private static void put(Map<String, List<Word>> w, String way, String forms, String target) {
+        if (forms.equals("-") || target.equals("-")) return;
+        String lang = way.substring(0, 2);
+        for (String f : forms.split("\\|")) w.computeIfAbsent(way, k -> new ArrayList<>()).add(new Word(key(lang, f), target, pattern(lang, f)));
+    }
+
+    /** The word on its own: 椅子 not in 車椅子, スイカ not in スイカズラ, 桃 not in 桃さん, đùi not in a longer word. */
+    static Pattern pattern(String lang, String form) {
+        if (lang.equals("ne")) return Glossary.nepaliWord(form);
+        String q = Pattern.quote(form);
+        if (lang.equals("vi")) return Pattern.compile("(?<![\\p{L}\\p{M}])" + q + "(?![\\p{L}\\p{M}])", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        String first = form.substring(0, 1), last = form.substring(form.length() - 1);
+        String before = HAN.matcher(first).matches() ? "(?:(?<!\\p{IsHan})|(?<=" + TIME + "))" : KATAKANA.matcher(first).matches() ? "(?<![\\u30A1-\\u30FA・ー])" : "";
+        String after = HAN.matcher(form).matches() ? "(?!\\p{IsHan}|" + TITLE + ")" : HAN.matcher(last).matches() ? "(?!\\p{IsHan})" : KATAKANA.matcher(last).matches() ? "(?![\\u30A1-\\u30FA・ー]|" + TITLE + ")" : "";
+        return Pattern.compile(before + q + after);
+    }
+}

@@ -45,8 +45,13 @@ public final class FixedTerms {
             new Rule("vi", "ja", "(?<!\\p{L})[Hh]ôm kìa(?!\\p{L})", "さきおととい"), new Rule("vi", "ja", "(?<!\\p{L})[Nn]gày kìa(?!\\p{L})", "しあさって"),
     };
 
-    /** {@code terms} and the hints for the fixed expressions of {@code text}; {@code terms} itself when there is none. */
+    /** {@code terms} and the hints for the fixed expressions and the everyday words ({@link HintWords}) of {@code text};
+     *  {@code terms} itself when there is none. */
     public static List<Glossary.Term> add(String src, String tgt, String text, List<Glossary.Term> terms) {
+        return HintWords.add(src, tgt, text, addFixed(src, tgt, text, terms));
+    }
+
+    private static List<Glossary.Term> addFixed(String src, String tgt, String text, List<Glossary.Term> terms) {
         if (text == null || text.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.fixedTerms", "true"))) return terms;
         List<Glossary.Term> out = null;
         for (Rule r : RULES) {

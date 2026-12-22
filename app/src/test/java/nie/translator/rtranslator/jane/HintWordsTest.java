@@ -1,0 +1,105 @@
+package nie.translator.rtranslator.jane;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/** Plain Java, run by the release workflow: the hints for everyday words the model does not know (HintWords) */
+public class HintWordsTest {
+    static int failures = 0;
+
+    static void eq(String got, String want, String what) {
+        boolean ok = java.util.Objects.equals(want, got);
+        System.out.println((ok ? "ok   " : "FAIL ") + what + " -> " + got);
+        if (!ok) failures++;
+    }
+
+    static String hints(String src, String tgt, String text) {
+        StringBuilder b = new StringBuilder();
+        for (Glossary.Term t : HintWords.add(src, tgt, text, new ArrayList<>())) b.append(b.length() > 0 ? " " : "").append(t.source).append('=').append(t.target);
+        return b.toString();
+    }
+
+    /** every line of the list: six columns, the right script in each, no spelling twice in one direction */
+    static void list() throws java.io.IOException {
+        int lines = 0;
+        Set<String> seen = new HashSet<>();
+        List<String> bad = new ArrayList<>();
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(HintWords.class.getResourceAsStream("/jane/hint_words.tsv"), StandardCharsets.UTF_8))) {
+            for (String line; (line = r.readLine()) != null; ) {
+                if (line.isEmpty() || line.startsWith("#")) continue;
+                lines++;
+                String[] c = line.split("\t", -1);
+                if (c.length != 6) { bad.add(line); continue; }
+                boolean ok = !UserDictionary.hasDevanagari(c[0] + c[2] + c[3] + c[5]);
+                for (int k : new int[]{1, 4}) for (String f : c[k].split("\\|")) ok &= f.equals("-") || UserDictionary.hasDevanagari(f);
+                // spellings need a translation, and a translation needs spellings
+                ok &= c[0].equals("-") == (c[1].equals("-") && c[2].equals("-"));
+                ok &= c[3].equals("-") == (c[4].equals("-") && c[5].equals("-"));
+                for (int k : new int[]{0, 4, 5}) for (String f : c[k].split("\\|"))
+                    ok &= f.equals("-") || (!f.trim().isEmpty() && f.equals(f.trim()) && seen.add(k + f));
+                // a one-syllable Vietnamese word and a two-kana Japanese word are parts of too many other words
+                for (String f : c[0].split("\\|")) ok &= !f.matches("[ぁ-ん]{1,2}");
+                if (!ok) bad.add(line);
+            }
+        }
+        eq(bad.toString(), "[]", "the list is well formed");
+        eq(String.valueOf(lines > 50), "true", "lines: " + lines);
+    }
+
+    public static void main(String[] args) throws Exception {
+        list();
+        String[][] terms = {
+            {"ja", "ne", "歯ぐきが腫れて、松葉杖が必要です。", "歯ぐき=गिजा 松葉杖=बैसाखी"},
+            {"ja", "vi", "歯茎から血が出ます。", "歯茎=nướu"},
+            {"ne", "ja", "नाइटो दुख्छ।", "नाइटो=おへそ"},
+            {"ne", "ja", "पैतालामा चोट लाग्यो।", "पैताला=足の裏"},
+            {"vi", "ja", "Tôi bị đau đùi.", "đùi=太もも"},
+            // a time word in front is another word, 椅子 in 車椅子 is not a word of its own
+            {"ja", "ne", "明日兄が来ます。", "兄=दाजु"},
+            {"ja", "ne", "曾祖母の話です。", ""},
+            {"ja", "ne", "ボーナスが出ました。フォークリフトの免許です。", ""},
+            // one kanji with さん is a name
+            {"ja", "ne", "桃さんが桃を食べました。", "桃=आरु"},
+            {"ja", "ne", "アリさんの部屋にアリがいます。", "アリ=कमिला"},
+            {"ja", "ne", "桃ちゃんは元気です。", ""},
+            // the longer word: the eardrum, Mongolia, a chicken leg
+            {"ne", "ja", "कानको पर्दा दुख्छ।", "कानको पर्दा=鼓膜"},
+            {"vi", "ja", "Tôi đến từ Mông Cổ.", "Mông Cổ=モンゴル"},
+            {"ja", "ne", "妻の姉と兄が来ました。", "妻の姉=जेठी सासू 兄=दाजु"},
+            {"vi", "ja", "Chiếc ô tô màu đỏ và chiếc ô màu xanh.", "Chiếc ô tô=車 chiếc ô=傘"},
+            {"ja", "ne", "", ""},
+            {"en", "ja", "a fork", ""},
+        };
+        for (String[] p : terms) eq(hints(p[0], p[1], p[2]), p[3], p[0] + ">" + p[1] + " " + p[2]);
+        // the glossary's own entry for the same words is kept instead
+        List<Glossary.Term> own = new ArrayList<>();
+        own.add(Glossary.Term.hint("松葉杖", "बैसाखी लौरो"));
+        eq(String.valueOf(HintWords.add("ja", "ne", "松葉杖です。", own) == own), "true", "the glossary's entry is kept");
+        eq(String.valueOf(HintWords.add("ja", "ne", "今日は寒いです。", own) == own), "true", "no word: the same list");
+        eq(FixedTerms.add("ja", "ne", "明後日、松葉杖を返します。", new ArrayList<>()).toString(), "[明後日=पर्सि?, 松葉杖=बैसाखी?]", "together with the fixed expressions");
+        StringBuilder many = new StringBuilder();
+        for (String w : new String[]{"松葉杖", "補聴器", "絆創膏", "綿棒", "毛布", "電球", "財布", "体温計", "救急箱", "太もも"}) many.append(w).append("、");
+        eq(String.valueOf(HintWords.add("ja", "ne", many.toString(), null).size()), String.valueOf(HintWords.MAX), "no more than " + HintWords.MAX);
+        // the app's own check lets the right translation pass: だれ in よだれ, 日本 in 昨日本屋, न- of the shin
+        String[][] right = {
+            {"これはよだれですか。", "यो र्‍याल हो?", "ne", ""}, {"これはだれですか。", "यो र्‍याल हो?", "ne", "WH_LOST"},
+            {"नलिहाड दुख्छ।", "すねが痛いです。", "ja", ""}, {"नदुख्ने भयो।", "痛いです。", "ja", "NEGATION_LOST"},
+            {"हिजो किताब पसल गएको थिएँ।", "昨日本屋に行きました。", "ja", ""}, {"जापानी रक्सी मन पर्छ।", "日本酒が好きです。", "ja", ""},
+            {"हिजो किन्डरगार्टेन गएको थिएँ।", "昨日幼稚園に行きました。", "ja", ""}, {"हिजो पसल गएको थिएँ।", "昨日、日本に行きました。", "ja", "PLACE_ADDED"},
+        };
+        for (String[] r : right) {
+            StringBuilder hard = new StringBuilder();
+            for (TranslationValidator.Issue i : JaNeTranslator.validate(r[0], r[1], new ArrayList<>(), r[2])) if (i.hard) hard.append(i.kind);
+            eq(hard.toString(), r[3], "check: " + r[0] + " -> " + r[1]);
+        }
+        System.setProperty("jane.hintWords", "false");
+        eq(hints("ja", "ne", "松葉杖"), "", "hints off");
+        System.out.println(failures == 0 ? "ALL OK" : failures + " FAILED");
+        if (failures > 0) System.exit(1);
+    }
+}
