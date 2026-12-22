@@ -10,9 +10,15 @@ import java.util.*;
  * - 大きな数: दुई सय तीन हजार -> 203000、साढे तीन लाख -> 350000、डेढ सय -> 150（整数になるときだけ。ならない・並びがおかしい
  *   （दुई करोड करोड）ときは語のまま。数字と सय などが混ざった形は出さない）
  * - 時刻: सवा/साढे/पौने + 数 + बजे -> 2:15 / 2:30 / 1:45 बजे、डेढ बजे -> 1:30 बजे、अढाई बजे -> 2:30 बजे
- * - 時刻でない半端（सवा दुई घण्टा, डेढ घण्टा, अढाई किलो）は語のまま残す（1.5 にすると「1時間半」と照合できず、検査が NUMBER_LOST にした）
+ * - 4 分の 1 の半端（सवा・पौने・पौन）は、長さ・重さ・量・金額でも数字へ。モデルはほぼ全部まちがえる（सवा दुई किलो -> 82キロ、
+ *   पौन घण्टा -> 56時間。54 文で 2 文しか合わず、数字にすると 54 文とも合う。2026-12-23 測定）:
+ *   सवा दुई घण्टा -> 2 घण्टा 15 मिनेट、पौन घण्टा -> 45 मिनेट、सवा दुई किलो -> 2.25 किलो、सवा सय -> 125。日・週・月・年は語のまま
+ * - 時刻でないほかの半端（साढे तीन घण्टा, डेढ घण्टा, अढाई किलो）は語のまま残す（モデルは正しく訳す。1.5 にすると「1時間半」と
+ *   照合できず、検査が NUMBER_LOST にした）。体温だけは数字にする（साढे सैंतीस डिग्री を 35.5度 と訳した）-> 37.5 डिग्री
+ * - モデルが読みちがえる数の言い方（2026-12-23 測定）: आठ बज्न दस मिनेट बाँकी -> 7:50 बजे、तीन चौथाइ -> 3/4、अठतीस दशमलव दुई -> 38.2、
+ *   एक सय चालीस नब्बे（血圧の話のとき）-> 140/90、पाँच गते -> 5 गते、आधा लिटर -> 500 मिलिलिटर
  * - デーヴァナーガリー数字 ०-९ -> 0-9。U+200C/U+200D は取り除く
- * 1 桁の数（एक, छ など）は単独では変換しない（छ は「〜です」とも読めるため）。
+ * 1 桁の数（एक, छ など）は単独では変換しない（छ は「〜です」とも読めるため）。同じ理由で、दुई सय छ（200 です）の छ も数に足さない。
  * 語の切れ目はデーヴァナーガリーの文字（ダンダ । ॥ は除く）と数字で判定する。正規表現の繰り返しを使わず Java で走査し、例外は出さない。
  * Generated from ColabMagi pipeline _NE_NUM_WORDS_11_99 (2026-12-21).
  */
@@ -154,7 +160,13 @@ public final class NeNumberNormalizer {
     // सत्र is also "session/term": a number only before one of these (or a scale word)
     private static final String[] UNITS = {"मिनेट", "मिनट", "घण्टा", "घन्टा", "घंटा", "सेकेन्ड", "दिन", "हप्ता", "वर्ष", "बर्ष", "साल",
             "महिना", "जना", "वटा", "ओटा", "पटक", "रुपैयाँ", "रुपियाँ", "बजे", "किलो", "ग्राम", "लिटर", "मिलि", "मिटर", "प्रतिशत", "डिग्री", "गते"};
+    // a quarter more or less of these is written out in digits (an ending may be written on: घण्टासम्म)
+    private static final String[] HOURS = {"घण्टा", "घन्टा", "घंटा"};
+    private static final String[] MEASURES = {"किलो", "लिटर", "मिटर", "ग्राम", "केजी", "डिग्री"};
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100), LIMIT = new BigDecimal("1e15");
+    private static final BigDecimal QUARTER = new BigDecimal("0.25");
+    private static final String[] PRESSURE = {"रक्तचाप", "प्रेसर", "बिपी", "बीपी"};
+    private static final Set<String> POINT = new HashSet<>(Arrays.asList("दशमलव", "पोइन्ट", "प्वाइन्ट", "पोइण्ट"));
 
     /** The ne->ja hook of both engines: normalised unless -Djane.neNumbers=false, the raw text on any failure. */
     public static String forNeJa(String t) {
@@ -229,6 +241,23 @@ public final class NeNumberNormalizer {
         return 0;
     }
 
+    /**
+     * {@code n} and {@code q} quarters (1, 2 or -1) of {@code unit}: सवा दुई घण्टा -> 2 घण्टा 15 मिनेट, पौने एक घण्टाको -> 45 मिनेटको,
+     * सवा दुई किलो -> 2.25 किलो. A half only of a temperature (साढे सैंतीस डिग्री was read as 35.5 -> 37.5 डिग्री): the model reads
+     * साढे तीन घण्टा, अढाई किलो as they are. Null for any other unit or number.
+     */
+    private static String quarter(BigDecimal n, int q, String unit) {
+        String hs = whole(n);
+        if (unit == null || hs == null || hs.length() > 3 || n.signum() <= 0 || (q == 2 && !unit.startsWith("डिग्री"))) return null;
+        for (String h : HOURS)
+            if (unit.startsWith(h)) {
+                int m = Integer.parseInt(hs) * 60 + q * 15;
+                return (m >= 60 ? m / 60 + " " + h + " " : "") + m % 60 + " मिनेट" + unit.substring(h.length());
+            }
+        for (String u : MEASURES) if (unit.startsWith(u)) return n.add(QUARTER.multiply(BigDecimal.valueOf(q))).stripTrailingZeros().toPlainString() + " " + unit;
+        return null;
+    }
+
     /** डेढ 1.5, अढाई 2.5 */
     private static BigDecimal halfWord(String t) {
         if (t.equals("डेढ")) return new BigDecimal("1.5");
@@ -275,9 +304,21 @@ public final class NeNumberNormalizer {
         String[] repl = new String[w];   // the replacement of words k..runEnd[k]
         int[] runEnd = new int[w];
         int[] last = new int[1];
+        boolean pressure = false;   // the text speaks of blood pressure
+        for (String t : tok) for (String p : PRESSURE) if (t.startsWith(p)) pressure = true;
         for (int k = 0; k < w; k++) {
             String next = k + 1 < w && joined[k + 1] ? tok[k + 1] : null;
+            int until = phrase(tok, joined, k, pressure, repl);
+            if (until >= k) { runEnd[k] = until; k = until; continue; }
             int q = fractionQuarters(tok[k]);
+            if (next != null && number(next) == null && (q == 1 || q == -1 || tok[k].equals("पौन"))) {
+                // no number of its own: सवा घण्टा = one and a quarter, पौन किलो = three quarters, सवा सय = 125
+                String r = quarter(BigDecimal.ONE, q == 1 ? 1 : -1, next);
+                last[0] = k + 1;
+                if (r == null && q == 1 && scale(next) > 0) r = big(tok, joined, k, QUARTER.add(BigDecimal.ONE), last);
+                if (r != null) { repl[k] = r; runEnd[k] = last[0]; k = last[0]; }
+                continue;
+            }
             BigDecimal half = halfWord(tok[k]);
             if (q != 0 || half != null) {
                 int numAt = q != 0 ? k + 1 : k;
@@ -296,6 +337,8 @@ public final class NeNumberNormalizer {
                     k = numAt;
                     continue;
                 }
+                String part = quarter(q != 0 ? v : BigDecimal.valueOf(half.intValue()), q != 0 ? q : 2, after);   // डेढ = one and two quarters
+                if (part != null) { repl[k] = part; runEnd[k] = numAt + 1; k = numAt + 1; continue; }
                 BigDecimal first = q != 0 ? v.add(BigDecimal.valueOf(q).divide(BigDecimal.valueOf(4))) : v;
                 String r = big(tok, joined, numAt, first, last);
                 if (r != null) { repl[k] = r; runEnd[k] = last[0]; }
@@ -320,6 +363,62 @@ public final class NeNumberNormalizer {
             k = runEnd[k];
         }
         return out.append(s, pos, n).toString();
+    }
+
+    /** word k when only white space stands between it and word k-1, "" otherwise */
+    private static String at(String[] tok, boolean[] joined, int k) { return k > 0 && k < tok.length && joined[k] ? tok[k] : ""; }
+
+    /** the value of a whole number of at most three digits from word k (एक सय चालीस = 140), its last word in end[0]; -1 when there is none */
+    private static int small(String[] tok, boolean[] joined, int k, int[] end) {
+        if (k >= tok.length || (k > 0 && !joined[k])) return -1;
+        String r = number(tok[k]) == null && attachedNumber(tok[k]) == null ? null : big(tok, joined, k, null, end);
+        if (r == null) {
+            if (end[0] >= k || number(tok[k]) == null) return -1;
+            r = whole(number(tok[k]));
+            end[0] = k;
+        }
+        return r == null || r.length() > 3 ? -1 : Integer.parseInt(r);
+    }
+
+    /**
+     * Set phrases that start at word k and that the model misreads; the replacement goes to repl[k]. Returns the last word
+     * of the phrase, -1 when there is none.
+     */
+    private static int phrase(String[] tok, boolean[] joined, int k, boolean pressure, String[] repl) {
+        String t = tok[k], n1 = at(tok, joined, k + 1);
+        if (t.equals("आधा") && n1.startsWith("लिटर")) { repl[k] = "500 मिलिलिटर" + n1.substring("लिटर".length()); return k + 1; }
+        int[] end = {-1};
+        int a = small(tok, joined, k, end), e = end[0];
+        if (a < 0) return -1;
+        String u = at(tok, joined, e + 1), u2 = at(tok, joined, e + 2);
+        if (a <= 10 && (u.startsWith("तारिख") || u.startsWith("गते"))) { repl[k] = String.valueOf(a); return e; }
+        if (a < 10 && (u.startsWith("चौथाइ") || u.startsWith("चौथाई") || u.startsWith("तिहाइ") || u.startsWith("तिहाई"))) {
+            int of = u.startsWith("चौ") ? 4 : 3;
+            if (a >= of) return -1;
+            repl[k] = a + "/" + of + u.substring(of == 4 ? "चौथाइ".length() : "तिहाइ".length());
+            return e + 1;
+        }
+        if (POINT.contains(u)) {   // अठतीस दशमलव दुई -> 38.2
+            BigDecimal f = u2.isEmpty() ? null : number(u2);
+            String fs = f == null ? null : whole(f);
+            if (fs == null || fs.length() > 2) return -1;
+            repl[k] = a + "." + fs;
+            return e + 2;
+        }
+        if (u.equals("बज्न") && a >= 1 && a <= 24) {   // आठ बज्न दस मिनेट बाँकी -> 7:50 बजे
+            int m = small(tok, joined, e + 2, end), z = end[0];
+            if (m < 1 || m > 59 || !at(tok, joined, z + 1).startsWith("मिनेट") || !at(tok, joined, z + 2).equals("बाँकी")) return -1;
+            repl[k] = (a == 1 ? 12 : a - 1) + ":" + (60 - m < 10 ? "0" : "") + (60 - m) + " बजे";
+            return z + 2;
+        }
+        if (pressure && a >= 60 && a <= 260) {   // एक सय चालीस नब्बे, एक सय चालीस बाइ नब्बे -> 140/90
+            boolean by = u.equals("बाइ") || u.equals("बाई") || u.equals("बाय");
+            int low = small(tok, joined, by ? e + 2 : e + 1, end);
+            if (low < 30 || low >= a || low > 160 || unitOrScale(at(tok, joined, end[0] + 1))) return -1;
+            repl[k] = a + "/" + low;
+            return end[0];
+        }
+        return -1;
     }
 
     /**
@@ -348,6 +447,7 @@ public final class NeNumberNormalizer {
                     attached = attachedScale(t);
                 }
                 if (lastNum) break;   // two numbers in a row: the number ended before
+                if (k > at && t.equals("छ") && !unitOrScale(k + 1 < tok.length && joined[k + 1] ? tok[k + 1] : null)) break;   // सुगर दुई सय छ = 200 (is), not 206
                 if (cur.signum() != 0) {
                     if (!hundred || units || v.compareTo(HUNDRED) >= 0) break;
                     cur = cur.add(v);

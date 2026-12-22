@@ -580,11 +580,14 @@ public class Translator extends NeuralNetworkApi {
         try {
             if (preparePlamo(model) == null || plamoEngine == null) return null;   //memory short
             long t0 = android.os.SystemClock.elapsedRealtime();
-            String prompt = nie.translator.rtranslator.jane.PlamoPrompt.build(src, tgt, text, null, jaViTerms(text, src), "ja".equals(tgt));
-            int maxTokens = 48 + 2 * text.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;   //bounds a looping output
+            //what the model reads: set phrases it misreads, written so that it reads them right (8時10分前 -> 7時50分, thứ ba -> thứ Ba)
+            String read = "ja".equals(src) ? nie.translator.rtranslator.jane.JaNumberPhrases.apply(text) : nie.translator.rtranslator.jane.ViNormalizer.forViJa(text);
+            String prompt = nie.translator.rtranslator.jane.PlamoPrompt.build(src, tgt, read, null,
+                    nie.translator.rtranslator.jane.FixedTerms.add(src, tgt, read, jaViTerms(read, src)), "ja".equals(tgt));
+            int maxTokens = 48 + 2 * read.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;   //bounds a looping output
             if ("ja".equals(tgt) && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
                     .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.TIGHT_JA_CAP_KEY, false))   //magi.351
-                maxTokens = nie.translator.rtranslator.jane.PlamoTranslator.maxTokens(text, true, true);
+                maxTokens = nie.translator.rtranslator.jane.PlamoTranslator.maxTokens(read, true, true);
             //magi.337: the times the Japanese says one phrase in a row (走る、走る、走る): the loop guard lets the Vietnamese repeat it
             String out = plamoEngine.complete(nie.translator.rtranslator.jane.PlamoTranslator.SLOT_RETRY, prompt, maxTokens,
                     draft == null ? null : part -> draft.accept(nie.translator.rtranslator.jane.PlamoPrompt.clean(
@@ -608,7 +611,7 @@ public class Translator extends NeuralNetworkApi {
             }
             //magi.300: a number of the Japanese lost in the Vietnamese (the check Nano's answers get): HY-MT instead
             if ("ja".equals(src)) {
-                String n = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViCheck.numbers(text, out);
+                String n = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViCheck.numbers(read, out);
                 if (!"ok".equals(n)) { Log.i("plamo_vi", n + ": HY-MT used"); return null; }
             }
             return out;

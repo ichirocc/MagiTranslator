@@ -1,0 +1,350 @@
+package nie.translator.rtranslator.jane;
+
+import java.math.BigDecimal;
+import java.text.Normalizer;
+import java.util.*;
+
+/**
+ * vi->ja 翻訳の直前の前処理。PLaMo が読みちがえる決まった言い方だけを、同じ意味で正しく訳せる書き方に直す
+ * （画面に出る原文は変えない）。いまの本番の翻訳モデルで測った結果（自作の文、2026-12-23）:
+ * - 曜日: thứ ba（火曜）を水曜、thứ tư（水曜）を木曜、thứ năm（木曜）を金曜と訳す（18 文で正解 2 文）。大文字の
+ *   thứ Ba なら 18 文とも正解。「3 番目」の thứ ba（lần thứ ba, mũi thứ ba）を大文字にすると逆にまちがえるので、
+ *   前後の語で曜日と分かるときだけ直す
+ * - 〜時〜分前: 2 giờ kém 10 を 2時40分・10時25分などと訳す（12 文で正解 0 文）。1 giờ 50 なら 12 文とも正解
+ * - キロ: hai cân を「2.5ポンド」「2つの体重計」、3 ký を「3900語」と訳す（24 文で正解 12 文）。kg なら 12 文とも正解
+ * - 数の言葉（11 以上）: chín mươi tám（98）を 80、một nghìn rưỡi（1500）を 15000 と訳す（22 文で正解 15 文）。数字なら
+ *   22 文とも正解。1〜10 は単独では直さない（năm は「年」、ba は「お父さん」でもあるため）
+ * 迷う形（hai trăm hai = 202 か 220、hai mươi mấy = 20 いくつ）は語のまま残す。正規表現の繰り返しを使わず、語に分けて判定する。
+ */
+public final class ViNormalizer {
+    private ViNormalizer() {}
+
+    private static final Map<String, Integer> DIGIT = new HashMap<>();
+    private static final Map<String, Long> SCALE = new HashMap<>();
+    private static final Map<String, String> WEEKDAY = new HashMap<>();
+    static {
+        String[][] d = {{"không", "0"}, {"một", "1"}, {"mốt", "1"}, {"hai", "2"}, {"ba", "3"}, {"bốn", "4"}, {"tư", "4"}, {"năm", "5"}, {"lăm", "5"},
+                {"nhăm", "5"}, {"sáu", "6"}, {"bảy", "7"}, {"bẩy", "7"}, {"tám", "8"}, {"chín", "9"}};
+        for (String[] x : d) DIGIT.put(x[0], Integer.valueOf(x[1]));
+        SCALE.put("nghìn", 1000L); SCALE.put("ngàn", 1000L); SCALE.put("triệu", 1000000L); SCALE.put("tỷ", 1000000000L); SCALE.put("tỉ", 1000000000L);
+        String[][] w = {{"hai", "Hai"}, {"ba", "Ba"}, {"tư", "Tư"}, {"năm", "Năm"}, {"sáu", "Sáu"}, {"bảy", "Bảy"}, {"bẩy", "Bảy"},
+                {"2", "Hai"}, {"3", "Ba"}, {"4", "Tư"}, {"5", "Năm"}, {"6", "Sáu"}, {"7", "Bảy"}};
+        for (String[] x : w) WEEKDAY.put(x[0], x[1]);
+    }
+    // the word before thứ ba when it is a weekday (vào thứ ba, sáng thứ ba, nghỉ thứ ba); any other word before it: the third of something
+    private static final Set<String> BEFORE_WEEKDAY = new HashSet<>(Arrays.asList("vào", "hôm", "sáng", "trưa", "chiều", "tối", "đêm", "khuya", "mỗi", "đến", "tới",
+            "từ", "và", "hoặc", "hay", "là", "nghỉ", "trực", "làm", "trước", "sau", "cả", "qua", "khoảng", "đúng", "ngay", "nay", "mai", "cuối", "hẹn", "khám", "tắm"));
+    // a word that is counted: lần thứ ba này is still the third time
+    private static final Set<String> COUNTED = new HashSet<>(Arrays.asList("lần", "người", "đứa", "con", "trai", "gái", "cháu", "ngày", "tháng", "tuần", "tầng", "mũi",
+            "liều", "viên", "cái", "phòng", "giường", "bữa", "ca", "bước", "điều", "câu", "số", "đứng", "xếp", "hạng"));
+    private static final Set<String> AFTER_WEEKDAY = new HashSet<>(Arrays.asList("tuần", "hàng", "hằng"));
+    private static final Set<String> KILO = new HashSet<>(Arrays.asList("cân", "ký", "kí"));
+    private static final BigDecimal HALF = new BigDecimal("0.5");
+    private static final BigDecimal MILLION = BigDecimal.valueOf(1_000_000);
+    // a number before one of these counts it: tháng hai lần (twice a month) is not February
+    private static final Set<String> AMOUNT = new HashSet<>(Arrays.asList("lần", "viên", "ngày", "buổi", "tuần", "kỳ", "tiếng", "giờ", "phút", "người", "cái", "đồng", "yên",
+            "nghìn", "ngàn", "triệu", "trăm", "mươi", "kg", "cân", "ký", "lít", "hôm", "bữa", "lượt"));
+
+    /** The vi->ja hook: normalised unless -Djane.viWords=false, the raw text on any failure. */
+    public static String forViJa(String t) {
+        if (t == null || !Boolean.parseBoolean(System.getProperty("jane.viWords", "true"))) return t;
+        return normalize(t);
+    }
+
+    /** Never throws: on any failure the text comes back as it was. */
+    public static String normalize(String text) {
+        if (text == null || text.isEmpty()) return text;
+        try {
+            String nfc = Normalizer.normalize(text, Normalizer.Form.NFC), t = new Run(nfc).result();
+            return t.equals(nfc) ? text : t;
+        } catch (RuntimeException e) {
+            return text;
+        }
+    }
+
+    /** One text split into words, with the words that are written anew. */
+    private static final class Run {
+        final String s;
+        final List<int[]> spans = new ArrayList<>();
+        final String[] tok;        // the words in lower case
+        final boolean[] joined;    // joined[k]: only white space between word k-1 and word k
+        final String[] repl;       // the replacement of words k..runEnd[k]
+        final int[] runEnd;
+        final int w;
+        int next;                  // the word after the number that number() has read
+
+        Run(String s) {
+            this.s = s;
+            int n = s.length();
+            for (int i = 0; i < n; ) {
+                if (!Character.isLetterOrDigit(s.charAt(i))) { i++; continue; }
+                int j = i;   // 38,5 and 1.000 stay one word
+                while (j < n && (Character.isLetterOrDigit(s.charAt(j)) || ((s.charAt(j) == '.' || s.charAt(j) == ',') && j + 1 < n && digit(s.charAt(j - 1)) && digit(s.charAt(j + 1))))) j++;
+                spans.add(new int[]{i, j});
+                i = j;
+            }
+            w = spans.size();
+            tok = new String[w]; joined = new boolean[w]; repl = new String[w]; runEnd = new int[w];
+            for (int k = 0; k < w; k++) {
+                tok[k] = s.substring(spans.get(k)[0], spans.get(k)[1]).toLowerCase(Locale.ROOT);
+                joined[k] = k > 0 && s.substring(spans.get(k - 1)[1], spans.get(k)[0]).trim().isEmpty();
+            }
+        }
+
+        static boolean digit(char c) { return c >= '0' && c <= '9'; }
+
+        /** word k when it follows word k-1 with only white space between, "" otherwise */
+        String at(int k) { return k > 0 && k < w && joined[k] ? tok[k] : ""; }
+
+        /** the word before word k, "" when k starts the text or follows a punctuation mark */
+        String before(int k) { return k > 0 && joined[k] ? tok[k - 1] : ""; }
+
+        void put(int from, int to, String text) {
+            boolean upper = Character.isUpperCase(s.charAt(spans.get(from)[0]));
+            repl[from] = upper ? text.substring(0, 1).toUpperCase(Locale.ROOT) + text.substring(1) : text;
+            runEnd[from] = to;
+        }
+
+        String result() {
+            boolean pressure = s.toLowerCase(Locale.ROOT).contains("huyết áp");
+            for (int k = 0; k < w; k++) {
+                if (weekday(k) || half(k) || date(k) || spoken(k)) { k = runEnd[k]; continue; }
+                BigDecimal v = number(k);
+                if (v == null) continue;
+                int e = next;   // the word after the number
+                if (clock(k, v, e) || kilo(k, v, e) || degrees(k, v, e) || share(k, v, e) || (pressure && pressure(k, v, e))) { k = runEnd[k]; continue; }
+                // one to ten, and a million and more (tám mươi triệu, một ngàn tỷ), are read right as words
+                boolean misread = (v.scale() > 0 || (v.compareTo(BigDecimal.TEN) > 0 && v.compareTo(MILLION) < 0)) && !SCALE.containsKey(at(e));
+                if (misread && !digit(tok[k].charAt(0))) put(k, e - 1, v.toPlainString().replace('.', ','));
+                k = e - 1;
+            }
+            StringBuilder b = new StringBuilder(s.length());
+            int from = 0;
+            for (int k = 0; k < w; k++) if (repl[k] != null) {
+                b.append(s, from, spans.get(k)[0]).append(repl[k]);
+                from = spans.get(runEnd[k])[1];
+                k = runEnd[k];
+            }
+            return from == 0 && b.length() == 0 ? s : b.append(s, from, s.length()).toString();
+        }
+
+        /** vào thứ ba -> vào thứ Ba; lần thứ ba, a "thứ ba," or "thứ ba là" of a list (first, second, third) stay */
+        boolean weekday(int k) {
+            if (!tok[k].equals("thứ") || k + 1 >= w || !joined[k + 1]) return false;
+            String day = WEEKDAY.get(tok[k + 1]);
+            if (day == null) return false;
+            String before = before(k), after = at(k + 2);
+            boolean listed = before.isEmpty();   // the first word of a sentence, or after a comma
+            if (listed && (s.contains("thứ nhất") || s.contains("Thứ nhất"))) return false;
+            // "Thứ ba, ..." and "Và thứ ba, ..." go through a list (third); after another weekday "và thứ tư," is Wednesday
+            int end = spans.get(k + 1)[1];
+            boolean comma = end < s.length() && (s.charAt(end) == ',' || s.charAt(end) == ':');
+            boolean paired = before.equals("và") && k >= 3 && repl[k - 3] != null && runEnd[k - 3] == k - 2;
+            if (comma && (listed || before.equals("và")) && !paired) return false;
+            if (before.equals("ngày") && before(k - 1).equals("vào") && !after.equals("sau")) before = "vào";   // vào ngày thứ ba
+            if (COUNTED.contains(before)) return false;
+            // after another word only with "of the week": lần nỗ lực thứ ba này is the third attempt
+            if (!listed && !BEFORE_WEEKDAY.contains(before) && !AFTER_WEEKDAY.contains(after)) return false;
+            put(k, k + 1, "thứ " + day);
+            return true;
+        }
+
+        /** nửa tiếng -> 30 phút, nửa cân -> 0,5 kg (hôm kia, ngày mốt ...: {@link FixedTerms}) */
+        boolean half(int k) {
+            if (k + 1 >= w || !joined[k + 1]) return false;
+            String a = tok[k], b = tok[k + 1], t = null;
+            if (a.equals("nửa") && (b.equals("tiếng") || (b.equals("giờ") && !Arrays.asList("sáng", "đêm", "chiều").contains(at(k + 2))))) t = "30 phút";
+            else if (a.equals("nửa") && KILO.contains(b)) t = "0,5 kg";   // a scale is cái cân
+            if (t == null) return false;
+            put(k, k + 1, t);
+            return true;
+        }
+
+        /** 2 giờ kém 10 -> 1 giờ 50 (southern: 2 giờ thiếu 10) */
+        boolean clock(int k, BigDecimal v, int e) {
+            if (!at(e).equals("giờ") || !(at(e + 1).equals("kém") || at(e + 1).equals("thiếu")) || at(e + 2).isEmpty()) return false;
+            BigDecimal m = number(e + 2);
+            if (m == null || v.scale() > 0 || m.scale() > 0) return false;
+            int h = v.intValue(), x = m.intValue(), end = next - 1;
+            if (h < 1 || h > 24 || x < 1 || x > 59) return false;
+            if (at(end + 1).equals("phút")) end++;
+            put(k, end, (h == 1 ? 12 : h - 1) + " giờ " + (60 - x));
+            return true;
+        }
+
+        /** hai cân rưỡi -> 2,5 kg, 48 ký -> 48 kg; cân nặng, cân lại (to weigh) stay */
+        boolean kilo(int k, BigDecimal v, int e) {
+            if (at(e).equals("lạng")) { put(k, e, v.multiply(BigDecimal.valueOf(100)).stripTrailingZeros().toPlainString() + " g"); return true; }
+            // cân bằng, cân đối, cân xứng, cân nhắc are words of their own (không cân xứng: not in proportion)
+            if (v.signum() == 0 || !KILO.contains(at(e)) || Arrays.asList("nặng", "đo", "lại", "thử", "điện", "bằng", "tên", "hiệu", "vào", "đối", "xứng", "nhắc").contains(at(e + 1))) return false;
+            int end = e;
+            if (Arrays.asList("lô", "gam", "gram").contains(at(e + 1))) end++;   // ký lô
+            if (at(end + 1).equals("rưỡi")) { v = v.add(HALF); end++; }
+            put(k, end, v.toPlainString().replace('.', ',') + " kg");
+            return true;
+        }
+
+        /** ba mươi tám độ hai -> 38,2 độ, 38 độ rưỡi -> 38,5 độ */
+        boolean degrees(int k, BigDecimal v, int e) {
+            if (!at(e).equals("độ") || v.scale() > 0 || v.intValue() < 30 || v.intValue() > 43) return false;
+            String d = at(e + 1);
+            Integer x = d.equals("rưỡi") ? Integer.valueOf(5) : d.length() == 1 && digit(d.charAt(0)) ? Integer.valueOf(d) : DIGIT.get(d);
+            if (x == null || AMOUNT.contains(at(e + 2))) return false;   // 38 độ hai lần: twice
+            put(k, e + 1, v.toPlainString() + "," + x + " độ");
+            return true;
+        }
+
+        /** ba phần tư -> 3/4 */
+        boolean share(int k, BigDecimal v, int e) {
+            if (!at(e).equals("phần") || v.scale() > 0 || v.intValue() >= 10) return false;
+            String d = at(e + 1);
+            Integer x = d.length() == 1 && digit(d.charAt(0)) ? Integer.valueOf(d) : d.equals("mười") ? Integer.valueOf(10) : DIGIT.get(d);
+            if (x == null || x <= v.intValue()) return false;
+            put(k, e + 1, v.toPlainString() + "/" + x);
+            return true;
+        }
+
+        /** huyết áp một trăm bốn mươi trên chín mươi -> 140/90 */
+        boolean pressure(int k, BigDecimal v, int e) {
+            if (!at(e).equals("trên") || v.scale() > 0 || v.intValue() < 60 || v.intValue() > 260) return false;
+            BigDecimal low = at(e + 1).isEmpty() ? null : number(e + 1);
+            if (low == null || low.scale() > 0 || low.intValue() < 30 || low.compareTo(v) >= 0) return false;
+            put(k, next - 1, v.toPlainString() + "/" + low.toPlainString());
+            return true;
+        }
+
+        /** the number of a day or a month at word k: 1..max, next = the word after it; 0 when there is none */
+        int small(int k, int max) {
+            BigDecimal v = at(k).isEmpty() ? null : number(k);
+            return v == null || v.scale() > 0 || v.compareTo(BigDecimal.valueOf(max)) > 0 ? 0 : v.intValue();
+        }
+
+        /** mùng năm tháng tư -> ngày 5 tháng 4, ngày mười lăm tháng sau -> ngày 15 của tháng sau, tháng ba -> tháng 3 */
+        boolean date(int k) {
+            String a = tok[k];
+            if (a.equals("mùng") || a.equals("mồng") || (a.equals("ngày") && !before(k).equals("mỗi"))) {
+                int d = small(k + 1, 31), e = next;
+                if (d == 0 || (a.equals("ngày") && !at(e).equals("tháng"))) return false;   // ngày ba lần: three times a day
+                String t = "ngày " + d;
+                if (at(e).equals("tháng")) {
+                    int m = small(e + 1, 12);
+                    if (m > 0 && !AMOUNT.contains(at(next))) { put(k, next - 1, t + " tháng " + m); return true; }
+                    if (Arrays.asList("sau", "trước", "tới", "này").contains(at(e + 1))) { put(k, e, t + " của tháng"); return true; }   // 1 tháng sau: in a month
+                }
+                put(k, e - 1, t);
+                return true;
+            }
+            if (!a.equals("tháng") || before(k).equals("ngày") || before(k).equals("mỗi") || before(k).equals("hàng") || before(k).equals("mấy")
+                    || before(k).equals("vài") || (k > 0 && joined[k] && (DIGIT.containsKey(tok[k - 1]) || tok[k - 1].equals("mười") || digit(tok[k - 1].charAt(0))))) return false;
+            int m = small(k + 1, 12);   // ba tháng hai lần, mỗi tháng hai lần: a number of months or times
+            if (m == 0 || digit(tok[k + 1].charAt(0)) || AMOUNT.contains(at(next))) return false;
+            put(k, next - 1, "tháng " + m);
+            return true;
+        }
+
+        /** a number said digit by digit: ba bảy độ -> 37 độ, sáu tám tuổi -> 68 tuổi (bảy tám tuổi: 78, or seven or eight) */
+        boolean spoken(int k) {
+            Integer a = DIGIT.get(tok[k]), b = DIGIT.get(at(k + 1));
+            if (a == null || b == null || a == 0 || b == a + 1 || !before(k).isEmpty() && DIGIT.containsKey(before(k))) return false;
+            boolean years = at(k + 2).equals("tuổi"), warm = a * 10 + b >= 34 && a * 10 + b <= 42, heat = warm && at(k + 2).equals("độ");
+            if (warm && at(k + 2).equals("phẩy") && DIGIT.containsKey(at(k + 3))) {   // ba tám phẩy hai
+                put(k, k + 3, a * 10 + b + "," + DIGIT.get(at(k + 3)));
+                return true;
+            }
+            if (!years && !heat) return false;
+            if (heat && degrees(k, BigDecimal.valueOf(a * 10 + b), k + 2)) return true;
+            put(k, k + 1, String.valueOf(a * 10 + b));
+            return true;
+        }
+
+        /** The number that starts at word k (next = the word after it), null when there is none or its reading is not certain. */
+        BigDecimal number(int k) {
+            next = k + 1;
+            if (k >= w) return null;
+            String t = tok[k];
+            if (digit(t.charAt(0))) {
+                int c = t.indexOf(',');
+                if (t.length() > 9 || !t.replace(",", "").chars().allMatch(x -> x >= '0' && x <= '9') || (c >= 0 && t.indexOf(',', c + 1) >= 0)) return null;
+                return new BigDecimal(t.replace(',', '.'));
+            }
+            long total = 0, last = Long.MAX_VALUE;
+            boolean scaled = false;
+            int j = k;
+            while (true) {
+                long v = below1000(j, scaled);
+                if (v == -2) return null;    // not certain
+                if (v < 0) break;
+                int e = next;
+                Long u = SCALE.get(at(e));
+                if (u == null) {
+                    if (scaled && v < 10 && !lead(j)) return null;   // hai nghìn hai: 2002 or 2200
+                    total += v;
+                    j = e;
+                    break;
+                }
+                if (u >= last) return null;
+                total += v * u;
+                last = u;
+                scaled = true;
+                j = e + 1;
+                if (at(j).equals("rưỡi")) { total += u / 2; j++; break; }
+                if (at(j).isEmpty()) break;
+            }
+            if (j == k || at(j).equals("mấy")) return null;
+            next = j;
+            if (!at(j).equals("phẩy")) return BigDecimal.valueOf(total);
+            StringBuilder point = new StringBuilder();   // ba mươi tám phẩy năm: 38,5
+            for (j++; DIGIT.containsKey(at(j)) && point.length() < 3; j++) point.append(DIGIT.get(at(j)));
+            next = j;
+            return point.length() == 0 || point.length() > 2 || DIGIT.containsKey(before(k)) ? null : new BigDecimal(total + "." + point);
+        }
+
+        boolean lead(int j) { return tok[j].equals("lẻ") || tok[j].equals("linh") || tok[j].equals("không"); }
+
+        /** 0..999 from word j (next = the word after it), -1: no number here, -2: a number of uncertain reading */
+        long below1000(int j, boolean afterScale) {
+            String a = j < w && (joined[j] || !afterScale) ? tok[j] : "";
+            if (afterScale && (a.equals("lẻ") || a.equals("linh"))) {
+                Integer d = DIGIT.get(at(j + 1));
+                next = j + 2;
+                return d == null ? -2 : d;
+            }
+            Integer d = DIGIT.get(a);
+            if (d != null && at(j + 1).equals("trăm") && !a.equals("mốt") && !a.equals("lăm") && !a.equals("nhăm") && !a.equals("tư")) {
+                long v = d * 100L;
+                int e = j + 2;
+                String b = at(e);
+                if (b.equals("rưỡi")) { next = e + 1; return v + 50; }
+                if (b.equals("lẻ") || b.equals("linh")) {
+                    Integer x = DIGIT.get(at(e + 1));
+                    next = e + 2;
+                    return x == null ? -2 : v + x;
+                }
+                long x = below100(e, true);
+                if (x >= 10) return v + x;
+                if (x >= 0 && !b.equals("năm")) return -2;   // một trăm hai: 102 or 120 (một trăm năm: a hundred years)
+                next = e;
+                return v;
+            }
+            return below100(j, afterScale);
+        }
+
+        long below100(int j, boolean needJoin) {
+            String a = j < w && (joined[j] || !needJoin) ? tok[j] : "", b = at(j + 1), c = at(j + 2);
+            if (a.equals("mười")) {   // mười năm: ten years, fifteen is mười lăm
+                Integer x = b.equals("năm") || b.equals("không") || b.equals("mốt") || b.equals("tư") ? null : DIGIT.get(b);
+                next = x == null ? j + 1 : j + 2;
+                return x == null ? 10 : 10 + x;
+            }
+            Integer d = DIGIT.get(a);
+            if (d == null || a.equals("mốt") || a.equals("lăm") || a.equals("nhăm")) return -1;
+            if (b.equals("mươi") && d >= 2 && !a.equals("tư")) {
+                Integer x = c.equals("năm") || c.equals("không") || c.equals("một") ? null : DIGIT.get(c);
+                next = x == null ? j + 2 : j + 3;
+                return d * 10 + (x == null ? 0 : x);
+            }
+            next = j + 1;
+            return d;
+        }
+    }
+}
