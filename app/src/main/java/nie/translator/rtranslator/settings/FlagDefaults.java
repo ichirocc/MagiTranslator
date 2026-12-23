@@ -42,7 +42,7 @@ public final class FlagDefaults {
             "jaBelowZero", "plamoBusyNoExamples", "voiceQueueDropStale", "ctcDigitFill",
             "plamoOneExample", "parakeetValidLength", "ctcOneCharTail", "capPartJoin",   //magi.428
             "jaPhrases", "fixedTerms",   //magi.432: merged on by default (PR #141); the button sets them back to on
-            "parakeetNe", "parakeetNeFirstDual",
+            "parakeetNe", "parakeetNeFirstDual", "vietAsr", "vietAsrFirstDual",
             "neRequests", "viWords",   //magi.435: always-on rewrites given a switch, on by default
     };
 

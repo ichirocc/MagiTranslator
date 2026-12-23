@@ -185,7 +185,7 @@ public class Global extends Application {
             android.content.SharedPreferences sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this);
             nie.translator.rtranslator.settings.AdoptedFlags.apply(sp);   //magi.182: A/B-adopted flags always on, retired ones held
             StringBuilder c = new StringBuilder("config");
-            for (String k : new String[]{"cpuSplitLanes", "cpuAdaptiveShare", "cpuThreadBudget", "countingFix", "numberRepair", "jaBelowZero", "jaPhrases", "fixedTerms", "neRequests", "viWords", "ctcDigitFill", "plamoBusyNoExamples", "plamoOneExample", "parakeetValidLength", "ctcOneCharTail", "capPartJoin", "voiceQueueDropStale", "geluNeon", "npuEncoder", "npuStage1", "micNoiseSuppressor", "micVoiceRecognition", "micBeamform", "markRecognition", "parakeetJa", "parakeetNameBoost", "asrContextTerms", "parakeetTailPad", "parakeetParallel", "parakeetFirstDual", "dualGuard", "latencyGuards", "speculateAsr", "speculateStabilityLog", "parakeetNative", "parakeetShadowJa", "parakeetNe", "parakeetNeFirstDual", "earlySourceBubble", "instantRow", "instantRowText", "plamoViDraft", "whisperReducedRam", "walkieTalkieAutoTTS", "isMicAutomatic",
+            for (String k : new String[]{"cpuSplitLanes", "cpuAdaptiveShare", "cpuThreadBudget", "countingFix", "numberRepair", "jaBelowZero", "jaPhrases", "fixedTerms", "neRequests", "viWords", "ctcDigitFill", "plamoBusyNoExamples", "plamoOneExample", "parakeetValidLength", "ctcOneCharTail", "capPartJoin", "voiceQueueDropStale", "geluNeon", "npuEncoder", "npuStage1", "micNoiseSuppressor", "micVoiceRecognition", "micBeamform", "markRecognition", "parakeetJa", "parakeetNameBoost", "asrContextTerms", "parakeetTailPad", "parakeetParallel", "parakeetFirstDual", "dualGuard", "latencyGuards", "speculateAsr", "speculateStabilityLog", "parakeetNative", "parakeetShadowJa", "parakeetNe", "parakeetNeFirstDual", "vietAsr", "vietAsrFirstDual", "earlySourceBubble", "instantRow", "instantRowText", "plamoViDraft", "whisperReducedRam", "walkieTalkieAutoTTS", "isMicAutomatic",
                     "saveRecognitionAudio", "sceneLog", "sceneControl", "gateDenoised", "plamoShortHistory", "plamoTightJaCap", "plamoBusyLastTurn", "jaTransferContext", "parakeetSoundTerms", "parakeetCtcCheck", "asrCompareTail", "asrTopicTerms", "logConversationText", "geminiJaAsr", "androidJaAsr", "asrCompareJa", "abCompareAsr", "abCompareTranslation", "abCompareMic", "dualCutInput", "geminiViAsr", "nanoJaNe", "nanoJaVi", "jaFixDraft"}) {
                 Object v = sp.getAll().get(k);
                 c.append(' ').append(k).append('=').append(v == null ? "default" : v);
@@ -607,6 +607,22 @@ public class Global extends Application {
                         true,
                         true)
         });
+    }
+
+    /** Vietnamese speech recognition by VietASR (Apache-2.0): four files of its publisher in files/VietASR/, which
+     *  Recognizer uses for Vietnamese (setting vietAsr) */
+    public DownloadGroupInfo getVietAsrDownloadInfo(){
+        String dir = getFilesDir().getAbsolutePath() + "/VietASR/";
+        return new DownloadGroupInfo(new DownloadInfo[]{
+                vietAsrFile("VietASR_encoder.int8.onnx", dir, 69215),
+                vietAsrFile("VietASR_decoder.int8.onnx", dir, 1278),
+                vietAsrFile("VietASR_joiner.int8.onnx", dir, 1009),
+                vietAsrFile("VietASR_tokens.txt", dir, 25)
+        });
+    }
+
+    private static DownloadInfo vietAsrFile(String name, String dir, long kb){
+        return new DownloadInfo(name, nie.translator.rtranslator.downloader.ModelSources.directUrl(name), dir, kb, name.endsWith(".onnx"), false);
     }
 
     /** PLaMo 3 Translate (GGUF), downloaded from the publisher (never mirrored, see ModelSources.directUrl). */

@@ -25,6 +25,8 @@ pub mod jni_plamo;
 pub mod jni_npu;
 #[cfg(feature = "jni")]
 pub mod jni_parakeet;
+#[cfg(feature = "jni")]
+pub mod jni_zipformer;
 pub mod marian;
 pub mod bergamot;
 pub mod onnx;

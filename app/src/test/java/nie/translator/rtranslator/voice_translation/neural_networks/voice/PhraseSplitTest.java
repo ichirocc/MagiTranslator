@@ -122,6 +122,10 @@ public class PhraseSplitTest {
         yes(PhraseSplit.fitsPartLength("あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもや", 72000, 16000), "magi.426: 36 letters over 4.5 s fit");
         yes(!PhraseSplit.fitsPartLength("1987年(昭和62年)4月1日 東京都交通局の駅", 16000, 16000), "magi.426: 25 letters over 1 s do not");
         yes(!PhraseSplit.fitsPartLength("あいう", 0, 16000), "magi.426: length unknown: not kept");
+        String quick = "Hôm qua bác bị ngã trong nhà tắm nhưng bây giờ thì không đau nữa";   //50 letters, said in 3 s
+        yes(!PhraseSplit.fitsPartLength(quick, 48000, 16000) && PhraseSplit.fitsPartLength(quick, 48000, 16000, PhraseSplit.MAX_VI_LETTERS_PER_SECOND),
+                "Vietnamese spoken quickly (17 letters a second) fits by its own rate");
+        yes(!PhraseSplit.fitsPartLength(quick, 32000, 16000, PhraseSplit.MAX_VI_LETTERS_PER_SECOND), "25 letters a second do not");
         yes(!PhraseSplit.idleTooLong(t + 5 * 60_000, t, t - 1000), "5 min without speech (pocket): listening goes on");
         yes(PhraseSplit.idleTooLong(t + PhraseSplit.KEEP_LISTENING_IDLE_MILLIS + 1, t, t - 1000), "10 min without speech: ends");
         yes(PhraseSplit.idleTooLong(t + PhraseSplit.KEEP_LISTENING_IDLE_MILLIS + 1, 0, t), "nothing said since the start: ends after 10 min");

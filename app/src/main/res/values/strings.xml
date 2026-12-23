@@ -280,6 +280,12 @@
     <string name="preference_description_parakeet_ne">Used once it is downloaded. Off: the previous model (Whisper)</string>
     <string name="preference_title_parakeet_ne_first_dual">Tell Nepali from Japanese with the new model</string>
     <string name="preference_description_parakeet_ne_first_dual">With Japanese and Nepali, a voice that is not clearly Japanese is heard by the new Nepali model first: text means Nepali, no text means Japanese. Off: Whisper decides, as before</string>
+    <string name="title_viet_asr">Vietnamese speech recognition</string>
+    <string name="description_viet_asr">VietASR, a public model for Vietnamese only (zzasdf/viet_iter3_pseudo_label, Apache-2.0). In the same test it got 7.6% of the words wrong in read speech, 13.8% in medical talk and 10.0% in dialects (the built-in Whisper 21.2%, 38.5% and 27.2%). It writes no punctuation and no capitals. Used for Vietnamese automatically once downloaded (no restart needed). With the setting "Hear Vietnamese with the new model" off, the built-in Whisper is used again.</string>
+    <string name="preference_title_viet_asr">Hear Vietnamese with the new model</string>
+    <string name="preference_description_viet_asr">Used once it is downloaded. Off: the built-in model (Whisper)</string>
+    <string name="preference_title_viet_asr_first_dual">Tell Vietnamese from Japanese with the new model</string>
+    <string name="preference_description_viet_asr_first_dual">With Japanese and Vietnamese, a voice that is not clearly Japanese is heard by the new Vietnamese model first: three or more clear words mean Vietnamese. Otherwise Whisper decides, as before. Off: Whisper always decides</string>
     <string name="title_whisper_ne">Nepali speech recognition</string>
     <string name="description_whisper_ne">Whisper fine-tuned for Nepali (devrahulbanjara/whisper-small-nepali, Apache-2.0). The built-in model often writes Nepali as Hindi-like words; this model fixes that (test character error rate 26.8%, versus 33.0% for the previous Nepali model). Used automatically for Nepali once downloaded.</string>
     <string name="plamo_license_title">PLaMo Community License</string>

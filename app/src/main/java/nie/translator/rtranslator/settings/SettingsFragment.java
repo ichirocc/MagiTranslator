@@ -505,7 +505,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     //call the base onViewCreated, the only place androidx binds the screen), so the greying is applied by hand.
     //{dependent, parent}, parents first; both rows of a pair are in the same file
     static final String[][] DEPENDENCIES = {{"speculateAsr", "parakeetFirstDual"}, {"speculateStabilityLog", "speculateAsr"}, {"instantRowText", "instantRow"},
-            {"parakeetNeFirstDual", "parakeetFirstDual"}};
+            {"parakeetNeFirstDual", "parakeetFirstDual"}, {"vietAsrFirstDual", "parakeetFirstDual"}};
 
     /** a dependent row is usable only while its parent switch is on and usable (as androidx's dependency does) */
     private void applyDependencies() {

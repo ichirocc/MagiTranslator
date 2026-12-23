@@ -113,10 +113,10 @@ pub fn voice(pcm: &[f32]) -> f64 {
 }
 
 impl Zipformer {
-    pub fn load(dir: &str) -> Result<Zipformer, String> {
-        let d = std::path::Path::new(dir);
-        let path = |f: &str| d.join(f).to_string_lossy().into_owned();
-        let tokens = std::fs::read_to_string(d.join("tokens.txt")).map_err(|e| format!("tokens.txt: {e}"))?;
+    /// `prefix`: what the names of the four files in `dir` start with (VietASR_encoder.int8.onnx: "VietASR_")
+    pub fn load(dir: &str, prefix: &str) -> Result<Zipformer, String> {
+        let path = |f: &str| std::path::Path::new(dir).join(format!("{prefix}{f}")).to_string_lossy().into_owned();
+        let tokens = std::fs::read_to_string(path("tokens.txt")).map_err(|e| format!("tokens.txt: {e}"))?;
         let mut vocab = Vec::new();
         for (i, line) in tokens.lines().enumerate() {
             let (piece, id) = line.rsplit_once(' ').ok_or_else(|| format!("tokens.txt line {}: no number", i + 1))?;

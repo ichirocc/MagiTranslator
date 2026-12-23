@@ -52,6 +52,13 @@
             android:summary="@string/preference_description_parakeet_ne_first_dual"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="vietAsrFirstDual"
+            android:defaultValue="true"
+            android:dependency="parakeetFirstDual"
+            android:title="@string/preference_title_viet_asr_first_dual"
+            android:summary="@string/preference_description_viet_asr_first_dual"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="speculateAsr"
             android:defaultValue="false"
             android:dependency="parakeetFirstDual"
@@ -176,6 +183,12 @@
         android:title="@string/settings_section_vi"
         android:layout="@layout/preference_category_magi"
         app:iconSpaceReserved="false">
+        <androidx.preference.SwitchPreference
+            android:key="vietAsr"
+            android:defaultValue="true"
+            android:title="@string/preference_title_viet_asr"
+            android:summary="@string/preference_description_viet_asr"
+            app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="geminiViAsr"
             android:defaultValue="true"
