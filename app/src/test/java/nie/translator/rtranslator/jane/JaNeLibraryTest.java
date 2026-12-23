@@ -821,6 +821,9 @@ public class JaNeLibraryTest {
         yes(!TranslationValidator.validateJaToNe("眠れませんでした。", "निदाउन सकिनँ।", null).toString().contains("PAST_LOST"), "सकिनँ is past");
         yes(!TranslationValidator.validateJaToNe("昨日は何もしませんでした。", "मैले हिजो केही गरिनँ।", null).toString().contains("PAST_LOST"), "गरिनँ is past");
         yes(TranslationValidator.validateJaToNe("昨日、お金を渡しました。", "म पैसा दिनँ।", null).toString().contains("PAST_LOST"), "दिनँ (I do not give) is not past");
+        //magi.432 review: the present negative after द (गर्दिनँ, जान्दिनँ) is not past
+        yes(TranslationValidator.validateJaToNe("昨日、それをしました。", "म त्यो गर्दिनँ।", null).toString().contains("PAST_LOST"), "गर्दिनँ is not past");
+        yes(TranslationValidator.validateJaToNe("昨日知りました。", "म जान्दिनँ।", null).toString().contains("PAST_LOST"), "जान्दिनँ is not past");
         yes(PhraseBook.keyNe("तपाईंलाई कस्तो छ?").equals(PhraseBook.keyNe("तपाइँलाई कस्तो छ")), "ne phrase key folds candrabindu and long/short i");
         // audit 2026-11-30: a negative number keeps its sign; decimals before a multiplier word; questions in phrase keys
         eq("-5度です。", JaNeTranslator.finishJa("-5度です。"), "minus sign of a leading number is kept");

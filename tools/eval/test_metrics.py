@@ -163,6 +163,9 @@ class ValidatorPortTest(unittest.TestCase):
         self.assertNotIn("PAST_LOST", self.kinds("眠れませんでした。", "निदाउन सकिनँ।", "ja-ne"))
         self.assertNotIn("PAST_LOST", self.kinds("昨日は何もしませんでした。", "मैले हिजो केही गरिनँ।", "ja-ne"))
         self.assertIn("PAST_LOST", self.kinds("昨日、お金を渡しました。", "म पैसा दिनँ।", "ja-ne"))
+        # magi.432 review: the present negative after द (गर्दिनँ, जान्दिनँ) is not past
+        self.assertIn("PAST_LOST", self.kinds("昨日、それをしました。", "म त्यो गर्दिनँ।", "ja-ne"))
+        self.assertIn("PAST_LOST", self.kinds("昨日知りました。", "म जान्दिनँ।", "ja-ne"))
 
     def test_ja_ne_agreement(self):
         self.assertEqual(self.kinds("先生はもう帰られました。", "तपाईँको शिक्षक घरमा हुनुहुन्छ।", "ja-ne"), ["PAST_LOST"])
