@@ -24,11 +24,6 @@ The optional Nepali speech recognition model (Parakeet_ne) is the Nepali part of
 further for MagiTranslator on FLEURS (CC BY 4.0), OpenSLR 54 and 43 (CC BY-SA 4.0), the noise part of MUSAN (CC BY 4.0) and
 synthetic speech. The license and the sources are in the model file (Parakeet_ne/LICENSE.txt).
 
-Tatoeba
-The optional "Tatoeba" sentence-pair database (downloaded only when the user turns it on in the model manager)
-contains sentences and translations from Tatoeba (https://tatoeba.org), licensed under Creative Commons
-Attribution 2.0 France (CC BY 2.0 FR, https://creativecommons.org/licenses/by/2.0/fr/).
-
 KANJIDIC2
 The readings of the kanji used to put care terms right by their sound (rtranslator-native/data/kanji_yomi.tsv) are
 taken from KANJIDIC2 (https://www.edrdg.org/wiki/index.php/KANJIDIC_Project), the property of the Electronic

@@ -43,6 +43,7 @@ public final class FlagDefaults {
             "plamoOneExample", "parakeetValidLength", "ctcOneCharTail", "capPartJoin",   //magi.428
             "jaPhrases", "fixedTerms",   //magi.432: merged on by default (PR #141); the button sets them back to on
             "parakeetNe",
+            "neRequests", "viWords",   //magi.435: always-on rewrites given a switch, on by default
     };
 
     /**

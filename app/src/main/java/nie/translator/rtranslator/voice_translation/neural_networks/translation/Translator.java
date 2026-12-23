@@ -55,7 +55,6 @@ import ai.onnxruntime.OrtSession;
 import nie.translator.rtranslator.Global;
 import nie.translator.rtranslator.R;
 import nie.translator.rtranslator.tools.gui.messages.Message;
-import nie.translator.rtranslator.databases.tatoeba.LinksData;
 import nie.translator.rtranslator.tools.CustomLocale;
 import nie.translator.rtranslator.tools.ErrorCodes;
 import nie.translator.rtranslator.tools.MemoryGuard;
@@ -228,16 +227,16 @@ public class Translator extends NeuralNetworkApi {
     private LanguageResourcesManager languageResourcesManager;
 
 
-    public Translator(@NonNull Global global, int mode, boolean useMozillaForVoiceTranslation, boolean useTatoeba, boolean useTranslationDicts, GeneralListener initListener) {
+    public Translator(@NonNull Global global, int mode, boolean useMozillaForVoiceTranslation, boolean useTranslationDicts, GeneralListener initListener) {
         this.global = global;
         mainHandler = new android.os.Handler(Looper.getMainLooper());
         initializeNllbLanguagesCodes(global);
         initializeHyLanguagesInfo(global);
 
-        setTranslationStatus(mode, useMozillaForVoiceTranslation, useTatoeba, useTranslationDicts, initListener);
+        setTranslationStatus(mode, useMozillaForVoiceTranslation, useTranslationDicts, initListener);
     }
 
-    public void setTranslationStatus(int modelMode, boolean useMozillaForVoiceTranslation, boolean useTatoeba, boolean useTranslationDicts, GeneralListener listener){
+    public void setTranslationStatus(int modelMode, boolean useMozillaForVoiceTranslation, boolean useTranslationDicts, GeneralListener listener){
         final Thread t = new Thread("textTranslation") {
             public void run() {
                 //the model switch closes and creates the sessions a translation uses: never while one runs
@@ -300,10 +299,10 @@ public class Translator extends NeuralNetworkApi {
                     //Order translationLock -> langResourcesLock, as in the translation path.
                     synchronized (langResourcesLock) {
                         if(languageResourcesManager == null) {
-                            languageResourcesManager = new LanguageResourcesManager(global, mode == MOZILLA, useMozillaForVoiceTranslation, useTatoeba, useTranslationDicts,
+                            languageResourcesManager = new LanguageResourcesManager(global, mode == MOZILLA, useMozillaForVoiceTranslation, useTranslationDicts,
                                     firstTextLanguage, secondTextLanguage, firstLanguage, secondLanguage);
                         }else{
-                            languageResourcesManager.setStatus(mode == MOZILLA, useMozillaForVoiceTranslation, useTatoeba, useTranslationDicts,
+                            languageResourcesManager.setStatus(mode == MOZILLA, useMozillaForVoiceTranslation, useTranslationDicts,
                                     firstTextLanguage, secondTextLanguage, firstLanguage, secondLanguage, language);
                         }
                     }
@@ -325,16 +324,6 @@ public class Translator extends NeuralNetworkApi {
 
     // ===== MagiTranslator: Japanese <-> Nepali direct translation =====
     private static final int JA_NE_BEAM_SIZE = 4;
-    /**
-     * Whether the phrase book (built-in phrases and the user's dictionaries) has this sentence; true while it is not
-     * built yet (the first ja<->ne request builds it), so Tatoeba never takes the place of a phrase book entry.
-     */
-    private boolean inPhraseBook(String text, CustomLocale in) {
-        nie.translator.rtranslator.jane.PhraseBook pb = janePhraseBook;
-        if (pb == null) return true;
-        return "ja".equals(in.getCode()) ? pb.lookupJaNe(text) != null : pb.lookupNeJa(text) != null;
-    }
-
     private static boolean isJaNePair(CustomLocale in, CustomLocale out) {
         String a = in.getCode(), b = out.getCode();
         return ("ja".equals(a) && "ne".equals(b)) || ("ne".equals(a) && "ja".equals(b));
@@ -1641,6 +1630,11 @@ public class Translator extends NeuralNetworkApi {
                         .getBoolean("jaPhrases", true)));
                 System.setProperty("jane.fixedTerms", String.valueOf(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
                         .getBoolean("fixedTerms", true)));
+                //magi.435: NeRequests / ViNormalizer (and ViRequests through it) read these properties; on unless switched off
+                System.setProperty("jane.neRequests", String.valueOf(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                        .getBoolean("neRequests", true)));
+                System.setProperty("jane.viWords", String.valueOf(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                        .getBoolean("viWords", true)));
                 if (!stale && pt != null && textToTranslate != null && languageInput != null && languageOutput != null
                         && ("ja".equals(languageInput.getCode()) || "ne".equals(languageInput.getCode()))
                         && ("ja".equals(languageOutput.getCode()) || "ne".equals(languageOutput.getCode()))
@@ -1729,7 +1723,6 @@ public class Translator extends NeuralNetworkApi {
     public abstract static class TranslateListener extends TranslatorListener {
         public static enum ResultType {
             NORMAL,
-            TATOEBA,
             DICTIONARY
         }
         public abstract void onTranslatedText(String textToTranslate, String translatedText, @Nullable String[] synonyms, long resultID, boolean isFinal, ResultType resultType, CustomLocale inputLanguage, CustomLocale outputLanguage);
@@ -2018,7 +2011,6 @@ public class Translator extends NeuralNetworkApi {
             if(saveResults) {
                 lastInputText = new GuiMessage(new Message(global, shownText), inputLanguage, outputLanguage, false, true);
             }
-            boolean isTatoebaResult = false;  //will be true and remain true is one of the splits of the text is translated by tatoeba
             boolean isDictionaryResult = false;  //will be true and remain true only if all the splits of the text are translated by a dictionary
             String[] synonyms = null;
 
@@ -2030,10 +2022,7 @@ public class Translator extends NeuralNetworkApi {
             //MagiTranslator: ja<->ne with PLaMo first, before a model is chosen (and loaded): when PLaMo translates,
             //Madlad is neither required nor loaded (REMAINING 21). Only when PLaMo cannot (not installed, license,
             //CPU, error) the path below runs, and that path still needs Madlad for Nepali.
-            //Tatoeba's Japanese <-> Nepali pairs (Tatoeba files Nepali as npi, see LanguageResourcesManager.tatoebaCode):
-            //a sentence found as it is gives its translation, unless the phrase book (built-in and the user's
-            //dictionaries) has it, which wins (applied on the PLaMo path below)
-            //setting nanoJaNe: Gemini Nano starts at once on AICore, beside the Tatoeba / phrase book lookups below (CPU);
+            //setting nanoJaNe: Gemini Nano starts at once on AICore, beside the phrase book lookups below (CPU);
             //collected after them, cancelled when they answer
             //magi.180: not for the draft of a jaFixDraft utterance: Gemini Nano is proofreading the same sentence on AICore
             //at that moment, and the two calls ran one after the other there (the draft waited, or timed out to PLaMo,
@@ -2041,18 +2030,11 @@ public class Translator extends NeuralNetworkApi {
             //translated after the proofreading, when AICore is free, and may use Nano.
             final Plan nanoPlan = activePlan;
             final boolean proofreadingNow = nanoPlan != null && nanoPlan.draftOnly;
-            //magi.266: Tatoeba first (a hash lookup): a sentence it answers no longer starts Nano only to cancel it
-            String tatoebaJaNe = null;
-            if (isJaNePair(inputLanguage, outputLanguage) && global.isUseTatoeba() && !inPhraseBook(textToTranslate, inputLanguage)) {
-                tatoebaJaNe = performTatoebaTranslation(textToTranslate, inputLanguage, outputLanguage);
-                if (tatoebaJaNe != null && tatoebaJaNe.trim().isEmpty()) tatoebaJaNe = null;
-                if (tatoebaJaNe != null) isTatoebaResult = true;
-            }
             java.util.concurrent.Future<String> nanoJob = null;
             //magi.236: a sentence of the phrase book is answered from it at once: Nano is not started for it (it was started,
             //took AICore and the nano-jane lane, and was cancelled a moment later)
             boolean phraseHit = janePhraseBook != null && janePhraseBook.lookupJaNe(textToTranslate) != null;
-            if ("ja".equals(inputLanguage.getCode()) && "ne".equals(outputLanguage.getCode()) && !proofreadingNow && !phraseHit && tatoebaJaNe == null
+            if ("ja".equals(inputLanguage.getCode()) && "ne".equals(outputLanguage.getCode()) && !proofreadingNow && !phraseHit
                     && nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.enabled(global)) {
                 java.util.List<String> terms = new java.util.ArrayList<>(), required = new java.util.ArrayList<>();
                 nanoTerms(textToTranslate, terms, required);
@@ -2060,7 +2042,7 @@ public class Translator extends NeuralNetworkApi {
             }
             //magi.163, setting nanoJaVi: Japanese <-> Vietnamese by Gemini Nano before HY-MT (NanoViCheck decides)
             java.util.concurrent.Future<String> nanoViJob = null;
-            //desk review magi.164: a whole-sentence hit of the user's dictionaries or Tatoeba wins, as on the HY-MT path;
+            //desk review magi.164: a whole-sentence hit of the user's dictionaries wins, as on the HY-MT path;
             //magi.267: looked up before Nano starts (it was started on AICore and cancelled when they answered)
             final boolean jaViPair = ("ja".equals(inputLanguage.getCode()) && "vi".equals(outputLanguage.getCode()))
                     || ("vi".equals(inputLanguage.getCode()) && "ja".equals(outputLanguage.getCode()));
@@ -2073,17 +2055,16 @@ public class Translator extends NeuralNetworkApi {
             if (viPhraseHit) {
                 android.util.Log.i("nano_javi", "phrase book hit: Nano not started");
             } else if (jaViPair && nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.enabled(global)
-                    && ((global.isUseTranslationDictionaries() && performDictionaryTranslation(textToTranslate, inputLanguage, outputLanguage) != null)
-                    || (global.isUseTatoeba() && performTatoebaTranslation(textToTranslate, inputLanguage, outputLanguage) != null))) {
-                android.util.Log.i("nano_javi", "dictionary / Tatoeba hit: Nano not started");
+                    && global.isUseTranslationDictionaries() && performDictionaryTranslation(textToTranslate, inputLanguage, outputLanguage) != null) {
+                android.util.Log.i("nano_javi", "dictionary hit: Nano not started");
             } else if (nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.enabled(global)) {
                 nanoViJob = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.start(textToTranslate, inputLanguage.getCode(), outputLanguage.getCode(),
                         nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints.withDefaults(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints.KEY, "")));   //magi.165: registered names
             }
             String nanoJaNe = null;
             if (nanoJob != null) {
-                //those win; an unloaded phrase book does not stop Nano (inPhraseBook answers true then, to keep Tatoeba out)
-                if (tatoebaJaNe != null || (janePhraseBook != null && janePhraseBook.lookupJaNe(textToTranslate) != null)) nanoJob.cancel(true);
+                //the phrase book wins; an unloaded phrase book does not stop Nano
+                if (janePhraseBook != null && janePhraseBook.lookupJaNe(textToTranslate) != null) nanoJob.cancel(true);
                 else {
                     try {
                         nanoJaNe = nanoJob.get(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.timeoutMs() + 500, java.util.concurrent.TimeUnit.MILLISECONDS);
@@ -2121,7 +2102,7 @@ public class Translator extends NeuralNetworkApi {
             //magi.378 (desk check of the A/B): PLaMo's own time, for speed_vs_nano and the A/B line. From the start of the
             //request it also held the wait for a Nano answer that did not come (ja->ne up to 6.5 s), counted as PLaMo's
             long plamoMs = -1;
-            final boolean plamoTried = tatoebaJaNe == null && !nanoUsed && isJaNePair(inputLanguage, outputLanguage) && nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir()) != null;
+            final boolean plamoTried = !nanoUsed && isJaNePair(inputLanguage, outputLanguage) && nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir()) != null;
             if (plamoTried) {
                 //drafts: shown at once with this result's ID (isFinal=false) and replaced by the checked result;
                 //at most one update per 100 ms
@@ -2151,13 +2132,12 @@ public class Translator extends NeuralNetworkApi {
                 ticket.throwIfCancelled();
             }
             //magi.294: Japanese <-> Vietnamese not answered by Nano or the phrase table: PLaMo before HY-MT; the user's
-            //dictionaries and Tatoeba still win (looked up as on the HY-MT path)
+            //dictionaries still win (looked up as on the HY-MT path)
             if (jaViPair && !nanoUsed && plamoDirect == null && !plamoForJaVi()) {   //magi.296: why HY-MT translates
                 Log.i("plamo_vi", "PLaMo not used: " + plamoViStatus());
             }
             if (jaViPair && !nanoUsed && plamoDirect == null && plamoForJaVi()
-                    && !(global.isUseTranslationDictionaries() && performDictionaryTranslation(textToTranslate, inputLanguage, outputLanguage) != null)
-                    && !(global.isUseTatoeba() && performTatoebaTranslation(textToTranslate, inputLanguage, outputLanguage) != null)) {
+                    && !(global.isUseTranslationDictionaries() && performDictionaryTranslation(textToTranslate, inputLanguage, outputLanguage) != null)) {
                 long plamoT0 = System.currentTimeMillis();
                 //magi.414 (setting plamoViDraft): the text is shown while it is written, under this result's ID
                 //(isFinal=false), as the ja<->ne drafts above: not an empty one, none after a cancel, one per 100 ms.
@@ -2190,9 +2170,7 @@ public class Translator extends NeuralNetworkApi {
                 }
                 ticket.throwIfCancelled();
             }
-            if (tatoebaJaNe != null) {
-                finalResult = tatoebaJaNe;
-            } else if (nanoJaNe != null) {
+            if (nanoJaNe != null) {
                 finalResult = nanoJaNe;
                 nie.translator.rtranslator.jane.PlamoTranslator pt = plamoTranslator;
                 if (pt != null && nanoJob != null) pt.addTurnJaNe(textToTranslate, nanoJaNe);   //ja->ne only (not a Nano ja<->vi answer)   //PLaMo's next reply sees this turn
@@ -2339,16 +2317,8 @@ public class Translator extends NeuralNetworkApi {
                     }
                     if(finalSplitResult == null) {
                         isDictionaryResult = false;  //if this split is not translated by a dictionary we set isDictionaryResult to false
-                        if (global.isUseTatoeba()) {
-                            finalSplitResult = performTatoebaTranslation(textSplit.get(i), inputLanguage, outputLanguage);
-                        }
-
-                        if (finalSplitResult == null) {
-                            //we execute translation of the current split using Neural Network
-                            finalSplitResult = performNNTextTranslation(textSplit.get(i), joinedStringOutput, inputLanguage, outputLanguage, beamSize, saveResults, responseListener);
-                        } else {
-                            isTatoebaResult = true;
-                        }
+                        //we execute translation of the current split using Neural Network
+                        finalSplitResult = performNNTextTranslation(textSplit.get(i), joinedStringOutput, inputLanguage, outputLanguage, beamSize, saveResults, responseListener);
                     }else{
                         //we set isDictionary only if all the previous splits has been translated by the dictionary or if this is the first split
                         if(i==0 || isDictionaryResult){
@@ -2384,15 +2354,8 @@ public class Translator extends NeuralNetworkApi {
                     }
                 }
                 if(finalResult == null) {
-                    if (global.isUseTatoeba()) {
-                        finalResult = performTatoebaTranslation(textToTranslate, inputLanguage, outputLanguage);
-                    }
                     synchronized (langResourcesLock) {
-                        if (finalResult == null) {
-                            finalResult = BergamotTranslator.translateMultiple(new String[]{textToTranslate}, inputLanguage, outputLanguage)[0];
-                        } else {
-                            isTatoebaResult = true;
-                        }
+                        finalResult = BergamotTranslator.translateMultiple(new String[]{textToTranslate}, inputLanguage, outputLanguage)[0];
                     }
                 }else{
                     isDictionaryResult = true;
@@ -2404,7 +2367,7 @@ public class Translator extends NeuralNetworkApi {
             android.util.Log.i("metrics", "translation id=" + nie.translator.rtranslator.tools.PrivacyLog.id(textToTranslate) + " pair=" + inputLanguage.getCode() + "->" + outputLanguage.getCode()
                     + " ms=" + (System.currentTimeMillis() - initTime) + " in_chars=" + (textToTranslate == null ? 0 : textToTranslate.length())
                     + " out_chars=" + (finalResult == null ? -1 : finalResult.length())
-                    + " engine=" + (isTatoebaResult ? "tatoeba" : nanoUsed ? "nano" : plamoViUsed ? "plamo_vi" : plamoTried && plamoDirect != null ? "plamo_first" : isDictionaryResult ? "dictionary"
+                    + " engine=" + (nanoUsed ? "nano" : plamoViUsed ? "plamo_vi" : plamoTried && plamoDirect != null ? "plamo_first" : isDictionaryResult ? "dictionary"
                             //magi.172: HY-MT and Bergamot were logged as madlad
                             : performMode == HY_MT ? "hymt" : performMode == MOZILLA ? "bergamot" : "madlad"));
             //magi.320: is PLaMo as fast as Gemini Nano? Per pair, the mean ms per input character of each engine on this
@@ -2457,8 +2420,6 @@ public class Translator extends NeuralNetworkApi {
             TranslateListener.ResultType resultType;
             if(isDictionaryResult){
                 resultType = TranslateListener.ResultType.DICTIONARY;
-            } else if(isTatoebaResult) {
-                resultType = TranslateListener.ResultType.TATOEBA;
             } else {
                 resultType = TranslateListener.ResultType.NORMAL;
             }
@@ -2485,44 +2446,6 @@ public class Translator extends NeuralNetworkApi {
             //Java heap exhausted (large beams / long input): report it instead of killing the translation thread
             postFailure(ticket, responseListener, TranslationEngineErrorCode.OUT_OF_MEMORY);
         }
-    }
-
-    @Nullable
-    private String performTatoebaTranslation(String text, CustomLocale inputLanguage, CustomLocale outputLanguage){
-        synchronized (langResourcesLock) {
-            LinksData.DataMap linksContainer = languageResourcesManager.getTatoebaLinks().getOrDefault(inputLanguage.getISO3Language() + "-" + outputLanguage.getISO3Language(), null);
-            String normalizedText = TextTools.normalizeText(text);
-            String hash = Tools.shake256Hex(normalizedText, 8);
-            if (linksContainer != null) {
-                long initTime = System.currentTimeMillis();
-                LinksData.PairList links = linksContainer.getDataMap().getOrDefault(hash, null);
-                if (links != null) {
-                    int[] srcIds = new int[links.getItemsCount()];
-                    int[] tgtIds = new int[links.getItemsCount()];
-                    int count = 0;
-                    for (LinksData.Pair pair : links.getItemsList()) {
-                        srcIds[count] = pair.getSrcSentence();
-                        tgtIds[count] = pair.getTgtSentence();
-                        count++;
-                    }
-                    String[] srcSentences = languageResourcesManager.getTatoebaDb().getSentences(srcIds);
-                    for (int j = 0; j < srcSentences.length; j++) {
-                        if (normalizedText.equalsIgnoreCase(TextTools.normalizeText(srcSentences[j]))) {
-                            String textResult = languageResourcesManager.getTatoebaDb().getSentence(tgtIds[j]);
-                            //mainHandler.post(() -> Toast.makeText(global, "Tatoeba sentence found: " + textResult, Toast.LENGTH_SHORT).show());
-                            android.util.Log.i("status_tatoeba", "Tatoeba sentence found: " + nie.translator.rtranslator.tools.PrivacyLog.text(textResult));
-                            android.util.Log.i("performance_tatoeba", "TATOEBA SEARCH DONE IN: " + (System.currentTimeMillis() - initTime) + "ms");
-                            return textResult;
-                        }
-                    }
-                } else {
-                    //mainHandler.post(() -> Toast.makeText(global, "Tatoeba sentence not found", Toast.LENGTH_SHORT).show());
-                    android.util.Log.i("status_tatoeba", "Tatoeba sentence not found");
-                }
-                android.util.Log.i("performance_tatoeba", "TATOEBA SEARCH DONE IN: " + (System.currentTimeMillis() - initTime) + "ms");
-            }
-        }
-        return null;
     }
 
     @Nullable
@@ -3637,17 +3560,6 @@ public class Translator extends NeuralNetworkApi {
                 return lang.equals(obj);
             }
             return super.equals(obj);
-        }
-    }
-
-    public static class TatoebaLinksContainer {
-        @Nullable
-        public LinksData.DataMap links;
-        public ArrayList<Global.RTranslatorMode> modes;
-
-        public TatoebaLinksContainer(@Nullable LinksData.DataMap links, ArrayList<Global.RTranslatorMode> modes){
-            this.links = links;
-            this.modes = modes;
         }
     }
 

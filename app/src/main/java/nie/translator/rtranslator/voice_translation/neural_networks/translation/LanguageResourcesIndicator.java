@@ -14,7 +14,6 @@ import nie.translator.rtranslator.tools.CustomLocale;
 public class LanguageResourcesIndicator {
     public enum ResourceType {
         MOZILLA,
-        TATOEBA,
         TRANSLATION_DICTIONARY
     }
     public CustomLocale[] textTranslationResources = new CustomLocale[2];

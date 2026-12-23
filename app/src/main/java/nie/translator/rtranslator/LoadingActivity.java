@@ -294,10 +294,6 @@ public class LoadingActivity extends GeneralActivity {
         if(translationMode != Translator.MOZILLA && global.isUseMozillaForVoiceTranslation() && !checkMozillaModelsPresence(downloadManager)){
             return false;
         }
-        // check of Tatoeba preference
-        if(global.isUseTatoeba() && !downloadManager.checkDownloadCompleted(global.getTatoebaDownloadInfo())){
-            return false;
-        }
         android.util.Log.i("performance", "checkIfResourcesPreferencesRespectDownloads done in: " + (System.currentTimeMillis() - initTime) + "ms");
         return true;
     }
@@ -345,13 +341,6 @@ public class LoadingActivity extends GeneralActivity {
             final SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
             SharedPreferences.Editor editor = sharedPreferences.edit();
             editor.putBoolean("useMozillaForVoiceTranslation", false);
-            editor.apply();
-        }
-        // eventual adaptation of Tatoeba preference
-        if(!downloadManager.checkDownloadCompleted(global.getTatoebaDownloadInfo())){
-            final SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
-            SharedPreferences.Editor editor = sharedPreferences.edit();
-            editor.putBoolean("useTatoeba", false);
             editor.apply();
         }
         global.reloadResourcePreferences();   //Global caches these settings: the Translator must see the corrected ones

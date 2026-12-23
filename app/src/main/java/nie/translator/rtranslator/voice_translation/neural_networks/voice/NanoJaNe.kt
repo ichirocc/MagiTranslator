@@ -29,7 +29,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Setting "nanoJaNe" (off by default): Japanese -> Nepali is translated by on-device Gemini Nano 4 or newer (Prompt API,
  * AICore) before PLaMo / the ja-ne library / Madlad. The answer is used only when it looks like Nepali (mostly
  * Devanagari, a sane length); otherwise, until the model is ready, on a timeout or an error, the existing path translates.
- * The phrase book and Tatoeba still come first (Translator). Log tag "nano_jane".
+ * The phrase book still comes first (Translator). Log tag "nano_jane".
  */
 object NanoJaNe {
     const val KEY = "nanoJaNe"

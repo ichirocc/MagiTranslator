@@ -190,8 +190,6 @@ public class TranslationFragment extends Fragment {
                         }
                         if(resultType == ResultType.DICTIONARY){
                             resultTypeText.setText(getString(R.string.dictionary));
-                        }else if(resultType == ResultType.TATOEBA){
-                            resultTypeText.setText("Tatoeba");  //this will not be a resource because the name is the same for all languages
                         }
                         animationResultType = animator.animateViewAppearance(activity, resultTypeText, new CustomAnimator.Listener() {
                             @Override

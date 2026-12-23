@@ -52,7 +52,6 @@ public class ModelManagerFragment extends Fragment {
         TRANSLATION_MODEL,
         MOZILLA_FOR_VOICE,
         WHISPER_RAM_REDUCTION,
-        TATOEBA,
         TRANSLATION_DICT
     }
     private static int WHISPER_RAM_CONSUMPTION_MB = 900;
@@ -60,7 +59,6 @@ public class ModelManagerFragment extends Fragment {
     private static int MOZILLA_RAM_CONSUMPTION_MB = 100;  //todo: measure it better
     private static int HY_RAM_CONSUMPTION_MB = 1900;
     private static int MADLAD_RAM_CONSUMPTION_MB = 1800;
-    private static int TATOEBA_RAM_CONSUMPTION_MB = 5;    //todo: measure it better
     private static int DICT_RAM_CONSUMPTION_MB = 140;
     private Activity activity;
     private Global global;
@@ -74,7 +72,6 @@ public class ModelManagerFragment extends Fragment {
     private RadioButton radioMadlad;
     private ResourceManagerView hyManagerView;
     private ResourceManagerView madladManagerView;
-    private ResourceManagerView tatoebaManagerView;
     private ResourceManagerView plamoManagerView;
     private ResourceManagerView whisperNeManagerView;
     private ResourceManagerView parakeetJaManagerView;   //magi.240
@@ -83,7 +80,6 @@ public class ModelManagerFragment extends Fragment {
     private SegmentProgressBar barRam;
     private SwitchCompat switchMozillaForVoiceModes;
     private SwitchCompat switchWhisperReducedRam;
-    private SwitchCompat switchTatoeba;
     private SwitchCompat switchTranslationDict;
     private TextView textRamUsage;
     private TextView textRamUsage2;
@@ -110,7 +106,6 @@ public class ModelManagerFragment extends Fragment {
         radioMadlad = view.findViewById(R.id.radioMadlad);
         hyManagerView = view.findViewById(R.id.modelHy);
         madladManagerView = view.findViewById(R.id.modelMadlad);
-        tatoebaManagerView = view.findViewById(R.id.resourceTatoeba);
         plamoManagerView = view.findViewById(R.id.resourcePlamo);
         whisperNeManagerView = view.findViewById(R.id.resourceWhisperNe);
         parakeetJaManagerView = view.findViewById(R.id.resourceParakeetJa);
@@ -119,7 +114,6 @@ public class ModelManagerFragment extends Fragment {
         barRam = view.findViewById(R.id.barRam);
         switchMozillaForVoiceModes = view.findViewById(R.id.switchMozillaForVoiceModes);
         switchWhisperReducedRam = view.findViewById(R.id.switchWhisperReducedRam);
-        switchTatoeba = view.findViewById(R.id.switchTatoeba);
         switchTranslationDict = view.findViewById(R.id.switchTranslationDict);
         textRamUsage = view.findViewById(R.id.textRamUsage);
         textRamUsage2 = view.findViewById(R.id.textRamUsage2);
@@ -151,7 +145,6 @@ public class ModelManagerFragment extends Fragment {
         downloadManager = new DownloadManager(global);
         resourceManagers.put("hyManager", new ResourceManager(activity, global.getHyMtDownloadInfo(), hyManagerView, downloadManager));
         resourceManagers.put("madladManager", new ResourceManager(activity, global.getMadladDownloadInfo(), madladManagerView, downloadManager));
-        resourceManagers.put("tatoebaManager", new ResourceManager(activity, global.getTatoebaDownloadInfo(), tatoebaManagerView, downloadManager));
         //PLaMo 3 Translate: downloaded from the publisher only after the user accepts its license
         ResourceManager plamoManager = new ResourceManager(activity, global.getPlamoDownloadInfo(nie.translator.rtranslator.plamo.PlamoModels.Variant.SMALL), plamoManagerView, downloadManager);
         plamoManager.setDownloadGate(this::askPlamoLicense);
@@ -239,12 +232,6 @@ public class ModelManagerFragment extends Fragment {
                 updateRamUsageSpeechRecognition();
             }
         });
-        switchTatoeba.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(@NonNull CompoundButton buttonView, boolean isChecked) {
-                updateRamUsageTranslationEnhancements();
-            }
-        });
         switchTranslationDict.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(@NonNull CompoundButton buttonView, boolean isChecked) {
@@ -303,7 +290,6 @@ public class ModelManagerFragment extends Fragment {
         // switches initialization
         switchMozillaForVoiceModes.setChecked(global.isUseMozillaForVoiceTranslation());
         switchWhisperReducedRam.setChecked(global.isWhisperReducedRam());
-        switchTatoeba.setChecked(global.isUseTatoeba());
         switchTranslationDict.setChecked(global.isUseTranslationDictionaries());
         if(mode == Translator.MOZILLA){  //eventual deactivation of switchMozillaForVoiceModes if Mozilla is the model selected
             switchMozillaForVoiceModes.setChecked(false);
@@ -374,10 +360,6 @@ public class ModelManagerFragment extends Fragment {
         }
         // check Whisper RAM reduction
         if(global.isWhisperReducedRam() != switchWhisperReducedRam.isChecked()){
-            return true;
-        }
-        // check Tatoeba
-        if(global.isUseTatoeba() != switchTatoeba.isChecked()){
             return true;
         }
         // check translation dictionaries
@@ -498,9 +480,6 @@ public class ModelManagerFragment extends Fragment {
                         break;
                     case MOZILLA_FOR_VOICE:
                         textView.setText(getString(R.string.error_missing_mozilla_voice));
-                        break;   //magi.211: fell through to the Tatoeba message
-                    case TATOEBA:
-                        textView.setText(getString(R.string.error_missing_tatoeba));
                         break;
                     default:
                         textView.setText(getString(R.string.error_missing_general));
@@ -551,16 +530,8 @@ public class ModelManagerFragment extends Fragment {
                 return;
             }
         }
-        //check eventual tatoeba errors
-        if(switchTatoeba.isChecked()){
-            ResourceManager tatoebaManager = resourceManagers.get("tatoebaManager");
-            if(tatoebaManager == null || !downloadManager.checkDownloadCompleted(tatoebaManager.getDownloadInfo())){
-                listener.onFailure(new int[]{ApplySettingsStage.TATOEBA.ordinal(), ErrorCodes.NO_DOWNLOADED_RESOURCE}, Translator.HY_MT);
-                return;   //like the checks above: the settings were applied anyway (Tatoeba on without its data) after the failure
-            }
-        }
         //apply translation status
-        global.setTranslationStatus(model, switchMozillaForVoiceModes.isChecked(), switchTatoeba.isChecked(), switchTranslationDict.isChecked(), new Translator.GeneralListener() {
+        global.setTranslationStatus(model, switchMozillaForVoiceModes.isChecked(), switchTranslationDict.isChecked(), new Translator.GeneralListener() {
             @Override
             public void onSuccess() {
                 listener.onSuccess();
@@ -607,9 +578,6 @@ public class ModelManagerFragment extends Fragment {
 
     private void updateRamUsageTranslationEnhancements(){
         int ramConsumptionTranslationEnhancements = 0;
-        if(switchTatoeba.isChecked()){
-            ramConsumptionTranslationEnhancements += TATOEBA_RAM_CONSUMPTION_MB;
-        }
         if(switchTranslationDict.isChecked()){
             ramConsumptionTranslationEnhancements += DICT_RAM_CONSUMPTION_MB;
         }

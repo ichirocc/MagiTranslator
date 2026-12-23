@@ -2146,11 +2146,14 @@ public class Recognizer extends NeuralNetworkApi {
     @Nullable
     private ParakeetJa parakeetNe;
     private boolean parakeetNeTried = false;
+    private long parakeetNeRetryAt = 0;   //magi.435: > 0 after a failed load; ensureParakeetNe() tries again from then (as neModelRetryAt)
     private long parakeetNeUsedAt = 0;
 
     /** loads it once (on the recognizer thread); false when it cannot be used (the Nepali Whisper then recognises) */
     private boolean ensureParakeetNe() {
         if (parakeetNe != null) return true;
+        //magi.435: a failed load (memory, not downloaded yet, a later download) is tried again after a delay, not only after a restart
+        if (parakeetNeTried && parakeetNeRetryAt > 0 && System.currentTimeMillis() >= parakeetNeRetryAt) { parakeetNeTried = false; parakeetNeRetryAt = 0; }
         if (parakeetNeTried) return false;
         if (!nie.translator.rtranslator.tools.MemoryGuard.hasRoomFor(global,
                 nie.translator.rtranslator.tools.MemoryGuard.sizeOf(ParakeetNe.dir(global)))) {
@@ -2160,6 +2163,7 @@ public class Recognizer extends NeuralNetworkApi {
         parakeetNeTried = true;
         parakeetNe = ParakeetNe.load(global, onnxEnv);
         parakeetNeUsedAt = SystemClock.elapsedRealtime();
+        if (parakeetNe == null) parakeetNeRetryAt = System.currentTimeMillis() + 5 * 60_000L;   //magi.435
         return parakeetNe != null;
     }
 
@@ -2185,6 +2189,8 @@ public class Recognizer extends NeuralNetworkApi {
             r = parakeetNe.transcribeTail(data.data, ParakeetJa.tailPad(global), ParakeetJa.validLength(global));
         } finally {
             if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionEnds();
+            //magi.435: the switch is static and shared; Japanese paths that do not set it again ran without the check after one Nepali part
+            ParakeetJa.setCtcCheck(ParakeetJa.ctcCheck(global));
         }
         if (r == null) return false;
         long ms = SystemClock.elapsedRealtime() - t0, audioMs = data.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0];
