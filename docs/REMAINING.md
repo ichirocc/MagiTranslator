@@ -1,5 +1,29 @@
 # 残件一覧（2026-12-21 更新）
 
+## 学習とアプリの責任分担（2026-12-23 合意。アプリ側と学習側〔翻訳・音声〕の両セッションで合意）
+新しい会話はまずここを守る。
+
+| 区分 | 持ち物 |
+|---|---|
+| 学習（ColabMagi） | 翻訳・音声のモデルとアダプター、採用判定（reboot_v2_rules.json）、評価セットと計測、学習から作るデータ（介護用語の音直しの表の正本 asr/app_terms/sound_*）、プロンプトと用語ヒントの形式 |
+| アプリ（このリポジトリ） | `app/`・`rtranslator-native/` のコード、設定・画面、訳の検査のルール（JaAnalyzer・NeAnalyzer・TranslationValidator・NegRequest と tools/eval/metrics.py）、版番号、docs、CI、main への取り込み |
+| 共同（学習側が測りながら PR を書き、アプリ側が確かめる） | 翻訳の誤りを直す書き換え：FixedTerms、HintWords、JaRequests・NeRequests・ViRequests、hint_words.tsv、決まり文句の表（phrases_builtin.tsv・phrases_ja_vi.tsv） |
+
+**進め方**
+- 学習側のアプリへの変更は、PR かパッチで渡してもらう。アプリ側が机上で確かめ、版番号と § を付け、CI が通ってから main に入れる。
+- 例文の数・用語の上限、認識の計算（ONNX・Parakeet・Whisper）、音の前後の処理（雑音除去、末尾の 0.5 秒、確からしさの線 -0.3、CTC の確認、言語の判定）の値は、学習側が測り、アプリ側が設定に入れる。変える前に、もう一方へ知らせる。
+- 訳の検査を変えたら学習側に知らせる。学習側は採用判定に使っていないが、写しの確認に要る。
+- 公開したモデルのファイルは、同じ名前のまま中身を替えない。新しいものは別の名前にし、URL と SHA-256 を書き換えるパッチを一緒に渡す。
+- 相手の担当で見つけた不具合は、相手に知らせて、相手が直す。
+
+**写しのあるファイル（変えたら、もう一方に知らせる）**
+- NeNumberNormalizer.java（正本はアプリ）→ ColabMagi pipeline/ne_numbers.py、asr/ne_numbers.py
+- PlamoPrompt.java（正本はアプリ）→ ColabMagi pipeline/reboot_v2_pipeline.py
+- 介護用語の音直しの表（正本は学習側 asr/app_terms/sound_*）→ app/src/main/resources/jane/asr_sound_*。アプリ側で足したら必ず知らせる。知らせないと、次の作り直しで消える。
+
+**ユーザーが決めること**：設定の既定値を変える、本番のモデルを入れ替える、モデルのファイルを公開する、録音やログなど個人のデータを渡す。
+
+
 ## 引き継ぎ（2026-12-21、ブランチ claude/magi417-navigation = magi.417 / versionCode 443。main は magi.416 / 442）
 新しい会話はここから読む。直近の修正の詳細は `docs/spec_v2/21_device_log_review_v2_5.md` の §121〜§131。
 magi.417・magi.418 はブランチにコミットしただけで、push も CI もまだ（Release Build が最初のコンパイル。実機でも未確認）。
