@@ -65,6 +65,7 @@ final class ViRequests {
     private static final Set<String> HELP = set("lấy mở đóng tắt bật gọi rửa đánh thay đo dọn giặt mang đem đẩy kéo kiểm bỏ dìu đỡ đút xúc bưng rót khuấy vắt lật chườm pha cài lau quét gội cắt đưa giữ cầm báo ghi đọc gửi đặt treo xếp cất vứt đổ nấu hấp "
             + "luộc trông chăm xoa bóp bôi dán nhỏ xịt đắp kê chỉnh hạ nâng bế cõng dắt dẫn chuyển dời bấm khóa khoá sạc cắm rút mua chụp nhắc nhắn chỉ hướng sửa vặn tăng giảm tìm xách khiêng phơi gấp làm giúp khám tiêm băng đổi liên bóc gọt thái dịch");
     private static final Set<String> LET = set("nằm ngồi đứng về đi nghỉ đo thay vào ra mở đóng tắt bật gọi nói tắm rửa kiểm lau bôi thử dùng chụp hút ngủ chờ đợi"), CARE = set("đo thay kiểm lau bôi rửa tiêm băng dán cắt đỡ");
+    private static final Set<String> DAY = new HashSet<>(Arrays.asList("hôm nay", "ngày mai", "sáng mai", "chiều mai", "tối mai", "sáng nay", "trưa nay", "chiều nay", "tối nay", "tuần sau", "tháng sau"));
     private static final Set<String> OPENING = set("xin hãy vui lòng làm ơn phép"), CHILD = set("con cháu"), ELDER = set("ông bà bác cụ cô chú"), TOLD_SELF = set("đã đang sẽ vừa chưa chẳng hả sao gì ai đâu mấy nếu khi thì là rồi");
 
     /** "Để em lấy giúp bà cái khăn" -> "Em sẽ lấy cái khăn cho bà"; "Cho tôi về nhà" -> "Tôi về nhà được không ạ?"; {@code first}: the sentence starts here */
@@ -116,9 +117,12 @@ final class ViRequests {
         return put(part, body, from, out);
     }
 
-    /** the words up to {@code from}, then "tôi ... được không ạ?" */
+    /** the words up to {@code from}, then "tôi ... được không ạ?"; a day said last (về sớm hôm nay) goes first, or it is read as asked of the listener */
     private static String joined(String part, String body, List<String> w, int from, List<String> what) {
         List<String> out = new ArrayList<>(w.subList(0, from));
+        int n = what.size();
+        String day = n < 3 ? "" : what.get(n - 2).toLowerCase(Locale.ROOT) + " " + what.get(n - 1).toLowerCase(Locale.ROOT);
+        if (DAY.contains(day)) { out.add(day); what = what.subList(0, n - 2); }
         out.add("tôi");
         out.addAll(what);
         out.add("được không ạ?");

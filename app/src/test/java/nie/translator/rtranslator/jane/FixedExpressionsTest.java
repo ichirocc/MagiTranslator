@@ -136,8 +136,9 @@ public class FixedExpressionsTest {
             {"Để tôi nghĩ đã.", "Để tôi nghĩ đã."},
             {"Hãy tắt đèn, để tôi ngủ.", "Hãy tắt đèn, để tôi ngủ."},
             {"Cho tôi về nhà.", "Tôi về nhà được không ạ?"},
+            {"Cho em về sớm hôm nay nhé.", "Hôm nay tôi về sớm được không ạ?"}, {"Cho em nghỉ tuần sau ạ.", "Tuần sau tôi nghỉ được không ạ?"},
             {"Cho tôi nghỉ một chút, tôi mệt quá.", "Tôi nghỉ một chút được không ạ? tôi mệt quá."},
-            {"Chị ơi cho em nghỉ ngày mai được không ạ?", "Chị ơi tôi nghỉ ngày mai được không ạ?"},
+            {"Chị ơi cho em nghỉ ngày mai được không ạ?", "Chị ơi ngày mai tôi nghỉ được không ạ?"},
             {"Bác cho con đo huyết áp nhé.", "Tôi đo huyết áp được không ạ?"},
             {"Em đo huyết áp cho bà được không ạ?", "Tôi đo huyết áp được không ạ?"},
             {"Con xin phép thay tã cho bác nhé.", "Tôi thay tã được không ạ?"},
@@ -480,7 +481,7 @@ public class FixedExpressionsTest {
             {"vi", "ja", "Bà đập đầu.", "đập đầu=頭を打つ"},
             {"vi", "ja", "Lật bà sang trái.", "Lật=体の向きを変える"},
             {"vi", "ja", "Lật trang sau.", ""},
-            {"vi", "ja", "Đút cơm cho ông.", "Đút cơm=食べさせる"},
+            {"vi", "ja", "Đút cơm cho ông.", "Đút cơm=食べさせる"}, {"vi", "ja", "Hãy đút ăn bằng thìa nhé.", "đút ăn=食事介助をする"},
             {"vi", "ja", "Bón phân cho cây.", ""},
             {"vi", "ja", "Tôi bị kẹt xe.", "bị kẹt xe=渋滞"},
             {"vi", "ja", "Trẻ con khóc nhè.", ""},
@@ -568,12 +569,16 @@ public class FixedExpressionsTest {
             {"ja", "ne", "お餅がのどに詰まった！", "のどに詰まった=घाँटीमा अड्कियो"},
             {"ja", "ne", "すぐに避難してください。", "避難=सुरक्षित ठाउँमा जाने"},
             {"ja", "ne", "避難訓練があります。", ""},
+            {"ja", "ne", "脇に挟んでください。", "脇=काखी 挟んでください=च्याप्नुहोस्"}, {"ja", "ne", "膝の間にクッションを挟んでください。", "挟んでください=च्याप्नुहोस्"}, {"ja", "ne", "本棚の脇に置いてください。", ""},
+            {"ja", "ne", "脇腹が痛いです。", "脇腹=कोखा"}, {"ja", "vi", "おかゆを作ってください。", "おかゆを作=nấu cháo"},
             {"ja", "vi", "早く逃げてください！", "逃げてください=chạy thoát ra ngoài"},
             {"ja", "vi", "泥棒が逃げていきました。", ""},
             {"ja", "vi", "火を消して！", "火を消して=dập lửa"},
             {"ja", "vi", "胸が苦しいです。", "胸が苦しい=tức ngực"},
             {"ne", "ja", "करेन्ट लाग्यो!", "करेन्ट लाग्यो=感電した"},
             {"ne", "ja", "करेन्ट कति हो?", ""},
+            {"ne", "ja", "करेन्ट लाग्छ।", "करेन्ट लाग्छ=感電する"}, {"ne", "ja", "स्ट्याटिक करेन्ट लाग्छ।", ""},
+            {"ne", "ja", "पिरो नदिनुहोस्।", "पिरो=辛いもの"}, {"ne", "ja", "अचार अलि पिरो छ।", ""}, {"ne", "ja", "पिरो नगरिदिनुहोस्।", ""}, {"ne", "ja", "पिरो खाना मन पर्दैन।", ""},
             {"ne", "ja", "उहाँको होस हराएको छ।", "होस हराएको=意識がない"},
             {"ne", "ja", "बाथ हुन सक्छ।", "बाथ=リウマチ"},
             {"ne", "ja", "बाथ टब सफा गर्नुहोस्।", ""},
@@ -600,9 +605,10 @@ public class FixedExpressionsTest {
         // the answer checks accept the natural word (a rewrite to 2日後 would ask for a 2 in it)
         eq(JaNeTranslator.validate("पर्सि आउनुहोस्।", "あさって来てください。", java.util.Collections.emptyList(), "ja").toString(), "[]", "check of あさって");
         eq(JaNeTranslator.validate("आधा चक्की दिनुहोस्।", "半錠ください。", java.util.Collections.emptyList(), "ja").toString(), "[]", "check of 半錠");
-        for (String k : new String[]{"jane.jaPhrases", "jane.viWords", "jane.fixedTerms"}) System.setProperty(k, "false");
+        for (String k : new String[]{"jane.jaPhrases", "jane.viWords", "jane.fixedTerms", "jane.neRequests"}) System.setProperty(k, "false");
         eq(JaNumberPhrases.apply("再来週"), "再来週", "Japanese off");
         eq(ViNormalizer.forViJa("vào thứ ba"), "vào thứ ba", "Vietnamese off");
+        eq(NeRequests.rewrite("झ्याल खोलिदिनु पर्‍यो।"), "झ्याल खोलिदिनु पर्‍यो।", "Nepali requests off");
         eq(hints("ja", "ne", "明後日"), "", "hints off");
         System.out.println(failures == 0 ? "ALL OK" : failures + " FAILED");
         if (failures > 0) System.exit(1);

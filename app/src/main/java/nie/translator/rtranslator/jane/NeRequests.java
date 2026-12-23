@@ -26,7 +26,7 @@ final class NeRequests {
     private static final Pattern SENTENCE = Pattern.compile("(?<=[।?!\\n])");
 
     static String rewrite(String ne) {
-        if (ne == null || !ne.contains("दिन") && !ne.contains("दिए")) return ne;
+        if (ne == null || !ne.contains("दिन") && !ne.contains("दिए") || !Boolean.parseBoolean(System.getProperty("jane.neRequests", "true"))) return ne;
         StringBuilder out = new StringBuilder(ne.length());
         for (String s : SENTENCE.split(ne)) {
             boolean asks = (ASKS.matcher(s).find() || CAN.matcher(s).find()) && !AGENT.matcher(s).find() && !PAST.matcher(s).find();
