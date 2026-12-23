@@ -530,7 +530,7 @@ public final class NeNumberNormalizer {
      * Not a price: ट्याक्सी 300मा जानुहुन्छ, यो 480मा लैजानुहोस्; a price often ends in 00 or 50, a room does not.
      */
     private static final Pattern ROOM = Pattern.compile("(?<![0-9.,:/-]|(?:कोठा|नम्बर|रुम|वार्ड|बेड|सन्|साल|कक्षा|गेट|रुट|हल|ब्लक)\\s)(?![1-9](?:00|50))([1-9][0-9]{2})\\s*मा\\s+(?=जानु(?!हुन्[छन])|जाउ|जाऊ|हुनुहुन्छ|(?<=लाई\\s[0-9]{3}\\s?मा\\s)(?:लैजा|सार्|सर्))");
-    private static final Pattern PRICE = Pattern.compile("ट्याक्सी|बस|गाडी|अटो|रिक्सा|भाडा|टिकट|सामान|रुपैयाँ|रुपियाँ|रुपिया|येन|पैसा|दाम|भाउ|मूल्य|मोल|छुट|सस्तो|मह[ँं]गो|किन्|बेच|बिक्री");
+    private static final Pattern PRICE = Pattern.compile("(?<![\\u0900-\\u097F])बस(?![\\u0900-\\u0963\\u0970-\\u097F])|ट्याक्सी|गाडी|अटो|रिक्सा|भाडा|टिकट|सामान|रुपैयाँ|रुपियाँ|रुपिया|येन|पैसा|दाम|भाउ|मूल्य|मोल|छुट|सस्तो|मह[ँं]गो|किन्|बेच|बिक्री");
 
     /** उन्नाइस बीसको फरक (nineteen or twenty: next to no difference) was read as "29 and 22 are different" */
     private static final Pattern HARDLY = Pattern.compile("(?<![\\u0900-\\u097F0-9])(?:उन्नाइस|उन्नाईस|उनाइस|19)\\s*-?\\s*(?:बीस|बिस|20)\\s*(?:को|का)?\\s+(?=फरक)");
