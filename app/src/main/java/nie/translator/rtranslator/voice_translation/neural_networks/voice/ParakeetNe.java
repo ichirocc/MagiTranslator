@@ -11,8 +11,8 @@ import ai.onnxruntime.OrtEnvironment;
 /**
  * Nepali speech recognition with a model of the same file form as Parakeet ja (files/Parakeet_ne/), decoded by the same
  * native code (rtranslator-native src/parakeet.rs): the Nepali part of AI4Bharat's IndicConformer-120M (MIT), trained
- * further on care words and on writing nothing for Japanese speech and noise (ColabMagi, asr/). A plain transducer with
- * 40 ms frames: no duration outputs.
+ * further on care words, numbers, everyday talk and on writing nothing for Japanese speech and noise (ColabMagi, asr/). A
+ * plain transducer with 40 ms frames: no duration outputs.
  *
  * Used for Nepali parts in place of the Nepali Whisper (files/Whisper_ne/) once it is downloaded and the setting is on.
  * Off, not downloaded or not loadable: the Nepali Whisper as before. Which language a two-language part is in is decided by
