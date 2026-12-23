@@ -161,7 +161,7 @@ public class Translator extends NeuralNetworkApi {
     /** magi.202: the Madlad rescue needs this much free Java heap (device 12-08 09:52: OutOfMemoryError at the 512 MB limit) */
     private static final long RESCUE_MIN_FREE_HEAP = 160L * 1024 * 1024;
     /** magi.438: the Madlad rescue is not tried on a longer text */
-    static final int RESCUE_MAX_CHARS = 400;
+    static final int RESCUE_MAX_CHARS = 200;   //magi.439: 400 -> 200 (training side: a longer rescue is rarely kept)
     /** magi.202: the rescue's beam (4 before: four 256k-word logit rows on the Java heap at every step) */
     private static final int RESCUE_BEAM_SIZE = 2;
 
@@ -1138,7 +1138,7 @@ public class Translator extends NeuralNetworkApi {
         try {
             if (mode != MADLAD_CACHE) switchModelSync(MADLAD_CACHE);
             if (mode != MADLAD_CACHE) return null;
-            Log.i("plamo", "critical problem: asking Madlad 3B int4 (beam " + RESCUE_BEAM_SIZE + ", heap free " + (freeHeap >> 20) + " MB)");
+            Log.i("plamo", "critical problem: asking Madlad 3B int4 (beam " + RESCUE_BEAM_SIZE + ", heap free " + (freeHeap >> 20) + " MB, " + text.length() + " chars)");
             String out = silentTranslate(text, src, tgt, RESCUE_BEAM_SIZE);
             return out == null || out.trim().isEmpty() ? null : out;
         } catch (OutOfMemoryError e) {
@@ -2474,7 +2474,8 @@ public class Translator extends NeuralNetworkApi {
         TokenizerResult input = null;
         String correctedSubText = correctText(textToTranslate, inputLanguage.getLocale());  //input text pre process
         input = tokenize(correctedSubText, inputLanguage, outputLanguage);
-        android.util.Log.i("performance", "Tokenization done in: " + (System.currentTimeMillis() - time) + "ms");
+        android.util.Log.i("performance", "Tokenization done in: " + (System.currentTimeMillis() - time) + "ms"
+                + " (" + textToTranslate.length() + " chars, " + (input.getInputIDs() == null ? 0 : input.getInputIDs().length) + " tokens)");   //magi.439: for the rescue length measurements
         //encoder execution
         time = System.currentTimeMillis();
         OnnxTensor encoderResult = null;
