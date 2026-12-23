@@ -36,7 +36,7 @@ final class JaRequests {
             + "|(?:入れ歯|食器|お皿|コップ|服|下着|シーツ|タオル)を洗い|(?:新聞|本|手紙|説明書)を読み|(?:薬|軟膏|クリーム)を(?:塗|ぬ)り|(?:湿布|絆創膏|テープ)を貼り|写真を撮り|迎えに行き|耳掃除(?:を)?し|背中を流し|(?:髪|髪の毛)を(?:とか|梳か)し"
             + "|(?:ベッド|体|背もたれ|頭)を(?:起こ|上げ|下げ)し?|(?:小さく|細かく)切り|温め|冷まし)ましょう?っ?か)(?!私|わたし|一緒|いっしょ|みんな|皆)");
     // what the person does, with the helper beside them: 歯を磨きましょうか was read as "brush my teeth", 寝ましょうか as "I go to sleep"
-    private static final Pattern TOGETHER = Pattern.compile("(?<=休み|休憩し|寝|眠り|起き|座り|着替え|帰り|(?:顔|手|お顔)を洗い|歯を(?:磨|みが)き|歯磨きし|うがいし|うがいをし)ましょう?っ?か(?:ね)?(?=[。！!？?]|\\s*$)");
+    private static final Pattern TOGETHER = Pattern.compile("(?<=休み|休憩し|寝|眠り|起き|座り|着替え|帰り|(?:顔|手|お顔)を洗い|歯を(?:磨|みが)き|歯磨きし|うがいし|うがいをし|を(?:履き|はき|着|脱ぎ|かぶり|被り))ましょう?っ?か(?:ね)?(?=[。！!？?]|\\s*$)");
 
     // 早く飲まないと冷めますよ was read as "drink early and it gets cold", 気をつけないと転びますよ as "be careful and you fall"; at the end it means "must"
     private static final Pattern WARNING = Pattern.compile("(?<=早く[^。、はが]{1,10}|気を(?:つ|付)け)(?:ないと|なければ|なきゃ|なくちゃ)、?(?=[^。、！!？?\\sいなだダ駄])");
