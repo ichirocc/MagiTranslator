@@ -122,7 +122,28 @@ public class FixedExpressionsTest {
             {"Mặc đồ bảo hộ đi.", "Hãy mặc đồ bảo hộ đi."},
             {"Lấy hộ chiếu đi.", "Hãy lấy hộ chiếu đi."},
             {"Tắm giúp con tôi.", "Hãy tắm giúp con tôi."},
-            {"Để em lấy giúp bà cái khăn.", "Để em lấy giúp bà cái khăn."},
+            {"Nhờ anh lấy giùm em cái khăn.", "Anh hãy lấy cái khăn."},
+            {"Em nhờ chị gọi y tá ạ.", "Chị hãy gọi y tá ạ."},
+            {"Phiền bác đóng cửa giúp tôi.", "Bác hãy đóng cửa."},
+            {"Con gái mua giùm tôi rồi.", "Con gái mua giúp tôi rồi."},
+            {"Để em lấy giúp bà cái khăn.", "Em sẽ lấy cái khăn cho bà."},
+            {"Để con đo nhiệt độ cho bác nhé.", "Em sẽ đo nhiệt độ cho bác nhé."},
+            {"Bà để em gọi y tá cho.", "Em sẽ gọi y tá cho bà."},
+            {"Trà đổ rồi, để tôi lấy khăn lau ngay nhé.", "Trà đổ rồi, tôi sẽ lấy khăn lau ngay nhé."},
+            {"Để em kê gối cho bà dễ ngủ nhé.", "Em sẽ kê gối cho bà dễ ngủ nhé."},
+            {"Để em bé ngủ.", "Để em bé ngủ."},
+            {"Để tôi yên.", "Để tôi yên."},
+            {"Để tôi nghĩ đã.", "Để tôi nghĩ đã."},
+            {"Hãy tắt đèn, để tôi ngủ.", "Hãy tắt đèn, để tôi ngủ."},
+            {"Cho tôi về nhà.", "Tôi về nhà được không ạ?"},
+            {"Cho tôi nghỉ một chút, tôi mệt quá.", "Tôi nghỉ một chút được không ạ? tôi mệt quá."},
+            {"Chị ơi cho em nghỉ ngày mai được không ạ?", "Chị ơi tôi nghỉ ngày mai được không ạ?"},
+            {"Bác cho con đo huyết áp nhé.", "Tôi đo huyết áp được không ạ?"},
+            {"Bà cho cháu ăn cơm nhé.", "Bà cho cháu ăn cơm nhé."},
+            {"Cho con uống thuốc sau bữa ăn.", "Cho con uống thuốc sau bữa ăn."},
+            {"Cho em bé tắm nhé.", "Cho em bé tắm nhé."},
+            {"Cho tôi xin ly nước.", "Cho tôi xin ly nước."},
+            {"Cho tôi biết khi nào bà dậy.", "Cho tôi biết khi nào bà dậy."},
             {"Chị lấy giúp bà cái khăn.", "Chị lấy giúp bà cái khăn."},
             {"Bà gấp quần áo giúp em.", "Bà gấp quần áo giúp em."},
             {"Uống thuốc rồi.", "Uống thuốc rồi."},
@@ -189,6 +210,45 @@ public class FixedExpressionsTest {
             {"", ""},
         };
         for (String[] p : ja) eq(JaNumberPhrases.apply(p[0]), p[1], "ja " + p[0]);
+        String[][] jaAsk = {
+            {"窓を開けてもらっていい？", "窓を開けてもらえますか？"},
+            {"車椅子を押してもらってもいいですか。", "車椅子を押してもらえますか。"},
+            {"ちょっと待ってもらっていいかな。", "ちょっと待ってもらえますか。"},
+            {"田中さんに伝えてもらっていい？", "田中さんに伝えてもらえますか？"},
+            {"救急車を呼んでほしいんだけど。", "救急車を呼んでください。"},
+            {"触らないでほしいんですけど。", "触らないでください。"},
+            {"タオルを取ってください。", "タオルを渡してください。"},
+            {"リモコン取って。", "リモコンを渡して。"},
+            {"お茶を取ってもらっていいですか？", "お茶を渡してもらえますか？"},
+            // somebody else does it, or nobody can
+            {"先生に診てもらっていいですか？", "先生に診てもらっていいですか？"},
+            {"窓を開けてもらっていいです。", "窓を開けてもらっていいです。"},
+            {"これ、もらっていい？", "これ、もらっていい？"},
+            {"早く治ってほしいんですけど。", "早く治ってほしいんですけど。"},
+            {"熱が下がってほしいんだけど。", "熱が下がってほしいんだけど。"},
+            {"息子に来てほしいんだけど。", "息子に来てほしいんだけど。"},
+            // to take off, to answer, to fetch
+            {"帽子を取ってください。", "帽子を取ってください。"},
+            {"電話を取ってください。", "電話を取ってください。"},
+            {"タオルを取ってきてください。", "タオルを取ってきてください。"},
+        };
+        for (String[] p : jaAsk) eq(JaNumberPhrases.apply(p[0]), p[1], "ja asks " + p[0]);
+        String[][] neAsk = {
+            {"झ्याल खोलिदिनु पर्‍यो।", "झ्याल खोलिदिनुहोस्।"},
+            {"मलाई औषधि ल्याइदिनुपर्यो न।", "मलाई औषधि ल्याइदिनुहोस् न।"},
+            {"नर्सलाई बोलाइदिनुभए राम्रो हुन्थ्यो।", "नर्सलाई बोलाइदिनुहोस्।"},
+            {"झ्याल खोलिदिए हुन्थ्यो।", "झ्याल खोलिदिनुहोस्।"},
+            {"झ्याल खोलिदिन मिल्छ?", "झ्याल खोलिदिनुहुन्छ?"},
+            {"आमालाई लुगा लगाइदिनु पर्‍यो।", "आमालाई लुगा लगाइदिनुपर्छ।"},
+            // somebody else did it, long ago, or nobody can
+            {"मैले झ्याल खोलिदिनु पर्‍यो।", "मैले झ्याल खोलिदिनु पर्‍यो।"},
+            {"मैले झ्याल खोलिदिन मिल्छ?", "मैले झ्याल खोलिदिन मिल्छ?"},
+            {"हिजो झ्याल खोलिदिनु पर्‍यो।", "हिजो झ्याल खोलिदिनु पर्‍यो।"},
+            {"पानी परिदिए हुन्थ्यो।", "पानी परिदिए हुन्थ्यो।"},
+            {"त्यहाँ फोटो खिच्न मिल्छ?", "त्यहाँ फोटो खिच्न मिल्छ?"},
+            {"गाडी बिग्रियो, धकेल्नुपर्‍यो।", "गाडी बिग्रियो, धकेल्नुपर्‍यो।"},
+        };
+        for (String[] p : neAsk) eq(NeRequests.rewrite(p[0]), p[1], "ne asks " + p[0]);
         eq(JaNumberPhrases.apply(null), null, "ja null");
         // hints: the text stays, the right word is given beside it
         String[][] terms = {

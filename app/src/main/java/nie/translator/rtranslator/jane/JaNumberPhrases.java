@@ -9,6 +9,7 @@ import java.util.regex.Pattern;
  * - 8時10分前（7時50分のこと）を 8:10 と訳す（6 文で正解 0 文）。7時50分なら 6 文とも正解
  * - 再来週を「来週」、1日おきを「毎日」「1日2回」と訳す。2週間後・2日ごとなら正しい
  * - 明後日・一昨日などの日の言葉は、数字にせず {@link FixedTerms} のヒントで直す
+ * - くだけた頼み方（〜てもらっていい？）は {@link JaRequests} で直す
  */
 public final class JaNumberPhrases {
     private JaNumberPhrases() {}
@@ -38,7 +39,7 @@ public final class JaNumberPhrases {
     public static String apply(String ja) {
         if (ja == null || ja.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true"))) return ja;
         try {
-            String t = ja;
+            String t = JaRequests.rewrite(ja);
             for (int i = 0; i < WORDS.length; i++) t = WORD_P[i].matcher(t).replaceAll(WORDS[i][1]);
             return share(before(t));
         } catch (RuntimeException e) {

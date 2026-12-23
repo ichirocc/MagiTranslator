@@ -1,17 +1,22 @@
 package nie.translator.rtranslator.jane;
 
 import java.util.*;
+import java.util.regex.Pattern;
 
 /**
  * vi->ja: 頼む文に hãy（〜してください）を足す。{@link ViNormalizer} の中で使う。
  * ベトナム語の頼む文は、動詞のうしろに giúp tôi・giùm em・hộ・với・đi を付けて言う。いまの本番の翻訳モデルはこれを、話し手が
  * する文や、別の動詞に読む: Thở sâu giúp tôi（深呼吸して）→「深呼吸が役に立ちます」、Há miệng ra đi（口を開けて）→「息を
  * 引き取っています」、Chị thay giúp em ga giường nhé（シーツを替えて）→「替えますね」。hãy を足して giúp tôi などを取ると、
- * 文の意味は変わらず、頼む文として訳せる（自作の文、2026-12-23）。
- * 話し手がする文（Để em lấy giúp bà）、済んだ文（… rồi）、たずねる文はそのままにする。
+ * 文の意味は変わらず、頼む文として訳せる（自作の文、2026-12-23）。済んだ文（… rồi）、たずねる文はそのままにする。
+ * 話し手がする文は、逆に頼む文に読む: Để em lấy giúp bà cái khăn（私が取ります）→「取ってあげてください」、Cho tôi về nhà
+ * （帰らせて）→「家まで送ってください」、Bác cho con đo nhiệt độ nhé（熱を測らせて）→「お子さんに測ってもらいますね」。
+ * Em sẽ …（〜します）、Tôi … được không ạ?（〜してもいいですか）に直すと、正しく訳せる。
  */
 final class ViRequests {
     private ViRequests() {}
+
+    private static final Pattern GIUM = Pattern.compile("(?<!\\p{L})(?:giùm|dùm)(?!\\p{L})");
 
     private static Set<String> set(String words) { return new HashSet<>(Arrays.asList(words.split(" "))); }
 
@@ -30,9 +35,10 @@ final class ViRequests {
     private static final Set<String> NOT_FOR = set("việc đỡ ích chiếu lý khẩu sinh tống gia"), BEFORE_HO = set("bảo giám ủng căn phù biện cứu");
     // a statement, a question or a condition
     private static final Set<String> TOLD = set("đã đang sẽ vừa chưa không chẳng hả à sao gì ai đâu mấy nếu khi thì là nãy hay thường muốn");
-    // khớp gối 90 độ giúp giảm căng cứng: it helps to do something
-    private static final Set<String> HELPS = set("giảm tăng cải ngăn phòng duy bảo hỗ cho làm người cơ máu chúng họ các mọi tránh dễ ích"), NOT_THING = set("bệnh người các mọi nó họ chúng");
-    private static final Set<String> PAST = set("hôm tối đêm sáng chiều"), GO_ALONG = set("đi ăn chơi về theo"), TURN = set("ra vào lên xuống lại dậy");
+    // uống nước giúp hạ sốt, uống thuốc giúp tôi ngủ được: it helps to get there
+    private static final Set<String> EFFECT = set("giảm tăng cải ngăn phòng duy bảo hỗ cho làm người cơ máu chúng họ các mọi tránh dễ hạ ngủ khỏe khoẻ đỡ hiểu nhớ cảm thấy đi đứng ngồi có bớt hết vui yên thoải tự sống học biết "
+            + "được mau nhanh tốt ấm mát bình quên hồi thư ổn phục lưu tiêu phát"), NOT_THING = set("bệnh người các mọi nó họ chúng");
+    private static final Set<String> PAST = set("hôm tối đêm sáng chiều"), GO_ALONG = set("đi ăn chơi về theo"), NOT_GO = set("rồi hãy hẵng mới cùng mà không muốn"), TURN = set("ra vào lên xuống lại dậy");
 
     /** "Lấy giúp em cái khăn với ạ" -> "Hãy lấy cái khăn ạ"; the text itself when nothing is asked. */
     static String rewrite(String text) {
@@ -41,15 +47,78 @@ final class ViRequests {
         for (int from = 0; from < n; ) {
             int to = from;
             while (to < n && ".,!?;:…\n\"”“".indexOf(text.charAt(to)) < 0) to++;
-            String asked = to < n && text.charAt(to) == '?' ? null : clause(text.substring(from, to));
+            boolean question = to < n && text.charAt(to) == '?';
+            String part = text.substring(from, to), asked = self(part);
+            if (asked == null && !question) asked = clause(part);
             if (asked != null) {
-                if (out == null) out = new StringBuilder(n + 8);
+                if (out == null) out = new StringBuilder(n + 16);
                 out.append(text, done, from).append(asked);
-                done = to;
+                done = asked.endsWith("?") && to < n && ".,?".indexOf(text.charAt(to)) >= 0 ? to + 1 : to;   // its own question mark
             }
             from = to + 1;
         }
-        return out == null ? text : out.append(text, done, n).toString();
+        // the southern giùm, dùm is read as an umbrella (dù)
+        return GIUM.matcher(out == null ? text : out.append(text, done, n)).replaceAll("giúp");
+    }
+
+    // what the speaker does for somebody, after để em; what the speaker wants to do, after cho tôi; what a carer asks to do, after bác cho con
+    private static final Set<String> HELP = set("lấy mở đóng tắt bật gọi rửa đánh thay đo dọn giặt mang đem đẩy kéo kiểm bỏ dìu đỡ đút xúc bưng rót khuấy vắt lật chườm pha cài lau quét gội cắt đưa giữ cầm báo ghi đọc gửi đặt treo xếp cất vứt đổ nấu hấp "
+            + "luộc trông chăm xoa bóp bôi dán nhỏ xịt đắp kê chỉnh hạ nâng bế cõng dắt dẫn chuyển dời bấm khóa khoá sạc cắm rút mua chụp nhắc nhắn chỉ hướng sửa vặn tăng giảm tìm xách khiêng phơi gấp làm giúp khám tiêm băng đổi liên bóc gọt thái dịch");
+    private static final Set<String> LET = set("nằm ngồi đứng về đi nghỉ đo thay vào ra mở đóng tắt bật gọi nói tắm rửa kiểm lau bôi thử dùng chụp hút ngủ chờ đợi"), CARE = set("đo thay kiểm lau bôi rửa tiêm băng dán cắt đỡ");
+    private static final Set<String> OPENING = set("xin hãy vui lòng làm ơn phép"), CHILD = set("con cháu"), ELDER = set("ông bà bác cụ cô chú"), TOLD_SELF = set("đã đang sẽ vừa chưa chẳng hả sao gì ai đâu mấy nếu khi thì là rồi");
+
+    /** "Để em lấy giúp bà cái khăn" -> "Em sẽ lấy cái khăn cho bà"; "Cho tôi về nhà" -> "Tôi về nhà được không ạ?" */
+    private static String self(String part) {
+        String body = part.trim();
+        if (body.isEmpty()) return null;
+        List<String> w = new ArrayList<>(Arrays.asList(body.split("\\s+"))), low = new ArrayList<>();
+        for (String x : w) low.add(x.toLowerCase(Locale.ROOT));
+        int size = w.size(), from = low.lastIndexOf("ơi") + 1, at = from;
+        while (at < size && OPENING.contains(low.get(at))) at++;
+        String listener = at < size && LISTENER.contains(low.get(at)) ? w.get(at++) : null;
+        if (at + 2 >= size) return null;
+        boolean let = low.get(at).equals("cho");
+        if (!let && !low.get(at).equals("để")) return null;
+        int me = let && low.get(at + 1).equals("phép") ? at + 2 : at + 1, verb = me + 1;
+        if (let && verb < size && low.get(verb).equals("được")) verb++;
+        if (verb >= size || !SPEAKER.contains(low.get(me))) return null;
+        int last = size - 1;
+        while (last > verb && (SOFT_END.contains(low.get(last)) || let && low.get(last).equals("với") && !GO_ALONG.contains(low.get(last - 1)))) last--;
+        if (last > verb + 1 && low.get(last).equals("không") && low.get(last - 1).equals("được")) last -= 2;
+        if (let && low.get(last).equals("với")) return null;   // cho tôi đi với: take me along
+        for (int i = verb; i <= last; i++) if (TOLD_SELF.contains(low.get(i))) return null;
+        boolean child = CHILD.contains(low.get(me)), soft = last < size - 1;
+        List<String> out = new ArrayList<>(w.subList(0, from));
+        if (let) {
+            if (child ? !CARE.contains(low.get(verb)) || !(soft || low.get(last).equals("chút")) || listener != null && !ELDER.contains(listener.toLowerCase(Locale.ROOT)) : !LET.contains(low.get(verb))) return null;
+            out.add("tôi");
+            out.addAll(w.subList(verb, last + 1));
+            out.add("được không ạ?");
+        } else {
+            int help = -1;
+            for (int i = verb + 1; i <= last && help < 0; i++) if ((FOR.contains(low.get(i)) || low.get(i).equals("cho")) && (i == last || PEOPLE.contains(low.get(i + 1)))) help = i;
+            if (!HELP.contains(low.get(verb)) && !(help > 0 && ASKED.contains(low.get(verb)))) return null;
+            out.add(child ? "em" : low.get(me).equals("em") ? "em" : "tôi");
+            out.add("sẽ");
+            boolean move = help > 0 && (help == last || !low.get(help).equals("cho"));   // kê gối cho bà dễ ngủ stays as it is
+            String whom = listener;
+            for (int i = verb; i <= last; i++) {
+                if (i == help && move) { if (i < last) whom = w.get(++i); } else out.add(w.get(i));
+            }
+            if (move || help < 0 && listener != null) out.add(whom == null ? "cho" : "cho " + whom.toLowerCase(Locale.ROOT));
+            out.addAll(w.subList(last + 1, size));
+        }
+        String t = String.join(" ", out);
+        if (from == 0 && Character.isUpperCase(body.charAt(0))) t = t.substring(0, 1).toUpperCase(Locale.ROOT) + t.substring(1);
+        return part.substring(0, part.indexOf(body)) + t + part.substring(part.indexOf(body) + body.length());
+    }
+
+    /** nhờ anh, phiền chị, em nhờ anh ...: the index of the listener after the words that open a request, {@code from} when there are none */
+    private static int opened(List<String> low, int from) {
+        int i = from, n = low.size();
+        if (i + 2 < n && low.get(i).equals("cho") && SPEAKER.contains(low.get(i + 1)) && low.get(i + 2).equals("nhờ")) i += 2;
+        else if (i + 1 < n && (SPEAKER.contains(low.get(i)) || low.get(i).equals("làm")) && (low.get(i + 1).equals("nhờ") || low.get(i + 1).equals("phiền"))) i++;
+        return i + 1 < n && (low.get(i).equals("nhờ") || low.get(i).equals("phiền")) ? i + 1 : from;
     }
 
     private static String clause(String part) {
@@ -59,11 +128,14 @@ final class ViRequests {
         for (String x : w) low.add(x.toLowerCase(Locale.ROOT));
         int size = w.size(), from = low.lastIndexOf("ơi") + 1;   // chị ơi lấy giúp em ...
         if (from >= size) return null;
+        int open = from;
+        from = opened(low, from);
+        boolean please = from > open;
         int verb = from;
         if (from + 1 < size && LISTENERS.contains(low.get(from) + " " + low.get(from + 1))) verb = from + 2;
         else if (LISTENER.contains(low.get(from))) verb = from + 1;
         boolean who = verb > from;
-        if (verb >= size || !ASKED.contains(low.get(verb))) return null;
+        if (verb >= size || !ASKED.contains(low.get(verb)) || please && !who) return null;
         int last = size - 1;
         while (last > verb && SOFT_END.contains(low.get(last))) last--;
         boolean soft = last < size - 1;
@@ -84,18 +156,21 @@ final class ViRequests {
         if (help > 0) {
             boolean me = help < last && SPEAKER.contains(low.get(help + 1)) && !(help + 2 < size && (OTHER.contains(low.get(help + 2)) || Character.isUpperCase(w.get(help + 2).charAt(0))));
             // chị lấy giúp bà cái khăn: she does it for her; bà gấp quần áo giúp em: she does, unless a particle asks for it
-            if (who && !(me && (soft || with || COLLEAGUE.contains(low.get(from)) || verb == from + 2))) return null;
-            boolean bare = !me && help < last && low.get(help).equals("giúp") && !low.get(help + 1).equals("với") && !low.get(help + 1).equals("cái") && !PEOPLE.contains(low.get(help + 1));
-            if (bare && (help > verb + 2 || HELPS.contains(low.get(help + 1)))) return null;
+            if (who && !please && !(me && (soft || with || COLLEAGUE.contains(low.get(from)) || verb == from + 2))) return null;
+            boolean someone = help < last && PEOPLE.contains(low.get(help + 1)), bare = !someone && help < last && low.get(help).equals("giúp") && !low.get(help + 1).equals("với") && !low.get(help + 1).equals("cái");
+            int then = someone ? help + 2 : help + 1;   // the word after giúp tôi
+            if (bare && help > verb + 2 || then <= last && EFFECT.contains(low.get(then)) && (bare || !soft && !with)) return null;
             if (me) w.set(help + 1, "");
             if (me || help == last || !PEOPLE.contains(low.get(help + 1))) w.set(help, "");
             if (help + 1 == last && low.get(last).equals("cái")) w.set(last, "");   // mở cửa hộ cái
             if (with) w.set(last, "");
         } else if (with) {
             w.set(last, "");
-        } else if (last == verb || !low.get(last).equals("đi") || low.get(last - 1).equals("rồi") || who && !TURN.contains(low.get(last - 1))) {
+        } else if (!please && (last == verb || !low.get(last).equals("đi") || NOT_GO.contains(low.get(last - 1)) || who && !TURN.contains(low.get(last - 1)))) {
             return null;
         }
+        for (int i = open; i < from; i++) w.set(i, "");
+        if (please && open == 0 && Character.isUpperCase(body.charAt(0))) w.set(from, w.get(from).substring(0, 1).toUpperCase(Locale.ROOT) + w.get(from).substring(1));
         String v = w.get(verb);
         w.set(verb, verb == 0 && Character.isUpperCase(v.charAt(0)) ? "Hãy " + low.get(verb) : "hãy " + v);
         StringBuilder b = new StringBuilder(part.substring(0, part.indexOf(body)));
