@@ -11,6 +11,10 @@
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
+        <!-- magi.441: the camera app for the camera translation -->
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
     </queries>
 
     <!--<uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>   re-enable this to use USE_EXTERNAL_MEMORY_FOR_RESOURCES  -->
@@ -103,6 +107,23 @@
             android:exported="false" />
         <service android:name=".downloader.DownloaderService"
             android:foregroundServiceType="dataSync" />
+
+        <!-- magi.441: the camera app writes the photo to translate into the app's cache (PhotoReader). The system's camera
+             app takes it: this app has no camera permission -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.photos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/photo_paths" />
+        </provider>
+        <!-- magi.441: ML Kit sends usage figures to Google through this service; without it nothing is sent (the
+             privacy policy: the app has no usage analysis). ML Kit itself works without it -->
+        <service
+            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+            tools:node="remove" />
 
         <uses-library
             android:name="com.sec.android.app.multiwindow"

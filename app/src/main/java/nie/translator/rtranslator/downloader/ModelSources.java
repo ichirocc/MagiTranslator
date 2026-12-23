@@ -82,6 +82,16 @@ public final class ModelSources {
         m.put("Parakeet_ne_v2.zip", new String[]{
                 "https://github.com/ichirocc/ColabMagi/releases/download/parakeet-ne-v2/Parakeet_ne_v2.zip",
                 "3c49b35f1414f6959679ce454dc3475e432a10fc7538800b0ff967772df348e4"});
+        //Vietnamese speech (VietASR, Apache-2.0): the publisher's files, one for the encoder, the decoder, the joiner and the tokens
+        String vi = "https://huggingface.co/zzasdf/viet_iter3_pseudo_label/resolve/e827965a37aab92a4455566fac49c0e80a23afef/";
+        m.put("VietASR_encoder.int8.onnx", new String[]{vi + "exp/encoder-epoch-12-avg-8.int8.onnx",
+                "b3abdef7a660fea7faf5e076b3c7613b0fc98406707103784d018189bb522124"});
+        m.put("VietASR_decoder.int8.onnx", new String[]{vi + "exp/decoder-epoch-12-avg-8.int8.onnx",
+                "0cf67da076d09c78b47c39de5fee80cb6608593db8eaf1b6ca9fd0d818220677"});
+        m.put("VietASR_joiner.int8.onnx", new String[]{vi + "exp/joiner-epoch-12-avg-8.int8.onnx",
+                "38ec49e1c18e4feb0cad4de13e25c83a866cf56f4a66f22e8ff579d591a69a46"});
+        m.put("VietASR_tokens.txt", new String[]{vi + "data/Vietnam_bpe_2000_new/tokens.txt",
+                "f536d03c2e95ebd2930cf0abec88e823bd17d3c1933da7ae6a82db3b80605e15"});
         DIRECT = Collections.unmodifiableMap(m);
     }
 

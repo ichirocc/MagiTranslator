@@ -441,6 +441,11 @@ fn cast(node: &Node, ins: &[Option<&Tensor>]) -> R {
 
 fn clip(ins: &[Option<&Tensor>]) -> R {
     let a = get(ins, 0)?;
+    if let Data::I64(x) = &a.data {
+        let edge = |i: usize, none: i64| opt(ins, i).map(|t| t.to_i64_vec().map(|v| v[0])).transpose().map(|v| v.unwrap_or(none));
+        let (lo, hi) = (edge(1, i64::MIN)?, edge(2, i64::MAX)?);
+        return Ok(vec![Tensor::i64(a.shape.clone(), x.iter().map(|&v| v.max(lo).min(hi)).collect())]);
+    }
     let lo = opt(ins, 1).map(|t| t.as_f32().map(|v| v[0])).transpose()?.unwrap_or(f32::MIN);
     let hi = opt(ins, 2).map(|t| t.as_f32().map(|v| v[0])).transpose()?.unwrap_or(f32::MAX);
     unary_f32(&[Some(a)], |x| if x < lo { lo } else if x > hi { hi } else { x })
@@ -520,7 +525,8 @@ fn squeeze(ins: &[Option<&Tensor>]) -> R {
 /// K-block rules of `matmul`, one fma chain when M/g == 1), then the bias is added (MlasActivation).
 fn conv(node: &Node, ins: &[Option<&Tensor>]) -> R {
     let (x, w) = (get(ins, 0)?, get(ins, 1)?);
-    if x.shape.len() != 3 || w.shape.len() != 3 { return Err("Conv: only 1-D convolutions are supported".into()); }
+    if x.shape.len() == 4 && w.shape.len() == 4 { return conv2d(node, x, w, opt(ins, 2)); }
+    if x.shape.len() != 3 || w.shape.len() != 3 { return Err("Conv: only 1-D and 2-D convolutions are supported".into()); }
     let (nb, c, l) = (x.shape[0], x.shape[1], x.shape[2]);
     let (m, cg, kk) = (w.shape[0], w.shape[1], w.shape[2]);
     let g = node.attr_i("group", 1) as usize;
@@ -561,6 +567,75 @@ fn conv(node: &Node, ins: &[Option<&Tensor>]) -> R {
         }
     }
     Ok(vec![Tensor::f32(vec![nb, m, lo], out)])
+}
+
+/// 2-D float convolution (the first layers of the Zipformer encoder). A block of output rows at a time is laid out as
+/// columns and multiplied (small enough for the cache, and a long clip needs no big copy of its input); a depthwise
+/// kernel is added up directly.
+fn conv2d(node: &Node, x: &Tensor, w: &Tensor, bias: Option<&Tensor>) -> R {
+    const ROWS: usize = 64;
+    let (nb, c, h, l) = (x.shape[0], x.shape[1], x.shape[2], x.shape[3]);
+    let (m, cg, kh, kw) = (w.shape[0], w.shape[1], w.shape[2], w.shape[3]);
+    let g = node.attr_i("group", 1) as usize;
+    let pair = |k: &str| node.attr_ints(k).map_or((1, 1), |v| (v[0] as usize, v[1] as usize));
+    let ((sh, sw), (dh, dw)) = (pair("strides"), pair("dilations"));
+    let p: [usize; 4] = node.attr_ints("pads").map_or([0; 4], |v| [v[0] as usize, v[1] as usize, v[2] as usize, v[3] as usize]);
+    if !matches!(node.attr_s("auto_pad"), None | Some(b"NOTSET")) { return Err("Conv: auto_pad not supported".into()); }
+    if cg * g != c || m % g != 0 { return Err("Conv: channel / group mismatch".into()); }
+    if h + p[0] + p[2] < dh * (kh - 1) + 1 || l + p[1] + p[3] < dw * (kw - 1) + 1 { return Err("Conv: the input is shorter than the kernel".into()); }
+    let ho = (h + p[0] + p[2] - dh * (kh - 1) - 1) / sh + 1;
+    let lo = (l + p[1] + p[3] - dw * (kw - 1) - 1) / sw + 1;
+    let (xv, wv) = (x.as_f32()?, w.as_f32()?);
+    let bias = match bias { Some(b) => Some(b.as_f32()?), None => None };
+    // dst[y][j] = f(dst[y][j], the input at row y * sh + ki * dh - pad, column j * sw + kj * dw - pad) where that place exists
+    let walk = |plane: &[f32], y: usize, ki: usize, kj: usize, dst: &mut [f32], f: &dyn Fn(&mut f32, f32)| {
+        let Some(r) = (y * sh + ki * dh).checked_sub(p[0]).filter(|&r| r < h) else { return };
+        let row = &plane[r * l..(r + 1) * l];
+        let from = p[1].saturating_sub(kj * dw).div_ceil(sw);
+        let to = (l + p[1]).saturating_sub(kj * dw).div_ceil(sw).min(lo);
+        if sw == 1 {
+            if from < to { for (d, &v) in dst[from..to].iter_mut().zip(&row[from + kj * dw - p[1]..]) { f(d, v); } }
+        } else {
+            for j in from..to { f(&mut dst[j], row[j * sw + kj * dw - p[1]]); }
+        }
+    };
+    let mut out = vec![0f32; nb * m * ho * lo];
+    if cg == 1 && m == g {
+        super::par::for_rows(&mut out, ho * lo, |i, o| {
+            let (ci, plane) = (i % m, &xv[i * h * l..(i + 1) * h * l]);
+            o.fill(bias.map_or(0.0, |b| b[ci]));
+            for ki in 0..kh {
+                for kj in 0..kw {
+                    let q = wv[(ci * kh + ki) * kw + kj];
+                    for (y, dst) in o.chunks_exact_mut(lo).enumerate() { walk(plane, y, ki, kj, dst, &|d, v| *d += q * v); }
+                }
+            }
+        });
+        return Ok(vec![Tensor::f32(vec![nb, m, ho, lo], out)]);
+    }
+    let (mg, kdim) = (m / g, cg * kh * kw);
+    for gi in 0..g {
+        let wt = Tensor::f32(vec![mg, kdim], wv[gi * mg * kdim..(gi + 1) * mg * kdim].to_vec());
+        for n in 0..nb {
+            for y0 in (0..ho).step_by(ROWS) {
+                let rows = ROWS.min(ho - y0);
+                let mut col = vec![0f32; kdim * rows * lo];
+                super::par::for_rows(&mut col, rows * lo, |k, o| {
+                    let (ci, ki, kj) = (k / (kh * kw), k / kw % kh, k % kw);
+                    let plane = &xv[(n * c + gi * cg + ci) * h * l..(n * c + gi * cg + ci + 1) * h * l];
+                    for (y, dst) in o.chunks_exact_mut(lo).enumerate() { walk(plane, y0 + y, ki, kj, dst, &|d, v| *d = v); }
+                });
+                let y = matmul(&[Some(&wt), Some(&Tensor::f32(vec![kdim, rows * lo], col))], false, false, 1.0, false)?;
+                for (mi, r) in y[0].as_f32()?.chunks_exact(rows * lo).enumerate() {
+                    let oc = gi * mg + mi;
+                    let at = ((n * m + oc) * ho + y0) * lo;
+                    let b = bias.map_or(0.0, |b| b[oc]);
+                    for (o, &v) in out[at..at + rows * lo].iter_mut().zip(r) { *o = v + b; }
+                }
+            }
+        }
+    }
+    Ok(vec![Tensor::f32(vec![nb, m, ho, lo], out)])
 }
 
 /// magi.313: out[o] = x[src(o)] for the output in row-major order, src stepping by `pst` per output dim; chunks of the
@@ -914,7 +989,6 @@ fn pad(node: &Node, ins: &[Option<&Tensor>]) -> R {
 
 fn reduce_max(node: &Node, ins: &[Option<&Tensor>]) -> R {
     let a = get(ins, 0)?;
-    let x = a.as_f32()?;
     let rank = a.shape.len();
     let keep = node.attr_i("keepdims", 1) != 0;
     let axes: Vec<usize> = match node.attr_ints("axes").map(|v| v.to_vec()).or_else(|| opt(ins, 1).and_then(|t| t.to_i64_vec().ok())) {
@@ -923,23 +997,26 @@ fn reduce_max(node: &Node, ins: &[Option<&Tensor>]) -> R {
     };
     let oshape_keep: Vec<usize> = (0..rank).map(|d| if axes.contains(&d) { 1 } else { a.shape[d] }).collect();
     let n: usize = oshape_keep.iter().product();
-    let mut out = vec![f32::NEG_INFINITY; n];
     let ist = strides(&a.shape);
     let ost = strides(&oshape_keep);
-    for (i, &v) in x.iter().enumerate() {
-        let mut o = 0;
-        for d in 0..rank {
-            let c = (i / ist[d]) % a.shape[d];
-            if !axes.contains(&d) {
-                o += c * ost[d];
+    let place = |i: usize| (0..rank).filter(|d| !axes.contains(d)).map(|d| (i / ist[d]) % a.shape[d] * ost[d]).sum::<usize>();
+    macro_rules! go {
+        ($x:expr, $low:expr) => {{
+            let mut out = vec![$low; n];
+            for (i, &v) in $x.iter().enumerate() {
+                let o = &mut out[place(i)];
+                if v > *o || v != v { *o = v; } // v != v: NaN
             }
-        }
-        if v > out[o] || v.is_nan() {
-            out[o] = v;
-        }
+            out
+        }};
     }
+    let data = match &a.data {
+        Data::F32(x) => Data::F32(go!(x, f32::NEG_INFINITY)),
+        Data::I64(x) => Data::I64(go!(x, i64::MIN)),
+        _ => return Err(format!("ReduceMax: expected float or int64, got {}", a.type_name())),
+    };
     let shape = if keep { oshape_keep } else { (0..rank).filter(|d| !axes.contains(d)).map(|d| a.shape[d]).collect() };
-    Ok(vec![Tensor::f32(shape, out)])
+    Ok(vec![Tensor { shape, data }])
 }
 
 // ---------------------------------------------------------------- NN ops
@@ -1629,8 +1706,74 @@ fn eigen_log(ins: &[Option<&Tensor>]) -> R {
     let a = get(ins, 0)?;
     let x = a.as_f32()?;
     let body = x.len() / 4 * 4;
-    let out: Vec<f32> = x.iter().enumerate().map(|(i, &v)| if i < body { eigen_plog(v) } else { v.ln() }).collect();
+    let mut out = vec![0f32; x.len()];
+    let len = 4096;
+    super::par::chunks(&mut out, len, if x.len() < 2 * len { 1 } else { super::par::threads() }, |ci, chunk| {
+        for (i, o) in chunk.iter_mut().enumerate() {
+            let i = ci * len + i;
+            *o = if i < body { eigen_plog(x[i]) } else { x[i].ln() };
+        }
+    });
     Ok(vec![Tensor::f32(a.shape.clone(), out)])
+}
+
+#[cfg(test)]
+mod conv2d_tests {
+    use super::super::model::{Attr, Node};
+    use super::*;
+
+    fn node(op: &str, attrs: &[(&str, Attr)]) -> Node {
+        Node { name: op.into(), op_type: op.into(), domain: String::new(), inputs: vec![], outputs: vec![],
+               attrs: attrs.iter().map(|(k, v)| (k.to_string(), v.clone())).collect(), const_inputs: vec![] }
+    }
+
+    fn values(n: usize, seed: usize) -> Vec<f32> { (0..n).map(|i| ((i * 37 + seed * 11) % 23) as f32 / 8.0 - 1.25).collect() }
+
+    /// every (groups, stride, padding, dilation) against the definition; more rows than one block (64)
+    #[test]
+    fn conv2d_is_the_definition() {
+        let (nb, h, l) = (2, 70, 9);
+        for (g, c, m, k) in [(1, 3, 4, [3, 3]), (2, 4, 6, [2, 3]), (5, 5, 5, [3, 5]), (4, 4, 8, [3, 1]), (1, 4, 2, [1, 1])] {
+            for (s, p, d) in [([1, 1], [0, 0, 0, 0], [1, 1]), ([2, 2], [1, 0, 2, 1], [1, 1]), ([1, 2], [0, 1, 0, 1], [2, 1]), ([3, 1], [3, 3, 3, 3], [1, 2])] {
+                let x = Tensor::f32(vec![nb, c, h, l], values(nb * c * h * l, 1));
+                let w = Tensor::f32(vec![m, c / g, k[0], k[1]], values(m * c / g * k[0] * k[1], 2));
+                let b = Tensor::f32(vec![m], values(m, 3));
+                let ints = |v: &[i64]| Attr::Ints(v.to_vec());
+                let n = node("Conv", &[("group", Attr::Int(g as i64)), ("strides", ints(&s)), ("pads", ints(&p)), ("dilations", ints(&d))]);
+                let y = conv(&n, &[Some(&x), Some(&w), Some(&b)]).unwrap().remove(0);
+                let size = |n: usize, i: usize| (n + p[i] as usize + p[i + 2] as usize - d[i] as usize * (k[i] - 1) - 1) / s[i] as usize + 1;
+                let (ho, lo) = (size(h, 0), size(l, 1));
+                assert_eq!(y.shape, vec![nb, m, ho, lo]);
+                let (xv, wv, yv) = (x.as_f32().unwrap(), w.as_f32().unwrap(), y.as_f32().unwrap());
+                for (at, &got) in yv.iter().enumerate() {
+                    let (j, i, o, n) = (at % lo, at / lo % ho, at / (lo * ho) % m, at / (lo * ho * m));
+                    let mut want = b.as_f32().unwrap()[o];
+                    for q in 0..c / g {
+                        for ki in 0..k[0] {
+                            for kj in 0..k[1] {
+                                let (r, t) = ((i * s[0] as usize + ki * d[0] as usize) as i64 - p[0], (j * s[1] as usize + kj * d[1] as usize) as i64 - p[1]);
+                                if r < 0 || t < 0 || r >= h as i64 || t >= l as i64 { continue; }
+                                let ci = o / (m / g) * (c / g) + q;
+                                want += wv[((o * (c / g) + q) * k[0] + ki) * k[1] + kj] * xv[((n * c + ci) * h + r as usize) * l + t as usize];
+                            }
+                        }
+                    }
+                    assert!((got - want).abs() < 1e-3, "group {g} stride {s:?} pads {p:?} dilation {d:?}: {got} != {want} at {at}");
+                }
+            }
+        }
+        let x = Tensor::f32(vec![1, 1, 2, 9], values(18, 1));
+        assert!(conv(&node("Conv", &[]), &[Some(&x), Some(&Tensor::f32(vec![1, 1, 3, 3], values(9, 2)))]).is_err()); // shorter than the kernel
+    }
+
+    #[test]
+    fn whole_numbers_in_clip_and_reduce_max() {
+        let x = Tensor::i64(vec![2, 2], vec![-1, 5, 3, 900]);
+        assert_eq!(clip(&[Some(&x), Some(&Tensor::i64(vec![], vec![0]))]).unwrap()[0], Tensor::i64(vec![2, 2], vec![0, 5, 3, 900]));
+        assert_eq!(clip(&[Some(&x), None, Some(&Tensor::i64(vec![], vec![4]))]).unwrap()[0], Tensor::i64(vec![2, 2], vec![-1, 4, 3, 4]));
+        assert_eq!(reduce_max(&node("ReduceMax", &[("keepdims", Attr::Int(0))]), &[Some(&x)]).unwrap()[0], Tensor::i64(vec![], vec![900]));
+        assert_eq!(reduce_max(&node("ReduceMax", &[("axes", Attr::Ints(vec![0]))]), &[Some(&x)]).unwrap()[0], Tensor::i64(vec![1, 2], vec![3, 900]));
+    }
 }
 
 #[cfg(test)]

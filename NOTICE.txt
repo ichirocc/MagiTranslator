@@ -28,6 +28,11 @@ further for MagiTranslator on FLEURS (CC BY 4.0), OpenSLR 54 and 43 (CC BY-SA 4.
 4.0), the noise part of MUSAN (CC BY 4.0) and synthetic speech. The license and the sources are in the model file
 (Parakeet_ne/LICENSE.txt).
 
+VietASR
+The optional Vietnamese speech recognition model (VietASR) is zzasdf/viet_iter3_pseudo_label
+(https://huggingface.co/zzasdf/viet_iter3_pseudo_label), a Zipformer transducer licensed under the Apache License 2.0. It is
+not part of this repository or of the app package: the app downloads the publisher's files unchanged.
+
 KANJIDIC2
 The readings of the kanji used to put care terms right by their sound (rtranslator-native/data/kanji_yomi.tsv) are
 taken from KANJIDIC2 (https://www.edrdg.org/wiki/index.php/KANJIDIC_Project), the property of the Electronic
@@ -37,4 +42,10 @@ Attribution-ShareAlike 4.0 (CC BY-SA 4.0, https://creativecommons.org/licenses/b
 wordfreq
 The everyday words left alone by that repair (app/src/main/resources/jane/asr_sound_guard.txt) are chosen from the
 Japanese word list of wordfreq by Robyn Speer (https://github.com/rspeer/wordfreq), licensed under
+CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+
+RealPersonaChat
+405 more words of the same list (its last part) are words of the everyday conversations of RealPersonaChat by
+Sanae Yamashita, Koji Inoue, Ao Guo, Shota Mochizuki, Tatsuya Kawahara and Ryuichiro Higashinaka
+(https://github.com/nu-dialogue/real-persona-chat), licensed under
 CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).

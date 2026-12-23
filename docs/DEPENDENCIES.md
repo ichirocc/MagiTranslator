@@ -48,6 +48,7 @@
 | org.bouncycastle:bcprov-jdk15to18 | 1.83 | **1.87** | |
 | ~~ai.djl.android:core / tokenizer-native、ai.djl.huggingface:tokenizers~~ | 0.33.0 | **撤去** | 使っていたのは HY-MT の tokenizer.json だけ。`libdjl_tokenizer.so` が 16KB 未整列（Android 版は 0.33.0 止まり）のため Java の `HyTokenizer` に置き換え（同じ ID を確認） |
 | commons-io:commons-io | （間接） | 2.18.0 | FileUtils / FilenameUtils。宣言なしで他のライブラリ経由で入っていたので明示（DJL 撤去で消えないように） |
+| com.google.mlkit:text-recognition-japanese | なし | **16.0.1** | magi.441。カメラ翻訳の文字の読み取り。モデル同梱版（ダウンロードなし）。`libmlkit_google_ocr_pipeline.so` は arm64 だけ入れる（`abiFilters`。32 ビット版は 16KB 未整列）。利用状況の送信に使う `TransportBackendDiscovery` はマニフェストで外した（既存の ML Kit GenAI も同じ経路） |
 | com.github.pemistahl:lingua | 1.2.2 | 1.2.2 | 最新 |
 | com.github.gkonovalov.android-vad:silero | 2.0.10 | 2.0.10 | 最新 |
 | PRDownloader（JitPack） | 1.0.2 | 同 | 最新（更新停止）。RadioGroupPlus は撤去（`widgets/NestedRadioGroup`） |

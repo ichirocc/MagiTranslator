@@ -157,7 +157,66 @@ object NanoJaFix {
         if (AiCoreGate.blocked("nano-fix") != null) return null   //magi.227/229: the limit pause or power save mode
         if (!AppForeground.isForeground()) { Log.i(TAG, "skipped: app in the background (AICore blocks it)"); return null }
         if (text.isBlank()) return null
+        photoCall?.cancel()   //magi.442: the sentence just spoken goes before a photo question
         return lane.submit(java.util.concurrent.Callable { fix(text) })
+    }
+
+    /** magi.442: false when a photo question asked now would not be answered (no model, a pause) */
+    @JvmStatic
+    fun usable(): Boolean = model != null && System.currentTimeMillis() >= pausedUntil && AiCoreGate.pausedMs() <= 0
+
+    /**
+     * magi.442: a question about the text of a photo (PhotoFixSearch), whatever the setting of the speech proofreading:
+     * the user sees the changes and takes them or not. Waits for the model and the answer (not on the main thread);
+     * null when there is none.
+     */
+    @JvmStatic
+    fun askAboutPhoto(prompt: String, chars: Int, stopped: java.util.function.BooleanSupplier): String? {
+        if (model == null) {
+            prepare()
+            val end = System.currentTimeMillis() + PHOTO_MODEL_WAIT_MS
+            while (model == null && preparing.get() && !stopped.asBoolean && System.currentTimeMillis() < end) Thread.sleep(100)
+        }
+        if (!usable() || !AppForeground.isForeground()) { Log.i(TAG, "photo: not asked (model ${model != null}, foreground ${AppForeground.isForeground()})"); return null }
+        return lane.submit(java.util.concurrent.Callable { photo(prompt, chars, stopped) }).get()
+    }
+
+    private const val PHOTO_MODEL_WAIT_MS = 15_000L
+    private const val PHOTO_TIMEOUT_MS = 12_000L
+
+    /** the photo question being asked: a sentence just spoken goes first (start) */
+    @Volatile private var photoCall: kotlinx.coroutines.Job? = null
+
+    private fun photo(prompt: String, chars: Int, stopped: java.util.function.BooleanSupplier): String? {
+        if (stopped.asBoolean) return null
+        if (AiCoreGate.beforeNano("photo-fix") < 0 || AiCoreGate.blocked("photo-fix") != null) return null
+        val m = model ?: return null
+        val t0 = System.currentTimeMillis()
+        val out: String? = try {
+            val call = scope.async {
+                val req = generateContentRequest(TextPart(prompt)) { temperature = 0f; topK = 1; candidateCount = 1; maxOutputTokens = 256 }
+                m.generateContent(req).candidates.firstOrNull()?.text
+            }
+            photoCall = call
+            runBlocking {
+                withTimeoutOrNull(PHOTO_TIMEOUT_MS) {
+                    while (!call.isCompleted && !stopped.asBoolean) withTimeoutOrNull(100) { call.join() }
+                    if (call.isCompleted) call.await() else null
+                }
+            }.also { if (it == null) call.cancel() }
+        } catch (e: Exception) {
+            val g = generateSequence<Throwable>(e) { it.cause }.take(4).filterIsInstance<GenAiException>().firstOrNull()
+            if (g?.errorCode == GenAiException.ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED) pausedUntil = System.currentTimeMillis() + QUOTA_PAUSE_MS
+            AiCoreGate.reportError("photo-fix", e, describe(e))
+            Log.w(TAG, "photo: error after ${System.currentTimeMillis() - t0} ms: ${describe(e)}")
+            null
+        } finally {
+            photoCall = null
+        }
+        //not counted in failStreak: a slow photo question says nothing about the short speech fixes
+        if (out != null) AiCoreGate.answered()
+        Log.i(TAG, "photo: ${if (out == null) "no answer" else "answer"} in ${System.currentTimeMillis() - t0} ms ($chars -> ${out?.length ?: 0} chars)")
+        return out
     }
 
     private fun fix(text: String): String? {

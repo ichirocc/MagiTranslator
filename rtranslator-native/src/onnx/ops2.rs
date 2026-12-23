@@ -261,6 +261,70 @@ fn scatter_nd(ins: &[Option<&Tensor>]) -> R {
     Ok(vec![out])
 }
 
+/// Sum over the given axes (opset 13: the axes are the second input; older: an attribute), one axis after the other.
+fn reduce_sum(node: &Node, ins: &[Option<&Tensor>]) -> R {
+    fn add<T: Copy + Default + std::ops::AddAssign>(x: &[T], shape: &[usize], ax: usize) -> Vec<T> {
+        let (pre, n, post): (usize, usize, usize) = (shape[..ax].iter().product(), shape[ax], shape[ax + 1..].iter().product());
+        let mut out = vec![T::default(); pre * post];
+        if post == 0 { return out; }
+        for (p, o) in out.chunks_exact_mut(post).enumerate() {
+            for row in x[p * n * post..(p + 1) * n * post].chunks_exact(post) {
+                for (v, &w) in o.iter_mut().zip(row) { *v += w; }
+            }
+        }
+        out
+    }
+    let a = get(ins, 0)?;
+    let r = a.shape.len();
+    let axes: Vec<i64> = match ins.get(1).copied().flatten() {
+        Some(t) => t.to_i64_vec()?,
+        None => node.attr_ints("axes").map(|v| v.to_vec()).unwrap_or_default(),
+    };
+    if axes.is_empty() && node.attr_i("noop_with_empty_axes", 0) != 0 { return Ok(vec![a.clone()]); }
+    let mut axes: Vec<usize> = if axes.is_empty() { (0..r).collect() } else { axes.iter().map(|&q| if q < 0 { (q + r as i64) as usize } else { q as usize }).collect() };
+    if axes.iter().any(|&q| q >= r) { return Err("ReduceSum: axis out of range".into()); }
+    axes.sort_unstable();
+    axes.dedup();
+    let mut t = a.clone();
+    for &ax in axes.iter().rev() {
+        t.data = match &t.data {
+            Data::F32(x) => Data::F32(add(x, &t.shape, ax)),
+            Data::I64(x) => Data::I64(add(x, &t.shape, ax)),
+            Data::I32(x) => Data::I32(add(x, &t.shape, ax)),
+            _ => return Err("ReduceSum: unsupported type".into()),
+        };
+        if node.attr_i("keepdims", 1) != 0 { t.shape[ax] = 1; } else { t.shape.remove(ax); }
+    }
+    Ok(vec![t])
+}
+
+/// out[i][j][k] = data[i][index[i][j][k]][k] (for axis 1): one index per written value.
+fn gather_elements(node: &Node, ins: &[Option<&Tensor>]) -> R {
+    let (a, idx) = (get(ins, 0)?, get(ins, 1)?);
+    let r = a.shape.len();
+    let ax = node.attr_i("axis", 0);
+    let ax = if ax < 0 { ax + r as i64 } else { ax } as usize;
+    if idx.shape.len() != r || ax >= r || (0..r).any(|d| d != ax && idx.shape[d] > a.shape[d]) {
+        return Err("GatherElements: shapes do not fit".into());
+    }
+    let (dim, ind) = (a.shape[ax], idx.to_i64_vec()?);
+    let st = super::tensor::strides(&a.shape);
+    let mut from = Vec::with_capacity(ind.len());
+    let mut at = vec![0usize; r]; // the place in `idx`
+    for &v in &ind {
+        let v = if v < 0 { v + dim as i64 } else { v };
+        if v < 0 || v as usize >= dim { return Err("GatherElements: index out of range".into()); }
+        from.push(at.iter().zip(&st).enumerate().map(|(d, (&i, &s))| if d == ax { v as usize * s } else { i * s }).sum::<usize>());
+        for d in (0..r).rev() {
+            at[d] += 1;
+            if at[d] < idx.shape[d] { break; }
+            at[d] = 0;
+        }
+    }
+    macro_rules! pick { ($($C:ident),*) => { match &a.data { $(Data::$C(x) => Data::$C(from.iter().map(|&i| x[i]).collect()),)* _ => return Err("GatherElements: unsupported type".into()) } } }
+    Ok(vec![Tensor { shape: idx.shape.clone(), data: pick!(F32, I64, I32, Bool) }])
+}
+
 /// Eigen's vectorised sum of a contiguous float vector that starts `off`
 /// floats after a 16-byte aligned address (onnxruntime buffers are aligned):
 /// scalar head up to alignment, 2 packet accumulators, packet reduce
@@ -532,6 +596,12 @@ pub fn run(node: &Node, ins: &[Option<&Tensor>]) -> Option<R> {
         ("" | "ai.onnx", "Flatten") => flatten(node, ins),
         ("" | "ai.onnx", "ScatterND") => scatter_nd(ins),
         ("" | "ai.onnx", "ReduceMean") => reduce_mean(node, ins),
+        // the Zipformer encoder (icefall export)
+        ("" | "ai.onnx", "Exp") => get(ins, 0).and_then(|a| Ok(vec![Tensor::f32(a.shape.clone(), super::par::map(a.as_f32()?, f32::exp))])),
+        ("" | "ai.onnx", "Atan") => unary(ins, f32::atan),
+        ("" | "ai.onnx", "Sign") => unary(ins, |v| if v > 0.0 { 1.0 } else if v < 0.0 { -1.0 } else { v }),
+        ("" | "ai.onnx", "ReduceSum") => reduce_sum(node, ins),
+        ("" | "ai.onnx", "GatherElements") => gather_elements(node, ins),
         ("" | "ai.onnx", "SimplifiedLayerNormalization") => simplified_layer_norm(node, ins),
         ("com.microsoft", "SkipSimplifiedLayerNormalization") => skip_simplified_layer_norm(node, ins),
         ("com.microsoft", "FastGelu") => fast_gelu(ins),
@@ -543,4 +613,41 @@ pub fn run(node: &Node, ins: &[Option<&Tensor>]) -> Option<R> {
         _ => return None,
     };
     Some(r)
+}
+
+#[cfg(test)]
+mod zipformer_tests {
+    use super::super::model::{Attr, Node};
+    use super::*;
+
+    fn go(op: &str, attrs: &[(&str, i64)], ins: &[&Tensor]) -> Tensor {
+        let n = Node { name: op.into(), op_type: op.into(), domain: String::new(), inputs: vec![], outputs: vec![],
+                       attrs: attrs.iter().map(|&(k, v)| (k.to_string(), Attr::Int(v))).collect(), const_inputs: vec![] };
+        run(&n, &ins.iter().map(|&t| Some(t)).collect::<Vec<_>>()).unwrap().unwrap().remove(0)
+    }
+
+    #[test]
+    fn reduce_sum() {
+        let x = Tensor::f32(vec![2, 3, 2], (0..12).map(|v| v as f32).collect());
+        let ax = |v: &[i64]| Tensor::i64(vec![v.len()], v.to_vec());
+        assert_eq!(go("ReduceSum", &[("keepdims", 0)], &[&x, &ax(&[1])]), Tensor::f32(vec![2, 2], vec![6., 9., 24., 27.]));
+        assert_eq!(go("ReduceSum", &[], &[&x, &ax(&[-1, 0])]), Tensor::f32(vec![1, 3, 1], vec![14., 22., 30.]));
+        assert_eq!(go("ReduceSum", &[("keepdims", 0)], &[&Tensor::i64(vec![3], vec![4, 5, -1])]), Tensor::i64(vec![], vec![8]));
+        assert_eq!(go("ReduceSum", &[("noop_with_empty_axes", 1)], &[&x, &ax(&[])]), x);
+    }
+
+    #[test]
+    fn gather_elements() {
+        let x = Tensor::f32(vec![2, 3, 2], (0..12).map(|v| v as f32).collect());
+        let at = Tensor::i64(vec![2, 2, 2], vec![0, 2, -1, 0, 1, 1, 2, 0]);
+        assert_eq!(go("GatherElements", &[("axis", 1)], &[&x, &at]), Tensor::f32(vec![2, 2, 2], vec![0., 5., 4., 1., 8., 9., 10., 7.]));
+        assert_eq!(go("GatherElements", &[("axis", -1)], &[&x, &Tensor::i64(vec![1, 1, 3], vec![1, 0, 1])]), Tensor::f32(vec![1, 1, 3], vec![1., 0., 1.]));
+    }
+
+    #[test]
+    fn sign() {
+        let y = go("Sign", &[], &[&Tensor::f32(vec![4], vec![-3.5, 0.0, 2.0, f32::NAN])]);
+        assert_eq!(&y.as_f32().unwrap()[..3], &[-1.0, 0.0, 1.0]);
+        assert!(y.as_f32().unwrap()[3].is_nan());
+    }
 }

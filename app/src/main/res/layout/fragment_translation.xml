@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- magi.417 ("つづき"): the text screen, one of the app's two places (会話 / テキスト). The same header as the
      conversation: row 1 = the place switch, the history and the one gear; row 2 = the two languages and the swap.
-     Under a hairline the typed text and, larger, its translation; the translate button alone at the bottom.
+     Under a hairline the typed text and, larger, its translation; the camera and the translate button at the bottom.
      Flat, on the screen's background: the rounded card, the app name, the four mode buttons, the second gear and the
      back arrow that appeared with the keyboard are gone (the header no longer collapses when the keyboard opens).
      The block from inputContainer to resultTypeText keeps its ids and structure (TranslationFragment, CustomAnimator). -->
@@ -239,6 +239,18 @@
 
             </androidx.constraintlayout.widget.ConstraintLayout>
 
+            <!-- magi.442: likely misreadings of a photo's text, seen only while there are some -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/photoFixButton"
+                style="@style/Widget.RTranslator.LangChip.Neutral"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:layout_marginStart="18dp"
+                android:layout_marginBottom="8dp"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:visibility="gone" />
+
             <androidx.constraintlayout.widget.ConstraintLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content">
@@ -432,11 +444,12 @@ android:visibility="gone"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent" />
 
-    <!-- the translate button alone (it becomes the stop button while a translation runs) -->
-    <FrameLayout
+    <!-- the camera translation (magi.441) and the translate button (the stop button while a translation runs) -->
+    <LinearLayout
         android:id="@+id/bottomBar"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:orientation="horizontal"
         android:paddingStart="16dp"
         android:paddingTop="10dp"
         android:paddingEnd="16dp"
@@ -445,10 +458,29 @@ android:visibility="gone"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent">
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/cameraButton"
+            style="@style/Widget.RTranslator.LangChip.Neutral"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:layout_marginEnd="10dp"
+            android:contentDescription="@string/camera_translate"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            app:cornerRadius="24dp"
+            app:icon="@drawable/camera_icon"
+            app:iconGravity="textStart"
+            app:iconPadding="0dp"
+            app:iconSize="24dp"
+            app:iconTint="?attr/colorTextLevel0" />
+
         <nie.translator.rtranslator.tools.gui.AutoScrollMaterialButton
             android:id="@+id/buttonTranslate"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="48dp"
+            android:layout_weight="1"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:backgroundTint="?attr/colorPrimary"
@@ -458,5 +490,5 @@ android:visibility="gone"
             android:textSize="16sp"
             app:cornerRadius="24dp"
             app:elevation="0dp" />
-    </FrameLayout>
+    </LinearLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>

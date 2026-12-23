@@ -102,6 +102,12 @@ public class Translator extends NeuralNetworkApi {
     private GuiMessage lastInputText;
     @Nullable
     private GuiMessage lastOutputText;
+    /** magi.441: lastInputText was read from a photo: translated line by line, also after a correction (main thread) */
+    private boolean inputFromPhoto = false;
+
+    public void setInputFromPhoto(boolean fromPhoto) { inputFromPhoto = fromPhoto; }
+
+    public boolean isInputFromPhoto() { return inputFromPhoto; }
     /** magi.214: ja->ne turns Nano translated while there was no PLaMo yet; given to it when it is made */
     private final java.util.List<String[]> pendingJaNeTurns = new java.util.ArrayList<>();
     private volatile long currentResultID = 0;   //magi.177: taken only through incrementCurrentResultID() (synchronized)
@@ -1478,6 +1484,81 @@ public class Translator extends NeuralNetworkApi {
     /** @param responseListener may be null (the result then goes to the callbacks only) */
     public void translate(final String textToTranslate, final CustomLocale languageInput, final CustomLocale languageOutput, int beamSize, boolean saveResults, Global.RTranslatorMode rtranslatorMode, @Nullable final TranslateListener responseListener) {
         translateInternal(textToTranslate, languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, responseListener, null, null);
+    }
+
+    /**
+     * magi.441: the text of a photo (text screen): each line is translated by itself, so the items of a sign or a list are
+     * not joined into one sentence, and the translation keeps the lines. Lines without Japanese (a price, a telephone
+     * number) stay as they are; a line no engine could translate stays in Japanese. The callbacks get one result that
+     * grows line by line (isFinal with the last one). Call on the main thread; cancelled as any text translation.
+     */
+    public void translateLines(final String text, final CustomLocale languageInput, final CustomLocale languageOutput, int beamSize) {
+        final java.util.List<String> lines = nie.translator.rtranslator.voice_translation._text_translation.PhotoLines.split(text);
+        final long id = incrementCurrentResultID();
+        final String[] results = new String[lines.size()];
+        final java.util.List<Integer> toTranslate = new ArrayList<>();
+        for (int i = 0; i < results.length; i++) {
+            if (nie.translator.rtranslator.voice_translation._text_translation.PhotoLines.hasJapanese(lines.get(i))) toTranslate.add(i);
+            else results[i] = lines.get(i);
+        }
+        if (toTranslate.isEmpty()) {   //nothing to translate: the text itself (posted, as every result)
+            final TranslationCancellation.Ticket ticket = cancellation.newTicket(Global.RTranslatorMode.TEXT_TRANSLATION_MODE.ordinal());
+            mainHandler.post(() -> { if (!ticket.isCancelled()) notifyLines(text, results, id, true, languageInput, languageOutput); });
+            return;
+        }
+        //both on the main thread only: the listeners below are called there
+        final int[] left = {toTranslate.size()}, failed = {0};
+        final int[][] missing = {null};   //a line needed a model that is not installed: told once, at the end
+        for (final int index : toTranslate) {
+            translate(lines.get(index), languageInput, languageOutput, beamSize, false, Global.RTranslatorMode.TEXT_TRANSLATION_MODE, new TranslateListener() {
+                @Override
+                public void onTranslatedText(String textToTranslate, String translatedText, @Nullable String[] synonyms, long resultID, boolean isFinal, ResultType resultType, CustomLocale inputLanguage, CustomLocale outputLanguage) {
+                    results[index] = translatedText == null ? "" : translatedText;
+                    if (isFinal) left[0]--;
+                    lineDone();
+                }
+
+                private void lineDone() {
+                    notifyLines(text, results, id, left[0] == 0, languageInput, languageOutput);
+                    if (left[0] == 0 && missing[0] != null) notifyError(missing[0], 0);
+                }
+
+                @Override
+                public void onFailure(int[] reasons, long value) {
+                    left[0]--;
+                    failed[0]++;
+                    int reason = reasons != null && reasons.length > 0 ? reasons[0] : ErrorCodes.ERROR_EXECUTING_MODEL;
+                    if (failed[0] == toTranslate.size() || reason == ErrorCodes.ERROR_OUT_OF_MEMORY) {
+                        cancelTranslations(Global.RTranslatorMode.TEXT_TRANSLATION_MODE);   //out of memory: the other lines would fail too
+                        notifyError(reasons, value);
+                        return;
+                    }
+                    //a missing Madlad concerns this line alone: PLaMo translates the others without it
+                    if (reason == ErrorCodes.ERROR_MISSING_MADLAD || reason == ErrorCodes.ERROR_LANGUAGE_NOT_SUPPORTED) missing[0] = reasons;
+                    results[index] = lines.get(index);
+                    lineDone();
+                }
+            });
+        }
+    }
+
+    /** The lines translated so far, up to the first one still missing, as one result (main thread). */
+    private void notifyLines(String text, String[] results, long id, boolean isFinal, CustomLocale languageInput, CustomLocale languageOutput) {
+        StringBuilder joined = new StringBuilder();
+        boolean review = false;
+        for (String r : results) {
+            if (r == null) break;
+            if (r.trim().isEmpty()) continue;
+            if (joined.length() > 0) joined.append('\n');
+            joined.append(r);
+            review |= nie.translator.rtranslator.jane.ReviewMarks.isMarked(r);
+        }
+        String all = joined.toString();
+        if (isFinal) {
+            nie.translator.rtranslator.jane.ReviewMarks.record(all, review);
+            lastOutputText = new GuiMessage(new Message(global, all), languageInput, languageOutput, id, false, true);
+        }
+        notifyResult(text, all, null, id, isFinal, TranslateListener.ResultType.NORMAL, languageInput, languageOutput);
     }
 
     /**

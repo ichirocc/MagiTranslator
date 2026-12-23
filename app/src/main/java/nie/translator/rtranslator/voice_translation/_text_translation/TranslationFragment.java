@@ -99,6 +99,29 @@ public class TranslationFragment extends Fragment {
     private boolean isRestoringOutputText = false;
     /** set by the clear button until the next translation starts: results of the cleared request are not shown */
     private boolean outputCleared = false;
+    //magi.441: the camera translation (PhotoReader)
+    private final androidx.activity.result.ActivityResultLauncher<android.net.Uri> takePhoto =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.TakePicture(), this::onPhotoTaken);
+    /** magi.443: a saved picture instead of the camera (the system's photo picker: no permission) */
+    private final androidx.activity.result.ActivityResultLauncher<androidx.activity.result.PickVisualMediaRequest> pickPicture =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(), this::onPicturePicked);
+    /** counts the photos read: a result of an older number is not shown (cleared, or another photo since) */
+    private int photoNumber = 0;
+    private boolean photoReading = false;
+    //magi.442: likely misreadings of the photo's text (PhotoFixSearch), offered under the input text
+    /** the photo whose text is being translated; the search starts when its translation is there (Nano translates first) */
+    @Nullable
+    private PhotoReader.Photo photoToCheck = null;
+    @Nullable
+    private PhotoReader.Photo photoSearched = null;
+    @Nullable
+    private com.google.android.material.snackbar.Snackbar removedNote = null;
+    @Nullable
+    private PhotoFixSearch fixSearch = null;
+    private java.util.List<PhotoFixSearch.Offer> fixOffers = new java.util.ArrayList<>();
+    /** the text the search or its offers are about: once the field holds another one they are gone */
+    private String fixText = "";
+    private MaterialButton photoFixButton;
     private static final int synonymsTopMargin = 4;
 
     //animations
@@ -141,6 +164,9 @@ public class TranslationFragment extends Fragment {
         settingsButton = view.findViewById(R.id.settingsButton);
         View historyButton = view.findViewById(R.id.historyButton);
         if (historyButton != null) historyButton.setOnClickListener(v -> showHistory());
+        view.findViewById(R.id.cameraButton).setOnClickListener(v -> showCameraChoice());
+        photoFixButton = view.findViewById(R.id.photoFixButton);
+        photoFixButton.setOnClickListener(v -> showPhotoFixes());
         copyInputButton = view.findViewById(R.id.copyButtonInput);
         copyOutputButton = view.findViewById(R.id.copyButtonOutput);
         fullScreenOutputButton = view.findViewById(R.id.fullscreenButtonOutput);
@@ -219,6 +245,7 @@ public class TranslationFragment extends Fragment {
                         });
                     }
                     activateTranslationButton();
+                    checkPhotoText();
                 }
             }
 
@@ -227,6 +254,7 @@ public class TranslationFragment extends Fragment {
                 if (!isAdded()) return;   //magi.214
                 activateTranslationButton();
                 if (outputCleared) return;   //the failure of the request the user cleared
+                checkPhotoText();
                 if (reasons != null && activity != null) {
                     for (int aReason : reasons) {
                         if (aReason == ErrorCodes.ERROR_MISSING_MADLAD) {
@@ -250,19 +278,13 @@ public class TranslationFragment extends Fragment {
                 if(!translateButton.isActivated() && global.getTranslator().isTextTranslating()) {
                     global.getTranslator().cancelTranslations(Global.RTranslatorMode.TEXT_TRANSLATION_MODE);
                     activateTranslationButton();
+                    checkPhotoText();
                     return;
                 }
                 //an empty field does nothing (it used to fill in and translate a fixed English test sentence)
                 if(!text.trim().isEmpty()) {
-                    CustomLocale firstLanguage = global.getFirstTextLanguage(true);
-                    CustomLocale secondLanguage = global.getSecondTextLanguage(true);
-                    //we deactivate translate button
-                    deactivateTranslationButton();   //it becomes the stop button until the result arrives
-                    outputCleared = false;   //this request's results are shown
-                    //a new request supersedes any text translation still queued or running (its result is never shown)
-                    global.getTranslator().cancelTranslations(Global.RTranslatorMode.TEXT_TRANSLATION_MODE);
-                    //we start the translation
-                    global.getTranslator().translate(text, firstLanguage, secondLanguage, global.getBeamSize(), true, Global.RTranslatorMode.TEXT_TRANSLATION_MODE);
+                    dropPhoto();
+                    startTranslation(text);
                 }
             }
         });
@@ -295,6 +317,8 @@ public class TranslationFragment extends Fragment {
                 //the running translation is stopped and its late results ignored: they used to bring the cleared
                 //text back after the fields were emptied
                 outputCleared = true;
+                dropPhoto();
+                global.getTranslator().setInputFromPhoto(false);
                 global.getTranslator().cancelTranslations(Global.RTranslatorMode.TEXT_TRANSLATION_MODE);
                 inputText.setText("");
                 outputText.setText("");
@@ -329,15 +353,23 @@ public class TranslationFragment extends Fragment {
         inputTextListener = new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+                before = s.toString();
             }
+
+            private boolean replacedAll = false;
+            private String before = "";
 
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
+                replacedAll = start == 0 && before > 0 && before == this.before.length();
             }
 
             @Override
             public void afterTextChanged(Editable s) {
+                if (!fixText.contentEquals(s)) dropPhotoFixes();   //magi.442
                 if(global.getTranslator() != null){
+                    //magi.441: the photo's text was emptied or replaced as a whole, not corrected
+                    if (s.length() == 0 || (replacedAll && !before.contentEquals(s))) global.getTranslator().setInputFromPhoto(false);
                     CustomLocale language = global.getFirstTextLanguage(true);
                     global.getTranslator().setLastInputText(new GuiMessage(new Message(global, s.toString()), language, language, true, true));
                 }
@@ -510,6 +542,7 @@ public class TranslationFragment extends Fragment {
             deactivateTranslationButton();
         }else{
             activateTranslationButton();
+            checkPhotoText();   //the photo's translation ended while the screen was left
         }
         //magi.417: the header no longer collapses when the keyboard opens (the layout listener that measured the
         //keyboard, the smaller mode buttons, the second gear and the back arrow went with the mode buttons)
@@ -608,6 +641,235 @@ public class TranslationFragment extends Fragment {
                 }
             }
         });
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        //magi.441: a photo whose result did not reach this screen: Android ended the app behind the camera, or the screen
+        //was made again (rotation) after the photo was taken
+        readPhoto();
+    }
+
+    /** Translates the text of the input field; its result comes to translateListener. */
+    private void startTranslation(String text) {
+        if (fixSearch != null) {   //magi.442: Gemini Nano translates first; the search starts again after it
+            fixSearch.cancel();
+            fixSearch = null;
+            photoToCheck = photoSearched;
+            photoSearched = null;
+            photoFixButton.setVisibility(View.GONE);
+        }
+        CustomLocale firstLanguage = global.getFirstTextLanguage(true);
+        CustomLocale secondLanguage = global.getSecondTextLanguage(true);
+        //we deactivate translate button
+        deactivateTranslationButton();   //it becomes the stop button until the result arrives
+        outputCleared = false;   //this request's results are shown
+        //a new request supersedes any text translation still queued or running (its result is never shown)
+        global.getTranslator().cancelTranslations(Global.RTranslatorMode.TEXT_TRANSLATION_MODE);
+        //we start the translation
+        if (global.getTranslator().isInputFromPhoto() && "ja".equals(firstLanguage.getLanguage())) {
+            global.getTranslator().translateLines(text, firstLanguage, secondLanguage, global.getBeamSize());
+        } else {
+            global.getTranslator().translate(text, firstLanguage, secondLanguage, global.getBeamSize(), true, Global.RTranslatorMode.TEXT_TRANSLATION_MODE);
+        }
+    }
+
+    // ===== magi.441: camera translation, Japanese -> Nepali and Japanese -> Vietnamese =====
+
+    /** The two camera translations; a tap on one sets the language pair and opens the camera. */
+    private void showCameraChoice() {
+        if (activity == null || !isAdded()) return;
+        final String[] targets = {"ne", "vi"};
+        String camera = getString(R.string.camera_from_camera), saved = getString(R.string.camera_from_saved);
+        nie.translator.rtranslator.tools.gui.Sheets.choices(activity, getString(R.string.camera_translate), getString(R.string.camera_translate_note),
+                new CharSequence[]{getString(R.string.camera_ja_ne), getString(R.string.camera_ja_vi), getString(R.string.camera_ja_ne), getString(R.string.camera_ja_vi)},
+                new CharSequence[]{camera, camera, saved, saved}, null, -1, true,
+                index -> openCamera(targets[index % 2], index >= 2));
+    }
+
+    /** Sets the language pair and opens the camera, or the picker for a saved picture. */
+    private void openCamera(String target, boolean savedPicture) {
+        if (!isAdded()) return;
+        CustomLocale japanese = CustomLocale.getInstance("ja"), second = CustomLocale.getInstance(target);
+        if (!japanese.equalsLanguage(global.getFirstTextLanguage(true))) setFirstLanguage(japanese);
+        if (!second.equalsLanguage(global.getSecondTextLanguage(true))) setSecondLanguage(second);
+        dropPhoto();
+        try {
+            if (savedPicture) {
+                pickPicture.launch(new androidx.activity.result.PickVisualMediaRequest.Builder()
+                        .setMediaType(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE).build());
+            } else {
+                takePhoto.launch(PhotoReader.expect(activity));
+            }
+        } catch (android.content.ActivityNotFoundException | SecurityException e) {
+            Log.w("photo", "camera not opened: " + e.getClass().getSimpleName());
+            PhotoReader.discard(activity);
+            Toast.makeText(activity, savedPicture ? R.string.camera_picker_not_available : R.string.camera_not_available, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void onPicturePicked(@Nullable android.net.Uri picture) {
+        Context c = getContext();
+        if (picture == null || c == null) return;
+        final int number = ++photoNumber;   //clear, another photo or a translation meanwhile: this one is not read
+        PhotoReader.take(c, picture, taken -> {
+            if (number != photoNumber || !isAdded()) return;   //left meanwhile: read at the next onResume
+            if (taken) {
+                if (getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) readPhoto();
+            } else {
+                PhotoReader.discard(activity);
+                Toast.makeText(activity, R.string.camera_read_failed, Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    private void onPhotoTaken(boolean taken) {
+        if (taken) {
+            readPhoto();
+        } else {
+            Context c = getContext();
+            if (c != null) PhotoReader.discard(c);
+        }
+    }
+
+    /** Reads the photo that is waiting, if there is one, and translates its text. */
+    private void readPhoto() {
+        if (photoReading || !isAdded() || getView() == null || global == null || global.getTranslator() == null) return;
+        final Context c = global;
+        if (!PhotoReader.isWaiting(c)) {
+            inputText.setHint(R.string.hint_text);   //a reading that ended while the screen was left, too old by now
+            return;
+        }
+        photoReading = true;
+        final int number = ++photoNumber;
+        outputCleared = true;   //the texts of before make room, as with the clear button
+        global.getTranslator().cancelTranslations(Global.RTranslatorMode.TEXT_TRANSLATION_MODE);
+        inputText.setText("");
+        outputText.setText("");
+        global.getTranslator().resetLastOutput();
+        activateTranslationButton();
+        inputText.setHint(R.string.camera_reading);
+        PhotoReader.read(c, read -> {
+            //nothing left but what looks crossed out: then rather all of it
+            final PhotoReader.Photo photo = read != null && !PhotoLines.hasJapanese(read.text) && read.withRemoved != null ? read.withRemoved : read;
+            if (number != photoNumber) return;   //dropped: dropPhoto has cleaned up
+            photoReading = false;
+            //the screen was left or made again meanwhile: the photo stays and is read at the next onResume
+            if (!isAdded() || getView() == null || !getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+                    || global.getTranslator() == null) return;
+            PhotoReader.discard(c);
+            inputText.setHint(R.string.hint_text);
+            String text = photo == null ? null : photo.text;
+            if (text == null || !PhotoLines.hasJapanese(text)) {
+                Toast.makeText(activity, text == null ? R.string.camera_read_failed : R.string.camera_no_japanese, Toast.LENGTH_LONG).show();
+                return;
+            }
+            usePhoto(photo);
+            if (!photo.removed.isEmpty() || !photo.maybe.isEmpty()) showRemoved(photo);
+        });
+    }
+
+    private void usePhoto(PhotoReader.Photo photo) {
+        inputText.setText(photo.text);
+        global.getTranslator().setInputFromPhoto(true);   //after the text: emptying or replacing the field resets it
+        fixText = photo.text;
+        photoToCheck = photo;
+        startTranslation(photo.text);
+    }
+
+    /** magi.445: characters the writer crossed out are not translated; the user sees which, and can have them back. */
+    private void showRemoved(PhotoReader.Photo photo) {
+        View view = getView();
+        if (view == null) return;
+        if (removedNote != null) removedNote.dismiss();
+        String note = photo.removed.isEmpty() ? "" : getString(R.string.photo_removed, shortened(photo.removed));
+        if (!photo.maybe.isEmpty()) note += (note.isEmpty() ? "" : "\n") + getString(R.string.photo_maybe_removed, shortened(photo.maybe));
+        removedNote = com.google.android.material.snackbar.Snackbar.make(view, note,
+                com.google.android.material.snackbar.Snackbar.LENGTH_INDEFINITE).setTextMaxLines(5);
+        if (photo.withoutMaybe != null) removedNote.setAction(R.string.photo_maybe_leave_out, v -> {   //then the note comes again with the way back
+            if (!isAdded() || getView() == null || global.getTranslator() == null || !photo.text.contentEquals(inputText.getText())) return;
+            usePhoto(photo.withoutMaybe);
+            showRemoved(photo.withoutMaybe);
+        });
+        else if (photo.withRemoved != null) removedNote.setAction(R.string.photo_removed_undo, v -> {
+            if (!isAdded() || getView() == null || global.getTranslator() == null || !photo.text.contentEquals(inputText.getText())) return;
+            usePhoto(photo.withRemoved);
+        });
+        removedNote.setAnchorView(view.findViewById(R.id.bottomBar));   //the buttons stay free
+        removedNote.show();
+    }
+
+    private static String shortened(java.util.List<String> words) {
+        String s = android.text.TextUtils.join("、", words);
+        return s.length() > 60 ? s.substring(0, 60) + "…" : s;
+    }
+
+    // ===== magi.442: likely misreadings in the text of the photo =====
+
+    /** Looks for them, once for each photo, when its translation has ended. */
+    private void checkPhotoText() {
+        PhotoReader.Photo photo = photoToCheck;
+        photoToCheck = null;
+        if (photo == null || getView() == null || !photo.text.contentEquals(inputText.getText())) return;
+        photoFixButton.setText(R.string.photo_fix_searching);
+        photoFixButton.setEnabled(false);
+        photoFixButton.setVisibility(View.VISIBLE);
+        photoSearched = photo;
+        fixSearch = PhotoFixSearch.start(photo, (offers, complete, asked) -> {
+            fixSearch = null;
+            photoSearched = null;
+            if (!isAdded() || getView() == null) return;
+            if (offers == null || offers.isEmpty()) {
+                photoFixButton.setVisibility(View.GONE);
+                Toast.makeText(activity, offers == null ? R.string.photo_fix_unavailable : complete ? R.string.photo_fix_none : R.string.photo_fix_partial, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (!complete) Toast.makeText(activity, asked ? R.string.photo_fix_partial : R.string.photo_fix_only_doubtful, Toast.LENGTH_SHORT).show();
+            fixOffers = offers;
+            photoFixButton.setText(getString(R.string.photo_fix_offers, offers.size()));
+            photoFixButton.setEnabled(true);
+        });
+    }
+
+    private void showPhotoFixes() {
+        if (fixOffers.isEmpty() || !isAdded()) return;
+        final String about = fixText;
+        PhotoFixSheet.show(activity, fixOffers, taken -> {
+            if (!isAdded() || getView() == null || global.getTranslator() == null || !about.contentEquals(inputText.getText())) return;
+            String text = PhotoFix.applyAll(about, taken);
+            dropPhotoFixes();
+            inputText.setText(text);
+            if (text.trim().isEmpty()) return;   //everything was taken out
+            global.getTranslator().setInputFromPhoto(true);
+            startTranslation(text);
+        });
+    }
+
+    private void dropPhotoFixes() {
+        if (removedNote != null) removedNote.dismiss();
+        removedNote = null;
+        photoToCheck = null;
+        photoSearched = null;
+        if (fixSearch != null) fixSearch.cancel();
+        fixSearch = null;
+        fixOffers = new java.util.ArrayList<>();
+        fixText = "";
+        if (photoFixButton != null) photoFixButton.setVisibility(View.GONE);
+    }
+
+    @Override
+    public void onDestroyView() {
+        dropPhotoFixes();
+        super.onDestroyView();
+    }
+
+    /** A photo being read or waiting is given up: the user went on with something else. */
+    private void dropPhoto() {
+        photoNumber++;
+        photoReading = false;
+        PhotoReader.discard(global);
+        inputText.setHint(R.string.hint_text);
     }
 
     private void initializeTTS() {
@@ -731,6 +993,8 @@ public class TranslationFragment extends Fragment {
                 if (item != null && languages.contains(item)) {
                     switch (languageNumber) {
                         case FIRST: {
+                            if (photoReading && !"ja".equals(item.getLanguage())) dropPhoto();   //magi.441
+                            if (!"ja".equals(item.getLanguage())) dropPhotoFixes();
                             setFirstLanguage(item);
                             break;
                         }
@@ -819,6 +1083,8 @@ public class TranslationFragment extends Fragment {
     }
 
     private void switchLanguages() {
+        if (photoReading) dropPhoto();   //magi.441: Japanese is no longer the source
+        dropPhotoFixes();
         deactivateTranslationButton();
         global.switchTextLanguages(new Translator.GeneralListener() {
             @Override
@@ -957,7 +1223,9 @@ public class TranslationFragment extends Fragment {
                 //magi.214: a running translation stopped and its late result ignored (it replaced the restored one), as the
                 //clear button does
                 outputCleared = true;
+                dropPhoto();
                 Translator tr = global.getTranslator();
+                if (tr != null) tr.setInputFromPhoto(false);
                 if (tr != null) tr.cancelTranslations(Global.RTranslatorMode.TEXT_TRANSLATION_MODE);
                 activateTranslationButton();
                 inputText.setText(e.source);
