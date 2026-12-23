@@ -1,5 +1,8 @@
 package nie.translator.rtranslator.jane;
 
+import java.util.HashMap;
+import java.util.Map;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -9,6 +12,8 @@ import java.util.regex.Pattern;
  * झ्याल खोलिदिनुभए हुन्थ्यो（開けてもらえると）→「開けてほしかったです」（12 文で正解 4 文）、
  * झ्याल खोलिदिन मिल्छ?（開けてもらえますか）→「開けてもいいですか」（12 文で正解 5 文）。
  * ほかの人がする文（…ले）と、過ぎた時の言葉がある文は、そのままにする。
+ * たずね方と、いま要る物の言い方も同じ: यहाँ बसे हुन्छ?（座ってもいいですか）→「ここに座っていますか」、मलाई पानी चाहियो（水がほしい）→「水が必要でした」。
+ * बस्न मिल्छ?・चाहिन्छ に直すと、正しく訳せる。
  */
 final class NeRequests {
     private NeRequests() {}
@@ -25,13 +30,39 @@ final class NeRequests {
     private static final Pattern NEEDS = Pattern.compile("(?<=[\\u093F\\u0907])दिनु\\s*पर(?:\\u094D\\u200D?|\\u200D\\u094D)यो" + END);
     private static final Pattern SENTENCE = Pattern.compile("(?<=[।?!\\n])");
 
+    // बसे हुन्छ? (is it all right if ...): the infinitive, and the form after "when"
+    private static final Map<String, String[]> VERBS = new HashMap<>();
+    static {
+        for (String v : ("बसे बस्न बस्दा|गए जान जाँदा|खाए खान खाँदा|खोले खोल्न खोल्दा|लिए लिन लिँदा|आए आउन आउँदा|राखे राख्न राख्दा|गरे गर्न गर्दा|खिचे खिच्न खिच्दा|सुते सुत्न सुत्दा|नुहाए नुहाउन नुहाउँदा|निभाए निभाउन निभाउँदा"
+                + "|बाले बाल्न बाल्दा|लगाए लगाउन लगाउँदा|फाले फाल्न फाल्दा|धोए धुन धुँदा|हेरे हेर्न हेर्दा|सोधे सोध्न सोध्दा|पिए पिउन पिउँदा|हिँडे हिँड्न हिँड्दा|उठे उठ्न उठ्दा|छोडे छोड्न छोड्दा|बोलाए बोलाउन बोलाउँदा|फर्के फर्कन फर्कँदा"
+                + "|पठाए पठाउन पठाउँदा|चलाए चलाउन चलाउँदा|पकाए पकाउन पकाउँदा|किने किन्न किन्दा|निस्के निस्कन निस्कँदा|पसे पस्न पस्दा|ल्याए ल्याउन ल्याउँदा|लगे लैजान लैजाँदा|फेरे फेर्न फेर्दा|काटे काट्न काट्दा|फुकाले फुकाल्न फुकाल्दा"
+                + "|दिए दिन दिँदा|सारे सार्न सार्दा|जोडे जोड्न जोड्दा|सुनाए सुनाउन सुनाउँदा|सिकाए सिकाउन सिकाउँदा|पुछे पुछ्न पुछ्दा|समाए समाउन समाउँदा|उठाए उठाउन उठाउँदा").split("\\|")) {
+            String[] f = v.split(" ");
+            VERBS.put(f[0], f);
+        }
+    }
+    private static final Pattern MAY = Pattern.compile(START + "(" + String.join("|", VERBS.keySet()) + ")\\s+हुन्छ(?=\\s*(?:\\?|कि" + END + "|होला))");
+    private static final Pattern WHEN = Pattern.compile(START + "(?:कहिले|कति\\s+बजे)" + END), WHAT = Pattern.compile(START + "के" + END);
+    private static final Pattern WHERE = Pattern.compile(START + "(?:कहाँ|कता|कसरी|कसलाई|कसको|कससँग|कुन|कति|केमा|केले|किन|मैले\\s+के|हामीले\\s+के)" + END);
+    private static final Pattern WANTED = Pattern.compile(START + "चाहियो(?=\\s*(?:[।?!]|$))");
+
+    /** यहाँ बसे हुन्छ? -> यहाँ बस्न मिल्छ?; कहाँ राखे हुन्छ? -> कहाँ राख्नु पर्छ?; कति बजे आए हुन्छ? -> कति बजे आउँदा हुन्छ? */
+    private static String may(String s) {
+        Matcher m = MAY.matcher(s);
+        if (!m.find()) return s;
+        String[] v = VERBS.get(m.group(1));
+        String by = WHEN.matcher(s).find() ? v[2] + " हुन्छ" : WHERE.matcher(s).find() ? v[1] + "ु पर्छ" : WHAT.matcher(s).find() ? m.group() : v[1] + " मिल्छ";
+        return s.substring(0, m.start()) + by + s.substring(m.end());
+    }
+
     static String rewrite(String ne) {
-        if (ne == null || !ne.contains("दिन") && !ne.contains("दिए") || !Boolean.parseBoolean(System.getProperty("jane.neRequests", "true"))) return ne;
+        if (ne == null || !ne.contains("दिन") && !ne.contains("दिए") && !ne.contains("हुन्छ") && !ne.contains("चाहियो") || !Boolean.parseBoolean(System.getProperty("jane.neRequests", "true"))) return ne;
         StringBuilder out = new StringBuilder(ne.length());
         for (String s : SENTENCE.split(ne)) {
             boolean asks = (ASKS.matcher(s).find() || CAN.matcher(s).find()) && !AGENT.matcher(s).find() && !PAST.matcher(s).find();
             if (asks && FOR_SOMEBODY.matcher(s).find()) s = NEEDS.matcher(s).replaceAll("दिनुपर्छ");
-            out.append(asks ? CAN.matcher(ASKS.matcher(s).replaceAll("दिनुहोस्")).replaceAll("दिनुहुन्छ") : s);
+            s = asks ? CAN.matcher(ASKS.matcher(s).replaceAll("दिनुहोस्")).replaceAll("दिनुहुन्छ") : may(s);
+            out.append(PAST.matcher(s).find() ? s : WANTED.matcher(s).replaceAll("चाहिन्छ"));
         }
         return out.toString();
     }

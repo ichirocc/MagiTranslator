@@ -39,7 +39,7 @@ public final class JaNumberPhrases {
     public static String apply(String ja) {
         if (ja == null || ja.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true"))) return ja;
         try {
-            String t = JaRequests.rewrite(ja);
+            String t = SourceWords.ja(JaRequests.rewrite(ja));
             for (int i = 0; i < WORDS.length; i++) t = WORD_P[i].matcher(t).replaceAll(WORDS[i][1]);
             return share(before(t));
         } catch (RuntimeException e) {

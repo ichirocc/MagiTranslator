@@ -132,8 +132,20 @@ public final class PhraseBook {
         t = JA_SPACES.matcher(t).replaceAll("");
         boolean q = QUESTION_END.matcher(t).find();
         t = JA_END_PUNCT.matcher(t).replaceAll("");
+        for (Object[] r : JA_SPELLINGS) t = ((java.util.regex.Pattern) r[0]).matcher(t).replaceAll((String) r[1]);
         return t + (q || JA_QUESTION_WORDS.matcher(t).find() ? "?" : "");
     }
+
+    // one phrase in the spellings speech recognition writes (お疲れさまです / お疲れ様です), and with or without the
+    // softening ね, よ after a request (見てくださいね); for the key only. 寒いですね keeps its ね: 寒いです is "I am cold"
+    private static final Object[][] JA_SPELLINGS = {
+            {java.util.regex.Pattern.compile("お?(?:疲れ|つかれ)(?:さま|さん|様)"), "お疲れ様"}, {java.util.regex.Pattern.compile("ご?苦労(?:さま|さん|様)"), "ご苦労様"}, {java.util.regex.Pattern.compile("ご愁傷(?:さま|さん|様)"), "ご愁傷様"},
+            {java.util.regex.Pattern.compile("下さ(?=い|っ)"), "くださ"}, {java.util.regex.Pattern.compile("(?<=気を)付(?=け)"), "つ"},
+            {java.util.regex.Pattern.compile("(?<=お)じゃま(?=し|いた)"), "邪魔"},
+            {java.util.regex.Pattern.compile("有り?難う"), "ありがとう"}, {java.util.regex.Pattern.compile("御座い"), "ござい"}, {java.util.regex.Pattern.compile("宜しく"), "よろしく"},
+            {java.util.regex.Pattern.compile("致し(?=ま|て)"), "いたし"}, {java.util.regex.Pattern.compile("出来(?=ま|る|た|な)"), "でき"},
+            {java.util.regex.Pattern.compile("(?<=ください|ましょう)(?:よね|ね|よ)ー?$"), ""},
+    };
 
     static String keyNe(String s) {
         // spelling variants Nepali writers mix freely: candrabindu/anusvara, long/short i and u, ZWJ/ZWNJ

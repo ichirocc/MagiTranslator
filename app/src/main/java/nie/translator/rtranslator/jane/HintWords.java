@@ -35,11 +35,22 @@ public final class HintWords {
     //magi.433 review: also ねんざしました / もやしなら / すねね-style endings (しま しち しそう なら しか ね よ ...)
     // a form with kanji (お尻, 歯ぐき) keeps its kanji as the boundary: すごいお皿 is お皿
     private static final String HIRA = "[\\u3041-\\u309F]";
-    private static final String HIRA_BEFORE = "(?:(?<!" + HIRA + ")|(?<=[をがにはでともへやの]))";
+    private static final String HIRA_BEFORE = "(?:(?<!" + HIRA + ")|(?<=[をがにはでともへやの])|(?<=から|まで|より))";
     private static final String HIRA_AFTER = "(?!" + HIRA + ")|(?=[をがにはでともへやのか]|から|まで|より|など|だ|って|した|して|しま|しな|しち|しそう|です|でし|なら|しか|ばかり|くらい|ぐらい|さえ|こそ|ね|よ)";
     //magi.433: a Vietnamese syllable that is part of a known compound (áo măng tô = coat, măng sét, măng sông) is not the word
-    private static final Map<String, String> VI_NOT_BEFORE = new HashMap<>();
-    static { VI_NOT_BEFORE.put("măng", "tô|sét|sông"); }
+    private static final Map<String, String> VI_NOT_BEFORE = new HashMap<>(), VI_NOT_AFTER = new HashMap<>(), NE_NOT_BEFORE = new HashMap<>();
+    static {
+        VI_NOT_BEFORE.put("măng", "tô|sét|sông");
+        for (String f : new String[]{"đi tất", "mang tất", "cởi tất", "tháo tất"}) VI_NOT_BEFORE.put(f, "cả|bật|nhiên|yếu");   // tất cả: all, not socks
+        VI_NOT_BEFORE.put("bằng kéo", "nhạc|đàn|vĩ|dài|lưới|xe");   // bằng kéo nhạc: by playing, not with scissors
+        // the person in care; người sử dụng thuốc, mọi người sử dụng: those who take it, everyone uses
+        VI_NOT_BEFORE.put("người sử dụng", "thuốc|nó|biện pháp|những|chiếc|xe|ma túy|mạng|điện thoại|internet|sản phẩm|phần mềm|ứng dụng|thực hiện|duy nhất");
+        VI_NOT_AFTER.put("người sử dụng", "mọi|nhiều|triệu|ngàn|nghìn|trăm|tỷ lệ|tỉ lệ|số");
+        VI_NOT_AFTER.put("ướt", "ẩm|mít|khàn|khăn");   // humid, a crybaby, a wet voice, a hand towel
+        NE_NOT_BEFORE.put("कामी", "-");   // कामी-इना: a place in Nagano, not the blacksmith
+        NE_NOT_BEFORE.put("छुट", "कारा");   // छुटकारा: getting rid of
+        NE_NOT_BEFORE.put("राउन्ड", "\\s*(?:चरण|मा\\s+सार)");   // the round of a game or of funding
+    }
     private static final Pattern HAN = Pattern.compile("\\p{IsHan}"), HIRAGANA_WORD = Pattern.compile(HIRA + "+"), KATAKANA = Pattern.compile("[\\u30A1-\\u30FAー]");
 
     private static final class Word {
@@ -169,12 +180,15 @@ public final class HintWords {
 
     /** The word on its own: 椅子 not in 車椅子, スイカ not in スイカズラ, 桃 not in 桃さん, đùi not in a longer word. */
     static Pattern pattern(String lang, String form) {
-        if (lang.equals("ne")) return Glossary.nepaliWord(form);
+        if (lang.equals("ne")) {
+            String not = NE_NOT_BEFORE.get(form);
+            return not == null ? Glossary.nepaliWord(form) : Pattern.compile(Glossary.nepaliWord(form).pattern() + "(?!" + not + ")");
+        }
         String q = Pattern.quote(form);
         if (lang.equals("vi")) {
-            String not = VI_NOT_BEFORE.get(form.toLowerCase(Locale.ROOT));
-            String after = not == null ? "" : "(?!\\s+(?:" + not + ")(?![\\p{L}\\p{M}]))";
-            return Pattern.compile("(?<![\\p{L}\\p{M}])" + Pattern.quote(viTone(form)) + "(?![\\p{L}\\p{M}])" + after, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+            String not = VI_NOT_BEFORE.get(form.toLowerCase(Locale.ROOT)), prev = VI_NOT_AFTER.get(form.toLowerCase(Locale.ROOT));
+            String after = not == null ? "" : "(?!\\s+(?:" + not + ")(?![\\p{L}\\p{M}]))", before = prev == null ? "" : "(?<!(?<![\\p{L}\\p{M}])(?:" + prev + ")\\s)";
+            return Pattern.compile("(?<![\\p{L}\\p{M}])" + before + Pattern.quote(viTone(form)) + "(?![\\p{L}\\p{M}])" + after, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
         }
         String first = form.substring(0, 1), last = form.substring(form.length() - 1);
         String before = HAN.matcher(first).matches() ? "(?:(?<!\\p{IsHan})|(?<=" + TIME + "))" : KATAKANA.matcher(first).matches() ? "(?<![\\u30A1-\\u30FA・ー])" : HIRAGANA_WORD.matcher(form).matches() ? HIRA_BEFORE : "";

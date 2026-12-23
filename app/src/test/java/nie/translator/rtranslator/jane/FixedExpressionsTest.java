@@ -488,7 +488,7 @@ public class FixedExpressionsTest {
             {"vi", "ja", "Sạt lở đất.", "Sạt lở đất=土砂崩れ"},
             {"vi", "ja", "Tối bà hay ho.", "ho=咳"},
             {"vi", "ja", "Tối nào ông cũng ho khan.", "ho khan=乾いた咳"}, {"vi", "ja", "Bà bị ho có đờm.", "đờm=痰 ho=咳"}, {"vi", "ja", "Bụng bà có chướng không?", "chướng=張り"},
-            {"vi", "ja", "Tôi đút cháo cho bà nhé.", "đút cháo=お粥を食べさせる"}, {"vi", "ja", "Bà tự ăn được, không cần đút.", "đút=食べさせる"}, {"vi", "ja", "Đừng đút tay vào ổ điện.", ""},
+            {"vi", "ja", "Tôi đút cháo cho bà nhé.", "đút cháo=お粥を食べさせる"}, {"vi", "ja", "Bà tự ăn được, không cần đút.", "đút=食べさせる tự ăn được=自分で食べられる"}, {"vi", "ja", "Đừng đút tay vào ổ điện.", ""},
             {"vi", "ja", "Câu chuyện hay ho lắm.", ""},
             {"vi", "ja", "Ho\u0323 đi rồi.", ""},
             {"vi", "ja", "Ho-Ren-So là gì?", ""},
@@ -599,6 +599,93 @@ public class FixedExpressionsTest {
             {"ja", "ne", "", ""},
         };
         for (String[] p : terms) eq(hints(p[0], p[1], p[2]), p[3], "hint " + p[0] + ">" + p[1] + " " + p[2]);
+        // --- words of the survey of real sentences (2026-12-23) ---
+        String[][] source = {
+            {"ja", "たんが出ます。", "痰が出ます。"}, {"ja", "黄色いたんが出ます。", "黄色い痰が出ます。"}, {"ja", "牛のたんが好きです。", "牛のたんが好きです。"}, {"ja", "どうしたんですか。", "どうしたんですか。"},
+            {"ja", "月の費用はいくらですか。", "毎月の費用はいくらですか。"}, {"ja", "今月の費用です。", "今月の費用です。"}, {"ja", "国に帰りたいです。", "自分の国に帰りたいです。"}, {"ja", "この国では暑いです。", "この国では暑いです。"},
+            {"ja", "私に捕まってください。", "私につかまってください。"}, {"ja", "犯人が警察に捕まって安心しました。", "犯人が警察に捕まって安心しました。"},
+            {"ne", "काम सिद्धियो।", "काम सकियो।"}, {"ne", "गाला सुनियो।", "गाला सुन्नियो।"}, {"ne", "आवाज सुनियो।", "आवाज सुनियो।"}, {"ne", "आधा केजी दिनुहोस्।", "500 ग्राम दिनुहोस्।"},
+            {"ne", "अगाडि पट्टि बस्नुहोस्।", "अगाडिपट्टि बस्नुहोस्।"}, {"ne", "पट्टि बाँध्नुहोस्।", "पट्टि बाँध्नुहोस्।"}, {"ne", "तपाईंको नाउ के हो?", "तपाईंको नाम के हो?"}, {"ne", "नाउ आज आएन।", "नाउ आज आएन।"},
+            {"ne", "साथी बिरामी भयो, मगर म आउँछु।", "साथी बिरामी भयो, तर म आउँछु।"}, {"ne", "मगर दाइ आउनुभयो।", "मगर दाइ आउनुभयो।"},
+            {"ne", "तन्ना सम्म पार्नुहोस्।", "तन्ना समतल पार्नुहोस्।"}, {"ne", "बेलुका सम्म पर्खनुहोस्।", "बेलुका सम्म पर्खनुहोस्।"},
+            {"vi", "Ăn cơm thôi bác ơi.", "Chúng ta ăn cơm nhé."}, {"vi", "Chỉ ăn cơm thôi.", "Chỉ ăn cơm thôi."}, {"vi", "Bác ơi, dậy thôi.", "Bác ơi, chúng ta dậy nhé."}, {"vi", "Chào bác ơi.", "Chào bác ơi."},
+            {"vi", "Mình đi rửa mặt nhé.", "Chúng ta đi rửa mặt nhé."}, {"vi", "Mình về trước nhé.", "Mình về trước nhé."}, {"vi", "Mình ăn trước nhé.", "Mình ăn trước nhé."}, {"vi", "Mình thay tã cho bác nhé.", "Mình thay tã cho bác nhé."},
+            {"vi", "Mấy giờ xong ạ?", "Mấy giờ thì xong ạ?"}, {"vi", "Mấy giờ rồi?", "Mấy giờ rồi?"}, {"vi", "Mấy giờ cũng được.", "Mấy giờ cũng được."},
+            {"vi", "Bác ngủ chưa?", "Bác đã ngủ chưa?"}, {"vi", "Em Mai đi làm chưa?", "Em Mai đi làm chưa?"}, {"vi", "Bác đã ăn chưa ạ?", "Bác đã ăn chưa ạ?"}, {"vi", "Bác ăn hay chưa?", "Bác ăn hay chưa?"},
+            {"vi", "Em dọn được chưa ạ?", "Tôi dọn được chưa ạ?"}, {"vi", "Bác có muốn uống nước không?", "Bác muốn uống nước không?"}, {"vi", "Bác thấy thế nào ạ?", "Bác thấy trong người thế nào ạ?"},
+            {"vi", "Chị chỉ em cách làm với.", "Hãy chỉ cho tôi cách làm."}, {"vi", "Anh dạy em với.", "Hãy chỉ cho tôi."}, {"vi", "Chị chỉ em cách làm rồi.", "Chị chỉ em cách làm rồi."},
+            {"vi", "Bác vịn vào tay cháu nhé.", "Bác vịn vào tay tôi nhé."}, {"vi", "Bác nắm tay em bé nhé.", "Bác nắm tay em bé nhé."},
+            {"vi", "Bác lại đây ngồi ạ.", "Bác hãy đến đây ngồi ạ."}, {"vi", "Lại đây nào.", "Hãy đến đây nào."}, {"vi", "Cháu lại đây bà bảo.", "Cháu hãy đến đây, bà có chuyện muốn nói."}, {"vi", "Mang cáng lại đây nhanh lên!", "Mang cáng lại đây nhanh lên!"},
+            {"vi", "Bà bảo cháu lại đây.", "Bà bảo cháu lại đây."}, {"vi", "Về thôi, muộn rồi.", "Chúng ta về nhé, muộn rồi."}, {"vi", "Bác đỡ chưa ạ?", "Bác đã thấy đỡ hơn chưa ạ?"}, {"vi", "Bác đỡ em bé nhé.", "Bác đỡ em bé nhé."},
+            {"ne", "नाउँ लेख्नुहोस्।", "नाम लेख्नुहोस्।"}, {"ne", "बिरामी किन कराई रहनुभएको छ?", "बिरामी किन कराइरहनुभएको छ?"}, {"ne", "कराई तातो छ।", "कराई तातो छ।"},
+            {"vi", "Thuốc của bác đây ạ.", "Mời bác, đây là thuốc của bác."}, {"vi", "Đây là thuốc của bác đây.", "Đây là thuốc của bác đây."}, {"vi", "Nhà của ông ở đây.", "Nhà của ông ở đây."},
+            {"vi", "Cháu mang thuốc đến cho ông nhé.", "Tôi sẽ mang thuốc đến cho ông nhé."}, {"vi", "Em mang về cho bà nhé.", "Em mang về cho bà nhé."}, {"vi", "Em bưng canh ra cho bà nhé.", "Tôi sẽ mang canh ra cho bà nhé."},
+            {"vi", "Bà bưng mặt khóc.", "Bà bưng mặt khóc."}, {"vi", "Bác xúc miệng nhé.", "Bác súc miệng nhé."}, {"vi", "Bác xúc cơm nhé.", "Bác xúc cơm nhé."},
+        };
+        for (String[] p : source) eq(p[0].equals("ja") ? SourceWords.ja(p[1]) : p[0].equals("ne") ? SourceWords.ne(p[1]) : SourceWords.vi(p[1]), p[2], "source " + p[0] + " " + p[1]);
+        // what one does to oneself, asked for; carrying something away is told
+        String[][] oneself = {
+            {"Bà súc miệng đi ạ.", "Bà hãy súc miệng đi ạ."}, {"Bác nằm nghỉ đi ạ.", "Bác hãy nằm nghỉ đi ạ."}, {"Bác thở sâu đi ạ.", "Bác hãy thở sâu đi ạ."}, {"Bà cắt móng tay đi ạ.", "Bà hãy cắt móng tay đi ạ."},
+            {"Bác mang cơm đi rồi.", "Bác mang cơm đi rồi."}, {"Bác mang cơm đi ạ.", "Bác mang cơm đi ạ."}, {"Bà lấy khăn đi đâu ạ?", "Bà lấy khăn đi đâu ạ?"}, {"Bác ăn cơm đi làm.", "Bác ăn cơm đi làm."}, {"Anh tra giờ tàu giúp em nhé.", "Anh hãy tra giờ tàu nhé."},
+        };
+        for (String[] p : oneself) eq(ViRequests.rewrite(p[0]), p[1], "oneself " + p[0]);
+        // may I ...?, something is needed now
+        String[][] may = {
+            {"यहाँ बसे हुन्छ?", "यहाँ बस्न मिल्छ?"}, {"झ्याल खोले हुन्छ कि?", "झ्याल खोल्न मिल्छ कि?"}, {"यहाँ बसे पनि हुन्छ?", "यहाँ बसे पनि हुन्छ?"}, {"यहाँ बसे हुन्छ।", "यहाँ बसे हुन्छ।"},
+            {"कति बजे आए हुन्छ?", "कति बजे आउँदा हुन्छ?"}, {"यो कहाँ राखे हुन्छ?", "यो कहाँ राख्नु पर्छ?"}, {"के गरे हुन्छ?", "के गरे हुन्छ?"}, {"मैले के गरे हुन्छ?", "मैले के गर्नु पर्छ?"},
+            {"मलाई पानी चाहियो।", "मलाई पानी चाहिन्छ।"}, {"हिजो पानी चाहियो।", "हिजो पानी चाहियो।"}, {"पानी चाहियो भने भन्नुहोस्।", "पानी चाहियो भने भन्नुहोस्।"},
+        };
+        for (String[] p : may) eq(NeRequests.rewrite(p[0]), p[1], "may I " + p[0]);
+        // an entry of the built-in glossary that the model is better off without is no hint; an entry of the user is
+        String[][] skip = {
+            {"ja", "ne", "誤嚥", "खाना वा पानी श्वासनलीमा जानु", "誤嚥に注意してください。", ""}, {"ja", "ne", "ボタン", "टाँक", "赤いボタンを押してください。", ""}, {"ja", "ne", "ボタン", "टाँक", "シャツのボタンが取れました。", "ボタン=टाँक"},
+            {"ja", "ne", "お熱", "ज्वरो", "お熱いのでお気をつけください。", ""}, {"ja", "ne", "お熱", "ज्वरो", "お熱を測りますね。", "お熱=ज्वरो"}, {"ja", "ne", "ぐるぐる", "रिंगटा लागेर घुमेजस्तो", "腕をぐるぐる回しましょう。", ""},
+            {"ja", "ne", "ゴロゴロ", "गडगड", "お腹がゴロゴロします。", "ゴロゴロ=गडगड"}, {"ja", "ne", "ゴロゴロ", "गडगड", "家でゴロゴロしています。", "ゴロゴロ=पल्टिरहनु"},
+            {"ja", "vi", "お盆", "lễ Obon", "お盆に帰省します。", "お盆=lễ Obon"}, {"ja", "vi", "お盆", "lễ Obon", "お盆を下げますね。", "お盆=khay"}, {"ja", "vi", "インフルエンザ", "cúm mùa", "インフルエンザです。", ""},
+            {"ne", "ja", "प्रकाश", "プラカシュ", "कोठामा प्रकाश कम छ।", ""}, {"ne", "ja", "प्रकाश", "プラカシュ", "प्रकाश आज आएन।", "प्रकाश=プラカシュ"}, {"ne", "ja", "अधिकारी", "アディカリ", "सरकारी अधिकारी आउनुभयो।", ""}, {"ne", "ja", "अधिकारी", "アディカリ", "अधिकारी सर आउनुभयो।", "अधिकारी=アディカリ"},
+            {"ne", "ja", "बन्दा", "キャベツ", "नर्स बन्दा खुसी लाग्यो।", ""}, {"ne", "ja", "बन्दा", "キャベツ", "बन्दा काट्नुहोस्।", "बन्दा=キャベツ"}, {"ne", "ja", "गोली", "錠剤", "गोली लागेर घाइते भयो।", ""}, {"ne", "ja", "गोली", "錠剤", "दिनको 2 गोली लाग्छ।", "गोली=錠剤"},
+            {"ne", "ja", "चाकु", "チャク", "चाकु कहाँ छ?", "चाकु=包丁"}, {"ne", "ja", "चाकु", "チャク", "माघमा घिउ चाकु खाइन्छ।", "चाकु=チャク"}, {"ne", "ja", "जुका", "ヒル", "पेटमा जुका परेको छ।", "जुका=寄生虫"}, {"ne", "ja", "जुका", "ヒル", "खुट्टामा जुका टाँसियो।", "जुका=ヒル"},
+            {"ne", "ja", "पूजा", "プジャ", "आज पूजा छ।", ""}, {"ne", "ja", "पूजा", "プジャ", "पूजाले भनिन्।", "पूजा=プジャ"},
+        };
+        for (String[] p : skip) {
+            List<Glossary.Term> t = new ArrayList<>();
+            t.add(Glossary.Term.hint(p[2], p[3]));
+            StringBuilder b = new StringBuilder();
+            for (Glossary.Term h : FixedTerms.add(p[0], p[1], p[4], t)) if (h.source.equals(p[2])) b.append(h.source).append('=').append(h.target);
+            eq(b.toString(), p[5], "glossary " + p[2] + ": " + p[4]);
+        }
+        // a word of the table is no hint where it means something else
+        String[][] sense = {
+            {"vi", "ja", "Nhớ mở khóa phanh rồi mới đẩy nhé.", "mở khóa phanh=ブレーキを外す"}, {"vi", "ja", "Bác đã khóa phanh chưa?", "khóa phanh=ブレーキをかける"},
+            {"vi", "ja", "Trời hôm nay ẩm ướt.", ""}, {"vi", "ja", "Quần áo ướt hết rồi.", "ướt hết=濡れる"}, {"vi", "ja", "Mọi người sử dụng thang máy.", ""}, {"vi", "ja", "Hôm nay có 5 người sử dụng.", "người sử dụng=利用者さん"},
+            {"vi", "ja", "Ủy ban cũng nói vậy.", ""}, {"vi", "ja", "Tôi lên ủy ban làm giấy.", "ủy ban=役所"}, {"vi", "ja", "Tôi hạ phần tựa lưng xuống.", "tựa lưng=背もたれ"}, {"vi", "ja", "Bác tựa lưng vào ghế nhé.", "tựa lưng=もたれる"},
+            {"ne", "ja", "भोलि जापानी कक्षा छ।", ""}, {"ne", "ja", "छोरा कक्षा छमा पढ्छ।", "कक्षा छमा=6年生"}, {"ne", "ja", "जुवामा गोरु नार्नुहोस्।", "जुवा=くびき"}, {"ne", "ja", "जुवा नखेल्नुहोस्।", "जुवा=賭け事"},
+            {"ne", "ja", "कोरोनाको टीका लगाएँ।", "टीका=ワクチン"}, {"ne", "ja", "टीका र जमरा लगाएँ।", "टीका=ティカ जमरा=大麦の若芽"}, {"ne", "ja", "कामी-इनामा हिउँ पर्छ।", ""}, {"ne", "ja", "यसबाट छुटकारा पाएँ।", ""}, {"ne", "ja", "आज छुट छ।", "छुट=割引"},
+            {"ne", "ja", "दाँत सफा गर्ने झोलमा राख्नुहोस्।", ""}, {"ne", "ja", "रोमेन चाउचाउ खाएँ।", "चाउचाउ=麺"}, {"ne", "ja", "चाउचाउ खाने?", "चाउचाउ=インスタントラーメン"}, {"ne", "ja", "पाइन्टको तुना चुँडियो।", "तुना=ひも"},
+            {"ne", "ja", "भात बसाल्नुहोस्।", "भात बसाल्नुहोस्=ご飯を炊く"}, {"ne", "ja", "पाहुनालाई बसाल्नुहोस्।", ""},
+            {"vi", "ja", "Bác tự tắm được không ạ?", "tự tắm được=自分でお風呂に入れる"}, {"vi", "ja", "Bác tự đứng dậy được không ạ?", "tự đứng dậy được=自分で立ち上がれる"}, {"vi", "ja", "Bà tự tắm nhé.", ""},
+            {"vi", "ja", "Em tra số điện thoại rồi ạ.", "tra=調べる"}, {"vi", "ja", "Bác sĩ kiểm tra số thuốc.", ""}, {"vi", "ja", "Bà chỉ ăn cơm với canh.", "canh=スープ"}, {"vi", "ja", "Bác uống canh miso nhé.", "canh miso=味噌汁"}, {"vi", "ja", "Em canh chừng bà nhé.", ""},
+            {"vi", "ja", "Bác đã thấy đỡ hơn chưa ạ?", ""}, {"vi", "ja", "Hôm nay bà thấy đỡ hơn.", "đỡ hơn=良くなる"},
+            {"ja", "ne", "洗濯をお願いします。", "洗濯=लुगा धुनु"}, {"ja", "ne", "このズボンは洗濯したら縮みました。", ""}, {"ja", "ne", "シーツを洗濯します。", ""}, {"ja", "ne", "今日は洗濯しますか。", "洗濯=लुगा धुनु"},
+            {"ne", "ja", "कुर्ता सुरुवाल लगाएँ।", "कुर्ता सुरुवाल=クルタ・スルワール"}, {"ne", "ja", "सुरुवाल फेर्नुहोस्।", "सुरुवाल=ズボン"}, {"vi", "ja", "Bác đo điện tim nhé.", "điện tim=心電図"},
+            {"ja", "vi", "今朝の利用者さんの様子です。", "利用者さん=người được chăm sóc"},
+            {"ja", "ne", "目がゴロゴロします。", "目がゴロゴロ=आँखा बिझाउँछ"}, {"ja", "ne", "家でゴロゴロしていました。", "ゴロゴロ=पल्टिरहनु"}, {"ja", "ne", "気持ち悪くなったら教えてください。", "気持ち悪=वाकवाकी लाग्छ"}, {"ja", "ne", "気持ち悪い虫がいます。", ""},
+            {"ja", "ne", "お水を飲んでくれないので心配です。", "飲んでくれない=पिउन मान्नुहुन्न"}, {"ja", "ne", "鍵を開けてください。", "鍵を開け=ताल्चा खोल्नु"},
+        };
+        for (String[] p : sense) {
+            StringBuilder b = new StringBuilder();
+            for (Glossary.Term h : FixedTerms.add(p[0], p[1], p[2], new ArrayList<>())) b.append(b.length() == 0 ? "" : " ").append(h.source).append('=').append(h.target);
+            eq(b.toString(), p[3], "sense " + p[2]);
+        }
+        List<Glossary.Term> users = new ArrayList<>();
+        users.add(Glossary.Term.hint("ボタン", "बटन"));
+        eq(String.valueOf(FixedTerms.add("ja", "ne", "ボタン。", users) == users), "true", "a translation of the user's own stays");
+        eq(String.valueOf(HintSkip.rows() > 40), "true", "every row can be read");
+        PhraseBook book = new PhraseBook();
+        book.add("お疲れ様です", "थकाइ लाग्यो होला।", true);
+        book.add("気をつけてください", "ध्यान दिनुहोस्।", true);
+        for (String[] p : new String[][]{{"お疲れさまです。", "थकाइ लाग्यो होला।"}, {"お疲れさんです", "थकाइ लाग्यो होला।"}, {"気を付けて下さいね。", "ध्यान दिनुहोस्।"}, {"気をつけてくださいよ", "ध्यान दिनुहोस्।"}, {"気をつけています。", null}}) eq(book.lookupJaNe(p[0]), p[1], "phrase " + p[0]);
+        // --- end of the survey ---
         eq(String.valueOf(FixedTerms.check() > 300), "true", "every rule can be read");
         List<Glossary.Term> own = new ArrayList<>();
         own.add(Glossary.Term.hint("明後日", "पर्सिको दिन"));
@@ -606,7 +693,7 @@ public class FixedExpressionsTest {
         // the answer checks accept the natural word (a rewrite to 2日後 would ask for a 2 in it)
         eq(JaNeTranslator.validate("पर्सि आउनुहोस्।", "あさって来てください。", java.util.Collections.emptyList(), "ja").toString(), "[]", "check of あさって");
         eq(JaNeTranslator.validate("आधा चक्की दिनुहोस्।", "半錠ください。", java.util.Collections.emptyList(), "ja").toString(), "[]", "check of 半錠");
-        for (String k : new String[]{"jane.jaPhrases", "jane.viWords", "jane.fixedTerms", "jane.neRequests"}) System.setProperty(k, "false");
+        for (String k : new String[]{"jane.jaPhrases", "jane.viWords", "jane.fixedTerms", "jane.neRequests", "jane.sourceWords", "jane.hintSkip"}) System.setProperty(k, "false");
         eq(JaNumberPhrases.apply("再来週"), "再来週", "Japanese off");
         eq(ViNormalizer.forViJa("vào thứ ba"), "vào thứ ba", "Vietnamese off");
         eq(NeRequests.rewrite("झ्याल खोलिदिनु पर्‍यो।"), "झ्याल खोलिदिनु पर्‍यो।", "Nepali requests off");

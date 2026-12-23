@@ -85,7 +85,7 @@ public final class ViNormalizer {
     public static String normalize(String text) {
         if (text == null || text.isEmpty()) return text;
         try {
-            String nfc = Normalizer.normalize(text, Normalizer.Form.NFC), t = new Run(ViRequests.rewrite(nfc)).result();
+            String nfc = Normalizer.normalize(text, Normalizer.Form.NFC), t = new Run(ViRequests.rewrite(SourceWords.vi(nfc))).result();
             return t.equals(nfc) ? text : t;
         } catch (RuntimeException e) {
             return text;

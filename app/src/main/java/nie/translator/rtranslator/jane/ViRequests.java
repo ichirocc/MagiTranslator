@@ -22,9 +22,9 @@ final class ViRequests {
 
     // what one asks somebody to do: the sentence, or the word after anh, chị, bác, starts with it
     private static final Set<String> ASKED = set("lấy mở đóng tắt bật gọi uống ăn nằm ngồi đứng rửa đánh thay mặc cởi tháo đeo đo dọn giặt nghỉ chờ đợi nói nhìn há thở giơ nắm viết ký kí mang đem đẩy kéo "
-            + "kiểm bỏ dìu đỡ gác co duỗi đút xúc bưng rót khuấy vắt lật chườm pha cài hâm lau quét gội tắm cắt đưa giữ cầm xem thử tập xoay quay nghiêng nuốt nhai súc ngậm nhổ khạc hít báo hỏi trả ghi đọc gửi "
+            + "kiểm bỏ dìu đỡ gác co duỗi đút xúc bưng rót khuấy vắt lật chườm pha cài hâm lau quét gội tắm cắt đưa giữ cầm xem thử tập xoay quay nghiêng nhắm chải nuốt nhai súc ngậm nhổ khạc hít báo hỏi trả ghi đọc gửi "
             + "đặt treo xếp cất vứt đổ nấu hấp luộc dừng ngừng trông coi theo chăm xoa bóp bôi dán nhỏ xịt đắp kê chỉnh hạ nâng bế cõng dắt dẫn chuyển dời thả buông bấm nhấn khóa khoá sạc cắm rút mua chụp dịch "
-            + "nhắc nhắn chỉ giải hướng sửa vặn tăng giảm tìm xách khiêng phơi gấp cho làm cứu giúp khám tiêm băng tính đổi nhận liên phiên dạy gắp bóc gọt thái để");
+            + "nhắc nhắn chỉ giải hướng sửa vặn tăng giảm tìm xách khiêng phơi gấp cho làm cứu giúp khám tiêm băng tính đổi nhận liên phiên dạy gắp bóc gọt thái mài tra để");
     private static final Set<String> LISTENER = set("anh chị bạn bác ông bà cô chú cụ"), COLLEAGUE = set("anh chị bạn");
     private static final Set<String> LISTENERS = new HashSet<>(Arrays.asList("mọi người", "các anh", "các chị", "các bạn", "các bác", "bác sĩ", "y tá"));
     private static final Set<String> SPEAKER = set("tôi em cháu con mình tớ"), PEOPLE = set("ông bà bác cụ cô chú anh chị mẹ bố ba má bé tôi em cháu con mình");
@@ -39,6 +39,8 @@ final class ViRequests {
     private static final Set<String> EFFECT = set("giảm tăng cải ngăn phòng duy bảo hỗ cho làm người cơ máu chúng họ các mọi tránh dễ hạ ngủ khỏe khoẻ đỡ hiểu nhớ cảm thấy đi đứng ngồi có bớt hết vui yên thoải tự sống học biết "
             + "được mau nhanh tốt ấm mát bình quên hồi thư ổn phục lưu tiêu phát"), NOT_THING = set("bệnh người các mọi nó họ chúng");
     private static final Set<String> PAST = set("hôm tối đêm sáng chiều"), GO_ALONG = set("đi ăn chơi về theo"), NOT_GO = set("rồi hãy hẵng mới cùng mà không muốn"), TURN = set("ra vào lên xuống lại dậy");
+    // bác súc miệng đi ạ: what one does to oneself, asked for; bác mang cơm đi: he takes it away
+    private static final Set<String> ONESELF = set("uống ăn nằm ngồi đứng rửa đánh thay mặc cởi tháo đeo đo nghỉ chờ đợi nói nhìn há thở giơ nắm viết ký kí gác co duỗi gội tắm cắt thử tập xoay quay nghiêng nuốt nhai súc ngậm nhổ hít nhắm chải lau bôi");
 
     /** "Lấy giúp em cái khăn với ạ" -> "Hãy lấy cái khăn ạ"; the text itself when nothing is asked. */
     static String rewrite(String text) {
@@ -89,6 +91,7 @@ final class ViRequests {
         if (may) last -= 2;
         if (let && low.get(last).equals("với")) return null;   // cho tôi đi với: take me along
         for (int i = verb; i <= last; i++) if (TOLD_SELF.contains(low.get(i))) return null;
+        if (own && low.get(verb).equals("về")) return null;   // em về trước được không ạ? is read right as it stands
         if (own) {
             // em đo huyết áp cho bà được không ạ? (may I ...), con xin phép thay tã cho bác nhé: somebody younger speaks politely
             if (leave ? !CARE.contains(low.get(verb)) : low.get(me).equals("tôi") || !may || !low.get(size - 1).equals("ạ") || !HELP.contains(low.get(verb)) && !LET.contains(low.get(verb))) return null;
@@ -188,7 +191,7 @@ final class ViRequests {
             if (with) w.set(last, "");
         } else if (with) {
             w.set(last, "");
-        } else if (!please && (last == verb || !low.get(last).equals("đi") || NOT_GO.contains(low.get(last - 1)) || who && !TURN.contains(low.get(last - 1)))) {
+        } else if (!please && (last == verb || !low.get(last).equals("đi") || NOT_GO.contains(low.get(last - 1)) || who && !TURN.contains(low.get(last - 1)) && !ONESELF.contains(low.get(verb)))) {
             return null;
         }
         for (int i = open; i < from; i++) w.set(i, "");
