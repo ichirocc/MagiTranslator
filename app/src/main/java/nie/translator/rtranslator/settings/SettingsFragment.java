@@ -503,18 +503,23 @@ public class SettingsFragment extends PreferenceFragmentCompat {
 
     //magi.416 review: android:dependency is never registered here (this fragment shows its own list and does not
     //call the base onViewCreated, the only place androidx binds the screen), so the greying is applied by hand.
-    //{dependent, parent}, parents first; both rows of a pair are in the same file
+    //{dependent, parent, another parent}, parents first; all rows of a line are in the same file
     static final String[][] DEPENDENCIES = {{"speculateAsr", "parakeetFirstDual"}, {"speculateStabilityLog", "speculateAsr"}, {"instantRowText", "instantRow"},
-            {"parakeetNeFirstDual", "parakeetFirstDual"}, {"vietAsrFirstDual", "parakeetFirstDual"}};
+            {"parakeetNeFirstDual", "parakeetNe", "parakeetFirstDual"}, {"vietAsrFirstDual", "vietAsr", "parakeetFirstDual"}};
 
-    /** a dependent row is usable only while its parent switch is on and usable (as androidx's dependency does) */
+    /** a dependent row is usable only while its parent switches are on and usable (as androidx's dependency does for one) */
     private void applyDependencies() {
-        for (String[] pair : DEPENDENCIES) {
-            Preference dependent = rowOf(pair[0]);
-            Preference parent = rowOf(pair[1]);
-            if (dependent != null && parent instanceof androidx.preference.TwoStatePreference) {
-                dependent.setEnabled(parent.isEnabled() && ((androidx.preference.TwoStatePreference) parent).isChecked());
+        for (String[] line : DEPENDENCIES) {
+            Preference dependent = rowOf(line[0]);
+            if (dependent == null) continue;
+            boolean usable = true;
+            for (int i = 1; i < line.length; i++) {
+                Preference parent = rowOf(line[i]);
+                if (parent instanceof androidx.preference.TwoStatePreference) {
+                    usable &= parent.isEnabled() && ((androidx.preference.TwoStatePreference) parent).isChecked();
+                }
             }
+            dependent.setEnabled(usable);
         }
     }
 
@@ -527,7 +532,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     //a field for the same reason as languageListener; listens to the settings' own store, so the rows' own
     //change listeners are left alone
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener dependencyListener = (sp, key) -> {
-        for (String[] pair : DEPENDENCIES) if (pair[1].equals(key)) { applyDependencies(); return; }
+        for (String[] line : DEPENDENCIES) for (int i = 1; i < line.length; i++) if (line[i].equals(key)) { applyDependencies(); return; }
     };
 
     /** whether the user's own language or one of the conversation or text-translation languages is Vietnamese (codes as Global stores them) */
