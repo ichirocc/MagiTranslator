@@ -213,6 +213,7 @@ public class Global extends Application {
         createNotificationChannel();
         SharedPreferences sharedPreferences = getSharedPreferences("default", Context.MODE_PRIVATE);
         removeTatoeba(sharedPreferences);   //magi.436: Tatoeba removed; its old files and download state go once
+        removeParakeetNeV1(sharedPreferences);   //its second version has another file name
         //the word dictionaries (each language <-> English, no Nepali) and Mozilla's Bergamot models (English <->
         //Japanese / Vietnamese) cannot translate into Nepali: not used (user decision 2026-12-02)
         useTranslationDictionaries = false;
@@ -237,26 +238,7 @@ public class Global extends Application {
     private void removeTatoeba(SharedPreferences sp) {
         if (sp.getBoolean("tatoebaRemoved", false)) return;
         sp.edit().remove("useTatoeba").putBoolean("tatoebaRemoved", true).apply();
-        String json = sp.getString("downloadsStatus", "");
-        if (json != null && !json.isEmpty()) {
-            try {
-                com.google.gson.JsonArray groups = com.google.gson.JsonParser.parseString(json).getAsJsonArray();
-                com.google.gson.JsonArray kept = new com.google.gson.JsonArray();
-                for (com.google.gson.JsonElement g : groups) {
-                    boolean tatoeba = false;
-                    if (g.isJsonObject() && g.getAsJsonObject().has("downloadsInfo") && g.getAsJsonObject().get("downloadsInfo").isJsonArray()) {
-                        for (com.google.gson.JsonElement d : g.getAsJsonObject().getAsJsonArray("downloadsInfo")) {
-                            if (d.isJsonObject() && d.getAsJsonObject().has("name")
-                                    && "Tatoeba.zip".equals(d.getAsJsonObject().get("name").getAsString())) tatoeba = true;
-                        }
-                    }
-                    if (!tatoeba) kept.add(g);
-                }
-                if (kept.size() != groups.size()) sp.edit().putString("downloadsStatus", kept.toString()).apply();
-            } catch (RuntimeException e) {
-                android.util.Log.w("app", "tatoeba: download status unreadable: " + e.getClass().getSimpleName());
-            }
-        }
+        forgetDownload(sp, "Tatoeba.zip");
         final java.io.File translation = new java.io.File(getFilesDir(), "Translation");
         new Thread(() -> {
             long[] n = new long[2];   //files, bytes
@@ -270,6 +252,41 @@ public class Global extends Application {
             }
             android.util.Log.i("app", "tatoeba: removed " + n[0] + " files, freed " + (n[1] / (1024 * 1024)) + " MB");
         }, "tatoeba-removal").start();
+    }
+
+    //The Nepali speech model's first version (Parakeet_ne_v1.zip, up to magi.447), once per install: its saved download state and
+    //what an unfinished download left are deleted, or the old file would still be fetched. The unpacked model
+    //(files/Parakeet_ne/) stays: it is used until the second version is unpacked over it.
+    private void removeParakeetNeV1(SharedPreferences sp) {
+        if (sp.getBoolean("parakeetNeV1Removed", false)) return;
+        sp.edit().putBoolean("parakeetNeV1Removed", true).apply();
+        final String zip = "Parakeet_ne_v1.zip";
+        forgetDownload(sp, zip);
+        new Thread(() -> android.util.Log.i("app", zip + ": freed " + (nie.translator.rtranslator.downloader.ModelStore.deleteAll(getFilesDir().getAbsolutePath(), zip) / (1024 * 1024)) + " MB"), "parakeet-ne-v1-removal").start();
+    }
+
+    /** the saved download state without the downloads that hold the file {@code name} */
+    private static void forgetDownload(SharedPreferences sp, String name) {
+        String json = sp.getString("downloadsStatus", "");
+        if (json != null && !json.isEmpty()) {
+            try {
+                com.google.gson.JsonArray groups = com.google.gson.JsonParser.parseString(json).getAsJsonArray();
+                com.google.gson.JsonArray kept = new com.google.gson.JsonArray();
+                for (com.google.gson.JsonElement g : groups) {
+                    boolean gone = false;
+                    if (g.isJsonObject() && g.getAsJsonObject().has("downloadsInfo") && g.getAsJsonObject().get("downloadsInfo").isJsonArray()) {
+                        for (com.google.gson.JsonElement d : g.getAsJsonObject().getAsJsonArray("downloadsInfo")) {
+                            if (d.isJsonObject() && d.getAsJsonObject().has("name")
+                                    && name.equals(d.getAsJsonObject().get("name").getAsString())) gone = true;
+                        }
+                    }
+                    if (!gone) kept.add(g);
+                }
+                if (kept.size() != groups.size()) sp.edit().putString("downloadsStatus", kept.toString()).apply();
+            } catch (RuntimeException e) {
+                android.util.Log.w("app", name + ": download status unreadable: " + e.getClass().getSimpleName());
+            }
+        }
     }
 
     private static void deleteCounting(java.io.File f, long[] n) {
