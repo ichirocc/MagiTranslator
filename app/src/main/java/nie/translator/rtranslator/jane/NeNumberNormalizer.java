@@ -461,7 +461,7 @@ public final class NeNumberNormalizer {
         return t;
     }
 
-    private static final String TIME_OF_DAY = "(?<![\\u0900-\\u097F])(बिहान|दिउँसो|दिउसो|बेलुका|साँझ|राति)\\s+", WORD_END = "(?![\\u0900-\\u0963\\u0970-\\u097F0-9.:/-])";
+    private static final String TIME_OF_DAY = "(?<![\\u0900-\\u097F])(बिहान|दिउँसो|दिउसो|बेलुका|साँझ|राति|अहिले|खाना\\s+(?:अघि|अगाडि|पछि|पछाडि|खाएपछि)|सुत्नुअघि|सुत्ने\\s+बेला(?:मा)?)\\s+", WORD_END = "(?![\\u0900-\\u0963\\u0970-\\u097F0-9.:/-])";
     private static final String TAKEN = "(?:चक्की|गोली|ट्याब्लेट|क्याप्सुल|चम्चा|पुरिया|पोका|थोपा|युनिट|एमएल|एमजी|मिलिलिटर|मिलिग्राम|जना|मान्छे|बिरामी|पटक|चोटि|कप|गिलास|बजे|मिनेट|घण्टा|घन्टा|किलो|लिटर|ग्राम|प्रतिशत|डिग्री|वटा|ओटा)";
     private static final Pattern AMOUNT = Pattern.compile(TIME_OF_DAY + "([0-9]+(?:\\.[0-9]+)?|[\\u0900-\\u0963\\u0970-\\u097F]+?)(?:\\s*(" + TAKEN + "))?" + WORD_END);
     private static final Pattern AND = Pattern.compile("\\s*(?:[,;]|र|अनि)?\\s*"), MEDICINE_WORD = Pattern.compile("औषधि|औषधी|दबाइ|दबाई|ओखती|चक्की|गोली|ट्याब्लेट|क्याप्सुल");

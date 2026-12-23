@@ -144,7 +144,7 @@ public final class ViNormalizer {
     private static final Pattern NO_FEVER = any("(?<!\\p{L})(?:mạch|nhịp tim|huyết áp|oxy|oxi|spo2) (?:[^.,;!?]{0,15} )?(?:3[5-9]|4[0-2])(?:[.,][0-9]| rưỡi)");
     private static final Pattern OTHER_UNIT = any("(?<!\\p{L})(?:sáng|trưa|chiều|tối|đêm|khuya)(?: (?:hôm )?(?:nay|qua))? [0-9]+ (?!(?:thôi|rồi|mà|ạ|đấy|đó|nhé|còn|với|xuống|lên|và|thì|là|độ|bây|giờ|hiện)(?!\\p{L}))\\p{L}");
 
-    private static final String TIME_OF_DAY = "(?<!\\p{L})(?:buổi )?(?:sáng|trưa|chiều|tối|đêm)(?: uống)? ", TAKEN = "(?:viên|đơn vị|gói|muỗng|thìa|ml|mg|giọt|lần|người|ly|cốc|bát|chén|ống|liều|giờ|phút|độ)";
+    private static final String TIME_OF_DAY = "(?<!\\p{L})(?:(?:buổi )?(?:sáng|trưa|chiều|tối|đêm)|(?:trước|sau)(?: khi)? (?:ăn|ngủ))(?: uống)? ", TAKEN = "(?:viên|đơn vị|gói|muỗng|thìa|ml|mg|giọt|lần|người|ly|cốc|bát|chén|ống|liều|giờ|phút|độ)";
     private static final Pattern BY_TIME = any(TIME_OF_DAY + "([0-9]+|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười)(?: (" + TAKEN + "))?(?!\\p{L}|[0-9:/%]|[.,][0-9])");
     private static final Pattern AND = any("\\s*(?:[,;]| và)?\\s*"), MEDICINE = any("(?<!\\p{L})(?:thuốc|uống)(?!\\p{L})"), DRINK = any("(?<!\\p{L})(?:nước|sữa|trà|cà phê|siro|si rô|bột|gói|canh|cháo|rượu|bia)(?!\\p{L})");
     private static final Pattern NOT_AT_NIGHT = any("^((?:buổi )?(?:sáng|trưa|chiều|tối)) (?=\\p{L}*[0-9]*\\p{L}* (?:viên|gói|lần|đơn vị|ml)(?!\\p{L})[^.!?]*(?:sáng|trưa|chiều|tối)(?: thì)? không uống)");
@@ -165,16 +165,16 @@ public final class ViNormalizer {
             int end = m.start();
             while (more && (run.isEmpty() || AND.matcher(t.substring(end, m.start())).matches())) {
                 unit = m.group(2);
-                run.add(new int[]{m.end(1), unit == null ? 0 : 1});
+                run.add(new int[]{m.start(1), m.end(1), unit == null ? 0 : 1});
                 few &= unit == null && m.group(1).toLowerCase(Locale.ROOT).matches("[1-4]|một|hai|ba|bốn");
                 end = m.end();
                 more = m.find();
             }
             if (run.size() < 2 || unit == null && !(few && MEDICINE.matcher(t).find() && !DRINK.matcher(t).find())) continue;
             for (int[] r : run) {
-                if (r[1] == 1) continue;
-                b.append(t, from, r[0]).append(' ').append(unit == null ? "viên" : unit);
-                from = r[0];
+                String n = t.substring(r[0], r[1]), d = DIGIT.containsKey(n.toLowerCase(Locale.ROOT)) ? DIGIT.get(n.toLowerCase(Locale.ROOT)).toString() : n.equalsIgnoreCase("mười") ? "10" : n;
+                b.append(t, from, r[0]).append(d.compareTo("4") > 0 || d.length() > 1 ? d : n).append(r[2] == 1 ? "" : " " + (unit == null ? "viên" : unit));   // tám đơn vị was read as 88 units a day
+                from = r[1];
             }
         }
         return b.append(t, from, t.length()).toString();
