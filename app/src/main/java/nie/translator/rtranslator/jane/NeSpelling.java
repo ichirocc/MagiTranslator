@@ -59,8 +59,8 @@ public final class NeSpelling {
             // a little, before what there is a little of; अली is also a name
             {Pattern.compile(START + "अली(?=\\s+(?:अल[िी]" + END + "|" + LITTLE + "))"), "अलि"},
     };
-    /** casual spellings that are given names as well: with the usual spelling the model translates the common word (बिजय सर as victory) */
-    private static final Set<String> NAMES = new HashSet<>(Arrays.asList("बिजय", "बिकाश", "बिशाल", "प्रकास", "आसा", "पुजा", "शितल", "सितल", "आकास", "सुर्य", "प्रवेस",
+    /** casual spellings that are given names as well: with the usual spelling the model translates the common word (बिजय सर as victory); प्रकाश and पूजा have a hint */
+    private static final Set<String> NAMES = new HashSet<>(Arrays.asList("बिजय", "बिकाश", "बिशाल", "आसा", "शितल", "सितल", "आकास", "सुर्य", "प्रवेस",
             "प्रतिक्षा", "समिक्षा", "सन्देस", "संदेश", "करिस्मा", "बिश्व", "पुर्ण", "भुमिका", "प्रगती", "जिबन", "जिवन", "जीबन"));
     private static final Pattern PERSON = Pattern.compile("\\s+(?:सर|म्याडम|म्याम|मिस|जी|ज्यू|दाइ|दाई|दाजु|भाइ|भाई|दिदी|दिदि|बहिनी|बहिनि)" + ENDS + END
             + "|ले" + END + "[^।.!?]*नु(?:हुन्छ|हुन्न|भयो|भएको|भएन)|लाई\\s+(?:फोन|बोलाउ|भन|सोध|भेट)");
