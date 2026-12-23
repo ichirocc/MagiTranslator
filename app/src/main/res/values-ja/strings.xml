@@ -241,6 +241,8 @@
     <string name="description_parakeet_ne">インドの研究グループAI4Bharatの公開モデル（IndicConformer-120M、MIT）を、介護の言葉と「雑音や日本語の声では何も書かない」ことに向けて学習したものです。同じ試験の文字誤り率は6.9%（上のWhisperは24.8%）で、声の無い音に文字を書いた割合は0%（64%）でした。ダウンロード後は、ネパール語の認識に自動で使います（再起動は不要）。設定の「ネパール語を新しいモデルで聞く」を切ると、上の「ネパール語の音声認識」に戻ります。</string>
     <string name="preference_title_parakeet_ne">ネパール語を新しいモデルで聞く</string>
     <string name="preference_description_parakeet_ne">ダウンロードしてあるときに使います。切ると、これまでのモデル（Whisper）で聞きます</string>
+    <string name="preference_title_parakeet_ne_first_dual">ネパール語との聞き分けに新しいモデルを使う</string>
+    <string name="preference_description_parakeet_ne_first_dual">日本語とネパール語で聞くとき、日本語とはっきり分からない声は、ネパール語の新しいモデルが先に聞きます。文字が出ればネパール語、出なければ日本語です。切ると、これまでどおりWhisperが決めます</string>
     <string name="title_whisper_ne">ネパール語の音声認識</string>
     <string name="description_whisper_ne">ネパール語向けに学習したWhisper（devrahulbanjara/whisper-small-nepali、Apache-2.0）。内蔵モデルはネパール語をヒンディー語風の言葉で書き取りがちですが、これを入れると大きく改善します（試験の文字誤り率26.8%、前のネパール語モデルは33.0%）。ダウンロード後はネパール語の認識に自動で使います。</string>
     <string name="plamo_license_title">PLaMoコミュニティライセンス</string>

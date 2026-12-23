@@ -2180,5 +2180,12 @@ PR #142（HintWords）を机上で検証し、確かめられた6件を直した
 - 1629文字の ja→ne に 1050 秒：Madlad 3B の立て直しが Java ヒープ 512MB の上限でメモリ不足を繰り返した。400文字を超える文は立て直さない（Translator.RESCUE_MAX_CHARS、-Djane.rescueMaxChars で変更可）。閾値の実測は学習側に依頼。
 - 「1文ずつ」→ từng câu một を「数字1が消えた」と判定し、nano と PLaMo の訳を捨てて HY-MT で 278 秒（17:05〜17:09）。NanoViCheck.numbers で 1＋2文字以内＋ずつ を照合から外す（10文ずつ・21個ずつ・1時 は従来どおり照合）。テスト6件追加。
 - 依頼（共有）：「etcカード」→「इत्यादि बिल」。ETC カードを FixedTerms／hint_words に入れる PR を学習側へ。「どういたしまして」の正解の不一致（phrases_builtin は केही छैन।、dictionaries/phrases.tsv と phrases141 は स्वागत छ）も学習側で判断。
-- 既存の不具合（今回は触れていない）：NanoViCheckTest の否定まわり3件（しかない・かもしれない・少ない）が main で FAIL になっている。テストは失敗しても終了コードが0のため CI では気づかれない。
+- 訂正（magi.439）：magi.438 の時点で「NanoViCheckTest の3件が FAIL」と書いたのは誤り。手元で resources を classpath に入れずに動かしたためで、CI と同じ手順なら ALL PASSED。
+
+## §151 ネパール語の新しいモデルが聞き分けでも先に聞く（magi.439）
+- 学習側のパッチ（ColabMagi 55d2d10 の asr/app_patches/for_app_ne_first）を利用者の承認で取り込み。設定 parakeetNeFirstDual（既定オン、parakeetFirstDual に依存）。
+- 真ん中のマイク（日本語＋ネパール語）で、日本語の Parakeet の点数が -0.16 に届かない声と、日本語のモデルが何も書かなかった声を parakeet_ne が聞く。点数 -0.5 以上ならネパール語にして Whisper は動かさない。字が出なければネパール語の行は使わない。どちらも書かなければ Whisper も動かさない（Gemini と比べるときは除く）。値は ParakeetNe.ASK_BELOW / TAKE_FROM。
+- 学習側の計測（ARM CPU、スマホ実機ではない、4719 本）：ネパール語の読み上げがネパール語になる割合 61.3%→100%、短い言葉 26.3%→69.7%。日本語の会話はネパール語にされる声 0 本のまま、2 秒以下の短い返事で 341 本中 1 本。
+- 実機で見るログ：`first (two languages): Nepali taken, Whisper not run`、`first (two languages): unsure, not taken at once`、`nothing written, nor by the Nepali model: Whisper not run`。
+- 併せて：Madlad の立て直しの上限を 200 文字に（学習側の勧め：長いほど採用されない）。Tokenization のログに文字数とトークン数を、立て直しのログに文字数を出す（学習側の計測のため）。
 
