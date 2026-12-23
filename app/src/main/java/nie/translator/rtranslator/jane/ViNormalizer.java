@@ -58,7 +58,7 @@ public final class ViNormalizer {
     private static final Set<String> PER_DAY = new HashSet<>(Arrays.asList("lần", "viên", "bữa", "buổi", "cữ", "gói"));
 
     private static final Set<String> PERSON = new HashSet<>(Arrays.asList("em", "tôi", "cháu", "bác", "chị", "anh", "con", "mình", "ông", "bà", "cô", "chú", "chúng", "tớ", "trời"));
-    private static final Set<String> BEFORE_TOMORROW = new HashSet<>(Arrays.asList("hẹn", "để", "đến", "tới", "từ", "và", "nếu", "tối"));
+    private static final Set<String> BEFORE_TOMORROW = new HashSet<>(Arrays.asList("hẹn", "đến", "tới", "từ", "và", "nếu", "tối"));
     private static final Set<String> NOT_TOMORROW = new HashSet<>(Arrays.asList("mốt", "kia", "sau", "mối", "táng", "ơi", "hoa", "cây", "mỉa", "nay", "sáng", "trưa", "chiều", "đêm", "ngày", "khuya", "sớm"));
 
     /** The vi->ja hook: normalised unless -Djane.viWords=false, the raw text on any failure. */
