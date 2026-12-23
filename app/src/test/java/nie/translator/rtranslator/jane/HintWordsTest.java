@@ -76,6 +76,8 @@ public class HintWordsTest {
             {"ja", "ne", "しらみつぶしに探しました。", ""}, {"ja", "ne", "もやしました。", ""}, {"ja", "ne", "ねんざいです。", ""},
             {"ja", "ne", "もやしを買った。しらみがいる。ねんざした。", "もやし=भटमासको टुसा しらみ=जुम्रा ねんざ=मर्केको चोट"},
             {"ja", "ne", "ひやかんしてください。", ""},
+            //magi.433 review: the polite past and other endings still read the word
+            {"ja", "ne", "足をねんざしました。", "ねんざ=मर्केको चोट"}, {"ja", "ne", "もやしなら安いです。", "もやし=भटमासको टुसा"},
             {"ja", "ne", "やかんが熱いです。", "やかん=किटली"},
             //magi.433: the old tone placement is the same word, măng in áo măng tô is not the bamboo shoot
             {"vi", "ja", "Cái bình thuỷ ở đâu?", "bình thuỷ=魔法瓶"},

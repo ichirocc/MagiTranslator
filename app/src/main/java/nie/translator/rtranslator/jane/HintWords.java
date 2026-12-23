@@ -32,10 +32,11 @@ public final class HintWords {
     private static final String TITLE = "さん|さま|様|氏|君|くん|ちゃん|殿|先生";
     //magi.433: a form all in hiragana is a word of its own only next to a non-hiragana letter or a particle / verb ending
     // (もやしを買った, このやかん, ねんざした), not inside a longer hiragana word (もやしました, ひやかん, しらみつぶし);
+    //magi.433 review: also ねんざしました / もやしなら / すねね-style endings (しま しち しそう なら しか ね よ ...)
     // a form with kanji (お尻, 歯ぐき) keeps its kanji as the boundary: すごいお皿 is お皿
     private static final String HIRA = "[\\u3041-\\u309F]";
     private static final String HIRA_BEFORE = "(?:(?<!" + HIRA + ")|(?<=[をがにはでともへやの]))";
-    private static final String HIRA_AFTER = "(?!" + HIRA + ")|(?=[をがにはでともへやのか]|から|まで|より|など|だ|って|した|して|します|しない|です|でし)";
+    private static final String HIRA_AFTER = "(?!" + HIRA + ")|(?=[をがにはでともへやのか]|から|まで|より|など|だ|って|した|して|しま|しな|しち|しそう|です|でし|なら|しか|ばかり|くらい|ぐらい|さえ|こそ|ね|よ)";
     //magi.433: a Vietnamese syllable that is part of a known compound (áo măng tô = coat, măng sét, măng sông) is not the word
     private static final Map<String, String> VI_NOT_BEFORE = new HashMap<>();
     static { VI_NOT_BEFORE.put("măng", "tô|sét|sông"); }
