@@ -63,6 +63,7 @@ final class HintSkip {
             new Row("ja>vi", "二人介助", "hỗ trợ 2 người", null),
             new Row("ja>vi", "見守り", "trông chừng quan sát", null),
             new Row("ja>vi", "お盆", "lễ Obon", "(?s)^(?!.*(?:" + FixedTerms.TRAY + "))"),   // the festival stays
+            new Row("ne>ja", "कोल्टे", "横向き", "कोल्टे(?!\\s+फेर)"),   // कोल्टे फेर्नु, to turn over: FixedTerms
             new Row("ne>ja", "तरकारी", "タルカリ", null),   // 野菜, おかず
             // पूजा is also a name: she came, she said, पूजालाई
             new Row("ne>ja", "पूजा", "プジャ", "पूजा(?:ले|लाई|जी|सँग)(?![\\u0900-\\u097F])|(?:इन्|छिन्|िन्)(?![\\u0900-\\u0963\\u0966-\\u097F])|पूजा\\s+(?:दिदी|बहिनी|म्याडम|मिस)"),

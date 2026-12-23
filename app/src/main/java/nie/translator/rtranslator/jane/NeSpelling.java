@@ -58,6 +58,7 @@ public final class NeSpelling {
             // a flower, by the words beside it; फुल and फुलहरू alone may be eggs
             {Pattern.compile(START + "फुल(?=" + ENDS + "\\s+(?:फुल(?:्|े|ि|न|दै)|फक्र|टिप|ओइला|चढा|बगान|माला|बोट|गुच्छा|झुप्पा|गमला|थुँगा|बगै|बिरुवा|सुगन्ध|बास्ना|पसल|सुन्दर|कति\\s+(?:राम्र|सुन्दर)))"
                     + "|(?<=" + START + "(?:सुन्दर|रातो|पहे[ँं]लो|नीलो|निलो|गुलाबी|बैजनी|(?:गुलाब|गुलाफ|कमल|सयपत्री|मखमली|सुनाखरी|लालीगुराँस|सूर्यमुखी|चमेली|तोरी|बगै[ँं]चा)को|बगै[ँं]चामा)\\s(?:" + LETTER + "{1,12}\\s)?)फुल(?=" + ENDS + END + ")"), "फूल"},
+            {Pattern.compile(START + "अलि\\s+कति" + END), "अलिकति"},   // a little; written apart, कति was read as "how much"
             // a little, before what there is a little of; अली is also a name
             {Pattern.compile(START + "अली(?=\\s+(?:अल[िी]" + END + "|" + LITTLE + "))"), "अलि"},
     };
