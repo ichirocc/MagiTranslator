@@ -49,8 +49,13 @@ final class PhotoReader {
         /** magi.442: the single characters, and the photo in memory for the pieces shown beside a likely misreading (PhotoFixSearch) */
         final List<PhotoFix.Char> chars;
         @Nullable final byte[] jpeg;
+        /** magi.445: what the writer had crossed out and is not in the text, and the photo with it */
+        final List<String> removed;
+        @Nullable final Photo withRemoved;
 
-        Photo(String text, List<PhotoFix.Char> chars, @Nullable byte[] jpeg) {
+        Photo(String text, List<PhotoFix.Char> chars, @Nullable byte[] jpeg, List<String> removed, @Nullable Photo withRemoved) {
+            this.removed = removed;
+            this.withRemoved = withRemoved;
             this.text = text;
             this.chars = chars;
             this.jpeg = jpeg;
@@ -155,8 +160,8 @@ final class PhotoReader {
                 turned.recycle();
                 throw e;
             }
-        } catch (OutOfMemoryError e) {
-            Log.w("photo", "not turned: out of memory");
+        } catch (java.util.concurrent.ExecutionException | RuntimeException | OutOfMemoryError e) {
+            Log.w("photo", "not turned", e);
             return first;
         } finally {
             if (small != upright) small.recycle();
@@ -218,11 +223,27 @@ final class PhotoReader {
                 });
                 recognizer = TextRecognition.getClient(new JapaneseTextRecognizerOptions.Builder().build());
                 reading = readTurned(recognizer, bitmap);
-                String text = PhotoLines.join(lines(reading.text));
+                Reading level = readLevel(recognizer, reading);
+                if (level != reading && reading.bitmap != bitmap) reading.bitmap.recycle();
+                reading = level;
+                List<PhotoMarks.Row> rows = readParts(recognizer, reading);
+                try {
+                    findStruck(reading.bitmap, rows);
+                } catch (RuntimeException | OutOfMemoryError e) {
+                    Log.w("photo", "crossed out characters not looked for", e);
+                }
+                rows = PhotoMarks.split(rows);   //before anything is taken out: its place is no gap
+                PhotoMarks.Result kept = PhotoMarks.apply(rows);
+                List<PhotoMarks.Row> shown = kept.rows, all = rows;
+                String text = PhotoLines.join(PhotoMarks.blocks(shown));
+                String full = PhotoLines.join(PhotoMarks.blocks(all));
                 java.io.ByteArrayOutputStream jpeg = new java.io.ByteArrayOutputStream(1 << 20);
-                boolean kept = PhotoLines.hasJapanese(text) && reading.bitmap.compress(Bitmap.CompressFormat.JPEG, 80, jpeg);
-                photo = new Photo(text, reading.chars, kept ? jpeg.toByteArray() : null);
-                Log.i("photo", "read in " + (System.currentTimeMillis() - t0) + " ms, " + bitmap.getWidth() + "x" + bitmap.getHeight() + ", turned=" + reading.turn + ", chars=" + text.length());
+                boolean hasJpeg = PhotoLines.hasJapanese(full) && reading.bitmap.compress(Bitmap.CompressFormat.JPEG, 80, jpeg);
+                byte[] picture = hasJpeg ? jpeg.toByteArray() : null;
+                Photo whole = kept.removed.isEmpty() ? null
+                        : new Photo(full, PhotoMarks.chars(all), picture, new ArrayList<>(), null);
+                photo = new Photo(text, PhotoMarks.chars(shown), picture, kept.removed, whole);
+                Log.i("photo", "read in " + (System.currentTimeMillis() - t0) + " ms, " + bitmap.getWidth() + "x" + bitmap.getHeight() + ", turned=" + reading.turn + ", chars=" + text.length() + ", crossed out=" + kept.removed.size());
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             } catch (Exception | OutOfMemoryError e) {
@@ -237,32 +258,241 @@ final class PhotoReader {
         }, "photoReader").start();
     }
 
-    /** The characters in the order of PhotoLines.join (the lines it leaves out are left out here too). */
-    private static List<PhotoFix.Char> characters(Text recognised) {
-        List<PhotoFix.Char> chars = new ArrayList<>();
-        int n = 0;
-        for (Text.TextBlock block : recognised.getTextBlocks()) for (Text.Line line : block.getLines()) {
-            n++;
-            if (!PhotoLines.hasContent(line.getText())) continue;
-            for (Text.Element element : line.getElements()) for (Text.Symbol symbol : element.getSymbols()) {
-                Rect r = symbol.getBoundingBox();
+    // ===== magi.445: level and parallel lines, doubtful pieces read again, what the writer crossed out =====
+
+    private static final long PARTS_MS = 12_000L;
+    private static final int STRIP = 72, SHEET_STRIPS = 24, SHEET_WIDTH = 2400, MAX_PIECES = 40;
+
+    private static List<PhotoMarks.Row> rows(Text recognised) {
+        List<PhotoMarks.Row> rows = new ArrayList<>();
+        int block = 0;
+        for (Text.TextBlock b : recognised.getTextBlocks()) {
+            block++;
+            for (Text.Line line : b.getLines()) {
+                Rect r = line.getBoundingBox();
                 if (r == null) r = new Rect();
-                chars.add(new PhotoFix.Char(symbol.getText(), n, r.left, r.top, r.right, r.bottom, symbol.getConfidence()));
+                List<PhotoFix.Char> chars = new ArrayList<>();
+                for (Text.Element element : line.getElements()) for (Text.Symbol symbol : element.getSymbols()) {
+                    Rect s = symbol.getBoundingBox();
+                    if (s == null) s = new Rect();
+                    chars.add(new PhotoFix.Char(symbol.getText(), 0, s.left, s.top, s.right, s.bottom, symbol.getConfidence()));
+                }
+                PhotoLines.Line l = new PhotoLines.Line(line.getText(), r.left, r.top, r.right, r.bottom);
+                rows.add(new PhotoMarks.Row(block, l, chars, corners(line.getCornerPoints(), r, l.vertical())));
             }
         }
-        return chars;
+        return rows;
     }
 
-    private static List<List<PhotoLines.Line>> lines(Text recognised) {
-        List<List<PhotoLines.Line>> blocks = new ArrayList<>();
-        for (Text.TextBlock block : recognised.getTextBlocks()) {
-            List<PhotoLines.Line> lines = new ArrayList<>();
-            for (Text.Line line : block.getLines()) {
-                Rect r = line.getBoundingBox();
-                lines.add(r == null ? new PhotoLines.Line(line.getText(), 0, 0, 0, 0) : new PhotoLines.Line(line.getText(), r.left, r.top, r.right, r.bottom));
-            }
-            blocks.add(lines);
+    /** Clockwise from the start of the line. */
+    private static float[] corners(@Nullable android.graphics.Point[] p, Rect r, boolean vertical) {
+        float[] c = p != null && p.length == 4 ? new float[]{p[0].x, p[0].y, p[1].x, p[1].y, p[2].x, p[2].y, p[3].x, p[3].y}
+                : new float[]{r.left, r.top, r.right, r.top, r.right, r.bottom, r.left, r.bottom};
+        if (!vertical) return c;
+        //whichever way ML Kit gives them for vertical writing: the first side runs down the line
+        boolean down = Math.abs(c[3] - c[1]) > Math.abs(c[2] - c[0]);
+        return down ? c : PhotoLevel.alongLine(c, true);
+    }
+
+    /** The page with level and parallel lines, when that reads better. */
+    private static Reading readLevel(TextRecognizer recognizer, Reading first) throws Exception {
+        List<PhotoLevel.Slant> slants = new ArrayList<>();
+        int vertical = 0, horizontal = 0;
+        for (PhotoMarks.Row r : rows(first.text)) {
+            if (r.vertical()) vertical++; else if (r.chars.size() > 1) { horizontal++; slants.add(PhotoLevel.Slant.of(r.corners)); }
         }
-        return blocks;
+        if (vertical > horizontal) return first;
+        PhotoLevel.Page page = PhotoLevel.page(slants, first.bitmap.getWidth(), first.bitmap.getHeight());
+        if (page == null) return first;
+        Bitmap level = null;
+        boolean taken = false;
+        try {
+            level = cut(first.bitmap, page.from, page.width, page.height);
+            Reading r = read(recognizer, level, first.turn);
+            taken = PhotoTurn.score(r.chars) >= PhotoTurn.score(first.chars) * 0.98;   //as good: the lines are easier to join
+            Log.i("photo", "level: " + Math.round(PhotoTurn.score(first.chars)) + " -> " + Math.round(PhotoTurn.score(r.chars)) + " taken=" + taken);
+            return taken ? r : first;
+        } catch (java.util.concurrent.ExecutionException | RuntimeException | OutOfMemoryError e) {   //the first reading stands
+            Log.w("photo", "not levelled", e);
+            return first;
+        } finally {
+            if (!taken && level != null) level.recycle();
+        }
+    }
+
+    /** What lies within these corners as an upright picture. */
+    private static Bitmap cut(Bitmap from, float[] corners, int width, int height) {
+        Bitmap out = Bitmap.createBitmap(Math.max(1, width), Math.max(1, height), Bitmap.Config.ARGB_8888);
+        out.eraseColor(android.graphics.Color.WHITE);
+        paste(new android.graphics.Canvas(out), from, corners, 0, 0, width, height);
+        return out;
+    }
+
+    private static void paste(android.graphics.Canvas canvas, Bitmap from, float[] corners, int x, int y, int width, int height) {
+        android.graphics.Matrix m = new android.graphics.Matrix();
+        float[] to = {x, y, x + width, y, x + width, y + height, x, y + height};
+        if (!m.setPolyToPoly(corners, 0, to, 0, 4)) return;
+        canvas.save();
+        canvas.clipRect(x, y, x + width, y + height);
+        canvas.drawBitmap(from, m, new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG));
+        canvas.restore();
+    }
+
+    /** One way of laying out one doubtful piece. */
+    private static final class Try {
+        final int row, from, to;
+        /** one strip, or one cell for each character */
+        final List<float[]> cells;
+
+        Try(int row, int from, int to, List<float[]> cells) {
+            this.row = row;
+            this.from = from;
+            this.to = to;
+            this.cells = cells;
+        }
+    }
+
+    /**
+     * Doubtful pieces of lines are laid out in several ways, one below the other on one sheet, and the surest reading is
+     * taken: level; each character upright by itself, all of one size with even gaps; tilted a little; short ones turned.
+     */
+    private static List<PhotoMarks.Row> readParts(TextRecognizer recognizer, Reading reading) throws Exception {
+        List<PhotoMarks.Row> rows = rows(reading.text);
+        List<float[][]> symbols = symbolCorners(reading.text);
+        List<Try> tries = new ArrayList<>();
+        int pieces = 0;
+        for (int i = 0; i < rows.size(); i++) {
+            PhotoMarks.Row r = rows.get(i);
+            if (r.vertical() || r.chars.isEmpty() || !PhotoLines.hasContent(r.line.text)) continue;
+            for (int[] p : PhotoParts.of(r, PhotoLevel.ownWay(PhotoLevel.Slant.of(r.corners)))) {
+                if (pieces++ >= MAX_PIECES) break;
+                float[] c = PhotoLevel.padded(PhotoParts.corners(r.corners, r.chars.subList(p[0], p[1] + 1)), 0.12);
+                tries.add(new Try(i, p[0], p[1], java.util.Collections.singletonList(c)));
+                List<float[]> cells = new ArrayList<>();
+                for (int k = p[0]; k <= p[1]; k++) if (symbols.get(i)[k] != null) cells.add(PhotoLevel.padded(symbols.get(i)[k], 0.08));
+                if (cells.size() == p[1] - p[0] + 1) tries.add(new Try(i, p[0], p[1], cells));
+                tries.add(new Try(i, p[0], p[1], java.util.Collections.singletonList(PhotoParts.turned(c, 12))));
+                tries.add(new Try(i, p[0], p[1], java.util.Collections.singletonList(PhotoParts.turned(c, -12))));
+                if (p[1] - p[0] < 4) for (int q = 1; q <= 3; q++) tries.add(new Try(i, p[0], p[1], java.util.Collections.singletonList(PhotoParts.quarter(c, q))));
+            }
+        }
+        if (tries.isEmpty()) return rows;
+        java.util.Map<Long, List<PhotoFix.Char>> best = new java.util.TreeMap<>(java.util.Collections.reverseOrder());   //the last piece of a line first: the places before it stay
+        java.util.Map<Long, Try> of = new java.util.HashMap<>();
+        long end = System.currentTimeMillis() + PARTS_MS;
+        try {
+            for (int s = 0; s < tries.size() && System.currentTimeMillis() < end; s += SHEET_STRIPS) {
+                List<Try> on = tries.subList(s, Math.min(tries.size(), s + SHEET_STRIPS));
+                List<List<PhotoFix.Char>> read = readSheet(recognizer, reading.bitmap, on);
+                for (int k = 0; k < on.size(); k++) {
+                    Try t = on.get(k);
+                    PhotoMarks.Row r = rows.get(t.row);
+                    List<PhotoFix.Char> old = r.chars.subList(t.from, t.to + 1), now = read.get(k);
+                    if (!PhotoParts.better(old, now)) continue;
+                    long key = (long) t.row << 32 | t.from;
+                    List<PhotoFix.Char> known = best.get(key);
+                    if (known != null && PhotoParts.sure(known) >= PhotoParts.sure(now)) continue;
+                    //its place in the photo is that of the piece
+                    int left = Integer.MAX_VALUE, top = Integer.MAX_VALUE, right = 0, bottom = 0;
+                    for (PhotoFix.Char c : old) { left = Math.min(left, c.left); top = Math.min(top, c.top); right = Math.max(right, c.right); bottom = Math.max(bottom, c.bottom); }
+                    List<PhotoFix.Char> placed = new ArrayList<>();
+                    for (int n = 0; n < now.size(); n++) if (now.size() == old.size()) {
+                        PhotoFix.Char o = old.get(n);
+                        placed.add(new PhotoFix.Char(now.get(n).text, 0, o.left, o.top, o.right, o.bottom, now.get(n).sure));
+                    } else placed.add(new PhotoFix.Char(now.get(n).text, 0, left + (right - left) * n / now.size(), top,
+                            left + (right - left) * (n + 1) / now.size(), bottom, now.get(n).sure));
+                    best.put(key, placed);
+                    of.put(key, t);
+                }
+            }
+        } catch (java.util.concurrent.ExecutionException | RuntimeException | OutOfMemoryError e) {
+            Log.w("photo", "pieces not read again", e);
+        }
+        for (java.util.Map.Entry<Long, List<PhotoFix.Char>> e : best.entrySet()) {
+            Try t = of.get(e.getKey());
+            rows.set(t.row, PhotoParts.replaced(rows.get(t.row), t.from, t.to, e.getValue()));
+        }
+        Log.i("photo", "pieces: doubtful=" + pieces + " tries=" + tries.size() + " taken=" + best.size());
+        return rows;
+    }
+
+    private static List<float[][]> symbolCorners(Text text) {
+        List<float[][]> out = new ArrayList<>();
+        for (Text.TextBlock b : text.getTextBlocks()) for (Text.Line line : b.getLines()) {
+            List<float[]> of = new ArrayList<>();
+            for (Text.Element element : line.getElements()) for (Text.Symbol symbol : element.getSymbols()) {
+                android.graphics.Point[] p = symbol.getCornerPoints();
+                of.add(p == null || p.length != 4 ? null : corners(p, new Rect(), false));
+            }
+            out.add(of.toArray(new float[0][]));
+        }
+        return out;
+    }
+
+    /** What is read on each strip, from left to right. */
+    private static List<List<PhotoFix.Char>> readSheet(TextRecognizer recognizer, Bitmap photo, List<Try> tries) throws Exception {
+        int pitch = STRIP * 8 / 5;
+        Bitmap sheet = Bitmap.createBitmap(SHEET_WIDTH, pitch * tries.size() + STRIP, Bitmap.Config.ARGB_8888);
+        try {
+            sheet.eraseColor(android.graphics.Color.WHITE);
+            android.graphics.Canvas canvas = new android.graphics.Canvas(sheet);
+            for (int i = 0; i < tries.size(); i++) {
+                int x = STRIP / 2, y = STRIP / 2 + i * pitch;
+                List<float[]> cells = tries.get(i).cells;
+                int total = 0;
+                for (float[] c : cells) total += PhotoLevel.stripWidth(c, STRIP) + STRIP / 8;
+                float fit = Math.min(1f, (float) (SHEET_WIDTH - STRIP) / Math.max(1, total));   //a long line is made smaller, not cut off
+                int height = Math.max(8, Math.round(STRIP * fit));
+                for (float[] c : cells) {
+                    int w = PhotoLevel.stripWidth(c, height);
+                    paste(canvas, photo, c, x, y, w, height);
+                    x += w + height / 8;
+                }
+            }
+            List<List<PhotoFix.Char>> out = new ArrayList<>();
+            for (int i = 0; i < tries.size(); i++) out.add(new ArrayList<>());
+            for (PhotoFix.Char c : characters(Tasks.await(recognizer.process(InputImage.fromBitmap(sheet, 0))))) {
+                int i = ((c.top + c.bottom) / 2 - STRIP / 2) / pitch;
+                if (i >= 0 && i < out.size()) out.get(i).add(c);
+            }
+            for (List<PhotoFix.Char> l : out) l.sort((a, b) -> Integer.compare(a.left + a.right, b.left + b.right));
+            return out;
+        } finally {
+            sheet.recycle();
+        }
+    }
+
+    /** Marks the characters the writer crossed out or blacked out. */
+    private static void findStruck(Bitmap photo, List<PhotoMarks.Row> rows) {
+        long end = System.currentTimeMillis() + 8_000L;
+        for (PhotoMarks.Row r : rows) {
+            if (r.chars.isEmpty()) continue;
+            if (System.currentTimeMillis() > end) {
+                Log.w("photo", "crossed out characters: out of time");
+                break;
+            }
+            float[] c = PhotoLevel.padded(r.corners, 0.12);
+            int width = PhotoLevel.stripWidth(c, PhotoInk.HEIGHT);
+            if (width < PhotoInk.HEIGHT / 2 || width > 6000) continue;
+            Bitmap strip = cut(photo, c, width, PhotoInk.HEIGHT);
+            int[] pixels = new int[width * PhotoInk.HEIGHT];
+            strip.getPixels(pixels, 0, width, 0, 0, width, PhotoInk.HEIGHT);
+            strip.recycle();
+            List<PhotoInk.Span> spans = PhotoInk.takenBack(pixels, width);
+            if (spans.isEmpty()) continue;
+            android.graphics.Matrix m = new android.graphics.Matrix();
+            if (!m.setPolyToPoly(c, 0, new float[]{0, 0, width, 0, width, PhotoInk.HEIGHT, 0, PhotoInk.HEIGHT}, 0, 4)) continue;
+            for (int k = 0; k < r.struck.length; k++) {
+                PhotoFix.Char ch = r.chars.get(k);
+                float[] middle = {(ch.left + ch.right) / 2f, (ch.top + ch.bottom) / 2f};
+                m.mapPoints(middle);
+                for (PhotoInk.Span s : spans) r.struck[k] |= s.covers(middle[0]);
+            }
+        }
+    }
+
+    /** The characters of the lines with something to read. */
+    private static List<PhotoFix.Char> characters(Text recognised) {
+        return PhotoMarks.chars(rows(recognised));
     }
 }

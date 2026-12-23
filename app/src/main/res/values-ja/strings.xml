@@ -496,4 +496,7 @@
     <string name="photo_fix_sure">読み取りの自信 %1$d%%</string>
     <string name="photo_fix_apply">選んだ文字を直して翻訳</string>
     <string name="photo_fix_piece">写真のこの部分</string>
+    <string name="photo_removed">消した字として外しました：%1$s</string>
+    <string name="photo_removed_undo">元に戻す</string>
+    <string name="photo_fix_writer">写真にもこう書いてあるようです。書き間違いかもしれません</string>
 </resources>

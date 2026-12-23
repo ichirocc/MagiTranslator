@@ -18,7 +18,7 @@ public final class PhotoLines {
     /** Endings after which a new line is a new item, although nothing marks the end. */
     private static final String[] FINISHED = {"です", "ます", "ました", "ません", "ください", "下さい", "お知らせ", "お願い", "ご案内", "円"};
     private static final String SENTENCE_END = "。．！？!?";
-    private static final String BULLETS = "・●○◎■□◆◇▶►※★☆•‣-－*＊①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳";
+    private static final String BULLETS = "・●○◎■□◆◇▶►※★☆•‣→⇒➡⇔∴∵✓✔☑-－*＊①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳";
 
     private PhotoLines() {}
 
@@ -83,12 +83,15 @@ public final class PhotoLines {
             return false;
         }
         int charSize = line.vertical() ? line.right - line.left : line.bottom - line.top;
+        int nextSize = next.vertical() ? next.right - next.left : next.bottom - next.top;
+        if (Math.max(charSize, nextSize) > 1.8 * Math.min(charSize, nextSize) && !(line.vertical() || next.vertical())) return false;   //a note written beside print
         int gap = line.vertical() ? blockBottom - line.bottom : blockRight - line.right;
         return gap <= charSize * 2;   //the last character may be moved to the next line (。 or a bracket)
     }
 
     /** ・item, ①item, 1. item, (2) item, 3）item */
     private static boolean startsItem(String s) {
+        if (s.matches("([QqAaＱＡ][.．:：]|例[)）:：]).*")) return true;   //notes: Q. A. 例)
         if (BULLETS.indexOf(s.charAt(0)) >= 0) return true;
         int i = "(（".indexOf(s.charAt(0)) >= 0 ? 1 : 0, digits = i;
         while (i < s.length() && Character.isDigit(s.charAt(i))) i++;

@@ -115,6 +115,8 @@ public class TranslationFragment extends Fragment {
     @Nullable
     private PhotoReader.Photo photoSearched = null;
     @Nullable
+    private com.google.android.material.snackbar.Snackbar removedNote = null;
+    @Nullable
     private PhotoFixSearch fixSearch = null;
     private java.util.List<PhotoFixSearch.Offer> fixOffers = new java.util.ArrayList<>();
     /** the text the search or its offers are about: once the field holds another one they are gone */
@@ -748,7 +750,9 @@ public class TranslationFragment extends Fragment {
         global.getTranslator().resetLastOutput();
         activateTranslationButton();
         inputText.setHint(R.string.camera_reading);
-        PhotoReader.read(c, photo -> {
+        PhotoReader.read(c, read -> {
+            //nothing left but what looks crossed out: then rather all of it
+            final PhotoReader.Photo photo = read != null && !PhotoLines.hasJapanese(read.text) && read.withRemoved != null ? read.withRemoved : read;
             if (number != photoNumber) return;   //dropped: dropPhoto has cleaned up
             photoReading = false;
             //the screen was left or made again meanwhile: the photo stays and is read at the next onResume
@@ -761,12 +765,33 @@ public class TranslationFragment extends Fragment {
                 Toast.makeText(activity, text == null ? R.string.camera_read_failed : R.string.camera_no_japanese, Toast.LENGTH_LONG).show();
                 return;
             }
-            inputText.setText(text);
-            global.getTranslator().setInputFromPhoto(true);   //after the text: emptying or replacing the field resets it
-            fixText = text;
-            photoToCheck = photo;
-            startTranslation(text);
+            usePhoto(photo);
+            if (!photo.removed.isEmpty()) showRemoved(photo);
         });
+    }
+
+    private void usePhoto(PhotoReader.Photo photo) {
+        inputText.setText(photo.text);
+        global.getTranslator().setInputFromPhoto(true);   //after the text: emptying or replacing the field resets it
+        fixText = photo.text;
+        photoToCheck = photo;
+        startTranslation(photo.text);
+    }
+
+    /** magi.445: characters the writer crossed out are not translated; the user sees which, and can have them back. */
+    private void showRemoved(PhotoReader.Photo photo) {
+        View view = getView();
+        if (view == null) return;
+        if (removedNote != null) removedNote.dismiss();
+        String words = android.text.TextUtils.join("、", photo.removed);
+        removedNote = com.google.android.material.snackbar.Snackbar.make(view, getString(R.string.photo_removed, words.length() > 60 ? words.substring(0, 60) + "…" : words),
+                com.google.android.material.snackbar.Snackbar.LENGTH_INDEFINITE).setTextMaxLines(4);
+        if (photo.withRemoved != null) removedNote.setAction(R.string.photo_removed_undo, v -> {
+            if (!isAdded() || getView() == null || global.getTranslator() == null || !photo.text.contentEquals(inputText.getText())) return;
+            usePhoto(photo.withRemoved);
+        });
+        removedNote.setAnchorView(view.findViewById(R.id.bottomBar));   //the buttons stay free
+        removedNote.show();
     }
 
     // ===== magi.442: likely misreadings in the text of the photo =====
@@ -810,6 +835,8 @@ public class TranslationFragment extends Fragment {
     }
 
     private void dropPhotoFixes() {
+        if (removedNote != null) removedNote.dismiss();
+        removedNote = null;
         photoToCheck = null;
         photoSearched = null;
         if (fixSearch != null) fixSearch.cancel();

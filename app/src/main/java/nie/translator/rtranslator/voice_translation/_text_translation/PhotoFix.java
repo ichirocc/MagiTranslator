@@ -18,6 +18,8 @@ public final class PhotoFix {
     static final int MAX_CHANGE = 4;
     static final int MAX_ADDED = 2;
     static final int MAX_CANDIDATES = 12;
+    /** read this surely (percent), the photo itself most likely shows this character: the writer's mistake, or none */
+    static final int SURE_READING = 85;
     private static final int AROUND = 3;
     private static final String PUNCTUATION = "。、．，.,!?！？・…「」『』\"' 　:：;；()（）[]［］【】";
     /** added or taken away, these turn the sentence round */
@@ -62,10 +64,11 @@ public final class PhotoFix {
         }
     }
 
-    static final String INSTRUCTION = "次は、写真の印刷物から文字認識で読み取った文章です。形の似た別の文字に読み間違えていることがあります。"
+    static final String INSTRUCTION = "次は、写真の印刷物や手書きから文字認識で読み取った文章です。形の似た別の文字に読み間違えていることがあります。"
+            + "書いた人が漢字を間違えていることもあります（専問は専門、講議は講義）。"
             + "漢字（待と持、末と未、士と土）、ひらがな（はとほ、るとろ）、カタカナ（ソとン、シとツ）、長音のーと漢数字の一、"
             + "数字とアルファベット（0とO、1とl、5とS、8とB）、記号のどれにもあります。"
-            + "前後の文脈から見て明らかな読み間違いだけを正しい文字に直し、それ以外は一字も変えないでください。言い換えや書き足しはしないでください。"
+            + "前後の文脈から見て明らかな間違いだけを正しい文字に直し、それ以外は一字も変えないでください。言い換えや書き足しはしないでください。"
             + "直すところがない行は、そのまま書いてください。"
             + "各行を同じ番号で「番号: 文」の形で出力し、説明は書かないでください。\n";
 

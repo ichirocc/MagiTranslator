@@ -60,6 +60,7 @@ final class PhotoFixSheet {
             }
             ((TextView) row.findViewById(R.id.rowTitle)).setText(change(activity, c));
             String hint = offer.sure < 0 ? "" : activity.getString(R.string.photo_fix_sure, offer.sure);
+            if (offer.sure >= PhotoFix.SURE_READING && !c.number) hint += "\n" + activity.getString(R.string.photo_fix_writer);
             if (c.number) hint = activity.getString(R.string.photo_fix_number) + (hint.isEmpty() ? "" : "\n" + hint);
             if (!hint.isEmpty()) {
                 TextView hintView = row.findViewById(R.id.rowHint);
