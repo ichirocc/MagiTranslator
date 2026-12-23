@@ -117,28 +117,71 @@ final class PhotoReader {
     }
 
     /**
-     * magi.443: reads the photo; one that lies on its side or upside down is turned and read again, and the reading
-     * with the most Japanese ML Kit is sure of is taken.
+     * magi.443/444: reads the photo. One that cannot be read as it is, is tried in the other directions, in steps of 30
+     * degrees, on a smaller copy; the direction that reads well, or else the one with the most Japanese, is then read in full.
      */
     private static Reading readTurned(TextRecognizer recognizer, Bitmap upright) throws Exception {
-        Reading best = new Reading(Tasks.await(recognizer.process(InputImage.fromBitmap(upright, 0))), upright, 0);
-        for (int turn : PhotoTurn.others(best.angles, best.chars)) {
-            Bitmap turned = null;
-            try {
-                android.graphics.Matrix m = new android.graphics.Matrix();
-                m.postRotate(turn);
-                turned = Bitmap.createBitmap(upright, 0, 0, upright.getWidth(), upright.getHeight(), m, true);
-                Reading r = new Reading(Tasks.await(recognizer.process(InputImage.fromBitmap(turned, 0))), turned, turn);
-                Reading worse = PhotoTurn.score(r.chars) > PhotoTurn.score(best.chars) ? best : r;
-                if (worse == best) best = r;
-                if (worse.bitmap != upright) worse.bitmap.recycle();
-            } catch (OutOfMemoryError e) {
-                Log.w("photo", "not turned: out of memory");
-                if (turned != null && turned != best.bitmap) turned.recycle();
-                break;
+        Reading first = read(recognizer, upright, 0);
+        List<Integer> turns = PhotoTurn.others(first.angles, first.chars);
+        if (turns.isEmpty()) return first;
+        long end = System.currentTimeMillis() + TURNING_MS;
+        int best = 0, tried = 0;
+        Bitmap small = upright;
+        try {
+            float scale = Math.min(1f, (float) TURN_SIDE / Math.max(upright.getWidth(), upright.getHeight()));
+            if (scale < 1) small = Bitmap.createScaledBitmap(upright, Math.max(1, Math.round(upright.getWidth() * scale)), Math.max(1, Math.round(upright.getHeight() * scale)), true);
+            double most = small == upright ? PhotoTurn.score(first.chars) : PhotoTurn.score(read(recognizer, small, 0).chars);   //compared at the same size
+            for (int turn : turns) {
+                if (System.currentTimeMillis() > end) break;
+                tried++;
+                Bitmap turned = turned(small, turn);
+                Reading r;
+                try {
+                    r = read(recognizer, turned, turn);
+                } finally {
+                    turned.recycle();
+                }
+                double score = PhotoTurn.score(r.chars);
+                boolean settled = PhotoTurn.settled(r.angles, r.chars);
+                if (settled || score > most) { most = score; best = turn; }
+                if (settled) break;
             }
+            Log.i("photo", "turned: tried=" + tried + " best=" + best);
+            if (best == 0) return first;
+            Bitmap turned = turned(upright, best);
+            try {
+                return read(recognizer, turned, best);
+            } catch (Exception e) {
+                turned.recycle();
+                throw e;
+            }
+        } catch (OutOfMemoryError e) {
+            Log.w("photo", "not turned: out of memory");
+            return first;
+        } finally {
+            if (small != upright) small.recycle();
         }
-        return best;
+    }
+
+    /** the size the directions are tried at, and the time they may take */
+    private static final int TURN_SIDE = 2048;
+    private static final long TURNING_MS = 20_000L;
+
+    private static Reading read(TextRecognizer recognizer, Bitmap bitmap, int turn) throws Exception {
+        return new Reading(Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap, 0))), bitmap, turn);
+    }
+
+    /** The picture turned clockwise on a white ground, nothing cut off. */
+    private static Bitmap turned(Bitmap b, int degrees) {
+        android.graphics.Matrix m = new android.graphics.Matrix();
+        m.setRotate(degrees);
+        android.graphics.RectF box = new android.graphics.RectF(0, 0, b.getWidth(), b.getHeight());
+        m.mapRect(box);
+        m.postTranslate(-box.left, -box.top);
+        Bitmap out = Bitmap.createBitmap(Math.max(1, Math.round(box.width())), Math.max(1, Math.round(box.height())), Bitmap.Config.ARGB_8888);
+        out.eraseColor(android.graphics.Color.WHITE);
+        new android.graphics.Canvas(out).drawBitmap(b, m, new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG));
+        return out;
     }
 
     private static final class Reading {
