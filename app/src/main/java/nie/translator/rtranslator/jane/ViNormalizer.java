@@ -327,6 +327,7 @@ public final class ViNormalizer {
             String b = before(k), a = at(k + 1);
             boolean first = b.isEmpty(), small = Character.isLowerCase(s.charAt(spans.get(k)[0]));
             if ((b.equals("trưa") || b.equals("đêm") || b.equals("khuya")) && !NOT_TOMORROW.contains(a)) { put(k, k, "ngày mai"); return true; }   // read as the day after tomorrow
+            if (at(k + 2).equals("ơi")) return false;   // Mai em ơi: she is called
             if (!first && !small || NOT_TOMORROW.contains(a) || NOT_TOMORROW.contains(b)) return false;
             // Mai đi làm rồi: the girl called Mai has gone to work
             boolean name = !small && (!PERSON.contains(a) && DONE.contains(tok[tok.length - 1]) || a.equals("có") && Arrays.asList("nhà", "ở", "đây").contains(at(k + 2)));

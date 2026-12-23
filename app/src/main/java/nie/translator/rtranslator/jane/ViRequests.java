@@ -1,6 +1,7 @@
 package nie.translator.rtranslator.jane;
 
 import java.util.*;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -50,8 +51,8 @@ final class ViRequests {
             int to = from;
             while (to < n && ".,!?;:…\n\"”“".indexOf(text.charAt(to)) < 0) to++;
             boolean question = to < n && text.charAt(to) == '?';
-            String part = text.substring(from, to), asked = self(part, from == 0 || ".!?\n".indexOf(text.charAt(from - 1)) >= 0);
-            if (asked == null && !question) asked = clause(part);
+            String part = text.substring(from, to), called = younger(text.substring(0, from)), asked = self(part, from == 0 || ".!?\n".indexOf(text.charAt(from - 1)) >= 0, called);
+            if (asked == null && !question) asked = clause(part, called != null);
             if (asked != null) {
                 if (out == null) out = new StringBuilder(n + 16);
                 out.append(text, done, from).append(asked);
@@ -70,8 +71,16 @@ final class ViRequests {
     private static final Set<String> DAY = new HashSet<>(Arrays.asList("hôm nay", "ngày mai", "sáng mai", "chiều mai", "tối mai", "sáng nay", "trưa nay", "chiều nay", "tối nay", "tuần sau", "tháng sau"));
     private static final Set<String> OPENING = set("xin hãy vui lòng làm ơn phép"), CHILD = set("con cháu"), ELDER = set("ông bà bác cụ cô chú"), TOLD_SELF = set("đã đang sẽ vừa chưa chẳng hả sao gì ai đâu mấy nếu khi thì là rồi");
 
+    private static final Pattern YOUNGER = Pattern.compile("(?<!\\p{L})(em|con|cháu) ơi\\s*,?\\s*$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+
+    /** em, con, cháu when {@code before} ends by calling somebody younger (em ơi, ...): that word is then the listener and not the speaker */
+    private static String younger(String before) {
+        Matcher m = YOUNGER.matcher(before);
+        return m.find() ? m.group(1).toLowerCase(Locale.ROOT) : null;
+    }
+
     /** "Để em lấy giúp bà cái khăn" -> "Em sẽ lấy cái khăn cho bà"; "Cho tôi về nhà" -> "Tôi về nhà được không ạ?"; {@code first}: the sentence starts here */
-    private static String self(String part, boolean first) {
+    private static String self(String part, boolean first, String called) {
         String body = part.trim();
         if (body.isEmpty()) return null;
         List<String> w = new ArrayList<>(Arrays.asList(body.split("\\s+"))), low = new ArrayList<>();
@@ -92,6 +101,11 @@ final class ViRequests {
         if (let && low.get(last).equals("với")) return null;   // cho tôi đi với: take me along
         for (int i = verb; i <= last; i++) if (TOLD_SELF.contains(low.get(i))) return null;
         if (own && low.get(verb).equals("về")) return null;   // em về trước được không ạ? is read right as it stands
+        if (from > 0) called = younger(String.join(" ", low.subList(0, from)));
+        if (own && !leave && !may && !low.get(me).equals(called) && offers(low, me, last)) {
+            w.add(verb, "sẽ");
+            return put(part, body, 0, w);
+        }
         if (own) {
             // em đo huyết áp cho bà được không ạ? (may I ...), con xin phép thay tã cho bác nhé: somebody younger speaks politely
             if (leave ? !CARE.contains(low.get(verb)) : low.get(me).equals("tôi") || !may || !low.get(size - 1).equals("ạ") || !HELP.contains(low.get(verb)) && !LET.contains(low.get(verb))) return null;
@@ -120,6 +134,19 @@ final class ViRequests {
         return put(part, body, from, out);
     }
 
+    // giữ sức khỏe nhé, đưa tay ra nhé: the listener does it
+    private static final Set<String> CLOSER = set("nhé nha nhá"), BODY = set("tay chân đầu mặt miệng mắt lưng người cằm lưỡi gối vai răng sức"), NOT_OFFERED = set("chỉ nhắc giữ"), DRESS = set("tắm mặc cởi đeo tháo chải");
+
+    /** "em tắt đèn nhé": the speaker offers to do it, read as asked of the listener; "em ơi, em tắt đèn nhé" is asked */
+    private static boolean offers(List<String> low, int me, int last) {
+        String what = low.get(me + 1);
+        int whom = low.indexOf("cho");
+        boolean elder = whom > me && whom < last && ELDER.contains(low.get(whom + 1));
+        if (low.get(me).equals("mình") || !CLOSER.contains(low.get(low.size() - 1)) || !(HELP.contains(what) || elder && DRESS.contains(what)) || NOT_OFFERED.contains(what) || what.equals("bỏ") && low.get(me + 2).equals("qua") || low.get(last).equals("đi")) return false;
+        for (int i = me + 2; i < last; i++) if (FOR.contains(low.get(i)) && COLLEAGUE.contains(low.get(i + 1))) return false;   // em lấy giúp chị cái khăn nhé: chị asks
+        return elder || last < me + 2 || !BODY.contains(low.get(me + 2));
+    }
+
     /** the words up to {@code from}, then "tôi ... được không ạ?"; a day said last (về sớm hôm nay) goes first, or it is read as asked of the listener */
     private static String joined(String part, String body, List<String> w, int from, List<String> what) {
         List<String> out = new ArrayList<>(w.subList(0, from));
@@ -146,7 +173,7 @@ final class ViRequests {
         return i + 1 < n && (low.get(i).equals("nhờ") || low.get(i).equals("phiền")) ? i + 1 : from;
     }
 
-    private static String clause(String part) {
+    private static String clause(String part, boolean young) {
         String body = part.trim();
         if (body.isEmpty()) return null;
         List<String> w = new ArrayList<>(Arrays.asList(body.split("\\s+"))), low = new ArrayList<>();
@@ -179,7 +206,9 @@ final class ViRequests {
             if (FOR.contains(low.get(i)) && !(i < last && NOT_FOR.contains(low.get(i + 1))) && !(low.get(i).equals("hộ") && BEFORE_HO.contains(low.get(i - 1)))) help = i;
         boolean with = last > verb && low.get(last).equals("với") && !(low.get(verb).equals("cho") && GO_ALONG.contains(low.get(last - 1)));
         if (help > 0) {
-            boolean me = help < last && SPEAKER.contains(low.get(help + 1)) && !(help + 2 < size && (OTHER.contains(low.get(help + 2)) || Character.isUpperCase(w.get(help + 2).charAt(0))));
+            // em ơi lấy giúp chị cái khăn: the elder one speaks
+            boolean elder = (young || younger(String.join(" ", low.subList(0, open))) != null) && help < last && LISTENER.contains(low.get(help + 1));
+            boolean me = help < last && (elder || SPEAKER.contains(low.get(help + 1))) && !(help + 2 < size && (OTHER.contains(low.get(help + 2)) || Character.isUpperCase(w.get(help + 2).charAt(0))));
             // chị lấy giúp bà cái khăn: she does it for her; bà gấp quần áo giúp em: she does, unless a particle asks for it
             if (who && !please && !(me && (soft || with || COLLEAGUE.contains(low.get(from)) || verb == from + 2))) return null;
             boolean someone = help < last && PEOPLE.contains(low.get(help + 1)), bare = !someone && help < last && low.get(help).equals("giúp") && !low.get(help + 1).equals("với") && !low.get(help + 1).equals("cái");

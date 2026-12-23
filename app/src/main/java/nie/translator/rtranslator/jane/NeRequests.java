@@ -48,6 +48,10 @@ final class NeRequests {
     private static final Pattern MAY = Pattern.compile(START + "(" + String.join("|", VERBS.keySet()) + ")\\s+हुन्छ(?=\\s*(?:\\?|कि" + END + "|होला))");
     private static final Pattern WHEN = Pattern.compile(START + "(?:कहिले|कति\\s+बजे)" + END), WHAT = Pattern.compile(START + "(?:के|किन)" + END);
     private static final Pattern WHERE = Pattern.compile(START + "(?:कहाँ|कता|कसरी|कसलाई|कसको|कससँग|कुन|कति|केमा|केले|मैले\\s+के|हामीले\\s+के)" + END);
+    // दुखे भन्नुहोस् (tell me if it hurts) was read as "say that it hurts" (16 of 22 sentences); दुखेमा भन्नुहोस् is not
+    private static final Pattern TELL_IF = Pattern.compile("(" + START + "न?(?:(?:दुख|पोल|लाग|बढ|घट|पर|उठ|सुत|बस|लड|ढल|खस|मिल|बुझ|सुन|देख|खुल|निभ|बल|बज|छुट|टुट|फुट|थाक|काँप|सुक|भिज|मर|चल|झर|खोल|फर्क|पुग|गर|राख|सक)े"
+            + "|(?:भ|आ|ग|खा|पा|दि|रो|सकि|हरा|बिग्रि|चाहि|भेटि|देखि|सुनि|सुन्नि|चिला|डरा|रिसा|भाँचि|अड्कि|सर्कि|चिप्लि|पोखि|च्याति|चुहि|ब्युँझि|आत्ति|रोकि|निदा|नुहा|कराउ|बिर्सि)ए))"
+            + "(?=\\s+(?:(?:" + LETTER + "{1,20}लाई|तुरुन्तै?|छिटो|कृपया)\\s+){0,2}भन्नु(?:होस्?|स्|होला)" + END + ")");
     private static final Pattern WANTED = Pattern.compile(START + "चाहियो(?=\\s*(?:[।?!]|$))");
 
     /** यहाँ बसे हुन्छ? -> यहाँ बस्न मिल्छ?; कहाँ राखे हुन्छ? -> कहाँ राख्नु पर्छ?; कति बजे आए हुन्छ? -> कति बजे आउँदा हुन्छ? */
@@ -60,13 +64,14 @@ final class NeRequests {
     }
 
     static String rewrite(String ne) {
-        if (ne == null || !ne.contains("दिन") && !ne.contains("दिए") && !ne.contains("हुन्छ") && !ne.contains("चाहियो") || !Boolean.parseBoolean(System.getProperty("jane.neRequests", "true"))) return ne;
+        if (ne == null || !ne.contains("दिन") && !ne.contains("दिए") && !ne.contains("हुन्छ") && !ne.contains("चाहियो") && !ne.contains("भन्नु") || !Boolean.parseBoolean(System.getProperty("jane.neRequests", "true"))) return ne;
         StringBuilder out = new StringBuilder(ne.length());
         for (String s : SENTENCE.split(ne)) {
             Matcher a = ASKS.matcher(s);
             boolean asks = (a.find() && !REGRET.matcher(s.substring(a.end())).find() || CAN.matcher(s).find()) && !AGENT.matcher(s).find() && !PAST.matcher(s).find();
             if (asks && FOR_SOMEBODY.matcher(s).find()) s = NEEDS.matcher(s).replaceAll("दिनुपर्छ");
             s = asks ? CAN.matcher(ASKS.matcher(s).replaceAll("दिनुहोस्")).replaceAll("दिनुहुन्छ") : may(s);
+            s = TELL_IF.matcher(s).replaceAll("$1मा");
             out.append(PAST.matcher(s).find() ? s : WANTED.matcher(s).replaceAll("चाहिन्छ"));
         }
         return out.toString();

@@ -63,6 +63,13 @@ public final class FixedTerms {
     private static final String AFTER_2 = "(?<!し)あさって(?!の方)|明後日(?!の方)", BEFORE_2 = "(?<!さき)(?:おととい|おとつい)(?!来い|きやがれ)|一昨日(?!来い)",
             AFTER_3 = "しあさって|明々後日|明明後日", BEFORE_3 = "さきおととい|さきおとつい|一昨々日|一昨昨日";
 
+    // a clause of its own (HEAD ... ALONE): Không có gì ạ is "not at all", tủ không có gì is "nothing"
+    private static final String HEAD = "(?<=^|^\\s|[.!?,] |ơi |[Dd]ạ |[Vv]âng |[Ừừ] )", ALONE = "(?=(?: (?:ạ|à|nhé|nha|nhá|nhỉ|đấy|đó|mà|thôi|luôn|rồi|chị|anh|cô|chú|bác|em|cháu|con|bạn))*\\s*(?:[.!?…,]|$))";
+    private static final String OPENS = "(?<=^|^\\P{L}|[.!?] |(?:^|[.!?] )(?:[Dd]ạ|[Vv]âng|[Ồồ]|[Àà]|[Oo]h|[Ôô]i|[Tt]hôi|[Kk]hông|[Nn]ày|[Ừừ]|[Rr]ồi),? |ơi,? )";
+    // not Em về trước nhé, chị làm nốt cho: said by the one who stays
+    private static final String LEAVES = "(?![^.!?]*,? (?:chị|anh|cô|chú|bác) (?:sẽ |còn |phải )?(?:làm|ở lại|trực|lo|dọn|trông|coi)(?![^.!?]*(?:giúp|hộ|cho) (?:em|cháu|con|tôi)))(?=(?: (?:đây|luôn|nhé|nha|nhá|ạ|nghen))*\\s*(?:[.!…,]|$))";
+    private static final String BEFORE_BOSS = "आज|हिजो|भोलि|अहिले|अनि|र|तर|मैले|हामीले|म|हामी|हाम्रो|मेरो|तपाईंको|त्यो|यो|कि|पनि|बिहान|बेलुका|राति|अब|हाम्रा|तपाईंले|नयाँ|कुरा|अर्को|सबै",
+            BEFORE_VERB = "(?:आज|हिजो|भोलि|पर्सि|अहिले|बिहान|बेलुका|राति|कहिले|कहाँ|कति|बजे|किन|पनि|त|घर|बिरामी|एकछिन|ढिलो|छिटो|सँगै|मलाई|हामीलाई|काम|फोन|[०-९0-9]+|[\\u0900-\\u097F]+मा)";
     private static final String BITTEN = "(?:か|噛|咬)まれ(?:ました|た|て)", DOG = "(?<=(?:犬|イヌ)に[^。、]{0,10})", CAT = "(?<=(?:猫|ネコ)に[^。、]{0,10})",
             SNAKE = "(?<=(?:蛇|ヘビ|へび)に[^。、]{0,10})", TAY = "(?<!\\p{L})[Tt]ay(?!\\p{L})",
             CASE = "(?=(?:मा|को|का|की|ले|लाई|सँग)?(?![\\u0900-\\u0963\\u0966-\\u097F]))",
@@ -82,6 +89,12 @@ public final class FixedTerms {
             GAVE_WAY = "っ(?=[てた])(?!て(?:もら|いただ|頂|くだ|下さ|くれ|あげ|おき|おい|ほし|欲し))",   // 肩を打ってもらいました: an injection
             ETC = "(?:[Ee][Tt][Cc]|ＥＴＣ|ｅｔｃ)\\s*カード", WELL_DONE = "偉いです(?=ね)|えらいです(?=ね)|(?:偉|えら)い(?=ね[。、！!]|ね$)",
             ARRIVED = "(?<!落ち|追い|\\p{IsHan})着いたら", CAUGHT = "警察|警官|犯人|泥棒|逮捕|鬼";
+    private static final String FALLEN = "(?:आमा|बुबा|बुवा|बाबा|हजुरआमा|हजुरबुबा|हजुरबा|बाजे|बज्यै|बिरामी|दिदी|दाइ|दाजु|भाइ|बहिनी|छोरा|छोरी|श्रीमान|श्रीमती|सान|जी|ज्यू|उहाँ|बच्चा|नानी)",
+            SLIPPERY = "(?:बाथरुममा|शौचालयमा|ट्वाइलेटमा|भान्सामा|कोठामा|करिडोरमा|बाटोमा|आँगनमा|भुइँमा|भुइँ|चिप्लो|चिप्लेर|चिप्लिएर|ठेस\\sलागेर|चक्कर\\sलागेर|रिँगटा\\sलागेर|झन्डै|झण्डै|[\\u0900-\\u0963]{1,14}बाट)",
+            // before "fell": the family, a resident, myself, a place; before "falls", which is mostly "fights": not myself alone
+            FALLS = "(?<=" + NB + "(?:म|मैले|" + FALLEN + "|" + SLIPPERY + ")\\s[^।,?!]{0,30})(?<=\\s)", FALLS_AGAIN = "(?<=" + NB + "(?:" + FALLEN + "(?:लाई)?|" + SLIPPERY + "|उठ्दा|हिँड्दा|झर्दा|ओर्लँदा|चढ्दा|एक्लै|नत्र|राति|बारम्बार|धेरै\\sपटक)\\s[^।,?!]{0,30})(?<=\\s)",
+            FIGHTS = "(?:सँग|संग|सित)(?!" + NE_LETTER + ")|प्रयोग\\sग|विरुद्ध|बिरुद्ध|विपक्ष|" + NB + "(?:लागि|लडा[इई]|युद्ध|झगडा|शत्रु|दुश्मन|चुनाव|हामी|उनीहर|तिनीहर|मुद्दा|अदालत|सेना|सिपाही|सैनिक|खेलमा|खेलाडी|म्याच|स्वतन्त्र|अधिकार|न्याय|देश|राजा|तरबार|तरवार|हतियार|बहादुर|वीर|जित्|जिते|हार्|हारे|मैदान|दुवै|दुई\\sजना(?!\\s(?:बिरामी|बाजे|बज्यै|हजुरआमा|हजुरबुबा|बच्चा|नानी))|एकअर्का|एक\\sआपस)|\\sर\\s\\S+\\sलड";
+
     private static final String BEANS = NB + "(?:दाल|चना|राजमा|भटमास|गहत|मास|मुग|मुगी|केराउ|सिमी|बोडी|चामल|मस्याङ|क्वाँटी)";
 
     // 鼻をかまれました (blew her nose), よく噛まれて (chewed well): the polite form, nobody was bitten
@@ -241,7 +254,8 @@ public final class FixedTerms {
             new Rule("ne", "ja", NB + "सुर्ता\\s+न(?:लि|गर्)नु(?:होस्|होला|स्)", "心配しないでください"), new Rule("ne", "ja", NB + "सुस्तरी(?=\\s+(?:बोल|कुरा))", "小さな声で"),
             new Rule("ne", "ja", NB + "पिसाब\\s+(?:गर्दा\\s+)?पोल(?:्छ|्यो|्दै|्ने|ेको|्न)" + REST, "おしっこをすると痛い"),
             new Rule("ne", "ja", NB + "पिसाब\\s+ला(?:ग्यो|गेको|ग्छ|गे)" + REST, "おしっこがしたい"),
-            new Rule("ne", "ja", "(?<=(?:देखि|पटक|दिन|धेरै)[^।]{0,12}\\s)दिसा\\s+लाग" + REST, "下痢をする"), new Rule("ne", "ja", NB + "दिसा\\s+लाग" + REST + "(?=[^।]{0,16}(?:शौचालय|ट्वाइलेट|ट्वाईलेट|चर्पी|कमोड))", "便がしたい"),
+            new Rule("ne", "ja", "(?<=(?:देखि|पटक|दिन|धेरै)[^।]{0,12}\\s)दिसा\\s+लाग" + REST, "下痢をする"), new Rule("ne", "ja", "(?<!(?:देखि|पटक|दिन|धेरै)[^।]{0,12}\\s)" + NB + "दिसा\\s+(?:लाग्यो|लाग" + REST + "(?=।?[^।]{0,16}(?:शौचालय|ट्वाइलेट|ट्वाईलेट|चर्पी|कमोड)))", "便意がある"),
+            new Rule("ne", "ja", NB + "ताला(?=\\s+(?:लगा|लाग|खोल|खुल|नखुल|बिग्रि|फुट|फोर|भाँचि|जाँच|हरा))", "鍵"),
             new Rule("ne", "ja", "(?<!पोषण\\s|औषधि\\s|औषधी\\s)" + NB + "झोल(?=\\s+(?:मात्र\\s+)?(?:खुवा|खान|खाने|खाइ|पिउ|पिइ|दिनु|दिन|बनाउ|तताउ))", "スープ"),
             new Rule("ne", "ja", NB + "ताछ्नु(?:होस्|स्)", "皮をむいてください", "काठ|पेन्सिल|सिसाकलम"), new Rule("ne", "ja", NB + "ताछ(?:ेर|ेको|्न(?!ु)|िदि|्दै)" + REST, "皮をむく", "काठ|पेन्सिल|सिसाकलम"),
             // दम: also "strength, nerve"
@@ -438,7 +452,101 @@ public final class FixedTerms {
             new Rule("ne", "ja", "(?<=" + NB + "पेट(?:मा|को)?\\s[^।]{0,12})जुका(?![\\u0900-\\u0963\\u0966-\\u097F])", "寄生虫"), new Rule("ne", "ja", "(?<=" + NB + "आँखा(?:मा|को)\\s[^।]{0,8})फुली(?![\\u0900-\\u0963\\u0966-\\u097F])", "白い濁り"),
             // bác đi được không ạ? asks whether he can walk; tôi không đi được: cannot come
             new Rule("vi", "ja", "(?<=(?:[Bb]ác|[ÔôO]ng|[Bb]à|[Cc]ụ) (?:có )?)đi được(?= (?:không|chưa)(?: ạ)?\\s*\\?)", "歩ける"),
+            // सर, म्याम: the boss one speaks of; read as a husband, a mother, Sarah, a teacher. थापा सर is a name with its title, सर जेम्स a lord
+            new Rule("ne", "ja", "(?:(?<=^|[।?!,]\\s?)|(?<=" + NB + "(?:" + BEFORE_BOSS + ")\\s))(?:सर|म्याम|म्याडम)(?=(?:लाई|ले|को|सँग|संग|बाट|कहाँ)(?![\\u0900-\\u0963\\u0966-\\u097F])|\\s+(?:" + BEFORE_VERB + "\\s+){0,4}(?:\\S*नु(?:हुन्छ|हुन्न|भयो|भएन|भएको|हुँदैछ|हुनेछ|हुँदैन))|\\s+(?:म|मैले|मलाई|मेरो)\\s[^।?!]{1,60}भन्नु(?:भयो|हुन्छ|भएको))", "上司"),
+            // लड्नु is to fall and to fight. बुबा हिजो लड्नुभयो was read as 亡くなりました, बुबा लड्न सक्नुहुन्छ as 死んでしまうかもしれません, म हिजो लडेँ as 負けました
+            new Rule("ne", "ja", "(?:(?<=^|[।!?]\\s?)लड्नुहोला|(?<=(?:नुहोस्|\\sछ|है)[।,!]?\\s)लड्नुहुन्छ)(?=(?:\\s+है)?\\s*(?:[।!.]|$))", "転びますよ"),
+            new Rule("ne", "ja", NB + "झ[नण]्डै\\s+लड(?:ेँ|ें|िन्|े|्यो|ेको|ेका|ेकी|्नुभ(?:यो|एको|एकी))(?!" + NE_LETTER + ")", "転びそうになった", FIGHTS),
+            new Rule("ne", "ja", FALLS + "(?<!झन्डै\\s)(?<!झण्डै\\s)लड(?:ेँ|ें|िन्|े|्यो|ेको(?!\\s+(?:वा\\s+\\S+\\s+)?(?:देख|भेट|फेला))|ेका|ेकी|ेछ|ेछन्|ेपछि)(?!" + NE_LETTER + ")", "転んだ", FIGHTS),
+            new Rule("ne", "ja", FALLS_AGAIN + "लड्(?:नुहुन्छ|छ|छु|छन्|ला|लान्|न|नु|नुहोला|नबाट|नुअघि)(?!" + NE_LETTER + ")|" + NB + "लड्ने(?=\\s+(?:जोखिम|खतरा|सम्भावना|डर))|" + NB + "लड्नबाट(?=\\s+(?:जोगा|बचा|रोक))", "転ぶ", FIGHTS),
+            new Rule("ne", "ja", "(?<=^|[।!?]\\s?|" + NB + "(?:बिस्तारै|फेरि|होसियार)\\s)नलड्नु(?:होस्|होला|स्)", "転ばないで", FIGHTS), new Rule("ne", "ja", NB + "नलड[िी](?:कन)?(?!" + NE_LETTER + ")", "転ばないように", FIGHTS),
+            // निद्रा नलागेमा: if you cannot sleep; read as 眠くなったら. निद्रा लाग्ने औषधि as 眠気を覚ます薬
+            new Rule("ne", "ja", NB + "निद्रा\\s+(?:न(?:लागे|परे)(?:मा|को)?|नलाग्ने|नपर्ने|लाग्दैन|पर्दैन)(?!" + NE_LETTER + ")", "眠れない", "औषधि|दबाई|दवाई"),
+            new Rule("ne", "ja", NB + "निद्रा\\s+(?:लागेन|परेन)(?!" + NE_LETTER + ")", "眠れなかった", "औषधि|दबाई|दवाई"),
+            new Rule("ne", "ja", "(?<=" + NB + "(?:राति|राम्ररी|राम्रोसँग|राम्रो)\\s)निद्रा\\s+लाग्छ(?!" + NE_LETTER + ")", "眠れる", "औषधि|दबाई|दवाई"),
+            new Rule("ne", "ja", NB + "निद्रा\\s+(?:लाग्ने|लगाउने)\\s+(?:औषधि|दबाई|दवाई)(?!" + NE_LETTER + ")", "睡眠薬"),
+            new Rule("ne", "ja", "(?<=नुहोस्[।,!]?\\s)तातो\\s+छ(?=\\s*(?:[।!.]|$))", "熱いです"),
+            // गुम्म: no air in the room; read as むせて, 散らかっています. गुम्म बस्नु is to sit without a word
+            new Rule("ne", "ja", "(?<=" + NB + "(?:कोठा|यहाँ|भित्र)\\s(?:धेरै\\s|अलि\\s|एकदम\\s)?)गुम्म(?=\\s+(?:छ|भयो|भएको|हुन्छ)(?!" + NE_LETTER + "))|" + NB + "गुम्म(?=\\s+(?:छ|भयो|भए)[^।]{0,30}(?:निद्रा|झ्याल|हावा|पङ्खा|पंखा|एसी|गर्मी))", "蒸し暑い"),
+            new Rule("ne", "ja", NB + "छाती\\s+पोल(?:्छ|्यो|्दै|्ने(?!\\s+समस्या)|ेको)" + REST, "胸やけがする"), new Rule("ne", "ja", NB + "(?:पेट|आमाशय)\\s+पोल(?:्छ|्यो|्दै|्ने|ेको)" + REST, "胃が焼けるように痛い"),
+            new Rule("ne", "ja", "(?<=" + NB + "घाउ\\s)पोल(?:्छ|्यो|्दै|्ने|ेको)" + REST + "|(?<=" + NB + "छाला\\s)पोल(?:्छ|्दै)" + REST, "ヒリヒリする"), new Rule("ne", "ja", "(?<=" + NB + "छाला\\s)पोल(?:्यो|ेको)" + REST, "やけどする"), new Rule("vi", "ja", "(?<=kẻo )làm đổ(?!\\p{L})", "こぼす"),
+            // भ्याउनु: to have time for, to make it; read as "was not called", "sold", "treat me"
+            new Rule("ne", "ja", "(?<=" + NB + "(?:पुग्न|बस|रेल|ट्रेन|समयमा)\\s)भ्या(?:इन[ँं]?|इएन|एन|उनुभएन)(?!" + NE_LETTER + ")", "間に合わなかった"), new Rule("ne", "ja", NB + "भ्याइँदैन(?!" + NE_LETTER + ")", "間に合わない"),
+            new Rule("ne", "ja", "(?<!" + NB + "(?:पुग्न|बस|रेल|ट्रेन|समयमा)\\s)" + NB + "भ्या(?:इन[ँं]?|इएन|एन|एको\\s+छैन|उनुभएन)(?!" + NE_LETTER + ")", "時間がなかった"), new Rule("ne", "ja", NB + "भ्या(?:उँदिन[ँं]?|उँदैन|उनुहुन्न)(?!" + NE_LETTER + ")", "時間がない"),
+            new Rule("ne", "ja", NB + "भ्या(?:उँछ|उँछु|उनुहुन्छ|इन्छ|इयो|एँ)(?!" + NE_LETTER + ")", "間に合う"),
+            new Rule("ne", "ja", NB + "(?:भिज्न\\s+नदिनु|नभिजाउनु)(?:होस्|होला|स्)", "濡らさないでください"),
+            new Rule("ne", "ja", "(?<=" + NB + "औषधि\\s)फरक\\s+पर्(?:यो|\\u200dयो|ेछ|ेको)(?!" + NE_LETTER + ")", "違っていた"),
+            new Rule("vi", "ja", "(?<=(?:[Qq]uên|[Nn]hớ) )cho (?:(?:bác|ông|bà|cụ|anh|chị|cô|chú|bé|bệnh nhân)(?: ấy| \\p{Lu}\\p{L}*)? )uống thuốc", "薬を飲ませる"),
+            new Rule("vi", "ja", "(?<=(?:[Ôô]ng|[Bb]à|[Cc]ụ|[Bb]ác)(?: ấy)? (?:hơi |đã )?)lẫn(?=(?: (?:rồi|nặng|lắm|nhiều))*\\s*(?:[.!?,]|$))", "認知症がある"),
+            // khỏi rồi: got well; read as 元気です, bao giờ thì khỏi? as 今何時に出発しますか. ra khỏi phòng: out of
+            new Rule("vi", "ja", "(?<=(?<!\\p{L})(?:[Bb]ác|[Ôô]ng|[Bb]à|[Cc]ụ|[Aa]nh|[Cc]hị|[Cc]ô|[Cc]hú|[Ee]m|[Cc]háu|[Cc]on|ấy|đã|sắp|sẽ|là|thì|có|không|[Cc]hưa|[Ss]ắp|bệnh|thương) )khỏi(?: ốm| bệnh)?(?= (?:chưa|rồi|hẳn|không|thôi|hoàn toàn|ạ)(?!\\p{L})|\\s*(?:[.!?,]|$))", "治る"),
+            new Rule("vi", "ja", "(?:" + OPENS + "|(?<=, ))[Cc]ó (?:con|cháu|em|tôi) (?:ở )?đây(?=(?: (?:rồi|mà|nè|ạ|với (?:bà|ông|bác|cụ|mẹ|bố)))*\\s*(?:[.!,]|$))", "私がここにいます"),
+            new Rule("vi", "ja", "(?<=(?:[Cc]on|[Cc]háu|[Ee]m|[Tt]ôi) (?:luôn |vẫn |sẽ )?)ở đây với (?:bà|ông|bác|cụ|mẹ|bố)(?=(?: (?:rồi|mà|nè|ạ|đây|nhé))*\\s*(?:[.!,]|$))", "そばにいます"),
+            new Rule("vi", "ja", "(?<!\\p{L})[Ởở] (?:lại )?đây với (?:em|con|cháu|tôi|mình|chị|anh)(?=(?: (?:một lát|một lúc|chút))?(?: (?:nhé|nha|đi|ạ|nào))+\\s*(?:[.!,]|$))", "ここに一緒にいて"),
+            new Rule("vi", "ja", "(?<!\\p{L})[Hh]ết sốt(?!\\p{L})", "熱が下がる"),
+            new Rule("vi", "ja", "(?<!\\p{L})[Xx]in (?:được )?(?:thành thật )?chia buồn(?!\\p{L})|(?<=^|[.!?]\\s?)[Cc]hia buồn(?= (?:cùng|với)(?!\\p{L}))", "お悔やみ申し上げます"),
+            // what is stuck on the skin or put in from behind; read as 鎮痛剤を塗る, 肛門の薬を処方する, 薬を注射する. thuốc đặt trên bàn: the medicine on the table
+            new Rule("vi", "ja", "(?<!\\p{L})[Mm]iếng (?:dán )?giảm đau(?!\\p{L})|(?<!\\p{L})[Cc]ao dán(?!\\p{L})", "湿布"), new Rule("vi", "ja", "(?<!\\p{L})[Dd]án cao(?!\\p{L}| (?:lên|hơn|quá|thêm|su|dán)(?!\\p{L}))", "湿布を貼る"),
+            new Rule("vi", "ja", "(?<!\\p{L})(?:[Đđ]ặt|[Nn]hét) thuốc (?:đặt |đạn |vào )?hậu môn(?!\\p{L})", "座薬を入れる"),
+            new Rule("vi", "ja", "(?<!\\p{L})(?<!(?:đặt|nhét) )[Tt]huốc đặt hậu môn(?!\\p{L})|(?<!\\p{L})[Vv]iên đặt(?= (?:hậu môn|hạ sốt|chưa|rồi|không|nhé|ạ)(?!\\p{L})|\\s*(?:[.!?,]|$))", "座薬"),
+            new Rule("vi", "ja", "(?<!\\p{L})[Tt]hả lỏng(?!\\p{L}| (?:tâm trạng|tinh thần|quản lý|kỷ luật|kiểm soát|chính sách|hơn)(?!\\p{L}))", "力を抜く"),
+            new Rule("ne", "ja", NB + "समवेदना(?!" + NE_LETTER + ")", "お悔やみ"), new Rule("ne", "ja", NB + "(?:स्याबास|श्याबास|शाबास|साबास)(?!" + NE_LETTER + ")", "よくできました"),
+            new Rule("ne", "ja", "(?<=^|[।!?]\\s?)(?:मैले\\s+)?दुखा(?:एँ|एं|एको|इदिएँ|इदिएको)(?=मा(?!" + NE_LETTER + ")|(?!" + NE_LETTER + "))", "痛くした"),
+            // सन्चो होस्: get well; read as お誕生
+            new Rule("ne", "ja", NB + "सन्चो(?=\\s+(?:होस्|हुनुहोस्|हुनुस्|हुनुहोला)(?!" + NE_LETTER + "))", "元気"),
+            // कुरा मान्नुहुन्न: does not do as he is told; read as 言うことを聞いてはいけません
+            new Rule("ne", "ja", NB + "कुरा\\s+मान्(?:नुहुन्न|नुभएन|दैन|दैनन्|दिनन्)(?!" + NE_LETTER + ")", "言うことを聞かない"), new Rule("ne", "ja", NB + "कुरा\\s+मान्नु(?:होस्|स्)", "言うことを聞いてください"),
+            new Rule("ne", "ja", "(?<=(?:^|[।!?]\\s?)(?:उहाँ|बिरामी|हजुरआमा|हजुरबुबा|आमा|बुबा)\\s)मान्(?:नुहुन्न|नुभएन)(?!" + NE_LETTER + ")|(?<=(?:खान|पिउन|नुहाउन|सुत्न|उठ्न|जान|आउन|लगाउन|गर्न)\\s)(?:मान्दै\\s)?मान्नुहुन्न(?!" + NE_LETTER + ")", "嫌がる"), new Rule("ne", "ja", "(?<=(?:खान|पिउन|नुहाउन|सुत्न|उठ्न|जान|आउन|लगाउन|गर्न)\\s)(?:मान्दै\\s)?मान्नुभएन(?!" + NE_LETTER + ")", "嫌がった"),
+            new Rule("ne", "ja", NB + "पोल्ने(?=\\s(?:चिया|पानी|खाना|सुप|झोल|भात|दूध))", "やけどするほど熱い"),
+            new Rule("ne", "ja", "(?<!(?:सफलता|सफलताको|जीवनको|प्रगतिको|उन्नतिको|विकासको)\\s)" + NB + "खुड्किलो(?!\\s+भर्याङ)", "段差"), new Rule("ne", "ja", NB + "खुड्किलो\\s+भर्याङ", "脚立"), new Rule("ne", "ja", "(?:(?<=^|[।!?]\\s?)|(?<=" + NB + "(?:हात|मुख|जिब्रो|खुट्टा|औँला|औंला)\\s))पोल्ला(?!" + NE_LETTER + ")", "やけどします"),
+            // पञ्जा खै?: where are the gloves; read as "how are the gloves"
+            new Rule("ne", "ja", "(?<=[\\u0900-\\u097F]\\s)(?<!(?:ने|छ|छैन|थाहा|के|कसरी)\\s)खै(?=\\s*(?:[।?!.]|$))", "どこですか"),
             new Rule("vi", "ja", "(?<=(?:này|đó|ấy|kia) (?:thì |phải )?)làm thế nào(?!\\p{L})", "どうやる"),
+            // Chị ơi, Cô ơi: "excuse me"; read as a sister, an uncle and "thank you"
+            new Rule("vi", "ja", "(?<!\\p{L}|[Cc]ác |(?:[Cc]hị|[Ee]m|[Cc]ô|[Bb]ạn|[Cc]háu|[Bb]ác|[Bb]à) \\p{Lu}\\p{Ll}{0,6} )(?:[Aa]nh chị|[Cc]hị|[Aa]nh|[Cc]ô|[Cc]hú|[Bb]ác|[Dd]ì|[Cc]ậu|[Bb]ạn|[Ss]ếp) ơi(?!\\p{L})", "すみません"),   // not chị Mai Anh ơi
+            new Rule("vi", "ja", "(?<!\\p{L}|[Cc]ác |[Aa]nh |[Cc]hị |[Bb]à )(?:[Ee]m|[Cc]on|[Cc]háu) ơi(?!\\p{L})", "ねえ"),
+            // said on their own, read word by word: A lô as "A アル ロ", Không có gì as 何もありませんでした, Thế à as さて, Bó tay as リストカット, Lẹ lên as a fart
+            new Rule("vi", "ja", "(?<!\\p{L})[Aa] ?l[ôo](?!\\p{L}| \\p{Lu}\\p{L}* là(?!\\p{L}))", "もしもし"),
+            new Rule("vi", "ja", OPENS + "[Kk]hông có (?:gì|chi)(?: đâu)?(?=,? (?:chỉ|tại) )", "何でもありません"),
+            new Rule("vi", "ja", OPENS + "(?:[Kk]hông có (?:gì|chi)(?: đâu)?|[Cc]ó (?:gì|chi) đâu)(?! à|,? (?:chỉ|tại) )" + ALONE + "(?![^.!,]*\\?)", "いいえ、大丈夫です"),
+            new Rule("vi", "ja", HEAD + "(?<![Dd]ạ )[Ổổ]n" + ALONE, "大丈夫です"),
+            new Rule("vi", "ja", HEAD + "(?:[Tt]hế|[Vv]ậy)(?: sao| hả| à| ạ)+(?=\\s*(?:[.!?…]|$))", "そうなんですか"),
+            new Rule("vi", "ja", HEAD + "(?:[Mm]ấy giờ rồi|[Bb]ây giờ (?:là )?mấy giờ(?: rồi)?)" + ALONE, "何時ですか"),
+            new Rule("vi", "ja", HEAD + "[Cc]hứ sao(?: nữa)?" + ALONE, "もちろんです"),
+            new Rule("vi", "ja", HEAD + "(?:[Kk]ệ (?:đi|nó(?: đi)?|họ)|[Tt]hôi kệ)" + ALONE, "気にしないで"),
+            new Rule("vi", "ja", HEAD + "[Hh]èn (?:chi|gì)(?!\\p{L})", "だからですね"),
+            // not Ông ấy ngã, chết rồi (he fell and died), Không, chết rồi
+            new Rule("vi", "ja", "(?<=^|^\\P{L}|[.!?] |(?:^|[.!?] )(?:[Ồồ]|[Àà]|[Oo]h|[Ôô]i|[Úú]i|[Áá]|[Tt]hôi),? |ơi,? )" + "(?:[Cc]hết (?:rồi|chưa|thật)|[Tt]hôi chết(?: rồi)?|[Cc]hết(?=,))(?=\\s*[.!,])", "しまった"),
+            new Rule("vi", "ja", HEAD + "[Xx]ong (?:ngay|liền)(?: đây)?" + ALONE, "すぐ終わります"),
+            new Rule("vi", "ja", HEAD + "[Đđ]ỡ (?:cho (?:em|tôi|cháu|con|mình) )?quá" + ALONE, "助かります"),
+            new Rule("vi", "ja", "(?:" + HEAD + "|(?<=(?<!\\p{L})(?:[Vv]ậy|[Tt]hế|[Tt]hôi) ))[Nn]hờ (?:anh|chị|bạn|cô|chú|bác|em|mọi người|các (?:anh|chị|bạn))(?=(?: (?:nhé|nha|nhá|đấy|ạ|vậy|với))+\\s*(?:[.!,]|$))", "お願いします"),
+            new Rule("vi", "ja", HEAD + "[Cc]ó điện thoại(?=(?: (?:ạ|kìa|nè|này|đấy|gọi|của (?:anh|chị|cô|chú|bác|ông|bà|em|sếp)))*\\s*(?:[.!,]|$))", "電話です"),
+            new Rule("vi", "ja", "(?<=(?:nay|nãy giờ|[Aa]nh|[Cc]hị|[Bb]ác|[Cc]ô|[Cc]hú|[Bb]ạn|[Mm]ọi người) )vất vả (?:rồi|quá)" + ALONE, "お疲れさまでした"),
+            // said to the guest: not lễ chào mừng (a ceremony), chào mừng họ (them)
+            new Rule("vi", "ja", "(?<=^|^\\P{L}|[.!?,\"] |[Xx]in |[Dd]ạ |[Vv]à )[Cc]hào mừng(?=\\s*(?:[.!?,…\"]|$)| (?:anh|chị|em|cô|chú|bác|ông|bà|bạn|cháu|con|các|mọi người|quý|hai|cả|tất cả|đến|tới|trở lại|trở về|quay lại|đã|\\p{Lu}))", "ようこそ"),
+            new Rule("vi", "ja", "(?<=(?:[Nn]ếu|[Mm]uốn)[^.!?]{0,40} cứ )tự nhiên(?=(?: (?:ạ|nhé|nha|nhá|đi))*\\s*(?:[.!,]|$))", "ご自由に"),
+            new Rule("vi", "ja", "(?<!(?:[Nn]ếu|[Mm]uốn)[^.!?]{0,40} cứ )(?<=(?:[Cc]ứ|[Mm]ời|[Mm]ời (?:anh|chị|bác|cô|chú|bạn)) )tự nhiên(?=(?: (?:ạ|nhé|nha|nhá|đi|như ở nhà))*\\s*(?:[.!,]|$))", "ごゆっくり"),
+            new Rule("vi", "ja", "(?<!\\p{L})(?<!(?:[Gg]iữ|[Nn]ắm|[Bb]uộc|[Bb]ám|[Cc]ầm|[Vv]ặn|[Cc]ột|[Kk]hóa|[Dd]án|[Vv]ịn|[Đđ]óng)[^.!?,]{0,20} )[Cc]ho chắc(?: ăn| chắn)?(?!\\p{L}| (?:tay|bụng))", "念のため"),
+            new Rule("vi", "ja", "(?<=(?:[Đđ]ừng|không|chẳng|chớ) )để bụng(?!\\p{L}| (?:đói|no|rỗng|trống))", "気にする"),
+            new Rule("vi", "ja", "(?<!\\p{L})[Bb]ó tay(?=(?: (?:rồi|luôn|thôi|thật|với))*\\s*(?:[.!,]|$)|(?: \\p{L}+)? trước(?! (?:đã|rồi|nhé|nha|khi|đi)|\\s*(?:[.!?,]|$)))", "お手上げ"),
+            new Rule("vi", "ja", "(?<!\\p{L})nhẹ cả người(?!\\p{L})", "ほっとする"),
+            new Rule("vi", "ja", "(?<=(?:[Đđ]ừng|[Kk]hông (?:cần|phải|nên)|[Kk]hỏi) (?:có |phải )?)sốt ruột(?!\\p{L})", "焦る"),
+            new Rule("vi", "ja", "(?<!\\p{L})(?<!(?:[Đđ]ừng|[Kk]hông (?:cần|phải|nên)|[Kk]hỏi) (?:có |phải )?)sốt ruột(?!\\p{L})", "落ち着かない"),
+            new Rule("vi", "ja", "(?<!\\p{L})ấm ức(?!\\p{L})", "悔しい"),
+            new Rule("vi", "ja", "(?<=^|[.!?,] |ơi |(?:[Dd]ạ|[Vv]âng|[Xx]in|[Vv]ui lòng|[Hh]ãy|[Ll]àm ơn|[Cc]ứ|[Aa]nh|[Cc]hị|[Cc]ô|[Cc]hú|[Bb]ác|[Ôô]ng|[Bb]à|[Bb]ạn|[Kk]hách) )[Gg]iữ máy(?=(?: (?:nhé|nha|ạ|giúp|một|chút|chờ|đợi))|\\s*(?:[.!,]|$))", "電話を切らずにお待ちください"),
+            new Rule("vi", "ja", "(?<=(?:[Tt]ôi|[Ee]m|[Cc]háu|[Bb]ác|[Bb]à|[Ôô]ng|[Cc]ụ|[Cc]on|[Cc]hị|[Aa]nh|[Cc]ô|[Cc]hú|[Mm]ình|ăn) (?:đã |thấy |cũng )?)no(?: căng(?: bụng)?)?(?= (?:quá|rồi|lắm|chưa)(?!\\p{L}))", "お腹いっぱい"),
+            new Rule("vi", "ja", "(?<=(?:[Cc]ơm|[Mm]ón|[Tt]huốc|[Cc]anh|[Cc]háo|[Pp]hở|[Ss]úp|[Tt]rà|ăn|uống|[Cc]à phê|[Bb]ánh|[Ss]ữa)[^.!?,]{0,16} )dở(?= (?:quá|lắm|thật|tệ|ghê|ẹc)(?!\\p{L}))", "まずい"),
+            new Rule("vi", "ja", HEAD + "[Ấấ]m áp(?= (?:quá|thật|ghê|lắm)(?!\\p{L}))", "暖かい"),
+            new Rule("vi", "ja", "(?<!\\p{L})nước lọc(?!\\p{L})", "水"),
+            new Rule("vi", "ja", "(?<!\\p{L})[Tt]ính tiền(?=(?: (?:giúp|cho|đi|ạ|nhé|nha|với|luôn|xong|chưa|rồi|riêng|chung|bàn|ở đâu|hộ))|\\s*(?:[.!?,]|$))", "お会計"),
+            new Rule("vi", "ja", "(?<!\\p{L})hóa đơn đỏ(?!\\p{L})", "領収書"),
+            new Rule("vi", "ja", "(?<!\\p{L})[Đđ]ếm (?:đến|tới) (?:ba|3),? (?:thì|là|rồi)(?!\\p{L})", "3つ数えたら"),
+            new Rule("vi", "ja", "(?<!\\p{L})[Đđ]ếm (?:đến|tới) (?:ba|3)(?!\\p{L}| (?:mươi|trăm|nghìn|ngàn|\\d)|,? (?:thì|là|rồi)(?!\\p{L}))", "3つ数える"),
+            new Rule("vi", "ja", "(?<=(?:[Ee]m|[Tt]ôi|[Cc]háu|[Cc]on) (?:bị |đã |lại )?)nhầm(?=(?: (?:rồi|mất|ạ))*\\s*(?:[.!,]|$))", "間違えました"),
+            new Rule("vi", "ja", "(?<=(?:[Ee]m|[Tt]ôi|[Cc]háu|[Cc]on) )đi đây(?! đó)" + ALONE, "もう行きます"),
+            // em về trước nhé, em xin phép về: said when leaving work; read as "you may go home"
+            new Rule("vi", "ja", "(?<=(?<!\\p{L}|[Cc]ó lẽ |[Cc]hắc |[Nn]ếu |[Kk]hi )(?:[Ee]m|[Cc]háu|[Cc]on|[Tt]ôi) )(?:xin )?về (?:trước|đây)" + LEAVES
+                    + "|(?<=(?:^|[.!?,] |(?:[Tt]hôi|[Dd]ạ|[Vv]âng|[Vv]ậy|[Tt]hế|[Gg]iờ|rồi|ơi|ạ) )(?:[Ee]m|[Cc]háu|[Cc]on|[Tt]ôi) )về (?:nhé|nha|nhá)" + LEAVES + "|(?<!\\p{L})xin phép (?:được )?về(?: trước)?" + LEAVES, "お先に失礼します"),
             new Rule("vi", "ja", "(?<!\\p{L})[Nn]hổ(?= (?:ra|đi|vào)(?!\\p{L}))", "吐き出す"),
             new Rule("vi", "ja", "(?<!(?:kiểm|điều|thanh|khám) )(?<!\\p{L})[Tt]ra(?= (?:giúp |giùm |hộ )?(?:em |cháu |tôi |mình )?(?:số|chuyến|địa chỉ|đường|từ|nghĩa|lịch|mạng|trên mạng|bản đồ|thông tin|tuyến)(?!\\p{L}))", "調べる"),
             // ủy ban: the town office where one goes, not a committee; tựa lưng: the back of the chair, not "to lean"
@@ -463,7 +571,7 @@ public final class FixedTerms {
     /** {@code terms} and the hints for the fixed expressions and the everyday words ({@link HintWords}) of {@code text};
      *  {@code terms} itself when there is none. */
     public static List<Glossary.Term> add(String src, String tgt, String text, List<Glossary.Term> terms) {
-        return HintWords.add(src, tgt, text, addFixed(src, tgt, text, HintSkip.filter(src, tgt, text, terms)));
+        return HintWords.add(src, tgt, text, PersonNames.add(src, tgt, text, addFixed(src, tgt, text, HintSkip.filter(src, tgt, text, terms))));
     }
 
     private static String digits(String s) {
