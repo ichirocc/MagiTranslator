@@ -35,7 +35,7 @@ final class HintSkip {
             new Row("ja>ne", "目を合わせ", "आँखा जुधाउनु", null),
             new Row("ja>ne", "立ち上がり", "उभिने", null),
             // a button to push is बटन; टाँक is the one on a shirt
-            new Row("ja>ne", "ボタン", "टाँक", "服|シャツ|上着|パジャマ|ブラウス|コート|ズボン|袖|襟|ボタン(?:を|が|は|も)?(?:縫|ぬ[いうっ]|取れ|とれ|付け|つけ|外|はず|留|とめ|掛|かけ|ほつ)"),
+            new Row("ja>ne", "ボタン", "टाँक", "(?:服|シャツ|上着|パジャマ|ブラウス|コート|ズボン|スカート|袖|襟|胸元|首元)の[^、。]{0,8}?ボタン|ボタン(?:を|が|は|も)?(?:縫|ぬ[いうっ]|取れ|とれ|付け|つけ|外|はず|留|とめ|掛|かけ|ほつ)"),
             new Row("ja>ne", "上着", "माथिल्लो लुगा", null),   // hint_words.tsv: ज्याकेट
             new Row("ja>ne", "直します", "मिलाउँछु", null),
             new Row("ja>ne", "今度", "अब", null),   // 今度は = अब is a row of its own
@@ -50,7 +50,7 @@ final class HintSkip {
             new Row("ja>ne", "じっと", "चुपचाप", "じっと(?!し|見|みつめ)"),   // FixedTerms has じっとして, じっと見る
             new Row("ja>ne", "気持ち悪い", "वाकवाकी लाग्ने", null),   // FixedTerms: वाकवाकी लाग्छ, but not for 気持ち悪い虫
             new Row("ja>ne", "検温", "शरीरको तापक्रम नाप्ने", null),
-            new Row("ja>ne", "シーティング", "बसाइ मिलाउने हेरचाह", null),   // hint_words.tsv: सिटिङ
+            new Row("ja>ne", "シーティング", "बसाइ मिलाउने हेरचाह (सिटिङ)", null),   // hint_words.tsv: सिटिङ
             new Row("ja>vi", "とろみ", "độ sệt", null),
             new Row("ja>vi", "インフルエンザ", "cúm mùa", null),
             new Row("ja>vi", "夜勤明け", "ngày tan ca đêm", null),

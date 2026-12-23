@@ -19,9 +19,13 @@ final class NeRequests {
     private NeRequests() {}
 
     private static final String LETTER = "[\\u0900-\\u0963\\u0966-\\u097F\\u200D]", END = "(?!" + LETTER + ")", START = "(?<!" + LETTER + ")";
-    // पानी परिदिए हुन्थ्यो (if only it rained), निको भइदिए हुन्थ्यो: nobody can be asked for that
-    private static final Pattern ASKS = Pattern.compile("(?<=[\\u093F\\u0907])(?<!परि|भइ|लागि|आइ)(?:दिनु\\s*पर(?:\\u094D\\u200D?|\\u200D\\u094D)यो|(?:दिनुभए|दिए)(?:\\s+(?:राम्रो|असल|बेस|सजिलो))?\\s+(?:हुन्थ्यो|हुने\\s+थियो))" + END);
+    // पानी परिदिए हुन्थ्यो (if only it rained), निको भइदिए हुन्थ्यो: nobody can be asked for that. औषधि खाइदिए हुन्थ्यो (if only he took his medicine):
+    // without -नु- such verbs speak of somebody else. ढोका खोलिदिनु पर्‍यो कि?: shall I open it?
+    private static final Pattern ASKS = Pattern.compile("(?<=[\\u093F\\u0907])(?<!परि|भइ|लागि|आइ)(?:दिनु\\s*पर(?:\\u094D\\u200D?|\\u200D\\u094D)यो(?!\\s*\\?|\\s+(?:कि|होला)" + END + ")"
+            + "|(?:दिनुभए|(?<!खाइ|पिइ|सुति|निदाइ|उठि|बसि|गइ|जाइ|बोलि|मानि|बुझि|हाँसि|नुहाइ|हिँडि|हिडि)दिए)(?:\\s+(?:राम्रो|असल|बेस|सजिलो))?\\s+(?:हुन्थ्यो|हुने\\s+थियो))" + END);
     private static final Pattern CAN = Pattern.compile("(?<=[\\u093F\\u0907])दिनु?\\s*मिल्(?:छ|ला)(?:\\s+(?:कि|होला))?(?=\\s*\\?)|(?<=[\\u093F\\u0907])दिनु?\\s*मिल्छ\\s+(?:कि|होला)" + END);
+    // ...दिए हुन्थ्यो, तर गरेनन्; ... भनेर सोचेको थिएँ: told afterwards, nothing is asked
+    private static final Pattern REGRET = Pattern.compile(START + "(?:तर|भनेर|भनी|भन्ने|भनेको|थिएँ|थिएं|थिए|थियो|थियौँ|थियौं|थिइन्?|थिएन|थिएनन्)" + END);
     // मैले ..., उसले ...: somebody else did it (not तपाईंले, हजुरले: the listener)
     private static final Pattern AGENT = Pattern.compile(START + "(?!(?:तपाईँ|तपाईं|तपाईँहरू|तपाईंहरू|तपाई|हजुर|हजुरहरू|तिमी)ले)" + LETTER + "{1,20}ले" + END);
     private static final Pattern PAST = Pattern.compile(START + "(?:हिजो|हिजै|अस्ति|पोहोर|परार|अघि|अगि|पहिले|त्यति ?बेला|त्यो\\s+(?:दिन|बेला|रात)|भर्खर)" + LETTER + "*|" + START + "गत" + END);
@@ -59,7 +63,8 @@ final class NeRequests {
         if (ne == null || !ne.contains("दिन") && !ne.contains("दिए") && !ne.contains("हुन्छ") && !ne.contains("चाहियो") || !Boolean.parseBoolean(System.getProperty("jane.neRequests", "true"))) return ne;
         StringBuilder out = new StringBuilder(ne.length());
         for (String s : SENTENCE.split(ne)) {
-            boolean asks = (ASKS.matcher(s).find() || CAN.matcher(s).find()) && !AGENT.matcher(s).find() && !PAST.matcher(s).find();
+            Matcher a = ASKS.matcher(s);
+            boolean asks = (a.find() && !REGRET.matcher(s.substring(a.end())).find() || CAN.matcher(s).find()) && !AGENT.matcher(s).find() && !PAST.matcher(s).find();
             if (asks && FOR_SOMEBODY.matcher(s).find()) s = NEEDS.matcher(s).replaceAll("दिनुपर्छ");
             s = asks ? CAN.matcher(ASKS.matcher(s).replaceAll("दिनुहोस्")).replaceAll("दिनुहुन्छ") : may(s);
             out.append(PAST.matcher(s).find() ? s : WANTED.matcher(s).replaceAll("चाहिन्छ"));

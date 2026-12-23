@@ -226,6 +226,8 @@ public class FixedExpressionsTest {
             {"タオルを取ってください。", "タオルを渡してください。"},
             {"リモコン取って。", "リモコンを渡して。"},
             {"お茶を取ってもらっていいですか？", "お茶を渡してもらえますか？"},
+            {"窓を開けてもらってもよろしいでしょうか？", "窓を開けていただけますか？"},
+            {"来てほしいんだけど、今いい？", "来てください、今いい？"},
             // somebody else does it, or nobody can
             {"先生に診てもらっていいですか？", "先生に診てもらっていいですか？"},
             {"窓を開けてもらっていいです。", "窓を開けてもらっていいです。"},
@@ -233,6 +235,9 @@ public class FixedExpressionsTest {
             {"早く治ってほしいんですけど。", "早く治ってほしいんですけど。"},
             {"熱が下がってほしいんだけど。", "熱が下がってほしいんだけど。"},
             {"息子に来てほしいんだけど。", "息子に来てほしいんだけど。"},
+            {"彼に手伝ってほしいんだけど。", "彼に手伝ってほしいんだけど。"},
+            {"あの子に来てほしいんだけど。", "あの子に来てほしいんだけど。"},
+            {"来てほしいんだけど、無理かな。", "来てほしいんだけど、無理かな。"},
             // to take off, to answer, to fetch
             {"帽子を取ってください。", "帽子を取ってください。"},
             {"電話を取ってください。", "電話を取ってください。"},
@@ -245,12 +250,17 @@ public class FixedExpressionsTest {
             {"नर्सलाई बोलाइदिनुभए राम्रो हुन्थ्यो।", "नर्सलाई बोलाइदिनुहोस्।"},
             {"झ्याल खोलिदिए हुन्थ्यो।", "झ्याल खोलिदिनुहोस्।"},
             {"झ्याल खोलिदिन मिल्छ?", "झ्याल खोलिदिनुहुन्छ?"},
+            {"झ्याल खोलिदिनु पर्‍यो, गर्मी भयो।", "झ्याल खोलिदिनुहोस्, गर्मी भयो।"},
             {"आमालाई लुगा लगाइदिनु पर्‍यो।", "आमालाई लुगा लगाइदिनुपर्छ।"},
             // somebody else did it, long ago, or nobody can
             {"मैले झ्याल खोलिदिनु पर्‍यो।", "मैले झ्याल खोलिदिनु पर्‍यो।"},
             {"मैले झ्याल खोलिदिन मिल्छ?", "मैले झ्याल खोलिदिन मिल्छ?"},
             {"हिजो झ्याल खोलिदिनु पर्‍यो।", "हिजो झ्याल खोलिदिनु पर्‍यो।"},
             {"पानी परिदिए हुन्थ्यो।", "पानी परिदिए हुन्थ्यो।"},
+            {"औषधि खाइदिए हुन्थ्यो।", "औषधि खाइदिए हुन्थ्यो।"},
+            {"ढोका खोलिदिए हुन्थ्यो भनेर सोचेको थिएँ।", "ढोका खोलिदिए हुन्थ्यो भनेर सोचेको थिएँ।"},
+            {"राम्रो गरिदिए हुन्थ्यो, तर गरेनन्।", "राम्रो गरिदिए हुन्थ्यो, तर गरेनन्।"},
+            {"ढोका खोलिदिनु पर्‍यो कि?", "ढोका खोलिदिनु पर्‍यो कि?"},
             {"त्यहाँ फोटो खिच्न मिल्छ?", "त्यहाँ फोटो खिच्न मिल्छ?"},
             {"गाडी बिग्रियो, धकेल्नुपर्‍यो।", "गाडी बिग्रियो, धकेल्नुपर्‍यो।"},
         };
@@ -604,11 +614,14 @@ public class FixedExpressionsTest {
             {"ja", "たんが出ます。", "痰が出ます。"}, {"ja", "黄色いたんが出ます。", "黄色い痰が出ます。"}, {"ja", "牛のたんが好きです。", "牛のたんが好きです。"}, {"ja", "どうしたんですか。", "どうしたんですか。"},
             {"ja", "月の費用はいくらですか。", "毎月の費用はいくらですか。"}, {"ja", "今月の費用です。", "今月の費用です。"}, {"ja", "国に帰りたいです。", "自分の国に帰りたいです。"}, {"ja", "この国では暑いです。", "この国では暑いです。"},
             {"ja", "私に捕まってください。", "私につかまってください。"}, {"ja", "犯人が警察に捕まって安心しました。", "犯人が警察に捕まって安心しました。"},
+            {"ja", "店員に捕まって、怒られました。", "店員に捕まって、怒られました。"}, {"ja", "手すりに捕まって、ゆっくり立ちます。", "手すりにつかまって、ゆっくり立ちます。"},
+            {"ja", "ぶんたんの回数です。", "ぶんたんの回数です。"}, {"ja", "たんの回数が多いです。", "痰の回数が多いです。"}, {"ja", "その月の給料です。", "その月の給料です。"},
             {"ne", "काम सिद्धियो।", "काम सकियो।"}, {"ne", "गाला सुनियो।", "गाला सुन्नियो।"}, {"ne", "आवाज सुनियो।", "आवाज सुनियो।"}, {"ne", "आधा केजी दिनुहोस्।", "500 ग्राम दिनुहोस्।"},
             {"ne", "अगाडि पट्टि बस्नुहोस्।", "अगाडिपट्टि बस्नुहोस्।"}, {"ne", "पट्टि बाँध्नुहोस्।", "पट्टि बाँध्नुहोस्।"}, {"ne", "तपाईंको नाउ के हो?", "तपाईंको नाम के हो?"}, {"ne", "नाउ आज आएन।", "नाउ आज आएन।"},
             {"ne", "साथी बिरामी भयो, मगर म आउँछु।", "साथी बिरामी भयो, तर म आउँछु।"}, {"ne", "मगर दाइ आउनुभयो।", "मगर दाइ आउनुभयो।"},
             {"ne", "तन्ना सम्म पार्नुहोस्।", "तन्ना समतल पार्नुहोस्।"}, {"ne", "बेलुका सम्म पर्खनुहोस्।", "बेलुका सम्म पर्खनुहोस्।"},
             {"vi", "Ăn cơm thôi bác ơi.", "Chúng ta ăn cơm nhé."}, {"vi", "Chỉ ăn cơm thôi.", "Chỉ ăn cơm thôi."}, {"vi", "Bác ơi, dậy thôi.", "Bác ơi, chúng ta dậy nhé."}, {"vi", "Chào bác ơi.", "Chào bác ơi."},
+            {"vi", "Ăn cơm thôi, không ăn cháo.", "Ăn cơm thôi, không ăn cháo."}, {"vi", "Em ăn được chưa?", "Em ăn được chưa?"}, {"vi", "Bác lại đây à?", "Bác lại đây à?"},
             {"vi", "Mình đi rửa mặt nhé.", "Chúng ta đi rửa mặt nhé."}, {"vi", "Mình về trước nhé.", "Mình về trước nhé."}, {"vi", "Mình ăn trước nhé.", "Mình ăn trước nhé."}, {"vi", "Mình thay tã cho bác nhé.", "Mình thay tã cho bác nhé."},
             {"vi", "Mấy giờ xong ạ?", "Mấy giờ thì xong ạ?"}, {"vi", "Mấy giờ rồi?", "Mấy giờ rồi?"}, {"vi", "Mấy giờ cũng được.", "Mấy giờ cũng được."},
             {"vi", "Bác ngủ chưa?", "Bác đã ngủ chưa?"}, {"vi", "Em Mai đi làm chưa?", "Em Mai đi làm chưa?"}, {"vi", "Bác đã ăn chưa ạ?", "Bác đã ăn chưa ạ?"}, {"vi", "Bác ăn hay chưa?", "Bác ăn hay chưa?"},
@@ -616,7 +629,9 @@ public class FixedExpressionsTest {
             {"vi", "Chị chỉ em cách làm với.", "Hãy chỉ cho tôi cách làm."}, {"vi", "Anh dạy em với.", "Hãy chỉ cho tôi."}, {"vi", "Chị chỉ em cách làm rồi.", "Chị chỉ em cách làm rồi."},
             {"vi", "Bác vịn vào tay cháu nhé.", "Bác vịn vào tay tôi nhé."}, {"vi", "Bác nắm tay em bé nhé.", "Bác nắm tay em bé nhé."},
             {"vi", "Bác lại đây ngồi ạ.", "Bác hãy đến đây ngồi ạ."}, {"vi", "Lại đây nào.", "Hãy đến đây nào."}, {"vi", "Cháu lại đây bà bảo.", "Cháu hãy đến đây, bà có chuyện muốn nói."}, {"vi", "Mang cáng lại đây nhanh lên!", "Mang cáng lại đây nhanh lên!"},
-            {"vi", "Bà bảo cháu lại đây.", "Bà bảo cháu lại đây."}, {"vi", "Về thôi, muộn rồi.", "Chúng ta về nhé, muộn rồi."}, {"vi", "Bác đỡ chưa ạ?", "Bác đã thấy đỡ hơn chưa ạ?"}, {"vi", "Bác đỡ em bé nhé.", "Bác đỡ em bé nhé."},
+            {"vi", "Bà bảo cháu lại đây.", "Bà bảo cháu lại đây."},
+            {"vi", "Cháu lại đây rồi ạ.", "Cháu lại đây rồi ạ."}, {"vi", "Bác lại đây rồi à?", "Bác lại đây rồi à?"}, {"vi", "Em lại đây để đo huyết áp cho bác ạ.", "Em lại đây để đo huyết áp cho bác ạ."},
+            {"vi", "Bác lại đây lâu chưa ạ?", "Bác đã lại đây lâu chưa ạ?"}, {"vi", "Cháu lại đây với bà nào.", "Cháu hãy đến đây với bà nào."}, {"vi", "Lại đây rồi bác kể cho nghe.", "Hãy đến đây rồi bác kể cho nghe."}, {"vi", "Về thôi, muộn rồi.", "Chúng ta về nhé, muộn rồi."}, {"vi", "Bác đỡ chưa ạ?", "Bác đã thấy đỡ hơn chưa ạ?"}, {"vi", "Bác đỡ em bé nhé.", "Bác đỡ em bé nhé."},
             {"ne", "नाउँ लेख्नुहोस्।", "नाम लेख्नुहोस्।"}, {"ne", "बिरामी किन कराई रहनुभएको छ?", "बिरामी किन कराइरहनुभएको छ?"}, {"ne", "कराई तातो छ।", "कराई तातो छ।"},
             {"vi", "Thuốc của bác đây ạ.", "Mời bác, đây là thuốc của bác."}, {"vi", "Đây là thuốc của bác đây.", "Đây là thuốc của bác đây."}, {"vi", "Nhà của ông ở đây.", "Nhà của ông ở đây."},
             {"vi", "Cháu mang thuốc đến cho ông nhé.", "Tôi sẽ mang thuốc đến cho ông nhé."}, {"vi", "Em mang về cho bà nhé.", "Em mang về cho bà nhé."}, {"vi", "Em bưng canh ra cho bà nhé.", "Tôi sẽ mang canh ra cho bà nhé."},
@@ -682,6 +697,13 @@ public class FixedExpressionsTest {
         List<Glossary.Term> users = new ArrayList<>();
         users.add(Glossary.Term.hint("ボタン", "बटन"));
         eq(String.valueOf(FixedTerms.add("ja", "ne", "ボタン。", users) == users), "true", "a translation of the user's own stays");
+        for (String[] p : new String[][]{{"ボタン", "टाँक", "シャツの一番上のボタンがありません。", "1"}, {"ボタン", "टाँक", "ボタンを押して、上着を持ってください。", "0"}, {"シーティング", "बसाइ मिलाउने हेरचाह (सिटिङ)", "シーティングを見直します。", "0"}}) {
+            List<Glossary.Term> built = new ArrayList<>();
+            built.add(Glossary.Term.hint(p[0], p[1]));
+            int n = 0;
+            for (Glossary.Term h : FixedTerms.add("ja", "ne", p[2], built)) if (h.target.equals(p[1])) n++;
+            eq(String.valueOf(n), p[3], "glossary hint " + p[2]);
+        }
         eq(String.valueOf(HintSkip.rows() > 40), "true", "every row can be read");
         PhraseBook book = new PhraseBook();
         book.add("お疲れ様です", "थकाइ लाग्यो होला।", true);

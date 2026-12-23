@@ -19,12 +19,14 @@ final class SourceWords {
     private static final Object[][] JA = {
             // たん -> 痰, only as a word of its own (not 〜したんが, not 牛のたん)
             {Pattern.compile("(?<=^|[。、！？!?\\s「・]|に|は|も|で|の|と|けど)(?<!牛の|豚の)たん(?=(?:が|を|は|も)(?:出|で|から|絡|吸|切|き|つま|詰|多|少|た|溜|ひ|あ|な|取|と|よく))"
-                    + "|(?<=黄色い|白い|粘い|ねばい|固い|硬い|かたい|赤い|茶色い|緑色の|黄色の)たん(?=[がをはもので])|たん(?=の(?:色|量|吸引|切れ|からみ|絡み|回数)|吸引)"), "痰"},
+                    + "|(?<=黄色い|白い|粘い|ねばい|固い|硬い|かたい|赤い|茶色い|緑色の|黄色の)たん(?=[がをはもので])|(?<=^|[。、！？!?\\s「・]|に|は|も|で|の|と|けど)(?<!牛の|豚の)たん(?=の(?:色|量|吸引|切れ|からみ|絡み|回数)|吸引)"), "痰"},
             {Pattern.compile("トロミ"), "とろみ"},
-            {Pattern.compile("(?<![\\p{IsHan}0-9０-９かカヶケ]|ひと)月の(?=費用|利用料|料金|支払|給料|収入|食費|電気代|水道代|ガス代|家賃|回数|負担|予算|生活費|お?小遣い|保険料|手取り)"), "毎月の"},
+            {Pattern.compile("(?<![\\p{IsHan}0-9０-９かカヶケ]|ひと|ふた|この|その|あの|どの|ある|前の|次の|別の|最初の|最後の)月の(?=費用|利用料|料金|支払|給料|収入|食費|電気代|水道代|ガス代|家賃|回数|負担|予算|生活費|お?小遣い|保険料|手取り)"), "毎月の"},
             {Pattern.compile("(?<=" + HAN_KANA + ")でございます(?!か)"), "です"},
             // 私に捕まってください: hold on to me (not arrested)
-            {Pattern.compile("(?<!警察|警官|お巡りさん|おまわりさん|刑事|犯人|泥棒|敵|鬼)に捕まって(?=ください|下さい|いて|もら|ね|よ|、|立|歩|起|移|[。！!]|$)"), "につかまって"},
+            {Pattern.compile("(?<!警察|警官|お巡りさん|おまわりさん|刑事|犯人|泥棒|敵|鬼)に捕まって(?=ください|下さい|いて(?:ください|下さい|ね|もら)|もら[えっい]|ね|よ)"
+                    // 店員に捕まって、怒られた: caught; only what one holds on to may be followed by anything
+                    + "|(?<=私|わたし|わたくし|僕|ぼく|俺|おれ|ここ|こっち|こちら|そこ|これ|それ|手すり|手摺り|手摺|柵|バー|棒|杖|歩行器|腕|肩|手|首|体|からだ|背中|椅子|いす|壁|ロープ|紐|ひも|つり革|吊革|取っ手)に捕まって"), "につかまって"},
             // 国では, 国に帰る: the speaker's own country, not "this country"
             {Pattern.compile("(?<=^|[。、！？!?\\s「]|は、?)国(?=では|で(?:看護|介護|働|大学|勉強|結婚|先生)|に(?:帰|電話|送金|いる|います)|の(?:家族|両親|母|父|料理|食べ物|言葉|友達|祭))"), "自分の国"},
     };
@@ -50,6 +52,8 @@ final class SourceWords {
     private static final String OPEN = "(?<=^|[.!?,\\n]\\s?|(?<!\\p{L})ơi,?\\s)", CLOSE = "(?=\\s*(?:[.!…]|$))", W = "(?!\\p{L})", ELDER = "(?:bác|ông|bà|cụ)", OTHERS = "(?:bác|ông|bà|cụ|cô|chú|anh|chị|bạn|mọi người|các (?:bác|anh|chị|bạn|em|cháu|cụ))";
     private static final String TOGETHER = "(?:cùng )?(?:đi (?:rửa|vệ sinh|nhà vệ sinh|toilet|tắm|dạo|ngủ|ăn|uống|bộ|khám|chơi)|tắm|dậy|ngồi dậy|đứng dậy|đứng lên|nằm xuống|ngủ|ăn|uống|thay|chuyển sang|ra (?:ngoài|vườn|sân)|vào (?:phòng|nhà)"
             + "|lên (?:giường|xe|phòng)|xuống (?:giường|xe|nhà)|đánh răng|rửa (?:mặt|tay|chân)|súc miệng|tập|hít|thở|hát|chơi)" + W;
+    private static final String CAME = "\\s+(?:rồi(?:\\s+(?:ạ|à|á|hả|nè|này|đấy|đó|nhé|nha|bác|ông|bà|cụ|cô|chú|anh|chị|ơi))*\\s*(?:[.!?,…]|$)|(?:à|á|hả|nữa|chưa|từ|lúc|hôm|mỗi|thường|mấy|bao|lâu|bằng|làm gì|có (?:việc|chuyện) gì)" + W + ")"
+            + "|(?![^.!?\\n]*(?<!\\p{L})(?:được không|nhé|nha|nhá)(?!\\p{L}))[^.!?\\n]*\\?";
     private static final Object[][] VI = {
             // bưng, to carry a bowl or tray; bưng mặt, tai, miệng: to cover
             {words("bưng(?= (?!(?:bít|tai|mắt|miệng|mặt|biền)" + W + ")\\p{L})"), "mang"},
@@ -57,7 +61,7 @@ final class SourceWords {
             // ăn cơm thôi bác ơi: called at the end, it is lost or read as somebody else
             {words("(?<=\\p{L})(?<!chào|ơn|gọi|kêu),?\\s+(?:bác|ông|bà|cụ|cô|chú|anh|chị|mẹ|bố|ba|má|mọi người) ơi(?=\\s*(?:[.!?…]|$))"), ""},
             // thôi: "let us", not "only"
-            {words(OPEN + "(ăn(?: cơm| sáng| trưa| tối)?|uống thuốc|dậy(?: ăn (?:sáng|cơm))?|về(?: nhà)?|ngủ|nghỉ|tắm|làm(?: việc)?|học(?: bài)?|bắt đầu|đi(?: ngủ| tắm| ăn(?: cơm)?| làm| về)?) thôi(?: nào| nhé| ạ)?(?=\\s*(?:[.!…,]|$))"), "chúng ta $1 nhé"},
+            {words(OPEN + "(ăn(?: cơm| sáng| trưa| tối)?|uống thuốc|dậy(?: ăn (?:sáng|cơm))?|về(?: nhà)?|ngủ|nghỉ|tắm|làm(?: việc)?|học(?: bài)?|bắt đầu|đi(?: ngủ| tắm| ăn(?: cơm)?| làm| về)?) thôi(?: nào| nhé| ạ)?(?=\\s*(?:[.!…]|$|,(?!\\s*(?:không|chứ|đừng|chưa|chẳng)" + W + ")))"), "chúng ta $1 nhé"},
             // thuốc của bác đây ạ: here you are, not "you have it"
             {words(OPEN + "(?!đây" + W + "|đó" + W + "|kia" + W + ")((?:\\p{L}+\\s+){1,4})của (" + ELDER + ") đây(?: rồi)?(?: ạ| này| nhé)?" + CLOSE), "mời $2, đây là $1của $2"},
             // em bưng nước ra cho bà nhé: the speaker does it
@@ -69,8 +73,8 @@ final class SourceWords {
             {words(OPEN + "mấy giờ (?!(?:thì|rồi|là|cũng|nhỉ|vậy|thế|sáng|trưa|chiều|tối|đêm|ạ|được|hả|nữa|và|hay|hoặc|kém|rưỡi|nào|đâu|đó|đấy)" + W + ")(?=\\p{L}[^.!?]*\\?)"), "mấy giờ thì "},
             // bác ngủ chưa?: has he gone to sleep, not "is he still asleep"; em Mai ...: a name
             {words(OPEN + "(" + OTHERS + "(?: ấy)?|em) (?!(?-i:\\p{Lu})|(?:đã|có|được|vẫn|còn|chưa|vừa|mới|sắp|đang|thấy|biết|từng|bao|khỏe|khoẻ|đỡ|quen|cần|muốn)" + W + ")((?:(?!hay" + W + ")\\p{L}+\\s+){1,7}?)(?<!được )chưa(?= (?:ạ|vậy|thế|hả)" + W + "|\\s*\\?)"), "$1 đã $2chưa"},
-            // may I ... now?
-            {words(OPEN + "(?:em|cháu|con) ((?:\\p{L}+\\s+){1,6}?)được chưa(?= (?:ạ|nhỉ)" + W + "|\\s*\\?)"), "tôi $1được chưa"},
+            // may I ... now? With ạ the speaker is the younger one; "em ăn được chưa?" asks the younger one
+            {words(OPEN + "(?:em|cháu|con) ((?:\\p{L}+\\s+){1,6}?)được chưa(?= ạ" + W + ")"), "tôi $1được chưa"},
             {words("(?<=(?<!\\p{L})" + OTHERS + " )có (?=muốn [^.?!,]*(?<!\\p{L})không(?: ạ)?\\s*\\?)"), ""},
             {words("(?<=(?<!\\p{L})" + ELDER + " )((?:cảm )?thấy)(?= (?:thế nào|ra sao|sao)(?: rồi)?(?: ạ)?\\s*\\?)"), "$1 trong người"},
             // chị chỉ em cách làm với: show me how
@@ -78,7 +82,9 @@ final class SourceWords {
             // bác vịn vào tay cháu nhé: cháu was read as the child
             {words("((?<!\\p{L})(?:" + ELDER + "|cô|chú)(?: hãy| cứ| nhớ)? (?:bám|vịn|nắm|tựa|dựa|ôm|khoác|quàng)(?: chặt| chắc)?(?: vào| lấy)?(?: tay| vai| người| cổ| cánh tay)? )(?:cháu|em|con)(?= (?:nhé|nha|nhá|ạ|này|đi|cho|để|rồi|và)" + W + "|\\s*(?:[.,!]|$))"), "$1tôi"},
             {words("(?<=(?<!\\p{L})lại đây )(ông|bà|mẹ|bố|ba|má|cô|chú|bác|anh|chị) (?:bảo|biểu)" + CLOSE), ", $1 có chuyện muốn nói"},
-            {words(OPEN + "(?:(?:xin|mời) )?((?:" + OTHERS + "|em|cháu|con) )?(?:hãy )?lại đây" + W), "$1hãy đến đây"},
+            // lại đây: come here. Cháu lại đây rồi ạ, em lại đây để đo huyết áp: the speaker has come
+            {words(OPEN + "(?:(?:xin|mời) )?(" + OTHERS + " )?(?:hãy )?lại đây" + W + "(?!" + CAME + ")"), "$1hãy đến đây"},
+            {words(OPEN + "((?:em|cháu|con) )(?:hãy )?lại đây" + W + "(?!" + CAME + "|\\s+(?:để|thăm|ạ)" + W + ")"), "$1hãy đến đây"},
             {words("(?<=đến đây) , "), ", "},
     };
 
