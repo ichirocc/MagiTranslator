@@ -37,7 +37,9 @@ final class PhotoFixSheet {
         if (dialog == null) return;
         ((TextView) content.findViewById(R.id.sheetTitle)).setText(R.string.photo_fix_title);
         TextView note = content.findViewById(R.id.sheetNote);
-        note.setText(R.string.photo_fix_note);
+        boolean guessed = false;
+        for (PhotoFixSearch.Offer offer : offers) guessed |= !offer.change.onlyDoubtful();
+        note.setText(guessed ? R.string.photo_fix_note : R.string.photo_fix_note_doubtful);
         note.setVisibility(View.VISIBLE);
         LinearLayout rows = content.findViewById(R.id.sheetRows);
         float density = activity.getResources().getDisplayMetrics().density;
@@ -79,7 +81,7 @@ final class PhotoFixSheet {
                 row.setSelected(on);   //for screen readers
                 apply.setEnabled(!taken.isEmpty());
             };
-            Runnable write = () -> write(activity, offer, now[0].typed ? now[0].shownAfter : c.shownBefore, text -> {
+            Runnable write = () -> write(activity, offer, now[0], text -> {
                 PhotoFix.Candidate typed = c.typed(text);
                 if (taken.contains(now[0])) toggle.run();
                 now[0] = typed == null ? c : typed;
@@ -106,7 +108,7 @@ final class PhotoFixSheet {
      * magi.447: the characters in a field, their piece of the photo above it: the user writes them with the phone's own
      * keyboard, whose conversion knows the words. The doubtful ones are selected, so that writing replaces them.
      */
-    private static void write(Activity activity, PhotoFixSearch.Offer offer, String text, java.util.function.Consumer<String> done) {
+    private static void write(Activity activity, PhotoFixSearch.Offer offer, PhotoFix.Candidate c, java.util.function.Consumer<String> done) {
         if (activity.isFinishing() || activity.isDestroyed()) return;
         float density = activity.getResources().getDisplayMetrics().density;
         LinearLayout box = new LinearLayout(activity);
@@ -120,6 +122,7 @@ final class PhotoFixSheet {
             piece.setContentDescription(activity.getString(R.string.photo_fix_piece));
             box.addView(piece, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (int) ((offer.piece.getHeight() > offer.piece.getWidth() ? 160 : 72) * density)));
         }
+        String text = c.typed ? c.shownAfter : c.shownBefore;
         android.widget.EditText field = new android.widget.EditText(activity);
         field.setText(text);
         field.setTextSize(22);
@@ -127,8 +130,7 @@ final class PhotoFixSheet {
         field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
         field.setImeHintLocales(new android.os.LocaleList(java.util.Locale.JAPANESE));   //a keyboard with several languages opens in Japanese
         box.addView(field, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        PhotoFix.Candidate c = offer.change;
-        int from = Math.min(c.head, text.length()), to = text.equals(c.shownBefore) ? Math.min(from + c.before.length(), text.length()) : text.length();
+        int from = Math.min(c.head, text.length()), to = Math.min(from + (c.typed ? c.after : c.before).length(), text.length());
         androidx.appcompat.app.AlertDialog dialog = new androidx.appcompat.app.AlertDialog.Builder(activity)
                 .setTitle(R.string.photo_fix_write)
                 .setView(box)

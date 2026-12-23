@@ -255,7 +255,7 @@ final class PhotoReader {
                     String shorter = PhotoLines.join(PhotoMarks.blocks(less.rows));
                     if (PhotoLines.hasJapanese(shorter)) {
                         photo.maybe = PhotoMarks.maybe(rows);
-                        photo.withoutMaybe = new Photo(shorter, PhotoMarks.chars(less.rows), picture, less.removed, photo);
+                        photo.withoutMaybe = new Photo(shorter, PhotoMarks.chars(less.rows), picture, less.removed, whole != null ? whole : photo);   //putting back brings all of them back
                     }
                 }
                 Log.i("photo", "read in " + (System.currentTimeMillis() - t0) + " ms, " + bitmap.getWidth() + "x" + bitmap.getHeight() + ", turned=" + reading.turn + ", chars=" + text.length() + ", crossed out=" + kept.removed.size() + ", perhaps=" + photo.maybe.size());

@@ -48,8 +48,12 @@ public final class PhotoFix {
 
         /** What the user made of the characters shown, or null when nothing was changed. */
         Candidate typed(String written) {
-            String now = written == null ? "" : written.replaceAll("\\R", " ").trim();
-            if (now.isEmpty() || now.equals(shownBefore)) return null;
+            if (written == null) return null;
+            //the piece may begin or end with a space of the text: it stays
+            String core = shownBefore.trim();
+            int lead = shownBefore.indexOf(core);
+            String now = shownBefore.substring(0, lead) + written.replaceAll("\\R", " ").trim() + shownBefore.substring(lead + core.length());
+            if (now.equals(shownBefore)) return null;
             int same = 0, most = Math.min(now.length(), shownBefore.length()), tail = 0;
             while (same < most && now.charAt(same) == shownBefore.charAt(same)) same++;
             while (tail < most - same && now.charAt(now.length() - 1 - tail) == shownBefore.charAt(shownBefore.length() - 1 - tail)) tail++;
@@ -364,16 +368,24 @@ public final class PhotoFix {
     public static String applyAll(String text, List<Candidate> taken) {
         List<Candidate> order = new ArrayList<>();
         for (Candidate c : taken) if (c.typed) order.add(c);   //what the user wrote goes before a guess at the same place
+        order.sort((a, b) -> b.before.length() - a.before.length());   //of two that overlap the one with more corrections, whichever was ticked first
         for (Candidate c : taken) if (!c.typed) order.add(c);
         List<Candidate> apart = new ArrayList<>();
         for (Candidate c : order) {
             boolean free = true;
-            for (Candidate o : apart) free &= c.start + c.before.length() <= o.start || o.start + o.before.length() <= c.start;
+            for (Candidate o : apart) free &= (c.start + c.before.length() <= o.start || o.start + o.before.length() <= c.start) && !writesAgain(c, o) && !writesAgain(o, c);
             if (free) apart.add(c);
         }
         apart.sort((a, b) -> b.start - a.start);
         for (Candidate c : apart) text = apply(text, c);   //from the end: the places before stay right
         return text;
+    }
+
+    /** The same character written in two rows: added at one place twice, or added beside a change that already has it. */
+    private static boolean writesAgain(Candidate in, Candidate o) {
+        if (!in.before.isEmpty()) return false;
+        if (o.before.isEmpty()) return in.start == o.start;
+        return (in.start == o.start && o.after.startsWith(in.after)) || (in.start == o.start + o.before.length() && o.after.endsWith(in.after));
     }
 
     /** The text with this change. */

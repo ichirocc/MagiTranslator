@@ -496,6 +496,8 @@
     <string name="photo_fix_sure">読み取りの自信 %1$d%%</string>
     <string name="photo_fix_apply">選んだ文字を直して翻訳</string>
     <string name="photo_fix_piece">写真のこの部分</string>
+    <string name="photo_fix_note_doubtful">読み取りに自信がない字です。写真と見比べて、違うものはキーボードで直してください。</string>
+    <string name="photo_fix_only_doubtful">Gemini Nanoが使えないため、読み取りに自信がない字だけを示します</string>
     <string name="photo_fix_write">キーボードで直す</string>
     <string name="photo_fix_doubtful">読み取りに自信がない字です。写真と見比べてください</string>
     <string name="photo_removed">消した字として外しました：%1$s</string>

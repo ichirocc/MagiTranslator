@@ -43,12 +43,14 @@ final class PhotoFixSearch {
         /**
          * @param offers   the changes and doubtful places, null when there are none and Gemini Nano could not be asked; on the main thread, not after cancel()
          * @param complete false: only a part of the text was looked at
+         * @param asked    false: Gemini Nano gave no answer, only doubtful characters are listed
          */
-        void onFound(@Nullable List<Offer> offers, boolean complete);
+        void onFound(@Nullable List<Offer> offers, boolean complete, boolean asked);
     }
 
     private volatile boolean cancelled = false;
     private volatile boolean complete = false;
+    private volatile boolean nanoAnswered = false;
 
     void cancel() {
         cancelled = true;
@@ -66,7 +68,7 @@ final class PhotoFixSearch {
             }
             List<Offer> found = offers;
             main.post(() -> {
-                if (!search.cancelled) listener.onFound(found, search.complete);
+                if (!search.cancelled) listener.onFound(found, search.complete, search.nanoAnswered);
             });
         }, "photoFix").start();
         return search;
@@ -95,6 +97,7 @@ final class PhotoFixSearch {
             failed = 0;
             all.addAll(PhotoFix.candidates(photo.text, chunk, answer));
         }
+        nanoAnswered = answered > 0;
         complete = answered == chunks.size() && !PhotoFix.cutShort(photo.text, chunks);
         int found = all.size();
         List<Offer> offers = new ArrayList<>();

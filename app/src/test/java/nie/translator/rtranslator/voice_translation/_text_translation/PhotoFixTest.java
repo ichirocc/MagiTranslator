@@ -88,7 +88,8 @@ public class PhotoFixTest {
         PhotoFix.Candidate typed = guess.typed("私の専門科は数学");
         eq(typed.start + typed.before + ">" + typed.after, "3問>門科", "what the user wrote, only the changed characters");
         eq(PhotoFix.applyAll("私の専問は数学", java.util.Arrays.asList(guess, typed)), "私の専門科は数学", "it goes before the guess at the same place");
-        eq(guess.typed("私の専問は数学") == null && guess.typed("  ") == null, true, "nothing written, nothing changed");
+        eq(guess.typed("私の専問は数学") == null && guess.typed(null) == null, true, "nothing written, nothing changed");
+        eq(PhotoFix.applyAll("私の専問は数学", java.util.Arrays.asList(guess.typed(""))), "", "an emptied field takes the characters out");
         PhotoFix.Candidate inserted = guess.typed("私の専問では数学");
         eq(PhotoFix.applyAll("私の専問は数学", java.util.Arrays.asList(inserted)), "私の専問では数学", "a character added");
         List<PhotoFix.Char> unsure = new java.util.ArrayList<>();
@@ -97,6 +98,17 @@ public class PhotoFixTest {
         List<PhotoFix.Candidate> look = PhotoFix.doubtful(said, unsure, PhotoFix.places(said, unsure), new java.util.ArrayList<>());
         eq(look.size() + look.get(0).before + look.get(0).shownBefore + look.get(1).before + look.get(1).number, "2専問私の専問は1true", "doubtful characters to be looked at");
         eq(PhotoFix.doubtful(said, unsure, PhotoFix.places(said, unsure), java.util.Arrays.asList(guess)).size(), 1, "not where a change is offered");
+
+        PhotoFix.Candidate spaced = new PhotoFix.Candidate(5, "太", "太", " 山田太郎", " 山田太郎", false, 3);
+        eq(spaced.typed(" 山田太郎") == null, true, "OK without a change");
+        eq(PhotoFix.applyAll("氏名 山田太郎", java.util.Arrays.asList(spaced.typed("山田大郎"))), "氏名 山田大郎", "the space at the edge stays");
+        PhotoFix.Candidate narrow = new PhotoFix.Candidate(2, "室", "室", "会議室は三", "会議室は三", false, 2).typed("会議堂は三");
+        PhotoFix.Candidate wide = new PhotoFix.Candidate(4, "三", "三", "議室は三階", "議室は三階", false, 3).typed("議堂は二階");
+        eq(PhotoFix.applyAll("会議室は三階奥です", java.util.Arrays.asList(narrow, wide)), "会議堂は二階奥です", "the one with more corrections, ticked second");
+        eq(PhotoFix.applyAll("会議室は三階奥です", java.util.Arrays.asList(wide, narrow)), "会議堂は二階奥です", "and ticked first");
+        PhotoFix.Candidate one = new PhotoFix.Candidate(2, "室", "室", "議室は三階奥で", "議室は三階奥で", false, 1).typed("議室は三階の奥で");
+        PhotoFix.Candidate two = new PhotoFix.Candidate(6, "奥", "奥", "は三階奥です", "は三階奥です", false, 3).typed("は三階の奥です");
+        eq(PhotoFix.applyAll("会議室は三階奥です", java.util.Arrays.asList(one, two)), "会議室は三階の奥です", "written in two rows, added once");
 
         StringBuilder many = new StringBuilder();
         for (int i = 0; i < 100; i++) many.append("これは写真から読み取った長めの一行の文章で、三十文字ほどあります\n");

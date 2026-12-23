@@ -816,7 +816,7 @@ public class TranslationFragment extends Fragment {
         photoFixButton.setEnabled(false);
         photoFixButton.setVisibility(View.VISIBLE);
         photoSearched = photo;
-        fixSearch = PhotoFixSearch.start(photo, (offers, complete) -> {
+        fixSearch = PhotoFixSearch.start(photo, (offers, complete, asked) -> {
             fixSearch = null;
             photoSearched = null;
             if (!isAdded() || getView() == null) return;
@@ -825,7 +825,7 @@ public class TranslationFragment extends Fragment {
                 Toast.makeText(activity, offers == null ? R.string.photo_fix_unavailable : complete ? R.string.photo_fix_none : R.string.photo_fix_partial, Toast.LENGTH_SHORT).show();
                 return;
             }
-            if (!complete) Toast.makeText(activity, R.string.photo_fix_partial, Toast.LENGTH_SHORT).show();
+            if (!complete) Toast.makeText(activity, asked ? R.string.photo_fix_partial : R.string.photo_fix_only_doubtful, Toast.LENGTH_SHORT).show();
             fixOffers = offers;
             photoFixButton.setText(getString(R.string.photo_fix_offers, offers.size()));
             photoFixButton.setEnabled(true);
@@ -840,6 +840,7 @@ public class TranslationFragment extends Fragment {
             String text = PhotoFix.applyAll(about, taken);
             dropPhotoFixes();
             inputText.setText(text);
+            if (text.trim().isEmpty()) return;   //everything was taken out
             global.getTranslator().setInputFromPhoto(true);
             startTranslation(text);
         });
