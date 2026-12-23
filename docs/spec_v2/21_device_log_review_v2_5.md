@@ -2134,3 +2134,12 @@ PR #142（HintWords）を机上で検証し、確かめられた6件を直した
 - **măng tô**：⑤măng の後に tô・sét・sông が続くときは当てない（áo măng tô＝コート、măng sét、măng sông）。măng non は筍なので残す。「măng cụt」は長い語が先、「ăn măng」はそのまま。
 - **声調の位置**：⑥文と書き方の両方で oà/oá/oả/oã/oạ・oè…oẹ・uỳ…uỵ を òa・ỏe・ủy 等に寄せてから照合（NFC の後は同じ長さなので位置はそのまま。ヒントの語は元の書き方のまま渡す）。「bình thuỷ」が「bình thủy」に当たる。
 
+
+## §146 ネパール語の新しい音声モデル（magi.434）
+
+- ColabMagi 7b5e5ef の `asr/app_patches/for_app_ne/0001` を `git am` で当てた（作り直しなし）。説明と数字は同じフォルダの README.md。
+- 公開モデル IndicConformer-120M（AI4Bharat、MIT）のネパール語部分を、介護の言葉と「雑音や日本語では何も書かない」方向に学習し直したもの。日本語の Parakeet と同じ形のファイルなので、Rust は変更なし。
+- 設定 `parakeetNe` は既定オン（利用者の依頼。「新機能は既定オフ」の例外）。オフにしたとき、未ダウンロード、メモリ不足、読み込み失敗のときは、これまでの Whisper_ne のまま。
+- ARM CPU 4スレッドでの計測（実機ではない）：FLEURS の文字の誤り 24.75→6.87%、無音への書き込み 64→0%、環境音 89.1→0.5%、日本語の声 92→0.2%、介護の用語 50.4→92.6%、10秒の声 2.85→1.17秒・最大メモリ 0.78→0.34 GB。
+- 入れた後に見るログ：`parakeet_ne: loaded in … ms`、`asr engine=parakeet_ne lang=ne …`（声があるのに `tokens=0` が続かないか）、設定オフで `setting off: released`。
+- この版には、学習側が版番号なしで main に入れた PR 143/144 も含む（JaRequests・NeRequests・ViRequests、NeNumberNormalizer の決まりの追加、NegRequest の決まりの追加）。机上検証はまだ。

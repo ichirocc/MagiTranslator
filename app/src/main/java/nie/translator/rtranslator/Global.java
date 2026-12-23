@@ -186,7 +186,7 @@ public class Global extends Application {
             android.content.SharedPreferences sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this);
             nie.translator.rtranslator.settings.AdoptedFlags.apply(sp);   //magi.182: A/B-adopted flags always on, retired ones held
             StringBuilder c = new StringBuilder("config");
-            for (String k : new String[]{"cpuSplitLanes", "cpuAdaptiveShare", "cpuThreadBudget", "countingFix", "numberRepair", "jaBelowZero", "jaPhrases", "fixedTerms", "ctcDigitFill", "plamoBusyNoExamples", "plamoOneExample", "parakeetValidLength", "ctcOneCharTail", "capPartJoin", "voiceQueueDropStale", "geluNeon", "npuEncoder", "npuStage1", "micNoiseSuppressor", "micVoiceRecognition", "micBeamform", "markRecognition", "parakeetJa", "parakeetNameBoost", "asrContextTerms", "parakeetTailPad", "parakeetParallel", "parakeetFirstDual", "dualGuard", "latencyGuards", "speculateAsr", "speculateStabilityLog", "parakeetNative", "parakeetShadowJa", "earlySourceBubble", "instantRow", "instantRowText", "plamoViDraft", "whisperReducedRam", "useTatoeba", "walkieTalkieAutoTTS", "isMicAutomatic",
+            for (String k : new String[]{"cpuSplitLanes", "cpuAdaptiveShare", "cpuThreadBudget", "countingFix", "numberRepair", "jaBelowZero", "jaPhrases", "fixedTerms", "ctcDigitFill", "plamoBusyNoExamples", "plamoOneExample", "parakeetValidLength", "ctcOneCharTail", "capPartJoin", "voiceQueueDropStale", "geluNeon", "npuEncoder", "npuStage1", "micNoiseSuppressor", "micVoiceRecognition", "micBeamform", "markRecognition", "parakeetJa", "parakeetNameBoost", "asrContextTerms", "parakeetTailPad", "parakeetParallel", "parakeetFirstDual", "dualGuard", "latencyGuards", "speculateAsr", "speculateStabilityLog", "parakeetNative", "parakeetShadowJa", "parakeetNe", "earlySourceBubble", "instantRow", "instantRowText", "plamoViDraft", "whisperReducedRam", "useTatoeba", "walkieTalkieAutoTTS", "isMicAutomatic",
                     "saveRecognitionAudio", "sceneLog", "sceneControl", "gateDenoised", "plamoShortHistory", "plamoTightJaCap", "plamoBusyLastTurn", "jaTransferContext", "parakeetSoundTerms", "parakeetCtcCheck", "asrCompareTail", "asrTopicTerms", "logConversationText", "geminiJaAsr", "androidJaAsr", "asrCompareJa", "abCompareAsr", "abCompareTranslation", "abCompareMic", "dualCutInput", "geminiViAsr", "nanoJaNe", "nanoJaVi", "jaFixDraft"}) {
                 Object v = sp.getAll().get(k);
                 c.append(' ').append(k).append('=').append(v == null ? "default" : v);
@@ -521,6 +521,20 @@ public class Global extends Application {
                         nie.translator.rtranslator.downloader.ModelSources.url("Parakeet_ja_v4.zip"),
                         getFilesDir().getAbsolutePath() + "/",
                         551739,   //magi.269: v4 = v3 + the CTC head (ctc_w.bin, ctc_b.bin) for the CTC word spotting of the names
+                        true,
+                        true)
+        });
+    }
+
+    /** Nepali speech recognition by a model of Parakeet's file form (AI4Bharat IndicConformer-120M, MIT, trained further):
+     *  unpacks to files/Parakeet_ne/, which Recognizer uses for Nepali (setting parakeetNe) */
+    public DownloadGroupInfo getParakeetNeDownloadInfo(){
+        return new DownloadGroupInfo(new DownloadInfo[]{
+                new DownloadInfo(
+                        "Parakeet_ne_v1.zip",
+                        nie.translator.rtranslator.downloader.ModelSources.directUrl("Parakeet_ne_v1.zip"),
+                        getFilesDir().getAbsolutePath() + "/",
+                        149530,
                         true,
                         true)
         });

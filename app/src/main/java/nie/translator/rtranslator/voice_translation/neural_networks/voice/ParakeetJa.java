@@ -301,6 +301,22 @@ final class ParakeetJa {
         return "model v2 (re-download for v4)";
     }
 
+    /** A model of the same file form in another folder ({@link ParakeetNe}), only with the native decoder: no sessions,
+     *  no names, no CTC check. null when it cannot be loaded (logged) */
+    @Nullable
+    static ParakeetJa loadNative(File d, String tag, OrtEnvironment env) {
+        long t0 = System.currentTimeMillis();
+        ParakeetJa p = new ParakeetJa(env);
+        try {
+            if (split(d) && nie.translator.rtranslator.tools.NativeLibs.isRust()) p.nativeHandle = nativeLoad(d.getPath());
+        } catch (UnsatisfiedLinkError e) {
+            p.nativeHandle = 0;
+        }
+        if (p.nativeHandle == 0) { Log.w(tag, "not loaded (native decoder)"); return null; }
+        Log.i(tag, "loaded in " + (System.currentTimeMillis() - t0) + " ms (native: features, encoder and decoding in one call)");
+        return p;
+    }
+
     @Nullable
     static ParakeetJa load(Context c, OrtEnvironment env) {
         long t0 = System.currentTimeMillis();

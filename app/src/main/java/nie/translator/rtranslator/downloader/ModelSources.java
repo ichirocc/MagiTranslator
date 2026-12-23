@@ -78,6 +78,11 @@ public final class ModelSources {
         m.put("plamo-3-translate-2b-Q4_K_M.gguf", new String[]{
                 "https://huggingface.co/pfnet/plamo-3-translate-2b-GGUF/resolve/caf0267797e8a4ae418e7d8c480746be2ea6040c/plamo-3-translate-2b-Q4_K_M.gguf",
                 "1ffd9073afcc70e35ccc942428aa2b73d7aa2b9ea779bf504b775369e0276c13"});
+        //Nepali speech (AI4Bharat IndicConformer-120M, MIT, trained further): published by the repository that trains and
+        //exports it (ColabMagi asr/), its license and sources in the notes of that release
+        m.put("Parakeet_ne_v1.zip", new String[]{
+                "https://github.com/ichirocc/ColabMagi/releases/download/parakeet-ne-v1/Parakeet_ne_v1.zip",
+                "66650a6e8fc15df7d203032879a91eac3b156472f1a5f1346783422f7f9eec5d"});
         DIRECT = Collections.unmodifiableMap(m);
     }
 
