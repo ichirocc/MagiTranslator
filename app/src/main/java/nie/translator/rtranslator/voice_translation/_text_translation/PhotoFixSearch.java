@@ -14,6 +14,7 @@ import androidx.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
+import nie.translator.rtranslator.tools.AppForeground;
 import nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaFix;
 
 /**
@@ -39,11 +40,15 @@ final class PhotoFixSearch {
     }
 
     interface Listener {
-        /** @param offers the changes, null when Gemini Nano could not be asked; on the main thread, not after cancel() */
-        void onFound(@Nullable List<Offer> offers);
+        /**
+         * @param offers   the changes, null when Gemini Nano could not be asked; on the main thread, not after cancel()
+         * @param complete false: only a part of the text was looked at
+         */
+        void onFound(@Nullable List<Offer> offers, boolean complete);
     }
 
     private volatile boolean cancelled = false;
+    private volatile boolean complete = false;
 
     void cancel() {
         cancelled = true;
@@ -61,29 +66,36 @@ final class PhotoFixSearch {
             }
             List<Offer> found = offers;
             main.post(() -> {
-                if (!search.cancelled) listener.onFound(found);
+                if (!search.cancelled) listener.onFound(found, search.complete);
             });
         }, "photoFix").start();
         return search;
     }
 
     @Nullable
-    private List<Offer> run(PhotoReader.Photo photo) {
+    private List<Offer> run(PhotoReader.Photo photo) throws InterruptedException {
         long t0 = System.currentTimeMillis();
         List<PhotoFix.Chunk> chunks = PhotoFix.chunks(photo.text);
         List<PhotoFix.Candidate> all = new ArrayList<>();
-        int answered = 0, asked = 0;
-        for (PhotoFix.Chunk chunk : chunks) {
+        int answered = 0, asked = 0, failed = 0;
+        for (int i = 0; i < chunks.size(); i++) {
+            //Gemini Nano answers only an app on the screen: the search waits while it is left
+            while (!cancelled && !AppForeground.isForeground()) Thread.sleep(300);
             if (cancelled) return null;
+            PhotoFix.Chunk chunk = chunks.get(i);
             asked++;
-            String answer = NanoJaFix.askAboutPhoto(chunk.prompt, chunk.chars);
+            String answer = NanoJaFix.askAboutPhoto(chunk.prompt, chunk.chars, () -> cancelled);
+            if (cancelled) return null;
+            if (answer == null && !AppForeground.isForeground()) { i--; asked--; continue; }   //left meanwhile: asked again
             if (answer == null) {
-                if (answered == 0 && asked >= 2 || !NanoJaFix.usable()) break;   //not ready, paused: the rest would fail too
+                if (++failed >= 2 || !NanoJaFix.usable()) break;   //not ready, paused: the rest would fail too
                 continue;
             }
             answered++;
+            failed = 0;
             all.addAll(PhotoFix.candidates(photo.text, chunk, answer));
         }
+        complete = answered == chunks.size() && !PhotoFix.cutShort(photo.text, chunks);
         int found = all.size();
         List<Offer> offers = new ArrayList<>();
         int[] places = PhotoFix.places(photo.text, photo.chars);

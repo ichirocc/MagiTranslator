@@ -53,6 +53,10 @@ final class PhotoFixSheet {
                 ImageView piece = row.findViewById(R.id.rowPiece);
                 piece.setImageBitmap(offer.piece);
                 piece.setVisibility(View.VISIBLE);
+                //one height whatever the print's size: small print is enlarged; a piece of vertical writing is taller
+                ViewGroup.LayoutParams size = piece.getLayoutParams();
+                size.height = (int) ((offer.piece.getHeight() > offer.piece.getWidth() ? 200 : 56) * density);
+                piece.setLayoutParams(size);
             }
             ((TextView) row.findViewById(R.id.rowTitle)).setText(change(activity, c));
             String hint = offer.sure < 0 ? "" : activity.getString(R.string.photo_fix_sure, offer.sure);

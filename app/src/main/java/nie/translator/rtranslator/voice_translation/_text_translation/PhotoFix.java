@@ -21,7 +21,7 @@ public final class PhotoFix {
     private static final int AROUND = 3;
     private static final String PUNCTUATION = "。、．，.,!?！？・…「」『』\"' 　:：;；()（）[]［］【】";
     /** added or taken away, these turn the sentence round */
-    private static final String[] NEGATIONS = {"な", "ぬ", "ん", "不", "無", "非", "未", "否", "禁", "可"};
+    private static final String[] NEGATIONS = {"ぬ", "不", "無", "非", "未", "否", "禁", "可"};
     private static final String KANJI_NUMBERS = "〇一二三四五六七八九十百千万億";
 
     private PhotoFix() {}
@@ -71,11 +71,11 @@ public final class PhotoFix {
 
     /** The questions for this text; lines without Japanese only help as context. */
     public static List<Chunk> chunks(String text) {
-        String[] lines = PhotoLines.split(text).toArray(new String[0]);
+        String[] lines = pieces(text).toArray(new String[0]);
         List<Chunk> chunks = new ArrayList<>();
         int i = 0;
         while (i < lines.length && chunks.size() < MAX_CHUNKS) {
-            if (!askable(lines[i])) { i++; continue; }
+            if (!PhotoLines.hasJapanese(lines[i])) { i++; continue; }
             int from = i, chars = 0;
             StringBuilder body = new StringBuilder();
             while (i < lines.length && (chars == 0 || chars + lines[i].length() <= CHUNK_CHARS)) {
@@ -91,9 +91,27 @@ public final class PhotoFix {
         return chunks;
     }
 
-    /** a line much longer than a question would come back cut off */
-    private static boolean askable(String line) {
-        return PhotoLines.hasJapanese(line) && line.length() <= CHUNK_CHARS * 3 / 2;
+    /** The lines of the text; a paragraph too long for one question is cut, after a sentence where there is one. */
+    private static List<String> pieces(String text) {
+        List<String> out = new ArrayList<>();
+        for (String line : PhotoLines.split(text)) {
+            while (line.length() > CHUNK_CHARS) {
+                int cut = CHUNK_CHARS;
+                for (int i = CHUNK_CHARS; i > CHUNK_CHARS / 3; i--) if ("。！？!?、".indexOf(line.charAt(i - 1)) >= 0) { cut = i; break; }
+                if (Character.isHighSurrogate(line.charAt(cut - 1))) cut--;
+                out.add(line.substring(0, cut).trim());
+                line = line.substring(cut).trim();
+            }
+            if (!line.isEmpty()) out.add(line);
+        }
+        return out;
+    }
+
+    /** These questions leave out the end of a very long text. */
+    static boolean cutShort(String text, List<Chunk> chunks) {
+        List<String> lines = pieces(text);
+        for (int i = chunks.isEmpty() ? 0 : chunks.get(chunks.size() - 1).to; i < lines.size(); i++) if (PhotoLines.hasJapanese(lines.get(i))) return true;
+        return false;
     }
 
     private static String cut(String line) {
@@ -104,7 +122,7 @@ public final class PhotoFix {
     public static List<Candidate> candidates(String text, Chunk chunk, String answer) {
         List<Candidate> found = new ArrayList<>();
         if (answer == null) return found;
-        List<String> lines = PhotoLines.split(text);
+        List<String> lines = pieces(text);
         String[] answers = new String[chunk.to - chunk.from];
         for (String row : answer.split("\\R")) {
             java.util.regex.Matcher m = ROW.matcher(row.trim());
@@ -141,24 +159,38 @@ public final class PhotoFix {
                 if (j >= m || (i < n && same[i + 1][j] >= same[i][j + 1])) i++; else j++;
             }
             String before = line.substring(a, i), after = fixed.substring(b, j);
-            if (bare(before).equals(bare(after))) continue;   //only punctuation or the width of a character
+            boolean mark = markInNumber(line, a, i, before + after);
+            if (!mark && bare(before).equals(bare(after))) continue;   //only punctuation or the width of a character
             changed += Math.max(before.length(), after.length());
-            if (!acceptable(before, after)) continue;
+            if (!acceptable(before, after, line.substring(0, a), line.substring(i))) continue;
             int left = Math.max(0, a - AROUND), right = Math.min(n, i + AROUND);
             String head = line.substring(left, a), tail = line.substring(i, right);
-            found.add(new Candidate(offset + a, before, after, head + before + tail, head + after + tail, number(line, a, i, before, after), head.length()));
+            found.add(new Candidate(offset + a, before, after, head + before + tail, head + after + tail, mark || number(line, a, i, before, after), head.length()));
         }
         if (changed > Math.max(MAX_CHANGE, n * 3 / 10)) return Collections.emptyList();
         return found;
     }
 
-    private static boolean acceptable(String before, String after) {
+    /** 05mg -> 0.5mg, 1000 -> 10:00: a mark between two digits makes another number (1000 -> 1,000 does not) */
+    private static boolean markInNumber(String line, int from, int to, String changed) {
+        if (from == 0 || to >= line.length() || !Character.isDigit(line.charAt(from - 1)) || !Character.isDigit(line.charAt(to))) return false;
+        for (int i = 0; i < changed.length(); i++) if (".:．：".indexOf(changed.charAt(i)) >= 0) return true;
+        return changed.length() > 1 && changed.indexOf(',') >= 0;
+    }
+
+    private static boolean acceptable(String before, String after, String head, String tail) {
         if (before.length() > MAX_CHANGE || after.length() > MAX_CHANGE) return false;
         if (!before.isEmpty() && !after.isEmpty()) return true;
         String only = before.isEmpty() ? after : before;
         if (only.length() > MAX_ADDED) return false;
         for (String word : NEGATIONS) if (only.contains(word)) return false;
-        return true;
+        //な and ん are parts of many words (みなさん, りんご): only as a negation (触るな, 飲まない, 使えません)
+        int na = only.indexOf('な');
+        if (na >= 0) {
+            String rest = only.substring(na + 1) + tail;
+            if (rest.isEmpty() || "いくけかし。、！!".indexOf(rest.charAt(0)) >= 0) return false;
+        }
+        return !only.contains("ん") || !(tail.isEmpty() || (head + only).contains("せん"));
     }
 
     /** A figure is changed, comes or goes. 一 beside katakana is a misread ー (デ一タ), not a number. */

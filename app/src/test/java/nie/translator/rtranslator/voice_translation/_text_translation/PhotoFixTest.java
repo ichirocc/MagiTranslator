@@ -34,6 +34,14 @@ public class PhotoFixTest {
         eq(changes("ご注くださいませ", "ご注意くださいませ"), ">意", "a character left out");
         eq(changes("ここは撮影できます", "ここは撮影できません"), "す>せん", "a changed ending is shown, never made by itself");
         eq(changes("立入可の場所です", "立入不可の場所です"), "", "a negation is never added");
+        eq(changes("1回05mgを服用", "1回0.5mgを服用"), ">.#", "a lost decimal point");
+        eq(changes("体温は365度です", "体温は36.5度です"), ">.#", "a lost decimal point in a temperature");
+        eq(changes("1000から開きます", "10:00から開きます"), ">:#", "a lost colon in a time");
+        eq(changes("1000円です", "1,000円です"), "", "a comma in thousands is no change");
+        eq(changes("りごを食べます", "りんごを食べます"), ">ん", "ん inside a word");
+        eq(changes("みさんへのお願い", "みなさんへのお願い"), ">な", "な inside a word");
+        eq(changes("ここを触る", "ここを触るな"), "", "a prohibition is never added");
+        eq(changes("今は飲まい", "今は飲まない"), "", "ない is never added");
         eq(changes("受付は１０時です", "受付は10時です。"), "", "width and punctuation are no change");
         eq(changes("明日は休みです", "明日の営業はお休みとさせていただきます"), "", "a new wording is not used");
         eq(changes("同じ文です", "同じ文です"), "", "no change");
@@ -64,10 +72,23 @@ public class PhotoFixTest {
         eq(show(PhotoFix.candidates(text, chunks.get(0), null)), "", "no answer");
         eq(show(PhotoFix.candidates(text, chunks.get(0), "読み間違いはありません。")), "", "an answer without lines");
 
+        StringBuilder paragraph = new StringBuilder();
+        for (int i = 0; i < 9; i++) paragraph.append("お薬は食後に水で飲んでからお持ちください。");
+        String longText = "見出し\n" + paragraph;
+        String wrong = longText;
+        List<PhotoFix.Candidate> everywhere = new java.util.ArrayList<>();
+        for (PhotoFix.Chunk k : PhotoFix.chunks(wrong)) {
+            String body = k.prompt.substring(k.prompt.indexOf("文章:\n") + 4);
+            everywhere.addAll(PhotoFix.candidates(wrong, k, body.replace("お持ち", "お待ち")));
+        }
+        eq(PhotoFix.applyAll(wrong, everywhere), longText.replace("お持ち", "お待ち"), "a long paragraph is asked in pieces");
+        eq(PhotoFix.cutShort(wrong, PhotoFix.chunks(wrong)), false, "all of it was asked");
+
         StringBuilder many = new StringBuilder();
         for (int i = 0; i < 100; i++) many.append("これは写真から読み取った長めの一行の文章で、三十文字ほどあります\n");
         chunks = PhotoFix.chunks(many.toString());
         eq(chunks.size(), PhotoFix.MAX_CHUNKS, "a long page is asked in part");
+        eq(PhotoFix.cutShort(many.toString(), chunks), true, "and that is known");
         boolean fits = true;
         for (PhotoFix.Chunk k : chunks) fits &= k.chars <= PhotoFix.CHUNK_CHARS;
         eq(fits, true, "each question fits the answer");

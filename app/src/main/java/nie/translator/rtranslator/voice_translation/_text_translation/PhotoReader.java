@@ -92,6 +92,71 @@ final class PhotoReader {
         file(c).delete();
     }
 
+    /** magi.443: a saved picture the user chose becomes the photo waiting (a copy; the picture itself is not touched). */
+    static void take(@NonNull Context context, @NonNull Uri picture, @NonNull java.util.function.Consumer<Boolean> done) {
+        final Context c = context.getApplicationContext();
+        expect(c);
+        new Thread(() -> {
+            boolean ok = false;
+            File part = new File(file(c).getParentFile(), "photo.part");
+            try (java.io.InputStream in = c.getContentResolver().openInputStream(picture);
+                 java.io.OutputStream out = new java.io.FileOutputStream(part)) {
+                if (in != null) {
+                    byte[] buffer = new byte[1 << 16];
+                    for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
+                    ok = true;
+                }
+            } catch (Exception e) {
+                Log.w("photo", "picture not copied: " + e.getClass().getSimpleName());
+            }
+            ok = ok && part.renameTo(file(c));   //in one step: a half copy is never read
+            if (!ok) part.delete();
+            final boolean taken = ok;
+            new Handler(Looper.getMainLooper()).post(() -> done.accept(taken));
+        }, "photoCopy").start();
+    }
+
+    /**
+     * magi.443: reads the photo; one that lies on its side or upside down is turned and read again, and the reading
+     * with the most Japanese ML Kit is sure of is taken.
+     */
+    private static Reading readTurned(TextRecognizer recognizer, Bitmap upright) throws Exception {
+        Reading best = new Reading(Tasks.await(recognizer.process(InputImage.fromBitmap(upright, 0))), upright, 0);
+        for (int turn : PhotoTurn.others(best.angles, best.chars)) {
+            Bitmap turned = null;
+            try {
+                android.graphics.Matrix m = new android.graphics.Matrix();
+                m.postRotate(turn);
+                turned = Bitmap.createBitmap(upright, 0, 0, upright.getWidth(), upright.getHeight(), m, true);
+                Reading r = new Reading(Tasks.await(recognizer.process(InputImage.fromBitmap(turned, 0))), turned, turn);
+                Reading worse = PhotoTurn.score(r.chars) > PhotoTurn.score(best.chars) ? best : r;
+                if (worse == best) best = r;
+                if (worse.bitmap != upright) worse.bitmap.recycle();
+            } catch (OutOfMemoryError e) {
+                Log.w("photo", "not turned: out of memory");
+                if (turned != null && turned != best.bitmap) turned.recycle();
+                break;
+            }
+        }
+        return best;
+    }
+
+    private static final class Reading {
+        final Text text;
+        final Bitmap bitmap;
+        final int turn;
+        final List<PhotoFix.Char> chars;
+        final List<Float> angles = new ArrayList<>();
+
+        Reading(Text text, Bitmap bitmap, int turn) {
+            this.text = text;
+            this.bitmap = bitmap;
+            this.turn = turn;
+            chars = characters(text);
+            for (Text.TextBlock block : text.getTextBlocks()) for (Text.Line line : block.getLines()) angles.add(line.getAngle());
+        }
+    }
+
     static void read(@NonNull Context context, @NonNull Listener listener) {
         final File f = file(context);
         final Handler main = new Handler(Looper.getMainLooper());
@@ -100,6 +165,7 @@ final class PhotoReader {
             long t0 = System.currentTimeMillis();
             TextRecognizer recognizer = null;
             Bitmap bitmap = null;
+            Reading reading = null;
             try {
                 //ImageDecoder turns the photo upright by itself (EXIF)
                 bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(f), (decoder, info, source) -> {
@@ -108,18 +174,19 @@ final class PhotoReader {
                     if (side > MAX_SIDE) decoder.setTargetSize(Math.max(1, (int) ((long) w * MAX_SIDE / side)), Math.max(1, (int) ((long) h * MAX_SIDE / side)));
                 });
                 recognizer = TextRecognition.getClient(new JapaneseTextRecognizerOptions.Builder().build());
-                Text recognised = Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap, 0)));
-                String text = PhotoLines.join(lines(recognised));
+                reading = readTurned(recognizer, bitmap);
+                String text = PhotoLines.join(lines(reading.text));
                 java.io.ByteArrayOutputStream jpeg = new java.io.ByteArrayOutputStream(1 << 20);
-                boolean kept = PhotoLines.hasJapanese(text) && bitmap.compress(Bitmap.CompressFormat.JPEG, 80, jpeg);
-                photo = new Photo(text, characters(recognised), kept ? jpeg.toByteArray() : null);
-                Log.i("photo", "read in " + (System.currentTimeMillis() - t0) + " ms, " + bitmap.getWidth() + "x" + bitmap.getHeight() + ", chars=" + text.length());
+                boolean kept = PhotoLines.hasJapanese(text) && reading.bitmap.compress(Bitmap.CompressFormat.JPEG, 80, jpeg);
+                photo = new Photo(text, reading.chars, kept ? jpeg.toByteArray() : null);
+                Log.i("photo", "read in " + (System.currentTimeMillis() - t0) + " ms, " + bitmap.getWidth() + "x" + bitmap.getHeight() + ", turned=" + reading.turn + ", chars=" + text.length());
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             } catch (Exception | OutOfMemoryError e) {
                 Log.e("photo", "photo not read", e);
             } finally {
                 if (recognizer != null) recognizer.close();
+                if (reading != null && reading.bitmap != bitmap) reading.bitmap.recycle();
                 if (bitmap != null) bitmap.recycle();
             }
             final Photo result = photo;

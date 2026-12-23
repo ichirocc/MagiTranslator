@@ -537,16 +537,20 @@
     <string name="mic_permission_blocked">The microphone is turned off for this app. Open the settings, choose Permissions, and allow the microphone.</string>
     <string name="text_size_button" translatable="false">Aa</string>
     <string name="camera_translate">Translate with the camera</string>
-    <string name="camera_translate_note">Reads printed Japanese in a photo and translates it (untidy handwriting is hard for it). Hold the phone straight above and let the text fill the screen. The photo stays on the phone and is deleted once it has been read.</string>
+    <string name="camera_translate_note">Reads printed Japanese in a photo and translates it (untidy handwriting is hard for it). Hold the phone straight above and let the text fill the screen. A photo stays on the phone and is deleted once it has been read. A saved picture is kept.</string>
     <string name="camera_ja_ne">Japanese → Nepali</string>
     <string name="camera_ja_vi">Japanese → Vietnamese</string>
     <string name="camera_reading">Reading the text in the photo…</string>
     <string name="camera_no_japanese">No Japanese text was found in the photo. Move closer and take it in good light.</string>
     <string name="camera_read_failed">The photo could not be read.</string>
     <string name="camera_not_available">The camera could not be opened.</string>
+    <string name="camera_from_camera">Take a photo</string>
+    <string name="camera_from_saved">Choose a saved picture</string>
+    <string name="camera_picker_not_available">The pictures could not be opened.</string>
     <string name="photo_fix_searching">Looking for misread characters…</string>
     <string name="photo_fix_offers">Maybe misread: %1$d</string>
     <string name="photo_fix_none">No likely misreadings found</string>
+    <string name="photo_fix_partial">Only a part of the text could be checked for misreadings</string>
     <string name="photo_fix_unavailable">Gemini Nano is not available, so misreadings cannot be suggested</string>
     <string name="photo_fix_title">Characters that may be misread</string>
     <string name="photo_fix_note">Guessed from the sentence around them. Compare with the photo and choose only the right ones.</string>
