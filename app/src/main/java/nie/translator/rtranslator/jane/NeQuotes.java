@@ -20,7 +20,7 @@ final class NeQuotes {
     private static final Pattern SENTENCE = Pattern.compile("(?<=[।?!\\n])");
     private static final Pattern TELLS = Pattern.compile("^(\\s*(?:" + TIME + "\\s+)?" + WHO + ")(ले)?\\s+(?:(मलाई|हामीलाई|तपाईंलाई)\\s+(?=(?:म|मैले|मेरो|मलाई)\\s))?([^\\s\"“”।?!,][^\"“”।?!,]*?)\\s+(?:(?:भनेर|भनी)\\s+)?(?:(" + SAID + ")|(" + ASKED + "))((?:\\s+(?:है|नि|त))?\\s*[।.!?]?\\s*)$");
 
-    private static final String FIRST = "(?:छु|छैनँ|छौ[ँं]|" + L + "(?:[एे][ँं]|यौ[ँं]|इनँ|िनँ|[औौ][ँं])|" + A + "ह[ुू]ँ|[\\u094D\\u0901\\u0902]दिन|(?:खा|जा|दि|लि|हु|उ)न्न)";
+    private static final String FIRST = "(?:छु|छैनँ|छौ[ँं]|" + L + "(?:[एे][ँं]|यौ[ँं]|इनँ|िनँ|[औौ][ँं])|" + A + "ह[ुू]ँ|[\\u094D\\u0901\\u0902]दिन|(?:खा|जा|दि|लि|उ)न्न)";   // not पानी खानु हुन्न (must not drink)
     private static final Pattern MINE = Pattern.compile("(?:^|\\s)(?:म|मैले|मलाई|मेरो|मसँग|हामी" + L + "*|हाम्रो)\\s|" + FIRST + "$");
     private static final Pattern ORDER = Pattern.compile(L + "नु$"), WHOLE = Pattern.compile("(?:छ|छु|छन्|छैन|छैनन्|हो|होइन|हैन|हुन्|न्छ|ँछ|ंछ|्छ|यो|थिए|एन|ेन|दैन|हुन्न|नुहोस्?|नुस्|नु|ने|[ािीुूेैोौ]ऊ|[ाे]उ|न्|छोड|देऊ|गर|बस|हेर|राख|रोक|ए|े|ला|" + FIRST + ")$");
     // told me to come: the listener stands before the words, which need no marks

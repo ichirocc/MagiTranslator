@@ -2189,3 +2189,9 @@ PR #142（HintWords）を机上で検証し、確かめられた6件を直した
 - 実機で見るログ：`first (two languages): Nepali taken, Whisper not run`、`first (two languages): unsure, not taken at once`、`nothing written, nor by the Nepali model: Whisper not run`。
 - 併せて：Madlad の立て直しの上限を 200 文字に（学習側の勧め：長いほど採用されない）。Tokenization のログに文字数とトークン数を、立て直しのログに文字数を出す（学習側の計測のため）。
 
+## §152 話し言葉のネパール語・ベトナム語（翻訳側 PR 146、magi.441）
+- 翻訳側の PR 146（claude/spoken-nepali、f19cb1d）を、利用者の承認のうえで取り込んだ。新しいファイル：NeSpelling.java、ViDialect.java、resources/jane/ne_spelling.tsv。止めるスイッチ：jane.neSpelling、jane.nePunct、jane.viDialect（ほかは今までのスイッチ）。
+- 中身：ETC カードの用語、どういたしまして＝स्वागत छ（magi.437 の केही छैन। を戻した）、句読点のないネパール語への「?」「।」、つづりのゆれ、「肉は食べません」の否定の抜け、ベトナム語の南部・中北部のことば、NeNumberNormalizer の सय १८＝118・हजार ५ सय＝1500。
+- アプリ側で机上検証を4回行った。1回目は11件、2回目は5件、3回目は1件を翻訳側に返し、どれも直った（卵→花、嚢胞→礼儀正しい、hông→không、薬→祖母、指示の文に「?」、名前の आशु→涙 など）。4回目は CI の Pure-Java tests の手順をすべて流し、exit 0。
+- 受け入れた残り（main より悪くはならない）：बिकास→विकास の行は意図して外した。「Xले …नुभयो」の名前の決まりは文の中を広く見る。「Xलाई भन/भेट」はふつうの語を名前として残すことがある。
+
