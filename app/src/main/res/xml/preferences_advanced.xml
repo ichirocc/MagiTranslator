@@ -45,6 +45,13 @@
             android:summary="@string/preference_description_parakeet_first_dual"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="parakeetNeFirstDual"
+            android:defaultValue="true"
+            android:dependency="parakeetFirstDual"
+            android:title="@string/preference_title_parakeet_ne_first_dual"
+            android:summary="@string/preference_description_parakeet_ne_first_dual"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="speculateAsr"
             android:defaultValue="false"
             android:dependency="parakeetFirstDual"

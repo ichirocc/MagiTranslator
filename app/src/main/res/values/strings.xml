@@ -278,6 +278,8 @@
     <string name="description_parakeet_ne">The public model of AI4Bharat (IndicConformer-120M, MIT), trained further on care words and on writing nothing for noise and Japanese speech. In the same test its character error rate was 6.9% (the Whisper above 24.8%), and it wrote text for 0% of the clips without speech (64%). Used for Nepali automatically once downloaded (no restart needed). With the setting "Hear Nepali with the new model" off, the model above is used again.</string>
     <string name="preference_title_parakeet_ne">Hear Nepali with the new model</string>
     <string name="preference_description_parakeet_ne">Used once it is downloaded. Off: the previous model (Whisper)</string>
+    <string name="preference_title_parakeet_ne_first_dual">Tell Nepali from Japanese with the new model</string>
+    <string name="preference_description_parakeet_ne_first_dual">With Japanese and Nepali, a voice that is not clearly Japanese is heard by the new Nepali model first: text means Nepali, no text means Japanese. Off: Whisper decides, as before</string>
     <string name="title_whisper_ne">Nepali speech recognition</string>
     <string name="description_whisper_ne">Whisper fine-tuned for Nepali (devrahulbanjara/whisper-small-nepali, Apache-2.0). The built-in model often writes Nepali as Hindi-like words; this model fixes that (test character error rate 26.8%, versus 33.0% for the previous Nepali model). Used automatically for Nepali once downloaded.</string>
     <string name="plamo_license_title">PLaMo Community License</string>

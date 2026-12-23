@@ -15,13 +15,23 @@ import ai.onnxruntime.OrtEnvironment;
  * 40 ms frames: no duration outputs.
  *
  * Used for Nepali parts in place of the Nepali Whisper (files/Whisper_ne/) once it is downloaded and the setting is on.
- * Off, not downloaded or not loadable: the Nepali Whisper as before. Which language a two-language part is in is still
- * decided by the built-in Whisper.
+ * Off, not downloaded or not loadable: the Nepali Whisper as before. Which language a two-language part is in is decided by
+ * the built-in Whisper, or for Japanese and Nepali by the Japanese model and what this one writes (parakeetNeFirstDual).
  */
 final class ParakeetNe {
     static final String TAG = "parakeet_ne";
     /** setting (on by default): Nepali parts are recognised by this model once it is downloaded */
     static final String KEY = "parakeetNe";
+    /** setting (on by default, works with the Japanese model first, parakeetFirstDual): it hears a Japanese and Nepali part
+     *  that is not clearly Japanese before the built-in Whisper (Recognizer.nepaliFirstInDual) */
+    static final String KEY_FIRST_DUAL = "parakeetNeFirstDual";
+    /** a part whose Japanese text scores below this is heard by the Nepali model too: for Nepali speech the Japanese model
+     *  also writes Japanese, scored -0.30 to -0.16 for 5% of the read sentences and 10% of the care sentences; for Japanese
+     *  speech the score is below this in 0 to 5% of the parts, 19 to 41% with loud noise (ColabMagi asr/lang_app.py) */
+    static final double ASK_BELOW = -0.16;
+    /** there, a text of its own scored below this is not taken at once: 4 to 6 of 10 letters of such texts are wrong, and faint
+     *  Japanese talk can give one. The part goes on as without this model, and the text is used if Whisper says Nepali too */
+    static final double TAKE_FROM = -0.5;
     static final String DIR = "Parakeet_ne";
     static final String[] FILES = {"encoder.int8.onnx", "decoder.int8.onnx", "joint.int8.onnx", "vocab.txt", "mel_fb.bin",
             "window.bin", "config.json"};
@@ -41,6 +51,10 @@ final class ParakeetNe {
 
     static boolean enabled(Context c) {
         return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY, true) && installed(dir(c));
+    }
+
+    static boolean firstInDual(Context c) {
+        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_FIRST_DUAL, true) && enabled(c);
     }
 
     @Nullable
