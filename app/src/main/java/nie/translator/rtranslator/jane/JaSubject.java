@@ -17,15 +17,15 @@ import java.util.regex.Pattern;
 final class JaSubject {
     private JaSubject() {}
 
-    private static final String PERSON = "(?:彼女?|(?<!たく)さん(?!ま|ぽ|ざん|ご)|さま|(?<![仕模同多異一])様(?![子々式相])|ちゃん|くん|君|先生|母|父|(?<!両)親(?!切|子|指|し|近|戚)|両親|兄弟?|弟|姉妹?|妹|夫|妻|主人|旦那|嫁|家内|息子|娘|子ども|子供|こども|赤ちゃん|孫|祖父母?|祖母"
+    private static final String PERSON = "(?:彼女?|(?<!たく)さん(?!ま|ぽ|ざん|ご)|さま|(?<![仕模同多異一])様(?![子々式相])|ちゃん|くん|君|先生|母|父|(?<!両)親(?!切|子|指|し|近|戚)|両親|氏(?!名)|兄弟?|弟|姉妹?|妹|夫|妻|主人|旦那|嫁|家内|息子|娘|子ども|子供|こども|赤ちゃん|孫|祖父母?|祖母"
             + "|友達|友人|知人|家族|同僚|上司|部下|後輩|先輩|社長|店長|客|者|スタッフ|職員|看護師|医師|みんな|みな|皆|誰|(?<![一二三四五六1-9])人(?!気|参|生|形|工|口|種|事|混|並|見知|的)|(?<=この|その|あの)方)";
     /** somebody is named as the one spoken of, or the speaker says 私 */
-    private static final Pattern SOMEBODY = Pattern.compile("私|わたし|あたし|僕|ぼく|俺|おれ|自分|うち(?=は|が|も|の)|あなた|お前|" + PERSON + "(?:たち|達|ら)?(?:は|が|も|って|、|こそ|だけ)");
+    private static final Pattern SOMEBODY = Pattern.compile("私|わたし|あたし|僕|ぼく|俺|おれ|自分|我々|われわれ|我が|弊社|当社|うち(?=は|が|も|の)|あなた|お前|" + PERSON + "(?:たち|達|ら)?(?:は|が|も|って|、|こそ|だけ)");
     private static final Pattern SOMEONE_ELSE = Pattern.compile("あなた|お前|" + PERSON + "(?:たち|達|ら)?(?:は|が|も|って|、|こそ|だけ)");
     private static final Pattern OTHERS = Pattern.compile(PERSON);
     /** the words before the sentence proper: はい、 / いえ、 / そうですね。 / もうご覧になったとは思うんですが、 */
-    private static final Pattern LEAD = Pattern.compile("^(?:(?:はい|いいえ|いえいえ|いえ|いやいや|いや|うんうん|うん|ううん|ええ|えっと|え|あの|あらあら|あら|ああ|あっ|あ|おお|おっ|お|わあ|わぁ|へえ|へぇ|まあ|もちろん|実は|じつは|でも|だけど|だから|それで|あと|ちなみに|そうです|そうですね|そうなんですね|そうなんですよ|そうなんですか|(?:です|だ)よね|それから|そして|あとは|やっぱり|やはり|なるほど|確かに|たしかに)"
-            + "[ー～〜っ]*[、，,。！!…\\s]+|(?:はい|いいえ|いえ|うん|もちろん|実は|でも|確かに|たしかに)(?=[\\p{IsHan}\\p{IsKatakana}])"
+    private static final Pattern LEAD = Pattern.compile("^(?:(?:はい|いいえ|いえいえ|いえ|いやいや|いや|うんうん|うん|ううん|ええ|えっと|え|あの|あらあら|あら|ああ|あっ|あ|おお|おっ|お|わあ|わぁ|へえ|へぇ|まあ|もちろん|実は|じつは|でも|だけど|だから|それで|あと|ちなみに|そうです|そうですね|そうなんですね|そうなんですよ|そうなんですか|(?:です|だ)よね|それから|そして|あとは|やっぱり|やはり|なるほど|確かに|たしかに|そうだな|うーん|んー?)"
+            + "[ー～〜~っぁあ]*[、，,。！!…\\s]+|(?:はい|いいえ|いえ|うん|もちろん|実は|でも|確かに|たしかに)(?=[\\p{IsHan}\\p{IsKatakana}])"
             + "|(?:でも(?!い[いか])|それから|そして|あとは|(?:です|だ)よね[ー～〜]+|いや[ー～〜]+)"
             // もうご覧になったとは思うんですが、: this part is about the listener
             + "|[^。、！？]{2,30}(?:、[^。、！？]{2,30})?と(?:は|も)?思(?:うん(?:です|だ)|います|う)(?:が|けど|けれど)[、，])*");
@@ -49,6 +49,8 @@ final class JaSubject {
             + "|(?:食べ|寝|起き|見|観|出かけ|済ませ|忘れ|行っ|買っ|会っ|使っ|習っ|作っ|帰っ|走っ|撮っ|乗っ|やっ|泊まっ|過ごし|話し|(?:" + NOUNS + ")(?:を|は|も)?し)た|(?:飲ん|読ん|休ん|遊ん)だ)" + END);
     /** said by somebody else, done for or to somebody, a guess */
     private static final Pattern NOT_MINE = Pattern.compile("^(?:なの)?かな|くれ|くださ|下さ|いただけ|もらえ|られま|されま|られて|されて|らしい|みたい|そうです(?=よ|[。！!]|$)|でしょ|だろ|かも|って言|と言|んですか|ますか|ですか|ましたか|ましょう|[？?]");
+    /** as a newspaper writes: 国連はその国を非難したことがある */
+    private static final Pattern WRITTEN = Pattern.compile("(?<![でにとらま])は[^。]*[をと][^。]*(?:(?:こと|事)(?:が|は|も)?(?:ある|ない|あった|なかった)|(?:好き|嫌い|苦手)だ(?:った)?)。?\\s*$");
     private static final Pattern SUBJECT = Pattern.compile("が(?![、。！!…\\s]|$)|(?:犬|猫|ペット|鳥)(?:は|も)");
 
     // the question in Nepali: to the listener, or an honorific verb and nobody named
@@ -93,7 +95,7 @@ final class JaSubject {
     }
 
     private static boolean says(String s, boolean asked) {
-        if (NOT_MINE.matcher(s).find()) return false;
+        if (NOT_MINE.matcher(s).find() || WRITTEN.matcher(s).find()) return false;
         if ((asked ? LIKES_ASKED : LIKES).matcher(s).find()) return true;
         if (ONCE.matcher(s).find() && !CARE.matcher(s).find()) return true;
         return asked && !SUBJECT.matcher(s).find() && DOES.matcher(s).find();
