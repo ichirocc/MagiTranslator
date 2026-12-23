@@ -35,10 +35,10 @@ final class PersonNames {
     private static final String VI_TITLE = "(?:[Aa]nh|[Cc]hị|[Ee]m|[Cc]ô|[Cc]hú|[Bb]ác|[Ôô]ng|[Bb]à|[Cc]ậu|[Dd]ì)";
     private static final String VI_END = "(?!\\p{L}| ?\\p{Lu})";   // a longer name: Trung Quốc
 
-    // アシャさん, スニタ・シュレスタさん, 名前はアシャです; not おサルさん
+    // アシャさん, スニタ・シュレスタさん, 名前はアシャです; not おサルさん, クック氏 (the news)
     private static final String KATAKANA = "(?<name>[ァ-ヺー]{1,9})(?:[・ ](?<family>[ァ-ヺー]{1,9}))?";
     private static final Pattern[] JA = {
-            Pattern.compile("(?<![ァ-ヺー・お])" + KATAKANA + "(?=\\s?(?:さん|さま|様|くん|君|ちゃん|氏|先生|先輩)|と(?:申し|いいます|言います))"),
+            Pattern.compile("(?<![ァ-ヺー・お])" + KATAKANA + "(?=\\s?(?:さん|さま|様|くん|君|ちゃん|先生|先輩)|と(?:申し|いいます|言います))"),
             Pattern.compile("(?<=名前は|名は|私は|わたしは|僕は|担当の|職員の|スタッフの|介護士の|看護師の)" + KATAKANA + "(?=です|だ|。|$)")};
 
     private static final class Rule {
