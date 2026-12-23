@@ -30,6 +30,29 @@ final class JaRequests {
     // 来てほしいんだけど、無理かな: the speaker is not sure, so it stays as it is
     private static final Pattern UNSURE = Pattern.compile("^[^。！!？?]*(?:無理|むり|だめ|ダメ|駄目|難し|むずかし|厳し)");
     private static final Pattern CLAUSE = Pattern.compile("(?<=[。！!？?、\\s])");
+    // Vietnamese only: 窓を閉めましょうか (shall I) was read as "will you close it", 体を拭きましょうか as "wipe me". What the helper does
+    private static final Pattern OFFER = Pattern.compile("(?<=^|[。！!？?、\\s])(?<!(?:自分|自身|一人|ひとり|独り|二人|ふたり|みんな|皆|皆さん|みなさん|皆様|みなさま|全員|家族|本人)で?、|一緒に、|いっしょに、)(?<!(?:私|わたし|わたくし|僕|ぼく|俺)[がは]?、[^。！!？?]{0,20})(?<!(?:こちら|たち|スタッフ|さん)が、)(?=(?:(?!カーテン)[^。！!？?、\\sはがも]){0,16}(?:開け|あけ|閉め|しめ|消し|(?:電気|明かり|テレビ|エアコン|暖房|冷房|ラジオ)をつけ"
+            + "|(?:電話|連絡|予約)(?:を)?し|(?:体|身体|からだ|背中|顔|手|足|口|汗)を(?:拭|ふ)き|(?:血圧|熱|体温|脈|体重|血糖値?|酸素)を(?:測|計|量|はか)り|(?:爪|つめ|髪)を切り|(?:髭|ひげ|ヒゲ)を(?:剃|そ)り"
+            + "|(?:入れ歯|食器|お皿|コップ|服|下着|シーツ|タオル)を洗い|(?:新聞|本|手紙|説明書)を読み|(?:薬|軟膏|クリーム)を(?:塗|ぬ)り|(?:湿布|絆創膏|テープ)を貼り|写真を撮り|迎えに行き|耳掃除(?:を)?し|背中を流し|(?:髪|髪の毛)を(?:とか|梳か)し"
+            + "|(?:ベッド|体|背もたれ|頭)を(?:起こ|上げ|下げ)し?|(?:小さく|細かく)切り|温め|冷まし)ましょう?っ?か(?!、?(?:一緒|いっしょ|みんなで|皆で|二人で|自分で|ご自分で)))"
+            // the person does it, or all together: 自分で薬を塗りましょうか
+            + "(?![^。！!？?、\\s]{0,16}(?:(?:自分|自身|一人|ひとり|独り|二人|ふたり|[0-9０-９]人|みんな|皆|皆さん|みなさん|全員|家族|本人)で|一緒|いっしょ))(?!私|わたし|みんな|皆)");
+    // what the person does, with the helper beside them: 歯を磨きましょうか was read as "brush my teeth", 寝ましょうか as "I go to sleep"
+    private static final Pattern TOGETHER = Pattern.compile("(?<=休み|休憩し|寝|眠り|起き|座り|着替え|帰り|(?:顔|手|お顔)を洗い|歯を(?:磨|みが)き|歯磨きし|うがいし|うがいをし|を(?:履き|はき|着|脱ぎ|かぶり|被り))ましょう?っ?か(?:ね)?(?:[？?]|(?=[。！!]|\\s*$))");
+
+    // 早く飲まないと冷めますよ was read as "drink early and it gets cold", 気をつけないと転びますよ as "be careful and you fall"; at the end it means "must"
+    private static final Pattern WARNING = Pattern.compile("(?<=早く[^。、はが]{1,10}|気を(?:つ|付)け)(?:ないと|なければ|なきゃ|なくちゃ)、?(?=[^。、！!？?\\sいなだダ駄ね・…])");
+
+    // 田中さんのお風呂の介助をお願いします (SourceWords wrote it so), 田中さんの食事をお願いします: said to the helper; read as "Tanaka-san, please"
+    private static final Pattern BATHE = Pattern.compile("(?<=さん|くん|君|様|さま)のお風呂の介助をお願い(?:します|いたします|致します)");
+    private static final Pattern FEED = Pattern.compile("(?<=さん|くん|君|様|さま)の(?:お?食事|ご飯|(?:朝|昼|夕|晩)(?:ご飯|食))をお願い(?=し|いた|致)");
+
+    /** Vietnamese only (Nepali reads these right): the one who acts in an offer, "let us", warnings with ないと, whom to help. */
+    static String forVietnamese(String ja) {
+        String t = ja.contains("ましょ") ? OFFER.matcher(TOGETHER.matcher(ja).replaceAll(m -> m.group().endsWith("？") || m.group().endsWith("?") ? "ましょう。" : "ましょう")).replaceAll("私が") : ja;
+        if (t.contains("お願い")) t = FEED.matcher(BATHE.matcher(t).replaceAll("をお風呂に入れてください")).replaceAll("の食事介助をお願い");
+        return t.contains("早く") || t.contains("気を") ? WARNING.matcher(t).replaceAll("なかったら") : t;
+    }
 
     /** The text for the model; the text itself when nothing is asked this way. */
     static String rewrite(String ja) {

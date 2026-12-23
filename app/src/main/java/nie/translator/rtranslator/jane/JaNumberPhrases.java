@@ -10,6 +10,7 @@ import java.util.regex.Pattern;
  * - 再来週を「来週」、1日おきを「毎日」「1日2回」と訳す。2週間後・2日ごとなら正しい
  * - 明後日・一昨日などの日の言葉は、数字にせず {@link FixedTerms} のヒントで直す
  * - くだけた頼み方（〜てもらっていい？）は {@link JaRequests} で直す
+ * - 慣用句と古い言い方は {@link JaNormalizer#modernize} と {@link JaIdioms} で直す（ネパール語では先に済んでいて、二度目は何も変えない）
  */
 public final class JaNumberPhrases {
     private JaNumberPhrases() {}
@@ -39,11 +40,23 @@ public final class JaNumberPhrases {
     public static String apply(String ja) {
         if (ja == null || ja.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true"))) return ja;
         try {
-            String t = SourceWords.ja(JaRequests.rewrite(ja));
+            // idioms and older words in plain Japanese: done for Nepali before this, for Vietnamese only here (顔が広い, 耳が遠い, 手が離せません)
+            String t = SourceWords.ja(JaRequests.rewrite(JaIdioms.rewrite(JaNormalizer.modernize(ja))));
             for (int i = 0; i < WORDS.length; i++) t = WORD_P[i].matcher(t).replaceAll(WORDS[i][1]);
             return share(before(t));
         } catch (RuntimeException e) {
             return ja;
+        }
+    }
+
+    /** {@link #apply} for Vietnamese: also says who acts in an offer (窓を閉めましょうか -> 私が窓を閉めましょうか). Never throws. */
+    public static String forVietnamese(String ja) {
+        String t = apply(ja);
+        if (t == null || t.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true"))) return t;
+        try {
+            return JaRequests.forVietnamese(t);
+        } catch (RuntimeException e) {
+            return t;
         }
     }
 

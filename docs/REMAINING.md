@@ -1,28 +1,38 @@
 # 残件一覧（2026-12-21 更新）
 
-## 学習とアプリの責任分担（2026-12-23 合意。アプリ側と学習側〔翻訳・音声〕の両セッションで合意）
+## アプリ・翻訳・音声の責任分担（2026-12-23 合意。翻訳・音声・アプリの 3 つの会話とコーディネーター）
 新しい会話はまずここを守る。
 
-| 区分 | 持ち物 |
-|---|---|
-| 学習（ColabMagi） | 翻訳・音声のモデルとアダプター、採用判定（reboot_v2_rules.json）、評価セットと計測、学習から作るデータ（介護用語の音直しの表の正本 asr/app_terms/sound_*）、プロンプトと用語ヒントの形式 |
-| アプリ（このリポジトリ） | `app/`・`rtranslator-native/` のコード、設定・画面、訳の検査のルール（JaAnalyzer・NeAnalyzer・TranslationValidator・NegRequest と tools/eval/metrics.py）、版番号、docs、CI、main への取り込み |
-| 共同（学習側が測りながら PR を書き、アプリ側が確かめる） | 翻訳の誤りを直す書き換え：FixedTerms、HintWords、JaRequests・NeRequests・ViRequests、hint_words.tsv、決まり文句の表（phrases_builtin.tsv・phrases_ja_vi.tsv） |
+| 担当 | 持ち物 | 書くファイル |
+|---|---|---|
+| 翻訳（ColabMagi） | 翻訳のモデルとアダプター、昇格の判定（reboot_v2_rules.json）、評価の文と計測、学習データ、プロンプトとヒントの形式、翻訳の誤りを直す書き換え、用語集の訳語、Colab の順番と GPU の台帳 | 訳の前の書き換え（FixedTerms、HintWords、HintSkip、SourceWords、JaRequests・NeRequests・ViRequests、JaIdioms、JaAnswer、ShinshuDialect、ViNormalizer、NePunctuation、NeSpelling、ViDialect）、訳のあとの言い回し（CareRegister、ne_word_fix.tsv）、hint_words.tsv、ne_spelling.tsv、phrases_builtin.tsv、phrases_ja_vi.tsv、用語集（terms_builtin_*.tsv、terms_extra_ne_ja.tsv）の訳語、NeNumberNormalizer の規則 |
+| 音声（ColabMagi の asr/） | 日本語・ネパール語・ベトナム語の聞き取りのモデル、採用の判定、音の評価、言語の聞き分け、確からしさの線や無音の長さの計測、音直しの表、用語集の読みと音 | asr/app_terms/sound_*（正本）と resources/jane/asr_*、聞き取りの計算と値のパッチ |
+| アプリ（このリポジトリ） | app/・rtranslator-native/ のコード、設定・画面、訳の検査とやり直し、文の区切り、モデルの切り替え、実行時の不具合（落ちる、遅い、二重に訳す）、机上検証、版番号、docs、CI、main への取り込み、リリース | 上の 2 つに無いもの全部（JaAnalyzer、NeAnalyzer、TranslationValidator、NanoViCheck、NegRequest、NumberRepair、QualityScorer、tools/eval/metrics.py など） |
+
+**どこの担当かの見分け方**
+1. 聞き取った文字がちがう → 音声
+2. 文字は正しいのに、訳がちがう → 翻訳（書き換え・ヒント・決まり文句のせいで訳がちがうときも）
+3. モデルの訳は正しいのに、アプリで変わる・落ちる・遅い → アプリ
+4. 決められないもの → コーディネーターが決める
 
 **進め方**
-- 学習側のアプリへの変更は、PR かパッチで渡してもらう。アプリ側が机上で確かめ、版番号と § を付け、CI が通ってから main に入れる。
-- 例文の数・用語の上限、認識の計算（ONNX・Parakeet・Whisper）、音の前後の処理（雑音除去、末尾の 0.5 秒、確からしさの線 -0.3、CTC の確認、言語の判定）の値は、学習側が測り、アプリ側が設定に入れる。変える前に、もう一方へ知らせる。
-- 訳の検査を変えたら学習側に知らせる。学習側は採用判定に使っていないが、写しの確認に要る。
+- 見つけた人は持ち主に知らせるだけで、直さない。知らせるときは、入れた文・出た結果・正しい形・版番号を付ける。
+- 急ぐとき（薬や数がちがうなど）は、アプリが止めるスイッチ（-Djane.…）で切ってよい。直すのは持ち主。
+- 翻訳と音声のアプリへの変更は、PR かパッチで渡す。測った数と、止めるスイッチの名前を書く。版番号は付けない。アプリが机上で確かめ、版番号と § を付け、CI が通ってから main に入れる。
+- 「入れるか」は、PR を書いた会話がユーザーに 1 回だけ聞く。アプリは、答えと机上検証がそろってから入れる。
+- 音声が約束する文字の形は、NeNumberNormalizer を通したあとの形と、句読点の有無。変える前に翻訳へ知らせ、新しいモデルに書かせた文を約 500 文渡す。翻訳が訳の正しさを測ってから、モデルを替える。
+- 例文の数・用語の上限、聞き取りの計算（ONNX・Parakeet・Whisper）、音の前後の処理（雑音除去、末尾の 0.5 秒、確からしさの線 -0.3、CTC の確認、言語の判定）、Madlad の立て直しの上限（いま 200 文字）の値は、翻訳か音声が測り、アプリが決めて入れる。変える前に、もう一方へ知らせる。
+- 用語集の行を足す・消すときは、翻訳と音声が互いに知らせる（訳にも聞き取りにも使うため）。
+- 訳の検査を変えたら、翻訳に知らせる。
 - 公開したモデルのファイルは、同じ名前のまま中身を替えない。新しいものは別の名前にし、URL と SHA-256 を書き換えるパッチを一緒に渡す。
-- 相手の担当で見つけた不具合は、相手に知らせて、相手が直す。
+- 現場のログは、ユーザーから 1 回だけもらう。音声が読み、文字の誤り・訳の誤り・アプリの不具合に分けて、持ち主へ渡す。
 
-**写しのあるファイル（変えたら、もう一方に知らせる）**
-- NeNumberNormalizer.java（正本はアプリ）→ ColabMagi pipeline/ne_numbers.py、asr/ne_numbers.py
-- PlamoPrompt.java（正本はアプリ）→ ColabMagi pipeline/reboot_v2_pipeline.py
-- 介護用語の音直しの表（正本は学習側 asr/app_terms/sound_*）→ app/src/main/resources/jane/asr_sound_*。アプリ側で足したら必ず知らせる。知らせないと、次の作り直しで消える。
+**写しのあるファイル（変えたら、相手に知らせる）**
+- NeNumberNormalizer.java（正本はアプリ。形を見つけて知らせるのは音声、規則を書くのは翻訳）→ マージのあと、翻訳が ColabMagi の pipeline/ne_numbers.py、音声が asr/ne_numbers.py を直す
+- PlamoPrompt.java（正本はアプリ）→ ColabMagi の pipeline/reboot_v2_pipeline.py（翻訳が直す）
+- 介護用語の音直しの表（正本は音声の asr/app_terms/sound_*）→ app/src/main/resources/jane/asr_sound_*。アプリ側で足したら必ず知らせる。知らせないと、次の作り直しで消える。
 
-**ユーザーが決めること**：設定の既定値を変える、本番のモデルを入れ替える、モデルのファイルを公開する、録音やログなど個人のデータを渡す。
-
+**ユーザーが決めること**：設定の既定値を変える、本番のモデルを入れ替える、モデルのファイルを公開する、録音やログなど個人のデータを渡す。新しい機能は、ユーザーがオンと言うまで既定オフで入れる。
 
 ## 引き継ぎ（2026-12-21、ブランチ claude/magi417-navigation = magi.417 / versionCode 443。main は magi.416 / 442）
 新しい会話はここから読む。直近の修正の詳細は `docs/spec_v2/21_device_log_review_v2_5.md` の §121〜§131。
@@ -52,6 +62,14 @@ magi.417・magi.418 はブランチにコミットしただけで、push も CI 
 | magi.421 | numberRepair（新規・既定オフ）ほか | magi.419 の実機ログのレビューの修正：数え上げ「八十、九十」の九十が ९, १० になる／手動モードで声の読みが0回の録音を送らない／「」の文が次とつながる／末尾1字欠けの繰り返しを REPETITION にする誤り／Nano の数字だけの訳を捨てる誤り／plamo のログの threads と asrOverlap／文に切った訳の timeline。`numberRepair` は数字の0の数の書き違いを話した数に直す（§134） |
 | magi.422 | jaBelowZero・plamoBusyNoExamples・voiceQueueDropStale（新規・既定オフ）ほか | §134 で見送った3件：氷点下N度を -N度 にして PLaMo に渡す（符号の抜けを検査で見つける）／混雑時は例文も付けない／音声モードで60秒超・後ろ3文以上の古い文を訳さず飛ばす。ネ語の「माइनस ५」を -5 と読む（常に有効、Python も同じ）（§135） |
 | tools | 日本語音声認識の非公開テスト集の道具 | `tools/asr_eval/`：保存した録音の一覧作成（make_sheet.py）と採点（score.py：文字誤り率、末尾・先頭の欠け、余計な文字の追加）。録音と文字起こしは `data/` に置き、リポジトリには入れない（.gitignore）。アプリは変えていない |
+| magi.448 | ネパール語の音声認識の第2版（音声側パッチ、利用者承認） | parakeet_ne を第2版に（150MB、SHA-256 固定）。ja+ne マイクの短い返事もネパール語のモデルに聞かせる。取りかけの第1版を起動時に1回消す（§159） |
+| magi.447 | ベトナム語の曜日（翻訳側 PR 152、利用者承認） | 並べた曜日（月・水・金、thứ 3-5-7）、動詞のあとの曜日、Mai là …＝明日、mốt＝あさって。「〜番目」・名前の Mai・流行の mốt は書きかえない。机上検証3回（§158） |
+| magi.446 | 話した数を正しく訳す（翻訳側 PR 150、利用者承認） | ネ語・ベ語の数のつづり・語尾、単位なしの半端、測った値、1けたずつの番号、薬の飲み方（1-0-1）、部屋番号。机上検証3回（§157） |
+| magi.445 | 日本語から：職員の指示・申し出・先生・身の回りの物（翻訳側 PR 151、利用者承認） | ja→ne／ja→vi の申し出に「私が」、日付と期間、先生＝医師のヒント、日焼け止め・酢の物、「上がる」＝仕事が終わる。机上検証4回（§156） |
+| magi.444 | 手伝い・食事・トイレ・家族の言葉の訳（翻訳側 PR 149、利用者承認） | 手伝い・食事・トイレ・家族の言葉、「長い間〜していない」、ベトナム語の đi ngoài đó/đấy。phrases_builtin.tsv は #153 の行と重なったので両方残した。机上検証5回（§155） |
+| magi.443 | 人の名前・呼びかけ・続けて話した文・伝言の訳（翻訳側 PR 148、利用者承認） | 名前と呼びかけ、続けて話した文の区切り、伝言（引用）、注意の言葉。机上検証2回（§154） |
+| magi.442 | ネパール語→日本語が Madlad に落ちる誤りを直す（翻訳側 PR 147、利用者承認） | FixedTerms の後読みの `\s+` が Android の ICU で読めず PatternSyntaxException → Madlad。`\s` に直し、読めない決まりは1つだけ飛ばす。後読みの試験を追加（§153） |
+| magi.441 | 話し言葉のネパール語・ベトナム語の書き換え（翻訳側 PR 146、利用者承認） | ETC カード、どういたしまして＝स्वागत छ、ネパール語の句読点（jane.nePunct）・つづり（jane.neSpelling、ne_spelling.tsv）・否定の抜け、ベトナム語の方言（jane.viDialect）、NeNumberNormalizer の सय/हजार。机上検証4回（§152） |
 | magi.439 | 日本語＋ネパール語の聞き分けでネパール語の新しいモデルが先に聞く（学習側パッチ、parakeetNeFirstDual 既定オン、利用者承認） | 日本語の点数が -0.16 に届かない声は parakeet_ne が先に聞き、-0.5 以上ならネパール語で Whisper を動かさない。parakeetFirstDual オフと ja+vi は不変。Madlad 立て直しの上限を 400→200 文字（学習側の勧め）、ログに文字数・トークン数（§151） |
 | magi.438 | 実機ログ（magi.434、12-23）の3件を直す | 翻訳データ画面が閉じた後にダイアログを閉じて落ちる件を防ぐ。400文字を超える文では Madlad の立て直しをしない（1629文字で1050秒・メモリ不足の繰り返し、-Djane.rescueMaxChars）。「1文ずつ」など 1＋助数詞＋ずつ を数字照合から外す（ja→vi が HY-MT に落ちて278秒）。ETC カードの訳語は学習側へ依頼（§150） |
 | magi.437 | PR 145（学習側、共同）を取り込み | SourceWords（読み違えやすい言い方の書き換え、-Djane.sourceWords）と HintSkip（逆効果の内蔵ヒント約45語を使わない、-Djane.hintSkip）。机上検証の12件（PR 143/144 の頼みの書き換えを含む）は直ったことを確認。残る軽い4件は §149 に記録し学習側へ（§149） |

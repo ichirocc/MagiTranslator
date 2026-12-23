@@ -379,16 +379,27 @@ public final class PlamoTranslator {
         return ja != null && ja.matches("(?s).*([？?]|か。?)\\s*$");
     }
 
+    /**
+     * Nepali as the model knows it: the usual spelling (हिड्ने -> हिँड्ने, तपाई -> तपाईं) and the final mark, which speech
+     * recognition leaves out (parakeet-ne-v1 writes none at all: a question came out as a statement).
+     * -Djane.neSpelling=false / -Djane.nePunct=false turn them off.
+     */
+    static String written(String ne) {
+        String t = NeCalls.withoutLast(NeSpelling.usual(ne));
+        return Boolean.parseBoolean(System.getProperty("jane.nePunct", "true")) ? NePunctuation.restore(t) : t;
+    }
+
     private JaNeTranslator.Result neToJa(String raw) throws Exception {
         String t = JaIdioms.hindiToNe(Normalizer.normalize(raw == null ? "" : raw, Normalizer.Form.NFC).replace('|', '।').trim());
         // number words -> digits as in JaNeTranslator.neToJa (सत्तरी -> 70, सवा दुई बजे -> 2:15 बजे): the phrase book,
         // the glossary, the model and the checks (TranslationValidator numbers) all read this text. -Djane.neNumbers=false turns it off
         // the phrase book is looked up as said first (an entry may be written with the number words)
-        String said = t;
-        t = NeNumberNormalizer.forNeJa(t);
+        String said = t, written = written(t);
+        t = NeNumberNormalizer.forNeJa(written);
         if (t.isEmpty()) return new JaNeTranslator.Result("", Collections.emptyList());
         String phrase = phrases.lookupNeJa(said);
-        if (phrase == null && !t.equals(said)) phrase = phrases.lookupNeJa(t);
+        if (phrase == null && !written.equals(said)) phrase = phrases.lookupNeJa(written);
+        if (phrase == null && !t.equals(written)) phrase = phrases.lookupNeJa(t);
         if (phrase != null) {
             String out = JaNeTranslator.finishJa(phrase);
             if (!out.isEmpty()) {
@@ -397,13 +408,16 @@ public final class PlamoTranslator {
             }
         }
         // what the model reads; the history keeps what was said
-        String q = t, call = "";
-        java.util.regex.Matcher v = NE_LEAD_VOCATIVE.matcher(t);
-        if (v.find() && v.end() < t.length()) {
-            q = t.substring(v.end()).trim();
-            call = NE_ELDER.matcher(v.group(2)).matches() ? "すみません、" : "ねえ、";
+        String[] spokenTo = NeCalls.split(t);
+        String call = spokenTo[0], q = spokenTo[1];
+        if (!call.isEmpty()) {   // only a call (दिदी!), or a set phrase after it
+            String known = q.isEmpty() ? "" : phrases.lookupNeJa(q), out = known == null ? "" : JaNeTranslator.finishJa(q.isEmpty() ? call.replace('、', '。') : call + known);
+            if (!out.isEmpty()) {
+                lastQuestionJa = isQuestionJa(out) ? out : null;
+                return remember(out, t, phraseResult(t, out, "ja"));
+            }
         }
-        q = SourceWords.ne(NeRequests.rewrite(deliberative(q)));   //खोलिदिनु पर्‍यो = 開けてください: read as something past; सिद्धियो = सकियो
+        q = NeQuotes.mark(SourceWords.ne(NeRequests.rewrite(deliberative(q))));   //खोलिदिनु पर्‍यो = 開けてください: read as something past; सिद्धियो = सकियो
         List<Glossary.Term> terms = FixedTerms.add("ne", "ja", q, glossary.termsNeJa(q, MAX_TERMS));   //पर्सि = あさって, आधा चक्की = 半錠
         JaNeTranslator.Candidate best = run("ne", "ja", q, terms);
         if (firstPersonPastWithoutSubject(q) && tenseLost(q, best.output)) best = withSubject(q, terms, best);
@@ -481,16 +495,6 @@ public final class PlamoTranslator {
         if (requestOrVolitional(ja)) return true;
         return ja != null && NE_POSITIVE_PAST.matcher(ne).find() && !JA_PAST_END.matcher(ja.trim()).find();
     }
-
-    /**
-     * A call at the start (ए बाबु, / दिदी,) is not part of the sentence: the model wrote ए बाबु as アバブ and
-     * दाइ as お父さん. It is taken off before the model reads the text and given back as すみません、 (to an elder
-     * colleague: दिदी, दाइ) or ねえ、. Parents and grandparents (आमा, बुबा) are left in: the model gets them right,
-     * and so is a bare ए, (an exclamation: あ、 / え、, not a call).
-     */
-    private static final java.util.regex.Pattern NE_LEAD_VOCATIVE = java.util.regex.Pattern.compile(
-            "^\\s*(ए|हे|ओए|ओइ)?\\s*(बाबु|नानी|छोरा|छोरी|दिदी|दाइ|दाजु|भाइ|बहिनी)\\s*[,،!]\\s*");
-    private static final java.util.regex.Pattern NE_ELDER = java.util.regex.Pattern.compile("दिदी|दाइ|दाजु");
 
     /**
      * "What should I ...?" asked with the bare -ने form (के हेर्ने? कहाँ लेख्ने?) was read as a plain question

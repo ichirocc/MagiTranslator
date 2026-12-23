@@ -2183,14 +2183,14 @@ public class Recognizer extends NeuralNetworkApi {
 
     /**
      * Setting parakeetNeFirstDual: the Nepali model hears a Japanese and Nepali part the Japanese model is not sure of
-     * (ParakeetNe.ASK_BELOW), before the built-in Whisper compares its two rows. It is trained to write nothing for Japanese
-     * speech and noise, so what it writes is Nepali speech and is the result; when it writes nothing the part is not Nepali:
-     * the Japanese text is taken as before, or Whisper's Japanese row decides alone (notNepali). When it is unsure
-     * (ParakeetNe.TAKE_FROM) all goes on as before. Only beside Japanese: what it writes for speech in a third language is
-     * not known.
+     * (ParakeetNe.ASK_BELOW; a short part: PhraseSplit.askNepaliWhenShort), before the built-in Whisper compares its two rows.
+     * It is trained to write nothing for Japanese speech and noise, so what it writes is Nepali speech and is the result; when
+     * it writes nothing the part is not Nepali: the Japanese text is taken as before, or Whisper's Japanese row decides alone
+     * (notNepali). When its text scores below takeFrom all goes on as before. Only beside Japanese: what it writes for speech
+     * in a third language is not known.
      * @return whether the part is answered
      */
-    private boolean nepaliFirstInDual(DataContainer d) {
+    private boolean nepaliFirstInDual(DataContainer d, double takeFrom) {
         if (d.nepaliFirst != null || d.neDual || d.languageCode2 == null || d.gen != generation.get()) return false;
         String one = bareLanguage(d.languageCode), two = bareLanguage(d.languageCode2);
         boolean first = "ne".equals(one) && "ja".equals(two);
@@ -2199,7 +2199,7 @@ public class Recognizer extends NeuralNetworkApi {
         if (r == null) return false;
         d.nepaliFirst = r;
         if (r.text.isEmpty()) return false;
-        if (r.score < ParakeetNe.TAKE_FROM) {
+        if (r.score < takeFrom) {
             android.util.Log.i(ParakeetNe.TAG, "first (two languages): unsure, not taken at once");
             return false;
         }
@@ -2965,7 +2965,10 @@ public class Recognizer extends NeuralNetworkApi {
                 + " taken=" + sure);
         if (ahead != null) logHeardAheadStability(ahead, d, r, sure);   //magi.413
         //before the rules below: for Nepali the Japanese model writes nothing (a short word) or Japanese it is not very sure of
-        if ((!sure || r.score < ParakeetNe.ASK_BELOW) && nepaliFirstInDual(d)) return true;
+        if ((!sure || r.score < ParakeetNe.ASK_BELOW) && nepaliFirstInDual(d, ParakeetNe.TAKE_FROM)) return true;
+        //a short Nepali word it writes as a Japanese one, rather sure of it: the text of the Nepali model wins unless it scores clearly less
+        if (sure && PhraseSplit.askNepaliWhenShort(PhraseSplit.partSpeechReads(d.data), r.score)
+                && nepaliFirstInDual(d, r.score - PhraseSplit.DUAL_SHORT_BEHIND)) return true;
         //neither model wrote anything: nobody spoke, or too unclear for both. Whisper's two rows take the longest of all there and
         //added little: Japanese for 0.2% of the Japanese parts (all beside loud voices), made-up text for 2% of the parts without
         //speech (ColabMagi asr/lang_app.py). In compare mode Gemini's text is still weighed against Whisper's
