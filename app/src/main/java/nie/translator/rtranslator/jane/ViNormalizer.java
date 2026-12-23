@@ -321,7 +321,7 @@ public final class ViNormalizer {
                 runTo = last + 1;
                 return day(k, day);
             }
-            if (sunday(k + 2) && !COUNTED.contains(before)) return day(k, day);   // thứ bảy, chủ nhật
+            if (sunday(k + 2) && !listed && !BEFORE_WEEKDAY.contains(before)) return false;   // Không phải thứ bảy, chủ nhật cơ is read right as it is
             // "Thứ ba, ..." and "Và thứ ba, ..." go through a list (third); after another weekday "và thứ tư," is Wednesday
             int end = spans.get(k + 1)[1];
             boolean comma = end < s.length() && (s.charAt(end) == ',' || s.charAt(end) == ':');
