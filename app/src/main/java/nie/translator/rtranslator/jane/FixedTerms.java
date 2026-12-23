@@ -36,6 +36,9 @@ public final class FixedTerms {
             BITER = "(?<=(?:कुकुर|बिरालो|साँप|सर्प|मुसा|बाँदर)(?:ले|हरूले)[^।]{0,24}\\s)", REST = "[^\\s।,?!]*",
             HOARSE = "声が(?:(?:か|枯)れ|かすれ)(?:ました|ています|ている|て|た)", LEAKED = "(?<=(?:トイレ|おしっこ|尿|間に合)[^。]{0,16})(?:も|漏)らし(?:ました|た|て)";
 
+    private static final String NOT_YET = "まだ(?=[^。、！!？?]{1,14}ないで(?:ください|下さい|ね|よ|[。！!]|$))", MEDICINE = NB + "औषधि\\s+(?:खान\\s+)?",
+            DAUGHTER_IN_LAW = "お?嫁さん", WEDDING = "結婚|花嫁|もら|なりた|なって|になる|欲し|ほし|きれい|綺麗|美し|式";
+
     private static final Rule[] RULES = {
             new Rule("ja", "ne", AFTER_2, "पर्सि"), new Rule("ja", "vi", AFTER_2, "ngày kia"),
             new Rule("ja", "ne", BEFORE_2, "अस्ति"), new Rule("ja", "vi", BEFORE_2, "hôm kia"),
@@ -79,8 +82,25 @@ public final class FixedTerms {
             new Rule("ja", "vi", "胸が(?:しめつけられる|締めつけられる|締め付けられる)", "tức ngực"),
             // 薬をやめないで came back as "please don't not-stop", 電気がついたまま as "is not on"
             new Rule("ja", "ne", "(?:(?:や|辞)めないで|(?<=(?:薬|内服|治療|リハビリ|飲むの)を)止めないで)(?:ください|下さい)?", "नछोड्नुहोस्"),
-            // まだ立たないで: अझै (still) asks to go on not standing up
-            new Rule("ja", "ne", "まだ(?=[^。、！!？?]{1,14}ないで(?:ください|下さい|ね|よ|[。！!]|$))", "अहिले"),
+            // まだ立たないで: अझै (still) asks to go on not standing up, "đừng … nữa" not to do it any more
+            new Rule("ja", "ne", NOT_YET, "अहिले"), new Rule("ja", "vi", NOT_YET, "lúc này"),
+            // the medicine: "do not stop" was read as "do not leave any", "do not miss" as "do not spill"
+            new Rule("ne", "ja", MEDICINE + "नछोड्नु(?:होस्|होला|स्)", "薬をやめないでください"), new Rule("ne", "ja", MEDICINE + "छोड्नु\\s+(?:हुँदैन|हुन्न)", "薬をやめてはいけない"),
+            new Rule("ne", "ja", MEDICINE + "नछुटाउनु(?:होस्|होला|स्)", "薬を飲み忘れないでください"), new Rule("ne", "ja", MEDICINE + "छुटाउनु\\s+(?:हुँदैन|हुन्न)", "薬を飲み忘れてはいけない"),
+            new Rule("ne", "ja", MEDICINE + "छुट(?:्यो|ेको|ेछ|ायो|ाए|ाउनुभ)" + REST, "薬を飲み忘れた"), new Rule("ne", "ja", MEDICINE + "नछोडी(?:कन)?", "薬を欠かさず"),
+            new Rule("vi", "ja", "(?<!\\p{L})[Bb]ỏ thuốc(?!\\p{L}| (?:lá|lào|phiện|vào|trong|ra|lên|xuống|độc|mê))", "薬をやめる"),
+            new Rule("vi", "ja", "(?<!\\p{L})(?:[Bb]ỏ|[Qq]uên|[Bb]ỏ quên) (?:một |1 )?(?:liều|cữ)(?!\\p{L})", "薬を飲み忘れる"),
+            new Rule("vi", "ja", "(?<!\\p{L})[Uu]ống bù(?!\\p{L})", "忘れた分をまとめて飲む"), new Rule("vi", "ja", "(?<!\\p{L})[Uu]ống thuốc đều(?: đặn)?(?!\\p{L})", "薬を欠かさず飲む"),
+            new Rule("vi", "ja", "(?<!\\p{L})hết thuốc mới thôi(?!\\p{L})", "薬がなくなるまで"),
+            // blood pressure and blood sugar are "pressure" and "sugar" in everyday Nepali
+            new Rule("ne", "ja", NB + "(?:हाई|उच्च)\\s+प्रेसर", "高血圧"), new Rule("ne", "ja", NB + "(?:लो|न्यून)\\s+प्रेसर", "低血圧"),
+            new Rule("ne", "ja", NB + "प्रेसरको\\s+औषधि", "血圧の薬"),
+            new Rule("ne", "ja", NB + "(?<!(?:हाई|उच्च|लो|न्यून) )प्रेसर(?!को\\s+औषधि)", "血圧", "काम|पढाइ|अफिस|कुकर|पानी|हावा|टायर|मानसिक|समय|दबाब"),
+            new Rule("ne", "ja", NB + "सुगरको\\s+औषधि", "糖尿病の薬"), new Rule("ne", "ja", NB + "सुगर\\s+(?:लागे|लाग्)" + REST, "糖尿病"),
+            new Rule("ne", "ja", NB + "सुगर(?!को\\s+औषधि|\\s+(?:लागे|लाग्))", "血糖値", "चिया|कफी|हाल|मिसा|चम्चा|किलो|किन्|कप|गुलियो"),
+            new Rule("ne", "ja", NB + "आफ[ुू]खु[सश]ी", "勝手に"),   // of one's own accord; read as "happy"
+            // the bride of a house is the daughter-in-law; at the wedding she is a bride
+            new Rule("ja", "ne", DAUGHTER_IN_LAW, "बुहारी", WEDDING), new Rule("ja", "vi", DAUGHTER_IN_LAW, "con dâu", WEDDING),
             new Rule("ja", "ne", "(?<=(?:電気|明かり|灯り|ライト|照明|電灯|ランプ)が)(?:つ|点)いたまま", "बलिरहेको"),
             new Rule("ja", "ne", "(?<=(?:テレビ|エアコン|クーラー|暖房|冷房|扇風機|ラジオ|パソコン|加湿器|機械|ストーブ)が)(?:つ|点)いたまま", "चलिरहेको"),
             new Rule("ja", "ne", "(?:開|あ)いたまま", "खुलै"),

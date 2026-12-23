@@ -53,7 +53,7 @@ public final class NegRequest {
 
     /** The last verb and a second negation, "need not", or नगर्नुहोस् beside another verb (नखोल्नु हुँदैन, खानु नपर्छ, उठ्नु नगर्नुहोस्). */
     private static final Pattern NE_NOT_NOT = Pattern.compile("(?:^|(?<=\\s))([\\u0900-\\u0963]+)नु\\s?(?:कृपया\\s)?"
-            + "(हुँदैन|हुदैन|हुन्न|नहुन्छ|नहुनुहोस्|नहोस्|नपर्छ|नपर्नुहोस्|नगर्नुहोस्|नगर्नुहोला)(?=(?:\\s+(?:है|न|नि|कृपया))?\\s*$)");
+            + "(हुँदैन|हुदैन|हुन्न|नहुन्छ|नहुनुहोस्|नहोस्|नपर्छ|नपर्नुहोस्|नगर्नुहोस्|नगर्नुहोला|नगर्नु)(?=(?:\\s+(?:है|न|नि|कृपया))?\\s*$)");
 
     /** नबन्द गर्नु: the noun before गर्नु carries the negation. */
     private static final Pattern NE_LAST_WORD = Pattern.compile("([\\u0900-\\u0963]+)(\\s+)$");
