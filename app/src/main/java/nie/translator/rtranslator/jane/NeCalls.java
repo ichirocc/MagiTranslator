@@ -40,6 +40,8 @@ final class NeCalls {
             + "|बिरामी(?!\\s+(?:हु|छ|पर|पार|भ|थि|जस्त|र|पनि))|हजुरआमा|हजुरबुबा|बाजे|बज्यै|उहाँ)\\s");
     private static final Pattern TO_ME = Pattern.compile("(?:मलाई|हामीलाई)\\s.*(?:चाहि(?:यो|न्छ|एको)|दुख|लाग|पर्छ|पर्‍यो|पर्यो|थाहा|मन|आउँछ|आउँदैन|आयो|आएन|भयो|भएको|गाह्रो|सजिलो|ठीक|ठिक|पुग्यो|पुगेन|मिल्छ|मिल्दैन|याद)");
     private static final Pattern ASKS = Pattern.compile(A + "(?:के|कहाँ|कता|कसरी|कति|कुन|कसलाई|कसको|किन|कहिले|कस्तो|को)" + B);
+    private static final Pattern NO_NAME = Pattern.compile("(?:म|मै|मैले|मलाई|मेरो|हामी\\S*|हाम्रो|(?:तपाईं|तपाईँ|हजुर|बिरामी|आमा|बुबा|उहाँ|औषधि)\\S*|यो|त्यो|यहाँ|छिटो|कृपया|आज|अहिले|हिजो|भोलि|के|कहाँ|कहिले|कति|किन|कसरी|एकछिन|ज्वरो|टाउको|पेट|\\S+\\s+सान\\S*)(?:\\s|$)");
+    private static final Pattern HERS = Pattern.compile("(?:छिन्|[इि]न्|छे)" + PART);   // आमा तपाईंलाई हेर्न आउँछिन्: she comes to see you
     // यो कहाँ राख्ने: where shall I put it; कहिले आउने is about somebody else
     private static final Pattern WHAT_TO_DO = Pattern.compile(ASKS.pattern() + "\\s.*(?<!आउ)(?<!जा)(?<!फर्क)(?<!बस्)(?<!सुत्)(?<!हु)ने" + PART);
     private static final String THING = "(?:टाउको|\\S+(?<!मा|बाट|लाई|सँग|देखि|सम्म|को))";
@@ -71,7 +73,7 @@ final class NeCalls {
         Matcher y = YES.matcher(ne);
         if (y.find()) {
             String after = ne.substring(y.end()), s[] = split(after);
-            return s[1].equals(after) ? new String[]{"", ne} : new String[]{s[0].matches("すみません、|ねえ、") ? "" : s[0], y.group(1) + ", " + s[1]};
+            return s[1].equals(after) ? new String[]{"", ne} : new String[]{s[0].matches("すみません、|ねえ、") ? "" : s[0], y.group(1) + (s[1].isEmpty() ? "।" : ", " + s[1])};
         }
         Matcher m = FIRST.matcher(ne);
         if (!m.find()) return new String[]{"", ne};
@@ -91,6 +93,7 @@ final class NeCalls {
     /** Is {@code rest} said to that person, not about them? */
     private static boolean said(String title, String rest) {
         String t = rest.replaceFirst("[\\s।.?!…]+$", "");
+        if (title.equals("डाक्टर") && !NO_NAME.matcher(t).lookingAt()) return false;   // डाक्टर ह्यानको सर्जरी: Dr. Han
         Matcher f = FINITE.matcher(t);   // the first clause: मुर्छा पर्नुभयो छिटो आउनुहोस्
         if (f.find()) t = t.substring(0, f.end()).trim();
         boolean first = FIRST_PERSON.matcher(t).find(), request = REQUEST.matcher(t).find(), copula = COPULA.matcher(t).find();
@@ -102,7 +105,7 @@ final class NeCalls {
         if (title.matches(BOSS)) return ASKS.matcher(t).find() || !copula && OVER.matcher(t).find();   // not सर जेम्स
         if (TO_ME.matcher(t).lookingAt() || WHAT_TO_DO.matcher(t).find()) return true;
         if (title.matches(YOUNG)) return false;   // भाइ स्कुल गयो: the plain verb is his
-        return !copula && (YOURS.matcher(t).lookingAt() || HAPPENED.matcher(t).lookingAt()) || WHERE_IS.matcher(t).lookingAt();
+        return !copula && (YOURS.matcher(t).lookingAt() && !HERS.matcher(t).find() || HAPPENED.matcher(t).lookingAt()) || WHERE_IS.matcher(t).lookingAt();
     }
 
     /** {@code ne} without the person it is said to at its end: Japanese leaves it out (धन्यवाद दिदी: ありがとうございます、お姉さん) */
