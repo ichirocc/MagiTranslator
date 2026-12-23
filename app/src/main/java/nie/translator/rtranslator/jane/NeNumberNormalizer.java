@@ -474,6 +474,8 @@ public final class NeNumberNormalizer {
     private static final String PART = "(शून्य|जिरो|एक|दुई|दुइ|तीन|तिन|आधा|[0-3])", GAP = "(?:\\s*-\\s*|\\s+)";
     private static final Pattern DOSE = Pattern.compile("(?<![\\u0900-\\u097F0-9.,:/-])" + PART + GAP + PART + GAP + PART + "(?:\\s*(चक्की|गोली|ट्याब्लेट|क्याप्सुल|चम्चा))?" + WORD_END + "(?!\\s*(?:नम्बर|कोठा|पटक|जना|वटा|दिन|बजे))");
 
+    private static final Pattern CLOCK = Pattern.compile("बजे|मिनेट|घण्टा|घन्टा"), DOSE_UNIT = Pattern.compile("चक्की|गोली|ट्याब्लेट|क्याप्सुल|चम्चा|पुरिया|पोका|थोपा|युनिट|एमएल|एमजी|मिलिलिटर|मिलिग्राम");
+
     /** एउटा, दुईवटा, आधा: how many; "" for none. एक alone was read as one o'clock, one day, one time */
     private static String pieces(String t) {
         Integer v = t.length() == 1 && isDigit(t.charAt(0)) ? Integer.valueOf(t) : word(t);
@@ -512,7 +514,7 @@ public final class NeNumberNormalizer {
             }
             if (run.isEmpty()) { more = m.find(); continue; }
             boolean medicine = MEDICINE_WORD.matcher(s).find(), count = few.isEmpty() && TAKE.matcher(s.substring(end)).find() && (medicine || run.size() > 1) || few.isEmpty() && medicine && run.size() > 1;
-            if (unit == null && !count) continue;
+            if (unit == null ? !count : CLOCK.matcher(unit).matches() && DOSE_UNIT.matcher(s.substring(end)).find()) continue;   // इन्सुलिन बिहान दस, बेलुका आठ बजे 6 युनिट: is the ten an hour?
             for (int[] r : run) {
                 if (r[2] == 1) continue;
                 String t = s.substring(r[0], r[1]);
@@ -523,8 +525,12 @@ public final class NeNumberNormalizer {
         return out.append(s, from, s.length()).toString();
     }
 
-    /** 205मा जानुहोस् was read as "go in the year 205", राति 205मा जानुहोस् as "at 20:55": going to a number of three digits, or a person in it, is a room */
-    private static final Pattern ROOM = Pattern.compile("(?<![0-9.,:/-]|(?:कोठा|नम्बर|रुम|वार्ड|बेड|सन्|साल)\\s)([1-9][0-9]{2})\\s*मा\\s+(?=जानु|जाउ|जाऊ|लैजा|सार्नु|सर्नु|हुनुहुन्छ)");
+    /**
+     * 205मा जानुहोस् was read as "go in the year 205", राति 205मा जानुहोस् as "at 20:55": to be told to go to a number of three digits, to bring somebody there, or a person in it, is a room.
+     * Not a price: ट्याक्सी 300मा जानुहुन्छ, यो 480मा लैजानुहोस्; a price often ends in 00 or 50, a room does not.
+     */
+    private static final Pattern ROOM = Pattern.compile("(?<![0-9.,:/-]|(?:कोठा|नम्बर|रुम|वार्ड|बेड|सन्|साल|कक्षा|गेट|रुट|हल|ब्लक)\\s)(?![1-9](?:00|50))([1-9][0-9]{2})\\s*मा\\s+(?=जानु(?!हुन्[छन])|जाउ|जाऊ|हुनुहुन्छ|(?<=लाई\\s[0-9]{3}\\s?मा\\s)(?:लैजा|सार्|सर्))");
+    private static final Pattern PRICE = Pattern.compile("ट्याक्सी|बस|गाडी|अटो|रिक्सा|भाडा|टिकट|सामान|रुपैयाँ|रुपियाँ|रुपिया|येन|पैसा|दाम|भाउ|मूल्य|मोल|छुट|सस्तो|मह[ँं]गो|किन्|बेच|बिक्री");
 
     /** उन्नाइस बीसको फरक (nineteen or twenty: next to no difference) was read as "29 and 22 are different" */
     private static final Pattern HARDLY = Pattern.compile("(?<![\\u0900-\\u097F0-9])(?:उन्नाइस|उन्नाईस|उनाइस|19)\\s*-?\\s*(?:बीस|बिस|20)\\s*(?:को|का)?\\s+(?=फरक)");
@@ -667,7 +673,8 @@ public final class NeNumberNormalizer {
             pos = spans.get(runEnd[k])[1];
             k = runEnd[k];
         }
-        return reading(degree(ROOM.matcher(out.append(s, pos, n).toString().replace(HAIR, "")).replaceAll("$1 नम्बर कोठामा ")));
+        String t = out.append(s, pos, n).toString().replace(HAIR, "");
+        return reading(degree(PRICE.matcher(t).find() ? t : ROOM.matcher(t).replaceAll("$1 नम्बर कोठामा ")));
     }
 
     /** राति 38.5 थियो was read as 夜中の1時45分, 36.5 as 36時5分: a body temperature whose degree is not said -> 38.5 डिग्री थियो */

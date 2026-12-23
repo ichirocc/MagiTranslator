@@ -201,7 +201,7 @@ public class FixedExpressionsTest {
             {"Insulin sáng 10, tối 8 đơn vị.", "Insulin buổi sáng tiêm 10 đơn vị, buổi tối tiêm 8 đơn vị."}, {"Sáng 12 đơn vị insulin nhé.", "Buổi sáng tiêm 12 đơn vị insulin nhé."},
             {"Buổi sáng 8 đơn vị, buổi tối 6 đơn vị.", "Buổi sáng 8 đơn vị, buổi tối 6 đơn vị."}, {"Trước ăn 1, sau ăn 2 viên.", "Trước ăn 1 viên, sau ăn 2 viên."},
             {"Sáng 2 viên, tối không uống.", "Sáng uống 2 viên, tối không uống."}, {"Sáng 40, tối 50 người.", "Sáng 40 người, tối 50 người."},
-            {"Sáng 2, chiều 3 lần đi tiểu.", "Sáng 2 lần, chiều 3 lần đi tiểu."}, {"Sáng 7, tối 6 giờ ăn cơm.", "Sáng 7 giờ, tối 6 giờ ăn cơm."}, {"Sáng 1, tối 1.", "Sáng 1, tối 1."},
+            {"Sáng 2, chiều 3 lần đi tiểu.", "Sáng 2 lần, chiều 3 lần đi tiểu."}, {"Sáng 7, tối 6 giờ ăn cơm.", "Sáng 7 giờ, tối 6 giờ ăn cơm."}, {"Sáng 1, tối 1.", "Sáng 1, tối 1."}, {"Sáng 12, chiều 3 giờ tiêm 10 đơn vị.", "Sáng 12, chiều 3 giờ tiêm 10 đơn vị."},
             {"Thuốc nước sáng 1, tối 1.", "Thuốc nước sáng 1, tối 1."}, {"Số hai không ba mươi lăm.", "Số hai không 35."}, {"Gọi một một năm phút nữa.", "Gọi một một năm phút nữa."},
             {"Về phòng ba năm năm.", "Về phòng 355."}, {"Phòng ba năm năm rồi chưa sửa.", "Phòng ba năm năm rồi chưa sửa."}, {"Oxy sáng nay 40,5.", "Oxy sáng nay 40,5."},
             {"Sáng nay 97 nhé, bây giờ 92.", "Sáng nay 97 nhé, bây giờ 92."}, {"Gọi số một một chín ngay đi!", "Hãy gọi số 119 ngay đi!"}})
@@ -837,7 +837,8 @@ public class FixedExpressionsTest {
         eq(String.valueOf(NeSpelling.size() > 600), "true", "the spelling table can be read");
         // दबाइ (medicine) was read as "to press"; pressing a button, a leg or a wound stays
         for (String[] p : new String[][]{{"दबाइ खानुभयो?", "दबाई खानुभयो?"}, {"दबाइको असर", "दबाईको असर"}, {"घाउमा दबाइ लगाउनुहोस्।", "घाउमा दबाई लगाउनुहोस्।"}, {"आमाको दबाई सकियो।", "आमाको दबाई सकियो।"},
-            {"बटन दबाई दिनुहोस्।", "बटन दबाइ दिनुहोस्।"}, {"बटन दबाइ खोल्नुहोस्।", "बटन दबाइ खोल्नुहोस्।"}, {"मेरो खुट्टा दबाई दिनुहोस्।", "मेरो खुट्टा दबाइ दिनुहोस्।"}, {"घाउमा कपडाले दबाई राख्नुहोस्।", "घाउमा कपडाले दबाइ राख्नुहोस्।"}, {"दबाइयो", "दबाइयो"}})
+            {"बटन दबाई दिनुहोस्।", "बटन दबाइ दिनुहोस्।"}, {"बटन दबाइ खोल्नुहोस्।", "बटन दबाइ खोल्नुहोस्।"}, {"मेरो खुट्टा दबाई दिनुहोस्।", "मेरो खुट्टा दबाइ दिनुहोस्।"}, {"घाउमा कपडाले दबाई राख्नुहोस्।", "घाउमा कपडाले दबाइ राख्नुहोस्।"}, {"दबाइयो", "दबाइयो"},
+            {"हातमा दबाई दिनुहोस्।", "हातमा दबाई दिनुहोस्।"}, {"घाउमा दबाई दिनुहोस्।", "घाउमा दबाई दिनुहोस्।"}, {"टेबलमा दबाई राख्नुहोस्।", "टेबलमा दबाई राख्नुहोस्।"}, {"दबाई रहेको छ?", "दबाई रहेको छ?"}, {"जोरले दबाई राख्नुहोस्।", "जोरले दबाइ राख्नुहोस्।"}})
             eq(NeSpelling.usual(p[0]), p[1], "spelling " + p[0]);
         eq(NeRequests.rewrite("किन गए हुन्छ?"), "किन गए हुन्छ?", "why");
         for (String[] p : new String[][]{{"家族と過ごしたいです。", "0"}, {"今日はごしたいです。", "1"}}) {

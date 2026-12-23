@@ -149,6 +149,7 @@ public final class ViNormalizer {
     private static final String TIME_OF_DAY = "(?<!\\p{L})(?:(?:buổi )?(?:sáng|trưa|chiều|tối|đêm)|(?:trước|sau)(?: khi)? (?:ăn|ngủ))(?: uống)? ", TAKEN = "(?:viên|đơn vị|gói|muỗng|thìa|ml|mg|giọt|lần|người|ly|cốc|bát|chén|ống|liều|giờ|phút|độ)";
     private static final Pattern BY_TIME = any(TIME_OF_DAY + "([0-9]+|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười)(?: (" + TAKEN + "))?(?!\\p{L}|[0-9:/%]|[.,][0-9])");
     private static final Pattern AND = any("\\s*(?:[,;]| và)?\\s*"), MEDICINE = any("(?<!\\p{L})(?:thuốc|uống)(?!\\p{L})"), DRINK = any("(?<!\\p{L})(?:nước|sữa|trà|cà phê|siro|si rô|bột|gói|canh|cháo|rượu|bia)(?!\\p{L})");
+    private static final Pattern CLOCK = any("giờ|phút"), DOSE_UNIT = any("(?<!\\p{L})(?:viên|đơn vị|gói|muỗng|thìa|ml|mg|giọt|ống|liều)(?!\\p{L})");
     private static final Pattern NOT_AT_NIGHT = any("^((?:buổi )?(?:sáng|trưa|chiều|tối)) (?=\\p{L}*[0-9]*\\p{L}* (?:viên|gói|lần|đơn vị|ml)(?!\\p{L})[^.!?]*(?:sáng|trưa|chiều|tối)(?: thì)? không uống)");
     /** Sáng 12 đơn vị, tối 10 đơn vị insulin was read as the morning of the 12th */
     private static final Pattern UNITS_AT = any("(?<!\\p{L})(?:buổi )?(sáng|trưa|chiều|tối)(?= [0-9]+ đơn vị(?!\\p{L}))"), INSULIN = any("(?<!\\p{L})insulin(?!\\p{L})"), INJECT = any("(?<!\\p{L})(?:tiêm|chích)(?!\\p{L})");
@@ -174,7 +175,7 @@ public final class ViNormalizer {
                 end = m.end();
                 more = m.find();
             }
-            if (run.size() < 2 || unit == null && !(few && MEDICINE.matcher(t).find() && !DRINK.matcher(t).find())) continue;
+            if (run.size() < 2 || (unit == null ? !(few && MEDICINE.matcher(t).find() && !DRINK.matcher(t).find()) : CLOCK.matcher(unit).matches() && DOSE_UNIT.matcher(t.substring(end)).find())) continue;   // Sáng 12, chiều 3 giờ tiêm 10 đơn vị: is the twelve an hour?
             for (int[] r : run) {
                 String n = t.substring(r[0], r[1]), d = DIGIT.containsKey(n.toLowerCase(Locale.ROOT)) ? DIGIT.get(n.toLowerCase(Locale.ROOT)).toString() : n.equalsIgnoreCase("mười") ? "10" : n;
                 b.append(t, from, r[0]).append(d.compareTo("4") > 0 || d.length() > 1 ? d : n).append(r[2] == 1 ? "" : " " + (unit == null ? "viên" : unit));   // tám đơn vị was read as 88 units a day
