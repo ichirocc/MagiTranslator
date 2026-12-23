@@ -72,6 +72,23 @@ public class HintWordsTest {
             {"vi", "ja", "Tôi đến từ Mông Cổ.", "Mông Cổ=モンゴル"},
             {"ja", "ne", "妻の姉と兄が来ました。", "妻の姉=जेठी सासू 兄=दाजु"},
             {"vi", "ja", "Chiếc ô tô màu đỏ và chiếc ô màu xanh.", "Chiếc ô tô=車 chiếc ô=傘"},
+            // asked not to do it; 飲まないで寝た is "without drinking"
+            {"ja", "ne", "水を飲まないでください。", "飲まないでください=नपिउनुहोस्"},
+            {"ja", "ne", "この薬は飲まないでね。", "薬は飲まないで=औषधि नखानुहोस्"},
+            {"ja", "ne", "何も飲まないで寝ました。", ""},
+            {"ja", "ne", "お風呂に入らないでください。", "お風呂に入らないでください=नुहाउनु हुँदैन"},
+            {"ja", "ne", "事故を起こさないで。", "事故を起こさないで=दुर्घटना नगर्नुहोस्"},
+            // the family
+            {"ne", "ja", "मेरो मामा आउनुभयो।", "मामा=おじさん"},
+            {"ne", "ja", "भाउजूलाई फोन गर्नुहोस्।", "भाउजू=義理の姉"},
+            {"ne", "ja", "बाजेको कोठामा लोग्ने मान्छे छ।", "बाजे=おじいさん लोग्ने मान्छे=男の人"},
+            {"vi", "ja", "Hôm qua thím tôi gọi điện đến.", "thím tôi=おば"},
+            {"ja", "ne", "おばさんが来ます。", "おばさん=काकी"},
+            {"ja", "ne", "この映画の主人公は看護師です。", ""},
+            {"ja", "ne", "ひげをそりましょう。", "ひげを=दाह्री"},
+            {"ja", "ne", "知らないおじさんが来ました。", "おじさん=काका"},
+            {"ja", "ne", "痛みを伴うけいれんです。", "けいれん=काँप्ने दौरा"},
+            {"ja", "ne", "いいすね。", ""},
             //magi.433: a hiragana word is not read inside a longer hiragana word, but is before a particle or ending
             {"ja", "ne", "しらみつぶしに探しました。", ""}, {"ja", "ne", "もやしました。", ""}, {"ja", "ne", "ねんざいです。", ""},
             {"ja", "ne", "もやしを買った。しらみがいる。ねんざした。", "もやし=भटमासको टुसा しらみ=जुम्रा ねんざ=मर्केको चोट"},
@@ -84,6 +101,16 @@ public class HintWordsTest {
             {"vi", "ja", "Tôi mặc áo măng tô.", ""},
             {"vi", "ja", "Tôi ăn măng.", "măng=たけのこ"},
             {"vi", "ja", "Tôi ăn măng cụt.", "măng cụt=マンゴスチン"},
+            // words of an emergency, illnesses and treatments
+            {"ja", "ne", "救急車を呼んでください。", "救急車=एम्बुलेन्स"}, {"ja", "ne", "最近息切れが多いです。", "息切れ=सास फुल्ने"}, {"ja", "ne", "時々幻覚があります。", "幻覚=मतिभ्रम"},
+            {"ja", "ne", "人工呼吸器を使います。", "人工呼吸器=भेन्टिलेटर"}, {"ja", "vi", "人工呼吸をします。", "人工呼吸=hô hấp nhân tạo"}, {"ja", "vi", "地震です！", "地震=động đất"},
+            {"ja", "ne", "人工透析を受けます。", "人工透析=डायलाइसिस"}, {"ja", "ne", "肺炎球菌の話です。", ""},
+            {"ne", "ja", "बुबालाई टीबी भएको छ।", "टीबी=結核"}, {"ne", "ja", "डेंगु ज्वरो आयो।", "डेंगु ज्वरो=デング熱"}, {"ne", "ja", "भुइँचालो आयो!", "भुइँचालो=地震"},
+            {"vi", "ja", "Bà đi chạy thận.", "chạy thận=透析"}, {"vi", "ja", "Ông bị sốc phản vệ.", "sốc phản vệ=アナフィラキシーショック"}, {"vi", "ja", "Cháu bị thuỷ đậu.", "thuỷ đậu=水ぼうそう"},
+            // months of the Nepali calendar (फागुन १५ गते came back as "May 15"), words lost in short sentences
+            {"ne", "ja", "फागुन १५ गते बिहे छ।", "फागुन=ファグン月"}, {"ne", "ja", "अर्को कात्तिकमा घर जान्छु।", "कात्तिक=カルティク月"}, {"ne", "ja", "पुस्तक पढ्छु।", ""},
+            {"ne", "ja", "बाहुलामा हात छिराउनुहोस्।", "बाहुला=袖"}, {"ne", "ja", "एक्कासि रिंगटा लाग्यो।", "एक्कासि=急に"}, {"ne", "ja", "डाक्टरको पुर्जी ल्याउनुभयो?", "डाक्टरको पुर्जी=処方箋"},
+            {"vi", "ja", "Thay tã quần cho ông nhé.", "tã quần=パンツ式おむつ"}, {"vi", "ja", "Tã dán ở đâu?", "Tã dán=テープ式おむつ"},
             {"ja", "ne", "", ""},
             {"en", "ja", "a fork", ""},
         };
@@ -99,6 +126,13 @@ public class HintWordsTest {
         nang.add(Glossary.Term.hint("cái nạng", "松葉杖"));
         eq(String.valueOf(HintWords.add("vi", "ja", "Cái nạng bị gãy.", nang).size()), "1", "vi glossary term in another case");
         eq(HintWords.viTone("Hoà KHOẺ thuỷ quả"), "Hòa KHỎE thủy quả", "old tone placement");
+        // a glossary term inside a longer word of the table gives way to that word; elsewhere in the sentence it stays
+        List<Glossary.Term> inner = new ArrayList<>();
+        inner.add(Glossary.Term.hint("体温", "शरीरको तापक्रम"));
+        eq(HintWords.add("ja", "ne", "体温計です。", inner).toString(), "[体温計=थर्मोमिटर?]", "体温 inside 体温計");
+        eq(HintWords.add("ja", "ne", "体温計で体温を測ります。", inner).toString(), "[体温=शरीरको तापक्रम?, 体温計=थर्मोमिटर?]", "体温 also on its own");
+        eq(HintWords.add("ja", "ne", "体温を測ります。", inner).toString(), "[体温=शरीरको तापक्रम?]", "体温 on its own");
+        eq(String.valueOf(inner.size()), "1", "the caller's list is left as it was");
         StringBuilder many = new StringBuilder();
         for (String w : new String[]{"松葉杖", "補聴器", "絆創膏", "綿棒", "毛布", "電球", "財布", "体温計", "救急箱", "太もも"}) many.append(w).append("、");
         eq(String.valueOf(HintWords.add("ja", "ne", many.toString(), null).size()), String.valueOf(HintWords.MAX), "no more than " + HintWords.MAX);

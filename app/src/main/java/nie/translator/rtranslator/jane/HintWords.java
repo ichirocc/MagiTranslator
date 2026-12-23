@@ -26,8 +26,8 @@ public final class HintWords {
 
     static final int MAX = 8;
     private static final String RESOURCE = "/jane/hint_words.tsv";
-    // 今日銀行に行く: the word before is a time word, so 銀行 is a word of its own
-    private static final String TIME = "今日|明日|昨日|毎日|今朝|毎朝|今晩|毎晩|昨夜|今夜|午前|午後|先日|今週|先週|来週|毎週|今月|先月|来月|今年|去年|来年|時|分|頃|前|後|回|度";
+    // 今日銀行に行く, 最近息切れが多い: the word before is a time word or an adverb, so 銀行 is a word of its own
+    private static final String TIME = "今日|明日|昨日|毎日|今朝|毎朝|今晩|毎晩|昨夜|今夜|午前|午後|先日|今週|先週|来週|毎週|今月|先月|来月|今年|去年|来年|最近|時々|普段|突然|全部|全然|一応|実際|夕方|夜中|深夜|早朝|昼間|日中|当日|翌日|翌朝|週末|平日|時|分|頃|前|後|回|度";
     // 森さん, 桃ちゃん, アリさん: a name, not the wood, the peach or the ant
     private static final String TITLE = "さん|さま|様|氏|君|くん|ちゃん|殿|先生";
     //magi.433: a form all in hiragana is a word of its own only next to a non-hiragana letter or a particle / verb ending
@@ -44,8 +44,14 @@ public final class HintWords {
 
     private static final class Word {
         final String key, target;
-        final Pattern p;
-        Word(String key, String target, Pattern p) { this.key = key; this.target = target; this.p = p; }
+        private final String lang, form;
+        private volatile Pattern p;   // made when the word is first met: a sentence has a few of the 1,700 words
+        Word(String lang, String form, String target) { this.lang = lang; this.form = form; this.key = HintWords.key(lang, form); this.target = target; }
+        Matcher in(CharSequence text) {
+            Pattern q = p;
+            if (q == null) p = q = pattern(lang, form);
+            return q.matcher(text);
+        }
     }
 
     private static volatile Map<String, List<Word>> words;   // "ja>ne": longest first
@@ -61,15 +67,27 @@ public final class HintWords {
         String key = key(src, t);
         // a span that is a term already (車椅子) is not read again for a shorter word (椅子)
         //magi.433: found the way the words are matched (Cái nạng = cái nạng), not case-sensitive
-        if (terms != null) for (Glossary.Term g : terms) {
-            String gk = key(src, Normalizer.normalize(g.source, Normalizer.Form.NFC));
-            for (int i = gk.isEmpty() ? -1 : key.indexOf(gk); i >= 0; i = key.indexOf(gk, i + gk.length())) blank(work, i, Math.min(work.length(), i + gk.length()));
+        // a term inside a longer word of the table (体温 in 体温計, भटमास in भटमासको टुसा) gives way to that word
+        if (terms != null) {
+            List<Glossary.Term> kept = new ArrayList<>(terms.size());
+            for (Glossary.Term g : terms) {
+                String gk = key(src, Normalizer.normalize(g.source, Normalizer.Form.NFC));
+                List<int[]> longer = gk.isEmpty() ? Collections.emptyList() : longerWords(list, key, gk, src.equals("vi") ? viTone(t) : t);
+                boolean own = longer.isEmpty();
+                for (int i = gk.isEmpty() ? -1 : key.indexOf(gk); i >= 0; i = key.indexOf(gk, i + gk.length())) {
+                    if (inside(longer, i, i + gk.length())) continue;
+                    own = true;
+                    blank(work, i, Math.min(work.length(), i + gk.length()));
+                }
+                if (own) kept.add(g);
+            }
+            if (kept.size() < terms.size()) terms = kept;
         }
         List<int[]> at = new ArrayList<>();
         List<Glossary.Term> found = new ArrayList<>();
         for (Word w : list) {
             if (!key.contains(w.key)) continue;   // cheap test before the regex
-            Matcher m = w.p.matcher(work);
+            Matcher m = w.in(work);
             if (!m.find()) continue;
             at.add(new int[]{m.start(), found.size()});
             found.add(Glossary.Term.hint(t.substring(m.start(), m.end()), w.target));   //magi.433: as written
@@ -80,6 +98,22 @@ public final class HintWords {
         List<Glossary.Term> out = terms == null ? new ArrayList<>() : new ArrayList<>(terms);
         for (int[] a : at.subList(0, Math.min(MAX, at.size()))) out.add(found.get(a[1]));
         return out;
+    }
+
+    /** the places of the table's words that contain the term {@code gk} and are longer than it */
+    private static List<int[]> longerWords(List<Word> list, String key, String gk, String text) {
+        List<int[]> at = new ArrayList<>();
+        for (Word w : list) {
+            if (w.key.length() <= gk.length()) break;   // longest first
+            if (!w.key.contains(gk) || !key.contains(w.key)) continue;
+            for (Matcher m = w.in(text); m.find(); ) at.add(new int[]{m.start(), m.end()});
+        }
+        return at;
+    }
+
+    private static boolean inside(List<int[]> spans, int from, int to) {
+        for (int[] s : spans) if (s[0] <= from && to <= s[1] && s[1] - s[0] > to - from) return true;
+        return false;
     }
 
     /** what the cheap test compares: Vietnamese without case, ँ/ं as one (they are interchangeable in nepaliWord) */
@@ -130,7 +164,7 @@ public final class HintWords {
     private static void put(Map<String, List<Word>> w, String way, String forms, String target) {
         if (forms.equals("-") || target.equals("-")) return;
         String lang = way.substring(0, 2);
-        for (String f : forms.split("\\|")) w.computeIfAbsent(way, k -> new ArrayList<>()).add(new Word(key(lang, f), target, pattern(lang, f)));
+        for (String f : forms.split("\\|")) w.computeIfAbsent(way, k -> new ArrayList<>()).add(new Word(lang, f, target));
     }
 
     /** The word on its own: 椅子 not in 車椅子, スイカ not in スイカズラ, 桃 not in 桃さん, đùi not in a longer word. */
@@ -145,6 +179,11 @@ public final class HintWords {
         String first = form.substring(0, 1), last = form.substring(form.length() - 1);
         String before = HAN.matcher(first).matches() ? "(?:(?<!\\p{IsHan})|(?<=" + TIME + "))" : KATAKANA.matcher(first).matches() ? "(?<![\\u30A1-\\u30FA・ー])" : HIRAGANA_WORD.matcher(form).matches() ? HIRA_BEFORE : "";
         String after = HAN.matcher(form).matches() ? "(?!\\p{IsHan}|" + TITLE + ")" : HAN.matcher(last).matches() ? "(?!\\p{IsHan})" : KATAKANA.matcher(last).matches() ? "(?![\\u30A1-\\u30FA・ー]|" + TITLE + ")" : HIRAGANA_WORD.matcher(form).matches() ? "(?:" + HIRA_AFTER + ")" : "";
+        // 飲まないで(ください) asks not to; 飲まないで寝た is "without drinking"
+        if (form.endsWith("ないで")) after = "(?:ください|下さい|(?=ね|よ|[。！!」]|$))";
+        // ひげを(そる) ends with its particle; a long word is no part of another one, whatever stands beside it (伴うけいれん, 長くしゃっくり, 知らないおじさん)
+        else if (HIRAGANA_WORD.matcher(form).matches() && (form.length() > 3 || form.endsWith("を"))) after = "";
+        if (HIRAGANA_WORD.matcher(form).matches() && form.length() > 3) before = "";
         return Pattern.compile(before + q + after);
     }
 }
