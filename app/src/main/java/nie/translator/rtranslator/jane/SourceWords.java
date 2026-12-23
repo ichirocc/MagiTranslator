@@ -48,7 +48,10 @@ final class SourceWords {
             {Pattern.compile(START + "(खा|ला|लि|जा(?=न्न" + LAST + "))न्न[ँं]?" + END + "(?!\\s+सक)"), "$1ँदिनँ"},
             {Pattern.compile(START + "(खा|जा|ला|लि)न्नौ([ँं]?)" + END), "$1ँदैनौ$2"},
             {Pattern.compile(START + "भाउ(?=(?:को|मा|ले)?" + END + ")(?!\\s+खोज)"), "मूल्य"},   // यसको भाउ कति हो?: read as a space
-            {Pattern.compile(START + "अबेरसम्म" + END), "ढिलासम्म"},
+            {Pattern.compile(START + "अबेर\\s*सम्म" + END), "ढिलासम्म"},
+            {Pattern.compile(START + "अबेर" + END), "ढिलो"},   // late: read as "soon", "the day before yesterday"
+            // यो काम मबाट हुन्न: I cannot do it; read as "it is not my job"
+            {Pattern.compile(START + "मबाट((?:\\s+(?:यो|त्यो|यति|यस्तो))?)\\s+(?:हुन्न|हुँदैन|हुदैन|हुन\\s+सक्दैन)(?=" + LAST + ")"), "म$1 गर्न सक्दिनँ"},
             // कति खेर आउनुहुन्छ?: at what time; खेर is also "wasted"
             {Pattern.compile("(?<=" + START + "(?:औषधि|दवाई)\\s)(?:कतिखेर|कति\\s+खेर)" + END), "कहिले"},
             {Pattern.compile(START + "(?:कतिखेर|कति\\s+खेर(?!\\s+(?:गयो|गएको|फाल)))(?=(?:सम्म|देखि|तिर|को)?" + END + "[^।.!?,\\n]*\\?)"), "कति बजे"},

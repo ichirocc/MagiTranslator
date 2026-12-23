@@ -13,7 +13,7 @@ public final class NePunctuation {
     private static final String L = "(?<![\\u0900-\\u0963\\u0966-\\u097F])", R = "(?![\\u0900-\\u0963\\u0966-\\u097F])";
     // counted on 70,043 subtitle lines without their marks (17,135 of them questions): 90% of the lines marked "?" were questions, 53% of the questions got one
     private static final Pattern QUESTION = Pattern.compile(
-            L + "(?:के|कहाँ|कता|किन|कति|कसरी|कुन|कस्तो|कस्ती|कस्ता|कसको|कसलाई|कसले|कोसँग|कतिवटा|कतिजना|केको|केले|कहाँबाट|कहिलेदेखि)" + R
+            L + "(?:के|कहाँ|कता|किन|कति|कसरी|कुन|कस्तो|कस्ती|कस्ता|कसको|कसलाई|कसले|कोस[ँं]ग|कतिवटा|कतिजना|केको|केले|कहाँबाट|कहिलेदेखि)" + R
                     + "|" + L + "कहिले(?!\\s+(?:पनि|काहीँ|काहीं|कहिले))" + R + ".*(?:छ|हो|यो|ला|एको|ने)$"
                     + "|\\sको\\s+(?:हो|हुन्|हुनुहुन्छ|थियो)$|\\sकि$|चाहनुहुन्छ$"
                     // खोलिदिन सक्नुहुन्छ, खोलिदिनुहुन्छ (nobody named who does it), खोलिदिनु मिल्छ: a request
@@ -27,7 +27,7 @@ public final class NePunctuation {
                     + "|" + L + "(?:कति|कस्तो)\\s+(?:न?राम्रो|ठूलो|सुन्दर|मिठो|मीठो|अनौठो|अचम्म|डरलाग्दो|लाजमर्दो|झ्याउ|वाहियात|प्यारो|रमाइलो|दुखदायी|मजा|सस्तो|चिसो|भोक|असल|खुशी)(?:\\s+\\S+)?" + NO_VERB);
     // के तपाईं ...: a yes/no question, also about knowing and understanding
     private static final Pattern YES_NO = Pattern.compile("^के\\s+(?:तपाईं|तपाईँ|हजुर|तिमी|म|मैले|हामी|हामीले|यहाँ|यो|त्यो|यसमा|त्यहाँ|कोही)(?:ले|लाई|को|सँग)?\\s(?!.*(?:थाहा\\s+(?!छ(?:\\s|$))|भनेर))");
-    private static final Pattern HAS_END = Pattern.compile("[।॥?？!！.]\\s*$");
+    private static final Pattern HAS_END = Pattern.compile("[।॥?？!！.:;,…][\\s\"'”’)]*$");
 
     public static String restore(String ne) {
         if (ne == null) return null;

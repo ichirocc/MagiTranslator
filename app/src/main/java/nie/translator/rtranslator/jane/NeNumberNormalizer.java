@@ -358,7 +358,7 @@ public final class NeNumberNormalizer {
                 k = Math.max(numAt, last[0]);   // not a clock, not a whole number: the words stay (no 2.25, no "1.5 सय")
                 continue;
             }
-            int lone = loneHundred(tok, joined, k, last);
+            int lone = Math.max(loneHundred(tok, joined, k, last), loneThousand(tok, joined, k, last));
             if (lone > 0) { repl[k] = String.valueOf(lone); runEnd[k] = last[0]; k = last[0]; continue; }
             if (number(tok[k]) == null && attachedNumber(tok[k]) == null) continue;
             last[0] = -1;
@@ -434,10 +434,25 @@ public final class NeNumberNormalizer {
     /** सय 18: one hundred and eighteen with एक left out (speech recognition writes what is said), its last word in end[0]; -1 when it is something else (सय 2 सय: one or two hundred) */
     private static int loneHundred(String[] tok, boolean[] joined, int k, int[] end) {
         if (k >= tok.length || !tok[k].equals("सय") || !at(tok, joined, k + 1).matches("[0-9]{1,2}") || scale(at(tok, joined, k + 2)) > 0) return -1;
-        String before = k > 0 && joined[k] ? tok[k - 1] : "";
-        if (number(before) != null || halfWord(before) != null || fractionQuarters(before) != 0 || MANY.contains(before)) return -1;
+        if (counted(tok, joined, k)) return -1;
         end[0] = k + 1;
         return 100 + Integer.parseInt(tok[k + 1]);
+    }
+
+    /** हजार 5 सय: one thousand five hundred, said without एक and read as 500; -1 when it is something else */
+    private static int loneThousand(String[] tok, boolean[] joined, int k, int[] end) {
+        if (!tok[k].equals("हजार") || counted(tok, joined, k)) return -1;
+        int[] to = {-1};
+        int rest = small(tok, joined, k + 1, to);
+        if (rest < 100 || scale(at(tok, joined, to[0] + 1)) > 0) return -1;
+        end[0] = to[0];
+        return 1000 + rest;
+    }
+
+    /** the scale word k has its number, or केही, करिब, in front of it */
+    private static boolean counted(String[] tok, boolean[] joined, int k) {
+        String before = k > 0 && joined[k] ? tok[k - 1] : "";
+        return number(before) != null || halfWord(before) != null || fractionQuarters(before) != 0 || scale(before) > 0 || MANY.contains(before);
     }
 
     /** the value of a whole number of at most three digits from word k (एक सय चालीस = 140), its last word in end[0]; -1 when there is none */
