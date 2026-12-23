@@ -10,6 +10,13 @@ public class NanoViCheckTest {
     public static void main(String[] a) {
         eq("ja->vi ok", NanoViCheck.checkJaToVi("3時に来てください。", "Hãy đến lúc 3 giờ."), true);
         eq("ja->vi number lost", NanoViCheck.checkJaToVi("3時に来てください。", "Hãy đến lúc ba giờ."), false);
+        //magi.438: 1 + counter + ずつ is "one by one", not a number
+        eq("numbers 1文ずつ", NanoViCheck.numbers("次の文を1文ずつ入れてください。", "Hãy nhập từng câu một."), true);
+        eq("numbers 1つずつ", NanoViCheck.numbers("1つずつ取ってください。", "Hãy lấy từng cái một."), true);
+        eq("numbers 1人ずつ", NanoViCheck.numbers("1人ずつ入ってください。", "Từng người một vào nhé."), true);
+        eq("numbers 10文ずつ still checked", NanoViCheck.numbers("10文ずつ入れて。", "Nhập mỗi lần mười câu."), false);
+        eq("numbers 1時 still checked", NanoViCheck.numbers("1時に来て。", "Đến lúc một giờ."), false);
+        eq("numbers 21個ずつ still checked", NanoViCheck.numbers("21個ずつ配る。", "Phát mỗi người hai mươi mốt cái."), false);
         eq("ja->vi fullwidth digit", NanoViCheck.checkJaToVi("３時に来てください。", "Hãy đến lúc 3 giờ."), true);
         eq("ja->vi negation ok", NanoViCheck.checkJaToVi("薬を飲まないでください。", "Đừng uống thuốc."), true);
         eq("ja->vi negation lost", NanoViCheck.checkJaToVi("薬を飲まないでください。", "Hãy uống thuốc."), false);

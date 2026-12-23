@@ -74,10 +74,15 @@ public final class NanoViCheck {
         return b.toString();
     }
 
+    /** 1 + a counter + ずつ (1文ずつ, 1つずつ, 1人ずつ): "one by one", written without the digit */
+    static final java.util.regex.Pattern ONE_BY_ONE = java.util.regex.Pattern.compile("(?<![0-9.,])1(?=[^0-9\\s]{0,2}ずつ)");
+
     /** every number written in digits in the source is in the answer */
     public static String numbers(String src, String out) {
         String o = halfDigits(out);
-        Matcher m = DIGITS.matcher(halfDigits(src));
+        //magi.438 (device 12-23 17:05): 「1文ずつ」 is "từng câu một" (one by one), not the number 1: both answers were
+        //rejected and HY-MT took 278 s
+        Matcher m = DIGITS.matcher(ONE_BY_ONE.matcher(halfDigits(src)).replaceAll(""));
         while (m.find()) if (!o.contains(m.group())) return "rejected (number " + m.group() + " lost)";
         return "ok";
     }

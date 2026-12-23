@@ -413,7 +413,10 @@ public class ModelManagerFragment extends Fragment {
                         global.updateLanguagesAndResources(new Translator.GeneralListener() {
                             @Override
                             public void onSuccess() {
-                                dialog.cancel();
+                                //magi.438 (device 12-23 16:13:10): the screen was closed while the models loaded;
+                                //cancelling its dialog then crashed the app (view not attached to window manager)
+                                if (!isAdded() || activity.isFinishing() || activity.isDestroyed()) return;
+                                if (dialog.isShowing()) dialog.cancel();
                                 if (activity instanceof SettingsActivity) {
                                     ((SettingsActivity) activity).startFragment(SettingsActivity.SETTINGS_FRAGMENT, null);
                                 } else if (activity instanceof AccessActivity) {
