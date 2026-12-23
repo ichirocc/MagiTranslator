@@ -311,7 +311,7 @@ public final class NeNumberNormalizer {
 
     /**
      * A half or a quarter whose unit is not said. साढे with 35 to 42 is a temperature: साढे सैंतीसभन्दा माथि was read as "above 35/150" -> 37.5भन्दा.
-     * Up to twelve with an ending of time it is the clock: साढे आठमा was read as 5:30 -> 8:30मा; but सुगर साढे सातमा झर्यो is a value. साढे बाह्र किलो (18キロ) -> 12.5 किलो.
+     * Up to twelve with an ending of time it is the clock: साढे आठमा was read as 5:30 -> 8:30मा; but सुगर साढे सातमा झर्यो is a value ({@link #valued}). साढे बाह्र किलो (18キロ) -> 12.5 किलो.
      * साढे तीनभन्दा बढी (read as "more than a third") is a value, साढे तीनभन्दा अगाडि the clock. Null for anything else (साढे तीन जना, साढे चालीस वर्ष).
      */
     private static String unsaid(String n, int q, String after, boolean value) {
@@ -333,10 +333,13 @@ public final class NeNumberNormalizer {
         return (number(at(tok, joined, to)) != null || halfWord(at(tok, joined, to)) != null) && unitOrScale(unit) && !unit.startsWith("बजे");
     }
 
-    /** something measured stands before word k and rises or falls to it: सुगर साढे सातमा झर्यो */
-    private static boolean rises(String[] tok, int k, int verb) {
-        if (verb >= tok.length || !tok[verb].matches("(?:झर|झार|पुग|पुर|बढ|घट|ओर्ल|उक्ल|खस).*")) return false;
-        for (int i = 0; i < k; i++) if (tok[i].matches("(?:सुगर|चिनी|तौल|वजन|हिमोग्लोबिन|प्रेसर|अक्सिजन|तापक्रम|तापमान|ज्वरो|दाम|भाउ|मूल्य).*")) return true;
+    /**
+     * The half before word verb is a value, no clock: सुगर साढे सातमा झर्यो, अक्सिजन साढे दुईमा छ. Pulse, pressure and temperature are never so small
+     * (ज्वरो साढे सातमा झर्यो: at 7:30), and सुगर साढे आठमा नाप्नुहोस् is the time to measure.
+     */
+    private static boolean valued(String[] tok, int k, int verb) {
+        if (verb >= tok.length || !tok[verb].matches("(?:झर|झार|पुग|पुर|बढ|घट|ओर्ल|उक्ल|खस|अड).*|छ|छन्|थियो|भयो")) return false;
+        for (int i = 0; i < k; i++) if (tok[i].matches("(?:सुगर|चिनी|तौल|वजन|हिमोग्लोबिन|अक्सिजन|दाम|भाउ|मूल्य).*")) return true;
         return false;
     }
 
@@ -369,9 +372,12 @@ public final class NeNumberNormalizer {
     private static final String A_DIGIT = "(?:शून्य|जिरो|एक|दुई|तीन|चार|पाँच|छ|सात|आठ|नौ|[0-9])";
     private static final Pattern ONE_BY_ONE = Pattern.compile("(?<![\\u0900-\\u097F0-9.,:/-])" + A_DIGIT + "(?:\\s+" + A_DIGIT + "){2,10}(?=(?:को|मा|लाई|बाट|ले|मै)?(?![\\u0900-\\u0963\\u0970-\\u097F0-9.:/-]))");
 
+    /** what makes digits said one by one a number: the word in front (कोठा, नम्बर) or behind (119मा फोन, 203को बिरामी) */
+    private static final Pattern CALLED = Pattern.compile("(?:कोठा|रुम|नम्बर|फोन|बेड|वार्ड)\\s+$"), CALLS = Pattern.compile("^(?:मा|को|बाट|लाई)?\\s*(?:फोन|कल|डायल|नम्बर|कोठा|बिरामी|घण्टी|बेल)");
+
     /**
      * एक एक नौमा फोन गर्नुहोस् -> 119मा, कोठा दुई शून्य तीन -> 203: digits said one by one were read as "one person each", "the room of 2 and 0 and 3".
-     * Only with a zero in them, 1 1 9, or after room and number; एक दुई तीन, तीन चार पाँच जना count or guess.
+     * Only of a room or a call: औषधि एक शून्य एक is a dose (one in the morning, none at noon, one in the evening), एक दुई तीन and तीन दुई एक count.
      */
     private static String oneByOne(String s) {
         java.util.regex.Matcher m = ONE_BY_ONE.matcher(s);
@@ -380,7 +386,6 @@ public final class NeNumberNormalizer {
         while (m.find()) {
             String[] w = m.group().split("\\s+");
             StringBuilder d = new StringBuilder();
-            boolean rising = true;
             for (String t : w) d.append(isDigit(t.charAt(0)) ? t : t.equals("जिरो") ? "0" : String.valueOf(DIGITS.indexOf(t)));
             int end = m.end();
             if (w[w.length - 1].equals("छ") && (end == s.length() || !s.substring(end).matches("(?s)(?:को|मा|लाई|बाट|ले).*"))) {   // the last छ is "is"
@@ -388,9 +393,13 @@ public final class NeNumberNormalizer {
                 end = m.start() + m.group().lastIndexOf("छ");
                 while (end > m.start() && Character.isWhitespace(s.charAt(end - 1))) end--;
             }
-            for (int i = 1; i < d.length(); i++) rising &= d.charAt(i) == d.charAt(i - 1) + 1;
-            String before = s.substring(Math.max(0, m.start() - 14), m.start()), after = s.substring(end).trim();
-            boolean number = d.indexOf("0") >= 0 || d.toString().equals("119") || before.matches("(?s).*(?:कोठा|रुम|नम्बर|फोन)\\s+") && !rising;
+            boolean up = true, down = true;
+            for (int i = 1; i < d.length(); i++) {
+                up &= d.charAt(i) == d.charAt(i - 1) + 1;
+                down &= d.charAt(i) == d.charAt(i - 1) - 1;
+            }
+            String after = s.substring(end).trim();
+            boolean number = d.toString().equals("119") || !up && !down && (CALLED.matcher(s.substring(0, m.start())).find() || CALLS.matcher(after).find());
             if (d.length() < 3 || !number || unitOrScale(after.isEmpty() ? null : after)) continue;
             b.append(s, from, m.start()).append(d);
             from = end;
@@ -417,7 +426,7 @@ public final class NeNumberNormalizer {
             int j = i;
             while (j < n && wordChar(s.charAt(j))) j++;
             String t = s.substring(i, j);
-            b.append(apart(t, before, first, s.startsWith(" दशक", j)));
+            b.append(apart(t, before, first, s.substring(j, Math.min(n, j + 12))));
             first = before;
             before = t;
             i = j;
@@ -425,8 +434,12 @@ public final class NeNumberNormalizer {
         return b.toString();
     }
 
-    private static String apart(String t, String before, String first, boolean decade) {
-        if (word(t) != null || scale(t) > 0) return t;
+    /** बिसको असर: the effect of a poison, असिको धार: the edge of a sword; no 20 and no 80 */
+    private static final Pattern OTHER_WORD = Pattern.compile("^(?:बिसको (?:असर|प्रभाव|औषध|लक्षण|कारण|मात्रा|सेवन)|असिको (?:धार|म्यान)|बिसले(?![\\u0900-\\u097F]))");
+
+    private static String apart(String t, String before, String first, String after) {
+        if (word(t) != null || scale(t) > 0 || OTHER_WORD.matcher(t + after).find()) return t;
+        boolean decade = after.startsWith(" दशक");
         boolean fraction = fractionQuarters(before) != 0 || halfWord(before) != null, scaled = scale(before) > 0 && (number(first) != null || halfWord(first) != null) || attachedNumber(before) != null;
         for (int h = t.length() - 2; h > 0; h--) {
             String head = t.substring(0, h), rest = t.substring(h);
@@ -448,8 +461,71 @@ public final class NeNumberNormalizer {
         return t;
     }
 
+    private static final String TIME_OF_DAY = "(?<![\\u0900-\\u097F])(बिहान|दिउँसो|दिउसो|बेलुका|साँझ|राति)\\s+", WORD_END = "(?![\\u0900-\\u0963\\u0970-\\u097F0-9.:/-])";
+    private static final String TAKEN = "(?:चक्की|गोली|ट्याब्लेट|क्याप्सुल|चम्चा|पुरिया|पोका|थोपा|युनिट|एमएल|एमजी|मिलिलिटर|मिलिग्राम|जना|मान्छे|बिरामी|पटक|चोटि|कप|गिलास|बजे|मिनेट|घण्टा|घन्टा|किलो|लिटर|ग्राम|प्रतिशत|डिग्री|वटा|ओटा)";
+    private static final Pattern AMOUNT = Pattern.compile(TIME_OF_DAY + "([0-9]+(?:\\.[0-9]+)?|[\\u0900-\\u0963\\u0970-\\u097F]+?)(?:\\s*(" + TAKEN + "))?" + WORD_END);
+    private static final Pattern AND = Pattern.compile("\\s*(?:[,;]|र|अनि)?\\s*"), MEDICINE_WORD = Pattern.compile("औषधि|औषधी|दबाइ|दबाई|ओखती|चक्की|गोली|ट्याब्लेट|क्याप्सुल");
+    private static final Pattern TAKE = Pattern.compile("^\\s*(?:मात्र\\s+|गरेर\\s+|गरी\\s+)?(?:खान|खाने|खाउ|खुवा|लिन|लिने|लिउ|दिनु|दिने)");
+    private static final String PART = "(शून्य|जिरो|एक|दुई|दुइ|तीन|तिन|आधा|[0-3])", GAP = "(?:\\s*-\\s*|\\s+)";
+    private static final Pattern DOSE = Pattern.compile("(?<![\\u0900-\\u097F0-9.,:/-])" + PART + GAP + PART + GAP + PART + "(?:\\s*(चक्की|गोली|ट्याब्लेट|क्याप्सुल|चम्चा))?" + WORD_END + "(?!\\s*(?:नम्बर|कोठा|पटक|जना|वटा|दिन|बजे))");
+
+    /** एउटा, दुईवटा, आधा: how many; "" for none. एक alone was read as one o'clock, one day, one time */
+    private static String pieces(String t) {
+        Integer v = t.length() == 1 && isDigit(t.charAt(0)) ? Integer.valueOf(t) : word(t);
+        return t.equals("आधा") ? t : v == null || v < 1 || v > 4 ? "" : v == 1 ? "एउटा" : new String[]{"दुई", "तीन", "चार"}[v - 2] + "वटा";
+    }
+
+    /**
+     * Amounts told by the time of the day. यो औषधि बिहान 1, बेलुका 1 खानुहोस् was read as "take it at one in the morning and at one in the evening" -> बिहान एउटा, बेलुका एउटा.
+     * When only the last has its unit, the others get it: बिहान 1, बेलुका 2 चक्की; इन्सुलिन बिहान दस, बेलुका आठ युनिट; बिहान 40, बेलुका 50 जना थिए.
+     * औषधि एक शून्य एक (one in the morning, none at noon, one in the evening) was read as "one each".
+     */
+    private static String amounts(String s) {
+        java.util.regex.Matcher m = DOSE.matcher(s);
+        if (m.find() && (m.group().contains("-") || m.group().matches(".*(?:शून्य|जिरो|0).*")) && !CALLED.matcher(s.substring(0, m.start())).find()
+                && (MEDICINE_WORD.matcher(s).find() || TAKE.matcher(s.substring(m.end())).find())) {
+            StringBuilder b = new StringBuilder();
+            for (int i = 1; i <= 3; i++) {
+                String many = m.group(4) == null || pieces(m.group(i)).isEmpty() ? pieces(m.group(i)) : m.group(i) + " " + m.group(4);
+                if (!many.isEmpty()) b.append(b.length() > 0 ? ", " : "").append(new String[]{"बिहान", "दिउँसो", "बेलुका"}[i - 1]).append(' ').append(many);
+            }
+            if (b.length() > 0) s = s.substring(0, m.start()) + b + s.substring(m.end());
+        }
+        StringBuilder out = new StringBuilder();
+        int from = 0;
+        m = AMOUNT.matcher(s);
+        for (boolean more = m.find(); more; ) {
+            List<int[]> run = new ArrayList<>();   // start and end of each number, 1 when it has its unit
+            String unit = null, few = "";
+            int end = m.start();
+            while (more && (run.isEmpty() || AND.matcher(s.substring(end, m.start())).matches()) && number(m.group(2)) != null | m.group(2).equals("आधा")) {
+                unit = m.group(3);
+                run.add(new int[]{m.start(2), m.end(2), unit == null ? 0 : 1});
+                few += unit == null && !pieces(m.group(2)).isEmpty() ? "" : "-";
+                end = m.end();
+                more = m.find();
+            }
+            if (run.isEmpty()) { more = m.find(); continue; }
+            boolean medicine = MEDICINE_WORD.matcher(s).find(), count = few.isEmpty() && TAKE.matcher(s.substring(end)).find() && (medicine || run.size() > 1) || few.isEmpty() && medicine && run.size() > 1;
+            if (unit == null && !count) continue;
+            for (int[] r : run) {
+                if (r[2] == 1) continue;
+                String t = s.substring(r[0], r[1]);
+                out.append(s, from, r[0]).append(count ? pieces(t) : t + " " + unit);
+                from = r[1];
+            }
+        }
+        return out.append(s, from, s.length()).toString();
+    }
+
+    /** 205मा जानुहोस् was read as "go in the year 205", राति 205मा जानुहोस् as "at 20:55": going to a number of three digits, or a person in it, is a room */
+    private static final Pattern ROOM = Pattern.compile("(?<![0-9.,:/-]|(?:कोठा|नम्बर|रुम|वार्ड|बेड|सन्|साल)\\s)([1-9][0-9]{2})\\s*मा\\s+(?=जानु|जाउ|जाऊ|लैजा|सार्नु|सर्नु|हुनुहुन्छ)");
+
+    /** उन्नाइस बीसको फरक (nineteen or twenty: next to no difference) was read as "29 and 22 are different" */
+    private static final Pattern HARDLY = Pattern.compile("(?<![\\u0900-\\u097F0-9])(?:उन्नाइस|उन्नाईस|उनाइस|19)\\s*-?\\s*(?:बीस|बिस|20)\\s*(?:को|का)?\\s+(?=फरक)");
+
     private static String normalizeUnsafe(String text) {
-        String s = ENDING_ON.matcher(apart(oneByOne(digits(text)))).replaceAll("$0" + HAIR);
+        String s = ENDING_ON.matcher(apart(oneByOne(amounts(HARDLY.matcher(digits(text)).replaceAll("थोरै मात्र "))))).replaceAll("$0" + HAIR);
         int n = s.length();
         // words: maximal runs of Devanagari letters (not the danda) and digits; 37.5 stays one word
         List<int[]> spans = new ArrayList<>();
@@ -509,7 +585,7 @@ public final class NeNumberNormalizer {
                 }
                 String part = quarter(q != 0 ? v : BigDecimal.valueOf(half.intValue()), q != 0 ? q : 2, after);   // डेढ = one and two quarters
                 if (part != null) { repl[k] = part; runEnd[k] = numAt + 1; k = numAt + 1; continue; }
-                String bare = range(tok, joined, numAt + 1) ? null : unsaid(whole(q != 0 ? v : BigDecimal.valueOf(half.intValue())), q != 0 ? q : 2, "भन्दा".equals(after) && BEFORE.contains(at(tok, joined, numAt + 2)) ? "अघि" : after, !unitOrScale(after) && rises(tok, k, numAt + 2) || "भन्दा".equals(after) && MORE.contains(at(tok, joined, numAt + 2)));
+                String bare = range(tok, joined, numAt + 1) ? null : unsaid(whole(q != 0 ? v : BigDecimal.valueOf(half.intValue())), q != 0 ? q : 2, "भन्दा".equals(after) && BEFORE.contains(at(tok, joined, numAt + 2)) ? "अघि" : after, !unitOrScale(after) && valued(tok, k, numAt + 2) || "भन्दा".equals(after) && MORE.contains(at(tok, joined, numAt + 2)));
                 if (bare == null && after != null && q != 2 && (after.startsWith("भयो") || after.startsWith("भइ")) && (k == 0 || !joined[k] || NOW.contains(tok[k - 1])))
                     bare = unsaid(whole(q != 0 ? v : BigDecimal.valueOf(half.intValue())), q != 0 ? q : 2, "मा", false);   // पौने नौ भयो was read as 59 years old; साढे सात भयो is read right
                 if (bare != null) { repl[k] = bare; runEnd[k] = numAt; k = numAt; continue; }
@@ -586,26 +662,40 @@ public final class NeNumberNormalizer {
             pos = spans.get(runEnd[k])[1];
             k = runEnd[k];
         }
-        return reading(degree(out.append(s, pos, n).toString().replace(HAIR, "")));
+        return reading(degree(ROOM.matcher(out.append(s, pos, n).toString().replace(HAIR, "")).replaceAll("$1 नम्बर कोठामा ")));
     }
 
     /** राति 38.5 थियो was read as 夜中の1時45分, 36.5 as 36時5分: a body temperature whose degree is not said -> 38.5 डिग्री थियो */
     private static final Pattern BODY = Pattern.compile("(?<![0-9.,:/-])((?:3[5-9]|4[0-2])\\.[0-9])(?=\\s*(?:$|[।,?!;]|(?:को|मा|बाट|सम्म|देखि|भन्दा|मै|मात्र|जति|र|तर|अहिले|छ|छन्|हो)(?![\\u0900-\\u0963\\u0970-\\u097F])|थि|भए|भयो|भइ|पुग|आयो|आएको|देखा|देखि|झर|घट|बढ|नाप))");
     private static final Pattern NO_BODY = Pattern.compile("तौल|वजन|किलो|केजी|सुगर|चिनी|हिमोग्लोबिन|हेमाटोक्रिट|बिएमआई|बीएमआई|प्रतिशत|%|दाम|भाउ|मूल्य|रुपैयाँ|येन|डलर|लाख|उमेर|वर्ष|बर्ष|अंक|अङ्क|नम्बर|साइज|उचाइ|लम्बाइ|मिटर|लिटर|इन्च|घण्टा|मिनेट");
+    private static final Pattern NO_FEVER = Pattern.compile("(?:अक्सिजन|स्याचुरेसन|पल्स|नाडी|धड्कन|प्रेसर|रक्तचाप|बिपी|बीपी|श्वास)[^।,?!;]*$"), FEVER = Pattern.compile("ज्वरो|तापक्रम|तापमान");
     private static String degree(String t) {
-        return t.indexOf('.') < 0 || NO_BODY.matcher(t).find() ? t : BODY.matcher(t).replaceAll("$1 डिग्री");
+        if (t.indexOf('.') < 0 || NO_BODY.matcher(t).find()) return t;
+        java.util.regex.Matcher m = BODY.matcher(t);
+        StringBuilder b = new StringBuilder();
+        int from = 0;
+        while (m.find()) {
+            java.util.regex.Matcher other = NO_FEVER.matcher(t.substring(0, m.start()));
+            if (other.find() && !FEVER.matcher(other.group()).find()) continue;   // अक्सिजन 40.5 छ
+            b.append(t, from, m.end()).append(" डिग्री");
+            from = m.end();
+        }
+        return b.append(t, from, t.length()).toString();
     }
 
     /**
      * बिहान 97 थियो was read as 午前97時, राति 150 थियो as 夜中の1時50分: a reading that cannot be an hour, right after a time of the day.
      * नाप्दा (when measured) keeps it a number. With its noun it is read right (पल्स राति 98 थियो), but not when two readings are told.
      */
-    private static final String A_READING = "(\\s+)(?=(?:(?:2[5-9]|[3-9][0-9]|[1-9][0-9]{2})(?:/[0-9]{2,3})?|[0-9]{1,2}\\.[0-9])(?![0-9./:%])\\s*(?:$|[।,?!;]|(?:मा|सम्म|भन्दा|मात्र|जति|छ|थियो|थिए|भयो|भएको|भए)(?![\\u0900-\\u0963\\u0970-\\u097F])|पुग|झर|घट|बढ|आयो|आएको|देखि|देखा|निस्क))";
+    private static final String VALUE_VERB = "(?:पुग|झर|घट|बढ|ओर्ल|उक्ल|(?:छ|थियो|भयो|भएको)(?![\\u0900-\\u0963\\u0970-\\u097F]))";
+    private static final String A_READING = "(\\s+)(?=(?:(?:2[5-9]|[3-9][0-9]|[1-9][0-9]{2})(?:/[0-9]{2,3})?|[0-9]{1,2}\\.[0-9])(?![0-9./:%])\\s*(?:$|[।,?!;]|भन्दा(?![\\u0900-\\u0963\\u0970-\\u097F])|(?:(?:मा|सम्म|मात्र|जति)\\s*)?" + VALUE_VERB + "|भए(?![\\u0900-\\u0963\\u0970-\\u097F])|आयो|आएको|देखा|निस्क))";
     private static final Pattern READING = Pattern.compile("(?<![\\u0900-\\u097F])(बिहान|राति|बेलुका|साँझ|दिउँसो)" + A_READING), READING_NOW = Pattern.compile("(?<![\\u0900-\\u097F])(अहिले)" + A_READING);
     private static final Pattern READ_THING = Pattern.compile("पल्स|नाडी|प्रेसर|रक्तचाप|बिपी|बीपी|सुगर|चिनी|अक्सिजन|स्याचुरेसन|ज्वरो|तापक्रम|तापमान|तौल|वजन|पिसाब|नाप्");
+    /** बिहान 40, बेलुका 50 मान्छे थिए: one of them is counted, so all are */
+    private static final Pattern COUNTED = Pattern.compile("(?<![\\u0900-\\u097F])(?:बिहान|राति|बेलुका|साँझ|दिउँसो)\\s+[0-9]+\\s+(?!(?:मा|सम्म|भन्दा|मात्र|जति|र|अनि|तर|छ|थियो|भयो|भएको|भए|पनि|नै)(?![\\u0900-\\u0963\\u0970-\\u097F])|पुग|झर|घट|बढ|ओर्ल|उक्ल|आयो|आएको|देखा|निस्क|डिग्री)[\\u0900-\\u0963\\u0970-\\u097F]");
     private static String reading(String t) {
         java.util.regex.Matcher m = READING.matcher(t);
-        if (!m.find()) return t;
+        if (!m.find() || COUNTED.matcher(t).find()) return t;
         boolean named = READ_THING.matcher(t.substring(0, m.start())).find(), now = READING_NOW.matcher(t).find();
         if (named && !now && !m.find()) return t;
         t = m.replaceAll("$1 नाप्दा$2");

@@ -99,8 +99,10 @@ public final class ViNormalizer {
 
     private static Pattern any(String p) { return Pattern.compile(p, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE); }
     private static final String A_DIGIT = "(?:không|một|hai|ba|bốn|tư|năm|sáu|bảy|bẩy|tám|chín)";
-    private static final Pattern ONE_BY_ONE = any("(?<!\\p{L})(?:phòng|giường|số|gọi|bấm|điện thoại|điện|nhà) " + A_DIGIT + "(?: " + A_DIGIT + "){2,10}(?!\\p{L})(?! (?:ai|người|bóng|chút|có|lần|ngày)(?!\\p{L}))");
+    private static final Pattern ONE_BY_ONE = any("(?<!\\p{L})(?:phòng|giường|số|gọi|bấm|điện thoại|điện|nhà) " + A_DIGIT + "(?!\\p{L})(?: " + A_DIGIT + "(?!\\p{L})){2,10}+(?! (?:mươi|mốt|lăm|trăm|nghìn|ngàn|triệu|tỷ|tỉ|chục|linh|lẻ|rưỡi|ai|người|bóng|chút|có|lần|ngày|phút|giờ|tiếng|giây|tuần|tháng|năm|tuổi|viên|gói|ống|ly|cốc|cái|chiếc|con|độ|kg|ký|cân|lít|ml|mét|đồng|yên|bước|tầng)(?!\\p{L}))");
     private static final Set<String> EMERGENCY = new HashSet<>(Arrays.asList("110", "113", "114", "115", "119"));
+
+    private static final Pattern GOING = any("(?<!\\p{L})(?:về|đến|tới|sang|vào|qua|lên|xuống|ra) $");
 
     /** gọi một một chín -> gọi 119, phòng hai không ba -> phòng 203: digits said one by one (119 was read as a quarter past nine). phòng một hai ba: three rooms, or more */
     private static String oneByOne(String t) {
@@ -116,6 +118,7 @@ public final class ViNormalizer {
                 d.setLength(d.length() - 1);
                 end -= " không".length();
             }
+            if (w[w.length - 1].equals("năm") && !w[w.length - 2].equals("không") && !EMERGENCY.contains(d.toString()) && !GOING.matcher(t.substring(0, m.start())).find()) continue;   // ở phòng ba năm năm rồi: for five years
             boolean rising = true;
             for (int k = 1; k < d.length(); k++) rising &= d.charAt(k) == d.charAt(k - 1) + 1;
             if (d.length() < 3 || rising || d.indexOf("0") < 0 && !EMERGENCY.contains(d.toString()) && !w[0].equalsIgnoreCase("phòng")) continue;
@@ -126,7 +129,7 @@ public final class ViNormalizer {
     }
 
     // Sáng 130/80 was read as a date, buổi trưa 165 as 16:50, sáng nay 60, chiều 80 as hours: "measured" keeps a reading a number. Up to 31 it may be the day of the month
-    private static final String A_READING = " (?=(?:(?:3[2-9]|[4-9][0-9]|[1-9][0-9]{2})(?:/[0-9]{2,3})?|[0-9]{1,2}[.,][0-9])(?![0-9:%/]|[.,][0-9])(?:\\s*(?:$|[.,;!?…])| (?:thôi|rồi|mà|ạ|đấy|đó|nhé|còn|với|xuống|lên)(?!\\p{L})))";
+    private static final String A_READING = " (?=(?:(?:3[2-9]|[4-9][0-9]|[1-9][0-9]{2})(?:/[0-9]{2,3})?|[0-9]{1,2}[.,][0-9])(?![0-9:%/]|[.,][0-9])(?:\\s*(?:$|[.,;!?…])| (?:thôi|rồi|mà|ạ|đấy|đó|còn|với|xuống|lên)(?!\\p{L})))";
     private static final Pattern READING = any("(?<!\\p{L})((?:sáng|trưa|chiều|tối|đêm|khuya)(?: (?:hôm )?(?:nay|qua))?)" + A_READING), READING_NOW = any("(?<!\\p{L})((?:bây giờ|giờ|hiện tại|hiện giờ))" + A_READING);
     private static final Pattern READ_THING = any("(?:mạch|nhịp tim|huyết áp|đường huyết|oxy|oxi|spo2|sốt|nhiệt độ|cân nặng|nặng|đo)(?!\\p{L})");
     // 36,4 in the afternoon was read as 36:45, 37 rưỡi as half past 37: a body temperature whose degree is not said
@@ -137,12 +140,53 @@ public final class ViNormalizer {
     // Trên 37,5 độ thì báo em was read as "when it is 37.5", Dưới 90 thì as "under ninety years old": with nếu both are a limit
     private static final Pattern LIMIT = any("(^|[.!?…,]\\s+)(trên|dưới|hơn|quá) (?=[0-9][0-9.,/]*(?: (?:độ|%|kg|ml|mg|lần|phút))? thì(?!\\p{L}))");
 
+    // Oxy 40,5 is no fever; sáng 40, tối 50 khách: one of them is counted, so all are
+    private static final Pattern NO_FEVER = any("(?<!\\p{L})(?:mạch|nhịp tim|huyết áp|oxy|oxi|spo2) (?:[^.,;!?]{0,15} )?(?:3[5-9]|4[0-2])(?:[.,][0-9]| rưỡi)");
+    private static final Pattern OTHER_UNIT = any("(?<!\\p{L})(?:sáng|trưa|chiều|tối|đêm|khuya)(?: (?:hôm )?(?:nay|qua))? [0-9]+ (?!(?:thôi|rồi|mà|ạ|đấy|đó|nhé|còn|với|xuống|lên|và|thì|là|độ|bây|giờ|hiện)(?!\\p{L}))\\p{L}");
+
+    private static final String TIME_OF_DAY = "(?<!\\p{L})(?:buổi )?(?:sáng|trưa|chiều|tối|đêm)(?: uống)? ", TAKEN = "(?:viên|đơn vị|gói|muỗng|thìa|ml|mg|giọt|lần|người|ly|cốc|bát|chén|ống|liều|giờ|phút|độ)";
+    private static final Pattern BY_TIME = any(TIME_OF_DAY + "([0-9]+|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười)(?: (" + TAKEN + "))?(?!\\p{L}|[0-9:/%]|[.,][0-9])");
+    private static final Pattern AND = any("\\s*(?:[,;]| và)?\\s*"), MEDICINE = any("(?<!\\p{L})(?:thuốc|uống)(?!\\p{L})"), DRINK = any("(?<!\\p{L})(?:nước|sữa|trà|cà phê|siro|si rô|bột|gói|canh|cháo|rượu|bia)(?!\\p{L})");
+    private static final Pattern NOT_AT_NIGHT = any("^((?:buổi )?(?:sáng|trưa|chiều|tối)) (?=\\p{L}*[0-9]*\\p{L}* (?:viên|gói|lần|đơn vị|ml)(?!\\p{L})[^.!?]*(?:sáng|trưa|chiều|tối)(?: thì)? không uống)");
+
+    /**
+     * Amounts told by the time of the day: Thuốc uống sáng 2, tối 1 was read as twice in the morning -> sáng 2 viên, tối 1 viên. When only the last has its unit, the others get it
+     * (Insulin sáng 10, tối 8 đơn vị was read as "at ten in the morning"). Sáng 2 viên, tối không uống was read as "took it in the evening" -> Sáng uống 2 viên.
+     */
+    private static String amounts(String t) {
+        t = NOT_AT_NIGHT.matcher(t).replaceAll("$1 uống ");
+        StringBuilder b = new StringBuilder();
+        int from = 0;
+        Matcher m = BY_TIME.matcher(t);
+        for (boolean more = m.find(); more; ) {
+            java.util.List<int[]> run = new java.util.ArrayList<>();
+            String unit = null;
+            boolean few = true;
+            int end = m.start();
+            while (more && (run.isEmpty() || AND.matcher(t.substring(end, m.start())).matches())) {
+                unit = m.group(2);
+                run.add(new int[]{m.end(1), unit == null ? 0 : 1});
+                few &= unit == null && m.group(1).toLowerCase(Locale.ROOT).matches("[1-4]|một|hai|ba|bốn");
+                end = m.end();
+                more = m.find();
+            }
+            if (run.size() < 2 || unit == null && !(few && MEDICINE.matcher(t).find() && !DRINK.matcher(t).find())) continue;
+            for (int[] r : run) {
+                if (r[1] == 1) continue;
+                b.append(t, from, r[0]).append(' ').append(unit == null ? "viên" : unit);
+                from = r[0];
+            }
+        }
+        return b.append(t, from, t.length()).toString();
+    }
+
     private static String readings(String t) {
-        if (!NO_BODY.matcher(t).find()) t = BODY.matcher(BODY_HALF.matcher(t).replaceAll("$1,5 độ")).replaceAll("$1 độ");
+        t = amounts(t);
+        if (!NO_BODY.matcher(t).find() && !NO_FEVER.matcher(t).find()) t = BODY.matcher(BODY_HALF.matcher(t).replaceAll("$1,5 độ")).replaceAll("$1 độ");
         Matcher l = LIMIT.matcher(t);
         if (l.find()) t = t.substring(0, l.end(1)) + (Character.isUpperCase(l.group(2).charAt(0)) ? "Nếu " : "nếu ") + l.group(2).toLowerCase(Locale.ROOT) + t.substring(l.end(2));
         Matcher m = READING.matcher(t);
-        if (!m.find()) return t;
+        if (!m.find() || OTHER_UNIT.matcher(t).find()) return t;
         boolean named = READ_THING.matcher(t.substring(0, m.start())).find(), now = READING_NOW.matcher(t).find();
         if (named && !now && !m.find()) return t;
         t = m.replaceAll("$1 đo được ");
