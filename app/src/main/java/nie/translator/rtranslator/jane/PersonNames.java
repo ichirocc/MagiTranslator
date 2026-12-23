@@ -177,7 +177,8 @@ final class PersonNames {
         // chị Thanh Mai, not the first part of a word: Quân đội (army), Nam tước (baron)
         String viName = "(?!(?:" + any(words) + ")(?!\\p{L}))(?<name>" + any(vi) + ")(?: (?<family>" + any(vi) + "))?";
         out.put("vi", new Rule[]{
-                new Rule("(?<!\\p{L}|[Đđ]àn )(?!Anh Quốc)" + VI_TITLE + " " + viName + VI_END, "さん"),
+                // not trẻ em Mỹ (American children), quyền anh (boxing), các anh Đức (the Germans)
+                new Rule("(?<!\\p{L}|[Đđ]àn |[Tt]rẻ |[Qq]uyền |[Tt]iếng )(?<!(?:[Cc]ác|[Mm]ấy|[Nn]hững|[Hh]ai|[Bb]a|[Nn]hiều|[Mm]ột|\\d) (?=" + VI_TITLE + " (?:Đức|Mỹ|Nga|Thái|Việt|Anh|Hàn)))(?!Anh Quốc)" + VI_TITLE + " " + viName + VI_END, "さん"),
                 new Rule("(?<!\\p{L})[Bb]ạn (?!Nga|Việt|Thái|Anh|Mỹ|Quốc|Trung)" + viName + VI_END, "さん"),   // bạn Nga: a Russian friend
                 new Rule("(?<!\\p{L})(?!Anh )" + viName + "(?= ơi(?!\\p{L}))", "さん"),   // Anh ơi: excuse me
                 // em tên Nga, not một tên Mỹ (an American)

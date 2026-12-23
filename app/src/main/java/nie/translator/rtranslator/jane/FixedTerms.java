@@ -436,7 +436,7 @@ public final class FixedTerms {
             // सर, म्याम: the boss one speaks of; read as a husband, a mother, Sarah, a teacher. थापा सर is a name with its title, सर जेम्स a lord
             new Rule("ne", "ja", "(?:(?<=^|[।?!,]\\s?)|(?<=" + NB + "(?:" + BEFORE_BOSS + ")\\s))(?:सर|म्याम|म्याडम)(?=(?:लाई|ले|को|सँग|संग|बाट|कहाँ)(?![\\u0900-\\u0963\\u0966-\\u097F])|\\s+(?:" + BEFORE_VERB + "\\s+){0,4}(?:\\S*नु(?:हुन्छ|हुन्न|भयो|भएन|भएको|हुँदैछ|हुनेछ|हुँदैन)))", "上司"),
             // पञ्जा खै?: where are the gloves; read as "how are the gloves"
-            new Rule("ne", "ja", "(?<=[\\u0900-\\u097F]\\s)खै(?=\\s*(?:[।?!.]|$))", "どこですか"),
+            new Rule("ne", "ja", "(?<=[\\u0900-\\u097F]\\s)(?<!(?:ने|छ|छैन|थाहा|के|कसरी)\\s)खै(?=\\s*(?:[।?!.]|$))", "どこですか"),
             new Rule("vi", "ja", "(?<=(?:này|đó|ấy|kia) (?:thì |phải )?)làm thế nào(?!\\p{L})", "どうやる"),
             // Chị ơi, Cô ơi: "excuse me"; read as a sister, an uncle and "thank you"
             new Rule("vi", "ja", "(?<!\\p{L}|[Cc]ác )(?:[Aa]nh chị|[Cc]hị|[Aa]nh|[Cc]ô|[Cc]hú|[Bb]ác|[Dd]ì|[Cc]ậu|[Bb]ạn|[Ss]ếp) ơi(?!\\p{L})", "すみません"),
@@ -473,7 +473,7 @@ public final class FixedTerms {
             new Rule("vi", "ja", "(?<=(?:[Cc]ơm|[Mm]ón|[Tt]huốc|[Cc]anh|[Cc]háo|[Pp]hở|[Ss]úp|[Tt]rà|ăn|uống|[Cc]à phê|[Bb]ánh|[Ss]ữa)[^.!?,]{0,16} )dở(?= (?:quá|lắm|thật|tệ|ghê|ẹc)(?!\\p{L}))", "まずい"),
             new Rule("vi", "ja", HEAD + "[Ấấ]m áp(?= (?:quá|thật|ghê|lắm)(?!\\p{L}))", "暖かい"),
             new Rule("vi", "ja", "(?<!\\p{L})nước lọc(?!\\p{L})", "水"),
-            new Rule("vi", "ja", "(?<!\\p{L})[Tt]ính tiền(?!\\p{L}| (?:lương|công|lãi|\\p{Lu}))", "お会計"),
+            new Rule("vi", "ja", "(?<!\\p{L})[Tt]ính tiền(?=(?: (?:giúp|cho|đi|ạ|nhé|nha|với|luôn|xong|chưa|rồi|riêng|chung|bàn|ở đâu|hộ))|\\s*(?:[.!?,]|$))", "お会計"),
             new Rule("vi", "ja", "(?<!\\p{L})hóa đơn đỏ(?!\\p{L})", "領収書"),
             new Rule("vi", "ja", "(?<!\\p{L})[Đđ]ếm (?:đến|tới) (?:ba|3),? (?:thì|là|rồi)(?!\\p{L})", "3つ数えたら"),
             new Rule("vi", "ja", "(?<!\\p{L})[Đđ]ếm (?:đến|tới) (?:ba|3)(?!\\p{L}| (?:mươi|trăm|nghìn|ngàn|\\d)|,? (?:thì|là|rồi)(?!\\p{L}))", "3つ数える"),
