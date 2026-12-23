@@ -211,6 +211,11 @@ public class PhraseSplitTest {
             yes(PhraseSplit.emptyShortInDual(6), "magi.399: 13:22:13 (6 reads, Nepali row) not run");
             yes(!PhraseSplit.emptyShortInDual(56), "magi.399: 56 speech reads still given to Whisper");
             yes(!PhraseSplit.emptyShortInDual(-1), "magi.399: unknown reads given to Whisper");
+            yes(PhraseSplit.askNepaliWhenShort(4, -0.12), "a short reply the Japanese model is not quite sure of: the Nepali model hears it too");
+            yes(PhraseSplit.askNepaliWhenShort(10, -0.07), "ten speech reads are short");
+            yes(!PhraseSplit.askNepaliWhenShort(11, -0.12), "a longer part: as before");
+            yes(!PhraseSplit.askNepaliWhenShort(4, -0.03), "clear Japanese is taken at once");
+            yes(!PhraseSplit.askNepaliWhenShort(-1, -0.12), "unknown reads: as before");
             yes(!PhraseSplit.skipWhisperAfterEmpty(1, 0.77, 3), "magi.398: はい with more speech reads still given to Whisper");
             yes(!PhraseSplit.skipWhisperAfterEmpty(1, 0.77, -1), "magi.398: speech reads unknown: as before");
             yes(!PhraseSplit.skipWhisperAfterEmpty(5, 0.50), "magi.271: 5 voiced reads given to Whisper");

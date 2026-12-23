@@ -79,6 +79,18 @@ public final class PhraseSplit {
         return speechReads >= 0 && speechReads <= DUAL_EMPTY_MAX_SPEECH_READS;
     }
 
+    /** a Japanese and Nepali part with at most this many speech reads (~120 ms each): one or two words */
+    static final int DUAL_SHORT_MAX_SPEECH_READS = 10;
+    /** the Japanese model writes one in six short Nepali replies and numbers as a short Japanese word and is sure of it. For
+     *  most of them its score is below this, for Japanese only in a quarter of the short parts (ColabMagi asr/lang_app.py) */
+    static final double DUAL_SHORT_ASK_BELOW = -0.06;
+    /** the Nepali text of such a part is taken when it scores at most this much less than the Japanese one */
+    static final double DUAL_SHORT_BEHIND = 0.25;
+    /** whether the Nepali model hears a part the Japanese model is sure of too (speechReads -1: unknown, no) */
+    public static boolean askNepaliWhenShort(int speechReads, double jaScore) {
+        return speechReads >= 0 && speechReads <= DUAL_SHORT_MAX_SPEECH_READS && jaScore < DUAL_SHORT_ASK_BELOW;
+    }
+
     public static boolean skipWhisperAfterEmpty(int voicedReads, double maxVoicing, int speechReads) {
         return skipWhisperAfterEmpty(voicedReads, maxVoicing) || (speechReads >= 0 && speechReads <= WHISPER_SKIP_MAX_SPEECH_READS);
     }
