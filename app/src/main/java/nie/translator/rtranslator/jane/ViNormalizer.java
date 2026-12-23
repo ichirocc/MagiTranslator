@@ -60,7 +60,9 @@ public final class ViNormalizer {
     private static final Set<String> PER_DAY = new HashSet<>(Arrays.asList("lần", "viên", "bữa", "buổi", "cữ", "gói"));
 
     private static final Set<String> PERSON = new HashSet<>(Arrays.asList("em", "tôi", "cháu", "bác", "chị", "anh", "con", "mình", "ông", "bà", "cô", "chú", "chúng", "tớ", "trời"));
-    private static final Set<String> BEFORE_TOMORROW = new HashSet<>(Arrays.asList("hẹn", "đến", "tới", "từ", "và", "nếu", "tối"));
+    private static final Set<String> BEFORE_TOMORROW = new HashSet<>(Arrays.asList("hẹn", "đến", "tới", "từ", "và", "nếu", "tối", "để"));
+    private static final Set<String> AFTER_TOMORROW = new HashSet<>(Arrays.asList("đi", "làm", "nghỉ", "về", "có", "phải", "được", "không", "mấy", "ai", "ca", "khám", "lại", "sẽ", "nhớ", "gặp", "cụ", "còn", "mới"));
+    private static final Set<String> GONE = new HashSet<>(Arrays.asList("đi", "làm", "nghỉ", "về"));
     // khoan ngủ đã: not yet; khoan răng, khoan tường: to drill. Only before a verb of daily life
     private static final Set<String> NOT_YET_VERB = new HashSet<>(Arrays.asList("ăn", "uống", "ngủ", "nuốt", "đứng", "ngồi", "nằm", "dậy", "đi", "về", "ra", "vào", "lên", "xuống", "tháo", "cởi", "mặc",
             "mở", "đóng", "tắt", "bật", "bấm", "nhấn", "gọi", "nói", "làm", "dùng", "lấy", "bỏ", "vứt", "rút", "gỡ", "thay", "tắm", "rửa", "cử", "động", "di", "xoay", "nhai", "thở", "buông", "thả",
@@ -68,7 +70,9 @@ public final class ViNormalizer {
     private static final Set<String> NOT_YET_END = new HashSet<>(Arrays.asList("đã", "vội", "nhé", "nha", "nghe", "nghen", "ạ", "nhá", "để", "đợi", "chờ", "kẻo", "vì", "rồi", "mà", "nếu", "khi", "trước"));
     private static final Set<String> DRILLED = new HashSet<>(Arrays.asList("tường", "gỗ", "răng", "bê", "đá", "sắt", "đất", "lỗ", "ván", "xương", "giếng"));
     private static final Set<String> HOLDER = new HashSet<>(Arrays.asList("bác", "ông", "bà", "cụ", "anh", "chị", "em", "cháu", "con", "cô", "chú", "bạn", "mẹ", "bố", "hãy", "thì", "nên"));
-    private static final Set<String> NOT_TOMORROW = new HashSet<>(Arrays.asList("mốt", "kia", "sau", "mối", "táng", "ơi", "hoa", "cây", "mỉa", "nay", "sáng", "trưa", "chiều", "đêm", "ngày", "khuya", "sớm"));
+    private static final Set<String> NOT_TOMORROW = new HashSet<>(Arrays.asList("mốt", "kia", "sau", "mối", "táng", "ơi", "hoa", "cây", "mỉa", "nay", "sáng", "trưa", "chiều", "đêm", "ngày", "khuya", "sớm", "phô", "phó", "pho", "ban", "sương", "cành"));
+    private static final Set<String> POLITE_END = new HashSet<>(Arrays.asList("", "nhé", "nha", "nhá", "ạ"));
+    private static final Set<String> LINK = new HashSet<>(Arrays.asList("thì", "nhưng", "vì", "mà", "cứ"));
 
     /** The vi->ja hook: normalised unless -Djane.viWords=false, the raw text on any failure. */
     public static String forViJa(String t) {
@@ -133,7 +137,7 @@ public final class ViNormalizer {
         String result() {
             boolean pressure = s.toLowerCase(Locale.ROOT).contains("huyết áp");
             for (int k = 0; k < w; k++) {
-                if (weekday(k) || half(k) || date(k) || spoken(k) || perDay(k) || tomorrow(k) || yesterday(k) || notYet(k)) { k = runEnd[k]; continue; }
+                if (weekday(k) || half(k) || date(k) || spoken(k) || perDay(k) || tomorrow(k) || today(k) || yesterday(k) || notYet(k)) { k = runEnd[k]; continue; }
                 BigDecimal v = number(k);
                 if (v == null) continue;
                 int e = next;   // the word after the number
@@ -321,9 +325,24 @@ public final class ViNormalizer {
             if (!tok[k].equals("mai")) return false;
             String b = before(k), a = at(k + 1);
             boolean first = b.isEmpty(), small = Character.isLowerCase(s.charAt(spans.get(k)[0]));
+            if ((b.equals("trưa") || b.equals("đêm") || b.equals("khuya")) && !NOT_TOMORROW.contains(a)) { put(k, k, "ngày mai"); return true; }   // read as the day after tomorrow
             if (!first && !small || NOT_TOMORROW.contains(a) || NOT_TOMORROW.contains(b)) return false;
-            if (!(PERSON.contains(a) || (small && BEFORE_TOMORROW.contains(b)))) return false;
+            // Mai đi làm rồi: the girl called Mai has gone to work
+            boolean name = !small && (GONE.contains(a) && tok[tok.length - 1].equals("rồi") || a.equals("có") && Arrays.asList("nhà", "ở", "đây").contains(at(k + 2)));
+            boolean deed = !name && !a.isEmpty() && (first || PERSON.contains(b) || LINK.contains(b)) && (AFTER_TOMORROW.contains(a) || digit(a.charAt(0)));
+            boolean parting = small && PERSON.contains(b) && POLITE_END.contains(a);   // hẹn gặp bác mai nhé
+            if (!(PERSON.contains(a) || deed || parting || (small && BEFORE_TOMORROW.contains(b)))) return false;
             put(k, k, "ngày mai");
+            return true;
+        }
+
+        /** Nay tôi mệt, Mốt tôi về quê (spoken: today, the day after tomorrow) are read as "now", "already" or "the fashion" */
+        boolean today(int k) {
+            boolean nay = tok[k].equals("nay");
+            if (!nay && !tok[k].equals("mốt") || !before(k).isEmpty()) return false;
+            String a = at(k + 1), c = at(k + 2);
+            if (!(PERSON.contains(a) || a.equals("ai") || a.equals("cụ") || (nay ? AFTER_TOMORROW.contains(a) : a.equals("mới") && AFTER_TOMORROW.contains(c)))) return false;
+            put(k, k, nay ? "hôm nay" : "ngày mốt");
             return true;
         }
 
