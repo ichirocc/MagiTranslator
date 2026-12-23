@@ -693,11 +693,11 @@ public final class NeNumberNormalizer {
      * नाप्दा (when measured) keeps it a number. With its noun it is read right (पल्स राति 98 थियो), but not when two readings are told.
      */
     private static final String VALUE_VERB = "(?:पुग|झर|घट|बढ|ओर्ल|उक्ल|(?:छ|थियो|भयो|भएको)(?![\\u0900-\\u0963\\u0970-\\u097F]))";
-    private static final String A_READING = "(\\s+)(?=(?:(?:2[5-9]|[3-9][0-9]|[1-9][0-9]{2})(?:/[0-9]{2,3})?|[0-9]{1,2}\\.[0-9])(?![0-9./:%])\\s*(?:$|[।,?!;]|भन्दा(?![\\u0900-\\u0963\\u0970-\\u097F])|(?:(?:मा|सम्म|मात्र|जति)\\s*)?" + VALUE_VERB + "|भए(?![\\u0900-\\u0963\\u0970-\\u097F])|आयो|आएको|देखा|निस्क))";
+    private static final String A_READING = "(\\s+)(?=(?:(?:2[5-9]|[3-9][0-9]|[1-9][0-9]{2})(?:/[0-9]{2,3})?|[0-9]{1,2}\\.[0-9])(?![0-9./:%])\\s*(?:$|[।,?!;]|भन्दा(?![\\u0900-\\u0963\\u0970-\\u097F])|(?:(?:मा|सम्म|मात्र|जति)\\s*)?" + VALUE_VERB + "|भए(?![\\u0900-\\u0963\\u0970-\\u097F])|आयो|आएको|देखा|देखि[यएन]|निस्क))";
     private static final Pattern READING = Pattern.compile("(?<![\\u0900-\\u097F])(बिहान|राति|बेलुका|साँझ|दिउँसो)" + A_READING), READING_NOW = Pattern.compile("(?<![\\u0900-\\u097F])(अहिले)" + A_READING);
     private static final Pattern READ_THING = Pattern.compile("पल्स|नाडी|प्रेसर|रक्तचाप|बिपी|बीपी|सुगर|चिनी|अक्सिजन|स्याचुरेसन|ज्वरो|तापक्रम|तापमान|तौल|वजन|पिसाब|नाप्");
     /** बिहान 40, बेलुका 50 मान्छे थिए: one of them is counted, so all are */
-    private static final Pattern COUNTED = Pattern.compile("(?<![\\u0900-\\u097F])(?:बिहान|राति|बेलुका|साँझ|दिउँसो)\\s+[0-9]+\\s+(?!(?:मा|सम्म|भन्दा|मात्र|जति|र|अनि|तर|छ|थियो|भयो|भएको|भए|पनि|नै)(?![\\u0900-\\u0963\\u0970-\\u097F])|पुग|झर|घट|बढ|ओर्ल|उक्ल|आयो|आएको|देखा|निस्क|डिग्री)[\\u0900-\\u0963\\u0970-\\u097F]");
+    private static final Pattern COUNTED = Pattern.compile("(?<![\\u0900-\\u097F])(?:बिहान|राति|बेलुका|साँझ|दिउँसो)\\s+[0-9]+\\s+(?!(?:मा|सम्म|भन्दा|मात्र|जति|र|अनि|तर|छ|थियो|भयो|भएको|भए|पनि|नै)(?![\\u0900-\\u0963\\u0970-\\u097F])|पुग|झर|घट|बढ|ओर्ल|उक्ल|आयो|आएको|देखा|देखि[यएन]|निस्क|डिग्री)[\\u0900-\\u0963\\u0970-\\u097F]");
     private static String reading(String t) {
         java.util.regex.Matcher m = READING.matcher(t);
         if (!m.find() || COUNTED.matcher(t).find()) return t;
