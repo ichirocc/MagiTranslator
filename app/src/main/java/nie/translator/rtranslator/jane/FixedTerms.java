@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 
 /**
  * 決まった言い方の用語のヒント。PLaMo が別の意味に訳す日・量の言葉に、正しい訳を用語として添える（読ませる文は変えない）。
@@ -26,21 +27,31 @@ public final class FixedTerms {
         }
         Matcher in(String text) {
             Pattern q = p;
-            if (q == null) p = q = Pattern.compile(regex);
+            if (q == null) p = q = read(regex);
             return q.matcher(text);
         }
         /** the words with which it is another expression are not in {@code text} */
         boolean applies(String text) {
             if (unlessRegex == null) return true;
             Pattern q = unless;
-            if (q == null) unless = q = Pattern.compile(unlessRegex);
+            if (q == null) unless = q = read(unlessRegex);
             return !q.matcher(text).find();
         }
     }
 
+    private static final Pattern NEVER = Pattern.compile("(?!)");
+
+    /**
+     * Android reads patterns with ICU, which refuses some that Java accepts. Such a rule finds nothing; an exception here
+     * went up to the translator, which then used Madlad for every Nepali sentence.
+     */
+    private static Pattern read(String regex) {
+        try { return Pattern.compile(regex); } catch (PatternSyntaxException e) { return NEVER; }
+    }
+
     /** every rule can be read (they are made on first use): the number of rules, for the test */
     static int check() {
-        for (Rule r : RULES) { r.in(""); r.applies(""); }
+        for (Rule r : RULES) { Pattern.compile(r.regex); if (r.unlessRegex != null) Pattern.compile(r.unlessRegex); }
         return RULES.length;
     }
 
@@ -412,7 +423,7 @@ public final class FixedTerms {
             // जुवा: gambling, and the yoke of the oxen
             new Rule("ne", "ja", NB + "जुवा" + CASE, "賭け事", "गोरु|नार्न|नारे|हलो"), new Rule("ne", "ja", NB + "जुवा(?=मा\\s+(?:गोरु|नार))", "くびき"),
             // टीका on the forehead is a ティカ; against an illness it is the vaccine
-            new Rule("ne", "ja", "(?<=(?:दादुरा|कोरोना|कोभिड|फ्लु|फ्लू|इन्फ्लुएन्जा|टिटानस|टाइफाइड|हेपाटाइटिस|निमोनिया|रेबिज|पोलियो|रुबेला|धनुष्टङ्कार)(?:को|\\s+विरुद्धको|\\s+विरुद्ध)?\\s)(?:टीका|टिका)(?![\\u0900-\\u0963\\u0966-\\u097F])", "ワクチン"),
+            new Rule("ne", "ja", "(?<=(?:दादुरा|कोरोना|कोभिड|फ्लु|फ्लू|इन्फ्लुएन्जा|टिटानस|टाइफाइड|हेपाटाइटिस|निमोनिया|रेबिज|पोलियो|रुबेला|धनुष्टङ्कार)(?:को|\\sविरुद्धको|\\sविरुद्ध)?\\s)(?:टीका|टिका)(?![\\u0900-\\u0963\\u0966-\\u097F])", "ワクチン"),
             new Rule("ne", "ja", "(?<=(?:सोबा|रोमेन|रामेन|उदोन|उडोन|सोमेन|थुक्पामा)\\s)चाउचाउ" + CASE, "麺"),   // elsewhere the instant noodles
     };
 

@@ -19,7 +19,55 @@ public class FixedExpressionsTest {
         return b.toString();
     }
 
-    public static void main(String[] args) {
+    /**
+     * The look-behind of a pattern that has an open-ended repeat (* + {2,}) in it, "" when there is none. Java takes it, Android's
+     * regex engine (ICU) does not: such a pattern passes every test here and fails on the phone.
+     */
+    static String openLookBehind(String regex) {
+        for (int at = 0; at < regex.length(); at++) {
+            if (regex.charAt(at) == '\\') { at++; continue; }
+            if (!regex.startsWith("(?<=", at) && !regex.startsWith("(?<!", at)) continue;
+            int depth = 1;
+            boolean set = false;
+            for (int i = at + 4; i < regex.length() && depth > 0; i++) {
+                char c = regex.charAt(i);
+                if (c == '\\') i++;
+                else if (set) set = c != ']';
+                else if (c == '[') set = true;
+                else if (c == '(') depth++;
+                else if (c == ')') depth--;
+                else if (c == '*' || c == '+' && "?*+}".indexOf(regex.charAt(i - 1)) < 0 || c == '{' && regex.startsWith(",}", regex.indexOf(',', i))) return regex.substring(at, i + 1);
+            }
+        }
+        return "";
+    }
+
+    /** every string literal of the app's sources, and the rules put together from several */
+    static String openLookBehinds() throws Exception {
+        StringBuilder found = new StringBuilder();
+        java.util.regex.Pattern literal = java.util.regex.Pattern.compile("\"([^\"\\\\\\n]*+(?:\\\\.[^\"\\\\\\n]*+)*+)\"");
+        java.nio.file.Path src = java.nio.file.Paths.get("app/src/main/java");
+        if (java.nio.file.Files.isDirectory(src)) try (java.util.stream.Stream<java.nio.file.Path> files = java.nio.file.Files.walk(src)) {
+            for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) files.filter(x -> x.toString().endsWith(".java"))::iterator) {
+                String code = new String(java.nio.file.Files.readAllBytes(f), java.nio.charset.StandardCharsets.UTF_8).replaceAll("\"\\s*\\+\\s*\"", "");
+                for (java.util.regex.Matcher m = literal.matcher(code); m.find(); ) {
+                    String open = openLookBehind(m.group(1).replace("\\\\", "\\"));
+                    if (!open.isEmpty()) found.append(f.getFileName()).append(' ').append(open).append('\n');
+                }
+            }
+        }
+        java.lang.reflect.Field rules = FixedTerms.class.getDeclaredField("RULES");
+        rules.setAccessible(true);
+        for (Object r : (Object[]) rules.get(null)) for (String name : new String[]{"regex", "unlessRegex"}) {
+            java.lang.reflect.Field f = r.getClass().getDeclaredField(name);
+            f.setAccessible(true);
+            String open = f.get(r) == null ? "" : openLookBehind((String) f.get(r));
+            if (!open.isEmpty()) found.append("rule ").append(open).append('\n');
+        }
+        return found.toString();
+    }
+
+    public static void main(String[] args) throws Exception {
         // Vietnamese: the text for the model
         String[][] vi = {
             {"Con trai bà sẽ đến vào thứ ba.", "Con trai bà sẽ đến vào thứ Ba."},
@@ -711,6 +759,11 @@ public class FixedExpressionsTest {
         for (String[] p : new String[][]{{"お疲れさまです。", "थकाइ लाग्यो होला।"}, {"お疲れさんです", "थकाइ लाग्यो होला।"}, {"気を付けて下さいね。", "ध्यान दिनुहोस्।"}, {"気をつけてくださいよ", "ध्यान दिनुहोस्।"}, {"気をつけています。", null}}) eq(book.lookupJaNe(p[0]), p[1], "phrase " + p[0]);
         // --- end of the survey ---
         eq(String.valueOf(FixedTerms.check() > 300), "true", "every rule can be read");
+        for (String[] p : new String[][]{{"(?<=a\\s+)b", "(?<=a\\s+"}, {"(?<!x|y*)b", "(?<!x|y*"}, {"(?<=a{2,})b", "(?<=a{"}, {"(?<=[*+]\\+a{1,3}+)b+", ""}, {"(?=a+)(?<=\\s)b*", ""}})
+            eq(openLookBehind(p[0]), p[1], "look-behind " + p[0]);
+        eq(openLookBehinds(), "", "look-behinds Android can read");
+        eq(hints("ne", "ja", "कोरोना विरुद्धको टीका लगाउनुभयो?"), "टीका=ワクチン", "vaccine against");
+        eq(hints("ne", "ja", "फ्लुको टीका लगाएँ।"), "टीका=ワクチン", "flu vaccine");
         List<Glossary.Term> own = new ArrayList<>();
         own.add(Glossary.Term.hint("明後日", "पर्सिको दिन"));
         eq(String.valueOf(FixedTerms.add("ja", "ne", "明後日です。", own) == own), "true", "an entry of the glossary is kept instead");
