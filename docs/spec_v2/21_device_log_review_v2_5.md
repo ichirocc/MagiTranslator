@@ -2231,3 +2231,10 @@ PR #142（HintWords）を机上で検証し、確かめられた6件を直した
 - 第1版を使っている人には、ダウンロードのボタンがまた出る。第2版の用意ができるまでは第1版を使う。取りかけの第1版のファイルと保存した状態は、起動したときに1回だけ消す。
 - アプリ側の机上検証：git am はぶつからない、Pure-Java tests は exit 0、重い誤りは0。
 
+## §160 ベトナム語の音声認識 VietASR（音声側パッチ、magi.449）
+- 音声側の for_app_vi の 0001・after_ne_v2/0002・0003（ColabMagi b230551）を、利用者の承認を得て取り込んだ。rtranslator-native に zipformer（Rust）を足し、VietAsr.java でベトナム語を聞く。モデルは4つで約70MB（Hugging Face の版 e827965a に固定、SHA-256 付き、Apache-2.0 を NOTICE に）。
+- 設定 vietAsr と vietAsrFirstDual は**既定オン**（利用者がこの会話で選んだ）。モデルをダウンロードするまでは、いままでどおり Whisper が聞く。読み込みに失敗したとき・メモリが少ないとき・何も書かなかったときも Whisper に戻る。
+- vietAsrFirstDual（と parakeetNeFirstDual）は、親のスイッチの両方がオンのときだけ使える（どちらかがオフなら灰色）。設定の試験で、灰色にする一覧と画面のファイルが合っているかを見る。
+- 翻訳側の確かめ：606 文で chrF++ 18.4→20.7、くり返しの止まらない訳 20→11、数字の合い方は同じ。小文字・句読点なしの弱点は、翻訳側が ViNormalizer で直す予定。
+- アプリ側の机上検証：git am はぶつからない、Pure-Java tests は exit 0、重い誤りは0。
+
