@@ -112,6 +112,8 @@ public final class HintWords {
         String first = form.substring(0, 1), last = form.substring(form.length() - 1);
         String before = HAN.matcher(first).matches() ? "(?:(?<!\\p{IsHan})|(?<=" + TIME + "))" : KATAKANA.matcher(first).matches() ? "(?<![\\u30A1-\\u30FA・ー])" : "";
         String after = HAN.matcher(form).matches() ? "(?!\\p{IsHan}|" + TITLE + ")" : HAN.matcher(last).matches() ? "(?!\\p{IsHan})" : KATAKANA.matcher(last).matches() ? "(?![\\u30A1-\\u30FA・ー]|" + TITLE + ")" : "";
+        // 飲まないで(ください) asks not to; 飲まないで寝た is "without drinking"
+        if (form.endsWith("ないで")) after = "(?:ください|下さい|(?=ね|よ|[。！!」]|$))";
         return Pattern.compile(before + q + after);
     }
 }

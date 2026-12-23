@@ -1,5 +1,7 @@
 package nie.translator.rtranslator.jane;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -13,6 +15,10 @@ import nie.translator.rtranslator.jane.ir.NeAnalyzer;
  * "give it" while another word kept a न, and pass. Used for two things: a ja -> ne translation made with phrase-book
  * examples that lost the request is made once more without them, and a request ending in the particle न (माफी
  * माग्नुहोला न "apologize, won't you") is made the negative request again ({@link #repair}).
+ *
+ * The other way round, a second negation turned "do not" into "you must" (窓を開けてはいけません -> झ्याल नखोल्नु हुँदैन),
+ * and "do not" became "you need not" (ここで食べないでください -> यहाँ खानु नपर्छ): 97 of 813 requests in the phone's form
+ * (2026-12-23), 1 more only awkward (उठ्नु नगर्नुहोस्). {@link #repair} makes them the plain negative request too.
  */
 public final class NegRequest {
     private NegRequest() {}
@@ -39,6 +45,20 @@ public final class NegRequest {
     /** A final request with the particle न: the verb, its request or infinitive ending, the particle, punctuation. */
     private static final Pattern NE_PARTICLE_REQUEST = Pattern.compile(
             "(?:^|(?<=\\s))([\\u0900-\\u0963]+?)(?:नुहोला|नुहोस्|नुस्|न)\\s+न(\\s*[।?!.]*\\s*)$");
+
+    /** The request closes the sentence: what the last Nepali verb answers to (not 食べないでと言われました). */
+    private static final Pattern JA_NOT_TO_END = Pattern.compile(
+            "(?:ないで(?:ください|下さい|くれ|ほしい|欲しい|(?:もらえ|いただけ|頂け)\\S{0,5})?"
+                    + "|(?<!なく)(?<!ない)(?:ては|では|ちゃ|じゃ)(?:いけない|いけません|だめ|ダメ|駄目)(?:なん)?)(?:です|だ|から|よ|ね|な)*$");
+
+    /** The last verb and a second negation, "need not", or नगर्नुहोस् beside another verb (नखोल्नु हुँदैन, खानु नपर्छ, उठ्नु नगर्नुहोस्). */
+    private static final Pattern NE_NOT_NOT = Pattern.compile("(?:^|(?<=\\s))([\\u0900-\\u0963]+)नु\\s?(?:कृपया\\s)?"
+            + "(हुँदैन|हुदैन|हुन्न|नहुन्छ|नहुनुहोस्|नहोस्|नपर्छ|नपर्नुहोस्|नगर्नुहोस्|नगर्नुहोला)(?=(?:\\s+(?:है|न|नि|कृपया))?\\s*$)");
+
+    /** नबन्द गर्नु: the noun before गर्नु carries the negation. */
+    private static final Pattern NE_LAST_WORD = Pattern.compile("([\\u0900-\\u0963]+)(\\s+)$");
+
+    private static final Pattern SENTENCE = Pattern.compile("[^。！!？?।\\n]*[。！!？?।\\n]*\\s*");
 
     /** The Japanese asks the listener not to do something. */
     public static boolean jaAsksNotTo(String ja) {
@@ -72,13 +92,53 @@ public final class NegRequest {
      * The model put the negation न at the end, as the particle "won't you", instead of before the verb
      * (謝らないでください -> माफी माग्नुहोला न; with and without examples alike): when the Japanese asks not to and the
      * Nepali does not, a final request with that particle is made the negative request (माफी नमाग्नुहोस्, नछुनुहोस्).
+     * Two negations, and "need not", are made the plain negative request ({@link #plain}).
      * Null when there is nothing to change.
      */
     public static String repair(String ja, String ne) {
+        if (!jaAsksNotTo(ja) || ne == null) return null;
+        List<String> j = sentences(ja), n = sentences(ne);
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < n.size(); i++) {
+            // sentence by sentence; when their numbers differ, only the last beside the last
+            int k = j.size() == n.size() ? i : i == n.size() - 1 ? j.size() - 1 : -1;
+            b.append(k < 0 ? n.get(i) : plain(j.get(k), n.get(i)));
+        }
+        if (!b.toString().equals(ne)) return b.toString();
         if (!lost(ja, ne)) return null;
         Matcher m = NE_PARTICLE_REQUEST.matcher(ne);
         if (!m.find()) return null;
         String out = ne.substring(0, m.start()) + "न" + m.group(1) + "नुहोस्" + m.group(2);
         return lost(ja, out) ? null : out;
+    }
+
+    private static List<String> sentences(String text) {
+        List<String> out = new ArrayList<>();
+        Matcher m = SENTENCE.matcher(text);
+        while (m.find()) if (!m.group().trim().isEmpty()) out.add(m.group());
+        return out;
+    }
+
+    /** झ्याल नखोल्नु हुँदैन -> झ्याल नखोल्नुहोस्, ढोका नबन्द गर्नु नहुन्छ -> ढोका बन्द नगर्नुहोस्, यहाँ खानु नपर्छ -> यहाँ नखानुहोस्; one
+     *  negation (खानु हुँदैन, चिन्ता नगर्नुहोस्) stays. */
+    private static String plain(String ja, String ne) {
+        String end = ne.replaceFirst("[।?？!！.\\s]*$", "");
+        Matcher m = NE_NOT_NOT.matcher(end);
+        if (!JA_NOT_TO_END.matcher(ja.replaceFirst("[。！!\\s]*$", "")).find() || !m.find()) return ne;
+        String before = end.substring(0, m.start()), verb = m.group(1), after = end.substring(m.end()) + ne.substring(end.length());
+        boolean mustNot = m.group(2).startsWith("हु") || m.group(2).equals("नहुन्छ");
+        if (verb.equals("गर्")) {
+            Matcher noun = NE_LAST_WORD.matcher(before);
+            if (noun.find() && negated(noun.group(1))) before = before.substring(0, noun.start()) + noun.group(1).substring(1) + noun.group(2);
+            else if (mustNot) return ne;
+            return before + "नगर्नुहोस्" + after;
+        }
+        if (negated(verb)) return before + verb + "नुहोस्" + after;
+        return mustNot ? ne : before + "न" + verb + "नुहोस्" + after;
+    }
+
+    /** न and a letter (नखोल्, नबन्द), as the validator reads it; नष्ट (destroyed) is a word of its own, निकाल् has no negation. */
+    private static boolean negated(String word) {
+        return word.length() > 2 && word.startsWith("न") && !word.startsWith("नष्ट") && NeAnalyzer.hasNegation(word);
     }
 }
