@@ -26,6 +26,9 @@ public final class NePunctuation {
                     // खोलिदिन सक्नुहुन्छ, खोलिदिनुहुन्छ (nobody named who does it), खोलिदिनु मिल्छ: a request
                     + "|दिनु?\\s+(?:सक्नुहुन्छ|मिल्छ)$|^(?!.*ले\\s).*[\\u093F\\u0907\\u094D]दिनुहुन्छ$"
                     // ... right? (होइन र, हैन त, हो होइन); तपाईंलाई चिसो लाग्यो: are you cold?
+                    // जाडो त छैन नि: you are not cold, are you; मेरो आवाज सुन्नुभएको छ, ठीक हुनुहुन्छ: said to the patient
+                    + "|\\sत\\s+छैन\\s+(?:नि|होला)$|(?:दुखेको|दुख्ने|नुभएको|" + L + "(?:तातो|चिसो|जाडो|गर्मी|गाह्रो|साह्रो|असजिलो|अप्ठ्यारो|कडा|भोक|तिर्खा|डर|चक्कर))\\s+त\\s+छैन$|छैन\\s+त$|होला\\s+त$"
+                    + "|^(?!(?:म|मैले|मलाई)\\s|.*मलाई\\s+याद).*" + L + "याद\\s+छ$|आवाज\\s+सुन्नु(?:हुन्छ|भएको\\s?छ)$|^(?:(?:तपाईं|तपाईँ|हजुर|सबैजना)\\s+)?(?:ठीक|ठिक|सन्चै|सञ्चै)\\s+हुनुहुन्छ$"
                     + "|\\sर$|(?:हैन|होइन)\\s*त$|हो\\s+(?:हैन|होइन)$|^(?:तपाईं|तपाईँ|हजुर)लाई\\s.*(?:लाग्यो|लाग्छ|दुख्छ|दुख्यो)$");
     // an embedded question ("I do not know where to go", "tell me what he said") or an exclamation (कस्तो राम्रो फूल, कति मीठो): a statement
     private static final String NO_VERB = "$(?<!छ|हो|न्|यो|ला|भो)";
@@ -45,9 +48,14 @@ public final class NePunctuation {
         String t = ne.trim();
         if (t.isEmpty() || HAS_END.matcher(t).find()) return ne;
         if (!t.matches(".*[\\u0900-\\u097F].*")) return ne;   // not Devanagari: leave it
-        if (!MARK.matcher(t).find()) t = NeStops.set(t);
-        String last = t.substring(t.lastIndexOf('।') + 1).trim();
-        boolean question = !ORDER.matcher(last).find() && (YES_NO.matcher(last).find() || QUESTION.matcher(last).find() && !EMBEDDED.matcher(last).find());
-        return t + (question ? "?" : "।");
+        if (MARK.matcher(t).find()) return end(t);
+        StringBuilder b = new StringBuilder();
+        for (String sentence : NeStops.split(t)) b.append(b.length() == 0 ? "" : " ").append(end(sentence));
+        return b.toString();
+    }
+
+    private static String end(String s) {
+        boolean question = !ORDER.matcher(s).find() && (YES_NO.matcher(s).find() || QUESTION.matcher(s).find() && !EMBEDDED.matcher(s).find());
+        return s + (question ? "?" : "।");
     }
 }
