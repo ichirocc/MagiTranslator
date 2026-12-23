@@ -398,6 +398,8 @@ public final class FixedTerms {
             // the motorway toll card; etc alone is "and so on"
             new Rule("ja", "ne", ETC, "ETC कार्ड"), new Rule("ja", "vi", ETC, "thẻ ETC"),
             new Rule("ja", "ne", "(?<!を)(?<!(?:父|母|彼|彼女|さん|様|子|人|娘|息子|妻|夫)は)(?:[一1１]人|ひとり)にして(?=ください|下さい|ほしい|欲しい|もら|くれ|おいて(?:ください|下さい|ほしい|くれ))", "मलाई एक्लै छोड्नु"),
+            // ねぎ is also inside ねぎらう (to thank)
+            new Rule("ja", "ne", "(?<![ぁ-んァ-ヶー一-龥])ねぎ(?=[をがはもとのやだ、。]|$)", "हरियो प्याज"),
             new Rule("ja", "ne", "(?<![ァ-ヶー])コック(?=さん|です|でし|をして|として|にな|の仕事)", "कुक"),
             // sugar, spring onion, radio: đường is also the road, hành and đài begin many other words
             new Rule("vi", "ja", "(?<=(?<!\\p{L})(?:[Ll]ấy|[Mm]ua|[Bb]ớt|[Gg]iảm|[Kk]iêng|[Hh]ũ|[Ll]ọ|[Gg]ói|[Tt]hêm|[Mm]uỗng|[Tt]hìa) )đường(?!\\p{L}| (?:huyết|ruột|tiểu|dây|phố|bộ|sắt|hầm|cao|đi|tới|đến|ra|này|kia|đó|nào|xa|gần|trơn|ướt|xấu|hẹp|rộng|đông|vắng|tắc|cấm|hàng|truyền|thở|kính|cong|thẳng|tròn|chéo|may|nét|lối|mật|niệu|máu|chỉ|trong máu)(?!\\p{L}))|(?<=(?<!\\p{L})[Hh]ết )đường(?= rồi(?!\\p{L}))|(?<=(?<!\\p{L})(?:[Cc]ho|[Bb]ỏ|nhiều|ít) )đường(?= (?:vào|vô|quá|thôi|nhé|nha)(?!\\p{L})|\\s*[.!,…]|$)", "砂糖"),

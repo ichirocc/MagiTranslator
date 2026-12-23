@@ -23,10 +23,10 @@ public final class NePunctuation {
     // an embedded question ("I do not know where to go", "tell me what he said") or an exclamation (कस्तो राम्रो फूल, कति मीठो): a statement
     private static final String NO_VERB = "$(?<!छ|हो|न्|यो|ला|भो)";
     private static final Pattern EMBEDDED = Pattern.compile(
-            L + "(?:थाहा\\s+(?!छ$)|भन्ने|भनेर|पत्ता|बुझ|बता[उइ](?!नुहुन्छ$)|निश्चित)|" + L + "कस्तो\\s+\\S+" + NO_VERB
+            L + "(?:थाहा\\s+(?!छ(?:\\s+कि)?$)|भन्ने|भनेर|पत्ता|बुझ|बता[उइ](?!नुहुन्छ$)|निश्चित)|" + L + "कस्तो\\s+\\S+" + NO_VERB
                     + "|" + L + "(?:कति|कस्तो)\\s+(?:न?राम्रो|ठूलो|सुन्दर|मिठो|मीठो|अनौठो|अचम्म|डरलाग्दो|लाजमर्दो|झ्याउ|वाहियात|प्यारो|रमाइलो|दुखदायी|मजा|सस्तो|चिसो|भोक|असल|खुशी)(?:\\s+\\S+)?" + NO_VERB);
     // के तपाईं ...: a yes/no question, also about knowing and understanding
-    private static final Pattern YES_NO = Pattern.compile("^के\\s+(?:तपाईं|तपाईँ|हजुर|तिमी|म|मैले|हामी|हामीले|यहाँ|यो|त्यो|यसमा|त्यहाँ|कोही)(?:ले|लाई|को|सँग)?\\s(?!.*(?:थाहा\\s+(?!छ$)|भनेर))");
+    private static final Pattern YES_NO = Pattern.compile("^के\\s+(?:तपाईं|तपाईँ|हजुर|तिमी|म|मैले|हामी|हामीले|यहाँ|यो|त्यो|यसमा|त्यहाँ|कोही)(?:ले|लाई|को|सँग)?\\s(?!.*(?:थाहा\\s+(?!छ(?:\\s|$))|भनेर))");
     private static final Pattern HAS_END = Pattern.compile("[।॥?？!！.]\\s*$");
 
     public static String restore(String ne) {

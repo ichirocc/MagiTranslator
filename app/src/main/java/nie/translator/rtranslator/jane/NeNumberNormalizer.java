@@ -2,6 +2,7 @@ package nie.translator.rtranslator.jane;
 
 import java.math.BigDecimal;
 import java.util.*;
+import java.util.regex.Pattern;
 
 /**
  * ネパール語の数詞を数字に置き換える前処理（ne->ja 翻訳の直前。JaNeTranslator と PlamoTranslator の両方が {@link #forNeJa} を通す）。
@@ -174,6 +175,11 @@ public final class NeNumberNormalizer {
     private static final Set<String> FIRST_PERSON = new HashSet<>(Arrays.asList("म", "हामी", "मैले", "हामीले", "मलाई", "हामीलाई", "मेरो", "हाम्रो"));   // हुन्छ हजुर म आउँछु: a call, not "you"
     private static final Set<String> MEDICINE = new HashSet<>(Arrays.asList("औषधि", "औषधी", "दबाइ", "दबाई", "ओखती", "गोली"));
     private static final Set<String> POINT = new HashSet<>(Arrays.asList("दशमलव", "पोइन्ट", "प्वाइन्ट", "पोइण्ट"));
+    // several hundred, about a hundred: not one hundred and ...
+    private static final Set<String> MANY = new HashSet<>(Arrays.asList("केही", "कयौं", "कैयौं", "कैयन", "थुप्रै", "हरेक", "प्रति", "प्रत्येक", "करिब", "झन्डै"));
+    /** 2 हजार 11मा: an ending written on the last number of a number with scale words; a hair space keeps it apart while the number is read */
+    private static final Pattern ENDING_ON = Pattern.compile("((?:सय|हजार|लाख|करोड)\\s+[0-9]{1,3})(?=[\\u0900-\\u0963\\u0970-\\u097F])");
+    private static final String HAIR = "\u200A";
 
     /** The ne->ja hook of both engines: normalised unless -Djane.neNumbers=false, the raw text on any failure. */
     public static String forNeJa(String t) {
@@ -286,7 +292,7 @@ public final class NeNumberNormalizer {
     }
 
     private static String normalizeUnsafe(String text) {
-        String s = digits(text);
+        String s = ENDING_ON.matcher(digits(text)).replaceAll("$1" + HAIR);
         int n = s.length();
         // words: maximal runs of Devanagari letters (not the danda) and digits; 37.5 stays one word
         List<int[]> spans = new ArrayList<>();
@@ -352,6 +358,8 @@ public final class NeNumberNormalizer {
                 k = Math.max(numAt, last[0]);   // not a clock, not a whole number: the words stay (no 2.25, no "1.5 सय")
                 continue;
             }
+            int lone = loneHundred(tok, joined, k, last);
+            if (lone > 0) { repl[k] = String.valueOf(lone); runEnd[k] = last[0]; k = last[0]; continue; }
             if (number(tok[k]) == null && attachedNumber(tok[k]) == null) continue;
             last[0] = -1;
             String r = big(tok, joined, k, null, last);
@@ -417,15 +425,26 @@ public final class NeNumberNormalizer {
             pos = spans.get(runEnd[k])[1];
             k = runEnd[k];
         }
-        return out.append(s, pos, n).toString();
+        return out.append(s, pos, n).toString().replace(HAIR, "");
     }
 
     /** word k when only white space stands between it and word k-1, "" otherwise */
     private static String at(String[] tok, boolean[] joined, int k) { return k > 0 && k < tok.length && joined[k] ? tok[k] : ""; }
 
+    /** सय 18: one hundred and eighteen with एक left out (speech recognition writes what is said), its last word in end[0]; -1 when it is something else (सय 2 सय: one or two hundred) */
+    private static int loneHundred(String[] tok, boolean[] joined, int k, int[] end) {
+        if (k >= tok.length || !tok[k].equals("सय") || !at(tok, joined, k + 1).matches("[0-9]{1,2}") || scale(at(tok, joined, k + 2)) > 0) return -1;
+        String before = k > 0 && joined[k] ? tok[k - 1] : "";
+        if (number(before) != null || halfWord(before) != null || fractionQuarters(before) != 0 || MANY.contains(before)) return -1;
+        end[0] = k + 1;
+        return 100 + Integer.parseInt(tok[k + 1]);
+    }
+
     /** the value of a whole number of at most three digits from word k (एक सय चालीस = 140), its last word in end[0]; -1 when there is none */
     private static int small(String[] tok, boolean[] joined, int k, int[] end) {
         if (k >= tok.length || (k > 0 && !joined[k])) return -1;
+        int lone = loneHundred(tok, joined, k, end);
+        if (lone > 0) return lone;
         String r = number(tok[k]) == null && attachedNumber(tok[k]) == null ? null : big(tok, joined, k, null, end);
         if (r == null) {
             if (end[0] >= k || number(tok[k]) == null) return -1;
