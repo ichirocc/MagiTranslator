@@ -96,8 +96,12 @@ public final class FixedTerms {
             new Rule("vi", "ja", "(?<!\\p{L})[Uu]ống bù(?!\\p{L}| (?:nước|điện|khoáng|dịch))", "忘れた分をまとめて飲む"), new Rule("vi", "ja", "(?<!\\p{L})[Uu]ống thuốc đều(?: đặn)?(?!\\p{L})", "薬を欠かさず飲む"),
             new Rule("vi", "ja", "(?<!\\p{L})hết thuốc mới thôi(?!\\p{L})", "薬がなくなるまで"),
             // eye drops were read as blinking or blurred eyes; thuốc nhỏ mắt is the medicine itself
-            new Rule("vi", "ja", "(?<!\\p{L}|thuốc )(?:[Nn]hỏ|[Tt]ra)(?: thuốc)? mắt(?!\\p{L})", "目薬をさす"), new Rule("vi", "ja", "(?<!\\p{L})[Tt]huốc (?:nhỏ|tra) mắt(?!\\p{L})", "目薬"),
-            new Rule("vi", "ja", "(?<!\\p{L}|thuốc )[Nn]hỏ(?: thuốc)? mũi(?!\\p{L})", "点鼻薬をさす"), new Rule("vi", "ja", "(?<!\\p{L}|thuốc )[Nn]hỏ(?: thuốc)? tai(?!\\p{L})", "点耳薬をさす"),
+            new Rule("vi", "ja", "(?<!\\p{L}|[Tt]huốc )(?:[Nn]hỏ|[Tt]ra)(?: thuốc)? mắt(?!\\p{L})", "目薬をさす"), new Rule("vi", "ja", "(?<!\\p{L})[Tt]huốc (?:nhỏ|tra) mắt(?!\\p{L})", "目薬"),
+            new Rule("vi", "ja", "(?<!\\p{L}|[Tt]huốc )[Nn]hỏ(?: thuốc)? mũi(?!\\p{L})", "点鼻薬をさす"), new Rule("vi", "ja", "(?<!\\p{L}|[Tt]huốc )[Nn]hỏ(?: thuốc)? tai(?!\\p{L})", "点耳薬をさす"),
+            // cuống, luống cuống: to panic (read as to push in, to pass water); cuống rốn, cuống họng: a stalk
+            new Rule("vi", "ja", "(?<!\\p{L})(?:[Ll]uống )?[Cc]uống(?: lên| quýt| cuồng)?(?!\\p{L})", "慌てる", "[Cc]uống (?:rốn|họng|lưỡi|phổi|lá|hoa|rau|quả|trái|sen|nhau|tim|vé|phiếu|biên|dạ|hành|cỏ|cây|bông)|(?:những|các|cái|phần|cắt|bỏ) cuống(?!\\p{L})"),
+            // a cousin: Nepali says whose child it is; in everyday talk कजिन. Not 遠いとこ, いいとこ (a place)
+            new Rule("ja", "ne", "(?<=^|[\\s、。「（のが])(?:いとこ|従兄弟|従姉妹)(?=[がはにのをともで、。！？?]|$)", "कजिन"),
             // blood pressure and blood sugar are "pressure" and "sugar" in everyday Nepali
             new Rule("ne", "ja", NB + "(?:हाई|उच्च)\\s+प्रेसर", "高血圧"), new Rule("ne", "ja", NB + "(?:लो|न्यून)\\s+प्रेसर", "低血圧"),
             new Rule("ne", "ja", NB + "प्रेसरको\\s+औषधि", "血圧の薬"),

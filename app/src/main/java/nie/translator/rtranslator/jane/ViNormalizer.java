@@ -14,6 +14,8 @@ import java.util.*;
  * - キロ: hai cân を「2.5ポンド」「2つの体重計」、3 ký を「3900語」と訳す（24 文で正解 12 文）。kg なら 12 文とも正解
  * - 数の言葉（11 以上）: chín mươi tám（98）を 80、một nghìn rưỡi（1500）を 15000 と訳す（22 文で正解 15 文）。数字なら
  *   22 文とも正解。1〜10 は単独では直さない（năm は「年」、ba は「お父さん」でもあるため）
+ * - まだ〜しないで: khoan nuốt đã（まだ飲み込まないで）を「ゆっくり飲み込んで」と、khoan uống thuốc を「お薬を飲んで」と訳す
+ *   （24 文で正解 3 文）。đừng … lúc này なら 12 文とも正解
  * 迷う形（hai trăm hai = 202 か 220、hai mươi mấy = 20 いくつ）は語のまま残す。正規表現の繰り返しを使わず、語に分けて判定する。
  */
 public final class ViNormalizer {
@@ -59,6 +61,13 @@ public final class ViNormalizer {
 
     private static final Set<String> PERSON = new HashSet<>(Arrays.asList("em", "tôi", "cháu", "bác", "chị", "anh", "con", "mình", "ông", "bà", "cô", "chú", "chúng", "tớ", "trời"));
     private static final Set<String> BEFORE_TOMORROW = new HashSet<>(Arrays.asList("hẹn", "đến", "tới", "từ", "và", "nếu", "tối"));
+    // khoan ngủ đã: not yet; khoan răng, khoan tường: to drill. Only before a verb of daily life
+    private static final Set<String> NOT_YET_VERB = new HashSet<>(Arrays.asList("ăn", "uống", "ngủ", "nuốt", "đứng", "ngồi", "nằm", "dậy", "đi", "về", "ra", "vào", "lên", "xuống", "tháo", "cởi", "mặc",
+            "mở", "đóng", "tắt", "bật", "bấm", "nhấn", "gọi", "nói", "làm", "dùng", "lấy", "bỏ", "vứt", "rút", "gỡ", "thay", "tắm", "rửa", "cử", "động", "di", "xoay", "nhai", "thở", "buông", "thả",
+            "cho", "đưa", "chạy", "bước", "tiêm", "bôi", "gửi", "ký", "mua", "trả", "dọn", "sờ", "chạm", "gãi", "súc", "đánh", "bế", "đỡ", "nhổ", "ho", "xì", "đeo", "xuất", "nhập"));
+    private static final Set<String> NOT_YET_END = new HashSet<>(Arrays.asList("đã", "vội", "nhé", "nha", "nghe", "nghen", "ạ", "nhá", "để", "đợi", "chờ", "kẻo", "vì", "rồi", "mà", "nếu", "khi", "trước"));
+    private static final Set<String> DRILLED = new HashSet<>(Arrays.asList("tường", "gỗ", "răng", "bê", "đá", "sắt", "đất", "lỗ", "ván", "xương", "giếng"));
+    private static final Set<String> HOLDER = new HashSet<>(Arrays.asList("bác", "ông", "bà", "cụ", "anh", "chị", "em", "cháu", "con", "cô", "chú", "bạn", "mẹ", "bố", "hãy", "thì", "nên"));
     private static final Set<String> NOT_TOMORROW = new HashSet<>(Arrays.asList("mốt", "kia", "sau", "mối", "táng", "ơi", "hoa", "cây", "mỉa", "nay", "sáng", "trưa", "chiều", "đêm", "ngày", "khuya", "sớm"));
 
     /** The vi->ja hook: normalised unless -Djane.viWords=false, the raw text on any failure. */
@@ -124,7 +133,7 @@ public final class ViNormalizer {
         String result() {
             boolean pressure = s.toLowerCase(Locale.ROOT).contains("huyết áp");
             for (int k = 0; k < w; k++) {
-                if (weekday(k) || half(k) || date(k) || spoken(k) || perDay(k) || tomorrow(k) || yesterday(k)) { k = runEnd[k]; continue; }
+                if (weekday(k) || half(k) || date(k) || spoken(k) || perDay(k) || tomorrow(k) || yesterday(k) || notYet(k)) { k = runEnd[k]; continue; }
                 BigDecimal v = number(k);
                 if (v == null) continue;
                 int e = next;   // the word after the number
@@ -322,6 +331,18 @@ public final class ViNormalizer {
         boolean yesterday(int k) {
             if (!(tok[k].equals("trưa") || tok[k].equals("tối")) || !at(k + 1).equals("qua") || Arrays.asList("nhà", "đây", "đó", "bên", "phòng", "khoa", "chỗ", "thăm", "lấy", "đón", "tầng", "khu", "viện", "bệnh").contains(at(k + 2))) return false;
             put(k, k + 1, tok[k] + " hôm qua");
+            return true;
+        }
+
+        /** Bác khoan ngủ đã nhé, khoan hãy uống thuốc (not yet) is read as "please do" or as an injection; đừng ngủ lúc này is read right */
+        boolean notYet(int k) {
+            if (!tok[k].equals("khoan") || !(before(k).isEmpty() || HOLDER.contains(before(k)))) return false;
+            int m = at(k + 1).equals("hãy") || at(k + 1).equals("vội") ? k + 2 : k + 1;
+            if (!NOT_YET_VERB.contains(at(m))) return false;
+            int e = m;   // the last word of what is not to be done: up to đã, nhé or a punctuation mark, at most six words
+            while (!at(e + 1).isEmpty() && !NOT_YET_END.contains(at(e + 1))) if (++e > m + 5 || DRILLED.contains(at(e))) return false;
+            int end = at(e + 1).equals("đã") || at(e + 1).equals("vội") ? e + 1 : e;
+            put(k, end, "đừng " + s.substring(spans.get(m)[0], spans.get(e)[1]) + " lúc này");
             return true;
         }
 

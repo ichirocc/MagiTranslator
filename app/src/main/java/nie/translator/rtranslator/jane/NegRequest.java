@@ -49,6 +49,7 @@ public final class NegRequest {
     /** The request closes the sentence: what the last Nepali verb answers to (not 食べないでと言われました). */
     private static final Pattern JA_NOT_TO_END = Pattern.compile(
             "(?:ないで(?:ください|下さい|くれ|ほしい|欲しい|(?:もらえ|いただけ|頂け)\\S{0,5})?"
+                    + "|ないように(?:して(?:おいて)?(?:ください|下さい|くれ|ほしい|欲しい)?|お願い(?:します|いたします|致します)?)"
                     + "|(?<!なく)(?<!ない)(?:ては|では|ちゃ|じゃ)(?:いけない|いけません|だめ|ダメ|駄目)(?:なん)?)(?:です|だ|から|よ|ね|な)*$");
 
     /** The last verb and a second negation, "need not", or नगर्नुहोस् beside another verb (नखोल्नु हुँदैन, खानु नपर्छ, उठ्नु नगर्नुहोस्). */
@@ -62,6 +63,9 @@ public final class NegRequest {
     private static final Pattern NE_NOT_NOUN = Pattern.compile("(?:^|(?<=\\s))न(बन्द|सुरु|शुरु|प्रयोग|काम|कुरा|फोन|चिन्ता|हतार|ढिलो|गल्ती|सफा)(\\s+)न?(गर्नु(?:होस्|होला|स्))(?=(?:\\s+(?:है|न|नि|कृपया))?\\s*$)");
 
     private static final Pattern SENTENCE = Pattern.compile("[^。！!？?।\\n]*[。！!？?।\\n]*\\s*");
+
+    /** 〜ないようにしてください: only for a second negation in the Nepali ({@link #plain}); 転ばないように気をつけて is no such request. */
+    private static final Pattern JA_SO_AS_NOT = Pattern.compile("ないように(?:して|お願い)");
 
     /** The Japanese asks the listener not to do something. */
     public static boolean jaAsksNotTo(String ja) {
@@ -99,7 +103,7 @@ public final class NegRequest {
      * Null when there is nothing to change.
      */
     public static String repair(String ja, String ne) {
-        if (!jaAsksNotTo(ja) || ne == null) return null;
+        if (ne == null || !jaAsksNotTo(ja) && (ja == null || !JA_SO_AS_NOT.matcher(ja).find())) return null;
         List<String> j = sentences(ja), n = sentences(ne);
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < n.size(); i++) {
