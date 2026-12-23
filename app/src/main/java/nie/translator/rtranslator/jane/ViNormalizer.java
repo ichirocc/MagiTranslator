@@ -22,6 +22,10 @@ import java.util.regex.Pattern;
  *   36,4 を「36時45分」-> 36,4 độ、Dưới 90 thì を「90歳未満は」-> Nếu dưới 90 thì
  * - 朝・昼・夜や食前・食後で言う量: thuốc sáng 1, tối 1 を「午前1時と午後1時」と訳す -> sáng 1 viên, tối 1 viên。単位を最後にだけ言うときは
  *   前の数にも付ける。Sáng 12, tối 10 đơn vị insulin を「12日の朝」と訳す -> Buổi sáng tiêm 12 đơn vị, buổi tối tiêm 10 đơn vị insulin
+ * - 並べた曜日と、動詞や「nếu, chắc」のあとの曜日: Thứ hai, thứ tư, thứ sáu tập vật lý trị liệu を「第2、第3、第4金曜日は理学療法です」、Con gái bà về thứ ba を
+ *   「娘さんは3番目です」と訳す -> thứ Hai, thứ Tư, thứ Sáu / về thứ Ba。thứ hai tư sáu、thứ 3-5-7 も開く。giai đoạn thứ hai và thứ ba（第2・第3段階）、
+ *   nút giao thứ ba、về thứ ba trong cuộc đua（3位）は直さない
+ * - あさって: Mốt có khách を「流行」、Sáng mốt を「朝早く」と訳す -> ngày mốt（用語「あさって」が付く）。Mai là thứ tư を「5月は4日」-> Ngày mai là thứ Tư
  * - 1 けたずつ言う番号: gọi một một chín を「一に九を呼ぶ」と訳す -> gọi 119、phòng hai không bảy -> phòng 207
  * 迷う形（hai trăm hai = 202 か 220、hai mươi mấy = 20 いくつ、32 より小さい Sáng 25 = 日付）は語のまま残す。
  */
@@ -43,6 +47,20 @@ public final class ViNormalizer {
     // the word before thứ ba when it is a weekday (vào thứ ba, sáng thứ ba, nghỉ thứ ba); any other word before it: the third of something
     private static final Set<String> BEFORE_WEEKDAY = new HashSet<>(Arrays.asList("vào", "hôm", "sáng", "trưa", "chiều", "tối", "đêm", "khuya", "mỗi", "đến", "tới",
             "từ", "và", "hoặc", "hay", "là", "nghỉ", "trực", "làm", "trước", "sau", "cả", "qua", "khoảng", "đúng", "ngay", "nay", "mai", "cuối", "hẹn", "khám", "tắm"));
+    // verbs and links that are never counted: con về thứ ba, họp thứ tư, chuyển sang thứ năm; not chuyến đi thứ ba (the third trip)
+    private static final Set<String> BEFORE_DAY = new HashSet<>(Arrays.asList("về", "gặp", "bận", "rảnh", "họp", "sang", "dời", "đổi", "chuyển", "hoãn", "giao", "gửi", "nhận", "trả", "đi", "để", "chỉ", "phải", "đón", "giặt", "phơi", "ủi", "nấu", "dọn", "lau", "tưới", "gội", "chụp", "mổ", "lấy", "mua"));
+    // links and adverbs, whatever stands before them: nếu thứ tư mưa, 8 giờ rưỡi thứ hai
+    private static final Set<String> LINK_DAY = new HashSet<>(Arrays.asList("thì", "nên", "nhưng", "mà", "vì", "nếu", "chắc", "riêng", "trừ", "nhằm", "trúng", "hết", "tận", "xong", "đây", "rưỡi"));
+    private static final Set<String> MAKES_NOUN = new HashSet<>(Arrays.asList("chuyến", "cuộc", "buổi", "lần", "đợt", "sự", "việc", "lượt", "kỳ", "môn", "năm", "trường", "lớp", "khóa", "khoá", "bài", "tiết", "giờ", "bên", "người", "cái", "món", "ca", "đường", "lối", "bước", "ảnh", "tấm", "bức", "hình", "điểm", "nút", "sửa", "thay", "trao", "biến", "phiên", "địa", "ngày", "tuần"));
+    // two words that say it: lọc máu thứ ba, chạy thận thứ hai, xuất viện thứ sáu, về nhà thứ bảy
+    private static final Set<String> BEFORE_DAY_PAIR = new HashSet<>(Arrays.asList("lấy máu", "lọc máu", "thử máu", "chạy thận", "xuất viện", "nhập viện", "ra viện", "vào viện", "về nhà", "ở nhà", "giao hàng", "nhận hàng",
+            "đặt lịch", "đổi lịch", "dời lịch", "xem lịch", "dời lại", "hẹn lại", "đổi lại", "lùi lại", "dời lên", "đổi lên", "lùi xuống", "gặp nhau", "bắt đầu", "tổ chức", "phát lương", "lãnh lương", "nhận lương", "trả lương"));
+    private static final Pattern RACE = Pattern.compile("(?i)(?<!\\p{L})(?:đua|giải|đích|huy chương|vô địch|chung kết|thi đấu|cuộc thi|về nhất|về nhì|vận động viên|đội)(?!\\p{L})");   // về thứ ba: he came third
+    private static final Set<String> MEETS = new HashSet<>(Arrays.asList("gặp", "đón", "thăm", "hẹn"));   // hẹn gặp chị thứ tư
+    // told in a row they are counted too: ngón thứ ba, thứ năm bị tê (the third and the fifth finger)
+    private static final Set<String> IN_ORDER = new HashSet<>(Arrays.asList("dòng", "hàng", "trang", "chương", "phần", "mục", "bài", "đoạn", "ghế", "tủ", "ngăn", "kệ", "dãy", "cửa", "chiếc", "vòng", "hiệp", "trận", "đời", "hệ", "cột", "ô", "nút", "ly", "cốc",
+            "chén", "tô", "bát", "hộp", "gói", "ống", "chai", "vợ", "chồng", "vị", "trí", "giải", "loại", "cách", "do", "ngón", "răng", "đốt", "xương", "buổi", "cuộc", "chuyến", "đợt", "lượt", "kỳ", "quyển", "cuốn", "tờ", "bức", "tấm", "món", "điểm"));
+    private static final Set<String> JOINS = new HashSet<>(Arrays.asList("và", "với", "hoặc", "hay", "rồi"));
     // a word that is counted: lần thứ ba này is still the third time
     private static final Set<String> COUNTED = new HashSet<>(Arrays.asList("lần", "người", "đứa", "con", "trai", "gái", "cháu", "ngày", "tháng", "tuần", "tầng", "mũi",
             "liều", "viên", "cái", "phòng", "giường", "bữa", "ca", "bước", "điều", "câu", "số", "đứng", "xếp", "hạng"));
@@ -70,6 +88,8 @@ public final class ViNormalizer {
     private static final Set<String> BEFORE_TOMORROW = new HashSet<>(Arrays.asList("hẹn", "đến", "tới", "từ", "và", "nếu", "tối", "để"));
     private static final Set<String> AFTER_TOMORROW = new HashSet<>(Arrays.asList("đi", "làm", "nghỉ", "về", "có", "phải", "được", "không", "mấy", "ai", "ca", "khám", "lại", "sẽ", "nhớ", "gặp", "cụ", "còn", "mới", "nội", "siêu", "xét", "chụp", "mổ", "phẫu",
             "tiêm", "truyền", "uống", "ăn", "nhịn", "cắt", "thay", "tắm", "gội", "họp", "trực", "tăng", "nhận", "lãnh", "đổi", "chuyển", "xuất", "nhập", "tái", "gọi", "mua", "mang", "đưa", "đón", "nộp", "trả", "dọn", "giặt"));
+    private static final Set<String> PART_OF_DAY = new HashSet<>(Arrays.asList("sáng", "trưa", "chiều", "tối", "đêm", "khuya"));
+    private static final Set<String> A_DAY = new HashSet<>(Arrays.asList("thứ", "chủ", "ngày", "sinh", "cuối", "đầu", "mùng", "mồng", "rằm", "tết", "lễ", "giỗ", "hạn"));   // Mai là y tá: a name
     private static final Set<String> DONE = new HashSet<>(Arrays.asList("rồi", "chưa", "xong"));   // never said of tomorrow
     // khoan ngủ đã: not yet; khoan răng, khoan tường: to drill. Only before a verb of daily life
     private static final Set<String> NOT_YET_VERB = new HashSet<>(Arrays.asList("ăn", "uống", "ngủ", "nuốt", "đứng", "ngồi", "nằm", "dậy", "đi", "về", "ra", "vào", "lên", "xuống", "tháo", "cởi", "mặc",
@@ -92,11 +112,22 @@ public final class ViNormalizer {
     public static String normalize(String text) {
         if (text == null || text.isEmpty()) return text;
         try {
-            String nfc = Normalizer.normalize(text, Normalizer.Form.NFC), t = readings(new Run(ViRequests.rewrite(SourceWords.vi(oneByOne(nfc)))).result());
+            String nfc = Normalizer.normalize(text, Normalizer.Form.NFC), t = readings(new Run(ViRequests.rewrite(SourceWords.vi(everyOther(oneByOne(nfc))))).result());
             return t.equals(nfc) ? text : t;
         } catch (RuntimeException e) {
             return text;
         }
+    }
+
+    // thứ hai tư sáu, thứ 3-5-7 (Monday, Wednesday, Friday; Tuesday, Thursday, Saturday). ngày hai tư sáu is the 24th, ba năm bảy tháng is three years and seven months
+    private static final String AND_DAY = "(?:\\s*[,/-]\\s*|\\s+(?:và\\s+)?)";
+    private static final Pattern EVERY_OTHER = any("(?<!\\p{L})(?:(thứ) (?:(?:hai|2)" + AND_DAY + "(?:tư|4)" + AND_DAY + "(sáu|6)|(?:ba|3)" + AND_DAY + "(?:năm|5)" + AND_DAY + "(?:bảy|bẩy|7))"
+            + "|(?<=(?:lịch|các ngày|chạy thận|lọc thận|lọc máu|lịch tập|lịch tắm|lịch là|tập là|tắm là|học|tập|tắm|làm) )(?:hai" + AND_DAY + "tư" + AND_DAY + "(sáu)|ba" + AND_DAY + "năm" + AND_DAY + "(?:bảy|bẩy))"
+            + "|(?<=(?:lịch|ca)[^.!?\\n]{0,24} là )(?:hai" + AND_DAY + "tư" + AND_DAY + "(sáu)|ba" + AND_DAY + "năm" + AND_DAY + "(?:bảy|bẩy)))"
+            + "(?![\\p{L}0-9:/%]|[.,][0-9]| (?:lăm|nhăm|mốt|tư|tháng|ngày|năm|tuần (?!này|sau|tới)|giờ|phút|người|lần|viên|tuổi|mươi|trăm|nghìn|ngàn|triệu|cái|lít|kg|cân|ký))");
+
+    private static String everyOther(String t) {
+        return EVERY_OTHER.matcher(t).replaceAll(m -> (m.group(1) != null && Character.isUpperCase(m.group(1).charAt(0)) ? "T" : "t") + (m.group(2) != null || m.group(3) != null || m.group(4) != null ? "hứ hai, thứ tư, thứ sáu" : "hứ ba, thứ năm, thứ bảy"));
     }
 
     private static Pattern any(String p) { return Pattern.compile(p, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE); }
@@ -207,6 +238,7 @@ public final class ViNormalizer {
         final boolean[] joined;    // joined[k]: only white space between word k-1 and word k
         final String[] repl;       // the replacement of words k..runEnd[k]
         final int[] runEnd;
+        private int runTo = -1, ordinalTo = -1;    // up to this word: weekdays told in a row; the second, the third … told in a row
         final int w;
         int next;                  // the word after the number that number() has read
 
@@ -275,21 +307,71 @@ public final class ViNormalizer {
             if (day == null) return false;
             String before = before(k), after = at(k + 2);
             boolean listed = before.isEmpty();   // the first word of a sentence, or after a comma
+            if (before.equals("ngày") && (before(k - 1).equals("vào") && !after.equals("sau") || before(k - 1).equals("các") || before(k - 1).equals("những"))) before = "vào";   // vào ngày thứ ba, các ngày thứ hai, thứ tư
             if (listed && (s.contains("thứ nhất") || s.contains("Thứ nhất"))) return false;
+            if (k < runTo) return day(k, day);
+            if (k < ordinalTo) return false;
+            boolean verb = !(after.equals("là") && s.toLowerCase(Locale.ROOT).contains("thứ nhất")) && (LINK_DAY.contains(before) || !MAKES_NOUN.contains(before(k - 1)) && (BEFORE_DAY.contains(before) && !(before.equals("về") && RACE.matcher(s).find())
+                    || before.equals("học") && (PERSON.contains(before(k - 1)) || before(k - 1).equals("đi")) || PERSON.contains(before) && MEETS.contains(before(k - 1)))
+                    || k > 1 && joined[k - 1] && BEFORE_DAY_PAIR.contains(tok[k - 2] + " " + before) && !MAKES_NOUN.contains(before(k - 2)));
+            // thứ hai, thứ tư, thứ sáu: read as "the second, the third, the sixth". After another word (giai đoạn thứ hai, thứ ba) only days that do not follow each other
+            int last = run(k);
+            if (last > k) {
+                if (!listed && (COUNTED.contains(before) || !verb && !BEFORE_WEEKDAY.contains(before) && (IN_ORDER.contains(before) || !apart(k, last)))) { ordinalTo = last + 1; return false; }
+                runTo = last + 1;
+                return day(k, day);
+            }
+            if (sunday(k + 2) && !COUNTED.contains(before)) return day(k, day);   // thứ bảy, chủ nhật
             // "Thứ ba, ..." and "Và thứ ba, ..." go through a list (third); after another weekday "và thứ tư," is Wednesday
             int end = spans.get(k + 1)[1];
             boolean comma = end < s.length() && (s.charAt(end) == ',' || s.charAt(end) == ':');
-            boolean paired = before.equals("và") && k >= 3 && repl[k - 3] != null && runEnd[k - 3] == k - 2;
+            boolean paired = JOINS.contains(before) && k >= 3 && repl[k - 3] != null && runEnd[k - 3] == k - 2;
             if (comma && (listed || before.equals("và")) && !paired) return false;
             // //magi.432 thứ hai và thứ ba (second and third): after và only when the word before và was a weekday too
             if (before.equals("và") && !paired) return false;
             // //magi.432 "Thứ hai là ..." opens a list (secondly), not Monday
             if (listed && after.equals("là")) return false;
-            if (before.equals("ngày") && before(k - 1).equals("vào") && !after.equals("sau")) before = "vào";   // vào ngày thứ ba
             if (COUNTED.contains(before)) return false;
             // after another word only with "of the week": lần nỗ lực thứ ba này is the third attempt
-            if (!listed && !BEFORE_WEEKDAY.contains(before) && !AFTER_WEEKDAY.contains(after)) return false;
+            boolean clock = before.equals("giờ") && k > 1 && (digit(tok[k - 2].charAt(0)) || DIGIT.containsKey(tok[k - 2]) || tok[k - 2].equals("mười"));   // 9 giờ thứ ba, not giờ thứ ba
+            boolean dated = after.equals("ngày") && !at(k + 3).isEmpty() && digit(at(k + 3).charAt(0));   // thứ ba ngày 4
+            if (!listed && !paired && !verb && !clock && !dated && !BEFORE_WEEKDAY.contains(before) && !AFTER_WEEKDAY.contains(after)) return false;
+            return day(k, day);
+        }
+
+        private boolean day(int k, String day) {
             put(k, k + 1, "thứ " + day);
+            return true;
+        }
+
+        /** "chủ nhật" at word k, after a comma, và or nothing */
+        private boolean sunday(int k) {
+            if (k < w && JOINS.contains(tok[k])) k++;
+            return k + 1 < w && tok[k].equals("chủ") && tok[k + 1].equals("nhật") && s.substring(spans.get(k - 1)[1], spans.get(k)[0]).trim().length() < 2;
+        }
+
+        /** the last "thứ" of a run of weekdays that starts at k (thứ hai, thứ tư và thứ sáu; also without commas), k when it stands alone */
+        private int run(int k) {
+            int last = k;
+            for (int j = k; ; ) {
+                int n = j + 2;
+                if (n >= w) return last;
+                String gap = s.substring(spans.get(j + 1)[1], spans.get(n)[0]).trim();
+                if (!gap.isEmpty() && !gap.equals(",") && !gap.equals("-") && !gap.equals("/")) return last;
+                if (JOINS.contains(tok[n]) && n + 1 < w && joined[n + 1]) n++;
+                if (!tok[n].equals("thứ") || n + 1 >= w || !joined[n + 1] || !WEEKDAY.containsKey(tok[n + 1])) return last;
+                last = j = n;
+            }
+        }
+
+        /** no two of the days of a run follow each other: thứ ba, thứ năm */
+        private boolean apart(int k, int last) {
+            for (int j = k, day = 0; j <= last; j++) {
+                if (!tok[j].equals("thứ")) continue;
+                int d = digit(tok[j + 1].charAt(0)) ? tok[j + 1].charAt(0) - '0' : DIGIT.get(tok[j + 1]);
+                if (day > 0 && d - day < 2) return false;
+                day = d;
+            }
             return true;
         }
 
@@ -438,6 +520,8 @@ public final class ViNormalizer {
             // Mai đi làm rồi: the girl called Mai has gone to work
             boolean name = !small && (!PERSON.contains(a) && DONE.contains(tok[tok.length - 1]) || a.equals("có") && Arrays.asList("nhà", "ở", "đây").contains(at(k + 2)));
             boolean deed = !name && !a.isEmpty() && (first || PERSON.contains(b) || LINK.contains(b)) && (AFTER_TOMORROW.contains(a) || digit(a.charAt(0)));
+            deed |= (first || small) && JOINS.contains(a) && at(k + 2).equals("mốt");   // Mai với mốt tôi nghỉ
+            deed |= !name && a.equals("là") && (first || LINK.contains(b)) && A_DAY.contains(at(k + 2));   // Mai là thứ tư phải không? was read as the 4th of May
             boolean parting = small && PERSON.contains(b) && POLITE_END.contains(a);   // hẹn gặp bác mai nhé
             if (!(PERSON.contains(a) || deed || parting || (small && BEFORE_TOMORROW.contains(b)))) return false;
             put(k, k, "ngày mai");
@@ -447,9 +531,10 @@ public final class ViNormalizer {
         /** Nay tôi mệt, Mốt tôi về quê (spoken: today, the day after tomorrow) are read as "now", "already" or "the fashion" */
         boolean today(int k) {
             boolean nay = tok[k].equals("nay");
-            if (!nay && !tok[k].equals("mốt") || !before(k).isEmpty()) return false;
-            String a = at(k + 1), c = at(k + 2);
-            if (!(PERSON.contains(a) || a.equals("ai") || a.equals("cụ") || (nay ? AFTER_TOMORROW.contains(a) : a.equals("mới") && AFTER_TOMORROW.contains(c)))) return false;
+            if (!nay && !tok[k].equals("mốt")) return false;
+            String a = at(k + 1), b = before(k);
+            if (!nay && (PART_OF_DAY.contains(b) || JOINS.contains(b) && k > 1 && tok[k - 2].equals("mai") || (b.equals("hẹn") || b.equals("để") || b.equals("nghỉ")) && POLITE_END.contains(a) || b.equals("để") && (a.equals("hãy") || a.equals("rồi") || a.equals("đi") || a.equals("làm")))) { put(k, k, "ngày mốt"); return true; }
+            if (!b.isEmpty() || !(PERSON.contains(a) || a.equals("ai") || a.equals("cụ") || AFTER_TOMORROW.contains(nay || !a.equals("mới") ? a : at(k + 2)))) return false;   // Mốt mới về; not Mốt mới nhất
             put(k, k, nay ? "hôm nay" : "ngày mốt");
             return true;
         }
