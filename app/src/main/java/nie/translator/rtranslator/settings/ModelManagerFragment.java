@@ -78,6 +78,7 @@ public class ModelManagerFragment extends Fragment {
     private ResourceManagerView plamoManagerView;
     private ResourceManagerView whisperNeManagerView;
     private ResourceManagerView parakeetJaManagerView;   //magi.240
+    private ResourceManagerView parakeetNeManagerView;
     private Button applyButton;
     private SegmentProgressBar barRam;
     private SwitchCompat switchMozillaForVoiceModes;
@@ -113,6 +114,7 @@ public class ModelManagerFragment extends Fragment {
         plamoManagerView = view.findViewById(R.id.resourcePlamo);
         whisperNeManagerView = view.findViewById(R.id.resourceWhisperNe);
         parakeetJaManagerView = view.findViewById(R.id.resourceParakeetJa);
+        parakeetNeManagerView = view.findViewById(R.id.resourceParakeetNe);
         applyButton = view.findViewById(R.id.buttonApply);
         barRam = view.findViewById(R.id.barRam);
         switchMozillaForVoiceModes = view.findViewById(R.id.switchMozillaForVoiceModes);
@@ -156,6 +158,7 @@ public class ModelManagerFragment extends Fragment {
         resourceManagers.put("plamoManager", plamoManager);
         resourceManagers.put("whisperNeManager", new ResourceManager(activity, global.getWhisperNeDownloadInfo(), whisperNeManagerView, downloadManager));
         resourceManagers.put("parakeetJaManager", new ResourceManager(activity, global.getParakeetJaDownloadInfo(), parakeetJaManagerView, downloadManager));
+        resourceManagers.put("parakeetNeManager", new ResourceManager(activity, global.getParakeetNeDownloadInfo(), parakeetNeManagerView, downloadManager));
 
         // initialize GUI based on shared preferences
         restoreGuiPreferenceState();

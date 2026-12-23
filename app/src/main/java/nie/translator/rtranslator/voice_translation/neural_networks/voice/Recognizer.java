@@ -767,6 +767,17 @@ public class Recognizer extends NeuralNetworkApi {
                 data = null;
             }
         }
+        if (parakeetNe != null) {   //setting off, or unused for PARAKEET_IDLE_MS: its memory is given back, as Parakeet ja's
+            boolean off = !ParakeetNe.enabled(global);
+            boolean nePart = data != null && ("ne".equals(bareLanguage(data.languageCode))
+                    || (data.languageCode2 != null && "ne".equals(bareLanguage(data.languageCode2))));
+            if (off || (!nePart && SystemClock.elapsedRealtime() - parakeetNeUsedAt > PARAKEET_IDLE_MS)) {
+                closeParakeetNe(off ? "setting off" : "unused for " + PARAKEET_IDLE_MS / 60000 + " min");
+            }
+        }
+        //a Nepali part (also one the built-in Whisper judged Nepali: reportAsMulti) by the Nepali Parakeet-form model,
+        //when it is downloaded and on; the Nepali Whisper below is then neither loaded nor run
+        if (data != null && data.neDual && ParakeetNe.enabled(global) && ensureParakeetNe() && recognizeNepali(data)) data = null;
         final boolean useNeModel = data != null && data.neDual && ensureNeModel();
         final OrtSession encSession = useNeModel ? neEncoderSession : encoderSession;
         final OrtSession cInitSession = useNeModel ? neCacheInitSession : cacheInitSession;
@@ -1474,7 +1485,7 @@ public class Recognizer extends NeuralNetworkApi {
                                 neWins = false;
                             }
                             if (neWins && compareData == data) clearCompare();   //magi.202: Nepali: Gemini's Japanese is not wanted
-                            if (neWins && ensureNeModel()) {
+                            if (neWins && ((ParakeetNe.enabled(global) && ensureParakeetNe()) || ensureNeModel())) {
                                 // the base model decided "this is Nepali": transcribe again with the Nepali model and
                                 // report the result in place of the base-model Nepali text (scores kept, so ne still wins)
                                 DataContainer again = new DataContainer(data.data, data.beamSize, "ne", "ne");
@@ -1841,7 +1852,7 @@ public class Recognizer extends NeuralNetworkApi {
         if (PhraseSplit.tooMuchText(text, reads)) {
             //magi.426 (BUG-14): Parakeet does not make up long text; in loud noise the gate counts few speech reads,
             //so its text is kept when it fits the part's whole length at a speaking rate
-            if ("parakeet".equals(engine) && audio != null && PhraseSplit.fitsPartLength(text, audio.length, Recorder.SAMPLE_RATE_CANDIDATES[0])) {
+            if (engine.startsWith("parakeet") && audio != null && PhraseSplit.fitsPartLength(text, audio.length, Recorder.SAMPLE_RATE_CANDIDATES[0])) {
                 android.util.Log.i("result", "kept (parakeet): " + text.length() + " chars over " + reads
                         + " speech reads, but it fits the part's " + (audio.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0]) + " ms");
                 return false;
@@ -1853,8 +1864,12 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     private void emitNeResult(DataContainer data, String text, double score) {
-        if (madeUpAnyEngine("whisper ne", text, data.data)) text = UNDEFINED_TEXT;   //magi.299
-        answerEngine = "whisper_ne";   //magi.414
+        emitNeResult(data, text, score, "whisper_ne");
+    }
+
+    private void emitNeResult(DataContainer data, String text, double score, String engine) {
+        if (madeUpAnyEngine(engine.replace('_', ' '), text, data.data)) text = UNDEFINED_TEXT;   //magi.299
+        answerEngine = engine;   //magi.414
         if (data.reportAsMulti) {
             //magi.218: the recognizer chose Nepali, so the other row is not reported: the service's language detection
             //could not place a short Nepali text and translated the other row, the low-confidence Japanese the Nepali
@@ -1895,7 +1910,7 @@ public class Recognizer extends NeuralNetworkApi {
         if (d.neDual || d.languageCode2 == null) return false;
         boolean ne = "ne".equals(bareLanguage(d.languageCode)) || "ne".equals(bareLanguage(d.languageCode2));
         if (!ne || !androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(DUAL_CUT_KEY, false)) return false;
-        if (neDecoderSession != null) return true;
+        if (neDecoderSession != null || ParakeetNe.enabled(global)) return true;
         String dir = global.getFilesDir().getPath() + "/Whisper_ne/";
         if (new java.io.File(dir, nie.translator.rtranslator.downloader.Downloader.UNPACKING).exists()) return false;
         for (String n : new String[]{"Whisper_encoder.onnx", "Whisper_cache_initializer.onnx", "Whisper_decoder.onnx"}) {
@@ -2124,6 +2139,64 @@ public class Recognizer extends NeuralNetworkApi {
         } finally {
             compareFromParakeet = false;
         }
+        return true;
+    }
+
+    // ===== the Nepali model of Parakeet's form (ParakeetNe) =====
+    @Nullable
+    private ParakeetJa parakeetNe;
+    private boolean parakeetNeTried = false;
+    private long parakeetNeUsedAt = 0;
+
+    /** loads it once (on the recognizer thread); false when it cannot be used (the Nepali Whisper then recognises) */
+    private boolean ensureParakeetNe() {
+        if (parakeetNe != null) return true;
+        if (parakeetNeTried) return false;
+        if (!nie.translator.rtranslator.tools.MemoryGuard.hasRoomFor(global,
+                nie.translator.rtranslator.tools.MemoryGuard.sizeOf(ParakeetNe.dir(global)))) {
+            android.util.Log.w(ParakeetNe.TAG, "not enough free memory: Whisper used");
+            return false;   //tried again at the next part
+        }
+        parakeetNeTried = true;
+        parakeetNe = ParakeetNe.load(global, onnxEnv);
+        parakeetNeUsedAt = SystemClock.elapsedRealtime();
+        return parakeetNe != null;
+    }
+
+    private void closeParakeetNe(String why) {
+        if (parakeetNe == null) return;
+        parakeetNe.close();
+        parakeetNe = null;
+        parakeetNeTried = false;   //loaded again by the next Nepali part
+        android.util.Log.i(ParakeetNe.TAG, why + ": released");
+    }
+
+    /** recognises a Nepali part and reports it as the Nepali Whisper's result would be; false on an error (Whisper then).
+     *  Nothing written is an answer too: the model is trained to write nothing for noise and Japanese speech, and the
+     *  Nepali Whisper writes made-up text there */
+    private boolean recognizeNepali(DataContainer data) {
+        long t0 = SystemClock.elapsedRealtime();
+        parakeetNeUsedAt = t0;
+        ParakeetJa.setCtcCheck(false);   //one switch for both models; the check is made for Japanese
+        boolean budget = nie.translator.rtranslator.tools.CpuSplit.budget();
+        if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionStarts(nie.translator.rtranslator.plamo.PlamoEngine.generating);
+        ParakeetJa.Result r;
+        try {
+            r = parakeetNe.transcribeTail(data.data, ParakeetJa.tailPad(global), ParakeetJa.validLength(global));
+        } finally {
+            if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionEnds();
+        }
+        if (r == null) return false;
+        long ms = SystemClock.elapsedRealtime() - t0, audioMs = data.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0];
+        dumpAudio(data);
+        String text = r.text.isEmpty() ? UNDEFINED_TEXT : r.text;
+        android.util.Log.i("result", "result: " + nie.translator.rtranslator.tools.PrivacyLog.text(text));
+        android.util.Log.i("score", "score: " + r.score);
+        android.util.Log.i("metrics", "asr engine=parakeet_ne lang=ne audio_ms=" + audioMs + " ms=" + ms + " rtf="
+                + (audioMs == 0 ? 0 : Math.round(ms * 100.0 / audioMs) / 100.0) + " enc_ms=" + r.encMs + " dec_ms=" + r.decMs
+                + " frames=" + r.frames + " tokens=" + r.tokens);
+        if (data.gen != generation.get()) text = UNDEFINED_TEXT;   //stopped meanwhile: still answered, with nothing
+        emitNeResult(data, text, r.score, "parakeet_ne");
         return true;
     }
 
@@ -2382,6 +2455,7 @@ public class Recognizer extends NeuralNetworkApi {
                     session = initSession = encoderSession = cacheInitSession = cacheInitBatchSession = decoderSession = null;
                     neEncoderSession = neCacheInitSession = neDecoderSession = null;
                     if (parakeet != null) { parakeet.close(); parakeet = null; }   //magi.240
+                    if (parakeetNe != null) { parakeetNe.close(); parakeetNe = null; }
                 }
             });
         } catch (java.util.concurrent.RejectedExecutionException alreadyDestroyed) {
@@ -3220,7 +3294,7 @@ public class Recognizer extends NeuralNetworkApi {
      * utterance in progress) and this returns at once: true when the Nepali model is loaded and a release was queued.
      */
     public boolean releaseIdleNeModel() {
-        if ((neDecoderSession == null && parakeet == null) || enqueueExecutor.isShutdown()) return false;   //racy read, only to skip an obviously useless request
+        if ((neDecoderSession == null && parakeet == null && parakeetNe == null) || enqueueExecutor.isShutdown()) return false;   //racy read, only to skip an obviously useless request
         return enqueue(this::releaseIdleNeModelNow);   //false when destroy() shut the queue down meanwhile
     }
 
@@ -3233,6 +3307,7 @@ public class Recognizer extends NeuralNetworkApi {
                 parakeetTried = false;
                 android.util.Log.i("parakeet_ja", "released on memory pressure");
             }
+            closeParakeetNe("memory pressure");
             if (neDecoderSession == null) return;
             //magi.212: each closed on its own (one null or failing left the others open, and all were dropped)
             for (OrtSession sess : new OrtSession[]{neEncoderSession, neCacheInitSession, neDecoderSession}) {

@@ -188,6 +188,12 @@
         android:layout="@layout/preference_category_magi"
         app:iconSpaceReserved="false">
         <androidx.preference.SwitchPreference
+            android:key="parakeetNe"
+            android:defaultValue="true"
+            android:title="@string/preference_title_parakeet_ne"
+            android:summary="@string/preference_description_parakeet_ne"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="nanoJaNe"
             android:defaultValue="false"
             android:title="@string/preference_title_nano_ja_ne"
