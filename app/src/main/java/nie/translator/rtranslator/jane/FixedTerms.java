@@ -18,11 +18,30 @@ public final class FixedTerms {
 
     private static final class Rule {
         final String src, tgt, out;
-        final Pattern p, unless;   // unless: words in the text with which the expression is another one
+        private final String regex, unlessRegex;   // unless: words in the text with which the expression is another one
+        private volatile Pattern p, unless;        // made when the direction is first used: several hundred rules, one direction needs about half of them
         Rule(String src, String tgt, String regex, String out) { this(src, tgt, regex, out, null); }
         Rule(String src, String tgt, String regex, String out, String unless) {
-            this.src = src; this.tgt = tgt; this.p = Pattern.compile(regex); this.out = out; this.unless = unless == null ? null : Pattern.compile(unless);
+            this.src = src; this.tgt = tgt; this.regex = regex; this.out = out; this.unlessRegex = unless;
         }
+        Matcher in(String text) {
+            Pattern q = p;
+            if (q == null) p = q = Pattern.compile(regex);
+            return q.matcher(text);
+        }
+        /** the words with which it is another expression are not in {@code text} */
+        boolean applies(String text) {
+            if (unlessRegex == null) return true;
+            Pattern q = unless;
+            if (q == null) unless = q = Pattern.compile(unlessRegex);
+            return !q.matcher(text).find();
+        }
+    }
+
+    /** every rule can be read (they are made on first use): the number of rules, for the test */
+    static int check() {
+        for (Rule r : RULES) { r.in(""); r.applies(""); }
+        return RULES.length;
     }
 
     // a Nepali word on its own: no Devanagari letter before it, only a case ending after it
@@ -332,9 +351,9 @@ public final class FixedTerms {
         if (src.equals("vi")) text = Normalizer.normalize(text, Normalizer.Form.NFC);   // họ in two characters is not "ho"
         List<Glossary.Term> out = null;
         for (Rule r : RULES) {
-            if (!r.src.equals(src) || !r.tgt.equals(tgt) || (r.unless != null && r.unless.matcher(text).find())) continue;
-            Matcher m = r.p.matcher(text);
-            if (!m.find()) continue;
+            if (!r.src.equals(src) || !r.tgt.equals(tgt)) continue;
+            Matcher m = r.in(text);
+            if (!m.find() || !r.applies(text)) continue;
             boolean known = false;   // a glossary entry for the same words is kept instead
             if (terms != null) for (Glossary.Term t : terms) if (t.source.contains(m.group())) known = true;
             if (known) continue;

@@ -599,6 +599,7 @@ public class FixedExpressionsTest {
             {"ja", "ne", "", ""},
         };
         for (String[] p : terms) eq(hints(p[0], p[1], p[2]), p[3], "hint " + p[0] + ">" + p[1] + " " + p[2]);
+        eq(String.valueOf(FixedTerms.check() > 300), "true", "every rule can be read");
         List<Glossary.Term> own = new ArrayList<>();
         own.add(Glossary.Term.hint("明後日", "पर्सिको दिन"));
         eq(String.valueOf(FixedTerms.add("ja", "ne", "明後日です。", own) == own), "true", "an entry of the glossary is kept instead");

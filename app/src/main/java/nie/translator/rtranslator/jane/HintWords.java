@@ -44,8 +44,14 @@ public final class HintWords {
 
     private static final class Word {
         final String key, target;
-        final Pattern p;
-        Word(String key, String target, Pattern p) { this.key = key; this.target = target; this.p = p; }
+        private final String lang, form;
+        private volatile Pattern p;   // made when the word is first met: a sentence has a few of the 1,700 words
+        Word(String lang, String form, String target) { this.lang = lang; this.form = form; this.key = HintWords.key(lang, form); this.target = target; }
+        Matcher in(CharSequence text) {
+            Pattern q = p;
+            if (q == null) p = q = pattern(lang, form);
+            return q.matcher(text);
+        }
     }
 
     private static volatile Map<String, List<Word>> words;   // "ja>ne": longest first
@@ -81,7 +87,7 @@ public final class HintWords {
         List<Glossary.Term> found = new ArrayList<>();
         for (Word w : list) {
             if (!key.contains(w.key)) continue;   // cheap test before the regex
-            Matcher m = w.p.matcher(work);
+            Matcher m = w.in(work);
             if (!m.find()) continue;
             at.add(new int[]{m.start(), found.size()});
             found.add(Glossary.Term.hint(t.substring(m.start(), m.end()), w.target));   //magi.433: as written
@@ -100,7 +106,7 @@ public final class HintWords {
         for (Word w : list) {
             if (w.key.length() <= gk.length()) break;   // longest first
             if (!w.key.contains(gk) || !key.contains(w.key)) continue;
-            for (Matcher m = w.p.matcher(text); m.find(); ) at.add(new int[]{m.start(), m.end()});
+            for (Matcher m = w.in(text); m.find(); ) at.add(new int[]{m.start(), m.end()});
         }
         return at;
     }
@@ -158,7 +164,7 @@ public final class HintWords {
     private static void put(Map<String, List<Word>> w, String way, String forms, String target) {
         if (forms.equals("-") || target.equals("-")) return;
         String lang = way.substring(0, 2);
-        for (String f : forms.split("\\|")) w.computeIfAbsent(way, k -> new ArrayList<>()).add(new Word(key(lang, f), target, pattern(lang, f)));
+        for (String f : forms.split("\\|")) w.computeIfAbsent(way, k -> new ArrayList<>()).add(new Word(lang, f, target));
     }
 
     /** The word on its own: 椅子 not in 車椅子, スイカ not in スイカズラ, 桃 not in 桃さん, đùi not in a longer word. */
