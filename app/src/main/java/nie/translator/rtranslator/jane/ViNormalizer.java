@@ -45,6 +45,18 @@ public final class ViNormalizer {
     private static final Set<String> AMOUNT = new HashSet<>(Arrays.asList("lần", "viên", "ngày", "buổi", "tuần", "kỳ", "tiếng", "giờ", "phút", "người", "cái", "đồng", "yên",
             "nghìn", "ngàn", "triệu", "trăm", "mươi", "kg", "cân", "ký", "lít", "hôm", "bữa", "lượt"));
 
+    private static final Set<String> FIVE_OF = new HashSet<>(Arrays.asList("ngày", "hôm", "tuần", "tiếng", "phút", "lần", "viên"));
+    private static final Set<String> YEAR = new HashSet<>(Arrays.asList("một", "mỗi", "cả", "hằng", "hàng", "những", "các", "vài", "mấy", "nhiều", "từng", "cuối", "đầu", "giữa", "quanh", "trọn", "suốt", "thứ"));
+    private static final Set<String> PERIOD = new HashSet<>(Arrays.asList("ngày", "hôm", "tuần", "tháng", "tiếng", "giờ"));
+    // cứ 2 ngày, mỗi 2 ngày are read right; trong 2 ngày, được 2 ngày is how long it took
+    private static final Set<String> NOT_EVERY = new HashSet<>(Arrays.asList("cứ", "mỗi", "cách", "trong", "suốt", "được", "thứ", "ngày", "mới", "hơn", "gần", "sau",
+            "khoảng", "tận", "tới", "đã", "còn", "hết", "mất", "đợi", "chờ", "ở", "nằm", "nghỉ", "sốt", "đau", "ốm", "ho"));
+    private static final Set<String> NOT_BETWEEN = new HashSet<>(Arrays.asList("nay", "qua", "rồi", "trước", "sau", "nữa", "tới", "liền", "liên", "tôi", "chỉ", "mới", "đã", "chưa", "không", "có", "trong", "lần"));
+    private static final Set<String> NOT_PER_DAY = new HashSet<>(Arrays.asList("mỗi", "một", "hằng", "hàng", "trong", "mấy", "cả", "nhiều", "vài", "các", "những", "ban", "nửa", "từng", "cách",
+            "là", "vào", "hôm", "đến", "tới", "từ", "qua", "sau", "trước", "đúng", "cùng", "theo", "đầu", "cuối"));   // hôm nay là ngày uống 2 viên: that day
+    private static final Set<String> PER_DAY_VERB = new HashSet<>(Arrays.asList("uống", "bôi", "tiêm", "nhỏ", "đo", "xịt", "ăn", "thay", "tắm", "súc", "đánh", "rửa", "dán", "xoa", "đi", "tập"));
+    private static final Set<String> PER_DAY = new HashSet<>(Arrays.asList("lần", "viên", "bữa", "buổi", "cữ", "gói"));
+
     /** The vi->ja hook: normalised unless -Djane.viWords=false, the raw text on any failure. */
     public static String forViJa(String t) {
         if (t == null || !Boolean.parseBoolean(System.getProperty("jane.viWords", "true"))) return t;
@@ -108,11 +120,13 @@ public final class ViNormalizer {
         String result() {
             boolean pressure = s.toLowerCase(Locale.ROOT).contains("huyết áp");
             for (int k = 0; k < w; k++) {
-                if (weekday(k) || half(k) || date(k) || spoken(k)) { k = runEnd[k]; continue; }
+                if (weekday(k) || half(k) || date(k) || spoken(k) || perDay(k)) { k = runEnd[k]; continue; }
                 BigDecimal v = number(k);
                 if (v == null) continue;
                 int e = next;   // the word after the number
-                if (clock(k, v, e) || kilo(k, v, e) || degrees(k, v, e) || share(k, v, e) || (pressure && pressure(k, v, e))) { k = runEnd[k]; continue; }
+                if (clock(k, v, e) || kilo(k, v, e) || degrees(k, v, e) || share(k, v, e) || (pressure && pressure(k, v, e)) || every(k, v, e)) { k = runEnd[k]; continue; }
+                // năm is also "year": trong năm ngày (five days) is read as 56 hours a day, trong 5 ngày is read right
+                if (tok[k].equals("năm") && e == k + 1 && FIVE_OF.contains(at(e)) && !YEAR.contains(before(k)) && !counts(before(k))) { put(k, k, "5"); continue; }
                 // one to ten, and a million and more (tám mươi triệu, một ngàn tỷ), are read right as words
                 boolean misread = (v.scale() > 0 || (v.compareTo(BigDecimal.TEN) > 0 && v.compareTo(MILLION) < 0)) && !SCALE.containsKey(at(e));
                 if (misread && !digit(tok[k].charAt(0))) put(k, e - 1, v.toPlainString().replace('.', ','));
@@ -239,6 +253,31 @@ public final class ViNormalizer {
             int m = small(k + 1, 12);   // ba tháng hai lần, mỗi tháng hai lần: a number of months or times
             if (m == 0 || digit(tok[k + 1].charAt(0)) || AMOUNT.contains(at(next))) return false;
             put(k, next - 1, "tháng " + m);
+            return true;
+        }
+
+        /** a word that is a number or a part of one: bốn năm lần (four or five times), hai ngày ba lần */
+        boolean counts(String b) {
+            return !b.isEmpty() && (digit(b.charAt(0)) || DIGIT.containsKey(b) || SCALE.containsKey(b) || Arrays.asList("mười", "mươi", "trăm", "lẻ", "linh", "phẩy", "rưỡi").contains(b));
+        }
+
+        /** 2 ngày uống một lần (once in two days) is read as twice a day; with cứ before it, it is read right */
+        boolean every(int k, BigDecimal v, int e) {
+            if (v.scale() > 0 || v.intValue() < 2 || v.intValue() > 60 || !PERIOD.contains(at(e)) || NOT_EVERY.contains(before(k))) return false;
+            int m = e + 1;   // at most three words between: 2 ngày thay băng một lần
+            while (m <= e + 4 && !(at(m).equals("một") || at(m).equals("1"))) if (at(m).isEmpty() || NOT_BETWEEN.contains(at(m++))) return false;
+            if (m > e + 4 || !at(m + 1).equals("lần") || at(m + 2).equals("nữa")) return false;
+            put(k, e - 1, "cứ " + (v.compareTo(BigDecimal.TEN) > 0 || e > k + 1 ? v.toPlainString() : tok[k]));
+            return true;
+        }
+
+        /** đo huyết áp ngày 2 lần, ngày uống 2 lần: the "a day" is lost or read as two days; mỗi ngày 2 lần is read right */
+        boolean perDay(int k) {
+            String b = before(k);
+            if (!tok[k].equals("ngày") || NOT_PER_DAY.contains(b) || counts(b)) return false;
+            int n = PER_DAY_VERB.contains(at(k + 1)) ? k + 2 : k + 1;
+            if (small(n, 20) == 0 || !PER_DAY.contains(at(next)) || at(next + 1).equals("thứ")) return false;
+            put(k, k, "mỗi ngày");
             return true;
         }
 

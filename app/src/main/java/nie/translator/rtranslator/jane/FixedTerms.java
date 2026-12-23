@@ -17,15 +17,22 @@ public final class FixedTerms {
 
     private static final class Rule {
         final String src, tgt, out;
-        final Pattern p;
-        Rule(String src, String tgt, String regex, String out) { this.src = src; this.tgt = tgt; this.p = Pattern.compile(regex); this.out = out; }
+        final Pattern p, unless;   // unless: words in the text with which the expression is another one
+        Rule(String src, String tgt, String regex, String out) { this(src, tgt, regex, out, null); }
+        Rule(String src, String tgt, String regex, String out, String unless) {
+            this.src = src; this.tgt = tgt; this.p = Pattern.compile(regex); this.out = out; this.unless = unless == null ? null : Pattern.compile(unless);
+        }
     }
 
     // a Nepali word on its own: no Devanagari letter before it, only a case ending after it
     private static final String NB = "(?<![\\u0900-\\u0963\\u0966-\\u097F])", NE = "(?=(?:को|का|की|सम्म|देखि|नै|मात्र)?(?![\\u0900-\\u0963\\u0966-\\u097F]))";
+    private static final String COUNT = "(?:[0-9]|एक|दुई|तीन|चार|पाँच|छ|सात|आठ|नौ|दश|वटा|ओटा)";
     private static final String TABLET = "(?:चक्की|ट्याब्लेट|ट्याबलेट|गोली)";
     private static final String AFTER_2 = "(?<!し)あさって(?!の方)|明後日(?!の方)", BEFORE_2 = "(?<!さき)(?:おととい|おとつい)(?!来い|きやがれ)|一昨日(?!来い)",
             AFTER_3 = "しあさって|明々後日|明明後日", BEFORE_3 = "さきおととい|さきおとつい|一昨々日|一昨昨日";
+
+    private static final String CRAMP = "(?<=足が|脚が|手が|指が|ふくらはぎが|ふくらはぎがよく|足がよく)", BITTEN = "(?:か|噛|咬)まれ(?:ました|た|て)",
+            HOARSE = "声が(?:(?:か|枯)れ|かすれ)(?:ました|ています|ている|て|た)", LEAKED = "(?<=(?:トイレ|おしっこ|尿|間に合)[^。]{0,16})(?:も|漏)らし(?:ました|た|て)";
 
     private static final Rule[] RULES = {
             new Rule("ja", "ne", AFTER_2, "पर्सि"), new Rule("ja", "vi", AFTER_2, "ngày kia"),
@@ -38,9 +45,30 @@ public final class FixedTerms {
             new Rule("ne", "ja", NB + "(?<!भोलि )पर्सि" + NE + "(?!\\s+पर्सि|को\\s+(?:हप्ता|महिना|साल|वर्ष))", "あさって"),
             new Rule("ne", "ja", NB + "निकोर्सि" + NE, "しあさって"),
             new Rule("ne", "ja", NB + "(?<!र )आधा\\s*" + TABLET, "半錠"), new Rule("ne", "ja", NB + "डेढ\\s*" + TABLET, "1錠半"),
+            // 2 चक्की (two tablets) was read as two hours, meals or sheets; a bar of soap or a piece of garlic is चक्की too
+            new Rule("ne", "ja", "(?<=" + COUNT + "\\s{0,2})चक्की(?=(?:को|मा|बाट|भन्दा|ले|लाई|सम्म|देखि|नै|मात्र)*(?![\\u0900-\\u0963\\u0966-\\u097F]))", "錠",
+                    "साबुन|मिठाई|चकलेट|चक्लेट|केक|लसुन|अदुवा|पिठो|पिस्ने|पिँध|पिन्ध"),
             new Rule("ne", "ja", NB + "(?<!र )आधा\\s*कप", "半カップ"), new Rule("ne", "ja", NB + "(?<!र )आधा\\s*गिलास", "コップ半分"),
             new Rule("ne", "ja", NB + "(?<!र )आधा\\s*चम्चा", "スプーン半分"),
             new Rule("ne", "ja", NB + "(?<![0-9])(?:एक|1)\\s*दिन\\s*(?:बिराएर|बिराई|छोडेर|छाडेर)", "1日おき"),
+            // symptoms and care: the word changes its ending, or means this only beside another word
+            new Rule("ja", "ne", CRAMP + "(?:つ|攣)(?:りました|った)", "बाउँडियो"), new Rule("ja", "ne", CRAMP + "(?:つって|攣って)", "बाउँडिएर"),
+            new Rule("ja", "ne", CRAMP + "(?:つ|攣)(?:ります|る|りそう)", "बाउँडिन्छ"),
+            new Rule("ja", "ne", "(?<=首を|足を|指を)くじ(?:きました|いた|いて)", "मर्कियो"),
+            new Rule("ja", "ne", BITTEN, "टोक्यो", "唇|舌"), new Rule("ja", "vi", BITTEN, "bị cắn", "唇|舌"),
+            new Rule("ja", "ne", "(?<=(?:蜂|ハチ|はち)に[^。、]{0,8})刺され(?:ました|た|て)", "चिल्यो"),
+            new Rule("ja", "ne", HOARSE, "स्वर बसेको"), new Rule("ja", "vi", HOARSE, "khàn giọng"),
+            new Rule("ja", "ne", "(?:体|身体|からだ)がだる(?:いです|い|くて|く)", "जीउ गलेको"),
+            new Rule("ja", "ne", LEAKED, "लुगामै पिसाब"), new Rule("ja", "vi", LEAKED, "són tiểu"),
+            new Rule("ja", "vi", "胸が(?:しめつけられる|締めつけられる|締め付けられる)", "tức ngực"),
+            new Rule("ne", "ja", NB + "कोल्टे\\s+फेर्[^\\s।,?!]*", "寝返り"), new Rule("ne", "ja", NB + "कोल्टे\\s+फेरा[^\\s।,?!]*", "体の向きを変える"),
+            new Rule("ne", "ja", "(?<=(?:कुकुर|बिरालो|साँप|सर्प|मुसा|बाँदर)(?:ले|हरूले)[^।]{0,24}\\s)टोक[^\\s।,?!]*", "かむ"),
+            new Rule("ne", "ja", "(?<=(?:किरा|कीरा|लामखुट्टे)(?:ले|हरूले)[^।]{0,24}\\s)टोक[^\\s।,?!]*", "刺す"),
+            new Rule("ne", "ja", NB + "सन्चो\\s+(?:छैन|हुँदैन|भएन|लागेन)", "具合が悪い"), new Rule("ne", "ja", NB + "झर्को", "イライラ"),
+            new Rule("ne", "ja", NB + "पिसाब\\s+(?:आएको\\s+छैन|आएन|आउँदैन|आइरहेको\\s+छैन)", "おしっこが出ない"),
+            new Rule("ne", "ja", NB + "जीउ\\s+(?:गलेर|गलेको|गल्यो|गल्छ)", "体がだるい"),
+            new Rule("ne", "ja", "(?<=(?:यहाँ|कागज|कागजमा|कागजात|कागजातमा|फाराम|फाराममा|फर्ममा|दस्ताबेजमा|दस्तावेजमा|सम्झौतामा|रसिदमा|चेकमा|तल|नामको)\\s)सही\\s+गर[^\\s।,?!]*", "サイン"),
+            new Rule("vi", "ja", "(?<!\\p{L})[Bb]ị hóc(?!\\p{L})", "のどに詰まった"),
             new Rule("vi", "ja", "(?<!\\p{L})[Hh]ôm kia(?!\\p{L})", "おととい"), new Rule("vi", "ja", "(?<!\\p{L})[Nn]gày mốt(?!\\p{L})", "あさって"),
             new Rule("vi", "ja", "(?<!\\p{L})[Hh]ôm kìa(?!\\p{L})", "さきおととい"), new Rule("vi", "ja", "(?<!\\p{L})[Nn]gày kìa(?!\\p{L})", "しあさって"),
     };
@@ -55,7 +83,7 @@ public final class FixedTerms {
         if (text == null || text.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.fixedTerms", "true"))) return terms;
         List<Glossary.Term> out = null;
         for (Rule r : RULES) {
-            if (!r.src.equals(src) || !r.tgt.equals(tgt)) continue;
+            if (!r.src.equals(src) || !r.tgt.equals(tgt) || (r.unless != null && r.unless.matcher(text).find())) continue;
             Matcher m = r.p.matcher(text);
             if (!m.find()) continue;
             boolean known = false;   // a glossary entry for the same words is kept instead

@@ -166,6 +166,8 @@ public final class NeNumberNormalizer {
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100), LIMIT = new BigDecimal("1e15");
     private static final BigDecimal QUARTER = new BigDecimal("0.25");
     private static final String[] PRESSURE = {"रक्तचाप", "प्रेसर", "बिपी", "बीपी"};
+    private static final Set<String> EVERY = new HashSet<>(Arrays.asList("दिनमा", "हप्तामा", "महिनामा", "घण्टामा", "घन्टामा", "घंटामा"));
+    private static final Set<String> NOT_EVERY = new HashSet<>(Arrays.asList("हरेक", "प्रत्येक", "हर", "गत", "पछिल्लो", "बितेको", "यी", "यो", "यति", "त्यो", "जम्मा"));
     private static final Set<String> POINT = new HashSet<>(Arrays.asList("दशमलव", "पोइन्ट", "प्वाइन्ट", "पोइण्ट"));
 
     /** The ne->ja hook of both engines: normalised unless -Djane.neNumbers=false, the raw text on any failure. */
@@ -353,6 +355,20 @@ public final class NeNumberNormalizer {
             if (!WORD_11_99.contains(tok[k])) continue;
             if (tok[k].equals("सत्र") && !unitOrScale(next)) continue;
             repl[k] = String.valueOf(NUM.get(tok[k])); runEnd[k] = k;
+        }
+        for (int k = 1; k < w; k++)   // 3 चोटि (three times) is read as 35 minutes, a glass, four o'clock; 3 पटक is read right
+            if (repl[k] == null && joined[k] && tok[k].startsWith("चोटि") && (number(tok[k - 1]) != null || tok[k - 1].equals("कति"))) {
+                repl[k] = "पटक" + tok[k].substring("चोटि".length());
+                runEnd[k] = k;
+            }
+        for (int k = 0; k + 3 < w; k++) {   // दुई दिनमा एक पटक (once in two days) is read as twice a day; with हरेक before it, it is read right
+            BigDecimal v = repl[k] == null || runEnd[k] == k ? number(tok[k]) : null;
+            if (v == null || v.compareTo(BigDecimal.valueOf(2)) < 0 || v.compareTo(BigDecimal.valueOf(60)) > 0 || !joined[k + 1] || !joined[k + 2] || !joined[k + 3]) continue;
+            if (!EVERY.contains(tok[k + 1]) || !(tok[k + 2].equals("एक") || tok[k + 2].equals("1")) || !(tok[k + 3].startsWith("पटक") || tok[k + 3].startsWith("चोटि"))) continue;
+            if (k > 0 && joined[k] && (NOT_EVERY.contains(tok[k - 1]) || number(tok[k - 1]) != null)) continue;
+            if (k + 4 < w && joined[k + 4] && (tok[k + 4].equals("मात्र") || tok[k + 4].equals("पनि"))) continue;   // in three days only once, not even once
+            repl[k] = "हरेक " + (repl[k] == null ? tok[k] : repl[k]);
+            runEnd[k] = k;
         }
         StringBuilder out = new StringBuilder(n);
         int pos = 0;

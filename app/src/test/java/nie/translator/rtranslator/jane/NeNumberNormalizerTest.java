@@ -156,6 +156,22 @@ public class NeNumberNormalizerTest {
                 if (i.hard && i.kind == TranslationValidator.Kind.NUMBER_LOST) lost = true;
             eq(lost ? "NUMBER_LOST " + src : "ok", "ok", "check: " + p[0] + " / " + p[1]);
         }
+        // how often: 3 चोटि was read as 35 minutes or four o'clock, दुई दिनमा एक पटक as twice a day
+        String[][] often = {
+            {"दिनको 3 चोटि आँखामा औषधि हाल्छु।", "दिनको 3 पटक आँखामा औषधि हाल्छु।"},
+            {"राति दुई चोटि उठेँ।", "राति दुई पटक उठेँ।"},
+            {"पन्ध्र चोटि", "15 पटक"},
+            {"कति चोटि बान्ता भयो?", "कति पटक बान्ता भयो?"},
+            {"हिमालको चोटि", "हिमालको चोटि"},
+            {"यो औषधि दुई दिनमा एक पटक खानुहोस्।", "यो औषधि हरेक दुई दिनमा एक पटक खानुहोस्।"},
+            {"३ हप्तामा एक चोटि जाँच हुन्छ।", "हरेक 3 हप्तामा एक पटक जाँच हुन्छ।"},
+            {"बाह्र घण्टामा एक पटक", "हरेक 12 घण्टामा एक पटक"},
+            {"हरेक दुई दिनमा एक पटक", "हरेक दुई दिनमा एक पटक"},
+            {"एक दिनमा दुई पटक", "एक दिनमा दुई पटक"},
+            {"3 दिनमा एक पटक मात्र दिसा भयो।", "3 दिनमा एक पटक मात्र दिसा भयो।"},
+            {"3 दिनमा एक पटक पनि दिसा भएन।", "3 दिनमा एक पटक पनि दिसा भएन।"},
+        };
+        for (String[] p : often) eq(NeNumberNormalizer.normalize(p[0]), p[1], p[0]);
         // the hook of both engines
         eq(NeNumberNormalizer.forNeJa("सत्तरी मिनेट"), "70 मिनेट", "forNeJa on by default");
         System.setProperty("jane.neNumbers", "false");
