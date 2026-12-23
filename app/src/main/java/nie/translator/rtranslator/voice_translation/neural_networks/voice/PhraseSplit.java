@@ -203,9 +203,16 @@ public final class PhraseSplit {
      *  background of 240-362, where the raised gate counted few speech reads): letters a second of the part that
      *  real speech still fits under (Japanese ~8 a second, fast ~12) */
     static final double MAX_LETTERS_PER_SECOND = 12.0;
+    /** the same for Vietnamese, written with more letters: VietASR's texts of 1,017 real parts have 7 to 11 a second, 99%
+     *  under 16 and none over 18.3 (ColabMagi asr/lang_vi.py) */
+    static final double MAX_VI_LETTERS_PER_SECOND = 20.0;
 
     /** magi.426: the text fits the part's whole length at a speaking rate; false when unknown */
     public static boolean fitsPartLength(String text, int samples, int sampleRate) {
+        return fitsPartLength(text, samples, sampleRate, MAX_LETTERS_PER_SECOND);
+    }
+
+    static boolean fitsPartLength(String text, int samples, int sampleRate, double lettersPerSecond) {
         if (text == null || samples <= 0 || sampleRate <= 0) return false;
         int letters = 0;
         for (int i = 0; i < text.length(); ) {
@@ -213,7 +220,7 @@ public final class PhraseSplit {
             if (Character.isLetterOrDigit(c)) letters++;
             i += Character.charCount(c);
         }
-        return letters <= MAX_LETTERS_PER_SECOND * samples / sampleRate;
+        return letters <= lettersPerSecond * samples / sampleRate;
     }
 
     public static boolean unvoicedPart(int speechReads, int voicedReads) {

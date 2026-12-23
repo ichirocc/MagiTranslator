@@ -243,6 +243,12 @@
     <string name="preference_description_parakeet_ne">ダウンロードしてあるときに使います。切ると、これまでのモデル（Whisper）で聞きます</string>
     <string name="preference_title_parakeet_ne_first_dual">ネパール語との聞き分けに新しいモデルを使う</string>
     <string name="preference_description_parakeet_ne_first_dual">日本語とネパール語で聞くとき、日本語とはっきり分からない声は、ネパール語の新しいモデルが先に聞きます。文字が出ればネパール語、出なければ日本語です。切ると、これまでどおりWhisperが決めます</string>
+    <string name="title_viet_asr">ベトナム語の音声認識</string>
+    <string name="description_viet_asr">ベトナム語専用の公開モデルVietASR（zzasdf/viet_iter3_pseudo_label、Apache-2.0）。同じ試験の語の誤りは、読み上げ7.6%・医療の話し言葉13.8%・方言10.0%（内蔵のWhisperは21.2%・38.5%・27.2%）でした。句読点と大文字は書きません。ダウンロード後は、ベトナム語の認識に自動で使います（再起動は不要）。設定の「ベトナム語を新しいモデルで聞く」を切ると、内蔵のWhisperに戻ります。</string>
+    <string name="preference_title_viet_asr">ベトナム語を新しいモデルで聞く</string>
+    <string name="preference_description_viet_asr">ダウンロードしてあるときに使います。切ると、内蔵のモデル（Whisper）で聞きます</string>
+    <string name="preference_title_viet_asr_first_dual">ベトナム語との聞き分けに新しいモデルを使う</string>
+    <string name="preference_description_viet_asr_first_dual">日本語とベトナム語で聞くとき、日本語とはっきり分からない声は、ベトナム語の新しいモデルが先に聞きます。3語以上がはっきり聞き取れればベトナム語です。それ以外は、これまでどおりWhisperが決めます。切ると、いつもWhisperが決めます</string>
     <string name="title_whisper_ne">ネパール語の音声認識</string>
     <string name="description_whisper_ne">ネパール語向けに学習したWhisper（devrahulbanjara/whisper-small-nepali、Apache-2.0）。内蔵モデルはネパール語をヒンディー語風の言葉で書き取りがちですが、これを入れると大きく改善します（試験の文字誤り率26.8%、前のネパール語モデルは33.0%）。ダウンロード後はネパール語の認識に自動で使います。</string>
     <string name="plamo_license_title">PLaMoコミュニティライセンス</string>

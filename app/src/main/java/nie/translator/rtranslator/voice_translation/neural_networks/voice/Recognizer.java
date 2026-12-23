@@ -775,6 +775,17 @@ public class Recognizer extends NeuralNetworkApi {
                 closeParakeetNe(off ? "setting off" : "unused for " + PARAKEET_IDLE_MS / 60000 + " min");
             }
         }
+        if (vietAsr != null) {   //as the Nepali model
+            boolean off = !VietAsr.enabled(global);
+            boolean viPart = data != null && ("vi".equals(bareLanguage(data.languageCode))
+                    || (data.languageCode2 != null && "vi".equals(bareLanguage(data.languageCode2))));
+            if (off || (!viPart && SystemClock.elapsedRealtime() - vietAsrUsedAt > PARAKEET_IDLE_MS)) {
+                closeVietAsr(off ? "setting off" : "unused for " + PARAKEET_IDLE_MS / 60000 + " min");
+            }
+        }
+        //a Vietnamese part by VietASR, when it is downloaded and on; Whisper is then not run
+        if (data != null && data.languageCode2 == null && !data.reportAsMulti && "vi".equals(bareLanguage(data.languageCode))
+                && VietAsr.enabled(global) && ensureVietAsr() && recognizeVietnamese(data)) data = null;
         //a Nepali part (also one the built-in Whisper judged Nepali: reportAsMulti) by the Nepali Parakeet-form model,
         //when it is downloaded and on; the Nepali Whisper below is then neither loaded nor run
         if (data != null && data.neDual && ParakeetNe.enabled(global) && ensureParakeetNe() && recognizeNepali(data)) data = null;
@@ -1540,6 +1551,8 @@ public class Recognizer extends NeuralNetworkApi {
                                         if (kept) android.util.Log.i("asr_compare", "two languages: Japanese kept, the other row not used");
                                     }
                                 }
+                                if ("vi".equals(bareLanguage(data.languageCode))) t1 = vietnameseRow(data, t1, s1, t2, s2);
+                                else if ("vi".equals(bareLanguage(data.languageCode2))) t2 = vietnameseRow(data, t2, s2, t1, s1);
                                 notifyMultiResult(t1, data.languageCode, s1, t2, data.languageCode2, s2);
                             }
                             }
@@ -1857,9 +1870,11 @@ public class Recognizer extends NeuralNetworkApi {
         int reads = audio == null ? -1 : PhraseSplit.partSpeechReads(audio);
         if (PhraseSplit.tooMuchText(text, reads)) {
             //magi.426 (BUG-14): Parakeet does not make up long text; in loud noise the gate counts few speech reads,
-            //so its text is kept when it fits the part's whole length at a speaking rate
-            if (engine.startsWith("parakeet") && audio != null && PhraseSplit.fitsPartLength(text, audio.length, Recorder.SAMPLE_RATE_CANDIDATES[0])) {
-                android.util.Log.i("result", "kept (parakeet): " + text.length() + " chars over " + reads
+            //so its text is kept when it fits the part's whole length at a speaking rate. The same for VietASR, a transducer too
+            boolean vi = "vietasr".equals(engine);
+            if ((vi || engine.startsWith("parakeet")) && audio != null && PhraseSplit.fitsPartLength(text, audio.length, Recorder.SAMPLE_RATE_CANDIDATES[0],
+                    vi ? PhraseSplit.MAX_VI_LETTERS_PER_SECOND : PhraseSplit.MAX_LETTERS_PER_SECOND)) {
+                android.util.Log.i("result", "kept (" + engine + "): " + text.length() + " chars over " + reads
                         + " speech reads, but it fits the part's " + (audio.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0]) + " ms");
                 return false;
             }
@@ -2256,6 +2271,116 @@ public class Recognizer extends NeuralNetworkApi {
         return r;
     }
 
+    // ===== Vietnamese by VietASR (VietAsr) =====
+    @Nullable
+    private VietAsr vietAsr;
+    private long vietAsrRetryAt = 0;   //after a failed load: not tried again before then
+    private long vietAsrUsedAt = 0;
+
+    /** loads it (on the recognizer thread); false when it cannot be used (the built-in Whisper then recognises) */
+    private boolean ensureVietAsr() {
+        if (vietAsr != null) return true;
+        if (SystemClock.elapsedRealtime() < vietAsrRetryAt) return false;
+        if (!nie.translator.rtranslator.tools.MemoryGuard.hasRoomFor(global,
+                nie.translator.rtranslator.tools.MemoryGuard.sizeOf(VietAsr.dir(global)))) {
+            android.util.Log.w(VietAsr.TAG, "not enough free memory: Whisper used");
+            return false;   //tried again at the next part
+        }
+        vietAsr = VietAsr.load(global);
+        vietAsrUsedAt = SystemClock.elapsedRealtime();
+        if (vietAsr == null) vietAsrRetryAt = vietAsrUsedAt + 5 * 60_000L;
+        return vietAsr != null;
+    }
+
+    private void closeVietAsr(String why) {
+        if (vietAsr == null) return;
+        vietAsr.close();
+        vietAsr = null;   //loaded again by the next Vietnamese part
+        android.util.Log.i(VietAsr.TAG, why + ": released");
+    }
+
+    /** recognises a Vietnamese part and reports it; false on an error (Whisper then). Nothing written is an answer too:
+     *  Whisper wrote something made up for 78 of 200 sounds without a voice (ColabMagi asr/vi_compare.py) */
+    private boolean recognizeVietnamese(DataContainer data) {
+        VietAsr.Result r = hearVietnamese(data);
+        if (r == null) return false;
+        dumpAudio(data);
+        //stopped meanwhile: still answered, with nothing
+        String text = r.text.isEmpty() || data.gen != generation.get() || madeUpAnyEngine("vietasr", r.text, data.data) ? UNDEFINED_TEXT : r.text;
+        answerEngine = "vietasr";
+        notifyResult(text, data.languageCode, r.score, true);
+        return true;
+    }
+
+    /**
+     * Setting vietAsrFirstDual: VietASR hears a Japanese and Vietnamese part the Japanese model is not sure of, before the
+     * built-in Whisper compares its two rows. It writes Vietnamese for Japanese speech too, but few words or unsure ones:
+     * at least VietAsr.TAKE_WORDS words scored VietAsr.TAKE_FROM or more are Vietnamese speech, and the result. Otherwise all
+     * goes on as before, and the text is used if Whisper says Vietnamese; when it writes nothing and the Japanese model
+     * wrote nothing either, nobody spoke (parakeetFirstInDual). A part of sure Japanese never comes here.
+     * @return whether the part is answered
+     */
+    private boolean vietnameseFirstInDual(DataContainer d) {
+        if (d.vietnameseFirst != null || d.languageCode2 == null || d.gen != generation.get()) return false;
+        String one = bareLanguage(d.languageCode), two = bareLanguage(d.languageCode2);
+        boolean first = "vi".equals(one) && "ja".equals(two);
+        if (!first && !("ja".equals(one) && "vi".equals(two)) || !VietAsr.firstInDual(global) || !ensureVietAsr()) return false;
+        VietAsr.Result r = hearVietnamese(d);
+        if (r == null) return false;
+        d.vietnameseFirst = r;
+        if (r.text.isEmpty()) return false;
+        if (!r.clear() || madeUpAnyEngine("vietasr", r.text, d.data)) {
+            android.util.Log.i(VietAsr.TAG, "first (two languages): unsure, not taken at once");
+            return false;
+        }
+        android.util.Log.i(VietAsr.TAG, "first (two languages): Vietnamese taken, Whisper not run");
+        if (compareData == d) clearCompare();   //Gemini's Japanese of the part is not wanted
+        dualParakeet = null;
+        dumpAudio(d);
+        answerEngine = "vietasr";
+        String text = d.gen != generation.get() ? UNDEFINED_TEXT : r.text;   //stopped meanwhile: still answered, with nothing
+        if (first) notifyMultiResult(text, d.languageCode, r.score, UNDEFINED_TEXT, d.languageCode2, r.score - 1);
+        else notifyMultiResult(UNDEFINED_TEXT, d.languageCode, r.score - 1, text, d.languageCode2, r.score);
+        return true;
+    }
+
+    /**
+     * The Vietnamese row of a two-language part: when Whisper's scores give the part to it, VietASR's text of the same
+     * audio takes its place (the score, which decides the language, stays Whisper's). Otherwise, or when the model is not
+     * there or fails, the row stays as it is.
+     */
+    private String vietnameseRow(DataContainer data, String text, double score, String otherText, double otherScore) {
+        if (nothing(text) || (!nothing(otherText) && otherScore >= score) || data.gen != generation.get()
+                || !VietAsr.enabled(global)) return text;
+        VietAsr.Result r = data.vietnameseFirst;   //heard already
+        if (r == null && ensureVietAsr()) r = hearVietnamese(data);
+        if (r == null) return text;
+        answerEngine = "whisper+vietasr";
+        return r.text.isEmpty() || madeUpAnyEngine("vietasr", r.text, data.data) ? UNDEFINED_TEXT : r.text;
+    }
+
+    /** what VietASR writes for the part, null on an error */
+    @Nullable
+    private VietAsr.Result hearVietnamese(DataContainer data) {
+        long t0 = SystemClock.elapsedRealtime();
+        vietAsrUsedAt = t0;
+        boolean budget = nie.translator.rtranslator.tools.CpuSplit.budget();
+        if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionStarts(nie.translator.rtranslator.plamo.PlamoEngine.generating);
+        VietAsr.Result r;
+        try {
+            r = vietAsr.transcribe(data.data);
+        } finally {
+            if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionEnds();
+        }
+        if (r == null) return null;
+        long ms = SystemClock.elapsedRealtime() - t0, audioMs = data.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0];
+        android.util.Log.i("result", "result: " + nie.translator.rtranslator.tools.PrivacyLog.text(r.text.isEmpty() ? UNDEFINED_TEXT : r.text));
+        android.util.Log.i("score", "score: " + r.score);
+        android.util.Log.i("metrics", "asr engine=vietasr lang=vi audio_ms=" + audioMs + " ms=" + ms + " rtf="
+                + (audioMs == 0 ? 0 : Math.round(ms * 100.0 / audioMs) / 100.0) + " enc_ms=" + r.encMs + " dec_ms=" + r.decMs + " tokens=" + r.tokens);
+        return r;
+    }
+
     private boolean ensureNeModel() {
         if (neDecoderSession != null) return true;
         if (neModelTried && neModelRetryAt > 0 && System.currentTimeMillis() >= neModelRetryAt) { neModelTried = false; neModelRetryAt = 0; }
@@ -2512,6 +2637,7 @@ public class Recognizer extends NeuralNetworkApi {
                     neEncoderSession = neCacheInitSession = neDecoderSession = null;
                     if (parakeet != null) { parakeet.close(); parakeet = null; }   //magi.240
                     if (parakeetNe != null) { parakeetNe.close(); parakeetNe = null; }
+                    if (vietAsr != null) { vietAsr.close(); vietAsr = null; }
                 }
             });
         } catch (java.util.concurrent.RejectedExecutionException alreadyDestroyed) {
@@ -2969,15 +3095,17 @@ public class Recognizer extends NeuralNetworkApi {
         //a short Nepali word it writes as a Japanese one, rather sure of it: the text of the Nepali model wins unless it scores clearly less
         if (sure && PhraseSplit.askNepaliWhenShort(PhraseSplit.partSpeechReads(d.data), r.score)
                 && nepaliFirstInDual(d, r.score - PhraseSplit.DUAL_SHORT_BEHIND)) return true;
+        if (!sure && vietnameseFirstInDual(d)) return true;
         //neither model wrote anything: nobody spoke, or too unclear for both. Whisper's two rows take the longest of all there and
         //added little: Japanese for 0.2% of the Japanese parts (all beside loud voices), made-up text for 2% of the parts without
-        //speech (ColabMagi asr/lang_app.py). In compare mode Gemini's text is still weighed against Whisper's
-        boolean neither = d.notNepali() && compareData != d;
+        //speech (ColabMagi asr/lang_app.py; beside Vietnamese, asr/lang_vi.py: none of the Japanese and Vietnamese parts, made-up
+        //text for 2%). In compare mode Gemini's text is still weighed against Whisper's
+        boolean neither = (d.notNepali() || d.notVietnamese()) && compareData != d;
         if (p.isEmpty() && (neither || PhraseSplit.emptyShortInDual(PhraseSplit.partSpeechReads(d.data)))) {
             if (d.gen != generation.get()) return false;
             //magi.399 (device 12-19 13:22:13, 13:23:50-58): Parakeet empty and only a few speech reads: Whisper (3.5 s
             //each) gave only (音)/ん, or a Nepali row (रआज, translated 今日) on Japanese talk
-            android.util.Log.i("parakeet_ja", "first (two languages): nothing written" + (neither ? ", nor by the Nepali model" : ", short")
+            android.util.Log.i("parakeet_ja", "first (two languages): nothing written" + (neither ? ", nor by the model of the other language" : ", short")
                     + ": Whisper not run");
             dualParakeet = null;
             notifyMultiResult(UNDEFINED_TEXT, d.languageCode, 0, UNDEFINED_TEXT, d.languageCode2, 0);
@@ -3332,6 +3460,9 @@ public class Recognizer extends NeuralNetworkApi {
         private ParakeetJa.Result nepaliFirst = null;
         /** it wrote nothing: no Nepali speech */
         private boolean notNepali() { return nepaliFirst != null && nepaliFirst.text.isEmpty(); }
+        /** the same of VietASR for a Japanese and Vietnamese part (vietnameseFirstInDual) */
+        private VietAsr.Result vietnameseFirst = null;
+        private boolean notVietnamese() { return vietnameseFirst != null && vietnameseFirst.text.isEmpty(); }
         /** magi.250: Parakeet wrote nothing for this part (Whisper recognises it) */
         private boolean parakeetEmpty = false;
         /** magi.233: the first (prompted) pass's text and score, when it is transcribed again without the prompt */
@@ -3364,7 +3495,7 @@ public class Recognizer extends NeuralNetworkApi {
      * utterance in progress) and this returns at once: true when the Nepali model is loaded and a release was queued.
      */
     public boolean releaseIdleNeModel() {
-        if ((neDecoderSession == null && parakeet == null && parakeetNe == null) || enqueueExecutor.isShutdown()) return false;   //racy read, only to skip an obviously useless request
+        if ((neDecoderSession == null && parakeet == null && parakeetNe == null && vietAsr == null) || enqueueExecutor.isShutdown()) return false;   //racy read, only to skip an obviously useless request
         return enqueue(this::releaseIdleNeModelNow);   //false when destroy() shut the queue down meanwhile
     }
 
@@ -3378,6 +3509,7 @@ public class Recognizer extends NeuralNetworkApi {
                 android.util.Log.i("parakeet_ja", "released on memory pressure");
             }
             closeParakeetNe("memory pressure");
+            closeVietAsr("memory pressure");
             if (neDecoderSession == null) return;
             //magi.212: each closed on its own (one null or failing left the others open, and all were dropped)
             for (OrtSession sess : new OrtSession[]{neEncoderSession, neCacheInitSession, neDecoderSession}) {

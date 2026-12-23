@@ -6,7 +6,7 @@ use std::io::Write;
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let t = std::time::Instant::now();
-    let z = Zipformer::load(&a[1]).unwrap();
+    let z = Zipformer::load(&a[1], "").unwrap();
     eprintln!("loaded in {} ms", t.elapsed().as_millis());
     let mut out: Box<dyn Write> = match a.get(3) { Some(p) => Box::new(std::io::BufWriter::new(std::fs::File::create(p).unwrap())), None => Box::new(std::io::stdout()) };
     let (mut n, mut sec, mut ms) = (0, 0.0, [0u64; 3]);
