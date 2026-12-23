@@ -58,8 +58,11 @@ final class PhotoFixSheet {
                 size.height = (int) ((offer.piece.getHeight() > offer.piece.getWidth() ? 200 : 56) * density);
                 piece.setLayoutParams(size);
             }
-            ((TextView) row.findViewById(R.id.rowTitle)).setText(change(activity, c));
+            TextView title = row.findViewById(R.id.rowTitle);
+            title.setText(change(activity, c));
+            String doubt = c.onlyDoubtful() ? activity.getString(R.string.photo_fix_doubtful) + "\n" : "";
             String hint = offer.sure < 0 ? "" : activity.getString(R.string.photo_fix_sure, offer.sure);
+            hint = doubt + hint;
             if (offer.sure >= PhotoFix.SURE_READING && !c.number) hint += "\n" + activity.getString(R.string.photo_fix_writer);
             if (c.number) hint = activity.getString(R.string.photo_fix_number) + (hint.isEmpty() ? "" : "\n" + hint);
             if (!hint.isEmpty()) {
@@ -68,13 +71,25 @@ final class PhotoFixSheet {
                 hintView.setVisibility(View.VISIBLE);
             }
             CheckBox check = row.findViewById(R.id.rowCheck);
-            row.setOnClickListener(v -> {
-                boolean on = !taken.remove(c);
-                if (on) taken.add(c);
+            PhotoFix.Candidate[] now = {c};   //the user's own words once they are written
+            Runnable toggle = () -> {
+                boolean on = !taken.remove(now[0]);
+                if (on) taken.add(now[0]);
                 check.setChecked(on);
                 row.setSelected(on);   //for screen readers
                 apply.setEnabled(!taken.isEmpty());
+            };
+            Runnable write = () -> write(activity, offer, now[0].typed ? now[0].shownAfter : c.shownBefore, text -> {
+                PhotoFix.Candidate typed = c.typed(text);
+                if (taken.contains(now[0])) toggle.run();
+                now[0] = typed == null ? c : typed;
+                title.setText(change(activity, now[0]));
+                check.setVisibility(now[0].onlyDoubtful() ? View.INVISIBLE : View.VISIBLE);
+                if (typed != null) toggle.run();
             });
+            check.setVisibility(c.onlyDoubtful() ? View.INVISIBLE : View.VISIBLE);
+            row.setOnClickListener(v -> (now[0].onlyDoubtful() ? write : toggle).run());
+            row.findViewById(R.id.rowWrite).setOnClickListener(v -> write.run());
             rows.addView(row);
         }
         LinearLayout.LayoutParams place = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int) (56 * density));
@@ -87,8 +102,58 @@ final class PhotoFixSheet {
         dialog.show();
     }
 
+    /**
+     * magi.447: the characters in a field, their piece of the photo above it: the user writes them with the phone's own
+     * keyboard, whose conversion knows the words. The doubtful ones are selected, so that writing replaces them.
+     */
+    private static void write(Activity activity, PhotoFixSearch.Offer offer, String text, java.util.function.Consumer<String> done) {
+        if (activity.isFinishing() || activity.isDestroyed()) return;
+        float density = activity.getResources().getDisplayMetrics().density;
+        LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding((int) (24 * density), (int) (12 * density), (int) (24 * density), 0);
+        if (offer.piece != null) {
+            ImageView piece = new ImageView(activity);
+            piece.setImageBitmap(offer.piece);
+            piece.setAdjustViewBounds(true);
+            piece.setScaleType(ImageView.ScaleType.FIT_START);
+            piece.setContentDescription(activity.getString(R.string.photo_fix_piece));
+            box.addView(piece, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (int) ((offer.piece.getHeight() > offer.piece.getWidth() ? 160 : 72) * density)));
+        }
+        android.widget.EditText field = new android.widget.EditText(activity);
+        field.setText(text);
+        field.setTextSize(22);
+        field.setSingleLine(true);
+        field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+        field.setImeHintLocales(new android.os.LocaleList(java.util.Locale.JAPANESE));   //a keyboard with several languages opens in Japanese
+        box.addView(field, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        PhotoFix.Candidate c = offer.change;
+        int from = Math.min(c.head, text.length()), to = text.equals(c.shownBefore) ? Math.min(from + c.before.length(), text.length()) : text.length();
+        androidx.appcompat.app.AlertDialog dialog = new androidx.appcompat.app.AlertDialog.Builder(activity)
+                .setTitle(R.string.photo_fix_write)
+                .setView(box)
+                .setPositiveButton(android.R.string.ok, (d, w) -> done.accept(field.getText().toString()))
+                .setNegativeButton(android.R.string.cancel, null)
+                .create();
+        field.setOnEditorActionListener((v, action, event) -> {
+            if (action != android.view.inputmethod.EditorInfo.IME_ACTION_DONE) return false;
+            done.accept(field.getText().toString());
+            dialog.dismiss();
+            return true;
+        });
+        if (dialog.getWindow() != null) dialog.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE | android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        dialog.show();
+        field.requestFocus();
+        field.setSelection(from, to);
+    }
+
     /** 突分原理 → 変分原理, the changed characters in bold */
     private static CharSequence change(Activity activity, PhotoFix.Candidate c) {
+        if (c.onlyDoubtful()) {
+            SpannableString s = new SpannableString(c.shownBefore);
+            s.setSpan(new StyleSpan(Typeface.BOLD), c.head, c.head + c.before.length(), 0);
+            return s;
+        }
         String text = activity.getString(R.string.photo_fix_change, c.shownBefore, c.shownAfter);
         SpannableString s = new SpannableString(text);
         int first = text.indexOf(c.shownBefore), second = text.lastIndexOf(c.shownAfter);

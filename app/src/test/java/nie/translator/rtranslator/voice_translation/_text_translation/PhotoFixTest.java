@@ -84,6 +84,20 @@ public class PhotoFixTest {
         eq(PhotoFix.applyAll(wrong, everywhere), longText.replace("お持ち", "お待ち"), "a long paragraph is asked in pieces");
         eq(PhotoFix.cutShort(wrong, PhotoFix.chunks(wrong)), false, "all of it was asked");
 
+        PhotoFix.Candidate guess = new PhotoFix.Candidate(3, "問", "門", "私の専問は数学", "私の専門は数学", false, 3);
+        PhotoFix.Candidate typed = guess.typed("私の専門科は数学");
+        eq(typed.start + typed.before + ">" + typed.after, "3問>門科", "what the user wrote, only the changed characters");
+        eq(PhotoFix.applyAll("私の専問は数学", java.util.Arrays.asList(guess, typed)), "私の専門科は数学", "it goes before the guess at the same place");
+        eq(guess.typed("私の専問は数学") == null && guess.typed("  ") == null, true, "nothing written, nothing changed");
+        PhotoFix.Candidate inserted = guess.typed("私の専問では数学");
+        eq(PhotoFix.applyAll("私の専問は数学", java.util.Arrays.asList(inserted)), "私の専問では数学", "a character added");
+        List<PhotoFix.Char> unsure = new java.util.ArrayList<>();
+        String said = "私の専問は\n10時";
+        for (char ch : said.toCharArray()) if (ch != '\n') unsure.add(new PhotoFix.Char("" + ch, 1, 0, 0, 1, 1, "専問1".indexOf(ch) >= 0 ? 0.3f : 0.9f));
+        List<PhotoFix.Candidate> look = PhotoFix.doubtful(said, unsure, PhotoFix.places(said, unsure), new java.util.ArrayList<>());
+        eq(look.size() + look.get(0).before + look.get(0).shownBefore + look.get(1).before + look.get(1).number, "2専問私の専問は1true", "doubtful characters to be looked at");
+        eq(PhotoFix.doubtful(said, unsure, PhotoFix.places(said, unsure), java.util.Arrays.asList(guess)).size(), 1, "not where a change is offered");
+
         StringBuilder many = new StringBuilder();
         for (int i = 0; i < 100; i++) many.append("これは写真から読み取った長めの一行の文章で、三十文字ほどあります\n");
         chunks = PhotoFix.chunks(many.toString());

@@ -559,6 +559,8 @@
     <string name="photo_fix_sure">Reading confidence %1$d%%</string>
     <string name="photo_fix_apply">Correct the chosen ones and translate</string>
     <string name="photo_fix_piece">This part of the photo</string>
+    <string name="photo_fix_write">Correct with the keyboard</string>
+    <string name="photo_fix_doubtful">Not read surely: compare with the photo</string>
     <string name="photo_removed">Left out as crossed out: %1$s</string>
     <string name="photo_removed_undo">Put back</string>
     <string name="photo_maybe_removed">Perhaps crossed out: %1$s</string>

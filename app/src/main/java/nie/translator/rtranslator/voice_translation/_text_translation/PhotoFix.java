@@ -38,6 +38,26 @@ public final class PhotoFix {
         public final boolean number;
         /** characters shown before the change */
         final int head;
+        /** magi.447: written by the user with the phone's keyboard */
+        boolean typed = false;
+
+        /** Nothing is suggested: only the reading is doubtful. */
+        boolean onlyDoubtful() {
+            return before.equals(after);
+        }
+
+        /** What the user made of the characters shown, or null when nothing was changed. */
+        Candidate typed(String written) {
+            String now = written == null ? "" : written.replaceAll("\\R", " ").trim();
+            if (now.isEmpty() || now.equals(shownBefore)) return null;
+            int same = 0, most = Math.min(now.length(), shownBefore.length()), tail = 0;
+            while (same < most && now.charAt(same) == shownBefore.charAt(same)) same++;
+            while (tail < most - same && now.charAt(now.length() - 1 - tail) == shownBefore.charAt(shownBefore.length() - 1 - tail)) tail++;
+            Candidate c = new Candidate(start - head + same, shownBefore.substring(same, shownBefore.length() - tail),
+                    now.substring(same, now.length() - tail), shownBefore, now, number, same);
+            c.typed = true;
+            return c;
+        }
 
         Candidate(int start, String before, String after, String shownBefore, String shownAfter, boolean number, int head) {
             this.start = start;
@@ -303,11 +323,56 @@ public final class PhotoFix {
         return chars.isEmpty() ? -1 : (int) Math.round(sum * 100 / chars.size());
     }
 
+    /** below this the reading itself is doubtful, whatever the sentence says (a first value) */
+    static final float DOUBTFUL = 0.5f;
+    static final int MAX_DOUBTFUL = 6;
+
+    /** magi.447: the least surely read characters no change is offered for, in the order of the text: to be looked at. */
+    static List<Candidate> doubtful(String text, List<Char> chars, int[] places, List<Candidate> offered) {
+        List<Candidate> found = new ArrayList<>();
+        List<Float> least = new ArrayList<>();
+        for (int i = 0; i < text.length(); i++) {
+            if (!doubtful(text, chars, places, i)) continue;
+            int to = i + 1;
+            float sure = chars.get(places[i]).sure;
+            while (to < text.length() && to - i < 6 && doubtful(text, chars, places, to)) sure = Math.min(sure, chars.get(places[to++]).sure);
+            boolean known = false;
+            for (Candidate c : offered) known |= c.start < to && c.start + Math.max(1, c.before.length()) > i;
+            if (!known) {
+                int left = i, right = to;
+                while (left > 0 && i - left < AROUND && text.charAt(left - 1) != '\n') left--;
+                while (right < text.length() && right - to < AROUND && text.charAt(right) != '\n') right++;
+                String word = text.substring(i, to), shown = text.substring(left, right);
+                found.add(new Candidate(i, word, word, shown, shown, word.chars().anyMatch(Character::isDigit), i - left));
+                least.add(sure);
+            }
+            i = to - 1;
+        }
+        while (found.size() > MAX_DOUBTFUL) {
+            int surest = least.indexOf(Collections.max(least));
+            found.remove(surest);
+            least.remove(surest);
+        }
+        return found;
+    }
+
+    private static boolean doubtful(String text, List<Char> chars, int[] places, int i) {
+        return places[i] >= 0 && chars.get(places[i]).sure < DOUBTFUL && Character.isLetterOrDigit(text.charAt(i));
+    }
+
     /** The text with these changes of it (places of the unchanged text). */
     public static String applyAll(String text, List<Candidate> taken) {
-        List<Candidate> order = new ArrayList<>(taken);
-        order.sort((a, b) -> b.start - a.start);
-        for (Candidate c : order) text = apply(text, c);   //from the end: the places before stay right
+        List<Candidate> order = new ArrayList<>();
+        for (Candidate c : taken) if (c.typed) order.add(c);   //what the user wrote goes before a guess at the same place
+        for (Candidate c : taken) if (!c.typed) order.add(c);
+        List<Candidate> apart = new ArrayList<>();
+        for (Candidate c : order) {
+            boolean free = true;
+            for (Candidate o : apart) free &= c.start + c.before.length() <= o.start || o.start + o.before.length() <= c.start;
+            if (free) apart.add(c);
+        }
+        apart.sort((a, b) -> b.start - a.start);
+        for (Candidate c : apart) text = apply(text, c);   //from the end: the places before stay right
         return text;
     }
 
