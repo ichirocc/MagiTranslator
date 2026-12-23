@@ -41,6 +41,7 @@ magi.417・magi.418 はブランチにコミットしただけで、push も CI 
 ### 直近に入れたもの（magi.413 までは既定オフ。magi.414 は利用者の指示で既定オン。どれも実機で未計測）
 | 版 | 設定キー | 内容 |
 |---|---|---|
+| magi.442 | ネパール語→日本語が Madlad に落ちる誤りを直す（翻訳側 PR 147、利用者承認） | FixedTerms の後読みの `\s+` が Android の ICU で読めず PatternSyntaxException → Madlad。`\s` に直し、読めない決まりは1つだけ飛ばす。後読みの試験を追加（§153） |
 | magi.408 | latencyGuards | 自動モードで10秒を超えた録音を切る／PLaMo が文を落としても HY-MT に切り替えず PLaMo の訳を使う（HY-MT で36秒の待ちを防ぐ） |
 | magi.408 | dualGuard（拡張） | 確からしさが低い Parakeet より Whisper の日本語を優先する／「Bạn chơi, b」のような途中で切れた語を捨てる |
 | magi.409 | speculateAsr | 自動モードで無音が300ミリ秒続いた時点で Parakeet に先に聞き取らせ、話し終わりの判定を待つ時間を短くする（parakeetFirstDual に依存） |
