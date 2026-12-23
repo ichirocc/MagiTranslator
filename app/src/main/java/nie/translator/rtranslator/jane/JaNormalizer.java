@@ -48,6 +48,8 @@ public final class JaNormalizer {
     }
     private static final java.util.regex.Pattern[] MODERN_P;
 
+    /** Where かむ in hiragana is to bite or to chew: not つかむ, はにかむ, 鼻をかむ, それでかまない (I do not mind). */
+    private static final String BITE = "(?<=^|[をはがくりとに、。！？!?\\s「]|[^で]も|[歯左右側口方う奥]で)(?<!鼻[をもはが])(?<!はな[をもは])(?<!はに)";
     private static final String[][] MODERN = {
             // Shinshu (Nagano) dialect, for the model only (the shown text keeps the words): read in the standard
             // sense these turn the meaning around (せつない "sad", えらい "great", こわい "scary", おやす "sleep")
@@ -128,6 +130,11 @@ public final class JaNormalizer {
             {"ちゃった", "てしまった"}, {"じゃった", "でしまった"},
             {"(?:なきゃ|なくちゃ)(?=いけない|ならない)", "なければ"},
             {"(?:なきゃ|なくちゃ)(?=よ|ね|[。！？!?、…]|$)", "なければならない"},
+            // よくかんで食べて, かまないで飲んで, 手をかまれました: "do not drink it", "shook hands"; 噛む is read right
+            {BITE + "かん(?=で(?!いる人))", "噛ん"}, {"(?<=[をくり]|[歯奥]で)(?<!鼻を|はなを)かん(?=だ(?:[。！!らりのがけとから]|$))", "噛ん"},
+            {BITE + "かま(?=ない|なか|なく|ず|れ)", "噛ま"}, {BITE + "かむ(?=[とのよこ力回な。！!]|から|ので|んです|とき|時|$)", "噛む"},
+            {"(?<=^|[をはがくりともて、。！？!?\\s「]|[歯左右側口方う奥]で)かめ(?=ません|ない|なく|なか|ます|まし|る|ば)", "噛め"},
+            {"(?<=^|[をはがくりともてに、。！？!?\\s「]|[歯左右側口方う奥]で)(?<!鼻[をもはが])(?<!はな[をもは])かみ(?=ます|まし|ませ|にく|づら|切|続け|つ[いくかけき]|砕|くだ|しめ|締|合|あわ|たい|やす|なが)", "噛み"},
     };
     static {
         MODERN_P = new java.util.regex.Pattern[MODERN.length];

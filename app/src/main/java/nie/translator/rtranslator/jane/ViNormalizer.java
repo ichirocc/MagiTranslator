@@ -64,7 +64,8 @@ public final class ViNormalizer {
     private static final Pattern A_THING = Pattern.compile("(?i)(?<!\\p{L})(?:nếu|không có) (?:[^.!?\\n]{0,40}\\s)?(?:lấy|chọn|dùng|mua) (?:cái )?thứ ");
     // Vì thứ hai đắt hơn, Chỉ thứ ba là đúng, Đi thứ hai rồi rẽ phải: things that are compared, chosen, passed; not thứ ba đông / rảnh hơn (a day)
     private static final Pattern A_THING_AFTER = Pattern.compile("(?:(?:rất|lại|thì|cũng|trông|có vẻ) )?(?:đắt|mắc|rẻ|to|lớn|nhỏ|bé|đẹp|xấu|ngon|dở|dài|ngắn|nặng|nhẹ|mềm|cứng|bền|hợp|vừa|mới|cũ|sạch|tốt|chắc|êm|ấm|rộng|chật|cao|thấp|dễ|khó)(?: \\p{L}+)? hơn"
-            + "|(?:là|mới) (?:đúng|sai|của|cái|(?:tốt|đẹp|rẻ|hợp|ngon) nhất)|rồi (?:rẽ|quẹo|đi thẳng|lên|xuống)|(?:ở )?(?:bên|tay) (?:trái|phải)|(?:tính )?từ (?:trái|phải|trên|dưới|cửa|ngoài)");
+            + "|(?:là|mới) (?:đúng|sai|của|cái|(?:tốt|đẹp|rẻ|hợp|ngon) nhất)|rồi (?:rẽ|quẹo|đi thẳng|(?:lên|xuống)(?! (?:quê|chơi|thăm|gặp)))|(?:ở )?(?:bên|tay) (?:trái|phải)|(?:tính )?từ (?:trái|phải|trên|dưới|cửa|ngoài)");
+    private static final Set<String> BETTER_DAY = new HashSet<>(Arrays.asList("chắc", "nếu"));   // Chắc thứ ba tốt hơn: Tuesday
     private static final Set<String> MEETS = new HashSet<>(Arrays.asList("gặp", "đón", "thăm", "hẹn"));   // hẹn gặp chị thứ tư
     // told in a row they are counted too: ngón thứ ba, thứ năm bị tê (the third and the fifth finger)
     private static final Set<String> IN_ORDER = new HashSet<>(Arrays.asList("dòng", "hàng", "trang", "chương", "phần", "mục", "bài", "đoạn", "ghế", "tủ", "ngăn", "kệ", "dãy", "cửa", "chiếc", "vòng", "hiệp", "trận", "đời", "hệ", "cột", "ô", "nút", "ly", "cốc",
@@ -122,7 +123,7 @@ public final class ViNormalizer {
     public static String normalize(String text) {
         if (text == null || text.isEmpty()) return text;
         try {
-            String nfc = Normalizer.normalize(text, Normalizer.Form.NFC), t = readings(new Run(ViRequests.rewrite(SourceWords.vi(everyOther(oneByOne(nfc))))).result());
+            String nfc = Normalizer.normalize(text, Normalizer.Form.NFC), t = readings(new Run(ViRequests.rewrite(SourceWords.vi(everyOther(oneByOne(ViCapitals.restore(nfc)))))).result());
             return t.equals(nfc) ? text : t;
         } catch (RuntimeException e) {
             return text;
@@ -327,7 +328,8 @@ public final class ViNormalizer {
             // Nhưng thứ hai là tốn tiền: secondly; vì thứ hai là ngày lễ: Monday. Để thứ ba ở đây: the third thing; Ai đi thứ hai? may ask for the order
             if (LINK.contains(before) && after.equals("là") && !A_DAY.matcher(rest(k + 3)).matches()) return false;
             if (before.equals("để") && Arrays.asList("ở", "lại", "xuống", "lên", "vào", "ra", "trên", "dưới", "trong").contains(after) || before.equals("đi") && before(k - 1).equals("ai")) return false;
-            boolean verb = !FIRST_LAST.matcher(s).find() && !A_THING_AFTER.matcher(rest(k + 2)).lookingAt() && (LINK_DAY.contains(before) || before.equals("xong") && after.isEmpty() || !MAKES_NOUN.contains(before(k - 1)) && (BEFORE_DAY.contains(before) && !(before.equals("về") && RACE.matcher(s).find())
+            boolean thing = A_THING_AFTER.matcher(rest(k + 2)).lookingAt() && (!BEFORE_DAY.contains(before) || before.equals("đi")) && !(before.equals("phải") && after.equals("mới")) && !(BETTER_DAY.contains(before) && after.equals("tốt"));
+            boolean verb = !FIRST_LAST.matcher(s).find() && !thing && (LINK_DAY.contains(before) || before.equals("xong") && after.isEmpty() || !MAKES_NOUN.contains(before(k - 1)) && (BEFORE_DAY.contains(before) && !(before.equals("về") && RACE.matcher(s).find())
                     || (before.equals("chỉ") && !before(k - 1).equals("địa") || before.equals("phải")) && (ONLY_THEN.contains(after) || PERSON.contains(after)) || before.equals("phải") && (before(k - 1).equals("không") || before(k - 1).equals("có"))
                     || before.equals("học") && (PERSON.contains(before(k - 1)) || before(k - 1).equals("đi")) || PERSON.contains(before) && MEETS.contains(before(k - 1)))
                     || k > 1 && joined[k - 1] && BEFORE_DAY_PAIR.contains(tok[k - 2] + " " + before) && !MAKES_NOUN.contains(before(k - 2)));

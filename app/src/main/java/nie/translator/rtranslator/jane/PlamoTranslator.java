@@ -323,6 +323,7 @@ public final class PlamoTranslator {
         String m = JaIdioms.rewrite(JaNormalizer.modernize(JaAnswer.declines(q == null ? norm : JaAnswer.clarify(q, norm))));
         m = JaBelowZero.apply(m);   //magi.422 (setting jaBelowZero): 氷点下5度 -> -5度, the sign kept and checked
         m = JaNumberPhrases.apply(m);   //8時10分前 -> 7時50分, 再来週 -> 2週間後: misread as they are
+        synchronized (this) { m = JaSubject.add(m, q, turns); }   //担々麺を食べました after 何を食べましたか？ came out as "you ate"
         //magi.273 (desk check of magi.272): PLaMo translates ja -> ne with the conversation again: its history slot is
         //warmed again. Not on a phrase-book hit (「はい」 came between Nano's turns and turned the warm-up back on)
         if (!skipConversation) nanoHandlesJaNe = false;

@@ -69,6 +69,45 @@ final class SourceWords {
                     + "|(?<=私|わたし|わたくし|僕|ぼく|俺|おれ|ここ|こっち|こちら|そこ|これ|それ|手すり|手摺り|手摺|柵|バー|棒|杖|歩行器|腕|肩|手|首|体|からだ|背中|椅子|いす|壁|ロープ|紐|ひも|つり革|吊革|取っ手)に捕まって"), "につかまって"},
             // 国では, 国に帰る: the speaker's own country, not "this country"
             {Pattern.compile("(?<=^|[。、！？!?\\s「]|は、?)国(?=では|で(?:看護|介護|働|大学|勉強|結婚|先生)|に(?:帰|電話|送金|いる|います)|の(?:家族|両親|母|父|料理|食べ物|言葉|友達|祭))(?![^。、！？!?]{0,20}(?:制度|法律|政策|予算|補助|助成|基準|方針|決ま|決め|定め))"), "自分の国"},
+            // everyday talk (2026-12-24): what came out as its opposite, or as something else
+            // この料理はまずいです: "delicious" (Vietnamese), "difficult" (Nepali). Not それはまずい (that is bad)
+            {Pattern.compile("(?<=(?:料理|ご飯|ごはん|食事|おかず|弁当|給食|スープ|味噌汁|お茶|コーヒー|水|薬|パン|肉|魚|野菜|果物|麺|うどん|そば|ラーメン|カレー|酒|ビール|店|味)(?:は|が|も|って)、?(?:とても|すごく|かなり|ちょっと|少し|ちょい|本当に|めちゃくちゃ)?)(?:まず|不味)(?=い|かった|く(?!な[いか]))"), "おいしくな"},
+            {Pattern.compile("(?:まず|不味)(?=い(?:料理|ご飯|ごはん|食事|おかず|弁当|給食|スープ|味噌汁|お茶|コーヒー|水|薬|パン|肉|魚|野菜|果物|麺|うどん|そば|ラーメン|カレー|酒|ビール|店|食べ物|飲み物))"), "おいしくな"},
+            // 昔は細かったです: one was thin; "very careful" (Vietnamese)
+            {Pattern.compile("(?<=(?:昔|前|以前|当時|頃|ころ|若い時|若いとき|結婚前)(?:は|も)、?(?:私は|私も)?(?:もっと|もう少し|とても|すごく|かなり|今より|ずっと)?)細かったです"), "痩せていました"},
+            {Pattern.compile("(?<=(?:昔|前|以前|当時|頃|ころ|若い時|若いとき|結婚前)(?:は|も)、?(?:私は|私も)?(?:もっと|もう少し|とても|すごく|かなり|今より|ずっと)?)細かった"), "痩せていた"},
+            // 眠りが浅い: "sleeps deeply" (Nepali)
+            {Pattern.compile("(?:眠り|睡眠)[がはも]浅(?=い(?!二度寝|眠り|睡眠)|く|かった)"), "ぐっすり眠れな"},
+            // 目が回りました: "felt lazy" (Nepali). Not 忙しくて目が回る
+            {Pattern.compile("(?<!忙し[^。、]{0,6}、?)目が回り(?=ます|まし|そう)"), "めまいがし"}, {Pattern.compile("(?<!忙し[^。、]{0,6}、?)目が回っ(?=て|た)"), "めまいがし"},
+            {Pattern.compile("(?<!忙し[^。、]{0,6}、?)目が回る(?!ほど|くらい|ぐらい|よう)"), "めまいがする"},
+            // 朝が苦手です, 朝に弱いんです: to get up early is hard; "I fall asleep easily in the morning"
+            {Pattern.compile("(?<=^|[。、！？!?\\s]|私は|僕は|実は)朝(?:が|は|に)(?:苦手|弱い(?=です(?!か)))"), "朝起きるのが苦手"}, {Pattern.compile("(?<=^|[。、！？!?\\s]|私は|僕は|実は)朝(?:が|に)弱い(?=ん|の)"), "朝起きるのが苦手な"},
+            {Pattern.compile("(?<=^|[。、！？!?\\s]|私は|僕は|実は)朝(?:が|に)弱くて"), "朝起きるのが苦手で"},
+            {Pattern.compile("(?<![一二三四五六七八九十0-9０-９毎同前翌当休祝平])日に焼け(?=て|た|ま)"), "日焼けし"},
+            {Pattern.compile("猫舌(?=です|なん|なの|で|だ)"), "熱い食べ物が苦手"},
+            // 足にタコができました: a callus, not an octopus
+            {Pattern.compile("(足の裏|足の指|足|手のひら|手|指|かかと|踵)に(?:も)?(?:タコ|たこ|胼胝)が(?:でき|出来)(?=ま)"), "$1の皮が硬くなり"}, {Pattern.compile("(足の裏|足の指|足|手のひら|手|指|かかと|踵)に(?:も)?(?:タコ|たこ|胼胝)が(?:でき|出来)(?=て|た)"), "$1の皮が硬くなっ"},
+            {Pattern.compile("(足の裏|足の指|足|手のひら|手|指|かかと|踵)に(?:も)?(?:タコ|たこ|胼胝)があり(?=ます)"), "$1の皮が硬くなってい"}, {Pattern.compile("(足の裏|足の指|足|手のひら|手|指|かかと|踵)に(?:も)?(?:タコ|たこ|胼胝)がある"), "$1の皮が硬くなっている"},
+            // 野菜は嫌いじゃないです: "I do not like vegetables" (Nepali, 5 of 6). 嫌いなわけじゃない too with the model of 12-24. Not 食わず嫌い, 負けず嫌い, 人間嫌い
+            {Pattern.compile("(?:(?:別に|べつに|全然|全く|そんなに|それほど)、?|(?<![\\p{IsHan}ず]))(?:嫌い|きらい)(?:なわけ|な訳)?(?:じゃ|では)ない(?=です(?!か|よね))"), "わりと好き"}, {Pattern.compile("(?:(?:別に|べつに|全然|全く|そんなに|それほど)、?|(?<![\\p{IsHan}ず]))(?:嫌い|きらい)(?:なわけ|な訳)?(?:じゃ|では)ありませんでした(?!か)"), "わりと好きでした"},
+            {Pattern.compile("(?:(?:別に|べつに|全然|全く|そんなに|それほど)、?|(?<![\\p{IsHan}ず]))(?:嫌い|きらい)(?:なわけ|な訳)?(?:じゃ|では)ありません(?!か|でし)"), "わりと好きです"}, {Pattern.compile("(?:(?:別に|べつに|全然|全く|そんなに|それほど)、?|(?<![\\p{IsHan}ず]))(?:嫌い|きらい)(?:なわけ|な訳)?(?:じゃ|では)ない(?=ん(?!ですか|？|\\?)|の(?!ですか|か|？|\\?))"), "わりと好きな"},
+            {Pattern.compile("(?:(?:別に|べつに|全然|全く|そんなに|それほど)、?|(?<![\\p{IsHan}ず]))(?:嫌い|きらい)(?:なわけ|な訳)?(?:じゃ|では)ない(?=けど|から|し|[。！!]|と|$)"), "わりと好きだ"}, {Pattern.compile("(?:(?:別に|べつに|全然|全く|そんなに|それほど)、?|(?<![\\p{IsHan}ず]))(?:嫌い|きらい)(?:なわけ|な訳)?(?:じゃ|では)なかったです(?!か)"), "わりと好きでした"},
+            // 辛いものは平気です: "I do not eat spicy food" (Vietnamese). Not 平気で (as if it were nothing)
+            {Pattern.compile("平気(?=です(?!か(?!ら))|でし[たょ](?!か)|だ|な(?!く)|そう|みたい|って感じ|[。、！!]|よ|かな|じゃ|では[なあ]|$)"), "大丈夫"},
+            // 好き嫌いはありません: no food one dislikes; "I have no hobby"
+            {Pattern.compile("(?<!(?:それは|これは|によって|本|映画|曲|音楽|作品|番組)[^。、]{0,12})(?:(?:食べ物|食べもの|食)[のに]は?)?好き嫌い(?=(?:は|が|も)?(?:ありません|ない(?!と)|なく|なし|多|激し|ありますか|ある(?:の|ん)?(?:ですか|？|\\?)))"), "嫌いな食べ物"},
+            // 食べられないものはありません: "there is nothing I may leave out" (Nepali)
+            {Pattern.compile("(?<=^|[。！？!?\\s]|はい、|いいえ、|いや、|特に、)食べられない(?:もの|物|食べ物|食べもの)は(?:特に|とくに|別に|何も)?(?:ありません(?!でした)|ないです)(?!か)"), "何でも食べられます"},
+            // 財布を落としました: lost, not let fall; お金を落としました came out as "spent" (Nepali). Not 床に財布を落とす
+            {Pattern.compile("(?<!に)(財布|お金|現金|切符|定期券|保険証|免許証|診察券|通帳|パスポート|カード)を落と(?=し(?:ま|た|て(?:し|$|[、。])|ちゃ))"), "$1をなく"},
+            // 昨日が誕生日でした: "yours" (Vietnamese)
+            {Pattern.compile("(?<=(?:^|[。！？!?\\s]|実は|はい、)(?:今日|昨日|明日|明後日|今週|来週|先週|今月|来月|先月|[0-9０-９]{1,2}月[0-9０-９]{1,2}日)が)誕生日(?=(?:です|でした|なんです)(?![ねか？?]))"), "私の誕生日"},
+            // 私は違うと思います: "I think I am different" (Vietnamese)
+            {Pattern.compile("私は違うと思います(?!か)"), "私はそうは思いません"},
+            // 三人兄弟です: "I am three children" (Nepali)
+            {Pattern.compile("(?<=^|[。、！？!?\\s])(?:(?:私|僕|俺|うち)[はも])?([2-9２-９二三四五六七八九])人(兄弟|姉妹|きょうだい)(?=です(?!か)|なん(?!ですか)|だ)"), "$2は私を入れて$1人"},
+            // --- everyday talk
     };
 
     private static final String LETTER = "[\\u0900-\\u0963\\u0966-\\u097F\\u200D]", START = "(?<!" + LETTER + ")", END = "(?!" + LETTER + ")", LAST = "\\s*(?:[।.!?,]|$|(?:है|नि|त|रे|भने|होला|तर|किनभने)" + END + "|भन)";
@@ -156,6 +195,12 @@ final class SourceWords {
     private static final String SOMEBODY = "(?:(?:con trai|con gái|con dâu|con rể|cháu trai|cháu gái|cháu|vợ|chồng|gia đình|người nhà) (?:của )?)?(?:" + CALLED + "|tôi|mình|cụ)";
     static final String OUTSIDE = "trời|đường|phố|sân|hành lang|hiên|vườn|ngõ|hẻm|cửa|cổng|chợ|ban công|công viên|bãi|biển|đồng|rừng|quán|nắng|mưa|gió|tuyết|chơi|dạo|hóng|hít|tập|mua|thăm|kia";
     // lâu không ạ, lâu chưa chị: a question of its own, no verb follows
+    // what somebody does by himself once it is allowed; and what others may simply not have seen to yet (bà chưa được tắm)
+    private static final String ALLOWED = "(?:(?:đi )?về(?: nhà| sớm)?|ra ngoài|ra vườn|xuống giường|(?:ngồi|đứng) (?:dậy|lên)|đi lại|đi bộ|đi một mình|uống nước|uống rượu|hút thuốc|lái xe|vào|bắt đầu)";
+    private static final String SEEN_TO = "(?:nghỉ(?: làm)?|ăn(?: cơm)?|tắm(?: bồn)?|gội đầu|tháo băng)";
+    // hôm nay bà không được (tắm). Not khỏe, vui (she is not well today), gọi, gặp (nobody called her)
+    private static final String TODAY_NOT = "(?:về|ra|vào|xuống|lên|ngồi|đứng|nằm|ăn|uống|tắm|gội|hút|lái|xem|dùng|tập|mở|tháo|làm|chạy|leo|đi(?! (?:ngoài|cầu|tiểu|vệ sinh|ị|đại tiện)" + W + "))"
+            + W + "(?: (?!(?:vì|nên|thì|mà|nhưng|do|không|chưa|đâu|ạ|nhé|nha|đấy|đó|nữa|để|à|hả|sao|rồi)" + W + ")[\\p{L}\\p{M}\\d]+){0,5}";
     private static final String A_VERB = "(?!(?:ạ|à|á|hả|hở|thế|vậy|nhỉ|nhé|nha|đấy|rồi)" + W + "|(?:cháu|" + CALLED + ")(?: (?:ạ|à|nhỉ|thế|vậy))?\\s*(?:[.?!…]|$))";
     private static final Object[][] VI = {
             // bà muốn đi ngoài chơi: go out; đi ngoài alone is to have a motion. đi ngoài đó can be both: out there only with words of going out, or after đừng
@@ -216,6 +261,17 @@ final class SourceWords {
             // hết muốn ăn: no longer wants to eat; read as お先に召し上がってください
             {words(B + "hết (muốn|thèm)((?: (?!rồi" + W + ")\\p{L}+){1,3})(?: rồi)?" + CLOSE), "không $1$2 nữa"}, {words(B + "hết ((?:\\p{L}+ ){1,2}nổi)(?: rồi)?" + CLOSE), "không $1 nữa rồi"},
             {words(B + "lỡ tay (?=làm" + W + ")"), "lỡ "},   // dropped it by accident: read as "dropped the hand"
+            // Bà đi tất vào cho ấm, mặc áo vào kẻo lạnh: put them on; read as what she did
+            {words("(" + OPEN + "(?:" + OTHERS + "|em|cháu|con) )(?=(?:mặc|đeo|đội|mang|xỏ|đắp|choàng|quàng|khoác|cài|đi (?:dép|giày|tất|vớ|ủng|bít tất))(?: (?!vào" + W + ")[\\p{L}\\p{M}]+){0,4} vào (?:cho|kẻo) (?:đỡ )?[\\p{L}\\p{M}]+(?: (?:ạ|nhé|nha))?" + CLOSE + ")"), "$1hãy "},
+            // Mở cửa sổ được ạ: you may; read as "please open it". Not đi được ạ, ăn được ạ: they can. Bác về được rồi: you may go home now; read as お帰りなさい
+            {words("(" + OPEN + "(?:hôm nay |bây giờ |giờ )?(?:(?:nghỉ|về|vào)|(?:mở|đóng|bật|tắt|để|tháo|dùng|gọi|lấy|đặt|kéo|thay|cắt|chụp|mang|mặc|cởi|bỏ|vứt|đến|tới|uống với|nằm|ngồi|đi(?= (?:dép|giày|tất|vớ))) (?:(?!(?:không|chưa|cũng|có thể|rồi|sao|thì|là|mới|mà|đâu|nào|gì)" + W + ")[\\p{L}\\p{M}\\d]+ ){0,5}?(?!(?:không|chưa|cũng|có thể|rồi|sao|thì|là|mới|mà|đâu|nào|gì)" + W + ")[\\p{L}\\p{M}\\d]+)) được(?=(?: (?:ạ|nhé|nha))" + CLOSE + ")"), "$1 cũng được"},
+            {words("(?<=" + B + "(?:" + CALLED + "|mọi người) )((?:đi )?về(?: nhà)?|nghỉ|vào|mặc (?:quần )?áo(?: vào)?|(?:tháo|bỏ|cởi) khẩu trang(?: ra)?) được rồi(?=(?: (?:ạ|đấy|đó|nhé|nha))?" + CLOSE + ")"), "có thể $1 rồi"},
+            {words(OPEN + "(về|vào|nghỉ|bắt đầu) được rồi(?=(?: (?:ạ|đấy|đó|nhé|nha))?" + CLOSE + ")"), "bác có thể $1 rồi"},   // read as "has come home", "has begun"
+            // Bác chưa được về: not yet allowed; read as "has not gone home yet". Not ba ngày rồi bà chưa được tắm, chưa được ăn gì: nobody has seen to it
+            {words("(" + OPEN + "(?:(?:hôm nay|bây giờ|giờ|lúc này),? )?(?:(?:" + CALLED + "|mọi người|tôi|mình) )?(?:vẫn )?chưa được )(?=(?:" + ALLOWED + "(?: (?:đâu|nhé|nha|ạ|nữa))*|" + SEEN_TO + " (?:đâu|nhé|nha)(?: (?:ạ|nhé|nha))?)" + CLOSE + ")"), "$1phép "},
+            // Hôm nay bà không được ăn gì: read as 今日は何も食べていません; with "today" at the end it is read as what she must not do
+            {words(OPEN + "hôm nay,? ((?:" + CALLED + "|mọi người|tôi|mình) không được nghỉ(?: làm)?)" + CLOSE), "$1 hôm nay"},
+            {words(OPEN + "hôm nay,? ((?:bà|ông|bác|cụ|cô|chú|mọi người) không được " + TODAY_NOT + ")(?: (?:ạ|nhé|nha|đâu|đấy|đó))*" + CLOSE), "$1 hôm nay đâu ạ"},
             // mau khỏi nhé: get well soon; read as 早く出ていってください
             {words("(?<=^|[.!?,\\n]\\s?|(?<!\\p{L})(?:chúc|" + OTHERS + "|em|cháu|con)\\s)(?:mau|chóng|sớm|nhanh) khỏi(?: ốm| bệnh)?(?=(?: (?:nhé|nha|nhá|ạ))?" + CLOSE + ")"), "mau khỏe lại"}, {words(OPEN + "(cảm|ho|sốt) khỏi chưa"), "đã khỏi $1 chưa"},
             // mai mới về, tuần sau mới mở cửa: not before then; read as over already (ようやく帰ってきました). bác sĩ mới: a new doctor

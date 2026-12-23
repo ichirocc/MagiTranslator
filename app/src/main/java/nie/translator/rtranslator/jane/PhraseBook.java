@@ -30,14 +30,17 @@ public final class PhraseBook {
 
     public void add(String ja, String ne, boolean jaToNeOnly) { add(ja, ne, jaToNeOnly, false); }
 
-    public void add(String ja, String ne, boolean jaToNeOnly, boolean neToJaOnly) {
+    public void add(String ja, String ne, boolean jaToNeOnly, boolean neToJaOnly) { add(ja, ne, jaToNeOnly, neToJaOnly, true); }
+
+    /** @param example false: for the whole sentence only (一緒です = the same here), not an example for similar ones (息子と一緒です) */
+    public void add(String ja, String ne, boolean jaToNeOnly, boolean neToJaOnly, boolean example) {
         if (ja == null || ne == null || (jaToNeOnly && neToJaOnly)) return;
         String kj = keyJa(ja), kn = keyNe(ne);
         if (kj.isEmpty() || kn.isEmpty()) return;
-        synchronized (pairs) { pairs.add(new Object[]{ja.trim(), ne.trim(), jaToNeOnly, neToJaOnly}); }
+        if (example) synchronized (pairs) { pairs.add(new Object[]{ja.trim(), ne.trim(), jaToNeOnly, neToJaOnly}); }
         examples = null;
         jaShare.clear();
-        if (!neToJaOnly) jaNe.putIfAbsent(kj, ne.trim());
+        if (!neToJaOnly) jaNe.putIfAbsent(phraseKey(ja), ne.trim());
         if (ambiguousNe.contains(kn)) return;
         //a ja>ne line is not read back itself, but it still counts as a second Japanese reading of this Nepali:
         //either order (one-way line first or last), the Nepali is then ambiguous and not used for ne -> ja
@@ -84,9 +87,27 @@ public final class PhraseBook {
 
     public String lookupJaNe(String ja) {
         if (ja == null) return null;
-        String v = jaNe.get(keyJa(ja));
+        String v = entryJaNe(ja);
+        return v != null ? v : greeting(ja, this::lookupJaNe, "। ");
+    }
+
+    private String entryJaNe(String ja) {
+        String v = jaNe.get(phraseKey(ja));
         if (v != null) return questionGuard(ja, v, true);
-        return fallback == null ? null : fallback.lookupJaNe(ja);
+        return fallback == null ? null : fallback.entryJaNe(ja);
+    }
+
+    // A greeting and what is said after it. Other pairs stay with the model: お水、お願いします is one request
+    private static final java.util.regex.Pattern GREETING = java.util.regex.Pattern.compile(
+            "^((?:こんにち|こんばん)[はわ]|おはよう(?:ございます)?|(?:はじめ|初め)まして|お?(?:疲れ|つかれ)(?:さま|様)(?:です|でした)?|お世話になっております)ー?[、。！!\\s]+(\\S.*)$");
+
+    /** こんばんは、よろしくお願いします from the two phrases of the book: in one piece the model made "happy holidays together" of it. */
+    static String greeting(String ja, java.util.function.UnaryOperator<String> lookup, String stop) {
+        String whole = JaNormalizer.normalize(ja), t = whole.replaceFirst("^どうも[、。！!\\s]+(?=\\S)", "");
+        if (!t.equals(whole)) return lookup.apply(t);   // どうも、はじめまして
+        java.util.regex.Matcher m = GREETING.matcher(t);
+        String first = m.matches() ? lookup.apply(m.group(1)) : null, rest = first == null ? null : lookup.apply(m.group(2));
+        return rest == null ? null : first.replaceAll("[\\s।.!]+$", "") + stop + rest;
     }
 
     public String lookupNeJa(String ne) {
@@ -146,6 +167,22 @@ public final class PhraseBook {
             {java.util.regex.Pattern.compile("致し(?=ま|て)"), "いたし"}, {java.util.regex.Pattern.compile("出来(?=ま|る|た|な)"), "でき"},
             {java.util.regex.Pattern.compile("(?<=ください|ましょう)(?:よね|ね|よ)ー?$"), ""},
     };
+
+    // everyday sentences are written in kana or kanji and with a drawn-out end (いいですねぇ, こんにちはー); for whole
+    // sentences only: the example bank compares the sentences as they are written
+    private static final String[][] JA_USUAL = {
+            {"ー(?=\\??$)", ""}, {"(?<=です|ます|した|よ)ね[えぇ](?=\\??$)", "ね"}, {"良い", "いい"}, {"良かっ", "よかっ"}, {"(?<=いい)なぁ?(?=\\??$)", "なあ"},
+            {"(?<=こちらこそ)、", ""}, {"初めまして", "はじめまして"}, {"(?<=こんにち|こんばん)わ", "は"}, {"おねがい", "お願い"}, {"是非", "ぜひ"}, {"美味し", "おいし"}, {"羨まし", "うらやまし"}, {"懐かし", "なつかし"},
+            {"凄", "すご"}, {"可愛", "かわい"}, {"面白", "おもしろ"}, {"一緒", "いっしょ"}, {"だいすき", "大好き"}, {"まったく", "全く"}, {"本当|ほんとう", "ほんと"},
+    };
+    private static final java.util.regex.Pattern[] JA_USUAL_P = java.util.Arrays.stream(JA_USUAL).map(r -> java.util.regex.Pattern.compile(r[0])).toArray(java.util.regex.Pattern[]::new);
+
+    /** The key of a whole sentence: {@link #keyJa} in the usual spelling. */
+    static String phraseKey(String s) {
+        String t = keyJa(s);
+        for (int i = 0; i < JA_USUAL.length; i++) t = JA_USUAL_P[i].matcher(t).replaceAll(JA_USUAL[i][1]);
+        return t;
+    }
 
     static String keyNe(String s) {
         // spelling variants Nepali writers mix freely: candrabindu/anusvara, long/short i and u, ZWJ/ZWNJ

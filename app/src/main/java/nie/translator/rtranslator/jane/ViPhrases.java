@@ -28,7 +28,7 @@ public final class ViPhrases {
             int tab2 = vi.indexOf('\t');
             if (tab2 >= 0) vi = vi.substring(0, tab2).trim();
             if (ja.isEmpty() || vi.isEmpty()) continue;
-            String k = PhraseBook.keyJa(ja);
+            String k = PhraseBook.phraseKey(ja);
             if (p.jaVi.containsKey(k)) p.duplicates++;
             else p.jaVi.put(k, vi);
         }
@@ -38,7 +38,8 @@ public final class ViPhrases {
     /** the Vietnamese of a whole Japanese sentence, or null */
     public String lookupJaVi(String ja) {
         if (ja == null || ja.trim().isEmpty()) return null;
-        String hit = jaVi.get(PhraseBook.keyJa(ja));
+        String hit = jaVi.get(PhraseBook.phraseKey(ja));
+        if (hit == null) hit = PhraseBook.greeting(ja, this::lookupJaVi, ". ");
         //magi.405 (setting countingFix): counting aloud (八十三五, 九五) in digits, not by the model (835, 95)
         return hit != null || !countingFix ? hit : CountingNumbers.toVi(ja);
     }

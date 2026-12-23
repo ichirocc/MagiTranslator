@@ -34,18 +34,34 @@ final class NeRequests {
     private static final Pattern NEEDS = Pattern.compile("(?<=[\\u093F\\u0907])दिनु\\s*पर(?:\\u094D\\u200D?|\\u200D\\u094D)यो" + END);
     private static final Pattern SENTENCE = Pattern.compile("(?<=[।?!\\n])");
 
-    // बसे हुन्छ? (is it all right if ...): the infinitive, and the form after "when"
+    // बसे हुन्छ?, बस्न हुन्छ? (is it all right to ...): बसे, बस्न and the form after "when" (बस्दा)
     private static final Map<String, String[]> VERBS = new HashMap<>();
     static {
-        for (String v : ("बसे बस्न बस्दा|गए जान जाँदा|खाए खान खाँदा|खोले खोल्न खोल्दा|लिए लिन लिँदा|आए आउन आउँदा|राखे राख्न राख्दा|गरे गर्न गर्दा|खिचे खिच्न खिच्दा|सुते सुत्न सुत्दा|नुहाए नुहाउन नुहाउँदा|निभाए निभाउन निभाउँदा"
-                + "|बाले बाल्न बाल्दा|लगाए लगाउन लगाउँदा|फाले फाल्न फाल्दा|धोए धुन धुँदा|हेरे हेर्न हेर्दा|सोधे सोध्न सोध्दा|पिए पिउन पिउँदा|हिँडे हिँड्न हिँड्दा|उठे उठ्न उठ्दा|छोडे छोड्न छोड्दा|बोलाए बोलाउन बोलाउँदा|फर्के फर्कन फर्कँदा"
-                + "|पठाए पठाउन पठाउँदा|चलाए चलाउन चलाउँदा|पकाए पकाउन पकाउँदा|किने किन्न किन्दा|निस्के निस्कन निस्कँदा|पसे पस्न पस्दा|ल्याए ल्याउन ल्याउँदा|लगे लैजान लैजाँदा|फेरे फेर्न फेर्दा|काटे काट्न काट्दा|फुकाले फुकाल्न फुकाल्दा"
-                + "|दिए दिन दिँदा|सारे सार्न सार्दा|जोडे जोड्न जोड्दा|सुनाए सुनाउन सुनाउँदा|सिकाए सिकाउन सिकाउँदा|पुछे पुछ्न पुछ्दा|समाए समाउन समाउँदा|उठाए उठाउन उठाउँदा").split("\\|")) {
+        // not भर् (भरे: later today), भन् (भने: if), पा, पुग्, मिल् (पाए हुन्छ: it would be good to get)
+        for (String v : ("बस|खोल|राख|गर|खिच|सुत|बाल|फाल|हेर|सोध|हिँड|उठ|छोड|छाड|किन|पस|फेर|काट|फुकाल|सार|जोड|पुछ|रोक|निकाल|कोर|माझ|पढ|लेख|खेल|नाच|सुन|चढ|झर|झिक|थप|हाल|तान|थिच|समात|टाँस|टाँग"
+                + "|डुल|कुर|बोल|भेट|बदल|थुक|टेक|बाँध|बाँड|मोड|चाख|निल|कस|दल|पखाल|तिर|बेच|रुँग|हाँस|मेट|सुँघ|नाप|जाँच").split("\\|"))
+            verb(v + "े", v + "्न", v + "्दा");
+        for (String v : ("आ|नुहा|निभा|लगा|बोला|पठा|चला|पका|ल्या|सुना|सिका|समा|उठा|तन्का|हटा|बना|मिला|देखा|सुका|पट्या|घुमा|डुला|सुता|बसा|उभ्या|खुवा|पिया|हिँडा|चपा|फुका|फर्का|कन्या|गा|घटा|बढा|अड्या|झुण्ड्या"
+                + "|तता|सेला|भिजा|सम्झा|बुझा|जगा|ब्युँझा").split("\\|"))
+            verb(v + "ए", v + "उन", v + "उँदा");
+        for (String v : ("गए जान जाँदा|खाए खान खाँदा|लिए लिन लिँदा|दिए दिन दिँदा|पिए पिउन पिउँदा|धोए धुन धुँदा|छोए छुन छुँदा|रोए रुन रुँदा|लगे लैजान लैजाँदा|फर्के फर्कन फर्कँदा|निस्के निस्कन निस्कँदा|पर्खे पर्खन पर्खँदा"
+                + "|ओर्ले ओर्लन ओर्लँदा|बिर्से बिर्सन बिर्सँदा").split("\\|")) {
             String[] f = v.split(" ");
-            VERBS.put(f[0], f);
+            verb(f[0], f[1], f[2]);
         }
     }
-    private static final Pattern MAY = Pattern.compile(START + "(" + String.join("|", VERBS.keySet()) + ")\\s+हुन्छ(?=\\s*(?:\\?|कि" + END + "|होला))");
+    private static void verb(String may, String to, String when) {
+        String[] f = {may, to, when};
+        VERBS.put(may, f);
+        VERBS.put(to, f);
+    }
+    // दुई दिन हुन्छ: दिन is also "day"
+    private static final String VERB = "(?!(?<!लाई\\s)(?<!औषधि\\s|खाना\\s|पानी\\s)दिन\\s)(" + String.join("|", VERBS.keySet()) + ")\\s+हुन्छ";
+    private static final Pattern MAY = Pattern.compile(START + VERB + "(?=\\s*(?:\\?|कि" + END + "|होला))");
+    // झ्याल खोल्न हुन्छ, अब घर गए हुन्छ (you may ...): read as "must" and as what will happen; with पनि it is read right.
+    // दुई चक्की खाए हुन्छ (two tablets are enough) is read as an instruction, which is right
+    private static final Pattern MAY_DO = Pattern.compile(START + "(न?)" + VERB + "(?=\\s*(?:[।!,]|है" + END + "(?!\\s*\\?)|$))");
+    private static final Pattern DOSE = Pattern.compile("चक्की|गोली|ट्याब्लेट|क्याप्सुल|थोपा|चम्चा|पटक");
     private static final Pattern WHEN = Pattern.compile(START + "(?:कहिले|कति\\s+बजे)" + END), WHAT = Pattern.compile(START + "(?:के|किन)" + END);
     private static final Pattern WHERE = Pattern.compile(START + "(?:कहाँ|कता|कसरी|कसलाई|कसको|कससँग|कुन|कति|केमा|केले|मैले\\s+के|हामीले\\s+के)" + END);
     // दुखे भन्नुहोस् (tell me if it hurts) was read as "say that it hurts" (16 of 22 sentences); दुखेमा भन्नुहोस् is not
@@ -54,10 +70,14 @@ final class NeRequests {
             + "(?=\\s+(?:(?:" + LETTER + "{1,20}लाई|तुरुन्तै?|छिटो|कृपया)\\s+){0,2}भन्नु(?:होस्?|स्|होला)" + END + ")");
     private static final Pattern WANTED = Pattern.compile(START + "चाहियो(?=\\s*(?:[।?!]|$))");
 
-    /** यहाँ बसे हुन्छ? -> यहाँ बस्न मिल्छ?; कहाँ राखे हुन्छ? -> कहाँ राख्नु पर्छ?; कति बजे आए हुन्छ? -> कति बजे आउँदा हुन्छ? */
+    /** यहाँ बसे हुन्छ? -> यहाँ बस्न मिल्छ?; यहाँ बस्न हुन्छ। -> यहाँ बसे पनि हुन्छ।; कहाँ राखे हुन्छ? -> कहाँ राख्नु पर्छ?; कति बजे आए हुन्छ? -> कति बजे आउँदा हुन्छ? */
     private static String may(String s) {
         Matcher m = MAY.matcher(s);
-        if (!m.find()) return s;
+        if (!m.find()) {
+            Matcher d = MAY_DO.matcher(s);
+            return !d.find() || DOSE.matcher(s).find() || WHEN.matcher(s).find() || WHERE.matcher(s).find() || WHAT.matcher(s).find() ? s
+                    : s.substring(0, d.start()) + d.group(1) + VERBS.get(d.group(2))[0] + " पनि हुन्छ" + s.substring(d.end());
+        }
         String[] v = VERBS.get(m.group(1));
         String by = WHEN.matcher(s).find() ? v[2] + " हुन्छ" : WHERE.matcher(s).find() ? v[1] + "ु पर्छ" : WHAT.matcher(s).find() ? m.group() : v[1] + " मिल्छ";
         return s.substring(0, m.start()) + by + s.substring(m.end());
