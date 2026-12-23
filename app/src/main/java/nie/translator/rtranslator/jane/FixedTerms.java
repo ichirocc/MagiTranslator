@@ -503,7 +503,7 @@ public final class FixedTerms {
             new Rule("ne", "ja", "(?<=[\\u0900-\\u097F]\\s)(?<!(?:ने|छ|छैन|थाहा|के|कसरी)\\s)खै(?=\\s*(?:[।?!.]|$))", "どこですか"),
             new Rule("vi", "ja", "(?<=(?:này|đó|ấy|kia) (?:thì |phải )?)làm thế nào(?!\\p{L})", "どうやる"),
             // Chị ơi, Cô ơi: "excuse me"; read as a sister, an uncle and "thank you"
-            new Rule("vi", "ja", "(?<!\\p{L}|[Cc]ác )(?:[Aa]nh chị|[Cc]hị|[Aa]nh|[Cc]ô|[Cc]hú|[Bb]ác|[Dd]ì|[Cc]ậu|[Bb]ạn|[Ss]ếp) ơi(?!\\p{L})", "すみません"),
+            new Rule("vi", "ja", "(?<!\\p{L}|[Cc]ác |(?:[Cc]hị|[Ee]m|[Cc]ô|[Bb]ạn|[Cc]háu|[Bb]ác|[Bb]à) \\p{Lu}\\p{Ll}{0,6} )(?:[Aa]nh chị|[Cc]hị|[Aa]nh|[Cc]ô|[Cc]hú|[Bb]ác|[Dd]ì|[Cc]ậu|[Bb]ạn|[Ss]ếp) ơi(?!\\p{L})", "すみません"),   // not chị Mai Anh ơi
             new Rule("vi", "ja", "(?<!\\p{L}|[Cc]ác |[Aa]nh |[Cc]hị |[Bb]à )(?:[Ee]m|[Cc]on|[Cc]háu) ơi(?!\\p{L})", "ねえ"),
             // said on their own, read word by word: A lô as "A アル ロ", Không có gì as 何もありませんでした, Thế à as さて, Bó tay as リストカット, Lẹ lên as a fart
             new Rule("vi", "ja", "(?<!\\p{L})[Aa] ?l[ôo](?!\\p{L}| \\p{Lu}\\p{L}* là(?!\\p{L}))", "もしもし"),
