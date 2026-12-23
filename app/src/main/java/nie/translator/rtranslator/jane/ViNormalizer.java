@@ -3,6 +3,8 @@ package nie.translator.rtranslator.jane;
 import java.math.BigDecimal;
 import java.text.Normalizer;
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * vi->ja 翻訳の直前の前処理。PLaMo が読みちがえる決まった言い方だけを、同じ意味で正しく訳せる書き方に直す
@@ -16,7 +18,17 @@ import java.util.*;
  *   22 文とも正解。1〜10 は単独では直さない（năm は「年」、ba は「お父さん」でもあるため）
  * - まだ〜しないで: khoan nuốt đã（まだ飲み込まないで）を「ゆっくり飲み込んで」と、khoan uống thuốc を「お薬を飲んで」と訳す
  *   （24 文で正解 3 文）。đừng … lúc này なら 12 文とも正解
- * 迷う形（hai trăm hai = 202 か 220、hai mươi mấy = 20 いくつ）は語のまま残す。正規表現の繰り返しを使わず、語に分けて判定する。
+ * - 測った値（直したあとに書いた 16 文で 7 -> 16 文。2026-12-24 測定）: Sáng 130/80 を「80年8月13日の朝」と訳す -> Sáng đo được 130/80、
+ *   36,4 を「36時45分」-> 36,4 độ、Dưới 90 thì を「90歳未満は」-> Nếu dưới 90 thì
+ * - 朝・昼・夜や食前・食後で言う量: thuốc sáng 1, tối 1 を「午前1時と午後1時」と訳す -> sáng 1 viên, tối 1 viên。単位を最後にだけ言うときは
+ *   前の数にも付ける。Sáng 12, tối 10 đơn vị insulin を「12日の朝」と訳す -> Buổi sáng tiêm 12 đơn vị, buổi tối tiêm 10 đơn vị insulin
+ * - 並べた曜日と、動詞や「nếu, chắc」のあとの曜日: Thứ hai, thứ tư, thứ sáu tập vật lý trị liệu を「第2、第3、第4金曜日は理学療法です」、Con gái bà về thứ ba を
+ *   「娘さんは3番目です」と訳す -> thứ Hai, thứ Tư, thứ Sáu / về thứ Ba。thứ hai tư sáu、thứ 3-5-7 も開く。giai đoạn thứ hai và thứ ba（第2・第3段階）、
+ *   câu hỏi thứ hai, thứ tư、nút giao thứ ba、lấy / mua thứ ba（3つ目）、về thứ ba trong cuộc đua（3位）は直さない
+ * - あさって: Mốt có khách を「流行」、Sáng mốt を「朝早く」と訳す -> ngày mốt（用語「あさって」が付く）。Mai là ngày nghỉ lễ を「5月は祝日」-> Ngày mai là …
+ *   （Mai là đầu bếp は人の名前、mốt mới は流行なので直さない）
+ * - 1 けたずつ言う番号: gọi một một chín を「一に九を呼ぶ」と訳す -> gọi 119、phòng hai không bảy -> phòng 207
+ * 迷う形（hai trăm hai = 202 か 220、hai mươi mấy = 20 いくつ、32 より小さい Sáng 25 = 日付）は語のまま残す。
  */
 public final class ViNormalizer {
     private ViNormalizer() {}
@@ -36,6 +48,28 @@ public final class ViNormalizer {
     // the word before thứ ba when it is a weekday (vào thứ ba, sáng thứ ba, nghỉ thứ ba); any other word before it: the third of something
     private static final Set<String> BEFORE_WEEKDAY = new HashSet<>(Arrays.asList("vào", "hôm", "sáng", "trưa", "chiều", "tối", "đêm", "khuya", "mỗi", "đến", "tới",
             "từ", "và", "hoặc", "hay", "là", "nghỉ", "trực", "làm", "trước", "sau", "cả", "qua", "khoảng", "đúng", "ngay", "nay", "mai", "cuối", "hẹn", "khám", "tắm"));
+    // verbs and links that are never counted: con về thứ ba, họp thứ tư, chuyển sang thứ năm; not chuyến đi thứ ba (the third trip), lấy / mua thứ ba (the third one)
+    private static final Set<String> BEFORE_DAY = new HashSet<>(Arrays.asList("về", "gặp", "bận", "rảnh", "họp", "sang", "dời", "đổi", "chuyển", "hoãn", "giao", "gửi", "nhận", "trả", "đi", "để", "đón", "giặt", "phơi", "ủi", "nấu", "dọn", "lau", "tưới", "gội", "chụp", "mổ"));
+    // links and adverbs, whatever stands before them: nếu thứ tư mưa, 8 giờ rưỡi thứ hai
+    private static final Set<String> LINK_DAY = new HashSet<>(Arrays.asList("thì", "nên", "nhưng", "mà", "vì", "nếu", "chắc", "riêng", "trừ", "nhằm", "trúng", "hết", "tận", "rưỡi"));
+    private static final Set<String> MAKES_NOUN = new HashSet<>(Arrays.asList("chuyến", "cuộc", "buổi", "lần", "đợt", "sự", "việc", "lượt", "kỳ", "môn", "năm", "trường", "lớp", "khóa", "khoá", "bài", "tiết", "giờ", "bên", "người", "cái", "món", "ca", "đường", "lối", "bước", "ảnh", "tấm", "bức", "hình", "điểm", "nút", "sửa", "thay", "trao", "biến", "phiên", "địa", "ngày", "tuần"));
+    // two words that say it: lọc máu thứ ba, chạy thận thứ hai, xuất viện thứ sáu, về nhà thứ bảy
+    private static final Set<String> BEFORE_DAY_PAIR = new HashSet<>(Arrays.asList("lấy máu", "lọc máu", "thử máu", "chạy thận", "xuất viện", "nhập viện", "ra viện", "vào viện", "về nhà", "ở nhà", "giao hàng", "nhận hàng",
+            "đặt lịch", "đổi lịch", "dời lịch", "xem lịch", "dời lại", "hẹn lại", "đổi lại", "lùi lại", "dời lên", "đổi lên", "lùi xuống", "gặp nhau", "bắt đầu", "tổ chức", "phát lương", "lãnh lương", "nhận lương", "trả lương"));
+    private static final Pattern RACE = Pattern.compile("(?i)(?<!\\p{L})(?:đua|giải|đích|huy chương|vô địch|chung kết|thi đấu|cuộc thi|về nhất|về nhì|vận động viên|đội|hạng|xếp|cuộc chạy|(?:trong|toàn|của) (?:lớp|trường|khối|nhóm|tổ|cuộc|danh sách|quốc))(?!\\p{L})");   // về thứ ba: he came third
+    private static final Pattern FIRST_LAST = Pattern.compile("(?i)(?<!\\p{L})(?:thứ nhất|đầu tiên|(?<=\\p{L} )cuối cùng|hạng nhất)(?!\\p{L})");   // Bác đi đầu tiên, em đi thứ hai
+    // chỉ thứ sáu mới có bác sĩ, phải thứ năm mới xong; not chỉ thứ ba cho tôi (show me the third)
+    private static final Set<String> ONLY_THEN = new HashSet<>(Arrays.asList("mới", "thôi", "có", "là", "làm", "nghỉ"));
+    // Nếu thứ ba không có thì lấy thứ tư: the third and the fourth thing
+    private static final Pattern A_THING = Pattern.compile("(?i)(?<!\\p{L})(?:nếu|không có) (?:[^.!?\\n]{0,40}\\s)?(?:lấy|chọn|dùng|mua) (?:cái )?thứ ");
+    // Vì thứ hai đắt hơn, Chỉ thứ ba là đúng, Đi thứ hai rồi rẽ phải: things that are compared, chosen, passed; not thứ ba đông / rảnh hơn (a day)
+    private static final Pattern A_THING_AFTER = Pattern.compile("(?:(?:rất|lại|thì|cũng|trông|có vẻ) )?(?:đắt|mắc|rẻ|to|lớn|nhỏ|bé|đẹp|xấu|ngon|dở|dài|ngắn|nặng|nhẹ|mềm|cứng|bền|hợp|vừa|mới|cũ|sạch|tốt|chắc|êm|ấm|rộng|chật|cao|thấp|dễ|khó)(?: \\p{L}+)? hơn"
+            + "|(?:là|mới) (?:đúng|sai|của|cái|(?:tốt|đẹp|rẻ|hợp|ngon) nhất)|rồi (?:rẽ|quẹo|đi thẳng|lên|xuống)|(?:ở )?(?:bên|tay) (?:trái|phải)|(?:tính )?từ (?:trái|phải|trên|dưới|cửa|ngoài)");
+    private static final Set<String> MEETS = new HashSet<>(Arrays.asList("gặp", "đón", "thăm", "hẹn"));   // hẹn gặp chị thứ tư
+    // told in a row they are counted too: ngón thứ ba, thứ năm bị tê (the third and the fifth finger)
+    private static final Set<String> IN_ORDER = new HashSet<>(Arrays.asList("dòng", "hàng", "trang", "chương", "phần", "mục", "bài", "đoạn", "ghế", "tủ", "ngăn", "kệ", "dãy", "cửa", "chiếc", "vòng", "hiệp", "trận", "đời", "hệ", "cột", "ô", "nút", "ly", "cốc",
+            "chén", "tô", "bát", "hộp", "gói", "ống", "chai", "vợ", "chồng", "vị", "trí", "giải", "loại", "cách", "do", "ngón", "răng", "đốt", "xương", "buổi", "cuộc", "chuyến", "đợt", "lượt", "kỳ", "quyển", "cuốn", "tờ", "bức", "tấm", "món", "điểm"));
+    private static final Set<String> JOINS = new HashSet<>(Arrays.asList("và", "với", "hoặc", "hay", "rồi"));
     // a word that is counted: lần thứ ba này is still the third time
     private static final Set<String> COUNTED = new HashSet<>(Arrays.asList("lần", "người", "đứa", "con", "trai", "gái", "cháu", "ngày", "tháng", "tuần", "tầng", "mũi",
             "liều", "viên", "cái", "phòng", "giường", "bữa", "ca", "bước", "điều", "câu", "số", "đứng", "xếp", "hạng"));
@@ -63,6 +97,9 @@ public final class ViNormalizer {
     private static final Set<String> BEFORE_TOMORROW = new HashSet<>(Arrays.asList("hẹn", "đến", "tới", "từ", "và", "nếu", "tối", "để"));
     private static final Set<String> AFTER_TOMORROW = new HashSet<>(Arrays.asList("đi", "làm", "nghỉ", "về", "có", "phải", "được", "không", "mấy", "ai", "ca", "khám", "lại", "sẽ", "nhớ", "gặp", "cụ", "còn", "mới", "nội", "siêu", "xét", "chụp", "mổ", "phẫu",
             "tiêm", "truyền", "uống", "ăn", "nhịn", "cắt", "thay", "tắm", "gội", "họp", "trực", "tăng", "nhận", "lãnh", "đổi", "chuyển", "xuất", "nhập", "tái", "gọi", "mua", "mang", "đưa", "đón", "nộp", "trả", "dọn", "giặt"));
+    private static final Set<String> PART_OF_DAY = new HashSet<>(Arrays.asList("sáng", "trưa", "chiều", "tối", "đêm", "khuya"));
+    // Mai là thứ tư, Mai là sinh nhật bà; Mai là đầu bếp, chủ nhà, sinh viên, lễ tân, thứ ba trong nhà: a name
+    private static final Pattern A_DAY = Pattern.compile("(?:thứ (?:hai|ba|tư|năm|sáu|bảy|bẩy|mấy|[2-7])(?! (?:trong|của|từ))|chủ nhật|ngày|sinh nhật|(?:đầu|cuối) (?:tuần|tháng|năm)|mùng|mồng|rằm|tết|giỗ|hạn|lễ(?! tân))(?!\\p{L}).*");
     private static final Set<String> DONE = new HashSet<>(Arrays.asList("rồi", "chưa", "xong"));   // never said of tomorrow
     // khoan ngủ đã: not yet; khoan răng, khoan tường: to drill. Only before a verb of daily life
     private static final Set<String> NOT_YET_VERB = new HashSet<>(Arrays.asList("ăn", "uống", "ngủ", "nuốt", "đứng", "ngồi", "nằm", "dậy", "đi", "về", "ra", "vào", "lên", "xuống", "tháo", "cởi", "mặc",
@@ -85,11 +122,122 @@ public final class ViNormalizer {
     public static String normalize(String text) {
         if (text == null || text.isEmpty()) return text;
         try {
-            String nfc = Normalizer.normalize(text, Normalizer.Form.NFC), t = new Run(ViRequests.rewrite(SourceWords.vi(nfc))).result();
+            String nfc = Normalizer.normalize(text, Normalizer.Form.NFC), t = readings(new Run(ViRequests.rewrite(SourceWords.vi(everyOther(oneByOne(nfc))))).result());
             return t.equals(nfc) ? text : t;
         } catch (RuntimeException e) {
             return text;
         }
+    }
+
+    // thứ hai tư sáu, thứ 3-5-7 (Monday, Wednesday, Friday; Tuesday, Thursday, Saturday). ngày hai tư sáu is the 24th, ba năm bảy tháng is three years and seven months
+    private static final String AND_DAY = "(?:\\s*[,/-]\\s*|\\s+(?:và\\s+)?)";
+    private static final Pattern EVERY_OTHER = any("(?<!\\p{L})(?:(thứ) (?:(?:hai|2)" + AND_DAY + "(?:tư|4)" + AND_DAY + "(sáu|6)|(?:ba|3)" + AND_DAY + "(?:năm|5)" + AND_DAY + "(?:bảy|bẩy|7))"
+            + "|(?<=(?:lịch|các ngày|chạy thận|lọc thận|lọc máu|lịch tập|lịch tắm|lịch là|tập là|tắm là|học|tập|tắm|làm) )(?:hai" + AND_DAY + "tư" + AND_DAY + "(sáu)|ba" + AND_DAY + "năm" + AND_DAY + "(?:bảy|bẩy))"
+            + "|(?<=(?:lịch|ca)[^.!?\\n]{0,24} là )(?:hai" + AND_DAY + "tư" + AND_DAY + "(sáu)|ba" + AND_DAY + "năm" + AND_DAY + "(?:bảy|bẩy)))"
+            + "(?![\\p{L}0-9:/%]|[.,][0-9]| (?:lăm|nhăm|mốt|tư|tháng|ngày|năm|tuần (?!này|sau|tới)|giờ|phút|người|lần|viên|tuổi|mươi|trăm|nghìn|ngàn|triệu|cái|lít|kg|cân|ký))");
+
+    private static String everyOther(String t) {
+        return EVERY_OTHER.matcher(t).replaceAll(m -> (m.group(1) != null && Character.isUpperCase(m.group(1).charAt(0)) ? "T" : "t") + (m.group(2) != null || m.group(3) != null || m.group(4) != null ? "hứ hai, thứ tư, thứ sáu" : "hứ ba, thứ năm, thứ bảy"));
+    }
+
+    private static Pattern any(String p) { return Pattern.compile(p, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE); }
+    private static final String A_DIGIT = "(?:không|một|hai|ba|bốn|tư|năm|sáu|bảy|bẩy|tám|chín)";
+    private static final Pattern ONE_BY_ONE = any("(?<!\\p{L})(?:phòng|giường|số|gọi|bấm|điện thoại|điện|nhà) " + A_DIGIT + "(?!\\p{L})(?: " + A_DIGIT + "(?!\\p{L})){2,10}+(?! (?:mươi|mốt|lăm|trăm|nghìn|ngàn|triệu|tỷ|tỉ|chục|linh|lẻ|rưỡi|ai|người|bóng|chút|có|lần|ngày|phút|giờ|tiếng|giây|tuần|tháng|năm|tuổi|viên|gói|ống|ly|cốc|cái|chiếc|con|độ|kg|ký|cân|lít|ml|mét|đồng|yên|bước|tầng)(?!\\p{L}))");
+    private static final Set<String> EMERGENCY = new HashSet<>(Arrays.asList("110", "113", "114", "115", "119"));
+
+    private static final Pattern GOING = any("(?<!\\p{L})(?:về|đến|tới|sang|vào|qua|lên|xuống|ra) $");
+
+    /** gọi một một chín -> gọi 119, phòng hai không ba -> phòng 203: digits said one by one (119 was read as a quarter past nine). phòng một hai ba: three rooms, or more */
+    private static String oneByOne(String t) {
+        Matcher m = ONE_BY_ONE.matcher(t);
+        StringBuilder b = new StringBuilder();
+        int from = 0;
+        while (m.find()) {
+            String[] w = m.group().split(" ");
+            StringBuilder d = new StringBuilder();
+            int end = m.end(), i = w.length;
+            while (i > 1 && DIGIT.containsKey(w[i - 1].toLowerCase(Locale.ROOT))) d.insert(0, DIGIT.get(w[--i].toLowerCase(Locale.ROOT)));
+            if (w[w.length - 1].equals("không") && !d.toString().equals("110") && t.substring(end).matches("\\s*(?:\\?.*|$)")) {   // phòng hai một không?: a question
+                d.setLength(d.length() - 1);
+                end -= " không".length();
+            }
+            if (w[w.length - 1].equals("năm") && !w[w.length - 2].equals("không") && !EMERGENCY.contains(d.toString()) && !GOING.matcher(t.substring(0, m.start())).find()) continue;   // ở phòng ba năm năm rồi: for five years
+            boolean rising = true;
+            for (int k = 1; k < d.length(); k++) rising &= d.charAt(k) == d.charAt(k - 1) + 1;
+            if (d.length() < 3 || rising || d.indexOf("0") < 0 && !EMERGENCY.contains(d.toString()) && !w[0].equalsIgnoreCase("phòng")) continue;
+            b.append(t, from, m.start()).append(String.join(" ", Arrays.copyOf(w, i))).append(' ').append(d);
+            from = end;
+        }
+        return b.append(t, from, t.length()).toString();
+    }
+
+    // Sáng 130/80 was read as a date, buổi trưa 165 as 16:50, sáng nay 60, chiều 80 as hours: "measured" keeps a reading a number. Up to 31 it may be the day of the month
+    private static final String A_READING = " (?=(?:(?:3[2-9]|[4-9][0-9]|[1-9][0-9]{2})(?:/[0-9]{2,3})?|[0-9]{1,2}[.,][0-9])(?![0-9:%/]|[.,][0-9])(?:\\s*(?:$|[.,;!?…])| (?:thôi|rồi|mà|ạ|đấy|đó|còn|với|xuống|lên)(?!\\p{L})))";
+    private static final Pattern READING = any("(?<!\\p{L})((?:sáng|trưa|chiều|tối|đêm|khuya)(?: (?:hôm )?(?:nay|qua))?)" + A_READING), READING_NOW = any("(?<!\\p{L})((?:bây giờ|giờ|hiện tại|hiện giờ))" + A_READING);
+    private static final Pattern READ_THING = any("(?:mạch|nhịp tim|huyết áp|đường huyết|oxy|oxi|spo2|sốt|nhiệt độ|cân nặng|nặng|đo)(?!\\p{L})");
+    // 36,4 in the afternoon was read as 36:45, 37 rưỡi as half past 37: a body temperature whose degree is not said
+    private static final Pattern BODY = any("(?<![0-9.,:/-]|\\p{L})((?:3[5-9]|4[0-2])[.,][0-9])(?![0-9%])(?=\\s*(?:$|[.,;!?…](?![0-9])| (?:thôi|rồi|mà|ạ|đấy|đó|nhé|thì|là|trở|và|còn|xuống|lên|đến|tới)(?!\\p{L})))");
+    private static final Pattern BODY_HALF = any("(?<![0-9.,:/-]|\\p{L})(3[5-9]|4[0-2]) rưỡi(?!\\p{L})(?! (?:kg|ký|kí|cân|lít|tuổi|phút|tiếng|giờ|mét|phân|tháng|năm|ngày|triệu|nghìn|ngàn|phần)(?!\\p{L}))");
+    private static final Pattern NO_BODY = any("(?:kg|ký|kí|cân|nặng|đường huyết|lít|giá|tiền|đồng|yên|tuổi|điểm|size|cỡ|phần trăm)(?!\\p{L})|%");
+
+    // Trên 37,5 độ thì báo em was read as "when it is 37.5", Dưới 90 thì as "under ninety years old": with nếu both are a limit
+    private static final Pattern LIMIT = any("(^|[.!?…,]\\s+)(trên|dưới|hơn|quá) (?=[0-9][0-9.,/]*(?: (?:độ|%|kg|ml|mg|lần|phút))? thì(?!\\p{L}))");
+
+    // Oxy 40,5 is no fever; sáng 40, tối 50 khách: one of them is counted, so all are
+    private static final Pattern NO_FEVER = any("(?<!\\p{L})(?:mạch|nhịp tim|huyết áp|oxy|oxi|spo2) (?:[^.,;!?]{0,15} )?(?:3[5-9]|4[0-2])(?:[.,][0-9]| rưỡi)");
+    private static final Pattern OTHER_UNIT = any("(?<!\\p{L})(?:sáng|trưa|chiều|tối|đêm|khuya)(?: (?:hôm )?(?:nay|qua))? [0-9]+ (?!(?:thôi|rồi|mà|ạ|đấy|đó|nhé|còn|với|xuống|lên|và|thì|là|độ|bây|giờ|hiện)(?!\\p{L}))\\p{L}");
+
+    private static final String TIME_OF_DAY = "(?<!\\p{L})(?:(?:buổi )?(?:sáng|trưa|chiều|tối|đêm)|(?:trước|sau)(?: khi)? (?:ăn|ngủ))(?: uống)? ", TAKEN = "(?:viên|đơn vị|gói|muỗng|thìa|ml|mg|giọt|lần|người|ly|cốc|bát|chén|ống|liều|giờ|phút|độ)";
+    private static final Pattern BY_TIME = any(TIME_OF_DAY + "([0-9]+|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười)(?: (" + TAKEN + "))?(?!\\p{L}|[0-9:/%]|[.,][0-9])");
+    private static final Pattern AND = any("\\s*(?:[,;]| và)?\\s*"), MEDICINE = any("(?<!\\p{L})(?:thuốc|uống)(?!\\p{L})"), DRINK = any("(?<!\\p{L})(?:nước|sữa|trà|cà phê|siro|si rô|bột|gói|canh|cháo|rượu|bia)(?!\\p{L})");
+    private static final Pattern CLOCK = any("giờ|phút"), DOSE_UNIT = any("(?<!\\p{L})(?:viên|đơn vị|gói|muỗng|thìa|ml|mg|giọt|ống|liều)(?!\\p{L})");
+    private static final Pattern NOT_AT_NIGHT = any("^((?:buổi )?(?:sáng|trưa|chiều|tối)) (?=\\p{L}*[0-9]*\\p{L}* (?:viên|gói|lần|đơn vị|ml)(?!\\p{L})[^.!?]*(?:sáng|trưa|chiều|tối)(?: thì)? không uống)");
+    /** Sáng 12 đơn vị, tối 10 đơn vị insulin was read as the morning of the 12th */
+    private static final Pattern UNITS_AT = any("(?<!\\p{L})(?:buổi )?(sáng|trưa|chiều|tối)(?= [0-9]+ đơn vị(?!\\p{L}))"), INSULIN = any("(?<!\\p{L})insulin(?!\\p{L})"), INJECT = any("(?<!\\p{L})(?:tiêm|chích)(?!\\p{L})");
+
+    /**
+     * Amounts told by the time of the day: Thuốc uống sáng 2, tối 1 was read as twice in the morning -> sáng 2 viên, tối 1 viên. When only the last has its unit, the others get it
+     * (Insulin sáng 10, tối 8 đơn vị was read as "at ten in the morning"). Sáng 2 viên, tối không uống was read as "took it in the evening" -> Sáng uống 2 viên.
+     */
+    private static String amounts(String t) {
+        t = NOT_AT_NIGHT.matcher(t).replaceAll("$1 uống ");
+        StringBuilder b = new StringBuilder();
+        int from = 0;
+        Matcher m = BY_TIME.matcher(t);
+        for (boolean more = m.find(); more; ) {
+            java.util.List<int[]> run = new java.util.ArrayList<>();
+            String unit = null;
+            boolean few = true;
+            int end = m.start();
+            while (more && (run.isEmpty() || AND.matcher(t.substring(end, m.start())).matches())) {
+                unit = m.group(2);
+                run.add(new int[]{m.start(1), m.end(1), unit == null ? 0 : 1});
+                few &= unit == null && m.group(1).toLowerCase(Locale.ROOT).matches("[1-4]|một|hai|ba|bốn");
+                end = m.end();
+                more = m.find();
+            }
+            if (run.size() < 2 || (unit == null ? !(few && MEDICINE.matcher(t).find() && !DRINK.matcher(t).find()) : CLOCK.matcher(unit).matches() && DOSE_UNIT.matcher(t.substring(end)).find())) continue;   // Sáng 12, chiều 3 giờ tiêm 10 đơn vị: is the twelve an hour?
+            for (int[] r : run) {
+                String n = t.substring(r[0], r[1]), d = DIGIT.containsKey(n.toLowerCase(Locale.ROOT)) ? DIGIT.get(n.toLowerCase(Locale.ROOT)).toString() : n.equalsIgnoreCase("mười") ? "10" : n;
+                b.append(t, from, r[0]).append(d.compareTo("4") > 0 || d.length() > 1 ? d : n).append(r[2] == 1 ? "" : " " + (unit == null ? "viên" : unit));   // tám đơn vị was read as 88 units a day
+                from = r[1];
+            }
+        }
+        String verb = INSULIN.matcher(t).find() && !INJECT.matcher(t).find() ? " tiêm" : "";
+        return UNITS_AT.matcher(b.append(t, from, t.length())).replaceAll(r -> (Character.isUpperCase(r.group().charAt(0)) ? "Buổi " : "buổi ") + r.group(1).toLowerCase(Locale.ROOT) + verb);
+    }
+
+    private static String readings(String t) {
+        t = amounts(t);
+        if (!NO_BODY.matcher(t).find() && !NO_FEVER.matcher(t).find()) t = BODY.matcher(BODY_HALF.matcher(t).replaceAll("$1,5 độ")).replaceAll("$1 độ");
+        Matcher l = LIMIT.matcher(t);
+        if (l.find()) t = t.substring(0, l.end(1)) + (Character.isUpperCase(l.group(2).charAt(0)) ? "Nếu " : "nếu ") + l.group(2).toLowerCase(Locale.ROOT) + t.substring(l.end(2));
+        Matcher m = READING.matcher(t);
+        if (!m.find() || OTHER_UNIT.matcher(t).find()) return t;
+        boolean named = READ_THING.matcher(t.substring(0, m.start())).find(), now = READING_NOW.matcher(t).find();
+        if (named && !now && !m.find()) return t;
+        t = m.replaceAll("$1 đo được ");
+        return now ? READING_NOW.matcher(t).replaceAll("$1 đo được ") : t;
     }
 
     /** One text split into words, with the words that are written anew. */
@@ -100,6 +248,7 @@ public final class ViNormalizer {
         final boolean[] joined;    // joined[k]: only white space between word k-1 and word k
         final String[] repl;       // the replacement of words k..runEnd[k]
         final int[] runEnd;
+        private int runTo = -1, ordinalTo = -1;    // up to this word: weekdays told in a row; the second, the third … told in a row
         final int w;
         int next;                  // the word after the number that number() has read
 
@@ -168,21 +317,83 @@ public final class ViNormalizer {
             if (day == null) return false;
             String before = before(k), after = at(k + 2);
             boolean listed = before.isEmpty();   // the first word of a sentence, or after a comma
+            if (before.equals("ngày") && (before(k - 1).equals("vào") && !after.equals("sau") || before(k - 1).equals("các") || before(k - 1).equals("những"))) before = "vào";   // vào ngày thứ ba, các ngày thứ hai, thứ tư
             if (listed && (s.contains("thứ nhất") || s.contains("Thứ nhất"))) return false;
+            if (k < runTo) return day(k, day);
+            if (before.equals("nếu") && A_THING.matcher(s).find()) return false;
+            // con về thứ hai trong lớp, chị là thứ ba trong nhà: a rank, not the day
+            if (after.equals("trong") && Arrays.asList("nhà", "gia", "lớp", "trường", "nhóm", "đội", "tổ", "khối", "số", "danh", "các", "hàng", "cuộc", "giải").contains(at(k + 3))) return false;
+            if (k < ordinalTo) return false;
+            // Nhưng thứ hai là tốn tiền: secondly; vì thứ hai là ngày lễ: Monday. Để thứ ba ở đây: the third thing; Ai đi thứ hai? may ask for the order
+            if (LINK.contains(before) && after.equals("là") && !A_DAY.matcher(rest(k + 3)).matches()) return false;
+            if (before.equals("để") && Arrays.asList("ở", "lại", "xuống", "lên", "vào", "ra", "trên", "dưới", "trong").contains(after) || before.equals("đi") && before(k - 1).equals("ai")) return false;
+            boolean verb = !FIRST_LAST.matcher(s).find() && !A_THING_AFTER.matcher(rest(k + 2)).lookingAt() && (LINK_DAY.contains(before) || before.equals("xong") && after.isEmpty() || !MAKES_NOUN.contains(before(k - 1)) && (BEFORE_DAY.contains(before) && !(before.equals("về") && RACE.matcher(s).find())
+                    || (before.equals("chỉ") && !before(k - 1).equals("địa") || before.equals("phải")) && (ONLY_THEN.contains(after) || PERSON.contains(after)) || before.equals("phải") && (before(k - 1).equals("không") || before(k - 1).equals("có"))
+                    || before.equals("học") && (PERSON.contains(before(k - 1)) || before(k - 1).equals("đi")) || PERSON.contains(before) && MEETS.contains(before(k - 1)))
+                    || k > 1 && joined[k - 1] && BEFORE_DAY_PAIR.contains(tok[k - 2] + " " + before) && !MAKES_NOUN.contains(before(k - 2)));
+            // thứ hai, thứ tư, thứ sáu: read as "the second, the third, the sixth". After another word (giai đoạn thứ hai, thứ ba) only days that do not follow each other
+            int last = run(k);
+            if (last > k) {
+                if (!listed && (COUNTED.contains(before) || !verb && !BEFORE_WEEKDAY.contains(before) && (IN_ORDER.contains(before) || !apart(k, last) || last - k < 4 && !(PERSON.contains(before) && before(k - 1).equals("cho"))))) { ordinalTo = last + 1; return false; }
+                runTo = last + 1;
+                return day(k, day);
+            }
+            if (sunday(k + 2) && !listed && !BEFORE_WEEKDAY.contains(before)) return false;   // Không phải thứ bảy, chủ nhật cơ is read right as it is
             // "Thứ ba, ..." and "Và thứ ba, ..." go through a list (third); after another weekday "và thứ tư," is Wednesday
             int end = spans.get(k + 1)[1];
             boolean comma = end < s.length() && (s.charAt(end) == ',' || s.charAt(end) == ':');
-            boolean paired = before.equals("và") && k >= 3 && repl[k - 3] != null && runEnd[k - 3] == k - 2;
+            boolean paired = JOINS.contains(before) && k >= 3 && repl[k - 3] != null && runEnd[k - 3] == k - 2;
             if (comma && (listed || before.equals("và")) && !paired) return false;
             // //magi.432 thứ hai và thứ ba (second and third): after và only when the word before và was a weekday too
             if (before.equals("và") && !paired) return false;
             // //magi.432 "Thứ hai là ..." opens a list (secondly), not Monday
             if (listed && after.equals("là")) return false;
-            if (before.equals("ngày") && before(k - 1).equals("vào") && !after.equals("sau")) before = "vào";   // vào ngày thứ ba
             if (COUNTED.contains(before)) return false;
             // after another word only with "of the week": lần nỗ lực thứ ba này is the third attempt
-            if (!listed && !BEFORE_WEEKDAY.contains(before) && !AFTER_WEEKDAY.contains(after)) return false;
+            boolean clock = before.equals("giờ") && k > 1 && (digit(tok[k - 2].charAt(0)) || DIGIT.containsKey(tok[k - 2]) || tok[k - 2].equals("mười")) && !after.equals("của");   // 9 giờ thứ ba, not giờ thứ ba
+            boolean dated = after.equals("ngày") && !at(k + 3).isEmpty() && digit(at(k + 3).charAt(0));   // thứ ba ngày 4
+            if (!listed && !paired && !verb && !clock && !dated && !BEFORE_WEEKDAY.contains(before) && !AFTER_WEEKDAY.contains(after)) return false;
+            return day(k, day);
+        }
+
+        /** the text from word k on, in small letters */
+        private String rest(int k) {
+            return k < w ? s.substring(spans.get(k)[0]).toLowerCase(Locale.ROOT) : "";
+        }
+
+        private boolean day(int k, String day) {
             put(k, k + 1, "thứ " + day);
+            return true;
+        }
+
+        /** "chủ nhật" at word k, after a comma, và or nothing */
+        private boolean sunday(int k) {
+            if (k < w && JOINS.contains(tok[k])) k++;
+            return k + 1 < w && tok[k].equals("chủ") && tok[k + 1].equals("nhật") && s.substring(spans.get(k - 1)[1], spans.get(k)[0]).trim().length() < 2;
+        }
+
+        /** the last "thứ" of a run of weekdays that starts at k (thứ hai, thứ tư và thứ sáu; also without commas), k when it stands alone */
+        private int run(int k) {
+            int last = k;
+            for (int j = k; ; ) {
+                int n = j + 2;
+                if (n >= w) return last;
+                String gap = s.substring(spans.get(j + 1)[1], spans.get(n)[0]).trim();
+                if (!gap.isEmpty() && !gap.equals(",") && !gap.equals("-") && !gap.equals("/")) return last;
+                if (JOINS.contains(tok[n]) && n + 1 < w && joined[n + 1]) n++;
+                if (!tok[n].equals("thứ") || n + 1 >= w || !joined[n + 1] || !WEEKDAY.containsKey(tok[n + 1])) return last;
+                last = j = n;
+            }
+        }
+
+        /** no two of the days of a run follow each other: thứ ba, thứ năm */
+        private boolean apart(int k, int last) {
+            for (int j = k, day = 0; j <= last; j++) {
+                if (!tok[j].equals("thứ")) continue;
+                int d = digit(tok[j + 1].charAt(0)) ? tok[j + 1].charAt(0) - '0' : DIGIT.get(tok[j + 1]);
+                if (day > 0 && d - day < 2) return false;
+                day = d;
+            }
             return true;
         }
 
@@ -332,6 +543,8 @@ public final class ViNormalizer {
             // Mai đi làm rồi: the girl called Mai has gone to work
             boolean name = !small && (!PERSON.contains(a) && DONE.contains(tok[tok.length - 1]) || a.equals("có") && Arrays.asList("nhà", "ở", "đây").contains(at(k + 2)));
             boolean deed = !name && !a.isEmpty() && (first || PERSON.contains(b) || LINK.contains(b)) && (AFTER_TOMORROW.contains(a) || digit(a.charAt(0)));
+            deed |= (first || small) && JOINS.contains(a) && at(k + 2).equals("mốt") && !at(k + 3).equals("mới");   // Mai với mốt tôi nghỉ
+            deed |= a.equals("là") && (first || LINK.contains(b)) && A_DAY.matcher(rest(k + 2)).matches();   // Mai là thứ tư phải không? was read as the 4th of May
             boolean parting = small && PERSON.contains(b) && POLITE_END.contains(a);   // hẹn gặp bác mai nhé
             if (!(PERSON.contains(a) || deed || parting || (small && BEFORE_TOMORROW.contains(b)))) return false;
             put(k, k, "ngày mai");
@@ -341,9 +554,11 @@ public final class ViNormalizer {
         /** Nay tôi mệt, Mốt tôi về quê (spoken: today, the day after tomorrow) are read as "now", "already" or "the fashion" */
         boolean today(int k) {
             boolean nay = tok[k].equals("nay");
-            if (!nay && !tok[k].equals("mốt") || !before(k).isEmpty()) return false;
-            String a = at(k + 1), c = at(k + 2);
-            if (!(PERSON.contains(a) || a.equals("ai") || a.equals("cụ") || (nay ? AFTER_TOMORROW.contains(a) : a.equals("mới") && AFTER_TOMORROW.contains(c)))) return false;
+            if (!nay && !tok[k].equals("mốt")) return false;
+            String a = at(k + 1), b = before(k);
+            if (!nay && (Arrays.asList("nhất", "này", "đó", "ấy", "của", "hơn", "nào", "thời").contains(a) || a.equals("mới") && !AFTER_TOMORROW.contains(at(k + 2)))) return false;   // the newest fashion; Mốt mới về
+            if (!nay && (PART_OF_DAY.contains(b) || JOINS.contains(b) && k > 1 && tok[k - 2].equals("mai") && !PERSON.contains(before(k - 2)) || (b.equals("hẹn") || b.equals("để") || b.equals("nghỉ")) && POLITE_END.contains(a) || b.equals("để") && (a.equals("hãy") || a.equals("rồi") || a.equals("đi") || a.equals("làm")))) { put(k, k, "ngày mốt"); return true; }
+            if (!b.isEmpty() || !(PERSON.contains(a) || a.equals("ai") || a.equals("cụ") || AFTER_TOMORROW.contains(a))) return false;
             put(k, k, nay ? "hôm nay" : "ngày mốt");
             return true;
         }

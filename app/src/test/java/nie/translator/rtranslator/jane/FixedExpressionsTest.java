@@ -82,6 +82,38 @@ public class FixedExpressionsTest {
             {"Thứ ba, chúng ta phải đi ngay.", "Thứ ba, chúng ta phải đi ngay."},
             {"Và thứ ba, tôi phải học.", "Và thứ ba, tôi phải học."},
             {"Mưa vào thứ ba và thứ tư, với gió mạnh.", "Mưa vào thứ Ba và thứ Tư, với gió mạnh."},
+            // days told in a row, after a verb, in short; the second and the third of something stay (2026-12-24)
+            {"Thứ hai, thứ tư, thứ sáu tập vật lý trị liệu.", "Thứ Hai, thứ Tư, thứ Sáu tập vật lý trị liệu."}, {"Bà tập vào thứ hai, thứ tư, thứ sáu.", "Bà tập vào thứ Hai, thứ Tư, thứ Sáu."},
+            {"Bà lọc máu thứ ba, thứ năm, thứ bảy.", "Bà lọc máu thứ Ba, thứ Năm, thứ Bảy."}, {"Bà tập thứ hai thứ tư thứ sáu.", "Bà tập thứ Hai thứ Tư thứ Sáu."}, {"Tôi làm thứ ba với thứ năm.", "Tôi làm thứ Ba với thứ Năm."},
+            {"Buổi đi dạo chuyển sang thứ ba.", "Buổi đi dạo chuyển sang thứ Ba."}, {"Đổi sang thứ tư được không?", "Đổi sang thứ Tư được không?"}, {"Dời lại thứ năm nhé.", "Dời lại thứ Năm nhé."},
+            {"Không phải thứ ba mà là thứ tư.", "Không phải thứ Ba mà là thứ Tư."}, {"Con gái bà về thứ ba.", "Con gái bà về thứ Ba."}, {"Mình gặp nhau thứ tư nhé.", "Mình gặp nhau thứ Tư nhé."},
+            {"Tôi bận thứ năm.", "Tôi bận thứ Năm."}, {"Mai là thứ tư phải không?", "Ngày mai là thứ Tư phải không?"}, {"Mai là y tá mới.", "Mai là y tá mới."},
+            {"Mai có người đến sửa máy giặt.", "Ngày mai có người đến sửa máy giặt."}, {"9 giờ thứ ba họp nhé.", "9 giờ thứ Ba họp nhé."}, {"Hẹn khám thứ ba lúc 3 giờ.", "Hẹn khám thứ Ba lúc 3 giờ."},
+            {"Thứ ba ngày 4 tháng 2 đi khám.", "Thứ Ba ngày 4 tháng 2 đi khám."}, {"Lần thứ ba, thứ tư đều đau.", "Lần thứ ba, thứ tư đều đau."}, {"Người thứ hai, thứ ba xếp hàng.", "Người thứ hai, thứ ba xếp hàng."},
+            {"Thứ nhất, thứ hai, thứ ba.", "Thứ nhất, thứ hai, thứ ba."}, {"Chuyến đi thứ hai rất vui.", "Chuyến đi thứ hai rất vui."}, {"Cuộc họp thứ hai của tuần.", "Cuộc họp thứ hai của tuần."},
+            {"Giai đoạn thứ hai và thứ ba của bệnh.", "Giai đoạn thứ hai và thứ ba của bệnh."}, {"Vị trí thứ hai, thứ tư và thứ năm.", "Vị trí thứ hai, thứ tư và thứ năm."}, {"Phòng bên phải thứ ba.", "Phòng bên phải thứ ba."},
+            {"Đại học thứ hai của cháu.", "Đại học thứ hai của cháu."}, {"Em học thứ hai với thứ năm.", "Em học thứ Hai với thứ Năm."}, {"Sáng mốt lấy máu nhé.", "Sáng ngày mốt lấy máu nhé."},
+            {"Chiều mốt con gái bà đến.", "Chiều ngày mốt con gái bà đến."}, {"Mốt có người đến thăm bà.", "Ngày mốt có người đến thăm bà."}, {"Mốt mới nhất năm nay.", "Mốt mới nhất năm nay."},
+            {"Lấy thứ ba cho tôi.", "Lấy thứ ba cho tôi."}, {"Mua thứ hai rẻ hơn.", "Mua thứ hai rẻ hơn."}, {"Nếu thứ ba không có thì lấy thứ tư.", "Nếu thứ ba không có thì lấy thứ tư."}, {"Chỉ thứ ba cho tôi.", "Chỉ thứ ba cho tôi."},
+            {"Con về thứ hai trong lớp.", "Con về thứ hai trong lớp."}, {"Chị là thứ ba trong nhà.", "Chị là thứ ba trong nhà."}, {"Bác đi đầu tiên, em đi thứ hai.", "Bác đi đầu tiên, em đi thứ hai."}, {"Câu hỏi thứ hai, thứ tư khó quá.", "Câu hỏi thứ hai, thứ tư khó quá."},
+            {"Nhóm thứ hai và thứ tư ra sân.", "Nhóm thứ hai và thứ tư ra sân."}, {"Ba giờ thứ hai của ca.", "Ba giờ thứ hai của ca."}, {"Mai là đầu bếp.", "Mai là đầu bếp."}, {"Mai là chủ nhà.", "Mai là chủ nhà."},
+            {"Mai là sinh viên.", "Mai là sinh viên."}, {"Mai là lễ tân.", "Mai là lễ tân."}, {"Mai là cuối cùng.", "Mai là cuối cùng."}, {"Tối mốt nhất.", "Tối mốt nhất."},
+            {"Chiều mốt mới.", "Chiều mốt mới."}, {"Cô Mai và mốt mới.", "Cô Mai và mốt mới."}, {"Trừ thứ ba, ngày nào em cũng rảnh.", "Trừ thứ Ba, ngày nào em cũng rảnh."}, {"Chỉ thứ sáu mới có bác sĩ.", "Chỉ thứ Sáu mới có bác sĩ."},
+            {"Phải thứ năm mới xong.", "Phải thứ Năm mới xong."}, {"Có phải thứ ba không?", "Có phải thứ Ba không?"}, {"Nếu thứ ba mưa thì ở nhà.", "Nếu thứ Ba mưa thì ở nhà."}, {"Mai là sinh nhật bà.", "Ngày mai là sinh nhật bà."},
+            {"Mai là cuối tuần.", "Ngày mai là cuối tuần."}, {"Chiều mốt mới có kết quả.", "Chiều ngày mốt mới có kết quả."}, {"Chị trực thứ hai, thứ năm.", "Chị trực thứ Hai, thứ Năm."},
+            {"Đi thứ hai rồi rẽ phải.", "Đi thứ hai rồi rẽ phải."}, {"Vì thứ hai đắt hơn nên tôi chọn thứ ba.", "Vì thứ hai đắt hơn nên tôi chọn thứ ba."}, {"Mà thứ hai tốt hơn.", "Mà thứ hai tốt hơn."}, {"Chỉ thứ ba là đúng.", "Chỉ thứ ba là đúng."}, {"Vì thứ ba rảnh hơn nên hẹn thứ ba.", "Vì thứ Ba rảnh hơn nên hẹn thứ Ba."},
+            {"Mốt này đẹp quá.", "Mốt này đẹp quá."}, {"Áo này hợp mốt.", "Áo này hợp mốt."}, {"Hẹn mốt nhé.", "Hẹn ngày mốt nhé."}, {"Mai với mốt tôi nghỉ.", "Ngày mai với ngày mốt tôi nghỉ."}, {"Em nghỉ mai với mốt.", "Em nghỉ ngày mai với ngày mốt."},
+            {"Mai mốt bà khỏe.", "Mai mốt bà khỏe."}, {"Thứ hai, bà cần uống thuốc.", "Thứ hai, bà cần uống thuốc."}, {"Thứ hai là uống thuốc.", "Thứ hai là uống thuốc."},
+            {"Tôi nghỉ thứ hai, thứ ba.", "Tôi nghỉ thứ Hai, thứ Ba."}, {"Chị thứ ba của tôi.", "Chị thứ ba của tôi."}, {"Nghỉ thứ bảy, chủ nhật.", "Nghỉ thứ Bảy, chủ nhật."}, {"Không phải thứ bảy, chủ nhật cơ.", "Không phải thứ bảy, chủ nhật cơ."},
+            {"Vào vòng đấu thứ hai.", "Vào vòng đấu thứ hai."}, {"Ngón thứ ba, thứ năm bị tê.", "Ngón thứ ba, thứ năm bị tê."}, {"Giao hàng thứ ba, thứ năm.", "Giao hàng thứ Ba, thứ Năm."}, {"Chắc thứ tư mới có kết quả.", "Chắc thứ Tư mới có kết quả."}, {"8 giờ rưỡi thứ hai có họp.", "8 giờ rưỡi thứ Hai có họp."}, {"Hẹn gặp chị thứ tư.", "Hẹn gặp chị thứ Tư."},
+            {"Tầng thứ 3, 5, 7 có thang máy.", "Tầng thứ ba, thứ năm, thứ bảy có thang máy."}, {"Mũi thứ hai và mũi thứ ba.", "Mũi thứ hai và mũi thứ ba."}, {"Anh ấy về thứ ba trong cuộc đua.", "Anh ấy về thứ ba trong cuộc đua."},
+            {"Quẹo trái ở nút giao thứ ba.", "Rẽ trái ở nút giao thứ ba."}, {"Hiến pháp có quyền sửa đổi thứ 5.", "Hiến pháp có quyền sửa đổi thứ 5."}, {"Lần nhập viện thứ hai của bà.", "Lần nhập viện thứ hai của bà."},
+            {"Trong ngày làm việc thứ ba.", "Trong ngày làm việc thứ ba."}, {"Địa chỉ thứ hai của tôi.", "Địa chỉ thứ hai của tôi."}, {"Chuyến về thứ hai lúc 9 giờ.", "Chuyến về thứ hai lúc 9 giờ."},
+            {"Vụ nổ thứ hai lúc 9 giờ.", "Vụ nổ thứ hai lúc 9 giờ."}, {"Bà lọc máu thứ hai tư sáu.", "Bà lọc máu thứ Hai, thứ Tư, thứ Sáu."}, {"Lịch tập của bà là ba năm bảy.", "Lịch tập của bà là thứ Ba, thứ Năm, thứ Bảy."},
+            {"Tôi đi làm thứ 2, 4, 6.", "Tôi đi làm thứ Hai, thứ Tư, thứ Sáu."}, {"Tắm thứ 3 5 7.", "Tắm thứ Ba, thứ Năm, thứ Bảy."}, {"Tắm thứ 3-5-7 hàng tuần.", "Tắm thứ Ba, thứ Năm, thứ Bảy hàng tuần."},
+            {"Thứ hai, tư, sáu em nghỉ.", "Thứ Hai, thứ Tư, thứ Sáu em nghỉ."}, {"Lớp tiếng Nhật học hai tư sáu.", "Lớp tiếng Nhật học thứ Hai, thứ Tư, thứ Sáu."}, {"Ngày hai tư sáu tôi về.", "Ngày hai tư sáu tôi về."},
+            {"Bà ở đây ba năm bảy tháng rồi.", "Bà ở đây ba năm bảy tháng rồi."}, {"Tôi làm ba năm bảy tháng.", "Tôi làm ba năm bảy tháng."}, {"Tháng thứ ba năm bảy lăm.", "Tháng thứ ba năm bảy lăm."},
+            {"Thứ ba năm sau.", "Thứ Ba năm sau."}, {"Thứ hai và thứ tư và thứ sáu.", "Thứ Hai và thứ Tư và thứ Sáu."}, {"Các ngày hai, tư, sáu có tắm.", "Các ngày thứ Hai, thứ Tư, thứ Sáu có tắm."},
             {"Lương và thưởng không cân xứng.", "Lương và thưởng không cân xứng."},
             {"Nước này có tám mươi triệu người.", "Nước này có tám mươi triệu người."},
             {"Ngân sách là một ngàn tỷ đồng.", "Ngân sách là một ngàn tỷ đồng."},
@@ -233,6 +265,27 @@ public class FixedExpressionsTest {
             {"", ""},
         };
         for (String[] p : vi) eq(ViNormalizer.forViJa(p[0]), p[1], "vi " + p[0]);
+        // a reading told with the time of the day was read as the hour, 119 said one by one as a quarter past nine
+        for (String[] p : new String[][]{
+            {"Sáng nay 97, bây giờ 92.", "Sáng nay đo được 97, bây giờ đo được 92."}, {"Sáng 130/80.", "Sáng đo được 130/80."}, {"Đêm qua 330, đã tiêm insulin.", "Đêm qua đo được 330, đã tiêm insulin."}, {"Mạch sáng 60, chiều 72.", "Mạch sáng đo được 60, chiều đo được 72."},
+            {"Mạch sáng nay 60.", "Mạch sáng nay 60."}, {"Sáng 30, tôi đi khám.", "Sáng 30, tôi đi khám."}, {"Tối 45 phút.", "Tối 45 phút."}, {"Chiều 8 giờ.", "Chiều 8 giờ."},
+            {"Chiều nay 36,4, tối 37,9.", "Chiều nay 36,4 độ, tối 37,9 độ."}, {"Trên 37 rưỡi thì báo em.", "Nếu trên 37,5 độ thì báo em."}, {"Dưới 90 thì gọi bác sĩ.", "Nếu dưới 90 thì gọi bác sĩ."}, {"Mạch trên 120 thì báo em.", "Mạch trên 120 thì báo em."}, {"Trên 80 tuổi.", "Trên 80 tuổi."}, {"Sốt 38 rưỡi.", "Sốt 38,5 độ."}, {"Nặng 37 rưỡi.", "Nặng 37 rưỡi."}, {"Bà nặng 38,5.", "Bà nặng 38,5."}, {"Ăn lúc 8 rưỡi.", "Ăn lúc 8 rưỡi."}, {"Sốt 38,5 độ.", "Sốt 38,5 độ."},
+            {"Gọi một một chín.", "Gọi 119."}, {"Gọi số một một không.", "Gọi số 110."}, {"Phòng một không hai.", "Phòng 102."}, {"Giường hai không ba bấm chuông.", "Giường 203 bấm chuông."}, {"Phòng ba một hai.", "Phòng 312."},
+            {"Phòng một hai ba.", "Phòng một hai ba."}, {"Phòng hai không một ai.", "Phòng hai không một ai."}, {"Phòng hai một không?", "Phòng hai một không?"}, {"Số một không có ai.", "Số một không có ai."}})
+            eq(ViNormalizer.forViJa(p[0]), p[1], "vi reading " + p[0]);
+        // amounts told by the time of the day were read as the hour or the day of the month; digits one by one only of a room, a bed or a call
+        for (String[] p : new String[][]{
+            {"Thuốc này sáng 1, tối 1.", "Thuốc này sáng 1 viên, tối 1 viên."},
+            {"Cho bà uống thuốc sáng hai, trưa một, tối hai.", "Cho bà uống thuốc sáng hai viên, trưa một viên, tối hai viên."},
+            {"Thuốc huyết áp sáng 1, tối 2 viên.", "Thuốc huyết áp sáng 1 viên, tối 2 viên."}, {"Sáng mười hai, tối mười đơn vị insulin.", "Buổi sáng tiêm 12 đơn vị, buổi tối tiêm 10 đơn vị insulin."},
+            {"Insulin sáng 10, tối 8 đơn vị.", "Insulin buổi sáng tiêm 10 đơn vị, buổi tối tiêm 8 đơn vị."}, {"Sáng 12 đơn vị insulin nhé.", "Buổi sáng tiêm 12 đơn vị insulin nhé."},
+            {"Buổi sáng 8 đơn vị, buổi tối 6 đơn vị.", "Buổi sáng 8 đơn vị, buổi tối 6 đơn vị."}, {"Trước ăn 1, sau ăn 2 viên.", "Trước ăn 1 viên, sau ăn 2 viên."},
+            {"Sáng 2 viên, tối không uống.", "Sáng uống 2 viên, tối không uống."}, {"Sáng 40, tối 50 người.", "Sáng 40 người, tối 50 người."},
+            {"Sáng 2, chiều 3 lần đi tiểu.", "Sáng 2 lần, chiều 3 lần đi tiểu."}, {"Sáng 7, tối 6 giờ ăn cơm.", "Sáng 7 giờ, tối 6 giờ ăn cơm."}, {"Sáng 1, tối 1.", "Sáng 1, tối 1."}, {"Sáng 12, chiều 3 giờ tiêm 10 đơn vị.", "Sáng 12, chiều 3 giờ tiêm 10 đơn vị."},
+            {"Thuốc nước sáng 1, tối 1.", "Thuốc nước sáng 1, tối 1."}, {"Số hai không ba mươi lăm.", "Số hai không 35."}, {"Gọi một một năm phút nữa.", "Gọi một một năm phút nữa."},
+            {"Về phòng ba năm năm.", "Về phòng 355."}, {"Phòng ba năm năm rồi chưa sửa.", "Phòng ba năm năm rồi chưa sửa."}, {"Oxy sáng nay 40,5.", "Oxy sáng nay 40,5."},
+            {"Sáng nay 97 nhé, bây giờ 92.", "Sáng nay 97 nhé, bây giờ 92."}, {"Gọi số một một chín ngay đi!", "Hãy gọi số 119 ngay đi!"}})
+            eq(ViNormalizer.forViJa(p[0]), p[1], "vi amount " + p[0]);
         eq(ViNormalizer.forViJa(null), null, "vi null");
         // Japanese: the text for the model
         String[][] ja = {
@@ -863,6 +916,11 @@ public class FixedExpressionsTest {
         };
         for (String[] p : written) eq(PlamoTranslator.written(p[0]), p[1], "written " + p[0]);
         eq(String.valueOf(NeSpelling.size() > 600), "true", "the spelling table can be read");
+        // दबाइ (medicine) was read as "to press"; pressing a button, a leg or a wound stays
+        for (String[] p : new String[][]{{"दबाइ खानुभयो?", "दबाई खानुभयो?"}, {"दबाइको असर", "दबाईको असर"}, {"घाउमा दबाइ लगाउनुहोस्।", "घाउमा दबाई लगाउनुहोस्।"}, {"आमाको दबाई सकियो।", "आमाको दबाई सकियो।"},
+            {"बटन दबाई दिनुहोस्।", "बटन दबाइ दिनुहोस्।"}, {"बटन दबाइ खोल्नुहोस्।", "बटन दबाइ खोल्नुहोस्।"}, {"मेरो खुट्टा दबाई दिनुहोस्।", "मेरो खुट्टा दबाइ दिनुहोस्।"}, {"घाउमा कपडाले दबाई राख्नुहोस्।", "घाउमा कपडाले दबाइ राख्नुहोस्।"}, {"दबाइयो", "दबाइयो"},
+            {"हातमा दबाई दिनुहोस्।", "हातमा दबाई दिनुहोस्।"}, {"घाउमा दबाई दिनुहोस्।", "घाउमा दबाई दिनुहोस्।"}, {"टेबलमा दबाई राख्नुहोस्।", "टेबलमा दबाई राख्नुहोस्।"}, {"दबाई रहेको छ?", "दबाई रहेको छ?"}, {"जोरले दबाई राख्नुहोस्।", "जोरले दबाइ राख्नुहोस्।"}})
+            eq(NeSpelling.usual(p[0]), p[1], "spelling " + p[0]);
         eq(NeRequests.rewrite("किन गए हुन्छ?"), "किन गए हुन्छ?", "why");
         for (String[] p : new String[][]{{"家族と過ごしたいです。", "0"}, {"今日はごしたいです。", "1"}, {"少し横になったほうがいいですよ。", "0"}, {"食後のうがいをお願いします。", "1"}}) {
             List<Glossary.Term> built = new ArrayList<>();
