@@ -417,7 +417,7 @@ public final class PlamoTranslator {
                 return remember(out, t, phraseResult(t, out, "ja"));
             }
         }
-        q = SourceWords.ne(NeRequests.rewrite(deliberative(q)));   //खोलिदिनु पर्‍यो = 開けてください: read as something past; सिद्धियो = सकियो
+        q = NeQuotes.mark(SourceWords.ne(NeRequests.rewrite(deliberative(q))));   //खोलिदिनु पर्‍यो = 開けてください: read as something past; सिद्धियो = सकियो
         List<Glossary.Term> terms = FixedTerms.add("ne", "ja", q, glossary.termsNeJa(q, MAX_TERMS));   //पर्सि = あさって, आधा चक्की = 半錠
         JaNeTranslator.Candidate best = run("ne", "ja", q, terms);
         if (firstPersonPastWithoutSubject(q) && tenseLost(q, best.output)) best = withSubject(q, terms, best);

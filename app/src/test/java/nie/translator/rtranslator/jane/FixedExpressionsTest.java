@@ -879,6 +879,34 @@ public class FixedExpressionsTest {
                 {"दिदी लड्नुभयो छिटो आउनुहोस्", "", "दिदी लड्नुभयो। छिटो आउनुहोस्।"}, {"दिदी बिरामी लड्नुभयो छिटो आउनुहोस्", "すみません、", "बिरामी लड्नुभयो। छिटो आउनुहोस्।"}, {"दाइ घर गयो पछि आउनुहोस्", "", "दाइ घर गयो। पछि आउनुहोस्।"},
                 {"दाइ तानाका सानलाई चक्कर लाग्यो छिटो आउनुहोस्", "すみません、", "तानाका सानलाई चक्कर लाग्यो। छिटो आउनुहोस्।"}, {"दिदी बिरामीलाई औषधि दिनुभयो अब जानुहोस्", "", "दिदी बिरामीलाई औषधि दिनुभयो। अब जानुहोस्।"}})
             eq(String.join("|", NeCalls.split(PlamoTranslator.written(p[0]))), p[1] + "|" + p[2], "call and stop " + p[0]);
+        // what somebody says: the person's own words in quotation marks, "I" is not the speaker
+        for (String[] p : new String[][]{
+                {"तानाका सान म घर जान्छु भन्नुहुन्छ", "तानाका सान \"म घर जान्छु\" भन्दै हुनुहुन्छ।"}, {"बिरामीले म औषधि खाँदिन भन्नुभयो", "बिरामीले \"म औषधि खाँदिन\" भन्नुभयो।"}, {"आमा मलाई खाना मन छैन भन्नुहुन्छ", "आमा \"मलाई खाना मन छैन\" भन्दै हुनुहुन्छ।"},
+                {"तानाका सानले आज नुहाउँदिन भन्नुभयो", "तानाका सानले \"म आज नुहाउँदिन\" भन्नुभयो।"}, {"सर म आउँदिन भन्नुभयो", "सरले \"म आउँदिन\" भन्नुभयो।"}, {"बुबाले मेरो चस्मा कहाँ छ भन्नुभयो", "बुबाले \"मेरो चस्मा कहाँ छ?\" भन्नुभयो।"},
+                {"तानाका सान मेरो छोरा कहाँ छ सोध्नुभयो", "तानाका सानले \"मेरो छोरा कहाँ छ?\" भनेर सोध्नुभयो।"}, {"डाक्टरले भोलि आउनु भन्नुभयो", "डाक्टरले \"भोलि आउनु\" भन्नुभयो।"}, {"दिदीले मलाई म आउँदिन भन्नुभयो", "दिदीले मलाई \"म आउँदिन\" भन्नुभयो।"},
+                {"सातो सान पानी दिनुहोस् भन्नुहुन्छ", "सातो सान \"पानी दिनुहोस्\" भन्दै हुनुहुन्छ।"}, {"सातो सान पानी दिनुहोस् भन्नुहुन्छ छिटो आउनुहोस्", "सातो सान \"पानी दिनुहोस्\" भन्दै हुनुहुन्छ। छिटो आउनुहोस्।"}, {"तानाका सान मलाई दुख्छ भन्नुहुन्छ के गरूँ", "तानाका सान \"मलाई दुख्छ\" भन्दै हुनुहुन्छ। के गरूँ?"},
+                // left as they are: told me to, no "I" in it, already marked, "what did he say", "tell him"
+                {"उहाँले मलाई भोलि आउनु भन्नुभयो", "उहाँले मलाई भोलि आउनु भन्नुभयो।"}, {"डाक्टरले औषधि दिनुहोस् भन्नुभयो", "डाक्टरले औषधि दिनुहोस् भन्नुभयो।"}, {"उहाँले चिसो लाग्यो भन्नुभयो", "उहाँले चिसो लाग्यो भन्नुभयो।"}, {"उहाँले \"म जान्छु\" भन्नुभयो।", "उहाँले \"म जान्छु\" भन्नुभयो।"},
+                {"उहाँले के भन्नुभयो", "उहाँले के भन्नुभयो?"}, {"म घर जान्छु भन्नुहोस्", "म घर जान्छु भन्नुहोस्।"}, {"मैले उहाँलाई म आउँछु भनें", "मैले उहाँलाई म आउँछु भनें।"}, {"उहाँ आउँछु भनेर आउनुभएन", "उहाँ आउँछु भनेर आउनुभएन।"},
+                // about me, not about the doctor; told me this; told me to buy; two things told
+                {"डाक्टरले मेरो रक्तचाप ठीक छ भन्नुभयो", "डाक्टरले मेरो रक्तचाप ठीक छ भन्नुभयो।"}, {"म्यानेजरले म जान्छु भन्नुभयो", "म्यानेजरले \"म जान्छु\" भन्नुभयो।"}, {"उसले मलाई प्रेम गर्थ्यो भन्यो", "उसले मलाई प्रेम गर्थ्यो भन्यो।"},
+                {"साथीले मलाई यो भन्यो", "साथीले मलाई यो भन्यो।"}, {"बिरामीले मलाई पानी किन्न भन्नुभयो", "बिरामीले मलाई पानी किन्न भन्नुभयो।"}, {"बिरामीले मलाई नर्सले पिट्यो भन्नुभयो", "बिरामीले \"मलाई नर्सले पिट्यो\" भन्नुभयो।"},
+                {"उहाँले खाना खानुभएन र म जान्छु भन्नुभयो", "उहाँले खाना खानुभएन र म जान्छु भन्नुभयो।"}})
+            eq(NeQuotes.mark(SourceWords.ne(NeRequests.rewrite(PlamoTranslator.written(p[0])))), p[1], "says " + p[0]);
+        eq(String.join("|", NeCalls.split(PlamoTranslator.written("दिदी तानाका सान म घर जान्छु भन्नुहुन्छ"))), "すみません、|तानाका सान म घर जान्छु भन्नुहुन्छ।", "a call before what somebody says");
+        // careful!: होस् गर्नुहोस् was read as どうぞ; a stop before it and before what will happen
+        for (String[] p : new String[][]{
+                {"होस् गर्नुहोस्", "ध्यान दिनुहोस्।"}, {"होस गर्नुस् है", "ध्यान दिनुस् है।"}, {"होस् गर", "ध्यान देऊ।"}, {"होस् गरेर उठ्नुहोस्", "ध्यान दिएर उठ्नुहोस्।"}, {"विचार गरेर हिँड्नुहोस्", "ध्यान दिएर हिँड्नुहोस्।"},
+                {"भुइँ भिजेको छ होस् गर्नुहोस्", "भुइँ भिजेको छ। ध्यान दिनुहोस्।"}, {"होस् गर्नुहोस् तातो छ", "ध्यान दिनुहोस्। तातो छ।"}, {"होस् गर्नुहोस् लड्नुहोला", "ध्यान दिनुहोस्। लड्नुहोला।"}, {"भुइँ चिप्लो छ लड्नुहुन्छ", "भुइँ चिप्लो छ। लड्नुहुन्छ।"},
+                {"तातो छ मुख पोल्ला", "तातो छ। मुख पोल्ला।"}, {"उहाँ दुख्यो भन्नुहुन्छ डाक्टर बोलाउनुहोस्", "उहाँ दुख्यो भन्नुहुन्छ। डाक्टर बोलाउनुहोस्।"}, {"खाना नखाई औषधि खानु हुँदैन", "खाली पेटमा औषधि खानु हुँदैन।"},
+                {"बिरामीको होस आयो", "बिरामीको होस आयो।"}, {"जे होस् गर्नुहोस्", "जे होस् गर्नुहोस्।"}, {"राम्ररी विचार गरेर भन्नुहोस्", "राम्ररी विचार गरेर भन्नुहोस्।"}, {"केही नखाई सुत्नुभयो", "केही नखाई सुत्नुभयो।"}})
+            eq(SourceWords.ne(PlamoTranslator.written(p[0])), p[1], "careful " + p[0]);
+        for (String[] p : new String[][]{
+                {"ध्यान दिनुहोस्। लड्नुहोला।", "लड्नुहोला=転びますよ"}, {"भुइँ चिप्लो छ। लड्नुहुन्छ।", "लड्नुहुन्छ=転びますよ"}, {"म हिजो लडेँ।", "लडेँ=転んだ"}, {"बुबा लड्न सक्नुहुन्छ।", "लड्न=転ぶ"}, {"उहाँलाई लड्न नदिनुहोस्।", "लड्न=転ぶ"}, {"लड्ने खतरा छ।", "लड्ने=転ぶ"},
+                {"नलड्नुहोस् है।", "नलड्नुहोस्=転ばないで"}, {"उहाँ रोगसँग लड्नुहुन्छ।", ""}, {"हामी सँगै लड्छौं।", ""}, {"दुई देश लडे।", ""}, {"निद्रा नलागेमा भन्नुहोस्।", "निद्रा नलागेमा=眠れない"}, {"औषधि खाएपछि निद्रा लाग्दैन।", ""},
+                {"निद्रा लाग्ने औषधि दिनुहोस्।", "निद्रा लाग्ने औषधि=眠くなる薬"}, {"अगाडि खुड्किलो छ।", "खुड्किलो=段差"}, {"यो सफलताको खुड्किलो हो।", ""}, {"छाती पोल्छ।", "छाती पोल्छ=胸やけがする"}, {"खान भ्याइनँ।", "भ्याइनँ=時間がなかった"}, {"घाउ नभिजाउनुहोस्।", "नभिजाउनुहोस्=濡らさないでください"},
+                {"मेरो कुरा मान्नुहुन्न।", "कुरा मान्नुहुन्न=言うことを聞かない"}, {"खाना खान मान्नुहुन्न।", "मान्नुहुन्न=嫌がる"}, {"औषधि खान मान्नुभएन।", "मान्नुभएन=嫌がった"}, {"दुई जना बिरामी लडे।", "लडे=転んだ"}, {"दुई जना लडे।", ""}, {"नलडी हिँड्नुहोस्।", "नलडी=転ばないように"}, {"पोल्ने चिया नदिनुहोस्।", "पोल्ने=やけどするほど熱い"}, {"मैले दुखाएँ कि?", "मैले दुखाएँ=痛くした"}, {"चाँडै सन्चो होस्।", "सन्चो=元気"}})
+            eq(hints("ne", "ja", p[0]), p[1], "falls, sleep, comfort " + p[0]);
         // who: a question, and को goes to the head, where it is not read as "of"
         for (String[] p : new String[][]{{"आज को आउनुभएको छ दिदी", "को आज आउनुभएको छ?"}, {"राति को बस्छ", "को राति बस्छ?"}, {"भोलि ड्युटीमा को छ", "भोलि ड्युटीमा को छ?"}, {"को लड्नुभयो", "को लड्नुभयो?"}, {"आज राति को सुत्नुहुन्न", "को आज राति सुत्नुहुन्न?"},
                 {"आज को खाना राम्रो छ", "आज को खाना राम्रो छ।"}, {"आशा दिदी को ड्युटी छ", "आशा दिदी को ड्युटी छ।"}, {"हिजो को कुरा गरेको", "हिजो को कुरा गरेको।"}})
@@ -909,6 +937,18 @@ public class FixedExpressionsTest {
             {"Xong rồi anh.", "Xong rồi."}, {"Em không biết chị ạ.", "Em không biết ạ."}, {"Em không thấy bà ạ.", "Em không thấy bà ạ."}, {"Dạ thưa cô.", "Dạ."}, {"Dạ thưa cô em hiểu rồi.", "Dạ, em hiểu rồi."},
             {"Thưa bác, em là nhân viên mới.", "Em là nhân viên mới."}, {"Đi thôi anh.", "Chúng ta đi nhé."}, {"Con ơi, giúp ông với.", "Con ơi, giúp tôi với."}, {"Giúp ông với.", "Giúp ông với."}})
             eq(SourceWords.vi(p[0]), p[1], "spoken to " + p[0]);
+        // cẩn thận trượt: read as 気をつけて滑ってください; khỏi: no need to, get well; mai: tomorrow, not May
+        for (String[] p : new String[][]{
+            {"Cẩn thận trượt.", "Cẩn thận kẻo trượt."}, {"Coi chừng té nghe bác.", "Cẩn thận kẻo ngã."}, {"Coi chừng bà ngã.", "Cẩn thận kẻo bà ngã."}, {"Bà ăn từ từ thôi.", "Bà hãy ăn từ từ thôi."}, {"Bà ra khỏi giường đi ạ.", "Bà hãy ra khỏi giường ạ."}, {"Cẩn thận kẹt tay.", "Cẩn thận kẻo kẹp tay."}, {"Coi chừng nóng.", "Cẩn thận, nóng đấy."}, {"Trà nóng lắm, cẩn thận nhé.", "Trà nóng lắm, cẩn thận kẻo bỏng nhé."},
+            {"Bác cẩn thận trượt chân nhé.", "Bác cẩn thận kẻo trượt chân nhé."}, {"Em không cẩn thận trượt chân.", "Em không cẩn thận trượt chân."}, {"Cẩn thận chó dữ.", "Cẩn thận chó dữ."}, {"Để ý bậc nhé.", "Chú ý bậc nhé."}, {"Bác đi từ từ thôi.", "Bác hãy đi chậm thôi."},
+            {"Khỏi uống thuốc này.", "Không cần uống thuốc này."}, {"Thôi khỏi đi, chị làm rồi.", "Không cần đâu, chị làm rồi."}, {"Hôm nay bà khỏi tắm nhé.", "Hôm nay bà không cần tắm nhé."}, {"Thôi khỏi.", "Không cần đâu."}, {"Khỏi bệnh rồi.", "Khỏi bệnh rồi."}, {"Đi ra khỏi phòng.", "Đi ra khỏi phòng."}, {"Bác mau khỏi nhé.", "Bác mau khỏe lại nhé."},
+            {"Vết thương mau khỏi nhé.", "Vết thương mau khỏi nhé."}, {"Bác hết muốn ăn cơm rồi.", "Bác không muốn ăn cơm nữa."}, {"Bác hết đau chưa?", "Bác đã hết đau chưa?"}, {"Em lỡ tay làm rơi.", "Em lỡ làm rơi."}, {"Mai em nghỉ.", "Ngày mai em nghỉ."}, {"Mai ơi, giúp chị với.", "Mai ơi, giúp chị với."},
+            {"Mai đi đâu rồi?", "Mai đi đâu rồi?"}, {"Để mai em làm.", "Ngày mai tôi sẽ làm."}, {"Con mời bà ăn cơm.", "Bà hãy ăn cơm."}, {"Mời bác ngồi.", "Mời bác ngồi."}, {"Tôi mời anh ăn cơm.", "Tôi mời anh ăn cơm."}})
+            eq(SourceWords.vi(p[0]), p[1], "careful, wishes " + p[0]);
+        for (String[] p : new String[][]{
+            {"Bác khỏi rồi.", "khỏi=治る"}, {"Uống thuốc là khỏi.", "khỏi=治る"}, {"Đi ra khỏi phòng.", ""}, {"Không khỏi lo lắng.", ""}, {"Có con đây rồi.", "Có con đây=私がここにいます"}, {"Đừng lo, có con đây.", "có con đây=私がここにいます"}, {"Ở đây với em nhé.", "Ở đây với em=ここに一緒にいて"}, {"Bác hết sốt rồi.", "hết sốt=熱が下がる"}, {"Con ở đây với bà.", "ở đây với bà=そばにいます"}, {"Em xin chia buồn.", "xin chia buồn=お悔やみ申し上げます"}, {"Tôi gửi lời chia buồn.", "lời chia buồn=お悔やみの言葉"},
+            {"Nhớ cho bác uống thuốc nhé.", "cho bác uống thuốc=薬を飲ませる"}, {"Cẩn thận kẻo làm đổ.", "làm đổ=こぼす"}, {"Bà lẫn rồi.", "lẫn=認知症がある"}, {"Đừng giúp lẫn nhau.", ""}})
+            eq(hints("vi", "ja", p[0]), p[1], "wishes " + p[0]);
         // I will turn off the light; not after em ơi
         for (String[] p : new String[][]{
             {"Em tắt đèn nhé.", "Em sẽ tắt đèn nhé."}, {"Em tắm cho bác nhé.", "Em sẽ tắm cho bác nhé."}, {"Em ơi, em tắt đèn nhé.", "Em ơi, em tắt đèn nhé."},
@@ -923,7 +963,7 @@ public class FixedExpressionsTest {
         // the answer checks accept the natural word (a rewrite to 2日後 would ask for a 2 in it)
         eq(JaNeTranslator.validate("पर्सि आउनुहोस्।", "あさって来てください。", java.util.Collections.emptyList(), "ja").toString(), "[]", "check of あさって");
         eq(JaNeTranslator.validate("आधा चक्की दिनुहोस्।", "半錠ください。", java.util.Collections.emptyList(), "ja").toString(), "[]", "check of 半錠");
-        for (String k : new String[]{"jane.jaPhrases", "jane.viWords", "jane.fixedTerms", "jane.neRequests", "jane.sourceWords", "jane.hintSkip", "jane.neSpelling", "jane.nePunct", "jane.viDialect", "jane.personNames", "jane.neCalls"}) System.setProperty(k, "false");
+        for (String k : new String[]{"jane.jaPhrases", "jane.viWords", "jane.fixedTerms", "jane.neRequests", "jane.sourceWords", "jane.hintSkip", "jane.neSpelling", "jane.nePunct", "jane.viDialect", "jane.personNames", "jane.neCalls", "jane.neQuotes"}) System.setProperty(k, "false");
         eq(JaNumberPhrases.apply("再来週"), "再来週", "Japanese off");
         eq(ViNormalizer.forViJa("vào thứ ba"), "vào thứ ba", "Vietnamese off");
         eq(NeRequests.rewrite("झ्याल खोलिदिनु पर्‍यो।"), "झ्याल खोलिदिनु पर्‍यो।", "Nepali requests off");
@@ -931,6 +971,7 @@ public class FixedExpressionsTest {
         eq(hints("ja", "ne", "明後日"), "", "hints off");
         eq(hints("ne", "ja", "आज आशा दिदीको ड्युटी हो।"), "", "names off");
         eq(NeCalls.split("दिदी म घर जान्छु।")[1], "दिदी म घर जान्छु।", "calls off");
+        eq(NeQuotes.mark("तानाका सान म घर जान्छु भन्नुहुन्छ।"), "तानाका सान म घर जान्छु भन्नुहुन्छ।", "quotation marks off");
         eq(ViDialect.standard("Bà bị té rồi."), "Bà bị té rồi.", "Vietnamese dialect off");
         System.out.println(failures == 0 ? "ALL OK" : failures + " FAILED");
         if (failures > 0) System.exit(1);

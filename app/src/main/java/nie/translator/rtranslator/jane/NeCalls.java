@@ -42,6 +42,8 @@ final class NeCalls {
     private static final Pattern I = Pattern.compile("(?:के\\s+)?(?:कृपया|मैले|हामीले|(?:म|हामी)(?!\\s+(?:भन्दा|जस्त|सँग|संग)))\\s");
     private static final Pattern YOU = Pattern.compile("(?:तपाईं|तपाईँ|तपाई|हजुर|तिमी)(?:हरू|हरु)?(?:ले)?\\s"), YOURS = Pattern.compile("(?:तपाईं|तपाईँ|तपाई|हजुर|तिमी|तिम्रो)" + L + "*\\s");
     // बिरामी लड्नुभयो: the patient fell; बिरामी हुनुहुन्छ: is ill
+    // तानाका सान लडेको देखेँ: I saw him fall
+    private static final Pattern SEEN = Pattern.compile("(?:\\S+\\s+){0,3}\\S*(?:ेको|एको|ेका|ेकी|एकी)\\s+(?:मैले\\s+)?(?:देख|भेट|सुन|थाहा)");
     private static final Pattern SOMEBODY = Pattern.compile("(?:(?:\\S+\\s+)?(?:सान|जी|ज्यू)(?:ले)?(?!\\s+(?:सँग|संग|लाई|को|बाट|भन्दा|र|पनि)" + B + ")|(?:बिरामी|हजुरआमा|हजुरबुबा|बाजे|बज्यै|उहाँ|उनी|डाक्टर|नर्स|उनीहरू|उनीहरु|कसै|कस|उस|सबै)ले"
             + "|(?:सर|म्याम|म्याडम)(?:ले)?|(?:डाक्टर|नर्स)(?!\\s+(?:हु|हो|भ|ब|थि|" + "बोला))|बिरामी(?!\\s+(?:हु|छ|पर|पार|भ|थि|जस्त|र|पनि))|हजुरआमा|हजुरबुबा|बाजे|बज्यै|उहाँ)\\s");
     private static final Pattern TO_ME = Pattern.compile("(?:मलाई|हामीलाई)\\s.*(?:चाहि(?:यो|न्छ|एको)|दुख|लाग|पर्छ|पर्‍यो|पर्यो|थाहा|मन|आउँछ|आउँदैन|आयो|आएन|भयो|भएको|गाह्रो|सजिलो|ठीक|ठिक|पुग्यो|पुगेन|मिल्छ|मिल्दैन|याद)");
@@ -123,9 +125,9 @@ final class NeCalls {
         if (title.matches(OLD) && OLD_TOO.matcher(t).lookingAt()) return false;   // हजुरबुबा हजुरआमा गाउँमा बस्नुहुन्छ: the two of them
         if (WHO_CAME.matcher(t).matches()) return true;
         if (NOT_A_CALL.matcher(t).lookingAt() || HE_DID.matcher(t).lookingAt() || t.indexOf(' ') < 0 && !first && !request) return false;
-        if (OBJECT.matcher(t).lookingAt() || title.matches("सान|जी|ज्यू") && t.matches("(?:ल्याउ|लैजा|पठा|हेर्).*")) return false;
+        if (SEEN.matcher(t).lookingAt() || OBJECT.matcher(t).lookingAt() || title.matches("सान|जी|ज्यू") && t.matches("(?:ल्याउ|लैजा|पठा|हेर्).*")) return false;
         boolean polite = POLITE.matcher(t).find();
-        if (!request && !first && (SAYS.matcher(t).find() && !BY.matcher(t).find() || polite && GIVEN.matcher(t).lookingAt())) return false;
+        if (!request && !first && (title.matches(OLD) || !SOMEBODY.matcher(t).lookingAt()) && (SAYS.matcher(t).find() && !BY.matcher(t).find() || polite && GIVEN.matcher(t).lookingAt())) return false;
         if (I.matcher(t).lookingAt() && !polite || YOU.matcher(t).lookingAt() && !copula || SOMEBODY.matcher(t).lookingAt()) return true;
         if (AFTER_OR_IF.matcher(t).find() || WHO_DID.matcher(t).lookingAt()) return false;
         if (first || request) return true;

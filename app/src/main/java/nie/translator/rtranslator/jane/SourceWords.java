@@ -42,6 +42,12 @@ final class SourceWords {
     private static final Object[][] NE = {
             // फोन बज्यो। उठाउनुहोस्: answer it; read as "wake him up"
             {Pattern.compile("(" + START + "फोन\\s+(?:बज्यो|आयो|(?:बजिरहेको|आइरहेको|आएको)\\s?छ)[।,]?\\s+)(?=उठा(?:उ|इ|ऊ))"), "$1फोन "},
+            // होस गर्नुहोस्: be careful; read as どうぞ or 意識を戻してください. विचार गरेर हिँड्नुहोस्: with care, not "think and walk"
+            {Pattern.compile(START + "होस\\s+(?:गर्नु|पुर्(?:\\u200d)?याउनु)(होस्|होला|स्)" + END), "ध्यान दिनु$1"},
+            {Pattern.compile(START + "होस\\s+(?:गर्नु|गरौ[ँं]?)(?=" + LAST + ")"), "ध्यान दिनुहोस्"}, {Pattern.compile(START + "होस\\s+गर(?=" + LAST + ")"), "ध्यान देऊ"},
+            {Pattern.compile(START + "होस\\s+(?:गरेर|गरी|पुर्(?:\\u200d)?याएर)" + END + "|" + START + "विचार\\s+(?:गरेर|गरी|पुर्(?:\\u200d)?याएर)(?=\\s+(?:हिँड|हिड|उठ|झर|चढ|ओर्ल|उक्ल|बोक|काट|टेक|समात|चलाउ))"), "ध्यान दिएर"},
+            // खाना नखाई औषधि खानु हुँदैन: no medicine on an empty stomach; read as "do not eat before the medicine"
+            {Pattern.compile(START + "(?:(?:खाना|भात|केही|केहि)\\s+)?नखा(?:ई|इ)(?:कन)?\\s+(?=औषधि\\s+(?:न?खान|न?खुवा|न?दिनु|न?दिन))"), "खाली पेटमा "},
             // राति को बस्छ?: who; after a time or a place को was read as "of" (夜のベッド), at the head it is not
             {Pattern.compile("(?<=^|[।?!,]\\s)((?:" + NePunctuation.WHEN + "\\s+)+)(को(?:\\s+को)?)\\s+(?=" + NePunctuation.COMES + "\\s*\\?)"), "$2 $1"},
             {Pattern.compile("(" + START + "(?:म|मैले)" + END + "(?:(?!" + SHE + ")" + CLAUSE + "){0,120}?" + PAST + ")" + STOPS), "$1ँ"},
@@ -128,6 +134,32 @@ final class SourceWords {
             {words("(?:(?<=" + B + "(?:dạ|vâng|ừ|không|rồi|ạ|ơn|được|có)),?|(?<=\\p{L}),)\\s+thưa " + CALLED + "(?=\\s*(?:[,.!?…]|$))"), ""},
             {words("(?<=" + B + "(?:dạ|vâng|ừ)),?\\s+thưa " + CALLED + "\\s+(?=" + SELF + W + ")"), ", "},
             {words("(?<=^|[.!?]\\s)thưa " + CALLED + "(?:\\s*,\\s*|\\s+(?=" + SELF + W + "))(\\p{L}+)"), "$1"},
+            // cẩn thận trượt: careful not to slip; read as "slip carefully" (気をつけて滑ってください), cẩn thận đứt tay as "cut the hand with care". With kẻo it is a warning
+            {words("(?<!không )(?<!không được )" + B + "(?:cẩn thận|coi chừng)(?: là| kẻo)?(?: bị)? (?:té|ngã)" + W + "(?: (?:đó|đấy|nghe|nghen|kìa|nè)" + W + "(?: " + CALLED + ")?)?"), "cẩn thận kẻo ngã"},
+            {words("(?<!không )(?<!không được )" + B + "(?:cẩn thận|coi chừng)(?: là| kẻo)? ((?:" + ELDER + "|anh|chị|cô|chú|em|bé|cháu|con)(?: ấy)?) (?:bị )?(?:té|ngã)" + W), "cẩn thận kẻo $1 ngã"},
+            {words("(?<!không )(?<!không được )" + B + "(?:cẩn thận|coi chừng)(?: là| kẻo)?(?: bị)? (?:kẹt|kẹp) (tay|chân|ngón tay)" + W), "cẩn thận kẻo kẹp $1"},
+            {words("(?<!không )(?<!không được )" + B + "(?:cẩn thận|coi chừng)(?: là| kẻo)?(?: làm| bị)? (đổ|rơi)" + CLOSE), "cẩn thận kẻo làm $1"},
+            {words("(?<!không )(?<!không được )" + B + "(?:cẩn thận|coi chừng)(?: là)?(?: bị)? (?=(?:trượt|vấp|đụng (?:đầu|chân|tay)|va (?:đầu|vào đầu)|đứt tay|xước tay|sặc|nghẹn|hóc|ướt|lạnh|cảm lạnh|bỏng)" + W + ")"), "cẩn thận kẻo "},
+            {words(B + "(?:cẩn thận|coi chừng) nóng(?: đấy| đó)?(?=(?: (?:nhé|nha|ạ))?" + CLOSE + ")"), "cẩn thận, nóng đấy"},
+            {words(OPEN + "((?:\\p{L}+ ){0,3}?nóng (?:đấy|đó|lắm),? cẩn thận)(?=(?: (?:nhé|nha|ạ))?" + CLOSE + ")"), "$1 kẻo bỏng"},
+            // khỏi uống: need not take it, read as "do not take it"; thôi khỏi: no, thank you, read as さようなら. khỏi is also to get well and out of
+            {words(OPEN + "(?:thôi,? )?khỏi(?: cần| đi)?(?: (?:đâu|ạ|nhé|nha|em|chị|anh|cháu|con))*" + CLOSE), "không cần đâu"}, {words(OPEN + "thôi,? khỏi đi(?=\\s*,)"), "không cần đâu"},
+            {words("(" + OPEN + "(?:(?:" + OTHERS + "|em|cháu|con|mình|tôi|hôm nay|bữa nay|ngày mai|mai|tối nay|sáng nay|giờ|lần này|thuốc|thuốc này|cái này|thôi,?) ){0,2})khỏi(?: cần| phải)? (?=(?:uống|ăn|tắm|đi|làm|mang|đem|lấy|mua|thay|gọi|chờ|đợi|rửa|dọn|đo|tiêm|chích|trả|đưa|giặt|nấu|đóng|mở|tắt|nói|ghi|nhắc|giúp|đỡ|chỉ|sợ)" + W + ")"), "$1không cần "},
+            // hết muốn ăn: no longer wants to eat; read as お先に召し上がってください
+            {words(B + "hết (muốn|thèm)((?: (?!rồi" + W + ")\\p{L}+){1,3})(?: rồi)?" + CLOSE), "không $1$2 nữa"}, {words(B + "hết ((?:\\p{L}+ ){1,2}nổi)(?: rồi)?" + CLOSE), "không $1 nữa rồi"},
+            {words(B + "lỡ tay (?=làm" + W + ")"), "lỡ "},   // dropped it by accident: read as "dropped the hand"
+            // mau khỏi nhé: get well soon; read as 早く出ていってください
+            {words("(?<=^|[.!?,\\n]\\s?|(?<!\\p{L})(?:chúc|" + OTHERS + "|em|cháu|con)\\s)(?:mau|chóng|sớm|nhanh) khỏi(?: ốm| bệnh)?(?=(?: (?:nhé|nha|nhá|ạ))?" + CLOSE + ")"), "mau khỏe lại"}, {words(OPEN + "(cảm|ho|sốt) khỏi chưa"), "đã khỏi $1 chưa"},
+            // mai em nghỉ: tomorrow; read as May (5月は休みです). Mai is a name as well: Mai đi đâu?
+            {words(OPEN + "mai (?=(?:(?:em|anh|chị|bác|con|cháu|tôi|mình|ông|bà|cô|chú|chúng|bạn|tớ)" + W + "(?! ơi)|gặp|nhé|nha)" + W + ")"), "ngày mai "},
+            // để mai em làm: I will do it tomorrow; read as 明日までにお願いします
+            {words(OPEN + "để (?:ngày )?mai (?:em|con|cháu|tôi|mình) (?!sẽ)(?=\\p{L})"), "ngày mai tôi sẽ "}, {words(OPEN + "để (lát nữa|tí nữa|chút nữa|lát|chiều nay|tối nay) (?:em|con|cháu|tôi|mình) (?!sẽ)(?=\\p{L})"), "$1 tôi sẽ "},
+            // mời bà ăn cơm: please eat; read as ご飯をお願いします
+            {words(OPEN + "(?:(?:em|con|cháu) )?mời (" + OTHERS + "|cả nhà) (?:uống|dùng) (?=(?:trà|nước|cà phê|sữa|sinh tố)" + W + ")"), "$1 hãy uống "}, {words(OPEN + "(?:(?:em|con|cháu) )?mời (" + OTHERS + "|cả nhà) (?:ăn|dùng) (?=(?:cơm|cháo|bữa|phở|bún|xôi|bánh)" + W + ")"), "$1 hãy ăn "},
+            // để ý bậc: mind the step; bác đi từ từ thôi: walk slowly, not "go home slowly"
+            {words(B + "để ý(?= (?:bậc|cầu thang|bước chân|dưới chân|sàn))"), "chú ý"},
+            {words(OPEN + "((?:" + ELDER + "|anh|chị|cô|chú) )(?:cứ )?đi từ từ thôi" + W), "$1hãy đi chậm thôi"}, {words(OPEN + "(" + ELDER + ") (?:cứ )?(ăn|uống|nhai|nuốt|thở|bước|ngồi xuống|ngồi dậy|đứng dậy|đứng lên) từ từ thôi" + W), "$1 hãy $2 từ từ thôi"},
+            {words(OPEN + "(" + ELDER + ") (ra khỏi (?:giường|phòng|xe|bồn tắm|nhà vệ sinh)) đi(?=(?: ạ)?" + CLOSE + ")"), "$1 hãy $2"},
             // thôi: "let us", not "only"
             {words(OPEN + "(ăn(?: cơm| sáng| trưa| tối)?|uống thuốc|dậy(?: ăn (?:sáng|cơm))?|về(?: nhà)?|ngủ|nghỉ|tắm|làm(?: việc)?|học(?: bài)?|bắt đầu|đi(?: ngủ| tắm| ăn(?: cơm)?| làm| về)?) thôi(?: nào| nhé| ạ)?(?=\\s*(?:[.!…]|$|,(?!\\s*(?:không|chứ|đừng|chưa|chẳng|\\S+(?: \\S+)? thì (?:không|chưa|đừng|thôi))" + W + ")))"), "chúng ta $1 nhé"},
             // thuốc của bác đây ạ: here you are, not "you have it"
