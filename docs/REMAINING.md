@@ -62,6 +62,7 @@ magi.417・magi.418 はブランチにコミットしただけで、push も CI 
 | magi.421 | numberRepair（新規・既定オフ）ほか | magi.419 の実機ログのレビューの修正：数え上げ「八十、九十」の九十が ९, १० になる／手動モードで声の読みが0回の録音を送らない／「」の文が次とつながる／末尾1字欠けの繰り返しを REPETITION にする誤り／Nano の数字だけの訳を捨てる誤り／plamo のログの threads と asrOverlap／文に切った訳の timeline。`numberRepair` は数字の0の数の書き違いを話した数に直す（§134） |
 | magi.422 | jaBelowZero・plamoBusyNoExamples・voiceQueueDropStale（新規・既定オフ）ほか | §134 で見送った3件：氷点下N度を -N度 にして PLaMo に渡す（符号の抜けを検査で見つける）／混雑時は例文も付けない／音声モードで60秒超・後ろ3文以上の古い文を訳さず飛ばす。ネ語の「माइनस ५」を -5 と読む（常に有効、Python も同じ）（§135） |
 | tools | 日本語音声認識の非公開テスト集の道具 | `tools/asr_eval/`：保存した録音の一覧作成（make_sheet.py）と採点（score.py：文字誤り率、末尾・先頭の欠け、余計な文字の追加）。録音と文字起こしは `data/` に置き、リポジトリには入れない（.gitignore）。アプリは変えていない |
+| magi.443 | 人の名前・呼びかけ・続けて話した文・伝言の訳（翻訳側 PR 148、利用者承認） | 名前と呼びかけ、続けて話した文の区切り、伝言（引用）、注意の言葉。机上検証2回（§154） |
 | magi.442 | ネパール語→日本語が Madlad に落ちる誤りを直す（翻訳側 PR 147、利用者承認） | FixedTerms の後読みの `\s+` が Android の ICU で読めず PatternSyntaxException → Madlad。`\s` に直し、読めない決まりは1つだけ飛ばす。後読みの試験を追加（§153） |
 | magi.441 | 話し言葉のネパール語・ベトナム語の書き換え（翻訳側 PR 146、利用者承認） | ETC カード、どういたしまして＝स्वागत छ、ネパール語の句読点（jane.nePunct）・つづり（jane.neSpelling、ne_spelling.tsv）・否定の抜け、ベトナム語の方言（jane.viDialect）、NeNumberNormalizer の सय/हजार。机上検証4回（§152） |
 | magi.439 | 日本語＋ネパール語の聞き分けでネパール語の新しいモデルが先に聞く（学習側パッチ、parakeetNeFirstDual 既定オン、利用者承認） | 日本語の点数が -0.16 に届かない声は parakeet_ne が先に聞き、-0.5 以上ならネパール語で Whisper を動かさない。parakeetFirstDual オフと ja+vi は不変。Madlad 立て直しの上限を 400→200 文字（学習側の勧め）、ログに文字数・トークン数（§151） |
