@@ -196,6 +196,9 @@ class ValidatorPortTest(unittest.TestCase):
         self.assertIn("PLACE_ADDED", k)
         self.assertEqual(M.hard_count(M.validate("म नेपाली बोल्छु।", "私はネパール語を話します。", "ne-ja")), 0)
         self.assertEqual(M.hard_count(M.validate("राम काठमाडौँमा बस्छन्।", "ラムはカトマンズに住んでいる。", "ne-ja")), 0)
+        # magi.433: 留学先日本で is 日本, not 先日 + 本
+        self.assertNotIn("PLACE_MISSING", self.kinds("म जापानमा पढ्छु।", "留学先日本で勉強します。", "ne-ja"))
+        self.assertEqual(M.hard_count(M.validate("हिजो किताब पसल गएको थिएँ।", "昨日本屋に行きました。", "ne-ja")), 0)
 
     def test_repetition_and_format(self):
         self.assertEqual(M.format_issues(M.validate("नमस्ते", "ラムラムです", "ne-ja")), "[HARD REPETITION]")
