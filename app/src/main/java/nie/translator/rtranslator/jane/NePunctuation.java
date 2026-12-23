@@ -27,8 +27,8 @@ public final class NePunctuation {
     private static final Pattern EMBEDDED = Pattern.compile(
             L + "(?:थाहा\\s+(?!छ(?:\\s+कि)?$)|भन्ने|भनेर|पत्ता|बुझ|बता[उइ](?!नुहुन्छ$)|निश्चित)|" + L + "कस्तो\\s+\\S+" + NO_VERB
                     + "|" + L + "(?:कति|कस्तो)\\s+(?:न?राम्रो|ठूलो|सुन्दर|मिठो|मीठो|अनौठो|अचम्म|डरलाग्दो|लाजमर्दो|झ्याउ|वाहियात|प्यारो|रमाइलो|दुखदायी|मजा|सस्तो|चिसो|भोक|असल|खुशी)(?:\\s+\\S+)?" + NO_VERB);
-    // an instruction, whatever it asks about (कति खाने हो डाक्टरलाई सोध्नुहोस्), and के said for emphasis after it (खानुहोस् के): a statement (1,223 of 1,254 subtitle lines)
-    private static final Pattern ORDER = Pattern.compile("(?:नुहोस्|नुस्|नुहोला|नुहोलान्)(?:\\s+(?:है|न|त|ल|नि|के))?$|(?:छु|[\\u0900-\\u097F](?<!त्)यो|एँ|थें|थिएँ)\\s+के$");
+    // an instruction, whatever it asks about (कति खाने हो डाक्टरलाई सोध्नुहोस्), and के said for emphasis after it (खानुहोस् के): a statement (1,223 of 1,254 subtitle lines); कति बजे आउनुहोला asks
+    private static final Pattern ORDER = Pattern.compile("(?:नुहोस्|नुस्|(?:सोध्|भन्|हेर्|बुझ्|बताउ|बताइदि|सोधिदि|भनिदि)नुहोला)(?:\\s+(?:है|न|त|ल|नि|के))?$|(?:छु|[\\u0900-\\u097F](?<!त्)यो|एँ|थें|थिएँ)\\s+के$");
     // के तपाईं ...: a yes/no question, also about knowing and understanding
     private static final Pattern YES_NO = Pattern.compile("^के\\s+(?:तपाईं|तपाईँ|हजुर|तिमी|म|मैले|हामी|हामीले|यहाँ|यो|त्यो|यसमा|त्यहाँ|कोही)(?:ले|लाई|को|सँग)?\\s(?!.*(?:थाहा\\s+(?!छ(?:\\s|$))|भनेर))");
     private static final Pattern HAS_END = Pattern.compile("[।॥?？!！.:;,…][\\s\"'”’)]*$");
