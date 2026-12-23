@@ -169,6 +169,8 @@ public final class NeNumberNormalizer {
     private static final Set<String> EVERY = new HashSet<>(Arrays.asList("दिनमा", "हप्तामा", "महिनामा", "घण्टामा", "घन्टामा", "घंटामा"));
     private static final Set<String> NOT_EVERY = new HashSet<>(Arrays.asList("हरेक", "प्रत्येक", "हर", "गत", "पछिल्लो", "बितेको", "यी", "यो", "यति", "त्यो", "जम्मा"));
     private static final Set<String> YOU_ENDING = new HashSet<>(Arrays.asList("को", "का", "की", "लाई", "ले", "सँग", "संग", "सँगै", "संगै", "बाट", "मा", "हरू", "हरु", "हरूको", "हरुको", "हरूलाई", "हरुलाई", "हरूले", "हरुले"));
+    //magi.435: answer words after a lone हजुर (हजुर ठिक छ, हजुर बुझें): an answer, not "you"
+    private static final Set<String> ANSWER = new HashSet<>(Arrays.asList("ठिक", "ठीक", "बुझें", "बुझेँ", "हुन्छ", "हो", "अँ", "हजुर"));
     private static final Set<String> FIRST_PERSON = new HashSet<>(Arrays.asList("म", "हामी", "मैले", "हामीले", "मलाई", "हामीलाई", "मेरो", "हाम्रो"));   // हुन्छ हजुर म आउँछु: a call, not "you"
     private static final Set<String> MEDICINE = new HashSet<>(Arrays.asList("औषधि", "औषधी", "दबाइ", "दबाई", "ओखती", "गोली"));
     private static final Set<String> POINT = new HashSet<>(Arrays.asList("दशमलव", "पोइन्ट", "प्वाइन्ट", "पोइण्ट"));
@@ -394,7 +396,8 @@ public final class NeNumberNormalizer {
             boolean follows = k + 1 < w && joined[k + 1];
             // the polite "you" (हजुर) is read as "the day before yesterday", "mother-in-law", "buttocks"; तपाईं is read right.
             // As an answer or a call (हुन्छ हजुर।, हजुर, ...) it stays; हजुरआमा and हजुरबुबा (grandparents) are other words.
-            if (tok[k].startsWith("हजुर") && (YOU_ENDING.contains(tok[k].substring(4)) || (tok[k].length() == 4 && follows && !FIRST_PERSON.contains(tok[k + 1])))) {
+            if (tok[k].startsWith("हजुर") && (YOU_ENDING.contains(tok[k].substring(4)) || (tok[k].length() == 4 && follows && !FIRST_PERSON.contains(tok[k + 1])
+                    && !tok[k + 1].startsWith("आमा") && !tok[k + 1].startsWith("बुबा") && !ANSWER.contains(tok[k + 1])))) {   //magi.435: हजुर आमा (spaced grandmother) and हजुर ठिक छ (an answer) stay
                 repl[k] = "तपाईं" + tok[k].substring(4);
                 runEnd[k] = k;
             // बिहान बेलुका (morning and evening) loses the evening; with र (and) both are read

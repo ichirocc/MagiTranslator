@@ -1641,6 +1641,11 @@ public class Translator extends NeuralNetworkApi {
                         .getBoolean("jaPhrases", true)));
                 System.setProperty("jane.fixedTerms", String.valueOf(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
                         .getBoolean("fixedTerms", true)));
+                //magi.435: NeRequests / ViNormalizer (and ViRequests through it) read these properties; on unless switched off
+                System.setProperty("jane.neRequests", String.valueOf(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                        .getBoolean("neRequests", true)));
+                System.setProperty("jane.viWords", String.valueOf(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                        .getBoolean("viWords", true)));
                 if (!stale && pt != null && textToTranslate != null && languageInput != null && languageOutput != null
                         && ("ja".equals(languageInput.getCode()) || "ne".equals(languageInput.getCode()))
                         && ("ja".equals(languageOutput.getCode()) || "ne".equals(languageOutput.getCode()))

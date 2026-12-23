@@ -129,7 +129,7 @@ public class FlagDefaultsTest {
 
         //magi.432: jaPhrases / fixedTerms (merged always-on) have a switch, on by default, reset, logged and read by Translator
         String tr = read("app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/translation/Translator.java");
-        for (String k : new String[]{"jaPhrases", "fixedTerms"}) {
+        for (String k : new String[]{"jaPhrases", "fixedTerms", "neRequests", "viWords"}) {   //magi.435: neRequests / viWords too
             Matcher d = Pattern.compile("android:key=\"" + k + "\"\\s+android:defaultValue=\"true\"").matcher(xml);
             check(switches.contains(k) && d.find() && keys.contains(k) && config.contains(k)
                     && tr.contains("System.setProperty(\"jane." + k + "\"") && tr.contains(".getBoolean(\"" + k + "\", true)"),

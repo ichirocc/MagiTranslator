@@ -236,6 +236,19 @@
             android:title="@string/preference_title_fixed_terms"
             android:summary="@string/preference_description_fixed_terms"
             app:iconSpaceReserved="false" />
+        <!-- //magi.435: always-on rewrites; on by default, now switchable -->
+        <androidx.preference.SwitchPreference
+            android:key="neRequests"
+            android:defaultValue="true"
+            android:title="@string/preference_title_ne_requests"
+            android:summary="@string/preference_description_ne_requests"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="viWords"
+            android:defaultValue="true"
+            android:title="@string/preference_title_vi_words"
+            android:summary="@string/preference_description_vi_words"
+            app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="plamoBusyNoExamples"
             android:defaultValue="false"
