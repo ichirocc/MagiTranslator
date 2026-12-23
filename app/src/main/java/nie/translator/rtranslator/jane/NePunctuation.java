@@ -38,12 +38,16 @@ public final class NePunctuation {
     private static final Pattern YES_NO = Pattern.compile("^के\\s+(?:तपाईं|तपाईँ|हजुर|तिमी|म|मैले|हामी|हामीले|यहाँ|यो|त्यो|यसमा|त्यहाँ|कोही)(?:ले|लाई|को|सँग)?\\s(?!.*(?:थाहा\\s+(?!छ(?:\\s|$))|भनेर))");
     private static final Pattern HAS_END = Pattern.compile("[।॥?？!！.:;,…][\\s\"'”’)]*$");
 
+    private static final Pattern MARK = Pattern.compile("[।॥?？!！.:;,،…\"“”‘’'()]");   // whoever writes marks has set the stops
+
     public static String restore(String ne) {
         if (ne == null) return null;
         String t = ne.trim();
         if (t.isEmpty() || HAS_END.matcher(t).find()) return ne;
         if (!t.matches(".*[\\u0900-\\u097F].*")) return ne;   // not Devanagari: leave it
-        boolean question = !ORDER.matcher(t).find() && (YES_NO.matcher(t).find() || QUESTION.matcher(t).find() && !EMBEDDED.matcher(t).find());
+        if (!MARK.matcher(t).find()) t = NeStops.set(t);
+        String last = t.substring(t.lastIndexOf('।') + 1).trim();
+        boolean question = !ORDER.matcher(last).find() && (YES_NO.matcher(last).find() || QUESTION.matcher(last).find() && !EMBEDDED.matcher(last).find());
         return t + (question ? "?" : "।");
     }
 }

@@ -43,6 +43,10 @@ final class NeCalls {
     // आमा बाथरुममा लडे छिटो आउनुहोस्: the plain verb of what only a person does
     private static final Pattern HE_DID = Pattern.compile("(?:(?:आज|हिजो|भर्खर|अहिले|फेरि|बिहान|बेलुका|राति|अचानक|\\S+(?:मा|बाट|ेर|एर)|बेहोस|बेहोश|मुर्छा|बिरामी|निको)\\s+){0,3}"
             + "(?:लड|ढल|चिप्लि|भ|पर|सुत|उठ|आ|ग|आइपुग|पुग|फर्क|निस्क|रो|मर|बित|हिँड|हिंड|हरा)(?:्\u200d?यो|यो|े|ए|[िइ]न्)" + B + "(?!\\s+(?:भने|पनि))");
+    // दिदी अक्सिजन सकियो। छिटो ल्याउनुहोस्: something happened, and she is asked to see to it
+    private static final Pattern SOMETHING = Pattern.compile("(?:\\S+\\s+){1,3}(?:(?:सकि|पोखि|फुट|बिग्रि|बज|निभ|सुक|पाक|भाँचि|च्याति|खुल|भरि|चुहि|टुट)[\\u0900-\\u097F]*(?:यो|(?:ेको|एको)\\s?छ)|(?:तयार|बन्द|जाम|कम|चिसो|तातो)\\s+भयो|(?:बन्द|खुला|तातो|चिसो|भिजेको|फोहोर|खाली)\\s+छ)$"
+            + "|(?:पानी|बत्ती|लाइट|बिजुली|इन्टरनेट|बस|गाडी|ट्याक्सी|ट्रेन|फोन|खाना|औषधि|पार्सल|रगत|एम्बुलेन्स|पाहुना|अक्सिजन|साबुन|कागज|डाइपर|डायपर|पञ्जा|मास्क|तौलिया|चाबी)\\s+(?:छैन|आयो|गयो|आएको\\s?छ)$"
+            + "|(?:\\S+\\s+){0,2}\\S+लाई\\s+(?:\\S+\\s+){1,3}(?:लाग्यो|आयो|भयो|दुख्यो|(?:लागेको|आएको|भएको|दुखेको)\\s?छ)$");   // तानाका सानलाई चक्कर लाग्यो
     private static final Pattern WHO_DID = Pattern.compile("(?:\\S+\\s+){0,3}\\S*नुभ(?:एको|ाको)\\s+(?!(?:छ|छैन|थियो|हो|होइन|होला)" + B + ")\\S");   // लड्नुभएको घटना: the time she fell
     private static final Pattern OLD_TOO = Pattern.compile("(?:" + OLD + ")(?:ले|लाई|को)?\\s");
     // बुबा, आमा, दिदी र म: named one after the other
@@ -102,7 +106,7 @@ final class NeCalls {
 
     /** Is {@code rest} said to that person, not about them? */
     private static boolean said(String title, String rest) {
-        String t = rest.replaceFirst("[\\s।.?!…]+$", "").replaceFirst("\\s*[।?!].*$", "");   // दिदी लड्नुभयो! छिटो आउनुहोस्: she fell
+        String all = rest.replaceFirst("[\\s।.?!…]+$", ""), t = all.replaceFirst("\\s*[।?!].*$", "");   // दिदी लड्नुभयो! छिटो आउनुहोस्: she fell
         if (title.equals("डाक्टर") && !NO_NAME.matcher(t).lookingAt()) return false;   // डाक्टर ह्यानको सर्जरी: Dr. Han
         Matcher f = FINITE.matcher(t);   // the first clause: मुर्छा पर्नुभयो छिटो आउनुहोस्
         if (f.find()) t = t.substring(0, f.end()).trim();
@@ -113,6 +117,7 @@ final class NeCalls {
         if (AFTER_OR_IF.matcher(t).find() || WHO_DID.matcher(t).lookingAt()) return false;
         if (first || request) return true;
         if (POLITE.matcher(t).find()) return false;
+        if (SOMETHING.matcher(t).lookingAt() && (REQUEST.matcher(all).find() || FIRST_PERSON.matcher(all).find())) return true;
         if (title.matches(BOSS)) return ASKS.matcher(t).find() || !copula && OVER.matcher(t).find();   // not सर जेम्स
         if (TO_ME.matcher(t).lookingAt() || WHAT_TO_DO.matcher(t).find()) return true;
         if (title.matches(YOUNG)) return false;   // भाइ स्कुल गयो: the plain verb is his
