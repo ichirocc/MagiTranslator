@@ -51,6 +51,8 @@ final class HintSkip {
             new Row("ja>ne", "気持ち悪い", "वाकवाकी लाग्ने", null),   // FixedTerms: वाकवाकी लाग्छ, but not for 気持ち悪い虫
             new Row("ja>ne", "検温", "शरीरको तापक्रम नाप्ने", null),
             new Row("ja>ne", "シーティング", "बसाइ मिलाउने हेरचाह (सिटिङ)", null),   // hint_words.tsv: सिटिङ
+            new Row("ja>ne", "うがい", "कुल्ला", "(?<![ほよど])うがい"),   // 横になったほうがいい: better to
+            new Row("ja>ne", "爪切り", "नङ काट्ने", "爪切り(?!は(?:どこ|ありま)|が(?:ない|ありま|見つか)|を(?:取|貸|持|使|渡|探|買|借|返))"),   // FixedTerms has the clipper
             new Row("ja>ne", "ごしたい", "थाकेको", "(?<![過す])ごしたい"), new Row("ja>vi", "ごしたい", "mệt", "(?<![過す])ごしたい"),   // 家族と過ごしたい: to spend time
             new Row("ja>vi", "とろみ", "độ sệt", null),
             new Row("ja>vi", "インフルエンザ", "cúm mùa", null),
