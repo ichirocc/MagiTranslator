@@ -7,12 +7,17 @@ def hyps_from_log(path):
     out = {}
     if not path:
         return out
-    pat = re.compile(r'(asr_[^\s/]+?\.m4a)\S*\s.*?:\s(.+)$')
     with open(path, encoding='utf-8', errors='replace') as f:
-        for line in f:
-            m = pat.search(line)
-            if m:
-                out[m.group(1)] = m.group(2).strip()
+        return hyps_from_log_lines(f)
+
+
+def hyps_from_log_lines(lines):
+    out = {}
+    pat = re.compile(r'(asr_[^\s/:]+\.m4a)[^:]*:\s(.+)$')   # magi.432: "asr_1.m4a: text" was missed
+    for line in lines:
+        m = pat.search(line)
+        if m:
+            out[m.group(1)] = m.group(2).strip()
     return out
 
 
@@ -27,13 +32,15 @@ def main(argv):
     if os.path.exists(out):   # keep what was already written
         for row in read_sheet(out):
             old[row['file']] = row
+    filled = 0
     with open(out, 'w', encoding='utf-8') as f:
         f.write('file\thyp\tref\tnote\n')
         for name in files:
             r = old.get(name, {})
             hyp = r.get('hyp') or hyps.get(name, '')
+            filled += not r.get('hyp') and bool(hyps.get(name))   # magi.432: only the rows the log filled
             f.write('\t'.join([name, clean(hyp), clean(r.get('ref', '')), clean(r.get('note', ''))]) + '\n')
-    print(f'{len(files)} recordings, {sum(1 for n in files if hyps.get(n))} with a text from the log -> {out}')
+    print(f'{len(files)} recordings, {filled} with a text from the log -> {out}')
     return 0
 
 

@@ -1636,6 +1636,11 @@ public class Translator extends NeuralNetworkApi {
                         .getBoolean(nie.translator.rtranslator.jane.NumberRepair.KEY, false));   //magi.421
                 nie.translator.rtranslator.jane.JaBelowZero.enabled = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
                         .getBoolean(nie.translator.rtranslator.jane.JaBelowZero.KEY, false);   //magi.422
+                //magi.432: JaNumberPhrases / FixedTerms read these properties; on unless switched off in the settings
+                System.setProperty("jane.jaPhrases", String.valueOf(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                        .getBoolean("jaPhrases", true)));
+                System.setProperty("jane.fixedTerms", String.valueOf(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                        .getBoolean("fixedTerms", true)));
                 if (!stale && pt != null && textToTranslate != null && languageInput != null && languageOutput != null
                         && ("ja".equals(languageInput.getCode()) || "ne".equals(languageInput.getCode()))
                         && ("ja".equals(languageOutput.getCode()) || "ne".equals(languageOutput.getCode()))

@@ -85,8 +85,9 @@ public final class NeAnalyzer {
     private static final Pattern PERMISSION = Pattern.compile("(हुन्छ|सकिन्छ|सक्नुहुन्छ|सक्छ|ठीक|ठिक|अनुमति|पाइन्छ|पर्दैन|मिल्छ)");
     /** past, perfect and negative past (गयो, गए, गएका छन्, थियो, गर्नुभयो, गएन). Vowel-sign ए (गरे) is not
      *  used: it also ends ergative nouns (रामले). */
-    private static final Pattern PAST = word("\\S*(?:थियो|थिए|थिइन्|थिएँ|थियौं|ेँ|ें|यौं|यौँ|थ्यो|यो|एको|एका|एकी|भयो|भएको|सक्यो|सके|इन्|इनँ|इनौं|ए|एँ|एन|एनन्|ेन|ेनन्|ेको|ेका|ेकी|्यो|‍यो)");
-    private static final List<String> PAST_NOT = Arrays.asList("यो", "त्यो", "जो", "उनको");
+    private static final Pattern PAST = word("\\S*(?:थियो|थिए|थिइन्|थिएँ|थियौं|ेँ|ें|यौं|यौँ|थ्यो|यो|एको|एका|एकी|भयो|भएको|सक्यो|सके|इन्|इनँ|इनौं|िनँ|िनन्|िनौं|िनौँ|ए|एँ|एन|एनन्|ेन|ेनन्|ेको|ेका|ेकी|्यो|‍यो)");
+    //magi.432: the negative past after a consonant (सकिनँ, गरिनँ, गरिनन्) is past too; दिनँ (I do not give) is not
+    private static final List<String> PAST_NOT = Arrays.asList("यो", "त्यो", "जो", "उनको", "दिनँ", "दिनौं", "दिनौँ");
 
     private static final Pattern RUPEE = Pattern.compile("रुपैयाँ|रुपैयां|रुपियाँ|रुपियां|" + NE_L + "(रु|रू)\\.?\\s*[0-9०-९]|NPR|Rs\\.?\\s*[0-9]");
     //magi.239: with a case ending too (येनको, येनमा): device 12-10 13:45 / 13:48 「…円の…」 -> ४५,००० येनको was CURRENCY_MISMATCH

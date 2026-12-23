@@ -127,6 +127,15 @@ public class FlagDefaultsTest {
         check(unlogged.isEmpty(), "every reset switch is in the config line" + (unlogged.isEmpty() ? "" : ": missing " + unlogged));
         check(config.contains("jaTransferContext") && config.contains("plamoBusyLastTurn"), "magi.344 / magi.348 switches in the config line");
 
+        //magi.432: jaPhrases / fixedTerms (merged always-on) have a switch, on by default, reset, logged and read by Translator
+        String tr = read("app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/translation/Translator.java");
+        for (String k : new String[]{"jaPhrases", "fixedTerms"}) {
+            Matcher d = Pattern.compile("android:key=\"" + k + "\"\\s+android:defaultValue=\"true\"").matcher(xml);
+            check(switches.contains(k) && d.find() && keys.contains(k) && config.contains(k)
+                    && tr.contains("System.setProperty(\"jane." + k + "\"") && tr.contains(".getBoolean(\"" + k + "\", true)"),
+                    k + ": a switch, on by default, reset, logged and passed to the jane property");
+        }
+
         if (fail > 0) { System.out.println(fail + " FAILED"); System.exit(1); }
         System.out.println("FlagDefaultsTest: all passed");
     }

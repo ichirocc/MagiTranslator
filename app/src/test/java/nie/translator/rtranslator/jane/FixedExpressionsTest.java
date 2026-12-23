@@ -52,6 +52,16 @@ public class FixedExpressionsTest {
             {"Mùng ba tháng tư", "Ngày 3 tháng 4"},
             {"Uống ngày hai lần.", "Uống ngày hai lần."},
             {"Ba tôi năm nay khỏe.", "Ba tôi năm nay khỏe."},
+            // //magi.432 desk-check cases
+            {"Năm hai tuổi tôi bị ốm.", "Năm hai tuổi tôi bị ốm."},
+            {"Con thứ hai và thứ ba đều đi học.", "Con thứ hai và thứ ba đều đi học."},
+            {"Thứ hai là phải uống thuốc.", "Thứ hai là phải uống thuốc."},
+            {"hai giờ kém một khắc", "hai giờ kém một khắc"},
+            {"hai giờ kém một chút", "hai giờ kém một chút"},
+            {"Có hai ký túc xá.", "Có hai ký túc xá."},
+            {"Có ba ký sinh trùng.", "Có ba ký sinh trùng."},
+            {"Sốt 39 độ hai đêm liền.", "Sốt 39 độ hai đêm liền."},
+            {"Bé hai ngày ba tháng tuổi.", "Bé hai ngày ba tháng tuổi."},
             {"", ""},
         };
         for (String[] p : vi) eq(ViNormalizer.forViJa(p[0]), p[1], "vi " + p[0]);
@@ -78,6 +88,11 @@ public class FixedExpressionsTest {
             {"来月のついたちに受診します。", "来月の1日に受診します。"},
             {"どうしようか。", "どうしようか。"},
             {"明後日の朝", "明後日の朝"},
+            // //magi.432 desk-check cases
+            {"今月はつかれた", "今月はつかれた"},
+            {"今月とおかまで", "今月10日まで"},
+            {"毎日30分の3セット", "毎日30分の3セット"},
+            {"4分の3", "3/4"},
             {"", ""},
         };
         for (String[] p : ja) eq(JaNumberPhrases.apply(p[0]), p[1], "ja " + p[0]);

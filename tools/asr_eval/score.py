@@ -4,7 +4,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sys, unicodedata
 from make_sheet import read_sheet
 
-DROP = set('、。，．,.!?！？「」『』（）()・ 　…ー〜~')
+DROP = set('、。，．,.!?！？「」『』（）()・ 　…〜~')   # magi.432: no 'ー' (カード is not カド)
 
 
 def norm(s):
@@ -35,11 +35,11 @@ def edits(a, b):
 
 def tail_lost(r, h, k=2):
     """the last k characters said are not at the end of the recognised text"""
-    return len(r) >= k and not h.endswith(r[-k:]) and r[-k:] not in h[-(k + 3):]
+    return len(r) >= k and r[-k:] not in h   # magi.432: words added after the text are no loss
 
 
 def head_lost(r, h, k=2):
-    return len(r) >= k and not h.startswith(r[:k]) and r[:k] not in h[:k + 3]
+    return len(r) >= k and r[:k] not in h   # magi.432: words added before the text are no loss
 
 
 def score(rows):

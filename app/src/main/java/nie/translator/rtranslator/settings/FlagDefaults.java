@@ -41,6 +41,7 @@ public final class FlagDefaults {
             "cpuCores", "cpuThreads", "cpuDecoderThreads", "cpuThreadBudget", "countingFix", "numberRepair",
             "jaBelowZero", "plamoBusyNoExamples", "voiceQueueDropStale", "ctcDigitFill",
             "plamoOneExample", "parakeetValidLength", "ctcOneCharTail", "capPartJoin",   //magi.428
+            "jaPhrases", "fixedTerms",   //magi.432: merged on by default (PR #141); the button sets them back to on
     };
 
     /**
