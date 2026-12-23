@@ -114,11 +114,16 @@ final class SourceWords {
     private static final String PERSONS = "(?:em|cháu|con|tôi|mình|anh|chị|cô|chú|bác)", CALLED = "(?:anh chị|quý khách|anh|chị|cô|chú|bác|ông|bà|em|con|cháu|bạn|sếp|ngài)", SELF = "(?:em|cháu|con|tôi)";
     private static final String SPICE = "(?:đường|muối|nước mắm|tiêu|ớt|hành|tỏi|ngò|mì chính|đá|gừng)", FOOD = "(?:" + SPICE + "|rau|sữa|chanh|bột|dầu|trứng|thịt|cá|gia vị)";
     private static final String SOMEBODY = "(?:(?:con trai|con gái|con dâu|con rể|cháu trai|cháu gái|cháu|vợ|chồng|gia đình|người nhà) (?:của )?)?(?:" + CALLED + "|tôi|mình|cụ)";
+    static final String OUTSIDE = "trời|đường|phố|sân|hành lang|hiên|vườn|ngõ|hẻm|cửa|cổng|chợ|ban công|công viên|bãi|biển|đồng|rừng|quán|nắng|mưa|gió|tuyết|chơi|dạo|hóng|hít|tập|mua|thăm|kia|đó|đấy";
+    // lâu không ạ, lâu chưa chị: a question of its own, no verb follows
+    private static final String A_VERB = "(?!(?:ạ|à|á|hả|hở|thế|vậy|nhỉ|nhé|nha|đấy|rồi)" + W + "|(?:cháu|" + CALLED + ")(?: (?:ạ|à|nhỉ|thế|vậy))?\\s*(?:[.?!…]|$))";
     private static final Object[][] VI = {
+            // bà muốn đi ngoài chơi: go out; đi ngoài alone is to have a motion
+            {words(B + "đi ngoài (?=(?:" + OUTSIDE + ")" + W + ")"), "đi ra ngoài "},
             // lâu rồi bà không ngủ ngon: she has not slept well for a long time; read as 久しぶりにぐっすり眠れました. Lâu rồi không gặp is the greeting
             {words(OPEN + "(?:đã |cũng )?lâu (?:lắm )?rồi (?:thì )?(" + SOMEBODY + " )(?:không|chưa) (?:được )?(?!gặp (?:nhau|" + CALLED + ")(?! (?:trai|gái|dâu|rể|ấy))" + W + "|còn" + W + ")"), "từ lâu $1không "},
-            {words(OPEN + "(?:đã |cũng )?lâu (?:lắm )?(?:rồi )?(?:không|chưa) (?:được )?(?!gặp|thấy|nói chuyện|liên lạc|còn" + W + ")"), "từ lâu không "},
-            {words(OPEN + "(" + SOMEBODY + ") (?:đã |cũng )?lâu (?:lắm )?(?:rồi )?(?:không|chưa) (?:được )?(?!gặp (?:nhau|" + CALLED + ")(?! (?:trai|gái|dâu|rể|ấy))" + W + "|còn" + W + ")"), "từ lâu $1 không "},
+            {words(OPEN + "(?:đã |cũng )?lâu (?:lắm )?(?:rồi )?(?:không|chưa) (?:được )?(?!gặp|thấy|nói chuyện|liên lạc|còn" + W + ")" + A_VERB), "từ lâu không "},
+            {words(OPEN + "(" + SOMEBODY + ") (?:đã |cũng )?lâu (?:lắm )?(?:rồi )?(?:không|chưa) (?:được )?(?!gặp (?:nhau|" + CALLED + ")(?! (?:trai|gái|dâu|rể|ấy))" + W + "|còn" + W + ")" + A_VERB), "từ lâu $1 không "},
             // bà ba ngày chưa đi ngoài: for three days; read as 3日前
             {words(OPEN + "(" + SOMEBODY + ") (?:đã )?((?:" + COUNT + ") (?:ngày|hôm|đêm|tuần|tháng|năm|bữa)) (?:rồi )?chưa (?!từng)"), "$2 rồi $1 chưa "},
             {words(OPEN + "đến giờ (?=(?:" + SOMEBODY + " )?vẫn" + W + ")"), "đến bây giờ "},
@@ -187,8 +192,8 @@ final class SourceWords {
             {words("((?:" + OPEN + "|(?<=,\\s))" + SELF + ") (đến|tới|ra|vào|qua|sang|lên|xuống|quay lại|về) (?:ngay|liền)(?: đây)?(?=(?: (?:ạ|nhé|nha))?" + CLOSE + ")"), "$1 sẽ $2 ngay"},
             // để em đi lấy khăn: I will fetch one; read as タオルを取ってきてください
             {words(OPEN + "để " + SELF + " đi (?=(?:hỏi|lấy|gọi|xem|coi|mua|tìm|báo|kiểm tra|pha|rót|nấu|giặt|đổ|cất)" + W + ")"), "tôi sẽ đi "},
-            // em bận chút, chị chờ nhé: please wait; read as 待っていますね
-            {words("(?<=[,.!?]\\s)(" + OTHERS + ") (?=(?:chờ|đợi)(?: (?:em|cháu|con|tôi|mình))?(?: (?:chút|một chút|tí|xíu|một lát))?(?: (?:nhé|nha|ạ))?" + CLOSE + ")"), "$1 hãy "},
+            // em bận chút, chị chờ nhé: please wait; read as 待っていますね. Bà không ăn, bà chờ tells what she does
+            {words("(?<=[,.!?]\\s)(" + OTHERS + ") (?=(?:chờ|đợi)(?: (?:em|cháu|con|tôi|mình))?(?:(?: (?:chút|một chút|tí|xíu|một lát))(?: (?:nhé|nha|ạ))?| (?:nhé|nha|ạ))" + CLOSE + ")"), "$1 hãy "},
             // bác ăn thêm cơm không ạ?, bác đi vệ sinh không ạ?: would you like; read as asking for leave or as a request
             {words(OPEN + "(" + OTHERS + ") (?:có )?(?=(?:ăn thêm|uống thêm|đi vệ sinh|đi toilet|đi nhà vệ sinh)" + W + "[^.!?\\n]* không(?: (?:ạ|bác|ông|bà|cụ))?\\s*\\?)"), "$1 muốn "},
             {words("(?<=" + B + "đau) có nhiều (?=không(?: ạ)?\\s*\\?)"), " nhiều "}, {words(OPEN + "có (?=đau nhiều không(?: ạ)?\\s*\\?)"), ""},
