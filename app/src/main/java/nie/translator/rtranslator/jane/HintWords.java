@@ -30,7 +30,16 @@ public final class HintWords {
     private static final String TIME = "今日|明日|昨日|毎日|今朝|毎朝|今晩|毎晩|昨夜|今夜|午前|午後|先日|今週|先週|来週|毎週|今月|先月|来月|今年|去年|来年|時|分|頃|前|後|回|度";
     // 森さん, 桃ちゃん, アリさん: a name, not the wood, the peach or the ant
     private static final String TITLE = "さん|さま|様|氏|君|くん|ちゃん|殿|先生";
-    private static final Pattern HAN = Pattern.compile("\\p{IsHan}"), KATAKANA = Pattern.compile("[\\u30A1-\\u30FAー]");
+    //magi.433: a form all in hiragana is a word of its own only next to a non-hiragana letter or a particle / verb ending
+    // (もやしを買った, このやかん, ねんざした), not inside a longer hiragana word (もやしました, ひやかん, しらみつぶし);
+    // a form with kanji (お尻, 歯ぐき) keeps its kanji as the boundary: すごいお皿 is お皿
+    private static final String HIRA = "[\\u3041-\\u309F]";
+    private static final String HIRA_BEFORE = "(?:(?<!" + HIRA + ")|(?<=[をがにはでともへやの]))";
+    private static final String HIRA_AFTER = "(?!" + HIRA + ")|(?=[をがにはでともへやのか]|から|まで|より|など|だ|って|した|して|します|しない|です|でし)";
+    //magi.433: a Vietnamese syllable that is part of a known compound (áo măng tô = coat, măng sét, măng sông) is not the word
+    private static final Map<String, String> VI_NOT_BEFORE = new HashMap<>();
+    static { VI_NOT_BEFORE.put("măng", "tô|sét|sông"); }
+    private static final Pattern HAN = Pattern.compile("\\p{IsHan}"), HIRAGANA_WORD = Pattern.compile(HIRA + "+"), KATAKANA = Pattern.compile("[\\u30A1-\\u30FAー]");
 
     private static final class Word {
         final String key, target;
@@ -46,19 +55,23 @@ public final class HintWords {
         List<Word> list = words().get(src + ">" + tgt);
         if (list == null) return terms;
         String t = Normalizer.normalize(text, Normalizer.Form.NFC);
-        StringBuilder work = new StringBuilder(t);
+        //magi.433: matched on the new tone placement (thuỷ as thủy); same length, so the indexes are those of t
+        StringBuilder work = new StringBuilder(src.equals("vi") ? viTone(t) : t);
+        String key = key(src, t);
         // a span that is a term already (車椅子) is not read again for a shorter word (椅子)
-        if (terms != null) for (Glossary.Term g : terms)
-            for (int i = g.source.isEmpty() ? -1 : t.indexOf(g.source); i >= 0; i = t.indexOf(g.source, i + g.source.length())) blank(work, i, i + g.source.length());
+        //magi.433: found the way the words are matched (Cái nạng = cái nạng), not case-sensitive
+        if (terms != null) for (Glossary.Term g : terms) {
+            String gk = key(src, Normalizer.normalize(g.source, Normalizer.Form.NFC));
+            for (int i = gk.isEmpty() ? -1 : key.indexOf(gk); i >= 0; i = key.indexOf(gk, i + gk.length())) blank(work, i, Math.min(work.length(), i + gk.length()));
+        }
         List<int[]> at = new ArrayList<>();
         List<Glossary.Term> found = new ArrayList<>();
-        String key = key(src, t);
         for (Word w : list) {
             if (!key.contains(w.key)) continue;   // cheap test before the regex
             Matcher m = w.p.matcher(work);
             if (!m.find()) continue;
             at.add(new int[]{m.start(), found.size()});
-            found.add(Glossary.Term.hint(m.group(), w.target));
+            found.add(Glossary.Term.hint(t.substring(m.start(), m.end()), w.target));   //magi.433: as written
             do blank(work, m.start(), m.end()); while (m.find());
         }
         if (found.isEmpty()) return terms;
@@ -69,7 +82,22 @@ public final class HintWords {
     }
 
     /** what the cheap test compares: Vietnamese without case, ँ/ं as one (they are interchangeable in nepaliWord) */
-    private static String key(String lang, String s) { return lang.equals("vi") ? s.toLowerCase(Locale.ROOT) : s.replace('ँ', 'ं'); }
+    private static String key(String lang, String s) { return lang.equals("vi") ? viTone(s.toLowerCase(Locale.ROOT)) : s.replace('ँ', 'ं'); }
+
+    //magi.433: the old tone placement (hoà, khoẻ, thuỷ) moved to the first vowel (hòa, khỏe, thủy); one char for one, case kept
+    private static final String OLD_A = "àáảãạ", OLD_E = "èéẻẽẹ", OLD_Y = "ỳýỷỹỵ", NEW_O = "òóỏõọ", NEW_U = "ùúủũụ";
+    static String viTone(String s) {
+        char[] c = s.toCharArray();
+        for (int i = 0; i + 1 < c.length; i++) {
+            char v = Character.toLowerCase(c[i]), n = Character.toLowerCase(c[i + 1]);
+            int k = v == 'o' ? Math.max(OLD_A.indexOf(n), OLD_E.indexOf(n)) : v == 'u' ? OLD_Y.indexOf(n) : -1;
+            if (k < 0) continue;
+            char to = (v == 'o' ? NEW_O : NEW_U).charAt(k), plain = v == 'u' ? 'y' : OLD_A.indexOf(n) >= 0 ? 'a' : 'e';
+            c[i] = Character.isUpperCase(c[i]) ? Character.toUpperCase(to) : to;
+            c[i + 1] = Character.isUpperCase(c[i + 1]) ? Character.toUpperCase(plain) : plain;
+        }
+        return new String(c);
+    }
 
     private static void blank(StringBuilder b, int from, int to) { for (int i = from; i < to; i++) b.setCharAt(i, '\u0000'); }
 
@@ -108,10 +136,14 @@ public final class HintWords {
     static Pattern pattern(String lang, String form) {
         if (lang.equals("ne")) return Glossary.nepaliWord(form);
         String q = Pattern.quote(form);
-        if (lang.equals("vi")) return Pattern.compile("(?<![\\p{L}\\p{M}])" + q + "(?![\\p{L}\\p{M}])", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        if (lang.equals("vi")) {
+            String not = VI_NOT_BEFORE.get(form.toLowerCase(Locale.ROOT));
+            String after = not == null ? "" : "(?!\\s+(?:" + not + ")(?![\\p{L}\\p{M}]))";
+            return Pattern.compile("(?<![\\p{L}\\p{M}])" + Pattern.quote(viTone(form)) + "(?![\\p{L}\\p{M}])" + after, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+        }
         String first = form.substring(0, 1), last = form.substring(form.length() - 1);
-        String before = HAN.matcher(first).matches() ? "(?:(?<!\\p{IsHan})|(?<=" + TIME + "))" : KATAKANA.matcher(first).matches() ? "(?<![\\u30A1-\\u30FA・ー])" : "";
-        String after = HAN.matcher(form).matches() ? "(?!\\p{IsHan}|" + TITLE + ")" : HAN.matcher(last).matches() ? "(?!\\p{IsHan})" : KATAKANA.matcher(last).matches() ? "(?![\\u30A1-\\u30FA・ー]|" + TITLE + ")" : "";
+        String before = HAN.matcher(first).matches() ? "(?:(?<!\\p{IsHan})|(?<=" + TIME + "))" : KATAKANA.matcher(first).matches() ? "(?<![\\u30A1-\\u30FA・ー])" : HIRAGANA_WORD.matcher(form).matches() ? HIRA_BEFORE : "";
+        String after = HAN.matcher(form).matches() ? "(?!\\p{IsHan}|" + TITLE + ")" : HAN.matcher(last).matches() ? "(?!\\p{IsHan})" : KATAKANA.matcher(last).matches() ? "(?![\\u30A1-\\u30FA・ー]|" + TITLE + ")" : HIRAGANA_WORD.matcher(form).matches() ? "(?:" + HIRA_AFTER + ")" : "";
         return Pattern.compile(before + q + after);
     }
 }

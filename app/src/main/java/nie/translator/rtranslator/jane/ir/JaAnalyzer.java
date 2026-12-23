@@ -71,7 +71,7 @@ public final class JaAnalyzer {
     private static final Pattern DOLLAR = Pattern.compile("(?<![ァ-ヶー])ドル");   // not ハンドル / アイドル
     private static final Pattern DEMONYM = Pattern.compile("(ネパール|日本|インド|中国|アメリカ)(語|人|料理|食|風|式|製|酒|茶|の方)|インドネシア");
     /** 昨日本屋に行きました: yesterday + 本屋, no 日本 (今日本 can be 今 + 日本, so it is left alone) */
-    private static final Pattern DAY_THEN_HON = Pattern.compile("(?<=[昨明毎先翌])日(?=本)");
+    private static final Pattern DAY_THEN_HON = Pattern.compile("(?<=[昨明毎翌])日(?=本)");   //magi.433: no 先 (留学先日本で = 日本)
     // a katakana word of 2+ chars immediately repeated (ネパールネパール): degenerate output
     // a loop: a unit of 3+ kana repeated, or a 2-kana unit repeated 3 times, or doubled when it is not a mimetic word
     // (バタバタ, ソワソワ, サラサラ, ゼロゼロ end in ラ/カ/タ/サ-row, ワ, ン or パ-row; ラムラム does not). Same as metrics.py

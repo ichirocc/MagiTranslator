@@ -72,6 +72,16 @@ public class HintWordsTest {
             {"vi", "ja", "Tôi đến từ Mông Cổ.", "Mông Cổ=モンゴル"},
             {"ja", "ne", "妻の姉と兄が来ました。", "妻の姉=जेठी सासू 兄=दाजु"},
             {"vi", "ja", "Chiếc ô tô màu đỏ và chiếc ô màu xanh.", "Chiếc ô tô=車 chiếc ô=傘"},
+            //magi.433: a hiragana word is not read inside a longer hiragana word, but is before a particle or ending
+            {"ja", "ne", "しらみつぶしに探しました。", ""}, {"ja", "ne", "もやしました。", ""}, {"ja", "ne", "ねんざいです。", ""},
+            {"ja", "ne", "もやしを買った。しらみがいる。ねんざした。", "もやし=भटमासको टुसा しらみ=जुम्रा ねんざ=मर्केको चोट"},
+            {"ja", "ne", "ひやかんしてください。", ""},
+            {"ja", "ne", "やかんが熱いです。", "やかん=किटली"},
+            //magi.433: the old tone placement is the same word, măng in áo măng tô is not the bamboo shoot
+            {"vi", "ja", "Cái bình thuỷ ở đâu?", "bình thuỷ=魔法瓶"},
+            {"vi", "ja", "Tôi mặc áo măng tô.", ""},
+            {"vi", "ja", "Tôi ăn măng.", "măng=たけのこ"},
+            {"vi", "ja", "Tôi ăn măng cụt.", "măng cụt=マンゴスチン"},
             {"ja", "ne", "", ""},
             {"en", "ja", "a fork", ""},
         };
@@ -82,6 +92,11 @@ public class HintWordsTest {
         eq(String.valueOf(HintWords.add("ja", "ne", "松葉杖です。", own) == own), "true", "the glossary's entry is kept");
         eq(String.valueOf(HintWords.add("ja", "ne", "今日は寒いです。", own) == own), "true", "no word: the same list");
         eq(FixedTerms.add("ja", "ne", "明後日、松葉杖を返します。", new ArrayList<>()).toString(), "[明後日=पर्सि?, 松葉杖=बैसाखी?]", "together with the fixed expressions");
+        //magi.433: a glossary term in another case is the same span (Cái nạng = cái nạng), not given twice
+        List<Glossary.Term> nang = new ArrayList<>();
+        nang.add(Glossary.Term.hint("cái nạng", "松葉杖"));
+        eq(String.valueOf(HintWords.add("vi", "ja", "Cái nạng bị gãy.", nang).size()), "1", "vi glossary term in another case");
+        eq(HintWords.viTone("Hoà KHOẺ thuỷ quả"), "Hòa KHỎE thủy quả", "old tone placement");
         StringBuilder many = new StringBuilder();
         for (String w : new String[]{"松葉杖", "補聴器", "絆創膏", "綿棒", "毛布", "電球", "財布", "体温計", "救急箱", "太もも"}) many.append(w).append("、");
         eq(String.valueOf(HintWords.add("ja", "ne", many.toString(), null).size()), String.valueOf(HintWords.MAX), "no more than " + HintWords.MAX);
@@ -91,6 +106,8 @@ public class HintWordsTest {
             {"नलिहाड दुख्छ।", "すねが痛いです。", "ja", ""}, {"नदुख्ने भयो।", "痛いです。", "ja", "NEGATION_LOST"},
             {"हिजो किताब पसल गएको थिएँ।", "昨日本屋に行きました。", "ja", ""}, {"जापानी रक्सी मन पर्छ।", "日本酒が好きです。", "ja", ""},
             {"हिजो किन्डरगार्टेन गएको थिएँ।", "昨日幼稚園に行きました。", "ja", ""}, {"हिजो पसल गएको थिएँ।", "昨日、日本に行きました。", "ja", "PLACE_ADDED"},
+            //magi.433: 先 is not 先日: 留学先日本で is 日本
+            {"म जापानमा पढ्छु।", "留学先日本で勉強します。", "ja", ""},
         };
         for (String[] r : right) {
             StringBuilder hard = new StringBuilder();
