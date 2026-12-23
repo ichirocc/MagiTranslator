@@ -20,6 +20,8 @@ import java.util.regex.Pattern;
  *   （24 文で正解 3 文）。đừng … lúc này なら 12 文とも正解
  * - 測った値（直したあとに書いた 16 文で 7 -> 16 文。2026-12-24 測定）: Sáng 130/80 を「80年8月13日の朝」と訳す -> Sáng đo được 130/80、
  *   36,4 を「36時45分」-> 36,4 độ、Dưới 90 thì を「90歳未満は」-> Nếu dưới 90 thì
+ * - 朝・昼・夜や食前・食後で言う量: thuốc sáng 1, tối 1 を「午前1時と午後1時」と訳す -> sáng 1 viên, tối 1 viên。単位を最後にだけ言うときは
+ *   前の数にも付ける。Sáng 12, tối 10 đơn vị insulin を「12日の朝」と訳す -> Buổi sáng tiêm 12 đơn vị, buổi tối tiêm 10 đơn vị insulin
  * - 1 けたずつ言う番号: gọi một một chín を「一に九を呼ぶ」と訳す -> gọi 119、phòng hai không bảy -> phòng 207
  * 迷う形（hai trăm hai = 202 か 220、hai mươi mấy = 20 いくつ、32 より小さい Sáng 25 = 日付）は語のまま残す。
  */
@@ -149,7 +151,7 @@ public final class ViNormalizer {
     private static final Pattern AND = any("\\s*(?:[,;]| và)?\\s*"), MEDICINE = any("(?<!\\p{L})(?:thuốc|uống)(?!\\p{L})"), DRINK = any("(?<!\\p{L})(?:nước|sữa|trà|cà phê|siro|si rô|bột|gói|canh|cháo|rượu|bia)(?!\\p{L})");
     private static final Pattern NOT_AT_NIGHT = any("^((?:buổi )?(?:sáng|trưa|chiều|tối)) (?=\\p{L}*[0-9]*\\p{L}* (?:viên|gói|lần|đơn vị|ml)(?!\\p{L})[^.!?]*(?:sáng|trưa|chiều|tối)(?: thì)? không uống)");
     /** Sáng 12 đơn vị, tối 10 đơn vị insulin was read as the morning of the 12th */
-    private static final Pattern UNITS_AT = any("(?<!\\p{L})(?<!buổi )(?:sáng|trưa|chiều|tối)(?= [0-9]+ đơn vị(?!\\p{L}))");
+    private static final Pattern UNITS_AT = any("(?<!\\p{L})(?:buổi )?(sáng|trưa|chiều|tối)(?= [0-9]+ đơn vị(?!\\p{L}))"), INSULIN = any("(?<!\\p{L})insulin(?!\\p{L})"), INJECT = any("(?<!\\p{L})(?:tiêm|chích)(?!\\p{L})");
 
     /**
      * Amounts told by the time of the day: Thuốc uống sáng 2, tối 1 was read as twice in the morning -> sáng 2 viên, tối 1 viên. When only the last has its unit, the others get it
@@ -179,7 +181,8 @@ public final class ViNormalizer {
                 from = r[1];
             }
         }
-        return UNITS_AT.matcher(b.append(t, from, t.length())).replaceAll(r -> Character.isUpperCase(r.group().charAt(0)) ? "Buổi " + r.group().toLowerCase(Locale.ROOT) : "buổi " + r.group());
+        String verb = INSULIN.matcher(t).find() && !INJECT.matcher(t).find() ? " tiêm" : "";
+        return UNITS_AT.matcher(b.append(t, from, t.length())).replaceAll(r -> (Character.isUpperCase(r.group().charAt(0)) ? "Buổi " : "buổi ") + r.group(1).toLowerCase(Locale.ROOT) + verb);
     }
 
     private static String readings(String t) {

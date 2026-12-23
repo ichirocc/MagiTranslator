@@ -193,6 +193,19 @@ public class FixedExpressionsTest {
             {"Gọi một một chín.", "Gọi 119."}, {"Gọi số một một không.", "Gọi số 110."}, {"Phòng một không hai.", "Phòng 102."}, {"Giường hai không ba bấm chuông.", "Giường 203 bấm chuông."}, {"Phòng ba một hai.", "Phòng 312."},
             {"Phòng một hai ba.", "Phòng một hai ba."}, {"Phòng hai không một ai.", "Phòng hai không một ai."}, {"Phòng hai một không?", "Phòng hai một không?"}, {"Số một không có ai.", "Số một không có ai."}})
             eq(ViNormalizer.forViJa(p[0]), p[1], "vi reading " + p[0]);
+        // amounts told by the time of the day were read as the hour or the day of the month; digits one by one only of a room, a bed or a call
+        for (String[] p : new String[][]{
+            {"Thuốc này sáng 1, tối 1.", "Thuốc này sáng 1 viên, tối 1 viên."},
+            {"Cho bà uống thuốc sáng hai, trưa một, tối hai.", "Cho bà uống thuốc sáng hai viên, trưa một viên, tối hai viên."},
+            {"Thuốc huyết áp sáng 1, tối 2 viên.", "Thuốc huyết áp sáng 1 viên, tối 2 viên."}, {"Sáng mười hai, tối mười đơn vị insulin.", "Buổi sáng tiêm 12 đơn vị, buổi tối tiêm 10 đơn vị insulin."},
+            {"Insulin sáng 10, tối 8 đơn vị.", "Insulin buổi sáng tiêm 10 đơn vị, buổi tối tiêm 8 đơn vị."}, {"Sáng 12 đơn vị insulin nhé.", "Buổi sáng tiêm 12 đơn vị insulin nhé."},
+            {"Buổi sáng 8 đơn vị, buổi tối 6 đơn vị.", "Buổi sáng 8 đơn vị, buổi tối 6 đơn vị."}, {"Trước ăn 1, sau ăn 2 viên.", "Trước ăn 1 viên, sau ăn 2 viên."},
+            {"Sáng 2 viên, tối không uống.", "Sáng uống 2 viên, tối không uống."}, {"Sáng 40, tối 50 người.", "Sáng 40 người, tối 50 người."},
+            {"Sáng 2, chiều 3 lần đi tiểu.", "Sáng 2 lần, chiều 3 lần đi tiểu."}, {"Sáng 7, tối 6 giờ ăn cơm.", "Sáng 7 giờ, tối 6 giờ ăn cơm."}, {"Sáng 1, tối 1.", "Sáng 1, tối 1."},
+            {"Thuốc nước sáng 1, tối 1.", "Thuốc nước sáng 1, tối 1."}, {"Số hai không ba mươi lăm.", "Số hai không 35."}, {"Gọi một một năm phút nữa.", "Gọi một một năm phút nữa."},
+            {"Về phòng ba năm năm.", "Về phòng 355."}, {"Phòng ba năm năm rồi chưa sửa.", "Phòng ba năm năm rồi chưa sửa."}, {"Oxy sáng nay 40,5.", "Oxy sáng nay 40,5."},
+            {"Sáng nay 97 nhé, bây giờ 92.", "Sáng nay 97 nhé, bây giờ 92."}, {"Gọi số một một chín ngay đi!", "Hãy gọi số 119 ngay đi!"}})
+            eq(ViNormalizer.forViJa(p[0]), p[1], "vi amount " + p[0]);
         eq(ViNormalizer.forViJa(null), null, "vi null");
         // Japanese: the text for the model
         String[][] ja = {
@@ -822,6 +835,10 @@ public class FixedExpressionsTest {
         };
         for (String[] p : written) eq(PlamoTranslator.written(p[0]), p[1], "written " + p[0]);
         eq(String.valueOf(NeSpelling.size() > 600), "true", "the spelling table can be read");
+        // दबाइ (medicine) was read as "to press"; pressing a button, a leg or a wound stays
+        for (String[] p : new String[][]{{"दबाइ खानुभयो?", "दबाई खानुभयो?"}, {"दबाइको असर", "दबाईको असर"}, {"घाउमा दबाइ लगाउनुहोस्।", "घाउमा दबाई लगाउनुहोस्।"}, {"आमाको दबाई सकियो।", "आमाको दबाई सकियो।"},
+            {"बटन दबाई दिनुहोस्।", "बटन दबाइ दिनुहोस्।"}, {"बटन दबाइ खोल्नुहोस्।", "बटन दबाइ खोल्नुहोस्।"}, {"मेरो खुट्टा दबाई दिनुहोस्।", "मेरो खुट्टा दबाइ दिनुहोस्।"}, {"घाउमा कपडाले दबाई राख्नुहोस्।", "घाउमा कपडाले दबाइ राख्नुहोस्।"}, {"दबाइयो", "दबाइयो"}})
+            eq(NeSpelling.usual(p[0]), p[1], "spelling " + p[0]);
         eq(NeRequests.rewrite("किन गए हुन्छ?"), "किन गए हुन्छ?", "why");
         for (String[] p : new String[][]{{"家族と過ごしたいです。", "0"}, {"今日はごしたいです。", "1"}}) {
             List<Glossary.Term> built = new ArrayList<>();
