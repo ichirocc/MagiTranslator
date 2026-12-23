@@ -185,6 +185,14 @@ public class FixedExpressionsTest {
             {"", ""},
         };
         for (String[] p : vi) eq(ViNormalizer.forViJa(p[0]), p[1], "vi " + p[0]);
+        // a reading told with the time of the day was read as the hour, 119 said one by one as a quarter past nine
+        for (String[] p : new String[][]{
+            {"Sáng nay 97, bây giờ 92.", "Sáng nay đo được 97, bây giờ đo được 92."}, {"Sáng 130/80.", "Sáng đo được 130/80."}, {"Đêm qua 330, đã tiêm insulin.", "Đêm qua đo được 330, đã tiêm insulin."}, {"Mạch sáng 60, chiều 72.", "Mạch sáng đo được 60, chiều đo được 72."},
+            {"Mạch sáng nay 60.", "Mạch sáng nay 60."}, {"Sáng 30, tôi đi khám.", "Sáng 30, tôi đi khám."}, {"Tối 45 phút.", "Tối 45 phút."}, {"Chiều 8 giờ.", "Chiều 8 giờ."},
+            {"Chiều nay 36,4, tối 37,9.", "Chiều nay 36,4 độ, tối 37,9 độ."}, {"Trên 37 rưỡi thì báo em.", "Nếu trên 37,5 độ thì báo em."}, {"Dưới 90 thì gọi bác sĩ.", "Nếu dưới 90 thì gọi bác sĩ."}, {"Mạch trên 120 thì báo em.", "Mạch trên 120 thì báo em."}, {"Trên 80 tuổi.", "Trên 80 tuổi."}, {"Sốt 38 rưỡi.", "Sốt 38,5 độ."}, {"Nặng 37 rưỡi.", "Nặng 37 rưỡi."}, {"Bà nặng 38,5.", "Bà nặng 38,5."}, {"Ăn lúc 8 rưỡi.", "Ăn lúc 8 rưỡi."}, {"Sốt 38,5 độ.", "Sốt 38,5 độ."},
+            {"Gọi một một chín.", "Gọi 119."}, {"Gọi số một một không.", "Gọi số 110."}, {"Phòng một không hai.", "Phòng 102."}, {"Giường hai không ba bấm chuông.", "Giường 203 bấm chuông."}, {"Phòng ba một hai.", "Phòng 312."},
+            {"Phòng một hai ba.", "Phòng một hai ba."}, {"Phòng hai không một ai.", "Phòng hai không một ai."}, {"Phòng hai một không?", "Phòng hai một không?"}, {"Số một không có ai.", "Số một không có ai."}})
+            eq(ViNormalizer.forViJa(p[0]), p[1], "vi reading " + p[0]);
         eq(ViNormalizer.forViJa(null), null, "vi null");
         // Japanese: the text for the model
         String[][] ja = {

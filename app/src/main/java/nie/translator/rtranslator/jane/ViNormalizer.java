@@ -3,6 +3,8 @@ package nie.translator.rtranslator.jane;
 import java.math.BigDecimal;
 import java.text.Normalizer;
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * vi->ja 翻訳の直前の前処理。PLaMo が読みちがえる決まった言い方だけを、同じ意味で正しく訳せる書き方に直す
@@ -16,7 +18,10 @@ import java.util.*;
  *   22 文とも正解。1〜10 は単独では直さない（năm は「年」、ba は「お父さん」でもあるため）
  * - まだ〜しないで: khoan nuốt đã（まだ飲み込まないで）を「ゆっくり飲み込んで」と、khoan uống thuốc を「お薬を飲んで」と訳す
  *   （24 文で正解 3 文）。đừng … lúc này なら 12 文とも正解
- * 迷う形（hai trăm hai = 202 か 220、hai mươi mấy = 20 いくつ）は語のまま残す。正規表現の繰り返しを使わず、語に分けて判定する。
+ * - 測った値（直したあとに書いた 16 文で 7 -> 16 文。2026-12-24 測定）: Sáng 130/80 を「80年8月13日の朝」と訳す -> Sáng đo được 130/80、
+ *   36,4 を「36時45分」-> 36,4 độ、Dưới 90 thì を「90歳未満は」-> Nếu dưới 90 thì
+ * - 1 けたずつ言う番号: gọi một một chín を「一に九を呼ぶ」と訳す -> gọi 119、phòng hai không bảy -> phòng 207
+ * 迷う形（hai trăm hai = 202 か 220、hai mươi mấy = 20 いくつ、32 より小さい Sáng 25 = 日付）は語のまま残す。
  */
 public final class ViNormalizer {
     private ViNormalizer() {}
@@ -85,11 +90,63 @@ public final class ViNormalizer {
     public static String normalize(String text) {
         if (text == null || text.isEmpty()) return text;
         try {
-            String nfc = Normalizer.normalize(text, Normalizer.Form.NFC), t = new Run(ViRequests.rewrite(SourceWords.vi(nfc))).result();
+            String nfc = Normalizer.normalize(text, Normalizer.Form.NFC), t = readings(new Run(ViRequests.rewrite(SourceWords.vi(oneByOne(nfc)))).result());
             return t.equals(nfc) ? text : t;
         } catch (RuntimeException e) {
             return text;
         }
+    }
+
+    private static Pattern any(String p) { return Pattern.compile(p, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE); }
+    private static final String A_DIGIT = "(?:không|một|hai|ba|bốn|tư|năm|sáu|bảy|bẩy|tám|chín)";
+    private static final Pattern ONE_BY_ONE = any("(?<!\\p{L})(?:phòng|giường|số|gọi|bấm|điện thoại|điện|nhà) " + A_DIGIT + "(?: " + A_DIGIT + "){2,10}(?!\\p{L})(?! (?:ai|người|bóng|chút|có|lần|ngày)(?!\\p{L}))");
+    private static final Set<String> EMERGENCY = new HashSet<>(Arrays.asList("110", "113", "114", "115", "119"));
+
+    /** gọi một một chín -> gọi 119, phòng hai không ba -> phòng 203: digits said one by one (119 was read as a quarter past nine). phòng một hai ba: three rooms, or more */
+    private static String oneByOne(String t) {
+        Matcher m = ONE_BY_ONE.matcher(t);
+        StringBuilder b = new StringBuilder();
+        int from = 0;
+        while (m.find()) {
+            String[] w = m.group().split(" ");
+            StringBuilder d = new StringBuilder();
+            int end = m.end(), i = w.length;
+            while (i > 1 && DIGIT.containsKey(w[i - 1].toLowerCase(Locale.ROOT))) d.insert(0, DIGIT.get(w[--i].toLowerCase(Locale.ROOT)));
+            if (w[w.length - 1].equals("không") && !d.toString().equals("110") && t.substring(end).matches("\\s*(?:\\?.*|$)")) {   // phòng hai một không?: a question
+                d.setLength(d.length() - 1);
+                end -= " không".length();
+            }
+            boolean rising = true;
+            for (int k = 1; k < d.length(); k++) rising &= d.charAt(k) == d.charAt(k - 1) + 1;
+            if (d.length() < 3 || rising || d.indexOf("0") < 0 && !EMERGENCY.contains(d.toString()) && !w[0].equalsIgnoreCase("phòng")) continue;
+            b.append(t, from, m.start()).append(String.join(" ", Arrays.copyOf(w, i))).append(' ').append(d);
+            from = end;
+        }
+        return b.append(t, from, t.length()).toString();
+    }
+
+    // Sáng 130/80 was read as a date, buổi trưa 165 as 16:50, sáng nay 60, chiều 80 as hours: "measured" keeps a reading a number. Up to 31 it may be the day of the month
+    private static final String A_READING = " (?=(?:(?:3[2-9]|[4-9][0-9]|[1-9][0-9]{2})(?:/[0-9]{2,3})?|[0-9]{1,2}[.,][0-9])(?![0-9:%/]|[.,][0-9])(?:\\s*(?:$|[.,;!?…])| (?:thôi|rồi|mà|ạ|đấy|đó|nhé|còn|với|xuống|lên)(?!\\p{L})))";
+    private static final Pattern READING = any("(?<!\\p{L})((?:sáng|trưa|chiều|tối|đêm|khuya)(?: (?:hôm )?(?:nay|qua))?)" + A_READING), READING_NOW = any("(?<!\\p{L})((?:bây giờ|giờ|hiện tại|hiện giờ))" + A_READING);
+    private static final Pattern READ_THING = any("(?:mạch|nhịp tim|huyết áp|đường huyết|oxy|oxi|spo2|sốt|nhiệt độ|cân nặng|nặng|đo)(?!\\p{L})");
+    // 36,4 in the afternoon was read as 36:45, 37 rưỡi as half past 37: a body temperature whose degree is not said
+    private static final Pattern BODY = any("(?<![0-9.,:/-]|\\p{L})((?:3[5-9]|4[0-2])[.,][0-9])(?![0-9%])(?=\\s*(?:$|[.,;!?…](?![0-9])| (?:thôi|rồi|mà|ạ|đấy|đó|nhé|thì|là|trở|và|còn|xuống|lên|đến|tới)(?!\\p{L})))");
+    private static final Pattern BODY_HALF = any("(?<![0-9.,:/-]|\\p{L})(3[5-9]|4[0-2]) rưỡi(?!\\p{L})(?! (?:kg|ký|kí|cân|lít|tuổi|phút|tiếng|giờ|mét|phân|tháng|năm|ngày|triệu|nghìn|ngàn|phần)(?!\\p{L}))");
+    private static final Pattern NO_BODY = any("(?:kg|ký|kí|cân|nặng|đường huyết|lít|giá|tiền|đồng|yên|tuổi|điểm|size|cỡ|phần trăm)(?!\\p{L})|%");
+
+    // Trên 37,5 độ thì báo em was read as "when it is 37.5", Dưới 90 thì as "under ninety years old": with nếu both are a limit
+    private static final Pattern LIMIT = any("(^|[.!?…,]\\s+)(trên|dưới|hơn|quá) (?=[0-9][0-9.,/]*(?: (?:độ|%|kg|ml|mg|lần|phút))? thì(?!\\p{L}))");
+
+    private static String readings(String t) {
+        if (!NO_BODY.matcher(t).find()) t = BODY.matcher(BODY_HALF.matcher(t).replaceAll("$1,5 độ")).replaceAll("$1 độ");
+        Matcher l = LIMIT.matcher(t);
+        if (l.find()) t = t.substring(0, l.end(1)) + (Character.isUpperCase(l.group(2).charAt(0)) ? "Nếu " : "nếu ") + l.group(2).toLowerCase(Locale.ROOT) + t.substring(l.end(2));
+        Matcher m = READING.matcher(t);
+        if (!m.find()) return t;
+        boolean named = READ_THING.matcher(t.substring(0, m.start())).find(), now = READING_NOW.matcher(t).find();
+        if (named && !now && !m.find()) return t;
+        t = m.replaceAll("$1 đo được ");
+        return now ? READING_NOW.matcher(t).replaceAll("$1 đo được ") : t;
     }
 
     /** One text split into words, with the words that are written anew. */
