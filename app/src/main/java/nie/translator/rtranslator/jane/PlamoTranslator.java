@@ -364,16 +364,27 @@ public final class PlamoTranslator {
         return ja != null && ja.matches("(?s).*([？?]|か。?)\\s*$");
     }
 
+    /**
+     * Nepali as the model knows it: the usual spelling (हिड्ने -> हिँड्ने, तपाई -> तपाईं) and the final mark, which speech
+     * recognition leaves out (parakeet-ne-v1 writes none at all: a question came out as a statement).
+     * -Djane.neSpelling=false / -Djane.nePunct=false turn them off.
+     */
+    static String written(String ne) {
+        String t = NeSpelling.usual(ne);
+        return Boolean.parseBoolean(System.getProperty("jane.nePunct", "true")) ? NePunctuation.restore(t) : t;
+    }
+
     private JaNeTranslator.Result neToJa(String raw) throws Exception {
         String t = JaIdioms.hindiToNe(Normalizer.normalize(raw == null ? "" : raw, Normalizer.Form.NFC).replace('|', '।').trim());
         // number words -> digits as in JaNeTranslator.neToJa (सत्तरी -> 70, सवा दुई बजे -> 2:15 बजे): the phrase book,
         // the glossary, the model and the checks (TranslationValidator numbers) all read this text. -Djane.neNumbers=false turns it off
         // the phrase book is looked up as said first (an entry may be written with the number words)
-        String said = t;
-        t = NeNumberNormalizer.forNeJa(t);
+        String said = t, written = written(t);
+        t = NeNumberNormalizer.forNeJa(written);
         if (t.isEmpty()) return new JaNeTranslator.Result("", Collections.emptyList());
         String phrase = phrases.lookupNeJa(said);
-        if (phrase == null && !t.equals(said)) phrase = phrases.lookupNeJa(t);
+        if (phrase == null && !written.equals(said)) phrase = phrases.lookupNeJa(written);
+        if (phrase == null && !t.equals(written)) phrase = phrases.lookupNeJa(t);
         if (phrase != null) {
             String out = JaNeTranslator.finishJa(phrase);
             if (!out.isEmpty()) {

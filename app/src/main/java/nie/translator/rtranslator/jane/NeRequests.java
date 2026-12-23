@@ -46,8 +46,8 @@ final class NeRequests {
         }
     }
     private static final Pattern MAY = Pattern.compile(START + "(" + String.join("|", VERBS.keySet()) + ")\\s+हुन्छ(?=\\s*(?:\\?|कि" + END + "|होला))");
-    private static final Pattern WHEN = Pattern.compile(START + "(?:कहिले|कति\\s+बजे)" + END), WHAT = Pattern.compile(START + "के" + END);
-    private static final Pattern WHERE = Pattern.compile(START + "(?:कहाँ|कता|कसरी|कसलाई|कसको|कससँग|कुन|कति|केमा|केले|किन|मैले\\s+के|हामीले\\s+के)" + END);
+    private static final Pattern WHEN = Pattern.compile(START + "(?:कहिले|कति\\s+बजे)" + END), WHAT = Pattern.compile(START + "(?:के|किन)" + END);
+    private static final Pattern WHERE = Pattern.compile(START + "(?:कहाँ|कता|कसरी|कसलाई|कसको|कससँग|कुन|कति|केमा|केले|मैले\\s+के|हामीले\\s+के)" + END);
     private static final Pattern WANTED = Pattern.compile(START + "चाहियो(?=\\s*(?:[।?!]|$))");
 
     /** यहाँ बसे हुन्छ? -> यहाँ बस्न मिल्छ?; कहाँ राखे हुन्छ? -> कहाँ राख्नु पर्छ?; कति बजे आए हुन्छ? -> कति बजे आउँदा हुन्छ? */

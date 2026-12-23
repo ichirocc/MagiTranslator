@@ -24,7 +24,7 @@ final class ViRequests {
     private static final Set<String> ASKED = set("lấy mở đóng tắt bật gọi uống ăn nằm ngồi đứng rửa đánh thay mặc cởi tháo đeo đo dọn giặt nghỉ chờ đợi nói nhìn há thở giơ nắm viết ký kí mang đem đẩy kéo "
             + "kiểm bỏ dìu đỡ gác co duỗi đút xúc bưng rót khuấy vắt lật chườm pha cài hâm lau quét gội tắm cắt đưa giữ cầm xem thử tập xoay quay nghiêng nhắm chải nuốt nhai súc ngậm nhổ khạc hít báo hỏi trả ghi đọc gửi "
             + "đặt treo xếp cất vứt đổ nấu hấp luộc dừng ngừng trông coi theo chăm xoa bóp bôi dán nhỏ xịt đắp kê chỉnh hạ nâng bế cõng dắt dẫn chuyển dời thả buông bấm nhấn khóa khoá sạc cắm rút mua chụp dịch "
-            + "nhắc nhắn chỉ giải hướng sửa vặn tăng giảm tìm xách khiêng phơi gấp cho làm cứu giúp khám tiêm băng tính đổi nhận liên phiên dạy gắp bóc gọt thái mài tra để");
+            + "nhắc nhắn chỉ giải hướng sửa vặn tăng giảm tìm xách khiêng phơi gấp cho làm cứu giúp khám tiêm băng tính đổi nhận liên phiên dạy gắp bóc gọt thái mài tra để nhặt cạo buộc");
     private static final Set<String> LISTENER = set("anh chị bạn bác ông bà cô chú cụ"), COLLEAGUE = set("anh chị bạn");
     private static final Set<String> LISTENERS = new HashSet<>(Arrays.asList("mọi người", "các anh", "các chị", "các bạn", "các bác", "bác sĩ", "y tá"));
     private static final Set<String> SPEAKER = set("tôi em cháu con mình tớ"), PEOPLE = set("ông bà bác cụ cô chú anh chị mẹ bố ba má bé tôi em cháu con mình");
@@ -65,7 +65,7 @@ final class ViRequests {
 
     // what the speaker does for somebody, after để em; what the speaker wants to do, after cho tôi; what a carer asks to do, after bác cho con
     private static final Set<String> HELP = set("lấy mở đóng tắt bật gọi rửa đánh thay đo dọn giặt mang đem đẩy kéo kiểm bỏ dìu đỡ đút xúc bưng rót khuấy vắt lật chườm pha cài lau quét gội cắt đưa giữ cầm báo ghi đọc gửi đặt treo xếp cất vứt đổ nấu hấp "
-            + "luộc trông chăm xoa bóp bôi dán nhỏ xịt đắp kê chỉnh hạ nâng bế cõng dắt dẫn chuyển dời bấm khóa khoá sạc cắm rút mua chụp nhắc nhắn chỉ hướng sửa vặn tăng giảm tìm xách khiêng phơi gấp làm giúp khám tiêm băng đổi liên bóc gọt thái dịch");
+            + "luộc trông chăm xoa bóp bôi dán nhỏ xịt đắp kê chỉnh hạ nâng bế cõng dắt dẫn chuyển dời bấm khóa khoá sạc cắm rút mua chụp nhắc nhắn chỉ hướng sửa vặn tăng giảm tìm xách khiêng phơi gấp làm giúp khám tiêm băng đổi liên bóc gọt thái dịch cạo nhặt");
     private static final Set<String> LET = set("nằm ngồi đứng về đi nghỉ đo thay vào ra mở đóng tắt bật gọi nói tắm rửa kiểm lau bôi thử dùng chụp hút ngủ chờ đợi"), CARE = set("đo thay kiểm lau bôi rửa tiêm băng dán cắt đỡ");
     private static final Set<String> DAY = new HashSet<>(Arrays.asList("hôm nay", "ngày mai", "sáng mai", "chiều mai", "tối mai", "sáng nay", "trưa nay", "chiều nay", "tối nay", "tuần sau", "tháng sau"));
     private static final Set<String> OPENING = set("xin hãy vui lòng làm ơn phép"), CHILD = set("con cháu"), ELDER = set("ông bà bác cụ cô chú"), TOLD_SELF = set("đã đang sẽ vừa chưa chẳng hả sao gì ai đâu mấy nếu khi thì là rồi");

@@ -69,7 +69,7 @@ public class FixedExpressionsTest {
             {"Uống liên tục trong năm ngày.", "Uống liên tục trong 5 ngày."},
             {"Bà ho bốn năm lần.", "Bà ho bốn năm lần."},
             {"Mỗi năm ngày sinh của bà đều có tiệc.", "Mỗi năm ngày sinh của bà đều có tiệc."},
-            {"Ba tôi năm nay khỏe.", "Ba tôi năm nay khỏe."},
+            {"Ba tôi năm nay khỏe.", "Bố tôi năm nay khỏe."},
             {"Mỗi lần uống ba viên, ngày uống hai lần.", "Mỗi lần uống 3 viên, mỗi ngày uống hai lần."},
             {"Tôi đã uống ba viên.", "Tôi đã uống ba viên."},
             {"Tôi uống thuốc được hai tiếng rồi.", "Tôi uống thuốc cách đây hai tiếng."},
@@ -180,7 +180,7 @@ public class FixedExpressionsTest {
             {"hai giờ kém một chút", "hai giờ kém một chút"},
             {"Có hai ký túc xá.", "Có hai ký túc xá."},
             {"Có ba ký sinh trùng.", "Có ba ký sinh trùng."},
-            {"Sốt 39 độ hai đêm liền.", "Sốt 39 độ hai đêm liền."},
+            {"Sốt 39 độ hai đêm liền.", "Sốt 39 độ, đã hai đêm liền."},
             {"Bé hai ngày ba tháng tuổi.", "Bé hai ngày ba tháng tuổi."},
             {"", ""},
         };
@@ -604,8 +604,21 @@ public class FixedExpressionsTest {
             {"ne", "ja", "ह्वीलचेयर बिस्तारै गुडाउनुहोस्।", "गुडाउनुहोस्=押す"},
             {"ne", "ja", "बल गुडाउनुहोस्।", ""},
             {"vi", "ja", "Bà bị hạ đường huyết.", "bị hạ đường huyết=低血糖"},
-            {"vi", "ja", "Bà uống thuốc hạ đường huyết chưa?", ""},
+            {"vi", "ja", "Bà uống thuốc hạ đường huyết chưa?", "đường huyết=血糖値"},
             {"vi", "ja", "Bà hút đờm chưa?", "hút đờm=痰の吸引"},
+            // after a fall; typed / gave an injection / made a deal are other senses of 打つ
+            {"ja", "ne", "転んで腰を打ちました。", "打ち=ठोक्कियो"}, {"ja", "vi", "どこか打ちましたか。", "打ち=bị va đập"}, {"ja", "ne", "注射を打ちました。", ""},
+            {"ja", "ne", "今更遅いです。", "今更=अब त"}, {"ja", "vi", "もう勘弁してください。", "勘弁して=tha cho"}, {"ja", "ne", "全部食べて偉いですね。", "偉いです=धेरै राम्रो"},
+            {"ja", "ne", "偉い人が来ます。", ""}, {"ja", "vi", "ラーメンを食べに行きましょう。", "食べに行きましょう=chúng ta đi ăn"},
+            {"ja", "ne", "ネギを刻んでください。", "ネギ=हरियो प्याज"}, {"ja", "ne", "玉ねぎを切ります。", "玉ねぎ=प्याज"}, {"ja", "ne", "ガムテープはどこですか。", ""},
+            {"ja", "ne", "etcカードが投入されました。", "etcカード=ETC कार्ड"}, {"ja", "vi", "ETCカードを入れてください。", "ETCカード=thẻ ETC"}, {"ja", "ne", "鉛筆、ペンetc", ""},
+            {"ja", "ne", "歩かないように言われました。", "歩かない=नहिँड्नु"}, {"ne", "ja", "मही पिउनुहुन्छ?", "मही=バターミルク"}, {"vi", "ja", "Tôi hết hơi rồi.", "hết hơi=息が切れる"}, {"vi", "ja", "Bánh xe hết hơi rồi.", ""},
+            {"ja", "ne", "1人にしてください。", "1人にして=मलाई एक्लै छोड्नु"}, {"ja", "ne", "父を1人にしてください。", ""}, {"ja", "ne", "彼はコックです。", "コック=कुक"}, {"ja", "ne", "ガスのコックを閉めます。", ""},
+            {"vi", "ja", "Lấy đường giúp tôi.", "đường=砂糖"}, {"vi", "ja", "Giảm đường huyết.", "đường huyết=血糖値"}, {"vi", "ja", "Bà đo đường huyết chưa?", "đường huyết=血糖値"}, {"vi", "ja", "Hết đường rồi.", "đường=砂糖"}, {"vi", "ja", "Tôi lạc đường rồi.", ""},
+            {"vi", "ja", "Cho ít hành thôi.", "hành=ねぎ"}, {"vi", "ja", "Cho hành khách lên xe.", ""}, {"vi", "ja", "Tắt đài đi.", "đài=ラジオ"}, {"vi", "ja", "Đài truyền hình Nhật Bản.", ""},
+            {"vi", "ja", "Tôi mới mổ ruột thừa.", "mổ ruột thừa=虫垂の手術"}, {"vi", "ja", "Tôi bị viêm ruột thừa.", "viêm ruột thừa=虫垂炎"},
+            {"vi", "ja", "Mạch của bà nhanh quá.", "Mạch=脈"}, {"vi", "ja", "Nhịp thở của bà hơi nhanh.", "Nhịp thở=呼吸数"}, {"ne", "ja", "नाडी छिटो चलिरहेको छ।", "नाडी=脈"},
+            {"ne", "ja", "हजुरको चिनी बढी छ।", "चिनी=血糖値"}, {"ne", "ja", "चियामा चिनी राख्नुहोस्।", ""}, {"ne", "ja", "तौल नाप्नुहोस्।", "तौल=体重"}, {"vi", "ja", "Món này là mạch nha.", ""},
             {"ja", "ne", "", ""},
         };
         for (String[] p : terms) eq(hints(p[0], p[1], p[2]), p[3], "hint " + p[0] + ">" + p[1] + " " + p[2]);
@@ -631,10 +644,57 @@ public class FixedExpressionsTest {
             {"vi", "Bác lại đây ngồi ạ.", "Bác hãy đến đây ngồi ạ."}, {"vi", "Lại đây nào.", "Hãy đến đây nào."}, {"vi", "Cháu lại đây bà bảo.", "Cháu hãy đến đây, bà có chuyện muốn nói."}, {"vi", "Mang cáng lại đây nhanh lên!", "Mang cáng lại đây nhanh lên!"},
             {"vi", "Bà bảo cháu lại đây.", "Bà bảo cháu lại đây."},
             {"vi", "Cháu lại đây rồi ạ.", "Cháu lại đây rồi ạ."}, {"vi", "Bác lại đây rồi à?", "Bác lại đây rồi à?"}, {"vi", "Em lại đây để đo huyết áp cho bác ạ.", "Em lại đây để đo huyết áp cho bác ạ."},
-            {"vi", "Bác lại đây lâu chưa ạ?", "Bác đã lại đây lâu chưa ạ?"}, {"vi", "Cháu lại đây với bà nào.", "Cháu hãy đến đây với bà nào."}, {"vi", "Lại đây rồi bác kể cho nghe.", "Hãy đến đây rồi bác kể cho nghe."}, {"vi", "Về thôi, muộn rồi.", "Chúng ta về nhé, muộn rồi."}, {"vi", "Bác đỡ chưa ạ?", "Bác đã thấy đỡ hơn chưa ạ?"}, {"vi", "Bác đỡ em bé nhé.", "Bác đỡ em bé nhé."},
+            {"vi", "Bác lại đây lâu chưa ạ?", "Bác đã lại đây lâu chưa ạ?"}, {"vi", "Cháu lại đây với bà nào.", "Cháu hãy đến đây với bà."}, {"vi", "Lại đây rồi bác kể cho nghe.", "Hãy đến đây rồi bác kể cho nghe."}, {"vi", "Về thôi, muộn rồi.", "Chúng ta về nhé, muộn rồi."}, {"vi", "Bác đỡ chưa ạ?", "Bác đã thấy đỡ hơn chưa ạ?"}, {"vi", "Bác đỡ em bé nhé.", "Bác đỡ em bé nhé."},
             {"ne", "नाउँ लेख्नुहोस्।", "नाम लेख्नुहोस्।"}, {"ne", "बिरामी किन कराई रहनुभएको छ?", "बिरामी किन कराइरहनुभएको छ?"}, {"ne", "कराई तातो छ।", "कराई तातो छ।"},
             {"vi", "Thuốc của bác đây ạ.", "Mời bác, đây là thuốc của bác."}, {"vi", "Đây là thuốc của bác đây.", "Đây là thuốc của bác đây."}, {"vi", "Nhà của ông ở đây.", "Nhà của ông ở đây."},
             {"vi", "Cháu mang thuốc đến cho ông nhé.", "Tôi sẽ mang thuốc đến cho ông nhé."}, {"vi", "Em mang về cho bà nhé.", "Em mang về cho bà nhé."}, {"vi", "Em bưng canh ra cho bà nhé.", "Tôi sẽ mang canh ra cho bà nhé."},
+            {"ja", "同じ月の給料です。", "同じ月の給料です。"}, {"ja", "今の月の家賃を払います。", "今の月の家賃を払います。"}, {"ja", "国では介護保険制度が変わります。", "国では介護保険制度が変わります。"},
+            {"ja", "国では何を食べますか。", "自分の国では何を食べますか。"}, {"ne", "राम, मगर समुदायका हुन्।", "राम, मगर समुदायका हुन्।"},
+            {"vi", "Ăn cơm thôi, cháo thì không.", "Ăn cơm thôi, cháo thì không."}, {"vi", "Ăn cơm thôi, muộn rồi.", "Chúng ta ăn cơm nhé, muộn rồi."},
+            {"vi", "Anh lại đây một lần rồi.", "Anh lại đây một lần rồi."}, {"vi", "Chị lại đây hai lần.", "Chị lại đây hai lần."}, {"vi", "Anh lại đây một chút.", "Anh hãy đến đây một chút."},
+            // spoken negatives (म खान्न, I do not eat), "at what time", "leave me alone"
+            {"ne", "म मासु खान्न।", "म मासु खाँदिनँ।"}, {"ne", "ऊ मासु खान्न।", "ऊ मासु खाँदैन।"}, {"ne", "म यो औषधि लिन्न।", "म यो औषधि लिँदिनँ।"},
+            {"ne", "तिमी किन खान्नौ?", "तिमी किन खाँदैनौ?"}, {"ne", "म त्यहाँ जान्न।", "म त्यहाँ जाँदिनँ।"}, {"ne", "म जान्न चाहन्छु।", "म जान्न चाहन्छु।"},
+            {"ne", "खान्न सक्दिनँ।", "खान्न सक्दिनँ।"}, {"ne", "यसको भाउ कति हो?", "यसको मूल्य कति हो?"}, {"ne", "उनी भाउ खोज्छिन्।", "उनी भाउ खोज्छिन्।"},
+            {"ne", "अबेरसम्म नबस्नुहोस्।", "ढिलासम्म नबस्नुहोस्।"}, {"ne", "दाइको बुढी बिरामी छिन्।", "दाइको श्रीमती बिरामी छिन्।"}, {"ne", "उहाँको बुढी आमा हुनुहुन्छ।", "उहाँको बुढी आमा हुनुहुन्छ।"},
+            {"ne", "कति खेर आउनुहुन्छ?", "कति बजे आउनुहुन्छ?"}, {"ne", "कतिखेरसम्म बस्नुहुन्छ?", "कति बजेसम्म बस्नुहुन्छ?"}, {"ne", "कति पैसा खेर गयो?", "कति पैसा खेर गयो?"},
+            {"ne", "मलाई एक्लै छाडिदेउ!", "मलाई एक्लै छाडिदिनुहोस्!"}, {"ne", "मलाई एक्लै छोडिदिनुस् न।", "मलाई एक्लै छाडिदिनुहोस्।"}, {"ne", "मलाई एक्लै नछोड्नुहोस्।", "मलाई एक्लै नछोड्नुहोस्।"},
+            {"ne", "यिनी को हुन्?", "उनी को हुन्?"}, {"ne", "यिनी मेरी छोरी हुन्।", "यिनी मेरी छोरी हुन्।"}, {"ne", "मैन बत्ती बाल्नुहोस्।", "मैनबत्ती बाल्नुहोस्।"},
+            // the past negative without its last sign (म गइन for म गइनँ, I did not go); of a woman, आइन / खाइन says that she did
+            {"ne", "म हिजो काममा गइन।", "म हिजो काममा गइनँ।"}, {"ne", "मैले औषधि खाइन।", "मैले औषधि खाइनँ।"}, {"ne", "मैले केही खाइन्।", "मैले केही खाइनँ।"},
+            {"ne", "हिजो राति सुतिन।", "हिजो राति सुतिनँ।"}, {"ne", "बुझिन।", "बुझिनँ।"}, {"ne", "अहिलेसम्म केही खाइन।", "अहिलेसम्म केही खाइनँ।"},
+            {"ne", "म त्यहाँ थिइन।", "म त्यहाँ थिइनँ।"}, {"ne", "मैले टाउको ठोक्काइन।", "मैले टाउको ठोक्काइनँ।"}, {"ne", "उनी हिजो आइन।", "उनी हिजो आइन।"},
+            {"ne", "आमा हिजो आइन्।", "आमा हिजो आइन्।"}, {"ne", "सीताले भात खाइन।", "सीताले भात खाइन।"}, {"ne", "मैले दिएको औषधि आमाले खाइन।", "मैले दिएको औषधि आमाले खाइन।"},
+            {"ne", "उनले मलाई बोलाइन।", "उनले मलाई बोलाइन।"}, {"ne", "मैले भर्ना नपाए मर्छु भनेकी थिइन्।", "मैले भर्ना नपाए मर्छु भनेकी थिइन्।"},
+            {"ne", "यदि उनले मैले बच्चा हराएको पत्ता लगाइन् भने भन्नुहोस्।", "यदि उनले मैले बच्चा हराएको पत्ता लगाइन् भने भन्नुहोस्।"}, {"ne", "दिदी भर्खर आइन।", "दिदी भर्खर आइन।"},
+            // fever and its length, "come along", "what is wrong", sugar; then the words of the south and of Nghệ An, with the same letters in other words
+            {"vi", "Sốt 39 độ hai ngày rồi.", "Sốt 39 độ, đã hai ngày rồi."}, {"vi", "Sốt 38 độ hai lần.", "Sốt 38 độ, hai lần."}, {"vi", "Sốt 39 độ.", "Sốt 39 độ."},
+            {"vi", "Đi với chú nào.", "Đi cùng chú nhé."}, {"vi", "Ngồi cạnh bà nào.", "Ngồi cạnh bà nhé."}, {"vi", "Bác đi với chú nào?", "Bác đi với chú nào?"},
+            {"vi", "Sao vậy?", "Có chuyện gì vậy?"}, {"vi", "Bà bị sao vậy?", "Có chuyện gì vậy?"}, {"vi", "Tại sao vậy?", "Tại sao vậy?"},
+            {"vi", "Có sao không bà?", "Có sao không bà?"}, {"vi", "Bà làm gì đó?", "Đang làm gì vậy?"}, {"vi", "Nó làm gì vậy?", "Nó làm gì vậy?"},
+            {"vi", "Anh làm nghề gì?", "Anh làm nghề gì?"}, {"vi", "Bỏ đường cát vào trà đi.", "Cho đường vào trà đi."}, {"vi", "Đừng bỏ đường vào cà phê.", "Đừng cho đường vào cà phê."},
+            {"vi", "Đừng bỏ rau.", "Đừng bỏ rau."}, {"vi", "Ông bỏ thuốc vào năm ngoái.", "Ông bỏ thuốc vào năm ngoái."}, {"vi", "Đừng bỏ thuốc nhé.", "Đừng bỏ thuốc nhé."},
+            {"vi", "Đừng bỏ hành nhé.", "Đừng cho hành nhé."}, {"vi", "Ông ăn gì chưa?", "Ông đã ăn chưa?"}, {"vi", "Bà đã uống gì chưa?", "Bà đã uống nước chưa?"},
+            {"vi", "Sáng nay ông ăn gì?", "Sáng nay ông ăn gì?"}, {"vi", "Bà bị té rồi.", "Bà bị ngã rồi."}, {"vi", "Té nước vào mặt.", "Té nước vào mặt."},
+            {"vi", "Bà ngủ hổng được.", "Bà ngủ không được."}, {"vi", "Tường có lỗ hổng.", "Tường có lỗ hổng."}, {"vi", "Bà mệt hông?", "Bà mệt không?"},
+            {"vi", "Bà đau hông.", "Bà đau hông."}, {"vi", "Bà có đau hông không?", "Bà có đau hông không?"}, {"vi", "Trán có nóng hông.", "Trán có nóng không."},
+            {"vi", "Bà vô nhà đi.", "Bà vào nhà đi."}, {"vi", "Găng tay vô trùng.", "Găng tay vô trùng."}, {"vi", "Ông ngồi một mình, vô cùng buồn.", "Ông ngồi một mình, vô cùng buồn."},
+            {"vi", "Tôi vô công ty rồi.", "Tôi vào công ty rồi."}, {"vi", "Ông cầm vô lăng.", "Ông cầm vô lăng."}, {"vi", "Con vô lại đây.", "Con vào lại đây."},
+            {"vi", "Tôi đọc truyện của Ngụy Vô Tiện.", "Tôi đọc truyện của Ngụy Vô Tiện."}, {"vi", "Ba tôi bị cao huyết áp.", "Bố tôi bị cao huyết áp."}, {"vi", "Tháng ba tôi về nước.", "Tháng ba tôi về nước."},
+            {"vi", "Phòng số ba tôi dọn rồi.", "Phòng số ba tôi dọn rồi."}, {"vi", "Ba người đang chờ.", "Ba người đang chờ."}, {"vi", "Má tôi già rồi.", "Mẹ tôi già rồi."},
+            {"vi", "Má bà bị sưng đỏ.", "Gò má bà bị sưng đỏ."}, {"vi", "Má phải của tôi bị đau.", "Gò má phải của tôi bị đau."}, {"vi", "Má ơi, con về rồi.", "Mẹ ơi, con về rồi."},
+            {"vi", "Anh hai tôi làm thợ điện.", "Anh trai tôi làm thợ điện."}, {"vi", "Chị ba tôi có hai con.", "Chị gái tôi có hai con."}, {"vi", "Hai chị em tôi đi chợ.", "Hai chị em tôi đi chợ."},
+            {"vi", "Bà bị phỏng tay.", "Bà bị bỏng tay."}, {"vi", "Hôm nay có buổi phỏng vấn.", "Hôm nay có buổi phỏng vấn."}, {"vi", "Bà bị mắc xương cá.", "Bà bị hóc xương cá."},
+            {"vi", "Bà mắc bệnh gì?", "Bà mắc bệnh gì?"}, {"vi", "Thuốc này mắc quá.", "Thuốc này đắt quá."}, {"vi", "Bà đi mô rứa?", "Bà đi đâu thế?"},
+            {"vi", "Cái ni là cái chi?", "Cái này là cái gì?"}, {"vi", "Chi phí bao nhiêu?", "Chi phí bao nhiêu?"}, {"vi", "Tay chi dưới bị yếu.", "Tay chi dưới bị yếu."},
+            {"vi", "Bể bơi mở cửa.", "Bể bơi mở cửa."}, {"vi", "Ly bể rồi.", "Ly vỡ rồi."}, {"vi", "Bể nước đầy rồi.", "Bể nước đầy rồi."},
+            {"vi", "Kêu y tá đi.", "Gọi y tá đi."}, {"vi", "Bà kêu đau.", "Bà kêu đau."}, {"vi", "Chuông kêu rồi.", "Chuông kêu rồi."},
+            {"vi", "Thiệt hông?", "Thật không?"}, {"vi", "Bà bị thiệt hại.", "Bà bị thiệt hại."}, {"vi", "Tôi kiếm tiền.", "Tôi kiếm tiền."},
+            {"vi", "Kiếm giúp tôi cái kính.", "Tìm giúp tôi cái kính."}, {"vi", "Chừng nào bà về?", "Khi nào bà về?"}, {"vi", "Đội nón vô.", "Đội mũ vào."},
+            {"vi", "Đội nón lá.", "Đội nón lá."}, {"vi", "Nhà cầu ở đâu?", "Nhà vệ sinh ở đâu?"}, {"vi", "Xíu nữa tôi qua.", "Lát nữa tôi qua."},
+            {"vi", "Chờ một xíu nữa nhé.", "Chờ một xíu nữa nhé."}, {"vi", "Cho nước nóng vô bình thủy.", "Cho nước nóng vào bình thủy."}, {"vi", "Rờ trán coi có nóng hông.", "Sờ trán coi có nóng không."},
+            {"vi", "Bên hông bà có vết bầm.", "Bên hông bà có vết bầm."}, {"vi", "Đàm có lẫn máu.", "Đờm có lẫn máu."}, {"vi", "Cuộc đàm phán đã xong.", "Cuộc đàm phán đã xong."},
+            {"vi", "Bà bị la hoài.", "Bà bị mắng hoài."}, {"vi", "Đừng la bà.", "Đừng mắng bà."}, {"vi", "La hét ầm ĩ.", "La hét ầm ĩ."},
             {"vi", "Bà bưng mặt khóc.", "Bà bưng mặt khóc."}, {"vi", "Bác xúc miệng nhé.", "Bác súc miệng nhé."}, {"vi", "Bác xúc cơm nhé.", "Bác xúc cơm nhé."},
         };
         for (String[] p : source) eq(p[0].equals("ja") ? SourceWords.ja(p[1]) : p[0].equals("ne") ? SourceWords.ne(p[1]) : SourceWords.vi(p[1]), p[2], "source " + p[0] + " " + p[1]);
@@ -709,6 +769,24 @@ public class FixedExpressionsTest {
         book.add("お疲れ様です", "थकाइ लाग्यो होला।", true);
         book.add("気をつけてください", "ध्यान दिनुहोस्।", true);
         for (String[] p : new String[][]{{"お疲れさまです。", "थकाइ लाग्यो होला।"}, {"お疲れさんです", "थकाइ लाग्यो होला।"}, {"気を付けて下さいね。", "ध्यान दिनुहोस्।"}, {"気をつけてくださいよ", "ध्यान दिनुहोस्।"}, {"気をつけています。", null}}) eq(book.lookupJaNe(p[0]), p[1], "phrase " + p[0]);
+        // Nepali as spoken and typed: the usual spelling, then the final mark speech recognition leaves out
+        String[][] written = {
+            {"तपाई कहाँ हिड्दै हुनुहुन्छ", "तपाईं कहाँ हिँड्दै हुनुहुन्छ?"}, {"मान्छेहरु आउदैछन", "मान्छेहरू आउँदैछन्।"}, {"भुईमा नसुत्नुहोस", "भुइँमा नसुत्नुहोस्।"},
+            {"बुवालाई केहि चाहिन्छ कि", "बुबालाई केही चाहिन्छ कि?"}, {"म जादैछु", "म जाँदैछु।"}, {"जादा नखानुहोस्।", "जादा नखानुहोस्।"},
+            // each is a word of its own: to ask / research, only / empty, news / condemnation, context / with
+            {"डाक्टरलाई सोध।", "डाक्टरलाई सोध।"}, {"खालि पेटमा खानुहोस्।", "खालि पेटमा खानुहोस्।"}, {"उहाँको निंदा नगर्नुहोस्।", "उहाँको निंदा नगर्नुहोस्।"}, {"प्रसंग बदल्नुहोस्।", "प्रसंग बदल्नुहोस्।"},
+            {"औषधि कहिले खाने", "औषधि कहिले खाने?"}, {"कहिले काहीँ टाउको दुख्छ", "कहिले काहीँ टाउको दुख्छ।"}, {"झ्याल खोलिदिनुहुन्छ", "झ्याल खोलिदिनुहुन्छ?"}, {"छोराले खाना ल्याइदिनुहुन्छ", "छोराले खाना ल्याइदिनुहुन्छ।"},
+            {"तपाईंलाई चिसो लाग्यो", "तपाईंलाई चिसो लाग्यो?"}, {"मलाई चिसो लाग्यो", "मलाई चिसो लाग्यो।"}, {"आज आइतबार हो नि हैन र", "आज आइतबार हो नि हैन र?"}, {"भोलि पानी पर्छ होला", "भोलि पानी पर्छ होला।"},
+            {"कस्तो राम्रो फूल", "कस्तो राम्रो फूल।"}, {"आमालाई कस्तो छ", "आमालाई कस्तो छ?"}, {"उहाँ कहाँ हुनुहुन्छ भनेर सोध्नुहोस्", "उहाँ कहाँ हुनुहुन्छ भनेर सोध्नुहोस्।"},
+        };
+        for (String[] p : written) eq(PlamoTranslator.written(p[0]), p[1], "written " + p[0]);
+        eq(String.valueOf(NeSpelling.size() > 600), "true", "the spelling table can be read");
+        eq(NeRequests.rewrite("किन गए हुन्छ?"), "किन गए हुन्छ?", "why");
+        for (String[] p : new String[][]{{"家族と過ごしたいです。", "0"}, {"今日はごしたいです。", "1"}}) {
+            List<Glossary.Term> built = new ArrayList<>();
+            built.add(Glossary.Term.hint("ごしたい", "थाकेको"));
+            eq(String.valueOf(FixedTerms.add("ja", "ne", p[0], built).size()), p[1], "glossary hint " + p[0]);
+        }
         // --- end of the survey ---
         eq(String.valueOf(FixedTerms.check() > 300), "true", "every rule can be read");
         List<Glossary.Term> own = new ArrayList<>();
@@ -717,11 +795,13 @@ public class FixedExpressionsTest {
         // the answer checks accept the natural word (a rewrite to 2日後 would ask for a 2 in it)
         eq(JaNeTranslator.validate("पर्सि आउनुहोस्।", "あさって来てください。", java.util.Collections.emptyList(), "ja").toString(), "[]", "check of あさって");
         eq(JaNeTranslator.validate("आधा चक्की दिनुहोस्।", "半錠ください。", java.util.Collections.emptyList(), "ja").toString(), "[]", "check of 半錠");
-        for (String k : new String[]{"jane.jaPhrases", "jane.viWords", "jane.fixedTerms", "jane.neRequests", "jane.sourceWords", "jane.hintSkip"}) System.setProperty(k, "false");
+        for (String k : new String[]{"jane.jaPhrases", "jane.viWords", "jane.fixedTerms", "jane.neRequests", "jane.sourceWords", "jane.hintSkip", "jane.neSpelling", "jane.nePunct", "jane.viDialect"}) System.setProperty(k, "false");
         eq(JaNumberPhrases.apply("再来週"), "再来週", "Japanese off");
         eq(ViNormalizer.forViJa("vào thứ ba"), "vào thứ ba", "Vietnamese off");
         eq(NeRequests.rewrite("झ्याल खोलिदिनु पर्‍यो।"), "झ्याल खोलिदिनु पर्‍यो।", "Nepali requests off");
+        eq(PlamoTranslator.written("तपाई कहाँ"), "तपाई कहाँ", "Nepali spelling and marks off");
         eq(hints("ja", "ne", "明後日"), "", "hints off");
+        eq(ViDialect.standard("Bà bị té rồi."), "Bà bị té rồi.", "Vietnamese dialect off");
         System.out.println(failures == 0 ? "ALL OK" : failures + " FAILED");
         if (failures > 0) System.exit(1);
     }

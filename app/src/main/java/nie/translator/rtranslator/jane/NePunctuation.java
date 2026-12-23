@@ -11,16 +11,22 @@ public final class NePunctuation {
     private NePunctuation() {}
 
     private static final String L = "(?<![\\u0900-\\u0963\\u0966-\\u097F])", R = "(?![\\u0900-\\u0963\\u0966-\\u097F])";
-    // wh-words; के only at the start (elsewhere it is "what"/"that" and also fine as a question marker at the start)
+    // counted on 70,043 subtitle lines without their marks (17,135 of them questions): 90% of the lines marked "?" were questions, 53% of the questions got one
     private static final Pattern QUESTION = Pattern.compile(
-            "^\\s*के" + R + "|" + L + "(कहाँ|किन|कति|कहिले|कसरी|कुन|कस्तो|कसको|कसलाई)" + R + "|" + L + "(हो|छ|हुन्छ)\\s+कि\\s*$|" + L + "होला\\s*$");
-    // an embedded question ("I do not know where to go", "I know how he works"): the wh-word is inside a clause
-    // that a verb of knowing / saying / asking takes; the sentence itself is a statement. A direct question about
-    // knowing starts with के or ends with कि / होला and stays a question.
+            L + "(?:के|कहाँ|कता|किन|कति|कसरी|कुन|कस्तो|कस्ती|कस्ता|कसको|कसलाई|कसले|कोसँग|कतिवटा|कतिजना|केको|केले|कहाँबाट|कहिलेदेखि)" + R
+                    + "|" + L + "कहिले(?!\\s+(?:पनि|काहीँ|काहीं|कहिले))" + R + ".*(?:छ|हो|यो|ला|एको|ने)$"
+                    + "|\\sको\\s+(?:हो|हुन्|हुनुहुन्छ|थियो)$|\\sकि$|चाहनुहुन्छ$"
+                    // खोलिदिन सक्नुहुन्छ, खोलिदिनुहुन्छ (nobody named who does it), खोलिदिनु मिल्छ: a request
+                    + "|दिनु?\\s+(?:सक्नुहुन्छ|मिल्छ)$|^(?!.*ले\\s).*[\\u093F\\u0907\\u094D]दिनुहुन्छ$"
+                    // ... right? (होइन र, हैन त, हो होइन); तपाईंलाई चिसो लाग्यो: are you cold?
+                    + "|\\sर$|(?:हैन|होइन)\\s*त$|हो\\s+(?:हैन|होइन)$|^(?:तपाईं|तपाईँ|हजुर)लाई\\s.*(?:लाग्यो|लाग्छ|दुख्छ|दुख्यो)$");
+    // an embedded question ("I do not know where to go", "tell me what he said") or an exclamation (कस्तो राम्रो फूल, कति मीठो): a statement
+    private static final String NO_VERB = "$(?<!छ|हो|न्|यो|ला|भो)";
     private static final Pattern EMBEDDED = Pattern.compile(
-            L + "(थाहा|भन्ने|पत्ता|सोध|बुझ|सम्झ|बताउ|बताइ|निश्चित)");
-    private static final Pattern DIRECT_MARK = Pattern.compile(
-            "^\\s*के" + R + "|" + L + "(हो|छ|हुन्छ|छैन)\\s+कि\\s*$|" + L + "होला\\s*$");
+            L + "(?:थाहा\\s+(?!छ$)|भन्ने|भनेर|पत्ता|बुझ|बता[उइ](?!नुहुन्छ$)|निश्चित)|" + L + "कस्तो\\s+\\S+" + NO_VERB
+                    + "|" + L + "(?:कति|कस्तो)\\s+(?:न?राम्रो|ठूलो|सुन्दर|मिठो|मीठो|अनौठो|अचम्म|डरलाग्दो|लाजमर्दो|झ्याउ|वाहियात|प्यारो|रमाइलो|दुखदायी|मजा|सस्तो|चिसो|भोक|असल|खुशी)(?:\\s+\\S+)?" + NO_VERB);
+    // के तपाईं ...: a yes/no question, also about knowing and understanding
+    private static final Pattern YES_NO = Pattern.compile("^के\\s+(?:तपाईं|तपाईँ|हजुर|तिमी|म|मैले|हामी|हामीले|यहाँ|यो|त्यो|यसमा|त्यहाँ|कोही)(?:ले|लाई|को|सँग)?\\s(?!.*(?:थाहा\\s+(?!छ$)|भनेर))");
     private static final Pattern HAS_END = Pattern.compile("[।॥?？!！.]\\s*$");
 
     public static String restore(String ne) {
@@ -28,8 +34,7 @@ public final class NePunctuation {
         String t = ne.trim();
         if (t.isEmpty() || HAS_END.matcher(t).find()) return ne;
         if (!t.matches(".*[\\u0900-\\u097F].*")) return ne;   // not Devanagari: leave it
-        boolean question = QUESTION.matcher(t).find()
-                && (DIRECT_MARK.matcher(t).find() || !EMBEDDED.matcher(t).find());
+        boolean question = YES_NO.matcher(t).find() || QUESTION.matcher(t).find() && !EMBEDDED.matcher(t).find();
         return t + (question ? "?" : "।");
     }
 }

@@ -21,19 +21,44 @@ final class SourceWords {
             {Pattern.compile("(?<=^|[。、！？!?\\s「・]|に|は|も|で|の|と|けど)(?<!牛の|豚の)たん(?=(?:が|を|は|も)(?:出|で|から|絡|吸|切|き|つま|詰|多|少|た|溜|ひ|あ|な|取|と|よく))"
                     + "|(?<=黄色い|白い|粘い|ねばい|固い|硬い|かたい|赤い|茶色い|緑色の|黄色の)たん(?=[がをはもので])|(?<=^|[。、！？!?\\s「・]|に|は|も|で|の|と|けど)(?<!牛の|豚の)たん(?=の(?:色|量|吸引|切れ|からみ|絡み|回数)|吸引)"), "痰"},
             {Pattern.compile("トロミ"), "とろみ"},
-            {Pattern.compile("(?<![\\p{IsHan}0-9０-９かカヶケ]|ひと|ふた|この|その|あの|どの|ある|前の|次の|別の|最初の|最後の)月の(?=費用|利用料|料金|支払|給料|収入|食費|電気代|水道代|ガス代|家賃|回数|負担|予算|生活費|お?小遣い|保険料|手取り)"), "毎月の"},
+            {Pattern.compile("(?<![\\p{IsHan}0-9０-９かカヶケ]|ひと|ふた|この|その|あの|どの|ある|前の|次の|別の|最初の|最後の|今の|同じ|違う)月の(?=費用|利用料|料金|支払|給料|収入|食費|電気代|水道代|ガス代|家賃|回数|負担|予算|生活費|お?小遣い|保険料|手取り)"), "毎月の"},
             {Pattern.compile("(?<=" + HAN_KANA + ")でございます(?!か)"), "です"},
             // 私に捕まってください: hold on to me (not arrested)
             {Pattern.compile("(?<!警察|警官|お巡りさん|おまわりさん|刑事|犯人|泥棒|敵|鬼)に捕まって(?=ください|下さい|いて(?:ください|下さい|ね|もら)|もら[えっい]|ね|よ)"
                     // 店員に捕まって、怒られた: caught; only what one holds on to may be followed by anything
                     + "|(?<=私|わたし|わたくし|僕|ぼく|俺|おれ|ここ|こっち|こちら|そこ|これ|それ|手すり|手摺り|手摺|柵|バー|棒|杖|歩行器|腕|肩|手|首|体|からだ|背中|椅子|いす|壁|ロープ|紐|ひも|つり革|吊革|取っ手)に捕まって"), "につかまって"},
             // 国では, 国に帰る: the speaker's own country, not "this country"
-            {Pattern.compile("(?<=^|[。、！？!?\\s「]|は、?)国(?=では|で(?:看護|介護|働|大学|勉強|結婚|先生)|に(?:帰|電話|送金|いる|います)|の(?:家族|両親|母|父|料理|食べ物|言葉|友達|祭))"), "自分の国"},
+            {Pattern.compile("(?<=^|[。、！？!?\\s「]|は、?)国(?=では|で(?:看護|介護|働|大学|勉強|結婚|先生)|に(?:帰|電話|送金|いる|います)|の(?:家族|両親|母|父|料理|食べ物|言葉|友達|祭))(?![^。、！？!?]{0,20}(?:制度|法律|政策|予算|補助|助成|基準|方針|決ま|決め|定め))"), "自分の国"},
     };
 
-    private static final String LETTER = "[\\u0900-\\u0963\\u0966-\\u097F\\u200D]", START = "(?<!" + LETTER + ")", END = "(?!" + LETTER + ")";
+    private static final String LETTER = "[\\u0900-\\u0963\\u0966-\\u097F\\u200D]", START = "(?<!" + LETTER + ")", END = "(?!" + LETTER + ")", LAST = "\\s*(?:[।.!?,]|$|(?:है|नि|त|रे|भने|होला|तर|किनभने)" + END + "|भन)";
     private static final String SWELLS = "(?:खुट्टा|गोडा|हात|घुँडा|घुंडा|गाला|आँखा|अनुहार|गिजा|औँला|औंला|पैताला|कुर्कुच्चा|ओठ|जोर्नी|काँध|घाँटी|जीउ|शरीर)(?:मा|हरू|हरु)?";
+    // म हिजो काममा गइन (I did not go; written गइनँ) lost its last sound sign in most typed text and was read as "I went"; उनी गइन् is "she went"
+    private static final String PAST = START + "न?(?:(?:गर|देख|सुन|भन|बोल|सुत|बस|उठ|हिँड|हिड|दौड|लड|भेट|चिन|बुझ|बिर्स|सम्झ|राख|किन|बेच|पढ|लेख|सिक|सक|पर्ख|कुर|खोल|छोड|छाड|समात|तान|हार|जित|हाँस|टेर|मान|मार|काट|फाल|फर्क|पुग|पस|निस्क|चढ|ओर्ल|घुम|खेल|नाच|तिर|माग|सोध|खोज|हेर|जाँच|नाप|फेर|सोच|रोज|छान|रोक|भाग|बाँच|चोर|चाह|जान|झर|डुल|लुक|थाक|भोग)ि"
+            + "|(?:खा|पि|ग|आ|पा|दि|लि|थि|भ|रो|गा|छु|धु|नुहा|पका|ल्या|पठा|बना|देखा|सिका|बता|सुना|सुता|लगा|हरा|जिता|लुका|रिसा|निदा|चला|बिता|फर्का|हटा|बचा|भेटा|कमा|बजा|डरा|गुमा|जगा|उठा|खुवा|पिया|हिर्का|ठोक्का|घटा|बढा|मिला|सजा|बुझा|सुका|छुटा|छुट्या)इ)न";
+    private static final String CLAUSE = "[^।.!?,\\n]", SHE = START + "(?:(?:उनी|तिनी|यिनी|आमा|दिदी|बहिनी|छोरी|भाउजू|भाउजु|काकी|फुपू|हजुरआमा|सासू|बुहारी|श्रीमती|बुढी|केटी|महिला|नर्स|साथी|डाक्टर|को|कोही)" + END + "|" + LETTER + "+(?<!" + START + "(?:मै|पहि|अहि|कहि|ऐ)|कारण|दुखाइ|डर|रोग|औषधि|चिन्ता|आवाज|गर्मी|जाडो|चिसो|ज्वरो|खोकी|थकाइ)ले" + END + ")",
+            STOPS = "(?=\\s*(?:[।.!?,]|$)|\\s+(?:तर|किनभने|अनि|भने|नि|है|त|होला)" + END + ")";
+    private static final String FIRST = "(?:हिजो|आज|अस्ति|राति|बिहान|दिउँसो|बेलुका|साँझ|अहिले|अहिलेसम्म|अझै|अझैसम्म|केही|केहि|कतै|कहिल्यै|राम्ररी|राम्रोसँग|खाना|भात|औषधि|पानी|चिया|फोन|कुरा|पैसा|चाबी|काम|बिदा|टिकट|समय|थाहा|यसपालि|यसपाली|किन|" + LETTER + "+(?:लाई|मा|बाट|सँग|सम्म|देखि)|(?:खान|जान|आउन|गर्न|भन्न|सुत्न|हेर्न|सुन्न|उठ्न|हिँड्न|बोल्न|भेट्न|दिन|लिन|पिउन|किन्न|पढ्न|लेख्न|बुझ्न|बस्न|निदाउन|सहन|चिन्न|सम्झन|सम्झिन))";
     private static final Object[][] NE = {
+            {Pattern.compile("(" + START + "(?:म|मैले)" + END + "(?:(?!" + SHE + ")" + CLAUSE + "){0,120}?" + PAST + ")" + STOPS), "$1ँ"},
+            {Pattern.compile("((?:^|(?<=[।.!?,\\n]))(?:(?!" + SHE + ")" + CLAUSE + "){0,60}?" + START + "मैले" + END + "(?:(?!" + SHE + "|" + START + "(?:पर्छ|पर्‍यो|छ|छन्|हो|कि)" + END + ")" + CLAUSE + "){0,120}?" + PAST + "(?<!थिइन))्" + STOPS), "$1ँ"},
+            {Pattern.compile("((?:^|(?<=[।.!?,\\n]))\\s*(?:" + FIRST + END + "(?:(?!" + SHE + ")" + CLAUSE + "){0,100}?)?" + PAST + ")" + STOPS), "$1ँ"},
+            // म मासु खान्न (I do not eat meat) was read as "I eat meat"; ऊ खान्न: he does not. जान्न is also "to know" before another verb
+            {Pattern.compile("((?:^|(?<=[।.!?,\\n]))(?:(?!" + START + "(?:म|मैले|हामी|हामीले)" + END + ")[^।.!?,\\n]){0,80}?" + START + "(?:ऊ|को|कोही|बच्चा|छोरा|छोरी|भाइ|बहिनी|बिरामी|साथी)" + END + "(?:(?!" + START + "म" + END + ")[^।.!?,\\n]){0,60}?" + START + "(?:खा|ला|लि|जा(?=न्न" + LAST + ")))न्न" + END), "$1ँदैन"},
+            {Pattern.compile(START + "(खा|ला|लि|जा(?=न्न" + LAST + "))न्न[ँं]?" + END + "(?!\\s+सक)"), "$1ँदिनँ"},
+            {Pattern.compile(START + "(खा|जा|ला|लि)न्नौ([ँं]?)" + END), "$1ँदैनौ$2"},
+            {Pattern.compile(START + "भाउ(?=(?:को|मा|ले)?" + END + ")(?!\\s+खोज)"), "मूल्य"},   // यसको भाउ कति हो?: read as a space
+            {Pattern.compile(START + "अबेरसम्म" + END), "ढिलासम्म"},
+            // कति खेर आउनुहुन्छ?: at what time; खेर is also "wasted"
+            {Pattern.compile("(?<=" + START + "(?:औषधि|दवाई)\\s)(?:कतिखेर|कति\\s+खेर)" + END), "कहिले"},
+            {Pattern.compile(START + "(?:कतिखेर|कति\\s+खेर(?!\\s+(?:गयो|गएको|फाल)))(?=(?:सम्म|देखि|तिर|को)?" + END + "[^।.!?,\\n]*\\?)"), "कति बजे"},
+            {Pattern.compile(START + "(?:कतिखेर|कति\\s+खेर(?!\\s+(?:गयो|गएको|फाल)))(?=(?:सम्म|देखि|तिर|को)?" + END + ")"), "कहिले"},
+            // मलाई एक्लै छाडिदेउ: leave me alone; most spellings were read as "do not leave me alone"
+            {Pattern.compile(START + "एक्लै\\s+(?:छोड|छाड)(?:ि(?:देउ|देऊ|दिनुस्|दिनुहोस्)|्नुहोस्|्नुस्)" + END + "(?:\\s+न" + END + ")?"), "एक्लै छाडिदिनुहोस्"},
+            {Pattern.compile("(?<=" + START + "सँगै\\s)(?:लाँदिनँ|लाँदिन|लान्न[ँं]?)" + END), "लैजाँदिनँ"},   // I will not take him along
+            {Pattern.compile(START + "यिनी(?=\\s+को\\s+हुन्" + END + ")"), "उनी"},
+            {Pattern.compile(START + "मैन\\s+बत्ती"), "मैनबत्ती"},
+            {Pattern.compile("(?<=" + START + "(?:तपाईंको|तपाईंकी|उसको|उसकी|उनको|उनकी|उहाँको|उहाँकी|दाइको|दाइकी|भाइको|भाइकी|छोराको|छोराकी)\\s)बुढी(?!\\s+(?:आमा|मान्छे|महिला|आइमाई|भइ|भए|हुँ|र\\s+बुढा))" + END), "श्रीमती"},   // his wife; बुढी is also an old woman
             {Pattern.compile(START + "सिद्धि(?=यो|एको|एका|एछ|एर|एपछि|सक्|न\\s+(?:लाग|आँट))"), "सकि"},
             {Pattern.compile("(?<=" + START + SWELLS + "\\s(?:धेरै\\s|अलि\\s|अलिअलि\\s|निकै\\s|पनि\\s|दुवै\\s|किन\\s|एकदम\\s|फेरि\\s|झन्\\s|अझै\\s|बिहानै\\s|आज\\s)?)सुनि(?=यो|एको|एका|एछ|न्छ|एर)"), "सुन्नि"},
             {Pattern.compile(START + "आधा\\s*(?:केजी|के\\.\\s*जी\\.?|किलोग्राम|किलो)(?!मिटर)"), "500 ग्राम"},
@@ -44,24 +69,45 @@ final class SourceWords {
             {Pattern.compile(START + "नाउँ(?=(?:को|मा|ले|हरू|हरु|पछि|समेत|सहित)?" + END + ")"), "नाम"},
             // तपाईंको नाउ: the name; नाउ is also a barber
             {Pattern.compile("(?<=" + START + "(?:मेरो|हाम्रो|आफ्नो|तिम्रो|उसको|कसको|" + LETTER + "{1,12}को)\\s)नाउ" + END + "|" + START + "नाउ(?=\\s+(?:के|लेख|भन|बता|राख|सोध|बोला|बिर्स|दर्ता))"), "नाम"},
-            {Pattern.compile("(?<=[,;]\\s?)मगर(?=\\s)"), "तर"},   // but; मगर is also a family name
+            {Pattern.compile("(?<=[,;]\\s?)मगर(?=\\s)(?!\\s+(?:समुदाय|जाति|जनजाति|भाषा|परिवार|थर|संस्कृति|दाइ|दाजु|भाइ|दिदी|बहिनी|सर|जी|हो|हुन्))"), "तर"},   // but; मगर is also a family name
             {Pattern.compile("(?<=" + START + "(?:ओछ्यान|बेड|तन्ना|भुइँ|भुईं|बाटो|जमिन|डसना)\\s)सम्म(?=\\s+(?:पार|बनाउ|गर))"), "समतल"},   // level, elsewhere "until"
     };
 
     // Vietnamese: the words that begin and end a sentence, whoever speaks
-    private static final String OPEN = "(?<=^|[.!?,\\n]\\s?|(?<!\\p{L})ơi,?\\s)", CLOSE = "(?=\\s*(?:[.!…]|$))", W = "(?!\\p{L})", ELDER = "(?:bác|ông|bà|cụ)", OTHERS = "(?:bác|ông|bà|cụ|cô|chú|anh|chị|bạn|mọi người|các (?:bác|anh|chị|bạn|em|cháu|cụ))";
+    static final String OPEN = "(?<=^|[.!?,\\n]\\s?|(?<!\\p{L})ơi,?\\s)", CLOSE = "(?=\\s*(?:[.!…]|$))", W = "(?!\\p{L})", ELDER = "(?:bác|ông|bà|cụ)", OTHERS = "(?:bác|ông|bà|cụ|cô|chú|anh|chị|bạn|mọi người|các (?:bác|anh|chị|bạn|em|cháu|cụ))";
     private static final String TOGETHER = "(?:cùng )?(?:đi (?:rửa|vệ sinh|nhà vệ sinh|toilet|tắm|dạo|ngủ|ăn|uống|bộ|khám|chơi)|tắm|dậy|ngồi dậy|đứng dậy|đứng lên|nằm xuống|ngủ|ăn|uống|thay|chuyển sang|ra (?:ngoài|vườn|sân)|vào (?:phòng|nhà)"
             + "|lên (?:giường|xe|phòng)|xuống (?:giường|xe|nhà)|đánh răng|rửa (?:mặt|tay|chân)|súc miệng|tập|hít|thở|hát|chơi)" + W;
-    private static final String CAME = "\\s+(?:rồi(?:\\s+(?:ạ|à|á|hả|nè|này|đấy|đó|nhé|nha|bác|ông|bà|cụ|cô|chú|anh|chị|ơi))*\\s*(?:[.!?,…]|$)|(?:à|á|hả|nữa|chưa|từ|lúc|hôm|mỗi|thường|mấy|bao|lâu|bằng|làm gì|có (?:việc|chuyện) gì)" + W + ")"
+    private static final String CAME = "\\s+(?:rồi(?:\\s+(?:ạ|à|á|hả|nè|này|đấy|đó|nhé|nha|bác|ông|bà|cụ|cô|chú|anh|chị|ơi))*\\s*(?:[.!?,…]|$)|(?:à|á|hả|nữa|chưa|từ|lúc|hôm|mỗi|thường|mấy|bao|lâu|bằng|làm gì|(?:một|hai|ba|bốn|năm|nhiều|vài|\\d+) lần|có (?:việc|chuyện) gì)" + W + ")"
             + "|(?![^.!?\\n]*(?<!\\p{L})(?:được không|nhé|nha|nhá)(?!\\p{L}))[^.!?\\n]*\\?";
+    private static final String B = "(?<!\\p{L})", COUNT = "một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|mấy|vài|\\d+", WHO = "(?:ông|bà|cô|chú|bác|anh|chị|em|mẹ|bố|ba|má|cháu|tôi)";
+    private static final String SPICE = "(?:đường|muối|nước mắm|tiêu|ớt|hành|tỏi|ngò|mì chính|đá|gừng)", FOOD = "(?:" + SPICE + "|rau|sữa|chanh|bột|dầu|trứng|thịt|cá|gia vị)";
     private static final Object[][] VI = {
+            // sốt 39 độ hai ngày rồi: read as 39.25 degrees
+            {words("(" + B + "sốt [^.!?,;\\n]{0,25}?(?:độ|°)(?: ?C" + W + ")?(?: rưỡi)?) (?=(?:" + COUNT + ") (?:ngày|hôm|đêm|tiếng|giờ|tuần|bữa|tháng)" + W + "(?! (?:trước|sau|tới)" + W + "))"), "$1, đã "},
+            {words("(" + B + "sốt [^.!?,;\\n]{0,25}?(?:độ|°)(?: ?C" + W + ")?(?: rưỡi)?) (?=(?:" + COUNT + ") (?:lần|(?:ngày|hôm|tuần|tháng) trước)" + W + ")"), "$1, "},
+            // đi với chú nào: come along, not "which uncle"
+            {words(B + "đi với (" + WHO + ")(?: nào| nhé| nha)(?=\\s*[.!…])"), "đi cùng $1 nhé"},
+            {words("((?:lại|đến) đây với " + WHO + ")(?: nào| nhé| nha)(?=\\s*[.!…])"), "$1"},
+            {words("(?<=" + B + "(?:với|cạnh|bên|cùng) " + WHO + ") nào(?=\\s*[.!…])"), " nhé"},
+            // lấy cho bà ly nước: a glass of water; read as "pour the sake"
+            {words("(?<=" + B + "(?:cho|giúp) (?:ông|bà|cụ|bác|cô|chú|anh|chị|em|tôi|mẹ|bố|cháu|con) )(?=(?:ly|cốc|chén|tô|bát|tách) (?:nước|trà|sữa|cháo|cà phê|cơm|canh|súp|phở)" + W + ")"), "một "},
+            // sao vậy?: what is wrong; read as "how was it"
+            {words(OPEN + "(?:" + OTHERS + " |em |con |cháu )?(?:bị )?sao (?:vậy|thế)(?: " + OTHERS + "| ạ)?(?=\\s*\\?)"), "có chuyện gì vậy"},
+            {words(OPEN + "(?:" + OTHERS + " |em |con |cháu )?(?:đang )?làm (?:cái )?gì (?:vậy|thế|đó|đấy)(?: " + OTHERS + "| ạ)?(?=\\s*\\?)"), "đang làm gì vậy"},
+            // đường, sugar, is also the road; bỏ ... vào, to put in, was read as to throw away
+            {words(B + "đường cát" + W + "(?! (?:bụi|trắng xóa|trắng xoá))"), "đường"},
+            {words(B + "bỏ(?= (?:\\p{L}+ ){0,2}?" + FOOD + "(?: \\p{L}+)?(?: (?:vào|vô)" + W + "(?! (?:năm|ngày|tháng|lúc|thứ|buổi|dịp|tuần|cuối|đầu|mùa)" + W + ")))"), "cho"},
+            {words("(?<=" + B + "(?:đừng|không) )bỏ(?= " + SPICE + "(?: (?:nhé|nha|nhá|ạ))?\\s*(?:[.!,…]|$))"), "cho"},
+            // ông ăn gì chưa?: has he eaten; read as "what did he eat"
+            {words("(?<=" + B + "ăn) gì(?= chưa" + W + ")"), ""},
+            {words("(?<=" + B + "uống) gì(?= chưa" + W + ")"), " nước"},
             // bưng, to carry a bowl or tray; bưng mặt, tai, miệng: to cover
             {words("bưng(?= (?!(?:bít|tai|mắt|miệng|mặt|biền)" + W + ")\\p{L})"), "mang"},
             {words("xúc(?= miệng" + W + ")"), "súc"},
             // ăn cơm thôi bác ơi: called at the end, it is lost or read as somebody else
             {words("(?<=\\p{L})(?<!chào|ơn|gọi|kêu),?\\s+(?:bác|ông|bà|cụ|cô|chú|anh|chị|mẹ|bố|ba|má|mọi người) ơi(?=\\s*(?:[.!?…]|$))"), ""},
             // thôi: "let us", not "only"
-            {words(OPEN + "(ăn(?: cơm| sáng| trưa| tối)?|uống thuốc|dậy(?: ăn (?:sáng|cơm))?|về(?: nhà)?|ngủ|nghỉ|tắm|làm(?: việc)?|học(?: bài)?|bắt đầu|đi(?: ngủ| tắm| ăn(?: cơm)?| làm| về)?) thôi(?: nào| nhé| ạ)?(?=\\s*(?:[.!…]|$|,(?!\\s*(?:không|chứ|đừng|chưa|chẳng)" + W + ")))"), "chúng ta $1 nhé"},
+            {words(OPEN + "(ăn(?: cơm| sáng| trưa| tối)?|uống thuốc|dậy(?: ăn (?:sáng|cơm))?|về(?: nhà)?|ngủ|nghỉ|tắm|làm(?: việc)?|học(?: bài)?|bắt đầu|đi(?: ngủ| tắm| ăn(?: cơm)?| làm| về)?) thôi(?: nào| nhé| ạ)?(?=\\s*(?:[.!…]|$|,(?!\\s*(?:không|chứ|đừng|chưa|chẳng|\\S+(?: \\S+)? thì (?:không|chưa|đừng|thôi))" + W + ")))"), "chúng ta $1 nhé"},
             // thuốc của bác đây ạ: here you are, not "you have it"
             {words(OPEN + "(?!đây" + W + "|đó" + W + "|kia" + W + ")((?:\\p{L}+\\s+){1,4})của (" + ELDER + ") đây(?: rồi)?(?: ạ| này| nhé)?" + CLOSE), "mời $2, đây là $1của $2"},
             // em bưng nước ra cho bà nhé: the speaker does it
@@ -88,15 +134,15 @@ final class SourceWords {
             {words("(?<=đến đây) , "), ", "},
     };
 
-    private static Pattern words(String regex) { return Pattern.compile(regex, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE); }
+    static Pattern words(String regex) { return Pattern.compile(regex, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE); }
 
     static String ja(String text) { return apply(JA, text); }
 
     static String ne(String text) { return apply(NE, text); }
 
-    static String vi(String text) { return apply(VI, text); }
+    static String vi(String text) { return apply(VI, ViDialect.standard(text)); }
 
-    private static String apply(Object[][] rules, String text) {
+    static String apply(Object[][] rules, String text) {
         if (text == null || text.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.sourceWords", "true"))) return text;
         String t = text;
         for (Object[] r : rules) t = anew((Pattern) r[0], t, (String) r[1]);
