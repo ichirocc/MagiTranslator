@@ -102,6 +102,12 @@ public class Translator extends NeuralNetworkApi {
     private GuiMessage lastInputText;
     @Nullable
     private GuiMessage lastOutputText;
+    /** magi.441: lastInputText was read from a photo: translated line by line, also after a correction (main thread) */
+    private boolean inputFromPhoto = false;
+
+    public void setInputFromPhoto(boolean fromPhoto) { inputFromPhoto = fromPhoto; }
+
+    public boolean isInputFromPhoto() { return inputFromPhoto; }
     /** magi.214: ja->ne turns Nano translated while there was no PLaMo yet; given to it when it is made */
     private final java.util.List<String[]> pendingJaNeTurns = new java.util.ArrayList<>();
     private volatile long currentResultID = 0;   //magi.177: taken only through incrementCurrentResultID() (synchronized)
@@ -1502,13 +1508,19 @@ public class Translator extends NeuralNetworkApi {
         }
         //both on the main thread only: the listeners below are called there
         final int[] left = {toTranslate.size()}, failed = {0};
+        final int[][] missing = {null};   //a line needed a model that is not installed: told once, at the end
         for (final int index : toTranslate) {
             translate(lines.get(index), languageInput, languageOutput, beamSize, false, Global.RTranslatorMode.TEXT_TRANSLATION_MODE, new TranslateListener() {
                 @Override
                 public void onTranslatedText(String textToTranslate, String translatedText, @Nullable String[] synonyms, long resultID, boolean isFinal, ResultType resultType, CustomLocale inputLanguage, CustomLocale outputLanguage) {
                     results[index] = translatedText == null ? "" : translatedText;
                     if (isFinal) left[0]--;
+                    lineDone();
+                }
+
+                private void lineDone() {
                     notifyLines(text, results, id, left[0] == 0, languageInput, languageOutput);
+                    if (left[0] == 0 && missing[0] != null) notifyError(missing[0], 0);
                 }
 
                 @Override
@@ -1516,14 +1528,15 @@ public class Translator extends NeuralNetworkApi {
                     left[0]--;
                     failed[0]++;
                     int reason = reasons != null && reasons.length > 0 ? reasons[0] : ErrorCodes.ERROR_EXECUTING_MODEL;
-                    if (failed[0] == toTranslate.size() || reason == ErrorCodes.ERROR_MISSING_MADLAD
-                            || reason == ErrorCodes.ERROR_LANGUAGE_NOT_SUPPORTED || reason == ErrorCodes.ERROR_OUT_OF_MEMORY) {
-                        cancelTranslations(Global.RTranslatorMode.TEXT_TRANSLATION_MODE);   //the other lines would fail the same way
+                    if (failed[0] == toTranslate.size() || reason == ErrorCodes.ERROR_OUT_OF_MEMORY) {
+                        cancelTranslations(Global.RTranslatorMode.TEXT_TRANSLATION_MODE);   //out of memory: the other lines would fail too
                         notifyError(reasons, value);
                         return;
                     }
+                    //a missing Madlad concerns this line alone: PLaMo translates the others without it
+                    if (reason == ErrorCodes.ERROR_MISSING_MADLAD || reason == ErrorCodes.ERROR_LANGUAGE_NOT_SUPPORTED) missing[0] = reasons;
                     results[index] = lines.get(index);
-                    notifyLines(text, results, id, left[0] == 0, languageInput, languageOutput);
+                    lineDone();
                 }
             });
         }

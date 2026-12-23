@@ -38,6 +38,15 @@ public class PhotoLinesTest {
         eq(join(block("---", "", "受付")), "受付", "lines without a letter or digit are left out");
         eq(join(Arrays.asList(new PhotoLines.Line("本日は休業いたしますので", 100, 0, 120, 240), new PhotoLines.Line("ご注意ください", 70, 0, 90, 140))),
                 "本日は休業いたしますのでご注意ください", "vertical writing: a full column goes on");
+        eq(join(block("チキン南蛮定食 980円", "サバの味噌煮定食 850円", "日替わり定食 700円")), "チキン南蛮定食 980円\nサバの味噌煮定食 850円\n日替わり定食 700円", "a menu stays apart");
+        eq(join(block("営業時間のお知らせ", "平日 9時〜17時", "土曜 9時〜12時")), "営業時間のお知らせ\n平日 9時〜17時\n土曜 9時〜12時", "a heading as wide as its block");
+        eq(join(block("関係者以外立入禁止", "火気厳禁")), "関係者以外立入禁止\n火気厳禁", "a sign with one long line");
+        eq(join(block("ここに自転車を", "止めないで", "ください")), "ここに自転車を止めないでください", "a narrow sign: lines ending in a particle go on");
+        eq(join(block("お車でお越しの方は裏の駐車場をご利", "用ください")), "お車でお越しの方は裏の駐車場をご利用ください", "a word cut between two kanji");
+        eq(join(Arrays.asList(new PhotoLines.Line("本日は休業いたしますのでご注意くだ", 100, 0, 120, 340), new PhotoLines.Line("さい", 70, 0, 90, 40))),
+                "本日は休業いたしますのでご注意ください", "vertical writing: a last column of two characters");
+        eq(join(Arrays.asList(new PhotoLines.Line("本日は休業いたしますのでご注意くださ", 100, 0, 120, 360), new PhotoLines.Line("い", 70, 0, 90, 20))),
+                "本日は休業いたしますのでご注意ください", "vertical writing: a last column of one character");
         eq(join(), "", "no block");
         eq(String.join("|", PhotoLines.split("一\n\n 二 \r\n三")), "一|二|三", "split");
         eq("" + PhotoLines.split(null).size(), "0", "split null");

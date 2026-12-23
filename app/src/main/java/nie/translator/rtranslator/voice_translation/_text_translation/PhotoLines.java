@@ -10,8 +10,13 @@ import java.util.List;
  * sentence.
  */
 public final class PhotoLines {
-    /** A shorter line is never taken as wrapped: signs and lists have short lines of the same width. */
+    /** A shorter line is taken as wrapped only after a particle: signs and lists have short lines of the same width. */
     static final int MIN_WRAPPED_CHARS = 8;
+    /** A full line this long is running text, whatever it ends with (a word may be cut between two kanji). */
+    static final int RUNNING_TEXT_CHARS = 16;
+    private static final String PARTICLES = "をはがにでてのと、";
+    /** Endings after which a new line is a new item, although nothing marks the end. */
+    private static final String[] FINISHED = {"です", "ます", "ました", "ません", "ください", "下さい", "お知らせ", "お願い", "ご案内", "円"};
     private static final String SENTENCE_END = "。．！？!?";
     private static final String BULLETS = "・●○◎■□◆◇▶►※★☆•‣-－*＊①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳";
 
@@ -61,10 +66,22 @@ public final class PhotoLines {
         return String.join("\n", out);
     }
 
-    /** {@code next} goes on with the sentence of {@code line}: the line was full (it reached the edge of its block). */
+    /**
+     * {@code next} goes on with the sentence of {@code line}: the line was full (it reached the edge of its block) and
+     * its text is unfinished. The width alone says nothing: the widest line of a menu reaches the edge too.
+     */
     private static boolean continues(Line line, Line next, int blockRight, int blockBottom) {
-        if (line.text.length() < MIN_WRAPPED_CHARS || line.vertical() != next.vertical()) return false;
-        if (SENTENCE_END.indexOf(line.text.charAt(line.text.length() - 1)) >= 0 || startsItem(next.text)) return false;
+        //a last column of one or two characters is not taller than wide: its shape says nothing
+        if (line.vertical() != next.vertical() && !(line.vertical() && next.text.length() <= 2)) return false;
+        char last = line.text.charAt(line.text.length() - 1), first = next.text.charAt(0);
+        if (SENTENCE_END.indexOf(last) >= 0 || Character.isDigit(last) || startsItem(next.text)) return false;
+        for (String end : FINISHED) if (line.text.endsWith(end)) return false;
+        if (line.text.length() < MIN_WRAPPED_CHARS) {
+            if (PARTICLES.indexOf(last) < 0) return false;
+        } else if (line.text.length() < RUNNING_TEXT_CHARS && last != '、' && !hiragana(last) && !hiragana(first)
+                && !(latinWordChar(last) && latinWordChar(first))) {
+            return false;
+        }
         int charSize = line.vertical() ? line.right - line.left : line.bottom - line.top;
         int gap = line.vertical() ? blockBottom - line.bottom : blockRight - line.right;
         return gap <= charSize * 2;   //the last character may be moved to the next line (。 or a bracket)
@@ -78,6 +95,10 @@ public final class PhotoLines {
         if (i == digits || i - digits > 2 || i >= s.length()) return false;
         if (".．".indexOf(s.charAt(i)) >= 0) return i + 1 >= s.length() || !Character.isDigit(s.charAt(i + 1));   //not 1.5
         return ")）".indexOf(s.charAt(i)) >= 0;
+    }
+
+    private static boolean hiragana(char c) {
+        return Character.UnicodeScript.of(c) == Character.UnicodeScript.HIRAGANA;
     }
 
     private static boolean latinWordChar(char c) {

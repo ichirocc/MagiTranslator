@@ -105,8 +105,6 @@ public class TranslationFragment extends Fragment {
     /** counts the photos read: a result of an older number is not shown (cleared, or another photo since) */
     private int photoNumber = 0;
     private boolean photoReading = false;
-    /** the input came from a photo: its lines are translated one by one, also after the user corrected them */
-    private boolean inputFromPhoto = false;
     private static final int synonymsTopMargin = 4;
 
     //animations
@@ -298,7 +296,7 @@ public class TranslationFragment extends Fragment {
                 //text back after the fields were emptied
                 outputCleared = true;
                 dropPhoto();
-                inputFromPhoto = false;
+                global.getTranslator().setInputFromPhoto(false);
                 global.getTranslator().cancelTranslations(Global.RTranslatorMode.TEXT_TRANSLATION_MODE);
                 inputText.setText("");
                 outputText.setText("");
@@ -333,15 +331,22 @@ public class TranslationFragment extends Fragment {
         inputTextListener = new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+                before = s.toString();
             }
+
+            private boolean replacedAll = false;
+            private String before = "";
 
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
+                replacedAll = start == 0 && before > 0 && before == this.before.length();
             }
 
             @Override
             public void afterTextChanged(Editable s) {
                 if(global.getTranslator() != null){
+                    //magi.441: the photo's text was emptied or replaced as a whole, not corrected
+                    if (s.length() == 0 || (replacedAll && !before.contentEquals(s))) global.getTranslator().setInputFromPhoto(false);
                     CustomLocale language = global.getFirstTextLanguage(true);
                     global.getTranslator().setLastInputText(new GuiMessage(new Message(global, s.toString()), language, language, true, true));
                 }
@@ -632,7 +637,7 @@ public class TranslationFragment extends Fragment {
         //a new request supersedes any text translation still queued or running (its result is never shown)
         global.getTranslator().cancelTranslations(Global.RTranslatorMode.TEXT_TRANSLATION_MODE);
         //we start the translation
-        if (inputFromPhoto && "ja".equals(firstLanguage.getLanguage())) {
+        if (global.getTranslator().isInputFromPhoto() && "ja".equals(firstLanguage.getLanguage())) {
             global.getTranslator().translateLines(text, firstLanguage, secondLanguage, global.getBeamSize());
         } else {
             global.getTranslator().translate(text, firstLanguage, secondLanguage, global.getBeamSize(), true, Global.RTranslatorMode.TEXT_TRANSLATION_MODE);
@@ -682,7 +687,10 @@ public class TranslationFragment extends Fragment {
     private void readPhoto() {
         if (photoReading || !isAdded() || getView() == null || global == null || global.getTranslator() == null) return;
         final Context c = global;
-        if (!PhotoReader.isWaiting(c)) return;
+        if (!PhotoReader.isWaiting(c)) {
+            inputText.setHint(R.string.hint_text);   //a reading that ended while the screen was left, too old by now
+            return;
+        }
         photoReading = true;
         final int number = ++photoNumber;
         outputCleared = true;   //the texts of before make room, as with the clear button
@@ -704,8 +712,8 @@ public class TranslationFragment extends Fragment {
                 Toast.makeText(activity, text == null ? R.string.camera_read_failed : R.string.camera_no_japanese, Toast.LENGTH_LONG).show();
                 return;
             }
-            inputFromPhoto = true;
             inputText.setText(text);
+            global.getTranslator().setInputFromPhoto(true);   //after the text: emptying or replacing the field resets it
             startTranslation(text);
         });
     }
@@ -839,6 +847,7 @@ public class TranslationFragment extends Fragment {
                 if (item != null && languages.contains(item)) {
                     switch (languageNumber) {
                         case FIRST: {
+                            if (photoReading && !"ja".equals(item.getLanguage())) dropPhoto();   //magi.441
                             setFirstLanguage(item);
                             break;
                         }
@@ -927,6 +936,7 @@ public class TranslationFragment extends Fragment {
     }
 
     private void switchLanguages() {
+        if (photoReading) dropPhoto();   //magi.441: Japanese is no longer the source
         deactivateTranslationButton();
         global.switchTextLanguages(new Translator.GeneralListener() {
             @Override
@@ -1066,8 +1076,8 @@ public class TranslationFragment extends Fragment {
                 //clear button does
                 outputCleared = true;
                 dropPhoto();
-                inputFromPhoto = false;
                 Translator tr = global.getTranslator();
+                if (tr != null) tr.setInputFromPhoto(false);
                 if (tr != null) tr.cancelTranslations(Global.RTranslatorMode.TEXT_TRANSLATION_MODE);
                 activateTranslationButton();
                 inputText.setText(e.source);
