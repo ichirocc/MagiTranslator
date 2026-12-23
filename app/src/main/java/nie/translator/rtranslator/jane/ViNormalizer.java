@@ -57,6 +57,10 @@ public final class ViNormalizer {
     private static final Set<String> PER_DAY_VERB = new HashSet<>(Arrays.asList("uống", "bôi", "tiêm", "nhỏ", "đo", "xịt", "ăn", "thay", "tắm", "súc", "đánh", "rửa", "dán", "xoa", "đi", "tập"));
     private static final Set<String> PER_DAY = new HashSet<>(Arrays.asList("lần", "viên", "bữa", "buổi", "cữ", "gói"));
 
+    private static final Set<String> PERSON = new HashSet<>(Arrays.asList("em", "tôi", "cháu", "bác", "chị", "anh", "con", "mình", "ông", "bà", "cô", "chú", "chúng", "tớ", "trời"));
+    private static final Set<String> BEFORE_TOMORROW = new HashSet<>(Arrays.asList("hẹn", "để", "đến", "tới", "từ", "và", "nếu", "tối"));
+    private static final Set<String> NOT_TOMORROW = new HashSet<>(Arrays.asList("mốt", "kia", "sau", "mối", "táng", "ơi", "hoa", "cây", "mỉa", "nay", "sáng", "trưa", "chiều", "đêm", "ngày", "khuya", "sớm"));
+
     /** The vi->ja hook: normalised unless -Djane.viWords=false, the raw text on any failure. */
     public static String forViJa(String t) {
         if (t == null || !Boolean.parseBoolean(System.getProperty("jane.viWords", "true"))) return t;
@@ -120,11 +124,12 @@ public final class ViNormalizer {
         String result() {
             boolean pressure = s.toLowerCase(Locale.ROOT).contains("huyết áp");
             for (int k = 0; k < w; k++) {
-                if (weekday(k) || half(k) || date(k) || spoken(k) || perDay(k)) { k = runEnd[k]; continue; }
+                if (weekday(k) || half(k) || date(k) || spoken(k) || perDay(k) || tomorrow(k) || yesterday(k)) { k = runEnd[k]; continue; }
                 BigDecimal v = number(k);
                 if (v == null) continue;
                 int e = next;   // the word after the number
-                if (clock(k, v, e) || kilo(k, v, e) || degrees(k, v, e) || share(k, v, e) || (pressure && pressure(k, v, e)) || every(k, v, e)) { k = runEnd[k]; continue; }
+                if (clock(k, v, e) || kilo(k, v, e) || degrees(k, v, e) || share(k, v, e) || (pressure && pressure(k, v, e)) || every(k, v, e) || tablets(k, v, e)) { k = runEnd[k]; continue; }
+                if (since(k, v, e)) { k = e + 1; continue; }
                 // năm is also "year": trong năm ngày (five days) is read as 56 hours a day, trong 5 ngày is read right
                 if (tok[k].equals("năm") && e == k + 1 && FIVE_OF.contains(at(e)) && !YEAR.contains(before(k)) && !counts(before(k))) { put(k, k, "5"); continue; }
                 // one to ten, and a million and more (tám mươi triệu, một ngàn tỷ), are read right as words
@@ -268,6 +273,45 @@ public final class ViNormalizer {
             while (m <= e + 4 && !(at(m).equals("một") || at(m).equals("1"))) if (at(m).isEmpty() || NOT_BETWEEN.contains(at(m++))) return false;
             if (m > e + 4 || !at(m + 1).equals("lần") || at(m + 2).equals("nữa")) return false;
             put(k, e - 1, "cứ " + (v.compareTo(BigDecimal.TEN) > 0 || e > k + 1 ? v.toPlainString() : tok[k]));
+            return true;
+        }
+
+        /** mỗi lần uống ba viên, mỗi ngày uống hai lần is read as two tablets a day; with 3 viên both numbers stay in their place */
+        boolean tablets(int k, BigDecimal v, int e) {
+            if (e != k + 1 || digit(tok[k].charAt(0)) || !(at(e).equals("viên") || at(e).equals("gói"))) return false;
+            int m = PER_DAY_VERB.contains(before(k)) ? k - 1 : k;   // mỗi lần ba viên, mỗi lần uống ba viên
+            if (!before(m).equals("lần") || !Arrays.asList("mỗi", "một").contains(before(m - 1))) return false;
+            put(k, k, v.toPlainString());
+            return true;
+        }
+
+        /** uống thuốc được 2 tiếng rồi (two hours since) is read as two hours of taking it; cách đây 2 tiếng is read right */
+        boolean since(int k, BigDecimal v, int e) {
+            if (!before(k).equals("được") || !(at(e).equals("tiếng") || at(e).equals("giờ") || at(e).equals("phút")) || !at(e + 1).equals("rồi")) return false;
+            int m = k - 1;   // the last word before được; only a deed of a moment, ngủ được 2 tiếng rồi is how long
+            String a = before(m), b = before(m - 1);
+            if (!(b + " " + a).matches("uống thuốc|đi tiểu|vệ sinh|đi ngoài|thay tã|thay bỉm|thay băng|tiêm thuốc|tiêm insulin|.* tiêm")
+                    && !(at(e).equals("phút") ? "" : b + " " + a).matches("ăn (?:sáng|trưa|tối|cơm)|uống sữa")) return false;
+            repl[m] = "cách đây"; runEnd[m] = m;
+            put(k, e + 1, s.substring(spans.get(k)[0], spans.get(e)[1]));
+            return true;
+        }
+
+        /** Mai tôi nghỉ, hẹn mai gặp: mai (tomorrow) is read as May, "mother" or "another time"; ngày mai is read right. Mai is a name too (chị Mai, Mai là ...). */
+        boolean tomorrow(int k) {
+            if (!tok[k].equals("mai")) return false;
+            String b = before(k), a = at(k + 1);
+            boolean first = b.isEmpty(), small = Character.isLowerCase(s.charAt(spans.get(k)[0]));
+            if (!first && !small || NOT_TOMORROW.contains(a) || NOT_TOMORROW.contains(b)) return false;
+            if (!(PERSON.contains(a) || (small && BEFORE_TOMORROW.contains(b)))) return false;
+            put(k, k, "ngày mai");
+            return true;
+        }
+
+        /** trưa qua, tối qua (yesterday) is read as the day before yesterday; trưa hôm qua is read right; chiều qua nhà tôi: come to my house */
+        boolean yesterday(int k) {
+            if (!(tok[k].equals("trưa") || tok[k].equals("tối")) || !at(k + 1).equals("qua") || Arrays.asList("nhà", "đây", "đó", "bên", "phòng", "khoa", "chỗ", "thăm", "lấy", "đón", "tầng", "khu", "viện", "bệnh").contains(at(k + 2))) return false;
+            put(k, k + 1, tok[k] + " hôm qua");
             return true;
         }
 

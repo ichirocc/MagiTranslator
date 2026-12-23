@@ -31,7 +31,9 @@ public final class FixedTerms {
     private static final String AFTER_2 = "(?<!し)あさって(?!の方)|明後日(?!の方)", BEFORE_2 = "(?<!さき)(?:おととい|おとつい)(?!来い|きやがれ)|一昨日(?!来い)",
             AFTER_3 = "しあさって|明々後日|明明後日", BEFORE_3 = "さきおととい|さきおとつい|一昨々日|一昨昨日";
 
-    private static final String CRAMP = "(?<=足が|脚が|手が|指が|ふくらはぎが|ふくらはぎがよく|足がよく)", BITTEN = "(?:か|噛|咬)まれ(?:ました|た|て)",
+    private static final String BITTEN = "(?:か|噛|咬)まれ(?:ました|た|て)", DOG = "(?<=(?:犬|イヌ)に[^。、]{0,10})", CAT = "(?<=(?:猫|ネコ)に[^。、]{0,10})",
+            SNAKE = "(?<=(?:蛇|ヘビ|へび)に[^。、]{0,10})", TAY = "(?<!\\p{L})[Tt]ay(?!\\p{L})",
+            BITER = "(?<=(?:कुकुर|बिरालो|साँप|सर्प|मुसा|बाँदर)(?:ले|हरूले)[^।]{0,24}\\s)", REST = "[^\\s।,?!]*",
             HOARSE = "声が(?:(?:か|枯)れ|かすれ)(?:ました|ています|ている|て|た)", LEAKED = "(?<=(?:トイレ|おしっこ|尿|間に合)[^。]{0,16})(?:も|漏)らし(?:ました|た|て)";
 
     private static final Rule[] RULES = {
@@ -40,6 +42,8 @@ public final class FixedTerms {
             new Rule("ja", "ne", AFTER_3, "3 दिनपछि"), new Rule("ja", "vi", AFTER_3, "3 ngày nữa"),
             new Rule("ja", "ne", BEFORE_3, "3 दिनअघि"), new Rule("ja", "vi", BEFORE_3, "3 ngày trước"),
             new Rule("ja", "ne", "半錠", "आधा चक्की"),
+            // 2日おき: with two days between; it was made "every two days"
+            new Rule("ja", "ne", "(?<![0-9０-９])([2-9２-９])日おき", "$1 दिन बिराएर"), new Rule("ja", "vi", "(?<![0-9０-９])([2-9２-９])日おき", "cách $1 ngày một lần"),
             // हिजो अस्ति (lately), भोलि पर्सि (some day soon), अस्ति भर्खर (just the other day), अस्तिको हप्ता (the week before last) are other expressions
             new Rule("ne", "ja", NB + "(?<!हिजो )अस्ति" + NE + "(?!\\s*भर्खर|\\s+अस्ति|को\\s+(?:हप्ता|महिना|साल|वर्ष))", "おととい"),
             new Rule("ne", "ja", NB + "(?<!भोलि )पर्सि" + NE + "(?!\\s+पर्सि|को\\s+(?:हप्ता|महिना|साल|वर्ष))", "あさって"),
@@ -52,26 +56,67 @@ public final class FixedTerms {
             new Rule("ne", "ja", NB + "(?<!र )आधा\\s*चम्चा", "スプーン半分"),
             new Rule("ne", "ja", NB + "(?<![0-9])(?:एक|1)\\s*दिन\\s*(?:बिराएर|बिराई|छोडेर|छाडेर)", "1日おき"),
             // symptoms and care: the word changes its ending, or means this only beside another word
-            new Rule("ja", "ne", CRAMP + "(?:つ|攣)(?:りました|った)", "बाउँडियो"), new Rule("ja", "ne", CRAMP + "(?:つって|攣って)", "बाउँडिएर"),
-            new Rule("ja", "ne", CRAMP + "(?:つ|攣)(?:ります|る|りそう)", "बाउँडिन्छ"),
+            // the part of the body belongs to the hint: "cramped" alone is not followed; a dog's bite came back as a kick
+            cramp("ja", "ne", "(?:足|脚)が", "खुट्टा", 0), cramp("ja", "ne", "(?:足|脚)が", "खुट्टा", 1), cramp("ja", "ne", "(?:足|脚)が", "खुट्टा", 2),
+            cramp("ja", "ne", "ふくらはぎが", "पिँडुला", 0), cramp("ja", "ne", "ふくらはぎが", "पिँडुला", 1), cramp("ja", "ne", "ふくらはぎが", "पिँडुला", 2),
+            cramp("ja", "ne", "手が", "हात", 0), cramp("ja", "ne", "手が", "हात", 1), cramp("ja", "ne", "手が", "हात", 2),
+            cramp("ja", "ne", "指が", "औँला", 0), cramp("ja", "ne", "指が", "औँला", 1), cramp("ja", "ne", "指が", "औँला", 2),
+            new Rule("ne", "ja", NB + "खुट्टा\\s+बाउँडि" + REST, "足がつる"), new Rule("ne", "ja", NB + "पिँडुला\\s+बाउँडि" + REST, "ふくらはぎがつる"),
+            new Rule("ne", "ja", NB + "हात\\s+बाउँडि" + REST, "手がつる"),
+            new Rule("vi", "ja", "(?<!\\p{L})(?:[Bb]ị )?chuột rút(?!\\p{L})", "足がつる", TAY),
+            new Rule("vi", "ja", "(?<=" + TAY + "[^.]{0,30})(?:bị )?chuột rút(?!\\p{L})|(?<!\\p{L})(?:[Bb]ị )?chuột rút(?=[^.]{0,20}" + TAY + ")", "手がつる"),
             new Rule("ja", "ne", "(?<=首を|足を|指を)くじ(?:きました|いた|いて)", "मर्कियो"),
-            new Rule("ja", "ne", BITTEN, "टोक्यो", "唇|舌"), new Rule("ja", "vi", BITTEN, "bị cắn", "唇|舌"),
+            new Rule("ja", "ne", BITTEN, "टोक्यो", "唇|舌"), new Rule("ja", "vi", DOG + BITTEN, "bị chó cắn", "唇|舌"),
+            new Rule("ja", "vi", CAT + BITTEN, "bị mèo cắn", "唇|舌"), new Rule("ja", "vi", SNAKE + BITTEN, "bị rắn cắn", "唇|舌"),
+            new Rule("ja", "vi", BITTEN, "bị cắn", "唇|舌|(?:犬|イヌ|猫|ネコ|蛇|ヘビ|へび)に"),
+            new Rule("ne", "ja", BITER + "टोकेर", "かまれて"), new Rule("ne", "ja", BITER + "टोक(?:्यो|ेको|ेछ|ेका)" + REST, "かまれた"),
+            new Rule("ne", "ja", BITER + "टोक(?!ेर|्यो|ेको|ेछ|ेका)" + REST, "かむ"),
+            new Rule("ja", "vi", "蚊に刺され(?:ました|た|て)", "bị muỗi đốt"),
             new Rule("ja", "ne", "(?<=(?:蜂|ハチ|はち)に[^。、]{0,8})刺され(?:ました|た|て)", "चिल्यो"),
             new Rule("ja", "ne", HOARSE, "स्वर बसेको"), new Rule("ja", "vi", HOARSE, "khàn giọng"),
             new Rule("ja", "ne", "(?:体|身体|からだ)がだる(?:いです|い|くて|く)", "जीउ गलेको"),
             new Rule("ja", "ne", LEAKED, "लुगामै पिसाब"), new Rule("ja", "vi", LEAKED, "són tiểu"),
             new Rule("ja", "vi", "胸が(?:しめつけられる|締めつけられる|締め付けられる)", "tức ngực"),
+            // 薬をやめないで came back as "please don't not-stop", 電気がついたまま as "is not on"
+            new Rule("ja", "ne", "(?:(?:や|辞)めないで|(?<=(?:薬|内服|治療|リハビリ|飲むの)を)止めないで)(?:ください|下さい)?", "नछोड्नुहोस्"),
+            new Rule("ja", "ne", "(?<=(?:電気|明かり|灯り|ライト|照明|電灯|ランプ)が)(?:つ|点)いたまま", "बलिरहेको"),
+            new Rule("ja", "ne", "(?<=(?:テレビ|エアコン|クーラー|暖房|冷房|扇風機|ラジオ|パソコン|加湿器|機械|ストーブ)が)(?:つ|点)いたまま", "चलिरहेको"),
+            new Rule("ja", "ne", "(?:開|あ)いたまま", "खुलै"),
+            new Rule("ja", "ne", "(?:ひっ|引っ|引)(?:か|掻)かれ(?:ました|た|て)", "चिथोर्यो"),
+            new Rule("ne", "ja", NB + "ओक(?:ल|्य|्छ|्द|्न|ेको|ेका|ेर|िर)" + REST, "吐く"),   // ओके is OK
+            new Rule("ne", "ja", NB + "सघा(?:उ|इ|ए|य)" + REST, "手伝う"), new Rule("ne", "ja", NB + "छटपटा" + REST, "落ち着かない"),
+            new Rule("ne", "ja", NB + "झोक्रा" + REST, "元気がない"),
+            new Rule("ne", "ja", NB + "पट्टी(?=\\s+(?:फेर|बाँध|लगा|खोल|हटा|बदल))", "包帯"),
+            new Rule("ne", "ja", "(?<=" + NB + "(?:लुगा|कपडा)[^।]{0,20}\\s)फेरि(?:दि|दे)" + REST, "取り替える"),   // read as फेरि (again) or "give back"
             new Rule("ne", "ja", NB + "कोल्टे\\s+फेर्[^\\s।,?!]*", "寝返り"), new Rule("ne", "ja", NB + "कोल्टे\\s+फेरा[^\\s।,?!]*", "体の向きを変える"),
-            new Rule("ne", "ja", "(?<=(?:कुकुर|बिरालो|साँप|सर्प|मुसा|बाँदर)(?:ले|हरूले)[^।]{0,24}\\s)टोक[^\\s।,?!]*", "かむ"),
-            new Rule("ne", "ja", "(?<=(?:किरा|कीरा|लामखुट्टे)(?:ले|हरूले)[^।]{0,24}\\s)टोक[^\\s।,?!]*", "刺す"),
             new Rule("ne", "ja", NB + "सन्चो\\s+(?:छैन|हुँदैन|भएन|लागेन)", "具合が悪い"), new Rule("ne", "ja", NB + "झर्को", "イライラ"),
             new Rule("ne", "ja", NB + "पिसाब\\s+(?:आएको\\s+छैन|आएन|आउँदैन|आइरहेको\\s+छैन)", "おしっこが出ない"),
             new Rule("ne", "ja", NB + "जीउ\\s+(?:गलेर|गलेको|गल्यो|गल्छ)", "体がだるい"),
+            new Rule("ne", "ja", NB + "जीउ\\s+उठा" + REST, "体を起こす"), new Rule("ne", "ja", NB + "स्वर\\s+बस" + REST, "声がかれる"),
+            new Rule("ne", "ja", NB + "मर्क(?:ि|े|्)" + REST, "捻挫"),
             new Rule("ne", "ja", "(?<=(?:यहाँ|कागज|कागजमा|कागजात|कागजातमा|फाराम|फाराममा|फर्ममा|दस्ताबेजमा|दस्तावेजमा|सम्झौतामा|रसिदमा|चेकमा|तल|नामको)\\s)सही\\s+गर[^\\s।,?!]*", "サイン"),
+            new Rule("ja", "vi", "(?:のど|喉|ノド)に(?:詰|つ)ま(?:りました|って|った|りそう)", "mắc ở cổ họng"),
             new Rule("vi", "ja", "(?<!\\p{L})[Bb]ị hóc(?!\\p{L})", "のどに詰まった"),
+            new Rule("vi", "ja", "(?<!\\p{L})(?:[Nn]ấc cụt|(?:[Bb]ị|cơn|hết) nấc(?! cụt))(?!\\p{L})", "しゃっくり", "khóc"),   // khóc nấc: to sob
+            new Rule("vi", "ja", "(?<!\\p{L})[Đđ]ờm(?!\\p{L})|(?<=(?:khạc|ra|nhiều|có|hút) )đàm(?!\\p{L}| (?:phán|thoại|đạo))", "痰"),
+            new Rule("vi", "ja", "(?<!\\p{L})[Nn]gồi dậy(?!\\p{L})", "起き上がる"),
+            new Rule("vi", "ja", "(?<!\\p{L})[Kk]ê gối(?!\\p{L})", "枕を当てる"), new Rule("vi", "ja", "(?<!\\p{L})(?:[Kk][ỳì]|[Cc]hà) lưng(?!\\p{L})", "背中を洗う"),
+            new Rule("vi", "ja", "(?<!\\p{L})[Ll]au người(?!\\p{L})", "体を拭く"), new Rule("vi", "ja", "(?<!\\p{L}|nhúc )[Nn]hích(?!\\p{L})", "体をずらす"),
+            new Rule("vi", "ja", "(?<!\\p{L})[Bb]ồn chồn(?!\\p{L})", "そわそわする"), new Rule("vi", "ja", "(?<!\\p{L})[Tt]hay băng(?!\\p{L})", "包帯を交換する"),
+            new Rule("vi", "ja", "(?<!\\p{L}|bị )đi ngoài(?= (?:được )?(?:chưa|không)(?!\\p{L}))|(?<=chưa )đi ngoài(?!\\p{L})", "便が出る"),
+            new Rule("vi", "ja", "(?<!\\p{L})[Tt][íý] nữa(?!\\p{L})", "あとで"), new Rule("vi", "ja", "(?<!\\p{L})[Mm]ai mốt(?!\\p{L})", "そのうち"),
+            new Rule("vi", "ja", "(?<!\\p{L}|[Mm]ột )[Nn]gày kia(?!\\p{L})", "あさって"),   // một ngày kia: one day
+            new Rule("vi", "ja", "(?<!\\p{L})[Ss]au mỗi bữa(?: ăn)?(?!\\p{L})", "毎食後"), new Rule("vi", "ja", "(?<!\\p{L})[Tt]rước mỗi bữa(?: ăn)?(?!\\p{L})", "毎食前"),
+            new Rule("vi", "ja", "(?<!\\p{L})gộp (?:hai|2) (?:lần|liều)(?!\\p{L})", "2回分をまとめて"),   // two doses at once, not "all at once"
             new Rule("vi", "ja", "(?<!\\p{L})[Hh]ôm kia(?!\\p{L})", "おととい"), new Rule("vi", "ja", "(?<!\\p{L})[Nn]gày mốt(?!\\p{L})", "あさって"),
             new Rule("vi", "ja", "(?<!\\p{L})[Hh]ôm kìa(?!\\p{L})", "さきおととい"), new Rule("vi", "ja", "(?<!\\p{L})[Nn]gày kìa(?!\\p{L})", "しあさって"),
     };
+
+    /** 足がつりました, 足がよくつる, 足がつって; not 足がつるつる (smooth) */
+    private static Rule cramp(String src, String tgt, String part, String word, int form) {
+        String[] end = {"(?:りました|った(?!ら))", "(?:って|ったら)", "(?:ります|る(?!つる)|りそう|りやす)"}, verb = {"बाउँडियो", "बाउँडिएर", "बाउँडिन्छ"};
+        return new Rule(src, tgt, part + "(?:よく|急に|また|すぐ)?(?:つ|攣)" + end[form], word + " " + verb[form]);
+    }
 
     /** {@code terms} and the hints for the fixed expressions and the everyday words ({@link HintWords}) of {@code text};
      *  {@code terms} itself when there is none. */
@@ -90,7 +135,7 @@ public final class FixedTerms {
             if (terms != null) for (Glossary.Term t : terms) if (t.source.contains(m.group())) known = true;
             if (known) continue;
             if (out == null) out = terms == null ? new ArrayList<>() : new ArrayList<>(terms);
-            out.add(Glossary.Term.hint(m.group(), r.out));
+            out.add(Glossary.Term.hint(m.group(), r.out.contains("$1") ? r.out.replace("$1", String.valueOf(Character.digit(m.group(1).charAt(0), 10))) : r.out));
         }
         return out == null ? terms : out;
     }

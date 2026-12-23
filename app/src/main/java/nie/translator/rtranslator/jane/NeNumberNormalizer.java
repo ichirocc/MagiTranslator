@@ -168,6 +168,9 @@ public final class NeNumberNormalizer {
     private static final String[] PRESSURE = {"रक्तचाप", "प्रेसर", "बिपी", "बीपी"};
     private static final Set<String> EVERY = new HashSet<>(Arrays.asList("दिनमा", "हप्तामा", "महिनामा", "घण्टामा", "घन्टामा", "घंटामा"));
     private static final Set<String> NOT_EVERY = new HashSet<>(Arrays.asList("हरेक", "प्रत्येक", "हर", "गत", "पछिल्लो", "बितेको", "यी", "यो", "यति", "त्यो", "जम्मा"));
+    private static final Set<String> YOU_ENDING = new HashSet<>(Arrays.asList("को", "का", "की", "लाई", "ले", "सँग", "संग", "सँगै", "संगै", "बाट", "मा", "हरू", "हरु", "हरूको", "हरुको", "हरूलाई", "हरुलाई", "हरूले", "हरुले"));
+    private static final Set<String> FIRST_PERSON = new HashSet<>(Arrays.asList("म", "हामी", "मैले", "हामीले", "मलाई", "हामीलाई", "मेरो", "हाम्रो"));   // हुन्छ हजुर म आउँछु: a call, not "you"
+    private static final Set<String> MEDICINE = new HashSet<>(Arrays.asList("औषधि", "औषधी", "दबाइ", "दबाई", "ओखती", "गोली"));
     private static final Set<String> POINT = new HashSet<>(Arrays.asList("दशमलव", "पोइन्ट", "प्वाइन्ट", "पोइण्ट"));
 
     /** The ne->ja hook of both engines: normalised unless -Djane.neNumbers=false, the raw text on any failure. */
@@ -369,6 +372,39 @@ public final class NeNumberNormalizer {
             if (k + 4 < w && joined[k + 4] && (tok[k + 4].equals("मात्र") || tok[k + 4].equals("पनि"))) continue;   // in three days only once, not even once
             repl[k] = "हरेक " + (repl[k] == null ? tok[k] : repl[k]);
             runEnd[k] = k;
+        }
+        for (int k = 0; k + 2 < w; k++) {   // दुई-दुई घण्टामा (every two hours) is read as "two hours and two minutes"; with हरेक it is read right
+            BigDecimal v = number(tok[k]);
+            if (v == null || !v.equals(number(tok[k + 1])) || v.signum() <= 0 || v.compareTo(BigDecimal.valueOf(60)) > 0) continue;
+            String gap = s.substring(spans.get(k)[1], spans.get(k + 1)[0]).trim();
+            if (!(gap.isEmpty() || gap.equals("-") || gap.equals("–")) || !joined[k + 2] || !(EVERY.contains(tok[k + 2]) || tok[k + 2].equals("मिनेटमा") || tok[k + 2].equals("मिनटमा"))) continue;
+            boolean every = k > 0 && joined[k] && tok[k - 1].equals("हरेक");
+            if (!every && k > 0 && (number(tok[k - 1]) != null || (joined[k] && NOT_EVERY.contains(tok[k - 1])))) continue;
+            repl[k] = (every ? "" : "हरेक ") + (repl[k] == null ? tok[k] : repl[k]);
+            runEnd[k] = k + 1;
+        }
+        for (int k = 1; k + 3 < w; k++)   // औषधि खाएको 2 घण्टा भयो (two hours since the medicine) is read as taking it for two hours; खाएपछि is read right
+            if (tok[k].equals("खाएको") && MEDICINE.contains(tok[k - 1]) && joined[k] && joined[k + 1] && joined[k + 2] && joined[k + 3] && number(tok[k + 1]) != null
+                    && (tok[k + 2].matches("घ(?:ण्|न्|ं)टा|मिनेट|मिनट")) && tok[k + 3].startsWith("भ")) {
+                repl[k] = "खाएपछि";
+                runEnd[k] = k;
+            }
+        for (int k = 0; k < w; k++) {
+            if (repl[k] != null) { k = runEnd[k]; continue; }
+            boolean follows = k + 1 < w && joined[k + 1];
+            // the polite "you" (हजुर) is read as "the day before yesterday", "mother-in-law", "buttocks"; तपाईं is read right.
+            // As an answer or a call (हुन्छ हजुर।, हजुर, ...) it stays; हजुरआमा and हजुरबुबा (grandparents) are other words.
+            if (tok[k].startsWith("हजुर") && (YOU_ENDING.contains(tok[k].substring(4)) || (tok[k].length() == 4 && follows && !FIRST_PERSON.contains(tok[k + 1])))) {
+                repl[k] = "तपाईं" + tok[k].substring(4);
+                runEnd[k] = k;
+            // बिहान बेलुका (morning and evening) loses the evening; with र (and) both are read
+            } else if (follows && ((tok[k].equals("बिहान") && (tok[k + 1].startsWith("बेलुका") || tok[k + 1].equals("साँझ"))) || (tok[k].equals("साँझ") && tok[k + 1].equals("बिहान")))) {
+                repl[k] = "बिहान र बेलुका" + (tok[k + 1].startsWith("बेलुका") ? tok[k + 1].substring("बेलुका".length()) : "");
+                runEnd[k] = k + 1;
+            } else if (follows && (tok[k].equals("दिउँसो") || tok[k].equals("दिउसो")) && tok[k + 1].startsWith("बेलुका")) {   // morning, noon and evening
+                repl[k] = "दिउँसो र " + tok[k + 1];
+                runEnd[k] = k + 1;
+            }
         }
         StringBuilder out = new StringBuilder(n);
         int pos = 0;
