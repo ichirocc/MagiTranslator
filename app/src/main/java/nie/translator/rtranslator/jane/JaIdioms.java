@@ -34,7 +34,7 @@ public final class JaIdioms {
     private static final Pattern HAS_SUBJECT = Pattern.compile("[はが]");
     private static final Pattern NOT_SELF = Pattern.compile("ください|下さい|ましょう|ませんか|[か？?][。]?$|て[ねよ]?[。！!]?$");
     // magi.333: an object before 見て is something watched (テレビを見ています), not a person watched over
-    private static final Pattern WATCHED_OBJECT = Pattern.compile("を見て");
+    private static final Pattern WATCHED_OBJECT = Pattern.compile("を(?:[^、。はが]{0,8})見て");
 
     public static String rewrite(String ja) {
         if (ja == null || ja.isEmpty()) return ja;
