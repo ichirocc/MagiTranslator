@@ -1,0 +1,116 @@
+package nie.translator.rtranslator.voice_translation._text_translation;
+
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.BitmapRegionDecoder;
+import android.graphics.Rect;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaFix;
+
+/**
+ * magi.442: looks for misread characters in the text of a photo with Gemini Nano (on the phone). The way of
+ * "Rewrite, Then Veto" (arXiv 2611.05539): the model writes the lines again, the differences are split into small
+ * changes (PhotoFix), and each is accepted or not. Here the user is the one who accepts, with the piece of the photo
+ * beside the change.
+ */
+final class PhotoFixSearch {
+    /** One change to offer. */
+    static final class Offer {
+        final PhotoFix.Candidate change;
+        /** the characters in the photo, null when their place is not known */
+        @Nullable final Bitmap piece;
+        /** how sure ML Kit was of the least sure character, in percent; -1 when not known */
+        final int sure;
+
+        Offer(PhotoFix.Candidate change, @Nullable Bitmap piece, int sure) {
+            this.change = change;
+            this.piece = piece;
+            this.sure = sure;
+        }
+    }
+
+    interface Listener {
+        /** @param offers the changes, null when Gemini Nano could not be asked; on the main thread, not after cancel() */
+        void onFound(@Nullable List<Offer> offers);
+    }
+
+    private volatile boolean cancelled = false;
+
+    void cancel() {
+        cancelled = true;
+    }
+
+    static PhotoFixSearch start(@NonNull PhotoReader.Photo photo, @NonNull Listener listener) {
+        PhotoFixSearch search = new PhotoFixSearch();
+        Handler main = new Handler(Looper.getMainLooper());
+        new Thread(() -> {
+            List<Offer> offers = null;
+            try {
+                offers = search.run(photo);
+            } catch (Exception | OutOfMemoryError e) {
+                Log.e("photo_fix", "search failed", e);
+            }
+            List<Offer> found = offers;
+            main.post(() -> {
+                if (!search.cancelled) listener.onFound(found);
+            });
+        }, "photoFix").start();
+        return search;
+    }
+
+    @Nullable
+    private List<Offer> run(PhotoReader.Photo photo) {
+        long t0 = System.currentTimeMillis();
+        List<PhotoFix.Chunk> chunks = PhotoFix.chunks(photo.text);
+        List<PhotoFix.Candidate> all = new ArrayList<>();
+        int answered = 0, asked = 0;
+        for (PhotoFix.Chunk chunk : chunks) {
+            if (cancelled) return null;
+            asked++;
+            String answer = NanoJaFix.askAboutPhoto(chunk.prompt, chunk.chars);
+            if (answer == null) {
+                if (answered == 0 && asked >= 2 || !NanoJaFix.usable()) break;   //not ready, paused: the rest would fail too
+                continue;
+            }
+            answered++;
+            all.addAll(PhotoFix.candidates(photo.text, chunk, answer));
+        }
+        int found = all.size();
+        List<Offer> offers = new ArrayList<>();
+        int[] places = PhotoFix.places(photo.text, photo.chars);
+        BitmapRegionDecoder decoder = null;
+        for (PhotoFix.Candidate c : all.subList(0, Math.min(found, PhotoFix.MAX_CANDIDATES))) {
+            Bitmap piece = null;
+            int[] box = PhotoFix.box(photo.text, photo.chars, places, c);
+            if (box != null && photo.jpeg != null) {
+                try {
+                    if (decoder == null) decoder = BitmapRegionDecoder.newInstance(photo.jpeg, 0, photo.jpeg.length);
+                    Rect r = new Rect(box[0], box[1], box[2], box[3]);
+                    if (r.intersect(0, 0, decoder.getWidth(), decoder.getHeight())) {
+                        BitmapFactory.Options o = new BitmapFactory.Options();
+                        o.inSampleSize = Math.max(1, Integer.highestOneBit(Math.max(1, Math.min(r.width(), r.height()) / 160)));
+                        piece = decoder.decodeRegion(r, o);
+                    }
+                } catch (Exception | OutOfMemoryError e) {
+                    Log.w("photo_fix", "piece not shown: " + e.getClass().getSimpleName());
+                }
+            }
+            offers.add(new Offer(c, piece, PhotoFix.sure(photo.chars, places, c)));
+        }
+        if (decoder != null) decoder.recycle();
+        StringBuilder sure = new StringBuilder();   //whether ML Kit's own doubt points at the misread ones: to be judged from device logs
+        for (Offer o : offers) sure.append(sure.length() > 0 ? "," : "").append(o.sure);
+        Log.i("photo_fix", "found=" + found + " offered=" + offers.size() + " sure=[" + sure + "] page_sure=" + PhotoFix.averageSure(photo.chars)
+                + " asked=" + asked + "/" + chunks.size() + " answered=" + answered + " in " + (System.currentTimeMillis() - t0) + " ms");
+        return answered == 0 && !chunks.isEmpty() ? null : offers;
+    }
+}

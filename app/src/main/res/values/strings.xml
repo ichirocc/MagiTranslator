@@ -544,4 +544,15 @@
     <string name="camera_no_japanese">No Japanese text was found in the photo. Move closer and take it in good light.</string>
     <string name="camera_read_failed">The photo could not be read.</string>
     <string name="camera_not_available">The camera could not be opened.</string>
+    <string name="photo_fix_searching">Looking for misread characters…</string>
+    <string name="photo_fix_offers">Maybe misread: %1$d</string>
+    <string name="photo_fix_none">No likely misreadings found</string>
+    <string name="photo_fix_unavailable">Gemini Nano is not available, so misreadings cannot be suggested</string>
+    <string name="photo_fix_title">Characters that may be misread</string>
+    <string name="photo_fix_note">Guessed from the sentence around them. Compare with the photo and choose only the right ones.</string>
+    <string name="photo_fix_change">%1$s → %2$s</string>
+    <string name="photo_fix_number">A number: always check it on the paper</string>
+    <string name="photo_fix_sure">Reading confidence %1$d%%</string>
+    <string name="photo_fix_apply">Correct the chosen ones and translate</string>
+    <string name="photo_fix_piece">This part of the photo</string>
 </resources>

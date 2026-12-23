@@ -38,8 +38,23 @@ final class PhotoReader {
     private PhotoReader() {}
 
     interface Listener {
-        /** @param text the lines read, "" when there is no text, null when the photo could not be read; on the main thread */
-        void onRead(@Nullable String text);
+        /** @param photo what was read, null when the photo could not be read; on the main thread */
+        void onRead(@Nullable Photo photo);
+    }
+
+    /** What was read from a photo. */
+    static final class Photo {
+        /** the lines, "" when there is no text */
+        final String text;
+        /** magi.442: the single characters, and the photo in memory for the pieces shown beside a likely misreading (PhotoFixSearch) */
+        final List<PhotoFix.Char> chars;
+        @Nullable final byte[] jpeg;
+
+        Photo(String text, List<PhotoFix.Char> chars, @Nullable byte[] jpeg) {
+            this.text = text;
+            this.chars = chars;
+            this.jpeg = jpeg;
+        }
     }
 
     private static File file(Context c) {
@@ -81,7 +96,7 @@ final class PhotoReader {
         final File f = file(context);
         final Handler main = new Handler(Looper.getMainLooper());
         new Thread(() -> {
-            String text = null;
+            Photo photo = null;
             long t0 = System.currentTimeMillis();
             TextRecognizer recognizer = null;
             Bitmap bitmap = null;
@@ -93,7 +108,11 @@ final class PhotoReader {
                     if (side > MAX_SIDE) decoder.setTargetSize(Math.max(1, (int) ((long) w * MAX_SIDE / side)), Math.max(1, (int) ((long) h * MAX_SIDE / side)));
                 });
                 recognizer = TextRecognition.getClient(new JapaneseTextRecognizerOptions.Builder().build());
-                text = PhotoLines.join(lines(Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap, 0)))));
+                Text recognised = Tasks.await(recognizer.process(InputImage.fromBitmap(bitmap, 0)));
+                String text = PhotoLines.join(lines(recognised));
+                java.io.ByteArrayOutputStream jpeg = new java.io.ByteArrayOutputStream(1 << 20);
+                boolean kept = PhotoLines.hasJapanese(text) && bitmap.compress(Bitmap.CompressFormat.JPEG, 80, jpeg);
+                photo = new Photo(text, characters(recognised), kept ? jpeg.toByteArray() : null);
                 Log.i("photo", "read in " + (System.currentTimeMillis() - t0) + " ms, " + bitmap.getWidth() + "x" + bitmap.getHeight() + ", chars=" + text.length());
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -103,9 +122,25 @@ final class PhotoReader {
                 if (recognizer != null) recognizer.close();
                 if (bitmap != null) bitmap.recycle();
             }
-            final String result = text;
+            final Photo result = photo;
             main.post(() -> listener.onRead(result));
         }, "photoReader").start();
+    }
+
+    /** The characters in the order of PhotoLines.join (the lines it leaves out are left out here too). */
+    private static List<PhotoFix.Char> characters(Text recognised) {
+        List<PhotoFix.Char> chars = new ArrayList<>();
+        int n = 0;
+        for (Text.TextBlock block : recognised.getTextBlocks()) for (Text.Line line : block.getLines()) {
+            n++;
+            if (!PhotoLines.hasContent(line.getText())) continue;
+            for (Text.Element element : line.getElements()) for (Text.Symbol symbol : element.getSymbols()) {
+                Rect r = symbol.getBoundingBox();
+                if (r == null) r = new Rect();
+                chars.add(new PhotoFix.Char(symbol.getText(), n, r.left, r.top, r.right, r.bottom, symbol.getConfidence()));
+            }
+        }
+        return chars;
     }
 
     private static List<List<PhotoLines.Line>> lines(Text recognised) {

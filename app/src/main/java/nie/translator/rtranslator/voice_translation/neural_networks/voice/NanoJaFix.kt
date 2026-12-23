@@ -160,6 +160,53 @@ object NanoJaFix {
         return lane.submit(java.util.concurrent.Callable { fix(text) })
     }
 
+    /** magi.442: false when a photo question asked now would not be answered (no model, a pause) */
+    @JvmStatic
+    fun usable(): Boolean = model != null && System.currentTimeMillis() >= pausedUntil && AiCoreGate.pausedMs() <= 0
+
+    /**
+     * magi.442: a question about the text of a photo (PhotoFixSearch), whatever the setting of the speech proofreading:
+     * the user sees the changes and takes them or not. Waits for the model and the answer (not on the main thread);
+     * null when there is none.
+     */
+    @JvmStatic
+    fun askAboutPhoto(prompt: String, chars: Int): String? {
+        if (model == null) {
+            prepare()
+            val end = System.currentTimeMillis() + PHOTO_MODEL_WAIT_MS
+            while (model == null && preparing.get() && System.currentTimeMillis() < end) Thread.sleep(100)
+        }
+        if (!usable() || !AppForeground.isForeground()) { Log.i(TAG, "photo: not asked (model ${model != null}, foreground ${AppForeground.isForeground()})"); return null }
+        return lane.submit(java.util.concurrent.Callable { photo(prompt, chars) }).get()
+    }
+
+    private const val PHOTO_MODEL_WAIT_MS = 15_000L
+    private const val PHOTO_TIMEOUT_MS = 12_000L
+
+    private fun photo(prompt: String, chars: Int): String? {
+        if (AiCoreGate.beforeNano("photo-fix") < 0 || AiCoreGate.blocked("photo-fix") != null) return null
+        val m = model ?: return null
+        val t0 = System.currentTimeMillis()
+        var limitHit = false
+        val out: String? = try {
+            val call = scope.async {
+                val req = generateContentRequest(TextPart(prompt)) { temperature = 0f; topK = 1; candidateCount = 1; maxOutputTokens = 256 }
+                m.generateContent(req).candidates.firstOrNull()?.text
+            }
+            runBlocking { withTimeoutOrNull(PHOTO_TIMEOUT_MS) { call.await() } }.also { if (it == null) call.cancel() }
+        } catch (e: Exception) {
+            val g = generateSequence<Throwable>(e) { it.cause }.take(4).filterIsInstance<GenAiException>().firstOrNull()
+            if (g?.errorCode == GenAiException.ErrorCode.PER_APP_BATTERY_USE_QUOTA_EXCEEDED) pausedUntil = System.currentTimeMillis() + QUOTA_PAUSE_MS
+            if (AiCoreGate.reportError("photo-fix", e, describe(e))) limitHit = true
+            Log.w(TAG, "photo: error after ${System.currentTimeMillis() - t0} ms: ${describe(e)}")
+            null
+        }
+        noteOutcome(out != null, limitHit)
+        if (out != null) AiCoreGate.answered()
+        Log.i(TAG, "photo: ${if (out == null) "no answer" else "answer"} in ${System.currentTimeMillis() - t0} ms ($chars -> ${out?.length ?: 0} chars)")
+        return out
+    }
+
     private fun fix(text: String): String? {
         val waited = AiCoreGate.beforeNano("nano-fix")
         if (waited < 0) return null

@@ -105,7 +105,7 @@ public final class PhotoLines {
         return c < 0x250 && Character.isLetterOrDigit(c);
     }
 
-    private static boolean hasContent(String s) {
+    static boolean hasContent(String s) {
         return s.codePoints().anyMatch(Character::isLetterOrDigit);
     }
 

@@ -481,4 +481,15 @@
     <string name="camera_no_japanese">写真に日本語の文字が見つかりませんでした。近づいて、明るいところで撮ってください。</string>
     <string name="camera_read_failed">写真を読み取れませんでした。</string>
     <string name="camera_not_available">カメラを開けませんでした。</string>
+    <string name="photo_fix_searching">読み間違いを探しています…</string>
+    <string name="photo_fix_offers">読み間違いかも %1$d件</string>
+    <string name="photo_fix_none">読み間違いの候補はありません</string>
+    <string name="photo_fix_unavailable">Gemini Nanoが使えないため、読み間違いの候補を出せません</string>
+    <string name="photo_fix_title">読み間違いかもしれない文字</string>
+    <string name="photo_fix_note">前後の文からの推測です。写真と見比べて、正しいものだけ選んでください。</string>
+    <string name="photo_fix_change">%1$s → %2$s</string>
+    <string name="photo_fix_number">数字です。元の紙で必ず確認してください</string>
+    <string name="photo_fix_sure">読み取りの自信 %1$d%%</string>
+    <string name="photo_fix_apply">選んだ文字を直して翻訳</string>
+    <string name="photo_fix_piece">写真のこの部分</string>
 </resources>
