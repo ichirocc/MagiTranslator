@@ -10,7 +10,6 @@ NLLB_decoder.onnx	86028825495fc34085c7ebb80fb5f0eaa18ac6600f9d4dbc55bc731cc69811
 NLLB_embed_and_lm_head.onnx	2745a6f932237b8bb0c35ded54987ea3fc455b696215d48d32271c28c785dd50	524712277	https://github.com/niedev/RTranslator/releases/download/2.0.0/NLLB_embed_and_lm_head.onnx
 NLLB_encoder.onnx	9b25d62f4875e5087ffde53c2794308c07f60f4c77670fc5bbfe308a1ef88cd9	266487014	https://github.com/niedev/RTranslator/releases/download/2.0.0/NLLB_encoder.onnx
 TranslationDictionaries.zip	250d00e1ae22a6b1e7ea999a5b1dc3746d37e0ef1eba6b884895dc5e7b458477	113506724	https://github.com/niedev/OnnxModelsEnhancer/releases/download/v1.0.0-beta/TranslationDictionaries.zip
-Tatoeba.zip	6bb6f6054ee4870c8f6bc9de43fedfe7b62a7e368c50dc765f0a7a28512f9dd5	625386360	https://github.com/niedev/OnnxModelsEnhancer/releases/download/v1.0.0-beta/Tatoeba.zip
 Mozilla_ja.zip	7dc89da8423afde983f101e01d14c9739b81dc73bd7750f33ea71ee375cd7e9f	84873778	https://github.com/niedev/OnnxModelsEnhancer/releases/download/v1.0.0-beta/Mozilla_ja.zip
 Mozilla_vi.zip	c6c2dc34448337c3ee61e5d0d10140771323a812b8bc7ea161619c221f3b751f	42060193	https://github.com/niedev/OnnxModelsEnhancer/releases/download/v1.0.0-beta/Mozilla_vi.zip
 Madlad.zip	ec3183e6106182938fe095d8e48057e2412ded278b560c2dc818c72cfedd682d	1482639037	https://github.com/niedev/OnnxModelsEnhancer/releases/download/v1.0.0-beta/Madlad.zip

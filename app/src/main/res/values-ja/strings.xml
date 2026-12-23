@@ -137,7 +137,6 @@
     <string name="error_missing_hy">翻訳モデルにHY-MTを選びましたが、まだダウンロードされていません。選ぶ前にダウンロードしてください。</string>
     <string name="error_missing_madlad">翻訳モデルにMadladを選びましたが、まだダウンロードされていません。選ぶ前にダウンロードしてください。ネパール語の翻訳にはMadladが必要です。</string>
     <string name="error_missing_mozilla_voice">音声翻訳モードでMozillaモデルを使う設定にしましたが、Mozillaモデルがダウンロードされていません。有効にする前にダウンロードしてください。</string>
-    <string name="error_missing_tatoeba">Tatoebaを有効にしましたが、まだダウンロードされていません。有効にする前にダウンロードしてください。</string>
     <string name="error_missing_general">必要なリソースがダウンロードされていません</string>
     <string name="error_apply_unknown">不明なエラーです。再試行してください。</string>
     <string name="error_delete_last_download">これは最後の翻訳モデルなので削除できません。別の翻訳モデルをダウンロードしてから削除してください。</string>
@@ -183,7 +182,6 @@
     <string name="description_model_madlad">Googleの大型モデル。400言語に対応し、ネパール語の翻訳に必要です。\n\nモデル: Madlad 3B int4</string>
     <string name="description_mozilla_voice">音声翻訳モードで高速モデル（Mozilla）を使い、遅延を減らします。品質は下がります。ネパール語では使われません。</string>
     <string name="description_whisper_ram_reduction">Whisperモデルのメモリ使用量を900MBから500MBに減らします。処理速度は24%低下します。</string>
-    <string name="description_tatoeba">一部の文の翻訳を改善するためのTatoebaデータセット</string>
     <string name="description_dictionaries">単語の翻訳を改善するための翻訳辞書</string>
     <string name="preference_title_mic_sensitivity">マイクの感度</string>
     <string name="preference_title_languages_quality">品質の低い言語も表示</string>

@@ -13,7 +13,7 @@ segment). It does NOT reproduce, on purpose (TODO if needed):
   * the ja<->ne "jane" library (translateJaNeWithLibrary, Translator.java:202) used by the app
     for ja<->ne: that path calls this decoder with beam=JA_NE_BEAM_SIZE(4) and reranks
     candidates; evaluate it separately.
-  * dictionary / Tatoeba short-circuits (Translator.java:921-935).
+  * dictionary short-circuits (Translator.java:921-935).
 
 Output format matches run_eval.py: id<TAB>output.
 """

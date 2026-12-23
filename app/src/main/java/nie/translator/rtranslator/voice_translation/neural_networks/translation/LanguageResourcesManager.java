@@ -20,8 +20,6 @@ import java.util.Map;
 import java.util.MissingResourceException;
 
 import nie.translator.rtranslator.Global;
-import nie.translator.rtranslator.databases.tatoeba.LinksData;
-import nie.translator.rtranslator.databases.tatoeba.TatoebaDbWrapper;
 import nie.translator.rtranslator.tools.CustomLocale;
 
 // Concurrency: Translator uses these resources under its langResourcesLock; the Lingua detector, which LanguageDetector
@@ -34,7 +32,6 @@ import nie.translator.rtranslator.tools.CustomLocale;
  *  - the Mozilla model of tgtLang  (if Mozilla is used for this rtranslatorMode)
  *  - the translation dictionary of srcLang  (if useTranslationDictionaries is enabled)
  *  - the translation dictionary of tgtLang  (if useTranslationDictionaries is enabled)
- *  - the tatoeba data structure of the srcLang and tgtLang combo  (if useTatoeba is enabled)
  * <p>
  * To set the language resources for the language combo and rtranslatorMode, the method setLanguageResources shoul be called,
  * this method will unload the previous language resources of the previous language combo assigned to this rtranslatorMode
@@ -52,21 +49,17 @@ import nie.translator.rtranslator.tools.CustomLocale;
 public class LanguageResourcesManager {
     private Global global;
     private final LanguageResourcesIndicator languageResourcesIndicator = new LanguageResourcesIndicator();
-    private final TatoebaDbWrapper tatoebaDb;
-    private final Map<String, LinksData.DataMap> tatoebaLinks = new HashMap<>();
     @Nullable
     private LanguageDetector linguaLanguageDetector;   //guarded by linguaLock
     private final Object linguaLock = new Object();
     private boolean useMozillaForTranslation = false;
     private boolean useMozillaForVoiceTranslation = false;
-    private boolean useTatoeba = false;
     private boolean useTranslationDictionaries = false;
 
     public LanguageResourcesManager(
             @NonNull Global global,
             boolean useMozillaForTranslation,
             boolean useMozillaForVoiceTranslation,
-            boolean useTatoeba,
             boolean useTranslationDictionaries,
             CustomLocale firstTextLanguage,
             CustomLocale secondTextLanguage,
@@ -81,15 +74,13 @@ public class LanguageResourcesManager {
         }else{
             basePath = global.getFilesDir().getPath();
         }
-        String tatoebaDbPath = basePath + "/Translation/Tatoeba/tatoeba.db";
         String translationDictionariesDbPath = basePath + "/Translation/TranslationDictionaries/translation_dict_ordered.db";
-        tatoebaDb = new TatoebaDbWrapper(tatoebaDbPath);
         BergamotTranslator.initializeService();
         DictionaryTranslator.initializeService(translationDictionariesDbPath);
         //the word dictionaries (each language <-> English, none for Nepali) are not used and no longer downloaded: the
         //deu dictionary that was loaded here for English detection is not loaded (one-word detection goes on with
         //Lingua and FastText)
-        setStatus(useMozillaForTranslation, useMozillaForVoiceTranslation, useTatoeba, useTranslationDictionaries,
+        setStatus(useMozillaForTranslation, useMozillaForVoiceTranslation, useTranslationDictionaries,
                 firstTextLanguage, secondTextLanguage, firstLanguage, secondLanguage, null);
     }
 
@@ -101,7 +92,6 @@ public class LanguageResourcesManager {
      * based on the new settings and selected languages.
      * @param useMozillaForTranslation
      * @param useMozillaForVoiceTranslation
-     * @param useTatoeba
      * @param useTranslationDictionaries
      * @param firstTextLanguage
      * @param secondTextLanguage
@@ -113,7 +103,6 @@ public class LanguageResourcesManager {
     public void setStatus(
             boolean useMozillaForTranslation,
             boolean useMozillaForVoiceTranslation,
-            boolean useTatoeba,
             boolean useTranslationDictionaries,
             CustomLocale firstTextLanguage,
             CustomLocale secondTextLanguage,
@@ -124,15 +113,11 @@ public class LanguageResourcesManager {
 
         this.useMozillaForTranslation = useMozillaForTranslation;
         this.useMozillaForVoiceTranslation = useMozillaForVoiceTranslation;
-        this.useTatoeba = useTatoeba;
         this.useTranslationDictionaries = useTranslationDictionaries;
 
         //eventual unloads
         if(!useMozillaForTranslation && !useMozillaForVoiceTranslation){
             unloadAllMozillaResources();
-        }
-        if(!useTatoeba){
-            unloadAllTatoebaResources();
         }
         if(!useTranslationDictionaries){
             unloadAllTranslationDictionariesResources();
@@ -153,8 +138,7 @@ public class LanguageResourcesManager {
      *  - the Mozilla model of tgtLang  (if Mozilla is used for this rtranslatorMode)
      *  - the translation dictionary of srcLang  (if useTranslationDictionaries is enabled)
      *  - the translation dictionary of tgtLang  (if useTranslationDictionaries is enabled)
-     *  - the tatoeba data structure of the srcLang and tgtLang combo  (if useTatoeba is enabled)
-     * <p>
+         * <p>
      * To set the language resources for the language combo and rtranslatorMode passed, this method will
      * unload the previous language resources of the previous language combo assigned to this rtranslatorMode
      * and load the new language resources of the new language combo passed, that will also be assigned to this rtranslatorMode.
@@ -184,7 +168,6 @@ public class LanguageResourcesManager {
         //WALKIE_TALKIE_MODE pair loaded 4-5 times in a row at ~500 ms each (unload, then reload of the same resources)
         if (srcLang.equals(currentModeResources[0]) && tgtLang.equals(currentModeResources[1])
                 && (!isMozillaEnabled(rtranslatorMode) || languageResourcesIndicator.isResourceTypeLoaded(rtranslatorMode, LanguageResourcesIndicator.ResourceType.MOZILLA))
-                && (!useTatoeba || languageResourcesIndicator.isResourceTypeLoaded(rtranslatorMode, LanguageResourcesIndicator.ResourceType.TATOEBA))
                 && (!useTranslationDictionaries || languageResourcesIndicator.isResourceTypeLoaded(rtranslatorMode, LanguageResourcesIndicator.ResourceType.TRANSLATION_DICTIONARY))) {
             Log.i("language_resource", "already loaded, skipped");
             return;
@@ -195,12 +178,6 @@ public class LanguageResourcesManager {
                 BergamotTranslator.unloadModelFromCache(resource);
                 DictionaryTranslator.unloadDictionary(resource);
             }
-        }
-        if (currentModeResources[0] != null &&
-                currentModeResources[1] != null &&
-                !(currentModeResources[0].equals(srcLang) && currentModeResources[1].equals(tgtLang)) &&
-                !languageResourcesIndicator.isResourcePairContainedInOtherModes(currentModeResources[0], currentModeResources[1], rtranslatorMode)) {
-            tatoebaLinks.remove(currentModeResources[0].getISO3Language() + "-" + currentModeResources[1].getISO3Language());
         }
         //the old resources of this mode may be unloaded already: until the new ones are loaded the indicator holds none
         //(a failed load left it naming the old languages, so their resources were taken as loaded and never reloaded)
@@ -214,29 +191,9 @@ public class LanguageResourcesManager {
         if(isMozillaEnabled(rtranslatorMode)) {
             languageResourcesIndicator.setResourceTypeLoadStatus(rtranslatorMode, LanguageResourcesIndicator.ResourceType.MOZILLA, true);
         }
-        if(useTatoeba){
-            languageResourcesIndicator.setResourceTypeLoadStatus(rtranslatorMode, LanguageResourcesIndicator.ResourceType.TATOEBA, true);
-        }
         if(useTranslationDictionaries){
             languageResourcesIndicator.setResourceTypeLoadStatus(rtranslatorMode, LanguageResourcesIndicator.ResourceType.TRANSLATION_DICTIONARY, true);
         }
-    }
-
-    /**
-     * The language code Tatoeba uses for a language: its ISO 639-3 code, except Nepali, which Tatoeba files under the
-     * individual language npi (Locale gives the macrolanguage nep): the Japanese -> Nepali pairs were never found.
-     */
-    static String tatoebaCode(CustomLocale lang) {
-        String c = lang.getISO3Language();
-        return "nep".equals(c) ? "npi" : c;
-    }
-
-    public Map<String, LinksData.DataMap> getTatoebaLinks() {
-        return tatoebaLinks;
-    }
-
-    public TatoebaDbWrapper getTatoebaDb() {
-        return tatoebaDb;
     }
 
     public String detectLanguageWithLingua(String text){
@@ -281,13 +238,6 @@ public class LanguageResourcesManager {
         languageResourcesIndicator.setResourceTypeLoadStatus(LanguageResourcesIndicator.ResourceType.MOZILLA, false);
     }
 
-    private void unloadAllTatoebaResources() {
-        for (String langPairCode : languageResourcesIndicator.getAllUniqueResourcePairs()) {
-            tatoebaLinks.remove(langPairCode);
-        }
-        languageResourcesIndicator.setResourceTypeLoadStatus(LanguageResourcesIndicator.ResourceType.TATOEBA, false);
-    }
-
     private void unloadAllTranslationDictionariesResources(){
         //we unload all the dicts resources, except for the ones used by WalkieTalkie mode, where the dicts must be kept in memory for the LID
         for (CustomLocale resource : languageResourcesIndicator.getAllUniqueResources()) {
@@ -322,17 +272,6 @@ public class LanguageResourcesManager {
             }
             if (!tgtLang.getISO3Language().equals("eng")) {
                 DictionaryTranslator.loadDictionary(tgtLang);
-            }
-        }
-        if(useTatoeba){
-            String langPairCode = srcLang.getISO3Language() + "-" + tgtLang.getISO3Language();
-            if(!tatoebaLinks.containsKey(langPairCode)){
-                //the map keeps the app's codes ("jpn-nep"), the database is asked with Tatoeba's (Nepali is npi there)
-                LinksData.DataMap links = tatoebaDb.getLinkData(tatoebaCode(srcLang), tatoebaCode(tgtLang));
-                tatoebaLinks.put(
-                        langPairCode,
-                        links
-                );
             }
         }
         //load of lingua resources for language detection in walkieTalkie mode

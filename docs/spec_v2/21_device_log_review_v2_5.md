@@ -2154,3 +2154,11 @@ PR #142（HintWords）を机上で検証し、確かめられた6件を直した
 - **ParakeetNe の再読み込み**：③読み込みの前に parakeetNeTried を立てるため、失敗するとアプリを再起動するまで試さなかった（closeParakeetNe は parakeetNe が null だと何もしない）。neModelRetryAt と同じく、失敗したら5分後にもう一度試す（あとからのダウンロードもこれで拾う。ダウンロード完了の通知の仕組みはないので、それ専用のリセットは足していない）。
 - **設定の切り替え**：④NeRequests（`jane.neRequests`）と ViNormalizer（`jane.viWords`、ViRequests を含む）に、詳細設定の切り替え neRequests・viWords を追加（既定オン＝動きは変わらない）。magi.432 の jaPhrases・fixedTerms と同じつなぎ方（Global の設定一覧、FlagDefaults.KEYS、preferences_advanced.xml、英日の文言、Translator の System.setProperty）。FlagDefaultsTest で確認。
 - ②③④は Android のコードなので、ここではビルドもテストもできない（CI のビルドで確認）。
+
+
+## §148 Tatoeba の削除（magi.436）
+
+- **判断**：オーナーの判断（「Tatoeba をアプリから外し、スマホに入っている Tatoeba のファイルも消してよいですか?」に「はい」）。Tatoeba.zip（625 MB）は、日⇔ネで会話集に無い文を完全一致で引き、PLaMo より先に答えていた（訳は有志のもので未検証）。
+- **削除したもの**：モデル管理の行とスイッチ（fragment_models_manager.xml・ModelManagerFragment）、ダウンロード（ModelSources のハッシュ、models/models.tsv の行、Global.getTatoebaDownloadInfo）、LoadingActivity の起動時の確認、Translator.performTatoebaTranslation と isTatoebaResult と呼び出し元（ResultType.TATOEBA も）、LanguageResourcesManager の Tatoeba 部分、databases/tatoeba、文言（英・日）、NOTICE.txt と docs/DEPENDENCIES.md の行、設定 useTatoeba（config ログの一覧からも）。翻訳は通常のエンジン（会話集・Nano・PLaMo・Madlad/HY-MT）へそのまま進む。translationDicts と同じ画面のほかの機能は残した。
+- **既存の端末の移行**：Global の起動時（onCreate）に1回だけ（設定 `tatoebaRemoved` で記録）。①設定 useTatoeba を消す ②ダウンロード状態（downloadsStatus の JSON）から Tatoeba.zip を含むグループを外す（保存中・一時停止中のダウンロードも再開されない。起動時はダウンロードサービスがまだ動いていない）③files/Translation/ の Tatoeba.zip、.previous/ と .staging/ の Tatoeba.zip（.temp を含む）、展開先 files/Translation/Tatoeba/ を消す（別スレッド）。何も無くても安全で、ほかのファイルには触れない。ログ：`tatoeba: removed N files, freed X MB`。
+- Android のコードなので、ここではビルドできない（CI のビルドで確認）。Pure-Java テスト（ModelSourcesTest の models.tsv＝ModelSources の一致を含む）は通過。

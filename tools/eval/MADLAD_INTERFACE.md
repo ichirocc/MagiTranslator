@@ -85,5 +85,5 @@ Concatenate `IdToPiece(id)` for `3 < id < 256000`; strip one leading `▁`; repl
 ## Not ported (TODO)
 - Sentence split / rejoin in `performTextTranslation` (T:883-910, `BreakIterator`, maxLength 200) — single segment assumed.
 - ja<->ne `jane` library (T:202-235, candidates + round-trip reranking, NBEST sink T:1606-1617).
-- Dictionary / Tatoeba short-circuits (T:921-935).
+- Dictionary short-circuits (T:921-935).
 - Numeric equality with Java's sequential LSE sum (numpy pairwise sum may differ in the last ulp; can only flip exact ties).

@@ -101,7 +101,6 @@ public class Global extends Application {
     private AccessActivity accessActivity;
     private Handler mainHandler;
     private final Object lock = new Object();
-    private boolean useTatoeba;
     private boolean useTranslationDictionaries;
     private boolean useMozillaForVoiceTranslation;
     private volatile boolean whisperReducedRam;   //magi.212: read by the encoder session thread
@@ -186,7 +185,7 @@ public class Global extends Application {
             android.content.SharedPreferences sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this);
             nie.translator.rtranslator.settings.AdoptedFlags.apply(sp);   //magi.182: A/B-adopted flags always on, retired ones held
             StringBuilder c = new StringBuilder("config");
-            for (String k : new String[]{"cpuSplitLanes", "cpuAdaptiveShare", "cpuThreadBudget", "countingFix", "numberRepair", "jaBelowZero", "jaPhrases", "fixedTerms", "neRequests", "viWords", "ctcDigitFill", "plamoBusyNoExamples", "plamoOneExample", "parakeetValidLength", "ctcOneCharTail", "capPartJoin", "voiceQueueDropStale", "geluNeon", "npuEncoder", "npuStage1", "micNoiseSuppressor", "micVoiceRecognition", "micBeamform", "markRecognition", "parakeetJa", "parakeetNameBoost", "asrContextTerms", "parakeetTailPad", "parakeetParallel", "parakeetFirstDual", "dualGuard", "latencyGuards", "speculateAsr", "speculateStabilityLog", "parakeetNative", "parakeetShadowJa", "parakeetNe", "earlySourceBubble", "instantRow", "instantRowText", "plamoViDraft", "whisperReducedRam", "useTatoeba", "walkieTalkieAutoTTS", "isMicAutomatic",
+            for (String k : new String[]{"cpuSplitLanes", "cpuAdaptiveShare", "cpuThreadBudget", "countingFix", "numberRepair", "jaBelowZero", "jaPhrases", "fixedTerms", "neRequests", "viWords", "ctcDigitFill", "plamoBusyNoExamples", "plamoOneExample", "parakeetValidLength", "ctcOneCharTail", "capPartJoin", "voiceQueueDropStale", "geluNeon", "npuEncoder", "npuStage1", "micNoiseSuppressor", "micVoiceRecognition", "micBeamform", "markRecognition", "parakeetJa", "parakeetNameBoost", "asrContextTerms", "parakeetTailPad", "parakeetParallel", "parakeetFirstDual", "dualGuard", "latencyGuards", "speculateAsr", "speculateStabilityLog", "parakeetNative", "parakeetShadowJa", "parakeetNe", "earlySourceBubble", "instantRow", "instantRowText", "plamoViDraft", "whisperReducedRam", "walkieTalkieAutoTTS", "isMicAutomatic",
                     "saveRecognitionAudio", "sceneLog", "sceneControl", "gateDenoised", "plamoShortHistory", "plamoTightJaCap", "plamoBusyLastTurn", "jaTransferContext", "parakeetSoundTerms", "parakeetCtcCheck", "asrCompareTail", "asrTopicTerms", "logConversationText", "geminiJaAsr", "androidJaAsr", "asrCompareJa", "abCompareAsr", "abCompareTranslation", "abCompareMic", "dualCutInput", "geminiViAsr", "nanoJaNe", "nanoJaVi", "jaFixDraft"}) {
                 Object v = sp.getAll().get(k);
                 c.append(' ').append(k).append('=').append(v == null ? "default" : v);
@@ -213,7 +212,7 @@ public class Global extends Application {
         getMicSensitivity();
         createNotificationChannel();
         SharedPreferences sharedPreferences = getSharedPreferences("default", Context.MODE_PRIVATE);
-        useTatoeba = sharedPreferences.getBoolean("useTatoeba", false);
+        removeTatoeba(sharedPreferences);   //magi.436: Tatoeba removed; its old files and download state go once
         //the word dictionaries (each language <-> English, no Nepali) and Mozilla's Bergamot models (English <->
         //Japanese / Vietnamese) cannot translate into Nepali: not used (user decision 2026-12-02)
         useTranslationDictionaries = false;
@@ -232,10 +231,63 @@ public class Global extends Application {
         }
     }
 
+    //magi.436: Tatoeba (the 625 MB exact-sentence lookup) was removed (owner decision). Once per install: its preference,
+    //any saved download state of Tatoeba.zip, the zip (and its staging / rollback copies) and the folder it was unpacked
+    //into (files/Translation/Tatoeba/) are deleted. Nothing else is touched; safe when none of it exists.
+    private void removeTatoeba(SharedPreferences sp) {
+        if (sp.getBoolean("tatoebaRemoved", false)) return;
+        sp.edit().remove("useTatoeba").putBoolean("tatoebaRemoved", true).apply();
+        String json = sp.getString("downloadsStatus", "");
+        if (json != null && !json.isEmpty()) {
+            try {
+                com.google.gson.JsonArray groups = com.google.gson.JsonParser.parseString(json).getAsJsonArray();
+                com.google.gson.JsonArray kept = new com.google.gson.JsonArray();
+                for (com.google.gson.JsonElement g : groups) {
+                    boolean tatoeba = false;
+                    if (g.isJsonObject() && g.getAsJsonObject().has("downloadsInfo") && g.getAsJsonObject().get("downloadsInfo").isJsonArray()) {
+                        for (com.google.gson.JsonElement d : g.getAsJsonObject().getAsJsonArray("downloadsInfo")) {
+                            if (d.isJsonObject() && d.getAsJsonObject().has("name")
+                                    && "Tatoeba.zip".equals(d.getAsJsonObject().get("name").getAsString())) tatoeba = true;
+                        }
+                    }
+                    if (!tatoeba) kept.add(g);
+                }
+                if (kept.size() != groups.size()) sp.edit().putString("downloadsStatus", kept.toString()).apply();
+            } catch (RuntimeException e) {
+                android.util.Log.w("app", "tatoeba: download status unreadable: " + e.getClass().getSimpleName());
+            }
+        }
+        final java.io.File translation = new java.io.File(getFilesDir(), "Translation");
+        new Thread(() -> {
+            long[] n = new long[2];   //files, bytes
+            String zip = "Tatoeba.zip";
+            for (java.io.File f : new java.io.File[]{new java.io.File(translation, zip),
+                    new java.io.File(new java.io.File(translation, nie.translator.rtranslator.downloader.ModelStore.PREVIOUS_DIR), zip),
+                    new java.io.File(new java.io.File(translation, nie.translator.rtranslator.downloader.ModelStore.STAGING_DIR), zip),
+                    new java.io.File(new java.io.File(translation, nie.translator.rtranslator.downloader.ModelStore.STAGING_DIR), zip + ".temp"),
+                    new java.io.File(translation, "Tatoeba")}) {
+                deleteCounting(f, n);
+            }
+            android.util.Log.i("app", "tatoeba: removed " + n[0] + " files, freed " + (n[1] / (1024 * 1024)) + " MB");
+        }, "tatoeba-removal").start();
+    }
+
+    private static void deleteCounting(java.io.File f, long[] n) {
+        if (f.isDirectory() && !java.nio.file.Files.isSymbolicLink(f.toPath())) {
+            java.io.File[] children = f.listFiles();
+            if (children != null) for (java.io.File c : children) deleteCounting(c, n);
+            //noinspection ResultOfMethodCallIgnored
+            f.delete();
+        } else if (f.exists() || java.nio.file.Files.isSymbolicLink(f.toPath())) {
+            long size = f.isFile() ? f.length() : 0;
+            if (f.delete()) { n[0]++; n[1] += size; }
+        }
+    }
+
     //initialize / delete are synchronized: two callers at once each saw null and both built one, and the first was never freed
     public synchronized void initializeTranslator(Translator.GeneralListener initListener){
         if(translator == null) {
-            translator = new Translator(this, getTranslationMode(), isUseMozillaForVoiceTranslation(), isUseTatoeba(), isUseTranslationDictionaries(), initListener);
+            translator = new Translator(this, getTranslationMode(), isUseMozillaForVoiceTranslation(), isUseTranslationDictionaries(), initListener);
         }else{
             initListener.onSuccess();
         }
@@ -550,20 +602,6 @@ public class Global extends Application {
                         variant.sizeBytes / 1024,
                         true,
                         false)
-        });
-    }
-
-    public DownloadGroupInfo getTatoebaDownloadInfo(){
-        String downloadFolder = getFilesDir().getAbsolutePath();
-        return new DownloadGroupInfo(new DownloadInfo[]{
-                new DownloadInfo(
-                        "Tatoeba.zip",
-                        nie.translator.rtranslator.downloader.ModelSources.url("Tatoeba.zip"),
-                        downloadFolder + "/Translation/",
-                        596000,
-                        false,
-                        true)
-
         });
     }
 
@@ -1082,10 +1120,6 @@ public class Global extends Application {
         editor.apply();
     }
 
-    public boolean isUseTatoeba(){
-        return useTatoeba;
-    }
-
     public boolean isUseTranslationDictionaries(){
         return false;   //no Nepali in the word dictionaries: not used
     }
@@ -1142,7 +1176,6 @@ public class Global extends Application {
      */
     public void reloadResourcePreferences() {
         SharedPreferences sharedPreferences = getSharedPreferences("default", Context.MODE_PRIVATE);
-        useTatoeba = sharedPreferences.getBoolean("useTatoeba", false);
         useTranslationDictionaries = false;   //not used: no Nepali (see onCreate)
         useMozillaForVoiceTranslation = false;
         translationMode = withoutMozilla(sharedPreferences.getInt("selectedTranslationModel", Translator.MADLAD_CACHE));
@@ -1153,30 +1186,27 @@ public class Global extends Application {
         return mode == Translator.MOZILLA ? Translator.MADLAD_CACHE : mode;
     }
 
-    public void setTranslationStatus(int translationMode, boolean useMozillaForVoiceTranslation, boolean useTatoeba, boolean useTranslationDicts, @NonNull Translator.GeneralListener listener) {
+    public void setTranslationStatus(int translationMode, boolean useMozillaForVoiceTranslation, boolean useTranslationDicts, @NonNull Translator.GeneralListener listener) {
         //Mozilla and the word dictionaries cannot translate into Nepali: never turned on
         translationMode = withoutMozilla(translationMode);
         useMozillaForVoiceTranslation = false;
         useTranslationDicts = false;
         boolean changed = this.translationMode != translationMode
                 || this.useMozillaForVoiceTranslation != useMozillaForVoiceTranslation
-                || this.useTatoeba != useTatoeba
                 || this.useTranslationDictionaries != useTranslationDicts;
         if(changed) {
             this.translationMode = translationMode;
             this.useMozillaForVoiceTranslation = useMozillaForVoiceTranslation;
-            this.useTatoeba = useTatoeba;
             this.useTranslationDictionaries = useTranslationDicts;
             final SharedPreferences sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
             SharedPreferences.Editor editor = sharedPreferences.edit();
             editor.putInt("selectedTranslationModel", translationMode);
             editor.putBoolean("useMozillaForVoiceTranslation", useMozillaForVoiceTranslation);
-            editor.putBoolean("useTatoeba", useTatoeba);
             editor.putBoolean("useTranslationDictionaries", useTranslationDicts);
             editor.apply();
             // update of the translator status (if the translator is already initialized)
             if (translator != null) {
-                translator.setTranslationStatus(translationMode, useMozillaForVoiceTranslation, useTatoeba, useTranslationDicts, listener);
+                translator.setTranslationStatus(translationMode, useMozillaForVoiceTranslation, useTranslationDicts, listener);
             }else{
                 if (listener != null) listener.onSuccess();
             }

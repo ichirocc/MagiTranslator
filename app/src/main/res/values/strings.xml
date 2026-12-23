@@ -57,7 +57,6 @@
     <string name="translation_enhancements">Translation Enhancements</string>
     <string name="no">No</string>
     <string name="yes">Yes</string>
-    <string name="Tatoeba" translatable="false">Tatoeba</string>
     <string name="edit">Edit</string>
     <string name="back">Back</string>
     <string name="pause">Pause</string>
@@ -163,7 +162,6 @@
     <string name="error_missing_hy">You selected HY-MT as a translation model, but it hasn\'t been downloaded yet. Please download the model before selecting it.</string>
     <string name="error_missing_madlad">You selected Madlad as a translation model, but it hasn\'t been downloaded yet. Please download the model before selecting it.</string>
     <string name="error_missing_mozilla_voice">You enabled the use of Mozilla models for WalkieTalkie and Conversation modes, but there are no downloaded Mozilla models. Please download them before enabling this option.</string>
-    <string name="error_missing_tatoeba">You enabled Tatoeba but it hasn\'t been downloaded yet. Please download Tatoeba before enabling it.</string>
     <string name="error_missing_general">Missing resource download</string>
     <string name="error_apply_unknown">Unknown error, please retry.</string>
     <string name="error_delete_last_download">This is the last downloaded translation model, you cannot delete all the translation models, please download another translation model before deleting this one.</string>
@@ -216,7 +214,6 @@
     <string name="description_model_madlad">Heavy model created by Google; it has a quality in-between the Mozilla and HY-MT models but supports 400 languages. \n\nModel: Madlad 3B int4</string>
     <string name="description_mozilla_voice">Use peformance models (Mozilla) for WalkieTalkie and Conversation modes to reduce latency in Real-Time translation modes, but with worse quality.</string>
     <string name="description_whisper_ram_reduction">Reduce RAM consumption of Whisper model from 900MB to 500MB, but reduces its execution speed by 24%.</string>
-    <string name="description_tatoeba">Tatoeba dataset that will be used to improve the translation of some sentences</string>
     <string name="description_dictionaries">Translation dictionaries that will be used to improve the translation of single words.</string>
 
 
