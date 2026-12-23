@@ -71,6 +71,7 @@ public final class FixedTerms {
             new Rule("vi", "ja", "(?<!\\p{L})(?:[Bb]ị )?chuột rút(?!\\p{L})", "足がつる", TAY),
             new Rule("vi", "ja", "(?<=" + TAY + "[^.]{0,30})(?:bị )?chuột rút(?!\\p{L})|(?<!\\p{L})(?:[Bb]ị )?chuột rút(?=[^.]{0,20}" + TAY + ")", "手がつる"),
             new Rule("ja", "ne", "(?<=首を|足を|指を)くじ(?:きました|いた|いて)", "मर्कियो"),
+            new Rule("ja", "vi", "(?<=足を|首を|指を)(?:ひね|捻)(?:りました|った)", "bị trẹo"),
             new Rule("ja", "ne", BITTEN, "टोक्यो", CHEWED), new Rule("ja", "vi", DOG + BITTEN, "bị chó cắn", "唇|舌"),
             new Rule("ja", "vi", CAT + BITTEN, "bị mèo cắn", "唇|舌"), new Rule("ja", "vi", SNAKE + BITTEN, "bị rắn cắn", "唇|舌"),
             new Rule("ja", "vi", BITTEN, "bị cắn", CHEWED + "|(?:犬|イヌ|猫|ネコ|蛇|ヘビ|へび)に"),
@@ -91,6 +92,7 @@ public final class FixedTerms {
             new Rule("ne", "ja", MEDICINE + "नछोड्नु(?:होस्|होला|स्)", "薬をやめないでください"), new Rule("ne", "ja", MEDICINE + "छोड्नु\\s+(?:हुँदैन|हुन्न)", "薬をやめてはいけない"),
             new Rule("ne", "ja", MEDICINE + "नछुटाउनु(?:होस्|होला|स्)", "薬を飲み忘れないでください"), new Rule("ne", "ja", MEDICINE + "छुटाउनु\\s+(?:हुँदैन|हुन्न)", "薬を飲み忘れてはいけない"),
             new Rule("ne", "ja", MEDICINE + "छुट(?:्यो|ेको|ेछ|ायो|ाए|ाउनुभ)" + REST, "薬を飲み忘れた", "(?:घर|कोठा|बस|ट्याक्सी|ट्रेन|अफिस|अस्पताल|पसल|होटल|झोला)मा"), new Rule("ne", "ja", MEDICINE + "नछोडी(?:कन)?", "薬を欠かさず"),
+            new Rule("ne", "ja", "(?<=औषधि\\s)(?:एक|1)\\s+(?:छाक|पटक|चोटि|खुराक)\\s+छुट(?:्यो|ेको|ेछ)" + REST, "1回飲み忘れた"),
             new Rule("vi", "ja", "(?<!\\p{L})[Bb]ỏ thuốc(?!\\p{L}| (?:lá|lào|phiện|vào|trong|ra|lên|xuống|độc|mê))", "薬をやめる"),
             new Rule("vi", "ja", "(?<!\\p{L})(?:[Bb]ỏ|[Qq]uên|[Bb]ỏ quên) (?:một |1 )?(?:liều|cữ)(?!\\p{L})", "薬を飲み忘れる"),
             new Rule("vi", "ja", "(?<!\\p{L})[Uu]ống bù(?!\\p{L}| (?:nước|điện|khoáng|dịch))", "忘れた分をまとめて飲む"), new Rule("vi", "ja", "(?<!\\p{L})[Uu]ống thuốc đều(?: đặn)?(?!\\p{L})", "薬を欠かさず飲む"),
@@ -102,6 +104,7 @@ public final class FixedTerms {
             new Rule("vi", "ja", "(?<!\\p{L})(?:[Ll]uống )?[Cc]uống(?: lên| quýt| cuồng)?(?!\\p{L})", "慌てる", "[Cc]uống (?:rốn|họng|lưỡi|phổi|lá|hoa|rau|quả|trái|sen|nhau|tim|vé|phiếu|biên|dạ|hành|cỏ|cây|bông)|(?:những|các|cái|phần|cắt|bỏ) cuống(?!\\p{L})"),
             // a cousin: Nepali says whose child it is; in everyday talk कजिन. Not 遠いとこ, いいとこ (a place)
             new Rule("ja", "ne", "(?<=^|[\\s、。「（のが])(?:いとこ|従兄弟|従姉妹)(?=[がはにのをともで、。！？?]|$)", "कजिन"),
+            new Rule("ja", "ne", "(?<=^|[\\s、。「（のが])おじ(?=[がはにのをとも])", "काका"), new Rule("ja", "ne", "(?<=^|[\\s、。「（のが])おば(?=[がはにのをとも])", "काकी"),
             // blood pressure and blood sugar are "pressure" and "sugar" in everyday Nepali
             new Rule("ne", "ja", NB + "(?:हाई|उच्च)\\s+प्रेसर", "高血圧"), new Rule("ne", "ja", NB + "(?:लो|न्यून)\\s+प्रेसर", "低血圧"),
             new Rule("ne", "ja", NB + "प्रेसरको\\s+औषधि", "血圧の薬"),
