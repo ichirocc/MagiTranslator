@@ -21,8 +21,9 @@ has accepted that license in the app.
 IndicConformer
 The optional Nepali speech recognition model (Parakeet_ne) is the Nepali part of AI4Bharat's IndicConformer-120M
 (https://github.com/AI4Bharat/IndicConformerASR), Copyright (c) 2024 AI4Bharat, licensed under the MIT License, trained
-further for MagiTranslator on FLEURS (CC BY 4.0), OpenSLR 54 and 43 (CC BY-SA 4.0), the noise part of MUSAN (CC BY 4.0) and
-synthetic speech. The license and the sources are in the model file (Parakeet_ne/LICENSE.txt).
+further for MagiTranslator on FLEURS (CC BY 4.0), OpenSLR 54 and 43 (CC BY-SA 4.0), the Nepali part of VoxLingua107 (CC BY
+4.0), the noise part of MUSAN (CC BY 4.0) and synthetic speech. The license and the sources are in the model file
+(Parakeet_ne/LICENSE.txt).
 
 KANJIDIC2
 The readings of the kanji used to put care terms right by their sound (rtranslator-native/data/kanji_yomi.tsv) are

@@ -583,10 +583,10 @@ public class Global extends Application {
     public DownloadGroupInfo getParakeetNeDownloadInfo(){
         return new DownloadGroupInfo(new DownloadInfo[]{
                 new DownloadInfo(
-                        "Parakeet_ne_v1.zip",
-                        nie.translator.rtranslator.downloader.ModelSources.directUrl("Parakeet_ne_v1.zip"),
+                        "Parakeet_ne_v2.zip",
+                        nie.translator.rtranslator.downloader.ModelSources.directUrl("Parakeet_ne_v2.zip"),
                         getFilesDir().getAbsolutePath() + "/",
-                        149530,
+                        149530,   //v2 (more everyday talk and numbers in its training) unpacks over v1, which is used until then
                         true,
                         true)
         });

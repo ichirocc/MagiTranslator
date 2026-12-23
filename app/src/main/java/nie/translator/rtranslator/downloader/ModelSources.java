@@ -79,9 +79,9 @@ public final class ModelSources {
                 "1ffd9073afcc70e35ccc942428aa2b73d7aa2b9ea779bf504b775369e0276c13"});
         //Nepali speech (AI4Bharat IndicConformer-120M, MIT, trained further): published by the repository that trains and
         //exports it (ColabMagi asr/), its license and sources in the notes of that release
-        m.put("Parakeet_ne_v1.zip", new String[]{
-                "https://github.com/ichirocc/ColabMagi/releases/download/parakeet-ne-v1/Parakeet_ne_v1.zip",
-                "66650a6e8fc15df7d203032879a91eac3b156472f1a5f1346783422f7f9eec5d"});
+        m.put("Parakeet_ne_v2.zip", new String[]{
+                "https://github.com/ichirocc/ColabMagi/releases/download/parakeet-ne-v2/Parakeet_ne_v2.zip",
+                "3c49b35f1414f6959679ce454dc3475e432a10fc7538800b0ff967772df348e4"});
         DIRECT = Collections.unmodifiableMap(m);
     }
 
