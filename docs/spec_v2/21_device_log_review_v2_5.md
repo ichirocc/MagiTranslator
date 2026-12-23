@@ -2162,3 +2162,15 @@ PR #142（HintWords）を机上で検証し、確かめられた6件を直した
 - **削除したもの**：モデル管理の行とスイッチ（fragment_models_manager.xml・ModelManagerFragment）、ダウンロード（ModelSources のハッシュ、models/models.tsv の行、Global.getTatoebaDownloadInfo）、LoadingActivity の起動時の確認、Translator.performTatoebaTranslation と isTatoebaResult と呼び出し元（ResultType.TATOEBA も）、LanguageResourcesManager の Tatoeba 部分、databases/tatoeba、文言（英・日）、NOTICE.txt と docs/DEPENDENCIES.md の行、設定 useTatoeba（config ログの一覧からも）。翻訳は通常のエンジン（会話集・Nano・PLaMo・Madlad/HY-MT）へそのまま進む。translationDicts と同じ画面のほかの機能は残した。
 - **既存の端末の移行**：Global の起動時（onCreate）に1回だけ（設定 `tatoebaRemoved` で記録）。①設定 useTatoeba を消す ②ダウンロード状態（downloadsStatus の JSON）から Tatoeba.zip を含むグループを外す（保存中・一時停止中のダウンロードも再開されない。起動時はダウンロードサービスがまだ動いていない）③files/Translation/ の Tatoeba.zip、.previous/ と .staging/ の Tatoeba.zip（.temp を含む）、展開先 files/Translation/Tatoeba/ を消す（別スレッド）。何も無くても安全で、ほかのファイルには触れない。ログ：`tatoeba: removed N files, freed X MB`。
 - Android のコードなので、ここではビルドできない（CI のビルドで確認）。Pure-Java テスト（ModelSourcesTest の models.tsv＝ModelSources の一致を含む）は通過。
+
+
+## §149 PR 145 の取り込み（magi.437）
+- 学習側の PR 145（ブランチ claude/survey-words、6dca185）を、責任分担の「共同」の進め方で取り込んだ。利用者の承認は 12/23 15:38。
+- 内容：SourceWords（読み違えやすい言い方の書き換え。止め方 -Djane.sourceWords=false）、HintSkip（逆効果の内蔵用語ヒント約45語を使わない。表の行は残す。止め方 -Djane.hintSkip=false）、FixedTerms・HintWords・NeRequests・ViRequests・JaRequests・hint_words.tsv・決まり文句の表の更新。
+- アプリ側の机上検証：最初の9件と PR 143/144 の残り3件、計12件が直ったことをドライバで確認。正しく書き換わるべき文も意図どおり。Pure-Java tests は全部通過。
+- 残る軽い誤り（頻度が低い。学習側の次の PR で直す）：
+  - ja「同じ月の給料」「今の月の家賃」→「毎月の」が付く。
+  - ja「国では介護保険制度が…」→「自分の国では…」（国家の意味でも変わる）。
+  - vi「Ăn cơm thôi, cháo thì không.」→ 誘いになる。「Anh lại đây một lần rồi.」「Chị lại đây hai lần.」→ hãy đến đây になる。
+  - ne「किन गए हुन्छ?」→「किन जानु पर्छ?」（「なぜ行けばいいの」が「なぜ行かなければならないの」になる）。
+  - 参考（PR 前からの可能性）：ne「, मगर → तर」が姓のマガルでも変わる。
