@@ -80,6 +80,7 @@ public final class FixedTerms {
             SON_S_WIFE = "(?<![\\p{IsHan}お])嫁(?!い[でだ]|[ぐぎげ]|がせ|さん|入り|\\p{IsHan})", WORN = "(?:ズボン|服|パンツ|靴|スカート|ウエスト|パジャマ|シャツ|セーター|靴下|下着|指輪|おむつ|袖|洗濯物)";
     /** お盆 with dishes on it, carried, wiped: the tray, not the festival in August */
     // 〜てもらってください; with somebody named (田中さんに座ってもらってください) the Vietnamese is right without a hint
+    private static final String AWAITED = "薬|結果|連絡|返事|電話|荷物|ご飯|ごはん|食事|朝食|昼食|夕食|お昼|お茶|料理|書類|報告", RIDE = "タクシー|バス|車|迎え|送迎|救急車";
     // お花の先生, リハビリの先生 stay as they are; so does 先生 beside words of a school
     private static final String DOCTOR = "(?:(?<=[こそあど]の|うちの|担当の|当直の|夜勤の|昨日の|今日の|明日の|病院の|施設の|いつもの)|(?<!の))先生",
             TEACHER = "学校|幼稚園|保育|大学|塾|教室|授業|クラス|担任|校長|教頭|園長|宿題|試験|テスト|レッスン|ピアノ|日本語|英語|語学|ネパール語|ベトナム語|数学|国語|音楽|体操|ヨガ|書道|習字|茶道|生徒|学生|部活|運動会|卒業|入学|教え|勉強|習[いうっ字]|実習|研修|講師|講義|教授|ケアマネ|先生(?:に?なり|になる|をして|をやって|を目指|でした|だった)";
@@ -533,6 +534,10 @@ public final class FixedTerms {
             new Rule("ja", "vi", "髪を切って(?=もら)", "nhờ người cắt tóc"), new Rule("ja", "vi", "(?:咳|せき)(?=が(?:なかなか)?(?:止|と)ま)", "ho"),
             new Rule("ja", "vi", "お見送り(?=を?(?:お願い|し))", "tiễn khách ra về", "最期|最後|亡|葬|遺体|霊|逝去|死|エンゼル|グリーフ"), new Rule("ja", "vi", "交代(?=の時間)", "đổi ca"),
             new Rule("ja", "vi", "手伝って(?=ください|下さい)", "giúp tôi với", "てあげて|さんを手伝|さんが手伝|の人を手伝"),
+            new Rule("ja", "vi", "(?<=茶を)飲ませて(?=ください|下さい|あげ)", "cho bác ấy uống"),
+            // 先生はまだですか: is he not here yet; read as "has he still come?"
+            new Rule("ja", "ne", "(?<=(?:先生|さん|くん|君|様|ちゃん|看護師|職員|スタッフ|家族)は)まだですか", "अझै आउनुभएको छैन"), new Rule("ja", "ne", "(?<=(?:" + AWAITED + "|" + RIDE + ")は)まだですか", "अझै आएको छैन"),
+            new Rule("ja", "vi", "(?<=(?:" + AWAITED + ")は)まだですか", "vẫn chưa có à"), new Rule("ja", "vi", "(?<=(?:" + RIDE + ")は)まだですか", "vẫn chưa đến à"),
             // the doctor: read as a teacher (शिक्षक, giáo viên) in 先生を呼んでください too. Called 先生、 in Nepali it is "sir", right for both
             new Rule("ja", "ne", DOCTOR + "(?!方|がた|[、,！!。]|\\s*$)", "डाक्टर", TEACHER), new Rule("ja", "ne", DOCTOR + "(?:方|がた)", "डाक्टरहरू", TEACHER),
             new Rule("ja", "vi", DOCTOR + "(?!方|がた)", "bác sĩ", TEACHER), new Rule("ja", "vi", DOCTOR + "(?:方|がた)", "các bác sĩ", TEACHER),
