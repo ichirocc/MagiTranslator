@@ -58,6 +58,9 @@ public final class NegRequest {
     /** नबन्द गर्नु: the noun before गर्नु carries the negation. */
     private static final Pattern NE_LAST_WORD = Pattern.compile("([\\u0900-\\u0963]+)(\\s+)$");
 
+    /** नबन्द गर्नुहोस्, नबन्द नगर्नुहोस्: the one negation belongs to गर्नु. */
+    private static final Pattern NE_NOT_NOUN = Pattern.compile("(?:^|(?<=\\s))न(बन्द|सुरु|शुरु|प्रयोग|काम|कुरा|फोन|चिन्ता|हतार|ढिलो|गल्ती|सफा)(\\s+)न?(गर्नु(?:होस्|होला|स्))(?=(?:\\s+(?:है|न|नि|कृपया))?\\s*$)");
+
     private static final Pattern SENTENCE = Pattern.compile("[^。！!？?।\\n]*[。！!？?।\\n]*\\s*");
 
     /** The Japanese asks the listener not to do something. */
@@ -120,21 +123,23 @@ public final class NegRequest {
     }
 
     /** झ्याल नखोल्नु हुँदैन -> झ्याल नखोल्नुहोस्, ढोका नबन्द गर्नु नहुन्छ -> ढोका बन्द नगर्नुहोस्, यहाँ खानु नपर्छ -> यहाँ नखानुहोस्; one
-     *  negation (खानु हुँदैन, चिन्ता नगर्नुहोस्) stays. */
+     *  negation (खानु हुँदैन, चिन्ता नगर्नुहोस्) stays, only नहुन्छ is written हुँदैन. */
     private static String plain(String ja, String ne) {
-        String end = ne.replaceFirst("[।?？!！.\\s]*$", "");
+        if (!JA_NOT_TO_END.matcher(ja.replaceFirst("[。！!\\s]*$", "")).find()) return ne;
+        String end = ne.replaceFirst("[।?？!！.\\s]*$", ""), stop = ne.substring(end.length());
         Matcher m = NE_NOT_NOT.matcher(end);
-        if (!JA_NOT_TO_END.matcher(ja.replaceFirst("[。！!\\s]*$", "")).find() || !m.find()) return ne;
-        String before = end.substring(0, m.start()), verb = m.group(1), after = end.substring(m.end()) + ne.substring(end.length());
+        if (!m.find()) return NE_NOT_NOUN.matcher(end).replaceFirst("$1$2न$3") + stop;
+        String before = end.substring(0, m.start()), verb = m.group(1), after = end.substring(m.end()) + stop;
         boolean mustNot = m.group(2).startsWith("हु") || m.group(2).equals("नहुन्छ");
+        String one = m.group(2).equals("नहुन्छ") ? end.substring(0, m.start(2)) + "हुँदैन" + after : ne;
         if (verb.equals("गर्")) {
             Matcher noun = NE_LAST_WORD.matcher(before);
             if (noun.find() && negated(noun.group(1))) before = before.substring(0, noun.start()) + noun.group(1).substring(1) + noun.group(2);
-            else if (mustNot) return ne;
+            else if (mustNot) return one;
             return before + "नगर्नुहोस्" + after;
         }
         if (negated(verb)) return before + verb + "नुहोस्" + after;
-        return mustNot ? ne : before + "न" + verb + "नुहोस्" + after;
+        return mustNot ? one : before + "न" + verb + "नुहोस्" + after;
     }
 
     /** न and a letter (नखोल्, नबन्द), as the validator reads it; नष्ट (destroyed) is a word of its own, निकाल् has no negation. */
