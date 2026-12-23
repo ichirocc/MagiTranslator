@@ -40,3 +40,9 @@ wordfreq
 The everyday words left alone by that repair (app/src/main/resources/jane/asr_sound_guard.txt) are chosen from the
 Japanese word list of wordfreq by Robyn Speer (https://github.com/rspeer/wordfreq), licensed under
 CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+
+RealPersonaChat
+405 more words of the same list (its last part) are words of the everyday conversations of RealPersonaChat by
+Sanae Yamashita, Koji Inoue, Ao Guo, Shota Mochizuki, Tatsuya Kawahara and Ryuichiro Higashinaka
+(https://github.com/nu-dialogue/real-persona-chat), licensed under
+CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
