@@ -160,6 +160,10 @@ public final class ViNormalizer {
             boolean comma = end < s.length() && (s.charAt(end) == ',' || s.charAt(end) == ':');
             boolean paired = before.equals("và") && k >= 3 && repl[k - 3] != null && runEnd[k - 3] == k - 2;
             if (comma && (listed || before.equals("và")) && !paired) return false;
+            // //magi.432 thứ hai và thứ ba (second and third): after và only when the word before và was a weekday too
+            if (before.equals("và") && !paired) return false;
+            // //magi.432 "Thứ hai là ..." opens a list (secondly), not Monday
+            if (listed && after.equals("là")) return false;
             if (before.equals("ngày") && before(k - 1).equals("vào") && !after.equals("sau")) before = "vào";   // vào ngày thứ ba
             if (COUNTED.contains(before)) return false;
             // after another word only with "of the week": lần nỗ lực thứ ba này is the third attempt
@@ -186,6 +190,8 @@ public final class ViNormalizer {
             if (m == null || v.scale() > 0 || m.scale() > 0) return false;
             int h = v.intValue(), x = m.intValue(), end = next - 1;
             if (h < 1 || h > 24 || x < 1 || x > 59) return false;
+            // //magi.432 kém một khắc / một chút / một tí: a quarter or a little before, not minutes
+            if (Arrays.asList("khắc", "chút", "tí").contains(at(next))) return false;
             if (at(end + 1).equals("phút")) end++;
             put(k, end, (h == 1 ? 12 : h - 1) + " giờ " + (60 - x));
             return true;
@@ -195,7 +201,7 @@ public final class ViNormalizer {
         boolean kilo(int k, BigDecimal v, int e) {
             if (at(e).equals("lạng")) { put(k, e, v.multiply(BigDecimal.valueOf(100)).stripTrailingZeros().toPlainString() + " g"); return true; }
             // cân bằng, cân đối, cân xứng, cân nhắc are words of their own (không cân xứng: not in proportion)
-            if (v.signum() == 0 || !KILO.contains(at(e)) || Arrays.asList("nặng", "đo", "lại", "thử", "điện", "bằng", "tên", "hiệu", "vào", "đối", "xứng", "nhắc").contains(at(e + 1))) return false;
+            if (v.signum() == 0 || !KILO.contains(at(e)) || Arrays.asList("nặng", "đo", "lại", "thử", "điện", "bằng", "tên", "hiệu", "vào", "đối", "xứng", "nhắc", "túc", "sinh").contains(at(e + 1))) return false;
             int end = e;
             if (Arrays.asList("lô", "gam", "gram").contains(at(e + 1))) end++;   // ký lô
             if (at(end + 1).equals("rưỡi")) { v = v.add(HALF); end++; }
@@ -209,6 +215,8 @@ public final class ViNormalizer {
             String d = at(e + 1);
             Integer x = d.equals("rưỡi") ? Integer.valueOf(5) : d.length() == 1 && digit(d.charAt(0)) ? Integer.valueOf(d) : DIGIT.get(d);
             if (x == null || AMOUNT.contains(at(e + 2))) return false;   // 38 độ hai lần: twice
+            // //magi.432 39 độ hai đêm liền: two nights (only here; AMOUNT is also date()'s)
+            if (Arrays.asList("đêm", "hôm", "sáng", "tối", "bữa").contains(at(e + 2))) return false;
             put(k, e + 1, v.toPlainString() + "," + x + " độ");
             return true;
         }
@@ -242,6 +250,8 @@ public final class ViNormalizer {
         boolean date(int k) {
             String a = tok[k];
             if (a.equals("mùng") || a.equals("mồng") || (a.equals("ngày") && !before(k).equals("mỗi"))) {
+                // //magi.432 hai ngày ba tháng tuổi: a number before ngày makes it a duration, as in the tháng branch
+                if (a.equals("ngày") && k > 0 && joined[k] && (DIGIT.containsKey(tok[k - 1]) || tok[k - 1].equals("mười") || tok[k - 1].equals("mươi") || digit(tok[k - 1].charAt(0)))) return false;
                 int d = small(k + 1, 31), e = next;
                 if (d == 0 || (a.equals("ngày") && !at(e).equals("tháng"))) return false;   // ngày ba lần: three times a day
                 String t = "ngày " + d;
@@ -328,6 +338,8 @@ public final class ViNormalizer {
         /** a number said digit by digit: ba bảy độ -> 37 độ, sáu tám tuổi -> 68 tuổi (bảy tám tuổi: 78, or seven or eight) */
         boolean spoken(int k) {
             Integer a = DIGIT.get(tok[k]), b = DIGIT.get(at(k + 1));
+            // //magi.432 năm with nothing before it is "year" (Năm hai tuổi: at two years old), not 5
+            if (tok[k].equals("năm") && before(k).isEmpty()) return false;
             if (a == null || b == null || a == 0 || b == a + 1 || !before(k).isEmpty() && DIGIT.containsKey(before(k))) return false;
             boolean years = at(k + 2).equals("tuổi"), warm = a * 10 + b >= 34 && a * 10 + b <= 42, heat = warm && at(k + 2).equals("độ");
             if (warm && at(k + 2).equals("phẩy") && DIGIT.containsKey(at(k + 3))) {   // ba tám phẩy hai

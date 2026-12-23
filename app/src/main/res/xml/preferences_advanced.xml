@@ -217,6 +217,19 @@
             android:title="@string/preference_title_ja_below_zero"
             android:summary="@string/preference_description_ja_below_zero"
             app:iconSpaceReserved="false" />
+        <!-- //magi.432: merged always-on (PR #141); on by default, now switchable -->
+        <androidx.preference.SwitchPreference
+            android:key="jaPhrases"
+            android:defaultValue="true"
+            android:title="@string/preference_title_ja_phrases"
+            android:summary="@string/preference_description_ja_phrases"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="fixedTerms"
+            android:defaultValue="true"
+            android:title="@string/preference_title_fixed_terms"
+            android:summary="@string/preference_description_fixed_terms"
+            app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="plamoBusyNoExamples"
             android:defaultValue="false"

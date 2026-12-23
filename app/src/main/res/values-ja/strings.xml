@@ -335,6 +335,10 @@
     <string name="preference_description_counting_fix">「いち、に、さん」のような数え上げを、日本語の数字として聞き取り、数字で訳します</string>
     <string name="preference_title_number_repair">数字の桁ちがいを自動で直す（試）</string>
     <string name="preference_description_number_repair">ネパール語訳で数字の0が多すぎ・少なすぎるときだけ、話した数に直します（ほかに問題がない場合のみ）</string>
+    <string name="preference_title_ja_phrases">日・時刻の言い方を数字にして訳す</string>
+    <string name="preference_description_ja_phrases">「8時10分前」「再来週」など翻訳モデルが読みちがえる言い方を、同じ意味の数字の形（7時50分・2週間後）にして渡します（画面の原文は変えません）</string>
+    <string name="preference_title_fixed_terms">日の言葉に訳のヒントを付ける</string>
+    <string name="preference_description_fixed_terms">「明後日」「अस्ति」「hôm kia」などの日の言葉に、正しい訳をヒントとして付けて翻訳モデルに渡します</string>
     <string name="preference_title_ja_below_zero">氷点下を−の数字にして訳す（試）</string>
     <string name="preference_description_ja_below_zero">「氷点下5度」を「-5度」にしてPLaMoに渡します。訳でマイナスが抜けると気づいて訳し直します（温度が1つのときだけ。「5〜10度」のような幅は対象外）</string>
     <string name="preference_title_plamo_busy_no_examples">混雑時は例文を省いて速く訳す（試）</string>

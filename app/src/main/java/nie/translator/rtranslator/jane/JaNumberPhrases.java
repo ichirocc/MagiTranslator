@@ -13,21 +13,26 @@ import java.util.regex.Pattern;
 public final class JaNumberPhrases {
     private JaNumberPhrases() {}
 
+    /** //magi.432 what may follow a day word: a particle, a comma, the end. */
+    private static final String RB = "(?=[にのはがでまか、。]|$)";
+
     private static final String[][] WORDS = {
             {"翌々日|翌翌日", "2日後"},
             {"再来週", "2週間後"}, {"先々週|先先週", "2週間前"},
             {"再来月", "2か月後"}, {"先々月|先先月", "2か月前"},
             {"再来年", "2年後"}, {"おととし|一昨年", "2年前"},
             {"(?<![0-9０-９])[1１一]日おき", "2日ごと"}, {"隔日で|隔日に", "2日ごとに"}, {"隔日", "2日ごと"},
-            {"(?<=月の?)ついたち", "1日"}, {"(?<=月の?)ふつか", "2日"}, {"(?<=月の?)みっか", "3日"}, {"(?<=月の?)よっか", "4日"}, {"(?<=月の?)むいか", "6日"},
-            {"(?<=月の?)ようか(?=[にのはがでまか、。]|$)", "8日"}, {"(?<=月の?)とおか", "10日"}, {"(?<=月の?)はつか", "20日"},
+            // //magi.432 every day word needs a right boundary: 今月はつかれた (tired) is not 今月20日れた
+            {"(?<=月の?)ついたち" + RB, "1日"}, {"(?<=月の?)ふつか" + RB, "2日"}, {"(?<=月の?)みっか" + RB, "3日"}, {"(?<=月の?)よっか" + RB, "4日"}, {"(?<=月の?)むいか" + RB, "6日"},
+            {"(?<=月の?)ようか" + RB, "8日"}, {"(?<=月の?)とおか" + RB, "10日"}, {"(?<=月の?)はつか" + RB, "20日"},
     };
     private static final Pattern[] WORD_P = new Pattern[WORDS.length];
     static { for (int i = 0; i < WORDS.length; i++) WORD_P[i] = Pattern.compile(WORDS[i][0]); }
 
     // 8時10分前 = 7時50分, as the clock is read; 8時10分前後 is about ten past eight
     private static final Pattern BEFORE = Pattern.compile("(?<![0-9])([0-9]{1,2})時の?([0-9]{1,2})分前(?!後)");
-    private static final Pattern SHARE = Pattern.compile("(?<![0-9])([0-9]{1,2})分の([0-9]{1,2})(?![0-9])");
+    private static final Pattern SHARE = Pattern.compile("(?<![0-9])([0-9]{1,2})分の([0-9]{1,2})(?![0-9])(?!セット|回|本|錠|秒|個|枚|杯|粒|包|日|人|時|種|袋|件|歩|キロ|km|kg|mg|ml|cm)");
+    // //magi.432 not when a counter follows: 30分の3セット is three sets of 30 minutes, not 3/30
 
     /** The text for the model. Never throws: on any failure the text comes back as it was. */
     public static String apply(String ja) {
