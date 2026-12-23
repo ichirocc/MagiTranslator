@@ -17,7 +17,7 @@ final class SourceWords {
 
     private static final String HAN_KANA = "[\\p{IsHan}\\p{IsKatakana}ー0-9０-９円らちんれこ]";
     // what goes up, stops or is over by itself: 熱は3時に上がります, お風呂は何時に上がりますか, 雨は何時に上がりますか
-    private static final String NOT_WORK = "(?<!(?:風呂|湯|熱|血圧|体温|血糖|血糖値|気温|温度|値段|料金|給料|時給|雨|幕)は)";
+    private static final String NOT_WORK = "(?<!(?:熱|血圧|体温|血糖|血糖値|気温|温度|値段|料金|給料|時給|雨|幕)(?:は|も|が|、|は、))(?<!(?:風呂|湯|入浴|シャワー|プール)[^。！!？?]{0,12})";
     private static final Object[][] JA = {
             // たん -> 痰, only as a word of its own (not 〜したんが, not 牛のたん)
             {Pattern.compile("(?<=^|[。、！？!?\\s「・]|に|は|も|で|の|と|けど)(?<!牛の|豚の)たん(?=(?:が|を|は|も)(?:出|で|から|絡|吸|切|き|つま|詰|多|少|た|溜|ひ|あ|な|取|と|よく))"
