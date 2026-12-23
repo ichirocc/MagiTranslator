@@ -48,7 +48,7 @@ final class ViRequests {
             int to = from;
             while (to < n && ".,!?;:…\n\"”“".indexOf(text.charAt(to)) < 0) to++;
             boolean question = to < n && text.charAt(to) == '?';
-            String part = text.substring(from, to), asked = self(part);
+            String part = text.substring(from, to), asked = self(part, from == 0 || ".!?\n".indexOf(text.charAt(from - 1)) >= 0);
             if (asked == null && !question) asked = clause(part);
             if (asked != null) {
                 if (out == null) out = new StringBuilder(n + 16);
@@ -67,8 +67,8 @@ final class ViRequests {
     private static final Set<String> LET = set("nằm ngồi đứng về đi nghỉ đo thay vào ra mở đóng tắt bật gọi nói tắm rửa kiểm lau bôi thử dùng chụp hút ngủ chờ đợi"), CARE = set("đo thay kiểm lau bôi rửa tiêm băng dán cắt đỡ");
     private static final Set<String> OPENING = set("xin hãy vui lòng làm ơn phép"), CHILD = set("con cháu"), ELDER = set("ông bà bác cụ cô chú"), TOLD_SELF = set("đã đang sẽ vừa chưa chẳng hả sao gì ai đâu mấy nếu khi thì là rồi");
 
-    /** "Để em lấy giúp bà cái khăn" -> "Em sẽ lấy cái khăn cho bà"; "Cho tôi về nhà" -> "Tôi về nhà được không ạ?" */
-    private static String self(String part) {
+    /** "Để em lấy giúp bà cái khăn" -> "Em sẽ lấy cái khăn cho bà"; "Cho tôi về nhà" -> "Tôi về nhà được không ạ?"; {@code first}: the sentence starts here */
+    private static String self(String part, boolean first) {
         String body = part.trim();
         if (body.isEmpty()) return null;
         List<String> w = new ArrayList<>(Arrays.asList(body.split("\\s+"))), low = new ArrayList<>();
@@ -77,27 +77,32 @@ final class ViRequests {
         while (at < size && OPENING.contains(low.get(at))) at++;
         String listener = at < size && LISTENER.contains(low.get(at)) ? w.get(at++) : null;
         if (at + 2 >= size) return null;
-        boolean let = low.get(at).equals("cho");
-        if (!let && !low.get(at).equals("để")) return null;
-        int me = let && low.get(at + 1).equals("phép") ? at + 2 : at + 1, verb = me + 1;
+        boolean let = low.get(at).equals("cho"), own = SPEAKER.contains(low.get(at)), leave = own && low.get(at + 1).equals("xin") && low.get(at + 2).equals("phép");
+        if (!let && !own && !low.get(at).equals("để")) return null;
+        int me = own ? at : let && low.get(at + 1).equals("phép") ? at + 2 : at + 1, verb = leave ? at + 3 : me + 1;
         if (let && verb < size && low.get(verb).equals("được")) verb++;
         if (verb >= size || !SPEAKER.contains(low.get(me))) return null;
         int last = size - 1;
         while (last > verb && (SOFT_END.contains(low.get(last)) || let && low.get(last).equals("với") && !GO_ALONG.contains(low.get(last - 1)))) last--;
-        if (last > verb + 1 && low.get(last).equals("không") && low.get(last - 1).equals("được")) last -= 2;
+        boolean may = last > verb + 1 && low.get(last).equals("không") && low.get(last - 1).equals("được");
+        if (may) last -= 2;
         if (let && low.get(last).equals("với")) return null;   // cho tôi đi với: take me along
         for (int i = verb; i <= last; i++) if (TOLD_SELF.contains(low.get(i))) return null;
+        if (own) {
+            // em đo huyết áp cho bà được không ạ? (may I ...), con xin phép thay tã cho bác nhé: somebody younger speaks politely
+            if (leave ? !CARE.contains(low.get(verb)) : low.get(me).equals("tôi") || !may || !low.get(size - 1).equals("ạ") || !HELP.contains(low.get(verb)) && !LET.contains(low.get(verb))) return null;
+            for (int i = verb + 1; i < last; i++) if ((FOR.contains(low.get(i)) || low.get(i).equals("cho")) && PEOPLE.contains(low.get(i + 1))) { w.subList(i, i + 2).clear(); last -= 2; break; }
+            return joined(part, body, w, from, new ArrayList<>(w.subList(verb, last + 1)));
+        }
         boolean child = CHILD.contains(low.get(me)), soft = last < size - 1;
         List<String> out = new ArrayList<>(w.subList(0, from));
         if (let) {
             if (child ? !CARE.contains(low.get(verb)) || !(soft || low.get(last).equals("chút")) || listener != null && !ELDER.contains(listener.toLowerCase(Locale.ROOT)) : !LET.contains(low.get(verb))) return null;
-            out.add("tôi");
-            out.addAll(w.subList(verb, last + 1));
-            out.add("được không ạ?");
+            return joined(part, body, w, from, w.subList(verb, last + 1));
         } else {
             int help = -1;
             for (int i = verb + 1; i <= last && help < 0; i++) if ((FOR.contains(low.get(i)) || low.get(i).equals("cho")) && (i == last || PEOPLE.contains(low.get(i + 1)))) help = i;
-            if (!HELP.contains(low.get(verb)) && !(help > 0 && ASKED.contains(low.get(verb)))) return null;
+            if (!HELP.contains(low.get(verb)) && !(help > 0 && ASKED.contains(low.get(verb)))) return first && !child && LET.contains(low.get(verb)) ? joined(part, body, w, from, w.subList(verb, last + 1)) : null;
             out.add(child ? "em" : low.get(me).equals("em") ? "em" : "tôi");
             out.add("sẽ");
             boolean move = help > 0 && (help == last || !low.get(help).equals("cho"));   // kê gối cho bà dễ ngủ stays as it is
@@ -108,6 +113,19 @@ final class ViRequests {
             if (move || help < 0 && listener != null) out.add(whom == null ? "cho" : "cho " + whom.toLowerCase(Locale.ROOT));
             out.addAll(w.subList(last + 1, size));
         }
+        return put(part, body, from, out);
+    }
+
+    /** the words up to {@code from}, then "tôi ... được không ạ?" */
+    private static String joined(String part, String body, List<String> w, int from, List<String> what) {
+        List<String> out = new ArrayList<>(w.subList(0, from));
+        out.add("tôi");
+        out.addAll(what);
+        out.add("được không ạ?");
+        return put(part, body, from, out);
+    }
+
+    private static String put(String part, String body, int from, List<String> out) {
         String t = String.join(" ", out);
         if (from == 0 && Character.isUpperCase(body.charAt(0))) t = t.substring(0, 1).toUpperCase(Locale.ROOT) + t.substring(1);
         return part.substring(0, part.indexOf(body)) + t + part.substring(part.indexOf(body) + body.length());
