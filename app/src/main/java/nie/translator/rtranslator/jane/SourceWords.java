@@ -152,12 +152,12 @@ final class SourceWords {
     private static final String PERSONS = "(?:em|cháu|con|tôi|mình|anh|chị|cô|chú|bác)", CALLED = "(?:anh chị|quý khách|anh|chị|cô|chú|bác|ông|bà|em|con|cháu|bạn|sếp|ngài)", SELF = "(?:em|cháu|con|tôi)";
     private static final String SPICE = "(?:đường|muối|nước mắm|tiêu|ớt|hành|tỏi|ngò|mì chính|đá|gừng)", FOOD = "(?:" + SPICE + "|rau|sữa|chanh|bột|dầu|trứng|thịt|cá|gia vị)";
     private static final String SOMEBODY = "(?:(?:con trai|con gái|con dâu|con rể|cháu trai|cháu gái|cháu|vợ|chồng|gia đình|người nhà) (?:của )?)?(?:" + CALLED + "|tôi|mình|cụ)";
-    static final String OUTSIDE = "trời|đường|phố|sân|hành lang|hiên|vườn|ngõ|hẻm|cửa|cổng|chợ|ban công|công viên|bãi|biển|đồng|rừng|quán|nắng|mưa|gió|tuyết|chơi|dạo|hóng|hít|tập|mua|thăm|kia(?=\\s+\\p{L})";
+    static final String OUTSIDE = "trời|đường|phố|sân|hành lang|hiên|vườn|ngõ|hẻm|cửa|cổng|chợ|ban công|công viên|bãi|biển|đồng|rừng|quán|nắng|mưa|gió|tuyết|chơi|dạo|hóng|hít|tập|mua|thăm|kia";
     // lâu không ạ, lâu chưa chị: a question of its own, no verb follows
     private static final String A_VERB = "(?!(?:ạ|à|á|hả|hở|thế|vậy|nhỉ|nhé|nha|đấy|rồi)" + W + "|(?:cháu|" + CALLED + ")(?: (?:ạ|à|nhỉ|thế|vậy))?\\s*(?:[.?!…]|$))";
     private static final Object[][] VI = {
-            // bà muốn đi ngoài chơi: go out; đi ngoài alone is to have a motion
-            {words(B + "đi ngoài (?=(?:" + OUTSIDE + ")" + W + ")"), "đi ra ngoài "},
+            // bà muốn đi ngoài chơi: go out; đi ngoài alone is to have a motion. đi ngoài đó can be both: out there only with words of going out, or after đừng
+            {words(B + "đi ngoài (?=(?:(?:đó|đấy) )?(?:" + OUTSIDE + ")" + W + "|(?:đó|đấy) (?:làm (?:gì|chi)|(?:mà )?(?:xem|coi)|với)" + W + ")|(?<=" + B + "đừng |" + B + "đừng có )đi ngoài (?=(?:đó|đấy)" + W + ")"), "đi ra ngoài "},
             // lâu rồi bà không ngủ ngon: she has not slept well for a long time; read as 久しぶりにぐっすり眠れました. Lâu rồi không gặp is the greeting
             {words(OPEN + "(?:đã |cũng )?lâu (?:lắm )?rồi (?:thì )?(" + SOMEBODY + " )(?:không|chưa) (?:được )?(?!gặp (?:nhau|" + CALLED + ")(?! (?:trai|gái|dâu|rể|ấy))" + W + "|còn" + W + ")"), "từ lâu $1không "},
             {words(OPEN + "(?:đã |cũng )?lâu (?:lắm )?(?:rồi )?(?:không|chưa) (?:được )?(?!gặp|thấy|nói chuyện|liên lạc|còn" + W + ")" + A_VERB), "từ lâu không "},
