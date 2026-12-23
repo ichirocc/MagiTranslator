@@ -473,4 +473,12 @@
     <string name="conversation_resume">再開</string>
     <string name="mic_permission_open_settings">設定を開く</string>
     <string name="mic_permission_blocked">このアプリのマイクがオフになっています。設定を開き、「権限」からマイクを許可してください。</string>
+    <string name="camera_translate">カメラで翻訳</string>
+    <string name="camera_translate_note">活字の日本語を読み取って翻訳します（崩れた手書きは苦手です）。真上から、文字が大きく写るように撮ってください。写真は端末の中で処理し、読み取ったあと消します。</string>
+    <string name="camera_ja_ne">日本語 → ネパール語</string>
+    <string name="camera_ja_vi">日本語 → ベトナム語</string>
+    <string name="camera_reading">写真の文字を読み取っています…</string>
+    <string name="camera_no_japanese">写真に日本語の文字が見つかりませんでした。近づいて、明るいところで撮ってください。</string>
+    <string name="camera_read_failed">写真を読み取れませんでした。</string>
+    <string name="camera_not_available">カメラを開けませんでした。</string>
 </resources>

@@ -536,4 +536,12 @@
     <string name="mic_permission_open_settings">Open settings</string>
     <string name="mic_permission_blocked">The microphone is turned off for this app. Open the settings, choose Permissions, and allow the microphone.</string>
     <string name="text_size_button" translatable="false">Aa</string>
+    <string name="camera_translate">Translate with the camera</string>
+    <string name="camera_translate_note">Reads printed Japanese in a photo and translates it (untidy handwriting is hard for it). Hold the phone straight above and let the text fill the screen. The photo stays on the phone and is deleted once it has been read.</string>
+    <string name="camera_ja_ne">Japanese → Nepali</string>
+    <string name="camera_ja_vi">Japanese → Vietnamese</string>
+    <string name="camera_reading">Reading the text in the photo…</string>
+    <string name="camera_no_japanese">No Japanese text was found in the photo. Move closer and take it in good light.</string>
+    <string name="camera_read_failed">The photo could not be read.</string>
+    <string name="camera_not_available">The camera could not be opened.</string>
 </resources>

@@ -161,6 +161,8 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/JaFixGuardTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/TextHistory.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/TextHistoryTest.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoLines.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoLinesTest.java \
             app/src/main/java/nie/translator/rtranslator/tools/gui/FontScale.java \
             app/src/test/java/nie/translator/rtranslator/tools/gui/FontScaleTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/StartRoute.java \
@@ -229,6 +231,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrReplacementsTest   # the user's replacements (magi.242)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.SingingDetectorTest   # songs are not translated
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.TextHistoryTest   # text screen history
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoLinesTest   # the lines of a photo (magi.441)
           java -cp /tmp/jtng nie.translator.rtranslator.tools.gui.FontScaleTest   # text size setting
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.StartRouteTest   # magi.417: launch vs return, what Back does, when the listening service may start, microphone permission
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.tools.gui.messages.RowTapTest   # magi.417: one tap on a finished row opens the full screen

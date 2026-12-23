@@ -35,9 +35,12 @@ android {
     defaultConfig {
         applicationId = "com.magi.translator"
         targetSdk = 36
-        versionName = '3.0.0-magi.440'
-        versionCode = 466
+        versionName = '3.0.0-magi.441'
+        versionCode = 467
         minSdk = 36   //MagiTranslator: Android 16+ only
+        // magi.441: librtranslator_native.so is arm64 only, so is every other library (ML Kit brings four ABIs, 41 MB,
+        // the 32-bit ones not 16 KB aligned)
+        ndk { abiFilters 'arm64-v8a' }
     }
 
     buildFeatures {
@@ -197,6 +200,8 @@ dependencies {
     // Gemini Nano text correction probe (NanoFixProbe, logs only)
     implementation 'com.google.mlkit:genai-prompt:1.0.0-beta5'
     implementation 'com.google.mlkit:genai-proofreading:1.0.0-beta1'
+    // magi.441: the Japanese text of a photo (PhotoReader); bundled: the model is in the APK, nothing is downloaded
+    implementation 'com.google.mlkit:text-recognition-japanese:16.0.1'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
     implementation 'com.google.code.findbugs:jsr305:3.0.2'
     // (no Room: its only database held the recent peers of the removed Bluetooth conversation mode)
