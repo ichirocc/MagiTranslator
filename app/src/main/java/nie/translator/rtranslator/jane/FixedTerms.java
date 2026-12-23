@@ -86,7 +86,7 @@ public final class FixedTerms {
     // con trai bà: somebody else's son, whoever is spoken to; cháu trai tôi may be a nephew, so only an old person's is a grandchild.
     // Not con trai ông Sharon, con gái của bạn tôi (the hint would hide whose), nor tôi là con gái bà ấy (said of oneself)
     // con trai em mấy tuổi rồi?: em is then the listener
-    private static final String IN_A_QUESTION = "[^.!?\\n]*(?:\\?|(?<!\\p{L})(?:mấy|bao nhiêu|bao giờ|khi nào|thế nào|đâu|gì|không|chưa)(?: (?:ạ|rồi|tuổi|nhỉ|thế|vậy|anh|chị|em|cháu))*\\s*(?:\\.|$))";
+    private static final String IN_A_QUESTION = "[^.!?,;\\n]*(?:\\?|(?<!\\p{L})(?:mấy|bao nhiêu|bao giờ|khi nào|thế nào|đâu|gì|không|chưa)(?: (?:ạ|rồi|tuổi|nhỉ|thế|vậy|anh|chị|em|cháu))*\\s*(?:[.,;]|$))";
     private static final String WHOSE = "(?!\\p{L})(?: (?:ấy|ta)(?!\\p{L}))?(?! (?:\\p{Lu}|(?:tôi|em|mình|cháu|con|bè|thân|học|nội|ngoại)(?!\\p{L})))",
             YOURS = " (?:của )?(?:ông bà|anh chị|cô chú|bà|ông|bác|cụ|cô|chú|anh|chị|bạn|(?:em|cháu)(?=" + IN_A_QUESTION + "))" + WHOSE, MINE = " (?:của )?(?:tôi|mình|tui|(?:em|cháu)(?!" + IN_A_QUESTION + "))(?! (?:ấy|ta|nó|gái|trai|họ|út|dâu|rể)(?!\\p{L}))(?!\\p{L})",
             NOT_EM = "(?<!\\p{L})(?:[Tt]ôi|(?:[Aa]nh|[Cc]hị) sẽ)(?!\\p{L})",   // tôi speaks to em: her son
