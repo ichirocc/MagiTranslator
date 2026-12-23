@@ -61,9 +61,21 @@ public final class HintWords {
         String key = key(src, t);
         // a span that is a term already (車椅子) is not read again for a shorter word (椅子)
         //magi.433: found the way the words are matched (Cái nạng = cái nạng), not case-sensitive
-        if (terms != null) for (Glossary.Term g : terms) {
-            String gk = key(src, Normalizer.normalize(g.source, Normalizer.Form.NFC));
-            for (int i = gk.isEmpty() ? -1 : key.indexOf(gk); i >= 0; i = key.indexOf(gk, i + gk.length())) blank(work, i, Math.min(work.length(), i + gk.length()));
+        // a term inside a longer word of the table (体温 in 体温計, भटमास in भटमासको टुसा) gives way to that word
+        if (terms != null) {
+            List<Glossary.Term> kept = new ArrayList<>(terms.size());
+            for (Glossary.Term g : terms) {
+                String gk = key(src, Normalizer.normalize(g.source, Normalizer.Form.NFC));
+                List<int[]> longer = gk.isEmpty() ? Collections.emptyList() : longerWords(list, key, gk, src.equals("vi") ? viTone(t) : t);
+                boolean own = longer.isEmpty();
+                for (int i = gk.isEmpty() ? -1 : key.indexOf(gk); i >= 0; i = key.indexOf(gk, i + gk.length())) {
+                    if (inside(longer, i, i + gk.length())) continue;
+                    own = true;
+                    blank(work, i, Math.min(work.length(), i + gk.length()));
+                }
+                if (own) kept.add(g);
+            }
+            if (kept.size() < terms.size()) terms = kept;
         }
         List<int[]> at = new ArrayList<>();
         List<Glossary.Term> found = new ArrayList<>();
@@ -80,6 +92,22 @@ public final class HintWords {
         List<Glossary.Term> out = terms == null ? new ArrayList<>() : new ArrayList<>(terms);
         for (int[] a : at.subList(0, Math.min(MAX, at.size()))) out.add(found.get(a[1]));
         return out;
+    }
+
+    /** the places of the table's words that contain the term {@code gk} and are longer than it */
+    private static List<int[]> longerWords(List<Word> list, String key, String gk, String text) {
+        List<int[]> at = new ArrayList<>();
+        for (Word w : list) {
+            if (w.key.length() <= gk.length()) break;   // longest first
+            if (!w.key.contains(gk) || !key.contains(w.key)) continue;
+            for (Matcher m = w.p.matcher(text); m.find(); ) at.add(new int[]{m.start(), m.end()});
+        }
+        return at;
+    }
+
+    private static boolean inside(List<int[]> spans, int from, int to) {
+        for (int[] s : spans) if (s[0] <= from && to <= s[1] && s[1] - s[0] > to - from) return true;
+        return false;
     }
 
     /** what the cheap test compares: Vietnamese without case, ँ/ं as one (they are interchangeable in nepaliWord) */

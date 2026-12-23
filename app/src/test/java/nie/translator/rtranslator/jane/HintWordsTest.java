@@ -107,6 +107,10 @@ public class HintWordsTest {
             {"ja", "ne", "人工透析を受けます。", "人工透析=डायलाइसिस"}, {"ja", "ne", "肺炎球菌の話です。", ""},
             {"ne", "ja", "बुबालाई टीबी भएको छ।", "टीबी=結核"}, {"ne", "ja", "डेंगु ज्वरो आयो।", "डेंगु ज्वरो=デング熱"}, {"ne", "ja", "भुइँचालो आयो!", "भुइँचालो=地震"},
             {"vi", "ja", "Bà đi chạy thận.", "chạy thận=透析"}, {"vi", "ja", "Ông bị sốc phản vệ.", "sốc phản vệ=アナフィラキシーショック"}, {"vi", "ja", "Cháu bị thuỷ đậu.", "thuỷ đậu=水ぼうそう"},
+            // months of the Nepali calendar (फागुन १५ गते came back as "May 15"), words lost in short sentences
+            {"ne", "ja", "फागुन १५ गते बिहे छ।", "फागुन=ファグン月"}, {"ne", "ja", "अर्को कात्तिकमा घर जान्छु।", "कात्तिक=カルティク月"}, {"ne", "ja", "पुस्तक पढ्छु।", ""},
+            {"ne", "ja", "बाहुलामा हात छिराउनुहोस्।", "बाहुला=袖"}, {"ne", "ja", "एक्कासि रिंगटा लाग्यो।", "एक्कासि=急に"}, {"ne", "ja", "डाक्टरको पुर्जी ल्याउनुभयो?", "डाक्टरको पुर्जी=処方箋"},
+            {"vi", "ja", "Thay tã quần cho ông nhé.", "tã quần=パンツ式おむつ"}, {"vi", "ja", "Tã dán ở đâu?", "Tã dán=テープ式おむつ"},
             {"ja", "ne", "", ""},
             {"en", "ja", "a fork", ""},
         };
@@ -122,6 +126,13 @@ public class HintWordsTest {
         nang.add(Glossary.Term.hint("cái nạng", "松葉杖"));
         eq(String.valueOf(HintWords.add("vi", "ja", "Cái nạng bị gãy.", nang).size()), "1", "vi glossary term in another case");
         eq(HintWords.viTone("Hoà KHOẺ thuỷ quả"), "Hòa KHỎE thủy quả", "old tone placement");
+        // a glossary term inside a longer word of the table gives way to that word; elsewhere in the sentence it stays
+        List<Glossary.Term> inner = new ArrayList<>();
+        inner.add(Glossary.Term.hint("体温", "शरीरको तापक्रम"));
+        eq(HintWords.add("ja", "ne", "体温計です。", inner).toString(), "[体温計=थर्मोमिटर?]", "体温 inside 体温計");
+        eq(HintWords.add("ja", "ne", "体温計で体温を測ります。", inner).toString(), "[体温=शरीरको तापक्रम?, 体温計=थर्मोमिटर?]", "体温 also on its own");
+        eq(HintWords.add("ja", "ne", "体温を測ります。", inner).toString(), "[体温=शरीरको तापक्रम?]", "体温 on its own");
+        eq(String.valueOf(inner.size()), "1", "the caller's list is left as it was");
         StringBuilder many = new StringBuilder();
         for (String w : new String[]{"松葉杖", "補聴器", "絆創膏", "綿棒", "毛布", "電球", "財布", "体温計", "救急箱", "太もも"}) many.append(w).append("、");
         eq(String.valueOf(HintWords.add("ja", "ne", many.toString(), null).size()), String.valueOf(HintWords.MAX), "no more than " + HintWords.MAX);
