@@ -5,6 +5,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -46,7 +47,10 @@ public final class NeSpelling {
             {Pattern.compile(START + "साँढे(?=\\s*(?:[0-9०-९]|(?:एक|दुई|दुइ|तीन|तिन|चार|पाँच|पांच|छ|सात|आठ|नौ|दश|दस|एघार|बाह्र)" + END + "))"), "साढे"},
             // the village, with an ending or before another word; at the end of a sentence and after गीत it is "let us sing"
             {Pattern.compile("(?<!" + START + "(?:गीत|भजन|गाना)\\s)" + START + "गाऊँ(?=(?:को|का|की|ले|लाई|मा|बाट|देखि|सम्म|तिर|भित्र|घर|भरि)" + END + "|\\s+(?!भन|(?:जस्तो|न|नि|है|त|ल|कि|र|अनि|होला)" + END + ")" + LETTER + ")"), "गाउँ"},
-            {Pattern.compile("(?<=" + START + "(?:आँखा(?:बाट|मा|भरि)?|" + LETTER + "{1,12}लाई)\\s)आशु" + END + "|" + START + "आशु(?=\\s+(?:झर|झार|पुछ|पुस|बग|रोक|थाम|खस))"), "आँसु"},   // tears; आशु is also a name
+            // tears; आशु is also a name (बुवालाई आशु भेट्न आउनुहुन्छ: Ashu comes to see father)
+            {Pattern.compile("(?<=" + START + "आँखा(?:बाट|मा|भरि)?\\s)आशु" + END
+                    + "|(?<=" + START + LETTER + "{1,12}लाई\\s)आशु(?=\\s+आ(?:यो|उँ?छ|उँ?दै|इरह|इहाल|एको|एन|उन\\s+(?:थाल|लाग)))"
+                    + "|" + START + "आशु(?=\\s+(?:झर|झार|पुछ|पुस|बग|रोक(?!िनु)|थाम|खस))"), "आँसु"},
             // a thing; चिज with food is cheese
             {Pattern.compile("(?<!" + START + FOOD + LETTER + "{0,3}\\s(?:" + LETTER + "{1,8}\\s)?)" + START + "चिज(?=" + ENDS + END + ")(?![^।.!?]*" + START + FOOD + ")|(?<=" + START + "(?:खाने|यस्तो|त्यस्तो|कस्तो|कुनै|केही|केहि|अरू|अरु|अर्को|अनौठो|के|सबै|हरेक)\\s)चिज(?=" + ENDS + END + ")"), "चीज"},
             // a flower, by the words beside it; फुल and फुलहरू alone may be eggs
@@ -55,6 +59,11 @@ public final class NeSpelling {
             // a little, before what there is a little of; अली is also a name
             {Pattern.compile(START + "अली(?=\\s+(?:अल[िी]" + END + "|" + LITTLE + "))"), "अलि"},
     };
+    /** casual spellings that are given names as well: with the usual spelling the model translates the common word (बिजय सर as victory) */
+    private static final Set<String> NAMES = new HashSet<>(Arrays.asList("बिजय", "बिकाश", "बिशाल", "प्रकास", "आसा", "पुजा", "शितल", "सितल", "आकास", "सुर्य", "प्रवेस",
+            "प्रतिक्षा", "समिक्षा", "सन्देस", "संदेश", "करिस्मा", "बिश्व", "पुर्ण", "भुमिका", "प्रगती", "जिबन", "जिवन", "जीबन"));
+    private static final Pattern PERSON = Pattern.compile("\\s+(?:सर|म्याडम|म्याम|मिस|जी|ज्यू|दाइ|दाई|दाजु|भाइ|भाई|दिदी|दिदि|बहिनी|बहिनि)" + ENDS + END
+            + "|ले" + END + "[^।.!?]*नु(?:हुन्छ|हुन्न|भयो|भएको|भएन)|लाई\\s+(?:फोन|बोलाउ|भन|सोध|भेट)");
     private static final Pattern[] FROM = new Pattern[RULES.length];
     private static final Map<String, String> TABLE = new HashMap<>();
     private static final Set<String> ALONE = new HashSet<>();
@@ -84,13 +93,20 @@ public final class NeSpelling {
         StringBuilder out = null;
         int from = 0;
         while (m.find()) {
-            String w = m.group(), x = word(w);
+            String w = m.group(), x = isName(t, m.start(), w) ? w : word(w);
             if (x.equals(w)) continue;
             if (out == null) out = new StringBuilder(t.length() + 8);
             out.append(t, from, m.start()).append(x);
             from = m.end();
         }
         return out != null ? out.append(t, from, t.length()).toString() : t.equals(asWritten) ? ne : t;
+    }
+
+    /** a person here: before सर or दिदी, who does or is told something, or after नाम */
+    private static boolean isName(String t, int start, String w) {
+        String stem = NAMES.contains(w) ? w : w.replaceFirst("(?:ले|लाई)$", "");
+        if (!NAMES.contains(stem)) return false;
+        return t.startsWith("नाम ", start - 4) || PERSON.matcher(t).region(start + stem.length(), t.length()).lookingAt();
     }
 
     static String word(String w) {
