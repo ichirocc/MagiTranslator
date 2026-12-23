@@ -547,7 +547,7 @@ _JA_CUR = [("RUPEE", re.compile("ルピー")), ("YEN", re.compile(r"[0-9０-９�
 _NE_CUR = [("RUPEE", re.compile("रुपैयाँ|रुपैयां|रुपियाँ|रुपियां|" + _NE_L + r"(रु|रू)\.?\s*[0-9०-९]|NPR|Rs\.?\s*[0-9]")),
            ("YEN", re.compile(_NE_L + "(येन|जापानी येन)(?:को|का|की|मा|ले|लाई|सम्म|भन्दा|बाट|जति)?" + _NE_R)), ("DOLLAR", re.compile(_NE_L + "डलर"))]
 _DEMONYM = re.compile("(ネパール|日本|インド|中国|アメリカ)(語|人|料理|食|風|式|製|酒|茶|の方)|インドネシア")
-_DAY_THEN_HON = re.compile("(?<=[昨明毎先翌])日(?=本)")  # 昨日本屋に: yesterday + 本屋, no 日本 (mirrors JaAnalyzer)
+_DAY_THEN_HON = re.compile("(?<=[昨明毎翌])日(?=本)")  # 昨日本屋に: yesterday + 本屋, no 日本 (mirrors JaAnalyzer); magi.433: no 先 (留学先日本で)
 # a loop: a unit of 3+ kana repeated, or a 2-kana unit repeated 3 times, or doubled when it is not a mimetic word.
 # Mimetic words double a 2-kana unit ending in ラ/カ/タ/サ-row, ワ, ン or パ-row (バタバタ, ソワソワ, サラサラ, ゼロゼロ);
 # ラムラム (a name doubled by the recognizer) is not one
