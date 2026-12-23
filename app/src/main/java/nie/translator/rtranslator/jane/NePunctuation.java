@@ -11,6 +11,10 @@ public final class NePunctuation {
     private NePunctuation() {}
 
     private static final String L = "(?<![\\u0900-\\u0963\\u0966-\\u097F])", R = "(?![\\u0900-\\u0963\\u0966-\\u097F])";
+    // आज को आउनुभएको छ, भोलि ड्युटीमा को छ: who. आज को खाना is of today, आशा दिदी को hers: only before a verb
+    static final String WHEN = "(?:आज|भोलि|पर्सि|हिजो|अहिले|राति|बिहान|बेलुका|दिउँसो|यहाँ|त्यहाँ|बाहिर|भित्र|[\\u0900-\\u097F]{2,}मा)",
+            COMES = "(?:आउ|आ|जा|ग|बस|सुत|लड|हुनु|गर|मर|भाग|रो|रु|उठ|भन|पुग|फर्क|नुहा|बोल|कराउ|बेहोस हु)[\\u0900-\\u097F]*(?:यो|ए|छ|छन्|न्न|एको|ेको|ने)(?:\\s?(?:छ|छन्|थियो|थिए|हो))?";
+    private static final String WHO = "(?:^|" + L + WHEN + "\\s+)को\\s+(?:" + WHEN + "\\s+|बिरामी\\s+(?=छ|हु|भ)){0,2}(?:" + COMES + "|छ|छन्|थियो|थिए)$";
     // counted on 70,043 subtitle lines without their marks (17,135 of them questions): 90% of the lines marked "?" were questions, 53% of the questions got one
     private static final Pattern QUESTION = Pattern.compile(
             // not के भन्छु भने, कस्तो छ भने ("what I say is"), किन भने (because)
@@ -18,6 +22,7 @@ public final class NePunctuation {
                     + "|ले(?:\\s+\\S+){0,3}\\s+के\\s+भने$"   // डाक्टरले के भने: what did he say
                     + "|" + L + "कहिले(?!\\s+(?:पनि|काहीँ|काहीं|कहिले))" + R + ".*(?:छ|छन्|छु|छौ[ँं]?|यौ|हुन्|लान्|हो|यो|ला|एको|ने)$"
                     + "|\\sको\\s+(?:हो|हुन्|हुनुहुन्छ|थियो)$|\\sकि$|चाहनुहुन्छ$"
+                    + "|" + WHO
                     // खोलिदिन सक्नुहुन्छ, खोलिदिनुहुन्छ (nobody named who does it), खोलिदिनु मिल्छ: a request
                     + "|दिनु?\\s+(?:सक्नुहुन्छ|मिल्छ)$|^(?!.*ले\\s).*[\\u093F\\u0907\\u094D]दिनुहुन्छ$"
                     // ... right? (होइन र, हैन त, हो होइन); तपाईंलाई चिसो लाग्यो: are you cold?

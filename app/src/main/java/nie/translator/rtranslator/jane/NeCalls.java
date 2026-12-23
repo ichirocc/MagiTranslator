@@ -1,0 +1,120 @@
+package nie.translator.rtranslator.jane;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * The person spoken to, at the start or the end of a Nepali sentence (दिदी म घर जान्छु, के गर्ने सर). It is no part of the sentence, speech recognition
+ * writes no comma after it, and the model read it as the one who acts: दिदी मैले औषधि खाएँ ("I have taken the medicine") as 姉は薬を飲みました,
+ * दिदी शौचालय कहाँ छ as 姉のトイレはどこですか. The verb agrees with the one who acts and is polite for an elder, so the end of the clause
+ * tells the two apart: दिदी घर जानुभयो is about her, दिदी घर जान्छु is not. -Djane.neCalls=false leaves a call without a comma as it is.
+ */
+final class NeCalls {
+    private NeCalls() {}
+
+    private static final String L = "[\\u0900-\\u0963\\u0966-\\u097F]", A = "(?<!" + L + ")", B = "(?!" + L + ")";
+    private static final String BOSS = "सर|म्याडम|म्याम", ELDER = "दिदी|दिदि|दाइ|दाई|दाजु", YOUNG = "बाबु|नानी|छोरा|छोरी|भाइ|भाई|बहिनी|बैनी", OLD = "हजुरआमा|हजुरबुबा|आमा|बुबा|बुवा|बाबा|डाक्टर";
+    private static final Pattern FIRST = Pattern.compile("^\\s*(?:(?:ए|हे|ओए|ओइ)\\s*)?(?<name>\\S+\\s+(?:\\S+\\s+)?)??(?<title>" + BOSS + "|मिस|" + ELDER + "|" + YOUNG + "|" + OLD + "|सान|जी|ज्यू)(?:(?<comma>\\s*[,،!])\\s*|\\s+)(?=[^\\s,،!।.?])");
+    private static final Pattern LAST = Pattern.compile("^(.*[^\\s,،])(\\s*[,،])?\\s+(?:" + BOSS + "|मिस|" + ELDER + "|" + YOUNG + ")\\s*([।.?!…]*)\\s*$");
+
+    private static final Pattern ONLY = Pattern.compile("^\\s*(?:(?:ए|हे|ओए|ओइ)\\s*)?(?:(?<name>\\S+(?:\\s+\\S+)?)\\s+)?(?<title>" + BOSS + "|मिस|" + ELDER + "|" + YOUNG + "|" + OLD + ")\\s*[,،।.!?…]*\\s*$");
+    private static final Pattern YES = Pattern.compile("^\\s*(हुन्छ|हजुर|हस्|ठ[िी]क छ|हो|होइन|हैन|धन्यवाद|नमस्ते|माफ गर्नुहोस्|ल|अनि)\\s*[,،]?\\s+(?=\\S)");   // हुन्छ दिदी म गर्छु
+
+    // how a clause ends
+    private static final String PART = "(?:\\s+(?:न|है|त|ल|नि))*$";
+    private static final Pattern POLITE = Pattern.compile("नु\\s?(?:हुन्छ|हुन्न|हुँदैन|हुँदै\\s?छ|हुन्थ्यो|हुनेछ|हुनेछैन|भयो|भो|भएन|(?:भएको|भाको)(?:\\s?(?:छ|छैन|थियो|हो))?)" + PART);
+    private static final Pattern FIRST_PERSON = Pattern.compile("(?:छु|छौ[ँं]|" + L + "(?:[एे][ँं]|यौ[ँं]|इनँ|िनँ|[औौ][ँं])|" + A + "ह[ुू]ँ)" + PART);
+    private static final Pattern REQUEST = Pattern.compile("(?:नुहोस्?|नुस्?|नुहोला|" + L + "नु|" + A + "(?:आऊ|आउ|जाऊ|जाउ|देऊ|देउ|लेऊ|खाऊ|हेर|सुन|भन|गर|बस|उठ|पर्ख|रोक|छोड|राख|बोल|लैजाऊ|ल्याऊ|नगर|नजाऊ|नरोऊ|नडराऊ))" + PART);
+    private static final Pattern COPULA = Pattern.compile(A + "(?:हो|हुन्|होइन|हैन)" + PART);
+    private static final Pattern FINITE = Pattern.compile("(?:नुहुन्छ|नुहुन्न|नुभयो|नुभएन|" + A + "(?:छ|छैन|छन्|छु|भयो|गयो|आयो|हो|हैन|होइन)|" + L + "(?:्यो|ियो|न्छु|[एे][ँं]))\\s+(?!(?:भने|भनेर|कि|न|है|त|नि|ल|होला|थियो|होइन|हैन|र|के)" + B + ")(?=\\S)");
+    private static final Pattern AFTER_OR_IF = Pattern.compile("(?:पछि|अघि|बेला|बेलामा|भने|भनेर|जब|सम्म)(?:\\s|$)");
+
+    // who else acts
+    private static final Pattern NOT_A_CALL = Pattern.compile("(?:र|पनि|चाहिँ|चाहीँ|चाहिं|त|नै|भन्दा|जस्तै|जस्तो|जस्ता|मात्र|कै|वा|अनि|सँग|संग|हरु|हरू|होइन|हो|हुन्|भनेको|भन्ने|भएको|दुवै|दुबै|को|बुबा|बुवा|आमा)" + B + "|(?:दिद[ीि]|बहिन[ीि]|दाइ|दाजु|भाइ)");
+    private static final Pattern I = Pattern.compile("(?:के\\s+)?(?:कृपया|मैले|हामीले|(?:म|हामी)(?!\\s+(?:भन्दा|जस्त|सँग|संग)))\\s");
+    private static final Pattern YOU = Pattern.compile("(?:तपाईं|तपाईँ|तपाई|हजुर|तिमी)(?:हरू|हरु)?(?:ले)?\\s"), YOURS = Pattern.compile("(?:तपाईं|तपाईँ|तपाई|हजुर|तिमी|तिम्रो)" + L + "*\\s");
+    // बिरामी लड्नुभयो: the patient fell; बिरामी हुनुहुन्छ: is ill
+    private static final Pattern SOMEBODY = Pattern.compile("(?:(?:\\S+\\s+)?(?:सान|जी|ज्यू)(?:ले)?|(?:बिरामी|हजुरआमा|हजुरबुबा|बाजे|बज्यै|उहाँ|उनी|डाक्टर|नर्स|उनीहरू|उनीहरु|कसै|कस|उस|सबै)ले"
+            + "|बिरामी(?!\\s+(?:हु|छ|पर|पार|भ|थि|जस्त|र|पनि))|हजुरआमा|हजुरबुबा|बाजे|बज्यै|उहाँ)\\s");
+    private static final Pattern TO_ME = Pattern.compile("(?:मलाई|हामीलाई)\\s.*(?:चाहि(?:यो|न्छ|एको)|दुख|लाग|पर्छ|पर्‍यो|पर्यो|थाहा|मन|आउँछ|आउँदैन|आयो|आएन|भयो|भएको|गाह्रो|सजिलो|ठीक|ठिक|पुग्यो|पुगेन|मिल्छ|मिल्दैन|याद)");
+    private static final Pattern ASKS = Pattern.compile(A + "(?:के|कहाँ|कता|कसरी|कति|कुन|कसलाई|कसको|किन|कहिले|कस्तो|को)" + B);
+    // यो कहाँ राख्ने: where shall I put it; कहिले आउने is about somebody else
+    private static final Pattern WHAT_TO_DO = Pattern.compile(ASKS.pattern() + "\\s.*(?<!आउ)(?<!जा)(?<!फर्क)(?<!बस्)(?<!सुत्)(?<!हु)ने" + PART);
+    private static final String THING = "(?:टाउको|\\S+(?<!मा|बाट|लाई|सँग|देखि|सम्म|को))";
+    private static final Pattern HAPPENED = Pattern.compile("(?:(?:मेरो|हाम्रो)\\s+(?!(?:साथी|श्रीमान|श्रीमती|आफ्नै|लागि|परिवार)" + B + ")" + THING + "\\s"
+            + "|(?:\\S+\\s+(?=सान|जी|ज्यू))?\\S+को\\s+(?!(?:लागि|हो|छ|थियो)" + B + ")" + THING + "\\s.*(?:छ|छैन|भयो|आयो|आएन|दुख्यो|दुख्छ|सकियो|बिग्रियो|बढ्यो|घट्यो|बज्यो)$)");
+    private static final Pattern WHERE_IS = Pattern.compile("(?!(?:अहिले|आज|हिजो|भोलि|अब|अझै|बिहान|बेलुका|राति|फेरि|घर|कहाँ|यहाँ|त्यहाँ)\\s)(?:(?:यो|त्यो|मेरो|हाम्रो|यसको|त्यसको)\\s+)?" + THING
+            + "\\s+(?:कहाँ|कता|कुन|कति|कसको|के|कस्तो)\\s+(?:छ|हो|पर्छ|भयो|होला)" + PART);
+
+    // the words before a call at the end: the sentence is over there
+    private static final Pattern OVER = Pattern.compile("(?:" + A + "(?:छ|छन्|छु|छौ[ँं]?|छैन|छैनन्|छैनँ|छिन्|छे|हो|हुन्|हुँ|हौ|हैन|होइन|भो|न|है|नि|रे|ल|होला|धन्यवाद|धन्यबाद|नमस्ते|नमस्कार|हजुर|हस|हस्|हेलो|हेल्लो|बाइ|ठिक|ठीक|खै|सरी|(?:हो|होइन|हैन)\\s+[रत])"
+            + "|" + L + "(?:छु|न्छ|्छ|दैछ|छन्|छौ[ँं]?|छिन्|दैन|दैनन्|न्न|न्थ्यो|थ्यो|[एे][ँं]|यौ[ँं]?|इनँ|िनँ|[औौ][ँं]|्दिन|नुहोस्?|नुस्?|नुहोला|नुभो|ाऊ|ेऊ|ोऊ|यो|िए|ाए|गए))$");
+    private static final Pattern WHERE_WENT = Pattern.compile(A + "(?:कहाँ|कता)\\s+(?:छ|छन्|छिन्|हुनुहुन्छ|गयो|गए|गइन्|जानुभयो)$");
+    private static final Pattern NAMED = Pattern.compile("ले\\s|तपा|हजुर|उहाँ|तिमी");
+
+    private static final Map<String, String> FAMILY = new HashMap<>();
+    static {
+        for (String m : new String[]{"आमा=お母さん、", "बुबा=お父さん、", "बुवा=お父さん、", "बाबा=お父さん、", "हजुरआमा=おばあさん、", "हजुरबुबा=おじいさん、", "डाक्टर=先生、"}) FAMILY.put(m.substring(0, m.indexOf('=')), m.substring(m.indexOf('=') + 1));
+    }
+
+    private static boolean off() { return !Boolean.parseBoolean(System.getProperty("jane.neCalls", "true")); }
+
+    /** the Japanese for the person {@code ne} is said to, to be put in front of the translation (or ""), and the rest of {@code ne} (or "") */
+    static String[] split(String ne) {
+        Matcher only = ONLY.matcher(ne);
+        if (!off() && only.matches()) {   // दिदी!: excuse me
+            String who = only.group("name") == null ? null : PersonNames.kana(only.group("name"));
+            if (only.group("name") == null || who != null) return new String[]{who == null ? to(only.group("title")) : who + "さん、", ""};
+        }
+        Matcher y = YES.matcher(ne);
+        if (y.find()) {
+            String after = ne.substring(y.end()), s[] = split(after);
+            return s[1].equals(after) ? new String[]{"", ne} : new String[]{s[0].matches("すみません、|ねえ、") ? "" : s[0], y.group(1) + ", " + s[1]};
+        }
+        Matcher m = FIRST.matcher(ne);
+        if (!m.find()) return new String[]{"", ne};
+        String name = m.group("name"), title = m.group("title"), rest = ne.substring(m.end());
+        boolean comma = m.group("comma") != null, san = title.matches("सान|जी|ज्यू");
+        String kana = name == null ? null : PersonNames.kana(name.trim());
+        if (name == null ? san : !san && kana == null) return new String[]{"", ne};
+        if (!comma && (off() || title.equals("मिस") || !said(title, rest))) return new String[]{"", ne};
+        if (kana != null) return new String[]{kana + "さん、", rest};
+        if (san) return new String[]{"", comma ? ne : ne.substring(0, m.end("title")) + ", " + rest};   // तानाका सान: the model writes the name
+        return new String[]{to(title), rest};
+    }
+
+    /** a colleague is no sister (お姉さん) */
+    private static String to(String title) { return title.matches(YOUNG) ? "ねえ、" : FAMILY.getOrDefault(title, "すみません、"); }
+
+    /** Is {@code rest} said to that person, not about them? */
+    private static boolean said(String title, String rest) {
+        String t = rest.replaceFirst("[\\s।.?!…]+$", "");
+        Matcher f = FINITE.matcher(t);   // the first clause: मुर्छा पर्नुभयो छिटो आउनुहोस्
+        if (f.find()) t = t.substring(0, f.end()).trim();
+        boolean first = FIRST_PERSON.matcher(t).find(), request = REQUEST.matcher(t).find(), copula = COPULA.matcher(t).find();
+        if (NOT_A_CALL.matcher(t).lookingAt() || t.indexOf(' ') < 0 && !first && !request) return false;
+        if (I.matcher(t).lookingAt() || YOU.matcher(t).lookingAt() && !copula || SOMEBODY.matcher(t).lookingAt()) return true;
+        if (AFTER_OR_IF.matcher(t).find()) return false;
+        if (first || request) return true;
+        if (POLITE.matcher(t).find()) return false;
+        if (title.matches(BOSS)) return ASKS.matcher(t).find() || !copula && OVER.matcher(t).find();   // not सर जेम्स
+        if (TO_ME.matcher(t).lookingAt() || WHAT_TO_DO.matcher(t).find()) return true;
+        if (title.matches(YOUNG)) return false;   // भाइ स्कुल गयो: the plain verb is his
+        return !copula && (YOURS.matcher(t).lookingAt() || HAPPENED.matcher(t).lookingAt()) || WHERE_IS.matcher(t).lookingAt();
+    }
+
+    /** {@code ne} without the person it is said to at its end: Japanese leaves it out (धन्यवाद दिदी: ありがとうございます、お姉さん) */
+    static String withoutLast(String ne) {
+        if (ne == null || off()) return ne;
+        Matcher m = LAST.matcher(ne);
+        if (!m.find()) return ne;
+        String before = m.group(1), last = before.substring(Math.max(before.lastIndexOf('।'), Math.max(before.lastIndexOf('?'), before.lastIndexOf('!'))) + 1).trim();
+        boolean asks = ASKS.matcher(last).find() || NePunctuation.restore(last).endsWith("?");
+        boolean over = m.group(2) != null || last.isEmpty() || (last.endsWith("ने") ? asks : OVER.matcher(last).find() && !last.matches("(?:.*\\s)?त?्?यो"));
+        // आउनुभयो दिदी, कहाँ छ दिदी: she came, where is she
+        if (!over || m.group(2) == null && (WHERE_WENT.matcher(last).find() || POLITE.matcher(last).find() && !asks && !NAMED.matcher(last).find())) return ne;
+        return last.isEmpty() ? before : before + m.group(3);
+    }
+}

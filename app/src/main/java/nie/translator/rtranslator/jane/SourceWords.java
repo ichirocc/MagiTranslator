@@ -40,6 +40,8 @@ final class SourceWords {
             STOPS = "(?=\\s*(?:[।.!?,]|$)|\\s+(?:तर|किनभने|अनि|भने|नि|है|त|होला)" + END + ")";
     private static final String FIRST = "(?:हिजो|आज|अस्ति|राति|बिहान|दिउँसो|बेलुका|साँझ|अहिले|अहिलेसम्म|अझै|अझैसम्म|केही|केहि|कतै|कहिल्यै|राम्ररी|राम्रोसँग|खाना|भात|औषधि|पानी|चिया|फोन|कुरा|पैसा|चाबी|काम|बिदा|टिकट|समय|थाहा|यसपालि|यसपाली|किन|" + LETTER + "+(?:लाई|मा|बाट|सँग|सम्म|देखि)|(?:खान|जान|आउन|गर्न|भन्न|सुत्न|हेर्न|सुन्न|उठ्न|हिँड्न|बोल्न|भेट्न|दिन|लिन|पिउन|किन्न|पढ्न|लेख्न|बुझ्न|बस्न|निदाउन|सहन|चिन्न|सम्झन|सम्झिन))";
     private static final Object[][] NE = {
+            // राति को बस्छ?: who; after a time or a place को was read as "of" (夜のベッド), at the head it is not
+            {Pattern.compile("(?<=^|[।?!,]\\s)((?:" + NePunctuation.WHEN + "\\s+)+)(को(?:\\s+को)?)\\s+(?=" + NePunctuation.COMES + "\\s*\\?)"), "$2 $1"},
             {Pattern.compile("(" + START + "(?:म|मैले)" + END + "(?:(?!" + SHE + ")" + CLAUSE + "){0,120}?" + PAST + ")" + STOPS), "$1ँ"},
             {Pattern.compile("((?:^|(?<=[।.!?,\\n]))(?:(?!" + SHE + ")" + CLAUSE + "){0,60}?" + START + "मैले" + END + "(?:(?!" + SHE + "|" + START + "(?:पर्छ|पर्‍यो|छ|छन्|हो|कि)" + END + ")" + CLAUSE + "){0,120}?" + PAST + "(?<!थिइन))्" + STOPS), "$1ँ"},
             {Pattern.compile("((?:^|(?<=[।.!?,\\n]))\\s*(?:" + FIRST + END + "(?:(?!" + SHE + ")" + CLAUSE + "){0,100}?)?" + PAST + ")" + STOPS), "$1ँ"},
@@ -88,6 +90,7 @@ final class SourceWords {
     private static final String CAME = "\\s+(?:rồi(?:\\s+(?:ạ|à|á|hả|nè|này|đấy|đó|nhé|nha|bác|ông|bà|cụ|cô|chú|anh|chị|ơi))*\\s*(?:[.!?,…]|$)|(?:à|á|hả|nữa|chưa|từ|lúc|hôm|mỗi|thường|mấy|bao|lâu|bằng|làm gì|(?:một|hai|ba|bốn|năm|nhiều|vài|\\d+) lần|có (?:việc|chuyện) gì)" + W + ")"
             + "|(?![^.!?\\n]*(?<!\\p{L})(?:được không|nhé|nha|nhá)(?!\\p{L}))[^.!?\\n]*\\?";
     private static final String B = "(?<!\\p{L})", COUNT = "một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|mấy|vài|\\d+", WHO = "(?:ông|bà|cô|chú|bác|anh|chị|em|mẹ|bố|ba|má|cháu|tôi)";
+    private static final String CALLED = "(?:anh chị|quý khách|anh|chị|cô|chú|bác|ông|bà|em|con|cháu|bạn|sếp|ngài)", SELF = "(?:em|cháu|con|tôi)";
     private static final String SPICE = "(?:đường|muối|nước mắm|tiêu|ớt|hành|tỏi|ngò|mì chính|đá|gừng)", FOOD = "(?:" + SPICE + "|rau|sữa|chanh|bột|dầu|trứng|thịt|cá|gia vị)";
     private static final Object[][] VI = {
             // sốt 39 độ hai ngày rồi: read as 39.25 degrees
@@ -113,7 +116,16 @@ final class SourceWords {
             {words("bưng(?= (?!(?:bít|tai|mắt|miệng|mặt|biền)" + W + ")\\p{L})"), "mang"},
             {words("xúc(?= miệng" + W + ")"), "súc"},
             // ăn cơm thôi bác ơi: called at the end, it is lost or read as somebody else
-            {words("(?<=\\p{L})(?<!chào|ơn|gọi|kêu),?\\s+(?:bác|ông|bà|cụ|cô|chú|anh|chị|mẹ|bố|ba|má|mọi người) ơi(?=\\s*(?:[.!?…]|$))"), ""},
+            {words("(?<=\\p{L})(?<!chào|ơn|gọi|kêu),?\\s+(?:bác|ông|bà|cụ|cô|chú|anh|chị|dì|cậu|em|con|cháu|bạn|sếp|mẹ|bố|ba|má|mọi người) ơi(?=\\s*(?:[.!?…]|$))"), ""},
+            // xong rồi anh, em không biết chị ạ: the same without ơi; read as the one who is meant (彼女を知りません)
+            {words("(?<=" + B + "(?:rồi|nhé|nha|nhá|quá|lắm|đâu|ngay|thôi|vậy|thế|hả|chưa|đấy|nữa))\\s+" + CALLED + "(?=(?:\\s+(?:ạ|à|nhé|nha))?\\s*(?:[.!?…]|$))"), ""},
+            {words("(?<=" + B + "(?:không|chưa) (?:biết|hiểu|rõ|nhớ|thấy|được))\\s+" + CALLED + "(?=\\s+ạ\\s*(?:[.!…]|$))"), ""},
+            // con ơi, giúp ông với: the elder one asks for himself
+            {words("(?<=" + B + "(?:em|con|cháu) ơi,? )giúp (?:ông|bà|cụ|bác|cô|chú|anh|chị)(?=(?: (?:với|một tay|một chút|chút|tí|cái|nào|đi|nhé|nha))+" + CLOSE + ")"), "giúp tôi"},
+            // thưa cô, thưa bác: politeness, read as "teacher", "father", and Dạ thưa cô as "goodbye"
+            {words("(?:(?<=" + B + "(?:dạ|vâng|ừ|không|rồi|ạ|ơn|được|có)),?|(?<=\\p{L}),)\\s+thưa " + CALLED + "(?=\\s*(?:[,.!?…]|$))"), ""},
+            {words("(?<=" + B + "(?:dạ|vâng|ừ)),?\\s+thưa " + CALLED + "\\s+(?=" + SELF + W + ")"), ", "},
+            {words("(?<=^|[.!?]\\s)thưa " + CALLED + "(?:\\s*,\\s*|\\s+(?=" + SELF + W + "))(\\p{L}+)"), "$1"},
             // thôi: "let us", not "only"
             {words(OPEN + "(ăn(?: cơm| sáng| trưa| tối)?|uống thuốc|dậy(?: ăn (?:sáng|cơm))?|về(?: nhà)?|ngủ|nghỉ|tắm|làm(?: việc)?|học(?: bài)?|bắt đầu|đi(?: ngủ| tắm| ăn(?: cơm)?| làm| về)?) thôi(?: nào| nhé| ạ)?(?=\\s*(?:[.!…]|$|,(?!\\s*(?:không|chứ|đừng|chưa|chẳng|\\S+(?: \\S+)? thì (?:không|chưa|đừng|thôi))" + W + ")))"), "chúng ta $1 nhé"},
             // thuốc của bác đây ạ: here you are, not "you have it"
