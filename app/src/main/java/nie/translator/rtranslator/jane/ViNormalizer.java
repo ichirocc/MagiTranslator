@@ -148,6 +148,8 @@ public final class ViNormalizer {
     private static final Pattern BY_TIME = any(TIME_OF_DAY + "([0-9]+|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười)(?: (" + TAKEN + "))?(?!\\p{L}|[0-9:/%]|[.,][0-9])");
     private static final Pattern AND = any("\\s*(?:[,;]| và)?\\s*"), MEDICINE = any("(?<!\\p{L})(?:thuốc|uống)(?!\\p{L})"), DRINK = any("(?<!\\p{L})(?:nước|sữa|trà|cà phê|siro|si rô|bột|gói|canh|cháo|rượu|bia)(?!\\p{L})");
     private static final Pattern NOT_AT_NIGHT = any("^((?:buổi )?(?:sáng|trưa|chiều|tối)) (?=\\p{L}*[0-9]*\\p{L}* (?:viên|gói|lần|đơn vị|ml)(?!\\p{L})[^.!?]*(?:sáng|trưa|chiều|tối)(?: thì)? không uống)");
+    /** Sáng 12 đơn vị, tối 10 đơn vị insulin was read as the morning of the 12th */
+    private static final Pattern UNITS_AT = any("(?<!\\p{L})(?<!buổi )(?:sáng|trưa|chiều|tối)(?= [0-9]+ đơn vị(?!\\p{L}))");
 
     /**
      * Amounts told by the time of the day: Thuốc uống sáng 2, tối 1 was read as twice in the morning -> sáng 2 viên, tối 1 viên. When only the last has its unit, the others get it
@@ -177,7 +179,7 @@ public final class ViNormalizer {
                 from = r[1];
             }
         }
-        return b.append(t, from, t.length()).toString();
+        return UNITS_AT.matcher(b.append(t, from, t.length())).replaceAll(r -> Character.isUpperCase(r.group().charAt(0)) ? "Buổi " + r.group().toLowerCase(Locale.ROOT) : "buổi " + r.group());
     }
 
     private static String readings(String t) {
