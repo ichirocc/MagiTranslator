@@ -29,6 +29,8 @@ final class PersonNames {
     private static final String RESOURCE = "/jane/person_names.tsv";
     private static final String LETTER = "[\\u0900-\\u0963\\u0966-\\u097F]", START = "(?<!" + LETTER + ")", END = "(?!" + LETTER + ")";
     private static final String TITLE = "(?:सर|म्याडम|म्याम|मिस|जी|ज्यू|दाइ|दाई|दाजु|भाइ|भाई|दिदी|दिदि|बहिनी|बहिनि)", CASE = "(?:ले|लाई|को|का|की|सँग|संग|सित|कहाँ|बाट)?";
+    // राम राम, हे राम (goodness), जय गणेश, कृष्ण मन्दिर, सरस्वती पूजा: gods
+    private static final Pattern GOD = Pattern.compile(START + "(?:(?:हे|हरे)\\s+(?:राम|कृष्ण|शिव)|जय(?:\\s?श्री)?\\s+\\S+(?:\\s+\\S+(?=\\s*[।!?]?$))?|राम\\s+राम|(?:राम|कृष्ण|शिव|विष्णु|गणेश|लक्ष्मी|सरस्वती|दुर्गा|पार्वती|सीता|राधा|काली|हनुमान|बुद्ध|भगवती|पशुपति)\\s+(?:मन्दिर|पूजा|जयन्ती|अष्टमी|नवमी|भगवान|लीला)\\S*)" + END);
     /** the honorific verb, which is only used of people */
     private static final String POLITE = "नु(?:हुन्छ|हुन्न|हुँदै|हुन्थ्यो|भयो|भएको|भएन)";
     private static final String FIRST = "(?:(?<=^|[।.!?,]\\s{0,3})|(?<=" + START + "(?:आज|भोलि|हिजो|अहिले|बिहान|बेलुका|राति|भर्खर|र|अनि)\\s))";
@@ -58,6 +60,7 @@ final class PersonNames {
         if (list == null) return terms;
         String t = Normalizer.normalize(text, Normalizer.Form.NFC);
         StringBuilder work = new StringBuilder(t);
+        if (src.equals("ne")) for (Matcher m = GOD.matcher(t); m.find(); ) for (int i = m.start(); i < m.end(); i++) work.setCharAt(i, '\u0000');
         List<int[]> at = new ArrayList<>();
         List<Glossary.Term> found = new ArrayList<>();
         for (Rule r : list) {

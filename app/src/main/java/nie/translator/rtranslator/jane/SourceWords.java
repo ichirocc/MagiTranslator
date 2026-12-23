@@ -40,6 +40,8 @@ final class SourceWords {
             STOPS = "(?=\\s*(?:[।.!?,]|$)|\\s+(?:तर|किनभने|अनि|भने|नि|है|त|होला)" + END + ")";
     private static final String FIRST = "(?:हिजो|आज|अस्ति|राति|बिहान|दिउँसो|बेलुका|साँझ|अहिले|अहिलेसम्म|अझै|अझैसम्म|केही|केहि|कतै|कहिल्यै|राम्ररी|राम्रोसँग|खाना|भात|औषधि|पानी|चिया|फोन|कुरा|पैसा|चाबी|काम|बिदा|टिकट|समय|थाहा|यसपालि|यसपाली|किन|" + LETTER + "+(?:लाई|मा|बाट|सँग|सम्म|देखि)|(?:खान|जान|आउन|गर्न|भन्न|सुत्न|हेर्न|सुन्न|उठ्न|हिँड्न|बोल्न|भेट्न|दिन|लिन|पिउन|किन्न|पढ्न|लेख्न|बुझ्न|बस्न|निदाउन|सहन|चिन्न|सम्झन|सम्झिन))";
     private static final Object[][] NE = {
+            // फोन बज्यो। उठाउनुहोस्: answer it; read as "wake him up"
+            {Pattern.compile("(" + START + "फोन\\s+(?:बज्यो|आयो|(?:बजिरहेको|आइरहेको|आएको)\\s?छ)[।,]?\\s+)(?=उठा(?:उ|इ|ऊ))"), "$1फोन "},
             // राति को बस्छ?: who; after a time or a place को was read as "of" (夜のベッド), at the head it is not
             {Pattern.compile("(?<=^|[।?!,]\\s)((?:" + NePunctuation.WHEN + "\\s+)+)(को(?:\\s+को)?)\\s+(?=" + NePunctuation.COMES + "\\s*\\?)"), "$2 $1"},
             {Pattern.compile("(" + START + "(?:म|मैले)" + END + "(?:(?!" + SHE + ")" + CLAUSE + "){0,120}?" + PAST + ")" + STOPS), "$1ँ"},
@@ -119,7 +121,7 @@ final class SourceWords {
             {words("(?<=\\p{L})(?<!chào|ơn|gọi|kêu),?\\s+(?:bác|ông|bà|cụ|cô|chú|anh|chị|dì|cậu|em|con|cháu|bạn|sếp|mẹ|bố|ba|má|mọi người) ơi(?=\\s*(?:[.!?…]|$))"), ""},
             // xong rồi anh, em không biết chị ạ: the same without ơi; read as the one who is meant (彼女を知りません)
             {words("(?<=" + B + "(?:rồi|nhé|nha|nhá|quá|lắm|đâu|ngay|thôi|vậy|thế|hả|chưa|đấy|nữa))\\s+" + CALLED + "(?=(?:\\s+(?:ạ|à|nhé|nha))?\\s*(?:[.!?…]|$))"), ""},
-            {words("(?<=" + B + "(?:không|chưa) (?:biết|hiểu|rõ|nhớ|thấy|được))\\s+" + CALLED + "(?=\\s+ạ\\s*(?:[.!…]|$))"), ""},
+            {words("(?<=" + B + "(?:không|chưa) (?:biết|hiểu|rõ|nhớ|được|thấy(?= (?:anh|chị|cô|chú|sếp))))\\s+" + CALLED + "(?=\\s+ạ\\s*(?:[.!…]|$))"), ""},
             // con ơi, giúp ông với: the elder one asks for himself
             {words("(?<=" + B + "(?:em|con|cháu) ơi,? )giúp (?:ông|bà|cụ|bác|cô|chú|anh|chị)(?=(?: (?:với|một tay|một chút|chút|tí|cái|nào|đi|nhé|nha))+" + CLOSE + ")"), "giúp tôi"},
             // thưa cô, thưa bác: politeness, read as "teacher", "father", and Dạ thưa cô as "goodbye"

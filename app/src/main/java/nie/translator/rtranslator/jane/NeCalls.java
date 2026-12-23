@@ -28,21 +28,30 @@ final class NeCalls {
     private static final Pattern FIRST_PERSON = Pattern.compile("(?:छु|छौ[ँं]|" + L + "(?:[एे][ँं]|यौ[ँं]|इनँ|िनँ|[औौ][ँं])|" + A + "ह[ुू]ँ)" + PART);
     private static final Pattern REQUEST = Pattern.compile("(?:नुहोस्?|नुस्?|नुहोला|" + L + "नु|" + A + "(?:आऊ|आउ|जाऊ|जाउ|देऊ|देउ|लेऊ|खाऊ|हेर|सुन|भन|गर|बस|उठ|पर्ख|रोक|छोड|राख|बोल|लैजाऊ|ल्याऊ|नगर|नजाऊ|नरोऊ|नडराऊ))" + PART);
     private static final Pattern COPULA = Pattern.compile(A + "(?:हो|हुन्|होइन|हैन)" + PART);
-    private static final Pattern FINITE = Pattern.compile("(?:नुहुन्छ|नुहुन्न|नुभयो|नुभएन|" + A + "(?:छ|छैन|छन्|छु|भयो|गयो|आयो|हो|हैन|होइन)|" + L + "(?:्यो|ियो|न्छु|[एे][ँं]|[िइ]न्))\\s+(?!(?:भने|भनेर|कि|न|है|त|नि|ल|होला|थियो|होइन|हैन|र|के)" + B + ")(?=\\S)");
+    private static final Pattern FINITE = Pattern.compile("(?:नुहुन्छ|नुहुन्न|नुभयो|नुभएन|" + A + "(?:छ|छैन|छन्|छु|भयो|गयो|आयो|हो|हैन|होइन)|" + L + "(?:्यो|ियो|न्छु|[एे][ँं]|[िइ]न्))\\s+(?!(?:भन\\S*|सोध्नु\\S*|कि|न|है|त|नि|ल|होला|थियो|होइन|हैन|र|के)" + B + ")(?=\\S)");
     private static final Pattern AFTER_OR_IF = Pattern.compile("(?:पछि|अघि|बेला|बेलामा|भने|भनेर|जब|सम्म)(?:\\s|$)");
 
+    // छोरा बोलाउनुहोस्, तानाका सान उठाउनुहोस्: call my son, wake Mr. Tanaka
+    private static final Pattern OBJECT = Pattern.compile("(?:(?:यहाँ|भित्र|बाहिर|छिटो|चाँडो|तुरुन्तै?|एकछिन|अहिले|फेरि|कृपया|बिस्तारै|राम्ररी|राम्रोसँग)\\s+){0,2}"
+            + "(?:बोला|उठा|सुता|बसा[लउ]|खुवा|नुहा[इई]|समा[तउ]|बोक|जगा|ब्युँझा|खोज|भेट|सार|घुमा|हेरचाह|हेरविचार)");
+    // आमा म घर जान्छु भन्नुहुन्छ: she says she is going home; बुबा मैले दिएको औषधि खानुभयो: he took what I gave him
+    private static final Pattern SAYS = Pattern.compile("(?:भन्|सोध्)(?:नु(?:हुन्छ|भयो|भएको|भाको|हुँदै|हुन्थ्यो|भएन|हुन्न)|दै\\s+(?:हुनुहु|छ|थि)|छ" + B + "|छिन्|छन्|यो)|भनिन्|(?:भनेर|भन्दै|भनी)\\s"), BY = Pattern.compile("(?<!मै|हामी)ले\\s|^(?:उहाँ|उनी|ऊ)\\s");
+    private static final Pattern GIVEN = Pattern.compile("\\S+ले\\s+(?:\\S+\\s+){0,3}\\S*[एेा]को\\s+(?!(?:छ|छैन|थियो|हो|होइन|होला|रहेछ)" + B + ")\\S");
     // who else acts
     private static final Pattern NOT_A_CALL = Pattern.compile("(?:र|पनि|चाहिँ|चाहीँ|चाहिं|त|नै|भन्दा|जस्तै|जस्तो|जस्ता|मात्र|कै|वा|अनि|सँग|संग|हरु|हरू|होइन|हो|हुन्|भनेको|भन्ने|भएको|दुवै|दुबै|को|बुबा|बुवा|आमा)" + B + "|(?:दिद[ीि]|बहिन[ीि]|दाइ|दाजु|भाइ)");
     private static final Pattern I = Pattern.compile("(?:के\\s+)?(?:कृपया|मैले|हामीले|(?:म|हामी)(?!\\s+(?:भन्दा|जस्त|सँग|संग)))\\s");
     private static final Pattern YOU = Pattern.compile("(?:तपाईं|तपाईँ|तपाई|हजुर|तिमी)(?:हरू|हरु)?(?:ले)?\\s"), YOURS = Pattern.compile("(?:तपाईं|तपाईँ|तपाई|हजुर|तिमी|तिम्रो)" + L + "*\\s");
     // बिरामी लड्नुभयो: the patient fell; बिरामी हुनुहुन्छ: is ill
-    private static final Pattern SOMEBODY = Pattern.compile("(?:(?:\\S+\\s+)?(?:सान|जी|ज्यू)(?:ले)?|(?:बिरामी|हजुरआमा|हजुरबुबा|बाजे|बज्यै|उहाँ|उनी|डाक्टर|नर्स|उनीहरू|उनीहरु|कसै|कस|उस|सबै)ले"
-            + "|बिरामी(?!\\s+(?:हु|छ|पर|पार|भ|थि|जस्त|र|पनि))|हजुरआमा|हजुरबुबा|बाजे|बज्यै|उहाँ)\\s");
+    private static final Pattern SOMEBODY = Pattern.compile("(?:(?:\\S+\\s+)?(?:सान|जी|ज्यू)(?:ले)?(?!\\s+(?:सँग|संग|लाई|को|बाट|भन्दा|र|पनि)" + B + ")|(?:बिरामी|हजुरआमा|हजुरबुबा|बाजे|बज्यै|उहाँ|उनी|डाक्टर|नर्स|उनीहरू|उनीहरु|कसै|कस|उस|सबै)ले"
+            + "|(?:सर|म्याम|म्याडम)(?:ले)?|(?:डाक्टर|नर्स)(?!\\s+(?:हु|हो|भ|ब|थि|" + "बोला))|बिरामी(?!\\s+(?:हु|छ|पर|पार|भ|थि|जस्त|र|पनि))|हजुरआमा|हजुरबुबा|बाजे|बज्यै|उहाँ)\\s");
     private static final Pattern TO_ME = Pattern.compile("(?:मलाई|हामीलाई)\\s.*(?:चाहि(?:यो|न्छ|एको)|दुख|लाग|पर्छ|पर्‍यो|पर्यो|थाहा|मन|आउँछ|आउँदैन|आयो|आएन|भयो|भएको|गाह्रो|सजिलो|ठीक|ठिक|पुग्यो|पुगेन|मिल्छ|मिल्दैन|याद)");
     private static final Pattern ASKS = Pattern.compile(A + "(?:के|कहाँ|कता|कसरी|कति|कुन|कसलाई|कसको|किन|कहिले|कस्तो|को)" + B);
     // आमा बाथरुममा लडे छिटो आउनुहोस्: the plain verb of what only a person does
     private static final Pattern HE_DID = Pattern.compile("(?:(?:आज|हिजो|भर्खर|अहिले|फेरि|बिहान|बेलुका|राति|अचानक|\\S+(?:मा|बाट|ेर|एर)|बेहोस|बेहोश|मुर्छा|बिरामी|निको)\\s+){0,3}"
             + "(?:लड|ढल|चिप्लि|भ|पर|सुत|उठ|आ|ग|आइपुग|पुग|फर्क|निस्क|रो|मर|बित|हिँड|हिंड|हरा)(?:्\u200d?यो|यो|े|ए|[िइ]न्)" + B + "(?!\\s+(?:भने|पनि))");
+    // दिदी को आयो, दिदी कति बज्यो: who came, what time is it
+    private static final Pattern WHO_CAME = Pattern.compile("(?:" + NePunctuation.WHEN + "\\s+)?को\\s+(?:आयो|आउनुभयो|आउँछ|(?:आएको|आउनुभएको)\\s?छ|बोल्यो|करायो|लड्यो|बस्छ)");
+    private static final Pattern WHO = Pattern.compile("(?:^|\\s)कसले\\s|कति\\s+बज|^(?:यो\\s+)?के\\s+भयो");
     // दिदी अक्सिजन सकियो। छिटो ल्याउनुहोस्: something happened, and she is asked to see to it
     private static final Pattern SOMETHING = Pattern.compile("(?:\\S+\\s+){1,3}(?:(?:सकि|पोखि|फुट|बिग्रि|बज|निभ|सुक|पाक|भाँचि|च्याति|खुल|भरि|चुहि|टुट)[\\u0900-\\u097F]*(?:यो|(?:ेको|एको)\\s?छ)|(?:तयार|बन्द|जाम|कम|चिसो|तातो)\\s+भयो|(?:बन्द|खुला|तातो|चिसो|भिजेको|फोहोर|खाली)\\s+छ)$"
             + "|(?:पानी|बत्ती|लाइट|बिजुली|इन्टरनेट|बस|गाडी|ट्याक्सी|ट्रेन|फोन|खाना|औषधि|पार्सल|रगत|एम्बुलेन्स|पाहुना|अक्सिजन|साबुन|कागज|डाइपर|डायपर|पञ्जा|मास्क|तौलिया|चाबी)\\s+(?:छैन|आयो|गयो|आएको\\s?छ)$"
@@ -112,12 +121,17 @@ final class NeCalls {
         if (f.find()) t = t.substring(0, f.end()).trim();
         boolean first = FIRST_PERSON.matcher(t).find(), request = REQUEST.matcher(t).find(), copula = COPULA.matcher(t).find();
         if (title.matches(OLD) && OLD_TOO.matcher(t).lookingAt()) return false;   // हजुरबुबा हजुरआमा गाउँमा बस्नुहुन्छ: the two of them
+        if (WHO_CAME.matcher(t).matches()) return true;
         if (NOT_A_CALL.matcher(t).lookingAt() || HE_DID.matcher(t).lookingAt() || t.indexOf(' ') < 0 && !first && !request) return false;
-        if (I.matcher(t).lookingAt() || YOU.matcher(t).lookingAt() && !copula || SOMEBODY.matcher(t).lookingAt()) return true;
+        if (OBJECT.matcher(t).lookingAt() || title.matches("सान|जी|ज्यू") && t.matches("(?:ल्याउ|लैजा|पठा|हेर्).*")) return false;
+        boolean polite = POLITE.matcher(t).find();
+        if (!request && !first && (SAYS.matcher(t).find() && !BY.matcher(t).find() || polite && GIVEN.matcher(t).lookingAt())) return false;
+        if (I.matcher(t).lookingAt() && !polite || YOU.matcher(t).lookingAt() && !copula || SOMEBODY.matcher(t).lookingAt()) return true;
         if (AFTER_OR_IF.matcher(t).find() || WHO_DID.matcher(t).lookingAt()) return false;
         if (first || request) return true;
-        if (POLITE.matcher(t).find()) return false;
+        if (polite) return false;
         if (SOMETHING.matcher(t).lookingAt() && (REQUEST.matcher(all).find() || FIRST_PERSON.matcher(all).find())) return true;
+        if (WHO.matcher(t).find()) return true;
         if (title.matches(BOSS)) return ASKS.matcher(t).find() || !copula && OVER.matcher(t).find();   // not सर जेम्स
         if (TO_ME.matcher(t).lookingAt() || WHAT_TO_DO.matcher(t).find()) return true;
         if (title.matches(YOUNG)) return false;   // भाइ स्कुल गयो: the plain verb is his

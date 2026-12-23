@@ -55,7 +55,8 @@ public final class FixedTerms {
     // a clause of its own (HEAD ... ALONE): Không có gì ạ is "not at all", tủ không có gì is "nothing"
     private static final String HEAD = "(?<=^|^\\s|[.!?,] |ơi |[Dd]ạ |[Vv]âng |[Ừừ] )", ALONE = "(?=(?: (?:ạ|à|nhé|nha|nhá|nhỉ|đấy|đó|mà|thôi|luôn|rồi|chị|anh|cô|chú|bác|em|cháu|con|bạn))*\\s*(?:[.!?…,]|$))";
     private static final String OPENS = "(?<=^|^\\P{L}|[.!?] |(?:^|[.!?] )(?:[Dd]ạ|[Vv]âng|[Ồồ]|[Àà]|[Oo]h|[Ôô]i|[Tt]hôi|[Kk]hông|[Nn]ày|[Ừừ]|[Rr]ồi),? |ơi,? )";
-    private static final String LEAVES = "(?=(?: (?:đây|luôn|nhé|nha|nhá|ạ|nghen))*\\s*(?:[.!…,]|$))";
+    // not Em về trước nhé, chị làm nốt cho: said by the one who stays
+    private static final String LEAVES = "(?![^.!?]*,? (?:chị|anh|cô|chú|bác) (?:sẽ |còn |phải )?(?:làm|ở lại|trực|lo|dọn|trông|coi)(?![^.!?]*(?:giúp|hộ|cho) (?:em|cháu|con|tôi)))(?=(?: (?:đây|luôn|nhé|nha|nhá|ạ|nghen))*\\s*(?:[.!…,]|$))";
     private static final String BEFORE_BOSS = "आज|हिजो|भोलि|अहिले|अनि|र|तर|मैले|हामीले|म|हामी|हाम्रो|मेरो|तपाईंको|त्यो|यो|कि|पनि|बिहान|बेलुका|राति|अब|हाम्रा|तपाईंले|नयाँ|कुरा|अर्को|सबै",
             BEFORE_VERB = "(?:आज|हिजो|भोलि|पर्सि|अहिले|बिहान|बेलुका|राति|कहिले|कहाँ|कति|बजे|किन|पनि|त|घर|बिरामी|एकछिन|ढिलो|छिटो|सँगै|मलाई|हामीलाई|काम|फोन|[०-९0-9]+|[\\u0900-\\u097F]+मा)";
     private static final String BITTEN = "(?:か|噛|咬)まれ(?:ました|た|て)", DOG = "(?<=(?:犬|イヌ)に[^。、]{0,10})", CAT = "(?<=(?:猫|ネコ)に[^。、]{0,10})",
@@ -435,7 +436,8 @@ public final class FixedTerms {
             // bác đi được không ạ? asks whether he can walk; tôi không đi được: cannot come
             new Rule("vi", "ja", "(?<=(?:[Bb]ác|[ÔôO]ng|[Bb]à|[Cc]ụ) (?:có )?)đi được(?= (?:không|chưa)(?: ạ)?\\s*\\?)", "歩ける"),
             // सर, म्याम: the boss one speaks of; read as a husband, a mother, Sarah, a teacher. थापा सर is a name with its title, सर जेम्स a lord
-            new Rule("ne", "ja", "(?:(?<=^|[।?!,]\\s?)|(?<=" + NB + "(?:" + BEFORE_BOSS + ")\\s))(?:सर|म्याम|म्याडम)(?=(?:लाई|ले|को|सँग|संग|बाट|कहाँ)(?![\\u0900-\\u0963\\u0966-\\u097F])|\\s+(?:" + BEFORE_VERB + "\\s+){0,4}(?:\\S*नु(?:हुन्छ|हुन्न|भयो|भएन|भएको|हुँदैछ|हुनेछ|हुँदैन)))", "上司"),
+            new Rule("ne", "ja", "(?:(?<=^|[।?!,]\\s?)|(?<=" + NB + "(?:" + BEFORE_BOSS + ")\\s))(?:सर|म्याम|म्याडम)(?=(?:लाई|ले|को|सँग|संग|बाट|कहाँ)(?![\\u0900-\\u0963\\u0966-\\u097F])|\\s+(?:" + BEFORE_VERB + "\\s+){0,4}(?:\\S*नु(?:हुन्छ|हुन्न|भयो|भएन|भएको|हुँदैछ|हुनेछ|हुँदैन))|\\s+(?:म|मैले|मलाई|मेरो)\\s[^।?!]{1,60}भन्नु(?:भयो|हुन्छ|भएको))", "上司"),
+            new Rule("ne", "ja", "(?<=नुहोस्[।,!]?\\s)लड्नुहुन्छ(?=\\s*(?:[।!.]|$))", "転びますよ"),   // read as "you fly"
             // पञ्जा खै?: where are the gloves; read as "how are the gloves"
             new Rule("ne", "ja", "(?<=[\\u0900-\\u097F]\\s)(?<!(?:ने|छ|छैन|थाहा|के|कसरी)\\s)खै(?=\\s*(?:[।?!.]|$))", "どこですか"),
             new Rule("vi", "ja", "(?<=(?:này|đó|ấy|kia) (?:thì |phải )?)làm thế nào(?!\\p{L})", "どうやる"),
@@ -452,7 +454,8 @@ public final class FixedTerms {
             new Rule("vi", "ja", HEAD + "[Cc]hứ sao(?: nữa)?" + ALONE, "もちろんです"),
             new Rule("vi", "ja", HEAD + "(?:[Kk]ệ (?:đi|nó(?: đi)?|họ)|[Tt]hôi kệ)" + ALONE, "気にしないで"),
             new Rule("vi", "ja", HEAD + "[Hh]èn (?:chi|gì)(?!\\p{L})", "だからですね"),
-            new Rule("vi", "ja", HEAD + "(?:[Cc]hết (?:rồi|chưa|thật)|[Tt]hôi chết(?: rồi)?|[Cc]hết(?=,))(?=\\s*[.!,])", "しまった"),
+            // not Ông ấy ngã, chết rồi (he fell and died), Không, chết rồi
+            new Rule("vi", "ja", "(?<=^|^\\P{L}|[.!?] |(?:^|[.!?] )(?:[Ồồ]|[Àà]|[Oo]h|[Ôô]i|[Úú]i|[Áá]|[Tt]hôi),? |ơi,? )" + "(?:[Cc]hết (?:rồi|chưa|thật)|[Tt]hôi chết(?: rồi)?|[Cc]hết(?=,))(?=\\s*[.!,])", "しまった"),
             new Rule("vi", "ja", HEAD + "[Xx]ong (?:ngay|liền)(?: đây)?" + ALONE, "すぐ終わります"),
             new Rule("vi", "ja", HEAD + "[Đđ]ỡ (?:cho (?:em|tôi|cháu|con|mình) )?quá" + ALONE, "助かります"),
             new Rule("vi", "ja", "(?:" + HEAD + "|(?<=(?<!\\p{L})(?:[Vv]ậy|[Tt]hế|[Tt]hôi) ))[Nn]hờ (?:anh|chị|bạn|cô|chú|bác|em|mọi người|các (?:anh|chị|bạn))(?=(?: (?:nhé|nha|nhá|đấy|ạ|vậy|với))+\\s*(?:[.!,]|$))", "お願いします"),
@@ -464,7 +467,7 @@ public final class FixedTerms {
             new Rule("vi", "ja", "(?<!(?:[Nn]ếu|[Mm]uốn)[^.!?]{0,40} cứ )(?<=(?:[Cc]ứ|[Mm]ời|[Mm]ời (?:anh|chị|bác|cô|chú|bạn)) )tự nhiên(?=(?: (?:ạ|nhé|nha|nhá|đi|như ở nhà))*\\s*(?:[.!,]|$))", "ごゆっくり"),
             new Rule("vi", "ja", "(?<!\\p{L})(?<!(?:[Gg]iữ|[Nn]ắm|[Bb]uộc|[Bb]ám|[Cc]ầm|[Vv]ặn|[Cc]ột|[Kk]hóa|[Dd]án|[Vv]ịn|[Đđ]óng)[^.!?,]{0,20} )[Cc]ho chắc(?: ăn| chắn)?(?!\\p{L}| (?:tay|bụng))", "念のため"),
             new Rule("vi", "ja", "(?<=(?:[Đđ]ừng|không|chẳng|chớ) )để bụng(?!\\p{L}| (?:đói|no|rỗng|trống))", "気にする"),
-            new Rule("vi", "ja", "(?<!\\p{L})[Bb]ó tay(?=(?: (?:rồi|luôn|thôi|thật|với|trước))*\\s*(?:[.!,]|$)|(?: \\p{L}+)? trước)", "お手上げ"),
+            new Rule("vi", "ja", "(?<!\\p{L})[Bb]ó tay(?=(?: (?:rồi|luôn|thôi|thật|với))*\\s*(?:[.!,]|$)|(?: \\p{L}+)? trước(?! (?:đã|rồi|nhé|nha|khi|đi)|\\s*(?:[.!?,]|$)))", "お手上げ"),
             new Rule("vi", "ja", "(?<!\\p{L})nhẹ cả người(?!\\p{L})", "ほっとする"),
             new Rule("vi", "ja", "(?<=(?:[Đđ]ừng|[Kk]hông (?:cần|phải|nên)|[Kk]hỏi) (?:có |phải )?)sốt ruột(?!\\p{L})", "焦る"),
             new Rule("vi", "ja", "(?<!\\p{L})(?<!(?:[Đđ]ừng|[Kk]hông (?:cần|phải|nên)|[Kk]hỏi) (?:có |phải )?)sốt ruột(?!\\p{L})", "落ち着かない"),
