@@ -26,8 +26,8 @@ public final class HintWords {
 
     static final int MAX = 8;
     private static final String RESOURCE = "/jane/hint_words.tsv";
-    // 今日銀行に行く: the word before is a time word, so 銀行 is a word of its own
-    private static final String TIME = "今日|明日|昨日|毎日|今朝|毎朝|今晩|毎晩|昨夜|今夜|午前|午後|先日|今週|先週|来週|毎週|今月|先月|来月|今年|去年|来年|時|分|頃|前|後|回|度";
+    // 今日銀行に行く, 最近息切れが多い: the word before is a time word or an adverb, so 銀行 is a word of its own
+    private static final String TIME = "今日|明日|昨日|毎日|今朝|毎朝|今晩|毎晩|昨夜|今夜|午前|午後|先日|今週|先週|来週|毎週|今月|先月|来月|今年|去年|来年|最近|時々|普段|突然|全部|全然|一応|実際|夕方|夜中|深夜|早朝|昼間|日中|当日|翌日|翌朝|週末|平日|時|分|頃|前|後|回|度";
     // 森さん, 桃ちゃん, アリさん: a name, not the wood, the peach or the ant
     private static final String TITLE = "さん|さま|様|氏|君|くん|ちゃん|殿|先生";
     //magi.433: a form all in hiragana is a word of its own only next to a non-hiragana letter or a particle / verb ending
