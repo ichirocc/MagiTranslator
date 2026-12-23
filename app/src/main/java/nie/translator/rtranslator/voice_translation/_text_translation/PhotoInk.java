@@ -12,7 +12,9 @@ import java.util.List;
 final class PhotoInk {
     static final int HEIGHT = 64;
     /** a stroke this long, in heights of the line, is no part of a character: writing has gaps between characters */
-    private static final double LONG = 1.3;
+    private static final double LONG = 1.0;
+    /** one dark line through the writing is found only when it is this long, and only asked about: a character has long strokes too */
+    private static final double LONG_SINGLE = 1.6;
 
     private PhotoInk() {}
 
@@ -21,6 +23,8 @@ final class PhotoInk {
         final int from, to;
         /** blacked out, not crossed out */
         final boolean black;
+        /** one dark line only: perhaps crossed out, perhaps a long stroke of the writing */
+        boolean unsure = false;
 
         Span(int from, int to, boolean black) {
             this.from = from;
@@ -243,6 +247,7 @@ final class PhotoInk {
         for (Stroke k : strokes(ink, width)) if (dark(gray, width, k) >= (255 - pen) * 0.95) strokes.add(k);
         boolean[] taken = new boolean[width];
         for (Stroke k : strokes(red, width)) {
+            if (k.at((k.from + k.to) / 2.0) > HEIGHT * 0.72) continue;   //a red underline
             if (through(ink, red, width, k, k, k.from, k.to)) for (int x = k.from; x <= k.to; x++) taken[x] = true;
         }
         for (int i = 0; i < strokes.size(); i++) for (int j = i + 1; j < strokes.size(); j++) {
@@ -260,6 +265,23 @@ final class PhotoInk {
             if (between > (to - from + 1) * 0.55 || !through(ink, null, width, a, b, from, to)) continue;
             for (int x = Math.min(a.from, b.from); x <= Math.max(a.to, b.to); x++) taken[x] = true;
         }
+        List<Span> out = spans(taken, width);
+        boolean[] single = new boolean[width];
+        for (Stroke k : strokes) {
+            double middle = k.at((k.from + k.to) / 2.0) / HEIGHT;
+            if (k.to - k.from < HEIGHT * LONG_SINGLE || middle < 0.28 || middle > 0.72 || !through(ink, null, width, k, k, k.from, k.to)) continue;
+            for (int x = k.from; x <= k.to; x++) single[x] = true;
+        }
+        for (Span s : spans(single, width)) {
+            boolean known = false;
+            for (int x = s.from; x <= s.to; x++) known |= taken[x];
+            s.unsure = true;
+            if (!known) out.add(s);
+        }
+        return out;
+    }
+
+    private static List<Span> spans(boolean[] taken, int width) {
         List<Span> out = new ArrayList<>();
         int start = -1;
         for (int x = 0; x <= width; x++) {

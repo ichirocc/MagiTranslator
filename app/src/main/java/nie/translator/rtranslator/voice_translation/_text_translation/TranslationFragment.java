@@ -766,7 +766,7 @@ public class TranslationFragment extends Fragment {
                 return;
             }
             usePhoto(photo);
-            if (!photo.removed.isEmpty()) showRemoved(photo);
+            if (!photo.removed.isEmpty() || !photo.maybe.isEmpty()) showRemoved(photo);
         });
     }
 
@@ -783,15 +783,26 @@ public class TranslationFragment extends Fragment {
         View view = getView();
         if (view == null) return;
         if (removedNote != null) removedNote.dismiss();
-        String words = android.text.TextUtils.join("、", photo.removed);
-        removedNote = com.google.android.material.snackbar.Snackbar.make(view, getString(R.string.photo_removed, words.length() > 60 ? words.substring(0, 60) + "…" : words),
-                com.google.android.material.snackbar.Snackbar.LENGTH_INDEFINITE).setTextMaxLines(4);
-        if (photo.withRemoved != null) removedNote.setAction(R.string.photo_removed_undo, v -> {
+        String note = photo.removed.isEmpty() ? "" : getString(R.string.photo_removed, shortened(photo.removed));
+        if (!photo.maybe.isEmpty()) note += (note.isEmpty() ? "" : "\n") + getString(R.string.photo_maybe_removed, shortened(photo.maybe));
+        removedNote = com.google.android.material.snackbar.Snackbar.make(view, note,
+                com.google.android.material.snackbar.Snackbar.LENGTH_INDEFINITE).setTextMaxLines(5);
+        if (photo.withoutMaybe != null) removedNote.setAction(R.string.photo_maybe_leave_out, v -> {   //then the note comes again with the way back
+            if (!isAdded() || getView() == null || global.getTranslator() == null || !photo.text.contentEquals(inputText.getText())) return;
+            usePhoto(photo.withoutMaybe);
+            showRemoved(photo.withoutMaybe);
+        });
+        else if (photo.withRemoved != null) removedNote.setAction(R.string.photo_removed_undo, v -> {
             if (!isAdded() || getView() == null || global.getTranslator() == null || !photo.text.contentEquals(inputText.getText())) return;
             usePhoto(photo.withRemoved);
         });
         removedNote.setAnchorView(view.findViewById(R.id.bottomBar));   //the buttons stay free
         removedNote.show();
+    }
+
+    private static String shortened(java.util.List<String> words) {
+        String s = android.text.TextUtils.join("、", words);
+        return s.length() > 60 ? s.substring(0, 60) + "…" : s;
     }
 
     // ===== magi.442: likely misreadings in the text of the photo =====

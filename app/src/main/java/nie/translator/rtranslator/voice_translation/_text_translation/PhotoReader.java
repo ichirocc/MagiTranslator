@@ -52,6 +52,9 @@ final class PhotoReader {
         /** magi.445: what the writer had crossed out and is not in the text, and the photo with it */
         final List<String> removed;
         @Nullable final Photo withRemoved;
+        /** magi.446: words perhaps crossed out, still in the text, and the photo without them */
+        List<String> maybe = new ArrayList<>();
+        @Nullable Photo withoutMaybe = null;
 
         Photo(String text, List<PhotoFix.Char> chars, @Nullable byte[] jpeg, List<String> removed, @Nullable Photo withRemoved) {
             this.removed = removed;
@@ -226,6 +229,9 @@ final class PhotoReader {
                 Reading level = readLevel(recognizer, reading);
                 if (level != reading && reading.bitmap != bitmap) reading.bitmap.recycle();
                 reading = level;
+                Reading even = readEven(recognizer, reading);
+                if (even != reading && reading.bitmap != bitmap) reading.bitmap.recycle();
+                reading = even;
                 List<PhotoMarks.Row> rows = readParts(recognizer, reading);
                 try {
                     findStruck(reading.bitmap, rows);
@@ -243,7 +249,16 @@ final class PhotoReader {
                 Photo whole = kept.removed.isEmpty() ? null
                         : new Photo(full, PhotoMarks.chars(all), picture, new ArrayList<>(), null);
                 photo = new Photo(text, PhotoMarks.chars(shown), picture, kept.removed, whole);
-                Log.i("photo", "read in " + (System.currentTimeMillis() - t0) + " ms, " + bitmap.getWidth() + "x" + bitmap.getHeight() + ", turned=" + reading.turn + ", chars=" + text.length() + ", crossed out=" + kept.removed.size());
+                List<PhotoMarks.Row> doubted = PhotoMarks.withMaybe(rows);
+                if (doubted != null) {
+                    PhotoMarks.Result less = PhotoMarks.apply(doubted);
+                    String shorter = PhotoLines.join(PhotoMarks.blocks(less.rows));
+                    if (PhotoLines.hasJapanese(shorter)) {
+                        photo.maybe = PhotoMarks.maybe(rows);
+                        photo.withoutMaybe = new Photo(shorter, PhotoMarks.chars(less.rows), picture, less.removed, photo);
+                    }
+                }
+                Log.i("photo", "read in " + (System.currentTimeMillis() - t0) + " ms, " + bitmap.getWidth() + "x" + bitmap.getHeight() + ", turned=" + reading.turn + ", chars=" + text.length() + ", crossed out=" + kept.removed.size() + ", perhaps=" + photo.maybe.size());
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             } catch (Exception | OutOfMemoryError e) {
@@ -317,6 +332,40 @@ final class PhotoReader {
             return first;
         } finally {
             if (!taken && level != null) level.recycle();
+        }
+    }
+
+    /** magi.446: a photo read badly, once more without its shadows, when that reads better. */
+    private static Reading readEven(TextRecognizer recognizer, Reading first) throws Exception {
+        if (PhotoTurn.readsWell(first.chars)) return first;
+        Bitmap even = null;
+        boolean taken = false;
+        try {
+            int w = first.bitmap.getWidth(), h = first.bitmap.getHeight();
+            PhotoLight light = new PhotoLight(w, h);
+            int[] rows = new int[w * PhotoLight.CELL];
+            for (int y = 0; y < h; y += PhotoLight.CELL) {
+                int n = Math.min(PhotoLight.CELL, h - y);
+                first.bitmap.getPixels(rows, 0, w, 0, y, w, n);
+                light.measure(rows, n, y / PhotoLight.CELL);
+            }
+            light.smooth();
+            even = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            for (int y = 0; y < h; y += PhotoLight.CELL) {
+                int n = Math.min(PhotoLight.CELL, h - y);
+                first.bitmap.getPixels(rows, 0, w, 0, y, w, n);
+                light.even(rows, n, y);
+                even.setPixels(rows, 0, w, 0, y, w, n);
+            }
+            Reading r = read(recognizer, even, first.turn);
+            taken = PhotoTurn.score(r.chars) > PhotoTurn.score(first.chars) * 1.02;
+            Log.i("photo", "even light: " + Math.round(PhotoTurn.score(first.chars)) + " -> " + Math.round(PhotoTurn.score(r.chars)) + " taken=" + taken);
+            return taken ? r : first;
+        } catch (java.util.concurrent.ExecutionException | RuntimeException | OutOfMemoryError e) {
+            Log.w("photo", "light not evened", e);
+            return first;
+        } finally {
+            if (!taken && even != null) even.recycle();
         }
     }
 
@@ -486,7 +535,7 @@ final class PhotoReader {
                 PhotoFix.Char ch = r.chars.get(k);
                 float[] middle = {(ch.left + ch.right) / 2f, (ch.top + ch.bottom) / 2f};
                 m.mapPoints(middle);
-                for (PhotoInk.Span s : spans) r.struck[k] |= s.covers(middle[0]);
+                for (PhotoInk.Span s : spans) if (s.covers(middle[0])) (s.unsure ? r.maybe : r.struck)[k] = true;
             }
         }
     }

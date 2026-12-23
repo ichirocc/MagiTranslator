@@ -59,7 +59,7 @@ public class PhotoMarksTest {
 
     private static String spans(int[] p, int width) {
         StringBuilder b = new StringBuilder();
-        for (PhotoInk.Span s : PhotoInk.takenBack(p, width)) b.append(s.black ? "black " : "crossed ").append(Math.round(s.from / 30f)).append('-').append(Math.round(s.to / 30f)).append(' ');
+        for (PhotoInk.Span s : PhotoInk.takenBack(p, width)) b.append(s.black ? "black " : s.unsure ? "perhaps " : "crossed ").append(Math.round(s.from / 30f)).append('-').append(Math.round(s.to / 30f)).append(' ');
         return b.toString().trim();
     }
 
@@ -151,6 +151,15 @@ public class PhotoMarksTest {
         stroke(s, w, 182, 358, 37, 0x303030);
         eq(spans(s, w), "crossed 6-12", "two lines through three characters");
         s = strip(w);
+        stroke(s, w, 180, 360, 30, 0x303030);
+        eq(spans(s, w), "perhaps 6-12", "one dark line is only asked about");
+        PhotoMarks.Row m = row(1, "会議は月曜日です", 0, 100, 40);
+        for (int i = 3; i <= 5; i++) m.maybe[i] = true;
+        r = PhotoMarks.apply(PhotoMarks.split(Arrays.asList(m)));
+        eq(text(r.rows) + r.removed + PhotoMarks.maybe(Arrays.asList(m)), "会議は月曜日です[][月曜日]", "it stays in the text until then");
+        eq(text(PhotoMarks.apply(PhotoMarks.withMaybe(PhotoMarks.split(Arrays.asList(m)))).rows), "会議はです", "and can be left out");
+        eq(PhotoMarks.withMaybe(Arrays.asList(row(1, "普通", 0, 0, 40))) == null, true, "nothing doubtful, nothing asked");
+        s = strip(w);
         stroke(s, w, 180, 360, 30, 0xC8282D);
         eq(spans(s, w), "crossed 6-12", "one red line, as in proofreading");
         s = strip(w);
@@ -173,6 +182,15 @@ public class PhotoMarksTest {
         stroke(s, w, 180, 360, 26, 0xE0E0E0);
         stroke(s, w, 182, 358, 37, 0xE0E0E0);
         eq(spans(s, w), "crossed 6-12", "crossed out on a blackboard");
+
+        int lw = 100, lh = 70;   //paper of 240, half of it in a shadow of 80, a dark stroke through both
+        int[] px = new int[lw * lh];
+        for (int i = 0; i < px.length; i++) px[i] = (i / lw >= 40 && i / lw < 43 ? 0x010101 : 0x030303) * (i % lw < 50 ? 80 : 26);
+        PhotoLight light = new PhotoLight(lw, lh);
+        for (int y = 0; y < lh; y += PhotoLight.CELL) light.measure(Arrays.copyOfRange(px, y * lw, Math.min(px.length, (y + PhotoLight.CELL) * lw)), Math.min(PhotoLight.CELL, lh - y), y / PhotoLight.CELL);
+        light.smooth();
+        light.even(px, lh, 0);
+        eq((px[5 * lw + 2] & 255) > 225 && (px[5 * lw + 97] & 255) > (px[41 * lw + 97] & 255) * 2 && (px[5 * lw + 97] & 255) > 110, true, "the shadow gets lighter, the writing stays dark");
 
         System.out.println(failed == 0 ? "ALL PASSED" : failed + " FAILED");
         if (failed > 0) System.exit(1);

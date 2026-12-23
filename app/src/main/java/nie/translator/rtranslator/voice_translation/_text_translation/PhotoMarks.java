@@ -16,6 +16,8 @@ final class PhotoMarks {
         final PhotoLines.Line line;
         final List<PhotoFix.Char> chars;
         final boolean[] struck;
+        /** perhaps crossed out (one dark line): the user is asked */
+        final boolean[] maybe;
         /** clockwise from the start of the line, {x0, y0, .. x3, y3} */
         final float[] corners;
 
@@ -28,12 +30,14 @@ final class PhotoMarks {
             this.line = line;
             this.chars = chars;
             this.struck = new boolean[chars.size()];
+            this.maybe = new boolean[chars.size()];
             this.corners = corners;
         }
 
         Row in(int block) {
             Row r = new Row(block, line, chars, corners);
             System.arraycopy(struck, 0, r.struck, 0, struck.length);
+            System.arraycopy(maybe, 0, r.maybe, 0, maybe.length);
             return r;
         }
 
@@ -58,6 +62,34 @@ final class PhotoMarks {
         final List<Row> rows = new ArrayList<>();
         /** what was left out, in the order of the page; "→" and the correction after it where there is one */
         final List<String> removed = new ArrayList<>();
+    }
+
+    /** The same rows with the doubtful ones taken as crossed out too, or null when there are none. */
+    static List<Row> withMaybe(List<Row> rows) {
+        List<Row> out = new ArrayList<>();
+        boolean any = false;
+        for (Row r : rows) {
+            Row copy = r.in(r.block);
+            for (int k = 0; k < copy.struck.length; k++) if (copy.maybe[k] && !copy.struck[k]) any = copy.struck[k] = true;
+            out.add(copy);
+        }
+        return any ? out : null;
+    }
+
+    /** The words perhaps crossed out. */
+    static List<String> maybe(List<Row> rows) {
+        List<String> out = new ArrayList<>();
+        for (Row r : rows) {
+            StringBuilder word = new StringBuilder();
+            for (int k = 0; k <= r.maybe.length; k++) {
+                if (k < r.maybe.length && r.maybe[k] && !r.struck[k]) word.append(r.chars.get(k).text);
+                else if (word.length() > 0) {
+                    out.add(word.toString());
+                    word.setLength(0);
+                }
+            }
+        }
+        return out;
     }
 
     static Result apply(List<Row> rows) {
@@ -259,6 +291,7 @@ final class PhotoMarks {
             Row cell = new Row(row.block, new PhotoLines.Line(row.line.text.substring(at, k == n ? row.line.text.length() : stop), start, top, right, bottom),
                     new ArrayList<>(row.chars.subList(from, k)), row.corners);
             System.arraycopy(row.struck, from, cell.struck, 0, k - from);
+            System.arraycopy(row.maybe, from, cell.maybe, 0, k - from);
             out.add(cell);
             at = stop;
             from = k;

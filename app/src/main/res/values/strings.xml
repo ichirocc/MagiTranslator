@@ -561,5 +561,7 @@
     <string name="photo_fix_piece">This part of the photo</string>
     <string name="photo_removed">Left out as crossed out: %1$s</string>
     <string name="photo_removed_undo">Put back</string>
+    <string name="photo_maybe_removed">Perhaps crossed out: %1$s</string>
+    <string name="photo_maybe_leave_out">Leave out</string>
     <string name="photo_fix_writer">The photo seems to show this too: maybe the writer\'s mistake</string>
 </resources>

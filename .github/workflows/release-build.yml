@@ -164,6 +164,7 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoLines.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoFix.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoTurn.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoLight.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoInk.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoLevel.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoMarks.java \
