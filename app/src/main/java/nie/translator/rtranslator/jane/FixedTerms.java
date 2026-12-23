@@ -89,6 +89,7 @@ public final class FixedTerms {
     private static final String IN_A_QUESTION = "[^.!?\\n]*(?:\\?|(?<!\\p{L})(?:mấy|bao nhiêu|bao giờ|khi nào|thế nào|đâu|gì|không|chưa)(?: (?:ạ|rồi|tuổi|nhỉ|thế|vậy|anh|chị|em|cháu))*\\s*(?:\\.|$))";
     private static final String WHOSE = "(?!\\p{L})(?: (?:ấy|ta)(?!\\p{L}))?(?! (?:\\p{Lu}|(?:tôi|em|mình|cháu|con|bè|thân|học|nội|ngoại)(?!\\p{L})))",
             YOURS = " (?:của )?(?:ông bà|anh chị|cô chú|bà|ông|bác|cụ|cô|chú|anh|chị|bạn|(?:em|cháu)(?=" + IN_A_QUESTION + "))" + WHOSE, MINE = " (?:của )?(?:tôi|mình|tui|(?:em|cháu)(?!" + IN_A_QUESTION + "))(?! (?:ấy|ta|nó|gái|trai|họ|út|dâu|rể)(?!\\p{L}))(?!\\p{L})",
+            NOT_EM = "(?<!\\p{L})(?:[Tt]ôi|(?:[Aa]nh|[Cc]hị) sẽ)(?!\\p{L})",   // tôi speaks to em: her son
             I_MY = " (?:của )?(?:tôi|mình|tui)(?!\\p{L})", EM_MY = " (?:của )?(?:em|cháu)(?!" + IN_A_QUESTION + ")(?! (?:ấy|ta|nó|gái|trai|họ|út|dâu|rể)(?!\\p{L}))(?!\\p{L})",
             AN_ELDER_S = " (?:của )?(?:ông bà|bà|ông|bác|cụ)" + WHOSE, CHILD = "(?<!\\p{L})(?<!(?:[Tt]ôi|[Ee]m|[Cc]háu|[Cc]on|[Mm]ình) là )";
     private static final String IN_PEACE = "[Đđ]ể (?:tôi|em|cháu|con|mình|ông|bà|bác|cụ|cô|chú|anh|chị) yên(?! (?:tâm|lòng|ổn|nghỉ|giấc|thân|tĩnh|ắng|vị)(?!\\p{L}))(?!\\p{L})";
@@ -580,8 +581,8 @@ public final class FixedTerms {
             new Rule("vi", "ja", "(?<!\\p{L})nhổ (?:hết )?(?:thuốc|viên thuốc)(?: hết)? ra(?!\\p{L})", "薬を吐き出す"), new Rule("vi", "ja", "(?<!\\p{L})(?:không|chẳng|chả) muốn làm gì(?: cả| hết)?(?= nữa| ạ|\\s*[.!?,]|\\s*$)", "何もしたくない"),
             new Rule("vi", "ja", "(?<=muốn thêm )đá(?!\\p{L})", "氷"), new Rule("vi", "ja", "(?<!\\p{L})(?:mang|đi|xỏ) (?:vớ|tất)(?!\\p{L}| (?:cả|nhiên|yếu|bật|thảy))", "靴下を履く"),
             // whose son, whose daughter: con trai bà khi nào đến? was read as 娘さんはいつ来ますか, con rể bà as お嫁さん
-            new Rule("vi", "ja", CHILD + "[Cc]on trai" + YOURS, "息子さん"), new Rule("vi", "ja", "(?<!\\p{L})[Cc]on trai" + I_MY, "息子"), new Rule("vi", "ja", "(?<!\\p{L})[Cc]on trai" + EM_MY, "私の息子"),
-            new Rule("vi", "ja", CHILD + "[Cc]on gái" + YOURS, "娘さん"), new Rule("vi", "ja", "(?<!\\p{L})[Cc]on gái" + I_MY, "娘"), new Rule("vi", "ja", "(?<!\\p{L})[Cc]on gái" + EM_MY, "私の娘"),
+            new Rule("vi", "ja", CHILD + "[Cc]on trai" + YOURS, "息子さん"), new Rule("vi", "ja", "(?<!\\p{L})[Cc]on trai" + I_MY, "息子"), new Rule("vi", "ja", "(?<!\\p{L})[Cc]on trai" + EM_MY, "私の息子", NOT_EM),
+            new Rule("vi", "ja", CHILD + "[Cc]on gái" + YOURS, "娘さん"), new Rule("vi", "ja", "(?<!\\p{L})[Cc]on gái" + I_MY, "娘"), new Rule("vi", "ja", "(?<!\\p{L})[Cc]on gái" + EM_MY, "私の娘", NOT_EM),
             new Rule("vi", "ja", CHILD + "[Cc]on trai (?:cả|lớn|đầu|trưởng)" + YOURS, "長男さん"), new Rule("vi", "ja", "(?<!\\p{L})[Cc]on trai (?:cả|lớn|đầu|trưởng)" + MINE, "長男"),
             new Rule("vi", "ja", CHILD + "[Cc]on gái (?:cả|lớn|đầu)" + YOURS, "上の娘さん"), new Rule("vi", "ja", "(?<!\\p{L})[Cc]on gái (?:cả|lớn|đầu)" + MINE, "上の娘"),
             new Rule("vi", "ja", CHILD + "[Cc]on trai út" + YOURS, "末の息子さん"), new Rule("vi", "ja", "(?<!\\p{L})[Cc]on trai út" + MINE, "末の息子"),
