@@ -906,7 +906,7 @@ public class FixedExpressionsTest {
             {"दिदी म आउँछु भनेर उहाँलाई भन्नुहोस्।", "すみません、", "म आउँछु भनेर उहाँलाई भन्नुहोस्।"},
             // who did it, said last: he took the medicine; not somebody told that the work is done
             {"औषधि खायो बाबु।", "", "औषधि खायो बाबु।"}, {"पानी खायो भाइ।", "", "पानी खायो भाइ।"}, {"आज स्कुल गयो छोरा।", "", "आज स्कुल गयो छोरा।"}, {"दूध खाएन नानी।", "", "दूध खाएन नानी।"}, {"सुतेको छ बाबु।", "", "सुतेको छ बाबु।"},
-            {"घरमा छ छोरा।", "", "घरमा छ छोरा।"}, {"सकियो भाइ।", "", "सकियो।"}, {"बस आयो भाइ।", "", "बस आयो।"}, {"मोबाइल हरायो भाइ।", "", "मोबाइल हरायो।"}, {"धेरै दुख्यो नानी।", "", "धेरै दुख्यो।"}, {"बिरामीले खायो भाइ।", "", "बिरामीले खायो।"}, {"औषधि खायो, बाबु।", "", "औषधि खायो।"}, {"तपाईंलाई थाहा थियो बाबु?", "", "तपाईंलाई थाहा थियो?"},
+            {"घरमा छ छोरा।", "", "घरमा छ छोरा।"}, {"सकियो भाइ।", "", "सकियो।"}, {"बस आयो भाइ।", "", "बस आयो।"}, {"काम भयो भाइ।", "", "काम भयो।"}, {"पैसा आयो भाइ।", "", "पैसा आयो।"}, {"मोबाइल हरायो भाइ।", "", "मोबाइल हरायो।"}, {"धेरै दुख्यो नानी।", "", "धेरै दुख्यो।"}, {"बिरामीले खायो भाइ।", "", "बिरामीले खायो।"}, {"औषधि खायो, बाबु।", "", "औषधि खायो।"}, {"तपाईंलाई थाहा थियो बाबु?", "", "तपाईंलाई थाहा थियो?"},
             {"खाना खायो दाइ।", "", "खाना खायो।"}
         };
         for (String[] p : calls) eq(String.join("|", NeCalls.split(NeCalls.withoutLast(p[0]))), p[1] + "|" + p[2], "call " + p[0]);
@@ -972,6 +972,9 @@ public class FixedExpressionsTest {
         for (String god : new String[]{"राम राम, के भयो?", "हे राम!", "कृष्ण मन्दिर जानुहुन्छ?", "सरस्वती पूजामा बिदा छ।", "शिवको मन्दिर जान्छु।", "गंगा नदी ठूलो छ।", "रवि बार बिदा छ।", "सोनी टिभी किनेँ।"}) eq(hints("ne", "ja", god), "", "a god " + god);
         eq(hints("ne", "ja", "हे रवि, यता आऊ।"), "रवि=ラビ", "hey Ravi");
         eq(hints("ne", "ja", "रवि बारेमा सोध्नुभयो।"), "रवि=ラビさん", "about Ravi, not Sunday");
+        eq(hints("ne", "ja", "सीता नदीमा नुहाउनुभयो।"), "सीता=シタさん", "Sita bathed in the river");
+        eq(hints("ne", "ja", "सोनी टिभी हेर्दै हुनुहुन्छ।"), "सोनी=ソニさん", "Soni is watching television");
+        for (String maker : new String[]{"सोनी टिभी हेरेँ।", "सोनी टिभी हेर्नुहुन्छ।", "सोनी फोन हेर्नुभयो।"}) eq(hints("ne", "ja", maker), "", "the maker " + maker);
         // Vietnamese: calling somebody, short phrases said on their own, leaving work; the same words inside a sentence get no hint
         for (String[] p : new String[][]{
             {"Chị ơi, giúp em với.", "Chị ơi=すみません"}, {"Chị Mai Anh ơi, giúp em với.", "Chị Mai Anh=マイ・アインさん"}, {"Dạ chị ơi!", "chị ơi=すみません"}, {"Cô ơi!", "Cô ơi=すみません"}, {"Em ơi, nhìn đây.", "Em ơi=ねえ"}, {"Các bác ơi, ăn cơm thôi.", ""}, {"A lô.", "A lô=もしもし"},
@@ -1013,6 +1016,66 @@ public class FixedExpressionsTest {
             {"Em đưa tay ra nhé.", "Em đưa tay ra nhé."}, {"Em giữ sức khỏe nhé.", "Em giữ sức khỏe nhé."}, {"Em bỏ qua cho chị nhé.", "Em bỏ qua cho chị nhé."},
             {"Em ơi, lấy giúp chị cái khăn.", "Em ơi, hãy lấy cái khăn."}})
             eq(ViRequests.rewrite(p[0]), p[1], "offer " + p[0]);
+        // everyday care: meals, changing, the toilet, asking for a hand (measured 2026-12-23 on 410 sentences of our own)
+        for (String[] p : new String[][]{
+            {"म सघाऊँ?", "सघाऊँ=手伝いましょうか"}, {"दाँत झिक्नुहोस्।", "दाँत=入れ歯"}, {"दाँत निकालेर धुनुहोस्।", "दाँत=入れ歯"}, {"दाँत दुख्यो, झिक्नुहोस्।", ""}, {"दाँत माझ्नुहोस्।", ""},
+            {"पानी बाक्लो बनाइदिनुहोस्।", "पानी बाक्लो=水にとろみ"}, {"दाल बाक्लो बनाइदिनुहोस्।", ""}, {"चियामा बाक्लो बनाउने पाउडर हाल्नुहोस्।", "बाक्लो बनाउने पाउडर=とろみ剤"}, {"पेट कडा छ।", "पेट कडा=お腹が硬い"},
+            {"मलाई घर पठाइदिनुहोस्।", "पठाइदिनुहोस्=帰してください"}, {"पैसा घर पठाइदिनुहोस्।", ""}, {"एकछिन बुबालाई हेरिदिनुहोस्।", "हेरिदिनुहोस्=見ていてください"},
+            {"तीन भनेपछि उठाउनुहोस्।", "तीन भनेपछि=3と言ったら उठाउनुहोस्=持ち上げてください"}, {"यो झोला गह्रुङ्गो छ।", "गह्रुङ्गो=重い"}, {"टाउको गह्रौँ भएको छ।", "गह्रौँ=重い"}, {"अब काम गरौँ।", ""},
+            {"चिसो भयो तताइदिऊँ?", "चिसो भयो=冷めました"}, {"आज चिसो भयो।", ""}})
+            eq(hints("ne", "ja", p[0]), p[1], "care " + p[0]);
+        for (String[] p : new String[][]{
+            {"कत्तिको दुख्छ", "कत्तिको दुख्छ?"}, {"को को आउँदै हुनुहुन्छ", "को को आउँदै हुनुहुन्छ?"}, {"को आउँछ यहाँ", "को आउँछ यहाँ?"}, {"थप भात दिऊँ", "थप भात दिऊँ?"}, {"शौचालय लैजाऊँ", "शौचालय लैजाऊँ?"},
+            {"चिया कि कफी", "चिया कि कफी?"}, {"शौचालय जानुहुन्छ", "शौचालय जानुहुन्छ?"}, {"उहाँ पानी पिउनुहुन्छ", "उहाँ पानी पिउनुहुन्छ।"}, {"एउटा कुरा सोधौँ", "एउटा कुरा सोधौँ?"},
+            {"उहाँले औषधि नदिऊँ भन्नुभयो", "उहाँले औषधि नदिऊँ भन्नुभयो।"}, {"अलि कति मात्र खानुभयो", "अलिकति मात्र खानुभयो।"}})
+            eq(PlamoTranslator.written(p[0]), p[1], "care, written " + p[0]);
+        eq(SourceWords.ne("म आज नुहाएँ।"), "मैले आज नुहाएँ।", "I bathed");
+        eq(SourceWords.ne("औषधि खान बिर्सिनँ।"), "औषधि खान बिर्सेको छैन।", "I did not forget");
+        for (String[] p : new String[][]{
+            {"Anh phụ em với!", "Anh hãy giúp em!"}, {"Hãy phụ tôi 1 tay.", "Hãy giúp tôi một tay."}, {"Em phụ chị nhé.", "Em sẽ giúp chị nhé."}, {"Để em phụ cho.", "Em sẽ giúp cho."}, {"Chị hỗ trợ em một chút ạ.", "Chị giúp em một chút ạ."}, {"Tác dụng phụ của thuốc này là gì?", "Tác dụng phụ của thuốc này là gì?"},
+            {"Đó chỉ là phản ứng phụ với thuốc.", "Đó chỉ là phản ứng phụ với thuốc."}, {"Bác há miệng ra ạ.", "Bác hãy há miệng ra ạ."}, {"Bác ngồi thẳng lên ạ.", "Bác hãy ngồi thẳng lên ạ."}, {"Bác xích ra một chút.", "Bác hãy nhích ra một chút."},
+            {"Bác sĩ quay lại ạ.", "Bác sĩ quay lại ạ."}, {"Bà ngồi dậy rồi ạ.", "Bà ngồi dậy rồi ạ."}, {"Cháu đến ngay đây.", "Cháu sẽ đến ngay."}, {"Để cháu đi hỏi.", "Tôi sẽ đi hỏi."}, {"Em bận chút, chị chờ nhé.", "Em bận chút, chị hãy chờ nhé."},
+            {"Bác ăn thêm cơm không ạ?", "Bác muốn ăn thêm cơm không ạ?"}, {"Bác nuốt chưa ạ?", "Bác đã nuốt xong chưa ạ?"}, {"Bà chỉ ăn có mấy miếng.", "Bà chỉ ăn được vài miếng."}, {"Đau có nhiều không ạ?", "Đau nhiều không ạ?"},
+            {"Nước có nóng không ạ?", "Nước có nóng quá không ạ?"}, {"Có nước nóng không ạ?", "Có nước nóng không ạ?"}, {"Hôm nay làm gì ạ?", "Hôm nay chúng ta làm gì ạ?"}, {"Sáng rồi, bà dậy thôi.", "Sáng rồi, bà hãy dậy nhé."}})
+            eq(ViNormalizer.forViJa(p[0]), p[1], "care " + p[0]);
+        for (String[] p : new String[][]{
+            {"Bác tháo răng ra ạ.", "tháo răng=入れ歯を外す"}, {"Em đang dở tay.", "dở tay=手が離せない"}, {"Bà mắc đi vệ sinh.", "mắc đi vệ sinh=トイレに行きたい"}, {"Bà đi vệ sinh rồi.", ""}, {"Cơm nguội rồi ạ.", "nguội rồi=冷めてしまいました"},
+            {"Cơm nguội ngắt.", "nguội ngắt=冷めきっている"}, {"Sáng rồi, bà hãy dậy nhé.", "Sáng rồi=朝ですよ"}, {"Bác cúi xuống ạ.", "cúi xuống=前にかがむ"}, {"Em sẽ giúp chị một tay nhé.", "giúp chị một tay=手伝います"}, {"Giúp em một tay.", "Giúp em một tay=手伝ってください"}})
+            eq(hints("vi", "ja", p[0]), p[1], "care " + p[0]);
+        for (String[] p : new String[][]{
+            {"Bác mang giày vào ạ.", "Bác hãy đi giày vào ạ."}, {"Cô mang giày cỡ mấy?", "Cô đi giày cỡ mấy?"}, {"Mang giày của bà lại đây.", "Mang giày của bà lại đây."}, {"Mở tivi to lên giúp bà.", "Hãy vặn to tivi lên giúp bà."}, {"Mở tivi lên đi.", "Hãy mở tivi lên đi."}, {"Bà muốn phụ em nấu cơm.", "Bà muốn giúp nấu cơm."},
+            {"Bác có bỏ đường không ạ?", "Bác muốn thêm đường không ạ?"}, {"Con trai tôi mai đến.", "Con trai tôi ngày mai đến."}, {"Chị Mai đến rồi.", "Chị Mai đến rồi."}})
+            eq(ViNormalizer.forViJa(p[0]), p[1], "care " + p[0]);
+        for (String[] p : new String[][]{
+            {"Bà tè ra giường rồi.", "tè ra giường=ベッドでおしっこをする"}, {"Bà đi ngoài rồi.", "đi ngoài=便が出る"}, {"Bà đi ra ngoài rồi.", ""}, {"Ông đi ngoài trời lạnh lắm.", ""}, {"Để bà yên.", "Để bà yên=そっとしておいてください"}, {"Để bà yên tâm.", ""},
+            {"Ông nhổ thuốc ra rồi.", "nhổ thuốc ra=薬を吐き出す"}, {"Bà không muốn làm gì cả.", "không muốn làm gì cả=何もしたくない"}, {"Xà phòng vào mắt rồi.", "vào mắt=目に入る"}, {"Nhìn vào mắt tôi.", ""}, {"Bác nhìn thẳng vào mắt.", ""}, {"Em nhỏ thuốc vào mắt.", "nhỏ thuốc=薬をさす"},
+            // to go out; how long it takes; em in a question is the listener
+            {"Ông đi ra ngoài vườn rồi.", ""}, {"Bà muốn đi ngoài chơi.", ""}, {"Bà đi ngoài lỏng.", "đi ngoài=便が出る"}, {"Bà đi ngoài đấy.", ""}, {"Bà đi ngoài đó rồi.", ""}, {"Bà đi ngoài đó lỏng lắm.", ""}, {"Bà đi ngoài đó chưa?", ""}, {"Bà không đi ngoài đó được.", ""}, {"Đi ngoài kia lạnh lắm.", ""}, {"Bà đi ngoài kia.", ""}, {"Ông đi ngoài đó chơi đi.", ""}, {"Cháu đi ngoài đó làm gì?", ""}, {"Bà đi ngoài đó ba lần rồi.", ""}, {"Đừng đi ngoài đó, lạnh lắm.", ""}, {"Bà đi ngoài đó, thay tã nhé.", "đi ngoài=便が出る"}, {"Hôm qua con trai em gọi, nó hỏi bà khỏe không?", "con trai em=私の息子"}, {"Con trai em mấy tuổi rồi, đi học chưa?", "Con trai em=息子さん"}, {"Lâu không ạ?", "Lâu không=時間がかかりますか"}, {"Có lâu không chị?", "Có lâu không=時間がかかりますか"}, {"Lâu chưa ạ?", "Lâu chưa=もう長いですか"},
+            {"Chờ có lâu không ạ?", "Chờ có lâu không=長く待ちますか"}, {"Bà bị đau lâu chưa?", ""}, {"Lâu không gặp chị.", ""},
+            {"Con trai em mấy tuổi rồi?", "Con trai em=息子さん"}, {"Con gái cháu tên gì?", "Con gái cháu=娘さん"}, {"Con trai em ngày mai đến.", "Con trai em=私の息子"}, {"Tôi có một phòng cho con trai của em.", ""}, {"Con gái em không ăn cơm.", "Con gái em=私の娘"}, {"Con trai em gái tôi ngày mai đến.", ""}, {"Con trai tôi 5 tuổi.", "Con trai tôi=息子"}})
+            eq(hints("vi", "ja", p[0]), p[1], "care " + p[0]);
+        // whose son, whose daughter: con trai bà khi nào đến? was read as 娘さんはいつ来ますか
+        for (String[] p : new String[][]{
+            {"Con trai bà khi nào đến?", "Con trai bà=息子さん"}, {"Hôm nay con trai của bà có đến không ạ?", "con trai của bà=息子さん"}, {"Con trai tôi ngày mai đến.", "Con trai tôi=息子"}, {"Bà ấy nhớ con trai bà ấy lắm.", "con trai bà ấy=息子さん"}, {"Con gái bà đến rồi.", "Con gái bà=娘さん"}, {"Con gái út của bà mới sinh em bé.", "Con gái út của bà=末の娘さん sinh em bé=赤ちゃんを産む"}, {"Con trai cả của tôi ở Tokyo.", "Con trai cả của tôi=長男"}, {"Cháu trai tôi mới đến.", ""}, {"Tôi là con gái bà ấy.", ""}, {"Đây là con gái của bạn tôi.", ""}, {"Ông gửi thư cho con trai của ông Sharon.", ""}, {"Con gái ông ta ở Nga.", "Con gái ông ta=娘さん"}, {"Chúng cháu bác sắp đi học.", ""},
+            {"Con không thể mang tất cả theo.", ""}, {"Bác mang tất vào ạ.", "mang tất=靴下を履く"}, {"Chị không muốn làm gì mà không có em.", ""}, {"Để nguội rồi hãy ăn.", ""}, {"Tôi sẽ để anh yên.", "để anh yên=そっとしておく"}, {"Họ không để tôi yên.", ""}, {"Con gái ông gọi điện đến ạ.", "Con gái ông=娘さん"},
+            {"Cô ấy là con gái.", ""}, {"Con rể bà khi nào đến?", "Con rể bà=お婿さん"}, {"Cháu bà dễ thương quá ạ.", "Cháu bà=お孫さん"}, {"Bà có mấy cháu rồi ạ?", "cháu=お孫さん"}, {"Cháu đến ngay ạ.", ""}})
+            eq(hints("vi", "ja", p[0]), p[1], "family " + p[0]);
+        for (String[] p : new String[][]{
+            {"आज तपाईंको भाइ आउनुहुन्छ।", "भाइ=弟さん"}, {"मेरो भाइ भोलि आउँछ।", "भाइ=弟"}, {"भाइ, यता आऊ।", ""}, {"नातिनीले यो चित्र बनाएकी हो।", "नातिनी=孫娘"}, {"तपाईंको नातिनी कहिले आउनुहुन्छ?", "तपाईंको नातिनी=お孫さん"}, {"मेरो नातिनी भोलि आउँछ।", "नातिनी=孫娘"}, {"नाति नातिनी आउँछन्।", ""}, {"सक्नुहुन्छ भने मलाई समात्नुहोस्!", ""}, {"बुहारीको बच्चा भयो।", "बच्चा भयो=赤ちゃんが生まれました"}, {"छोराले खबर छोड्नुभएको छ।", "खबर=伝言"}, {"के खबर छ?", ""},
+            {"मलाई समातेर हिँड्नुहोस्।", "मलाई समातेर=私につかまって"}, {"मलाई समात्नुहोस्।", "मलाई समात्नुहोस्=私につかまってください"}})
+            eq(hints("ne", "ja", p[0]), p[1], "family " + p[0]);
+        // she has not slept well for a long time: lâu rồi bà không ngủ ngon was read as 久しぶりにぐっすり眠れました, बाहिर नगएको धेरै दिन भयो as 久しぶりのお出かけ
+        for (String[] p : new String[][]{
+            {"Lâu rồi bà không ngủ ngon.", "Từ lâu bà không ngủ ngon."}, {"Con trai bà đã lâu không đến.", "Từ lâu con trai bà không đến."}, {"Lâu rồi không ra ngoài.", "Từ lâu không ra ngoài."}, {"Lâu rồi bà không gặp con trai.", "Từ lâu bà không gặp con trai."},
+            {"Lâu rồi không gặp chị.", "Lâu rồi không gặp chị."}, {"Lâu rồi tôi không gặp anh.", "Lâu rồi tôi không gặp anh."}, {"Lâu rồi mới ăn phở.", "Lâu rồi mới ăn phở."}, {"Bao lâu rồi bà chưa tắm?", "Bà không tắm bao lâu rồi?"}, {"Mấy ngày rồi bác chưa đi ngoài ạ?", "Bác không đi ngoài mấy ngày rồi ạ?"},
+            {"Bao lâu rồi bà ở đây?", "Bao lâu rồi bà ở đây?"}, {"Bao lâu rồi chú không gặp cháu nhỉ?", "Chú không gặp cháu bao lâu rồi nhỉ?"}, {"Con gái tôi mai mới về.", "Con gái tôi ngày mai sẽ về."}, {"Tuần sau mới mở cửa.", "Tuần sau sẽ mở cửa."}, {"Tuần sau bác sĩ mới đến.", "Tuần sau bác sĩ mới đến."}, {"Mai mới về.", "Mai mới về."},
+            {"Bà ba ngày chưa đi ngoài.", "Ba ngày rồi bà chưa đi ngoài."}, {"Đến giờ bà vẫn chưa dậy.", "Đến bây giờ bà vẫn chưa dậy."}, {"Bà mới ngủ thôi.", "Bà vừa mới ngủ."}, {"Bà mới mua áo.", "Bà mới mua áo."},
+            {"Lâu không ạ?", "Lâu không ạ?"}, {"Lâu chưa chị?", "Lâu chưa?"}, {"Lâu không ra ngoài.", "Từ lâu không ra ngoài."}, {"Bà muốn đi ngoài chơi.", "Bà muốn đi ra ngoài chơi."}, {"Bà đi ngoài đó rồi.", "Bà đi ngoài đó rồi."}, {"Bà đi ngoài đó lỏng lắm.", "Bà đi ngoài đó lỏng lắm."}, {"Bà đi ngoài đó trong quần.", "Bà đi ngoài đó trong quần."}, {"Bà đi ngoài đó bẩn hết.", "Bà đi ngoài đó bẩn hết."}, {"Bà đi ngoài đó xong chưa?", "Bà đã đi ngoài đó xong chưa?"}, {"Bà không đi ngoài đó được.", "Bà không đi ngoài đó được."}, {"Ông đi ngoài đó chơi đi.", "Ông đi ra ngoài đó chơi đi."}, {"Bà muốn đi ngoài đó với cháu.", "Bà muốn đi ra ngoài đó với cháu."}, {"Đi ngoài kia lạnh lắm.", "Đi ra ngoài kia lạnh lắm."}, {"Bà đi ngoài kia, nhanh lên.", "Bà đi ra ngoài kia, nhanh lên."}, {"Đi ngoài đấy mà xem.", "Đi ra ngoài đấy mà xem."}, {"Cháu đi ngoài đó làm gì?", "Cháu đi ra ngoài đó làm gì?"}, {"Bà đi ngoài rồi đấy ạ.", "Bà đi ngoài rồi đấy ạ."}, {"Đừng đi ngoài đó, lạnh lắm.", "Đừng đi ra ngoài đó, lạnh lắm."}, {"Bà không ăn, bà chờ.", "Bà không ăn, bà chờ."}, {"Em bận chút, chị chờ nhé.", "Em bận chút, chị hãy chờ nhé."}})
+            eq(SourceWords.vi(p[0]), p[1], "how long " + p[0]);
+        for (String[] p : new String[][]{
+            {"धेरै दिन भयो बाहिर नगएको।", "धेरै दिनदेखि बाहिर गएको छैन।"}, {"छोरा नआएको दुई महिना भयो।", "दुई महिनादेखि छोरा आएको छैन।"}, {"दुई जना चाहिन्छ उठाउन।", "उठाउन दुई जना चाहिन्छ।"}, {"दुई जना चाहिन्छ भोलि।", "दुई जना चाहिन्छ भोलि।"}, {"नुहाउनु नभएको एक हप्ता भयो।", "एक हप्तादेखि नुहाउनुभएको छैन।"}, {"दिसा नभएको तीन दिन भयो।", "तीन दिनदेखि दिसा भएको छैन।"},
+            {"धेरै दिन भयो नभेटेको।", "धेरै दिन भयो नभेटेको।"}, {"धेरै समय भयो भेट नभएको।", "धेरै समय भयो भेट नभएको।"}, {"धेरै समय भयो छोरीसँग भेट नभएको।", "धेरै समयदेखि छोरीसँग भेट भएको छैन।"}, {"मैले नुहाएको दुई दिन भयो।", "मैले नुहाएको दुई दिन भयो।"}, {"नाचेको एक घण्टा भयो।", "नाचेको एक घण्टा भयो।"}, {"यहाँ काम गरेको दुई वर्ष भयो।", "यहाँ काम गरेको दुई वर्ष भयो।"}, {"यहाँ आएको कति भयो?", "यहाँ आउनुभएको कति भयो?"}, {"अहिलेसम्म उठ्नुभएको छैन।", "अझै उठ्नुभएको छैन।"}, {"अहिलेसम्म जापान गएको छैन।", "अहिलेसम्म जापान गएको छैन।"}})
+            eq(SourceWords.ne(p[0]), p[1], "how long " + p[0]);
         // --- end of the survey ---
         eq(String.valueOf(FixedTerms.check() > 300), "true", "every rule can be read");
         for (String[] p : new String[][]{{"(?<=a\\s+)b", "(?<=a\\s+"}, {"(?<!x|y*)b", "(?<!x|y*"}, {"(?<=a{2,})b", "(?<=a{"}, {"(?<=[*+]\\+a{1,3}+)b+", ""}, {"(?=a+)(?<=\\s)b*", ""}})

@@ -49,6 +49,14 @@ final class ViDialect {
             {words(B + "(sáng|trưa|chiều|tối|đêm|năm|tháng|tuần) ni" + W), "$1 nay"},
             {words(B + "(cái|người|chỗ|bên|con|đứa|thứ|loại) ni" + W), "$1 này"},
             {words(B + "bị bổ(?= (?:rồi|xuống|ngã|ở|trong|gãy|từ)" + W + "|" + STOP + ")"), "bị ngã"},
+            {words("(?<=" + B + "(?:phụ|giúp) " + PEOPLE + " )1 tay" + W), "một tay"},
+            // phụ em một tay: lend me a hand; read as "my younger sister" (妹さんがこれを持ち歩いています). Not sư phụ, tác dụng phụ, người phụ nữ
+            {words(B + "(?<!(?:sư|góa|goá|quả|thai|thiếu|mệnh|tự|đậu|vợ|thầu|dụng|bội|đã|nỡ|hoàng|ứng|hiệp|nghiệm|máy|giờ|vai|phòng|cửa|đường|phần|chi) )phụ(?: giúp)?(?= (?:" + PEOPLE + "(?! ấy(?! một))|mọi người|một tay|1 tay|một chút|chút|tí|xíu|khiêng|bưng|dọn|nấu|lau|rửa|thay|đỡ|đẩy|giữ|bê|xách)" + W + ")"), "giúp"},
+            {words("(?<=" + B + PEOPLE + " )phụ(?: giúp)?(?= (?:cho|với)(?: (?:ạ|nhé|nha|đi|" + PEOPLE + "))*\\s*(?:[.,!?]|$))"), "giúp"},
+            {words(B + "hỗ trợ(?= (?:em|cháu|con|tôi|mình) (?:với|một|chút|tí|xíu|cái|thay|chuyển|đỡ|nâng|dìu|đẩy|tắm|lật|bế|khiêng|dọn|lau|cho)" + W + ")"), "giúp"},
+            {words(B + "mang (?=(?:giày|giầy|dép|ủng)" + W + "(?![^.!?,]* (?:lại đây|đến đây|tới đây|ra đây|qua đây|đến cho|lại cho|ra cho|qua cho|đi giặt|đi sửa|về nhà|theo)" + W + "))"), "đi "}, {words(B + "bê(?= (?:cái |chiếc )?(?:bàn|ghế|giường|tủ|thùng|máy)" + W + ")"), "khiêng"},
+            {words(B + "mở (?:to (?:tiếng )?(?:cái )?(tivi|ti vi|TV|đài|radio|nhạc)|(?:tiếng )?(?:cái )?(tivi|ti vi|TV|đài|radio|nhạc) to)(?: lên| hơn)*" + W), "vặn to $1$2 lên"},   // the sound, not the picture
+            {words(B + "xích(?= (?:ra|lại|qua|vào|sang|lên|xuống)" + W + ")"), "nhích"},   // to move a little; also a chain
             // falls, burns, illness
             {words(B + "té (?:ngã|nhào)" + W), "ngã"},
             {words(B + "té xỉu" + W), "ngất xỉu"},

@@ -25,7 +25,7 @@ final class ViRequests {
     private static final Set<String> ASKED = set("lấy mở đóng tắt bật gọi uống ăn nằm ngồi đứng rửa đánh thay mặc cởi tháo đeo đo dọn giặt nghỉ chờ đợi nói nhìn há thở giơ nắm viết ký kí mang đem đẩy kéo "
             + "kiểm bỏ dìu đỡ gác co duỗi đút xúc bưng rót khuấy vắt lật chườm pha cài hâm lau quét gội tắm cắt đưa giữ cầm xem thử tập xoay quay nghiêng nhắm chải nuốt nhai súc ngậm nhổ khạc hít báo hỏi trả ghi đọc gửi "
             + "đặt treo xếp cất vứt đổ nấu hấp luộc dừng ngừng trông coi theo chăm xoa bóp bôi dán nhỏ xịt đắp kê chỉnh hạ nâng bế cõng dắt dẫn chuyển dời thả buông bấm nhấn khóa khoá sạc cắm rút mua chụp dịch "
-            + "nhắc nhắn chỉ giải hướng sửa vặn tăng giảm tìm xách khiêng phơi gấp cho làm cứu giúp khám tiêm băng tính đổi nhận liên phiên dạy gắp bóc gọt thái mài tra để nhặt cạo buộc");
+            + "nhắc nhắn chỉ giải hướng sửa vặn tăng giảm tìm xách khiêng phơi gấp cho làm cứu giúp khám tiêm băng tính đổi nhận liên phiên dạy gắp bóc gọt thái mài tra để nhặt cạo buộc xỏ cúi ngẩng bám vịn tựa xích nhích");
     private static final Set<String> LISTENER = set("anh chị bạn bác ông bà cô chú cụ"), COLLEAGUE = set("anh chị bạn");
     private static final Set<String> LISTENERS = new HashSet<>(Arrays.asList("mọi người", "các anh", "các chị", "các bạn", "các bác", "bác sĩ", "y tá"));
     private static final Set<String> SPEAKER = set("tôi em cháu con mình tớ"), PEOPLE = set("ông bà bác cụ cô chú anh chị mẹ bố ba má bé tôi em cháu con mình");
@@ -41,7 +41,7 @@ final class ViRequests {
             + "được mau nhanh tốt ấm mát bình quên hồi thư ổn phục lưu tiêu phát"), NOT_THING = set("bệnh người các mọi nó họ chúng");
     private static final Set<String> PAST = set("hôm tối đêm sáng chiều"), GO_ALONG = set("đi ăn chơi về theo"), NOT_GO = set("rồi hãy hẵng mới cùng mà không muốn"), TURN = set("ra vào lên xuống lại dậy");
     // bác súc miệng đi ạ: what one does to oneself, asked for; bác mang cơm đi: he takes it away
-    private static final Set<String> ONESELF = set("uống ăn nằm ngồi đứng rửa đánh thay mặc cởi tháo đeo đo nghỉ chờ đợi nói nhìn há thở giơ nắm viết ký kí gác co duỗi gội tắm cắt thử tập xoay quay nghiêng nuốt nhai súc ngậm nhổ hít nhắm chải lau bôi");
+    private static final Set<String> ONESELF = set("uống ăn nằm ngồi đứng rửa đánh thay mặc cởi tháo đeo đo nghỉ chờ đợi nói nhìn há thở giơ nắm viết ký kí gác co duỗi gội tắm cắt thử tập xoay quay nghiêng nuốt nhai súc ngậm nhổ hít nhắm chải lau bôi xỏ cúi ngẩng bám vịn tựa xích nhích lật nâng");
 
     /** "Lấy giúp em cái khăn với ạ" -> "Hãy lấy cái khăn ạ"; the text itself when nothing is asked. */
     static String rewrite(String text) {
@@ -165,6 +165,18 @@ final class ViRequests {
         return part.substring(0, part.indexOf(body)) + t + part.substring(part.indexOf(body) + body.length());
     }
 
+    // how to sit or lie, and which way: bác nằm nghiêng ạ, bác ngồi thẳng lên ạ, đeo khẩu trang vào ạ
+    private static final Set<String> POSTURE = set("nghiêng ngửa sấp thẳng yên im trước sâu"), A_LITTLE = set("chút tí xíu"), STAFF = set("sĩ tá");
+
+    /** "bác há miệng ra ạ": a direction and ạ ask for it (read as 口を開けています without hãy); without ạ it may be told of him (ông ngồi xuống) */
+    private static boolean politely(List<String> low, int verb, int last, boolean who) {
+        String end = low.get(last);
+        if (last == verb || !ONESELF.contains(low.get(verb))) return false;
+        boolean turn = false;
+        for (int i = verb + 1; i <= last; i++) turn |= TURN.contains(low.get(i)) || low.get(i).equals("sang");
+        return low.get(low.size() - 1).equals("ạ") ? TURN.contains(end) || who && (turn || POSTURE.contains(end)) : who && turn && A_LITTLE.contains(end);
+    }
+
     /** nhờ anh, phiền chị, em nhờ anh ...: the index of the listener after the words that open a request, {@code from} when there are none */
     private static int opened(List<String> low, int from) {
         int i = from, n = low.size();
@@ -220,6 +232,8 @@ final class ViRequests {
             if (with) w.set(last, "");
         } else if (with) {
             w.set(last, "");
+        } else if (politely(low, verb, last, who) && !(verb == from + 2 && STAFF.contains(low.get(from + 1)))) {
+            // hãy is added below; bác sĩ quay lại ạ: the doctor came back
         } else if (!please && (last == verb || !low.get(last).equals("đi") || NOT_GO.contains(low.get(last - 1)) || who && !TURN.contains(low.get(last - 1)) && !ONESELF.contains(low.get(verb)))) {
             return null;
         }

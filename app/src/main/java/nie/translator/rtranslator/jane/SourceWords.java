@@ -39,6 +39,9 @@ final class SourceWords {
     private static final String CLAUSE = "[^।.!?,\\n]", SHE = START + "(?:(?:उनी|तिनी|यिनी|आमा|दिदी|बहिनी|छोरी|भाउजू|भाउजु|काकी|फुपू|हजुरआमा|सासू|बुहारी|श्रीमती|बुढी|केटी|महिला|नर्स|साथी|डाक्टर|को|कोही)" + END + "|" + LETTER + "+(?<!" + START + "(?:मै|पहि|अहि|कहि|ऐ)|कारण|दुखाइ|डर|रोग|औषधि|चिन्ता|आवाज|गर्मी|जाडो|चिसो|ज्वरो|खोकी|थकाइ)ले" + END + ")",
             STOPS = "(?=\\s*(?:[।.!?,]|$)|\\s+(?:तर|किनभने|अनि|भने|नि|है|त|होला)" + END + ")";
     private static final String FIRST = "(?:हिजो|आज|अस्ति|राति|बिहान|दिउँसो|बेलुका|साँझ|अहिले|अहिलेसम्म|अझै|अझैसम्म|केही|केहि|कतै|कहिल्यै|राम्ररी|राम्रोसँग|खाना|भात|औषधि|पानी|चिया|फोन|कुरा|पैसा|चाबी|काम|बिदा|टिकट|समय|थाहा|यसपालि|यसपाली|किन|" + LETTER + "+(?:लाई|मा|बाट|सँग|सम्म|देखि)|(?:खान|जान|आउन|गर्न|भन्न|सुत्न|हेर्न|सुन्न|उठ्न|हिँड्न|बोल्न|भेट्न|दिन|लिन|पिउन|किन्न|पढ्न|लेख्न|बुझ्न|बस्न|निदाउन|सहन|चिन्न|सम्झन|सम्झिन))";
+    private static final String HEAD_NE = "(?<=^|[।.!?,]\\s?)", HOW_LONG = "(?:(?:एक|दुई|तीन|चार|पाँच|छ|सात|आठ|नौ|दश|धेरै|निकै|केही|[0-9]+)\\s+(?:दिन|हप्ता|महिना|वर्ष|बर्ष|साल|घण्टा|समय)|लामो\\s+समय)",
+            // नआएको, आउनु नभएको: has not come; not नाचेको (danced), नुहाएको (bathed), नजिकिएको
+            NOT_YET = "(?!(?:हामी\\s+|हाम्रो\\s+)?भेट(?:घाट)?\\s+न)((?:(?!" + START + "न)[^\\s।.!?,]+\\s+){0,4}?)(?:([^\\s।.!?,]+नु)\\s+न(?=भएको)|न)(?![\\u093A-\\u094D\\u0901-\\u0903]|भेटेको|जिकि)([^\\s।.!?,]*(?:एको|ेको))";
     private static final Object[][] NE = {
             // फोन बज्यो। उठाउनुहोस्: answer it; read as "wake him up"
             {Pattern.compile("(" + START + "फोन\\s+(?:बज्यो|आयो|(?:बजिरहेको|आइरहेको|आएको)\\s?छ)[।,]?\\s+)(?=उठा(?:उ|इ|ऊ))"), "$1फोन "},
@@ -53,6 +56,16 @@ final class SourceWords {
             {Pattern.compile("(" + START + "(?:म|मैले)" + END + "(?:(?!" + SHE + ")" + CLAUSE + "){0,120}?" + PAST + ")" + STOPS), "$1ँ"},
             {Pattern.compile("((?:^|(?<=[।.!?,\\n]))(?:(?!" + SHE + ")" + CLAUSE + "){0,60}?" + START + "मैले" + END + "(?:(?!" + SHE + "|" + START + "(?:पर्छ|पर्‍यो|छ|छन्|हो|कि)" + END + ")" + CLAUSE + "){0,120}?" + PAST + "(?<!थिइन))्" + STOPS), "$1ँ"},
             {Pattern.compile("((?:^|(?<=[।.!?,\\n]))\\s*(?:" + FIRST + END + "(?:(?!" + SHE + ")" + CLAUSE + "){0,100}?)?" + PAST + ")" + STOPS), "$1ँ"},
+            // म आज नुहाएँ (I had a bath today) was read as "I did not"; मैले बिर्सिनँ (I did not forget) is easily read as "I forgot", बिर्सेको छैन is not
+            {Pattern.compile("(?<=^|[।.!?,]\\s?)(?:म\\s+)?आज\\s+(?=नुहाएँ" + END + ")"), "मैले आज "}, {Pattern.compile(START + "बिर्सिन[ँं]" + END), "बिर्सेको छैन"},
+            // दुई जना चाहिन्छ उठाउन: two are needed to lift; the verb said last was read as "two are needed, stand up"
+            {Pattern.compile("(?<=^|[।.!?,]\\s?)((?:एक|दुई|तीन|चार|\\d{1,2})\\s*जना)\\s+चाहिन्छ\\s+([^\\s।.!?,]{2,}न)" + STOPS), "$2 $1 चाहिन्छ"},
+            // छोरा नआएको दुई महिना भयो: he has not come for two months; read as 息子が生まれてから2か月. धेरै दिन भयो बाहिर नगएको as 久しぶりのお出かけ
+            {Pattern.compile(HEAD_NE + NOT_YET + "\\s+(" + HOW_LONG + ")\\s+भयो" + STOPS), "$4देखि $1$2$3 छैन"},
+            {Pattern.compile(HEAD_NE + "(" + HOW_LONG + ")\\s+भयो\\s+" + NOT_YET + STOPS), "$1देखि $2$3$4 छैन"},
+            // यहाँ आएको कति भयो?: how long have you been here; read as どれくらい来ましたか. अहिलेसम्म उठ्नुभएको छैन: not up yet, not "never"
+            {Pattern.compile("(?<=यहाँ\\s)आएको(?=\\s+कति\\s+(?:(?:समय|दिन|महिना|वर्ष|बर्ष)\\s+)?भयो)"), "आउनुभएको"},
+            {Pattern.compile(START + "अहिलेसम्म(?=\\s+(?:उठ|आउ|आए|फर्क|सुत|निदा)[^\\s।]*\\s+छैन)"), "अझै"},
             // म मासु खान्न (I do not eat meat) was read as "I eat meat"; ऊ खान्न: he does not. जान्न is also "to know" before another verb
             {Pattern.compile("((?:^|(?<=[।.!?,\\n]))(?:(?!" + START + "(?:म|मैले|हामी|हामीले)" + END + ")[^।.!?,\\n]){0,80}?" + START + "(?:ऊ|को|कोही|बच्चा|छोरा|छोरी|भाइ|बहिनी|बिरामी|साथी)" + END + "(?:(?!" + START + "म" + END + ")[^।.!?,\\n]){0,60}?" + START + "(?:खा|ला|लि|जा(?=न्न" + LAST + ")))न्न" + END), "$1ँदैन"},
             {Pattern.compile(START + "(खा|ला|लि|जा(?=न्न" + LAST + "))न्न[ँं]?" + END + "(?!\\s+सक)"), "$1ँदिनँ"},
@@ -98,9 +111,24 @@ final class SourceWords {
     private static final String CAME = "\\s+(?:rồi(?:\\s+(?:ạ|à|á|hả|nè|này|đấy|đó|nhé|nha|bác|ông|bà|cụ|cô|chú|anh|chị|ơi))*\\s*(?:[.!?,…]|$)|(?:à|á|hả|nữa|chưa|từ|lúc|hôm|mỗi|thường|mấy|bao|lâu|bằng|làm gì|(?:một|hai|ba|bốn|năm|nhiều|vài|\\d+) lần|có (?:việc|chuyện) gì)" + W + ")"
             + "|(?![^.!?\\n]*(?<!\\p{L})(?:được không|nhé|nha|nhá)(?!\\p{L}))[^.!?\\n]*\\?";
     private static final String B = "(?<!\\p{L})", COUNT = "một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|mấy|vài|\\d+", WHO = "(?:ông|bà|cô|chú|bác|anh|chị|em|mẹ|bố|ba|má|cháu|tôi)";
-    private static final String CALLED = "(?:anh chị|quý khách|anh|chị|cô|chú|bác|ông|bà|em|con|cháu|bạn|sếp|ngài)", SELF = "(?:em|cháu|con|tôi)";
+    private static final String PERSONS = "(?:em|cháu|con|tôi|mình|anh|chị|cô|chú|bác)", CALLED = "(?:anh chị|quý khách|anh|chị|cô|chú|bác|ông|bà|em|con|cháu|bạn|sếp|ngài)", SELF = "(?:em|cháu|con|tôi)";
     private static final String SPICE = "(?:đường|muối|nước mắm|tiêu|ớt|hành|tỏi|ngò|mì chính|đá|gừng)", FOOD = "(?:" + SPICE + "|rau|sữa|chanh|bột|dầu|trứng|thịt|cá|gia vị)";
+    private static final String SOMEBODY = "(?:(?:con trai|con gái|con dâu|con rể|cháu trai|cháu gái|cháu|vợ|chồng|gia đình|người nhà) (?:của )?)?(?:" + CALLED + "|tôi|mình|cụ)";
+    static final String OUTSIDE = "trời|đường|phố|sân|hành lang|hiên|vườn|ngõ|hẻm|cửa|cổng|chợ|ban công|công viên|bãi|biển|đồng|rừng|quán|nắng|mưa|gió|tuyết|chơi|dạo|hóng|hít|tập|mua|thăm|kia";
+    // lâu không ạ, lâu chưa chị: a question of its own, no verb follows
+    private static final String A_VERB = "(?!(?:ạ|à|á|hả|hở|thế|vậy|nhỉ|nhé|nha|đấy|rồi)" + W + "|(?:cháu|" + CALLED + ")(?: (?:ạ|à|nhỉ|thế|vậy))?\\s*(?:[.?!…]|$))";
     private static final Object[][] VI = {
+            // bà muốn đi ngoài chơi: go out; đi ngoài alone is to have a motion. đi ngoài đó can be both: out there only with words of going out, or after đừng
+            {words(B + "đi ngoài (?=(?:(?:đó|đấy) )?(?:" + OUTSIDE + ")" + W + "|(?:đó|đấy) (?:làm (?:gì|chi)|(?:mà )?(?:xem|coi)|với)" + W + ")|(?<=" + B + "đừng |" + B + "đừng có )đi ngoài (?=(?:đó|đấy)" + W + ")"), "đi ra ngoài "},
+            // lâu rồi bà không ngủ ngon: she has not slept well for a long time; read as 久しぶりにぐっすり眠れました. Lâu rồi không gặp is the greeting
+            {words(OPEN + "(?:đã |cũng )?lâu (?:lắm )?rồi (?:thì )?(" + SOMEBODY + " )(?:không|chưa) (?:được )?(?!gặp (?:nhau|" + CALLED + ")(?! (?:trai|gái|dâu|rể|ấy))" + W + "|còn" + W + ")"), "từ lâu $1không "},
+            {words(OPEN + "(?:đã |cũng )?lâu (?:lắm )?(?:rồi )?(?:không|chưa) (?:được )?(?!gặp|thấy|nói chuyện|liên lạc|còn" + W + ")" + A_VERB), "từ lâu không "},
+            {words(OPEN + "(" + SOMEBODY + ") (?:đã |cũng )?lâu (?:lắm )?(?:rồi )?(?:không|chưa) (?:được )?(?!gặp (?:nhau|" + CALLED + ")(?! (?:trai|gái|dâu|rể|ấy))" + W + "|còn" + W + ")" + A_VERB), "từ lâu $1 không "},
+            // bà ba ngày chưa đi ngoài: for three days; read as 3日前
+            {words(OPEN + "(" + SOMEBODY + ") (?:đã )?((?:" + COUNT + ") (?:ngày|hôm|đêm|tuần|tháng|năm|bữa)) (?:rồi )?chưa (?!từng)"), "$2 rồi $1 chưa "},
+            {words(OPEN + "đến giờ (?=(?:" + SOMEBODY + " )?vẫn" + W + ")"), "đến bây giờ "},
+            // bà mới ngủ: she has just fallen asleep; read as 寝起きです
+            {words("(?<=" + B + CALLED + " )mới (ngủ|dậy|ăn|tắm|uống thuốc)(?: xong)?(?: thôi)?" + CLOSE), "vừa mới $1"},
             // sốt 39 độ hai ngày rồi: read as 39.25 degrees
             {words("(" + B + "sốt [^.!?,;\\n]{0,25}?(?:độ|°)(?: ?C" + W + ")?(?: rưỡi)?) (?=(?:" + COUNT + ") (?:ngày|hôm|đêm|tiếng|giờ|tuần|bữa|tháng)" + W + "(?! (?:trước|sau|tới)" + W + "))"), "$1, đã "},
             {words("(" + B + "sốt [^.!?,;\\n]{0,25}?(?:độ|°)(?: ?C" + W + ")?(?: rưỡi)?) (?=(?:" + COUNT + ") (?:lần|(?:ngày|hôm|tuần|tháng) trước)" + W + ")"), "$1, "},
@@ -150,10 +178,43 @@ final class SourceWords {
             {words(B + "lỡ tay (?=làm" + W + ")"), "lỡ "},   // dropped it by accident: read as "dropped the hand"
             // mau khỏi nhé: get well soon; read as 早く出ていってください
             {words("(?<=^|[.!?,\\n]\\s?|(?<!\\p{L})(?:chúc|" + OTHERS + "|em|cháu|con)\\s)(?:mau|chóng|sớm|nhanh) khỏi(?: ốm| bệnh)?(?=(?: (?:nhé|nha|nhá|ạ))?" + CLOSE + ")"), "mau khỏe lại"}, {words(OPEN + "(cảm|ho|sốt) khỏi chưa"), "đã khỏi $1 chưa"},
+            // mai mới về, tuần sau mới mở cửa: not before then; read as over already (ようやく帰ってきました). bác sĩ mới: a new doctor
+            {words(B + "((?:(?:ngày )?(?-i:mai)|ngày kia|ngày mốt|tuần (?:sau|tới)|tháng (?:sau|tới)|sang năm|năm sau|(?:lát|chút|tí) nữa) (?:(?:" + OTHERS + "|em|cháu|con|mình|tôi)(?: ấy)? )?)mới (?=(?:về|đến|tới|đi|có|mở|bắt đầu|làm|ăn|xong|biết|được|gọi|tắm|mổ|khám|xuất viện|ra viện|gặp|lấy|nhận|uống|trả|giao)" + W + ")"), "$1sẽ "},
+            // bao lâu rồi bà chưa tắm?: how long without; read as 久しぶりですか
+            {words(OPEN + "(?:đã )?(bao lâu|mấy ngày|bao nhiêu ngày|mấy tuần|mấy tháng|mấy hôm)(?: nay)?(?: rồi)?(?: mà)? ((?:" + OTHERS + ")(?: ấy)?) (?:chưa|không) ((?:(?!(?:không|chưa|ạ|nhỉ)" + W + ")\\p{L}+ ?){1,4}?)( ạ| nhỉ)?(?=\\s*\\?)"), "$2 không $3 $1 rồi$4"},
             // mai em nghỉ: tomorrow; read as May (5月は休みです). Mai is a name as well: Mai đi đâu?
             {words(OPEN + "mai (?=(?:(?:em|anh|chị|bác|con|cháu|tôi|mình|ông|bà|cô|chú|chúng|bạn|tớ)" + W + "(?! ơi)|gặp|nhé|nha)" + W + ")"), "ngày mai "},
             // để mai em làm: I will do it tomorrow; read as 明日までにお願いします
+            // con trai tôi mai đến: he comes tomorrow; read as 亡くなりました. Mai is a name
+            {words("(?<=" + B + "(?:" + OTHERS + "|em|cháu|con|mình|tôi|trai|gái|dâu|rể) )(?-i:mai) (?=(?:đến|tới|về|đi|lên|xuống|qua|sang|làm|nghỉ|trực|khám|mổ|có|sẽ|phải|mới|vào|bay|tắm|gặp)" + W + ")"), "ngày mai "},
             {words(OPEN + "để (?:ngày )?mai (?:em|con|cháu|tôi|mình) (?!sẽ)(?=\\p{L})"), "ngày mai tôi sẽ "}, {words(OPEN + "để (lát nữa|tí nữa|chút nữa|lát|chiều nay|tối nay) (?:em|con|cháu|tôi|mình) (?!sẽ)(?=\\p{L})"), "$1 tôi sẽ "},
+            // cháu đến ngay đây: I am coming; read as すぐこちらに来ます and すぐこちらへ来てください
+            {words("((?:" + OPEN + "|(?<=,\\s))" + SELF + ") (đến|tới|ra|vào|qua|sang|lên|xuống|quay lại|về) (?:ngay|liền)(?: đây)?(?=(?: (?:ạ|nhé|nha))?" + CLOSE + ")"), "$1 sẽ $2 ngay"},
+            // để em đi lấy khăn: I will fetch one; read as タオルを取ってきてください
+            {words(OPEN + "để " + SELF + " đi (?=(?:hỏi|lấy|gọi|xem|coi|mua|tìm|báo|kiểm tra|pha|rót|nấu|giặt|đổ|cất)" + W + ")"), "tôi sẽ đi "},
+            // em bận chút, chị chờ nhé: please wait; read as 待っていますね. Bà không ăn, bà chờ tells what she does
+            {words("(?<=[,.!?]\\s)(" + OTHERS + ") (?=(?:chờ|đợi)(?: (?:em|cháu|con|tôi|mình))?(?:(?: (?:chút|một chút|tí|xíu|một lát))(?: (?:nhé|nha|ạ))?| (?:nhé|nha|ạ))" + CLOSE + ")"), "$1 hãy "},
+            // bác ăn thêm cơm không ạ?, bác đi vệ sinh không ạ?: would you like; read as asking for leave or as a request
+            {words(OPEN + "(" + OTHERS + ") (?:có )?(?=(?:ăn thêm|uống thêm|đi vệ sinh|đi toilet|đi nhà vệ sinh)" + W + "[^.!?\\n]* không(?: (?:ạ|bác|ông|bà|cụ))?\\s*\\?)"), "$1 muốn "},
+            {words("(?<=" + B + "đau) có nhiều (?=không(?: ạ)?\\s*\\?)"), " nhiều "}, {words(OPEN + "có (?=đau nhiều không(?: ạ)?\\s*\\?)"), ""},
+            // bà chỉ ăn có mấy miếng: only a few bites; read as 何口食べたか分かりますか
+            {words("(?<=" + B + "chỉ (?:ăn|uống) )(?:được |có )?(?:mấy|vài) (?=(?:miếng|thìa|muỗng|ngụm|hớp|hạt|viên)" + W + ")"), "được vài "},
+            {words("(?<=" + B + "nuốt )(?=chưa(?: ạ)?\\s*\\?)"), "xong "},
+            // hôm nay làm gì ạ?: what do we do; hôm nay có những ai làm?: who works
+            {words(OPEN + "(hôm nay|ngày mai|bây giờ|giờ|chiều nay|tối nay|sáng nay) làm gì(?=(?: ạ| nhỉ)?\\s*\\?)"), "$1 chúng ta làm gì"},
+            {words("(?<=" + B + "(?:hôm nay|ngày mai|tối nay|chiều nay|sáng mai) )có những ai (?:đi )?làm(?= (?:ạ|vậy|thế)|\\s*\\?)"), "những ai đi làm"},
+            // ca của em: my shift; read as お子さんの発作
+            {words(B + "ca (?:làm |trực )?của (?:em|cháu|con)(?= [^.!?\\n]*(?:ạ)\\s*\\?)"), "ca làm của tôi"}, {words(B + "ca của (?=" + PERSONS + W + "[^.!?\\n]*(?:khi nào|mấy giờ|hôm nào|ngày nào|lúc nào|bao giờ|sáng|chiều|tối|đêm))"), "ca làm của "},
+            {words("(?<=" + B + "(?:" + OTHERS + ") )(?:có )?(?:bỏ|cho|dùng|lấy|thêm) (?=" + SPICE + " không" + W + ")"), "có muốn thêm "},
+            {words(OPEN + "có (?:bỏ|cho|dùng|lấy|thêm) (?=" + SPICE + " không" + W + ")"), "có muốn thêm "},
+            // bác đi giày vào ạ: put on your shoes
+            {words(OPEN + "(" + OTHERS + ") đi (?=(?:giày|giầy|dép|tất|vớ|ủng) vào(?: (?:ạ|đi|nhé|nha))*" + CLOSE + ")"), "$1 hãy đi "}, {words(OPEN + "đi (?=(?:giày|giầy|dép|tất|vớ|ủng) vào(?: (?:ạ|đi|nhé|nha))*" + CLOSE + ")"), "hãy đi "},
+            // bà muốn giúp em nấu cơm: she wants to help; read as 手伝ってほしいそうです
+            {words("(?<=" + B + "(?:muốn|thích|đòi) giúp )(?:em|cháu|con|tôi|mình) (?=(?:nấu|dọn|lau|rửa|giặt|gấp|phơi|xếp|bưng|bê|quét|gọt|nhặt|làm)" + W + ")"), ""},
+            // nước có nóng không ạ?: is it too hot; read as お湯は出ますか
+            {words("(?<=" + B + "(?<!có )nước )(?:có )?nóng(?= không(?: (?:ạ|" + OTHERS + "))*\\s*\\?)"), "có nóng quá"},
+            // sáng rồi, bà dậy thôi: time to get up; read as 朝、彼女は起きました
+            {words("(?<=[,.!?]\\s)(" + OTHERS + ") (dậy|ăn|uống thuốc|tắm|đi ngủ|ngủ|nghỉ) thôi(?= (?:nào|nhé|nha|ạ))?" + CLOSE), "$1 hãy $2 nhé"},
             // mời bà ăn cơm: please eat; read as ご飯をお願いします
             {words(OPEN + "(?:(?:em|con|cháu) )?mời (" + OTHERS + "|cả nhà) (?:uống|dùng) (?=(?:trà|nước|cà phê|sữa|sinh tố)" + W + ")"), "$1 hãy uống "}, {words(OPEN + "(?:(?:em|con|cháu) )?mời (" + OTHERS + "|cả nhà) (?:ăn|dùng) (?=(?:cơm|cháo|bữa|phở|bún|xôi|bánh)" + W + ")"), "$1 hãy ăn "},
             // để ý bậc: mind the step; bác đi từ từ thôi: walk slowly, not "go home slowly"
