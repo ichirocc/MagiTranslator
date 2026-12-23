@@ -68,6 +68,7 @@ public final class FixedTerms {
     private static final String NE_LETTER = "[\\u0900-\\u0963\\u0966-\\u097F]";
     private static final String LISTLESS = "元気が(?:ありません|ない(?!ら)|なく(?!な))", WHICH_FOOT = "(?:どちら|どっち)の(?:お?足|脚)(?!\\p{IsHan})", WHICH_HAND = "(?:どちら|どっち)のお?手(?!\\p{IsHan}|伝|すり)",
             BUMPED = "(?<=(?:顔|顔面|頭|おでこ|腰|膝|ひざ|肘|ひじ|肩|胸|背中|お尻|足|腕|体|どこか)を?(?:強く)?)打",
+            GAVE_WAY = "っ(?=[てた])(?!て(?:もら|いただ|頂|くだ|下さ|くれ|あげ|おき|おい|ほし|欲し))",   // 肩を打ってもらいました: an injection
             ETC = "(?:[Ee][Tt][Cc]|ＥＴＣ|ｅｔｃ)\\s*カード", WELL_DONE = "偉いです(?=ね)|えらいです(?=ね)|(?:偉|えら)い(?=ね[。、！!]|ね$)",
             ARRIVED = "(?<!落ち|追い|\\p{IsHan})着いたら", CAUGHT = "警察|警官|犯人|泥棒|逮捕|鬼";
     private static final String BEANS = NB + "(?:दाल|चना|राजमा|भटमास|गहत|मास|मुग|मुगी|केराउ|सिमी|बोडी|चामल|मस्याङ|क्वाँटी)";
@@ -392,15 +393,16 @@ public final class FixedTerms {
             new Rule("ja", "ne", "気持ち悪(?=い(?!虫|人|男|女|音|色|夢|話|映像|写真|奴|やつ|もの)|く|か)", "वाकवाकी लाग्छ"),
             new Rule("ja", "ne", "じっとし(?=て(?:いて|て|ください|下さい|、|ね))", "नचल्नु"), new Rule("ja", "ne", "じっと(?=[^。、]{0,10}(?:見|みつめ))", "एकोहोरो"),
             // 腰を打ちました, どこか打ちましたか after a fall: "hit (somebody)", "typed"; not 注射を打ちました, 手を打ちました
-            new Rule("ja", "ne", BUMPED + "ち(?=ま)", "ठोक्कियो"), new Rule("ja", "ne", BUMPED + "っ(?=[てた])", "ठोक्किएर"), new Rule("ja", "vi", BUMPED + "(?:ち(?=ま)|っ(?=[てた]))", "bị va đập"),
+            new Rule("ja", "ne", BUMPED + "ち(?=ま)", "ठोक्कियो"), new Rule("ja", "ne", BUMPED + GAVE_WAY, "ठोक्किएर"), new Rule("ja", "vi", BUMPED + "(?:ち(?=ま)|" + GAVE_WAY + ")", "bị va đập"),
             new Rule("ja", "ne", "今更|今さら|いまさら", "अब त"), new Rule("ja", "ne", "(?:ギリギリ|ぎりぎり)(?=間に合)", "बल्लतल्ल"),
             new Rule("ja", "ne", "片方(?=(?:が|は|しか|だけ)?(?:ありません|ない|見つか|見当た))", "एउटा"), new Rule("ja", "ne", "勘弁して", "माफ गर्नु"), new Rule("ja", "vi", "勘弁して", "tha cho"),
             // the motorway toll card; etc alone is "and so on"
             new Rule("ja", "ne", ETC, "ETC कार्ड"), new Rule("ja", "vi", ETC, "thẻ ETC"),
-            new Rule("ja", "ne", "(?<!を)(?<!(?:父|母|彼|彼女|さん|様|子|人|娘|息子|妻|夫)は)(?:[一1１]人|ひとり)にして(?=ください|下さい|ほしい|欲しい|もら|くれ|おいて(?:ください|下さい|ほしい|くれ))", "मलाई एक्लै छोड्नु"),
+            // 担当は一人にしてください: how many, not "leave me alone"
+            new Rule("ja", "ne", "(?<=^|[。！？!?\\s「]|(?:私|わたし|僕|俺)を|(?:しばらく|しばらくは|少し|すこし|ちょっと|今は|いまは|今日は|今だけ|今だけは|から|ので|ごめんなさい|すみません)、?)(?:[一1１]人|ひとり)にして(?=ください|下さい|ほしい|欲しい|もら|くれ|おいて(?:ください|下さい|ほしい|くれ))", "मलाई एक्लै छोड्नु"),
             // ねぎ is also inside ねぎらう (to thank)
             new Rule("ja", "ne", "(?<![ぁ-んァ-ヶー一-龥])ねぎ(?=[をがはもとのやだ、。]|$)", "हरियो प्याज"),
-            new Rule("ja", "ne", "(?<![ァ-ヶー])コック(?=さん|です|でし|をして|として|にな|の仕事)", "कुक"),
+            new Rule("ja", "ne", "(?<![ァ-ヶー]|ガスの|水道の|元の)コック(?=さん|です|でし[たょ]|をして|として|にな|の仕事)", "कुक"),
             // sugar, spring onion, radio: đường is also the road, hành and đài begin many other words
             new Rule("vi", "ja", "(?<=(?<!\\p{L})(?:[Ll]ấy|[Mm]ua|[Bb]ớt|[Gg]iảm|[Kk]iêng|[Hh]ũ|[Ll]ọ|[Gg]ói|[Tt]hêm|[Mm]uỗng|[Tt]hìa) )đường(?!\\p{L}| (?:huyết|ruột|tiểu|dây|phố|bộ|sắt|hầm|cao|đi|tới|đến|ra|này|kia|đó|nào|xa|gần|trơn|ướt|xấu|hẹp|rộng|đông|vắng|tắc|cấm|hàng|truyền|thở|kính|cong|thẳng|tròn|chéo|may|nét|lối|mật|niệu|máu|chỉ|trong máu)(?!\\p{L}))|(?<=(?<!\\p{L})[Hh]ết )đường(?= rồi(?!\\p{L}))|(?<=(?<!\\p{L})(?:[Cc]ho|[Bb]ỏ|nhiều|ít) )đường(?= (?:vào|vô|quá|thôi|nhé|nha)(?!\\p{L})|\\s*[.!,…]|$)", "砂糖"),
             new Rule("vi", "ja", "(?<=(?<!\\p{L})(?:[Cc]ho|ít|nhiều|[Tt]hái|[Bb]ỏ|[Tt]hêm|không|ăn|[Mm]ua|[Cc]ắt|[Xx]ắt|[Bb]óc|củ|nhánh|với) )hành(?= (?:vào|vô|thôi|nhé|nha|nhá|quá|lá|hoa|với|và|cho|giúp|nữa|rồi|ạ)(?!\\p{L})|\\s*[.!?,…]|$)", "ねぎ"),
@@ -411,7 +413,7 @@ public final class FixedTerms {
             new Rule("vi", "ja", "(?<=(?<!\\p{L})(?:[Đđ]o|[Bb]ắt|[Xx]em|[Kk]iểm tra|[Đđ]ếm|[Ss]ờ) )mạch(?!\\p{L}| (?:máu|điện|nước|vành|não)(?!\\p{L}))|(?<!\\p{L})(?<!(?:động|tĩnh|mao|tim|lúa|vi|bạch|huyết|ngắn) )[Mm]ạch(?= (?:của (?:tôi|em|con|cháu|mình|bà|ông|bác|cụ|cô|chú|anh|chị)|đập|nhanh|chậm|yếu|mạnh|bình thường|ổn định|không đều|bao nhiêu|hơi|rất|thấp|cao|\\d)(?!\\p{L}))", "脈"),
             new Rule("vi", "ja", "(?<!\\p{L})[Nn]hịp thở(?!\\p{L})", "呼吸数"),
             new Rule("ne", "ja", "(?<!" + NE_LETTER + ")नाडी(?=\\s+(?:धेरै\\s+|अलि\\s+|निकै\\s+)?(?:बढी|कम|ठीक|ठिक|छिटो|ढिलो|कमजोर|तेज|सामान्य|चल|छाम|हेर|नाप|जाँच|गन|कति))", "脈"),
-            new Rule("ne", "ja", "(?<=(?:तपाईंको|हजुरको|मेरो|उहाँको|बुबाको|आमाको|बिरामीको|रगतमा|रगतको)\\s)चिनी(?=\\s+(?:धेरै\\s+|अलि\\s+|निकै\\s+)?(?:बढी|बढ|कम|घट|ठीक|ठिक|नाप|जाँच|कति|सामान्य|को मात्रा))|(?<!" + NE_LETTER + ")चिनी(?=\\s+जाँच)", "血糖値"),
+            new Rule("ne", "ja", "(?<=(?:तपाईंको|हजुरको|मेरो|उहाँको|बुबाको|आमाको|बिरामीको|रगतमा|रगतको)\\s)चिनी(?=\\s+(?:धेरै\\s+|अलि\\s+|निकै\\s+)?(?:(?:बढी|कम)(?!\\s+(?:हाल|राख|घोल|मिसा))|बढ|घट|ठीक|ठिक|नाप|जाँच|कति|सामान्य|को मात्रा))|(?<!" + NE_LETTER + ")चिनी(?=\\s+जाँच)", "血糖値"),
             new Rule("ne", "ja", "(?<!(?:सामानको|झोलाको|बाकसको|पार्सलको)\\s)(?<!" + NE_LETTER + ")तौल(?=\\s+(?:नाप|जोख|लि|घट|बढ))", "体重"),
             new Rule("ja", "ne", WELL_DONE, "धेरै राम्रो"), new Rule("ja", "vi", WELL_DONE, "giỏi quá"), new Rule("ja", "vi", "食べに行きましょう", "chúng ta đi ăn"),
             new Rule("ja", "vi", "外に出(?=[たるてなまら])", "ra ngoài"), new Rule("ja", "vi", "(?:お?体|身体|からだ)を(?:拭|ふ)(?=[いきくか])", "lau người"),

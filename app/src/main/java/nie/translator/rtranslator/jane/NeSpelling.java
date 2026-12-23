@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
  * ne->ja: くだけたつづりや打ちまちがい（हिड्न, ठुलो, जीबन, तपाई, केहि, मान्छेहरु）を、ふつうのつづり（हिँड्न, ठूलो, जीवन, तपाईं, केही, मान्छेहरू）に直す。
  * 翻訳モデルはふつうのつづりの文で学んでいて、ゆれた語を別の語に読む（भुईमा 床に → 訳せない、फेरी もう一度 → 船）。
  * 語の表は resources/jane/ne_spelling.tsv（ゆれ<TAB>ふつうのつづり。3 列目が word の行は、その語だけのとき。ほかは को・ले・मा などが付いた形にも当てる）。
- * どちらのつづりでも別の語になるもの（सोध たずねて / शोध 研究、खालि ただ / खाली 空、थिइन）は、表に入れない。
+ * どちらのつづりでも別の語になるもの（सोध たずねて / शोध 研究、खालि ただ / खाली 空、थिइन、फुल 卵 / फूल 花、सिस्ट 嚢胞）は、表に入れない。前後の語で決まるものは SENTENCE に書く。
  */
 public final class NeSpelling {
     private NeSpelling() {}
@@ -34,6 +34,26 @@ public final class NeSpelling {
             {"^(?:जीब|जिब|जिव)न(?!्)", "जीवन"},
             {"^शरिर", "शरीर"}, {"^बर्ष", "वर्ष"}, {"^विरामी", "बिरामी"},
             {"(?<=[गआभदखलाठि])ई(?=रह|सक|दिन|दिए|दियो|एको?|यो$|न्छ|न्थ्यो|ने$|राख)", "इ"},   // गईरहेको, भईसक्यो, पठाईदिनु
+    };
+    private static final String LETTER = "[\\u0900-\\u0963\\u0966-\\u097F]", START = "(?<!" + LETTER + ")", END = "(?!" + LETTER + ")", ENDS = "(?:हर[ूु])?(?:को|का|की|ले|लाई|मा|बाट|स[ँं]गै?|देखि|सम्म|भन्दा|कै|तिर|भित्र)?", FOOD = "(?:पिज्जा|रोटी|पाउरोटी|ब्रेड|बर्गर|स्यान्डविच|केक|पास्ता|दूध|न?खान|न?खाने|न?खाए|न?खाना|न?खाँ|न?खाइ)";
+    /** फुल is an egg after these, and before these */
+    static final String EGG_AFTER = START + "(?:कुखुराको|हाँसको|लोकल|उमालेको|उसिनेको|भुटेको|काँचो|पाकेको)";
+    static final String EGG_BEFORE = "\\s+(?:" + LETTER + "{1,6}\\s+)?(?:न?खा|न?खुवा|उमाल|उसिन|भुट|पका|तरकारी|अम्लेट|झोल|एलर्जी)";
+    private static final String LITTLE = "(?:कति|बढ[ीि]|कम|धेरै|थोरै|गा(?:ह्र|र्ह)|सजिलो|सन्चो|असजिलो|अ[पफ]्ठ्यारो|छि(?:टो|ट्टै)|चाँ?डो|चाँ?डै|ढिल|टाढा|नजिक|पर|वर|माथि|तल|अगाडि|अघि|पछाडि|पछि|पहिले|यता|उता|ठ[ूु]ल|सान|अग्ल|होच|लाम|छोट|मोट|पातल|चिस|तात|न्यान|गुलिय|नुनिल|पिर|अमिल|नरम|कडा|साह्र|कमजोर|थाक|थक|[वब]्यस्त|फरक|अनौ|अजीब|अचम्म|चिन्त|गम्भीर|रिस|डर|समय|बेर" + END + "|न?राम्र|असहज|मह[ँं]ग|सस्त|सुन्नि|दुख|पोल|चिला|बिस्तार|हतार|झुक|निहुर|पर्ख|रोकि|थपि|मिलाइ|सघाइ|हल्का|हलुका|भारी|गह्रौ|गह्रु|गहिर|अँध्यार|उज्याल|चर्क|मसिन|बाक्ल|सुस्त|पागल|जोड|जोर|जिद्दी|साँघुर|खुकुल)";
+    /** spellings that are words of their own as well: only where the words around them decide it */
+    private static final Object[][] SENTENCE = {
+            // half past, before a number; साँढे is also a bull
+            {Pattern.compile(START + "साँढे(?=\\s*(?:[0-9०-९]|(?:एक|दुई|दुइ|तीन|तिन|चार|पाँच|पांच|छ|सात|आठ|नौ|दश|दस|एघार|बाह्र)" + END + "))"), "साढे"},
+            // the village, with an ending or before another word; at the end of a sentence and after गीत it is "let us sing"
+            {Pattern.compile("(?<!" + START + "(?:गीत|भजन|गाना)\\s)" + START + "गाऊँ(?=(?:को|का|की|ले|लाई|मा|बाट|देखि|सम्म|तिर|भित्र|घर|भरि)" + END + "|\\s+(?!भन|(?:जस्तो|न|नि|है|त|ल|कि|र|होला)" + END + ")" + LETTER + ")"), "गाउँ"},
+            {Pattern.compile(START + "आशु(?=\\s+(?:आ|झर|झार|पुछ|पुस|बग|रोक|थाम|खस))"), "आँसु"},   // tears; आशु is also a name
+            // a thing; चिज with food is cheese
+            {Pattern.compile("(?<!" + START + FOOD + LETTER + "{0,3}\\s(?:" + LETTER + "{1,8}\\s)?)" + START + "चिज(?=" + ENDS + END + ")(?![^।.!?]*" + START + FOOD + ")|(?<=" + START + "(?:खाने|यस्तो|त्यस्तो|कस्तो|कुनै|केही|केहि|अरू|अरु|अर्को|अनौठो|के|सबै|हरेक)\\s)चिज(?=" + ENDS + END + ")"), "चीज"},
+            // a flower: many, or by the words beside it; फुल alone may be an egg
+            {Pattern.compile("(?<!" + EGG_AFTER + "\\s)" + START + "फुल(?=हर[ूु]" + ENDS + END + "(?!" + EGG_BEFORE + ")|(?:को|ले|लाई|मा)?\\s+(?:फुल(?:्|े|ि|न|दै)|फक्र|टिप|ओइला|चढा|बगान|माला|बोट|गुच्छा|झुप्पा|गमला|थुँगा|बगै|बिरुवा|सुगन्ध|बास्ना|पसल|सुन्दर|कति\\s+(?:राम्र|सुन्दर)))"
+                    + "|(?<=" + START + "(?:सुन्दर|रातो|पहे[ँं]लो|नीलो|निलो|गुलाबी|बैजनी|(?:गुलाब|गुलाफ|कमल|सयपत्री|मखमली|सुनाखरी|लालीगुराँस|सूर्यमुखी|चमेली|तोरी|बगै[ँं]चा)को|बगै[ँं]चामा)\\s(?:" + LETTER + "{1,12}\\s)?)फुल(?=" + ENDS + END + ")"), "फूल"},
+            // a little, before what there is a little of; अली is also a name
+            {Pattern.compile(START + "अली(?=\\s+(?:अल[िी]" + END + "|" + LITTLE + "))"), "अलि"},
     };
     private static final Pattern[] FROM = new Pattern[RULES.length];
     private static final Map<String, String> TABLE = new HashMap<>();
@@ -58,7 +78,8 @@ public final class NeSpelling {
     /** the sentence with the usual spelling; the sentence itself when nothing changes */
     public static String usual(String ne) {
         if (ne == null || ne.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.neSpelling", "true"))) return ne;
-        String t = Normalizer.normalize(ne, Normalizer.Form.NFC);
+        String t = Normalizer.normalize(ne, Normalizer.Form.NFC), asWritten = t;
+        for (Object[] r : SENTENCE) t = ((Pattern) r[0]).matcher(t).replaceAll((String) r[1]);
         Matcher m = WORD.matcher(t);
         StringBuilder out = null;
         int from = 0;
@@ -69,7 +90,7 @@ public final class NeSpelling {
             out.append(t, from, m.start()).append(x);
             from = m.end();
         }
-        return out == null ? ne : out.append(t, from, t.length()).toString();
+        return out != null ? out.append(t, from, t.length()).toString() : t.equals(asWritten) ? ne : t;
     }
 
     static String word(String w) {

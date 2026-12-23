@@ -13,7 +13,9 @@ public final class NePunctuation {
     private static final String L = "(?<![\\u0900-\\u0963\\u0966-\\u097F])", R = "(?![\\u0900-\\u0963\\u0966-\\u097F])";
     // counted on 70,043 subtitle lines without their marks (17,135 of them questions): 90% of the lines marked "?" were questions, 53% of the questions got one
     private static final Pattern QUESTION = Pattern.compile(
-            L + "(?:के|कहाँ|कता|किन|कति|कसरी|कुन|कस्तो|कस्ती|कस्ता|कसको|कसलाई|कसले|कोस[ँं]ग|कतिवटा|कतिजना|केको|केले|कहाँबाट|कहिलेदेखि)" + R
+            // not के भन्छु भने, कस्तो छ भने ("what I say is"), किन भने (because)
+            L + "(?:के|कहाँ|कता|किन|कति|कसरी|कुन|कस्तो|कस्ती|कस्ता|कसको|कसलाई|कसले|कोस[ँं]ग|कतिवटा|कतिजना|केको|केले|कहाँबाट|कहिलेदेखि)" + R + "(?!\\s+(?:(?:भन्छु|भनेको|छ|हो)\\s+)?भने" + R + ")"
+                    + "|ले(?:\\s+\\S+){0,3}\\s+के\\s+भने$"   // डाक्टरले के भने: what did he say
                     + "|" + L + "कहिले(?!\\s+(?:पनि|काहीँ|काहीं|कहिले))" + R + ".*(?:छ|हो|यो|ला|एको|ने)$"
                     + "|\\sको\\s+(?:हो|हुन्|हुनुहुन्छ|थियो)$|\\sकि$|चाहनुहुन्छ$"
                     // खोलिदिन सक्नुहुन्छ, खोलिदिनुहुन्छ (nobody named who does it), खोलिदिनु मिल्छ: a request
@@ -25,6 +27,8 @@ public final class NePunctuation {
     private static final Pattern EMBEDDED = Pattern.compile(
             L + "(?:थाहा\\s+(?!छ(?:\\s+कि)?$)|भन्ने|भनेर|पत्ता|बुझ|बता[उइ](?!नुहुन्छ$)|निश्चित)|" + L + "कस्तो\\s+\\S+" + NO_VERB
                     + "|" + L + "(?:कति|कस्तो)\\s+(?:न?राम्रो|ठूलो|सुन्दर|मिठो|मीठो|अनौठो|अचम्म|डरलाग्दो|लाजमर्दो|झ्याउ|वाहियात|प्यारो|रमाइलो|दुखदायी|मजा|सस्तो|चिसो|भोक|असल|खुशी)(?:\\s+\\S+)?" + NO_VERB);
+    // an instruction, whatever it asks about (कति खाने हो डाक्टरलाई सोध्नुहोस्), and के said for emphasis after it (खानुहोस् के): a statement (1,223 of 1,254 subtitle lines)
+    private static final Pattern ORDER = Pattern.compile("(?:नुहोस्|नुस्|नुहोला|नुहोलान्)(?:\\s+(?:है|न|त|ल|नि|के))?$|(?:छु|[\\u0900-\\u097F](?<!त्)यो|एँ|थें|थिएँ)\\s+के$");
     // के तपाईं ...: a yes/no question, also about knowing and understanding
     private static final Pattern YES_NO = Pattern.compile("^के\\s+(?:तपाईं|तपाईँ|हजुर|तिमी|म|मैले|हामी|हामीले|यहाँ|यो|त्यो|यसमा|त्यहाँ|कोही)(?:ले|लाई|को|सँग)?\\s(?!.*(?:थाहा\\s+(?!छ(?:\\s|$))|भनेर))");
     private static final Pattern HAS_END = Pattern.compile("[।॥?？!！.:;,…][\\s\"'”’)]*$");
@@ -34,7 +38,7 @@ public final class NePunctuation {
         String t = ne.trim();
         if (t.isEmpty() || HAS_END.matcher(t).find()) return ne;
         if (!t.matches(".*[\\u0900-\\u097F].*")) return ne;   // not Devanagari: leave it
-        boolean question = YES_NO.matcher(t).find() || QUESTION.matcher(t).find() && !EMBEDDED.matcher(t).find();
+        boolean question = !ORDER.matcher(t).find() && (YES_NO.matcher(t).find() || QUESTION.matcher(t).find() && !EMBEDDED.matcher(t).find());
         return t + (question ? "?" : "।");
     }
 }

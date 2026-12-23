@@ -18,21 +18,33 @@ final class ViDialect {
     private static final String PEOPLE = "(?:ông|bà|cô|chú|bác|cụ|anh|chị|em|mẹ|bố|ba|má|cháu|con|tôi|tui|mình|nó)", OWN = "(?:tôi|tui|em|con|cháu|mình)", PARENT = "(?:tôi|tui|em|con|cháu|mình|anh|chị|bạn)";
     // vô before these is "without"; elsewhere the south says it for vào, into
     private static final String VO = "cùng|l[ýí]|ích|căn cứ|lăng|lại(?! (?:đây|nhà|trong|phòng|giường))|thực|lương tâm|độ|cương|trị|thanh|tích sự|kể|công(?! ty| viên| trường| an| việc)|thưởng|đạo|giai cấp|ranh giới|đức|áy náy|thập toàn|niệm|trật tự|kinh|ngần|lo|lối|nước biển|tình|sinh|trùng|khuẩn|hiệu|cảm|số|tư|dụng|hình|gia|trách|nghĩa|vị|duyên|phép|tận|hại|địch|danh|can|tội|hạn|thời hạn|điều kiện|ý|chủ|lễ|ơn|tâm|vọng|biên|tuyến|cớ|chừng|tổ chức|bờ|k[ỷỉ] luật|thức|vàn|giá|bổ|minh|nhiễm"
-            + "|cực|song|cơ|sản|sắc|niệu|phúc|thường|định|luân|đạo đức|học|lượng|phương|thần|hậu|nhân|tính|tri|ưu|sự|ngã|vi|bì|chính phủ|đối|khối|khuyết|nhị|hồn|đáy|liêm sỉ|hướng|tiền|cảnh|phạt";
+            + "|cực|song|cơ|sản|sắc|niệu|phúc|thường|định|luân|đạo đức|học|lượng|phương|thần|hậu|nhân|tính|tri|ưu|sự|ngã|vi|bì|chính phủ|đối|khối|khuyết|nhị|hồn|đáy|liêm sỉ|hướng|tiền|cảnh|phạt|não|mục đích|tung|sỉ|mưu|căn(?! (?:phòng|nhà|hộ|bếp|này|kia|đó))";
+    // hông is the hip after these, and wherever pain or an injury is spoken of
+    private static final String HIP = "(?:đau|nhức|mỏi|tê|buốt|vùng|xương|khớp|gãy|bên|phần|cái|ở|vào|trật|mổ|sưng|bầm|lắc|xoay|đẩy|nâng|ôm|chống|vỗ|quanh|ngang|dưới|trên|từ|của|đập|trúng|va|chụp|nghiêng|bóp|thay|chỏm|ổ|eo|hai|là|đến|tới|chạm|kê|lót|đỡ|cạnh|khu)";
+    private static final String HURT = "(?:đau|nhức|mỏi|tê|buốt|sưng|bầm|gãy|trật|mổ|chụp|thay|khớp|xương|viêm|thoái hóa|thoái hoá|xoay|lót|đệm|nghiêng)";
+    private static final String BODY = "(?:chân|tay|bụng|đầu|lưng|ngực|họng|cổ|khớp|gối|mắt|răng|tai|mũi|vai|hông|tim|dạ dày|bàn (?:chân|tay)|cả (?:người|chân|tay)|toàn thân|người|mình|ngón|khắp|hai (?:chân|tay|mắt|bàn)|đôi chân|nửa người|một bên (?:chân|tay|người)|các khớp)";
     private static final Object[][] RULES = {
             // no, not: hổng was read as a hole, hông as the hip
-            {words(B + "(?<!(?:lỗ|lổ|chỗ|khoảng|trống|hở) )hổng(?! kiến thức)" + W), "không"},
-            {words(B + "(?<!(?:đau|nhức|mỏi|tê|vùng|xương|khớp|gãy|bên|phần|cái|ở|vào|trật|mổ|sưng|lắc|xoay|đẩy|nâng|ôm|chống|vỗ|quanh|ngang|dưới|trên|từ|của) )hông(?= (?:sao|biết|có|được|phải|muốn|thích|ăn|uống|đi|làm|thấy|cần|hiểu|nghe|nhớ|còn|ngủ|chịu|dám|nổi|cho|bị|nên|tin|thể)" + W + ")"), "không"},
-            {words("(?<=\\p{L} )(?<!" + B + "(?:đau|nhức|mỏi|tê|vùng|xương|khớp|gãy|bên|phần|cái|ở|vào|trật|mổ|sưng|đến|tới|hai|là) )hông(?=(?: (?:" + PEOPLE + "|ạ|hả|vậy|nè|ta))?\\s*\\?)"), "không"},
-            {words("(" + B + "có (?!(?:đau|nhức|mỏi|gãy) hông)(?:\\p{L}+ ){1,3})(?<!(?:đau|nhức|mỏi|tê|xương|khớp|gãy) )hông(?=" + STOP + ")"), "$1không"},
+            {words(B + "(?<!(?:lỗ|lổ|chỗ|khoảng|trống|hở|bị|răng|nền|vá|rỗng|điểm) )hổng(?! (?:kiến thức|chân|hoác|hốc)" + W + ")" + W), "không"},
+            {words(B + "(?<!" + B + HIP + " )hông(?= (?:sao|biết|muốn|thích|ăn|uống|đi|làm|thấy|cần|hiểu|nghe|nhớ|ngủ|chịu|dám|nổi|cho|nên|tin|thể)" + W + "| còn" + W + "[^.!?\\n]*" + B + "nữa" + W + ")"), "không"},
+            {words("(?<=" + B + "(?:" + PEOPLE + "|người|họ|ai) )hông(?= (?:có|được|phải|còn|bị)" + W + ")"), "không"},
+            // Hông có gì, hông phải của tôi; but hông có đau không (does the hip hurt), hông bị đau
+            {words(B + "(?<!" + B + HIP + " )hông(?= (?:có|được|phải|còn|bị)" + W + ")(?![^.!?\\n]*" + B + "(?:" + HURT + W + "|(?:không|chưa|hông)(?: (?:" + PEOPLE + "|ạ|vậy|nữa))*\\s*(?:\\?|$)))"), "không"},
+            {words("(?<=\\p{L} )(?<!" + B + HIP + " )hông(?=(?: (?:" + PEOPLE + "|ạ|hả|vậy|nè|ta))?\\s*\\?)"), "không"},
+            {words("(" + B + "có (?:(?!(?:" + HURT + "|lan)" + W + ")\\p{L}+ ){0,3}(?:đến|tới) )hông(?=(?: (?:" + PEOPLE + "|ạ|hả|vậy|nè|ta))?\\s*\\?)"), "$1không"},   // bác sĩ có đến hông?
+            // có đau hông?: does it hurt; about the hip one asks "có đau hông không?"
+            {words("(" + B + "(?:có|còn|thấy)(?: (?:bị|thấy|còn))? (?:đau|nhức|mỏi|tê|buốt|sưng|rát|ngứa) |" + OPEN + "(?:đau|nhức|mỏi|tê|sưng|rát|ngứa) )hông(?=(?: (?:" + PEOPLE + "|ạ|vậy|nè|ta))?\\s*\\?)"), "$1không"},
+            {words("(" + B + "có (?!" + HURT + " hông)(?:\\p{L}+ ){1,3})(?<!" + B + HIP + " )hông(?=" + STOP + ")"), "$1không"},
             {words(B + "nỏ(?= (?:biết|có|được|phải|muốn|ăn|uống|đi|làm|thấy|cần|hiểu|nghe|nhớ|còn|ngủ|chịu|dám|cho|bị)" + W + ")"), "không"},
             // the north of the centre: mô where, răng why, rứa so, chi what, mần do, ni this, bổ to fall
             {words(B + "(?:răng rứa|sao rứa)" + W + "|" + B + "sao dậy(?=\\s*\\?)"), "sao vậy"},
             {words(B + "(?:khi|lúc|bữa) mô" + W), "khi nào"},
-            {words("(?<=" + B + "(?:đi|ở|về|đến|tới|chỗ|nơi|đằng|bên|từ|để|ngồi|nằm) )mô(?=(?: (?:rứa|thế|vậy|hè|đó|đấy|rồi|" + PEOPLE + "))?" + STOP + ")"), "đâu"},
-            {words("(?<=" + B + "(?:làm|mần|ăn|uống|nói|mua|cần|muốn|có|để|gặp|tìm|hỏi|bị|cái|chuyện|việc|nghe|xem|coi|đau|nghĩ|gọi|kêu|mặc) )chi(?= (?:rứa|vậy|đó|thế|không|chưa|nữa|hả|hè|mô|mà|cho|" + PEOPLE + ")" + W + "|" + STOP + ")"), "gì"},
+            {words("(?<=" + B + "(?:đi|ở|về|đến|tới|chỗ|nơi|đằng|bên|từ|để|ngồi|nằm) )(?<!" + B + "(?:thương|hưởng|lấn|lan) (?:đến|tới) )mô(?=(?: (?:rứa|thế|vậy|hè|đó|đấy|rồi|" + PEOPLE + "))?" + STOP + ")"), "đâu"},
+            {words("(?<=" + B + "(?:làm|mần|ăn|uống|nói|mua|cần|muốn|có|để|gặp|tìm|hỏi|bị|cái|chuyện|việc|nghe|xem|coi|đau|nghĩ|gọi|kêu|mặc) )(?-i:chi)(?= (?:rứa|vậy|đó|thế|không|chưa|nữa|hả|hè|mô|mà|cho|" + PEOPLE + ")" + W + "|" + STOP + ")"), "gì"},
+            {words(B + "mần răng" + W), "làm sao"},
             {words(B + "mần" + W), "làm"},
             {words(B + "rứa" + W), "thế"},
+            {words(B + "(?<!chần )(?:bây )?chừ" + W), "bây giờ"},
             {words(B + "(?:hôm|bữa|ngày) ni" + W), "hôm nay"},
             {words(B + "(sáng|trưa|chiều|tối|đêm|năm|tháng|tuần) ni" + W), "$1 nay"},
             {words(B + "(cái|người|chỗ|bên|con|đứa|thứ|loại) ni" + W), "$1 này"},
@@ -44,7 +56,7 @@ final class ViDialect {
             {words(B + "(?:mắc|buồn) ói" + W), "buồn nôn"},
             {words(B + "(?:nôn ói|ói mửa|ói)" + W), "nôn"},
             {words(B + "trặc(?= (?:chân|tay|cổ|lưng|khớp|mắt cá)" + W + ")"), "bong gân"},
-            {words(B + "(?<!(?:mô|thế|vậy) )phỏng(?! (?:vấn|đoán|theo|chừng|tính|sinh|dịch|tác|ước)" + W + ")" + W), "bỏng"},
+            {words(B + "(?<!(?:mô|thế|vậy) )phỏng(?! (?:vấn|đoán|theo|chừng|tính|sinh|dịch|tác|ước|có ích|gì)" + W + ")" + W + "(?!(?<!" + B + "(?:bị|vết|hết|sợ|đỡ) phỏng)\\s*\\?)"), "bỏng"},
             {words(B + "vọp bẻ" + W), "chuột rút"},
             {words(B + "tuột(?= (?:huyết áp|đường huyết)" + W + ")"), "tụt"},
             {words(B + "(?:mất|sụt|xuống|tụt) k[ýí](?= (?:nhiều|quá|rồi|lắm|dữ|liên)" + W + "|" + STOP + ")"), "sụt cân"},
@@ -59,12 +71,13 @@ final class ViDialect {
             {words(B + "nhức(?= đầu gối" + W + ")"), "đau"},
             {words(B + "mắc xương" + W), "hóc xương"},
             {words(B + "say xỉn" + W), "say rượu"},
-            {words(B + "xỉn" + W), "say"},
+            {words(B + "(?<!(?:da|răng|màu|tóc|vàng|tối|đen|xám|mờ) )xỉn(?! (?:màu|đi|lại)" + W + ")" + W), "say"},
             // everyday words
             {words(B + "kiếng" + W), "kính"},
             {words(B + "thi rớt" + W), "thi trượt"},
             {words(B + "rớt(?= (?:môn|đại học|kỳ thi|trường|phỏng vấn)" + W + ")"), "trượt"},
-            {words(B + "(?<!rơi )rớt(?! mùng tơi)" + W), "rơi"},
+            {words(B + "(?<!(?:rơi|giá|mạng|mạng bị) )rớt(?! (?:mùng tơi|mạng|giá)" + W + ")" + W), "rơi"},
+            {words(B + "bể(?= (?:nước )?ối" + W + ")"), "vỡ"},   // the waters broke
             {words("(?<=" + B + "(?:làm|rơi|đánh|đập|bị|ngã|ly|cốc|chén|bát|tô|dĩa|đĩa|kính|kiếng|bình|nước|hoa|chai|gương|trứng|đã|sắp|mới) )bể(?! (?:bơi|nước|cá|phốt|chứa|tắm|sục|lọc|lửa|phun|cạn|đầy|bẩn|sạch)" + W + ")" + W + "|" + B + "bể(?= (?:đầu|mặt|gối|bụng|nát|tan)" + W + ")"), "vỡ"},
             {words(B + "(?!(?-i:(?<=\\p{L} )Vô \\p{Lu}))vô(?! (?:" + VO + ")" + W + ")(?<!hư vô)" + W), "vào"},
             {words(B + "quẹo" + W), "rẽ"},
@@ -97,14 +110,16 @@ final class ViDialect {
             // the family: ba is also three, má the cheek; anh ba is the second eldest brother
             {words(B + "anh (?:hai|ba|tư|năm|sáu|bảy|tám|chín|út)(?= (?:tôi|tui)" + W + ")"), "anh trai"},
             {words(B + "chị (?:hai|ba|tư|năm|sáu|bảy|tám|chín|út)(?= (?:tôi|tui)" + W + ")"), "chị gái"},
-            {words(B + "(?<!(?:bà|ông|cháu|nhà|quê|họ|bên|đằng|nước|hướng) )ngoại(?= " + OWN + W + ")"), "bà ngoại"},
+            // ngoại alone: the grandmother; not khoa ngoại (surgery), thuốc ngoại (imported medicine)
+            {words("(?:" + OPEN + "|(?<=" + B + "(?:của|cho|với|thăm|gặp|nhớ|gọi|đưa|dẫn|chăm|chăm sóc|nuôi|và|nhờ|giúp|khi|lúc|hồi|vì|do|nhưng|mà|hôm qua|hôm nay|bữa nay) ))ngoại(?= " + OWN + W + ")"), "bà ngoại"},
             {words(B + "(?:ba|tía) (?:má|mẹ)(?= " + PARENT + W + "|" + STOP + ")"), "bố mẹ"},
-            {words(B + "(?<!(?:thứ|tháng|ngày|mùng|mồng|cả|lần|hàng|bảng|hạng|số|con|hai|năm|bốn|mươi|trăm|nhất|nhì|là|anh|chị|cậu|dì|chú|cô|bác|em|ông|bà|người|đứa) )(?:ba|tía)(?= (?:tôi|tui)" + W + ")"), "bố"},
+            {words(B + "(?<!(?:thứ|tháng|ngày|mùng|mồng|cả|lần|hàng|bảng|hạng|số|con|hai|năm|bốn|mười|mươi|linh|lẻ|trăm|tầng|lầu|lớp|câu|khoa|khu|quý|tập|cấp|nhóm|mũi|liều|tổ|ca|nhất|nhì|là|anh|chị|cậu|dì|chú|cô|bác|em|ông|bà|người|đứa) )(?:ba|tía)(?= (?:tôi|tui)" + W + ")"), "bố"},
             {words(OPEN + "(?:ba|tía)(?= " + PARENT + " (?:bị|năm nay|có khỏe|có khoẻ|khỏe|khoẻ|bao nhiêu|làm nghề|làm gì|tên|mất|mới mất|vừa mất|đã mất|là|nằm viện|thích|dặn|dạy|thương|không)" + W + ")"), "bố"},
-            {words(B + "(?<!(?:gò|hai|bên|đôi|lên|vào|trên|thơm|hôn|véo|bẹo|tát|đập|xoa|sờ|chạm|má|rau|rễ|giấy) )má(?= " + PARENT + W + "(?! (?:bị )?(?:sưng|đỏ|hồng|lúm|phồng|hóp|tê|phúng|xệ|ửng|nóng|trái|phải|trắng|mềm|căng)" + W + "))"), "mẹ"},
+            {words(B + "(?<!(?:gò|hai|bên|đôi|lên|vào|trên|thơm|hôn|véo|bẹo|tát|đập|xoa|sờ|chạm|má|rau|rễ|giấy) )má(?= " + PARENT + W + "(?! bé" + W + ")(?! (?:bị |đang |hơi )?(?:sưng|đỏ|hồng|lúm|phồng|hóp|tê|phúng|xệ|ửng|nóng|trái|phải|trắng|mềm|căng)" + W + "(?! " + BODY + W + ")))"), "mẹ"},
+            {words(OPEN + "má(?= (?:bị |đang |hơi |cứ )?(?:sưng|đỏ|tê|nóng|đau|nhức|mỏi) " + BODY + W + ")"), "mẹ"},   // má bị đau bụng: the mother
             {words(OPEN + "(?:ba|tía)(?= ơi" + W + ")"), "bố"},
             {words(OPEN + "má(?= ơi" + W + ")"), "mẹ"},
-            {words(B + "(?:bên |hai bên )?(?<!gò )má(?=(?: (?:trái|phải|bên trái|bên phải))?(?: " + PEOPLE + ")? (?:bị |đang |hơi )?(?:sưng|đỏ|lúm|phồng|hóp|tê|phúng|xệ|ửng|đau)" + W + "| (?:trái|phải)" + W + ")"), "gò má"},
+            {words(B + "(?:bên |hai bên )?(?<!gò )má(?=(?: (?:trái|phải|bên trái|bên phải))?(?: " + PEOPLE + ")? (?:bị |đang |hơi )?(?:sưng|đỏ|lúm|phồng|hóp|tê|phúng|xệ|ửng)" + W + "(?! " + BODY + W + ")| (?:trái|phải)" + W + ")"), "gò má"},
             {words(B + "tui" + W), "tôi"},
     };
 

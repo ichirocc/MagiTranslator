@@ -177,8 +177,9 @@ public final class NeNumberNormalizer {
     private static final Set<String> POINT = new HashSet<>(Arrays.asList("दशमलव", "पोइन्ट", "प्वाइन्ट", "पोइण्ट"));
     // several hundred, about a hundred: not one hundred and ...
     private static final Set<String> MANY = new HashSet<>(Arrays.asList("केही", "कयौं", "कैयौं", "कैयन", "थुप्रै", "हरेक", "प्रति", "प्रत्येक", "करिब", "झन्डै"));
-    /** 2 हजार 11मा: an ending written on the last number of a number with scale words; a hair space keeps it apart while the number is read */
-    private static final Pattern ENDING_ON = Pattern.compile("((?:सय|हजार|लाख|करोड)\\s+[0-9]{1,3})(?=[\\u0900-\\u0963\\u0970-\\u097F])");
+    /** 2 हजार 11मा, 2 हजार 5 सयको: an ending written on the last word of a number with scale words; a hair space keeps it apart while the number is read */
+    private static final Pattern ENDING_ON = Pattern.compile("((?:सय|हजार|लाख|करोड)\\s+[0-9]{1,3})(?=[\\u0900-\\u0963\\u0970-\\u097F])"
+            + "|((?:हजार|लाख|करोड)\\s+[0-9\\u0900-\\u0963\\u0970-\\u097F]+\\s+(?:सय|हजार|लाख))(?=(?:को|का|की|ले|लाई|मा|बाट|देखि|सम्म|भन्दा|भित्र|वटा|जना|जति)(?![\\u0900-\\u0963\\u0970-\\u097F]))");
     private static final String HAIR = "\u200A";
 
     /** The ne->ja hook of both engines: normalised unless -Djane.neNumbers=false, the raw text on any failure. */
@@ -292,7 +293,7 @@ public final class NeNumberNormalizer {
     }
 
     private static String normalizeUnsafe(String text) {
-        String s = ENDING_ON.matcher(digits(text)).replaceAll("$1" + HAIR);
+        String s = ENDING_ON.matcher(digits(text)).replaceAll("$0" + HAIR);
         int n = s.length();
         // words: maximal runs of Devanagari letters (not the danda) and digits; 37.5 stays one word
         List<int[]> spans = new ArrayList<>();
