@@ -1,28 +1,38 @@
 # 残件一覧（2026-12-21 更新）
 
-## 学習とアプリの責任分担（2026-12-23 合意。アプリ側と学習側〔翻訳・音声〕の両セッションで合意）
+## アプリ・翻訳・音声の責任分担（2026-12-23 合意。翻訳・音声・アプリの 3 つの会話とコーディネーター）
 新しい会話はまずここを守る。
 
-| 区分 | 持ち物 |
-|---|---|
-| 学習（ColabMagi） | 翻訳・音声のモデルとアダプター、採用判定（reboot_v2_rules.json）、評価セットと計測、学習から作るデータ（介護用語の音直しの表の正本 asr/app_terms/sound_*）、プロンプトと用語ヒントの形式 |
-| アプリ（このリポジトリ） | `app/`・`rtranslator-native/` のコード、設定・画面、訳の検査のルール（JaAnalyzer・NeAnalyzer・TranslationValidator・NegRequest と tools/eval/metrics.py）、版番号、docs、CI、main への取り込み |
-| 共同（学習側が測りながら PR を書き、アプリ側が確かめる） | 翻訳の誤りを直す書き換え：FixedTerms、HintWords、JaRequests・NeRequests・ViRequests、hint_words.tsv、決まり文句の表（phrases_builtin.tsv・phrases_ja_vi.tsv） |
+| 担当 | 持ち物 | 書くファイル |
+|---|---|---|
+| 翻訳（ColabMagi） | 翻訳のモデルとアダプター、昇格の判定（reboot_v2_rules.json）、評価の文と計測、学習データ、プロンプトとヒントの形式、翻訳の誤りを直す書き換え、用語集の訳語、Colab の順番と GPU の台帳 | 訳の前の書き換え（FixedTerms、HintWords、HintSkip、SourceWords、JaRequests・NeRequests・ViRequests、JaIdioms、JaAnswer、ShinshuDialect、ViNormalizer、NePunctuation、NeSpelling、ViDialect）、訳のあとの言い回し（CareRegister、ne_word_fix.tsv）、hint_words.tsv、ne_spelling.tsv、phrases_builtin.tsv、phrases_ja_vi.tsv、用語集（terms_builtin_*.tsv、terms_extra_ne_ja.tsv）の訳語、NeNumberNormalizer の規則 |
+| 音声（ColabMagi の asr/） | 日本語・ネパール語・ベトナム語の聞き取りのモデル、採用の判定、音の評価、言語の聞き分け、確からしさの線や無音の長さの計測、音直しの表、用語集の読みと音 | asr/app_terms/sound_*（正本）と resources/jane/asr_*、聞き取りの計算と値のパッチ |
+| アプリ（このリポジトリ） | app/・rtranslator-native/ のコード、設定・画面、訳の検査とやり直し、文の区切り、モデルの切り替え、実行時の不具合（落ちる、遅い、二重に訳す）、机上検証、版番号、docs、CI、main への取り込み、リリース | 上の 2 つに無いもの全部（JaAnalyzer、NeAnalyzer、TranslationValidator、NanoViCheck、NegRequest、NumberRepair、QualityScorer、tools/eval/metrics.py など） |
+
+**どこの担当かの見分け方**
+1. 聞き取った文字がちがう → 音声
+2. 文字は正しいのに、訳がちがう → 翻訳（書き換え・ヒント・決まり文句のせいで訳がちがうときも）
+3. モデルの訳は正しいのに、アプリで変わる・落ちる・遅い → アプリ
+4. 決められないもの → コーディネーターが決める
 
 **進め方**
-- 学習側のアプリへの変更は、PR かパッチで渡してもらう。アプリ側が机上で確かめ、版番号と § を付け、CI が通ってから main に入れる。
-- 例文の数・用語の上限、認識の計算（ONNX・Parakeet・Whisper）、音の前後の処理（雑音除去、末尾の 0.5 秒、確からしさの線 -0.3、CTC の確認、言語の判定）の値は、学習側が測り、アプリ側が設定に入れる。変える前に、もう一方へ知らせる。
-- 訳の検査を変えたら学習側に知らせる。学習側は採用判定に使っていないが、写しの確認に要る。
+- 見つけた人は持ち主に知らせるだけで、直さない。知らせるときは、入れた文・出た結果・正しい形・版番号を付ける。
+- 急ぐとき（薬や数がちがうなど）は、アプリが止めるスイッチ（-Djane.…）で切ってよい。直すのは持ち主。
+- 翻訳と音声のアプリへの変更は、PR かパッチで渡す。測った数と、止めるスイッチの名前を書く。版番号は付けない。アプリが机上で確かめ、版番号と § を付け、CI が通ってから main に入れる。
+- 「入れるか」は、PR を書いた会話がユーザーに 1 回だけ聞く。アプリは、答えと机上検証がそろってから入れる。
+- 音声が約束する文字の形は、NeNumberNormalizer を通したあとの形と、句読点の有無。変える前に翻訳へ知らせ、新しいモデルに書かせた文を約 500 文渡す。翻訳が訳の正しさを測ってから、モデルを替える。
+- 例文の数・用語の上限、聞き取りの計算（ONNX・Parakeet・Whisper）、音の前後の処理（雑音除去、末尾の 0.5 秒、確からしさの線 -0.3、CTC の確認、言語の判定）、Madlad の立て直しの上限（いま 200 文字）の値は、翻訳か音声が測り、アプリが決めて入れる。変える前に、もう一方へ知らせる。
+- 用語集の行を足す・消すときは、翻訳と音声が互いに知らせる（訳にも聞き取りにも使うため）。
+- 訳の検査を変えたら、翻訳に知らせる。
 - 公開したモデルのファイルは、同じ名前のまま中身を替えない。新しいものは別の名前にし、URL と SHA-256 を書き換えるパッチを一緒に渡す。
-- 相手の担当で見つけた不具合は、相手に知らせて、相手が直す。
+- 現場のログは、ユーザーから 1 回だけもらう。音声が読み、文字の誤り・訳の誤り・アプリの不具合に分けて、持ち主へ渡す。
 
-**写しのあるファイル（変えたら、もう一方に知らせる）**
-- NeNumberNormalizer.java（正本はアプリ）→ ColabMagi pipeline/ne_numbers.py、asr/ne_numbers.py
-- PlamoPrompt.java（正本はアプリ）→ ColabMagi pipeline/reboot_v2_pipeline.py
-- 介護用語の音直しの表（正本は学習側 asr/app_terms/sound_*）→ app/src/main/resources/jane/asr_sound_*。アプリ側で足したら必ず知らせる。知らせないと、次の作り直しで消える。
+**写しのあるファイル（変えたら、相手に知らせる）**
+- NeNumberNormalizer.java（正本はアプリ。形を見つけて知らせるのは音声、規則を書くのは翻訳）→ マージのあと、翻訳が ColabMagi の pipeline/ne_numbers.py、音声が asr/ne_numbers.py を直す
+- PlamoPrompt.java（正本はアプリ）→ ColabMagi の pipeline/reboot_v2_pipeline.py（翻訳が直す）
+- 介護用語の音直しの表（正本は音声の asr/app_terms/sound_*）→ app/src/main/resources/jane/asr_sound_*。アプリ側で足したら必ず知らせる。知らせないと、次の作り直しで消える。
 
-**ユーザーが決めること**：設定の既定値を変える、本番のモデルを入れ替える、モデルのファイルを公開する、録音やログなど個人のデータを渡す。
-
+**ユーザーが決めること**：設定の既定値を変える、本番のモデルを入れ替える、モデルのファイルを公開する、録音やログなど個人のデータを渡す。新しい機能は、ユーザーがオンと言うまで既定オフで入れる。
 
 ## 引き継ぎ（2026-12-21、ブランチ claude/magi417-navigation = magi.417 / versionCode 443。main は magi.416 / 442）
 新しい会話はここから読む。直近の修正の詳細は `docs/spec_v2/21_device_log_review_v2_5.md` の §121〜§131。
