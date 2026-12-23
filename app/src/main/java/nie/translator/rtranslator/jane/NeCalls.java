@@ -17,7 +17,7 @@ final class NeCalls {
     private static final String L = "[\\u0900-\\u0963\\u0966-\\u097F]", A = "(?<!" + L + ")", B = "(?!" + L + ")";
     private static final String BOSS = "सर|म्याडम|म्याम", ELDER = "दिदी|दिदि|दाइ|दाई|दाजु", YOUNG = "बाबु|नानी|छोरा|छोरी|भाइ|भाई|बहिनी|बैनी", OLD = "हजुरआमा|हजुरबुबा|आमा|बुबा|बुवा|बाबा|डाक्टर";
     private static final Pattern FIRST = Pattern.compile("^\\s*(?:(?:ए|हे|ओए|ओइ)\\s*)?(?<name>\\S+\\s+(?:\\S+\\s+)?)??(?<title>" + BOSS + "|मिस|" + ELDER + "|" + YOUNG + "|" + OLD + "|सान|जी|ज्यू)(?:(?<comma>\\s*[,،!])\\s*|\\s+)(?=[^\\s,،!।.?])");
-    private static final Pattern LAST = Pattern.compile("^(.*[^\\s,،])(\\s*[,،])?\\s+(?:" + BOSS + "|मिस|" + ELDER + "|" + YOUNG + ")\\s*([।.?!…]*)\\s*$");
+    private static final Pattern LAST = Pattern.compile("^(.*[^\\s,،])(\\s*[,،])?\\s+(" + BOSS + "|मिस|" + ELDER + "|" + YOUNG + ")\\s*([।.?!…]*)\\s*$");
 
     private static final Pattern ONLY = Pattern.compile("^\\s*(?:(?:ए|हे|ओए|ओइ)\\s*)?(?:(?<name>\\S+(?:\\s+\\S+)?)\\s+)?(?<title>" + BOSS + "|मिस|" + ELDER + "|" + YOUNG + "|" + OLD + ")\\s*[,،।.!?…]*\\s*$");
     private static final Pattern YES = Pattern.compile("^\\s*(हुन्छ|हजुर|हस्|ठ[िी]क छ|हो|होइन|हैन|धन्यवाद|नमस्ते|माफ गर्नुहोस्|ल|अनि)\\s*[,،]?\\s+(?=\\S)");   // हुन्छ दिदी म गर्छु
@@ -78,6 +78,11 @@ final class NeCalls {
             + "|" + L + "(?:छु|न्छ|्छ|दैछ|छन्|छौ[ँं]?|छिन्|दैन|दैनन्|न्न|न्थ्यो|थ्यो|[एे][ँं]|यौ[ँं]?|इनँ|िनँ|[औौ][ँं]|्दिन|नुहोस्?|नुस्?|नुहोला|नुभो|ाऊ|ेऊ|ोऊ|यो|िए|ाए|गए))$");
     private static final Pattern WHERE_WENT = Pattern.compile(A + "(?:कहाँ|कता)\\s+(?:छ|छन्|छिन्|हुनुहुन्छ|गयो|गए|गइन्|जानुभयो)$");
     private static final Pattern NAMED = Pattern.compile("ले\\s|तपा|हजुर|उहाँ|तिमी");
+    // औषधि खायो बाबु, घरमा छ छोरा: the plain verb is his, who he is said last. Not with सकियो भाइ, के भयो नानी, बस आयो बाबु, बिरामीले खायो भाइ
+    private static final Pattern HE_ACTS = Pattern.compile("(?:" + L + "(?:यो|[िाोु]ए|[क-ह]े|एन|[क-ह]ेन|्छ|[ँं]छ|दैछ|दैन|थ्यो|[िइ]न्)|" + A + "(?:गए|आए)|मा\\s+(?:छ|छैन|थियो)|[एे]को\\s+(?:छ|छैन|थियो))$");
+    private static final Pattern ELSE_ACTS = Pattern.compile("ले\\s|(?:^|\\s)(?:सकि|पोखि|फुट|बिग्रि|बज|निभ|सुक|पाक|भाँचि|च्याति|खुल|चुहि|टुट|मिल|लाग|दुख|चाहि|छुट|बल|बढ|घट|रोकि|पाइ|भनि|गरि|हु|हुँ)" + L + "*(?:\\s+(?:छ|छैन|थियो))?$"
+            + "|^(?:भयो|पुग्यो)$|(?:^|\\s)(?:के|कति|तयार|बन्द|ढिलो|राति|बेला|समय|अबेर)\\s+भ" + L + "+$|(?:पानी|हिउँ|गाह्रो)\\s+पर" + L + "+$|(?:मोबाइल|फोन|पैसा|चाबी|साँचो|पर्स|कार्ड|चश्मा|सामान)\\s+हरा" + L + "+$"
+            + "|" + A + "(?:पानी|बत्ती|लाइट|बिजुली|इन्टरनेट|बस|गाडी|ट्याक्सी|ट्रेन|फोन|खाना|पार्सल|एम्बुलेन्स|पाहुना|डाक्टर|नर्स)\\s+(?:आ|ग|निस्क|पुग)" + L + "*(?:\\s+(?:छ|छैन))?$");
 
     private static final Map<String, String> FAMILY = new HashMap<>();
     static {
@@ -150,6 +155,7 @@ final class NeCalls {
         boolean over = m.group(2) != null || last.isEmpty() || (last.endsWith("ने") ? asks : OVER.matcher(last).find() && !last.matches("(?:.*\\s)?त?्?यो"));
         // आउनुभयो दिदी, कहाँ छ दिदी: she came, where is she
         if (!over || m.group(2) == null && (WHERE_WENT.matcher(last).find() || POLITE.matcher(last).find() && !asks && !NAMED.matcher(last).find())) return ne;
-        return last.isEmpty() ? before : before + m.group(3);
+        if (m.group(2) == null && m.group(3).matches(YOUNG) && HE_ACTS.matcher(last).find() && !ELSE_ACTS.matcher(last).find()) return ne;
+        return last.isEmpty() ? before : before + m.group(4);
     }
 }
