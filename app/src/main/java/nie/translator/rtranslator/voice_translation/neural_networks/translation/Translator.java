@@ -160,6 +160,8 @@ public class Translator extends NeuralNetworkApi {
 
     /** magi.202: the Madlad rescue needs this much free Java heap (device 12-08 09:52: OutOfMemoryError at the 512 MB limit) */
     private static final long RESCUE_MIN_FREE_HEAP = 160L * 1024 * 1024;
+    /** magi.438: the Madlad rescue is not tried on a longer text */
+    static final int RESCUE_MAX_CHARS = 400;
     /** magi.202: the rescue's beam (4 before: four 256k-word logit rows on the Java heap at every step) */
     private static final int RESCUE_BEAM_SIZE = 2;
 
@@ -1116,6 +1118,11 @@ public class Translator extends NeuralNetworkApi {
         // sentence, while its result was rejected each time (device 2026-12-03, distant TV speech flagged NUMBER_LOST);
         // it also unloaded PLaMo's cache neighbour and the next PLaMo call re-read 600+ tokens (8-12 s)
         if (liveTranslation) { Log.i("plamo", "critical problem: rescue skipped in a voice mode"); return null; }
+        //magi.438 (device 12-23 16:13): a 1629-character text: the rescue hit the heap limit again and again, and the
+        //translation took 1050 s. A long text is not rescued (override: -Djane.rescueMaxChars)
+        if (text != null && text.length() > Integer.getInteger("jane.rescueMaxChars", RESCUE_MAX_CHARS)) {
+            Log.i("plamo", "critical problem: rescue skipped (text of " + text.length() + " chars)"); return null;
+        }
         if (madladRescueOutOfMemory) { Log.i("plamo", "critical problem: rescue skipped (Madlad ran out of memory before)"); return null; }
         //magi.199: a failed rescue keeps PLaMo's translation. Device log 12-08 09:52: the rescue of one sentence of a
         //long text ran the Java heap out (OutOfMemoryError, an Error, not an Exception) and the whole text's

@@ -2174,3 +2174,11 @@ PR #142（HintWords）を机上で検証し、確かめられた6件を直した
   - vi「Ăn cơm thôi, cháo thì không.」→ 誘いになる。「Anh lại đây một lần rồi.」「Chị lại đây hai lần.」→ hãy đến đây になる。
   - ne「किन गए हुन्छ?」→「किन जानु पर्छ?」（「なぜ行けばいいの」が「なぜ行かなければならないの」になる）。
   - 参考（PR 前からの可能性）：ne「, मगर → तर」が姓のマガルでも変わる。
+
+## §150 実機ログ（magi.434、2026-12-23）の3件（magi.438）
+- 落ちる（16:13:10）：長文翻訳の終了時、すでに閉じた翻訳データ画面のダイアログを閉じようとして IllegalArgumentException（ModelManagerFragment の onSuccess）。画面が無ければ何もしない。
+- 1629文字の ja→ne に 1050 秒：Madlad 3B の立て直しが Java ヒープ 512MB の上限でメモリ不足を繰り返した。400文字を超える文は立て直さない（Translator.RESCUE_MAX_CHARS、-Djane.rescueMaxChars で変更可）。閾値の実測は学習側に依頼。
+- 「1文ずつ」→ từng câu một を「数字1が消えた」と判定し、nano と PLaMo の訳を捨てて HY-MT で 278 秒（17:05〜17:09）。NanoViCheck.numbers で 1＋2文字以内＋ずつ を照合から外す（10文ずつ・21個ずつ・1時 は従来どおり照合）。テスト6件追加。
+- 依頼（共有）：「etcカード」→「इत्यादि बिल」。ETC カードを FixedTerms／hint_words に入れる PR を学習側へ。「どういたしまして」の正解の不一致（phrases_builtin は केही छैन।、dictionaries/phrases.tsv と phrases141 は स्वागत छ）も学習側で判断。
+- 既存の不具合（今回は触れていない）：NanoViCheckTest の否定まわり3件（しかない・かもしれない・少ない）が main で FAIL になっている。テストは失敗しても終了コードが0のため CI では気づかれない。
+
