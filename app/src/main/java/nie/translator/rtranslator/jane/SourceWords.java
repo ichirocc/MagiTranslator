@@ -23,9 +23,9 @@ final class SourceWords {
             {Pattern.compile("トロミ"), "とろみ"},
             {Pattern.compile("(?<![\\p{IsHan}0-9０-９かカヶケ]|ひと)月の(?=費用|利用料|料金|支払|給料|収入|食費|電気代|水道代|ガス代|家賃|回数|負担|予算|生活費|お?小遣い|保険料|手取り)"), "毎月の"},
             {Pattern.compile("(?<=" + HAN_KANA + ")でございます(?!か)"), "です"},
-            // 国では, 国に帰る: the speaker's own country, not "this country"
             // 私に捕まってください: hold on to me (not arrested)
             {Pattern.compile("(?<!警察|警官|お巡りさん|おまわりさん|刑事|犯人|泥棒|敵|鬼)に捕まって(?=ください|下さい|いて|もら|ね|よ|、|立|歩|起|移|[。！!]|$)"), "につかまって"},
+            // 国では, 国に帰る: the speaker's own country, not "this country"
             {Pattern.compile("(?<=^|[。、！？!?\\s「]|は、?)国(?=では|で(?:看護|介護|働|大学|勉強|結婚|先生)|に(?:帰|電話|送金|いる|います)|の(?:家族|両親|母|父|料理|食べ物|言葉|友達|祭))"), "自分の国"},
     };
 

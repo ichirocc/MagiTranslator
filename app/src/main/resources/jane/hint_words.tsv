@@ -895,7 +895,7 @@
 -	-	-	からし菜	तोरीको साग|रायोको साग|रायो साग|रायो	-
 -	-	-	青菜	साग	-
 -	-	-	香水	अत्तर	-
--	-	-	ネパールの民族衣装	दौरा सुरुवाल|दौरासुरुवाल	-
+-	-	-	ダウラ・スルワル	दौरा सुरुवाल|दौरासुरुवाल|दौरा-सुरुवाल	-
 -	-	-	ズボン	सुरुवाल	-
 -	-	-	クルタ・スルワール	कुर्ता सुरुवाल|कुर्ता-सुरुवाल	-
 -	-	-	賄賂	घुस|घूस	-
@@ -971,6 +971,7 @@
 -	-	-	釣り針	बल्छी	-
 -	-	-	トランプ	तास	-
 -	-	-	土地の税金	मालपोत	-
+-	-	-	土地の登記事務所	मालपोत कार्यालय|मालपोत अड्डा|मालपोत अफिस	-
 -	-	-	斧	बञ्चरो	-
 -	-	-	薪	दाउरा	-
 -	-	-	巻きスカート	गुन्यू|गुन्यु	-
@@ -1093,7 +1094,10 @@
 -	-	-	お年玉	-	lì xì|tiền lì xì
 -	-	-	遅番	-	ca chiều|ca muộn
 -	-	-	申し送り	-	bàn giao|bàn giao ca
--	-	-	役所	-	ủy ban phường|ủy ban xã|ủy ban quận|ủy ban huyện|ủy ban làng|ủy ban thành phố|ủy ban thị trấn|ủy ban nhân dân
+-	-	-	役所	-	ủy ban nhân dân
+-	-	-	市役所	-	ủy ban thành phố|ủy ban nhân dân thành phố|ủy ban thị xã|ủy ban nhân dân thị xã
+-	-	-	区役所	-	ủy ban quận|ủy ban nhân dân quận|ủy ban phường|ủy ban nhân dân phường
+-	-	-	役場	-	ủy ban xã|ủy ban nhân dân xã|ủy ban huyện|ủy ban nhân dân huyện|ủy ban làng|ủy ban nhân dân làng|ủy ban thị trấn|ủy ban nhân dân thị trấn
 -	-	-	家賃	-	tiền nhà|tiền thuê nhà
 -	-	-	恥ずかしい	-	mắc cỡ
 -	-	-	すねる	-	dỗi|hờn dỗi|giận dỗi
@@ -1121,7 +1125,6 @@
 -	-	-	よく眠れない	-	ngủ không ngon|không ngủ ngon|ngủ không được ngon
 -	-	-	ブレーキを外す	-	mở phanh|nhả phanh|tháo phanh|thả phanh|mở khóa phanh
 -	-	-	ブレーキをかける	-	khóa phanh|kéo phanh|gạt phanh
--	-	-	デイルーム	-	phòng sinh hoạt chung
 -	-	-	利用者さん	-	người sử dụng dịch vụ|người sử dụng
 -	-	-	1年生	कक्षा एक	-
 -	-	-	2年生	कक्षा दुई	-
