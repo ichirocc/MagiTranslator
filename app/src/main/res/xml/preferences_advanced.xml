@@ -47,14 +47,14 @@
         <androidx.preference.SwitchPreference
             android:key="parakeetNeFirstDual"
             android:defaultValue="true"
-            android:dependency="parakeetFirstDual"
+            android:dependency="parakeetNe"
             android:title="@string/preference_title_parakeet_ne_first_dual"
             android:summary="@string/preference_description_parakeet_ne_first_dual"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="vietAsrFirstDual"
             android:defaultValue="true"
-            android:dependency="parakeetFirstDual"
+            android:dependency="vietAsr"
             android:title="@string/preference_title_viet_asr_first_dual"
             android:summary="@string/preference_description_viet_asr_first_dual"
             app:iconSpaceReserved="false" />

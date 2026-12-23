@@ -145,6 +145,23 @@ public class SettingsScreensTest {
         check(fd.contains("writeDefaults(context);") && !fd.contains("setDefaultValues(context, R.xml.preferences,"), "reset() applies the defaults of all the files");
         check(sf.contains("addPreferencesFromResource(xmlOf(screen()))") && !sf.contains("addPreferencesFromResource(R.xml."), "the fragment loads the file of its screen");
 
+        // SettingsFragment.DEPENDENCIES greys the rows by hand: it has every android:dependency, and a line names rows of one file
+        Map<String, List<String>> parents = new LinkedHashMap<>();
+        int from = sf.indexOf("DEPENDENCIES = {{");
+        for (String line : sf.substring(from, sf.indexOf("}};", from)).split("\\}")) {
+            List<String> keys = new ArrayList<>();
+            Matcher k = Pattern.compile("\"(\\w+)\"").matcher(line);
+            while (k.find()) keys.add(k.group(1));
+            parents.put(keys.get(0), keys.subList(1, keys.size()));
+        }
+        List<String> off = new ArrayList<>();
+        for (Map<String, String> f : files.values())
+            for (String k : f.keySet()) {
+                List<String> of = parents.getOrDefault(k, new ArrayList<>());
+                if (dep(files, k) != null && !of.contains(dep(files, k)) || !f.keySet().containsAll(of)) off.add(k + " -> " + of);
+            }
+        check(off.isEmpty() && parents.size() == deps, "SettingsFragment.DEPENDENCIES has the " + deps + " dependencies" + (off.isEmpty() ? "" : ": not the same " + off));
+
         // findPreference results are used behind a null check
         List<String> bare = new ArrayList<>();
         for (String name : new String[]{"SettingsFragment", "AdoptedFlags", "SupportLanguagesQuality", "SupportTtsQualityPreference", "ShowOriginalTranscriptionMsgPreference", "LanguagePreference", "SeekBarPreference", "ThemePreference"}) {
