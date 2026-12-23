@@ -587,7 +587,9 @@ public final class FixedTerms {
             new Rule("ja", "ne", "(?:もう少し|少し|ちょっと)?残れ(?=ますか|る[？?])", "अलिक बेर बस्न सक्नु"),
             // a charm (came out as a coffin), not to protect; the money sent home; warm water, not a warm country
             new Rule("ja", "ne", "仕送り(?=は|が|の|額)", "घर पठाउने पैसा"), new Rule("ja", "vi", "仕送り(?=は|が|の|額)", "tiền gửi về nhà"), new Rule("ja", "ne", "(?<!\\p{IsHan})お守り(?!し|いた|する)", "ताबिज"),
-            new Rule("vi", "ja", "(?<!\\p{L})[Nn]ước ấm(?!\\p{L}| (?:quá|lắm|rồi)(?!\\p{L}))", "お湯"), new Rule("ne", "ja", "भौ[ँं]तारि[^\\s।?!,]*", "歩き回る"),
+            new Rule("vi", "ja", "(?<!\\p{L})(?<!vùng )[Nn]ước ấm(?!\\p{L}| (?:quá|lắm|rồi)(?!\\p{L}))", "お湯"),
+            // to fail an exam; cuộc thi trượt băng: a skating contest
+            new Rule("vi", "ja", "(?<!\\p{L})[Tt]hi trượt(?!\\p{L}| (?:băng|tuyết|ván|patin|nước|cỏ|cát|tự do|nghệ thuật)(?!\\p{L}))", "試験に落ちる"), new Rule("ne", "ja", "भौ[ँं]तारि[^\\s।?!,]*", "歩き回る"),
             new Rule("ja", "ne", "もうすぐ(?=終わり)", "अब चाँडै"), new Rule("ja", "ne", "(?<=^(?:さっき|先ほど|今|いま|ついさっき)まで(?:は)?)ここにいました", "यहाँ हुनुहुन्थ्यो"),
             new Rule("ja", "ne", "足を(?:踏|ふ)まれ(?:ました|た)", "खुट्टा कुल्चियो"), new Rule("ja", "vi", "寒そう", "trông có vẻ bị lạnh"),
             new Rule("ja", "vi", "(?:違う|別の|ほかの|他の|間違えて他の)人の薬(?=を[^。]{0,6}(?:飲ませ|渡し)て(?:しま|い))", "nhầm thuốc của người khác"),
