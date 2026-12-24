@@ -57,12 +57,12 @@ final class JaRequests {
     // 10分くらい遅れても大丈夫です: read as "ten minutes less"
     private static final Pattern LATE = Patterns.of("((?:^|(?<=[。、！!？?\\s]|明日は|今日は|くらい|ぐらい|ほど|[分間]))(?:(?:少し|ちょっと)(?:くらい|ぐらい)?)?遅れて)も(?=いい|大丈夫|かまいません|構いません|かまわない)");
 
-    // いい、自分でやるで (no thanks, I do it myself): "do it for yourself". 自分でやるからいい, too. Not 自分でやるでしょう, a question
+    // いい、自分でやるで (no thanks, I do it myself): "do it for yourself". 自分でやるからいい, too. Not 自分でやるでしょう, a question, nor 一人で立つな, a ban, nor 自分でできるね / 大丈夫、自分でできるよ, said to the other
     private static final String MYSELF = "((?:自分|一人|ひとり|独り|1人)で)、?(やる|する|できる|食べる|飲む|着る|着替える|脱ぐ|洗う|歩く|行く|起きる|立つ)", SO = "(?:で|から|し|わ|よ|もんで|もので|ので)?";
-    private static final Pattern DECLINE = Patterns.of("(?<=^|[。！!？?「])(?:いい|大丈夫)(?:です)?よ?、" + MYSELF + SO + "(?:ね|な)?(?=[。！!」]|$)"
+    private static final Pattern DECLINE = Patterns.of("(?<=^|[。！!？?「])(?:いい|大丈夫(?!(?:です)?よ?、?(?:自分|一人|ひとり|独り|1人)で、?できるよ))(?:です)?よ?、" + MYSELF + SO + "(?=[。！!」]|$)"
             + "|(?<=^|[。！!？?「])" + MYSELF + "(?:で|から|もんで|ので)、?(?:いい|大丈夫)(?:です)?よ?(?=[。！!」]|$)");
-    // テーブル拭きを手伝ってくださる (a record: the resident helps): "you will help". Not with somebody named, nor a question
-    private static final Pattern KIND = Patterns.of("(?<=^|[。！!])([^。、！!？?「」がはもにと]{1,20}を[^。、！!？?「」がはもにと]{0,10}[てで])くださ(る|った)(?=[。]|$)");
+    // テーブル拭きを手伝ってくださる (a record: the resident helps): "you will help". Housework only: 薬を塗ってくださった is a nurse. Not with somebody named, nor a question
+    private static final Pattern KIND = Patterns.of("(?<=^|[。！!])((?=[^。、！!？?「」を]{0,20}(?:テーブル|机|食器|皿|お盆|洗濯|おしぼり|掃除|片付け|片づけ|配膳|下膳))[^。、！!？?「」がはもにと]{1,20}を[^。、！!？?「」がはもにと]{0,10}(?<=手伝っ|たたん|畳ん|拭い|片付け|片づけ|干し|洗っ|並べ|下げ|を)し?[てで])くださ(る|った)(?=[。]|$)");
 
     private static final String START = "(?<=^|[。、！!？?…\\s])";
     // 意識はあります: "I am awake"; 家に帰りたいと言っています: "the child says"
