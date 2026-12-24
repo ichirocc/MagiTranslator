@@ -2308,3 +2308,16 @@ PR #142（HintWords）を机上で検証し、確かめられた6件を直した
 - 直し：いちばん重い問題1つで判定する（JaNeTranslator.worst）。空の訳（1000）、数の抜け・否定の抜け（250）は、これまでどおり立て直す。候補の比べ方（better）は合計のまま変えていない。RESCUE_MAX_CHARS（200文字）も残す。JaNeLibraryTest に2件を足した（60 の問題5つでは立て直さない／数の抜けは立て直す）。
 - 実機で見ること：長い文で `critical problem: asking Madlad` や `rescue skipped (text of N chars)` が、数・否定の抜けがないときに出ないこと。`plamo needs review: [...]` の種類と合わせて見る。
 
+## §171 Android で読めない正規表現（SourceWords、翻訳側 PR 156、magi.455）
+- magi.444（PR 149）で入った SourceWords のベトナム語の言い換え `thôi(?= (?:nào|nhé|nha|ạ))?` は、先読みの直後に ? が付いている。パソコンの Java は通すが、Android の ICU は文法の誤りとして拒む（ICU 74 の uregex_open で U_REGEX_RULE_SYNTAX をアプリ側でも確かめた）。表は static なので、SourceWords クラス全体が読めず、4 方向の PLaMo の翻訳が失敗するか落ちるおそれがあった（実機では未確認）。magi.444〜454 が対象。
+- 直し：何も制限していないその先読みを消した（訳は変わらない）。FixedExpressionsTest に、先読み・後読みの直後のくり返し記号を見つける試験を足した。
+- 教訓：magi.442 で足した試験は「長さに上限のない後読み」しか見ていなかった。翻訳側の PR 157 を同じ版に入れた：CI で、表とソースの正規表現を全部書き出し（PatternDump）、ランナーの ICU に読ませる（tools/android/check_icu_patterns.py、1つでも読めなければ失敗）。アプリの動きは変わらない。
+- 実機で見ること：テキスト画面で ja→vi・vi→ja・ja→ne・ne→ja を1文ずつ訳し、`PLaMo unavailable`・`ExceptionInInitializerError`・`NoClassDefFoundError` が出ないこと。
+
+## §172 日本語からの訳の直しと、ネパール語の記録の意味の直し（翻訳側 PR 158・160、magi.456）
+- PR 158：介護の用語と危ない言い方の直し（日本語から）。jane の表の Pattern.compile を Patterns.of に置きかえ、Android で読めない規則はその1つだけ飛ばす（System.err に1行。クラス全体は止まらない）。ja→ne で見せる見本を、発話の中にそのまま入っているものだけにする（jane.exampleContains、既定オン、オフで今までどおり）。PlamoTranslator.jaToNe は JaNumberPhrases.forNepali と JaSubject.withBack を呼ぶ。
+- 机上検証で、薬の言いかえ（QUIT）が「目薬・塗り薬・貼り薬・湿布薬・麻薬」にも当たって「飲むのをやめないで」になる誤りを見つけ、直してもらった（2回目で合格。54文で 157 から意味が変わったもの 0）。
+- PR 160：ne→ja の記録の意味の直し。「दिउँसोको औषधि मैले खुवाएँ」（昼の薬は私が飲ませました）が「私が飲みました」になっていた。薬の言葉のあとの खुवा… に「飲ませる」のヒント（否定もそのまま）、薬の前の अर्को は「別の」。机上検証で、間に食べ物があるとき（「ご飯も食べさせた」）にもヒントが出る誤りを直してもらった。
+- 残り（次でよい）：「お薬を勝手にやめないで」・かなの「くすり」は言いかえの対象外。食前・食後（खाना अघि/पछि）の「飲ませる」のヒントは出ない（以前もヒントは無かった）。
+- 実機で見ること：テキスト画面の ne→ja で「दिउँसोको औषधि मैले खुवाएँ।」が「飲ませました」になること。ja→ne で「目薬をやめないでください」が目薬のままであること。
+
