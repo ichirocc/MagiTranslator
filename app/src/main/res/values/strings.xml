@@ -300,7 +300,8 @@
     <string name="personal_model_need_file">Key received. Now load the personal model (.gguf.enc).</string>
     <string name="personal_model_wrong_key">The key does not match.</string>
     <string name="personal_model_corrupt">The file is damaged.</string>
-    <string name="personal_model_no_memory">Not enough memory. Close other apps and load it again.</string>
+    <string name="personal_model_no_memory">Not enough memory. The current model is unchanged and the key was deleted from the phone. Close other apps and load the key file again.</string>
+    <string name="personal_model_failed">The personal model could not be saved. The current model is unchanged and the key was deleted from the phone. Check the free storage and load the key file again.</string>
     <string name="preference_title_show_log">View the log</string>
     <string name="preference_description_show_log">The recent log and the last crash, to copy or share. \"Delete log and audio\" inside deletes the log and the saved audio</string>
     <string name="log_share">Share</string>
