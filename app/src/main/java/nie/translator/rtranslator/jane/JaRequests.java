@@ -82,11 +82,11 @@ final class JaRequests {
 
     // 窓は閉めたままにしておいてください was read as "keep the window not closed", 開けたままに as "not opened"
     private static final String LEFT = "(?:[開あ]け|[閉し]め|[付点つ]け|消し|[上あ]げ|[下さ]げ|[掛か]け|入れ|出し|(?:外|はず)し|立て|倒し|止め|敷い|置い)";
-    private static final Pattern LEAVE = Patterns.of("(?<=" + LEFT + ")たまま(?:に(?:しておいて|しといて|して(?=ください|下さい|ね|よ|[。！!]|$))|で(?=(?:いい|大丈夫|かまい|かまわ|構い|構わ)))");
+    private static final Pattern LEAVE = Patterns.of("(?<=" + LEFT + ")たまま(?:に(?:しておいて|しといて|して(?=ください|下さい|ね|よ|[。！!]|$))|で(?=(?:いい|大丈夫|かまい|かまわ|構い|構わ)(?![^。！!]*[か？?])))");
     // 腰をひねらないようにしてください came out as "do not die", 右足に体重をかけないように as "hold it"; with other verbs (ぬらさない, 動かさない, 頭を打たない) it is right as it stands
     private static final Pattern SO_THAT_NOT = Patterns.of("(?<=(?:体重を(?:かけ|掛け)|を(?:ひねら|捻ら|はさま|挟ま|触ら|さわら|触れ|待たせ)))ないようにして(?=ください|下さい)");
-    // 勝手に薬をやめないでください: "do not swallow the medicine as you like"
-    private static final Pattern QUIT = Patterns.of("(勝手に)?((?:お)?薬を)(?:飲むのを)?(?:やめ|止め)(?=ないで|ては|ちゃ|ても|たら|ると)");
+    // 勝手に薬をやめないでください: "do not swallow the medicine as you like". Not 目薬, 塗り薬, 湿布薬: nobody drinks them
+    private static final Pattern QUIT = Patterns.of("(勝手に)?((?<![\\p{IsHan}りみけお])(?<!目の|塗る|貼る|ぬる|はる)お?薬を)(?:飲むのを)?(?:やめ|止め)(?=ないで|ては|ちゃ|ても|たら|ると)");
 
     /** Nepali only (Vietnamese reads these right): what is left open or shut, 〜ないようにしてください, giving up a medicine. */
     static String forNepali(String ja) {
@@ -97,10 +97,11 @@ final class JaRequests {
 
     // 立たないで待っていてください: "stand and wait" (Vietnamese), "wait without having put to stand" (Nepali); as two requests right in 13 of 13.
     // Not 一人で行かないで待って, 食べないで待って: right as they are, and "wait alone" in two
-    private static final Pattern WAIT = Patterns.of("(?:(?<=まで)、)?((?:(?:ベッド|車(?:いす|イス|椅子)|椅子|いす|イス|布団|ふとん|ソファー?|トイレ|便座|便器|台|階段|そこ|ここ|席|床)から)?(?:勝手に|急に)?"
+    private static final Pattern WAIT = Patterns.of("(?:(?<=まで)、)?(?<![にを])((?:(?:ベッド|車(?:いす|イス|椅子)|椅子|いす|イス|布団|ふとん|ソファー?|トイレ|便座|便器|台|階段|そこ|ここ|席|床)から)?(?:勝手に|急に)?"
             + "(?:立た|立ち上がら|動か|降り|おり|下り|起き上がら|起き))ないで、?(?:そのまま|じっと)?、?"
             + "((?:(?:ここ|そこ)で|座って|横になって)?(?:待って(?:(?:い)?て)?(?:(?:(?:くだ|下)さい|もらえま(?:すか|せんか)|いただけま(?:すか|せんか)|頂けま(?:すか|せんか))|(?=ね?(?:[。！!]|$)))|お待ち(?:くだ|下)さい))(ね)?([。！!？?]|$)");
 
+    // 待っていてもらえますか gets 立たないでください, too: 立たないでもらえますか came out as "could you stop there" (Vietnamese)
     private static String waitFirst(String ja) {
         return WAIT.matcher(ja).replaceAll(m -> Matcher.quoteReplacement(m.group(2) + (m.group(3) == null ? "" : "ね") + (m.group(4).isEmpty() ? "。" : m.group(4))
                 + m.group(1) + "ないで" + (m.group(2).endsWith("て") ? "" : "ください") + (m.group(3) == null ? "" : "ね") + "。"));
