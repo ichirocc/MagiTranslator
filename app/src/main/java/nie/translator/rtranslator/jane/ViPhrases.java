@@ -12,7 +12,7 @@ import java.util.Map;
  * apart), is answered at once instead of by Gemini Nano or HY-MT. Plain Java.
  */
 public final class ViPhrases {
-    private final Map<String, String> jaVi = new HashMap<>();
+    private final Map<String, String> jaVi = new HashMap<>(), jaViUsual = new HashMap<>();   // as written, in the usual spelling
     private int duplicates = 0;
 
     /** lines "japanese TAB vietnamese"; # comments and blank lines skipped; the first of two equal keys is kept */
@@ -31,6 +31,7 @@ public final class ViPhrases {
             String k = PhraseBook.keyJa(ja);
             if (p.jaVi.containsKey(k)) p.duplicates++;
             else p.jaVi.put(k, vi);
+            p.jaViUsual.putIfAbsent(PhraseBook.phraseKey(ja), vi);
         }
         return p;
     }
@@ -39,6 +40,8 @@ public final class ViPhrases {
     public String lookupJaVi(String ja) {
         if (ja == null || ja.trim().isEmpty()) return null;
         String hit = jaVi.get(PhraseBook.keyJa(ja));
+        if (hit == null) hit = jaViUsual.get(PhraseBook.phraseKey(ja));
+        if (hit == null) hit = PhraseBook.greeting(ja, this::lookupJaVi, ". ");
         //magi.405 (setting countingFix): counting aloud (八十三五, 九五) in digits, not by the model (835, 95)
         return hit != null || !countingFix ? hit : CountingNumbers.toVi(ja);
     }

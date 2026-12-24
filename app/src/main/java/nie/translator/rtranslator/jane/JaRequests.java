@@ -47,9 +47,24 @@ final class JaRequests {
     private static final Pattern BATHE = Pattern.compile("(?<=さん|くん|君|様|さま)のお風呂の介助をお願い(?:します|いたします|致します)");
     private static final Pattern FEED = Pattern.compile("(?<=さん|くん|君|様|さま)の(?:お?食事|ご飯|(?:朝|昼|夕|晩)(?:ご飯|食))をお願い(?=し|いた|致)");
 
-    /** Vietnamese only (Nepali reads these right): the one who acts in an offer, "let us", warnings with ないと, whom to help. */
+    // 上着を脱いでもかまいません, 薬をやめても大丈夫です: read as "no need to take it off", "no need to stop"; with いいですよ right
+    private static final Pattern MAY_TAKE_OFF = Pattern.compile("(?<=(?:外し|はずし|脱い|ぬい|取っ|やめ|止め|中止し|仕事を休ん)[てで]も)(?<![歳年]を取っても)(?:(?:かまいません|構いません|かまわないです|構わないです|大丈夫です)よ?(?=ね?(?:[。！!]|$))"
+            + "|(?:かまわない|構わない|大丈夫だ?)(?=よね?(?:[。！!]|$)))");
+    private static final Pattern STOP_IT = Pattern.compile("(?<=薬|リハビリ)をやめても(?=いい)");
+    // 帰ってもいいです: you may go home; without よ read as "I may" (10 of 20). 休んでもいい, お風呂に入ってもいい alone came out broken
+    private static final Pattern YOU_MAY = Pattern.compile("(?<=(?:て|[んい]で)も)(?<!くても|とっても)いいです(?=[。！!]|$)"), SELF = Pattern.compile("私|僕|俺|わたし|ぼく|自分");
+    private static final Pattern REST = Pattern.compile("((?:^|(?<=[。、！!？?\\s]|少し|ちょっと))休んでも|(?:^|(?<=[。！!？?\\s]))お風呂に入っても)いい(?:です)?(?=よ|ね|[。！!]|$)");
+    // 10分くらい遅れても大丈夫です: read as "ten minutes less"
+    private static final Pattern LATE = Pattern.compile("((?:^|(?<=[。、！!？?\\s]|明日は|今日は|くらい|ぐらい|ほど|[分間]))(?:(?:少し|ちょっと)(?:くらい|ぐらい)?)?遅れて)も(?=いい|大丈夫|かまいません|構いません|かまわない)");
+
+    /** Vietnamese only (Nepali reads these right): the one who acts in an offer, "let us", warnings with ないと, whom to help, what one may do. */
     static String forVietnamese(String ja) {
         String t = ja.contains("ましょ") ? OFFER.matcher(TOGETHER.matcher(ja).replaceAll(m -> m.group().endsWith("？") || m.group().endsWith("?") ? "ましょう。" : "ましょう")).replaceAll("私が") : ja;
+        if (t.contains("ても") || t.contains("でも")) {
+            t = MAY_TAKE_OFF.matcher(t).replaceAll(m -> m.group().endsWith("い") || m.group().endsWith("大丈夫") || m.group().endsWith("だ") ? "いい" : "いいですよ");
+            t = REST.matcher(LATE.matcher(STOP_IT.matcher(t).replaceAll("を中止しても")).replaceAll("$1来ても")).replaceAll("$1かまいません");
+            if (!SELF.matcher(t).find()) t = YOU_MAY.matcher(t).replaceAll("いいですよ");
+        }
         if (t.contains("お願い")) t = FEED.matcher(BATHE.matcher(t).replaceAll("をお風呂に入れてください")).replaceAll("の食事介助をお願い");
         return t.contains("早く") || t.contains("気を") ? WARNING.matcher(t).replaceAll("なかったら") : t;
     }

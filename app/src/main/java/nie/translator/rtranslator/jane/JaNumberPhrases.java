@@ -54,7 +54,7 @@ public final class JaNumberPhrases {
         String t = apply(ja);
         if (t == null || t.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true"))) return t;
         try {
-            return JaRequests.forVietnamese(t);
+            return JaSubject.add(JaRequests.forVietnamese(t), null, null);
         } catch (RuntimeException e) {
             return t;
         }

@@ -103,7 +103,8 @@ public final class HintWords {
             Matcher m = w.in(work);
             if (!m.find()) continue;
             at.add(new int[]{m.start(), found.size()});
-            found.add(Glossary.Term.hint(t.substring(m.start(), m.end()), w.target));   //magi.433: as written
+            String said = t.substring(m.start(), m.end());   //magi.433: as written
+            found.add(Glossary.Term.hint(said, tgt.equals("ne") ? NeVerbHint.fit(t, said, w.target) : w.target));
             do blank(work, m.start(), m.end()); while (m.find());
         }
         if (found.isEmpty()) return terms;

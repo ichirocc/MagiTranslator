@@ -54,7 +54,7 @@ public final class NegRequest {
 
     /** The last verb and a second negation, "need not", or नगर्नुहोस् beside another verb (नखोल्नु हुँदैन, खानु नपर्छ, उठ्नु नगर्नुहोस्). */
     private static final Pattern NE_NOT_NOT = Pattern.compile("(?:^|(?<=\\s))([\\u0900-\\u0963]+)नु\\s?(?:कृपया\\s)?"
-            + "(हुँदैन|हुदैन|हुन्न|नहुन्छ|नहुनुहोस्|नहोस्|नपर्छ|नपर्नुहोस्|नगर्नुहोस्|नगर्नुहोला|नगर्नु)(?=(?:\\s+(?:है|न|नि|कृपया))?\\s*$)");
+            + "(हुँदैन|हुदैन|हुन्न|नहुन्छ|नहुनेछ|नहुनुहोस्|नहोस्|नपर्छ|नपर्नुहोस्|नगर्नुहोस्|नगर्नुहोला|नगर्नु)(?=(?:\\s+(?:है|न|नि|कृपया))?\\s*$)");
 
     /** नबन्द गर्नु: the noun before गर्नु carries the negation. */
     private static final Pattern NE_LAST_WORD = Pattern.compile("([\\u0900-\\u0963]+)(\\s+)$");
@@ -66,6 +66,19 @@ public final class NegRequest {
 
     /** 〜ないようにしてください: only for a second negation in the Nepali ({@link #plain}); 転ばないように気をつけて is no such request. */
     private static final Pattern JA_SO_AS_NOT = Pattern.compile("ないように(?:して|お願い)");
+
+    private static final String FINE = "(?:いい|良い|よい|かまいません|構いません|かまわない|構わない|大丈夫)(?:です|から|よ|ね|な)*[。！!\\s]*$";
+    /** 〜てもいいです: you may; 〜なくてもいいです: you need not. */
+    private static final Pattern JA_MAY = Pattern.compile("(?<!なく)[てで]も" + FINE), JA_NEED_NOT = Pattern.compile("なくても?" + FINE);
+    /** The last verb and "must not" (हुँदैन) or "need not" (पर्दैन). */
+    private static final Pattern NE_LAST_NOT = Pattern.compile("(?:^|(?<=\\s))([\\u0900-\\u0963]+)नु\\s?(हुँदैन|हुदैन|हुन्न|नहुन्छ|पर्दैन|नपर्छ)(?=(?:\\s+(?:है|न|नि))?[।.!\\s]*$)");
+
+    /** Something else is said besides the permission: お酒はだめですが、水は飲んでもいいです. The last "must not" may belong to that, and a ban must never
+     *  become a permission. */
+    private static final Pattern JA_MORE = Pattern.compile("だめ|ダメ|駄目|いけ(?:ない|ません|なく)|な(?:らない|りません)|ないで|禁止|でき(?:ない|ません)|控え|避け|やめて(?:[、,]|くだ|下さ|おい)|以外|しか|ただ|けど|けれど|のに|でも[、,]|(?<=[ぁ-ん])が[、,\\s]"
+            + "|ない(?:です)?(?:[。、,]|が|し)|ません"), JA_FREE = Pattern.compile("(?:なくても?|[てで]も)" + FINE);
+    private static final Pattern NE_MORE = Pattern.compile("(?:^|\\s)(?:तर|किनभने|बरु|नत्र)(?=\\s)|[,;।!?]|हुन्छ|सकिन्छ|सक्छ|मिल्छ|पाइन्छ|पर्छ|हुँदैन|हुन्न|पर्दैन|नुहोस्");
+    private static final Pattern NE_YES = Pattern.compile("^(?:हो|हजुर|अँ|होइन|हुन्छ|ठीक छ|ठिक छ|अहँ)[,।!]\\s*");
 
     /** The Japanese asks the listener not to do something. */
     public static boolean jaAsksNotTo(String ja) {
@@ -100,10 +113,12 @@ public final class NegRequest {
      * (謝らないでください -> माफी माग्नुहोला न; with and without examples alike): when the Japanese asks not to and the
      * Nepali does not, a final request with that particle is made the negative request (माफी नमाग्नुहोस्, नछुनुहोस्).
      * Two negations, and "need not", are made the plain negative request ({@link #plain}).
+     * "You may" and "you need not" that came out as the opposite are put right ({@link #free}).
      * Null when there is nothing to change.
      */
     public static String repair(String ja, String ne) {
-        if (ne == null || !jaAsksNotTo(ja) && (ja == null || !JA_SO_AS_NOT.matcher(ja).find())) return null;
+        if (ne == null || ja == null) return null;
+        if (!jaAsksNotTo(ja) && !JA_SO_AS_NOT.matcher(ja).find()) return free(ja, ne);
         List<String> j = sentences(ja), n = sentences(ne);
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < n.size(); i++) {
@@ -119,6 +134,19 @@ public final class NegRequest {
         return lost(ja, out) ? null : out;
     }
 
+    /** 忘れてもいいですよ: बिर्सिनु हुँदैन (you must not forget) -> बिर्सिन सक्नुहुन्छ; 全部食べなくてもいいです: सबै नखानु पर्दैन (you need not
+     *  leave it), सबै खानु हुँदैन -> सबै खानु पर्दैन. Null when there is nothing to change, or when more than that is said ({@link #JA_MORE}). */
+    private static String free(String ja, String ne) {
+        Matcher m = NE_LAST_NOT.matcher(ne);
+        if (!m.find() || JA_MORE.matcher(JA_FREE.matcher(ja).replaceFirst("")).find() ||
+                 NE_MORE.matcher(NE_YES.matcher(ne.substring(0, m.start())).replaceFirst("")).find()) return null;
+        String verb = m.group(1);
+        boolean needNot = m.group(2).endsWith("पर्दैन") || m.group(2).endsWith("पर्छ");
+        if (!needNot && JA_MAY.matcher(ja).find()) return ne.substring(0, m.start()) + verb + "न सक्नुहुन्छ" + ne.substring(m.end());
+        if (needNot && !negated(verb) || !JA_NEED_NOT.matcher(ja).find()) return null;
+        return ne.substring(0, m.start()) + (negated(verb) ? verb.substring(1) : verb) + "नु पर्दैन" + ne.substring(m.end());
+    }
+
     private static List<String> sentences(String text) {
         List<String> out = new ArrayList<>();
         Matcher m = SENTENCE.matcher(text);
@@ -127,15 +155,15 @@ public final class NegRequest {
     }
 
     /** झ्याल नखोल्नु हुँदैन -> झ्याल नखोल्नुहोस्, ढोका नबन्द गर्नु नहुन्छ -> ढोका बन्द नगर्नुहोस्, यहाँ खानु नपर्छ -> यहाँ नखानुहोस्; one
-     *  negation (खानु हुँदैन, चिन्ता नगर्नुहोस्) stays, only नहुन्छ is written हुँदैन. */
+     *  negation (खानु हुँदैन, चिन्ता नगर्नुहोस्) stays, only नहुन्छ, नहुनेछ are written हुँदैन. */
     private static String plain(String ja, String ne) {
         if (!JA_NOT_TO_END.matcher(ja.replaceFirst("[。！!\\s]*$", "")).find()) return ne;
         String end = ne.replaceFirst("[।?？!！.\\s]*$", ""), stop = ne.substring(end.length());
         Matcher m = NE_NOT_NOT.matcher(end);
         if (!m.find()) return NE_NOT_NOUN.matcher(end).replaceFirst("$1$2न$3") + stop;
         String before = end.substring(0, m.start()), verb = m.group(1), after = end.substring(m.end()) + stop;
-        boolean mustNot = m.group(2).startsWith("हु") || m.group(2).equals("नहुन्छ");
-        String one = m.group(2).equals("नहुन्छ") ? end.substring(0, m.start(2)) + "हुँदैन" + after : ne;
+        boolean odd = m.group(2).equals("नहुन्छ") || m.group(2).equals("नहुनेछ"), mustNot = m.group(2).startsWith("हु") || odd;
+        String one = odd ? end.substring(0, m.start(2)) + "हुँदैन" + after : ne;
         if (verb.equals("गर्")) {
             Matcher noun = NE_LAST_WORD.matcher(before);
             if (noun.find() && negated(noun.group(1))) before = before.substring(0, noun.start()) + noun.group(1).substring(1) + noun.group(2);

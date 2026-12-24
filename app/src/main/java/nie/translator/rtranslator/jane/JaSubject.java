@@ -1,0 +1,124 @@
+package nie.translator.rtranslator.jane;
+
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * 私は, written in for the translation model where a Japanese speaker leaves himself out and the model then says "you" (everyday talk,
+ * RealPersonaChat, 2026-12-24). Only what the model reads; the history keeps what was said.
+ * <ul>
+ *   <li>the answer to a question about the listener: 何を食べましたか？ 担々麺を食べました came out as "you ate" in 10 of 80 answers (Nepali has
+ *       one verb form for each person, and the model copied the one of the question); with 私は 79 of 80 are right;</li>
+ *   <li>what one likes, and what one has seen, eaten ... before: ドナルド大好きです came out as "Donald loves me", 好きですよ as "you like".</li>
+ * </ul>
+ * Not when somebody is named, nor when the talk is about somebody else (a resident: 田中さんは食べましたか？ 食べました).
+ */
+final class JaSubject {
+    private JaSubject() {}
+
+    private static final String PERSON = "(?:彼女?|(?<!たく)さん(?!ま|ぽ|ざん|ご)|さま|(?<![仕模同多異一])様(?![子々式相])|ちゃん|くん|君|先生|母|父|(?<!両)親(?!切|子|指|し|近|戚)|両親|氏(?!名)|兄弟?|弟|姉妹?|妹|夫|妻|主人|旦那|嫁|家内|息子|娘|子ども|子供|こども|赤ちゃん|孫|祖父母?|祖母"
+            + "|友達|友人|知人|家族|同僚|上司|部下|後輩|先輩|社長|店長|客|者|スタッフ|職員|看護師|医師|みんな|みな|皆|誰|(?<![一二三四五六1-9])人(?!気|参|生|形|工|口|種|事|混|並|見知|的)|(?<=この|その|あの)方)";
+    /** somebody is named as the one spoken of, or the speaker says 私 */
+    private static final Pattern SOMEBODY = Pattern.compile("私|わたし|あたし|僕|ぼく|俺|おれ|自分|我々|われわれ|我が|弊社|当社|うち(?=は|が|も|の)|あなた|お前|" + PERSON + "(?:たち|達|ら)?(?:は|が|も|って|、|こそ|だけ)");
+    private static final Pattern SOMEONE_ELSE = Pattern.compile("あなた|お前|" + PERSON + "(?:たち|達|ら)?(?:は|が|も|って|、|こそ|だけ)");
+    private static final Pattern OTHERS = Pattern.compile(PERSON);
+    /** the question is about somebody: 田中さんは何を食べましたか？, お子さんはもう寝ましたか？ (his name may be the listener's own: then the sentence stays as it is) */
+    private static final Pattern ASKED_ABOUT = Pattern.compile(PERSON + "(?:たち|達|ら)?(?:は|が|も|って|、|こそ|だけ|の(?:具合|調子|体調|様子|容体|容態))");
+    /** the words before the sentence proper: はい、 / いえ、 / そうですね。 / もうご覧になったとは思うんですが、 */
+    private static final Pattern LEAD = Pattern.compile("^(?:(?:はい|いいえ|いえいえ|いえ|いやいや|いや|うんうん|うん|ううん|ええ|えっと|え|あの|あらあら|あら|ああ|あっ|あ|おお|おっ|お|わあ|わぁ|へえ|へぇ|まあ|もちろん|実は|じつは|でも|だけど|だから|それで|あと|ちなみに|そう(?:なん)?(?:です|だ)(?:よね|よ|ね|か)?|(?:です|だ)よね|それから|そして|あとは|やっぱり|やはり|なるほど|確かに|たしかに|そうだな|うーん|んー?)"
+            + "[ー～〜~っぁあ]*[、，,。！!…\\s]+|(?:はい|いいえ|いえ|うん|もちろん|実は|でも|確かに|たしかに)(?=[\\p{IsHan}\\p{IsKatakana}])"
+            + "|(?:でも(?!い[いか])|それから|そして|あとは|(?:です|だ)よね[ー～〜]+|いや[ー～〜]+)"
+            // もうご覧になったとは思うんですが、: this part is about the listener
+            + "|[^。、！？]{2,30}(?:、[^。、！？]{2,30})?と(?:は|も)?思(?:うん(?:です|だ)|います|う)(?:が|けど|けれど)[、，])*");
+    private static final String END = "(?:よ|ね|けど|が|ので|から|し|な|なあ|なぁ|わ|んです|んですよ|んですけど|んですが|んだ|んだよ|[ー～〜っ])*[。！!…♪\\s]*$";
+    private static final String END_FIRM = "(?:よ|けど|が|ので|から|し|んです|んですよ|んですけど|んですが|んだ|んだよ|[ー～〜っ])*[。！!…♪\\s]*$";
+    /** 大好きです, 苦手なんです, 嫌いではないです; 好きですね (which may be said of the listener) only after a question */
+    private static final String LIKE = "(?:大好き|好き|苦手|大嫌い|嫌い|きらい)(?:(?:じゃ|では)(?:ない|ありません))?(?:です|でした|なんです|なんですよ|なんですけど|だ|だった|なんだ|なのです)?";
+    private static final Pattern LIKES = Pattern.compile("(?<!物|もの)" + LIKE + END_FIRM), LIKES_ASKED = Pattern.compile("(?<!物|もの)" + LIKE + END);
+    /** 見たことがあります, 聞いたことないです: of everyday things; 転んだことがあります may be said of the one in care */
+    private static final Pattern ONCE = Pattern.compile("(?:見|観|聞い|食べ|行っ|読ん|会っ|やっ|し|使っ|乗っ|作っ|買っ|習っ|住ん|泊まっ|登っ|遊ん|飼っ|弾い)(?:た|だ)(?:こと|事)(?:が|は|も)?(?:ある|あります|ない|ないです|ありません|なかったです|ありませんでした|あった|ありました)" + END_FIRM);
+    private static final Pattern CARE = Pattern.compile("薬|手術|入院|骨折|転|倒れ|注射|点滴|病|怪我|けが|検査|診察|施設|デイ");
+
+    private static final String NOUNS = "仕事|勉強|運動|散歩|料理|掃除|洗濯|旅行|電話|練習|参加|結婚|引っ越し|引越し|買い物|昼寝|寝坊|夜更かし|外食|自炊|ダイエット|ジョギング|ランニング|ウォーキング|筋トレ|読書|ゲーム|バイト|アルバイト|残業|留学|卒業|就職|転職|退職"
+            + "|予約|注文|準備|用意|休憩|食事|釣り|登山|キャンプ|ドライブ|水泳|ヨガ|テニス|サッカー|野球|応援|貯金|節約|花見";
+    /** what one does oneself, as a statement: 食べました, 寝てます, 習ってました, 弾けますよ, 仕事をしています */
+    private static final Pattern DOES = Pattern.compile("(?:(?:(?:食べ|寝|起き|見|観|着|始め|続け|やめ|辞め|出かけ|でかけ|済ませ|入れ|忘れ|覚え|借り|過ぎ|すぎ|食べられ|見られ|弾け|行け|飲め|読め|話せ|泳げ|作れ|乗れ|使え|歌え)"
+            + "|(?:飲|読|休|住|遊|頼|楽し)み|(?:書|聞|聴|歩|泳|働|弾|行|動|磨)き|(?:買|会|使|習|歌|飼|通|洗|もら)い|(?:作|帰|走|撮|乗|踊|やり|頑張|戻|泊ま|入|座|釣|登)り?|やり|過ごし|話し|出し|探し|(?:" + NOUNS + ")(?:を|は|も)?し|(?<=[をはもにで日回])し"
+            + ")(?:ます|ました|ません|ませんでした|たいです|たい)"
+            + "|(?:(?:食べ|寝|起き|見|観|着|始め|続け|やめ|辞め|出かけ|でかけ|済ませ|忘れ|覚え|借り)て|(?:飲ん|読ん|休ん|住ん|遊ん|頼ん|楽しん|泳い)で|(?:書い|聞い|聴い|歩い|働い|弾い|行っ|磨い|買っ|会っ|使っ|習っ|歌っ|飼っ|通っ|洗っ|もらっ|作っ|帰っ|走っ|撮っ|乗っ|踊っ|やっ|頑張っ|こもっ|泊まっ|過ごし|話し|出し|探し"
+            + "|(?:" + NOUNS + ")(?:を|は|も)?し|(?<=[をはもにで日回])し)て)(?:い)?(?:ます|ました|ません|ませんでした|る|た|ない|なかった)"
+            + "|(?:(?:食べ|寝|起き|見|観|着|出かけ|でかけ|忘れ|覚え|食べられ|見られ|弾け|行け|飲め|読め|話せ|泳げ|作れ|乗れ|使え|歌え)|(?:飲|読|休|住|遊|頼|楽し)ま|(?:書|聞|聴|歩|泳|働|弾|行|動|磨)か|(?:買|会|使|習|歌|飼|通|洗|もら)わ"
+            + "|(?:作|帰|走|撮|乗|踊|や|頑張|戻|泊ま|入|座|釣|登)ら|(?:過ご|話|出|探)さ|(?:" + NOUNS + ")(?:を|は|も)?し|(?<=[をはもにで日回])し|(?<=全然|全く|まったく|ほとんど|あまり|あんまり|めったに|滅多に)し)な(?:い|かった)(?:ん)?です"
+            + "|(?:食べ|寝|起き|見|観|出かけ|済ませ|忘れ|行っ|買っ|会っ|使っ|習っ|作っ|帰っ|走っ|撮っ|乗っ|やっ|泊まっ|過ごし|話し|(?:" + NOUNS + ")(?:を|は|も)?し)た|(?:飲ん|読ん|休ん|遊ん)だ)" + END);
+    /** said by somebody else, done for or to somebody, a guess */
+    private static final Pattern NOT_MINE = Pattern.compile("^(?:なの)?かな|くれ|くださ|下さ|いただけ|もらえ|られま|されま|られて|されて|らしい|みたい|(?<!^)そうです(?=よ|[。！!]|$)|でしょ|だろ|かも|って言|と言|んですか|ますか|ですか|ましたか|ましょう|[？?]");
+    /** as a newspaper writes: 国連はその国を非難したことがある */
+    private static final Pattern WRITTEN = Pattern.compile("(?<![でにとらま])は[^。]*[をと][^。]*(?:(?:こと|事)(?:が|は|も)?(?:ある|ない|あった|なかった)|(?:好き|嫌い|苦手)だ(?:った)?)。?\\s*$");
+    private static final Pattern SUBJECT = Pattern.compile("が(?![、。！!…\\s]|$)|(?:犬|猫|ペット|鳥)(?:は|も)");
+
+    /** 6時ごろ起きますかね: what one does, said softly */
+    private static final Pattern SOFTLY = Pattern.compile("(?<=ます)かね(?=[ー～〜。！!…\\s]*$)");
+
+    /** 元気です。あなたは？: the question back at the end (one utterance in 500 of everyday talk) */
+    private static final Pattern BACK = Pattern.compile("(?<=[。！？!?…])\\s?(?:ちなみに、?)?(?:あなた|そちら|そっち)は？$");
+    static final String AND_YOU = "तपाईं नि?";
+
+    // the question in Nepali: to the listener, or an honorific verb and nobody named
+    private static final Pattern TO_YOU = Pattern.compile("तपाईं|तपाई|तपाइँ|हजुर(?!आमा|बा|बु)|तिमी|तिम्रो");
+    private static final Pattern HONORIFIC = Pattern.compile("नु(?:हुन्छ|हुन्न|भयो|भएको|भएन|हुन्थ्यो|हुनेछ|भएर)");
+    private static final Pattern OF_OTHERS = Pattern.compile("उहाँ|वहाँ|उनी|उनले|उनको|उनलाई|यिनी|बिरामी|छोरा|छोरी|श्रीमान|श्रीमती|बुवा|बुबा|आमा|दाजु|दाइ|दाई|भाइ|दिदी|बहिनी|साथी|डाक्टर|नर्स|मान्छे|मानिस|बच्चा|परिवार|कसले|कसलाई|जना|सान(?=ले|लाई|को|[^\\u0900-\\u097F]|$)|जी(?=\\s|ले|लाई)|हरू");
+
+    /**
+     * {@code ja} for the model. {@code q}: the Japanese of the question the other speaker just asked, or null; {@code turns}: the conversation,
+     * oldest first ({japanese, nepali}), with that question as its last turn.
+     */
+    static String add(String ja, String q, List<String[]> turns) {
+        if (ja == null || ja.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.jaSubject", "true")) || SOMEBODY.matcher(ja).find()) return ja;
+        int n = turns == null ? 0 : turns.size() - (q == null ? 0 : 1);
+        boolean others = false;   // the last two turns spoke of somebody else
+        for (int i = Math.max(0, n - 2); i < n; i++) others |= OTHERS.matcher(turns.get(i)[0]).find();
+        if (q != null) {
+            if (n < 0 || !turns.get(n)[0].equals(q)) return ja;   // the question was not kept: whom it asked about is not known
+            String ne = turns.get(n)[1];
+            if (ASKED_ABOUT.matcher(q).find()) return ja;
+            if (OF_OTHERS.matcher(ne).find() || !TO_YOU.matcher(ne).find() && (others || !HONORIFIC.matcher(ne).find())) return ja;
+        } else if (others) return ja;
+        int from = 0;
+        for (String s : ja.split("(?<=[。！!？?])")) {
+            String said = q == null ? s : SOFTLY.matcher(s).replaceFirst("ね");
+            if (says(said, q != null)) {
+                Matcher lead = LEAD.matcher(said);
+                int at = lead.find() ? lead.end() : 0;
+                return ja.substring(0, from) + said.substring(0, at) + "私は" + said.substring(at) + ja.substring(from + s.length());
+            }
+            from += s.length();
+        }
+        return ja;
+    }
+
+    /**
+     * {@code ja} without the question back at its end. The model read 元気です。あなたは？ as "where are you?", "who are you?" (half of 14 answers); with
+     * a hint it sometimes left the question out. So it translates the rest alone, and {@link #AND_YOU} is written after its answer.
+     */
+    static String withoutBack(String ja) {
+        return Boolean.parseBoolean(System.getProperty("jane.jaSubject", "true")) ? BACK.matcher(ja).replaceFirst("") : ja;
+    }
+
+    /** whether the sentence of {@code ja} around the index {@code at} names somebody other than the speaker as the one who acts */
+    static boolean someoneElse(String ja, int at) {
+        int from = 0;
+        for (String s : ja.split("(?<=[。！!？?])")) {
+            if (at < from + s.length()) return SOMEONE_ELSE.matcher(s).find();
+            from += s.length();
+        }
+        return false;
+    }
+
+    private static boolean says(String s, boolean asked) {
+        if (NOT_MINE.matcher(s).find() || WRITTEN.matcher(s).find()) return false;
+        if ((asked ? LIKES_ASKED : LIKES).matcher(s).find()) return true;
+        if (ONCE.matcher(s).find() && !CARE.matcher(s).find()) return true;
+        return asked && !SUBJECT.matcher(s).find() && DOES.matcher(s).find();
+    }
+}

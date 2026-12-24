@@ -50,6 +50,7 @@ final class PersonNames {
     }
 
     private static final Map<String, String> KANA = new HashMap<>(), OWN = new HashMap<>();   // neमिना -> ミナ; the other way round, without ー
+    private static final List<String> VIETNAMESE = new ArrayList<>();
     private static volatile Map<String, Rule[]> rules;   // "ne", "vi"
 
     /** {@code terms} and the names of {@code text}; {@code terms} itself when there is none. */
@@ -121,6 +122,12 @@ final class PersonNames {
         return w.length == 1 ? given != null ? given : last : w.length == 2 && given != null && last != null ? given + "・" + last : null;
     }
 
+    /** the Vietnamese given names, as they are written (with a capital) */
+    static List<String> vietnamese() {
+        rules();
+        return new ArrayList<>(VIETNAMESE);
+    }
+
     private static String name(Matcher m) { return m.group("name") == null ? m.group("family") : m.group("name"); }
 
     private static Map<String, Rule[]> rules() {
@@ -177,6 +184,7 @@ final class PersonNames {
                 new Rule(START + "(?<name>(?!))?(?<family>" + any(sureFamily) + ")(?=" + CASE + END + "[^।.!?]*नु(?:हुन्छ|हुन्न|हुँदै|भयो|भएको|भएन|होस्))", "さん"),
                 new Rule(START + "(?<name>(?!))?(?<family>" + any(sureFamily) + ")(?=" + CASE + END + ")", ""),
         });
+        VIETNAMESE.addAll(vi);
         // chị Thanh Mai, not the first part of a word: Quân đội (army), Nam tước (baron)
         String viName = "(?!(?:" + any(words) + ")(?!\\p{L}))(?<name>" + any(vi) + ")(?: (?<family>" + any(vi) + "))?";
         out.put("vi", new Rule[]{

@@ -51,12 +51,15 @@ public final class UserDictionary {
     public static final int MAX_FIELD_CHARS = 400;
     public static final String JA_TO_NE_ONLY = "ja>ne";
     public static final String NE_TO_JA_ONLY = "ne>ja";
+    /** as ja>ne, and for the whole sentence only: never shown to the model as an example of a similar one. For the built-in table; the app
+     *  does not write it into a file of the user, where a version before magi.453 would refuse the line */
+    public static final String JA_TO_NE_WHOLE = "ja>ne=";
 
     public static final class Entry {
         public final String source, target;
-        public final boolean jaToNeOnly, neToJaOnly;
-        Entry(String source, String target, boolean jaToNeOnly, boolean neToJaOnly) {
-            this.source = source; this.target = target; this.jaToNeOnly = jaToNeOnly; this.neToJaOnly = neToJaOnly;
+        public final boolean jaToNeOnly, neToJaOnly, wholeOnly;
+        Entry(String source, String target, boolean jaToNeOnly, boolean neToJaOnly, boolean wholeOnly) {
+            this.source = source; this.target = target; this.jaToNeOnly = jaToNeOnly; this.neToJaOnly = neToJaOnly; this.wholeOnly = wholeOnly;
         }
         /** a ne>ja line is keyed by its Nepali side, so it may share its Japanese with a two-way line */
         String key() { return neToJaOnly ? "ne\u0000" + target : source; }
@@ -110,23 +113,24 @@ public final class UserDictionary {
     static Entry entry(Kind kind, String line) {
         if (kind == Kind.ASR_PRIORITY) {   //magi.350: one Japanese word a line (text after a tab is a note)
             String w = clean(line.split("\t", -1)[0]);
-            return w == null || hasDevanagari(w) ? null : new Entry(w, "", false, false);
+            return w == null || hasDevanagari(w) ? null : new Entry(w, "", false, false, false);
         }
         String[] c = line.split("\t", -1);
         if (c.length < 2 || c.length > 3) return null;
         String a = clean(c[0]), b = clean(c[1]);
         if (a == null || b == null) return null;
-        boolean jaNeOnly = false, neJaOnly = false;
+        boolean jaNeOnly = false, neJaOnly = false, whole = false;
         if (c.length == 3) {
             String flag = c[2].trim();
-            if (kind != Kind.PHRASES || !(flag.isEmpty() || JA_TO_NE_ONLY.equals(flag) || NE_TO_JA_ONLY.equals(flag))) return null;
-            jaNeOnly = JA_TO_NE_ONLY.equals(flag);
+            whole = JA_TO_NE_WHOLE.equals(flag);
+            if (kind != Kind.PHRASES || !(flag.isEmpty() || whole || JA_TO_NE_ONLY.equals(flag) || NE_TO_JA_ONLY.equals(flag))) return null;
+            jaNeOnly = whole || JA_TO_NE_ONLY.equals(flag);
             neJaOnly = NE_TO_JA_ONLY.equals(flag);
         }
         // the Japanese side must not be Devanagari and the Nepali side must be (catches swapped columns)
         String ja = kind == Kind.NE_JA_TERMS ? b : a, ne = kind == Kind.NE_JA_TERMS ? a : b;
         if (hasDevanagari(ja) || !hasDevanagari(ne)) return null;
-        return new Entry(a, b, jaNeOnly, neJaOnly);
+        return new Entry(a, b, jaNeOnly, neJaOnly, whole);
     }
 
     private static String clean(String s) {
@@ -150,7 +154,7 @@ public final class UserDictionary {
             switch (p.kind) {
                 case JA_NE_TERMS: glossary.putUser(e.source, e.target); break;
                 case NE_JA_TERMS: glossary.putUserReverse(e.source, e.target); break;
-                case PHRASES: phrases.add(e.source, e.target, e.jaToNeOnly, e.neToJaOnly); break;
+                case PHRASES: phrases.add(e.source, e.target, e.jaToNeOnly, e.neToJaOnly, !e.wholeOnly); break;
                 case ASR_PRIORITY: break;   // for the speech recognizer only (Translator reads the entries)
             }
         }

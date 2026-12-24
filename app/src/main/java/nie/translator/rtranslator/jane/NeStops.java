@@ -1,6 +1,7 @@
 package nie.translator.rtranslator.jane;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -47,15 +48,71 @@ final class NeStops {
     private static final Pattern WHETHER = Pattern.compile("(?<!\\S)(?=(\\S))" + VERB + "\\s+(?:\\1\\S*(?:[एे]न|न्न|दैन)|छैन|भएन|हुन्न)(?:न्)?(?!\\S)");
     private static final Pattern POLITE_REQUEST = Pattern.compile("नु(?:होस्?|स्)");
 
+    // A long speech in one breath. PlamoTranslator cuts a text of more than 150 letters at a space, in the middle of a phrase, and in one piece the model
+    // repeats itself. So from this many words on every finite verb is a stop, unless the next word belongs to it or a piece gets too short to be read alone
+    private static final int LONG = 22, SHORTEST = 3;
+    private static final Pattern FINITE = Pattern.compile("छ|छन्|छिन्|छैन|छैनन्|छु|छौ|छौँ|छौं|हो|होइन|हैन|हुन्|होइनन्|हुँ|हौं|हौँ|थियो|थिए|थिइन्|थिएन|थिएनन्|थिएँ|भयो|भएन|भएँ|गएन|गएँ|गयो|आयो|आएँ|रह्यो|गरिन्"
+            + "|" + D + "+(?:्छ|न्छ|ँछ|ंछ|्दछ|्छन्|न्छन्|ँछन्|ंछन्|्दछन्|दैछ|दैछन्|्छु|न्छु|ँछु|ंछु|दैछु|्छौ|न्छौ|दैन|दैनन्|्दिन|ँदिन|ंदिन|्यो|्\\u200d?यो|ियो|इयो|थ्यो|्थे|थिइन्"
+            + "|नेछ|नेछन्|नेछु|[एे]छ|[एे]नन्|रेन|गेन|(?:ा|ि)एन|इनँ|िनँ|(?:र|ल|िद|इद|ख|स|ठ|ढ)ें|(?:र|ल|ख|स|ठ|ढ)ेँ|ाएँ|िएँ|्थे[ँं]|(?:छ|्\\u200d?य|न्थ|नेछ|नेछैन)ौ[ँं]|[ािो]औ[ँं]|(?:ौ[ँं]|ुँ)ला"
+            + "|नु(?:होस्?|भयो|हुन्छ|हुन्न|भएन|पर्छ|पर्दछ|पर्यो|पर्\\u200dयो))|" + D + "*(?:गर|हेर|बस|राख|उठ|सोध|भन|बोल|खेल|मिल)ौ[ँं]");
+    private static final Pattern NO_VERB = Pattern.compile("यो|त्यो|रेडियो|भिडियो|अडियो|स्टुडियो|हरियो|बलियो|पोलियो|सजिलो|टोकियो|\\S*क्यो");
+    // गर्नुहोस् है, आउनुहुन्छ रे, गर्नुहोस् न: the stop comes after it. But खाना खानुहुन्छ न पानी पिउनुहुन्छ: neither ... nor
+    private static final Pattern TAG = Pattern.compile("है|नि|ल|रे|होला|त");
+    private static final Pattern GOES_ON = Pattern.compile("(?:भन|देखि|सँग|जस|पछि|किनभ|किनक).*|जब|जबसम्म|र|कि|वा|या|अथवा|तथा|मा|बाट|लाई|ले|को|का|की|न|है|त|ल|नि|नै|पनि|होला|होलान्|रे|जहाँ|जुन|जो|ताकि|तापनि|बरु|छ|छन्|छैन|थियो|थिए|हो|हुन्|भयो|गयो|त्यति|उति");
+    private static final Pattern UNIT = Pattern.compile("(?:बजे|वटा|जना|वर्ष|महिना|दिन|सय|हजार|लाख|प्रतिशत|किलो|मिटर|माइल|फिट|डलर|घण्टा|घन्टा|मिनेट|पटक|गते).*");   // छ बजे: six
+    // कति बजे आउनुहुन्छ सोध्नुहोस्: the question is what the next verb is about; जे मन लाग्छ त्यही खानुहोस्: what ..., that ...
+    private static final Pattern ASKS = Pattern.compile(A + "(?:के|केले|केको|कति\\S*|कहाँ\\S*|कता|किन|कसरी|कुन|कस्त[ोीा]|कस(?:को|ले|लाई|सँग)|कहिले|जे|जुन|जुनसुकै|जोसुकै|जत्ति|जब|जहाँ|जति|यदि)" + B);
+    private static final Pattern ASKED = Pattern.compile("^(?:\\S+\\s+){0,3}(?:थाहा|याद|हेर|सोध|भन(?!े(?!र))|बुझ|सम्झ|जाँच|पत्ता|निश्चित|विचार|बता|देखा|लेख|सुना)");
+    private static final Pattern WHICH = Pattern.compile(A + "(?:जे|जुन|जो|जस(?:ले|लाई|को)|जहाँ|जति|जब|जसरी)" + B), THAT_ONE = Pattern.compile("^(?:त्यो|त्यही|त्यहि|त्यहाँ|त्यहीँ|त्यति|त्यत्ति|त्यस|तब|त्यसरी|उ)");
+    // मलाई थाहा छ, मलाई लाग्छ, डाक्टरले भन्नुभयो: what is known or said comes after it
+    private static final Pattern OBJECT_FOLLOWS = Pattern.compile(A + "(?:(?:साढे|साँढे|सवा|पौने|\\S+(?:लाई|बाट|देखि))\\s+छ|(?:मलाई|हामीलाई|तपाईंलाई)\\s+(?:\\S+\\s+)?(?:थाहा|आशा|विश्वास|बिश्वास|पक्का|याद|शंका|लाग्)\\S*(?:\\s+\\S+)?"
+            + "|(?:म|हामी|मैले|उहाँले|डाक्टरले|उसले|उनले)\\s+(?:सोच|सम्झ|भन)\\S*(?:\\s+(?:छ|छु|छन्|छैन|थियो|थिए|थिएँ))?|एकै?\\s+छिन्)$");
+
+    // कति वर्ष भयो जापानमा बस्नुभएको: what has lasted so long comes after it; not काम थालेको दुई वर्ष भयो, a sentence of its own
+    private static final Pattern SO_LONG = Pattern.compile("(?:वर्ष|बर्ष|साल|महिना|हप्ता|दिन|घण्टा|घन्टा|मिनेट|बेर|समय)(?:\\s+(?:जति|पनि|नै|मात्र))?\\s+(?:भयो|भइसक्यो)$");
+    private static final Pattern LASTED = Pattern.compile("^(?:\\S+\\s+){0,4}\\S*(?:एको|ेको|एकी|ेकी|एका|ेका)(?!\\S)(?!\\s+(?:छ|छु|छौ|छन्|छैन|थिय|थिए|हो|हुँ|हुन्|रहेछ|(?:\\S+\\s+){0,3}(?:वर्ष|बर्ष|साल|महिना|हप्ता|दिन|घण्टा|घन्टा|मिनेट)\\s+(?:\\S+\\s+)?भ))");
+
     /** the sentences of {@code ne}, a text without any mark */
     static List<String> split(String ne) {
+        List<String> clear = clear(ne);
+        if (ne.trim().split("\\s+").length < LONG) return clear;
+        List<String> all = new ArrayList<>();
+        for (String s : clear) {
+            String[] w = s.trim().split("\\s+");
+            int from = 0;
+            for (int i = SHORTEST - 1; i + SHORTEST <= w.length; i++) {
+                if (i + 1 - from < SHORTEST || !ends(w, from, i)) continue;
+                all.add(words(w, from, i + 1));
+                from = i + 1;
+            }
+            all.add(words(w, from, w.length));
+        }
+        return all;
+    }
+
+    /** does a sentence that began at {@code from} end with word {@code i}? */
+    private static boolean ends(String[] w, int from, int i) {
+        int verb = i;
+        while (verb > from && (TAG.matcher(w[verb]).matches() || w[verb].equals("न") && POLITE_REQUEST.matcher(w[verb - 1]).find())) verb--;
+        if (!FINITE.matcher(w[verb]).matches() || NO_VERB.matcher(w[verb]).matches() || GOES_ON.matcher(w[i + 1]).matches()
+                || w[i].equals("छ") && UNIT.matcher(w[i + 1]).matches()) return false;
+        if (verb > 0 && w[verb - 1].equals("कि")) return false;   // लागेको छ कि छैन जाँच गर्नुहोस्: whether or not
+        for (int k = verb - 1; k >= from && !FINITE.matcher(w[k]).matches(); k--) if (w[k].equals("जब") || w[k].equals("यदि")) return false;   // जब मास्क भिज्छ: when it gets wet
+        String said = words(w, from, i + 1), next = words(w, i + 1, Math.min(w.length, i + 5));
+        if (SO_LONG.matcher(said).find() && LASTED.matcher(words(w, i + 1, Math.min(w.length, i + 12))).find()) return false;
+        return !OBJECT_FOLLOWS.matcher(said).find() && !(ASKS.matcher(said).find() && ASKED.matcher(next).find()) && !(WHICH.matcher(said).find() && THAT_ONE.matcher(next).find());
+    }
+
+    private static String words(String[] w, int from, int to) { return String.join(" ", Arrays.copyOfRange(w, from, to)); }
+
+    private static List<String> clear(String ne) {
         Matcher m = BREAK.matcher(ne);
         while (m.find()) {
             String first = ne.substring(0, m.group(1) != null ? m.end(1) : m.end(2));
             if (first.indexOf(' ') < 0 && !POLITE_REQUEST.matcher(first).find() || OPEN.matcher(first).find()) continue;
             if (whether(ne, first.lastIndexOf(' ') + 1, first.length())) continue;
-            List<String> all = new ArrayList<>(split(first));
-            all.addAll(split(ne.substring(m.end())));
+            List<String> all = new ArrayList<>(clear(first));
+            all.addAll(clear(ne.substring(m.end())));
             return all;
         }
         return Collections.singletonList(ne);
