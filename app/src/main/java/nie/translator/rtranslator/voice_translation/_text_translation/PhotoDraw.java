@@ -16,7 +16,8 @@ import java.util.Map;
 /**
  * The photo with each translation drawn in the place of the words it translates: the words are covered with their
  * background (ruled lines stay, {@link PhotoPaint}), and the translation is fitted into their box ({@link PhotoFit}).
- * A translation that had to be cut gets an orange frame: the whole of it is in the text below the photo.
+ * A translation that does not fit is not drawn: its words stay and get an orange frame, and the whole translation is in
+ * the text below the photo.
  */
 final class PhotoDraw {
     private PhotoDraw() {}
@@ -57,22 +58,11 @@ final class PhotoDraw {
         float[] rights = new float[spots.size()];
         for (int i = 0; i < spots.size(); i++) rights[i] = room(photo, spots, i);   //on the photo as it was: the next words still there
         List<RectF> boxes = new ArrayList<>();
-        List<PhotoPaint.Colours> colours = new ArrayList<>();
         for (int i = 0; i < spots.size(); i++) {
             Spot s = spots.get(i);
             float m = MARGIN * s.wordHeight;
-            int left = clamp(Math.round(s.box.left - m), out.getWidth()), right = clamp(Math.round(Math.max(s.box.right + m, rights[i])), out.getWidth());
-            int top = clamp(Math.round(s.box.top - m), out.getHeight()), bottom = clamp(Math.round(s.box.bottom + m), out.getHeight());
-            int w = right - left, h = bottom - top;
-            boxes.add(new RectF(left, top, right, bottom));
-            if (w <= 0 || h <= 0) {
-                colours.add(new PhotoPaint.Colours(0xFFFFFFFF, 0xFF000000));
-                continue;
-            }
-            int[] px = new int[w * h];
-            out.getPixels(px, 0, w, left, top, w, h);
-            colours.add(PhotoPaint.colours(px, w, h));
-            out.setPixels(PhotoPaint.cover(px, w, h), 0, w, left, top, w, h);
+            boxes.add(new RectF(clamp(Math.round(s.box.left - m), out.getWidth()), clamp(Math.round(s.box.top - m), out.getHeight()),
+                    clamp(Math.round(Math.max(s.box.right + m, rights[i])), out.getWidth()), clamp(Math.round(s.box.bottom + m), out.getHeight())));
         }
         PhotoFit.Fit[] fits = fits(spots, boxes, measure);
         Paint frame = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -81,19 +71,28 @@ final class PhotoDraw {
         for (int i = 0; i < spots.size(); i++) {
             PhotoFit.Fit fit = fits[i];
             RectF b = boxes.get(i);
-            if (fit.lines.isEmpty()) continue;
+            int left = (int) b.left, top = (int) b.top, w = (int) b.width(), h = (int) b.height();
+            if (fit.lines.isEmpty() || w <= 0 || h <= 0) continue;
+            if (fit.cut) {
+                //does not fit: the words stay as they are, only framed (a cut "do not ..." would read as "do ...")
+                Spot s = spots.get(i);
+                float m = MARGIN * s.wordHeight;
+                frame.setStrokeWidth(Math.max(2, s.wordHeight / 8));
+                canvas.drawRect(s.box.left - m, s.box.top - m, s.box.right + m, s.box.bottom + m, frame);
+                continue;
+            }
+            int[] px = new int[w * h];
+            out.getPixels(px, 0, w, left, top, w, h);
+            PhotoPaint.Colours colours = PhotoPaint.colours(px, w, h);
+            out.setPixels(PhotoPaint.cover(px, w, h), 0, w, left, top, w, h);
             paint.setTextSize(fit.size);
-            paint.setColor(colours.get(i).text());
+            paint.setColor(colours.text());
             Paint.FontMetrics fm = paint.getFontMetrics();
             float tall = PhotoFit.tall(fit.lines.size(), fit.size);
             float y = b.top + Math.max(0, (b.height() - tall) / 2) - fm.ascent * fit.size / (fm.descent - fm.ascent);
             for (String line : fit.lines) {
                 canvas.drawText(line, b.left, y, paint);
                 y += PhotoFit.LEADING * fit.size;
-            }
-            if (fit.cut) {
-                frame.setStrokeWidth(Math.max(2, fit.size / 8));
-                canvas.drawRect(b, frame);
             }
         }
         return out;
