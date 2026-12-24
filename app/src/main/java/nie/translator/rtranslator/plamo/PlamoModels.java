@@ -148,7 +148,7 @@ public final class PlamoModels {
             tmp.delete();
             throw e;
         }
-        //magi.212: the .part is not left behind when the move fails. magi.476: the adapter in use is kept as the previous
+        //magi.212: the .part is not left behind when the move fails. magi.477: the adapter in use is kept as the previous
         //one, and its version does not stay as the label of this file
         try {
             PersonalModelCrypto.replaceAdapter(d, tmp, null);
@@ -159,7 +159,7 @@ public final class PlamoModels {
         return total;
     }
 
-    /** The adapter, the previous one, an encrypted one waiting for its key, and the key (magi.476: only the first went). */
+    /** The adapter, the previous one, an encrypted one waiting for its key, and the key (magi.477: only the first went). */
     public static void deleteAdapter(File filesDir) {
         PersonalModelCrypto.deleteAll(filesDir);
     }
