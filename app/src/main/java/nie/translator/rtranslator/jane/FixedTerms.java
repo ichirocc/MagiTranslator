@@ -48,6 +48,7 @@ public final class FixedTerms {
     private static final String NB = "(?<![\\u0900-\\u0963\\u0966-\\u097F])", NE = "(?=(?:को|का|की|सम्म|देखि|नै|मात्र)?(?![\\u0900-\\u0963\\u0966-\\u097F]))";
     private static final String COUNT = "(?:[0-9]|एक|दुई|तीन|चार|पाँच|छ|सात|आठ|नौ|दश|वटा|ओटा)";
     private static final String SPAT_OUT = "(?:खाना|भात|औषधि|दबाई|चक्की|पानी|दूध|झोल|रगत|खकार|कफ)";
+    private static final String PILLS = "(?<![\\u0900-\\u0963\\u0966-\\u097F])(?:औषधि|औषधी|दबाई|दवाई|दवा|चक्की|ट्याब्लेट|ट्याबलेट)", FOOD = "(?:खाना|भात|दाल|खाजा|जाउलो|दूध|पानी)";
     private static final String TABLET = "(?:चक्की|ट्याब्लेट|ट्याबलेट|गोली)";
     private static final String AFTER_2 = "(?<!し)あさって(?!の方)|明後日(?!の方)", BEFORE_2 = "(?<!さき)(?:おととい|おとつい)(?!来い|きやがれ)|一昨日(?!来い)",
             AFTER_3 = "しあさって|明々後日|明明後日", BEFORE_3 = "さきおととい|さきおとつい|一昨々日|一昨昨日";
@@ -250,6 +251,11 @@ public final class FixedTerms {
             new Rule("ja", "ne", "(?:ひっ|引っ|引)(?:か|掻)かれ(?:ました|た|て)", "चिथोर्यो"),
             new Rule("ne", "ja", NB + "ओक(?:ल|्य|्छ|्द|्न|ेको|ेका|ेर|िर)" + REST, "吐く"),   // ओके is OK
             new Rule("ne", "ja", NB + "सघाइदिनु(?:होस्|होला|स्)", "手伝ってください"), new Rule("ne", "ja", NB + "सघा(?!इदिनु(?:होस्|होला|स्))(?:उ|इ|ए|य)" + REST, "手伝う"), new Rule("ne", "ja", NB + "छटपटा" + REST, "落ち着かない"),
+            // दिउँसोको औषधि मैले खुवाएँ, a carer's report: I gave the medicine; read as 私が飲みました, "I took it"
+            new Rule("ne", "ja", "(?<=" + PILLS + "[^।?!,]{0,40}\\s)(?<!" + FOOD + "\\s)खुवा" + REST, "飲ませる"), new Rule("ne", "ja", NB + "पिला" + REST, "飲ませる"),
+            new Rule("ne", "ja", "(?<=" + NB + "मलाई(?:\\sपनि)?\\s)सर(?:्यो|ेको|ेछ)" + REST, "うつる"),   // the cold, from somebody; read as "I moved house"
+            // अर्को सेवाग्राहीको औषधि खुवाइयो, somebody else's medicine; read as the NEXT resident's
+            new Rule("ne", "ja", NB + "अर्को(?=\\s+(?:सेवाग्राही|बिरामी|बासिन्दा|प्रयोगकर्ता|व्यक्ति|मान्छे)को\\s+(?:औषधि|औषधी|दबाई|दवाई|दवा|चक्की|इन्सुलिन|नाम|फाइल))", "別の"),
             new Rule("ne", "ja", NB + "झोक्रा" + REST, "元気がない"), new Rule("ne", "ja", NB + "सघाऊ[ँं]" + REST, "手伝いましょうか"),
             // the false teeth of the person cared for; दाँत झिक्नुहोस् was read as 歯を抜いてください. A real tooth is a matter for the dentist
             new Rule("ne", "ja", NB + "(?<!नक्कली\\s)दाँत(?=\\s+(?:(?:अब|पहिला|बिस्तारै|यहाँ|यसमा|पानीमा)\\s+)?(?:(?:झिक्|निकाल्|फुकाल्|हाल्|लगाउ|राख्)नु(?:होस्?|स्|होला)|(?:झिक|निकाल|फुकाल|हाल|राख)ि(?:दिन्छु|दि[ऊउ][ँं]|दिनुहोस्)|(?:झिक|निकाल|फुकाल)ेर))", "入れ歯", "डाक्टर|डेन्ट|दन्त|कीरा|किरा|दुख|हल्लि|भाँचि|कुहि|अस्पताल"),
