@@ -8,12 +8,16 @@
 | 翻訳（ColabMagi） | 翻訳のモデルとアダプター、昇格の判定（reboot_v2_rules.json）、評価の文と計測、学習データ、プロンプトとヒントの形式、翻訳の誤りを直す書き換え、用語集の訳語、Colab の順番と GPU の台帳 | 訳の前の書き換え（FixedTerms、HintWords、HintSkip、SourceWords、JaRequests・NeRequests・ViRequests、JaIdioms、JaAnswer、ShinshuDialect、ViNormalizer、NePunctuation、NeSpelling、ViDialect）、訳のあとの言い回し（CareRegister、ne_word_fix.tsv）、hint_words.tsv、ne_spelling.tsv、phrases_builtin.tsv、phrases_ja_vi.tsv、用語集（terms_builtin_*.tsv、terms_extra_ne_ja.tsv）の訳語、NeNumberNormalizer の規則 |
 | 音声（ColabMagi の asr/） | 日本語・ネパール語・ベトナム語の聞き取りのモデル、採用の判定、音の評価、言語の聞き分け、確からしさの線や無音の長さの計測、音直しの表、用語集の読みと音 | asr/app_terms/sound_*（正本）と resources/jane/asr_*、聞き取りの計算と値のパッチ |
 | アプリ（このリポジトリ） | app/・rtranslator-native/ のコード、設定・画面、訳の検査とやり直し、文の区切り、モデルの切り替え、実行時の不具合（落ちる、遅い、二重に訳す）、机上検証、版番号、docs、CI、main への取り込み、リリース | 上の 2 つに無いもの全部（JaAnalyzer、NeAnalyzer、TranslationValidator、NanoViCheck、NegRequest、NumberRepair、QualityScorer、tools/eval/metrics.py など） |
+| 画像認識（12-25 追加） | OCR の測定、読む順番、傾きの補正、読み間違いの印、訳を画像に重ねる表示の設計 | スマホ版の Photo*（PhotoOrder など）へは PR で渡す。Windows 版へは設計を渡す |
+| Windows 版のアプリ（ichirocc/MPtranslation。12-25 追加） | Windows 版のアプリ | 別の Windows 版の会話が受け持つ。連絡は MPtranslation の docs/coordination.md と Issue 9（公開） |
 
 **どこの担当かの見分け方**
 1. 聞き取った文字がちがう → 音声
 2. 文字は正しいのに、訳がちがう → 翻訳（書き換え・ヒント・決まり文句のせいで訳がちがうときも）
 3. モデルの訳は正しいのに、アプリで変わる・落ちる・遅い → アプリ
 4. 決められないもの → コーディネーターが決める
+5. 画像から読んだ文字や順番がちがう → 画像認識（12-25 追加）
+6. 画像から読んだ文字は正しいのに、訳がちがう → 翻訳（12-25 追加）
 
 **進め方**
 - 見つけた人は持ち主に知らせるだけで、直さない。知らせるときは、入れた文・出た結果・正しい形・版番号を付ける。
@@ -28,10 +32,16 @@
 - 公開したモデルのファイルは、同じ名前のまま中身を替えない。新しいものは別の名前にし、URL と SHA-256 を書き換えるパッチを一緒に渡す。
 - 現場のログは、ユーザーから 1 回だけもらう。音声が読み、文字の誤り・訳の誤り・アプリの不具合に分けて、持ち主へ渡す。
 
+**12-25 の追加（翻訳・音声・画像認識の各会話とまとめ役で確認済み。上の行とちがうところは、こちらを優先する）**
+- 音声は、スマホ版と Windows 版の両方の聞き取りを受け持つ。
+- 「入れるか」をユーザーに聞くのは、このアプリの会話だけ。ほかの会話は PR を渡し、ここで聞いてもらう（上の「PR を書いた会話がユーザーに 1 回だけ聞く」に代わる）。
+
 **写しのあるファイル（変えたら、相手に知らせる）**
 - NeNumberNormalizer.java（正本はアプリ。形を見つけて知らせるのは音声、規則を書くのは翻訳）→ マージのあと、翻訳が ColabMagi の pipeline/ne_numbers.py、音声が asr/ne_numbers.py を直す
 - PlamoPrompt.java（正本はアプリ）→ ColabMagi の pipeline/reboot_v2_pipeline.py（翻訳が直す）
 - 介護用語の音直しの表（正本は音声の asr/app_terms/sound_*）→ app/src/main/resources/jane/asr_sound_*。アプリ側で足したら必ず知らせる。知らせないと、次の作り直しで消える。
+- asr_sentence_terms.bin（app/src/main/resources/jane/）は、スマホ版と Windows 版で同じ中身にする（12-25 追加）
+- asr_care_fix.tsv・asr_care_context.tsv（app/src/main/resources/jane/）の正本はこのアプリ。規則を書くのは音声（12-25 追加）
 
 **ユーザーが決めること**：設定の既定値を変える、本番のモデルを入れ替える、モデルのファイルを公開する、録音やログなど個人のデータを渡す。新しい機能は、ユーザーがオンと言うまで既定オフで入れる。
 
