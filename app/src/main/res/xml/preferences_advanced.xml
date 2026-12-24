@@ -338,7 +338,7 @@
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="photoOrder"
-            android:defaultValue="false"
+            android:defaultValue="true"
             android:title="@string/preference_title_photo_order"
             android:summary="@string/preference_description_photo_order"
             app:iconSpaceReserved="false" />

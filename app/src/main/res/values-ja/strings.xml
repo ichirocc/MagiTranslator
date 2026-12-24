@@ -393,7 +393,7 @@
     <string name="preference_description_scene_control">車の中やテレビの前を自動で見分けて、声を拾いやすくします</string>
     <string name="preference_title_asr_topic_terms">話題の言葉を優先（試）</string>
     <string name="preference_description_asr_topic_terms">医療・介護・調理など、今の話題に合う辞書の言葉を聞き取りで優先します</string>
-    <string name="preference_title_photo_order">カメラ翻訳の読む順番を直す（試）</string>
+    <string name="preference_title_photo_order">カメラ翻訳の読む順番を直す</string>
     <string name="preference_description_photo_order">表は行ごと、画面の横の一覧は別に、縦書きは段ごとに右から読みます。ほかの写真は、読み取ったままの順番です</string>
     <string name="preference_title_ctc_digit_fill">聞き落とした数字をCTCで補う（試）</string>
     <string name="preference_description_ctc_digit_fill">「抜けた2文目を補う」がオンのとき、もう一つの方法だけが聞いた数字が1つ多く、ほかが同じなら、その数字を入れます（一二三五→一二三四五）</string>

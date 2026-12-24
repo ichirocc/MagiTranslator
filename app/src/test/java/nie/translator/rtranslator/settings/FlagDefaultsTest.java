@@ -136,6 +136,13 @@ public class FlagDefaultsTest {
                     k + ": a switch, on by default, reset, logged and passed to the jane property");
         }
 
+        //a switch turned on once on the phones that have the old default stored is on by default for a new one, and logged
+        for (String k : literals(af, "ON_ONCE"))
+            check(Pattern.compile("android:key=\"" + k + "\"\\s+android:defaultValue=\"true\"").matcher(xml).find() && keys.contains(k) && config.contains(k),
+                    k + ": turned on once, on by default, reset and logged");
+        check(literals(af, "ON_ONCE").contains("photoOrder") && read("app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoReader.java").contains("getBoolean(PhotoOrder.KEY, true)"),
+                "photoOrder: on also where nothing is stored");
+
         if (fail > 0) { System.out.println(fail + " FAILED"); System.exit(1); }
         System.out.println("FlagDefaultsTest: all passed");
     }
