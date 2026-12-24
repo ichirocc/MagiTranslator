@@ -251,7 +251,7 @@ final class SourceWords {
             // Rồi, tôi uống rồi: yes, already done; read as では、飲みます (I will take it). With đã: Vâng, ăn rồi is still read as いただきます,
             // cháu gọi rồi as お呼びです. Only for what one is asked about; not Rồi, tôi hiểu rồi, tôi sẽ uống rồi, nor news (ông ấy chết rồi, trời mưa rồi)
             {words("(?<=^|[.!?\\n]\\s?)rồi( ạ)?, ?((?>(?:" + SOMEBODY + "|mẹ|bố|má)(?: (?:tôi|ấy|em|cháu)(?= ))?(?-i: \\p{Lu}[\\p{L}\\p{M}]*)* )|(?=(?:đã )?" + DOING + "))"
-                    + "(?:đã )?(?=(?!(?:đến|tới) (?:giờ|lúc|lượt)" + W + "|đi (?:thôi|nào)" + W + ")(?=" + DOING + "|(?:về|đến|tới|dậy|khỏe|no|đỡ)" + W + ")"
+                    + "(?:đã )?(?=(?!(?:đến|tới) (?:giờ|lúc|lượt)" + W + "|đi (?:thôi|nào|rồi)" + W + ")(?=" + DOING + "|(?:về|đến|tới|dậy|khỏe|no|đỡ)" + W + ")"
                     + "(?:(?!(?:chưa|không|sẽ|sắp|định|muốn|phải|cần|đang|nên|nhé|nha|thì|mà|để|mai|mốt|kia|lát|chiều|tối|sáng|trưa|giờ)" + W + ")\\p{L}[\\p{L}\\p{M}]*\\s+){1,6}rồi(?: ạ)?" + CLOSE + ")"), "vâng$1, $2đã "},
             // bà muốn đi ngoài chơi: go out; đi ngoài alone is to have a motion. đi ngoài đó can be both: out there only with words of going out, or after đừng
             {words(B + "đi ngoài (?=(?:(?:đó|đấy) )?(?:" + OUTSIDE + ")" + W + "|(?:đó|đấy) (?:làm (?:gì|chi)|(?:mà )?(?:xem|coi)(?! (?:tã|bỉm|phân))|với(?! (?:máu|nhớt|phân)))" + W + ")|(?<=" + B + "đừng |" + B + "đừng có )đi ngoài (?=(?:đó|đấy)" + W + "(?! ra (?:quần|giường|tã|bỉm)))"), "đi ra ngoài "},
