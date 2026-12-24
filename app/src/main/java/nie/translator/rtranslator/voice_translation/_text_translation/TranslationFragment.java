@@ -670,6 +670,12 @@ public class TranslationFragment extends Fragment {
         //we start the translation
         if (global.getTranslator().isInputFromPhoto() && "ja".equals(firstLanguage.getLanguage())) {
             global.getTranslator().translateLines(text, firstLanguage, secondLanguage, global.getBeamSize());
+            return;
+        }
+        //a Nepali text of several sentences goes by sentence (as one piece the model turned some round)
+        java.util.List<TextParts.Part> parts = "ne".equals(firstLanguage.getLanguage()) ? TextParts.nepali(text) : new java.util.ArrayList<>();
+        if (TextParts.several(parts)) {
+            global.getTranslator().translateParts(text, parts, firstLanguage, secondLanguage, global.getBeamSize());
         } else {
             global.getTranslator().translate(text, firstLanguage, secondLanguage, global.getBeamSize(), true, Global.RTranslatorMode.TEXT_TRANSLATION_MODE);
         }

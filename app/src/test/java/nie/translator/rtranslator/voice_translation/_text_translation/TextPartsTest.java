@@ -1,0 +1,35 @@
+package nie.translator.rtranslator.voice_translation._text_translation;
+
+import java.util.List;
+
+/** The parts a typed or photographed text is translated in. */
+public class TextPartsTest {
+    private static int failed = 0;
+
+    private static void eq(Object got, Object want, String what) {
+        boolean ok = want.equals(got);
+        if (!ok) failed++;
+        System.out.println((ok ? "ok   " : "FAIL ") + what + (ok ? "" : ": got <" + got + "> want <" + want + ">"));
+    }
+
+    private static String show(List<TextParts.Part> parts) {
+        StringBuilder b = new StringBuilder();
+        for (TextParts.Part p : parts) b.append(p.lead.replace("\n", "/")).append(p.copy ? "=" : "<").append(p.text).append(p.copy ? "=" : ">");
+        return b.toString();
+    }
+
+    public static void main(String[] args) {
+        eq(show(TextParts.nepali("नमस्ते, म सीता हुँ। ज्वरो छैन।उहाँ आउनुभयो? डा. राम भोलि २.३० बजे आउनुहुन्छ. रु. ५०० छ")),
+                "<नमस्ते, म सीता हुँ।><ज्वरो छैन।><उहाँ आउनुभयो?><डा. राम भोलि २.३० बजे आउनुहुन्छ.><रु. ५०० छ>", "sentences");
+        eq(show(TextParts.nepali("१. औषधि खुवाउनुहोस्।")), "<१. औषधि खुवाउनुहोस्।>", "a number of a list");
+        eq(show(TextParts.nepali("उहाँले \"म आउँछु। भोलि।\" भन्नुभयो। ठीक छ।")), "<उहाँले \"म आउँछु। भोलि।\" भन्नुभयो।><ठीक छ।>", "quoted speech");
+        eq(show(TextParts.nepali("\nबिहान\r\nरक्तचाप: 140/90। ज्वरो छैन।\n---\n\n\n\nधन्यवाद।")),
+                "<बिहान>/<रक्तचाप: 140/90।><ज्वरो छैन।>/=---=//<धन्यवाद।>", "lines are kept, a rule is copied");
+        eq(show(TextParts.nepali("के भयो?! ठीक छ")), "<के भयो?!><ठीक छ>", "?! stay together");
+        eq(TextParts.several(TextParts.nepali("ज्वरो छैन। 140/90।")), false, "one sentence and a number");
+        eq(TextParts.several(TextParts.nepali("ज्वरो छैन। ठीक छ।")), true, "two sentences");
+        eq(show(TextParts.nepali(null)) + show(TextParts.nepali(" \n ")), "", "nothing");
+        eq(show(TextParts.lines("申し送り\n\n03-1234\n入浴は中止です。明日です。")), "<申し送り>/=03-1234=/<入浴は中止です。明日です。>", "a photo goes by line");
+        if (failed > 0) throw new AssertionError(failed + " failed");
+    }
+}
