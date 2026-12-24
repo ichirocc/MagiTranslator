@@ -29,11 +29,11 @@ public final class JaNumberPhrases {
             {"(?<=月の?)ようか" + RB, "8日"}, {"(?<=月の?)とおか" + RB, "10日"}, {"(?<=月の?)はつか" + RB, "20日"},
     };
     private static final Pattern[] WORD_P = new Pattern[WORDS.length];
-    static { for (int i = 0; i < WORDS.length; i++) WORD_P[i] = Pattern.compile(WORDS[i][0]); }
+    static { for (int i = 0; i < WORDS.length; i++) WORD_P[i] = Patterns.of(WORDS[i][0]); }
 
     // 8時10分前 = 7時50分, as the clock is read; 8時10分前後 is about ten past eight
-    private static final Pattern BEFORE = Pattern.compile("(?<![0-9])([0-9]{1,2})時の?([0-9]{1,2})分前(?!後)");
-    private static final Pattern SHARE = Pattern.compile("(?<![0-9])([0-9]{1,2})分の([0-9]{1,2})(?![0-9])(?!セット|回|本|錠|秒|個|枚|杯|粒|包|日|人|時|種|袋|件|歩|キロ|km|kg|mg|ml|cm)");
+    private static final Pattern BEFORE = Patterns.of("(?<![0-9])([0-9]{1,2})時の?([0-9]{1,2})分前(?!後)");
+    private static final Pattern SHARE = Patterns.of("(?<![0-9])([0-9]{1,2})分の([0-9]{1,2})(?![0-9])(?!セット|回|本|錠|秒|個|枚|杯|粒|包|日|人|時|種|袋|件|歩|キロ|km|kg|mg|ml|cm)");
     // //magi.432 not when a counter follows: 30分の3セット is three sets of 30 minutes, not 3/30
 
     /** The text for the model. Never throws: on any failure the text comes back as it was. */
@@ -49,11 +49,26 @@ public final class JaNumberPhrases {
         }
     }
 
+    /** {@link #apply} for Nepali, with the requests that only Nepali gets wrong. Never throws. */
+    static String forNepali(String ja) {
+        String t = apply(ja);
+        if (t == null || t.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true"))) return t;
+        try {
+            return JaRequests.forNepali(t);
+        } catch (RuntimeException e) {
+            return t;
+        }
+    }
+
+    /** 37度5分, 三十七度八分: "37 độ 5 phút" (five minutes). Body temperatures only, as in {@link KanjiNumber}; for Nepali that class has done it before */
+    private static final Pattern TENTHS = Patterns.of("(?<![0-9０-９一二三四五六七八九十百])(?:三十[四五六七八九]|四十[一二]?|[3３][4-9４-９]|[4４][0-2０-２])度[〇一二三四五六七八九0-9０-９]分(?![間後前おほ]|以内)");
+
     /** {@link #apply} for Vietnamese: also says who acts in an offer (窓を閉めましょうか -> 私が窓を閉めましょうか). Never throws. */
     public static String forVietnamese(String ja) {
         String t = apply(ja);
         if (t == null || t.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true"))) return t;
         try {
+            t = TENTHS.matcher(t).replaceAll(m -> KanjiNumber.toDigits(java.text.Normalizer.normalize(m.group(), java.text.Normalizer.Form.NFKC)));
             return JaSubject.add(JaRequests.forVietnamese(t), null, null);
         } catch (RuntimeException e) {
             return t;

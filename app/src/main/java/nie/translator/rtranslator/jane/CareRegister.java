@@ -23,9 +23,9 @@ public final class CareRegister {
         final Pattern ja, jaUnless, ne;
         final String replacement;
         Rule(String ja, String jaUnless, String ne, String replacement) {
-            this.ja = Pattern.compile(ja);
-            this.jaUnless = jaUnless == null ? null : Pattern.compile(jaUnless);
-            this.ne = Pattern.compile(ne);
+            this.ja = Patterns.of(ja);
+            this.jaUnless = jaUnless == null ? null : Patterns.of(jaUnless);
+            this.ne = Patterns.of(ne);
             this.replacement = replacement;
         }
     }

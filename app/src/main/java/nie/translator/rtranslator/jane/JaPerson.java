@@ -23,19 +23,19 @@ public final class JaPerson {
     public enum Person { ME, YOU, NOT_ME }
 
     private static final String TAIL = "(?:よ|ね|わ|ぜ|な|ね|の|かな|かしら)*[。！？!?…\\s]*$";
-    private static final Pattern NAMED_SUBJECT = Pattern.compile("(私|わたし|僕|俺|あなた|君|お前|さん|様|先生|彼|彼女|こちら|そちら|皆)(は|が|も|で)");
-    private static final Pattern YOU = Pattern.compile(
+    private static final Pattern NAMED_SUBJECT = Patterns.of("(私|わたし|僕|俺|あなた|君|お前|さん|様|先生|彼|彼女|こちら|そちら|皆)(は|が|も|で)");
+    private static final Pattern YOU = Patterns.of(
             "[てで](いただけますか|いただけませんか|もらえますか|もらえませんか|もらえる[？?]|もらえない[？?]|くれますか|くれませんか"
             + "|くれる[？?]|くれない[？?]|くださいますか|くださいませんか|ください|下さい)" + TAIL + "|なさい" + TAIL
             // a sensation or wish asked about, also as a negative question (寒くない？)
             + "|(痛|寒|暑|眠|苦し|つら|辛|だる|た)(い|くない)(ですか|の|ん)?[？?]" + TAIL);
-    private static final Pattern ME = Pattern.compile(
+    private static final Pattern ME = Patterns.of(
             "(?<!そう|がって|みたい|らしい)(痛い|眠い|嬉しい|うれしい|悲しい|怖い|寂しい|苦しい|だるい|つらい|お腹(が)?すいた)(です)?" + TAIL
             + "|(?<![らが])たい(です)?" + TAIL
             + "|(しよう|ようと思います|つもりです|つもりだ|ことにしました|ことにした)" + TAIL
             + "|(いたします|致します|いたしました|参ります|申します|伺います|拝見します|させていただきます|お(?!願い)[^をがは「」、。\\s]{1,6}します)" + TAIL
             + "|[てで](あげる|あげます|さしあげます|おきます|おくね|おく)" + TAIL);
-    private static final Pattern NOT_ME = Pattern.compile(
+    private static final Pattern NOT_ME = Patterns.of(
             "(いらっしゃいました|いらっしゃった|お見えになりました|[てで]くださいました|[てで]くださった|[てで]くれました|[てで]くれた)" + TAIL);
 
     /** The person a sentence's ending fixes for its subject, or null when the ending fixes nobody. */
@@ -57,9 +57,9 @@ public final class JaPerson {
     }
 
     // Nepali subject / verb person, last sentence only. मलाई / मेरो / तपाईंको are objects or owners, not subjects.
-    private static final Pattern NE_FIRST = Pattern.compile(
+    private static final Pattern NE_FIRST = Patterns.of(
             "(?<![\\u0900-\\u0963\\u0966-\\u097F])(म|मैले|हामी|हामीले)(?![\\u0900-\\u0963\\u0966-\\u097F])|(छु|छौं|छौँ|एँ|ें|नेछु|नेछौं|ूँ|ुँला|ौँला|सक्छु)(?=$|[\\s,।?!])");
-    private static final Pattern NE_OTHER = Pattern.compile(
+    private static final Pattern NE_OTHER = Patterns.of(
             "(?<![\\u0900-\\u0963\\u0966-\\u097F])(तपाईं|तपाईँ|तिमी|उहाँ|उनी|ऊ)(ले)?(?=$|[\\s,।?!])|(नुहुन्छ|नुभयो|नुहोस्|नुहोला|छौ|छन्|यौ|ौ)(?=$|[\\s,।?!])");
 
     /** Whether the Nepali of a sentence contradicts the person its Japanese ending fixes. */

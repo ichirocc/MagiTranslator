@@ -7,14 +7,14 @@ import java.util.regex.Pattern;
 public final class JaNormalizer {
     // Spoken fillers. Only removed when followed by a pause mark, so "あの人" is kept.
     // うん (= yes) and なんか (= something / somehow) carry meaning and are never removed.
-    private static final Pattern FILLERS = Pattern.compile(
+    private static final Pattern FILLERS = Patterns.of(
             "(?:^|(?<=[、。！？\\s]))(?:えーっと|ええっと|えっと|えーと|ええと|えー|あのー|あのう|あの|そのー|まあ|うーん|んー)[、,\\s]+");
-    private static final Pattern LONG_MARKS = Pattern.compile("[ー〜~]{2,}");
+    private static final Pattern LONG_MARKS = Patterns.of("[ー〜~]{2,}");
     // a wave dash after kana is a drawn-out sound (あ〜, え〜, そうですね〜), written ー; the model copied it as
     // "~" into the Nepali (आ~, उ~न्न) and did not see えー as the filler it is
-    private static final Pattern WAVE_AFTER_KANA = Pattern.compile("(?<=[ぁ-んァ-ヶー])[〜~]");
-    private static final Pattern SPACES = Pattern.compile("[\\s\\u3000]+");
-    private static final Pattern ONLY_PUNCT = Pattern.compile("[、。！？,.\\s]");
+    private static final Pattern WAVE_AFTER_KANA = Patterns.of("(?<=[ぁ-んァ-ヶー])[〜~]");
+    private static final Pattern SPACES = Patterns.of("[\\s\\u3000]+");
+    private static final Pattern ONLY_PUNCT = Patterns.of("[、。！？,.\\s]");
 
     private JaNormalizer() {}
 
@@ -138,7 +138,7 @@ public final class JaNormalizer {
     };
     static {
         MODERN_P = new java.util.regex.Pattern[MODERN.length];
-        for (int i = 0; i < MODERN.length; i++) MODERN_P[i] = java.util.regex.Pattern.compile(MODERN[i][0]);
+        for (int i = 0; i < MODERN.length; i++) MODERN_P[i] = Patterns.of(MODERN[i][0]);
     }
 
     /** Adds an explicit sentence end; Madlad translates complete sentences more faithfully. */

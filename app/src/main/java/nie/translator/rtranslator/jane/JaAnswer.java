@@ -20,19 +20,19 @@ public final class JaAnswer {
     private JaAnswer() {}
 
     private static final String END = "[。！？!?…・\\s]*$";
-    private static final Pattern YES = Pattern.compile("^(はい|ええ|うん)(、|。)?(そうです)?" + END);
-    private static final Pattern NO = Pattern.compile("^(いいえ|いえ|いや|ううん)(、|。)?(違います)?" + END);
-    private static final Pattern FINE = Pattern.compile("^(大丈夫|結構|いい|平気)(です|だよ|よ|ですよ)?" + END);
-    private static final Pattern HESITATE = Pattern.compile("^ちょっと(…|\\.\\.\\.|、|。)*" + END);
+    private static final Pattern YES = Patterns.of("^(はい|ええ|うん)(、|。)?(そうです)?" + END);
+    private static final Pattern NO = Patterns.of("^(いいえ|いえ|いや|ううん)(、|。)?(違います)?" + END);
+    private static final Pattern FINE = Patterns.of("^(大丈夫|結構|いい|平気)(です|だよ|よ|ですよ)?" + END);
+    private static final Pattern HESITATE = Patterns.of("^ちょっと(…|\\.\\.\\.|、|。)*" + END);
 
     // the question just asked, by its ending (the last sentence)
-    private static final Pattern Q_END = Pattern.compile("[？?]\\s*$|か[。\\s]*$");
+    private static final Pattern Q_END = Patterns.of("[？?]\\s*$|か[。\\s]*$");
     /** negative questions about a state: 終わっていませんか, 痛くないですか, ありませんか (not invitations: 行きませんか) */
-    private static final Pattern NEG_Q = Pattern.compile("(ていません|でいません|ていない|でいない|くない|ありません|がない|はない|もない)(ですか|か|の)?[？?]?\\s*$");
-    private static final Pattern NOT_NEG_Q = Pattern.compile("(じゃない|ではない|ではありません|じゃありません)(ですか|か)?[？?]?\\s*$");   // "isn't it X?" seeks agreement
-    private static final Pattern OFFER = Pattern.compile("(ましょうか|しようか|ようか|おうか|てあげようか|いりますか|要りますか|いる？|要る？|必要ですか|いかがですか|ほしいですか|欲しいですか)[？?]?\\s*$");
-    private static final Pattern PERMISSION = Pattern.compile("(てもいい|でもいい|てもよろしい|でもよろしい|ていい|でいい|問題ない|問題ありません|大丈夫|よろしい|いい)(ですか|でしょうか|か)?[？?]\\s*$");
-    private static final Pattern REQUEST = Pattern.compile("(てもらえますか|でもらえますか|てくれますか|でくれますか|ていただけますか|でいただけますか|できますか|られますか|てほしい|お願いできますか)[？?]?\\s*$");
+    private static final Pattern NEG_Q = Patterns.of("(ていません|でいません|ていない|でいない|くない|ありません|がない|はない|もない)(ですか|か|の)?[？?]?\\s*$");
+    private static final Pattern NOT_NEG_Q = Patterns.of("(じゃない|ではない|ではありません|じゃありません)(ですか|か)?[？?]?\\s*$");   // "isn't it X?" seeks agreement
+    private static final Pattern OFFER = Patterns.of("(ましょうか|しようか|ようか|おうか|てあげようか|いりますか|要りますか|いる？|要る？|必要ですか|いかがですか|ほしいですか|欲しいですか)[？?]?\\s*$");
+    private static final Pattern PERMISSION = Patterns.of("(てもいい|でもいい|てもよろしい|でもよろしい|ていい|でいい|問題ない|問題ありません|大丈夫|よろしい|いい)(ですか|でしょうか|か)?[？?]\\s*$");
+    private static final Pattern REQUEST = Patterns.of("(てもらえますか|でもらえますか|てくれますか|でくれますか|ていただけますか|でいただけますか|できますか|られますか|てほしい|お願いできますか)[？?]?\\s*$");
 
     /**
      * 〜は結構です at the end of a sentence declines that thing (レジ袋は結構です = no bag, thank you); it came out
@@ -72,8 +72,8 @@ public final class JaAnswer {
         String s = core;
         Matcher m;
         s = s.replaceFirst("^まだ", "もう");   // まだ終わっていません -> もう終わっています
-        if ((m = Pattern.compile("(て|で)いません$").matcher(s)).find()) return s.substring(0, m.start()) + m.group(1) + "います";
-        if ((m = Pattern.compile("(て|で)いない$").matcher(s)).find()) return s.substring(0, m.start()) + m.group(1) + "います";
+        if ((m = Patterns.of("(て|で)いません$").matcher(s)).find()) return s.substring(0, m.start()) + m.group(1) + "います";
+        if ((m = Patterns.of("(て|で)いない$").matcher(s)).find()) return s.substring(0, m.start()) + m.group(1) + "います";
         if (s.endsWith("くない")) return s.substring(0, s.length() - 3) + "いです";
         if (s.endsWith("くありません")) return s.substring(0, s.length() - 6) + "いです";   // magi.333: 痛くありません -> 痛いです
         if (s.endsWith("ありません")) return s.substring(0, s.length() - 5) + "あります";

@@ -21,18 +21,18 @@ final class NeRequests {
     private static final String LETTER = "[\\u0900-\\u0963\\u0966-\\u097F\\u200D]", END = "(?!" + LETTER + ")", START = "(?<!" + LETTER + ")";
     // पानी परिदिए हुन्थ्यो (if only it rained), निको भइदिए हुन्थ्यो: nobody can be asked for that. औषधि खाइदिए हुन्थ्यो (if only he took his medicine):
     // without -नु- such verbs speak of somebody else. ढोका खोलिदिनु पर्‍यो कि?: shall I open it?
-    private static final Pattern ASKS = Pattern.compile("(?<=[\\u093F\\u0907])(?<!परि|भइ|लागि|आइ)(?:दिनु\\s*पर(?:\\u094D\\u200D?|\\u200D\\u094D)यो(?!\\s*\\?|\\s+(?:कि|होला)" + END + ")"
+    private static final Pattern ASKS = Patterns.of("(?<=[\\u093F\\u0907])(?<!परि|भइ|लागि|आइ)(?:दिनु\\s*पर(?:\\u094D\\u200D?|\\u200D\\u094D)यो(?!\\s*\\?|\\s+(?:कि|होला)" + END + ")"
             + "|(?:दिनुभए|(?<!खाइ|पिइ|सुति|निदाइ|उठि|बसि|गइ|जाइ|बोलि|मानि|बुझि|हाँसि|नुहाइ|हिँडि|हिडि)दिए)(?:\\s+(?:राम्रो|असल|बेस|सजिलो))?\\s+(?:हुन्थ्यो|हुने\\s+थियो))" + END);
-    private static final Pattern CAN = Pattern.compile("(?<=[\\u093F\\u0907])दिनु?\\s*मिल्(?:छ|ला)(?:\\s+(?:कि|होला))?(?=\\s*\\?)|(?<=[\\u093F\\u0907])दिनु?\\s*मिल्छ\\s+(?:कि|होला)" + END);
+    private static final Pattern CAN = Patterns.of("(?<=[\\u093F\\u0907])दिनु?\\s*मिल्(?:छ|ला)(?:\\s+(?:कि|होला))?(?=\\s*\\?)|(?<=[\\u093F\\u0907])दिनु?\\s*मिल्छ\\s+(?:कि|होला)" + END);
     // ...दिए हुन्थ्यो, तर गरेनन्; ... भनेर सोचेको थिएँ: told afterwards, nothing is asked
-    private static final Pattern REGRET = Pattern.compile(START + "(?:तर|भनेर|भनी|भन्ने|भनेको|थिएँ|थिएं|थिए|थियो|थियौँ|थियौं|थिइन्?|थिएन|थिएनन्)" + END);
+    private static final Pattern REGRET = Patterns.of(START + "(?:तर|भनेर|भनी|भन्ने|भनेको|थिएँ|थिएं|थिए|थियो|थियौँ|थियौं|थिइन्?|थिएन|थिएनन्)" + END);
     // मैले ..., उसले ...: somebody else did it (not तपाईंले, हजुरले: the listener)
-    private static final Pattern AGENT = Pattern.compile(START + "(?!(?:तपाईँ|तपाईं|तपाईँहरू|तपाईंहरू|तपाई|हजुर|हजुरहरू|तिमी)ले)" + LETTER + "{1,20}ले" + END);
-    private static final Pattern PAST = Pattern.compile(START + "(?:हिजो|हिजै|अस्ति|पोहोर|परार|अघि|अगि|पहिले|त्यति ?बेला|त्यो\\s+(?:दिन|बेला|रात)|भर्खर)" + LETTER + "*|" + START + "गत" + END);
+    private static final Pattern AGENT = Patterns.of(START + "(?!(?:तपाईँ|तपाईं|तपाईँहरू|तपाईंहरू|तपाई|हजुर|हजुरहरू|तिमी)ले)" + LETTER + "{1,20}ले" + END);
+    private static final Pattern PAST = Patterns.of(START + "(?:हिजो|हिजै|अस्ति|पोहोर|परार|अघि|अगि|पहिले|त्यति ?बेला|त्यो\\s+(?:दिन|बेला|रात)|भर्खर)" + LETTER + "*|" + START + "गत" + END);
     // आमालाई लुगा लगाइदिनु पर्‍यो: she needs it, whoever does it; नर्सलाई बोलाइदिनु पर्‍यो asks the listener
-    private static final Pattern FOR_SOMEBODY = Pattern.compile(START + "(?!(?:मलाई|हामीलाई|हामीहरूलाई|हामीहरुलाई)" + END + ")" + LETTER + "{1,20}लाई" + END + "(?!.*(?:बोलाइ|हेरि|भनि|पर्खि|कुरि|सोधि|देखाइ|पठाइ|बताइ|गरि)दि)");
-    private static final Pattern NEEDS = Pattern.compile("(?<=[\\u093F\\u0907])दिनु\\s*पर(?:\\u094D\\u200D?|\\u200D\\u094D)यो" + END);
-    private static final Pattern SENTENCE = Pattern.compile("(?<=[।?!\\n])");
+    private static final Pattern FOR_SOMEBODY = Patterns.of(START + "(?!(?:मलाई|हामीलाई|हामीहरूलाई|हामीहरुलाई)" + END + ")" + LETTER + "{1,20}लाई" + END + "(?!.*(?:बोलाइ|हेरि|भनि|पर्खि|कुरि|सोधि|देखाइ|पठाइ|बताइ|गरि)दि)");
+    private static final Pattern NEEDS = Patterns.of("(?<=[\\u093F\\u0907])दिनु\\s*पर(?:\\u094D\\u200D?|\\u200D\\u094D)यो" + END);
+    private static final Pattern SENTENCE = Patterns.of("(?<=[।?!\\n])");
 
     // बसे हुन्छ?, बस्न हुन्छ? (is it all right to ...): बसे, बस्न and the form after "when" (बस्दा)
     private static final Map<String, String[]> VERBS = new HashMap<>();
@@ -57,18 +57,18 @@ final class NeRequests {
     }
     // दुई दिन हुन्छ: दिन is also "day"
     private static final String VERB = "(?!(?<!लाई\\s)(?<!औषधि\\s|खाना\\s|पानी\\s)दिन\\s)(" + String.join("|", VERBS.keySet()) + ")\\s+हुन्छ";
-    private static final Pattern MAY = Pattern.compile(START + VERB + "(?=\\s*(?:\\?|कि" + END + "|होला))");
+    private static final Pattern MAY = Patterns.of(START + VERB + "(?=\\s*(?:\\?|कि" + END + "|होला))");
     // झ्याल खोल्न हुन्छ, अब घर गए हुन्छ (you may ...): read as "must" and as what will happen; with पनि it is read right.
     // दुई चक्की खाए हुन्छ (two tablets are enough) is read as an instruction, which is right
-    private static final Pattern MAY_DO = Pattern.compile(START + "(न?)" + VERB + "(?=\\s*(?:[।!,]|है" + END + "(?!\\s*\\?)|$))");
-    private static final Pattern DOSE = Pattern.compile("चक्की|गोली|ट्याब्लेट|क्याप्सुल|थोपा|चम्चा|पटक");
-    private static final Pattern WHEN = Pattern.compile(START + "(?:कहिले|कति\\s+बजे)" + END), WHAT = Pattern.compile(START + "(?:के|किन)" + END);
-    private static final Pattern WHERE = Pattern.compile(START + "(?:कहाँ|कता|कसरी|कसलाई|कसको|कससँग|कुन|कति|केमा|केले|मैले\\s+के|हामीले\\s+के)" + END);
+    private static final Pattern MAY_DO = Patterns.of(START + "(न?)" + VERB + "(?=\\s*(?:[।!,]|है" + END + "(?!\\s*\\?)|$))");
+    private static final Pattern DOSE = Patterns.of("चक्की|गोली|ट्याब्लेट|क्याप्सुल|थोपा|चम्चा|पटक");
+    private static final Pattern WHEN = Patterns.of(START + "(?:कहिले|कति\\s+बजे)" + END), WHAT = Patterns.of(START + "(?:के|किन)" + END);
+    private static final Pattern WHERE = Patterns.of(START + "(?:कहाँ|कता|कसरी|कसलाई|कसको|कससँग|कुन|कति|केमा|केले|मैले\\s+के|हामीले\\s+के)" + END);
     // दुखे भन्नुहोस् (tell me if it hurts) was read as "say that it hurts" (16 of 22 sentences); दुखेमा भन्नुहोस् is not
-    private static final Pattern TELL_IF = Pattern.compile("(" + START + "न?(?:(?:दुख|पोल|लाग|बढ|घट|पर|उठ|सुत|बस|लड|ढल|खस|मिल|बुझ|सुन|देख|खुल|निभ|बल|बज|छुट|टुट|फुट|थाक|काँप|सुक|भिज|मर|चल|झर|खोल|फर्क|पुग|गर|राख|सक)े"
+    private static final Pattern TELL_IF = Patterns.of("(" + START + "न?(?:(?:दुख|पोल|लाग|बढ|घट|पर|उठ|सुत|बस|लड|ढल|खस|मिल|बुझ|सुन|देख|खुल|निभ|बल|बज|छुट|टुट|फुट|थाक|काँप|सुक|भिज|मर|चल|झर|खोल|फर्क|पुग|गर|राख|सक)े"
             + "|(?:भ|आ|ग|खा|पा|दि|रो|सकि|हरा|बिग्रि|चाहि|भेटि|देखि|सुनि|सुन्नि|चिला|डरा|रिसा|भाँचि|अड्कि|सर्कि|चिप्लि|पोखि|च्याति|चुहि|ब्युँझि|आत्ति|रोकि|निदा|नुहा|कराउ|बिर्सि)ए))"
             + "(?=\\s+(?:(?:" + LETTER + "{1,20}लाई|तुरुन्तै?|छिटो|कृपया)\\s+){0,2}भन्नु(?:होस्?|स्|होला)" + END + ")");
-    private static final Pattern WANTED = Pattern.compile(START + "चाहियो(?=\\s*(?:[।?!]|$))");
+    private static final Pattern WANTED = Patterns.of(START + "चाहियो(?=\\s*(?:[।?!]|$))");
 
     /** यहाँ बसे हुन्छ? -> यहाँ बस्न मिल्छ?; यहाँ बस्न हुन्छ। -> यहाँ बसे पनि हुन्छ।; कहाँ राखे हुन्छ? -> कहाँ राख्नु पर्छ?; कति बजे आए हुन्छ? -> कति बजे आउँदा हुन्छ? */
     private static String may(String s) {

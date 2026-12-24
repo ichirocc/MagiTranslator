@@ -26,7 +26,7 @@ STRING = r'"(?:[^"\\\n]|\\.)*"'
 GAP = r'(?:\s|//[^\n]*\n)*'
 TEXT = GAP + r'(' + STRING + r'(?:' + GAP + r'\+' + GAP + STRING + r')*)' + GAP   # "a" + "b" too, with comments between the lines
 # a pattern written out in a call; Matcher.replaceAll(x) has one argument, and that one is no pattern
-CALL = re.compile(r'(?:Pattern\s*\.\s*(?:compile|matches)|\.(?:matches|split)|\bRegex)\(' + TEXT + r'(?:,\s*((?:Pattern\.\w+[\s|]*)+))?[,)]'
+CALL = re.compile(r'(?:Pattern\s*\.\s*(?:compile|matches)|Patterns\s*\.\s*of|\.(?:matches|split)|\bRegex)\(' + TEXT + r'(?:,\s*((?:Pattern\.\w+[\s|]*)+))?[,)]'
                   r'|\.replace(?:All|First)\(' + TEXT + r',')
 TO_REGEX = re.compile(r'(' + STRING + r')\.toRegex\(')
 ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "f": "\f", "b": "\b", "0": "\0"}

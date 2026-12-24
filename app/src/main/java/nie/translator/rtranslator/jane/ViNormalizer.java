@@ -56,14 +56,14 @@ public final class ViNormalizer {
     // two words that say it: lọc máu thứ ba, chạy thận thứ hai, xuất viện thứ sáu, về nhà thứ bảy
     private static final Set<String> BEFORE_DAY_PAIR = new HashSet<>(Arrays.asList("lấy máu", "lọc máu", "thử máu", "chạy thận", "xuất viện", "nhập viện", "ra viện", "vào viện", "về nhà", "ở nhà", "giao hàng", "nhận hàng",
             "đặt lịch", "đổi lịch", "dời lịch", "xem lịch", "dời lại", "hẹn lại", "đổi lại", "lùi lại", "dời lên", "đổi lên", "lùi xuống", "gặp nhau", "bắt đầu", "tổ chức", "phát lương", "lãnh lương", "nhận lương", "trả lương"));
-    private static final Pattern RACE = Pattern.compile("(?i)(?<!\\p{L})(?:đua|giải|đích|huy chương|vô địch|chung kết|thi đấu|cuộc thi|về nhất|về nhì|vận động viên|đội|hạng|xếp|cuộc chạy|(?:trong|toàn|của) (?:lớp|trường|khối|nhóm|tổ|cuộc|danh sách|quốc))(?!\\p{L})");   // về thứ ba: he came third
-    private static final Pattern FIRST_LAST = Pattern.compile("(?i)(?<!\\p{L})(?:thứ nhất|đầu tiên|(?<=\\p{L} )cuối cùng|hạng nhất)(?!\\p{L})");   // Bác đi đầu tiên, em đi thứ hai
+    private static final Pattern RACE = Patterns.of("(?i)(?<!\\p{L})(?:đua|giải|đích|huy chương|vô địch|chung kết|thi đấu|cuộc thi|về nhất|về nhì|vận động viên|đội|hạng|xếp|cuộc chạy|(?:trong|toàn|của) (?:lớp|trường|khối|nhóm|tổ|cuộc|danh sách|quốc))(?!\\p{L})");   // về thứ ba: he came third
+    private static final Pattern FIRST_LAST = Patterns.of("(?i)(?<!\\p{L})(?:thứ nhất|đầu tiên|(?<=\\p{L} )cuối cùng|hạng nhất)(?!\\p{L})");   // Bác đi đầu tiên, em đi thứ hai
     // chỉ thứ sáu mới có bác sĩ, phải thứ năm mới xong; not chỉ thứ ba cho tôi (show me the third)
     private static final Set<String> ONLY_THEN = new HashSet<>(Arrays.asList("mới", "thôi", "có", "là", "làm", "nghỉ"));
     // Nếu thứ ba không có thì lấy thứ tư: the third and the fourth thing
-    private static final Pattern A_THING = Pattern.compile("(?i)(?<!\\p{L})(?:nếu|không có) (?:[^.!?\\n]{0,40}\\s)?(?:lấy|chọn|dùng|mua) (?:cái )?thứ ");
+    private static final Pattern A_THING = Patterns.of("(?i)(?<!\\p{L})(?:nếu|không có) (?:[^.!?\\n]{0,40}\\s)?(?:lấy|chọn|dùng|mua) (?:cái )?thứ ");
     // Vì thứ hai đắt hơn, Chỉ thứ ba là đúng, Đi thứ hai rồi rẽ phải: things that are compared, chosen, passed; not thứ ba đông / rảnh hơn (a day)
-    private static final Pattern A_THING_AFTER = Pattern.compile("(?:(?:rất|lại|thì|cũng|trông|có vẻ) )?(?:đắt|mắc|rẻ|to|lớn|nhỏ|bé|đẹp|xấu|ngon|dở|dài|ngắn|nặng|nhẹ|mềm|cứng|bền|hợp|vừa|mới|cũ|sạch|tốt|chắc|êm|ấm|rộng|chật|cao|thấp|dễ|khó)(?: \\p{L}+)? hơn"
+    private static final Pattern A_THING_AFTER = Patterns.of("(?:(?:rất|lại|thì|cũng|trông|có vẻ) )?(?:đắt|mắc|rẻ|to|lớn|nhỏ|bé|đẹp|xấu|ngon|dở|dài|ngắn|nặng|nhẹ|mềm|cứng|bền|hợp|vừa|mới|cũ|sạch|tốt|chắc|êm|ấm|rộng|chật|cao|thấp|dễ|khó)(?: \\p{L}+)? hơn"
             + "|(?:là|mới) (?:đúng|sai|của|cái|(?:tốt|đẹp|rẻ|hợp|ngon) nhất)|rồi (?:rẽ|quẹo|đi thẳng|(?:lên|xuống)(?! (?:quê|chơi|thăm|gặp)))|(?:ở )?(?:bên|tay) (?:trái|phải)|(?:tính )?từ (?:trái|phải|trên|dưới|cửa|ngoài)");
     private static final Set<String> BETTER_DAY = new HashSet<>(Arrays.asList("chắc", "nếu"));   // Chắc thứ ba tốt hơn: Tuesday
     private static final Set<String> MEETS = new HashSet<>(Arrays.asList("gặp", "đón", "thăm", "hẹn"));   // hẹn gặp chị thứ tư
@@ -100,7 +100,7 @@ public final class ViNormalizer {
             "tiêm", "truyền", "uống", "ăn", "nhịn", "cắt", "thay", "tắm", "gội", "họp", "trực", "tăng", "nhận", "lãnh", "đổi", "chuyển", "xuất", "nhập", "tái", "gọi", "mua", "mang", "đưa", "đón", "nộp", "trả", "dọn", "giặt"));
     private static final Set<String> PART_OF_DAY = new HashSet<>(Arrays.asList("sáng", "trưa", "chiều", "tối", "đêm", "khuya"));
     // Mai là thứ tư, Mai là sinh nhật bà; Mai là đầu bếp, chủ nhà, sinh viên, lễ tân, thứ ba trong nhà: a name
-    private static final Pattern A_DAY = Pattern.compile("(?:thứ (?:hai|ba|tư|năm|sáu|bảy|bẩy|mấy|[2-7])(?! (?:trong|của|từ))|chủ nhật|ngày|sinh nhật|(?:đầu|cuối) (?:tuần|tháng|năm)|mùng|mồng|rằm|tết|giỗ|hạn|lễ(?! tân))(?!\\p{L}).*");
+    private static final Pattern A_DAY = Patterns.of("(?:thứ (?:hai|ba|tư|năm|sáu|bảy|bẩy|mấy|[2-7])(?! (?:trong|của|từ))|chủ nhật|ngày|sinh nhật|(?:đầu|cuối) (?:tuần|tháng|năm)|mùng|mồng|rằm|tết|giỗ|hạn|lễ(?! tân))(?!\\p{L}).*");
     private static final Set<String> DONE = new HashSet<>(Arrays.asList("rồi", "chưa", "xong"));   // never said of tomorrow
     // khoan ngủ đã: not yet; khoan răng, khoan tường: to drill. Only before a verb of daily life
     private static final Set<String> NOT_YET_VERB = new HashSet<>(Arrays.asList("ăn", "uống", "ngủ", "nuốt", "đứng", "ngồi", "nằm", "dậy", "đi", "về", "ra", "vào", "lên", "xuống", "tháo", "cởi", "mặc",
@@ -141,7 +141,7 @@ public final class ViNormalizer {
         return EVERY_OTHER.matcher(t).replaceAll(m -> (m.group(1) != null && Character.isUpperCase(m.group(1).charAt(0)) ? "T" : "t") + (m.group(2) != null || m.group(3) != null || m.group(4) != null ? "hứ hai, thứ tư, thứ sáu" : "hứ ba, thứ năm, thứ bảy"));
     }
 
-    private static Pattern any(String p) { return Pattern.compile(p, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE); }
+    private static Pattern any(String p) { return Patterns.of(p, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE); }
     private static final String A_DIGIT = "(?:không|một|hai|ba|bốn|tư|năm|sáu|bảy|bẩy|tám|chín)";
     private static final Pattern ONE_BY_ONE = any("(?<!\\p{L})(?:phòng|giường|số|gọi|bấm|điện thoại|điện|nhà) " + A_DIGIT + "(?!\\p{L})(?: " + A_DIGIT + "(?!\\p{L})){2,10}+(?! (?:mươi|mốt|lăm|trăm|nghìn|ngàn|triệu|tỷ|tỉ|chục|linh|lẻ|rưỡi|ai|người|bóng|chút|có|lần|ngày|phút|giờ|tiếng|giây|tuần|tháng|năm|tuổi|viên|gói|ống|ly|cốc|cái|chiếc|con|độ|kg|ký|cân|lít|ml|mét|đồng|yên|bước|tầng)(?!\\p{L}))");
     private static final Set<String> EMERGENCY = new HashSet<>(Arrays.asList("110", "113", "114", "115", "119"));

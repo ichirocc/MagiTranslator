@@ -611,17 +611,17 @@ public final class JaNeTranslator {
         return d.replaceAll("[。！？]", "").isEmpty() ? t : d;
     }
 
-    private static final java.util.regex.Pattern NE_KIN_VOCATIVE = java.util.regex.Pattern.compile("^\\s*(दिदी|दाइ|दाजु|भाइ|बहिनी)\\s*[,،]");
-    private static final java.util.regex.Pattern JA_KIN_VOCATIVE = java.util.regex.Pattern.compile(
+    private static final java.util.regex.Pattern NE_KIN_VOCATIVE = Patterns.of("^\\s*(दिदी|दाइ|दाजु|भाइ|बहिनी)\\s*[,،]");
+    private static final java.util.regex.Pattern JA_KIN_VOCATIVE = Patterns.of(
             "^(お姉さん|姉さん|お姉ちゃん|お兄さん|兄さん|お兄ちゃん|お父さん|父さん|弟|妹|弟さん|妹さん)[、,]");
-    private static final java.util.regex.Pattern NE_HONORIFIC_THIRD = java.util.regex.Pattern.compile("उहा[ँं]");
-    private static final java.util.regex.Pattern NE_GENDERED_PERSON = java.util.regex.Pattern.compile(
+    private static final java.util.regex.Pattern NE_HONORIFIC_THIRD = Patterns.of("उहा[ँं]");
+    private static final java.util.regex.Pattern NE_GENDERED_PERSON = Patterns.of(
             "केटा|केटी|श्रीमान|श्रीमती|दाइ|दिदी|बहिनी|भाइ|आमा|बुबा|बाबा|हजुरबा|हजुरआमा|महिला|पुरुष|छोरा|छोरी|अंकल|आन्टी|म्याडम|दाजु");
     // 彼は / 彼女の ... not 彼ら / 彼女たち (plural) nor a word such as 彼岸 (no particle follows)
-    private static final java.util.regex.Pattern JA_GUESSED_PRONOUN = java.util.regex.Pattern.compile("彼女?(?![らた等])[はがのを]");
+    private static final java.util.regex.Pattern JA_GUESSED_PRONOUN = Patterns.of("彼女?(?![らた等])[はがのを]");
 
     // a bracketed part in Japanese script inside the Nepali output: the model copied the source's abbreviation
-    private static final java.util.regex.Pattern JA_IN_BRACKETS = java.util.regex.Pattern.compile(
+    private static final java.util.regex.Pattern JA_IN_BRACKETS = Patterns.of(
             "\\s*[（(][\\s\\p{IsHan}\\p{IsHiragana}\\p{IsKatakana}ー・、]+[)）]");
 
     /** Nepali output: add the danda when the source sentence ended and the model dropped the full stop. */
@@ -640,7 +640,7 @@ public final class JaNeTranslator {
         return t;
     }
 
-    private static final Pattern JA_HALF_HOUR = Pattern.compile("([0-9０-９]{1,2})時(?:半|30分|三十分)");
+    private static final Pattern JA_HALF_HOUR = Patterns.of("([0-9０-９]{1,2})時(?:半|30分|三十分)");
     private static final String NE_DIGITS = "०१२३४५६७८९";
 
     /** 10時半 -> १० बजे: the model drops the half hour (large check 2026-11-28); put it back as H:३० बजे, the form it uses itself. */
@@ -652,7 +652,7 @@ public final class JaNeTranslator {
             StringBuilder dev = new StringBuilder();
             for (char c : h.toCharArray()) dev.append(NE_DIGITS.charAt(c - '0'));
             for (String hh : new String[]{dev.toString(), h}) {
-                Matcher b = Pattern.compile("(?<![०-९0-9:])" + hh + "(\\s*बजे)").matcher(ne);
+                Matcher b = Patterns.of("(?<![०-९0-9:])" + hh + "(\\s*बजे)").matcher(ne);
                 if (b.find()) { ne = ne.substring(0, b.start()) + hh + ":" + (hh.equals(h) ? "30" : "३०") + ne.substring(b.start() + hh.length()); break; }
             }
         }

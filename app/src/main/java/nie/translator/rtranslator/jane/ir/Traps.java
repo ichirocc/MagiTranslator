@@ -1,5 +1,6 @@
 package nie.translator.rtranslator.jane.ir;
 
+import nie.translator.rtranslator.jane.Patterns;
 import java.util.regex.Pattern;
 import java.util.regex.Matcher;
 
@@ -11,15 +12,15 @@ import java.util.regex.Matcher;
 public final class Traps {
     private Traps() {}
 
-    private static final Pattern JA_MORE = Pattern.compile("もう少し|もうちょっと|あと少し|もう一度|もういちど");
-    private static final Pattern JA_DONE = Pattern.compile("終わ|済|完了|しまい|ました");
-    private static final Pattern NE_DONE = Pattern.compile("सकियो|सकिएको|सकिसक्यो|सकिसकेको");
-    private static final Pattern JA_LEND_REQ = Pattern.compile("貸して(ください|下さい|もらえ|くれ|いただけ)");
-    private static final Pattern JA_BORROW = Pattern.compile("借り(て|ます|たい|る|ても)");
-    private static final Pattern NE_TAKE_IMP = Pattern.compile("सापटी\\s*लिनुहोस्");
-    private static final Pattern NE_GIVE_SELF = Pattern.compile("सापटी\\s*दि(न्छु|न्छौं|एँ|एको छु)");
-    private static final Pattern JA_MEDICINE = Pattern.compile("薬[^。]*飲");
-    private static final Pattern NE_DRINK_MEDICINE = Pattern.compile("औषधि[^।]{0,15}पि(उ|औं|ए|इ|यो)");
+    private static final Pattern JA_MORE = Patterns.of("もう少し|もうちょっと|あと少し|もう一度|もういちど");
+    private static final Pattern JA_DONE = Patterns.of("終わ|済|完了|しまい|ました");
+    private static final Pattern NE_DONE = Patterns.of("सकियो|सकिएको|सकिसक्यो|सकिसकेको");
+    private static final Pattern JA_LEND_REQ = Patterns.of("貸して(ください|下さい|もらえ|くれ|いただけ)");
+    private static final Pattern JA_BORROW = Patterns.of("借り(て|ます|たい|る|ても)");
+    private static final Pattern NE_TAKE_IMP = Patterns.of("सापटी\\s*लिनुहोस्");
+    private static final Pattern NE_GIVE_SELF = Patterns.of("सापटी\\s*दि(न्छु|न्छौं|एँ|एको छु)");
+    private static final Pattern JA_MEDICINE = Patterns.of("薬[^。]*飲");
+    private static final Pattern NE_DRINK_MEDICINE = Patterns.of("औषधि[^।]{0,15}पि(उ|औं|ए|इ|यो)");
 
     /** もう少し / もう一度 (more, again) rendered as "finished" */
     public static boolean adverbReversed(String ja, String ne) {
@@ -38,17 +39,17 @@ public final class Traps {
     }
 
     // --- OJT traps (owner's OJT dictionary, layer 4)
-    private static final Pattern JA_ALONE = Pattern.compile("一人で|ひとりで|自分で");
-    private static final Pattern JA_SELFWILL = Pattern.compile("勝手|好き");
-    private static final Pattern NE_SELFWILL = Pattern.compile("आफूखुसी|मनपरी");
-    private static final Pattern JA_USED_TO = Pattern.compile("慣れ");
-    private static final Pattern JA_CARELESS = Pattern.compile("油断|不注意|雑");
-    private static final Pattern NE_CARELESS = Pattern.compile("लापरवाही|हेलचेक्र्याइँ");
-    private static final Pattern JA_ADVISED = Pattern.compile("注意され|注意した|注意を受け|指導され");
-    private static final Pattern JA_ANGER = Pattern.compile("怒|叱");
-    private static final Pattern NE_ANGER = Pattern.compile("रिसा|रिस उठ|गाली");
-    private static final Pattern JA_WATCH_OVER = Pattern.compile("見守");
-    private static final Pattern NE_WATCH_OVER = Pattern.compile("निगरानी|रेखदेख|छेउ|नजिक|साथ|सहयोग|ध्यान|सुरक्षा");
+    private static final Pattern JA_ALONE = Patterns.of("一人で|ひとりで|自分で");
+    private static final Pattern JA_SELFWILL = Patterns.of("勝手|好き");
+    private static final Pattern NE_SELFWILL = Patterns.of("आफूखुसी|मनपरी");
+    private static final Pattern JA_USED_TO = Patterns.of("慣れ");
+    private static final Pattern JA_CARELESS = Patterns.of("油断|不注意|雑");
+    private static final Pattern NE_CARELESS = Patterns.of("लापरवाही|हेलचेक्र्याइँ");
+    private static final Pattern JA_ADVISED = Patterns.of("注意され|注意した|注意を受け|指導され");
+    private static final Pattern JA_ANGER = Patterns.of("怒|叱");
+    private static final Pattern NE_ANGER = Patterns.of("रिसा|रिस उठ|गाली");
+    private static final Pattern JA_WATCH_OVER = Patterns.of("見守");
+    private static final Pattern NE_WATCH_OVER = Patterns.of("निगरानी|रेखदेख|छेउ|नजिक|साथ|सहयोग|ध्यान|सुरक्षा");
 
     /** 一人でやって (on your own) -> आफूखुसी (as you please), 慣れた (used to it) -> लापरवाही (careless),
      *  注意された (was advised) -> रिसाउनुभयो/गाली (was scolded in anger): each turns guidance into its opposite */
@@ -64,16 +65,16 @@ public final class Traps {
     }
 
     // --- care-floor traps (owner's 4-layer dictionary, layer 4)
-    private static final Pattern JA_ITCH = Pattern.compile("かゆ|痒");
-    private static final Pattern JA_PAIN = Pattern.compile("痛");
-    private static final Pattern NE_PAIN = Pattern.compile("दुख");
-    private static final Pattern NE_ITCH = Pattern.compile("चिला");
-    private static final Pattern JA_CAUSATIVE = Pattern.compile("飲ませ|食べさせ");
-    private static final Pattern NE_SELF_EAT = Pattern.compile("खानुहोस्|पिउनुहोस्");
-    private static final Pattern NE_CAUSATIVE = Pattern.compile("खुवा|पिला|लगाउ");
-    private static final Pattern JA_BREAK = Pattern.compile("休憩");
-    private static final Pattern JA_DAY_OFF = Pattern.compile("休み|休暇|有給");
-    private static final Pattern NE_DAY_OFF = Pattern.compile("बिदा");
+    private static final Pattern JA_ITCH = Patterns.of("かゆ|痒");
+    private static final Pattern JA_PAIN = Patterns.of("痛");
+    private static final Pattern NE_PAIN = Patterns.of("दुख");
+    private static final Pattern NE_ITCH = Patterns.of("चिला");
+    private static final Pattern JA_CAUSATIVE = Patterns.of("飲ませ|食べさせ");
+    private static final Pattern NE_SELF_EAT = Patterns.of("खानुहोस्|पिउनुहोस्");
+    private static final Pattern NE_CAUSATIVE = Patterns.of("खुवा|पिला|लगाउ");
+    private static final Pattern JA_BREAK = Patterns.of("休憩");
+    private static final Pattern JA_DAY_OFF = Patterns.of("休み|休暇|有給");
+    private static final Pattern NE_DAY_OFF = Patterns.of("बिदा");
 
     /** かゆい -> दुख्छ (pain), 飲ませて -> खानुहोस् (you eat it yourself), 休憩 -> बिदा (a day off) */
     public static boolean careWordSwapped(String ja, String ne) {
@@ -85,27 +86,27 @@ public final class Traps {
 
     // 目薬 / 点眼 (eye drops): the Nepali must say "eye" (आँखा) and not an oral-medicine verb. Device, 2026-12-02:
     // 目薬を一つずつしてください -> आईडिप ... लिनुहोस् (a made-up "eye drop" and "take it", read as swallowing)
-    private static final Pattern JA_EYE_DROPS = Pattern.compile("目薬|点眼");
-    private static final Pattern NE_EYE = Pattern.compile("आँखा|आंखा");
-    private static final Pattern NE_ORAL = Pattern.compile("खानुहोस्|पिउनुहोस्|निल्नुहोस्|लिनुहोस्");
+    private static final Pattern JA_EYE_DROPS = Patterns.of("目薬|点眼");
+    private static final Pattern NE_EYE = Patterns.of("आँखा|आंखा");
+    private static final Pattern NE_ORAL = Patterns.of("खानुहोस्|पिउनुहोस्|निल्नुहोस्|लिनुहोस्");
 
     // --- ne -> ja: "can I or not" (सक्छु कि सक्दिनँ) rendered as a flat "I cannot"
-    private static final Pattern NE_CAN_OR_NOT = Pattern.compile("सक्छु कि सक्दिनँ|सक्छु कि सक्दिन");
-    private static final Pattern JA_WHETHER = Pattern.compile("かどうか|か不安|か心配|か分から|自信|務まるか|できるか");
+    private static final Pattern NE_CAN_OR_NOT = Patterns.of("सक्छु कि सक्दिनँ|सक्छु कि सक्दिन");
+    private static final Pattern JA_WHETHER = Patterns.of("かどうか|か不安|か心配|か分から|自信|務まるか|できるか");
 
     public static boolean alternativeLost(String ne, String ja) {
         return NE_CAN_OR_NOT.matcher(ne).find() && !JA_WHETHER.matcher(ja).find();
     }
 
     // --- seasonal traps (owner's 365-day dictionary, layer 4)
-    private static final Pattern JA_HEATSTROKE = Pattern.compile("熱中症");
-    private static final Pattern NE_FEVER = Pattern.compile("ज्वरो");
-    private static final Pattern NE_HEAT = Pattern.compile("हिट|गर्मी|लु ");
-    private static final Pattern JA_SWITCH_OFF = Pattern.compile("(スイッチ|電源|暖房|ヒーター)[^。]*(切|消)");
-    private static final Pattern NE_TURN_ON = Pattern.compile("चलाउनुहोस्|अन गर्नुहोस्");
-    private static final Pattern NE_TURN_OFF = Pattern.compile("बन्द|अफ");
-    private static final Pattern JA_GETS_COLD = Pattern.compile("冷える|冷えない|冷え込");
-    private static final Pattern NE_MAKE_COLD = Pattern.compile("चिसो बनाउनुहोस्|चिसो पार्नुहोस्");
+    private static final Pattern JA_HEATSTROKE = Patterns.of("熱中症");
+    private static final Pattern NE_FEVER = Patterns.of("ज्वरो");
+    private static final Pattern NE_HEAT = Patterns.of("हिट|गर्मी|लु ");
+    private static final Pattern JA_SWITCH_OFF = Patterns.of("(スイッチ|電源|暖房|ヒーター)[^。]*(切|消)");
+    private static final Pattern NE_TURN_ON = Patterns.of("चलाउनुहोस्|अन गर्नुहोस्");
+    private static final Pattern NE_TURN_OFF = Patterns.of("बन्द|अफ");
+    private static final Pattern JA_GETS_COLD = Patterns.of("冷える|冷えない|冷え込");
+    private static final Pattern NE_MAKE_COLD = Patterns.of("चिसो बनाउनुहोस्|चिसो पार्नुहोस्");
 
     /** 熱中症 -> ज्वरो (fever), turn the heater OFF -> turn it ON, (the body) gets cold -> make it cold */
     public static boolean seasonalReversed(String ja, String ne) {
@@ -126,7 +127,7 @@ public final class Traps {
     private static final Pattern[][] SENSE_P = new Pattern[SENSES.length][];
     static {
         for (int i = 0; i < SENSES.length; i++)
-            SENSE_P[i] = new Pattern[]{Pattern.compile(SENSES[i][1]), Pattern.compile(SENSES[i][2]), Pattern.compile(SENSES[i][3])};
+            SENSE_P[i] = new Pattern[]{Patterns.of(SENSES[i][1]), Patterns.of(SENSES[i][2]), Patterns.of(SENSES[i][3])};
     }
 
     /** @return the sense label when the Nepali carries only the wrong sense, else null */
@@ -146,7 +147,7 @@ public final class Traps {
     private static final Pattern[][] ANTONYM_P = new Pattern[ANTONYMS.length][];
     static {
         for (int i = 0; i < ANTONYMS.length; i++)
-            ANTONYM_P[i] = new Pattern[]{Pattern.compile(ANTONYMS[i][1]), Pattern.compile(ANTONYMS[i][2]), Pattern.compile(ANTONYMS[i][3]), Pattern.compile(ANTONYMS[i][4])};
+            ANTONYM_P[i] = new Pattern[]{Patterns.of(ANTONYMS[i][1]), Patterns.of(ANTONYMS[i][2]), Patterns.of(ANTONYMS[i][3]), Patterns.of(ANTONYMS[i][4])};
     }
 
     /** @param srcIsJa true for ja -> ne; @return the pair label when swapped, else null */
@@ -168,8 +169,8 @@ public final class Traps {
         {"HOUR", "時間", "घण्टा"}, {"MINUTE", "分", "मिनेट"}, {"YEN", "円", "येन"}, {"KG", "キロ|kg", "किलो|केजी"},
         {"TIME_OCLOCK", "時", "बजे|बज्यो"}, {"AGE", "歳|才", "वर्ष|बर्ष|उमेर"},
         {"MONTH", "月|ヶ月|か月", "महिना|महिने|मार्च|अप्रिल|जनवरी"}};
-    private static final Pattern JA_COUNTER = Pattern.compile("([0-9０-９]+)\\s*(人|名|回|度|日間|日|時間|時|分|円|キロ|kg|歳|才|ヶ月|か月|月)");
-    private static final Pattern NE_COUNTER = Pattern.compile("([0-9]+)\\s*(\\S+)");
+    private static final Pattern JA_COUNTER = Patterns.of("([0-9０-９]+)\\s*(人|名|回|度|日間|日|時間|時|分|円|キロ|kg|歳|才|ヶ月|か月|月)");
+    private static final Pattern NE_COUNTER = Patterns.of("([0-9]+)\\s*(\\S+)");
 
     private static java.util.Map<String, java.util.Set<String>> units(String t, boolean ja) {
         java.util.Map<String, java.util.Set<String>> out = new java.util.HashMap<>();
@@ -180,7 +181,7 @@ public final class Traps {
             for (char c : d.toCharArray()) sb.append(c >= '０' && c <= '９' ? (char) ('0' + c - '０') : c);
             String n = sb.toString().replaceFirst("^0+(?=.)", "");
             for (String[] c : COUNTERS) {
-                boolean hit = ja ? m.group(2).matches(c[1]) : Pattern.compile("^(?:" + c[2] + ")").matcher(m.group(2)).find();
+                boolean hit = ja ? m.group(2).matches(c[1]) : Patterns.of("^(?:" + c[2] + ")").matcher(m.group(2)).find();
                 if (hit) out.computeIfAbsent(n, k -> new java.util.HashSet<>()).add(c[0]);
             }
         }
@@ -201,7 +202,7 @@ public final class Traps {
 
     // --- a Nepali output stuck in a loop (पहिलो पहिलो पहिलो ..., सिकाइसँगै ×3): the same 1-4 word group three
     // times in a row, at least 4 letters long (हे हे हे for えへへ is laughter). Mirrors metrics._ne_loop.
-    private static final Pattern NE_SPLIT = Pattern.compile("[\\s\u0964\u0965,.!?;:\"\u201c\u201d()\u2026\\-]+");
+    private static final Pattern NE_SPLIT = Patterns.of("[\\s\u0964\u0965,.!?;:\"\u201c\u201d()\u2026\\-]+");
 
     /** {@link #neLoop} unless the Japanese says the phrase as often: 洗いづらい、洗いづらい、洗いづらい -> the same
      *  Nepali three times is the translation, not a loop (device magi.91: flagged, retried, 17 s lost); more times
@@ -226,7 +227,7 @@ public final class Traps {
         return best;
     }
 
-    private static final Pattern JA_GAP = Pattern.compile("[\\s、。,.!?！？・…ー〜~「」『』]*");
+    private static final Pattern JA_GAP = Patterns.of("[\\s、。,.!?！？・…ー〜~「」『』]*");
 
     /** the most times one phrase (2+ chars) is said in a row in the Japanese, punctuation between them allowed; 1 = none */
     public static int jaRepeats(String ja) {   //magi.337: also PLaMo's loop guard (PlamoTranslator)

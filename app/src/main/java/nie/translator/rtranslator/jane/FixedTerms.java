@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.regex.PatternSyntaxException;
 
 /**
  * 決まった言い方の用語のヒント。PLaMo が別の意味に訳す日・量の言葉に、正しい訳を用語として添える（読ませる文は変えない）。
@@ -27,26 +26,16 @@ public final class FixedTerms {
         }
         Matcher in(String text) {
             Pattern q = p;
-            if (q == null) p = q = read(regex);
+            if (q == null) p = q = Patterns.of(regex);
             return q.matcher(text);
         }
         /** the words with which it is another expression are not in {@code text} */
         boolean applies(String text) {
             if (unlessRegex == null) return true;
             Pattern q = unless;
-            if (q == null) unless = q = read(unlessRegex);
+            if (q == null) unless = q = Patterns.of(unlessRegex);
             return !q.matcher(text).find();
         }
-    }
-
-    private static final Pattern NEVER = Pattern.compile("(?!)");
-
-    /**
-     * Android reads patterns with ICU, which refuses some that Java accepts. Such a rule finds nothing; an exception here
-     * went up to the translator, which then used Madlad for every Nepali sentence.
-     */
-    private static Pattern read(String regex) {
-        try { return Pattern.compile(regex); } catch (PatternSyntaxException e) { return NEVER; }
     }
 
     /** every rule can be read (they are made on first use): the number of rules, for the test */
@@ -651,9 +640,23 @@ public final class FixedTerms {
             new Rule("ja", "vi", "(?:違う|別の|ほかの|他の|間違えて他の)人の薬(?=を[^。]{0,6}(?:飲ませ|渡し)て(?:しま|い))", "nhầm thuốc của người khác"),
             new Rule("ja", "vi", "意識が(?:ありません|ない)(?!か|ので|と|時|とき|まま|人)", "bất tỉnh"), new Rule("ja", "vi", "(?<=^(?:あっち|あちら|そっち|そちら|向こう)[にへ])(?:持っていって|持って行って|運んで)", "mang đi"),
             new Rule("ja", "ne", "いつから(?:が|は)?(?:痛みますか|痛いですか|痛いの|痛むの|痛みがありますか)", "कहिलेदेखि दुखिरहेको छ"), new Rule("ja", "ne", "補聴器", "सुन्ने मेसिन"), new Rule("ja", "ne", "段差", "खुड्किलो"),
-            new Rule("ja", "vi", "湯加減", "độ ấm của nước"), new Rule("ja", "vi", "ぬる(?:い|く|かっ)", "hơi nguội"), new Rule("ja", "vi", "(?:眼鏡|めがね|メガネ)(?=は?どこ)", "kính"),
+            new Rule("ja", "vi", "湯加減", "độ ấm của nước"), new Rule("ja", "vi", "ぬる(?:い|く|かっ)", "hơi nguội"), new Rule("ja", "ne", "ぬる(?:い|く|かっ)", "मनतातो"), new Rule("ja", "vi", "(?:眼鏡|めがね|メガネ)(?=は?どこ)", "kính"),
             new Rule("ja", "vi", "(?<![のたてだぐ\\p{IsHan}])(?:あとで|後で)(?=、?[^。、すし])", "lát nữa", "[ただ][。！!」]*\\s*$"), new Rule("ja", "vi", "目薬を(?:さ|差|点)(?=[しすせさそ])", "nhỏ thuốc mắt"), new Rule("ja", "vi", "目薬(?!を(?:さ|差|点)[しすせさそ])", "thuốc nhỏ mắt"),
             new Rule("ja", "vi", "(?<=[とがはも])しみ(?=ます|る|て)", "xót", "汗|雨|味|水が|胸|心|歯|冷たい|食べ|飲"),
+            // calls for help and care (2026-12-24): 脈がありません was "no blood vessels", 手をはさまないで "do not roll up your sleeve", 点滴が終わるまで "the drip as far as you can"
+            new Rule("ja", "vi", "(?<!\\p{IsHan})脈(?=[がは](?:とても|少し|ちょっと|かなり|だいぶ|すごく)?(?:弱|強|速|早|遅|あり|な|乱|止))", "mạch đập"), new Rule("ja", "vi", "泡を(?:吹|ふ)(?=[いきくか])", "sùi bọt mép"),
+            new Rule("ja", "vi", "(?<!相)手を(?:はさ|挟)(?=[まみんむ])(?!んで(?:くだ|下|お))", "kẹp tay"), new Rule("ja", "vi", "袖(?=(?:を)通)", "tay áo"),
+            new Rule("ja", "vi", "(?<=まで)入院(?=して)|入院(?=は[0-9０-９一二三四五六七八九十]+(?:日|週|か月))", "nhập viện"),
+            new Rule("ja", "ne", "意識(?=[はが]あ(?:ります|る)(?!か))", "होस"),
+            new Rule("ja", "ne", "(?<=[手指足腕]を)(?:はさ|挟)みました(?!か)", "च्यापियो"), new Rule("ja", "ne", "(?<=[手指足腕]を)(?:はさ|挟)んで(?=、|(?:けが|怪我|し(?:まい|まっ)|痛))", "च्यापिएर"),
+            new Rule("ja", "ne", "(?<=[手指足腕]を)(?:はさ|挟)まないで(?:くだ|下)さい", "नच्याप्नुहोस्"), new Rule("ja", "ne", "(?<!相)手を(?:はさ|挟)ま(?=ないように)", "हात च्यापिनु"),
+            new Rule("ja", "ne", "(?<=[がは])終わるまで(?=、|待|寝|動|ここ|そのまま)", "सकिन्जेलसम्म"), new Rule("ja", "ne", "食べ終わるまで", "खाइनसकेसम्म"),
+            new Rule("ja", "ne", "呼ばれるまで", "बोलाउन्जेलसम्म"), new Rule("ja", "ne", "いいと言うまで", "हुन्छ नभनेसम्म"), new Rule("ja", "ne", "(?<=迎えに)来るまで", "नआएसम्म"),
+            // 朝は何も食べないで来てください: "do not eat and come" (Nepali)
+            new Rule("ja", "ne", "何も食べないで(?=、?(?:来|行|いらっしゃ|お越し))", "केही नखाईकन"),
+            // 円座: the cushion with a hole, not sitting in a circle
+            new Rule("ja", "ne", "円座(?!に(?:なっ|なり|なる|座|組)|で(?:座|話)|を(?:組|作))", "बीचमा प्वाल भएको गद्दी"),
+            new Rule("ja", "vi", "円座(?!に(?:なっ|なり|なる|座|組)|で(?:座|話)|を(?:組|作))", "đệm tròn có lỗ"),
             // whose wife, whose daughter: read as the speaker's own (娘さんから電話 = "my daughter called")
             new Rule("ja", "vi", THEIR + "(?:奥さん|奥様)" + FAMILY_END, "vợ bác"), new Rule("ja", "vi", THEIR + "ご主人" + FAMILY_END, "chồng bác"),
             new Rule("ja", "vi", THEIR + "息子さん" + FAMILY_END, "con trai bác"), new Rule("ja", "vi", THEIR + "娘さん" + FAMILY_END, "con gái bác"),

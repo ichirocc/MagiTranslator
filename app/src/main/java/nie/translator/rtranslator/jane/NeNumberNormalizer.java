@@ -205,14 +205,14 @@ public final class NeNumberNormalizer {
     private static final Set<String> NOT_EVERY = new HashSet<>(Arrays.asList("हरेक", "प्रत्येक", "हर", "गत", "पछिल्लो", "बितेको", "यी", "यो", "यति", "त्यो", "जम्मा"));
     private static final Set<String> YOU_ENDING = new HashSet<>(Arrays.asList("को", "का", "की", "लाई", "ले", "सँग", "संग", "सँगै", "संगै", "बाट", "मा", "हरू", "हरु", "हरूको", "हरुको", "हरूलाई", "हरुलाई", "हरूले", "हरुले"));
     //magi.435: answer words after a lone हजुर (हजुर ठिक छ, हजुर बुझें): an answer, not "you"
-    private static final Set<String> ANSWER = new HashSet<>(Arrays.asList("ठिक", "ठीक", "बुझें", "बुझेँ", "हुन्छ", "हो", "अँ", "हजुर"));
+    private static final Set<String> ANSWER = new HashSet<>(Arrays.asList("ठिक", "ठीक", "बुझें", "बुझेँ", "हुन्छ", "हो", "अँ", "हजुर", "धन्यवाद", "नमस्ते", "नमस्कार"));
     private static final Set<String> FIRST_PERSON = new HashSet<>(Arrays.asList("म", "हामी", "मैले", "हामीले", "मलाई", "हामीलाई", "मेरो", "हाम्रो"));   // हुन्छ हजुर म आउँछु: a call, not "you"
     private static final Set<String> MEDICINE = new HashSet<>(Arrays.asList("औषधि", "औषधी", "दबाइ", "दबाई", "ओखती", "गोली"));
     private static final Set<String> POINT = new HashSet<>(Arrays.asList("दशमलव", "पोइन्ट", "प्वाइन्ट", "पोइण्ट"));
     // several hundred, about a hundred: not one hundred and ...
     private static final Set<String> MANY = new HashSet<>(Arrays.asList("केही", "कयौं", "कैयौं", "कैयन", "थुप्रै", "हरेक", "प्रति", "प्रत्येक", "करिब", "झन्डै"));
     /** 2 हजार 11मा, 2 हजार 5 सयको: an ending written on the last word of a number with scale words; a hair space keeps it apart while the number is read */
-    private static final Pattern ENDING_ON = Pattern.compile("((?:सय|हजार|लाख|करोड)\\s+[0-9]{1,3})(?=[\\u0900-\\u0963\\u0970-\\u097F])"
+    private static final Pattern ENDING_ON = Patterns.of("((?:सय|हजार|लाख|करोड)\\s+[0-9]{1,3})(?=[\\u0900-\\u0963\\u0970-\\u097F])"
             + "|((?:हजार|लाख|करोड)\\s+[0-9\\u0900-\\u0963\\u0970-\\u097F]+\\s+(?:सय|हजार|लाख))(?=(?:को|का|की|ले|लाई|मा|बाट|देखि|सम्म|भन्दा|भित्र|वटा|जना|जति)(?![\\u0900-\\u0963\\u0970-\\u097F]))");
     private static final String HAIR = "\u200A";
     /** What is written on a number word: पच्चिसदेखि, बिसभन्दा, दुई हजार पाँचमा. Any other rest makes another word (चालिसा, बाह्रमासे, असिना) */
@@ -375,10 +375,10 @@ public final class NeNumberNormalizer {
 
     private static final List<String> DIGITS = Arrays.asList("शून्य", "एक", "दुई", "तीन", "चार", "पाँच", "छ", "सात", "आठ", "नौ");
     private static final String A_DIGIT = "(?:शून्य|जिरो|एक|दुई|तीन|चार|पाँच|छ|सात|आठ|नौ|[0-9])";
-    private static final Pattern ONE_BY_ONE = Pattern.compile("(?<![\\u0900-\\u097F0-9.,:/-])" + A_DIGIT + "(?:\\s+" + A_DIGIT + "){2,10}(?=(?:को|मा|लाई|बाट|ले|मै)?(?![\\u0900-\\u0963\\u0970-\\u097F0-9.:/-]))");
+    private static final Pattern ONE_BY_ONE = Patterns.of("(?<![\\u0900-\\u097F0-9.,:/-])" + A_DIGIT + "(?:\\s+" + A_DIGIT + "){2,10}(?=(?:को|मा|लाई|बाट|ले|मै)?(?![\\u0900-\\u0963\\u0970-\\u097F0-9.:/-]))");
 
     /** what makes digits said one by one a number: the word in front (कोठा, नम्बर) or behind (119मा फोन, 203को बिरामी) */
-    private static final Pattern CALLED = Pattern.compile("(?:कोठा|रुम|नम्बर|फोन|बेड|वार्ड)\\s+$"), CALLS = Pattern.compile("^(?:मा|को|बाट|लाई)?\\s*(?:फोन|कल|डायल|नम्बर|कोठा|बिरामी|घण्टी|बेल)");
+    private static final Pattern CALLED = Patterns.of("(?:कोठा|रुम|नम्बर|फोन|बेड|वार्ड)\\s+$"), CALLS = Patterns.of("^(?:मा|को|बाट|लाई)?\\s*(?:फोन|कल|डायल|नम्बर|कोठा|बिरामी|घण्टी|बेल)");
 
     /**
      * एक एक नौमा फोन गर्नुहोस् -> 119मा, कोठा दुई शून्य तीन -> 203: digits said one by one were read as "one person each", "the room of 2 and 0 and 3".
@@ -440,7 +440,7 @@ public final class NeNumberNormalizer {
     }
 
     /** बिसको असर: the effect of a poison, असिको धार: the edge of a sword; no 20 and no 80 */
-    private static final Pattern OTHER_WORD = Pattern.compile("^(?:बिसको (?:असर|प्रभाव|औषध|लक्षण|कारण|मात्रा|सेवन)|असिको (?:धार|म्यान)|बिसले(?![\\u0900-\\u097F]))");
+    private static final Pattern OTHER_WORD = Patterns.of("^(?:बिसको (?:असर|प्रभाव|औषध|लक्षण|कारण|मात्रा|सेवन)|असिको (?:धार|म्यान)|बिसले(?![\\u0900-\\u097F]))");
 
     private static String apart(String t, String before, String first, String after) {
         if (word(t) != null || scale(t) > 0 || OTHER_WORD.matcher(t + after).find()) return t;
@@ -468,13 +468,13 @@ public final class NeNumberNormalizer {
 
     private static final String TIME_OF_DAY = "(?<![\\u0900-\\u097F])(बिहान|दिउँसो|दिउसो|बेलुका|साँझ|राति|अहिले|खाना\\s+(?:अघि|अगाडि|पछि|पछाडि|खाएपछि)|सुत्नुअघि|सुत्ने\\s+बेला(?:मा)?)\\s+", WORD_END = "(?![\\u0900-\\u0963\\u0970-\\u097F0-9.:/-])";
     private static final String TAKEN = "(?:चक्की|गोली|ट्याब्लेट|क्याप्सुल|चम्चा|पुरिया|पोका|थोपा|युनिट|एमएल|एमजी|मिलिलिटर|मिलिग्राम|जना|मान्छे|बिरामी|पटक|चोटि|कप|गिलास|बजे|मिनेट|घण्टा|घन्टा|किलो|लिटर|ग्राम|प्रतिशत|डिग्री|वटा|ओटा)";
-    private static final Pattern AMOUNT = Pattern.compile(TIME_OF_DAY + "([0-9]+(?:\\.[0-9]+)?|[\\u0900-\\u0963\\u0970-\\u097F]+?)(?:\\s*(" + TAKEN + "))?" + WORD_END);
-    private static final Pattern AND = Pattern.compile("\\s*(?:[,;]|र|अनि)?\\s*"), MEDICINE_WORD = Pattern.compile("औषधि|औषधी|दबाइ|दबाई|ओखती|चक्की|गोली|ट्याब्लेट|क्याप्सुल");
-    private static final Pattern TAKE = Pattern.compile("^\\s*(?:मात्र\\s+|गरेर\\s+|गरी\\s+)?(?:खान|खाने|खाउ|खुवा|लिन|लिने|लिउ|दिनु|दिने)");
+    private static final Pattern AMOUNT = Patterns.of(TIME_OF_DAY + "([0-9]+(?:\\.[0-9]+)?|[\\u0900-\\u0963\\u0970-\\u097F]+?)(?:\\s*(" + TAKEN + "))?" + WORD_END);
+    private static final Pattern AND = Patterns.of("\\s*(?:[,;]|र|अनि)?\\s*"), MEDICINE_WORD = Patterns.of("औषधि|औषधी|दबाइ|दबाई|ओखती|चक्की|गोली|ट्याब्लेट|क्याप्सुल");
+    private static final Pattern TAKE = Patterns.of("^\\s*(?:मात्र\\s+|गरेर\\s+|गरी\\s+)?(?:खान|खाने|खाउ|खुवा|लिन|लिने|लिउ|दिनु|दिने)");
     private static final String PART = "(शून्य|जिरो|एक|दुई|दुइ|तीन|तिन|आधा|[0-3])", GAP = "(?:\\s*-\\s*|\\s+)";
-    private static final Pattern DOSE = Pattern.compile("(?<![\\u0900-\\u097F0-9.,:/-])" + PART + GAP + PART + GAP + PART + "(?:\\s*(चक्की|गोली|ट्याब्लेट|क्याप्सुल|चम्चा))?" + WORD_END + "(?!\\s*(?:नम्बर|कोठा|पटक|जना|वटा|दिन|बजे))");
+    private static final Pattern DOSE = Patterns.of("(?<![\\u0900-\\u097F0-9.,:/-])" + PART + GAP + PART + GAP + PART + "(?:\\s*(चक्की|गोली|ट्याब्लेट|क्याप्सुल|चम्चा))?" + WORD_END + "(?!\\s*(?:नम्बर|कोठा|पटक|जना|वटा|दिन|बजे))");
 
-    private static final Pattern CLOCK = Pattern.compile("बजे|मिनेट|घण्टा|घन्टा"), DOSE_UNIT = Pattern.compile("चक्की|गोली|ट्याब्लेट|क्याप्सुल|चम्चा|पुरिया|पोका|थोपा|युनिट|एमएल|एमजी|मिलिलिटर|मिलिग्राम");
+    private static final Pattern CLOCK = Patterns.of("बजे|मिनेट|घण्टा|घन्टा"), DOSE_UNIT = Patterns.of("चक्की|गोली|ट्याब्लेट|क्याप्सुल|चम्चा|पुरिया|पोका|थोपा|युनिट|एमएल|एमजी|मिलिलिटर|मिलिग्राम");
 
     /** एउटा, दुईवटा, आधा: how many; "" for none. एक alone was read as one o'clock, one day, one time */
     private static String pieces(String t) {
@@ -529,11 +529,11 @@ public final class NeNumberNormalizer {
      * 205मा जानुहोस् was read as "go in the year 205", राति 205मा जानुहोस् as "at 20:55": to be told to go to a number of three digits, to bring somebody there, or a person in it, is a room.
      * Not a price: ट्याक्सी 300मा जानुहुन्छ, यो 480मा लैजानुहोस्; a price often ends in 00 or 50, a room does not.
      */
-    private static final Pattern ROOM = Pattern.compile("(?<![0-9.,:/-]|(?:कोठा|नम्बर|रुम|वार्ड|बेड|सन्|साल|कक्षा|गेट|रुट|हल|ब्लक)\\s)(?![1-9](?:00|50))([1-9][0-9]{2})\\s*मा\\s+(?=जानु(?!हुन्[छन])|जाउ|जाऊ|हुनुहुन्छ|(?<=लाई\\s[0-9]{3}\\s?मा\\s)(?:लैजा|सार्|सर्))");
-    private static final Pattern PRICE = Pattern.compile("(?<![\\u0900-\\u097F])बस(?![\\u0900-\\u0963\\u0970-\\u097F])|ट्याक्सी|गाडी|अटो|रिक्सा|भाडा|टिकट|सामान|रुपैयाँ|रुपियाँ|रुपिया|येन|पैसा|दाम|भाउ|मूल्य|मोल|छुट|सस्तो|मह[ँं]गो|किन्|बेच|बिक्री");
+    private static final Pattern ROOM = Patterns.of("(?<![0-9.,:/-]|(?:कोठा|नम्बर|रुम|वार्ड|बेड|सन्|साल|कक्षा|गेट|रुट|हल|ब्लक)\\s)(?![1-9](?:00|50))([1-9][0-9]{2})\\s*मा\\s+(?=जानु(?!हुन्[छन])|जाउ|जाऊ|हुनुहुन्छ|(?<=लाई\\s[0-9]{3}\\s?मा\\s)(?:लैजा|सार्|सर्))");
+    private static final Pattern PRICE = Patterns.of("(?<![\\u0900-\\u097F])बस(?![\\u0900-\\u0963\\u0970-\\u097F])|ट्याक्सी|गाडी|अटो|रिक्सा|भाडा|टिकट|सामान|रुपैयाँ|रुपियाँ|रुपिया|येन|पैसा|दाम|भाउ|मूल्य|मोल|छुट|सस्तो|मह[ँं]गो|किन्|बेच|बिक्री");
 
     /** उन्नाइस बीसको फरक (nineteen or twenty: next to no difference) was read as "29 and 22 are different" */
-    private static final Pattern HARDLY = Pattern.compile("(?<![\\u0900-\\u097F0-9])(?:उन्नाइस|उन्नाईस|उनाइस|19)\\s*-?\\s*(?:बीस|बिस|20)\\s*(?:को|का)?\\s+(?=फरक)");
+    private static final Pattern HARDLY = Patterns.of("(?<![\\u0900-\\u097F0-9])(?:उन्नाइस|उन्नाईस|उनाइस|19)\\s*-?\\s*(?:बीस|बिस|20)\\s*(?:को|का)?\\s+(?=फरक)");
 
     private static String normalizeUnsafe(String text) {
         String s = ENDING_ON.matcher(apart(oneByOne(amounts(HARDLY.matcher(digits(text)).replaceAll("थोरै मात्र "))))).replaceAll("$0" + HAIR);
@@ -678,9 +678,9 @@ public final class NeNumberNormalizer {
     }
 
     /** राति 38.5 थियो was read as 夜中の1時45分, 36.5 as 36時5分: a body temperature whose degree is not said -> 38.5 डिग्री थियो */
-    private static final Pattern BODY = Pattern.compile("(?<![0-9.,:/-])((?:3[5-9]|4[0-2])\\.[0-9])(?=\\s*(?:$|[।,?!;]|(?:को|मा|बाट|सम्म|देखि|भन्दा|मै|मात्र|जति|र|तर|अहिले|छ|छन्|हो)(?![\\u0900-\\u0963\\u0970-\\u097F])|थि|भए|भयो|भइ|पुग|आयो|आएको|देखा|देखि|झर|घट|बढ|नाप))");
-    private static final Pattern NO_BODY = Pattern.compile("तौल|वजन|किलो|केजी|सुगर|चिनी|हिमोग्लोबिन|हेमाटोक्रिट|बिएमआई|बीएमआई|प्रतिशत|%|दाम|भाउ|मूल्य|रुपैयाँ|येन|डलर|लाख|उमेर|वर्ष|बर्ष|अंक|अङ्क|नम्बर|साइज|उचाइ|लम्बाइ|मिटर|लिटर|इन्च|घण्टा|मिनेट");
-    private static final Pattern NO_FEVER = Pattern.compile("(?:अक्सिजन|स्याचुरेसन|पल्स|नाडी|धड्कन|प्रेसर|रक्तचाप|बिपी|बीपी|श्वास)[^।,?!;]*$"), FEVER = Pattern.compile("ज्वरो|तापक्रम|तापमान");
+    private static final Pattern BODY = Patterns.of("(?<![0-9.,:/-])((?:3[5-9]|4[0-2])\\.[0-9])(?=\\s*(?:$|[।,?!;]|(?:को|मा|बाट|सम्म|देखि|भन्दा|मै|मात्र|जति|र|तर|अहिले|छ|छन्|हो)(?![\\u0900-\\u0963\\u0970-\\u097F])|थि|भए|भयो|भइ|पुग|आयो|आएको|देखा|देखि|झर|घट|बढ|नाप))");
+    private static final Pattern NO_BODY = Patterns.of("तौल|वजन|किलो|केजी|सुगर|चिनी|हिमोग्लोबिन|हेमाटोक्रिट|बिएमआई|बीएमआई|प्रतिशत|%|दाम|भाउ|मूल्य|रुपैयाँ|येन|डलर|लाख|उमेर|वर्ष|बर्ष|अंक|अङ्क|नम्बर|साइज|उचाइ|लम्बाइ|मिटर|लिटर|इन्च|घण्टा|मिनेट");
+    private static final Pattern NO_FEVER = Patterns.of("(?:अक्सिजन|स्याचुरेसन|पल्स|नाडी|धड्कन|प्रेसर|रक्तचाप|बिपी|बीपी|श्वास)[^।,?!;]*$"), FEVER = Patterns.of("ज्वरो|तापक्रम|तापमान");
     private static String degree(String t) {
         if (t.indexOf('.') < 0 || NO_BODY.matcher(t).find()) return t;
         java.util.regex.Matcher m = BODY.matcher(t);
@@ -701,10 +701,10 @@ public final class NeNumberNormalizer {
      */
     private static final String VALUE_VERB = "(?:पुग|झर|घट|बढ|ओर्ल|उक्ल|(?:छ|थियो|भयो|भएको)(?![\\u0900-\\u0963\\u0970-\\u097F]))";
     private static final String A_READING = "(\\s+)(?=(?:(?:2[5-9]|[3-9][0-9]|[1-9][0-9]{2})(?:/[0-9]{2,3})?|[0-9]{1,2}\\.[0-9])(?![0-9./:%])\\s*(?:$|[।,?!;]|भन्दा(?![\\u0900-\\u0963\\u0970-\\u097F])|(?:(?:मा|सम्म|मात्र|जति)\\s*)?" + VALUE_VERB + "|भए(?![\\u0900-\\u0963\\u0970-\\u097F])|आयो|आएको|देखा|देखि[यएन]|निस्क))";
-    private static final Pattern READING = Pattern.compile("(?<![\\u0900-\\u097F])(बिहान|राति|बेलुका|साँझ|दिउँसो)" + A_READING), READING_NOW = Pattern.compile("(?<![\\u0900-\\u097F])(अहिले)" + A_READING);
-    private static final Pattern READ_THING = Pattern.compile("पल्स|नाडी|प्रेसर|रक्तचाप|बिपी|बीपी|सुगर|चिनी|अक्सिजन|स्याचुरेसन|ज्वरो|तापक्रम|तापमान|तौल|वजन|पिसाब|नाप्");
+    private static final Pattern READING = Patterns.of("(?<![\\u0900-\\u097F])(बिहान|राति|बेलुका|साँझ|दिउँसो)" + A_READING), READING_NOW = Patterns.of("(?<![\\u0900-\\u097F])(अहिले)" + A_READING);
+    private static final Pattern READ_THING = Patterns.of("पल्स|नाडी|प्रेसर|रक्तचाप|बिपी|बीपी|सुगर|चिनी|अक्सिजन|स्याचुरेसन|ज्वरो|तापक्रम|तापमान|तौल|वजन|पिसाब|नाप्");
     /** बिहान 40, बेलुका 50 मान्छे थिए: one of them is counted, so all are */
-    private static final Pattern COUNTED = Pattern.compile("(?<![\\u0900-\\u097F])(?:बिहान|राति|बेलुका|साँझ|दिउँसो)\\s+[0-9]+\\s+(?!(?:मा|सम्म|भन्दा|मात्र|जति|र|अनि|तर|छ|थियो|भयो|भएको|भए|पनि|नै)(?![\\u0900-\\u0963\\u0970-\\u097F])|पुग|झर|घट|बढ|ओर्ल|उक्ल|आयो|आएको|देखा|देखि[यएन]|निस्क|डिग्री)[\\u0900-\\u0963\\u0970-\\u097F]");
+    private static final Pattern COUNTED = Patterns.of("(?<![\\u0900-\\u097F])(?:बिहान|राति|बेलुका|साँझ|दिउँसो)\\s+[0-9]+\\s+(?!(?:मा|सम्म|भन्दा|मात्र|जति|र|अनि|तर|छ|थियो|भयो|भएको|भए|पनि|नै)(?![\\u0900-\\u0963\\u0970-\\u097F])|पुग|झर|घट|बढ|ओर्ल|उक्ल|आयो|आएको|देखा|देखि[यएन]|निस्क|डिग्री)[\\u0900-\\u0963\\u0970-\\u097F]");
     private static String reading(String t) {
         java.util.regex.Matcher m = READING.matcher(t);
         if (!m.find() || COUNTED.matcher(t).find()) return t;

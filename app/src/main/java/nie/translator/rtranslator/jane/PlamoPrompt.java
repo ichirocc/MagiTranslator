@@ -23,7 +23,7 @@ public final class PlamoPrompt {
     }
 
     // a control marker typed or recognised in user text would break the format (or steer the model)
-    private static final Pattern CONTROL = Pattern.compile("<\\|plamo:[a-z_]+\\|>");
+    private static final Pattern CONTROL = Patterns.of("<\\|plamo:[a-z_]+\\|>");
 
     /** Removes PLaMo control markers from text that goes into a prompt. */
     public static String clean(String text) {
@@ -67,7 +67,7 @@ public final class PlamoPrompt {
 
     // "शय्याघाउ (बेडसोर)": the note in brackets explains the term to a reader; given to the model it was copied
     // into the translation ("सार्ने (ओछ्यान, ह्वीलचियर आदिबाट) बेडमा जाँदा")
-    private static final Pattern NOTE = Pattern.compile("\\s*[(（][^()（）]*[)）]");
+    private static final Pattern NOTE = Patterns.of("\\s*[(（][^()（）]*[)）]");
 
     /** A glossary rendering without its bracketed notes (the whole text when nothing else is left). */
     static String withoutNote(String target) {

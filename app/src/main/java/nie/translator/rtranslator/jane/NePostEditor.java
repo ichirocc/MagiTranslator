@@ -23,22 +23,22 @@ public final class NePostEditor {
     }
 
     // words Nepali never says twice in a row (unlike धेरै धेरै, बिस्तारै बिस्तारै, which are kept)
-    private static final java.util.regex.Pattern NEVER_DOUBLED = java.util.regex.Pattern.compile(
+    private static final java.util.regex.Pattern NEVER_DOUBLED = Patterns.of(
             "(?<![\\u0900-\\u0963\\u0966-\\u097F])(कृपया|पनि|तर|तपाईं|तपाईंले|तपाईंलाई)(?:\\s+\\1)+(?![\\u0900-\\u0963\\u0966-\\u097F])");
     // magi.210: a case ending written twice on one word (बिरामीलाईलाई, घरकोको): no Nepali word ends so; only the
     // endings that are not also word bodies (मा alone is not taken: आमामा, मामा)
-    private static final java.util.regex.Pattern DOUBLED_POSTPOSITION = java.util.regex.Pattern.compile(
+    private static final java.util.regex.Pattern DOUBLED_POSTPOSITION = Patterns.of(
             "(?<=[\\u0900-\\u0963\\u0966-\\u097F])(लाई|ले|को|बाट|सँग|सित|देखि|सम्म|हरू)\\1(?![\\u0900-\\u0963\\u0966-\\u097F])");
-    private static final java.util.regex.Pattern SPACE_BEFORE_PUNCT = java.util.regex.Pattern.compile("\\s+([।?!,])");
-    private static final java.util.regex.Pattern DANDAS = java.util.regex.Pattern.compile("।{2,}");
-    private static final java.util.regex.Pattern SPACES = java.util.regex.Pattern.compile("\\s+");
+    private static final java.util.regex.Pattern SPACE_BEFORE_PUNCT = Patterns.of("\\s+([।?!,])");
+    private static final java.util.regex.Pattern DANDAS = Patterns.of("।{2,}");
+    private static final java.util.regex.Pattern SPACES = Patterns.of("\\s+");
 
     // Nepali abbreviations written with a Latin period: रु. 100 (Rs.), डा. (Dr.), प्रा. (Prof.), नं. (No.),
     // वि.सं. / ई.सं. (calendar eras), कि.मि. (km) ... Turning their period into a danda split the sentence.
     private static final java.util.Set<String> ABBREVIATIONS = new java.util.HashSet<>(java.util.Arrays.asList(
             "रु", "डा", "प्रा", "नं", "सं", "वि", "ई", "कि", "मि", "से", "पृ", "जि", "गा", "पा", "न", "स", "प्र", "उ", "अ", "क्र", "इ", "श्री"));
     // a Devanagari word (letters and signs, no digits, no danda) directly before a Latin period
-    private static final java.util.regex.Pattern WORD_PERIOD = java.util.regex.Pattern.compile("([\\u0900-\\u0963\\u0970-\\u097F]+)\\s*\\.(?=\\s|$)");
+    private static final java.util.regex.Pattern WORD_PERIOD = Patterns.of("([\\u0900-\\u0963\\u0970-\\u097F]+)\\s*\\.(?=\\s|$)");
 
     /** Latin period -> danda after a Devanagari word, except after an abbreviation or a digit (१. list item). */
     static String periodToDanda(String t) {

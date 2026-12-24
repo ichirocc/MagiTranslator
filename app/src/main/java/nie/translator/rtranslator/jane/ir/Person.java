@@ -1,5 +1,6 @@
 package nie.translator.rtranslator.jane.ir;
 
+import nie.translator.rtranslator.jane.Patterns;
 import java.util.regex.Pattern;
 
 /**
@@ -12,14 +13,14 @@ import java.util.regex.Pattern;
 public final class Person {
     private Person() {}
 
-    private static final Pattern JA_SELF = Pattern.compile(
+    private static final Pattern JA_SELF = Patterns.of(
             "(します|いたします|致します|てきます|でてきます|ていきます|ておきます|てあげます|てみます|てまいります|まいります|伺います|[いきしちにびみりぎ]ます)(ね|よ|ね。|よ。)?[。！!]?$");
-    private static final Pattern JA_BLOCK = Pattern.compile(
+    private static final Pattern JA_BLOCK = Patterns.of(
             "(ください|下さい|お願い|ませんか|ましょう|でしょう|か[。？?]?$|？|\\?|[^私僕]が[^、]*ます[。！]?$|さんは|様は|方は|者は|ご家族は|看護師[がは]|先生[がは]|医師[がは]|失礼します)");
-    private static final Pattern JA_STRONG = Pattern.compile(
+    private static final Pattern JA_STRONG = Patterns.of(
             "(私|僕|わたし|わたくし|自分)[がはも]|ますね[。！]?$|(てきます|でてきます|てまいります|てきますね)[。！]?$");
-    private static final Pattern NE_IMPERATIVE_END = Pattern.compile("(नुहोस्|नुहोला|नुस्)[!।\\s]*$");
-    private static final Pattern NE_FIRST = Pattern.compile("(छु|छौं|छौँ|एँ|यौं|औं|औँ|उँला|ौंला|ुँला|थें|थिएँ)(?![\\u0900-\\u0963\\u0966-\\u097F])");
+    private static final Pattern NE_IMPERATIVE_END = Patterns.of("(नुहोस्|नुहोला|नुस्)[!।\\s]*$");
+    private static final Pattern NE_FIRST = Patterns.of("(छु|छौं|छौँ|एँ|यौं|औं|औँ|उँला|ौंला|ुँला|थें|थिएँ)(?![\\u0900-\\u0963\\u0966-\\u097F])");
 
     static String lastJa(String s) {
         String[] p = s.trim().split("(?<=[。！!？?])");
@@ -48,10 +49,10 @@ public final class Person {
     }
 
     // --- ne -> ja (new staff reporting in Nepali)
-    private static final Pattern NE_THIRD_HONORIFIC_SUBJECT = Pattern.compile("(ज्यू|जी|ज्यु|आमाजु|बुबाजु|उहाँ)(ले)?\\s");
-    private static final Pattern NE_HONORIFIC_VERB = Pattern.compile("नुभयो|नुहुन्छ|नुभएको");
-    private static final Pattern NE_FIRST_PRONOUN = Pattern.compile("(^|[\\s,।])(म|मैले|मलाई|मेरो|हामी|हामीले)(?=[\\s,।])");
-    private static final Pattern JA_FIRST_PRONOUN = Pattern.compile("私|僕|わたし");
+    private static final Pattern NE_THIRD_HONORIFIC_SUBJECT = Patterns.of("(ज्यू|जी|ज्यु|आमाजु|बुबाजु|उहाँ)(ले)?\\s");
+    private static final Pattern NE_HONORIFIC_VERB = Patterns.of("नुभयो|नुहुन्छ|नुभएको");
+    private static final Pattern NE_FIRST_PRONOUN = Patterns.of("(^|[\\s,।])(म|मैले|मलाई|मेरो|हामी|हामीले)(?=[\\s,।])");
+    private static final Pattern JA_FIRST_PRONOUN = Patterns.of("私|僕|わたし");
 
     /** "सुजुकीज्यूले चिया पिउनुभयो" (Suzuki drank) rendered as "私が飲みました": a resident's action reported as the speaker's */
     public static boolean neThirdPersonAsFirst(String ne, String ja) {

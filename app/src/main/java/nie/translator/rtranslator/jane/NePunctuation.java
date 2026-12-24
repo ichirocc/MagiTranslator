@@ -19,7 +19,7 @@ public final class NePunctuation {
     // a word that is no finite verb (मलाई लाग्छ कि ..., उनले भने कि ...: that) and does not begin a clause
     private static final String THING = "(?!(?:म|मैले|मलाई|तपाईं|तपाईंले|तपाईंलाई|उनी|उहाँ|हामी|यो|त्यो|भने|किन|के|कसरी|थाहा|कुरा|होस्)(?!\\S))\\S+(?<!छ|छु|छन्|छौ|छैन|हो|होस्|हुन्|यो|यौ|ेँ|एँ|इन्|िन्|ला|भो|भने|थिए|नुस्|्न|उन|ऊ|उ)";
     // counted on 70,043 subtitle lines without their marks (17,135 of them questions): 90% of the lines marked "?" were questions, 53% of the questions got one
-    private static final Pattern QUESTION = Pattern.compile(
+    private static final Pattern QUESTION = Patterns.of(
             // not के भन्छु भने, कस्तो छ भने ("what I say is"), किन भने (because)
             L + "(?:के|कहाँ|कता|किन|कति|कत्तिको|कसरी|कुन|कस्तो|कस्ती|कस्ता|कसको|कसलाई|कसले|कोस[ँं]ग|कतिवटा|कतिजना|केको|केले|कहाँबाट|कहिलेदेखि)" + R + "(?!\\s+(?:(?:भन्छु|भनेको|छ|हो)\\s+)?भने" + R + ")"
                     + "|ले(?:\\s+\\S+){0,3}\\s+के\\s+भने$"   // डाक्टरले के भने: what did he say
@@ -40,16 +40,16 @@ public final class NePunctuation {
                     + "|\\sर$|(?:हैन|होइन)\\s*त$|हो\\s+(?:हैन|होइन)$|^(?:तपाईं|तपाईँ|हजुर)लाई\\s.*(?:लाग्यो|लाग्छ|दुख्छ|दुख्यो)$");
     // an embedded question ("I do not know where to go", "tell me what he said") or an exclamation (कस्तो राम्रो फूल, कति मीठो): a statement
     private static final String NO_VERB = "$(?<!छ|हो|न्|यो|ला|भो)";
-    private static final Pattern EMBEDDED = Pattern.compile("(?:छु|छ|हो|ने|यो)\\s+सोध्(?:नु(?:हुन्छ|भयो|भएको)|यो|छ|दै)|"   // कहिले घर जान्छु सोध्नुहुन्छ: he asks when he can go home
+    private static final Pattern EMBEDDED = Patterns.of("(?:छु|छ|हो|ने|यो)\\s+सोध्(?:नु(?:हुन्छ|भयो|भएको)|यो|छ|दै)|"   // कहिले घर जान्छु सोध्नुहुन्छ: he asks when he can go home
             +             L + "(?:थाहा\\s+(?!छ(?:\\s+कि)?$)|भन्ने|भनेर|पत्ता|बुझ|बता[उइ](?!नुहुन्छ$)|निश्चित)|" + L + "कस्तो\\s+\\S+" + NO_VERB
                     + "|" + L + "(?:कति|कस्तो)\\s+(?:न?राम्रो|ठूलो|सुन्दर|मिठो|मीठो|अनौठो|अचम्म|डरलाग्दो|लाजमर्दो|झ्याउ|वाहियात|प्यारो|रमाइलो|दुखदायी|मजा|सस्तो|चिसो|भोक|असल|खुशी)(?:\\s+\\S+)?" + NO_VERB);
     // an instruction, whatever it asks about (कति खाने हो डाक्टरलाई सोध्नुहोस्), and के said for emphasis after it (खानुहोस् के): a statement (1,223 of 1,254 subtitle lines); कति बजे आउनुहोला asks
-    private static final Pattern ORDER = Pattern.compile("(?:नुहोस्|नुस्|(?:सोध्|भन्|हेर्|बुझ्|बताउ|बताइदि|सोधिदि|भनिदि)नुहोला)(?:\\s+(?:है|न|त|ल|नि|के))?$|(?:छु|[\\u0900-\\u097F](?<!त्)यो|एँ|थें|थिएँ)\\s+के$");
+    private static final Pattern ORDER = Patterns.of("(?:नुहोस्|नुस्|(?:सोध्|भन्|हेर्|बुझ्|बताउ|बताइदि|सोधिदि|भनिदि)नुहोला)(?:\\s+(?:है|न|त|ल|नि|के))?$|(?:छु|[\\u0900-\\u097F](?<!त्)यो|एँ|थें|थिएँ)\\s+के$");
     // के तपाईं ...: a yes/no question, also about knowing and understanding
-    private static final Pattern YES_NO = Pattern.compile("^के\\s+(?:तपाईं|तपाईँ|हजुर|तिमी|म|मैले|हामी|हामीले|यहाँ|यो|त्यो|यसमा|त्यहाँ|कोही)(?:ले|लाई|को|सँग)?\\s(?!.*(?:थाहा\\s+(?!छ(?:\\s|$))|भनेर))");
-    private static final Pattern HAS_END = Pattern.compile("[।॥?？!！.:;,…][\\s\"'”’)]*$");
+    private static final Pattern YES_NO = Patterns.of("^के\\s+(?:तपाईं|तपाईँ|हजुर|तिमी|म|मैले|हामी|हामीले|यहाँ|यो|त्यो|यसमा|त्यहाँ|कोही)(?:ले|लाई|को|सँग)?\\s(?!.*(?:थाहा\\s+(?!छ(?:\\s|$))|भनेर))");
+    private static final Pattern HAS_END = Patterns.of("[।॥?？!！.:;,…][\\s\"'”’)]*$");
 
-    private static final Pattern MARK = Pattern.compile("[।॥?？!！.:;,،…\"“”‘’'()]");   // whoever writes marks has set the stops
+    private static final Pattern MARK = Patterns.of("[।॥?？!！.:;,،…\"“”‘’'()]");   // whoever writes marks has set the stops
 
     public static String restore(String ne) {
         if (ne == null) return null;

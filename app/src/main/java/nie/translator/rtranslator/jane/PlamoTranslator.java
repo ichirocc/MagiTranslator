@@ -322,7 +322,7 @@ public final class PlamoTranslator {
         // the subject stated. What the model reads; the history keeps what was said
         String m = JaIdioms.rewrite(JaNormalizer.modernize(JaAnswer.declines(q == null ? norm : JaAnswer.clarify(q, norm))));
         m = JaBelowZero.apply(m);   //magi.422 (setting jaBelowZero): 氷点下5度 -> -5度, the sign kept and checked
-        m = JaNumberPhrases.apply(m);   //8時10分前 -> 7時50分, 再来週 -> 2週間後: misread as they are
+        m = JaNumberPhrases.forNepali(m);   //8時10分前 -> 7時50分, 再来週 -> 2週間後: misread as they are
         String said = m;
         m = JaSubject.withoutBack(m);   //元気です。あなたは？ came out as "where are you?": the model translates the rest, "and you?" is written after it
         boolean back = m.length() < said.length();
@@ -357,8 +357,7 @@ public final class PlamoTranslator {
             best = new JaNeTranslator.Candidate(best.label + "+neg-repair", best.input, repaired, best.backTranslation,
                     best.score, JaNeTranslator.validate(m, repaired, required, "ne"));
         }
-        if (back && !best.output.isEmpty())
-            best = new JaNeTranslator.Candidate(best.label, best.input, best.output + " " + JaSubject.AND_YOU, best.backTranslation, best.score, best.issues);
+        if (back) best = new JaNeTranslator.Candidate(best.label, best.input, JaSubject.withBack(best.output), best.backTranslation, best.score, best.issues);
         return remember(norm, best.output, new JaNeTranslator.Result(best.output, Collections.singletonList(best), best.issues));
     }
 
@@ -481,20 +480,20 @@ public final class PlamoTranslator {
         return JaNeTranslator.better(first, fixed) ? first : fixed;
     }
 
-    private static final java.util.regex.Pattern LEADING_WATASHI = java.util.regex.Pattern.compile("^(私|わたし)(は|が)、?");
+    private static final java.util.regex.Pattern LEADING_WATASHI = Patterns.of("^(私|わたし)(は|が)、?");
     // last word of the text: a first person past (बिर्सें, लेखिसकें, भएँ) or its negative (बुझिनँ, गरिनँ)
-    private static final java.util.regex.Pattern NE_FIRST_PERSON_PAST = java.util.regex.Pattern.compile("(ें|ेँ|एँ|िनँ|इनँ)[।?!\\s]*$");
-    private static final java.util.regex.Pattern NE_SUBJECT = java.util.regex.Pattern.compile("(?<![\\u0900-\\u0963\\u0966-\\u097F])(म|मैले|हामी|हामीले)(?![\\u0900-\\u0963\\u0966-\\u097F])");
+    private static final java.util.regex.Pattern NE_FIRST_PERSON_PAST = Patterns.of("(ें|ेँ|एँ|िनँ|इनँ)[।?!\\s]*$");
+    private static final java.util.regex.Pattern NE_SUBJECT = Patterns.of("(?<![\\u0900-\\u0963\\u0966-\\u097F])(म|मैले|हामी|हामीले)(?![\\u0900-\\u0963\\u0966-\\u097F])");
     // Japanese ending in a request or an invitation, with no past tense
-    private static final java.util.regex.Pattern JA_REQUEST_END = java.util.regex.Pattern.compile("(ください|下さい|ましょう|ましょうか|なさい|しよう)[。！？!?]*$");
+    private static final java.util.regex.Pattern JA_REQUEST_END = Patterns.of("(ください|下さい|ましょう|ましょうか|なさい|しよう)[。！？!?]*$");
 
     static boolean firstPersonPastWithoutSubject(String ne) {
         return ne != null && NE_FIRST_PERSON_PAST.matcher(ne).find() && !NE_SUBJECT.matcher(ne).find();
     }
 
     // a positive first person past (not बुझिनँ: わかりません is a right reading of "I did not understand")
-    private static final java.util.regex.Pattern NE_POSITIVE_PAST = java.util.regex.Pattern.compile("(ें|ेँ|एँ)[।?!\\s]*$");
-    private static final java.util.regex.Pattern JA_PAST_END = java.util.regex.Pattern.compile("(た|だ|ました|でした|ませんでした|かった)(よ|ね|けど)?[。！？!?]*$");
+    private static final java.util.regex.Pattern NE_POSITIVE_PAST = Patterns.of("(ें|ेँ|एँ)[।?!\\s]*$");
+    private static final java.util.regex.Pattern JA_PAST_END = Patterns.of("(た|だ|ました|でした|ませんでした|かった)(よ|ね|けど)?[。！？!?]*$");
 
     /** The Japanese of a first person past report reads as a request, or (for a positive past) not as past. */
     static boolean tenseLost(String ne, String ja) {
@@ -514,10 +513,10 @@ public final class PlamoTranslator {
         return ne.substring(0, m.start(1)) + "नुपर्छ" + ne.substring(m.end(1));
     }
 
-    private static final java.util.regex.Pattern NE_DELIBERATIVE = java.util.regex.Pattern.compile("[\\u0915-\\u0939\\u094D\\u093E-\\u094C](ने)\\s*\\?\\s*$");
-    private static final java.util.regex.Pattern NE_QUESTION_WORD = java.util.regex.Pattern.compile(
+    private static final java.util.regex.Pattern NE_DELIBERATIVE = Patterns.of("[\\u0915-\\u0939\\u094D\\u093E-\\u094C](ने)\\s*\\?\\s*$");
+    private static final java.util.regex.Pattern NE_QUESTION_WORD = Patterns.of(
             "(?<![\\u0900-\\u0963\\u0966-\\u097F])(के|कहाँ|कहां|कति|कसरी|कुन|कहिले|किन|कसलाई|कसले)(?![\\u0900-\\u0963\\u0966-\\u097F])");
-    private static final java.util.regex.Pattern NE_SECOND_PERSON = java.util.regex.Pattern.compile("तपाई|तपाइ|तिमी|तँ|हजुर");
+    private static final java.util.regex.Pattern NE_SECOND_PERSON = Patterns.of("तपाई|तपाइ|तिमी|तँ|हजुर");
 
     static boolean requestOrVolitional(String ja) {
         return ja != null && JA_REQUEST_END.matcher(ja.trim()).find();
@@ -857,8 +856,8 @@ public final class PlamoTranslator {
         return out;
     }
 
-    private static final java.util.regex.Pattern JA_SENTENCE = java.util.regex.Pattern.compile("(?<=[。！？!?])");
-    private static final java.util.regex.Pattern NE_SENTENCE = java.util.regex.Pattern.compile("(?<=[।!?？])");
+    private static final java.util.regex.Pattern JA_SENTENCE = Patterns.of("(?<=[。！？!?])");
+    private static final java.util.regex.Pattern NE_SENTENCE = Patterns.of("(?<=[।!?？])");
 
     /** The Japanese has two or more sentences and the Nepali fewer (measured: 1 of 29 such inputs). */
     static boolean droppedSentence(String ja, String ne) { return droppedSentence(ja, ne, true); }

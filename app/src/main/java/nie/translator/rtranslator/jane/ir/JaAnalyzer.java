@@ -1,5 +1,6 @@
 package nie.translator.rtranslator.jane.ir;
 
+import nie.translator.rtranslator.jane.Patterns;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
@@ -19,67 +20,67 @@ public final class JaAnalyzer {
     private JaAnalyzer() {}
 
     // --- negation (predicate level). Adjectives that merely end in ない are excluded.
-    static final Pattern NEG = Pattern.compile(
+    static final Pattern NEG = Patterns.of(
             "(ない|なかった|なくて|ないで|ません|ませんでした|(?:では|じゃ)なく|(?<=[ぁ-ん一-龯])ず(?=[、。に]|$)|(?<=[さかがたばまらわな])ず(?=[一-龯そすこあ])|ぬ(?=[、。]|$))");
     // adjectives / idioms that end in ない but are not a negated predicate;
     // apology / obligation / conjecture / invitation are not negation either
-    static final Pattern NOT_NEGATION = Pattern.compile(
+    static final Pattern NOT_NEGATION = Patterns.of(
             "((?:少|すく|危|あぶ|切|せつ|だらし|つまら|くだら|もったい|勿体|仕方が?|しかたが?|間違い|違い|半端|きた|おさ|はか|儚|ぎこち|情け|なさけ|頼り|たより|物足り|もの足り|ものたり|申し訳|申しわけ|そっけ|素っ気|あどけ|あっけ|呆気|味気|あじけ)な(?:い|く|かっ|さ|け)|汚い|幼い|ない形|必ず|死ぬ|欠かせ(?:ない|ません)|しか[^。！？、]{0,12}?(?:ない|ません|ず|なかっ)|なきゃなり(?:ません|ない)|(?:よく|いいんじゃ)ない(?=？|\\?|。?$)|欠かさ(?:ず|ない)|すみません|すいません|申し訳(あり|ござい)ません|かもしれ(ない|ません|なく|なかっ)|なければ(なら|なり|いけ)(ない|ません)|なくては(なら|なり|いけ)(ない|ません)|ないと(いけ|だめ|ダメ)(ない|ません|なく|なかっ)?|ませんか(?!ら)|(?:じゃ|では)ない(?:です|でしょう)?か(?!も)|ないか(?=[、]?[^。！？]{0,16}?(?:確認|見|観察|チェック|調べ|伸ばし|直し|点検|検査|測))|ないうちに|手が離せ(?:ない|ません)|変わり(?:は)?(?:ない|ありません)|(?<![一-龯])まず|はず|ずつ|ずっと|(?:し)?なきゃ(?:いけ|なら)(?:ない|ません)|ないかどうか|なくちゃ(?:いけ|なら|だめ|ダメ)(?:ない|ません)?|なくはない|ないわけには(?:いか|行か)(?:ない|ず|ん)|ないと(?=[ねな]?[。！]?$|ね)|なかったか(?=[、]?[^。！？]{0,16}?(?:どうか|確認|見|調べ|点検|チェック|測))|ないか(?=[、]?考え)|(?:いただけ|もらえ|くれ)ない(?:(?:でしょうか|ですか|か)(?=[?？。]|$)|(?=[?？]))|ない(?:ですか|でしょうか|の|かな|か)?(?=[?？])|とりあえず|相変わらず|何となく|なんとなく|間もなく|まもなく|遠慮なく|限りなく)");
     /**
      * 〜くない? / 〜じゃない? / 〜ではない? asks for agreement (こんな早くない? = this is early, isn't it), like the
      * Nepali tag question …होइन र?, which is not read as negation either (device: NEGATION_LOST on a right translation)
      */
-    static final Pattern CONFIRM_QUESTION = Pattern.compile("(く|じゃ|では|でわ)ない(?:ですか|でしょうか|の|かな|よね|か)?(?=[?？])");
-    static final Pattern QUESTION = Pattern.compile("(か[。？]?$|？|\\?)");
+    static final Pattern CONFIRM_QUESTION = Patterns.of("(く|じゃ|では|でわ)ない(?:ですか|でしょうか|の|かな|よね|か)?(?=[?？])");
+    static final Pattern QUESTION = Patterns.of("(か[。？]?$|？|\\?)");
 
     /** stated question words; 何か / 誰も / いつも (indefinites) excluded */
     private static final Object[][] WH = {
-            {WhConcept.TIME_OCLOCK, Pattern.compile("何時(?![間代])")},
-            {WhConcept.COUNT_PERSON, Pattern.compile("何人(?!分も(?![らっりどうちとつ]))")},
-            {WhConcept.PRICE, Pattern.compile("いくら")},
-            {WhConcept.WHO, Pattern.compile("(?:誰|(?<!よ)だれ|どなた)(?![かも])")},
-            {WhConcept.WHERE, Pattern.compile("どこ(?![かも])(?!の[^。？?]{0,8}でも)")},
-            {WhConcept.WHEN, Pattern.compile("いつ(?![かも])(?![^。？?]{0,10}ても)")},
-            {WhConcept.WHY, Pattern.compile("(?:なぜ|どうして(?!も|い|る)|なんで(?!す|しょう))")},
-            {WhConcept.HOW, Pattern.compile("(?:どうやって|どのように|どうすれば)")},
-            {WhConcept.WHICH, Pattern.compile("(?:どれ|どの(?!よう|くらい|ぐらい|位)|どちら|どっち)(?![かも])")},
+            {WhConcept.TIME_OCLOCK, Patterns.of("何時(?![間代])")},
+            {WhConcept.COUNT_PERSON, Patterns.of("何人(?!分も(?![らっりどうちとつ]))")},
+            {WhConcept.PRICE, Patterns.of("いくら")},
+            {WhConcept.WHO, Patterns.of("(?:誰|(?<!よ)だれ|どなた)(?![かも])")},
+            {WhConcept.WHERE, Patterns.of("どこ(?![かも])(?!の[^。？?]{0,8}でも)")},
+            {WhConcept.WHEN, Patterns.of("いつ(?![かも])(?![^。？?]{0,10}ても)")},
+            {WhConcept.WHY, Patterns.of("(?:なぜ|どうして(?!も|い|る)|なんで(?!す|しょう))")},
+            {WhConcept.HOW, Patterns.of("(?:どうやって|どのように|どうすれば)")},
+            {WhConcept.WHICH, Patterns.of("(?:どれ|どの(?!よう|くらい|ぐらい|位)|どちら|どっち)(?![かも])")},
     };
     /** Japanese forms that can render a Nepali question word. For कति a bare 何 is not enough
      *  (これは何ですか for यो कति हो? is the nj04 error): it needs いくら / いくつ / どれくらい or 何 + counter. */
     private static final Object[][] WH_COVER = {
-            {WhConcept.QUANTITY, Pattern.compile("いくら|幾ら|いくつ|幾つ|どれ(くらい|ぐらい|位)|どの(くらい|ぐらい|位)|何[人個歳回時日本枚台度分秒年月週円階番件杯匹冊着名]|なん(にん|こ|さい|かい|じ|にち|ぼん|まい|だい|ど|ぷん|ふん|ねん)|何(?:センチ|ミリ|割|か月|ヶ月|カ月|キロ|グラム|メートル|リットル)|どれだけ|量")},
-            {WhConcept.WHY, Pattern.compile("なぜ|何故|どうして|なんで|何で|理由")},
-            {WhConcept.WHERE, Pattern.compile("どこ|何処|どちら|どっち")},
-            {WhConcept.WHEN, Pattern.compile("いつ|何時|何日|何曜|タイミング")},
-            {WhConcept.HOW, Pattern.compile("どう|どのよう|どうやって|如何|何と|なんて|どんな|方[、。はをが]")},
-            {WhConcept.WHO, Pattern.compile("誰|だれ|どなた|どちら様|どの方")},
-            {WhConcept.WHICH, Pattern.compile("どれ|どの|どちら|どっち|何|どこ|どう")},
+            {WhConcept.QUANTITY, Patterns.of("いくら|幾ら|いくつ|幾つ|どれ(くらい|ぐらい|位)|どの(くらい|ぐらい|位)|何[人個歳回時日本枚台度分秒年月週円階番件杯匹冊着名]|なん(にん|こ|さい|かい|じ|にち|ぼん|まい|だい|ど|ぷん|ふん|ねん)|何(?:センチ|ミリ|割|か月|ヶ月|カ月|キロ|グラム|メートル|リットル)|どれだけ|量")},
+            {WhConcept.WHY, Patterns.of("なぜ|何故|どうして|なんで|何で|理由")},
+            {WhConcept.WHERE, Patterns.of("どこ|何処|どちら|どっち")},
+            {WhConcept.WHEN, Patterns.of("いつ|何時|何日|何曜|タイミング")},
+            {WhConcept.HOW, Patterns.of("どう|どのよう|どうやって|如何|何と|なんて|どんな|方[、。はをが]")},
+            {WhConcept.WHO, Patterns.of("誰|だれ|どなた|どちら様|どの方")},
+            {WhConcept.WHICH, Patterns.of("どれ|どの|どちら|どっち|何|どこ|どう")},
     };
 
-    static final Pattern OBLIGATION = Pattern.compile("(なければ(なら|なり|いけ)|なくては(なら|なり|いけ)|ないと(いけ|だめ|ダメ)|なきゃ|なくちゃ|べき)");
-    static final Pattern REQUEST = Pattern.compile("(ください|下さい|(?:て|(?<!どこ)で)(くれ(?:ませんか|ますか|る(?:[?？]|か(?!ら))|ない(?:[?？]|か(?!ら))|るかな|ないかな|[。！!？?]|$)|ちょうだい|もらえ(?:ませんか|ますか|る(?:[?？]|か(?!ら))|ない(?:[?？]|か(?!ら))|るかな|ないかな)|いただけ(?:ませんか|ますか|る(?:[?？]|か(?!ら))|ない(?:[?？]|か(?!ら))|るかな|ないかな))|(?<!よろしく)お願い(?!し(?:まし|てい|た)|する(?:か|の)|でき(?:ます|る)(?![か?？])))");
-    static final Pattern CONJECTURE = Pattern.compile("(でしょう(?!か)|だろう|かもしれ|と思い|と思う|みたい|らしい|はず)");
-    static final Pattern PERMISSION = Pattern.compile("[てで]も(いい|良い|よい|大丈夫|かまわ|構わ)");
+    static final Pattern OBLIGATION = Patterns.of("(なければ(なら|なり|いけ)|なくては(なら|なり|いけ)|ないと(いけ|だめ|ダメ)|なきゃ|なくちゃ|べき)");
+    static final Pattern REQUEST = Patterns.of("(ください|下さい|(?:て|(?<!どこ)で)(くれ(?:ませんか|ますか|る(?:[?？]|か(?!ら))|ない(?:[?？]|か(?!ら))|るかな|ないかな|[。！!？?]|$)|ちょうだい|もらえ(?:ませんか|ますか|る(?:[?？]|か(?!ら))|ない(?:[?？]|か(?!ら))|るかな|ないかな)|いただけ(?:ませんか|ますか|る(?:[?？]|か(?!ら))|ない(?:[?？]|か(?!ら))|るかな|ないかな))|(?<!よろしく)お願い(?!し(?:まし|てい|た)|する(?:か|の)|でき(?:ます|る)(?![か?？])))");
+    static final Pattern CONJECTURE = Patterns.of("(でしょう(?!か)|だろう|かもしれ|と思い|と思う|みたい|らしい|はず)");
+    static final Pattern PERMISSION = Patterns.of("[てで]も(いい|良い|よい|大丈夫|かまわ|構わ)");
     /** sentence-final past/perfect predicate (ました・でした・かった・〜た). あなた etc. excluded by the kana before た. */
     // past in form only: set phrases (ありがとうございました, お疲れさまでした, かしこまりました ...) and the explanatory
     // -nda (苦手なんだよね, あるんだよ), which a Nepali present renders correctly. Mirrors metrics.JA_PAST_NOT
-    static final Pattern PAST_NOT = Pattern.compile("(?:ありがとう(?:ございました)?|お疲れ(?:さま|様)でした|ご苦労(?:さま|様)でした|申し訳(?:あり|ござい)ませんでした|すみませんでした|失礼(?:いた)?しました|かしこまりました|承知(?:いた)?しました|(?:わか|分か)り?ました|(?:わか|分か)った|やった|お邪魔しました|お待たせ(?:いた)?しました|ごちそう(?:さま|様)でした|お世話になりました)(?:よ|ね|よね)?[。！!？?]?$|^(?:ありがとう(?:ございました)?|お疲れ(?:さま|様)でした|ご苦労(?:さま|様)でした|申し訳(?:あり|ござい)ませんでした|すみませんでした|失礼(?:いた)?しました|かしこまりました|承知(?:いた)?しました|(?:わか|分か)り?ました|(?:わか|分か)った|やった|お邪魔しました|お待たせ(?:いた)?しました|ごちそう(?:さま|様)でした|お世話になりました)|(?:な|る|う|く|す|つ|ぬ|む|い)んだ(?:よ|ね|よね|けど)?[。！!？?]?$");
-    static final Pattern PAST = Pattern.compile("(ました|でした|かった(です)?|[っんいきしちにびみりえけせてねべめれげ]た|[っん]だ)(よ|ね|よね|か)?[。！!？?]?$");
+    static final Pattern PAST_NOT = Patterns.of("(?:ありがとう(?:ございました)?|お疲れ(?:さま|様)でした|ご苦労(?:さま|様)でした|申し訳(?:あり|ござい)ませんでした|すみませんでした|失礼(?:いた)?しました|かしこまりました|承知(?:いた)?しました|(?:わか|分か)り?ました|(?:わか|分か)った|やった|お邪魔しました|お待たせ(?:いた)?しました|ごちそう(?:さま|様)でした|お世話になりました)(?:よ|ね|よね)?[。！!？?]?$|^(?:ありがとう(?:ございました)?|お疲れ(?:さま|様)でした|ご苦労(?:さま|様)でした|申し訳(?:あり|ござい)ませんでした|すみませんでした|失礼(?:いた)?しました|かしこまりました|承知(?:いた)?しました|(?:わか|分か)り?ました|(?:わか|分か)った|やった|お邪魔しました|お待たせ(?:いた)?しました|ごちそう(?:さま|様)でした|お世話になりました)|(?:な|る|う|く|す|つ|ぬ|む|い)んだ(?:よ|ね|よね|けど)?[。！!？?]?$");
+    static final Pattern PAST = Patterns.of("(ました|でした|かった(です)?|[っんいきしちにびみりえけせてねべめれげ]た|[っん]だ)(よ|ね|よね|か)?[。！!？?]?$");
 
-    private static final Pattern RUPEE = Pattern.compile("ルピー");
-    private static final Pattern YEN = Pattern.compile("[0-9０-９〇一二三四五六七八九十百千万億]\\s*円|円(?![滑満形熟周])");
-    private static final Pattern DOLLAR = Pattern.compile("(?<![ァ-ヶー])ドル");   // not ハンドル / アイドル
-    private static final Pattern DEMONYM = Pattern.compile("(ネパール|日本|インド|中国|アメリカ)(語|人|料理|食|風|式|製|酒|茶|の方)|インドネシア");
+    private static final Pattern RUPEE = Patterns.of("ルピー");
+    private static final Pattern YEN = Patterns.of("[0-9０-９〇一二三四五六七八九十百千万億]\\s*円|円(?![滑満形熟周])");
+    private static final Pattern DOLLAR = Patterns.of("(?<![ァ-ヶー])ドル");   // not ハンドル / アイドル
+    private static final Pattern DEMONYM = Patterns.of("(ネパール|日本|インド|中国|アメリカ)(語|人|料理|食|風|式|製|酒|茶|の方)|インドネシア");
     /** 昨日本屋に行きました: yesterday + 本屋, no 日本 (今日本 can be 今 + 日本, so it is left alone) */
-    private static final Pattern DAY_THEN_HON = Pattern.compile("(?<=[昨明毎翌])日(?=本)");   //magi.433: no 先 (留学先日本で = 日本)
+    private static final Pattern DAY_THEN_HON = Patterns.of("(?<=[昨明毎翌])日(?=本)");   //magi.433: no 先 (留学先日本で = 日本)
     // a katakana word of 2+ chars immediately repeated (ネパールネパール): degenerate output
     // a loop: a unit of 3+ kana repeated, or a 2-kana unit repeated 3 times, or doubled when it is not a mimetic word
     // (バタバタ, ソワソワ, サラサラ, ゼロゼロ end in ラ/カ/タ/サ-row, ワ, ン or パ-row; ラムラム does not). Same as metrics.py
-    static final Pattern KATAKANA_REPEAT = Pattern.compile("([\\u30A1-\\u30FAー]{3,})\\1|([\\u30A1-\\u30FAー]{2})\\2\\2"
+    static final Pattern KATAKANA_REPEAT = Patterns.of("([\\u30A1-\\u30FAー]{3,})\\1|([\\u30A1-\\u30FAー]{2})\\2\\2"
             + "|([\\u30A1-\\u30FA](?![ラリルレロカキクケコタチツテトサシスセソワンパピプペポッ])[\\u30A1-\\u30FAー])\\3");
     /** a doubled katakana that is more than a 2-letter echo word (ドキドキ): a 3+ letter unit, or 3 times */
-    public static final Pattern KATAKANA_LOOP = Pattern.compile("([\\u30A1-\\u30FAー]{3,})\\1|([\\u30A1-\\u30FAー]{2})\\2\\2");
-    private static final Pattern KATAKANA_WORD = Pattern.compile("[\\u30A1-\\u30FAー]{2,}");
+    public static final Pattern KATAKANA_LOOP = Patterns.of("([\\u30A1-\\u30FAー]{3,})\\1|([\\u30A1-\\u30FAー]{2})\\2\\2");
+    private static final Pattern KATAKANA_WORD = Patterns.of("[\\u30A1-\\u30FAー]{2,}");
 
     public static boolean hasNegation(String ja) {
         String t = IrText.nfkc(ja);

@@ -125,5 +125,5 @@ final class ViCapitals {
         return names = l.toArray(new Pattern[0]);
     }
 
-    private static Pattern any(String p) { return Pattern.compile(p, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE); }
+    private static Pattern any(String p) { return Patterns.of(p, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE); }
 }

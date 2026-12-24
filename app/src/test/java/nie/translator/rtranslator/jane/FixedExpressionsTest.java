@@ -166,8 +166,14 @@ public class FixedExpressionsTest {
             eq(JaSubject.add((String) p[1], asked == null ? null : asked[0], talk), (String) p[2], "who acts: " + p[1] + (asked == null ? "" : " after " + asked[0]));
         }
         for (String[] p : new String[][]{{"元気です。あなたは？", "元気です。"}, {"家で寝ています！ちなみに、そちらは？", "家で寝ています！"}, {"犬が好きです。 あなたは？", "犬が好きです。"},
+                {"はい、この後は仕事です。そちらは？", "はい、この後は仕事です。"}, {"これから寝ます。そちらは？", "これから寝ます。"}, {"こちらは雨です。そちらは？", "こちらは雨です。"},
+                {"これは私のタオルです。そちらは？"}, {"この薬は朝の分です。そちらは？"}, {"この薬は苦手です。あなたは？", "この薬は苦手です。"},
                 {"あなたは？"}, {"次はあなたは？"}, {"元気です。あなたはどうですか？"}, {"元気です。あなたは何歳ですか？"}, {"元気ですか？"}})
             eq(JaSubject.withoutBack(p[0]), p[p.length - 1], "the question back: " + p[0]);
+        for (String[] p : new String[][]{{"म ठीक छु।", "म ठीक छु। तपाईं नि?"}, {"म ठीक छु। तपाईं नि?"}, {"म ठीक छु, तपाईंलाई नि"}, {"मलाई पनि मन पर्छ नि।", "मलाई पनि मन पर्छ नि। तपाईं नि?"}, {""}})
+            eq(JaSubject.withBack(p[0]), p[p.length - 1], "the question back, once: " + p[0]);
+        eq(JaNumberPhrases.forVietnamese("これから寝ます。そちらは？"), "これから寝ます。あなたは？", "the question back, for Vietnamese");
+        eq(JaNumberPhrases.forVietnamese("これは私のタオルです。そちらは？"), "これは私のタオルです。そちらは？", "that one, not you, for Vietnamese");
         eq(JaSubject.add("食べました。", meal[0], java.util.Arrays.asList(tanaka, well, meal)), "食べました。", "who acts: the talk is about Tanaka-san");
         eq(JaSubject.add("食べました。", lunch[0], java.util.Arrays.asList(tanaka, well, lunch)), "私は食べました。", "who acts: but you were asked");
         eq(JaSubject.add("甘いものが好きです。", null, java.util.Arrays.asList(tanaka, well)), "甘いものが好きです。", "who acts: what Tanaka-san likes");
@@ -214,6 +220,26 @@ public class FixedExpressionsTest {
             {"vi", "ja", "Chị Hiền đang trực.", "trực=当直 Chị Hiền=ヒエンさん"}, {"vi", "ja", "Tôi đang trực tiếp nói chuyện với bác ấy.", "bác ấy=あの方"}, {"vi", "ja", "Y tá trực đã kiểm tra rồi.", "Y tá trực=当直の看護師"},
             {"vi", "ja", "Phòng trực ở tầng hai.", "Phòng trực=当直室"}, {"vi", "ja", "Tuần này em trực ba đêm.", "trực ba đêm=夜勤3回"}})
             eq(hints(p[0], p[1], p[2]), p[3], "everyday hint " + p[1] + " " + p[2]);
+        // care words that came out wrong (2026-12-24), what must stay as it is, and requests not to do something before another act
+        for (String[] p : new String[][]{{"ja", "ne", "朝は何も食べないで来てください。", "何も食べないで=केही नखाईकन"}, {"ja", "ne", "円座を使うと、お尻が楽になります。", "円座=बीचमा प्वाल भएको गद्दी"},
+                {"ja", "vi", "円座を使うと、お尻が楽になります。", "円座=đệm tròn có lỗ お尻=mông"}, {"ja", "ne", "円座になって、みんなで歌いましょう。", ""}, {"ja", "vi", "円座で話しましょう。", ""},
+                {"ja", "ne", "検査が終わるまで、待っていてください。", "終わるまで=सकिन्जेलसम्म"}, {"ja", "vi", "脈が速くなっています。", "脈=mạch đập"},
+                {"ja", "ne", "ドアに指をはさんで、血が出ています。", "はさんで=च्यापिएर"}, {"ja", "ne", "傷をなめないで、呼んでください。", "なめないで=नचाटीकन"}, {"ja", "ne", "熱いものを持たせないでください。", "持たせないでください=समाउन नदिनुहोस्"}, {"ja", "ne", "お風呂では一人にさせないでください。", "一人にさせないでください=एक्लै नछोड्नुहोस्"},
+                {"ja", "ne", "電気は消さないで、寝てください。", "消さないで=बन्द नगरीकन"}, {"ja", "ne", "電気は消さないでください。", "消さないでください=बन्द नगर्नुहोस्"}})
+            eq(hints(p[0], p[1], p[2]), p[3], "care hint " + p[1] + " " + p[2]);
+        for (String[] p : new String[][]{{"独語が多くて、眠れていません。", "独り言が多くて、眠れていません。"}, {"独語学を学んでいます。"}, {"独語で話してください。"}, {"離設しました。"}, {"次に来る日は何曜日ですか？", "次回は何曜日ですか？"}, {"息をしていません。", "息が止まっています。"}, {"けいれんしました。", "けいれんを起こしました。"},
+                {"あおむけで寝てください。", "仰向けで寝てください。"}, {"私のそばを離れないでね。", "私の側を離れないでね。"}, {"立たないで、ここで待っていてください。", "ここで待っていてください。立たないでください。"},
+                {"窓は開けたままにしておいてください。", "窓は開けておいてください。"}, {"勝手に薬をやめないでください。", "自分の判断で、薬を飲むのをやめないでください。"}, {"年子の弟がいます。", "1歳違いの弟がいます。"}})
+            eq(JaNumberPhrases.forNepali(p[0]), p[p.length - 1], "care word " + p[0]);
+        for (String[] p : new String[][]{{"何度呼んでも返事がありません。", "何度声をかけても返事がありません。"}, {"名前を呼んでも反応が鈍いです。"}, {"熱が37度5分あります。", "熱が37.5度あります。"}})
+            eq(JaNumberPhrases.forVietnamese(p[0]), p[p.length - 1], "for Vietnamese " + p[0]);
+        eq(JaNumberPhrases.forVietnamese("田中さんが離設しました。"), "田中さんが無断外出しました。", "care word, Vietnamese");
+        for (String[] p : new String[][]{{"हजुर धन्यवाद", "हजुर धन्यवाद"}, {"हजुर नमस्ते", "हजुर नमस्ते"}})
+            eq(NeNumberNormalizer.forNeJa(p[0]), p[1], "a lone हजुर before a greeting");
+        // a pattern that cannot be read leaves out its own rule only
+        int before = Patterns.refused();
+        eq(String.valueOf(Patterns.of("(").matcher("(").find()) + (Patterns.refused() - before), "false1", "an unreadable pattern finds nothing");
+        eq(String.valueOf(before), "0", "every pattern of the tables is readable");
     }
 
     public static void main(String[] args) throws Exception {

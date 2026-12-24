@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 final class ViRequests {
     private ViRequests() {}
 
-    private static final Pattern GIUM = Pattern.compile("(?<!\\p{L})(?:giùm|dùm)(?!\\p{L})");
+    private static final Pattern GIUM = Patterns.of("(?<!\\p{L})(?:giùm|dùm)(?!\\p{L})");
 
     private static Set<String> set(String words) { return new HashSet<>(Arrays.asList(words.split(" "))); }
 
@@ -71,7 +71,7 @@ final class ViRequests {
     private static final Set<String> DAY = new HashSet<>(Arrays.asList("hôm nay", "ngày mai", "sáng mai", "chiều mai", "tối mai", "sáng nay", "trưa nay", "chiều nay", "tối nay", "tuần sau", "tháng sau"));
     private static final Set<String> OPENING = set("xin hãy vui lòng làm ơn phép"), CHILD = set("con cháu"), ELDER = set("ông bà bác cụ cô chú"), TOLD_SELF = set("đã đang sẽ vừa chưa chẳng hả sao gì ai đâu mấy nếu khi thì là rồi");
 
-    private static final Pattern YOUNGER = Pattern.compile("(?<!\\p{L})(em|con|cháu) ơi\\s*,?\\s*$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern YOUNGER = Patterns.of("(?<!\\p{L})(em|con|cháu) ơi\\s*,?\\s*$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     /** em, con, cháu when {@code before} ends by calling somebody younger (em ơi, ...): that word is then the listener and not the speaker */
     private static String younger(String before) {
