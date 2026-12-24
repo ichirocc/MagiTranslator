@@ -96,8 +96,17 @@ const AGREED: f32 = 0.0;
 /// how much surer a term must be than its opposite: writing the wrong side is worse than leaving the place as it was
 const LEAD: f32 = 1.5;
 
-/// the term that sounds nearly the same and means the opposite: the healthy side, the affected side
-fn opposite(word: &str) -> Option<&'static str> { match word { "健側" => Some("患側"), "患側" => Some("健側"), _ => None } }
+/// the terms that sound nearly the same and mean the opposite: the healthy and the affected side; sitting, lying, standing
+fn opposite(word: &str) -> &'static [&'static str] {
+    match word {
+        "健側" => &["患側"],
+        "患側" => &["健側"],
+        "座位" => &["臥位", "立位"],
+        "臥位" => &["座位", "立位"],
+        "立位" => &["座位", "臥位"],
+        _ => &[],
+    }
+}
 
 /// whether the characters just before tell that the word there is 行為 (an act) and not 更衣 (changing clothes): the latter
 /// does not follow a verb, "that" or another word in kanji (叩く行為, その行為, 不潔行為), except for the words in SOON
@@ -147,10 +156,11 @@ impl SentenceTerms {
             (c, sure, by_ear)
         }).collect();
         let word = |c: &Candidate| terms.terms[c.term].word.as_str();
-        // the other side is nearly as likely there
-        let doubted = |c: &Candidate, sure: f32| opposite(word(c)).is_some_and(|other| {
-            judged.iter().any(|(d, rival, _)| word(d) == other && d.from < c.to && c.from < d.to && *rival > sure - LEAD)
-        });
+        // the opposite is nearly as likely there
+        let doubted = |c: &Candidate, sure: f32| {
+            let others = opposite(word(c));
+            judged.iter().any(|(d, rival, _)| others.contains(&word(d)) && d.from < c.to && c.from < d.to && *rival > sure - LEAD)
+        };
         let line = |c: &Candidate| if terms.by_sound(&text, c, c.gap.max(LOWEST)).is_some() { AGREED.min(self.line) } else { self.line };
         let action = |c: &Candidate| is_action(&chars(&text[..c.from]).into_iter().collect::<String>(), word(c));
         let found = judged.iter().filter(|(c, sure, _)| *sure >= line(c) && !doubted(c, *sure) && !action(c)).map(|(c, sure, by_ear)| terms.found(&text, *sure, c, *by_ear)).collect();
@@ -290,21 +300,32 @@ mod tests {
         assert_eq!(repair_among("顔面", NANBEN, 6.0, &unsure(0.5), &[]).0, "顔面が");
     }
 
-    /// 健側 or 患側 for 縁側: written only when it is clearly surer than the other
+    /// 健側 or 患側 for 縁側: written only when it is clearly surer than the other. The same for the postures, which borrow the
+    /// sounds here, because no everyday word is near enough to two of them
     #[test]
-    fn the_opposite_side_needs_a_lead() {
-        const SAID: [&str; 6] = ["_", "ケ", "カ", "ン", "ガ", "ワ"];
-        let vocab: Vec<String> = ["縁", "側", "健", "患"].iter().map(|s| s.to_string()).collect();
-        let nv = vocab.len() + 1;
-        let sides = |healthy: f32, affected: f32| {
+    fn the_opposite_needs_a_lead() {
+        const SAID: [&str; 7] = ["_", "ケ", "カ", "ン", "ガ", "ワ", "ザ"];
+        let written = |letters: [&str; 5], table: &str, first: f32, second: f32| {
+            let vocab: Vec<String> = letters.iter().map(|s| s.to_string()).collect();
+            let nv = vocab.len() + 1;
             let row = |some: &[(usize, f32)]| { let mut r = vec![-60f32; nv]; for &(i, x) in some { r[i] = -0.1 - x; } r };
-            let lp = [row(&[(0, 0.0), (2, healthy), (3, affected)]), row(&[(4, 0.0)]), row(&[(1, 0.0)]), row(&[(4, 0.0)])].concat();
-            let terms = SoundTerms::new("健側\tケンガワ\t\t0\n患側\tカンガワ\t\t0\n", "", "", &vocab);
+            let lp = [row(&[(0, 0.0), (2, first), (3, second)]), row(&[(5, 0.0)]), row(&[(1, 0.0), (4, 0.0)]), row(&[(5, 0.0)])].concat();
+            let terms = SoundTerms::new(table, "", "", &vocab);
             let s = SentenceTerms::new(crate::char_model::tests::singles(&[]), crate::sound_reader::tests::plain(&SAID), &beside(&[], &[]), &rule(-8.0, &[("gap", 1.0)])).unwrap();
-            s.repair(&terms, &lp, nv, &[0.0; 28], SAID.len() + 1, 4, &[(0, 0), (1, 2)], &vocab, std::iter::empty()).0
+            s.repair(&terms, &lp, nv, &[0.0; 32], SAID.len() + 1, 4, &[(0, 0), (1, 2)], &vocab, std::iter::empty()).0
         };
-        assert_eq!((sides(2.0, 4.0).as_str(), sides(4.0, 2.0).as_str()), ("健側", "患側"));
-        assert_eq!((sides(2.0, 3.0).as_str(), sides(3.0, 2.0).as_str()), ("縁側", "縁側"));
+        for (letters, table, one, other) in [
+            (["縁", "側", "健", "患", "位"], "健側\tケンガワ\t\t0\n患側\tカンガワ\t\t0\n", "健側", "患側"),
+            (["縁", "側", "座", "臥", "位"], "座位\tケンガワ\t\t0\n臥位\tカンガワ\t\t0\n", "座位", "臥位"),
+            (["縁", "側", "座", "立", "位"], "座位\tケンガワ\t\t0\n立位\tカンガワ\t\t0\n", "座位", "立位"),
+            (["縁", "側", "臥", "立", "位"], "臥位\tケンガワ\t\t0\n立位\tカンガワ\t\t0\n", "臥位", "立位"),
+        ] {
+            let as_it_was = letters[..2].concat();
+            assert_eq!((written(letters, table, 2.0, 4.0), written(letters, table, 4.0, 2.0)), (one.to_string(), other.to_string()));
+            assert_eq!((written(letters, table, 2.0, 3.0), written(letters, table, 3.0, 2.0)), (as_it_was.clone(), as_it_was));
+        }
+        for one in ["健側", "患側", "座位", "臥位", "立位"] { assert!(opposite(one).iter().all(|other| *other != one && opposite(other).contains(&one)), "{one}"); }
+        assert_eq!((opposite("立位").len(), opposite("側臥位").len()), (2, 0));
     }
 
     /// two characters ten times as usual each: the sentence is ln 100 = 4.6 more usual, the word alone as well

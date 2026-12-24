@@ -381,6 +381,23 @@ mod tests {
         assert_eq!(t.repair(&lp, nv, 8, &written, &vocab, std::iter::empty()).0, "嘱託医が");
     }
 
+    /// 臥位 and 座位 are parts of longer terms: a longer term already written is not changed inside, however sure the short one is
+    #[test]
+    fn a_short_term_does_not_change_part_of_a_longer_one() {
+        let t = SoundTerms::new("側臥位\tソクガイ\t\t0\n仰臥位\tギョウガイ\t\t0\n端座位\tタンザイ\t\t0\n座位\tザイ\t\t0\n臥位\tガイ\t\t0\n", "", "", &["位".to_string()]);
+        for long in ["側臥位", "仰臥位", "端座位"] {
+            let text: Vec<(char, usize)> = format!("{long}にします").chars().enumerate().map(|(i, c)| (c, i)).collect();
+            for (term, short) in t.terms.iter().enumerate().filter(|(_, t)| t.word.chars().count() == 2) {
+                for (from, to) in [(0, 2), (1, 3), (0, 3)] {
+                    let place = text[from..to].iter().map(|c| c.0).collect();
+                    let fix = Fix { from: place, to: short.word.clone(), gap: 0.0, distance: 0.0, read: false };
+                    let (after, fixes) = t.settle(&text, vec![Found { sure: 99.0, term, from, to, fix }], std::iter::empty());
+                    assert_eq!((after, fixes.len()), (format!("{long}にします"), 0), "{} at {from}..{to}", short.word);
+                }
+            }
+        }
+    }
+
     /// 6 pieces, 1 frame each: the everyday word is what the model wrote, the term a little less likely
     #[test]
     fn homophone() {
