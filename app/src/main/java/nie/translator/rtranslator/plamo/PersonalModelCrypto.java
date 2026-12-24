@@ -1,0 +1,345 @@
+package nie.translator.rtranslator.plamo;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.util.Base64;
+import java.util.Locale;
+
+import javax.crypto.AEADBadTagException;
+import javax.crypto.Cipher;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
+
+/**
+ * The encrypted personal PLaMo model (a LoRA adapter, installed as personal_lora.gguf). It is never in the repository,
+ * a release or the app: the user imports the encrypted file and a key file on the phone (Settings, the dictionary
+ * import row), and the app decrypts it here.
+ *
+ * File: plamo-3-translate-0.8b-personal-&lt;VERSION&gt;.gguf.enc = nonce(12) + ciphertext + GCM tag(16),
+ * AES-256-GCM, 128-bit tag, AAD = VERSION in UTF-8. Key file: one line "personal-model-key&lt;TAB&gt;&lt;base64 of 32 bytes&gt;".
+ *
+ * Memory: the JCA GCM decryptor (Java and Android's Conscrypt) holds the whole ciphertext until the tag is checked,
+ * and returns the plaintext in one array: about twice the file (~60 MB for 20261224-1) at the peak, for a moment.
+ * {@link #ensureMemory} refuses before starting when the heap has no room. Nothing is written in place of the working
+ * adapter until the tag and (for a known version) the SHA-256 check out.
+ *
+ * The key is never logged or shown; after a good install the key and the encrypted file are deleted.
+ */
+public final class PersonalModelCrypto {
+    private PersonalModelCrypto() {}
+
+    public static final String KEY_TAG = "personal-model-key";
+    public static final String NAME_PREFIX = "plamo-3-translate-0.8b-personal-";
+    public static final String NAME_SUFFIX = ".gguf.enc";
+    static final int NONCE = 12, TAG = 16;
+    public static final long ENC_MAX_BYTES = 128L << 20;
+
+    // stored in files/Translation/PLaMo (pending pieces) and files/ (the key); the app's backup excludes all files
+    static final String PENDING_ENC = "personal_model.gguf.enc";
+    static final String PENDING_VERSION = "personal_model.version";
+    static final String INSTALLED_VERSION = "personal_model.installed";
+    static final String KEY_FILE = "personal_model.key";
+    static final String PREV_SUFFIX = ".prev";
+
+    /** Known releases: VERSION, size of the .enc, SHA-256 of the .enc, size of the plaintext, SHA-256 of the plaintext. */
+    static final String[][] KNOWN = {
+            {"20261224-1", "29631356", "8263b978d93996fdaa9e86246868ff742fede307855fe3d57d1818a975b62fb9",
+                    "29631328", "0d169aaf274052cca1e9a04c8d4c0732cdf05cdec3f214056ea50aaf7c5b78ab"},
+    };
+
+    static String[] known(String version) {
+        for (String[] k : KNOWN) if (k[0].equals(version)) return k;
+        return null;
+    }
+
+    public enum Status { NEED_KEY, NEED_FILE, INSTALLED, WRONG_KEY, CORRUPT, NO_MEMORY }
+
+    public static final class Result {
+        public final Status status;
+        public final String version;
+        public final boolean knownVersion;
+        Result(Status s, String v, boolean k) { status = s; version = v; knownVersion = k; }
+        @Override public String toString() { return status + (version == null ? "" : " " + version) + (knownVersion ? "" : " (unknown version)"); }
+    }
+
+    /** The 32-byte key from a key-file line, or IllegalArgumentException (the message never holds the key). */
+    public static byte[] parseKeyLine(String text) {
+        if (text == null) throw new IllegalArgumentException("no key");
+        String line = text;
+        if (line.startsWith("\ufeff")) line = line.substring(1);
+        int nl = line.indexOf('\n');
+        if (nl >= 0) line = line.substring(0, nl);
+        line = line.trim();
+        int tab = line.indexOf('\t');
+        if (tab < 0 || !line.substring(0, tab).equals(KEY_TAG)) throw new IllegalArgumentException("not a key file");
+        byte[] key;
+        try {
+            key = Base64.getDecoder().decode(line.substring(tab + 1).trim());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("bad key encoding");
+        }
+        if (key.length != 32) throw new IllegalArgumentException("key is not 32 bytes");
+        return key;
+    }
+
+    /** True when the stream starts with the key-file tag (the stream must support mark/reset; it is reset). */
+    public static boolean looksLikeKey(InputStream in) throws IOException {
+        byte[] tag = KEY_TAG.getBytes(StandardCharsets.US_ASCII);
+        in.mark(tag.length + 3);
+        byte[] b = new byte[tag.length + 3];
+        int n = 0, r;
+        while (n < b.length && (r = in.read(b, n, b.length - n)) > 0) n += r;
+        in.reset();
+        int off = n >= 3 && (b[0] & 0xff) == 0xEF && (b[1] & 0xff) == 0xBB && (b[2] & 0xff) == 0xBF ? 3 : 0;
+        if (n - off < tag.length) return false;
+        for (int i = 0; i < tag.length; i++) if (b[off + i] != tag[i]) return false;
+        return true;
+    }
+
+    /** True for a file name of the encrypted model ("*.gguf.enc"). */
+    public static boolean isEncryptedName(String name) {
+        return name != null && name.toLowerCase(Locale.ROOT).endsWith(NAME_SUFFIX);
+    }
+
+    /** VERSION from "plamo-3-translate-0.8b-personal-VERSION.gguf.enc" (a "(1)" the phone may add is dropped), or null. */
+    public static String versionFromName(String name) {
+        if (name == null) return null;
+        int slash = Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\'));
+        String n = name.substring(slash + 1);
+        if (!n.startsWith(NAME_PREFIX) || !n.toLowerCase(Locale.ROOT).endsWith(NAME_SUFFIX)) return null;
+        String v = n.substring(NAME_PREFIX.length(), n.length() - NAME_SUFFIX.length()).trim();
+        v = v.replaceAll("\\s*\\(\\d+\\)$", "");
+        return v.matches("[0-9A-Za-z][0-9A-Za-z._-]{0,63}") ? v : null;
+    }
+
+    /** Refuses (IOException "memory") when the heap cannot hold about twice the encrypted size plus a margin. */
+    public static void ensureMemory(long encBytes) throws IOException {
+        Runtime rt = Runtime.getRuntime();
+        long free = rt.maxMemory() - (rt.totalMemory() - rt.freeMemory());
+        if (free < 2 * encBytes + (16L << 20)) throw new IOException("memory");
+    }
+
+    /**
+     * Decrypts nonce + ciphertext + tag from {@code enc} into {@code out}. Nothing reaches {@code out} until the tag
+     * checks out (the GCM decryptor holds the data until then). AEADBadTagException for a wrong key, a wrong
+     * version or a damaged / truncated file.
+     * @return the plaintext size
+     */
+    public static long decrypt(InputStream enc, OutputStream out, byte[] key, String version) throws IOException, GeneralSecurityException {
+        if (key == null || key.length != 32) throw new GeneralSecurityException("key is not 32 bytes");
+        byte[] nonce = new byte[NONCE];
+        int n = 0, r;
+        while (n < NONCE && (r = enc.read(nonce, n, NONCE - n)) > 0) n += r;
+        if (n < NONCE) throw new AEADBadTagException("too short");
+        Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+        c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(TAG * 8, nonce));
+        c.updateAAD(version.getBytes(StandardCharsets.UTF_8));
+        byte[] buf = new byte[1 << 16];
+        long total = 0, in = 0;
+        while ((r = enc.read(buf)) > 0) {
+            in += r;
+            if (in > ENC_MAX_BYTES) throw new IOException("too large");
+            byte[] o = c.update(buf, 0, r);
+            if (o != null && o.length > 0) { out.write(o); total += o.length; }
+        }
+        byte[] o = c.doFinal();   // throws AEADBadTagException before any byte of an unauthenticated file is given out
+        out.write(o);
+        total += o.length;
+        return total;
+    }
+
+    /** Encrypts in the same format (tests and the tool side); not used by the app. */
+    static byte[] encrypt(byte[] plain, byte[] key, byte[] nonce, String version) throws GeneralSecurityException {
+        Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+        c.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(TAG * 8, nonce));
+        c.updateAAD(version.getBytes(StandardCharsets.UTF_8));
+        byte[] ct = c.doFinal(plain);
+        byte[] all = new byte[NONCE + ct.length];
+        System.arraycopy(nonce, 0, all, 0, NONCE);
+        System.arraycopy(ct, 0, all, NONCE, ct.length);
+        return all;
+    }
+
+    public static String sha256(File f) throws IOException {
+        try (InputStream in = new FileInputStream(f)) {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] buf = new byte[1 << 16];
+            int r;
+            while ((r = in.read(buf)) > 0) md.update(buf, 0, r);
+            StringBuilder sb = new StringBuilder();
+            for (byte b : md.digest()) sb.append(String.format(Locale.ROOT, "%02x", b));
+            return sb.toString();
+        } catch (GeneralSecurityException e) {
+            throw new IOException(e);
+        }
+    }
+
+    // ---- the import flow (files only; the caller runs it off the main thread) ----
+
+    static File keyFile(File filesDir) { return new File(filesDir, KEY_FILE); }
+    static File pendingEnc(File filesDir) { return new File(PlamoModels.dir(filesDir), PENDING_ENC); }
+    static File pendingVersion(File filesDir) { return new File(PlamoModels.dir(filesDir), PENDING_VERSION); }
+
+    /** Stores the picked encrypted file (not decrypted yet). IllegalArgumentException when the name has no version. */
+    public static String storeEncrypted(InputStream in, String name, File filesDir) throws IOException {
+        String version = versionFromName(name);
+        if (version == null) throw new IllegalArgumentException("no version in the file name");
+        File d = PlamoModels.dir(filesDir);
+        if (!d.isDirectory() && !d.mkdirs()) throw new IOException("cannot create " + d);
+        File tmp = new File(d, PENDING_ENC + ".part");
+        copy(in, tmp, ENC_MAX_BYTES);
+        move(tmp, pendingEnc(filesDir));
+        writeText(pendingVersion(filesDir), version);
+        return version;
+    }
+
+    /** Stores the key (checked first; files/ is private and excluded from backup). */
+    public static void storeKey(InputStream in, File filesDir) throws IOException {
+        byte[] b = readAll(in, 4096);
+        parseKeyLine(new String(b, StandardCharsets.UTF_8));   // IllegalArgumentException for a bad key file
+        File tmp = new File(filesDir, KEY_FILE + ".part");
+        try (FileOutputStream o = new FileOutputStream(tmp)) { o.write(b); }
+        move(tmp, keyFile(filesDir));
+    }
+
+    /** The version installed from an encrypted file, or null. */
+    public static String installedVersion(File filesDir) {
+        File f = new File(PlamoModels.dir(filesDir), INSTALLED_VERSION);
+        if (!f.isFile()) return null;
+        try { return new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).trim(); } catch (IOException e) { return null; }
+    }
+
+    /**
+     * When both the encrypted file and the key are stored: decrypt, check, keep the working adapter as
+     * personal_lora.gguf.prev and move the new one in; then delete the key and the encrypted file.
+     * A wrong key deletes the stored key (the file waits for the right one); a damaged file is deleted (the key waits).
+     */
+    public static Result tryInstall(File filesDir) throws IOException {
+        File enc = pendingEnc(filesDir), keyF = keyFile(filesDir);
+        String version = null;
+        if (pendingVersion(filesDir).isFile())
+            version = new String(Files.readAllBytes(pendingVersion(filesDir).toPath()), StandardCharsets.UTF_8).trim();
+        if (!enc.isFile() || version == null || version.isEmpty()) return new Result(Status.NEED_FILE, null, false);
+        String[] k = known(version);
+        if (!keyF.isFile()) return new Result(Status.NEED_KEY, version, k != null);
+        byte[] key;
+        try {
+            key = parseKeyLine(new String(Files.readAllBytes(keyF.toPath()), StandardCharsets.UTF_8));
+        } catch (IllegalArgumentException e) {
+            keyF.delete();
+            return new Result(Status.WRONG_KEY, version, k != null);
+        }
+        // a known version: the encrypted file is checked first, so a damaged download is not blamed on the key
+        if (k != null && (enc.length() != Long.parseLong(k[1]) || !sha256(enc).equals(k[2]))) {
+            discardPending(filesDir);
+            return new Result(Status.CORRUPT, version, true);
+        }
+        try {
+            ensureMemory(enc.length());
+        } catch (IOException e) {
+            return new Result(Status.NO_MEMORY, version, k != null);
+        }
+        File d = PlamoModels.dir(filesDir);
+        File tmp = new File(d, PlamoModels.ADAPTER_FILE + ".dec");
+        try (InputStream in = new java.io.BufferedInputStream(new FileInputStream(enc), 1 << 16);
+             OutputStream out = new FileOutputStream(tmp)) {
+            decrypt(in, out, key, version);
+        } catch (GeneralSecurityException e) {
+            tmp.delete();
+            // a known file that matched its SHA-256 can only fail with the wrong key; an unknown one cannot be told apart
+            if (k == null && enc.length() < NONCE + TAG) { discardPending(filesDir); return new Result(Status.CORRUPT, version, false); }
+            keyF.delete();
+            return new Result(Status.WRONG_KEY, version, k != null);
+        } catch (IOException e) {
+            tmp.delete();
+            throw e;
+        } finally {
+            java.util.Arrays.fill(key, (byte) 0);
+        }
+        Result bad = checkPlain(tmp, version, k);
+        if (bad != null) {
+            tmp.delete();
+            discardPending(filesDir);
+            return bad;
+        }
+        File adapter = new File(d, PlamoModels.ADAPTER_FILE);
+        if (adapter.isFile()) move(adapter, new File(d, PlamoModels.ADAPTER_FILE + PREV_SUFFIX));
+        try {
+            move(tmp, adapter);
+        } catch (IOException e) {
+            tmp.delete();
+            File prev = new File(d, PlamoModels.ADAPTER_FILE + PREV_SUFFIX);
+            if (!adapter.isFile() && prev.isFile()) move(prev, adapter);
+            throw e;
+        }
+        writeText(new File(d, INSTALLED_VERSION), version);
+        keyF.delete();
+        discardPending(filesDir);
+        return new Result(Status.INSTALLED, version, k != null);
+    }
+
+    /** null when the decrypted file is fine: a GGUF, and for a known version the expected size and SHA-256. */
+    static Result checkPlain(File plain, String version, String[] k) throws IOException {
+        boolean gguf;
+        try (InputStream in = new java.io.BufferedInputStream(new FileInputStream(plain))) { gguf = PlamoModels.looksLikeGguf(in); }
+        if (!gguf) return new Result(Status.CORRUPT, version, k != null);
+        if (k != null && (plain.length() != Long.parseLong(k[3]) || !sha256(plain).equals(k[4])))
+            return new Result(Status.CORRUPT, version, true);
+        return null;
+    }
+
+    static void discardPending(File filesDir) {
+        pendingEnc(filesDir).delete();
+        pendingVersion(filesDir).delete();
+    }
+
+    private static void copy(InputStream in, File to, long max) throws IOException {
+        long total = 0;
+        try (FileOutputStream o = new FileOutputStream(to)) {
+            byte[] buf = new byte[1 << 16];
+            int r;
+            while ((r = in.read(buf)) > 0) {
+                total += r;
+                if (total > max) throw new IOException("too large");
+                o.write(buf, 0, r);
+            }
+        } catch (IOException e) {
+            to.delete();
+            throw e;
+        }
+    }
+
+    private static byte[] readAll(InputStream in, int max) throws IOException {
+        java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[1024];
+        int r;
+        while ((r = in.read(buf)) > 0) {
+            b.write(buf, 0, r);
+            if (b.size() > max) throw new IllegalArgumentException("not a key file");
+        }
+        return b.toByteArray();
+    }
+
+    static void move(File from, File to) throws IOException {
+        try {
+            Files.move(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+            Files.move(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    private static void writeText(File f, String text) throws IOException {
+        File parent = f.getParentFile();
+        if (parent != null && !parent.isDirectory() && !parent.mkdirs()) throw new IOException("cannot create " + parent);
+        try (FileOutputStream o = new FileOutputStream(f)) { o.write(text.getBytes(StandardCharsets.UTF_8)); }
+    }
+}

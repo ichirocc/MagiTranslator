@@ -603,14 +603,24 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     private void importUserDictionary(final android.net.Uri uri) {
         final SettingsActivity a = activity;
         if (a == null) return;
-        importUserDictionaryStream(a, () -> a.getContentResolver().openInputStream(uri), R.string.user_dictionary_import_failed);
+        importUserDictionaryStream(a, () -> a.getContentResolver().openInputStream(uri), R.string.user_dictionary_import_failed, displayName(a, uri));
+    }
+
+    /** The picked file's name (the encrypted personal model is told by its name), or null. */
+    private static String displayName(android.content.Context c, android.net.Uri uri) {
+        try (android.database.Cursor cur = c.getContentResolver().query(uri, new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (cur != null && cur.moveToFirst()) return cur.getString(0);
+        } catch (RuntimeException e) {
+            // no name: the file is imported by its content alone
+        }
+        return uri.getLastPathSegment();
     }
 
     /** Downloads a GitHub file (size-capped, https / GitHub hosts only) and imports it as a picked file would be. */
     private void importUserDictionaryFromUrl(final String url) {
         final SettingsActivity a = activity;
         if (a == null) return;
-        importUserDictionaryStream(a, () -> nie.translator.rtranslator.jane.GitHubFiles.open(url), R.string.user_dictionary_url_failed);
+        importUserDictionaryStream(a, () -> nie.translator.rtranslator.jane.GitHubFiles.open(url), R.string.user_dictionary_url_failed, url.substring(url.lastIndexOf('/') + 1));
     }
 
     private interface StreamSource { java.io.InputStream open() throws java.io.IOException; }
@@ -627,7 +637,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         return head.startsWith("<!doctype html") || head.startsWith("<html") || head.startsWith("<head");
     }
 
-    private void importUserDictionaryStream(final SettingsActivity a, final StreamSource source, final int failedMessage) {
+    private void importUserDictionaryStream(final SettingsActivity a, final StreamSource source, final int failedMessage, final String name) {
         final java.io.File dir = new java.io.File(a.getFilesDir(), nie.translator.rtranslator.jane.UserDictionary.DIR_NAME);
         new Thread("user-dictionary-import") {
             @Override
@@ -636,7 +646,15 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                 try (java.io.InputStream raw = source.open()) {
                     if (raw == null) throw new java.io.IOException("no stream");
                     java.io.InputStream in = new java.io.BufferedInputStream(raw);
-                    if (looksLikeHtml(in)) {
+                    if (nie.translator.rtranslator.plamo.PersonalModelCrypto.looksLikeKey(in)) {
+                        //the key of the encrypted personal model: kept in private files (no backup), never logged or shown
+                        nie.translator.rtranslator.plamo.PersonalModelCrypto.storeKey(in, a.getFilesDir());
+                        message = personalModelMessage(a, nie.translator.rtranslator.plamo.PersonalModelCrypto.tryInstall(a.getFilesDir()));
+                    } else if (nie.translator.rtranslator.plamo.PersonalModelCrypto.isEncryptedName(name)) {
+                        //the encrypted personal model (never in the repository or the app): stored, decrypted once the key is here
+                        nie.translator.rtranslator.plamo.PersonalModelCrypto.storeEncrypted(in, name, a.getFilesDir());
+                        message = personalModelMessage(a, nie.translator.rtranslator.plamo.PersonalModelCrypto.tryInstall(a.getFilesDir()));
+                    } else if (looksLikeHtml(in)) {
                         //a web page (the repository or a file page in a browser), not the file itself
                         message = a.getString(R.string.user_dictionary_import_html);
                     } else if (nie.translator.rtranslator.plamo.PlamoModels.looksLikeGguf(in)) {
@@ -660,6 +678,21 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                 });
             }
         }.start();
+    }
+
+    /** The Japanese status of the personal model import (the key is never part of it). */
+    private static String personalModelMessage(SettingsActivity a, nie.translator.rtranslator.plamo.PersonalModelCrypto.Result r) {
+        android.util.Log.i("plamo", "personal model import: " + r);   // status and version only
+        switch (r.status) {
+            case INSTALLED:
+                androidx.preference.PreferenceManager.getDefaultSharedPreferences(a).edit().putString("personalModelVersion", r.version).apply();
+                return a.getString(R.string.personal_model_installed, r.version);
+            case NEED_KEY: return a.getString(R.string.personal_model_need_key);
+            case NEED_FILE: return a.getString(R.string.personal_model_need_file);
+            case WRONG_KEY: return a.getString(R.string.personal_model_wrong_key);
+            case NO_MEMORY: return a.getString(R.string.personal_model_no_memory);
+            default: return a.getString(R.string.personal_model_corrupt);
+        }
     }
 
     public boolean isDownloading() {

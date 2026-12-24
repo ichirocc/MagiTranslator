@@ -20,6 +20,8 @@ has accepted that license in the app.
 The personal adapter for this model (personal_lora.gguf), which the user imports, is not part of the app either. Its
 training material includes sentence pairs from Tatoeba (https://tatoeba.org), licensed under CC BY 2.0 FR
 (https://creativecommons.org/licenses/by/2.0/fr/).
+The encrypted personal model (plamo-3-translate-0.8b-personal-<VERSION>.gguf.enc) and its key are never in this
+repository, a release or the app package: the user imports both on the phone; the app decrypts it into personal_lora.gguf.
 
 IndicConformer
 The optional Nepali speech recognition model (Parakeet_ne) is the Nepali part of AI4Bharat's IndicConformer-120M

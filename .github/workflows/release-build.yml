@@ -102,6 +102,7 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/downloader/ModelStoreTest.java \
             app/src/main/java/nie/translator/rtranslator/plamo/*.java \
             app/src/test/java/nie/translator/rtranslator/plamo/PlamoTest.java \
+            app/src/test/java/nie/translator/rtranslator/plamo/PersonalModelCryptoTest.java \
             app/src/main/java/nie/translator/rtranslator/tools/nn/Utils.java \
             app/src/test/java/nie/translator/rtranslator/tools/nn/UtilsTest.java
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.JaNeLibraryTest
@@ -117,6 +118,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.CtcDigitFillTest   # a number the TDT left out put back from CTC (magi.423, ctcDigitFill)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.DictOverlayTest   # the user's changes to the built-in dictionaries (Settings)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.AnswerDirectionTest   # a decline / consent written out by JaAnswer keeps its direction (answerDirectionCheck)
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.plamo.PersonalModelCryptoTest   # the encrypted personal model: format, wrong key, install keeps the previous adapter
           # view logic on Android stand-ins (app/src/test/stubs), compiled apart so the stand-ins never meet other code
           mkdir -p /tmp/jtui && javac -encoding UTF-8 -d /tmp/jtui $(find app/src/test/stubs -name '*.java') \
             app/src/main/java/nie/translator/rtranslator/widgets/NestedRadioGroup.java \

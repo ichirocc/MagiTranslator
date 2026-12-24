@@ -523,6 +523,12 @@ public class Translator extends NeuralNetworkApi {
     /** per slot: prompt + translation tokens (PFML3 header, history, glossary, text, output) */
     private static final int PLAMO_CONTEXT_TOKENS = 2048;
 
+    /** The encrypted personal model's version when the adapter came from one (Built with PLaMo), else "". */
+    private static String personalModelTag(java.io.File filesDir) {
+        String v = nie.translator.rtranslator.plamo.PersonalModelCrypto.installedVersion(filesDir);
+        return v == null ? "" : ", personal model " + v + ", Built with PLaMo";
+    }
+
     /** magi.296: PLaMo's state for ja-vi in one line (license, installed variants, adapter), for the log */
     private String plamoViStatus() {
         java.io.File fd = global.getFilesDir();
@@ -693,7 +699,7 @@ public class Translator extends NeuralNetworkApi {
             } else {
                 //magi.305: the device log could not tell whether the personal adapter was in use
                 Log.i("plamo", adapter == null ? "personal adapter: none"
-                        : "personal adapter: applied (" + adapter.getName() + ", " + (adapter.length() >> 10) + " KB, "
+                        : "personal adapter: applied (" + adapter.getName() + personalModelTag(global.getFilesDir()) + ", " + (adapter.length() >> 10) + " KB, "
                         + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT).format(new java.util.Date(adapter.lastModified())) + ")");
             }
             plamoAdapterStamp = stamp;
