@@ -17,10 +17,6 @@ pub struct Native {
     pieces: Mutex<Vec<u8>>,
 }
 
-/// room for that whole file at once, a little more than it takes: growing step by step would need twice as much
-const SENTENCE_TERMS_ROOM: usize = 12 << 20;
-
-
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeLoad(mut env: JNIEnv, _: JClass, dir: JString) -> jlong {
     let Ok(d) = env.get_string(&dir) else { return 0 };
@@ -84,7 +80,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     let Ok(p) = crate::handles::get_shared::<Native>(handle) else { return 0 };
     let mut pieces = p.pieces.lock().unwrap_or_else(|e| e.into_inner());
     if !piece.is_null() && n > 0 {
-        if pieces.is_empty() { pieces.reserve_exact(SENTENCE_TERMS_ROOM); }
+        if pieces.is_empty() { pieces.reserve_exact(crate::sentence_repair::FILE_ROOM); }
         let mut next = vec![0i8; n as usize];
         if env.get_byte_array_region(&piece, 0, &mut next).is_ok() { pieces.extend(next.into_iter().map(|b| b as u8)); }
         return 0;

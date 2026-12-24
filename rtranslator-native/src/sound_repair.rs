@@ -37,6 +37,8 @@ pub(crate) struct Term {
     pub kana: String,
     pub sound: Vec<u8>,
     pub allowance: f32,
+    /// a further reading of a term above it: only the repair by the sentence looks for it
+    pub again: bool,
     /// spellings to align (a term with a character outside the vocabulary: with kana in its place) and their pieces
     forms: Vec<(String, Vec<usize>)>,
 }
@@ -201,7 +203,8 @@ impl SoundTerms {
             let forms: Vec<(String, Vec<usize>)> = f.get(2).filter(|s| !s.is_empty()).unwrap_or(&f[0]).split('|').filter(|s| !s.is_empty())
                 .filter_map(|s| crate::parakeet::cut(s, &ids, longest).map(|q| (s.to_string(), q))).collect();
             if sound.len() < 4 || forms.is_empty() { continue; }
-            out.terms.push(Term { word: f[0].to_string(), kana: f[1].to_string(), sound, allowance: f.get(3).and_then(|x| x.parse().ok()).unwrap_or(0.0), forms });
+            let again = out.terms.iter().any(|t| t.word == f[0]);
+            out.terms.push(Term { again, word: f[0].to_string(), kana: f[1].to_string(), sound, allowance: f.get(3).and_then(|x| x.parse().ok()).unwrap_or(0.0), forms });
         }
         out
     }
@@ -309,6 +312,7 @@ impl SoundTerms {
         let mut found = vec![];
         for c in self.candidates(lp, nv, len, &text, |allowance| THETA - CUE - SAME - allowance, None) {
             let term = &self.terms[c.term];
+            if term.again { continue; }
             let score = c.gap - LAMBDA * c.distance;
             let (cued, everyday) = (self.cued(&text, c.from, c.to, term), self.everyday(&text, c.from, c.to));
             let total = score + term.allowance + if cued { CUE } else { 0.0 } + if c.distance <= VERY_NEAR && !everyday { SAME } else { 0.0 };
@@ -395,6 +399,9 @@ mod tests {
         assert_eq!(r.repair(&lp, nv, 4, &written, &vocab, std::iter::empty()).0, "体交を");
         // nor is a piece of an everyday word: 鼓を reaches over the end of 太鼓
         assert_eq!(SoundTerms::new("体交\tタイコウ\t\t0\n", "鼓を\n", "", &vocab).repair(&lp, nv, 4, &written, &vocab, std::iter::empty()).0, "太鼓を");
+        // a further reading of a term is not for this repair: only the first line of 体交 sounds like 太鼓 in turn
+        let two = |first: &str, again: &str| SoundTerms::new(&format!("体交\t{first}\t\t0\n体交\t{again}\t\t0\n"), "", "", &vocab).repair(&lp, nv, 4, &written, &vocab, std::iter::empty()).0;
+        assert_eq!((two("タイコウ", "カラダマゼ").as_str(), two("カラダマゼ", "タイコウ").as_str()), ("体交を", "太鼓を"));
         // what follows lifts the guard
         let c = |after: &str| SoundTerms::new("体交\tタイコウ\t\t0\n", "太鼓\n", &format!("太鼓\t体交\t{after}\n"), &vocab).repair(&lp, nv, 4, &written, &vocab, std::iter::empty()).0;
         assert_eq!((c("し|を").as_str(), c("し|を叩").as_str()), ("体交を", "太鼓を"));

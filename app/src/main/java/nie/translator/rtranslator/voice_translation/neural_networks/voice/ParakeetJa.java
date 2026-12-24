@@ -255,10 +255,13 @@ final class ParakeetJa {
      * read or too little free memory: the repair by sound as before. Measured in ColabMagi (asr/app_context).
      */
     static final String KEY_SENTENCE_TERMS = "parakeetSentenceTerms";
-    private static final long SENTENCE_TERMS_BYTES = 14L << 20, SENTENCE_TERMS_RETRY_MS = 60_000;
+    /** while it is read: the file (13 MB) and the tables made from it (14 MB), which stay */
+    private static final long SENTENCE_TERMS_BYTES = 27L << 20, SENTENCE_TERMS_RETRY_MS = 60_000;
     private static native int nativeSentenceTerms(long handle, byte[] piece, int n);
     private boolean sentenceTerms;
-    private long sentenceTermsFailedAt = -SENTENCE_TERMS_RETRY_MS;
+    private long sentenceTermsNoRoomAt = -SENTENCE_TERMS_RETRY_MS;
+    /** the file or the native library of this version is of no use: not read again until the app is started anew */
+    private static volatile boolean sentenceTermsBroken;
 
     static boolean sentenceTerms(Context c) {
         return soundTerms(c) && androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_SENTENCE_TERMS, true);
@@ -268,15 +271,17 @@ final class ParakeetJa {
     void setSentenceTerms(Context c) {
         long h = nativeHandle, t0 = android.os.SystemClock.elapsedRealtime();
         boolean on = sentenceTerms(c);
-        if (h == 0 || on == sentenceTerms || on && t0 - sentenceTermsFailedAt < SENTENCE_TERMS_RETRY_MS) return;
+        if (h == 0 || on == sentenceTerms || on && (sentenceTermsBroken || t0 - sentenceTermsNoRoomAt < SENTENCE_TERMS_RETRY_MS)) return;
+        boolean room = on && nie.translator.rtranslator.tools.MemoryGuard.hasRoomFor(c, SENTENCE_TERMS_BYTES);
         try {
-            sentenceTerms = on && nie.translator.rtranslator.tools.MemoryGuard.hasRoomFor(c, SENTENCE_TERMS_BYTES) && readSentenceTerms(h);
+            sentenceTerms = room && readSentenceTerms(h);
             if (!sentenceTerms) nativeSentenceTerms(h, null, 0);
         } catch (IOException | UnsatisfiedLinkError e) {   //the file cut short, or a native library of before
             sentenceTerms = false;
         }
-        if (on && !sentenceTerms) sentenceTermsFailedAt = t0;
-        Log.i(TAG, "terms chosen by the sentence: " + (sentenceTerms ? "ready in " + (android.os.SystemClock.elapsedRealtime() - t0) + " ms" : on ? "not now (memory or file)" : "off"));
+        if (on && !room) sentenceTermsNoRoomAt = t0;
+        if (room && !sentenceTerms) sentenceTermsBroken = true;
+        Log.i(TAG, "terms chosen by the sentence: " + (sentenceTerms ? "ready in " + (android.os.SystemClock.elapsedRealtime() - t0) + " ms" : room ? "file not readable" : on ? "not now (memory)" : "off"));
     }
 
     /** hands the file over in pieces: it is never whole in the Java memory */

@@ -88,6 +88,15 @@ impl Beside {
     }
 }
 
+/// room for the whole file at once, a little more than it takes: growing step by step would need three times as much
+pub const FILE_ROOM: usize = 13 << 20;
+
+/// how much surer a term must be than its opposite: writing the wrong side is worse than leaving the place as it was
+const LEAD: f32 = 1.5;
+
+/// the term that sounds nearly the same and means the opposite: the healthy side, the affected side
+fn opposite(word: &str) -> Option<&'static str> { match word { "健側" => Some("患側"), "患側" => Some("健側"), _ => None } }
+
 pub struct SentenceTerms { usual: CharModel, reader: SoundReader, beside: Beside, line: f32, base: f32, weights: Vec<f32> }
 
 /// a part of speech: what was written, with the frame of each character, and what the small network heard
@@ -122,11 +131,16 @@ impl SentenceTerms {
     pub fn repair<'a>(&self, terms: &'a SoundTerms, lp: &[f32], nv: usize, enc: &[f32], d: usize, len: usize, written: &[(usize, usize)], vocab: &[String], keep: impl Iterator<Item = &'a str>) -> (String, Vec<Fix>) {
         let text = SoundTerms::characters(written, vocab);
         let part = Part { text: &text, frames: len, heard: self.reader.hear(enc, d, len), sentence: self.usual.sentence(&chars(&text)) };
-        let mut found = vec![];
-        for (c, near, by_ear) in self.places(terms, lp, nv, &part) {
+        let judged: Vec<(Candidate, f32, bool)> = self.places(terms, lp, nv, &part).into_iter().map(|(c, near, by_ear)| {
             let sure = self.base + self.witnesses(terms, &part, &c, near, by_ear).iter().zip(&self.weights).map(|(x, w)| x * w).sum::<f32>();
-            if sure >= self.line { found.push(terms.found(&text, sure, &c, by_ear)); }
-        }
+            (c, sure, by_ear)
+        }).collect();
+        let word = |c: &Candidate| terms.terms[c.term].word.as_str();
+        // the other side is nearly as likely there
+        let doubted = |c: &Candidate, sure: f32| opposite(word(c)).is_some_and(|other| {
+            judged.iter().any(|(d, rival, _)| word(d) == other && d.from < c.to && c.from < d.to && *rival > sure - LEAD)
+        });
+        let found = judged.iter().filter(|(c, sure, _)| *sure >= self.line && !doubted(c, *sure)).map(|(c, sure, by_ear)| terms.found(&text, *sure, c, *by_ear)).collect();
         terms.settle(&text, found, keep)
     }
 
@@ -252,6 +266,23 @@ mod tests {
         assert_eq!(repair(NANBEN, 8.0, &r, &[]).0, "顔面が");
     }
 
+    /// 健側 or 患側 for 縁側: written only when it is clearly surer than the other
+    #[test]
+    fn the_opposite_side_needs_a_lead() {
+        const SAID: [&str; 6] = ["_", "ケ", "カ", "ン", "ガ", "ワ"];
+        let vocab: Vec<String> = ["縁", "側", "健", "患"].iter().map(|s| s.to_string()).collect();
+        let nv = vocab.len() + 1;
+        let sides = |healthy: f32, affected: f32| {
+            let row = |some: &[(usize, f32)]| { let mut r = vec![-60f32; nv]; for &(i, x) in some { r[i] = -0.1 - x; } r };
+            let lp = [row(&[(0, 0.0), (2, healthy), (3, affected)]), row(&[(4, 0.0)]), row(&[(1, 0.0)]), row(&[(4, 0.0)])].concat();
+            let terms = SoundTerms::new("健側\tケンガワ\t\t0\n患側\tカンガワ\t\t0\n", "", "", &vocab);
+            let s = SentenceTerms::new(crate::char_model::tests::singles(&[]), crate::sound_reader::tests::plain(&SAID), &beside(&[], &[]), &rule(-8.0, &[("gap", 1.0)])).unwrap();
+            s.repair(&terms, &lp, nv, &[0.0; 28], SAID.len() + 1, 4, &[(0, 0), (1, 2)], &vocab, std::iter::empty()).0
+        };
+        assert_eq!((sides(2.0, 4.0).as_str(), sides(4.0, 2.0).as_str()), ("健側", "患側"));
+        assert_eq!((sides(2.0, 3.0).as_str(), sides(3.0, 2.0).as_str()), ("縁側", "縁側"));
+    }
+
     /// two characters ten times as usual each: the sentence is ln 100 = 4.6 more usual, the word alone as well
     #[test]
     fn the_sentence_decides() {
@@ -286,7 +317,9 @@ mod tests {
     /// the file in the app can be read: weights, network and statistics
     #[test]
     fn the_file_in_the_app() {
-        let s = SentenceTerms::read(&std::fs::read("../app/src/main/resources/jane/asr_sentence_terms.bin").unwrap()).unwrap();
+        let file = std::fs::read("../app/src/main/resources/jane/asr_sentence_terms.bin").unwrap();
+        assert!(file.len() <= FILE_ROOM);
+        let s = SentenceTerms::read(&file).unwrap();
         assert!(s.reader.sounds() > 90 && s.line > 0.0);
         // how much better the first word suits the rest of the sentence than the second one does
         let suits = |sentence: &str, words: [&str; 2]| {
