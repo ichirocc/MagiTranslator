@@ -335,6 +335,11 @@ public final class PersonalModelCrypto {
         }
     }
 
+    /** Files.mismatch is not on Android: the SHA-256 is compared (only when the sizes are the same). */
+    private static boolean sameContent(File a, File b) throws IOException {
+        return a.length() == b.length() && sha256(a).equals(sha256(b));
+    }
+
     private static File aside(File f) { return new File(f.getPath() + ".old"); }
 
     /**
@@ -351,7 +356,7 @@ public final class PersonalModelCrypto {
         boolean done = false;
         try {
             if (version != null) writeText(verTmp, version);
-            boolean keep = adapter.isFile() && !(adapter.length() == plain.length() && Files.mismatch(adapter.toPath(), plain.toPath()) < 0);
+            boolean keep = adapter.isFile() && !sameContent(adapter, plain);
             if (keep) {
                 m.move(prev, aside(prev));
                 m.move(prevVer, aside(prevVer));
