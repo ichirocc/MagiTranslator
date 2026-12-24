@@ -2441,3 +2441,10 @@ PR #142（HintWords）を机上で検証し、確かめられた6件を直した
 - 限界：モデルに通した訳は確かめていない（書き換えとヒントまで）。家事の文でも、手伝ったのが家族や職員のことはある。
 - 止め方：-Djane.jaPhrases・-Djane.fixedTerms・-Djane.hintWords＝false。
 - 実機で見ること：「いい、一人で立つな」がベトナム語で禁止のままなこと。「いい、自分でやるで」が断りになること。
+
+## §190 数日前と「あの 5 号室」（翻訳側 PR 171 の追加分、magi.476）
+- SourceWords（越→日、訳の前の書き換え）：mấy／vài のあとの hôm kia・hôm kìa を hôm trước にする。数の付かない hôm kia は「おととい」のヒントのまま、hôm kìa は「3 ngày trước」のまま。
+- 番号の năm：phòng・buồng・giường・tầng・lầu・bàn・khu・nhà・dãy のあとの「số năm kia」を「số 5 kia」にする。PR では số のあと全部だったので、「Tổng số năm kia là ba」（あの年数の合計は3）も 5 になっていた。机上検証で見つけ、アプリの会話が絞った（利用者の判断、2026-12-25）。
+- 翻訳の側で、magi.473 の規則と PR の文を 2 つのモデルに通し、「数日前」「先日」になったとの報告（docs/CONSULT.md の 4）。絞ったあとの形は、書き換えまでを FixedExpressionsTest で確かめた。
+- 止め方：-Djane.sourceWords＝false。
+- 実機で見ること：「Mấy hôm kia trời lạnh」が「おととい」にならないこと。

@@ -273,7 +273,7 @@ public class FixedExpressionsTest {
                 "靴下が片方しかありません。", "靴下=tất 片方しか=chỉ có một chiếc", "補聴器を片方しかつけていません。", "片方しか=chỉ có một chiếc", "靴下の片方がありません。", "靴下=tất 片方=một chiếc"};
         for (int i = 0; i < ja.length; i += 2) eq(hints("ja", "vi", ja[i]), ja[i + 1], "one of a pair " + ja[i]);
         String[] source = {
-                "Mấy hôm kìa trời lạnh.", "Mấy hôm kìa trời lạnh.", "Anh tắt ga điều hòa chưa?", "Anh đã tắt ga điều hòa chưa?", "Bật ga điều hoà.", "Bật ga điều hoà.", "Anh tắt ga bếp chưa?", "Anh đã tắt ga bếp chưa?"};
+                "Mấy hôm kìa trời lạnh.", "Mấy hôm trước trời lạnh.", "Anh tắt ga điều hòa chưa?", "Anh đã tắt ga điều hòa chưa?", "Bật ga điều hoà.", "Bật ga điều hoà.", "Anh tắt ga bếp chưa?", "Anh đã tắt ga bếp chưa?"};
         for (int i = 0; i < source.length; i += 2) eq(ViNormalizer.normalize(source[i]), source[i + 1], "left alone " + source[i]);
     }
 
@@ -314,6 +314,7 @@ public class FixedExpressionsTest {
             {"Nước tiểu không có máu.", "Trong nước tiểu không có máu."}, {"Nước tiểu của cụ không có máu.", "Trong nước tiểu của cụ không có máu."}, {"Nước tiểu có máu.", "Nước tiểu có máu."},
             {"Đi ngoài không có máu.", "Phân không có máu."}, {"Bà đi ngoài ra máu.", "Phân của bà có lẫn máu."}, {"Đi ngoài hai lần rồi.", "Đi ngoài hai lần rồi."},
             {"Phân không lẫn máu.", "Phân không có máu."}, {"Phân không có máu.", "Phân không có máu."}, {"Phân có lẫn máu.", "Phân có lẫn máu."},
+            {"Mấy hôm kia trời lạnh.", "Mấy hôm trước trời lạnh."}, {"Hôm kia cụ ngã.", "Hôm kia cụ ngã."}, {"Phòng số năm kia có người gọi.", "Phòng số 5 kia có người gọi."}, {"Giường số năm kia trống.", "Giường số 5 kia trống."}, {"Tổng số năm kia là ba.", "Tổng số năm kia là ba."},
             {"Hôm kìa cụ ngã.", "3 ngày trước cụ ngã."}, {"Em chưa tắt ga.", "Em chưa tắt bếp ga."}, {"Tắt bếp ga chưa?", "Tắt bếp ga chưa?"}, {"Có mùi ga.", "Có mùi ga."},
             {"Năm thứ ba em ở Nhật.", "Đây là năm thứ ba em ở Nhật."}, {"Năm thứ ba em ở Nhật, em thi đỗ.", "Năm thứ ba em ở Nhật, em thi đỗ."},
             {"Mai là cuối tuần.", "Ngày mai là cuối tuần."}, {"Chiều mốt mới có kết quả.", "Chiều ngày mốt mới có kết quả."}, {"Chị trực thứ hai, thứ năm.", "Chị trực thứ Hai, thứ Năm."},
