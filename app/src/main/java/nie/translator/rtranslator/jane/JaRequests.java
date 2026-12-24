@@ -73,6 +73,12 @@ final class JaRequests {
     private static final Pattern ALONE = Patterns.of(START + "(?=(?:夜は|夜中に|絶対に|決して)?、?(?:一人|1人|１人|ひとり|独り)で[^。、を！!？?]{0,8}(?:行かせ|歩かせ|入らせ|出さ|立たせ|食べさせ|飲ませ|入浴させ|外出させ)ないで)");
     private static final Pattern CALLED = Patterns.of("(?<![をがはもに])(?:呼びかけて|呼んで)も(?=、?(?:返事|反応|応答|答え))");
 
+    // ブレーキをかけないで、離れないでください: read as two bans ("do not lock the brake, do not leave"); with ずに it is one. 走らないで、押さないで are two
+    private static final Pattern WITHOUT = Patterns.of("(ブレーキを(?:かけ|掛け)|手を洗わ|手袋を(?:し|せ|つけ|着け|はめ))(?:ないで|ずに)、?(?:(?:そば|側)を(?=離れ))?"
+            + "(?=[^、。！!？?]{0,12}(?:離れ|食べ|触ら|さわら|触れ|料理|調理|立た)[^、。！!？?]{0,4}ないで)");
+    // 鍵をかけないで出かけないでください: "do not lock and go out". With 、 it can be two bans, and 出かけないで済みました is no request: both stay
+    private static final Pattern LOCK = Patterns.of("(鍵を(?:かけ|掛け|閉め))(?:ないで|ずに)(出かけ|外出し)ないで(?=(?:ください|下さい)(?!ま)|[ね。！!]|$)");
+
     /** Vietnamese only (Nepali reads these right): the one who acts in an offer, "let us", warnings with ないと, whom to help, what one may do. */
     static String forVietnamese(String ja) {
         String t = ja.contains("ましょ") ? OFFER.matcher(TOGETHER.matcher(ja).replaceAll(m -> m.group().endsWith("？") || m.group().endsWith("?") ? "ましょう。" : "ましょう")).replaceAll("私が") : ja;
@@ -80,6 +86,10 @@ final class JaRequests {
             t = MAY_TAKE_OFF.matcher(t).replaceAll(m -> m.group().endsWith("い") || m.group().endsWith("大丈夫") || m.group().endsWith("だ") ? "いい" : "いいですよ");
             t = REST.matcher(LATE.matcher(STOP_IT.matcher(t).replaceAll("を中止しても")).replaceAll("$1来ても")).replaceAll("$1かまいません");
             if (!SELF.matcher(t).find()) t = YOU_MAY.matcher(t).replaceAll("いいですよ");
+        }
+        if (t.contains("ないで")) {
+            t = WITHOUT.matcher(t).replaceAll(m -> (m.group(1).endsWith("し") ? "手袋をせ" : m.group(1)) + "ずに");
+            t = LOCK.matcher(t).replaceAll("$1てから$2て");
         }
         t = ALONE.matcher(BESIDE.matcher(PATIENT.matcher(t).replaceAll("本人は")).replaceAll("私は")).replaceAll("この人を");
         t = CALLED.matcher(t).replaceAll("声をかけても").replace("離設", "無断外出");
