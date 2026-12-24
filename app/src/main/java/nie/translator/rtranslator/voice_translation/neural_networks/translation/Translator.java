@@ -515,8 +515,7 @@ public class Translator extends NeuralNetworkApi {
 
     /** magi.304: the built-in ja->vi terms (jane/terms_builtin_ja_vi.tsv) found in a Japanese text, as PLaMo glossary hints */
     private java.util.List<nie.translator.rtranslator.jane.Glossary.Term> jaViTerms(String text, String src) {
-        java.util.List<nie.translator.rtranslator.jane.Glossary.Term> out = new java.util.ArrayList<>();
-        if (!"ja".equals(src) || text == null) return out;
+        if (!"ja".equals(src) || text == null) return new java.util.ArrayList<>();
         java.util.List<String[]> list = jaViTermList;
         if (list == null) {
             list = new java.util.ArrayList<>();
@@ -533,8 +532,7 @@ public class Translator extends NeuralNetworkApi {
             }
             jaViTermList = list;
         }
-        for (String[] t : list) if (text.contains(t[0])) out.add(nie.translator.rtranslator.jane.Glossary.Term.hint(t[0], t[1]));
-        return out;
+        return nie.translator.rtranslator.jane.Glossary.longestHints(text, list);
     }
 
     /** magi.337: sentences of a Japanese or Vietnamese text (after 。？！?!.) */
