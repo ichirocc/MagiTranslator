@@ -643,15 +643,18 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             @Override
             public void run() {
                 String message;
+                boolean personal = false;   //the encrypted personal model or its key: a failure has its own message
                 try (java.io.InputStream raw = source.open()) {
                     if (raw == null) throw new java.io.IOException("no stream");
                     java.io.InputStream in = new java.io.BufferedInputStream(raw);
                     if (nie.translator.rtranslator.plamo.PersonalModelCrypto.looksLikeKey(in)) {
                         //the key of the encrypted personal model: kept in private files (no backup), never logged or shown
+                        personal = true;
                         nie.translator.rtranslator.plamo.PersonalModelCrypto.storeKey(in, a.getFilesDir());
                         message = personalModelMessage(a, nie.translator.rtranslator.plamo.PersonalModelCrypto.tryInstall(a.getFilesDir()));
                     } else if (nie.translator.rtranslator.plamo.PersonalModelCrypto.isEncryptedName(name)) {
                         //the encrypted personal model (never in the repository or the app): stored, decrypted once the key is here
+                        personal = true;
                         nie.translator.rtranslator.plamo.PersonalModelCrypto.storeEncrypted(in, name, a.getFilesDir());
                         message = personalModelMessage(a, nie.translator.rtranslator.plamo.PersonalModelCrypto.tryInstall(a.getFilesDir()));
                     } else if (looksLikeHtml(in)) {
@@ -666,7 +669,8 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                         message = a.getString(R.string.user_dictionary_import_result, p.kind.header, p.accepted(), p.rejected, p.duplicates);
                     }
                 } catch (java.io.IOException | IllegalArgumentException | SecurityException e) {
-                    message = a.getString(e instanceof nie.translator.rtranslator.jane.GitHubFiles.DownloadException ? failedMessage : R.string.user_dictionary_import_failed);
+                    message = a.getString(e instanceof nie.translator.rtranslator.jane.GitHubFiles.DownloadException ? failedMessage
+                            : personal && e instanceof java.io.IOException ? R.string.personal_model_failed : R.string.user_dictionary_import_failed);
                 }
                 final String shown = message;
                 a.runOnUiThread(new Runnable() {
@@ -691,6 +695,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             case NEED_FILE: return a.getString(R.string.personal_model_need_file);
             case WRONG_KEY: return a.getString(R.string.personal_model_wrong_key);
             case NO_MEMORY: return a.getString(R.string.personal_model_no_memory);
+            case FAILED: return a.getString(R.string.personal_model_failed);
             default: return a.getString(R.string.personal_model_corrupt);
         }
     }

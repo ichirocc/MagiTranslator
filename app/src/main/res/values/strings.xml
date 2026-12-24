@@ -300,7 +300,8 @@
     <string name="personal_model_need_file">Key received. Now load the personal model (.gguf.enc).</string>
     <string name="personal_model_wrong_key">The key does not match.</string>
     <string name="personal_model_corrupt">The file is damaged.</string>
-    <string name="personal_model_no_memory">Not enough memory. Close other apps and load it again.</string>
+    <string name="personal_model_no_memory">Not enough memory. The current model is unchanged and the key was deleted from the phone. Close other apps and load the key file again.</string>
+    <string name="personal_model_failed">The personal model could not be saved. The current model is unchanged and the key was deleted from the phone. Check the free storage and load the key file again.</string>
     <string name="preference_title_show_log">View the log</string>
     <string name="preference_description_show_log">The recent log and the last crash, to copy or share. \"Delete log and audio\" inside deletes the log and the saved audio</string>
     <string name="log_share">Share</string>
@@ -455,8 +456,8 @@
     <string name="preference_description_plamo_tight_ja_cap">Translations into Japanese stop sooner when the same words start repeating</string>
     <string name="preference_title_plamo_busy_last_turn">Pass the last turn when busy (trial)</string>
     <string name="preference_description_plamo_busy_last_turn">Short sentences are understood better. That translation takes about 0.5 s longer</string>
-    <string name="preference_title_ja_transfer_context">Fix 移乗 from context (trial)</string>
-    <string name="preference_description_ja_transfer_context">Only when the talk is about a wheelchair or a bed, 以上 / 異常 misheard for 移乗 are corrected</string>
+    <string name="preference_title_ja_transfer_context">Fix care words from what was said before</string>
+    <string name="preference_description_ja_transfer_context">The last three utterances tell whether 移乗, 介助, 口腔, 午睡, 診て or 一杯 was meant when an everyday word of the same sound was written</string>
     <string name="preference_title_asr_context_terms">Prefer recent words (trial)</string>
     <string name="preference_description_asr_context_terms">Words that came up in the last 3 minutes are preferred in recognition. Negations and numbers are not changed</string>
     <string name="preference_title_mark_recognition">Colour names and numbers</string>

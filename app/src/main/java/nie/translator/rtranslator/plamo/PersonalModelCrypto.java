@@ -32,7 +32,9 @@ import javax.crypto.spec.SecretKeySpec;
  * {@link #ensureMemory} refuses before starting when the heap has no room. Nothing is written in place of the working
  * adapter until the tag and (for a known version) the SHA-256 check out.
  *
- * The key is never logged or shown; after a good install the key and the encrypted file are deleted.
+ * The key is never logged or shown. It is deleted from the phone before decryption starts, so no outcome (installed,
+ * no memory, a failed write, the app killed half way) leaves it behind; it waits in private files only while the
+ * encrypted file is missing or was damaged. After a failure the encrypted file stays: loading the key again is enough.
  */
 public final class PersonalModelCrypto {
     private PersonalModelCrypto() {}
@@ -61,7 +63,7 @@ public final class PersonalModelCrypto {
         return null;
     }
 
-    public enum Status { NEED_KEY, NEED_FILE, INSTALLED, WRONG_KEY, CORRUPT, NO_MEMORY }
+    public enum Status { NEED_KEY, NEED_FILE, INSTALLED, WRONG_KEY, CORRUPT, NO_MEMORY, FAILED }
 
     public static final class Result {
         public final Status status;
@@ -189,26 +191,52 @@ public final class PersonalModelCrypto {
     static File pendingEnc(File filesDir) { return new File(PlamoModels.dir(filesDir), PENDING_ENC); }
     static File pendingVersion(File filesDir) { return new File(PlamoModels.dir(filesDir), PENDING_VERSION); }
 
-    /** Stores the picked encrypted file (not decrypted yet). IllegalArgumentException when the name has no version. */
-    public static String storeEncrypted(InputStream in, String name, File filesDir) throws IOException {
+    /**
+     * Stores the picked encrypted file (not decrypted yet). IllegalArgumentException when the name has no version.
+     * When it cannot be stored, a key that was waiting for it is deleted.
+     */
+    public static synchronized String storeEncrypted(InputStream in, String name, File filesDir) throws IOException {
         String version = versionFromName(name);
         if (version == null) throw new IllegalArgumentException("no version in the file name");
         File d = PlamoModels.dir(filesDir);
-        if (!d.isDirectory() && !d.mkdirs()) throw new IOException("cannot create " + d);
         File tmp = new File(d, PENDING_ENC + ".part");
-        copy(in, tmp, ENC_MAX_BYTES);
-        move(tmp, pendingEnc(filesDir));
-        writeText(pendingVersion(filesDir), version);
-        return version;
+        boolean stored = false;
+        try {
+            if (!d.isDirectory() && !d.mkdirs()) throw new IOException("cannot create " + d);
+            copy(in, tmp, ENC_MAX_BYTES);
+            discardPending(filesDir);   // never the new file beside the old version
+            move(tmp, pendingEnc(filesDir));
+            writeText(pendingVersion(filesDir), version);
+            stored = true;
+            return version;
+        } finally {
+            if (!stored) {
+                tmp.delete();
+                deleteKey(filesDir);
+            }
+        }
     }
 
     /** Stores the key (checked first; files/ is private and excluded from backup). */
-    public static void storeKey(InputStream in, File filesDir) throws IOException {
+    public static synchronized void storeKey(InputStream in, File filesDir) throws IOException {
         byte[] b = readAll(in, 4096);
         parseKeyLine(new String(b, StandardCharsets.UTF_8));   // IllegalArgumentException for a bad key file
         File tmp = new File(filesDir, KEY_FILE + ".part");
-        try (FileOutputStream o = new FileOutputStream(tmp)) { o.write(b); }
-        move(tmp, keyFile(filesDir));
+        boolean stored = false;
+        try {
+            try (FileOutputStream o = new FileOutputStream(tmp)) { o.write(b); }
+            move(tmp, keyFile(filesDir));
+            stored = true;
+        } finally {
+            java.util.Arrays.fill(b, (byte) 0);
+            if (!stored) deleteKey(filesDir);
+        }
+    }
+
+    /** Deletes the stored key and a half-written one. */
+    static void deleteKey(File filesDir) {
+        keyFile(filesDir).delete();
+        new File(filesDir, KEY_FILE + ".part").delete();
     }
 
     /** The version installed from an encrypted file, or null. */
@@ -218,76 +246,104 @@ public final class PersonalModelCrypto {
         try { return new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).trim(); } catch (IOException e) { return null; }
     }
 
+    /** The decryption step (the tests put failures here). */
+    interface Decryptor {
+        long decrypt(InputStream enc, OutputStream out, byte[] key, String version) throws IOException, GeneralSecurityException;
+    }
+
     /**
      * When both the encrypted file and the key are stored: decrypt, check, keep the working adapter as
-     * personal_lora.gguf.prev and move the new one in; then delete the key and the encrypted file.
-     * A wrong key deletes the stored key (the file waits for the right one); a damaged file is deleted (the key waits).
+     * personal_lora.gguf.prev and move the new one in; then delete the encrypted file.
+     * The stored key is deleted before decrypting, whatever comes next. A wrong key, no memory or a failed read / write
+     * keeps the encrypted file (it waits for the key) and the working adapter; a damaged file is deleted (the key waits).
      */
-    public static Result tryInstall(File filesDir) throws IOException {
+    public static Result tryInstall(File filesDir) {
+        return tryInstall(filesDir, PersonalModelCrypto::decrypt);
+    }
+
+    static synchronized Result tryInstall(File filesDir, Decryptor decryptor) {
         File enc = pendingEnc(filesDir), keyF = keyFile(filesDir);
-        String version = null;
-        if (pendingVersion(filesDir).isFile())
-            version = new String(Files.readAllBytes(pendingVersion(filesDir).toPath()), StandardCharsets.UTF_8).trim();
-        if (!enc.isFile() || version == null || version.isEmpty()) return new Result(Status.NEED_FILE, null, false);
-        String[] k = known(version);
-        if (!keyF.isFile()) return new Result(Status.NEED_KEY, version, k != null);
-        byte[] key;
-        try {
-            key = parseKeyLine(new String(Files.readAllBytes(keyF.toPath()), StandardCharsets.UTF_8));
-        } catch (IllegalArgumentException e) {
-            keyF.delete();
-            return new Result(Status.WRONG_KEY, version, k != null);
-        }
-        // a known version: the encrypted file is checked first, so a damaged download is not blamed on the key
-        if (k != null && (enc.length() != Long.parseLong(k[1]) || !sha256(enc).equals(k[2]))) {
-            discardPending(filesDir);
-            return new Result(Status.CORRUPT, version, true);
-        }
-        try {
-            ensureMemory(enc.length());
-        } catch (IOException e) {
-            return new Result(Status.NO_MEMORY, version, k != null);
-        }
         File d = PlamoModels.dir(filesDir);
         File tmp = new File(d, PlamoModels.ADAPTER_FILE + ".dec");
-        try (InputStream in = new java.io.BufferedInputStream(new FileInputStream(enc), 1 << 16);
-             OutputStream out = new FileOutputStream(tmp)) {
-            decrypt(in, out, key, version);
-        } catch (GeneralSecurityException e) {
-            tmp.delete();
-            // a known file that matched its SHA-256 can only fail with the wrong key; an unknown one cannot be told apart
-            if (k == null && enc.length() < NONCE + TAG) { discardPending(filesDir); return new Result(Status.CORRUPT, version, false); }
-            keyF.delete();
-            return new Result(Status.WRONG_KEY, version, k != null);
+        String version = null;
+        String[] k = null;
+        byte[] key = null;
+        boolean keepKey = false;
+        try {
+            if (pendingVersion(filesDir).isFile())
+                version = new String(Files.readAllBytes(pendingVersion(filesDir).toPath()), StandardCharsets.UTF_8).trim();
+            if (!enc.isFile() || version == null || version.isEmpty()) {
+                keepKey = true;
+                return new Result(Status.NEED_FILE, null, false);
+            }
+            k = known(version);
+            if (!keyF.isFile()) return new Result(Status.NEED_KEY, version, k != null);
+            // the encrypted file is checked first, so a damaged download is not blamed on the key
+            if (enc.length() < NONCE + TAG
+                    || k != null && (enc.length() != Long.parseLong(k[1]) || !sha256(enc).equals(k[2]))) {
+                discardPending(filesDir);
+                keepKey = true;
+                return new Result(Status.CORRUPT, version, k != null);
+            }
+            try {
+                key = parseKeyLine(new String(Files.readAllBytes(keyF.toPath()), StandardCharsets.UTF_8));
+            } catch (IllegalArgumentException e) {
+                return new Result(Status.WRONG_KEY, version, k != null);
+            }
+            deleteKey(filesDir);   // from here the key is only in memory: a killed app leaves none
+            try {
+                ensureMemory(enc.length());
+            } catch (IOException e) {
+                return new Result(Status.NO_MEMORY, version, k != null);
+            }
+            try (InputStream in = new java.io.BufferedInputStream(new FileInputStream(enc), 1 << 16);
+                 OutputStream out = new FileOutputStream(tmp)) {
+                decryptor.decrypt(in, out, key, version);
+            } catch (GeneralSecurityException e) {
+                // a known file that matched its SHA-256 can only fail with the wrong key; an unknown one cannot be told apart
+                return new Result(Status.WRONG_KEY, version, k != null);
+            }
+            Result bad = checkPlain(tmp, version, k);
+            if (bad != null) {
+                discardPending(filesDir);
+                return bad;
+            }
+            replaceAdapter(d, tmp, version);
+            discardPending(filesDir);
+            return new Result(Status.INSTALLED, version, k != null);
         } catch (IOException e) {
-            tmp.delete();
-            throw e;
+            return new Result(Status.FAILED, version, k != null);
         } catch (OutOfMemoryError e) {   //an Error: the import thread's catch would miss it and the app would close
-            tmp.delete();
             return new Result(Status.NO_MEMORY, version, k != null);
         } finally {
-            java.util.Arrays.fill(key, (byte) 0);
-        }
-        Result bad = checkPlain(tmp, version, k);
-        if (bad != null) {
+            if (key != null) java.util.Arrays.fill(key, (byte) 0);
             tmp.delete();
-            discardPending(filesDir);
-            return bad;
+            if (!keepKey) deleteKey(filesDir);
         }
-        File adapter = new File(d, PlamoModels.ADAPTER_FILE);
-        if (adapter.isFile()) move(adapter, new File(d, PlamoModels.ADAPTER_FILE + PREV_SUFFIX));
+    }
+
+    /**
+     * Puts the decrypted file in place with its version, the working adapter kept as .prev. The version is written
+     * beside first (a full disk stops here, before the adapter is touched); a failed move puts everything back.
+     */
+    private static void replaceAdapter(File d, File plain, String version) throws IOException {
+        File adapter = new File(d, PlamoModels.ADAPTER_FILE), prev = new File(d, PlamoModels.ADAPTER_FILE + PREV_SUFFIX);
+        File versionTmp = new File(d, INSTALLED_VERSION + ".part");
+        boolean had = adapter.isFile(), saved = false, placed = false, done = false;
         try {
-            move(tmp, adapter);
-        } catch (IOException e) {
-            tmp.delete();
-            File prev = new File(d, PlamoModels.ADAPTER_FILE + PREV_SUFFIX);
-            if (!adapter.isFile() && prev.isFile()) move(prev, adapter);
-            throw e;
+            writeText(versionTmp, version);
+            if (had) { move(adapter, prev); saved = true; }
+            move(plain, adapter);
+            placed = true;
+            move(versionTmp, new File(d, INSTALLED_VERSION));
+            done = true;
+        } finally {
+            if (!done) {
+                versionTmp.delete();
+                if (saved) move(prev, adapter);   // replaces the new one when it was already in place
+                else if (placed) adapter.delete();
+            }
         }
-        writeText(new File(d, INSTALLED_VERSION), version);
-        keyF.delete();
-        discardPending(filesDir);
-        return new Result(Status.INSTALLED, version, k != null);
     }
 
     /** null when the decrypted file is fine: a GGUF, and for a known version the expected size and SHA-256. */

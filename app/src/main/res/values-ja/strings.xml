@@ -263,7 +263,8 @@
     <string name="personal_model_need_file">鍵を受け取りました。続けて本人用モデル（.gguf.enc）を読み込んでください。</string>
     <string name="personal_model_wrong_key">鍵が合いません。</string>
     <string name="personal_model_corrupt">ファイルが壊れています。</string>
-    <string name="personal_model_no_memory">メモリが足りません。ほかのアプリを閉じてから、もう一度読み込んでください。</string>
+    <string name="personal_model_no_memory">メモリが足りません。今のモデルはそのままで、鍵は端末から消しました。ほかのアプリを閉じてから、鍵ファイルをもう一度読み込んでください。</string>
+    <string name="personal_model_failed">本人用モデルを保存できませんでした。今のモデルはそのままで、鍵は端末から消しました。空き容量を確かめてから、鍵ファイルをもう一度読み込んでください。</string>
     <string name="preference_title_show_log">ログを見る</string>
     <string name="preference_description_show_log">最近のログとクラッシュの記録。コピー・共有できます。中の「ログと音声を消す」は、ログと保存した音声を消します</string>
     <string name="log_share">共有</string>
@@ -405,8 +406,8 @@
     <string name="preference_title_plamo_tight_ja_cap">訳の長さ上限を短く（試）</string>
     <string name="preference_description_plamo_tight_ja_cap">日本語への訳で、同じ言葉のくり返しが起きたとき早く止まります</string>
     <string name="preference_description_plamo_busy_last_turn">短い文の意味が取りやすくなります。その文の訳が約0.5秒遅くなります</string>
-    <string name="preference_title_ja_transfer_context">「移乗」を文脈で直す（試）</string>
-    <string name="preference_description_ja_transfer_context">車椅子やベッドの話のときだけ、「以上」「異常」の聞きまちがいを「移乗」に直します</string>
+    <string name="preference_title_ja_transfer_context">介護の言葉を前の発話で直す</string>
+    <string name="preference_description_ja_transfer_context">直前の3つの発話を手がかりに、「移乗」「介助」「口腔」「午睡」「診て」「一杯」の聞きまちがいを直します</string>
     <string name="preference_title_asr_context_terms">直近の言葉を優先（試）</string>
     <string name="preference_description_asr_context_terms">直近3分の会話によく出た言葉を、聞き取りで優先します。否定と数字は変えません</string>
     <string name="preference_title_mark_recognition">名前・数字に色を付ける</string>
