@@ -388,13 +388,14 @@ public class Translator extends NeuralNetworkApi {
     private nie.translator.rtranslator.jane.Glossary janeGlossary;
     @Nullable
     private nie.translator.rtranslator.jane.PhraseBook janePhraseBook;
-    private nie.translator.rtranslator.jane.PhraseBook builtinPhraseBook;   //assets/jane/phrases_builtin.tsv, read once
+    private volatile nie.translator.rtranslator.jane.PhraseBook builtinPhraseBook;   //assets/jane/phrases_builtin.tsv, read once (again after an edit)
 
     /** Built-in phrases (sentences the models are known to get wrong); the user's dictionary is asked first. */
     private nie.translator.rtranslator.jane.PhraseBook builtinPhrases() {
+        overlayCheck();
         if (builtinPhraseBook != null) return builtinPhraseBook;
         nie.translator.rtranslator.jane.PhraseBook book = new nie.translator.rtranslator.jane.PhraseBook();
-        try (java.io.Reader r = new java.io.InputStreamReader(global.getAssets().open(BUILTIN_PHRASES_ASSET), java.nio.charset.StandardCharsets.UTF_8)) {
+        try (java.io.Reader r = builtinAsset(nie.translator.rtranslator.jane.DictOverlay.PHRASES_JA_NE)) {
             nie.translator.rtranslator.jane.UserDictionary.Parsed p = nie.translator.rtranslator.jane.UserDictionary.parse(r);
             nie.translator.rtranslator.jane.UserDictionary.apply(p, null, book);
             android.util.Log.i("jane", "built-in phrases loaded: " + p);
@@ -410,9 +411,10 @@ public class Translator extends NeuralNetworkApi {
 
     /** magi.207: Japanese -> Vietnamese whole-sentence phrases, read once (an empty book when the asset is missing) */
     private nie.translator.rtranslator.jane.ViPhrases builtinViPhrases() {
+        overlayCheck();
         nie.translator.rtranslator.jane.ViPhrases b = builtinViPhraseBook;
         if (b != null) return b;
-        try (java.io.Reader r = new java.io.InputStreamReader(global.getAssets().open(BUILTIN_VI_PHRASES_ASSET), java.nio.charset.StandardCharsets.UTF_8)) {
+        try (java.io.Reader r = builtinAsset(nie.translator.rtranslator.jane.DictOverlay.PHRASES_JA_VI)) {
             b = nie.translator.rtranslator.jane.ViPhrases.load(r);
             android.util.Log.i("jane", "built-in phrases loaded: " + b);
         } catch (Exception e) {
@@ -430,16 +432,39 @@ public class Translator extends NeuralNetworkApi {
         for (nie.translator.rtranslator.jane.UserDictionary.Entry e : p.entries) out.add(neSource ? e.source : e.target);
     }
 
-    private List<nie.translator.rtranslator.jane.UserDictionary.Parsed> builtinTermsParsed;   //read once
+    private volatile List<nie.translator.rtranslator.jane.UserDictionary.Parsed> builtinTermsParsed;   //read once (again after an edit)
+
+    /** an asset dictionary with the user's changes made in Settings (DictOverlay); IOException when it cannot be read */
+    private java.io.Reader builtinAsset(nie.translator.rtranslator.jane.DictOverlay.Dict d) throws java.io.IOException {
+        java.io.Reader r = nie.translator.rtranslator.jane.DictOverlay.open(d.id, global.getAssets().open(d.path));
+        if (r == null) throw new java.io.FileNotFoundException(d.path);
+        return r;
+    }
+
+    private volatile long overlayGeneration = Long.MIN_VALUE;
+
+    /** the built-in dictionaries read again after the user changed one (Settings, DictOverlay) */
+    private void overlayCheck() {
+        long g = nie.translator.rtranslator.jane.DictOverlay.generation();
+        if (g == overlayGeneration) return;
+        builtinPhraseBook = null;
+        builtinViPhraseBook = null;
+        builtinTermsParsed = null;
+        extraNeJaParsed = null;
+        jaViTermList = null;
+        overlayGeneration = g;
+    }
 
     /** magi.340: Nepali words PLaMo mistranslated (ne -> ja hints only, not for speech recognition) */
     static final String EXTRA_NE_JA_TERMS_ASSET = "jane/terms_extra_ne_ja.tsv";
-    private List<nie.translator.rtranslator.jane.UserDictionary.Entry> extraNeJaParsed;   //read once
+    private volatile List<nie.translator.rtranslator.jane.UserDictionary.Entry> extraNeJaParsed;   //read once (again after an edit)
 
     private List<nie.translator.rtranslator.jane.UserDictionary.Entry> extraNeJaTerms() {
-        if (extraNeJaParsed != null) return extraNeJaParsed;
+        overlayCheck();
+        List<nie.translator.rtranslator.jane.UserDictionary.Entry> done = extraNeJaParsed;
+        if (done != null) return done;
         List<nie.translator.rtranslator.jane.UserDictionary.Entry> out = new ArrayList<>();
-        try (java.io.Reader r = new java.io.InputStreamReader(global.getAssets().open(EXTRA_NE_JA_TERMS_ASSET), java.nio.charset.StandardCharsets.UTF_8)) {
+        try (java.io.Reader r = builtinAsset(nie.translator.rtranslator.jane.DictOverlay.TERMS_EXTRA_NE_JA)) {
             nie.translator.rtranslator.jane.UserDictionary.Parsed p = nie.translator.rtranslator.jane.UserDictionary.parse(r);
             if (p.kind == nie.translator.rtranslator.jane.UserDictionary.Kind.NE_JA_TERMS) out.addAll(p.entries);
         } catch (Exception e) {
@@ -451,16 +476,19 @@ public class Translator extends NeuralNetworkApi {
 
     /** Built-in term lists (medical and care words the models mistranslate); empty when an asset is unreadable. */
     private List<nie.translator.rtranslator.jane.UserDictionary.Parsed> builtinTerms() {
-        if (builtinTermsParsed != null) return builtinTermsParsed;
+        overlayCheck();
+        List<nie.translator.rtranslator.jane.UserDictionary.Parsed> done = builtinTermsParsed;
+        if (done != null) return done;
         List<nie.translator.rtranslator.jane.UserDictionary.Parsed> out = new ArrayList<>();
-        for (String asset : BUILTIN_TERMS_ASSETS) {
-            try (java.io.Reader r = new java.io.InputStreamReader(global.getAssets().open(asset), java.nio.charset.StandardCharsets.UTF_8)) {
+        for (nie.translator.rtranslator.jane.DictOverlay.Dict asset : new nie.translator.rtranslator.jane.DictOverlay.Dict[]{
+                nie.translator.rtranslator.jane.DictOverlay.TERMS_JA_NE, nie.translator.rtranslator.jane.DictOverlay.TERMS_NE_JA}) {
+            try (java.io.Reader r = builtinAsset(asset)) {
                 nie.translator.rtranslator.jane.UserDictionary.Parsed p = nie.translator.rtranslator.jane.UserDictionary.parse(r);
                 if (p.kind == nie.translator.rtranslator.jane.UserDictionary.Kind.PHRASES) continue;   //terms only
                 out.add(p);
                 android.util.Log.i("jane", "built-in terms loaded: " + p);
             } catch (Exception e) {
-                android.util.Log.w("jane", "built-in terms not loaded: " + asset, e);
+                android.util.Log.w("jane", "built-in terms not loaded: " + asset.path, e);
             }
         }
         builtinTermsParsed = out;
@@ -516,11 +544,11 @@ public class Translator extends NeuralNetworkApi {
     /** magi.304: the built-in ja->vi terms (jane/terms_builtin_ja_vi.tsv) found in a Japanese text, as PLaMo glossary hints */
     private java.util.List<nie.translator.rtranslator.jane.Glossary.Term> jaViTerms(String text, String src) {
         if (!"ja".equals(src) || text == null) return new java.util.ArrayList<>();
+        overlayCheck();
         java.util.List<String[]> list = jaViTermList;
         if (list == null) {
             list = new java.util.ArrayList<>();
-            try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(
-                    global.getAssets().open("jane/terms_builtin_ja_vi.tsv"), java.nio.charset.StandardCharsets.UTF_8))) {
+            try (java.io.BufferedReader r = new java.io.BufferedReader(builtinAsset(nie.translator.rtranslator.jane.DictOverlay.TERMS_JA_VI))) {
                 String line;
                 while ((line = r.readLine()) != null) {
                     if (line.startsWith("#")) continue;
@@ -939,7 +967,8 @@ public class Translator extends NeuralNetworkApi {
     private void ensureJaneLibrary() throws Exception {
         File user = new File(global.getFilesDir(), "jane_glossary.tsv");   //optional user terminology: ja<TAB>ne
         File userDictDir = new File(global.getFilesDir(), nie.translator.rtranslator.jane.UserDictionary.DIR_NAME);   //imported user dictionaries (Settings)
-        String stamp = (user.exists() ? user.lastModified() + ":" + user.length() : "none") + "|" + nie.translator.rtranslator.jane.UserDictionary.stamp(userDictDir);
+        String stamp = (user.exists() ? user.lastModified() + ":" + user.length() : "none") + "|" + nie.translator.rtranslator.jane.UserDictionary.stamp(userDictDir)
+                + "|overlay" + nie.translator.rtranslator.jane.DictOverlay.generation();   //a built-in dictionary changed in Settings
         if (janeTranslator == null || !stamp.equals(janeGlossaryStamp)) {
             nie.translator.rtranslator.jane.Glossary glossary = nie.translator.rtranslator.jane.Glossary.withDefaults();
             //built-in medical / care terms first: the user's files below override an entry with the same source

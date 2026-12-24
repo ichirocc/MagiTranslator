@@ -124,6 +124,8 @@ public class Global extends Application {
         //magi.193: the NNAPI probe's own process needs none of the app's start-up (models, AICore, logs)
         String proc = android.app.Application.getProcessName();
         if (proc != null && proc.endsWith(":npuprobe")) return;
+        //the user's changes to the built-in dictionaries (Settings, 内蔵の辞書を見る・直す), before any dictionary is read
+        nie.translator.rtranslator.jane.DictOverlay.init(getFilesDir());
         //magi.203: adopted / held settings first (npuEncoder is read right below; apply() runs again later, harmless)
         nie.translator.rtranslator.settings.AdoptedFlags.apply(androidx.preference.PreferenceManager.getDefaultSharedPreferences(this));
         //magi.188: setting geluNeon off (A/B of the speed; on by default): the native library's Gelu runs scalar. Read

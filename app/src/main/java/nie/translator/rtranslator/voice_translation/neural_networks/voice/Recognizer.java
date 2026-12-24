@@ -2703,9 +2703,12 @@ public class Recognizer extends NeuralNetworkApi {
         if (!on) { AsrTopicTerms.clear(); return; }
         if (!AsrTopicTerms.hasSections()) {
             java.util.List<AsrTopicTerms.Section> all = new java.util.ArrayList<>();
-            for (String f : new String[]{"jane/terms_builtin_ja_ne.tsv", "jane/terms_builtin_ja_vi.tsv"}) {
-                try (java.io.Reader r = new java.io.InputStreamReader(global.getAssets().open(f), java.nio.charset.StandardCharsets.UTF_8)) {
-                    all.addAll(AsrTopicTerms.parse(r));
+            //the user's changes to these (Settings, DictOverlay) are read here once: a change shows after a restart
+            for (nie.translator.rtranslator.jane.DictOverlay.Dict d : new nie.translator.rtranslator.jane.DictOverlay.Dict[]{
+                    nie.translator.rtranslator.jane.DictOverlay.TERMS_JA_NE, nie.translator.rtranslator.jane.DictOverlay.TERMS_JA_VI}) {
+                String f = d.path;
+                try (java.io.Reader r = nie.translator.rtranslator.jane.DictOverlay.open(d.id, global.getAssets().open(f))) {
+                    if (r != null) all.addAll(AsrTopicTerms.parse(r));
                 } catch (java.io.IOException e) {
                     android.util.Log.w("asr_topic", f + " not read: " + e.getClass().getSimpleName());
                 }
