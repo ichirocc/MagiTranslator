@@ -27,6 +27,7 @@ public class JaCareAsrFixTest {
         eq("血圧に異常はありません。", JaCareAsrFix.fixWithContext("血圧に異常はありません。", "ベッドで測りました。"));
         diaperChangeAndPressureSore();
         helpAndMouthAlone();
+        wordsOfTheRecords();
         // device log magi.29
         eq("フルタさんをベッドに移乗して", JaCareAsrFix.fix("フルタさんをベッドに異常して"));
         eq("車椅子からベッドに移乗をしてください", JaCareAsrFix.fix("車椅子からベッドに上をしてください"));
@@ -248,6 +249,21 @@ public class JaCareAsrFixTest {
         eq("商工会議所", JaCareAsrFix.fix("商工会議所"));
         eq("鈴木さんは、ベッドに移乗してください。", JaCareAsrFix.fix("鈴木さんは、ベッドに上乗せください。"));
         eq("2上します", JaCareAsrFix.fix("2上します"));
+    }
+
+    /** 12-24: words of the care records as the model wrote them (machine voices), and the ordinary words beside them */
+    private static void wordsOfTheRecords() {
+        String[][] t = {{"昨夜から水曜便が続いています。", "昨夜から水様便が続いています。"}, {"服飾は半分残しました。", "副食は半分残しました。"},
+                {"亜鉛家軟膏がなくなりました。", "亜鉛華軟膏がなくなりました。"}, {"年長単が出ました。", "粘稠痰が出ました。"},
+                {"たんがらみが続いています。", "痰絡みが続いています。"}, {"そけい部が赤くなっています。", "鼠径部が赤くなっています。"},
+                {"オフサイトが剥がれました。", "オプサイトが剥がれました。"}, {"健康維持加算の書類です。", "経口維持加算の書類です。"},
+                {"左足に外反麻痺 ?? があります。", "左足に外反母趾があります。"}, {"左足に外反母 あります。", "左足に外反母趾あります。"},
+                {"おむつかばんを替えました。", "おむつカバーを替えました。"}, {"かかとに皮むきがあります。", "かかとに皮むけがあります。"},
+                {"ガチ保護しておきます。", "ガーゼ保護しておきます。"}, {"傷にゲンタンを塗ります。", "傷にゲンタシンを塗ります。"}};
+        for (String[] r : t) eq(r[1], JaCareAsrFix.fix(r[0]));
+        for (String k : new String[]{"服飾の学校に行きます。", "水曜日に便りが来ました。", "オフサイトで会議をします。", "りんごの皮むきをします。", "健康維持が大切です。",
+                "外反母趾が痛いです。", "右足に麻痺があります。", "亜鉛を飲んでいます。"})
+            eq(k, JaCareAsrFix.fix(k));
     }
 
     /** 12-24: the sentence alone cannot tell; the last texts can (setting jaTransferContext) */
