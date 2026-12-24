@@ -49,3 +49,16 @@ RealPersonaChat
 Sanae Yamashita, Koji Inoue, Ao Guo, Shota Mochizuki, Tatsuya Kawahara and Ryuichiro Higashinaka
 (https://github.com/nu-dialogue/real-persona-chat), licensed under
 CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+
+Care terms chosen by the sentence
+app/src/main/resources/jane/asr_sentence_terms.bin holds neither text nor recordings, only what was counted in them and
+learned from them:
+- how often Japanese characters follow each other, counted with KenLM (https://github.com/kpu/kenlm) in web text of CC-100
+  (https://data.statmt.org/cc-100/, made from Common Crawl), in RealPersonaChat (see above, CC BY-SA 4.0) and in sentences
+  written for MagiTranslator, and which characters are found in the sentences with a care term, learned from the same
+  texts. These parts are licensed under CC BY-SA 4.0 as well.
+- a small network that reads the sounds, trained on the Japanese part of FLEURS (Conneau et al., Google,
+  https://arxiv.org/abs/2205.12446), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), and on speech
+  made with Kokoro-82M (https://huggingface.co/hexgrad/Kokoro-82M, Apache License 2.0). Four of the five Japanese voices of
+  that model come from the recordings of Koniwa (https://github.com/koniwa/koniwa, CC BY 3.0).
+- the weights of the decision, learned from that speech.

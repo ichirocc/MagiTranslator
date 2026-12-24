@@ -437,6 +437,8 @@
     <string name="preference_description_ctc_digit_fill">With the dropped-sentence check on: when only the second decoding heard one number more and all else is the same, that number is put in</string>
     <string name="preference_title_parakeet_sound_terms">Put care terms right by their sound</string>
     <string name="preference_description_parakeet_sound_terms">A care term written as another word that sounds alike (seishiki for bed bath) is put right when both the sound and the recognition agree. Readings: KANJIDIC2 (EDRDG); everyday words: wordfreq (Robyn Speer); both CC BY-SA 4.0</string>
+    <string name="preference_title_parakeet_sentence_terms">Choose care terms by the sentence as well</string>
+    <string name="preference_description_parakeet_sentence_terms">Between words that sound alike, the one that suits the rest of the sentence and the sounds that were really said is written. Uses about 14 MB of memory; when little memory is free, terms are put right by their sound only. Made from CC-100, RealPersonaChat (CC BY-SA 4.0), FLEURS (CC BY 4.0) and the voices of Kokoro-82M (Apache-2.0)</string>
     <string name="preference_title_parakeet_ctc_check">Recover a dropped sentence (trial)</string>
     <string name="preference_description_parakeet_ctc_check">A second decoding is run too, and a sentence dropped after a pause is added back</string>
     <string name="preference_title_plamo_short_history">Shorter context (trial)</string>

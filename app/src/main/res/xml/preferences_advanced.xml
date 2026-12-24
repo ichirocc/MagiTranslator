@@ -160,6 +160,13 @@
             android:summary="@string/preference_description_parakeet_sound_terms"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="parakeetSentenceTerms"
+            android:defaultValue="true"
+            android:dependency="parakeetSoundTerms"
+            android:title="@string/preference_title_parakeet_sentence_terms"
+            android:summary="@string/preference_description_parakeet_sentence_terms"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="parakeetCtcCheck"
             android:defaultValue="false"
             android:title="@string/preference_title_parakeet_ctc_check"

@@ -1,7 +1,7 @@
 //! magi.265: JNI of the native Parakeet (src/parakeet.rs) for ParakeetJa: one call per part instead of one per
 //! prediction / joint run.
 
-use jni::objects::{JClass, JDoubleArray, JFloatArray, JObjectArray, JString};
+use jni::objects::{JByteArray, JClass, JDoubleArray, JFloatArray, JObjectArray, JString};
 use jni::sys::{jlong, jstring};
 use jni::JNIEnv;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -13,15 +13,16 @@ pub struct Native {
     p: Parakeet,
     hw: Mutex<Option<Hotwords>>,
     fixes: Mutex<String>,
+    /// the pieces of asr_sentence_terms.bin so far
+    pieces: Mutex<Vec<u8>>,
 }
-
 
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeLoad(mut env: JNIEnv, _: JClass, dir: JString) -> jlong {
     let Ok(d) = env.get_string(&dir) else { return 0 };
     let d: String = d.into();
     match catch_unwind(|| Parakeet::load(&d)) {
-        Ok(Ok(p)) => crate::handles::insert_shared(Native { p, hw: Mutex::new(None), fixes: Mutex::default() }),
+        Ok(Ok(p)) => crate::handles::insert_shared(Native { p, hw: Mutex::new(None), fixes: Mutex::default(), pieces: Mutex::default() }),
         Ok(Err(e)) => { crate::log::info("parakeet_ja", &format!("native load: {e}")); 0 }
         Err(_) => 0,
     }
@@ -71,7 +72,28 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     kept as jni::sys::jint
 }
 
-/// what the last part's repair changed, one per line: written, term, difference in log probability, distance in sound
+/// the terms chosen by the sentence as well (src/sentence_repair.rs): resources/jane/asr_sentence_terms.bin, handed over
+/// in pieces so that it is never whole in the Java memory. `piece` null: off; `n` > 0: its first `n` bytes are the next
+/// ones; `n` 0: that was all. Returns 1 when the choice is ready to be used, 0 otherwise
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeSentenceTerms<'l>(env: JNIEnv<'l>, _: JClass, handle: jlong, piece: JByteArray<'l>, n: jni::sys::jint) -> jni::sys::jint {
+    let Ok(p) = crate::handles::get_shared::<Native>(handle) else { return 0 };
+    let mut pieces = p.pieces.lock().unwrap_or_else(|e| e.into_inner());
+    if !piece.is_null() && n > 0 {
+        if pieces.is_empty() { pieces.reserve_exact(crate::sentence_repair::FILE_ROOM); }
+        let mut next = vec![0i8; n as usize];
+        if env.get_byte_array_region(&piece, 0, &mut next).is_ok() { pieces.extend(next.into_iter().map(|b| b as u8)); }
+        return 0;
+    }
+    let file = std::mem::take(&mut *pieces);
+    let ready = if piece.is_null() { None } else { catch_unwind(|| crate::sentence_repair::SentenceTerms::read(&file)).ok().flatten() };
+    let on = ready.is_some();
+    *p.p.sentence.write().unwrap_or_else(|e| e.into_inner()) = ready.map(std::sync::Arc::new);
+    on as jni::sys::jint
+}
+
+/// what the last part's repair changed, one per line: written, term, difference in log probability, distance in sound,
+/// and "ear" when only the sounds that were said led to the place (src/sentence_repair.rs)
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeSoundFixes<'l>(env: JNIEnv<'l>, _: JClass, handle: jlong) -> jstring {
     let Ok(n) = crate::handles::get_shared::<Native>(handle) else { return std::ptr::null_mut() };
@@ -80,7 +102,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
 }
 
 /// the text, or null on an error; stats: log prob, feature ms, encoder ms, decoding ms, frames, tokens,
-/// prediction runs, joint runs
+/// prediction runs, joint runs, names by CTC spotting, ms of the repair by sound
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeTranscribe<'l>(env: JNIEnv<'l>, _: JClass, handle: jlong, pcm: JFloatArray<'l>, valid: jni::sys::jint, stats: JDoubleArray<'l>) -> jstring {
     let Ok(n) = crate::handles::get_shared::<Native>(handle) else { return std::ptr::null_mut() };
@@ -93,8 +115,8 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     }));
     match r {
         Ok(Ok(o)) => {
-            *n.fixes.lock().unwrap_or_else(|e| e.into_inner()) = o.fixes.iter().map(|f| format!("{}\t{}\t{:.1}\t{:.2}\n", f.from, f.to, f.gap, f.distance)).collect();
-            let s = [o.log_prob, o.feat_ms as f64, o.enc_ms as f64, o.dec_ms as f64, o.frames as f64, o.tokens as f64, o.pred_runs as f64, o.joint_runs as f64, o.spotted as f64];
+            *n.fixes.lock().unwrap_or_else(|e| e.into_inner()) = o.fixes.iter().map(|f| format!("{}\t{}\t{:.1}\t{:.2}{}\n", f.from, f.to, f.gap, f.distance, if f.read { "\tear" } else { "" })).collect();
+            let s = [o.log_prob, o.feat_ms as f64, o.enc_ms as f64, o.dec_ms as f64, o.frames as f64, o.tokens as f64, o.pred_runs as f64, o.joint_runs as f64, o.spotted as f64, o.fix_ms];
             if !stats.is_null() {
                 let m = (env.get_array_length(&stats).unwrap_or(0) as usize).min(s.len());
                 let _ = env.set_double_array_region(&stats, 0, &s[..m]);

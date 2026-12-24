@@ -2034,6 +2034,7 @@ public class Recognizer extends NeuralNetworkApi {
         boolean pad = ParakeetJa.tailPad(global);
         ParakeetJa.setCtcCheck(ParakeetJa.ctcCheck(global));   //magi.365
         parakeet.setSoundTerms(ParakeetJa.soundTerms(global));
+        parakeet.setSentenceTerms(global);
         //magi.401 (setting cpuThreadBudget): while recognition runs, the translation (also one already generating or one
         //starting meanwhile) is capped to the other half of the performance cores, at its next forward pass; recognition
         //itself takes half only when the translation is generating as it starts (alone it keeps every core)

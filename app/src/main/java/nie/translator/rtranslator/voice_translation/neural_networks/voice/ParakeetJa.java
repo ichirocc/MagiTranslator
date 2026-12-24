@@ -247,6 +247,54 @@ final class ParakeetJa {
         } catch (UnsatisfiedLinkError ignored) { }   //a native library of before
     }
 
+    /**
+     * setting parakeetSentenceTerms (native only, with parakeetSoundTerms): the care term is chosen by the sentence
+     * around it and by the sounds that were said as well, and one the model never thought of (顔面 written for 軟便) is
+     * found too (rtranslator-native src/sentence_repair.rs). Its file, resources jane/asr_sentence_terms.bin, holds the
+     * weights, a small network that reads the sounds, and how usual Japanese characters are one after another. Off, not
+     * read or too little free memory: the repair by sound as before. Measured in ColabMagi (asr/app_context).
+     */
+    static final String KEY_SENTENCE_TERMS = "parakeetSentenceTerms";
+    /** while it is read: the file (13 MB) and the tables made from it (14 MB), which stay */
+    private static final long SENTENCE_TERMS_BYTES = 27L << 20, SENTENCE_TERMS_RETRY_MS = 60_000;
+    private static native int nativeSentenceTerms(long handle, byte[] piece, int n);
+    private boolean sentenceTerms;
+    private long sentenceTermsNoRoomAt = -SENTENCE_TERMS_RETRY_MS;
+    /** the file or the native library of this version is of no use: not read again until the app is started anew */
+    private static volatile boolean sentenceTermsBroken;
+
+    static boolean sentenceTerms(Context c) {
+        return soundTerms(c) && androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_SENTENCE_TERMS, true);
+    }
+
+    /** as the setting says, for the loaded model; the file is read when it is turned on (on the recognition thread) */
+    void setSentenceTerms(Context c) {
+        long h = nativeHandle, t0 = android.os.SystemClock.elapsedRealtime();
+        boolean on = sentenceTerms(c);
+        if (h == 0 || on == sentenceTerms || on && (sentenceTermsBroken || t0 - sentenceTermsNoRoomAt < SENTENCE_TERMS_RETRY_MS)) return;
+        boolean room = on && nie.translator.rtranslator.tools.MemoryGuard.hasRoomFor(c, SENTENCE_TERMS_BYTES);
+        try {
+            sentenceTerms = room && readSentenceTerms(h);
+            if (!sentenceTerms) nativeSentenceTerms(h, null, 0);
+        } catch (IOException | UnsatisfiedLinkError e) {   //the file cut short, or a native library of before
+            sentenceTerms = false;
+        }
+        if (on && !room) sentenceTermsNoRoomAt = t0;
+        if (room && !sentenceTerms) sentenceTermsBroken = true;
+        Log.i(TAG, "terms chosen by the sentence: " + (sentenceTerms ? "ready in " + (android.os.SystemClock.elapsedRealtime() - t0) + " ms" : room ? "file not readable" : on ? "not now (memory)" : "off"));
+    }
+
+    /** hands the file over in pieces: it is never whole in the Java memory */
+    private static boolean readSentenceTerms(long h) throws IOException {
+        try (java.io.InputStream in = ParakeetJa.class.getResourceAsStream("/jane/asr_sentence_terms.bin")) {
+            if (in == null) return false;
+            nativeSentenceTerms(h, null, 0);
+            byte[] piece = new byte[1 << 16];
+            for (int n; (n = in.read(piece)) > 0; ) nativeSentenceTerms(h, piece, n);
+            return nativeSentenceTerms(h, piece, 0) == 1;
+        }
+    }
+
     private static String resource(String path) {
         try (java.io.InputStream in = ParakeetJa.class.getResourceAsStream(path)) {
             return in == null ? "" : new String(in.readAllBytes(), StandardCharsets.UTF_8);
@@ -336,6 +384,7 @@ final class ParakeetJa {
                 }
                 Log.i(TAG, "loaded in " + (System.currentTimeMillis() - t0) + " ms (native: features, encoder and decoding in one call), " + modelVersion(d));
                 p.setSoundTerms(soundTerms(c));
+                p.setSentenceTerms(c);
                 return p;
             }
             Log.w(TAG, "native not loaded: the sessions as before");
@@ -462,7 +511,7 @@ final class ParakeetJa {
     Result transcribe(float[] pcm, int valid) {
         long h = nativeHandle;   //magi.272: read once (the idle close could set it to 0 between the check and the call)
         if (h != 0) {
-            double[] st = new double[9];
+            double[] st = new double[10];
             String text = nativeTranscribe(h, pcm, valid, st);
             if (text == null) { Log.w(TAG, "native decoding failed"); return null; }
             String ctcText = null, ctcTail = "";
@@ -474,11 +523,14 @@ final class ParakeetJa {
                 ctcTail = f.length > 2 ? f[2] : "";
             }
             Log.i(TAG, "decoding: " + (long) st[6] + " prediction runs, " + (long) st[7] + " joint runs for " + (long) st[4]
-                    + " frames (native)" + (st[8] > 0 ? ", " + (long) st[8] + " name(s) by CTC spotting" : ""));
-            String fixes = soundTerms ? nativeSoundFixes(h) : null;   //written, term, log-probability difference, distance in sound
+                    + " frames (native)" + (st[8] > 0 ? ", " + (long) st[8] + " name(s) by CTC spotting" : "")
+                    + (soundTerms ? ", terms looked for in " + Math.round(st[9]) + " ms" : ""));
+            String fixes = soundTerms ? nativeSoundFixes(h) : null;   //written, term, log-probability difference, distance in sound, "ear"
             if (fixes != null && !fixes.isEmpty()) {
                 String[] f = fixes.trim().split("\n");
-                Log.i(TAG, f.length + " term(s) by sound" + (nie.translator.rtranslator.tools.PrivacyLog.textOn() ? ": " + String.join("; ", f).replace('\t', ' ') : ""));
+                int ear = 0;
+                for (String line : f) if (line.endsWith("\tear")) ear++;
+                Log.i(TAG, f.length + " term(s) by sound" + (sentenceTerms ? " and sentence, " + ear + " found by ear" : "") + (nie.translator.rtranslator.tools.PrivacyLog.textOn() ? ": " + String.join("; ", f).replace('\t', ' ') : ""));
             }
             Result res = new Result(text, st[0], (long) st[1], (long) st[2], (long) st[3], (int) st[4], (int) st[5]);
             res.ctcText = ctcText;
