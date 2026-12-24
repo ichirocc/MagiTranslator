@@ -1,4 +1,4 @@
-# magi.344 (setting jaTransferContext, off by default): 移乗 misheard where the sentence alone cannot tell.
+# magi.344 (setting jaTransferContext, on by default since 12-24): 移乗 misheard where the sentence alone cannot tell.
 # Applied only when the current text or a recent Japanese text (the last few parts) holds a seat/transfer word.
 # Format: context regex TAB pattern TAB replacement. A bad line is skipped.
 # Not after これ/それ/この/その (これ以上して) a number with up to 3 non-hiragana characters of unit (3回以上して, 1時間以上して, 何週間以上),
