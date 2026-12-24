@@ -44,6 +44,7 @@ public final class FlagDefaults {
             "jaPhrases", "fixedTerms",   //magi.432: merged on by default (PR #141); the button sets them back to on
             "parakeetNe", "parakeetNeFirstDual", "vietAsr", "vietAsrFirstDual",
             "neRequests", "viWords",   //magi.435: always-on rewrites given a switch, on by default
+            "photoOrder",   //the order a photo is read in, off by default
     };
 
     /**

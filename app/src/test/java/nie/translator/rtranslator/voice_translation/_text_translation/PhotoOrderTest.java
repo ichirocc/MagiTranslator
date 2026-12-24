@@ -30,6 +30,70 @@ public class PhotoOrderTest {
         return new PhotoMarks.Row(block, new PhotoLines.Line(text.replaceAll("_+", ""), left, top, left + size, top + text.length() * size), chars);
     }
 
+    /** the page turned: {@code slope} pixels down for each pixel to the right */
+    private static List<PhotoMarks.Row> tilted(List<PhotoMarks.Row> rows, double slope) {
+        double a = Math.atan(slope), cos = Math.cos(a), sin = Math.sin(a);
+        List<PhotoMarks.Row> out = new ArrayList<>();
+        for (PhotoMarks.Row r : rows) {
+            float[] corners = new float[8];
+            int[] line = turned(r.line.left, r.line.top, r.line.right, r.line.bottom, cos, sin, corners);
+            List<PhotoFix.Char> chars = new ArrayList<>();
+            for (PhotoFix.Char c : r.chars) {
+                int[] b = turned(c.left, c.top, c.right, c.bottom, cos, sin, new float[8]);
+                chars.add(new PhotoFix.Char(c.text, 1, b[0], b[1], b[2], b[3], c.sure));
+            }
+            out.add(new PhotoMarks.Row(r.block, new PhotoLines.Line(r.line.text, line[0], line[1], line[2], line[3]), chars, PhotoLevel.alongLine(corners, r.vertical())));
+        }
+        return out;
+    }
+
+    /** the box around the turned box; {@code corners}: where its corners come to stand */
+    private static int[] turned(int left, int top, int right, int bottom, double cos, double sin, float[] corners) {
+        int[] x = {left, right, right, left}, y = {top, top, bottom, bottom};
+        double l = 1e9, t = 1e9, r = -1e9, b = -1e9;
+        for (int i = 0; i < 4; i++) {
+            double px = x[i] * cos - y[i] * sin + 200, py = x[i] * sin + y[i] * cos + 200;
+            corners[2 * i] = (float) px;
+            corners[2 * i + 1] = (float) py;
+            l = Math.min(l, px);
+            r = Math.max(r, px);
+            t = Math.min(t, py);
+            b = Math.max(b, py);
+        }
+        return new int[]{(int) Math.round(l), (int) Math.round(t), (int) Math.round(r), (int) Math.round(b)};
+    }
+
+    /** as a recogniser may give them: the blocks by the height of their first line in the photo */
+    private static List<PhotoMarks.Row> byHeight(List<PhotoMarks.Row> rows) {
+        List<List<PhotoMarks.Row>> blocks = new ArrayList<>();
+        for (int i = 0; i < rows.size(); i++) {
+            if (i == 0 || rows.get(i).block != rows.get(i - 1).block) blocks.add(new ArrayList<>());
+            blocks.get(blocks.size() - 1).add(rows.get(i));
+        }
+        blocks.sort((a, b) -> Integer.compare(a.get(0).line.top, b.get(0).line.top));
+        List<PhotoMarks.Row> out = new ArrayList<>();
+        for (List<PhotoMarks.Row> b : blocks) out.addAll(b);
+        return out;
+    }
+
+    /** the cells of a table row by row, a block each; null: empty, "/": the next line of the cell */
+    private static List<PhotoMarks.Row> cells(int[] lefts, String[][] rows) {
+        List<PhotoMarks.Row> out = new ArrayList<>();
+        int top = 0, block = 0;
+        for (String[] r : rows) {
+            int most = 1;
+            for (int c = 0; c < r.length; c++) {
+                if (r[c] == null) continue;
+                String[] lines = r[c].split("/");
+                for (int i = 0; i < lines.length; i++) out.add(row(block, lines[i], lefts[c], top + i * 40));
+                block++;
+                most = Math.max(most, lines.length);
+            }
+            top += most * 40 + 20;
+        }
+        return out;
+    }
+
     private static String text(List<PhotoMarks.Row> rows) {
         return PhotoLines.join(PhotoMarks.blocks(rows)).replace("\n", "/");
     }
@@ -84,6 +148,44 @@ public class PhotoOrderTest {
         //one tier of vertical writing in the right order: left alone
         List<PhotoMarks.Row> right = Arrays.asList(column(0, "市内の介", 100, 0), column(0, "手洗いと", 50, 0), column(0, "順を確か", 0, 0));
         eq(PhotoOrder.order(right) == right, true, "vertical writing in order is left alone");
+        //PR 169's desk check: the last line of a sentence and a title are short, no line of their own shape
+        List<PhotoMarks.Row> title = Arrays.asList(column(0, "題名", 200, 0), column(1, "本文の一行目です", 100, 0), column(1, "本文の二行目です", 50, 0));
+        eq(PhotoOrder.order(title) == title, true, "a title of two characters stays before the vertical text");
+        List<PhotoMarks.Row> last = Arrays.asList(column(0, "昨日は散歩に行きまし", 100, 0), column(0, "た。", 50, 0), column(1, "今日は休みです", 0, 0));
+        eq(PhotoOrder.order(last) == last, true, "the last two characters of a vertical sentence stay after it");
+        List<PhotoMarks.Row> one = Arrays.asList(column(0, "今日は休みです", 0, 0), column(1, "。", 50, 0), column(1, "昨日は散歩に行きました", 100, 0));
+        eq(lines(PhotoOrder.order(one)), "昨日は散歩に行きました 。 今日は休みです", "from the left: a line of one character is put in its place too");
+        for (double slope : new double[]{-0.035, 0.035}) {
+            List<PhotoMarks.Row> askew = tilted(title, slope);
+            eq(PhotoOrder.order(askew) == askew, true, "vertical text askew by " + slope + " is left alone");
+        }
+        List<PhotoMarks.Row> heading = Arrays.asList(column(0, "昨日は散歩に行き", 50, 100), column(0, "今日は休みです", 100, 100), column(0, "明日は晴れます", 0, 100), row(1, "お知らせです", 0, 0));
+        eq(lines(PhotoOrder.order(heading)), "お知らせです/今日は休みです 昨日は散歩に行き 明日は晴れます", "a level heading above vertical text comes first");
+        //PR 169's desk check: a table a little askew (PhotoLevel leaves less than 2 degrees = 3.5%)
+        List<PhotoMarks.Row> record = cells(new int[]{0, 200, 400, 650, 1500}, new String[][]{
+                {"日付", "時刻", "種類", "様子", "記録者"},
+                {"三月四日", "九時", "健康状態", "起床時から顔が赤く検温するとふだんより高めでした/水分は百五十飲まれた", "見本花子"},
+                {"三月四日", "十三時", "健康状態", "解熱しているため冷却を中止する入浴は中止とし清拭/に変更する痰がらみはなし/吸引は行わず", "試験太郎"},
+                {"三月五日", "八時", "申し送り", "左足のガーゼは指示があるまではがさない", "見本花子/確認ずみ"},
+                {"三月六日", "十八時", "食事/夕", "声かけで目を開けられるがすぐに眠ってしまわれる/むせはなかった", "架空一郎"}});
+        List<PhotoMarks.Row> empty = cells(new int[]{0, 300, 700, 1200}, new String[][]{
+                {"氏名", "午前", "午後", "連絡"},
+                {"青木", "体操に参加/お茶を飲む", null, "面会あり"},
+                {"森田", null, "入浴/爪切り", null},
+                {"加納", "散歩", "昼寝", null},
+                {"井出", null, null, "夕食は半分/水分をすすめる"},
+                {"早川", "通院", "歌の会", "薬が変わる"}});
+        List<PhotoMarks.Row> medicine = cells(new int[]{0, 400, 750, 1100}, new String[][]{
+                {"氏名", "朝", "昼", "夕"}, {"青木", "飲んだ", "飲まない", "飲んだ"}, {"森田", "飲まない", "飲んだ", "飲む"}, {"加納", "飲んだ", "飲む", "飲まない"}});
+        for (double slope : new double[]{-0.035, -0.025, -0.01, 0, 0.01, 0.025, 0.035}) {
+            eq(text(PhotoOrder.order(byHeight(tilted(record, slope)))), text(record), "a record of five columns, askew by " + slope);
+            eq(text(PhotoOrder.order(byHeight(tilted(empty, slope)))), text(empty), "a table with empty cells, askew by " + slope);
+            eq(text(PhotoOrder.order(byHeight(tilted(medicine, slope)))), text(medicine), "who does not take the medicine, askew by " + slope);
+            eq(text(PhotoOrder.order(tilted(table, slope))), text(PhotoOrder.order(table)), "a table read column by column, askew by " + slope);
+            eq(text(PhotoOrder.order(tilted(screen, slope))), text(PhotoOrder.order(screen)), "a list beside the record, askew by " + slope);
+        }
+        List<PhotoMarks.Row> steep = tilted(table, 0.15);
+        eq(PhotoOrder.order(steep) == steep, true, "a page far from level is left alone");
         if (failed > 0) {
             System.out.println(failed + " FAILED");
             System.exit(1);
