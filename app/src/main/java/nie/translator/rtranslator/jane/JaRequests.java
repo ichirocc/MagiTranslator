@@ -57,6 +57,13 @@ final class JaRequests {
     // 10分くらい遅れても大丈夫です: read as "ten minutes less"
     private static final Pattern LATE = Patterns.of("((?:^|(?<=[。、！!？?\\s]|明日は|今日は|くらい|ぐらい|ほど|[分間]))(?:(?:少し|ちょっと)(?:くらい|ぐらい)?)?遅れて)も(?=いい|大丈夫|かまいません|構いません|かまわない)");
 
+    // いい、自分でやるで (no thanks, I do it myself): "do it for yourself". 自分でやるからいい, too. Not 自分でやるでしょう, a question
+    private static final String MYSELF = "((?:自分|一人|ひとり|独り|1人)で)、?(やる|する|できる|食べる|飲む|着る|着替える|脱ぐ|洗う|歩く|行く|起きる|立つ)", SO = "(?:で|から|し|わ|よ|もんで|もので|ので)?";
+    private static final Pattern DECLINE = Patterns.of("(?<=^|[。！!？?「])(?:いい|大丈夫)(?:です)?よ?、" + MYSELF + SO + "(?:ね|な)?(?=[。！!」]|$)"
+            + "|(?<=^|[。！!？?「])" + MYSELF + "(?:で|から|もんで|ので)、?(?:いい|大丈夫)(?:です)?よ?(?=[。！!」]|$)");
+    // テーブル拭きを手伝ってくださる (a record: the resident helps): "you will help". Not with somebody named, nor a question
+    private static final Pattern KIND = Patterns.of("(?<=^|[。！!])([^。、！!？?「」がはもにと]{1,20}を[^。、！!？?「」がはもにと]{0,10}[てで])くださ(る|った)(?=[。]|$)");
+
     private static final String START = "(?<=^|[。、！!？?…\\s])";
     // 意識はあります: "I am awake"; 家に帰りたいと言っています: "the child says"
     private static final Pattern PATIENT = Patterns.of(START + "(?=(?:まだ|今は|いまは|今も)?、?意識[はが](?:あり?ます(?!か)|ある(?=[。！!よ]|けど|$))|(?:早く|はやく|もう)?(?:お?うち|家|自宅|国|故郷|実家)[にへ]帰りたいと言って)");
@@ -87,7 +94,19 @@ final class JaRequests {
         t = ALONE.matcher(BESIDE.matcher(PATIENT.matcher(t).replaceAll("本人は")).replaceAll("私は")).replaceAll("この人を");
         t = CALLED.matcher(t).replaceAll("声をかけても").replace("離設", "無断外出");
         if (t.contains("お願い")) t = FEED.matcher(BATHE.matcher(t).replaceAll("をお風呂に入れてください")).replaceAll("の食事介助をお願い");
+        if (t.contains("くださ")) t = KIND.matcher(t).replaceAll(m -> "ご本人が" + m.group(1) + (m.group(2).equals("る") ? "くれます" : "くれました"));
+        if (t.contains("いい") || t.contains("大丈夫"))
+            t = DECLINE.matcher(t).replaceAll(m -> "大丈夫です、私は" + (m.group(1) != null ? m.group(1) + polite(m.group(2)) : m.group(3) + polite(m.group(4))));
         return t.contains("早く") || t.contains("気を") ? WARNING.matcher(t).replaceAll("なかったら") : t;
+    }
+
+    /** the verbs of {@link #MYSELF} with ます. */
+    private static String polite(String verb) {
+        if (verb.equals("する")) return "します";
+        String stem = verb.substring(0, verb.length() - 1);
+        int u = "うくぐむつ".indexOf(verb.charAt(verb.length() - 1));
+        // やる is the only る verb of the list that takes り
+        return (u >= 0 ? stem + "いきぎみち".charAt(u) : verb.equals("やる") ? "やり" : stem) + "ます";
     }
 
     // 窓は閉めたままにしておいてください was read as "keep the window not closed", 開けたままに as "not opened"
