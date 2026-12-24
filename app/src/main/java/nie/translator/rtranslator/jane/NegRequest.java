@@ -24,61 +24,61 @@ public final class NegRequest {
     private NegRequest() {}
 
     /** 〜ないでください / 〜ないでね / 〜ないで。, 〜てはいけません / 〜ちゃだめ; not the obligation 〜なくちゃいけない. */
-    private static final Pattern JA_NOT_TO = Pattern.compile(
+    private static final Pattern JA_NOT_TO = Patterns.of(
             "ないで(?:ください|下さい|くれ|ほしい|欲しい|もらえ|いただけ|頂け|おいて|ね|よ|[。！!]|$)"
                     + "|(?<!なく)(?:ては|では|ちゃ|じゃ)(?:いけ|だめ|ダメ|駄目)");
 
     /** A negative request in one word: न + a letter, ending as a request (नखानुहोस्, नछुनू, नलेऊ, नआओस्). */
-    private static final Pattern NE_NOT_TO_WORD = Pattern.compile(
+    private static final Pattern NE_NOT_TO_WORD = Patterns.of(
             "^न[\\u0915-\\u0939\\u0905-\\u0914].*(?:नुहोस्|नुहोला|नुस्|नू|नु|ऊ|ओ|ोस्|नुपर्छ|नुपर्दछ|ने)$");
 
     /** A prohibition in more words (गर्नु हुँदैन, छुन पाइँदैन, नबोक है). */
-    private static final Pattern NE_NOT_TO_PHRASE = Pattern.compile(
+    private static final Pattern NE_NOT_TO_PHRASE = Patterns.of(
             "न[\\u0915-\\u0939][\\u0900-\\u0963]* है|हुँदैन|हुन्न|पाइँदैन|पाइन्न|मिल्दैन|मनाही|निषेध");
 
     /** गर्नु as a request (गर्नुहोस्, गर्नुहोला, गर्नुस्, गर्नू, गर). */
-    private static final Pattern NE_DO_REQUEST = Pattern.compile("^गर(?:्नुहोस्|्नुहोला|्नुस्|्नू|्नु)?$");
+    private static final Pattern NE_DO_REQUEST = Patterns.of("^गर(?:्नुहोस्|्नुहोला|्नुस्|्नू|्नु)?$");
 
     /** Words: Devanagari letters and signs, not the danda (U+0964, U+0965). */
-    private static final Pattern NE_SPLIT = Pattern.compile("[^\\u0900-\\u0963\\u0966-\\u097F]+");
+    private static final Pattern NE_SPLIT = Patterns.of("[^\\u0900-\\u0963\\u0966-\\u097F]+");
 
     /** A final request with the particle न: the verb, its request or infinitive ending, the particle, punctuation. */
-    private static final Pattern NE_PARTICLE_REQUEST = Pattern.compile(
+    private static final Pattern NE_PARTICLE_REQUEST = Patterns.of(
             "(?:^|(?<=\\s))([\\u0900-\\u0963]+?)(?:नुहोला|नुहोस्|नुस्|न)\\s+न(\\s*[।?!.]*\\s*)$");
 
     /** The request closes the sentence: what the last Nepali verb answers to (not 食べないでと言われました). */
-    private static final Pattern JA_NOT_TO_END = Pattern.compile(
+    private static final Pattern JA_NOT_TO_END = Patterns.of(
             "(?:ないで(?:ください|下さい|くれ|ほしい|欲しい|(?:もらえ|いただけ|頂け)\\S{0,5})?"
                     + "|ないように(?:して(?:おいて)?(?:ください|下さい|くれ|ほしい|欲しい)?|お願い(?:します|いたします|致します)?)"
                     + "|(?<!なく)(?<!ない)(?:ては|では|ちゃ|じゃ)(?:いけない|いけません|だめ|ダメ|駄目)(?:なん)?)(?:です|だ|から|よ|ね|な)*$");
 
     /** The last verb and a second negation, "need not", or नगर्नुहोस् beside another verb (नखोल्नु हुँदैन, खानु नपर्छ, उठ्नु नगर्नुहोस्). */
-    private static final Pattern NE_NOT_NOT = Pattern.compile("(?:^|(?<=\\s))([\\u0900-\\u0963]+)नु\\s?(?:कृपया\\s)?"
+    private static final Pattern NE_NOT_NOT = Patterns.of("(?:^|(?<=\\s))([\\u0900-\\u0963]+)नु\\s?(?:कृपया\\s)?"
             + "(हुँदैन|हुदैन|हुन्न|नहुन्छ|नहुनेछ|नहुनुहोस्|नहोस्|नपर्छ|नपर्नुहोस्|नगर्नुहोस्|नगर्नुहोला|नगर्नु)(?=(?:\\s+(?:है|न|नि|कृपया))?\\s*$)");
 
     /** नबन्द गर्नु: the noun before गर्नु carries the negation. */
-    private static final Pattern NE_LAST_WORD = Pattern.compile("([\\u0900-\\u0963]+)(\\s+)$");
+    private static final Pattern NE_LAST_WORD = Patterns.of("([\\u0900-\\u0963]+)(\\s+)$");
 
     /** नबन्द गर्नुहोस्, नबन्द नगर्नुहोस्: the one negation belongs to गर्नु. */
-    private static final Pattern NE_NOT_NOUN = Pattern.compile("(?:^|(?<=\\s))न(बन्द|सुरु|शुरु|प्रयोग|काम|कुरा|फोन|चिन्ता|हतार|ढिलो|गल्ती|सफा)(\\s+)न?(गर्नु(?:होस्|होला|स्))(?=(?:\\s+(?:है|न|नि|कृपया))?\\s*$)");
+    private static final Pattern NE_NOT_NOUN = Patterns.of("(?:^|(?<=\\s))न(बन्द|सुरु|शुरु|प्रयोग|काम|कुरा|फोन|चिन्ता|हतार|ढिलो|गल्ती|सफा)(\\s+)न?(गर्नु(?:होस्|होला|स्))(?=(?:\\s+(?:है|न|नि|कृपया))?\\s*$)");
 
-    private static final Pattern SENTENCE = Pattern.compile("[^。！!？?।\\n]*[。！!？?।\\n]*\\s*");
+    private static final Pattern SENTENCE = Patterns.of("[^。！!？?।\\n]*[。！!？?।\\n]*\\s*");
 
     /** 〜ないようにしてください: only for a second negation in the Nepali ({@link #plain}); 転ばないように気をつけて is no such request. */
-    private static final Pattern JA_SO_AS_NOT = Pattern.compile("ないように(?:して|お願い)");
+    private static final Pattern JA_SO_AS_NOT = Patterns.of("ないように(?:して|お願い)");
 
     private static final String FINE = "(?:いい|良い|よい|かまいません|構いません|かまわない|構わない|大丈夫)(?:です|から|よ|ね|な)*[。！!\\s]*$";
     /** 〜てもいいです: you may; 〜なくてもいいです: you need not. */
-    private static final Pattern JA_MAY = Pattern.compile("(?<!なく)[てで]も" + FINE), JA_NEED_NOT = Pattern.compile("なくても?" + FINE);
+    private static final Pattern JA_MAY = Patterns.of("(?<!なく)[てで]も" + FINE), JA_NEED_NOT = Patterns.of("なくても?" + FINE);
     /** The last verb and "must not" (हुँदैन) or "need not" (पर्दैन). */
-    private static final Pattern NE_LAST_NOT = Pattern.compile("(?:^|(?<=\\s))([\\u0900-\\u0963]+)नु\\s?(हुँदैन|हुदैन|हुन्न|नहुन्छ|पर्दैन|नपर्छ)(?=(?:\\s+(?:है|न|नि))?[।.!\\s]*$)");
+    private static final Pattern NE_LAST_NOT = Patterns.of("(?:^|(?<=\\s))([\\u0900-\\u0963]+)नु\\s?(हुँदैन|हुदैन|हुन्न|नहुन्छ|पर्दैन|नपर्छ)(?=(?:\\s+(?:है|न|नि))?[।.!\\s]*$)");
 
     /** Something else is said besides the permission: お酒はだめですが、水は飲んでもいいです. The last "must not" may belong to that, and a ban must never
      *  become a permission. */
-    private static final Pattern JA_MORE = Pattern.compile("だめ|ダメ|駄目|いけ(?:ない|ません|なく)|な(?:らない|りません)|ないで|禁止|でき(?:ない|ません)|控え|避け|やめて(?:[、,]|くだ|下さ|おい)|以外|しか|ただ|けど|けれど|のに|でも[、,]|(?<=[ぁ-ん])が[、,\\s]"
-            + "|ない(?:です)?(?:[。、,]|が|し)|ません"), JA_FREE = Pattern.compile("(?:なくても?|[てで]も)" + FINE);
-    private static final Pattern NE_MORE = Pattern.compile("(?:^|\\s)(?:तर|किनभने|बरु|नत्र)(?=\\s)|[,;।!?]|हुन्छ|सकिन्छ|सक्छ|मिल्छ|पाइन्छ|पर्छ|हुँदैन|हुन्न|पर्दैन|नुहोस्");
-    private static final Pattern NE_YES = Pattern.compile("^(?:हो|हजुर|अँ|होइन|हुन्छ|ठीक छ|ठिक छ|अहँ)[,।!]\\s*");
+    private static final Pattern JA_MORE = Patterns.of("だめ|ダメ|駄目|いけ(?:ない|ません|なく)|な(?:らない|りません)|ないで|禁止|でき(?:ない|ません)|控え|避け|やめて(?:[、,]|くだ|下さ|おい)|以外|しか|ただ|けど|けれど|のに|でも[、,]|(?<=[ぁ-ん])が[、,\\s]"
+            + "|ない(?:です)?(?:[。、,]|が|し)|ません"), JA_FREE = Patterns.of("(?:なくても?|[てで]も)" + FINE);
+    private static final Pattern NE_MORE = Patterns.of("(?:^|\\s)(?:तर|किनभने|बरु|नत्र)(?=\\s)|[,;।!?]|हुन्छ|सकिन्छ|सक्छ|मिल्छ|पाइन्छ|पर्छ|हुँदैन|हुन्न|पर्दैन|नुहोस्");
+    private static final Pattern NE_YES = Patterns.of("^(?:हो|हजुर|अँ|होइन|हुन्छ|ठीक छ|ठिक छ|अहँ)[,।!]\\s*");
 
     /** The Japanese asks the listener not to do something. */
     public static boolean jaAsksNotTo(String ja) {

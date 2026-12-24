@@ -97,6 +97,9 @@ public class JaNeLibraryTest {
             eb.add("車椅子のブレーキをかけてください。", "कृपया ह्वीलचियरको ब्रेक लगाउनुहोस्।", false, false);
             eb.add("お茶をどうぞ。", "चिया लिनुहोस्।", false, false);
             eb.add("ベッドの柵を上げてください。", "ओछ्यानको रेलिङ माथि उठाउनुहोस्।", true, false);
+            yes(eb.similar("車椅子のブレーキを外してください。", "ja", 2, 0.4).isEmpty(), "from Japanese an example that only shares some words is left out");
+            eq("お茶をどうぞ。", eb.similar("お茶をどうぞ、熱いです。", "ja", 2, 0.4).get(0)[0], "one that stands in the utterance is shown");
+            System.setProperty("jane.exampleContains", "false");
             java.util.List<String[]> ex = eb.similar("車椅子のブレーキを外してください。", "ja", 2, 0.4);
             yes(!ex.isEmpty() && ex.get(0)[0].startsWith("車椅子のブレーキ"), "the closest example comes first");
             yes(eb.similar("車椅子のブレーキをかけてください", "ja", 2, 0.4).isEmpty(), "the input itself is not an example");
@@ -111,6 +114,7 @@ public class JaNeLibraryTest {
             for (int i = 2; i < 16; i++) tie.add("メモ" + i + "番を見ます。", "नोट " + i + " हेर्छु।", false, false);
             tie.add("お水を飲んでください。", "कृपया पानी पिउनुहोस्।", false, false);
             eq("お薬を飲んでください。", tie.similar("お茶を飲んでください。", "ja", 2, 0.4).get(0)[0], "equal similarity: the earlier line first");
+            System.clearProperty("jane.exampleContains");
             PhraseBook epb = new PhraseBook().withFallback(new PhraseBook());
             epb.add("お茶をどうぞ。", "चिया लिनुहोस्।", false);
             eq(1, epb.examples().size(), "phrase book lines become examples");

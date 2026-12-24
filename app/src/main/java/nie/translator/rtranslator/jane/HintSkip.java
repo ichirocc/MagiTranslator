@@ -24,7 +24,7 @@ final class HintSkip {
         boolean skips(String text) {
             if (unlessRegex == null) return true;
             Pattern p = unless;
-            if (p == null) unless = p = Pattern.compile(unlessRegex);
+            if (p == null) unless = p = Patterns.of(unlessRegex);
             return !p.matcher(text).find();
         }
     }

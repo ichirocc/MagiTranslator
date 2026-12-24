@@ -23,7 +23,7 @@ public final class NeSpelling {
     private NeSpelling() {}
 
     private static final String CASE = "(?:हरू)?(?:को|का|की|ले|लाई|मा|बाट|स[ँं]गै?|देखि|सम्म|भन्दा|कै|तिर|भित्र)";
-    private static final Pattern WORD = Pattern.compile("[\\u0900-\\u0963\\u0970-\\u097F\\u200C\\u200D]+"), ENDING = Pattern.compile(CASE), JOINER = Pattern.compile("[\\u200C\\u200D]");
+    private static final Pattern WORD = Patterns.of("[\\u0900-\\u0963\\u0970-\\u097F\\u200C\\u200D]+"), ENDING = Patterns.of(CASE), JOINER = Patterns.of("[\\u200C\\u200D]");
     private static final String[][] RULES = {
             {"^तपा[ईइ][ँं]?(?=(?:हर[ुू])?(?:को|का|की|ले|ला[ईइ]|मा|बाट|सँगै?|संगै?|देखि|सम्म|भन्दा|कै|तिर)?$)", "तपाईं"},
             {"(?<=..)हरु(?=(?:को|का|की|ले|ला[ईइ]|मा|बाट|सँगै?|संगै?|देखि|सम्म|भन्दा|कै|तिर|भित्र|मध्ये|बीच|बिच)?$)", "हरू"},
@@ -46,38 +46,38 @@ public final class NeSpelling {
     /** spellings that are words of their own as well: only where the words around them decide it */
     private static final Object[][] SENTENCE = {
             // होस गर्नुहोस्, be careful; होस् is "may it be" (जे होस्: whatever)
-            {Pattern.compile("(?<!" + START + "(?:जे|जो|जस्तो|भलो|यस्तै|त्यस्तै|शुभ)\\s)" + START + "(?:होस्|होश)(?=\\s+(?:गर|पुर्))"), "होस"},
+            {Patterns.of("(?<!" + START + "(?:जे|जो|जस्तो|भलो|यस्तै|त्यस्तै|शुभ)\\s)" + START + "(?:होस्|होश)(?=\\s+(?:गर|पुर्))"), "होस"},
             // half past, before a number; साँढे is also a bull
-            {Pattern.compile(START + "साँढे(?=\\s*(?:[0-9०-९]|(?:एक|दुई|दुइ|तीन|तिन|चार|पाँच|पांच|छ|सात|आठ|नौ|दश|दस|एघार|बाह्र)" + END + "))"), "साढे"},
+            {Patterns.of(START + "साँढे(?=\\s*(?:[0-9०-९]|(?:एक|दुई|दुइ|तीन|तिन|चार|पाँच|पांच|छ|सात|आठ|नौ|दश|दस|एघार|बाह्र)" + END + "))"), "साढे"},
             // the village, with an ending or before another word; at the end of a sentence and after गीत it is "let us sing"
-            {Pattern.compile("(?<!" + START + "(?:गीत|भजन|गाना)\\s)" + START + "गाऊँ(?=(?:को|का|की|ले|लाई|मा|बाट|देखि|सम्म|तिर|भित्र|घर|भरि)" + END + "|\\s+(?!भन|(?:जस्तो|न|नि|है|त|ल|कि|र|अनि|होला)" + END + ")" + LETTER + ")"), "गाउँ"},
+            {Patterns.of("(?<!" + START + "(?:गीत|भजन|गाना)\\s)" + START + "गाऊँ(?=(?:को|का|की|ले|लाई|मा|बाट|देखि|सम्म|तिर|भित्र|घर|भरि)" + END + "|\\s+(?!भन|(?:जस्तो|न|नि|है|त|ल|कि|र|अनि|होला)" + END + ")" + LETTER + ")"), "गाउँ"},
             // tears; आशु is also a name (बुवालाई आशु भेट्न आउनुहुन्छ: Ashu comes to see father)
-            {Pattern.compile("(?<=" + START + "आँखा(?:बाट|मा|भरि)?\\s)आशु" + END
+            {Patterns.of("(?<=" + START + "आँखा(?:बाट|मा|भरि)?\\s)आशु" + END
                     + "|(?<=" + START + LETTER + "{1,12}लाई\\s)आशु(?=\\s+आ(?:यो|उँ?छ|उँ?दै|इरह|इहाल|एको|एन|उन\\s+(?:थाल|लाग)))"
                     + "|" + START + "आशु(?=\\s+(?:झर|झार|पुछ|पुस|बग|रोक(?!िनु)|थाम|खस))"), "आँसु"},
             // a thing; चिज with food is cheese
-            {Pattern.compile("(?<!" + START + FOOD + LETTER + "{0,3}\\s(?:" + LETTER + "{1,8}\\s)?)" + START + "चिज(?=" + ENDS + END + ")(?![^।.!?]*" + START + FOOD + ")|(?<=" + START + "(?:खाने|यस्तो|त्यस्तो|कस्तो|कुनै|केही|केहि|अरू|अरु|अर्को|अनौठो|के|सबै|हरेक)\\s)चिज(?=" + ENDS + END + ")"), "चीज"},
+            {Patterns.of("(?<!" + START + FOOD + LETTER + "{0,3}\\s(?:" + LETTER + "{1,8}\\s)?)" + START + "चिज(?=" + ENDS + END + ")(?![^।.!?]*" + START + FOOD + ")|(?<=" + START + "(?:खाने|यस्तो|त्यस्तो|कस्तो|कुनै|केही|केहि|अरू|अरु|अर्को|अनौठो|के|सबै|हरेक)\\s)चिज(?=" + ENDS + END + ")"), "चीज"},
             // medicine; दबाई of a button, a leg or a wound is "press": the short spelling has no hint
-            {Pattern.compile("(?<=" + PRESSED + ")दबाई(?=\\s*दि|\\s+(?:राख|रह|हेर|छाड|हाल))"), "दबाइ"},
-            {Pattern.compile("(?:(?<!" + PRESSED + ")" + START + "दबाइ|" + START + "दबाइ(?=\\s+(?:लगा|खा|छ|सकि)))(?=" + ENDS + END + ")(?!\\s+(?:राख|रह|हेर|छाड|हाल))"), "दबाई"},
+            {Patterns.of("(?<=" + PRESSED + ")दबाई(?=\\s*दि|\\s+(?:राख|रह|हेर|छाड|हाल))"), "दबाइ"},
+            {Patterns.of("(?:(?<!" + PRESSED + ")" + START + "दबाइ|" + START + "दबाइ(?=\\s+(?:लगा|खा|छ|सकि)))(?=" + ENDS + END + ")(?!\\s+(?:राख|रह|हेर|छाड|हाल))"), "दबाई"},
             // a flower, by the words beside it; फुल and फुलहरू alone may be eggs
-            {Pattern.compile(START + "फुल(?=" + ENDS + "\\s+(?:फुल(?:्|े|ि|न|दै)|फक्र|टिप|ओइला|चढा|बगान|माला|बोट|गुच्छा|झुप्पा|गमला|थुँगा|बगै|बिरुवा|सुगन्ध|बास्ना|पसल|सुन्दर|कति\\s+(?:राम्र|सुन्दर)))"
+            {Patterns.of(START + "फुल(?=" + ENDS + "\\s+(?:फुल(?:्|े|ि|न|दै)|फक्र|टिप|ओइला|चढा|बगान|माला|बोट|गुच्छा|झुप्पा|गमला|थुँगा|बगै|बिरुवा|सुगन्ध|बास्ना|पसल|सुन्दर|कति\\s+(?:राम्र|सुन्दर)))"
                     + "|(?<=" + START + "(?:सुन्दर|रातो|पहे[ँं]लो|नीलो|निलो|गुलाबी|बैजनी|(?:गुलाब|गुलाफ|कमल|सयपत्री|मखमली|सुनाखरी|लालीगुराँस|सूर्यमुखी|चमेली|तोरी|बगै[ँं]चा)को|बगै[ँं]चामा)\\s(?:" + LETTER + "{1,12}\\s)?)फुल(?=" + ENDS + END + ")"), "फूल"},
-            {Pattern.compile(START + "अलि\\s+कति" + END), "अलिकति"},   // a little; written apart, कति was read as "how much"
+            {Patterns.of(START + "अलि\\s+कति" + END), "अलिकति"},   // a little; written apart, कति was read as "how much"
             // a little, before what there is a little of; अली is also a name
-            {Pattern.compile(START + "अली(?=\\s+(?:अल[िी]" + END + "|" + LITTLE + "))"), "अलि"},
+            {Patterns.of(START + "अली(?=\\s+(?:अल[िी]" + END + "|" + LITTLE + "))"), "अलि"},
     };
     /** casual spellings that are given names as well: with the usual spelling the model translates the common word (बिजय सर as victory); प्रकाश and पूजा have a hint */
     private static final Set<String> NAMES = new HashSet<>(Arrays.asList("बिजय", "बिकाश", "बिशाल", "आसा", "शितल", "सितल", "आकास", "सुर्य", "प्रवेस",
             "प्रतिक्षा", "समिक्षा", "सन्देस", "संदेश", "करिस्मा", "बिश्व", "पुर्ण", "भुमिका", "प्रगती", "जिबन", "जिवन", "जीबन"));
-    private static final Pattern PERSON = Pattern.compile("\\s+(?:सर|म्याडम|म्याम|मिस|जी|ज्यू|दाइ|दाई|दाजु|भाइ|भाई|दिदी|दिदि|बहिनी|बहिनि)" + ENDS + END
+    private static final Pattern PERSON = Patterns.of("\\s+(?:सर|म्याडम|म्याम|मिस|जी|ज्यू|दाइ|दाई|दाजु|भाइ|भाई|दिदी|दिदि|बहिनी|बहिनि)" + ENDS + END
             + "|ले" + END + "[^।.!?]*नु(?:हुन्छ|हुन्न|भयो|भएको|भएन)|लाई\\s+(?:फोन|बोलाउ|भन|सोध|भेट)");
     private static final Pattern[] FROM = new Pattern[RULES.length];
     private static final Map<String, String> TABLE = new HashMap<>();
     private static final Set<String> ALONE = new HashSet<>();
 
     static {
-        for (int i = 0; i < RULES.length; i++) FROM[i] = Pattern.compile(RULES[i][0]);
+        for (int i = 0; i < RULES.length; i++) FROM[i] = Patterns.of(RULES[i][0]);
         try (InputStream in = NeSpelling.class.getResourceAsStream("/jane/ne_spelling.tsv")) {
             if (in != null) {
                 BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));

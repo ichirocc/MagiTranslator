@@ -12,11 +12,11 @@ public final class JaRepair {
     private JaRepair() {}
 
     // रुपैयाँ / रुपैयां / रु / रु. in the Nepali source
-    private static final Pattern NE_RUPEE = Pattern.compile("रुपैया[ँं]|(?<![\\u0900-\\u0963\\u0966-\\u097F])रु(?![\\u0900-\\u0963\\u0966-\\u097F])\\.?");
+    private static final Pattern NE_RUPEE = Patterns.of("रुपैया[ँं]|(?<![\\u0900-\\u0963\\u0966-\\u097F])रु(?![\\u0900-\\u0963\\u0966-\\u097F])\\.?");
     // a number directly followed by the wrong currency word: 1000円 / 1,000 円 / 100万ドル (not 円満)
-    private static final Pattern JA_NUM_CURRENCY = Pattern.compile("([0-9０-９][0-9０-９,，.．万千百億]*)(\\s*)(円|ドル)(?!満)");
+    private static final Pattern JA_NUM_CURRENCY = Patterns.of("([0-9０-９][0-9０-９,，.．万千百億]*)(\\s*)(円|ドル)(?!満)");
     // an immediately repeated katakana word (ネパールネパール)
-    private static final Pattern KATAKANA_REPEAT = Pattern.compile("([\\u30A1-\\u30FAー]{2,})\\1+");
+    private static final Pattern KATAKANA_REPEAT = Patterns.of("([\\u30A1-\\u30FAー]{2,})\\1+");
 
     /** Replaces the currency word next to a number with ルピー when the source names rupees; null when not applicable. */
     public static String currency(String sourceNe, String ja) {

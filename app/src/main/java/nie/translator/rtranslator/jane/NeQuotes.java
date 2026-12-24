@@ -17,24 +17,24 @@ final class NeQuotes {
     private static final String WHO = "(?:(?:" + L + "+\\s+)?(?:सान|जी|ज्यू|दिदी|दाइ|दाजु|भाइ|बहिनी|सर|म्याम|म्याडम)|(?:(?:मेरो|हाम्रो)\\s+)?(?:हजुरआमा|हजुरबुबा|आमा|बुबा|बुवा|बाबा|छोरा|छोरी|श्रीमान|श्रीमती|साथी)"
             + "|उहाँ|उनी|उन|उस|कसै|बिरामी|बाजे|बज्यै|डाक्टर|नर्स|म्यानेजर|मालिक)";
     private static final String SAID = "भन्नुभयो|भन्नुहुन्छ|भन्नुभएको\\s?(?:छ|थियो)|भन्दै\\s+(?:हुनुहुन्छ|हुनुहुन्थ्यो|छ|छन्|छिन्|थियो)|भन्यो|भनिन्|भन्छ|भन्छन्|भन्छिन्", ASKED = "सोध्नुभयो|सोध्नुहुन्छ|सोध्नुभएको\\s?(?:छ|थियो)|सोध्दै\\s+हुनुहुन्छ|सोध्यो|सोधिन्|सोध्छ";
-    private static final Pattern SENTENCE = Pattern.compile("(?<=[।?!\\n])");
-    private static final Pattern TELLS = Pattern.compile("^(\\s*(?:" + TIME + "\\s+)?" + WHO + ")(ले)?\\s+(?:(मलाई|हामीलाई|तपाईंलाई)\\s+(?=(?:म|मैले|मेरो|मलाई)\\s))?([^\\s\"“”।?!,][^\"“”।?!,]*?)\\s+(?:(?:भनेर|भनी)\\s+)?(?:(" + SAID + ")|(" + ASKED + "))((?:\\s+(?:है|नि|त))?\\s*[।.!?]?\\s*)$");
+    private static final Pattern SENTENCE = Patterns.of("(?<=[।?!\\n])");
+    private static final Pattern TELLS = Patterns.of("^(\\s*(?:" + TIME + "\\s+)?" + WHO + ")(ले)?\\s+(?:(मलाई|हामीलाई|तपाईंलाई)\\s+(?=(?:म|मैले|मेरो|मलाई)\\s))?([^\\s\"“”।?!,][^\"“”।?!,]*?)\\s+(?:(?:भनेर|भनी)\\s+)?(?:(" + SAID + ")|(" + ASKED + "))((?:\\s+(?:है|नि|त))?\\s*[।.!?]?\\s*)$");
 
     private static final String FIRST = "(?:छु|छैनँ|छौ[ँं]|" + L + "(?:[एे][ँं]|यौ[ँं]|इनँ|िनँ|[औौ][ँं])|" + A + "ह[ुू]ँ|[\\u094D\\u0901\\u0902]दिन|(?:खा|जा|दि|लि|उ)न्न)";   // not पानी खानु हुन्न (must not drink)
-    private static final Pattern MINE = Pattern.compile("(?:^|\\s)(?:म|मैले|मलाई|मेरो|मसँग|हामी" + L + "*|हाम्रो)\\s|" + FIRST + "$");
-    private static final Pattern ORDER = Pattern.compile(L + "नु$"), WHOLE = Pattern.compile("(?:छ|छु|छन्|छैन|छैनन्|हो|होइन|हैन|हुन्|न्छ|ँछ|ंछ|्छ|यो|थिए|एन|ेन|दैन|हुन्न|नुहोस्?|नुस्|नु|ने|[ािीुूेैोौ]ऊ|[ाे]उ|न्|छोड|देऊ|गर|बस|हेर|राख|रोक|ए|े|ला|" + FIRST + ")$");
+    private static final Pattern MINE = Patterns.of("(?:^|\\s)(?:म|मैले|मलाई|मेरो|मसँग|हामी" + L + "*|हाम्रो)\\s|" + FIRST + "$");
+    private static final Pattern ORDER = Patterns.of(L + "नु$"), WHOLE = Patterns.of("(?:छ|छु|छन्|छैन|छैनन्|हो|होइन|हैन|हुन्|न्छ|ँछ|ंछ|्छ|यो|थिए|एन|ेन|दैन|हुन्न|नुहोस्?|नुस्|नु|ने|[ािीुूेैोौ]ऊ|[ाे]उ|न्|छोड|देऊ|गर|बस|हेर|राख|रोक|ए|े|ला|" + FIRST + ")$");
     // told me to come: the listener stands before the words, which need no marks
-    private static final Pattern TO = Pattern.compile("^" + L + "+लाई\\s.*(?:नु|नुहोस्?|नुस्|[ाेो]ऊ|[ाे]उ|" + A + "(?:गर|बस|हेर|राख|रोक|उठ|पर्ख|सुन|बोल|छोड))$"), GIVE = Pattern.compile("^मलाई\\s.*(?:दिनुहोस्?|दिनुस्|देऊ|देउ|लैजा|लगिदि|लग्नुहोस्|छोड|बोलाउनुहोस्|मद्दत|सहयोग|नछु|नछो|नमार|नपिट|उठाउनुहोस्)" + L + "*$");
-    private static final Pattern NO_QUOTE = Pattern.compile("(?:^|\\s)(?:के|यो|त्यो|यसो|त्यसो|यस्तो|त्यस्तो|यही|त्यही|कसरी|किन|भने|भनेर|भन्ने|भनेको|कि)$|" + A + "(?:किन|भने|भनेर|भन्ने|भनेको|कि)" + B);
-    private static final Pattern ASKS = Pattern.compile(A + "(?:के|कहाँ|कता|कहिले|कति|को|कसको|कसले|कसलाई|कसरी|कुन|कस्तो)" + B);
+    private static final Pattern TO = Patterns.of("^" + L + "+लाई\\s.*(?:नु|नुहोस्?|नुस्|[ाेो]ऊ|[ाे]उ|" + A + "(?:गर|बस|हेर|राख|रोक|उठ|पर्ख|सुन|बोल|छोड))$"), GIVE = Patterns.of("^मलाई\\s.*(?:दिनुहोस्?|दिनुस्|देऊ|देउ|लैजा|लगिदि|लग्नुहोस्|छोड|बोलाउनुहोस्|मद्दत|सहयोग|नछु|नछो|नमार|नपिट|उठाउनुहोस्)" + L + "*$");
+    private static final Pattern NO_QUOTE = Patterns.of("(?:^|\\s)(?:के|यो|त्यो|यसो|त्यसो|यस्तो|त्यस्तो|यही|त्यही|कसरी|किन|भने|भनेर|भन्ने|भनेको|कि)$|" + A + "(?:किन|भने|भनेर|भन्ने|भनेको|कि)" + B);
+    private static final Pattern ASKS = Patterns.of(A + "(?:के|कहाँ|कता|कहिले|कति|को|कसको|कसले|कसलाई|कसरी|कुन|कस्तो)" + B);
 
     // सातो सान पानी दिनुहोस् भन्नुहुन्छ: he asks for it himself. A doctor or a nurse who says "give him medicine" does not
-    private static final Pattern ASKS_FOR = Pattern.compile("(?:दिनुहोस्?|दिनुस्|देऊ|देउ|दे|ल्याइदिनुहोस्|ल्याउनुहोस्|खोल्नुहोस्|खोलिदिनुहोस्|निभाउनुहोस्|निभाइदिनुहोस्|बाल्नुहोस्|बालिदिनुहोस्|बन्द\\s+गर्नुहोस्|बन्द\\s+गरिदिनुहोस्)$"),
-            STAFF = Pattern.compile("(?:डाक्टर|नर्स|म्यानेजर|मालिक|सर|म्याम|म्याडम)$");
+    private static final Pattern ASKS_FOR = Patterns.of("(?:दिनुहोस्?|दिनुस्|देऊ|देउ|दे|ल्याइदिनुहोस्|ल्याउनुहोस्|खोल्नुहोस्|खोलिदिनुहोस्|निभाउनुहोस्|निभाइदिनुहोस्|बाल्नुहोस्|बालिदिनुहोस्|बन्द\\s+गर्नुहोस्|बन्द\\s+गरिदिनुहोस्)$"),
+            STAFF = Patterns.of("(?:डाक्टर|नर्स|म्यानेजर|मालिक|सर|म्याम|म्याडम)$");
     // डाक्टरले मेरो रक्तचाप ठीक छ भन्नुभयो: my own blood pressure, not the doctor's. The same with उसले मलाई प्रेम गर्थ्यो भन्यो (he loved me)
-    private static final Pattern OF_ME = Pattern.compile("(?:डाक्टर|नर्स|म्यानेजर|मालिक|सर|म्याम|म्याडम)$|(?:^|\\s)(?:उनी|उन|उस|कसै)$");
-    private static final Pattern PRONOUN = Pattern.compile("(?:^|\\s)(?:उहाँ|उनी|उन|उस)$"), TWO = Pattern.compile("(?:यो|एन|्छ|छन्|थिए)\\sर\\s"), AGAIN = Pattern.compile("(?:^|\\s)(?:उहाँ|उनी|उन|उस)ले\\s");
-    private static final Pattern I_DO = Pattern.compile(FIRST + "$"), I = Pattern.compile("(?:^|\\s)(?:म|मैले|मलाई|मेरो|मसँग|हामी" + L + "*|हाम्रो)(?=\\s)");
+    private static final Pattern OF_ME = Patterns.of("(?:डाक्टर|नर्स|म्यानेजर|मालिक|सर|म्याम|म्याडम)$|(?:^|\\s)(?:उनी|उन|उस|कसै)$");
+    private static final Pattern PRONOUN = Patterns.of("(?:^|\\s)(?:उहाँ|उनी|उन|उस)$"), TWO = Patterns.of("(?:यो|एन|्छ|छन्|थिए)\\sर\\s"), AGAIN = Patterns.of("(?:^|\\s)(?:उहाँ|उनी|उन|उस)ले\\s");
+    private static final Pattern I_DO = Patterns.of(FIRST + "$"), I = Patterns.of("(?:^|\\s)(?:म|मैले|मलाई|मेरो|मसँग|हामी" + L + "*|हाम्रो)(?=\\s)");
 
     static String mark(String ne) {
         if (ne == null || !ne.contains("भन") && !ne.contains("सोध") || !Boolean.parseBoolean(System.getProperty("jane.neQuotes", "true"))) return ne;

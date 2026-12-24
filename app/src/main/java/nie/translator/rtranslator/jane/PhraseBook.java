@@ -104,7 +104,7 @@ public final class PhraseBook {
     }
 
     // A greeting and what is said after it. Other pairs stay with the model: お水、お願いします is one request
-    private static final java.util.regex.Pattern GREETING = java.util.regex.Pattern.compile(
+    private static final java.util.regex.Pattern GREETING = Patterns.of(
             "^((?:こんにち|こんばん)[はわ]|おはよう(?:ございます)?|(?:はじめ|初め)まして|お?(?:疲れ|つかれ)(?:さま|様)(?:です|でした)?|お世話になっております)ー?[、。！!\\s]+(\\S.*)$");
 
     /** こんばんは、よろしくお願いします from the two phrases of the book: in one piece the model made "happy holidays together" of it. */
@@ -129,8 +129,8 @@ public final class PhraseBook {
     // Keys ignore the end punctuation, so "ठिक छ?" (is it OK?) found the entry "ठिक छ।" and was answered
     // with the statement 大丈夫です (same fault in MPtranslation's phrasebook). A question asked with
     // only the question mark gets an entry only if the entry is a question too; otherwise the model translates it.
-    private static final java.util.regex.Pattern ENDS_QUESTION = java.util.regex.Pattern.compile("[?？]\\s*$");
-    private static final java.util.regex.Pattern JA_QUESTION_END = java.util.regex.Pattern.compile("([?？]|か[。．.]?)\\s*$");
+    private static final java.util.regex.Pattern ENDS_QUESTION = Patterns.of("[?？]\\s*$");
+    private static final java.util.regex.Pattern JA_QUESTION_END = Patterns.of("([?？]|か[。．.]?)\\s*$");
 
     static String questionGuard(String input, String value, boolean valueIsNe) {
         if (!ENDS_QUESTION.matcher(input).find()) return value;
@@ -139,15 +139,15 @@ public final class PhraseBook {
     }
 
     // compiled once (keys are built for every lookup and every loaded line)
-    private static final java.util.regex.Pattern JA_SPACES = java.util.regex.Pattern.compile("[\\s　]+");
-    private static final java.util.regex.Pattern JA_END_PUNCT = java.util.regex.Pattern.compile("[。．.！!？?、,…]+$");
-    private static final java.util.regex.Pattern SPACES = java.util.regex.Pattern.compile("\\s+");
-    private static final java.util.regex.Pattern NE_END_PUNCT = java.util.regex.Pattern.compile("[\\s।॥.?!,]+$");
+    private static final java.util.regex.Pattern JA_SPACES = Patterns.of("[\\s　]+");
+    private static final java.util.regex.Pattern JA_END_PUNCT = Patterns.of("[。．.！!？?、,…]+$");
+    private static final java.util.regex.Pattern SPACES = Patterns.of("\\s+");
+    private static final java.util.regex.Pattern NE_END_PUNCT = Patterns.of("[\\s।॥.?!,]+$");
 
-    private static final java.util.regex.Pattern QUESTION_END = java.util.regex.Pattern.compile("[?？][\\s。．.！!、,…।॥]*$");
+    private static final java.util.regex.Pattern QUESTION_END = Patterns.of("[?？][\\s。．.！!、,…।॥]*$");
     // a sentence marked as a question by its words is a question with or without "?" (「痛いですか」, "कस्तो छ")
-    private static final java.util.regex.Pattern JA_QUESTION_WORDS = java.util.regex.Pattern.compile("(?:か|かな|かしら)$");
-    private static final java.util.regex.Pattern NE_QUESTION_WORDS = java.util.regex.Pattern.compile(
+    private static final java.util.regex.Pattern JA_QUESTION_WORDS = Patterns.of("(?:か|かな|かしら)$");
+    private static final java.util.regex.Pattern NE_QUESTION_WORDS = Patterns.of(
             "(?<![\\u0900-\\u0963\\u0966-\\u097F])(?:के|कस्तो|कस्ता|कस्ती|कहाँ|कहां|किन|कति|कसरी|कुन|कसको|कसलाई|कसले|कहिले)(?![\\u0900-\\u0963\\u0966-\\u097F])");
 
     /**
@@ -166,12 +166,12 @@ public final class PhraseBook {
     // one phrase in the spellings speech recognition writes (お疲れさまです / お疲れ様です), and with or without the
     // softening ね, よ after a request (見てくださいね); for the key only. 寒いですね keeps its ね: 寒いです is "I am cold"
     private static final Object[][] JA_SPELLINGS = {
-            {java.util.regex.Pattern.compile("お?(?:疲れ|つかれ)(?:さま|さん|様)"), "お疲れ様"}, {java.util.regex.Pattern.compile("ご?苦労(?:さま|さん|様)"), "ご苦労様"}, {java.util.regex.Pattern.compile("ご愁傷(?:さま|さん|様)"), "ご愁傷様"},
-            {java.util.regex.Pattern.compile("下さ(?=い|っ)"), "くださ"}, {java.util.regex.Pattern.compile("(?<=気を)付(?=け)"), "つ"},
-            {java.util.regex.Pattern.compile("(?<=お)じゃま(?=し|いた)"), "邪魔"},
-            {java.util.regex.Pattern.compile("有り?難う"), "ありがとう"}, {java.util.regex.Pattern.compile("御座い"), "ござい"}, {java.util.regex.Pattern.compile("宜しく"), "よろしく"},
-            {java.util.regex.Pattern.compile("致し(?=ま|て)"), "いたし"}, {java.util.regex.Pattern.compile("出来(?=ま|る|た|な)"), "でき"},
-            {java.util.regex.Pattern.compile("(?<=ください|ましょう)(?:よね|ね|よ)ー?$"), ""},
+            {Patterns.of("お?(?:疲れ|つかれ)(?:さま|さん|様)"), "お疲れ様"}, {Patterns.of("ご?苦労(?:さま|さん|様)"), "ご苦労様"}, {Patterns.of("ご愁傷(?:さま|さん|様)"), "ご愁傷様"},
+            {Patterns.of("下さ(?=い|っ)"), "くださ"}, {Patterns.of("(?<=気を)付(?=け)"), "つ"},
+            {Patterns.of("(?<=お)じゃま(?=し|いた)"), "邪魔"},
+            {Patterns.of("有り?難う"), "ありがとう"}, {Patterns.of("御座い"), "ござい"}, {Patterns.of("宜しく"), "よろしく"},
+            {Patterns.of("致し(?=ま|て)"), "いたし"}, {Patterns.of("出来(?=ま|る|た|な)"), "でき"},
+            {Patterns.of("(?<=ください|ましょう)(?:よね|ね|よ)ー?$"), ""},
     };
 
     // everyday sentences are written in kana or kanji and with a drawn-out end (いいですねぇ, こんにちはー); for whole
@@ -181,7 +181,7 @@ public final class PhraseBook {
             {"(?<=こちらこそ)、", ""}, {"初めまして", "はじめまして"}, {"(?<=こんにち|こんばん)わ", "は"}, {"おねがい", "お願い"}, {"是非", "ぜひ"}, {"美味し", "おいし"}, {"羨まし", "うらやまし"}, {"懐かし", "なつかし"},
             {"凄", "すご"}, {"可愛", "かわい"}, {"面白", "おもしろ"}, {"一緒", "いっしょ"}, {"だいすき", "大好き"}, {"まったく", "全く"}, {"本当|ほんとう", "ほんと"},
     };
-    private static final java.util.regex.Pattern[] JA_USUAL_P = java.util.Arrays.stream(JA_USUAL).map(r -> java.util.regex.Pattern.compile(r[0])).toArray(java.util.regex.Pattern[]::new);
+    private static final java.util.regex.Pattern[] JA_USUAL_P = java.util.Arrays.stream(JA_USUAL).map(r -> Patterns.of(r[0])).toArray(java.util.regex.Pattern[]::new);
 
     /** The key of a whole sentence: {@link #keyJa} in the usual spelling. */
     static String phraseKey(String s) {

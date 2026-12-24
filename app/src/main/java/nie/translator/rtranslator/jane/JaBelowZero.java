@@ -16,7 +16,7 @@ public final class JaBelowZero {
     public static volatile boolean enabled = false;
 
     // 氷点下5度 / 零下 5.5 度; not when another number follows as the end of a range (から10度, 〜10度, -10度)
-    private static final Pattern BELOW = Pattern.compile(
+    private static final Pattern BELOW = Patterns.of(
             "(?:氷点下|零下)\\s?(\\d+(?:\\.\\d+)?|[〇一二三四五六七八九十百]+)\\s?度(?!\\s*(?:から|〜|~|～|-|－|ー|より)\\s*\\d)");
 
     private JaBelowZero() {}

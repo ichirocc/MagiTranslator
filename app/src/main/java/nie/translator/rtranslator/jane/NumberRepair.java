@@ -14,7 +14,7 @@ public final class NumberRepair {
     public static final String KEY = "numberRepair";
 
     /** a digit run as {@link nie.translator.rtranslator.jane.text.Numbers#numbers} reads it (a comma before 3 digits groups) */
-    private static final Pattern RUN = Pattern.compile("[0-9०-९]+(?:,(?=[0-9०-९]{3})[0-9०-९]+)*");
+    private static final Pattern RUN = Patterns.of("[0-9०-९]+(?:,(?=[0-9०-९]{3})[0-9०-९]+)*");
 
     private NumberRepair() {}
 

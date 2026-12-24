@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
  */
 public final class QualityScorer {
     private static final int CHRF_N = 4;   // characters; good for both Japanese and Devanagari (also the packing limit: 4 x 16 bits)
-    private static final Pattern STRIP = Pattern.compile("[\\s。、！？!?,.।]");
+    private static final Pattern STRIP = Patterns.of("[\\s。、！？!?,.।]");
     private static final double BETA = 2.0;
 
     private QualityScorer() {}
@@ -129,7 +129,7 @@ public final class QualityScorer {
         return (double) foreign / letters;
     }
 
-    private static final Pattern LATIN_WORD = Pattern.compile("[A-Za-z][A-Za-z0-9\\-]*");
+    private static final Pattern LATIN_WORD = Patterns.of("[A-Za-z][A-Za-z0-9\\-]*");
 
     public static double score(String sourceJa, String candidateNe, String backTranslationJa, List<String> requiredTargets) {
         double s = chrF(backTranslationJa, sourceJa);
@@ -150,8 +150,8 @@ public final class QualityScorer {
         return s;
     }
 
-    private static final Pattern POLITE_JA = Pattern.compile("(です|ます|ました|ません|でした|ください|ございます|いただ)");
-    private static final Pattern INFORMAL_NE = Pattern.compile("(^|[\\s,।])(तिमी|तिमीलाई|तिम्रो|तँ|तेरो|तँलाई)(?=$|[\\s,।?])");
+    private static final Pattern POLITE_JA = Patterns.of("(です|ます|ました|ません|でした|ください|ございます|いただ)");
+    private static final Pattern INFORMAL_NE = Patterns.of("(^|[\\s,।])(तिमी|तिमीलाई|तिम्रो|तँ|तेरो|तँलाई)(?=$|[\\s,।?])");
 
     public static boolean isPoliteJa(String ja) { return POLITE_JA.matcher(ja).find(); }
 

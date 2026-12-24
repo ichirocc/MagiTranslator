@@ -56,7 +56,7 @@ public final class JapaneseSurnames {
         for (String k : givenLong) gl.append(gl.length() == 0 ? "" : "|").append(Pattern.quote(k));
         // not preceded by another kanji (大原さん is not 原さん); a surname may be followed by a given name
         // (井上優子さん), and a given name of 2+ kanji may stand alone (優子さん)
-        NAME = Pattern.compile("(?<![\\u4E00-\\u9FFF\\u3005])((?:" + alt + ")(?:" + g + ")?|" + gl + ")"
+        NAME = Patterns.of("(?<![\\u4E00-\\u9FFF\\u3005])((?:" + alt + ")(?:" + g + ")?|" + gl + ")"
                 + "(さん|様|さま|くん|君|ちゃん|氏|先生)");
     }
 

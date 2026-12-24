@@ -25,7 +25,7 @@ public final class NeWordFix {
                     if (line.isEmpty() || line.startsWith("#")) continue;
                     String[] f = line.split("\t", -1);
                     if (f.length < 2 || f[0].isEmpty()) continue;
-                    WRONG.add(Pattern.compile("(?<![\\u0900-\\u0963\\u0966-\\u097F])" + Pattern.quote(f[0]) + "(?![\\u0900-\\u0963\\u0966-\\u097F])"));
+                    WRONG.add(Patterns.of("(?<![\\u0900-\\u0963\\u0966-\\u097F])" + Pattern.quote(f[0]) + "(?![\\u0900-\\u0963\\u0966-\\u097F])"));
                     RIGHT.add(Matcher.quoteReplacement(f[1]));
                 }
             }

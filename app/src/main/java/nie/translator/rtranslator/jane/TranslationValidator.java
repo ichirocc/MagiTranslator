@@ -29,16 +29,16 @@ import nie.translator.rtranslator.jane.ir.WhConcept;
 public final class TranslationValidator {
 
     /** ne -> ja: the Japanese says "no" without ない (だめ, 防ぐ, 〜な！, だけでなく, いいえ, まだです ...). */
-    static final java.util.regex.Pattern JA_NEG_MEANING = java.util.regex.Pattern.compile("ませんか|だめ|思わぬ|なけれ|苦手|よかったら|ないように|ううん|ダメ|駄目|いいえ|^いえ|[、。\\s]いえ[、。]|けっこう|結構|まだ(?:です|[。]|$)|嫌い|きらい|防[ぐぎ]|避け|づらい|にくい|違[いうっ]|おかしい|悪い|わるい|不在|無意識|残念|大丈夫|ゆっくりで|[るぐむぶつすくう]な[！!]|[るぐむぶつすく]なって|せず(?![っつ])|でなく|いやです|やめた方|久しぶり|不足|不勉強|拒否|席を外|予防|平気|禁食|滑り止め|洗い残し|抜けて|しか[^。！？]{0,12}?(?:ない|ません)|まだなん|遠慮しておきます|遠慮します|(?<!よう)に気をつけ");
+    static final java.util.regex.Pattern JA_NEG_MEANING = Patterns.of("ませんか|だめ|思わぬ|なけれ|苦手|よかったら|ないように|ううん|ダメ|駄目|いいえ|^いえ|[、。\\s]いえ[、。]|けっこう|結構|まだ(?:です|[。]|$)|嫌い|きらい|防[ぐぎ]|避け|づらい|にくい|違[いうっ]|おかしい|悪い|わるい|不在|無意識|残念|大丈夫|ゆっくりで|[るぐむぶつすくう]な[！!]|[るぐむぶつすく]なって|せず(?![っつ])|でなく|いやです|やめた方|久しぶり|不足|不勉強|拒否|席を外|予防|平気|禁食|滑り止め|洗い残し|抜けて|しか[^。！？]{0,12}?(?:ない|ません)|まだなん|遠慮しておきます|遠慮します|(?<!よう)に気をつけ");
 
     /** magi.180: a "cannot" form in Japanese (potential + ない) and "difficult" in the Nepali say the same */
-    static final java.util.regex.Pattern JA_POTENTIAL_NEG = java.util.regex.Pattern.compile("(?:られ|[えけげせねべめれ])(?:ない(?!で(?![すし]))|ません)|そうに(?:ない|ありません|もない)");
-    static final java.util.regex.Pattern NE_DIFFICULT = java.util.regex.Pattern.compile("गाह्रो|मुस्किल|कठिन");
+    static final java.util.regex.Pattern JA_POTENTIAL_NEG = Patterns.of("(?:られ|[えけげせねべめれ])(?:ない(?!で(?![すし]))|ません)|そうに(?:ない|ありません|もない)");
+    static final java.util.regex.Pattern NE_DIFFICULT = Patterns.of("गाह्रो|मुस्किल|कठिन");
 
-    static final java.util.regex.Pattern NE_DIRECTION = java.util.regex.Pattern.compile("उत्तर|दक्षिण|पूर्व|पश्चिम");
+    static final java.util.regex.Pattern NE_DIRECTION = Patterns.of("उत्तर|दक्षिण|पूर्व|पश्चिम");
 
-    private static final java.util.regex.Pattern NE_ANSWER_NO = java.util.regex.Pattern.compile("^\\s*(?:होइन|हैन|अहँ|अँह|अहं)\\s*[,،।]?\\s*");
-    private static final java.util.regex.Pattern JA_ANSWER_NO = java.util.regex.Pattern.compile("^\\s*(?:いいえ|いえ|(?:いや)+)\\s*[、,。]?\\s*");
+    private static final java.util.regex.Pattern NE_ANSWER_NO = Patterns.of("^\\s*(?:होइन|हैन|अहँ|अँह|अहं)\\s*[,،।]?\\s*");
+    private static final java.util.regex.Pattern JA_ANSWER_NO = Patterns.of("^\\s*(?:いいえ|いえ|(?:いや)+)\\s*[、,。]?\\s*");
 
     /** A leading いいえ only covers the Nepali "no" word: if the rest of the Nepali is negated too, the rest of the Japanese must be. */
     static String jaForNegCover(String ne, String ja) {
@@ -49,9 +49,9 @@ public final class TranslationValidator {
 
     /** magi.412: the same blanks on the JVM (ASCII \\s) and on Android (ICU, Unicode \\s): the class is spelled out, with NBSP and the full-width space */
     static final String WS = "[ \\t\\n\\u000B\\f\\r\\u00A0\\u3000]";
-    private static final java.util.regex.Pattern JA_ANSWER_IYA = java.util.regex.Pattern.compile("^" + WS + "*(?:いや)+" + WS + "*[、,。]");
+    private static final java.util.regex.Pattern JA_ANSWER_IYA = Patterns.of("^" + WS + "*(?:いや)+" + WS + "*[、,。]");
     /** the "no" as an answer word of its own: a separator must follow (not होइन भने / होइनन् / होइन यो ...) */
-    private static final java.util.regex.Pattern NE_ANSWER_NO_ALONE = java.util.regex.Pattern.compile("^" + WS + "*(?:होइन|हैन|अहँ|अँह|अहं)" + WS + "*[,،।]" + WS + "*");
+    private static final java.util.regex.Pattern NE_ANSWER_NO_ALONE = Patterns.of("^" + WS + "*(?:होइन|हैन|अहँ|अँह|अहं)" + WS + "*[,،।]" + WS + "*");
 
     /** #28: a leading いや、/ いやいや、 is the "no" of a leading होइन, only when the rest of the Nepali is not negated. */
     static boolean answerNoKept(String ne, String ja) {
@@ -59,8 +59,8 @@ public final class TranslationValidator {
         return !rest.equals(ne) && !nie.translator.rtranslator.jane.ir.NeAnalyzer.hasNegation(rest) && JA_ANSWER_IYA.matcher(ja).find();
     }
 
-    private static final java.util.regex.Pattern JA_SWALLOW_WHOLE = java.util.regex.Pattern.compile("丸[飲呑]み");
-    private static final java.util.regex.Pattern NE_UNCHEWED = java.util.regex.Pattern.compile("नचपाई(?:कन)?");
+    private static final java.util.regex.Pattern JA_SWALLOW_WHOLE = Patterns.of("丸[飲呑]み");
+    private static final java.util.regex.Pattern NE_UNCHEWED = Patterns.of("नचपाई(?:कन)?");
 
     /** #28: नचपाई निल्नु (swallow without chewing) = 丸飲み: the only negation of the Nepali is that adverb. */
     static boolean swallowWholeKept(String ne, String ja) {
@@ -119,8 +119,8 @@ public final class TranslationValidator {
         @Override public String toString() { return (hard ? "HARD " : "soft ") + kind + (detail == null ? "" : "(" + detail + ")"); }
     }
 
-    private static final Pattern JA_SCRIPT = Pattern.compile("[\\u3040-\\u30FF\\u4E00-\\u9FFF]");
-    private static final Pattern NE_SCRIPT = Pattern.compile("[\\u0900-\\u097F]");
+    private static final Pattern JA_SCRIPT = Patterns.of("[\\u3040-\\u30FF\\u4E00-\\u9FFF]");
+    private static final Pattern NE_SCRIPT = Patterns.of("[\\u0900-\\u097F]");
 
     private TranslationValidator() {}
 
@@ -157,9 +157,9 @@ public final class TranslationValidator {
                 "जुलाई|जुलाइ", "अगस्ट|अगस्त|अगष्ट", "सेप्टेम्बर|सेप्टेम्बर|सेप्टेम्वर", "अक्टोबर|अक्टुबर|अक्टोम्बर",
                 "नोभेम्बर|नोवेम्बर", "डिसेम्बर|दिसम्बर"};
         //a case ending may follow (डिसेम्बरमा = in December, from 12月に), and so may the danda
-        for (int i = 0; i < 12; i++) NE_MONTHS[i] = Pattern.compile("(?<![\\u0900-\\u0963\\u0966-\\u097F])(?:" + m[i] + ")(?:मा|को|देखि|सम्म|बाट)?(?![\\u0900-\\u0963\\u0966-\\u097F])");
+        for (int i = 0; i < 12; i++) NE_MONTHS[i] = Patterns.of("(?<![\\u0900-\\u0963\\u0966-\\u097F])(?:" + m[i] + ")(?:मा|को|देखि|सम्म|बाट)?(?![\\u0900-\\u0963\\u0966-\\u097F])");
     }
-    private static final Pattern JA_MONTH = Pattern.compile("(?<![0-9])(1[0-2]|[1-9])月");
+    private static final Pattern JA_MONTH = Patterns.of("(?<![0-9])(1[0-2]|[1-9])月");
 
     /**
      * 12月 is डिसेम्बर in Nepali, with no numeral: the month numbers of the source whose month name the candidate
@@ -179,7 +179,7 @@ public final class TranslationValidator {
         return out == null ? neNumbers : out;
     }
 
-    private static final Pattern NE_YUAN = Pattern.compile("युआन|युवान|चिनियाँ\\s*युआन");
+    private static final Pattern NE_YUAN = Patterns.of("युआन|युवान|चिनियाँ\\s*युआन");
 
     /** ja -> ne currency: 円 must stay येन, and no other currency may appear (jn12 「500円」 -> 「५०० युआन」). */
     static void checkCurrencyJaToNe(LanguageIR src, LanguageIR tgt, List<Issue> issues) {
@@ -199,12 +199,12 @@ public final class TranslationValidator {
         return compareNeToJa(sourceNe(sourceNe), JaAnalyzer.analyze(ja), issues);
     }
 
-    private static final java.util.regex.Pattern NE_ECHO = java.util.regex.Pattern.compile("([\\u0900-\\u0963\\u0966-\\u097F]{2,})[\\s-]?\\1");
+    private static final java.util.regex.Pattern NE_ECHO = Patterns.of("([\\u0900-\\u0963\\u0966-\\u097F]{2,})[\\s-]?\\1");
 
-    private static final Pattern NE_SIX_MONTHS = Pattern.compile("(?<![0-9०-९.])(?<!(?:साढे|साढ़े|सा\u095Dे)" + WS.replace("]", "-]") + "{0,3})[6६]" + WS + "*महिना");   // साढे ६ महिना = 6.5 months, not 半年 (magi.412; nukta / up to 3 blanks or hyphens magi.419)
+    private static final Pattern NE_SIX_MONTHS = Patterns.of("(?<![0-9०-९.])(?<!(?:साढे|साढ़े|सा\u095Dे)" + WS.replace("]", "-]") + "{0,3})[6६]" + WS + "*महिना");   // साढे ६ महिना = 6.5 months, not 半年 (magi.412; nukta / up to 3 blanks or hyphens magi.419)
 
-    private static final Pattern NE_90_DEG = Pattern.compile("(?<![0-9०-९.])(90|९०)\\s*डिग्री");
-    private static final Pattern NE_TWO_WEEKS_AGO = Pattern.compile("(दुई|२|2)\\s*हप्ता\\s*(अगाडि|अघि|पहिले)");
+    private static final Pattern NE_90_DEG = Patterns.of("(?<![0-9०-९.])(90|९०)\\s*डिग्री");
+    private static final Pattern NE_TWO_WEEKS_AGO = Patterns.of("(दुई|२|2)\\s*हप्ता\\s*(अगाडि|अघि|पहिले)");
 
     /** ६ महिना = 半年: the Japanese has no numeral (KanjiNumber keeps 半年 as text since magi.326), so the 6 counts as kept. */
     static List<String> withHalfYear(String ne, String ja, List<String> jaNumbers) {
@@ -234,9 +234,9 @@ public final class TranslationValidator {
 
     /** magi.429 (#28): a question word inside an instruction to check or report (「कहाँबाट धुवाँ … जाँच गर्नुहोस्」 → 火元を確認して)
      *  is no question of its own: the Japanese may say it with a noun. Kept in sync with metrics._ne_embedded_wh. */
-    private static final java.util.regex.Pattern NE_EMBED_AFTER = java.util.regex.Pattern.compile("(जाँच गर्नुहोस्|जानकारी दिनुहोस्|पक्का भइसकेको)");
+    private static final java.util.regex.Pattern NE_EMBED_AFTER = Patterns.of("(जाँच गर्नुहोस्|जानकारी दिनुहोस्|पक्का भइसकेको)");
 
-    private static final java.util.regex.Pattern NE_SENTENCE_END = java.util.regex.Pattern.compile("[?？।.!！]");
+    private static final java.util.regex.Pattern NE_SENTENCE_END = Patterns.of("[?？।.!！]");
 
     static boolean neEmbeddedWh(String src, String surface) {
         int i = src == null || surface == null ? -1 : src.indexOf(surface);
@@ -264,7 +264,7 @@ public final class TranslationValidator {
             // a known place in the output that the source never mentions: hallucinated (ネバダ州シアトル)
             if (!inSrc && tgt.placesAsPlace.contains(place)) issues.add(new Issue(Kind.PLACE_ADDED, true, place));
             // 北ネパール for plain नेपाल: an invented direction
-            java.util.regex.Matcher dir = java.util.regex.Pattern.compile("[北南東西]" + java.util.regex.Pattern.quote(place)).matcher(tgt.originalText);
+            java.util.regex.Matcher dir = Patterns.of("[北南東西]" + java.util.regex.Pattern.quote(place)).matcher(tgt.originalText);
             if (inSrc && dir.find() && !NE_DIRECTION.matcher(src.originalText).find()) issues.add(new Issue(Kind.PLACE_ADDED, true, dir.group()));
         }
         String anto = Traps.antonymSwapped(src.originalText, tgt.originalText, false);

@@ -53,7 +53,7 @@ public final class HintWords {
         for (String f : new String[]{"घण्टी", "घन्टी"}) NE_NOT_BEFORE.put(f, "\\s*थिच");   // to press it: the nurse call
         NE_NOT_BEFORE.put("राउन्ड", "\\s*(?:चरण|मा\\s+सार)");   // the round of a game or of funding
     }
-    private static final Pattern HAN = Pattern.compile("\\p{IsHan}"), HIRAGANA_WORD = Pattern.compile(HIRA + "+"), KATAKANA = Pattern.compile("[\\u30A1-\\u30FAー]");
+    private static final Pattern HAN = Patterns.of("\\p{IsHan}"), HIRAGANA_WORD = Patterns.of(HIRA + "+"), KATAKANA = Patterns.of("[\\u30A1-\\u30FAー]");
 
     private static final class Word {
         final String key, target;
@@ -102,6 +102,8 @@ public final class HintWords {
             if (!key.contains(w.key)) continue;   // cheap test before the regex
             Matcher m = w.in(work);
             if (!m.find()) continue;
+            // 飲まないで、… : "without"; đừng uống is right only for a request (我慢しないで、呼んで is one all the same)
+            if (tgt.equals("vi") && w.form.endsWith("ないで") && !w.form.contains("慢し") && !w.form.contains("まんし") && t.startsWith("、", m.end())) continue;
             at.add(new int[]{m.start(), found.size()});
             String said = t.substring(m.start(), m.end());   //magi.433: as written
             found.add(Glossary.Term.hint(said, tgt.equals("ne") ? NeVerbHint.fit(t, said, w.target) : w.target));
@@ -185,22 +187,22 @@ public final class HintWords {
     static Pattern pattern(String lang, String form) {
         if (lang.equals("ne")) {
             String not = NE_NOT_BEFORE.get(form);
-            return not == null ? Glossary.nepaliWord(form) : Pattern.compile(Glossary.nepaliWord(form).pattern() + "(?!" + not + ")");
+            return not == null ? Glossary.nepaliWord(form) : Patterns.of(Glossary.nepaliWord(form).pattern() + "(?!" + not + ")");
         }
         String q = Pattern.quote(form);
         if (lang.equals("vi")) {
             String not = VI_NOT_BEFORE.get(form.toLowerCase(Locale.ROOT)), prev = VI_NOT_AFTER.get(form.toLowerCase(Locale.ROOT));
             String after = not == null ? "" : "(?!\\s+(?:" + not + ")(?![\\p{L}\\p{M}]))", before = prev == null ? "" : "(?<!(?<![\\p{L}\\p{M}])(?:" + prev + ")\\s)";
-            return Pattern.compile("(?<![\\p{L}\\p{M}])" + before + Pattern.quote(viTone(form)) + "(?![\\p{L}\\p{M}])" + after, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+            return Patterns.of("(?<![\\p{L}\\p{M}])" + before + Pattern.quote(viTone(form)) + "(?![\\p{L}\\p{M}])" + after, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
         }
         String first = form.substring(0, 1), last = form.substring(form.length() - 1);
         String before = HAN.matcher(first).matches() ? "(?:(?<!\\p{IsHan})|(?<=" + TIME + "))" : KATAKANA.matcher(first).matches() ? "(?<![\\u30A1-\\u30FA・ー])" : HIRAGANA_WORD.matcher(form).matches() ? HIRA_BEFORE : "";
         String after = HAN.matcher(form).matches() ? "(?!\\p{IsHan}|" + TITLE + ")" : HAN.matcher(last).matches() ? "(?!\\p{IsHan})" : KATAKANA.matcher(last).matches() ? "(?![\\u30A1-\\u30FA・ー]|" + TITLE + ")" : HIRAGANA_WORD.matcher(form).matches() ? "(?:" + HIRA_AFTER + ")" : "";
-        // 飲まないで(ください) asks not to; 飲まないで寝た is "without drinking"
-        if (form.endsWith("ないで")) after = "(?:ください|下さい|(?=ね|よ|[。！!」]|$))";
+        // 飲まないで(ください) asks not to; 飲まないで寝た is "without drinking", so is 飲まないで、待っていて (NeVerbHint gives नपिईकन)
+        if (form.endsWith("ないで")) after = "(?:ください|下さい|(?=ね|よ|[、。！!」]|$))";
         // ひげを(そる) ends with its particle; a long word is no part of another one, whatever stands beside it (伴うけいれん, 長くしゃっくり, 知らないおじさん)
         else if (HIRAGANA_WORD.matcher(form).matches() && (form.length() > 3 || form.endsWith("を"))) after = "";
         if (HIRAGANA_WORD.matcher(form).matches() && form.length() > 3) before = "";
-        return Pattern.compile(before + q + after);
+        return Patterns.of(before + q + after);
     }
 }

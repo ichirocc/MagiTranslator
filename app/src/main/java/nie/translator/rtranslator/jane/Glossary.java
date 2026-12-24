@@ -21,7 +21,7 @@ public final class Glossary {
     private final Map<String, String> terms = new LinkedHashMap<>();
     private static final String COMPOUND_SUFFIX = "語人製産風式的";
     // a katakana name, possibly with middle dots (ラム・バハドゥル), followed by an honorific
-    static final Pattern KATAKANA_NAME = Pattern.compile("([\\u30A1-\\u30FAー][\\u30A1-\\u30FBー]*[\\u30A1-\\u30FAー])(さん|様|さま|くん|君|ちゃん|氏|先生)");
+    static final Pattern KATAKANA_NAME = Patterns.of("([\\u30A1-\\u30FAー][\\u30A1-\\u30FBー]*[\\u30A1-\\u30FAー])(さん|様|さま|くん|君|ちゃん|氏|先生)");
 
     /** Only facts that are certain; users extend it with a TSV file (ja<TAB>ne per line). */
     public static Glossary withDefaults() {
@@ -346,7 +346,7 @@ public final class Glossary {
     static Pattern jaTerm(String k) {
         Pattern p = JA_TERM_CACHE.get(k);
         if (p == null) {
-            p = Pattern.compile(Pattern.quote(k) + "(?![" + COMPOUND_SUFFIX + "])");
+            p = Patterns.of(Pattern.quote(k) + "(?![" + COMPOUND_SUFFIX + "])");
             JA_TERM_CACHE.put(k, p);
         }
         return p;
@@ -368,7 +368,7 @@ public final class Glossary {
         }
         if (isStem) rx.append("[\\u0900-\\u0963\\u0966-\\u097F]*");
         else rx.append("(?=$|[^\\u0900-\\u0963\\u0966-\\u097F]|").append(NE_CASE_MARKERS).append(")");
-        p = Pattern.compile(rx.toString());
+        p = Patterns.of(rx.toString());
         NE_WORD_CACHE.put(neTerm, p);
         return p;
     }
