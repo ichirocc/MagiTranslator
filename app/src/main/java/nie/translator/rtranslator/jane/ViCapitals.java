@@ -40,8 +40,8 @@ final class ViCapitals {
             + "(?! (?:học|ký|báo|thực|phẩm|thuật|viện|mãn|lệ|hơn|dương|dự|quang|hạnh|danh))");
     private static final Pattern HUE = any(START + "(?<=(?:về|đi|bún bò|miền trung) )(?:huế|nhật|mỹ)" + END + "(?! (?:học|ký|báo|thực|phẩm|thuật|viện|mãn|lệ))");
     private static final Pattern COUNTRY = any(START + "(?:(?<=nước )(?:nhật|mỹ|pháp|đức|nga|hàn|úc|lào|thái)|(?<=người )(?:nhật|việt|mỹ|pháp|đức|nga|hàn|lào|thái|philippines)"
-            + "|(?<=bên )(?:nhật|mỹ|pháp(?! [yl])|đức(?! (?:vua|chúa|cha|mẹ|phật|ngài))|nga|hàn|úc|lào|thái)|(?<=tiếng )(?:nhật|việt|pháp|đức|nga|hàn|trung|lào|thái|tây ban nha"
-            + "|anh(?! (?:ấy|ta|gọi|nói|ho|khóc|la|cười|bước|thở|ngáy|em|trai|đang|đã|bị|vừa|lớn|nhỏ|to|về|đi|đến|ra|vào|mở|đóng|hát|và)" + END + ")))" + END);
+            + "|(?<=bên )(?:nhật|mỹ|pháp(?! [yl])|đức(?! (?:vua|chúa|cha|mẹ|phật|ngài))|nga|hàn|úc|lào|thái)|(?<=tiếng )(?:nhật|việt|pháp|đức|nga|hàn|trung(?! (?:bình|tâm|thực|niên|gian|thu|đoàn|đội))|lào|thái|tây ban nha"
+            + "|anh(?! (?:ấy|ta|gọi|nói|ho|khóc|la|cười|bước|thở|ngáy|rên|hét|kêu|gào|quát|mắng|chửi|rú|nấc|hắt|khò|gõ|đập|chạy|em|trai|đang|đã|bị|vừa|lớn|nhỏ|to|về|đi|đến|ra|vào|mở|đóng|hát|và)" + END + ")))" + END);
 
     private static final String TITLE = "(?:anh|chị|cô|chú|bác|ông|bà|cậu|dì|cụ|bé|bạn|em|bác sĩ|y tá|điều dưỡng|hộ lý)";
     /** what is said of a person only */
@@ -55,16 +55,22 @@ final class ViCapitals {
     private static final String[][] WITH = {
             {"mai", "ơi|đang|đã|vừa|bị|bảo|vẫn|quê"}, {"toàn", "ơi|đang|đã|sẽ|vừa"}, {"như", "ơi|sẽ|nghỉ|trực"}, {"bảo", "ơi"}, {"khoa", "ơi|đang|đã|sẽ|vừa|bị|bảo|nói|nhờ|gọi|hỏi|nghỉ"},
             {"trang", SAID.replace("|bị|", "|") + WAYS + "|bị (?:ngã|té|sốt|đau|ốm|ho|bệnh|cảm|mệt|chóng|trượt|bỏng|thương|gãy|tiêu|nôn|táo|khó|dị|sưng|chảy|đứt|covid|cúm)"},
-            {"đông", SURE + "|muốn|cần|ở|là|và|với|ăn|uống|ngủ|nằm|ngồi|đi|về|đến|không|chưa|cũng"}, {"(?<!(?:bác|chú) )tài", SURE}, {"long", SURE + "|đi|đến|ở|là|và|với|muốn|cần|lái|làm|ăn|uống|ngủ|nằm|ngồi|cho|giúp|đưa|mang|lấy|nhé|ạ"},
+            {"đông", SURE + "|muốn|cần|ở|là|và|với|ăn|uống|ngủ|nằm|ngồi|đi|về|đến|không|chưa|cũng"},
+            // da chị hồng lên, má em hồng ra: the skin gets pink
+            {"(?<!(?:da|má|mặt|môi|mắt|mũi|tay) (?:anh|chị|em|cô|chú|bác|bé|bà|ông|cụ|bạn|cậu|dì) )hồng", (SAID + WAYS).replace("|ra|", "|").replace("|lên|", "|").replace("|đi|", "|").replace("|lại|", "|") + "|đi (?:làm|chợ|học|đâu|về|ngủ|ăn|vệ|tắm|khám|chơi|mua)", CLOSED},
+            {"(?<!(?:bác|chú) )tài", SURE}, {"long", SURE + "|đi|đến|ở|là|và|với|muốn|cần|lái|làm|ăn|uống|ngủ|nằm|ngồi|cho|giúp|đưa|mang|lấy|nhé|ạ"},
             {"(?<!chú )tâm", SAID}, {"thu(?! dọn)", SAID, CLOSED}, {"(?:thái|thoa|thuận|lâm|tiến|sơn)", SAID, CLOSED}};
     /** also ordinary words, right after a title too: hùng (anh hùng = a hero), hiền = gentle, tiên = a fairy, thắng = to win */
     private static final Set<String> WORDS_TOO = new HashSet<>(Arrays.asList("hoàng", "hiền", "hoài", "hòa", "hoà", "ly", "mạnh", "mỹ", "nhàn", "thắng", "thơ", "thư", "thương", "tiên", "chi", "chung", "công", "đạt", "danh",
             "nghĩa", "thành", "quốc", "nam"));
-    private static final Set<String> APART = new HashSet<>(Arrays.asList("anh", "ánh", "tài", "đông", "mai", "toàn", "như", "bảo", "khoa", "trang", "long", "tâm", "thu", "thái", "thoa", "thuận", "lâm", "tiến", "sơn", "hùng"));
+    private static final Set<String> APART = new HashSet<>(Arrays.asList("anh", "ánh", "tài", "đông", "mai", "toàn", "như", "bảo", "khoa", "trang", "long", "tâm", "thu", "thái", "thoa", "thuận", "lâm", "tiến", "sơn", "hùng", "hồng"));
     /** two names that are one word together: hạnh phúc = happy */
     private static final String ONE_WORD = "(?!(?:hạnh phúc|chung th[ủu][ỷy]|thanh bình|h[oò][àa] bình|bình (?:minh|an)|hiếu thảo|vinh quang|vinh hạnh|quang vinh|đức hạnh|trung hậu|thanh xuân|thanh minh|kiên cường|trang trí|hân hạnh|kim (?:chi|tiêm|khâu|chỉ|truyền)|ngọc trai)" + END + ")";
     private static final String ME = "(?:tôi|em|cháu|con|mình|anh|chị|cô|chú|bác|ông|bà)";
-    private static final String NOT_A_NAME = "(?!(?:là|gì|chi|ai|nào|đó|này|kia|rồi|gọi|thật|thuốc|của|không|cái|con|người|một|bác|anh|chị|ông|bà|cô|em)" + END + ")";
+    /** not a name either: tôi tên là y tá trưởng, tên em là học sinh */
+    private static final String A_ROLE = "(?!(?:y tá|bác sĩ|bác sỹ|điều dưỡng|hộ lý|học sinh|sinh viên|học viên|bệnh nhân|giáo viên|nhân viên|công nhân|kỹ sư|thực tập|du học|giám đốc|quản lý|trưởng|phó|khách|chủ|lễ tân|đầu bếp|tài xế|phiên dịch|thư ký|kế toán|bảo vệ|nông dân|nội trợ|dược sĩ|nha sĩ|ca sĩ|"
+            + "vợ|chồng|bố|mẹ|cha|má|bạn|cháu|mình|tôi|chưa|chắc|sai|đúng|tiếng)" + END + ")";
+    private static final String NOT_A_NAME = A_ROLE + "(?!(?:là|gì|chi|ai|nào|đó|này|kia|rồi|gọi|thật|thuốc|của|không|cái|con|người|một|bác|anh|chị|ông|bà|cô|em)" + END + ")";
     private static final String BEHIND_NAME = "(?=\\s*(?:$|[,.;:!?…])| (?:ạ|và|năm nay|quê|đến từ|từ|ở|làm|rất|hôm nay|sẽ là|mới đến|đúng không|phải không|nhé)" + END + ")";
     private static final Pattern OWN_NAME = any(START + "(?:" + ME + " tên là|tên " + ME + " là) (?<name>" + NOT_A_NAME + "\\p{L}+(?: (?!(?:ạ|và|năm|quê|đến|từ|ở|làm|rất|hôm|sẽ|mới|đúng|phải|thay|đi|nhé|có)" + END + ")\\p{L}+){0,3})" + BEHIND_NAME);
     private static volatile Pattern[] names;
@@ -106,15 +112,16 @@ final class ViCapitals {
         List<Pattern> l = new ArrayList<>();
         l.add(any(titled + ONE_WORD + "(?:(?:" + all + ") )?(?:" + String.join("|", plain) + "))(?:(?= (?:" + SAID + WAYS + ")" + END + ")|" + CLOSED + ")"));
         l.add(any(titled + "(?:" + String.join("|", words) + "))(?= (?:" + SURE + ")" + END + ")"));
-        l.add(any(START + "(?:anh|chú|bác|ông|em|cậu) (?<name>nam)(?:(?= (?:" + SAID + WAYS + ")" + END + ")|" + CLOSED + ")"));
+        l.add(any(START + "(?:anh|chú|bác|ông|em|cậu) (?<name>nam)(?! (?:hay|hoặc|hoặc là|hay là|và|với) (?:là )?(?:nữ|gái|con gái)" + END + ")(?:(?= (?:" + SAID + WAYS + ")" + END + ")|" + CLOSED + ")"));
+        l.add(any(titled + "(?:" + all + ") hồng)(?:(?= (?:" + SAID + WAYS + ")" + END + ")|" + CLOSED + ")"));   // chị thúy hồng: two parts, always a name
         for (String[] w : WITH) l.add(any(titled + w[0] + ")(?:(?= (?:" + w[1] + ")" + END + ")" + (w.length > 2 ? "|" + w[2] : "") + ")"));
         // call Mr Hùng, ask Mr Nam; not see you tomorrow (gặp chị mai)
-        l.add(any(START + "(?:gọi|gặp|hỏi|nhờ|báo|cho|với|đợi|chờ) (?:anh|chị|cô|chú|bác|ông|bà|cậu|dì|em) (?<name>(?:hùng|long|nam|hoàng|thành|đạt|quốc|công|đông|nghĩa|mạnh|thắng|h[oò][àa]|trang|toàn|tâm))(?:" + CLOSED + "|(?= (?:" + SAID + "|đưa|đến|vào|cho|qua|sang)" + END + "))"));
+        l.add(any(START + "(?:gọi|gặp|hỏi|nhờ|báo|cho|với|đợi|chờ) (?:anh|chị|cô|chú|bác|ông|bà|cậu|dì|em) (?<name>(?:hùng|long|nam(?! (?:hay|hoặc|và) (?:nữ|gái))|hoàng|thành|đạt|quốc|công|đông|nghĩa|mạnh|thắng|h[oò][àa]|trang|toàn|tâm))(?:" + CLOSED + "|(?= (?:" + SAID + "|đưa|đến|vào|cho|qua|sang)" + END + "))"));
         l.add(any(START + "(?<!(?:những|các|một|siêu|vị|là|như|người|nữ) )anh (?<name>hùng)(?= (?:" + SURE + ")" + END + ")"));
         every.remove("tài");
         l.add(any(START + "(?<!thần )(?<name>" + String.join("|", every) + "|(?<!(?:bác|chú) )tài)(?= ơi" + END + ")"));
         l.add(any(START + "(?<name>(?:nguyễn|(?:trần|lê|phạm|phan|đặng|bùi|đỗ|hoàng|huỳnh|vũ|võ|ngô|hồ|dương|đinh|đoàn|trương|trịnh|đào)(?= (?:thị|văn) ))(?: (?:thị|văn) (?!(?:trường|phòng|xã|trấn)" + END + ")\\p{L}+)?(?: (?:" + all + ")" + END + "){0,2})" + END));
-        l.add(any(START + ME + " là (?<name>(?:" + String.join("|", plain) + "|trang|long|sơn|thu|thái|thư|mai|tâm))" + CLOSED));
+        l.add(any(START + ME + " là (?<name>(?:" + String.join("|", plain) + "|trang|long|sơn|thu|thái|thư|mai|tâm|hồng))" + CLOSED));
         return names = l.toArray(new Pattern[0]);
     }
 

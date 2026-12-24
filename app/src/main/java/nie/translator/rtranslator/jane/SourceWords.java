@@ -107,6 +107,16 @@ final class SourceWords {
             {Pattern.compile("私は違うと思います(?!か)"), "私はそうは思いません"},
             // 三人兄弟です: "I am three children" (Nepali)
             {Pattern.compile("(?<=^|[。、！？!?\\s])(?:(?:私|僕|俺|うち)[はも])?([2-9２-９二三四五六七八九])人(兄弟|姉妹|きょうだい)(?=です(?!か)|なん(?!ですか)|だ)"), "$2は私を入れて$1人"},
+            // ですね。/ ですよね！ at the start (one utterance in seventy): "isn't it?" (Vietnamese)
+            {Pattern.compile("^(?=です(?:ね|よね)[ー～〜。！!、])"), "そう"},
+            // 一緒ですね。私も毎日食べています: the same as I, not "we are together"
+            {Pattern.compile("^一緒(?=ですね[ー～〜。！!、])"), "同じ"},
+            // うわー大変ですね, おー釣りですか: an interjection run into the word after it; "damn", "change" (the money)
+            {Pattern.compile("^(おー+|へー+|うわー+|わー+|えー+|あー+)(?=[\\p{IsHan}\\p{IsKatakana}&&[^ー]])"), "$1、"},
+            // それで持ちますか？: "will you hold it?"; not 駅まで持ちますか (shall I carry it?)
+            {Pattern.compile("(?<=(?:なし|それ|これ|だけ)で|(?:昼|朝|夜|夕方|晩|明日|あした|今日|週末|夕食|昼食|[0-9]時)まで)持ちますか"), "大丈夫ですか"},
+            // 家で寝ています。そちらは？: "where are you?"; the same as あなたは？, which has a hint in FixedTerms
+            {Pattern.compile("(?<=[。、！？!?…])(\\s?(?:ちなみに、?)?)(?:そちら|そっち)は(?=？$)"), "$1あなたは"},
             // --- everyday talk
     };
 

@@ -70,7 +70,10 @@ public final class FixedTerms {
     private static final String LEAVES = "(?![^.!?]*,? (?:chị|anh|cô|chú|bác) (?:sẽ |còn |phải )?(?:làm|ở lại|trực|lo|dọn|trông|coi)(?![^.!?]*(?:giúp|hộ|cho) (?:em|cháu|con|tôi)))(?=(?: (?:đây|luôn|nhé|nha|nhá|ạ|nghen))*\\s*(?:[.!…,]|$))";
     private static final String BEFORE_BOSS = "आज|हिजो|भोलि|अहिले|अनि|र|तर|मैले|हामीले|म|हामी|हाम्रो|मेरो|तपाईंको|त्यो|यो|कि|पनि|बिहान|बेलुका|राति|अब|हाम्रा|तपाईंले|नयाँ|कुरा|अर्को|सबै",
             BEFORE_VERB = "(?:आज|हिजो|भोलि|पर्सि|अहिले|बिहान|बेलुका|राति|कहिले|कहाँ|कति|बजे|किन|पनि|त|घर|बिरामी|एकछिन|ढिलो|छिटो|सँगै|मलाई|हामीलाई|काम|फोन|[०-९0-9]+|[\\u0900-\\u097F]+मा)";
-    private static final String BITTEN = "(?:か|噛|咬)まれ(?:ました|た|て)", DOG = "(?<=(?:犬|イヌ)に[^。、]{0,10})", CAT = "(?<=(?:猫|ネコ)に[^。、]{0,10})",
+    /** a question about what somebody has done before: …たことがありますか？ */
+    private static final String EVER = "(?=(?:が|は|って)?(?:ありますか|あるんですか|ございますか|(?:あります|ある)？))";
+    private static final String BITTEN = "(?:か|噛|咬)まれ(?:ました|た|て)", NEVER_BITTEN = "(?:か|噛|咬)まれ(?:て(?=い?(?:ない|ませ))|た(?=こと))",
+            DOG = "(?<=(?:犬|イヌ)に[^。、]{0,10})", CAT = "(?<=(?:猫|ネコ)に[^。、]{0,10})",
             SNAKE = "(?<=(?:蛇|ヘビ|へび)に[^。、]{0,10})", TAY = "(?<!\\p{L})[Tt]ay(?!\\p{L})",
             CASE = "(?=(?:मा|को|का|की|ले|लाई|सँग)?(?![\\u0900-\\u0963\\u0966-\\u097F]))",
             BITER = "(?<=(?:कुकुर|बिरालो|साँप|सर्प|मुसा|बाँदर)(?:ले|हरूले)[^।]{0,24}\\s)", REST = "[^\\s।,?!]*",
@@ -164,7 +167,10 @@ public final class FixedTerms {
             new Rule("vi", "ja", "(?<=" + TAY + "[^.]{0,30})(?:bị )?chuột rút(?!\\p{L})|(?<!\\p{L})(?:[Bb]ị )?chuột rút(?=[^.]{0,20}" + TAY + ")", "手がつる"),
             new Rule("ja", "ne", "(?<=首を|足を|指を)くじ(?:きました|いた|いて)", "मर्कियो"),
             new Rule("ja", "vi", "(?<=足を|首を|指を)(?:ひね|捻)(?:りました|った)", "bị trẹo"),
-            new Rule("ja", "ne", BITTEN, "टोक्यो", CHEWED), new Rule("ja", "vi", DOG + BITTEN, "bị chó cắn", "唇|舌"),
+            // そうなんですよ！ at the start: yes, that's right; it came out as "is that so?". Not そうなんですね, which asks that
+            new Rule("ja", "ne", "(?<=^|^(?:はい|ええ|うん|いや)、)そうなんです(?:よね|よ(?!ね))?(?=[ー～〜。！!、]|$)", "हो नि"),
+            new Rule("ja", "ne", "(?<=(?:バンド|グループ|ユニット|コンビ|アイドル|チーム|会社|組合|国会|議会)[^。、]{0,12})解散", "विघटन", "警察|警官|群衆|デモ|集会"),
+            new Rule("ja", "ne", "(?!" + NEVER_BITTEN + ")" + BITTEN, "टोक्यो", CHEWED), new Rule("ja", "ne", NEVER_BITTEN, "टोकेको", CHEWED), new Rule("ja", "vi", DOG + BITTEN, "bị chó cắn", "唇|舌"),
             new Rule("ja", "vi", CAT + BITTEN, "bị mèo cắn", "唇|舌"), new Rule("ja", "vi", SNAKE + BITTEN, "bị rắn cắn", "唇|舌"),
             new Rule("ja", "vi", BITTEN, "bị cắn", CHEWED + "|(?:犬|イヌ|猫|ネコ|蛇|ヘビ|へび)に"),
             new Rule("ne", "ja", BITER + "टोकेर", "かまれて"), new Rule("ne", "ja", BITER + "टोक(?:्यो|ेको|ेछ|ेका)" + REST, "かまれた"),
@@ -207,6 +213,10 @@ public final class FixedTerms {
             new Rule("ja", "ne", "(?:痩|や)せ(?=てい|てる|てて|てた)", "दुब्लो"),
             // 海外に行ったことがありません: "I never know" (a word that does not exist); 朝ご飯は食べません: "you do not eat", "need not eat"
             new Rule("ja", "ne", "行った(?:こと|事)[がはも]?(?:ありません|ない|無い)(?!か)", "कहिल्यै गएको छैन"), new Rule("ja", "ne", "食べ(?:ません(?!か|でし)|ない(?=です(?!か|ね)))", "खाँदिनँ"),
+            // 私は元気ですが、あなたは？: "where are you?". The mark belongs to the hint, which is not followed without it. After a full stop: JaSubject.withoutBack
+            new Rule("ja", "ne", "(?<=、)(?:あなた|そちら|そっち)は？$", "तपाईं नि?"),
+            // 海外に行ったことがありますか？: "have you not been abroad?"
+            new Rule("ja", "ne", "行(?:った|かれた)こと" + EVER, "जानुभएको"), new Rule("ja", "ne", "入院(?:した|された)こと" + EVER, "भर्ना हुनुभएको"),
             // 実家は遠いです: the house of one's parents, not "my house"
             new Rule("ja", "ne", "実家(?!の(?:お?(?:母|父|兄|姉|弟|妹)|両?親|祖[父母]))", "आमाबाबुको घर"),
             // きのこ: not 手続きのこと, そのときのこと

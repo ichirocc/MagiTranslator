@@ -134,6 +134,14 @@ public class PlamoTest {
             check(last.contains("大丈夫です、必要ありません。"), "a question from the phrase book is the question a short answer is read against");
         }
 
+        // 元気です。あなたは？: the model translates the rest alone, "and you?" is written after its answer
+        Fake fy = new Fake("म ठीक छु।", "ए।");
+        PlamoTranslator ty = new PlamoTranslator(fy, Glossary.withDefaults());
+        JaNeTranslator.Result ry = ty.translate("元気です。あなたは？", "ja", "ne");
+        check(ry.text.equals("म ठीक छु। तपाईं नि?") && !fy.prompts.get(0).contains("あなたは"), "the question back at the end: " + ry.text);
+        ty.translate("昨日は雨でした。", "ja", "ne");
+        check(fy.prompts.get(1).contains("元気です。あなたは？") && fy.prompts.get(1).contains("म ठीक छु। तपाईं नि?"), "the history keeps what was said, and the whole answer");
+
         // a translation with a hard problem is retried without history and is not remembered
         Fake bad = new Fake("हो।", "म ३ बजे आउँछु।", "म ३ बजे आउँछु।");   // 2時 -> 3, with and without history
         PlamoTranslator tb = new PlamoTranslator(bad, Glossary.withDefaults());

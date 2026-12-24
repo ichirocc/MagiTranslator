@@ -52,8 +52,8 @@ final class NeStops {
     // repeats itself. So from this many words on every finite verb is a stop, unless the next word belongs to it or a piece gets too short to be read alone
     private static final int LONG = 22, SHORTEST = 3;
     private static final Pattern FINITE = Pattern.compile("छ|छन्|छिन्|छैन|छैनन्|छु|छौ|छौँ|छौं|हो|होइन|हैन|हुन्|होइनन्|हुँ|हौं|हौँ|थियो|थिए|थिइन्|थिएन|थिएनन्|थिएँ|भयो|भएन|भएँ|गएन|गएँ|गयो|आयो|आएँ|रह्यो|गरिन्"
-            + "|" + D + "+(?:्छ|न्छ|ँछ|ंछ|्दछ|्छन्|न्छन्|ँछन्|ंछन्|्दछन्|दैछ|दैछन्|्छु|न्छु|ँछु|ंछु|दैछु|्छौ|न्छौ|दैन|दैनन्|्दिन|ँदिन|ंदिन|्यो|्\\u200d?यो|ियो|इयो|थ्यो|न्थे|थिइन्"
-            + "|नेछ|नेछन्|नेछु|[एे]छ|[एे]नन्|रेन|गेन|(?:ा|ि)एन|इनँ|िनँ|(?:र|ल|िद|इद|ख|स|ठ|ढ)ें|(?:र|ल|ख|स|ठ|ढ)ेँ|ाएँ|िएँ|न्थे[ँं]|(?:छ|्\\u200d?य|न्थ|नेछ|नेछैन)ौ[ँं]|[ािो]औ[ँं]|(?:ौ[ँं]|ुँ)ला"
+            + "|" + D + "+(?:्छ|न्छ|ँछ|ंछ|्दछ|्छन्|न्छन्|ँछन्|ंछन्|्दछन्|दैछ|दैछन्|्छु|न्छु|ँछु|ंछु|दैछु|्छौ|न्छौ|दैन|दैनन्|्दिन|ँदिन|ंदिन|्यो|्\\u200d?यो|ियो|इयो|थ्यो|्थे|थिइन्"
+            + "|नेछ|नेछन्|नेछु|[एे]छ|[एे]नन्|रेन|गेन|(?:ा|ि)एन|इनँ|िनँ|(?:र|ल|िद|इद|ख|स|ठ|ढ)ें|(?:र|ल|ख|स|ठ|ढ)ेँ|ाएँ|िएँ|्थे[ँं]|(?:छ|्\\u200d?य|न्थ|नेछ|नेछैन)ौ[ँं]|[ािो]औ[ँं]|(?:ौ[ँं]|ुँ)ला"
             + "|नु(?:होस्?|भयो|हुन्छ|हुन्न|भएन|पर्छ|पर्दछ|पर्यो|पर्\\u200dयो))|" + D + "*(?:गर|हेर|बस|राख|उठ|सोध|भन|बोल|खेल|मिल)ौ[ँं]");
     private static final Pattern NO_VERB = Pattern.compile("यो|त्यो|रेडियो|भिडियो|अडियो|स्टुडियो|हरियो|बलियो|पोलियो|सजिलो|टोकियो|\\S*क्यो");
     // गर्नुहोस् है, आउनुहुन्छ रे, गर्नुहोस् न: the stop comes after it. But खाना खानुहुन्छ न पानी पिउनुहुन्छ: neither ... nor
@@ -67,6 +67,10 @@ final class NeStops {
     // मलाई थाहा छ, मलाई लाग्छ, डाक्टरले भन्नुभयो: what is known or said comes after it
     private static final Pattern OBJECT_FOLLOWS = Pattern.compile(A + "(?:(?:साढे|साँढे|सवा|पौने|\\S+(?:लाई|बाट|देखि))\\s+छ|(?:मलाई|हामीलाई|तपाईंलाई)\\s+(?:\\S+\\s+)?(?:थाहा|आशा|विश्वास|बिश्वास|पक्का|याद|शंका|लाग्)\\S*(?:\\s+\\S+)?"
             + "|(?:म|हामी|मैले|उहाँले|डाक्टरले|उसले|उनले)\\s+(?:सोच|सम्झ|भन)\\S*(?:\\s+(?:छ|छु|छन्|छैन|थियो|थिए|थिएँ))?|एकै?\\s+छिन्)$");
+
+    // कति वर्ष भयो जापानमा बस्नुभएको: what has lasted so long comes after it; not काम थालेको दुई वर्ष भयो, a sentence of its own
+    private static final Pattern SO_LONG = Pattern.compile("(?:वर्ष|बर्ष|साल|महिना|हप्ता|दिन|घण्टा|घन्टा|मिनेट|बेर|समय)(?:\\s+(?:जति|पनि|नै|मात्र))?\\s+(?:भयो|भइसक्यो)$");
+    private static final Pattern LASTED = Pattern.compile("^(?:\\S+\\s+){0,4}\\S*(?:एको|ेको|एकी|ेकी|एका|ेका)(?!\\S)(?!\\s+(?:छ|छु|छौ|छन्|छैन|थिय|थिए|हो|हुँ|हुन्|रहेछ|(?:\\S+\\s+){0,3}(?:वर्ष|बर्ष|साल|महिना|हप्ता|दिन|घण्टा|घन्टा|मिनेट)\\s+(?:\\S+\\s+)?भ))");
 
     /** the sentences of {@code ne}, a text without any mark */
     static List<String> split(String ne) {
@@ -95,6 +99,7 @@ final class NeStops {
         if (verb > 0 && w[verb - 1].equals("कि")) return false;   // लागेको छ कि छैन जाँच गर्नुहोस्: whether or not
         for (int k = verb - 1; k >= from && !FINITE.matcher(w[k]).matches(); k--) if (w[k].equals("जब") || w[k].equals("यदि")) return false;   // जब मास्क भिज्छ: when it gets wet
         String said = words(w, from, i + 1), next = words(w, i + 1, Math.min(w.length, i + 5));
+        if (SO_LONG.matcher(said).find() && LASTED.matcher(words(w, i + 1, Math.min(w.length, i + 12))).find()) return false;
         return !OBJECT_FOLLOWS.matcher(said).find() && !(ASKS.matcher(said).find() && ASKED.matcher(next).find()) && !(WHICH.matcher(said).find() && THAT_ONE.matcher(next).find());
     }
 

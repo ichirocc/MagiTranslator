@@ -16,6 +16,8 @@ import java.util.Set;
  */
 public final class PhraseBook {
     private final Map<String, String> jaNe = new HashMap<>();
+    /** by the usual spelling ({@link #phraseKey}); asked after {@link #jaNe}, so 可愛いです and かわいいです may both have their own line */
+    private final Map<String, String> jaNeUsual = new HashMap<>();
     private final Map<String, String> neJa = new HashMap<>();
     private final Set<String> ambiguousNe = new HashSet<>();
 
@@ -40,7 +42,10 @@ public final class PhraseBook {
         if (example) synchronized (pairs) { pairs.add(new Object[]{ja.trim(), ne.trim(), jaToNeOnly, neToJaOnly}); }
         examples = null;
         jaShare.clear();
-        if (!neToJaOnly) jaNe.putIfAbsent(phraseKey(ja), ne.trim());
+        if (!neToJaOnly) {
+            jaNe.putIfAbsent(kj, ne.trim());
+            jaNeUsual.putIfAbsent(phraseKey(ja), ne.trim());
+        }
         if (ambiguousNe.contains(kn)) return;
         //a ja>ne line is not read back itself, but it still counts as a second Japanese reading of this Nepali:
         //either order (one-way line first or last), the Nepali is then ambiguous and not used for ne -> ja
@@ -92,7 +97,8 @@ public final class PhraseBook {
     }
 
     private String entryJaNe(String ja) {
-        String v = jaNe.get(phraseKey(ja));
+        String v = jaNe.get(keyJa(ja));
+        if (v == null) v = jaNeUsual.get(phraseKey(ja));
         if (v != null) return questionGuard(ja, v, true);
         return fallback == null ? null : fallback.entryJaNe(ja);
     }

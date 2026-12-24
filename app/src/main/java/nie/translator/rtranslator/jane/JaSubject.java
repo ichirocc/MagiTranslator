@@ -23,8 +23,10 @@ final class JaSubject {
     private static final Pattern SOMEBODY = Pattern.compile("私|わたし|あたし|僕|ぼく|俺|おれ|自分|我々|われわれ|我が|弊社|当社|うち(?=は|が|も|の)|あなた|お前|" + PERSON + "(?:たち|達|ら)?(?:は|が|も|って|、|こそ|だけ)");
     private static final Pattern SOMEONE_ELSE = Pattern.compile("あなた|お前|" + PERSON + "(?:たち|達|ら)?(?:は|が|も|って|、|こそ|だけ)");
     private static final Pattern OTHERS = Pattern.compile(PERSON);
+    /** the question is about somebody: 田中さんは何を食べましたか？, お子さんはもう寝ましたか？ (his name may be the listener's own: then the sentence stays as it is) */
+    private static final Pattern ASKED_ABOUT = Pattern.compile(PERSON + "(?:たち|達|ら)?(?:は|が|も|って|、|こそ|だけ|の(?:具合|調子|体調|様子|容体|容態))");
     /** the words before the sentence proper: はい、 / いえ、 / そうですね。 / もうご覧になったとは思うんですが、 */
-    private static final Pattern LEAD = Pattern.compile("^(?:(?:はい|いいえ|いえいえ|いえ|いやいや|いや|うんうん|うん|ううん|ええ|えっと|え|あの|あらあら|あら|ああ|あっ|あ|おお|おっ|お|わあ|わぁ|へえ|へぇ|まあ|もちろん|実は|じつは|でも|だけど|だから|それで|あと|ちなみに|そうです|そうですね|そうなんですね|そうなんですよ|そうなんですか|(?:です|だ)よね|それから|そして|あとは|やっぱり|やはり|なるほど|確かに|たしかに|そうだな|うーん|んー?)"
+    private static final Pattern LEAD = Pattern.compile("^(?:(?:はい|いいえ|いえいえ|いえ|いやいや|いや|うんうん|うん|ううん|ええ|えっと|え|あの|あらあら|あら|ああ|あっ|あ|おお|おっ|お|わあ|わぁ|へえ|へぇ|まあ|もちろん|実は|じつは|でも|だけど|だから|それで|あと|ちなみに|そう(?:なん)?(?:です|だ)(?:よね|よ|ね|か)?|(?:です|だ)よね|それから|そして|あとは|やっぱり|やはり|なるほど|確かに|たしかに|そうだな|うーん|んー?)"
             + "[ー～〜~っぁあ]*[、，,。！!…\\s]+|(?:はい|いいえ|いえ|うん|もちろん|実は|でも|確かに|たしかに)(?=[\\p{IsHan}\\p{IsKatakana}])"
             + "|(?:でも(?!い[いか])|それから|そして|あとは|(?:です|だ)よね[ー～〜]+|いや[ー～〜]+)"
             // もうご覧になったとは思うんですが、: this part is about the listener
@@ -46,17 +48,26 @@ final class JaSubject {
             + ")(?:ます|ました|ません|ませんでした|たいです|たい)"
             + "|(?:(?:食べ|寝|起き|見|観|着|始め|続け|やめ|辞め|出かけ|でかけ|済ませ|忘れ|覚え|借り)て|(?:飲ん|読ん|休ん|住ん|遊ん|頼ん|楽しん|泳い)で|(?:書い|聞い|聴い|歩い|働い|弾い|行っ|磨い|買っ|会っ|使っ|習っ|歌っ|飼っ|通っ|洗っ|もらっ|作っ|帰っ|走っ|撮っ|乗っ|踊っ|やっ|頑張っ|こもっ|泊まっ|過ごし|話し|出し|探し"
             + "|(?:" + NOUNS + ")(?:を|は|も)?し|(?<=[をはもにで日回])し)て)(?:い)?(?:ます|ました|ません|ませんでした|る|た|ない|なかった)"
+            + "|(?:(?:食べ|寝|起き|見|観|着|出かけ|でかけ|忘れ|覚え|食べられ|見られ|弾け|行け|飲め|読め|話せ|泳げ|作れ|乗れ|使え|歌え)|(?:飲|読|休|住|遊|頼|楽し)ま|(?:書|聞|聴|歩|泳|働|弾|行|動|磨)か|(?:買|会|使|習|歌|飼|通|洗|もら)わ"
+            + "|(?:作|帰|走|撮|乗|踊|や|頑張|戻|泊ま|入|座|釣|登)ら|(?:過ご|話|出|探)さ|(?:" + NOUNS + ")(?:を|は|も)?し|(?<=[をはもにで日回])し|(?<=全然|全く|まったく|ほとんど|あまり|あんまり|めったに|滅多に)し)な(?:い|かった)(?:ん)?です"
             + "|(?:食べ|寝|起き|見|観|出かけ|済ませ|忘れ|行っ|買っ|会っ|使っ|習っ|作っ|帰っ|走っ|撮っ|乗っ|やっ|泊まっ|過ごし|話し|(?:" + NOUNS + ")(?:を|は|も)?し)た|(?:飲ん|読ん|休ん|遊ん)だ)" + END);
     /** said by somebody else, done for or to somebody, a guess */
-    private static final Pattern NOT_MINE = Pattern.compile("^(?:なの)?かな|くれ|くださ|下さ|いただけ|もらえ|られま|されま|られて|されて|らしい|みたい|そうです(?=よ|[。！!]|$)|でしょ|だろ|かも|って言|と言|んですか|ますか|ですか|ましたか|ましょう|[？?]");
+    private static final Pattern NOT_MINE = Pattern.compile("^(?:なの)?かな|くれ|くださ|下さ|いただけ|もらえ|られま|されま|られて|されて|らしい|みたい|(?<!^)そうです(?=よ|[。！!]|$)|でしょ|だろ|かも|って言|と言|んですか|ますか|ですか|ましたか|ましょう|[？?]");
     /** as a newspaper writes: 国連はその国を非難したことがある */
     private static final Pattern WRITTEN = Pattern.compile("(?<![でにとらま])は[^。]*[をと][^。]*(?:(?:こと|事)(?:が|は|も)?(?:ある|ない|あった|なかった)|(?:好き|嫌い|苦手)だ(?:った)?)。?\\s*$");
     private static final Pattern SUBJECT = Pattern.compile("が(?![、。！!…\\s]|$)|(?:犬|猫|ペット|鳥)(?:は|も)");
 
+    /** 6時ごろ起きますかね: what one does, said softly */
+    private static final Pattern SOFTLY = Pattern.compile("(?<=ます)かね(?=[ー～〜。！!…\\s]*$)");
+
+    /** 元気です。あなたは？: the question back at the end (one utterance in 500 of everyday talk) */
+    private static final Pattern BACK = Pattern.compile("(?<=[。！？!?…])\\s?(?:ちなみに、?)?(?:あなた|そちら|そっち)は？$");
+    static final String AND_YOU = "तपाईं नि?";
+
     // the question in Nepali: to the listener, or an honorific verb and nobody named
     private static final Pattern TO_YOU = Pattern.compile("तपाईं|तपाई|तपाइँ|हजुर(?!आमा|बा|बु)|तिमी|तिम्रो");
     private static final Pattern HONORIFIC = Pattern.compile("नु(?:हुन्छ|हुन्न|भयो|भएको|भएन|हुन्थ्यो|हुनेछ|भएर)");
-    private static final Pattern OF_OTHERS = Pattern.compile("उहाँ|वहाँ|उनी|उनले|उनको|उनलाई|यिनी|बिरामी|छोरा|छोरी|श्रीमान|श्रीमती|बुवा|बुबा|आमा|दाजु|दाइ|दाई|भाइ|दिदी|बहिनी|साथी|डाक्टर|नर्स|मान्छे|मानिस|बच्चा|परिवार|कसले|कसलाई|जना|सान|जी(?=\\s|ले|लाई)|हरू");
+    private static final Pattern OF_OTHERS = Pattern.compile("उहाँ|वहाँ|उनी|उनले|उनको|उनलाई|यिनी|बिरामी|छोरा|छोरी|श्रीमान|श्रीमती|बुवा|बुबा|आमा|दाजु|दाइ|दाई|भाइ|दिदी|बहिनी|साथी|डाक्टर|नर्स|मान्छे|मानिस|बच्चा|परिवार|कसले|कसलाई|जना|सान(?=ले|लाई|को|[^\\u0900-\\u097F]|$)|जी(?=\\s|ले|लाई)|हरू");
 
     /**
      * {@code ja} for the model. {@code q}: the Japanese of the question the other speaker just asked, or null; {@code turns}: the conversation,
@@ -70,18 +81,28 @@ final class JaSubject {
         if (q != null) {
             if (n < 0 || !turns.get(n)[0].equals(q)) return ja;   // the question was not kept: whom it asked about is not known
             String ne = turns.get(n)[1];
+            if (ASKED_ABOUT.matcher(q).find()) return ja;
             if (OF_OTHERS.matcher(ne).find() || !TO_YOU.matcher(ne).find() && (others || !HONORIFIC.matcher(ne).find())) return ja;
         } else if (others) return ja;
         int from = 0;
         for (String s : ja.split("(?<=[。！!？?])")) {
-            if (says(s, q != null)) {
-                Matcher lead = LEAD.matcher(s);
-                int at = from + (lead.find() ? lead.end() : 0);
-                return ja.substring(0, at) + "私は" + ja.substring(at);
+            String said = q == null ? s : SOFTLY.matcher(s).replaceFirst("ね");
+            if (says(said, q != null)) {
+                Matcher lead = LEAD.matcher(said);
+                int at = lead.find() ? lead.end() : 0;
+                return ja.substring(0, from) + said.substring(0, at) + "私は" + said.substring(at) + ja.substring(from + s.length());
             }
             from += s.length();
         }
         return ja;
+    }
+
+    /**
+     * {@code ja} without the question back at its end. The model read 元気です。あなたは？ as "where are you?", "who are you?" (half of 14 answers); with
+     * a hint it sometimes left the question out. So it translates the rest alone, and {@link #AND_YOU} is written after its answer.
+     */
+    static String withoutBack(String ja) {
+        return Boolean.parseBoolean(System.getProperty("jane.jaSubject", "true")) ? BACK.matcher(ja).replaceFirst("") : ja;
     }
 
     /** whether the sentence of {@code ja} around the index {@code at} names somebody other than the speaker as the one who acts */

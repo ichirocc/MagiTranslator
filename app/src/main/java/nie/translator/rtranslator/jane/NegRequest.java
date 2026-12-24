@@ -73,6 +73,13 @@ public final class NegRequest {
     /** The last verb and "must not" (हुँदैन) or "need not" (पर्दैन). */
     private static final Pattern NE_LAST_NOT = Pattern.compile("(?:^|(?<=\\s))([\\u0900-\\u0963]+)नु\\s?(हुँदैन|हुदैन|हुन्न|नहुन्छ|पर्दैन|नपर्छ)(?=(?:\\s+(?:है|न|नि))?[।.!\\s]*$)");
 
+    /** Something else is said besides the permission: お酒はだめですが、水は飲んでもいいです. The last "must not" may belong to that, and a ban must never
+     *  become a permission. */
+    private static final Pattern JA_MORE = Pattern.compile("だめ|ダメ|駄目|いけ(?:ない|ません|なく)|な(?:らない|りません)|ないで|禁止|でき(?:ない|ません)|控え|避け|やめて(?:[、,]|くだ|下さ|おい)|以外|しか|ただ|けど|けれど|のに|でも[、,]|(?<=[ぁ-ん])が[、,\\s]"
+            + "|ない(?:です)?(?:[。、,]|が|し)|ません"), JA_FREE = Pattern.compile("(?:なくても?|[てで]も)" + FINE);
+    private static final Pattern NE_MORE = Pattern.compile("(?:^|\\s)(?:तर|किनभने|बरु|नत्र)(?=\\s)|[,;।!?]|हुन्छ|सकिन्छ|सक्छ|मिल्छ|पाइन्छ|पर्छ|हुँदैन|हुन्न|पर्दैन|नुहोस्");
+    private static final Pattern NE_YES = Pattern.compile("^(?:हो|हजुर|अँ|होइन|हुन्छ|ठीक छ|ठिक छ|अहँ)[,।!]\\s*");
+
     /** The Japanese asks the listener not to do something. */
     public static boolean jaAsksNotTo(String ja) {
         return ja != null && JA_NOT_TO.matcher(ja).find();
@@ -128,10 +135,11 @@ public final class NegRequest {
     }
 
     /** 忘れてもいいですよ: बिर्सिनु हुँदैन (you must not forget) -> बिर्सिन सक्नुहुन्छ; 全部食べなくてもいいです: सबै नखानु पर्दैन (you need not
-     *  leave it), सबै खानु हुँदैन -> सबै खानु पर्दैन. Null when there is nothing to change. */
+     *  leave it), सबै खानु हुँदैन -> सबै खानु पर्दैन. Null when there is nothing to change, or when more than that is said ({@link #JA_MORE}). */
     private static String free(String ja, String ne) {
         Matcher m = NE_LAST_NOT.matcher(ne);
-        if (!m.find()) return null;
+        if (!m.find() || JA_MORE.matcher(JA_FREE.matcher(ja).replaceFirst("")).find() ||
+                 NE_MORE.matcher(NE_YES.matcher(ne.substring(0, m.start())).replaceFirst("")).find()) return null;
         String verb = m.group(1);
         boolean needNot = m.group(2).endsWith("पर्दैन") || m.group(2).endsWith("पर्छ");
         if (!needNot && JA_MAY.matcher(ja).find()) return ne.substring(0, m.start()) + verb + "न सक्नुहुन्छ" + ne.substring(m.end());

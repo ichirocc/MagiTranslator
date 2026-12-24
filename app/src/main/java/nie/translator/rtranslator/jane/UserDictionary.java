@@ -51,7 +51,8 @@ public final class UserDictionary {
     public static final int MAX_FIELD_CHARS = 400;
     public static final String JA_TO_NE_ONLY = "ja>ne";
     public static final String NE_TO_JA_ONLY = "ne>ja";
-    /** as ja>ne, and for the whole sentence only: never shown to the model as an example of a similar one */
+    /** as ja>ne, and for the whole sentence only: never shown to the model as an example of a similar one. For the built-in table; the app
+     *  does not write it into a file of the user, where a version before magi.453 would refuse the line */
     public static final String JA_TO_NE_WHOLE = "ja>ne=";
 
     public static final class Entry {
