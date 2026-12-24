@@ -91,6 +91,8 @@ impl Beside {
 /// room for the whole file at once, a little more than it takes: growing step by step would need three times as much
 pub const FILE_ROOM: usize = 13 << 20;
 
+/// the line when the repair by sound writes the same term: a place where only one of the two hesitates keeps its term
+const AGREED: f32 = 0.0;
 /// how much surer a term must be than its opposite: writing the wrong side is worse than leaving the place as it was
 const LEAD: f32 = 1.5;
 
@@ -140,7 +142,8 @@ impl SentenceTerms {
         let doubted = |c: &Candidate, sure: f32| opposite(word(c)).is_some_and(|other| {
             judged.iter().any(|(d, rival, _)| word(d) == other && d.from < c.to && c.from < d.to && *rival > sure - LEAD)
         });
-        let found = judged.iter().filter(|(c, sure, _)| *sure >= self.line && !doubted(c, *sure)).map(|(c, sure, by_ear)| terms.found(&text, *sure, c, *by_ear)).collect();
+        let line = |c: &Candidate| if terms.by_sound(&text, c, c.gap.max(LOWEST)).is_some() { AGREED.min(self.line) } else { self.line };
+        let found = judged.iter().filter(|(c, sure, _)| *sure >= line(c) && !doubted(c, *sure)).map(|(c, sure, by_ear)| terms.found(&text, *sure, c, *by_ear)).collect();
         terms.settle(&text, found, keep)
     }
 
@@ -230,13 +233,16 @@ mod tests {
     }
 
     /// 顔面が is written over four frames, one sound said in each; the model finds 軟便 `gap` less likely
-    fn repair(said: [&str; 4], gap: f32, rule: &str, keep: &[&str]) -> (String, Vec<(String, bool)>) {
+    fn repair(said: [&str; 4], gap: f32, rule: &str, keep: &[&str]) -> (String, Vec<(String, bool)>) { repair_among("顔面", said, gap, rule, keep) }
+
+    /// `everyday`: the word the repair by sound leaves alone
+    fn repair_among(everyday: &str, said: [&str; 4], gap: f32, rule: &str, keep: &[&str]) -> (String, Vec<(String, bool)>) {
         let vocab: Vec<String> = PIECES.iter().map(|s| s.to_string()).collect();
         let nv = vocab.len() + 1;
         let row = |hot: usize, other: usize| { let mut r = vec![-60f32; nv]; r[other] = -0.1 - gap / 2.0; r[hot] = -0.1; r };
         let lp = [row(0, 2), row(7, 7), row(1, 3), row(4, 4)].concat();
         let enc: Vec<f32> = said.iter().flat_map(|s| SOUNDS.iter().map(move |u| if u == s { 9.0 } else { 0.0 }).chain([9.0])).collect();
-        let terms = SoundTerms::new("軟便\tナンベン\t\t0\n", "", "", &vocab);
+        let terms = SoundTerms::new("軟便\tナンベン\t\t0\n", everyday, "", &vocab);
         let usual = crate::char_model::tests::singles(&[('軟', -1.0), ('便', -1.0), ('顔', -2.0), ('面', -2.0), ('が', -1.0)]);
         let s = SentenceTerms::new(usual, crate::sound_reader::tests::plain(&SOUNDS), &beside(&[], &[]), rule).unwrap();
         let (text, fixes) = s.repair(&terms, &lp, nv, &enc, SOUNDS.len() + 1, 4, &[(0, 0), (1, 2), (4, 3)], &vocab, keep.iter().copied());
@@ -264,6 +270,14 @@ mod tests {
         let r = rule(-7.0, &[("gap", 1.0)]);
         assert_eq!(repair(NANBEN, 6.0, &r, &[]), ("軟便が".into(), vec![("顔面".into(), false)]));
         assert_eq!(repair(NANBEN, 8.0, &r, &[]).0, "顔面が");
+    }
+
+    /// where the repair by sound writes the same term, even odds are enough
+    #[test]
+    fn both_ways_agree() {
+        let unsure = |sure: f32| rule(9.0, &[("letters", sure / 2.0)]);
+        assert_eq!((repair_among("", NANBEN, 6.0, &unsure(0.5), &[]).0.as_str(), repair_among("", NANBEN, 6.0, &unsure(-0.5), &[]).0.as_str()), ("軟便が", "顔面が"));
+        assert_eq!(repair_among("顔面", NANBEN, 6.0, &unsure(0.5), &[]).0, "顔面が");
     }
 
     /// 健側 or 患側 for 縁側: written only when it is clearly surer than the other
