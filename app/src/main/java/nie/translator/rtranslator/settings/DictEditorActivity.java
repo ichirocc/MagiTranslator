@@ -222,6 +222,8 @@ public class DictEditorActivity extends AppCompatActivity {
         String s = "タップで直す・長押しで消す。変更はこの端末の中だけです。";
         if (d == DictOverlay.TERMS_JA_NE || d == DictOverlay.TERMS_JA_VI)
             return s + "翻訳には次の翻訳から使われます。話題の言葉（音声認識）にはアプリを開き直すと反映されます。";
+        if (d == DictOverlay.HINT_WORDS)
+            return s + "次の翻訳から使われます。日本語から訳すときは上の3つ、日本語へ訳すときは下の3つの欄を使います。同じ言葉が「介護・医療の言葉」にあれば、そちらが先です。";
         return s + "次の翻訳・音声認識から使われます。";
     }
 

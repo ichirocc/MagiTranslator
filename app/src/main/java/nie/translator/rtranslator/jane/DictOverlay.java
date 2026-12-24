@@ -62,7 +62,8 @@ public final class DictOverlay {
 
     // ---------------------------------------------------------------- the dictionaries
 
-    private static final int TERMS = 0, PHRASES = 1, TAB = 2, SURNAME = 3, PERSON = 4, REGEX = 5;
+    private static final int TERMS = 0, PHRASES = 1, TAB = 2, SURNAME = 3, PERSON = 4, REGEX = 5,
+            READING = 6, KIND = 7, HINT = 8;
 
     /** one built-in dictionary: where it is, its columns and how its reader keys a row */
     public static final class Dict {
@@ -100,6 +101,23 @@ public final class DictOverlay {
                     int tab = line.indexOf('\t');
                     return tab > 0 ? line.substring(0, tab) : null;
                 }
+                case READING: {   // NameHints: katakana TAB kanji [TAB kata / hira]
+                    int tab = line.indexOf('\t');
+                    return tab > 0 ? line.substring(0, tab).trim() : null;
+                }
+                case KIND: {   // NameHints: kind TAB word
+                    String[] f = line.split("\t", -1);
+                    return f.length < 2 || f[1].trim().isEmpty() ? null : f[0] + "\t" + f[1].trim();
+                }
+                case HINT: {   // HintWords: the first spelling (each stands once in its column), so a spelling added to a row keeps its key
+                    String[] f = Normalizer.normalize(line, Normalizer.Form.NFC).split("\t", -1);
+                    if (f.length < 6) return null;
+                    for (int i : HINT_SPELLINGS) {
+                        String first = spellings(f[i]);
+                        if (!first.equals(NONE)) return i + "\t" + first.split("\\|")[0];
+                    }
+                    return null;
+                }
                 default: {   // UserDictionary / ViPhrases / ja-vi terms: the first column, trimmed (NFC)
                     String[] c = line.split("\t", -1);
                     String a = Normalizer.normalize(c[0], Normalizer.Form.NFC).trim();
@@ -125,11 +143,20 @@ public final class DictOverlay {
                 for (int i = out.length; i < c.length; i++) b.append(separator()).append(c[i]);
                 out[out.length - 1] = b.toString();
             }
+            if (type == HINT) for (int i = 0; i < out.length; i++) if (out[i].trim().equals(NONE)) out[i] = "";   // "-": not used
             return out;
         }
 
         /** a row from its columns (trimmed; empty trailing optional columns left out) */
         public String row(String[] fields) {
+            if (type == HINT) {   // always six columns, "-" where there is nothing
+                String[] f = new String[labels.length];
+                for (int i = 0; i < f.length; i++) {
+                    String v = i < fields.length && fields[i] != null ? fields[i].trim() : "";
+                    f[i] = i == 0 || i >= 4 ? spellings(v) : v.isEmpty() ? NONE : v;
+                }
+                return String.join("\t", f);
+            }
             int n = fields.length;
             while (n > required && (fields[n - 1] == null || fields[n - 1].trim().isEmpty())) n--;
             StringBuilder b = new StringBuilder();
@@ -172,11 +199,57 @@ public final class DictOverlay {
                     return null;
                 case REGEX:
                     try { Pattern.compile(a); } catch (RuntimeException e) { return "聞き違いの書き方（正規表現）が正しくありません"; }
+                    // the replacement tried on a match with every group of the pattern: $2 without a second group throws
+                    try { Pattern.compile("(?:" + a + ")|").matcher("").replaceAll(b); } catch (RuntimeException e) { return "直しの書き方が正しくありません（$ と数字は、括弧の数まで）"; }
                     return null;
+                case READING: {
+                    if (a.length() < 2 || !katakana(a)) return "読みはカタカナ2文字以上で書いてください";
+                    String flag = fields.length > 2 ? fields[2].trim() : "";
+                    if (!(flag.isEmpty() || flag.equals("kata") || flag.equals("hira"))) return "ひらがなは 空欄 / kata / hira のどれかです";
+                    return null;
+                }
+                case KIND:
+                    if (!Arrays.asList("name", "care", "place").contains(a)) return "種類は name / care / place のどれかです";
+                    for (int i = 0; i < b.length(); i++)
+                        if (Character.isWhitespace(b.charAt(i)) || ",，、・=＝".indexOf(b.charAt(i)) >= 0) return "言葉は1行に1つだけ書いてください（空白・読点・= は使えません）";
+                    return null;
+                case HINT: {
+                    String[] f = row.split("\t", -1);
+                    boolean toNe = !f[1].equals(NONE), toVi = !f[2].equals(NONE), fromNe = !f[4].equals(NONE), fromVi = !f[5].equals(NONE);
+                    if (f[0].equals(NONE) == (toNe || toVi)) return "日本語の書き方と、その訳（ネパール語かベトナム語）は、両方書いてください";
+                    if (f[3].equals(NONE) == (fromNe || fromVi)) return "日本語の訳と、ネパール語かベトナム語の書き方は、両方書いてください";
+                    if (f[0].equals(NONE) && f[3].equals(NONE)) return "言葉と訳を入れてください";
+                    if (toNe && !devanagari(f[1])) return "ネパール語の列はネパール文字で書いてください";
+                    if (fromNe) for (String x : f[4].split("\\|")) if (!devanagari(x)) return "ネパール語の列はネパール文字で書いてください";
+                    if (devanagari(f[0] + f[2] + f[3] + f[5])) return "日本語・ベトナム語の列にネパール文字があります";
+                    for (String x : f[0].split("\\|")) if (x.matches("[ぁ-ん]{1,2}")) return "ひらがな2文字までの言葉は、ほかの言葉の一部になるので使えません";
+                    return null;
+                }
                 default:
                     return null;
             }
         }
+    }
+
+    /** a column of a HINT row that is not used */
+    private static final String NONE = "-";
+    /** the columns of a HINT row that hold spellings (separated by |): Japanese, Nepali, Vietnamese */
+    private static final int[] HINT_SPELLINGS = {0, 4, 5};
+
+    /** spellings separated by |, each trimmed, empty ones dropped; "-" when there is none */
+    private static String spellings(String s) {
+        StringBuilder b = new StringBuilder();
+        for (String x : s.split("[|｜]")) {
+            x = x.trim();
+            if (!x.isEmpty() && !x.equals(NONE)) b.append(b.length() > 0 ? "|" : "").append(x);
+        }
+        return b.length() == 0 ? NONE : b.toString();
+    }
+
+    /** katakana letters and the long-vowel mark only, at least one */
+    public static boolean katakana(String s) {
+        for (int i = 0; i < s.length(); i++) { char ch = s.charAt(i); if (!(ch >= 0x30A1 && ch <= 0x30FA) && ch != 0x30FC) return false; }
+        return !s.isEmpty();
     }
 
     private static boolean devanagari(String s) {
@@ -194,9 +267,20 @@ public final class DictOverlay {
     public static final Dict PERSON_NAMES = new Dict("person_names", "ネパール・ベトナムの人の名前", false, "jane/person_names.tsv", PERSON, 3, null,
             "種類（ne / ne-family / vi / vi-family / vi-word）", "つづり（| で区切る）", "カタカナ", "印（word = ふつうの言葉でもある）");
     public static final Dict ASR_CARE_FIX = new Dict("asr_care_fix", "介護の言葉の聞き違い直し", false, "jane/asr_care_fix.tsv", REGEX, 2, null, "聞き違い（正規表現）", "直し（$1 などで括弧の中身）");
+    public static final Dict GIVEN_NAMES = new Dict("given_names", "下の名前の読み方", false, "jane/given_names.txt", SURNAME, 2, null, "名前（漢字）", "読み（カタカナ）");
+    public static final Dict NAME_KANJI = new Dict("name_kanji", "聞き取った名字を漢字にする", false, "jane/name_kanji.tsv", READING, 2, null,
+            "読み（カタカナ）", "漢字", "ひらがな（空欄 = 3文字以上なら直す / kata = カタカナだけ / hira = いつも直す）");
+    public static final Dict PLACE_KANJI = new Dict("place_kanji", "聞き取った地名を漢字にする（長野）", false, "jane/place_kanji.tsv", READING, 2, null,
+            "読み（カタカナ）", "漢字", "ひらがな（空欄 = 4文字以上なら直す / kata = カタカナだけ / hira = いつも直す）");
+    public static final Dict NAME_FIX = new Dict("name_fix", "名前の聞き違い直し（征矢・伊藤など）", false, "jane/name_fix.tsv", REGEX, 2, null, "聞き違い（正規表現）", "直し（$1 などで括弧の中身）");
+    public static final Dict ASR_HINT_WORDS = new Dict("asr_hint_words", "音声認識に先に見せる言葉", false, "jane/asr_hint_words.tsv", KIND, 2, null,
+            "種類（name = いつも / care・place = 話に出たとき）", "言葉");
+    public static final Dict HINT_WORDS = new Dict("hint_words", "ふだんの言葉のヒント（日本語⇔ネパール語・ベトナム語）", false, "jane/hint_words.tsv", HINT, 0, null,
+            "日本語の書き方（| で区切る）", "→ ネパール語の訳", "→ ベトナム語の訳", "日本語の訳（下の2つから）", "ネパール語の書き方（| で区切る）", "ベトナム語の書き方（| で区切る）");
 
     public static final List<Dict> ALL = Collections.unmodifiableList(Arrays.asList(
-            TERMS_JA_NE, TERMS_NE_JA, TERMS_EXTRA_NE_JA, TERMS_JA_VI, PHRASES_JA_NE, PHRASES_JA_VI, SURNAMES, PERSON_NAMES, ASR_CARE_FIX));
+            TERMS_JA_NE, TERMS_NE_JA, TERMS_EXTRA_NE_JA, TERMS_JA_VI, HINT_WORDS, PHRASES_JA_NE, PHRASES_JA_VI,
+            SURNAMES, GIVEN_NAMES, NAME_KANJI, PLACE_KANJI, NAME_FIX, PERSON_NAMES, ASR_CARE_FIX, ASR_HINT_WORDS));
 
     public static Dict dict(String id) {
         for (Dict d : ALL) if (d.id.equals(id)) return d;

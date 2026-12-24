@@ -58,7 +58,20 @@ public class DictOverlayTest {
             eq(text(DictOverlay.open(d.id, builtin(d))), raw, "no init: " + d.id + " unchanged");
             // an empty overlay merged keeps every line as it is (the merge path itself, not only the shortcut)
             eq(DictOverlay.merge(d, raw, new HashMap<>()), String.join("\n", DictOverlay.lines(raw)) + "\n", "empty overlay merge: " + d.id + " unchanged");
-            yes(DictOverlay.builtinRows(d, raw).size() > 20, d.id + ": rows found (" + DictOverlay.builtinRows(d, raw).size() + ")");
+            yes(DictOverlay.builtinRows(d, raw).size() > (d == DictOverlay.NAME_FIX ? 2 : 20), d.id + ": rows found (" + DictOverlay.builtinRows(d, raw).size() + ")");
+        }
+        // the tables of the second stage: every built-in row can be opened and saved in the editor without changing it
+        for (DictOverlay.Dict x : new DictOverlay.Dict[]{DictOverlay.HINT_WORDS, DictOverlay.GIVEN_NAMES, DictOverlay.NAME_KANJI, DictOverlay.PLACE_KANJI, DictOverlay.NAME_FIX, DictOverlay.ASR_HINT_WORDS}) {
+            StringBuilder bad = new StringBuilder();
+            int data = 0;
+            for (String line : DictOverlay.lines(rawText(x))) {
+                if (line.isEmpty() || line.startsWith("#")) continue;
+                data++;
+                String[] f = x.fields(line);
+                if (x.key(line) == null || x.check(f) != null || !x.row(f).equals(line)) bad.append(line).append(" (").append(x.check(f)).append(")\n");
+            }
+            eq(bad.toString(), "", x.id + ": every row passes the editor's check and comes back the same");
+            eq(DictOverlay.builtinRows(x, rawText(x)).size(), data, x.id + ": no two rows with one key");
         }
         eq(DictOverlay.open("terms_builtin_ja_ne", null), null, "no built-in, no overlay: null as before");
 
@@ -93,7 +106,26 @@ public class DictOverlayTest {
         eq(DictOverlay.PERSON_NAMES.key("ne\tराम"), null, "person: too few columns is no row");
         eq(DictOverlay.ASR_CARE_FIX.key("a(b)\t$1"), "a(b)", "regex key");
         eq(DictOverlay.TERMS_JA_NE.key("#!jane ja-ne-terms"), null, "header is no row");
+        eq(DictOverlay.NAME_KANJI.key("ソヤ\t征矢"), "ソヤ", "name by its reading");
+        eq(DictOverlay.ASR_HINT_WORDS.key("care\t移乗"), "care\t移乗", "hint word: kind and word");
+        DictOverlay.Dict h = DictOverlay.HINT_WORDS;
+        eq(h.key("歯ぐき|歯茎\tगिजा\tnướu\t-\t-\t-"), "0\t歯ぐき", "hint: the first Japanese spelling");
+        eq(h.key("-\t-\t-\t杖\t-\tcái gậy|gậy chống"), "5\tcái gậy", "hint: the first Vietnamese spelling");
+        eq(h.key("歯ぐき\tगिजा"), null, "hint: too few columns is no row");
+        eq(h.row(new String[]{" 歯ぐき ｜ 歯茎| ", "गिजा", "", "", "", ""}), "歯ぐき|歯茎\tगिजा\t-\t-\t-\t-", "hint row: spellings trimmed, - where empty");
+        eq(String.join("/", h.fields("-\t-\t-\t杖\t-\tcái gậy")), "///杖//cái gậy", "hint fields: - shown as empty");
         // checks
+        eq(h.check(new String[]{"歯ぐき", "गिजा", "", "", "", ""}), null, "hint check: one direction is enough");
+        yes(h.check(new String[]{"", "", "", "", "", ""}) != null, "hint check: empty");
+        yes(h.check(new String[]{"歯ぐき", "", "", "", "", ""}) != null, "hint check: spelling without a translation");
+        yes(h.check(new String[]{"", "", "", "杖", "", ""}) != null, "hint check: translation without a spelling");
+        yes(h.check(new String[]{"歯ぐき", "gija", "", "", "", ""}) != null, "hint check: Nepali script");
+        yes(h.check(new String[]{"もも", "", "đùi", "", "", ""}) != null, "hint check: two hiragana");
+        yes(DictOverlay.NAME_KANJI.check(new String[]{"そや", "征矢", ""}) != null, "reading check: katakana");
+        yes(DictOverlay.NAME_KANJI.check(new String[]{"ソヤ", "征矢", "x"}) != null, "reading check: flag");
+        yes(DictOverlay.ASR_HINT_WORDS.check(new String[]{"name", "山田 花子"}) != null, "hint word check: no space");
+        yes(DictOverlay.NAME_FIX.check(new String[]{"(糸)さん", "$2"}) != null, "regex check: a group the pattern lacks");
+        eq(DictOverlay.NAME_FIX.check(new String[]{"(糸)さん", "$1藤さん"}), null, "regex check: a group it has");
         eq(d.check(new String[]{"水", "water"}), "ネパール語の列はネパール文字で書いてください", "check: Nepali side");
         eq(d.check(new String[]{"", "पानी"}), "「日本語」を入れてください", "check: required");
         eq(d.check(new String[]{"水\t", "पानी"}), "「日本語」にタブや改行は使えません", "check: tab");
@@ -160,6 +192,43 @@ public class DictOverlayTest {
             eq(DictOverlay.changes(s), 0, "reset: no changes");
             eq(JapaneseSurnames.size(), surnames, "reset: built-in surnames again");
             eq(JapaneseSurnames.reading("高橋"), "タカハシ", "reset: tombstone gone");
+
+            // given names
+            DictOverlay.Dict gn = DictOverlay.GIVEN_NAMES;
+            Map<String, String> bg = DictOverlay.builtinRows(gn, rawText(gn));
+            eq(JapaneseSurnames.toKatakana("優子さん", null), "ユウコさん", "given names loaded");
+            DictOverlay.save(gn, bg, null, new String[]{"魑魅子", "チミコ"});
+            eq(JapaneseSurnames.toKatakana("魑魅子さん", null), "チミコさん", "added given name read at once");
+            DictOverlay.save(gn, bg, "優子", new String[]{"優子", "マサコ"});
+            eq(JapaneseSurnames.reading("優子"), "マサコ", "changed given name");
+            DictOverlay.delete(gn, bg, "優子");
+            eq(JapaneseSurnames.toKatakana("優子さん", null), "優子さん", "deleted given name");
+            DictOverlay.revert(gn, "優子");
+            eq(JapaneseSurnames.reading("優子"), "ユウコ", "given name reverted");
+            for (String k : bg.keySet()) DictOverlay.delete(gn, bg, k);
+            DictOverlay.delete(gn, bg, "魑魅子");
+            eq(JapaneseSurnames.toKatakana("えらいさん、佐藤さん", null), "えらいさん、サトウさん", "every given name removed: surnames still work");
+            DictOverlay.reset(gn);
+
+            // everyday word hints
+            DictOverlay.Dict hw = DictOverlay.HINT_WORDS;
+            Map<String, String> bh = DictOverlay.builtinRows(hw, rawText(hw));
+            String gum = "歯ぐきが腫れました。";
+            eq(HintWordsTest.hints("ja", "ne", gum), "歯ぐき=गिजा", "hints loaded");
+            DictOverlay.save(hw, bh, "0\t歯ぐき", new String[]{"歯ぐき|歯茎|歯肉", "दाँतको गिजा", "nướu", "", "", ""});
+            eq(HintWordsTest.hints("ja", "ne", gum), "歯ぐき=दाँतको गिजा", "changed hint read at once");
+            eq(HintWordsTest.hints("ja", "ne", "歯肉が腫れました。"), "歯肉=दाँतको गिजा", "a spelling added to the row");
+            eq(DictOverlay.read(hw).size(), 1, "a spelling added: one change, no removed row");
+            DictOverlay.save(hw, bh, "0\t歯ぐき", hw.fields(bh.get("0\t歯ぐき")));
+            eq(DictOverlay.changes(hw), 0, "saved as it was: no difference kept");
+            DictOverlay.save(hw, bh, null, new String[]{"歯茎", "परीक्षण", "", "", "", ""});
+            eq(HintWordsTest.hints("ja", "ne", "歯茎が腫れました。"), "歯茎=परीक्षण", "an added row wins over a built-in spelling");
+            DictOverlay.delete(hw, bh, "0\t歯茎");
+            DictOverlay.delete(hw, bh, "0\t歯ぐき");
+            eq(HintWordsTest.hints("ja", "ne", gum), "", "deleted hint gone");
+            DictOverlay.revert(hw, "0\t歯ぐき");
+            eq(HintWordsTest.hints("ja", "ne", gum), "歯ぐき=गिजा", "hint reverted");
+            eq(DictOverlay.changes(hw), 0, "hints as before");
 
             // a corrupt overlay file is read around its bad lines; a too large one is ignored
             File f = new File(new File(new File(tmp, "user_dict"), "overlay"), "surnames.tsv");
