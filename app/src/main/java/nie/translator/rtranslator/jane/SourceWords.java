@@ -320,7 +320,7 @@ final class SourceWords {
             // nước có nóng không ạ?: is it too hot; read as お湯は出ますか
             {words("(?<=" + B + "(?<!có )nước )(?:có )?nóng(?= không(?: (?:ạ|" + OTHERS + "))*\\s*\\?)"), "có nóng quá"},
             // sáng rồi, bà dậy thôi: time to get up; read as 朝、彼女は起きました
-            {words("(?<=[,.!?]\\s)(" + OTHERS + ") (dậy|ăn|uống thuốc|tắm|đi ngủ|ngủ|nghỉ) thôi(?= (?:nào|nhé|nha|ạ))?" + CLOSE), "$1 hãy $2 nhé"},
+            {words("(?<=[,.!?]\\s)(" + OTHERS + ") (dậy|ăn|uống thuốc|tắm|đi ngủ|ngủ|nghỉ) thôi" + CLOSE), "$1 hãy $2 nhé"},
             // mời bà ăn cơm: please eat; read as ご飯をお願いします
             {words(OPEN + "(?:(?:em|con|cháu) )?mời (" + OTHERS + "|cả nhà) (?:uống|dùng) (?=(?:trà|nước|cà phê|sữa|sinh tố)" + W + ")"), "$1 hãy uống "}, {words(OPEN + "(?:(?:em|con|cháu) )?mời (" + OTHERS + "|cả nhà) (?:ăn|dùng) (?=(?:cơm|cháo|bữa|phở|bún|xôi|bánh)" + W + ")"), "$1 hãy ăn "},
             // để ý bậc: mind the step; bác đi từ từ thôi: walk slowly, not "go home slowly"

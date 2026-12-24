@@ -42,8 +42,37 @@ public class FixedExpressionsTest {
         return "";
     }
 
+    /**
+     * A look-around with a repeat behind it, as in (?=a)?, "" when there is none. Java takes it, Android's regex engine (ICU) refuses
+     * the whole pattern, and with it the class that holds it (magi.444 to magi.454).
+     */
+    static String repeatedLookAround(String regex) {
+        for (int at = 0; at < regex.length(); at++) {
+            if (regex.charAt(at) == '\\') { at++; continue; }
+            if (!regex.startsWith("(?=", at) && !regex.startsWith("(?!", at) && !regex.startsWith("(?<=", at) && !regex.startsWith("(?<!", at)) continue;
+            int depth = 1, i = at + 1;
+            boolean set = false;
+            for (; i < regex.length() && depth > 0; i++) {
+                char c = regex.charAt(i);
+                if (c == '\\') i++;
+                else if (set) set = c != ']';
+                else if (c == '[') set = true;
+                else if (c == '(') depth++;
+                else if (c == ')') depth--;
+            }
+            if (depth == 0 && i < regex.length() && "?*+{".indexOf(regex.charAt(i)) >= 0) return regex.substring(at, i + 1);
+        }
+        return "";
+    }
+
+    /** what Android cannot read in a pattern, "" when nothing is known */
+    static String unreadable(String regex) {
+        String open = openLookBehind(regex);
+        return open.isEmpty() ? repeatedLookAround(regex) : open;
+    }
+
     /** every string literal of the app's sources, and the rules put together from several */
-    static String openLookBehinds() throws Exception {
+    static String unreadablePatterns() throws Exception {
         StringBuilder found = new StringBuilder();
         java.util.regex.Pattern literal = java.util.regex.Pattern.compile("\"([^\"\\\\\\n]*+(?:\\\\.[^\"\\\\\\n]*+)*+)\"");
         java.nio.file.Path src = java.nio.file.Paths.get("app/src/main/java");
@@ -51,7 +80,7 @@ public class FixedExpressionsTest {
             for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) files.filter(x -> x.toString().endsWith(".java"))::iterator) {
                 String code = new String(java.nio.file.Files.readAllBytes(f), java.nio.charset.StandardCharsets.UTF_8).replaceAll("\"\\s*\\+\\s*\"", "");
                 for (java.util.regex.Matcher m = literal.matcher(code); m.find(); ) {
-                    String open = openLookBehind(m.group(1).replace("\\\\", "\\"));
+                    String open = unreadable(m.group(1).replace("\\\\", "\\"));
                     if (!open.isEmpty()) found.append(f.getFileName()).append(' ').append(open).append('\n');
                 }
             }
@@ -61,7 +90,7 @@ public class FixedExpressionsTest {
         for (Object r : (Object[]) rules.get(null)) for (String name : new String[]{"regex", "unlessRegex"}) {
             java.lang.reflect.Field f = r.getClass().getDeclaredField(name);
             f.setAccessible(true);
-            String open = f.get(r) == null ? "" : openLookBehind((String) f.get(r));
+            String open = f.get(r) == null ? "" : unreadable((String) f.get(r));
             if (!open.isEmpty()) found.append("rule ").append(open).append('\n');
         }
         return found.toString();
@@ -1411,7 +1440,9 @@ public class FixedExpressionsTest {
         eq(String.valueOf(FixedTerms.check() > 300), "true", "every rule can be read");
         for (String[] p : new String[][]{{"(?<=a\\s+)b", "(?<=a\\s+"}, {"(?<!x|y*)b", "(?<!x|y*"}, {"(?<=a{2,})b", "(?<=a{"}, {"(?<=[*+]\\+a{1,3}+)b+", ""}, {"(?=a+)(?<=\\s)b*", ""}})
             eq(openLookBehind(p[0]), p[1], "look-behind " + p[0]);
-        eq(openLookBehinds(), "", "look-behinds Android can read");
+        for (String[] p : new String[][]{{"a(?=b(?:c|d))?$", "(?=b(?:c|d))?"}, {"(?<![(?*])*b", "(?<![(?*])*"}, {"(?!a){2}b", "(?!a){"}, {"(?:(?=a))?b", ""}, {"(?=a\\))b?\\(?=c", ""}, {"(?:a)?(?=b)", ""}})
+            eq(repeatedLookAround(p[0]), p[1], "look-around " + p[0]);
+        eq(unreadablePatterns(), "", "patterns Android can read");
         eq(hints("ne", "ja", "कोरोना विरुद्धको टीका लगाउनुभयो?"), "टीका=ワクチン", "vaccine against");
         eq(hints("ne", "ja", "फ्लुको टीका लगाएँ।"), "टीका=ワクチン", "flu vaccine");
         List<Glossary.Term> own = new ArrayList<>();
