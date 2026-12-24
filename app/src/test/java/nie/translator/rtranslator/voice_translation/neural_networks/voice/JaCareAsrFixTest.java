@@ -12,7 +12,8 @@ public class JaCareAsrFixTest {
     public static void main(String[] args) {
         newYorkIsBathing();
         // magi.344: the context rules (setting jaTransferContext)
-        eq("1", String.valueOf(JaCareAsrFix.contextRuleCount()));
+        eq("8", String.valueOf(JaCareAsrFix.contextRuleCount()));
+        toldByWhatWasSaidBefore();
         eq("じゃあ移乗しましょう。", JaCareAsrFix.fixWithContext("じゃあ以上しましょう。", "車椅子のブレーキをかけてください。"));
         eq("二人で移乗をお願いします。", JaCareAsrFix.fixWithContext("二人で異常をお願いします。", "ベッドを下げます。"));
         eq("車椅子に乗ったら移乗します。", JaCareAsrFix.fixWithContext("車椅子に乗ったら以上します。", null));
@@ -247,6 +248,29 @@ public class JaCareAsrFixTest {
         eq("商工会議所", JaCareAsrFix.fix("商工会議所"));
         eq("鈴木さんは、ベッドに移乗してください。", JaCareAsrFix.fix("鈴木さんは、ベッドに上乗せください。"));
         eq("2上します", JaCareAsrFix.fix("2上します"));
+    }
+
+    /** 12-24: the sentence alone cannot tell; the last texts can (setting jaTransferContext) */
+    private static void toldByWhatWasSaidBefore() {
+        String[][] t = {   //what was said before, heard, wanted
+                {"立ち上がるとき、足に力が入りません。", "解除お願いします。", "介助お願いします。"},
+                {"お風呂に入りたいです。\nトイレに行きたいそうです。", "開場をお願いします。", "介助をお願いします。"},
+                {"アラームが鳴っています。", "解除お願いします。", "解除お願いします。"},
+                {"車椅子のブレーキがかかっています。", "すみません、解除してください。", "すみません、解除してください。"},
+                {null, "解除お願いします。", "解除お願いします。"},
+                {"ドアのロックがかかっていて、開きません。", "はい、介助しますね。", "はい、解除しますね。"},
+                {"センサーが鳴っています。", "はい、介助しますね。", "はい、介助しますね。"},
+                {"受付は二階です。食事もできます。", "会場お願いします。", "会場お願いします。"},
+                {"入れ歯を洗っておきました。", "次は航空をお願いします。", "次は口腔をお願いします。"},
+                {"飛行機で帰ろうと思います。", "航空は高いですか。", "航空は高いですか。"},
+                {"お昼ご飯が終わりました。", "そろそろ護水の時間です。", "そろそろ午睡の時間です。"},
+                {"ご主人が来ました。", "ご主人の時間です。", "ご主人の時間です。"},
+                {"膝が痛いそうですね。", "昨日、見てもらいました。", "昨日、診てもらいました。"},
+                {"膝が痛いそうですね。", "写真を見てもらいました。", "写真を見てもらいました。"},
+                {"水分は、何杯飲みましたか。", "お茶をいっぱい飲みました。", "お茶を一杯飲みました。"},
+                {"今日は暑いですね。", "お茶をいっぱい飲みました。", "お茶をいっぱい飲みました。"},
+                {"冷蔵庫に何がありますか。", "牛乳が一杯あります。", "牛乳がいっぱいあります。"}};
+        for (String[] r : t) eq(r[2], JaCareAsrFix.fixWithContext(JaCareAsrFix.fixRules(r[1]), r[0]));
     }
 
     /** 介助 and 口腔 without a compound came out as 解除 and 航空 in every machine-voice clip (12-24); the everyday words stay */
