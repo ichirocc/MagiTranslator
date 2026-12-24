@@ -541,6 +541,13 @@ public final class JaNeTranslator {
         return s;
     }
 
+    /** the severity of the worst single hard problem (0: none); many small problems do not add up to a critical one */
+    static int worst(List<TranslationValidator.Issue> issues) {
+        int w = 0;
+        for (TranslationValidator.Issue i : issues) if (i.hard) w = Math.max(w, severity(i.kind));
+        return w;
+    }
+
     static List<TranslationValidator.Issue> validate(String source, String output, List<String> req, String outLang) {
         return "ne".equals(outLang)
                 ? TranslationValidator.validateJaToNe(source, output, req)

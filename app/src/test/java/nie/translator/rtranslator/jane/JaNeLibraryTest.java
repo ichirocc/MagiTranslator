@@ -1236,6 +1236,10 @@ public class JaNeLibraryTest {
             yes(JaNeTranslator.better(b, a), "all hard: two missing terms beat a lost number despite lower score");
             JaNeTranslator.Candidate c = new JaNeTranslator.Candidate("c", "", "z", null, 0.0, java.util.Collections.emptyList());
             yes(JaNeTranslator.better(c, b), "a clean candidate still beats any hard one");
+            java.util.List<TranslationValidator.Issue> many = new java.util.ArrayList<>();
+            for (int k = 0; k < 5; k++) many.add(new TranslationValidator.Issue(TranslationValidator.Kind.REPETITION, true, "r" + k));
+            yes(JaNeTranslator.severity(many) >= PlamoTranslator.RESCUE_SEVERITY && JaNeTranslator.worst(many) < PlamoTranslator.RESCUE_SEVERITY, "five small problems of a long text are not one critical problem (no Madlad rescue)");
+            yes(JaNeTranslator.worst(a.issues) >= PlamoTranslator.RESCUE_SEVERITY, "a lost number is still critical");
         }
         {
             // extra round: the first beam only has 何時 -> कहिले; the paraphrased input gives कति बजे

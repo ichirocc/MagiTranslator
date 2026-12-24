@@ -545,7 +545,7 @@ public final class PlamoTranslator {
      */
     private JaNeTranslator.Candidate rescued(JaNeTranslator.Candidate best, String source, String src, String tgt) throws Exception {
         Rescue r = rescue;
-        if (r == null || best.hard() == 0 || JaNeTranslator.severity(best.issues) < RESCUE_SEVERITY) return best;
+        if (r == null || best.hard() == 0 || JaNeTranslator.worst(best.issues) < RESCUE_SEVERITY) return best;   // one critical problem, not a sum (magi.454: a long text added up 5 x 60)
         String alt;
         try {
             alt = r.translate(source, src, tgt);
