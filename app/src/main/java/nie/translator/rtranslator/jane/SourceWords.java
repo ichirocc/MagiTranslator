@@ -335,6 +335,8 @@ final class SourceWords {
             {words(OPEN + "(" + OTHERS + "|em|cháu|con|tôi) " + STOOL + "(?:có|ra) " + BLOOD), "phân của $1 có lẫn máu"}, {words(OPEN + STOOL + "(?:có|ra) " + BLOOD), "phân có lẫn máu"},
             // hôm kìa: three days ago; read as あさって even with the hint. mấy hôm kìa: the other day
             {words("(?<!\\p{L}|(?:mấy|vài|các|những|kia) )hôm kìa" + W), "3 ngày trước"},
+            // Mấy hôm kia trời lạnh (some days ago) got the hint おととい, with kìa it came out as あさって. Phòng số năm kia (that room no. 5) as おととしの部屋
+            {words("(?<=(?<!\\p{L})(?:mấy|vài) )hôm k[iì]a" + W), "hôm trước"}, {words("(?<=(?<!\\p{L})số )năm(?= kia" + W + ")"), "5"},
             // chưa tắt ga: the gas; read as 麻酔 and as げっぷ. ga giường is a sheet, ga tàu a station, ga điều hòa the gas of the air conditioner
             {words(B + "(tắt|mở|bật) ga(?! (?:giường|trải|gối|tàu|xe|lạnh|lên|bếp|điều (?:hòa|hoà)|máy lạnh|tủ lạnh))" + W), "$1 bếp ga"},
             // Năm thứ ba em ở Nhật.: no verb "is"; read as 5年目
