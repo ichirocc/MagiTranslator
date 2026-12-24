@@ -558,6 +558,9 @@ public class Translator extends NeuralNetworkApi {
      */
     private volatile java.util.List<String[]> jaViTermList;
 
+    /** magi.467: the Vietnamese speaker's last question, read by a short Japanese answer (conversation modes only) */
+    private final nie.translator.rtranslator.jane.ViAnswer viAnswer = new nie.translator.rtranslator.jane.ViAnswer();
+
     /** magi.304: the built-in ja->vi terms (jane/terms_builtin_ja_vi.tsv) found in a Japanese text, as PLaMo glossary hints */
     private java.util.List<nie.translator.rtranslator.jane.Glossary.Term> jaViTerms(String text, String src) {
         if (!"ja".equals(src) || text == null) return new java.util.ArrayList<>();
@@ -966,6 +969,7 @@ public class Translator extends NeuralNetworkApi {
         synchronized (pendingJaNeTurns) { pendingJaNeTurns.clear(); }   //magi.214: a new conversation
         nie.translator.rtranslator.jane.PlamoTranslator pt = plamoTranslator;
         if (pt != null) pt.clearConversation();
+        viAnswer.clear();
         nie.translator.rtranslator.jane.ReviewMarks.clear();
     }
 
@@ -2192,13 +2196,27 @@ public class Translator extends NeuralNetworkApi {
                     .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.COUNTING_FIX_KEY, false);   //magi.405
             final boolean viPhraseHit = "ja".equals(inputLanguage.getCode()) && "vi".equals(outputLanguage.getCode())
                     && builtinViPhrases() != null && builtinViPhrases().lookupJaVi(textToTranslate) != null;
+            //magi.467: a short answer (いいです) to the question just asked in Vietnamese, written out for Nano / PLaMo, and its
+            //direction checked below whichever engine translated it. The phrase table and the user's dictionaries win, as
+            //before; either way the question is used up
+            final long viConversation = viAnswer.conversation();
+            final boolean jaToVi = "ja".equals(inputLanguage.getCode()) && "vi".equals(outputLanguage.getCode());
+            nie.translator.rtranslator.jane.ViAnswer.Reading viRead = null;
+            if (liveTranslation && jaToVi) {
+                viRead = viAnswer.read(textToTranslate, rid(), System.currentTimeMillis());
+                if (viRead.kind != nie.translator.rtranslator.jane.JaAnswer.Kind.NONE && (viPhraseHit || (global.isUseTranslationDictionaries()
+                        && performDictionaryTranslation(textToTranslate, inputLanguage, outputLanguage) != null))) viRead = null;
+            }
+            final nie.translator.rtranslator.jane.JaAnswer.Kind viAnswerKind = viRead == null ? nie.translator.rtranslator.jane.JaAnswer.Kind.NONE : viRead.kind;
+            final String viText = viAnswerKind == nie.translator.rtranslator.jane.JaAnswer.Kind.NONE ? textToTranslate : viRead.text;   //what Nano / PLaMo read
+            if (viAnswerKind != nie.translator.rtranslator.jane.JaAnswer.Kind.NONE) Log.i("vi_answer", "short answer read as " + viAnswerKind);
             if (viPhraseHit) {
                 android.util.Log.i("nano_javi", "phrase book hit: Nano not started");
             } else if (jaViPair && nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.enabled(global)
                     && global.isUseTranslationDictionaries() && performDictionaryTranslation(textToTranslate, inputLanguage, outputLanguage) != null) {
                 android.util.Log.i("nano_javi", "dictionary hit: Nano not started");
             } else if (nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.enabled(global)) {
-                nanoViJob = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.start(textToTranslate, inputLanguage.getCode(), outputLanguage.getCode(),
+                nanoViJob = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.start(viText, inputLanguage.getCode(), outputLanguage.getCode(),
                         nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints.withDefaults(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints.KEY, "")));   //magi.165: registered names
             }
             String nanoJaNe = null;
@@ -2294,7 +2312,7 @@ public class Translator extends NeuralNetworkApi {
                     if (responseListener != null) mainHandler.post(() -> { if (!ticket.isCancelled()) responseListener.onTranslatedText(shownText, viPart, null, viDraftID, false, TranslateListener.ResultType.NORMAL, viIn, viOut); });
                     else mainHandler.post(() -> { if (!ticket.isCancelled()) notifyResult(shownText, viPart, null, viDraftID, false, TranslateListener.ResultType.NORMAL, viIn, viOut); });
                 };
-                plamoDirect = translateJaViWithPlamo(textToTranslate, inputLanguage.getCode(), outputLanguage.getCode(), viDraft);
+                plamoDirect = translateJaViWithPlamo(viText, inputLanguage.getCode(), outputLanguage.getCode(), viDraft);
                 plamoMs = System.currentTimeMillis() - plamoT0;
                 plamoViUsed = plamoDirect != null;
                 if (plamoDirect == null) {
@@ -2502,6 +2520,17 @@ public class Translator extends NeuralNetworkApi {
                 }
             }
             }   //end of the path without PLaMo
+            //magi.467: a decline that came out as a yes, a consent as a refusal: the phrase table's sentence instead
+            if (viAnswerKind != nie.translator.rtranslator.jane.JaAnswer.Kind.NONE) {
+                nie.translator.rtranslator.jane.ViPhrases vp = builtinViPhrases();
+                String kept = nie.translator.rtranslator.jane.ViAnswer.checked(viAnswerKind, finalResult, vp == null ? null : vp::lookupJaVi);
+                if (kept != null && !kept.equals(finalResult)) {
+                    Log.w("vi_answer", "ANSWER_FLIPPED (" + viAnswerKind + "): the phrase table's sentence used");
+                    finalResult = kept;
+                }
+            }
+            if (liveTranslation && "vi".equals(inputLanguage.getCode()) && "ja".equals(outputLanguage.getCode()) && !ticket.isCancelled())
+                viAnswer.asked(finalResult, System.currentTimeMillis(), viConversation);
             android.util.Log.i("performance", "TRANSLATION DONE IN: " + (System.currentTimeMillis() - initTime) + "ms cpu: " + nie.translator.rtranslator.tools.CpuSplit.describe());
             //one machine-readable line per translation (key=value, lengths only, no text)
             android.util.Log.i("metrics", "translation id=" + nie.translator.rtranslator.tools.PrivacyLog.id(textToTranslate) + " pair=" + inputLanguage.getCode() + "->" + outputLanguage.getCode()

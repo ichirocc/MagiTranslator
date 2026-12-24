@@ -93,6 +93,7 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/jane/CtcDigitFillTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/DictOverlayTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/AnswerDirectionTest.java \
+            app/src/test/java/nie/translator/rtranslator/jane/ViAnswerTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/ValidatorParityDump.java \
             app/src/test/java/nie/translator/rtranslator/downloader/ZipSafetyTest.java \
             app/src/main/java/nie/translator/rtranslator/downloader/ModelSources.java \
@@ -118,6 +119,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.CtcDigitFillTest   # a number the TDT left out put back from CTC (magi.423, ctcDigitFill)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.DictOverlayTest   # the user's changes to the built-in dictionaries (Settings)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.AnswerDirectionTest   # a decline / consent written out by JaAnswer keeps its direction (answerDirectionCheck)
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.ViAnswerTest app/src/main/assets/jane/phrases_ja_vi.tsv   # ja->vi: the same, over the question asked in Vietnamese (magi.467)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.plamo.PersonalModelCryptoTest   # the encrypted personal model: format, wrong key, install keeps the previous adapter
           # view logic on Android stand-ins (app/src/test/stubs), compiled apart so the stand-ins never meet other code
           mkdir -p /tmp/jtui && javac -encoding UTF-8 -d /tmp/jtui $(find app/src/test/stubs -name '*.java') \
