@@ -235,6 +235,11 @@ public class FixedExpressionsTest {
             eq(JaNumberPhrases.forNepali(p[0]), p[p.length - 1], "care word " + p[0]);
         for (String[] p : new String[][]{{"何度呼んでも返事がありません。", "何度声をかけても返事がありません。"}, {"名前を呼んでも反応が鈍いです。"}, {"熱が37度5分あります。", "熱が37.5度あります。"}})
             eq(JaNumberPhrases.forVietnamese(p[0]), p[p.length - 1], "for Vietnamese " + p[0]);
+        for (String[] p : new String[][] {{"ブレーキをかけないで、離れないでください。", "ブレーキをかけずに離れないでください。"}, {"ブレーキをかけないで、そばを離れないでください。", "ブレーキをかけずに離れないでください。"},
+                {"手を洗わないで、食べないでください。", "手を洗わずに食べないでください。"}, {"手袋をしないで、触らないでください。", "手袋をせずに触らないでください。"}, {"手袋をつけずに触らないで。", "手袋をつけずに触らないで。"},
+                {"鍵をかけないで、出かけないでください。", "鍵をかけてから出かけてください。"}, {"鍵をかけずに外出しないでくださいね。", "鍵をかけてから外出してくださいね。"},
+                {"走らないで、押さないでください。", "走らないで、押さないでください。"}, {"ブレーキをかけないで、待っていてください。", "ブレーキをかけないで、待っていてください。"}, {"鍵をかけないでください。", "鍵をかけないでください。"}})
+            eq(JaNumberPhrases.forVietnamese(p[0]), p[1], "not without " + p[0]);
         eq(JaNumberPhrases.forVietnamese("田中さんが離設しました。"), "田中さんが無断外出しました。", "care word, Vietnamese");
         for (String[] p : new String[][]{{"हजुर धन्यवाद", "हजुर धन्यवाद"}, {"हजुर नमस्ते", "हजुर नमस्ते"}})
             eq(NeNumberNormalizer.forNeJa(p[0]), p[1], "a lone हजुर before a greeting");
@@ -772,6 +777,7 @@ public class FixedExpressionsTest {
             {"vi", "ja", "Bà gãi chảy máu.", "gãi=かきむしる"},
             {"vi", "ja", "Đừng gãi, xước da đấy.", ""},
             {"vi", "ja", "Thay ga giường cho bà.", "ga giường=シーツ"},
+            {"ne", "ja", "उहाँले मास्क लगाउन बिर्सनुभएन।", "मास्क लगाउन=マスクを着ける"}, {"ne", "ja", "उहाँले मास्क लगाउन बिर्सनुभयो।", ""},
             {"ne", "ja", "ग्यासको गन्ध आयो।", "ग्यासको गन्ध=ガスのにおい"}, {"ne", "ja", "हात चिलाएको छैन।", "चिलाएको छैन=かゆくない"},
             {"vi", "ja", "Có mùi ga.", "mùi ga=ガスのにおい"}, {"vi", "ja", "Tuần sau nữa tôi về nước.", "Tuần sau nữa=再来週"}, {"vi", "ja", "Thứ Hai tuần sau nữa em nghỉ.", "tuần sau nữa=再来週"},
             {"vi", "ja", "Tuần sau nữa là đủ một tháng.", ""}, {"vi", "ja", "Hai tuần sau nữa mới có.", ""}, {"vi", "ja", "Tuần trước nữa ông bị sốt.", "Tuần trước nữa=先々週"},
@@ -1368,6 +1374,8 @@ public class FixedExpressionsTest {
             {"त्यो औषधि मैले होइन, नर्सले दिनुभएको हो।", "त्यो औषधि नर्सले दिनुभएको हो, मैले होइन।"}, {"मैले होइन, डाक्टरले भन्नुभएको हो।", "मैले होइन, डाक्टरले भन्नुभएको हो।"}})
             eq(SourceWords.ne(p[0]), p[1], "helped " + p[0]);
         eq(SourceWords.ne("म आज नुहाएँ।"), "मैले आज नुहाएँ।", "I bathed");
+        eq(SourceWords.ne("औषधि खान नबिर्स्नुहोला।"), "औषधि खान नबिर्सनुहोस्।", "please do not forget");
+        eq(SourceWords.ne("औषधि खान नबिर्सनुहोस्।"), "औषधि खान नबिर्सनुहोस्।", "do not forget");
         eq(SourceWords.ne("औषधि खान बिर्सिनँ।"), "औषधि खान बिर्सेको छैन।", "I did not forget");
         for (String[] p : new String[][]{
             {"Anh phụ em với!", "Anh hãy giúp em!"}, {"Hãy phụ tôi 1 tay.", "Hãy giúp tôi một tay."}, {"Em phụ chị nhé.", "Em sẽ giúp chị nhé."}, {"Để em phụ cho.", "Em sẽ giúp cho."}, {"Chị hỗ trợ em một chút ạ.", "Chị giúp em một chút ạ."}, {"Tác dụng phụ của thuốc này là gì?", "Tác dụng phụ của thuốc này là gì?"},

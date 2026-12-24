@@ -599,6 +599,8 @@ public final class FixedTerms {
             new Rule("ja", "vi", UNDO_BUTTON, "cởi cúc áo", CALL_BUTTON), new Rule("ja", "vi", DO_BUTTON, "cài cúc", CALL_BUTTON),
             new Rule("ja", "vi", "(?<!\\p{IsKatakana}|ー)パッド(?=[がをはに])", "miếng lót"), new Rule("ja", "vi", "せーの(?:っ)?で", "một, hai, ba cùng"),
             new Rule("ja", "vi", "(?:昨日|きのう)より", "so với hôm qua"), new Rule("ja", "vi", "先週より", "so với tuần trước"),
+            // उहाँले मास्क लगाउन बिर्सनुभएन (did not forget the mask) came out as "did not forget to take it off"
+            new Rule("ne", "ja", "मास्क लगाउन(?=\\s+(?:बिर्सनुभएन|नबिर्सनुहोस्))", "マスクを着ける"),
             new Rule("ja", "vi", "ブレーキを(?:かけ|掛け)", "khóa phanh", "急ブレーキ|車を|運転|自転車|バイク|ペダル|踏|彼|彼女"), new Rule("ja", "vi", "耳掃除", "lấy ráy tai"),
             new Rule("ja", "vi", "お?風呂に入(?=って(?:い)?(?:ませ|ない|な))", "tắm"),
             new Rule("ja", "vi", "髪を切って(?=もら)", "nhờ người cắt tóc"), new Rule("ja", "vi", "(?:咳|せき)(?=が(?:なかなか)?(?:止|と)ま)", "ho"),

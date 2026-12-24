@@ -180,6 +180,8 @@ final class SourceWords {
             {Patterns.of("((?:^|(?<=[।.!?,\\n]))(?:(?!" + SHE + ")" + CLAUSE + "){0,60}?" + START + "मैले" + END + "(?:(?!" + SHE + "|" + START + "(?:पर्छ|पर्‍यो|छ|छन्|हो|कि)" + END + ")" + CLAUSE + "){0,120}?" + PAST + "(?<!थिइन))्" + STOPS), "$1ँ"},
             {Patterns.of("((?:^|(?<=[।.!?,\\n]))\\s*(?:" + FIRST + END + "(?:(?!" + SHE + ")" + CLAUSE + "){0,100}?)?" + PAST + ")" + STOPS), "$1ँ"},
             // म आज नुहाएँ (I had a bath today) was read as "I did not"; मैले बिर्सिनँ (I did not forget) is easily read as "I forgot", बिर्सेको छैन is not
+            // औषधि खान नबिर्स्नुहोला (please do not forget) was read as "do not stop taking it", भोलि आउन नबिर्स्नुहोला as "do not come tomorrow"
+            {Patterns.of(START + "नबिर्स(?:\\u094D\\u200D?)?नुहोला" + END), "नबिर्सनुहोस्"},
             {Patterns.of("(?<=^|[।.!?,]\\s?)(?:म\\s+)?आज\\s+(?=नुहाएँ" + END + ")"), "मैले आज "}, {Patterns.of(START + "बिर्सिन[ँं]" + END), "बिर्सेको छैन"},
             // दुई जना चाहिन्छ उठाउन: two are needed to lift; the verb said last was read as "two are needed, stand up"
             {Patterns.of("(?<=^|[।.!?,]\\s?)((?:एक|दुई|तीन|चार|\\d{1,2})\\s*जना)\\s+चाहिन्छ\\s+([^\\s।.!?,]{2,}न)" + STOPS), "$2 $1 चाहिन्छ"},
