@@ -19,6 +19,33 @@ import java.util.regex.Pattern;
 public final class JaAnswer {
     private JaAnswer() {}
 
+    /** What {@link #clarify} decided a short answer means: nothing, a decline (not needed) or a consent. */
+    public enum Kind { NONE, DECLINE, CONSENT }
+
+    /** the decline after an offer, as written out for the translation */
+    public static final String DECLINE_TEXT = "大丈夫です、必要ありません。";
+    /** the consent to a permission question, as written out for the translation */
+    public static final String CONSENT_TEXT = "はい、問題ありません。";
+
+    /** The decision {@link #clarify} takes for this answer (its text output unchanged). */
+    public static Kind kind(String question, String answer) {
+        String c = clarify(question, answer);
+        if (c == null || c.equals(answer)) return Kind.NONE;
+        return kindOf(c);
+    }
+
+    /**
+     * The decision read back from the text the model was given (clarify's output, after the later rewrites which
+     * leave these sentences as they are): what the translation checks see as the source.
+     */
+    public static Kind kindOf(String ja) {
+        if (ja == null) return Kind.NONE;
+        String t = ja.trim();
+        if (t.equals(DECLINE_TEXT)) return Kind.DECLINE;
+        if (t.equals(CONSENT_TEXT)) return Kind.CONSENT;
+        return Kind.NONE;
+    }
+
     private static final String END = "[。！？!?…・\\s]*$";
     private static final Pattern YES = Patterns.of("^(はい|ええ|うん)(、|。)?(そうです)?" + END);
     private static final Pattern NO = Patterns.of("^(いいえ|いえ|いや|ううん)(、|。)?(違います)?" + END);
@@ -54,8 +81,8 @@ public final class JaAnswer {
             if (yes) return "はい、" + statement(core) + "。";
             if (no) return "いいえ、" + positive(core) + "。";
         }
-        if (fine && OFFER.matcher(q).find()) return "大丈夫です、必要ありません。";
-        if (fine && PERMISSION.matcher(q).find()) return "はい、問題ありません。";
+        if (fine && OFFER.matcher(q).find()) return DECLINE_TEXT;
+        if (fine && PERMISSION.matcher(q).find()) return CONSENT_TEXT;
         if (!yes && !no && !fine && REQUEST.matcher(q).find()) return "ちょっと難しいです。";
         return answer;
     }
