@@ -247,6 +247,10 @@ final class SourceWords {
             + W + "(?: (?!(?:vì|nên|thì|mà|nhưng|do|không|chưa|đâu|ạ|nhé|nha|đấy|đó|nữa|để|à|hả|sao|rồi)" + W + ")[\\p{L}\\p{M}\\d]+){0,5}";
     private static final String A_VERB = "(?!(?:ạ|à|á|hả|hở|thế|vậy|nhỉ|nhé|nha|đấy|rồi)" + W + "|(?:cháu|" + CALLED + ")(?: (?:ạ|à|nhỉ|thế|vậy))?\\s*(?:[.?!…]|$))";
     private static final Object[][] VI = {
+            // Rồi, tôi uống rồi: yes, already done; read as では、飲みます (I will take it). Not Rồi, tôi hiểu rồi, Rồi, đến giờ rồi: all right
+            // with đã: Vâng, ăn rồi is still read as いただきます, cháu gọi rồi as お呼びです, bà về rồi as お帰りなさい
+            {words("(?<=^|[.!?\\n]\\s?)rồi( ạ)?, ?((?>(?:" + SOMEBODY + "|mẹ|bố|má|ba(?! (?:ngày|hôm|đêm|tuần|tháng|năm|giờ|phút|lần|viên|bữa|cái|người)))(?: (?:tôi|ấy|em|cháu)(?= ))?(?-i: \\p{Lu}[\\p{L}\\p{M}]*)* ))?(?:đã )?(?=(?!(?:hiểu|biết|(?:đến|tới) (?:giờ|lúc|lượt)|muộn|trễ|xong|được|đủ|đi thôi|thôi|vậy|thế|bây giờ|giờ|để|sau|lần|" + SOMEBODY + ")" + W + ")"
+                    + "(?:(?!(?:chưa|không|nhé|nha|thì|mà|nên)" + W + ")\\p{L}[\\p{L}\\p{M}]*\\s+){1,6}rồi(?: ạ)?" + CLOSE + ")"), "vâng$1, $2đã "},
             // bà muốn đi ngoài chơi: go out; đi ngoài alone is to have a motion. đi ngoài đó can be both: out there only with words of going out, or after đừng
             {words(B + "đi ngoài (?=(?:(?:đó|đấy) )?(?:" + OUTSIDE + ")" + W + "|(?:đó|đấy) (?:làm (?:gì|chi)|(?:mà )?(?:xem|coi)(?! (?:tã|bỉm|phân))|với(?! (?:máu|nhớt|phân)))" + W + ")|(?<=" + B + "đừng |" + B + "đừng có )đi ngoài (?=(?:đó|đấy)" + W + "(?! ra (?:quần|giường|tã|bỉm)))"), "đi ra ngoài "},
             // lâu rồi bà không ngủ ngon: she has not slept well for a long time; read as 久しぶりにぐっすり眠れました. Lâu rồi không gặp is the greeting

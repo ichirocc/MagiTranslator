@@ -165,6 +165,12 @@ public class JaNeLibraryTest {
         eq("大丈夫です。", JaAnswer.clarify("今日は雨です。", "大丈夫です。"), "no question: unchanged");
         eq("レジ袋はいりません。", JaAnswer.declines("レジ袋は結構です。"), "〜は結構です declines");
         eq("それは結構ですね。", JaAnswer.declines("それは結構ですね。"), "結構ですね is praise: unchanged");
+        eq("いりません、自分でできます。", JaAnswer.declines("結構です、自分でできます。"), "結構です with a reason declines");
+        eq("いえ、いりません、一人で歩けます。", JaAnswer.declines("いえ、いいです、一人で歩けます。"), "いいです with a reason declines");
+        eq("いりません。もう食べられません。", JaAnswer.declines("結構です。もう食べられません。"), "結構です, then the reason");
+        eq("いりません、もうお腹がいっぱいです。", JaAnswer.declines("いいです、もうお腹がいっぱいです。"), "いいです, I am full");
+        for (String same : new String[]{"いいです、自分でやってください。", "いいです、一人で行けますか？", "それでいいです、自分でできます。", "いいですよ、一人で行けます。", "いいです。", "結構です。"})
+            eq(same, JaAnswer.declines(same), "not a refusal, or not known: unchanged");
         {
             final java.util.List<String> ap = new java.util.ArrayList<>();
             TextCompletion ansFake = (prompt, max, stops) -> {
