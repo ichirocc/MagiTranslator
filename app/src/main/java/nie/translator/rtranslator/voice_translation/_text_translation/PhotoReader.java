@@ -239,7 +239,7 @@ final class PhotoReader {
                     Log.w("photo", "crossed out characters not looked for", e);
                 }
                 rows = PhotoMarks.split(rows);   //before anything is taken out: its place is no gap
-                List<PhotoMarks.Row> ordered = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getBoolean(PhotoOrder.KEY, false)
+                List<PhotoMarks.Row> ordered = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getBoolean(PhotoOrder.KEY, true)
                         ? PhotoOrder.order(rows) : rows;   //a table row by row, a side panel apart, vertical tiers
                 boolean reordered = ordered != rows;
                 rows = ordered;
