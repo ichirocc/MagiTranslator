@@ -121,11 +121,11 @@ public final class PersonalModelCrypto {
         return v.matches("[0-9A-Za-z][0-9A-Za-z._-]{0,63}") ? v : null;
     }
 
-    /** Refuses (IOException "memory") when the heap cannot hold about twice the encrypted size plus a margin. */
+    /** Refuses (IOException "memory") when the heap cannot hold about three times the encrypted size (the GCM decryptor's growable buffer) plus a margin. */
     public static void ensureMemory(long encBytes) throws IOException {
         Runtime rt = Runtime.getRuntime();
         long free = rt.maxMemory() - (rt.totalMemory() - rt.freeMemory());
-        if (free < 2 * encBytes + (16L << 20)) throw new IOException("memory");
+        if (free < 3 * encBytes + (16L << 20)) throw new IOException("memory");
     }
 
     /**
@@ -262,6 +262,9 @@ public final class PersonalModelCrypto {
         } catch (IOException e) {
             tmp.delete();
             throw e;
+        } catch (OutOfMemoryError e) {   //an Error: the import thread's catch would miss it and the app would close
+            tmp.delete();
+            return new Result(Status.NO_MEMORY, version, k != null);
         } finally {
             java.util.Arrays.fill(key, (byte) 0);
         }
