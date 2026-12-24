@@ -54,6 +54,17 @@ public final class HintWords {
     }
     private static final Pattern HAN = Patterns.of("\\p{IsHan}"), HIRAGANA_WORD = Patterns.of(HIRA + "+"), KATAKANA = Patterns.of("[\\u30A1-\\u30FAー]");
 
+    // 片方 as một chiếc is one of a pair of things (靴, 補聴器). 手は片方しか動きません, 片方しか見えません, 親の片方: a part of the body, a person
+    private static final String BODY = "(?:手(?!袋|すり|摺)|足(?!袋)|腕(?!時計)|脚|目(?!薬)|耳(?!栓|当|あて|かけ)|肩|膝|ひざ|肘|ひじ|指(?!輪)|手首|足首|まぶた|頬|胸|乳房|肺|腎臓|股関節|両?親|夫婦|双子)";
+    private static final Pattern ONE_THING = Patterns.of("(?:靴|くつ|スリッパ|サンダル|ブーツ|上履き|草履|足袋|手袋|ミトン|補聴器|イヤホン|イヤリング|ピアス|耳栓|サポーター|装具|箸|松葉杖|コンタクト|レンズ)[^。！!？?]*片方"),
+            ONE_OF_BODY = Patterns.of(BODY + "[はがもをの]?、?(?:もう|まだ|今は|今)?片方|片方の(?:" + BODY + "|人|方|意見|言い分|話)"),
+            ONE_ACTS = Patterns.of("片方(?:しか|だけ|は|が|も)?[^。、！!？?]{0,6}(?:動[かきくけ]|見え|聞こえ|聴こえ|曲が|上が|力が|感覚|しび|痺|痛|腫|いませ|いない|来)"),
+            ONLY_ONE = Patterns.of("片方しか(?:あり|な[いくか]|見つか|見当た|残|持|履|はい|つけ|付け|着け|入って|届)");
+    private static boolean oneOfThings(String text) {
+        if (ONE_OF_BODY.matcher(text).find()) return false;
+        return ONE_THING.matcher(text).find() || (text.contains("片方しか") ? ONLY_ONE.matcher(text).find() : !ONE_ACTS.matcher(text).find());
+    }
+
     private static final class Word {
         final String key, target;
         private final String lang, form;
@@ -108,6 +119,7 @@ public final class HintWords {
             if (!m.find()) continue;
             // 飲まないで、… : "without"; đừng uống is right only for a request (我慢しないで、呼んで is one all the same)
             if (tgt.equals("vi") && w.form.endsWith("ないで") && !w.form.contains("慢し") && !w.form.contains("まんし") && t.startsWith("、", m.end())) continue;
+            if (tgt.equals("vi") && (w.form.equals("片方") || w.form.equals("片方しか")) && !oneOfThings(t)) continue;
             at.add(new int[]{m.start(), found.size()});
             String said = t.substring(m.start(), m.end());   //magi.433: as written
             found.add(Glossary.Term.hint(said, tgt.equals("ne") ? NeVerbHint.fit(t, said, w.target) : w.target));

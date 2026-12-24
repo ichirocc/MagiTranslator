@@ -180,6 +180,8 @@ final class SourceWords {
             {Patterns.of("((?:^|(?<=[।.!?,\\n]))(?:(?!" + SHE + ")" + CLAUSE + "){0,60}?" + START + "मैले" + END + "(?:(?!" + SHE + "|" + START + "(?:पर्छ|पर्‍यो|छ|छन्|हो|कि)" + END + ")" + CLAUSE + "){0,120}?" + PAST + "(?<!थिइन))्" + STOPS), "$1ँ"},
             {Patterns.of("((?:^|(?<=[।.!?,\\n]))\\s*(?:" + FIRST + END + "(?:(?!" + SHE + ")" + CLAUSE + "){0,100}?)?" + PAST + ")" + STOPS), "$1ँ"},
             // म आज नुहाएँ (I had a bath today) was read as "I did not"; मैले बिर्सिनँ (I did not forget) is easily read as "I forgot", बिर्सेको छैन is not
+            // औषधि खान नबिर्स्नुहोला (please do not forget) was read as "do not stop taking it", भोलि आउन नबिर्स्नुहोला as "do not come tomorrow"
+            {Patterns.of(START + "नबिर्स(?:\\u094D\\u200D?)?नुहोला" + END), "नबिर्सनुहोस्"},
             {Patterns.of("(?<=^|[।.!?,]\\s?)(?:म\\s+)?आज\\s+(?=नुहाएँ" + END + ")"), "मैले आज "}, {Patterns.of(START + "बिर्सिन[ँं]" + END), "बिर्सेको छैन"},
             // दुई जना चाहिन्छ उठाउन: two are needed to lift; the verb said last was read as "two are needed, stand up"
             {Patterns.of("(?<=^|[।.!?,]\\s?)((?:एक|दुई|तीन|चार|\\d{1,2})\\s*जना)\\s+चाहिन्छ\\s+([^\\s।.!?,]{2,}न)" + STOPS), "$2 $1 चाहिन्छ"},
@@ -233,6 +235,7 @@ final class SourceWords {
             + "|lên (?:giường|xe|phòng)|xuống (?:giường|xe|nhà)|đánh răng|rửa (?:mặt|tay|chân)|súc miệng|tập|hít|thở|hát|chơi)" + W;
     private static final String CAME = "\\s+(?:rồi(?:\\s+(?:ạ|à|á|hả|nè|này|đấy|đó|nhé|nha|bác|ông|bà|cụ|cô|chú|anh|chị|ơi))*\\s*(?:[.!?,…]|$)|(?:à|á|hả|nữa|chưa|từ|lúc|hôm|mỗi|thường|mấy|bao|lâu|bằng|làm gì|(?:một|hai|ba|bốn|năm|nhiều|vài|\\d+) lần|có (?:việc|chuyện) gì)" + W + ")"
             + "|(?![^.!?\\n]*(?<!\\p{L})(?:được không|nhé|nha|nhá)(?!\\p{L}))[^.!?\\n]*\\?";
+    private static final String STOOL = "(?:bị )?(?:đi ngoài|đi cầu|đi tiêu|đại tiện) (?:bị )?", BLOOD = "(?:(?:có|thấy|ra|bị|lẫn) ){0,2}máu" + W;
     private static final String B = "(?<!\\p{L})", COUNT = "một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|mấy|vài|\\d+", WHO = "(?:ông|bà|cô|chú|bác|anh|chị|em|mẹ|bố|ba|má|cháu|tôi)";
     private static final String PERSONS = "(?:em|cháu|con|tôi|mình|anh|chị|cô|chú|bác)", CALLED = "(?:anh chị|quý khách|anh|chị|cô|chú|bác|ông|bà|em|con|cháu|bạn|sếp|ngài)", SELF = "(?:em|cháu|con|tôi)";
     private static final String SPICE = "(?:đường|muối|nước mắm|tiêu|ớt|hành|tỏi|ngò|mì chính|đá|gừng)", FOOD = "(?:" + SPICE + "|rau|sữa|chanh|bột|dầu|trứng|thịt|cá|gia vị)";
@@ -324,6 +327,18 @@ final class SourceWords {
             {words(OPEN + "hôm nay,? ((?:bà|ông|bác|cụ|cô|chú|mọi người) không được " + TODAY_NOT + ")(?: (?:ạ|nhé|nha|đâu|đấy|đó))*" + CLOSE), "$1 hôm nay đâu ạ"},
             // mau khỏi nhé: get well soon; read as 早く出ていってください
             {words("(?<=^|[.!?,\\n]\\s?|(?<!\\p{L})(?:chúc|" + OTHERS + "|em|cháu|con)\\s)(?:mau|chóng|sớm|nhanh) khỏi(?: ốm| bệnh)?(?=(?: (?:nhé|nha|nhá|ạ))?" + CLOSE + ")"), "mau khỏe lại"}, {words(OPEN + "(cảm|ho|sốt) khỏi chưa"), "đã khỏi $1 chưa"},
+            // nước tiểu không có máu: read as 血尿が出ました; phân không lẫn máu as "is mixed"
+            {words(B + "(?:trong )?nước tiểu( (?:của )?" + OTHERS + "(?: ấy)?)? không (?:(?:có|thấy|bị) )?(?:lẫn )?máu" + W), "trong nước tiểu$1 không có máu"},
+            {words(B + "(phân|đờm|đàm|nước mũi|nước bọt)( (?:của )?" + OTHERS + "(?: ấy)?)? không lẫn (máu|đờm|mủ|nhầy)" + W), "$1$2 không có $3"},
+            // đi ngoài có máu: blood in the stool; read as bleeding while out, đi cầu as on a bridge, đại tiện không có máu as "had"
+            {words(OPEN + "(" + OTHERS + "|em|cháu|con|tôi) " + STOOL + "không " + BLOOD), "phân của $1 không có máu"}, {words(OPEN + STOOL + "không " + BLOOD), "phân không có máu"},
+            {words(OPEN + "(" + OTHERS + "|em|cháu|con|tôi) " + STOOL + "(?:có|ra) " + BLOOD), "phân của $1 có lẫn máu"}, {words(OPEN + STOOL + "(?:có|ra) " + BLOOD), "phân có lẫn máu"},
+            // hôm kìa: three days ago; read as あさって even with the hint. mấy hôm kìa: the other day
+            {words("(?<!\\p{L}|(?:mấy|vài|các|những|kia) )hôm kìa" + W), "3 ngày trước"},
+            // chưa tắt ga: the gas; read as 麻酔 and as げっぷ. ga giường is a sheet, ga tàu a station, ga điều hòa the gas of the air conditioner
+            {words(B + "(tắt|mở|bật) ga(?! (?:giường|trải|gối|tàu|xe|lạnh|lên|bếp|điều (?:hòa|hoà)|máy lạnh|tủ lạnh))" + W), "$1 bếp ga"},
+            // Năm thứ ba em ở Nhật.: no verb "is"; read as 5年目
+            {words("(?<=^|[.!?\\n]\\s?)năm thứ (" + COUNT + ") (?=(?:em|tôi|cháu|con|mình|anh|chị) (?:ở|làm|sống|học)(?: (?!rồi" + W + ")\\p{L}+){1,4}" + CLOSE + ")"), "đây là năm thứ $1 "},
             // mai mới về, tuần sau mới mở cửa: not before then; read as over already (ようやく帰ってきました). bác sĩ mới: a new doctor
             {words(B + "((?:(?:ngày )?(?-i:mai)|ngày kia|ngày mốt|tuần (?:sau|tới)|tháng (?:sau|tới)|sang năm|năm sau|(?:lát|chút|tí) nữa) (?:(?:" + OTHERS + "|em|cháu|con|mình|tôi)(?: ấy)? )?)mới (?=(?:về|đến|tới|đi|có|mở|bắt đầu|làm|ăn|xong|biết|được|gọi|tắm|mổ|khám|xuất viện|ra viện|gặp|lấy|nhận|uống|trả|giao)" + W + ")"), "$1sẽ "},
             // bao lâu rồi bà chưa tắm?: how long without; read as 久しぶりですか
