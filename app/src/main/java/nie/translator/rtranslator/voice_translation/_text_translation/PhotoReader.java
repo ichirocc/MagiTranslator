@@ -239,6 +239,9 @@ final class PhotoReader {
                     Log.w("photo", "crossed out characters not looked for", e);
                 }
                 rows = PhotoMarks.split(rows);   //before anything is taken out: its place is no gap
+                List<PhotoMarks.Row> ordered = PhotoOrder.order(rows);   //a table row by row, a side panel apart, vertical tiers
+                boolean reordered = ordered != rows;
+                rows = ordered;
                 PhotoMarks.Result kept = PhotoMarks.apply(rows);
                 List<PhotoMarks.Row> shown = kept.rows, all = rows;
                 String text = PhotoLines.join(PhotoMarks.blocks(shown));
@@ -258,7 +261,7 @@ final class PhotoReader {
                         photo.withoutMaybe = new Photo(shorter, PhotoMarks.chars(less.rows), picture, less.removed, whole != null ? whole : photo);   //putting back brings all of them back
                     }
                 }
-                Log.i("photo", "read in " + (System.currentTimeMillis() - t0) + " ms, " + bitmap.getWidth() + "x" + bitmap.getHeight() + ", turned=" + reading.turn + ", chars=" + text.length() + ", crossed out=" + kept.removed.size() + ", perhaps=" + photo.maybe.size());
+                Log.i("photo", "read in " + (System.currentTimeMillis() - t0) + " ms, " + bitmap.getWidth() + "x" + bitmap.getHeight() + ", turned=" + reading.turn + ", chars=" + text.length() + ", crossed out=" + kept.removed.size() + ", perhaps=" + photo.maybe.size() + ", reordered=" + reordered);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             } catch (Exception | OutOfMemoryError e) {
