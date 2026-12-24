@@ -1409,9 +1409,10 @@ public class FixedExpressionsTest {
         for (String[] p : new String[][]{
             {"Rồi, tôi uống rồi.", "Vâng, tôi đã uống rồi."}, {"rồi, cháu làm rồi ạ", "vâng, cháu đã làm rồi ạ"}, {"Rồi ạ, cháu gọi rồi.", "Vâng ạ, cháu đã gọi rồi."},
             {"Rồi, ăn rồi.", "Vâng, đã ăn rồi."}, {"Rồi, tôi đã tắm rồi.", "Vâng, tôi đã tắm rồi."}, {"Rồi, con gái tôi đến rồi.", "Vâng, con gái tôi đã đến rồi."},
-            {"Rồi, bác Lan uống thuốc rồi.", "Vâng, bác Lan đã uống thuốc rồi."}, {"Rồi, ba ngày rồi.", "Vâng, đã ba ngày rồi."},
+            {"Rồi, bác Lan uống thuốc rồi.", "Vâng, bác Lan đã uống thuốc rồi."}, {"Rồi, bà ấy ngủ rồi.", "Vâng, bà ấy đã ngủ rồi."},
             {"Rồi, tôi hiểu rồi.", "Rồi, tôi hiểu rồi."}, {"Rồi, đến giờ rồi.", "Rồi, đến giờ rồi."}, {"Rồi, tôi chưa uống.", "Rồi, tôi chưa uống."},
-            {"Rồi, bây giờ tôi uống.", "Rồi, bây giờ tôi uống."}, {"Uống rồi, ăn rồi.", "Uống rồi, ăn rồi."}})
+            {"Rồi, bây giờ tôi uống.", "Rồi, bây giờ tôi uống."}, {"Uống rồi, ăn rồi.", "Uống rồi, ăn rồi."},
+            {"Rồi, tôi sẽ uống rồi.", "Rồi, tôi sẽ uống rồi."}, {"Rồi, tôi sắp đi rồi.", "Rồi, tôi sắp đi rồi."}, {"Rồi, trời mưa rồi.", "Rồi, trời mưa rồi."}, {"Rồi, ba ngày rồi.", "Rồi, ba ngày rồi."}, {"Rồi, Ba ngày rồi.", "Rồi, Ba ngày rồi."}})
             eq(SourceWords.vi(p[0]), p[1], "already done " + p[0]);
         for (String[] p : new String[][]{
             {"धेरै दिन भयो बाहिर नगएको।", "धेरै दिनदेखि बाहिर गएको छैन।"}, {"छोरा नआएको दुई महिना भयो।", "दुई महिनादेखि छोरा आएको छैन।"}, {"दुई जना चाहिन्छ उठाउन।", "उठाउन दुई जना चाहिन्छ।"}, {"दुई जना चाहिन्छ भोलि।", "दुई जना चाहिन्छ भोलि।"}, {"नुहाउनु नभएको एक हप्ता भयो।", "एक हप्तादेखि नुहाउनुभएको छैन।"}, {"दिसा नभएको तीन दिन भयो।", "तीन दिनदेखि दिसा भएको छैन।"},

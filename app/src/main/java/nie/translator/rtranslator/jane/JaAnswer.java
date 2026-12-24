@@ -44,10 +44,11 @@ public final class JaAnswer {
 
     /**
      * 結構です、自分でできます / いいです、もうお腹がいっぱいです: declines, and says why. It came out as "not much" (धेरै छैन), "good" (राम्रो).
-     * Not いいです、自分でやってください (go ahead).
+     * Not いいです、自分でやってください (go ahead), not a question, not a condition (いっぱいなら).
      */
-    private static final Pattern NO_NEED = Patterns.of("(?<=^|[。！!？?]\\s?|いえ、|いいえ、|いや、)(?:結構|けっこう|いい)です(?=[、。]\\s?(?:"
-            + "(?:自分で|一人で|ひとりで|1人で)(?![^。！!？?]*(?:ください|下さい|なさい|ましょう|ても|か[。？?]|か$|？|\\?))|(?:もう)?(?:お腹|おなか)が?いっぱい|もう(?:食べ|飲め|入り)(?:られ)?ません))");
+    private static final Pattern NO_NEED = Patterns.of("(?<=^|[。！!？?]\\s?|いえ、|いいえ、|いや、)(?:結構|けっこう|いい)です(?=[、。]\\s?(?![^。！!？?]*(?:[？?]|か(?:ね|な|しら)?(?:[。！!]|$)))(?:"
+            + "(?:自分で|一人で|ひとりで|1人で)(?![^。！!？?]*(?:ください|下さい|なさい|ましょう|ように|ました|も(?:いい|よい|良い|大丈夫|かまいません|構いません)|なら|たら|れば|[てで](?:ね|よ|くれ|もら|いただ|頂|ほし|欲し|おい|み|[、。！!]|$)))"
+            + "|(?:もう)?(?:お腹|おなか)が?いっぱい(?=です|なの|なん|だ|で[、。]|[、。！!]|$)(?!だったら)|もう(?:食べ|飲め|入り)(?:られ)?ません(?!でした)))");
 
     /** The answer written out for the translation, or the answer itself when the question does not decide it. */
     public static String clarify(String question, String answer) {

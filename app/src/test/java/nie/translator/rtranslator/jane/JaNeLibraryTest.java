@@ -169,7 +169,8 @@ public class JaNeLibraryTest {
         eq("いえ、いりません、一人で歩けます。", JaAnswer.declines("いえ、いいです、一人で歩けます。"), "いいです with a reason declines");
         eq("いりません。もう食べられません。", JaAnswer.declines("結構です。もう食べられません。"), "結構です, then the reason");
         eq("いりません、もうお腹がいっぱいです。", JaAnswer.declines("いいです、もうお腹がいっぱいです。"), "いいです, I am full");
-        for (String same : new String[]{"いいです、自分でやってください。", "いいです、一人で行けますか？", "それでいいです、自分でできます。", "いいですよ、一人で行けます。", "いいです。", "結構です。"})
+        for (String same : new String[]{"いいです、自分でやってください。", "いいです、一人で行けますか？", "それでいいです、自分でできます。", "いいですよ、一人で行けます。", "いいです。", "結構です。",
+                "いいです、自分で取ってね。", "いいです、もう食べられませんか？", "いいです、もう飲めません？", "いいです、お腹がいっぱいなら残してください。", "いいです、自分でできたら教えて。", "いいです、一人で行って。", "いいです、自分でできるようになりましたね。"})
             eq(same, JaAnswer.declines(same), "not a refusal, or not known: unchanged");
         {
             final java.util.List<String> ap = new java.util.ArrayList<>();
