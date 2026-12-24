@@ -24,7 +24,7 @@ import java.util.Set;
 final class PhotoOrder {
     private PhotoOrder() {}
 
-    /** the setting; off: the order is the recogniser's */
+    /** the setting, on by default (the owner's choice); off: the order is the recogniser's */
     static final String KEY = "photoOrder";
 
     /** a table: at least this many rows with two cells or more */

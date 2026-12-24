@@ -594,6 +594,9 @@ public final class FixedTerms {
             new Rule("ja", "ne", "毛布", "कम्बल", "電気毛布"), new Rule("ja", "ne", "(?<=を)さすりましょうか", "मुसारिदिऊँ"),
             // offers: read as "will you help him change"
             new Rule("ja", "ne", "(?<=を)手伝いましょうか", "मद्दत गरिदिऊँ"), new Rule("ja", "ne", "(?<=(?:毛布|布団|タオルケット)を)(?:かけ|掛け)ましょうか", "ओढाइदिऊँ"),
+            // care records: 検温を行う, 血圧測定を行う were read as "must measure"; 声掛け is 声かけ (the glossary has only that form)
+            new Rule("ja", "ne", "検温(?![器計表])", "तापक्रम जाँच"), new Rule("ja", "ne", "血圧測定(?!器)", "रक्तचाप जाँच"),
+            new Rule("ja", "ne", "声掛け(?=を)", "बोलेर जानकारी दिने"),
             new Rule("ja", "ne", "(?<!\\p{IsHan})湿布", "दुखाइ कम गर्ने प्याच"), new Rule("ja", "ne", "(?<=(?:湿布|絆創膏|テープ)を)(?:貼|は)りましょうか", "टाँसिदिऊँ"),
             new Rule("ja", "vi", "(?<=(?:コード|プラグ|コンセント|充電器)を)(?:抜|ぬ)(?=[いかき])", "rút ra"),
             new Rule("ja", "vi", "右(?:手|腕|袖)から(?:脱|ぬ)(?=[がいぎ])", "cởi tay phải trước"), new Rule("ja", "vi", "左(?:手|腕|袖)から(?:脱|ぬ)(?=[がいぎ])", "cởi tay trái trước"),
