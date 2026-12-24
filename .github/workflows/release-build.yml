@@ -292,6 +292,10 @@ jobs:
           java -cp /tmp/jt nie.translator.rtranslator.jane.ValidatorParityDump tools/eval/testset_seed.tsv \
             --testset tools/eval/testsets/test_v1_candidates.tsv docs/eval/outputs/*.tsv > /tmp/validator_dump.tsv
           python3 -I tools/eval/check_validator_parity.py /tmp/validator_dump.tsv
+          # every regular expression read by ICU, Android's engine: one that only the JDK takes takes its class down on the phone (magi.437, magi.444)
+          javac -encoding UTF-8 -d /tmp/jt app/src/test/java/nie/translator/rtranslator/jane/PatternDump.java
+          java -cp /tmp/jt:/tmp/jtng:/tmp/jtnv:/tmp/jtwq nie.translator.rtranslator.jane.PatternDump /tmp/jt /tmp/jtng /tmp/jtnv /tmp/jtwq > /tmp/patterns.tsv
+          python3 -I tools/android/check_icu_patterns.py /tmp/patterns.tsv app/src/main/java
           python3 -I tools/dict/test_textbook_terms.py   # textbook vocabulary tool
           python3 -I tools/dict/lint_dicts.py   # dictionaries: header, columns, script per side (synonym / two-way warnings with --warnings)
           python3 -I tools/dict/test_lint_dicts.py   # reviewed two-way pairs (dictionaries/review/direction_synonyms.tsv): no stale row, never hides an error
