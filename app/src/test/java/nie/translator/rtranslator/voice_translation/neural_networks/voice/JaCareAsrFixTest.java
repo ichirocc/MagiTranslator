@@ -12,7 +12,8 @@ public class JaCareAsrFixTest {
     public static void main(String[] args) {
         newYorkIsBathing();
         // magi.344: the context rules (setting jaTransferContext)
-        eq("1", String.valueOf(JaCareAsrFix.contextRuleCount()));
+        eq("8", String.valueOf(JaCareAsrFix.contextRuleCount()));
+        toldByWhatWasSaidBefore();
         eq("じゃあ移乗しましょう。", JaCareAsrFix.fixWithContext("じゃあ以上しましょう。", "車椅子のブレーキをかけてください。"));
         eq("二人で移乗をお願いします。", JaCareAsrFix.fixWithContext("二人で異常をお願いします。", "ベッドを下げます。"));
         eq("車椅子に乗ったら移乗します。", JaCareAsrFix.fixWithContext("車椅子に乗ったら以上します。", null));
@@ -25,6 +26,8 @@ public class JaCareAsrFixTest {
         eq("以上です。", JaCareAsrFix.fixWithContext("以上です。", "車椅子を片付けました。"));
         eq("血圧に異常はありません。", JaCareAsrFix.fixWithContext("血圧に異常はありません。", "ベッドで測りました。"));
         diaperChangeAndPressureSore();
+        helpAndMouthAlone();
+        wordsOfTheRecords();
         // device log magi.29
         eq("フルタさんをベッドに移乗して", JaCareAsrFix.fix("フルタさんをベッドに異常して"));
         eq("車椅子からベッドに移乗をしてください", JaCareAsrFix.fix("車椅子からベッドに上をしてください"));
@@ -246,5 +249,68 @@ public class JaCareAsrFixTest {
         eq("商工会議所", JaCareAsrFix.fix("商工会議所"));
         eq("鈴木さんは、ベッドに移乗してください。", JaCareAsrFix.fix("鈴木さんは、ベッドに上乗せください。"));
         eq("2上します", JaCareAsrFix.fix("2上します"));
+    }
+
+    /** 12-24: words of the care records as the model wrote them (machine voices), and the ordinary words beside them */
+    private static void wordsOfTheRecords() {
+        String[][] t = {{"昨夜から水曜便が続いています。", "昨夜から水様便が続いています。"}, {"服飾は半分残しました。", "副食は半分残しました。"},
+                {"亜鉛家軟膏がなくなりました。", "亜鉛華軟膏がなくなりました。"}, {"年長単が出ました。", "粘稠痰が出ました。"},
+                {"たんがらみが続いています。", "痰絡みが続いています。"}, {"そけい部が赤くなっています。", "鼠径部が赤くなっています。"},
+                {"オフサイトが剥がれました。", "オプサイトが剥がれました。"}, {"健康維持加算の書類です。", "経口維持加算の書類です。"},
+                {"左足に外反麻痺 ?? があります。", "左足に外反母趾があります。"}, {"左足に外反母 あります。", "左足に外反母趾あります。"},
+                {"おむつかばんを替えました。", "おむつカバーを替えました。"}, {"かかとに皮むきがあります。", "かかとに皮むけがあります。"},
+                {"ガチ保護しておきます。", "ガーゼ保護しておきます。"}, {"傷にゲンタンを塗ります。", "傷にゲンタシンを塗ります。"}};
+        for (String[] r : t) eq(r[1], JaCareAsrFix.fix(r[0]));
+        for (String k : new String[]{"服飾の学校に行きます。", "水曜日に便りが来ました。", "オフサイトで会議をします。", "りんごの皮むきをします。", "健康維持が大切です。",
+                "外反母趾が痛いです。", "右足に麻痺があります。", "亜鉛を飲んでいます。"})
+            eq(k, JaCareAsrFix.fix(k));
+    }
+
+    /** 12-24: the sentence alone cannot tell; the last texts can (setting jaTransferContext) */
+    private static void toldByWhatWasSaidBefore() {
+        String[][] t = {   //what was said before, heard, wanted
+                {"立ち上がるとき、足に力が入りません。", "解除お願いします。", "介助お願いします。"},
+                {"お風呂に入りたいです。\nトイレに行きたいそうです。", "開場をお願いします。", "介助をお願いします。"},
+                {"アラームが鳴っています。", "解除お願いします。", "解除お願いします。"},
+                {"車椅子のブレーキがかかっています。", "すみません、解除してください。", "すみません、解除してください。"},
+                {null, "解除お願いします。", "解除お願いします。"},
+                {"ドアのロックがかかっていて、開きません。", "はい、介助しますね。", "はい、解除しますね。"},
+                {"センサーが鳴っています。", "はい、介助しますね。", "はい、介助しますね。"},
+                {"受付は二階です。食事もできます。", "会場お願いします。", "会場お願いします。"},
+                {"入れ歯を洗っておきました。", "次は航空をお願いします。", "次は口腔をお願いします。"},
+                {"飛行機で帰ろうと思います。", "航空は高いですか。", "航空は高いですか。"},
+                {"お昼ご飯が終わりました。", "そろそろ護水の時間です。", "そろそろ午睡の時間です。"},
+                {"ご主人が来ました。", "ご主人の時間です。", "ご主人の時間です。"},
+                {"膝が痛いそうですね。", "昨日、見てもらいました。", "昨日、診てもらいました。"},
+                {"膝が痛いそうですね。", "写真を見てもらいました。", "写真を見てもらいました。"},
+                {"水分は、何杯飲みましたか。", "お茶をいっぱい飲みました。", "お茶を一杯飲みました。"},
+                {"今日は暑いですね。", "お茶をいっぱい飲みました。", "お茶をいっぱい飲みました。"},
+                {"冷蔵庫に何がありますか。", "牛乳が一杯あります。", "牛乳がいっぱいあります。"}};
+        for (String[] r : t) eq(r[2], JaCareAsrFix.fixWithContext(JaCareAsrFix.fixRules(r[1]), r[0]));
+    }
+
+    /** 介助 and 口腔 without a compound came out as 解除 and 航空 in every machine-voice clip (12-24); the everyday words stay */
+    private static void helpAndMouthAlone() {
+        eq("右側から介助してください。", JaCareAsrFix.fix("右側から解除してください。"));
+        eq("立つときだけ介助します。", JaCareAsrFix.fix("立つときだけ解除します。"));
+        eq("まだ介助に慣れていません。", JaCareAsrFix.fix("まだ解除に慣れていません。"));
+        eq("介助が必要な方は五人です。", JaCareAsrFix.fix("解除が必要な方は五人です。"));
+        eq("介助しますので、少し待ってください。", JaCareAsrFix.fix("解除しますので、少し待ってください。"));
+        eq("田中さんを介助してください。", JaCareAsrFix.fix("田中さんを解除してください。"));
+        eq("起床介助は、五人でした。", JaCareAsrFix.fix("起床解除は、五人でした。"));
+        eq("昼食のあとは午睡の時間です。", JaCareAsrFix.fix("昼食のあとは御水の時間です。"));
+        eq("午睡から起きました。", JaCareAsrFix.fix("ゴスイから起きました。"));
+        eq("先生に診てもらいました。", JaCareAsrFix.fix("先生に見てもらいました。"));
+        eq("口腔の中を見せてもらいます。", JaCareAsrFix.fix("航空の中を見せてもらいます。"));
+        eq("口腔用のスポンジがありません。", JaCareAsrFix.fix("航空用のスポンジがありません。"));
+        for (String t : new String[]{"ブレーキを解除してください。", "ブレーキは右側から解除してください。", "アラームは私が解除します。", "ドアのロックが解除されました。",
+                "契約を解除しました。", "センサーを切って、解除しますので待ってください。", "解除してください。", "解除お願いします。", "ロックは立つときに解除します。", "アラームが鳴っています。解除しますので、お待ちください。", "私が解除します。",
+                "神社の御水をいただきました。", "先生に写真を見てもらいました。", "航空会社に電話します。", "航空便で送りました。", "航空券を見せてください。",
+                "シャーベットが食べたいです。", "アルファベットで書いてください。", "チベットに行きました。",
+                "スマホで購入出来ます。", "雪の便りが届きました。", "日本訳を見せてください。", "解決までの道のりは長いです。", "終末期までの道のり",
+                "相手を吹き飛ばしました。", "悪口を吹き込まないでください。"})
+            eq(t, JaCareAsrFix.fix(t));
+        for (String t : new String[]{"ベッドに寝てください。", "電動ベッドを上げます。"})
+            eq(t, JaCareAsrFix.fix(t.replace("ベッド", "ベット")));
     }
 }

@@ -67,11 +67,25 @@ public final class AdoptedFlags {
     /** settings that no longer exist: removed from the store at start (magi.185: the Microsoft Translator key is a secret) */
     public static final String[] REMOVED = {"onlineTranslatorKey", "onlineTranslatorRegion"};
 
+    /**
+     * switches that came as off and are on by default now (the owner's choice): the old default was written into the
+     * store of every phone, so each is turned on one time; a later choice in the settings screen stays
+     */
+    public static final String[] ON_ONCE = {
+            "jaTransferContext",   // 12-24: care words told by what was said before
+    };
+    static final String ON_ONCE_DONE = "onOnce.";
+
     /** at start, before any of these settings is read (Global.onCreate) */
     public static void apply(SharedPreferences sp) {
         SharedPreferences.Editor e = null;
         for (String k : ALWAYS_ON) {
             if (!sp.getBoolean(k, false)) { if (e == null) e = sp.edit(); e.putBoolean(k, true); }
+        }
+        for (String k : ON_ONCE) {
+            if (sp.getBoolean(ON_ONCE_DONE + k, false)) continue;
+            if (e == null) e = sp.edit();
+            e.putBoolean(k, true).putBoolean(ON_ONCE_DONE + k, true);
         }
         for (Object[] h : HIDDEN) {
             if (h[1] instanceof Boolean && sp.getBoolean((String) h[0], !(Boolean) h[1]) != (Boolean) h[1]) {

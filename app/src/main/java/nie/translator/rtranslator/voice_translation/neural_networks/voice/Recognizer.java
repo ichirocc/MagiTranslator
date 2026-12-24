@@ -2727,9 +2727,9 @@ public class Recognizer extends NeuralNetworkApi {
         //magi.173: one asr_fix line when anything changed: which step, the frame changes (care words, shown only with
         //conversation-text logging on), names only counted (a registered name is personal)
         String rules = JaCareAsrFix.fixRules(text);
-        //magi.344 (setting jaTransferContext, off by default): 移乗 told by the last Japanese texts (車椅子, ベッド...)
+        //magi.344 (setting jaTransferContext, on by default since 12-24): care words told by the last Japanese texts
         boolean contextChanged = false;
-        if (androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(JaCareAsrFix.CONTEXT_KEY, false)) {
+        if (androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(JaCareAsrFix.CONTEXT_KEY, true)) {
             String withContext = JaCareAsrFix.fixWithContext(rules, recentJaTail(CONTEXT_TEXTS));
             contextChanged = !withContext.equals(rules);
             rules = withContext;
