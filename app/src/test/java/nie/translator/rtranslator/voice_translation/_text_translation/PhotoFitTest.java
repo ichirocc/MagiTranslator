@@ -60,6 +60,8 @@ public class PhotoFitTest {
         //2. a number stays with its / . and unit on one line
         PhotoFit.Fit bp2 = PhotoFit.fit("血圧は138/84mmHgです。", 60, 48, 20, M);
         eq(String.join("|", bp2.lines).contains("138/84mmHg"), true, "138/84mmHg on one line: " + bp2);
+        eq(PhotoFit.fit("朝に10錠を飲む。", 70, 60, 20, M).toString(), "18:朝に/10錠を/飲む。", "10錠 on one line");
+        eq(PhotoFit.pieces("3〜5日後に2時間半").toString(), "[3〜5日後, に, 2時間半]", "a number and its Japanese unit are one piece");
         eq(PhotoFit.pieces("0.25mgと7:30").toString(), "[0.25mg, と, 7:30]", "numbers with their point, colon and unit are one piece");
         //3. a Devanagari letter made of several characters is not broken
         PhotoFit.Fit conj = PhotoFit.fit("कार्यक्रमहरूसम्बन्धी", 40, 60, 20, M);

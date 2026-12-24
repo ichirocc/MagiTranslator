@@ -65,14 +65,25 @@ final class PhotoDraw {
                     clamp(Math.round(Math.max(s.box.right + m, rights[i])), out.getWidth()), clamp(Math.round(s.box.bottom + m), out.getHeight())));
         }
         PhotoFit.Fit[] fits = fits(spots, boxes, measure);
+        //all words are covered before anything is drawn: the boxes of close lines overlap by their margins
+        PhotoPaint.Colours[] colours = new PhotoPaint.Colours[spots.size()];
+        for (int i = 0; i < spots.size(); i++) {
+            RectF b = boxes.get(i);
+            int left = (int) b.left, top = (int) b.top, w = (int) b.width(), h = (int) b.height();
+            if (fits[i].cut || fits[i].lines.isEmpty() || w <= 0 || h <= 0) continue;
+            int[] px = new int[w * h];
+            out.getPixels(px, 0, w, left, top, w, h);
+            colours[i] = PhotoPaint.colours(px, w, h);
+            out.setPixels(PhotoPaint.cover(px, w, h), 0, w, left, top, w, h);
+        }
+        for (int i = 0; i < spots.size(); i++) if (colours[i] == null) restore(photo, out, spots.get(i).box);
         Paint frame = new Paint(Paint.ANTI_ALIAS_FLAG);
         frame.setStyle(Paint.Style.STROKE);
         frame.setColor(CUT_FRAME);
         for (int i = 0; i < spots.size(); i++) {
             PhotoFit.Fit fit = fits[i];
             RectF b = boxes.get(i);
-            int left = (int) b.left, top = (int) b.top, w = (int) b.width(), h = (int) b.height();
-            if (fit.lines.isEmpty() || w <= 0 || h <= 0) continue;
+            if (fit.lines.isEmpty()) continue;
             if (fit.cut) {
                 //does not fit: the words stay as they are, only framed (a cut "do not ..." would read as "do ...")
                 Spot s = spots.get(i);
@@ -81,12 +92,9 @@ final class PhotoDraw {
                 canvas.drawRect(s.box.left - m, s.box.top - m, s.box.right + m, s.box.bottom + m, frame);
                 continue;
             }
-            int[] px = new int[w * h];
-            out.getPixels(px, 0, w, left, top, w, h);
-            PhotoPaint.Colours colours = PhotoPaint.colours(px, w, h);
-            out.setPixels(PhotoPaint.cover(px, w, h), 0, w, left, top, w, h);
+            if (colours[i] == null) continue;
             paint.setTextSize(fit.size);
-            paint.setColor(colours.text());
+            paint.setColor(colours[i].text());
             Paint.FontMetrics fm = paint.getFontMetrics();
             float tall = PhotoFit.tall(fit.lines.size(), fit.size);
             float y = b.top + Math.max(0, (b.height() - tall) / 2) - fm.ascent * fit.size / (fm.descent - fm.ascent);
@@ -96,6 +104,16 @@ final class PhotoDraw {
             }
         }
         return out;
+    }
+
+    /** words that stay: what the margin of a box beside them covered is put back */
+    private static void restore(Bitmap photo, Bitmap out, RectF box) {
+        int left = clamp(Math.round(box.left), out.getWidth()), top = clamp(Math.round(box.top), out.getHeight());
+        int w = clamp(Math.round(box.right), out.getWidth()) - left, h = clamp(Math.round(box.bottom), out.getHeight()) - top;
+        if (w <= 0 || h <= 0) return;
+        int[] px = new int[w * h];
+        photo.getPixels(px, 0, w, left, top, w, h);
+        out.setPixels(px, 0, w, left, top, w, h);
     }
 
     /** each spot's fit; spots of one column together */

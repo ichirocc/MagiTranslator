@@ -188,7 +188,7 @@ final class PhotoFit {
 
     /**
      * The text in pieces that are never broken: a number with its "/", ".", ":" and following digits and its unit
-     * (138/84mmHg, 0.25mg, 7:30); else one letter with its marks (a Devanagari conjunct joined by its virama, a vowel
+     * (138/84mmHg, 0.25mg, 7:30, 10錠); else one letter with its marks (a Devanagari conjunct joined by its virama, a vowel
      * sign, a Vietnamese tone mark written apart, an emoji with its joiner); a space is a piece of its own.
      */
     static List<String> pieces(String text) {
@@ -202,7 +202,9 @@ final class PhotoFit {
                     i++;
                     while (i < n && digit(text.codePointAt(i))) i += Character.charCount(text.codePointAt(i));
                 }
+                int number = i;
                 while (i < n && unit(text.charAt(i))) i++;
+                if (i == number) i += counter(text, i);
             } else {
                 int cp = text.codePointAt(i);
                 i += Character.charCount(cp);
@@ -224,6 +226,21 @@ final class PhotoFit {
 
     private static boolean unit(char c) {
         return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '%' || c == '℃' || c == '°' || c == '％';
+    }
+
+    /** units and counters written in Japanese (10錠, 3日後, 5号室), longer ones first */
+    private static final String[] COUNTERS = {"カプセル", "リットル", "ミリ", "グラム", "センチ", "パック", "時間", "週間", "日間", "日目", "か月", "ヶ月", "カ月",
+            "号室", "種類", "年", "月", "日", "時", "分", "秒", "回", "錠", "包", "滴", "杯", "個", "本", "枚", "人", "名", "階", "号", "番", "歳", "才", "度",
+            "割", "倍", "円", "食", "つ"};
+
+    /** the length of the Japanese unit at {@code i}, with a 前, 後 or 半 after it; 0 when there is none */
+    private static int counter(String text, int i) {
+        for (String c : COUNTERS) {
+            if (!text.startsWith(c, i)) continue;
+            int end = i + c.length();
+            return c.length() + (end < text.length() && "前後半".indexOf(text.charAt(end)) >= 0 ? 1 : 0);
+        }
+        return 0;
     }
 
     /** a mark that belongs to the letter before it */
