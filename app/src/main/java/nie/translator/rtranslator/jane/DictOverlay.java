@@ -225,8 +225,11 @@ public final class DictOverlay {
         for (String line : lines(text)) {
             String k = d.key(line);
             if (k == null || !ov.containsKey(k)) { out.append(line).append('\n'); continue; }
+            // the change applies to the first row of a key (the one the editor shows). A later duplicate: dropped
+            // where the reader uses only the first anyway; kept as it is where the reader uses every row (REGEX, TAB)
+            if (!done.add(k)) { if (d.type == REGEX || d.type == TAB) out.append(line).append('\n'); continue; }
             String v = ov.get(k);
-            if (v != null && done.add(k)) out.append(v).append('\n');   // in place of the first; a later duplicate dropped
+            if (v != null) out.append(v).append('\n');
         }
         for (Map.Entry<String, String> e : ov.entrySet())
             if (e.getValue() != null && !done.contains(e.getKey())) out.append(e.getValue()).append('\n');

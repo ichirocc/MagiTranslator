@@ -68,6 +68,12 @@ public class DictOverlayTest {
         eq(DictOverlay.merge(d, base, ov(d, "-火\n")), "#!jane ja-ne-terms\n# comment\n水\tपानी\n水\tजल\n\n木\tरूख\n", "tombstone drops the row");
         eq(DictOverlay.merge(d, base, ov(d, "+水\tपानि\n")), "#!jane ja-ne-terms\n# comment\n水\tपानि\n火\tआगो\n\n木\tरूख\n", "replace in place, a later duplicate dropped");
         eq(DictOverlay.merge(d, base, ov(d, "+土\tमाटो\n")), base + "土\tमाटो\n", "add appended");
+        {   // REGEX / TAB readers use every row: only the first of a key is changed, a later duplicate kept
+            DictOverlay.Dict t = DictOverlay.TERMS_JA_VI;
+            String b2 = "点眼薬\ta\n湿布\tb\n点眼薬\tc\n";
+            eq(DictOverlay.merge(t, b2, ov(t, "+点眼薬\tz\n")), "点眼薬\tz\n湿布\tb\n点眼薬\tc\n", "TAB: first replaced, duplicate kept");
+            eq(DictOverlay.merge(t, b2, ov(t, "-点眼薬\n")), "湿布\tb\n点眼薬\tc\n", "TAB: tombstone removes the first only");
+        }
         eq(DictOverlay.merge(d, base, ov(d, "-火\n+火\tअग्नि\n")), "#!jane ja-ne-terms\n# comment\n水\tपानी\n火\tअग्नि\n水\tजल\n\n木\tरूख\n", "re-add after tombstone: in place");
         eq(DictOverlay.merge(d, base, ov(d, "+火\tअग्नि\n-火\n")), "#!jane ja-ne-terms\n# comment\n水\tपानी\n水\tजल\n\n木\tरूख\n", "tombstone after a change: removed");
         eq(ov(d, "junk\n+\n+# c\n+\tपानी\n-\n#x\n+土\tमाटो\n").size(), 1, "corrupt lines skipped, the good one kept");

@@ -392,7 +392,7 @@ public class Translator extends NeuralNetworkApi {
 
     /** Built-in phrases (sentences the models are known to get wrong); the user's dictionary is asked first. */
     private nie.translator.rtranslator.jane.PhraseBook builtinPhrases() {
-        overlayCheck();
+        long g = overlayCheck();
         if (builtinPhraseBook != null) return builtinPhraseBook;
         nie.translator.rtranslator.jane.PhraseBook book = new nie.translator.rtranslator.jane.PhraseBook();
         try (java.io.Reader r = builtinAsset(nie.translator.rtranslator.jane.DictOverlay.PHRASES_JA_NE)) {
@@ -402,7 +402,7 @@ public class Translator extends NeuralNetworkApi {
         } catch (Exception e) {
             android.util.Log.w("jane", "built-in phrases not loaded", e);   //translation works without them
         }
-        builtinPhraseBook = book;
+        synchronized (overlayLock) { if (overlayStill(g)) builtinPhraseBook = book; }
         return book;
     }
     static final String BUILTIN_PHRASES_ASSET = "jane/phrases_builtin.tsv";
@@ -411,7 +411,7 @@ public class Translator extends NeuralNetworkApi {
 
     /** magi.207: Japanese -> Vietnamese whole-sentence phrases, read once (an empty book when the asset is missing) */
     private nie.translator.rtranslator.jane.ViPhrases builtinViPhrases() {
-        overlayCheck();
+        long g = overlayCheck();
         nie.translator.rtranslator.jane.ViPhrases b = builtinViPhraseBook;
         if (b != null) return b;
         try (java.io.Reader r = builtinAsset(nie.translator.rtranslator.jane.DictOverlay.PHRASES_JA_VI)) {
@@ -421,7 +421,7 @@ public class Translator extends NeuralNetworkApi {
             android.util.Log.w("jane", "built-in ja-vi phrases not loaded: " + e.getClass().getSimpleName());
             try { b = nie.translator.rtranslator.jane.ViPhrases.load(new java.io.StringReader("")); } catch (java.io.IOException ignored) { return null; }
         }
-        builtinViPhraseBook = b;
+        synchronized (overlayLock) { if (overlayStill(g)) builtinViPhraseBook = b; }
         return b;
     }
     static final String[] BUILTIN_TERMS_ASSETS = {"jane/terms_builtin_ja_ne.tsv", "jane/terms_builtin_ne_ja.tsv"};
@@ -444,15 +444,26 @@ public class Translator extends NeuralNetworkApi {
     private volatile long overlayGeneration = Long.MIN_VALUE;
 
     /** the built-in dictionaries read again after the user changed one (Settings, DictOverlay) */
-    private void overlayCheck() {
-        long g = nie.translator.rtranslator.jane.DictOverlay.generation();
-        if (g == overlayGeneration) return;
-        builtinPhraseBook = null;
-        builtinViPhraseBook = null;
-        builtinTermsParsed = null;
-        extraNeJaParsed = null;
-        jaViTermList = null;
-        overlayGeneration = g;
+    private final Object overlayLock = new Object();
+
+    /** clears the caches when the overlay changed; returns the generation a loader is about to read */
+    private long overlayCheck() {
+        synchronized (overlayLock) {
+            long g = nie.translator.rtranslator.jane.DictOverlay.generation();
+            if (g == overlayGeneration) return g;
+            builtinPhraseBook = null;
+            builtinViPhraseBook = null;
+            builtinTermsParsed = null;
+            extraNeJaParsed = null;
+            jaViTermList = null;
+            overlayGeneration = g;
+            return g;
+        }
+    }
+
+    /** a loader's result may be cached only when no edit was saved while it read (else the next call reads again) */
+    private boolean overlayStill(long g) {
+        return nie.translator.rtranslator.jane.DictOverlay.generation() == g;
     }
 
     /** magi.340: Nepali words PLaMo mistranslated (ne -> ja hints only, not for speech recognition) */
@@ -460,7 +471,7 @@ public class Translator extends NeuralNetworkApi {
     private volatile List<nie.translator.rtranslator.jane.UserDictionary.Entry> extraNeJaParsed;   //read once (again after an edit)
 
     private List<nie.translator.rtranslator.jane.UserDictionary.Entry> extraNeJaTerms() {
-        overlayCheck();
+        long g = overlayCheck();
         List<nie.translator.rtranslator.jane.UserDictionary.Entry> done = extraNeJaParsed;
         if (done != null) return done;
         List<nie.translator.rtranslator.jane.UserDictionary.Entry> out = new ArrayList<>();
@@ -470,13 +481,13 @@ public class Translator extends NeuralNetworkApi {
         } catch (Exception e) {
             android.util.Log.w("jane", "extra ne->ja hints not loaded", e);
         }
-        extraNeJaParsed = out;
+        synchronized (overlayLock) { if (overlayStill(g)) extraNeJaParsed = out; }
         return out;
     }
 
     /** Built-in term lists (medical and care words the models mistranslate); empty when an asset is unreadable. */
     private List<nie.translator.rtranslator.jane.UserDictionary.Parsed> builtinTerms() {
-        overlayCheck();
+        long g = overlayCheck();
         List<nie.translator.rtranslator.jane.UserDictionary.Parsed> done = builtinTermsParsed;
         if (done != null) return done;
         List<nie.translator.rtranslator.jane.UserDictionary.Parsed> out = new ArrayList<>();
@@ -491,7 +502,7 @@ public class Translator extends NeuralNetworkApi {
                 android.util.Log.w("jane", "built-in terms not loaded: " + asset.path, e);
             }
         }
-        builtinTermsParsed = out;
+        synchronized (overlayLock) { if (overlayStill(g)) builtinTermsParsed = out; }
         return out;
     }
     /** magi.319 (device 12-14 13:56/13:58): a Nepali row the detector read as another language (hi) took words from
@@ -544,7 +555,7 @@ public class Translator extends NeuralNetworkApi {
     /** magi.304: the built-in ja->vi terms (jane/terms_builtin_ja_vi.tsv) found in a Japanese text, as PLaMo glossary hints */
     private java.util.List<nie.translator.rtranslator.jane.Glossary.Term> jaViTerms(String text, String src) {
         if (!"ja".equals(src) || text == null) return new java.util.ArrayList<>();
-        overlayCheck();
+        long g = overlayCheck();
         java.util.List<String[]> list = jaViTermList;
         if (list == null) {
             list = new java.util.ArrayList<>();
@@ -558,7 +569,7 @@ public class Translator extends NeuralNetworkApi {
             } catch (java.io.IOException e) {
                 Log.w("plamo_vi", "ja-vi terms not read: " + e.getMessage());
             }
-            jaViTermList = list;
+            synchronized (overlayLock) { if (overlayStill(g)) jaViTermList = list; }
         }
         return nie.translator.rtranslator.jane.Glossary.longestHints(text, list);
     }

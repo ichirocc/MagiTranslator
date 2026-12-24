@@ -79,6 +79,7 @@ public class DictEditorActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        main.removeCallbacksAndMessages(null);
         io.shutdown();
         super.onDestroy();
     }
@@ -115,7 +116,7 @@ public class DictEditorActivity extends AppCompatActivity {
     }
 
     private void loadDicts() {
-        io.execute(() -> {
+        run(() -> {
             List<Object[]> out = new ArrayList<>();
             for (DictOverlay.Dict d : DictOverlay.ALL) {
                 int rows = -1, changes = 0;
@@ -129,7 +130,7 @@ public class DictEditorActivity extends AppCompatActivity {
                 out.add(new Object[]{d, Math.max(rows, 0), changes});
             }
             main.post(() -> {
-                if (isFinishing()) return;
+                if (gone()) return;
                 dicts.clear();
                 dicts.addAll(out);
                 adapter.notifyDataSetChanged();
@@ -171,7 +172,7 @@ public class DictEditorActivity extends AppCompatActivity {
         reset.setText("この辞書を最初に戻す");
         reset.setOnClickListener(v -> new AlertDialog.Builder(this)
                 .setMessage("「" + dict.title + "」の変更をすべて消して、最初の内容に戻しますか？")
-                .setPositiveButton("最初に戻す", (dg, w) -> io.execute(() -> {
+                .setPositiveButton("最初に戻す", (dg, w) -> run(() -> {
                     DictOverlay.reset(dict);
                     done("最初に戻しました");
                 }))
@@ -225,18 +226,18 @@ public class DictEditorActivity extends AppCompatActivity {
     }
 
     private void loadRows() {
-        io.execute(() -> {
+        run(() -> {
             try {
                 Map<String, String> b = DictOverlay.builtinRows(dict, readBuiltin(dict));
                 List<DictOverlay.Row> r = DictOverlay.rows(dict, b, DictOverlay.read(dict));
                 main.post(() -> {
-                    if (isFinishing()) return;
+                    if (gone()) return;
                     builtin = b;
                     all = r;
                     filter();
                 });
             } catch (Exception e) {
-                main.post(() -> { if (status != null) status.setText("読み込めませんでした"); });
+                main.post(() -> { if (!gone() && status != null) status.setText("読み込めませんでした"); });
             }
         });
     }
@@ -297,7 +298,7 @@ public class DictEditorActivity extends AppCompatActivity {
             }
             Map<String, String> b0 = builtin;
             dialog.dismiss();
-            io.execute(() -> {
+            run(() -> {
                 try {
                     DictOverlay.save(dict, b0, oldKey, v);
                     done("保存しました");
@@ -316,7 +317,7 @@ public class DictEditorActivity extends AppCompatActivity {
                 .setMessage("この行を消しますか？\n\n" + pretty(r.text) + (r.status == DictOverlay.Status.ADDED ? "" : "\n\n（あとで「元に戻す」で戻せます）"))
                 .setPositiveButton("消す", (d, w) -> {
                     Map<String, String> b0 = builtin;
-                    io.execute(() -> {
+                    run(() -> {
                         try { DictOverlay.delete(dict, b0, r.key); done("消しました"); }
                         catch (Exception e) { done("消せませんでした"); }
                     });
@@ -328,7 +329,7 @@ public class DictEditorActivity extends AppCompatActivity {
     private void revert(DictOverlay.Row r) {
         new AlertDialog.Builder(this)
                 .setMessage("この行を元に戻しますか？\n\n" + pretty(r.builtin == null ? r.text : r.builtin))
-                .setPositiveButton("元に戻す", (d, w) -> io.execute(() -> {
+                .setPositiveButton("元に戻す", (d, w) -> run(() -> {
                     try { DictOverlay.revert(dict, r.key); done("元に戻しました"); }
                     catch (Exception e) { done("戻せませんでした"); }
                 }))
@@ -339,13 +340,22 @@ public class DictEditorActivity extends AppCompatActivity {
     /** on the I/O thread after a change: a short message, then the rows read again */
     private void done(String message) {
         main.post(() -> {
-            if (isFinishing()) return;
+            if (gone()) return;
             Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
             loadRows();
         });
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /** this screen closed or recreated (rotation): its views and its executor are no longer used */
+    private boolean gone() { return isFinishing() || isDestroyed() || io.isShutdown(); }
+
+    /** on the I/O thread; nothing when the screen is gone (the executor may be shut down) */
+    private void run(Runnable r) {
+        if (io.isShutdown()) return;
+        try { io.execute(r); } catch (java.util.concurrent.RejectedExecutionException ignored) { }
+    }
 
     private String readBuiltin(DictOverlay.Dict d) throws Exception {
         InputStream in = d.asset ? getAssets().open(d.path) : DictOverlay.class.getResourceAsStream("/" + d.path);
