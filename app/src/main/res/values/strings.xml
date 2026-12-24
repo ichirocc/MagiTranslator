@@ -456,8 +456,8 @@
     <string name="preference_description_plamo_tight_ja_cap">Translations into Japanese stop sooner when the same words start repeating</string>
     <string name="preference_title_plamo_busy_last_turn">Pass the last turn when busy (trial)</string>
     <string name="preference_description_plamo_busy_last_turn">Short sentences are understood better. That translation takes about 0.5 s longer</string>
-    <string name="preference_title_ja_transfer_context">Fix 移乗 from context (trial)</string>
-    <string name="preference_description_ja_transfer_context">Only when the talk is about a wheelchair or a bed, 以上 / 異常 misheard for 移乗 are corrected</string>
+    <string name="preference_title_ja_transfer_context">Fix care words from what was said before</string>
+    <string name="preference_description_ja_transfer_context">The last three utterances tell whether 移乗, 介助, 口腔, 午睡, 診て or 一杯 was meant when an everyday word of the same sound was written</string>
     <string name="preference_title_asr_context_terms">Prefer recent words (trial)</string>
     <string name="preference_description_asr_context_terms">Words that came up in the last 3 minutes are preferred in recognition. Negations and numbers are not changed</string>
     <string name="preference_title_mark_recognition">Colour names and numbers</string>

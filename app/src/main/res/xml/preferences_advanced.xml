@@ -149,7 +149,7 @@
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="jaTransferContext"
-            android:defaultValue="false"
+            android:defaultValue="true"
             android:title="@string/preference_title_ja_transfer_context"
             android:summary="@string/preference_description_ja_transfer_context"
             app:iconSpaceReserved="false" />

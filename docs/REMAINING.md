@@ -8,12 +8,16 @@
 | 翻訳（ColabMagi） | 翻訳のモデルとアダプター、昇格の判定（reboot_v2_rules.json）、評価の文と計測、学習データ、プロンプトとヒントの形式、翻訳の誤りを直す書き換え、用語集の訳語、Colab の順番と GPU の台帳 | 訳の前の書き換え（FixedTerms、HintWords、HintSkip、SourceWords、JaRequests・NeRequests・ViRequests、JaIdioms、JaAnswer、ShinshuDialect、ViNormalizer、NePunctuation、NeSpelling、ViDialect）、訳のあとの言い回し（CareRegister、ne_word_fix.tsv）、hint_words.tsv、ne_spelling.tsv、phrases_builtin.tsv、phrases_ja_vi.tsv、用語集（terms_builtin_*.tsv、terms_extra_ne_ja.tsv）の訳語、NeNumberNormalizer の規則 |
 | 音声（ColabMagi の asr/） | 日本語・ネパール語・ベトナム語の聞き取りのモデル、採用の判定、音の評価、言語の聞き分け、確からしさの線や無音の長さの計測、音直しの表、用語集の読みと音 | asr/app_terms/sound_*（正本）と resources/jane/asr_*、聞き取りの計算と値のパッチ |
 | アプリ（このリポジトリ） | app/・rtranslator-native/ のコード、設定・画面、訳の検査とやり直し、文の区切り、モデルの切り替え、実行時の不具合（落ちる、遅い、二重に訳す）、机上検証、版番号、docs、CI、main への取り込み、リリース | 上の 2 つに無いもの全部（JaAnalyzer、NeAnalyzer、TranslationValidator、NanoViCheck、NegRequest、NumberRepair、QualityScorer、tools/eval/metrics.py など） |
+| 画像認識（12-25 追加） | OCR の測定、読む順番、傾きの補正、読み間違いの印、訳を画像に重ねる表示の設計 | スマホ版の Photo*（PhotoOrder など）へは PR で渡す。Windows 版へは設計を渡す |
+| Windows 版のアプリ（ichirocc/MPtranslation。12-25 追加） | Windows 版のアプリ | 別の Windows 版の会話が受け持つ。連絡は MPtranslation の docs/coordination.md と Issue 9（公開） |
 
 **どこの担当かの見分け方**
 1. 聞き取った文字がちがう → 音声
 2. 文字は正しいのに、訳がちがう → 翻訳（書き換え・ヒント・決まり文句のせいで訳がちがうときも）
 3. モデルの訳は正しいのに、アプリで変わる・落ちる・遅い → アプリ
 4. 決められないもの → コーディネーターが決める
+5. 画像から読んだ文字や順番がちがう → 画像認識（12-25 追加）
+6. 画像から読んだ文字は正しいのに、訳がちがう → 翻訳（12-25 追加）
 
 **進め方**
 - 見つけた人は持ち主に知らせるだけで、直さない。知らせるときは、入れた文・出た結果・正しい形・版番号を付ける。
@@ -28,10 +32,16 @@
 - 公開したモデルのファイルは、同じ名前のまま中身を替えない。新しいものは別の名前にし、URL と SHA-256 を書き換えるパッチを一緒に渡す。
 - 現場のログは、ユーザーから 1 回だけもらう。音声が読み、文字の誤り・訳の誤り・アプリの不具合に分けて、持ち主へ渡す。
 
+**12-25 の追加（翻訳・音声・画像認識の各会話とまとめ役で確認済み。上の行とちがうところは、こちらを優先する）**
+- 音声は、スマホ版と Windows 版の両方の聞き取りを受け持つ。
+- 「入れるか」をユーザーに聞くのは、このアプリの会話だけ。ほかの会話は PR を渡し、ここで聞いてもらう（上の「PR を書いた会話がユーザーに 1 回だけ聞く」に代わる）。
+
 **写しのあるファイル（変えたら、相手に知らせる）**
 - NeNumberNormalizer.java（正本はアプリ。形を見つけて知らせるのは音声、規則を書くのは翻訳）→ マージのあと、翻訳が ColabMagi の pipeline/ne_numbers.py、音声が asr/ne_numbers.py を直す
 - PlamoPrompt.java（正本はアプリ）→ ColabMagi の pipeline/reboot_v2_pipeline.py（翻訳が直す）
 - 介護用語の音直しの表（正本は音声の asr/app_terms/sound_*）→ app/src/main/resources/jane/asr_sound_*。アプリ側で足したら必ず知らせる。知らせないと、次の作り直しで消える。
+- asr_sentence_terms.bin（app/src/main/resources/jane/）は、スマホ版と Windows 版で同じ中身にする（12-25 追加）
+- asr_care_fix.tsv・asr_care_context.tsv（app/src/main/resources/jane/）の正本はこのアプリ。規則を書くのは音声（12-25 追加）
 
 **ユーザーが決めること**：設定の既定値を変える、本番のモデルを入れ替える、モデルのファイルを公開する、録音やログなど個人のデータを渡す。新しい機能は、ユーザーがオンと言うまで既定オフで入れる。
 
@@ -63,6 +73,8 @@ magi.417・magi.418 はブランチにコミットしただけで、push も CI 
 | magi.421 | numberRepair（新規・既定オフ）ほか | magi.419 の実機ログのレビューの修正：数え上げ「八十、九十」の九十が ९, १० になる／手動モードで声の読みが0回の録音を送らない／「」の文が次とつながる／末尾1字欠けの繰り返しを REPETITION にする誤り／Nano の数字だけの訳を捨てる誤り／plamo のログの threads と asrOverlap／文に切った訳の timeline。`numberRepair` は数字の0の数の書き違いを話した数に直す（§134） |
 | magi.422 | jaBelowZero・plamoBusyNoExamples・voiceQueueDropStale（新規・既定オフ）ほか | §134 で見送った3件：氷点下N度を -N度 にして PLaMo に渡す（符号の抜けを検査で見つける）／混雑時は例文も付けない／音声モードで60秒超・後ろ3文以上の古い文を訳さず飛ばす。ネ語の「माइनस ५」を -5 と読む（常に有効、Python も同じ）（§135） |
 | tools | 日本語音声認識の非公開テスト集の道具 | `tools/asr_eval/`：保存した録音の一覧作成（make_sheet.py）と採点（score.py：文字誤り率、末尾・先頭の欠け、余計な文字の追加）。録音と文字起こしは `data/` に置き、リポジトリには入れない（.gitignore）。アプリは変えていない |
+| magi.470 | 断り・承諾の向きの検証を日本語→ベトナム語にも（jane.viAnswer、既定オン） | 会話で、ベトナム語の質問の直後の短い返事（「いいです」など）を JaAnswer で断り・承諾に読み、Nano・PLaMo には書き足した文を渡す。訳の向きが逆なら（どのエンジンでも）定型文の「Không cần thiết」「Không có vấn đề gì」に置きかえ、HY-MT のやり直しはしない。定型文・利用者の辞書は今までどおり先（§185） |
+| magi.469 | 介助・口腔・午睡などの聞き違いの直し（音声側 PR 167）／前の発話で直す設定を最初からオン（利用者が 12-24 にカードで決定） | 「介助」「口腔」だけの文で「解除」「航空」と書く誤り、午睡・診て・一杯、記録の言葉（水様便、副食、鼠径部など）を直す。シャーベット・購入出来る・解決までの道などを壊していた古い決まりも直した。設定「介護の言葉を前の発話で直す」（jaTransferContext）は、直前の3つの発話で決める。オフが保存されたスマホも更新後に1回だけオンになる（AdoptedFlags.ON_ONCE）。実機の声では未確認（§184） |
 | magi.468 | 本人用モデルの鍵が、失敗のあと端末に残らないようにする | 復号を始める前に鍵を端末から消す。メモリ不足・書き込みの失敗でも鍵は残らず、今のモデルはそのまま、.gguf.enc は残るので鍵だけ読み込み直せばよい（§183） |
 | magi.466 | 内蔵の辞書の編集・第2段：コードに書いてあった名前・hint_words・given_names も直せる | 編集画面の辞書に6つ追加：ふだんの言葉のヒント（hint_words）、下の名前の読み方（given_names）、聞き取った名字を漢字にする（name_kanji）、聞き取った地名を漢字にする（place_kanji）、名前の聞き違い直し（name_fix。征矢・伊藤）、音声認識に先に見せる言葉（asr_hint_words）。NameHints の表はコードからデータへ移した。変更しなければ動きは同じ（17万文の比べで前の版と一致）。hint_words.tsv の中身は変えていない（§181） |
 | magi.462 | 暗号にした本人用モデルを端末で読み込む（利用者の選択：公開しない） | 「辞書ファイルを読み込む」で .gguf.enc と鍵ファイル（personal-model-key）を読み込むと、AES-256-GCM で開き SHA-256 を確かめて personal_lora.gguf を置きかえる（前のものは .prev に1つ残す、成功したら鍵と .enc を消す）。リポジトリ・release・APK には置かない（§178） |

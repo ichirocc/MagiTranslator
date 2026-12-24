@@ -110,7 +110,7 @@ public final class JaCareAsrFix {
         CTX_TO = to.toArray(new String[0]);
     }
 
-    /** magi.344: setting (off by default) */
+    /** magi.344: setting (on by default since 12-24, the owner) */
     public static final String CONTEXT_KEY = "jaTransferContext";
 
     public static int contextRuleCount() { return CTX.length; }
