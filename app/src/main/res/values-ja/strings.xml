@@ -263,7 +263,8 @@
     <string name="personal_model_need_file">鍵を受け取りました。続けて本人用モデル（.gguf.enc）を読み込んでください。</string>
     <string name="personal_model_wrong_key">鍵が合いません。</string>
     <string name="personal_model_corrupt">ファイルが壊れています。</string>
-    <string name="personal_model_no_memory">メモリが足りません。ほかのアプリを閉じてから、もう一度読み込んでください。</string>
+    <string name="personal_model_no_memory">メモリが足りません。今のモデルはそのままで、鍵は端末から消しました。ほかのアプリを閉じてから、鍵ファイルをもう一度読み込んでください。</string>
+    <string name="personal_model_failed">本人用モデルを保存できませんでした。今のモデルはそのままで、鍵は端末から消しました。空き容量を確かめてから、鍵ファイルをもう一度読み込んでください。</string>
     <string name="preference_title_show_log">ログを見る</string>
     <string name="preference_description_show_log">最近のログとクラッシュの記録。コピー・共有できます。中の「ログと音声を消す」は、ログと保存した音声を消します</string>
     <string name="log_share">共有</string>
