@@ -133,25 +133,32 @@ public final class TranslationValidator {
     /** -Djane.answerDirectionCheck=false turns the answer-direction check off */
     static boolean answerDirectionCheck() { return Boolean.parseBoolean(System.getProperty("jane.answerDirectionCheck", "true")); }
 
+    // Flag only a clear flip: a correct, politely worded answer must not cost a retry / rescue.
     // a "not needed" / "no" in the translation of a decline
     private static final Pattern NE_DECLINE = Patterns.of("पर्दैन|चाहिँदैन|चाहिंदैन|चाहिदैन|चाहिन्न|छैन|होइन|नचाहिने|नपर्ने|पर्नेछैन|हुँदैन|अहँ|नाइँ");
     private static final Pattern VI_DECLINE = Patterns.of("(?iu)không|khỏi|thôi|chưa cần");
-    // a refusal in the translation of a consent ("no problem" itself is negated and is not one)
-    private static final Pattern NE_REFUSE = Patterns.of("^[\\s\"'“]*(होइन|हुँदैन|हुन्न|पर्दैन|मिल्दैन|अहँ|नाइँ)|हुँदैन|मिल्दैन|नगर्नुहोस्|नहुने");
-    private static final Pattern VI_REFUSE = Patterns.of("(?iu)không được|không thể|đừng|^[\\s\"'“]*không(?! (có )?(vấn đề|sao))");
+    // a clear acceptance in the translation of a decline ("धन्यवाद" / "Cảm ơn" alone are ambiguous and are not one)
+    private static final Pattern NE_ACCEPT = Patterns.of("^[\\s\"'“]*हुन्छ|लिन्छु|दिनुहोस्|(?<!न)गर्नुहोस्|(?<!न)गरिदिनुहोस्|कृपया");
+    private static final Pattern VI_ACCEPT = Patterns.of("(?iu)^[\\s\"'“]*(vâng|được|dạ được)(?!\\p{L})|(?<!\\p{L})xin(?!\\p{L})(?! (cảm ơn|lỗi))|(?<!\\p{L})nhờ(?!\\p{L})");
+    // a refusal at the start, or a prohibition, in the translation of a consent ("no problem" / "doesn't matter" are not one)
+    private static final Pattern NE_REFUSE = Patterns.of("^[\\s\"'“]*(होइन|मिल्दैन|अहँ|नाइँ)|नगर्नुहोस्|नहुने");
+    private static final Pattern VI_REFUSE = Patterns.of("(?iu)^[\\s\"'“]*(không được|không thể|đừng|không\\s*[,.!])");
 
     /**
-     * The answer kept the direction the question gave it: a decline (JaAnswer.Kind.DECLINE) says "not needed",
-     * a consent does not refuse. Hard ANSWER_FLIPPED (severity as a lost negation) when not; null when fine, for
-     * NONE, or when switched off. lang: "ne" or "vi".
+     * The answer kept the direction the question gave it: a decline (JaAnswer.Kind.DECLINE) is not turned into a clear
+     * acceptance, a consent does not start with a refusal / prohibit. Hard ANSWER_FLIPPED (severity as a lost negation)
+     * when flipped; null when fine, for NONE, an empty output (EMPTY covers it), or when switched off. lang: "ne" or "vi".
+     * Note: ja->vi does not call JaAnswer.clarify yet; the "vi" branch is kept ready for when it does.
      */
     public static Issue answerDirection(JaAnswer.Kind kind, String out, String lang) {
         if (kind == null || kind == JaAnswer.Kind.NONE || out == null || !answerDirectionCheck()) return null;
         String t = IrText.nfc(out.trim());
+        if (t.isEmpty()) return null;
         boolean vi = "vi".equals(lang);
         if (kind == JaAnswer.Kind.DECLINE) {
             boolean neg = vi ? VI_DECLINE.matcher(t).find() : (NE_DECLINE.matcher(t).find() || NeAnalyzer.hasNegation(t));
-            return neg ? null : new Issue(Kind.ANSWER_FLIPPED, true, "decline");
+            boolean accept = (vi ? VI_ACCEPT : NE_ACCEPT).matcher(t).find();
+            return accept && !neg ? new Issue(Kind.ANSWER_FLIPPED, true, "decline") : null;
         }
         boolean refuse = (vi ? VI_REFUSE : NE_REFUSE).matcher(t).find();
         return refuse ? new Issue(Kind.ANSWER_FLIPPED, true, "consent") : null;

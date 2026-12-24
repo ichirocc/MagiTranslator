@@ -30,25 +30,32 @@ public class AnswerDirectionTest {
         }
         String d = JaAnswer.DECLINE_TEXT, c = JaAnswer.CONSENT_TEXT;
         // decline kept
-        for (String ne : new String[]{"ठीक छ, पर्दैन।", "पर्दैन, धन्यवाद।", "चाहिँदैन।", "होइन, धन्यवाद।", "ठीक छ, आवश्यक छैन।"})
+        for (String ne : new String[]{"ठीक छ, पर्दैन।", "पर्दैन, धन्यवाद।", "चाहिँदैन।", "होइन, धन्यवाद।", "ठीक छ, आवश्यक छैन।",
+                "ठीक छ, धन्यवाद।", "पुग्छ, धन्यवाद", "भयो, धन्यवाद", "ठिकै छ।", "धन्यवाद।", "चिन्ता नगर्नुहोस्।"})
             yes(!flipped(d, ne), "ne decline kept: " + ne);
-        for (String vi : new String[]{"Không cần đâu ạ.", "Thôi, không cần.", "Dạ, khỏi ạ."})
+        for (String vi : new String[]{"Không cần đâu ạ.", "Thôi, không cần.", "Dạ, khỏi ạ.",
+                "Cảm ơn, tôi ổn.", "Dạ, được rồi ạ, cảm ơn.", "Cảm ơn em.", "Vâng, không cần ạ.", "Xin cảm ơn."})
             yes(!flip(JaAnswer.Kind.DECLINE, vi, "vi"), "vi decline kept: " + vi);
         // decline flipped to yes
-        for (String ne : new String[]{"हुन्छ।", "धन्यवाद।", "लिन्छु।", "हुन्छ, धन्यवाद।"})
+        for (String ne : new String[]{"हुन्छ।", "लिन्छु।", "हुन्छ, धन्यवाद।", "दिनुहोस्।", "गरिदिनुहोस्।", "कृपया मद्दत गर्नुहोस्।"})
             yes(flipped(d, ne), "ne decline flipped: " + ne);
-        for (String vi : new String[]{"Vâng.", "Được.", "Cảm ơn em."})
+        for (String vi : new String[]{"Vâng.", "Được.", "Dạ được.", "Vâng, cảm ơn em.", "Xin giúp tôi.", "Nhờ anh nhé."})
             yes(flip(JaAnswer.Kind.DECLINE, vi, "vi"), "vi decline flipped: " + vi);
         // consent kept
-        for (String ne : new String[]{"हुन्छ, कुनै समस्या छैन।", "हजुर, ठीक छ।", "हुन्छ।"})
+        for (String ne : new String[]{"हुन्छ, कुनै समस्या छैन।", "हजुर, ठीक छ।", "हुन्छ।",
+                "हुन्छ, कुनै समस्या हुँदैन।", "पर्दैन, प्रयोग गर्नुस्।", "फरक पर्दैन"})
             yes(!flipped(c, ne), "ne consent kept: " + ne);
-        for (String vi : new String[]{"Vâng, không có vấn đề gì.", "Được ạ.", "Không sao đâu."})
+        for (String vi : new String[]{"Vâng, không có vấn đề gì.", "Được ạ.", "Không sao đâu.", "Không có gì, cứ dùng.", "Không sao"})
             yes(!flip(JaAnswer.Kind.CONSENT, vi, "vi"), "vi consent kept: " + vi);
         // consent turned into a refusal
-        for (String ne : new String[]{"होइन, हुँदैन।", "मिल्दैन।", "अहँ, पर्दैन।"})
+        for (String ne : new String[]{"होइन, हुँदैन।", "मिल्दैन।", "अहँ, पर्दैन।", "नाइँ।", "प्रयोग नगर्नुहोस्।", "यो प्रयोग गर्न नहुने।"})
             yes(flipped(c, ne), "ne consent refused: " + ne);
-        for (String vi : new String[]{"Không được.", "Không, cảm ơn.", "Đừng dùng."})
+        for (String vi : new String[]{"Không được.", "Không, cảm ơn.", "Đừng dùng.", "Không thể."})
             yes(flip(JaAnswer.Kind.CONSENT, vi, "vi"), "vi consent refused: " + vi);
+        // empty / whitespace: EMPTY covers it, no ANSWER_FLIPPED
+        for (JaAnswer.Kind k : new JaAnswer.Kind[]{JaAnswer.Kind.DECLINE, JaAnswer.Kind.CONSENT})
+            for (String l : new String[]{"ne", "vi"}) yes(!flip(k, "", l) && !flip(k, "  \n ", l), "empty: no flip " + k + " " + l);
+        yes(!flipped(d, "   "), "empty ne via validateJaToNe: no ANSWER_FLIPPED");
         // NONE: never
         yes(!flip(JaAnswer.Kind.NONE, "हुन्छ।", "ne") && !flip(JaAnswer.Kind.NONE, "Không được.", "vi"), "NONE: no issue");
         yes(!flipped("大丈夫です。", "हुन्छ।"), "plain 大丈夫です: no issue");
