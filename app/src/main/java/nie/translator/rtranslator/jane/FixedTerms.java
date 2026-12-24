@@ -259,7 +259,7 @@ public final class FixedTerms {
             new Rule("ne", "ja", NB + "सघाइदिनु(?:होस्|होला|स्)", "手伝ってください"), new Rule("ne", "ja", NB + "सघा(?!इदिनु(?:होस्|होला|स्))(?:उ|इ|ए|य)" + REST, "手伝う"), new Rule("ne", "ja", NB + "छटपटा" + REST, "落ち着かない"),
             // दिउँसोको औषधि मैले खुवाएँ, a carer's report: I gave the medicine; read as 私が飲みました, "I took it"
             new Rule("ne", "ja", "(?<=" + PILLS + "(?:(?!" + FOOD + ")[^।?!,]){0,40}\\s)(?<!(?:दूध|पानी)\\s)खुवा" + REST, "飲ませる"),
-            new Rule("ne", "ja", "(?<=" + PILLS + "(?:(?!" + FOOD + "|\\s(?:र|अनि|तथा|एवं|साथै)\\s)[^।?!,]){0,30}" + MEALTIME + WHO + WHO + "\\s)खुवा" + REST, "飲ませる"), new Rule("ne", "ja", NB + "पिला" + REST, "飲ませる"),
+            new Rule("ne", "ja", "(?<=" + PILLS + "(?:(?!" + FOOD + "|\\s(?:र|अनि|तथा|एवं|साथै)\\s|\\sन(?:दि|खा|खुवा|हु|लि|पिला)|बन्द|रोक)[^।?!,]){0,30}" + MEALTIME + WHO + WHO + "\\s)खुवा" + REST, "飲ませる"), new Rule("ne", "ja", NB + "पिला" + REST, "飲ませる"),
             new Rule("ne", "ja", "(?<=" + NB + "मलाई(?:\\sपनि)?\\s)सर(?:्यो|ेको|ेछ)" + REST, "うつる"),   // the cold, from somebody; read as "I moved house"
             // अर्को सेवाग्राहीको औषधि खुवाइयो, somebody else's medicine; read as the NEXT resident's
             new Rule("ne", "ja", NB + "अर्को(?=\\s+(?:सेवाग्राही|बिरामी|बासिन्दा|प्रयोगकर्ता|व्यक्ति|मान्छे)को\\s+(?:औषधि|औषधी|दबाई|दवाई|दवा|चक्की|इन्सुलिन))", "別の"),
