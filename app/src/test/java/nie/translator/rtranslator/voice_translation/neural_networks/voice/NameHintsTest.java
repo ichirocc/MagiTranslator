@@ -76,7 +76,7 @@ public class NameHintsTest {
         check("古川さんね、はい".equals(NameHints.fix("古川産ね、はい", "古川")), "registered name + 産ね");
         check("北海道産のお米".equals(NameHints.fix("北海道産のお米", "")), "産 otherwise kept");
         check("長野産年".equals(NameHints.fix("長野産年", "")), "not after a non-name");
-        check("古田さんと大月さん".equals(NameHints.fix("フルタさんとおおつきさん", "")), "built-in default names: 古田, 大月");
+        check("古田さんと大槻さん".equals(NameHints.fix("フルタさんとおおつきさん", "")), "built-in default names: 古田, 大槻");
         check("小布施から小諸へ".equals(NameHints.fix("オブセからコモロへ", "")), "built-in default places");
         check("せなかの".equals(NameHints.fix("せなかの", "")), "place: not inside hiragana");
         check("上田市と茅野へ".equals(NameHints.fix("ウエダシとチノへ", "")), "short places: katakana");

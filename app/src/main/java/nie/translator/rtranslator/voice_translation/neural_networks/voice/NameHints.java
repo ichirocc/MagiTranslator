@@ -295,7 +295,7 @@ public final class NameHints {
             "ハタ", "畑",
             "コバ", "木場",
             "フルタ", "古田",
-            "オオツキ", "大月",
+            "オオツキ", "大槻",   // magi.459: the user's workplace has 大槻 (approved for the built-in list)
             // magi.117: more common Nagano surnames (one spelling per reading; 伊東/中嶋/澤 share a reading, 武井/河西 have several)
             "カミジョウ", "上條",
             "オオシマ", "大島",   //magi.239: from the default name hints
