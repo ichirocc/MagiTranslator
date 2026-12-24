@@ -39,8 +39,16 @@ public final class JaAnswer {
      * as "plastic bags are enough". Not それは結構ですね ("that's fine"), which ends in ね.
      */
     public static String declines(String ja) {
-        return ja == null ? "" : ja.replaceAll("は結構です(?=[。！!]|$)", "はいりません");
+        return ja == null ? "" : NO_NEED.matcher(ja.replaceAll("は結構です(?=[。！!]|$)", "はいりません")).replaceAll("いりません");
     }
+
+    /**
+     * 結構です、自分でできます / いいです、もうお腹がいっぱいです: declines, and says why. It came out as "not much" (धेरै छैन), "good" (राम्रो).
+     * Not いいです、自分でやってください (go ahead), not praise (自分でできてすごいですね), a question, a condition (いっぱいなら).
+     */
+    private static final Pattern NO_NEED = Patterns.of("(?<=^|[。！!？?]\\s?|いえ、|いいえ、|いや、)(?:結構|けっこう|いい)です(?=[、。]\\s?(?![^。！!？?]*(?:[？?]|か(?:ね|な|しら)?(?:[。！!]|$)))(?:"
+            + "(?:自分で|一人で|ひとりで|1人で)(?![^。！!？?]*(?:も(?:いい|よい|良い|大丈夫)|なら|たら|れば|[てで](?:もら|いただ|頂)))[^。！!？?]*(?:ます|できる)(?:から|ので)?(?=[。！!]|$)"
+            + "|(?:もう)?(?:お腹|おなか)が?いっぱい(?=です|なの|なん|だ|で[、。]|[、。！!]|$)(?!だったら)|もう(?:食べ|飲め|入り)(?:られ)?ません(?!でした)))");
 
     /** The answer written out for the translation, or the answer itself when the question does not decide it. */
     public static String clarify(String question, String answer) {
