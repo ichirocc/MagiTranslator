@@ -253,6 +253,26 @@ public final class Glossary {
     }
 
     /**
+     * The rows {source, target} of a term table found in {@code text}, as hints in table order. A term inside a longer
+     * one is left out, as in {@link #termsJaNe}: 端座位 (sitting on the edge of the bed) does not also give 座位.
+     */
+    public static List<Term> longestHints(String text, List<String[]> table) {
+        List<String[]> rows = new ArrayList<>(table);
+        rows.sort(Comparator.comparingInt((String[] r) -> r[0].length()).reversed());
+        StringBuilder work = new StringBuilder(text);
+        java.util.Set<String> found = new java.util.HashSet<>();
+        for (String[] r : rows) {
+            for (int i = work.indexOf(r[0]); i >= 0; i = work.indexOf(r[0], i + r[0].length())) {
+                found.add(r[0]);
+                for (int j = i; j < i + r[0].length(); j++) work.setCharAt(j, '\u0000');
+            }
+        }
+        List<Term> out = new ArrayList<>();
+        for (String[] r : table) if (found.remove(r[0])) out.add(Term.hint(r[0], r[1]));
+        return out;
+    }
+
+    /**
      * From MPtranslation: the ja -> ne input when tablets are counted with no word for them. PLaMo wrote
      * 「2錠飲んでください」 as २ वटा लिनुहोस् ("take 2"); with 「錠剤を」 in front, २ वटा चक्की सेवन गर्नुहोस्. Only with
      * 飲む (to take), a digit / kanji numeral / 半 before 錠, and no medicine word in the sentence; 何錠 is left
