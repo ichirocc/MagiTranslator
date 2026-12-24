@@ -246,11 +246,12 @@ final class SourceWords {
     private static final String TODAY_NOT = "(?:về|ra|vào|xuống|lên|ngồi|đứng|nằm|ăn|uống|tắm|gội|hút|lái|xem|dùng|tập|mở|tháo|làm|chạy|leo|đi(?! (?:ngoài|cầu|tiểu|vệ sinh|ị|đại tiện)" + W + "))"
             + W + "(?: (?!(?:vì|nên|thì|mà|nhưng|do|không|chưa|đâu|ạ|nhé|nha|đấy|đó|nữa|để|à|hả|sao|rồi)" + W + ")[\\p{L}\\p{M}\\d]+){0,5}";
     private static final String A_VERB = "(?!(?:ạ|à|á|hả|hở|thế|vậy|nhỉ|nhé|nha|đấy|rồi)" + W + "|(?:cháu|" + CALLED + ")(?: (?:ạ|à|nhỉ|thế|vậy))?\\s*(?:[.?!…]|$))";
+    private static final String DOING = "(?:ăn|uống|tắm|ngủ|làm|gọi|rửa|đo|thay|khóa|đánh|đi|lấy|mang|dọn|giặt|gội|viết|gửi|mua|nói|hỏi|báo|kiểm tra|tiêm|bôi|dán|tháo|mặc)" + W;   // what is asked after: uống chưa?
     private static final Object[][] VI = {
             // Rồi, tôi uống rồi: yes, already done; read as では、飲みます (I will take it). With đã: Vâng, ăn rồi is still read as いただきます,
-            // cháu gọi rồi as お呼びです. Only after who did it, or before a verb of doing; not Rồi, tôi hiểu rồi, mai tôi đi rồi, tôi sẽ uống rồi
-            {words("(?<=^|[.!?\\n]\\s?)rồi( ạ)?, ?((?>(?:" + SOMEBODY + "|mẹ|bố|má)(?: (?:tôi|ấy|em|cháu)(?= ))?(?-i: \\p{Lu}[\\p{L}\\p{M}]*)* )|(?=(?:đã )?(?:ăn|uống|tắm|ngủ|làm|gọi|rửa|đo|thay|khóa|đánh|đi|lấy|mang|dọn|giặt|gội|viết|gửi|mua|nói|hỏi|báo|kiểm tra|tiêm|bôi|dán|tháo|mặc)" + W + "))"
-                    + "(?:đã )?(?=(?!(?:hiểu|biết|(?:đến|tới) (?:giờ|lúc|lượt)|muộn|trễ|xong|được|đủ|thôi|đi thôi|" + SOMEBODY + ")" + W + ")"
+            // cháu gọi rồi as お呼びです. Only for what one is asked about; not Rồi, tôi hiểu rồi, tôi sẽ uống rồi, nor news (ông ấy chết rồi, trời mưa rồi)
+            {words("(?<=^|[.!?\\n]\\s?)rồi( ạ)?, ?((?>(?:" + SOMEBODY + "|mẹ|bố|má)(?: (?:tôi|ấy|em|cháu)(?= ))?(?-i: \\p{Lu}[\\p{L}\\p{M}]*)* )|(?=(?:đã )?" + DOING + "))"
+                    + "(?:đã )?(?=(?!(?:đến|tới) (?:giờ|lúc|lượt)" + W + "|đi (?:thôi|nào)" + W + ")(?=" + DOING + "|(?:về|đến|tới|dậy|khỏe|no|đỡ)" + W + ")"
                     + "(?:(?!(?:chưa|không|sẽ|sắp|định|muốn|phải|cần|đang|nên|nhé|nha|thì|mà|để|mai|mốt|kia|lát|chiều|tối|sáng|trưa|giờ)" + W + ")\\p{L}[\\p{L}\\p{M}]*\\s+){1,6}rồi(?: ạ)?" + CLOSE + ")"), "vâng$1, $2đã "},
             // bà muốn đi ngoài chơi: go out; đi ngoài alone is to have a motion. đi ngoài đó can be both: out there only with words of going out, or after đừng
             {words(B + "đi ngoài (?=(?:(?:đó|đấy) )?(?:" + OUTSIDE + ")" + W + "|(?:đó|đấy) (?:làm (?:gì|chi)|(?:mà )?(?:xem|coi)(?! (?:tã|bỉm|phân))|với(?! (?:máu|nhớt|phân)))" + W + ")|(?<=" + B + "đừng |" + B + "đừng có )đi ngoài (?=(?:đó|đấy)" + W + "(?! ra (?:quần|giường|tã|bỉm)))"), "đi ra ngoài "},
