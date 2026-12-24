@@ -210,7 +210,7 @@ public final class NeNumberNormalizer {
     private static final Set<String> MEDICINE = new HashSet<>(Arrays.asList("औषधि", "औषधी", "दबाइ", "दबाई", "ओखती", "गोली"));
     private static final Set<String> POINT = new HashSet<>(Arrays.asList("दशमलव", "पोइन्ट", "प्वाइन्ट", "पोइण्ट"));
     // several hundred, about a hundred: not one hundred and ...
-    private static final Set<String> MANY = new HashSet<>(Arrays.asList("केही", "कयौं", "कैयौं", "कैयन", "थुप्रै", "हरेक", "प्रति", "प्रत्येक", "करिब", "झन्डै"));
+    private static final Set<String> MANY = new HashSet<>(Arrays.asList("केही", "कयौं", "कैयौं", "कैयन", "थुप्रै", "हरेक", "प्रति", "प्रत्येक", "करिब", "झन्डै", "आधा"));
     /** 2 हजार 11मा, 2 हजार 5 सयको: an ending written on the last word of a number with scale words; a hair space keeps it apart while the number is read */
     private static final Pattern ENDING_ON = Patterns.of("((?:सय|हजार|लाख|करोड)\\s+[0-9]{1,3})(?=[\\u0900-\\u0963\\u0970-\\u097F])"
             + "|((?:हजार|लाख|करोड)\\s+[0-9\\u0900-\\u0963\\u0970-\\u097F]+\\s+(?:सय|हजार|लाख))(?=(?:को|का|की|ले|लाई|मा|बाट|देखि|सम्म|भन्दा|भित्र|वटा|जना|जति)(?![\\u0900-\\u0963\\u0970-\\u097F]))");
@@ -717,12 +717,16 @@ public final class NeNumberNormalizer {
     /** word k when only white space stands between it and word k-1, "" otherwise */
     private static String at(String[] tok, boolean[] joined, int k) { return k > 0 && k < tok.length && joined[k] ? tok[k] : ""; }
 
-    /** सय 18: one hundred and eighteen with एक left out (speech recognition writes what is said), its last word in end[0]; -1 when it is something else (सय 2 सय: one or two hundred) */
+    /** सय 18, सय अठार: one hundred and eighteen with एक left out (speech recognition writes what is said), its last word in end[0]; -1 when it is something else (सय 2 सय: one or two hundred) */
     private static int loneHundred(String[] tok, boolean[] joined, int k, int[] end) {
-        if (k >= tok.length || !tok[k].equals("सय") || !at(tok, joined, k + 1).matches("[0-9]{1,2}") || scale(at(tok, joined, k + 2)) > 0) return -1;
-        if (counted(tok, joined, k)) return -1;
+        if (k >= tok.length || !tok[k].equals("सय") || scale(at(tok, joined, k + 2)) > 0) return -1;
+        String t = at(tok, joined, k + 1), after = at(tok, joined, k + 2);
+        Integer n = t.matches("[0-9]{1,2}") ? Integer.valueOf(t) : word(t);
+        if (n == null || counted(tok, joined, k)) return -1;
+        // in words (सय अठार): not एक ("a"), nor छ ("is": सुगर सय छ), nor one of two small numbers (सय दुई तीन)
+        if (!isDigit(t.charAt(0)) && (n < 2 || n > 99 || t.equals("छ") || n < 10 && !after.equals("छ") && number(after) != null)) return -1;
         end[0] = k + 1;
-        return 100 + Integer.parseInt(tok[k + 1]);
+        return 100 + n;
     }
 
     /** हजार 5 सय: one thousand five hundred, said without एक and read as 500; -1 when it is something else */
