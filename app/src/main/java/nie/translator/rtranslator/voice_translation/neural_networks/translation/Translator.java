@@ -558,7 +558,7 @@ public class Translator extends NeuralNetworkApi {
      */
     private volatile java.util.List<String[]> jaViTermList;
 
-    /** magi.467: the Vietnamese speaker's last question, read by a short Japanese answer (conversation modes only) */
+    /** magi.470: the Vietnamese speaker's last question, read by a short Japanese answer (conversation modes only) */
     private final nie.translator.rtranslator.jane.ViAnswer viAnswer = new nie.translator.rtranslator.jane.ViAnswer();
 
     /** magi.304: the built-in ja->vi terms (jane/terms_builtin_ja_vi.tsv) found in a Japanese text, as PLaMo glossary hints */
@@ -2196,7 +2196,7 @@ public class Translator extends NeuralNetworkApi {
                     .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.COUNTING_FIX_KEY, false);   //magi.405
             final boolean viPhraseHit = "ja".equals(inputLanguage.getCode()) && "vi".equals(outputLanguage.getCode())
                     && builtinViPhrases() != null && builtinViPhrases().lookupJaVi(textToTranslate) != null;
-            //magi.467: a short answer (いいです) to the question just asked in Vietnamese, written out for Nano / PLaMo, and its
+            //magi.470: a short answer (いいです) to the question just asked in Vietnamese, written out for Nano / PLaMo, and its
             //direction checked below whichever engine translated it. The phrase table and the user's dictionaries win, as
             //before; either way the question is used up
             final long viConversation = viAnswer.conversation();
@@ -2520,7 +2520,7 @@ public class Translator extends NeuralNetworkApi {
                 }
             }
             }   //end of the path without PLaMo
-            //magi.467: a decline that came out as a yes, a consent as a refusal: the phrase table's sentence instead
+            //magi.470: a decline that came out as a yes, a consent as a refusal: the phrase table's sentence instead
             if (viAnswerKind != nie.translator.rtranslator.jane.JaAnswer.Kind.NONE) {
                 nie.translator.rtranslator.jane.ViPhrases vp = builtinViPhrases();
                 String kept = nie.translator.rtranslator.jane.ViAnswer.checked(viAnswerKind, finalResult, vp == null ? null : vp::lookupJaVi);
