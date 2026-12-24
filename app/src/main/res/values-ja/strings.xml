@@ -388,6 +388,8 @@
     <string name="preference_description_ctc_digit_fill">「抜けた2文目を補う」がオンのとき、もう一つの方法だけが聞いた数字が1つ多く、ほかが同じなら、その数字を入れます（一二三五→一二三四五）</string>
     <string name="preference_title_parakeet_sound_terms">介護の用語を音で直す</string>
     <string name="preference_description_parakeet_sound_terms">「清拭」が「正式」になるなど、似た音の言葉で書かれた介護の用語を、音と認識の確かさの両方が合うときだけ直します。漢字の読みは KANJIDIC2（EDRDG）、普段の言葉の一覧は wordfreq（Robyn Speer）、どちらも CC BY-SA 4.0</string>
+    <string name="preference_title_parakeet_sentence_terms">介護の用語を文に合わせて選ぶ</string>
+    <string name="preference_description_parakeet_sentence_terms">似た音の言葉のうち、文のほかの部分と、実際に話された音の両方に合うほうを書きます。メモリを約14MB使います。空きが少ないときは、音だけで直します。材料は CC-100、RealPersonaChat（CC BY-SA 4.0）、FLEURS（CC BY 4.0）、Kokoro-82M の声（Apache-2.0）</string>
     <string name="preference_title_parakeet_ctc_check">抜けた2文目を補う（試）</string>
     <string name="preference_description_parakeet_ctc_check">もう一つの方法でも聞き取り、間のあとで落ちた文を足します</string>
     <string name="preference_title_plamo_short_history">渡す会話を短くする（試）</string>

@@ -32,6 +32,8 @@ pub struct Parakeet {
     pub ctc: Option<(Vec<f32>, Vec<f32>)>,
     /// care terms put right by their sound after the decoding (sound_repair.rs; needs the CTC head), None: off
     pub sound: std::sync::RwLock<Option<std::sync::Arc<crate::sound_repair::SoundTerms>>>,
+    /// and chosen by the sentence and the sounds heard as well (sentence_repair.rs), None: off
+    pub sentence: std::sync::RwLock<Option<std::sync::Arc<crate::sentence_repair::SentenceTerms>>>,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -51,8 +53,9 @@ pub struct Output {
     /// after the transducer's last written frame (the whole CTC text when the transducer wrote nothing)
     pub ctc_text: Option<String>,
     pub ctc_tail: String,
-    /// the terms put right by their sound
+    /// the terms put right by their sound, and the time it took to look for them
     pub fixes: Vec<crate::sound_repair::Fix>,
+    pub fix_ms: f64,
 }
 
 /// magi.365: the CTC head read as a second opinion on every part (setting parakeetCtcCheck, off by default). The
@@ -133,6 +136,7 @@ impl Parakeet {
             joint,
             ctc,
             sound: Default::default(),
+            sentence: Default::default(),
         })
     }
 
@@ -325,10 +329,16 @@ impl Parakeet {
         let sound = self.sound.read().unwrap_or_else(|e| e.into_inner()).clone();
         let lp = if self.ctc.is_some() && (CTC_CHECK.load(std::sync::atomic::Ordering::Relaxed)
             || sound.is_some() || hw.as_deref().is_some_and(|h| h.names() > 0)) { self.ctc_logprobs(&enc, d, len) } else { None };
-        let mut fixes = vec![];
+        let (mut fixes, mut fix_ms) = (vec![], 0.0);
         if let (Some(s), Some(lp)) = (&sound, lp.as_ref()) {
-            let keep = hw.as_deref().map_or(&[][..], |h| &h.words);
-            (text, fixes) = s.repair(lp, lp.len() / len, len, &written, &self.vocab, keep.iter().map(|w| w.as_str()));
+            let begun = std::time::Instant::now();
+            let keep = hw.as_deref().map_or(&[][..], |h| &h.words).iter().map(|w| w.as_str());
+            let sentence = self.sentence.read().unwrap_or_else(|e| e.into_inner()).clone();
+            (text, fixes) = match sentence {
+                Some(x) => x.repair(s, lp, lp.len() / len, &enc, d, len, &written, &self.vocab, keep),
+                None => s.repair(lp, lp.len() / len, len, &written, &self.vocab, keep),
+            };
+            fix_ms = begun.elapsed().as_secs_f64() * 1e3;
         }
         if let (Some(h), Some(lp)) = (hw.as_deref(), lp.as_ref()) { if h.names() > 0 { (text, spotted) = self.spot(lp, len, h, text); } }
         let (ctc_text, ctc_tail) = match lp.as_ref() {
@@ -340,7 +350,7 @@ impl Parakeet {
         };
         let t3 = std::time::Instant::now();
         let ms = |a: std::time::Instant, b: std::time::Instant| (b - a).as_millis() as u64;
-        Ok(Output { text, log_prob, feat_ms: ms(t0, t1), enc_ms: ms(t1, t2), dec_ms: ms(t2, t3), frames: len, tokens, pred_runs, joint_runs, spotted, ctc_text, ctc_tail, fixes })
+        Ok(Output { text, log_prob, feat_ms: ms(t0, t1), enc_ms: ms(t1, t2), dec_ms: ms(t2, t3), frames: len, tokens, pred_runs, joint_runs, spotted, ctc_text, ctc_tail, fixes, fix_ms })
     }
 }
 

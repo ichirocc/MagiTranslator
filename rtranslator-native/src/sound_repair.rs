@@ -10,7 +10,8 @@
 //!
 //! difference + the term's allowance - LAMBDA * distance >= THETA; an everyday word of the guard list, or a piece of one,
 //! gives way only above STRONG, without the allowance, and anything else of the very sound of the term gets SAME. What follows can tell the two apart (正式します is never said, 清拭します is): the
-//! cue table lifts the guard and adds CUE. Terms and names already written are never touched.
+//! cue table lifts the guard and adds CUE. Terms and names already written are never touched. With the setting
+//! parakeetSentenceTerms, sentence_repair.rs decides instead of this sum, from more witnesses.
 
 use std::collections::{HashMap, HashSet};
 
@@ -22,7 +23,7 @@ const CUE: f32 = 6.0;
 const SAME: f32 = 3.0;
 const VERY_NEAR: f32 = 0.08;
 /// the farthest sound accepted, per phoneme
-const FAR: f32 = 0.3;
+pub(crate) const FAR: f32 = 0.3;
 /// and for a single character (整) or hiragana alone (がす), mostly a piece of another word
 const ONE: f32 = 0.1;
 /// frames (80 ms) a character may stand outside the alignment: the transducer writes a piece later than the CTC head
@@ -30,11 +31,12 @@ const SLACK: usize = 4;
 /// characters of the longest word of the guard list
 const LONGEST: usize = 6;
 
-struct Term {
-    word: String,
-    sound: Vec<u8>,
-    kana: usize,
-    allowance: f32,
+pub(crate) struct Term {
+    pub word: String,
+    /// its reading in kana
+    pub kana: String,
+    pub sound: Vec<u8>,
+    pub allowance: f32,
     /// spellings to align (a term with a character outside the vocabulary: with kana in its place) and their pieces
     forms: Vec<(String, Vec<usize>)>,
 }
@@ -45,19 +47,24 @@ pub struct Fix {
     pub to: String,
     pub gap: f32,
     pub distance: f32,
+    /// the place was found by the sounds read (sentence_repair.rs), not by the characters the model believed in
+    pub read: bool,
 }
 
 /// a term that could stand for the written characters `from..to`
-struct Candidate {
-    term: usize,
-    from: usize,
-    to: usize,
-    gap: f32,
-    distance: f32,
+pub(crate) struct Candidate {
+    pub term: usize,
+    pub from: usize,
+    pub to: usize,
+    pub gap: f32,
+    pub distance: f32,
 }
 
+/// a repair to be made: how sure, the term, the characters it takes the place of
+pub(crate) struct Found { pub sure: f32, pub term: usize, pub from: usize, pub to: usize, pub fix: Fix }
+
 pub struct SoundTerms {
-    terms: Vec<Term>,
+    pub(crate) terms: Vec<Term>,
     readings: HashMap<char, Vec<Vec<u8>>>,
     guard: HashSet<String>,
     /// (written, term): what stands right after it when the term was said
@@ -67,7 +74,7 @@ pub struct SoundTerms {
 /// a character of a piece as it is shown: the word mark is a space
 fn shown(c: char) -> char { if c == '\u{2581}' { ' ' } else { c } }
 fn is_kana(c: char) -> bool { ('ぁ'..='ゖ').contains(&c) || ('ァ'..='ー').contains(&c) }
-fn is_small(c: char) -> bool { matches!(c, 'ゃ' | 'ゅ' | 'ょ' | 'ぁ' | 'ぃ' | 'ぅ' | 'ぇ' | 'ぉ' | 'ャ' | 'ュ' | 'ョ' | 'ァ' | 'ィ' | 'ゥ' | 'ェ' | 'ォ' | 'ー') }
+pub(crate) fn is_small(c: char) -> bool { matches!(c, 'ゃ' | 'ゅ' | 'ょ' | 'ぁ' | 'ぃ' | 'ぅ' | 'ぇ' | 'ぉ' | 'ャ' | 'ュ' | 'ョ' | 'ァ' | 'ィ' | 'ゥ' | 'ェ' | 'ォ' | 'ー') }
 
 /// the phonemes of a kana string: one byte each, the long vowels not yet joined
 fn phonemes(kana: &str) -> Vec<u8> {
@@ -121,6 +128,12 @@ fn skip(a: u8) -> f32 { match a { b'H' | b'Q' | b'y' => 0.4, b'N' => 0.8, _ => 1
 
 /// the edit distances to every beginning of the term, for each last phoneme the characters so far can end in
 type Row = Vec<(u8, Vec<f32>)>;
+
+fn nothing(term: &[u8]) -> Row {
+    let mut d = vec![0f32];
+    for &y in term { d.push(d[d.len() - 1] + skip(y)); }
+    vec![(0, d)]
+}
 
 fn extend(rows: &Row, readings: &[Vec<u8>], term: &[u8]) -> Row {
     let mut out: Row = vec![];
@@ -188,7 +201,7 @@ impl SoundTerms {
             let forms: Vec<(String, Vec<usize>)> = f.get(2).filter(|s| !s.is_empty()).unwrap_or(&f[0]).split('|').filter(|s| !s.is_empty())
                 .filter_map(|s| crate::parakeet::cut(s, &ids, longest).map(|q| (s.to_string(), q))).collect();
             if sound.len() < 4 || forms.is_empty() { continue; }
-            out.terms.push(Term { word: f[0].to_string(), sound, kana: f[1].chars().count(), allowance: f.get(3).and_then(|x| x.parse().ok()).unwrap_or(0.0), forms });
+            out.terms.push(Term { word: f[0].to_string(), kana: f[1].to_string(), sound, allowance: f.get(3).and_then(|x| x.parse().ok()).unwrap_or(0.0), forms });
         }
         out
     }
@@ -205,11 +218,12 @@ impl SoundTerms {
             let there = |a: usize| at(a) && at(a + w.len() - 1) && w.iter().zip(&text[a..]).all(|(x, y)| *x == y.0);
             if let Some(a) = (0..(text.len() + 1).saturating_sub(w.len())).find(|&a| there(a)) { return Some((0.0, a, a + w.len())); }
         }
+        let longest = term.kana.chars().count();
         let mut top: Option<(f32, f32, usize, usize)> = None;
         for a in (0..text.len()).filter(|&a| at(a) && !is_small(text[a].0)) {
-            let mut rows: Row = vec![(0, { let mut d = vec![0f32]; for &y in &term.sound { d.push(d[d.len() - 1] + skip(y)); } d })];
+            let mut rows = nothing(&term.sound);
             let (mut z, mut hira, mut other) = (a, false, false);
-            while z < text.len() && z <= a + term.kana && at(z) {
+            while z < text.len() && z <= a + longest && at(z) {
                 // a character with the small kana after it is one sound
                 let mut n = z + 1;
                 while n < text.len() && is_kana(text[z].0) && is_small(text[n].0) { n += 1; }
@@ -235,6 +249,30 @@ impl SoundTerms {
         top.map(|t| (t.0, t.2, t.3))
     }
 
+    /// how far the characters are from the term in sound, per phoneme of the term; 1: a character without a reading
+    pub(crate) fn distance(&self, piece: &[char], term: &Term) -> f32 {
+        let (mut rows, mut z) = (nothing(&term.sound), 0);
+        while z < piece.len() {
+            let mut n = z + 1;
+            while n < piece.len() && is_kana(piece[z]) && is_small(piece[n]) { n += 1; }
+            if is_kana(piece[z]) { rows = extend(&rows, &[phonemes(&piece[z..n].iter().collect::<String>())], &term.sound); }
+            else if let Some(r) = self.readings.get(&piece[z]) { rows = extend(&rows, r, &term.sound); } else { return 1.0; }
+            z = n;
+        }
+        (rows.iter().map(|r| r.1[term.sound.len()]).fold(f32::MAX, f32::min) / term.sound.len() as f32).min(1.0)
+    }
+
+    /// whether what follows the characters `a..z` tells that the term was said (the cue table)
+    pub(crate) fn cued(&self, text: &[(char, usize)], a: usize, z: usize, term: &Term) -> bool {
+        let key = (text[a..z].iter().map(|c| c.0).collect::<String>(), term.word.clone());
+        self.cues.get(&key).is_some_and(|f| { let after: String = text[z..].iter().take(8).map(|c| c.0).collect(); f.iter().any(|x| after.starts_with(x.as_str())) })
+    }
+
+    /// whether the characters `a..z` are an everyday word, or cut through one
+    pub(crate) fn everyday(&self, text: &[(char, usize)], a: usize, z: usize) -> bool {
+        self.guard.contains(&text[a..z].iter().map(|c| c.0).collect::<String>()) || self.fragment(text, a, z)
+    }
+
     /// whether a word of the guard list reaches over the beginning or the end of `a..z` (賀状 in 年賀状, 日金 in 五日金曜日)
     fn fragment(&self, text: &[(char, usize)], a: usize, z: usize) -> bool {
         [a, z].into_iter().any(|b| ((b + 1).saturating_sub(LONGEST)..b).any(|i| (b + 1..=(i + LONGEST).min(text.len()))
@@ -242,12 +280,13 @@ impl SoundTerms {
     }
 
     /// the written characters with their frames
-    fn characters(written: &[(usize, usize)], vocab: &[String]) -> Vec<(char, usize)> {
+    pub(crate) fn characters(written: &[(usize, usize)], vocab: &[String]) -> Vec<(char, usize)> {
         written.iter().filter(|w| w.0 < vocab.len()).flat_map(|&(p, f)| vocab[p].chars().map(move |c| (shown(c), f))).collect()
     }
 
-    /// every term not yet written whose difference + allowance reaches `floor`, with the characters nearest to its sound
-    fn candidates(&self, lp: &[f32], nv: usize, len: usize, text: &[(char, usize)], floor: f32) -> Vec<Candidate> {
+    /// every term not yet written whose difference reaches `floor` (of its allowance), with the characters nearest to its
+    /// sound; `places`: where each term fits best, (term, difference, its first frame, its last one)
+    pub(crate) fn candidates(&self, lp: &[f32], nv: usize, len: usize, text: &[(char, usize)], floor: impl Fn(f32) -> f32, mut places: Option<&mut Vec<(usize, f32, usize, usize)>>) -> Vec<Candidate> {
         if nv == 0 || len == 0 || lp.len() < len * nv || text.is_empty() { return vec![]; }
         let plain: String = text.iter().map(|c| c.0).collect();
         let best: Vec<usize> = (0..len).map(|t| { let r = &lp[t * nv..(t + 1) * nv]; (0..nv).fold(0, |b, i| if r[i] > r[b] { i } else { b }) }).collect();
@@ -255,7 +294,8 @@ impl SoundTerms {
         for (k, term) in self.terms.iter().enumerate().filter(|(_, t)| !plain.contains(t.word.as_str())) {
             for (_, seq) in &term.forms {
                 let Some((gap, s, e)) = align(lp, nv, &best, seq) else { continue };
-                if gap + term.allowance < floor { continue; }
+                if let Some(p) = places.as_deref_mut() { p.push((k, gap, s, e)); }
+                if gap < floor(term.allowance) { continue; }
                 if let Some((distance, from, to)) = self.nearest(text, term, s, e) { out.push(Candidate { term: k, from, to, gap, distance }); }
             }
         }
@@ -266,30 +306,36 @@ impl SoundTerms {
     /// as they are when written (the favoured names and terms)
     pub fn repair<'a>(&'a self, lp: &[f32], nv: usize, len: usize, written: &[(usize, usize)], vocab: &[String], keep: impl Iterator<Item = &'a str>) -> (String, Vec<Fix>) {
         let text = Self::characters(written, vocab);
-        let plain: String = text.iter().map(|c| c.0).collect();
-        let mut found: Vec<(f32, usize, usize, usize, Fix)> = vec![];
-        for c in self.candidates(lp, nv, len, &text, THETA - CUE - SAME) {
+        let mut found = vec![];
+        for c in self.candidates(lp, nv, len, &text, |allowance| THETA - CUE - SAME - allowance, None) {
             let term = &self.terms[c.term];
             let score = c.gap - LAMBDA * c.distance;
-            let key = (text[c.from..c.to].iter().map(|c| c.0).collect::<String>(), term.word.clone());
-            let after: String = text[c.to..].iter().take(8).map(|c| c.0).collect();
-            let cued = self.cues.get(&key).is_some_and(|f| f.iter().any(|x| after.starts_with(x.as_str())));
-            let everyday = self.guard.contains(&key.0) || self.fragment(&text, c.from, c.to);
+            let (cued, everyday) = (self.cued(&text, c.from, c.to, term), self.everyday(&text, c.from, c.to));
             let total = score + term.allowance + if cued { CUE } else { 0.0 } + if c.distance <= VERY_NEAR && !everyday { SAME } else { 0.0 };
             if total < THETA || (score < STRONG && !cued && everyday) { continue; }
-            found.push((total, c.term, c.from, c.to, Fix { from: key.0, to: key.1, gap: c.gap, distance: c.distance }));
+            found.push(self.found(&text, total, &c, false));
         }
-        if found.is_empty() { return (plain.trim().to_string(), vec![]); }
+        self.settle(&text, found, keep)
+    }
+
+    pub(crate) fn found(&self, text: &[(char, usize)], sure: f32, c: &Candidate, read: bool) -> Found {
+        let from = text[c.from..c.to].iter().map(|c| c.0).collect();
+        Found { sure, term: c.term, from: c.from, to: c.to, fix: Fix { from, to: self.terms[c.term].word.clone(), gap: c.gap, distance: c.distance, read } }
+    }
+
+    /// makes the repairs, the surest first: one place is changed once, names and terms already written stay
+    pub(crate) fn settle<'a>(&'a self, text: &[(char, usize)], mut found: Vec<Found>, keep: impl Iterator<Item = &'a str>) -> (String, Vec<Fix>) {
         let chars: Vec<char> = text.iter().map(|c| c.0).collect();
+        if found.is_empty() { return (chars.iter().collect::<String>().trim().to_string(), vec![]); }
         let mut kept: Vec<(usize, usize, &str)> = vec![];
         for w in keep.chain(self.terms.iter().map(|t| t.word.as_str())) {
             let c: Vec<char> = w.chars().collect();
             if c.len() < 2 { continue; }
             for a in 0..(chars.len() + 1).saturating_sub(c.len()) { if chars[a..a + c.len()] == c[..] { kept.push((a, a + c.len(), w)); } }
         }
-        found.sort_by(|x, y| y.0.total_cmp(&x.0).then(x.1.cmp(&y.1)));
+        found.sort_by(|x, y| y.sure.total_cmp(&x.sure).then(x.term.cmp(&y.term)));
         let mut done: Vec<(usize, usize, Fix)> = vec![];
-        for (_, _, a, z, f) in found {
+        for Found { from: a, to: z, fix: f, .. } in found {
             if kept.iter().any(|&(p, q, w)| a < q && p < z && !f.to.contains(w)) || done.iter().any(|d| (a < d.1 && d.0 < z) || d.2.to == f.to) { continue; }
             done.push((a, z, f));
         }

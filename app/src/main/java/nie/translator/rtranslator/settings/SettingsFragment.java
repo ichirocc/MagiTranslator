@@ -504,7 +504,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     //magi.416 review: android:dependency is never registered here (this fragment shows its own list and does not
     //call the base onViewCreated, the only place androidx binds the screen), so the greying is applied by hand.
     //{dependent, parent, another parent}, parents first; all rows of a line are in the same file
-    static final String[][] DEPENDENCIES = {{"speculateAsr", "parakeetFirstDual"}, {"speculateStabilityLog", "speculateAsr"}, {"instantRowText", "instantRow"},
+    static final String[][] DEPENDENCIES = {{"speculateAsr", "parakeetFirstDual"}, {"speculateStabilityLog", "speculateAsr"}, {"instantRowText", "instantRow"}, {"parakeetSentenceTerms", "parakeetSoundTerms"},
             {"parakeetNeFirstDual", "parakeetNe", "parakeetFirstDual"}, {"vietAsrFirstDual", "vietAsr", "parakeetFirstDual"}};
 
     /** a dependent row is usable only while its parent switches are on and usable (as androidx's dependency does for one) */
