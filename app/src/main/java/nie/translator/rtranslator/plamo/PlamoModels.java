@@ -148,23 +148,20 @@ public final class PlamoModels {
             tmp.delete();
             throw e;
         }
-        //magi.212: the .part is not left behind when the move fails, and a file system without atomic moves still takes it
+        //magi.212: the .part is not left behind when the move fails. magi.476: the adapter in use is kept as the previous
+        //one, and its version does not stay as the label of this file
         try {
-            try {
-                Files.move(tmp.toPath(), new File(d, ADAPTER_FILE).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
-            } catch (java.nio.file.AtomicMoveNotSupportedException e) {
-                Files.move(tmp.toPath(), new File(d, ADAPTER_FILE).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            }
-        } catch (IOException e) {
+            PersonalModelCrypto.replaceAdapter(d, tmp, null);
+        } finally {
+            //noinspection ResultOfMethodCallIgnored
             tmp.delete();
-            throw e;
         }
         return total;
     }
 
+    /** The adapter, the previous one, an encrypted one waiting for its key, and the key (magi.476: only the first went). */
     public static void deleteAdapter(File filesDir) {
-        //noinspection ResultOfMethodCallIgnored
-        new File(dir(filesDir), ADAPTER_FILE).delete();
+        PersonalModelCrypto.deleteAll(filesDir);
     }
 
     private static void write(File f, String text) throws IOException {

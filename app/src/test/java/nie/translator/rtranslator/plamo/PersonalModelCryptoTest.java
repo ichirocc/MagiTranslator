@@ -80,6 +80,7 @@ public class PersonalModelCryptoTest {
             install(scratch);
             failures(new File(scratch, "failures"));
             firstInstallFails(new File(scratch, "first"));
+            previous(new File(scratch, "previous"));
         } finally {
             deleteTree(scratch);
         }
@@ -183,6 +184,7 @@ public class PersonalModelCryptoTest {
         check(r.status == expect, what + ": reported " + r);
         check(!keyOnDisk(fd, key), what + ": no key left on the phone");
         check(Arrays.equals(Files.readAllBytes(adapter.toPath()), old), what + ": working adapter kept");
+        check("old".equals(PersonalModelCrypto.label(fd, false)) || blocked != null && blocked.getName().equals(PersonalModelCrypto.INSTALLED_VERSION), what + ": its version kept");
         if (blocked != null) deleteTree(blocked);
         check(!new File(d, PlamoModels.ADAPTER_FILE + ".dec").exists(), what + ": no decrypted file left");
         check(PersonalModelCrypto.pendingEnc(fd).isFile(), what + ": encrypted file waits");
@@ -283,6 +285,80 @@ public class PersonalModelCryptoTest {
         deleteTree(b);
         putKey(fd, key);
         check(PersonalModelCrypto.tryInstall(fd).status == PersonalModelCrypto.Status.INSTALLED && adapter.isFile(), "first install works afterwards");
+    }
+
+    static byte[] prevBytes(File fd) throws Exception {
+        return Files.readAllBytes(new File(PlamoModels.dir(fd), PlamoModels.ADAPTER_FILE + ".prev").toPath());
+    }
+
+    /** The adapter in use is a, the previous one is b (null: none), each with its label. */
+    static void state(String what, File fd, byte[] a, String la, byte[] b, String lb) throws Exception {
+        String now = PersonalModelCrypto.label(fd, false), before = PersonalModelCrypto.label(fd, true);
+        check(Arrays.equals(Files.readAllBytes(PlamoModels.adapter(fd).toPath()), a) && (la == null ? now.startsWith("20") && now.contains(":") : la.equals(now)), what + ": in use " + now);
+        check(PersonalModelCrypto.hasPrevious(fd) == (b != null) && (b == null ? before == null : Arrays.equals(prevBytes(fd), b) && (lb == null ? before.contains(":") : lb.equals(before))), what + ": previous " + before);
+    }
+
+    static void importEnc(File fd, byte[] plain, String version) throws Exception {
+        byte[] key = rnd(32);
+        PersonalModelCrypto.storeEncrypted(new ByteArrayInputStream(PersonalModelCrypto.encrypt(plain, key, rnd(12), version)),
+                PersonalModelCrypto.NAME_PREFIX + version + PersonalModelCrypto.NAME_SUFFIX, fd);
+        putKey(fd, key);
+        check(PersonalModelCrypto.tryInstall(fd).status == PersonalModelCrypto.Status.INSTALLED, "installed " + version);
+    }
+
+    /** Going back to the previous model and forward again, a plain .gguf, the same model twice, a failed switch, deleting. */
+    static void previous(File fd) throws Exception {
+        fd.mkdirs();
+        File d = PlamoModels.dir(fd);
+        byte[] a = gguf(1000), b = gguf(1000), c = gguf(2000);
+        check(!PersonalModelCrypto.hasPrevious(fd) && !PersonalModelCrypto.switchToPrevious(fd) && PersonalModelCrypto.label(fd, false) == null, "no model: nothing to go back to");
+        importEnc(fd, a, "20990101-1");
+        state("first model", fd, a, "20990101-1", null, null);
+        importEnc(fd, b, "20990102-1");
+        state("second model", fd, b, "20990102-1", a, "20990101-1");
+        importEnc(fd, b, "20990102-1");
+        state("same model again: the previous one stays", fd, b, "20990102-1", a, "20990101-1");
+        check(PersonalModelCrypto.switchToPrevious(fd), "switched back");
+        state("switched back", fd, a, "20990101-1", b, "20990102-1");
+        check(PersonalModelCrypto.switchToPrevious(fd), "switched forward");
+        state("switched forward", fd, b, "20990102-1", a, "20990101-1");
+
+        // a plain .gguf has no version: the label is its date, not the version of the model before
+        PlamoModels.importAdapter(new ByteArrayInputStream(c), fd);
+        state("plain .gguf", fd, c, null, b, "20990102-1");
+        PersonalModelCrypto.switchToPrevious(fd);
+        state("back from the plain .gguf", fd, b, "20990102-1", c, null);
+
+        // a step of the switch fails: both stay
+        File blocked = new File(d, PlamoModels.ADAPTER_FILE + ".old");
+        block(blocked);
+        try {
+            PersonalModelCrypto.switchToPrevious(fd);
+            check(false, "a failed switch is reported");
+        } catch (java.io.IOException e) { state("failed switch", fd, b, "20990102-1", c, null); }
+        deleteTree(blocked);
+        blocked = new File(d, PersonalModelCrypto.INSTALLED_VERSION + ".old");
+        block(blocked);
+        try {
+            PersonalModelCrypto.switchToPrevious(fd);
+            check(false, "a switch that fails half way is reported");
+        } catch (java.io.IOException e) { state("switch failed half way", fd, b, "20990102-1", c, null); }
+        deleteTree(blocked);
+
+        // a failed install keeps the previous one too
+        byte[] key = rnd(32);
+        putEnc(fd, PersonalModelCrypto.encrypt(a, key, rnd(12), V));
+        putKey(fd, key);
+        block(new File(d, PersonalModelCrypto.INSTALLED_VERSION + ".part"));
+        check(PersonalModelCrypto.tryInstall(fd).status == PersonalModelCrypto.Status.FAILED, "install blocked");
+        deleteTree(new File(d, PersonalModelCrypto.INSTALLED_VERSION + ".part"));
+        state("failed install", fd, b, "20990102-1", c, null);
+        check(d.list().length == 5, "no temporary file left: " + Arrays.toString(d.list()));
+
+        // deleting takes everything: both models, the encrypted file that waits, the key
+        putKey(fd, key);
+        PlamoModels.deleteAdapter(fd);
+        check(d.list().length == 0 && !keyOnDisk(fd, key), "deleted: nothing left " + Arrays.toString(d.list()));
     }
 
     static void deleteTree(File f) {

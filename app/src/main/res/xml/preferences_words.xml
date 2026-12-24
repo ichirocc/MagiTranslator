@@ -47,6 +47,11 @@
         android:summary="@string/preference_description_user_dictionary_import_url"
         app:iconSpaceReserved="false" />
     <androidx.preference.Preference
+        android:key="personalModelSwitch"
+        android:title="@string/preference_title_personal_model_switch"
+        app:isPreferenceVisible="false"
+        app:iconSpaceReserved="false" />
+    <androidx.preference.Preference
         android:key="userDictionaryDelete"
         android:title="@string/preference_title_user_dictionary_delete"
         android:summary="@string/preference_description_user_dictionary_delete"

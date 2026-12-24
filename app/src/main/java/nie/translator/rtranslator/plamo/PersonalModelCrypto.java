@@ -322,28 +322,113 @@ public final class PersonalModelCrypto {
         }
     }
 
+    /** Renames one after another; undo() takes back those that were done. */
+    private static final class Moves {
+        private final java.util.ArrayDeque<File[]> done = new java.util.ArrayDeque<>();
+        void move(File from, File to) throws IOException {
+            if (!from.isFile()) return;
+            PersonalModelCrypto.move(from, to);
+            done.push(new File[]{from, to});
+        }
+        void undo() {
+            for (File[] m : done) try { PersonalModelCrypto.move(m[1], m[0]); } catch (IOException e) { /* the others are still taken back */ }
+        }
+    }
+
+    private static File aside(File f) { return new File(f.getPath() + ".old"); }
+
     /**
-     * Puts the decrypted file in place with its version, the working adapter kept as .prev. The version is written
-     * beside first (a full disk stops here, before the adapter is touched); a failed move puts everything back.
+     * Puts a new adapter file in place, with its version (null: a plain .gguf, no version). The adapter in use and its
+     * version become the previous one, unless the new file is the same one again (the previous one then stays). The
+     * version is written beside first (a full disk stops here, before an adapter is touched); a failed step takes
+     * everything back, the older previous one too.
      */
-    private static void replaceAdapter(File d, File plain, String version) throws IOException {
+    static synchronized void replaceAdapter(File d, File plain, String version) throws IOException {
         File adapter = new File(d, PlamoModels.ADAPTER_FILE), prev = new File(d, PlamoModels.ADAPTER_FILE + PREV_SUFFIX);
-        File versionTmp = new File(d, INSTALLED_VERSION + ".part");
-        boolean had = adapter.isFile(), saved = false, placed = false, done = false;
+        File ver = new File(d, INSTALLED_VERSION), prevVer = new File(d, INSTALLED_VERSION + PREV_SUFFIX);
+        File verTmp = new File(d, INSTALLED_VERSION + ".part");
+        Moves m = new Moves();
+        boolean done = false;
         try {
-            writeText(versionTmp, version);
-            if (had) { move(adapter, prev); saved = true; }
-            move(plain, adapter);
-            placed = true;
-            move(versionTmp, new File(d, INSTALLED_VERSION));
+            if (version != null) writeText(verTmp, version);
+            boolean keep = adapter.isFile() && !(adapter.length() == plain.length() && Files.mismatch(adapter.toPath(), plain.toPath()) < 0);
+            if (keep) {
+                m.move(prev, aside(prev));
+                m.move(prevVer, aside(prevVer));
+                m.move(adapter, prev);
+                m.move(ver, prevVer);
+            } else {
+                m.move(adapter, aside(adapter));
+                m.move(ver, aside(ver));
+            }
+            m.move(plain, adapter);
+            m.move(verTmp, ver);
             done = true;
         } finally {
-            if (!done) {
-                versionTmp.delete();
-                if (saved) move(prev, adapter);   // replaces the new one when it was already in place
-                else if (placed) adapter.delete();
-            }
+            if (!done) m.undo();
+            verTmp.delete();
+            if (done) for (File f : new File[]{prev, prevVer, adapter, ver}) aside(f).delete();
         }
+    }
+
+    /** True when there is a previous adapter to go back to. */
+    public static boolean hasPrevious(File filesDir) {
+        return new File(PlamoModels.dir(filesDir), PlamoModels.ADAPTER_FILE + PREV_SUFFIX).isFile();
+    }
+
+    /** What to call the adapter in use, or the previous one: its version, else the date of its file, else null (none). */
+    public static String label(File filesDir, boolean previous) {
+        File d = PlamoModels.dir(filesDir);
+        String suffix = previous ? PREV_SUFFIX : "";
+        File a = new File(d, PlamoModels.ADAPTER_FILE + suffix), v = new File(d, INSTALLED_VERSION + suffix);
+        if (!a.isFile()) return null;
+        if (v.isFile()) try {
+            String t = new String(Files.readAllBytes(v.toPath()), StandardCharsets.UTF_8).trim();
+            if (!t.isEmpty()) return t;
+        } catch (IOException e) { /* the date */ }
+        return new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(new java.util.Date(a.lastModified()));
+    }
+
+    /**
+     * The previous adapter is used again and the one in use becomes the previous one (a second call takes it back).
+     * False when there is none; a failed step leaves both as they were.
+     */
+    public static synchronized boolean switchToPrevious(File filesDir) throws IOException {
+        if (!hasPrevious(filesDir)) return false;
+        File d = PlamoModels.dir(filesDir);
+        File adapter = new File(d, PlamoModels.ADAPTER_FILE), prev = new File(d, PlamoModels.ADAPTER_FILE + PREV_SUFFIX);
+        File ver = new File(d, INSTALLED_VERSION), prevVer = new File(d, INSTALLED_VERSION + PREV_SUFFIX);
+        Moves m = new Moves();
+        boolean done = false;
+        try {
+            m.move(adapter, aside(adapter));
+            m.move(ver, aside(ver));
+            m.move(prev, adapter);
+            m.move(prevVer, ver);
+            m.move(aside(adapter), prev);
+            m.move(aside(ver), prevVer);
+            done = true;
+            return true;
+        } finally {
+            if (!done) m.undo();
+        }
+    }
+
+    /** Deletes every adapter and piece of one: in use, previous, half-written, waiting for its key, and the key. */
+    static synchronized void deleteAll(File filesDir) {
+        File d = PlamoModels.dir(filesDir);
+        for (String base : new String[]{PlamoModels.ADAPTER_FILE, INSTALLED_VERSION}) {
+            for (String suffix : new String[]{"", PREV_SUFFIX}) {
+                File f = new File(d, base + suffix);
+                f.delete();
+                aside(f).delete();
+            }
+            new File(d, base + ".part").delete();
+        }
+        new File(d, PlamoModels.ADAPTER_FILE + ".dec").delete();
+        new File(d, PENDING_ENC + ".part").delete();
+        discardPending(filesDir);
+        deleteKey(filesDir);
     }
 
     /** null when the decrypted file is fine: a GGUF, and for a known version the expected size and SHA-256. */
