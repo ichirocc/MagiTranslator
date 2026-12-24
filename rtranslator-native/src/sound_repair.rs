@@ -30,6 +30,8 @@ const ONE: f32 = 0.1;
 const SLACK: usize = 4;
 /// characters of the longest word of the guard list
 const LONGEST: usize = 6;
+/// a term of fewer sounds (座位, 臥位) is too near to too many everyday words for its sound alone
+const SHORT: usize = 4;
 
 pub(crate) struct Term {
     pub word: String,
@@ -37,8 +39,8 @@ pub(crate) struct Term {
     pub kana: String,
     pub sound: Vec<u8>,
     pub allowance: f32,
-    /// a further reading of a term above it: only the repair by the sentence looks for it
-    pub again: bool,
+    /// a further reading of a term above it, or one of fewer than SHORT sounds: only the repair by the sentence uses it
+    pub later: bool,
     /// spellings to align (a term with a character outside the vocabulary: with kana in its place) and their pieces
     forms: Vec<(String, Vec<usize>)>,
 }
@@ -202,9 +204,9 @@ impl SoundTerms {
             let sound = joined(&phonemes(f[1]));
             let forms: Vec<(String, Vec<usize>)> = f.get(2).filter(|s| !s.is_empty()).unwrap_or(&f[0]).split('|').filter(|s| !s.is_empty())
                 .filter_map(|s| crate::parakeet::cut(s, &ids, longest).map(|q| (s.to_string(), q))).collect();
-            if sound.len() < 4 || forms.is_empty() { continue; }
-            let again = out.terms.iter().any(|t| t.word == f[0]);
-            out.terms.push(Term { again, word: f[0].to_string(), kana: f[1].to_string(), sound, allowance: f.get(3).and_then(|x| x.parse().ok()).unwrap_or(0.0), forms });
+            if sound.len() < 2 || forms.is_empty() { continue; }
+            let later = sound.len() < SHORT || out.terms.iter().any(|t| t.word == f[0]);
+            out.terms.push(Term { later, word: f[0].to_string(), kana: f[1].to_string(), sound, allowance: f.get(3).and_then(|x| x.parse().ok()).unwrap_or(0.0), forms });
         }
         out
     }
@@ -305,19 +307,22 @@ impl SoundTerms {
         out
     }
 
+    /// how sure the sound alone is of a candidate that it repairs, with this difference of the probabilities
+    pub(crate) fn by_sound(&self, text: &[(char, usize)], c: &Candidate, gap: f32) -> Option<f32> {
+        let term = &self.terms[c.term];
+        let score = gap - LAMBDA * c.distance;
+        let (cued, everyday) = (self.cued(text, c.from, c.to, term), self.everyday(text, c.from, c.to));
+        let total = score + term.allowance + if cued { CUE } else { 0.0 } + if c.distance <= VERY_NEAR && !everyday { SAME } else { 0.0 };
+        (!term.later && total >= THETA && (score >= STRONG || cued || !everyday)).then_some(total)
+    }
+
     /// the text of the written pieces (piece, frame) with the terms put right, and what was changed. `keep`: words left
     /// as they are when written (the favoured names and terms)
     pub fn repair<'a>(&'a self, lp: &[f32], nv: usize, len: usize, written: &[(usize, usize)], vocab: &[String], keep: impl Iterator<Item = &'a str>) -> (String, Vec<Fix>) {
         let text = Self::characters(written, vocab);
         let mut found = vec![];
         for c in self.candidates(lp, nv, len, &text, |allowance| THETA - CUE - SAME - allowance, None) {
-            let term = &self.terms[c.term];
-            if term.again { continue; }
-            let score = c.gap - LAMBDA * c.distance;
-            let (cued, everyday) = (self.cued(&text, c.from, c.to, term), self.everyday(&text, c.from, c.to));
-            let total = score + term.allowance + if cued { CUE } else { 0.0 } + if c.distance <= VERY_NEAR && !everyday { SAME } else { 0.0 };
-            if total < THETA || (score < STRONG && !cued && everyday) { continue; }
-            found.push(self.found(&text, total, &c, false));
+            if let Some(total) = self.by_sound(&text, &c, c.gap) { found.push(self.found(&text, total, &c, false)); }
         }
         self.settle(&text, found, keep)
     }
@@ -374,6 +379,23 @@ mod tests {
         let written = [(0, 0), (1, 1), (1, 3), (0, 4), (2, 5), (3, 6), (4, 7)];
         let t = SoundTerms::new("嘱託医\tショクタクイ\t\u{2581}??\u{2581}託医\t0\n", "", "", &vocab);
         assert_eq!(t.repair(&lp, nv, 8, &written, &vocab, std::iter::empty()).0, "嘱託医が");
+    }
+
+    /// 臥位 and 座位 are parts of longer terms: a longer term already written is not changed inside, however sure the short one is
+    #[test]
+    fn a_short_term_does_not_change_part_of_a_longer_one() {
+        let t = SoundTerms::new("側臥位\tソクガイ\t\t0\n仰臥位\tギョウガイ\t\t0\n端座位\tタンザイ\t\t0\n座位\tザイ\t\t0\n臥位\tガイ\t\t0\n", "", "", &["位".to_string()]);
+        for long in ["側臥位", "仰臥位", "端座位"] {
+            let text: Vec<(char, usize)> = format!("{long}にします").chars().enumerate().map(|(i, c)| (c, i)).collect();
+            for (term, short) in t.terms.iter().enumerate().filter(|(_, t)| t.word.chars().count() == 2) {
+                for (from, to) in [(0, 2), (1, 3), (0, 3)] {
+                    let place = text[from..to].iter().map(|c| c.0).collect();
+                    let fix = Fix { from: place, to: short.word.clone(), gap: 0.0, distance: 0.0, read: false };
+                    let (after, fixes) = t.settle(&text, vec![Found { sure: 99.0, term, from, to, fix }], std::iter::empty());
+                    assert_eq!((after, fixes.len()), (format!("{long}にします"), 0), "{} at {from}..{to}", short.word);
+                }
+            }
+        }
     }
 
     /// 6 pieces, 1 frame each: the everyday word is what the model wrote, the term a little less likely
