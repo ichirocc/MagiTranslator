@@ -2308,3 +2308,9 @@ PR #142（HintWords）を机上で検証し、確かめられた6件を直した
 - 直し：いちばん重い問題1つで判定する（JaNeTranslator.worst）。空の訳（1000）、数の抜け・否定の抜け（250）は、これまでどおり立て直す。候補の比べ方（better）は合計のまま変えていない。RESCUE_MAX_CHARS（200文字）も残す。JaNeLibraryTest に2件を足した（60 の問題5つでは立て直さない／数の抜けは立て直す）。
 - 実機で見ること：長い文で `critical problem: asking Madlad` や `rescue skipped (text of N chars)` が、数・否定の抜けがないときに出ないこと。`plamo needs review: [...]` の種類と合わせて見る。
 
+## §171 Android で読めない正規表現（SourceWords、翻訳側 PR 156、magi.455）
+- magi.444（PR 149）で入った SourceWords のベトナム語の言い換え `thôi(?= (?:nào|nhé|nha|ạ))?` は、先読みの直後に ? が付いている。パソコンの Java は通すが、Android の ICU は文法の誤りとして拒む（ICU 74 の uregex_open で U_REGEX_RULE_SYNTAX をアプリ側でも確かめた）。表は static なので、SourceWords クラス全体が読めず、4 方向の PLaMo の翻訳が失敗するか落ちるおそれがあった（実機では未確認）。magi.444〜454 が対象。
+- 直し：何も制限していないその先読みを消した（訳は変わらない）。FixedExpressionsTest に、先読み・後読みの直後のくり返し記号を見つける試験を足した。
+- 教訓：magi.442 で足した試験は「長さに上限のない後読み」しか見ていなかった。ICU に実際に読ませる試験を CI に入れる（翻訳側が提案、別の PR）。
+- 実機で見ること：テキスト画面で ja→vi・vi→ja・ja→ne・ne→ja を1文ずつ訳し、`PLaMo unavailable`・`ExceptionInInitializerError`・`NoClassDefFoundError` が出ないこと。
+
