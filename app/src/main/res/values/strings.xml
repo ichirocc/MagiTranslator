@@ -245,6 +245,8 @@
     <string name="translation_needs_review">⚠ This translation may be wrong. Please check</string>
     <string name="open_models_manager">Open Models Manager</string>
     <string name="toast_ne_tts_unavailable">Nepali speech output is not available on this device. Translations are shown as text.</string>
+    <string name="preference_title_builtin_dictionary_edit">View and edit the built-in dictionaries</string>
+    <string name="preference_description_builtin_dictionary_edit">Add, change or delete rows of the dictionaries in the app. Kept on this device only; can be reset at any time</string>
     <string name="preference_title_user_dictionary_import">Import a dictionary file</string>
     <string name="preference_description_user_dictionary_import">A dictionary (jane format) or training data (.gguf). Kept on this device only; never sent or backed up</string>
     <string name="preference_title_user_dictionary_delete">Delete imported dictionaries</string>

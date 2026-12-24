@@ -450,6 +450,15 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             });
         }
 
+        //the built-in dictionaries, viewed and changed row by row (DictEditorActivity, DictOverlay)
+        Preference builtinDictionaryEdit = findPreference("builtinDictionaryEdit");
+        if (builtinDictionaryEdit != null) {
+            builtinDictionaryEdit.setOnPreferenceClickListener(preference -> {
+                startActivity(new Intent(activity, DictEditorActivity.class));
+                return true;
+            });
+        }
+
         Preference userDictionaryDelete = findPreference("userDictionaryDelete");
         if (userDictionaryDelete != null) {
             userDictionaryDelete.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {

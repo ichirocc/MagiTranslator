@@ -16,14 +16,26 @@ public final class JaCareAsrFix {
     private JaCareAsrFix() {}
 
     /** magi.288: the rules are data (resources jane/asr_care_fix.tsv: regex TAB replacement, # comments), not code */
-    private static final Pattern[] FROM;
-    private static final String[] TO;
-    static {
+    //read again when the user changed the file in Settings (DictOverlay): {Pattern[] from, String[] to, Long generation}
+    private static volatile Object[] rules;
+
+    private static Object[] rules() {
+        Object[] r = rules;
+        long g = nie.translator.rtranslator.jane.DictOverlay.generation();
+        if (r != null && (Long) r[2] == g) return r;
+        synchronized (JaCareAsrFix.class) {
+            if (rules == null || (Long) rules[2] != g) rules = loadRules(g);
+            return rules;
+        }
+    }
+
+    private static Object[] loadRules(long generation) {
         java.util.List<Pattern> from = new java.util.ArrayList<>();
         java.util.List<String> to = new java.util.ArrayList<>();
-        try (java.io.InputStream in = JaCareAsrFix.class.getResourceAsStream("/jane/asr_care_fix.tsv")) {
-            if (in != null) {
-                java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8));
+        try (java.io.Reader rd = nie.translator.rtranslator.jane.DictOverlay.open(nie.translator.rtranslator.jane.DictOverlay.ASR_CARE_FIX.id,
+                JaCareAsrFix.class.getResourceAsStream("/jane/asr_care_fix.tsv"))) {
+            if (rd != null) {
+                java.io.BufferedReader r = new java.io.BufferedReader(rd);
                 for (String line; (line = r.readLine()) != null; ) {
                     if (line.isEmpty() || line.startsWith("#")) continue;
                     int tab = line.indexOf('\t');
@@ -35,11 +47,10 @@ public final class JaCareAsrFix {
                 }
             }
         } catch (java.io.IOException ignored) { }
-        FROM = from.toArray(new Pattern[0]);
-        TO = to.toArray(new String[0]);
+        return new Object[]{from.toArray(new Pattern[0]), to.toArray(new String[0]), generation};
     }
 
-    public static int ruleCount() { return FROM.length; }
+    public static int ruleCount() { return ((Pattern[]) rules()[0]).length; }
 
     /** the rules here, then the care phrase frames (magi.173, CareFrameFix) */
     /**
@@ -65,7 +76,13 @@ public final class JaCareAsrFix {
         //desk check magi.203: here, so the recent texts kept for Whisper's next prompt (fix(), rememberJa) lose the tags
         //too: a 「(知事)」 left in the prompt invites more tags
         String out = stripCaptionTags(ja);
-        for (int i = 0; i < FROM.length; i++) out = FROM[i].matcher(out).replaceAll(TO[i]);   // an unmatched group is empty
+        Object[] r = rules();
+        Pattern[] from = (Pattern[]) r[0];
+        String[] to = (String[]) r[1];
+        for (int i = 0; i < from.length; i++) {
+            try { out = from[i].matcher(out).replaceAll(to[i]); }
+            catch (RuntimeException e) { /* a replacement the user wrote with a bad $ group: that rule skipped */ }
+        }   // an unmatched group is empty
         return out;
     }
 

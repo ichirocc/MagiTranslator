@@ -208,6 +208,8 @@
     <string name="translation_needs_review">⚠ この訳は間違っているかもしれません</string>
     <string name="open_models_manager">モデル管理を開く</string>
     <string name="toast_ne_tts_unavailable">この端末ではネパール語の読み上げができません。翻訳は文字で表示されます。</string>
+    <string name="preference_title_builtin_dictionary_edit">内蔵の辞書を見る・直す</string>
+    <string name="preference_description_builtin_dictionary_edit">アプリに入っている辞書の行を足す・直す・消す。この端末の中だけに保存し、いつでも最初に戻せます</string>
     <string name="preference_title_user_dictionary_import">辞書ファイルを読み込む</string>
     <string name="preference_description_user_dictionary_import">辞書（jane 形式）や学習データ（.gguf）。この端末の中だけに保存し、送信もバックアップもしません</string>
     <string name="preference_title_user_dictionary_delete">読み込んだ辞書を消す</string>

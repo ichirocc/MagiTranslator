@@ -89,6 +89,11 @@
             android:exported="false"
             android:launchMode="singleTask" />
         <activity android:name="nie.translator.rtranslator.GeneralActivity" />
+        <!-- 内蔵の辞書を見る・直す (Settings, names and dictionaries): the user's changes to the built-in dictionaries -->
+        <activity
+            android:name="nie.translator.rtranslator.settings.DictEditorActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name="nie.translator.rtranslator.voice_translation.FullScreenTextActivity"
             android:theme="@style/Theme.RTranslator.FullScreen"

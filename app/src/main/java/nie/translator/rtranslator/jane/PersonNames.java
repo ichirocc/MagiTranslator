@@ -49,9 +49,11 @@ final class PersonNames {
         Rule(String regex, String after) { p = Patterns.of(regex); this.after = after; }
     }
 
-    private static final Map<String, String> KANA = new HashMap<>(), OWN = new HashMap<>();   // neमिना -> ミナ; the other way round, without ー
-    private static final List<String> VIETNAMESE = new ArrayList<>();
+    // neमिना -> ミナ; the other way round, without ー. Replaced whole by load() (again after an edit in Settings, DictOverlay)
+    private static volatile Map<String, String> KANA = new HashMap<>(), OWN = new HashMap<>();
+    private static volatile List<String> VIETNAMESE = new ArrayList<>();
     private static volatile Map<String, Rule[]> rules;   // "ne", "vi"
+    private static volatile long rulesGeneration = Long.MIN_VALUE;
 
     /** {@code terms} and the names of {@code text}; {@code terms} itself when there is none. */
     static List<Glossary.Term> add(String src, String tgt, String text, List<Glossary.Term> terms) {
@@ -132,18 +134,23 @@ final class PersonNames {
 
     private static Map<String, Rule[]> rules() {
         Map<String, Rule[]> r = rules;
-        if (r != null) return r;
+        long g = DictOverlay.generation();
+        if (r != null && rulesGeneration == g) return r;
         synchronized (PersonNames.class) {
-            if (rules == null) rules = load();
+            if (rules == null || rulesGeneration != g) {
+                rules = load();
+                rulesGeneration = g;
+            }
             return rules;
         }
     }
 
     private static Map<String, Rule[]> load() {
         List<String> ne = new ArrayList<>(), sure = new ArrayList<>(), family = new ArrayList<>(), sureFamily = new ArrayList<>(), vi = new ArrayList<>(), words = new ArrayList<>();
-        try (InputStream in = PersonNames.class.getResourceAsStream(RESOURCE)) {
-            if (in == null) return Collections.emptyMap();
-            BufferedReader b = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+        Map<String, String> KANA = new HashMap<>(), OWN = new HashMap<>();   // filled here, then published below
+        try (java.io.Reader rd = DictOverlay.open(DictOverlay.PERSON_NAMES.id, PersonNames.class.getResourceAsStream(RESOURCE))) {
+            if (rd == null) return Collections.emptyMap();
+            BufferedReader b = new BufferedReader(rd);
             for (String line; (line = b.readLine()) != null; ) {
                 String[] f = line.split("\t");
                 if (line.startsWith("#") || f.length < 3) continue;
@@ -184,7 +191,9 @@ final class PersonNames {
                 new Rule(START + "(?<name>(?!))?(?<family>" + any(sureFamily) + ")(?=" + CASE + END + "[^।.!?]*नु(?:हुन्छ|हुन्न|हुँदै|भयो|भएको|भएन|होस्))", "さん"),
                 new Rule(START + "(?<name>(?!))?(?<family>" + any(sureFamily) + ")(?=" + CASE + END + ")", ""),
         });
-        VIETNAMESE.addAll(vi);
+        PersonNames.KANA = KANA;
+        PersonNames.OWN = OWN;
+        PersonNames.VIETNAMESE = new ArrayList<>(vi);
         // chị Thanh Mai, not the first part of a word: Quân đội (army), Nam tước (baron)
         String viName = "(?!(?:" + any(words) + ")(?!\\p{L}))(?<name>" + any(vi) + ")(?: (?<family>" + any(vi) + "))?";
         out.put("vi", new Rule[]{
