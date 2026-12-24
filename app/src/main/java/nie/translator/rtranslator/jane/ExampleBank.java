@@ -53,7 +53,8 @@ public final class ExampleBank {
 
     /**
      * Up to {@code k} examples for {@code text} in direction {@code src} ("ja" or "ne"), most similar first,
-     * each with a Dice similarity of at least {@code min}; identical sentences are skipped.
+     * each with a Dice similarity of at least {@code min}; identical sentences are skipped. For "ja" those of the {@code k}
+     * that are not a part of {@code text} are left out (switch jane.exampleContains).
      */
     public List<String[]> similar(String text, String src, int k, double min) {
         boolean ja = "ja".equals(src);
@@ -79,6 +80,10 @@ public final class ExampleBank {
         // equally similar ones in book order (the user's lines first): the hits come out of a HashMap, whose
         // order put a later line first when its id hashed to a lower bucket; MPtranslation picks the same ones
         scored.sort((a, b) -> a[0] != b[0] ? Double.compare(b[0], a[0]) : Double.compare(a[1], b[1]));
+        // from Japanese only examples that stand in the utterance word for word: one that shares an ending or a word led the model
+        // astray (先に手を洗ってから、傷を触ってください came out as "before washing"); it keeps its place, a less similar one in its stead misled it too
+        boolean within = ja && Boolean.parseBoolean(System.getProperty("jane.exampleContains", "true"));
+        int taken = 0;
         List<String[]> out = new ArrayList<>();
         Set<String> seen = new HashSet<>();   //magi.214: the same sentence added twice (phrase book and dictionary) took two places
         for (double[] s : scored) {
@@ -86,8 +91,8 @@ public final class ExampleBank {
             String pk = ja ? PhraseBook.keyJa(p[0]) : PhraseBook.keyNe(p[0]);
             if (pk.equals(key)) continue;   // the input itself
             if (!seen.add(pk)) continue;
-            out.add(p);
-            if (out.size() >= k) break;
+            if (!within || key.contains(pk)) out.add(p);
+            if (++taken >= k) break;
         }
         return out;
     }
