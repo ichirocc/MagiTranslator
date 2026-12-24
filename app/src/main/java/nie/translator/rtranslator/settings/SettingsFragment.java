@@ -459,6 +459,10 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             });
         }
 
+        Preference personalModelSwitch = findPreference("personalModelSwitch");
+        if (personalModelSwitch != null) personalModelSwitch.setOnPreferenceClickListener(preference -> { askPersonalModelSwitch(); return true; });
+        showPersonalModelRow();
+
         Preference userDictionaryDelete = findPreference("userDictionaryDelete");
         if (userDictionaryDelete != null) {
             userDictionaryDelete.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
@@ -563,6 +567,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         //without it, by the next translation); the dictionaries are rebuilt by their file stamp
         nie.translator.rtranslator.voice_translation.neural_networks.translation.Translator tr = ((nie.translator.rtranslator.Global) a.getApplication()).getTranslator();
         if (tr != null) new Thread(tr::releaseIdleModel, "dictionaryDeleted").start();
+        showPersonalModelRow();
         if (a.isFinishing() || a.isDestroyed()) return;
         new AlertDialog.Builder(a).setMessage(R.string.user_dictionary_deleted).setPositiveButton(android.R.string.ok, null).show();
     }
@@ -576,6 +581,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             showVietnameseRow();
             activity.getSharedPreferences("default", android.content.Context.MODE_PRIVATE).registerOnSharedPreferenceChangeListener(languageListener);
         }
+        showPersonalModelRow();
         applyDependencies();
         android.content.SharedPreferences store = getPreferenceManager().getSharedPreferences();
         if (store != null) store.registerOnSharedPreferenceChangeListener(dependencyListener);
@@ -677,11 +683,55 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                     @Override
                     public void run() {
                         if (a.isFinishing() || a.isDestroyed()) return;
+                        if (isAdded()) showPersonalModelRow();
                         new AlertDialog.Builder(a).setMessage(shown).setPositiveButton(android.R.string.ok, null).show();
                     }
                 });
             }
         }.start();
+    }
+
+    /** The row that goes back to the previous personal model: there only while a previous one is kept. */
+    private void showPersonalModelRow() {
+        Preference row = rowOf("personalModelSwitch");
+        if (row == null || activity == null) return;
+        java.io.File files = activity.getFilesDir();
+        boolean has = nie.translator.rtranslator.plamo.PersonalModelCrypto.hasPrevious(files);
+        row.setVisible(has);
+        if (has) row.setSummary(getString(R.string.preference_description_personal_model_switch, personalModelLabel(activity, false), personalModelLabel(activity, true)));
+    }
+
+    private static String personalModelLabel(SettingsActivity a, boolean previous) {
+        String l = nie.translator.rtranslator.plamo.PersonalModelCrypto.label(a.getFilesDir(), previous);
+        return l == null ? a.getString(R.string.personal_model_none) : l;
+    }
+
+    private void askPersonalModelSwitch() {
+        final SettingsActivity a = activity;
+        if (a == null) return;
+        new AlertDialog.Builder(a)
+                .setMessage(getString(R.string.personal_model_switch_confirm, personalModelLabel(a, true)))
+                .setPositiveButton(R.string.personal_model_switch_ok, (dialog, which) -> new Thread("personal-model-switch") {
+                    @Override
+                    public void run() {   //off the main thread: it waits for an import that is running
+                        String message;
+                        try {
+                            message = nie.translator.rtranslator.plamo.PersonalModelCrypto.switchToPrevious(a.getFilesDir())
+                                    ? a.getString(R.string.personal_model_switched, personalModelLabel(a, false)) : a.getString(R.string.personal_model_switch_failed);
+                            android.util.Log.i("plamo", "personal model switched to " + nie.translator.rtranslator.plamo.PersonalModelCrypto.label(a.getFilesDir(), false));
+                        } catch (java.io.IOException | RuntimeException e) {
+                            message = a.getString(R.string.personal_model_switch_failed);
+                        }
+                        final String shown = message;
+                        a.runOnUiThread(() -> {
+                            if (a.isFinishing() || a.isDestroyed()) return;
+                            if (isAdded()) showPersonalModelRow();
+                            new AlertDialog.Builder(a).setMessage(shown).setPositiveButton(android.R.string.ok, null).show();
+                        });
+                    }
+                }.start())
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     /** The Japanese status of the personal model import (the key is never part of it). */

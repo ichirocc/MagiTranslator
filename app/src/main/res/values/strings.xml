@@ -302,6 +302,13 @@
     <string name="personal_model_corrupt">The file is damaged.</string>
     <string name="personal_model_no_memory">Not enough memory. The current model is unchanged and the key was deleted from the phone. Close other apps and load the key file again.</string>
     <string name="personal_model_failed">The personal model could not be saved. The current model is unchanged and the key was deleted from the phone. Check the free storage and load the key file again.</string>
+    <string name="preference_title_personal_model_switch">Go back to the previous personal model</string>
+    <string name="preference_description_personal_model_switch">In use: %1$s / previous: %2$s</string>
+    <string name="personal_model_none">none</string>
+    <string name="personal_model_switch_confirm">Use the previous personal model (%1$s) again? The one in use now is kept, so you can switch back the same way.</string>
+    <string name="personal_model_switch_ok">Switch</string>
+    <string name="personal_model_switched">Switched to %1$s. It is used from the next translation.</string>
+    <string name="personal_model_switch_failed">Could not switch. Nothing was changed.</string>
     <string name="preference_title_show_log">View the log</string>
     <string name="preference_description_show_log">The recent log and the last crash, to copy or share. \"Delete log and audio\" inside deletes the log and the saved audio</string>
     <string name="log_share">Share</string>

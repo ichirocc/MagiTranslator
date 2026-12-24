@@ -265,6 +265,13 @@
     <string name="personal_model_corrupt">ファイルが壊れています。</string>
     <string name="personal_model_no_memory">メモリが足りません。今のモデルはそのままで、鍵は端末から消しました。ほかのアプリを閉じてから、鍵ファイルをもう一度読み込んでください。</string>
     <string name="personal_model_failed">本人用モデルを保存できませんでした。今のモデルはそのままで、鍵は端末から消しました。空き容量を確かめてから、鍵ファイルをもう一度読み込んでください。</string>
+    <string name="preference_title_personal_model_switch">本人用モデルを前のものに戻す</string>
+    <string name="preference_description_personal_model_switch">今：%1$s ／ 前：%2$s</string>
+    <string name="personal_model_none">なし</string>
+    <string name="personal_model_switch_confirm">前の本人用モデル（%1$s）に戻しますか？今のモデルも残るので、同じ操作でまた切り替えられます。</string>
+    <string name="personal_model_switch_ok">切り替える</string>
+    <string name="personal_model_switched">%1$s に切り替えました。次の翻訳から使います。</string>
+    <string name="personal_model_switch_failed">切り替えられませんでした。何も変わっていません。</string>
     <string name="preference_title_show_log">ログを見る</string>
     <string name="preference_description_show_log">最近のログとクラッシュの記録。コピー・共有できます。中の「ログと音声を消す」は、ログと保存した音声を消します</string>
     <string name="log_share">共有</string>
