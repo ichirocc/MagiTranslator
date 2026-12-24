@@ -25,6 +25,7 @@ public class JaCareAsrFixTest {
         eq("以上です。", JaCareAsrFix.fixWithContext("以上です。", "車椅子を片付けました。"));
         eq("血圧に異常はありません。", JaCareAsrFix.fixWithContext("血圧に異常はありません。", "ベッドで測りました。"));
         diaperChangeAndPressureSore();
+        helpAndMouthAlone();
         // device log magi.29
         eq("フルタさんをベッドに移乗して", JaCareAsrFix.fix("フルタさんをベッドに異常して"));
         eq("車椅子からベッドに移乗をしてください", JaCareAsrFix.fix("車椅子からベッドに上をしてください"));
@@ -246,5 +247,22 @@ public class JaCareAsrFixTest {
         eq("商工会議所", JaCareAsrFix.fix("商工会議所"));
         eq("鈴木さんは、ベッドに移乗してください。", JaCareAsrFix.fix("鈴木さんは、ベッドに上乗せください。"));
         eq("2上します", JaCareAsrFix.fix("2上します"));
+    }
+
+    /** 介助 and 口腔 without a compound came out as 解除 and 航空 in every machine-voice clip (12-24); the everyday words stay */
+    private static void helpAndMouthAlone() {
+        eq("右側から介助してください。", JaCareAsrFix.fix("右側から解除してください。"));
+        eq("立つときだけ介助します。", JaCareAsrFix.fix("立つときだけ解除します。"));
+        eq("まだ介助に慣れていません。", JaCareAsrFix.fix("まだ解除に慣れていません。"));
+        eq("介助が必要な方は五人です。", JaCareAsrFix.fix("解除が必要な方は五人です。"));
+        eq("介助しますので、少し待ってください。", JaCareAsrFix.fix("解除しますので、少し待ってください。"));
+        eq("田中さんを介助してください。", JaCareAsrFix.fix("田中さんを解除してください。"));
+        eq("起床介助は、五人でした。", JaCareAsrFix.fix("起床解除は、五人でした。"));
+        eq("口腔の中を見せてもらいます。", JaCareAsrFix.fix("航空の中を見せてもらいます。"));
+        eq("口腔用のスポンジがありません。", JaCareAsrFix.fix("航空用のスポンジがありません。"));
+        for (String t : new String[]{"ブレーキを解除してください。", "ブレーキは右側から解除してください。", "アラームは私が解除します。", "ドアのロックが解除されました。",
+                "契約を解除しました。", "センサーを切って、解除しますので待ってください。", "解除してください。", "解除お願いします。", "ロックは立つときに解除します。", "アラームが鳴っています。解除しますので、お待ちください。", "私が解除します。",
+                "航空会社に電話します。", "航空便で送りました。", "航空券を見せてください。"})
+            eq(t, JaCareAsrFix.fix(t));
     }
 }
