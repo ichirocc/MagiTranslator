@@ -237,7 +237,9 @@ public class FixedExpressionsTest {
             eq(JaNumberPhrases.forVietnamese(p[0]), p[p.length - 1], "for Vietnamese " + p[0]);
         for (String[] p : new String[][] {{"ブレーキをかけないで、離れないでください。", "ブレーキをかけずに離れないでください。"}, {"ブレーキをかけないで、そばを離れないでください。", "ブレーキをかけずに離れないでください。"},
                 {"手を洗わないで、食べないでください。", "手を洗わずに食べないでください。"}, {"手袋をしないで、触らないでください。", "手袋をせずに触らないでください。"}, {"手袋をつけずに触らないで。", "手袋をつけずに触らないで。"},
-                {"鍵をかけないで、出かけないでください。", "鍵をかけてから出かけてください。"}, {"鍵をかけずに外出しないでくださいね。", "鍵をかけてから外出してくださいね。"},
+                {"鍵をかけないで出かけないでください。", "鍵をかけてから出かけてください。"}, {"鍵をかけないで出かけないでね。", "鍵をかけてから出かけてね。"},
+                // with 、 it can be two bans, 済みました is no request: a ban must not come out as leave to go (PR 170 review)
+                {"鍵をかけないで、出かけないでください。", "鍵をかけないで、出かけないでください。"}, {"今日は鍵をかけないで、外出しないでください。", "今日は鍵をかけないで、外出しないでください。"}, {"鍵をかけないで出かけないで済みました。", "鍵をかけないで出かけないで済みました。"}, {"鍵をかけずに外出しないでくださいね。", "鍵をかけてから外出してくださいね。"},
                 {"走らないで、押さないでください。", "走らないで、押さないでください。"}, {"ブレーキをかけないで、待っていてください。", "ブレーキをかけないで、待っていてください。"}, {"鍵をかけないでください。", "鍵をかけないでください。"}})
             eq(JaNumberPhrases.forVietnamese(p[0]), p[1], "not without " + p[0]);
         eq(JaNumberPhrases.forVietnamese("田中さんが離設しました。"), "田中さんが無断外出しました。", "care word, Vietnamese");
@@ -249,7 +251,25 @@ public class FixedExpressionsTest {
         eq(String.valueOf(before), "0", "every pattern of the tables is readable");
     }
 
+    /** Sentences the desk check of PR 170 found: no hint where it would be wrong, and the hint kept beside them. (main is at the size limit of a method.) */
+    private static void reviewed() {
+        String[] vi = {
+                "Sáu tháng sau nữa khám lại.", "", "Năm tuần sau nữa mới khỏi.", "", "Mười năm sau nữa tôi về nước.", "", "Nửa tháng sau nữa thuốc hết.", "", "Hai mươi năm sau nữa tôi về nước.", "",
+                "Hai tuần trước nữa ông bị ngã.", "", "Ba tháng trước nữa ông nhập viện.", "", "Ba năm trước nữa ông nhập viện.", "", "Phòng số năm kia có người gọi.", "", "Người thứ năm kia là ai?", "",
+                "Thứ Năm tuần sau nữa em nghỉ.", "tuần sau nữa=再来週", "Thứ Sáu tuần sau nữa em nghỉ.", "tuần sau nữa=再来週", "Thứ Hai tuần trước nữa ông bị sốt.", "tuần trước nữa=先々週",
+                "Tháng sáu năm sau nữa tôi thi.", "năm sau nữa=再来年", "Năm trước nữa tôi sang Nhật.", "Năm trước nữa=おととし", "Hồi năm kia ông nhập viện.", "năm kia=おととし"};
+        for (int i = 0; i < vi.length; i += 2) eq(hints("vi", "ja", vi[i]), vi[i + 1], "date hint " + vi[i]);
+        String[] ja = {
+                "手は片方しか動きません。", "", "片方しか見えません。", "", "耳は片方しか聞こえません。", "", "足は片方だけ動きます。", "", "親は片方しかいません。", "",
+                "靴下が片方しかありません。", "靴下=tất 片方しか=chỉ có một chiếc", "補聴器を片方しかつけていません。", "片方しか=chỉ có một chiếc", "靴下の片方がありません。", "靴下=tất 片方=một chiếc"};
+        for (int i = 0; i < ja.length; i += 2) eq(hints("ja", "vi", ja[i]), ja[i + 1], "one of a pair " + ja[i]);
+        String[] source = {
+                "Mấy hôm kìa trời lạnh.", "Mấy hôm kìa trời lạnh.", "Anh tắt ga điều hòa chưa?", "Anh đã tắt ga điều hòa chưa?", "Bật ga điều hoà.", "Bật ga điều hoà.", "Anh tắt ga bếp chưa?", "Anh đã tắt ga bếp chưa?"};
+        for (int i = 0; i < source.length; i += 2) eq(ViNormalizer.normalize(source[i]), source[i + 1], "left alone " + source[i]);
+    }
+
     public static void main(String[] args) throws Exception {
+        reviewed();
         // Vietnamese: the text for the model
         String[][] vi = {
             {"Con trai bà sẽ đến vào thứ ba.", "Con trai bà sẽ đến vào thứ Ba."},

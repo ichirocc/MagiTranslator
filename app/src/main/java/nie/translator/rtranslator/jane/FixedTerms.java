@@ -83,12 +83,14 @@ public final class FixedTerms {
     // お花の先生, リハビリの先生 stay as they are; so does 先生 beside words of a school
     private static final String DOCTOR = "(?:(?<=[こそあど]の|うちの|担当の|当直の|夜勤の|昨日の|今日の|明日の|病院の|施設の|いつもの)|(?<!の))先生",
             TEACHER = "学校|幼稚園|保育|大学|塾|教室|授業|クラス|担任|校長|教頭|園長|宿題|試験|テスト|レッスン|ピアノ|日本語|英語|語学|ネパール語|ベトナム語|数学|国語|音楽|体操|ヨガ|書道|習字|茶道|生徒|学生|部活|運動会|遠足|登校|下校|卒業|入学|進学|ほめ|褒め|教え|勉強|習[いうっ字]|実習|研修|講師|講義|教授|ケアマネ|教わ|合格|受験|元先生|(?:息子|娘|母|父|夫|妻|主人|兄|弟|姉|妹|孫|私|わたし|僕|彼|彼女|お母さん|お父さん)(?:さん)?[はも]、?(?:昔|以前)?、?先生|先生(?:に?なり|になる|をして|をやって|を目指|でした|だった|(?:と|って)お?(?:呼|よ[ばびぶべんぼ]|言|い[わいうっ]))";
-    private static final String[] AFTER_NEXT = afterNext("[Tt]uần", "[Tt]háng", "[Nn]ăm");
-    private static String[] afterNext(String... spans) {
-        String[] out = new String[spans.length];
-        for (int i = 0; i < out.length; i++) out[i] = "(?<!\\p{L}|(?:[Hh]ết|[Cc]ả|[Tt]hêm|[Mm]ấy|[Vv]ài|[0-9]|(?<![Tt]hứ )(?:[Mm]ột|[Hh]ai|[Bb]a|[Bb]ốn)) )" + spans[i] + " sau nữa(?!\\p{L}| (?:là|thì) (?:đủ|hết|tròn|được|xong|vừa))";
-        return out;
-    }
+    // sáu tháng sau nữa: six months from now, hai tuần trước nữa: two weeks before that. A count before the word is no 再来月 / 先々週;
+    // thứ Năm tuần sau nữa (Thursday), tháng sáu năm sau nữa (June), ngày mười tháng sau nữa (the 10th) are
+    private static final String VI_COUNT = "(?<!(?:[Tt]hứ|[Tt]háng|[Nn]gày|[Mm]ùng|[Mm]ồng) )(?:[Nn]ửa|[Mm]ột|[Mm]ốt|[Hh]ai|[Bb]a|[Bb]ốn|[Tt]ư|[Nn]ăm|[Ll]ăm|[Ss]áu|[Bb]ảy|[Bb]ẩy|[Tt]ám|[Cc]hín|[Mm]ười|[Mm]ươi|[Cc]hục|[Tt]răm|[Nn]ghìn|[Nn]gàn)",
+            VI_SPAN = "(?<!\\p{L}|(?:[Hh]ết|[Cc]ả|[Tt]hêm|[Mm]ấy|[Vv]ài|[Dd]ăm|[Nn]hiều|[Nn]hiêu|[Íí]t|[0-9]|" + VI_COUNT + ") )";
+    private static String afterNext(String span) { return VI_SPAN + span + " sau nữa(?!\\p{L}| (?:là|thì) (?:đủ|hết|tròn|được|xong|vừa))"; }
+    private static String beforeLast(String span) { return VI_SPAN + span + " trước nữa(?!\\p{L})"; }
+    // phòng số năm kia: that room no. 5; người thứ năm kia: that fifth one
+    private static final String YEAR_BEFORE_LAST = beforeLast("[Nn]ăm") + "|(?<!(?:[Ss]ố|[Tt]hứ|[Pp]hòng|[Gg]iường|[Tt]ầng|[Ll]ầu|[Bb]àn|[Kk]hu|[Nn]hà|[Tt]rang) )" + VI_SPAN + "[Nn]ăm kia(?!\\p{L})";
     private static final String HAVE_THEM = "もらって(?=ください|下さい|ね|[。！!]|$)", NAMED = "(?:さん|くん|君|様|看護師|先生|医師|医者|家族|息子|娘|職員|スタッフ|誰か|だれか|ヘルパー|業者|みんな|皆|人|子|方)に";
     static final String NAIL_CLIPPER = "爪切り(?=は(?:どこ|ありま)|が(?:ない|ありま|見つか)|を(?:取|貸|持|使|渡|探|買|借|返))";
     static final String TRAY = "お盆(?=は(?:どこ|ありま|いりま|洗)|に(?:食器|茶碗|お茶|湯|薬|コップ|料理|皿|お皿|載|の[せっ]|乗|置|並|戻)|の上|を(?:下げ|持|運|拭|片付|片づ|取|落|置|渡|返|戻|受|洗|重ね|出)|で(?:運|持)|ごと)|(?<=(?:載せた|のせた|乗せた|この|その|あの|丸い|四角い|大きな|小さな))お盆";
@@ -474,9 +476,9 @@ public final class FixedTerms {
             new Rule("vi", "ja", "(?<!\\p{L})[Tt][íý] nữa(?!\\p{L}| (?:là|thì))", "あとで"), new Rule("vi", "ja", "(?<!\\p{L})[Mm]ai (?:mốt|kia|này)(?!\\p{L})", "そのうち"),
             new Rule("vi", "ja", "(?<!\\p{L}|[Mm]ột )[Nn]gày kia(?!\\p{L})", "あさって"),   // một ngày kia: one day
             // tuần sau nữa: the week after next; read as next week. Tuần sau nữa là đủ một tháng: with next week it makes a month
-            new Rule("vi", "ja", AFTER_NEXT[0], "再来週"), new Rule("vi", "ja", AFTER_NEXT[1], "再来月"), new Rule("vi", "ja", AFTER_NEXT[2], "再来年"),
-            new Rule("vi", "ja", "(?<!\\p{L})[Tt]uần trước nữa(?!\\p{L})", "先々週"), new Rule("vi", "ja", "(?<!\\p{L})[Tt]háng trước nữa(?!\\p{L})", "先々月"),
-            new Rule("vi", "ja", "(?<!\\p{L})(?:[Nn]ăm trước nữa|[Nn]ăm kia)(?!\\p{L})", "おととし"),
+            new Rule("vi", "ja", afterNext("[Tt]uần"), "再来週"), new Rule("vi", "ja", afterNext("[Tt]háng"), "再来月"), new Rule("vi", "ja", afterNext("[Nn]ăm"), "再来年"),
+            new Rule("vi", "ja", beforeLast("[Tt]uần"), "先々週"), new Rule("vi", "ja", beforeLast("[Tt]háng"), "先々月"),
+            new Rule("vi", "ja", YEAR_BEFORE_LAST, "おととし"),
             // mùi ga: the smell of gas; read as wind that was passed
             new Rule("vi", "ja", "(?<!\\p{L})[Mm]ùi (?:khí )?gas?(?!\\p{L}| (?:giường|trải|gối))", "ガスのにおい"),
             new Rule("vi", "ja", "(?<!\\p{L})[Ss]au mỗi bữa(?: ăn)?(?!\\p{L})", "毎食後"), new Rule("vi", "ja", "(?<!\\p{L})[Tt]rước mỗi bữa(?: ăn)?(?!\\p{L})", "毎食前"),

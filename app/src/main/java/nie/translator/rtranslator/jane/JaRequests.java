@@ -69,8 +69,8 @@ final class JaRequests {
     // ブレーキをかけないで、離れないでください: read as two bans ("do not lock the brake, do not leave"); with ずに it is one. 走らないで、押さないで are two
     private static final Pattern WITHOUT = Patterns.of("(ブレーキを(?:かけ|掛け)|手を洗わ|手袋を(?:し|せ|つけ|着け|はめ))(?:ないで|ずに)、?(?:(?:そば|側)を(?=離れ))?"
             + "(?=[^、。！!？?]{0,12}(?:離れ|食べ|触ら|さわら|触れ|料理|調理|立た)[^、。！!？?]{0,4}ないで)");
-    // 鍵をかけないで出かけないでください: "do not lock and go out"
-    private static final Pattern LOCK = Patterns.of("(鍵を(?:かけ|掛け|閉め))(?:ないで|ずに)、?(出かけ|外出し)ないで");
+    // 鍵をかけないで出かけないでください: "do not lock and go out". With 、 it can be two bans, and 出かけないで済みました is no request: both stay
+    private static final Pattern LOCK = Patterns.of("(鍵を(?:かけ|掛け|閉め))(?:ないで|ずに)(出かけ|外出し)ないで(?=(?:ください|下さい)(?!ま)|[ね。！!]|$)");
 
     /** Vietnamese only (Nepali reads these right): the one who acts in an offer, "let us", warnings with ないと, whom to help, what one may do. */
     static String forVietnamese(String ja) {

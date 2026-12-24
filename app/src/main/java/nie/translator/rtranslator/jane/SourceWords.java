@@ -333,10 +333,10 @@ final class SourceWords {
             // đi ngoài có máu: blood in the stool; read as bleeding while out, đi cầu as on a bridge, đại tiện không có máu as "had"
             {words(OPEN + "(" + OTHERS + "|em|cháu|con|tôi) " + STOOL + "không " + BLOOD), "phân của $1 không có máu"}, {words(OPEN + STOOL + "không " + BLOOD), "phân không có máu"},
             {words(OPEN + "(" + OTHERS + "|em|cháu|con|tôi) " + STOOL + "(?:có|ra) " + BLOOD), "phân của $1 có lẫn máu"}, {words(OPEN + STOOL + "(?:có|ra) " + BLOOD), "phân có lẫn máu"},
-            // hôm kìa: three days ago; read as あさって even with the hint
-            {words(B + "hôm kìa" + W), "3 ngày trước"},
-            // chưa tắt ga: the gas; read as 麻酔 and as げっぷ. ga giường is a sheet, ga tàu a station
-            {words(B + "(tắt|mở|bật) ga(?! (?:giường|trải|gối|tàu|xe|lạnh|lên))" + W), "$1 bếp ga"},
+            // hôm kìa: three days ago; read as あさって even with the hint. mấy hôm kìa: the other day
+            {words("(?<!\\p{L}|(?:mấy|vài|các|những|kia) )hôm kìa" + W), "3 ngày trước"},
+            // chưa tắt ga: the gas; read as 麻酔 and as げっぷ. ga giường is a sheet, ga tàu a station, ga điều hòa the gas of the air conditioner
+            {words(B + "(tắt|mở|bật) ga(?! (?:giường|trải|gối|tàu|xe|lạnh|lên|bếp|điều (?:hòa|hoà)|máy lạnh|tủ lạnh))" + W), "$1 bếp ga"},
             // Năm thứ ba em ở Nhật.: no verb "is"; read as 5年目
             {words("(?<=^|[.!?\\n]\\s?)năm thứ (" + COUNT + ") (?=(?:em|tôi|cháu|con|mình|anh|chị) (?:ở|làm|sống|học)(?: (?!rồi" + W + ")\\p{L}+){1,4}" + CLOSE + ")"), "đây là năm thứ $1 "},
             // mai mới về, tuần sau mới mở cửa: not before then; read as over already (ようやく帰ってきました). bác sĩ mới: a new doctor
