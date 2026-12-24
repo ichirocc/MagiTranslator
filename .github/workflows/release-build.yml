@@ -179,11 +179,13 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoLevel.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoMarks.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoParts.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoOrder.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoLinesTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/TextPartsTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoFixTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoTurnTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoMarksTest.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoOrderTest.java \
             app/src/main/java/nie/translator/rtranslator/tools/gui/FontScale.java \
             app/src/test/java/nie/translator/rtranslator/tools/gui/FontScaleTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/StartRoute.java \
@@ -257,6 +259,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoFixTest   # the misreadings offered for a photo (magi.442)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoTurnTest   # a photo upside down (magi.443)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoMarksTest   # handwriting: crossed out, corrected, slanted, columns (magi.445)
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoOrderTest   # a photo read in order: tables row by row, a side panel apart, vertical tiers
           java -cp /tmp/jtng nie.translator.rtranslator.tools.gui.FontScaleTest   # text size setting
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.StartRouteTest   # magi.417: launch vs return, what Back does, when the listening service may start, microphone permission
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.tools.gui.messages.RowTapTest   # magi.417: one tap on a finished row opens the full screen
