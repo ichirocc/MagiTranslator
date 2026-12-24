@@ -82,6 +82,10 @@ public class PhotoFitTest {
         //closing marks, small kana and the long vowel are not put at the start of a line; an opening mark not at the end
         eq(PhotoFit.wrap("あいうえっか", 80, 20, M).toString(), "[あいう, えっか]", "small っ not at the start of a line");
         eq(PhotoFit.wrap("あいう「え」", 80, 20, M).toString(), "[あいう, 「え」]", "「 not at the end of a line");
+        //a line break of the translation starts a new line, each part wrapped on its own (CONSULT 7, before step 3)
+        eq(PhotoFit.fit("朝の薬\n昼の薬", 200, 60, 20, M).toString(), "20:朝の薬/昼の薬", "a line break is a new line");
+        PhotoFit.Fit vi = PhotoFit.fit("Uống sáng\nUống tối", 70, 60, 20, M);
+        eq(vi.toString(), "17:Uống/sáng/Uống tối", "words are not broken, and not joined across a line break");
         if (failed > 0) {
             System.out.println(failed + " FAILED");
             System.exit(1);

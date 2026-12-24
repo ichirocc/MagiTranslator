@@ -48,17 +48,7 @@ final class PhotoPaint {
         if (w <= 0 || h <= 0) return out;
         boolean[] ink = ink(px, w, h);
         int paper = median(px, ink, false);
-        boolean[] ruleRow = new boolean[h], ruleColumn = new boolean[w];
-        for (int y = 0; y < h; y++) {
-            int n = 0;
-            for (int x = 0; x < w; x++) if (ink[y * w + x]) n++;
-            ruleRow[y] = n >= RULE * w && w >= 8;
-        }
-        for (int x = 0; x < w; x++) {
-            int n = 0;
-            for (int y = 0; y < h; y++) if (ink[y * w + x]) n++;
-            ruleColumn[x] = n >= RULE * h && h >= 8;
-        }
+        boolean[] rule = rules(ink, w, h);
         int edge = Math.max(2, Math.round(EDGE * h));
         boolean[] away = new boolean[ink.length];   //the writing and the soft edges of its strokes
         float pl = lightness(paper);
@@ -66,12 +56,8 @@ final class PhotoPaint {
         int[] top = edgeColours(px, away, w, h, 0, Math.min(h, edge), paper);
         int[] bottom = edgeColours(px, away, w, h, Math.max(0, h - edge), h, paper);
         for (int y = 0; y < h; y++) {
-            if (ruleRow[y]) continue;
             float t = h == 1 ? 0 : (float) y / (h - 1);
-            for (int x = 0; x < w; x++) {
-                if (ruleColumn[x]) continue;
-                out[y * w + x] = blend(top[x], bottom[x], t);
-            }
+            for (int x = 0; x < w; x++) if (!rule[y * w + x]) out[y * w + x] = blend(top[x], bottom[x], t);
         }
         return out;
     }
@@ -89,6 +75,26 @@ final class PhotoPaint {
             if (marked * 10 >= h) return x;   //a tenth of the column: a speck of dirt or noise is not enough
         }
         return w;
+    }
+
+    /** the pixels of ruled lines in the pixels {@code px} (w x h): rows and columns of writing, which {@link #cover} keeps */
+    static boolean[] rules(int[] px, int w, int h) {
+        return rules(ink(px, w, h), w, h);
+    }
+
+    private static boolean[] rules(boolean[] ink, int w, int h) {
+        boolean[] rule = new boolean[ink.length];
+        for (int y = 0; y < h; y++) {
+            int n = 0;
+            for (int x = 0; x < w; x++) if (ink[y * w + x]) n++;
+            if (n >= RULE * w && w >= 8) for (int x = 0; x < w; x++) rule[y * w + x] = true;
+        }
+        for (int x = 0; x < w; x++) {
+            int n = 0;
+            for (int y = 0; y < h; y++) if (ink[y * w + x]) n++;
+            if (n >= RULE * h && h >= 8) for (int y = 0; y < h; y++) rule[y * w + x] = true;
+        }
+        return rule;
     }
 
     /** the writing: pixels on the side of the lightness split that has fewer pixels */
