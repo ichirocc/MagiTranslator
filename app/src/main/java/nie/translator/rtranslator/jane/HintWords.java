@@ -2,14 +2,13 @@ package nie.translator.rtranslator.jane;
 
 import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
+import java.io.Reader;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -67,7 +66,12 @@ public final class HintWords {
         }
     }
 
-    private static volatile Map<String, List<Word>> words;   // "ja>ne": longest first
+    private static final class Table {
+        final Map<String, List<Word>> words = new HashMap<>();   // "ja>ne": longest first
+        long generation;
+    }
+
+    private static volatile Table table;   // read again when the user changed the list in Settings (DictOverlay)
 
     /** {@code terms} and the hints for the everyday words of {@code text}; {@code terms} itself when there is none. */
     public static List<Glossary.Term> add(String src, String tgt, String text, List<Glossary.Term> terms) {
@@ -153,12 +157,15 @@ public final class HintWords {
     private static void blank(StringBuilder b, int from, int to) { for (int i = from; i < to; i++) b.setCharAt(i, '\u0000'); }
 
     private static Map<String, List<Word>> words() {
-        Map<String, List<Word>> w = words;
-        if (w != null) return w;
-        w = new HashMap<>();
-        try (InputStream in = HintWords.class.getResourceAsStream(RESOURCE)) {
+        Table old = table;
+        long g = DictOverlay.generation();
+        if (old != null && old.generation == g) return old.words;
+        Table t = new Table();
+        t.generation = g;
+        Map<String, Map<String, Word>> w = new HashMap<>();   // way -> spelling -> word
+        try (Reader in = DictOverlay.open(DictOverlay.HINT_WORDS.id, HintWords.class.getResourceAsStream(RESOURCE))) {
             if (in != null) {
-                BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+                BufferedReader r = new BufferedReader(in);
                 for (String line; (line = r.readLine()) != null; ) {
                     if (line.isEmpty() || line.startsWith("#")) continue;
                     String[] c = Normalizer.normalize(line, Normalizer.Form.NFC).split("\t", -1);
@@ -172,15 +179,17 @@ public final class HintWords {
         } catch (IOException e) {
             w.clear();   // the translation goes on without hints
         }
-        for (List<Word> l : w.values()) l.sort(Collections.reverseOrder(Comparator.comparingInt(x -> x.key.length())));
-        words = w;
-        return w;
+        for (Map.Entry<String, Map<String, Word>> e : w.entrySet()) t.words.put(e.getKey(), new ArrayList<>(e.getValue().values()));
+        for (List<Word> l : t.words.values()) l.sort(Collections.reverseOrder(Comparator.comparingInt(x -> x.key.length())));
+        table = t;
+        return t.words;
     }
 
-    private static void put(Map<String, List<Word>> w, String way, String forms, String target) {
+    /** a spelling stands once in the list; when a row the user added has it too, that row (read last) is used */
+    private static void put(Map<String, Map<String, Word>> w, String way, String forms, String target) {
         if (forms.equals("-") || target.equals("-")) return;
         String lang = way.substring(0, 2);
-        for (String f : forms.split("\\|")) w.computeIfAbsent(way, k -> new ArrayList<>()).add(new Word(lang, f, target));
+        for (String f : forms.split("\\|")) if (!f.isEmpty()) w.computeIfAbsent(way, k -> new LinkedHashMap<>()).put(f, new Word(lang, f, target));
     }
 
     /** The word on its own: 椅子 not in 車椅子, スイカ not in スイカズラ, 桃 not in 桃さん, đùi not in a longer word. */

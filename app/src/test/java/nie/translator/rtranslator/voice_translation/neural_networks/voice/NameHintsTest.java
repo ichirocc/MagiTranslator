@@ -2,6 +2,8 @@ package nie.translator.rtranslator.voice_translation.neural_networks.voice;
 
 import java.util.Arrays;
 
+import nie.translator.rtranslator.jane.DictOverlay;
+
 /** NameHints: parsing of the setting and joining hints with the previous text. */
 public class NameHintsTest {
     static int failures = 0;
@@ -11,7 +13,54 @@ public class NameHintsTest {
         if (!ok) failures++;
     }
 
-    public static void main(String[] args) {
+    /** the built-in names changed by the user in Settings (DictOverlay): used at once, and back as they were */
+    static void overlay() throws Exception {
+        java.io.File tmp = java.nio.file.Files.createTempDirectory("namehints").toFile();
+        DictOverlay.init(tmp);
+        try {
+            DictOverlay.Dict n = DictOverlay.NAME_KANJI, p = DictOverlay.PLACE_KANJI, f = DictOverlay.NAME_FIX, w = DictOverlay.ASR_HINT_WORDS;
+            java.util.Map<String, String> bn = builtin(n), bp = builtin(p), bf = builtin(f), bw = builtin(w);
+            DictOverlay.save(n, bn, "ソヤ", new String[]{"ソヤ", "曽谷", ""});
+            check("曽谷さん".equals(NameHints.builtInFix("ソヤさん")) == false, "ソヤさん goes by the misheard forms first (征矢)");
+            java.util.List<String> soya = new java.util.ArrayList<>();
+            for (String k : bf.keySet()) if (k.contains("そりゃ") || k.contains("さやさや")) soya.add(k);
+            check(soya.size() == 2, "the 征矢 rows are data");
+            for (String k : soya) DictOverlay.delete(f, bf, k);
+            check("曽谷さん、そりゃさん".equals(NameHints.builtInFix("ソヤさん、そりゃさん")), "征矢 changed: " + NameHints.builtInFix("ソヤさん、そりゃさん"));
+            DictOverlay.save(f, bf, null, new String[]{"(?<!\\p{IsHan})宗谷(?=さん)", "征矢"});
+            check("征矢さん".equals(NameHints.builtInFix("宗谷さん")), "misheard form added");
+            DictOverlay.reset(f);
+            DictOverlay.reset(n);
+            check("征矢さん、征矢さん".equals(NameHints.builtInFix("ソヤさん、そりゃさん")), "征矢 back");
+            DictOverlay.save(n, bn, null, new String[]{"テストダ", "試田$1", ""});
+            check("試田$1さんと試田$1さん".equals(NameHints.builtInFix("テストダさんとてすとださん")), "name added, $ taken as written");
+            DictOverlay.save(n, bn, "テストダ", new String[]{"テストダ", "試田", "kata"});
+            check("試田さんとてすとださん".equals(NameHints.builtInFix("テストダさんとてすとださん")), "kata: katakana only");
+            DictOverlay.delete(n, bn, "コバヤシ");
+            check("コバヤシさん".equals(NameHints.builtInFix("コバヤシさん")), "name removed");
+            DictOverlay.save(p, bp, null, new String[]{"テスト", "試戸", "hira"});
+            check("試戸へ、試戸に".equals(NameHints.builtInFix("テストへ、てすとに")), "place added, short hiragana: " + NameHints.builtInFix("テストへ、てすとに"));
+            DictOverlay.delete(w, bw, "name\tビクラム");
+            check("".equals(NameHints.withDefaults("")) && "古田".equals(NameHints.withDefaults("古田")), "default name removed");
+            DictOverlay.save(w, bw, null, new String[]{"care", "歩行器"});
+            check(NameHints.builtInWordsIn("歩行器で松本へ").equals(java.util.Arrays.asList("歩行器", "松本")), "hint word added");
+            for (String k : bn.keySet()) DictOverlay.delete(n, bn, k);
+            for (String k : bp.keySet()) DictOverlay.delete(p, bp, k);
+            DictOverlay.delete(n, bn, "テストダ");
+            DictOverlay.delete(p, bp, "テスト");
+            check("タナカさん、マツモトへ。はい".equals(NameHints.builtInFix("タナカさん、マツモトへ。はい")), "every row removed: text unchanged");
+            for (DictOverlay.Dict d : new DictOverlay.Dict[]{n, p, f, w}) DictOverlay.reset(d);
+        } finally {
+            DictOverlay.init(null);
+        }
+        check("田中さん、松本へ".equals(NameHints.builtInFix("タナカさん、マツモトへ")) && "ビクラム".equals(NameHints.withDefaults("")), "back to the built-in tables");
+    }
+
+    private static java.util.Map<String, String> builtin(DictOverlay.Dict d) throws Exception {
+        try (java.io.InputStream in = NameHints.class.getResourceAsStream("/" + d.path)) { return DictOverlay.builtinRows(d, DictOverlay.readAll(in)); }
+    }
+
+    public static void main(String[] args) throws Exception {
         check(NameHints.entries("古田さん、山田さん, 古田さん\n佐藤").equals(Arrays.asList("古田さん", "山田さん", "佐藤")), "split and dedup");
         check(NameHints.entries(null).isEmpty() && NameHints.entries(" 、 ").isEmpty(), "empty setting");
         check(" 古田さん、山田さん。".equals(NameHints.promptText("古田さん・山田さん")), "prompt text: names only without recent speech");
@@ -100,6 +149,7 @@ public class NameHintsTest {
         check("喬木村の役場".equals(NameHints.fix("タカギムラの役場", "")), "magi.207 place: ambiguous reading only with 村");
         check("南相木村".equals(NameHints.fix("ミナミアイキ村", "")), "magi.207 place: village");
         check("タカギさん".equals(NameHints.fix("タカギさん", "")) || "高木さん".equals(NameHints.fix("タカギさん", "")), "magi.207 a surname reading is not made a village");
+        overlay();
         check("立科町と蓼科".equals(NameHints.fix("タテシナマチとタテシナ", "")), "magi.207 立科町 (with 町) and 蓼科 (alone)");
         if (failures > 0) { System.out.println(failures + " failed"); System.exit(1); }
         System.out.println("all passed");

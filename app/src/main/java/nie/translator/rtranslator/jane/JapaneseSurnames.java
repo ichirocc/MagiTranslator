@@ -17,13 +17,11 @@ import java.util.regex.Pattern;
  */
 public final class JapaneseSurnames {
     /**
+     * The tables, built again when the user changed surnames.txt or given_names.txt in Settings (DictOverlay).
      * Given names with one usual reading (magi.118): the generations in a care home (residents born in the Showa era,
      * staff) and names of Nagano families. Names read two ways (恵美 エミ/ケイミ, 健 ケン/タケシ) are left out.
      * A one-kanji name (進, 茂) is a word too: it is taken only after a surname (宮坂進さん), never alone.
      */
-    private static final String GIVEN_TABLE = load("/jane/given_names.txt", null);
-
-    /** the tables, built again when the user changed surnames.txt in Settings (DictOverlay) */
     private static final class Tables {
         final Map<String, String> reading = new HashMap<>(), given = new HashMap<>();
         Pattern name;
@@ -45,7 +43,7 @@ public final class JapaneseSurnames {
     private static Tables build(long generation) {
         Tables t = new Tables();
         t.generation = generation;
-        String table = load("/jane/surnames.txt", DictOverlay.SURNAMES.id);   // magi.283: data, not code
+        String table = load(DictOverlay.SURNAMES);   // magi.283: data, not code
         List<String> keys = new ArrayList<>();
         for (String e : table.trim().split(" +")) {
             int eq = e.indexOf('=');
@@ -57,7 +55,7 @@ public final class JapaneseSurnames {
         StringBuilder alt = new StringBuilder();
         for (String k : keys) alt.append(alt.length() == 0 ? "" : "|").append(Pattern.quote(k));
         List<String> given = new ArrayList<>(), givenLong = new ArrayList<>();
-        for (String e : GIVEN_TABLE.trim().split(" +")) {
+        for (String e : load(DictOverlay.GIVEN_NAMES).trim().split(" +")) {
             int eq = e.indexOf('=');
             if (eq <= 0) continue;
             String k = e.substring(0, eq);
@@ -70,6 +68,8 @@ public final class JapaneseSurnames {
         StringBuilder g = new StringBuilder(), gl = new StringBuilder();
         for (String k : given) g.append(g.length() == 0 ? "" : "|").append(Pattern.quote(k));
         for (String k : givenLong) gl.append(gl.length() == 0 ? "" : "|").append(Pattern.quote(k));
+        // the user removed every row: a character no text has (an empty alternative would match さん alone)
+        for (StringBuilder b : new StringBuilder[]{alt, g, gl}) if (b.length() == 0) b.append('\uFFFF');
         // not preceded by another kanji (大原さん is not 原さん); a surname may be followed by a given name
         // (井上優子さん), and a given name of 2+ kanji may stand alone (優子さん)
         t.name = Patterns.of("(?<![\\u4E00-\\u9FFF\\u3005])((?:" + alt + ")(?:" + g + ")?|" + gl + ")"
@@ -80,11 +80,9 @@ public final class JapaneseSurnames {
     private JapaneseSurnames() {}
 
     /** the entries of a data file (one 漢字=カナ per line, # comments) joined by spaces; empty when missing */
-    private static String load(String path, String overlayId) {
+    private static String load(DictOverlay.Dict d) {
         StringBuilder sb = new StringBuilder();
-        java.io.InputStream in = JapaneseSurnames.class.getResourceAsStream(path);
-        try (java.io.Reader rd = overlayId == null ? (in == null ? null : new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8))
-                : DictOverlay.open(overlayId, in)) {
+        try (java.io.Reader rd = DictOverlay.open(d.id, JapaneseSurnames.class.getResourceAsStream("/" + d.path))) {
             if (rd != null) {
                 java.io.BufferedReader r = new java.io.BufferedReader(rd);
                 for (String line; (line = r.readLine()) != null; ) {
