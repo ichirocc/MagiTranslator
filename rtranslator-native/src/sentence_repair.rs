@@ -99,6 +99,15 @@ const LEAD: f32 = 1.5;
 /// the term that sounds nearly the same and means the opposite: the healthy side, the affected side
 fn opposite(word: &str) -> Option<&'static str> { match word { "健側" => Some("患側"), "患側" => Some("健側"), _ => None } }
 
+/// whether the characters just before tell that the word there is 行為 (an act) and not 更衣 (changing clothes): the latter
+/// does not follow a verb, "that" or another word in kanji (叩く行為, その行為, 不潔行為), except for the words in SOON
+fn is_action(before: &str, term: &str) -> bool {
+    const SOON: [&str; 6] = ["また", "もう", "よく", "早く", "はやく", "しばらく"];
+    let Some(last) = before.chars().last() else { return false };
+    term == "更衣" && (('一'..='龯').contains(&last) || "たるくうすなむぐぶ".contains(last) || ["この", "その", "あの", "どの"].iter().any(|w| before.ends_with(w)))
+        && !"朝昼夕夜晩日前後中回度時分々".contains(last) && !SOON.iter().any(|w| before.ends_with(w)) && !before.ends_with("なるべく")
+}
+
 pub struct SentenceTerms { usual: CharModel, reader: SoundReader, beside: Beside, line: f32, base: f32, weights: Vec<f32> }
 
 /// a part of speech: what was written, with the frame of each character, and what the small network heard
@@ -143,7 +152,8 @@ impl SentenceTerms {
             judged.iter().any(|(d, rival, _)| word(d) == other && d.from < c.to && c.from < d.to && *rival > sure - LEAD)
         });
         let line = |c: &Candidate| if terms.by_sound(&text, c, c.gap.max(LOWEST)).is_some() { AGREED.min(self.line) } else { self.line };
-        let found = judged.iter().filter(|(c, sure, _)| *sure >= line(c) && !doubted(c, *sure)).map(|(c, sure, by_ear)| terms.found(&text, *sure, c, *by_ear)).collect();
+        let action = |c: &Candidate| is_action(&chars(&text[..c.from]).into_iter().collect::<String>(), word(c));
+        let found = judged.iter().filter(|(c, sure, _)| *sure >= line(c) && !doubted(c, *sure) && !action(c)).map(|(c, sure, by_ear)| terms.found(&text, *sure, c, *by_ear)).collect();
         terms.settle(&text, found, keep)
     }
 
@@ -298,6 +308,13 @@ mod tests {
     }
 
     /// two characters ten times as usual each: the sentence is ln 100 = 4.6 more usual, the word alone as well
+    #[test]
+    fn an_act_is_not_changing_clothes() {
+        for before in ["着替えのときに、叩く", "その", "トイレで不潔", "服を破る"] { assert!(is_action(before, "更衣"), "{before}"); }
+        for before in ["", "今朝の", "汗をかいたので、", "もう一度", "もう", "まず", "お風呂の前に", "早く"] { assert!(!is_action(before, "更衣"), "{before}"); }
+        assert!(!is_action("不潔", "清拭"));
+    }
+
     #[test]
     fn the_sentence_decides() {
         for name in ["sentence", "word", "sentence>0", "word>0"] {

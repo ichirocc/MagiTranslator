@@ -61,4 +61,6 @@ learned from them:
   https://arxiv.org/abs/2205.12446), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), and on speech
   made with Kokoro-82M (https://huggingface.co/hexgrad/Kokoro-82M, Apache License 2.0). Four of the five Japanese voices of
   that model come from the recordings of Koniwa (https://github.com/koniwa/koniwa, CC BY 3.0).
-- the weights of the decision, learned from that speech.
+  It then went on learning from sentences one person read aloud for this purpose, with their consent; no recording is
+  included.
+- the weights of the decision, learned from the speech of FLEURS and Kokoro-82M.
