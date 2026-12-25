@@ -307,6 +307,17 @@
     <string name="preference_description_scene_log">音の大きさや場所の推定を、数値だけログに書きます。音声は保存しません</string>
     <string name="preference_title_save_audio">話した音声を保存</string>
     <string name="preference_description_save_audio">「ダウンロード/MagiTranslator」に録音が残ります（新しい500件・20MBまで）。調べるときだけオンにしてください</string>
+    <string name="preference_title_speed_bench">速さの測定</string>
+    <string name="preference_description_speed_bench">翻訳と聞き取りの速さを、スレッドの数ごとに測って記録に残します（数分）</string>
+    <string name="speed_bench_about">翻訳と聞き取りの速さを、CPU のスレッドの数ごとに測ります。数分かかります。\n\n・会話のマイクを止めてから始めてください\n・測っているあいだは、この画面のまま待ってください\n・熱いときや充電中は、ふだんより遅く出ることがあります\n\n測るのは、作った例文 2 つ（日本語からネパール語）と、作った音 5 秒です。会話や録音は使いません。設定は変わりません。</string>
+    <string name="speed_bench_last">前の結果</string>
+    <string name="speed_bench_start">測る</string>
+    <string name="speed_bench_stop">やめる</string>
+    <string name="speed_bench_preparing">準備しています…</string>
+    <string name="speed_bench_translation">翻訳を測っています（%1$d / %2$d）</string>
+    <string name="speed_bench_recognition">聞き取り（%1$s）を測っています（%2$d / %3$d）</string>
+    <string name="speed_bench_busy">途中で止まりました。会話や別の翻訳が動いているか、メモリが足りません。マイクを止めて、もう一度お試しください。</string>
+    <string name="speed_bench_nothing">測れるモデルがありません。モデルの読み込みが終わってから、もう一度お試しください。</string>
     <string name="preference_title_cpu_cores">使うCPUコア（試）</string>
     <string name="preference_title_cpu_threads">計算スレッド数（試）</string>
     <string name="preference_title_cpu_decoder_threads">1語ずつの計算のスレッド数（試）</string>
