@@ -252,14 +252,22 @@ final class SourceWords {
             + W + "(?: (?!(?:vì|nên|thì|mà|nhưng|do|không|chưa|đâu|ạ|nhé|nha|đấy|đó|nữa|để|à|hả|sao|rồi)" + W + ")[\\p{L}\\p{M}\\d]+){0,5}";
     private static final String A_VERB = "(?!(?:ạ|à|á|hả|hở|thế|vậy|nhỉ|nhé|nha|đấy|rồi)" + W + "|(?:cháu|" + CALLED + ")(?: (?:ạ|à|nhỉ|thế|vậy))?\\s*(?:[.?!…]|$))";
     private static final String DOING = "(?:ăn|uống|tắm|ngủ|làm|gọi|rửa|đo|thay|khóa|đánh|đi|lấy|mang|dọn|giặt|gội|viết|gửi|mua|nói|hỏi|báo|kiểm tra|tiêm|bôi|dán|tháo|mặc)" + W;   // what is asked after: uống chưa?
+    /** what one denies with có ... đâu; not the verbs of going and putting: "có đi đâu" asks where */
+    private static final String DENIED = "biết|hiểu|nhớ|quên|thấy|nghe|nói|làm|ăn|uống|ngủ|muốn|thích|cần|dám|sợ|đau|sốt|ho|nôn|ngã|mệt|khát|đói|buồn|khó|khỏe|ốm|bệnh|nóng|lạnh|phải";
+    /** a word before đâu that makes it "where": đi đâu, ở đâu, để đâu */
+    private static final String WHERE_TO = "đi|ở|về|đến|tới|từ|chỗ|nơi|ra|vào|lên|xuống|qua|sang|để|nằm|ngồi|bên|phía|đằng|hướng|chạy|đặt|cất|bỏ|mua|lấy|học|sống|treo|rơi";
     private static final Object[][] VI = {
+            // bà có đau đâu, tôi có biết đâu, tôi có muốn đi viện đâu, tôi có cầm được đâu: it is not so; read as a question (どこか痛いですか) or as yes
+            // (病院に行きたいです). As không ... đâu it is read right. Not a question (có đau ở đâu không?, có đi đâu?), nor có gì đâu (never mind)
+            {words("(?<!(?:không|chưa|chẳng|chả|đừng) )" + B + "có (?=(?:" + DENIED + ")" + W + "|(?:[\\p{L}\\p{M}]+ ){1,5}(?:được|nổi) đâu" + W + ")"
+                    + "((?:(?!(?:không|chưa|chẳng|chả|đừng|đâu|hay|sao)" + W + ")[\\p{L}\\p{M}\\d]+ ){1,7})(?<!" + B + "(?:" + WHERE_TO + ") )đâu(?=(?: (?:ạ|mà|em|chị|anh|bác|cháu|con|cô|chú))?" + CLOSE + "|,| mà (?!sao))"), "không $1đâu"},
             // Rồi, tôi uống rồi: yes, already done; read as では、飲みます (I will take it). With đã: Vâng, ăn rồi is still read as いただきます,
             // cháu gọi rồi as お呼びです. Only for what one is asked about; not Rồi, tôi hiểu rồi, tôi sẽ uống rồi, nor news (ông ấy chết rồi, trời mưa rồi)
             {words("(?<=^|[.!?\\n]\\s?)rồi( ạ)?, ?((?>(?:" + SOMEBODY + "|mẹ|bố|má)(?: (?:tôi|ấy|em|cháu)(?= ))?(?-i: \\p{Lu}[\\p{L}\\p{M}]*)* )|(?=(?:đã )?" + DOING + "))"
                     + "(?:đã )?(?=(?!(?:đến|tới) (?:giờ|lúc|lượt)" + W + "|đi (?:thôi|nào|rồi)" + W + ")(?=" + DOING + "|(?:về|đến|tới|dậy|khỏe|no|đỡ)" + W + ")"
                     + "(?:(?!(?:chưa|không|sẽ|sắp|định|muốn|phải|cần|đang|nên|nhé|nha|thì|mà|để|mai|mốt|kia|lát|chiều|tối|sáng|trưa|giờ)" + W + ")\\p{L}[\\p{L}\\p{M}]*\\s+){1,6}rồi(?: ạ)?" + CLOSE + ")"), "vâng$1, $2đã "},
             // bà muốn đi ngoài chơi: go out; đi ngoài alone is to have a motion. đi ngoài đó can be both: out there only with words of going out, or after đừng
-            {words(B + "đi ngoài (?=(?:(?:đó|đấy) )?(?:" + OUTSIDE + ")" + W + "|(?:đó|đấy) (?:làm (?:gì|chi)|(?:mà )?(?:xem|coi)(?! (?:tã|bỉm|phân))|với(?! (?:máu|nhớt|phân)))" + W + ")|(?<=" + B + "đừng |" + B + "đừng có )đi ngoài (?=(?:đó|đấy)" + W + "(?! ra (?:quần|giường|tã|bỉm)))"), "đi ra ngoài "},
+            {words(B + "đi ngoài (?=(?:(?:đó|đấy) )?(?:" + OUTSIDE + ")" + W + "|(?:thì )?(?:mất|tốn)(?: (?!máu)[\\p{L}\\p{M}]+){0,3} tiền" + W + "|(?:đó|đấy) (?:làm (?:gì|chi)|(?:mà )?(?:xem|coi)(?! (?:tã|bỉm|phân))|với(?! (?:máu|nhớt|phân)))" + W + ")|(?<=" + B + "đừng |" + B + "đừng có )đi ngoài (?=(?:đó|đấy)" + W + "(?! ra (?:quần|giường|tã|bỉm)))"), "đi ra ngoài "},
             // lâu rồi bà không ngủ ngon: she has not slept well for a long time; read as 久しぶりにぐっすり眠れました. Lâu rồi không gặp is the greeting
             {words(OPEN + "(?:đã |cũng )?lâu (?:lắm )?rồi (?:thì )?(" + SOMEBODY + " )(?:không|chưa) (?:được )?(?!gặp (?:nhau|" + CALLED + ")(?! (?:trai|gái|dâu|rể|ấy))" + W + "|còn" + W + ")"), "từ lâu $1không "},
             {words(OPEN + "(?:đã |cũng )?lâu (?:lắm )?(?:rồi )?(?:không|chưa) (?:được )?(?!gặp|thấy|nói chuyện|liên lạc|còn" + W + ")" + A_VERB), "từ lâu không "},
