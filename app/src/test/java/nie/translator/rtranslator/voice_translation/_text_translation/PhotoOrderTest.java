@@ -130,6 +130,16 @@ public class PhotoOrderTest {
                 row(1, "生活", 200, 0), row(1, "口腔ケア", 200, 50), row(1, "ベッドに", 200, 150), row(1, "入る", 200, 180), row(1, "排泄", 200, 250),
                 row(2, "様子", 450, 0), row(2, "うがいをする。", 450, 50), row(2, "席へ移動する。", 450, 150), row(2, "誘導する。", 450, 250));
         eq(lines(PhotoOrder.order(twoLines)), "日付/生活/様子/12/20 08:30/口腔ケア/うがいをする。/12/20 08:40/ベッドに 入る/席へ移動する。/12/20/排泄/誘導する。", "the lines of one cell stay together");
+        //magi.507: the rooms of a table are no times
+        List<PhotoMarks.Row> rooms = Arrays.asList(
+                row(0, "時刻", 0, 0), row(0, "0730", 0, 50), row(0, "12:00", 0, 100), row(0, "18:00", 0, 150),
+                row(1, "部屋", 200, 0), row(1, "1012", 200, 50), row(1, "1105", 200, 100), row(1, "1120", 200, 150),
+                row(2, "名前", 450, 0), row(2, "山田", 450, 50), row(2, "佐藤", 450, 100), row(2, "鈴木", 450, 150));
+        String read = PhotoLines.join(PhotoMarks.blocks(PhotoOrder.order(rooms)));
+        StringBuilder looked = new StringBuilder();
+        for (PhotoFix.Candidate c : PhotoShapes.find(read, new ArrayList<>(), PhotoOrder.cells(PhotoOrder.order(rooms)))) looked.append(c.before).append('/');
+        eq(looked.toString(), "0730/", "from the lines read: the time without its colon, not the rooms; text " + read.replace("\n", "|"));
+        eq(PhotoShapes.find(read, new ArrayList<>()).size(), 4, "without the table all four were marked");
         //the cells of a table for a copy that keeps them (tabs between the cells)
         eq(PhotoOrder.tabbed(PhotoOrder.cells(table)), "時刻\t血圧\t薬\n7:30\t138/82\t朝の薬\n12:00\t120/70\t昼の薬\n18:00\t125/80\t夕の薬", "a table as cells");
         eq(PhotoOrder.tabbed(PhotoOrder.cells(twoLines)), "日付\t生活\t様子\n12/20 08:30\t口腔ケア\tうがいをする。\n12/20 08:40\tベッドに入る\t席へ移動する。\n12/20\t排泄\t誘導する。", "a cell of two lines is one cell");

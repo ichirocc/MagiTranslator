@@ -103,7 +103,7 @@ final class PhotoFixSearch {
         List<Offer> offers = new ArrayList<>();
         int[] places = PhotoFix.places(photo.text, photo.chars);
         List<PhotoFix.Candidate> shown = new ArrayList<>(all.subList(0, Math.min(found, PhotoFix.MAX_CANDIDATES)));
-        List<PhotoFix.Candidate> shapes = PhotoShapes.find(photo.text, shown);   //times, measurements, half-width kana: also without Gemini Nano
+        List<PhotoFix.Candidate> shapes = PhotoShapes.find(photo.text, shown, cells(photo));   //times, measurements, half-width kana: also without Gemini Nano
         shown.addAll(shapes);
         List<PhotoFix.Candidate> doubtful = PhotoFix.doubtful(photo.text, photo.chars, places, shown);   //also without Gemini Nano
         shown.addAll(doubtful);
@@ -132,5 +132,15 @@ final class PhotoFixSearch {
         Log.i("photo_fix", "found=" + found + " offered=" + offers.size() + " shapes=" + shapes.size() + " doubtful=" + doubtful.size() + " sure=[" + sure + "] page_sure=" + PhotoFix.averageSure(photo.chars)
                 + " asked=" + asked + "/" + chunks.size() + " answered=" + answered + " in " + (System.currentTimeMillis() - t0) + " ms");
         return answered == 0 && !chunks.isEmpty() && offers.isEmpty() ? null : offers;
+    }
+
+    /** the table the photo was read from: a room number of four digits is told from a time by its column */
+    private static List<List<String>> cells(PhotoReader.Photo photo) {
+        try {
+            return photo.rows.isEmpty() ? null : PhotoOrder.cells(photo.rows);
+        } catch (RuntimeException e) {
+            Log.w("photo_fix", "table not looked at", e);
+            return null;
+        }
     }
 }
