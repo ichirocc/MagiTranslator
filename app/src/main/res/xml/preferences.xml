@@ -126,6 +126,12 @@
             android:widgetLayout="@layout/preference_widget_chevron"
             android:persistent="false"
             app:iconSpaceReserved="false" />
+        <androidx.preference.Preference
+            android:key="openLicenses"
+            android:title="@string/settings_licenses"
+            android:summary="@string/settings_licenses_summary"
+            android:persistent="false"
+            app:iconSpaceReserved="false" />
     </androidx.preference.PreferenceCategory>
 
     <androidx.preference.PreferenceCategory

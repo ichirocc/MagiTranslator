@@ -200,7 +200,7 @@ public class SettingsScreensTest {
         // where the rows are
         Map<String, String> first = files.get("preferences"), adv = files.get("preferences_advanced"), words = files.get("preferences_words");
         check(first.size() <= 15, "the first screen has " + first.size() + " rows (15 at most)");
-        for (String k : new String[]{"conversationMode", "micSensibilitySetting", "SpeechTimeoutSetting", "screenOffStop", "language", "theme", "fontScale", "modelsManager", "exitApp", "nanoJaVi", "openWords", "openDisplay", "openAdvanced"})
+        for (String k : new String[]{"conversationMode", "micSensibilitySetting", "SpeechTimeoutSetting", "screenOffStop", "language", "theme", "fontScale", "modelsManager", "exitApp", "nanoJaVi", "openWords", "openDisplay", "openAdvanced", "openLicenses"})
             check(first.containsKey(k), k + " is on the first screen");
         for (String k : new String[]{"deleteAllData", "userDictionaryDelete", "resetFlags"}) check(!first.containsKey(k), k + " is not on the first screen");
         for (String k : new String[]{"showLog", "parakeetFirstDual", "speculateAsr", "speculateStabilityLog", "latencyGuards", "dualGuard", "abCompareAsr", "abCompareTranslation", "abCompareMic", "resetFlags"})
