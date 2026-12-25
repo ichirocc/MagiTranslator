@@ -751,7 +751,7 @@ public class TranslationFragment extends Fragment {
                             .setMediaType(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE).build());
                     break;
                 case FROM_FILE:
-                    openPictureFile.launch(new String[]{"image/*"});
+                    openPictureFile.launch(new String[]{"image/*", "text/plain"});
                     break;
                 case FROM_PASTE:
                     onPicturePicked(copied);
@@ -800,6 +800,11 @@ public class TranslationFragment extends Fragment {
     private void onPicturePicked(@Nullable android.net.Uri picture) {
         Context c = getContext();
         if (picture == null || c == null) return;
+        String type = c.getContentResolver().getType(picture);
+        if (type != null && type.startsWith("text/")) {
+            openTextFile(picture);
+            return;
+        }
         final int number = ++photoNumber;   //clear, another photo or a translation meanwhile: this one is not read
         PhotoReader.take(c, picture, taken -> {
             if (number != photoNumber || !isAdded()) return;   //left meanwhile: read at the next onResume
@@ -810,6 +815,36 @@ public class TranslationFragment extends Fragment {
                 Toast.makeText(activity, R.string.camera_read_failed, Toast.LENGTH_LONG).show();
             }
         });
+    }
+
+    /** A text file chosen in "ファイルから選ぶ": its text goes into the input field, to be translated by the button. */
+    private void openTextFile(android.net.Uri file) {
+        final android.content.ContentResolver resolver = activity.getContentResolver();
+        final int number = ++photoNumber;
+        new Thread(() -> {
+            String text = null;
+            boolean tooLong = false;
+            try (java.io.InputStream in = resolver.openInputStream(file)) {
+                if (in != null) {
+                    byte[] b = in.readNBytes(TextFile.MAX_BYTES + 1);
+                    tooLong = b.length > TextFile.MAX_BYTES;
+                    if (!tooLong) text = TextFile.decode(b);
+                }
+            } catch (java.io.IOException | SecurityException e) {
+                Log.w("photo", "text file not read: " + e.getClass().getSimpleName());
+            }
+            final String read = text;
+            final int say = tooLong ? R.string.text_file_too_long : R.string.text_file_not_read;
+            if (activity != null) activity.runOnUiThread(() -> {
+                if (number != photoNumber || !isAdded() || inputText == null) return;
+                if (read == null || read.trim().isEmpty()) {
+                    Toast.makeText(activity, say, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                inputText.setText(read.trim());
+                inputText.setSelection(inputText.getText().length());
+            });
+        }, "text-file").start();
     }
 
     private void onPhotoTaken(boolean taken) {

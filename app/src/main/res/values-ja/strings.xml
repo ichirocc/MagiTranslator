@@ -541,6 +541,8 @@
     <string name="camera_from_camera">カメラで撮る</string>
     <string name="camera_from_saved">保存した画像から選ぶ</string>
     <string name="camera_from_file">ファイルから選ぶ</string>
+    <string name="text_file_not_read">このファイルは読めませんでした（文字のファイルではないか、文字コードが違います）</string>
+    <string name="text_file_too_long">ファイルが長すぎます。分けて開いてください</string>
     <string name="camera_from_paste">コピーした画像を貼り付け</string>
     <string name="camera_shared_note">送られた画像の日本語を読んで訳します。訳す言語を選んでください。</string>
     <string name="camera_share_label">日本語の画像を訳す</string>
