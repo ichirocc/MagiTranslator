@@ -63,7 +63,9 @@ final class ParakeetJa {
         String ctcText = null, ctcTail = "";
 
         /** the same result with another text (the CTC tail added) */
-        Result withText(String t) {
+        Result withText(String t) { return withText(t, score); }
+
+        Result withText(String t, double score) {
             Result r = new Result(t, score, featMs, encMs, decMs, frames, tokens);
             r.ctcText = ctcText;
             r.ctcTail = ctcTail;

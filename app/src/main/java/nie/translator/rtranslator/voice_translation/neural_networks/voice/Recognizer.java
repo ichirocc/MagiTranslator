@@ -2050,7 +2050,8 @@ public class Recognizer extends NeuralNetworkApi {
         if (r == null) return false;   //logged: Whisper recognises this part
         //magi.365 (setting parakeetCtcCheck): the CTC head's opinion. A second sentence the transducer stopped before is
         //added from it; numbers that differ between the two heads are logged (the text keeps the transducer's).
-        //Not when the transducer wrote nothing: an empty part goes the noise / Whisper way below as before
+        //When the transducer wrote nothing, a CTC text long enough is the result (CtcCheck.whole); a shorter one goes the
+        //noise / Whisper way below as before
         if (r.ctcText != null) {
             //magi.428 (setting ctcOneCharTail): a sentence-final kana (よ ね た す か な の) the CTC text ends with is taken too
             boolean oneChar = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(CtcCheck.ONE_CHAR_KEY, false);
@@ -2061,6 +2062,11 @@ public class Recognizer extends NeuralNetworkApi {
                     + " | tdt: " + nie.translator.rtranslator.tools.PrivacyLog.text(r.text.isEmpty() ? "(none)" : r.text)
                     + " / ctc: " + nie.translator.rtranslator.tools.PrivacyLog.text(r.ctcText.isEmpty() ? "(none)" : r.ctcText));
             if (add != null) r = r.withText(CtcCheck.withTail(r.text, add));
+            String whole = CtcCheck.whole(r.text, r.ctcText);
+            if (whole != null) {
+                android.util.Log.i("asr_ctc", "the transducer wrote nothing: the CTC head's text used (" + whole.length() + " chars), Whisper not run");
+                r = r.withText(whole, CtcCheck.WHOLE_SCORE);
+            }
             //magi.423 (setting ctcDigitFill, device magi.419: tdt 一二三五。 / ctc 一二三4五。): one number the transducer
             //left out between two tokens, put back from the CTC head when nothing else differs
             if (!r.text.isEmpty() && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
