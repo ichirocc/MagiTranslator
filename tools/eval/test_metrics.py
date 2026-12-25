@@ -42,6 +42,7 @@ class NumberTest(unittest.TestCase):
     def test_normalize(self):
         self.assertEqual(M.numbers("１,０００円と2.5"), ["1000", "2.5"])
         self.assertEqual(M.numbers("१,००० रुपैयाँ ०५"), ["1000", "5"])
+        self.assertEqual(M.numbers("ＳｐＯ₂は95%、HbA1cは7.2、B12を20錠"), ["95", "7.2", "12", "20"])
 
     def test_preserved(self):
         self.assertTrue(M.numbers_preserved("3時に", "३ बजे"))

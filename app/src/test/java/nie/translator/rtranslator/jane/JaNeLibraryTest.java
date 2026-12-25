@@ -852,6 +852,11 @@ public class JaNeLibraryTest {
         eq(java.util.Arrays.asList("-5"), nie.translator.rtranslator.jane.text.Numbers.numbers("-५ डिग्री छ।"), "signed Nepali number");
         eq(java.util.Arrays.asList("5", "10"), nie.translator.rtranslator.jane.text.Numbers.numbers("5-10人"), "a range is not negative");
         eq(java.util.Arrays.asList("19"), nie.translator.rtranslator.jane.text.Numbers.numbers("COVID-19"), "a dash after letters is not a sign");
+        for (String[] c : new String[][]{{"SpO2は95%です。", "[95]"}, {"ＳｐＯ₂ ९५% छ।", "[95]"}, {"HbA1cは7.2、CO2は40", "[7.2, 40]"}, {"O2を2リットル", "[2]"},
+                {"B12を20錠", "[12, 20]"}, {"SpO 298%", "[298]"}})
+            eq(c[1], nie.translator.rtranslator.jane.text.Numbers.numbers(c[0]).toString(), "the digit of a name is not a count: " + c[0]);
+        yes(!TranslationValidator.validateJaToNe("SpO2は95%です。", "अक्सिजनको मात्रा ९५% छ।", null).toString().contains("NUMBER"), "SpO2 said in words loses no number");
+        yes(TranslationValidator.validateJaToNe("SpO2は95%です。", "अक्सिजनको मात्रा ८५% छ।", null).toString().contains("NUMBER"), "a wrong SpO2 value is still found");
         // re-review J1: a minus right after Japanese text or punctuation is a sign
         eq(java.util.Arrays.asList("-5"), nie.translator.rtranslator.jane.text.Numbers.numbers("気温は-5度です。"), "minus after kana is a sign");
         eq(java.util.Arrays.asList("-0.5"), nie.translator.rtranslator.jane.text.Numbers.numbers("。-0.5"), "minus after a full stop is a sign");

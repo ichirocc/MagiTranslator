@@ -101,8 +101,8 @@ public final class JaTone {
             {"ありがとうございます", "ありがとう"}, {"ありがとうございました", "ありがとう"}, {"おはようございます", "おはよう"},
             {"すみません", "ごめん"}, {"申し訳ありません", "ごめん"}, {"大丈夫です", "大丈夫"}, {"お願いします", "お願い"}, {"そうです", "そう"},
     };
-    // nouns and な-words that end in い: きれいです -> きれいだ
-    private static final Pattern NOUN_I = Patterns.of("(?:きれい|綺麗|嫌い|きらい|お願い|ぐらい|くらい|みたい|違い|手伝い|匂い|におい|いっぱい|せい|ため?い|笑い|思い|使い|買い|払い|会い)$");
+    // nouns and な-words that end in い: きれいです -> きれいだ; not 飲みたい, 行ってみたい, 冷たい, which take no だ
+    private static final Pattern NOUN_I = Patterns.of("(?:きれい|綺麗|嫌い|きらい|お願い|ぐらい|くらい|(?<![飲読休頼住噛組摘踏盗悩進楽囲畳挟てで])(?<![楽親悲惜苦]し)みたい|違い|手伝い|匂い|におい|いっぱい|せい|笑い|思い|使い|買い|払い|会い)$");
     /** the stem before ます ends in one of these sounds but the verb is ichidan (起きる, not 起く) */
     private static final Pattern ICHIDAN_I = Patterns.of("(?:[見居着似煮]|起き|生き|でき|出来|飽き|尽き|過ぎ|すぎ|落ち|満ち|降り|下り|おり|借り|足り|懲り|浴び|伸び|延び|信じ|感じ|閉じ|通じ|生じ|禁じ|(?<!\\p{IsHan})しみ|染み|[てで][いみ]|んい|[人名匹頭羽]い|"
             + "(?<=[がはもにで])い)$");
