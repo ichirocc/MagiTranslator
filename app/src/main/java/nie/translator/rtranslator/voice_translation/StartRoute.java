@@ -24,9 +24,12 @@ public final class StartRoute {
      * ("conversation") and the widget ("walkieTalkie", its old name) ask for the conversation itself.
      */
     public static final int ASK_NONE = 0, ASK_LAUNCH = 1, ASK_CONVERSATION = 2;
+    /** a picture shared from another app (PhotoShareActivity): the text screen, which reads it */
+    public static final int ASK_PHOTO = 3;
 
     public static int ask(String startMode) {
         if ("launch".equals(startMode)) return ASK_LAUNCH;
+        if ("photo".equals(startMode)) return ASK_PHOTO;
         if ("conversation".equals(startMode) || "walkieTalkie".equals(startMode)) return ASK_CONVERSATION;
         return ASK_NONE;
     }
@@ -42,6 +45,7 @@ public final class StartRoute {
     public static int target(int ask, int current, int saved, int savedVoice) {
         int voice = voiceMode(saved, savedVoice);
         if (ask == ASK_CONVERSATION) return isVoice(current) ? current : voice;   //a running mode is never restarted
+        if (ask == ASK_PHOTO) return TEXT;
         //the icon: the conversation when nothing is shown yet. On a live screen (the text screen too) it is a return
         //to the app: moving to the conversation would start the microphone without the user asking for it.
         if (ask == ASK_LAUNCH && current == NONE) return voice;
@@ -96,7 +100,7 @@ public final class StartRoute {
     public static boolean staysStopped(boolean stopped, int ask, boolean fromHistory) {
         if (!stopped) return false;
         if (fromHistory) return true;
-        return ask == ASK_NONE;
+        return ask == ASK_NONE || ask == ASK_PHOTO;   //a shared picture opens the text screen, not the conversation
     }
 
     /** what the button of the "microphone not allowed" panel does */

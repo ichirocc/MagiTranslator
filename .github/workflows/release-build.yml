@@ -87,6 +87,7 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/jane/CountingNumbersTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/NeNumberNormalizerTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/FixedExpressionsTest.java \
+            app/src/test/java/nie/translator/rtranslator/jane/UserGlossaryTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/HintWordsTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/NumberRepairTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/JaBelowZeroTest.java \
@@ -112,6 +113,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.NegRequestTest   # a request not to (from MPtranslation)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.CountingNumbersTest   # counting aloud without PLaMo (magi.399)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.NeNumberNormalizerTest   # Nepali number words -> digits before ne->ja
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.UserGlossaryTest   # the user's own word table
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.FixedExpressionsTest   # days, clock times, amounts the model misreads
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.HintWordsTest   # everyday words the model cannot translate, given as term hints
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.NumberRepairTest   # a number's zeros put back as said (magi.421, numberRepair)
@@ -186,6 +188,7 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoStrip.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoShapes.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoOverlay.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/TextFile.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoLinesTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/TextPartsTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoFixTest.java \
@@ -197,6 +200,7 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoStripTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoShapesTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoOverlayTest.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/TextFileTest.java \
             app/src/main/java/nie/translator/rtranslator/tools/gui/FontScale.java \
             app/src/test/java/nie/translator/rtranslator/tools/gui/FontScaleTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/StartRoute.java \
@@ -275,6 +279,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoFixTest   # the misreadings offered for a photo (magi.442)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoShapesTest   # times without their colon, values no body has, half-width katakana
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoOverlayTest   # where each translated line of a photo goes back on it
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.TextFileTest   # a text file chosen for translation: UTF-8, UTF-16, Shift_JIS
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoTurnTest   # a photo upside down (magi.443)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoMarksTest   # handwriting: crossed out, corrected, slanted, columns (magi.445)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoOrderTest   # a photo read in order: tables row by row, a side panel apart, vertical tiers
