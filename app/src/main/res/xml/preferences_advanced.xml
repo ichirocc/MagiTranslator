@@ -263,6 +263,12 @@
             android:title="@string/preference_title_fixed_terms"
             android:summary="@string/preference_description_fixed_terms"
             app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="userGlossary"
+            android:defaultValue="true"
+            android:title="@string/preference_title_user_glossary"
+            android:summary="@string/preference_description_user_glossary"
+            app:iconSpaceReserved="false" />
         <!-- //magi.435: always-on rewrites; on by default, now switchable -->
         <androidx.preference.SwitchPreference
             android:key="neRequests"
