@@ -35,8 +35,8 @@ android {
     defaultConfig {
         applicationId = "com.magi.translator"
         targetSdk = 36
-        versionName = '3.0.0-magi.507'
-        versionCode = 533
+        versionName = '3.0.0-magi.508'
+        versionCode = 534
         minSdk = 36   //MagiTranslator: Android 16+ only
         // magi.441: librtranslator_native.so is arm64 only, so is every other library (ML Kit brings four ABIs, 41 MB,
         // the 32-bit ones not 16 KB aligned)

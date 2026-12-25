@@ -1,0 +1,90 @@
+package nie.translator.rtranslator.jane;
+
+import java.text.Normalizer;
+import java.util.regex.Pattern;
+
+/**
+ * magi.508: a set phrase one language says with a negation, a past or a request and the other without
+ * (構いません = हुन्छ, ご迷惑をおかけしました = माफ गर्नुहोला). {@link TranslationValidator} stopped such right
+ * translations. Each row needs both sides: the Japanese phrase and the Nepali words that say it; whatever else the
+ * sentence negates must still be there. Mirrored in tools/eval/metrics.py (_SAME_*).
+ */
+final class SameMeaning {
+    private SameMeaning() {}
+
+    /** {the negative Japanese, the Nepali that says it without one} */
+    private static final Pattern[][] JA_NEGATED = {
+            {Patterns.of("開いて(?:い)?(?:ない|ません)"), Patterns.of("बन्द")},
+            {Patterns.of("悪く(?:は)?(?:ない|ありません)"), Patterns.of("राम्र|ठिक|ठीक")},
+            {Patterns.of("元気(?:が|は)?(?:ない|なさ|ありません)"), Patterns.of("कमजोर|थकित|थाके|उदास")},
+            {Patterns.of("麻痺(?:の|が)?ない(?=側|方|ほう|手|足|腕)"), Patterns.of("राम्ररी चल्ने|स्वस्थ")},
+            {Patterns.of("(?:構|かま)(?:い|わ)(?:ません|ない(?!で))"), Patterns.of("(?<!न)हुन्छ|ठिक|ठीक|मिल्छ")},
+            {Patterns.of("遠慮(?:し|なさら|せ)?(?:ないで|ず)"), Patterns.of("नहिचकिचाई|(?:स[ङं]कोच|सङ्कोच)\\s*नमानी|नि[ःस]स[ंङ]्?कोच")},
+            {Patterns.of("滅相も(?:ない|ありません|ございません)|めっそうもない|そんなわけ(?:が|は)?(?:ない|ありません)"), Patterns.of("त्यस्तो[^।]{0,6}कहाँ")},
+            {Patterns.of("感謝してもしきれ(?:ない|ません)|かたじけない"), Patterns.of("धन्यवाद|आभार|अनुगृहीत")},
+            {Patterns.of("すまな(?:い|かった)(?!か)"), Patterns.of("माफ|गल्ती|क्षमा")},
+            {Patterns.of("面目(?:が)?(?:ない|ありません|ございません)"), Patterns.of("लाज")},
+            {Patterns.of("(?:しょう|しよう)が(?:ない|ありません)|やむを得(?:ない|ません)"), Patterns.of("के गर्नु|बाध्य")},
+            {Patterns.of("(?:な(?:い|かった)|ません)か(?=も?[、]?[^。！？?]{0,16}?(?:聞い|聞き|きいて|声を|確かめ|尋ね|見て|見ま))"), Patterns.of("(?<=[ \\u00a0])कि(?![\\u0900-\\u0963])")},
+            {Patterns.of("問題(?:は|が)?ない(?:です|でしょう)か(?=。?$)"), Patterns.of("छैन")},
+            {Patterns.of("くない(?:です|でしょう)か(?=。?$)"), Patterns.of("[?？][ \\u00a0]*$")},
+    };
+
+    /** {the negative Nepali, the Japanese that says it without one} */
+    private static final Pattern[][] NE_NEGATED = {
+            {Patterns.of("नसुत्ने"), Patterns.of("眠るまで|寝るまで|ねるまで")},
+            {Patterns.of("मन\\s*नपर्ने"), Patterns.of("好み|好き嫌い")},
+            {Patterns.of("नभ्याउन"), Patterns.of("乗り遅れ|間に合")},
+            {Patterns.of("नहुनुपर्ने"), Patterns.of("まさか")},
+            {Patterns.of("नगरौ[ँं]"), Patterns.of("やめ")},
+            {Patterns.of("मिलेन"), Patterns.of("変[だでな]")},
+            {Patterns.of("छैन[ \\u00a0]*(?:नि|र|होला)?[ \\u00a0]*[?？]"), Patterns.of("ない(?:です|でしょう)か|ません(?:でした)?か")},
+            {Patterns.of("नसक्ने|नसक्नु"), Patterns.of("なくな[るっりら]")},
+            {Patterns.of("(?:परिवर्तन|फरक|समस्या)[ \\u00a0]*छैन"), Patterns.of("(?:変化|変わり|違い|問題)[はがも]なく(?=[、。])")},
+            {Patterns.of("सकेन"), Patterns.of("ご無沙汰|ごぶさた")},
+    };
+
+    /** {a past Japanese, the Nepali that says it without a past the check knows} */
+    private static final Pattern[][] PAST = {
+            {Patterns.of("(?:迷惑|心配|不安|手数|面倒)[^。]{0,4}おかけ(?:いた)?しました|お騒がせ(?:いた)?しました"), Patterns.of("माफ|क्षमा")},
+            {Patterns.of("畏まりました"), Patterns.of("हस|हुन्छ")},
+            {Patterns.of("した"), Patterns.of("सक्यौ(?![\\u0900-\\u0963])")},
+    };
+
+    /** {a request in Japanese, the Nepali that says it as a statement} */
+    private static final Pattern[][] REQUEST = {
+            {Patterns.of("(?:払い|カード|現金|持ち帰り)で、?お願いします"), Patterns.of("तिर्छु|लैजान|लिएर जान्छु")},
+            {Patterns.of("あとは?お願いします"), Patterns.of("छोडे[ँं]|जिम्मा")},
+            {Patterns.of("聞いてください"), Patterns.of("सोध्नुभए\\s*पनि\\s*हुन्छ|सोध्दा\\s*(?:पनि\\s*)?हुन्छ")},
+    };
+
+    /** {@code ja} without the negative phrases that {@code ne} says in another way */
+    static String restJa(String ja, String ne) {
+        return rest(JA_NEGATED, Normalizer.normalize(ja, Normalizer.Form.NFKC), Normalizer.normalize(ne, Normalizer.Form.NFC));
+    }
+
+    /** {@code ne} without the negative phrases that {@code ja} says in another way */
+    static String restNe(String ne, String ja) {
+        return rest(NE_NEGATED, Normalizer.normalize(ne, Normalizer.Form.NFC), Normalizer.normalize(ja, Normalizer.Form.NFKC));
+    }
+
+    static boolean pastKept(String ja, String ne) {
+        return kept(PAST, ja, ne);
+    }
+
+    static boolean requestKept(String ja, String ne) {
+        return kept(REQUEST, ja, ne);
+    }
+
+    private static String rest(Pattern[][] rows, String from, String to) {
+        String rest = from;
+        for (Pattern[] r : rows) if (r[1].matcher(to).find()) rest = r[0].matcher(rest).replaceAll("");
+        return rest;
+    }
+
+    private static boolean kept(Pattern[][] rows, String ja, String ne) {
+        String j = Normalizer.normalize(ja, Normalizer.Form.NFKC), n = Normalizer.normalize(ne, Normalizer.Form.NFC);
+        for (Pattern[] r : rows) if (r[0].matcher(j).find() && r[1].matcher(n).find()) return true;
+        return false;
+    }
+}

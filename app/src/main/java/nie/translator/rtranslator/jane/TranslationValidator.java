@@ -178,7 +178,7 @@ public final class TranslationValidator {
         String ne = tgt.originalText;
         checkNumbers(src.numbersNormalized, withMonths(src.originalText, ne, tgt.numbersNormalized), issues);   // 三人 = 3, and एक्लै (alone) = 1 for 一人で
         //magi.180: 都合がつけられない / 飲み込めない / 間に合いそうにない -> गाह्रो (difficult): the usual Nepali for "cannot"
-        if (src.negated && !tgt.negated && !(JA_POTENTIAL_NEG.matcher(src.originalText).find() && NE_DIFFICULT.matcher(ne).find())) issues.add(new Issue(Kind.NEGATION_LOST, true, null));
+        if (src.negated && !tgt.negated && jaHasNegation(SameMeaning.restJa(src.originalText, ne)) && !(JA_POTENTIAL_NEG.matcher(src.originalText).find() && NE_DIFFICULT.matcher(ne).find())) issues.add(new Issue(Kind.NEGATION_LOST, true, null));
         Issue flip = answerDirection(JaAnswer.kindOf(src.originalText), ne, "ne");
         if (flip != null) { issues.removeIf(i -> i.kind == Kind.NEGATION_LOST); issues.add(flip); }   // the more precise of the two
         if (!src.negated && tgt.negated) issues.add(new Issue(Kind.NEGATION_ADDED, false, null));   // soft: idioms like "大丈夫です" may surface as negated forms
@@ -260,7 +260,7 @@ public final class TranslationValidator {
     /** ne -> ja, on IRs already built. */
     public static List<Issue> compareNeToJa(LanguageIR src, LanguageIR tgt, List<Issue> issues) {
         checkNumbers(src.numbers, withHalfYear(src.originalText, tgt.originalText, tgt.numbersNormalized), issues);   // 三人 in the output = 3 in the source
-        if (src.negated && !tgt.negated && !JA_NEG_MEANING.matcher(jaForNegCover(src.originalText, tgt.originalText)).find() && !answerNoKept(src.originalText, tgt.originalText) && !swallowWholeKept(src.originalText, tgt.originalText)) issues.add(new Issue(Kind.NEGATION_LOST, true, null));
+        if (src.negated && !tgt.negated && neHasNegation(SameMeaning.restNe(src.originalText, tgt.originalText)) && !JA_NEG_MEANING.matcher(jaForNegCover(src.originalText, tgt.originalText)).find() && !answerNoKept(src.originalText, tgt.originalText) && !swallowWholeKept(src.originalText, tgt.originalText)) issues.add(new Issue(Kind.NEGATION_LOST, true, null));
         if (!src.negated && tgt.negated) issues.add(new Issue(Kind.NEGATION_ADDED, false, null));
         if (NE_SCRIPT.matcher(tgt.originalText).find()) issues.add(new Issue(Kind.UNTRANSLATED_SOURCE_SCRIPT, true, null));
         // a 2-letter katakana echo word (ドキドキ) is a translation when the Nepali has an echo word too (ढुकढुक)
@@ -320,13 +320,13 @@ public final class TranslationValidator {
                 if (!tgt.whCover.contains(w.getKey())) issues.add(new Issue(Kind.WH_LOST, true, w.getValue()));
         }
         if (src.modalities.contains(Modality.OBLIGATION) && !tgt.modalityCover.contains(Modality.OBLIGATION)) issues.add(new Issue(Kind.OBLIGATION_LOST, true, null));
-        if (src.modalities.contains(Modality.REQUEST) && !tgt.modalityCover.contains(Modality.REQUEST)) issues.add(new Issue(Kind.REQUEST_LOST, true, null));
+        if (src.modalities.contains(Modality.REQUEST) && !tgt.modalityCover.contains(Modality.REQUEST) && !SameMeaning.requestKept(src.originalText, tgt.originalText)) issues.add(new Issue(Kind.REQUEST_LOST, true, null));
         // softer: these have many renderings, so they only break ties inside the score
         if (src.modalities.contains(Modality.CONJECTURE) && !tgt.modalityCover.contains(Modality.CONJECTURE)) issues.add(new Issue(Kind.CONJECTURE_LOST, false, null));
         if (src.modalities.contains(Modality.PERMISSION) && !tgt.modalityCover.contains(Modality.PERMISSION)) issues.add(new Issue(Kind.PERMISSION_LOST, false, null));
         // past: hard only for a past statement/question whose candidate has no past/perfect form at all
         // (jn14 先生はもう帰られました -> "is at home")
-        if (src.tense == Tense.PAST && tgt.tense != Tense.PAST) issues.add(new Issue(Kind.PAST_LOST, true, null));
+        if (src.tense == Tense.PAST && tgt.tense != Tense.PAST && !SameMeaning.pastKept(src.originalText, tgt.originalText)) issues.add(new Issue(Kind.PAST_LOST, true, null));
         if (Person.jaStatesOwnAction(src.originalText) && Person.neOnlyListenerImperative(tgt.originalText)) issues.add(new Issue(Kind.PERSON_REVERSED, true, null));
         String sj = src.originalText, tn = tgt.originalText;
         if (Traps.adverbReversed(sj, tn)) issues.add(new Issue(Kind.ADVERB_REVERSED, true, null));
