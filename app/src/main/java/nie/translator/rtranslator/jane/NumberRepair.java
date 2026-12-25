@@ -9,6 +9,9 @@ import java.util.regex.Pattern;
  * one added in its place that differs only in trailing zeros (a slip in the count of zeros) is written back as the
  * Japanese has it, in Devanagari digits. Pure Java: the caller validates the result again and keeps it only without
  * hard issues.
+ * magi.503: a number with its scale word too (50万 written ५० लाख, ten times too much -> ५ लाख), and numbers of five
+ * digits or more are repaired without the setting. A number before a unit of measure is never touched: 1000ミリリットル
+ * written १ लिटर is right, and became १००० लिटर.
  */
 public final class NumberRepair {
     public static final String KEY = "numberRepair";
@@ -16,7 +19,21 @@ public final class NumberRepair {
     /** a digit run as {@link nie.translator.rtranslator.jane.text.Numbers#numbers} reads it (a comma before 3 digits groups) */
     private static final Pattern RUN = Patterns.of("[0-9०-९]+(?:,(?=[0-9०-९]{3})[0-9०-९]+)*");
 
+    private static final Pattern SCALE = Patterns.of("\\s*(?:सय|हजार|लाख|करोड)(?![\\u0900-\\u0963\\u0966-\\u097F])");
+    private static final Pattern UNIT = Patterns.of("(?i)[\\s-]*(?:किलो|केजी|के\\.?जी|ग्राम|मिलि|मि\\.|लिटर|लीटर|मिटर|मीटर|सेन्टि|सेमी|से\\.|टन|माइक्रो|दशक|शताब्दी"
+            + "|(?:kg|g|mg|µg|mcg|km|m|cm|mm|l|ml|dl|cc|t)(?![a-z]))");
+    private static final String[] SCALES = {"करोड", "लाख", "हजार"};
+    private static final long[] SCALE_VALUES = {10000000L, 100000L, 1000L};
+
     private NumberRepair() {}
+
+    /** {@link #repair(String, List)}; without the setting only for a number of five digits or more */
+    public static String repair(String output, List<TranslationValidator.Issue> issues, boolean setting) {
+        if (issues == null) return null;
+        if (!setting) for (TranslationValidator.Issue i : issues)
+            if (i.kind == TranslationValidator.Kind.NUMBER_LOST && !PlamoTranslator.bigNumber(i.detail)) return null;
+        return repair(output, issues);
+    }
 
     /** the output with the added number replaced by the lost one, or null when the issues are not that one case */
     public static String repair(String output, List<TranslationValidator.Issue> issues) {
@@ -32,14 +49,39 @@ public final class NumberRepair {
         if (!significant(lost).equals(significant(added))) return null;
         Matcher m = RUN.matcher(output);
         int at = -1, end = -1;
+        boolean scaled = false;
         while (m.find()) {
-            if (decimal(output, m.start(), m.end())) continue;
-            if (!value(m.group()).equals(added)) continue;
+            int from = m.start(), to = m.end();
+            if (from >= 2 && output.charAt(from - 1) == '.' && digit(output.charAt(from - 2))) continue;   // the decimals of a number seen already
+            if (to + 1 < output.length() && output.charAt(to) == '.' && digit(output.charAt(to + 1))) {
+                to++;
+                while (to < output.length() && digit(output.charAt(to))) to++;
+            }
+            Matcher s = SCALE.matcher(output).region(to, output.length()).useTransparentBounds(true);
+            boolean scale = s.lookingAt();
+            if (scale) to = s.end();
+            else if (decimal(output, m.start(), m.end())) continue;
+            List<String> read = scale ? nie.translator.rtranslator.jane.text.Numbers.numbers(output.substring(from, to)) : List.of(value(m.group()));
+            if (read.size() != 1 || !read.get(0).equals(added)) continue;
             if (at >= 0) return null;   // two runs of that number: which one is not known
-            at = m.start(); end = m.end();
+            if (UNIT.matcher(output).region(to, output.length()).useTransparentBounds(true).lookingAt()) return null;
+            at = from; end = to; scaled = scale;
         }
         if (at < 0) return null;
-        return output.substring(0, at) + devanagari(lost) + output.substring(end);
+        return output.substring(0, at) + (scaled ? withScale(lost) : devanagari(lost)) + output.substring(end);
+    }
+
+    /** 500000 -> ५ लाख, 85000000 -> ८.५ करोड, 45000 -> ४५ हजार; digits alone when it is no round number of a scale */
+    static String withScale(String digits) {
+        if (digits.length() > 15) return devanagari(digits);
+        long v = Long.parseLong(digits);
+        for (int i = 0; i < SCALES.length; i++) {
+            long unit = SCALE_VALUES[i];
+            if (v < unit || v % (unit / 10) != 0) continue;
+            long tenths = v % unit / (unit / 10);
+            return devanagari(Long.toString(v / unit)) + (tenths == 0 ? "" : "." + devanagari(Long.toString(tenths))) + " " + SCALES[i];
+        }
+        return devanagari(digits);
     }
 
     static String significant(String digits) {
