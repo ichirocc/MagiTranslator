@@ -23,7 +23,26 @@ public class PhotoShapesTest {
         return b.toString();
     }
 
+    /** the same for a table: the photo's text has a line for each cell */
+    private static String table(String rows) {
+        List<List<String>> cells = new ArrayList<>();
+        for (String row : rows.split("\n")) cells.add(java.util.Arrays.asList(row.split("\t", -1)));
+        StringBuilder b = new StringBuilder();
+        for (PhotoFix.Candidate c : PhotoShapes.find(rows.replace('\t', '\n'), new ArrayList<>(), cells)) b.append(b.length() > 0 ? " " : "").append(c.before).append("?");
+        return b.toString();
+    }
+
     public static void main(String[] args) {
+        //magi.507: a room number in a table with times
+        eq(table("時刻\t部屋\t内容\n7:30\t1012\t朝食\n12:00\t1105\t昼食"), "", "a column named rooms");
+        eq(table("時刻\t居室番号\n7:30\t1012\n0645\t1105"), "0645?", "the time beside it still is one");
+        eq(table("山田\t1012\t7:30\n佐藤\t1265\t12:00"), "", "a column with four digits that are no time");
+        eq(table("山田\t1012\t7:30\n佐藤\t1105\t12:00\n鈴木\t1120\t18:00"), "", "a column that never has a colon beside one that has");
+        eq(table("山田\t0912\t7:30\n佐藤\t1105\t1200"), "0912? 1105? 1200?", "too few to tell: looked at as before");
+        eq(table("起床\t0645\n朝食\t7:30\n入浴\t1315"), "0645? 1315?", "times of one column, some without the colon");
+        eq(table("開始\t終了\n0900\t0945\n1000\t1030"), "0900? 0945? 1000? 1030?", "two columns of times without colons");
+        eq(table("部屋\t名前\n1012\t山田\n1105\t佐藤\n1120\t鈴木"), "", "rooms alone make no page of times");
+        eq(table("部屋\t時刻\n1012\t7:30\n1105\t1012"), "1012? 1012?", "the same digits as a room and as a time: both looked at");
         eq(shown("12/3\n06 45\t起床\n13|15\t入浴\n9.30\t散歩"), "06 45>06:45 13|15>13:15 9.30>09:30", "a time in boxes, its colon lost or read as the rule");
         eq(shown("記録者\t004417\n12:00\t昼食\n0645\t起床"), "0645?", "four digits alone are a time only to be looked at when the page has times");
         eq(shown("番号 1319\n0645"), "", "four digits on a page without times are left alone");

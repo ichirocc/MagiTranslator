@@ -2,7 +2,9 @@ package nie.translator.rtranslator.voice_translation._text_translation;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -31,17 +33,23 @@ final class PhotoShapes {
     private static final Pattern HALF_KANA = Pattern.compile("[\\uFF66-\\uFF9F]+");
 
     static List<PhotoFix.Candidate> find(String text, List<PhotoFix.Candidate> offered) {
+        return find(text, offered, null);
+    }
+
+    /** {@code cells}: the rows of the table the text was read from ({@link PhotoOrder#cells(List)}), or null */
+    static List<PhotoFix.Candidate> find(String text, List<PhotoFix.Candidate> offered, List<List<String>> cells) {
+        Set<String> numbers = numbers(cells);
         List<PhotoFix.Candidate> found = new ArrayList<>();
         //a page of times: one written right, or several cells of four digits that could each be one
         int four = 0;
         for (String cell : text.split("[\t\n]")) {
             Matcher m = TIME_FOUR.matcher(cell.trim());
-            if (m.matches() && hour(m.group(1))) four++;
+            if (m.matches() && hour(m.group(1)) && !numbers.contains(m.group())) four++;
         }
         boolean hasTime = TIME.matcher(text).find() || four >= 3;
         int start = 0;
         for (String line : text.split("\n", -1)) {
-            times(line, start, hasTime, found);
+            times(line, start, hasTime, numbers, found);
             measures(line, start, found);
             start += line.length() + 1;
         }
@@ -61,11 +69,51 @@ final class PhotoShapes {
         return kept;
     }
 
+    private static final Pattern FOUR = Pattern.compile("[0-9]{4}");
+    private static final Pattern WRITTEN_TIME = Pattern.compile("(?:^|.*[^0-9])[0-2]?[0-9][:：][0-5][0-9](?:[^0-9].*|$)");
+    /** the name of a column of numbers that are no times: 部屋, 居室番号, 内線, ID, No. */
+    private static final Pattern NUMBER_COLUMN = Pattern.compile("(?i)(?:部屋|居室|病室|号室|室|内線|コード|ID|N[oO][.．]?|№)|.{0,8}番号|.{0,8}(?:部屋|居室|病室)(?:No[.．]?|名)?");
+
+    /**
+     * Four digits of a table that are a room or another number, not a time without its colon: their column has the name
+     * of such numbers, holds four digits that are no time (1265, 3001), or never has a colon where the times of another
+     * column have theirs. Digits that also stand in another kind of column are left out.
+     */
+    private static Set<String> numbers(List<List<String>> cells) {
+        Set<String> numbers = new HashSet<>(), others = new HashSet<>();
+        if (cells == null) return numbers;
+        int columns = 0;
+        for (List<String> row : cells) columns = Math.max(columns, row.size());
+        int[] written = new int[columns];   //times with their colon
+        for (List<String> row : cells)
+            for (int c = 0; c < row.size(); c++) if (WRITTEN_TIME.matcher(row.get(c).trim()).matches()) written[c]++;
+        for (int c = 0; c < columns; c++) {
+            Set<String> digits = new HashSet<>();
+            int four = 0, beside = 0;
+            boolean named = false, noTime = false;
+            for (List<String> row : cells) {
+                if (c >= row.size()) continue;
+                String cell = row.get(c).trim();
+                named |= NUMBER_COLUMN.matcher(cell).matches();
+                if (!FOUR.matcher(cell).matches()) continue;
+                digits.add(cell);
+                four++;
+                Matcher m = TIME_FOUR.matcher(cell);
+                noTime |= !m.matches() || !hour(m.group(1));
+            }
+            for (int o = 0; o < columns; o++) if (o != c) beside = Math.max(beside, written[o]);
+            boolean number = written[c] == 0 && (named || noTime || four >= 3 && beside >= 3);
+            (number ? numbers : others).addAll(digits);
+        }
+        numbers.removeAll(others);
+        return numbers;
+    }
+
     /**
      * A cell of a time read without its colon: "13|15" and "13 15" become "13:15", also beside an icon read as one
      * character ("0 13 | 15 ロ"); "0645" alone is only to be looked at, when the page has other times.
      */
-    private static void times(String line, int at, boolean hasTime, List<PhotoFix.Candidate> out) {
+    private static void times(String line, int at, boolean hasTime, Set<String> numbers, List<PhotoFix.Candidate> out) {
         int from = 0;
         for (String cell : line.split("\t", -1)) {
             String bare = cell.trim();
@@ -91,7 +139,7 @@ final class PhotoShapes {
             }
             if (marked) continue;
             m = TIME_FOUR.matcher(bare);
-            if (m.matches() && hasTime && hour(m.group(1))) out.add(look(line, at, place, bare));
+            if (m.matches() && hasTime && hour(m.group(1)) && !numbers.contains(bare)) out.add(look(line, at, place, bare));
         }
     }
 
