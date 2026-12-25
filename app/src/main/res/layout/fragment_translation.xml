@@ -264,6 +264,19 @@
                 android:text="@string/photo_overlay_show"
                 android:visibility="gone" />
 
+            <!-- 代案: other wordings of a finished translation of one short text (tools.gui.AlternativesSheet) -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/alternativesButton"
+                style="@style/Widget.RTranslator.LangChip.Neutral"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:layout_marginStart="18dp"
+                android:layout_marginBottom="8dp"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:text="@string/alternatives_title"
+                android:visibility="gone" />
+
             <androidx.constraintlayout.widget.ConstraintLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content">

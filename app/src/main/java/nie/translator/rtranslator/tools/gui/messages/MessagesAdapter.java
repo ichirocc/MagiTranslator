@@ -125,6 +125,7 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                     }
                 }
             };
+            messageHolder.onLongPress = callback == null ? null : callback::onRowLongPress;
             messageHolder.bind(message, playingMessageID, playListener, historyFontScale);
         }
     }
@@ -180,6 +181,16 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     public void setMessage(int index, GuiMessage message) {
         messages.set(index, message);
         //notifyItemRangeChanged(0, getItemCount());
+        notifyItemChanged(index);
+    }
+
+    /** another wording of a finished row, chosen by the user: shown, read aloud and opened in full screen from now on */
+    public void replaceText(long messageID, String shown, String chosen) {
+        int index = getMessageIndex(messageID);
+        if (index < 0) return;
+        GuiMessage m = messages.get(index);
+        if (!m.isFinal() || m.getMessage() == null || !shown.equals(m.getMessage().getText())) return;   //written anew in the meantime
+        m.getMessage().setText(chosen);   //the service holds the same object: the row stays so when the screen is opened again
         notifyItemChanged(index);
     }
 
@@ -276,6 +287,8 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     private static abstract class MessageHolder extends RecyclerView.ViewHolder {
         @Nullable
         protected GuiMessage message;
+        @Nullable
+        java.util.function.Consumer<GuiMessage> onLongPress;
         protected TextView originalTextToBeTranslated;
         protected TextView text;
         private final float baseTextPx;
@@ -352,6 +365,11 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                 }
 
                 @Override
+                public void onLongPress(@NonNull MotionEvent e) {
+                    longPressed();
+                }
+
+                @Override
                 public boolean onDown(@NonNull MotionEvent e) {
                     // Must return true to consume the initial touch and detect subsequent taps
                     return true;
@@ -379,6 +397,16 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                         }
                     }
             );
+            ViewCompat.addAccessibilityAction(container, context.getString(R.string.alternatives_title), (view, arguments) -> longPressed());
+        }
+
+        /** a finished row with a text only, as for the tap */
+        private boolean longPressed() {
+            GuiMessage m = message;
+            if (m == null || m.getMessage() == null || onLongPress == null) return false;
+            if (!RowTap.opens(m.getState() == GuiMessage.STATE_NORMAL, m.isFinal(), m.getMessage().getText(), 0, 0)) return false;
+            onLongPress.accept(m);
+            return true;
         }
 
         /** the badge's own copy of its shape (each row colours it); null if the background is not a shape */
@@ -605,5 +633,7 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     public interface Callback {
         void onFirstItemAdded();
         void onTTSButtonClick(GuiMessage message, boolean play);
+        /** a long press on a finished row (代案: other wordings of its translation) */
+        default void onRowLongPress(GuiMessage message) {}
     }
 }

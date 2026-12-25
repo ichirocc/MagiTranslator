@@ -85,6 +85,17 @@ public final class Alternatives {
         return out;
     }
 
+    /** longer texts would take minutes, and one wording for all of their sentences is not what is wanted */
+    static final int MAX_TEXT = 120;
+
+    /** Whether other wordings can be looked for: Japanese on one side, one short text. (The screens ask this before they offer it.) */
+    public static boolean offered(String src, String tgt, String text) {
+        if (src == null || tgt == null || text == null || src.equals(tgt)) return false;
+        boolean pair = "ja".equals(src) ? "ne".equals(tgt) || "vi".equals(tgt) : "ja".equals(tgt) && ("ne".equals(src) || "vi".equals(src));
+        String t = text.trim();
+        return pair && !t.isEmpty() && t.length() <= MAX_TEXT && t.indexOf('\n') < 0;
+    }
+
     private static boolean stopped(java.util.function.BooleanSupplier stop) { return stop != null && stop.getAsBoolean(); }
 
     /** The sentence written again with {@code chosen} for {@code word} of the source; null when it does not come out. */
