@@ -108,6 +108,11 @@
             android:name="nie.translator.rtranslator.settings.DictEditorActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+        <!-- 用語集の言葉を見る・直す: the rows of the user's own word table -->
+        <activity
+            android:name="nie.translator.rtranslator.settings.MyWordsActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name="nie.translator.rtranslator.voice_translation.FullScreenTextActivity"
             android:theme="@style/Theme.RTranslator.FullScreen"

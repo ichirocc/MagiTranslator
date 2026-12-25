@@ -43,6 +43,11 @@
         android:title="@string/preference_title_user_glossary"
         android:summary="@string/preference_description_user_glossary"
         app:iconSpaceReserved="false" />
+    <androidx.preference.Preference
+        android:key="myWordsEdit"
+        android:title="@string/preference_title_my_words_edit"
+        android:summary="@string/preference_description_my_words_edit"
+        app:iconSpaceReserved="false" />
     <androidx.preference.SwitchPreference
         android:key="myWordsSound"
         android:defaultValue="false"
