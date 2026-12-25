@@ -215,6 +215,13 @@ impl Engine {
         n
     }
 
+    /// The output vocabularies the app uses (nativeLoad): only Nepali is restricted. Japanese is not: without CT, mg or
+    /// SpO2 the model wrote something else in their place (5 mg -> 500グラム), and with half of the vocabulary left it was
+    /// no faster.
+    pub fn restrict_outputs(&mut self) {
+        self.set_vocab(0, Some("ne"));
+    }
+
     /// Engine::complete: greedy continuation of `prompt` in `slot`. None on error (the slot is dropped).
     pub fn complete(&mut self, slot: usize, prompt: &str, max_tokens: usize, stops: &[&str], mut on_text: Option<&mut dyn FnMut(&[u8])>, should_stop: Option<&dyn Fn() -> bool>) -> Option<Vec<u8>> {
         if slot >= SLOTS { return None; }
@@ -415,8 +422,9 @@ pub fn lookup(ctx: &[i32], t: i32, k: usize) -> Vec<i32> {
 /// English words that make up most of the vocabulary. A piece that is not whole UTF-8 (part of a character) is kept.
 pub fn piece_in_script(piece: &[u8], lang: &str) -> bool {
     let Ok(s) = std::str::from_utf8(piece) else { return true };
+    // units and abbreviations stay (mg, mL, CT, AED, SpO2): a model that cannot write them writes something else
     let letters = s.chars().filter(|c| c.is_ascii_alphabetic()).count();
-    if letters > 1 { return false; }
+    if letters > 2 && s.chars().any(|c| c.is_ascii_lowercase()) { return false; }
     s.chars().all(|c| {
         let u = c as u32;
         u < 0x80 || c == '\u{2581}' || (0x2000..=0x206F).contains(&u) || (0xA0..=0xBF).contains(&u) || match lang {
@@ -479,5 +487,18 @@ mod shift_tests {
         // too short a run: nothing
         let toks3: Vec<i32> = [head, kept[..10].to_vec(), vec![1; 40]].concat();
         assert_eq!(find_shift(&cached, &toks3, 10), None);
+    }
+}
+
+#[cfg(test)]
+mod script_tests {
+    use super::piece_in_script;
+
+    /// Units and abbreviations can be written in Nepali; English words, the bulk of the vocabulary, cannot.
+    #[test]
+    fn units_and_abbreviations_stay() {
+        for p in ["mg", "mL", "ml", "kg", "dL", " mg", "mg/", "CT", "PCR", "AED", "BMI", "Sp", "O", "5", "/", "औषधि", "।"] { assert!(piece_in_script(p.as_bytes(), "ne"), "{p}"); }
+        for p in ["the", " medicine", "gram", "Pro", "薬", "グラム"] { assert!(!piece_in_script(p.as_bytes(), "ne"), "{p}"); }
+        assert!(piece_in_script(&[0xE0, 0xA4], "ne"));   // part of a character
     }
 }
