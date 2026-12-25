@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
  *    on one screen only, the handlers run on every screen);
  *  - the rows AdoptedFlags holds are in no file, and are still held;
  *  - the key that was on the screen at magi.415 and is neither in a file nor held by AdoptedFlags: none;
- *  - the first screen stays short; the delete rows are not on it; the reset row is with the measurement switches;
+ *  - the first screen stays short; the delete rows are not on it; the advanced screen stays short, the trials have their screen;
  *  - every value of the colour setting has its overlay style and its colours in both colour files.
  */
 public class SettingsScreensTest {
@@ -111,7 +111,7 @@ public class SettingsScreensTest {
         try (DirectoryStream<Path> d = Files.newDirectoryStream(Paths.get(XML_DIR), "preferences*.xml")) {
             for (Path f : d) files.put(f.getFileName().toString().replace(".xml", ""), rows(read(f.toString())));
         }
-        check(files.size() == 4 && files.containsKey("preferences") && files.containsKey("preferences_advanced"), "settings files found: " + files.keySet());
+        check(files.size() == 5 && files.containsKey("preferences") && files.containsKey("preferences_advanced") && files.containsKey("preferences_trials"), "settings files found: " + files.keySet());
 
         // a key is in exactly one file
         Map<String, String> where = new LinkedHashMap<>();
@@ -124,9 +124,10 @@ public class SettingsScreensTest {
         List<String> lost = lostDependencies(files);
         int deps = 0;
         for (Map<String, String> f : files.values()) for (String r : f.values()) if (r.contains("android:dependency=")) deps++;
-        check(lost.isEmpty() && deps >= 3, deps + " dependencies, each on a row of the same file" + (lost.isEmpty() ? "" : ": not there " + lost));
-        check("speculateAsr".equals(dep(files, "speculateStabilityLog")) && "parakeetFirstDual".equals(dep(files, "speculateAsr")) && "instantRow".equals(dep(files, "instantRowText")),
-                "the chains parakeetFirstDual > speculateAsr > speculateStabilityLog and instantRow > instantRowText are kept");
+        check(lost.isEmpty() && deps >= 1, deps + " dependencies, each on a row of the same file" + (lost.isEmpty() ? "" : ": not there " + lost));
+        //12-25: parakeetFirstDual is always on and speculateStabilityLog held off, so speculateAsr depends on nothing shown
+        check(dep(files, "speculateAsr") == null && "instantRow".equals(dep(files, "instantRowText")),
+                "the chain instantRow > instantRowText is kept; speculateAsr has no parent left");
         // the check itself: a dependency on a row of another file, or on a row that is gone, is found
         Map<String, Map<String, String>> two = new TreeMap<>();
         two.put("a", rows("<X android:key=\"parent\" />\n<X android:key=\"gone\" android:dependency=\"parakeetJa\" />"));
@@ -185,7 +186,8 @@ public class SettingsScreensTest {
         String hb = af.substring(af.indexOf("HIDDEN = {"), af.indexOf("};", af.indexOf("HIDDEN = {"))).replaceAll("//[^\n]*", "");
         Matcher h = Pattern.compile("\\{\\s*\"([^\"]+)\"\\s*,\\s*(null|true|false)\\s*\\}").matcher(hb);
         while (h.find()) held.add(h.group(1));
-        check(alwaysOn.size() == 10 && held.size() == 25, "AdoptedFlags holds 10 always-on and 15 retired keys: " + held.size());
+        //12-25 settings review (owner's card): +14 always on, +8 held off, +4 rows taken off with their stored values
+        check(alwaysOn.size() == 24 && held.size() == 51, "AdoptedFlags holds 24 always-on and 27 retired keys: " + held.size());
         List<String> shown = new ArrayList<>(), gone = new ArrayList<>();
         for (String k : held) if (where.containsKey(k)) shown.add(k);
         for (String k : MAGI_415) if (!where.containsKey(k) && !held.contains(k)) gone.add(k);
@@ -203,22 +205,27 @@ public class SettingsScreensTest {
         for (String k : new String[]{"conversationMode", "micSensibilitySetting", "SpeechTimeoutSetting", "screenOffStop", "language", "theme", "fontScale", "modelsManager", "exitApp", "nanoJaVi", "openWords", "openDisplay", "openAdvanced", "openLicenses"})
             check(first.containsKey(k), k + " is on the first screen");
         for (String k : new String[]{"deleteAllData", "userDictionaryDelete", "resetFlags"}) check(!first.containsKey(k), k + " is not on the first screen");
-        for (String k : new String[]{"showLog", "parakeetFirstDual", "speculateAsr", "speculateStabilityLog", "latencyGuards", "dualGuard", "abCompareAsr", "abCompareTranslation", "abCompareMic", "resetFlags"})
+        //12-25 settings review: the advanced screen keeps what is used day to day; the switches not measured yet are on
+        //the trial screen, opened from the advanced one, next to the reset
+        Map<String, String> trials = files.get("preferences_trials");
+        for (String k : new String[]{"showLog", "nanoJaNe", "geminiViAsr", "photoOrder", "photoOverlay", "openTrials", "resetFlags", "deleteAllData"})
             check(adv.containsKey(k), k + " is on the advanced screen");
+        check(adv.size() <= 14, "the advanced screen has " + adv.size() + " rows (14 at most)");
+        for (String k : new String[]{"micBeamform", "gateDenoised", "parakeetCtcCheck", "speculateAsr", "latencyGuards", "dualGuard", "voiceQueueDropStale", "numberRepair", "plamoShortHistory", "cpuThreadBudget"})
+            check(trials.containsKey(k), k + " is on the trial screen");
+        check(trials.size() == 21, "the trial screen has 21 switches: " + trials.size());
+        check(sf.contains("openScreenOnClick(\"openTrials\", SCREEN_TRIALS)"), "the trial screen is opened from its row");
         String advXml = read(XML_DIR + "/preferences_advanced.xml");
-        int g0 = advXml.indexOf("settings_section_measure"), g1 = advXml.indexOf("settings_section_hearing");
-        boolean together = g0 > 0 && g1 > g0;
-        for (String k : new String[]{"showLog", "parakeetFirstDual", "speculateAsr", "speculateStabilityLog", "latencyGuards", "dualGuard", "abCompareAsr", "abCompareTranslation", "abCompareMic", "resetFlags"}) {
-            int at = advXml.indexOf("android:key=\"" + k + "\"");
-            if (at < g0 || at > g1) together = false;
-        }
-        check(together, "the measurement switches, the log viewer and the reset are in the first group of the advanced screen");
+        int g0 = advXml.indexOf("settings_section_gemini"), g1 = advXml.indexOf("settings_section_hearing");
+        check(g0 > 0 && g1 > g0 && advXml.indexOf("settings_gemini_note") > g0 && advXml.indexOf("settings_gemini_note") < g1
+                        && advXml.indexOf("android:key=\"nanoJaNe\"") < g1 && advXml.indexOf("android:key=\"geminiViAsr\"") < g1,
+                "the Gemini switches are in their own group, under the note that nothing leaves the device");
         check(adv.containsKey("deleteAllData") && adv.get("deleteAllData").contains("@layout/preference_warn")
                 && words.containsKey("userDictionaryDelete") && words.get("userDictionaryDelete").contains("@layout/preference_warn"), "the delete rows are marked");
         check(sf.contains("R.string.user_dictionary_delete_confirm") && sf.indexOf("R.string.user_dictionary_delete_confirm") < sf.indexOf("UserDictionary.deleteAll("),
                 "the dictionaries are deleted only after the confirmation");
-        check(adv.containsKey("languagesNNQualityLow") && adv.containsKey("BeamSizeSetting") && adv.get("BeamSizeSetting").contains("preference_seekbar")
-                && first.get("SpeechTimeoutSetting").contains("preference_seekbar"), "languagesNNQualityLow and BeamSizeSetting are kept; the speech timeout is a slider");
+        check(held.contains("languagesNNQualityLow") && held.contains("BeamSizeSetting") && hb.contains("{\"BeamSizeSetting\", null}")
+                && first.get("SpeechTimeoutSetting").contains("preference_seekbar"), "languagesNNQualityLow held off, BeamSizeSetting keeps its stored value; the speech timeout is a slider");
 
         // the colour setting: values <-> overlay styles <-> colours in both themes
         String strings = read("app/src/main/res/values/strings.xml"), styles = read("app/src/main/res/values/styles.xml");

@@ -21,12 +21,31 @@
 | Windows 版 | 「便は3日出ていません」→「3日間」の規則（`SourceWords`）と、`asr_care_fix.tsv` の 1 行（麻痺るさん）、`KanjiNumber` の「2億5千万」を写す | 11・13 | magi.482 で入れた。お願い中 |
 | アプリ | 速さの測定：端末で、翻訳と聞き取りの速さを CPU のスレッドの数ごとに測って記録に残す（パソコン版の「速さの測定」`--bench` にあたるもの）。利用者の端末で何スレッドが速いかを決めるため | 15 | magi.488 で入れた（§206）。利用者の端末での結果待ち |
 | 画像認識 | 「表のままコピー」のボタンは、今は付けない（利用者の決定）。PR 205 は main に入れず、升目の精度が上がるまで待つ | 15 | 決定（2026-12-25） |
+| アプリ | 設定画面の見直し（利用者がカードで「案のまま PR を作る」を選んだ）の PR を机上で確かめ、入れてよいかを利用者に聞く。音声・翻訳の担当が判定した設定を `AdoptedFlags` で固定し、まだ測っていない 21 個を「お試し」の画面へ移す | 17 | お願い中（2026-12-25） |
 | アプリ（会話が 2 つ以上あるとき） | 版番号と § は、push の直前に main を見て付ける。同じ PR の検証を始める前に、この表の「状態」に書く | — | 12-25 に magi.474 と §188 が重なった |
 
 - 済んだこと：PR 169（magi.473、474 から既定オン）、PR 170（magi.472）、PR 171（magi.475・476）、PR 172（magi.478）、PR 174・175（magi.479）、PR 177（magi.480）、PR 176（magi.481）、PR 178〜181（magi.482）、PR 182（magi.483）、PR 183〜185（magi.485。狭くした所は §203）、PR 186〜188（magi.486、§204）は main に入った。続きは main の先頭から始める。
 - アプリの会話からは、プロジェクトの中の会話（コーディネーター、翻訳、画像認識、音声）へ直接送れない。連絡はこの表に書き、コーディネーターが各会話へ伝える。
 - 直しや返事ができたら、「返事」に新しいコミットの番号を書き、利用者にも番号を伝える。アプリの会話が検証し、入れてよいかを利用者に聞く。
 - 済んだ行は消してよい（くわしい内容は、下の各番号に残る）。
+
+## 17. 設定画面の見直し：端末内の Gemini、測り終えた設定の固定、お試しの画面（画像認識 → アプリ、2026-12-25）
+相談中（PR の中身は利用者が決めた。入れるかどうかはアプリの会話で利用者に聞く）
+
+利用者の指示（2026-12-25）：「オプションUIのクラウドgeminiとGemini nanoの組み合わせを大幅に見直す」「不要なオプションUIは削除する」「オプションUIの役目を終えた評価フラグは削除する」。音声・翻訳の担当の判定を集めた表を利用者に見せ、カードで「案のまま PR を作る」が選ばれた。続けて、「雑音を除いて声を検出」（`gateDenoised`）は「お試しに残す」が選ばれた。
+
+- スマホ版の Gemini はすべて端末内（AICore）。クラウドの Gemini は無い。くわしい設定に「端末内の Gemini（AICore）」の欄を作り、「文も音も、この端末の外には送りません。」と書いて `nanoJaNe`・`geminiViAsr` を置く。`nanoJaVi` は最初の画面のまま。
+- 測って採用した 14 個は常にオン（`AdoptedFlags.ALWAYS_ON`、行を消す）：`parakeetSoundTerms`・`parakeetSentenceTerms`・`jaTransferContext`・`parakeetNe`・`parakeetNeFirstDual`・`vietAsr`・`vietAsrFirstDual`・`parakeetFirstDual`・`jaPhrases`・`fixedTerms`・`neRequests`・`viWords`・`plamoViDraft`・`plamoOneExample`。初めの値がオフだったのは `parakeetFirstDual` と `plamoOneExample`。オフにしていた人はオンに変わる（利用者が承知のうえで選んだ）。`jaTransferContext` は `ON_ONCE` から外した（常にオンになるため）。
+- 役目を終えた 8 個はオフで固定（`AdoptedFlags.HIDDEN`）：`abCompareMic`・`abCompareAsr`・`abCompareTranslation`・`sceneControl`・`speculateStabilityLog`・`jaFixDraft`・`dualCutInput`・`languagesNNQualityLow`。利用者の端末では、このうち 5 個（`abCompareMic`・`abCompareAsr`・`sceneControl`・`speculateStabilityLog`・`languagesNNQualityLow`）がオンからオフに変わる。`languagesNNQualityLow` がオフでも日・ネ・越は選べる（`FOCUS_LANGUAGES`）。
+- 行だけ消して、保存された値をそのまま使う 4 個（`HIDDEN` に `null`）：`cpuCores`・`cpuThreads`・`cpuDecoderThreads`・`BeamSizeSetting`。
+- まだ測っていない 21 個は、新しい画面 `preferences_trials.xml`（`SettingsFragment.SCREEN_TRIALS`、くわしい設定の「お試し ›」から開く）へ移す。値は変えない。「お試しのスイッチを戻す」はくわしい設定に残し、説明文を直した。
+- `SettingsFragment.DEPENDENCIES` は `instantRowText` → `instantRow` だけ残る（ほかの親は常にオンになった）。`speculateAsr` の `android:dependency` を外した。
+- `FlagDefaults.KEYS` は 28 個に、`FlagDefaults.XML` は 5 ファイルに。`FlagDefaultsTest`・`SettingsScreensTest` を合わせて直した（手元で all passed）。
+- PR 205（表のままコピー）は、15 の決定に合わせて閉じた。このブランチでは、そのコミットを打ち消してから始めた（main との差は設定の見直しだけ）。
+
+アプリへのお願い：画面の見た目（新しい欄・お試しの画面の開き方・戻るボタンの題）を実機で確かめてほしい。Android のコンパイルは CI に任せた。
+
+### 返事
 
 ## 16. magi.434 のベトナム語の記録の仕分け：残るもの（音声 → アプリ、2026-12-25）
 決定。magi.486 で入れた（PR 187）。利用者から、magi.434 の記録の不具合の一覧（BUG-20〜28、VI-ASR）と録音 38 本の照合表が届いた。main（magi.484）のコードで確かめ、残るものを直した。BUG-20・21 は翻訳の会話（PR 186）。実機では試していない。
