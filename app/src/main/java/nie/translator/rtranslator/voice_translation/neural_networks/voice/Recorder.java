@@ -942,6 +942,8 @@ public class Recorder {
         //magi.307: the end of an automatic recording too (only cut parts were kept): the recognizer skips it while busy
         if (!isManualMode && speculate && data.length > 0) PhraseSplit.putSpeculationToken(data, mLastVoiceHeardMillis);   //magi.409
         if (!isManualMode && !silentTail && data.length > 0) PhraseSplit.putPartVoicing(data, autoVoicedReads, autoMaxVoicing, autoSpeechReads, true);
+        //BUG-25: the last part of a manual recording too: without its counts the recognizer could not tell noise from speech
+        if (isManualMode && data.length > 0) PhraseSplit.putPartVoicing(data, partVoicedReads, partMaxVoicing, partSpeechReads, false);
         if (!isManualMode) Log.d(TAG, "automatic recording: speech reads " + autoSpeechReads + ", voiced reads " + autoVoicedReads + (lastVoiceUnvoiced ? ": not recognised" : ""));
         autoCounting = false;
         Log.d(TAG, "recording end: " + (silentTail ? "silence after the last cut, nothing sent" : noSpeech ? "no speech read, nothing sent" : data.length * 1000L / Math.max(1, sampleRate) + " ms sent")
@@ -959,6 +961,7 @@ public class Recorder {
         partSpeechStartMillis = 0;
         phraseCutMillis = 0;
         startVoiceIndex = 0;
+        clearPartCounts();
 
         mCallback.onVoice(data, voiceLength);
         isRecording = false;
@@ -972,6 +975,14 @@ public class Recorder {
         manualLastSpeechMillis = 0;
         partSpeechStartMillis = 0;
         phraseCutMillis = 0;
+        clearPartCounts();
+    }
+
+    /** the manual part's counts: a next recording without speech must not be sent on the last one's. Audio thread only. */
+    private void clearPartCounts() {
+        partSpeechReads = 0;
+        partVoicedReads = 0;
+        partMaxVoicing = 0;
     }
 
     /** The audio between begin and end (circular). Audio thread only. */
@@ -1319,7 +1330,7 @@ public class Recorder {
                 long t = System.currentTimeMillis();
                 //magi.212: the first speech since the last cut (the minimum part length counts from here)
                 if (manualLastSpeechMillis <= phraseCutMillis || partSpeechStartMillis <= phraseCutMillis) {
-                    partSpeechStartMillis = t; partSpeechReads = 0; partVoicedReads = 0; partMaxVoicing = 0;
+                    partSpeechStartMillis = t; clearPartCounts();
                     //magi.219: the first speech of a part, apart from the button press (which starts listening only)
                     mCallback.onPartSpeech(true);   //magi.239
                     Log.i(TAG, "speech start: level " + Math.round(level) + (gateDenoised ? " (denoised; raw " + Math.round(lastRawLevel) + ")" : "") + ", gate threshold " + Math.round(noiseGate.threshold())
