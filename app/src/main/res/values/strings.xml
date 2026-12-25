@@ -432,6 +432,8 @@
     <string name="preference_description_ne_requests">Nepali requests the model misreads are given to it in a form it reads right (the shown text stays)</string>
     <string name="preference_title_vi_words">Normalise Vietnamese words and requests</string>
     <string name="preference_description_vi_words">Vietnamese spellings and requests the model misreads are given to it in a form it reads right (the shown text stays)</string>
+    <string name="preference_title_ja_tone">Carry the tone into Japanese</string>
+    <string name="preference_description_ja_tone">Close speech and closing words (है, nhé) of Nepali and Vietnamese show in the Japanese (飲んで, ね). Polite sentences stay polite</string>
     <string name="preference_description_fixed_terms">Words such as 明後日, अस्ति or hôm kia are given to the model with their translation as a hint</string>
     <string name="preference_title_ja_below_zero">Read 氷点下 as minus (trial)</string>
     <string name="preference_description_ja_below_zero">氷点下5度 is given to PLaMo as -5度, so a lost minus sign is noticed and the sentence translated again (one temperature only, not a range)</string>

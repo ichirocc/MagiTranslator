@@ -1954,6 +1954,8 @@ public class Translator extends NeuralNetworkApi {
                         .getBoolean("neRequests", true)));
                 System.setProperty("jane.viWords", String.valueOf(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
                         .getBoolean("viWords", true)));
+                System.setProperty("jane.jaTone", String.valueOf(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                        .getBoolean("jaTone", true)));   //JaTone: the tone carried into the Japanese
                 if (!stale && pt != null && textToTranslate != null && languageInput != null && languageOutput != null
                         && ("ja".equals(languageInput.getCode()) || "ne".equals(languageInput.getCode()))
                         && ("ja".equals(languageOutput.getCode()) || "ne".equals(languageOutput.getCode()))
@@ -2718,6 +2720,18 @@ public class Translator extends NeuralNetworkApi {
                     Log.w("vi_answer", "ANSWER_FLIPPED (" + viAnswerKind + "): the phrase table's sentence used");
                     finalResult = kept;
                 }
+            }
+            //the tone of the Nepali / Vietnamese (है, nhé -> ね; said to a close person -> plain Japanese), whichever engine wrote it;
+            //before viAnswer.asked and the bubble, so what is shown, read aloud and remembered is the same text. Setting jaTone.
+            //A whole sentence of the user's word table (chosenWhole) stays as it was chosen
+            if (chosenWhole == null && finalResult != null && textToTranslate != null && "ja".equals(outputLanguage.getCode())) {
+                String toned = nie.translator.rtranslator.jane.JaTone.fit(textToTranslate, inputLanguage.getCode(), finalResult);
+                if (!toned.equals(finalResult)) {
+                    Log.i("ja_tone", inputLanguage.getCode() + "->ja tone carried over");
+                    //the mark "to be checked" is kept by the text: it goes on to the new one
+                    if (nie.translator.rtranslator.jane.ReviewMarks.isMarked(finalResult)) nie.translator.rtranslator.jane.ReviewMarks.record(toned, true);
+                }
+                finalResult = toned;
             }
             //a chosen translation of the word table is not in the result (an engine without hints, or left out): marked to be checked
             int wordsMissing = nie.translator.rtranslator.jane.UserGlossary.missing(inputLanguage.getCode(), outputLanguage.getCode(), shownText, finalResult);

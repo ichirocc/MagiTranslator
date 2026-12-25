@@ -4,7 +4,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * magi.234: Shinshu (Nagano) dialect words put into standard Japanese before translation, so PLaMo, HY-MT and Nano
+ * magi.234: Shinshu (Nagano) dialect words, and the commonest Kansai endings, put into standard Japanese before translation, so PLaMo, HY-MT and Nano
  * translate the meaning instead of writing the sound (「ごしたい」 is "tired", not a word they know). Only words whose
  * dialect form is not also a standard word with another meaning (こわい, かじる, きのどくな are left: Ken to decide).
  * The text shown on the screen stays as said; only what goes to the translator changes. Plain Java.
@@ -14,6 +14,7 @@ public final class ShinshuDialect {
 
     private static final String END = "(?=[。、！!？?…\\s」]|$|ね|よ|な|わ)";
 
+    private static final String MAKES = "(?<=\\p{IsHan}[かがさたなばまらわ]せ|\\p{IsHan}[べめえけれてね]?させ|[てで]もらわせ|(?<!\\p{IsHan})(?![損得])\\p{IsHan}せ)";
     private static final Pattern[] FROM = {
             Patterns.of("ごした(?:い|ぁ|ー|ぇ)|ごしてぇ|ごしてー|ごしてえ"),
             Patterns.of("ごしたかった"),
@@ -37,6 +38,25 @@ public final class ShinshuDialect {
             Patterns.of("おあがりなんし"),
             Patterns.of("じっちゃん"),
             Patterns.of("ばっちゃん"),
+            // Kansai endings: 飲むで (I will drink) was read as "drink it", 立たへん (I do not) as "I cannot". へんで before へん:
+            // 立たないで would forbid it
+            Patterns.of("来[えぇ]?へん(?:で|わ)?(?=[。！!？?、\\s]|$)"),
+            Patterns.of("くないで(?=[。！!]|$)"),
+            // 飲ませへん (I do not let him drink), 話せへん (cannot speak): the verb goes on before せ, unlike 心配せえへん
+            Patterns.of(MAKES + "へんかった"),
+            Patterns.of(MAKES + "へん(?:で|わ)?(?=[。！!？?、\\s]|$)"),
+            Patterns.of("(?:せ|し)[えいぃぇ]?へん(?:で|わ)(?=[。！!？?、\\s]|$)"),   // 心配せへんで: I am not worried, not "do not worry"
+            Patterns.of("(?:せ|し)[えいぃぇ]?へん(?=[。！!？?、\\s]|$|で|の|ね|か|わ)|しいひん"),
+            Patterns.of("(?<=[\\p{IsHan}](?:[かがさたなばまらわ]|[えけせてねべめれげきぎじちにびみり])|\\p{IsHan}べ|[てで])へんかった"),
+            Patterns.of("(?<=[\\p{IsHan}](?:[かがさたなばまらわ]|[えけせてねべめれげきぎじちにびみり])|\\p{IsHan}べ|[てで])へん(?:で|わ)?(?=[。！!？?、\\s]|$)"),
+            Patterns.of("でき(?:へん|ひん)(?:で|わ)?(?=[。！!？?、\\s]|$)"),
+            Patterns.of("(?<=[\\p{IsHan}](?:[くぐすつぬぶむる]|[えけせてねべめれげぜきぎじちにびみり]る)|[言買使思洗歌手伝払違会]う|[てで]る|ある|いる|する|くる|なる|やる|いく)(?<![一二三四五六七八九幾]つ)で(?=[。！!]|$)"),
+            Patterns.of("(?<=[\\p{IsHan}\\p{IsKatakana}ー]|そう|ええ|あかん)や(?:で|ねん)(?=[。！!]|$)(?<!部屋で|小屋で)"),
+            Patterns.of("(?<=[いるた])ねん(?=[。！!]|$)"),
+            Patterns.of("(?<=(?:っ|ん|い|し|\\p{IsHan}[えけせねべめれげきぎじちにびみり]?)[てで])や(?=[。！!]|$)"),
+            Patterns.of("(?<=[てでは]|たら|ちゃ|^)あかん(?=[。！!、]|$|よ|だよ|で)(?:だよ|で)?"),
+            Patterns.of("ほんま(?=[にや?？。！!]|$)"),
+            Patterns.of("おおきに"),
     };
     private static final String[] TO = {
             "疲れた",
@@ -61,6 +81,22 @@ public final class ShinshuDialect {
             "召し上がれ",
             "おじいさん",
             "おばあさん",
+            "来ないよ",
+            "くないよ",
+            "なかった",
+            "ないよ",
+            "しないよ",
+            "しない",
+            "なかった",
+            "ないよ",
+            "できないよ",
+            "よ",
+            "だよ",
+            "んだ",
+            "ね",
+            "だめだよ",
+            "本当",
+            "ありがとう",
     };
 
     /** the text with the dialect words in standard Japanese (the same object when nothing changed) */
