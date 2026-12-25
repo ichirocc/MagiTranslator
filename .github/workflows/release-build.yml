@@ -184,6 +184,7 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoPaint.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoStrip.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoShapes.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoOverlay.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoLinesTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/TextPartsTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoFixTest.java \
@@ -194,6 +195,7 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoPaintTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoStripTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoShapesTest.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoOverlayTest.java \
             app/src/main/java/nie/translator/rtranslator/tools/gui/FontScale.java \
             app/src/test/java/nie/translator/rtranslator/tools/gui/FontScaleTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/StartRoute.java \
@@ -266,6 +268,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoLinesTest   # the lines of a photo (magi.441)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoFixTest   # the misreadings offered for a photo (magi.442)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoShapesTest   # times without their colon, values no body has, half-width katakana
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoOverlayTest   # where each translated line of a photo goes back on it
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoTurnTest   # a photo upside down (magi.443)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoMarksTest   # handwriting: crossed out, corrected, slanted, columns (magi.445)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoOrderTest   # a photo read in order: tables row by row, a side panel apart, vertical tiers

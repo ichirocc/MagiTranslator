@@ -45,6 +45,7 @@ public final class FlagDefaults {
             "parakeetNe", "parakeetNeFirstDual", "vietAsr", "vietAsrFirstDual",
             "neRequests", "viWords",   //magi.435: always-on rewrites given a switch, on by default
             "photoOrder",   //the order a photo is read in, on by default since magi.474
+            "photoOverlay",   //the translation drawn back onto the photo, off by default
     };
 
     /**
