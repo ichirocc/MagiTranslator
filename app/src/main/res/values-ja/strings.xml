@@ -379,6 +379,8 @@
     <string name="preference_description_number_repair">ネパール語訳で数字の0が多すぎ・少なすぎるときだけ、話した数に直します（ほかに問題がない場合のみ）</string>
     <string name="preference_title_ja_phrases">日・時刻の言い方を数字にして訳す</string>
     <string name="preference_description_ja_phrases">「8時10分前」「再来週」など翻訳モデルが読みちがえる言い方を、同じ意味の数字の形（7時50分・2週間後）にして渡します（画面の原文は変えません）</string>
+    <string name="preference_title_my_words_edit">用語集の言葉を見る・直す</string>
+    <string name="preference_description_my_words_edit">施設の言葉、人の名前、言い回しと、決めた訳を足す・直す・消す。この端末の中だけに保存します</string>
     <string name="preference_title_my_words_sound">用語集の読みで聞き取りを直す</string>
     <string name="preference_description_my_words_sound">日本語の聞き取りで、読みを書いた用語集の言葉が、音の同じ別の字になったときに直します（例：斎藤さん → 斉藤さん）。同じ読みで字の違う人がいるときは、全員を用語集に入れてください。入っている字は書き換えません</string>
     <string name="preference_title_user_glossary">用語集の訳を使う</string>

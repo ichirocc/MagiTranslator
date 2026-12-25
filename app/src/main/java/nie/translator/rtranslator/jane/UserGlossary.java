@@ -137,6 +137,55 @@ public final class UserGlossary {
         }
     }
 
+    // ---- one row, for the screen ----
+
+    /** What is wrong with a row as typed (Japanese, reading, Nepali, Vietnamese), in Japanese for the user; null when it is right. */
+    public static String problem(String ja, String reading, String ne, String vi) {
+        String[] f = {ja, reading, ne, vi};
+        String[] names = {"日本語", "読み", "ネパール語", "ベトナム語"};
+        for (int i = 0; i < f.length; i++) {
+            f[i] = f[i] == null ? "" : f[i].trim();
+            if (f[i].length() > UserDictionary.MAX_FIELD_CHARS) return names[i] + "の欄が長すぎます（" + UserDictionary.MAX_FIELD_CHARS + "字まで）";
+        }
+        if (f[0].isEmpty()) return "日本語の欄を書いてください";
+        if ((f[1] + f[2] + f[3]).isEmpty()) return "読み、ネパール語、ベトナム語のどれかを書いてください";
+        if (UserDictionary.hasDevanagari(f[0])) return "日本語の欄にネパール語が入っています";
+        if (!f[1].matches("[\\u3040-\\u30FF \\u3000]*")) return "読みは、ひらがなかカタカナで書いてください";
+        if (!f[2].isEmpty() && !UserDictionary.hasDevanagari(f[2])) return "ネパール語の欄は、ネパール語の文字で書いてください";
+        if (UserDictionary.hasDevanagari(f[3]) || kana(f[3])) return "ベトナム語の欄に、ほかの言葉の文字が入っています";
+        return f[0].startsWith("#") || row(String.join("\t", f)) == null ? "この内容は保存できません（使えない文字があります）" : null;
+    }
+
+    /**
+     * Stores one row: in the place of the row whose Japanese is {@code old}, or at the end when {@code old} is null. The table is
+     * read again first, so that rows from an import in the meantime stay.
+     * @throws IllegalArgumentException with a message for the user, when it is no row or its Japanese is already in another row
+     */
+    public static synchronized void put(File dir, String old, String ja, String reading, String ne, String vi) throws IOException {
+        String wrong = problem(ja, reading, ne, vi);
+        if (wrong != null) throw new IllegalArgumentException(wrong);
+        Row r = row(String.join("\t", ja, reading == null ? "" : reading, ne == null ? "" : ne, vi == null ? "" : vi));
+        List<Row> table = stored(dir);
+        int at = -1;
+        for (int i = 0; i < table.size(); i++) {
+            String other = table.get(i).ja;
+            if (other.equals(old)) at = i;
+            else if (other.equals(r.ja)) throw new IllegalArgumentException("「" + r.ja + "」はもう用語集にあります。その行を直してください");
+        }
+        if (at >= 0) table.set(at, r);
+        else if (table.size() >= UserDictionary.MAX_ENTRIES) throw new IllegalArgumentException("用語集がいっぱいです");
+        else table.add(r);
+        save(dir, table);
+    }
+
+    /** Takes out the row whose Japanese is {@code ja}. @return whether there was one */
+    public static synchronized boolean remove(File dir, String ja) throws IOException {
+        List<Row> table = stored(dir);
+        boolean gone = table.removeIf(r -> r.ja.equals(ja));
+        if (gone) save(dir, table);
+        return gone;
+    }
+
     /** The Japanese of the first {@link #ASR_ROWS} rows, for the head of the recognizer's list. */
     public static List<String> japanese() {
         List<String> out = new ArrayList<>();

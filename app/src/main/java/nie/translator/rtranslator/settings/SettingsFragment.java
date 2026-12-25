@@ -469,6 +469,15 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             });
         }
 
+        //the user's own word table, row by row (MyWordsActivity, UserGlossary)
+        Preference myWordsEdit = findPreference("myWordsEdit");
+        if (myWordsEdit != null) {
+            myWordsEdit.setOnPreferenceClickListener(preference -> {
+                startActivity(new Intent(activity, MyWordsActivity.class));
+                return true;
+            });
+        }
+
         Preference personalModelSwitch = findPreference("personalModelSwitch");
         if (personalModelSwitch != null) personalModelSwitch.setOnPreferenceClickListener(preference -> { askPersonalModelSwitch(); return true; });
         showPersonalModelRow();

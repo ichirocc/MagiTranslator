@@ -107,6 +107,32 @@ public class UserGlossaryTest {
         try { UserGlossary.save(dir, Arrays.asList(new UserGlossary.Row("a\tb", "", "", ""))); } catch (IllegalArgumentException e) { refused = true; }
         eq(true, refused, "a broken row is refused");
         eq(9, UserGlossary.stored(dir).size(), "the table is kept");
+
+        // one row at a time, as the screen does
+        UserGlossary.put(dir, null, " 菊地 ", "きくち", "किकुची", "");
+        eq("菊地", UserGlossary.stored(dir).get(9).ja, "a new row goes to the end, without its spaces");
+        eq(true, UserGlossary.refresh(dir), "read after a new row");
+        eq("菊地=किकुची;", hints("ja", "ne", "菊地さんが来ます。"), "the new row is used");
+        UserGlossary.put(dir, "朝の会", "朝礼", "ちょうれい", "बिहानको भेला", "họp sáng");
+        eq("朝礼", UserGlossary.stored(dir).get(1).ja, "a changed row keeps its place");
+        eq(10, UserGlossary.stored(dir).size(), "changed, not added");
+        UserGlossary.put(dir, "朝礼", "朝礼", "", "सभा", "");
+        eq("|सभा|", UserGlossary.stored(dir).get(1).reading + "|" + UserGlossary.stored(dir).get(1).ne + "|" + UserGlossary.stored(dir).get(1).vi, "fields can be emptied");
+        String said = "";
+        try { UserGlossary.put(dir, "朝礼", "菊地", "", "सभा", ""); } catch (IllegalArgumentException e) { said = e.getMessage(); }
+        eq(true, said.contains("もう用語集にあります"), "a word of another row");
+        said = "";
+        try { UserGlossary.put(dir, null, "菊地", "きくち", "", ""); } catch (IllegalArgumentException e) { said = e.getMessage(); }
+        eq(true, said.contains("もう用語集にあります"), "a new row for a word that is there");
+        eq(10, UserGlossary.stored(dir).size(), "refused rows change nothing");
+        eq(true, UserGlossary.remove(dir, "菊地"), "removed");
+        eq(false, UserGlossary.remove(dir, "菊地"), "not there any more");
+        eq(9, UserGlossary.stored(dir).size(), "one row less");
+        for (String[] c : new String[][]{{"", "", "सभा", "", "日本語の欄"}, {"会", "", "", "", "どれか"}, {"会", "kai", "", "", "読みは"}, {"会", "会", "", "", "読みは"},
+                {"会", "", "kai", "", "ネパール語の欄"}, {"会", "", "", "かい", "ベトナム語の欄"}, {"सभा", "", "सभा", "", "日本語の欄"}, {"#会", "", "सभा", "", "保存できません"}, {"会\t", "", "स\tभा", "", "保存できません"}})
+            eq(true, String.valueOf(UserGlossary.problem(c[0], c[1], c[2], c[3])).contains(c[4]), "problem of " + Arrays.toString(c));
+        eq(null, UserGlossary.problem("カロナール", "かろなーる", "", ""), "a reading alone is a row");
+        eq(null, UserGlossary.problem("山田 花子", "やまだ　はなこ", "यामादा हानाको", "Yamada Hanako"), "spaces inside");
         Glossary g = Glossary.withDefaults();
         eq(1, UserDictionary.loadDirectory(dir, g, new PhraseBook()).size(), "beside the other dictionaries");
         UserDictionary.deleteAll(dir);
