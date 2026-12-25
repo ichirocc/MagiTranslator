@@ -98,8 +98,19 @@ final class PhotoReader {
 
     /** The photo is not needed any more (read, or not taken). */
     static void discard(Context c) {
-        prefs(c).edit().remove(PENDING_KEY).apply();
+        prefs(c).edit().remove(PENDING_KEY).remove(ASK_PAIR_KEY).apply();
         file(c).delete();
+    }
+
+    /** a picture shared from another app: the text screen asks -> Nepali or -> Vietnamese before reading it */
+    private static final String ASK_PAIR_KEY = "photoAskPair";
+
+    static void askPair(Context c, boolean ask) {
+        prefs(c).edit().putBoolean(ASK_PAIR_KEY, ask).apply();
+    }
+
+    static boolean asksPair(Context c) {
+        return prefs(c).getBoolean(ASK_PAIR_KEY, false);
     }
 
     /** magi.443: a saved picture the user chose becomes the photo waiting (a copy; the picture itself is not touched). */

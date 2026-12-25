@@ -41,6 +41,7 @@ public final class FlagDefaults {
             //Gemini on the device (AICore)
             "geminiViAsr", "nanoJaNe", "nanoJaVi",
             "jaTone",   //the tone of the Nepali / Vietnamese carried into the Japanese, on by default
+            "userGlossary",   //the user's own word table, on by default (nothing happens while it is empty)
             "photoOrder",   //the order a photo is read in, on by default since magi.474
             "photoOverlay",   //the translation drawn back onto the photo, off by default
     };

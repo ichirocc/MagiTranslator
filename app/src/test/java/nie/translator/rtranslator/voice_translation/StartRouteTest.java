@@ -49,6 +49,12 @@ public class StartRouteTest {
         }
         yes(three, "every combination gives one of the three screens; a fresh launch, the widget and the notification never give text");
 
+        //a picture shared from another app: the text screen, whatever is shown; the conversation is not started by it
+        boolean photo = ask("photo") == ASK_PHOTO;
+        for (int c : vals) for (int sv : vals) for (int v : vals) photo &= target(ASK_PHOTO, c, sv, v) == TEXT;
+        photo &= staysStopped(true, ASK_PHOTO, false) && !staysStopped(false, ASK_PHOTO, false);
+        yes(photo, "a shared picture opens the text screen and leaves a stopped conversation stopped");
+
         yes(ask("launch") == L && ask("conversation") == C && ask("walkieTalkie") == C && ask(null) == N && ask("") == N && ask("text") == N, "start_mode values");
 
         // Back

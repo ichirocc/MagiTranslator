@@ -375,6 +375,8 @@
     <string name="preference_description_number_repair">ネパール語訳で数字の0が多すぎ・少なすぎるときだけ、話した数に直します（ほかに問題がない場合のみ）</string>
     <string name="preference_title_ja_phrases">日・時刻の言い方を数字にして訳す</string>
     <string name="preference_description_ja_phrases">「8時10分前」「再来週」など翻訳モデルが読みちがえる言い方を、同じ意味の数字の形（7時50分・2週間後）にして渡します（画面の原文は変えません）</string>
+    <string name="preference_title_user_glossary">用語集の訳を使う</string>
+    <string name="preference_description_user_glossary">自分で決めた言葉と言い回しの訳を、どの向きの翻訳でも使います。日本語の聞き取りでも、用語集の言葉を優先します</string>
     <string name="preference_title_fixed_terms">日の言葉に訳のヒントを付ける</string>
     <string name="preference_title_ne_requests">ネパール語の依頼の言い方を整えて訳す</string>
     <string name="preference_description_ne_requests">翻訳モデルが読みちがえるネパール語の依頼の言い方を、正しく読める形にして渡します（画面の原文は変えません）</string>
@@ -542,6 +544,12 @@
     <string name="camera_not_available">カメラを開けませんでした。</string>
     <string name="camera_from_camera">カメラで撮る</string>
     <string name="camera_from_saved">保存した画像から選ぶ</string>
+    <string name="camera_from_file">ファイルから選ぶ</string>
+    <string name="text_file_not_read">このファイルは読めませんでした（文字のファイルではないか、文字コードが違います）</string>
+    <string name="text_file_too_long">ファイルが長すぎます。分けて開いてください</string>
+    <string name="camera_from_paste">コピーした画像を貼り付け</string>
+    <string name="camera_shared_note">送られた画像の日本語を読んで訳します。訳す言語を選んでください。</string>
+    <string name="camera_share_label">日本語の画像を訳す</string>
     <string name="camera_picker_not_available">画像の一覧を開けませんでした。</string>
     <string name="photo_fix_searching">読み間違いを探しています…</string>
     <string name="photo_fix_offers">読み間違いかも %1$d件</string>
