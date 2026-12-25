@@ -59,6 +59,7 @@ public class HintWordsTest {
             {"ne", "ja", "नाइटो दुख्छ।", "नाइटो=おへそ"},
             {"ne", "ja", "पैतालामा चोट लाग्यो।", "पैताला=足の裏"},
             {"vi", "ja", "Tôi bị đau đùi.", "đùi=太もも"},
+            {"vi", "ja", "Lên nhà gái lúc 9 giờ.", "nhà gái=新婦側"}, {"vi", "ja", "Ngủ dậy tóc bị vểnh lên.", "tóc bị vểnh=髪がはねる"},
             // a time word in front is another word, 椅子 in 車椅子 is not a word of its own
             {"ja", "ne", "明日兄が来ます。", "兄=दाजु"},
             {"ja", "ne", "曾祖母の話です。", ""},
