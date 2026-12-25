@@ -46,7 +46,6 @@ public final class FlagDefaults {
             "neRequests", "viWords",   //magi.435: always-on rewrites given a switch, on by default
             "photoOrder",   //the order a photo is read in, on by default since magi.474
             "photoOverlay",   //the translation drawn back onto the photo, off by default
-            "photoTableCopy",   //a photo's table copied with its rows and columns, off by default
     };
 
     /**

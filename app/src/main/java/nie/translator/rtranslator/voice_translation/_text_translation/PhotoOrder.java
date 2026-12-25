@@ -26,8 +26,6 @@ final class PhotoOrder {
 
     /** the setting, on by default (the owner's choice); off: the order is the recogniser's */
     static final String KEY = "photoOrder";
-    /** the setting of the button that copies a photo's table with its rows and columns ({@link #tabbed}), off by default */
-    static final String TABLE_KEY = "photoTableCopy";
 
     /** a table: at least this many rows with two cells or more */
     static final int TABLE_ROWS = 3;

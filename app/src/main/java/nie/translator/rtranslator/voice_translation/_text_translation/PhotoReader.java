@@ -57,8 +57,6 @@ final class PhotoReader {
         @Nullable Photo withoutMaybe = null;
         /** the printed lines the text was read from, in the coordinates of {@link #jpeg}: where the translation goes back (PhotoOverlay) */
         List<PhotoMarks.Row> rows = new ArrayList<>();
-        /** the tables of the photo with their rows and columns (tabs between the cells), null without one or with the setting off */
-        @Nullable String table = null;
 
         Photo(String text, List<PhotoFix.Char> chars, @Nullable byte[] jpeg, List<String> removed, @Nullable Photo withRemoved) {
             this.removed = removed;
@@ -269,16 +267,7 @@ final class PhotoReader {
                         photo.withoutMaybe.rows = less.rows;
                     }
                 }
-                if (androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getBoolean(PhotoOrder.TABLE_KEY, false)) {
-                    try {
-                        photo.table = table(reading.bitmap, shown);   //the same for the photo with or without what was crossed out
-                        if (whole != null) whole.table = photo.table;
-                        if (photo.withoutMaybe != null) photo.withoutMaybe.table = photo.table;
-                    } catch (RuntimeException | OutOfMemoryError e) {
-                        Log.w("photo", "table not made", e);
-                    }
-                }
-                Log.i("photo", "read in " + (System.currentTimeMillis() - t0) + " ms, " + bitmap.getWidth() + "x" + bitmap.getHeight() + ", turned=" + reading.turn + ", chars=" + text.length() + ", crossed out=" + kept.removed.size() + ", perhaps=" + photo.maybe.size() + ", reordered=" + reordered + ", table=" + (photo.table != null));
+                Log.i("photo", "read in " + (System.currentTimeMillis() - t0) + " ms, " + bitmap.getWidth() + "x" + bitmap.getHeight() + ", turned=" + reading.turn + ", chars=" + text.length() + ", crossed out=" + kept.removed.size() + ", perhaps=" + photo.maybe.size() + ", reordered=" + reordered);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             } catch (Exception | OutOfMemoryError e) {
@@ -291,30 +280,6 @@ final class PhotoReader {
             final Photo result = photo;
             main.post(() -> listener.onRead(result));
         }, "photoReader").start();
-    }
-
-    /** the longer side of the copy the ruled lines are looked for in: a whole photo of 3072 px would take 36 MB */
-    private static final int RULES_SIDE = 2048;
-
-    /** The tables of the photo, cells by its ruled lines where they make a grid ({@link PhotoOrder#cells(List, PhotoRules)}); null without one. */
-    @Nullable
-    private static String table(Bitmap picture, List<PhotoMarks.Row> rows) {
-        int side = Math.max(picture.getWidth(), picture.getHeight());
-        float k = side > RULES_SIDE ? (float) side / RULES_SIDE : 1f;
-        Bitmap small = k > 1f ? Bitmap.createScaledBitmap(picture, Math.max(1, Math.round(picture.getWidth() / k)), Math.max(1, Math.round(picture.getHeight() / k)), true) : picture;
-        int w = small.getWidth(), h = small.getHeight();
-        int[] g = new int[w * h];
-        small.getPixels(g, 0, w, 0, 0, w, h);
-        if (small != picture) small.recycle();
-        for (int i = 0; i < g.length; i++) {
-            int p = g[i];
-            g[i] = (299 * ((p >> 16) & 255) + 587 * ((p >> 8) & 255) + 114 * (p & 255)) / 1000;
-        }
-        PhotoRules rules = PhotoRules.of(g, w, h);
-        List<List<String>> cells = PhotoOrder.cells(rows, k > 1f ? rules.scaled(k) : rules);
-        if (cells == null) return null;
-        for (List<String> row : cells) if (row.size() > 1) return PhotoOrder.tabbed(cells);
-        return null;
     }
 
     // ===== magi.445: level and parallel lines, doubtful pieces read again, what the writer crossed out =====

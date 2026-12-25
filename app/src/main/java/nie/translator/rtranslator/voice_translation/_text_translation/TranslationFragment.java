@@ -131,8 +131,6 @@ public class TranslationFragment extends Fragment {
     /** counts the drawings: one for an older translation is not shown */
     private int overlayNumber = 0;
     private MaterialButton photoOverlayButton;
-    //the photo's table copied with its rows and columns (setting photoTableCopy, off by default)
-    private MaterialButton photoTableButton;
     private static final int synonymsTopMargin = 4;
 
     //animations
@@ -179,8 +177,6 @@ public class TranslationFragment extends Fragment {
         photoFixButton = view.findViewById(R.id.photoFixButton);
         photoOverlayButton = view.findViewById(R.id.photoOverlayButton);
         photoOverlayButton.setOnClickListener(v -> showOverlay());
-        photoTableButton = view.findViewById(R.id.photoTableButton);
-        photoTableButton.setOnClickListener(v -> copyTable());
         photoFixButton.setOnClickListener(v -> showPhotoFixes());
         copyInputButton = view.findViewById(R.id.copyButtonInput);
         copyOutputButton = view.findViewById(R.id.copyButtonOutput);
@@ -802,17 +798,6 @@ public class TranslationFragment extends Fragment {
         fixText = photo.text;
         photoToCheck = photo;
         startTranslation(photo.text);
-        photoTableButton.setVisibility(photo.table != null ? View.VISIBLE : View.GONE);
-    }
-
-    /** The table of the photo shown, tabs between the cells, to the clipboard: a spreadsheet keeps its rows and columns. */
-    private void copyTable() {
-        PhotoReader.Photo photo = photoShown;
-        if (photo == null || photo.table == null || !isAdded()) return;
-        android.content.ClipboardManager clipboard = (android.content.ClipboardManager) activity.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
-        if (clipboard == null) return;
-        clipboard.setPrimaryClip(android.content.ClipData.newPlainText(getString(R.string.photo_table_copy), photo.table));
-        Toast.makeText(activity, R.string.photo_table_copied, Toast.LENGTH_SHORT).show();
     }
 
     /** magi.445: characters the writer crossed out are not translated; the user sees which, and can have them back. */
@@ -958,7 +943,6 @@ public class TranslationFragment extends Fragment {
         overlayNumber++;
         if (photoOverlayButton != null) photoOverlayButton.setVisibility(View.GONE);
         overlay = null;
-        if (photoTableButton != null) photoTableButton.setVisibility(View.GONE);   //the photo's table goes with it
     }
 
     /** The photo with the translation, full screen; a tap shows the photo as it was, and again the translation. */
