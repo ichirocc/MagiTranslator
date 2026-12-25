@@ -18,6 +18,7 @@ public final class NanoViCheck {
     /** magi.291: words with ない that are not a negation (少ない), and forms negative in shape but affirmative in
      *  meaning (しかない, かもしれない, じゃないか); the list is data: resources/jane/ja_not_negation.txt */
     private static final Pattern JA_NOT_NEG = loadNotNeg();
+    private static final Pattern GAP = Pattern.compile("[^\\p{L}\\p{M}\\p{N}]+");
 
     private static Pattern loadNotNeg() {
         StringBuilder alt = new StringBuilder();
@@ -64,6 +65,9 @@ public final class NanoViCheck {
     }
 
     private static boolean isJaLetter(int c) {
+        //the long vowel mark ー (half width ｰ) and 〆 are letters of the script COMMON: シャワー, 〆切 (device 12-25: six of
+        //seven answers refused were right Japanese with ー)
+        if (c == 0x30FC || c == 0xFF70 || c == 0x3006) return true;
         Character.UnicodeScript s = Character.UnicodeScript.of(c);
         return s == Character.UnicodeScript.HAN || s == Character.UnicodeScript.HIRAGANA || s == Character.UnicodeScript.KATAKANA;
     }
@@ -87,6 +91,29 @@ public final class NanoViCheck {
         return "ok";
     }
 
+    /**
+     * the most times one phrase of at least {@code min} letters is said in a row, spaces and punctuation between them
+     * not counted (ズオンは良い、ズオンは良い、 = 2). Digits alone are no phrase: 1000000000
+     */
+    static int repeats(String text, int min) {
+        String t = GAP.matcher(viKey(text)).replaceAll("");
+        int best = 1;
+        for (int len = min; len * 2 <= t.length(); len++) {
+            for (int i = 0; i + 2 * len <= t.length(); i++) {
+                int k = 1;
+                while (t.regionMatches(i, t, i + k * len, len)) k++;
+                if (k > best && t.substring(i, i + len).codePoints().anyMatch(Character::isLetter)) best = k;
+            }
+        }
+        return best;
+    }
+
+    /** the answer says one phrase three times or more in a row, and more often than the source says one */
+    private static String loop(String src, String out) {
+        int n = repeats(out, 3);
+        return n >= 3 && n > repeats(src, 1) ? "rejected (the same words " + n + " times)" : "ok";
+    }
+
     /** "ok" when [vi] looks like a Vietnamese translation of [ja] */
     public static String checkJaToVi(String ja, String vi) {
         if (vi == null || vi.isEmpty()) return "rejected (empty)";
@@ -106,6 +133,8 @@ public final class NanoViCheck {
         if ((vi.contains("(") || vi.contains("（")) && !(ja.contains("(") || ja.contains("（"))) return "rejected (an explanation in brackets)";
         String n = numbers(ja, vi);
         if (!n.equals("ok")) return n;
+        String l = loop(ja, vi);
+        if (!l.equals("ok")) return l;
         if (JA_NEG.matcher(JA_NOT_NEG.matcher(ja).replaceAll("")).find() && !VI_NEG_ANY.matcher(viKey(vi)).find()) return "rejected (negation lost)";
         return "ok";
     }
@@ -131,6 +160,8 @@ public final class NanoViCheck {
         if ((ja.contains("(") || ja.contains("（")) && !(vi.contains("(") || vi.contains("（"))) return "rejected (an explanation in brackets)";
         String n = numbers(vi, ja);
         if (!n.equals("ok")) return n;
+        String l = loop(vi, ja);
+        if (!l.equals("ok")) return l;
         if (VI_NEG_STRONG.matcher(viKey(vi)).find() && !JA_NEG.matcher(ja).find() && !ja.contains("まだ") && !ja.matches("(?s).*な[。！!]?$")) return "rejected (negation lost)";
         return "ok";
     }

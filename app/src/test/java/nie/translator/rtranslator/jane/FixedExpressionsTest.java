@@ -190,7 +190,8 @@ public class FixedExpressionsTest {
                 {"先生から痛いと言われる。"}, {"日本は安全だと言われる。"}, {"「眠れない」と言われるか？"},
                 {"プリンを冷蔵庫に入れてもらう。", "プリンを冷蔵庫に入れるように頼みます。"}, {"窓を開けてもらう？"}, {"窓を開けてもらいました。"},
                 {"主治医に電話し、「今夜の血圧の薬は飲ませないでください」と言われる。", "主治医に電話し、「今夜の血圧の薬は飲ませないでください」と主治医が言っています。"}, {"ナースに報告し、「様子を見て」と言われる。", "ナースに報告し、「様子を見て」とナースが言っています。"}, {"娘様に連絡すると、「明日行きます」と言われました。", "娘様に連絡すると、「明日行きます」と娘様が言っていました。"}, {"主治医に電話し、家族から「入院は嫌だ」と言われる。"}, {"家族と話し、「延命は希望しない」と言われる。"}, {"娘様から電話。「入院させたい」と言われる。"},
-                {"奥様は、廊下で職員を呼ばれました。", "奥様は、廊下で職員を呼びました。"}, {"隣の利用者様に職員を呼ばれる。", "隣の利用者様が職員を呼びます。"}, {"息子さんに職員を呼ばれました。", "息子さんが職員を呼びました。"}, {"田中さんは、息子さんに職員を呼ばれました。", "田中さんは、息子さんが職員を呼びました。"}, {"利用者様に名前を呼ばれました。"}, {"息子様に大声で職員を呼ばれる。"}, {"主治医に電話したが不在、「後でかけ直します」と言われる。"}, {"隣の利用者様に職員を呼ばれないように見守る。"}, {"腫瘍の部分は取ってある。"}})
+                {"奥様は、廊下で職員を呼ばれました。", "奥様は、廊下で職員を呼びました。"}, {"隣の利用者様に職員を呼ばれる。", "隣の利用者様が職員を呼びます。"}, {"息子さんに職員を呼ばれました。", "息子さんが職員を呼びました。"}, {"田中さんは、息子さんに職員を呼ばれました。", "田中さんは、息子さんが職員を呼びました。"}, {"利用者様に名前を呼ばれました。"}, {"息子様に大声で職員を呼ばれる。"}, {"主治医に電話したが不在、「後でかけ直します」と言われる。"}, {"隣の利用者様に職員を呼ばれないように見守る。"}, {"腫瘍の部分は取ってある。"},
+                {"くすりを勝手にやめないでください。", "くすりを勝手にやめないでください。"}, {"勝手にくすりをやめないでください。", "自分の判断で、くすりを飲むのをやめないでください。"}, {"このおくすりをやめないでください。", "このおくすりを飲むのをやめないでください。"}, {"目のくすりをやめないでください。"}, {"塗るくすりをやめないでください。"}})
             eq(JaNumberPhrases.forNepali(p[0]), p[p.length - 1], "record, for Nepali: " + p[0]);
         for (String[] p : new String[][] {{"3-10割", "30-100%"}, {"3～10割", "30-100%"}, {"5ー8割", "50-80%"}, {"3割〜8割", "30-80%"}, {"3から8割", "30%から80%"}, {"3割から8割", "30%から80%"}, {"2、3割", "20、30%"},
                 {"8割から", "80%から"}, {"12/3 8割", "12/3 80%"}, {"12/3-8割", "12/3-80%"}, {"2割引", "2割引"}, {"3割か", "3割か"}, {"朝8割、昼10割", "朝80%、昼100%"}, {"居室1、8割", "居室1、80%"}, {"8割、10割", "80%、100%"}})
@@ -295,8 +296,18 @@ public class FixedExpressionsTest {
         for (int i = 0; i < source.length; i += 2) eq(ViNormalizer.normalize(source[i]), source[i + 1], "left alone " + source[i]);
     }
 
-    public static void main(String[] args) throws Exception {
-        reviewed();
+    /** apart from main, which is at the size limit of a Java method (64 KB): new cases go here. A denial before "có ... đâu" stays the only one */
+    private static void deniedVietnamese() {
+        for (String[] p : new String[][]{
+                {"Không phải là có đau đâu.", "Không phải là có đau đâu."},
+                {"Tôi không nghĩ là bà có đau đâu.", "Tôi không nghĩ là bà có đau đâu."},
+                {"Không, bà có đau đâu.", "Không, bà không đau đâu."},
+                {"Bà có nhớ để kính đâu.", "Bà có nhớ để kính đâu."},
+        }) eq(SourceWords.vi(p[0]), p[1], "có ... đâu " + p[0]);
+    }
+
+    /** Vietnamese for the model, apart from main, which had grown to the size limit of a method again (magi.486) */
+    private static void vietnameseForModel() {
         // Vietnamese: the text for the model
         String[][] vi = {
             {"Con trai bà sẽ đến vào thứ ba.", "Con trai bà sẽ đến vào thứ Ba."},
@@ -501,6 +512,12 @@ public class FixedExpressionsTest {
             {"", ""},
         };
         for (String[] p : vi) eq(ViNormalizer.forViJa(p[0]), p[1], "vi " + p[0]);
+    }
+
+    public static void main(String[] args) throws Exception {
+        reviewed();
+        vietnameseForModel();
+        deniedVietnamese();
         // a reading told with the time of the day was read as the hour, 119 said one by one as a quarter past nine
         for (String[] p : new String[][]{
             {"Sáng nay 97, bây giờ 92.", "Sáng nay đo được 97, bây giờ đo được 92."}, {"Sáng 130/80.", "Sáng đo được 130/80."}, {"Đêm qua 330, đã tiêm insulin.", "Đêm qua đo được 330, đã tiêm insulin."}, {"Mạch sáng 60, chiều 72.", "Mạch sáng đo được 60, chiều đo được 72."},
@@ -1413,6 +1430,8 @@ public class FixedExpressionsTest {
             {"बेलुकाको औषधि खाना खाएपछि खुवाएँ।", "खुवाएँ=飲ませる"}, {"औषधि खाना खानुअघि खुवाउनुभयो?", "खुवाउनुभयो=飲ませる"}, {"औषधि पछि भात खुवाउनुहोस्।", ""}, {"औषधि दिएर खाना खुवाएँ।", ""},
             {"औषधि दिएपछि खाना अघि फलफूल खुवाउनुहोस्।", ""}, {"औषधि दिनुहोस् र खाना सँग फलफूल खुवाउनुहोस्।", ""}, {"औषधि र खानासँग रोटी खुवाउनुहोस्।", ""}, {"औषधिपछि खाना अघि सुप खुवाउनुहोस्।", ""}, {"औषधि र खाना सँगै खुवाउनुहोस्।", ""}, {"औषधि अनि खाना पछि खुवाएँ।", ""}, {"औषधि र दूध खाना पछि खुवाउनुहोस्।", ""}, {"औषधि र फलफूल खुवाएँ।", ""},
             {"औषधि खानामा मिसाएर खुवाउनुहोस्।", "खुवाउनुहोस्=飲ませる"}, {"औषधि खाना पछि मैले उहाँलाई खुवाएँ।", "खुवाएँ=飲ませる"},
+            {"औषधि खाना पछि पानीसँग खुवाउनुहोस्।", "खुवाउनुहोस्=飲ませる"}, {"औषधि खाना पछि मनतातो पानीसँग खुवाउनुहोस्।", "खुवाउनुहोस्=飲ませる"}, {"औषधि खाना पछि सधैं खुवाउनुहोस्।", "खुवाउनुहोस्=飲ませる"},
+            {"खाना पछि पानीसँग खुवाउनुहोस्।", ""}, {"औषधि खाना पछि पानी खुवाउनुहोस्।", ""}, {"औषधि खाना पछि पानीसँग रोटी खुवाउनुहोस्।", ""}, {"औषधि र खाना पछि पानीसँग खुवाउनुहोस्।", ""},
             {"औषधि खाना पछि केरा खुवाउनुहोस्।", ""}, {"औषधि खाना पछि खिचडी खुवाउनुहोस्।", ""}, {"औषधि तथा खाना पछि खुवाउनुहोस्।", ""}, {"औषधि नदिई खाना पछि उहाँलाई खुवाउनुहोस्।", ""}, {"औषधि बन्द गरेर खाना पछि खुवाउनुहोस्।", ""}, {"औषधि नर्सले खाना पछि खुवाउनुहोस्।", "खुवाउनुहोस्=飲ませる"},
             {"औषधि खाना खानुभन्दा पहिले खुवाउनुहोस्।", "खुवाउनुहोस्=飲ませる"}, {"औषधि खाना पहिले खुवाउनुहोस्।", "खुवाउनुहोस्=飲ませる"}, {"औषधि खाना भन्दा पहिले खुवाउनुहोस्।", "खुवाउनुहोस्=飲ませる"}, {"औषधि खाना पछि बिस्तारै खुवाउनुहोस्।", "खुवाउनुहोस्=飲ませる"},
             {"मलाई पनि सर्यो।", "सर्यो=うつる"}, {"म नयाँ घरमा सरेँ।", ""}, {"घर सर्यो।", ""}, {"अर्को बिरामीको औषधि दिएँ।", "अर्को=別の"}, {"अर्को बिरामी बोलाउनुहोस्।", ""}})
@@ -1469,6 +1488,8 @@ public class FixedExpressionsTest {
             {"Lâu rồi không gặp chị.", "Lâu rồi không gặp chị."}, {"Lâu rồi tôi không gặp anh.", "Lâu rồi tôi không gặp anh."}, {"Lâu rồi mới ăn phở.", "Lâu rồi mới ăn phở."}, {"Bao lâu rồi bà chưa tắm?", "Bà không tắm bao lâu rồi?"}, {"Mấy ngày rồi bác chưa đi ngoài ạ?", "Bác không đi ngoài mấy ngày rồi ạ?"},
             {"Bao lâu rồi bà ở đây?", "Bao lâu rồi bà ở đây?"}, {"Bao lâu rồi chú không gặp cháu nhỉ?", "Chú không gặp cháu bao lâu rồi nhỉ?"}, {"Con gái tôi mai mới về.", "Con gái tôi ngày mai sẽ về."}, {"Tuần sau mới mở cửa.", "Tuần sau sẽ mở cửa."}, {"Tuần sau bác sĩ mới đến.", "Tuần sau bác sĩ mới đến."}, {"Mai mới về.", "Mai mới về."},
             {"Bà ba ngày chưa đi ngoài.", "Ba ngày rồi bà chưa đi ngoài."}, {"Đến giờ bà vẫn chưa dậy.", "Đến bây giờ bà vẫn chưa dậy."}, {"Bà mới ngủ thôi.", "Bà vừa mới ngủ."}, {"Bà mới mua áo.", "Bà mới mua áo."},
+            // có ... đâu: it is not so (12-25); a question stays one
+            {"Bà có đau đâu.", "Bà không đau đâu."}, {"Tôi có muốn đi viện đâu.", "Tôi không muốn đi viện đâu."}, {"Một mình tôi có nâng nổi đâu.", "Một mình tôi không nâng nổi đâu."}, {"Có phải tại tôi đâu.", "Không phải tại tôi đâu."}, {"Tôi có làm vỡ đâu, nó tự rơi.", "Tôi không làm vỡ đâu, nó tự rơi."}, {"Mẹ tôi có khỏe đâu mà đi làm.", "Mẹ tôi không khỏe đâu mà đi làm."}, {"Ông có đau ở đâu không?", "Ông có đau ở đâu không?"}, {"Bà có đau đâu không ạ?", "Bà có đau đâu không ạ?"}, {"Chị có biết bà đi đâu?", "Chị có biết bà đi đâu?"}, {"Bà có đau đâu?", "Bà có đau đâu?"}, {"Tôi không có đau đâu.", "Tôi không có đau đâu."}, {"Đi ngoài mất nhiều tiền lắm.", "Đi ra ngoài mất nhiều tiền lắm."},
             {"Lâu không ạ?", "Lâu không ạ?"}, {"Lâu chưa chị?", "Lâu chưa?"}, {"Lâu không ra ngoài.", "Từ lâu không ra ngoài."}, {"Bà muốn đi ngoài chơi.", "Bà muốn đi ra ngoài chơi."}, {"Bà đi ngoài đó rồi.", "Bà đi ngoài đó rồi."}, {"Bà đi ngoài đó lỏng lắm.", "Bà đi ngoài đó lỏng lắm."}, {"Bà đi ngoài đó trong quần.", "Bà đi ngoài đó trong quần."}, {"Bà đi ngoài đó bẩn hết.", "Bà đi ngoài đó bẩn hết."}, {"Bà đi ngoài đó xong chưa?", "Bà đã đi ngoài đó xong chưa?"}, {"Bà không đi ngoài đó được.", "Bà không đi ngoài đó được."}, {"Ông đi ngoài đó chơi đi.", "Ông đi ra ngoài đó chơi đi."}, {"Bà muốn đi ngoài đó với cháu.", "Bà muốn đi ra ngoài đó với cháu."}, {"Đi ngoài kia lạnh lắm.", "Đi ra ngoài kia lạnh lắm."}, {"Bà đi ngoài kia, nhanh lên.", "Bà đi ra ngoài kia, nhanh lên."}, {"Đi ngoài đấy mà xem.", "Đi ra ngoài đấy mà xem."}, {"Cháu đi ngoài đó làm gì?", "Cháu đi ra ngoài đó làm gì?"}, {"Bà đi ngoài rồi đấy ạ.", "Bà đi ngoài rồi đấy ạ."}, {"Đừng đi ngoài đó, lạnh lắm.", "Đừng đi ra ngoài đó, lạnh lắm."}, {"Bà không ăn, bà chờ.", "Bà không ăn, bà chờ."}, {"Em bận chút, chị chờ nhé.", "Em bận chút, chị hãy chờ nhé."}})
             eq(SourceWords.vi(p[0]), p[1], "how long " + p[0]);
         // a short answer: already done, not "I will" (では、飲みます)

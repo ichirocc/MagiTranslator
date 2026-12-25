@@ -86,9 +86,10 @@ public final class KanjiNumber {
      *  and PLaMo took 13 s; 「50万」 read as 50 against ५ लाख. Two units together are one, too: 2億5千万 became 200005000万 */
     //magi.485: a bare 千 / 百 is a unit only before 万 / 億 (5万千葉 is 50000 and Chiba, 50万百合さん is a name); a kanji part after digits
     //belongs to the number when it has a unit of its own (2億五千万) and is not the start of a word (3万八千代さん, 5万三千代さん)
-    private static final String AMOUNT = "[0-9０-９]+(?:[.．][0-9０-９]+)?", KANJI_DIGIT = "[一二三四五六七八九]";
+    private static final String AMOUNT = "[0-9０-９]+(?:[.．][0-9０-９]+)?", KANJI_DIGIT = "[一二三四五六七八九]",
+            COUNTED = "(?=[円人名個枚本年日歳歩件回台冊食杯分])";   //what is counted after it: 1万千円, 3百六十五日
     private static final Pattern MIXED = Pattern.compile("(?<![0-9０-９.,．])(" + AMOUNT + "(?:[千百]?[億万]|[千百])"
-            + "(?:" + AMOUNT + "(?:[千百]?[億万]|[千百十])|(?:" + KANJI_DIGIT + "?[十百千][億万]|" + KANJI_DIGIT + "[億万十百千])(?![葉代鳥合貨屋里])(?:" + KANJI_DIGIT + "(?=[円人名個枚本]))?|百(?=[円人名個枚本]))*"
+            + "(?:" + AMOUNT + "(?:[千百]?[億万]|[千百十])|(?:" + KANJI_DIGIT + "?[十百千][億万]|" + KANJI_DIGIT + "[億万十百千])(?![葉代鳥合貨屋里])(?:" + KANJI_DIGIT + COUNTED + ")?|" + KANJI_DIGIT + "?[千百十](?=[一二三四五六七八九千百十]*" + COUNTED + ")(?:" + KANJI_DIGIT + COUNTED + ")?)*"
             + "[0-9０-９]*)(?![0-9０-９])");
 
     static String mixed(String t) {

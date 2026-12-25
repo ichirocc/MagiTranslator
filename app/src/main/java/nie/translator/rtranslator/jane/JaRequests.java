@@ -50,7 +50,7 @@ final class JaRequests {
     // 上着を脱いでもかまいません, 薬をやめても大丈夫です: read as "no need to take it off", "no need to stop"; with いいですよ right
     private static final Pattern MAY_TAKE_OFF = Patterns.of("(?<=(?:外し|はずし|脱い|ぬい|取っ|やめ|止め|中止し|仕事を休ん)[てで]も)(?<![歳年]を取っても)(?:(?:かまいません|構いません|かまわないです|構わないです|大丈夫です)よ?(?=ね?(?:[。！!]|$))"
             + "|(?:かまわない|構わない|大丈夫だ?)(?=よね?(?:[。！!]|$)))");
-    private static final Pattern STOP_IT = Patterns.of("(?<=薬|リハビリ)をやめても(?=いい)");
+    private static final Pattern STOP_IT = Patterns.of("(?<=薬|くすり|クスリ|リハビリ)をやめても(?=いい)");
     // 帰ってもいいです: you may go home; without よ read as "I may" (10 of 20). 休んでもいい, お風呂に入ってもいい alone came out broken
     private static final Pattern YOU_MAY = Patterns.of("(?<=(?:て|[んい]で)も)(?<!くても|とっても)いいです(?=[。！!]|$)"), SELF = Patterns.of("私|僕|俺|わたし|ぼく|自分");
     private static final Pattern REST = Patterns.of("((?:^|(?<=[。、！!？?\\s]|少し|ちょっと))休んでも|(?:^|(?<=[。！!？?\\s]))お風呂に入っても)いい(?:です)?(?=よ|ね|[。！!]|$)");
@@ -134,7 +134,7 @@ final class JaRequests {
     // 腰をひねらないようにしてください came out as "do not die", 右足に体重をかけないように as "hold it"; with other verbs (ぬらさない, 動かさない, 頭を打たない) it is right as it stands
     private static final Pattern SO_THAT_NOT = Patterns.of("(?<=(?:体重を(?:かけ|掛け)|を(?:ひねら|捻ら|はさま|挟ま|触ら|さわら|触れ|待たせ)))ないようにして(?=ください|下さい)");
     // 勝手に薬をやめないでください: "do not swallow the medicine as you like". Not 目薬, 塗り薬, 湿布薬: nobody drinks them
-    private static final Pattern QUIT = Patterns.of("(勝手に)?((?<![\\p{IsHan}りみけお])(?<!目の|塗る|貼る|ぬる|はる)お?薬を)(?:飲むのを)?(?:やめ|止め)(?=ないで|ては|ちゃ|ても|たら|ると)");
+    private static final Pattern QUIT = Patterns.of("(勝手に)?((?<![\\p{IsHan}りみけお])(?<!目の|塗る|貼る|ぬる|はる)お?(?:薬|くすり|クスリ)を)(?:飲むのを)?(?:やめ|止め)(?=ないで|ては|ちゃ|ても|たら|ると)");
 
     /** Nepali only (Vietnamese reads these right): what is left open or shut, 〜ないようにしてください, giving up a medicine. */
     // records: 「眠れない」と言われる, 帰りたいと言われる are what the resident says ("is said", "will say"). A wish or a complaint at the start of a sentence only: 主治医に電話し、「薬は飲ませないで」と言われる is the doctor, よく若いと言われる is passive
@@ -169,7 +169,7 @@ final class JaRequests {
         if (t.contains("と言われる")) t = SAID.matcher(t).replaceAll("$1とご本人が言っています");
         if (t.contains("てもらう")) t = HAVE_DONE.matcher(t).replaceAll("$1るように頼みます");
         if (t.contains("ないようにして")) t = SO_THAT_NOT.matcher(t).replaceAll("ないで");
-        return t.contains("薬を") ? QUIT.matcher(t).replaceAll(m -> (m.group(1) == null ? "" : "自分の判断で、") + m.group(2) + "飲むのをやめ") : t;
+        return t.contains("薬を") || t.contains("くすりを") || t.contains("クスリを") ? QUIT.matcher(t).replaceAll(m -> (m.group(1) == null ? "" : "自分の判断で、") + m.group(2) + "飲むのをやめ") : t;
     }
 
     // 立たないで待っていてください: "stand and wait" (Vietnamese), "wait without having put to stand" (Nepali); as two requests right in 13 of 13.

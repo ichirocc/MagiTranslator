@@ -185,6 +185,7 @@ public class Global extends Application {
             //settings that change speed or results, as key=value (an A/B comparison groups logs by this line);
             //only on/off and counts: no names, dictionary address or key
             android.content.SharedPreferences sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this);
+            new Thread(() -> nie.translator.rtranslator.plamo.PersonalModelCrypto.dropStaleKey(getFilesDir()), "personal-model-key").start();
             nie.translator.rtranslator.settings.AdoptedFlags.apply(sp);   //magi.182: A/B-adopted flags always on, retired ones held
             StringBuilder c = new StringBuilder("config");
             for (String k : new String[]{"cpuSplitLanes", "cpuAdaptiveShare", "cpuThreadBudget", "countingFix", "numberRepair", "jaBelowZero", "jaPhrases", "fixedTerms", "neRequests", "viWords", "ctcDigitFill", "plamoBusyNoExamples", "plamoOneExample", "parakeetValidLength", "ctcOneCharTail", "capPartJoin", "voiceQueueDropStale", "geluNeon", "npuEncoder", "npuStage1", "micNoiseSuppressor", "micVoiceRecognition", "micBeamform", "markRecognition", "parakeetJa", "parakeetNameBoost", "asrContextTerms", "parakeetTailPad", "parakeetParallel", "parakeetFirstDual", "dualGuard", "latencyGuards", "speculateAsr", "speculateStabilityLog", "parakeetNative", "parakeetShadowJa", "parakeetNe", "parakeetNeFirstDual", "vietAsr", "vietAsrFirstDual", "earlySourceBubble", "instantRow", "instantRowText", "plamoViDraft", "whisperReducedRam", "walkieTalkieAutoTTS", "isMicAutomatic",
@@ -200,7 +201,8 @@ public class Global extends Application {
             nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.init(this);
             nie.translator.rtranslator.voice_translation.neural_networks.voice.AiCoreGate.init(this);   //magi.229: power save state
             if (sp.getBoolean("geminiJaAsr", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare();
-            if (sp.getBoolean("geminiViAsr", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare("vi");
+            if (sp.getBoolean("geminiViAsr", true))   //on by default, as in preferences_advanced.xml
+                nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare("vi");
             if (sp.getBoolean("androidJaAsr", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.AndroidJaAsr.prepare(this);   //magi.183: ja-JP on the device
             if (sp.getBoolean("nanoJaNe", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.prepare();
             //magi.320: A/B evaluations (AbCompare): their Gemini models are loaded at start too

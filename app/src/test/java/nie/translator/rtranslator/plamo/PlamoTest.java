@@ -225,12 +225,14 @@ public class PlamoTest {
         File large = PlamoModels.file(dir, PlamoModels.Variant.LARGE);
         try (RandomAccessFile raf = new RandomAccessFile(large, "rw")) { raf.setLength(PlamoModels.Variant.LARGE.sizeBytes); }
         check(small.equals(PlamoModels.usable(dir, false)) && large.equals(PlamoModels.usable(dir, true)), "speech: chosen 0.8B, typed text: the 2B");
+        check(!PlamoModels.tellUnfit(dir, large) && PlamoModels.tellUnfit(dir, small), "an adapter that does not fit: told for 0.8B, not for 2B beside it");
         check(large.delete(), "2B removed");
         try (FileOutputStream o = new FileOutputStream(new File(PlamoModels.dir(dir), PlamoModels.ACCEPTED_FILE))) { o.write("2025-01-01".getBytes()); }
         check(!PlamoModels.isLicenseAccepted(dir), "acceptance of an older license text does not count");
         PlamoModels.revokeLicense(dir);
         check(PlamoModels.usable(dir) == null, "revoked: not usable");
         check(small.delete(), "cleanup");
+        check(PlamoModels.tellUnfit(dir, large), "told for 2B when it is the only one");
 
         // personal adapter import: GGUF only, atomic, removable
         check(PlamoModels.adapter(dir) == null, "no adapter at first");

@@ -34,7 +34,7 @@ import javax.crypto.spec.SecretKeySpec;
  *
  * The key is never logged or shown. It is deleted from the phone before decryption starts, so no outcome (installed,
  * no memory, a failed write, the app killed half way) leaves it behind; it waits in private files only while the
- * encrypted file is missing or was damaged. After a failure the encrypted file stays: loading the key again is enough.
+ * encrypted file is missing or was damaged, {@link #KEY_WAIT_MS} at most. After a failure the encrypted file stays: loading the key again is enough.
  */
 public final class PersonalModelCrypto {
     private PersonalModelCrypto() {}
@@ -51,6 +51,8 @@ public final class PersonalModelCrypto {
     static final String INSTALLED_VERSION = "personal_model.installed";
     static final String KEY_FILE = "personal_model.key";
     static final String PREV_SUFFIX = ".prev";
+    /** how long a key waits for its encrypted file: a day, then it is deleted (the user loads it again) */
+    static final long KEY_WAIT_MS = 24L * 60 * 60 * 1000;
 
     /** Known releases: VERSION, size of the .enc, SHA-256 of the .enc, size of the plaintext, SHA-256 of the plaintext. */
     static final String[][] KNOWN = {
@@ -201,6 +203,7 @@ public final class PersonalModelCrypto {
         File d = PlamoModels.dir(filesDir);
         File tmp = new File(d, PENDING_ENC + ".part");
         boolean stored = false;
+        dropStaleKey(filesDir);
         try {
             if (!d.isDirectory() && !d.mkdirs()) throw new IOException("cannot create " + d);
             copy(in, tmp, ENC_MAX_BYTES);
@@ -231,6 +234,20 @@ public final class PersonalModelCrypto {
             java.util.Arrays.fill(b, (byte) 0);
             if (!stored) deleteKey(filesDir);
         }
+    }
+
+    /** Deletes a key that has waited too long (only the key: the dictionaries and the models stay). Off the main thread: it waits for a running import. */
+    public static boolean dropStaleKey(File filesDir) {
+        return dropStaleKey(filesDir, System.currentTimeMillis());
+    }
+
+    static synchronized boolean dropStaleKey(File filesDir, long now) {
+        File k = keyFile(filesDir);
+        if (!k.isFile()) return false;
+        long age = now - k.lastModified();
+        if (age >= 0 && age < KEY_WAIT_MS) return false;   //negative: the clock was set back, the age is not known
+        deleteKey(filesDir);
+        return true;
     }
 
     /** Deletes the stored key and a half-written one. */

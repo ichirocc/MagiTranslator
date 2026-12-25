@@ -260,7 +260,8 @@
     <string name="plamo_adapter_imported">PLaMoの個人用アダプター（%1$d MB）を取り込みました。次の翻訳から日本語⇄ネパール語に使います。</string>
     <string name="personal_model_installed">本人用モデルを入れました（%1$s）。Built with PLaMo。次の翻訳から使います。</string>
     <string name="personal_model_need_key">本人用モデルを受け取りました。続けて鍵ファイルを読み込んでください。</string>
-    <string name="personal_model_need_file">鍵を受け取りました。続けて本人用モデル（.gguf.enc）を読み込んでください。</string>
+    <string name="personal_model_need_file">鍵を受け取りました。続けて本人用モデル（.gguf.enc）を読み込んでください。鍵は24時間たつと端末から消えます。</string>
+    <string name="personal_model_unfit">本人用モデルが今の翻訳モデルに合わないため、使っていません。設定の「名前と辞書」で、合うモデルを読み込んでください。</string>
     <string name="personal_model_wrong_key">鍵が合いません。</string>
     <string name="personal_model_corrupt">ファイルが壊れています。</string>
     <string name="personal_model_no_memory">メモリが足りません。今のモデルはそのままで、鍵は端末から消しました。ほかのアプリを閉じてから、鍵ファイルをもう一度読み込んでください。</string>

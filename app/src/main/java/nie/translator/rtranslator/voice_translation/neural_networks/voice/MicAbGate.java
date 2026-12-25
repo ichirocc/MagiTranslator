@@ -25,7 +25,9 @@ public final class MicAbGate {
     private final NoiseGate b;
     private int voiceReads, aVoice, bVoice, quietReads, aQuiet, bQuiet, denoisedReads;
     private double aThrMax, bThrMax, aCapMin = Double.POSITIVE_INFINITY;
-    private long since = 0;
+    /** BUG-27: a longer time between two reads is a pause (no recording), not listening */
+    static final long MAX_READ_GAP_MS = 1000;
+    private long lastRead = 0, activeMs = 0;
 
     private MicAbGate(double ratio) { b = new NoiseGate(ratio, B_MAX_THRESHOLD); }
 
@@ -42,7 +44,8 @@ public final class MicAbGate {
      */
     public void read(double level, boolean voiceHeard, boolean aNear, NoiseGate a, boolean observeVoice, boolean denoised) {
         long now = android.os.SystemClock.elapsedRealtime();
-        if (since == 0) since = now;
+        if (lastRead != 0 && now - lastRead <= MAX_READ_GAP_MS) activeMs += now - lastRead;
+        lastRead = now;
         boolean bNear = b.isNear(level);
         if (voiceHeard) { voiceReads++; if (aNear) aVoice++; if (bNear) bVoice++; }
         else { quietReads++; if (aNear) aQuiet++; if (bNear) bQuiet++; }
@@ -51,10 +54,10 @@ public final class MicAbGate {
         aCapMin = Math.min(aCapMin, a.maxThreshold());
         if (denoised) denoisedReads++;
         if (observeVoice) b.observe(level, voiceHeard); else b.observe(level);
-        if (now - since >= REPORT_MS) report(now);
+        if (activeMs >= REPORT_MS) report();
     }
 
-    private void report(long now) {
+    private void report() {
         if (voiceReads > 0 || aQuiet > 0 || bQuiet > 0)
             Log.i("mic_ab", "gate voice_reads=" + voiceReads + " A=" + aVoice + " B=" + bVoice
                     + " quiet_reads=" + quietReads + " A_near=" + aQuiet + " B_near=" + bQuiet
@@ -62,16 +65,16 @@ public final class MicAbGate {
                     + " background=" + Math.round(b.background())
                     + " A_cap=" + (Double.isInfinite(aCapMin) ? "none" : String.valueOf(Math.round(aCapMin)))
                     + " levels=" + (denoisedReads == 0 ? "raw" : denoisedReads == voiceReads + quietReads ? "denoised" : "mixed")
-                    + " ms=" + (now - since));
+                    + " ms=" + activeMs);
         clearCounts();
-        since = now;
     }
 
     private void clearCounts() {
         voiceReads = aVoice = bVoice = quietReads = aQuiet = bQuiet = denoisedReads = 0;
         aThrMax = bThrMax = 0;
         aCapMin = Double.POSITIVE_INFINITY;
+        activeMs = 0;
     }
 
-    public void reset() { b.reset(); since = 0; clearCounts(); }
+    public void reset() { b.reset(); lastRead = 0; clearCounts(); }
 }
