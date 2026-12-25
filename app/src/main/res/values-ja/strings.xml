@@ -540,6 +540,10 @@
     <string name="camera_not_available">カメラを開けませんでした。</string>
     <string name="camera_from_camera">カメラで撮る</string>
     <string name="camera_from_saved">保存した画像から選ぶ</string>
+    <string name="camera_from_file">ファイルから選ぶ</string>
+    <string name="camera_from_paste">コピーした画像を貼り付け</string>
+    <string name="camera_shared_note">送られた画像の日本語を読んで訳します。訳す言語を選んでください。</string>
+    <string name="camera_share_label">日本語の画像を訳す</string>
     <string name="camera_picker_not_available">画像の一覧を開けませんでした。</string>
     <string name="photo_fix_searching">読み間違いを探しています…</string>
     <string name="photo_fix_offers">読み間違いかも %1$d件</string>

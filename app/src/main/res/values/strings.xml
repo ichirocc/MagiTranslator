@@ -603,6 +603,10 @@
     <string name="camera_not_available">The camera could not be opened.</string>
     <string name="camera_from_camera">Take a photo</string>
     <string name="camera_from_saved">Choose a saved picture</string>
+    <string name="camera_from_file">Choose a file</string>
+    <string name="camera_from_paste">Paste the copied picture</string>
+    <string name="camera_shared_note">Reads the Japanese in the picture you sent and translates it. Choose the language to translate into.</string>
+    <string name="camera_share_label">Translate Japanese in a picture</string>
     <string name="camera_picker_not_available">The pictures could not be opened.</string>
     <string name="photo_fix_searching">Looking for misread characters…</string>
     <string name="photo_fix_offers">Maybe misread: %1$d</string>
