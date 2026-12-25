@@ -578,7 +578,7 @@
     <string name="photo_fix_searching">読み間違いを探しています…</string>
     <string name="photo_fix_offers">読み間違いかも %1$d件</string>
     <string name="photo_overlay_show">訳を写真で見る</string>
-    <string name="photo_overlay_switch">タップで、訳と元の写真を切り替えます</string>
+    <string name="photo_overlay_switch">タップで、訳と元の写真を切り替えます。2 本の指で拡大できます</string>
     <string name="preference_title_photo_overlay">訳を写真に重ねる</string>
     <string name="preference_description_photo_overlay">カメラ翻訳：訳した行を、元の字があった場所に、入る大きさで描きます。入らない行は元の字のまま橙の枠を付けます。訳の全文は下の文字のままです</string>
     <string name="photo_fix_none">読み間違いの候補はありません</string>

@@ -641,7 +641,7 @@
     <string name="photo_fix_searching">Looking for misread characters…</string>
     <string name="photo_fix_offers">Maybe misread: %1$d</string>
     <string name="photo_overlay_show">See the translation on the photo</string>
-    <string name="photo_overlay_switch">Tap to switch between the translation and the photo as it was</string>
+    <string name="photo_overlay_switch">Tap to switch between the translation and the photo as it was. Enlarge with two fingers</string>
     <string name="preference_title_photo_overlay">Draw the translation onto the photo</string>
     <string name="preference_description_photo_overlay">Camera translation: each translated line is drawn where its words were, as large as fits. A line that does not fit keeps its words and gets an orange frame; the whole translation stays in the text below</string>
     <string name="photo_fix_none">No likely misreadings found</string>

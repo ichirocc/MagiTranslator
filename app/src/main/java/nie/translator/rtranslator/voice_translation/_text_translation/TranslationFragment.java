@@ -304,7 +304,7 @@ public class TranslationFragment extends Fragment {
                 }
                 //an empty field does nothing (it used to fill in and translate a fixed English test sentence)
                 if(!text.trim().isEmpty()) {
-                    dropPhoto();
+                    if (!isPhotoText()) dropPhoto();   //the text of the photo again, perhaps corrected by hand: its translation goes back onto it
                     startTranslation(text);
                 }
             }
@@ -997,6 +997,12 @@ public class TranslationFragment extends Fragment {
         super.onDestroyView();
     }
 
+    /** The field still holds the text of the photo shown, as read or corrected, not emptied or replaced as a whole. */
+    private boolean isPhotoText() {
+        return photoShown != null && !photoReading && global.getTranslator().isInputFromPhoto()
+                && "ja".equals(global.getFirstTextLanguage(true).getLanguage());
+    }
+
     /** A photo being read or waiting is given up: the user went on with something else. */
     private void dropPhoto() {
         photoShown = null;
@@ -1056,13 +1062,12 @@ public class TranslationFragment extends Fragment {
         overlay = null;
     }
 
-    /** The photo with the translation, full screen; a tap shows the photo as it was, and again the translation. */
+    /** The photo with the translation, full screen; two fingers enlarge it; a tap shows the photo as it was, and again the translation. */
     private void showOverlay() {
         final PhotoReader.Photo photo = photoShown;
         if (overlay == null || photo == null || photo.jpeg == null || activity == null || !isAdded()) return;
         final android.app.Dialog dialog = new android.app.Dialog(activity, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
-        final android.widget.ImageView image = new android.widget.ImageView(activity);
-        image.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        final nie.translator.rtranslator.tools.gui.ZoomImageView image = new nie.translator.rtranslator.tools.gui.ZoomImageView(activity);
         image.setBackgroundColor(0xFF000000);
         image.setImageBitmap(overlay);
         image.setContentDescription(getString(R.string.photo_overlay_switch));
