@@ -58,11 +58,22 @@ public final class KanjiNumber {
 
     //magi.336: a body temperature only (34-42 度): もう1度5分後に is "once more, 5 minutes later", not 1.5度
     private static final Pattern TEMP_BU = Pattern.compile("(?<![0-9])(3[4-9]|4[0-2])度(\\d)分");
-    private static final Pattern WARI = Pattern.compile("(\\d+)割(?![引増合りか])");
+    // か: 時間を割かれる; 8割から is a share
+    private static final String WARI_END = "割(?![引増合り]|か(?!ら))";
+    private static final Pattern WARI = Pattern.compile("(\\d+)" + WARI_END);
+    // 3-10割, 3割～8割, 3から8割: both ends are shares ("3-100%" reads as almost nothing to all of it); 3、4割, too
+    private static final Pattern WARI_RANGE = Pattern.compile("(?<![\\d/:.,．，])(\\d|10)(割?)([-－‐–—−ー~～〜、]|から)(\\d|10)" + WARI_END);
 
     /** The same value as Nepali writes it: 38度2分 -> 38.2度 (body temperature), 8割 -> 80%. */
     private static String sameValue(String t) {
         t = TEMP_BU.matcher(t).replaceAll("$1.$2度");
+        t = WARI_RANGE.matcher(t).replaceAll(m -> {
+            int a = Integer.parseInt(m.group(1)), b = Integer.parseInt(m.group(4));
+            String to = m.group(3), from = a * 10 + "";
+            //2、3割 is about two or three; 居室1、8割 is a room and a share, 8割、10割 two shares
+            if (to.equals("、") && (b != a + 1 || !m.group(2).isEmpty())) return m.group();
+            return from + (to.equals("から") ? "%から" : to.equals("、") ? "、" : "-") + b * 10 + "%";
+        });
         Matcher m = WARI.matcher(t);
         StringBuffer sb = new StringBuffer();
         while (m.find()) m.appendReplacement(sb, Long.parseLong(m.group(1)) * 10 + "%");

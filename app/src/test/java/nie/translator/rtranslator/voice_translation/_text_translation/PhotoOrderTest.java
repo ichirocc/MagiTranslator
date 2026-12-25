@@ -159,6 +159,23 @@ public class PhotoOrderTest {
                 box(8, "17:00", 156, 244, 207, 262), box(9, "夕食後に呼ばれる。", 245, 244, 731, 264), box(9, "袋を見せられる。", 245, 262, 731, 282),
                 box(9, "自分で渡す。", 244, 282, 669, 302));
         eq(text(PhotoOrder.order(program)), text(program), "a record table whose long cell runs on into the next row keeps its rows");
+        //a list of two columns (name and room) beside running text: its lines are beside some line of the text only by chance
+        List<PhotoMarks.Row> beside = new ArrayList<>();
+        String[] names = {"青木", "森田", "加納", "井出", "早川", "例田", "見本", "架空"};
+        String[][] parts = {{"起床時から顔が赤く検温する", "。ナースへ報告して様子を見", "る。水分は飲まれた。"}, {"冷却を中止する。吸引は行わず", "に様子を見ることになった。"},
+                {"むせはなかったが時間がかかる", "ため半分ほどで終わりにした", "。口の中を確かめて休まれ", "る。"}};
+        StringBuilder words = new StringBuilder();
+        for (int i = 0; i < 8; i++) {
+            beside.add(row(2 * i, names[i], 0, i * 60));
+            beside.add(row(2 * i + 1, "10" + (i + 1), 150, i * 60));
+        }
+        for (int p = 0, top = 0; p < 3; top += parts[p].length * 36 + 39, p++)
+            for (int i = 0; i < parts[p].length; i++) {
+                beside.add(row(20 + p, parts[p][i], 480, top + i * 36));
+                words.append(parts[p][i]);
+            }
+        beside.sort((a, b) -> a.line.top != b.line.top ? Integer.compare(a.line.top, b.line.top) : Integer.compare(a.line.left, b.line.left));
+        eq(text(PhotoOrder.order(beside)).replace("/", "").contains(words), true, "a list of two columns is not read into the text beside it");
         //vertical writing in two tiers; the recogniser joined each upper column with the one below it
         List<PhotoMarks.Row> tiers = Arrays.asList(
                 column(0, "市内の介_染症に備", 300, 0), column(0, "二十四日_が開かれ", 250, 0), column(1, "施設長は_切だと話", 100, 0), column(1, "の体調の_次回は一", 50, 0));

@@ -273,6 +273,9 @@ final class PhotoOrder {
         return n * 2 > side.size();
     }
 
+    /** Running text has a line within 0.6 of a line of any height: beside its lines only this near counts, or a list of two columns is read into it. */
+    private static final double LINE_NEAR = 0.3;
+
     /**
      * A unit of {@code other} begins at the height of {@code a}; with {@code lines} any line of it does, as in a long cell
      * that runs on into the next row of a table when the rule between the rows is thinner than the gap between lines.
@@ -284,7 +287,7 @@ final class PhotoOrder {
                 continue;
             }
             for (Placed r : b.rows)
-                if (Math.abs(a.top - r.top) < near * Math.max(a.lineHeight(), r.height())) return true;
+                if (Math.abs(a.top - r.top) < Math.min(near, LINE_NEAR) * Math.max(a.lineHeight(), r.height())) return true;
         }
         return false;
     }
