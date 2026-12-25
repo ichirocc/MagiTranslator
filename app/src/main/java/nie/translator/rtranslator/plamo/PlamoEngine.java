@@ -148,6 +148,24 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     }
 
     /**
+     * magi.488 (SpeedBench): one call on {@code n} threads whatever the engine was opened with; the next calls run as
+     * before. Returns {@link #lastStats()}, or null when speech recognition ran beside it (fewer threads were used).
+     */
+    public synchronized long[] measure(int slot, String prompt, int maxTokens, int n, String... stops) throws IOException {
+        int kept = threads;
+        boolean before = contended;
+        threads = Math.max(1, n);
+        contended = false;
+        try {
+            complete(slot, prompt, maxTokens, stops);
+            return contended ? null : lastStats();
+        } finally {
+            threads = kept;
+            contended |= before;
+        }
+    }
+
+    /**
      * magi.317: where a loop at the end of {@code t} starts to repeat: the last complete words are one group of 1-4
      * words three times in a row (punctuation ignored). Returns the index after the first copy (the text to keep),
      * or -1. A word still being written (no space after it) is not counted.

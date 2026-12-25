@@ -364,6 +364,11 @@
         android:title="@string/settings_section_cpu"
         android:layout="@layout/preference_category_magi"
         app:iconSpaceReserved="false">
+        <androidx.preference.Preference
+            android:key="speedBench"
+            android:title="@string/preference_title_speed_bench"
+            android:summary="@string/preference_description_speed_bench"
+            app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="cpuThreadBudget"
             android:defaultValue="false"
