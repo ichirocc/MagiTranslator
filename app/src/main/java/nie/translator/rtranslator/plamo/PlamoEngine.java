@@ -148,6 +148,28 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     }
 
     /**
+     * Another wording (jane.Alternatives): the text drawn at {@code temperature} with {@code seed} instead of the most
+     * likely one; the calls after it are ordinary again. An engine library without it answers as {@link #complete}.
+     */
+    public synchronized String draw(int slot, String prompt, int maxTokens, float temperature, long seed, String... stops) throws IOException {
+        if (handle == 0) throw new IOException("engine closed");
+        try { nativeSetSampling(handle, temperature, seed); } catch (UnsatisfiedLinkError e) { return complete(slot, prompt, maxTokens, stops); }
+        try {
+            return complete(slot, prompt, maxTokens, stops);
+        } finally {
+            nativeSetSampling(handle, 0, 0);
+        }
+    }
+
+    /** The mean log probability of {@code text} after {@code prompt}, or NaN (too long, not known). The slot's prefix cache is lost. */
+    public synchronized float score(int slot, String prompt, String text) throws IOException {
+        if (handle == 0) throw new IOException("engine closed");
+        try {
+            return nativeScore(handle, slot, prompt.getBytes(StandardCharsets.UTF_8), text.getBytes(StandardCharsets.UTF_8));
+        } catch (UnsatisfiedLinkError e) { return Float.NaN; }
+    }
+
+    /**
      * magi.488 (SpeedBench): one call on {@code n} threads whatever the engine was opened with; the next calls run as
      * before. Returns {@link #lastStats()}, or null when speech recognition ran beside it (fewer threads were used).
      */
@@ -309,5 +331,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     private static native long[] nativeLastStats(long handle);
     private static native boolean nativeSetDatastore(long handle, int slot, String[] texts);
     private static native boolean nativeSetAdapter(long handle, String path, float scale);
+    private static native void nativeSetSampling(long handle, float temperature, long seed);
+    private static native float nativeScore(long handle, int slot, byte[] prompt, byte[] text);
     private static native void nativeFree(long handle);
 }

@@ -83,6 +83,23 @@ pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeC
     }
 }
 
+/// Engine::set_sampling: the next calls draw their tokens (temperature > 0) or are greedy again (0).
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeSetSampling(_: JNIEnv, _: JClass, handle: jlong, temperature: jfloat, seed: jlong) {
+    if handle == 0 { return; }
+    if let Ok(eh) = crate::handles::get::<Engine>(handle) { crate::handles::lock(&eh).set_sampling(temperature, seed as u64); }
+}
+
+/// Engine::score; NaN on error.
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeScore(env: JNIEnv, _: JClass, handle: jlong, slot: jint, prompt: JByteArray, text: JByteArray) -> jfloat {
+    if handle == 0 { return f32::NAN; }
+    let Ok(eh) = crate::handles::get::<Engine>(handle) else { return f32::NAN };
+    let (Ok(p), Ok(t)) = (env.convert_byte_array(&prompt), env.convert_byte_array(&text)) else { return f32::NAN };
+    let mut e = crate::handles::lock(&eh);
+    catch_unwind(AssertUnwindSafe(|| e.score(slot.max(0) as usize, &String::from_utf8_lossy(&p), &String::from_utf8_lossy(&t)))).ok().flatten().unwrap_or(f32::NAN)
+}
+
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeSetAdapter(mut env: JNIEnv, _: JClass, handle: jlong, path: JString, scale: jfloat) -> jboolean {
     if handle == 0 { return JNI_FALSE; }

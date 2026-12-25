@@ -81,7 +81,7 @@ public final class Traps {
         if (JA_ITCH.matcher(ja).find() && !JA_PAIN.matcher(ja).find() && NE_PAIN.matcher(ne).find() && !NE_ITCH.matcher(ne).find()) return true;
         if (JA_CAUSATIVE.matcher(ja).find() && NE_SELF_EAT.matcher(ne).find() && !NE_CAUSATIVE.matcher(ne).find()) return true;
         if (JA_EYE_DROPS.matcher(ja).find() && (!NE_EYE.matcher(ne).find() || NE_ORAL.matcher(ne).find())) return true;
-        if (JA_INSULIN.matcher(ja).find() && (NE_BY_MOUTH.matcher(ne).find() || !JA_MEAL.matcher(ja).find() && NE_EATEN.matcher(ne).find())) return true;
+        if (JA_INSULIN.matcher(ja).find() && (NE_BY_MOUTH.matcher(ne).find() || NE_INSULIN_EATEN.matcher(ne).find() || !JA_MEAL.matcher(ja).find() && NE_EATEN.matcher(ne).find())) return true;
         return JA_BREAK.matcher(ja).find() && !JA_DAY_OFF.matcher(ja).find() && NE_DAY_OFF.matcher(ne).find();
     }
 
@@ -89,7 +89,9 @@ public final class Traps {
     private static final Pattern JA_INSULIN = Patterns.of("インスリン|インシュリン");
     private static final Pattern NE_BY_MOUTH = Patterns.of("खुरा(?!क)");
     private static final Pattern JA_MEAL = Patterns.of("食|飲|ご飯|ごはん|おやつ|薬");
-    private static final Pattern NE_EATEN = Patterns.of("खुवा|पिला|(?<![\\u0900-\\u0963])(?:खान|खाए|खाने|पिउ|पिए|निल)");
+    private static final Pattern NE_EATEN = Patterns.of("खुवा|पिला|(?<![\\u0900-\\u0963])(?:खान|खाए|खाने|पिउ|पिए|निल|सेवन)");
+    /** the verb right after the insulin and its dose: wrong whatever else is said (खाना खानुअघि ६ एकाइ इन्सुलिन सेवन गर्नुहोस्) */
+    private static final Pattern NE_INSULIN_EATEN = Patterns.of("इन्सुलिन(?:\\s+(?:[0-9०-९]{1,3}|एकाइ|युनिट|पनि|अझै|त)){0,3}\\s+(?:सेवन|खुवा|पिला|खान(?!ा)|खाए|पिउ|पिए|निल)");
 
     // 目薬 / 点眼 (eye drops): the Nepali must say "eye" (आँखा) and not an oral-medicine verb. Device, 2026-12-02:
     // 目薬を一つずつしてください -> आईडिप ... लिनुहोस् (a made-up "eye drop" and "take it", read as swallowing)

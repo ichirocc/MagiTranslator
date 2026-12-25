@@ -32,6 +32,12 @@
         android:dialogMessage="@string/preference_dialog_asr_replacements"
         app:iconSpaceReserved="false" />
     <androidx.preference.SwitchPreference
+        android:key="jaTone"
+        android:defaultValue="true"
+        android:title="@string/preference_title_ja_tone"
+        android:summary="@string/preference_description_ja_tone"
+        app:iconSpaceReserved="false" />
+    <androidx.preference.SwitchPreference
         android:key="userGlossary"
         android:defaultValue="true"
         android:title="@string/preference_title_user_glossary"
