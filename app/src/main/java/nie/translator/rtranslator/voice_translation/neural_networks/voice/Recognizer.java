@@ -3510,6 +3510,85 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     // ===== MagiTranslator: memory pressure (spec v2 part 11) =====
+    // ===== magi.488: speed measurement (tools.SpeedBench) =====
+    /** the languages whose own model is downloaded and on: those are measured (Whisper is not) */
+    public java.util.List<String> speedLanguages() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (ParakeetJa.enabled(global)) out.add("ja");
+        if (ParakeetNe.enabled(global)) out.add("ne");
+        if (VietAsr.enabled(global)) out.add("vi");
+        return out;
+    }
+
+    /**
+     * {@code pcm} recognised by the model of {@code lang} on {@code threads} threads (0: as the settings say), in turn on
+     * the recognizer's own thread; the text is thrown away. null when a part of a conversation waits or came meanwhile,
+     * the model cannot be loaded, or this recognizer was destroyed. Not on the main thread.
+     */
+    @Nullable
+    public nie.translator.rtranslator.tools.SpeedBench.Run measureSpeed(String lang, float[] pcm, int threads) {
+        java.util.concurrent.FutureTask<nie.translator.rtranslator.tools.SpeedBench.Run> run = new java.util.concurrent.FutureTask<>(() -> {
+            synchronized (lock) {
+                if (destroyed || handedIn.get() > 0 || recognizing) return null;
+                if (!("ja".equals(lang) ? ensureParakeet() : "ne".equals(lang) ? ensureParakeetNe() : ensureVietAsr())) return null;
+                if (nie.translator.rtranslator.plamo.PlamoEngine.generating) return null;   //a translation on the same cores
+                boolean set = threads > 0 && nie.translator.rtranslator.tools.CpuSplit.measure(threads);
+                if (threads > 0 && !set) return null;
+                try {
+                    long t0 = System.nanoTime();
+                    double enc;
+                    if ("vi".equals(lang)) {
+                        VietAsr.Result r = vietAsr.transcribe(pcm);
+                        if (r == null) return null;
+                        enc = r.encMs;
+                        vietAsrUsedAt = SystemClock.elapsedRealtime();
+                    } else {
+                        ParakeetJa.Result r = ("ja".equals(lang) ? parakeet : parakeetNe).transcribeTail(pcm, ParakeetJa.tailPad(global), ParakeetJa.validLength(global));
+                        if (r == null) return null;
+                        enc = r.encMs;
+                        if ("ja".equals(lang)) parakeetUsedAt = SystemClock.elapsedRealtime(); else parakeetNeUsedAt = SystemClock.elapsedRealtime();
+                    }
+                    double all = (System.nanoTime() - t0) / 1e6;
+                    if (handedIn.get() > 0 || nie.translator.rtranslator.plamo.PlamoEngine.generating) return null;
+                    return new nie.translator.rtranslator.tools.SpeedBench.Run(threads, 0, enc, Math.max(0, all - enc), 0);
+                } finally {
+                    if (set) nie.translator.rtranslator.tools.CpuSplit.measured();
+                }
+            }
+        });
+        if (!enqueue(run)) return null;
+        try {
+            return run.get(60, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException e) {
+            android.util.Log.w("speed_bench", "recognition run failed: " + e);
+        }
+        run.cancel(false);
+        return null;
+    }
+
+    /** gives back the memory of the models that were loaded only to be measured ({@code before}: the ones loaded before) */
+    public void speedDone(java.util.List<String> before) {
+        enqueue(() -> {
+            synchronized (lock) {
+                if (recognizing || !dataToRecognize.isEmpty()) return;   //in use: released when idle, as always
+                if (parakeet != null && !before.contains("ja")) { parakeet.close(); parakeet = null; parakeetTried = false; }
+                if (!before.contains("ne") && parakeetNe != null) { closeParakeetNe("measured"); parakeetNeTried = false; }
+                if (!before.contains("vi")) closeVietAsr("measured");
+            }
+        });
+    }
+
+    /** the languages whose own model is in memory now (a racy read: only what is given back after measuring hangs on it) */
+    public java.util.List<String> speedLoaded() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (parakeet != null) out.add("ja");
+        if (parakeetNe != null) out.add("ne");
+        if (vietAsr != null) out.add("vi");
+        return out;
+    }
+
     /**
      * Closes the optional Nepali Whisper sessions when nothing is being recognised; ensureNeModel() reloads them
      * on the next Nepali utterance. The base model stays loaded (it serves every language). Never waits.

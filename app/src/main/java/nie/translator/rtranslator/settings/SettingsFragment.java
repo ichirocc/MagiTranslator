@@ -389,6 +389,8 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                 return true;
             });
         }
+        Preference speedBench = findPreference("speedBench");   //magi.488
+        if (speedBench != null) speedBench.setOnPreferenceClickListener(preference -> { SpeedBenchDialog.show(this); return true; });
         Preference openLicenses = findPreference("openLicenses");
         if (openLicenses != null) openLicenses.setOnPreferenceClickListener(preference -> { showLicenses(); return true; });
         Preference exitApp = findPreference("exitApp");

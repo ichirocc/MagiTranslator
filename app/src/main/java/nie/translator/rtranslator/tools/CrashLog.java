@@ -93,6 +93,8 @@ public final class CrashLog {
         } else {
             sb.append("(記録なし)\n");
         }
+        String speed = speedResults(context);
+        if (!speed.isEmpty()) sb.append("\n=== 速さの測定（新しい順） ===\n").append(speed);
         sb.append("\n=== 最近のログ ===\n");
         if (RING.size() > 0) {
             sb.append(RING.dump());
@@ -176,6 +178,27 @@ public final class CrashLog {
         }
     }
 
+    /** magi.488: the last speed measurements (SpeedBench), kept past a restart; "" without any */
+    private static final String SPEED_FILE = "speed_bench.txt";
+
+    public static synchronized String speedResults(Context context) {
+        File f = new File(context.getFilesDir(), SPEED_FILE);
+        try {
+            return f.isFile() ? new String(java.nio.file.Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8) : "";
+        } catch (java.io.IOException e) {
+            return "";
+        }
+    }
+
+    public static synchronized void keepSpeedResult(Context context, String result) {
+        try {
+            java.nio.file.Files.write(new File(context.getFilesDir(), SPEED_FILE).toPath(),
+                    SpeedBench.kept(speedResults(context), result, 5).getBytes(StandardCharsets.UTF_8));
+        } catch (java.io.IOException e) {
+            android.util.Log.w(SpeedBench.TAG, "result not kept: " + e.getClass().getSimpleName());
+        }
+    }
+
     public static void clear(Context context) {
         //noinspection ResultOfMethodCallIgnored
         new File(context.getFilesDir(), FILE).delete();
@@ -184,11 +207,13 @@ public final class CrashLog {
     /** Settings, the log screen: the crash record and the recent lines (the saved audio is deleted by AudioDump) */
     public static void clearAll(Context context) {
         clear(context);
+        //noinspection ResultOfMethodCallIgnored
+        new File(context.getFilesDir(), SPEED_FILE).delete();
         RING.clear();
         ConversationLog.clear();
     }
 
-    private static String version(Context context) {
+    public static String version(Context context) {
         try {
             return context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;
         } catch (Exception e) {

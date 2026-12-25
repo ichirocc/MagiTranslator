@@ -351,6 +351,17 @@
     <string name="preference_description_scene_log">Loudness and a guess of the place are written to the log as numbers only. No audio is saved</string>
     <string name="preference_title_save_audio">Save the spoken audio</string>
     <string name="preference_description_save_audio">Recordings stay in Download/MagiTranslator (the newest 500 files, 20 MB). Turn it on only to investigate</string>
+    <string name="preference_title_speed_bench">Speed measurement</string>
+    <string name="preference_description_speed_bench">Measures translation and recognition with each number of threads and keeps the result (a few minutes)</string>
+    <string name="speed_bench_about">Measures how fast translation and recognition run with each number of CPU threads. It takes a few minutes.\n\n- Stop the conversation microphone first\n- Stay on this screen while it runs\n- A hot or charging phone can be slower than usual\n\nTwo made-up sentences (Japanese to Nepali) and 5 seconds of made-up sound are used, no conversation or recording. No setting is changed.</string>
+    <string name="speed_bench_last">Last result</string>
+    <string name="speed_bench_start">Measure</string>
+    <string name="speed_bench_stop">Stop</string>
+    <string name="speed_bench_preparing">Getting ready…</string>
+    <string name="speed_bench_translation">Measuring translation (%1$d / %2$d)</string>
+    <string name="speed_bench_recognition">Measuring recognition (%1$s) (%2$d / %3$d)</string>
+    <string name="speed_bench_busy">Stopped before the end: a conversation or another translation is running, or memory is short. Stop the microphone and try again.</string>
+    <string name="speed_bench_nothing">There is no model to measure. Try again once the models have loaded.</string>
     <string name="preference_title_cpu_cores">CPU cores used (trial)</string>
     <string name="preference_title_cpu_threads">Compute threads (trial)</string>
     <string name="preference_title_cpu_decoder_threads">Threads per token (trial)</string>
