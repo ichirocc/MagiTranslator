@@ -182,6 +182,7 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoOrder.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoFit.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoPaint.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoStrip.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoLinesTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/TextPartsTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoFixTest.java \
@@ -190,6 +191,7 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoOrderTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoFitTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoPaintTest.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoStripTest.java \
             app/src/main/java/nie/translator/rtranslator/tools/gui/FontScale.java \
             app/src/test/java/nie/translator/rtranslator/tools/gui/FontScaleTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/StartRoute.java \
@@ -266,6 +268,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoOrderTest   # a photo read in order: tables row by row, a side panel apart, vertical tiers
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoFitTest   # a translation put in the place of the words on a photo: kept, smaller, wrapped, cut
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoPaintTest   # the words on a photo covered with their background, ruled lines kept
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoStripTest   # a tilted line covered along its slant, the lines beside it kept
           java -cp /tmp/jtng nie.translator.rtranslator.tools.gui.FontScaleTest   # text size setting
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.StartRouteTest   # magi.417: launch vs return, what Back does, when the listening service may start, microphone permission
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.tools.gui.messages.RowTapTest   # magi.417: one tap on a finished row opens the full screen

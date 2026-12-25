@@ -50,12 +50,12 @@ final class PhotoFit {
      * that does not fit is not drawn on the photo ({@link PhotoDraw}), so a cut "do not ..." never reads as "do ...".
      */
     static Fit fit(String text, float width, float height, float wordHeight, Measure m) {
-        text = text.trim();
+        text = text.trim().replace("\r\n", "\n").replace('\r', '\n');
         float top = Math.min(wordHeight, height);
         float least = SMALLEST * wordHeight;
         if (text.isEmpty() || width <= 0 || height <= 0) return new Fit(top, Collections.<String>emptyList(), false);
         // one line: the width decides the size
-        if (top >= least - 1e-3f) {
+        if (top >= least - 1e-3f && text.indexOf('\n') < 0) {
             float one = Math.min(top, top * width / Math.max(1e-3f, m.width(text, top)));
             if (one >= least - 1e-3f && m.width(text, one) <= width + 0.5f) return new Fit(one, Collections.singletonList(text), false);
         }
@@ -102,7 +102,7 @@ final class PhotoFit {
                 continue;
             }
             String t = texts.get(i).trim();
-            List<String> lines = m.width(t, size) <= widths[i] + 0.5f ? Collections.singletonList(t) : wrap(t, widths[i], size, m);
+            List<String> lines = t.indexOf('\n') < 0 && m.width(t, size) <= widths[i] + 0.5f ? Collections.singletonList(t) : wrap(t, widths[i], size, m);
             out.add(lines != null && tall(lines.size(), size) <= heights[i] + 0.5f ? new Fit(size, lines, false) : f);
         }
         return out;
@@ -124,6 +124,17 @@ final class PhotoFit {
     }
 
     private static List<String> lines(String text, float width, float size, Measure m, boolean loose) {
+        if (text.indexOf('\n') >= 0) {
+            //a line break of the translation starts a new line; each part is wrapped on its own
+            List<String> all = new ArrayList<>();
+            for (String part : text.split("\\s*\n\\s*")) {
+                if (part.trim().isEmpty()) continue;
+                List<String> lines = lines(part.trim(), width, size, m, loose);
+                if (lines == null) return null;
+                all.addAll(lines);
+            }
+            return all;
+        }
         List<String> lines = new ArrayList<>();
         if (text.indexOf(' ') < 0) return byPiece(pieces(text), "", lines, width, size, m, loose) ? lines : null;
         String cur = "";
