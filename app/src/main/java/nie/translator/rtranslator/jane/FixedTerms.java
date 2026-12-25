@@ -111,6 +111,9 @@ public final class FixedTerms {
     private static final String IN_PEACE = "[Đđ]ể (?:tôi|em|cháu|con|mình|ông|bà|bác|cụ|cô|chú|anh|chị) yên(?! (?:tâm|lòng|ổn|nghỉ|giấc|thân|tĩnh|ắng|vị)(?!\\p{L}))(?!\\p{L})";
     private static final String TIMES_TABLE = "(?<![0-9０-９〇一二三四五六七八九十百千.．第])九九(?![0-9０-９〇一二三四五六七八九十百千万億年月日時分度歳才%％パ.．点人個回番・]|です|でし|だった)";   //酸素は九九です is 99
     private static final String NE_LETTER = "[\\u0900-\\u0963\\u0966-\\u097F]";
+    /** 打 said of insulin, not of a head that was hit in the same sentence */
+    private static final String BODY_PART = "(?:顔|おでこ|頭|腰|膝|ひざ|肘|ひじ|肩|胸|背中|お尻|足|腕|体)を",
+            INSULIN = "(?<=(?:インスリン|インシュリン)[^。！!？?]{0,14})(?<!" + BODY_PART + ")(?<!" + BODY_PART + "強く)打";
     private static final String LISTLESS = "元気が(?:ありません|ない(?!ら)|なく(?!な))", WHICH_FOOT = "(?:どちら|どっち)の(?:お?足|脚)(?!\\p{IsHan})", WHICH_HAND = "(?:どちら|どっち)のお?手(?!\\p{IsHan}|伝|すり)",
             BUMPED = "(?<=(?:顔|顔面|頭|おでこ|腰|膝|ひざ|肘|ひじ|肩|胸|背中|お尻|足|腕|体|どこか)を?(?:強く)?)打",
             GAVE_WAY = "っ(?=[てた])(?!て(?:もら|いただ|頂|くだ|下さ|くれ|あげ|おき|おい|ほし|欲し))",   // 肩を打ってもらいました: an injection
@@ -542,6 +545,10 @@ public final class FixedTerms {
             new Rule("ja", "ne", "目が(?:ゴロゴロ|ごろごろ)", "आँखा बिझाउँछ"), new Rule("ja", "ne", "(?:ゴロゴロ|ごろごろ)(?=し(?:て|た|ま|な))", "पल्टिरहनु", "目|腹|なか|雷|喉|のど"),
             new Rule("ja", "ne", "気持ち悪(?=い(?!虫|人|男|女|音|色|夢|話|映像|写真|奴|やつ|もの)|く|か)", "वाकवाकी लाग्छ"),
             new Rule("ja", "ne", "じっとし(?=て(?:いて|て|ください|下さい|、|ね))", "नचल्नु"), new Rule("ja", "ne", "じっと(?=[^。、]{0,10}(?:見|みつめ))", "एकोहोरो"),
+            // インスリンを4単位打ってください came out as खुराउनुहोस्, "give it by mouth"; 注射を打つ and ワクチンを打つ are right without a hint
+            new Rule("ja", "ne", INSULIN + "って(?=ください|下さい)", "सुई लगाउनुहोस्"), new Rule("ja", "ne", INSULIN + "たないで", "सुई नलगाउनुहोस्"),
+            new Rule("ja", "ne", INSULIN + "ち忘れ", "सुई लगाउन बिर्सनु"),
+            new Rule("ja", "ne", INSULIN + "(?!って(?:ください|下さい)|たないで|ち(?:忘れ|合|身|切))(?=[たちつてっと])", "सुई लगाउनु"),
             // 腰を打ちました, どこか打ちましたか after a fall: "hit (somebody)", "typed"; not 注射を打ちました, 手を打ちました
             new Rule("ja", "ne", BUMPED + "ち(?=ま)", "ठोक्कियो"), new Rule("ja", "ne", BUMPED + GAVE_WAY, "ठोक्किएर"), new Rule("ja", "vi", BUMPED + "(?:ち(?=ま)|" + GAVE_WAY + ")", "bị va đập"),
             new Rule("ja", "ne", "今更|今さら|いまさら", "अब त"), new Rule("ja", "ne", "(?:ギリギリ|ぎりぎり)(?=間に合)", "बल्लतल्ल"),
