@@ -169,11 +169,15 @@ public class Recorder {
      *  SPECULATE_QUIET_MILLIS of quiet, before the recording ends; the result is used when no voice came after */
     public static final String KEY_SPECULATE = "speculateAsr";
     static final int SPECULATE_QUIET_MILLIS = 300;
+    /** with endAtSentence: the wait after speech is then this and the recognition (the detector itself has already waited
+     *  300 ms, so short breaths do not come here) */
+    static final int SENTENCE_QUIET_MILLIS = 100;
     private volatile boolean speculate;
     private long speculatedVoice = 0;
     /** setting endAtSentence (off by default, with speculateAsr): the recording ends as soon as the text heard ahead is a
      *  whole sentence (jane.SentenceEnd) and no voice came after it, instead of after the usual quiet */
     public static final String KEY_END_AT_SENTENCE = "endAtSentence";
+    private volatile boolean endAtSentence;
     /** the voice time (voiceToken) after which a whole sentence had been said; 0: none */
     private volatile long sentenceSaid = 0;
     /**
@@ -651,6 +655,7 @@ public class Recorder {
         syncNoiseSuppressor(mAudioRecord);   //magi.187: the setting as it is now
         gateDenoised = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(SpectralLevel.KEY, false);   //magi.375
         speculate = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_SPECULATE, false);   //magi.409
+        endAtSentence = speculate && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_END_AT_SENTENCE, false);
         latencyGuards = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_LATENCY_GUARDS, false);   //magi.408
         commands.clear();
         running = true;
@@ -850,11 +855,11 @@ public class Recorder {
                                 executePhrase(now, false, "pause");
                             }
                         } else if (mLastVoiceHeardMillis != Long.MAX_VALUE) {   // use Long's maximum limit to indicate that we have no voice (the mic is not listening)
-                            boolean whole = !isManualMode && sentenceSaid == mLastVoiceHeardMillis;
+                            boolean whole = !isManualMode && endAtSentence && sentenceSaid == mLastVoiceHeardMillis;
                             if (whole) Log.d(TAG, "automatic recording: a whole sentence, ended after " + (now - mLastVoiceHeardMillis) + " ms of quiet");
                             if (whole || (now - mLastVoiceHeardMillis > global.getSpeechTimeout()) || shouldVirtualMuteMic()) {  //if we had not heard voice for global.getSpeechTimeout() ms or the mic is virtually muted
                                 executeEnd();
-                            } else if (!isManualMode && speculate && now - mLastVoiceHeardMillis >= SPECULATE_QUIET_MILLIS
+                            } else if (!isManualMode && speculate && now - mLastVoiceHeardMillis >= (endAtSentence ? SENTENCE_QUIET_MILLIS : SPECULATE_QUIET_MILLIS)
                                     && speculatedVoice != mLastVoiceHeardMillis) {
                                 //magi.409: quiet for a moment: the recording so far is heard now, while the end is waited for
                                 speculatedVoice = mLastVoiceHeardMillis;
@@ -1038,6 +1043,9 @@ public class Recorder {
 
     /** magi.409: the time voice was last heard in the recording in progress (Long.MAX_VALUE: none) */
     public long voiceToken() { return mLastVoiceHeardMillis; }
+
+    /** whether the setting endAtSentence is on for this recording */
+    public boolean endsAtSentence() { return endAtSentence; }
 
     /** the voice up to this time (voiceToken) is a whole sentence: the automatic recording ends now, unless voice came since */
     public void endAfterSentence(long token) { sentenceSaid = token; }

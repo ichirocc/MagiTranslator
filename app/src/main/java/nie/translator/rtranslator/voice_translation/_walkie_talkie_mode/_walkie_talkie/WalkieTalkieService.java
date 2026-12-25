@@ -1379,8 +1379,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
      */
     private void instantHeardAhead(final String text, final long token) {
         Recorder listening = mVoiceRecorder;
-        if (listening != null && isMicAutomatic
-                && androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean(Recorder.KEY_END_AT_SENTENCE, false)
+        if (listening != null && isMicAutomatic && listening.endsAtSentence()
                 && nie.translator.rtranslator.jane.SentenceEnd.complete(text, "ja")) listening.endAfterSentence(token);
         if (text == null || text.trim().isEmpty() || !instantRowEnabled()
                 || !androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean(KEY_INSTANT_ROW_TEXT, true)) return;
