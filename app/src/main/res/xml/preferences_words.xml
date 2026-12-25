@@ -31,6 +31,12 @@
         android:summary="@string/preference_description_asr_replacements"
         android:dialogMessage="@string/preference_dialog_asr_replacements"
         app:iconSpaceReserved="false" />
+    <androidx.preference.SwitchPreference
+        android:key="userGlossary"
+        android:defaultValue="true"
+        android:title="@string/preference_title_user_glossary"
+        android:summary="@string/preference_description_user_glossary"
+        app:iconSpaceReserved="false" />
     <androidx.preference.Preference
         android:key="builtinDictionaryEdit"
         android:title="@string/preference_title_builtin_dictionary_edit"
