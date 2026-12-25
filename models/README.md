@@ -1,9 +1,11 @@
 # Model files
 
-MagiTranslator downloads its models only from this repository's release **`models-v1`**
-(`ModelSources.BASE_URL`), never from the upstream author's repositories.
+MagiTranslator downloads its models from this repository's release **`models-v1`**
+(`ModelSources.BASE_URL`), never from the upstream author's repositories. A few files come straight from
+their publisher instead, at a pinned revision (`ModelSources.DIRECT`): PLaMo, VietASR and the Nepali speech
+model. They are not in `models.tsv`; their SHA-256 is in `ModelSources.java` and is checked the same way.
 
-`models.tsv` lists every file: name, SHA-256, size in bytes, and the upstream URL it was copied from.
+`models.tsv` lists every file of the release: name, SHA-256, size in bytes, and the upstream URL it was copied from.
 The app refuses a downloaded file whose SHA-256 differs (`Downloader` → `ModelSources.verify`).
 
 ## Filling the release (once)

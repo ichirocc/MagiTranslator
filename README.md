@@ -9,25 +9,34 @@
 
 （RTranslator にあった、Bluetooth で 2 台の端末をつなぐ会話モードは削除しました。Bluetooth と位置情報の権限も使いません。）
 
-写真の文字の読み取りは ML Kit（モデルは APK に同梱）、音声認識は Whisper、翻訳はネパール語が Madlad、ベトナム語が HY-MT です。日本語⇄ネパール語は、英語を経由しない専用の処理（`jane`）を通します。
+| 役目 | 主に使うモデル | 控え（主のモデルが無いとき、使えないとき） |
+|---|---|---|
+| 翻訳 | PLaMo 3 Translate 0.8B（Built with PLaMo） | ネパール語は Madlad、ベトナム語は HY-MT |
+| 日本語の聞き取り | Parakeet | Whisper |
+| ネパール語の聞き取り | IndicConformer を追加で学習したもの（アプリでは「新しいモデル」） | Whisper |
+| ベトナム語の聞き取り | VietASR。端末の Gemini が使えるときは、そちらが先に聞く | Whisper |
+| 写真の文字の読み取り | ML Kit（モデルは APK に同梱） | — |
+
+日本語⇄ネパール語は、英語を経由しない専用の処理（`jane`）を通します。
 どれも端末の中で動くので、モデルをダウンロードした後はインターネットなしで使えます。
 
 ## インストール
 
 1. [Releases](https://github.com/ichirocc/MagiTranslator/releases) から APK をダウンロードしてインストールする（Android 16 以上）
 2. 初回起動時にモデルをダウンロードする（Wi-Fi 推奨）
-3. 設定 → モデル管理 で Madlad（ネパール語）と HY-MT（ベトナム語）をダウンロードする
+3. 設定 → モデル管理 で、上の表のモデルをダウンロードする。PLaMo は、使用条件（PLaMo コミュニティライセンス）に同意してからダウンロードする
 
-モデルは、このリポジトリのリリース [`models-v1`](https://github.com/ichirocc/MagiTranslator/releases/tag/models-v1) からだけダウンロードします。
+モデルは、このリポジトリのリリース [`models-v1`](https://github.com/ichirocc/MagiTranslator/releases/tag/models-v1) からダウンロードします。
+次の 3 つだけは、公開元の決まった版を直接ダウンロードします：PLaMo と VietASR（Hugging Face）、ネパール語の聞き取り（[ColabMagi](https://github.com/ichirocc/ColabMagi/releases/tag/parakeet-ne-v2) のリリース）。
 ダウンロードしたファイルは SHA-256 を照合し、違っていれば使いません（[models/](models/)）。
 パソコンからモデルを入れる（サイドロード）方法は、現在の版では使えません（[Sideloading.md](Sideloading.md)）。
 
 ## 通信とプライバシー
 
-- インターネットに接続するのは、モデルのダウンロード時だけです
+- アプリがインターネットに接続するのは、モデルをダウンロードするときと、利用者がアドレスを入れて辞書を読み込むときだけです
 - 認識した文章や訳を、ほかの端末に送ることはありません
 - 解析やクラッシュ報告のライブラリは入っていません
-- 読み上げは端末の読み上げエンジンを使います。エンジンによってはネット経由で処理する場合があります
+- 訳の読み上げは、今の版では使いません（端末の読み上げエンジンにも接続しません）
 
 ## 開発
 
