@@ -148,6 +148,7 @@ public class PhotoOrderTest {
         for (int x : new int[]{1, 150, 400, 690}) for (int y = 0; y < h; y++) g[y * w + x] = 40;
         PhotoRules rules = PhotoRules.of(g, w, h);
         eq(rules.across.size() + "/" + rules.down.size(), "4/4", "ruled lines found");
+        eq(rules.scaled(2f).across.get(1) + "/" + rules.scaled(2f).down.get(2), 2 * rules.across.get(1) + "/" + 2 * rules.down.get(2), "lines found in a smaller copy, put back in the photo");
         List<PhotoMarks.Row> ruled = Arrays.asList(
                 row(0, "表題", 250, 5),
                 row(1, "7:30", 20, 50), row(1, "朝食後", 160, 50), row(1, "山田", 420, 50),

@@ -20,6 +20,14 @@ final class PhotoRules {
         this.down = down;
     }
 
+    /** The same lines in a picture {@code k} times as large (found in a smaller copy of the photo). */
+    PhotoRules scaled(float k) {
+        List<Float> a = new ArrayList<>(), d = new ArrayList<>();
+        for (float v : across) a.add(v * k);
+        for (float v : down) d.add(v * k);
+        return new PhotoRules(a, d);
+    }
+
     /** A grid: lines enough across and down to make cells. */
     boolean grid() {
         return across.size() >= 2 && down.size() >= 2 && across.size() + down.size() >= 5;

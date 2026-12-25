@@ -589,6 +589,10 @@
     <string name="photo_fix_offers">Maybe misread: %1$d</string>
     <string name="photo_overlay_show">See the translation on the photo</string>
     <string name="photo_overlay_switch">Tap to switch between the translation and the photo as it was</string>
+    <string name="photo_table_copy">Copy the table</string>
+    <string name="photo_table_copied">Copied the table: rows and columns stay when it is pasted into a spreadsheet</string>
+    <string name="preference_title_photo_table_copy">Copy a photo\'s table as a table</string>
+    <string name="preference_description_photo_table_copy">Camera translation: when the photo has a table, a button copies its Japanese with tabs between the cells, so that a spreadsheet keeps the rows and columns. The cells follow the ruled lines of the photo</string>
     <string name="preference_title_photo_overlay">Draw the translation onto the photo</string>
     <string name="preference_description_photo_overlay">Camera translation: each translated line is drawn where its words were, as large as fits. A line that does not fit keeps its words and gets an orange frame; the whole translation stays in the text below</string>
     <string name="photo_fix_none">No likely misreadings found</string>
