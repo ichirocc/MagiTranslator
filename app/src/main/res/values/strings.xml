@@ -430,7 +430,7 @@
     <string name="preference_title_ja_phrases">Rewrite day and time phrases (8時10分前, 再来週)</string>
     <string name="preference_description_ja_phrases">Phrases the model misreads, such as 8時10分前 or 再来週, are given to it as the same time or day in numbers (the shown text stays)</string>
     <string name="preference_title_my_words_sound">Correct recognition by the readings of my word table</string>
-    <string name="preference_description_my_words_sound">When Japanese speech recognition writes a word of the table with other characters of the same sound, it is written your way (needs the reading; example: 斎藤さん → 斉藤さん). A person\'s name is corrected when さん, 様 or the like follows</string>
+    <string name="preference_description_my_words_sound">When Japanese speech recognition writes a word of the table with other characters of the same sound, it is written your way (needs the reading; example: 斎藤さん → 斉藤さん). When people have the same reading but other characters, put all of them into the table: what is in it is not changed</string>
     <string name="preference_title_user_glossary">Use my word table</string>
     <string name="preference_description_user_glossary">The translations you chose for words and set phrases are used in every direction. Japanese speech recognition favours the words too</string>
     <string name="preference_title_fixed_terms">Hints for set day words (明後日, hôm kia)</string>
