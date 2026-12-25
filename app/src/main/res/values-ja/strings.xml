@@ -485,6 +485,10 @@
     <string name="place_text">テキスト</string>
     <string name="place_open_conversation">会話の画面を開く</string>
     <string name="place_open_text">テキストの画面を開く</string>
+    <string name="settings_licenses">ライセンスと出典</string>
+    <string name="settings_licenses_summary">このアプリが使っているもの</string>
+    <string name="licenses_notice">出典（NOTICE）</string>
+    <string name="licenses_app">このアプリのライセンス（Apache 2.0）</string>
     <string name="back_confirm_title">会話を終わりますか？</string>
     <string name="back_confirm_note">終わると聞き取りが止まり、いまの会話の表示は消えます。</string>
     <string name="back_confirm_leave">会話を終わる</string>

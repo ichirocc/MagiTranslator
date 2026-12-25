@@ -389,6 +389,8 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                 return true;
             });
         }
+        Preference openLicenses = findPreference("openLicenses");
+        if (openLicenses != null) openLicenses.setOnPreferenceClickListener(preference -> { showLicenses(); return true; });
         Preference exitApp = findPreference("exitApp");
         if (exitApp != null) {
             exitApp.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
@@ -494,6 +496,34 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         // change microphone sensibility initialization
         SeekBarPreference prevVoiceDurationPreference = (SeekBarPreference) findPreference("PrevVoiceDurationSetting");
         if (prevVoiceDurationPreference != null) prevVoiceDurationPreference.initialize(activity, SeekBarPreference.PREV_VOICE_DURATION_MODE);
+    }
+
+    /** The notices and licence texts of the APK (assets/licenses/, put there by copyLegalAssets), and PLaMo's page. */
+    private void showLicenses() {
+        if (activity == null || activity.isFinishing()) return;
+        final String[] files = {"NOTICE.txt", "LICENSE.txt", "llama.cpp-LICENSE.txt"};
+        final CharSequence[] names = {getString(R.string.licenses_notice), getString(R.string.licenses_app), "llama.cpp (MIT)", getString(R.string.plamo_license_title)};
+        new AlertDialog.Builder(activity).setTitle(R.string.settings_licenses)
+                .setItems(names, (dialog, which) -> {
+                    if (which < files.length) showLicense(names[which], files[which]);
+                    else try {
+                        startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(nie.translator.rtranslator.plamo.PlamoModels.LICENSE_URL)));
+                    } catch (android.content.ActivityNotFoundException e) {
+                        android.widget.Toast.makeText(activity, nie.translator.rtranslator.plamo.PlamoModels.LICENSE_URL, android.widget.Toast.LENGTH_LONG).show();
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void showLicense(CharSequence name, String file) {
+        String text;
+        try (java.io.InputStream in = activity.getAssets().open("licenses/" + file)) {
+            text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException e) {
+            text = file + ": " + e.getMessage();
+        }
+        new AlertDialog.Builder(activity).setTitle(name).setMessage(text).setPositiveButton(android.R.string.ok, null).show();
     }
 
     /** A switch that keeps other people's words or voices: turned on only after a yes. Turning it off asks nothing. */

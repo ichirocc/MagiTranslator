@@ -547,6 +547,10 @@
     <string name="place_text">Text</string>
     <string name="place_open_conversation">Open the conversation screen</string>
     <string name="place_open_text">Open the text screen</string>
+    <string name="settings_licenses">Licenses and sources</string>
+    <string name="settings_licenses_summary">What this app uses</string>
+    <string name="licenses_notice">Sources (NOTICE)</string>
+    <string name="licenses_app">License of this app (Apache 2.0)</string>
     <string name="back_confirm_title">End the conversation?</string>
     <string name="back_confirm_note">Listening stops and the conversation shown now is cleared.</string>
     <string name="back_confirm_leave">End the conversation</string>
