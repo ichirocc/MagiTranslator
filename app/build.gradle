@@ -35,8 +35,8 @@ android {
     defaultConfig {
         applicationId = "com.magi.translator"
         targetSdk = 36
-        versionName = '3.0.0-magi.500'
-        versionCode = 526
+        versionName = '3.0.0-magi.501'
+        versionCode = 527
         minSdk = 36   //MagiTranslator: Android 16+ only
         // magi.441: librtranslator_native.so is arm64 only, so is every other library (ML Kit brings four ABIs, 41 MB,
         // the 32-bit ones not 16 KB aligned)
@@ -118,6 +118,7 @@ android {
 tasks.register('copyLegalAssets', Copy) {
     from(rootProject.file('LICENSE.txt'))
     from(rootProject.file('NOTICE.txt'))
+    from(rootProject.file('THIRD_PARTY.txt'))   // the libraries, checked by ThirdPartyTest
     from(file('src/main/cpp/src/libs/llama.cpp/LICENSE')) { rename { 'llama.cpp-LICENSE.txt' } }
     into("$buildDir/generated/legalAssets/licenses")
 }

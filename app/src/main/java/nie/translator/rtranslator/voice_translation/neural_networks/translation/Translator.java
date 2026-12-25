@@ -58,7 +58,6 @@ import nie.translator.rtranslator.tools.gui.messages.Message;
 import nie.translator.rtranslator.tools.CustomLocale;
 import nie.translator.rtranslator.tools.ErrorCodes;
 import nie.translator.rtranslator.tools.MemoryGuard;
-import nie.translator.rtranslator.tools.FileTools;
 import nie.translator.rtranslator.tools.TextTools;
 import nie.translator.rtranslator.tools.Tools;
 import nie.translator.rtranslator.tools.gui.messages.GuiMessage;
@@ -1623,10 +1622,11 @@ public class Translator extends NeuralNetworkApi {
         if(onnxEnv == null) {
             onnxEnv = nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.getEnvironment();
         }
-        //we eventually transfer the NLLB vocab file from the assets to the internal memory (because the tokenizer can open vocab only via a path to internal or external memory)
-        File outFile = new File(global.getFilesDir(), "sentencepiece_bpe.model");
-        if(!outFile.exists()) {
-            FileTools.copyAssetToInternalMemory(global, "sentencepiece_bpe.model");
+        //magi.501: the NLLB vocabulary (non-commercial license) is not in the app any more, NLLB cannot be chosen.
+        //The copy that older versions made at every start is removed (4.9 MB)
+        File oldNllbVocab = new File(global.getFilesDir(), "sentencepiece_bpe.model");
+        if(oldNllbVocab.exists() && !oldNllbVocab.delete()) {
+            android.util.Log.w("Translator", "the old NLLB vocabulary could not be deleted");
         }
 
         //the tokenizer of the previous model is freed: its native SentencePiece processor was never released, so every

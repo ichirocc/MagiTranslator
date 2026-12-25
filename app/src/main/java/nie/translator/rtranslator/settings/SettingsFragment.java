@@ -516,8 +516,8 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     /** The notices and licence texts of the APK (assets/licenses/, put there by copyLegalAssets), and PLaMo's page. */
     private void showLicenses() {
         if (activity == null || activity.isFinishing()) return;
-        final String[] files = {"NOTICE.txt", "LICENSE.txt", "llama.cpp-LICENSE.txt"};
-        final CharSequence[] names = {getString(R.string.licenses_notice), getString(R.string.licenses_app), "llama.cpp (MIT)", getString(R.string.plamo_license_title)};
+        final String[] files = {"NOTICE.txt", "THIRD_PARTY.txt", "LICENSE.txt", "llama.cpp-LICENSE.txt"};
+        final CharSequence[] names = {getString(R.string.licenses_notice), getString(R.string.licenses_libraries), getString(R.string.licenses_app), "llama.cpp (MIT)", getString(R.string.plamo_license_title)};
         new AlertDialog.Builder(activity).setTitle(R.string.settings_licenses)
                 .setItems(names, (dialog, which) -> {
                     if (which < files.length) showLicense(names[which], files[which]);

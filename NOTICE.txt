@@ -23,6 +23,11 @@ training material includes sentence pairs from Tatoeba (https://tatoeba.org), li
 The encrypted personal model (plamo-3-translate-0.8b-personal-<VERSION>.gguf.enc) and its key are never in this
 repository, a release or the app package: the user imports both on the phone; the app decrypts it into personal_lora.gguf.
 
+ML Kit
+The text of photos is read by Google's ML Kit (com.google.mlkit:text-recognition-japanese); its model is in the app package.
+ML Kit's GenAI parts call Gemini Nano on the phone. Both are used under the ML Kit Terms of Service
+(https://developers.google.com/ml-kit/terms). The other libraries in the app package are listed in THIRD_PARTY.txt.
+
 IndicConformer
 The optional Nepali speech recognition model (Parakeet_ne) is the Nepali part of AI4Bharat's IndicConformer-120M
 (https://github.com/AI4Bharat/IndicConformerASR), Copyright (c) 2024 AI4Bharat, licensed under the MIT License, trained

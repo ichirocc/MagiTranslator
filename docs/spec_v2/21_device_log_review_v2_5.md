@@ -2657,3 +2657,11 @@ PR #142（HintWords）を机上で検証し、確かめられた6件を直した
 - 出す条件（`Alternatives.offered`）：日本語とネパール語・ベトナム語の間、120 字まで、改行なし。写真の何行もある文には出さない。
 - 出さない言い方：数、否定、向き、インスリンを口から与える形など、訳の検査で重い誤りになるもの（今までの `Alternatives.find` のまま）。
 - 残る点：言葉を選び直して文を書き直す画面（`alternativeWithWord`）。実機での速さと自然さは未確認。
+
+## §219 ライブラリの一覧とライセンス（magi.501）
+- ［ライセンスと出典］に「ライブラリの一覧とライセンス」を足した（`THIRD_PARTY.txt`）。公開した magi.500 の APK の中身（クラス、ネイティブのライブラリ 2 つ、assets）を見て書いた。
+- `ThirdPartyTest`：`app/build.gradle` の `implementation` と `Cargo.lock` の名前が一覧に無いと失敗する。ライブラリが使うライブラリまでは見ない。
+- `NOTICE.txt` に ML Kit の記載を足した。
+- 使っていない語彙を外した：`assets/sentencepiece_bpe.model`（4.9 MB）は、古い翻訳モデル NLLB-200 の語彙と見られ、CC BY-NC 4.0（商用では使えない）。NLLB はもう選べず、読み込む所は `Translator` の NLLB の分岐だけで、ほかのモデルでは内部の保存先へ写すだけだった。前の版が写したファイルは、翻訳モデルを読むときに消す。
+- 戻し方：`git checkout 34ba4b5 -- app/src/main/assets/sentencepiece_bpe.model` と、`Translator.onnxTranslationModelInitialization` の写す処理を戻す。履歴は書き換えていない。
+- 残る点：法律の専門家の確認ではない。

@@ -590,6 +590,7 @@
     <string name="settings_licenses">Licenses and sources</string>
     <string name="settings_licenses_summary">What this app uses</string>
     <string name="licenses_notice">Sources (NOTICE)</string>
+    <string name="licenses_libraries">Libraries and their licenses</string>
     <string name="licenses_app">License of this app (Apache 2.0)</string>
     <string name="back_confirm_title">End the conversation?</string>
     <string name="back_confirm_note">Listening stops and the conversation shown now is cleared.</string>

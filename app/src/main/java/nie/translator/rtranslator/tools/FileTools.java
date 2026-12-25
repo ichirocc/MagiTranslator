@@ -62,8 +62,8 @@ public class FileTools {
 
     /**
      * magi.382 (desk check): written to a temporary file and renamed when complete. Callers copy only when the file
-     * does not exist, so a copy cut short (the app killed, the storage full) left a truncated model (fasttext.ftz,
-     * sentencepiece_bpe.model) that was never copied again; the streams also stayed open on an error
+     * does not exist, so a copy cut short (the app killed, the storage full) left a truncated model (fasttext.ftz)
+     * that was never copied again; the streams also stayed open on an error
      */
     public static boolean copyAssetToInternalMemory(Context context, String assetFileName){
         File outFile = new File(context.getFilesDir(), assetFileName);
