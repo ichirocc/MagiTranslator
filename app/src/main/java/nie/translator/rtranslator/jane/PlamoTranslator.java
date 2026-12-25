@@ -433,6 +433,7 @@ public final class PlamoTranslator {
         List<Glossary.Term> terms = terms("ne", q);   //पर्सि = あさって, आधा चक्की = 半錠
         JaNeTranslator.Candidate best = run("ne", "ja", q, terms);
         if (firstPersonPastWithoutSubject(q) && tenseLost(q, best.output)) best = withSubject(q, terms, best);
+        if (NePieces.lost(q, best.output) != null) best = withPieces(q, terms, best);   //magi.506
         //magi.212: the rescue first (it translates q, without the call: a rescued sentence lost 「すみません、」), then the
         //call in front, checked with the required terms (an empty list hid a missing term)
         best = rescued(best, q, "ne", "ja");
@@ -464,6 +465,21 @@ public final class PlamoTranslator {
         if (out.isEmpty() || tenseLost(t, out)) return first;
         JaNeTranslator.Candidate fixed = new JaNeTranslator.Candidate("plamo+subject", t, out, null, Double.NaN,
                 JaNeTranslator.validate(t, out, required, "ja"));
+        return JaNeTranslator.better(first, fixed) ? first : fixed;
+    }
+
+    /** magi.506: दुईवटा (two of them) came out as two days or two times: once more with the count written as a figure; kept only when it is then right. */
+    private JaNeTranslator.Candidate withPieces(String t, List<Glossary.Term> terms, JaNeTranslator.Candidate first) throws Exception {
+        String written = NePieces.asDigits(t);
+        if (written.equals(t)) return first;
+        List<String> required = new ArrayList<>();
+        for (Glossary.Term g : terms) if (g.required && !required.contains(g.target)) required.add(g.target);
+        JaNeTranslator.Candidate c;
+        retrying = true;   //in the retry slot, as withSubject
+        try { c = candidate("plamo+pieces", "ne", "ja", written, Collections.emptyList(), terms, required); } finally { retrying = false; }
+        if (c.output.isEmpty() || NePieces.lost(t, c.output) != null) return first;
+        JaNeTranslator.Candidate fixed = new JaNeTranslator.Candidate("plamo+pieces", t, c.output, null, Double.NaN,
+                JaNeTranslator.validate(t, c.output, required, "ja"));
         return JaNeTranslator.better(first, fixed) ? first : fixed;
     }
 

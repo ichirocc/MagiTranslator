@@ -33,6 +33,9 @@ public final class Numbers {
     // the whole number before the word, decimals included: "१.५ लाख" = 150000, not "1." + "5 लाख"
     private static final Pattern NE_MULTIPLIED = Pattern.compile("(?<![\\d.])(\\d+(?:\\.\\d+)?)\\s*(सय|हजार|लाख|करोड)(?![\\u0900-\\u0963\\u0966-\\u097F])");
 
+    // magi.506: ३ लाख ५० हजार = 350000 (35万): one number, each scale below the one before. Kept identical in tools/eval/metrics.py
+    private static final Pattern NE_SCALES = Pattern.compile("(?<![\\d.])\\d{1,9}\\s+(?:हजार|लाख|करोड)(?:\\s+\\d{1,3}\\s+(?:सय|हजार|लाख))+(?![\\u0900-\\u0963\\u0966-\\u097F])");
+
     // magi.422: a minus said in words before a number is its sign (माइनस ५ डिग्री = -5度, so a right translation of
     // -5度 is not NUMBER_LOST); ऋण also means "loan", so only before degrees. Kept identical in tools/eval/metrics.py
     private static final Pattern NE_MINUS = Pattern.compile("(?<![\\u0900-\\u0963\\u0966-\\u097F])(?:माइनस|शून्यभन्दा\\s*तल(?:को)?|ऋण(?=\\s*\\d+(?:\\.\\d+)?\\s*डिग्री))\\s*(?=\\d)");
@@ -65,6 +68,11 @@ public final class Numbers {
         a = wb.toString();
         a = NE_MINUS.matcher(a).replaceAll(" -");   // माइनस पाँच = -5 (the number word is a digit now)
         a = NE_HALF_PAST.matcher(a).replaceAll("$1 30 ");   // साढे दुई बजे = 2時半 (2:30)
+        Matcher sc = NE_SCALES.matcher(a);
+        StringBuffer sb = new StringBuffer();
+        while (sc.find()) sc.appendReplacement(sb, scales(sc.group()));
+        sc.appendTail(sb);
+        a = sb.toString();
         Matcher mu = NE_MULTIPLIED.matcher(a);
         StringBuffer mb = new StringBuffer();
         while (mu.find()) {
@@ -75,7 +83,7 @@ public final class Numbers {
             if ((dot < 0 ? digits.length() : dot) > 12) { mu.appendReplacement(mb, Matcher.quoteReplacement(mu.group(0))); continue; }
             java.math.BigDecimal base = new java.math.BigDecimal(digits);
             String u = mu.group(2);
-            long mult = u.equals("सय") ? 100 : u.equals("हजार") ? 1000 : u.equals("लाख") ? 100000 : 10000000;
+            long mult = scale(u);
             java.math.BigDecimal v = base.multiply(java.math.BigDecimal.valueOf(mult)).stripTrailingZeros();
             mu.appendReplacement(mb, v.scale() < 0 ? v.setScale(0).toPlainString() : v.toPlainString());
         }
@@ -89,4 +97,19 @@ public final class Numbers {
         }
         return out;
     }
+
+    /** the sum of the parts; the text as it stands when the scales do not go down (५० हजार ३ लाख: two numbers) */
+    private static String scales(String t) {
+        String[] w = t.trim().split("\\s+");
+        long sum = 0, above = Long.MAX_VALUE;
+        for (int i = 0; i + 1 < w.length; i += 2) {
+            long scale = scale(w[i + 1]), part = Long.parseLong(w[i]) * scale;
+            if (part >= above) return t;
+            sum += part;
+            above = scale;
+        }
+        return Long.toString(sum);
+    }
+
+    private static long scale(String u) { return u.equals("सय") ? 100 : u.equals("हजार") ? 1000 : u.equals("लाख") ? 100000 : 10000000; }
 }

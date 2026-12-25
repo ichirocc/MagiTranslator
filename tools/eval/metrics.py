@@ -121,6 +121,8 @@ _NE_NUMBER_WORD = re.compile("(?<![" + _NE_LETTER + "])(" + "|".join("(?<![-‑]
 _NE_REPEATED = re.compile("(?<![" + _NE_LETTER + "])((" + "|".join(sorted(_NE_NUMBER_VALUE, key=len, reverse=True)) + ")(?:वटा|ओटा)?)[\\s\\-‑]+\\1(?![" + _NE_LETTER + "])")
 _NE_ORDINAL = re.compile("(?<![" + _NE_LETTER + "])(दोस्रो|तेस्रो|चौथो)(?![" + _NE_LETTER + "])")
 _NE_MULTIPLIED = re.compile("(?<![0-9.])([0-9]+(?:\\.[0-9]+)?)\\s*(सय|हजार|लाख|करोड)(?![" + _NE_LETTER + "])")
+# magi.506: ३ लाख ५० हजार = 350000: one number, each scale below the one before (same rule as Numbers.java NE_SCALES)
+_NE_SCALES = re.compile("(?<![0-9.])[0-9]{1,9}\\s+(?:हजार|लाख|करोड)(?:\\s+[0-9]{1,3}\\s+(?:सय|हजार|लाख))+(?![" + _NE_LETTER + "])")
 _NE_HALF_PAST = re.compile(r"साढे\s*([0-9]+)\s*(?=बजे)")
 # magi.422: a minus said in words before a number is its sign (same rule as Numbers.java NE_MINUS)
 _NE_MINUS = re.compile("(?<![" + _NE_LETTER + "])(?:माइनस|शून्यभन्दा\\s*तल(?:को)?|ऋण(?=\\s*[0-9]+(?:\\.[0-9]+)?\\s*डिग्री))\\s*(?=[0-9])")
@@ -140,8 +142,52 @@ def numbers(s):
     t = _NE_MINUS.sub(" -", t)   # माइनस पाँच = -5 (magi.422)
     t = _NE_HALF_PAST.sub(r"\1 30 ", t)   # साढे दुई बजे = 2時半 (2:30)
     # up to 12 digits are multiplied (a longer digit run is left as written: no overflow, same as Java)
+    t = _NE_SCALES.sub(_scales, t)
     t = _NE_MULTIPLIED.sub(_multiply, t)
     return [re.sub(r"^(-?)0+(?=[0-9])", r"\1", m.group()) for m in _NUMBER.finditer(t)]
+
+
+# ---------------------------------------------------------------- magi.506: NePieces.lost
+_P_COUNTS = {"ए": 1, "द": 2, "त": 3, "च": 4, "प": 5}
+_P_MED = "औषधि|औषधी|दबाई|दवाई|दवा|ट्याब्लेट|क्याप्सुल|सिटामोल"
+_P_SAID = re.compile("(?<![" + _NE_LETTER + "])(?:(एउटा|दुईटा|दुइटा|दुईवटा|दुइवटा|तीनटा|तीनवटा|चारवटा|पाँचवटा)|([1-9१-९]) ?(?:वटा|ओटा|थान|चक्की))(?![" + _NE_LETTER + "])")
+_P_DOSE = re.compile("(?<![" + _NE_LETTER + "])(?:" + _P_MED + "|चक्की|गोली)")
+_P_TIME = re.compile("दिन(?!ु|े|्|छ|होस)|पटक|चोटि|चोटी|पल्ट|हप्ता|महिना|महीना|गते|तारिख|खुराक|मात्रा|छाक|रोज|सधैं|सधैँ|हरेक|प्रति|दैनिक")
+_P_NOT_IN = "(?<![0-9０-９一二三四五六七八九十月第])"
+_P_DAYS_OR_TIMES = re.compile(_P_NOT_IN + "([1-9１-９一二三四五六七八九])(?:日|回)(?!目)")
+_P_EVERY_DAYS = re.compile(_P_NOT_IN + "([2-9２-９二三四五六七八九])日(?:に|おき|ごと|毎|分)")
+_P_DAYS_SAID = re.compile(r"([1-9१-९]|दुई|दुइ|तीन|चार|पाँच|छ|सात|आठ|नौ)\s*दिन(?!ु|े|्|छ|होस)")
+_P_DAY_WORDS = {"दुई": 2, "दुइ": 2, "तीन": 3, "चार": 4, "पाँच": 5, "छ": 6, "सात": 7, "आठ": 8, "नौ": 9}
+
+
+def pieces_lost(ne, ja):
+    """The count of a thing (दुईवटा) that became days or times (2日分, 2回) in the Japanese, or None."""
+    src = unicodedata.normalize("NFC", ne)
+    said = {_P_COUNTS[m.group(1)[0]] if m.group(1) else int(m.group(2)) for m in _P_SAID.finditer(src)}
+    if not _P_DOSE.search(src):
+        said.discard(1)
+    if not said:
+        return None
+    for m in _P_DAYS_SAID.finditer(src):
+        said.discard(_P_DAY_WORDS[m.group(1)] if m.group(1) in _P_DAY_WORDS else int(m.group(1)))
+    for m in (_P_EVERY_DAYS if _P_TIME.search(src) else _P_DAYS_OR_TIMES).finditer(ja):
+        k = "一二三四五六七八九".find(m.group(1))
+        n = k + 1 if k >= 0 else int(m.group(1))
+        if n in said:
+            return str(n)
+    return None
+
+
+def _scales(m):
+    w = m.group(0).split()
+    total, above = 0, None
+    for n, u in zip(w[::2], w[1::2]):
+        part = int(n) * _NE_MULT[u]
+        if above is not None and part >= above:
+            return m.group(0)
+        total += part
+        above = _NE_MULT[u]
+    return str(total)
 
 
 def _multiply(m):
@@ -863,6 +909,9 @@ def validate(src, hyp, direction, required_targets=None):
         m = re.search("[北南東西]" + p[0], hyp)  # 北ネパール for plain नेपाल: an invented direction
         if m and p[0] in s["places"] and not re.search("उत्तर|दक्षिण|पूर्व|पश्चिम", src):
             issues.append(("PLACE_ADDED", True, m.group()))
+    pieces = pieces_lost(src, hyp)
+    if pieces is not None:
+        issues.append(("COUNTER_MISMATCH", True, pieces))
     if (re.search(r"(ज्यू|जी|ज्यु|आमाजु|बुबाजु|उहाँ)(ले)?\s", src) and re.search(r"नुभयो|नुहुन्छ|नुभएको", src)
             and not re.search(r"(^|[\s,।])(म|मैले|मलाई|मेरो|हामी|हामीले)(?=[\s,।])", src) and re.search(r"私|僕|わたし", hyp)):
         issues.append(("PERSON_REVERSED", True, None))
