@@ -73,6 +73,20 @@
         </activity>
         <!--configChanges serve a evitare il riavvio dell' activity quando ruota e quindi per evitare che alla rotazione si notifichi con un Toast l' avvio del
         service in background, inoltre così la rotazione sarà più fluida e per ora non abbiamo problemi ne per la rotazione ne per il ridimensionamento quando in finestra-->
+        <!-- a picture shared from another app (共有): copied, then the text screen reads it (PhotoShareActivity) -->
+        <activity
+            android:name="nie.translator.rtranslator.voice_translation._text_translation.PhotoShareActivity"
+            android:exported="true"
+            android:label="@string/camera_share_label"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
         <activity
             android:name="nie.translator.rtranslator.voice_translation.VoiceTranslationActivity"
             android:exported="false"

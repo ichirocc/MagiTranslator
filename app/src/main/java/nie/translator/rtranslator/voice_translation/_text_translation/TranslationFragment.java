@@ -105,6 +105,9 @@ public class TranslationFragment extends Fragment {
     /** magi.443: a saved picture instead of the camera (the system's photo picker: no permission) */
     private final androidx.activity.result.ActivityResultLauncher<androidx.activity.result.PickVisualMediaRequest> pickPicture =
             registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(), this::onPicturePicked);
+    /** a picture from a file (the system's file chooser: the Files app's folders, Drive and other document providers) */
+    private final androidx.activity.result.ActivityResultLauncher<String[]> openPictureFile =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.OpenDocument(), this::onPicturePicked);
     /** counts the photos read: a result of an older number is not shown (cleared, or another photo since) */
     private int photoNumber = 0;
     private boolean photoReading = false;
@@ -659,8 +662,8 @@ public class TranslationFragment extends Fragment {
     public void onResume() {
         super.onResume();
         //magi.441: a photo whose result did not reach this screen: Android ended the app behind the camera, or the screen
-        //was made again (rotation) after the photo was taken
-        readPhoto();
+        //was made again (rotation) after the photo was taken. A picture shared from another app asks the pair first
+        if (!askSharedPair()) readPhoto();
     }
 
     /** Translates the text of the input field; its result comes to translateListener. */
@@ -696,41 +699,112 @@ public class TranslationFragment extends Fragment {
 
     // ===== magi.441: camera translation, Japanese -> Nepali and Japanese -> Vietnamese =====
 
-    /** The two camera translations; a tap on one sets the language pair and opens the camera. */
+    /** where the picture comes from (showCameraChoice) */
+    private static final int FROM_CAMERA = 0, FROM_SAVED = 1, FROM_FILE = 2, FROM_PASTE = 3;
+
+    /**
+     * The two camera translations, each from the camera, the saved pictures, a file and (when one is copied) a copied
+     * picture; a tap on one sets the language pair and takes the picture from there.
+     */
     private void showCameraChoice() {
         if (activity == null || !isAdded()) return;
         final String[] targets = {"ne", "vi"};
-        String camera = getString(R.string.camera_from_camera), saved = getString(R.string.camera_from_saved);
+        final android.net.Uri copied = copiedPicture();
+        final int[] sources = copied != null ? new int[]{FROM_CAMERA, FROM_SAVED, FROM_FILE, FROM_PASTE} : new int[]{FROM_CAMERA, FROM_SAVED, FROM_FILE};
+        int[] hintOf = {R.string.camera_from_camera, R.string.camera_from_saved, R.string.camera_from_file, R.string.camera_from_paste};
+        CharSequence[] titles = new CharSequence[sources.length * 2], hints = new CharSequence[sources.length * 2];
+        for (int i = 0; i < titles.length; i++) {
+            titles[i] = getString(i % 2 == 0 ? R.string.camera_ja_ne : R.string.camera_ja_vi);
+            hints[i] = getString(hintOf[sources[i / 2]]);
+        }
         nie.translator.rtranslator.tools.gui.Sheets.choices(activity, getString(R.string.camera_translate), getString(R.string.camera_translate_note),
-                new CharSequence[]{getString(R.string.camera_ja_ne), getString(R.string.camera_ja_vi), getString(R.string.camera_ja_ne), getString(R.string.camera_ja_vi)},
-                new CharSequence[]{camera, camera, saved, saved}, null, -1, true,
-                index -> openCamera(targets[index % 2], index >= 2));
+                titles, hints, null, -1, true,
+                index -> openCamera(targets[index % 2], sources[index / 2], copied));
     }
 
-    /** Sets the language pair and opens the camera, or the picker for a saved picture. */
-    private void openCamera(String target, boolean savedPicture) {
+    /** the picture on the clipboard (one copied in another app), or null; read only when the user opens the choice */
+    @Nullable
+    private android.net.Uri copiedPicture() {
+        if (activity == null) return null;
+        try {
+            ClipboardManager clipboard = (ClipboardManager) activity.getSystemService(CLIPBOARD_SERVICE);
+            if (clipboard == null || !clipboard.hasPrimaryClip()) return null;
+            android.content.ClipDescription d = clipboard.getPrimaryClipDescription();
+            if (d == null || !d.hasMimeType("image/*")) return null;
+            android.content.ClipData clip = clipboard.getPrimaryClip();
+            return clip == null || clip.getItemCount() == 0 ? null : clip.getItemAt(0).getUri();
+        } catch (RuntimeException e) {   //a clip of another app that can no longer be read
+            Log.w("photo", "copied picture not read: " + e.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    /** Sets the language pair and takes the picture from the camera, the picker, a file or the clipboard. */
+    private void openCamera(String target, int source, @Nullable android.net.Uri copied) {
         if (!isAdded()) return;
+        setPhotoPair(target);
+        dropPhoto();
+        try {
+            switch (source) {
+                case FROM_SAVED:
+                    pickPicture.launch(new androidx.activity.result.PickVisualMediaRequest.Builder()
+                            .setMediaType(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE).build());
+                    break;
+                case FROM_FILE:
+                    openPictureFile.launch(new String[]{"image/*", "text/plain"});
+                    break;
+                case FROM_PASTE:
+                    onPicturePicked(copied);
+                    break;
+                default:
+                    takePhoto.launch(PhotoReader.expect(activity));
+            }
+        } catch (android.content.ActivityNotFoundException | SecurityException e) {
+            Log.w("photo", "picture source not opened: " + e.getClass().getSimpleName());
+            PhotoReader.discard(activity);
+            Toast.makeText(activity, source == FROM_CAMERA ? R.string.camera_not_available : R.string.camera_picker_not_available, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** Japanese -> target as the text screen's pair */
+    private void setPhotoPair(String target) {
         CustomLocale japanese = CustomLocale.getInstance("ja"), second = CustomLocale.getInstance(target);
         if (!japanese.equalsLanguage(global.getFirstTextLanguage(true))) setFirstLanguage(japanese);
         if (!second.equalsLanguage(global.getSecondTextLanguage(true))) setSecondLanguage(second);
-        dropPhoto();
-        try {
-            if (savedPicture) {
-                pickPicture.launch(new androidx.activity.result.PickVisualMediaRequest.Builder()
-                        .setMediaType(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE).build());
-            } else {
-                takePhoto.launch(PhotoReader.expect(activity));
-            }
-        } catch (android.content.ActivityNotFoundException | SecurityException e) {
-            Log.w("photo", "camera not opened: " + e.getClass().getSimpleName());
-            PhotoReader.discard(activity);
-            Toast.makeText(activity, savedPicture ? R.string.camera_picker_not_available : R.string.camera_not_available, Toast.LENGTH_LONG).show();
-        }
+    }
+
+    /**
+     * A picture shared from another app waits (PhotoShareActivity): the pair is asked first, then it is read. Closing
+     * the choice without a pick drops the picture.
+     * @return whether the choice was shown (the picture is not read before it)
+     */
+    private boolean askSharedPair() {
+        if (activity == null || !PhotoReader.asksPair(activity) || !PhotoReader.isWaiting(activity)) return false;
+        PhotoReader.askPair(activity, false);
+        final String[] targets = {"ne", "vi"};
+        final boolean[] picked = {false};
+        com.google.android.material.bottomsheet.BottomSheetDialog sheet = nie.translator.rtranslator.tools.gui.Sheets.choices(activity,
+                getString(R.string.camera_translate), getString(R.string.camera_shared_note),
+                new CharSequence[]{getString(R.string.camera_ja_ne), getString(R.string.camera_ja_vi)}, null, null, -1, true,
+                index -> {
+                    picked[0] = true;
+                    if (!isAdded()) return;
+                    setPhotoPair(targets[index]);
+                    readPhoto();
+                });
+        if (sheet == null) return false;
+        sheet.setOnDismissListener(d -> { if (!picked[0] && activity != null) PhotoReader.discard(activity); });
+        return true;
     }
 
     private void onPicturePicked(@Nullable android.net.Uri picture) {
         Context c = getContext();
         if (picture == null || c == null) return;
+        String type = c.getContentResolver().getType(picture);
+        if (type != null && type.startsWith("text/")) {
+            openTextFile(picture);
+            return;
+        }
         final int number = ++photoNumber;   //clear, another photo or a translation meanwhile: this one is not read
         PhotoReader.take(c, picture, taken -> {
             if (number != photoNumber || !isAdded()) return;   //left meanwhile: read at the next onResume
@@ -741,6 +815,36 @@ public class TranslationFragment extends Fragment {
                 Toast.makeText(activity, R.string.camera_read_failed, Toast.LENGTH_LONG).show();
             }
         });
+    }
+
+    /** A text file chosen in "ファイルから選ぶ": its text goes into the input field, to be translated by the button. */
+    private void openTextFile(android.net.Uri file) {
+        final android.content.ContentResolver resolver = activity.getContentResolver();
+        final int number = ++photoNumber;
+        new Thread(() -> {
+            String text = null;
+            boolean tooLong = false;
+            try (java.io.InputStream in = resolver.openInputStream(file)) {
+                if (in != null) {
+                    byte[] b = in.readNBytes(TextFile.MAX_BYTES + 1);
+                    tooLong = b.length > TextFile.MAX_BYTES;
+                    if (!tooLong) text = TextFile.decode(b);
+                }
+            } catch (java.io.IOException | SecurityException e) {
+                Log.w("photo", "text file not read: " + e.getClass().getSimpleName());
+            }
+            final String read = text;
+            final int say = tooLong ? R.string.text_file_too_long : R.string.text_file_not_read;
+            if (activity != null) activity.runOnUiThread(() -> {
+                if (number != photoNumber || !isAdded() || inputText == null) return;
+                if (read == null || read.trim().isEmpty()) {
+                    Toast.makeText(activity, say, Toast.LENGTH_LONG).show();
+                    return;
+                }
+                inputText.setText(read.trim());
+                inputText.setSelection(inputText.getText().length());
+            });
+        }, "text-file").start();
     }
 
     private void onPhotoTaken(boolean taken) {
