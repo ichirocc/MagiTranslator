@@ -144,7 +144,23 @@ final class JaRequests {
     // プリンを冷蔵庫に入れてもらう: "put it in", "I put it in for you"
     private static final Pattern HAVE_DONE = Patterns.of("((?<=^|[。、！!])[^。、！!？?「」]{0,30}を[^。、！!？?「」]{0,12}(?:入れ|留め|止め|開け|閉め|かけ|掛け|つけ|付け|替え|変え|届け|片付け|片づけ|温め))てもらう(?=[。！!]|$)");
 
+    // everyday words that only Nepali gets wrong (device magi.434, still wrong in magi.481): what the model reads instead
+    private static final String COUNT = "((?<=^|[。、！!？?])(?:[0-9０-９]{1,3}|[一二三四五六七八九十]{1,3}))";
+    private static final Object[][] WORDS = {
+            {Patterns.of("バグって(?=い?(?:る|ます|ない|ません|た|ました))|バグっちゃって"), "不具合が起きて"},   // "is flowing"
+            {Patterns.of("バグ(?:った|りました)(?=[。、！!]|$|ので|から|みたい)"), "不具合が起きました"},
+            {Patterns.of("(?<=[^。、！!？?]に|に[^。、！!？?]{1,12}を)忘れてき(?:てしまった|てしまいました|ちゃった|ちゃいました|た|ました)(?=[。、！!]|$|ので|から|けど|よ|みたい)"), "置き忘れました"},   // "forgot and brought it"
+            {Patterns.of(COUNT + "匹目(?=です|[。、！!？?]|$)"), "$1番目"},   // "the fifth meat", "the fifth person"
+            {Patterns.of("積雪[はが]?、?ゼロ(?:です)?(?=[。、！!？?]|$|ので|から)"), "雪は積もっていません"},   // "there is no place where snow fell"
+            {Patterns.of("(?<=^|[。、！!？?]|[はも])触らないよ(?=[。、！!]|ね|$)"), "触りませんよ"},
+    };
+    private static final Pattern BIRDS = Patterns.of(COUNT + "羽(が?(?=いま|いる|いた)|(?=[。！!？?]|$))");   // 六羽: "six chicks"; right as 6羽の鳥, wrong as 六羽の鳥
+
     static String forNepali(String ja) {
+        for (Object[] w : WORDS) ja = ((Pattern) w[0]).matcher(ja).replaceAll((String) w[1]);
+        String all = ja;
+        if (ja.contains("羽")) ja = BIRDS.matcher(ja).replaceAll(m -> (m.group(1).matches("[0-9０-９]+") ? m.group(1) : Long.toString(KanjiNumber.parse(m.group(1)))) + "羽の鳥"
+                + (m.end() < all.length() && all.charAt(m.end()) == 'い' ? "が" : ""));
         String t = ja.contains("たまま") ? LEAVE.matcher(ja).replaceAll("ておいて") : ja;
         if (t.contains("」と言われ")) t = TOLD_BY.matcher(t).replaceAll(m -> java.util.regex.Matcher.quoteReplacement(m.group(1) + m.group(2) + "と" + m.group(1) + "が" + (m.group(3).equals("る") ? "言っています" : "言っていました")));
         if (t.contains("と言われる")) t = SAID.matcher(t).replaceAll("$1とご本人が言っています");

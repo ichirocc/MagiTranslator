@@ -107,6 +107,7 @@ public final class FixedTerms {
             I_MY = " (?:của )?(?:tôi|mình|tui)(?!\\p{L})", EM_MY = " (?:của )?(?:em|cháu)(?!" + IN_A_QUESTION + ")(?! (?:ấy|ta|nó|gái|trai|họ|út|dâu|rể)(?!\\p{L}))(?!\\p{L})",
             AN_ELDER_S = " (?:của )?(?:ông bà|bà|ông|bác|cụ)" + WHOSE, CHILD = "(?<!\\p{L})(?<!(?:[Tt]ôi|[Ee]m|[Cc]háu|[Cc]on|[Mm]ình) là )";
     private static final String IN_PEACE = "[Đđ]ể (?:tôi|em|cháu|con|mình|ông|bà|bác|cụ|cô|chú|anh|chị) yên(?! (?:tâm|lòng|ổn|nghỉ|giấc|thân|tĩnh|ắng|vị)(?!\\p{L}))(?!\\p{L})";
+    private static final String TIMES_TABLE = "(?<![0-9０-９〇一二三四五六七八九十百千.．第])九九(?![0-9０-９〇一二三四五六七八九十百千万億年月日時分度歳才%％パ.．点人個回番])";
     private static final String NE_LETTER = "[\\u0900-\\u0963\\u0966-\\u097F]";
     private static final String LISTLESS = "元気が(?:ありません|ない(?!ら)|なく(?!な))", WHICH_FOOT = "(?:どちら|どっち)の(?:お?足|脚)(?!\\p{IsHan})", WHICH_HAND = "(?:どちら|どっち)のお?手(?!\\p{IsHan}|伝|すり)",
             BUMPED = "(?<=(?:顔|顔面|頭|おでこ|腰|膝|ひざ|肘|ひじ|肩|胸|背中|お尻|足|腕|体|どこか)を?(?:強く)?)打",
@@ -141,6 +142,9 @@ public final class FixedTerms {
             DAUGHTER_IN_LAW = "お?嫁さん", WEDDING = "結婚|花嫁|もら|なりた|なって|になる|欲し|ほし|きれい|綺麗|美し|式";
 
     private static final Rule[] RULES = {
+            // 九九: the times table, not 99 (九九パーセント) nor a list of nines; 氷点下5度 is written -5度 before (JaBelowZero)
+            new Rule("ja", "ne", TIMES_TABLE, "गुणन तालिका"), new Rule("ja", "vi", TIMES_TABLE, "bảng cửu chương"),
+            new Rule("ja", "ne", "氷点下(?!\\s?[0-9０-９〇一二三四五六七八九十])", "शून्यभन्दा तल"),
             new Rule("ja", "ne", AFTER_2, "पर्सि"), new Rule("ja", "vi", AFTER_2, "ngày kia"),
             new Rule("ja", "ne", BEFORE_2, "अस्ति"), new Rule("ja", "vi", BEFORE_2, "hôm kia"),
             new Rule("ja", "ne", AFTER_3, "3 दिनपछि"), new Rule("ja", "vi", AFTER_3, "3 ngày nữa"),

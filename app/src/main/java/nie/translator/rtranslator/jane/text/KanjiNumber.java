@@ -83,31 +83,31 @@ public final class KanjiNumber {
 
     /** magi.239: digits with 万 / 千 / 百 / 億 (4万5千円, 50万, 1億2000万) as one number, as Nepali writes it (४५,०००,
      *  ५ लाख): device 12-10 13:45 「4万5千円」 read as 4 and 51000, so Nano's right ४५,००० was rejected (NUMBER_LOST)
-     *  and PLaMo took 13 s; 「50万」 read as 50 against ५ लाख */
-    private static final Pattern MIXED = Pattern.compile("(?<![0-9０-９.,．])((?:[0-9０-９]+(?:[.．][0-9０-９]+)?[億万千百])+[0-9０-９]*)(?![0-9０-９])");
+     *  and PLaMo took 13 s; 「50万」 read as 50 against ५ लाख. Two units together are one, too: 2億5千万 became 200005000万 */
+    private static final Pattern MIXED = Pattern.compile("(?<![0-9０-９.,．])((?:[0-9０-９]+(?:[.．][0-9０-９]+)?[億万千百]+)+[0-9０-９]*)(?![0-9０-９])");
 
     static String mixed(String t) {
         if (t.indexOf('万') < 0 && t.indexOf('千') < 0 && t.indexOf('百') < 0 && t.indexOf('億') < 0) return t;
         Matcher m = MIXED.matcher(t);
         StringBuffer sb = new StringBuffer();
         while (m.find()) {
-            java.math.BigDecimal total = java.math.BigDecimal.ZERO, section = java.math.BigDecimal.ZERO;
+            java.math.BigDecimal total = java.math.BigDecimal.ZERO, man = java.math.BigDecimal.ZERO, section = java.math.BigDecimal.ZERO;
             StringBuilder num = new StringBuilder();
             for (char c : m.group(1).toCharArray()) {
                 if (c >= '０' && c <= '９') c = (char) ('0' + (c - '０'));
                 if (c == '．') c = '.';
                 if ((c >= '0' && c <= '9') || c == '.') { num.append(c); continue; }
-                java.math.BigDecimal n = num.length() == 0 ? java.math.BigDecimal.ONE : new java.math.BigDecimal(num.toString());
+                java.math.BigDecimal n = num.length() == 0 ? (c == '万' || c == '億' ? java.math.BigDecimal.ZERO : java.math.BigDecimal.ONE) : new java.math.BigDecimal(num.toString());
                 num.setLength(0);
                 switch (c) {
                     case '百': section = section.add(n.multiply(java.math.BigDecimal.valueOf(100))); break;
                     case '千': section = section.add(n.multiply(java.math.BigDecimal.valueOf(1000))); break;
-                    case '万': total = total.add(section.add(n).multiply(java.math.BigDecimal.valueOf(10000))); section = java.math.BigDecimal.ZERO; break;
-                    default: total = total.add(section.add(n).multiply(java.math.BigDecimal.valueOf(100000000L))); section = java.math.BigDecimal.ZERO; break;
+                    case '万': man = man.add(section.add(n).multiply(java.math.BigDecimal.valueOf(10000))); section = java.math.BigDecimal.ZERO; break;
+                    default: total = total.add(man.add(section).add(n).multiply(java.math.BigDecimal.valueOf(100000000L))); man = section = java.math.BigDecimal.ZERO; break;
                 }
             }
             if (num.length() > 0) section = section.add(new java.math.BigDecimal(num.toString()));
-            java.math.BigDecimal v = total.add(section).stripTrailingZeros();
+            java.math.BigDecimal v = total.add(man).add(section).stripTrailingZeros();
             m.appendReplacement(sb, v.scale() < 0 ? v.setScale(0).toPlainString() : v.toPlainString());
         }
         m.appendTail(sb);
