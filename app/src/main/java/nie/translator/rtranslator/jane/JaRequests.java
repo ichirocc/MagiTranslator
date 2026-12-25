@@ -146,10 +146,13 @@ final class JaRequests {
 
     // everyday words that only Nepali gets wrong (device magi.434, still wrong in magi.481): what the model reads instead
     private static final String COUNT = "((?<=^|[。、！!？?])(?:[0-9０-９]{1,3}|[一二三四五六七八九十]{1,3}))";
+    private static final String PLACE = "(?:会社|職場|事務所|家|自宅|実家|病院|部屋|居室|寮|車|店|食堂|トイレ|お?風呂場?|浴室|脱衣所|ロッカー|更衣室|休憩室|玄関|駅|バス|電車|タクシー|施設|学校|デイ|デイサービス|どこか)",
+            THING = "(?!(?:お?歌|漢字|お?名前|言葉|顔|道|住所|場所|約束|番号|暗証番号|予定|時間|話)を)[\\p{IsHan}ァ-ヶーA-Za-z]{1,8}";
     private static final Object[][] WORDS = {
             {Patterns.of("バグって(?=い?(?:る|ます|ない|ません|た|ました))|バグっちゃって"), "不具合が起きて"},   // "is flowing"
             {Patterns.of("バグ(?:った|りました)(?=[。、！!]|$|ので|から|みたい)"), "不具合が起きました"},
-            {Patterns.of("(?<=[^。、！!？?]に|に[^。、！!？?]{1,12}(?<!の)(?<!こと)を)忘れてき(?:てしまった|てしまいました|ちゃった|ちゃいました|た|ました)(?=[。、！!]|$|ので|から|けど|よ|みたい)"), "置き忘れました"},   // "forgot and brought it"
+            // left behind at a place: "forgot and brought it". Only a place and a thing: 歌を忘れてきました, 家に帰る道を忘れてきた is a fading memory
+            {Patterns.of("(?<=" + PLACE + "に|" + PLACE + "に" + THING + "を)忘れてき(?:てしまった|てしまいました|ちゃった|ちゃいました|た|ました)(?=[。、！!]|$|ので|から|けど|よ|みたい)"), "置き忘れました"},
             {Patterns.of(COUNT + "匹目(?=です|[。、！!？?]|$)"), "$1番目"},   // "the fifth meat", "the fifth person"
             {Patterns.of("積雪[はが]?、?ゼロ(?:です)?(?=[。、！!？?]|$|ので|から)"), "雪は積もっていません"},   // "there is no place where snow fell"
             {Patterns.of("(?<=^|[。、！!？?]|[はも])触らないよ(?=[。、！!]|ね|$)"), "触りませんよ"},
