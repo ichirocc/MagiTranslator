@@ -597,6 +597,13 @@ public final class FixedTerms {
             // care records: 検温を行う, 血圧測定を行う were read as "must measure"; 声掛け is 声かけ (the glossary has only that form)
             new Rule("ja", "ne", "検温(?![器計表])", "तापक्रम जाँच"), new Rule("ja", "ne", "血圧測定(?!器)", "रक्तचाप जाँच"),
             new Rule("ja", "ne", "声掛け(?=を)", "बोलेर जानकारी दिने"),
+            // read as "failure": 後遺症; a shop's customer: お客様 who comes to see somebody
+            new Rule("ja", "ne", "後遺症", "दीर्घकालीन असर"),
+            new Rule("ja", "ne", "クローゼットの中(?=に|の|を|へ|で|は)", "अलमारीभित्र"),
+            // the plain form of a record: "will come"
+            new Rule("ja", "ne", "来て(?:くだ|下)さる(?=[。！!]|$)", "आउनुहुन्छ"),
+            new Rule("ja", "ne", "(?<!店に|店の|店は)お客(?:様|さま|さん)(?=(?:が|は|も|と|の)?[^。！!？?店]{0,12}(?:来(?!店|場)|いらっしゃ|お見え|見えま|お帰り|帰られ|面会|お茶|居室|部屋|泊ま))", "पाहुना"),
+            new Rule("ja", "ne", "(?<!お)着替え(?=[はも](?:ご?家族|職員|看護師|娘|息子|奥)[^。]{0,8}(?:渡|届|預))", "फेर्ने लुगा"),
             new Rule("ja", "ne", "(?<!\\p{IsHan})湿布", "दुखाइ कम गर्ने प्याच"), new Rule("ja", "ne", "(?<=(?:湿布|絆創膏|テープ)を)(?:貼|は)りましょうか", "टाँसिदिऊँ"),
             new Rule("ja", "vi", "(?<=(?:コード|プラグ|コンセント|充電器)を)(?:抜|ぬ)(?=[いかき])", "rút ra"),
             new Rule("ja", "vi", "右(?:手|腕|袖)から(?:脱|ぬ)(?=[がいぎ])", "cởi tay phải trước"), new Rule("ja", "vi", "左(?:手|腕|袖)から(?:脱|ぬ)(?=[がいぎ])", "cởi tay trái trước"),

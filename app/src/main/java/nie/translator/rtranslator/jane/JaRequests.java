@@ -64,6 +64,19 @@ final class JaRequests {
     // テーブル拭きを手伝ってくださる (a record: the resident helps): "you will help". Housework only: 薬を塗ってくださった is a nurse. Not with somebody named, nor a question
     private static final Pattern KIND = Patterns.of("(?<=^|[。！!])((?=[^。、！!？?「」を]{0,20}(?:テーブル|机|食器|皿|お盆|洗濯|おしぼり|掃除|片付け|片づけ|配膳|下膳))[^。、！!？?「」がはもにと]{1,20}を[^。、！!？?「」がはもにと]{0,10}(?<=手伝っ|たたん|畳ん|拭い|片付け|片づけ|干し|洗っ|並べ|下げ|を)し?[てで])くださ(る|った)(?=[。]|$)");
 
+    // 職員を手招きで呼ばれる (a record: the resident does it, said politely): "is called". With を it cannot be the passive
+    private static final Pattern CALLS = Patterns.of("(?<=^|[。！!、でに])((?:職員|看護師|介護士|スタッフ|ヘルパー|ナース)(?:さん)?を[^。、！!？?「」をがは]{0,10})呼ばれ(る|た|ます|ました|(?=、))(?=[。、！!]|$)");
+
+    /** Says who called: ご本人が, unless the sentence has named somebody before. */
+    private static String calls(String t) {
+        if (!t.contains("呼ばれ")) return t;
+        return CALLS.matcher(t).replaceAll(m -> {
+            String e = m.group(2), before = t.substring(Math.max(t.lastIndexOf('。', m.start()), t.lastIndexOf('、', m.start())) + 1, m.start());
+            return (before.contains("は") || before.contains("が") || before.contains("も") ? "" : "ご本人が") + m.group(1)
+                    + (e.isEmpty() ? "呼び" : e.startsWith("ま") ? "呼び" + e : e.equals("た") ? "呼びました" : "呼びます");
+        });
+    }
+
     private static final String START = "(?<=^|[。、！!？?…\\s])";
     // 意識はあります: "I am awake"; 家に帰りたいと言っています: "the child says"
     private static final Pattern PATIENT = Patterns.of(START + "(?=(?:まだ|今は|いまは|今も)?、?意識[はが](?:あり?ます(?!か)|ある(?=[。！!よ]|けど|$))|(?:早く|はやく|もう)?(?:お?うち|家|自宅|国|故郷|実家)[にへ]帰りたいと言って)");
@@ -118,8 +131,15 @@ final class JaRequests {
     private static final Pattern QUIT = Patterns.of("(勝手に)?((?<![\\p{IsHan}りみけお])(?<!目の|塗る|貼る|ぬる|はる)お?薬を)(?:飲むのを)?(?:やめ|止め)(?=ないで|ては|ちゃ|ても|たら|ると)");
 
     /** Nepali only (Vietnamese reads these right): what is left open or shut, 〜ないようにしてください, giving up a medicine. */
+    // records: 「眠れない」と言われる, 帰りたいと言われる are what the resident says ("is said", "will say"). 医師に「…」と言われる has another speaker, よく若いと言われる is passive
+    private static final Pattern SAID = Patterns.of("((?<=^|[。、！!])「[^「」]{1,40}」|(?<=^|[。！!])[^。、！!？?「」はも]{0,20}(?:たい|痛い|眠れない|寒い|暑い|苦しい|だるい|しんどい|空いた|すいた|疲れた))(?<!(?:医師|先生|職員|看護師|家族|娘|息子|妻|夫|さん|様)(?:に|から)[^。]{1,20})と言われる(?=[。！!]|$)");
+    // プリンを冷蔵庫に入れてもらう: "put it in", "I put it in for you"
+    private static final Pattern HAVE_DONE = Patterns.of("((?<=^|[。、！!])[^。、！!？?「」]{0,30}を[^。、！!？?「」]{0,12}(?:入れ|留め|止め|開け|閉め|かけ|掛け|つけ|付け|替え|変え|届け|片付け|片づけ|温め))てもらう(?=[。！!]|$)");
+
     static String forNepali(String ja) {
         String t = ja.contains("たまま") ? LEAVE.matcher(ja).replaceAll("ておいて") : ja;
+        if (t.contains("と言われる")) t = SAID.matcher(t).replaceAll("$1とご本人が言っています");
+        if (t.contains("てもらう")) t = HAVE_DONE.matcher(t).replaceAll("$1るように頼みます");
         if (t.contains("ないようにして")) t = SO_THAT_NOT.matcher(t).replaceAll("ないで");
         return t.contains("薬を") ? QUIT.matcher(t).replaceAll(m -> (m.group(1) == null ? "" : "自分の判断で、") + m.group(2) + "飲むのをやめ") : t;
     }
@@ -138,6 +158,7 @@ final class JaRequests {
 
     /** The text for the model; the text itself when nothing is asked this way. */
     static String rewrite(String ja) {
+        ja = calls(ja);
         if (ja.contains("ないで") && ja.contains("待")) ja = waitFirst(ja);
         if (!ja.contains("もらって") && !ja.contains("しい") && !ja.contains("取って")) return ja;
         StringBuilder out = new StringBuilder(ja.length() + 8);
