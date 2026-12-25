@@ -52,6 +52,16 @@ public class CtcCheckTest {
         eq(null, CtcCheck.tailToAdd("行きました", "したよ", "行きましたよ", false), "the same, off");
         eq(null, CtcCheck.tailToAdd("そうです。", "ね", null, true), "no CTC text");
         eq("伊那市の郵便局にも行きました", CtcCheck.tailToAdd("南箕輪村の役場に行きました。", "伊那市の郵便局にも行きました", "x", true), "on: longer tails as before");
+        // a part the transducer wrote nothing for
+        eq("明日は雨が降るそうです。", CtcCheck.whole("", "明日は雨が降るそうです。"), "nothing from the transducer: a long CTC text is used");
+        eq(null, CtcCheck.whole("", "明日は雨。"), "too short a CTC text: Whisper decides");
+        eq(null, CtcCheck.whole("", "。、、。、。、。、。"), "punctuation only");
+        eq(null, CtcCheck.whole("明日は雨です。", "明日は雨が降るそうです。"), "the transducer wrote something: its text stays");
+        eq(null, CtcCheck.whole("", null), "the check is off");
+        // a short tail must be a word in hiragana
+        eq(null, CtcCheck.tailToAdd("ダイハツ。", "ゴ買。"), "two letters that are no word are not added");
+        eq("はい。", CtcCheck.tailToAdd("分かりました。", "はい。"), "a short answer in hiragana is added");
+        eq("郵便局へ", CtcCheck.tailToAdd("役場です。", "郵便局へ"), "four letters are added as before");
         if (failed > 0) { System.out.println(failed + " failed"); System.exit(1); }
     }
 }
