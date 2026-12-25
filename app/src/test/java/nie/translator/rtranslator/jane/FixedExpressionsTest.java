@@ -296,6 +296,16 @@ public class FixedExpressionsTest {
         for (int i = 0; i < source.length; i += 2) eq(ViNormalizer.normalize(source[i]), source[i + 1], "left alone " + source[i]);
     }
 
+    /** apart from main, which is at the size limit of a Java method (64 KB): new cases go here. A denial before "có ... đâu" stays the only one */
+    private static void deniedVietnamese() {
+        for (String[] p : new String[][]{
+                {"Không phải là có đau đâu.", "Không phải là có đau đâu."},
+                {"Tôi không nghĩ là bà có đau đâu.", "Tôi không nghĩ là bà có đau đâu."},
+                {"Không, bà có đau đâu.", "Không, bà không đau đâu."},
+                {"Bà có nhớ để kính đâu.", "Bà có nhớ để kính đâu."},
+        }) eq(SourceWords.vi(p[0]), p[1], "có ... đâu " + p[0]);
+    }
+
     /** Vietnamese for the model, apart from main, which had grown to the size limit of a method again (magi.486) */
     private static void vietnameseForModel() {
         // Vietnamese: the text for the model
@@ -507,6 +517,7 @@ public class FixedExpressionsTest {
     public static void main(String[] args) throws Exception {
         reviewed();
         vietnameseForModel();
+        deniedVietnamese();
         // a reading told with the time of the day was read as the hour, 119 said one by one as a quarter past nine
         for (String[] p : new String[][]{
             {"Sáng nay 97, bây giờ 92.", "Sáng nay đo được 97, bây giờ đo được 92."}, {"Sáng 130/80.", "Sáng đo được 130/80."}, {"Đêm qua 330, đã tiêm insulin.", "Đêm qua đo được 330, đã tiêm insulin."}, {"Mạch sáng 60, chiều 72.", "Mạch sáng đo được 60, chiều đo được 72."},

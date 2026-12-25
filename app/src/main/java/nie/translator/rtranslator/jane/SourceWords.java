@@ -258,8 +258,9 @@ final class SourceWords {
     private static final String WHERE_TO = "đi|ở|về|đến|tới|từ|chỗ|nơi|ra|vào|lên|xuống|qua|sang|để|nằm|ngồi|bên|phía|đằng|hướng|chạy|đặt|cất|bỏ|mua|lấy|học|sống|treo|rơi";
     private static final Object[][] VI = {
             // bà có đau đâu, tôi có biết đâu, tôi có muốn đi viện đâu, tôi có cầm được đâu: it is not so; read as a question (どこか痛いですか) or as yes
+            // Not after a denial (không phải là có đau đâu), nor where a thing was put (có nhớ để kính đâu).
             // (病院に行きたいです). As không ... đâu it is read right. Not a question (có đau ở đâu không?, có đi đâu?), nor có gì đâu (never mind)
-            {words("(?<!(?:không|chưa|chẳng|chả|đừng) )" + B + "có (?=(?:" + DENIED + ")" + W + "|(?:[\\p{L}\\p{M}]+ ){1,5}(?:được|nổi) đâu" + W + ")"
+            {words("(?<!" + B + "(?:không|chưa|chẳng|chả|đừng) " + "(?:[\\p{L}\\p{M}]{1,8} )?".repeat(5) + ")" + B + "có (?!(?:biết|nhớ|thấy) (?:[\\p{L}\\p{M}]+ ){0,3}(?:để|cất|đặt|treo|bỏ|mua) )(?=(?:" + DENIED + ")" + W + "|(?:[\\p{L}\\p{M}]+ ){1,5}(?:được|nổi) đâu" + W + ")"
                     + "((?:(?!(?:không|chưa|chẳng|chả|đừng|đâu|hay|sao)" + W + ")[\\p{L}\\p{M}\\d]+ ){1,7})(?<!" + B + "(?:" + WHERE_TO + ") )đâu(?=(?: (?:ạ|mà|em|chị|anh|bác|cháu|con|cô|chú))?" + CLOSE + "|,| mà (?!sao))"), "không $1đâu"},
             // Rồi, tôi uống rồi: yes, already done; read as では、飲みます (I will take it). With đã: Vâng, ăn rồi is still read as いただきます,
             // cháu gọi rồi as お呼びです. Only for what one is asked about; not Rồi, tôi hiểu rồi, tôi sẽ uống rồi, nor news (ông ấy chết rồi, trời mưa rồi)
