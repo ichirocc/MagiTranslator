@@ -1289,12 +1289,10 @@ public class Recorder {
             double level = gateLevel(buffer, begin, end);   //magi.375
             if (lastRawLevel > windowMaxLevel) windowMaxLevel = lastRawLevel;   //for the "silence dropped" line and the dead-microphone check (raw: magi.376)
             boolean near = noiseGate.isNear(level);
-            //as in manual mode (magi.292): a read the VAD hears as speech is not the room's quiet level. A speaker a little
-            //under the threshold in a noisy room taught the gate their own voice and was heard less and less (docs/CONSULT.md)
-            if (micAb != null && !isSystemSpeaking) micAb.read(level, isVoice, near, noiseGate, true, gateDenoised);
+            if (micAb != null && !isSystemSpeaking) micAb.read(level, isVoice, near, noiseGate, false, gateDenoised);
             if (!isSystemSpeaking) {   // the app's own voice is not the room's sound
-                noiseGate.observe(level, isVoice);
-                if (gateDenoised) rawRoom.observe(lastRawLevel, isVoice);   //magi.378: as the live gate
+                noiseGate.observe(level);
+                if (gateDenoised) rawRoom.observe(lastRawLevel);   //magi.378: as the live gate
             }
             boolean nearSpeech = numberOfThreshold <= 0 && isVoice && near;
             boolean confirmed = noiseGate.startConfirmed(nearSpeech);
