@@ -130,11 +130,37 @@ public class PhotoOrderTest {
                 row(1, "生活", 200, 0), row(1, "口腔ケア", 200, 50), row(1, "ベッドに", 200, 150), row(1, "入る", 200, 180), row(1, "排泄", 200, 250),
                 row(2, "様子", 450, 0), row(2, "うがいをする。", 450, 50), row(2, "席へ移動する。", 450, 150), row(2, "誘導する。", 450, 250));
         eq(lines(PhotoOrder.order(twoLines)), "日付/生活/様子/12/20 08:30/口腔ケア/うがいをする。/12/20 08:40/ベッドに 入る/席へ移動する。/12/20/排泄/誘導する。", "the lines of one cell stay together");
+        //the cells of a table for a copy that keeps them (tabs between the cells)
+        eq(PhotoOrder.tabbed(PhotoOrder.cells(table)), "時刻\t血圧\t薬\n7:30\t138/82\t朝の薬\n12:00\t120/70\t昼の薬\n18:00\t125/80\t夕の薬", "a table as cells");
+        eq(PhotoOrder.tabbed(PhotoOrder.cells(twoLines)), "日付\t生活\t様子\n12/20 08:30\t口腔ケア\tうがいをする。\n12/20 08:40\tベッドに入る\t席へ移動する。\n12/20\t排泄\t誘導する。", "a cell of two lines is one cell");
+        //a space inside a cell, cut by the recogniser, is no column
+        List<PhotoMarks.Row> spaced = Arrays.asList(
+                row(0, "時刻", 0, 0), row(1, "内容", 200, 0), row(2, "担当", 600, 0),
+                row(0, "7:30", 0, 50), row(1, "朝食後", 200, 50), row(3, "薬1錠", 295, 50), row(2, "山田", 600, 50),
+                row(0, "12:00", 0, 100), row(1, "昼食後", 200, 100), row(3, "薬2錠", 295, 100), row(2, "佐藤", 600, 100),
+                row(0, "18:00", 0, 150), row(1, "夕食後", 200, 150), row(3, "薬1錠", 295, 150), row(2, "鈴木", 600, 150));
+        eq(PhotoOrder.tabbed(PhotoOrder.cells(spaced)), "時刻\t内容\t担当\n7:30\t朝食後薬1錠\t山田\n12:00\t昼食後薬2錠\t佐藤\n18:00\t夕食後薬1錠\t鈴木", "two words of a cell stay one cell");
+        //with ruled lines: the cells are those of the grid, an empty one stays
+        int w = 700, h = 210;
+        int[] g = new int[w * h];
+        Arrays.fill(g, 245);
+        for (int y : new int[]{40, 90, 140, 200}) for (int x = 0; x < w; x++) g[y * w + x] = 40;
+        for (int x : new int[]{1, 150, 400, 690}) for (int y = 0; y < h; y++) g[y * w + x] = 40;
+        PhotoRules rules = PhotoRules.of(g, w, h);
+        eq(rules.across.size() + "/" + rules.down.size(), "4/4", "ruled lines found");
+        List<PhotoMarks.Row> ruled = Arrays.asList(
+                row(0, "表題", 250, 5),
+                row(1, "7:30", 20, 50), row(1, "朝食後", 160, 50), row(1, "山田", 420, 50),
+                row(1, "12:00", 20, 100), row(1, "佐藤", 420, 100),
+                row(1, "18:00", 20, 150), row(1, "夕食", 160, 150), row(1, "後", 160, 170), row(1, "鈴木", 420, 150));
+        eq(PhotoOrder.tabbed(PhotoOrder.cells(ruled, rules)), "表題\n7:30\t朝食後\t山田\n12:00\t\t佐藤\n18:00\t夕食後\t鈴木", "cells by the ruled lines");
+
         //two columns of running text side by side: not a table
         List<PhotoMarks.Row> columns = Arrays.asList(
                 row(0, "入浴は中止です。", 0, 0), row(0, "体調の悪い方は", 0, 50), row(0, "職員へ伝えて", 0, 100), row(0, "ください。", 0, 150),
                 row(1, "明日の朝食は", 400, 0), row(1, "7時30分から", 400, 50), row(1, "です。食後に", 400, 100), row(1, "体温を測ります。", 400, 150));
         eq(PhotoOrder.order(columns) == columns, true, "two columns of text are left alone");
+        eq(PhotoOrder.cells(columns, null) == null, true, "running text is no table");
         //a plain paragraph, a short list
         List<PhotoMarks.Row> paragraph = Arrays.asList(row(0, "今日は雨なので", 0, 0), row(0, "散歩は中止です。", 0, 40), row(0, "体操をします。", 0, 80));
         eq(PhotoOrder.order(paragraph) == paragraph, true, "a paragraph is left alone");

@@ -84,7 +84,12 @@ public final class KanjiNumber {
     /** magi.239: digits with 万 / 千 / 百 / 億 (4万5千円, 50万, 1億2000万) as one number, as Nepali writes it (४५,०००,
      *  ५ लाख): device 12-10 13:45 「4万5千円」 read as 4 and 51000, so Nano's right ४५,००० was rejected (NUMBER_LOST)
      *  and PLaMo took 13 s; 「50万」 read as 50 against ५ लाख. Two units together are one, too: 2億5千万 became 200005000万 */
-    private static final Pattern MIXED = Pattern.compile("(?<![0-9０-９.,．])((?:[0-9０-９]+(?:[.．][0-9０-９]+)?[億万千百]+)+[0-9０-９]*)(?![0-9０-９])");
+    //magi.485: a bare 千 / 百 is a unit only before 万 / 億 (5万千葉 is 50000 and Chiba, 50万百合さん is a name); a kanji part after digits
+    //belongs to the number when it has a unit of its own (2億五千万) and is not the start of a word (3万八千代さん, 5万三千代さん)
+    private static final String AMOUNT = "[0-9０-９]+(?:[.．][0-9０-９]+)?", KANJI_DIGIT = "[一二三四五六七八九]";
+    private static final Pattern MIXED = Pattern.compile("(?<![0-9０-９.,．])(" + AMOUNT + "(?:[千百]?[億万]|[千百])"
+            + "(?:" + AMOUNT + "(?:[千百]?[億万]|[千百十])|(?:" + KANJI_DIGIT + "?[十百千][億万]|" + KANJI_DIGIT + "[億万十百千])(?![葉代鳥合貨屋里])(?:" + KANJI_DIGIT + "(?=[円人名個枚本]))?|百(?=[円人名個枚本]))*"
+            + "[0-9０-９]*)(?![0-9０-９])");
 
     static String mixed(String t) {
         if (t.indexOf('万') < 0 && t.indexOf('千') < 0 && t.indexOf('百') < 0 && t.indexOf('億') < 0) return t;
@@ -96,10 +101,12 @@ public final class KanjiNumber {
             for (char c : m.group(1).toCharArray()) {
                 if (c >= '０' && c <= '９') c = (char) ('0' + (c - '０'));
                 if (c == '．') c = '.';
+                if ("一二三四五六七八九".indexOf(c) >= 0) c = (char) ('0' + DIGITS.indexOf(c));
                 if ((c >= '0' && c <= '9') || c == '.') { num.append(c); continue; }
                 java.math.BigDecimal n = num.length() == 0 ? (c == '万' || c == '億' ? java.math.BigDecimal.ZERO : java.math.BigDecimal.ONE) : new java.math.BigDecimal(num.toString());
                 num.setLength(0);
                 switch (c) {
+                    case '十': section = section.add(n.multiply(java.math.BigDecimal.TEN)); break;
                     case '百': section = section.add(n.multiply(java.math.BigDecimal.valueOf(100))); break;
                     case '千': section = section.add(n.multiply(java.math.BigDecimal.valueOf(1000))); break;
                     case '万': man = man.add(section.add(n).multiply(java.math.BigDecimal.valueOf(10000))); section = java.math.BigDecimal.ZERO; break;
