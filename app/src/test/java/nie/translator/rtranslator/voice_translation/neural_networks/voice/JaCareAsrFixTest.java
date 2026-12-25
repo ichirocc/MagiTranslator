@@ -310,6 +310,8 @@ public class JaCareAsrFixTest {
                 "スマホで購入出来ます。", "雪の便りが届きました。", "日本訳を見せてください。", "解決までの道のりは長いです。", "終末期までの道のり",
                 "相手を吹き飛ばしました。", "悪口を吹き込まないでください。"})
             eq(t, JaCareAsrFix.fix(t));
+        eq("まひるさんが来ました。", JaCareAsrFix.fix("麻痺るさんが来ました。"));
+        eq("右手が麻痺しています。", JaCareAsrFix.fix("右手が麻痺しています。"));
         for (String t : new String[]{"ベッドに寝てください。", "電動ベッドを上げます。"})
             eq(t, JaCareAsrFix.fix(t.replace("ベッド", "ベット")));
     }

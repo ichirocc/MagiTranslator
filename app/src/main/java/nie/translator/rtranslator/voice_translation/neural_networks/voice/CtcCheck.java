@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
  *   (「15本」 against 「十本」: the transducer assembles the digits wrongly). The text is not changed for it: the log
  *   collects the cases before either head is trusted for numbers.</li>
  * </ul>
- * Plain Java (CtcCheckTest).
+ * A part the transducer wrote nothing for: {@link #whole}. Plain Java (CtcCheckTest).
  */
 public final class CtcCheck {
     private CtcCheck() {}
@@ -28,6 +28,29 @@ public final class CtcCheck {
 
     /** the CTC tail to add to the transducer's text, or null when it holds fewer than two word characters */
     public static String tailToAdd(String tdt, String ctcTail) { return tailToAdd(tdt, ctcTail, null, false); }
+
+    /** letters the CTC head's text needs to be used when the transducer wrote nothing, and the score it is given: unsure,
+     *  so it is translated without the conversation before it */
+    static final int WHOLE_MIN_LETTERS = 8;
+    static final double WHOLE_SCORE = -1.0;
+
+    /**
+     * The CTC head's text for a part the transducer wrote nothing for, or null when it is too short to trust. Device
+     * 12-25 (setting parakeetCtcCheck on, a TV beside the speaker): two such parts, nearly right in the CTC text, went to
+     * Whisper, which made up other words. Measured: noise alone (cafe, home; 91 parts) left the transducer empty every
+     * time and the CTC head never wrote a word there.
+     */
+    public static String whole(String tdt, String ctcText) {
+        if (ctcText == null || tdt != null && !strip(tdt).isEmpty()) return null;
+        String t = ctcText.trim();
+        int words = 0;
+        for (Matcher m = WORD.matcher(t); m.find(); ) words++;
+        return words >= WHOLE_MIN_LETTERS ? t : null;
+    }
+
+    /** a tail shorter than this is taken only in hiragana (「はい」): 「ダイハツ。」 + 「ゴ買」 (device 12-25) is no word */
+    static final int SHORT_TAIL = 4;
+    private static final Pattern NOT_HIRAGANA = Pattern.compile("[^\\p{IsHiragana}ー]");
 
     /** magi.428 (setting ctcOneCharTail, off by default): a one-character tail is taken too when it is one of these
      *  sentence-final kana and the CTC text ends with it (「そうです」 + 「ね」) */
@@ -59,6 +82,7 @@ public final class CtcCheck {
         Matcher r = WORD.matcher(rest);
         while (r.find()) left++;
         if (left == 1 && oneChar) return oneCharTail(rest, ctcText);
+        if (left < SHORT_TAIL && NOT_HIRAGANA.matcher(strip(rest)).find()) return null;
         return left < 2 ? null : rest.replaceFirst("^[\\s。、，．,.？！?!]+", "").trim();
     }
 
