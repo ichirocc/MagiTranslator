@@ -445,9 +445,17 @@ public class VoiceTranslationActivity extends GeneralActivity {
     @Override
     public void onBackPressed() {
         switch (StartRoute.back(getCurrentFragmentId())) {
-            case StartRoute.BACK_LEAVE_AND_STOP:
-                leaveConversation();
+            case StartRoute.BACK_LEAVE_AND_STOP: {
+                Fragment shown = getCurrentFragment();
+                //the rows are not kept: asked first when there are rows to lose, as before テキスト (PlaceSwitch)
+                if (!(shown instanceof WalkieTalkieFragment) || !((WalkieTalkieFragment) shown).hasRows()
+                        || nie.translator.rtranslator.tools.gui.Sheets.choices(this, getString(R.string.back_confirm_title), getString(R.string.back_confirm_note),
+                                new CharSequence[]{getString(R.string.back_confirm_leave), getString(R.string.place_text_confirm_stay)},
+                                null, null, -1, true, index -> {
+                                    if (index == 0 && !isFinishing()) leaveConversation();
+                                }) == null) leaveConversation();
                 break;
+            }
             case StartRoute.BACK_TO_CONVERSATION:
                 openConversation();
                 break;

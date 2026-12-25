@@ -258,6 +258,8 @@ public class PhraseSplitTest {
         yes(PhraseSplit.dropOverlap("ベッドに移乗してから食事をします", "ベッドにもどります").equals("ベッドにもどります"),
                 "words far from the end are not the lead-in");
         yes(PhraseSplit.dropOverlap(null, "あいう").equals("あいう") && PhraseSplit.dropOverlap("あいう", "") .isEmpty(), "empty sides");
+        yes(PhraseSplit.spoken(6, 6) && PhraseSplit.spoken(8, 4), "spoken: speech");
+        yes(!PhraseSplit.spoken(3, 3) && !PhraseSplit.spoken(64, 3) && !PhraseSplit.spoken(20, 9) && !PhraseSplit.spoken(-1, -1) && !PhraseSplit.spoken(-1, 9), "spoken: short, noise or unknown");
         // magi.428 (capPartJoin): a part cut at the cap holds its last sentence
         String[] cs = PhraseSplit.capSplit("今日は晴れです。午後から散歩に行って。");
         yes(cs != null && cs[0].equals("今日は晴れです。") && cs[1].equals("午後から散歩に行って"), "cap: earlier sentences now, the last held without its 。");

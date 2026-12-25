@@ -227,6 +227,22 @@ public abstract class VoiceTranslationService extends GeneralService {
         stopSelf();
     }
 
+    /**
+     * The app swiped away from the recent apps: listening stops, as with Back (the owner's rule: a closed app does not
+     * listen). The microphone is closed here, not in onDestroy: that waits until the screen's binding is gone.
+     */
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        android.util.Log.i("service", "removed from the recent apps: stopping");
+        isMicMute = true;   //nothing that ends late (speech, a translation) opens it again
+        stopVoiceRecorder();   //the automatic recording only
+        cancelManualInBackground();
+        if (ttsEngine != null) ttsEngine.stop();
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        stopSelf();
+        super.onTaskRemoved(rootIntent);
+    }
+
     protected boolean isAudioMute() {
         return isAudioMute;
     }

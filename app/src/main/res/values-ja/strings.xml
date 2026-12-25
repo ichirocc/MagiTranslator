@@ -254,7 +254,7 @@
     <string name="title_whisper_ne">ネパール語の音声認識</string>
     <string name="description_whisper_ne">ネパール語向けに学習したWhisper（devrahulbanjara/whisper-small-nepali、Apache-2.0）。内蔵モデルはネパール語をヒンディー語風の言葉で書き取りがちですが、これを入れると大きく改善します（試験の文字誤り率26.8%、前のネパール語モデルは33.0%）。ダウンロード後はネパール語の認識に自動で使います。</string>
     <string name="plamo_license_title">PLaMoコミュニティライセンス</string>
-    <string name="plamo_license_message">このモデルは株式会社Preferred NetworksがPLaMoコミュニティライセンスで提供しています。ダウンロードすると、このライセンスに同意したことになります。主な条件:\n\n• モデルはこのアプリの翻訳画面からのみ使い、アプリの外へ取り出したり他のソフトで動かしたり、改変したりしないこと。\n• 翻訳結果を他のAIモデルの学習に使わないこと。\n• 翻訳は正しいとは限りません。医療・法律・金融などの重要な判断を翻訳だけに頼らないこと。\n• Preferred Networksはモデルと翻訳について保証も責任も負いません。\n\n全文: %1$s</string>
+    <string name="plamo_license_message">このモデルは株式会社Preferred NetworksがPLaMoコミュニティライセンスで提供しています。ダウンロードすると、このライセンスに同意したことになります。主な条件:\n\n• モデルはこのアプリの翻訳画面からのみ使い、アプリの外へ取り出したり他のソフトで動かしたり、改変したりしないこと。\n• 翻訳結果を他のAIモデルの学習に使わないこと。\n• 翻訳は正しいとは限りません。医療・法律・金融などの重要な判断を翻訳だけに頼らないこと。\n• Preferred Networksはモデルと翻訳について保証も責任も負いません。\n• 仕事で使うときは、先にPreferred Networksの登録ページで登録してください。使えるのは、自社と関係会社の直近の年間売上が、どちらも10億円以下の場合だけです。超えるときは商業用のライセンスが要ります。\n登録: %2$s\n\n全文: %1$s</string>
     <string name="plamo_license_accept">同意してダウンロード</string>
     <string name="plamo_license_decline">キャンセル</string>
     <string name="plamo_adapter_imported">PLaMoの個人用アダプター（%1$d MB）を取り込みました。次の翻訳から日本語⇄ネパール語に使います。</string>
@@ -485,6 +485,13 @@
     <string name="place_text">テキスト</string>
     <string name="place_open_conversation">会話の画面を開く</string>
     <string name="place_open_text">テキストの画面を開く</string>
+    <string name="back_confirm_title">会話を終わりますか？</string>
+    <string name="back_confirm_note">終わると聞き取りが止まり、いまの会話の表示は消えます。</string>
+    <string name="back_confirm_leave">会話を終わる</string>
+    <string name="nepali_unheard">聞き取れませんでした。もう一度話してください。\nसुन्न सकिएन। फेरि भन्नुहोस्।</string>
+    <string name="keep_confirm_on">オンにする</string>
+    <string name="log_text_confirm">これからの会話の文と訳が、この端末のログに残ります。ほかの人の話も残るので、相手の了解を得てからオンにしてください。</string>
+    <string name="save_audio_confirm">これからの声が、この端末の「ダウンロード/MagiTranslator」に録音で残ります。ほかの人の声も残るので、相手の了解を得てからオンにしてください。</string>
     <string name="place_text_confirm_title">テキストを開きますか？</string>
     <string name="place_text_confirm_note">開くと聞き取りが止まり、いまの会話の表示は消えます。</string>
     <string name="place_text_confirm_open">テキストを開く</string>

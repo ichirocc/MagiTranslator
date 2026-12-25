@@ -338,6 +338,8 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             if (Boolean.TRUE.equals(value)) nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare(requireContext());   //load before the first part
             return true;
         });
+        askBeforeOn(nie.translator.rtranslator.tools.PrivacyLog.KEY, R.string.log_text_confirm);
+        askBeforeOn(nie.translator.rtranslator.tools.AudioDump.KEY, R.string.save_audio_confirm);
         Preference geminiViAsr = findPreference(nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.KEY_VI);
         if (geminiViAsr != null) geminiViAsr.setOnPreferenceChangeListener((preference, value) -> {
             if (Boolean.TRUE.equals(value)) nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare(requireContext(), "vi");
@@ -492,6 +494,20 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         // change microphone sensibility initialization
         SeekBarPreference prevVoiceDurationPreference = (SeekBarPreference) findPreference("PrevVoiceDurationSetting");
         if (prevVoiceDurationPreference != null) prevVoiceDurationPreference.initialize(activity, SeekBarPreference.PREV_VOICE_DURATION_MODE);
+    }
+
+    /** A switch that keeps other people's words or voices: turned on only after a yes. Turning it off asks nothing. */
+    private void askBeforeOn(String key, final int message) {
+        final androidx.preference.TwoStatePreference p = findPreference(key);
+        if (p != null) p.setOnPreferenceChangeListener((preference, value) -> {
+            if (!Boolean.TRUE.equals(value)) return true;
+            if (activity == null || activity.isFinishing()) return false;
+            new AlertDialog.Builder(activity).setTitle(p.getTitle()).setMessage(message)
+                    .setPositiveButton(R.string.keep_confirm_on, (dialog, which) -> p.setChecked(true))   //stores it; asks no listener
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show();
+            return false;
+        });
     }
 
     private void openScreenOnClick(String key, final String screen) {
