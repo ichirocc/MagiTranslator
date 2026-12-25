@@ -84,6 +84,9 @@ public class AlternativesTest {
         List<String> ja = offered(m, "vi", "ja", "Bác ăn từ từ nhé.", "ゆっくり食べてください。");
         check("into Japanese: a ban for a request is not offered", ja.equals(Arrays.asList("ゆっくり召し上がってください。")));
 
+        m = new Fake("1日1錠お出しください。").say("1錠出してください。", "", -4f).say("1錠お出しください。", "", -4f);
+        check("1日 that nobody said is taken out here too", offered(m, "ne", "ja", "यो औषधि एउटा चक्की दिनुहोस्।", "1錠出してください。").equals(Arrays.asList("1錠お出しください。")));
+
         check("Nepali spelled the other way is the same wording", Alternatives.key("नुहाऔँ।").equals(Alternatives.key("नुहाऔं"))
                 && Alternatives.key("३ बजे").equals(Alternatives.key("3 बजे")) && !Alternatives.key("नुहाउने").equals(Alternatives.key("नुहाउनु")));
 
