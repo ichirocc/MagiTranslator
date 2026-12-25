@@ -247,6 +247,10 @@
     <string name="preference_description_parakeet_ne_first_dual">日本語とネパール語で聞くとき、日本語とはっきり分からない声は、ネパール語の新しいモデルが先に聞きます。文字が出ればネパール語、出なければ日本語です。切ると、これまでどおりWhisperが決めます</string>
     <string name="title_viet_asr">ベトナム語の音声認識</string>
     <string name="description_viet_asr">ベトナム語専用の公開モデルVietASR（zzasdf/viet_iter3_pseudo_label、Apache-2.0）。同じ試験の語の誤りは、読み上げ7.6%・医療の話し言葉13.8%・方言10.0%（内蔵のWhisperは21.2%・38.5%・27.2%）でした。句読点と大文字は書きません。ダウンロード後は、ベトナム語の認識に自動で使います（再起動は不要）。設定の「ベトナム語を新しいモデルで聞く」を切ると、内蔵のWhisperに戻ります。</string>
+    <string name="title_speaker_split">会話の声の聞き分け</string>
+    <string name="description_speaker_split">声を比べる公開モデルCAM++（3D-Speaker、Apache-2.0）。設定の「話す人ごとに分ける」を入れたときだけ使い、1つの録音の中で、別の人が話し始めた所を見つけます。声の特徴は保存せず、スマホの外にも出しません。</string>
+    <string name="preference_title_speaker_split">話す人ごとに分ける（お試し）</string>
+    <string name="preference_description_speaker_split">自動マイクで、次の人がすぐに話し始めたとき、言葉と訳を人ごとに分けます。同時に話した声と、1.5秒より短い返事は分けられません。モデル管理の「会話の声の聞き分け」のダウンロードが必要です。声の特徴は保存しません</string>
     <string name="preference_title_viet_asr">ベトナム語を新しいモデルで聞く</string>
     <string name="preference_description_viet_asr">ダウンロードしてあるときに使います。切ると、内蔵のモデル（Whisper）で聞きます</string>
     <string name="preference_title_viet_asr_first_dual">ベトナム語との聞き分けに新しいモデルを使う</string>

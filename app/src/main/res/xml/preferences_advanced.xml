@@ -59,6 +59,12 @@
             android:summary="@string/preference_description_viet_asr_first_dual"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="speakerSplit"
+            android:defaultValue="false"
+            android:title="@string/preference_title_speaker_split"
+            android:summary="@string/preference_description_speaker_split"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="speculateAsr"
             android:defaultValue="false"
             android:dependency="parakeetFirstDual"

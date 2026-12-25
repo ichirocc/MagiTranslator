@@ -204,6 +204,15 @@ public class UtteranceTimelineTest {
         int tr5 = ex2.translationStarts("はい、わかりました", "ja-vi", 5200);
         yes(tr6 == u6b && tr5 == u5 && out.isEmpty(), "translating はい takes its own utterance: " + tr6 + "/" + tr5 + " " + out);
 
+        // a recording cut in two while the next voice has started: two answers for it, and the new voice stays open
+        UtteranceTimeline sp = new UtteranceTimeline(out::add);
+        sp.voiceStart(0); int first = sp.handedToRecogniser(1000);
+        sp.voiceStart(1200); int second = sp.handedPart(1300);
+        sp.recognised(2000, "parakeet", "薬は飲みましたか"); sp.recognised(2500, "parakeet_ne", "खाएँ");
+        int next = sp.handedToRecogniser(3000);
+        yes(sp.translationStarts("薬は飲みましたか", "ja-ne", 3100) == first && sp.translationStarts("खाएँ", "ne-ja", 3100) == second && next != second,
+                "each part of a cut recording is its own utterance");
+
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("UtteranceTimelineTest: all passed");
     }

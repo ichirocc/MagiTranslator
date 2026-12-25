@@ -237,6 +237,8 @@ jobs:
           java -cp /tmp/jtbf nie.translator.rtranslator.voice_translation.neural_networks.voice.BeamformerTest   # two-microphone beamformer (magi.268)
           javac -encoding UTF-8 -d /tmp/jttl app/src/main/java/nie/translator/rtranslator/tools/Timeline.java app/src/test/java/nie/translator/rtranslator/tools/TimelineTest.java
           java -cp /tmp/jttl nie.translator.rtranslator.tools.TimelineTest   # sentence timeline (magi.220)
+          javac -encoding UTF-8 -d /tmp/jtsp app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SpeakerParts.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SpeakerPartsTest.java
+          java -cp /tmp/jtsp nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeakerPartsTest   # a recording cut where another person speaks
           # magi.414: the listening row's state, the per-utterance log line, which translation drafts are shown
           javac -encoding UTF-8 -d /tmp/jtir app/src/main/java/nie/translator/rtranslator/tools/InstantRow.java app/src/main/java/nie/translator/rtranslator/tools/UtteranceTimeline.java app/src/main/java/nie/translator/rtranslator/tools/DraftThrottle.java \
             app/src/test/java/nie/translator/rtranslator/tools/InstantRowTest.java app/src/test/java/nie/translator/rtranslator/tools/UtteranceTimelineTest.java app/src/test/java/nie/translator/rtranslator/tools/DraftThrottleTest.java
