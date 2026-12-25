@@ -338,6 +338,9 @@ public class JaNeLibraryTest {
         eq("半錠にしましょう", Glossary.nameTablets("半錠にしましょう", "ne"), "no 飲む: unchanged");
         eq("[चाहना]", gu.userPreferred("目指す防衛省。増額の希望").toString(), "userPreferred: 目/額 inside compounds skipped");
         // magi.239: 4万5千 / 50万 as one number, येनको as yen
+        for (String[] p : new String[][]{{"2億5千万円", "250000000円"}, {"5千万円", "50000000円"}, {"5百万円", "5000000円"}, {"5千5百万円", "55000000円"}, {"2千億円", "200000000000円"}, {"3億8000万円", "380000000円"},
+                {"1億2000万人", "120000000人"}, {"50万円", "500000円"}, {"1.5億円", "150000000円"}, {"1万2千3百円", "12300円"}, {"1億円", "100000000円"}})
+            eq(p[1], nie.translator.rtranslator.jane.text.KanjiNumber.toDigits(p[0]), "two units together: " + p[0]);
         eq("およそ45000円", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("およそ4万5千円"), "4万5千 -> 45000");
         eq("[]", TranslationValidator.validateJaToNe("およそ4万5千円の電気代がかかってしまいます。", "लगभग ४५,००० येनको बिजुली खर्च आउँछ।", null).toString(), "4万5千円 = ४५,००० येनको");
         eq("[]", TranslationValidator.validateJaToNe("50万円です。", "५ लाख येन हो।", null).toString(), "50万 = ५ लाख");
