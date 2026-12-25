@@ -135,6 +135,20 @@ public final class PhraseSplit {
         return false;
     }
 
+    /** a part with at least this many voiced reads (~120 ms each), at least half of its speech reads, was somebody speaking */
+    static final int SPOKEN_MIN_VOICED_READS = 4;
+
+    /** Speech, not noise (real speech counted 6/6, 8/8, 12/12; rustling 0/10 to 3/64): what was said in it and not
+     *  recognised is worth telling. Unknown counts (-1): no. */
+    public static boolean spoken(int speechReads, int voicedReads) {
+        return speechReads > 0 && voicedReads >= SPOKEN_MIN_VOICED_READS && voicedReads * 2 >= speechReads;
+    }
+
+    public static synchronized boolean spoken(float[] data) {
+        for (Object[] a : partVoicing) if (a[0] == data) return spoken((Integer) a[3], (Integer) a[1]);
+        return false;
+    }
+
     /** magi.307: such a part is not recognised while other parts wait behind it or it has waited long: in a care room
      *  the automatic mode recorded rustling and beeps (voiced reads 0) every few seconds, Whisper took 8-11 s on each
      *  to write (音) or [(und)], and real speech waited up to 131 s (device 12-13). Quiet speech can also count 0 voiced

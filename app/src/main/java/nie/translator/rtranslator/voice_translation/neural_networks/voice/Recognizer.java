@@ -1891,6 +1891,22 @@ public class Recognizer extends NeuralNetworkApi {
     private void emitNeResult(DataContainer data, String text, double score, String engine) {
         if (madeUpAnyEngine(engine.replace('_', ' '), text, data.data)) text = UNDEFINED_TEXT;   //magi.299
         answerEngine = engine;   //magi.414
+        //not for a part stopped meanwhile: it is answered with nothing whatever was said
+        nepaliUnheard = nothing(text) && data.gen == generation.get() && PhraseSplit.spoken(data.data);
+        if (nepaliUnheard) android.util.Log.i("result", "Nepali speech, nothing recognised");
+        try {
+            reportNe(data, text, score);
+        } finally {
+            nepaliUnheard = false;
+        }
+    }
+
+    private volatile boolean nepaliUnheard = false;
+
+    /** inside a result callback: somebody spoke Nepali and nothing was recognised (not for noise, singing or a stopped part) */
+    public boolean isNepaliUnheard() { return nepaliUnheard; }
+
+    private void reportNe(DataContainer data, String text, double score) {
         if (data.reportAsMulti) {
             //magi.218: the recognizer chose Nepali, so the other row is not reported: the service's language detection
             //could not place a short Nepali text and translated the other row, the low-confidence Japanese the Nepali

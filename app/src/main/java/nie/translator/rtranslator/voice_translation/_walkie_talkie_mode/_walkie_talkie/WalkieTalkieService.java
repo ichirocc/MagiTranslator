@@ -800,6 +800,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 recognitionDone();   //magi.197: status for the operator
                 instantAnswered();   //magi.414
                 utterances.recognised(instantNow(), answerEngine(), notMeta(text1), notMeta(text2));
+                tellNepaliUnheard();
                 NeuralNetworkApiResult firstResult = new NeuralNetworkApiResult(text1, confidenceScore1, true);
                 NeuralNetworkApiResult secondResult = new NeuralNetworkApiResult(text2, confidenceScore2, true);
                 manualRecognizingAutoLanguage = false;
@@ -837,6 +838,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 recognitionDone();   //magi.197: status for the operator
                 instantAnswered();   //magi.414
                 utterances.recognised(instantNow(), answerEngine(), notMeta(text));
+                tellNepaliUnheard();
                 //single-language requests are handled in order: this result belongs to the oldest pending recording.
                 //Only the result of the current recording clears its flag: the result of an earlier one (A) arriving
                 //while the same button records B used to clear B's flag, and B was then never recognised
@@ -1320,6 +1322,18 @@ public class WalkieTalkieService extends VoiceTranslationService {
     private String answerEngine() {
         Recognizer r = speechRecognizer;
         return r == null ? "-" : r.lastAnswerEngine();
+    }
+
+    /** at most one notice in this time (somebody far away who speaks on is not told again and again) */
+    private static final long UNHEARD_EVERY_MS = 10_000;
+    private volatile long unheardToldAt = -UNHEARD_EVERY_MS;
+
+    /** inside a result callback: a Nepali speaker who was not understood is told so, and can say it again */
+    private void tellNepaliUnheard() {
+        Recognizer r = speechRecognizer;
+        if (r == null || !r.isNepaliUnheard() || instantNow() - unheardToldAt < UNHEARD_EVERY_MS) return;
+        unheardToldAt = instantNow();
+        mainHandler.post(() -> android.widget.Toast.makeText(this, nie.translator.rtranslator.R.string.nepali_unheard, android.widget.Toast.LENGTH_LONG).show());
     }
 
     private String notMeta(String text) {
