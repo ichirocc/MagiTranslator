@@ -43,27 +43,43 @@ public final class PhotoLines {
     /** The blocks of a photo as text: one line for each sentence run, list item or heading. */
     public static String join(List<List<Line>> blocks) {
         List<String> out = new ArrayList<>();
+        for (List<Line> piece : pieces(blocks)) out.add(text(piece));
+        return String.join("\n", out);
+    }
+
+    /** The printed lines of each line of {@link #join}, in its order: the place of each line of the text on the photo. */
+    static List<List<Line>> pieces(List<List<Line>> blocks) {
+        List<List<Line>> out = new ArrayList<>();
         for (List<Line> block : blocks) {
             int right = Integer.MIN_VALUE, bottom = Integer.MIN_VALUE;
             for (Line l : block) {
                 right = Math.max(right, l.right);
                 bottom = Math.max(bottom, l.bottom);
             }
-            StringBuilder cur = new StringBuilder();
+            List<Line> cur = new ArrayList<>();
             Line previous = null;
             for (Line l : block) {
                 if (!hasContent(l.text)) continue;
                 if (previous != null && !continues(previous, l, right, bottom)) {
-                    out.add(cur.toString());
-                    cur.setLength(0);
+                    out.add(cur);
+                    cur = new ArrayList<>();
                 }
-                if (cur.length() > 0 && latinWordChar(cur.charAt(cur.length() - 1)) && latinWordChar(l.text.charAt(0))) cur.append(' ');
-                cur.append(l.text);
+                cur.add(l);
                 previous = l;
             }
-            if (cur.length() > 0) out.add(cur.toString());
+            if (!cur.isEmpty()) out.add(cur);
         }
-        return String.join("\n", out);
+        return out;
+    }
+
+    /** printed lines of one sentence run as one line */
+    static String text(List<Line> piece) {
+        StringBuilder cur = new StringBuilder();
+        for (Line l : piece) {
+            if (cur.length() > 0 && latinWordChar(cur.charAt(cur.length() - 1)) && latinWordChar(l.text.charAt(0))) cur.append(' ');
+            cur.append(l.text);
+        }
+        return cur.toString();
     }
 
     /**

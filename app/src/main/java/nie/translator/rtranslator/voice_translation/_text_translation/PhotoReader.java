@@ -55,6 +55,8 @@ final class PhotoReader {
         /** magi.446: words perhaps crossed out, still in the text, and the photo without them */
         List<String> maybe = new ArrayList<>();
         @Nullable Photo withoutMaybe = null;
+        /** the printed lines the text was read from, in the coordinates of {@link #jpeg}: where the translation goes back (PhotoOverlay) */
+        List<PhotoMarks.Row> rows = new ArrayList<>();
 
         Photo(String text, List<PhotoFix.Char> chars, @Nullable byte[] jpeg, List<String> removed, @Nullable Photo withRemoved) {
             this.removed = removed;
@@ -252,7 +254,9 @@ final class PhotoReader {
                 byte[] picture = hasJpeg ? jpeg.toByteArray() : null;
                 Photo whole = kept.removed.isEmpty() ? null
                         : new Photo(full, PhotoMarks.chars(all), picture, new ArrayList<>(), null);
+                if (whole != null) whole.rows = all;
                 photo = new Photo(text, PhotoMarks.chars(shown), picture, kept.removed, whole);
+                photo.rows = shown;
                 List<PhotoMarks.Row> doubted = PhotoMarks.withMaybe(rows);
                 if (doubted != null) {
                     PhotoMarks.Result less = PhotoMarks.apply(doubted);
@@ -260,6 +264,7 @@ final class PhotoReader {
                     if (PhotoLines.hasJapanese(shorter)) {
                         photo.maybe = PhotoMarks.maybe(rows);
                         photo.withoutMaybe = new Photo(shorter, PhotoMarks.chars(less.rows), picture, less.removed, whole != null ? whole : photo);   //putting back brings all of them back
+                        photo.withoutMaybe.rows = less.rows;
                     }
                 }
                 Log.i("photo", "read in " + (System.currentTimeMillis() - t0) + " ms, " + bitmap.getWidth() + "x" + bitmap.getHeight() + ", turned=" + reading.turn + ", chars=" + text.length() + ", crossed out=" + kept.removed.size() + ", perhaps=" + photo.maybe.size() + ", reordered=" + reordered);

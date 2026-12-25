@@ -251,6 +251,19 @@
                 android:paddingEnd="16dp"
                 android:visibility="gone" />
 
+            <!-- the translation drawn back onto the photo (setting photoOverlay), seen only once it is drawn -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/photoOverlayButton"
+                style="@style/Widget.RTranslator.LangChip.Neutral"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:layout_marginStart="18dp"
+                android:layout_marginBottom="8dp"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:text="@string/photo_overlay_show"
+                android:visibility="gone" />
+
             <androidx.constraintlayout.widget.ConstraintLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content">
