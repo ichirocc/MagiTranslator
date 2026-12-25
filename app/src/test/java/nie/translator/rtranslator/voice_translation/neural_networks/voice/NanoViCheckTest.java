@@ -36,6 +36,20 @@ public class NanoViCheckTest {
         eq("vi->ja number", NanoViCheck.checkViToJa("Tôi 85 tuổi.", "私は85歳です。"), true);
         eq("vi->ja number lost", NanoViCheck.checkViToJa("Tôi 85 tuổi.", "私は高齢です。"), false);
         eq("vi->ja latin word", NanoViCheck.checkViToJa("Tôi dùng iPhone.", "私はiPhoneを使います。"), true);
+        // the long vowel mark is a Japanese letter
+        eq("vi->ja ー", NanoViCheck.checkViToJa("Tôi tắm rồi.", "シャワーを浴びました。"), true);
+        eq("vi->ja ー twice", NanoViCheck.checkViToJa("Hãy lấy khăn và ly.", "タオルとコーヒーカップを取ってください。"), true);
+        eq("vi->ja ー with Vietnamese left", NanoViCheck.checkViToJa("Hãy bật máy sưởi.", "ヒーターをbậtしてください。"), false);
+        eq("ja->vi ー left", NanoViCheck.checkJaToVi("タオルをください。", "Cho tôi タオル."), false);
+        // the same words again and again, more often than the source
+        eq("vi->ja loop", NanoViCheck.checkViToJa("Dương tốt lắm, tôi rất thích anh ấy.", "ズオンは良い、ズオンは良い、ズオンは良い、ズオンは良い、"), false);
+        eq("vi->ja loop in the source too", NanoViCheck.checkViToJa("Đau quá, đau quá, đau quá!", "痛いです、痛いです、痛いです！"), true);
+        eq("vi->ja said twice", NanoViCheck.checkViToJa("Cảm ơn nhiều lắm.", "ありがとう、ありがとう。"), true);
+        eq("vi->ja どんどん", NanoViCheck.checkViToJa("Ăn nhiều vào nhé.", "どんどん食べてくださいね。"), true);
+        eq("vi->ja zeros", NanoViCheck.checkViToJa("Nước này có 1000000000 người.", "この国には1000000000人います。"), true);
+        eq("ja->vi loop", NanoViCheck.checkJaToVi("少し休みましょう。", "Nghỉ một chút, nghỉ một chút, nghỉ một chút."), false);
+        eq("ja->vi loop in the source too", NanoViCheck.checkJaToVi("はい、はい、はい。", "Vâng, vâng, vâng."), true);
+        eq("ja->vi laugh", NanoViCheck.checkJaToVi("はははは、面白いね。", "Ha ha ha ha, thú vị nhỉ."), true);
         eq("clean", NanoViCheck.clean("Tiếng Việt: \"Xin chào\"\nnote").equals("Xin chào") ? "ok" : "x", true);
         if (fails > 0) { System.out.println(fails + " FAILED"); System.exit(1); }
         System.out.println("NanoViCheckTest: ALL PASSED");
