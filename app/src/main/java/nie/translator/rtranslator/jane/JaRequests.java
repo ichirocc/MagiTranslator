@@ -67,12 +67,17 @@ final class JaRequests {
     // 職員を手招きで呼ばれる (a record: the resident does it, said politely): "is called". With を it cannot be the passive
     private static final Pattern CALLS = Patterns.of("(?<=^|[。！!、でに])((?:職員|看護師|介護士|スタッフ|ヘルパー|ナース)(?:さん)?を[^。、！!？?「」をがは]{0,10})呼ばれ(る|た|ます|ました|(?=、))(?=[。、！!]|$)");
 
+    // 隣の利用者様に職員を呼ばれる: the neighbour called them; Vietnamese reads "the staff called the neighbour"
+    private static final Pattern CALLED_BY = Patterns.of("(?<=^|[。！!、])([^。、！!？?「」はがもをに]{0,12}(?:様|さま|さん))に((?:職員|看護師|介護士|スタッフ|ヘルパー|ナース)(?:さん)?を)呼ばれ(る|た|ます|ました)(?=[。！!]|$)");
+
     /** Says who called: ご本人が, unless the sentence has named somebody before. */
     private static String calls(String t) {
         if (!t.contains("呼ばれ")) return t;
-        return CALLS.matcher(t).replaceAll(m -> {
-            String e = m.group(2), before = t.substring(t.lastIndexOf('。', m.start()) + 1, m.start());   //奥様は、廊下で職員を呼ばれました: named before the comma
-            if (before.matches(".*(?:様|さま|さん|方|人|者|族)に")) return java.util.regex.Matcher.quoteReplacement(m.group());   //somebody else called them
+        t = CALLED_BY.matcher(t).replaceAll(m -> m.group(1) + "が" + m.group(2) + (m.group(3).startsWith("ま") ? "呼び" + m.group(3) : m.group(3).equals("た") ? "呼びました" : "呼びます"));
+        String all = t;
+        return CALLS.matcher(all).replaceAll(m -> {
+            String e = m.group(2), before = all.substring(all.lastIndexOf('。', m.start()) + 1, m.start());   //奥様は、廊下で職員を呼ばれました: named before the comma
+            if (before.matches(".*(?:様|さま|さん|方|人|者|族)に[^、]{0,8}")) return java.util.regex.Matcher.quoteReplacement(m.group());   //somebody else called them (息子様に大声で職員を呼ばれる)
             return (before.contains("は") || before.contains("が") || before.contains("も") ? "" : "ご本人が") + m.group(1)
                     + (e.isEmpty() ? "呼び" : e.startsWith("ま") ? "呼び" + e : e.equals("た") ? "呼びました" : "呼びます");
         });
@@ -134,11 +139,14 @@ final class JaRequests {
     /** Nepali only (Vietnamese reads these right): what is left open or shut, 〜ないようにしてください, giving up a medicine. */
     // records: 「眠れない」と言われる, 帰りたいと言われる are what the resident says ("is said", "will say"). A wish or a complaint at the start of a sentence only: 主治医に電話し、「薬は飲ませないで」と言われる is the doctor, よく若いと言われる is passive
     private static final Pattern SAID = Patterns.of("((?<=^|[。！!])「[^「」]{0,40}(?:(?<!させ|せて|連れて帰り)たい|痛い|眠れない|寒い|暑い|苦しい|だるい|しんどい|空いた|すいた|疲れた)」|(?<=^|[。！!])[^。、！!？?「」はも]{0,20}(?:(?<!させ|せて|連れて帰り)たい|痛い|眠れない|寒い|暑い|苦しい|だるい|しんどい|空いた|すいた|疲れた))(?<!(?:医師|先生|職員|看護師|家族|娘|息子|妻|夫|さん|様)(?:に|から)[^。]{1,20})と言われる(?=[。！!]|$)");
+    // 主治医に電話し、「薬は飲ませないでください」と言われる: the doctor says it; it came out as "I told the doctor"
+    private static final Pattern TOLD_BY = Patterns.of("(?<=^|[。、！!])((?:主治医|医師|先生|看護師|ナース|薬剤師|ケアマネ(?:ジャー)?|ご?家族|娘|息子|奥|ご主人)(?:さん|さま|様)?)(に(?:電話|報告|連絡|相談|確認)(?:し|して|したところ|すると)、?「[^「」]{1,60}」)と言われ(る|た|ました)(?=[。！!]|$)");
     // プリンを冷蔵庫に入れてもらう: "put it in", "I put it in for you"
     private static final Pattern HAVE_DONE = Patterns.of("((?<=^|[。、！!])[^。、！!？?「」]{0,30}を[^。、！!？?「」]{0,12}(?:入れ|留め|止め|開け|閉め|かけ|掛け|つけ|付け|替え|変え|届け|片付け|片づけ|温め))てもらう(?=[。！!]|$)");
 
     static String forNepali(String ja) {
         String t = ja.contains("たまま") ? LEAVE.matcher(ja).replaceAll("ておいて") : ja;
+        if (t.contains("」と言われ")) t = TOLD_BY.matcher(t).replaceAll(m -> java.util.regex.Matcher.quoteReplacement(m.group(1) + m.group(2) + "と" + m.group(1) + "が" + (m.group(3).equals("る") ? "言っています" : "言っていました")));
         if (t.contains("と言われる")) t = SAID.matcher(t).replaceAll("$1とご本人が言っています");
         if (t.contains("てもらう")) t = HAVE_DONE.matcher(t).replaceAll("$1るように頼みます");
         if (t.contains("ないようにして")) t = SO_THAT_NOT.matcher(t).replaceAll("ないで");
