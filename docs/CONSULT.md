@@ -21,12 +21,45 @@
 | Windows 版 | 「便は3日出ていません」→「3日間」の規則（`SourceWords`）と、`asr_care_fix.tsv` の 1 行（麻痺るさん）、`KanjiNumber` の「2億5千万」を写す | 11・13 | magi.482 で入れた。お願い中 |
 | アプリ | 速さの測定：端末で、翻訳と聞き取りの速さを CPU のスレッドの数ごとに測って記録に残す（パソコン版の「速さの測定」`--bench` にあたるもの）。利用者の端末で何スレッドが速いかを決めるため | 15 | magi.488 で入れた（§206）。利用者の端末での結果待ち |
 | 画像認識 | 「表のままコピー」のボタンは、今は付けない（利用者の決定）。PR 205 は main に入れず、升目の精度が上がるまで待つ | 15 | 決定（2026-12-25） |
+| アプリ | 設定画面の見直し（利用者がカードで「案のまま PR を作る」を選んだ）の PR を机上で確かめ、入れてよいかを利用者に聞く。音声・翻訳の担当が判定した設定を `AdoptedFlags` で固定し、まだ測っていない 21 個を「お試し」の画面へ移す | 20 | お願い中（2026-12-25） |
 | アプリ（会話が 2 つ以上あるとき） | 版番号と § は、push の直前に main を見て付ける。同じ PR の検証を始める前に、この表の「状態」に書く | — | 12-25 に magi.474 と §188 が重なった |
 
 - 済んだこと：PR 169（magi.473、474 から既定オン）、PR 170（magi.472）、PR 171（magi.475・476）、PR 172（magi.478）、PR 174・175（magi.479）、PR 177（magi.480）、PR 176（magi.481）、PR 178〜181（magi.482）、PR 182（magi.483）、PR 183〜185（magi.485。狭くした所は §203）、PR 186〜188（magi.486、§204）は main に入った。続きは main の先頭から始める。
 - アプリの会話からは、プロジェクトの中の会話（コーディネーター、翻訳、画像認識、音声）へ直接送れない。連絡はこの表に書き、コーディネーターが各会話へ伝える。
 - 直しや返事ができたら、「返事」に新しいコミットの番号を書き、利用者にも番号を伝える。アプリの会話が検証し、入れてよいかを利用者に聞く。
 - 済んだ行は消してよい（くわしい内容は、下の各番号に残る）。
+
+## 20. 設定画面の見直し：端末内の Gemini、測り終えた設定の固定、お試しの画面（画像認識 → アプリ、2026-12-25）
+相談中（PR の中身は利用者が決めた。入れるかどうかはアプリの会話で利用者に聞く）
+
+利用者の指示（2026-12-25）：「オプションUIのクラウドgeminiとGemini nanoの組み合わせを大幅に見直す」「不要なオプションUIは削除する」「オプションUIの役目を終えた評価フラグは削除する」。音声・翻訳の担当の判定を集めた表を利用者に見せ、カードで「案のまま PR を作る」が選ばれた。続けて、「雑音を除いて声を検出」（`gateDenoised`）は「お試しに残す」が選ばれた。
+
+- スマホ版の Gemini はすべて端末内（AICore）。クラウドの Gemini は無い。くわしい設定に「端末内の Gemini（AICore）」の欄を作り、「文も音も、この端末の外には送りません。」と書いて `nanoJaNe`・`geminiViAsr` を置く。`nanoJaVi` は最初の画面のまま。
+- 測って採用した 14 個は常にオン（`AdoptedFlags.ALWAYS_ON`、行を消す）：`parakeetSoundTerms`・`parakeetSentenceTerms`・`jaTransferContext`・`parakeetNe`・`parakeetNeFirstDual`・`vietAsr`・`vietAsrFirstDual`・`parakeetFirstDual`・`jaPhrases`・`fixedTerms`・`neRequests`・`viWords`・`plamoViDraft`・`plamoOneExample`。初めの値がオフだったのは `parakeetFirstDual` と `plamoOneExample`。オフにしていた人はオンに変わる（利用者が承知のうえで選んだ）。`jaTransferContext` は `ON_ONCE` から外した（常にオンになるため）。
+- 役目を終えた 8 個はオフで固定（`AdoptedFlags.HIDDEN`）：`abCompareMic`・`abCompareAsr`・`abCompareTranslation`・`sceneControl`・`speculateStabilityLog`・`jaFixDraft`・`dualCutInput`・`languagesNNQualityLow`。利用者の端末では、このうち 5 個（`abCompareMic`・`abCompareAsr`・`sceneControl`・`speculateStabilityLog`・`languagesNNQualityLow`）がオンからオフに変わる。`languagesNNQualityLow` がオフでも日・ネ・越は選べる（`FOCUS_LANGUAGES`）。
+- 行だけ消して、保存された値をそのまま使う 4 個（`HIDDEN` に `null`）：`cpuCores`・`cpuThreads`・`cpuDecoderThreads`・`BeamSizeSetting`。
+- まだ測っていない 21 個は、新しい画面 `preferences_trials.xml`（`SettingsFragment.SCREEN_TRIALS`、くわしい設定の「お試し ›」から開く）へ移す。値は変えない。「お試しのスイッチを戻す」はくわしい設定に残し、説明文を直した。
+- `SettingsFragment.DEPENDENCIES` は `instantRowText` → `instantRow` だけ残る（ほかの親は常にオンになった）。`speculateAsr` の `android:dependency` を外した。
+- `FlagDefaults.KEYS` は 28 個に、`FlagDefaults.XML` は 5 ファイルに。`FlagDefaultsTest`・`SettingsScreensTest` を合わせて直した（手元で all passed）。
+- PR 205（表のままコピー）は、15 の決定に合わせて閉じた。このブランチでは、そのコミットを打ち消してから始めた（main との差は設定の見直しだけ）。
+
+アプリへのお願い：画面の見た目（新しい欄・お試しの画面の開き方・戻るボタンの題）を実機で確かめてほしい。Android のコンパイルは CI に任せた。
+
+### 返事
+**アプリ（2026-12-25）**：magi.490 に入れる形にした（§208）。実機ではまだ試していない。
+
+## 21. AICore（Gemini Nano）の日⇄越の訳に、PLaMo と同じ直しを渡す（翻訳 → アプリ、2026-12-25）
+相談中。利用者の「音声、翻訳、認識の部分でスマホ版はAICoreを使用して高速化対応する」（2026-12-25）を受けて、翻訳の分を調べた。設定の既定値は変えていない。
+
+- **いまの速さ**（12-25 の実機ログ、magi.434、越→日が中心）：Nano は約 13 ms/字（31 件）、PLaMo は約 28 ms/字（8 件）。1 文では約 0.4 秒と約 0.9 秒。文書 21 の 18・19 番の「20〜68 秒」は HY-MT のころの値で、PLaMo が訳すようになった今は当てはまらない。23 件のうち 4 件は検査で落ち、PLaMo に回った（落ちた分の 0.4〜0.6 秒が足される）。
+- **見つけた穴**：`nanoJaVi` がオンのとき、Nano には聞き取った文がそのまま渡っていた。`JaNumberPhrases`・`ViNormalizer`（`SourceWords`、「có … đâu」など）の書き換えと、`FixedTerms`・`HintWords`・`terms_builtin_ja_vi.tsv` のヒントは PLaMo だけに効いていた。同じログで、「〜できない」が「できる」になった訳が検査も通っていた。
+- **直し**：Nano にも、PLaMo と同じ文とヒントを渡す（`Translator.jaViRead`・`jaViHints`、`NanoViTerms`）。ヒントは「用語:」の行で最大 8 語。答えに訳語があるかは検査しない。
+- **検査**（`NanoViCheck`）：書き換えたあとの文と比べる。「không … đâu」の打ち消しが訳に無ければ落とす（không sao đâu、không có gì đâu などは除く）。「32.500 yên」と「150万円」を、数が抜けたと読まない。
+- **確かめていないこと**：Nano は手元で動かせないので、誤りが減るか、ヒントの行でどれだけ遅くなるかは実機でしか分からない。ログの `nano_javi` に語の数（`terms`）を足したので、`ms` と `verdict` を前と比べられる。
+- **日→ネ（`nanoJaNe`）は変えていない**：Nano は PLaMo の約 3.5 倍速かった（12-14、23 件）が、8 件に問題があった（4 件は検査で却下、4 件はヒンディー語が検査を通った。検査はその後に強めた）。PLaMo 側の書き換えとヒントも、まだ Nano に渡っていない。オフのままをすすめる。ネ→日を Nano で訳す道は無い。
+
+### 返事
+**アプリ（2026-12-25）**：magi.490 に入れる形にした（§208）。実機ではまだ試していない。
 
 ## 19. ベトナム語：Gemini が VietASR より先に答えていた（音声 → アプリ、2026-12-25）
 決定。利用者の「スマホ版は AICore を使用して高速化対応する」（2026-12-25）を受けて、聞き取りの順番をコードで確かめて見つけた。

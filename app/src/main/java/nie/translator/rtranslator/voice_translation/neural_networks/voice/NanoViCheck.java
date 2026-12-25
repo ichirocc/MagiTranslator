@@ -45,6 +45,9 @@ public final class NanoViCheck {
     private static final Pattern VI_NEG_ANY = Pattern.compile(EDGE_L + "(không|đừng|chưa|chẳng|cấm|chớ)" + EDGE_R);
     private static final Pattern VI_NEG_STRONG = Pattern.compile(EDGE_L + "(đừng|chưa|chẳng|cấm|chớ|không được|không nên|không phải)" + EDGE_R);
 
+    /** không ... đâu: it is not so. Not "không sao đâu", "không có gì đâu", "không khó đâu": right without a negation (大丈夫です, 簡単です) */
+    private static final Pattern VI_NEG_AT_ALL = Pattern.compile(EDGE_L + "không (?!sao" + EDGE_R + "|(?:có )?(?:gì|chi|vấn đề)" + EDGE_R + "|khó" + EDGE_R + "|(?:phải )?lo" + EDGE_R + ")(?:[\\p{L}\\p{M}\\p{N}]+ ){1,8}đâu" + EDGE_R + "(?! không" + EDGE_R + ")(?!\\s*\\?)");
+
     /** the Vietnamese text as the patterns above expect it: NFC, lowercase */
     private static String viKey(String vi) {
         return java.text.Normalizer.normalize(vi, java.text.Normalizer.Form.NFC).toLowerCase(java.util.Locale.ROOT);
@@ -81,13 +84,21 @@ public final class NanoViCheck {
     /** 1 + a counter + ずつ (1文ずつ, 1つずつ, 1人ずつ): "one by one", written without the digit */
     static final java.util.regex.Pattern ONE_BY_ONE = java.util.regex.Pattern.compile("(?<![0-9.,])1(?=[^0-9\\s]{0,2}ずつ)");
 
+    private static final Pattern GROUPED = Pattern.compile("(?<=[0-9])[.,](?=[0-9]{3}(?![0-9]))");
+
+    /** 1500000 as Japanese writes it: 150万; the number itself when it is written another way */
+    private static String inMan(String n) {
+        return n.length() > 4 && n.length() < 9 && n.endsWith("0000") ? n.substring(0, n.length() - 4) + "万" : n;
+    }
+
     /** every number written in digits in the source is in the answer */
     public static String numbers(String src, String out) {
         String o = halfDigits(out);
         //magi.438 (device 12-23 17:05): 「1文ずつ」 is "từng câu một" (one by one), not the number 1: both answers were
         //rejected and HY-MT took 278 s
         Matcher m = DIGITS.matcher(ONE_BY_ONE.matcher(halfDigits(src)).replaceAll(""));
-        while (m.find()) if (!o.contains(m.group())) return "rejected (number " + m.group() + " lost)";
+        String joined = GROUPED.matcher(o).replaceAll("");   //32.500 yên, 1,000,000円
+        while (m.find()) if (!o.contains(m.group()) && !joined.contains(m.group()) && !joined.contains(inMan(m.group()))) return "rejected (number " + m.group() + " lost)";
         return "ok";
     }
 
@@ -162,7 +173,8 @@ public final class NanoViCheck {
         if (!n.equals("ok")) return n;
         String l = loop(vi, ja);
         if (!l.equals("ok")) return l;
-        if (VI_NEG_STRONG.matcher(viKey(vi)).find() && !JA_NEG.matcher(ja).find() && !ja.contains("まだ") && !ja.matches("(?s).*な[。！!]?$")) return "rejected (negation lost)";
+        String key = viKey(vi);
+        if ((VI_NEG_STRONG.matcher(key).find() || VI_NEG_AT_ALL.matcher(key).find()) && !JA_NEG.matcher(ja).find() && !ja.contains("まだ") && !ja.matches("(?s).*な[。！!]?$")) return "rejected (negation lost)";
         return "ok";
     }
 }
