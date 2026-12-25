@@ -72,6 +72,10 @@ final class PhotoShapes {
             int place = from + cell.indexOf(bare);
             from += cell.length() + 1;
             if (bare.isEmpty()) continue;
+            if (misreadTime(bare)) {
+                out.add(look(line, at, place, bare));
+                continue;
+            }
             Matcher m = TIME_SPACE.matcher(bare);
             if (m.matches() && hour(m.group(1))) {
                 out.add(change(line, at, place, bare, m.group(1) + ":" + m.group(2), true));
@@ -88,6 +92,27 @@ final class PhotoShapes {
             m = TIME_FOUR.matcher(bare);
             if (m.matches() && hasTime && hour(m.group(1))) out.add(look(line, at, place, bare));
         }
+    }
+
+    /** what a zero can be read as in a time of an old program's box: 10:圓, 17:0口 */
+    private static final String ZERO_SHAPES = "圓園円囗口ロ回〇○◯OoQDΟ";
+
+    /**
+     * A cell that is a time with a zero misread as a character of its shape (10:圓, 17:0口): not translated (it came out
+     * as "10: ball") and only to be looked at. The same test as misread_time in the Windows version (paste.rs).
+     */
+    static boolean misreadTime(String t) {
+        String s = t.trim();
+        int digits = 0, odd = 0;
+        boolean colon = false;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (Character.isDigit(c)) digits++;
+            else if (ZERO_SHAPES.indexOf(c) >= 0) odd++;
+            else if (c == ':' || c == '：') colon = true;
+            else if (" :：~〜～-－".indexOf(c) < 0) return false;
+        }
+        return digits > 0 && odd >= 1 && odd <= 2 && colon;
     }
 
     /** 0.25 mg, 0.50, 12.50 円: a point or comma right between figures is a decimal, unless the cell is 9.30 or 13.15 alone */
