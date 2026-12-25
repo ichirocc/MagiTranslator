@@ -142,6 +142,19 @@ public class PlamoTest {
         ty.translate("昨日は雨でした。", "ja", "ne");
         check(fy.prompts.get(1).contains("元気です。あなたは？") && fy.prompts.get(1).contains("म ठीक छु। तपाईं नि?"), "the history keeps what was said, and the whole answer");
 
+        // magi.506: two of a medicine came out as two days: once more with the count as a figure, kept when it is right
+        {
+            Fake fp = new Fake("この薬を２日分ください。", "この薬を2錠服用してください。");
+            JaNeTranslator.Result rp = new PlamoTranslator(fp, Glossary.withDefaults()).translate("यो औषधि दुईवटा दिनुहोस्।", "ne", "ja");
+            check(rp.text.equals("この薬を2錠服用してください。") && !rp.needsReview(), "two tablets, not two days: " + rp.text);
+            check(fp.prompts.get(fp.prompts.size() - 1).contains("औषधि 2 वटा दिनुहोस्"), "the count as a figure in the last try only: " + fp.prompts.size());
+            Fake fr = new Fake("この薬を2錠服用してください。");
+            new PlamoTranslator(fr, Glossary.withDefaults()).translate("यो औषधि दुईवटा दिनुहोस्।", "ne", "ja");
+            check(fr.prompts.size() == 1 && fr.prompts.get(0).contains("दुईवटा"), "a right translation is left alone");
+            Fake fw = new Fake("これを２日ください。", "これを２日ください。");
+            check(new PlamoTranslator(fw, Glossary.withDefaults()).translate("यो दुईवटा दिनुहोस्।", "ne", "ja").needsReview(), "still days: marked for review");
+        }
+
         // a translation with a hard problem is retried without history and is not remembered
         Fake bad = new Fake("हो।", "म ३ बजे आउँछु।", "म ३ बजे आउँछु।");   // 2時 -> 3, with and without history
         PlamoTranslator tb = new PlamoTranslator(bad, Glossary.withDefaults());

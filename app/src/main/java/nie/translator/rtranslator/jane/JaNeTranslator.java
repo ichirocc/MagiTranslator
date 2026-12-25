@@ -525,7 +525,7 @@ public final class JaNeTranslator {
     static int severity(TranslationValidator.Kind k) {
         switch (k) {
             case EMPTY: return 1000;
-            case NUMBER_LOST: case NEGATION_LOST: case ANSWER_FLIPPED: return 250;   // above two currency or place issues
+            case NUMBER_LOST: case NEGATION_LOST: case ANSWER_FLIPPED: case COUNTER_MISMATCH: return 250;   // above two currency or place issues
             case CURRENCY_MISMATCH: case PLACE_ADDED: case PLACE_MISSING: return 100;
             case QUESTION_WORD_LOST: case WH_LOST: case REPETITION: case UNTRANSLATED_SOURCE_SCRIPT: case PERSON_REVERSED: case ADVERB_REVERSED: case DIRECTION_REVERSED: case GUIDANCE_REVERSED: case CARE_WORD_SWAPPED: case WORD_SENSE: case ANTONYM_SWAPPED: case ALTERNATIVE_LOST: case SEASONAL_REVERSED: return 60;
             case OBLIGATION_LOST: case REQUEST_LOST: case PAST_LOST: case QUESTION_LOST: return 40;

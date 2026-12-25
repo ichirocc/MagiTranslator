@@ -92,6 +92,7 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/jane/UserGlossaryTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/HintWordsTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/NumberRepairTest.java \
+            app/src/test/java/nie/translator/rtranslator/jane/NePiecesTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/JaBelowZeroTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/CtcDigitFillTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/DictOverlayTest.java \
@@ -120,6 +121,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.UserGlossaryTest   # the user's own word table
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.FixedExpressionsTest   # days, clock times, amounts the model misreads
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.HintWordsTest   # everyday words the model cannot translate, given as term hints
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.NePiecesTest   # two of a medicine is not two days (magi.506)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.NumberRepairTest   # a number's zeros put back as said (magi.421, numberRepair)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.JaBelowZeroTest   # 氷点下 as minus, a minus said in Nepali, busy without examples (magi.422)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.CtcDigitFillTest   # a number the TDT left out put back from CTC (magi.423, ctcDigitFill)

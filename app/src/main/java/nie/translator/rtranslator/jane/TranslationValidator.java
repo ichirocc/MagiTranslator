@@ -267,6 +267,8 @@ public final class TranslationValidator {
         if (tgt.degenerateRepeat && (JaAnalyzer.KATAKANA_LOOP.matcher(tgt.originalText).find() || !NE_ECHO.matcher(src.originalText).find()))
             issues.add(new Issue(Kind.REPETITION, true, null));
         checkNeToJaMeaning(src, tgt, issues);
+        String pieces = NePieces.lost(src.originalText, tgt.originalText);   //magi.506: two of a medicine became two days: a dose
+        if (pieces != null) issues.add(new Issue(Kind.COUNTER_MISMATCH, true, pieces));
         if (Person.neThirdPersonAsFirst(src.originalText, tgt.originalText)) issues.add(new Issue(Kind.PERSON_REVERSED, true, null));
         if (Traps.alternativeLost(src.originalText, tgt.originalText)) issues.add(new Issue(Kind.ALTERNATIVE_LOST, true, null));
         return issues;
