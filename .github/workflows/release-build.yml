@@ -87,6 +87,7 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/jane/CountingNumbersTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/NeNumberNormalizerTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/FixedExpressionsTest.java \
+            app/src/test/java/nie/translator/rtranslator/jane/AlternativesTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/HintWordsTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/NumberRepairTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/JaBelowZeroTest.java \

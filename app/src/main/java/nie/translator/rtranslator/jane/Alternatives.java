@@ -15,8 +15,9 @@ import java.util.regex.Pattern;
  * sentence instead of its most likely one, those that say something else than the shown one are dropped, and each of the
  * rest is given with its translation back into Japanese, because the user reads neither Nepali nor Vietnamese.
  * "Something else" is read from the Japanese of both (the alternative and the shown translation, or the source): numbers,
- * a denial, a ban, a request, a question, and who does it. It cannot prove that a wording is right: the back translation is
- * for the user to judge by. A word the user prefers is given to the model with {@link #withWord}: the whole sentence is written
+ * a denial, a ban, a request, a question, and who does it. Before that, the model is asked how well the source follows from
+ * the wording ({@link Model#score}): one that lost a part of the sentence (「待っていただけますか」 for 「休みませんか」) scores far
+ * below the shown translation. Neither can prove that a wording is right: the back translation is for the user to judge by. A word the user prefers is given to the model with {@link #withWord}: the whole sentence is written
  * again around it. Plain Java; the caller holds the engine and decides on which thread.
  */
 public final class Alternatives {
@@ -25,10 +26,18 @@ public final class Alternatives {
     /** at most this many wordings are offered, drawn in at most {@link #DRAWS} tries */
     public static final int OFFERED = 3, DRAWS = 6;
     static final float TEMPERATURE = 0.8f;
+    /**
+     * A wording may hold this much less of the source than the shown translation does (mean log probability per token).
+     * Measured with 60 sentences (12-25): wrong ones -0.49 to -3.8, usable ones mostly above -0.4.
+     */
+    static final float MAX_LOSS = 0.45f;
 
-    /** The translation model: temperature 0 takes the most likely text, else the text drawn with {@code seed}; null or empty: none. */
+    /** The translation model. */
     public interface Model {
+        /** Temperature 0 takes the most likely text, else the text drawn with {@code seed}; null or empty: none. */
         String complete(String prompt, int maxTokens, float temperature, long seed) throws Exception;
+        /** The mean log probability of {@code text} after the prompt; NaN: not known. */
+        float score(String prompt, String text) throws Exception;
     }
 
     public static final class Choice {
@@ -42,9 +51,10 @@ public final class Alternatives {
      * @param read what the model reads for the source ({@link #read})
      * @param shown the translation on the screen: never offered again
      * @param stop asked between the calls (the screen was closed, somebody speaks): what was found so far is returned
+     * @param found gets each wording as soon as it is found (the whole search takes seconds), or null
      */
     public static List<Choice> find(Model model, String src, String tgt, String read, List<Glossary.Term> terms, String shown,
-                                    java.util.function.BooleanSupplier stop) throws Exception {
+                                    java.util.function.BooleanSupplier stop, java.util.function.Consumer<Choice> found) throws Exception {
         List<Choice> out = new ArrayList<>();
         if (read == null || read.trim().isEmpty() || shown == null || shown.trim().isEmpty()) return out;
         boolean toJa = "ja".equals(tgt);
@@ -55,16 +65,27 @@ public final class Alternatives {
         List<String> right = new ArrayList<>();   // what a wording has to say, in Japanese
         right.add(toJa ? shown : back(model, tgt, shown));
         if ("ja".equals(src)) right.add(read);
-        for (int i = 1; i <= DRAWS && out.size() < OFFERED; i++) {
-            if (stop != null && stop.getAsBoolean()) break;
-            String t = finish(model.complete(prompt, max, TEMPERATURE, i), tgt, read);
-            if (t.isEmpty() || !seen.add(key(t)) || !numbersKept(read, t, src, tgt)) continue;
-            String ja = toJa ? t : back(model, tgt, t);
-            if (ja.isEmpty() || !agrees(ja, right)) continue;
-            out.add(new Choice(t, toJa ? "" : ja));
+        String source = Normalizer.normalize(read, Normalizer.Form.NFC);
+        float held = Float.NaN;
+        try {
+            for (int i = 1; i <= DRAWS && out.size() < OFFERED && !stopped(stop); i++) {
+                String t = finish(model.complete(prompt, max, TEMPERATURE, i), tgt, read);
+                if (t.isEmpty() || !seen.add(key(t)) || !numbersKept(read, t, src, tgt) || reordered(t, shown) || newlyI(t, shown, read)) continue;
+                if (Float.isNaN(held)) held = model.score(reverse(src, tgt, shown), source);
+                if (model.score(reverse(src, tgt, t), source) < held - MAX_LOSS) continue;   // false when either is not known
+                String ja = toJa ? t : back(model, tgt, t);
+                if (ja.isEmpty() || !agrees(ja, right)) continue;
+                Choice c = new Choice(t, toJa ? "" : ja);
+                out.add(c);
+                if (found != null) found.accept(c);
+            }
+        } catch (java.io.IOException e) {
+            if (!stopped(stop)) throw e;   // the engine throws when a call is cut off
         }
         return out;
     }
+
+    private static boolean stopped(java.util.function.BooleanSupplier stop) { return stop != null && stop.getAsBoolean(); }
 
     /** The sentence written again with {@code chosen} for {@code word} of the source; null when it does not come out. */
     public static Choice withWord(Model model, String src, String tgt, String read, List<Glossary.Term> terms, String word, String chosen) throws Exception {
@@ -91,6 +112,11 @@ public final class Alternatives {
         return t;
     }
 
+    /** the prompt that asks for the source language again, given a translation */
+    private static String reverse(String src, String tgt, String t) {
+        return PlamoPrompt.build(tgt, src, read(tgt, src, t), null, Collections.<Glossary.Term>emptyList(), "ja".equals(src));
+    }
+
     private static String back(Model model, String lang, String text) throws Exception {
         String read = read(lang, "ja", text);
         return finish(model.complete(PlamoPrompt.build(lang, "ja", read, null, FixedTerms.add(lang, "ja", read, Collections.<Glossary.Term>emptyList()), true),
@@ -103,24 +129,33 @@ public final class Alternatives {
         return "ja".equals(tgt) ? JaNeTranslator.finishJa(t) : "ne".equals(tgt) ? JaNeTranslator.finishNe(t, source) : t;
     }
 
-    /** letters and digits only, in one case: two wordings that differ in a comma or a capital are one */
+    /**
+     * letters and digits only, in one case, digits in one script, and the Nepali letters that are written either way as one
+     * (ँ / ं, ि / ी, ु / ू, श / ष / स): two wordings that differ only in spelling are one
+     */
     static String key(String s) {
-        return Normalizer.normalize(s, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{M}\\p{N}]", "");
+        String t = arabic(Normalizer.normalize(s, Normalizer.Form.NFKC)).toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{M}\\p{N}]", "");
+        return t.replace('\u0901', '\u0902').replace('\u0940', '\u093F').replace('\u0942', '\u0941').replace('\u0908', '\u0907')
+                .replace('\u090A', '\u0909').replace('\u0936', '\u0938').replace('\u0937', '\u0938');
+    }
+
+    private static String arabic(String s) {
+        StringBuilder b = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            b.append(c >= '\u0966' && c <= '\u096F' ? (char) (c - '\u0966' + '0') : c);
+        }
+        return b.toString();
     }
 
     private static final Pattern DIGITS = Patterns.of("[0-9]+(?:[.:][0-9]+)?");
 
+    /** in the order they are said: 「130 の 80」 is not 「80 の 130」 */
     private static List<String> numbers(String s) {
         List<String> n = new ArrayList<>();
-        String t = Normalizer.normalize(s, Normalizer.Form.NFKC);
-        StringBuilder b = new StringBuilder(t.length());
-        for (int i = 0; i < t.length(); i++) {
-            char c = t.charAt(i);
-            b.append(c >= '\u0966' && c <= '\u096F' ? (char) (c - '\u0966' + '0') : c);
-        }
-        Matcher m = DIGITS.matcher(b.toString().replaceAll("(?<=[0-9])[,.](?=[0-9]{3}(?![0-9]))", "").replaceAll("(?<=[0-9])時(?=[0-9])|(?<=[0-9])giờ (?=[0-9])", ":"));
+        String t = arabic(Normalizer.normalize(s, Normalizer.Form.NFKC));
+        Matcher m = DIGITS.matcher(t.replaceAll("(?<=[0-9])[,.](?=[0-9]{3}(?![0-9]))", "").replaceAll("(?<=[0-9])時(?=[0-9])|(?<=[0-9])giờ (?=[0-9])", ":"));
         while (m.find()) n.add(m.group());
-        Collections.sort(n);
         return n;
     }
 
@@ -133,6 +168,23 @@ public final class Alternatives {
         }
         for (TranslationValidator.Issue i : JaNeTranslator.validate(read, t, Collections.<String>emptyList(), tgt)) if (i.hard) return false;
         return true;
+    }
+
+    /** the numbers of the shown translation in another order (130 trên 80, 80 trên 130): the Japanese may hide it */
+    private static boolean reordered(String t, String shown) {
+        List<String> a = numbers(t), b = numbers(shown);
+        if (a.equals(b)) return false;
+        Collections.sort(a);
+        Collections.sort(b);
+        return a.equals(b);
+    }
+
+    private static final Pattern I_THERE = Patterns.of("(?:^|[ ,])(?:म|मैले|मलाई|मेरो|tôi)(?=[ ,.?!।]|$)");
+
+    /** Japanese leaves out who does it: a wording that says "I" where neither the source nor the shown translation does */
+    private static boolean newlyI(String t, String shown, String read) {
+        return I_THERE.matcher(t.toLowerCase(Locale.ROOT)).find() && !I_THERE.matcher(shown.toLowerCase(Locale.ROOT)).find()
+                && !I_THERE.matcher(read.toLowerCase(Locale.ROOT)).find() && !I.matcher(read).find();
     }
 
     /** says the same as one of {@code right}, and names no other person as the doer than any of them (私が for あなたが) */

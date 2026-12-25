@@ -331,7 +331,7 @@ public final class PlamoTranslator {
         //magi.273 (desk check of magi.272): PLaMo translates ja -> ne with the conversation again: its history slot is
         //warmed again. Not on a phrase-book hit (「はい」 came between Nano's turns and turned the warm-up back on)
         if (!skipConversation) nanoHandlesJaNe = false;
-        List<Glossary.Term> terms = FixedTerms.add("ja", "ne", m, withSurnames(m, commonDropped(glossary.termsJaNe(m, null, MAX_TERMS))));
+        List<Glossary.Term> terms = terms("ja", m);
         JaNeTranslator.Candidate best = run("ja", "ne", m, terms);
         JaPerson.Person who = JaPerson.of(m);
         if (JaPerson.contradicts(who, best.output)) best = withJaSubject(m, who, terms, best);
@@ -360,6 +360,12 @@ public final class PlamoTranslator {
         }
         if (back) best = new JaNeTranslator.Candidate(best.label, best.input, JaSubject.withBack(best.output), best.backTranslation, best.score, best.issues);
         return remember(norm, best.output, new JaNeTranslator.Result(best.output, Collections.singletonList(best), best.issues));
+    }
+
+    /** the hints a sentence is translated with (between Japanese and Nepali), read as the model is given it */
+    public List<Glossary.Term> terms(String src, String read) {
+        return "ja".equals(src) ? FixedTerms.add("ja", "ne", read, withSurnames(read, commonDropped(glossary.termsJaNe(read, null, MAX_TERMS))))
+                : FixedTerms.add("ne", "ja", read, glossary.termsNeJa(read, MAX_TERMS));
     }
 
     /**
@@ -424,7 +430,7 @@ public final class PlamoTranslator {
             }
         }
         q = NeQuotes.mark(SourceWords.ne(NeRequests.rewrite(deliberative(q))));   //खोलिदिनु पर्‍यो = 開けてください: read as something past; सिद्धियो = सकियो
-        List<Glossary.Term> terms = FixedTerms.add("ne", "ja", q, glossary.termsNeJa(q, MAX_TERMS));   //पर्सि = あさって, आधा चक्की = 半錠
+        List<Glossary.Term> terms = terms("ne", q);   //पर्सि = あさって, आधा चक्की = 半錠
         JaNeTranslator.Candidate best = run("ne", "ja", q, terms);
         if (firstPersonPastWithoutSubject(q) && tenseLost(q, best.output)) best = withSubject(q, terms, best);
         //magi.212: the rescue first (it translates q, without the call: a rescued sentence lost 「すみません、」), then the

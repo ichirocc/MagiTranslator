@@ -375,6 +375,30 @@ impl Engine {
         Some(out)
     }
 
+    /// How well `text` follows `prompt`: the mean log probability of its tokens. It tells how
+    /// much of the sentence `text` a translation still holds (the prompt asks for the translation back). None on error.
+    pub fn score(&mut self, slot: usize, prompt: &str, text: &str) -> Option<f32> {
+        if slot >= SLOTS { return None; }
+        let mut toks = self.tok.tokenize(prompt);
+        let n = toks.len();
+        toks.extend(self.tok.tokenize(text));
+        if n == 0 || toks.len() == n || toks.len() > self.slot_ctx.min(N_UBATCH) { return None; }
+        self.drop_slot(slot);
+        let last = toks.len() - 1;
+        let cells = self.find_slot(last)?;
+        let ub: Vec<Tok> = (0..last).map(|i| Tok { id: toks[i], pos: i as i32, seq: slot as i32, cell: cells[i] }).collect();
+        // the whole vocabulary: a restricted slot (set_vocab) could not score a letter outside its set
+        let rows = self.model.forward_head(&ub, &mut self.kv, Self::nth_now(self.nth), toks.len() - n, false, None);
+        self.drop_slot(slot);
+        let mut sum = 0f64;
+        for (r, l) in rows?.chunks(self.model.n_vocab).enumerate() {
+            let max = l[argmax(l)] as f64;
+            let whole: f64 = l.iter().map(|&v| (v as f64 - max).exp()).sum();
+            sum += l[toks[n + r] as usize] as f64 - max - whole.ln();
+        }
+        Some((sum / (toks.len() - n) as f64) as f32)
+    }
+
     /// Engine::performance_cores: the cores outside the slowest cluster (cpufreq max), all when alike,
     /// half of them when cpufreq cannot be read.
     pub fn performance_cores() -> usize {
