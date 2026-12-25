@@ -61,9 +61,11 @@ object GeminiJaAsr {
     @JvmStatic
     fun enabled(context: Context, lang: String?): Boolean {
         val l = LANGS[lang] ?: return false
-        return System.currentTimeMillis() >= l.unusableUntil   //magi.179: resting after failures in a row (or not loaded)
+        return !resting(l)   //magi.179: resting after failures in a row (or not loaded)
                 && androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getBoolean(l.key, false)
     }
+
+    private fun resting(l: Lang): Boolean = System.currentTimeMillis() < l.unusableUntil
 
     private fun client(l: Lang, m: Int): SpeechRecognizer = SpeechRecognition.getClient(speechRecognizerOptions {
         locale = l.locale
@@ -97,7 +99,7 @@ object GeminiJaAsr {
     @JvmStatic
     fun prepare(lang: String) {
         val l = LANGS[lang] ?: return
-        if (l.rec != null || System.currentTimeMillis() < l.unusableUntil) return
+        if (l.rec != null || resting(l)) return
         //desk check magi.230: not in power save mode (checkStatus / warmup fail then, and a failed preparation left
         //Whisper alone for 10 minutes after power saving ended); start() prepares again once it has ended
         if (AiCoreGate.powerSave()) { Log.i(TAG, "${l.code} not prepared: power save mode"); return }
@@ -160,6 +162,8 @@ object GeminiJaAsr {
         //magi.227 (desk check magi.228): the pause first, so that a recogniser closed by the limit is not made again
         //(checkStatus, warmup: AICore calls) during the pause
         if (AiCoreGate.blocked("gemini_asr") != null) return null   //magi.229: power save mode or the limit pause
+        //BUG-23: the rest after failures in a row holds for the comparison (AbCompare) too, which does not ask enabled()
+        if (resting(l)) { Log.i(TAG, "skipped: ${l.code} resting after failures"); return null }
         if (l.rec == null) { Log.i(TAG, "skipped: ${l.code} not ready, Whisper used"); prepare(l.code); return null }
         //magi.178: AICore blocks background use (as for Nano in magi.175): Whisper at once instead of after the error
         if (!nie.translator.rtranslator.tools.AppForeground.isForeground()) { Log.i(TAG, "skipped: app in the background, Whisper used"); return null }
@@ -216,6 +220,7 @@ object GeminiJaAsr {
         val r = l.rec ?: return null
         //magi.227: a part that waited in line while the limit pause began: Whisper at once, AICore not called
         AiCoreGate.blocked("gemini_asr (in line)")?.let { return null }
+        if (resting(l)) { Log.i(TAG, "skipped in line: ${l.code} resting after failures"); return null }
         val prep = audioPrep()
         val audio = if (prep) GeminiAudioPrep.apply(raw) else raw
         val pcm = ByteArray(audio.size * 2)
