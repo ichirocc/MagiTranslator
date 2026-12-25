@@ -85,6 +85,13 @@ pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeC
     }
 }
 
+/// Engine::set_sampling: the next calls draw their tokens (temperature > 0) or are greedy again (0).
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeSetSampling(_: JNIEnv, _: JClass, handle: jlong, temperature: jfloat, seed: jlong) {
+    if handle == 0 { return; }
+    if let Ok(eh) = crate::handles::get::<Engine>(handle) { crate::handles::lock(&eh).set_sampling(temperature, seed as u64); }
+}
+
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeSetAdapter(mut env: JNIEnv, _: JClass, handle: jlong, path: JString, scale: jfloat) -> jboolean {
     if handle == 0 { return JNI_FALSE; }
