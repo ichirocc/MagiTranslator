@@ -32,10 +32,10 @@ public final class TextParts {
 
     private TextParts() {}
 
-    /** The lines of a photo's Japanese; a line without Japanese (a price, a telephone number) is copied. */
+    /** The lines of a photo's Japanese; a line without Japanese (a price, a telephone number) or a time misread as a kanji (10:圓) is copied. */
     public static List<Part> lines(String text) {
         List<Part> out = new ArrayList<>();
-        for (String line : PhotoLines.split(text)) out.add(new Part(out.isEmpty() ? "" : "\n", line, !PhotoLines.hasJapanese(line)));
+        for (String line : PhotoLines.split(text)) out.add(new Part(out.isEmpty() ? "" : "\n", line, !PhotoLines.hasJapanese(line) || PhotoShapes.misreadTime(line)));
         return out;
     }
 

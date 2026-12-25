@@ -39,6 +39,10 @@ public class PhotoShapesTest {
         eq(shown("0.25 mg\nデパス\t0.50\t錠\n1.25 L\n12.50 円"), "", "an amount is not a time");
         eq(shown("体温37.5C\n体温1日3回測定\n体温 9:00 36.5\n血圧が高めで160台\n血圧測定 10時\nSpO2 2L 97%"), "", "a figure beside a label that is not its value");
         eq(shown("ﾔﾏﾀﾞ\nｽｽﾞｷ\nｻﾄｳ\nｲﾄｳ\nｶﾄｳ\nｺﾊﾞﾔｼ\n13|15\n体温 B6.6").startsWith("13|15>13:15 B6.6? "), true, "a time and a value before the names in half-width kana");
+        eq(shown("10:圓\t入浴\n17:0口"), "10:圓? 17:0口?", "a time with a zero read as a kanji of its shape is to be looked at");
+        eq(PhotoShapes.misreadTime("2回") || PhotoShapes.misreadTime("10:00") || PhotoShapes.misreadTime("回:口") || PhotoShapes.misreadTime("10:圓圓圓"), false, "no colon, no odd character, no figure or three of them: no misread time");
+        eq(TextParts.lines("10:圓\n入浴").get(0).copy, true, "a misread time is copied, not translated");
+        eq(TextParts.lines("10:圓\n入浴").get(1).copy, false, "the line beside it is translated");
         List<PhotoFix.Candidate> nano = new ArrayList<>();
         nano.add(new PhotoFix.Candidate(0, "13|15", "13:15", "13|15", "13:15", true, 0));
         eq(PhotoShapes.find("13|15\t入浴", nano).size(), 0, "a place Gemini Nano already offers is not offered twice");
