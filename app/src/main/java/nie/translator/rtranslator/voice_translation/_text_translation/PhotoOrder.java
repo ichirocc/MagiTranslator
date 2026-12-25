@@ -261,17 +261,43 @@ final class PhotoOrder {
 
     /**
      * Most units of {@code side} begin at the height ({@code near}: part of a line) of a unit of {@code other}: the two
-     * are columns of one table. A column with empty cells is found from its own side.
+     * are columns of one table. A column with empty cells is found from its own side. A side of two columns or more
+     * (name and time beside a long cell) is also matched with the lines inside the units of {@code other}; one column of
+     * running text is not, or two columns of text would never be told apart.
      */
     private static boolean aligned(List<Unit> side, List<Unit> other, double near) {
         int n = 0;
+        boolean lines = columns(side) >= 2;
         for (Unit a : side)
-            for (Unit b : other)
-                if (Math.abs(a.top - b.top) < near * Math.max(a.lineHeight(), b.lineHeight())) {
-                    n++;
-                    break;
-                }
+            if (beside(a, other, near, lines)) n++;
         return n * 2 > side.size();
+    }
+
+    /**
+     * A unit of {@code other} begins at the height of {@code a}; with {@code lines} any line of it does, as in a long cell
+     * that runs on into the next row of a table when the rule between the rows is thinner than the gap between lines.
+     */
+    private static boolean beside(Unit a, List<Unit> other, double near, boolean lines) {
+        for (Unit b : other) {
+            if (!lines) {
+                if (Math.abs(a.top - b.top) < near * Math.max(a.lineHeight(), b.lineHeight())) return true;
+                continue;
+            }
+            for (Placed r : b.rows)
+                if (Math.abs(a.top - r.top) < near * Math.max(a.lineHeight(), r.height())) return true;
+        }
+        return false;
+    }
+
+    /** How many places the units begin at, one line height apart or more. */
+    private static int columns(List<Unit> units) {
+        List<Integer> starts = new ArrayList<>();
+        for (Unit u : units) {
+            boolean found = false;
+            for (int s : starts) if (Math.abs(s - u.left) <= u.lineHeight()) found = true;
+            if (!found) starts.add(u.left);
+        }
+        return starts.size();
     }
 
     private static List<Unit> rest(List<Unit> byLeft, Unit from) {

@@ -22,6 +22,14 @@ public class PhotoOrderTest {
         return new PhotoMarks.Row(block, new PhotoLines.Line(text.replaceAll("_+", " "), left, top, left + text.length() * size, top + size), chars);
     }
 
+    /** a line in the box a recogniser gave, its characters side by side */
+    private static PhotoMarks.Row box(int block, String text, int left, int top, int right, int bottom) {
+        List<PhotoFix.Char> chars = new ArrayList<>();
+        int n = text.length();
+        for (int i = 0; i < n; i++) chars.add(new PhotoFix.Char(text.substring(i, i + 1), 1, left + i * (right - left) / n, top, left + (i + 1) * (right - left) / n, bottom, 0.9f));
+        return new PhotoMarks.Row(block, new PhotoLines.Line(text, left, top, right, bottom), chars);
+    }
+
     /** a vertical line, characters 30 pixels high from {@code top} down; "_" is an empty place */
     private static PhotoMarks.Row column(int block, String text, int left, int top) {
         int size = 30;
@@ -138,6 +146,19 @@ public class PhotoOrderTest {
                 row(4, "森田", 0, 120), row(5, "09:00 体操に参加。", 300, 150), row(6, "加納", 0, 180), row(7, "10:00 お茶を飲む。", 300, 220),
                 row(8, "井出", 0, 240), row(9, "11:00 歌の会。", 300, 290), row(10, "早川", 0, 300));
         eq(text(PhotoOrder.order(screen)), "利用者/青木/森田/加納/井出/早川/日々の記録/08:30 起床される。/09:00 体操に参加。/10:00 お茶を飲む。/11:00 歌の会。", "a list beside the record is read on its own");
+        //a record table of an old program (boxes as a recogniser gave them): name and time beside a long cell; the rule
+        //between two rows is thinner than the gap between lines, so one block runs on into the next row and only its lines
+        //begin beside the next name. Read as given, not as a list beside the record.
+        List<PhotoMarks.Row> program = Arrays.asList(
+                box(0, "日中の様子", 344, 6, 433, 26), box(1, "利用者名", 40, 29, 114, 49), box(1, "見本花子", 4, 49, 97, 71),
+                box(2, "時間", 178, 29, 217, 50), box(2, "11:00", 156, 51, 207, 68), box(3, "内容", 485, 30, 523, 50),
+                box(4, "入院中の様子。", 246, 50, 721, 69), box(4, "熱は下がった。", 246, 70, 732, 88), box(4, "退院の見込み。", 245, 88, 418, 108),
+                box(4, "娘さまが来る。", 245, 108, 717, 129), box(4, "十分で帰る。", 245, 126, 732, 150), box(4, "袋を渡される。", 244, 145, 734, 169),
+                box(4, "職員の分もある。", 245, 165, 734, 187), box(4, "冷蔵庫に入れた。", 245, 183, 734, 206), box(4, "伝えた", 245, 203, 282, 224),
+                box(5, "例田", 4, 108, 44, 129), box(6, "一郎", 52, 109, 96, 129), box(7, "10:00", 155, 110, 207, 127),
+                box(8, "17:00", 156, 244, 207, 262), box(9, "夕食後に呼ばれる。", 245, 244, 731, 264), box(9, "袋を見せられる。", 245, 262, 731, 282),
+                box(9, "自分で渡す。", 244, 282, 669, 302));
+        eq(text(PhotoOrder.order(program)), text(program), "a record table whose long cell runs on into the next row keeps its rows");
         //vertical writing in two tiers; the recogniser joined each upper column with the one below it
         List<PhotoMarks.Row> tiers = Arrays.asList(
                 column(0, "市内の介_染症に備", 300, 0), column(0, "二十四日_が開かれ", 250, 0), column(1, "施設長は_切だと話", 100, 0), column(1, "の体調の_次回は一", 50, 0));
