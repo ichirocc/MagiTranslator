@@ -528,6 +528,7 @@
     <string name="settings_licenses">ライセンスと出典</string>
     <string name="settings_licenses_summary">このアプリが使っているもの</string>
     <string name="licenses_notice">出典（NOTICE）</string>
+    <string name="licenses_libraries">ライブラリの一覧とライセンス</string>
     <string name="licenses_app">このアプリのライセンス（Apache 2.0）</string>
     <string name="back_confirm_title">会話を終わりますか？</string>
     <string name="back_confirm_note">終わると聞き取りが止まり、いまの会話の表示は消えます。</string>

@@ -1,0 +1,136 @@
+アプリに入っているライブラリ / Libraries in the app package
+
+出典（NOTICE）に書いたもの（元のアプリ、辞書、学習に使った資料、あとからダウンロードするモデル）は、ここには書いていません。
+What NOTICE names (the original app, dictionaries, training material, models downloaded later) is not repeated here.
+
+
+■ Apache License 2.0
+全文は「このアプリのライセンス」と同じです。 / The full text is the one of this app's license.
+
+AndroidX, The Android Open Source Project
+  androidx.cardview:cardview, androidx.constraintlayout:constraintlayout, androidx.core:core-splashscreen,
+  androidx.exifinterface:exifinterface, androidx.lifecycle:lifecycle-extensions, androidx.preference:preference,
+  androidx.recyclerview:recyclerview, androidx.work:work-runtime
+  これらが使う AndroidX のライブラリ / and the AndroidX libraries these use (activity, appcompat, fragment, room, sqlite, window ...)
+Material Components for Android, Google: com.google.android.material:material
+Gson, Google: com.google.code.gson:gson
+Guava, The Guava Authors: com.google.guava:guava
+JSR-305 annotations: com.google.code.findbugs:jsr305
+Apache Commons IO, The Apache Software Foundation: commons-io:commons-io
+PRDownloader, Amit Shekhar: com.github.amitshekhariitbhu:PRDownloader
+Lingua, Peter M. Stahl: com.github.pemistahl:lingua
+Kotlin, kotlinx.coroutines, JetBrains: org.jetbrains.kotlinx:kotlinx-coroutines-android
+Moshi, Okio, Square (Lingua が使う / used by Lingua)
+fastutil, Sebastiano Vigna (Lingua が使う / used by Lingua)
+Firebase components, DataTransport, Error Prone, J2ObjC annotations, Google (ML Kit と Guava が使う / used by ML Kit and Guava)
+javax.inject, JSpecify annotations
+
+
+■ MIT License
+android-vad, Copyright 2023 Georgiy Konovalov: com.github.gkonovalov.android-vad:silero
+Silero VAD, Copyright (c) 2020-present Silero Team (声の検出のモデル / the voice detection model)
+Bouncy Castle, Copyright (c) 2000-2026 The Legion of the Bouncy Castle Inc.: org.bouncycastle:bcprov-jdk15to18
+ONNX Runtime, Copyright (c) Microsoft Corporation (Java の呼び出しの形だけ / only the shape of its Java interface)
+
+Rust (rtranslator-native)
+  bytes, Copyright (c) 2018 Carl Lerche
+  cesu8, The Rust Project Developers and Eric Kidd
+  cfg-if, Copyright (c) 2014 Alex Crichton
+  combine, Copyright (c) 2015 Markus Westerlind
+  jni, Copyright (c) 2016 Prevoty, Inc. and jni-rs contributors
+  jni-sys, Copyright (c) 2015 The rust-jni-sys Developers
+  log, Copyright (c) 2014 The Rust Project Developers
+  memchr, Copyright (c) 2015 Andrew Gallant
+  thiserror, David Tolnay
+  Rust standard library, The Rust Project Developers (MIT / Apache License 2.0)
+  作るときだけ使い、アプリには入らないもの / used to build it only: jni-sys-macros, proc-macro2, quote, same-file, syn,
+  thiserror-impl, unicode-ident, walkdir (MIT)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+■ MIT No Attribution
+Reactive Streams, Copyright 2014 Reactive Streams
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+■ BSD 3-Clause License
+Protocol Buffers: com.google.protobuf:protobuf-javalite
+
+Copyright 2008 Google Inc.  All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+    * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+    * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+    * Neither the name of Google Inc. nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Code generated by the Protocol Buffer compiler is owned by the owner
+of the input file used when generating it.  This code is not
+standalone and requires a support library to be linked with it.  This
+support library is itself covered by the above license.
+
+
+■ Google の使用条件 / Google's terms
+ML Kit: com.google.mlkit:text-recognition-japanese (写真の文字を読むモデルを含む / with the model that reads the text of photos),
+  com.google.mlkit:genai-prompt, com.google.mlkit:genai-proofreading, com.google.mlkit:genai-speech-recognition
+  ML Kit Terms of Service: https://developers.google.com/ml-kit/terms
+Google Play services (ML Kit が使う / used by ML Kit)
+  Android Software Development Kit License: https://developer.android.com/studio/terms.html
+
+
+■ データ / Data
+fasttext.ftz (言語の見分け / language identification): fastText lid.176, Facebook, Inc.
+  Creative Commons Attribution-ShareAlike 3.0: https://creativecommons.org/licenses/by-sa/3.0/
+sentencepiece_bpe.model (古い翻訳モデル NLLB-200 の語彙。今は使っていない / vocabulary of the older translation model NLLB-200, not used now), Meta
+  Creative Commons Attribution-NonCommercial 4.0: https://creativecommons.org/licenses/by-nc/4.0/
