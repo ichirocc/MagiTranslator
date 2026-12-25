@@ -13,6 +13,7 @@ const WINDOW: usize = 400; // 25 ms
 const FFT: usize = 512;
 const BINS: usize = 80;
 const LOW: f64 = 20.0;
+/// the upper end sherpa-onnx uses for its recognition models
 const HIGH: f64 = 7600.0;
 const PREEMPH: f64 = 0.97;
 /// the encoder's first layers need 9 frames for one output frame
@@ -29,6 +30,11 @@ pub struct Zipformer {
     pub decoder: Session,
     pub joiner: Session,
     pub vocab: Vec<String>,
+    fbank: Fbank,
+}
+
+/// Kaldi's log-mel features (povey window, snip_edges = false)
+pub struct Fbank {
     window: Vec<f64>,
     /// per mel band: the first FFT bin and the weights from there
     mel: Vec<(usize, Vec<f64>)>,
@@ -48,9 +54,9 @@ pub struct Output {
 }
 
 /// Kaldi's mel bands: triangles in mel over the bins below the Nyquist one.
-fn mel_bands() -> Vec<(usize, Vec<f64>)> {
+fn mel_bands(high: f64) -> Vec<(usize, Vec<f64>)> {
     let mel = |f: f64| 1127.0 * (1.0 + f / 700.0).ln();
-    let (lo, step) = (mel(LOW), (mel(HIGH) - mel(LOW)) / (BINS + 1) as f64);
+    let (lo, step) = (mel(LOW), (mel(high) - mel(LOW)) / (BINS + 1) as f64);
     (0..BINS).map(|b| {
         let (left, center, right) = (lo + b as f64 * step, lo + (b + 1) as f64 * step, lo + (b + 2) as f64 * step);
         let w: Vec<f64> = (0..FFT / 2).map(|i| {
@@ -112,25 +118,10 @@ pub fn voice(pcm: &[f32]) -> f64 {
     13.5 * clear + 0.05 * above - 2.4 * pitch - 5.7 * mean(&|f| f[3]) - if best.len() > 25 { 5.7 } else { 0.0 } - 8.2
 }
 
-impl Zipformer {
-    /// `prefix`: what the names of the four files in `dir` start with (VietASR_encoder.int8.onnx: "VietASR_")
-    pub fn load(dir: &str, prefix: &str) -> Result<Zipformer, String> {
-        let path = |f: &str| std::path::Path::new(dir).join(format!("{prefix}{f}")).to_string_lossy().into_owned();
-        let tokens = std::fs::read_to_string(path("tokens.txt")).map_err(|e| format!("tokens.txt: {e}"))?;
-        let mut vocab = Vec::new();
-        for (i, line) in tokens.lines().enumerate() {
-            let (piece, id) = line.rsplit_once(' ').ok_or_else(|| format!("tokens.txt line {}: no number", i + 1))?;
-            if id.trim().parse() != Ok(i) { return Err(format!("tokens.txt line {}: number {id}", i + 1)); }
-            vocab.push(piece.to_string());
-        }
-        Ok(Zipformer {
-            encoder: Session::load_packed(&path("encoder.int8.onnx"), 1)?,
-            decoder: Session::load_with_level(&path("decoder.int8.onnx"), 1)?,
-            joiner: Session::load_with_level(&path("joiner.int8.onnx"), 1)?,
-            vocab,
-            window: (0..WINDOW).map(|i| (0.5 - 0.5 * (2.0 * std::f64::consts::PI * i as f64 / (WINDOW - 1) as f64).cos()).powf(0.85)).collect(),
-            mel: mel_bands(),
-        })
+impl Fbank {
+    /// `high`: the upper end of the highest band in Hz, as the model was trained with
+    pub fn new(high: f64) -> Fbank {
+        Fbank { window: (0..WINDOW).map(|i| (0.5 - 0.5 * (2.0 * std::f64::consts::PI * i as f64 / (WINDOW - 1) as f64).cos()).powf(0.85)).collect(), mel: mel_bands(high) }
     }
 
     /// log-mel features [frames][80] flat: one frame per 10 ms, the sound mirrored at both ends (Kaldi's snip_edges = false)
@@ -157,6 +148,29 @@ impl Zipformer {
         });
         (out, frames)
     }
+}
+
+impl Zipformer {
+    /// `prefix`: what the names of the four files in `dir` start with (VietASR_encoder.int8.onnx: "VietASR_")
+    pub fn load(dir: &str, prefix: &str) -> Result<Zipformer, String> {
+        let path = |f: &str| std::path::Path::new(dir).join(format!("{prefix}{f}")).to_string_lossy().into_owned();
+        let tokens = std::fs::read_to_string(path("tokens.txt")).map_err(|e| format!("tokens.txt: {e}"))?;
+        let mut vocab = Vec::new();
+        for (i, line) in tokens.lines().enumerate() {
+            let (piece, id) = line.rsplit_once(' ').ok_or_else(|| format!("tokens.txt line {}: no number", i + 1))?;
+            if id.trim().parse() != Ok(i) { return Err(format!("tokens.txt line {}: number {id}", i + 1)); }
+            vocab.push(piece.to_string());
+        }
+        Ok(Zipformer {
+            encoder: Session::load_packed(&path("encoder.int8.onnx"), 1)?,
+            decoder: Session::load_with_level(&path("decoder.int8.onnx"), 1)?,
+            joiner: Session::load_with_level(&path("joiner.int8.onnx"), 1)?,
+            vocab,
+            fbank: Fbank::new(HIGH),
+        })
+    }
+
+    pub fn features(&self, pcm: &[f32]) -> (Vec<f32>, usize) { self.fbank.features(pcm) }
 
     /// the encoder output [frames][d] flat, and d
     pub fn encode(&self, feats: Vec<f32>, frames: usize) -> Result<(Vec<f32>, usize), String> {
@@ -227,7 +241,7 @@ mod tests {
 
     #[test]
     fn mel_bands_cover_the_range_once() {
-        let m = mel_bands();
+        let m = mel_bands(HIGH);
         assert_eq!(m.len(), BINS);
         // inside the range the falling side of one triangle and the rising side of the next add up to 1
         let mut sum = vec![0.0; FFT / 2];
