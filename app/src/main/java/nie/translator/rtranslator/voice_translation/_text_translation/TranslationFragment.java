@@ -122,6 +122,15 @@ public class TranslationFragment extends Fragment {
     /** the text the search or its offers are about: once the field holds another one they are gone */
     private String fixText = "";
     private MaterialButton photoFixButton;
+    //the translation drawn back onto the photo (PhotoOverlay, setting photoOverlay, off by default)
+    /** the photo whose text is in the field: its translation can go back onto it */
+    @Nullable
+    private PhotoReader.Photo photoShown = null;
+    @Nullable
+    private android.graphics.Bitmap overlay = null;
+    /** counts the drawings: one for an older translation is not shown */
+    private int overlayNumber = 0;
+    private MaterialButton photoOverlayButton;
     private static final int synonymsTopMargin = 4;
 
     //animations
@@ -166,6 +175,8 @@ public class TranslationFragment extends Fragment {
         if (historyButton != null) historyButton.setOnClickListener(v -> showHistory());
         view.findViewById(R.id.cameraButton).setOnClickListener(v -> showCameraChoice());
         photoFixButton = view.findViewById(R.id.photoFixButton);
+        photoOverlayButton = view.findViewById(R.id.photoOverlayButton);
+        photoOverlayButton.setOnClickListener(v -> showOverlay());
         photoFixButton.setOnClickListener(v -> showPhotoFixes());
         copyInputButton = view.findViewById(R.id.copyButtonInput);
         copyOutputButton = view.findViewById(R.id.copyButtonOutput);
@@ -246,6 +257,7 @@ public class TranslationFragment extends Fragment {
                     }
                     activateTranslationButton();
                     checkPhotoText();
+                    drawOverlay(textToTranslate);
                 }
             }
 
@@ -653,6 +665,7 @@ public class TranslationFragment extends Fragment {
 
     /** Translates the text of the input field; its result comes to translateListener. */
     private void startTranslation(String text) {
+        dropOverlay();   //drawn again when this translation has ended
         if (fixSearch != null) {   //magi.442: Gemini Nano translates first; the search starts again after it
             fixSearch.cancel();
             fixSearch = null;
@@ -777,6 +790,7 @@ public class TranslationFragment extends Fragment {
     }
 
     private void usePhoto(PhotoReader.Photo photo) {
+        photoShown = photo;
         inputText.setText(photo.text);
         global.getTranslator().setInputFromPhoto(true);   //after the text: emptying or replacing the field resets it
         fixText = photo.text;
@@ -872,10 +886,88 @@ public class TranslationFragment extends Fragment {
 
     /** A photo being read or waiting is given up: the user went on with something else. */
     private void dropPhoto() {
+        photoShown = null;
+        dropOverlay();
         photoNumber++;
         photoReading = false;
         PhotoReader.discard(global);
         inputText.setHint(R.string.hint_text);
+    }
+
+    // ===== the translation drawn back onto the photo =====
+
+    /** When the photo's translation has ended: its lines drawn where their words were, off the main thread. */
+    private void drawOverlay(String translated) {
+        final PhotoReader.Photo photo = photoShown;
+        if (photo == null || photo.jpeg == null || photo.rows.isEmpty() || global == null || global.getTranslator() == null) return;
+        if (!androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(PhotoOverlay.KEY, false)) return;
+        final nie.translator.rtranslator.voice_translation.neural_networks.translation.Translator.LineResults lines = global.getTranslator().lastLines();
+        if (lines == null || !lines.text.equals(translated) || !translated.contentEquals(inputText.getText())) return;
+        final int number = ++overlayNumber;
+        final android.graphics.Typeface font = outputText.getTypeface() != null ? outputText.getTypeface() : android.graphics.Typeface.DEFAULT;
+        new Thread(() -> {
+            android.graphics.Bitmap drawn = null;
+            int placed = 0;
+            long t0 = System.currentTimeMillis();
+            try {
+                java.util.List<PhotoOverlay.Placed> all = PhotoOverlay.place(PhotoOverlay.pieces(photo.rows), lines.parts, lines.results);
+                placed = all.size();
+                if (!all.isEmpty()) {
+                    android.graphics.Bitmap picture = android.graphics.BitmapFactory.decodeByteArray(photo.jpeg, 0, photo.jpeg.length);
+                    if (picture != null) {
+                        java.util.List<PhotoDraw.Spot> spots = new ArrayList<>();
+                        for (PhotoOverlay.Placed p : all) {
+                            float[] b = p.piece.box();
+                            spots.add(new PhotoDraw.Spot(new android.graphics.RectF(b[0], b[1], b[2], b[3]), p.piece.corners, p.piece.wordHeight, p.translation, -1));
+                        }
+                        drawn = PhotoDraw.draw(picture, spots, font);
+                        picture.recycle();
+                    }
+                }
+            } catch (RuntimeException | OutOfMemoryError e) {
+                Log.w("photo_overlay", "not drawn: " + e.getClass().getSimpleName());
+            }
+            Log.i("photo_overlay", "placed=" + placed + " drawn=" + (drawn != null) + " in " + (System.currentTimeMillis() - t0) + " ms");
+            final android.graphics.Bitmap result = drawn;
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                if (number != overlayNumber || !isAdded() || getView() == null || photoShown != photo) return;
+                overlay = result;   //not recycled: a screen may still show the one before
+                photoOverlayButton.setVisibility(result != null ? View.VISIBLE : View.GONE);
+            });
+        }, "photo_overlay").start();
+    }
+
+    private void dropOverlay() {
+        overlayNumber++;
+        if (photoOverlayButton != null) photoOverlayButton.setVisibility(View.GONE);
+        overlay = null;
+    }
+
+    /** The photo with the translation, full screen; a tap shows the photo as it was, and again the translation. */
+    private void showOverlay() {
+        final PhotoReader.Photo photo = photoShown;
+        if (overlay == null || photo == null || photo.jpeg == null || activity == null || !isAdded()) return;
+        final android.app.Dialog dialog = new android.app.Dialog(activity, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+        final android.widget.ImageView image = new android.widget.ImageView(activity);
+        image.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        image.setBackgroundColor(0xFF000000);
+        image.setImageBitmap(overlay);
+        image.setContentDescription(getString(R.string.photo_overlay_switch));
+        final android.graphics.Bitmap[] original = {null};
+        final boolean[] translated = {true};
+        image.setOnClickListener(v -> {
+            if (original[0] == null) original[0] = android.graphics.BitmapFactory.decodeByteArray(photo.jpeg, 0, photo.jpeg.length);
+            if (original[0] == null || overlay == null) return;
+            translated[0] = !translated[0];
+            image.setImageBitmap(translated[0] ? overlay : original[0]);
+        });
+        dialog.setContentView(image);
+        dialog.setOnDismissListener(d -> {
+            image.setImageDrawable(null);
+            if (original[0] != null) original[0].recycle();
+        });
+        dialog.show();
+        Toast.makeText(activity, R.string.photo_overlay_switch, Toast.LENGTH_SHORT).show();
     }
 
     private void initializeTTS() {

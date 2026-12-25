@@ -1594,6 +1594,27 @@ public class Translator extends NeuralNetworkApi {
         }
     }
 
+    /** A text translated in parts and the translation of each part: where each goes back on a photo (PhotoOverlay). */
+    public static final class LineResults {
+        public final String text;
+        public final java.util.List<nie.translator.rtranslator.voice_translation._text_translation.TextParts.Part> parts;
+        public final String[] results;
+
+        LineResults(String text, java.util.List<nie.translator.rtranslator.voice_translation._text_translation.TextParts.Part> parts, String[] results) {
+            this.text = text;
+            this.parts = parts;
+            this.results = results;
+        }
+    }
+
+    /** the last text translated in parts, when it ended (main thread) */
+    @Nullable private LineResults lastLines = null;
+
+    @Nullable
+    public LineResults lastLines() {
+        return lastLines;
+    }
+
     /** The lines translated so far, up to the first one still missing, as one result (main thread). */
     private void notifyLines(String text, java.util.List<nie.translator.rtranslator.voice_translation._text_translation.TextParts.Part> lines, String[] results, long id, boolean isFinal, CustomLocale languageInput, CustomLocale languageOutput) {
         StringBuilder joined = new StringBuilder();
@@ -1611,6 +1632,7 @@ public class Translator extends NeuralNetworkApi {
         }
         String all = joined.toString();
         if (isFinal) {
+            lastLines = new LineResults(text, lines, results.clone());
             nie.translator.rtranslator.jane.ReviewMarks.record(all, review);
             lastOutputText = new GuiMessage(new Message(global, all), languageInput, languageOutput, id, false, true);
         }
