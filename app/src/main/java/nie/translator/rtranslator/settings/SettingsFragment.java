@@ -396,6 +396,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         Preference speedBench = findPreference("speedBench");   //magi.488
         if (speedBench != null) speedBench.setOnPreferenceClickListener(preference -> { SpeedBenchDialog.show(this); return true; });
         Preference openLicenses = findPreference("openLicenses");
+        if (openLicenses != null) openLicenses.setSummary(getString(R.string.settings_licenses_summary, nie.translator.rtranslator.BuildConfig.VERSION_NAME));   //magi.502
         if (openLicenses != null) openLicenses.setOnPreferenceClickListener(preference -> { showLicenses(); return true; });
         Preference exitApp = findPreference("exitApp");
         if (exitApp != null) {
@@ -513,14 +514,52 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         if (prevVoiceDurationPreference != null) prevVoiceDurationPreference.initialize(activity, SeekBarPreference.PREV_VOICE_DURATION_MODE);
     }
 
-    /** The notices and licence texts of the APK (assets/licenses/, put there by copyLegalAssets), and PLaMo's page. */
+    /** Asks GitHub for the latest version, only on this tap; the APK itself is downloaded in the browser. */
+    private void checkForUpdate() {
+        final android.app.Activity a = activity;
+        if (a == null) return;
+        final String installed = nie.translator.rtranslator.BuildConfig.VERSION_NAME;
+        android.widget.Toast.makeText(a, R.string.app_version_checking, android.widget.Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            String latest;
+            try {
+                latest = nie.translator.rtranslator.jane.AppUpdate.latestTag();
+            } catch (java.io.IOException | RuntimeException e) {
+                android.util.Log.w("AppUpdate", "check failed: " + e);
+                latest = null;
+            }
+            final String tag = latest;
+            a.runOnUiThread(() -> {
+                if (a.isFinishing() || a.isDestroyed() || !isAdded()) return;
+                boolean newer = nie.translator.rtranslator.jane.AppUpdate.newer(installed, tag);
+                AlertDialog.Builder answer = new AlertDialog.Builder(a).setTitle(R.string.app_version_check)
+                        .setMessage(tag == null ? a.getString(R.string.app_version_failed, installed)
+                                : a.getString(newer ? R.string.app_version_newer : R.string.app_version_latest, installed, tag));
+                if (!newer) {
+                    answer.setPositiveButton(android.R.string.ok, null).show();
+                    return;
+                }
+                final String page = nie.translator.rtranslator.jane.AppUpdate.RELEASES + "tag/" + tag;
+                answer.setPositiveButton(R.string.app_version_open, (dialog, which) -> {
+                    try {
+                        a.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(page)));
+                    } catch (android.content.ActivityNotFoundException e) {
+                        android.widget.Toast.makeText(a, page, android.widget.Toast.LENGTH_LONG).show();
+                    }
+                }).setNegativeButton(android.R.string.cancel, null).show();
+            });
+        }, "app-update").start();
+    }
+
+    /** The version check, the notices and licence texts of the APK (assets/licenses/, put there by copyLegalAssets), and PLaMo's page. */
     private void showLicenses() {
         if (activity == null || activity.isFinishing()) return;
         final String[] files = {"NOTICE.txt", "THIRD_PARTY.txt", "LICENSE.txt", "llama.cpp-LICENSE.txt"};
-        final CharSequence[] names = {getString(R.string.licenses_notice), getString(R.string.licenses_libraries), getString(R.string.licenses_app), "llama.cpp (MIT)", getString(R.string.plamo_license_title)};
+        final CharSequence[] names = {getString(R.string.app_version_check), getString(R.string.licenses_notice), getString(R.string.licenses_libraries), getString(R.string.licenses_app), "llama.cpp (MIT)", getString(R.string.plamo_license_title)};
         new AlertDialog.Builder(activity).setTitle(R.string.settings_licenses)
                 .setItems(names, (dialog, which) -> {
-                    if (which < files.length) showLicense(names[which], files[which]);
+                    if (which == 0) checkForUpdate();
+                    else if (which <= files.length) showLicense(names[which], files[which - 1]);
                     else try {
                         startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(nie.translator.rtranslator.plamo.PlamoModels.LICENSE_URL)));
                     } catch (android.content.ActivityNotFoundException e) {

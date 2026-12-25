@@ -70,6 +70,24 @@ public final class GitHubFiles {
         }
     }
 
+    /** Where a page on github.com redirects to, read without following it; null when it does not redirect. */
+    static String redirectOf(String url) throws IOException {
+        if (!isAllowed(url)) throw new DownloadException("not a GitHub https address");
+        HttpURLConnection c = (HttpURLConnection) toUrl(url).openConnection();
+        try {
+            c.setInstanceFollowRedirects(false);
+            c.setRequestMethod("HEAD");
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(15000);
+            c.setRequestProperty("User-Agent", "MagiTranslator");
+            int code = c.getResponseCode();
+            String next = c.getHeaderField("Location");
+            return code >= 300 && code < 400 && next != null ? resolve(url, next) : null;
+        } finally {
+            c.disconnect();
+        }
+    }
+
     /** Opens the file for reading (following up to 5 redirects within GitHub's hosts), capped at MAX_BYTES. */
     public static InputStream open(String url) throws IOException {
         if (!isAllowed(url)) throw new DownloadException("not a GitHub https address");

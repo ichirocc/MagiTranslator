@@ -525,8 +525,14 @@
     <string name="place_text">テキスト</string>
     <string name="place_open_conversation">会話の画面を開く</string>
     <string name="place_open_text">テキストの画面を開く</string>
-    <string name="settings_licenses">ライセンスと出典</string>
-    <string name="settings_licenses_summary">このアプリが使っているもの</string>
+    <string name="app_version_check">新しい版があるか確かめる</string>
+    <string name="app_version_checking">GitHub で確かめています…</string>
+    <string name="app_version_latest">今の版：%1$s\n最新の版です</string>
+    <string name="app_version_newer">今の版：%1$s\n新しい版：%2$s</string>
+    <string name="app_version_failed">今の版：%1$s\n新しい版があるかは、確かめられませんでした。インターネットの接続を見て、もう一度ためしてください</string>
+    <string name="app_version_open">ダウンロードのページを開く</string>
+    <string name="settings_licenses">アプリの版・ライセンスと出典</string>
+    <string name="settings_licenses_summary">今の版：%1$s</string>
     <string name="licenses_notice">出典（NOTICE）</string>
     <string name="licenses_libraries">ライブラリの一覧とライセンス</string>
     <string name="licenses_app">このアプリのライセンス（Apache 2.0）</string>

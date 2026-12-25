@@ -587,8 +587,14 @@
     <string name="place_text">Text</string>
     <string name="place_open_conversation">Open the conversation screen</string>
     <string name="place_open_text">Open the text screen</string>
-    <string name="settings_licenses">Licenses and sources</string>
-    <string name="settings_licenses_summary">What this app uses</string>
+    <string name="app_version_check">Check for a newer version</string>
+    <string name="app_version_checking">Asking GitHub…</string>
+    <string name="app_version_latest">Installed: %1$s\nThis is the latest version</string>
+    <string name="app_version_newer">Installed: %1$s\nNewer version: %2$s</string>
+    <string name="app_version_failed">Installed: %1$s\nCould not check for a newer version. See if you are online, then try again</string>
+    <string name="app_version_open">Open the download page</string>
+    <string name="settings_licenses">App version, licenses and sources</string>
+    <string name="settings_licenses_summary">Installed: %1$s</string>
     <string name="licenses_notice">Sources (NOTICE)</string>
     <string name="licenses_libraries">Libraries and their licenses</string>
     <string name="licenses_app">License of this app (Apache 2.0)</string>
