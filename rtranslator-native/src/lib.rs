@@ -37,6 +37,7 @@ pub mod handles;
 pub mod whisper_decode;
 pub mod whisper_native;
 pub mod parakeet;
+pub mod my_words;
 pub mod sound_repair;
 pub mod char_model;
 pub mod sound_reader;
