@@ -2,8 +2,9 @@
 //! 斎藤, カロナール for 軽ナール. Found as the care terms are (sound_repair.rs): what the model believed in and the
 //! distance in sound have to agree. The care terms were chosen and measured one by one, these are not, so a word that
 //! is easily a piece of something else has to show more:
-//!  - a short word in kanji, mostly a person's name (伊東 in ～したいと, 河合 in かわいい): a title follows it (さん, 様), or
-//!    it has the very sound of what was written, and that is neither hiragana alone nor an everyday word;
+//!  - a short word in kanji, mostly a person's name: only in place of the very sound (佐藤さん is somebody else than
+//!    斉藤さん), with a title after it (さん, 様), or where neither hiragana alone (河合 in かわいい) nor an everyday word
+//!    was written;
 //!  - any other word: as a care term.
 
 use crate::sound_repair::{Fix, SoundTerms, CUE, LAMBDA, SAME, STRONG, THETA, VERY_NEAR};
@@ -57,7 +58,7 @@ impl MyWords {
             let name = word.word.chars().all(is_kanji) && word.word.chars().count() <= NAME && word.sound.len() <= NAME_SOUNDS;
             let near = c.distance <= VERY_NEAR;
             let score = c.gap - LAMBDA * c.distance;
-            let (allowed, more) = if name && titled { (true, CUE) }
+            let (allowed, more) = if name && titled { (near, CUE) }
                 else if name { (near && !everyday && !piece.iter().all(|&c| is_hiragana(c)), 0.0) }
                 else { (score >= STRONG || !everyday, 0.0) };
             let total = score + more + if near && !everyday { SAME } else { 0.0 };
@@ -100,6 +101,7 @@ mod tests {
         assert_eq!(after(kawai, "", "かわいい犬", 0, "河合", 3.0), "かわいい犬");
         assert_eq!(after(ito, "伊藤\n", "伊藤さんです", 0, "伊東", 6.0), "伊東さんです");
         assert_eq!(after(ito, "", "したいとき", 2, "伊東", 6.0), "したいとき");
+        assert_eq!(after("斉藤\tさいとう\n", "", "佐藤さんは", 0, "斉藤", 3.0), "佐藤さんは");
         assert_eq!(after(ito, "", "愛という", 0, "伊東", 6.0), "愛という");
     }
 
