@@ -266,6 +266,12 @@ public class PhraseSplitTest {
         cs = PhraseSplit.capSplit("お元気ですか？まだ寒い");
         yes(cs != null && cs[0].equals("お元気ですか？") && cs[1].equals("まだ寒い"), "cap: a question mark ends a sentence");
         yes(PhraseSplit.capSplit("お元気ですか？") == null && PhraseSplit.capSplit("。") == null && PhraseSplit.capSplit(null) == null, "cap: nothing to hold");
+        String talk = "きのうの夜は台風の影響で各地で強い風が吹いて交通機関にも大きな乱れが出ましたが";   // no 。 in a TV's talk
+        yes(PhraseSplit.capHold(talk + talk, false) != null, "cap: a first part is held whatever its length");
+        yes(PhraseSplit.capHold(talk, true) != null, "cap: a short joined sentence is held again");
+        yes(PhraseSplit.capHold(talk + talk, true) == null, "cap: a long joined sentence is translated now, not held again");
+        cs = PhraseSplit.capHold(talk + "。" + talk, true);
+        yes(cs != null && cs[1].equals(talk), "cap: joined, but an earlier sentence can go: the last is held");
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

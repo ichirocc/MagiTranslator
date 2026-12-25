@@ -149,12 +149,12 @@ final class JaRequests {
     private static final Object[][] WORDS = {
             {Patterns.of("バグって(?=い?(?:る|ます|ない|ません|た|ました))|バグっちゃって"), "不具合が起きて"},   // "is flowing"
             {Patterns.of("バグ(?:った|りました)(?=[。、！!]|$|ので|から|みたい)"), "不具合が起きました"},
-            {Patterns.of("(?<=[^。、！!？?]に|に[^。、！!？?]{1,12}を)忘れてき(?:てしまった|てしまいました|ちゃった|ちゃいました|た|ました)(?=[。、！!]|$|ので|から|けど|よ|みたい)"), "置き忘れました"},   // "forgot and brought it"
+            {Patterns.of("(?<=[^。、！!？?]に|に[^。、！!？?]{1,12}(?<!の)(?<!こと)を)忘れてき(?:てしまった|てしまいました|ちゃった|ちゃいました|た|ました)(?=[。、！!]|$|ので|から|けど|よ|みたい)"), "置き忘れました"},   // "forgot and brought it"
             {Patterns.of(COUNT + "匹目(?=です|[。、！!？?]|$)"), "$1番目"},   // "the fifth meat", "the fifth person"
             {Patterns.of("積雪[はが]?、?ゼロ(?:です)?(?=[。、！!？?]|$|ので|から)"), "雪は積もっていません"},   // "there is no place where snow fell"
             {Patterns.of("(?<=^|[。、！!？?]|[はも])触らないよ(?=[。、！!]|ね|$)"), "触りませんよ"},
     };
-    private static final Pattern BIRDS = Patterns.of(COUNT + "羽(が?(?=いま|いる|いた)|(?=[。！!？?]|$))");   // 六羽: "six chicks"; right as 6羽の鳥, wrong as 六羽の鳥
+    private static final Pattern BIRDS = Patterns.of("(?<![がはも]、)" + COUNT + "羽(が?(?=いま|いる|いた)|(?=[。！!？?]|$))");   // 六羽: "six chicks"; right as 6羽の鳥, wrong as 六羽の鳥
 
     static String forNepali(String ja) {
         for (Object[] w : WORDS) ja = ((Pattern) w[0]).matcher(ja).replaceAll((String) w[1]);

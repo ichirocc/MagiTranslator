@@ -297,6 +297,19 @@ public final class PhraseSplit {
         return new String[]{earlier, last};
     }
 
+    /** a part cut at the cap that already holds an earlier one is held again only up to this length */
+    static final int CAP_JOINED_MAX_CHARS = 60;
+
+    /**
+     * {@link #capSplit}, for a text that may begin with a part held before ({@code again}). One unbroken sentence that
+     * long is not held a second time (null: translated now): a TV beside the phone joined five parts, and their
+     * translation came more than 90 s late.
+     */
+    public static String[] capHold(String text, boolean again) {
+        String[] cap = capSplit(text);
+        return cap != null && again && cap[0].isEmpty() && cap[1].length() > CAP_JOINED_MAX_CHARS ? null : cap;
+    }
+
     /** the shortest repeated start taken for the lead-in heard twice (two characters are often a real repetition) */
     static final int OVERLAP_MIN_CHARS = 3;
     /** the longest one looked for */

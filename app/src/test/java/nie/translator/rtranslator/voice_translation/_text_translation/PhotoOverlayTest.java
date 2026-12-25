@@ -66,6 +66,14 @@ public class PhotoOverlayTest {
         eq(inside, true, "every corner of the lines is inside the strip");
         eq(Math.round(Math.hypot(c[6] - c[0], c[7] - c[1])), 54L, "as high as both lines, not as their box on the photo");
 
+        //a time stands before the first of two printed lines: the strip of the sentence would paint it over
+        List<PhotoMarks.Row> beside = Arrays.asList(row(0, "20:30", 0, 0, 24, 0), row(1, "夕食のあとに痛みがあると話されたので、", 160, 0, 24, 0), row(1, "看護師に報告し、様子を見る。", 0, 30, 24, 0));
+        String[] said = {"20:30", "Told the nurse."};
+        eq(PhotoOverlay.pieces(beside).size(), 2, "a time and a wrapped sentence");
+        eq(PhotoOverlay.place(PhotoOverlay.pieces(beside), TextParts.lines(PhotoLines.join(PhotoMarks.blocks(beside))), said).size(), 0, "a sentence whose strip holds a time stays as it is");
+        List<PhotoMarks.Row> apart = Arrays.asList(row(0, "20:30", 0, 0, 24, 0), row(1, "夕食のあとに痛みがあると話されたので、", 160, 0, 24, 0), row(1, "看護師に報告し、様子を見る。", 160, 30, 24, 0));
+        eq(PhotoOverlay.place(PhotoOverlay.pieces(apart), TextParts.lines(PhotoLines.join(PhotoMarks.blocks(apart))), said).size(), 1, "a time in its own column hinders nothing");
+
         //small words and vertical writing stay as they are
         List<PhotoMarks.Row> small = Arrays.asList(row(0, "小さな字です", 0, 0, 8, 0));
         eq(PhotoOverlay.place(PhotoOverlay.pieces(small), TextParts.lines("小さな字です"), new String[]{"Small letters"}).size(), 0, "words lower than " + PhotoOverlay.SMALLEST_WORDS + " px stay");

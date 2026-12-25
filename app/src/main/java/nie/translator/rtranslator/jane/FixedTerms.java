@@ -107,7 +107,7 @@ public final class FixedTerms {
             I_MY = " (?:của )?(?:tôi|mình|tui)(?!\\p{L})", EM_MY = " (?:của )?(?:em|cháu)(?!" + IN_A_QUESTION + ")(?! (?:ấy|ta|nó|gái|trai|họ|út|dâu|rể)(?!\\p{L}))(?!\\p{L})",
             AN_ELDER_S = " (?:của )?(?:ông bà|bà|ông|bác|cụ)" + WHOSE, CHILD = "(?<!\\p{L})(?<!(?:[Tt]ôi|[Ee]m|[Cc]háu|[Cc]on|[Mm]ình) là )";
     private static final String IN_PEACE = "[Đđ]ể (?:tôi|em|cháu|con|mình|ông|bà|bác|cụ|cô|chú|anh|chị) yên(?! (?:tâm|lòng|ổn|nghỉ|giấc|thân|tĩnh|ắng|vị)(?!\\p{L}))(?!\\p{L})";
-    private static final String TIMES_TABLE = "(?<![0-9０-９〇一二三四五六七八九十百千.．第])九九(?![0-9０-９〇一二三四五六七八九十百千万億年月日時分度歳才%％パ.．点人個回番])";
+    private static final String TIMES_TABLE = "(?<![0-9０-９〇一二三四五六七八九十百千.．第])九九(?![0-9０-９〇一二三四五六七八九十百千万億年月日時分度歳才%％パ.．点人個回番・]|です|でし|だった)";   //酸素は九九です is 99
     private static final String NE_LETTER = "[\\u0900-\\u0963\\u0966-\\u097F]";
     private static final String LISTLESS = "元気が(?:ありません|ない(?!ら)|なく(?!な))", WHICH_FOOT = "(?:どちら|どっち)の(?:お?足|脚)(?!\\p{IsHan})", WHICH_HAND = "(?:どちら|どっち)のお?手(?!\\p{IsHan}|伝|すり)",
             BUMPED = "(?<=(?:顔|顔面|頭|おでこ|腰|膝|ひざ|肘|ひじ|肩|胸|背中|お尻|足|腕|体|どこか)を?(?:強く)?)打",

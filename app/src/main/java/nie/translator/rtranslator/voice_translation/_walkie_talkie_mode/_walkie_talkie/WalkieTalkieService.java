@@ -165,6 +165,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
     private void translateRecognized(String text, CustomLocale language, int recording, boolean capCut) {
         String now = null;   //magi.428: the earlier sentences of a part cut at the cap, translated now
         long heldSinceKept = -1;
+        long heldBefore = -1;   //when the part now joined in front was first held
         boolean dropBare = false;
         synchronized (heldLock) {
             //the lead-in of this part heard the end of the previous one again (device 12-16: 「…中村さんめん」 then
@@ -186,6 +187,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
         synchronized (heldLock) {
             if (heldText != null) {
                 if (heldRecording == Math.abs(recording) && language.equals(heldLanguage)) {
+                    heldBefore = heldSince;
                     if (isMetaText(text)) heldSinceKept = heldSince;
                     joined = isMetaText(text) ? heldText : heldText + text;
                     clearHeldLocked();
@@ -210,9 +212,10 @@ public class WalkieTalkieService extends VoiceTranslationService {
             String[] cap = capCut && recording < 0 && goesOn && "ja".equals(language.getLanguage()) && !isMetaText(joined)
                     && androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
                             .getBoolean(nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.CAP_PART_JOIN_KEY, false)
-                    ? nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.capSplit(joined) : null;
+                    ? nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.capHold(joined, heldBefore >= 0) : null;
             if (cap != null) {
-                long since = heldSinceKept >= 0 ? heldSinceKept : android.os.SystemClock.uptimeMillis();
+                //the same sentence held again keeps its first time, so that HELD_CAP_MILLIS ends the wait
+                long since = cap[0].isEmpty() && heldBefore >= 0 ? heldBefore : android.os.SystemClock.uptimeMillis();
                 heldText = cap[1];
                 heldLanguage = language;
                 heldRecording = -recording;

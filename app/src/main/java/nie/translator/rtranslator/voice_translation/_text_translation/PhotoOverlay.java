@@ -85,7 +85,7 @@ final class PhotoOverlay {
     /**
      * The translations that go on the photo. The parts are the lines of the text as translated (TextParts.lines); a line
      * the user corrected keeps its place. Nothing when the lines are no longer those read (a line added or taken out).
-     * Left as they are: lines without Japanese, lines that were not translated, vertical writing and words too small.
+     * Left as they are: a sentence whose strip holds other words, lines without Japanese, lines that were not translated, vertical writing and words too small.
      */
     static List<Placed> place(List<Piece> pieces, List<TextParts.Part> parts, String[] results) {
         List<Placed> out = new ArrayList<>();
@@ -96,10 +96,39 @@ final class PhotoOverlay {
             Piece p = shown.get(i);
             String r = results[i];
             if (parts.get(i).copy || r == null || r.trim().isEmpty() || r.trim().equals(parts.get(i).text.trim())) continue;
-            if (p.vertical || p.rows.isEmpty() || p.wordHeight < SMALLEST_WORDS) continue;
+            if (p.vertical || p.rows.isEmpty() || p.wordHeight < SMALLEST_WORDS || covers(p, pieces)) continue;
             out.add(new Placed(p, r.trim()));
         }
         return out;
+    }
+
+    /**
+     * The strip of a sentence wrapped over printed lines holds words of another piece: a time before its first line
+     * ("20:30" above the second) would be painted over and gone.
+     */
+    private static boolean covers(Piece p, List<Piece> pieces) {
+        if (p.rows.size() < 2) return false;
+        float[] c = p.corners;
+        double wide = Math.hypot(c[2] - c[0], c[3] - c[1]), tall = Math.hypot(c[6] - c[0], c[7] - c[1]);
+        if (wide < 1 || tall < 1) return false;
+        double ux = (c[2] - c[0]) / wide, uy = (c[3] - c[1]) / wide;
+        for (Piece o : pieces) {
+            if (o == p) continue;
+            for (PhotoMarks.Row r : o.rows) {
+                double minA = Double.MAX_VALUE, maxA = -Double.MAX_VALUE, minC = Double.MAX_VALUE, maxC = -Double.MAX_VALUE;
+                for (int i = 0; i < 8; i += 2) {
+                    double dx = r.corners[i] - c[0], dy = r.corners[i + 1] - c[1], a = dx * ux + dy * uy, n = -dx * uy + dy * ux;
+                    minA = Math.min(minA, a);
+                    maxA = Math.max(maxA, a);
+                    minC = Math.min(minC, n);
+                    maxC = Math.max(maxC, n);
+                }
+                //boxes of close lines touch a little: a quarter of the height is no word inside
+                double high = Math.min(maxC, tall) - Math.max(minC, 0), along = Math.min(maxA, wide) - Math.max(minA, 0);
+                if (high > 0.25 * (maxC - minC) && along > 0.25 * (maxC - minC)) return true;
+            }
+        }
+        return false;
     }
 
     /** The upright strip around the corners of these rows, along the slant of the first. */
