@@ -46,6 +46,9 @@ public final class HintWords {
         VI_NOT_BEFORE.put("người sử dụng", "thuốc|nó|biện pháp|những|chiếc|xe|ma túy|mạng|điện thoại|internet|sản phẩm|phần mềm|ứng dụng|thực hiện|duy nhất");
         for (String f : new String[]{"mang xe lăn đến", "đem xe lăn đến"}) VI_NOT_BEFORE.put(f, "phòng|tầng|khu|sảnh|cửa|nhà|giường");   // to a place: taken there, not brought here
         VI_NOT_AFTER.put("người sử dụng", "mọi|nhiều|triệu|ngàn|nghìn|trăm|tỷ lệ|tỉ lệ|số");
+        VI_NOT_BEFORE.put("dịch truyền", "nhiễm");   // an infectious epidemic, not a drip
+        VI_NOT_BEFORE.put("vàng da", "cam|bò|trời|đất");   // colours, not jaundice
+        VI_NOT_BEFORE.put("lão thị", "trấn|xã|dân");
         VI_NOT_AFTER.put("ướt", "ẩm|mít|khàn|khăn");   // humid, a crybaby, a wet voice, a hand towel
         NE_NOT_BEFORE.put("कामी", "-");   // कामी-इना: a place in Nagano, not the blacksmith
         NE_NOT_BEFORE.put("छुट", "कारा");   // छुटकारा: getting rid of
