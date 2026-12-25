@@ -653,9 +653,12 @@ public class ModelManagerFragment extends Fragment {
     /** Shows the PLaMo Community License summary; the download starts only after the user accepts it. */
     private void askPlamoLicense(Runnable start) {
         if (nie.translator.rtranslator.plamo.PlamoModels.isLicenseAccepted(global.getFilesDir())) { start.run(); return; }
-        new MaterialAlertDialogBuilder(activity, R.style.MyThemeOverlay_MaterialComponents_MaterialAlertDialog)
+        android.text.SpannableString message = new android.text.SpannableString(getString(R.string.plamo_license_message,
+                nie.translator.rtranslator.plamo.PlamoModels.LICENSE_URL, nie.translator.rtranslator.plamo.PlamoModels.REGISTRATION_URL));
+        android.text.util.Linkify.addLinks(message, android.text.util.Linkify.WEB_URLS);
+        androidx.appcompat.app.AlertDialog shown = new MaterialAlertDialogBuilder(activity, R.style.MyThemeOverlay_MaterialComponents_MaterialAlertDialog)
                 .setTitle(R.string.plamo_license_title)
-                .setMessage(getString(R.string.plamo_license_message, nie.translator.rtranslator.plamo.PlamoModels.LICENSE_URL))
+                .setMessage(message)
                 .setPositiveButton(R.string.plamo_license_accept, (dialog, which) -> {
                     try {
                         nie.translator.rtranslator.plamo.PlamoModels.acceptLicense(global.getFilesDir());
@@ -666,5 +669,7 @@ public class ModelManagerFragment extends Fragment {
                 })
                 .setNegativeButton(R.string.plamo_license_decline, null)
                 .show();
+        android.widget.TextView text = shown.findViewById(android.R.id.message);
+        if (text != null) text.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());   //the two links open
     }
 }

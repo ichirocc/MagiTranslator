@@ -107,6 +107,11 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         // Required empty public constructor
     }
 
+    /** whether the conversation shows rows, which leaving it would drop (they are not stored) */
+    public boolean hasRows() {
+        return mAdapter != null && mAdapter.getItemCount() > 0;
+    }
+
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -278,7 +283,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         settingsButton.setOnClickListener(v -> activity.openSettings());
         //magi.417: 会話 / テキスト at the top of the screen
         //opening テキスト stops listening and the rows are not kept: asked first when there are rows to lose
-        nie.translator.rtranslator.tools.gui.PlaceSwitch.bind(getView(), activity, false, () -> mAdapter != null && mAdapter.getItemCount() > 0);
+        nie.translator.rtranslator.tools.gui.PlaceSwitch.bind(getView(), activity, false, this::hasRows);
 
         sound.setOnClickListenerForDeactivated(deactivatedClickListener);
         sound.setOnClickListenerForTTSError(new View.OnClickListener() {

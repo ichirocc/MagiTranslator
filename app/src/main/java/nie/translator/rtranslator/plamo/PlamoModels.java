@@ -30,6 +30,8 @@ public final class PlamoModels {
 
     public static final String DIR = "Translation/PLaMo";
     public static final String LICENSE_URL = "https://huggingface.co/pfnet/plamo-3-translate-0.8b/blob/main/LICENSE/en";
+    /** PFN's registration page for commercial use (article 3 (3) (i) of the license) */
+    public static final String REGISTRATION_URL = "https://forms.gle/mTL8tBLrMYXKNZD56";
     /** date of the license text the user accepted (the PLaMo Community License as revised on 2026-11-17) */
     public static final String LICENSE_VERSION = "2026-11-17";
     static final String ACCEPTED_FILE = "LICENSE_ACCEPTED";
