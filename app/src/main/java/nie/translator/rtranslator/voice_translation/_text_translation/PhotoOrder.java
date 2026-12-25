@@ -117,6 +117,176 @@ final class PhotoOrder {
     }
 
     /**
+     * The tables of the page as rows of cells, for a copy that keeps them (tabs between the cells, as a spreadsheet takes
+     * them); the rest of the page as rows of one cell each, in the order of {@link #order}. A cell's lines are joined. A
+     * column is a place where the cells of at least {@link #TABLE_ROWS} rows begin: a row without a cell there has an
+     * empty one. Null when the page has no table.
+     */
+    static List<List<String>> cells(List<PhotoMarks.Row> rows) {
+        if (rows.size() < 3) return null;
+        for (PhotoMarks.Row r : rows) if (down(r)) return null;
+        List<Placed> placed = level(rows);
+        if (placed == null) return null;
+        List<List<String>> out = new ArrayList<>();
+        boolean any = false;
+        for (List<Unit> part : parts(units(placed, true))) {
+            //also a table whose cells already come row by row, which {@link #order} leaves as it is
+            List<Placed> given = new ArrayList<>();
+            for (Unit u : inOrder(part)) given.addAll(u.rows);
+            List<List<Unit>> table = grid(units(given, false));
+            if (table == null) table = grid(part);
+            if (table != null && prose(table)) table = null;
+            if (table == null) {
+                part.sort((a, b) -> Integer.compare(a.first, b.first));
+                for (Unit u : part) out.add(Collections.singletonList(text(Collections.singletonList(u))));
+                continue;
+            }
+            any = true;
+            List<Integer> starts = starts(table);
+            for (List<Unit> row : table) {
+                List<List<Unit>> byColumn = new ArrayList<>();
+                int before = -1;
+                for (Unit u : row) {
+                    int col = 0;
+                    for (int k = 0; k < starts.size(); k++) if (starts.get(k) <= u.left + u.lineHeight()) col = k;
+                    //a unit that begins under its left neighbour's column goes on with its cell
+                    if (col < before) col = before;
+                    while (byColumn.size() <= col) byColumn.add(new ArrayList<>());
+                    byColumn.get(col).add(u);
+                    before = col;
+                }
+                List<String> cells = new ArrayList<>();
+                for (List<Unit> c : byColumn) cells.add(text(c));
+                out.add(cells);
+            }
+        }
+        return any ? out : null;
+    }
+
+    /**
+     * Columns of running text side by side, not a table: in a column, most lines go on with the sentence of the line
+     * above ({@link PhotoLines#join} joins them).
+     */
+    private static boolean prose(List<List<Unit>> table) {
+        java.util.Map<Integer, List<PhotoLines.Line>> byStart = new java.util.TreeMap<>();
+        for (List<Unit> row : table)
+            for (Unit u : row) {
+                Integer at = null;
+                for (int s : byStart.keySet()) if (Math.abs(s - u.left) <= u.lineHeight()) at = s;
+                for (Placed r : u.rows) byStart.computeIfAbsent(at == null ? u.left : at, k -> new ArrayList<>()).add(r.row.line);
+            }
+        for (List<PhotoLines.Line> column : byStart.values()) {
+            if (column.size() < TABLE_ROWS) continue;
+            int joined = PhotoLines.pieces(Collections.singletonList(column)).size();
+            if (joined < 0.7 * column.size()) return true;
+        }
+        return false;
+    }
+
+    /**
+     * The same with the ruled lines of the picture: where they make a grid, each line read goes into the cell its middle
+     * is in, and the cells are those of the grid (an empty cell stays empty). Lines above and below the grid are rows of
+     * one cell. Without a grid, as {@link #cells(List)}.
+     */
+    static List<List<String>> cells(List<PhotoMarks.Row> rows, PhotoRules rules) {
+        if (rules == null || !rules.grid()) return cells(rows);
+        int across = rules.across.size() - 1, down = rules.down.size() - 1;
+        List<List<List<PhotoMarks.Row>>> grid = new ArrayList<>();
+        for (int r = 0; r < across; r++) {
+            List<List<PhotoMarks.Row>> cells = new ArrayList<>();
+            for (int c = 0; c < down; c++) cells.add(new ArrayList<>());
+            grid.add(cells);
+        }
+        List<PhotoMarks.Row> above = new ArrayList<>(), below = new ArrayList<>();
+        int inGrid = 0;
+        for (PhotoMarks.Row row : rows) {
+            PhotoLines.Line l = row.line;
+            float x = (l.left + l.right) / 2f, y = (l.top + l.bottom) / 2f;
+            int r = PhotoRules.between(rules.across, y), c = PhotoRules.between(rules.down, x);
+            if (r >= 0 && c >= 0) {
+                grid.get(r).get(c).add(row);
+                inGrid++;
+            } else if (y < rules.across.get(0) || r >= 0) above.add(row);   //beside the grid: before it
+            else below.add(row);
+        }
+        if (inGrid * 2 < rows.size()) return cells(rows);   //lines that are no table of these words
+        List<List<String>> out = new ArrayList<>();
+        for (PhotoMarks.Row row : byTop(above)) out.add(Collections.singletonList(row.line.text));
+        for (List<List<PhotoMarks.Row>> cells : grid) {
+            List<String> texts = new ArrayList<>();
+            boolean any = false;
+            for (List<PhotoMarks.Row> cell : cells) {
+                List<PhotoLines.Line> lines = new ArrayList<>();
+                for (PhotoMarks.Row row : byTop(cell)) lines.add(row.line);
+                texts.add(PhotoLines.text(lines));
+                any |= !cell.isEmpty();
+            }
+            if (any) out.add(texts);
+        }
+        for (PhotoMarks.Row row : byTop(below)) out.add(Collections.singletonList(row.line.text));
+        return out;
+    }
+
+    /** From the top; lines at one height from the left. */
+    private static List<PhotoMarks.Row> byTop(List<PhotoMarks.Row> rows) {
+        List<PhotoMarks.Row> out = new ArrayList<>(rows);
+        out.sort((a, b) -> {
+            PhotoLines.Line p = a.line, q = b.line;
+            int h = Math.max(1, Math.min(p.bottom - p.top, q.bottom - q.top));
+            if (Math.abs(p.top - q.top) < h / 2) return Integer.compare(p.left, q.left);
+            return Integer.compare(p.top, q.top);
+        });
+        return out;
+    }
+
+    /** The cells as text: a tab between the cells of a row, a line for each row. */
+    static String tabbed(List<List<String>> cells) {
+        StringBuilder b = new StringBuilder();
+        for (List<String> row : cells) {
+            if (b.length() > 0) b.append('\n');
+            b.append(String.join("\t", row));
+        }
+        return b.toString();
+    }
+
+    /**
+     * Where the columns of a table begin, from the left: places where a cell begins in at least {@link #TABLE_ROWS} rows,
+     * with a gap before it. A recogniser cuts "朝食後 アムロジピン" at its space; the second word, close after the
+     * first, begins no column even where it stands at the same place in every row.
+     */
+    private static List<Integer> starts(List<List<Unit>> table) {
+        List<int[]> starts = new ArrayList<>();   //{place, rows with a gap before it, rows close after a word}
+        for (List<Unit> row : table) {
+            Unit previous = null;
+            for (Unit u : row) {
+                int[] found = null;
+                for (int[] s : starts) if (Math.abs(s[0] - u.left) <= u.lineHeight()) found = s;
+                if (found == null) starts.add(found = new int[]{u.left, 0, 0});
+                boolean close = previous != null && Math.abs(u.top - previous.top) < 0.6 * previous.lineHeight()
+                        && u.left > previous.left && u.left - previous.right < SPACE * previous.lineHeight();
+                found[close ? 2 : 1]++;
+                previous = u;
+            }
+        }
+        List<Integer> out = new ArrayList<>();
+        for (int[] s : starts) if (s[1] >= TABLE_ROWS && s[1] > s[2]) out.add(s[0]);
+        Collections.sort(out);
+        if (out.isEmpty()) out.add(Integer.MIN_VALUE);
+        out.set(0, Integer.MIN_VALUE);   //what begins left of the first column is in it
+        return out;
+    }
+
+    /** a gap narrower than this (in line heights) is a space between two words of one cell */
+    static final double SPACE = 0.3;
+
+    /** The text of units read one after the other, each from the top. */
+    private static String text(List<Unit> units) {
+        List<PhotoLines.Line> lines = new ArrayList<>();
+        for (Unit u : units) for (Placed r : u.rows) lines.add(r.row.line);
+        return PhotoLines.text(lines);
+    }
+
+    /**
      * The lines with their boxes as on a level page: moved by the slant of the page where they stand, and as high as the
      * line itself (the box around a long slanted line is much higher). Null when the page has no common slant, or more
      * than {@link #MOST_SLOPE}.

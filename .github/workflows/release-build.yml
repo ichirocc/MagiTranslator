@@ -180,6 +180,7 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoMarks.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoParts.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoOrder.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoRules.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoFit.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoPaint.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoStrip.java \
