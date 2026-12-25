@@ -427,7 +427,8 @@ public class Translator extends NeuralNetworkApi {
     static final String[] BUILTIN_TERMS_ASSETS = {"jane/terms_builtin_ja_ne.tsv", "jane/terms_builtin_ne_ja.tsv"};
     /** the Nepali side of a dictionary's entries (terms ja->ne and phrases: the target; terms ne->ja: the source) */
     private static void nepaliSides(nie.translator.rtranslator.jane.UserDictionary.Parsed p, List<String> out) {
-        if (p.kind == nie.translator.rtranslator.jane.UserDictionary.Kind.ASR_PRIORITY) return;   //magi.350: no Nepali
+        if (p.kind == nie.translator.rtranslator.jane.UserDictionary.Kind.ASR_PRIORITY
+                || p.kind == nie.translator.rtranslator.jane.UserDictionary.Kind.MY_WORDS) return;   //magi.350: no Nepali; the word table: its rows are few
         boolean neSource = p.kind == nie.translator.rtranslator.jane.UserDictionary.Kind.NE_JA_TERMS;
         for (nie.translator.rtranslator.jane.UserDictionary.Entry e : p.entries) out.add(neSource ? e.source : e.target);
     }
@@ -1135,6 +1136,7 @@ public class Translator extends NeuralNetworkApi {
         File user = new File(global.getFilesDir(), "jane_glossary.tsv");   //optional user terminology: ja<TAB>ne
         File userDictDir = new File(global.getFilesDir(), nie.translator.rtranslator.jane.UserDictionary.DIR_NAME);   //imported user dictionaries (Settings)
         String stamp = (user.exists() ? user.lastModified() + ":" + user.length() : "none") + "|" + nie.translator.rtranslator.jane.UserDictionary.stamp(userDictDir)
+                + "|words" + nie.translator.rtranslator.jane.UserGlossary.enabled()
                 + "|overlay" + nie.translator.rtranslator.jane.DictOverlay.generation();   //a built-in dictionary changed in Settings
         if (janeTranslator == null || !stamp.equals(janeGlossaryStamp)) {
             nie.translator.rtranslator.jane.Glossary glossary = nie.translator.rtranslator.jane.Glossary.withDefaults();
@@ -1159,6 +1161,8 @@ public class Translator extends NeuralNetworkApi {
                 if (p.kind == nie.translator.rtranslator.jane.UserDictionary.Kind.ASR_PRIORITY)
                     for (nie.translator.rtranslator.jane.UserDictionary.Entry e : p.entries) asrTerms.add(e.source.trim());
             }
+            nie.translator.rtranslator.jane.UserGlossary.refresh(userDictDir);
+            asrTerms.addAll(nie.translator.rtranslator.jane.UserGlossary.japanese());   //the user's word table, after the priority words
             int priorityAsr = asrTerms.size();
             //magi.253 (device 12-11: "terms 800 of 2474"): the built-in care terms and Nagano places first, then the
             //user's: Parakeet keeps the first 800 and a big user dictionary had taken all of them
@@ -1940,6 +1944,8 @@ public class Translator extends NeuralNetworkApi {
                 //magi.432: JaNumberPhrases / FixedTerms read these properties; on unless switched off in the settings
                 System.setProperty("jane.jaPhrases", String.valueOf(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
                         .getBoolean("jaPhrases", true)));
+                System.setProperty("jane.userGlossary", String.valueOf(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                        .getBoolean(nie.translator.rtranslator.jane.UserGlossary.KEY, true)));
                 System.setProperty("jane.fixedTerms", String.valueOf(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
                         .getBoolean("fixedTerms", true)));
                 //magi.435: NeRequests / ViNormalizer (and ViRequests through it) read these properties; on unless switched off
@@ -2340,13 +2346,16 @@ public class Translator extends NeuralNetworkApi {
             //at that moment, and the two calls ran one after the other there (the draft waited, or timed out to PLaMo,
             //and the proofreading came late). The draft is PLaMo's (shown as it is written); a corrected sentence is
             //translated after the proofreading, when AICore is free, and may use Nano.
+            //the user's word table: a text that is one row of it is answered with the chosen translation, by no model
+            nie.translator.rtranslator.jane.UserGlossary.refresh(new File(global.getFilesDir(), nie.translator.rtranslator.jane.UserDictionary.DIR_NAME));
+            final String chosenWhole = nie.translator.rtranslator.jane.UserGlossary.whole(inputLanguage.getCode(), outputLanguage.getCode(), shownText);
             final Plan nanoPlan = activePlan;
             final boolean proofreadingNow = nanoPlan != null && nanoPlan.draftOnly;
             java.util.concurrent.Future<String> nanoJob = null;
             //magi.236: a sentence of the phrase book is answered from it at once: Nano is not started for it (it was started,
             //took AICore and the nano-jane lane, and was cancelled a moment later)
             boolean phraseHit = janePhraseBook != null && janePhraseBook.lookupJaNe(textToTranslate) != null;
-            if ("ja".equals(inputLanguage.getCode()) && "ne".equals(outputLanguage.getCode()) && !proofreadingNow && !phraseHit
+            if ("ja".equals(inputLanguage.getCode()) && "ne".equals(outputLanguage.getCode()) && !proofreadingNow && !phraseHit && chosenWhole == null
                     && nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.enabled(global)) {
                 java.util.List<String> terms = new java.util.ArrayList<>(), required = new java.util.ArrayList<>();
                 nanoTerms(textToTranslate, terms, required);
@@ -2378,7 +2387,9 @@ public class Translator extends NeuralNetworkApi {
             final nie.translator.rtranslator.jane.JaAnswer.Kind viAnswerKind = viRead == null ? nie.translator.rtranslator.jane.JaAnswer.Kind.NONE : viRead.kind;
             final String viText = viAnswerKind == nie.translator.rtranslator.jane.JaAnswer.Kind.NONE ? textToTranslate : viRead.text;   //what Nano / PLaMo read
             if (viAnswerKind != nie.translator.rtranslator.jane.JaAnswer.Kind.NONE) Log.i("vi_answer", "short answer read as " + viAnswerKind);
-            if (viPhraseHit) {
+            if (chosenWhole != null) {
+                android.util.Log.i("words", "the user's word table answered");
+            } else if (viPhraseHit) {
                 android.util.Log.i("nano_javi", "phrase book hit: Nano not started");
             } else if (jaViPair && nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.enabled(global)
                     && global.isUseTranslationDictionaries() && performDictionaryTranslation(textToTranslate, inputLanguage, outputLanguage) != null) {
@@ -2431,6 +2442,7 @@ public class Translator extends NeuralNetworkApi {
                 }
                 ticket.throwIfCancelled();
             }
+            if (chosenWhole != null) nanoJaNe = chosenWhole;   //over the built-in phrases too
             final boolean nanoUsed = nanoJaNe != null;
             String plamoDirect = null;
             boolean plamoViUsed = false;   //magi.300: for the engine in the log
@@ -2705,6 +2717,12 @@ public class Translator extends NeuralNetworkApi {
                     Log.w("vi_answer", "ANSWER_FLIPPED (" + viAnswerKind + "): the phrase table's sentence used");
                     finalResult = kept;
                 }
+            }
+            //a chosen translation of the word table is not in the result (an engine without hints, or left out): marked to be checked
+            int wordsMissing = nie.translator.rtranslator.jane.UserGlossary.missing(inputLanguage.getCode(), outputLanguage.getCode(), shownText, finalResult);
+            if (wordsMissing > 0) {
+                Log.i("words", "chosen translations missing: " + wordsMissing);
+                nie.translator.rtranslator.jane.ReviewMarks.record(finalResult, true);
             }
             if (liveTranslation && "vi".equals(inputLanguage.getCode()) && "ja".equals(outputLanguage.getCode()) && !ticket.isCancelled())
                 viAnswer.asked(finalResult, System.currentTimeMillis(), viConversation);
