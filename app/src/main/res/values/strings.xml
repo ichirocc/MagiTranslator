@@ -535,7 +535,7 @@
     <string name="settings_section_photo">Camera translation</string>
     <string name="settings_section_trials">Trials</string>
     <string name="settings_open_trials">Trials (effect not measured yet)</string>
-    <string name="settings_open_trials_summary">21 items. Each leaves this list when a measurement decides it</string>
+    <string name="settings_open_trials_summary">21 items and the speed measurement. Each leaves this list when a measurement decides it</string>
     <string name="settings_trials_note">Features whose effect is not measured yet. Changing them changes how speech is heard or translated.</string>
     <string name="settings_section_erase">Erase data</string>
     <string name="settings_open_words">Names and dictionaries</string>

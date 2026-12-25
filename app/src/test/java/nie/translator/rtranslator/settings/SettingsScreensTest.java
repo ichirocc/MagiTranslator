@@ -213,7 +213,7 @@ public class SettingsScreensTest {
         check(adv.size() <= 14, "the advanced screen has " + adv.size() + " rows (14 at most)");
         for (String k : new String[]{"micBeamform", "gateDenoised", "parakeetCtcCheck", "speculateAsr", "latencyGuards", "dualGuard", "voiceQueueDropStale", "numberRepair", "plamoShortHistory", "cpuThreadBudget"})
             check(trials.containsKey(k), k + " is on the trial screen");
-        check(trials.size() == 21, "the trial screen has 21 switches: " + trials.size());
+        check(trials.size() == 22 && trials.containsKey("speedBench"), "the trial screen has 21 switches and the speed measurement: " + trials.size());
         check(sf.contains("openScreenOnClick(\"openTrials\", SCREEN_TRIALS)"), "the trial screen is opened from its row");
         String advXml = read(XML_DIR + "/preferences_advanced.xml");
         int g0 = advXml.indexOf("settings_section_gemini"), g1 = advXml.indexOf("settings_section_hearing");

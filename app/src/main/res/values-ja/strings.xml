@@ -479,7 +479,7 @@
     <string name="settings_section_photo">カメラ翻訳</string>
     <string name="settings_section_trials">お試し</string>
     <string name="settings_open_trials">お試し（効き目をまだ測っていないもの）</string>
-    <string name="settings_open_trials_summary">21 項目。測って結論が出たら、ここから外します</string>
+    <string name="settings_open_trials_summary">21 項目と、速さの測定。測って結論が出たら、ここから外します</string>
     <string name="settings_trials_note">効き目をまだ測っていない機能です。値を変えると、聞き取りや訳の動きが変わります。</string>
     <string name="settings_section_erase">データを消す</string>
     <string name="settings_open_words">名前と辞書</string>
