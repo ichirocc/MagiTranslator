@@ -81,7 +81,9 @@ public class FlagDefaultsTest {
         }
         //magi.416: 33 switches and 6 lists are left (25 rows held by AdoptedFlags went out of the files); a file not read
         //or a group of rows lost shows here
-        check(settingsFiles >= 4 && switches.size() >= 33 && lists.size() >= 6 && switches.contains("sceneControl") && switches.contains("instantRow") && switches.contains("conversationMode"),
+        //12-25 settings review: 33 switches and 3 lists in 5 files (the measured ones are held by AdoptedFlags, the CPU lists
+        //are held with their stored values)
+        check(settingsFiles >= 5 && switches.size() >= 33 && lists.size() >= 3 && switches.contains("gateDenoised") && switches.contains("instantRow") && switches.contains("conversationMode"),
                 "settings files read: " + settingsFiles + " files, " + switches.size() + " switches, " + lists.size() + " lists");
 
         String fd = read("app/src/main/java/nie/translator/rtranslator/settings/FlagDefaults.java");
@@ -91,7 +93,7 @@ public class FlagDefaultsTest {
         String hb = af.substring(af.indexOf("HIDDEN = {"), af.indexOf("};", af.indexOf("HIDDEN = {"))).replaceAll("//[^\n]*", "");
         Matcher h = Pattern.compile("\\{\\s*\"([^\"]+)\"\\s*,\\s*(null|true|false)\\s*\\}").matcher(hb);
         while (h.find()) hidden.put(h.group(1), h.group(2));
-        check(keys.contains("abCompareMic") && kept.contains("sceneLog") && alwaysOn.contains("geluNeon") && hidden.containsKey("asrCompareJa"),
+        check(keys.contains("micBeamform") && kept.contains("sceneLog") && alwaysOn.contains("geluNeon") && hidden.containsKey("asrCompareJa") && hidden.containsKey("abCompareMic"),
                 "lists read: KEYS " + keys.size() + ", KEPT " + kept.size() + ", ALWAYS_ON " + alwaysOn.size() + ", HIDDEN " + hidden.size());
 
         Set<String> screen = new LinkedHashSet<>(switches);
@@ -110,7 +112,7 @@ public class FlagDefaultsTest {
         for (String k : keys) if (!all.contains(k)) stale.add(k);
         for (String k : kept) if (!all.contains(k)) stale.add(k);
         check(stale.isEmpty(), "KEYS and KEPT name existing settings" + (stale.isEmpty() ? "" : ": not in the settings files " + stale));
-        check(keys.contains("sceneControl") && keys.contains("gateDenoised") && keys.contains("plamoShortHistory") && keys.contains("asrTopicTerms"),
+        check(hidden.containsKey("sceneControl") && keys.contains("gateDenoised") && keys.contains("plamoShortHistory") && keys.contains("asrTopicTerms"),
                 "the magi.344-376 trial switches are reset");
 
         String g = read("app/src/main/java/nie/translator/rtranslator/Global.java");
@@ -129,11 +131,11 @@ public class FlagDefaultsTest {
 
         //magi.432: jaPhrases / fixedTerms (merged always-on) have a switch, on by default, reset, logged and read by Translator
         String tr = read("app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/translation/Translator.java");
+        //12-25 settings review: adopted, always on (AdoptedFlags), no row; still logged and passed to the jane property
         for (String k : new String[]{"jaPhrases", "fixedTerms", "neRequests", "viWords"}) {   //magi.435: neRequests / viWords too
-            Matcher d = Pattern.compile("android:key=\"" + k + "\"\\s+android:defaultValue=\"true\"").matcher(xml);
-            check(switches.contains(k) && d.find() && keys.contains(k) && config.contains(k)
+            check(!all.contains(k) && alwaysOn.contains(k) && !keys.contains(k) && config.contains(k)
                     && tr.contains("System.setProperty(\"jane." + k + "\"") && tr.contains(".getBoolean(\"" + k + "\", true)"),
-                    k + ": a switch, on by default, reset, logged and passed to the jane property");
+                    k + ": always on, no row, logged and passed to the jane property");
         }
 
         //a switch turned on once on the phones that have the old default stored is on by default for a new one, and logged

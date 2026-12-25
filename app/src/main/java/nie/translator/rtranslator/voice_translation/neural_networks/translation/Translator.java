@@ -586,6 +586,16 @@ public class Translator extends NeuralNetworkApi {
         return nie.translator.rtranslator.jane.Glossary.longestHints(text, list);
     }
 
+    /** what PLaMo and Nano read for a ja<->vi text: "có đau đâu" as "không đau đâu", 8時10分前 as 7時50分 */
+    private static String jaViRead(String text, String src) {
+        return "ja".equals(src) ? nie.translator.rtranslator.jane.JaNumberPhrases.forVietnamese(text) : nie.translator.rtranslator.jane.ViNormalizer.forViJa(text);
+    }
+
+    /** the words of a ja<->vi text that PLaMo and Nano are given with their translation */
+    private java.util.List<nie.translator.rtranslator.jane.Glossary.Term> jaViHints(String read, String src, String tgt) {
+        return nie.translator.rtranslator.jane.FixedTerms.add(src, tgt, read, jaViTerms(read, src));
+    }
+
     /** magi.337: sentences of a Japanese or Vietnamese text (after 。？！?!.) */
     static int sentences(String t) {
         int k = 0;
@@ -627,9 +637,8 @@ public class Translator extends NeuralNetworkApi {
             if (preparePlamo(model) == null || plamoEngine == null) return null;   //memory short
             long t0 = android.os.SystemClock.elapsedRealtime();
             //what the model reads: set phrases it misreads, written so that it reads them right (8時10分前 -> 7時50分, thứ ba -> thứ Ba)
-            String read = "ja".equals(src) ? nie.translator.rtranslator.jane.JaNumberPhrases.forVietnamese(text) : nie.translator.rtranslator.jane.ViNormalizer.forViJa(text);
-            String prompt = nie.translator.rtranslator.jane.PlamoPrompt.build(src, tgt, read, null,
-                    nie.translator.rtranslator.jane.FixedTerms.add(src, tgt, read, jaViTerms(read, src)), "ja".equals(tgt));
+            String read = jaViRead(text, src);
+            String prompt = nie.translator.rtranslator.jane.PlamoPrompt.build(src, tgt, read, null, jaViHints(read, src, tgt), "ja".equals(tgt));
             int maxTokens = 48 + 2 * read.getBytes(java.nio.charset.StandardCharsets.UTF_8).length;   //bounds a looping output
             if ("ja".equals(tgt) && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
                     .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.TIGHT_JA_CAP_KEY, false))   //magi.351
@@ -2316,7 +2325,16 @@ public class Translator extends NeuralNetworkApi {
                     && global.isUseTranslationDictionaries() && performDictionaryTranslation(textToTranslate, inputLanguage, outputLanguage) != null) {
                 android.util.Log.i("nano_javi", "dictionary hit: Nano not started");
             } else if (nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.enabled(global)) {
-                nanoViJob = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.start(viText, inputLanguage.getCode(), outputLanguage.getCode(),
+                //the rewrites and hints PLaMo gets: without them Nano read "có ... đâu" (it is not so) as yes (device 12-25)
+                String nanoRead = viText;
+                java.util.List<String[]> nanoHints = new java.util.ArrayList<>();
+                if (jaViPair) try {
+                    nanoRead = jaViRead(viText, inputLanguage.getCode());
+                    for (nie.translator.rtranslator.jane.Glossary.Term t : jaViHints(nanoRead, inputLanguage.getCode(), outputLanguage.getCode())) nanoHints.add(new String[]{t.source, t.target});
+                } catch (RuntimeException e) {
+                    android.util.Log.w("nano_javi", "hints left out: " + e.getClass().getSimpleName());
+                }
+                nanoViJob = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.start(nanoRead, nanoHints, inputLanguage.getCode(), outputLanguage.getCode(),
                         nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints.withDefaults(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints.KEY, "")));   //magi.165: registered names
             }
             String nanoJaNe = null;
