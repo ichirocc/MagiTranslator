@@ -72,3 +72,47 @@ impl MyWords {
         done.into_iter().map(|d| d.2).collect()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// what stands in the text after the repair: `said` is written one character a frame, and the model believes in
+    /// `also` at the same frames, `gap` less in all
+    fn after(rows: &str, guard: &str, said: &str, at: usize, also: &str, gap: f32) -> String {
+        let mut vocab: Vec<String> = vec![];
+        for c in said.chars().chain(also.chars()) { if !vocab.contains(&c.to_string()) { vocab.push(c.to_string()); } }
+        let id = |c: char| vocab.iter().position(|v| *v == c.to_string()).unwrap();
+        let (nv, n) = (vocab.len() + 1, also.chars().count());
+        let mut lp = vec![-40f32; nv * said.chars().count()];
+        for (t, c) in said.chars().enumerate() { lp[t * nv + id(c)] = 0.0; }
+        for (i, c) in also.chars().enumerate() { let x = &mut lp[(at + i) * nv + id(c)]; *x = x.max(-gap / n as f32); }
+        let mut text: Vec<(char, usize)> = said.chars().enumerate().map(|(i, c)| (c, i)).collect();
+        MyWords::new(rows, guard, &vocab).repair(&lp, nv, said.chars().count(), &mut text, std::iter::empty());
+        assert!(text.windows(2).all(|w| w[0].1 <= w[1].1), "{text:?}");
+        text.into_iter().map(|c| c.0).collect()
+    }
+
+    #[test]
+    fn a_name_needs_a_title_or_the_very_sound() {
+        let (kawai, ito) = ("河合\tかわい\n", "伊東\tイトウ\n");
+        assert_eq!(after(kawai, "", "川井さんです", 0, "河合", 6.0), "河合さんです");
+        assert_eq!(after(kawai, "", "かわいい犬", 0, "河合", 3.0), "かわいい犬");
+        assert_eq!(after(ito, "伊藤\n", "伊藤さんです", 0, "伊東", 6.0), "伊東さんです");
+        assert_eq!(after(ito, "", "したいとき", 2, "伊東", 6.0), "したいとき");
+        assert_eq!(after(ito, "", "愛という", 0, "伊東", 6.0), "愛という");
+    }
+
+    #[test]
+    fn a_word_in_katakana_does_not_take_the_place_of_an_everyday_one() {
+        let row = "メマリー\tメマリー\n";
+        assert_eq!(after(row, "メモリー\n", "メモリーを", 0, "メマリー", 32.0), "メモリーを");
+        assert_eq!(after(row, "", "メモリーを", 0, "メマリー", 32.0), "メマリーを");
+    }
+
+    /// kanji with hiragana of the very sound, and rows that cannot be used
+    #[test]
+    fn mixed_spelling() {
+        assert_eq!(after("ひだまり荘\tひだまりそう\n個浴\t\n\tあ\n#\n", "", "日だまり荘に", 0, "ひだまり荘", 8.0), "ひだまり荘に");
+    }
+}

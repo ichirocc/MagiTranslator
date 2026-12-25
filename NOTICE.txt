@@ -50,7 +50,8 @@ Attribution-ShareAlike 4.0 (CC BY-SA 4.0, https://creativecommons.org/licenses/b
 wordfreq
 The everyday words left alone by that repair (app/src/main/resources/jane/asr_sound_guard.txt) are chosen from the
 Japanese word list of wordfreq by Robyn Speer (https://github.com/rspeer/wordfreq), licensed under
-CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). So are the katakana words left alone by the repair of the
+user's own words (app/src/main/resources/jane/asr_katakana_guard.txt).
 
 RealPersonaChat
 405 more words of the same list (its last part) are words of the everyday conversations of RealPersonaChat by
