@@ -383,7 +383,7 @@
     <string name="preference_title_counting_fix">数える声を正しく扱う（試）</string>
     <string name="preference_description_counting_fix">「いち、に、さん」のような数え上げを、日本語の数字として聞き取り、数字で訳します</string>
     <string name="preference_title_number_repair">数字の桁ちがいを自動で直す（試）</string>
-    <string name="preference_description_number_repair">ネパール語訳で数字の0が多すぎ・少なすぎるときだけ、話した数に直します（ほかに問題がない場合のみ）</string>
+    <string name="preference_description_number_repair">ネパール語訳で数字の0が多すぎ・少なすぎるときだけ、話した数に直します（ほかに問題がない場合のみ）。1万以上の数は、オフでも直します</string>
     <string name="preference_title_ja_phrases">日・時刻の言い方を数字にして訳す</string>
     <string name="preference_description_ja_phrases">「8時10分前」「再来週」など翻訳モデルが読みちがえる言い方を、同じ意味の数字の形（7時50分・2週間後）にして渡します（画面の原文は変えません）</string>
     <string name="preference_title_my_words_edit">用語集の言葉を見る・直す</string>

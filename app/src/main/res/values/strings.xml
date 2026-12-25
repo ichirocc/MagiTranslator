@@ -433,7 +433,7 @@
     <string name="preference_title_counting_fix">Handle counting aloud (trial)</string>
     <string name="preference_description_counting_fix">Counting aloud (one, two, three) is taken as Japanese numbers and translated as digits</string>
     <string name="preference_title_number_repair">Fix a wrong number of zeros (trial)</string>
-    <string name="preference_description_number_repair">A number written with zeros too many or too few in Nepali is put back as said, when nothing else is wrong</string>
+    <string name="preference_description_number_repair">A number written with zeros too many or too few in Nepali is put back as said, when nothing else is wrong. Numbers from 10,000 on are put back even when this is off</string>
     <string name="preference_title_ja_phrases">Rewrite day and time phrases (8時10分前, 再来週)</string>
     <string name="preference_description_ja_phrases">Phrases the model misreads, such as 8時10分前 or 再来週, are given to it as the same time or day in numbers (the shown text stays)</string>
     <string name="preference_title_my_words_edit">View and edit my word table</string>

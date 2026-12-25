@@ -337,8 +337,8 @@ public final class PlamoTranslator {
         if (JaPerson.contradicts(who, best.output)) best = withJaSubject(m, who, terms, best);
         best = rescued(best, m, "ja", "ne");
         numberRepaired = null;
-        if (numberRepair) {   //magi.421 (BUG-04): ८५००००००००० for 850000000: the zeros put back as said
-            String fixed = NumberRepair.repair(best.output, best.issues);
+        {   //magi.421 (BUG-04): ८५००००००००० for 850000000: the zeros put back as said; magi.503: from five digits on without the setting
+            String fixed = NumberRepair.repair(best.output, best.issues, numberRepair);
             if (fixed != null) {
                 List<String> required = new ArrayList<>();
                 for (Glossary.Term g : terms) if (g.required && !required.contains(g.target)) required.add(g.target);
