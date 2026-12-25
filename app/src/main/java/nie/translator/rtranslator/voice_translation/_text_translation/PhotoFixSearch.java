@@ -103,6 +103,8 @@ final class PhotoFixSearch {
         List<Offer> offers = new ArrayList<>();
         int[] places = PhotoFix.places(photo.text, photo.chars);
         List<PhotoFix.Candidate> shown = new ArrayList<>(all.subList(0, Math.min(found, PhotoFix.MAX_CANDIDATES)));
+        List<PhotoFix.Candidate> shapes = PhotoShapes.find(photo.text, shown);   //times, measurements, half-width kana: also without Gemini Nano
+        shown.addAll(shapes);
         List<PhotoFix.Candidate> doubtful = PhotoFix.doubtful(photo.text, photo.chars, places, shown);   //also without Gemini Nano
         shown.addAll(doubtful);
         BitmapRegionDecoder decoder = null;
@@ -127,7 +129,7 @@ final class PhotoFixSearch {
         if (decoder != null) decoder.recycle();
         StringBuilder sure = new StringBuilder();   //whether ML Kit's own doubt points at the misread ones: to be judged from device logs
         for (Offer o : offers) sure.append(sure.length() > 0 ? "," : "").append(o.sure);
-        Log.i("photo_fix", "found=" + found + " offered=" + offers.size() + " doubtful=" + doubtful.size() + " sure=[" + sure + "] page_sure=" + PhotoFix.averageSure(photo.chars)
+        Log.i("photo_fix", "found=" + found + " offered=" + offers.size() + " shapes=" + shapes.size() + " doubtful=" + doubtful.size() + " sure=[" + sure + "] page_sure=" + PhotoFix.averageSure(photo.chars)
                 + " asked=" + asked + "/" + chunks.size() + " answered=" + answered + " in " + (System.currentTimeMillis() - t0) + " ms");
         return answered == 0 && !chunks.isEmpty() && offers.isEmpty() ? null : offers;
     }

@@ -1,0 +1,157 @@
+package nie.translator.rtranslator.voice_translation._text_translation;
+
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Readings whose shape gives them away, from the text alone (no Android class: tested on the desk). A time in a box of
+ * an old program loses its colon ("0645", "13|15"), a measurement comes out of range ("124779 mmHg", SpO2 "9336"),
+ * half-width katakana stays half-width. Each becomes a {@link PhotoFix.Candidate} beside those of Gemini Nano: a
+ * suggestion or a place to look at, never a change without a tap.
+ */
+final class PhotoShapes {
+    private PhotoShapes() {}
+
+    /** at most this many places, not to bury the offers of the sentence */
+    static final int MAX = 6;
+
+    /** two digits, a mark that stood for the colon or the rule between two boxes, two digits; each the whole cell */
+    private static final Pattern TIME_MARK = Pattern.compile("([0-2]?[0-9])[ 　]*[|｜lI!.．・,、;；][ 　]*([0-5][0-9])");
+    private static final Pattern TIME_SPACE = Pattern.compile("^([0-2][0-9])[ 　]+([0-5][0-9])$");
+    private static final Pattern TIME_FOUR = Pattern.compile("^([0-2][0-9])([0-5][0-9])$");
+    private static final Pattern TIME = Pattern.compile("(?<![0-9])[0-2]?[0-9][:：][0-5][0-9](?![0-9])");
+    /** a label, a few characters, then what was read as its value */
+    private static final Pattern TEMPERATURE = Pattern.compile("(体温|KT|BT)[^0-9A-Za-z\\n]{0,6}([0-9A-Za-z][0-9A-Za-z.．]{0,5})");
+    private static final Pattern PRESSURE = Pattern.compile("(血圧)[^0-9\\n]{0,10}([0-9]{2,7}(?:[ 　]*[/／][ 　]*[0-9]{1,3})?)|([0-9]{2,7}(?:[ 　]*[/／][ 　]*[0-9]{1,3})?)[ 　]*mmHg");
+    private static final Pattern OXYGEN = Pattern.compile("(?i)(sp[o0]2|ｓｐｏ２|SPO２)[^0-9\\n]{0,6}([0-9]{1,5})");
+    private static final Pattern PULSE = Pattern.compile("(脈拍|脈|P)[^0-9A-Za-z\\n]{0,6}([0-9]{1,4})(?=[ 　]*(?:回|bpm|/分|\\n|$))");
+    private static final Pattern HALF_KANA = Pattern.compile("[\\uFF66-\\uFF9F]+");
+
+    static List<PhotoFix.Candidate> find(String text, List<PhotoFix.Candidate> offered) {
+        List<PhotoFix.Candidate> found = new ArrayList<>();
+        //a page of times: one written right, or several cells of four digits that could each be one
+        int four = 0;
+        for (String cell : text.split("[\t\n]")) {
+            Matcher m = TIME_FOUR.matcher(cell.trim());
+            if (m.matches() && hour(m.group(1))) four++;
+        }
+        boolean hasTime = TIME.matcher(text).find() || four >= 3;
+        int start = 0;
+        for (String line : text.split("\n", -1)) {
+            times(line, start, hasTime, found);
+            measures(line, start, found);
+            halfKana(line, start, found);
+            start += line.length() + 1;
+        }
+        List<PhotoFix.Candidate> kept = new ArrayList<>();
+        for (PhotoFix.Candidate c : found) {
+            boolean known = false;
+            for (PhotoFix.Candidate o : offered) known |= c.start < o.start + Math.max(1, o.before.length()) && o.start < c.start + Math.max(1, c.before.length());
+            for (PhotoFix.Candidate o : kept) known |= c.start < o.start + o.before.length() && o.start < c.start + c.before.length();
+            if (!known && kept.size() < MAX) kept.add(c);
+        }
+        return kept;
+    }
+
+    /**
+     * A cell of a time read without its colon: "13|15" and "13 15" become "13:15", also beside an icon read as one
+     * character ("0 13 | 15 ロ"); "0645" alone is only to be looked at, when the page has other times.
+     */
+    private static void times(String line, int at, boolean hasTime, List<PhotoFix.Candidate> out) {
+        int from = 0;
+        for (String cell : line.split("\t", -1)) {
+            String bare = cell.trim();
+            int place = from + cell.indexOf(bare);
+            from += cell.length() + 1;
+            if (bare.isEmpty()) continue;
+            Matcher m = TIME_SPACE.matcher(bare);
+            if (m.matches() && hour(m.group(1))) {
+                out.add(change(line, at, place, bare, m.group(1) + ":" + m.group(2), true));
+                continue;
+            }
+            m = TIME_MARK.matcher(bare);
+            boolean marked = false;
+            while (m.find()) {
+                if (!hour(m.group(1)) || !onlyIcons(bare, m.start(), m.end())) continue;
+                out.add(change(line, at, place + m.start(), m.group(), pad(m.group(1)) + ":" + m.group(2), true));
+                marked = true;
+            }
+            if (marked) continue;
+            m = TIME_FOUR.matcher(bare);
+            if (m.matches() && hasTime && hour(m.group(1))) out.add(look(line, at, place, bare));
+        }
+    }
+
+    /** the rest of the cell is nothing or characters standing alone (a clock or a box read as "0", "ロ", "C)") */
+    private static boolean onlyIcons(String cell, int from, int to) {
+        if (from > 0 && !Character.isWhitespace(cell.charAt(from - 1))) return false;
+        if (to < cell.length() && !Character.isWhitespace(cell.charAt(to))) return false;
+        for (String word : (cell.substring(0, from) + " " + cell.substring(to)).trim().split("[ 　]+"))
+            if (word.length() > 2) return false;
+        return true;
+    }
+
+    private static boolean hour(String h) {
+        return Integer.parseInt(h) <= 23;
+    }
+
+    private static String pad(String h) {
+        return h.length() == 1 ? "0" + h : h;
+    }
+
+    /** Values beside a label that no body has: only to be looked at, the paper tells which is right. */
+    private static void measures(String line, int at, List<PhotoFix.Candidate> out) {
+        Matcher m = TEMPERATURE.matcher(line);
+        while (m.find()) {
+            String v = m.group(2);
+            if (!inRange(v, 34, 42.5, true)) out.add(look(line, at, m.start(2), v));
+        }
+        m = PRESSURE.matcher(line);
+        while (m.find()) {
+            int g = m.group(2) != null ? 2 : 3;
+            String v = m.group(g).trim();
+            if (!pressure(v)) out.add(look(line, at, m.start(g), v));
+        }
+        m = OXYGEN.matcher(line);
+        while (m.find()) if (!inRange(m.group(2), 50, 100, false)) out.add(look(line, at, m.start(2), m.group(2)));
+        m = PULSE.matcher(line);
+        while (m.find()) if (!m.group(1).equals("P") && !inRange(m.group(2), 25, 220, false)) out.add(look(line, at, m.start(2), m.group(2)));
+    }
+
+    private static boolean inRange(String v, double low, double high, boolean point) {
+        String n = Normalizer.normalize(v, Normalizer.Form.NFKC);
+        if (!n.matches(point ? "[0-9]{2}(\\.[0-9])?" : "[0-9]{1,3}")) return false;
+        double d = Double.parseDouble(n);
+        return d >= low && d <= high;
+    }
+
+    /** upper over lower, both in what a body has */
+    private static boolean pressure(String v) {
+        String[] p = Normalizer.normalize(v, Normalizer.Form.NFKC).replace(" ", "").split("/");
+        if (p.length != 2 || p[0].length() > 3 || p[1].isEmpty()) return false;
+        int high = Integer.parseInt(p[0]), low = Integer.parseInt(p[1]);
+        return high >= 50 && high <= 260 && low >= 25 && low <= 160 && high > low;
+    }
+
+    /** Half-width katakana as the full-width the translation knows (ｶﾞｰｾﾞ is ガーゼ); a voiced mark may still be misread. */
+    private static void halfKana(String line, int at, List<PhotoFix.Candidate> out) {
+        Matcher m = HALF_KANA.matcher(line);
+        while (m.find()) {
+            String whole = Normalizer.normalize(m.group(), Normalizer.Form.NFKC);
+            if (!whole.equals(m.group())) out.add(change(line, at, m.start(), m.group(), whole, false));
+        }
+    }
+
+    private static PhotoFix.Candidate change(String line, int at, int from, String before, String after, boolean number) {
+        int left = Math.max(0, from - 3), right = Math.min(line.length(), from + before.length() + 3);
+        String shown = line.substring(left, right);
+        return new PhotoFix.Candidate(at + from, before, after, shown, shown.substring(0, from - left) + after + shown.substring(from - left + before.length()), number, from - left);
+    }
+
+    private static PhotoFix.Candidate look(String line, int at, int from, String word) {
+        return change(line, at, from, word, word, true);
+    }
+}
