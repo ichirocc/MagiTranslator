@@ -960,13 +960,15 @@ public class Translator extends NeuralNetworkApi {
     /**
      * 代案 (jane.Alternatives), on request: up to three other wordings of a translation, each with its Japanese, by PLaMo
      * whatever engine wrote the shown one. Takes seconds: {@code found} gets each one as it comes (on this thread). A
-     * translation or a recognition of the app goes first: what was found so far is returned. Not on the main thread.
+     * translation or a recognition of the app goes first: what was found so far is returned. Null: it could not be asked
+     * (no PLaMo, or the app was translating). Not on the main thread.
      */
+    @Nullable
     public java.util.List<nie.translator.rtranslator.jane.Alternatives.Choice> alternatives(String text, String src, String tgt, String shown,
             java.util.function.BooleanSupplier stop, @Nullable java.util.function.Consumer<nie.translator.rtranslator.jane.Alternatives.Choice> found) {
         java.util.List<nie.translator.rtranslator.jane.Alternatives.Choice> r = withPlamo(src, tgt, text, stop, (model, read, terms, stopped) ->
                 nie.translator.rtranslator.jane.Alternatives.find(model, src, tgt, read, terms, shown, stopped, found));
-        return r == null ? new java.util.ArrayList<>() : r;
+        return r;
     }
 
     /** The sentence written again around a word the user chose ({@code word} of the source is {@code chosen}); null: it did not come out. As {@link #alternatives}. */

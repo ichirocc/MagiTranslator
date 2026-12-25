@@ -205,6 +205,13 @@
     <string name="missing_madlad_nepali_title">ネパール語にはMadladモデルが必要です</string>
     <string name="missing_madlad_nepali_message">ネパール語の翻訳にはMadladモデルが必要ですが、まだダウンロードされていません。設定 → モデル管理 からMadladをダウンロードしてください。</string>
     <string name="error_translation_out_of_memory">メモリが足りず翻訳できませんでした。短い文にするか、他のアプリを閉じてください。</string>
+    <string name="alternatives_title">ほかの言い方</string>
+    <string name="alternatives_searching">探しています。数秒かかります。選ぶと、表示と読み上げが入れ替わります。</string>
+    <string name="alternatives_back">日本語に戻した目安：%1$s</string>
+    <string name="alternatives_choose">選ぶと、表示と読み上げが入れ替わります。</string>
+    <string name="alternatives_none">ほかの言い方は見つかりませんでした。話し声が入ると、探すのを途中でやめます。</string>
+    <string name="alternatives_busy">いまは探せませんでした。話し声の聞き取りと翻訳が終わってから、もう一度試してください。PLaMo の翻訳モデルが要ります。</string>
+    <string name="alternatives_not_offered">ほかの言い方は、日本語とネパール語・ベトナム語の間の、短い文だけで探せます。</string>
     <string name="translation_needs_review">⚠ この訳は間違っているかもしれません</string>
     <string name="open_models_manager">モデル管理を開く</string>
     <string name="toast_ne_tts_unavailable">この端末ではネパール語の読み上げができません。翻訳は文字で表示されます。</string>

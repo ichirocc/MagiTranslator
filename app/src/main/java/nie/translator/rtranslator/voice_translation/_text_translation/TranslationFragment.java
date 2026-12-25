@@ -134,6 +134,9 @@ public class TranslationFragment extends Fragment {
     /** counts the drawings: one for an older translation is not shown */
     private int overlayNumber = 0;
     private MaterialButton photoOverlayButton;
+    /** 代案: the button, and what it asks about: the shown translation, its source and the pair it was made in */
+    private MaterialButton alternativesButton;
+    private String altShown = "", altSource = "", altFrom = "", altTo = "";
     private static final int synonymsTopMargin = 4;
 
     //animations
@@ -181,6 +184,8 @@ public class TranslationFragment extends Fragment {
         photoOverlayButton = view.findViewById(R.id.photoOverlayButton);
         photoOverlayButton.setOnClickListener(v -> showOverlay());
         photoFixButton.setOnClickListener(v -> showPhotoFixes());
+        alternativesButton = view.findViewById(R.id.alternativesButton);
+        alternativesButton.setOnClickListener(v -> showAlternatives());
         copyInputButton = view.findViewById(R.id.copyButtonInput);
         copyOutputButton = view.findViewById(R.id.copyButtonOutput);
         fullScreenOutputButton = view.findViewById(R.id.fullscreenButtonOutput);
@@ -221,6 +226,7 @@ public class TranslationFragment extends Fragment {
                 if (!isAdded()) return;   //magi.214: posted before onStop removed this listener, run after (getString threw)
                 outputText.setText(isFinal ? withReviewMark(translatedText) : translatedText);
                 if (isFinal) rememberTranslation(textToTranslate, translatedText);
+                if (isFinal) offerAlternatives(textToTranslate, translatedText, inputLanguage, outputLanguage);
                 if(isFinal){
                     //eventually we show result type text
                     if(resultType != ResultType.NORMAL){
@@ -468,6 +474,7 @@ public class TranslationFragment extends Fragment {
                         });
                     }
                 }
+                if (!altShown.isEmpty() && !altShown.equals(plainOutputText())) dropAlternatives();   //another translation, or none
                 //if the output text is empty we make it disappear, if it is not we eventually make it appear
                 if(isOutputEmpty != s.toString().isEmpty()){  //the output editText transitioned from empty to not empty or vice versa
                     isOutputEmpty = s.toString().isEmpty();
@@ -1374,6 +1381,38 @@ public class TranslationFragment extends Fragment {
         String shown = outputText.getText().toString();
         String marker = "\n" + outputText.getContext().getString(R.string.translation_needs_review);
         return shown.endsWith(marker) ? shown.substring(0, shown.length() - marker.length()) : shown;
+    }
+
+    // ===== 代案: other wordings of the shown translation =====
+
+    /** the button under a finished translation of one short text */
+    private void offerAlternatives(String source, String translation, CustomLocale from, CustomLocale to) {
+        dropAlternatives();
+        if (from == null || to == null || translation == null || translation.trim().isEmpty() || !translation.equals(plainOutputText())) return;
+        if (!nie.translator.rtranslator.jane.Alternatives.offered(from.getLanguage(), to.getLanguage(), source)) return;
+        altShown = translation;
+        altSource = source;
+        altFrom = from.getLanguage();
+        altTo = to.getLanguage();
+        alternativesButton.setVisibility(View.VISIBLE);
+    }
+
+    private void dropAlternatives() {
+        altShown = "";
+        if (alternativesButton != null) alternativesButton.setVisibility(View.GONE);
+    }
+
+    private void showAlternatives() {
+        if (altShown.isEmpty() || !isAdded()) return;
+        final String shown = altShown, source = altSource;
+        nie.translator.rtranslator.tools.gui.AlternativesSheet.show(activity, global, source, altFrom, altTo, shown, chosen -> {
+            if (!isAdded() || getView() == null || !shown.equals(altShown)) return;   //translated again in the meantime
+            altShown = chosen;   //the button stays, for the wording now shown
+            outputText.setText(withReviewMark(chosen));
+            rememberTranslation(source, chosen);
+            GuiMessage last = global.getTranslator() == null ? null : global.getTranslator().getLastOutputText();
+            if (last != null && shown.equals(last.getMessage().getText())) last.getMessage().setText(chosen);   //shown again when the screen comes back
+        });
     }
 
     // ===== recent translations (kept on this device only) =====

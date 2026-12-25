@@ -242,6 +242,13 @@
     <string name="missing_madlad_nepali_title">Nepali needs the Madlad model</string>
     <string name="missing_madlad_nepali_message">Translating Nepali requires the Madlad model, which has not been downloaded yet. Open Settings → Models Manager and download Madlad.</string>
     <string name="error_translation_out_of_memory">Not enough memory to translate this text. Try a shorter text or close other apps.</string>
+    <string name="alternatives_title">Other wordings</string>
+    <string name="alternatives_searching">Looking for them, this takes seconds. The one you choose is shown and read aloud instead.</string>
+    <string name="alternatives_back">Back in Japanese, roughly: %1$s</string>
+    <string name="alternatives_choose">The one you choose is shown and read aloud instead.</string>
+    <string name="alternatives_none">No other wording was found. The search stops when somebody speaks.</string>
+    <string name="alternatives_busy">Could not look for them now. Try again when nobody speaks and no translation is running. The PLaMo translation model is needed.</string>
+    <string name="alternatives_not_offered">Other wordings can be found only for short sentences between Japanese and Nepali or Vietnamese.</string>
     <string name="translation_needs_review">⚠ This translation may be wrong. Please check</string>
     <string name="open_models_manager">Open Models Manager</string>
     <string name="toast_ne_tts_unavailable">Nepali speech output is not available on this device. Translations are shown as text.</string>

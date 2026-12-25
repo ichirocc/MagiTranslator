@@ -673,6 +673,15 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
                     }
 
                     @Override
+                    public void onRowLongPress(final GuiMessage message) {
+                        if (!isAdded() || message.getSourceLanguage() == null || message.getContentLanguage() == null) return;
+                        final String shown = message.getMessage().getText();
+                        nie.translator.rtranslator.tools.gui.AlternativesSheet.show(activity, global, message.getMessage().getTextToTranslate(),
+                                message.getSourceLanguage().getLanguage(), message.getContentLanguage().getLanguage(), shown,
+                                chosen -> { if (mAdapter != null) mAdapter.replaceText(message.getMessageID(), shown, chosen); });
+                    }
+
+                    @Override
                     public void onTTSButtonClick(final GuiMessage message, final boolean play) {
                         if(play){
                             final String textToSpeak = message.getMessage().getText();

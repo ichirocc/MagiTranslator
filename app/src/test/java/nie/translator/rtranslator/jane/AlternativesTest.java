@@ -52,6 +52,12 @@ public class AlternativesTest {
     }
 
     public static void main(String[] args) throws Exception {
+        // when the screens offer it
+        check("offered ja>ne, ja>vi, ne>ja, vi>ja", Alternatives.offered("ja", "ne", "水を飲みますか？") && Alternatives.offered("ja", "vi", "水を飲みますか？")
+                && Alternatives.offered("ne", "ja", "पानी खानुहुन्छ?") && Alternatives.offered("vi", "ja", "Bác uống nước không ạ?"));
+        check("not without Japanese", !Alternatives.offered("ne", "vi", "पानी") && !Alternatives.offered("en", "ja", "water") && !Alternatives.offered("ja", "ja", "水"));
+        check("not for nothing", !Alternatives.offered("ja", "ne", " ") && !Alternatives.offered("ja", "ne", null) && !Alternatives.offered(null, "ne", "水"));
+        check("not for several lines or a long text", !Alternatives.offered("ja", "ne", "水\nお茶") && !Alternatives.offered("ja", "ne", "あ".repeat(Alternatives.MAX_TEXT + 1)) && Alternatives.offered("ja", "ne", "あ".repeat(Alternatives.MAX_TEXT) + "\n"));
         String shown = "Chúng ta nghỉ một chút nhé.", rest = "少し休みませんか。";
         Fake m = new Fake("Chúng ta nghỉ một chút nhé", "Mình nghỉ một lát nhé.", "Đợi tôi một chút nhé.", "Đừng nghỉ.", "Bạn có mệt không?")
                 .say(shown, "少し休みましょう。", -8f).say("Mình nghỉ một lát nhé.", "ちょっと休みましょう。", -7.9f)
