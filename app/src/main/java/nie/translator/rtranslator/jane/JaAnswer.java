@@ -66,15 +66,23 @@ public final class JaAnswer {
      * as "plastic bags are enough". Not それは結構ですね ("that's fine"), which ends in ね.
      */
     public static String declines(String ja) {
-        return ja == null ? "" : NO_NEED.matcher(ja.replaceAll("は結構です(?=[。！!]|$)", "はいりません")).replaceAll("いりません");
+        if (ja == null) return "";
+        String t = NO_NEED.matcher(ja.replaceAll("は結構です(?=[。！!]|$)", "はいりません")).replaceAll("いりません");
+        return MYSELF_SO.matcher(t).replaceAll("いりません、$1ます");
     }
+
+    /**
+     * 自分でできるから大丈夫です: the same with the reason first. Only what the speaker does alone, at the start of a sentence: not
+     * 本人が自分でできるから, a question, nor 大丈夫ですか.
+     */
+    private static final Pattern MYSELF_SO = Patterns.of("(?<=^|[。！!？?]\\s?|いえ、|いいえ、|いや、)((?:自分|一人|ひとり|1人)で(?:でき|食べられ|歩け|着られ|起きられ|立て|行け))(?:る|ます)(?:から|ので)、?(?:大丈夫|結構|けっこう|いい)です(?=[。！!]|$)");
 
     /**
      * 結構です、自分でできます / いいです、もうお腹がいっぱいです: declines, and says why. It came out as "not much" (धेरै छैन), "good" (राम्रो).
      * Not いいです、自分でやってください (go ahead), not praise (自分でできてすごいですね), a question, a condition (いっぱいなら).
      */
     private static final Pattern NO_NEED = Patterns.of("(?<=^|[。！!？?]\\s?|いえ、|いいえ、|いや、)(?:結構|けっこう|いい)です(?=[、。]\\s?(?![^。！!？?]*(?:[？?]|か(?:ね|な|しら)?(?:[。！!]|$)))(?:"
-            + "(?:自分で|一人で|ひとりで|1人で)(?![^。！!？?]*(?:も(?:いい|よい|良い|大丈夫)|なら|たら|れば|[てで](?:もら|いただ|頂)))[^。！!？?]*(?:ます|できる)(?:から|ので)?(?=[。！!]|$)"
+            + "(?:自分で|一人で|ひとりで|1人で)(?![^。！!？?]*(?:も(?:いい|よい|良い|大丈夫)|なら|たら|れば|[てで](?:もら|いただ|頂|くれ|くださ|下さ)))[^。！!？?]*(?:ます|できる)(?:から|ので)?(?=[。！!]|$)"
             + "|(?:もう)?(?:お腹|おなか)が?いっぱい(?=です|なの|なん|だ|で[、。]|[、。！!]|$)(?!だったら)|もう(?:食べ|飲め|入り)(?:られ)?ません(?!でした)))");
 
     /** The answer written out for the translation, or the answer itself when the question does not decide it. */

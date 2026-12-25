@@ -575,6 +575,10 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     @Override
     public void onResume() {
         super.onResume();
+        if (activity != null) {
+            final java.io.File files = activity.getFilesDir();
+            new Thread(() -> nie.translator.rtranslator.plamo.PersonalModelCrypto.dropStaleKey(files), "personal-model-key").start();
+        }
         //magi.416: the bar names the screen shown (a sub-screen is this same class with another file)
         if (activity != null && activity.getSupportActionBar() != null) activity.getSupportActionBar().setTitle(titleOf(screen()));
         if (activity != null) {
