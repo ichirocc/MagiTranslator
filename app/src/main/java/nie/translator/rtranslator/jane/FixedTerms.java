@@ -549,8 +549,9 @@ public final class FixedTerms {
             new Rule("ja", "ne", INSULIN + "って(?=ください|下さい)", "सुई लगाउनुहोस्"), new Rule("ja", "ne", INSULIN + "たないで", "सुई नलगाउनुहोस्"),
             new Rule("ja", "ne", INSULIN + "ち忘れ", "सुई लगाउन बिर्सनु"),
             new Rule("ja", "ne", INSULIN + "(?!って(?:ください|下さい)|たないで|ち(?:忘れ|合|身|切))(?=[たちつてっと])", "सुई लगाउनु"),
-            // 水を200ml飲ませてください came out as "let me drink" (मलाई पिउन दिनुहोस्): in care it is asked of the carer
-            new Rule("ja", "ne", "(?<=(?:水|お湯|白湯|茶|水分|牛乳|ジュース|スープ|経口補水液)を[^。、！!？?]{0,12})飲ませて(?=ください|下さい)", "पियाउनुहोस्", "私に|わたしに|僕に|自分で"),
+            // 水を200ml飲ませてください came out as "let me drink" (मलाई पिउन दिनुहोस्). Only with an amount or a name:
+            // 水を飲ませてください alone may be the resident's own wish, and there the hint made the model leave out the water
+            new Rule("ja", "ne", "(?:(?<=(?:水|お湯|白湯|お?茶|水分|牛乳|ジュース|スープ|経口補水液)を[0-9０-９.]{1,6}(?:ml|mL|ｍｌ|cc|ミリリットル|ミリ))|(?<=(?:さん|さま|様|くん|君|ちゃん)に(?:水|お湯|白湯|お?茶|水分|牛乳|ジュース|スープ|経口補水液)を))飲ませて(?=ください|下さい)", "पियाउनुहोस्", "私に|わたしに|僕に|自分で"),
             // mmHg came out as मिलीहाइटर in a conversation
             new Rule("ja", "ne", "mmHg", "mmHg"),
             // 腰を打ちました, どこか打ちましたか after a fall: "hit (somebody)", "typed"; not 注射を打ちました, 手を打ちました
