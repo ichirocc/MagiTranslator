@@ -651,6 +651,7 @@ public class Translator extends NeuralNetworkApi {
                     "ja".equals(src) ? nie.translator.rtranslator.jane.ir.Traps.jaRepeats(text) : 0,
                     nie.translator.rtranslator.jane.PlamoPrompt.STOPS);
             out = out == null ? "" : out.trim();
+            if ("ja".equals(tgt)) out = nie.translator.rtranslator.jane.AddedDay.without(text, out);   //magi.494: 1日1錠 only when a day was spoken of
             Log.i("plamo_vi", src + "->" + tgt + " in " + (android.os.SystemClock.elapsedRealtime() - t0) + " ms: "
                     + nie.translator.rtranslator.tools.PrivacyLog.text(out.isEmpty() ? "(none)" : out));
             if (out.isEmpty()) return null;
