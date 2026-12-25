@@ -85,6 +85,7 @@ final class NeVerbHint {
             case "रुनु": return before + "रो" + afterVowel;
             case "धुनु": return before + "धो" + afterVowel;
             case "आउनु": return before + "आ" + afterVowel;
+            case "बिर्सनु": return before + "बिर्स" + afterConsonant;
         }
         if (last.endsWith("्नु")) return before + last.substring(0, last.length() - 3) + afterConsonant;
         if (last.endsWith("ाउनु")) return before + last.substring(0, last.length() - 3) + afterVowel;
