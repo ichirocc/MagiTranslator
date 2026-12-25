@@ -878,6 +878,74 @@ public class Translator extends NeuralNetworkApi {
         t.start();
     }
 
+    /** magi.488 (SpeedBench): the threads PLaMo translates speech with now; 0 when it cannot be used (not installed,
+     *  memory), -1 when translations are in the way. Not on the main thread */
+    public int speedThreads() {
+        if (!speedLock()) return -1;
+        try {
+            return speedPlamo() ? plamoEngine.threads() : 0;
+        } finally {
+            translationLock.unlock();
+        }
+    }
+
+    /** the lock, waiting for a preload or a warm-up to end; false when a translation of the app has it or wants it */
+    private boolean speedLock() {
+        try {
+            if (translating.get() > 0 || !translationLock.tryLock(30, java.util.concurrent.TimeUnit.SECONDS)) return false;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+        if (translating.get() == 0) return true;
+        translationLock.unlock();
+        return false;
+    }
+
+    /** opens PLaMo as a spoken sentence does; under translationLock */
+    private boolean speedPlamo() {
+        java.io.File model = nie.translator.rtranslator.plamo.PlamoModels.usable(global.getFilesDir(), false);
+        if (model == null) return false;
+        try {
+            ensureJaneLibrary();
+            return preparePlamo(model) != null && plamoEngine != null;
+        } catch (Exception | UnsatisfiedLinkError | OutOfMemoryError e) {
+            Log.w("speed_bench", "PLaMo not opened: " + e.getClass().getSimpleName());
+            return false;
+        }
+    }
+
+    /**
+     * magi.488 (SpeedBench): one of its sentences translated ja -> ne by PLaMo on {@code threads} threads, in the slot,
+     * with the model, adapter and drafts a conversation uses; not shown and not remembered. null when a translation or a
+     * recognition of the app was in the way, or {@code stop} said so. Not on the main thread.
+     */
+    @Nullable
+    public nie.translator.rtranslator.tools.SpeedBench.Run measureSpeed(int threads, int item, java.util.function.BooleanSupplier stop) {
+        if (!speedLock()) return null;
+        try {
+            if (!speedPlamo()) return null;
+            nie.translator.rtranslator.plamo.PlamoEngine engine = plamoEngine;
+            String ja = nie.translator.rtranslator.tools.SpeedBench.SENTENCES[item];
+            engine.setCancelCheck(() -> stop.getAsBoolean() || translating.get() > 0);   //the app's own translation goes first
+            try {
+                long[] st = engine.measure(nie.translator.rtranslator.jane.PlamoTranslator.SLOT_JA_NE,
+                        nie.translator.rtranslator.jane.PlamoPrompt.build("ja", "ne", ja, null, null, false),
+                        nie.translator.rtranslator.jane.PlamoTranslator.maxTokens(ja, false, false), threads,
+                        nie.translator.rtranslator.jane.PlamoPrompt.STOPS);
+                if (st == null || st[2] <= 0) return null;
+                return new nie.translator.rtranslator.tools.SpeedBench.Run(threads, item, st[3] / 1000.0, st[4] / 1000.0, st[2]);
+            } finally {
+                engine.setCancelCheck(this::currentRequestCancelled);
+            }
+        } catch (Exception | UnsatisfiedLinkError e) {
+            Log.i("speed_bench", "translation run not finished: " + e.getClass().getSimpleName());
+            return null;
+        } finally {
+            translationLock.unlock();
+        }
+    }
+
     private volatile boolean preloadJaViTried = false;
 
     /**

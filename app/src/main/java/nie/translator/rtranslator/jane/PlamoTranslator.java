@@ -23,7 +23,8 @@ import java.util.List;
  */
 public final class PlamoTranslator {
     /** cache slots of the model (one per direction, see {@link TextCompletion#complete(int, String, int, String...)}) */
-    static final int SLOT_JA_NE = 0, SLOT_NE_JA = 1;
+    public static final int SLOT_JA_NE = 0;
+    static final int SLOT_NE_JA = 1;
     /** retries without the conversation (both directions). Device log (magi.56): the retry in the direction's slot
      *  evicted its cached history, and the next sentence read 557-765 prompt tokens again (7.8-14.3 s). */
     public static final int SLOT_RETRY = 2;

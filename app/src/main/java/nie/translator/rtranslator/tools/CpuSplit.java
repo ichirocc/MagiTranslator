@@ -79,6 +79,22 @@ public final class CpuSplit {
         }
     }
 
+    /** magi.488 (SpeedBench): recognition on {@code threads} threads until {@link #measured()}; false without the pool */
+    public static synchronized boolean measure(int threads) {
+        if (!NativeLibs.isRust()) return false;
+        try {
+            nativeConfigure(threads, cfgCores, cfgSmallM, cfgAdaptive);
+            return true;
+        } catch (UnsatisfiedLinkError e) {
+            return false;
+        }
+    }
+
+    /** the settings again after {@link #measure} */
+    public static synchronized void measured() {
+        try { nativeConfigure(limited ? limitedThreads() : cfgThreads, cfgCores, cfgSmallM, cfgAdaptive); } catch (UnsatisfiedLinkError ignored) { }
+    }
+
     private static void setBudget(boolean on) {
         budget = on;
         if (!on) { nie.translator.rtranslator.plamo.PlamoEngine.setThreadCap(0); limitRecognition(false); }
