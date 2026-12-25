@@ -171,6 +171,11 @@ public class Recorder {
     static final int SPECULATE_QUIET_MILLIS = 300;
     private volatile boolean speculate;
     private long speculatedVoice = 0;
+    /** setting endAtSentence (off by default, with speculateAsr): the recording ends as soon as the text heard ahead is a
+     *  whole sentence (jane.SentenceEnd) and no voice came after it, instead of after the usual quiet */
+    public static final String KEY_END_AT_SENTENCE = "endAtSentence";
+    /** the voice time (voiceToken) after which a whole sentence had been said; 0: none */
+    private volatile long sentenceSaid = 0;
     /**
      * The timestamp when the current voice is started.
      */
@@ -845,7 +850,9 @@ public class Recorder {
                                 executePhrase(now, false, "pause");
                             }
                         } else if (mLastVoiceHeardMillis != Long.MAX_VALUE) {   // use Long's maximum limit to indicate that we have no voice (the mic is not listening)
-                            if ((now - mLastVoiceHeardMillis > global.getSpeechTimeout()) || shouldVirtualMuteMic()) {  //if we had not heard voice for global.getSpeechTimeout() ms or the mic is virtually muted
+                            boolean whole = !isManualMode && sentenceSaid == mLastVoiceHeardMillis;
+                            if (whole) Log.d(TAG, "automatic recording: a whole sentence, ended after " + (now - mLastVoiceHeardMillis) + " ms of quiet");
+                            if (whole || (now - mLastVoiceHeardMillis > global.getSpeechTimeout()) || shouldVirtualMuteMic()) {  //if we had not heard voice for global.getSpeechTimeout() ms or the mic is virtually muted
                                 executeEnd();
                             } else if (!isManualMode && speculate && now - mLastVoiceHeardMillis >= SPECULATE_QUIET_MILLIS
                                     && speculatedVoice != mLastVoiceHeardMillis) {
@@ -1031,6 +1038,9 @@ public class Recorder {
 
     /** magi.409: the time voice was last heard in the recording in progress (Long.MAX_VALUE: none) */
     public long voiceToken() { return mLastVoiceHeardMillis; }
+
+    /** the voice up to this time (voiceToken) is a whole sentence: the automatic recording ends now, unless voice came since */
+    public void endAfterSentence(long token) { sentenceSaid = token; }
 
     /** magi.210: whether the system gives this recording silence instead of the microphone (Android 10+) */
     private boolean clientSilenced() {

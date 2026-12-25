@@ -451,6 +451,8 @@
     <string name="preference_description_cap_part_join">A Japanese part cut at the length cap translates its earlier sentences now and keeps its last one for the next part</string>
     <string name="preference_title_speculate_asr">Listen ahead (trial)</string>
     <string name="preference_description_speculate_asr">After 0.3 s without voice, recognition starts without waiting for the end of speech (about 1 s sooner). Needs \"Japanese first\" above</string>
+    <string name="preference_title_end_at_sentence">Start translating at the end of a sentence (trial)</string>
+    <string name="preference_description_end_at_sentence">Automatic microphone, Japanese: when what was said is a whole sentence (…ました, …ですか), the translation starts without the usual wait. Unfinished sentences are waited for as before. Works with \"Listen ahead\"</string>
     <string name="preference_title_speculate_stability_log">Log listen-ahead stability</string>
     <string name="preference_description_speculate_stability_log">Numbers only in the log: no text is recorded, display and translation do not change. Needs \"Listen ahead\"</string>
     <string name="preference_title_latency_guards">Avoid long waits (trial)</string>

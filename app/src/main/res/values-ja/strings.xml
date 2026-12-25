@@ -401,6 +401,8 @@
     <string name="preference_description_cap_part_join">長さの上限で切れた日本語の区切りは、前の文を先に訳し、最後の文は次の区切りとつなげて訳します</string>
     <string name="preference_title_speculate_asr">先読み（試）</string>
     <string name="preference_description_speculate_asr">声が0.3秒途切れたら、話し終わりを待たずに聞き取り始めます（約1秒早く表示）。上の「日本語を先に判定」がオンのとき使えます</string>
+    <string name="preference_title_end_at_sentence">文が終わったらすぐ訳す（お試し）</string>
+    <string name="preference_description_end_at_sentence">自動マイクの日本語で、「〜ました」「〜ですか」のように文が終わった形なら、話し終わりを待たずに訳し始めます。文の途中の形なら、今までどおり待ちます。「先読み」がオンのとき使えます</string>
     <string name="preference_title_speculate_stability_log">先読みの安定度を記録</string>
     <string name="preference_description_speculate_stability_log">数値だけをログに残します。文は記録せず、表示や翻訳は変わりません。「先読み」がオンのとき使えます</string>
     <string name="preference_title_latency_guards">長い待ちを防ぐ（試）</string>

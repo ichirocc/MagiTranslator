@@ -1378,6 +1378,10 @@ public class WalkieTalkieService extends VoiceTranslationService {
      * still the one going on; the recognised sentence replaces it through the usual path. The text is never logged.
      */
     private void instantHeardAhead(final String text, final long token) {
+        Recorder listening = mVoiceRecorder;
+        if (listening != null && isMicAutomatic
+                && androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean(Recorder.KEY_END_AT_SENTENCE, false)
+                && nie.translator.rtranslator.jane.SentenceEnd.complete(text, "ja")) listening.endAfterSentence(token);
         if (text == null || text.trim().isEmpty() || !instantRowEnabled()
                 || !androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean(KEY_INSTANT_ROW_TEXT, true)) return;
         mainHandler.post(() -> {

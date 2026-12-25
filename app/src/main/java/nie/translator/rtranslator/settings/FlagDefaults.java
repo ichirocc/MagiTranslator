@@ -34,7 +34,7 @@ public final class FlagDefaults {
             //magi.378 (desk check of the A/B): the switches added since magi.221 were not reset, though the button says
             //the recognition and translation switches go back to their defaults (an evaluation after it kept them on)
             "asrContextTerms", "jaTransferContext", "plamoBusyLastTurn", "plamoTightJaCap",
-            "plamoShortHistory", "parakeetSoundTerms", "parakeetSentenceTerms", "parakeetCtcCheck", "gateDenoised", "sceneControl", "asrTopicTerms", "parakeetFirstDual", "dualGuard", "latencyGuards", "speakerSplit", "speculateAsr", "speculateStabilityLog",
+            "plamoShortHistory", "parakeetSoundTerms", "parakeetSentenceTerms", "parakeetCtcCheck", "gateDenoised", "sceneControl", "asrTopicTerms", "parakeetFirstDual", "dualGuard", "latencyGuards", "speakerSplit", "speculateAsr", "endAtSentence", "speculateStabilityLog",
             "micBeamform",
             "abCompareAsr", "abCompareTranslation", "abCompareMic", "dualCutInput", "geminiViAsr",
             "nanoJaNe", "jaFixDraft", "nanoJaVi",
