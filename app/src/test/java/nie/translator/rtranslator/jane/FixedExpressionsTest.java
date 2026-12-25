@@ -295,7 +295,18 @@ public class FixedExpressionsTest {
         for (int i = 0; i < source.length; i += 2) eq(ViNormalizer.normalize(source[i]), source[i + 1], "left alone " + source[i]);
     }
 
+    /** apart from main, which is at the size limit of a Java method (64 KB): new cases go here. A denial before "có ... đâu" stays the only one */
+    private static void deniedVietnamese() {
+        for (String[] p : new String[][]{
+                {"Không phải là có đau đâu.", "Không phải là có đau đâu."},
+                {"Tôi không nghĩ là bà có đau đâu.", "Tôi không nghĩ là bà có đau đâu."},
+                {"Không, bà có đau đâu.", "Không, bà không đau đâu."},
+                {"Bà có nhớ để kính đâu.", "Bà có nhớ để kính đâu."},
+        }) eq(SourceWords.vi(p[0]), p[1], "có ... đâu " + p[0]);
+    }
+
     public static void main(String[] args) throws Exception {
+        deniedVietnamese();
         reviewed();
         // Vietnamese: the text for the model
         String[][] vi = {
