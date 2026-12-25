@@ -37,6 +37,9 @@ public final class Numbers {
     // -5度 is not NUMBER_LOST); ऋण also means "loan", so only before degrees. Kept identical in tools/eval/metrics.py
     private static final Pattern NE_MINUS = Pattern.compile("(?<![\\u0900-\\u0963\\u0966-\\u097F])(?:माइनस|शून्यभन्दा\\s*तल(?:को)?|ऋण(?=\\s*\\d+(?:\\.\\d+)?\\s*डिग्री))\\s*(?=\\d)");
 
+    // digits of a name, not a count: SpO2 (अक्सिजनको मात्रा in Nepali), CO2, HbA1c. Kept identical in tools/eval/metrics.py
+    private static final Pattern NAME_DIGITS = Pattern.compile("(?i)(?<![A-Za-z])(?:(?:SpO|SaO|PaO|PaCO|CO|O)2|HbA1c|A1c)(?![A-Za-z0-9])");
+
     private Numbers() {}
 
     /**
@@ -48,7 +51,7 @@ public final class Numbers {
         String t = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFKC);
         StringBuilder ascii = new StringBuilder();
         for (char c : t.toCharArray()) ascii.append(c >= 0x0966 && c <= 0x096F ? (char) ('0' + (c - 0x0966)) : c == '\u2212' ? '-' : c);
-        String a = ascii.toString().replaceAll("(?<=\\d),(?=\\d{3})", "");
+        String a = NAME_DIGITS.matcher(ascii).replaceAll(" ").replaceAll("(?<=\\d),(?=\\d{3})", "");
         a = NE_REPEATED.matcher(a).replaceAll("$1");   // दुईवटा दुईवटा, एक-एक (= 2個ずつ, 一つずつ): one number
         Matcher o = NE_ORDINAL.matcher(a);
         StringBuffer ob = new StringBuffer();

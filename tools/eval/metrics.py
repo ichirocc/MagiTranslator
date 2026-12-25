@@ -109,6 +109,9 @@ def chrf_pp_corpus_multi(hyps, refs_list):
 _NUMBER = re.compile(r"(?:(?<![0-9A-Za-z\u0900-\u0963\u0966-\u097F])-)?[0-9]+(?:\.[0-9]+)?")  # Java \d is ASCII-only by default
 
 
+# digits of a name, not a count: SpO2, CO2, HbA1c
+_NAME_DIGITS = re.compile(r"(?<![A-Za-z])(?:(?:SpO|SaO|PaO|PaCO|CO|O)2|HbA1c|A1c)(?![A-Za-z0-9])", re.I | re.A)
+
 _NE_LETTER = "\u0900-\u0963\u0966-\u097F"
 # whole Nepali number words 1-20, the tens and 25 (छ = 6 is left out: it is also the copula "is"; सत्र = 17 also "session")
 _NE_NUMBER_VALUE = {"एक": "1", "एक्लै": "1", "दुई": "2", "तीन": "3", "चार": "4", "पाँच": "5", "सात": "7", "आठ": "8", "नौ": "9", "दश": "10", "दस": "10", "एघार": "11", "बाह्र": "12", "तेह्र": "13", "चौध": "14", "पन्ध्र": "15", "सोह्र": "16", "अठार": "18", "उन्नाइस": "19", "बीस": "20", "पच्चीस": "25", "तीस": "30", "चालीस": "40", "पचास": "50", "साठी": "60", "सत्तरी": "70", "असी": "80", "नब्बे": "90"}
@@ -129,6 +132,7 @@ def numbers(s):
         return []
     t = unicodedata.normalize("NFKC", s)
     t = "".join(chr(ord("0") + ord(c) - 0x0966) if 0x0966 <= ord(c) <= 0x096F else "-" if c == "\u2212" else c for c in t)
+    t = _NAME_DIGITS.sub(" ", t)
     t = re.sub(r"(?<=[0-9]),(?=[0-9]{3})", "", t)
     t = _NE_REPEATED.sub(r"\1", t)   # दुईवटा दुईवटा, एक-एक (= 2個ずつ, 一つずつ): one number
     t = _NE_ORDINAL.sub(lambda m: {"दोस्रो": "2", "तेस्रो": "3", "चौथो": "4"}[m.group(1)], t)   # दोस्रो वर्ष = 2年目

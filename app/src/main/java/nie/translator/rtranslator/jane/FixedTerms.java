@@ -549,6 +549,10 @@ public final class FixedTerms {
             new Rule("ja", "ne", INSULIN + "って(?=ください|下さい)", "सुई लगाउनुहोस्"), new Rule("ja", "ne", INSULIN + "たないで", "सुई नलगाउनुहोस्"),
             new Rule("ja", "ne", INSULIN + "ち忘れ", "सुई लगाउन बिर्सनु"),
             new Rule("ja", "ne", INSULIN + "(?!って(?:ください|下さい)|たないで|ち(?:忘れ|合|身|切))(?=[たちつてっと])", "सुई लगाउनु"),
+            // 水を200ml飲ませてください came out as "let me drink" (मलाई पिउन दिनुहोस्): in care it is asked of the carer
+            new Rule("ja", "ne", "(?<=(?:水|お湯|白湯|茶|水分|牛乳|ジュース|スープ|経口補水液)を[^。、！!？?]{0,12})飲ませて(?=ください|下さい)", "पियाउनुहोस्", "私に|わたしに|僕に|自分で"),
+            // mmHg came out as मिलीहाइटर in a conversation
+            new Rule("ja", "ne", "mmHg", "mmHg"),
             // 腰を打ちました, どこか打ちましたか after a fall: "hit (somebody)", "typed"; not 注射を打ちました, 手を打ちました
             new Rule("ja", "ne", BUMPED + "ち(?=ま)", "ठोक्कियो"), new Rule("ja", "ne", BUMPED + GAVE_WAY, "ठोक्किएर"), new Rule("ja", "vi", BUMPED + "(?:ち(?=ま)|" + GAVE_WAY + ")", "bị va đập"),
             new Rule("ja", "ne", "今更|今さら|いまさら", "अब त"), new Rule("ja", "ne", "(?:ギリギリ|ぎりぎり)(?=間に合)", "बल्लतल्ल"),
