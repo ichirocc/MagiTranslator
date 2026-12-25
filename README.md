@@ -14,7 +14,7 @@
 | 翻訳 | PLaMo 3 Translate 0.8B（Built with PLaMo） | ネパール語は Madlad、ベトナム語は HY-MT |
 | 日本語の聞き取り | Parakeet | Whisper |
 | ネパール語の聞き取り | IndicConformer を追加で学習したもの（アプリでは「新しいモデル」） | Whisper |
-| ベトナム語の聞き取り | VietASR。端末の Gemini が使えるときは、そちらが先に聞く | Whisper |
+| ベトナム語の聞き取り | VietASR | 端末の Gemini、次に Whisper |
 | 写真の文字の読み取り | ML Kit（モデルは APK に同梱） | — |
 
 日本語⇄ネパール語は、英語を経由しない専用の処理（`jane`）を通します。
