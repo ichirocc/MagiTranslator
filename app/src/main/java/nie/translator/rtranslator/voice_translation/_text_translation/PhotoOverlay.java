@@ -85,21 +85,31 @@ final class PhotoOverlay {
     /**
      * The translations that go on the photo. The parts are the lines of the text as translated (TextParts.lines); a line
      * the user corrected keeps its place. Nothing when the lines are no longer those read (a line added or taken out).
-     * Left as they are: a sentence whose strip holds other words, lines without Japanese, lines that were not translated, vertical writing and words too small.
+     * Left as they are: a line that starts with a misread time (two parts: the photo shows the right time), a sentence whose strip holds other words, lines without Japanese, lines that were not translated, vertical writing and words too small.
      */
     static List<Placed> place(List<Piece> pieces, List<TextParts.Part> parts, String[] results) {
         List<Placed> out = new ArrayList<>();
         List<Piece> shown = new ArrayList<>();
         for (Piece p : pieces) if (!p.text.trim().isEmpty()) shown.add(p);
-        if (shown.size() != parts.size() || results == null || results.length != parts.size()) return out;
+        int lines = 0;
+        for (TextParts.Part part : parts) if (!sameLine(part)) lines++;
+        if (shown.size() != lines || results == null || results.length != parts.size()) return out;
+        int line = -1;
         for (int i = 0; i < parts.size(); i++) {
-            Piece p = shown.get(i);
+            if (sameLine(parts.get(i))) continue;
+            Piece p = shown.get(++line);
+            if (i + 1 < parts.size() && sameLine(parts.get(i + 1))) continue;
             String r = results[i];
             if (parts.get(i).copy || r == null || r.trim().isEmpty() || r.trim().equals(parts.get(i).text.trim())) continue;
             if (p.vertical || p.rows.isEmpty() || p.wordHeight < SMALLEST_WORDS || covers(p, pieces)) continue;
             out.add(new Placed(p, r.trim()));
         }
         return out;
+    }
+
+    /** the part goes on with the line of the part before it */
+    private static boolean sameLine(TextParts.Part part) {
+        return part.lead.equals(" ");
     }
 
     /**

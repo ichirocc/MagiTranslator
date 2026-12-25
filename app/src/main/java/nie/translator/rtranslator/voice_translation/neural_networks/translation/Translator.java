@@ -1631,7 +1631,7 @@ public class Translator extends NeuralNetworkApi {
         for (int i = 0; i < results.length; i++) {
             String r = results[i];
             if (r == null) break;
-            if (lines.get(i).lead.length() > lead.length()) lead = lines.get(i).lead;
+            if (lines.get(i).lead.length() >= lead.length()) lead = lines.get(i).lead;
             if (r.trim().isEmpty()) continue;
             if (joined.length() > 0) joined.append(lead);
             lead = "";

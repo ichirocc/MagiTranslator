@@ -43,6 +43,10 @@ public class PhotoShapesTest {
         eq(PhotoShapes.misreadTime("2回") || PhotoShapes.misreadTime("10:00") || PhotoShapes.misreadTime("回:口") || PhotoShapes.misreadTime("10:圓圓圓"), false, "no colon, no odd character, no figure or three of them: no misread time");
         eq(TextParts.lines("10:圓\n入浴").get(0).copy, true, "a misread time is copied, not translated");
         eq(TextParts.lines("10:圓\n入浴").get(1).copy, false, "the line beside it is translated");
+        eq(shown("10:圓 入浴\n17:0口~18:00 夕食\n10:00 入浴"), "10:圓? 17:0口~18:00?", "a misread time with words after it on its line");
+        eq(PhotoShapes.misreadTimeEnd("回:口 入浴") + PhotoShapes.misreadTimeEnd("2回 入浴") + PhotoShapes.misreadTimeEnd("口腔ケア 10:00"), 0, "no misread time at the start of the line");
+        eq(shown("血圧 12/3 128/76\n血圧\t12/24\t118/70"), "", "a day before the blood pressure");
+        eq(shown("血圧 12/3 128/7\n血圧 12/3"), "128/7? 12/3?", "a wrong value after the day, and a value that is all there is");
         List<PhotoFix.Candidate> nano = new ArrayList<>();
         nano.add(new PhotoFix.Candidate(0, "13|15", "13:15", "13|15", "13:15", true, 0));
         eq(PhotoShapes.find("13|15\t入浴", nano).size(), 0, "a place Gemini Nano already offers is not offered twice");
