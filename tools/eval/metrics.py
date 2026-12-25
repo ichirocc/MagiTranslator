@@ -348,7 +348,7 @@ JA_NOT_NEGATION = re.compile(
     r"((?:少|すく|危|あぶ|切|せつ|だらし|つまら|くだら|もったい|勿体|仕方が?|しかたが?|間違い|違い|半端|きた|おさ|はか|儚|ぎこち|"
     r"情け|なさけ|頼り|たより|物足り|もの足り|ものたり|申し訳|申しわけ|そっけ|素っ気|あどけ|あっけ|呆気|味気|あじけ)な(?:い|く|かっ|さ|け)|"
     r"汚い|幼い|ない形|必ず|死ぬ|欠かせ(?:ない|ません)|しか[^。！？、]{0,12}?(?:ない|ません|ず|なかっ)|なきゃなり(?:ません|ない)|(?:よく|いいんじゃ)ない(?=？|\?|。?$)|欠かさ(?:ず|ない)|すみません|すいません|申し訳(あり|ござい)ません|かもしれ(ない|ません|なく|なかっ)|なければ(なら|なり|いけ)(ない|ません)|なくては(なら|なり|いけ)(ない|ません)|ないと(いけ|だめ|ダメ)(ない|ません|なく|なかっ)?|ませんか(?!ら)|(?:じゃ|では)ない(?:です|でしょう)?か(?!も)|ないか(?=[、]?[^。！？]{0,16}?(?:確認|見|観察|チェック|調べ|伸ばし|直し|点検|検査|測))|ないうちに|手が離せ(?:ない|ません)|変わり(?:は)?(?:ない|ありません)|(?<![一-龯])まず|はず|ずつ|ずっと|(?:し)?なきゃ(?:いけ|なら)(?:ない|ません)|ないかどうか|なくちゃ(?:いけ|なら|だめ|ダメ)(?:ない|ません)?|なくはない|ないわけには(?:いか|行か)(?:ない|ず|ん)|ないと(?=[ねな]?[。！]?$|ね)|なかったか(?=[、]?[^。！？]{0,16}?(?:どうか|確認|見|調べ|点検|チェック|測))|ないか(?=[、]?考え)|(?:いただけ|もらえ|くれ)ない(?:(?:でしょうか|ですか|か)(?=[?？。]|$)|(?=[?？]))|ない(?:ですか|でしょうか|の|かな|か)?(?=[?？])|とりあえず|相変わらず|何となく|なんとなく|間もなく|まもなく|遠慮なく|限りなく)")
-NE_NEG_WORD = re.compile(r"(छैन|छैनन्|छैनौं|छैनौ|होइन|होइनन्|हुँदैन|हुन्न|दैन|दैनन्|दैनौं|दैनौ|दिनँ|दिनौं|दिनौ|हुन्नँ|न्नँ)[ँं]?(?:थ्यो|थे|थिन्|थ्यौं)?$")
+NE_NEG_WORD = re.compile(r"(छैन|छैनन्|छैनौं|छैनौ|होइन|होइनन्|हुँदैन|हुन्न|दैन|दैनन्|दैनौं|दैनौ|दिनँ|दिनौं|दिनौ|(?:[ँं]|[क-तन-ह]्)दिन|हुन्नँ|न्नँ)[ँं]?(?:थ्यो|थे|थिन्|थ्यौं)?$")
 NE_NEG_NN = re.compile(r"[\u093E-\u094C\u0901\u0902]न्नँ?$")
 NE_NN_NOT_NEGATION = {"भिन्न", "विभिन्न", "खिन्न", "छिन्न", "छिन्नभिन्न", "सुन्न", "किन्न", "बुन्न", "चिन्न", "थुन्न"}
 NE_TAG_QUESTION = re.compile(r"[,،]?\s*(?:होइन|हैन)\s*(?:र|त|नि)?\s*[?？]")
@@ -596,7 +596,7 @@ _JA_CUR = [("RUPEE", re.compile("ルピー")), ("YEN", re.compile(r"[0-9０-９�
            ("DOLLAR", re.compile("(?<![ァ-ヶー])ドル"))]  # not ハンドル / アイドル
 _NE_CUR = [("RUPEE", re.compile("रुपैयाँ|रुपैयां|रुपियाँ|रुपियां|" + _NE_L + r"(रु|रू)\.?\s*[0-9०-९]|NPR|Rs\.?\s*[0-9]")),
            ("YEN", re.compile(_NE_L + "(येन|जापानी येन)(?:को|का|की|मा|ले|लाई|सम्म|भन्दा|बाट|जति)?" + _NE_R)), ("DOLLAR", re.compile(_NE_L + "डलर"))]
-_DEMONYM = re.compile("(ネパール|日本|インド|中国|アメリカ)(語|人|料理|食|風|式|製|酒|茶|の方)|インドネシア")
+_DEMONYM = re.compile("(ネパール|日本|インド|中国|アメリカ)(脳炎|語|人|料理|食|風|式|製|酒|茶|の方)|インドネシア")
 _DAY_THEN_HON = re.compile("(?<=[昨明毎翌])日(?=本)")  # 昨日本屋に: yesterday + 本屋, no 日本 (mirrors JaAnalyzer); magi.433: no 先 (留学先日本で)
 # a loop: a unit of 3+ kana repeated, or a 2-kana unit repeated 3 times, or doubled when it is not a mimetic word.
 # Mimetic words double a 2-kana unit ending in ラ/カ/タ/サ-row, ワ, ン or パ-row (バタバタ, ソワソワ, サラサラ, ゼロゼロ);
@@ -800,6 +800,60 @@ def ne_only_listener_imperative(ne):
     return bool(_P_NE_IMP.search(last)) and not _P_NE_FIRST.search(last)
 
 
+# ---------------------------------------------------------------- magi.508: port of SameMeaning
+_SAME_JA_NEG = [
+    (re.compile(r"開いて(?:い)?(?:ない|ません)"), re.compile(r"बन्द")),
+    (re.compile(r"悪く(?:は)?(?:ない|ありません)"), re.compile(r"राम्र|ठिक|ठीक")),
+    (re.compile(r"元気(?:が|は)?(?:ない|なさ|ありません)"), re.compile(r"कमजोर|थकित|थाके|उदास")),
+    (re.compile(r"麻痺(?:の|が)?ない(?=側|方|ほう|手|足|腕)"), re.compile(r"राम्ररी चल्ने|स्वस्थ")),
+    (re.compile(r"(?:構|かま)(?:い|わ)(?:ません|ない(?!で))"), re.compile(r"(?<!न)हुन्छ|ठिक|ठीक|मिल्छ")),
+    (re.compile(r"遠慮(?:し|なさら|せ)?(?:ないで|ず)"), re.compile(r"नहिचकिचाई|(?:स[ङं]कोच|सङ्कोच)\s*नमानी|नि[ःस]स[ंङ]्?कोच")),
+    (re.compile(r"滅相も(?:ない|ありません|ございません)|めっそうもない|そんなわけ(?:が|は)?(?:ない|ありません)"), re.compile(r"त्यस्तो[^।]{0,6}कहाँ")),
+    (re.compile(r"感謝してもしきれ(?:ない|ません)|かたじけない"), re.compile(r"धन्यवाद|आभार|अनुगृहीत")),
+    (re.compile(r"すまな(?:い|かった)(?!か)"), re.compile(r"माफ|गल्ती|क्षमा")),
+    (re.compile(r"面目(?:が)?(?:ない|ありません|ございません)"), re.compile(r"लाज")),
+    (re.compile(r"(?:しょう|しよう)が(?:ない|ありません)|やむを得(?:ない|ません)"), re.compile(r"के गर्नु|बाध्य")),
+    (re.compile(r"(?:な(?:い|かった)|ません)か(?=も?[、]?[^。！？?]{0,16}?(?:聞い|聞き|きいて|声を|確かめ|尋ね|見て|見ま))"), re.compile(r"(?<=[ \u00a0])कि(?![\u0900-\u0963])")),
+    (re.compile(r"問題(?:は|が)?ない(?:です|でしょう)か(?=。?$)"), re.compile(r"छैन")),
+    (re.compile(r"くない(?:です|でしょう)か(?=。?$)"), re.compile(r"[?？][ \u00a0]*$")),
+]
+_SAME_NE_NEG = [
+    (re.compile(r"नसुत्ने"), re.compile(r"眠るまで|寝るまで|ねるまで")),
+    (re.compile(r"मन\s*नपर्ने"), re.compile(r"好み|好き嫌い")),
+    (re.compile(r"नभ्याउन"), re.compile(r"乗り遅れ|間に合")),
+    (re.compile(r"नहुनुपर्ने"), re.compile(r"まさか")),
+    (re.compile(r"नगरौ[ँं]"), re.compile(r"やめ")),
+    (re.compile(r"मिलेन"), re.compile(r"変[だでな]")),
+    (re.compile(r"छैन[ \u00a0]*(?:नि|र|होला)?[ \u00a0]*[?？]"), re.compile(r"ない(?:です|でしょう)か|ません(?:でした)?か")),
+    (re.compile(r"नसक्ने|नसक्नु"), re.compile(r"なくな[るっりら]")),
+    (re.compile(r"(?:परिवर्तन|फरक|समस्या)[ \u00a0]*छैन"), re.compile(r"(?:変化|変わり|違い|問題)[はがも]なく(?=[、。])")),
+    (re.compile(r"सकेन"), re.compile(r"ご無沙汰|ごぶさた")),
+]
+_SAME_PAST = [
+    (re.compile(r"(?:迷惑|心配|不安|手数|面倒)[^。]{0,4}おかけ(?:いた)?しました|お騒がせ(?:いた)?しました"), re.compile(r"माफ|क्षमा")),
+    (re.compile(r"畏まりました"), re.compile(r"हस|हुन्छ")),
+    (re.compile(r"した"), re.compile(r"सक्यौ(?![\u0900-\u0963])")),
+]
+_SAME_REQUEST = [
+    (re.compile(r"(?:払い|カード|現金|持ち帰り)で、?お願いします"), re.compile(r"तिर्छु|लैजान|लिएर जान्छु")),
+    (re.compile(r"あとは?お願いします"), re.compile(r"छोडे[ँं]|जिम्मा")),
+    (re.compile(r"聞いてください"), re.compile(r"सोध्नुभए\s*पनि\s*हुन्छ|सोध्दा\s*(?:पनि\s*)?हुन्छ")),
+]
+
+
+def _same_rest(rows, text, other):
+    """text without the negative phrases that the other language says in another way"""
+    for said, way in rows:
+        if way.search(other):
+            text = said.sub("", text)
+    return text
+
+
+def _same_kept(rows, ja, ne):
+    j, n = unicodedata.normalize("NFKC", ja), unicodedata.normalize("NFC", ne)
+    return any(a.search(j) and b.search(n) for a, b in rows)
+
+
 def validate(src, hyp, direction, required_targets=None):
     """Port of TranslationValidator.validateJaToNe / validateNeToJa: [(kind, hard, detail)] in Java order."""
     if hyp is None or not hyp.strip():
@@ -809,8 +863,9 @@ def validate(src, hyp, direction, required_targets=None):
         s, t = analyze_ja(src), analyze_ne(hyp)
         _check_numbers(s["numbers_norm"], t["numbers_norm"], issues)
         if s["negated"] and not t["negated"]:
+            rest = _same_rest(_SAME_JA_NEG, unicodedata.normalize("NFKC", src), unicodedata.normalize("NFC", hyp))
             # magi.180: a "cannot" form and गाह्रो (difficult) say the same (mirrors TranslationValidator)
-            if not (JA_POTENTIAL_NEG.search(src) and NE_DIFFICULT.search(hyp)):
+            if ja_has_negation(rest) and not (JA_POTENTIAL_NEG.search(src) and NE_DIFFICULT.search(hyp)):
                 issues.append(("NEGATION_LOST", True, None))
         elif t["negated"] and not s["negated"]:
             issues.append(("NEGATION_ADDED", False, None))
@@ -824,9 +879,9 @@ def validate(src, hyp, direction, required_targets=None):
         if s["question"]:
             issues += [("WH_LOST", True, surface) for k, surface in s["wh"] if k not in t["wh_cover"]]
         for k, hard in (("OBLIGATION", True), ("REQUEST", True), ("CONJECTURE", False), ("PERMISSION", False)):
-            if k in s["mod"] and k not in t["mod_cover"]:
+            if k in s["mod"] and k not in t["mod_cover"] and not (k == "REQUEST" and _same_kept(_SAME_REQUEST, src, hyp)):
                 issues.append((k + "_LOST", hard, None))
-        if s["tense"] == "PAST" and t["tense"] != "PAST":
+        if s["tense"] == "PAST" and t["tense"] != "PAST" and not _same_kept(_SAME_PAST, src, hyp):
             issues.append(("PAST_LOST", True, None))
         if ja_states_own_action(src) and ne_only_listener_imperative(hyp):
             issues.append(("PERSON_REVERSED", True, None))
@@ -882,7 +937,7 @@ def validate(src, hyp, direction, required_targets=None):
         return issues
     s, t = analyze_ne(src), analyze_ja(hyp)
     _check_numbers(s["numbers"], _with_half_year(src, hyp, t["numbers_norm"]), issues)
-    if s["negated"] and not t["negated"] and not JA_NEG_MEANING.search(_ja_for_neg_cover(src, hyp)) and not _answer_no_kept(src, hyp) and not _swallow_whole_kept(src, hyp):
+    if s["negated"] and not t["negated"] and ne_has_negation(_same_rest(_SAME_NE_NEG, unicodedata.normalize("NFC", src), unicodedata.normalize("NFKC", hyp))) and not JA_NEG_MEANING.search(_ja_for_neg_cover(src, hyp)) and not _answer_no_kept(src, hyp) and not _swallow_whole_kept(src, hyp):
         issues.append(("NEGATION_LOST", True, None))
     if t["negated"] and not s["negated"]:
         issues.append(("NEGATION_ADDED", False, None))

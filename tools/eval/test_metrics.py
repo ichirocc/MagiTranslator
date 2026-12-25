@@ -358,6 +358,24 @@ class Magi180NegationTest(unittest.TestCase):
         self.assertNotIn("NEGATION_LOST", self.kinds("手伝ってくれない？", "सहयोग गरिदिनुहुन्छ?", "ja-ne"))
 
 
+class SameMeaningTest(unittest.TestCase):
+    """magi.508: port of SameMeaning (the cases are in SameMeaningTest.java)"""
+
+    def kinds(self, src, hyp, d):
+        return [i[0] for i in M.validate(src, hyp, d) if i[1]]
+
+    def test_right_translations_pass(self):
+        self.assertEqual([], self.kinds("いつでも構いません", "जुनसुकै समय ठिक छ", "ja-ne"))
+        self.assertEqual([], self.kinds("ご迷惑をおかけしました", "दुख दिएकोमा माफ गर्नुहोला", "ja-ne"))
+        self.assertEqual([], self.kinds("カードでお願いします", "म कार्डबाट तिर्छु", "ja-ne"))
+        self.assertEqual([], self.kinds("घरमा फर्कन नसक्ने हुँदा गाह्रो हुन्छ है।", "家に帰れなくなったら、大変ですね。", "ne-ja"))
+
+    def test_other_negations_are_kept(self):
+        self.assertIn("NEGATION_LOST", self.kinds("いつでも構いませんが、薬は飲まないでください。", "जुनसुकै समय ठिक छ, तर औषधि खानुहोस्।", "ja-ne"))
+        self.assertIn("NEGATION_LOST", self.kinds("म औषधि खाँदिन।", "私は薬を飲みます。", "ne-ja"))
+        self.assertFalse(M.ne_has_negation("तीन दिन"))
+
+
 class Row28FalseAlarmTest(unittest.TestCase):
     """#28: phrase-book false alarms 68 -> 50 (Java count), and the real losses the new rules must not hide"""
 
