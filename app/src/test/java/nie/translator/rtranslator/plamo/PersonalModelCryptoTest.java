@@ -107,6 +107,19 @@ public class PersonalModelCryptoTest {
         byte[] enc = PersonalModelCrypto.encrypt(plain, key, rnd(12), v);
 
         check(PersonalModelCrypto.tryInstall(fd).status == PersonalModelCrypto.Status.NEED_FILE, "nothing stored: needs the file");
+
+        // a key alone waits a day, then only the key goes
+        check(!PersonalModelCrypto.dropStaleKey(fd), "no key: nothing to drop");
+        PersonalModelCrypto.storeKey(new ByteArrayInputStream(keyLine(key).getBytes(StandardCharsets.UTF_8)), fd);
+        long at = PersonalModelCrypto.keyFile(fd).lastModified();
+        check(!PersonalModelCrypto.dropStaleKey(fd, at + PersonalModelCrypto.KEY_WAIT_MS - 1) && PersonalModelCrypto.keyFile(fd).exists(), "the key waits for its file");
+        check(PersonalModelCrypto.dropStaleKey(fd, at + PersonalModelCrypto.KEY_WAIT_MS) && !PersonalModelCrypto.keyFile(fd).exists(), "a key that waited a day is deleted");
+        check(Arrays.equals(Files.readAllBytes(adapter.toPath()), old), "the adapter in use stays");
+        PersonalModelCrypto.storeKey(new ByteArrayInputStream(keyLine(key).getBytes(StandardCharsets.UTF_8)), fd);
+        check(PersonalModelCrypto.keyFile(fd).setLastModified(at - 2 * PersonalModelCrypto.KEY_WAIT_MS), "an old key");
+        PersonalModelCrypto.storeEncrypted(new ByteArrayInputStream(enc), name, fd);
+        check(PersonalModelCrypto.tryInstall(fd).status == PersonalModelCrypto.Status.NEED_KEY, "an old key is not used for a file that comes later");
+        PersonalModelCrypto.discardPending(fd);
         PersonalModelCrypto.storeEncrypted(new ByteArrayInputStream(enc), name, fd);
         check(PersonalModelCrypto.tryInstall(fd).status == PersonalModelCrypto.Status.NEED_KEY, "file only: needs the key");
 

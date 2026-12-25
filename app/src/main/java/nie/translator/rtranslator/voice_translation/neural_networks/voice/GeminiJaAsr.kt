@@ -41,7 +41,8 @@ object GeminiJaAsr {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     /** one recogniser per language (ja-JP, vi-VN) */
-    private class Lang(val code: String, val locale: Locale, val key: String) {
+    /** [on]: the setting before it is stored, the same as android:defaultValue of its row (a new install reads it here) */
+    private class Lang(val code: String, val locale: Locale, val key: String, val on: Boolean) {
         val preparing = AtomicBoolean(false)
         @Volatile var rec: SpeechRecognizer? = null
         @Volatile var mode = "?"
@@ -50,8 +51,8 @@ object GeminiJaAsr {
         var failStreak = 0
     }
     private val LANGS = mapOf(
-        "ja" to Lang("ja", Locale.JAPAN, KEY),
-        "vi" to Lang("vi", Locale.forLanguageTag("vi-VN"), KEY_VI))
+        "ja" to Lang("ja", Locale.JAPAN, KEY, false),
+        "vi" to Lang("vi", Locale.forLanguageTag("vi-VN"), KEY_VI, true))
 
     /** Japanese (the setting of magi.149) */
     @JvmStatic
@@ -62,7 +63,7 @@ object GeminiJaAsr {
     fun enabled(context: Context, lang: String?): Boolean {
         val l = LANGS[lang] ?: return false
         return System.currentTimeMillis() >= l.unusableUntil   //magi.179: resting after failures in a row (or not loaded)
-                && androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getBoolean(l.key, false)
+                && androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getBoolean(l.key, l.on)
     }
 
     private fun client(l: Lang, m: Int): SpeechRecognizer = SpeechRecognition.getClient(speechRecognizerOptions {

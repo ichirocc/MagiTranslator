@@ -297,7 +297,8 @@
     <string name="plamo_adapter_imported">Personal PLaMo adapter imported (%1$d MB). It is used for Japanese ⇄ Nepali from the next translation.</string>
     <string name="personal_model_installed">Personal model installed (%1$s). Built with PLaMo. It is used from the next translation.</string>
     <string name="personal_model_need_key">Personal model received. Now load the key file.</string>
-    <string name="personal_model_need_file">Key received. Now load the personal model (.gguf.enc).</string>
+    <string name="personal_model_need_file">Key received. Now load the personal model (.gguf.enc). The key is deleted from the phone after 24 hours.</string>
+    <string name="personal_model_unfit">The personal model does not fit the translation model in use, so it is not used. Load one that fits in Settings, names and dictionaries.</string>
     <string name="personal_model_wrong_key">The key does not match.</string>
     <string name="personal_model_corrupt">The file is damaged.</string>
     <string name="personal_model_no_memory">Not enough memory. The current model is unchanged and the key was deleted from the phone. Close other apps and load the key file again.</string>

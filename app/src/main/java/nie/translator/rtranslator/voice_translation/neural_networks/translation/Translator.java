@@ -517,6 +517,9 @@ public class Translator extends NeuralNetworkApi {
     private java.io.File plamoModelFile;
     @Nullable
     private String plamoAdapterStamp;
+    /** the adapter the user was told about (it does not fit the model), so that it is said once a run */
+    @Nullable
+    private String plamoUnfitTold;
     /** Nepali texts of the dictionaries (built-in terms, the user's terms and phrases): PLaMo's draft datastore for ja->ne */
     private volatile List<String> plamoNeTexts;
     private String plamoDatastoreStamp;
@@ -698,6 +701,11 @@ public class Translator extends NeuralNetworkApi {
             boolean ok = plamoEngine.setAdapter(adapter, 1.0f);
             if (!ok && adapter != null) {
                 Log.w("plamo", "personal adapter does not fit this model: not used");
+                //an adapter of the 0.8B model never fits the 2B one (typed text): not said while the 0.8B one is there to use it
+                if (nie.translator.rtranslator.plamo.PlamoModels.tellUnfit(global.getFilesDir(), model) && !stamp.equals(plamoUnfitTold)) {
+                    plamoUnfitTold = stamp;
+                    mainHandler.post(() -> android.widget.Toast.makeText(global, global.getString(nie.translator.rtranslator.R.string.personal_model_unfit), android.widget.Toast.LENGTH_LONG).show());
+                }
                 plamoEngine.setAdapter(null, 0f);
             } else {
                 //magi.305: the device log could not tell whether the personal adapter was in use

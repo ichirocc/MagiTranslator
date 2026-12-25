@@ -112,6 +112,14 @@ public final class PlamoModels {
         return f.isFile() ? f : null;
     }
 
+    /**
+     * Whether an adapter that does not fit {@code model} is worth telling the user: not for the 2B model while the 0.8B
+     * one is installed (the personal adapters are made for 0.8B, and typed text runs on 2B when it is there).
+     */
+    public static boolean tellUnfit(File filesDir, File model) {
+        return !model.getName().equals(Variant.LARGE.fileName) || !isInstalled(filesDir, Variant.SMALL);
+    }
+
     /** True when the stream starts like a GGUF file (magic "GGUF"); the stream must support mark/reset. */
     public static boolean looksLikeGguf(java.io.InputStream in) throws IOException {
         in.mark(8);
