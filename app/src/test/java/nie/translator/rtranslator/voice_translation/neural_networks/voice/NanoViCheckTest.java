@@ -33,6 +33,15 @@ public class NanoViCheckTest {
         eq("vi->ja question không", NanoViCheck.checkViToJa("Bạn có đói không?", "お腹が空いていますか？"), true);
         eq("vi->ja negation ok", NanoViCheck.checkViToJa("Tôi chưa ăn.", "まだ食べていません。"), true);
         eq("vi->ja negation lost", NanoViCheck.checkViToJa("Đừng đi.", "行ってください。"), false);
+        eq("vi->ja không ... đâu lost", NanoViCheck.checkViToJa("Tôi không quên đâu.", "忘れていました。"), false);
+        eq("vi->ja không ... đâu kept", NanoViCheck.checkViToJa("Tôi không quên đâu.", "忘れていませんよ。"), true);
+        eq("vi->ja không sao đâu", NanoViCheck.checkViToJa("Không sao đâu.", "大丈夫ですよ。"), true);
+        eq("vi->ja không có gì đâu", NanoViCheck.checkViToJa("Không có gì đâu.", "どういたしまして。"), true);
+        eq("vi->ja a question with đâu", NanoViCheck.checkViToJa("Bà có đau ở đâu không?", "どこか痛みますか？"), true);
+        eq("vi->ja 万", NanoViCheck.checkViToJa("Lương 1500000 yên.", "給料は150万円です。"), true);
+        eq("vi->ja 万, another number", NanoViCheck.checkViToJa("Lương 1500000 yên.", "給料は15万円です。"), false);
+        eq("ja->vi grouped digits", NanoViCheck.checkJaToVi("家賃は32500円です。", "Tiền nhà là 32.500 yên."), true);
+        eq("ja->vi grouped, another number", NanoViCheck.checkJaToVi("家賃は32500円です。", "Tiền nhà là 3.250 yên."), false);
         eq("vi->ja number", NanoViCheck.checkViToJa("Tôi 85 tuổi.", "私は85歳です。"), true);
         eq("vi->ja number lost", NanoViCheck.checkViToJa("Tôi 85 tuổi.", "私は高齢です。"), false);
         eq("vi->ja latin word", NanoViCheck.checkViToJa("Tôi dùng iPhone.", "私はiPhoneを使います。"), true);

@@ -34,9 +34,25 @@ public final class AdoptedFlags {
             "parakeetNameBoost", // names and terms favoured in Parakeet's decoding
             "parakeetParallel",  // Parakeet starts while a translation generates (magi.264)
             "earlySourceBubble", // the recognised sentence shown before its translation (magi.191)
+            // 12-25 settings review (owner's card "案のまま PR を作る"): measured and adopted, the row taken off the screen
+            "parakeetSoundTerms",    // care terms repaired by sound
+            "parakeetSentenceTerms", // care terms chosen by the sentence
+            "jaTransferContext",     // care words told by what was said before
+            "parakeetNe",            // Nepali heard by Parakeet
+            "parakeetNeFirstDual",   // Parakeet ne tells Nepali from Japanese
+            "vietAsr",               // Vietnamese heard by VietASR (word errors 8-14% against Whisper's 21-39%)
+            "vietAsrFirstDual",      // VietASR tells Vietnamese from Japanese
+            "parakeetFirstDual",     // Japanese is tried first; the two lines above work only with it (2,108 clips: vi 91 -> 95%, 0 of 471 ja taken for another)
+            "jaPhrases",             // date and time words to digits before translating
+            "fixedTerms",            // translation hints on Japanese terms
+            "neRequests",            // Nepali requests put into a form the model translates
+            "viWords",               // Vietnamese words and requests likewise
+            "plamoViDraft",          // the translation shown while it is written (0 drafts taken back in the magi.434 log)
+            "plamoOneExample",       // one example instead of three: as good, about 39% less to read
     };
 
-    /** retired from the screen (owner, 2026-12-08), code kept: key and the value it is held at (null: a button) */
+    /** retired from the screen (owner, 2026-12-08), code kept: key and the value it is held at (null: a button, or a row
+     *  whose stored value is kept as it is) */
     public static final Object[][] HIDDEN = {
             {"androidAsrProbe", null},          // trial button: Android speech recognition
             {"genAiSpeechProbe", null},         // trial button: Gemini Nano speech recognition (done: geminiJaAsr)
@@ -62,6 +78,20 @@ public final class AdoptedFlags {
             {"nanoJaNeProbe", null},      // trial button: three Nano ja->ne instructions compared (the one in use was chosen)
             {"tts", null},                // speech output is not used (owner: TTS not needed)
             {"languagesQualityLow", false}, // magi.327: TTS voice quality filter, reading aloud removed
+            // 12-25 settings review (owner's card): evaluations that are over, held off
+            {"abCompareMic", false},          // 44 windows, A and B the same in all (the cap stays, section 74)
+            {"abCompareAsr", false},          // done: Parakeet 1.19 s against Gemini 1.41 s
+            {"abCompareTranslation", false},  // no result came from it
+            {"sceneControl", false},          // does what the finished A/B's B did; never took effect in the logs
+            {"speculateStabilityLog", false}, // measurement only; no line in the logs
+            {"jaFixDraft", false},            // no result came from it
+            {"dualCutInput", false},          // for Whisper's two-language path; the own models hear first now
+            {"languagesNNQualityLow", false}, // only ja, ne and vi are used; they stay selectable with it off (FOCUS_LANGUAGES)
+            // 12-25: the row is taken off the screen, the stored value is kept and still read (null: not set here)
+            {"cpuCores", null},
+            {"cpuThreads", null},
+            {"cpuDecoderThreads", null},
+            {"BeamSizeSetting", null},
     };
 
     /** settings that no longer exist: removed from the store at start (magi.185: the Microsoft Translator key is a secret) */
@@ -72,7 +102,6 @@ public final class AdoptedFlags {
      * store of every phone, so each is turned on one time; a later choice in the settings screen stays
      */
     public static final String[] ON_ONCE = {
-            "jaTransferContext",   // 12-24: care words told by what was said before
             "photoOrder",          // 12-25: the order a photo is read in (magi.473 came with it off)
     };
     static final String ON_ONCE_DONE = "onOnce.";
