@@ -57,16 +57,34 @@ impl Lora {
     }
 
     /// res += scale * B (A x) for each row: two ggml mul_mats with F16 weights (vec_dot_f16_f32, the
-    /// activations staying f32), ggml_scale, ggml_add.
-    fn apply(&self, name: &str, x: &[f32], n_in: usize, res: &mut [f32], n_out: usize) {
+    /// activations staying f32), ggml_scale, ggml_add. Every value is the same vec_dot_f16_f32 as one by
+    /// one; the ranks of A x and the output columns of B are shared out over `nth` threads (on one thread
+    /// this took as long as the base matmuls: about +55% per generated token with the adapter).
+    fn apply(&self, name: &str, x: &[f32], n_in: usize, res: &mut [f32], n_out: usize, nth: usize) {
         let Some((a, b, r, scale)) = self.w.get(name) else { return };
+        let (r, scale) = (*r, *scale);
         let rows = x.len() / n_in;
+        let mut ax = vec![0f32; rows * r];
+        let per_a = (rows * r).div_ceil(nth.max(1) * 2).max(1);
+        crate::onnx::par::chunks(&mut ax, per_a, nth, |ci, part| {
+            for (j, v) in part.iter_mut().enumerate() {
+                let (t, i) = ((ci * per_a + j) / r, (ci * per_a + j) % r);
+                *v = super::attn::vec_dot_f16_f32(&a[i * n_in..(i + 1) * n_in], &x[t * n_in..(t + 1) * n_in]);
+            }
+        });
+        // column-major while computing (one task writes whole columns), then added row by row
+        let mut d = vec![0f32; n_out * rows];
+        let per_c = n_out.div_ceil(nth.max(1) * 4).max(16);
+        let ax = &ax;
+        crate::onnx::par::chunks(&mut d, per_c * rows, nth, |ci, part| {
+            for (j, v) in part.iter_mut().enumerate() {
+                let (o, t) = (ci * per_c + j / rows, j % rows);
+                *v = super::attn::vec_dot_f16_f32(&b[o * r..(o + 1) * r], &ax[t * r..(t + 1) * r]) * scale;
+            }
+        });
         for t in 0..rows {
-            let xr = &x[t * n_in..(t + 1) * n_in];
-            let ax: Vec<f32> = (0..*r).map(|i| super::attn::vec_dot_f16_f32(&a[i * n_in..(i + 1) * n_in], xr)).collect();
             for o in 0..n_out {
-                let v = super::attn::vec_dot_f16_f32(&b[o * r..(o + 1) * r], &ax) * scale;
-                res[t * n_out + o] += v;
+                res[t * n_out + o] += d[o * rows + t];
             }
         }
     }
@@ -281,7 +299,7 @@ impl Model {
             let h = self.norm_mul(&x, &l.attn_norm, d);
             lap.lap(1);
             let mut qkv = matmul_rows(&self.w(l.qkv), qkv_w, d, &h, nt, nth, as_one);
-            if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.attn_qkv.weight"), &h, d, &mut qkv, qkv_w); }
+            if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.attn_qkv.weight"), &h, d, &mut qkv, qkv_w, nth); }
             lap.lap(2);
             let rp = self.rope(il);
             let mut q = vec![0f32; nt * nh * HD];
@@ -357,7 +375,7 @@ impl Model {
             }
             lap.lap(6);
             let mut ao = matmul_rows(&self.w(l.wo), d, nh * HD, &att, nt, nth, as_one);
-            if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.attn_output.weight"), &att, nh * HD, &mut ao, d); }
+            if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.attn_output.weight"), &att, nh * HD, &mut ao, d, nth); }
             lap.lap(7);
             let mut res = x;
             // the last layer keeps only the output row (get_rows) from here on
@@ -372,12 +390,12 @@ impl Model {
             let fnm = self.norm_mul(&r1, &l.ffn_norm, d);
             lap.lap(8);
             let mut up = matmul_rows(&self.w(l.up), 2 * nff, d, &fnm, rows, nth, as_one);
-            if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.ffn_up.weight"), &fnm, d, &mut up, 2 * nff); }
+            if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.ffn_up.weight"), &fnm, d, &mut up, 2 * nff, nth); }
             lap.lap(9);
             let sw = swiglu_mt(&up, nff, nth);
             lap.lap(10);
             let mut dn = matmul_rows(&self.w(l.down), d, nff, &sw, rows, nth, as_one);
-            if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.ffn_down.weight"), &sw, nff, &mut dn, d); }
+            if let Some(lo) = &self.lora { lo.apply(&format!("blk.{il}.ffn_down.weight"), &sw, nff, &mut dn, d, nth); }
             lap.lap(11);
             let p = self.norm_mul(&dn, &l.post_ffn, d);
             x = p.iter().zip(&r1).map(|(p, q)| p + q).collect();
@@ -438,6 +456,34 @@ pub fn argmax(l: &[f32]) -> usize {
 #[cfg(test)]
 mod lora_fit_tests {
     use super::*;
+
+    /// The adapter shared out over threads gives bit for bit what one product after the other gives.
+    #[test]
+    fn adapter_is_the_same_on_any_number_of_threads() {
+        let (n_in, n_out, r, scale) = (96usize, 210usize, 5usize, 0.37f32);
+        // finite f16 bits of both signs, |v| < 2
+        let half = |k: usize| ((k.wrapping_mul(2654435761) >> 7) % 0x4000) as u16 | ((k as u16 & 1) << 15);
+        let a: Vec<u16> = (0..r * n_in).map(half).collect();
+        let b: Vec<u16> = (0..n_out * r).map(|k| half(k + 7919)).collect();
+        for rows in [1usize, 3, 17] {
+            let x: Vec<f32> = (0..rows * n_in).map(|k| ((k * 37 % 101) as f32 - 50.0) / 13.0).collect();
+            let base: Vec<f32> = (0..rows * n_out).map(|k| ((k * 53 % 97) as f32 - 48.0) / 7.0).collect();
+            let mut want = base.clone();
+            for t in 0..rows {
+                let xr = &x[t * n_in..(t + 1) * n_in];
+                let ax: Vec<f32> = (0..r).map(|i| super::super::attn::vec_dot_f16_f32(&a[i * n_in..(i + 1) * n_in], xr)).collect();
+                for o in 0..n_out {
+                    want[t * n_out + o] += super::super::attn::vec_dot_f16_f32(&b[o * r..(o + 1) * r], &ax) * scale;
+                }
+            }
+            let lora = Lora { w: [("w".to_string(), (a.clone(), b.clone(), r, scale))].into() };
+            for nth in [1usize, 2, 5, 8] {
+                let mut res = base.clone();
+                lora.apply("w", &x, n_in, &mut res, n_out, nth);
+                assert!(res.iter().zip(&want).all(|(p, q)| p.to_bits() == q.to_bits()), "{rows} rows, {nth} threads");
+            }
+        }
+    }
 
     /// With real files: PLAMO_MODEL (0.8B GGUF), ADAPTER_OK (an adapter for it), ADAPTER_OTHER (one for another size).
     /// cargo test --lib lora_fit -- --ignored

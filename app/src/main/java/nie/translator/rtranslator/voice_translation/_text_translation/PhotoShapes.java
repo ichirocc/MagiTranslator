@@ -72,8 +72,9 @@ final class PhotoShapes {
             int place = from + cell.indexOf(bare);
             from += cell.length() + 1;
             if (bare.isEmpty()) continue;
-            if (misreadTime(bare)) {
-                out.add(look(line, at, place, bare));
+            int misread = misreadTimeEnd(bare);
+            if (misread > 0) {
+                out.add(look(line, at, place, bare.substring(0, misread)));
                 continue;
             }
             Matcher m = TIME_SPACE.matcher(bare);
@@ -115,6 +116,20 @@ final class PhotoShapes {
         return digits > 0 && odd >= 1 && odd <= 2 && colon;
     }
 
+    /** a time or a range of two at the start of a line, with words after it */
+    private static final Pattern LEADING_TIME = Pattern.compile("^([^ 　\\t]+(?:[ 　]*[~〜～\\-－][ 　]*[^ 　\\t]+)?)[ 　\\t]+[^ 　\\t]");
+    private static final Pattern LEADING_WORD = Pattern.compile("^([^ 　\\t]+)[ 　\\t]+[^ 　\\t]");
+
+    /** Where the misread time that {@code t} is or starts with ("10:圓 入浴") ends; 0 without one. */
+    static int misreadTimeEnd(String t) {
+        if (misreadTime(t)) return t.length();
+        for (Pattern p : new Pattern[]{LEADING_TIME, LEADING_WORD}) {
+            Matcher m = p.matcher(t);
+            if (m.find() && misreadTime(m.group(1))) return m.end(1);
+        }
+        return 0;
+    }
+
     /** 0.25 mg, 0.50, 12.50 円: a point or comma right between figures is a decimal, unless the cell is 9.30 or 13.15 alone */
     private static boolean amount(String cell, Matcher m) {
         String mark = cell.substring(m.end(1), m.start(2));
@@ -151,6 +166,14 @@ final class PhotoShapes {
         while (m.find()) {
             int g = m.group(2) != null ? 2 : 3;
             String v = m.group(g).trim();
+            if (g == 2 && date(v)) {   //血圧 12/3 128/76: the day it was taken, then the value
+                Matcher value = AFTER_DATE.matcher(line).region(m.end(2), line.length());
+                if (value.lookingAt()) {
+                    v = value.group(1);
+                    if (!pressure(v)) out.add(look(line, at, value.start(1), v));
+                    continue;
+                }
+            }
             if (!pressure(v) && !(v.length() < 4 && v.matches("[0-9]+"))) out.add(look(line, at, m.start(g), v));
         }
         m = OXYGEN.matcher(line);
@@ -169,6 +192,16 @@ final class PhotoShapes {
         if (!n.matches(point ? "[0-9]{2}(\\.[0-9])?" : "[0-9]{1,3}")) return false;
         double d = Double.parseDouble(n);
         return d >= low && d <= high;
+    }
+
+    private static final Pattern AFTER_DATE = Pattern.compile("[ 　\\t]+([0-9]{2,3}[ 　]*[/／][ 　]*[0-9]{1,3})(?![0-9])");
+
+    /** a month and a day */
+    private static boolean date(String v) {
+        Matcher m = Pattern.compile("([0-9]{1,2})[/／]([0-9]{1,2})").matcher(v);
+        if (!m.matches()) return false;
+        int month = Integer.parseInt(m.group(1)), day = Integer.parseInt(m.group(2));
+        return month >= 1 && month <= 12 && day >= 1 && day <= 31;
     }
 
     /** upper over lower, both in what a body has */

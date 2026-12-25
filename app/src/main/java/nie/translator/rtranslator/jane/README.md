@@ -1,6 +1,6 @@
 # jane — 日本語⇄ネパール語 直接翻訳ライブラリ
 
-英語を経由しない日→ネ特化パイプライン。純 Java（Android 非依存）で、翻訳モデル（Madlad）は `Backend` として差し込む。速度より精度を優先する。
+英語を経由しない日→ネ特化パイプライン。純 Java（Android 非依存）で、翻訳モデル（今の主は PLaMo、控えは Madlad）は外から差し込む。速度より精度を優先する。
 
 ## 処理の流れ（日→ネ）
 1. `JaNormalizer` — NFKC、話し言葉のフィラー除去（「あの人」は残す）、漢数字→数字（三時半→3時30分）、文末補完
@@ -24,10 +24,13 @@ Python 移植（`tools/eval/metrics.py` の `validate`）は CI で Java と判�
 アプリ内部ストレージ `files/jane_glossary.tsv` に `日本語<TAB>ネパール語` を1行ずつ。`#` 始まりはコメント。
 
 ## テスト
+リポジトリの先頭で動かす。表（`resources/jane/*.tsv`）も要るので、先に写す。
 ```
-javac -encoding UTF-8 -d out app/src/main/java/nie/translator/rtranslator/jane/*.java app/src/main/java/nie/translator/rtranslator/jane/ir/*.java app/src/test/java/nie/translator/rtranslator/jane/JaNeLibraryTest.java
-java -Dstdout.encoding=UTF-8 -cp out nie.translator.rtranslator.jane.JaNeLibraryTest
+mkdir -p /tmp/jane && cp -r app/src/main/resources/. /tmp/jane/
+javac -encoding UTF-8 -d /tmp/jane app/src/main/java/nie/translator/rtranslator/jane/*.java app/src/main/java/nie/translator/rtranslator/jane/ir/*.java app/src/main/java/nie/translator/rtranslator/jane/text/*.java app/src/test/java/nie/translator/rtranslator/jane/JaNeLibraryTest.java
+java -Dstdout.encoding=UTF-8 -cp /tmp/jane nie.translator.rtranslator.jane.JaNeLibraryTest
 ```
+これは `jane` の試験の 1 つだけ。全部は CI（`.github/workflows/release-build.yml` の「Pure-Java tests」）と同じ手順で動かす。
 
 ## 精度の主張について
 「市販ソフト以上」かどうかは、同じテスト文で比較・計測するまで主張しない。実機では Logcat タグ `jane` に候補ごとの点数が出る。

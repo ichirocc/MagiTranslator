@@ -58,10 +58,12 @@ object GeminiJaAsr {
     @JvmStatic
     fun enabled(context: Context): Boolean = enabled(context, "ja")
 
-    /** [lang]: a bare code ("ja", "vi"); false for a language without Gemini recognition */
+    /** [lang]: a bare code ("ja", "vi"); false for a language without Gemini recognition, and for Vietnamese once VietASR
+     *  hears it: Gemini's answer is taken before VietASR is asked, so the downloaded model would never be used */
     @JvmStatic
     fun enabled(context: Context, lang: String?): Boolean {
         val l = LANGS[lang] ?: return false
+        if (l.code == "vi" && VietAsr.enabled(context)) return false
         return !resting(l)   //magi.179: resting after failures in a row (or not loaded)
                 && androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getBoolean(l.key, l.on)
     }

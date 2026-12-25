@@ -29,6 +29,8 @@ public class TextPartsTest {
         eq(TextParts.several(TextParts.nepali("ज्वरो छैन। 140/90।")), false, "one sentence and a number");
         eq(TextParts.several(TextParts.nepali("ज्वरो छैन। ठीक छ।")), true, "two sentences");
         eq(show(TextParts.nepali(null)) + show(TextParts.nepali(" \n ")), "", "nothing");
+        eq(show(TextParts.lines("記録\n10:圓 入浴\n17:0口~18:00 夕食\n10:圓 128/76\n10:00 入浴")),
+                "<記録>/=10:圓= <入浴>/=17:0口~18:00= <夕食>/=10:圓= =128/76=/<10:00 入浴>", "a misread time is copied, the words after it on the line are translated");
         eq(show(TextParts.lines("申し送り\n\n03-1234\n入浴は中止です。明日です。")), "<申し送り>/=03-1234=/<入浴は中止です。明日です。>", "a photo goes by line");
         if (failed > 0) throw new AssertionError(failed + " failed");
     }

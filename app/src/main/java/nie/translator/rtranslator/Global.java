@@ -201,7 +201,8 @@ public class Global extends Application {
             nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.init(this);
             nie.translator.rtranslator.voice_translation.neural_networks.voice.AiCoreGate.init(this);   //magi.229: power save state
             if (sp.getBoolean("geminiJaAsr", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare();
-            if (sp.getBoolean("geminiViAsr", true))   //on by default, as in preferences_advanced.xml
+            if (sp.getBoolean("geminiViAsr", true)   //on by default, as in preferences_advanced.xml
+                    && nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.enabled(this, "vi"))   //not loaded when VietASR hears Vietnamese
                 nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare("vi");
             if (sp.getBoolean("androidJaAsr", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.AndroidJaAsr.prepare(this);   //magi.183: ja-JP on the device
             if (sp.getBoolean("nanoJaNe", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.prepare();
