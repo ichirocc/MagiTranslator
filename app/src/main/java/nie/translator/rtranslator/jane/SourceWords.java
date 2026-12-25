@@ -162,7 +162,28 @@ final class SourceWords {
     private static final String HEAD_NE = "(?<=^|[।.!?,]\\s?)", HOW_LONG = "(?:(?:एक|दुई|तीन|चार|पाँच|छ|सात|आठ|नौ|दश|धेरै|निकै|केही|[0-9]+)\\s+(?:दिन|हप्ता|महिना|वर्ष|बर्ष|साल|घण्टा|समय)|लामो\\s+समय)",
             // नआएको, आउनु नभएको: has not come; not नाचेको (danced), नुहाएको (bathed), नजिकिएको
             NOT_YET = "(?!(?:हामी\\s+|हाम्रो\\s+)?भेट(?:घाट)?\\s+न)((?:(?!" + START + "न)[^\\s।.!?,]+\\s+){0,4}?)(?:([^\\s।.!?,]+नु)\\s+न(?=भएको)|न)(?![\\u093A-\\u094D\\u0901-\\u0903]|भेटेको|जिकि)([^\\s।.!?,]*(?:एको|ेको))";
+    /** the end of a word, not in a question: फर्सी खाऊ कि? asks whether to eat it */
+    private static final String ASKED = END + "(?!\\s*(?:कि|\\?))";
     private static final Object[][] NE = {
+            // पानी खाऊ, हात धोऊ है: drink it, said to a close person; read as "let us" (飲みましょう) or as "give me" (お水をください).
+            // In the polite form it is read as the request it is; JaTone gives the tone back
+            {Patterns.of(START + "खाऊ" + ASKED), "खानुहोस्"}, {Patterns.of(START + "पिऊ" + ASKED), "पिउनुहोस्"},
+            {Patterns.of(START + "लेऊ" + ASKED), "लिनुहोस्"}, {Patterns.of(START + "धोऊ" + ASKED), "धुनुहोस्"},
+            {Patterns.of(START + "(बस|गर|सुत|उठ|राख|खोल|हेर|भन)(?=\\s+(?:है|न)\\s*(?:[।!]|$))"), "$1\u094Dनुहोस्"},
+            {Patterns.of(START + "पर्ख(?=\\s+(?:है|न)\\s*(?:[।!]|$))"), "पर्खनुहोस्"},
+            // पानी खान मन छ के, मैले खाएँ के: के at the end only stresses it; read as a question (飲みたいですか, 何を食べたのですか)
+            {Patterns.of("(?<=\\sमन\\s?(?:छ|छैन)|थाहा\\s?(?:छ|छैन)|(?:एको|ेको|िरहेको)\\s?(?:छ|छैन)|\\sलाग्यो|\\sदुख्यो|\\sछु|\\sछैनँ|[ेाि]ँ|एँ|इनँ)\\s+के(?=\\s*(?:[।!]|$))"), ""},
+            // थकाइले मरेँ: very tired, nobody died
+            {Patterns.of("(?<=^|[।!?,]\\s?)(?:म\\s+(?:त\\s+)?)?थकाइले\\s+मर(?:ेँ|ें|ियो|िसकेँ)" + END), "म धेरै थाकेँ"},
+            {Patterns.of("(?<=^|[।!?,]\\s?)(?:म\\s+(?:त\\s+)?)?(भोक|निद्रा|तिर्खा)ले\\s+मर(?:ेँ|ें|ियो|िसकेँ)" + END), "मलाई धेरै $1 लाग्यो"},
+            {Patterns.of("(?<=^|[।!?,]\\s?)(?:म\\s+(?:त\\s+)?)?(गर्मी|जाडो)ले\\s+मर(?:ेँ|ें|ियो|िसकेँ)" + END), "मलाई धेरै $1 भयो"},
+            // सातो गयो, होसै उड्यो: I was scared stiff; read as "went in July", as fainting
+            {Patterns.of("(?<=^|[।!?,]\\s?)(?:मेरो\\s+)?(?:त\\s+)?(?:सातो|सातै|होसै|होस\\s+नै)\\s+(?:गयो|उड्यो)" + END), "म त झस्किएँ"},
+            {Patterns.of("(?<=^|[।!?]\\s?)(?:आ[त]?्?थु|अत्थु)(?=\\s*[,!।])"), "ऐया, तातो"},
+            // धन्न केही भएन: luckily; read as "thank you"
+            {Patterns.of("(?<=^|[।!?,]\\s?)धन्न(?=\\s)"), "भाग्यवश"},
+            // बिचरी हजुरआमा: the poor thing; read as a grandmother without money
+            {Patterns.of("(?<=^|[।!?,]\\s?)बिचर[ाीो]\\s+(" + LETTER + "+)(?=\\s*(?:[।!]|$))"), "$1 बिचरा"},
             // फोन बज्यो। उठाउनुहोस्: answer it; read as "wake him up"
             {Patterns.of("(" + START + "फोन\\s+(?:बज्यो|आयो|(?:बजिरहेको|आइरहेको|आएको)\\s?छ)[।,]?\\s+)(?=उठा(?:उ|इ|ऊ))"), "$1फोन "},
             // होस गर्नुहोस्: be careful; read as どうぞ or 意識を戻してください. विचार गरेर हिँड्नुहोस्: with care, not "think and walk"
@@ -257,6 +278,19 @@ final class SourceWords {
     /** a word before đâu that makes it "where": đi đâu, ở đâu, để đâu */
     private static final String WHERE_TO = "đi|ở|về|đến|tới|từ|chỗ|nơi|ra|vào|lên|xuống|qua|sang|để|nằm|ngồi|bên|phía|đằng|hướng|chạy|đặt|cất|bỏ|mua|lấy|học|sống|treo|rơi";
     private static final Object[][] VI = {
+            // hết hồn, hú hồn: startled, a narrow escape; read as "wonderful", "I am out of breath"
+            {words("(?<=(?<!\\p{L})làm )(tôi|em|tớ|mình|cháu|con) (?:hết hồn|giật cả mình)(?: luôn)?" + W), "$1 giật mình"},
+            {words(B + "(?<!sợ )hết (?:cả )?hồn(?: (?:luôn|à|hà|vậy))?" + W + "(?! (?:nhiên|sức))"), "giật cả mình"},
+            {words(OPEN + "hú (?:hồn|vía)(?=\\s*(?:[.!]|$))"), "may quá"},
+            // đau quá trời luôn, đau quá đi: it hurts a lot; read as "hurts all over, always" and as somebody else's pain
+            {words(B + "đau quá (?:đi mất|đi thôi|đi|trời luôn|trời ơi|trời|luôn)" + CLOSE), "đau quá"},
+            {words(B + "sợ muốn chết" + CLOSE), "sợ quá"},
+            {words(OPEN + "mừng quá(?: đi| trời)?" + CLOSE), "tôi mừng quá"},
+            {words(OPEN + "tội (bà|ông|cụ|bác|cô|chú) quá" + CLOSE), "thương $1 quá"},
+            {words(OPEN + "chết cha(?=\\s*[,.!])"), "chết rồi"},
+            {words(OPEN + "đỉnh quá" + CLOSE), "tuyệt quá"}, {words(OPEN + "kinh quá" + CLOSE), "kinh khủng quá"},
+            // mình uống nước đi, mình đi dạo không?: let us; read as "I drink", as "may I have"
+            {words(OPEN + "mình(?= (?:" + TOGETHER + "|về|bắt đầu|nghỉ|đi" + W + ")(?![^.!?,]*\\s(?:trước|giúp|cho|lại|đã|được|có|đang|sắp|phải)" + W + ")[^.!?,]*\\s(?:đi" + CLOSE + "|không\\s*\\?))"), "chúng ta"},
             // bà có đau đâu, tôi có biết đâu, tôi có muốn đi viện đâu, tôi có cầm được đâu: it is not so; read as a question (どこか痛いですか) or as yes
             // Not after a denial (không phải là có đau đâu), nor where a thing was put (có nhớ để kính đâu).
             // (病院に行きたいです). As không ... đâu it is read right. Not a question (có đau ở đâu không?, có đi đâu?), nor có gì đâu (never mind)

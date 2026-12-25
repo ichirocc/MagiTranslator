@@ -44,6 +44,7 @@ public final class FlagDefaults {
             "jaPhrases", "fixedTerms",   //magi.432: merged on by default (PR #141); the button sets them back to on
             "parakeetNe", "parakeetNeFirstDual", "vietAsr", "vietAsrFirstDual",
             "neRequests", "viWords",   //magi.435: always-on rewrites given a switch, on by default
+            "jaTone",   //the tone of the Nepali / Vietnamese carried into the Japanese, on by default
             "photoOrder",   //the order a photo is read in, on by default since magi.474
             "photoOverlay",   //the translation drawn back onto the photo, off by default
     };
