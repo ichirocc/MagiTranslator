@@ -16,11 +16,12 @@ public final class FlagDefaults {
     private FlagDefaults() {}
 
     /**
-     * magi.416: the settings are four files (one per screen, SettingsFragment.xmlOf). The defaults are applied from
+     * magi.416: the settings are four files (five since the 12-25 trial screen) (one per screen, SettingsFragment.xmlOf). The defaults are applied from
      * every one of them; SettingsScreensTest checks that each res/xml/preferences*.xml is listed here.
      */
     public static final int[] XML = {
             R.xml.preferences, R.xml.preferences_words, R.xml.preferences_display, R.xml.preferences_advanced,
+            R.xml.preferences_trials,
     };
 
     /**
@@ -30,21 +31,16 @@ public final class FlagDefaults {
      */
     public static final String[] KEYS = {
             //magi.414: on by default (the owner's instruction); the button sets them back to on
-            "instantRow", "instantRowText", "plamoViDraft",
-            //magi.378 (desk check of the A/B): the switches added since magi.221 were not reset, though the button says
-            //the recognition and translation switches go back to their defaults (an evaluation after it kept them on)
-            "asrContextTerms", "jaTransferContext", "plamoBusyLastTurn", "plamoTightJaCap",
-            "plamoShortHistory", "parakeetSoundTerms", "parakeetSentenceTerms", "parakeetCtcCheck", "gateDenoised", "sceneControl", "asrTopicTerms", "parakeetFirstDual", "dualGuard", "latencyGuards", "speculateAsr", "speculateStabilityLog",
-            "micBeamform",
-            "abCompareAsr", "abCompareTranslation", "abCompareMic", "dualCutInput", "geminiViAsr",
-            "nanoJaNe", "jaFixDraft", "nanoJaVi",
-            "cpuCores", "cpuThreads", "cpuDecoderThreads", "cpuThreadBudget", "countingFix", "numberRepair",
-            "jaBelowZero", "plamoBusyNoExamples", "voiceQueueDropStale", "ctcDigitFill",
-            "plamoOneExample", "parakeetValidLength", "ctcOneCharTail", "capPartJoin",   //magi.428
+            "instantRow", "instantRowText",
+            //12-25 settings review: the switches of the trial screen (preferences_trials.xml)
+            "micBeamform", "gateDenoised", "parakeetCtcCheck", "ctcDigitFill", "ctcOneCharTail", "countingFix",
+            "parakeetValidLength", "capPartJoin", "speculateAsr", "latencyGuards", "dualGuard", "asrContextTerms",
+            "asrTopicTerms", "voiceQueueDropStale",
+            "numberRepair", "jaBelowZero", "plamoBusyNoExamples", "plamoBusyLastTurn", "plamoShortHistory",
+            "plamoTightJaCap", "cpuThreadBudget",
+            //Gemini on the device (AICore)
+            "geminiViAsr", "nanoJaNe", "nanoJaVi",
             "userGlossary",   //the user's own word table, on by default (nothing happens while it is empty)
-            "jaPhrases", "fixedTerms",   //magi.432: merged on by default (PR #141); the button sets them back to on
-            "parakeetNe", "parakeetNeFirstDual", "vietAsr", "vietAsrFirstDual",
-            "neRequests", "viWords",   //magi.435: always-on rewrites given a switch, on by default
             "photoOrder",   //the order a photo is read in, on by default since magi.474
             "photoOverlay",   //the translation drawn back onto the photo, off by default
     };

@@ -45,14 +45,16 @@ object NanoJaVi {
         "あなたは日本の介護施設の通訳です。次のベトナム語（ベトナム人の介護職員または利用者の発話）を、自然で丁寧な日本語に翻訳してください。" +
         "書かれていることだけを訳し、付け足さないでください。訳文だけを1行で出力し、説明・ベトナム語・ローマ字は出さないでください。\nベトナム語: "
 
-    /** the head, then "名前: 古田=Furuta" when registered names are in the sentence, then the sentence (magi.165) */
-    internal fun prompt(text: String, jaVi: Boolean, names: List<NanoViNames.Name>): String {
+    /** the head, then "名前: 古田=Furuta" when registered names are in the sentence, "用語: ..." when words of it are
+     *  known to be misread, then the sentence (magi.165) */
+    internal fun prompt(text: String, jaVi: Boolean, names: List<NanoViNames.Name>, terms: String = ""): String {
         val head = if (jaVi) HEAD_JA_VI else HEAD_VI_JA
-        if (names.isEmpty()) return head + text
+        if (names.isEmpty() && terms.isEmpty()) return head + text
         val label = if (jaVi) "\n日本語: " else "\nベトナム語: "
         val cut = head.lastIndexOf(label)
-        val rule = if (jaVi) "人名・地名・料理名は「名前」の表記をそのまま使ってください。" else "人名・地名・料理名は「名前」の日本語表記を使ってください。"
-        return head.substring(0, cut) + rule + "\n" + NanoViNames.promptLine(names, jaVi) + label.substring(1) + text
+        val rule = if (names.isEmpty()) "" else if (jaVi) "人名・地名・料理名は「名前」の表記をそのまま使ってください。" else "人名・地名・料理名は「名前」の日本語表記を使ってください。"
+        return head.substring(0, cut) + rule + (if (terms.isEmpty()) "" else NanoViTerms.RULE) + "\n" +
+            NanoViNames.promptLine(names, jaVi) + terms + label.substring(1) + text
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -158,11 +160,12 @@ object NanoJaVi {
     /** Starts translating [text] ([from]/[to]: "ja"/"vi" either way). Null when not ready or not this pair; the
      *  future gives null when HY-MT should translate. */
     @JvmStatic
-    fun start(text: String, from: String, to: String): java.util.concurrent.Future<String?>? = start(text, from, to, "")
+    fun start(text: String, from: String, to: String): java.util.concurrent.Future<String?>? = start(text, emptyList(), from, to, "")
 
-    /** [names]: Settings "names" (recognitionNameHints); the ones in [text] go to Nano with their romaji (magi.165) */
+    /** [text]: as the translator rewrote it for the models, [terms]: its words with their translation (both as PLaMo
+     *  gets them). [names]: Settings "names" (recognitionNameHints); the ones in [text] go to Nano with their romaji (magi.165) */
     @JvmStatic
-    fun start(text: String, from: String, to: String, names: String?): java.util.concurrent.Future<String?>? {
+    fun start(text: String, terms: List<Array<String>>, from: String, to: String, names: String?): java.util.concurrent.Future<String?>? {
         val jaVi = from == "ja" && to == "vi"
         if (!jaVi && !(from == "vi" && to == "ja")) return null
         if (model == null) { Log.i(TAG, "skipped: not ready"); prepare(); return null }
@@ -172,14 +175,15 @@ object NanoJaVi {
         if (text.isBlank()) return null
         val found = NanoViNames.found(text, names ?: "", jaVi)
         val hints = NanoViNames.builtIn(text, jaVi, found)   //magi.207: Vietnamese names, places, dishes (not checked)
+        val termLine = NanoViTerms.line(terms, found + hints, jaVi)
         val submitted = System.nanoTime()
-        return lane.submit(java.util.concurrent.Callable { translate(text, jaVi, found, hints, submitted) })
+        return lane.submit(java.util.concurrent.Callable { translate(text, jaVi, found, hints, termLine, submitted) })
     }
 
     @JvmStatic
     fun timeoutMs(): Long = TIMEOUT_MS
 
-    private fun translate(text: String, jaVi: Boolean, names: List<NanoViNames.Name>, hints: List<NanoViNames.Name> = emptyList(),
+    private fun translate(text: String, jaVi: Boolean, names: List<NanoViNames.Name>, hints: List<NanoViNames.Name> = emptyList(), terms: String = "",
                           submitted: Long = System.nanoTime()): String? {
         //desk review magi.170: the translator waits TIMEOUT_MS + 500 from the start, the gate's wait included
         val waited = AiCoreGate.beforeNano("nano-javi")
@@ -198,7 +202,7 @@ object NanoJaVi {
         var limitHit = false
         val out: String? = try {
             val call = scope.async {
-                m.generateContent(generateContentRequest(TextPart(prompt(text, jaVi, names + hints))) {
+                m.generateContent(generateContentRequest(TextPart(prompt(text, jaVi, names + hints, terms))) {
                     temperature = 0f; topK = 1; candidateCount = 1; maxOutputTokens = outTokens
                 }).candidates.firstOrNull()?.text
             }
@@ -224,7 +228,7 @@ object NanoJaVi {
         val res = NanoViCheck.clean(out)
         var verdict = if (jaVi) NanoViCheck.checkJaToVi(text, res) else NanoViCheck.checkViToJa(text, res)
         if (verdict == "ok") NanoViNames.missing(names, res, jaVi)?.let { verdict = it }   //a registered name must be kept
-        Log.i(TAG, "$pair $verdict in $ms ms (${names.size} names, ${text.length} -> ${res.length} chars): ${PrivacyLog.text(text)} -> ${PrivacyLog.text(res)}")
+        Log.i(TAG, "$pair $verdict in $ms ms (${names.size} names, ${NanoViTerms.count(terms)} terms, ${text.length} -> ${res.length} chars): ${PrivacyLog.text(text)} -> ${PrivacyLog.text(res)}")
         Log.i("metrics", "nano_javi pair=$pair ms=$ms in_chars=${text.length} out_chars=${res.length} verdict=${verdict.substringBefore(' ')}")
         return if (verdict == "ok") res else null
     }

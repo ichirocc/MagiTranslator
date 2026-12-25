@@ -16,10 +16,11 @@
     *-->
 
 
-<!-- magi.416: "more settings": the trial switches by purpose, the logs, the data. The first group holds the
-     switches the device measurements (docs/REMAINING.md H1-H6) flip together, with the log viewer and the reset.
-     android:dependency targets are all in this file; androidx never registers them for this fragment
-     (own list), SettingsFragment.applyDependencies does the greying. -->
+<!-- magi.416: "more settings": the switches used day to day, the logs, the data. android:dependency targets are all in
+     the same file; androidx never registers them for this fragment (own list), SettingsFragment.applyDependencies does
+     the greying.
+     12-25 settings review (owner's card): the measured switches are held by AdoptedFlags (no row), the switches not yet
+     measured are on their own screen (preferences_trials.xml, "openTrials"). Gemini here runs on the device (AICore). -->
 <androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
 
     <androidx.preference.Preference
@@ -30,195 +31,14 @@
         app:iconSpaceReserved="false" />
 
     <androidx.preference.PreferenceCategory
-        android:title="@string/settings_section_measure"
+        android:title="@string/settings_section_gemini"
         android:layout="@layout/preference_category_magi"
         app:iconSpaceReserved="false">
         <androidx.preference.Preference
-            android:key="showLog"
-            android:title="@string/preference_title_show_log"
-            android:summary="@string/preference_description_show_log"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="parakeetFirstDual"
-            android:defaultValue="false"
-            android:title="@string/preference_title_parakeet_first_dual"
-            android:summary="@string/preference_description_parakeet_first_dual"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="parakeetNeFirstDual"
-            android:defaultValue="true"
-            android:dependency="parakeetNe"
-            android:title="@string/preference_title_parakeet_ne_first_dual"
-            android:summary="@string/preference_description_parakeet_ne_first_dual"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="vietAsrFirstDual"
-            android:defaultValue="true"
-            android:dependency="vietAsr"
-            android:title="@string/preference_title_viet_asr_first_dual"
-            android:summary="@string/preference_description_viet_asr_first_dual"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="speculateAsr"
-            android:defaultValue="false"
-            android:dependency="parakeetFirstDual"
-            android:title="@string/preference_title_speculate_asr"
-            android:summary="@string/preference_description_speculate_asr"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="speculateStabilityLog"
-            android:defaultValue="false"
-            android:dependency="speculateAsr"
-            android:title="@string/preference_title_speculate_stability_log"
-            android:summary="@string/preference_description_speculate_stability_log"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="latencyGuards"
-            android:defaultValue="false"
-            android:title="@string/preference_title_latency_guards"
-            android:summary="@string/preference_description_latency_guards"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="dualGuard"
-            android:defaultValue="false"
-            android:title="@string/preference_title_dual_guard"
-            android:summary="@string/preference_description_dual_guard"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="abCompareAsr"
-            android:defaultValue="false"
-            android:title="@string/preference_title_ab_compare_asr"
-            android:summary="@string/preference_description_ab_compare_asr"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="abCompareTranslation"
-            android:defaultValue="false"
-            android:title="@string/preference_title_ab_compare_translation"
-            android:summary="@string/preference_description_ab_compare_translation"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="abCompareMic"
-            android:defaultValue="false"
-            android:title="@string/preference_title_ab_compare_mic"
-            android:summary="@string/preference_description_ab_compare_mic"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.Preference
-            android:key="resetFlags"
-            android:title="@string/preference_title_reset_flags"
-            android:summary="@string/preference_description_reset_flags"
-            app:iconSpaceReserved="false" />
-    </androidx.preference.PreferenceCategory>
-
-    <androidx.preference.PreferenceCategory
-        android:title="@string/settings_section_hearing"
-        android:layout="@layout/preference_category_magi"
-        app:iconSpaceReserved="false">
-        <androidx.preference.SwitchPreference
-            android:key="micBeamform"
-            android:defaultValue="false"
-            android:title="@string/preference_title_mic_beamform"
-            android:summary="@string/preference_description_mic_beamform"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="gateDenoised"
-            android:defaultValue="false"
-            android:title="@string/preference_title_gate_denoised"
-            android:summary="@string/preference_description_gate_denoised"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="sceneControl"
-            android:defaultValue="false"
-            android:title="@string/preference_title_scene_control"
-            android:summary="@string/preference_description_scene_control"
-            app:iconSpaceReserved="false" />
-        <nie.translator.rtranslator.settings.SeekBarPreference
-            android:key="PrevVoiceDurationSetting"
-            android:layout="@layout/preference_seekbar"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="asrContextTerms"
-            android:defaultValue="false"
-            android:title="@string/preference_title_asr_context_terms"
-            android:summary="@string/preference_description_asr_context_terms"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="asrTopicTerms"
-            android:defaultValue="false"
-            android:title="@string/preference_title_asr_topic_terms"
-            android:summary="@string/preference_description_asr_topic_terms"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="jaTransferContext"
-            android:defaultValue="true"
-            android:title="@string/preference_title_ja_transfer_context"
-            android:summary="@string/preference_description_ja_transfer_context"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="parakeetSoundTerms"
-            android:defaultValue="true"
-            android:title="@string/preference_title_parakeet_sound_terms"
-            android:summary="@string/preference_description_parakeet_sound_terms"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="parakeetSentenceTerms"
-            android:defaultValue="true"
-            android:dependency="parakeetSoundTerms"
-            android:title="@string/preference_title_parakeet_sentence_terms"
-            android:summary="@string/preference_description_parakeet_sentence_terms"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="parakeetCtcCheck"
-            android:defaultValue="false"
-            android:title="@string/preference_title_parakeet_ctc_check"
-            android:summary="@string/preference_description_parakeet_ctc_check"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="ctcDigitFill"
-            android:defaultValue="false"
-            android:title="@string/preference_title_ctc_digit_fill"
-            android:summary="@string/preference_description_ctc_digit_fill"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="countingFix"
-            android:defaultValue="false"
-            android:title="@string/preference_title_counting_fix"
-            android:summary="@string/preference_description_counting_fix"
-            app:iconSpaceReserved="false" />
-    </androidx.preference.PreferenceCategory>
-
-    <androidx.preference.PreferenceCategory
-        android:title="@string/settings_section_vi"
-        android:layout="@layout/preference_category_magi"
-        app:iconSpaceReserved="false">
-        <androidx.preference.SwitchPreference
-            android:key="vietAsr"
-            android:defaultValue="true"
-            android:title="@string/preference_title_viet_asr"
-            android:summary="@string/preference_description_viet_asr"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="geminiViAsr"
-            android:defaultValue="true"
-            android:title="@string/preference_title_gemini_vi_asr"
-            android:summary="@string/preference_description_gemini_vi_asr"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="plamoViDraft"
-            android:defaultValue="true"
-            android:title="@string/preference_title_plamo_vi_draft"
-            android:summary="@string/preference_description_plamo_vi_draft"
-            app:iconSpaceReserved="false" />
-    </androidx.preference.PreferenceCategory>
-
-    <androidx.preference.PreferenceCategory
-        android:title="@string/settings_section_ne"
-        android:layout="@layout/preference_category_magi"
-        app:iconSpaceReserved="false">
-        <androidx.preference.SwitchPreference
-            android:key="parakeetNe"
-            android:defaultValue="true"
-            android:title="@string/preference_title_parakeet_ne"
-            android:summary="@string/preference_description_parakeet_ne"
+            android:summary="@string/settings_gemini_note"
+            android:layout="@layout/preference_note"
+            android:selectable="false"
+            android:persistent="false"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="nanoJaNe"
@@ -227,121 +47,27 @@
             android:summary="@string/preference_description_nano_ja_ne"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
-            android:key="jaFixDraft"
-            android:defaultValue="false"
-            android:title="@string/preference_title_ja_fix_draft"
-            android:summary="@string/preference_description_ja_fix_draft"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="dualCutInput"
-            android:defaultValue="false"
-            android:title="@string/preference_title_dual_cut_input"
-            android:summary="@string/preference_description_dual_cut_input"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="numberRepair"
-            android:defaultValue="false"
-            android:title="@string/preference_title_number_repair"
-            android:summary="@string/preference_description_number_repair"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="jaBelowZero"
-            android:defaultValue="false"
-            android:title="@string/preference_title_ja_below_zero"
-            android:summary="@string/preference_description_ja_below_zero"
-            app:iconSpaceReserved="false" />
-        <!-- //magi.432: merged always-on (PR #141); on by default, now switchable -->
-        <androidx.preference.SwitchPreference
-            android:key="jaPhrases"
+            android:key="geminiViAsr"
             android:defaultValue="true"
-            android:title="@string/preference_title_ja_phrases"
-            android:summary="@string/preference_description_ja_phrases"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="fixedTerms"
-            android:defaultValue="true"
-            android:title="@string/preference_title_fixed_terms"
-            android:summary="@string/preference_description_fixed_terms"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="userGlossary"
-            android:defaultValue="true"
-            android:title="@string/preference_title_user_glossary"
-            android:summary="@string/preference_description_user_glossary"
-            app:iconSpaceReserved="false" />
-        <!-- //magi.435: always-on rewrites; on by default, now switchable -->
-        <androidx.preference.SwitchPreference
-            android:key="neRequests"
-            android:defaultValue="true"
-            android:title="@string/preference_title_ne_requests"
-            android:summary="@string/preference_description_ne_requests"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="viWords"
-            android:defaultValue="true"
-            android:title="@string/preference_title_vi_words"
-            android:summary="@string/preference_description_vi_words"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="plamoBusyNoExamples"
-            android:defaultValue="false"
-            android:title="@string/preference_title_plamo_busy_no_examples"
-            android:summary="@string/preference_description_plamo_busy_no_examples"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="voiceQueueDropStale"
-            android:defaultValue="false"
-            android:title="@string/preference_title_voice_queue_drop_stale"
-            android:summary="@string/preference_description_voice_queue_drop_stale"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="plamoOneExample"
-            android:defaultValue="false"
-            android:title="@string/preference_title_plamo_one_example"
-            android:summary="@string/preference_description_plamo_one_example"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="parakeetValidLength"
-            android:defaultValue="false"
-            android:title="@string/preference_title_parakeet_valid_length"
-            android:summary="@string/preference_description_parakeet_valid_length"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="ctcOneCharTail"
-            android:defaultValue="false"
-            android:title="@string/preference_title_ctc_one_char_tail"
-            android:summary="@string/preference_description_ctc_one_char_tail"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="capPartJoin"
-            android:defaultValue="false"
-            android:title="@string/preference_title_cap_part_join"
-            android:summary="@string/preference_description_cap_part_join"
+            android:title="@string/preference_title_gemini_vi_asr"
+            android:summary="@string/preference_description_gemini_vi_asr"
             app:iconSpaceReserved="false" />
     </androidx.preference.PreferenceCategory>
 
     <androidx.preference.PreferenceCategory
-        android:title="@string/settings_section_translation"
+        android:title="@string/settings_section_hearing"
         android:layout="@layout/preference_category_magi"
         app:iconSpaceReserved="false">
-        <androidx.preference.SwitchPreference
-            android:key="plamoBusyLastTurn"
-            android:defaultValue="false"
-            android:title="@string/preference_title_plamo_busy_last_turn"
-            android:summary="@string/preference_description_plamo_busy_last_turn"
+        <nie.translator.rtranslator.settings.SeekBarPreference
+            android:key="PrevVoiceDurationSetting"
+            android:layout="@layout/preference_seekbar"
             app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="plamoShortHistory"
-            android:defaultValue="false"
-            android:title="@string/preference_title_plamo_short_history"
-            android:summary="@string/preference_description_plamo_short_history"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="plamoTightJaCap"
-            android:defaultValue="false"
-            android:title="@string/preference_title_plamo_tight_ja_cap"
-            android:summary="@string/preference_description_plamo_tight_ja_cap"
-            app:iconSpaceReserved="false" />
+    </androidx.preference.PreferenceCategory>
+
+    <androidx.preference.PreferenceCategory
+        android:title="@string/settings_section_photo"
+        android:layout="@layout/preference_category_magi"
+        app:iconSpaceReserved="false">
         <androidx.preference.SwitchPreference
             android:key="photoOrder"
             android:defaultValue="true"
@@ -354,63 +80,17 @@
             android:title="@string/preference_title_photo_overlay"
             android:summary="@string/preference_description_photo_overlay"
             app:iconSpaceReserved="false" />
-        <nie.translator.rtranslator.settings.SeekBarPreference
-            android:key="BeamSizeSetting"
-            android:layout="@layout/preference_seekbar"
-            app:iconSpaceReserved="false" />
-        <nie.translator.rtranslator.settings.SupportLanguagesQuality
-            android:defaultValue="false"
-            android:key="languagesNNQualityLow"
-            android:title="@string/preference_title_languages_quality"
-            android:summary="@string/preference_description_languages_quality"
-            app:iconSpaceReserved="false" />
-    </androidx.preference.PreferenceCategory>
-
-    <androidx.preference.PreferenceCategory
-        android:title="@string/settings_section_cpu"
-        android:layout="@layout/preference_category_magi"
-        app:iconSpaceReserved="false">
-        <androidx.preference.Preference
-            android:key="speedBench"
-            android:title="@string/preference_title_speed_bench"
-            android:summary="@string/preference_description_speed_bench"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="cpuThreadBudget"
-            android:defaultValue="false"
-            android:title="@string/preference_title_cpu_thread_budget"
-            android:summary="@string/preference_description_cpu_thread_budget"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.ListPreference
-            android:key="cpuCores"
-            android:defaultValue="0"
-            android:title="@string/preference_title_cpu_cores"
-            android:entries="@array/cpu_cores_entries"
-            android:entryValues="@array/cpu_cores_values"
-            app:useSimpleSummaryProvider="true"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.ListPreference
-            android:key="cpuThreads"
-            android:defaultValue="0"
-            android:title="@string/preference_title_cpu_threads"
-            android:entries="@array/cpu_threads_entries"
-            android:entryValues="@array/cpu_threads_values"
-            app:useSimpleSummaryProvider="true"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.ListPreference
-            android:key="cpuDecoderThreads"
-            android:defaultValue="0"
-            android:title="@string/preference_title_cpu_decoder_threads"
-            android:entries="@array/cpu_decoder_threads_entries"
-            android:entryValues="@array/cpu_threads_values"
-            app:useSimpleSummaryProvider="true"
-            app:iconSpaceReserved="false" />
     </androidx.preference.PreferenceCategory>
 
     <androidx.preference.PreferenceCategory
         android:title="@string/settings_section_logs"
         android:layout="@layout/preference_category_magi"
         app:iconSpaceReserved="false">
+        <androidx.preference.Preference
+            android:key="showLog"
+            android:title="@string/preference_title_show_log"
+            android:summary="@string/preference_description_show_log"
+            app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="logConversationText"
             android:defaultValue="false"
@@ -428,6 +108,24 @@
             android:defaultValue="false"
             android:title="@string/preference_title_scene_log"
             android:summary="@string/preference_description_scene_log"
+            app:iconSpaceReserved="false" />
+    </androidx.preference.PreferenceCategory>
+
+    <androidx.preference.PreferenceCategory
+        android:title="@string/settings_section_trials"
+        android:layout="@layout/preference_category_magi"
+        app:iconSpaceReserved="false">
+        <androidx.preference.Preference
+            android:key="openTrials"
+            android:title="@string/settings_open_trials"
+            android:summary="@string/settings_open_trials_summary"
+            android:widgetLayout="@layout/preference_widget_chevron"
+            android:persistent="false"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.Preference
+            android:key="resetFlags"
+            android:title="@string/preference_title_reset_flags"
+            android:summary="@string/preference_description_reset_flags"
             app:iconSpaceReserved="false" />
     </androidx.preference.PreferenceCategory>
 
