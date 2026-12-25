@@ -535,6 +535,18 @@ public class FixedExpressionsTest {
             eq(String.valueOf(nie.translator.rtranslator.jane.ir.Traps.careWordSwapped(c[0], c[1])), c[2], "insulin by mouth " + c[1]);
     }
 
+    /** 1日1錠 only when the source speaks of a day */
+    private static void addedDay() {
+        String one = "0.5 mgの錠剤を1日1錠投与してください。", plain = "0.5 mgの錠剤を1錠投与してください。";
+        for (String[] c : new String[][]{
+                {"०.५ mg को चक्की एउटा दिनुहोस्।", one, plain}, {"०.५ mg को चक्की एउटा दिनमा दिनुहोस्।", one, one},
+                {"दिनको २ पटक दिनुहोस्।", "1日2回あげてください。", "1日2回あげてください。"}, {"सधैं एउटा चक्की खानुहोस्।", "毎日1錠飲んでください。", "毎日1錠飲んでください。"},
+                {"बिहान र बेलुका एउटा चक्की दिनुहोस्।", "1日2回、1錠ずつあげてください。", "1日2回、1錠ずつあげてください。"}, {"एउटा चक्की खानुहोस्।", "１日に１錠飲んでください。", "１錠飲んでください。"},
+                {"२१ तारिख एउटा चक्की खानुहोस्।", "21日1錠飲んでください。", "21日1錠飲んでください。"}, {"१ तारिख", "1日です。", "1日です。"},
+                {"Uống 1 viên.", "1日1錠飲んでください。", "1錠飲んでください。"}, {"Uống 1 viên mỗi ngày.", "1日1錠飲んでください。", "1日1錠飲んでください。"}, {"Tối uống 1 viên.", "毎日1錠飲んでください。", "毎日1錠飲んでください。"}})
+            eq(JaNeTranslator.finishJa(c[1], c[0]), JaNeTranslator.finishJa(c[2]), "added day " + c[0]);
+    }
+
     public static void main(String[] args) throws Exception {
         reviewed();
         vietnameseForModel();
@@ -1605,6 +1617,7 @@ public class FixedExpressionsTest {
             eq(hints("ja", p[0], p[1]), p[2], "care ja-" + p[0] + " " + p[1]);
         everydayTalk();
         insulin();
+        addedDay();
         // --- end of the survey ---
         eq(String.valueOf(FixedTerms.check() > 300), "true", "every rule can be read");
         for (String[] p : new String[][]{{"(?<=a\\s+)b", "(?<=a\\s+"}, {"(?<!x|y*)b", "(?<!x|y*"}, {"(?<=a{2,})b", "(?<=a{"}, {"(?<=[*+]\\+a{1,3}+)b+", ""}, {"(?=a+)(?<=\\s)b*", ""}})

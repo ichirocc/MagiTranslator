@@ -603,7 +603,7 @@ public final class JaNeTranslator {
      * names a gendered person (आमा, श्रीमान् ...) or the sentence would become empty.
      */
     static String finishJa(String ja, String sourceNe) {
-        String t = finishJa(ja);
+        String t = AddedDay.without(sourceNe, finishJa(ja));
         // दिदी, / दाइ, at the start calls a colleague, not a sister or a father (it came out as お父さん、)
         if (sourceNe != null && NE_KIN_VOCATIVE.matcher(sourceNe).find()) t = JA_KIN_VOCATIVE.matcher(t).replaceFirst("すみません、");
         if (sourceNe == null || !NE_HONORIFIC_THIRD.matcher(sourceNe).find() || NE_GENDERED_PERSON.matcher(sourceNe).find()) return t;
