@@ -874,7 +874,8 @@ public final class FixedTerms {
     /** {@code terms} and the hints for the fixed expressions and the everyday words ({@link HintWords}) of {@code text};
      *  {@code terms} itself when there is none. */
     public static List<Glossary.Term> add(String src, String tgt, String text, List<Glossary.Term> terms) {
-        return HintWords.add(src, tgt, text, PersonNames.add(src, tgt, text, addFixed(src, tgt, text, HintSkip.filter(src, tgt, text, terms))));
+        return UserGlossary.first(src, tgt, text,   // the user's own words win over every other hint
+                HintWords.add(src, tgt, text, PersonNames.add(src, tgt, text, addFixed(src, tgt, text, HintSkip.filter(src, tgt, text, terms)))));
     }
 
     private static String digits(String s) {
