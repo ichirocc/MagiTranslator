@@ -147,6 +147,9 @@ public class FlagDefaultsTest {
         check(Pattern.compile("android:key=\"geminiViAsr\"\\s+android:defaultValue=\"true\"").matcher(xml).find() && g.contains("getBoolean(\"geminiViAsr\", true)")
                         && read("app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/GeminiJaAsr.kt").contains("KEY_VI, true)"),
                 "geminiViAsr: on also where nothing is stored");
+        //Gemini's answer is taken first, so with that default on VietASR was never asked for a Vietnamese part
+        check(read("app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/GeminiJaAsr.kt").contains("l.code == \"vi\" && VietAsr.enabled(context)"),
+                "geminiViAsr: gives way to VietASR once it is downloaded and on");
 
         if (fail > 0) { System.out.println(fail + " FAILED"); System.exit(1); }
         System.out.println("FlagDefaultsTest: all passed");
