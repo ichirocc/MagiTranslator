@@ -34,7 +34,7 @@ public final class FlagDefaults {
             "instantRow", "instantRowText",
             //12-25 settings review: the switches of the trial screen (preferences_trials.xml)
             "micBeamform", "gateDenoised", "parakeetCtcCheck", "ctcDigitFill", "ctcOneCharTail", "countingFix",
-            "parakeetValidLength", "capPartJoin", "speculateAsr", "latencyGuards", "dualGuard", "asrContextTerms",
+            "parakeetValidLength", "capPartJoin", "speakerSplit", "speculateAsr", "endAtSentence", "latencyGuards", "dualGuard", "asrContextTerms",
             "asrTopicTerms", "voiceQueueDropStale",
             "numberRepair", "jaBelowZero", "plamoBusyNoExamples", "plamoBusyLastTurn", "plamoShortHistory",
             "plamoTightJaCap", "cpuThreadBudget",
@@ -42,6 +42,7 @@ public final class FlagDefaults {
             "geminiViAsr", "nanoJaNe", "nanoJaVi",
             "jaTone",   //the tone of the Nepali / Vietnamese carried into the Japanese, on by default
             "userGlossary",   //the user's own word table, on by default (nothing happens while it is empty)
+            "myWordsSound",
             "photoOrder",   //the order a photo is read in, on by default since magi.474
             "photoOverlay",   //the translation drawn back onto the photo, off by default
     };

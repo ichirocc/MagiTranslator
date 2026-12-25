@@ -148,9 +148,8 @@ impl SentenceTerms {
 
     /// as SoundTerms::repair; `enc`: the encoder's output, `d` numbers for each of the `len` frames
     #[allow(clippy::too_many_arguments)]
-    pub fn repair<'a>(&self, terms: &'a SoundTerms, lp: &[f32], nv: usize, enc: &[f32], d: usize, len: usize, written: &[(usize, usize)], vocab: &[String], keep: impl Iterator<Item = &'a str>) -> (String, Vec<Fix>) {
-        let text = SoundTerms::characters(written, vocab);
-        let part = Part { text: &text, frames: len, heard: self.reader.hear(enc, d, len), sentence: self.usual.sentence(&chars(&text)) };
+    pub fn repair<'a>(&self, terms: &'a SoundTerms, lp: &[f32], nv: usize, enc: &[f32], d: usize, len: usize, text: &[(char, usize)], keep: impl Iterator<Item = &'a str>) -> (String, Vec<Fix>) {
+        let part = Part { text, frames: len, heard: self.reader.hear(enc, d, len), sentence: self.usual.sentence(&chars(text)) };
         let judged: Vec<(Candidate, f32, bool)> = self.places(terms, lp, nv, &part).into_iter().map(|(c, near, by_ear)| {
             let sure = self.base + self.witnesses(terms, &part, &c, near, by_ear).iter().zip(&self.weights).map(|(x, w)| x * w).sum::<f32>();
             (c, sure, by_ear)
@@ -161,10 +160,10 @@ impl SentenceTerms {
             let others = opposite(word(c));
             judged.iter().any(|(d, rival, _)| others.contains(&word(d)) && d.from < c.to && c.from < d.to && *rival > sure - LEAD)
         };
-        let line = |c: &Candidate| if terms.by_sound(&text, c, c.gap.max(LOWEST)).is_some() { AGREED.min(self.line) } else { self.line };
+        let line = |c: &Candidate| if terms.by_sound(text, c, c.gap.max(LOWEST)).is_some() { AGREED.min(self.line) } else { self.line };
         let action = |c: &Candidate| is_action(&chars(&text[..c.from]).into_iter().collect::<String>(), word(c));
-        let found = judged.iter().filter(|(c, sure, _)| *sure >= line(c) && !doubted(c, *sure) && !action(c)).map(|(c, sure, by_ear)| terms.found(&text, *sure, c, *by_ear)).collect();
-        terms.settle(&text, found, keep)
+        let found = judged.iter().filter(|(c, sure, _)| *sure >= line(c) && !doubted(c, *sure) && !action(c)).map(|(c, sure, by_ear)| terms.found(text, *sure, c, *by_ear)).collect();
+        terms.settle(text, found, keep)
     }
 
     /// what could be a term: the characters, how nearly its sounds were said there, whether only the ear found the place
@@ -265,7 +264,7 @@ mod tests {
         let terms = SoundTerms::new("軟便\tナンベン\t\t0\n", everyday, "", &vocab);
         let usual = crate::char_model::tests::singles(&[('軟', -1.0), ('便', -1.0), ('顔', -2.0), ('面', -2.0), ('が', -1.0)]);
         let s = SentenceTerms::new(usual, crate::sound_reader::tests::plain(&SOUNDS), &beside(&[], &[]), rule).unwrap();
-        let (text, fixes) = s.repair(&terms, &lp, nv, &enc, SOUNDS.len() + 1, 4, &[(0, 0), (1, 2), (4, 3)], &vocab, keep.iter().copied());
+        let (text, fixes) = s.repair(&terms, &lp, nv, &enc, SOUNDS.len() + 1, 4, &SoundTerms::characters(&[(0, 0), (1, 2), (4, 3)], &vocab), keep.iter().copied());
         (text, fixes.into_iter().map(|f| (f.from, f.read)).collect())
     }
 
@@ -312,7 +311,7 @@ mod tests {
             let lp = [row(&[(0, 0.0), (2, first), (3, second)]), row(&[(5, 0.0)]), row(&[(1, 0.0), (4, 0.0)]), row(&[(5, 0.0)])].concat();
             let terms = SoundTerms::new(table, "", "", &vocab);
             let s = SentenceTerms::new(crate::char_model::tests::singles(&[]), crate::sound_reader::tests::plain(&SAID), &beside(&[], &[]), &rule(-8.0, &[("gap", 1.0)])).unwrap();
-            s.repair(&terms, &lp, nv, &[0.0; 32], SAID.len() + 1, 4, &[(0, 0), (1, 2)], &vocab, std::iter::empty()).0
+            s.repair(&terms, &lp, nv, &[0.0; 32], SAID.len() + 1, 4, &SoundTerms::characters(&[(0, 0), (1, 2)], &vocab), std::iter::empty()).0
         };
         for (letters, table, one, other) in [
             (["縁", "側", "健", "患", "位"], "健側\tケンガワ\t\t0\n患側\tカンガワ\t\t0\n", "健側", "患側"),

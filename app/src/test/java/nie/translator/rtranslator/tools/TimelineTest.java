@@ -51,6 +51,16 @@ public class TimelineTest {
         List<Timeline.Entry> cut2 = Timeline.take("熱いですよ。", t0 + 64200);
         yes(cut2.size() == 1 && cut2.get(0).speechStart == t0 + 60000, "the part's next sentence: same times");
         yes(Timeline.take("お", t0 + 64300).isEmpty(), "one char: not matched inside a part");
+        // a recording cut where another person speaks: every part has the recording's times, and one answer each
+        float[] talk = new float[10];
+        float[][] parts = {new float[4], new float[6]};
+        Timeline.audio(talk, t0 + 70000, t0 + 75000);
+        Timeline.split(talk, parts);
+        for (float[] p : parts) Timeline.queued(p, t0 + 75400);
+        Timeline.recognised(t0 + 76000, "薬は飲みましたか。");
+        Timeline.recognised(t0 + 77000, "औषधि खाएँ।");
+        yes(Timeline.take("औषधि खाएँ।", t0 + 77100).get(0).speechStart == t0 + 70000
+                && Timeline.take("薬は飲みましたか。", t0 + 77200).get(0).cut == t0 + 75000, "both parts of a cut recording: its times");
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

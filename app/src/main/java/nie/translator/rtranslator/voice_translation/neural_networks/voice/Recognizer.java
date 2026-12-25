@@ -549,7 +549,16 @@ public class Recognizer extends NeuralNetworkApi {
     /** @param unvoiced magi.217: the recorder heard almost no voiced speech in it (BGM singing, knocks): answered in
      *                  turn with nothing, not recognised (no Whisper, no Gemini) */
     public void recognize(final float[] data, int beamSize, final String languageCode1, final String languageCode2, final boolean unvoiced) {
-        final int gen = generation.get();
+        recognize(data, beamSize, languageCode1, languageCode2, unvoiced, generation.get());
+    }
+
+    /** what stop() changes: read when a recording ends, and handed to {@link #recognize} with it when that is called later */
+    public int generation() {
+        return generation.get();
+    }
+
+    /** @param gen the generation the audio belongs to: after a stop() since, it is answered with nothing */
+    public void recognize(final float[] data, int beamSize, final String languageCode1, final String languageCode2, final boolean unvoiced, final int gen) {
         if (enqueueExecutor.isShutdown()) return;   //destroyed: a late chunk from an old reference is dropped
         nie.translator.rtranslator.tools.Timeline.queued(data, System.currentTimeMillis());   //desk check magi.221
         //magi.202: a two-language part with Japanese (the centre mic, ja+ne) is heard by Gemini too, beside Whisper, as
@@ -2051,6 +2060,7 @@ public class Recognizer extends NeuralNetworkApi {
         ParakeetJa.setCtcCheck(ParakeetJa.ctcCheck(global));   //magi.365
         parakeet.setSoundTerms(ParakeetJa.soundTerms(global));
         parakeet.setSentenceTerms(global);
+        parakeet.setMyWords(global);
         //magi.401 (setting cpuThreadBudget): while recognition runs, the translation (also one already generating or one
         //starting meanwhile) is capped to the other half of the performance cores, at its next forward pass; recognition
         //itself takes half only when the translation is generating as it starts (alone it keeps every core)

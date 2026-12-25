@@ -126,7 +126,7 @@ public final class Alternatives {
     private static String finish(String out, String tgt, String source) {
         String t = PlamoPrompt.clean(Normalizer.normalize(out == null ? "" : out, Normalizer.Form.NFC));
         if (t.indexOf('\n') >= 0) return "";
-        return "ja".equals(tgt) ? JaNeTranslator.finishJa(t) : "ne".equals(tgt) ? JaNeTranslator.finishNe(t, source) : t;
+        return "ja".equals(tgt) ? AddedDay.without(source, JaNeTranslator.finishJa(t)) : "ne".equals(tgt) ? JaNeTranslator.finishNe(t, source) : t;
     }
 
     /**

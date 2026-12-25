@@ -92,6 +92,10 @@ public final class ModelSources {
                 "38ec49e1c18e4feb0cad4de13e25c83a866cf56f4a66f22e8ff579d591a69a46"});
         m.put("VietASR_tokens.txt", new String[]{vi + "data/Vietnam_bpe_2000_new/tokens.txt",
                 "f536d03c2e95ebd2930cf0abec88e823bd17d3c1933da7ae6a82db3b80605e15"});
+        //where another person begins to speak (CAM++ of 3D-Speaker, Apache-2.0): the export sherpa-onnx publishes
+        m.put("Speaker_campplus_zh_en.onnx", new String[]{
+                "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx",
+                "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b"});
         DIRECT = Collections.unmodifiableMap(m);
     }
 

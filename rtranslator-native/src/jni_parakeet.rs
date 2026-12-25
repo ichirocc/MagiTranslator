@@ -72,6 +72,22 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     kept as jni::sys::jint
 }
 
+/// the user's own words, put right by their readings (src/my_words.rs); `rows` null or empty: off. Returns the number of
+/// words kept, -1 on an error
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeSetMyWords<'l>(mut env: JNIEnv<'l>, _: JClass, handle: jlong, rows: JString<'l>, guard: JString<'l>) -> jni::sys::jint {
+    let Ok(n) = crate::handles::get_shared::<Native>(handle) else { return -1 };
+    let mut read = |s: &JString| -> String { if s.is_null() { String::new() } else { env.get_string(s).map(|x| x.into()).unwrap_or_default() } };
+    let (rows, guard) = (read(&rows), read(&guard));
+    let words = if rows.is_empty() { None } else {
+        let Ok(m) = catch_unwind(AssertUnwindSafe(|| crate::my_words::MyWords::new(&rows, &guard, &n.p.vocab))) else { return -1 };
+        Some(m).filter(|m| !m.is_empty())
+    };
+    let kept = words.as_ref().map_or(0, |m| m.len());
+    *n.p.mine.write().unwrap_or_else(|e| e.into_inner()) = words.map(std::sync::Arc::new);
+    kept as jni::sys::jint
+}
+
 /// the terms chosen by the sentence as well (src/sentence_repair.rs): resources/jane/asr_sentence_terms.bin, handed over
 /// in pieces so that it is never whole in the Java memory. `piece` null: off; `n` > 0: its first `n` bytes are the next
 /// ones; `n` 0: that was all. Returns 1 when the choice is ready to be used, 0 otherwise
