@@ -41,6 +41,41 @@ pub struct Engine {
     calls: [u64; SLOTS],
     /// per slot: the output vocabulary of its target language (set_vocab), None: the whole vocabulary
     heads: [Option<HeadSubset>; SLOTS],
+    /// set_sampling: other wordings of a translation. None: greedy, as every ordinary translation is
+    draw: Option<Draw>,
+}
+
+/// The state of a sampled generation: softmax temperature and a random number generator (xorshift64*).
+struct Draw { temperature: f32, state: u64 }
+
+impl Draw {
+    fn unit(&mut self) -> f64 {
+        self.state ^= self.state >> 12;
+        self.state ^= self.state << 25;
+        self.state ^= self.state >> 27;
+        (self.state.wrapping_mul(0x2545F4914F6CDD1D) >> 11) as f64 / (1u64 << 53) as f64
+    }
+
+    /// A token drawn from the softmax of `l` at the temperature, among the most likely ones that hold 95% of it (top-p),
+    /// so that a rare token cannot break a word.
+    fn pick(&mut self, l: &[f32]) -> usize {
+        const TOP_P: f64 = 0.95;
+        let max = l[argmax(l)];
+        if !max.is_finite() { return argmax(l); }
+        // tokens more than e^-14 less likely than the best one can never be drawn
+        let mut c: Vec<(usize, f64)> = l.iter().enumerate().filter_map(|(i, &v)| {
+            let d = (v - max) / self.temperature;
+            (d > -14.0).then(|| (i, (d as f64).exp()))
+        }).collect();
+        c.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        let whole: f64 = c.iter().map(|x| x.1).sum();
+        let mut held = 0.0;
+        let mut n = 0;
+        while n < c.len() && held < TOP_P * whole { held += c[n].1; n += 1; }
+        let mut at = self.unit() * held;
+        for x in &c[..n] { at -= x.1; if at < 0.0 { return x.0; } }
+        c[0].0
+    }
 }
 
 /// every this many calls of a slot, generation runs the way not chosen, so its speed stays measured
@@ -72,7 +107,7 @@ impl Engine {
         let kv = model.new_kv(slot_ctx * SLOTS);
         Ok(Engine { model, tok, kv, head: 0, cached: std::array::from_fn(|_| vec![]), slot_ctx, n_batch: slot_ctx, nth: threads.max(1), eog, stats: [0; 5], shifted: 0, draft: 0, draft_stats: [0; 4],
             stores: std::array::from_fn(|_| Default::default()), speed: [[f64::NAN; 2]; SLOTS], calls: [0; SLOTS],
-            heads: std::array::from_fn(|_| None) })
+            heads: std::array::from_fn(|_| None), draw: None })
     }
 
     pub fn is_eog(&self, t: i32) -> bool { self.eog.contains(&t) }
@@ -215,6 +250,12 @@ impl Engine {
         n
     }
 
+    /// The next calls draw their tokens (temperature > 0, the same seed gives the same text) instead of taking the most
+    /// likely one, for other wordings of a sentence; temperature 0 goes back to greedy.
+    pub fn set_sampling(&mut self, temperature: f32, seed: u64) {
+        self.draw = (temperature > 0.0 && temperature.is_finite()).then(|| Draw { temperature, state: seed.wrapping_mul(0x9E3779B97F4A7C15) | 1 });
+    }
+
     /// The output vocabularies the app uses (nativeLoad): only Nepali is restricted. Japanese is not: without CT, mg or
     /// SpO2 the model wrote something else in their place (5 mg -> 500グラム), and with half of the vocabulary left it was
     /// no faster.
@@ -222,7 +263,7 @@ impl Engine {
         self.set_vocab(0, Some("ne"));
     }
 
-    /// Engine::complete: greedy continuation of `prompt` in `slot`. None on error (the slot is dropped).
+    /// Engine::complete: greedy continuation of `prompt` in `slot` (or a drawn one, set_sampling). None on error (the slot is dropped).
     pub fn complete(&mut self, slot: usize, prompt: &str, max_tokens: usize, stops: &[&str], mut on_text: Option<&mut dyn FnMut(&[u8])>, should_stop: Option<&dyn Fn() -> bool>) -> Option<Vec<u8>> {
         if slot >= SLOTS { return None; }
         let toks = self.tok.tokenize(prompt);
@@ -270,8 +311,9 @@ impl Engine {
         let nv = self.model.n_vocab;
         // drafts when they have been faster for this slot (or not measured yet); every PROBE_EVERY-th call the other
         // way, so a device where checking a draft costs more than it saves turns them off by itself
-        self.calls[slot] += 1;
-        let use_drafts = self.draft > 0 && {
+        let drawing = self.draw.is_some();   // a drawn text is not drafted, and its speed not counted
+        if !drawing { self.calls[slot] += 1; }
+        let use_drafts = self.draft > 0 && !drawing && {
             let [plain, drafted] = self.speed[slot];
             let drafts_better = !(plain.is_finite() && drafted.is_finite()) || drafted <= plain;
             if self.calls[slot] % PROBE_EVERY == 0 { !drafts_better } else { drafts_better }
@@ -293,7 +335,7 @@ impl Engine {
         };
         while generated < max_tokens {
             if should_stop.map_or(false, |f| f()) { self.drop_slot(slot); return None; }
-            let t = argmax(lg.as_ref()?) as i32;
+            let t = match self.draw.as_mut() { Some(d) => d.pick(lg.as_ref()?), None => argmax(lg.as_ref()?) } as i32;
             if !emit(self, t, &mut out, &mut shown) { break; }
             let pos = self.cached[slot].len();
             let room = max_tokens - generated - 1;
@@ -331,13 +373,37 @@ impl Engine {
             lg = Some(lgs[i * nv..(i + 1) * nv].to_vec());
         }
         self.stats[2] = generated as i64;
-        if self.draft > 0 && generated >= 8 {
+        if self.draft > 0 && !drawing && generated >= 8 {
             let ms = t1.elapsed().as_secs_f64() * 1000.0 / generated as f64;
             let e = &mut self.speed[slot][usize::from(use_drafts)];
             *e = if e.is_finite() { 0.7 * *e + 0.3 * ms } else { ms };
         }
         self.stats[4] = t1.elapsed().as_micros() as i64;
         Some(out)
+    }
+
+    /// How well `text` follows `prompt`: the mean log probability of its tokens. It tells how
+    /// much of the sentence `text` a translation still holds (the prompt asks for the translation back). None on error.
+    pub fn score(&mut self, slot: usize, prompt: &str, text: &str) -> Option<f32> {
+        if slot >= SLOTS { return None; }
+        let mut toks = self.tok.tokenize(prompt);
+        let n = toks.len();
+        toks.extend(self.tok.tokenize(text));
+        if n == 0 || toks.len() == n || toks.len() > self.slot_ctx.min(N_UBATCH) { return None; }
+        self.drop_slot(slot);
+        let last = toks.len() - 1;
+        let cells = self.find_slot(last)?;
+        let ub: Vec<Tok> = (0..last).map(|i| Tok { id: toks[i], pos: i as i32, seq: slot as i32, cell: cells[i] }).collect();
+        // the whole vocabulary: a restricted slot (set_vocab) could not score a letter outside its set
+        let rows = self.model.forward_head(&ub, &mut self.kv, Self::nth_now(self.nth), toks.len() - n, false, None);
+        self.drop_slot(slot);
+        let mut sum = 0f64;
+        for (r, l) in rows?.chunks(self.model.n_vocab).enumerate() {
+            let max = l[argmax(l)] as f64;
+            let whole: f64 = l.iter().map(|&v| (v as f64 - max).exp()).sum();
+            sum += l[toks[n + r] as usize] as f64 - max - whole.ln();
+        }
+        Some((sum / (toks.len() - n) as f64) as f32)
     }
 
     /// Engine::performance_cores: the cores outside the slowest cluster (cpufreq max), all when alike,
@@ -487,6 +553,35 @@ mod shift_tests {
         // too short a run: nothing
         let toks3: Vec<i32> = [head, kept[..10].to_vec(), vec![1; 40]].concat();
         assert_eq!(find_shift(&cached, &toks3, 10), None);
+    }
+}
+
+#[cfg(test)]
+mod draw_tests {
+    use super::*;
+
+    fn draws(temperature: f32, seed: u64, l: &[f32], n: usize) -> Vec<usize> {
+        let mut d = Draw { temperature, state: seed.wrapping_mul(0x9E3779B97F4A7C15) | 1 };
+        (0..n).map(|_| d.pick(l)).collect()
+    }
+
+    #[test]
+    fn drawn_as_often_as_likely() {
+        let l = [0.0f32, 2.0, 1.0, -30.0, f32::NEG_INFINITY];
+        let got = draws(1.0, 7, &l, 20000);
+        let share = |k: usize| got.iter().filter(|&&x| x == k).count() as f64 / 20000.0;
+        // e^0, e^2, e^1 of their sum; all three are needed to hold 95%
+        assert!((share(1) - 0.665).abs() < 0.02 && (share(2) - 0.245).abs() < 0.02 && (share(0) - 0.090).abs() < 0.02);
+        assert_eq!(share(3) + share(4), 0.0);
+    }
+
+    #[test]
+    fn the_same_seed_gives_the_same_text_and_rare_tokens_are_left_out() {
+        let l = [0.0f32, 5.0, 4.5];
+        assert_eq!(draws(0.8, 3, &l, 200), draws(0.8, 3, &l, 200));
+        assert_ne!(draws(0.8, 3, &l, 200), draws(0.8, 4, &l, 200));
+        assert!(!draws(0.8, 3, &l, 5000).contains(&0));   // outside the 95%
+        assert!(draws(0.01, 3, &l, 200).iter().all(|&x| x == 1));   // nearly greedy
     }
 }
 

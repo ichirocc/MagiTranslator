@@ -957,6 +957,67 @@ public class Translator extends NeuralNetworkApi {
         }
     }
 
+    /**
+     * 代案 (jane.Alternatives), on request: up to three other wordings of a translation, each with its Japanese, by PLaMo
+     * whatever engine wrote the shown one. Takes seconds: {@code found} gets each one as it comes (on this thread). A
+     * translation or a recognition of the app goes first: what was found so far is returned. Not on the main thread.
+     */
+    public java.util.List<nie.translator.rtranslator.jane.Alternatives.Choice> alternatives(String text, String src, String tgt, String shown,
+            java.util.function.BooleanSupplier stop, @Nullable java.util.function.Consumer<nie.translator.rtranslator.jane.Alternatives.Choice> found) {
+        java.util.List<nie.translator.rtranslator.jane.Alternatives.Choice> r = withPlamo(src, tgt, text, stop, (model, read, terms, stopped) ->
+                nie.translator.rtranslator.jane.Alternatives.find(model, src, tgt, read, terms, shown, stopped, found));
+        return r == null ? new java.util.ArrayList<>() : r;
+    }
+
+    /** The sentence written again around a word the user chose ({@code word} of the source is {@code chosen}); null: it did not come out. As {@link #alternatives}. */
+    @Nullable
+    public nie.translator.rtranslator.jane.Alternatives.Choice alternativeWithWord(String text, String src, String tgt, String word, String chosen,
+            java.util.function.BooleanSupplier stop) {
+        return withPlamo(src, tgt, text, stop, (model, read, terms, stopped) ->
+                nie.translator.rtranslator.jane.Alternatives.withWord(model, src, tgt, read, terms, word, chosen));
+    }
+
+    private interface PlamoWork<T> {
+        T run(nie.translator.rtranslator.jane.Alternatives.Model model, String read, java.util.List<nie.translator.rtranslator.jane.Glossary.Term> terms,
+              java.util.function.BooleanSupplier stopped) throws Exception;
+    }
+
+    /** Runs {@code work} with PLaMo between the app's own translations, in the slot without a conversation; null when it could not. */
+    @Nullable
+    private <T> T withPlamo(String src, String tgt, String text, java.util.function.BooleanSupplier stop, PlamoWork<T> work) {
+        if (!"ja".equals(src) && !"ja".equals(tgt) || !speedLock()) return null;
+        try {
+            if (!speedPlamo()) return null;
+            nie.translator.rtranslator.plamo.PlamoEngine engine = plamoEngine;
+            nie.translator.rtranslator.jane.PlamoTranslator pt = plamoTranslator;
+            java.util.function.BooleanSupplier stopped = () -> stop != null && stop.getAsBoolean() || translating.get() > 0
+                    || nie.translator.rtranslator.voice_translation.neural_networks.voice.Recognizer.isActive();
+            String read = nie.translator.rtranslator.jane.Alternatives.read(src, tgt, text);
+            java.util.List<nie.translator.rtranslator.jane.Glossary.Term> terms = jaVi(src, tgt) ? jaViHints(read, src, tgt)
+                    : pt == null ? nie.translator.rtranslator.jane.FixedTerms.add(src, tgt, read, new java.util.ArrayList<>()) : pt.terms(src, read);
+            int slot = nie.translator.rtranslator.jane.PlamoTranslator.SLOT_RETRY;
+            engine.setCancelCheck(stopped);
+            try {
+                return work.run(new nie.translator.rtranslator.jane.Alternatives.Model() {
+                    @Override
+                    public String complete(String prompt, int maxTokens, float temperature, long seed) throws java.io.IOException {
+                        return temperature > 0 ? engine.draw(slot, prompt, maxTokens, temperature, seed, nie.translator.rtranslator.jane.PlamoPrompt.STOPS)
+                                : engine.complete(slot, prompt, maxTokens, nie.translator.rtranslator.jane.PlamoPrompt.STOPS);
+                    }
+                    @Override
+                    public float score(String prompt, String t) throws java.io.IOException { return engine.score(slot, prompt, t); }
+                }, read, terms, stopped);
+            } finally {
+                engine.setCancelCheck(this::currentRequestCancelled);
+            }
+        } catch (Exception | UnsatisfiedLinkError e) {
+            Log.i("alternatives", "not finished: " + e.getClass().getSimpleName());
+            return null;
+        } finally {
+            translationLock.unlock();
+        }
+    }
+
     private volatile boolean preloadJaViTried = false;
 
     /**
