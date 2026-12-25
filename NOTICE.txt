@@ -35,6 +35,12 @@ The optional Vietnamese speech recognition model (VietASR) is zzasdf/viet_iter3_
 (https://huggingface.co/zzasdf/viet_iter3_pseudo_label), a Zipformer transducer licensed under the Apache License 2.0. It is
 not part of this repository or of the app package: the app downloads the publisher's files unchanged.
 
+CAM++ (3D-Speaker)
+The optional model that tells where another person begins to speak is CAM++ of the 3D-Speaker project
+(iic/speech_campplus_sv_zh_en_16k-common_advanced on ModelScope, https://github.com/modelscope/3D-Speaker), licensed under
+the Apache License 2.0, in the ONNX form published by sherpa-onnx (https://github.com/k2-fsa/sherpa-onnx). It is not part of
+this repository or of the app package: the app downloads that file unchanged.
+
 KANJIDIC2
 The readings of the kanji used to put care terms right by their sound (rtranslator-native/data/kanji_yomi.tsv) are
 taken from KANJIDIC2 (https://www.edrdg.org/wiki/index.php/KANJIDIC_Project), the property of the Electronic
@@ -44,7 +50,8 @@ Attribution-ShareAlike 4.0 (CC BY-SA 4.0, https://creativecommons.org/licenses/b
 wordfreq
 The everyday words left alone by that repair (app/src/main/resources/jane/asr_sound_guard.txt) are chosen from the
 Japanese word list of wordfreq by Robyn Speer (https://github.com/rspeer/wordfreq), licensed under
-CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). So are the katakana words left alone by the repair of the
+user's own words (app/src/main/resources/jane/asr_katakana_guard.txt).
 
 RealPersonaChat
 405 more words of the same list (its last part) are words of the everyday conversations of RealPersonaChat by

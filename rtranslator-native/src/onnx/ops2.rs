@@ -578,6 +578,64 @@ mod fast_gelu_tests {
     }
 }
 
+/// BatchNormalization with the learnt mean and variance (inference): (x - mean) / sqrt(var + epsilon) * scale + bias
+fn batch_norm(node: &Node, ins: &[Option<&Tensor>]) -> R {
+    let a = get(ins, 0)?;
+    if node.attr_i("training_mode", 0) != 0 || a.shape.len() < 2 { return Err("BatchNormalization: inference on [N, C, ...] only".into()); }
+    let c = a.shape[1];
+    let p: Vec<&[f32]> = (1..5).map(|i| get(ins, i)?.as_f32()).collect::<Result<_, _>>()?;
+    if p.iter().any(|v| v.len() != c) { return Err("BatchNormalization: channel mismatch".into()); }
+    let eps = node.attr_f("epsilon", 1e-5);
+    let one: usize = a.shape[2..].iter().product();
+    let mut out = a.as_f32()?.to_vec();
+    if one == 0 { return Ok(vec![Tensor::f32(a.shape.clone(), out)]); }
+    super::par::for_rows(&mut out, one, |i, row| {
+        let i = i % c;
+        let k = p[0][i] / (p[3][i] + eps).sqrt();
+        let b = p[1][i] - p[2][i] * k;
+        for v in row { *v = *v * k + b; }
+    });
+    Ok(vec![Tensor::f32(a.shape.clone(), out)])
+}
+
+/// AveragePool over the last axis of [N, C, L] without padding; with ceil_mode the last window may reach over the end,
+/// and only the places that exist are counted
+fn average_pool(node: &Node, ins: &[Option<&Tensor>]) -> R {
+    let a = get(ins, 0)?;
+    let kernel = node.attr_ints("kernel_shape").unwrap_or(&[]);
+    if a.shape.len() != 3 || kernel.len() != 1 || node.attr_ints("pads").is_some_and(|p| p.iter().any(|&v| v != 0)) {
+        return Err("AveragePool: only one axis without padding is supported".into());
+    }
+    let (l, k, s) = (a.shape[2], kernel[0] as usize, node.attr_ints("strides").map_or(1, |v| v[0] as usize));
+    if k == 0 || s == 0 || l == 0 { return Err("AveragePool: nothing to pool".into()); }
+    let room = l.saturating_sub(k);
+    let n = match node.attr_i("ceil_mode", 0) {
+        0 if l < k => return Err("AveragePool: the input is shorter than the kernel".into()),
+        0 => room / s + 1,
+        _ => (room.div_ceil(s) + 1).min(l.div_ceil(s)), // no window begins behind the end
+    };
+    let mut out = Vec::with_capacity(a.shape[0] * a.shape[1] * n);
+    for row in a.as_f32()?.chunks_exact(l) {
+        out.extend((0..n).map(|i| {
+            let w = &row[i * s..(i * s + k).min(l)];
+            w.iter().sum::<f32>() / w.len() as f32
+        }));
+    }
+    Ok(vec![Tensor::f32(vec![a.shape[0], a.shape[1], n], out)])
+}
+
+/// ReduceProd over all axes (the size of a shape in this model)
+fn reduce_prod(node: &Node, ins: &[Option<&Tensor>]) -> R {
+    let a = get(ins, 0)?;
+    if ins.get(1).copied().flatten().is_some() || node.attr_ints("axes").is_some() { return Err("ReduceProd: only over all axes".into()); }
+    let shape = if node.attr_i("keepdims", 1) != 0 { vec![1; a.shape.len()] } else { vec![] };
+    Ok(vec![match &a.data {
+        Data::F32(v) => Tensor::f32(shape, vec![v.iter().product()]),
+        Data::I64(v) => Tensor::i64(shape, vec![v.iter().product()]),
+        _ => return Err("ReduceProd: unsupported type".into()),
+    }])
+}
+
 /// Dispatch for the operators of this module (None = not handled here).
 pub fn run(node: &Node, ins: &[Option<&Tensor>]) -> Option<R> {
     let r = match (node.domain.as_str(), node.op_type.as_str()) {
@@ -602,6 +660,10 @@ pub fn run(node: &Node, ins: &[Option<&Tensor>]) -> Option<R> {
         ("" | "ai.onnx", "Sign") => unary(ins, |v| if v > 0.0 { 1.0 } else if v < 0.0 { -1.0 } else { v }),
         ("" | "ai.onnx", "ReduceSum") => reduce_sum(node, ins),
         ("" | "ai.onnx", "GatherElements") => gather_elements(node, ins),
+        // the voice model CAM++ (3D-Speaker export)
+        ("" | "ai.onnx", "BatchNormalization") => batch_norm(node, ins),
+        ("" | "ai.onnx", "AveragePool") => average_pool(node, ins),
+        ("" | "ai.onnx", "ReduceProd") => reduce_prod(node, ins),
         ("" | "ai.onnx", "SimplifiedLayerNormalization") => simplified_layer_norm(node, ins),
         ("com.microsoft", "SkipSimplifiedLayerNormalization") => skip_simplified_layer_norm(node, ins),
         ("com.microsoft", "FastGelu") => fast_gelu(ins),
@@ -649,5 +711,23 @@ mod zipformer_tests {
         let y = go("Sign", &[], &[&Tensor::f32(vec![4], vec![-3.5, 0.0, 2.0, f32::NAN])]);
         assert_eq!(&y.as_f32().unwrap()[..3], &[-1.0, 0.0, 1.0]);
         assert!(y.as_f32().unwrap()[3].is_nan());
+    }
+
+    #[test]
+    fn voice_model_ops() {
+        let x = Tensor::f32(vec![1, 2, 5], (0..10).map(|v| v as f32).collect());
+        let v = |a: [f32; 2]| Tensor::f32(vec![2], a.to_vec());
+        let y = go("BatchNormalization", &[], &[&x, &v([2., 1.]), &v([1., 0.]), &v([1., 5.]), &v([4., 1.])]);
+        let want = [0., 1., 2., 3., 4., 0., 1., 2., 3., 4.];
+        assert!(y.as_f32().unwrap().iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-4), "{y:?}");
+        let pool = |ceil: i64| {
+            let ints = |k: &str, v: i64| (k.to_string(), Attr::Ints(vec![v]));
+            let n = Node { name: "p".into(), op_type: "AveragePool".into(), domain: String::new(), inputs: vec![], outputs: vec![],
+                           attrs: [ints("kernel_shape", 2), ints("strides", 2), ("ceil_mode".to_string(), Attr::Int(ceil))].into(), const_inputs: vec![] };
+            run(&n, &[Some(&x)]).unwrap().unwrap().remove(0)
+        };
+        assert_eq!(pool(1), Tensor::f32(vec![1, 2, 3], vec![0.5, 2.5, 4., 5.5, 7.5, 9.]));
+        assert_eq!(pool(0), Tensor::f32(vec![1, 2, 2], vec![0.5, 2.5, 5.5, 7.5]));
+        assert_eq!(go("ReduceProd", &[("keepdims", 0)], &[&Tensor::i64(vec![3], vec![2, 3, 4])]), Tensor::i64(vec![], vec![24]));
     }
 }

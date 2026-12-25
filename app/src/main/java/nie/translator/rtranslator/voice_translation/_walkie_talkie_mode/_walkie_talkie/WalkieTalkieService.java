@@ -42,6 +42,7 @@ import nie.translator.rtranslator.voice_translation.neural_networks.voice.Recogn
 import nie.translator.rtranslator.voice_translation.neural_networks.voice.RecognizerListener;
 import nie.translator.rtranslator.voice_translation.neural_networks.voice.RecognizerMultiListener;
 import nie.translator.rtranslator.voice_translation.neural_networks.voice.Recorder;
+import nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeakerSplit;
 
 
 public class WalkieTalkieService extends VoiceTranslationService {
@@ -77,6 +78,34 @@ public class WalkieTalkieService extends VoiceTranslationService {
     private void recognitionStarted() {
         recognizing.incrementAndGet();
         notifyBusy();
+    }
+
+    /** setting speakerSplit: looks for another person's voice in the recordings, one after the other */
+    private final java.util.concurrent.ExecutorService speakerThread = java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    /**
+     * Recorder thread: hands the recording (already counted as one) on in parts of one voice each. The comparison runs on
+     * its own thread, so the microphone listens on. False when the service is ending: nothing was taken.
+     */
+    private boolean recogniseBySpeaker(Recognizer recognizer, float[] data, String language1, String language2) {
+        final int generation = recognizer.generation();
+        try {
+            speakerThread.execute(() -> {
+                float[][] parts = {data};
+                if (generation == recognizer.generation()) parts = SpeakerSplit.parts(this, data);
+                if (parts.length > 1) nie.translator.rtranslator.tools.Timeline.split(data, parts);
+                //one answer comes for each part: all are counted before the first can be answered
+                for (int i = 1; i < parts.length; i++) {
+                    recognitionStarted();
+                    utterances.handedPart(instantNow());
+                    instantRow.handed(instantNow());
+                }
+                for (float[] part : parts) recognizer.recognize(part, SPEECH_BEAM_SIZE, language1, language2, false, generation);
+            });
+            return true;
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            return false;
+        }
     }
 
     private void recognitionDone() {
@@ -747,7 +776,8 @@ public class WalkieTalkieService extends VoiceTranslationService {
                     recognitionStarted();
                     instantHanded();   //magi.414
                     boolean unvoiced = mVoiceRecorder != null && mVoiceRecorder.lastVoiceUnvoiced();
-                    speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, firstLanguage.getCode(), secondLanguage.getCode(), unvoiced);
+                    if (unvoiced || !SpeakerSplit.enabled(WalkieTalkieService.this) || !recogniseBySpeaker(speechRecognizer, data, firstLanguage.getCode(), secondLanguage.getCode()))
+                        speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, firstLanguage.getCode(), secondLanguage.getCode(), unvoiced);
                 }
             }
 
@@ -1061,6 +1091,8 @@ public class WalkieTalkieService extends VoiceTranslationService {
             recognizer.removeCallback(speechRecognizerSingleCallback);
             recognizer.stop();
         }
+        speakerThread.execute(SpeakerSplit::close);
+        speakerThread.shutdown();
         if (translator != null) {
             //leaving the walkie talkie: queued/running translations of this mode are dropped, not delivered
             translator.cancelTranslations(Global.RTranslatorMode.WALKIE_TALKIE_MODE);
@@ -1346,6 +1378,9 @@ public class WalkieTalkieService extends VoiceTranslationService {
      * still the one going on; the recognised sentence replaces it through the usual path. The text is never logged.
      */
     private void instantHeardAhead(final String text, final long token) {
+        Recorder listening = mVoiceRecorder;
+        if (listening != null && isMicAutomatic && listening.endsAtSentence()
+                && nie.translator.rtranslator.jane.SentenceEnd.complete(text, "ja")) listening.endAfterSentence(token);
         if (text == null || text.trim().isEmpty() || !instantRowEnabled()
                 || !androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean(KEY_INSTANT_ROW_TEXT, true)) return;
         mainHandler.post(() -> {

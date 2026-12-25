@@ -93,6 +93,16 @@ public final class UtteranceTimeline {
         return e.id;
     }
 
+    /** one more part of a recording already handed on (cut where another person speaks): an utterance of its own; a
+     *  voice that has started meanwhile is not touched */
+    public synchronized int handedPart(long now) {
+        Entry spoken = open;
+        open = null;
+        int id = handedToRecogniser(now);
+        open = spoken;
+        return id;
+    }
+
     /** the voice ended with nothing handed on (dropped recording, silence after the last part, cancelled) */
     public synchronized void voiceDiscarded(long now, String reason) {
         if (open == null) return;

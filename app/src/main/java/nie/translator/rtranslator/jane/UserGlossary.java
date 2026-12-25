@@ -144,6 +144,13 @@ public final class UserGlossary {
         return out;
     }
 
+    /** Word and reading of the rows that have one, a line each, separated by a tab: for the repair by sound of the recognizer. */
+    public static String readings() {
+        StringBuilder sb = new StringBuilder();
+        for (Row r : rows()) if (!r.reading.isEmpty()) sb.append(r.ja).append('\t').append(r.reading.replace(" ", "")).append('\n');
+        return sb.toString();
+    }
+
     // ---- a text ----
 
     /** Rows of the pair found in {@code text}, longest first; words inside a longer row are not found again. {word as written, chosen translation} */

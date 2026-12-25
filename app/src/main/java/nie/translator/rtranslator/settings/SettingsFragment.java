@@ -570,7 +570,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     //call the base onViewCreated, the only place androidx binds the screen), so the greying is applied by hand.
     //{dependent, parent, another parent}, parents first; all rows of a line are in the same file
     //12-25: the parents of the other lines (parakeetFirstDual, parakeetSoundTerms, parakeetNe, vietAsr) are always on now
-    static final String[][] DEPENDENCIES = {{"instantRowText", "instantRow"}};
+    static final String[][] DEPENDENCIES = {{"instantRowText", "instantRow"}, {"endAtSentence", "speculateAsr"}, {"myWordsSound", "userGlossary"}};
 
     /** a dependent row is usable only while its parent switches are on and usable (as androidx's dependency does for one) */
     private void applyDependencies() {

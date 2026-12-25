@@ -245,6 +245,8 @@ jobs:
           java -cp /tmp/jtbf nie.translator.rtranslator.voice_translation.neural_networks.voice.BeamformerTest   # two-microphone beamformer (magi.268)
           javac -encoding UTF-8 -d /tmp/jttl app/src/main/java/nie/translator/rtranslator/tools/Timeline.java app/src/test/java/nie/translator/rtranslator/tools/TimelineTest.java
           java -cp /tmp/jttl nie.translator.rtranslator.tools.TimelineTest   # sentence timeline (magi.220)
+          javac -encoding UTF-8 -d /tmp/jtsp app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SpeakerParts.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SpeakerPartsTest.java
+          java -cp /tmp/jtsp nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeakerPartsTest   # a recording cut where another person speaks
           # magi.414: the listening row's state, the per-utterance log line, which translation drafts are shown
           javac -encoding UTF-8 -d /tmp/jtir app/src/main/java/nie/translator/rtranslator/tools/InstantRow.java app/src/main/java/nie/translator/rtranslator/tools/UtteranceTimeline.java app/src/main/java/nie/translator/rtranslator/tools/DraftThrottle.java \
             app/src/test/java/nie/translator/rtranslator/tools/InstantRowTest.java app/src/test/java/nie/translator/rtranslator/tools/UtteranceTimelineTest.java app/src/test/java/nie/translator/rtranslator/tools/DraftThrottleTest.java
@@ -258,6 +260,9 @@ jobs:
           java -cp /tmp/jtab nie.translator.rtranslator.voice_translation.neural_networks.voice.AiCoreBackoffTest   # AICore limit pauses, Gemini audio (magi.227)
           javac -encoding UTF-8 -d /tmp/jtsd app/src/main/java/nie/translator/rtranslator/jane/Patterns.java app/src/main/java/nie/translator/rtranslator/jane/ShinshuDialect.java app/src/test/java/nie/translator/rtranslator/jane/ShinshuDialectTest.java
           java -cp /tmp/jtsd nie.translator.rtranslator.jane.ShinshuDialectTest   # Shinshu dialect before translation (magi.234)
+          mkdir -p /tmp/jtse
+          javac -encoding UTF-8 -d /tmp/jtse app/src/main/java/nie/translator/rtranslator/jane/SentenceEnd.java app/src/test/java/nie/translator/rtranslator/jane/SentenceEndTest.java
+          java -cp /tmp/jtse:app/src/main/resources nie.translator.rtranslator.jane.SentenceEndTest   # when a recording may be closed after a shorter silence
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.DecodeLoopTest   # Whisper loops cut at one copy
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.EncoderLengthTest   # encoder over the spoken length (Japanese)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplitTest   # simultaneous: parts cut at pauses

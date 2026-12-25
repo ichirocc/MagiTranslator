@@ -51,6 +51,7 @@ public class UserGlossaryTest {
         eq("ひだまりの間=हिदामारी कोठा;レク=मनोरञ्जन कार्यक्रम;", hints("ja", "ne", "レクはひだまりの間でします。"), "two rows");
         eq("", hints("ja", "ne", "家族会は日曜です。"), "no Nepali in the row");
         eq("", hints("ja", "ne", "個浴の日です。"), "a reading only");
+        eq(true, UserGlossary.readings().contains("個浴\tこよく\n"), "word and reading for the recognition");
         eq("बिहानको भेला=họp sáng;", hints("ne", "vi", "बिहानको भेला"), "ne>vi has both words");
 
         // other words

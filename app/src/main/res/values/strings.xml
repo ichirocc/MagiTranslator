@@ -284,6 +284,10 @@
     <string name="preference_description_parakeet_ne_first_dual">With Japanese and Nepali, a voice that is not clearly Japanese is heard by the new Nepali model first: text means Nepali, no text means Japanese. Off: Whisper decides, as before</string>
     <string name="title_viet_asr">Vietnamese speech recognition</string>
     <string name="description_viet_asr">VietASR, a public model for Vietnamese only (zzasdf/viet_iter3_pseudo_label, Apache-2.0). In the same test it got 7.6% of the words wrong in read speech, 13.8% in medical talk and 10.0% in dialects (the built-in Whisper 21.2%, 38.5% and 27.2%). It writes no punctuation and no capitals. Used for Vietnamese automatically once downloaded (no restart needed). With the setting "Hear Vietnamese with the new model" off, the built-in Whisper is used again.</string>
+    <string name="title_speaker_split">Voices of a conversation</string>
+    <string name="description_speaker_split">CAM++, a public model that compares voices (3D-Speaker, Apache-2.0). Used only with the setting "Split the talk by speaker": it finds where another person begins to speak in one recording. Voices are not stored and do not leave the phone.</string>
+    <string name="preference_title_speaker_split">Split the talk by speaker (trial)</string>
+    <string name="preference_description_speaker_split">Automatic microphone: when the next person answers at once, their words are written and translated apart. People speaking at the same time and answers under 1.5 seconds are not split. Needs "Voices of a conversation" from the model manager. Voices are not stored</string>
     <string name="preference_title_viet_asr">Hear Vietnamese with the new model</string>
     <string name="preference_description_viet_asr">Used once it is downloaded. Off: the built-in model (Whisper)</string>
     <string name="preference_title_viet_asr_first_dual">Tell Vietnamese from Japanese with the new model</string>
@@ -425,6 +429,8 @@
     <string name="preference_description_number_repair">A number written with zeros too many or too few in Nepali is put back as said, when nothing else is wrong</string>
     <string name="preference_title_ja_phrases">Rewrite day and time phrases (8時10分前, 再来週)</string>
     <string name="preference_description_ja_phrases">Phrases the model misreads, such as 8時10分前 or 再来週, are given to it as the same time or day in numbers (the shown text stays)</string>
+    <string name="preference_title_my_words_sound">Correct recognition by the readings of my word table</string>
+    <string name="preference_description_my_words_sound">When Japanese speech recognition writes a word of the table with other characters of the same sound, it is written your way (needs the reading; example: 斎藤さん → 斉藤さん). When people have the same reading but other characters, put all of them into the table: what is in it is not changed</string>
     <string name="preference_title_user_glossary">Use my word table</string>
     <string name="preference_description_user_glossary">The translations you chose for words and set phrases are used in every direction. Japanese speech recognition favours the words too</string>
     <string name="preference_title_fixed_terms">Hints for set day words (明後日, hôm kia)</string>
@@ -451,6 +457,8 @@
     <string name="preference_description_cap_part_join">A Japanese part cut at the length cap translates its earlier sentences now and keeps its last one for the next part</string>
     <string name="preference_title_speculate_asr">Listen ahead (trial)</string>
     <string name="preference_description_speculate_asr">After 0.3 s without voice, recognition starts without waiting for the end of speech (about 1 s sooner). Needs \"Japanese first\" above</string>
+    <string name="preference_title_end_at_sentence">Start translating at the end of a sentence (trial)</string>
+    <string name="preference_description_end_at_sentence">Automatic microphone, Japanese: when what was said is a whole sentence (…ました, …ですか), the translation starts without the usual wait. Unfinished sentences are waited for as before. Works with \"Listen ahead\"</string>
     <string name="preference_title_speculate_stability_log">Log listen-ahead stability</string>
     <string name="preference_description_speculate_stability_log">Numbers only in the log: no text is recorded, display and translation do not change. Needs \"Listen ahead\"</string>
     <string name="preference_title_latency_guards">Avoid long waits (trial)</string>

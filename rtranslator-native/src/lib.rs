@@ -27,6 +27,8 @@ pub mod jni_npu;
 pub mod jni_parakeet;
 #[cfg(feature = "jni")]
 pub mod jni_zipformer;
+#[cfg(feature = "jni")]
+pub mod jni_speaker;
 pub mod marian;
 pub mod bergamot;
 pub mod onnx;
@@ -35,10 +37,12 @@ pub mod handles;
 pub mod whisper_decode;
 pub mod whisper_native;
 pub mod parakeet;
+pub mod my_words;
 pub mod sound_repair;
 pub mod char_model;
 pub mod sound_reader;
 pub mod sentence_repair;
 pub mod zipformer;
+pub mod speaker;
 pub mod nnapi;
 pub mod log;

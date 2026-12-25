@@ -32,7 +32,9 @@ pub struct Parakeet {
     pub ctc: Option<(Vec<f32>, Vec<f32>)>,
     /// care terms put right by their sound after the decoding (sound_repair.rs; needs the CTC head), None: off
     pub sound: std::sync::RwLock<Option<std::sync::Arc<crate::sound_repair::SoundTerms>>>,
-    /// and chosen by the sentence and the sounds heard as well (sentence_repair.rs), None: off
+    /// the user's own words, put right before the care terms (my_words.rs; needs the CTC head), None: off
+    pub mine: std::sync::RwLock<Option<std::sync::Arc<crate::my_words::MyWords>>>,
+    /// care terms chosen by the sentence and the sounds heard as well (sentence_repair.rs), None: off
     pub sentence: std::sync::RwLock<Option<std::sync::Arc<crate::sentence_repair::SentenceTerms>>>,
 }
 
@@ -136,7 +138,7 @@ impl Parakeet {
             joint,
             ctc,
             sound: Default::default(),
-            sentence: Default::default(),
+            mine: Default::default(), sentence: Default::default(),
         })
     }
 
@@ -327,17 +329,29 @@ impl Parakeet {
         let (mut text, log_prob, tokens, pred_runs, joint_runs, written) = self.decode_pieces(&enc, d, len, hw.as_deref_mut())?;
         let mut spotted = 0;
         let sound = self.sound.read().unwrap_or_else(|e| e.into_inner()).clone();
+        let mine = self.mine.read().unwrap_or_else(|e| e.into_inner()).clone();
         let lp = if self.ctc.is_some() && (CTC_CHECK.load(std::sync::atomic::Ordering::Relaxed)
-            || sound.is_some() || hw.as_deref().is_some_and(|h| h.names() > 0)) { self.ctc_logprobs(&enc, d, len) } else { None };
+            || sound.is_some() || mine.is_some() || hw.as_deref().is_some_and(|h| h.names() > 0)) { self.ctc_logprobs(&enc, d, len) } else { None };
         let (mut fixes, mut fix_ms) = (vec![], 0.0);
-        if let (Some(s), Some(lp)) = (&sound, lp.as_ref()) {
+        if let (true, Some(lp)) = (sound.is_some() || mine.is_some(), lp.as_ref()) {
             let begun = std::time::Instant::now();
-            let keep = hw.as_deref().map_or(&[][..], |h| &h.words).iter().map(|w| w.as_str());
-            let sentence = self.sentence.read().unwrap_or_else(|e| e.into_inner()).clone();
-            (text, fixes) = match sentence {
-                Some(x) => x.repair(s, lp, lp.len() / len, &enc, d, len, &written, &self.vocab, keep),
-                None => s.repair(lp, lp.len() / len, len, &written, &self.vocab, keep),
-            };
+            let nv = lp.len() / len;
+            let names = || hw.as_deref().map_or(&[][..], |h| &h.words).iter().map(|w| w.as_str());
+            let mut written = crate::sound_repair::SoundTerms::characters(&written, &self.vocab);
+            if let Some(m) = &mine {
+                fixes = m.repair(lp, nv, len, &mut written, names());
+                if !fixes.is_empty() { text = written.iter().map(|c| c.0).collect::<String>().trim().to_string(); }
+            }
+            if let Some(s) = &sound {
+                let keep = names().chain(mine.iter().flat_map(|m| m.words()));
+                let sentence = self.sentence.read().unwrap_or_else(|e| e.into_inner()).clone();
+                let more;
+                (text, more) = match sentence {
+                    Some(x) => x.repair(s, lp, nv, &enc, d, len, &written, keep),
+                    None => s.repair(lp, nv, len, &written, keep),
+                };
+                fixes.extend(more);
+            }
             fix_ms = begun.elapsed().as_secs_f64() * 1e3;
         }
         if let (Some(h), Some(lp)) = (hw.as_deref(), lp.as_ref()) { if h.names() > 0 { (text, spotted) = self.spot(lp, len, h, text); } }

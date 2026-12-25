@@ -297,6 +297,31 @@ final class ParakeetJa {
         }
     }
 
+    /**
+     * setting myWordsSound (off by default, native only): the words of the user's own table (UserGlossary) that have a
+     * reading are put right after the decoding, before the care terms (斎藤 as 斉藤, 軽ナール as カロナール;
+     * rtranslator-native src/my_words.rs). asr_katakana_guard.txt: everyday words in katakana left alone, besides those
+     * of the care terms.
+     */
+    static final String KEY_MY_WORDS_SOUND = "myWordsSound";
+    private static native int nativeSetMyWords(long handle, String rows, String guard);
+    /** the rows handed over, null: none yet */
+    private String myWords;
+    private int myWordCount;
+
+    /** as the setting and the table say, for the loaded model */
+    void setMyWords(Context c) {
+        long h = nativeHandle;
+        boolean on = androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_MY_WORDS_SOUND, false);
+        String rows = on ? nie.translator.rtranslator.jane.UserGlossary.readings() : "";
+        if (h == 0 || rows.equals(myWords) || rows.isEmpty() && myWords == null) return;
+        myWords = rows;
+        try {
+            myWordCount = Math.max(0, nativeSetMyWords(h, rows, rows.isEmpty() ? "" : resource("/jane/asr_sound_guard.txt") + "\n" + resource("/jane/asr_katakana_guard.txt")));
+            Log.i(TAG, "the user's words put right by their sound: " + myWordCount);
+        } catch (UnsatisfiedLinkError ignored) { }   //a native library of before
+    }
+
     private static String resource(String path) {
         try (java.io.InputStream in = ParakeetJa.class.getResourceAsStream(path)) {
             return in == null ? "" : new String(in.readAllBytes(), StandardCharsets.UTF_8);
@@ -387,6 +412,7 @@ final class ParakeetJa {
                 Log.i(TAG, "loaded in " + (System.currentTimeMillis() - t0) + " ms (native: features, encoder and decoding in one call), " + modelVersion(d));
                 p.setSoundTerms(soundTerms(c));
                 p.setSentenceTerms(c);
+                p.setMyWords(c);
                 return p;
             }
             Log.w(TAG, "native not loaded: the sessions as before");
@@ -526,8 +552,8 @@ final class ParakeetJa {
             }
             Log.i(TAG, "decoding: " + (long) st[6] + " prediction runs, " + (long) st[7] + " joint runs for " + (long) st[4]
                     + " frames (native)" + (st[8] > 0 ? ", " + (long) st[8] + " name(s) by CTC spotting" : "")
-                    + (soundTerms ? ", terms looked for in " + Math.round(st[9]) + " ms" : ""));
-            String fixes = soundTerms ? nativeSoundFixes(h) : null;   //written, term, log-probability difference, distance in sound, "ear"
+                    + (soundTerms || myWordCount > 0 ? ", terms looked for in " + Math.round(st[9]) + " ms" : ""));
+            String fixes = soundTerms || myWordCount > 0 ? nativeSoundFixes(h) : null;   //written, term, log-probability difference, distance in sound, "ear"
             if (fixes != null && !fixes.isEmpty()) {
                 String[] f = fixes.trim().split("\n");
                 int ear = 0;

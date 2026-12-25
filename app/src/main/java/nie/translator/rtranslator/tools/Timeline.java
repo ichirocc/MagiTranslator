@@ -43,6 +43,17 @@ public final class Timeline {
         while (audio.size() > 8) audio.pollFirst();
     }
 
+    /** a recording cut into parts (SpeakerSplit): each part gets the recording's times */
+    public static synchronized void split(float[] whole, float[][] parts) {
+        for (Object[] a : audio) {
+            if (a[0] != whole) continue;
+            Entry e = (Entry) a[1];
+            audio.remove(a);
+            for (float[] p : parts) audio(p, e.speechStart, e.cut);
+            return;
+        }
+    }
+
     /** desk check magi.221: the recognizer queued this audio (one answer will come for it): its times, or unknown
      *  ones (the order of the answers is kept either way) */
     public static synchronized void queued(float[] data, long now) {

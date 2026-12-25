@@ -15,13 +15,13 @@
 
 use std::collections::{HashMap, HashSet};
 
-const THETA: f32 = -16.0;
-const LAMBDA: f32 = 20.0;
-const STRONG: f32 = -6.0;
-const CUE: f32 = 6.0;
+pub(crate) const THETA: f32 = -16.0;
+pub(crate) const LAMBDA: f32 = 20.0;
+pub(crate) const STRONG: f32 = -6.0;
+pub(crate) const CUE: f32 = 6.0;
 /// added when something that is no everyday word (調布材) has the very sound of the term, at most VERY_NEAR off
-const SAME: f32 = 3.0;
-const VERY_NEAR: f32 = 0.08;
+pub(crate) const SAME: f32 = 3.0;
+pub(crate) const VERY_NEAR: f32 = 0.08;
 /// the farthest sound accepted, per phoneme
 pub(crate) const FAR: f32 = 0.3;
 /// and for a single character (整) or hiragana alone (がす), mostly a piece of another word
@@ -71,6 +71,8 @@ pub struct SoundTerms {
     pub(crate) terms: Vec<Term>,
     readings: HashMap<char, Vec<Vec<u8>>>,
     guard: HashSet<String>,
+    /// kanji with hiragana (日だまり荘) count as a spelling when they have the very sound of the term (my_words.rs)
+    pub(crate) mixed: bool,
     /// (written, term): what stands right after it when the term was said
     cues: HashMap<(String, String), Vec<String>>,
 }
@@ -195,7 +197,7 @@ impl SoundTerms {
     pub fn new(terms: &str, guard: &str, cues: &str, vocab: &[String]) -> SoundTerms {
         let lines = |s: &str| -> Vec<String> { s.lines().filter(|l| !l.is_empty() && !l.starts_with('#')).map(String::from).collect() };
         let (ids, longest) = crate::parakeet::pieces(vocab);
-        let mut out = SoundTerms { terms: vec![], readings: HashMap::new(), guard: lines(guard).into_iter().collect(), cues: HashMap::new() };
+        let mut out = SoundTerms { terms: vec![], readings: HashMap::new(), guard: lines(guard).into_iter().collect(), mixed: false, cues: HashMap::new() };
         for l in lines(include_str!("../data/kanji_yomi.tsv")) {
             let Some((c, r)) = l.split_once('\t') else { continue };
             if let Some(c) = c.chars().next() { out.readings.insert(c, r.split(' ').map(phonemes).collect()); }
@@ -217,6 +219,9 @@ impl SoundTerms {
         }
         out
     }
+
+    /// one more reading of a character
+    pub(crate) fn also_read(&mut self, c: char, kana: &str) { self.readings.entry(c).or_default().push(phonemes(kana)); }
 
     pub fn len(&self) -> usize { self.terms.len() }
     pub fn is_empty(&self) -> bool { self.terms.is_empty() }
@@ -249,11 +254,11 @@ impl SoundTerms {
                 let per = |x: f32| x / term.sound.len() as f32;
                 if per(rows.iter().flat_map(|r| r.1.iter().copied()).fold(f32::MAX, f32::min)) > FAR { break; }
                 // kanji with hiragana (が上, 井を): mostly a piece of two words, only taken as a spelling of the term
-                if hira && other {
+                let d = per(rows.iter().map(|r| r.1[term.sound.len()]).fold(f32::MAX, f32::min));
+                if hira && other && !(self.mixed && d <= VERY_NEAR) {
                     let w: String = text[a..z].iter().map(|x| x.0).collect();
                     if !term.forms.iter().any(|f| f.0 == w) { continue; }
                 }
-                let d = per(rows.iter().map(|r| r.1[term.sound.len()]).fold(f32::MAX, f32::min));
                 let off = (text[a].1.abs_diff(s) + text[z - 1].1.abs_diff(e)) as f32;
                 if d <= (if z == a + 1 || !other { ONE } else { FAR }) && top.is_none_or(|t| (d, off) < (t.0, t.1)) { top = Some((d, off, a, z)); }
             }
@@ -323,15 +328,14 @@ impl SoundTerms {
         (!term.later && total >= THETA && (score >= STRONG || cued || !everyday)).then_some(total)
     }
 
-    /// the text of the written pieces (piece, frame) with the terms put right, and what was changed. `keep`: words left
+    /// the text of the written characters (`characters`) with the terms put right, and what was changed. `keep`: words left
     /// as they are when written (the favoured names and terms)
-    pub fn repair<'a>(&'a self, lp: &[f32], nv: usize, len: usize, written: &[(usize, usize)], vocab: &[String], keep: impl Iterator<Item = &'a str>) -> (String, Vec<Fix>) {
-        let text = Self::characters(written, vocab);
+    pub fn repair<'a>(&'a self, lp: &[f32], nv: usize, len: usize, text: &[(char, usize)], keep: impl Iterator<Item = &'a str>) -> (String, Vec<Fix>) {
         let mut found = vec![];
-        for c in self.candidates(lp, nv, len, &text, |allowance| THETA - CUE - SAME - allowance, None) {
-            if let Some(total) = self.by_sound(&text, &c, c.gap) { found.push(self.found(&text, total, &c, false)); }
+        for c in self.candidates(lp, nv, len, text, |allowance| THETA - CUE - SAME - allowance, None) {
+            if let Some(total) = self.by_sound(text, &c, c.gap) { found.push(self.found(text, total, &c, false)); }
         }
-        self.settle(&text, found, keep)
+        self.settle(text, found, keep)
     }
 
     pub(crate) fn found(&self, text: &[(char, usize)], sure: f32, c: &Candidate, read: bool) -> Found {
@@ -340,9 +344,18 @@ impl SoundTerms {
     }
 
     /// makes the repairs, the surest first: one place is changed once, names and terms already written stay
-    pub(crate) fn settle<'a>(&'a self, text: &[(char, usize)], mut found: Vec<Found>, keep: impl Iterator<Item = &'a str>) -> (String, Vec<Fix>) {
+    pub(crate) fn settle<'a>(&'a self, text: &[(char, usize)], found: Vec<Found>, keep: impl Iterator<Item = &'a str>) -> (String, Vec<Fix>) {
+        let done = self.chosen(text, found, keep);
+        let (mut out, mut at) = (String::new(), 0);
+        for (a, z, f) in &done { out.extend(text[at..*a].iter().map(|c| c.0)); out.push_str(&f.to); at = *z; }
+        out.extend(text[at..].iter().map(|c| c.0));
+        (out.trim().to_string(), done.into_iter().map(|d| d.2).collect())
+    }
+
+    /// the repairs to be made, in the order of the text: the characters each takes the place of
+    pub(crate) fn chosen<'a>(&'a self, text: &[(char, usize)], mut found: Vec<Found>, keep: impl Iterator<Item = &'a str>) -> Vec<(usize, usize, Fix)> {
+        if found.is_empty() { return vec![]; }
         let chars: Vec<char> = text.iter().map(|c| c.0).collect();
-        if found.is_empty() { return (chars.iter().collect::<String>().trim().to_string(), vec![]); }
         let mut kept: Vec<(usize, usize, &str)> = vec![];
         for w in keep.chain(self.terms.iter().map(|t| t.word.as_str())) {
             let c: Vec<char> = w.chars().collect();
@@ -356,16 +369,15 @@ impl SoundTerms {
             done.push((a, z, f));
         }
         done.sort_by_key(|d| d.0);
-        let (mut out, mut at) = (String::new(), 0);
-        for (a, z, f) in &done { out.extend(&chars[at..*a]); out.push_str(&f.to); at = *z; }
-        out.extend(&chars[at..]);
-        (out.trim().to_string(), done.into_iter().map(|d| d.2).collect())
+        done
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn characters(written: &[(usize, usize)], vocab: &[String]) -> Vec<(char, usize)> { SoundTerms::characters(written, vocab) }
 
     #[test]
     fn sounds() {
@@ -385,7 +397,7 @@ mod tests {
         let lp: Vec<f32> = [0, 1, 5, 1, 0, 2, 3, 4].iter().flat_map(|&h| row(h)).collect();
         let written = [(0, 0), (1, 1), (1, 3), (0, 4), (2, 5), (3, 6), (4, 7)];
         let t = SoundTerms::new("嘱託医\tショクタクイ\t\u{2581}??\u{2581}託医\t0\n", "", "", &vocab);
-        assert_eq!(t.repair(&lp, nv, 8, &written, &vocab, std::iter::empty()).0, "嘱託医が");
+        assert_eq!(t.repair(&lp, nv, 8, &characters(&written, &vocab), std::iter::empty()).0, "嘱託医が");
     }
 
     /// 臥位 and 座位 are parts of longer terms: a longer term already written is not changed inside, however sure the short one is
@@ -427,24 +439,24 @@ mod tests {
         let written = [(0, 0), (1, 2), (4, 3)];
         let t = SoundTerms::new("体交\tタイコウ\t\t0\n", "", "", &vocab);
         assert_eq!(t.len(), 1);
-        let (text, fixes) = t.repair(&lp, nv, 4, &written, &vocab, std::iter::empty());
+        let (text, fixes) = t.repair(&lp, nv, 4, &characters(&written, &vocab), std::iter::empty());
         assert_eq!((text.as_str(), fixes.len()), ("体交を", 1));
         assert!((fixes[0].gap + 5.0).abs() < 1e-4, "{:?}", fixes);
         // an everyday word of the guard list needs stronger evidence, and a kept word is left alone
         let g = SoundTerms::new("体交\tタイコウ\t\t0\n", "太鼓\n", "", &vocab);
-        assert_eq!(g.repair(&lp, nv, 4, &written, &vocab, std::iter::empty()).0, "太鼓を");
-        assert_eq!(t.repair(&lp, nv, 4, &written, &vocab, ["太鼓"].into_iter()).0, "太鼓を");
+        assert_eq!(g.repair(&lp, nv, 4, &characters(&written, &vocab), std::iter::empty()).0, "太鼓を");
+        assert_eq!(t.repair(&lp, nv, 4, &characters(&written, &vocab), ["太鼓"].into_iter()).0, "太鼓を");
         // a row ending in | has no empty spelling, a row that cannot be used is left out
         let r = SoundTerms::new("体交\tタイコウ\t体交|\t0\n褥瘡\tジョクソウ\n体交\n\tタイコウ\n", "", "", &vocab);
         assert_eq!((r.len(), r.terms[0].forms.len()), (1, 1));
-        assert_eq!(r.repair(&lp, nv, 4, &written, &vocab, std::iter::empty()).0, "体交を");
+        assert_eq!(r.repair(&lp, nv, 4, &characters(&written, &vocab), std::iter::empty()).0, "体交を");
         // nor is a piece of an everyday word: 鼓を reaches over the end of 太鼓
-        assert_eq!(SoundTerms::new("体交\tタイコウ\t\t0\n", "鼓を\n", "", &vocab).repair(&lp, nv, 4, &written, &vocab, std::iter::empty()).0, "太鼓を");
+        assert_eq!(SoundTerms::new("体交\tタイコウ\t\t0\n", "鼓を\n", "", &vocab).repair(&lp, nv, 4, &characters(&written, &vocab), std::iter::empty()).0, "太鼓を");
         // a further reading of a term is not for this repair: only the first line of 体交 sounds like 太鼓 in turn
-        let two = |first: &str, again: &str| SoundTerms::new(&format!("体交\t{first}\t\t0\n体交\t{again}\t\t0\n"), "", "", &vocab).repair(&lp, nv, 4, &written, &vocab, std::iter::empty()).0;
+        let two = |first: &str, again: &str| SoundTerms::new(&format!("体交\t{first}\t\t0\n体交\t{again}\t\t0\n"), "", "", &vocab).repair(&lp, nv, 4, &characters(&written, &vocab), std::iter::empty()).0;
         assert_eq!((two("タイコウ", "カラダマゼ").as_str(), two("カラダマゼ", "タイコウ").as_str()), ("体交を", "太鼓を"));
         // what follows lifts the guard
-        let c = |after: &str| SoundTerms::new("体交\tタイコウ\t\t0\n", "太鼓\n", &format!("太鼓\t体交\t{after}\n"), &vocab).repair(&lp, nv, 4, &written, &vocab, std::iter::empty()).0;
+        let c = |after: &str| SoundTerms::new("体交\tタイコウ\t\t0\n", "太鼓\n", &format!("太鼓\t体交\t{after}\n"), &vocab).repair(&lp, nv, 4, &characters(&written, &vocab), std::iter::empty()).0;
         assert_eq!((c("し|を").as_str(), c("し|を叩").as_str()), ("体交を", "太鼓を"));
     }
 }
