@@ -111,6 +111,19 @@ final class JaSubject {
         return ja;
     }
 
+    private static final Pattern ROUND = Patterns.of("(?<=^|[。！!？?])([^。！!？?]{0,12}(?:巡視|巡回|見回り|ラウンド)"
+            + "(?:(?:の|した|に行った)?(?:とき|時|際)に?は?|では|したら|すると|に行くと|に行ったら))、?"
+            + "([^。！!？?]{0,16}(?:眠って(?:い|お|ら)|寝て(?:い|お|ら)|入眠(?:中|され|して)|良眠|起きて(?:い|お|ら)|目を覚まして|覚醒して|休まれて|お休み))");
+
+    /**
+     * A round in a care home finds the resident asleep or awake: 巡視のときは眠っていました came out as "I was asleep" in Nepali and Vietnamese
+     * (public model, measured in the Windows version, its rewrite::subject::on_a_round, 2026-12-26). Not 巡視のあと寝ました nor 巡視中に寝てしまいました,
+     * which the staff say of themselves. 利用者さんは after the comma: in front of 見回りに行ったら it was the resident who went.
+     */
+    static String onARound(String ja) {
+        return ROUND.matcher(ja).replaceAll(m -> Matcher.quoteReplacement(SOMEBODY.matcher(m.group(1) + m.group(2)).find() ? m.group() : m.group(1) + "、利用者さんは" + m.group(2)));
+    }
+
     /**
      * {@code ja} without the question back at its end. The model read 元気です。あなたは？ as "where are you?", "who are you?" (half of 14 answers); with
      * a hint it sometimes left the question out. So it translates the rest alone, and {@link #AND_YOU} is written after its answer.
