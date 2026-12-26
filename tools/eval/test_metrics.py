@@ -345,6 +345,20 @@ class Magi180NegationTest(unittest.TestCase):
                        ("भन्नुभएकोमा धन्यवाद, तर यसपटक म सक्दिनँ।", "せっかくですが、今回は遠慮しておきます。")]:
             self.assertNotIn("NEGATION_LOST", self.kinds(ne, ja, "ne-ja"), ne)
 
+    def test_none_after_a_noun(self):
+        """magi.512: 変わりなく / 熱もなく / 異常なし beside the same thing in Nepali (mirrors SameMeaningTest)"""
+        def lost(ne, ja):
+            return ("NEGATION_LOST", True, None) in M.validate(ne, ja, "ne-ja")
+        for ne, ja in (("हिजोदेखि परिवर्तन छैन, राम्ररी सुत्नुभयो।", "昨日から変わりなく、よく眠れました。"),
+                       ("ज्वरो छैन, राम्ररी सुत्नुभयो।", "熱もなく、よく眠れました。"),
+                       ("लड्नुभएको छैन।", "転倒なく、過ごされました。"),
+                       ("परिवर्तन छैन।", "変わりありません。")):
+            self.assertFalse(lost(ne, ja), ja)
+        for ne, ja in (("ज्वरो छैन, राम्ररी सुत्नुभयो।", "熱があり、よく眠れました。"),
+                       ("ज्वरो छैन, दुखाइ छैन।", "熱はなく、痛みがあります。"),
+                       ("दुखाइ छैन, औषधि खानुभएन।", "痛みなく、薬を飲みました。")):
+            self.assertTrue(lost(ne, ja), ja)
+
     def test_losses_still_caught(self):
         # 「しか」 must not cover 話しかける, nor 「気をつけ」 / 「遠慮して」 a lost ない (opposite meanings)
         for ne, ja in [("नचिनेको मान्छेलाई सम्बोधन गर्ने बेलामा पनि प्रयोग गर्न सकिन्छ।", "知る人に話しかけるときにも使うことができます。"),
