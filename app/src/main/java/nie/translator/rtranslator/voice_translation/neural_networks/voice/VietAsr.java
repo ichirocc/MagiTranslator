@@ -34,6 +34,10 @@ final class VietAsr {
      *  Vietnamese 91 -> 95%, its words wrong 31 -> 11%, Japanese speech taken for Vietnamese 0 of 471 before and after */
     static final int TAKE_WORDS = 3;
     static final double TAKE_FROM = -0.3;
+    /** the same over a sure Japanese text of a part that sounds Vietnamese: more of it, because staff speak Japanese with a
+     *  Vietnamese accent too. ColabMagi asr/vi_accent.py, 297 such sure Japanese texts (synthetic voices): with TAKE_FROM 10
+     *  became Vietnamese, with this 3; of 345 Vietnamese parts of 1 to 4 s, 12 instead of 21 are taken for Japanese */
+    static final double TAKE_OVER_SURE = -0.2;
     static final String DIR = "VietASR";
     /** what the names of its files start with (ModelSources knows files by name, whatever folder they are in) */
     static final String PREFIX = "VietASR_";
@@ -51,8 +55,8 @@ final class VietAsr {
         }
 
         /** enough of it, and sure enough, to be Vietnamese speech (it writes some words for Japanese speech too) */
-        boolean clear() {
-            return score >= TAKE_FROM && text.split(" ").length >= TAKE_WORDS;
+        boolean clear(double from) {
+            return score >= from && text.split(" ").length >= TAKE_WORDS;
         }
     }
 
