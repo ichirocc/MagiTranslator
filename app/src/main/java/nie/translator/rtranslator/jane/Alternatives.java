@@ -110,6 +110,31 @@ public final class Alternatives {
         return new Choice(t, toJa ? "" : back(model, tgt, t));
     }
 
+    public enum WordProblem { EMPTY, NOT_IN_SENTENCE, WRONG_SCRIPT }
+
+    private static final Pattern KANA_KANJI = Patterns.of("[\\u3040-\\u30FF\\u4E00-\\u9FFF]");
+
+    /** Why {@code word} of the sentence cannot be asked for as {@code chosen}; null when it can. */
+    public static WordProblem wordProblem(String source, String tgt, String word, String chosen) {
+        if (word == null || chosen == null || key(word).isEmpty() || key(chosen).isEmpty()) return WordProblem.EMPTY;
+        if (!key(source).contains(key(word))) return WordProblem.NOT_IN_SENTENCE;
+        boolean devanagari = UserDictionary.hasDevanagari(chosen), japanese = KANA_KANJI.matcher(chosen).find();
+        boolean right = "ne".equals(tgt) ? !japanese : "vi".equals(tgt) ? !devanagari && !japanese : !devanagari;   // CT, BMI stay as they are
+        return right ? null : WordProblem.WRONG_SCRIPT;
+    }
+
+    /** Japanese, reading, Nepali, Vietnamese: the row of the user's glossary for a word chosen in a sentence. */
+    public static String[] glossaryRow(String src, String tgt, String word, String chosen) {
+        boolean toJa = "ja".equals(tgt);
+        String ja = toJa ? chosen : word, other = toJa ? word : chosen, lang = toJa ? src : tgt;
+        return new String[]{ja, "", "ne".equals(lang) ? other : "", "vi".equals(lang) ? other : ""};
+    }
+
+    /** Whether the Japanese of a rewritten sentence is as negative, asking and numbered as the source; true where there is no Japanese to compare. */
+    public static boolean senseKept(String src, String tgt, String text, Choice c) {
+        return !"ja".equals(src) || c.back.isEmpty() || agrees(c.back, java.util.Arrays.asList(text, read(src, tgt, text)));
+    }
+
     /** The source as the model is given it: the rewrites of the ordinary translation that need no conversation. */
     public static String read(String src, String tgt, String text) {
         String t = Normalizer.normalize(text == null ? "" : text, Normalizer.Form.NFC).trim();
