@@ -6,6 +6,7 @@ import android.os.Looper;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -57,6 +58,18 @@ public final class AlternativesSheet {
         final AtomicBoolean closed = new AtomicBoolean(false);
         dialog.setOnDismissListener(d -> closed.set(true));
         final Handler main = new Handler(Looper.getMainLooper());
+        //magi.510: one word chosen anew, the sentence written again around it
+        View other = inflater.inflate(R.layout.component_row_sheet_choice, rows, false);
+        ((TextView) other.findViewById(R.id.rowTitle)).setText(R.string.word_choice_title);
+        TextView about = other.findViewById(R.id.rowHint);
+        about.setText(R.string.word_choice_about);
+        about.setVisibility(View.VISIBLE);
+        other.setOnClickListener(v -> {
+            if (closed.getAndSet(true)) return;
+            dialog.dismiss();   // ends the search
+            WordChoiceDialog.show(activity, global, source.trim(), src, tgt, pick);
+        });
+        ((ViewGroup) rows.getParent()).addView(other);   // below the wordings, which are counted
         dialog.show();
 
         Thread search = new Thread(() -> {

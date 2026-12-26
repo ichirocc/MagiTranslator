@@ -124,6 +124,20 @@ public class AlternativesTest {
         check("a chosen word: the sentence is written again around it", c != null && c.text.equals(gown) && c.back.equals("寝巻きを着替えてください。"));
         check("a chosen word the model did not write: nothing", Alternatives.withWord(w, "ja", "vi", "寝巻きを着替えてください。", null, "寝巻き", "pijama") == null);
 
+        //magi.510: what is typed on the screen for one word
+        String med = "薬は食後に飲まないでください。";
+        check("a word of the sentence", Alternatives.wordProblem(med, "ne", "食後", "खानापछि") == null && Alternatives.wordProblem("CTを撮ります。", "ne", "CT", "CT") == null);
+        check("an empty field", Alternatives.wordProblem(med, "ne", " ", "खानापछि") == Alternatives.WordProblem.EMPTY && Alternatives.wordProblem(med, "ne", "食後", "。") == Alternatives.WordProblem.EMPTY);
+        check("a word that is not there", Alternatives.wordProblem(med, "ne", "食前", "खानाअघि") == Alternatives.WordProblem.NOT_IN_SENTENCE);
+        check("the other language's letters", Alternatives.wordProblem(med, "vi", "食後", "खानापछि") == Alternatives.WordProblem.WRONG_SCRIPT
+                && Alternatives.wordProblem(med, "ne", "食後", "ごはんのあと") == Alternatives.WordProblem.WRONG_SCRIPT
+                && Alternatives.wordProblem("औषधि खानुहोस्।", "ja", "औषधि", "औषधि") == Alternatives.WordProblem.WRONG_SCRIPT);
+        check("the glossary row, both ways", Arrays.asList(Alternatives.glossaryRow("ja", "ne", "食後", "खानापछि")).equals(Arrays.asList("食後", "", "खानापछि", ""))
+                && Arrays.asList(Alternatives.glossaryRow("vi", "ja", "thuốc", "お薬")).equals(Arrays.asList("お薬", "", "", "thuốc")));
+        check("a rewritten sentence that lost its ban is told", !Alternatives.senseKept("ja", "ne", med, new Alternatives.Choice("x", "薬は食後に飲んでください。"))
+                && Alternatives.senseKept("ja", "ne", med, new Alternatives.Choice("x", "食後に薬を飲まないでください。"))
+                && Alternatives.senseKept("ne", "ja", "x", new Alternatives.Choice("飲んでください。", "")));
+
         System.out.println(failed == 0 ? "AlternativesTest: all passed" : "AlternativesTest: " + failed + " failed");
         if (failed > 0) System.exit(1);
     }
