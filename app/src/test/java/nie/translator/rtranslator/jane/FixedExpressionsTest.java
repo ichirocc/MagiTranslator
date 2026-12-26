@@ -225,6 +225,14 @@ public class FixedExpressionsTest {
         eq(hints("ne", "ja", "मेरो दाइ कतारमा काम गर्नुहुन्छ।"), "कतार=カタール", "Qatar");
         eq(hints("ne", "ja", "कतारमा बस्नुहोस्।"), "कतारमा बस्=列に並ぶ", "a queue");
         eq(hints("ne", "ja", "पैतालाको माथिल्लो भाग सुन्निएको छ।"), "पैतालाको माथिल्लो भाग=足の甲", "top of the foot");
+        // hai mười một, mười năm phút: how a speech model writes 21 and 15 (2026-12-27); 125/80 came out as "100 and 20, 80"
+        for (String[] p : new String[][]{
+                {"Huyết áp là một trăm hai mười năm trên tám mười.", "Huyết áp là 125/80."}, {"Mạch là bảy mười sáu.", "Mạch là 76."},
+                {"Nghỉ mười năm phút rồi đi tiếp nhé.", "Nghỉ 15 phút rồi đi tiếp nhé."}, {"Uống thuốc lúc bảy giờ mười năm phút.", "Uống thuốc lúc 7 giờ 15 phút."},
+                {"Hai mười một tháng mười có lịch khám.", "21 tháng mười có lịch khám."}, {"Ngày mười năm tháng một có họp.", "Ngày 15 tháng 1 có họp."},
+                {"Đợi năm mười phút nhé.", "Đợi 5-10 phút nhé."}, {"Tôi làm ở đây mười năm rồi.", "Tôi làm ở đây mười năm rồi."}, {"Bác ấy bị bệnh mười năm trước.", "Bác ấy bị bệnh mười năm trước."},
+                {"Thứ ba mười giờ có lịch khám.", "Thứ Ba mười giờ có lịch khám."}, {"Tháng hai mười ngày tôi nghỉ.", "Tháng 2 mười ngày tôi nghỉ."}, {"Ba mười giờ về.", "Ba mười giờ về."},
+        }) eq(ViNormalizer.normalize(p[0]), p[1], "tens " + p[0]);
         eq(SourceWords.vi("Bác ơi bác uống thuốc chưa?"), "Bác ơi bác đã uống thuốc chưa?", "a call is not the subject");
         for (String[] p : new String[][]{
                 {"ja", "ne", "傷が化膿しています。", "化膿=पिप भरिएको"}, {"ja", "ne", "膝を立てないでください。", ""}, {"ja", "ne", "シーツにしわがあります。", "シーツにしわ=तन्ना मुजा परेको"},
