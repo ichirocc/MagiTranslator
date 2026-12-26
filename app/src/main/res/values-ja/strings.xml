@@ -152,7 +152,7 @@
     <string name="group_mode_running">グループモードで動作中…</string>
     <string name="title_fragment_notice">お知らせ</string>
     <string name="title_fragment_setup">はじめに</string>
-    <string name="description_fragment_setup">翻訳を読み上げる音声を選び、プライバシーポリシーに同意してください。</string>
+    <string name="description_fragment_setup">プライバシーポリシーを読んで、下のチェックを入れてください。</string>
     <string name="title_fragment_user_data">プロフィールを入力</string>
     <string name="title_fragment_download">モデルのダウンロード</string>
     <string name="title_mozilla_voice">音声翻訳モード用の高速モデル</string>
@@ -206,9 +206,9 @@
     <string name="missing_madlad_nepali_message">ネパール語の翻訳にはMadladモデルが必要ですが、まだダウンロードされていません。設定 → モデル管理 からMadladをダウンロードしてください。</string>
     <string name="error_translation_out_of_memory">メモリが足りず翻訳できませんでした。短い文にするか、他のアプリを閉じてください。</string>
     <string name="alternatives_title">ほかの言い方</string>
-    <string name="alternatives_searching">探しています。数秒かかります。選ぶと、表示と読み上げが入れ替わります。</string>
+    <string name="alternatives_searching">探しています。数秒かかります。選ぶと、表示が入れ替わります。</string>
     <string name="alternatives_back">日本語に戻した目安：%1$s</string>
-    <string name="alternatives_choose">選ぶと、表示と読み上げが入れ替わります。</string>
+    <string name="alternatives_choose">選ぶと、表示が入れ替わります。</string>
     <string name="alternatives_none">ほかの言い方は見つかりませんでした。話し声が入ると、探すのを途中でやめます。</string>
     <string name="alternatives_busy">いまは探せませんでした。話し声の聞き取りと翻訳が終わってから、もう一度試してください。PLaMo の翻訳モデルが要ります。</string>
     <string name="alternatives_not_offered">ほかの言い方は、日本語とネパール語・ベトナム語の間の、短い文だけで探せます。</string>

@@ -2715,3 +2715,7 @@ PR #142（HintWords）を机上で検証し、確かめられた6件を直した
 - 保存済みの訳 59,038 件では、Java と Python の判定の不一致は 0。
 - 残る 26 文：「二人とも」=「दुवै」の数、言い換えの大きい文、会話集の側で文の一部が抜けているもの。
 - 会話集にある文は検査を通らずに使うので、効くのは会話集に無い文だけ。実機、調整したモデル、話者では未確認。
+
+## §227 読み上げの案内と、Whisper_ne_v3 の作り方（magi.509）
+- 読み上げは magi.285 から使っていない（`tts_enabled` = false）のに、初回の設定に「翻訳を読み上げる音声を選び」、「ほかの言い方」に「表示と読み上げが入れ替わります」と出ていた。文を今の動きに合わせた。音声を選ぶボタンは前から隠れている。`tts_enabled` が false の間は、この 3 つの文に読み上げの言葉が無いことを `SettingsScreensTest` が確かめる。
+- 配っている `Whisper_ne_v3.zip` の作り方（元のモデル `devrahulbanjara/whisper-small-nepali` と `--processor openai/whisper-small`）は、ブランチ `claude/whisper-ne-v3` にだけあった。main の `export-nepali-whisper.yml` に移した。動かしてはいない。手で始めたときか、`claude/nepali-asr-model` への push でだけ動き、配布済みのファイルは置き換えない。
