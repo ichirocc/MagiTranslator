@@ -58,6 +58,8 @@ public final class PersonalModelCrypto {
     static final String[][] KNOWN = {
             {"20261224-1", "29631356", "8263b978d93996fdaa9e86246868ff742fede307855fe3d57d1818a975b62fb9",
                     "29631328", "0d169aaf274052cca1e9a04c8d4c0732cdf05cdec3f214056ea50aaf7c5b78ab"},
+            {"20261226-1", "29631356", "c2924d15d66db359a2bfaaf030568beac05af52094d6c34c641face3b8d705a1",
+                    "29631328", "54f860317277059b4638d83dd1392eb632c5f6e7499108c18975f684dea8a857"},
     };
 
     static String[] known(String version) {

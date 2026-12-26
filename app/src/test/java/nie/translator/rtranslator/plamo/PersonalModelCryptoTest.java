@@ -73,6 +73,13 @@ public class PersonalModelCryptoTest {
         check(PersonalModelCrypto.versionFromName("plamo-3-translate-0.8b-personal-20261224-1.gguf") == null, "not .enc refused");
         check(PersonalModelCrypto.isEncryptedName("A.GGUF.ENC") && !PersonalModelCrypto.isEncryptedName("a.gguf"), "encrypted name");
         check(PersonalModelCrypto.known("20261224-1") != null && PersonalModelCrypto.known(v) == null, "known table");
+        check(PersonalModelCrypto.known("20261226-1") != null, "the release of 12-26 is known");
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (String[] k : PersonalModelCrypto.KNOWN) {
+            check(k.length == 5 && k[2].matches("[0-9a-f]{64}") && k[4].matches("[0-9a-f]{64}"), "known " + k[0] + ": two SHA-256");
+            check(Long.parseLong(k[1]) == Long.parseLong(k[3]) + PersonalModelCrypto.NONCE + PersonalModelCrypto.TAG, "known " + k[0] + ": the .enc is the file with its nonce and tag");
+            check(seen.add(k[0]) && seen.add(k[2]) && seen.add(k[4]), "known " + k[0] + ": stands once");
+        }
 
         // install flow
         File scratch = Files.createTempDirectory("pmtest").toFile();
