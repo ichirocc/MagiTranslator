@@ -102,7 +102,7 @@ public class FixedExpressionsTest {
 
     /** magi.517: fixed_terms_more.tsv, the hints written and measured in the Windows version (its own_hints_take_the_place_of_the_table) */
     private static void sharedWithWindows() {
-        eq(String.valueOf(FixedTerms.More.count() >= 69), "true", "fixed_terms_more.tsv is read");
+        eq(String.valueOf(FixedTerms.More.count() >= 89), "true", "fixed_terms_more.tsv is read");
         for (String[] p : new String[][]{
                 {"ja", "ne", "膝があまり曲がりません。", "膝があまり曲がりません=घुँडा धेरै खुम्चिँदैन"}, {"ja", "vi", "膝があまり曲がりません。", "膝があまり曲がりません=không gập đầu gối được nhiều"},
                 {"ja", "ne", "膝が曲がりませんでした。", "膝が曲がりませんでした=घुँडा खुम्च्याउन सकिएन"}, {"ja", "ne", "膝が曲がらないようです。", "膝が曲がらない=घुँडा खुम्च्याउन सकिँदैन"},
@@ -119,6 +119,7 @@ public class FixedExpressionsTest {
                 // care homes, therapists and exercises the model read as something else
                 {"ja", "ne", "この施設は特養です。", "特養=विशेष वृद्ध हेरचाह केन्द्र"}, {"ja", "vi", "言語聴覚士に相談しましたか？", "言語聴覚士=chuyên viên ngôn ngữ trị liệu"}, {"ja", "ne", "坐骨神経痛があります。", "坐骨神経痛=साइटिका"},
                 {"ja", "ne", "指が冷たくて測れません。", "指=औँला"}, {"ja", "vi", "坐骨神経痛があります。", ""}, {"ja", "vi", "手拍子をしながら歌いましょう。", "手拍子=vỗ tay"},
+                {"ja", "ne", "口の中に残渣があります。", "残渣=बाँकी रहेको खाना"}, {"ja", "ne", "便の残渣が残っています。", ""}, {"ja", "vi", "腸に残渣があります。", ""},
                 // magi.518: the side to lie on, the diaper, a call that is not a telephone call, twice and three times
                 {"ja", "ne", "おむつを替えましょう。", "おむつを替えましょう=डायपर फेरौँ"}, {"ja", "vi", "浅く腰かけてください。", "浅く腰かけ=ngồi ở mép"}, {"ja", "vi", "ご飯を食べ残しました。", "食べ残し=ăn không hết"},
                 {"ja", "ne", "右側を下にして寝かせてください。", "右側を下にして=दाहिने कोल्टे पारेर"}, {"ja", "ne", "左を下にして寝ています。", "左を下にして=देब्रे कोल्टे परेर"}, {"ja", "vi", "右側を下にしないでください。", "右側を下に=nằm nghiêng bên phải"},
