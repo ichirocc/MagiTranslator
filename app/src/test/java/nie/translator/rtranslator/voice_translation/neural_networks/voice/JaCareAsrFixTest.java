@@ -27,6 +27,7 @@ public class JaCareAsrFixTest {
         eq("血圧に異常はありません。", JaCareAsrFix.fixWithContext("血圧に異常はありません。", "ベッドで測りました。"));
         diaperChangeAndPressureSore();
         helpAndMouthAlone();
+        lyingPositions();
         wordsOfTheRecords();
         // device log magi.29
         eq("フルタさんをベッドに移乗して", JaCareAsrFix.fix("フルタさんをベッドに異常して"));
@@ -314,5 +315,18 @@ public class JaCareAsrFixTest {
         eq("右手が麻痺しています。", JaCareAsrFix.fix("右手が麻痺しています。"));
         for (String t : new String[]{"ベッドに寝てください。", "電動ベッドを上げます。"})
             eq(t, JaCareAsrFix.fix(t.replace("ベッド", "ベット")));
+    }
+
+    /** the Japanese model has no letter 臥: the lying positions, and the foot plate of a wheelchair (12-26) */
+    private static void lyingPositions() {
+        eq("苦しそうなので、仰臥位に戻しました。", JaCareAsrFix.fix("苦しそうなので、両が位に戻しました。"));
+        eq("仰臥位でお願いします。", JaCareAsrFix.fix("錠臥位でお願いします。"));
+        eq("仰臥位でお願いします。", JaCareAsrFix.fix("ぎょうが位でお願いします。"));
+        eq("少しだけ腹臥位にします。", JaCareAsrFix.fix("少しだけ腹が位位にします。"));
+        eq("右側臥位と左側臥位", JaCareAsrFix.fix("右側が位と左側が位"));
+        eq("臥位から座位へ、ゆっくり起こします。", JaCareAsrFix.fix("が位から座位へ、ゆっくり起こします。"));
+        eq("フットレストを上げてください。", JaCareAsrFix.fix("フィットレストを上げてください。"));
+        for (String t : new String[]{"仰臥位", "側臥位", "右側臥位", "腹臥位", "臥位のままで血圧を測ります。", "右側が位置の目印です。", "両が位置", "あの人の方が位が高い。"})
+            eq(t, JaCareAsrFix.fix(t));
     }
 }
