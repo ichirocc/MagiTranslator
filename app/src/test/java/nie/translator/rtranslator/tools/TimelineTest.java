@@ -17,6 +17,23 @@ public class TimelineTest {
         String line = Timeline.line(one, t0 + 4100, t0 + 4400);
         yes(line.contains("cut") && line.contains("(+2.9 s)") && line.contains("translation end") && line.contains("(+4.4 s)"), "line: " + line);
         yes(Timeline.take("こんにちは。", t0 + 4200).isEmpty(), "taken once");
+        // magi.531: the last voice before the cut; not written when unknown or outside the part
+        yes(!line.contains("last voice"), "last voice unknown: not written");
+        float[] quiet = new float[4];
+        Timeline.audio(quiet, t0 + 5000, t0 + 6200, t0 + 7700);
+        Timeline.queued(quiet, t0 + 7700);
+        Timeline.recognised(t0 + 8000, "おはよう。");
+        String withVoice = Timeline.line(Timeline.take("おはよう。", t0 + 8100), t0 + 8100, t0 + 8500);
+        yes(withVoice.contains("last voice") && withVoice.contains("(+1.2 s), cut") && withVoice.contains("(+2.7 s)"), "last voice: " + withVoice);
+        yes(new Timeline.Entry(t0 + 5000, t0 + 4000, t0 + 7700).lastVoice == 0 && new Timeline.Entry(t0 + 5000, t0 + 9000, t0 + 7700).lastVoice == 0, "a voice outside the part is not taken");
+        // magi.531: the tag of a text: the same within a run, another with another salt, never the plain hash
+        byte[] s1 = LogId.newSalt(), s2 = LogId.newSalt();
+        yes(LogId.of("はい。").equals(LogId.of(" はい。 ")) && LogId.of("はい。").matches("[0-9a-f]{6}"), "tag: same text, same tag");
+        yes(!java.util.Arrays.equals(s1, s2), "tag: a new salt each time");
+        int same = 0;
+        for (int i = 0; i < 50; i++) if (LogId.of("文" + i, s1).equals(LogId.of("文" + i, s2))) same++;
+        yes(same <= 1, "tag: another salt, other tags");
+        yes("-".equals(LogId.of(null)), "tag: no text");
         // two parts joined (a held part): earliest first
         Timeline.handed(t0 + 10000, t0 + 13000);
         Timeline.handed(t0 + 14000, t0 + 16000);
@@ -34,8 +51,8 @@ public class TimelineTest {
         yes(Timeline.line(Timeline.take("unknown", t0), t0, t0 + 500).contains("speech start ?"), "unknown: times known only");
         // magi.221: audio the service did not recognise (a cancelled recording) does not shift the next part's times
         float[] cancelled = new float[10], spoken = new float[10];
-        Timeline.audio(cancelled, t0 + 30000, t0 + 31000);
-        Timeline.audio(spoken, t0 + 40000, t0 + 41000);
+        Timeline.audio(cancelled, t0 + 30000, 0, t0 + 31000);
+        Timeline.audio(spoken, t0 + 40000, 0, t0 + 41000);
         Timeline.queued(spoken, t0 + 41000);
         Timeline.recognised(t0 + 42000, "ありがとう。");
         List<Timeline.Entry> own = Timeline.take("ありがとう。", t0 + 42100);
@@ -54,7 +71,7 @@ public class TimelineTest {
         // a recording cut where another person speaks: every part has the recording's times, and one answer each
         float[] talk = new float[10];
         float[][] parts = {new float[4], new float[6]};
-        Timeline.audio(talk, t0 + 70000, t0 + 75000);
+        Timeline.audio(talk, t0 + 70000, 0, t0 + 75000);
         Timeline.split(talk, parts);
         for (float[] p : parts) Timeline.queued(p, t0 + 75400);
         Timeline.recognised(t0 + 76000, "薬は飲みましたか。");

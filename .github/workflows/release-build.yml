@@ -252,7 +252,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeculateStabilityTest   # text heard ahead against the final text (magi.413)
           javac -encoding UTF-8 -d /tmp/jtbf app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/Beamformer.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/BeamformerTest.java
           java -cp /tmp/jtbf nie.translator.rtranslator.voice_translation.neural_networks.voice.BeamformerTest   # two-microphone beamformer (magi.268)
-          javac -encoding UTF-8 -d /tmp/jttl app/src/main/java/nie/translator/rtranslator/tools/Timeline.java app/src/test/java/nie/translator/rtranslator/tools/TimelineTest.java
+          javac -encoding UTF-8 -d /tmp/jttl app/src/main/java/nie/translator/rtranslator/tools/Timeline.java app/src/main/java/nie/translator/rtranslator/tools/LogId.java app/src/test/java/nie/translator/rtranslator/tools/TimelineTest.java
           java -cp /tmp/jttl nie.translator.rtranslator.tools.TimelineTest   # sentence timeline (magi.220)
           javac -encoding UTF-8 -d /tmp/jtsp app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SpeakerParts.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SpeakerPartsTest.java
           java -cp /tmp/jtsp nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeakerPartsTest   # a recording cut where another person speaks

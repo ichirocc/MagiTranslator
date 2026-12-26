@@ -22,9 +22,15 @@ public final class Timeline {
 
     public static final class Entry {
         public final long speechStart, cut;
+        /** the last moment a voice was heard before the cut (0: unknown); the cut itself comes after the quiet that decided it */
+        public final long lastVoice;
         public long recognised;
         public String[] texts = new String[0];
-        Entry(long speechStart, long cut) { this.speechStart = speechStart; this.cut = cut; }
+        Entry(long speechStart, long lastVoice, long cut) {
+            this.speechStart = speechStart;
+            this.lastVoice = lastVoice >= speechStart && lastVoice <= cut ? lastVoice : 0;
+            this.cut = cut;
+        }
     }
 
     private static final ArrayDeque<Entry> handed = new ArrayDeque<>();
@@ -36,10 +42,10 @@ public final class Timeline {
      *  recording), until the recognizer takes it */
     private static final ArrayDeque<Object[]> audio = new ArrayDeque<>();
 
-    /** the recorder handed a part on: its first speech (0: unknown) and the cut, wall clock */
-    public static synchronized void audio(float[] data, long speechStart, long cut) {
+    /** the recorder handed a part on: its first speech and its last voice (0: unknown) and the cut, wall clock */
+    public static synchronized void audio(float[] data, long speechStart, long lastVoice, long cut) {
         if (data == null) return;
-        audio.addLast(new Object[]{data, new Entry(speechStart, cut)});
+        audio.addLast(new Object[]{data, new Entry(speechStart, lastVoice, cut)});
         while (audio.size() > 8) audio.pollFirst();
     }
 
@@ -49,7 +55,7 @@ public final class Timeline {
             if (a[0] != whole) continue;
             Entry e = (Entry) a[1];
             audio.remove(a);
-            for (float[] p : parts) audio(p, e.speechStart, e.cut);
+            for (float[] p : parts) audio(p, e.speechStart, e.lastVoice, e.cut);
             return;
         }
     }
@@ -62,12 +68,12 @@ public final class Timeline {
             Object[] a = it.next();
             if (a[0] == data) { e = (Entry) a[1]; it.remove(); break; }
         }
-        handed(e != null ? e : new Entry(0, now));
+        handed(e != null ? e : new Entry(0, 0, now));
     }
 
     /** a part queued for recognition (tests: without audio) */
     public static synchronized void handed(long speechStart, long cut) {
-        handed(new Entry(speechStart, cut));
+        handed(new Entry(speechStart, 0, cut));
     }
 
     private static void handed(Entry e) {
@@ -133,8 +139,10 @@ public final class Timeline {
             Entry first = parts.get(0);
             long zero = first.speechStart > 0 ? first.speechStart : first.cut;
             b.append(" speech start ").append(first.speechStart > 0 ? clock(first.speechStart) : "?");
-            b.append(", cut ").append(clock(first.cut)).append(" (").append(sec(first.cut - zero)).append(")");
             Entry last = parts.get(parts.size() - 1);
+            //magi.531: of the last part, where the wait for the translation begins for the listener
+            if (last.lastVoice > 0) b.append(", last voice ").append(clock(last.lastVoice)).append(" (").append(sec(last.lastVoice - zero)).append(")");
+            b.append(", cut ").append(clock(first.cut)).append(" (").append(sec(first.cut - zero)).append(")");
             if (parts.size() > 1) b.append(", ").append(parts.size()).append(" parts, last cut ").append(clock(last.cut)).append(" (").append(sec(last.cut - zero)).append(")");
             b.append(", recognised ").append(clock(last.recognised)).append(" (").append(sec(last.recognised - zero)).append(")");
             b.append(", translation start ").append(clock(translationStart)).append(" (").append(sec(translationStart - zero)).append(")");
