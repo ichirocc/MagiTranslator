@@ -144,6 +144,8 @@ public class FlagDefaultsTest {
                     k + ": turned on once, on by default, reset and logged");
         check(literals(af, "ON_ONCE").contains("photoOrder") && read("app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoReader.java").contains("getBoolean(PhotoOrder.KEY, true)"),
                 "photoOrder: on also where nothing is stored");
+        check(literals(af, "ON_ONCE").contains("photoOverlay") && read("app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/TranslationFragment.java").contains("getBoolean(PhotoOverlay.KEY, true)"),
+                "photoOverlay: on also where nothing is stored");
 
         //geminiViAsr: a new install read false until a settings screen wrote the default of the file
         check(Pattern.compile("android:key=\"geminiViAsr\"\\s+android:defaultValue=\"true\"").matcher(xml).find() && g.contains("getBoolean(\"geminiViAsr\", true)")

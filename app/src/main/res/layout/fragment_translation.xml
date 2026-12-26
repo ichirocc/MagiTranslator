@@ -251,7 +251,7 @@
                 android:paddingEnd="16dp"
                 android:visibility="gone" />
 
-            <!-- the translation drawn back onto the photo (setting photoOverlay), seen only once it is drawn -->
+            <!-- the translation drawn back onto the photo (setting photoOverlay), seen only when a line of it goes there -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/photoOverlayButton"
                 style="@style/Widget.RTranslator.LangChip.Neutral"

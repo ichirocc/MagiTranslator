@@ -76,7 +76,7 @@
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="photoOverlay"
-            android:defaultValue="false"
+            android:defaultValue="true"
             android:title="@string/preference_title_photo_overlay"
             android:summary="@string/preference_description_photo_overlay"
             app:iconSpaceReserved="false" />
