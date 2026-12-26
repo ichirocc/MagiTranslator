@@ -387,6 +387,36 @@ public class FixedExpressionsTest {
                 {"Tôi không nghĩ là bà có đau đâu.", "Tôi không nghĩ là bà có đau đâu."},
                 {"Không, bà có đau đâu.", "Không, bà không đau đâu."},
                 {"Bà có nhớ để kính đâu.", "Bà có nhớ để kính đâu."},
+                // magi.532
+                {"Tôi đâu có uống thuốc.", "Tôi không có uống thuốc."},
+                {"Bà đâu có đau.", "Bà không có đau."},
+                {"Con đâu có lấy ạ.", "Con không có lấy ạ."},
+                {"Đâu có đau.", "Không có đau."},
+                {"Đâu có phải thuốc của tôi.", "Không phải thuốc của tôi."},
+                {"Bà đâu có bị ngã, em đừng lo.", "Bà không có bị ngã, em đừng lo."},
+                {"Bà có bị dị ứng đâu.", "Bà không bị dị ứng đâu."},
+                {"Có ai đến đâu.", "Không có ai đến đâu."},
+                {"Có thuốc đâu mà uống.", "Không có thuốc nên không uống được."},
+                {"Mẹ tôi có khỏe đâu mà đi làm.", "Mẹ tôi không khỏe nên không đi làm."},
+                {"Bà có đau đâu mà uống thuốc.", "Bà không đau nên không uống thuốc."},
+                {"Tôi không mệt đâu mà nghỉ ạ.", "Tôi không mệt nên không nghỉ ạ."},
+                {"Ở đâu có nhà vệ sinh?", "Ở đâu có nhà vệ sinh?"},
+                {"Tôi không biết đâu có nhà vệ sinh.", "Tôi không biết đâu có nhà vệ sinh."},
+                {"Bà đau đâu có nói em nhé.", "Bà đau đâu có nói em nhé."},
+                {"Đâu có đau?", "Đâu có đau?"},
+                {"Đâu có gì.", "Đâu có gì."},
+                {"Đâu có sao.", "Đâu có sao."},
+                {"Có ai biết kính để đâu.", "Có ai biết kính để đâu."},
+                {"Có ai đi đâu.", "Có ai đi đâu."},
+                {"Không có ai đến đâu.", "Không có ai đến đâu."},
+                {"Bà có bị đau ở đâu không?", "Bà có bị đau ở đâu không?"},
+                {"Bà bị đau ở đâu?", "Bà bị đau ở đâu?"},
+                {"Không đau đâu mà uống đi.", "Không đau đâu mà uống đi."},
+                {"Không sao đâu mà uống.", "Không sao đâu mà uống."},
+                {"Không đau đâu mà sợ.", "Không đau đâu mà sợ."},
+                {"Thuốc đâu rồi?", "Thuốc đâu rồi?"},
+                {"Đến đâu có người đón.", "Đến đâu có người đón."},
+                {"Bà đâu có đau không?", "Bà đâu có đau không?"},
         }) eq(SourceWords.vi(p[0]), p[1], "có ... đâu " + p[0]);
     }
 
@@ -1611,7 +1641,7 @@ public class FixedExpressionsTest {
             {"Bao lâu rồi bà ở đây?", "Bao lâu rồi bà ở đây?"}, {"Bao lâu rồi chú không gặp cháu nhỉ?", "Chú không gặp cháu bao lâu rồi nhỉ?"}, {"Con gái tôi mai mới về.", "Con gái tôi ngày mai sẽ về."}, {"Tuần sau mới mở cửa.", "Tuần sau sẽ mở cửa."}, {"Tuần sau bác sĩ mới đến.", "Tuần sau bác sĩ mới đến."}, {"Mai mới về.", "Mai mới về."},
             {"Bà ba ngày chưa đi ngoài.", "Ba ngày rồi bà chưa đi ngoài."}, {"Đến giờ bà vẫn chưa dậy.", "Đến bây giờ bà vẫn chưa dậy."}, {"Bà mới ngủ thôi.", "Bà vừa mới ngủ."}, {"Bà mới mua áo.", "Bà mới mua áo."},
             // có ... đâu: it is not so (12-25); a question stays one
-            {"Bà có đau đâu.", "Bà không đau đâu."}, {"Tôi có muốn đi viện đâu.", "Tôi không muốn đi viện đâu."}, {"Một mình tôi có nâng nổi đâu.", "Một mình tôi không nâng nổi đâu."}, {"Có phải tại tôi đâu.", "Không phải tại tôi đâu."}, {"Tôi có làm vỡ đâu, nó tự rơi.", "Tôi không làm vỡ đâu, nó tự rơi."}, {"Mẹ tôi có khỏe đâu mà đi làm.", "Mẹ tôi không khỏe đâu mà đi làm."}, {"Ông có đau ở đâu không?", "Ông có đau ở đâu không?"}, {"Bà có đau đâu không ạ?", "Bà có đau đâu không ạ?"}, {"Chị có biết bà đi đâu?", "Chị có biết bà đi đâu?"}, {"Bà có đau đâu?", "Bà có đau đâu?"}, {"Tôi không có đau đâu.", "Tôi không có đau đâu."}, {"Đi ngoài mất nhiều tiền lắm.", "Đi ra ngoài mất nhiều tiền lắm."},
+            {"Bà có đau đâu.", "Bà không đau đâu."}, {"Tôi có muốn đi viện đâu.", "Tôi không muốn đi viện đâu."}, {"Một mình tôi có nâng nổi đâu.", "Một mình tôi không nâng nổi đâu."}, {"Có phải tại tôi đâu.", "Không phải tại tôi đâu."}, {"Tôi có làm vỡ đâu, nó tự rơi.", "Tôi không làm vỡ đâu, nó tự rơi."}, {"Mẹ tôi có khỏe đâu mà đi làm.", "Mẹ tôi không khỏe nên không đi làm."}, {"Ông có đau ở đâu không?", "Ông có đau ở đâu không?"}, {"Bà có đau đâu không ạ?", "Bà có đau đâu không ạ?"}, {"Chị có biết bà đi đâu?", "Chị có biết bà đi đâu?"}, {"Bà có đau đâu?", "Bà có đau đâu?"}, {"Tôi không có đau đâu.", "Tôi không có đau đâu."}, {"Đi ngoài mất nhiều tiền lắm.", "Đi ra ngoài mất nhiều tiền lắm."},
             {"Lâu không ạ?", "Lâu không ạ?"}, {"Lâu chưa chị?", "Lâu chưa?"}, {"Lâu không ra ngoài.", "Từ lâu không ra ngoài."}, {"Bà muốn đi ngoài chơi.", "Bà muốn đi ra ngoài chơi."}, {"Bà đi ngoài đó rồi.", "Bà đi ngoài đó rồi."}, {"Bà đi ngoài đó lỏng lắm.", "Bà đi ngoài đó lỏng lắm."}, {"Bà đi ngoài đó trong quần.", "Bà đi ngoài đó trong quần."}, {"Bà đi ngoài đó bẩn hết.", "Bà đi ngoài đó bẩn hết."}, {"Bà đi ngoài đó xong chưa?", "Bà đã đi ngoài đó xong chưa?"}, {"Bà không đi ngoài đó được.", "Bà không đi ngoài đó được."}, {"Ông đi ngoài đó chơi đi.", "Ông đi ra ngoài đó chơi đi."}, {"Bà muốn đi ngoài đó với cháu.", "Bà muốn đi ra ngoài đó với cháu."}, {"Đi ngoài kia lạnh lắm.", "Đi ra ngoài kia lạnh lắm."}, {"Bà đi ngoài kia, nhanh lên.", "Bà đi ra ngoài kia, nhanh lên."}, {"Đi ngoài đấy mà xem.", "Đi ra ngoài đấy mà xem."}, {"Cháu đi ngoài đó làm gì?", "Cháu đi ra ngoài đó làm gì?"}, {"Bà đi ngoài rồi đấy ạ.", "Bà đi ngoài rồi đấy ạ."}, {"Đừng đi ngoài đó, lạnh lắm.", "Đừng đi ra ngoài đó, lạnh lắm."}, {"Bà không ăn, bà chờ.", "Bà không ăn, bà chờ."}, {"Em bận chút, chị chờ nhé.", "Em bận chút, chị hãy chờ nhé."}})
             eq(SourceWords.vi(p[0]), p[1], "how long " + p[0]);
         // a short answer: already done, not "I will" (では、飲みます)
