@@ -161,7 +161,7 @@ public class FixedExpressionsTest {
                 {"Gọi cho con trai bà số không tám không, ba một hai hai, bốn năm sáu bảy nhé.", "Gọi cho con trai bà số 080-3122-4567 nhé."},
                 {"Số điện thoại là không chín năm một chín ba hai bốn sáu.", "Số điện thoại là 095193246."}, {"Số phòng là một không ba không?", "Số phòng là 103 không?"}, {"Số phòng của bà là hai không năm.", "Số phòng của bà là 205."},
                 {"Bà gọi điện thoại cho con gái là một chuyện tốt.", "Bà gọi điện thoại cho con gái là một chuyện tốt."}, {"Số điện thoại của em là gì?", "Số điện thoại của em là gì?"},
-                // magi.531: what is counted after the number stays apart from it
+                // magi.532: what is counted after the number stays apart from it
                 {"Số điện thoại của em là không chín không, một hai ba bốn, năm sáu bảy tám.", "Số điện thoại của em là 090-1234-5678."}, {"Gọi số không tám không một hai ba, chín giờ tối nhé.", "Gọi số 080123, chín giờ tối nhé."},
                 {"Số phòng là một không hai, hai người.", "Số phòng là 102, hai người."}, {"Số phòng là hai không ba, ba bà ở đó.", "Số phòng là 203, ba bà ở đó."}, {"Số điện thoại là không chín không một hai, bốn năm phút nữa gọi.", "Số điện thoại là 09012, bốn năm phút nữa gọi."},
         }) eq(ViNormalizer.normalize(p[0]), p[1], "number told " + p[0]);

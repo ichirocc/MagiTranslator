@@ -969,7 +969,7 @@ public class Recorder {
         //magi.220: the timeline of what is handed on to be recognised (the part's first speech, its end)
         if (!silentTail && data.length > 0) {
             long first = isManualMode ? (partSpeechStartMillis > phraseCutMillis ? partSpeechStartMillis : 0) : autoSpeechStartMillis;
-            nie.translator.rtranslator.tools.Timeline.audio(data, first, endNow);
+            nie.translator.rtranslator.tools.Timeline.audio(data, first, lastVoiceMillis(), endNow);
         }
         mLastVoiceHeardMillis = Long.MAX_VALUE;
         manualLastSpeechMillis = 0;
@@ -1043,6 +1043,12 @@ public class Recorder {
 
     /** magi.409: the time voice was last heard in the recording in progress (Long.MAX_VALUE: none) */
     public long voiceToken() { return mLastVoiceHeardMillis; }
+
+    /** magi.531: when speech was last heard, for the timeline line (0: not known) */
+    private long lastVoiceMillis() {
+        if (isManualMode) return manualLastSpeechMillis;
+        return mLastVoiceHeardMillis == Long.MAX_VALUE ? 0 : mLastVoiceHeardMillis;
+    }
 
     /** whether the setting endAtSentence is on for this recording */
     public boolean endsAtSentence() { return endAtSentence; }
@@ -1161,7 +1167,7 @@ public class Recorder {
         partCarried = cut < all.length;
         if (!unvoiced) {
             lastRecognisedSpeechMillis = manualLastSpeechMillis;
-            nie.translator.rtranslator.tools.Timeline.audio(data, partSpeechStartMillis > previousCut ? partSpeechStartMillis : 0, now);   //magi.220
+            nie.translator.rtranslator.tools.Timeline.audio(data, partSpeechStartMillis > previousCut ? partSpeechStartMillis : 0, atCap ? 0 : lastVoiceMillis(), now);   //magi.220
             mCallback.onPhrase(data, data.length, atCap);   //magi.428: a cut at the cap ("cap" / "part cap") said so
         }
         //magi.239: the speaker stopped at this cut (the recording goes on): a part held for the next one waits
