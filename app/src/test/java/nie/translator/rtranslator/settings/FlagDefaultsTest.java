@@ -146,6 +146,8 @@ public class FlagDefaultsTest {
                 "photoOrder: on also where nothing is stored");
         check(literals(af, "ON_ONCE").contains("photoOverlay") && read("app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/TranslationFragment.java").contains("getBoolean(PhotoOverlay.KEY, true)"),
                 "photoOverlay: on also where nothing is stored");
+        check(literals(af, "ON_ONCE").contains("myWordsSound") && read("app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/ParakeetJa.java").contains("getBoolean(KEY_MY_WORDS_SOUND, true)"),
+                "myWordsSound: on also where nothing is stored");
 
         //geminiViAsr: a new install read false until a settings screen wrote the default of the file
         check(Pattern.compile("android:key=\"geminiViAsr\"\\s+android:defaultValue=\"true\"").matcher(xml).find() && g.contains("getBoolean(\"geminiViAsr\", true)")

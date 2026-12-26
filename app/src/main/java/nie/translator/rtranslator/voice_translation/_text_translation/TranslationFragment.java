@@ -125,7 +125,7 @@ public class TranslationFragment extends Fragment {
     /** the text the search or its offers are about: once the field holds another one they are gone */
     private String fixText = "";
     private MaterialButton photoFixButton;
-    //the translation drawn back onto the photo (PhotoOverlay, setting photoOverlay, on by default since magi.521)
+    //the translation drawn back onto the photo (PhotoOverlay, setting photoOverlay, on by default since magi.523)
     /** the photo whose text is in the field: its translation can go back onto it */
     @Nullable
     private PhotoReader.Photo photoShown = null;

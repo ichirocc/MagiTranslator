@@ -298,7 +298,7 @@ final class ParakeetJa {
     }
 
     /**
-     * setting myWordsSound (off by default, native only): the words of the user's own table (UserGlossary) that have a
+     * setting myWordsSound (on by default, native only): the words of the user's own table (UserGlossary) that have a
      * reading are put right after the decoding, before the care terms (斎藤 as 斉藤, 軽ナール as カロナール;
      * rtranslator-native src/my_words.rs). asr_katakana_guard.txt: everyday words in katakana left alone, besides those
      * of the care terms.
@@ -312,7 +312,7 @@ final class ParakeetJa {
     /** as the setting and the table say, for the loaded model */
     void setMyWords(Context c) {
         long h = nativeHandle;
-        boolean on = androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_MY_WORDS_SOUND, false);
+        boolean on = androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_MY_WORDS_SOUND, true);
         String rows = on ? nie.translator.rtranslator.jane.UserGlossary.readings() : "";
         if (h == 0 || rows.equals(myWords) || rows.isEmpty() && myWords == null) return;
         myWords = rows;
