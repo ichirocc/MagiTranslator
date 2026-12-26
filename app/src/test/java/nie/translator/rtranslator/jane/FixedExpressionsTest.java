@@ -139,6 +139,12 @@ public class FixedExpressionsTest {
         }) eq(SourceWords.vi(p[0]), p[1], "dates " + p[0]);
         for (String[] p : new String[][]{{"Bà sinh năm một chín ba lăm.", "1935"}, {"Ông sinh năm một chín bốn hai.", "1942"}, {"Bà sinh năm một chín bốn mươi.", "1940"}})
             eq(String.valueOf(ViNormalizer.normalize(p[0]).contains(p[1])), "true", "year of birth " + p[0]);
+        // magi.528: with the public model "careful not to choke" came out as "not saying it got stuck", "do not empty the bag" as "do not pour into the bag"
+        for (String[] p : new String[][]{
+                {"ja", "ne", "ご飯を喉に詰まらせました。", "喉に詰まらせ=घाँटीमा अड्कियो ご飯を喉に詰まらせ=घाँटीमा खाना अड्किने"}, {"ja", "ne", "ご飯を喉に詰まらせないように気をつけてください。", "ご飯を喉に詰まらせない=घाँटीमा खाना नअड्किने"},
+                {"ja", "ne", "喉に詰まらせないように気をつけてください。", ""},
+                {"ja", "vi", "尿バッグを空にしないでください。", "空にしないで=đừng xả túi nước tiểu"}, {"ja", "vi", "尿バッグの中身を捨ててください。", "尿バッグの中身を捨て=đổ nước tiểu trong túi"},
+        }) eq(hints(p[0], p[1], p[2]), p[3], "choking and the urine bag " + p[2]);
         // magi.527: năm is the digit five in a number, a year after sinh and after a month
         for (String s : new String[]{"Số điện thoại là không chín năm một chín ba hai bốn sáu.", "Gọi năm một chín ba hai giúp tôi.", "Số điện thoại của con tôi là năm một chín ba hai.", "Không ba năm một chín bốn hai bảy tám."})
             eq(String.valueOf(ViNormalizer.normalize(s).contains("19")), "false", "not a year " + s);
@@ -153,7 +159,7 @@ public class FixedExpressionsTest {
                 {"ja", "ne", "傷が化膿しています。", "化膿=पिप भरिएको"}, {"ja", "ne", "膝を立てないでください。", ""}, {"ja", "ne", "シーツにしわがあります。", "シーツにしわ=तन्ना मुजा परेको"},
                 {"ja", "ne", "禁食を守ってください。", "禁食=केही नखाने 禁食を守=केही नखाने नियम पालना"}, {"ja", "ne", "今日は禁食にしないでください。", "禁食にしないで=खाना बन्द नगर्नुहोस्"},
                 {"ja", "vi", "みぞおちが痛いです。", "みぞおち=vùng thượng vị"}, {"ja", "vi", "点滴が漏れています。", "点滴=dịch truyền"}, {"ja", "vi", "点滴をしています。", ""},
-                {"ja", "vi", "尿バッグを空にしてください。", "尿バッグを空に=đổ nước tiểu trong túi"}, {"ja", "vi", "尿バッグはまだ空にしないでください。", "まだ=lúc này 空にしないで=đừng đổ nước tiểu trong túi"},
+                {"ja", "vi", "尿バッグを空にしてください。", "尿バッグを空に=đổ nước tiểu trong túi"}, {"ja", "vi", "尿バッグはまだ空にしないでください。", "まだ=lúc này 空にしないで=đừng xả túi nước tiểu"},
                 {"ja", "vi", "ゴミ箱を空にしないでください。", "ゴミ箱=thùng rác"}, {"ja", "vi", "膝を立ててください。", "膝を立て=co đầu gối lên"}, {"ja", "vi", "あごを引いてください。", "あごを引=thu cằm vào"},
         }) eq(hints(p[0], p[1], p[2]), p[3], "symptoms " + p[0] + ">" + p[1] + " " + p[2]);
     }
