@@ -153,6 +153,10 @@ public class PlamoTest {
             check(fr.prompts.size() == 1 && fr.prompts.get(0).contains("दुईवटा"), "a right translation is left alone");
             Fake fw = new Fake("これを２日ください。", "これを２日ください。");
             check(new PlamoTranslator(fw, Glossary.withDefaults()).translate("यो दुईवटा दिनुहोस्।", "ne", "ja").needsReview(), "still days: marked for review");
+            // magi.514: no name of the thing: "thing" in the last try only, and out of the Japanese again
+            Fake fn = new Fake("これを２日ください。", "この品物を2個ください。");
+            JaNeTranslator.Result rn = new PlamoTranslator(fn, Glossary.withDefaults()).translate("यो दुईवटा दिनुहोस्।", "ne", "ja");
+            check(!rn.text.contains("品物") && !rn.text.contains("日") && !rn.needsReview() && fn.prompts.get(fn.prompts.size() - 1).contains("2 वटा सामान"), "two of these, not two days: " + rn.text + " after " + fn.prompts.size());
         }
 
         // a translation with a hard problem is retried without history and is not remembered
