@@ -116,6 +116,9 @@ public class FixedExpressionsTest {
                 {"ja", "ne", "洗濯物を脱水にかけてください。", "脱水にかけ=निचोर्नु"}, {"ja", "vi", "タオルを固く絞ってください。", "絞って=vắt nước"}, {"ja", "ne", "人数を絞ってください。", ""},
                 {"ne", "ja", "औषधि निल्न गाह्रो छ।", "निल्न गाह्रो=飲み込みにくい"}, {"vi", "ja", "Tôi khó nuốt.", "khó nuốt=飲み込みにくい"}, {"vi", "ja", "Bác sĩ nói không rõ nguyên nhân.", ""},
                 {"vi", "ja", "Phân của cụ không lẫn máu.", "Phân=便"}, {"vi", "ja", "Phân công không có tên em.", ""},
+                // care homes, therapists and exercises the model read as something else
+                {"ja", "ne", "この施設は特養です。", "特養=विशेष वृद्ध हेरचाह केन्द्र"}, {"ja", "vi", "言語聴覚士に相談しましたか？", "言語聴覚士=chuyên viên ngôn ngữ trị liệu"}, {"ja", "ne", "坐骨神経痛があります。", "坐骨神経痛=साइटिका"},
+                {"ja", "ne", "指が冷たくて測れません。", "指=औँला"}, {"ja", "vi", "坐骨神経痛があります。", ""}, {"ja", "vi", "手拍子をしながら歌いましょう。", "手拍子=vỗ tay"},
                 // magi.518: the side to lie on, the diaper, a call that is not a telephone call, twice and three times
                 {"ja", "ne", "おむつを替えましょう。", "おむつを替えましょう=डायपर फेरौँ"}, {"ja", "vi", "浅く腰かけてください。", "浅く腰かけ=ngồi ở mép"}, {"ja", "vi", "ご飯を食べ残しました。", "食べ残し=ăn không hết"},
                 {"ja", "ne", "右側を下にして寝かせてください。", "右側を下にして=दाहिने कोल्टे पारेर"}, {"ja", "ne", "左を下にして寝ています。", "左を下にして=देब्रे कोल्टे परेर"}, {"ja", "vi", "右側を下にしないでください。", "右側を下に=nằm nghiêng bên phải"},
