@@ -1,5 +1,10 @@
 package nie.translator.rtranslator.jane;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,8 +45,32 @@ public final class FixedTerms {
 
     /** every rule can be read (they are made on first use): the number of rules, for the test */
     static int check() {
-        for (Rule r : RULES) { Pattern.compile(r.regex); if (r.unlessRegex != null) Pattern.compile(r.unlessRegex); }
+        for (Rule[] rules : new Rule[][]{RULES, More.RULES})
+            for (Rule r : rules) { Pattern.compile(r.regex); if (r.unlessRegex != null) Pattern.compile(r.unlessRegex); }
         return RULES.length;
+    }
+
+    /** magi.517: the rules of resources/jane/fixed_terms_more.tsv, the same rows as in the Windows version; read on first use */
+    static final class More {
+        private More() {}
+        static final Rule[] RULES = read();
+        static int count() { return RULES.length; }
+
+        private static Rule[] read() {
+            List<Rule> all = new ArrayList<>();
+            try (InputStream in = FixedTerms.class.getResourceAsStream("/jane/fixed_terms_more.tsv")) {
+                if (in == null) return new Rule[0];
+                BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+                for (String line; (line = r.readLine()) != null; ) {
+                    if (line.isEmpty() || line.startsWith("#")) continue;
+                    String[] c = line.split("\t", -1);
+                    if (c.length >= 4) all.add(new Rule(c[0], c[1], c[2], c[3], c.length < 5 || c[4].isEmpty() ? null : c[4]));
+                }
+            } catch (IOException e) {
+                return new Rule[0];   // the translation goes on without these hints
+            }
+            return all.toArray(new Rule[0]);
+        }
     }
 
     // a Nepali word on its own: no Devanagari letter before it, only a case ending after it
@@ -900,7 +929,7 @@ public final class FixedTerms {
         if (text == null || text.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.fixedTerms", "true"))) return terms;
         if (src.equals("vi")) text = Normalizer.normalize(text, Normalizer.Form.NFC);   // họ in two characters is not "ho"
         List<Glossary.Term> out = null;
-        for (Rule r : RULES) {
+        for (Rule[] rules : new Rule[][]{RULES, More.RULES}) for (Rule r : rules) {
             if (!r.src.equals(src) || !r.tgt.equals(tgt)) continue;
             Matcher m = r.in(text);
             if (!m.find() || !r.applies(text)) continue;
