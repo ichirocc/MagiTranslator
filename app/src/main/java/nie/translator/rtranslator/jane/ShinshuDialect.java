@@ -29,7 +29,7 @@ public final class ShinshuDialect {
             Patterns.of("かたす" + END),
             Patterns.of("ずくなし"),
             Patterns.of("ずく(?=が|を|は|も|出|だ)"),
-            Patterns.of("(?<![火灯気電])(?<!を)おつけ(?=[はがをもの])"),   // miso soup; 電気をおつけします is to switch on
+            Patterns.of("(?<![火灯気電])(?<!を)おつけ(?=[はがを]|の(?!まま)|も(?!の|し|でき))"),   // miso soup; 電気をおつけします is to switch on
             Patterns.of("(?<=[ぁ-んァ-ヶ一-龯ー])ずらか" + END),
             Patterns.of("(?<=[ぁ-んァ-ヶ一-龯ー])ずら" + END),
             Patterns.of("(?<=[ぁ-んァ-ヶ一-龯ー])だに(?=[。！!？?…\\s」]|$|ね|な)"),

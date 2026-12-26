@@ -20,6 +20,7 @@ public class ShinshuDialectTest {
         eq("布団を片付けておいてね。", ShinshuDialect.toStandard("布団をかたしといてね。"));
         eq("今日はやる気がない。", ShinshuDialect.toStandard("今日はずくがない。"));
         eq("味噌汁は温かいね。", ShinshuDialect.toStandard("おつけは温かいね。"));
+        for (String t : new String[]{"おつけものを食べました。", "名札はおつけのままで。", "マスクはおつけもしますか。"}) eq(t, ShinshuDialect.toStandard(t));
         eq("電気をおつけします。", ShinshuDialect.toStandard("電気をおつけします。"));
         eq("面倒くさがりだね。", ShinshuDialect.toStandard("ずくなしだに。"));
         eq("雨が降るだろう。", ShinshuDialect.toStandard("雨が降るずら。"));
