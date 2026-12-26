@@ -168,7 +168,22 @@ final class JaRequests {
     /** before {@link #rewrite}, which puts 立たないで、待って in its own order */
     static String notButDo(String ja) { return ja.contains("ず") ? NOT_BUT_DO.matcher(ja).replaceAll("ないで、") : ja; }
 
+    // 〜てもいいです: "I can ..." or "can I ...?" in 17 of 30 sentences, 〜てもいいですよ in 6, 〜てもかまいません in one (先に帰って); public model, 2026-12-27
+    private static final Pattern YOU_MAY_NE = Patterns.of("(?:(?<=(?:て|[んい]で)も)(?<!くても|とっても)|(?<=て|[飲読休]んで)(?<!くて|安心して|ゆっくりして))いい(?:です)?よ?(?=[。！!]|$)"),
+            I_DO = Patterns.of("(?:私|僕|俺|わたし|ぼく|自分)(?:たち|達)?[はがも]");
+    private static String youMay(String ja) {
+        if (!ja.contains("いい")) return ja;
+        StringBuilder out = new StringBuilder(ja.length() + 8);
+        for (String s : ja.split("(?<=[。！!？?\\n])"))
+            out.append(I_DO.matcher(s).find() ? s : YOU_MAY_NE.matcher(s).replaceAll(m -> {
+                String before = s.substring(0, m.start());
+                return before.endsWith("帰っても") || before.endsWith("帰って") ? "いいですよ" : before.endsWith("も") ? "かまいません" : "もかまいません";
+            }));
+        return out.toString();
+    }
+
     static String forNepali(String ja) {
+        ja = youMay(ja);
         for (Object[] w : WORDS) ja = ((Pattern) w[0]).matcher(ja).replaceAll((String) w[1]);
         String all = ja;
         if (ja.contains("羽")) ja = BIRDS.matcher(ja).replaceAll(m -> (m.group(1).matches("[0-9０-９]+") ? m.group(1) : Long.toString(KanjiNumber.parse(m.group(1)))) + "羽の鳥"

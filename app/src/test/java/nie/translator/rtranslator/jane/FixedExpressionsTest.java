@@ -129,6 +129,21 @@ public class FixedExpressionsTest {
         }) eq(hints(p[0], p[1], p[2]), p[3], "shared " + p[0] + ">" + p[1] + " " + p[2]);
     }
 
+    /** magi.537: a permission came out in Nepali as "I can" or "can I?" */
+    private static void permissions() {
+        for (String[] p : new String[][]{
+                {"左足に少しだけ体重をかけてもいいです。", "左足に少しだけ体重をかけてもかまいません。"}, {"お酒はだめですが、水は飲んでもいいですよ。", "お酒はだめですが、水は飲んでもかまいません。"},
+                {"水を飲んでいいですよ。", "水を飲んでもかまいません。"}, {"もう食べてもいい", "もう食べてもかまいません"}, {"私の傘を使ってもいいですよ。", "私の傘を使ってもかまいません。"},
+                {"先に帰ってもいいです。", "先に帰ってもいいですよ。"}, {"座ってもいいですよ。お茶を飲んでもいいですか？", "座ってもかまいません。お茶を飲んでもいいですか？"},
+                // need not, very, said of oneself, asked, agreed with, set phrases
+                {"食べなくてもいいです。", null}, {"食べなくていいです。", null}, {"とってもいいです。", null}, {"私は床で寝てもいいです。", null}, {"飲んでもいいですか。", null},
+                {"お風呂に入ってもいいですね。", null}, {"安心していいですよ。", null}, {"これでいいです。", null}, {"安全でいいです。", null}
+        }) eq(JaNumberPhrases.forNepali(p[0]), p[1] == null ? p[0] : p[1], "may " + p[0]);
+        for (String[] p : new String[][]{{"今日はお風呂に入ってもいいです。", "お風呂に入=tắm"}, {"お風呂に入りましょう。", "お風呂に入=tắm"}, {"お風呂に入れてください。", ""}})
+            eq(hints("ja", "vi", p[0]), p[1], "bath " + p[0]);
+        eq(JaNeTranslator.validate("体重をかけてもかまいません。", "तौल दिए पनि हुन्छ।", java.util.Collections.emptyList(), "ne").toString(), "[]", "check of かまいません");
+    }
+
     /** magi.535: bans and intervals the public model turned round, and "do not ... without ..." in Nepali */
     private static void bansAndIntervals() {
         for (String[] p : new String[][]{
@@ -1806,6 +1821,7 @@ public class FixedExpressionsTest {
         addedDay();
         sharedWithWindows();
         bansAndIntervals();
+        permissions();
         datesAndSymptoms();
         roundAndNotYet();
         // --- end of the survey ---
