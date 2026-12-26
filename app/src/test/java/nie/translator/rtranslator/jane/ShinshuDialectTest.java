@@ -19,6 +19,8 @@ public class ShinshuDialectTest {
         eq("机を片付けてください。", ShinshuDialect.toStandard("机をかたしてください。"));
         eq("布団を片付けておいてね。", ShinshuDialect.toStandard("布団をかたしといてね。"));
         eq("今日はやる気がない。", ShinshuDialect.toStandard("今日はずくがない。"));
+        eq("味噌汁は温かいね。", ShinshuDialect.toStandard("おつけは温かいね。"));
+        eq("電気をおつけします。", ShinshuDialect.toStandard("電気をおつけします。"));
         eq("面倒くさがりだね。", ShinshuDialect.toStandard("ずくなしだに。"));
         eq("雨が降るだろう。", ShinshuDialect.toStandard("雨が降るずら。"));
         eq("そうだろう?違うだろうか", ShinshuDialect.toStandard("そうずら?違うずらか"));

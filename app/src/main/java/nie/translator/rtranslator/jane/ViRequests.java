@@ -219,7 +219,8 @@ final class ViRequests {
         boolean with = last > verb && low.get(last).equals("với") && !(low.get(verb).equals("cho") && GO_ALONG.contains(low.get(last - 1)));
         if (help > 0) {
             // em ơi lấy giúp chị cái khăn: the elder one speaks
-            boolean elder = (young || younger(String.join(" ", low.subList(0, open))) != null) && help < last && LISTENER.contains(low.get(help + 1));
+            boolean elder = (young || younger(String.join(" ", low.subList(0, open))) != null) && help < last && LISTENER.contains(low.get(help + 1))
+                    || !who && !please && verb == from && help < last && (low.get(help + 1).equals("chị") || low.get(help + 1).equals("anh"));   // lấy giúp chị cái khăn: chị is the one speaking
             boolean me = help < last && (elder || SPEAKER.contains(low.get(help + 1))) && !(help + 2 < size && (OTHER.contains(low.get(help + 2)) || Character.isUpperCase(w.get(help + 2).charAt(0))));
             // chị lấy giúp bà cái khăn: she does it for her; bà gấp quần áo giúp em: she does, unless a particle asks for it
             if (who && !please && !(me && (soft || with || COLLEAGUE.contains(low.get(from)) || verb == from + 2))) return null;

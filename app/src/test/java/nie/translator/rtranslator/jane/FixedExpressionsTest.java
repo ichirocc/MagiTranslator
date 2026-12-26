@@ -164,6 +164,11 @@ public class FixedExpressionsTest {
         }) eq(ViNormalizer.normalize(p[0]), p[1], "number told " + p[0]);
         eq(hints("vi", "ja", "Mũi một bà tiêm chưa?"), "Mũi một=1回目の注射", "injection");
         eq(hints("vi", "ja", "Số phòng là 103 không?"), "Số phòng=部屋番号", "room number");
+        eq(hints("vi", "ja", "Đừng để bác ấy ngã."), "bác ấy=あの方 ngã=転ぶ", "let nobody fall");
+        eq(hints("ne", "ja", "मेरो दाइ कतारमा काम गर्नुहुन्छ।"), "कतार=カタール", "Qatar");
+        eq(hints("ne", "ja", "कतारमा बस्नुहोस्।"), "कतारमा बस्=列に並ぶ", "a queue");
+        eq(hints("ne", "ja", "पैतालाको माथिल्लो भाग सुन्निएको छ।"), "पैतालाको माथिल्लो भाग=足の甲", "top of the foot");
+        eq(SourceWords.vi("Bác ơi bác uống thuốc chưa?"), "Bác ơi bác đã uống thuốc chưa?", "a call is not the subject");
         for (String[] p : new String[][]{
                 {"ja", "ne", "傷が化膿しています。", "化膿=पिप भरिएको"}, {"ja", "ne", "膝を立てないでください。", ""}, {"ja", "ne", "シーツにしわがあります。", "シーツにしわ=तन्ना मुजा परेको"},
                 {"ja", "ne", "禁食を守ってください。", "禁食=केही नखाने 禁食を守=केही नखाने नियम पालना"}, {"ja", "ne", "今日は禁食にしないでください。", "禁食にしないで=खाना बन्द नगर्नुहोस्"},
@@ -513,7 +518,7 @@ public class FixedExpressionsTest {
             {"Mốt mới có thuốc.", "Ngày mốt mới có thuốc."},
             {"Mốt mới năm nay.", "Mốt mới năm nay."},
             {"Mai có nhà không?", "Mai có nhà không?"},
-            {"Lấy giúp em cái khăn với ạ.", "Hãy lấy cái khăn ạ."},
+            {"Lấy giúp em cái khăn với ạ.", "Hãy lấy cái khăn ạ."}, {"Lấy giúp chị cái khăn.", "Hãy lấy cái khăn."},
             {"chị ơi lấy giúp em cái khăn với ạ", "chị ơi hãy lấy cái khăn ạ"},
             {"Chị thay giúp em ga giường nhé.", "Chị hãy thay ga giường nhé."},
             {"Mở cửa sổ hộ cái.", "Hãy mở cửa sổ."},
