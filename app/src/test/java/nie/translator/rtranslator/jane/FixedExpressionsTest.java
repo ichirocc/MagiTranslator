@@ -129,6 +129,18 @@ public class FixedExpressionsTest {
         }) eq(hints(p[0], p[1], p[2]), p[3], "shared " + p[0] + ">" + p[1] + " " + p[2]);
     }
 
+    /** the handover between shifts (2026-12-27) */
+    private static void handover() {
+        for (String[] p : new String[][]{
+                {"ne", "便は3日出ていません。", "便=दिसा"}, {"ne", "今日は便が出ました。", "便=दिसा"}, {"ne", "昨日から便が出ていません。", "便=दिसा"}, {"ne", "便がゆるいです。", "便=दिसा"},
+                {"ne", "次の便は何時に出ますか。", ""}, {"ne", "郵便が出ました。", ""}, {"vi", "今朝、便が少し出ました。", "便=đại tiện"}, {"vi", "便が硬いです。", ""},
+                {"ne", "次の交換は午後3時です。", "交換=फेर्ने काम"}, {"vi", "次の交換は午後3時です。", "交換=lần thay"}, {"ne", "ガーゼの交換をお願いします。", ""},
+                {"ne", "目を離さないようにお願いします。", "目を離さないようにお願いします=नजर नहटाउनुहोस्"}, {"ne", "もし吐いたら、顔を横に向けてください。", "顔を横に向けて=अनुहार एकातिर फर्काइदिनु"},
+                {"vi", "トイレの前に座り込んでいました。", "座り込ん=ngồi bệt dưới sàn"}, {"vi", "右足をかばって歩いています。", "足をかばって歩=đi khập khiễng vì đau chân"},
+                {"vi", "水分は500ミリリットルしかとれていません。", "とれて=uống được"}, {"ne", "歩くときは横についてください。", "横について=छेउमै सँगै हिँड्नु"}
+        }) eq(hints("ja", p[0], p[1]), p[2], "handover " + p[0] + " " + p[1]);
+    }
+
     /** magi.538: what a resident complains of, and the signs of an emergency */
     private static void complaints() {
         for (String[] p : new String[][]{
@@ -1837,6 +1849,7 @@ public class FixedExpressionsTest {
         bansAndIntervals();
         permissions();
         complaints();
+        handover();
         datesAndSymptoms();
         roundAndNotYet();
         // --- end of the survey ---
