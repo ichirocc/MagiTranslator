@@ -434,7 +434,7 @@ public final class FixedTerms {
             new Rule("vi", "ja", "(?<!\\p{L})[Bb]ắt mạch(?!\\p{L})", "脈を取る"), new Rule("vi", "ja", "(?<!\\p{L})[Nn]gủ (?:gật|gà ngủ gật|gà gật)(?!\\p{L})", "うとうとする"),
             new Rule("vi", "ja", "(?<!\\p{L})(?:[Bb]ị )?(?:[Tt]rẹo|[Vv]ẹo|[Ss]ái) cổ(?!\\p{L}| (?:tay|chân))", "首を寝違える"), new Rule("vi", "ja", "(?<=(?:[Vv]ai|[Gg]áy|[Cc]ổ)(?: tôi| em| cháu| bác| bà| ông)? (?:bị |hơi )?)mỏi(?!\\p{L})|(?<!\\p{L})[Mm]ỏi(?= (?:vai|cổ|gáy)(?!\\p{L}))", "こる"),
             new Rule("vi", "ja", "(?<!\\p{L})[Kk]ê lại gối(?!\\p{L})", "枕を直す"), new Rule("vi", "ja", "(?<!\\p{L})[Kk]ê cao gối(?!\\p{L})", "枕を高くする"),
-            new Rule("vi", "ja", "(?<!\\p{L})[Bb]uông tay(?!\\p{L})", "手を離す"), new Rule("vi", "ja", "(?<!\\p{L})[Nn]hổ ra(?!\\p{L})", "吐き出す"),
+            new Rule("vi", "ja", "(?<!\\p{L})[Bb]uông tay(?!\\p{L}| vịn)", "手を離す"), new Rule("vi", "ja", "(?<!\\p{L})[Nn]hổ ra(?!\\p{L})", "吐き出す"),
             new Rule("vi", "ja", "(?<!\\p{L})[Hh]âm lại(?!\\p{L})", "温め直す"), new Rule("vi", "ja", "(?<!\\p{L})[Hh]âm(?: nóng(?!\\p{L})|(?= (?:sữa|canh|cơm|cháo|súp|nước|trà|thức ăn|đồ ăn|hộp|bát|tô|nồi|cho)(?!\\p{L})))", "温める"),
             new Rule("vi", "ja", "(?<=(?:[Hh]âm|[Hh]âm lại|[Hh]âm nóng|[Ăă]n|[Hh]úp|[Nn]ấu|[Uu]ống|[Bb]át|[Cc]hén|[Tt]ô|[Nn]ồi|[Mm]úc|[Tt]hìa|[Mm]uỗng|[Mm]ang|[Tt]hêm|[Cc]han|với|và|lẫn) )canh(?!\\p{L}| (?:miso|gác|giữ|chừng|phòng))", "スープ"), new Rule("vi", "ja", "(?<!\\p{L})[Cc]anh(?= (?:mặn|nhạt|nguội|nóng|chua|này|còn|hết))", "スープ"),
             new Rule("vi", "ja", "(?<!\\p{L})[Bb]óp vai(?!\\p{L})", "肩をもむ"), new Rule("vi", "ja", "(?<!\\p{L})[Bb]óp chân(?!\\p{L})", "足をもむ"), new Rule("vi", "ja", "(?<!\\p{L})[Bb]óp tay(?!\\p{L})", "手をもむ"),

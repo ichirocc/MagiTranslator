@@ -174,9 +174,6 @@ final class ParakeetJa {
     static final String KEY_FIRST_DUAL = "parakeetFirstDual";
     /** a Parakeet text at least this sure (average log-probability) is Japanese speech without Whisper */
     static final double FIRST_DUAL_MIN_SCORE = -0.3;
-    /** Result.vietnamese above this: near enough to Vietnamese that VietASR hears a sure Japanese part of a Japanese and
-     *  Vietnamese conversation as well (fitted on 2,108 clips: 2 of 892 sure Japanese ones come this near) */
-    static final double NEAR_VIETNAMESE = -3;
 
     /** magi.406 setting dualGuard (off by default, to be measured): see Recognizer.sparse and DUAL_LOW_SCORE */
     static final String KEY_DUAL_GUARD = "dualGuard";

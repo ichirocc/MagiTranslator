@@ -43,6 +43,14 @@ public class PhotoShapesTest {
         eq(table("開始\t終了\n0900\t0945\n1000\t1030"), "0900? 0945? 1000? 1030?", "two columns of times without colons");
         eq(table("部屋\t名前\n1012\t山田\n1105\t佐藤\n1120\t鈴木"), "", "rooms alone make no page of times");
         eq(table("部屋\t時刻\n1012\t7:30\n1105\t1012"), "1012? 1012?", "the same digits as a room and as a time: both looked at");
+        eq(shown("5/20\t217F45\t食事\n6/18\t16F00\t会議\n6/22\t14F90\t健康状態"), "217F45>17:45 16F00>16:00 14F90?",
+                "a photo of a screen: the colon read as F, the clock icon as a figure; minutes over 59 only to be looked at");
+        eq(shown("F45\t入浴\n2F10\t見本\n品番 12F10\t棚"), "", "no hour, a floor with a room, or words with it: left alone");
+        eq(shown("部屋\t名前\n10F05\t山田\n12F10\t佐藤"), "", "rooms above the ninth floor are no times");
+        eq(shown("2F10\t山田\n12F10\t佐藤"), "", "beside a room of a lower floor, too");
+        eq(shown("部屋\t時刻\n201\t15:00\n202\t16F00"), "16F00?", "rooms and times on one page: only to be looked at");
+        eq(shown("本体 164.836円\n1.234.500 円\n168,200円"), "164.836>164,836 1.234.500>1,234,500", "the comma of a price read as a point");
+        eq(shown("0.500円\n12.50円\n1.250mg\n1.250"), "", "a decimal, or no yen: left alone");
         eq(shown("12/3\n06 45\t起床\n13|15\t入浴\n9.30\t散歩"), "06 45>06:45 13|15>13:15 9.30>09:30", "a time in boxes, its colon lost or read as the rule");
         eq(shown("記録者\t004417\n12:00\t昼食\n0645\t起床"), "0645?", "four digits alone are a time only to be looked at when the page has times");
         eq(shown("番号 1319\n0645"), "", "four digits on a page without times are left alone");

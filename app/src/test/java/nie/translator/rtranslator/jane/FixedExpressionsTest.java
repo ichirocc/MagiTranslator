@@ -129,6 +129,26 @@ public class FixedExpressionsTest {
         }) eq(hints(p[0], p[1], p[2]), p[3], "shared " + p[0] + ">" + p[1] + " " + p[2]);
     }
 
+    /** magi.535: bans and intervals the public model turned round, and "do not ... without ..." in Nepali */
+    private static void bansAndIntervals() {
+        for (String[] p : new String[][]{
+                {"ja", "vi", "私が来るまで立たないでください。", "立たないでください=đừng đứng dậy"}, {"ja", "vi", "一人で立ち上がらないで。", "立ち上がらないで=đừng đứng dậy"},
+                {"ja", "vi", "そこに立たないでください。", ""}, {"ja", "vi", "目立たないでください。", ""},
+                {"ja", "vi", "薬は4時間以上あけて飲んでください。", "以上あけて=cách ít nhất"}, {"ja", "vi", "窓を開けてください。", ""},
+                {"ja", "ne", "右足に体重をかけないでください。", "体重をかけないでください=भर नदिनुहोस्"}, {"ja", "ne", "まだ体重をかけてはいけません。", "体重をかけては=भर दिनु"},
+                {"ne", "ja", "आमा लड्नुभएन।", "लड्नुभएन=転んでいません"}, {"ne", "ja", "उहाँ चुनाव लड्नुभएन।", ""},
+                {"vi", "ja", "Đừng đi mà không vịn tay vịn.", "vịn tay vịn=手すりにつかまる"}, {"vi", "ja", "Bác bám vào tay vịn nhé.", "bám vào tay vịn=手すりにつかまる"},
+                {"vi", "ja", "Đừng buông tay vịn ra.", ""}, {"vi", "ja", "Nắm tay vịn xe lăn nhé.", ""}
+        }) eq(hints(p[0], p[1], p[2]), p[3], "bans " + p[0] + ">" + p[1] + " " + p[2]);
+        for (String[] p : new String[][]{
+                {"रेलिङ नसमाती नहिँड्नुहोस्।", "रेलिङ समातेर मात्र हिँड्नुहोस्।"}, {"रेलिङ नसमाती भर्‍याङ नओर्लनुहोस्।", "रेलिङ समातेर मात्र भर्‍याङ ओर्लनुहोस्।"},
+                {"ब्रेक नलगाई नउठ्नुहोस् है।", "ब्रेक लगाएर मात्र उठ्नुहोस् है।"}, {"जुत्ता नलगाई बाहिर नजानुहोस्।", "जुत्ता लगाएर मात्र बाहिर जानुहोस्।"},
+                // only one of the two is negative, another object, a verb that begins with न, verbs read right as they are
+                {"रेलिङ नसमाती हिँड्नुहोस्।", null}, {"रेलिङ समाती नहिँड्नुहोस्।", null}, {"मलहम नलगाई नसुत्नुहोस्।", null}, {"चप्पल नलगाई बाहिर नजानुहोस्।", null}, {"रेलिङ नसमाती नुहाउनुहोस्।", null},
+                {"डाक्टरलाई नसोधी औषधि नछोड्नुहोस्।", null}, {"रेलिङ नसमाती नहिँड्नुहोस् भनेको थिएँ।", null}
+        }) eq(NeRequests.rewrite(p[0]), p[1] == null ? p[0] : p[1], "not without " + p[0]);
+    }
+
     /** 2026-12-26: Vietnamese dates and intervals, symptom and care words the model read as something else */
     private static void datesAndSymptoms() {
         for (String[] p : new String[][]{
@@ -1785,6 +1805,7 @@ public class FixedExpressionsTest {
         insulin();
         addedDay();
         sharedWithWindows();
+        bansAndIntervals();
         datesAndSymptoms();
         roundAndNotYet();
         // --- end of the survey ---
