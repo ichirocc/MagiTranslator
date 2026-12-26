@@ -76,6 +76,8 @@ final class SameMeaning {
             {Patterns.of("(?:払い|カード|現金|持ち帰り)で、?お願いします"), Patterns.of("तिर्छु|लैजान|लिएर जान्छु")},
             {Patterns.of("あとは?お願いします"), Patterns.of("छोडे[ँं]|जिम्मा")},
             {Patterns.of("聞いてください"), Patterns.of("सोध्नुभए\\s*पनि\\s*हुन्छ|सोध्दा\\s*(?:पनि\\s*)?हुन्छ")},
+            // magi.524: 入浴しないでください -> नुहाउनु हुँदैन, "you must not". Not नखोल्नु हुँदैन ("must open"), nor गर्नुहुन्न in one word ("he does not do")
+            {Patterns.of("ないで(?:ください|下さい|くださいね|ね|よ)"), Patterns.of("(?<![\\u0900-\\u0963])(?<!नबन्द )(?!न(?!ुहा|ाच|िका|िल))[\\u0900-\\u0963]+नु\\s+(?:हुँदैन|हुदैन|हुन्न)")},
     };
 
     /** {@code ja} without the negative phrases that {@code ne} says in another way */

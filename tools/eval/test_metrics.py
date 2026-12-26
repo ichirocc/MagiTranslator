@@ -174,6 +174,14 @@ class ValidatorPortTest(unittest.TestCase):
         self.assertIn("PAST_LOST", self.kinds("昨日、それをしました。", "म त्यो गर्दिनँ।", "ja-ne"))
         self.assertIn("PAST_LOST", self.kinds("昨日知りました。", "म जान्दिनँ।", "ja-ne"))
 
+    def test_must_not_answers_a_request_not_to(self):
+        self.assertNotIn("REQUEST_LOST", self.kinds("入浴しないでください。", "आज नुहाउनु हुँदैन।", "ja-ne"))
+        self.assertNotIn("REQUEST_LOST", self.kinds("このボタンは押さないでください。", "यो बटन थिच्नु हुँदैन।", "ja-ne"))
+        self.assertIn("REQUEST_LOST", self.kinds("窓を開けないでください。", "झ्याल नखोल्नु हुँदैन।", "ja-ne"))
+        self.assertIn("REQUEST_LOST", self.kinds("窓を閉めないでください。", "झ्याल नबन्द गर्नु हुँदैन।", "ja-ne"))
+        self.assertIn("REQUEST_LOST", self.kinds("入浴してください。", "नुहाउनु हुँदैन।", "ja-ne"))
+        self.assertIn("REQUEST_LOST", self.kinds("窓を開けないでください。", "उहाँ झ्याल खोल्नुहुन्न।", "ja-ne"))
+
     def test_ja_ne_agreement(self):
         self.assertEqual(self.kinds("先生はもう帰られました。", "तपाईँको शिक्षक घरमा हुनुहुन्छ।", "ja-ne"), ["PAST_LOST"])
         self.assertEqual(M.hard_count(M.validate("先生はもう帰られました。", "शिक्षक घर गएका छन् ।", "ja-ne")), 0)
