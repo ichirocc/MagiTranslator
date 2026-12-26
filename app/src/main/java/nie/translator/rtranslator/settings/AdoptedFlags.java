@@ -103,6 +103,7 @@ public final class AdoptedFlags {
      */
     public static final String[] ON_ONCE = {
             "photoOrder",          // 12-25: the order a photo is read in (magi.473 came with it off)
+            "photoOverlay",        // 12-26: the translation drawn back onto the photo (magi.482 came with it off)
             "myWordsSound",        // 12-26: the user's words put right by their reading (magi.496 came with it off)
     };
     static final String ON_ONCE_DONE = "onOnce.";

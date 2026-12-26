@@ -144,6 +144,8 @@ public class FlagDefaultsTest {
                     k + ": turned on once, on by default, reset and logged");
         check(literals(af, "ON_ONCE").contains("photoOrder") && read("app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoReader.java").contains("getBoolean(PhotoOrder.KEY, true)"),
                 "photoOrder: on also where nothing is stored");
+        check(literals(af, "ON_ONCE").contains("photoOverlay") && read("app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/TranslationFragment.java").contains("getBoolean(PhotoOverlay.KEY, true)"),
+                "photoOverlay: on also where nothing is stored");
         check(literals(af, "ON_ONCE").contains("myWordsSound") && read("app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/ParakeetJa.java").contains("getBoolean(KEY_MY_WORDS_SOUND, true)"),
                 "myWordsSound: on also where nothing is stored");
 
