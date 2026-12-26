@@ -46,6 +46,9 @@ public class PhotoShapesTest {
         eq(shown("5/20\t217F45\t食事\n6/18\t16F00\t会議\n6/22\t14F90\t健康状態"), "217F45>17:45 16F00>16:00 14F90?",
                 "a photo of a screen: the colon read as F, the clock icon as a figure; minutes over 59 only to be looked at");
         eq(shown("F45\t入浴\n2F10\t見本\n品番 12F10\t棚"), "", "no hour, a floor with a room, or words with it: left alone");
+        eq(shown("部屋\t名前\n10F05\t山田\n12F10\t佐藤"), "", "rooms above the ninth floor are no times");
+        eq(shown("2F10\t山田\n12F10\t佐藤"), "", "beside a room of a lower floor, too");
+        eq(shown("部屋\t時刻\n201\t15:00\n202\t16F00"), "16F00?", "rooms and times on one page: only to be looked at");
         eq(shown("本体 164.836円\n1.234.500 円\n168,200円"), "164.836>164,836 1.234.500>1,234,500", "the comma of a price read as a point");
         eq(shown("0.500円\n12.50円\n1.250mg\n1.250"), "", "a decimal, or no yen: left alone");
         eq(shown("12/3\n06 45\t起床\n13|15\t入浴\n9.30\t散歩"), "06 45>06:45 13|15>13:15 9.30>09:30", "a time in boxes, its colon lost or read as the rule");
