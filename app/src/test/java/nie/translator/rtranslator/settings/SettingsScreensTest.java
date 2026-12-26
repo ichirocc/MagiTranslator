@@ -261,6 +261,15 @@ public class SettingsScreensTest {
         String ga = read("app/src/main/java/nie/translator/rtranslator/GeneralActivity.java");
         check(ga.contains("onApplyThemeResource") && ga.contains("AccentPalette.overlay(accentPalette)") && ga.contains("AccentPalette.of(base)"), "GeneralActivity lays the pair over its theme");
 
+        //magi.509: nothing is read aloud (tts_enabled=false): the first setup and the other wordings do not promise it
+        if (read("app/src/main/res/values/bools.xml").contains("name=\"tts_enabled\">false<"))
+            for (String f : new String[]{"values", "values-ja"}) {
+                String texts = read("app/src/main/res/" + f + "/strings.xml");
+                for (String name : new String[]{"description_fragment_setup", "alternatives_searching", "alternatives_choose"}) {
+                    Matcher m = Pattern.compile("<string name=\"" + name + "\">(.*?)</string>", Pattern.DOTALL).matcher(texts);
+                    check(m.find() && !m.group(1).contains("読み上げ") && !m.group(1).contains("aloud"), f + "/" + name + " does not speak of reading aloud");
+                }
+            }
         if (fail > 0) { System.out.println(fail + " FAILED"); System.exit(1); }
         System.out.println("SettingsScreensTest: all passed");
     }

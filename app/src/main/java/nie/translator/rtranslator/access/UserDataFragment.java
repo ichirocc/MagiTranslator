@@ -37,8 +37,8 @@ import nie.translator.rtranslator.R;
 
 
 /**
- * The last setup step before the models are downloaded: the voice for the spoken translations and the privacy
- * policy. (It also asked for a name and a picture, shown to the other phone in the two-phone Bluetooth
+ * The last setup step before the models are downloaded: the privacy policy (and the voice that reads the
+ * translations aloud, hidden while res tts_enabled is false). (It also asked for a name and a picture, shown to the other phone in the two-phone Bluetooth
  * conversation mode; that mode was removed, and so were they.)
  */
 public class UserDataFragment extends Fragment {
