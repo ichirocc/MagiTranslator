@@ -89,6 +89,9 @@ public final class NeAnalyzer {
     private static final Pattern PAST = word("\\S*(?:थियो|थिए|थिइन्|थिएँ|थियौं|ेँ|ें|यौं|यौँ|थ्यो|यो|एको|एका|एकी|भयो|भएको|सक्यो|सके|इन्|इनँ|इनौं|(?<!द)िनँ|(?<!द)िनन्|(?<!द)िनौं|(?<!द)िनौँ|ए|एँ|एन|एनन्|ेन|ेनन्|ेको|ेका|ेकी|्यो|‍यो)");
     //magi.432: the negative past after a consonant (सकिनँ, गरिनँ, गरिनन्) is past too; दिनँ (I do not give) is not
     //magi.432 review: not after द, the present negative गर्दिनँ / जान्दिनँ (I do not do / know)
+    // magi.519: "they / he did" ends in a bare े (तौलिया निचोरे, उनले काम गरे). Elsewhere े is many things (अहिले, को घरे), and गरे in the middle
+    // is "if / though", so only these verbs, and only as the last word of a sentence; भने (if, he said) is left out
+    private static final Pattern PLAIN_PAST = Patterns.of("(?<![\\u0900-\\u0963\\u0966-\\u097F])(?:गर|निचोर|उठ|बस|सुत|हिँड|हिंड|सुन|देख|राख|पुग|निस्क|फर्क|काट|बोल|सोध|खोल|फेर|फाल|पार|मार|पढ|लेख|खेल|हाल|निकाल|उठाल|टेक|समात|ओढ|पस|चढ|ओर्ल|झर|लड|भेट|किन|बेच|तिर|माग|सक|थाल|छोड|जोड|मिल|हाँस|डाक|पोख|खस|खसाल|बिर्स|सम्झ|बढार|पखाल|थुक|मर|हेर|कुर|घुम|दौड|रोक|पर्ख)े(?=[\\s\"'”’」]*(?:[।.!?！？।…]|$))");
     private static final List<String> PAST_NOT = Arrays.asList("यो", "त्यो", "जो", "उनको", "दिनँ", "दिनौं", "दिनौँ");
 
     private static final Pattern RUPEE = Patterns.of("रुपैयाँ|रुपैयां|रुपियाँ|रुपियां|" + NE_L + "(रु|रू)\\.?\\s*[0-9०-९]|NPR|Rs\\.?\\s*[0-9]");
@@ -130,7 +133,7 @@ public final class NeAnalyzer {
     private static boolean hasPast(String nfc) {
         Matcher m = PAST.matcher(nfc);
         while (m.find()) if (!PAST_NOT.contains(m.group())) return true;
-        return false;
+        return PLAIN_PAST.matcher(nfc).find();
     }
 
     public static LanguageIR analyze(String text) {

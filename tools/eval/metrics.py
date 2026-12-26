@@ -591,6 +591,8 @@ NE_PAST = _ne_word(r"\S*(?:थियो|थिए|थिइन्|थिएँ|�
                    "‍यो)")
 # magi.432: the negative past after a consonant (सकिनँ, गरिनँ, गरिनन्) is past too; दिनँ (I do not give) is not
 # magi.432 review: not after द, the present negative गर्दिनँ / जान्दिनँ (I do not do / know)
+# magi.519: the bare past in े (तौलिया निचोरे), as the last word of a sentence only (mirrors NeAnalyzer.PLAIN_PAST)
+NE_PLAIN_PAST = re.compile("(?<![\u0900-\u0963\u0966-\u097F])(?:गर|निचोर|उठ|बस|सुत|हिँड|हिंड|सुन|देख|राख|पुग|निस्क|फर्क|काट|बोल|सोध|खोल|फेर|फाल|पार|मार|पढ|लेख|खेल|हाल|निकाल|उठाल|टेक|समात|ओढ|पस|चढ|ओर्ल|झर|लड|भेट|किन|बेच|तिर|माग|सक|थाल|छोड|जोड|मिल|हाँस|डाक|पोख|खस|खसाल|बिर्स|सम्झ|बढार|पखाल|थुक|मर|हेर|कुर|घुम|दौड|रोक|पर्ख)े(?=[\\s\"'”’」]*(?:[।.!?！？।…]|$))")
 NE_PAST_NOT = {"यो", "त्यो", "जो", "उनको", "दिनँ", "दिनौं", "दिनौँ"}
 _JA_CUR = [("RUPEE", re.compile("ルピー")), ("YEN", re.compile(r"[0-9０-９〇一二三四五六七八九十百千万億]\s*円|円(?![滑満形熟周])")),
            ("DOLLAR", re.compile("(?<![ァ-ヶー])ドル"))]  # not ハンドル / アイドル
@@ -650,7 +652,7 @@ def analyze_ne(text):
         "wh": [(k, m.group()) for k, p in _NE_WH for m in [p.search(ne)] if m],
         "wh_cover": {k for k, p in _NE_WH_COVER if p.search(ne)},
         "mod": set(), "mod_cover": {k for k, p in _NE_MOD if p.search(ne)},
-        "tense": "PAST" if any(m.group() not in NE_PAST_NOT for m in NE_PAST.finditer(ne)) else "UNKNOWN",
+        "tense": "PAST" if any(m.group() not in NE_PAST_NOT for m in NE_PAST.finditer(ne)) or NE_PLAIN_PAST.search(ne) else "UNKNOWN",
         "numbers": nums, "numbers_norm": nums,
         "cur": {k for k, p in _NE_CUR if p.search(ne)}, "places": places, "places_as_place": set(), "repeat": False,
     }

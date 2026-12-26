@@ -163,6 +163,12 @@ class ValidatorPortTest(unittest.TestCase):
         # magi.432: सकिनँ (could not) is past; दिनँ (I do not give) is not
         self.assertNotIn("PAST_LOST", self.kinds("眠れませんでした。", "निदाउन सकिनँ।", "ja-ne"))
         self.assertNotIn("PAST_LOST", self.kinds("昨日は何もしませんでした。", "मैले हिजो केही गरिनँ।", "ja-ne"))
+        self.assertNotIn("PAST_LOST", self.kinds("タオルを絞りました。", "तौलिया निचोरे।", "ja-ne"))
+        self.assertNotIn("PAST_LOST", self.kinds("昨日、掃除をしました。", "हिजो उनीहरूले सरसफाइ गरे।", "ja-ne"))
+        self.assertNotIn("PAST_LOST", self.kinds("家に帰りました。", "घर फर्के", "ja-ne"))
+        self.assertIn("PAST_LOST", self.kinds("昨日、病院に行きました。", "अहिले अस्पताल जान्छु।", "ja-ne"))
+        self.assertIn("PAST_LOST", self.kinds("昨日、掃除をしました。", "सरसफाइ गरे हुन्छ।", "ja-ne"))
+        self.assertIn("PAST_LOST", self.kinds("薬を飲みました。", "औषधि खान्छ भने।", "ja-ne"))
         self.assertIn("PAST_LOST", self.kinds("昨日、お金を渡しました。", "म पैसा दिनँ।", "ja-ne"))
         # magi.432 review: the present negative after द (गर्दिनँ, जान्दिनँ) is not past
         self.assertIn("PAST_LOST", self.kinds("昨日、それをしました。", "म त्यो गर्दिनँ।", "ja-ne"))
