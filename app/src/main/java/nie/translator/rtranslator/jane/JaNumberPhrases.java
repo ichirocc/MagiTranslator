@@ -58,7 +58,7 @@ public final class JaNumberPhrases {
         String t = apply(ja);
         if (t == null || t.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true"))) return t;
         try {
-            return JaRequests.forNepali(t);
+            return JaRequests.forNepali(JaSubject.onARound(t));
         } catch (RuntimeException e) {
             return t;
         }
@@ -67,13 +67,18 @@ public final class JaNumberPhrases {
     /** 37度5分, 三十七度八分: "37 độ 5 phút" (five minutes). Body temperatures only, as in {@link KanjiNumber}; for Nepali that class has done it before */
     private static final Pattern TENTHS = Patterns.of("(?<![0-9０-９一二三四五六七八九十百])(?:三十[四五六七八九]|四十[一二]?|[3３][4-9４-９]|[4４][0-2０-２])度[〇一二三四五六七八九0-9０-９]分(?![間後前おほ]|以内)");
 
+    /** 包帯はまだ外さないでください lost its "yet" in 3 of 7 sentences, 今は包帯は外さないでください in none (public model, measured in the Windows version,
+     *  its rewrite::ja_model_input_vi, 2026-12-26). 車椅子から降りないで is a place, 痛いから a reason */
+    private static final Pattern NOT_YET = Patterns.of("(^|[。！!？?、]\\s*)((?:(?!ので|(?<![一-龯々ァ-ヶー])から|のに|けど|ため|ても|でも|なら|今|いま)[^。、！!？?まだ]){0,14})まだ"
+            + "(?=(?:(?!ので|(?<![一-龯々ァ-ヶー])から|のに|けど|ため|ても|でも|なら)[^。、！!？?]){1,14}ないで(?:ください|下さい|ね|よ|[。！!]|$))");
+
     /** {@link #apply} for Vietnamese: also says who acts in an offer (窓を閉めましょうか -> 私が窓を閉めましょうか). Never throws. */
     public static String forVietnamese(String ja) {
         String t = apply(ja);
         if (t == null || t.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true"))) return t;
         try {
             t = TENTHS.matcher(t).replaceAll(m -> KanjiNumber.toDigits(java.text.Normalizer.normalize(m.group(), java.text.Normalizer.Form.NFKC)));
-            return JaSubject.add(JaRequests.forVietnamese(t), null, null);
+            return NOT_YET.matcher(JaSubject.add(JaRequests.forVietnamese(JaSubject.onARound(t)), null, null)).replaceAll("$1今は$2");
         } catch (RuntimeException e) {
             return t;
         }
