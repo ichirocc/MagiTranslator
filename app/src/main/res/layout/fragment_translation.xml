@@ -185,7 +185,7 @@
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintTop_toBottomOf="@+id/multiAutoCompleteTextView"
                     app:layout_constraintVertical_bias="1.0"
-                    app:rippleColor="#12000000"
+                    app:rippleColor="@color/ripple_on_page"
                     app:tint="?attr/colorTextLevel3" />
 
                 <com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -209,7 +209,7 @@
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintTop_toBottomOf="@+id/multiAutoCompleteTextView"
                     app:layout_constraintVertical_bias="1.0"
-                    app:rippleColor="#12000000"
+                    app:rippleColor="@color/ripple_on_page"
                     app:tint="?attr/colorTextLevel3" />
 
                 <com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -233,7 +233,7 @@
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintTop_toBottomOf="@+id/multiAutoCompleteTextView"
                     app:layout_constraintVertical_bias="1.0"
-                    app:rippleColor="#12000000"
+                    app:rippleColor="@color/ripple_on_page"
                     app:tint="?attr/colorTextLevel3" />
 
 
@@ -385,7 +385,7 @@ android:visibility="gone"
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintTop_toBottomOf="@+id/outputTextContainer"
                     app:layout_constraintVertical_bias="1.0"
-                    app:rippleColor="#12000000"
+                    app:rippleColor="@color/ripple_on_page"
                     app:tint="?attr/colorTextLevel3" />
 
                 <com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -408,7 +408,7 @@ android:visibility="gone"
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintTop_toBottomOf="@+id/outputTextContainer"
                     app:layout_constraintVertical_bias="1.0"
-                    app:rippleColor="#12000000"
+                    app:rippleColor="@color/ripple_on_page"
                     app:tint="?attr/colorTextLevel3" />
 
                 <com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -432,7 +432,7 @@ android:visibility="gone"
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintTop_toBottomOf="@+id/outputTextContainer"
                     app:layout_constraintVertical_bias="1.0"
-                    app:rippleColor="#12000000"
+                    app:rippleColor="@color/ripple_on_page"
                     app:tint="?attr/colorTextLevel3" />
 
                 <TextView
@@ -454,7 +454,7 @@ android:visibility="gone"
                     app:layout_constraintHorizontal_bias="1.0"
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintTop_toBottomOf="@+id/outputTextContainer"
-                    app:rippleColor="#12000000"
+                    app:rippleColor="@color/ripple_on_page"
                     app:tint="?attr/colorTextLevel3" />
             </androidx.constraintlayout.widget.ConstraintLayout>
         </LinearLayout>

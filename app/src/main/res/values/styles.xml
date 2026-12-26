@@ -22,7 +22,7 @@
     </style>
 
     <style name="Widget.RTranslator.Button" parent="Widget.MaterialComponents.Button">
-        <item name="rippleColor">#33000000</item>   <!-- This will make ripple effects dark even if the colorOnPrimary is white -->
+        <item name="rippleColor">@color/ripple_on_key</item>
         <item name="cornerRadius">12dp</item>
     </style>
 

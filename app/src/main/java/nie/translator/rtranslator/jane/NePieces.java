@@ -18,12 +18,13 @@ public final class NePieces {
 
     private static final String LETTER = "\\u0900-\\u0963\\u0966-\\u097F";
     private static final String BEFORE = "(?<![" + LETTER + "])", AFTER_WORD = "(?![" + LETTER + "])";
-    private static final String COUNT = "(एउटा|दुईटा|दुइटा|दुईवटा|दुइवटा|तीनटा|तीनवटा|चारवटा|पाँचवटा)";
+    private static final String COUNTS = "एउटा|दुईटा|दुइटा|दुईवटा|दुइवटा|तीनटा|तीनवटा|चारवटा|पाँचवटा", COUNT = "(" + COUNTS + ")";
+    private static final String APART = "(?:एक|दुई|दुइ|तीन|चार|पाँच) वटा";
     private static final String MEDICINE = "औषधि|औषधी|दबाई|दवाई|दवा|ट्याब्लेट|क्याप्सुल|सिटामोल";
     private static final String OFTEN = "दिन(?:को|मा) (\\S+ (?:पटक|चोटि|चोटी|पल्ट))";
 
     // ---- the check ----
-    private static final Pattern SAID = Patterns.of(BEFORE + "(?:" + COUNT + "|([1-9१-९]) ?(?:वटा|ओटा|थान|चक्की))" + AFTER_WORD);
+    private static final Pattern SAID = Patterns.of(BEFORE + "(?:(" + COUNTS + "|" + APART + ")|([1-9१-९]) ?(?:वटा|ओटा|थान|चक्की))" + AFTER_WORD);
     /** एउटा is "a" as well: one piece only of a medicine */
     private static final Pattern DOSE = Patterns.of(BEFORE + "(?:" + MEDICINE + "|चक्की|गोली)");
     /** a day or a time is spoken of in the Nepali too (दिनुहोस् "give" is no दिन) */
@@ -93,6 +94,56 @@ public final class NePieces {
             int n = digit(m.group(2));
             return thing + " " + n + (n == 1 && A_MEDICINE.matcher(thing).find() ? " थान" : " वटा");
         });
+    }
+
+    // ---- magi.514: a count far from its medicine, or with no name of the thing (for_model / unnamed there, its PR 94) ----
+    private static final String ANY_COUNT = "(" + COUNTS + "|" + APART + "|[1-9१-९] ?(?:वटा|ओटा|थान))";
+    private static final String GIVE = "(?= (?:मात्रै? )?(?:दिनु|दिए|दिएँ|दिन्छ|दिने))";
+    private static final String TAKE = "(?= (?:मात्रै? )?(?:दिनु|दिए|दिएँ|दिन्छ|दिने|खानु|खाए|खान्छ|खाने|खुवाउ|खुवाए))";
+    /** to whom and when: what may stand between a medicine and its count */
+    private static final String WHEN = "((?:(?:[\\u0900-\\u0963]+लाई|आज|भोलि|अब|फेरि|बिहान|दिउँसो|बेलुका|बेलुकी|साँझ|राति|र|(?:खाना|खाजा) (?:खाएपछि|खाएर|खानुअघि|खानु अघि)|सुत्नुअघि|सुत्नु अघि|सुत्ने बेला) ){1,5})";
+    private static final Pattern NAMELESS = Patterns.of("((?:^|[।?!,] ?)(?:यो |त्यो )?|(?:लाई|को|मा|पछि|बिहान|दिउँसो|बेलुका|राति|अब|फेरि|आज) (?:यो |त्यो )?)" + ANY_COUNT + GIVE);
+    private static final Pattern MEDICINE_SAID = Patterns.of(MEDICINE);
+    private static final Pattern FAR = Patterns.of(BEFORE + "((?:(?:यो|त्यो) )?(?:" + MEDICINE + ")) " + WHEN + ANY_COUNT + TAKE);
+    private static final Pattern FAR_TWICE = Patterns.of(BEFORE + "((?:(?:यो|त्यो) )?(?:" + MEDICINE + ")) " + WHEN + ANY_COUNT + "(,| र|, र) " + WHEN + ANY_COUNT + TAKE);
+    private static final Pattern A_DAY = Patterns.of(BEFORE + "(" + MEDICINE + ") दिन(?:को|मा) " + ANY_COUNT + TAKE);
+
+    /**
+     * The sentence of the second try: {@link #asDigits}, then a count far from its medicine (यो औषधि आमालाई दुईवटा
+     * दिनुहोस्: "two days") goes next to it, and a count with no name of the thing (यो दुईवटा दिनुहोस्) gets सामान, "thing";
+     * {@link #unnamed} takes that word out of the Japanese again.
+     */
+    static String forModel(String ne) {
+        String s = asDigits(ne);
+        if (MEDICINE_SAID.matcher(s).find()) {
+            s = replace(FAR_TWICE, s, m -> m.group(2) + m.group(1) + " " + tablets(m.group(3)) + m.group(4) + " " + m.group(5) + m.group(1) + " " + tablets(m.group(6)));
+            s = replace(FAR, s, m -> m.group(2) + m.group(1) + " " + tablets(m.group(3)));
+            return replace(A_DAY, s, m -> m.group(1) + " दिनमा " + tablets(m.group(2)));
+        }
+        return replace(NAMELESS, s, m -> m.group(1) + value(m.group(2)) + " वटा सामान");
+    }
+
+    private static int value(String count) {
+        int n = Character.digit(count.charAt(0), 10);   //२ too
+        return n >= 0 ? n : digit(count);
+    }
+
+    private static String tablets(String count) {
+        int n = value(count);
+        return n + (n == 1 ? " थान" : " वटा");
+    }
+
+    private static final String JA_COUNT = "(?:[0-9０-９]{1,2}|[一二三四五六七八九])[つ個点]";
+    private static final Pattern THIS_THING = Patterns.of("([こそあ])の(?:品物|物)(?=[をは])");
+    private static final Pattern THING_THEN = Patterns.of("(?:品物|(?<![\\u4E00-\\u9FFF\\u3005べみりきいけせ])物)を(?=" + JA_COUNT + ")");
+    private static final Pattern THEN_THING = Patterns.of("(" + JA_COUNT + "(?:だけ)?)の?(?:品物|物)を");
+
+    /** The Japanese without the 品物 that only {@link #forModel} said. */
+    static String unnamed(String ne, String ja) {
+        if (ne.contains("सामान") || !forModel(ne).contains("सामान")) return ja;
+        String s = THIS_THING.matcher(ja).replaceAll("$1れ");
+        s = THING_THEN.matcher(s).replaceAll("");
+        return THEN_THING.matcher(s).replaceAll("$1");
     }
 
     private static String each(Matcher m, int often, int count) {
