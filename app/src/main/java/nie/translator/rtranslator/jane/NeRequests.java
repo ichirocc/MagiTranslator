@@ -83,7 +83,22 @@ final class NeRequests {
         return s.substring(0, m.start()) + by + s.substring(m.end());
     }
 
+    // रेलिङ नसमाती नहिँड्नुहोस् (do not walk without holding the handrail) came out as "do not step on the handrail", ब्रेक नलगाई नउठ्नुहोस् as
+    // "do not get up without a break". Only these verbs: ask, wash, take and tell are read right as they are (21 pairs, public model, 2026-12-27)
+    private static final Pattern NOT_WITHOUT = Patterns.of(START + "न(?:(समात)ी|(?<=(?:ब्रेक|जुत्ता)\\sन)(लगा)ई)((?:\\s+(?!न)" + LETTER + "{1,20}){0,2}\\s+)न(?!घा)(?=[अ-ह])(" + LETTER
+            + "{0,12}नु(?:होस्|होला))(?=(?:\\s+(?:है|ल|नि))?\\s*(?:[।!,]|$))");
+
+    /** रेलिङ नसमाती नहिँड्नुहोस् -> रेलिङ समातेर मात्र हिँड्नुहोस् */
+    static String notWithout(String ne) {
+        if (!ne.contains("नसमाती") && !ne.contains("नलगाई")) return ne;
+        Matcher m = NOT_WITHOUT.matcher(ne);
+        StringBuffer out = new StringBuffer();
+        while (m.find()) m.appendReplacement(out, Matcher.quoteReplacement((m.group(1) != null ? "समातेर" : "लगाएर") + " मात्र" + m.group(3) + m.group(4)));
+        return m.appendTail(out).toString();
+    }
+
     static String rewrite(String ne) {
+        if (ne != null && Boolean.parseBoolean(System.getProperty("jane.neRequests", "true"))) ne = notWithout(ne);
         if (ne == null || !ne.contains("दिन") && !ne.contains("दिए") && !ne.contains("हुन्छ") && !ne.contains("चाहियो") && !ne.contains("भन्नु") || !Boolean.parseBoolean(System.getProperty("jane.neRequests", "true"))) return ne;
         StringBuilder out = new StringBuilder(ne.length());
         for (String s : SENTENCE.split(ne)) {

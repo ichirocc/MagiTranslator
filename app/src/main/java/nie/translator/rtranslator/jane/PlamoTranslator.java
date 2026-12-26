@@ -441,7 +441,7 @@ public final class PlamoTranslator {
             String out = call + best.output;
             List<String> required = new ArrayList<>();
             for (Glossary.Term g : terms) if (g.required && !required.contains(g.target)) required.add(g.target);
-            best = new JaNeTranslator.Candidate(best.label, t, out, null, Double.NaN, JaNeTranslator.validate(t, out, required, "ja"));
+            best = new JaNeTranslator.Candidate(best.label, t, out, null, Double.NaN, JaNeTranslator.validate(NeRequests.notWithout(t), out, required, "ja"));
         }
         lastQuestionJa = isQuestionJa(best.output) ? best.output : null;
         return remember(best.output, t, new JaNeTranslator.Result(best.output, Collections.singletonList(best), best.issues));
