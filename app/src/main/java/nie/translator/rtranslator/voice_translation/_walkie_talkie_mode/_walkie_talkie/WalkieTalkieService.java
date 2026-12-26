@@ -921,12 +921,13 @@ public class WalkieTalkieService extends VoiceTranslationService {
                     notifyMicActivated();
                     return;
                 }
-                if (isFinal) nie.translator.rtranslator.tools.Haptics.translationReady(WalkieTalkieService.this);  //Android 16 envelope haptics
+                final boolean dropped = nie.translator.rtranslator.tools.StaleQueueDrop.isMark(translatedText);   //shown, not read out
+                if (isFinal && !dropped) nie.translator.rtranslator.tools.Haptics.translationReady(WalkieTalkieService.this);  //Android 16 envelope haptics
                 ((Global) getApplication()).getTTSLanguages(true, new Global.GetLocalesListListener() {
                     @Override
                     public void onSuccess(ArrayList<CustomLocale> ttsLanguages) {
                         GuiMessage message = new GuiMessage(new Message(textToTranslate, WalkieTalkieService.this, translatedText), inputLanguage, outputLanguage, resultID, true, isFinal);
-                        if(isFinal && CustomLocale.containsLanguage(ttsLanguages, outputLanguage) && !isAudioMute) { // check if the text can be spoken
+                        if(isFinal && !dropped && CustomLocale.containsLanguage(ttsLanguages, outputLanguage) && !isAudioMute) { // check if the text can be spoken
                             speak(message, outputLanguage);
                         }
                         if(isFinal) ((Global) getApplication()).notifyTtsUnavailableOnce(outputLanguage, ttsLanguages);  //SPEC 12
@@ -934,7 +935,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                         // we save every new message in the exchanged messages so that the fragment can restore them
                         WalkieTalkieService.super.addOrUpdateMessage(message);
                         //if the tts is not active we restart the mic here
-                        if(isFinal && (ttsEngine == null || !CustomLocale.containsLanguage(ttsLanguages, outputLanguage) || !ttsEngine.isActive() || isAudioMute)){
+                        if(isFinal && (dropped || ttsEngine == null || !CustomLocale.containsLanguage(ttsLanguages, outputLanguage) || !ttsEngine.isActive() || isAudioMute)){
                             startVoiceRecorder();
                             notifyMicActivated();
                         }
@@ -976,12 +977,13 @@ public class WalkieTalkieService extends VoiceTranslationService {
                     notifyMicActivated();
                     return;
                 }
-                if (isFinal) nie.translator.rtranslator.tools.Haptics.translationReady(WalkieTalkieService.this);  //Android 16 envelope haptics
+                final boolean dropped = nie.translator.rtranslator.tools.StaleQueueDrop.isMark(translatedText);   //shown, not read out
+                if (isFinal && !dropped) nie.translator.rtranslator.tools.Haptics.translationReady(WalkieTalkieService.this);  //Android 16 envelope haptics
                 ((Global) getApplication()).getTTSLanguages(true, new Global.GetLocalesListListener() {
                     @Override
                     public void onSuccess(ArrayList<CustomLocale> ttsLanguages) {
                         GuiMessage message = new GuiMessage(new Message(textToTranslate, WalkieTalkieService.this, translatedText), inputLanguage, outputLanguage, resultID, false, isFinal);
-                        if(isFinal && CustomLocale.containsLanguage(ttsLanguages, outputLanguage) && !isAudioMute) { // check if the text can be spoken
+                        if(isFinal && !dropped && CustomLocale.containsLanguage(ttsLanguages, outputLanguage) && !isAudioMute) { // check if the text can be spoken
                             speak(message, outputLanguage);
                         }
                         if(isFinal) ((Global) getApplication()).notifyTtsUnavailableOnce(outputLanguage, ttsLanguages);  //SPEC 12
@@ -989,7 +991,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                         // we save every new message in the exchanged messages so that the fragment can restore them
                         WalkieTalkieService.super.addOrUpdateMessage(message);
                         //if the tts is not active we restart the mic here
-                        if(isFinal && (ttsEngine == null || !CustomLocale.containsLanguage(ttsLanguages, outputLanguage) || !ttsEngine.isActive() || isAudioMute)){
+                        if(isFinal && (dropped || ttsEngine == null || !CustomLocale.containsLanguage(ttsLanguages, outputLanguage) || !ttsEngine.isActive() || isAudioMute)){
                             startVoiceRecorder();
                             notifyMicActivated();
                         }
@@ -1222,7 +1224,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 else if (!isFinal && translatedText != null && !translatedText.trim().isEmpty()) utterances.draftShown(utterance, instantNow());
                 if (isFinal) {
                     Translator tr = translator;
-                    utterances.translated(utterance, instantNow(), translatedText == null || translatedText.trim().isEmpty(),
+                    utterances.translated(utterance, instantNow(), translatedText == null || translatedText.trim().isEmpty() || nie.translator.rtranslator.tools.StaleQueueDrop.isMark(translatedText),
                             tr != null && tr.wasFallback(resultID));
                 }
                 if (isFinal && !logged[0]) {
