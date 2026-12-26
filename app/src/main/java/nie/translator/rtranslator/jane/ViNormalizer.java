@@ -123,7 +123,7 @@ public final class ViNormalizer {
     public static String normalize(String text) {
         if (text == null || text.isEmpty()) return text;
         try {
-            String nfc = Normalizer.normalize(text, Normalizer.Form.NFC), t = readings(new Run(ViRequests.rewrite(SourceWords.vi(everyOther(oneByOne(ViCapitals.restore(nfc)))))).result());
+            String nfc = Normalizer.normalize(text, Normalizer.Form.NFC), t = readings(new Run(ViRequests.rewrite(SourceWords.vi(everyOther(oneByOne(birthYear(ViCapitals.restore(nfc))))))).result());
             return t.equals(nfc) ? text : t;
         } catch (RuntimeException e) {
             return text;
@@ -145,6 +145,14 @@ public final class ViNormalizer {
     private static final String A_DIGIT = "(?:không|một|hai|ba|bốn|tư|năm|sáu|bảy|bẩy|tám|chín)";
     private static final Pattern ONE_BY_ONE = any("(?<!\\p{L})(?:phòng|giường|số|gọi|bấm|điện thoại|điện|nhà) " + A_DIGIT + "(?!\\p{L})(?: " + A_DIGIT + "(?!\\p{L})){2,10}+(?! (?:mươi|mốt|lăm|trăm|nghìn|ngàn|triệu|tỷ|tỉ|chục|linh|lẻ|rưỡi|ai|người|bóng|chút|có|lần|ngày|phút|giờ|tiếng|giây|tuần|tháng|năm|tuổi|viên|gói|ống|ly|cốc|cái|chiếc|con|độ|kg|ký|cân|lít|ml|mét|đồng|yên|bước|tầng)(?!\\p{L}))");
     private static final Set<String> EMERGENCY = new HashSet<>(Arrays.asList("110", "113", "114", "115", "119"));
+
+    private static final Pattern BIRTH_YEAR = any("(?<=(?<!\\p{L})năm )một chín (hai|ba|bốn|năm|sáu|bảy|bẩy|tám|chín)(?: (mươi))?(?: (một|mốt|hai|ba|bốn|tư|lăm|nhăm|sáu|bảy|bẩy|tám|chín))?(?!\\p{L})");
+
+    /** sinh năm một chín ba lăm -> sinh năm 1935: said without "hundred" the year came out as 1955, một chín bốn hai as 1924 */
+    private static String birthYear(String t) {
+        return BIRTH_YEAR.matcher(t).replaceAll(m -> m.group(2) == null && m.group(3) == null ? m.group()
+                : "19" + DIGIT.get(m.group(1).toLowerCase(Locale.ROOT)) + (m.group(3) == null ? 0 : DIGIT.get(m.group(3).toLowerCase(Locale.ROOT))));
+    }
 
     private static final Pattern GOING = any("(?<!\\p{L})(?:về|đến|tới|sang|vào|qua|lên|xuống|ra) $");
 

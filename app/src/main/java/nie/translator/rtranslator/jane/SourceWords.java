@@ -259,6 +259,7 @@ final class SourceWords {
     private static final String CAME = "\\s+(?:rồi(?:\\s+(?:ạ|à|á|hả|nè|này|đấy|đó|nhé|nha|bác|ông|bà|cụ|cô|chú|anh|chị|ơi))*\\s*(?:[.!?,…]|$)|(?:à|á|hả|nữa|chưa|từ|lúc|hôm|mỗi|thường|mấy|bao|lâu|bằng|làm gì|(?:một|hai|ba|bốn|năm|nhiều|vài|\\d+) lần|có (?:việc|chuyện) gì)" + W + ")"
             + "|(?![^.!?\\n]*(?<!\\p{L})(?:được không|nhé|nha|nhá)(?!\\p{L}))[^.!?\\n]*\\?";
     private static final String STOOL = "(?:bị )?(?:đi ngoài|đi cầu|đi tiêu|đại tiện) (?:bị )?", BLOOD = "(?:(?:có|thấy|ra|bị|lẫn) ){0,2}máu" + W;
+    private static final String HOUR = "một|hai|ba|bốn|năm|sáu|bảy|bẩy|tám|chín|mười|mười một|mười hai|\\d{1,2}";
     private static final String B = "(?<!\\p{L})", COUNT = "một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|mấy|vài|\\d+", WHO = "(?:ông|bà|cô|chú|bác|anh|chị|em|mẹ|bố|ba|má|cháu|tôi)";
     private static final String PERSONS = "(?:em|cháu|con|tôi|mình|anh|chị|cô|chú|bác)", CALLED = "(?:anh chị|quý khách|anh|chị|cô|chú|bác|ông|bà|em|con|cháu|bạn|sếp|ngài)", SELF = "(?:em|cháu|con|tôi)";
     private static final String SPICE = "(?:đường|muối|nước mắm|tiêu|ớt|hành|tỏi|ngò|mì chính|đá|gừng)", FOOD = "(?:" + SPICE + "|rau|sữa|chanh|bột|dầu|trứng|thịt|cá|gia vị)";
@@ -378,6 +379,16 @@ final class SourceWords {
             // đi ngoài có máu: blood in the stool; read as bleeding while out, đi cầu as on a bridge, đại tiện không có máu as "had"
             {words(OPEN + "(" + OTHERS + "|em|cháu|con|tôi) " + STOOL + "không " + BLOOD), "phân của $1 không có máu"}, {words(OPEN + STOOL + "không " + BLOOD), "phân không có máu"},
             {words(OPEN + "(" + OTHERS + "|em|cháu|con|tôi) " + STOOL + "(?:có|ra) " + BLOOD), "phân của $1 có lẫn máu"}, {words(OPEN + STOOL + "(?:có|ra) " + BLOOD), "phân có lẫn máu"},
+            // Tuần sau, thứ tư, em nghỉ / Thứ tư, chín giờ sáng, bác sĩ đến: after the comma the weekday stays small and Wednesday was read as Thursday
+            {words(B + "tuần (này|sau|tới|trước|rồi), (thứ (?:hai|ba|tư|năm|sáu|bảy|bẩy))" + W), "$2 tuần $1"},
+            {words("(?<=^|[.!?\\n]\\s?)(thứ (?:hai|ba|tư|năm|sáu|bảy|bẩy)), (?=(?:lúc )?(?:" + COUNT + ") giờ" + W + ")"), "vào $1, "},
+            // cách một tuần khám một lần: every other week; came out as once a week even with the hint
+            {words(B + "cách (?:một|1) tuần(?= [^.,!?\\n]{0,20}(?:một|1) lần" + W + ")"), "2 tuần"},
+            // Bà đi khám ngày mấy?: what day of the month; read as the day of the week. Ngày mấy lần bà uống thuốc?: how many times a day
+            {words("(?<=\\p{L} )(?<!(?<!\\p{L})(?:nay|mai|mốt|là|qua|vào|sinh|này) )ngày (?:mấy|bao nhiêu)(?=\\s*\\?)"), "vào ngày bao nhiêu"},
+            {words("(?<=^|[.!?\\n]\\s?)ngày (mấy|bao nhiêu) (?=(?:lần|bữa|viên|cữ|tiếng)" + W + ")"), "mỗi ngày $1 "},
+            // bảy rưỡi tối bà đi khám: half past seven; read as the day after tomorrow
+            {words("(?<!\\p{L}|(?:tháng|năm|tuần|ngày|trăm|nghìn|ngàn|triệu) )(" + HOUR + ") rưỡi (?=(?:sáng|trưa|chiều|tối|đêm)" + W + ")"), "$1 giờ rưỡi "},
             // hôm kìa: three days ago; read as あさって even with the hint. mấy hôm kìa: the other day
             {words("(?<!\\p{L}|(?:mấy|vài|các|những|kia) )hôm kìa" + W), "3 ngày trước"},
             // Mấy hôm kia trời lạnh (some days ago) got the hint おととい, with kìa it came out as あさって. Phòng số năm kia (that room no. 5) as おととしの部屋; tổng số năm kia counts years

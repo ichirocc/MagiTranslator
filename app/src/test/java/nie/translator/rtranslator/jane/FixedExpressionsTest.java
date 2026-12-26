@@ -102,7 +102,7 @@ public class FixedExpressionsTest {
 
     /** magi.517: fixed_terms_more.tsv, the hints written and measured in the Windows version (its own_hints_take_the_place_of_the_table) */
     private static void sharedWithWindows() {
-        eq(String.valueOf(FixedTerms.More.count() >= 89), "true", "fixed_terms_more.tsv is read");
+        eq(String.valueOf(FixedTerms.More.count() >= 136), "true", "fixed_terms_more.tsv is read");
         for (String[] p : new String[][]{
                 {"ja", "ne", "膝があまり曲がりません。", "膝があまり曲がりません=घुँडा धेरै खुम्चिँदैन"}, {"ja", "vi", "膝があまり曲がりません。", "膝があまり曲がりません=không gập đầu gối được nhiều"},
                 {"ja", "ne", "膝が曲がりませんでした。", "膝が曲がりませんでした=घुँडा खुम्च्याउन सकिएन"}, {"ja", "ne", "膝が曲がらないようです。", "膝が曲がらない=घुँडा खुम्च्याउन सकिँदैन"},
@@ -119,7 +119,7 @@ public class FixedExpressionsTest {
                 // care homes, therapists and exercises the model read as something else
                 {"ja", "ne", "この施設は特養です。", "特養=विशेष वृद्ध हेरचाह केन्द्र"}, {"ja", "vi", "言語聴覚士に相談しましたか？", "言語聴覚士=chuyên viên ngôn ngữ trị liệu"}, {"ja", "ne", "坐骨神経痛があります。", "坐骨神経痛=साइटिका"},
                 {"ja", "ne", "指が冷たくて測れません。", "指=औँला"}, {"ja", "vi", "坐骨神経痛があります。", ""}, {"ja", "vi", "手拍子をしながら歌いましょう。", "手拍子=vỗ tay"},
-                {"ja", "ne", "口の中に残渣があります。", "残渣=बाँकी रहेको खाना"}, {"ja", "ne", "便の残渣が残っています。", ""}, {"ja", "ne", "夕食後は禁食にしてください。", "禁食=केही नखाने"}, {"ja", "ne", "明日は絶食です。", "絶食=केही नखाने"}, {"ja", "ne", "禁食にしないでください。", ""}, {"ja", "vi", "腸に残渣があります。", ""},
+                {"ja", "ne", "口の中に残渣があります。", "残渣=बाँकी रहेको खाना"}, {"ja", "ne", "便の残渣が残っています。", ""}, {"ja", "ne", "夕食後は禁食にしてください。", "禁食=केही नखाने"}, {"ja", "ne", "明日は絶食です。", "絶食=केही नखाने"}, {"ja", "ne", "禁食にしないでください。", "禁食にしないで=खाना बन्द नगर्नुहोस्"}, {"ja", "vi", "腸に残渣があります。", ""},
                 // magi.518: the side to lie on, the diaper, a call that is not a telephone call, twice and three times
                 {"ja", "ne", "おむつを替えましょう。", "おむつを替えましょう=डायपर फेरौँ"}, {"ja", "vi", "浅く腰かけてください。", "浅く腰かけ=ngồi ở mép"}, {"ja", "vi", "ご飯を食べ残しました。", "食べ残し=ăn không hết"},
                 {"ja", "ne", "右側を下にして寝かせてください。", "右側を下にして=दाहिने कोल्टे पारेर"}, {"ja", "ne", "左を下にして寝ています。", "左を下にして=देब्रे कोल्टे परेर"}, {"ja", "vi", "右側を下にしないでください。", "右側を下に=nằm nghiêng bên phải"},
@@ -127,6 +127,25 @@ public class FixedExpressionsTest {
                 {"ne", "ja", "डायपर फेरिदिएँ।", "फेरिदिएँ=取り替えた"}, {"ne", "ja", "फोनबाट बोलाउँदा जवाफ आएन।", ""}, {"ne", "ja", "राति तीन पटक उठ्नुभयो।", "तीन पटक=3回"},
                 {"vi", "ja", "Gọi điện thoại mà ông không trả lời.", ""}, {"vi", "ja", "Bà đang nằm nghiêng bên trái.", "nằm nghiêng bên trái=左を下にして横になる"},
         }) eq(hints(p[0], p[1], p[2]), p[3], "shared " + p[0] + ">" + p[1] + " " + p[2]);
+    }
+
+    /** 2026-12-26: Vietnamese dates and intervals, symptom and care words the model read as something else */
+    private static void datesAndSymptoms() {
+        for (String[] p : new String[][]{
+                {"Tuần sau, thứ tư, em nghỉ.", "Thứ tư tuần sau, em nghỉ."}, {"Thứ tư, chín giờ bác sĩ đến.", "Vào thứ tư, chín giờ bác sĩ đến."},
+                {"Bà đi khám ngày mấy?", "Bà đi khám vào ngày bao nhiêu?"}, {"Hôm nay ngày mấy?", "Hôm nay ngày mấy?"}, {"Hôm nay là ngày bao nhiêu?", "Hôm nay là ngày bao nhiêu?"},
+                {"Ngày mấy lần bà uống thuốc?", "Mỗi ngày mấy lần bà uống thuốc?"}, {"Bảy rưỡi tối bà đi ngủ.", "Bảy giờ rưỡi tối bà đi ngủ."}, {"Bà ở đây một năm rưỡi rồi.", "Bà ở đây một năm rưỡi rồi."},
+                {"Bà nằm viện hai tuần rưỡi.", "Bà nằm viện hai tuần rưỡi."}, {"Tuần này bà ăn được.", "Tuần này bà ăn được."},
+        }) eq(SourceWords.vi(p[0]), p[1], "dates " + p[0]);
+        for (String[] p : new String[][]{{"Bà sinh năm một chín ba lăm.", "1935"}, {"Ông sinh năm một chín bốn hai.", "1942"}, {"Bà sinh năm một chín bốn mươi.", "1940"}})
+            eq(String.valueOf(ViNormalizer.normalize(p[0]).contains(p[1])), "true", "year of birth " + p[0]);
+        for (String[] p : new String[][]{
+                {"ja", "ne", "傷が化膿しています。", "化膿=पिप भरिएको"}, {"ja", "ne", "膝を立てないでください。", ""}, {"ja", "ne", "シーツにしわがあります。", "シーツにしわ=तन्ना मुजा परेको"},
+                {"ja", "ne", "禁食を守ってください。", "禁食=केही नखाने 禁食を守=केही नखाने नियम पालना"}, {"ja", "ne", "今日は禁食にしないでください。", "禁食にしないで=खाना बन्द नगर्नुहोस्"},
+                {"ja", "vi", "みぞおちが痛いです。", "みぞおち=vùng thượng vị"}, {"ja", "vi", "点滴が漏れています。", "点滴=dịch truyền"}, {"ja", "vi", "点滴をしています。", ""},
+                {"ja", "vi", "尿バッグを空にしてください。", "尿バッグを空に=đổ nước tiểu trong túi"}, {"ja", "vi", "尿バッグはまだ空にしないでください。", "まだ=lúc này 空にしないで=đừng đổ nước tiểu trong túi"},
+                {"ja", "vi", "ゴミ箱を空にしないでください。", "ゴミ箱=thùng rác"}, {"ja", "vi", "膝を立ててください。", "膝を立て=co đầu gối lên"}, {"ja", "vi", "あごを引いてください。", "あごを引=thu cằm vào"},
+        }) eq(hints(p[0], p[1], p[2]), p[3], "symptoms " + p[0] + ">" + p[1] + " " + p[2]);
     }
 
     /** 2026-12-24: capitals of names (VietASR), who acts, everyday talk. Apart from main, which had grown to the size limit of a method. */
@@ -1657,6 +1676,7 @@ public class FixedExpressionsTest {
         insulin();
         addedDay();
         sharedWithWindows();
+        datesAndSymptoms();
         // --- end of the survey ---
         eq(String.valueOf(FixedTerms.check() > 300), "true", "every rule can be read");
         for (String[] p : new String[][]{{"(?<=a\\s+)b", "(?<=a\\s+"}, {"(?<!x|y*)b", "(?<!x|y*"}, {"(?<=a{2,})b", "(?<=a{"}, {"(?<=[*+]\\+a{1,3}+)b+", ""}, {"(?=a+)(?<=\\s)b*", ""}})
