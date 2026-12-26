@@ -402,6 +402,30 @@ public class FixedExpressionsTest {
         for (int i = 0; i < source.length; i += 2) eq(ViNormalizer.normalize(source[i]), source[i + 1], "left alone " + source[i]);
     }
 
+    /** magi.534: 〜ず、〜してください as 〜ないで、 for Nepali */
+    private static void notButDo() {
+        for (String[] p : new String[][]{
+                {"一人で立たず、ナースコールを押してください。", "一人で立たないで、ナースコールを押してください。"},
+                {"一人で立たず呼んでください。", "一人で立たないで、呼んでください。"},
+                {"電気を消さず、そのままにしてください。", "電気を消さないで、そのままにしてください。"},
+                {"勝手に出かけず、待っていてください。", "勝手に出かけないで、待っていてください。"},
+                {"立ち上がらず待っていてください。", "待っていてください。立ち上がらないでください。"},
+                {"一人で立たないで、待っていてください。", "待っていてください。一人で立たないでください。"},
+                {"自分で車椅子から降りないで、待っていてください。", "待っていてください。自分で車椅子から降りないでください。"},
+                {"床に寝ず、私を呼んでください。", "床に寝ないで、私を呼んでください。"},
+                {"必ず、呼んでください。", "必ず、呼んでください。"},
+                {"まず、手を洗ってください。", "まず、手を洗ってください。"},
+                {"思わず、笑ってください。", "思わず、笑ってください。"},
+                {"とりあえず、座ってください。", "とりあえず、座ってください。"},
+                {"構わず、進めてください。", "構わず、進めてください。"},
+                {"相変わらず、元気でいてください。", "相変わらず、元気でいてください。"},
+                {"薬を飲まず、寝ました。", "薬を飲まず、寝ました。"},
+                {"水を飲まずに来てください。", "水を飲まずに来てください。"},
+                {"無理をせず、休んでください。", "無理をせず、休んでください。"},
+        }) eq(JaNumberPhrases.forNepali(p[0]), p[1], "ず " + p[0]);
+        eq(JaNumberPhrases.forVietnamese("電気を消さず、そのままにしてください。"), "電気を消さず、そのままにしてください。", "ず, Vietnamese: as it was");
+    }
+
     /** apart from main, which is at the size limit of a Java method (64 KB): new cases go here. A denial before "có ... đâu" stays the only one */
     private static void deniedVietnamese() {
         for (String[] p : new String[][]{
@@ -692,6 +716,7 @@ public class FixedExpressionsTest {
         reviewed();
         vietnameseForModel();
         deniedVietnamese();
+        notButDo();
         // a reading told with the time of the day was read as the hour, 119 said one by one as a quarter past nine
         for (String[] p : new String[][]{
             {"Sáng nay 97, bây giờ 92.", "Sáng nay đo được 97, bây giờ đo được 92."}, {"Sáng 130/80.", "Sáng đo được 130/80."}, {"Đêm qua 330, đã tiêm insulin.", "Đêm qua đo được 330, đã tiêm insulin."}, {"Mạch sáng 60, chiều 72.", "Mạch sáng đo được 60, chiều đo được 72."},
