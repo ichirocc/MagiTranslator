@@ -470,16 +470,17 @@ public final class PlamoTranslator {
 
     /** magi.506: दुईवटा (two of them) came out as two days or two times: once more with the count written as a figure; kept only when it is then right. */
     private JaNeTranslator.Candidate withPieces(String t, List<Glossary.Term> terms, JaNeTranslator.Candidate first) throws Exception {
-        String written = NePieces.asDigits(t);
+        String written = NePieces.forModel(t);
         if (written.equals(t)) return first;
         List<String> required = new ArrayList<>();
         for (Glossary.Term g : terms) if (g.required && !required.contains(g.target)) required.add(g.target);
         JaNeTranslator.Candidate c;
         retrying = true;   //in the retry slot, as withSubject
         try { c = candidate("plamo+pieces", "ne", "ja", written, Collections.emptyList(), terms, required); } finally { retrying = false; }
-        if (c.output.isEmpty() || NePieces.lost(t, c.output) != null) return first;
-        JaNeTranslator.Candidate fixed = new JaNeTranslator.Candidate("plamo+pieces", t, c.output, null, Double.NaN,
-                JaNeTranslator.validate(t, c.output, required, "ja"));
+        String out = NePieces.unnamed(t, c.output);
+        if (out.isEmpty() || NePieces.lost(t, out) != null) return first;
+        JaNeTranslator.Candidate fixed = new JaNeTranslator.Candidate("plamo+pieces", t, out, null, Double.NaN,
+                JaNeTranslator.validate(t, out, required, "ja"));
         return JaNeTranslator.better(first, fixed) ? first : fixed;
     }
 
