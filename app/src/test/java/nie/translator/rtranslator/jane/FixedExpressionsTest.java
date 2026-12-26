@@ -184,6 +184,22 @@ public class FixedExpressionsTest {
         }) eq(hints(p[0], p[1], p[2]), p[3], "symptoms " + p[0] + ">" + p[1] + " " + p[2]);
     }
 
+    /** magi.529: whom a round found asleep, and "not yet" in a request for Vietnamese (the examples of the Windows version) */
+    private static void roundAndNotYet() {
+        for (String[] p : new String[][]{{"巡視のときは眠っていました。", "巡視のときは、利用者さんは眠っていました。"}, {"2時の巡視では起きていました。", "2時の巡視では、利用者さんは起きていました。"},
+                {"見回りに行ったら、目を覚ましていました。", "見回りに行ったら、利用者さんは目を覚ましていました。"}, {"おはようございます。巡視の時は良眠でした。", "おはようございます。巡視の時は、利用者さんは良眠でした。"}}) {
+            eq(JaSubject.onARound(p[0]), p[1], "a round " + p[0]);
+            eq(String.valueOf(JaNumberPhrases.forNepali(p[0]).contains("利用者さんは")), "true", "a round, for Nepali " + p[0]);
+            eq(String.valueOf(JaNumberPhrases.forVietnamese(p[0]).contains("利用者さんは")), "true", "a round, for Vietnamese " + p[0]);
+        }
+        for (String s : new String[]{"巡視のとき、田中さんは眠っていました。", "巡視のとき、私は起きていました。", "巡視のあと、仮眠室で寝ました。", "巡視中に寝てしまいました。", "巡視のときは眠かったです。", "巡視に行ってきます。", "夜は眠っていました。"})
+            eq(JaSubject.onARound(s), s, "no round " + s);
+        for (String[] p : new String[][]{{"包帯はまだ外さないでください。", "今は包帯は外さないでください。"}, {"まだ車椅子から降りないでください。", "今は車椅子から降りないでください。"}, {"危ないです。まだ立たないでください。", "危ないです。今は立たないでください。"}})
+            eq(JaNumberPhrases.forVietnamese(p[0]), p[1], "not yet " + p[0]);
+        for (String s : new String[]{"まだ食べていません。", "痛いからまだ立たないでください。", "まだ痛いから立たないでください。", "今はまだ立たないでください。", "まだ熱があるので、入浴しないでください。", "まだですか。"})
+            eq(String.valueOf(JaNumberPhrases.forVietnamese(s).contains("まだ")), "true", "yet stays " + s);
+    }
+
     /** 2026-12-24: capitals of names (VietASR), who acts, everyday talk. Apart from main, which had grown to the size limit of a method. */
     private static void everydayTalk() {
         // --- the capitals of names and places, which the Vietnamese speech model leaves out (VietASR, 2026-12-24) ---
@@ -1713,6 +1729,7 @@ public class FixedExpressionsTest {
         addedDay();
         sharedWithWindows();
         datesAndSymptoms();
+        roundAndNotYet();
         // --- end of the survey ---
         eq(String.valueOf(FixedTerms.check() > 300), "true", "every rule can be read");
         for (String[] p : new String[][]{{"(?<=a\\s+)b", "(?<=a\\s+"}, {"(?<!x|y*)b", "(?<!x|y*"}, {"(?<=a{2,})b", "(?<=a{"}, {"(?<=[*+]\\+a{1,3}+)b+", ""}, {"(?=a+)(?<=\\s)b*", ""}})
