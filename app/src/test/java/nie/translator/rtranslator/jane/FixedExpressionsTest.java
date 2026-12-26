@@ -142,12 +142,12 @@ public class FixedExpressionsTest {
         // magi.528: with the public model "careful not to choke" came out as "not saying it got stuck", "do not empty the bag" as "do not pour into the bag"
         for (String[] p : new String[][]{
                 {"ja", "ne", "ご飯を喉に詰まらせました。", "喉に詰まらせ=घाँटीमा अड्कियो ご飯を喉に詰まらせ=घाँटीमा खाना अड्किने"}, {"ja", "ne", "ご飯を喉に詰まらせないように気をつけてください。", "ご飯を喉に詰まらせない=घाँटीमा खाना नअड्किने"},
-                {"ja", "ne", "喉に詰まらせないように気をつけてください。", ""},
+                {"ja", "ne", "喉に詰まらせないように気をつけてください。", "喉に詰まらせない=घाँटीमा नअड्किने"},
                 {"ja", "vi", "尿バッグを空にしないでください。", "空にしないで=đừng xả túi nước tiểu"}, {"ja", "vi", "尿バッグの中身を捨ててください。", "尿バッグの中身を捨て=đổ nước tiểu trong túi"},
         }) eq(hints(p[0], p[1], p[2]), p[3], "choking and the urine bag " + p[2]);
         // magi.527: năm is the digit five in a number, a year after sinh and after a month
         for (String s : new String[]{"Số điện thoại là không chín năm một chín ba hai bốn sáu.", "Gọi năm một chín ba hai giúp tôi.", "Số điện thoại của con tôi là năm một chín ba hai.", "Không ba năm một chín bốn hai bảy tám."})
-            eq(String.valueOf(ViNormalizer.normalize(s).contains("19")), "false", "not a year " + s);
+            eq(String.valueOf(ViNormalizer.normalize(s).contains("năm 19")), "false", "not a year " + s);
         for (String[] p : new String[][]{{"Bà sinh tháng ba năm một chín ba hai.", "năm 1932"}, {"Ông sinh ngày hai tháng mười một năm một chín bốn lăm.", "năm 1945"}, {"Từ năm một chín bảy lăm bà ở đây.", "năm 1975"}, {"Bà ở phòng ba, sinh năm một chín ba hai.", "năm 1932"}, {"Một số người sinh năm một chín bốn mươi.", "năm 1940"}})
             eq(String.valueOf(ViNormalizer.normalize(p[0]).contains(p[1])), "true", "a year " + p[0]);
         for (String[] p : new String[][]{
@@ -155,6 +155,28 @@ public class FixedExpressionsTest {
         }) eq(String.valueOf(hints(p[0], p[1], p[2]).contains(p[3])), "false", "the second time, not Monday: " + p[2]);
         for (String[] p : new String[][]{{"Thứ hai tuần trước bà ngã.", "先週の月曜日"}, {"Bà đi khám thứ tư tuần sau.", "来週の水曜日"}, {"Em nghỉ vào thứ ba tuần tới.", "来週の火曜日"}})
             eq(String.valueOf(hints("vi", "ja", p[0]).contains(p[1])), "true", "the weekday stays: " + p[0]);
+        // digits told one by one after "the number is" (2026-12-26): 090 1234 5678 came out as 0238678, room 103 as 13 rooms
+        for (String[] p : new String[][]{
+                {"Số điện thoại của em là không chín không một hai ba bốn năm sáu bảy tám.", "Số điện thoại của em là 09012345678."},
+                {"Gọi cho con trai bà số không tám không, ba một hai hai, bốn năm sáu bảy nhé.", "Gọi cho con trai bà số 080-3122-4567 nhé."},
+                {"Số điện thoại là không chín năm một chín ba hai bốn sáu.", "Số điện thoại là 095193246."}, {"Số phòng là một không ba không?", "Số phòng là 103 không?"}, {"Số phòng của bà là hai không năm.", "Số phòng của bà là 205."},
+                {"Bà gọi điện thoại cho con gái là một chuyện tốt.", "Bà gọi điện thoại cho con gái là một chuyện tốt."}, {"Số điện thoại của em là gì?", "Số điện thoại của em là gì?"},
+                // magi.533: what is counted after the number stays apart from it
+                {"Số điện thoại của em là không chín không, một hai ba bốn, năm sáu bảy tám.", "Số điện thoại của em là 090-1234-5678."}, {"Gọi số không tám không một hai ba, chín giờ tối nhé.", "Gọi số 080123, chín giờ tối nhé."},
+                {"Số phòng là một không hai, hai người.", "Số phòng là 102, hai người."}, {"Số phòng là hai không ba, ba bà ở đó.", "Số phòng là 203, ba bà ở đó."}, {"Số điện thoại là không chín không một hai, bốn năm phút nữa gọi.", "Số điện thoại là 09012, bốn năm phút nữa gọi."},
+        }) eq(ViNormalizer.normalize(p[0]), p[1], "number told " + p[0]);
+        eq(hints("vi", "ja", "Mũi một bà tiêm chưa?"), "Mũi một=1回目の注射", "injection");
+        eq(hints("vi", "ja", "Mũi đầu tiên tiêm hôm qua."), "Mũi đầu tiên=1回目の注射", "injection, one hint");
+        eq(String.valueOf(hints("ja", "vi", "旦那さんが迎えに来ました。").contains("旦那さん=chồng bác")), "true", "her husband");
+        eq(String.valueOf(hints("ja", "vi", "私の旦那さんは会社員です。").contains("chồng bác")), "false", "my husband");
+        eq(hints("vi", "ja", "Mũi thứ ba chưa có."), "Mũi thứ ba=注射の3回目", "injection 3");
+        eq(hints("ja", "ne", "喉に詰まらせないように、ゆっくり食べてください。"), "喉に詰まらせない=घाँटीमा नअड्किने", "choking without the food");
+        eq(hints("vi", "ja", "Số phòng là 103 không?"), "Số phòng=部屋番号", "room number");
+        eq(hints("vi", "ja", "Đừng để bác ấy ngã."), "bác ấy=あの方 ngã=転ぶ", "let nobody fall");
+        eq(hints("ne", "ja", "मेरो दाइ कतारमा काम गर्नुहुन्छ।"), "कतार=カタール", "Qatar");
+        eq(hints("ne", "ja", "कतारमा बस्नुहोस्।"), "कतारमा बस्=列に並ぶ", "a queue");
+        eq(hints("ne", "ja", "पैतालाको माथिल्लो भाग सुन्निएको छ।"), "पैतालाको माथिल्लो भाग=足の甲", "top of the foot");
+        eq(SourceWords.vi("Bác ơi bác uống thuốc chưa?"), "Bác ơi bác đã uống thuốc chưa?", "a call is not the subject");
         for (String[] p : new String[][]{
                 {"ja", "ne", "傷が化膿しています。", "化膿=पिप भरिएको"}, {"ja", "ne", "膝を立てないでください。", ""}, {"ja", "ne", "シーツにしわがあります。", "シーツにしわ=तन्ना मुजा परेको"},
                 {"ja", "ne", "禁食を守ってください。", "禁食=केही नखाने 禁食を守=केही नखाने नियम पालना"}, {"ja", "ne", "今日は禁食にしないでください。", "禁食にしないで=खाना बन्द नगर्नुहोस्"},
@@ -550,7 +572,7 @@ public class FixedExpressionsTest {
             {"Mốt mới có thuốc.", "Ngày mốt mới có thuốc."},
             {"Mốt mới năm nay.", "Mốt mới năm nay."},
             {"Mai có nhà không?", "Mai có nhà không?"},
-            {"Lấy giúp em cái khăn với ạ.", "Hãy lấy cái khăn ạ."},
+            {"Lấy giúp em cái khăn với ạ.", "Hãy lấy cái khăn ạ."}, {"Lấy giúp chị cái khăn.", "Hãy lấy cái khăn."},
             {"chị ơi lấy giúp em cái khăn với ạ", "chị ơi hãy lấy cái khăn ạ"},
             {"Chị thay giúp em ga giường nhé.", "Chị hãy thay ga giường nhé."},
             {"Mở cửa sổ hộ cái.", "Hãy mở cửa sổ."},
