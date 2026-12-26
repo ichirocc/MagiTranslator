@@ -16,6 +16,13 @@ public class StaleQueueDropTest {
         check(!StaleQueueDrop.drop(true, true, 600_000, 10, true), "a jaFix draft / correction: never");
         check(!StaleQueueDrop.drop(true, false, 60_000, 3, true), "exactly 60 s: kept");
         check(!StaleQueueDrop.drop(true, false, 90_000, 2, true), "2 behind: kept");
+        for (String s : new String[]{"血圧は120です。", "薬を二錠飲みました。", "まだ飲まないでください。", "食べていません。", "औषधि खानुभयो।", "पानी नदिनुहोस्।", "दुई पटक", "छ वटा दिनुहोस्।", "Bà chưa ăn cơm.", "Uống hai viên.", "Đừng đứng dậy.", "Uống thuốc rồi."})
+            check(StaleQueueDrop.keep(s), "always translated: " + s);
+        for (String s : new String[]{"今日はいい天気ですね。", "おはようございます。", "आज मौसम राम्रो छ।", "Hôm nay trời đẹp quá.", "Con chào bà ạ.", null})
+            check(!StaleQueueDrop.keep(s), "may be dropped: " + s);
+        String mark = StaleQueueDrop.mark("訳を省きました");
+        check(StaleQueueDrop.isMark(mark) && mark.endsWith("訳を省きました"), "the mark is known again");
+        check(!StaleQueueDrop.isMark("今日はいい天気ですね。") && !StaleQueueDrop.isMark("") && !StaleQueueDrop.isMark(null), "a translation is no mark");
         if (failures > 0) { System.out.println(failures + " failure(s)"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

@@ -325,6 +325,7 @@ public abstract class VoiceTranslationService extends GeneralService {
 
     // tts
     public synchronized void speak(GuiMessage message, CustomLocale language) {
+        if (nie.translator.rtranslator.tools.StaleQueueDrop.isMark(message.getMessage().getText())) return;   //a mark, no translation
         synchronized (mLock) {
             if (ttsEngine != null && ttsEngine.isActive()) {
                 ttsEngine.speak(message, language);
