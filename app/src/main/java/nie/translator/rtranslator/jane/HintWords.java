@@ -227,6 +227,7 @@ public final class HintWords {
         // ひげを(そる) ends with its particle; a long word is no part of another one, whatever stands beside it (伴うけいれん, 長くしゃっくり, 知らないおじさん)
         else if (HIRAGANA_WORD.matcher(form).matches() && (form.length() > 3 || form.endsWith("を"))) after = "";
         if (HIRAGANA_WORD.matcher(form).matches() && form.length() > 3) before = "";
+        if (form.endsWith("曲がらない")) after = "(?!よう)";   // 膝が曲がらないように支える: so that it does not bend, not that it cannot
         return Patterns.of(before + q + after);
     }
 }
