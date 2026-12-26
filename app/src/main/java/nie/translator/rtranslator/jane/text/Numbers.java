@@ -31,10 +31,11 @@ public final class Numbers {
     }
     // "N सय / हजार / लाख / करोड" = N x 100 / 1,000 / 100,000 / 10,000,000 (a bare multiplier word is not counted)
     // the whole number before the word, decimals included: "१.५ लाख" = 150000, not "1." + "5 लाख"
-    private static final Pattern NE_MULTIPLIED = Pattern.compile("(?<![\\d.])(\\d+(?:\\.\\d+)?)\\s*(सय|हजार|लाख|करोड)(?![\\u0900-\\u0963\\u0966-\\u097F])");
+    // magi.511: अर्ब / खर्ब (10^9 / 10^11) and the English मिलियन / बिलियन too: २१.५ मिलियन = 21500000, not 21.5
+    private static final Pattern NE_MULTIPLIED = Pattern.compile("(?<![\\d.])(\\d+(?:\\.\\d+)?)\\s*(सय|हजार|लाख|करोड|अर्ब|खर्ब|मिलियन|बिलियन)(?![\\u0900-\\u0963\\u0966-\\u097F])");
 
     // magi.506: ३ लाख ५० हजार = 350000 (35万): one number, each scale below the one before. Kept identical in tools/eval/metrics.py
-    private static final Pattern NE_SCALES = Pattern.compile("(?<![\\d.])\\d{1,9}\\s+(?:हजार|लाख|करोड)(?:\\s+\\d{1,3}\\s+(?:सय|हजार|लाख))+(?![\\u0900-\\u0963\\u0966-\\u097F])");
+    private static final Pattern NE_SCALES = Pattern.compile("(?<![\\d.])\\d{1,9}\\s+(?:हजार|लाख|करोड|अर्ब)(?:\\s+\\d{1,3}\\s+(?:सय|हजार|लाख|करोड))+(?![\\u0900-\\u0963\\u0966-\\u097F])");
 
     // magi.422: a minus said in words before a number is its sign (माइनस ५ डिग्री = -5度, so a right translation of
     // -5度 is not NUMBER_LOST); ऋण also means "loan", so only before degrees. Kept identical in tools/eval/metrics.py
@@ -111,5 +112,16 @@ public final class Numbers {
         return Long.toString(sum);
     }
 
-    private static long scale(String u) { return u.equals("सय") ? 100 : u.equals("हजार") ? 1000 : u.equals("लाख") ? 100000 : 10000000; }
+    private static long scale(String u) {
+        switch (u) {
+            case "सय": return 100L;
+            case "हजार": return 1000L;
+            case "लाख": return 100000L;
+            case "मिलियन": return 1000000L;
+            case "करोड": return 10000000L;
+            case "अर्ब": case "बिलियन": return 1000000000L;
+            case "खर्ब": return 100000000000L;
+            default: throw new IllegalArgumentException(u);
+        }
+    }
 }

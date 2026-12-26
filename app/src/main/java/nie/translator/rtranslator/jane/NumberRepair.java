@@ -12,6 +12,7 @@ import java.util.regex.Pattern;
  * magi.503: a number with its scale word too (50万 written ५० लाख, ten times too much -> ५ लाख), and numbers of five
  * digits or more are repaired without the setting. A number before a unit of measure is never touched: 1000ミリリットル
  * written १ लिटर is right, and became १००० लिटर.
+ * magi.511: 215万 written २१.५ मिलियन (ten times too much) -> २१.५ लाख.
  */
 public final class NumberRepair {
     public static final String KEY = "numberRepair";
@@ -19,11 +20,11 @@ public final class NumberRepair {
     /** a digit run as {@link nie.translator.rtranslator.jane.text.Numbers#numbers} reads it (a comma before 3 digits groups) */
     private static final Pattern RUN = Patterns.of("[0-9०-९]+(?:,(?=[0-9०-९]{3})[0-9०-९]+)*");
 
-    private static final Pattern SCALE = Patterns.of("\\s*(?:सय|हजार|लाख|करोड)(?![\\u0900-\\u0963\\u0966-\\u097F])");
+    private static final Pattern SCALE = Patterns.of("\\s*(?:सय|हजार|लाख|करोड|अर्ब|खर्ब|मिलियन|बिलियन)(?![\\u0900-\\u0963\\u0966-\\u097F])");
     private static final Pattern UNIT = Patterns.of("(?i)[\\s-]*(?:किलो|केजी|के\\.?जी|ग्राम|मिलि|मि\\.|लिटर|लीटर|मिटर|मीटर|सेन्टि|सेमी|से\\.|टन|माइक्रो|दशक|शताब्दी"
             + "|(?:kg|g|mg|µg|mcg|km|m|cm|mm|l|ml|dl|cc|t)(?![a-z]))");
-    private static final String[] SCALES = {"करोड", "लाख", "हजार"};
-    private static final long[] SCALE_VALUES = {10000000L, 100000L, 1000L};
+    private static final String[] SCALES = {"अर्ब", "करोड", "लाख", "हजार"};
+    private static final long[] SCALE_VALUES = {1000000000L, 10000000L, 100000L, 1000L};
 
     private NumberRepair() {}
 

@@ -271,6 +271,9 @@ class NumberWordsTest(unittest.TestCase):
         self.assertEqual(M.numbers("एक लाख रुपैयाँ"), ["100000"])
         # audit 2026-11-30 (same rules as Numbers.java)
         self.assertEqual(M.numbers("१.५ लाख रुपैयाँ"), ["150000"])
+        # magi.511: the English scale words and the ones above करोड
+        self.assertEqual(M.numbers("२१.५ मिलियन"), ["21500000"])
+        self.assertEqual(M.numbers("३ खर्ब, २ बिलियन, अरब, १ अर्ब २० करोड ५ लाख"), ["300000000000", "2000000000", "1200500000"])
         self.assertEqual(M.numbers("2.5 सय"), ["250"])
         self.assertEqual(M.numbers("-५ डिग्री छ।"), ["-5"])
         self.assertEqual(M.numbers("5-10人"), ["5", "10"])
