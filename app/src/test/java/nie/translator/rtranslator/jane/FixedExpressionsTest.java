@@ -129,6 +129,20 @@ public class FixedExpressionsTest {
         }) eq(hints(p[0], p[1], p[2]), p[3], "shared " + p[0] + ">" + p[1] + " " + p[2]);
     }
 
+    /** magi.538: what a resident complains of, and the signs of an emergency */
+    private static void complaints() {
+        for (String[] p : new String[][]{
+                {"ne", "ja", "मलाई दिसा लागेको छ।", "दिसा लागेको छ=便がしたい"}, {"ne", "ja", "मलाई पातलो दिसा लागेको छ।", "दिसा=便"}, {"ne", "ja", "मलाई दिसा लागेको छैन।", "दिसा=便"}, {"ne", "ja", "हिजोदेखि दिसा लागेको छ।", "दिसा लागेको=下痢をする"}, {"vi", "ja", "Tôi buồn đi cầu.", "buồn đi cầu=便がしたい"},
+                {"ne", "ja", "मेरो टाउको बेस्सरी दुखेको छ।", "बेस्सरी=ひどく"}, {"ne", "ja", "उहाँ बोलाउँदा बोल्नुहुन्न।", "बोलाउँदा बोल्नुहुन्न=呼びかけても返事がない"},
+                {"ne", "ja", "मलाई जाडो लागिरहेको छ।", "जाडो लागिरहेको छ=寒い"},
+                {"vi", "ja", "Tôi buồn đi ngoài.", "buồn đi ngoài=便がしたい"}, {"vi", "ja", "Tôi buồn quá.", ""}, {"vi", "ja", "Bà ngừng thở rồi.", "ngừng thở=呼吸が止まった"},
+                {"vi", "ja", "Mau lên, bà không thở được.", "Mau lên=急いで"}, {"vi", "ja", "Bà gọi không trả lời.", "gọi không trả lời=呼んでも返事がない"},
+                {"vi", "ja", "Gọi điện không trả lời.", ""}, {"vi", "ja", "Tôi nhìn mờ.", "nhìn mờ=ぼやけて見える"}, {"vi", "ja", "Tôi đi tiểu bị buốt.", "đi tiểu bị buốt=排尿のとき痛む"},
+                {"ja", "ne", "今日はお風呂に入れないでください。", "お風呂に入れないでください=नुहाउन नदिनुहोस्"}, {"ja", "ne", "お風呂に入れてください。", ""},
+                {"ja", "ne", "この薬は、かまずに飲み込んでください。", "かまずに飲み込=नचपाई निल्नु"}, {"ja", "ne", "着替えを済ませてください。", "着替えを済ませて=लुगा फेरिसक्नु"}
+        }) eq(hints(p[0], p[1], p[2]), p[3], "complaint " + p[0] + ">" + p[1] + " " + p[2]);
+    }
+
     /** magi.537: a permission came out in Nepali as "I can" or "can I?" */
     private static void permissions() {
         for (String[] p : new String[][]{
@@ -1822,6 +1836,7 @@ public class FixedExpressionsTest {
         sharedWithWindows();
         bansAndIntervals();
         permissions();
+        complaints();
         datesAndSymptoms();
         roundAndNotYet();
         // --- end of the survey ---
