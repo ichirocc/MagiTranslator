@@ -417,7 +417,7 @@
                     android:layout_marginEnd="16dp"
                     android:focusable="false"
                     app:modelDescription="@string/description_parakeet_ja"
-                    app:modelSize="527"
+                    app:modelSize="452"
                     app:modelTitle="@string/title_parakeet_ja"
                     android:layout_weight="2"/>
             </LinearLayout>

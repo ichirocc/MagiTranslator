@@ -28,6 +28,12 @@ The text of photos is read by Google's ML Kit (com.google.mlkit:text-recognition
 ML Kit's GenAI parts call Gemini Nano on the phone. Both are used under the ML Kit Terms of Service
 (https://developers.google.com/ml-kit/terms). The other libraries in the app package are listed in THIRD_PARTY.txt.
 
+Parakeet
+The optional Japanese speech recognition model (Parakeet_ja) is parakeet-tdt_ctc-0.6b-ja-dialogue by DeNA Co., Ltd.
+(https://huggingface.co/dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue), based on parakeet-tdt_ctc-0.6b-ja by NVIDIA, licensed under
+CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), trained further for MagiTranslator and converted to 8-bit ONNX files.
+The sources of the training are in the model file (Parakeet_ja/LICENSE.txt).
+
 IndicConformer
 The optional Nepali speech recognition model (Parakeet_ne) is the Nepali part of AI4Bharat's IndicConformer-120M
 (https://github.com/AI4Bharat/IndicConformerASR), Copyright (c) 2024 AI4Bharat, licensed under the MIT License, trained
