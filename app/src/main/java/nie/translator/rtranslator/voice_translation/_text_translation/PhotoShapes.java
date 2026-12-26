@@ -24,6 +24,15 @@ final class PhotoShapes {
     private static final Pattern TIME_MARK = Pattern.compile("([0-2]?[0-9])[ 　]*[|｜lI!.．・,、;；][ 　]*([0-5][0-9])");
     private static final Pattern TIME_SPACE = Pattern.compile("^([0-2][0-9])[ 　]+([0-5][0-9])$");
     private static final Pattern TIME_FOUR = Pattern.compile("^([0-2][0-9])([0-5][0-9])$");
+    /**
+     * The colon read as a letter, in a photo of a screen ("16F00"), with the clock icon before it read as a figure
+     * ("217F45"). One figure before the F is a floor with a room ("2F10"), not an hour.
+     */
+    private static final Pattern TIME_LETTER = Pattern.compile("^[0-9]?([0-2][0-9])[ 　]*[FfＦｆ][ 　]*([0-9]{2})$");
+    /** a page of rooms: "12F10" on it is the tenth room of the twelfth floor */
+    private static final Pattern ROOMS = Pattern.compile("部屋|居室|病室|号室|[0-9０-９]階|(?<![0-9A-Za-z])[1-9][FfＦｆ][0-9]{2}(?![0-9])");
+    /** 164.836円: the comma of thousands read as a point; yen have no thousandths (0.500円 is left alone) */
+    private static final Pattern YEN = Pattern.compile("(?<![0-9.,])[1-9][0-9]{0,2}(?:[.,][0-9]{3})+(?=[ 　]*円)");
     private static final Pattern TIME = Pattern.compile("(?<![0-9])[0-2]?[0-9][:：][0-5][0-9](?![0-9])");
     /** a label, a few characters, then what was read as its value */
     private static final Pattern TEMPERATURE = Pattern.compile("(体温|KT|BT)[^0-9A-Za-z\\n]{0,6}([0-9A-Za-z][0-9A-Za-z.．]{0,5})");
@@ -47,10 +56,14 @@ final class PhotoShapes {
             if (m.matches() && hour(m.group(1)) && !numbers.contains(m.group())) four++;
         }
         boolean hasTime = TIME.matcher(text).find() || four >= 3;
+        boolean rooms = ROOMS.matcher(text).find();
         int start = 0;
         for (String line : text.split("\n", -1)) {
-            times(line, start, hasTime, numbers, found);
+            times(line, start, hasTime, rooms, numbers, found);
             measures(line, start, found);
+            Matcher yen = YEN.matcher(line);
+            while (yen.find())
+                if (yen.group().indexOf('.') >= 0) found.add(change(line, start, yen.start(), yen.group(), yen.group().replace('.', ','), true));
             start += line.length() + 1;
         }
         //last: a column of names in half-width kana would leave no place for a wrong time or value
@@ -113,7 +126,7 @@ final class PhotoShapes {
      * A cell of a time read without its colon: "13|15" and "13 15" become "13:15", also beside an icon read as one
      * character ("0 13 | 15 ロ"); "0645" alone is only to be looked at, when the page has other times.
      */
-    private static void times(String line, int at, boolean hasTime, Set<String> numbers, List<PhotoFix.Candidate> out) {
+    private static void times(String line, int at, boolean hasTime, boolean rooms, Set<String> numbers, List<PhotoFix.Candidate> out) {
         int from = 0;
         for (String cell : line.split("\t", -1)) {
             String bare = cell.trim();
@@ -125,7 +138,15 @@ final class PhotoShapes {
                 out.add(look(line, at, place, bare.substring(0, misread)));
                 continue;
             }
-            Matcher m = TIME_SPACE.matcher(bare);
+            Matcher m = TIME_LETTER.matcher(bare);
+            if (m.matches() && hour(m.group(1))) {
+                if (rooms) {   //a room more likely than a time: at most to be looked at
+                    if (hasTime) out.add(look(line, at, place, bare));
+                } else if (Integer.parseInt(m.group(2)) <= 59) out.add(change(line, at, place, bare, m.group(1) + ":" + m.group(2), true));
+                else out.add(look(line, at, place, bare));   //14F90: the minutes are misread too
+                continue;
+            }
+            m = TIME_SPACE.matcher(bare);
             if (m.matches() && hour(m.group(1))) {
                 out.add(change(line, at, place, bare, m.group(1) + ":" + m.group(2), true));
                 continue;
