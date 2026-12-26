@@ -452,7 +452,7 @@ final class SourceWords {
             // what time does it end?: a clock time was read into it
             {words(OPEN + "mấy giờ (?!(?:thì|rồi|là|cũng|nhỉ|vậy|thế|sáng|trưa|chiều|tối|đêm|ạ|được|hả|nữa|và|hay|hoặc|kém|rưỡi|nào|đâu|đó|đấy)" + W + ")(?=\\p{L}[^.!?]*\\?)"), "mấy giờ thì "},
             // bác ngủ chưa?: has he gone to sleep, not "is he still asleep"; em Mai ...: a name
-            {words(OPEN + "(" + OTHERS + "(?: ấy)?|em) (?!(?-i:\\p{Lu})|(?:ấy|đã|có|được|vẫn|còn|chưa|vừa|mới|sắp|đang|thấy|biết|từng|bao|khỏe|khoẻ|đỡ|quen|cần|muốn)" + W + ")((?:(?!hay" + W + ")\\p{L}+\\s+){1,7}?)(?<!được )chưa(?= (?:ạ|vậy|thế|hả)" + W + "|\\s*\\?)"), "$1 đã $2chưa"},
+            {words(OPEN + "(" + OTHERS + "(?: ấy)?|em) (?!(?-i:\\p{Lu})|(?:ấy|ơi|đã|có|được|vẫn|còn|chưa|vừa|mới|sắp|đang|thấy|biết|từng|bao|khỏe|khoẻ|đỡ|quen|cần|muốn)" + W + ")((?:(?!hay" + W + ")\\p{L}+\\s+){1,7}?)(?<!được )chưa(?= (?:ạ|vậy|thế|hả)" + W + "|\\s*\\?)"), "$1 đã $2chưa"},
             // may I ... now? With ạ the speaker is the younger one; "em ăn được chưa?" asks the younger one
             {words(OPEN + "(?:em|cháu|con) ((?:\\p{L}+\\s+){1,6}?)được chưa(?= ạ" + W + ")"), "tôi $1được chưa"},
             {words("(?<=(?<!\\p{L})" + OTHERS + " )có (?=muốn [^.?!,]*(?<!\\p{L})không(?: ạ)?\\s*\\?)"), ""},
