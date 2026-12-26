@@ -1,0 +1,4 @@
+# generated voices: never commit audio (public repository)
+data/
+*.wav
+*.mp3

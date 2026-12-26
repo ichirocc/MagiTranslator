@@ -1,0 +1,16 @@
+{
+  "engine": "VOICEVOX CORE 0.16.3 (Python wheel) + voicevox_onnxruntime 1.17.3 + voicevox_vvm 0.16.3",
+  "output": {"sample_rate": 24000, "channels": 1, "format": "PCM16", "speech_level_dbfs": -23, "peak_limit": 0.9},
+  "note_formant": "formant_ratio は声道の長さの加工。24000×formant_ratio Hz の音とみなして 24000 Hz に直す。声の高さと話す速さも同じ比で下がるので、speed_scale と pitch_scale はその分を見こんだ値にしてある",
+  "note_pitch": "VOICEVOX の pitch_scale は、拍ごとの pitch（声の高さの自然対数）に 2**pitch_scale を掛ける。加工後の高さ(Hz) = exp(pitch * 2**pitch_scale) * formant_ratio（intonation_scale=1 のとき）",
+  "voices": {
+    "f30": {"label": "女性30代", "speaker": "東北イタコ", "style": "ノーマル", "style_id": 109, "vvm": "21.vvm", "credit": "VOICEVOX:東北イタコ",
+            "speed_scale": 1.08, "pitch_scale": 0.0, "intonation_scale": 1.0, "pause_length_scale": 0.85, "formant_ratio": 1.0},
+    "f50": {"label": "女性50代", "speaker": "中部つるぎ", "style": "ノーマル", "style_id": 94, "vvm": "18.vvm", "credit": "VOICEVOX:中部つるぎ",
+            "speed_scale": 0.93, "pitch_scale": 0.024, "intonation_scale": 1.0, "pause_length_scale": 1.15, "formant_ratio": 0.95},
+    "m30": {"label": "男性30代", "speaker": "剣崎雌雄", "style": "ノーマル", "style_id": 21, "vvm": "4.vvm", "credit": "VOICEVOX:剣崎雌雄",
+            "speed_scale": 0.97, "pitch_scale": -0.018, "intonation_scale": 0.9, "pause_length_scale": 1.0, "formant_ratio": 1.0},
+    "m50": {"label": "男性50代", "speaker": "離途", "style": "ノーマル", "style_id": 99, "vvm": "19.vvm", "credit": "VOICEVOX:離途",
+            "speed_scale": 0.88, "pitch_scale": 0.02, "intonation_scale": 1.2, "pause_length_scale": 1.3, "formant_ratio": 0.96}
+  }
+}
