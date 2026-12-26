@@ -172,9 +172,11 @@ public final class ViNormalizer {
 
     // a speech model writes hai mươi mốt as "hai mười một", mười lăm as "mười năm" (ten years). Not Thứ Ba mười giờ, tháng hai mười ngày,
     // Ba mười giờ về (father comes home at ten), năm mười phút (five or ten minutes)
-    private static final Pattern TENS = any("(?<!\\p{L})(?<!(?:thứ|tháng|chủ|số) )((?:hai|ba|bốn|sáu|bảy|bẩy|tám|chín)|(?<=trăm )năm) mười(?!\\p{L})(?! giờ| rưỡi)|(?<!\\p{L})(?<!(?:thứ|tháng) )(hai) mười(?= giờ)");
+    // Anh Hai mười phút nữa tới, Chú Ba, Ba mười phút nữa về: people named after their place in the family, father
+    private static final String NAMED_BY_ORDER = "(?<!(?:anh|chị|chú|cô|bác|dì|cậu|mợ|thím|dượng|ông|bà|em) )(?!ba mười (?:phút|ngày|tiếng) nữa(?: (?:là|thì|sẽ|mới))? (?:về|đến|tới|đi|qua|sang|gọi|ra|vào|lên|xuống|làm|xong)(?!\\p{L}))";
+    private static final Pattern TENS = any("(?<!\\p{L})(?<!(?:thứ|tháng|chủ|số) )" + NAMED_BY_ORDER + "((?:hai|ba|bốn|sáu|bảy|bẩy|tám|chín)|(?<=trăm )năm) mười(?!\\p{L})(?! giờ| rưỡi)|(?<!\\p{L})(?<!(?:thứ|tháng) )(hai) mười(?= giờ)");
     private static final Pattern TENS_ONE = any("(?<=(?<!\\p{L})(?:hai|ba|bốn|năm|sáu|bảy|bẩy|tám|chín) mươi )một(?!\\p{L})(?! (?:trăm|nghìn|ngàn|triệu|chút|ít|lần nữa))");
-    private static final Pattern TENS_FIVE = any("(?<=(?<!\\p{L})m[ưu][ờơ]i )năm(?= (?:phút|giây|độ|phẩy|trên|mi ?-?li|ml|mg|cc|gam|gram|viên|giọt|đơn vị|phần trăm|tuổi|mét|xen ?-?ti|cm|km|ki ?-?lô|ký|kí|cân|nghìn|ngàn|triệu|người"
+    private static final Pattern TENS_FIVE = any("(?<=(?<!\\p{L})m[ưu][ờơ]i )năm(?= (?:phút|giây|độ|phẩy|trên(?= (?:\\d|một|hai|ba|bốn|năm|sáu|bảy|bẩy|tám|chín|mười)(?!\\p{L}))|mi ?-?li|ml|mg|cc|gam|gram|viên|giọt|đơn vị|phần trăm|tuổi|mét|xen ?-?ti|cm|km|ki ?-?lô|ký|kí|cân|nghìn|ngàn|triệu|người"
             + "|tháng (?:một|hai|ba|tư|năm|sáu|bảy|tám|chín|mười|chạp|giêng|này|sau|tới|\\d))(?!\\p{L}))|(?<=(?<!\\p{L})ngày (?:hai )?m[ưu][ờơ]i )năm(?!\\p{L})");
 
     private static String heardTens(String t) {
@@ -185,7 +187,7 @@ public final class ViNormalizer {
     }
 
     // đợi năm mười phút: read as 50 minutes
-    private static final Pattern FIVE_OR_TEN = any("(?<!\\p{L})(?<!(?:trăm|mươi|mười|tháng|giờ|thứ) )năm mười(?= (?:phút|giây|ngày|bước|cái|người|lần)(?!\\p{L}))");
+    private static final Pattern FIVE_OR_TEN = any("(?<!\\p{L})(?<!(?:trăm|mươi|mười|tháng|giờ|thứ|mỗi|một|hàng|cả|trong|tầng|lầu|phòng|số|giường|nhóm|khu|bàn|lớp|đầu|cuối|hết|suốt|từng|nửa) )năm mười(?= (?:phút|giây|ngày|bước|cái|người|lần)(?!\\p{L}))");
     // bảy giờ 15 phút was read as 15 o'clock
     private static final Pattern CLOCK_WORD = any("(?<![\\p{L}\\d])(?<!(?:mười|mươi|trăm) )(một|hai|ba|bốn|năm|sáu|bảy|bẩy|tám|chín|mười một|mười hai|mười) giờ(?= \\d{1,2} phút(?!\\p{L}))");
 

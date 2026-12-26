@@ -244,6 +244,10 @@ public class FixedExpressionsTest {
                 {"Hai mười một tháng mười có lịch khám.", "21 tháng mười có lịch khám."}, {"Ngày mười năm tháng một có họp.", "Ngày 15 tháng 1 có họp."},
                 {"Đợi năm mười phút nhé.", "Đợi 5-10 phút nhé."}, {"Tôi làm ở đây mười năm rồi.", "Tôi làm ở đây mười năm rồi."}, {"Bác ấy bị bệnh mười năm trước.", "Bác ấy bị bệnh mười năm trước."},
                 {"Thứ ba mười giờ có lịch khám.", "Thứ Ba mười giờ có lịch khám."}, {"Tháng hai mười ngày tôi nghỉ.", "Tháng 2 mười ngày tôi nghỉ."}, {"Ba mười giờ về.", "Ba mười giờ về."},
+                // ten years in Japan, an elder brother or father in ten minutes, ten times a year
+                {"Sau mười năm trên đất Nhật, tôi nhớ nhà.", "Sau mười năm trên đất Nhật, tôi nhớ nhà."}, {"Mười năm trên giường bệnh.", "Mười năm trên giường bệnh."},
+                {"Anh Hai mười phút nữa tới.", "Anh Hai mười phút nữa tới."}, {"Chú Ba mười phút nữa tới.", "Chú Ba mười phút nữa tới."}, {"Ba mười phút nữa về.", "Ba mười phút nữa về."},
+                {"Mỗi năm mười lần khám.", "Mỗi năm mười lần khám."}, {"Một năm mười ngày nghỉ.", "Một năm mười ngày nghỉ."}, {"Đợi ba mười phút nhé.", "Đợi 30 phút nhé."},
         }) eq(ViNormalizer.normalize(p[0]), p[1], "tens " + p[0]);
         eq(SourceWords.vi("Bác ơi bác uống thuốc chưa?"), "Bác ơi bác đã uống thuốc chưa?", "a call is not the subject");
         for (String[] p : new String[][]{
