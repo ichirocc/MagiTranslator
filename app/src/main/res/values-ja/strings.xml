@@ -422,7 +422,8 @@
     <string name="preference_title_plamo_busy_no_examples">混雑時は例文を省いて速く訳す（試）</string>
     <string name="preference_description_plamo_busy_no_examples">後ろに2文以上待っているか10秒以上待ったとき、その文は例文も付けずに訳します（入力が短くなり速く出ます）</string>
     <string name="preference_title_voice_queue_drop_stale">古くなった音声の訳を飛ばす（試）</string>
-    <string name="preference_description_voice_queue_drop_stale">音声モードで、60秒以上待ち後ろに3文以上たまった文は訳さずに飛ばし、会話に追いつきます（テキスト翻訳画面は対象外）</string>
+    <string name="preference_description_voice_queue_drop_stale">音声モードで、60秒以上待ち後ろに3文以上たまった文は訳さずに飛ばし、会話に追いつきます。飛ばした文は、元の文と「訳を省きました」の印を残します。数・薬・打ち消しがありそうな文は飛ばしません（テキスト翻訳画面は対象外）</string>
+    <string name="voice_queue_dropped">混雑のため、訳を省きました</string>
     <string name="preference_title_plamo_one_example">例文を1つだけ付ける（試）</string>
     <string name="preference_description_plamo_one_example">PLaMo に付ける似た例文を3つから1つに減らします（訳の質はほぼ同じで、入力が短くなり速く出ます）</string>
     <string name="preference_title_parakeet_valid_length">Parakeet に本当の長さを渡す（試）</string>

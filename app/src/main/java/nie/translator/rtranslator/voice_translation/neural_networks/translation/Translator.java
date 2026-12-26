@@ -1929,7 +1929,8 @@ public class Translator extends NeuralNetworkApi {
                 final boolean stale = nie.translator.rtranslator.tools.StaleQueueDrop.drop(
                         rtranslatorMode != Global.RTranslatorMode.TEXT_TRANSLATION_MODE, plan != null, waitedMs, behind,
                         androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
-                                .getBoolean(nie.translator.rtranslator.tools.StaleQueueDrop.KEY, false));
+                                .getBoolean(nie.translator.rtranslator.tools.StaleQueueDrop.KEY, false))
+                        && !nie.translator.rtranslator.tools.StaleQueueDrop.keep(textToTranslate);
                 //magi.317: busy or long: PLaMo translates this one without the conversation history
                 nie.translator.rtranslator.jane.PlamoTranslator pt = plamoTranslator;
                 if (pt != null) pt.setTightJaCap(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
@@ -1991,17 +1992,18 @@ public class Translator extends NeuralNetworkApi {
                     }
                 }
                 //magi.422 (setting voiceQueueDropStale): a voice sentence left far behind is not translated; it ends as
-                //a final result with nothing to say (the path of a filler-only sentence: its bubble goes, the mic and
-                //the counters move on). Never the text screen, never a planned (jaFix) draft or correction
+                //a final result, with a mark in the place of the translation (not read out). Never the text screen, never a
+                //planned (jaFix) draft or correction, never an amount, a medicine or a "not" (StaleQueueDrop.keep)
                 if (!skip && stale) {
                     skip = true;
                     Log.i("queue", "queue: dropped stale (waited " + waitedMs + "ms, " + behind + " behind)");
                     if (!ticket.isCancelled()) {   //a cancelled request delivers nothing, as before
                         final long droppedId = incrementCurrentResultID();
+                        final String mark = nie.translator.rtranslator.tools.StaleQueueDrop.mark(global.getString(nie.translator.rtranslator.R.string.voice_queue_dropped));
                         mainHandler.post(() -> {
                             if (ticket.isCancelled()) return;
-                            if (responseListener != null) responseListener.onTranslatedText(textToTranslate, "", null, droppedId, true, TranslateListener.ResultType.NORMAL, languageInput, languageOutput);
-                            else notifyResult(textToTranslate, "", null, droppedId, true, TranslateListener.ResultType.NORMAL, languageInput, languageOutput);
+                            if (responseListener != null) responseListener.onTranslatedText(textToTranslate, mark, null, droppedId, true, TranslateListener.ResultType.NORMAL, languageInput, languageOutput);
+                            else notifyResult(textToTranslate, mark, null, droppedId, true, TranslateListener.ResultType.NORMAL, languageInput, languageOutput);
                         });
                     }
                 }

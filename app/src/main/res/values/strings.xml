@@ -472,7 +472,8 @@
     <string name="preference_title_plamo_busy_no_examples">Skip examples when busy (trial)</string>
     <string name="preference_description_plamo_busy_no_examples">With 2 or more sentences waiting, or 10 s waited, a sentence is translated without phrase-book examples too (a shorter prompt, sooner)</string>
     <string name="preference_title_voice_queue_drop_stale">Skip translations that came too late (trial)</string>
-    <string name="preference_description_voice_queue_drop_stale">In the voice modes, a sentence that waited over 60 s with 3 or more behind it is not translated, so the talk catches up. Never the text screen</string>
+    <string name="preference_description_voice_queue_drop_stale">In the voice modes, a sentence that waited over 60 s with 3 or more behind it is not translated, so the talk catches up. It stays on the screen with a mark. Sentences that may tell an amount, a medicine or a “not” are always translated. Never the text screen</string>
+    <string name="voice_queue_dropped">Not translated: too busy</string>
     <string name="preference_title_plamo_one_example">One phrase-book example (trial)</string>
     <string name="preference_description_plamo_one_example">PLaMo gets at most 1 similar example instead of 3 (about as good; a shorter prompt, sooner)</string>
     <string name="preference_title_parakeet_valid_length">Parakeet: the real length with the tail padding (trial)</string>
