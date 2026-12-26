@@ -37,6 +37,15 @@ public class NumberRepairTest {
         eq(fix("人口は50万人です。", "जनसंख्या ५ लाख ५० हजार छ।"), null, "a number of two scales is left");
         eq(fix("人口は50万人です。", "जनसंख्या ६ लाख छ।"), null, "another digit with a scale");
         eq(NumberRepair.withScale("123456"), "१२३४५६", "no round number of a scale");
+        // magi.511: the English scale words, and अर्ब
+        eq(fix("人口は215万人です。", "जनसंख्या २१.५ मिलियन छ।"), "जनसंख्या २१.५ लाख छ।", "215万 written 21.5 million");
+        eq(fix("人口は2150万人です。", "जनसंख्या २१.५ मिलियन छ।"), null, "21.5 million is right for 2150万");
+        eq(fix("人口は200万人です。", "जनसंख्या २ मिलियन छ।"), null, "2 million is right for 200万");
+        eq(fix("人口は215万人です。", "जनसंख्या २२.५ मिलियन छ।"), null, "another digit with मिलियन");
+        eq(fix("売り上げは12億円です。", "बिक्री १ अर्ब २० करोड येन हो।"), null, "12億 in two scales is right");
+        eq(fix("売り上げは12億円です。", "बिक्री १२ अर्ब येन हो।"), "बिक्री १.२ अर्ब येन हो।", "12億 written 12 arab");
+        eq(String.valueOf(TranslationValidator.hardCount(TranslationValidator.validateJaToNe("人口は2150万人です。", "जनसंख्या २१.५ मिलियन छ।", Collections.emptyList()))), "0", "no alarm on a right million");
+        eq(nie.translator.rtranslator.jane.text.Numbers.numbers("३ खर्ब, २ बिलियन, अरब, १ अर्ब २० करोड ५ लाख").toString(), "[300000000000, 2000000000, 1200500000]", "the values");
         // a unit of measure after it: the unit may have been changed, which is right
         eq(fix("水を1000ミリリットル飲みました。", "१ लिटर पानी पिएँ।"), null, "1000 ml = 1 litre");
         eq(fix("水を1000ミリリットル飲みました。", "1 L पानी पिएँ।"), null, "1000 ml = 1 L");

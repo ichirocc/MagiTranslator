@@ -120,13 +120,13 @@ _NE_ONE_IDIOM = "(?!\\s*(?:छिन|पटक|चोटि|चोटी|गा�
 _NE_NUMBER_WORD = re.compile("(?<![" + _NE_LETTER + "])(" + "|".join("(?<![-‑])" + w + _NE_ONE_IDIOM if w == "एक" else w for w in sorted(_NE_NUMBER_VALUE, key=len, reverse=True)) + ")(?=(?:(?<!एक)ै)?(?:वटा|ओटा|जना|एस)?(?![" + _NE_LETTER + "]))")   # तीनवटा, दसजना: a counter suffix
 _NE_REPEATED = re.compile("(?<![" + _NE_LETTER + "])((" + "|".join(sorted(_NE_NUMBER_VALUE, key=len, reverse=True)) + ")(?:वटा|ओटा)?)[\\s\\-‑]+\\1(?![" + _NE_LETTER + "])")
 _NE_ORDINAL = re.compile("(?<![" + _NE_LETTER + "])(दोस्रो|तेस्रो|चौथो)(?![" + _NE_LETTER + "])")
-_NE_MULTIPLIED = re.compile("(?<![0-9.])([0-9]+(?:\\.[0-9]+)?)\\s*(सय|हजार|लाख|करोड)(?![" + _NE_LETTER + "])")
+_NE_MULTIPLIED = re.compile("(?<![0-9.])([0-9]+(?:\\.[0-9]+)?)\\s*(सय|हजार|लाख|करोड|अर्ब|खर्ब|मिलियन|बिलियन)(?![" + _NE_LETTER + "])")
 # magi.506: ३ लाख ५० हजार = 350000: one number, each scale below the one before (same rule as Numbers.java NE_SCALES)
-_NE_SCALES = re.compile("(?<![0-9.])[0-9]{1,9}\\s+(?:हजार|लाख|करोड)(?:\\s+[0-9]{1,3}\\s+(?:सय|हजार|लाख))+(?![" + _NE_LETTER + "])")
+_NE_SCALES = re.compile("(?<![0-9.])[0-9]{1,9}\\s+(?:हजार|लाख|करोड|अर्ब)(?:\\s+[0-9]{1,3}\\s+(?:सय|हजार|लाख|करोड))+(?![" + _NE_LETTER + "])")
 _NE_HALF_PAST = re.compile(r"साढे\s*([0-9]+)\s*(?=बजे)")
 # magi.422: a minus said in words before a number is its sign (same rule as Numbers.java NE_MINUS)
 _NE_MINUS = re.compile("(?<![" + _NE_LETTER + "])(?:माइनस|शून्यभन्दा\\s*तल(?:को)?|ऋण(?=\\s*[0-9]+(?:\\.[0-9]+)?\\s*डिग्री))\\s*(?=[0-9])")
-_NE_MULT = {"सय": 100, "हजार": 1000, "लाख": 100000, "करोड": 10000000}
+_NE_MULT = {"सय": 100, "हजार": 1000, "लाख": 100000, "करोड": 10000000, "अर्ब": 10**9, "खर्ब": 10**11, "मिलियन": 10**6, "बिलियन": 10**9}   # magi.511: from अर्ब on
 
 
 def numbers(s):
