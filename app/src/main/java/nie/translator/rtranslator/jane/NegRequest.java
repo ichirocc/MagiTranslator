@@ -118,6 +118,11 @@ public final class NegRequest {
      */
     public static String repair(String ja, String ne) {
         if (ne == null || ja == null) return null;
+        String within = particles(ja, ne);
+        if (within != null) {
+            String more = repair(ja, within);
+            return more == null ? within : more;
+        }
         if (!jaAsksNotTo(ja) && !JA_SO_AS_NOT.matcher(ja).find()) return free(ja, ne);
         List<String> j = sentences(ja), n = sentences(ne);
         StringBuilder b = new StringBuilder();
@@ -132,6 +137,28 @@ public final class NegRequest {
         if (!m.find()) return null;
         String out = ne.substring(0, m.start()) + "न" + m.group(1) + "नुहोस्" + m.group(2);
         return lost(ja, out) ? null : out;
+    }
+
+    /** //magi.534 the same particle before the end: 一人で立たないで、呼んでください -> एक्लै उभिनुहोस् न, बोलाउनुहोस् (please stand up alone, call me),
+     *  立たないでください。呼んでください -> उठ्नुहोस् न। बोलाउनुहोस्।: the ban had become a request. */
+    private static final Pattern NE_PARTICLE_WITHIN = Patterns.of("(?:^|(?<=\\s))([\\u0900-\\u0963]+?)(?:(?:नुहोला|नुहोस्|नुस्)\\s+न|नुहोस्नो)(?=\\s*[,;])");
+    /** the ban comes first (座って、触らないで: the particle may be on the first request); 〜ず、 as {@link JaRequests#notButDo} reads it, so 必ず is none */
+    private static final Pattern JA_NOT_BUT_DO = Patterns.of("^[^、。！!？?]*(?:[はがので]、[^、。！!？?]*)?ないで、?[^。！!？?]*(?:(?:くだ|下)さい|お願い|て(?:ね|よ)?[。！!\\s]*$)");
+
+    /** sentence by sentence, when both have as many; null when there is nothing to change */
+    private static String particles(String ja, String ne) {
+        List<String> j = sentences(ja), n = sentences(ne);
+        if (j.size() != n.size()) return null;
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < n.size(); i++) {
+            String s = n.get(i);
+            if (!neAsksNotTo(s) && !NeAnalyzer.hasNegation(s)) {
+                if (jaAsksNotTo(j.get(i))) { if (n.size() > 1) s = NE_PARTICLE_REQUEST.matcher(s).replaceFirst("न$1नुहोस्$2"); }
+                else if (JA_NOT_BUT_DO.matcher(JaRequests.notButDo(j.get(i))).find()) s = NE_PARTICLE_WITHIN.matcher(s).replaceFirst("न$1नुहोस्");
+            }
+            b.append(s);
+        }
+        return b.toString().equals(ne) ? null : b.toString();
     }
 
     /** 忘れてもいいですよ: बिर्सिनु हुँदैन (you must not forget) -> बिर्सिन सक्नुहुन्छ; 全部食べなくてもいいです: सबै नखानु पर्दैन (you need not

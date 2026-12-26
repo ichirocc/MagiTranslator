@@ -159,6 +159,15 @@ final class JaRequests {
     };
     private static final Pattern BIRDS = Patterns.of("(?<![がはも]、)" + COUNT + "羽(が?(?=いま|いる|いた)|(?=[。！!？?]|$))");   // 六羽: "six chicks"; right as 6羽の鳥, wrong as 六羽の鳥
 
+    /** //magi.534 一人で立たず、呼んでください: "please stand alone, call me"; 電気を消さず、そのままに: "turn off the light". 〜ないで、 is read right.
+     *  Only before a request, and not words that end in ず (必ず, まず, 思わず, 相変わらず). ずに is read right as it is */
+    private static final Pattern NOT_BUT_DO = Patterns.of("(?<!思わ|構わ|かまわ|問わ|関わら|かかわら|変わら|かわら|残ら|足ら|知ら|から|なら|おら|居ら|あら|あしから)"
+            + "(?<=\\p{IsHan}[かがさたなばまらわ]|\\p{IsHan}[きぎちにびみりいじけげてでねべめれえ]|(?:動|触|起)[か-ん]{1,2}|(?:上|下)がら|(?:出|で)かけ|[寝出見着])ず(?:、|(?=呼|待|ナース|看護|スタッフ|私|わたし|介助))"
+            + "(?=[^。！!？?]*(?:(?:くだ|下)さい|お願い|てね|でね)(?!ました|まし)(?:ね|よ)?(?:[。！!]|$))");
+
+    /** before {@link #rewrite}, which puts 立たないで、待って in its own order */
+    static String notButDo(String ja) { return ja.contains("ず") ? NOT_BUT_DO.matcher(ja).replaceAll("ないで、") : ja; }
+
     static String forNepali(String ja) {
         for (Object[] w : WORDS) ja = ((Pattern) w[0]).matcher(ja).replaceAll((String) w[1]);
         String all = ja;
@@ -174,7 +183,7 @@ final class JaRequests {
 
     // 立たないで待っていてください: "stand and wait" (Vietnamese), "wait without having put to stand" (Nepali); as two requests right in 13 of 13.
     // Not 一人で行かないで待って, 食べないで待って: right as they are, and "wait alone" in two
-    private static final Pattern WAIT = Patterns.of("(?:(?<=まで)、)?(?<![にを])((?:(?:ベッド|車(?:いす|イス|椅子)|椅子|いす|イス|布団|ふとん|ソファー?|トイレ|便座|便器|台|階段|そこ|ここ|席|床)から)?(?:勝手に|急に)?"
+    private static final Pattern WAIT = Patterns.of("(?:(?<=まで)、)?(?<![にを]|人で|自分で|とりで|人では|自分では|とりでは)((?:(?:自分|一人|1人|１人|ひとり)では?、?)?(?:(?:ベッド|車(?:いす|イス|椅子)|椅子|いす|イス|布団|ふとん|ソファー?|トイレ|便座|便器|台|階段|そこ|ここ|席|床)から)?(?:勝手に|急に)?"
             + "(?:立た|立ち上がら|動か|降り|おり|下り|起き上がら|起き))ないで、?(?:そのまま|じっと)?、?"
             + "((?:(?:ここ|そこ)で|座って|横になって)?(?:待って(?:(?:い)?て)?(?:(?:(?:くだ|下)さい|もらえま(?:すか|せんか)|いただけま(?:すか|せんか)|頂けま(?:すか|せんか))|(?=ね?(?:[。！!]|$)))|お待ち(?:くだ|下)さい))(ね)?([。！!？?]|$)");
 

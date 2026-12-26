@@ -29,6 +29,17 @@ public class NegRequestTest {
         eq(NegRequest.repair("触らないでね。", "नछुनुहोस् है।"), null, "kept: no repair");
         eq(NegRequest.repair("食べてね。", "खानुहोस् न।"), null, "no request: no repair");
         eq(NegRequest.repair("触らないでね。", "छुनुहोस्।"), null, "no particle: no repair");
+        // magi.534: the particle before the end (answers of the public model)
+        eq(NegRequest.repair("一人では立たず、必ず呼んでください。", "एक्लै उभिनुहोस् न, अवश्य बोलाउनुहोस्।"), "एक्लै नउभिनुहोस्, अवश्य बोलाउनुहोस्।", "within, ず");
+        eq(NegRequest.repair("傷口を触らないで、待っていてください。", "घाउलाई छुनुहोस् न, प्रतीक्षा गर्नुहोस्।"), "घाउलाई नछुनुहोस्, प्रतीक्षा गर्नुहोस्।", "within, ないで");
+        eq(NegRequest.repair("電気を消さないで、そのままにしてください。", "बत्ती निभाउनुहोस्नो, त्यसैगरी छोडिदिनुहोस्।"), "बत्ती ननिभाउनुहोस्, त्यसैगरी छोडिदिनुहोस्।", "within, नो");
+        eq(NegRequest.repair("一人で立たないでください。ナースコールを押してください。", "एक्लै उठ्नुहोस् न। नर्स बोलाउने बटन थिच्नुहोस्।"), "एक्लै नउठ्नुहोस्। नर्स बोलाउने बटन थिच्नुहोस्।", "first of two sentences");
+        eq(NegRequest.repair("座ってください。一人で立たないでください。", "बस्नुहोस् न। एक्लै नउठ्नुहोस्।"), null, "the other sentence asks to: no repair");
+        eq(NegRequest.repair("立って、待ってください。", "उभिनुहोस् न, पर्खनुहोस्।"), null, "nothing is forbidden: no repair");
+        eq(NegRequest.repair("触らないで、待っていてください。", "नछुनुहोस्, पर्खनुहोस् न।"), null, "kept: no repair within");
+        eq(NegRequest.repair("必ず、呼んでください。", "अवश्य बोलाउनुहोस् न, है।"), null, "必ず is no negation");
+        eq(NegRequest.repair("まず、手を洗って、待ってください。", "पहिले हात धुनुहोस् न, पर्खनुहोस्।"), null, "まず is no negation");
+        eq(NegRequest.repair("座って、触らないで、待ってください。", "बस्नुहोस् न, पर्खनुहोस्।"), null, "the first clause asks to: no repair");
         // two negations ("you must open it"), "you need not", and a request nobody says: the plain negative request
         String[][] plain = {
             {"窓を開けてはいけません。", "झ्याल नखोल्नु हुँदैन।", "झ्याल नखोल्नुहोस्।"},

@@ -55,7 +55,7 @@ public final class JaNumberPhrases {
 
     /** {@link #apply} for Nepali, with the requests that only Nepali gets wrong. Never throws. */
     static String forNepali(String ja) {
-        String t = apply(ja);
+        String t = apply(ja == null || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true")) ? ja : JaRequests.notButDo(ja));
         if (t == null || t.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true"))) return t;
         try {
             return JaRequests.forNepali(JaSubject.onARound(t));
