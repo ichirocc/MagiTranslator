@@ -28,6 +28,7 @@ public class JaCareAsrFixTest {
         diaperChangeAndPressureSore();
         helpAndMouthAlone();
         lyingPositions();
+        dictionaryWords();
         wordsOfTheRecords();
         // device log magi.29
         eq("フルタさんをベッドに移乗して", JaCareAsrFix.fix("フルタさんをベッドに異常して"));
@@ -327,6 +328,33 @@ public class JaCareAsrFixTest {
         eq("臥位から座位へ、ゆっくり起こします。", JaCareAsrFix.fix("が位から座位へ、ゆっくり起こします。"));
         eq("フットレストを上げてください。", JaCareAsrFix.fix("フィットレストを上げてください。"));
         for (String t : new String[]{"仰臥位", "側臥位", "右側臥位", "腹臥位", "臥位のままで血圧を測ります。", "右側が位置の目印です。", "両が位置", "あの人の方が位が高い。"})
+            eq(t, JaCareAsrFix.fix(t));
+    }
+
+    /** words of the care dictionary the Japanese model (v5) mishears, said by machine voices (12-27) */
+    private static void dictionaryWords() {
+        eq("復唱確認をしてください。", JaCareAsrFix.fix("服床確認をしてください。"));
+        eq("四点杖を使って歩いています。", JaCareAsrFix.fix("四天王を使って歩いています。"));
+        eq("四点杖を渡してください。", JaCareAsrFix.fix("四点づえを渡してください。"));
+        eq("朝から血痰が続いています。", JaCareAsrFix.fix("朝からけったんが続いています。"));
+        eq("喀血したので、看護師を呼びました。", JaCareAsrFix.fix("かっ血したので、看護師を呼びました。"));
+        eq("傷が化膿しています。", JaCareAsrFix.fix("傷が化のうしています。"));
+        eq("歩くと動悸と息切れがあります。", JaCareAsrFix.fix("歩くと動きと息切れがあります。"));
+        eq("動悸がすると言っています。", JaCareAsrFix.fix("動きがすると言っています。"));
+        eq("今日も嚥下体操をしましょう。", JaCareAsrFix.fix("今日も演歌、体操をしましょう。"));
+        eq("食介に入ってください。", JaCareAsrFix.fix("食会に入ってください。"));
+        eq("副食を半分残しました。", JaCareAsrFix.fix("服食を半分残しました。"));
+        eq("赤ちゃんの頭囲を測ります。", JaCareAsrFix.fix("赤ちゃんの頭位を測ります。"));
+        eq("夜は尿器を使っています。", JaCareAsrFix.fix("夜は尿気を使っています。"));
+        eq("床頭台に眼鏡を置いてください。", JaCareAsrFix.fix("床頭第二眼鏡を置いてください。"));
+        eq("在宅酸素を始めました。", JaCareAsrFix.fix("在宅散歩を始めました。"));
+        eq("水痘は人に移ります。", JaCareAsrFix.fix("すいとうは人に移ります。"));
+        eq("麻疹の予防接種をしました。", JaCareAsrFix.fix("マシンの予防接種をしました。"));
+        eq("混合栄養で育てています。", JaCareAsrFix.fix("今後栄養で育てています。"));
+        eq("早めに報連相をお願いします。", JaCareAsrFix.fix("早めにほうれん草をお願いします。"));
+        eq("今日の保清は、清拭にします。", JaCareAsrFix.fix("今日の補正は、清拭にします。"));
+        eq("長座位で、靴下をはいてもらいます。", JaCareAsrFix.fix("調剤で、靴下をはいてもらいます。"));
+        for (String t : new String[]{"ほうれん草をお願いします。", "ほうれん草が足りません。", "水筒とすいとんを持ってきました。", "四天王の像を見ました。", "試食会を楽しみにしています。", "昼食会に入ってください。", "演歌を歌いましょう。", "変な動きがすると言っています。", "マシンの使い方を教えてください。", "今後の栄養について話します。", "補正は明日します。", "錠剤で出してください。", "散歩に行きましょう。", "端座位にします。", "服装確認をしてください。"})
             eq(t, JaCareAsrFix.fix(t));
     }
 }
