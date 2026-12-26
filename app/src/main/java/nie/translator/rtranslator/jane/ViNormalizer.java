@@ -123,7 +123,7 @@ public final class ViNormalizer {
     public static String normalize(String text) {
         if (text == null || text.isEmpty()) return text;
         try {
-            String nfc = Normalizer.normalize(text, Normalizer.Form.NFC), t = readings(new Run(ViRequests.rewrite(SourceWords.vi(everyOther(oneByOne(birthYear(toldNumber(ViCapitals.restore(nfc)))))))).result());
+            String nfc = Normalizer.normalize(text, Normalizer.Form.NFC), t = clockDigits(readings(new Run(ViRequests.rewrite(SourceWords.vi(everyOther(oneByOne(birthYear(toldNumber(heardTens(ViCapitals.restore(nfc))))))))).result()));
             return t.equals(nfc) ? text : t;
         } catch (RuntimeException e) {
             return text;
@@ -169,6 +169,32 @@ public final class ViNormalizer {
     private static final String TOLD = A_DIGIT + "(?!\\p{L})" + TOLD_MORE;
     private static final Pattern TOLD_NUMBER = any("(?<!\\p{L})((?:điện thoại|số (?:máy|phòng|nhà|hồ sơ|thẻ|bảo hiểm|tài khoản)|phòng số)(?!\\p{L})[^.,!?;\\n0-9]{0,30}? là |gọi [^.,!?;\\n0-9]{0,30}?(?<!\\p{L})số )("
             + TOLD + "(?:, " + A_DIGIT + "(?= " + A_DIGIT + "(?!\\p{L}))" + TOLD_MORE + ")*+)");
+
+    // a speech model writes hai mươi mốt as "hai mười một", mười lăm as "mười năm" (ten years). Not Thứ Ba mười giờ, tháng hai mười ngày,
+    // Ba mười giờ về (father comes home at ten), năm mười phút (five or ten minutes)
+    private static final Pattern TENS = any("(?<!\\p{L})(?<!(?:thứ|tháng|chủ|số) )((?:hai|ba|bốn|sáu|bảy|bẩy|tám|chín)|(?<=trăm )năm) mười(?!\\p{L})(?! giờ| rưỡi)|(?<!\\p{L})(?<!(?:thứ|tháng) )(hai) mười(?= giờ)");
+    private static final Pattern TENS_ONE = any("(?<=(?<!\\p{L})(?:hai|ba|bốn|năm|sáu|bảy|bẩy|tám|chín) mươi )một(?!\\p{L})(?! (?:trăm|nghìn|ngàn|triệu|chút|ít|lần nữa))");
+    private static final Pattern TENS_FIVE = any("(?<=(?<!\\p{L})m[ưu][ờơ]i )năm(?= (?:phút|giây|độ|phẩy|trên|mi ?-?li|ml|mg|cc|gam|gram|viên|giọt|đơn vị|phần trăm|tuổi|mét|xen ?-?ti|cm|km|ki ?-?lô|ký|kí|cân|nghìn|ngàn|triệu|người"
+            + "|tháng (?:một|hai|ba|tư|năm|sáu|bảy|tám|chín|mười|chạp|giêng|này|sau|tới|\\d))(?!\\p{L}))|(?<=(?<!\\p{L})ngày (?:hai )?m[ưu][ờơ]i )năm(?!\\p{L})");
+
+    private static String heardTens(String t) {
+        String out = TENS.matcher(t).replaceAll(m -> (m.group(1) != null ? m.group(1) : m.group(2)) + " mươi");
+        out = TENS_FIVE.matcher(out).replaceAll("lăm");
+        if (!out.equals(t)) out = TENS_ONE.matcher(out).replaceAll("mốt");
+        return FIVE_OR_TEN.matcher(out).replaceAll("5-10");
+    }
+
+    // đợi năm mười phút: read as 50 minutes
+    private static final Pattern FIVE_OR_TEN = any("(?<!\\p{L})(?<!(?:trăm|mươi|mười|tháng|giờ|thứ) )năm mười(?= (?:phút|giây|ngày|bước|cái|người|lần)(?!\\p{L}))");
+    // bảy giờ 15 phút was read as 15 o'clock
+    private static final Pattern CLOCK_WORD = any("(?<![\\p{L}\\d])(?<!(?:mười|mươi|trăm) )(một|hai|ba|bốn|năm|sáu|bảy|bẩy|tám|chín|mười một|mười hai|mười) giờ(?= \\d{1,2} phút(?!\\p{L}))");
+
+    private static String clockDigits(String t) {
+        return CLOCK_WORD.matcher(t).replaceAll(m -> {
+            String[] w = m.group(1).toLowerCase(Locale.ROOT).split(" ");
+            return (w[0].equals("mười") ? 10 + (w.length > 1 ? DIGIT.get(w[1]) : 0) : DIGIT.get(w[0])) + " giờ";
+        });
+    }
 
     /** Số điện thoại của em là không chín không, một hai ba bốn -> là 090-1234: digits after "is", which came out as other digits (0238678), a room 103 as "13 rooms" */
     private static String toldNumber(String t) {
