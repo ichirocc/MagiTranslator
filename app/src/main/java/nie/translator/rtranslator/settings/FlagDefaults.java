@@ -42,7 +42,7 @@ public final class FlagDefaults {
             "geminiViAsr", "nanoJaNe", "nanoJaVi",
             "jaTone",   //the tone of the Nepali / Vietnamese carried into the Japanese, on by default
             "userGlossary",   //the user's own word table, on by default (nothing happens while it is empty)
-            "myWordsSound",
+            "myWordsSound",   //its words put right by their reading, on by default since magi.522
             "photoOrder",   //the order a photo is read in, on by default since magi.474
             "photoOverlay",   //the translation drawn back onto the photo, off by default
     };
