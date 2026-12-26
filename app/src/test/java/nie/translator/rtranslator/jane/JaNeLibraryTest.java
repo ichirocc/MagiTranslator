@@ -848,6 +848,9 @@ public class JaNeLibraryTest {
         //magi.432: सक्नु in the negative past (सकिनँ: could not) is past; a present negative still is not
         yes(!TranslationValidator.validateJaToNe("眠れませんでした。", "निदाउन सकिनँ।", null).toString().contains("PAST_LOST"), "सकिनँ is past");
         yes(!TranslationValidator.validateJaToNe("昨日は何もしませんでした。", "मैले हिजो केही गरिनँ।", null).toString().contains("PAST_LOST"), "गरिनँ is past");
+        // magi.519: the bare past in े, at the end of a sentence; not "you may do", not "if"
+        for (String[] p : new String[][]{{"タオルを絞りました。", "तौलिया निचोरे।", "kept"}, {"昨日、掃除をしました。", "हिजो उनीहरूले सरसफाइ गरे।", "kept"}, {"家に帰りました。", "घर फर्के", "kept"}, {"昨日、病院に行きました。", "अहिले अस्पताल जान्छु।", "lost"}, {"昨日、掃除をしました。", "सरसफाइ गरे हुन्छ।", "lost"}, {"薬を飲みました。", "औषधि खान्छ भने।", "lost"}})
+            yes(TranslationValidator.validateJaToNe(p[0], p[1], null).toString().contains("PAST_LOST") == p[2].equals("lost"), "bare past " + p[2] + ": " + p[1]);
         yes(TranslationValidator.validateJaToNe("昨日、お金を渡しました。", "म पैसा दिनँ।", null).toString().contains("PAST_LOST"), "दिनँ (I do not give) is not past");
         //magi.432 review: the present negative after द (गर्दिनँ, जान्दिनँ) is not past
         yes(TranslationValidator.validateJaToNe("昨日、それをしました。", "म त्यो गर्दिनँ।", null).toString().contains("PAST_LOST"), "गर्दिनँ is not past");
