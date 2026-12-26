@@ -139,6 +139,16 @@ public class FixedExpressionsTest {
         }) eq(SourceWords.vi(p[0]), p[1], "dates " + p[0]);
         for (String[] p : new String[][]{{"Bà sinh năm một chín ba lăm.", "1935"}, {"Ông sinh năm một chín bốn hai.", "1942"}, {"Bà sinh năm một chín bốn mươi.", "1940"}})
             eq(String.valueOf(ViNormalizer.normalize(p[0]).contains(p[1])), "true", "year of birth " + p[0]);
+        // magi.527: năm is the digit five in a number, a year after sinh and after a month
+        for (String s : new String[]{"Số điện thoại là không chín năm một chín ba hai bốn sáu.", "Gọi năm một chín ba hai giúp tôi.", "Số điện thoại của con tôi là năm một chín ba hai.", "Không ba năm một chín bốn hai bảy tám."})
+            eq(String.valueOf(ViNormalizer.normalize(s).contains("19")), "false", "not a year " + s);
+        for (String[] p : new String[][]{{"Bà sinh tháng ba năm một chín ba hai.", "năm 1932"}, {"Ông sinh ngày hai tháng mười một năm một chín bốn lăm.", "năm 1945"}, {"Từ năm một chín bảy lăm bà ở đây.", "năm 1975"}, {"Bà ở phòng ba, sinh năm một chín ba hai.", "năm 1932"}, {"Một số người sinh năm một chín bốn mươi.", "năm 1940"}})
+            eq(String.valueOf(ViNormalizer.normalize(p[0]).contains(p[1])), "true", "a year " + p[0]);
+        for (String[] p : new String[][]{
+                {"vi", "ja", "Bà ngã lần thứ hai tuần trước.", "月曜"}, {"vi", "ja", "Lần thứ ba tuần rồi bà ngã.", "火曜"}, {"vi", "ja", "Người thứ tư tuần sau là ai?", "水曜"}, {"vi", "ja", "Mũi thứ hai tuần sau tiêm.", "月曜"},
+        }) eq(String.valueOf(hints(p[0], p[1], p[2]).contains(p[3])), "false", "the second time, not Monday: " + p[2]);
+        for (String[] p : new String[][]{{"Thứ hai tuần trước bà ngã.", "先週の月曜日"}, {"Bà đi khám thứ tư tuần sau.", "来週の水曜日"}, {"Em nghỉ vào thứ ba tuần tới.", "来週の火曜日"}})
+            eq(String.valueOf(hints("vi", "ja", p[0]).contains(p[1])), "true", "the weekday stays: " + p[0]);
         for (String[] p : new String[][]{
                 {"ja", "ne", "傷が化膿しています。", "化膿=पिप भरिएको"}, {"ja", "ne", "膝を立てないでください。", ""}, {"ja", "ne", "シーツにしわがあります。", "シーツにしわ=तन्ना मुजा परेको"},
                 {"ja", "ne", "禁食を守ってください。", "禁食=केही नखाने 禁食を守=केही नखाने नियम पालना"}, {"ja", "ne", "今日は禁食にしないでください。", "禁食にしないで=खाना बन्द नगर्नुहोस्"},

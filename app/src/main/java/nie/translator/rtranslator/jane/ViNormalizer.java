@@ -148,10 +148,20 @@ public final class ViNormalizer {
 
     private static final Pattern BIRTH_YEAR = any("(?<=(?<!\\p{L})năm )một chín (hai|ba|bốn|năm|sáu|bảy|bẩy|tám|chín)(?: (mươi))?(?: (một|mốt|hai|ba|bốn|tư|lăm|nhăm|sáu|bảy|bẩy|tám|chín))?(?!\\p{L})");
 
-    /** sinh năm một chín ba lăm -> sinh năm 1935: said without "hundred" the year came out as 1955, một chín bốn hai as 1924 */
+    private static final Pattern SURELY_YEAR = any("(?<!\\p{L})(?:sinh|tháng (?:\\d{1,2}|mười(?: một| hai)?|" + A_DIGIT + ")) năm $");
+    /** năm is the digit five here: after another digit or số, or in a sentence that tells a number (số điện thoại là năm một chín …) */
+    private static final Pattern FIVE = any("(?<!\\p{L})(?:(?:" + A_DIGIT + "|mốt|lăm|nhăm|\\d+|số) |(?:điện thoại|số (?:phòng|máy|nhà|hồ sơ|thẻ|bảo hiểm|tài khoản)|phòng số|gọi|bấm)(?!\\p{L})[^.,!?;\\n]*(?<!\\p{L}))năm $");
+    private static final Pattern MORE_DIGITS = any("^ (?:" + A_DIGIT + "|mốt|lăm|nhăm|\\d)(?!\\p{L})");
+
+    /** sinh năm một chín ba lăm -> sinh năm 1935: said without "hundred" the year came out as 1955, một chín bốn hai as 1924.
+     *  Not in a telephone number: không chín năm một chín ba hai bốn sáu became "không chín năm 1932 bốn sáu" (magi.526) */
     private static String birthYear(String t) {
-        return BIRTH_YEAR.matcher(t).replaceAll(m -> m.group(2) == null && m.group(3) == null ? m.group()
+        return BIRTH_YEAR.matcher(t).replaceAll(m -> m.group(2) == null && m.group(3) == null || !yearAt(t.substring(0, m.start()), t.substring(m.end())) ? m.group()
                 : "19" + DIGIT.get(m.group(1).toLowerCase(Locale.ROOT)) + (m.group(3) == null ? 0 : DIGIT.get(m.group(3).toLowerCase(Locale.ROOT))));
+    }
+
+    private static boolean yearAt(String before, String after) {
+        return SURELY_YEAR.matcher(before).find() || !FIVE.matcher(before).find() && !MORE_DIGITS.matcher(after).find();
     }
 
     private static final Pattern GOING = any("(?<!\\p{L})(?:về|đến|tới|sang|vào|qua|lên|xuống|ra) $");
