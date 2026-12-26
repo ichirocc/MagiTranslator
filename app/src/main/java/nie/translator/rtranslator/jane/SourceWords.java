@@ -275,9 +275,13 @@ final class SourceWords {
     private static final String A_VERB = "(?!(?:ạ|à|á|hả|hở|thế|vậy|nhỉ|nhé|nha|đấy|rồi)" + W + "|(?:cháu|" + CALLED + ")(?: (?:ạ|à|nhỉ|thế|vậy))?\\s*(?:[.?!…]|$))";
     private static final String DOING = "(?:ăn|uống|tắm|ngủ|làm|gọi|rửa|đo|thay|khóa|đánh|đi|lấy|mang|dọn|giặt|gội|viết|gửi|mua|nói|hỏi|báo|kiểm tra|tiêm|bôi|dán|tháo|mặc)" + W;   // what is asked after: uống chưa?
     /** what one denies with có ... đâu; not the verbs of going and putting: "có đi đâu" asks where */
-    private static final String DENIED = "biết|hiểu|nhớ|quên|thấy|nghe|nói|làm|ăn|uống|ngủ|muốn|thích|cần|dám|sợ|đau|sốt|ho|nôn|ngã|mệt|khát|đói|buồn|khó|khỏe|ốm|bệnh|nóng|lạnh|phải";
+    private static final String DENIED = "biết|hiểu|nhớ|quên|thấy|nghe|nói|làm|ăn|uống|ngủ|muốn|thích|cần|dám|sợ|đau|sốt|ho|nôn|ngã|mệt|khát|đói|buồn|khó|khỏe|ốm|bệnh|nóng|lạnh|phải|bị";
     /** a word before đâu that makes it "where": đi đâu, ở đâu, để đâu */
     private static final String WHERE_TO = "đi|ở|về|đến|tới|từ|chỗ|nơi|ra|vào|lên|xuống|qua|sang|để|nằm|ngồi|bên|phía|đằng|hướng|chạy|đặt|cất|bỏ|mua|lấy|học|sống|treo|rơi";
+    /** the rest of a sentence that is told, not asked: no question mark, no "... không", "... hay ..." */
+    private static final String TOLD_ON = "(?=[^.!?…\\n]*(?:[.!…\\n]|$))(?![^.!?…\\n]*" + B + "(?:không|chưa|hay)(?: (?:ạ|em|chị|anh|bác|cháu|con|cô|chú|vậy|thế))?\\s*(?:[.!…,]|$))";
+    /** what one does not do, there being no reason or no means for it (magi.532) */
+    private static final String NO_USE = "((?:ăn|uống|ngủ|nghỉ|nằm|tiêm|khám|đi)" + W + "(?: (?!(?:không|chưa|đâu|sao|đi|nhé|nha|với|ạ|thôi|rồi)" + W + ")[\\p{L}\\p{M}\\d]+){0,4})(?=(?: ạ)?" + CLOSE + ")";
     private static final Object[][] VI = {
             // hết hồn, hú hồn: startled, a narrow escape; read as "wonderful", "I am out of breath"
             {words("(?<=(?<!\\p{L})làm )(tôi|em|tớ|mình|cháu|con) (?:hết hồn|giật cả mình)(?: luôn)?" + W), "$1 giật mình"},
@@ -292,11 +296,21 @@ final class SourceWords {
             {words(OPEN + "đỉnh quá" + CLOSE), "tuyệt quá"}, {words(OPEN + "kinh quá" + CLOSE), "kinh khủng quá"},
             // mình uống nước đi, mình đi dạo không?: let us; read as "I drink", as "may I have"
             {words(OPEN + "mình(?= (?:" + TOGETHER + "|về|bắt đầu|nghỉ|đi" + W + ")(?![^.!?,]*\\s(?:trước|giúp|cho|lại|đã|được|có|đang|sắp|phải)" + W + ")[^.!?,]*\\s(?:đi" + CLOSE + "|không\\s*\\?))"), "chúng ta"},
+            // magi.532: bà đâu có đau, con đâu có lấy: it is not so; read as where (どこで転んだのですか) or as never (決して). As không có it is read right
+            // (public model, 22 sentences: 5 became questions, none after). Not where: ở đâu có, không biết đâu có, đau đâu có nói; nor đâu có gì, đâu có sao (never mind), nor a question
+            {words("(?<!" + B + "(?:" + WHERE_TO + "|đau|biết|hỏi|tìm|xem|thấy|cứ|kỳ|kì|khắp|mọi|nào) )" + B + "đâu có (?=phải" + W + ")" + TOLD_ON), "không "},
+            {words("(?<!" + B + "(?:" + WHERE_TO + "|đau|biết|hỏi|tìm|xem|thấy|cứ|kỳ|kì|khắp|mọi|nào) )" + B + "đâu có (?!(?:gì|chi|sao|phải)" + W + ")" + TOLD_ON), "không có "},
+            // có ai đến đâu: nobody came; read as 誰か来てください
+            {words("(?<!" + B + "(?:không|chưa|chẳng|chả) )" + B + "có ai (?!(?:biết|thấy|nhớ)" + W + ")((?:(?!(?:không|chưa|đâu|hay|sao)" + W + ")[\\p{L}\\p{M}\\d]+ ){1,5})(?<!" + B + "(?:đi|ở|về|để|đặt|cất|nằm|ngồi|từ|chỗ|bên) )đâu(?=(?: (?:ạ|mà))?" + CLOSE + ")"), "không có ai $1đâu"},
+            // có thuốc đâu mà uống: there is none, so it cannot be done
+            {words("(?<!" + B + "(?:không|chưa|chẳng|chả) )" + B + "(?:không )?có (thuốc|tiền|thời gian|thì giờ|cơm|nước) đâu mà " + NO_USE), "không có $1 nên không $2 được"},
             // bà có đau đâu, tôi có biết đâu, tôi có muốn đi viện đâu, tôi có cầm được đâu: it is not so; read as a question (どこか痛いですか) or as yes
             // Not after a denial (không phải là có đau đâu), nor where a thing was put (có nhớ để kính đâu).
             // (病院に行きたいです). As không ... đâu it is read right. Not a question (có đau ở đâu không?, có đi đâu?), nor có gì đâu (never mind)
             {words("(?<!" + B + "(?:không|chưa|chẳng|chả|đừng) " + "(?:[\\p{L}\\p{M}]{1,8} )?".repeat(5) + ")" + B + "có (?!(?:biết|nhớ|thấy) (?:[\\p{L}\\p{M}]+ ){0,3}(?:để|cất|đặt|treo|bỏ|mua) )(?=(?:" + DENIED + ")" + W + "|(?:[\\p{L}\\p{M}]+ ){1,5}(?:được|nổi) đâu" + W + ")"
                     + "((?:(?!(?:không|chưa|chẳng|chả|đừng|đâu|hay|sao)" + W + ")[\\p{L}\\p{M}\\d]+ ){1,7})(?<!" + B + "(?:" + WHERE_TO + ") )đâu(?=(?: (?:ạ|mà|em|chị|anh|bác|cháu|con|cô|chú))?" + CLOSE + "|,| mà (?!sao))"), "không $1đâu"},
+            // magi.532: mẹ tôi (có ->) không khỏe đâu mà đi làm: she is not well and does not go; read as "is not well and goes" (10 of 10 sentences on the public model)
+            {words(B + "không (?!(?:sao|lâu|xa)" + W + ")((?:(?!(?:không|chưa|đâu|hay|sao)" + W + ")[\\p{L}\\p{M}\\d]+ ){1,6})(?<!" + B + "(?:" + WHERE_TO + ") )đâu mà " + NO_USE), "không $1nên không $2"},
             // Rồi, tôi uống rồi: yes, already done; read as では、飲みます (I will take it). With đã: Vâng, ăn rồi is still read as いただきます,
             // cháu gọi rồi as お呼びです. Only for what one is asked about; not Rồi, tôi hiểu rồi, tôi sẽ uống rồi, nor news (ông ấy chết rồi, trời mưa rồi)
             {words("(?<=^|[.!?\\n]\\s?)rồi( ạ)?, ?((?>(?:" + SOMEBODY + "|mẹ|bố|má)(?: (?:tôi|ấy|em|cháu)(?= ))?(?-i: \\p{Lu}[\\p{L}\\p{M}]*)* )|(?=(?:đã )?" + DOING + "))"
