@@ -87,13 +87,36 @@ public class FixedExpressionsTest {
         }
         java.lang.reflect.Field rules = FixedTerms.class.getDeclaredField("RULES");
         rules.setAccessible(true);
-        for (Object r : (Object[]) rules.get(null)) for (String name : new String[]{"regex", "unlessRegex"}) {
+        java.lang.reflect.Field more = FixedTerms.More.class.getDeclaredField("RULES");
+        more.setAccessible(true);
+        List<Object> every = new ArrayList<>(java.util.Arrays.asList((Object[]) rules.get(null)));
+        every.addAll(java.util.Arrays.asList((Object[]) more.get(null)));
+        for (Object r : every) for (String name : new String[]{"regex", "unlessRegex"}) {
             java.lang.reflect.Field f = r.getClass().getDeclaredField(name);
             f.setAccessible(true);
             String open = f.get(r) == null ? "" : unreadable((String) f.get(r));
             if (!open.isEmpty()) found.append("rule ").append(open).append('\n');
         }
         return found.toString();
+    }
+
+    /** magi.517: fixed_terms_more.tsv, the hints written and measured in the Windows version (its own_hints_take_the_place_of_the_table) */
+    private static void sharedWithWindows() {
+        eq(String.valueOf(FixedTerms.More.count() >= 40), "true", "fixed_terms_more.tsv is read");
+        for (String[] p : new String[][]{
+                {"ja", "ne", "膝があまり曲がりません。", "膝があまり曲がりません=घुँडा धेरै खुम्चिँदैन"}, {"ja", "vi", "膝があまり曲がりません。", "膝があまり曲がりません=không gập đầu gối được nhiều"},
+                {"ja", "ne", "膝が曲がりませんでした。", "膝が曲がりませんでした=घुँडा खुम्च्याउन सकिएन"}, {"ja", "ne", "膝が曲がらないようです。", "膝が曲がらない=घुँडा खुम्च्याउन सकिँदैन"},
+                {"ja", "ne", "腰が曲がりません。", "腰が曲がりません=कम्मर झुकाउन नसकिने"}, {"ja", "ne", "ろれつが少し回りにくいです。", "ろれつが少し回りにくい=बोली अलि स्पष्ट छैन"},
+                {"ja", "ne", "首が回りません。", "首が回りません=घाँटी घुमाउन सकिँदैन"}, {"ja", "ne", "借金で首が回りません。", ""}, {"ja", "ne", "口が開きません。", "口が開きません=मुख खोल्न सकिँदैन"},
+                {"ja", "ne", "薬が飲み込みにくいです。", "飲み込みにくい=निल्न गाह्रो"}, {"ja", "vi", "手に力が入りません。", "手に力が入りません=tay không có sức"},
+                {"ja", "vi", "手に力が入らないようにしてください。", ""}, {"ja", "ne", "膝が曲がらないように支えてください。", ""}, {"ja", "vi", "首が回らないように支えてください。", ""},
+                // the slurring itself: the hints said it in the positive, and the model kept the Japanese negative with them
+                {"ja", "ne", "ろれつが回りません。", "ろれつが回りません=बोली स्पष्ट छैन"}, {"ja", "vi", "ろれつが回っていません。", "ろれつが回っていません=không nói rõ"}, {"ja", "vi", "ろれつが回っています。", ""},
+                // the washing machine, not the body
+                {"ja", "ne", "洗濯物を脱水にかけてください。", "脱水にかけ=निचोर्नु"}, {"ja", "vi", "タオルを固く絞ってください。", "絞って=vắt nước"}, {"ja", "ne", "人数を絞ってください。", ""},
+                {"ne", "ja", "औषधि निल्न गाह्रो छ।", "निल्न गाह्रो=飲み込みにくい"}, {"vi", "ja", "Tôi khó nuốt.", "khó nuốt=飲み込みにくい"}, {"vi", "ja", "Bác sĩ nói không rõ nguyên nhân.", ""},
+                {"vi", "ja", "Phân của cụ không lẫn máu.", "Phân=便"}, {"vi", "ja", "Phân công không có tên em.", ""},
+        }) eq(hints(p[0], p[1], p[2]), p[3], "shared " + p[0] + ">" + p[1] + " " + p[2]);
     }
 
     /** 2026-12-24: capitals of names (VietASR), who acts, everyday talk. Apart from main, which had grown to the size limit of a method. */
@@ -1623,6 +1646,7 @@ public class FixedExpressionsTest {
         everydayTalk();
         insulin();
         addedDay();
+        sharedWithWindows();
         // --- end of the survey ---
         eq(String.valueOf(FixedTerms.check() > 300), "true", "every rule can be read");
         for (String[] p : new String[][]{{"(?<=a\\s+)b", "(?<=a\\s+"}, {"(?<!x|y*)b", "(?<!x|y*"}, {"(?<=a{2,})b", "(?<=a{"}, {"(?<=[*+]\\+a{1,3}+)b+", ""}, {"(?=a+)(?<=\\s)b*", ""}})
