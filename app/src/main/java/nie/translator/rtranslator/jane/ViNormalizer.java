@@ -123,7 +123,7 @@ public final class ViNormalizer {
     public static String normalize(String text) {
         if (text == null || text.isEmpty()) return text;
         try {
-            String nfc = Normalizer.normalize(text, Normalizer.Form.NFC), t = readings(new Run(ViRequests.rewrite(SourceWords.vi(everyOther(oneByOne(birthYear(ViCapitals.restore(nfc))))))).result());
+            String nfc = Normalizer.normalize(text, Normalizer.Form.NFC), t = readings(new Run(ViRequests.rewrite(SourceWords.vi(everyOther(oneByOne(birthYear(toldNumber(ViCapitals.restore(nfc)))))))).result());
             return t.equals(nfc) ? text : t;
         } catch (RuntimeException e) {
             return text;
@@ -162,6 +162,23 @@ public final class ViNormalizer {
 
     private static boolean yearAt(String before, String after) {
         return SURELY_YEAR.matcher(before).find() || !FIVE.matcher(before).find() && !MORE_DIGITS.matcher(after).find();
+    }
+
+    private static final Pattern TOLD_NUMBER = any("(?<!\\p{L})((?:điện thoại|số (?:máy|phòng|nhà|hồ sơ|thẻ|bảo hiểm|tài khoản)|phòng số)(?!\\p{L})[^.,!?;\\n0-9]{0,30}? là |gọi [^.,!?;\\n0-9]{0,30}?(?<!\\p{L})số )("
+            + A_DIGIT + "(?!\\p{L})(?:,? " + A_DIGIT + "(?!\\p{L})){2,14}+)(?! (?:mươi|mốt|lăm|trăm|nghìn|ngàn|triệu)(?!\\p{L}))");
+
+    /** Số điện thoại của em là không chín không, một hai ba bốn -> là 090-1234: digits after "is", which came out as other digits (0238678), a room 103 as "13 rooms" */
+    private static String toldNumber(String t) {
+        return TOLD_NUMBER.matcher(t).replaceAll(m -> {
+            String said = m.group(2), tail = "";
+            if (said.endsWith(" không") && t.substring(m.end()).matches("\\s*\\?.*")) {   // … là một không ba không?: a question
+                tail = " không";
+                said = said.substring(0, said.length() - tail.length());
+            }
+            StringBuilder b = new StringBuilder();
+            for (String w : said.toLowerCase(Locale.ROOT).split("(?<=,) | ")) b.append(DIGIT.get(w.replace(",", ""))).append(w.endsWith(",") ? "-" : "");
+            return Matcher.quoteReplacement(m.group(1) + b + tail);
+        });
     }
 
     private static final Pattern GOING = any("(?<!\\p{L})(?:về|đến|tới|sang|vào|qua|lên|xuống|ra) $");
