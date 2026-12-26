@@ -1,27 +1,19 @@
-If you want to contribute to RTranslator but you don't know where to start, here is a list of possible things to do:
+# 残件
 
-| Description | Status |
-| -------- | ------- |
-| Night mode theme. | Not started |
-| Mic manual mode setting to choose whether to start with automatic or manual mic mode in WalkieTalkie or Conversation mode (separate settings for the two modes). | Not started |
-| Button to stop and eventually repeat the TTS in the messages of WalkieTalkie and Conversation mode. | Not started |
-| A new section in the settings that shows the version of the app, plus link to the releases of the app that also show if there is a new version. | Not started |
-| A new option in the settings to show, in WalkieTalkie and Conversation modes, the original transcription of the message beyond the translation. | [Done](https://github.com/niedev/RTranslator/pull/128) |
+MagiTranslator の残っている作業は、GitHub の Issue にまとめています。ここには書きません。
 
-<br/><br/>
-Here is also a list of more difficult things to do if you want (I don't expect to do one of these all by yourself, even pull requests that lay down the foundations or a one that do a small contribution about these features are higly appreciated):
+- 入口（全体の地図、決まり、試験の方法）：https://github.com/ichirocc/MagiTranslator/issues/203
 
-| Description | Status |
-| -------- | ------- |
-| Improvements to the Bluetooth LE comunication system, especially ones that add the capability of working reliably even without restarting Bluetooth after a disconnection or an error. For now this is foundamental to make the Bluetooth communication work reliably. The new APIs of Android however, blocks the possibility of turning on or off bluetooth programmatically, that's the main reason that keeps RTranslator away from the Play Store (where the new APIs of android are required). | Not started |
-| Adding a new mode dedicated to transcriptions only, that saves the transcriptions like notes and has the capability of editing their text, adding more text via transcriptions ecc. (maybe even add transcriptions using audio files). | Not started |
+## 元の RTranslator のやることリストから
 
-<br/><br/>
-The possible states are: Not started (you can open a new pull request), Started (with the link of the pull request) and Done.
+このファイルは、もとは RTranslator のやることリストでした（元の文は [RTranslator v2.00 の TODO_LIST.md](https://github.com/niedev/RTranslator/blob/v2.00/TODO_LIST.md)）。MagiTranslator での扱いは次のとおりです。
 
-<br/><br/>
-If you want to do a contribution that is not listed here, feel free to do it and send a pull request, but if it is a complicated and long feature to implement you should write to me first at contact.niedev@gmail.com, to be sure that I will accept it before starting.
-
-Before doing any pull request please read the [contributions guidelines](CONTRIBUTING.md).
-
-Thank you very much for wanting to contribute to this project! 🚀
+| 項目 | MagiTranslator での扱い |
+| --- | --- |
+| 夜の画面（ダークテーマ） | 済み（magi.415）。押したときの印が見えない所を magi.513 で直した |
+| マイクを自動・手動のどちらで始めるかの設定 | 作らない。会話の画面は、マイクが止まった状態で開く。真ん中のボタンで自動、左右のボタンで手動が、どちらも 1 回押すだけで始まる |
+| 読み上げを止める・もう一度読むボタン | 対象が無い。読み上げは使っていない |
+| 設定に、アプリの版と新しい版の表示 | 済み（magi.502） |
+| 訳といっしょに、元の文を表示する | 済み（元の RTranslator で対応） |
+| Bluetooth の通信の改善 | 対象が無い。電話どうしの会話モードは外した |
+| 文字起こしだけのモード | まだ決めていない。Issue 199 |

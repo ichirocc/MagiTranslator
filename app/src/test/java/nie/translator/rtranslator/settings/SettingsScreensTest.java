@@ -163,6 +163,14 @@ public class SettingsScreensTest {
             }
         check(off.isEmpty() && parents.size() == deps, "SettingsFragment.DEPENDENCIES has the " + deps + " dependencies" + (off.isEmpty() ? "" : ": not the same " + off));
 
+        // magi.513: a touch mark of a fixed colour does not show in one of the two themes
+        List<String> fixedRipple = new ArrayList<>();
+        for (String dir : new String[]{"layout", "values", "values-night"})
+            try (DirectoryStream<Path> d = Files.newDirectoryStream(Paths.get("app/src/main/res/" + dir), "*.xml")) {
+                for (Path f : d) if (Pattern.compile("rippleColor(?:=\"|\">)#").matcher(read(f.toString())).find()) fixedRipple.add(f.getFileName().toString());
+            }
+        check(fixedRipple.isEmpty(), "every rippleColor follows the theme" + (fixedRipple.isEmpty() ? "" : ": fixed in " + fixedRipple));
+
         // findPreference results are used behind a null check
         List<String> bare = new ArrayList<>();
         for (String name : new String[]{"SettingsFragment", "AdoptedFlags", "SupportLanguagesQuality", "SupportTtsQualityPreference", "ShowOriginalTranscriptionMsgPreference", "LanguagePreference", "SeekBarPreference", "ThemePreference"}) {
