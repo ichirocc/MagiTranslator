@@ -218,7 +218,8 @@ public class Global extends Application {
         createNotificationChannel();
         SharedPreferences sharedPreferences = getSharedPreferences("default", Context.MODE_PRIVATE);
         removeTatoeba(sharedPreferences);   //magi.436: Tatoeba removed; its old files and download state go once
-        removeParakeetNeV1(sharedPreferences);   //its second version has another file name
+        removeOldDownload(sharedPreferences, "parakeetNeV1Removed", "Parakeet_ne_v1.zip");
+        removeOldDownload(sharedPreferences, "parakeetJaV4Removed", "Parakeet_ja_v4.zip");
         //the word dictionaries (each language <-> English, no Nepali) and Mozilla's Bergamot models (English <->
         //Japanese / Vietnamese) cannot translate into Nepali: not used (user decision 2026-12-02)
         useTranslationDictionaries = false;
@@ -259,15 +260,14 @@ public class Global extends Application {
         }, "tatoeba-removal").start();
     }
 
-    //The Nepali speech model's first version (Parakeet_ne_v1.zip, up to magi.447), once per install: its saved download state and
-    //what an unfinished download left are deleted, or the old file would still be fetched. The unpacked model
-    //(files/Parakeet_ne/) stays: it is used until the second version is unpacked over it.
-    private void removeParakeetNeV1(SharedPreferences sp) {
-        if (sp.getBoolean("parakeetNeV1Removed", false)) return;
-        sp.edit().putBoolean("parakeetNeV1Removed", true).apply();
-        final String zip = "Parakeet_ne_v1.zip";
+    //A speech model whose next version has another file name, once per install (doneKey): the saved download state of the old
+    //file and what an unfinished download left are deleted, or the old file would still be fetched. The unpacked model
+    //(files/Parakeet_ne/, files/Parakeet_ja/) stays: it is used until the next version is unpacked over it.
+    private void removeOldDownload(SharedPreferences sp, String doneKey, final String zip) {
+        if (sp.getBoolean(doneKey, false)) return;
+        sp.edit().putBoolean(doneKey, true).apply();
         forgetDownload(sp, zip);
-        new Thread(() -> android.util.Log.i("app", zip + ": freed " + (nie.translator.rtranslator.downloader.ModelStore.deleteAll(getFilesDir().getAbsolutePath(), zip) / (1024 * 1024)) + " MB"), "parakeet-ne-v1-removal").start();
+        new Thread(() -> android.util.Log.i("app", zip + ": freed " + (nie.translator.rtranslator.downloader.ModelStore.deleteAll(getFilesDir().getAbsolutePath(), zip) / (1024 * 1024)) + " MB"), "old-model-removal").start();
     }
 
     /** the saved download state without the downloads that hold the file {@code name} */
@@ -586,15 +586,15 @@ public class Global extends Application {
         });
     }
 
-    /** magi.240: Japanese speech recognition by Parakeet (DeNA parakeet-tdt_ctc-0.6b-ja-dialogue, CC BY 4.0): Parakeet_ja_v2.zip
+    /** magi.240: Japanese speech recognition by Parakeet (DeNA parakeet-tdt_ctc-0.6b-ja-dialogue, CC BY 4.0): Parakeet_ja_v5.zip
      *  unpacks to files/Parakeet_ja/, which Recognizer uses for Japanese (setting parakeetJa) */
     public DownloadGroupInfo getParakeetJaDownloadInfo(){
         return new DownloadGroupInfo(new DownloadInfo[]{
                 new DownloadInfo(
-                        "Parakeet_ja_v4.zip",
-                        nie.translator.rtranslator.downloader.ModelSources.url("Parakeet_ja_v4.zip"),
+                        "Parakeet_ja_v5.zip",
+                        nie.translator.rtranslator.downloader.ModelSources.directUrl("Parakeet_ja_v5.zip"),
                         getFilesDir().getAbsolutePath() + "/",
-                        551739,   //magi.269: v4 = v3 + the CTC head (ctc_w.bin, ctc_b.bin) for the CTC word spotting of the names
+                        463233,   //v5 = v4 trained further on words of care work; unpacks over v4, which is used until then
                         true,
                         true)
         });

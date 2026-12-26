@@ -82,6 +82,11 @@ public final class ModelSources {
         m.put("Parakeet_ne_v2.zip", new String[]{
                 "https://github.com/ichirocc/ColabMagi/releases/download/parakeet-ne-v2/Parakeet_ne_v2.zip",
                 "3c49b35f1414f6959679ce454dc3475e432a10fc7538800b0ff967772df348e4"});
+        //Japanese speech (DeNA parakeet-tdt_ctc-0.6b-ja-dialogue, CC BY 4.0, trained further on words of care work): published by
+        //the same repository, its license and sources in the model file
+        m.put("Parakeet_ja_v5.zip", new String[]{
+                "https://github.com/ichirocc/ColabMagi/releases/download/parakeet-ja-v5/Parakeet_ja_v5.zip",
+                "f3c6bfba176a0f7332cc6aded34311de2366be210a350c316b539e9ea283f434"});
         //Vietnamese speech (VietASR, Apache-2.0): the publisher's files, one for the encoder, the decoder, the joiner and the tokens
         String vi = "https://huggingface.co/zzasdf/viet_iter3_pseudo_label/resolve/e827965a37aab92a4455566fac49c0e80a23afef/";
         m.put("VietASR_encoder.int8.onnx", new String[]{vi + "exp/encoder-epoch-12-avg-8.int8.onnx",

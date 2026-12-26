@@ -83,6 +83,13 @@ public class SameMeaningTest {
         check(true, "窓が開いてないですね。", "झ्याल खुला छ।", neg);
         check(true, "元気がないです。", "स्वस्थ हुनुहुन्छ।", neg);
         check(true, "ご飯を食べました。", "भात खान्छु।", TranslationValidator.Kind.PAST_LOST);
+        // magi.524: "must not" answers a request not to; a second negation and "he does not" do not
+        check(true, "入浴しないでください。", "आज नुहाउनु हुँदैन।", null);
+        check(true, "このボタンは押さないでください。", "यो बटन थिच्नु हुँदैन।", null);
+        check(true, "窓を開けないでください。", "झ्याल नखोल्नु हुँदैन।", TranslationValidator.Kind.REQUEST_LOST);
+        check(true, "窓を閉めないでください。", "झ्याल नबन्द गर्नु हुँदैन।", TranslationValidator.Kind.REQUEST_LOST);
+        check(true, "入浴してください。", "नुहाउनु हुँदैन।", TranslationValidator.Kind.REQUEST_LOST);
+        check(true, "窓を開けないでください。", "उहाँ झ्याल खोल्नुहुन्न।", TranslationValidator.Kind.REQUEST_LOST);
         check(true, "水をお願いします。", "म पानी पिउँछु।", TranslationValidator.Kind.REQUEST_LOST);
         check(false, "खान नसक्नु स्वाभाविक परिवर्तन हो, जबरजस्ती नखुवाउनुहोस् है।", "食べられなくなるのは自然なこと。無理に食べさせて。", neg);
         check(false, "म औषधि खाँदिन।", "私は薬を飲みます。", neg);
