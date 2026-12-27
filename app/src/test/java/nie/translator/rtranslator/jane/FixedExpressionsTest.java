@@ -199,6 +199,9 @@ public class FixedExpressionsTest {
         for (String ja : new String[]{"昨日、駅の階段で転んで、腰を打ちました。", "家で転んで、足を骨折しました。明日休みます。", "休憩中に椅子から落ちて、腰を打ちました。"})
             eq(JaNumberPhrases.forVietnamese(ja), ja, "staff themselves " + ja);
         eq(JaNumberPhrases.forNepali("血圧の薬を飲んでいるので、グレープフルーツは食べられません。"), "利用者さんは血圧の薬を飲んでいるので、グレープフルーツは食べられません。", "the resident takes it");
+        for (String ja : new String[]{"一人だけで、トイレには行かないでください。", "片手だけで、持ち上げないでください。", "自分だけで、ベッドには移さないでください。"})
+            eq(JaNumberPhrases.forVietnamese(ja), ja, "how it is done " + ja);
+        eq(JaNumberPhrases.forVietnamese("目薬は右目だけで、左目にはささないでください。"), "目薬は右目だけです。左目にはささないでください。", "this eye only");
         eq(JaNumberPhrases.forVietnamese("休憩中に疲れたら、連れて帰ってください。"), "休憩中に疲れたら、連れて帰ってください。", "staff themselves, tired");
         eq(JaNumberPhrases.forVietnamese("ベッドから落ちて、頭を打ちました。"), "利用者さんがベッドから落ちて、頭を打ちました。", "the resident fell");
     }
