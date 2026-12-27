@@ -36,6 +36,8 @@ pub struct Parakeet {
     pub mine: std::sync::RwLock<Option<std::sync::Arc<crate::my_words::MyWords>>>,
     /// care terms chosen by the sentence and the sounds heard as well (sentence_repair.rs), None: off
     pub sentence: std::sync::RwLock<Option<std::sync::Arc<crate::sentence_repair::SentenceTerms>>>,
+    /// whether sound_language.rs has weights for this model
+    tells_vietnamese: bool,
 }
 
 #[derive(Debug, Default, Clone)]
@@ -58,6 +60,8 @@ pub struct Output {
     /// the terms put right by their sound, and the time it took to look for them
     pub fixes: Vec<crate::sound_repair::Fix>,
     pub fix_ms: f64,
+    /// above 0: the part sounds Vietnamese (sound_language.rs); None: no weights for this model
+    pub vietnamese: Option<f32>,
 }
 
 /// magi.365: the CTC head read as a second opinion on every part (setting parakeetCtcCheck, off by default). The
@@ -119,6 +123,7 @@ impl Parakeet {
             (Ok(w), Ok(b)) if !b.is_empty() && w.len() % b.len() == 0 => Some((w, b)),
             _ => None,
         };
+        let tells_vietnamese = ctc.as_ref().is_some_and(|(_, b)| crate::sound_language::fits(b));
         Ok(Parakeet {
             n_fft,
             hop: num("hop")? as usize,
@@ -139,6 +144,7 @@ impl Parakeet {
             ctc,
             sound: Default::default(),
             mine: Default::default(), sentence: Default::default(),
+            tells_vietnamese,
         })
     }
 
@@ -325,6 +331,7 @@ impl Parakeet {
         let t1 = std::time::Instant::now();
         let (enc, d, len) = self.encode(mel, frames)?;
         let t2 = std::time::Instant::now();
+        let vietnamese = if self.tells_vietnamese { crate::sound_language::vietnamese(&enc, d, len) } else { None };
         let mut hw = hw;
         let (mut text, log_prob, tokens, pred_runs, joint_runs, written) = self.decode_pieces(&enc, d, len, hw.as_deref_mut())?;
         let mut spotted = 0;
@@ -364,7 +371,7 @@ impl Parakeet {
         };
         let t3 = std::time::Instant::now();
         let ms = |a: std::time::Instant, b: std::time::Instant| (b - a).as_millis() as u64;
-        Ok(Output { text, log_prob, feat_ms: ms(t0, t1), enc_ms: ms(t1, t2), dec_ms: ms(t2, t3), frames: len, tokens, pred_runs, joint_runs, spotted, ctc_text, ctc_tail, fixes, fix_ms })
+        Ok(Output { text, log_prob, feat_ms: ms(t0, t1), enc_ms: ms(t1, t2), dec_ms: ms(t2, t3), frames: len, tokens, pred_runs, joint_runs, spotted, ctc_text, ctc_tail, fixes, fix_ms, vietnamese })
     }
 }
 

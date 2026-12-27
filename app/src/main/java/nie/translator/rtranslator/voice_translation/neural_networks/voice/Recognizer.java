@@ -2350,10 +2350,13 @@ public class Recognizer extends NeuralNetworkApi {
      * built-in Whisper compares its two rows. It writes Vietnamese for Japanese speech too, but few words or unsure ones:
      * at least VietAsr.TAKE_WORDS words scored VietAsr.TAKE_FROM or more are Vietnamese speech, and the result. Otherwise all
      * goes on as before, and the text is used if Whisper says Vietnamese; when it writes nothing and the Japanese model
-     * wrote nothing either, nobody spoke (parakeetFirstInDual). A part of sure Japanese never comes here.
+     * wrote nothing either, nobody spoke (parakeetFirstInDual). A part of sure Japanese comes here only when it sounds
+     * Vietnamese, and stays Japanese unless VietASR is surer than that (VietAsr.TAKE_OVER_SURE).
+     * @param sounds the Japanese model wrote something, but the part sounds Vietnamese
+     * @param sure the Japanese text is sure; if not, one word of VietASR is enough for a part that sounds Vietnamese
      * @return whether the part is answered
      */
-    private boolean vietnameseFirstInDual(DataContainer d) {
+    private boolean vietnameseFirstInDual(DataContainer d, boolean sounds, boolean sure) {
         if (d.vietnameseFirst != null || d.languageCode2 == null || d.gen != generation.get()) return false;
         String one = bareLanguage(d.languageCode), two = bareLanguage(d.languageCode2);
         boolean first = "vi".equals(one) && "ja".equals(two);
@@ -2362,11 +2365,12 @@ public class Recognizer extends NeuralNetworkApi {
         if (r == null) return false;
         d.vietnameseFirst = r;
         if (r.text.isEmpty()) return false;
-        if (!r.clear() || madeUpAnyEngine("vietasr", r.text, d.data)) {
+        boolean enough = sure ? r.clear(VietAsr.TAKE_OVER_SURE) : sounds || r.clear(VietAsr.TAKE_FROM);
+        if (!enough || madeUpAnyEngine("vietasr", r.text, d.data)) {
             android.util.Log.i(VietAsr.TAG, "first (two languages): unsure, not taken at once");
             return false;
         }
-        android.util.Log.i(VietAsr.TAG, "first (two languages): Vietnamese taken, Whisper not run");
+        android.util.Log.i(VietAsr.TAG, "first (two languages): Vietnamese taken" + (sounds ? " by its sound" : "") + ", Whisper not run");
         if (compareData == d) clearCompare();   //Gemini's Japanese of the part is not wanted
         dualParakeet = null;
         dumpAudio(d);
@@ -3122,6 +3126,9 @@ public class Recognizer extends NeuralNetworkApi {
             android.util.Log.i("parakeet_ja", "first (two languages): " + letters(p) + " letters for " + audioMs + " ms: Whisper decides");
             sure = false;
         }
+        //sure Japanese is written for some short Vietnamese replies too; what the encoder heard tells them apart
+        boolean withVietnamese = "vi".equals(bareLanguage(d.languageCode)) || "vi".equals(bareLanguage(d.languageCode2));
+        boolean soundsVietnamese = withVietnamese && !p.isEmpty() && r.vietnamese > 0;
         android.util.Log.i("metrics", "asr engine=parakeet lang=ja first=1 audio_ms=" + audioMs + " ms=" + ms + " rtf="
                 + (audioMs == 0 ? 0 : Math.round(ms * 100.0 / audioMs) / 100.0) + " p_score=" + Math.round(r.score * 100) / 100.0
                 + " taken=" + sure);
@@ -3131,7 +3138,8 @@ public class Recognizer extends NeuralNetworkApi {
         //a short Nepali word it writes as a Japanese one, rather sure of it: the text of the Nepali model wins unless it scores clearly less
         if (sure && PhraseSplit.askNepaliWhenShort(PhraseSplit.partSpeechReads(d.data), r.score)
                 && nepaliFirstInDual(d, r.score - PhraseSplit.DUAL_SHORT_BEHIND)) return true;
-        if (!sure && vietnameseFirstInDual(d)) return true;
+        //sure Japanese that sounds Vietnamese: only a clear Vietnamese sentence wins over it (Japanese with an accent)
+        if ((!sure || soundsVietnamese) && vietnameseFirstInDual(d, soundsVietnamese, sure)) return true;
         //neither model wrote anything: nobody spoke, or too unclear for both. Whisper's two rows take the longest of all there and
         //added little: Japanese for 0.2% of the Japanese parts (all beside loud voices), made-up text for 2% of the parts without
         //speech (ColabMagi asr/lang_app.py; beside Vietnamese, asr/lang_vi.py: none of the Japanese and Vietnamese parts, made-up

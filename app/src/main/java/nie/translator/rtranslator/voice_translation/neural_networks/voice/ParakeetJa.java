@@ -62,6 +62,9 @@ final class ParakeetJa {
          *  piece; null / "" with the check off */
         String ctcText = null, ctcTail = "";
 
+        /** above 0: the sound of the part is Vietnamese whatever the text says (native sound_language.rs); NaN: not known */
+        double vietnamese = Double.NaN;
+
         /** the same result with another text (the CTC tail added) */
         Result withText(String t) { return withText(t, score); }
 
@@ -69,6 +72,7 @@ final class ParakeetJa {
             Result r = new Result(t, score, featMs, encMs, decMs, frames, tokens);
             r.ctcText = ctcText;
             r.ctcTail = ctcTail;
+            r.vietnamese = vietnamese;
             return r;
         }
 
@@ -539,7 +543,7 @@ final class ParakeetJa {
     Result transcribe(float[] pcm, int valid) {
         long h = nativeHandle;   //magi.272: read once (the idle close could set it to 0 between the check and the call)
         if (h != 0) {
-            double[] st = new double[10];
+            double[] st = new double[11];
             String text = nativeTranscribe(h, pcm, valid, st);
             if (text == null) { Log.w(TAG, "native decoding failed"); return null; }
             String ctcText = null, ctcTail = "";
@@ -563,6 +567,7 @@ final class ParakeetJa {
             Result res = new Result(text, st[0], (long) st[1], (long) st[2], (long) st[3], (int) st[4], (int) st[5]);
             res.ctcText = ctcText;
             res.ctcTail = ctcTail;
+            res.vietnamese = st[10];
             return res;
         }
         if (encoder == null || melFb == null) { Log.w(TAG, "transcribe after close"); return null; }   //magi.266

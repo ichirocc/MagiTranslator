@@ -118,7 +118,8 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
 }
 
 /// the text, or null on an error; stats: log prob, feature ms, encoder ms, decoding ms, frames, tokens,
-/// prediction runs, joint runs, names by CTC spotting, ms of the repair by sound
+/// prediction runs, joint runs, names by CTC spotting, ms of the repair by sound, how Vietnamese it sounds (above 0: it
+/// does; NaN: not known for this model)
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeTranscribe<'l>(env: JNIEnv<'l>, _: JClass, handle: jlong, pcm: JFloatArray<'l>, valid: jni::sys::jint, stats: JDoubleArray<'l>) -> jstring {
     let Ok(n) = crate::handles::get_shared::<Native>(handle) else { return std::ptr::null_mut() };
@@ -132,7 +133,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     match r {
         Ok(Ok(o)) => {
             *n.fixes.lock().unwrap_or_else(|e| e.into_inner()) = o.fixes.iter().map(|f| format!("{}\t{}\t{:.1}\t{:.2}{}\n", f.from, f.to, f.gap, f.distance, if f.read { "\tear" } else { "" })).collect();
-            let s = [o.log_prob, o.feat_ms as f64, o.enc_ms as f64, o.dec_ms as f64, o.frames as f64, o.tokens as f64, o.pred_runs as f64, o.joint_runs as f64, o.spotted as f64, o.fix_ms];
+            let s = [o.log_prob, o.feat_ms as f64, o.enc_ms as f64, o.dec_ms as f64, o.frames as f64, o.tokens as f64, o.pred_runs as f64, o.joint_runs as f64, o.spotted as f64, o.fix_ms, o.vietnamese.map_or(f64::NAN, |v| v as f64)];
             if !stats.is_null() {
                 let m = (env.get_array_length(&stats).unwrap_or(0) as usize).min(s.len());
                 let _ = env.set_double_array_region(&stats, 0, &s[..m]);
