@@ -37,6 +37,7 @@ public final class AdoptedFlags {
             // 12-25 settings review (owner's card "案のまま PR を作る"): measured and adopted, the row taken off the screen
             "parakeetSoundTerms",    // care terms repaired by sound
             "parakeetSentenceTerms", // care terms chosen by the sentence
+            "noiseReducer",          // noise taken out of half the sound before Japanese is heard, in noisy places only
             "jaTransferContext",     // care words told by what was said before
             "parakeetNe",            // Nepali heard by Parakeet
             "parakeetNeFirstDual",   // Parakeet ne tells Nepali from Japanese

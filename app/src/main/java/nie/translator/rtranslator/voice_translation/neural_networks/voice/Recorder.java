@@ -173,6 +173,10 @@ public class Recorder {
      *  300 ms, so short breaths do not come here) */
     static final int SENTENCE_QUIET_MILLIS = 100;
     private volatile boolean speculate;
+    /** the recording so far is handed over (Callback.onSoFar) until nobody has spoken for this long */
+    private static final long SO_FAR_QUIET_MILLIS = 3000;
+    /** when it was last (audio thread only) */
+    private long soFarMillis = 0;
     private long speculatedVoice = 0;
     /** setting endAtSentence (off by default, with speculateAsr): the recording ends as soon as the text heard ahead is a
      *  whole sentence (jane.SentenceEnd) and no voice came after it, instead of after the usual quiet */
@@ -865,6 +869,12 @@ public class Recorder {
                                 speculatedVoice = mLastVoiceHeardMillis;
                                 mCallback.onSpeculate(copyVoice(startVoiceIndex, tailIndex), speculatedVoice);
                             }
+                        }
+                        long spokeAt = isManualMode ? manualLastSpeechMillis : mLastVoiceHeardMillis;
+                        if (isRecording && spokeAt <= now && now - spokeAt < SO_FAR_QUIET_MILLIS
+                                && now - soFarMillis >= NoiseReducer.FEED_EVERY_MS && NoiseReducer.enabled(global)) {
+                            soFarMillis = now;
+                            mCallback.onSoFar(copyVoice(startVoiceIndex, tailIndex));
                         }
                     }
                 }
@@ -1595,6 +1605,10 @@ public class Recorder {
         /** magi.409: automatic mode, quiet for a moment: the recording so far, to be heard before it ends.
          *  token: the recorder's last voice time, given again to the audio that is handed on (PhraseSplit) */
         public void onSpeculate(@NonNull float[] data, long token) {
+        }
+
+        /** while somebody speaks, every {@link NoiseReducer#FEED_EVERY_MS}: the recording so far */
+        public void onSoFar(@NonNull float[] data) {
         }
 
         /** magi.239: manual mode, speech of a part started (true) or stopped at a cut (false), the recording going on */
