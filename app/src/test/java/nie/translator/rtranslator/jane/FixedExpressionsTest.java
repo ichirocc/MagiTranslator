@@ -199,6 +199,7 @@ public class FixedExpressionsTest {
         for (String ja : new String[]{"昨日、駅の階段で転んで、腰を打ちました。", "家で転んで、足を骨折しました。明日休みます。", "休憩中に椅子から落ちて、腰を打ちました。"})
             eq(JaNumberPhrases.forVietnamese(ja), ja, "staff themselves " + ja);
         eq(JaNumberPhrases.forNepali("血圧の薬を飲んでいるので、グレープフルーツは食べられません。"), "利用者さんは血圧の薬を飲んでいるので、グレープフルーツは食べられません。", "the resident takes it");
+        eq(JaNumberPhrases.forVietnamese("休憩中に疲れたら、連れて帰ってください。"), "休憩中に疲れたら、連れて帰ってください。", "staff themselves, tired");
         eq(JaNumberPhrases.forVietnamese("ベッドから落ちて、頭を打ちました。"), "利用者さんがベッドから落ちて、頭を打ちました。", "the resident fell");
     }
 
@@ -787,7 +788,7 @@ public class FixedExpressionsTest {
             eq(JaNumberPhrases.forNepali(p[0]), p[p.length - 1], "Nepali round 4 " + p[0]);
         eq(JaNumberPhrases.forVietnamese("ワーファリンを飲んでいるので、納豆は食べられません。"), "ワーファリンを飲んでいるので、納豆は食べられません。", "Nepali round 4, Vietnamese untouched");
         for (String[] p : new String[][]{{"ja", "ne", "息を吸うとき、ヒューヒューと音がします。", "ヒューヒュー=सिट्ठी बजेजस्तो"}, {"ja", "ne", "シャントのある左腕です。", "シャント=डायलासिसको नसा"},
-                {"ja", "ne", "爪はやすりで削ってください。", "やすり=रेती"}, {"ja", "ne", "吐いたものにコーヒーのかすのようなものが混じっていました。", "コーヒーのかす=कफीको धुलो"}})
+                {"ja", "ne", "爪はやすりで削ってください。", "やすり=रेती"}, {"ja", "ne", "吐いたものにコーヒーのかすのようなものが混じっていました。", "吐いたもの=बान्ता コーヒーのかす=कफीको धुलो"}})
             eq(hints(p[0], p[1], p[2]), p[3], "Nepali round 4 hint " + p[2]);
     }
 
