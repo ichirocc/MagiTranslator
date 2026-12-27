@@ -144,6 +144,26 @@ public class FixedExpressionsTest {
         }) eq(hints(p[0], p[1], p[2]), p[3], "shifts " + p[1] + " " + p[2]);
     }
 
+    /** falls, insulin and medicine told by staff, into Japanese (2026-12-27) */
+    private static void fallsAndDoses() {
+        for (String[] p : new String[][]{
+                {"ne", "इन्सुलिन लगाउन बिर्सेँ।", "लगाउन=注射するの"}, {"ne", "बिहानको इन्सुलिन लगाउन भुलेँ।", "लगाउन=注射するの"}, {"ne", "क्रिम लगाउन बिर्सेँ।", ""},
+                {"ne", "इन्सुलिन लगाएको छैन।", "लगाएको=注射"}, {"ne", "जुत्ता लगाएको छैन।", ""},
+                {"ne", "उहाँ लडिरहनुभएको थियो, मैले देखिनँ।", "लडिरहनुभएको=倒れていました"}, {"ne", "उहाँ भुइँमा लडिरहनुभएको छ।", "लडिरहनुभएको=倒れています"},
+                {"ne", "उहाँ छिमेकीसँग लडिरहनुभएको थियो।", ""}, {"ne", "उहाँ लड्दा म थिइनँ।", "लड्दा=転んだとき"}, {"ne", "युद्धमा लड्दा घाइते भए।", ""},
+                {"vi", "Lúc tôi vào thì bà đang nằm dưới sàn.", "nằm dưới sàn=床に倒れて"}, {"vi", "Con mèo nằm dưới đất.", ""}, {"vi", "Ông thích nằm dưới sàn ngủ.", ""},
+                {"vi", "Đừng để bà nằm dưới đất.", ""}, {"vi", "Cho bà uống nước có pha chất làm đặc nhé.", "chất làm đặc=とろみ剤"},
+        }) eq(hints(p[0], "ja", p[1]), p[2], "falls and doses " + p[1]);
+        for (String[] p : new String[][]{
+                {"बिहानको औषधि अझै दिएको छैन।", "बिहानको औषधि अझै खुवाएको छैन।"}, {"डाक्टरले औषधि अझै दिएको छैन।", "डाक्टरले औषधि अझै दिएको छैन।"},
+                {"औषधि दिएको छैन।", "औषधि दिएको छैन।"},
+        }) eq(SourceWords.ne(p[0]), p[1], "not given yet " + p[0]);
+        for (String[] p : new String[][]{
+                {"Tôi chưa cho bà uống thuốc buổi sáng.", "Tôi vẫn chưa cho bà uống thuốc buổi sáng."}, {"Chưa cho ông uống thuốc.", "Vẫn chưa cho ông uống thuốc."},
+                {"Tôi vẫn chưa cho bà ăn.", "Tôi vẫn chưa cho bà ăn."}, {"Bác sĩ chưa cho bà về.", "Bác sĩ chưa cho bà về."},
+        }) eq(SourceWords.vi(p[0]), p[1], "not given yet " + p[0]);
+    }
+
     /** emergencies and calls to the family, into Japanese (2026-12-27) */
     private static void emergencies() {
         for (String[] p : new String[][]{
@@ -2054,6 +2074,7 @@ public class FixedExpressionsTest {
         handoverToJapanese();
         shifts();
         emergencies();
+        fallsAndDoses();
         whoMayActAlone();
         whoWasFoundDown();
         notToLeaveTheRoom();

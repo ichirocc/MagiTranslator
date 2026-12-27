@@ -29,7 +29,7 @@ import java.util.List;
  * phone, without internet). There is one photo at a time, in the app's cache; it is deleted once it has been read.
  */
 final class PhotoReader {
-    /** the longer side the photo is read at: small print stays readable, and a 50 MP photo does not fill the memory */
+    /** the longer side the photo is read at: a 50 MP photo does not fill the memory; print too small there is read once more (readTiles) */
     private static final int MAX_SIDE = 3072;
     /** a photo left by an interrupted run is not read later than this */
     private static final long MAX_AGE_MS = 10 * 60 * 1000L;
@@ -171,7 +171,9 @@ final class PhotoReader {
             if (best == 0) return first;
             Bitmap turned = turned(upright, best);
             try {
-                return read(recognizer, turned, best);
+                Reading r = read(recognizer, turned, best);
+                turnedFrom(upright, best).invert(r.toPhoto);
+                return r;
             } catch (Exception e) {
                 turned.recycle();
                 throw e;
@@ -194,18 +196,28 @@ final class PhotoReader {
 
     /** The picture turned clockwise on a white ground, nothing cut off. */
     private static Bitmap turned(Bitmap b, int degrees) {
-        android.graphics.Matrix m = new android.graphics.Matrix();
-        m.setRotate(degrees);
+        android.graphics.Matrix m = turnedFrom(b, degrees);
         android.graphics.RectF box = new android.graphics.RectF(0, 0, b.getWidth(), b.getHeight());
         m.mapRect(box);
-        m.postTranslate(-box.left, -box.top);
         Bitmap out = Bitmap.createBitmap(Math.max(1, Math.round(box.width())), Math.max(1, Math.round(box.height())), Bitmap.Config.ARGB_8888);
         out.eraseColor(android.graphics.Color.WHITE);
         new android.graphics.Canvas(out).drawBitmap(b, m, new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG));
         return out;
     }
 
+    /** Takes a place in the picture to its place in {@link #turned}. */
+    private static android.graphics.Matrix turnedFrom(Bitmap b, int degrees) {
+        android.graphics.Matrix m = new android.graphics.Matrix();
+        m.setRotate(degrees);
+        android.graphics.RectF box = new android.graphics.RectF(0, 0, b.getWidth(), b.getHeight());
+        m.mapRect(box);
+        m.postTranslate(-box.left, -box.top);
+        return m;
+    }
+
     private static final class Reading {
+        /** takes a place in {@link #bitmap} to its place in the photo as it was decoded for reading */
+        final android.graphics.Matrix toPhoto = new android.graphics.Matrix();
         final Text text;
         final Bitmap bitmap;
         final int turn;
@@ -230,12 +242,14 @@ final class PhotoReader {
             TextRecognizer recognizer = null;
             Bitmap bitmap = null;
             Reading reading = null;
+            final int[] taken = new int[2];   //the size the photo was taken at
             try {
                 //ImageDecoder turns the photo upright by itself (EXIF)
                 bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(f), (decoder, info, source) -> {
                     decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
-                    int w = info.getSize().getWidth(), h = info.getSize().getHeight(), side = Math.max(w, h);
-                    if (side > MAX_SIDE) decoder.setTargetSize(Math.max(1, (int) ((long) w * MAX_SIDE / side)), Math.max(1, (int) ((long) h * MAX_SIDE / side)));
+                    int w = taken[0] = info.getSize().getWidth(), h = taken[1] = info.getSize().getHeight();
+                    double scale = PhotoTiles.pageScale(w, h, MAX_SIDE);
+                    if (scale < 1) decoder.setTargetSize(Math.max(1, (int) (w * scale)), Math.max(1, (int) (h * scale)));
                 });
                 recognizer = TextRecognition.getClient(new JapaneseTextRecognizerOptions.Builder().build());
                 reading = readTurned(recognizer, bitmap);
@@ -245,7 +259,8 @@ final class PhotoReader {
                 Reading even = readEven(recognizer, reading);
                 if (even != reading && reading.bitmap != bitmap) reading.bitmap.recycle();
                 reading = even;
-                List<PhotoMarks.Row> rows = readParts(recognizer, reading);
+                List<PhotoMarks.Row> first = rows(reading.text);
+                List<PhotoMarks.Row> rows = readParts(recognizer, reading, first, readTiles(recognizer, f, bitmap, taken[0], reading, first));
                 try {
                     findStruck(reading.bitmap, rows);
                 } catch (RuntimeException | OutOfMemoryError e) {
@@ -344,6 +359,8 @@ final class PhotoReader {
         try {
             level = cut(first.bitmap, page.from, page.width, page.height);
             Reading r = read(recognizer, level, first.turn);
+            r.toPhoto.setPolyToPoly(new float[]{0, 0, page.width, 0, page.width, page.height, 0, page.height}, 0, page.from, 0, 4);
+            r.toPhoto.postConcat(first.toPhoto);
             taken = PhotoTurn.score(r.chars) >= PhotoTurn.score(first.chars) * 0.98;   //as good: the lines are easier to join
             Log.i("photo", "level: " + Math.round(PhotoTurn.score(first.chars)) + " -> " + Math.round(PhotoTurn.score(r.chars)) + " taken=" + taken);
             return taken ? r : first;
@@ -378,6 +395,7 @@ final class PhotoReader {
                 even.setPixels(rows, 0, w, 0, y, w, n);
             }
             Reading r = read(recognizer, even, first.turn);
+            r.toPhoto.set(first.toPhoto);
             taken = PhotoTurn.score(r.chars) > PhotoTurn.score(first.chars) * 1.02;
             Log.i("photo", "even light: " + Math.round(PhotoTurn.score(first.chars)) + " -> " + Math.round(PhotoTurn.score(r.chars)) + " taken=" + taken);
             return taken ? r : first;
@@ -407,6 +425,80 @@ final class PhotoReader {
         canvas.restore();
     }
 
+    private static final long TILES_MS = 12_000L;
+
+    /**
+     * Small print once more, from the photo as it was taken, in tiles of about 1024 pixels (PhotoTiles).
+     *
+     * @param page the photo as it was decoded for reading
+     * @param width the width the photo was taken at
+     */
+    private static List<PhotoMarks.Row> readTiles(TextRecognizer recognizer, File f, Bitmap page, int width, Reading reading, List<PhotoMarks.Row> first) throws InterruptedException {
+        double finer = Math.max(1, (double) width / page.getWidth());
+        PhotoTiles.Plan plan = PhotoTiles.plan(first, reading.bitmap.getWidth(), reading.bitmap.getHeight(), finer);
+        if (plan == null) return first;
+        long t0 = System.currentTimeMillis();
+        List<PhotoMarks.Row> again = new ArrayList<>();
+        int read = 0;
+        Bitmap from = null;
+        try {
+            android.graphics.Matrix back = new android.graphics.Matrix();
+            if (!reading.toPhoto.invert(back)) return first;
+            double detail = Math.min(finer, plan.scale);
+            boolean decode = detail > 1.05;   //else the photo has nothing more to show than the page
+            for (List<PhotoTiles.Tile> row : plan.rows) {
+                if (System.currentTimeMillis() - t0 > TILES_MS) break;
+                android.graphics.Matrix toPage = new android.graphics.Matrix();
+                if (decode) {   //one row of tiles at a time: the whole photo would not fit into the memory
+                    android.graphics.RectF place = new android.graphics.RectF((float) row.get(0).read[0], (float) row.get(0).read[1], (float) row.get(row.size() - 1).read[2], (float) row.get(0).read[3]);
+                    reading.toPhoto.mapRect(place);
+                    int w = (int) Math.round(page.getWidth() * detail), h = (int) Math.round(page.getHeight() * detail);
+                    float kx = (float) w / page.getWidth(), ky = (float) h / page.getHeight();
+                    Rect crop = new Rect((int) Math.floor(place.left * kx), (int) Math.floor(place.top * ky), (int) Math.ceil(place.right * kx), (int) Math.ceil(place.bottom * ky));
+                    if (!crop.intersect(0, 0, w, h)) continue;
+                    from = ImageDecoder.decodeBitmap(ImageDecoder.createSource(f), (decoder, info, source) -> {
+                        decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                        decoder.setTargetSize(w, h);
+                        decoder.setCrop(crop);
+                    });
+                    toPage.postTranslate(crop.left, crop.top);
+                    toPage.postScale(1 / kx, 1 / ky);
+                }
+                toPage.postConcat(back);
+                for (PhotoTiles.Tile t : row) {
+                    if (System.currentTimeMillis() - t0 > TILES_MS) break;
+                    android.graphics.Matrix m = new android.graphics.Matrix(toPage);
+                    m.postTranslate((float) -t.read[0], (float) -t.read[1]);
+                    m.postScale((float) plan.scale, (float) plan.scale);
+                    Bitmap tile = Bitmap.createBitmap((int) Math.ceil((t.read[2] - t.read[0]) * plan.scale), (int) Math.ceil((t.read[3] - t.read[1]) * plan.scale), Bitmap.Config.ARGB_8888);
+                    try {
+                        tile.eraseColor(android.graphics.Color.WHITE);
+                        new android.graphics.Canvas(tile).drawBitmap(decode ? from : page, m, new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG));
+                        for (PhotoMarks.Row r : rows(Tasks.await(recognizer.process(InputImage.fromBitmap(tile, 0))))) {
+                            PhotoMarks.Row placed = PhotoTiles.placed(r, t, plan.scale);
+                            if (placed != null) again.add(placed);
+                        }
+                    } finally {
+                        tile.recycle();
+                    }
+                    read++;
+                }
+                if (from != null) from.recycle();
+                from = null;
+            }
+        } catch (java.util.concurrent.ExecutionException | java.io.IOException | RuntimeException | OutOfMemoryError e) {   //what was read so far counts
+            Log.w("photo", "tiles not read", e);
+        } finally {
+            if (from != null) from.recycle();
+        }
+        List<PhotoMarks.Row> rows = PhotoTiles.merge(first, again);
+        int better = 0;
+        for (int i = 0; i < first.size(); i++) if (rows.get(i) != first.get(i)) better++;
+        Log.i("photo", "tiles: " + read + " of " + plan.count() + ", " + Math.round(100 * plan.scale) + "%, finer=" + Math.round(100 * finer) + "%, lines better=" + better
+                + " new=" + (rows.size() - first.size()) + ", " + (System.currentTimeMillis() - t0) + " ms");
+        return rows;
+    }
+
     /** One way of laying out one doubtful piece. */
     private static final class Try {
         final int row, from, to;
@@ -425,9 +517,13 @@ final class PhotoReader {
      * Doubtful pieces of lines are laid out in several ways, one below the other on one sheet, and the surest reading is
      * taken: level; each character upright by itself, all of one size with even gaps; tilted a little; short ones turned.
      */
-    private static List<PhotoMarks.Row> readParts(TextRecognizer recognizer, Reading reading) throws Exception {
-        List<PhotoMarks.Row> rows = rows(reading.text);
+    private static List<PhotoMarks.Row> readParts(TextRecognizer recognizer, Reading reading, List<PhotoMarks.Row> first, List<PhotoMarks.Row> rows) throws Exception {
         List<float[][]> symbols = symbolCorners(reading.text);
+        for (int i = 0; i < rows.size(); i++) if (i >= first.size() || rows.get(i) != first.get(i)) {   //read again on a tile
+            List<float[]> of = new ArrayList<>();
+            for (PhotoFix.Char c : rows.get(i).chars) of.add(new float[]{c.left, c.top, c.right, c.top, c.right, c.bottom, c.left, c.bottom});
+            if (i < symbols.size()) symbols.set(i, of.toArray(new float[0][])); else symbols.add(of.toArray(new float[0][]));
+        }
         List<Try> tries = new ArrayList<>();
         int pieces = 0;
         for (int i = 0; i < rows.size(); i++) {

@@ -192,6 +192,8 @@ final class SourceWords {
     /** the end of a word, not in a question: फर्सी खाऊ कि? asks whether to eat it */
     private static final String ASKED = END + "(?!\\s*(?:कि|\\?))";
     private static final Object[][] NE = {
+            // औषधि अझै दिएको छैन: not given to the resident yet; read as "the medicine is not out yet"
+            {Patterns.of("(?<=^|[।.!?,]\\s?)((?:(?!डाक्टर|अस्पताल|फार्मेसी)[^।.!?,]){0,40}?औषधि\\s+(?:अझै|अहिलेसम्म)\\s+(?:पनि\\s+)?)दिएको(?=\\s+छैन)"), "$1खुवाएको"},
             // पानी खाऊ, हात धोऊ है: drink it, said to a close person; read as "let us" (飲みましょう) or as "give me" (お水をください).
             // In the polite form it is read as the request it is; JaTone gives the tone back
             {Patterns.of(START + "खाऊ" + ASKED), "खानुहोस्"}, {Patterns.of(START + "पिऊ" + ASKED), "पिउनुहोस्"},
@@ -310,6 +312,8 @@ final class SourceWords {
     /** what one does not do, there being no reason or no means for it (magi.532) */
     private static final String NO_USE = "((?:ăn|uống|ngủ|nghỉ|nằm|tiêm|khám|đi)" + W + "(?: (?!(?:không|chưa|đâu|sao|đi|nhé|nha|với|ạ|thôi|rồi)" + W + ")[\\p{L}\\p{M}\\d]+){0,4})(?=(?: ạ)?" + CLOSE + ")";
     private static final Object[][] VI = {
+            // chưa cho bà uống thuốc: not yet; read as "did not give it"
+            {words(B + "(?<!(?:vẫn|còn) )chưa cho (" + WHO + "|người (?:ấy|đó))(?= (?:uống|ăn)" + W + ")"), "vẫn chưa cho $1"},
             // bảo con trai ông đến bệnh viện nhé: tell his son to come; read as "take his son there", "the daughter is coming"
             {words(OPEN + "bảo ((?:con trai|con gái|chồng|vợ|người nhà|gia đình)(?: (?:ông|bà|bác|cụ|cô|chú|anh|chị))?) (?=(?:đến|gọi|về|mang|đem|vào|ra|ký)(?!\\p{L}))"), "Hãy nói với $1 là "},
             // hết hồn, hú hồn: startled, a narrow escape; read as "wonderful", "I am out of breath"
