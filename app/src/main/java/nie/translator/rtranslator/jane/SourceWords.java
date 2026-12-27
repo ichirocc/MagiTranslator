@@ -41,6 +41,10 @@ final class SourceWords {
             {Patterns.of("(?<=[ただ]り)とか(?:は)?ない(?=(?:です)?よね)"), "しない"}, {Patterns.of("(?<=[ただ]りしない)((?:です)?よね)(?=。|$)。?"), "$1？"},
             // 抗生剤は、症状がなくなっても最後まで飲んで came out as "until the symptoms are gone" in Vietnamese; with the condition first it is right
             {Patterns.of("(?<=^|[。！!？?\\s])((?:この|その)?(?:お薬|薬|抗生剤|抗生物質|抗菌薬|抗菌剤|錠剤|粉薬|カプセル|シロップ))は、?([^。、！!？?は]{1,14}(?:なくなって|無くなって|下がって|治って|消えて|良くなって|よくなって|止まって|引いて|楽になって)も)、?最後まで(?=飲)"), "$2、$1は最後まで"},
+            // ご飯がのどに詰まって came out as "Cơn sôi" (a boil) in Vietnamese: what chokes is the food
+            {Patterns.of("(?:ご飯|ごはん)が(?=(?:のど|喉)に詰ま)"), "食べ物が"},
+            // 吐いたものが気管に入ったかもしれません came out as "could go in" (later) in Nepali: what may already have happened
+            {Patterns.of("((?:入|詰ま|落ち|打|飲み込ん|飲ん|ぶつけ|切れ)(?:っ|ん)?(?:た|だ))かもしれ(ません|ないです)"), "$1可能性があります"},
             // 一人で歩くかもしれません came out as "can walk alone" in Nepali: what may happen, not what somebody is able to do
             {Patterns.of("((?:一|1|１)人で[^。、！!？?]{0,10}?(?:立ち上が|起き上が|立|歩|起き|降り|下り|行|出|動|外|触|取|食べ|飲)[ぁ-ん]{0,3}[うくぐすつぬぶむる])かもしれ(ません|ないです)"), "$1可能性があります"},
             {Patterns.of("((?:一|1|１)人で[^。、！!？?]{0,10}?(?:立ち上が|起き上が|立|歩|起き|降り|下り|行|出|動|外|触|取|食べ|飲)[ぁ-ん]{0,3}[うくぐすつぬぶむる])かもしれない(?!です)"), "$1可能性がある"},
