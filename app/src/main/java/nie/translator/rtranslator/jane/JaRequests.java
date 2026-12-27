@@ -137,7 +137,8 @@ final class JaRequests {
     // 坐薬は一回一個までです: "may be used once at most"; 一回に一個だけ使います is one at a time
     private static final Pattern ONE_EACH = Patterns.of("([一1１])回(?:に)?([一1１])(個|錠|枚|包|本)まで(?:です|になります)");
     // 目薬は右目だけで、左目にはささないでください came out reversed (not the right eye, the left); 右目だけです。 is read right
-    private static final Pattern ONLY_HERE = Patterns.of("だけで、(?=[^。]{0,20}(?:ないでください|ないで下さい|ません))");
+    // Not 一人だけで、トイレには行かないでください, 片手だけで、持ち上げないでください, where だけで is how it is done
+    private static final Pattern ONLY_HERE = Patterns.of("(?<!(?:人|ひとり|自分|職員|スタッフ|家族|手|力|勘|見た目|言葉|それ|これ))だけで、(?=[^。]{1,12}(?:は|に)[^。]{0,16}(?:ないでください|ないで下さい|ません))");
     // 酸素は二リットルで流しています: "discharges oxygen every 2 litres"; 酸素の流量は毎分二リットルです is the flow
     private static final String LITRES = "([0-9０-９.．一二三四五六七八九十]+)リットル";
     private static final Pattern OXYGEN_NOW = Patterns.of("酸素(?:は|を)" + LITRES + "(?:で)?流しています"),
@@ -265,8 +266,15 @@ final class JaRequests {
         return ja.contains("ないで") ? OUT_TO.matcher(OUT_OF.matcher(SILENTLY.matcher(ja).replaceAll("何も言わずに")).replaceAll("$1から外へ行かないで")).replaceAll("$1$2行かないで") : ja;
     }
 
+    // ドアの前には立たないようにして: "do not become one who may stand"; 薬を机の上に置いたままにしないで: "do not let them put it" (public model, 2026-12-28).
+    // Only of things on a table or the floor: not 車いすに置いたままに, of a person.
+    private static final Pattern NOT_IN_FRONT = Patterns.of("前には?立たないようにして(?=ください|下さい)"),
+            LEFT_OUT = Patterns.of("((?:机|テーブル|台|棚|床|枕元|洗面台)(?:の上)?に)置いたままにしないで");
+
     static String forNepali(String ja) {
         ja = youMay(ja);
+        if (ja.contains("立たないようにして")) ja = NOT_IN_FRONT.matcher(ja).replaceAll("前に立たないで");
+        if (ja.contains("置いたままにしないで")) ja = LEFT_OUT.matcher(ja).replaceAll("$1出しっぱなしにしないで");
         for (Object[] w : WORDS) ja = ((Pattern) w[0]).matcher(ja).replaceAll((String) w[1]);
         String all = ja;
         if (ja.contains("羽")) ja = BIRDS.matcher(ja).replaceAll(m -> (m.group(1).matches("[0-9０-９]+") ? m.group(1) : Long.toString(KanjiNumber.parse(m.group(1)))) + "羽の鳥"
