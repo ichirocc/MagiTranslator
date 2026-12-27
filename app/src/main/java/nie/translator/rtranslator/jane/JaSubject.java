@@ -124,6 +124,8 @@ final class JaSubject {
         return ROUND.matcher(ja).replaceAll(m -> Matcher.quoteReplacement(SOMEBODY.matcher(m.group(1) + m.group(2)).find() ? m.group() : m.group(1) + "、利用者さんは" + m.group(2)));
     }
 
+    static boolean namesSomebody(String ja) { return SOMEBODY.matcher(ja).find(); }
+
     private static final Pattern ALONE = Patterns.of("(?<=^|[。！!？?])((?:夜中|夜間|夜|朝|昼間|日中)?に?、?)"
             + "((?:一|1|１)人で(?![^。、！!？?]{0,14}(?:夜勤|早番|遅番|日勤|当直|勤務|出勤|通勤|仕事|担当|対応|出張|帰国|帰省|引っ越))[^。、！!？?]{1,14}可能性があ(?:る|り))");
 
@@ -139,7 +141,7 @@ final class JaSubject {
 
     private static final Pattern FOUND = Patterns.of("(?<=^|[。！!？?])((?:(?:今朝|昨夜|昨日|夜中|夜間|夜|朝|昼|夕方|さっき|先ほど)に?、?)?)"
             + "([^。、！!？?はがもを]{0,8}(?:前|横|そば|脇|隣|近く|廊下|床|部屋|居室|トイレ|お手洗い|浴室|お?風呂場?|脱衣所|洗面所|玄関|食堂|ホール|階段)[にで]"
-            + "(?:座り込んで|倒れて|転んで|転倒して)(?:いました|いた|おられました|おられた))");
+            + "(?:座り込んで|倒れて|転んで|転倒して|うずくまって)(?:いました|いた|おられました|おられた))");
 
     /**
      * Who was found on the floor is the resident: 廊下で倒れていました came out as "I was lying in the corridor" (public model, 2026-12-27; the Windows
