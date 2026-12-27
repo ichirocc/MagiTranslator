@@ -266,8 +266,15 @@ final class JaRequests {
         return ja.contains("ないで") ? OUT_TO.matcher(OUT_OF.matcher(SILENTLY.matcher(ja).replaceAll("何も言わずに")).replaceAll("$1から外へ行かないで")).replaceAll("$1$2行かないで") : ja;
     }
 
+    // ドアの前には立たないようにして: "do not become one who may stand"; 薬を机の上に置いたままにしないで: "do not let them put it" (public model, 2026-12-28).
+    // Only of things on a table or the floor: not 車いすに置いたままに, of a person.
+    private static final Pattern NOT_IN_FRONT = Patterns.of("前には?立たないようにして(?=ください|下さい)"),
+            LEFT_OUT = Patterns.of("((?:机|テーブル|台|棚|床|枕元|洗面台)(?:の上)?に)置いたままにしないで");
+
     static String forNepali(String ja) {
         ja = youMay(ja);
+        if (ja.contains("立たないようにして")) ja = NOT_IN_FRONT.matcher(ja).replaceAll("前に立たないで");
+        if (ja.contains("置いたままにしないで")) ja = LEFT_OUT.matcher(ja).replaceAll("$1出しっぱなしにしないで");
         for (Object[] w : WORDS) ja = ((Pattern) w[0]).matcher(ja).replaceAll((String) w[1]);
         String all = ja;
         if (ja.contains("羽")) ja = BIRDS.matcher(ja).replaceAll(m -> (m.group(1).matches("[0-9０-９]+") ? m.group(1) : Long.toString(KanjiNumber.parse(m.group(1)))) + "羽の鳥"
