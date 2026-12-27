@@ -238,6 +238,12 @@
     <string name="preference_description_user_dictionary_import">辞書（jane 形式）や学習データ（.gguf）。この端末の中だけに保存し、送信もバックアップもしません</string>
     <string name="preference_title_user_dictionary_delete">読み込んだ辞書を消す</string>
     <string name="user_dictionary_import_result">%1$s を読み込みました：%2$d 件（不正な行 %3$d、重複 %4$d を除外）。</string>
+    <string name="my_words_import_title">用語集に読み込む</string>
+    <string name="my_words_import_question">今の用語集は %1$d 行です。このファイルから、新しい言葉 %2$d 行を足せます。同じ行 %3$d、今の用語集と読みや訳が違う行 %4$d。\n「足す」は今の行を残し、新しい言葉だけを足します。「置きかえる」は、今の用語集をこのファイルと入れ替えます。</string>
+    <string name="my_words_import_differing">読みや訳が違う言葉（足すときは今のまま）：%1$s</string>
+    <string name="my_words_import_add">足す</string>
+    <string name="my_words_import_replace">置きかえる</string>
+    <string name="my_words_import_added">用語集に %1$d 行を足しました（全部で %2$d 行）。</string>
     <string name="preference_title_user_dictionary_import_url">ネットから辞書を読み込む</string>
     <string name="preference_description_user_dictionary_import_url">GitHub のアドレスを入れてダウンロードします。この端末の中だけに保存します</string>
     <string name="user_dictionary_url_hint">https://github.com/owner/repo/releases/download/tag/file.tsv</string>
