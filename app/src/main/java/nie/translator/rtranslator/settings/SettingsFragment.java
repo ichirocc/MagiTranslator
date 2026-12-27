@@ -393,6 +393,8 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                 return true;
             });
         }
+        Preference tvSkip = findPreference("tvSkip");
+        if (tvSkip != null) tvSkip.setOnPreferenceChangeListener((preference, value) -> { nie.translator.rtranslator.voice_translation.neural_networks.voice.TvPath.forget(); return true; });
         Preference speedBench = findPreference("speedBench");   //magi.488
         if (speedBench != null) speedBench.setOnPreferenceClickListener(preference -> { SpeedBenchDialog.show(this); return true; });
         Preference openLicenses = findPreference("openLicenses");
