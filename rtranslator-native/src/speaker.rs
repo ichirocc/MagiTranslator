@@ -6,12 +6,14 @@
 //! numbers for a stretch of sound, near to each other for the same voice. The vectors live only while one recording is
 //! looked at: nothing about a voice is kept, compared with an earlier recording or given a name.
 //!
-//! 1. The speech is parted at its pauses (0.16 s and longer); a turn is nearly always taken after such a pause.
+//! 1. The speech is parted at its pauses (0.16 s and longer), where a turn is mostly taken. A part that goes on for
+//!    long is also parted where its voice changes: the voice of every 1.5 s, twice a second, and a place where the
+//!    voice before and the one after differ (a person who starts before the other has ended, or without a pause).
 //! 2. The voice of every part of 0.5 s and more. Parts of a like voice are grouped over the whole recording, the most
 //!    alike first, so that a person who speaks again joins their earlier words. Shorter parts go with their neighbour.
 //! 3. A cut in the middle of each pause where the group changes.
 //!
-//! Two people at once are not told apart, nor a change without a pause, nor an answer under 0.5 s. The numbers below
+//! Two people at once are not told apart, nor an answer under 0.5 s. The numbers below
 //! were chosen on public read speech (LibriSpeech dev-clean, three people taking turns) and checked on other people
 //! (test-clean) and on six real meetings (AMI, one far microphone): docs/CONSULT.md 22.
 //!
@@ -39,6 +41,13 @@ const SAME_SHORT: f32 = 0.2;
 const LONG: usize = 47;
 /// a part weighs in its group's voice by its length, up to this (6.4 s)
 const MOST_WEIGHT: usize = 200;
+/// inside a part: a voice window (1.5 s), the step to the next one (0.5 s), the steps to each side among which the
+/// least alike place is taken, under this likeness a place is a change, and the sound a change leaves on each side (0.5 s)
+const WINDOW: usize = 47;
+const STEP: usize = 16;
+const NEAR: usize = 2;
+const DIFFERENT: f32 = 0.4;
+const INNER_EDGE: usize = 16;
 /// the upper end of the features this model was trained with (Kaldi's default: half the sampling rate)
 const HIGH: f64 = 8000.0;
 
@@ -66,6 +75,35 @@ fn parts(speech: &[bool]) -> Vec<(usize, usize)> {
             Some(last) if from - last.1 < PAUSE => last.1 = i,
             _ => out.push((from, i)),
         }
+    }
+    out
+}
+
+/// the places (frames) where the voice of the windows before differs from the one after, the least alike one near by
+fn changes(windows: &[Voice]) -> Vec<usize> {
+    let n = windows.len();
+    let alike: Vec<f32> = (0..n).map(|k| match k.checked_sub(WINDOW / STEP) {
+        None => 1.0,
+        Some(l) => dot(&windows[l], &windows[k]),
+    }).collect();
+    let mut cuts: Vec<usize> = Vec::new();
+    for k in 0..n {
+        let near = &alike[k.saturating_sub(NEAR)..(k + NEAR + 1).min(n)];
+        if alike[k] < DIFFERENT && near.iter().all(|&v| v >= alike[k]) && cuts.last().is_none_or(|&c| k * STEP >= c + NEAR * STEP) { cuts.push(k * STEP); }
+    }
+    cuts
+}
+
+/// `parts` parted again at the changes inside them
+fn parted(parts: Vec<(usize, usize)>, changes: &[usize]) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    for (a, b) in parts {
+        let mut from = a;
+        for &c in changes.iter().filter(|&&c| a + INNER_EDGE <= c && c + INNER_EDGE <= b) {
+            out.push((from, c));
+            from = c;
+        }
+        out.push((from, b));
     }
     out
 }
@@ -138,7 +176,11 @@ impl Speaker {
         let frames = (pcm.len() / FRAME).min(speech.len());
         let speech = &speech[..frames];
         if speech.iter().filter(|&&s| s).count() < LEAST_SPEECH { return Ok(vec![]); }
-        let parts = parts(speech);
+        let mut parts = parts(speech);
+        if frames >= 2 * WINDOW {
+            let windows = self.voices(pcm, &(0..=frames - WINDOW).step_by(STEP).map(|k| (k, k + WINDOW)).collect::<Vec<_>>())?;
+            parts = parted(parts, &changes(&windows));
+        }
         if parts.len() < 2 { return Ok(vec![]); }
         let told: Vec<(usize, usize)> = parts.iter().copied().filter(|(a, b)| b - a >= LEAST_VOICE).collect();
         let mut found = self.voices(pcm, &told)?.into_iter();
@@ -161,6 +203,21 @@ mod tests {
         speech[30..33].fill(false); // shorter than a pause
         speech[60..70].fill(false);
         assert_eq!(parts(&speech), vec![(0, 60), (70, 100)]);
+    }
+
+    #[test]
+    fn a_long_part_is_parted_where_its_voice_changes() {
+        // windows of a recording whose voice turns from one direction to another at frame 200
+        let windows: Vec<Voice> = (0..=400 - WINDOW).step_by(STEP).map(|k| {
+            let ones = (k..k + WINDOW).filter(|&f| f >= 200).count() as f32 / WINDOW as f32;
+            unit(vec![1.0 - ones, ones, 0.1])
+        }).collect();
+        let found = changes(&windows);
+        assert_eq!(found.len(), 1);
+        assert!(found[0].abs_diff(200) <= STEP, "{found:?}");
+        assert_eq!(parted(vec![(0, 400)], &found), vec![(0, found[0]), (found[0], 400)]);
+        // a change too near the end of a part is left
+        assert_eq!(parted(vec![(0, found[0] + 5)], &found), vec![(0, found[0] + 5)]);
     }
 
     #[test]
