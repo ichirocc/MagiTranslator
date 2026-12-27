@@ -242,14 +242,19 @@ ne	ja	(?<!\p{L})नाडी(?= (?:पनि )?(?:छैन|चलेको छ�
 # reports into Japanese: loose stool came out as plain 便, "about to vomit" as "is vomiting", "shall I call?" as "please call?", "does not let us change" as "does not change for us" (public model, 2026-12-27)
 ne	ja	(?<!\p{L})पातलो (?:दिसा|दिशा)(?!\p{L})	下痢	
 ne	ja	(?<!\p{L})(?:बोलाउँ|बोलाऊँ)(?=\s*\?)	呼びましょうか	
-ne	ja	(?<=औषधि )(?:दिऊँ|दिउँ)(?=\s*\?)	あげましょうか	
+ne	ja	(?<=(?:औषधि|पानी|खाना|चिया) )(?:दिऊँ|दिउँ)(?=\s*\?)	あげましょうか	
 ne	ja	(?<!\p{L})(?:बान्ता|वान्ता|उल्टी) (?:होला|आउला) जस्तो(?!\p{L})	吐きそう	
 vi	ja	(?<!\p{L})không cho (?:tôi |em |mình )?thay (?:tã|bỉm)(?!\p{L})	おむつを替えさせてくれません	
 vi	ja	(?<!\p{L})không cho (?:tôi |em |mình )?đo huyết áp(?!\p{L})	血圧を測らせてくれません	
+vi	ja	(?<!\p{L})không cho (?:tôi |em |mình )?đo nhiệt độ(?!\p{L})	熱を測らせてくれません	
 vi	ja	(?<=[Hh]uyết áp (?:[^.,?!]{0,12} )?)một trăm tám(?! mươi)(?!\p{L})	180	
 # a fall into Vietnamese: 頭を打ちました came out as "hit my face", とろみ as "made the degree of thickness" (public model, 2026-12-27)
 ja	vi	頭を打(?:ちました|った|って)(?!可能性|かも)	bị đập đầu	
-ja	vi	とろみをつけ(?!て)	pha chất làm đặc	
+ja	vi	とろみをつけ(?!て(?!から))	pha chất làm đặc	
+# sitting up after meals came out as "standing", 支えて as "support (a cause)" (public model, 2026-12-28)
+ja	vi	(?<=食後[^。]{0,12})(?:体|上体|上半身)を起こして(?=お)	giữ tư thế ngồi thẳng	
+ja	vi	(?<=(?:転び|倒れ|落ち|ふらつき)そうになったら、?)支えて	đỡ	
+ja	ne	(?<=(?:転び|倒れ|落ち|ふらつき)そうになったら、?)支えて	समातेर अड्याइदिनु	
 ja	vi	とろみなし(?=の)	không pha chất làm đặc	
 # told by staff: insulin came out as "forgot to spread it", who lay on the floor as "was fighting", "was crying" or "under the floor", thickened water as "give the teacher water" (public model, 2026-12-27)
 ne	ja	(?<=इन्सुलिन[^।.!?]{0,20} )लगाउन(?= (?:बिर्स|भुल))	注射するの	

@@ -45,6 +45,8 @@ final class SourceWords {
             {Patterns.of("お?風呂(?=を嫌が)"), "入浴"}, {Patterns.of("シャワー(?=を嫌が)"), "シャワーを浴びるの"},
             // 転んだところは見ていません: did not see it happen; read as "did not see the place"
             {Patterns.of("(転んだ|転倒した|倒れた|落ちた)(?:ところ|所)(?=[はを]見て(?:い)?(?:ません|ない|なかった))"), "$1瞬間"},
+            // 看護師に確認してから came out as "after examining the nurse" in Nepali; asking is right in both languages
+            {Patterns.of("(?<=(?:看護師|先生|医師|医者|ドクター|薬剤師|家族|職員|主任|リーダー|責任者)(?:さん|様)?に)確認して(?=から)"), "聞いて"},
             // ご飯がのどに詰まって came out as "Cơn sôi" (a boil) in Vietnamese: what chokes is the food
             {Patterns.of("(?:ご飯|ごはん)が(?=(?:のど|喉)に詰ま)"), "食べ物が"},
             // 吐いたものが気管に入ったかもしれません came out as "could go in" (later) in Nepali: what may already have happened
