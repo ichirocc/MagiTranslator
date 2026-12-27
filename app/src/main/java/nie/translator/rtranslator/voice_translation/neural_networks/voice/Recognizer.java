@@ -786,10 +786,11 @@ public class Recognizer extends NeuralNetworkApi {
         }
         if (vietAsr != null) {   //as the Nepali model
             boolean off = !VietAsr.enabled(global);
+            boolean other = !off && !vietAsr.from.equals(VietAsr.dir(global));   //the other version came or was deleted
             boolean viPart = data != null && ("vi".equals(bareLanguage(data.languageCode))
                     || (data.languageCode2 != null && "vi".equals(bareLanguage(data.languageCode2))));
-            if (off || (!viPart && SystemClock.elapsedRealtime() - vietAsrUsedAt > PARAKEET_IDLE_MS)) {
-                closeVietAsr(off ? "setting off" : "unused for " + PARAKEET_IDLE_MS / 60000 + " min");
+            if (off || other || (!viPart && SystemClock.elapsedRealtime() - vietAsrUsedAt > PARAKEET_IDLE_MS)) {
+                closeVietAsr(off ? "setting off" : other ? "other version" : "unused for " + PARAKEET_IDLE_MS / 60000 + " min");
             }
         }
         //a Vietnamese part by VietASR, when it is downloaded and on; Whisper is then not run

@@ -614,9 +614,23 @@ public class Global extends Application {
         });
     }
 
-    /** Vietnamese speech recognition by VietASR (Apache-2.0): four files of its publisher in files/VietASR/, which
-     *  Recognizer uses for Vietnamese (setting vietAsr) */
+    /** Vietnamese speech recognition by VietASR (Apache-2.0, trained further): VietASR_v2.zip unpacks to
+     *  files/VietASR_v2/VietASR/, which Recognizer uses for Vietnamese (setting vietAsr). The version before stays beside it */
     public DownloadGroupInfo getVietAsrDownloadInfo(){
+        return new DownloadGroupInfo(new DownloadInfo[]{
+                new DownloadInfo(
+                        "VietASR_v2.zip",
+                        nie.translator.rtranslator.downloader.ModelSources.directUrl("VietASR_v2.zip"),
+                        getFilesDir().getAbsolutePath() + "/VietASR_v2/",
+                        54928,
+                        true,
+                        true)
+        });
+    }
+
+    /** The version before, as its publisher made it: four files in files/VietASR/. Used while the version trained further is not
+     *  there, so deleting that one goes back to this one */
+    public DownloadGroupInfo getVietAsrV1DownloadInfo(){
         String dir = getFilesDir().getAbsolutePath() + "/VietASR/";
         return new DownloadGroupInfo(new DownloadInfo[]{
                 vietAsrFile("VietASR_encoder.int8.onnx", dir, 69215),
