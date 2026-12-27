@@ -58,7 +58,7 @@ public final class JaNumberPhrases {
         String t = apply(ja == null || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true")) ? ja : JaRequests.notButDo(ja));
         if (t == null || t.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true"))) return t;
         try {
-            return JaSubject.foundDown(JaSubject.aloneMay(JaRequests.forNepali(JaSubject.onARound(t))));
+            return JaSubject.foundDown(JaSubject.aloneMay(JaRequests.doNotLeave(JaRequests.forNepali(JaSubject.onARound(t)))));
         } catch (RuntimeException e) {
             return t;
         }

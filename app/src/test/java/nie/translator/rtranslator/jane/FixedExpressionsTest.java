@@ -579,11 +579,27 @@ public class FixedExpressionsTest {
         eq(JaNumberPhrases.forVietnamese("電気を消さず、そのままにしてください。"), "電気を消さず、そのままにしてください。", "ず, Vietnamese: as it was");
     }
 
+    /** "leave the room, please do not" for 部屋から出て行かないでください */
+    private static void notToLeaveTheRoom() {
+        for (String[] p : new String[][]{
+                {"部屋から出て行かないでください。", "部屋から外へ行かないでください。"},
+                {"一人で部屋から出ないでください。", "一人で部屋から外へ行かないでください。"},
+                {"食堂から出ていかないでください。", "食堂から外へ行かないでください。"},
+                {"夜は廊下に出ないでください。", "夜は廊下に行かないでください。"},
+                {"電話に出ないでください。", "電話に出ないでください。"},
+                {"ベッドから出ないでください。", "ベッドから出ないでください。"},
+                {"部屋から出てください。", "部屋から出てください。"},
+                {"前に出ないでください。", "前に出ないでください。"},
+        }) eq(JaNumberPhrases.forNepali(p[0]), p[1], "not to leave " + p[0]);
+        eq(JaNumberPhrases.forVietnamese("部屋から出て行かないでください。"), "部屋から出て行かないでください。", "not to leave, Vietnamese: as it was");
+    }
+
     /** "I was lying in the corridor" for a resident who was found there */
     private static void whoWasFoundDown() {
         for (String[] p : new String[][]{
                 {"廊下で倒れていました。", "利用者さんが廊下で倒れていました。"},
                 {"今朝、トイレの前に座り込んでいました。", "今朝、利用者さんがトイレの前に座り込んでいました。"},
+                {"浴室でうずくまっていました。", "利用者さんが浴室でうずくまっていました。"},
                 {"ベッドの横に倒れていた。", "利用者さんがベッドの横に倒れていた。"},
                 {"田中さんが廊下で倒れていました。", "田中さんが廊下で倒れていました。"},
                 {"私は廊下で倒れていました。", "私は廊下で倒れていました。"},
@@ -1980,6 +1996,7 @@ public class FixedExpressionsTest {
         emergencies();
         whoMayActAlone();
         whoWasFoundDown();
+        notToLeaveTheRoom();
         datesAndSymptoms();
         roundAndNotYet();
         // --- end of the survey ---
