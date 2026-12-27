@@ -75,6 +75,11 @@ public class Recorder {
     /** the settings the open record was made with (UNPROCESSED / a mono fallback must not reopen it every start) */
     private boolean openedBf = false, openedVr = false;
     private final Beamformer beamformer = new Beamformer();
+    /** setting "tvSkip" (trial, off): both microphones are recorded to learn a TV's path; parts that are only the TV
+     *  are not recognised (TvPath). Read when the record is opened */
+    public static final String KEY_TV_SKIP = "tvSkip";
+    private final TvPath tvPath = new TvPath();
+    private boolean openedTv = false, tvSkip = false;
     private float[] stereoBuffer = new float[0];
     private short[] stereoShorts = new short[0];
     private int ENCODING;   //per Recorder: one AudioRecord is created and read with the same format
@@ -640,7 +645,8 @@ public class Recorder {
             boolean vr = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_VOICE_RECOGNITION_SOURCE, false);
             int wanted = vr ? MediaRecorder.AudioSource.VOICE_RECOGNITION : MediaRecorder.AudioSource.MIC;
             boolean bf = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_BEAMFORM, false);
-            if (openedBf != bf || openedVr != vr || (!bf && mAudioRecord.getAudioSource() != wanted)) {
+            boolean tv = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_TV_SKIP, false);
+            if (openedBf != bf || openedTv != tv || openedVr != vr || (!bf && !tv && mAudioRecord.getAudioSource() != wanted)) {
                 releaseNoiseSuppressor();
                 try { mAudioRecord.release(); } catch (Exception ignored) {}
                 mAudioRecord = null;
@@ -661,6 +667,8 @@ public class Recorder {
         speculate = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_SPECULATE, false);   //magi.409
         endAtSentence = speculate && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_END_AT_SENTENCE, false);
         latencyGuards = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_LATENCY_GUARDS, false);   //magi.408
+        tvSkip = stereo && openedTv;
+        if (tvSkip) { tvPath.start(); Log.i(TAG, "tvSkip: " + (tvPath.learning() ? "learning the TV for " + TvPath.LEARN_FRAMES / 10 + " s" : "TV path learnt")); }
         commands.clear();
         running = true;
         try {
@@ -697,8 +705,9 @@ public class Recorder {
      */
     private AudioRecord createAudioRecord() {
         boolean bf = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_BEAMFORM, false);
-        for (int attempt = 0; attempt < (bf ? 2 : 1); attempt++) {
-        boolean st = bf && attempt == 0;   //stereo refused: mono as before
+        boolean tv = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_TV_SKIP, false);
+        for (int attempt = 0; attempt < (bf || tv ? 2 : 1); attempt++) {
+        boolean st = (bf || tv) && attempt == 0;   //stereo refused: mono as before
         int channel = st ? AudioFormat.CHANNEL_IN_STEREO : CHANNEL;
         for (int sampleRate : SAMPLE_RATE_CANDIDATES) {
             final int minSizeInBytes = AudioRecord.getMinBufferSize(sampleRate, channel, ENCODING);
@@ -725,6 +734,7 @@ public class Recorder {
             if (audioRecord.getState() == AudioRecord.STATE_INITIALIZED) {
                 stereo = st && audioRecord.getChannelCount() == 2;
                 openedBf = bf;
+                openedTv = tv;
                 beamformer.reset();
                 if (stereo) microphoneMetadata(audioRecord, sampleRate);
                 int minReadSize = (minSizeInBytes/4)*2 / (st ? 2 : 1);   //mono frames
@@ -957,7 +967,9 @@ public class Recorder {
         //magi.421 (BUG-02): manual mode, not one speech read in the whole part: nothing to recognise, handed on empty
         //like the silent tail (both counts zero only: a part with any read is kept, magi.246)
         final boolean noSpeech = isManualMode && !silentTail && partSpeechReads == 0 && partVoicedReads == 0 && !partCarried;
-        final float[] data = silentTail || noSpeech ? new float[0] : copyVoice(startVoiceIndex, tailIndex);
+        final boolean onlyTv = tvSkip && !silentTail && !noSpeech && tvPath.dropPart();
+        if (onlyTv) Log.i(TAG, "tvSkip: only the TV in " + Math.round(tvPath.partShare() * 100) + "% of " + tvPath.partFrames() + " frames, nothing sent");
+        final float[] data = silentTail || noSpeech || onlyTv ? new float[0] : copyVoice(startVoiceIndex, tailIndex);
         final int voiceLength = data.length;
         long endNow = System.currentTimeMillis();
         //magi.217: automatic mode, almost no voiced speech: still handed on (the recognizer answers it, so listening
@@ -1007,6 +1019,7 @@ public class Recorder {
 
     /** the manual part's counts: a next recording without speech must not be sent on the last one's. Audio thread only. */
     private void clearPartCounts() {
+        tvPath.resetPart();
         partSpeechReads = 0;
         partVoicedReads = 0;
         partMaxVoicing = 0;
@@ -1171,6 +1184,10 @@ public class Recorder {
         //singing and rustling cut as parts, speech reads 1-2 / voiced reads 0-1, each one costing Whisper two decodes
         //as it wrote out the previous sentence; the real sentence had 19 / 17). Dropped like silence: nothing pending
         boolean unvoiced = PhraseSplit.unvoicedPart(partSpeechReads, partVoicedReads);
+        if (!unvoiced && tvSkip && tvPath.dropPart()) {
+            Log.i(TAG, "tvSkip: part not recognised, only the TV in " + Math.round(tvPath.partShare() * 100) + "% of " + tvPath.partFrames() + " frames");
+            unvoiced = true;
+        }
         PhraseSplit.putPartVoicing(data, partVoicedReads, partMaxVoicing, partSpeechReads, !isManualMode);   //magi.271, 307
         if (unvoiced) Log.i(TAG, "part not recognised: speech reads " + partSpeechReads + ", voiced reads " + partVoicedReads);
         clearPartCounts();
@@ -1240,7 +1257,9 @@ public class Recorder {
             }
             if (got < 0) return got;
             outputSize = got / 2;
-            beamformer.process(stereoBuffer, outputSize, mBuffer, offset);
+            if (openedBf) beamformer.process(stereoBuffer, outputSize, mBuffer, offset);
+            else for (int i = 0; i < outputSize; i++) mBuffer[offset + i] = stereoBuffer[2 * i];   //tvSkip alone: the first microphone as it is
+            if (tvSkip) tvPath.feed(stereoBuffer, outputSize);
             for (int i = offset; i < offset + outputSize; i++) {
                 mBuffer[i] = highPass.process(mBuffer[i]);
                 mBufferShort[i] = (short) Math.max(-32768, Math.min(32767, Math.round(mBuffer[i] * 32768)));
@@ -1333,7 +1352,7 @@ public class Recorder {
             //magi.217: automatic mode counts speech and voiced reads too (device 12-09 16:15-16:16: three ja+ne parts
             //of BGM singing and knocks recognised); a read before the start counts when it confirms the start
             if (nearSpeech) {
-                if (mLastVoiceHeardMillis == Long.MAX_VALUE && !autoCounting) { autoSpeechReads = 0; autoVoicedReads = 0; autoMaxVoicing = 0; autoCounting = true; autoSpeechStartMillis = System.currentTimeMillis(); }
+                if (mLastVoiceHeardMillis == Long.MAX_VALUE && !autoCounting) { autoSpeechReads = 0; autoVoicedReads = 0; autoMaxVoicing = 0; autoCounting = true; autoSpeechStartMillis = System.currentTimeMillis(); tvPath.resetPart(); }
                 autoSpeechReads++;
                 double v = Voicing.periodicity(buffer, begin, end, sampleRate);
                 if (v >= Voicing.VOICED) autoVoicedReads++;

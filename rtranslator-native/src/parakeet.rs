@@ -331,14 +331,22 @@ impl Parakeet {
         let t1 = std::time::Instant::now();
         let (enc, d, len) = self.encode(mel, frames)?;
         let t2 = std::time::Instant::now();
-        let vietnamese = if self.tells_vietnamese { crate::sound_language::vietnamese(&enc, d, len) } else { None };
+        let mut o = self.transcribe_encoded(&enc, d, len, hw)?;
+        (o.feat_ms, o.enc_ms) = ((t1 - t0).as_millis() as u64, (t2 - t1).as_millis() as u64);
+        Ok(o)
+    }
+
+    /// as transcribe, from the encoder's output (encode)
+    pub fn transcribe_encoded(&self, enc: &[f32], d: usize, len: usize, hw: Option<&mut Hotwords>) -> Result<Output, String> {
+        let t2 = std::time::Instant::now();
+        let vietnamese = if self.tells_vietnamese { crate::sound_language::vietnamese(enc, d, len) } else { None };
         let mut hw = hw;
-        let (mut text, log_prob, tokens, pred_runs, joint_runs, written) = self.decode_pieces(&enc, d, len, hw.as_deref_mut())?;
+        let (mut text, log_prob, tokens, pred_runs, joint_runs, written) = self.decode_pieces(enc, d, len, hw.as_deref_mut())?;
         let mut spotted = 0;
         let sound = self.sound.read().unwrap_or_else(|e| e.into_inner()).clone();
         let mine = self.mine.read().unwrap_or_else(|e| e.into_inner()).clone();
         let lp = if self.ctc.is_some() && (CTC_CHECK.load(std::sync::atomic::Ordering::Relaxed)
-            || sound.is_some() || mine.is_some() || hw.as_deref().is_some_and(|h| h.names() > 0)) { self.ctc_logprobs(&enc, d, len) } else { None };
+            || sound.is_some() || mine.is_some() || hw.as_deref().is_some_and(|h| h.names() > 0)) { self.ctc_logprobs(enc, d, len) } else { None };
         let (mut fixes, mut fix_ms) = (vec![], 0.0);
         if let (true, Some(lp)) = (sound.is_some() || mine.is_some(), lp.as_ref()) {
             let begun = std::time::Instant::now();
@@ -354,7 +362,7 @@ impl Parakeet {
                 let sentence = self.sentence.read().unwrap_or_else(|e| e.into_inner()).clone();
                 let more;
                 (text, more) = match sentence {
-                    Some(x) => x.repair(s, lp, nv, &enc, d, len, &written, keep),
+                    Some(x) => x.repair(s, lp, nv, enc, d, len, &written, keep),
                     None => s.repair(lp, nv, len, &written, keep),
                 };
                 fixes.extend(more);
@@ -371,7 +379,7 @@ impl Parakeet {
         };
         let t3 = std::time::Instant::now();
         let ms = |a: std::time::Instant, b: std::time::Instant| (b - a).as_millis() as u64;
-        Ok(Output { text, log_prob, feat_ms: ms(t0, t1), enc_ms: ms(t1, t2), dec_ms: ms(t2, t3), frames: len, tokens, pred_runs, joint_runs, spotted, ctc_text, ctc_tail, fixes, fix_ms, vietnamese })
+        Ok(Output { text, log_prob, feat_ms: 0, enc_ms: 0, dec_ms: ms(t2, t3), frames: len, tokens, pred_runs, joint_runs, spotted, ctc_text, ctc_tail, fixes, fix_ms, vietnamese })
     }
 }
 

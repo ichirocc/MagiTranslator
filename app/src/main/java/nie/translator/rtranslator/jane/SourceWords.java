@@ -19,6 +19,7 @@ final class SourceWords {
     // what goes up, stops or is over by itself: 熱は3時に上がります, お風呂は何時に上がりますか, 雨は何時に上がりますか
     private static final String NOT_WORK = "(?<!(?:熱|血圧|体温|血糖|血糖値|気温|温度|値段|料金|給料|時給|雨|幕)(?:は|も|が|、|は、))(?<!(?:風呂|湯|入浴|シャワー|プール)[^。！!？?]{0,12})";
     /** 赤ちゃんの息をして(い), もう息をして(い); not 鼻で息をして, うまく息をして */
+    private static final String DISHES = "卵|たまご|玉子|えび|エビ|海老|かに|カニ|そば|うどん|パン|おもち|お餅|餅|もち|納豆|グレープフルーツ|みかん|りんご|バナナ|刺身|お刺身|生もの|生魚|魚|肉|ピーナッツ|ナッツ|くるみ|チーズ|ヨーグルト|ゼリー|お菓子|おやつ|甘いもの|硬いもの|固いもの";
     private static final String NO_BREATH = "(?<=^|[。、！？!?…\\s]|[のはも]|もう|全然|全く|まったく)息をして(?:い)?";
     private static final Object[][] JA = {
             // 尿は朝から350ミリリットル出ました came out as "drank the urine" in Vietnamese; with が it is right
@@ -41,6 +42,15 @@ final class SourceWords {
             {Patterns.of("(?<=[ただ]り)とか(?:は)?ない(?=(?:です)?よね)"), "しない"}, {Patterns.of("(?<=[ただ]りしない)((?:です)?よね)(?=。|$)。?"), "$1？"},
             // 抗生剤は、症状がなくなっても最後まで飲んで came out as "until the symptoms are gone" in Vietnamese; with the condition first it is right
             {Patterns.of("(?<=^|[。！!？?\\s])((?:この|その)?(?:お薬|薬|抗生剤|抗生物質|抗菌薬|抗菌剤|錠剤|粉薬|カプセル|シロップ))は、?([^。、！!？?は]{1,14}(?:なくなって|無くなって|下がって|治って|消えて|良くなって|よくなって|止まって|引いて|楽になって)も)、?最後まで(?=飲)"), "$2、$1は最後まで"},
+            // お風呂を嫌がっています came out as "wants to bathe" in Nepali, シャワーを嫌がって as "does not want to drink the shower"
+            {Patterns.of("お?風呂(?=を嫌が)"), "入浴"}, {Patterns.of("シャワー(?=を嫌が)"), "シャワーを浴びるの"},
+            // 転んだところは見ていません: did not see it happen; read as "did not see the place"
+            {Patterns.of("(転んだ|転倒した|倒れた|落ちた)(?:ところ|所)(?=[はを]見て(?:い)?(?:ません|ない|なかった))"), "$1瞬間"},
+            // 卵のアレルギーがあるので、出さないで came out as "do not take it outside" in Vietnamese; おもちは…ので出しません as "does not come out"
+            {Patterns.of("(アレルギー(?:が(?:ある|あります)|な)?(?:の|ん)で、?|(?:" + DISHES + ")(?:は|を|も)、?(?:絶対に?|決して)?)出さないで"), "$1あげないで"},
+            {Patterns.of("((?:" + DISHES + ")は、?[^。、！？!?]{0,12}(?:ので|から)、?)出し(?=ません|ていません)"), "$1あげ"},
+            // 看護師に確認してから came out as "after examining the nurse" in Nepali; asking is right in both languages
+            {Patterns.of("(?<=(?:看護師|先生|医師|医者|ドクター|薬剤師|家族|職員|主任|リーダー|責任者)(?:さん|様)?に)確認して(?=から)"), "聞いて"},
             // ご飯がのどに詰まって came out as "Cơn sôi" (a boil) in Vietnamese: what chokes is the food
             {Patterns.of("(?:ご飯|ごはん)が(?=(?:のど|喉)に詰ま)"), "食べ物が"},
             // 吐いたものが気管に入ったかもしれません came out as "could go in" (later) in Nepali: what may already have happened

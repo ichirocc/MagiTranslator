@@ -31,6 +31,7 @@ public class JaCareAsrFixTest {
         dictionaryWords();
         quietPlaceWords();
         liftWords();
+        brokenWords();
         wordsOfTheRecords();
         // device log magi.29
         eq("フルタさんをベッドに移乗して", JaCareAsrFix.fix("フルタさんをベッドに異常して"));
@@ -406,6 +407,32 @@ public class JaCareAsrFixTest {
         eq("吊り上げたら、足を見てください。昨日は魚を食べました。", JaCareAsrFix.fix("釣り上げたら、足を見てください。昨日は魚を食べました。"));
         eq("ネパール語に訳してください。", JaCareAsrFix.fix("ネバル語に訳してください。"));
         for (String t : new String[]{"魚を釣り上げたら写真を撮ります。", "昨日は大きいのを釣り上げましたよ。", "足がつっているので、もんでください。", "釣り具屋さんに行きました。", "休みの日は釣りに行きます。"})
+            eq(t, JaCareAsrFix.fix(t));
+    }
+
+    /** care words whose sound breaks up into something that is no word, and everyday sentences with the same words */
+    private static void brokenWords() {
+        eq("誘導間隔を短くします。", JaCareAsrFix.fix("ゆど間隔を短くします。"));
+        eq("日中の誘導間隔を教えてください。", JaCareAsrFix.fix("日中の誘導感覚を教えてください。"));
+        eq("尿閉を疑ってください。", JaCareAsrFix.fix("よ弊を疑ってください。"));
+        eq("尿閉かもしれません。", JaCareAsrFix.fix("よへかもしれません。"));
+        eq("栄養職員が来ました。", JaCareAsrFix.fix("えよ職員が来ました。"));
+        eq("口の中に残渣があります。", JaCareAsrFix.fix("口の中に残があります。"));
+        eq("入れ歯に残渣がついています。", JaCareAsrFix.fix("入れ歯に残さがついています。"));
+        eq("軟菜に変わりました。", JaCareAsrFix.fix("何歳に変わりました。"));
+        eq("明日から軟菜です。", JaCareAsrFix.fix("明日から何歳です。"));
+        eq("次は移乗です。", JaCareAsrFix.fix("次は以上です。"));
+        eq("他施設から移ってきました。", JaCareAsrFix.fix("多指せずから移ってきました。"));
+        eq("多職種と情報を共有します。", JaCareAsrFix.fix("また職種と情報を共有します。"));
+        eq("まず支持基底面を作ります。", JaCareAsrFix.fix("まずしじき定麺を作ります。"));
+        eq("頭部支持をお願いします。", JaCareAsrFix.fix("東部指示をお願いします。"));
+        eq("摂食の様子を見てください。", JaCareAsrFix.fix("接触の様子を見てください。"));
+        eq("母は特養にいます。", JaCareAsrFix.fix("母はとくように言います。"));
+        eq("あおむけに体交します。", JaCareAsrFix.fix("あおむけに対抗します。"));
+        eq("足底が浮いています。", JaCareAsrFix.fix("側手が浮いています。"));
+        eq("足を開いて、支持基底面を広げてください。", JaCareAsrFix.fix("足を開いて、主力面を広げてください。"));
+        eq("明日から軟菜になります。", JaCareAsrFix.fix("明日から何歳になります。"));
+        for (String t : new String[]{"今日から何歳ですか。", "今日から何歳になりますか。", "この施設の主力面は何ですか。", "以上です。", "あの人は何歳に見えますか。", "接触事故がありました。", "皮膚の接触を避けてください。", "東部の指示を待ちます。", "臓器移植の心配があります。", "飛ぶ鳥を見ました。", "食べ物を残さないでください。", "残さず食べました。", "また施設に連絡します。", "また職員に相談します。", "染色体の検査をします。", "徳用のおむつを買いました。", "太鼓をたたきます。", "頭部姿勢を見てください。", "昨日よへんに行きました。", "次は以上の三点を確認します。", "相手に対抗します。", "方法に残りがあります。", "みどころは栄養食品です。", "部屋の姿勢面を見ます。"})
             eq(t, JaCareAsrFix.fix(t));
     }
 }

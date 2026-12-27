@@ -20,6 +20,14 @@ const PIECE: usize = 1600;
 const NOISY_DB: f64 = 25.0;
 /// The loudest pieces lose more than this when the noise is taken out: there was no voice.
 const NO_VOICE_DB: f64 = -20.0;
+/// A sample this loud is at the top of the recording: the voice was cut off there. Below 0.99 because the recorder's
+/// high-pass filter (HighPass.java, 80 Hz) takes a little off the flat tops before the sound comes here.
+const LIMIT: f32 = 0.97;
+/// This share of the samples at the top: a voice too loud for the microphone. The network takes such a voice for no
+/// voice: it is heard as it came (ColabMagi asr/noise_clip.py, public voices raised 18 dB, cut and high-passed: 47 of
+/// 550 lost, kana errors 7.08% -> 3.66%; drawing the cut tops again did not help after the filter; 0 of 1,040 noisy,
+/// noise-only or quiet recordings reach the line).
+const CLIPPED_SHARE: f64 = 0.01;
 /// Start values of the network's running averages, from the file's metadata: (first, last, how many).
 const START: [(f32, f32, usize); 2] = [(-60.0, -90.0, 32), (1e-3, 1e-4, 96)];
 
@@ -99,6 +107,11 @@ fn loudest(pieces: &[f64]) -> f64 { mean(&pieces[pieces.len() - (pieces.len() / 
 pub fn noisy(x: &[f32]) -> bool {
     let p = pieces(x);
     10.0 * (loudest(&p) / mean(&p[..(p.len() / 10).max(1)])).log10() < NOISY_DB
+}
+
+/// Whether the voice was too loud for the microphone and was cut off.
+pub fn clipped(x: &[f32]) -> bool {
+    !x.is_empty() && x.iter().filter(|v| v.abs() >= LIMIT).count() as f64 >= CLIPPED_SHARE * x.len() as f64
 }
 
 impl Denoiser {
@@ -194,6 +207,7 @@ impl Denoiser {
     }
 
     pub fn heard(&self, s: &mut Stream, pcm: &[f32]) -> Result<Heard, String> {
+        if clipped(pcm) { return Ok(Heard::Raw); }
         if pcm.is_empty() || !noisy(pcm) { return Ok(Heard::Raw); }
         let clean = self.clean(s, pcm)?;
         if 10.0 * (loudest(&pieces(&clean)) / loudest(&pieces(pcm))).log10() < NO_VOICE_DB { return Ok(Heard::NoVoice); }
@@ -245,7 +259,7 @@ impl Ear {
 
     /// The recording so far, while the person speaks. False: this phone is too slow for it.
     pub fn feed(&mut self, pcm: &[f32]) -> Result<bool, String> {
-        if pcm.len() < HOP || !noisy(pcm) { return Ok(true); }
+        if pcm.len() < HOP || clipped(pcm) || !noisy(pcm) { return Ok(true); }
         let mut s = self.stream(pcm);
         let upto = next_end(&s, pcm);
         self.timed(&mut s, &pcm[..upto])?;
@@ -255,6 +269,7 @@ impl Ear {
 
     /// What the recognizer should hear of the whole recording; the raw sound when the rest would take too long.
     pub fn heard(&mut self, pcm: &[f32]) -> Result<Heard, String> {
+        if clipped(pcm) { return Ok(Heard::Raw); }
         if pcm.len() < HOP || !noisy(pcm) { return Ok(Heard::Raw); }
         let mut s = self.stream(pcm);
         let left = s.find(pcm).map_or(pcm.len(), |at| (at + pcm.len()).saturating_sub(s.frames * HOP)) + LATE + HOP;
@@ -299,6 +314,12 @@ mod tests {
     /// a steady hum with a louder tone every second
     fn sound(hum: f32) -> Vec<f32> {
         (0..48000).map(|i| (i as f32 * 0.9).sin() * hum + if i % 16000 < 4800 { (i as f32 * 0.2).sin() * 0.2 } else { 0.0 }).collect()
+    }
+
+    #[test]
+    fn a_cut_off_voice_is_told() {
+        let cut: Vec<f32> = (0..16000).map(|i| ((i as f32 / 7.0).sin() * 1.5).clamp(-1.0, 1.0)).collect();
+        assert!(clipped(&cut) && !clipped(&sound(0.05)) && !clipped(&[]));
     }
 
     #[test]

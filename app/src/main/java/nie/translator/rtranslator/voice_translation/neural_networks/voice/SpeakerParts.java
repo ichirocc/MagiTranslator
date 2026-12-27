@@ -6,7 +6,7 @@ import java.util.Arrays;
 final class SpeakerParts {
     /** the voice detector's frame (32 ms at 16 kHz), the unit of rtranslator-native src/speaker.rs */
     static final int FRAME = 512;
-    /** two people need this much sound: two voice windows of 47 frames (src/speaker.rs) */
+    /** shorter recordings are not looked at (3 s: src/speaker.rs was measured on longer ones) */
     static final int LEAST_SAMPLES = 2 * 47 * FRAME;
 
     private SpeakerParts() {}

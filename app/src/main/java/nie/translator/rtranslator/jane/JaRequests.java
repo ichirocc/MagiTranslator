@@ -117,6 +117,7 @@ final class JaRequests {
         if (t.contains("いい") || t.contains("大丈夫"))
             t = DECLINE.matcher(t).replaceAll(m -> "大丈夫です、私は" + (m.group(1) != null ? m.group(1) + polite(m.group(2)) : m.group(3) + polite(m.group(4))));
         t = fell(t);
+        if (t.contains("まで")) t = ONE_EACH.matcher(t).replaceAll("$1回に$2$3だけ使います");
         return t.contains("早く") || t.contains("気を") ? WARNING.matcher(t).replaceAll("なかったら") : t;
     }
 
@@ -126,16 +127,26 @@ final class JaRequests {
             + "|手を(?:つけ|付け)(?:て(?:い)?ません|ませんでした|ていない|てない|なかった)");
     // in care, not a fall told of oneself in everyday talk (職場で転倒しまして, 駅に行く途中で転んで)
     private static final Pattern WHERE = Patterns.of("ベッド|ベット|車いす|車椅子|車イス|トイレ|便座|廊下|居室|部屋|食堂|浴室|お風呂|風呂場|脱衣所|ホール|歩行器|手すり|夜中|夜間|(?:頭|腰|お尻)を(?:強く)?打|尻もち|しりもち|擦りむ|骨折|[てで]いました");
+    // 駅の階段で転んで, 家で転んで…明日休みます, 休憩中に椅子から落ちて: staff about themselves
+    private static final Pattern OWN_FALL = Patterns.of("駅|道で|道路|歩道|通勤|出勤|帰り道|帰宅|(?<!ご)(?:自宅|家)で|休憩|自転車|バイク|バス停|雪道|買い物|職場"), DAY_OFF = Patterns.of("(?:今日|明日|あした|明後日|仕事を?|お)休(?:み|ませ)");
     private static final Pattern MEAL = Patterns.of("ご飯|ごはん|食事|朝食|昼食|夕食|おやつ|お茶|おかず|食べ物|お膳|主食|副食|汁|パン|果物|弁当|ゼリー|牛乳");
     private static final Pattern NAMED = Patterns.of("が|私|わたし|僕|ぼく|俺|自分|本人|あなた|[？?]|(?:さん|様|さま|ちゃん|くん|君|方|人|者|夫|妻|母|父|息子|娘|孫|職員|看護師|先生|女性|男性|子|たち|達)(?:は|も|に)");
     private static final Pattern SENTENCE = Patterns.of("(?<=[。！!？?])");
+    // 坐薬は一回一個までです: "may be used once at most"; 一回に一個だけ使います is one at a time
+    private static final Pattern ONE_EACH = Patterns.of("([一1１])回(?:に)?([一1１])(個|錠|枚|包|本)まで(?:です|になります)");
+    // the same with what is told of the one in care: 夕食は半分食べました, 同じことを何度も聞いてきます, 着替えは自分でできるので, 疲れたら車いすに乗せて
+    private static final Pattern CARED = Patterns.of("(?:朝食|昼食|夕食|朝ご飯|昼ご飯|夕ご飯|おやつ|汁物|主食|副食|おかず)は(?:半分|全部|[一二三四五六七八九十0-9]+割|少し|ほとんど)"
+            + "|(?:何度も|何回も|同じことを)[^。、]{0,10}(?:聞いて|言って)(?:きま|くる)|(?:着替え|食事|トイレ|歯磨き|歩行|移乗|入浴|洗顔|排泄)は自分で[^。、]{0,10}でき(?:る|ます)?(?:ので|から)"
+            + "|(?:疲れ|痛が|嫌が|眠くなっ|むせ)たら(?=[^。]{0,20}(?:乗せ|休ませ|寝かせ|座らせ|戻し|連れ)て)");
 
     private static String fell(String t) {
-        if (!t.contains("転") && !t.contains("落ち") && !t.contains("手を")) return t;
         StringBuilder b = new StringBuilder();
         for (String s : SENTENCE.split(t)) {
             Matcher m = FELL.matcher(s);
-            if (m.find() && !NAMED.matcher(s).find() && (m.group().startsWith("手") ? MEAL.matcher(s).find() : WHERE.matcher(s).find())) {
+            boolean fell = m.find() && (m.group().startsWith("手") ? MEAL.matcher(s).find() : WHERE.matcher(s).find());
+            if (!fell) m = CARED.matcher(s);
+            // ますが、 joins two clauses, 自分で is how the one in care does it
+            if ((fell || m.find()) && !OWN_FALL.matcher(s).find() && !DAY_OFF.matcher(t).find() && !NAMED.matcher(s.replace("が、", "、").replace("自分で", "")).find()) {
                 int at = s.lastIndexOf('、', m.start()) + 1;
                 while (at < s.length() && Character.isWhitespace(s.charAt(at))) at++;
                 s = s.substring(0, at) + "利用者さんが" + s.substring(at);
@@ -193,10 +204,15 @@ final class JaRequests {
             {Patterns.of("(?<=息を(?:吸|す|吐|は)う|息をする|呼吸する)たびに"), "とき"},
             // お薬手帳を、ご家族に持ってきてもらってください: "bring it to the family"; ご家族に、お薬手帳を持ってきてくださいと頼んでください is right
             {Patterns.of("(?<=^|[。！!？?])([^。、！!？?]{1,12})[をは]、?((?:ご家族|家族|娘さん|息子さん|奥さん|ご主人|旦那さん|お嫁さん|お孫さん)に)、?(持ってきて|持って来て|届けて|用意して)もらってください"), "$2、$1を$3くださいと頼んでください"},
+            // 呼んでもぼんやりしています: "restless" or "unconscious"; 呼んでも反応がはっきりしません is right (reading round 5, 2026-12-28)
+            {Patterns.of("(?<=(?:呼んでも|声をかけても|話しかけても)、?)(?:意識が)?ぼんやりしています"), "反応がはっきりしません"},
+            {Patterns.of("(?<=(?:呼んでも|声をかけても|話しかけても)、?)(?:意識が)?ぼんやりしていました"), "反応がはっきりしませんでした"},
+            // 足がむくんで、靴がはけなくなりました: "I could not put on"; 靴が入らなく is right
+            {Patterns.of("(?<=むくんで、?|むくみで、?)靴がはけなく"), "靴が入らなく"},
             // 夜は眠れなかったのではなく、トイレが近かった: "the toilet was near"; said of the night or sleep, where the place is not meant
-            {Patterns.of("((?:^|[。！!？?])[^。！!？?]{0,20}?(?:夜|眠|寝|最近|このところ)[^。！!？?]{0,20}?)トイレが近かった"), "$1何度もトイレに行きたくなった"},
-            {Patterns.of("((?:^|[。！!？?])[^。！!？?]{0,20}?(?:夜|眠|寝|最近|このところ)[^。！!？?]{0,20}?)トイレが近くて"), "$1何度もトイレに行きたくなって"},
-            {Patterns.of("((?:^|[。！!？?])[^。！!？?]{0,20}?(?:夜|眠|寝|最近|このところ)[^。！!？?]{0,20}?)トイレが近い"), "$1何度もトイレに行きたくなる"},
+            {Patterns.of("((?:^|[。！!？?])(?![^。！!？?]*(?:部屋|席|便利|場所|階|ベッドの位置))[^。！!？?]{0,20}?(?:夜|眠|寝|最近|このところ)[^。！!？?]{0,20}?)トイレが近かった"), "$1何度もトイレに行きたくなった"},
+            {Patterns.of("((?:^|[。！!？?])(?![^。！!？?]*(?:部屋|席|便利|場所|階|ベッドの位置))[^。！!？?]{0,20}?(?:夜|眠|寝|最近|このところ)[^。！!？?]{0,20}?)トイレが近くて"), "$1何度もトイレに行きたくなって"},
+            {Patterns.of("((?:^|[。！!？?])(?![^。！!？?]*(?:部屋|席|便利|場所|階|ベッドの位置))[^。！!？?]{0,20}?(?:夜|眠|寝|最近|このところ)[^。！!？?]{0,20}?)トイレが近い"), "$1何度もトイレに行きたくなる"},
     };
     private static final Pattern BIRDS = Patterns.of("(?<![がはも]、)" + COUNT + "羽(が?(?=いま|いる|いた)|(?=[。！!？?]|$))");   // 六羽: "six chicks"; right as 6羽の鳥, wrong as 六羽の鳥
 

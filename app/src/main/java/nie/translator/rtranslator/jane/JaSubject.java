@@ -145,9 +145,12 @@ final class JaSubject {
      * Who takes the medicine is the resident: 血をさらさらにする薬を飲んでいるので、ぶつけないように and ワーファリンを飲んでいるので、納豆は食べられません
      * came out as "I take" in Nepali (fix_1 in the app's form, 2026-12-28; Vietnamese said "Bác" already). Only at the head of a sentence that names nobody.
      */
+    // 風邪薬を飲んでいるので、眠いです / お酒は飲めません / 運転できません / 早く帰ります: staff about themselves
+    private static final Pattern OWN = Patterns.of("(?:風邪|かぜ|カゼ|花粉症|頭痛|生理痛)の?薬|^[^。！!？?]{0,25}(?:眠い|眠く|眠たい|だるい|運転|お酒|酒|飲み会|帰り|帰ります|帰る|休み|休む|仕事)");
+
     static String takesMedicine(String ja) {
         if (!ja.contains("を") || !(ja.contains("飲んで") || ja.contains("のんで") || ja.contains("服用"))) return ja;
-        return TAKES.matcher(ja).replaceAll(m -> Matcher.quoteReplacement(SOMEBODY.matcher(m.group(1)).find() ? m.group() : "利用者さんは" + m.group(1)));
+        return TAKES.matcher(ja).replaceAll(m -> Matcher.quoteReplacement(SOMEBODY.matcher(m.group(1)).find() || OWN.matcher(m.group(1)).find() || OWN.matcher(ja.substring(m.end())).find() ? m.group() : "利用者さんは" + m.group(1)));
     }
 
     private static final Pattern FOUND = Patterns.of("(?<=^|[。！!？?])((?:(?:今朝|昨夜|昨日|夜中|夜間|夜|朝|昼|夕方|さっき|先ほど)に?、?)?)"
@@ -160,6 +163,21 @@ final class JaSubject {
      */
     static String foundDown(String ja) {
         return FOUND.matcher(ja).replaceAll(m -> Matcher.quoteReplacement(SOMEBODY.matcher(m.group(2)).find() ? m.group() : m.group(1) + "利用者さんが" + m.group(2)));
+    }
+
+    private static final Pattern WATCHED = Patterns.of("(?<=^|[。！!？?])((?:(?:今朝|昨夜|昨日|今日|夜中|夜間|夜|朝|昼|夕方|さっき|先ほど|食事中|食事のとき|昼食中|朝食中|夕食中)に?、?)?)"
+            + "((?:[^。、！!？?はが]{1,12}を|[^。、！!？?はがを]{1,8}の?を)嫌がって(?:い(?:ます|ました|る|た)|ます|る|た)"
+            + "|[^。、！!？?はがを]{0,8}[でに]?むせて(?:いました|いた)"
+            + "|(?:車いす|車椅子|椅子|いす|ベッド|ソファー?)からずり落ちそうに(?:なって(?:いました|いた|います)|なりました)"
+            + "|手すりに(?:つかまらずに|つかまらないで)歩いて(?:いました|いた|います)"
+            + "|(?:転んだ|転倒した|倒れた|落ちた)瞬間(?=[はを]見て))");
+
+    /**
+     * What staff watch in a resident: 薬を飲むのを嫌がっています came out as "I do not like taking medicine", お茶でむせていました as "I was choking"
+     * (public model, 2026-12-27). Only at the head of a sentence that names nobody.
+     */
+    static String watched(String ja) {
+        return WATCHED.matcher(ja).replaceAll(m -> Matcher.quoteReplacement(SOMEBODY.matcher(m.group(2)).find() ? m.group() : m.group(1) + "利用者さんが" + m.group(2)));
     }
 
     /**
