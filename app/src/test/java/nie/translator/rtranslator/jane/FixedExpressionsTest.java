@@ -129,6 +129,18 @@ public class FixedExpressionsTest {
         }) eq(hints(p[0], p[1], p[2]), p[3], "shared " + p[0] + ">" + p[1] + " " + p[2]);
     }
 
+    /** the handover, into Japanese (2026-12-27) */
+    private static void handoverToJapanese() {
+        for (String[] p : new String[][]{
+                {"vi", "Lúc ăn ông bị sặc hai lần.", "bị sặc=むせる"}, {"vi", "Cho bà ăn từ từ kẻo sặc.", "sặc=むせる"}, {"vi", "Căn phòng sặc mùi thuốc lá.", ""},
+                {"vi", "Người ca sau vẫn chưa đến.", "Người ca sau=次の勤務の人"}, {"vi", "Người ca trước quên ghi sổ.", "Người ca trước=前の勤務の人"}, {"vi", "Người ca sĩ đến rồi.", ""},
+                {"vi", "Bà ba ngày nay chưa ăn gì.", "ba ngày nay=この3日間"}, {"vi", "Bà ngủ li bì từ sáng đến giờ.", "ngủ li bì=うとうと眠ってばかり"},
+                {"vi", "Gọi thì chỉ mở mắt, không nói gì.", "Gọi thì chỉ mở mắt=呼んでも目を開けるだけ"},
+                {"ne", "अर्को पालोको मान्छे अझै आएको छैन।", "अर्को पालोको मान्छे=次の勤務の人"}, {"ne", "अघिल्लो पालोको साथीले भन्यो।", "अघिल्लो पालोको साथी=前の勤務の人"}, {"ne", "अब मेरो पालो हो।", ""},
+                {"ne", "पिसाबको रङ गाढा छ र कम आयो।", "कम आ=少なく出"}, {"ne", "आज मान्छे कम आयो।", ""}
+        }) eq(hints(p[0], "ja", p[1]), p[2], "handover " + p[1]);
+    }
+
     /** the handover between shifts (2026-12-27) */
     private static void handover() {
         for (String[] p : new String[][]{
@@ -1862,6 +1874,7 @@ public class FixedExpressionsTest {
         permissions();
         complaints();
         handover();
+        handoverToJapanese();
         datesAndSymptoms();
         roundAndNotYet();
         // --- end of the survey ---
