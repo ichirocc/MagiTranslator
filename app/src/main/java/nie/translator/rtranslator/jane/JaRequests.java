@@ -182,6 +182,21 @@ final class JaRequests {
             {Patterns.of(COUNT + "匹目(?=です|[。、！!？?]|$)"), "$1番目"},   // "the fifth meat", "the fifth person"
             {Patterns.of("積雪[はが]?、?ゼロ(?:です)?(?=[。、！!？?]|$|ので|から)"), "雪は積もっていません"},   // "there is no place where snow fell"
             {Patterns.of("(?<=^|[。、！!？?]|[はも])触らないよ(?=[。、！!]|ね|$)"), "触りませんよ"},
+            // which bag is for when: 薬は白い袋が朝、青い袋が夜です came out as "medicine morning blue grinding night", the white bag left out;
+            // 白い袋の薬は朝、青い袋の薬は夜です is right (fix_1 in the app's form, 2026-12-28)
+            {Patterns.of("(?<=^|[。！!？?])(?:お?薬|くすり)は、?([^。、！!？?はが]{1,6}(?:袋|箱|包))が([^。、！!？?はが]{1,8})、([^。、！!？?はが]{1,6}(?:袋|箱|包))が"), "$1の薬は$2、$3の薬は"},
+            // うがい薬は飲み込まないで、吐き出してください: "do not swallow, do not take it off" (न on the second verb); 口から出して is right
+            {Patterns.of("(?<=(?:飲み込ま|のみこま|飲ま)(?:ないで|ずに)、?)吐き出して"), "口から出して"},
+            // 歩く練習は1日2回、十分ずつ: 十分 read as "enough", the minutes lost; 10分ずつ is right. Not 十分間に合う
+            {Patterns.of("(?<![0-9０-９一二三四五六七八九十百千])十分(?=ずつ|おき|ごと|以内|程度|間(?!に合))"), "10分"},
+            // 息を吸うたびに: "in the hand" in 4 of 4 sentences; 息を吸うとき is read right
+            {Patterns.of("(?<=息を(?:吸|す|吐|は)う|息をする|呼吸する)たびに"), "とき"},
+            // お薬手帳を、ご家族に持ってきてもらってください: "bring it to the family"; ご家族に、お薬手帳を持ってきてくださいと頼んでください is right
+            {Patterns.of("(?<=^|[。！!？?])([^。、！!？?]{1,12})[をは]、?((?:ご家族|家族|娘さん|息子さん|奥さん|ご主人|旦那さん|お嫁さん|お孫さん)に)、?(持ってきて|持って来て|届けて|用意して)もらってください"), "$2、$1を$3くださいと頼んでください"},
+            // 夜は眠れなかったのではなく、トイレが近かった: "the toilet was near"; said of the night or sleep, where the place is not meant
+            {Patterns.of("((?:^|[。！!？?])[^。！!？?]{0,20}?(?:夜|眠|寝|最近|このところ)[^。！!？?]{0,20}?)トイレが近かった"), "$1何度もトイレに行きたくなった"},
+            {Patterns.of("((?:^|[。！!？?])[^。！!？?]{0,20}?(?:夜|眠|寝|最近|このところ)[^。！!？?]{0,20}?)トイレが近くて"), "$1何度もトイレに行きたくなって"},
+            {Patterns.of("((?:^|[。！!？?])[^。！!？?]{0,20}?(?:夜|眠|寝|最近|このところ)[^。！!？?]{0,20}?)トイレが近い"), "$1何度もトイレに行きたくなる"},
     };
     private static final Pattern BIRDS = Patterns.of("(?<![がはも]、)" + COUNT + "羽(が?(?=いま|いる|いた)|(?=[。！!？?]|$))");   // 六羽: "six chicks"; right as 6羽の鳥, wrong as 六羽の鳥
 
@@ -233,7 +248,7 @@ final class JaRequests {
         if (t.contains("と言われる")) t = SAID.matcher(t).replaceAll("$1とご本人が言っています");
         if (t.contains("てもらう")) t = HAVE_DONE.matcher(t).replaceAll("$1るように頼みます");
         if (t.contains("ないようにして")) t = SO_THAT_NOT.matcher(t).replaceAll("ないで");
-        return t.contains("薬を") || t.contains("くすりを") || t.contains("クスリを") ? QUIT.matcher(t).replaceAll(m -> (m.group(1) == null ? "" : "自分の判断で、") + m.group(2) + "飲むのをやめ") : t;
+        return JaSubject.takesMedicine(t.contains("薬を") || t.contains("くすりを") || t.contains("クスリを") ? QUIT.matcher(t).replaceAll(m -> (m.group(1) == null ? "" : "自分の判断で、") + m.group(2) + "飲むのをやめ") : t);
     }
 
     // 立たないで待っていてください: "stand and wait" (Vietnamese), "wait without having put to stand" (Nepali); as two requests right in 13 of 13.
