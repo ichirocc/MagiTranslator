@@ -6,12 +6,14 @@
 //! numbers for a stretch of sound, near to each other for the same voice. The vectors live only while one recording is
 //! looked at: nothing about a voice is kept, compared with an earlier recording or given a name.
 //!
-//! 1. The voice of every 1.5 s, twice a second, on all threads. Where the voice before a place and the one after it differ, a cut.
-//! 2. Neighbouring pieces of a like voice are joined again, and pieces too short to tell.
-//! 3. Each cut left moves to the quiet place near it where the voices right before and right after differ most.
+//! 1. The speech is parted at its pauses (0.16 s and longer); a turn is nearly always taken after such a pause.
+//! 2. The voice of every part of 0.5 s and more. Parts of a like voice are grouped over the whole recording, the most
+//!    alike first, so that a person who speaks again joins their earlier words. Shorter parts go with their neighbour.
+//! 3. A cut in the middle of each pause where the group changes.
 //!
-//! Two people at once are not told apart, and answers under 1.5 s stay with their neighbour. The numbers below were
-//! chosen on six real meetings (AMI, one far microphone) and checked on six others: docs/CONSULT.md.
+//! Two people at once are not told apart, nor a change without a pause, nor an answer under 0.5 s. The numbers below
+//! were chosen on public read speech (LibriSpeech dev-clean, three people taking turns) and checked on other people
+//! (test-clean) and on six real meetings (AMI, one far microphone): docs/CONSULT.md 22.
 //!
 //! Which frames are speech comes from the caller (the app's voice detector): by loudness alone the hiss after the last
 //! word counted as a second person, in 17 of 120 recordings of one voice (with the detector in none).
@@ -24,29 +26,21 @@ use std::collections::HashMap;
 
 /// all lengths are counted in frames of 32 ms
 pub const FRAME: usize = 512;
-/// a voice window (1.5 s) and the step to the next one (0.5 s)
-const WINDOW: usize = 47;
-const STEP: usize = 16;
-/// steps to each side among which the least alike place is taken (1 s), and the least distance of two cuts
-const NEAR: usize = 2;
-/// under this likeness a place is a cut at first
-const DIFFERENT: f32 = 0.4;
-/// from this likeness on neighbouring pieces are one voice
-const SAME: f32 = 0.25;
-/// speech a piece must have to stand alone (1.5 s)
-const LEAST_SPEECH: usize = 47;
-/// how far a cut may move, and how much sound beside it is compared (2.9 s, 2 s)
-const REACH: usize = 90;
-const BESIDE: usize = 62;
+/// a pause of this many frames parts the speech (0.16 s)
+const PAUSE: usize = 5;
 /// a voice needs this much sound to be told (0.5 s)
 const LEAST_VOICE: usize = 16;
+/// speech the recording must have before it is looked at (1 s)
+const LEAST_SPEECH: usize = 32;
+/// from this likeness on, two groups are one voice; for a group under LONG (1.5 s) the lower SAME_SHORT, as a short
+/// stretch of one voice is told less surely (on the tuning set 1 one-voice recording in 120 was cut with these)
+const SAME: f32 = 0.3;
+const SAME_SHORT: f32 = 0.2;
+const LONG: usize = 47;
+/// a part weighs in its group's voice by its length, up to this (6.4 s)
+const MOST_WEIGHT: usize = 200;
 /// the upper end of the features this model was trained with (Kaldi's default: half the sampling rate)
 const HIGH: f64 = 8000.0;
-/// a quiet place: this many frames under QUIET times the usual level of the speech
-const QUIET_FRAMES: usize = 3;
-const QUIET: f32 = 0.12;
-/// sound a cut leaves on each side at least (0.5 s)
-const EDGE: usize = 16;
 
 pub struct Speaker { model: Session, fbank: Fbank }
 
@@ -60,58 +54,55 @@ fn unit(mut v: Voice) -> Voice {
     v
 }
 
-fn mean<'a>(voices: impl IntoIterator<Item = &'a Voice>) -> Voice {
-    let mut sum = Vec::new();
-    for v in voices {
-        if sum.is_empty() { sum = vec![0.0; v.len()]; }
-        for (s, x) in sum.iter_mut().zip(v) { *s += x; }
-    }
-    unit(sum)
-}
-
-/// the voice of the frames from..to, out of the windows inside them; of a shorter piece, the window around its middle
-fn voice_of(windows: &[Voice], from: usize, to: usize) -> Voice {
-    let inside = |i: &usize| i * STEP + 4 >= from && i * STEP + WINDOW <= to + 4;
-    let v: Vec<&Voice> = (0..windows.len()).filter(inside).map(|i| &windows[i]).collect();
-    if !v.is_empty() { return mean(v); }
-    let middle = ((from + to) / 2).saturating_sub(WINDOW / 2);
-    windows[((middle + STEP / 2) / STEP).min(windows.len() - 1)].clone()
-}
-
-/// step 1: the places where the voice changes, the least alike one near by
-fn changes(windows: &[Voice]) -> Vec<usize> {
-    let n = windows.len();
-    let alike: Vec<f32> = (0..n).map(|k| match k.checked_sub(WINDOW / STEP) {
-        None => 1.0,
-        Some(l) => dot(&windows[l], &windows[k]),
-    }).collect();
-    let mut cuts: Vec<usize> = Vec::new();
-    for k in 0..n {
-        let near = &alike[k.saturating_sub(NEAR)..(k + NEAR + 1).min(n)];
-        if alike[k] < DIFFERENT && near.iter().all(|&v| v >= alike[k]) && cuts.last().is_none_or(|&c| k * STEP >= c + NEAR * STEP) { cuts.push(k * STEP); }
-    }
-    cuts
-}
-
-/// step 2: `cuts` without those between pieces of one voice or beside a piece with too little speech
-fn joined(windows: &[Voice], cuts: Vec<usize>, speech: &[bool]) -> Vec<usize> {
-    let mut at: Vec<usize> = std::iter::once(0).chain(cuts).chain([speech.len()]).collect();
-    at.dedup();
-    while at.len() > 2 {
-        let voices: Vec<Voice> = at.windows(2).map(|p| voice_of(windows, p[0], p[1])).collect();
-        let alike: Vec<f32> = voices.windows(2).map(|p| dot(&p[0], &p[1])).collect();
-        let most = (0..alike.len()).fold(0, |b, i| if alike[i] > alike[b] { i } else { b });
-        let mut out = most;
-        if alike[most] < SAME {
-            let said: Vec<usize> = at.windows(2).map(|p| speech[p[0]..p[1]].iter().filter(|&&s| s).count()).collect();
-            let short = (0..said.len()).fold(0, |b, i| if said[i] < said[b] { i } else { b });
-            if said[short] >= LEAST_SPEECH { break; }
-            // with the neighbour whose voice is nearer
-            out = if short == 0 { 0 } else if short == said.len() - 1 || alike[short - 1] >= alike[short] { short - 1 } else { short };
+/// the stretches of speech, parted where there is a pause of PAUSE frames or more
+fn parts(speech: &[bool]) -> Vec<(usize, usize)> {
+    let mut out: Vec<(usize, usize)> = Vec::new();
+    let mut i = 0;
+    while i < speech.len() {
+        if !speech[i] { i += 1; continue; }
+        let from = i;
+        while i < speech.len() && speech[i] { i += 1; }
+        match out.last_mut() {
+            Some(last) if from - last.1 < PAUSE => last.1 = i,
+            _ => out.push((from, i)),
         }
-        at.remove(out + 1);
     }
-    at[1..at.len() - 1].to_vec()
+    out
+}
+
+/// a group number for every part; `voices[i]` is None for a part too short to tell, `lengths[i]` its frames
+fn groups(voices: &[Option<Voice>], lengths: &[usize]) -> Vec<usize> {
+    let mut groups: Vec<Vec<usize>> = (0..voices.len()).filter(|&i| voices[i].is_some()).map(|i| vec![i]).collect();
+    let centre = |g: &[usize]| {
+        let mut sum = vec![0.0; voices[g[0]].as_ref().map_or(0, |v| v.len())];
+        for &i in g {
+            let w = lengths[i].min(MOST_WEIGHT) as f32;
+            for (s, x) in sum.iter_mut().zip(voices[i].as_ref().unwrap()) { *s += w * x; }
+        }
+        unit(sum)
+    };
+    while groups.len() > 1 {
+        let centres: Vec<Voice> = groups.iter().map(|g| centre(g)).collect();
+        let said: Vec<usize> = groups.iter().map(|g| g.iter().map(|&i| lengths[i]).sum()).collect();
+        // the pair most above its likeness for one voice
+        let mut best = (f32::MIN, 0, 0);
+        for i in 0..groups.len() {
+            for j in i + 1..groups.len() {
+                let same = if said[i].min(said[j]) >= LONG { SAME } else { SAME_SHORT };
+                let over = dot(&centres[i], &centres[j]) - same;
+                if over > best.0 { best = (over, i, j); }
+            }
+        }
+        if best.0 < 0.0 { break; }
+        let joined = groups.remove(best.2);
+        groups[best.1].extend(joined);
+    }
+    let mut of: Vec<Option<usize>> = vec![None; voices.len()];
+    for (g, members) in groups.iter().enumerate() {
+        for &i in members { of[i] = Some(g); }
+    }
+    // a short part goes with the group before it, at the start with the one after it
+    (0..of.len()).map(|i| of[i].or_else(|| (0..i).rev().find_map(|k| of[k])).or_else(|| (i..of.len()).find_map(|k| of[k])).unwrap_or(0)).collect()
 }
 
 impl Speaker {
@@ -146,48 +137,15 @@ impl Speaker {
     pub fn cuts(&self, pcm: &[f32], speech: &[bool]) -> Result<Vec<usize>, String> {
         let frames = (pcm.len() / FRAME).min(speech.len());
         let speech = &speech[..frames];
-        // two people who say enough to stand alone, or nothing to look for
-        if frames < 2 * WINDOW || speech.iter().filter(|&&s| s).count() < 2 * LEAST_SPEECH { return Ok(vec![]); }
-        let stretches: Vec<(usize, usize)> = (0..=frames - WINDOW).step_by(STEP).map(|k| (k, k + WINDOW)).collect();
-        let windows = self.voices(pcm, &stretches)?;
-        let found = joined(&windows, changes(&windows), speech);
-        if found.is_empty() { return Ok(vec![]); }
-        let level: Vec<f32> = pcm.chunks_exact(FRAME).take(frames).map(|f| (dot(f, f) / FRAME as f32).sqrt()).collect();
-        let mut sorted = level.clone();
-        sorted.sort_by(f32::total_cmp);
-        let least = sorted[frames * 7 / 10] * QUIET; // the middle of the louder 60% = the usual level of the speech
-        let quiet: Vec<bool> = level.iter().map(|&l| l < least).collect();
-        let mut at = vec![0];
-        at.extend(found);
-        at.push(frames);
-        for i in 1..at.len() - 1 { at[i] = self.place(pcm, &windows, &quiet, at[i - 1], at[i], at[i + 1])?; }
-        Ok(at[1..at.len() - 1].iter().map(|f| f * FRAME).collect())
-    }
-
-    /// step 3: the cut `b` between the voices of a..b and b..c, moved to the middle of a quiet place
-    fn place(&self, pcm: &[f32], windows: &[Voice], quiet: &[bool], a: usize, b: usize, c: usize) -> Result<usize, String> {
-        let (low, high) = ((a + EDGE).max(b.saturating_sub(REACH)), c.saturating_sub(EDGE).min(b + REACH));
-        // the two voices, away from the doubtful place
-        let first = voice_of(windows, a, (a + WINDOW).max(b.saturating_sub(25)));
-        let second = voice_of(windows, if c - b > WINDOW + 25 { b + 25 } else { b }, c);
-        // the sound right before and right after each quiet place, two stretches per place
-        let (mut places, mut beside) = (vec![], vec![]);
-        let mut t = low;
-        while t < high {
-            if !quiet[t] { t += 1; continue; }
-            let from = t;
-            while t < high && quiet[t] { t += 1; }
-            let (before, after) = (from.saturating_sub(BESIDE).max(a), (t + BESIDE).min(c));
-            if t - from < QUIET_FRAMES || from - before < LEAST_VOICE || after - t < LEAST_VOICE { continue; }
-            places.push((from + t) / 2);
-            beside.extend([(before, from), (t, after)]);
-        }
-        let voices = self.voices(pcm, &beside)?;
-        let alike = voices.chunks_exact(2).map(|p| {
-            let (l, r) = (&p[0], &p[1]);
-            dot(l, r) + 0.5 * (dot(l, &second) + dot(r, &first) - dot(l, &first) - dot(r, &second))
-        });
-        Ok(alike.zip(places).min_by(|x, y| x.0.total_cmp(&y.0)).map_or(b, |(_, p)| p))
+        if speech.iter().filter(|&&s| s).count() < LEAST_SPEECH { return Ok(vec![]); }
+        let parts = parts(speech);
+        if parts.len() < 2 { return Ok(vec![]); }
+        let told: Vec<(usize, usize)> = parts.iter().copied().filter(|(a, b)| b - a >= LEAST_VOICE).collect();
+        let mut found = self.voices(pcm, &told)?.into_iter();
+        let voices: Vec<Option<Voice>> = parts.iter().map(|(a, b)| if b - a >= LEAST_VOICE { found.next() } else { None }).collect();
+        let lengths: Vec<usize> = parts.iter().map(|(a, b)| b - a).collect();
+        let group = groups(&voices, &lengths);
+        Ok((1..parts.len()).filter(|&i| group[i] != group[i - 1]).map(|i| (parts[i - 1].1 + parts[i].0) / 2 * FRAME).collect())
     }
 }
 
@@ -195,31 +153,26 @@ impl Speaker {
 mod tests {
     use super::*;
 
-    /// windows of a recording whose voice is `who(frame)` (0 = one direction, 1 = another), as the model would give them
-    fn heard(frames: usize, who: impl Fn(usize) -> usize) -> Vec<Voice> {
-        (0..=frames - WINDOW).step_by(STEP).map(|k| {
-            let ones = (k..k + WINDOW).filter(|&f| who(f) == 1).count() as f32 / WINDOW as f32;
-            unit(vec![1.0 - ones, ones, 0.1])
-        }).collect()
+    fn towards(x: f32) -> Option<Voice> { Some(unit(vec![1.0 - x, x, 0.1])) }
+
+    #[test]
+    fn speech_is_parted_at_pauses_only() {
+        let mut speech = vec![true; 100];
+        speech[30..33].fill(false); // shorter than a pause
+        speech[60..70].fill(false);
+        assert_eq!(parts(&speech), vec![(0, 60), (70, 100)]);
     }
 
     #[test]
-    fn a_change_of_voice_is_found_and_one_voice_is_left_whole() {
-        let two = heard(400, |f| (f >= 200) as usize);
-        let cuts = joined(&two, changes(&two), &[true; 400]);
-        assert_eq!(cuts.len(), 1);
-        assert!(cuts[0].abs_diff(200) <= STEP, "{cuts:?}");
-        let one = heard(400, |_| 0);
-        assert!(joined(&one, changes(&one), &[true; 400]).is_empty());
-    }
-
-    #[test]
-    fn a_short_answer_stays_with_a_neighbour_and_like_pieces_are_joined() {
-        let one = heard(400, |_| 0);
-        assert!(joined(&one, vec![100, 200, 300], &[true; 400]).is_empty());
-        let two = heard(400, |f| (f >= 200) as usize);
-        let mut speech = [true; 400];
-        speech[230..].fill(false); // the second person says less than 1.5 s
-        assert!(joined(&two, vec![200], &speech).is_empty());
+    fn a_person_who_speaks_again_joins_their_group_and_short_parts_their_neighbour() {
+        // A, B, A again, a short part, B
+        let voices = [towards(0.0), towards(1.0), towards(0.05), None, towards(0.95)];
+        let g = groups(&voices, &[80, 80, 80, 5, 80]);
+        assert_eq!(g[0], g[2]);
+        assert_eq!(g[1], g[4]);
+        assert_ne!(g[0], g[1]);
+        assert_eq!(g[3], g[2]);
+        let one = [towards(0.0), towards(0.1), towards(0.0)];
+        assert!(groups(&one, &[80, 20, 80]).iter().all(|&x| x == 0));
     }
 }
