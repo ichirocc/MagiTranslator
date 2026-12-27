@@ -334,6 +334,8 @@ jobs:
           java -cp /tmp/jtnv nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrArbiterTest   # Gemini vs Whisper pick
           javac -d /tmp/jthp app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/HighPass.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/HighPassTest.java
           java -cp /tmp/jthp nie.translator.rtranslator.voice_translation.neural_networks.voice.HighPassTest   # 80 Hz high-pass on the microphone audio (magi.187)
+          javac -encoding UTF-8 -d /tmp/jtva app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/VietAsrFiles.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/VietAsrFilesTest.java
+          java -cp /tmp/jtva nie.translator.rtranslator.voice_translation.neural_networks.voice.VietAsrFilesTest   # the new Vietnamese speech model beside the earlier one, and back
           javac -encoding UTF-8 -d /tmp/jtfd app/src/test/java/nie/translator/rtranslator/settings/FlagDefaultsTest.java
           java -cp /tmp/jtfd nie.translator.rtranslator.settings.FlagDefaultsTest   # magi.378: every trial switch reset, kept or adopted; the config line
           javac -encoding UTF-8 -d /tmp/jtss app/src/test/java/nie/translator/rtranslator/settings/SettingsScreensTest.java

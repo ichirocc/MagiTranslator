@@ -77,7 +77,6 @@ public class ModelManagerFragment extends Fragment {
     private ResourceManagerView parakeetJaManagerView;   //magi.240
     private ResourceManagerView parakeetNeManagerView;
     private ResourceManagerView vietAsrManagerView;
-    private ResourceManagerView vietAsrV1ManagerView;
     private ResourceManagerView speakerManagerView;
     private Button applyButton;
     private SegmentProgressBar barRam;
@@ -114,7 +113,6 @@ public class ModelManagerFragment extends Fragment {
         parakeetJaManagerView = view.findViewById(R.id.resourceParakeetJa);
         parakeetNeManagerView = view.findViewById(R.id.resourceParakeetNe);
         vietAsrManagerView = view.findViewById(R.id.resourceVietAsr);
-        vietAsrV1ManagerView = view.findViewById(R.id.resourceVietAsrV1);
         speakerManagerView = view.findViewById(R.id.resourceSpeaker);
         applyButton = view.findViewById(R.id.buttonApply);
         barRam = view.findViewById(R.id.barRam);
@@ -159,7 +157,6 @@ public class ModelManagerFragment extends Fragment {
         resourceManagers.put("parakeetJaManager", new ResourceManager(activity, global.getParakeetJaDownloadInfo(), parakeetJaManagerView, downloadManager));
         resourceManagers.put("parakeetNeManager", new ResourceManager(activity, global.getParakeetNeDownloadInfo(), parakeetNeManagerView, downloadManager));
         resourceManagers.put("vietAsrManager", new ResourceManager(activity, global.getVietAsrDownloadInfo(), vietAsrManagerView, downloadManager));
-        resourceManagers.put("vietAsrV1Manager", new ResourceManager(activity, global.getVietAsrV1DownloadInfo(), vietAsrV1ManagerView, downloadManager));
         resourceManagers.put("speakerManager", new ResourceManager(activity, global.getSpeakerDownloadInfo(), speakerManagerView, downloadManager));
 
         // initialize GUI based on shared preferences

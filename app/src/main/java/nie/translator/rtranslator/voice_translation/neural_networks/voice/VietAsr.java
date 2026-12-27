@@ -11,8 +11,8 @@ import java.util.Locale;
 /**
  * Vietnamese speech recognition by VietASR (zzasdf/viet_iter3_pseudo_label on Hugging Face, Apache-2.0): a Zipformer
  * transducer of 68 million weights, trained further on medical talk (ColabMagi asr/vi_train.py) and run by the native code
- * (rtranslator-native src/zipformer.rs) from files/VietASR_v2/VietASR/,
- * or while that is not there the version before that training from files/VietASR/ (deleting the new one goes back to it).
+ * (rtranslator-native src/zipformer.rs) from files/VietASR_v2/VietASR/. The publisher's own files, which the app downloaded
+ * before, stay in files/VietASR/: used until the further trained model is there, and again with the setting vietAsrV2 off.
  * Word errors on read speech, medical talk and dialects: 6 / 12 / 8%, before that training 8 / 14 / 10%, the built-in
  * Whisper 21 / 39 / 27%.
  *
@@ -24,7 +24,7 @@ import java.util.Locale;
  * It writes capitals only, no punctuation, and numbers as words: {@link #written} makes small letters of them, and the
  * numbers become digits before the translation as those Whisper writes as words do (ViNormalizer).
  */
-final class VietAsr {
+public final class VietAsr {
     static final String TAG = "viet_asr";
     /** setting (on by default): Vietnamese parts are recognised by this model once it is downloaded */
     static final String KEY = "vietAsr";
@@ -40,12 +40,14 @@ final class VietAsr {
      *  Vietnamese accent too. ColabMagi asr/vi_accent.py, 297 such sure Japanese texts (synthetic voices): with TAKE_FROM 10
      *  became Vietnamese, with this 3; of 345 Vietnamese parts of 1 to 4 s, 12 instead of 21 are taken for Japanese */
     static final double TAKE_OVER_SURE = -0.2;
-    /** the version before, and the folder in the zip of the version trained further, which unpacks into DIR_NEW */
-    static final String DIR = "VietASR";
-    static final String DIR_NEW = "VietASR_v2";
-    /** what the names of its files start with (kept from the first version, one download per file) */
-    static final String PREFIX = "VietASR_";
-    static final String[] FILES = {"encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"};
+    /** setting (on by default): the further trained model is used; off: the publisher's own, on a phone that has it */
+    public static final String KEY_V2 = "vietAsrV2";
+    /** when the further trained model writes nothing, it is asked once more with this taken off the score of "nothing": it
+     *  learned to stay silent on sounds without a voice and was then silent on some short replies too. 190 pieces of two
+     *  words cut from read speech, nothing written: the earlier model 16, this one 42, asked again 17; 60 sounds without a
+     *  voice that got a text: 41, 4 and 11. (Taken off for every part, the scores fall and Vietnamese is no longer told
+     *  from Japanese by them.) */
+    private static final float V2_BLANK_LESS = 1.5f;
 
     static final class Result {
         final String text;
@@ -65,7 +67,6 @@ final class VietAsr {
     }
 
     private volatile long handle;
-
     /** the folder it was loaded from */
     final File from;
 
@@ -74,25 +75,13 @@ final class VietAsr {
         this.from = from;
     }
 
+    /** the folder of the model in use */
     static File dir(Context c) {
-        return dir(c.getFilesDir());
-    }
-
-    /** the version trained further once it is complete, else the version before */
-    static File dir(File files) {
-        File v2 = new File(new File(files, DIR_NEW), DIR);
-        return installed(v2) ? v2 : new File(files, DIR);
-    }
-
-    /** whether the model is downloaded (all files, no unpack in progress) */
-    static boolean installed(File d) {
-        if (new File(d, nie.translator.rtranslator.downloader.Downloader.UNPACKING).exists()) return false;
-        for (String f : FILES) if (!new File(d, PREFIX + f).isFile()) return false;
-        return true;
+        return VietAsrFiles.choose(c.getFilesDir(), androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_V2, true));
     }
 
     static boolean enabled(Context c) {
-        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY, true) && installed(dir(c));
+        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY, true) && VietAsrFiles.installed(dir(c));
     }
 
     static boolean firstInDual(Context c) {
@@ -103,15 +92,16 @@ final class VietAsr {
     @Nullable
     static VietAsr load(Context c) {
         long t0 = System.currentTimeMillis(), h = 0;
-        File d = dir(c);
+        File from = dir(c);
+        boolean v2 = from.equals(VietAsrFiles.v2(c.getFilesDir()));
         try {
-            if (nie.translator.rtranslator.tools.NativeLibs.isRust()) h = nativeLoad(d.getPath(), PREFIX);
+            if (nie.translator.rtranslator.tools.NativeLibs.isRust()) h = nativeLoad(from.getPath(), VietAsrFiles.PREFIX, v2 ? V2_BLANK_LESS : 0);
         } catch (UnsatisfiedLinkError e) {
             Log.w(TAG, "not in the native library");
         }
         if (h == 0) { Log.w(TAG, "not loaded"); return null; }
-        Log.i(TAG, "loaded in " + (System.currentTimeMillis() - t0) + " ms, " + (d.getParentFile() != null && DIR_NEW.equals(d.getParentFile().getName()) ? "v2" : "v1"));
-        return new VietAsr(h, d);
+        Log.i(TAG, "loaded " + (v2 ? "v2" : "v1") + " in " + (System.currentTimeMillis() - t0) + " ms");
+        return new VietAsr(h, from);
     }
 
     /** recognises 16 kHz mono audio; null on an error (logged) */
@@ -135,7 +125,7 @@ final class VietAsr {
         handle = 0;
     }
 
-    private static native long nativeLoad(String dir, String prefix);
+    private static native long nativeLoad(String dir, String prefix, float blankLess);
     private static native String nativeTranscribe(long handle, float[] pcm, double[] stats);
     private static native void nativeFree(long handle);
 }

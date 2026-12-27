@@ -1,12 +1,12 @@
 //! Recognises clips with a Zipformer transducer in the app's runtime.
-//! zipformer_check MODEL_DIR LIST.txt [OUT.tsv]   LIST = one raw 16 kHz float32 file per line; OUT = file, text, score, ms, the lone word dropped as a sound
+//! zipformer_check MODEL_DIR LIST.txt [OUT.tsv [PREFIX [BLANK_LESS]]]   PREFIX of the file names; BLANK_LESS as in Zipformer::load; LIST = one raw 16 kHz float32 file per line; OUT = file, text, score, ms, the lone word dropped as a sound
 use rtranslator_native::zipformer::Zipformer;
 use std::io::Write;
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let t = std::time::Instant::now();
-    let z = Zipformer::load(&a[1], "").unwrap();
+    let z = Zipformer::load(&a[1], a.get(4).map_or("", |p| p), a.get(5).map_or(0.0, |v| v.parse().unwrap())).unwrap();
     eprintln!("loaded in {} ms", t.elapsed().as_millis());
     let mut out: Box<dyn Write> = match a.get(3) { Some(p) => Box::new(std::io::BufWriter::new(std::fs::File::create(p).unwrap())), None => Box::new(std::io::stdout()) };
     let (mut n, mut sec, mut ms) = (0, 0.0, [0u64; 3]);
