@@ -37,11 +37,11 @@ fn kana(s: &str, katakana: bool) -> String {
     }).collect()
 }
 
-/// whether the hiragana at `from..to` stands as a word of its own
+/// whether the hiragana at `from..to` stands as a word of its own; えんどう豆 is no 遠藤
 fn alone(text: &[(char, usize)], from: usize, to: usize) -> bool {
     let after: String = text[to..].iter().take(3).map(|x| x.0).collect();
     from.checked_sub(1).is_none_or(|i| BEFORE.contains(text[i].0) || !is_hiragana(text[i].0) && !is_kanji(text[i].0))
-        && (after.chars().next().is_none_or(|c| !is_hiragana(c)) || TITLES.iter().chain(&AFTER).any(|a| after.starts_with(a)))
+        && (after.chars().next().is_none_or(|c| !is_hiragana(c) && c != '豆') || TITLES.iter().chain(&AFTER).any(|a| after.starts_with(a)))
 }
 
 impl MyWords {
@@ -130,6 +130,8 @@ mod tests {
         assert_eq!(after(nishikawa, "", "人にしかわからない", 1, "西川", 6.0), "人にしかわからない");
         assert_eq!(after(nishikawa, "", "君だけにしかわからない", 3, "西川", 6.0), "君だけにしかわからない");
         assert_eq!(after(takahashi, "", "たかはらに言う", 0, "高橋", 6.0), "たかはらに言う");
+        assert_eq!(after("遠藤\tえんどう\n", "", "えんどう豆です", 0, "遠藤", 6.0), "えんどう豆です");
+        assert_eq!(after("遠藤\tえんどう\n", "", "えんどうに言う", 0, "遠藤", 6.0), "遠藤に言う");
     }
 
     #[test]
