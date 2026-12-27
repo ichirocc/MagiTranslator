@@ -30,6 +30,9 @@ const LONGEST_WAIT: f64 = 0.7;
 /// Slower than this (time for the time of the sound): the work cannot be done while the person speaks.
 const TOO_SLOW: f64 = 0.8;
 
+/// The most sound worked on in one go while the person speaks (1 s; it is handed over every 0.5 s).
+const AT_ONCE: usize = 16000;
+
 /// What the recognizer should hear.
 pub enum Heard {
     /// The sound as it came.
@@ -208,6 +211,13 @@ pub struct Ear {
     pace: f64,
 }
 
+/// How far one [`Ear::feed`] goes in the recording so far: AT_ONCE further than the last one. A recording that began in a
+/// quiet place and turned noisy is caught up with over several of them: in one go, the end of it would wait for all.
+fn next_end(s: &Stream, pcm: &[f32]) -> usize {
+    let done = s.find(pcm).map_or(0, |at| (s.frames * HOP).saturating_sub(at));
+    pcm.len().min(done + AT_ONCE)
+}
+
 impl Ear {
     pub fn load(file: &[u8]) -> Result<Ear, String> {
         let denoiser = Denoiser::load(file)?;
@@ -237,7 +247,8 @@ impl Ear {
     pub fn feed(&mut self, pcm: &[f32]) -> Result<bool, String> {
         if pcm.len() < HOP || !noisy(pcm) { return Ok(true); }
         let mut s = self.stream(pcm);
-        self.timed(&mut s, pcm)?;
+        let upto = next_end(&s, pcm);
+        self.timed(&mut s, &pcm[..upto])?;
         self.streams.push(s);
         Ok(self.pace < TOO_SLOW)
     }
@@ -268,6 +279,21 @@ mod tests {
         assert_eq!(s.forget(1000), 960);
         assert_eq!((s.find(&x[1000..]), s.frames, s.out.len()), (Some(40), 44, x.len() - 960));
         assert_eq!(s.waiting(), 0);
+    }
+
+    #[test]
+    fn a_long_recording_is_caught_up_with_in_steps() {
+        let x: Vec<f32> = (0..16000 * 5).map(|i| (i as f32 * 0.37).sin()).collect();
+        let mut s = Stream::default();
+        let mut ends = Vec::new();
+        for _ in 0..6 {
+            let end = next_end(&s, &x);
+            s = Stream { raw: x[..end].to_vec(), frames: end / HOP, ..Stream::default() };
+            ends.push(end / 16000);
+        }
+        assert_eq!(ends, [1, 2, 3, 4, 5, 5]);
+        assert_eq!(next_end(&s, &x[16000..]), 64000);   // a later part of the same recording
+        assert_eq!(next_end(&s, &[0.5; 40000]), 16000);   // another recording
     }
 
     /// a steady hum with a louder tone every second
