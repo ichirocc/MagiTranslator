@@ -604,6 +604,14 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         if (row != null && activity != null) row.setVisible(vietnameseChosen(activity.getSharedPreferences("default", android.content.Context.MODE_PRIVATE)));
     }
 
+    /** the choice between the two Vietnamese speech models: only on a phone that has both */
+    private void showVietnameseModelRow() {
+        Preference row = rowOf(nie.translator.rtranslator.voice_translation.neural_networks.voice.VietAsr.KEY_V2);
+        if (row != null && activity != null) {
+            row.setVisible(nie.translator.rtranslator.voice_translation.neural_networks.voice.VietAsrFiles.both(activity.getFilesDir()));
+        }
+    }
+
     //the user's own language is chosen on this same screen: the Vietnamese row follows it at once (a field: the
     //preferences keep only a weak reference to their listeners)
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener languageListener = (sp, key) -> {
@@ -683,6 +691,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         if (activity != null && activity.getSupportActionBar() != null) activity.getSupportActionBar().setTitle(titleOf(screen()));
         if (activity != null) {
             showVietnameseRow();
+            showVietnameseModelRow();
             activity.getSharedPreferences("default", android.content.Context.MODE_PRIVATE).registerOnSharedPreferenceChangeListener(languageListener);
         }
         showPersonalModelRow();
@@ -774,6 +783,8 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                         //a PLaMo LoRA adapter trained on the user's own dictionary (tools/llama/finetune): device-only
                         long bytes = nie.translator.rtranslator.plamo.PlamoModels.importAdapter(in, a.getFilesDir());
                         message = a.getString(R.string.plamo_adapter_imported, bytes / (1024 * 1024));
+                    } else if (askAddOrReplace(a, in, dir)) {
+                        return;   //the word table over a stored one: the dialog asks whether to add or to replace
                     } else {
                         nie.translator.rtranslator.jane.UserDictionary.Parsed p = nie.translator.rtranslator.jane.UserDictionary.importStream(in, dir);
                         message = a.getString(R.string.user_dictionary_import_result, p.kind.header, p.accepted(), p.rejected, p.duplicates);
@@ -790,6 +801,73 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                         if (isAdded()) showPersonalModelRow();
                         new AlertDialog.Builder(a).setMessage(shown).setPositiveButton(android.R.string.ok, null).show();
                     }
+                });
+            }
+        }.start();
+    }
+
+    /**
+     * A word table (my-words) picked while the stored one has rows: shows how many words are new and which are there with
+     * another reading or translation, and lets the user add the new words (keeping every stored row) or replace the table
+     * as before. @return false (the stream is reset) for any other file or an empty stored table
+     */
+    private boolean askAddOrReplace(final SettingsActivity a, java.io.InputStream in, final java.io.File dir) throws java.io.IOException {
+        in.mark(nie.translator.rtranslator.jane.UserDictionary.MAX_BYTES + 1);
+        java.io.BufferedReader first = new java.io.BufferedReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8), 256);
+        boolean words = nie.translator.rtranslator.jane.UserDictionary.kindOf(first.readLine()) == nie.translator.rtranslator.jane.UserDictionary.Kind.MY_WORDS;
+        in.reset();
+        if (!words) return false;
+        final java.util.List<nie.translator.rtranslator.jane.UserGlossary.Row> stored = nie.translator.rtranslator.jane.UserGlossary.stored(dir);
+        if (stored.isEmpty()) return false;
+        java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+        byte[] b = new byte[16384];
+        int n;
+        while ((n = in.read(b)) > 0) {
+            buf.write(b, 0, n);
+            if (buf.size() > nie.translator.rtranslator.jane.UserDictionary.MAX_BYTES) throw new IllegalArgumentException("dictionary file too large");
+        }
+        final byte[] data = buf.toByteArray();
+        nie.translator.rtranslator.jane.UserGlossary.Merge m = nie.translator.rtranslator.jane.UserGlossary.merge(stored,
+                nie.translator.rtranslator.jane.UserGlossary.parse(new java.io.StringReader(new String(data, java.nio.charset.StandardCharsets.UTF_8))));
+        StringBuilder diff = new StringBuilder();
+        for (int i = 0; i < m.differing.size() && i < 10; i++) diff.append(i == 0 ? "" : "、").append(m.differing.get(i));
+        if (m.differing.size() > 10) diff.append(" ほか");
+        final String question = a.getString(R.string.my_words_import_question, stored.size(), m.added, m.same, m.differing.size())
+                + (m.differing.isEmpty() ? "" : "\n" + a.getString(R.string.my_words_import_differing, diff.toString()));
+        a.runOnUiThread(() -> {
+            if (a.isFinishing() || a.isDestroyed()) return;
+            new AlertDialog.Builder(a)
+                    .setTitle(R.string.my_words_import_title)
+                    .setMessage(question)
+                    .setPositiveButton(R.string.my_words_import_add, (d, w) -> storeWordTable(a, dir, data, true))
+                    .setNeutralButton(R.string.my_words_import_replace, (d, w) -> storeWordTable(a, dir, data, false))
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show();
+        });
+        return true;
+    }
+
+    private void storeWordTable(final SettingsActivity a, final java.io.File dir, final byte[] data, final boolean add) {
+        new Thread("my-words-import") {
+            @Override
+            public void run() {
+                String message;
+                try {
+                    if (add) {
+                        nie.translator.rtranslator.jane.UserGlossary.Merge m = nie.translator.rtranslator.jane.UserGlossary.add(dir,
+                                new java.io.StringReader(new String(data, java.nio.charset.StandardCharsets.UTF_8)));
+                        message = a.getString(R.string.my_words_import_added, m.added, m.table.size());
+                    } else {
+                        nie.translator.rtranslator.jane.UserDictionary.Parsed p = nie.translator.rtranslator.jane.UserDictionary.importStream(new java.io.ByteArrayInputStream(data), dir);
+                        message = a.getString(R.string.user_dictionary_import_result, p.kind.header, p.accepted(), p.rejected, p.duplicates);
+                    }
+                } catch (java.io.IOException | IllegalArgumentException e) {
+                    message = a.getString(R.string.user_dictionary_import_failed);
+                }
+                final String shown = message;
+                a.runOnUiThread(() -> {
+                    if (a.isFinishing() || a.isDestroyed()) return;
+                    new AlertDialog.Builder(a).setMessage(shown).setPositiveButton(android.R.string.ok, null).show();
                 });
             }
         }.start();

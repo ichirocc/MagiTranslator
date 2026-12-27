@@ -30,6 +30,8 @@ pub struct Zipformer {
     pub decoder: Session,
     pub joiner: Session,
     pub vocab: Vec<String>,
+    /// when nothing was written: decoded once more with this taken off the score of "nothing" (blank); 0: not done
+    blank_less: f32,
     fbank: Fbank,
 }
 
@@ -152,7 +154,7 @@ impl Fbank {
 
 impl Zipformer {
     /// `prefix`: what the names of the four files in `dir` start with (VietASR_encoder.int8.onnx: "VietASR_")
-    pub fn load(dir: &str, prefix: &str) -> Result<Zipformer, String> {
+    pub fn load(dir: &str, prefix: &str, blank_less: f32) -> Result<Zipformer, String> {
         let path = |f: &str| std::path::Path::new(dir).join(format!("{prefix}{f}")).to_string_lossy().into_owned();
         let tokens = std::fs::read_to_string(path("tokens.txt")).map_err(|e| format!("tokens.txt: {e}"))?;
         let mut vocab = Vec::new();
@@ -166,6 +168,7 @@ impl Zipformer {
             decoder: Session::load_with_level(&path("decoder.int8.onnx"), 1)?,
             joiner: Session::load_with_level(&path("joiner.int8.onnx"), 1)?,
             vocab,
+            blank_less,
             fbank: Fbank::new(HIGH),
         })
     }
@@ -182,13 +185,9 @@ impl Zipformer {
 
     fn one(s: &Session, inp: HashMap<String, Tensor>) -> Result<Tensor, String> { s.run(inp)?.into_iter().next().ok_or_else(|| "no output".into()) }
 
-    pub fn transcribe(&self, pcm: &[f32]) -> Result<Output, String> {
-        let t0 = std::time::Instant::now();
-        let (feats, frames) = self.features(pcm);
-        if frames < LEAST_FRAMES { return Ok(Output::default()); }
-        let t1 = std::time::Instant::now();
-        let (enc, d) = self.encode(feats, frames)?;
-        let t2 = std::time::Instant::now();
+    /// Greedy decoding of the encoder output with `less` taken off the score of blank: the text, the sum of the log
+    /// probabilities of its tokens and their number.
+    fn decode(&self, enc: &[f32], d: usize, less: f32) -> Result<(String, f64, usize), String> {
         let predict = |a: i64, b: i64| Self::one(&self.decoder, HashMap::from([("y".to_string(), Tensor::i64(vec![1, 2], vec![a, b]))]));
         let mut last = [-1, BLANK as i64]; // nothing written yet (the decoder reads -1 as "no token")
         let mut pred = predict(last[0], last[1])?;
@@ -196,8 +195,8 @@ impl Zipformer {
         for frame in enc.chunks_exact(d) {
             let y = Self::one(&self.joiner, HashMap::from([("encoder_out".to_string(), Tensor::f32(vec![1, d], frame.to_vec())), ("decoder_out".to_string(), pred.clone())]))?;
             let y = y.as_f32()?;
-            let mut k = 0;
-            for i in 1..y.len() { if y[i] > y[k] { k = i; } }
+            let (mut k, mut top) = (BLANK, y[BLANK] - less);
+            for i in 1..y.len() { if y[i] > top { (k, top) = (i, y[i]); } }
             if k == BLANK || k == UNKNOWN { continue; }
             sum -= y.iter().map(|&v| ((v - y[k]) as f64).exp()).sum::<f64>().ln();
             tokens += 1;
@@ -205,7 +204,18 @@ impl Zipformer {
             last = [last[1], k as i64];
             pred = predict(last[0], last[1])?;
         }
-        let mut text = text.replace('\u{2581}', " ").trim().to_string();
+        Ok((text.replace('\u{2581}', " ").trim().to_string(), sum, tokens))
+    }
+
+    pub fn transcribe(&self, pcm: &[f32]) -> Result<Output, String> {
+        let t0 = std::time::Instant::now();
+        let (feats, frames) = self.features(pcm);
+        if frames < LEAST_FRAMES { return Ok(Output::default()); }
+        let t1 = std::time::Instant::now();
+        let (enc, d) = self.encode(feats, frames)?;
+        let t2 = std::time::Instant::now();
+        let (mut text, mut sum, mut tokens) = self.decode(&enc, d, 0.0)?;
+        if tokens == 0 && self.blank_less > 0.0 { (text, sum, tokens) = self.decode(&enc, d, self.blank_less)?; }
         let sound = (SOUND_WORDS.contains(&text.to_lowercase().as_str()) && voice(pcm) < 0.0).then(|| std::mem::take(&mut text));
         let ms = |a: std::time::Instant, b: std::time::Instant| (b - a).as_millis() as u64;
         Ok(Output { text, sound, log_prob: if tokens == 0 { 0.0 } else { sum / tokens as f64 }, tokens,
