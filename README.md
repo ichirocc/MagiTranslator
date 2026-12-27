@@ -27,7 +27,7 @@
 3. 設定 → モデル管理 で、上の表のモデルをダウンロードする。PLaMo は、使用条件（PLaMo コミュニティライセンス）に同意してからダウンロードする
 
 モデルは、このリポジトリのリリース [`models-v1`](https://github.com/ichirocc/MagiTranslator/releases/tag/models-v1) からダウンロードします。
-次のものだけは、公開元の決まった版を直接ダウンロードします：PLaMo（Hugging Face）、日本語・ネパール語・ベトナム語の聞き取り（ColabMagi のリリース、[日本語](https://github.com/ichirocc/ColabMagi/releases/tag/parakeet-ja-v5)・[ネパール語](https://github.com/ichirocc/ColabMagi/releases/tag/parakeet-ne-v2)・[ベトナム語](https://github.com/ichirocc/ColabMagi/releases/tag/vietasr-v2)）、話す人の声の聞き分け（[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models) のリリース。お試しの設定を使うときだけ）。
+次のものだけは、公開元の決まった版を直接ダウンロードします：PLaMo とベトナム語の聞き取りの前の版 VietASR（Hugging Face）、日本語・ネパール語・ベトナム語の聞き取り（ColabMagi のリリース、[日本語](https://github.com/ichirocc/ColabMagi/releases/tag/parakeet-ja-v5)・[ネパール語](https://github.com/ichirocc/ColabMagi/releases/tag/parakeet-ne-v2)・[ベトナム語](https://github.com/ichirocc/ColabMagi/releases/tag/vietasr-v2)）、話す人の声の聞き分け（[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-models) のリリース。お試しの設定を使うときだけ）。
 ダウンロードしたファイルは SHA-256 を照合し、違っていれば使いません（[models/](models/)）。
 パソコンからモデルを入れる（サイドロード）方法は、現在の版では使えません（[Sideloading.md](Sideloading.md)）。
 
