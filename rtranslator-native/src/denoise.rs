@@ -20,6 +20,17 @@ const PIECE: usize = 1600;
 const NOISY_DB: f64 = 25.0;
 /// The loudest pieces lose more than this when the noise is taken out: there was no voice.
 const NO_VOICE_DB: f64 = -20.0;
+/// A sample this loud is at the top of the recording: the voice was cut off there.
+const LIMIT: f32 = 0.99;
+/// This share of the samples at the top: a voice too loud for the microphone. The network takes such a voice for no
+/// voice (ColabMagi asr/noise_clip.py: public voices raised 18 dB and cut, 60 of 550 lost; 0 of 1,040 noisy, noise-only
+/// or quiet recordings reach it).
+const CLIPPED_SHARE: f64 = 0.01;
+/// Cut-off runs longer than this are left as they are, and so many good samples on each side draw the curve.
+const LONGEST_CUT: usize = 40;
+const SIDE: usize = 4;
+/// The repaired sound is brought down to this when it goes above it.
+const REPAIRED_PEAK: f32 = 0.95;
 /// Start values of the network's running averages, from the file's metadata: (first, last, how many).
 const START: [(f32, f32, usize); 2] = [(-60.0, -90.0, 32), (1e-3, 1e-4, 96)];
 
@@ -41,6 +52,8 @@ pub enum Heard {
     Mixed(Vec<f32>),
     /// Nobody speaks.
     NoVoice,
+    /// The voice was too loud and cut off: the cut tops drawn again, no noise taken out.
+    Repaired(Vec<f32>),
 }
 
 pub struct Denoiser {
@@ -99,6 +112,63 @@ fn loudest(pieces: &[f64]) -> f64 { mean(&pieces[pieces.len() - (pieces.len() / 
 pub fn noisy(x: &[f32]) -> bool {
     let p = pieces(x);
     10.0 * (loudest(&p) / mean(&p[..(p.len() / 10).max(1)])).log10() < NOISY_DB
+}
+
+/// Whether the voice was too loud for the microphone and was cut off.
+pub fn clipped(x: &[f32]) -> bool {
+    !x.is_empty() && x.iter().filter(|v| v.abs() >= LIMIT).count() as f64 >= CLIPPED_SHARE * x.len() as f64
+}
+
+/// Each run of cut-off samples drawn again with the cubic that fits the good samples on both sides best, then the whole
+/// brought down below REPAIRED_PEAK. A drawn sample keeps the sign of the cut and lies between 1 and 4 times the top.
+pub fn repair_clipped(x: &[f32]) -> Vec<f32> {
+    let bad: Vec<bool> = x.iter().map(|v| v.abs() >= LIMIT).collect();
+    let mut y = x.to_vec();
+    let mut a = 0;
+    while a < x.len() {
+        if !bad[a] { a += 1; continue; }
+        let mut b = a;
+        while b < x.len() && bad[b] { b += 1; }
+        let around: Vec<usize> = (a.saturating_sub(SIDE)..a).chain(b..(b + SIDE).min(x.len())).filter(|&k| !bad[k]).collect();
+        if around.len() >= 4 && b - a <= LONGEST_CUT {
+            if let Some(c) = cubic(&around.iter().map(|&k| (k as f64 - a as f64, x[k] as f64)).collect::<Vec<_>>()) {
+                let sign = x[a].signum();
+                for k in a..b {
+                    let t = (k - a) as f64;
+                    let v = ((c[0] * t + c[1]) * t + c[2]) * t + c[3];
+                    if v.signum() as f32 == sign { y[k] = sign * (v.abs() as f32).clamp(1.0, 4.0); }
+                }
+            }
+        }
+        a = b;
+    }
+    let peak = y.iter().fold(0f32, |m, v| m.max(v.abs()));
+    if peak > REPAIRED_PEAK { for v in &mut y { *v *= REPAIRED_PEAK / peak; } }
+    y
+}
+
+/// The cubic c0 t^3 + c1 t^2 + c2 t + c3 nearest to the points (least squares); None when they do not fix one.
+fn cubic(p: &[(f64, f64)]) -> Option<[f64; 4]> {
+    let mut m = [[0f64; 5]; 4];
+    for &(t, v) in p {
+        let pow = [t * t * t, t * t, t, 1.0];
+        for i in 0..4 {
+            for j in 0..4 { m[i][j] += pow[i] * pow[j]; }
+            m[i][4] += pow[i] * v;
+        }
+    }
+    for i in 0..4 {
+        let r = (i..4).max_by(|&a, &b| m[a][i].abs().total_cmp(&m[b][i].abs()))?;
+        m.swap(i, r);
+        if m[i][i].abs() < 1e-9 { return None; }
+        for k in 0..4 {
+            if k != i {
+                let f = m[k][i] / m[i][i];
+                for j in i..5 { m[k][j] -= f * m[i][j]; }
+            }
+        }
+    }
+    Some([m[0][4] / m[0][0], m[1][4] / m[1][1], m[2][4] / m[2][2], m[3][4] / m[3][3]])
 }
 
 impl Denoiser {
@@ -194,6 +264,7 @@ impl Denoiser {
     }
 
     pub fn heard(&self, s: &mut Stream, pcm: &[f32]) -> Result<Heard, String> {
+        if clipped(pcm) { return Ok(Heard::Repaired(repair_clipped(pcm))); }
         if pcm.is_empty() || !noisy(pcm) { return Ok(Heard::Raw); }
         let clean = self.clean(s, pcm)?;
         if 10.0 * (loudest(&pieces(&clean)) / loudest(&pieces(pcm))).log10() < NO_VOICE_DB { return Ok(Heard::NoVoice); }
@@ -245,7 +316,7 @@ impl Ear {
 
     /// The recording so far, while the person speaks. False: this phone is too slow for it.
     pub fn feed(&mut self, pcm: &[f32]) -> Result<bool, String> {
-        if pcm.len() < HOP || !noisy(pcm) { return Ok(true); }
+        if pcm.len() < HOP || clipped(pcm) || !noisy(pcm) { return Ok(true); }
         let mut s = self.stream(pcm);
         let upto = next_end(&s, pcm);
         self.timed(&mut s, &pcm[..upto])?;
@@ -255,6 +326,7 @@ impl Ear {
 
     /// What the recognizer should hear of the whole recording; the raw sound when the rest would take too long.
     pub fn heard(&mut self, pcm: &[f32]) -> Result<Heard, String> {
+        if clipped(pcm) { return Ok(Heard::Repaired(repair_clipped(pcm))); }
         if pcm.len() < HOP || !noisy(pcm) { return Ok(Heard::Raw); }
         let mut s = self.stream(pcm);
         let left = s.find(pcm).map_or(pcm.len(), |at| (at + pcm.len()).saturating_sub(s.frames * HOP)) + LATE + HOP;
@@ -299,6 +371,28 @@ mod tests {
     /// a steady hum with a louder tone every second
     fn sound(hum: f32) -> Vec<f32> {
         (0..48000).map(|i| (i as f32 * 0.9).sin() * hum + if i % 16000 < 4800 { (i as f32 * 0.2).sin() * 0.2 } else { 0.0 }).collect()
+    }
+
+    #[test]
+    fn a_cut_off_voice_is_drawn_again() {
+        let wave: Vec<f32> = (0..16000).map(|i| (i as f32 / 7.0).sin() * 1.5).collect();
+        let cut: Vec<f32> = wave.iter().map(|v| v.clamp(-1.0, 1.0)).collect();
+        assert!(clipped(&cut) && !clipped(&sound(0.05)) && !clipped(&[]));
+        let y = repair_clipped(&cut);
+        let peak = y.iter().fold(0f32, |m, v| m.max(v.abs()));
+        assert!((peak - REPAIRED_PEAK).abs() < 1e-6);
+        // nearer the whole wave than the cut one, at the same scale
+        let off = |z: &[f32]| z.iter().zip(&wave).map(|(a, b)| (a / REPAIRED_PEAK * 1.5 - b).powi(2)).sum::<f32>();
+        let cut_scaled: Vec<f32> = cut.iter().map(|v| v * REPAIRED_PEAK / 1.5).collect();
+        assert!(off(&y) < off(&cut_scaled) / 20.0, "{} {}", off(&y), off(&cut_scaled));
+    }
+
+    #[test]
+    fn the_cubic_goes_through_four_points() {
+        let c = cubic(&[(-2.0, -1.0), (-1.0, 2.0), (3.0, 0.5), (4.0, 7.0)]).unwrap();
+        for &(t, v) in &[(-2.0, -1.0), (-1.0, 2.0), (3.0, 0.5), (4.0, 7.0)] {
+            assert!((((c[0] * t + c[1]) * t + c[2]) * t + c[3] - v).abs() < 1e-9);
+        }
     }
 
     #[test]

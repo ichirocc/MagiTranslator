@@ -49,7 +49,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     let null = std::ptr::null_mut();
     let Some(x) = samples(&env, &pcm) else { return null };
     let y = match with(handle, |e| e.heard(&x)) {
-        Some(Heard::Mixed(y)) => y,
+        Some(Heard::Mixed(y)) | Some(Heard::Repaired(y)) => y,
         Some(Heard::NoVoice) => Vec::new(),
         Some(Heard::Raw) | None => return null,
     };
