@@ -165,6 +165,7 @@ public class FixedExpressionsTest {
                 {"vi", "とろみをつけてから、お茶を飲ませてください。", "飲ませて=cho bác ấy uống とろみをつけ=pha chất làm đặc"}, {"vi", "とろみをつけてください。", ""},
                 {"vi", "食後三十分は、体を起こしておいてください。", "体を起こして=giữ tư thế ngồi thẳng"}, {"vi", "体を起こしてください。", ""},
                 {"vi", "転びそうになったら、支えてください。", "支えて=đỡ"}, {"ne", "倒れそうになったら支えてください。", "支えて=समातेर अड्याइदिनु"},
+                {"ne", "吐いたものは拭いてください。", "吐いたもの=बान्ता"}, {"vi", "かいせんの疑いがあります。", "かいせん=bệnh ghẻ"}, {"vi", "熱がある人は、ほかの人と部屋を分けてください。", "部屋を分けて=cho ở phòng riêng"},
                 {"vi", "横で支えてください。", ""}, {"ne", "家族を支えてください。", ""},
         }) eq(hints("ja", p[0], p[1]), p[2], "a safety step " + p[1]);
         for (String[] p : new String[][]{
@@ -187,6 +188,7 @@ public class FixedExpressionsTest {
                 {"ne", "अक्सिजन बन्द नगर्नुस्।", "बन्द=止める"}, {"ne", "ढोका बन्द नगर्नुस्।", ""}, {"ne", "पट्टी फुकाल्न हुन्छ?", "पट्टी=包帯"},
                 {"vi", "Nghiền thuốc này cho bà uống được không?", "Nghiền thuốc này=薬を砕いて"}, {"vi", "Không được nghiền thuốc này.", ""},
                 {"vi", "Cho bà tự đi lại được không?", "tự đi lại=一人で歩かせる"}, {"vi", "Đừng để giường cao rồi bỏ đi.", "bỏ đi=そばを離れる"}, {"vi", "Cái này cũ rồi bỏ đi được không?", ""},
+                {"vi", "Đừng pha thuốc tẩy với nước rửa khác.", "thuốc tẩy=漂白剤 pha=混ぜる"}, {"vi", "Đừng pha trà với sữa.", ""}, {"vi", "Bà bị tiêu chảy, phải cách ly.", "phải cách ly=隔離しなければなりません"},
         }) eq(hints(p[0], "ja", p[1]), p[2], "a report " + p[1]);
     }
 
