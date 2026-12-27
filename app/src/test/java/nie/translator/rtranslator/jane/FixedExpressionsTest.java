@@ -129,6 +129,21 @@ public class FixedExpressionsTest {
         }) eq(hints(p[0], p[1], p[2]), p[3], "shared " + p[0] + ">" + p[1] + " " + p[2]);
     }
 
+    /** shifts, leave and gloves (2026-12-27) */
+    private static void shifts() {
+        for (String[] p : new String[][]{
+                {"ja", "vi", "遅れるときは、必ず電話してください。", "遅れる=bị trễ"}, {"ja", "vi", "電車が遅れることがあります。", ""},
+                {"ja", "vi", "明日の早番を代わってもらえませんか。", "代わってもらえませんか=làm thay tôi được không"},
+                {"ja", "ne", "手袋は1人ごとに替えてください。", "1人ごとに替=एक जनाको काम सकिएपछि हरेक पटक फेर"}, {"ja", "ne", "1人ごとに名前を呼びます。", ""},
+                {"ja", "ne", "消毒液が切れています。", "消毒液=कीटाणुनाशक झोल"},
+                {"ja", "ne", "給料日は25日ですが、今月は金曜に入ります。", "入ります=खातामा आउँछ"}, {"ja", "ne", "お風呂は金曜に入ります。", ""}, {"ja", "vi", "お風呂は金曜に入ります。", ""},
+                {"ja", "vi", "給料日は25日ですが、今月は金曜に入ります。", "入ります=được trả"},
+                {"ne", "ja", "बस छुटेकोले दश मिनेट ढिलो हुन्छ।", "दश मिनेट ढिलो=10分遅れ"}, {"ne", "ja", "दश मिनेट पर्खनुहोस्।", ""},
+                {"vi", "ja", "Không phải tại em đâu.", "tại em=私のせい"}, {"vi", "ja", "Chị để ở tại em.", ""},
+                {"vi", "ja", "Hết giờ rồi.", ""}, {"vi", "ja", "Hết tã rồi, lấy ở đâu ạ?", "Hết=もうない"}
+        }) eq(hints(p[0], p[1], p[2]), p[3], "shifts " + p[1] + " " + p[2]);
+    }
+
     /** the handover, into Japanese (2026-12-27) */
     private static void handoverToJapanese() {
         for (String[] p : new String[][]{
@@ -1875,6 +1890,7 @@ public class FixedExpressionsTest {
         complaints();
         handover();
         handoverToJapanese();
+        shifts();
         datesAndSymptoms();
         roundAndNotYet();
         // --- end of the survey ---
