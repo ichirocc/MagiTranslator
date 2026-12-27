@@ -79,7 +79,7 @@ public class HintWordsTest {
             // a time word in front is another word, 椅子 in 車椅子 is not a word of its own
             {"ja", "ne", "明日兄が来ます。", "兄=दाजु"},
             {"ja", "ne", "曾祖母の話です。", ""},
-            {"ja", "ne", "ボーナスが出ました。フォークリフトの免許です。", ""},
+            {"ja", "ne", "ボーナスが出ました。フォークリフトの免許です。", "フォークリフト=फोर्कलिफ्ट"},
             // one kanji with さん is a name
             {"ja", "ne", "桃さんが桃を食べました。", "桃=आरु"},
             {"ja", "ne", "アリさんの部屋にアリがいます。", "アリ=कमिला"},
