@@ -33,7 +33,7 @@ public final class FlagDefaults {
             //magi.414: on by default (the owner's instruction); the button sets them back to on
             "instantRow", "instantRowText",
             //12-25 settings review: the switches of the trial screen (preferences_trials.xml)
-            "micBeamform", "gateDenoised", "parakeetCtcCheck", "ctcDigitFill", "ctcOneCharTail", "countingFix",
+            "micBeamform", "tvSkip", "gateDenoised", "parakeetCtcCheck", "ctcDigitFill", "ctcOneCharTail", "countingFix",
             "parakeetValidLength", "capPartJoin", "speakerSplit", "speculateAsr", "endAtSentence", "latencyGuards", "dualGuard", "asrContextTerms",
             "asrTopicTerms", "voiceQueueDropStale",
             "numberRepair", "jaBelowZero", "plamoBusyNoExamples", "plamoBusyLastTurn", "plamoShortHistory",
