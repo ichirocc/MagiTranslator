@@ -144,6 +144,22 @@ public class FixedExpressionsTest {
         }) eq(hints(p[0], p[1], p[2]), p[3], "shifts " + p[1] + " " + p[2]);
     }
 
+    /** emergencies and calls to the family, into Japanese (2026-12-27) */
+    private static void emergencies() {
+        for (String[] p : new String[][]{
+                {"ne", "सास फेरिरहनुभएको छैन।", "सास फेरिरहनुभएको छैन=息をしていません"}, {"ne", "हजुरआमाले सास लिइरहनुभएको छैन।", "सास लिइरहनुभएको छैन=息をしていません"},
+                {"ne", "सास राम्रोसँग फेरिरहनुभएको छैन।", ""}, {"ne", "राम्ररी सास फेरिरहनुभएको छैन।", "राम्ररी सास फेरिरहनुभएको छैन=息がうまくできていません"},
+                {"ne", "उहाँको बोली अचानक लर्बरिएको छ।", "बोली अचानक लर्बरिएको=ろれつが回らない"}, {"vi", "Đến nhanh lên, ông bị hóc rồi!", "bị hóc=のどに詰まった Đến nhanh lên=早く来てください"},
+                {"ne", "बोली लर्बरिएको छ।", "बोली लर्बरिएको=ろれつが回らない"}, {"ne", "नाडी पनि छैन।", "नाडी=脈"},
+                {"vi", "Em không bắt được mạch.", "không bắt được mạch=脈が触れません"}, {"vi", "Không sờ thấy mạch.", "Không sờ thấy mạch=脈が触れません"},
+                {"vi", "Đừng xê dịch bà.", "xê dịch=動かす"}, {"vi", "Đừng di chuyển bà.", "di chuyển=動かす"}, {"vi", "Đừng di chuyển xe.", ""},
+                {"vi", "Ông ngã rồi, đến nhanh lên!", "đến nhanh lên=早く来てください"}, {"vi", "Anh ấy đến nhanh lên được không?", ""},
+                {"vi", "Có mỗi mình em, ai đến giúp với.", "mỗi mình em=私一人だけ"}, {"vi", "Bà co giật rồi.", "co giật=けいれんを起こす"},
+        }) eq(hints(p[0], "ja", p[1]), p[2], "emergency " + p[1]);
+        eq(SourceWords.vi("Bảo con trai ông đến bệnh viện nhé."), "Hãy nói với con trai ông là đến bệnh viện nhé.", "tell the son");
+        eq(SourceWords.vi("Bà bảo con trai ông đến rồi."), "Bà bảo con trai ông đến rồi.", "she said");
+    }
+
     /** the handover, into Japanese (2026-12-27) */
     private static void handoverToJapanese() {
         for (String[] p : new String[][]{
@@ -1928,6 +1944,7 @@ public class FixedExpressionsTest {
         handover();
         handoverToJapanese();
         shifts();
+        emergencies();
         datesAndSymptoms();
         roundAndNotYet();
         // --- end of the survey ---

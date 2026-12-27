@@ -296,6 +296,8 @@ final class SourceWords {
     /** what one does not do, there being no reason or no means for it (magi.532) */
     private static final String NO_USE = "((?:ăn|uống|ngủ|nghỉ|nằm|tiêm|khám|đi)" + W + "(?: (?!(?:không|chưa|đâu|sao|đi|nhé|nha|với|ạ|thôi|rồi)" + W + ")[\\p{L}\\p{M}\\d]+){0,4})(?=(?: ạ)?" + CLOSE + ")";
     private static final Object[][] VI = {
+            // bảo con trai ông đến bệnh viện nhé: tell his son to come; read as "take his son there", "the daughter is coming"
+            {words(OPEN + "bảo ((?:con trai|con gái|chồng|vợ|người nhà|gia đình)(?: (?:ông|bà|bác|cụ|cô|chú|anh|chị))?) (?=(?:đến|gọi|về|mang|đem|vào|ra|ký)(?!\\p{L}))"), "Hãy nói với $1 là "},
             // hết hồn, hú hồn: startled, a narrow escape; read as "wonderful", "I am out of breath"
             {words("(?<=(?<!\\p{L})làm )(tôi|em|tớ|mình|cháu|con) (?:hết hồn|giật cả mình)(?: luôn)?" + W), "$1 giật mình"},
             {words(B + "(?<!sợ )hết (?:cả )?hồn(?: (?:luôn|à|hà|vậy))?" + W + "(?! (?:nhiên|sức))"), "giật cả mình"},
