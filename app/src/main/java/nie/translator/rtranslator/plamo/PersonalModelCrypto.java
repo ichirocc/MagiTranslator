@@ -60,6 +60,8 @@ public final class PersonalModelCrypto {
                     "29631328", "0d169aaf274052cca1e9a04c8d4c0732cdf05cdec3f214056ea50aaf7c5b78ab"},
             {"20261226-1", "29631356", "c2924d15d66db359a2bfaaf030568beac05af52094d6c34c641face3b8d705a1",
                     "29631328", "54f860317277059b4638d83dd1392eb632c5f6e7499108c18975f684dea8a857"},
+            {"20261226-2", "29631356", "9107a5740eb8262767dd6ab35c2e3195a2a97cdea7bbc5d762bb4678166b6ccc",
+                    "29631328", "54f860317277059b4638d83dd1392eb632c5f6e7499108c18975f684dea8a857"},
     };
 
     static String[] known(String version) {

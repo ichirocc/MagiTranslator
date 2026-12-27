@@ -74,11 +74,20 @@ public class PersonalModelCryptoTest {
         check(PersonalModelCrypto.isEncryptedName("A.GGUF.ENC") && !PersonalModelCrypto.isEncryptedName("a.gguf"), "encrypted name");
         check(PersonalModelCrypto.known("20261224-1") != null && PersonalModelCrypto.known(v) == null, "known table");
         check(PersonalModelCrypto.known("20261226-1") != null, "the release of 12-26 is known");
+        // the files in the repository go into the APK as they are: a row that does not fit would refuse them on the phone
+        File[] shipped = new File("models/personal-enc").listFiles((dir, f) -> PersonalModelCrypto.isEncryptedName(f));
+        if (shipped != null) for (File f : shipped) {
+            String[] k = PersonalModelCrypto.known(PersonalModelCrypto.versionFromName(f.getName()));
+            byte[] all = Files.readAllBytes(f.toPath());
+            check(k != null && Long.parseLong(k[1]) == all.length && k[2].equals(String.format("%064x", new java.math.BigInteger(1,
+                    java.security.MessageDigest.getInstance("SHA-256").digest(all)))), "the model in the app is the known one: " + f.getName());
+        }
         java.util.Set<String> seen = new java.util.HashSet<>();
         for (String[] k : PersonalModelCrypto.KNOWN) {
             check(k.length == 5 && k[2].matches("[0-9a-f]{64}") && k[4].matches("[0-9a-f]{64}"), "known " + k[0] + ": two SHA-256");
             check(Long.parseLong(k[1]) == Long.parseLong(k[3]) + PersonalModelCrypto.NONCE + PersonalModelCrypto.TAG, "known " + k[0] + ": the .enc is the file with its nonce and tag");
-            check(seen.add(k[0]) && seen.add(k[2]) && seen.add(k[4]), "known " + k[0] + ": stands once");
+            // the plaintext may stand twice (20261226-2 is 20261226-1 encrypted with another key); rows are found by version only
+            check(seen.add(k[0]) && seen.add(k[2]) && !seen.contains(k[4]), "known " + k[0] + ": stands once");
         }
 
         // install flow
