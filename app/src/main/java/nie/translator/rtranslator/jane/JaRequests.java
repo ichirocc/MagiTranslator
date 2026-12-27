@@ -182,6 +182,17 @@ final class JaRequests {
         return out.toString();
     }
 
+    private static final Pattern OUT_OF = Patterns.of("(部屋|居室|病室|玄関|施設|建物|家|食堂|ホール|トイレ|浴室|フロア|病棟)から(?:外[にへ])?(?:出て(?:行|い)か|出)ないで");
+    private static final Pattern OUT_TO = Patterns.of("(廊下|ベランダ|庭|玄関|道路|部屋の外)([にへ])(?:出て(?:行|い)か|出)ないで");
+
+    /**
+     * Not to go out of a room, for Nepali: 部屋から出て行かないでください came out as "leave the room, please do not", 廊下に出ないでください as "will perhaps
+     * not go" (public model, 2026-12-27; the Windows version's rewrite::requests::do_not_leave). Said with 行かないで it is right. Only of places: not 電話に出ないで.
+     */
+    static String doNotLeave(String ja) {
+        return ja.contains("ないで") ? OUT_TO.matcher(OUT_OF.matcher(ja).replaceAll("$1から外へ行かないで")).replaceAll("$1$2行かないで") : ja;
+    }
+
     static String forNepali(String ja) {
         ja = youMay(ja);
         for (Object[] w : WORDS) ja = ((Pattern) w[0]).matcher(ja).replaceAll((String) w[1]);
