@@ -220,6 +220,13 @@ impl SoundTerms {
         out
     }
 
+    /// the sounds of kana; for the user's words (`mixed`) the particles は, へ and を also as they are said (恵和寮 written
+    /// ケイは寮): the model writes a particle for the sound in a name it does not know
+    fn kana_readings(&self, k: &str) -> Vec<Vec<u8>> {
+        let said = match k { "は" => "わ", "へ" => "え", "を" => "お", _ => "" };
+        if self.mixed && !said.is_empty() { vec![phonemes(k), phonemes(said)] } else { vec![phonemes(k)] }
+    }
+
     /// one more reading of a character
     pub(crate) fn also_read(&mut self, c: char, kana: &str) { self.readings.entry(c).or_default().push(phonemes(kana)); }
 
@@ -245,9 +252,11 @@ impl SoundTerms {
                 let mut n = z + 1;
                 while n < text.len() && is_kana(text[z].0) && is_small(text[n].0) { n += 1; }
                 let c = text[z].0;
+                // a pause the model wrote inside a name it does not know (ケイは、寮 for 恵和寮)
+                if self.mixed && z > a && matches!(c, '、' | ' ') { z = n; continue; }
                 if is_kana(c) {
                     let k: String = text[z..n].iter().map(|x| x.0).collect();
-                    rows = extend(&rows, &[phonemes(&k)], &term.sound);
+                    rows = extend(&rows, &self.kana_readings(&k), &term.sound);
                 } else if let Some(r) = self.readings.get(&c) { rows = extend(&rows, r, &term.sound); } else { break; }
                 if ('ぁ'..='ゖ').contains(&c) { hira = true; } else { other = true; }
                 z = n;
@@ -272,7 +281,7 @@ impl SoundTerms {
         while z < piece.len() {
             let mut n = z + 1;
             while n < piece.len() && is_kana(piece[z]) && is_small(piece[n]) { n += 1; }
-            if is_kana(piece[z]) { rows = extend(&rows, &[phonemes(&piece[z..n].iter().collect::<String>())], &term.sound); }
+            if is_kana(piece[z]) { rows = extend(&rows, &self.kana_readings(&piece[z..n].iter().collect::<String>()), &term.sound); }
             else if let Some(r) = self.readings.get(&piece[z]) { rows = extend(&rows, r, &term.sound); } else { return 1.0; }
             z = n;
         }
@@ -291,7 +300,7 @@ impl SoundTerms {
     }
 
     /// whether a word of the guard list reaches over the beginning or the end of `a..z` (賀状 in 年賀状, 日金 in 五日金曜日)
-    fn fragment(&self, text: &[(char, usize)], a: usize, z: usize) -> bool {
+    pub(crate) fn fragment(&self, text: &[(char, usize)], a: usize, z: usize) -> bool {
         [a, z].into_iter().any(|b| ((b + 1).saturating_sub(LONGEST)..b).any(|i| (b + 1..=(i + LONGEST).min(text.len()))
             .any(|j| self.guard.contains(&text[i..j].iter().map(|c| c.0).collect::<String>()))))
     }
@@ -364,8 +373,10 @@ impl SoundTerms {
         }
         found.sort_by(|x, y| y.sure.total_cmp(&x.sure).then(x.term.cmp(&y.term)));
         let mut done: Vec<(usize, usize, Fix)> = vec![];
-        for Found { from: a, to: z, fix: f, .. } in found {
-            if cuts_katakana(&chars, a, z) || kept.iter().any(|&(p, q, w)| a < q && p < z && !f.to.contains(w)) || done.iter().any(|d| (a < d.1 && d.0 < z) || d.2.to == f.to) { continue; }
+        for Found { from: a, to: z, fix: f, term, .. } in found {
+            // the user's word in katakana, the very spelling of its reading, may follow another (グループホームスズラン)
+            let spelled = self.mixed && z - a >= 4 && chars[a..z].iter().collect::<String>() == self.terms[term].kana;
+            if cuts_katakana(&chars, a, z) && !spelled || kept.iter().any(|&(p, q, w)| a < q && p < z && !f.to.contains(w)) || done.iter().any(|d| (a < d.1 && d.0 < z) || d.2.to == f.to) { continue; }
             done.push((a, z, f));
         }
         done.sort_by_key(|d| d.0);
