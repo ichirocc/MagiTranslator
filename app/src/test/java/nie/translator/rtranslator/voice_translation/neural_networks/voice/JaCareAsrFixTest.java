@@ -29,6 +29,7 @@ public class JaCareAsrFixTest {
         helpAndMouthAlone();
         lyingPositions();
         dictionaryWords();
+        quietPlaceWords();
         wordsOfTheRecords();
         // device log magi.29
         eq("フルタさんをベッドに移乗して", JaCareAsrFix.fix("フルタさんをベッドに異常して"));
@@ -355,6 +356,39 @@ public class JaCareAsrFixTest {
         eq("今日の保清は、清拭にします。", JaCareAsrFix.fix("今日の補正は、清拭にします。"));
         eq("長座位で、靴下をはいてもらいます。", JaCareAsrFix.fix("調剤で、靴下をはいてもらいます。"));
         for (String t : new String[]{"ほうれん草をお願いします。", "ほうれん草が足りません。", "水筒とすいとんを持ってきました。", "四天王の像を見ました。", "試食会を楽しみにしています。", "昼食会に入ってください。", "演歌を歌いましょう。", "体の動き、息切れを見てください。", "動きや息切れを見てください。", "変な動きがすると言っています。", "マシンの使い方を教えてください。", "今後の栄養について話します。", "補正は明日します。", "錠剤で出してください。", "散歩に行きましょう。", "端座位にします。", "服装確認をしてください。"})
+            eq(t, JaCareAsrFix.fix(t));
+    }
+
+    /** CONSULT 36: words misheard in a quiet place, and everyday sentences with the same words */
+    private static void quietPlaceWords() {
+        eq("足底全体を床につけます。", JaCareAsrFix.fix("側底全体を床につけます。"));
+        eq("足底が床についているか確認します。", JaCareAsrFix.fix("測定が床についているか確認します。"));
+        eq("食事形態を確認してください。", JaCareAsrFix.fix("食事、携帯を確認してください。"));
+        eq("この形態は、食べられますか。", JaCareAsrFix.fix("この携帯は、食べられますか。"));
+        eq("水分の形態も見てください。", JaCareAsrFix.fix("水分の携帯も見てください。"));
+        eq("特養の申し込みをします。", JaCareAsrFix.fix("特用の申し込みをします。"));
+        eq("特養で働いています。", JaCareAsrFix.fix("徳洋で働いています。"));
+        eq("老健から戻りました。", JaCareAsrFix.fix("老犬から戻りました。"));
+        eq("老健は家へ帰る支援もします。", JaCareAsrFix.fix("老犬は家へ帰る支援もします。"));
+        eq("摂食状況を記録します。", JaCareAsrFix.fix("接触状況を記録します。"));
+        eq("摂食嚥下の訓練をします。", JaCareAsrFix.fix("接触嚥下の訓練をします。"));
+        eq("ブレーキの効きを確認してください。", JaCareAsrFix.fix("ブレーキの機器を確認してください。"));
+        eq("洗浄前に写真を撮ります。", JaCareAsrFix.fix("洗場前に写真を撮ります。"));
+        eq("口腔内の残渣を取ります。", JaCareAsrFix.fix("口腔内の残さを取ります。"));
+        eq("尾骨が赤くなっています。", JaCareAsrFix.fix("鼻骨が赤くなっています。"));
+        eq("異食の動きがあります。", JaCareAsrFix.fix("移植の動きがあります。"));
+        eq("足を開いて、支持基底面を広げます。", JaCareAsrFix.fix("足を開いて、支持規定面を広げます。"));
+        eq("頭部支持の位置を直します。", JaCareAsrFix.fix("頭部指示の位置を直します。"));
+        eq("左向きに体交するね。", JaCareAsrFix.fix("左向きに対抗するね。"));
+        eq("臥位に体交するね。", JaCareAsrFix.fix("臥位に対抗するね。"));
+        eq("他施設から移ってきました。", JaCareAsrFix.fix("多施設から移ってきました。"));
+        eq("多職種で支えます。", JaCareAsrFix.fix("多触手で支えます。"));
+        eq("手洗いとうがいは大事です。", JaCareAsrFix.fix("手洗いと臥位は大事です。"));
+        eq("歯磨きとうがいをします。", JaCareAsrFix.fix("歯磨き当がいをします。"));
+        eq("移乗先を近くに置いてください。", JaCareAsrFix.fix("以上先を近くに置いてください。"));
+        eq("移乗、二人でやろう。", JaCareAsrFix.fix("以上、二人でやろう。"));
+        eq("次は移乗の前に、ブレーキです。", JaCareAsrFix.fix("次は以上の前に、ブレーキです。"));
+        for (String t : new String[]{"前向きに対抗します。", "右に対抗馬がいます。", "濃厚接触状況を確認します。", "体温の測定をしっかりしてください。", "血圧の測定が終わりました。", "老犬に餌をあげました。", "老犬の散歩に行きます。", "この携帯は新しいです。", "携帯は持ち込みできません。", "携帯はきざみタバコと同じ所です。", "角膜移植の動きを説明します。", "腎臓移植の行為は病院でします。", "鼻骨の骨折です。", "鼻骨が折れています。", "この機器の使い方を教えてください。", "薬の機械を確認します。", "以上です。", "見守り以上の介助です。", "これ以上前に出ないでください。", "38度以上前にありました。", "次は異常がないか見ます。", "多施設共同研究に参加します。", "生殖機能の検査です。", "廊下と部屋の段差に注意してください。", "口の中に段差があります。", "戦場カメラマンです。", "彼は対抗するね。", "特用品を買いました。", "手洗い、臥位の順に説明します。"})
             eq(t, JaCareAsrFix.fix(t));
     }
 }
