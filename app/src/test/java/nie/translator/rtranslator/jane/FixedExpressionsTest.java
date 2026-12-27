@@ -180,6 +180,10 @@ public class FixedExpressionsTest {
                 {"ne", "औषधि दिऊँ?", "दिऊँ=あげましょうか"}, {"ne", "पानी दिऊँ?", "दिऊँ=あげましょうか"}, {"vi", "Bà không cho đo nhiệt độ.", "không cho đo nhiệt độ=熱を測らせてくれません"}, {"ne", "बान्ता होला जस्तो छ।", "बान्ता होला जस्तो=吐きそう"}, {"ne", "बान्ता भयो।", ""},
                 {"vi", "Bà không cho thay tã.", "không cho thay tã=おむつを替えさせてくれません"}, {"vi", "Bà không cho đo huyết áp.", "không cho đo huyết áp=血圧を測らせてくれません"},
                 {"vi", "Huyết áp một trăm tám, có gọi bác sĩ không?", "một trăm tám=180"}, {"vi", "Huyết áp một trăm tám mươi.", ""},
+                {"ne", "यो औषधि पिसेर दिन हुन्छ?", "दिन हुन्छ=飲ませてもいいですか"}, {"ne", "यो औषधि पिसेर दिन हुँदैन।", ""}, {"ne", "एक्लै हिँड्न दिन हुन्छ?", "दिन हुन्छ=歩かせてもいいですか"},
+                {"ne", "अक्सिजन बन्द नगर्नुस्।", "बन्द=止める"}, {"ne", "ढोका बन्द नगर्नुस्।", ""}, {"ne", "पट्टी फुकाल्न हुन्छ?", "पट्टी=包帯"},
+                {"vi", "Nghiền thuốc này cho bà uống được không?", "Nghiền thuốc này=薬を砕いて"}, {"vi", "Không được nghiền thuốc này.", ""},
+                {"vi", "Cho bà tự đi lại được không?", "tự đi lại=一人で歩かせる"}, {"vi", "Đừng để giường cao rồi bỏ đi.", "bỏ đi=そばを離れる"}, {"vi", "Cái này cũ rồi bỏ đi được không?", ""},
         }) eq(hints(p[0], "ja", p[1]), p[2], "a report " + p[1]);
     }
 
