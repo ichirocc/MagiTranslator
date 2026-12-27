@@ -2463,7 +2463,8 @@ public class Translator extends NeuralNetworkApi {
                 final long draftID = rid();
                 final CustomLocale draftIn = inputLanguage, draftOut = outputLanguage;
                 final long[] lastDraftAt = {0};
-                plamoDraft = draft -> {
+                plamoDraft = written -> {
+                    final String draft = nie.translator.rtranslator.jane.NeDigits.shown(draftOut.getCode(), written);
                     long now = android.os.SystemClock.uptimeMillis();
                     if (draft == null || draft.trim().isEmpty() || ticket.isCancelled() || now - lastDraftAt[0] < 100) return;
                     lastDraftAt[0] = now;
@@ -2600,7 +2601,8 @@ public class Translator extends NeuralNetworkApi {
                     final CustomLocale draftIn = inputLanguage, draftOut = outputLanguage;
                     final TranslationCancellation.Ticket draftTicket = ticket;
                     janeDraftInput = textToTranslate;
-                    janeFirstDraft = draft -> {
+                    janeFirstDraft = written -> {
+                        final String draft = nie.translator.rtranslator.jane.NeDigits.shown(draftOut.getCode(), written);
                         if (draft == null || draft.trim().isEmpty() || draftTicket.isCancelled()) return;
                         if (responseListener != null) mainHandler.post(() -> { if (!draftTicket.isCancelled()) responseListener.onTranslatedText(shownText, draft, null, draftID, false, TranslateListener.ResultType.NORMAL, draftIn, draftOut); });
                         else mainHandler.post(() -> { if (!draftTicket.isCancelled()) notifyResult(shownText, draft, null, draftID, false, TranslateListener.ResultType.NORMAL, draftIn, draftOut); });
@@ -2743,6 +2745,13 @@ public class Translator extends NeuralNetworkApi {
                 Log.i("words", "chosen translations missing: " + wordsMissing);
                 nie.translator.rtranslator.jane.ReviewMarks.record(finalResult, true);
             }
+            //Nepali with Arabic digits (१७:०० -> 17:00), whichever engine wrote it: what is shown, read aloud, copied and saved
+            if (chosenWhole == null) {
+                String digits = nie.translator.rtranslator.jane.NeDigits.shown(outputLanguage.getCode(), finalResult);
+                if (digits != null && !digits.equals(finalResult) && nie.translator.rtranslator.jane.ReviewMarks.isMarked(finalResult))
+                    nie.translator.rtranslator.jane.ReviewMarks.record(digits, true);
+                finalResult = digits;
+            }
             if (liveTranslation && "vi".equals(inputLanguage.getCode()) && "ja".equals(outputLanguage.getCode()) && !ticket.isCancelled())
                 viAnswer.asked(finalResult, System.currentTimeMillis(), viConversation);
             android.util.Log.i("performance", "TRANSLATION DONE IN: " + (System.currentTimeMillis() - initTime) + "ms cpu: " + nie.translator.rtranslator.tools.CpuSplit.describe());
@@ -2872,12 +2881,13 @@ public class Translator extends NeuralNetworkApi {
                 if (Boolean.TRUE.equals(SILENT.get())) return;   //internal candidate / back-translation of the ja<->ne library
                 if (translatedText == null) return;   //nothing decoded yet: never "null" in a partial result
                 //we return the partial results
-                String outputText;
+                String soFar;
                 if (joinedStringOutput[0].equals("")) {
-                    outputText = joinedStringOutput[0] + translatedText;
+                    soFar = joinedStringOutput[0] + translatedText;
                 } else {
-                    outputText = joinedStringOutput[0] + " " + translatedText;
+                    soFar = joinedStringOutput[0] + " " + translatedText;
                 }
+                final String outputText = nie.translator.rtranslator.jane.NeDigits.shown(outputLanguage.getCode(), soFar);
                 if (saveResults) {
                     lastOutputText = new GuiMessage(new Message(global, outputText), inputLanguage, outputLanguage, rid(), false, false);
                 }
