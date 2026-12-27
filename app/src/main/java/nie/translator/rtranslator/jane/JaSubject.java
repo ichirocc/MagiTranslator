@@ -145,9 +145,12 @@ final class JaSubject {
      * Who takes the medicine is the resident: 血をさらさらにする薬を飲んでいるので、ぶつけないように and ワーファリンを飲んでいるので、納豆は食べられません
      * came out as "I take" in Nepali (fix_1 in the app's form, 2026-12-28; Vietnamese said "Bác" already). Only at the head of a sentence that names nobody.
      */
+    // 風邪薬を飲んでいるので、眠いです / お酒は飲めません / 運転できません / 早く帰ります: staff about themselves
+    private static final Pattern OWN = Patterns.of("(?:風邪|かぜ|カゼ|花粉症|頭痛|生理痛)の?薬|^[^。！!？?]{0,25}(?:眠い|眠く|眠たい|だるい|運転|お酒|酒|飲み会|帰り|帰ります|帰る|休み|休む|仕事)");
+
     static String takesMedicine(String ja) {
         if (!ja.contains("を") || !(ja.contains("飲んで") || ja.contains("のんで") || ja.contains("服用"))) return ja;
-        return TAKES.matcher(ja).replaceAll(m -> Matcher.quoteReplacement(SOMEBODY.matcher(m.group(1)).find() ? m.group() : "利用者さんは" + m.group(1)));
+        return TAKES.matcher(ja).replaceAll(m -> Matcher.quoteReplacement(SOMEBODY.matcher(m.group(1)).find() || OWN.matcher(m.group(1)).find() || OWN.matcher(ja.substring(m.end())).find() ? m.group() : "利用者さんは" + m.group(1)));
     }
 
     private static final Pattern FOUND = Patterns.of("(?<=^|[。！!？?])((?:(?:今朝|昨夜|昨日|夜中|夜間|夜|朝|昼|夕方|さっき|先ほど)に?、?)?)"

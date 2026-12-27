@@ -190,6 +190,16 @@ public class FixedExpressionsTest {
         }) eq(hints(p[0], "ja", p[1]), p[2], "a report " + p[1]);
     }
 
+    /** staff about themselves, and a toilet that is near: PR 321, 322 narrowed (2026-12-28) */
+    private static void staffThemselves() {
+        for (String ja : new String[]{"風邪薬を飲んでいるので、眠いです。", "薬を飲んでいるので、お酒は飲めません。", "頭痛の薬を飲んでいるので、運転できません。", "今日は薬を飲んでいるので、早く帰ります。",
+                "この部屋は夜、トイレが近いので便利です。", "夜はトイレが近い部屋がいいです。"}) eq(JaNumberPhrases.forNepali(ja), ja, "staff themselves " + ja);
+        for (String ja : new String[]{"昨日、駅の階段で転んで、腰を打ちました。", "家で転んで、足を骨折しました。明日休みます。", "休憩中に椅子から落ちて、腰を打ちました。"})
+            eq(JaNumberPhrases.forVietnamese(ja), ja, "staff themselves " + ja);
+        eq(JaNumberPhrases.forNepali("血圧の薬を飲んでいるので、グレープフルーツは食べられません。"), "利用者さんは血圧の薬を飲んでいるので、グレープフルーツは食べられません。", "the resident takes it");
+        eq(JaNumberPhrases.forVietnamese("ベッドから落ちて、頭を打ちました。"), "利用者さんがベッドから落ちて、頭を打ちました。", "the resident fell");
+    }
+
     /** falls, insulin and medicine told by staff, into Japanese (2026-12-27) */
     private static void fallsAndDoses() {
         for (String[] p : new String[][]{
@@ -2157,6 +2167,7 @@ public class FixedExpressionsTest {
         emergencies();
         fallsAndDoses();
         watched();
+        staffThemselves();
         whoMayActAlone();
         whoWasFoundDown();
         notToLeaveTheRoom();
