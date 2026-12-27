@@ -181,11 +181,29 @@ public final class NegRequest {
         return out;
     }
 
+    /** The request and then its ban: 部屋から出て行かないでください -> कोठाबाट निस्कनुहोस्, कृपया नगर्नुहोस् (leave the room, please do not), 階段を降りて行かないでください ->
+     *  सिँढीबाट तल ओर्लनुहोस्, नजानुहोस् (go down, do not go), with no mark, as the ban is there (the Windows version's neg_request::do_then_not). */
+    private static final Pattern NE_DO_THEN_NOT = Patterns.of("(?:^|(?<=\\s))([\\u0900-\\u0963]+)नुहोस्\\s*[,।]?\\s*(?:कृपया\\s+)?(?:यसो\\s+|त्यसो\\s+)?न(गर्|जा|आउ)नुहोस्(?=(?:\\s+(?:है|न|नि))?\\s*$)");
+    /** one doing with 行く or 来る: 降りて行かないで */
+    private static final Pattern JA_GO_ON = Patterns.of("[てで](?:行か|いか|来|こ)ないで(?:ください|下さい|ね|よ)*$");
+    /** something else is asked for first: 座って、触らないでください */
+    private static final Pattern JA_FIRST_DO = Patterns.of("[てで]、|ください.|下さい.");
+
+    /** निस्कनुहोस्, कृपया नगर्नुहोस् -> ननिस्कनुहोस्; null when two things are said */
+    private static String doThenNot(String ja, String end) {
+        Matcher m = NE_DO_THEN_NOT.matcher(end);
+        if (JA_FIRST_DO.matcher(ja).find() || !m.find() || !m.group(2).equals("गर्") && !JA_GO_ON.matcher(ja).find()) return null;
+        return end.substring(0, m.start()) + (negated(m.group(1)) ? "" : "न") + m.group(1) + "नुहोस्" + end.substring(m.end());
+    }
+
     /** झ्याल नखोल्नु हुँदैन -> झ्याल नखोल्नुहोस्, ढोका नबन्द गर्नु नहुन्छ -> ढोका बन्द नगर्नुहोस्, यहाँ खानु नपर्छ -> यहाँ नखानुहोस्; one
      *  negation (खानु हुँदैन, चिन्ता नगर्नुहोस्) stays, only नहुन्छ, नहुनेछ are written हुँदैन. */
     private static String plain(String ja, String ne) {
-        if (!JA_NOT_TO_END.matcher(ja.replaceFirst("[。！!\\s]*$", "")).find()) return ne;
+        String asked = ja.replaceFirst("[。！!\\s]*$", "");
+        if (!JA_NOT_TO_END.matcher(asked).find()) return ne;
         String end = ne.replaceFirst("[।?？!！.\\s]*$", ""), stop = ne.substring(end.length());
+        String once = doThenNot(asked, end);
+        if (once != null) return once + stop;
         Matcher m = NE_NOT_NOT.matcher(end);
         if (!m.find()) return NE_NOT_NOUN.matcher(end).replaceFirst("$1$2न$3") + stop;
         String before = end.substring(0, m.start()), verb = m.group(1), after = end.substring(m.end()) + stop;

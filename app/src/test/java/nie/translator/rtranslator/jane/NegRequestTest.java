@@ -27,6 +27,14 @@ public class NegRequestTest {
         eq(NegRequest.repair("絶対触らないでね。", "बटनलाई कदापि छुन न।"), "बटनलाई कदापि नछुनुहोस्।", "repair न न");
         eq(NegRequest.repair("無理にあげないでください", "जबरजस्ती दिनुहोला न"), "जबरजस्ती नदिनुहोस्", "repair, no danda");
         eq(NegRequest.repair("触らないでね。", "नछुनुहोस् है।"), null, "kept: no repair");
+        // the request and then its ban
+        eq(NegRequest.repair("部屋から出て行かないでください。", "कोठाबाट निस्कनुहोस्, कृपया नगर्नुहोस्।"), "कोठाबाट ननिस्कनुहोस्।", "leave, please do not");
+        eq(NegRequest.repair("窓を閉めて行かないでください。", "झ्याल बन्द गर्नुहोस्, कृपया नगर्नुहोस्।"), "झ्याल बन्द नगर्नुहोस्।", "shut it, please do not");
+        eq(NegRequest.repair("階段を降りて行かないでください。", "सिँढीबाट तल ओर्लनुहोस्, नजानुहोस्।"), "सिँढीबाट तल नओर्लनुहोस्।", "go down, do not go");
+        eq(NegRequest.repair("ここにいて、行かないでください。", "यहाँ बस्नुहोस्, नजानुहोस्।"), null, "two requests");
+        eq(NegRequest.repair("ここにいて。行かないでください。", "यहाँ बस्नुहोस्। नजानुहोस्।"), null, "two sentences");
+        eq(NegRequest.repair("座って、触らないでください。", "बस्नुहोस्, कृपया नगर्नुहोस्।"), null, "sit, do not touch");
+        eq(NegRequest.repair("心配しないでください。", "चिन्ता नगर्नुहोस्।"), null, "one ban");
         eq(NegRequest.repair("食べてね。", "खानुहोस् न।"), null, "no request: no repair");
         eq(NegRequest.repair("触らないでね。", "छुनुहोस्।"), null, "no particle: no repair");
         // magi.534: the particle before the end (answers of the public model)
