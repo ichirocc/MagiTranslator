@@ -129,6 +129,18 @@ public class FixedExpressionsTest {
         }) eq(hints(p[0], p[1], p[2]), p[3], "shared " + p[0] + ">" + p[1] + " " + p[2]);
     }
 
+    /** the handover between shifts (2026-12-27) */
+    private static void handover() {
+        for (String[] p : new String[][]{
+                {"ne", "便は3日出ていません。", "便=दिसा"}, {"ne", "今日は便が出ました。", "便=दिसा"}, {"ne", "昨日から便が出ていません。", "便=दिसा"}, {"ne", "便がゆるいです。", "便=दिसा"},
+                {"ne", "次の便は何時に出ますか。", ""}, {"ne", "郵便が出ました。", ""}, {"vi", "今朝、便が少し出ました。", "便=đại tiện"}, {"vi", "便が硬いです。", ""},
+                {"ne", "次の交換は午後3時です。", "交換=फेर्ने काम"}, {"vi", "次の交換は午後3時です。", "交換=lần thay"}, {"ne", "ガーゼの交換をお願いします。", ""},
+                {"ne", "目を離さないようにお願いします。", "目を離さないようにお願いします=नजर नहटाउनुहोस्"}, {"ne", "もし吐いたら、顔を横に向けてください。", "顔を横に向けて=अनुहार एकातिर फर्काइदिनु"},
+                {"vi", "トイレの前に座り込んでいました。", "座り込ん=ngồi bệt dưới sàn"}, {"vi", "右足をかばって歩いています。", "足をかばって歩=đi khập khiễng vì đau chân"},
+                {"vi", "水分は500ミリリットルしかとれていません。", "とれて=uống được"}, {"ne", "歩くときは横についてください。", "横について=छेउमै सँगै हिँड्नु"}
+        }) eq(hints("ja", p[0], p[1]), p[2], "handover " + p[0] + " " + p[1]);
+    }
+
     /** magi.538: what a resident complains of, and the signs of an emergency */
     private static void complaints() {
         for (String[] p : new String[][]{
@@ -225,6 +237,18 @@ public class FixedExpressionsTest {
         eq(hints("ne", "ja", "मेरो दाइ कतारमा काम गर्नुहुन्छ।"), "कतार=カタール", "Qatar");
         eq(hints("ne", "ja", "कतारमा बस्नुहोस्।"), "कतारमा बस्=列に並ぶ", "a queue");
         eq(hints("ne", "ja", "पैतालाको माथिल्लो भाग सुन्निएको छ।"), "पैतालाको माथिल्लो भाग=足の甲", "top of the foot");
+        // hai mười một, mười năm phút: how a speech model writes 21 and 15 (2026-12-27); 125/80 came out as "100 and 20, 80"
+        for (String[] p : new String[][]{
+                {"Huyết áp là một trăm hai mười năm trên tám mười.", "Huyết áp là 125/80."}, {"Mạch là bảy mười sáu.", "Mạch là 76."},
+                {"Nghỉ mười năm phút rồi đi tiếp nhé.", "Nghỉ 15 phút rồi đi tiếp nhé."}, {"Uống thuốc lúc bảy giờ mười năm phút.", "Uống thuốc lúc 7 giờ 15 phút."},
+                {"Hai mười một tháng mười có lịch khám.", "21 tháng mười có lịch khám."}, {"Ngày mười năm tháng một có họp.", "Ngày 15 tháng 1 có họp."},
+                {"Đợi năm mười phút nhé.", "Đợi 5-10 phút nhé."}, {"Tôi làm ở đây mười năm rồi.", "Tôi làm ở đây mười năm rồi."}, {"Bác ấy bị bệnh mười năm trước.", "Bác ấy bị bệnh mười năm trước."},
+                {"Thứ ba mười giờ có lịch khám.", "Thứ Ba mười giờ có lịch khám."}, {"Tháng hai mười ngày tôi nghỉ.", "Tháng 2 mười ngày tôi nghỉ."}, {"Ba mười giờ về.", "Ba mười giờ về."},
+                // ten years in Japan, an elder brother or father in ten minutes, ten times a year
+                {"Sau mười năm trên đất Nhật, tôi nhớ nhà.", "Sau mười năm trên đất Nhật, tôi nhớ nhà."}, {"Mười năm trên giường bệnh.", "Mười năm trên giường bệnh."},
+                {"Anh Hai mười phút nữa tới.", "Anh Hai mười phút nữa tới."}, {"Chú Ba mười phút nữa tới.", "Chú Ba mười phút nữa tới."}, {"Ba mười phút nữa về.", "Ba mười phút nữa về."},
+                {"Mỗi năm mười lần khám.", "Mỗi năm mười lần khám."}, {"Một năm mười ngày nghỉ.", "Một năm mười ngày nghỉ."}, {"Đợi ba mười phút nhé.", "Đợi 30 phút nhé."},
+        }) eq(ViNormalizer.normalize(p[0]), p[1], "tens " + p[0]);
         eq(SourceWords.vi("Bác ơi bác uống thuốc chưa?"), "Bác ơi bác đã uống thuốc chưa?", "a call is not the subject");
         for (String[] p : new String[][]{
                 {"ja", "ne", "傷が化膿しています。", "化膿=पिप भरिएको"}, {"ja", "ne", "膝を立てないでください。", ""}, {"ja", "ne", "シーツにしわがあります。", "シーツにしわ=तन्ना मुजा परेको"},
@@ -1837,6 +1861,7 @@ public class FixedExpressionsTest {
         bansAndIntervals();
         permissions();
         complaints();
+        handover();
         datesAndSymptoms();
         roundAndNotYet();
         // --- end of the survey ---
