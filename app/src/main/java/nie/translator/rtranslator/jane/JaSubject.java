@@ -124,6 +124,8 @@ final class JaSubject {
         return ROUND.matcher(ja).replaceAll(m -> Matcher.quoteReplacement(SOMEBODY.matcher(m.group(1) + m.group(2)).find() ? m.group() : m.group(1) + "、利用者さんは" + m.group(2)));
     }
 
+    static boolean namesSomebody(String ja) { return SOMEBODY.matcher(ja).find(); }
+
     private static final Pattern ALONE = Patterns.of("(?<=^|[。！!？?])((?:夜中|夜間|夜|朝|昼間|日中)?に?、?)"
             + "((?:一|1|１)人で(?![^。、！!？?]{0,14}(?:夜勤|早番|遅番|日勤|当直|勤務|出勤|通勤|仕事|担当|対応|出張|帰国|帰省|引っ越))[^。、！!？?]{1,14}可能性があ(?:る|り))");
 

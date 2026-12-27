@@ -579,6 +579,31 @@ public class FixedExpressionsTest {
         eq(JaNumberPhrases.forVietnamese("電気を消さず、そのままにしてください。"), "電気を消さず、そのままにしてください。", "ず, Vietnamese: as it was");
     }
 
+    /** "remove the rail and do not go", "do not let others take medicine" */
+    private static void bansMisread() {
+        for (String[] p : new String[][]{
+                {"柵を外して行かないでください。", "柵を外したまま行かないでください。"},
+                {"点滴を抜いて行かないでください。", "点滴を抜いたまま行かないでください。"},
+                {"手を洗わないで触らないでください。", "手を洗う前に触らないでください。"},
+                {"手を洗わないでください。", "手を洗わないでください。"},
+                {"窓を開けて行かないでください。", "窓を開けて行かないでください。"},
+        }) eq(JaNumberPhrases.forNepali(p[0]), p[1], "ban " + p[0]);
+        for (String[] p : new String[][]{
+                {"ほかの人の薬を飲ませないでください。", "利用者さんにほかの人の薬を飲ませないでください。"},
+                {"意識がなかったら、水を飲ませないでください。", "意識がなかったら、利用者さんに水を飲ませないでください。"},
+                {"トイレに一人で行かせないでください。", "利用者さんをトイレに一人で行かせないでください。"},
+                {"ほかの人に触らないでください。", "ほかの人に触れないでください。"},
+                {"私に飲ませないでください。", "私に飲ませないでください。"},
+                {"田中さんに薬を飲ませないでください。", "田中さんに薬を飲ませないでください。"},
+                {"子どもに食べさせないでください。", "子どもに食べさせないでください。"},
+                {"薬を飲まないでください。", "薬を飲まないでください。"},
+        }) eq(JaNumberPhrases.forVietnamese(p[0]), p[1], "ban, Vietnamese " + p[0]);
+        for (String[] p : new String[][]{
+                {"ne", "素手で触らないでください。", "素手=नाङ्गो हात"}, {"vi", "転んだら、すぐに起こさないでください。", "起こさないで=đừng đỡ dậy"},
+                {"vi", "薬を混ぜないでください。", "混ぜないで=đừng trộn"}, {"vi", "急かさないでください。", "急かさないで=đừng hối thúc"}})
+            eq(String.valueOf(FixedTerms.add("ja", p[0], p[1], new java.util.ArrayList<>()).stream().anyMatch(t -> (t.source + "=" + t.target).equals(p[2]))), "true", "ban, hint " + p[1]);
+    }
+
     /** "leave the room, please do not" for 部屋から出て行かないでください */
     private static void notToLeaveTheRoom() {
         for (String[] p : new String[][]{
@@ -2003,6 +2028,7 @@ public class FixedExpressionsTest {
         whoMayActAlone();
         whoWasFoundDown();
         notToLeaveTheRoom();
+        bansMisread();
         datesAndSymptoms();
         roundAndNotYet();
         // --- end of the survey ---

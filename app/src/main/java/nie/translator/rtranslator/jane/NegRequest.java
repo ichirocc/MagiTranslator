@@ -196,6 +196,18 @@ public final class NegRequest {
         return end.substring(0, m.start()) + (negated(m.group(1)) ? "" : "न") + m.group(1) + "नुहोस्" + end.substring(m.end());
     }
 
+    private static final Pattern JA_TOUCH = Patterns.of("触(?:ら|れ)ないで"), JA_FEED = Patterns.of("(?:食べさせ|飲ませ)ないで");
+    private static final Pattern NE_LET_TOUCH = Patterns.of("(?<=^|\\s)छुन नदिनुहोस्"), NE_LET_FEED = Patterns.of("(?<=^|\\s)खुवाउन नदिनुहोस्");
+    private static final Pattern NE_TWICE = Patterns.of("(?<=^|\\s)नन(?=(?:खा|खुवाउ|पिउ|पि|छु|जा|गर्|लगाउ|हटाउ|सुत्|उठ्|चढ्)नुहोस्)");
+
+    /** 傷に触らないでください -> चोटलाई छुन नदिनुहोस् (do not let it be touched) -> नछुनुहोस्, 食べさせないで -> खुवाउन नदिनुहोस् (do not let them feed) ->
+     *  नखुवाउनुहोस्; and न written twice, ननखानुहोस्, which is no word (ननिस्कनुहोस् is one). The Windows version's neg_request::let_not. */
+    private static String letNot(String ja, String end) {
+        String t = NE_TWICE.matcher(end).replaceFirst("न");
+        if (JA_TOUCH.matcher(ja).find()) t = NE_LET_TOUCH.matcher(t).replaceFirst("नछुनुहोस्");
+        return JA_FEED.matcher(ja).find() ? NE_LET_FEED.matcher(t).replaceFirst("नखुवाउनुहोस्") : t;
+    }
+
     /** झ्याल नखोल्नु हुँदैन -> झ्याल नखोल्नुहोस्, ढोका नबन्द गर्नु नहुन्छ -> ढोका बन्द नगर्नुहोस्, यहाँ खानु नपर्छ -> यहाँ नखानुहोस्; one
      *  negation (खानु हुँदैन, चिन्ता नगर्नुहोस्) stays, only नहुन्छ, नहुनेछ are written हुँदैन. */
     private static String plain(String ja, String ne) {
@@ -204,6 +216,8 @@ public final class NegRequest {
         String end = ne.replaceFirst("[।?？!！.\\s]*$", ""), stop = ne.substring(end.length());
         String once = doThenNot(asked, end);
         if (once != null) return once + stop;
+        String self = letNot(asked, end);
+        if (!self.equals(end)) return self + stop;
         Matcher m = NE_NOT_NOT.matcher(end);
         if (!m.find()) return NE_NOT_NOUN.matcher(end).replaceFirst("$1$2न$3") + stop;
         String before = end.substring(0, m.start()), verb = m.group(1), after = end.substring(m.end()) + stop;

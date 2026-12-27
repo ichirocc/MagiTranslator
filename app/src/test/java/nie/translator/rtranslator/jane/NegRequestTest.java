@@ -27,6 +27,12 @@ public class NegRequestTest {
         eq(NegRequest.repair("絶対触らないでね。", "बटनलाई कदापि छुन न।"), "बटनलाई कदापि नछुनुहोस्।", "repair न न");
         eq(NegRequest.repair("無理にあげないでください", "जबरजस्ती दिनुहोला न"), "जबरजस्ती नदिनुहोस्", "repair, no danda");
         eq(NegRequest.repair("触らないでね。", "नछुनुहोस् है।"), null, "kept: no repair");
+        // to let somebody do it, and न written twice
+        eq(NegRequest.repair("傷に触らないでください。", "चोटलाई छुन नदिनुहोस्।"), "चोटलाई नछुनुहोस्।", "do not touch");
+        eq(NegRequest.repair("急いで食べさせないでください。", "हतार-हतार खुवाउन नदिनुहोस्।"), "हतार-हतार नखुवाउनुहोस्।", "do not feed");
+        eq(NegRequest.repair("薬を飲まないでください。", "औषधि ननखानुहोस्।"), "औषधि नखानुहोस्।", "न twice");
+        eq(NegRequest.repair("子どもに触らせないでください。", "बच्चालाई छुन नदिनुहोस्।"), null, "do not let the child touch");
+        eq(NegRequest.repair("ベッドから出ないでください。", "ओछ्यानबाट ननिस्कनुहोस्।"), null, "ननिस्कनुहोस् is a word");
         // the request and then its ban
         eq(NegRequest.repair("部屋から出て行かないでください。", "कोठाबाट निस्कनुहोस्, कृपया नगर्नुहोस्।"), "कोठाबाट ननिस्कनुहोस्।", "leave, please do not");
         eq(NegRequest.repair("窓を閉めて行かないでください。", "झ्याल बन्द गर्नुहोस्, कृपया नगर्नुहोस्।"), "झ्याल बन्द नगर्नुहोस्।", "shut it, please do not");
