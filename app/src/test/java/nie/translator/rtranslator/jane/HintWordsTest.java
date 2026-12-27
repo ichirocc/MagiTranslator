@@ -56,6 +56,12 @@ public class HintWordsTest {
         String[][] terms = {
             {"ja", "ne", "歯ぐきが腫れて、松葉杖が必要です。", "歯ぐき=गिजा 松葉杖=बैसाखी"},
             {"ja", "vi", "歯茎から血が出ます。", "歯茎=nướu"},
+            // emergencies that came out wrong (12-27): vomited as "swallowed", collapsed below the stairs as "lying in bed", stop the drip
+            {"ja", "ne", "食べたものを全部吐いて、お腹が固く張っています。", "たものを全部吐い=बान्ता गरेर"},
+            {"ja", "ne", "階段の下で倒れていて、呼んでも目を開けません。", "下で倒れていて=भुइँमा ढलेको अवस्थामा"},
+            {"ja", "vi", "先生が看護師に、点滴を止めるよう言いました。", "点滴を止め=ngừng truyền dịch"},
+            {"ja", "ne", "吐いたものが気管に入った可能性があります。", "に入った可能性=पसेको हुन सक्छ"},
+            {"ja", "ne", "息を吐いて、力を抜いてください。", ""},
             {"ne", "ja", "नाइटो दुख्छ।", "नाइटो=おへそ"},
             // symptoms and things of care the model did not know (12-25)
             {"ja", "ne", "利用者さんの結膜炎を看護師に見せました。", "結膜炎=आँखा पाक्ने रोग"},
