@@ -29,6 +29,21 @@ final class SourceWords {
             // 転んだところは誰も見ていません: "the place", in both languages
             {Patterns.of("(転んだ|倒れた|落ちた|転倒した|転落した)ところ[はを](?=(?:誰|だれ)も見て)"), "$1のを"},
             {Patterns.of("(?:転ぶ|こける)ところ[はを](?=(?:誰|だれ)も見て)"), "転んだのを"}, {Patterns.of("(?:倒れる)ところ[はを](?=(?:誰|だれ)も見て)"), "倒れたのを"},
+            // 吊り上げたら heard as 釣り上げたら came out as catching a fish; for the lift, 持ち上げ is right in both languages. Fish and prices stay
+            {Patterns.of("(?:釣|(?<![まきうい])つ)り(?=[上下]げ)(?![^。！!？?\\n]{0,30}(?:魚|釣り|(?:海|川|船)[でかにの]|竿))(?<!(?:魚|鯛|鯉|鮎|マグロ|(?:海|川|船)[でかにの]|竿|匹|価格|料金|値段|家賃|金利|相場|目を)[^。！!？?\\n]{0,20}(?:釣|つ)り)"), "吊り"},
+            {Patterns.of("吊り上げ(?=ま[すし]|る|た|て|ると|れば)(?<!(?:価格|料金|値段|家賃|金利|相場|目を|眉)[^。！!？?\\n]{0,10}吊り上げ)"), "持ち上げ"},
+            // リフトで吊って、車椅子に移します came out as pulling, or as hanging in the air
+            {Patterns.of("(リフトで(?:体を)?|(?:体|からだ|身体)を(?:リフトで)?)[吊釣](?:り下げ(?=[てた])|っ(?=[てた]))"), "$1持ち上げ"},
+            // 落ちるとかないよね？ came out as "it will not fall" said by the speaker: the check of the safety is a question, "no fear of falling, is there?"
+            {Patterns.of("((?:落ち|転[びぶげが]|転落す|転倒す|倒れ|外れ|はずれ|ずれ|止ま|混ざ|切れ|抜け|漏れ|もれ|こぼれ|ぶつか|当た|挟ま|はさま|壊れ|破れ|滑|すべ|詰ま|つま|痛くな)る?)(?<=[るぶ])とか(?:は|って)?(?=(?:ない(?:です)?|ありません)よね)"), "$1心配は"},
+            {Patterns.of("(?<=\\p{IsHan}\\p{IsHiragana}{0,2}[うくぐすつぬぶむる]|(?:す|な|れ|け|ね|て|げ)る)(?<!おむつ|くつ)とか(?:は|って)?(?=(?:ない(?:です)?|ありません|なかった(?:です)?|ありませんでした)よね)"), "ことは"},
+            {Patterns.of("(?<=[うくぐすつぬぶむる](?:ことは|心配は))((?:ない(?:です)?|ありません|なかった(?:です)?|ありませんでした)よね)(?=。|$)。?"), "$1？"},
+            {Patterns.of("(?<=[ただ]り)とか(?:は)?ない(?=(?:です)?よね)"), "しない"}, {Patterns.of("(?<=[ただ]りしない)((?:です)?よね)(?=。|$)。?"), "$1？"},
+            // 抗生剤は、症状がなくなっても最後まで飲んで came out as "until the symptoms are gone" in Vietnamese; with the condition first it is right
+            {Patterns.of("(?<=^|[。！!？?\\s])((?:この|その)?(?:お薬|薬|抗生剤|抗生物質|抗菌薬|抗菌剤|錠剤|粉薬|カプセル|シロップ))は、?([^。、！!？?は]{1,14}(?:なくなって|無くなって|下がって|治って|消えて|良くなって|よくなって|止まって|引いて|楽になって)も)、?最後まで(?=飲)"), "$2、$1は最後まで"},
+            // 一人で歩くかもしれません came out as "can walk alone" in Nepali: what may happen, not what somebody is able to do
+            {Patterns.of("((?:一|1|１)人で[^。、！!？?]{0,10}?(?:立ち上が|起き上が|立|歩|起き|降り|下り|行|出|動|外|触|取|食べ|飲)[ぁ-ん]{0,3}[うくぐすつぬぶむる])かもしれ(ません|ないです)"), "$1可能性があります"},
+            {Patterns.of("((?:一|1|１)人で[^。、！!？?]{0,10}?(?:立ち上が|起き上が|立|歩|起き|降り|下り|行|出|動|外|触|取|食べ|飲)[ぁ-ん]{0,3}[うくぐすつぬぶむる])かもしれない(?!です)"), "$1可能性がある"},
             // たん -> 痰, only as a word of its own (not 〜したんが, not 牛のたん)
             {Patterns.of("(?<=^|[。、！？!?\\s「・]|に|は|も|で|の|と|けど)(?<!牛の|豚の)たん(?=(?:が|を|は|も)(?:出|で|から|絡|吸|切|き|つま|詰|多|少|た|溜|ひ|あ|な|取|と|よく))"
                     + "|(?<=黄色い|白い|粘い|ねばい|固い|硬い|かたい|赤い|茶色い|緑色の|黄色の)たん(?=[がをはもので])|(?<=^|[。、！？!?\\s「・]|に|は|も|で|の|と|けど)(?<!牛の|豚の)たん(?=の(?:色|量|吸引|切れ|からみ|絡み|回数)|吸引)"), "痰"},
@@ -291,6 +306,8 @@ final class SourceWords {
     /** what one does not do, there being no reason or no means for it (magi.532) */
     private static final String NO_USE = "((?:ăn|uống|ngủ|nghỉ|nằm|tiêm|khám|đi)" + W + "(?: (?!(?:không|chưa|đâu|sao|đi|nhé|nha|với|ạ|thôi|rồi)" + W + ")[\\p{L}\\p{M}\\d]+){0,4})(?=(?: ạ)?" + CLOSE + ")";
     private static final Object[][] VI = {
+            // bảo con trai ông đến bệnh viện nhé: tell his son to come; read as "take his son there", "the daughter is coming"
+            {words(OPEN + "bảo ((?:con trai|con gái|chồng|vợ|người nhà|gia đình)(?: (?:ông|bà|bác|cụ|cô|chú|anh|chị))?) (?=(?:đến|gọi|về|mang|đem|vào|ra|ký)(?!\\p{L}))"), "Hãy nói với $1 là "},
             // hết hồn, hú hồn: startled, a narrow escape; read as "wonderful", "I am out of breath"
             {words("(?<=(?<!\\p{L})làm )(tôi|em|tớ|mình|cháu|con) (?:hết hồn|giật cả mình)(?: luôn)?" + W), "$1 giật mình"},
             {words(B + "(?<!sợ )hết (?:cả )?hồn(?: (?:luôn|à|hà|vậy))?" + W + "(?! (?:nhiên|sức))"), "giật cả mình"},
@@ -492,7 +509,17 @@ final class SourceWords {
 
     static Pattern words(String regex) { return Patterns.of(regex, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE); }
 
-    static String ja(String text) { return apply(JA, text); }
+    static String ja(String text) { return apply(JA, mayHappen(text)); }
+
+    /** 立ち上がらないとは限りません came out as "need not stand up": said with one negative less, 立ち上がる可能性があります */
+    private static final Pattern NOT_SURELY_NOT = Patterns.of("(?:(?<=\\p{IsHan}\\p{IsHiragana}?)([かがさたなばまわら])|(し)|(?<=[べれけげせてでめえねび見出寝着起]))ないとは限ら?(りません|ないです|ない)");
+    private static final String NOT_FORM = "かがさたなばまわら", PLAIN_FORM = "くぐすつぬぶむうる";
+
+    private static String mayHappen(String text) {
+        if (text == null || !text.contains("ないとは限") || !Boolean.parseBoolean(System.getProperty("jane.sourceWords", "true"))) return text;
+        return NOT_SURELY_NOT.matcher(text).replaceAll(m -> (m.group(1) != null ? String.valueOf(PLAIN_FORM.charAt(NOT_FORM.indexOf(m.group(1)))) : m.group(2) != null ? "する" : "る")
+                + "可能性が" + (m.group(3).equals("ない") ? "ある" : "あります"));
+    }
 
     static String ne(String text) { return apply(NE, text); }
 

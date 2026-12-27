@@ -188,7 +188,7 @@ public class Global extends Application {
             new Thread(() -> nie.translator.rtranslator.plamo.PersonalModelCrypto.dropStaleKey(getFilesDir()), "personal-model-key").start();
             nie.translator.rtranslator.settings.AdoptedFlags.apply(sp);   //magi.182: A/B-adopted flags always on, retired ones held
             StringBuilder c = new StringBuilder("config");
-            for (String k : new String[]{"cpuSplitLanes", "cpuAdaptiveShare", "cpuThreadBudget", "countingFix", "numberRepair", "jaBelowZero", "jaPhrases", "userGlossary", "myWordsSound", "fixedTerms", "neRequests", "viWords", "jaTone", "ctcDigitFill", "plamoBusyNoExamples", "plamoOneExample", "parakeetValidLength", "ctcOneCharTail", "capPartJoin", "voiceQueueDropStale", "geluNeon", "npuEncoder", "npuStage1", "micNoiseSuppressor", "micVoiceRecognition", "micBeamform", "markRecognition", "parakeetJa", "parakeetNameBoost", "asrContextTerms", "parakeetTailPad", "parakeetParallel", "parakeetFirstDual", "dualGuard", "latencyGuards", "speakerSplit", "speculateAsr", "endAtSentence", "speculateStabilityLog", "parakeetNative", "parakeetShadowJa", "parakeetNe", "parakeetNeFirstDual", "vietAsr", "vietAsrFirstDual", "earlySourceBubble", "instantRow", "instantRowText", "plamoViDraft", "whisperReducedRam", "walkieTalkieAutoTTS", "isMicAutomatic",
+            for (String k : new String[]{"cpuSplitLanes", "cpuAdaptiveShare", "cpuThreadBudget", "countingFix", "numberRepair", "jaBelowZero", "jaPhrases", "userGlossary", "myWordsSound", "fixedTerms", "neRequests", "viWords", "jaTone", "ctcDigitFill", "plamoBusyNoExamples", "plamoOneExample", "parakeetValidLength", "ctcOneCharTail", "capPartJoin", "voiceQueueDropStale", "geluNeon", "npuEncoder", "npuStage1", "micNoiseSuppressor", "micVoiceRecognition", "micBeamform", "markRecognition", "parakeetJa", "parakeetNameBoost", "asrContextTerms", "parakeetTailPad", "parakeetParallel", "parakeetFirstDual", "dualGuard", "latencyGuards", "speakerSplit", "speculateAsr", "endAtSentence", "speculateStabilityLog", "parakeetNative", "parakeetShadowJa", "parakeetNe", "parakeetNeFirstDual", "vietAsr", "vietAsrFirstDual", "vietAsrV2", "earlySourceBubble", "instantRow", "instantRowText", "plamoViDraft", "whisperReducedRam", "walkieTalkieAutoTTS", "isMicAutomatic",
                     "saveRecognitionAudio", "sceneLog", "sceneControl", "gateDenoised", "plamoShortHistory", "plamoTightJaCap", "plamoBusyLastTurn", "jaTransferContext", "parakeetSoundTerms", "parakeetSentenceTerms", "noiseReducer", "parakeetCtcCheck", "asrCompareTail", "asrTopicTerms", "logConversationText", "geminiJaAsr", "androidJaAsr", "asrCompareJa", "abCompareAsr", "abCompareTranslation", "abCompareMic", "dualCutInput", "geminiViAsr", "nanoJaNe", "nanoJaVi", "jaFixDraft", "photoOrder", "photoOverlay"}) {
                 Object v = sp.getAll().get(k);
                 c.append(' ').append(k).append('=').append(v == null ? "default" : v);
@@ -220,6 +220,7 @@ public class Global extends Application {
         removeTatoeba(sharedPreferences);   //magi.436: Tatoeba removed; its old files and download state go once
         removeOldDownload(sharedPreferences, "parakeetNeV1Removed", "Parakeet_ne_v1.zip");
         removeOldDownload(sharedPreferences, "parakeetJaV4Removed", "Parakeet_ja_v4.zip");
+        removeOldDownload(sharedPreferences, "vietAsrV1Removed", "VietASR_encoder.int8.onnx");   //only its download state: the files in files/VietASR/ stay (setting vietAsrV2)
         //the word dictionaries (each language <-> English, no Nepali) and Mozilla's Bergamot models (English <->
         //Japanese / Vietnamese) cannot translate into Nepali: not used (user decision 2026-12-02)
         useTranslationDictionaries = false;
@@ -614,20 +615,18 @@ public class Global extends Application {
         });
     }
 
-    /** Vietnamese speech recognition by VietASR (Apache-2.0): four files of its publisher in files/VietASR/, which
-     *  Recognizer uses for Vietnamese (setting vietAsr) */
+    /** Vietnamese speech recognition by VietASR (Apache-2.0, trained further): VietASR_v2.zip unpacks to
+     *  files/VietASR_v2/VietASR/, beside the publisher's model in files/VietASR/ (VietAsr.dir tells which one is used) */
     public DownloadGroupInfo getVietAsrDownloadInfo(){
-        String dir = getFilesDir().getAbsolutePath() + "/VietASR/";
         return new DownloadGroupInfo(new DownloadInfo[]{
-                vietAsrFile("VietASR_encoder.int8.onnx", dir, 69215),
-                vietAsrFile("VietASR_decoder.int8.onnx", dir, 1278),
-                vietAsrFile("VietASR_joiner.int8.onnx", dir, 1009),
-                vietAsrFile("VietASR_tokens.txt", dir, 25)
+                new DownloadInfo(
+                        "VietASR_v2.zip",
+                        nie.translator.rtranslator.downloader.ModelSources.directUrl("VietASR_v2.zip"),
+                        getFilesDir().getAbsolutePath() + "/" + nie.translator.rtranslator.voice_translation.neural_networks.voice.VietAsrFiles.V2_ROOT + "/",
+                        54928,
+                        true,
+                        true)
         });
-    }
-
-    private static DownloadInfo vietAsrFile(String name, String dir, long kb){
-        return new DownloadInfo(name, nie.translator.rtranslator.downloader.ModelSources.directUrl(name), dir, kb, name.endsWith(".onnx"), false);
     }
 
     /** the voice comparison that tells where another person begins to speak (CAM++, Apache-2.0), used by SpeakerSplit

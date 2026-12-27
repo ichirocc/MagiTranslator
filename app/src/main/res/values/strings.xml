@@ -275,6 +275,12 @@
     <string name="preference_description_user_dictionary_import">A dictionary (jane format) or training data (.gguf). Kept on this device only; never sent or backed up</string>
     <string name="preference_title_user_dictionary_delete">Delete imported dictionaries</string>
     <string name="user_dictionary_import_result">Loaded %1$s: %2$d entries (%3$d lines rejected, %4$d duplicates skipped).</string>
+    <string name="my_words_import_title">Import into my word table</string>
+    <string name="my_words_import_question">Your word table has %1$d rows. This file can add %2$d new words. Same rows: %3$d. Rows with another reading or translation: %4$d.\n\"Add\" keeps your rows and adds only the new words. \"Replace\" swaps your table for this file.</string>
+    <string name="my_words_import_differing">Words with another reading or translation (kept as they are when adding): %1$s</string>
+    <string name="my_words_import_add">Add</string>
+    <string name="my_words_import_replace">Replace</string>
+    <string name="my_words_import_added">Added %1$d rows to your word table (%2$d in all).</string>
     <string name="preference_title_user_dictionary_import_url">Import a dictionary from the web</string>
     <string name="preference_description_user_dictionary_import_url">Enter a GitHub address to download. Kept on this device only</string>
     <string name="user_dictionary_url_hint">https://github.com/owner/repo/releases/download/tag/file.tsv</string>
@@ -307,7 +313,9 @@
     <string name="preference_title_parakeet_ne_first_dual">Tell Nepali from Japanese with the new model</string>
     <string name="preference_description_parakeet_ne_first_dual">With Japanese and Nepali, a voice that is not clearly Japanese is heard by the new Nepali model first: text means Nepali, no text means Japanese. Off: Whisper decides, as before</string>
     <string name="title_viet_asr">Vietnamese speech recognition</string>
-    <string name="description_viet_asr">VietASR, a public model for Vietnamese only (zzasdf/viet_iter3_pseudo_label, Apache-2.0). In the same test it got 7.6% of the words wrong in read speech, 13.8% in medical talk and 10.0% in dialects (the built-in Whisper 21.2%, 38.5% and 27.2%). It writes no punctuation and no capitals. Used for Vietnamese automatically once downloaded (no restart needed). With the setting "Hear Vietnamese with the new model" off, the built-in Whisper is used again.</string>
+    <string name="description_viet_asr">VietASR, a public model for Vietnamese only (zzasdf/viet_iter3_pseudo_label, Apache-2.0), trained further on medical talk. In tests it got 6.3% of the words wrong in read speech, 11.8% in medical talk and 7.9% in dialects (the built-in Whisper 21.2%, 38.5% and 27.2%). It writes no punctuation and no capitals. Used for Vietnamese automatically once downloaded (no restart needed). On a phone that still has the earlier model, "Use the new Vietnamese model" in the advanced settings switches back to it.</string>
+    <string name="preference_title_viet_asr_v2">Use the new Vietnamese model</string>
+    <string name="preference_description_viet_asr_v2">Vietnamese is heard by the model trained further on medical talk. Off: the earlier model, from the next utterance on (no download)</string>
     <string name="title_speaker_split">Voices of a conversation</string>
     <string name="description_speaker_split">CAM++, a public model that compares voices (3D-Speaker, Apache-2.0). Used only with the setting "Split the talk by speaker": it finds where another person begins to speak in one recording. Voices are not stored and do not leave the phone.</string>
     <string name="preference_title_speaker_split">Split the talk by speaker (trial)</string>

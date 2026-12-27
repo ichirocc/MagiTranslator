@@ -202,7 +202,7 @@ ja	ne	(?<=(?:次|前回|今日|明日|今朝)の)交換(?=[はが])	फेर्
 ja	vi	(?<=(?:次|前回|今日|明日|今朝)の)交換(?=[はが])	lần thay	
 ja	ne	目を離さないよう(?:に)?(?:して(?:ください|下さい)|お願いします)?	नजर नहटाउनुहोस्	
 ja	ne	顔を横に向けて	अनुहार एकातिर फर्काइदिनु	
-ja	vi	座り込ん(?=で|だ)	ngồi bệt dưới sàn	
+ja	vi	座り込ん(?=で|だ)	ngồi bệt	
 ja	vi	(?:足|脚)をかばって歩	đi khập khiễng vì đau chân	
 ja	vi	(?<=水分は[^。、]{0,16}しか)とれて	uống được	
 ja	ne	横について(?=ください|下さい|歩)	छेउमै सँगै हिँड्नु	
@@ -227,3 +227,24 @@ ja	vi	(?<=[月火水木金土日]曜に|日に)入ります(?<=(?:給料|給与)
 ne	ja	(?<!\p{L})दश मिनेट ढिलो	10分遅れ	
 vi	ja	(?<=phải )tại (?:em|tôi|con|cháu)(?=(?: đâu| mà)?\s*(?:[.,!?]|$))	私のせい	
 vi	ja	^Hết(?= (?!giờ)\p{L}+(?: \p{L}+)? rồi,)	もうない	
+# emergencies into Japanese: "not breathing" came out as "about to be out of breath", slurred speech as "a larva", no pulse as "a circuit", a cry for help as "came in a hurry" (public model, 2026-12-27)
+ne	ja	(?<!राम्ररी )(?<!राम्रोसँग )सास (?:फेरिरहनुभएको|फेर्नुभएको|फेरिरहेको|फेरेको|लिइरहनुभएको|लिनुभएको|लिइरहेको) छैन	息をしていません	
+ne	ja	बोली (?:अचानक |अलि |धेरै )?(?:लर्बरिएको|लर्बरियो|लर्बराएको|लर्बरिन)	ろれつが回らない	
+vi	ja	(?<!\p{L})[Kk]hông (?:bắt|sờ) (?:được|thấy) mạch(?!\p{L})	脈が触れません	
+vi	ja	(?<!\p{L})[Xx]ê dịch(?!\p{L})	動かす	
+vi	ja	(?<=[Đđ]ừng )di chuyển(?= (?:người )?(?:bà|ông|bác|cụ|bệnh nhân|nạn nhân)(?!\p{L}))	動かす	
+vi	ja	(?:(?<=^|[.!] )Đến|(?<=, )đến) (?:đây )?(?:nhanh|ngay) (?:lên|đi)(?=\s*(?:ạ|nhé|với)?\s*(?:[.!,]|$))	早く来てください	
+vi	ja	(?<=(?<!\p{L})(?:[Cc]ó|[Cc]òn|[Cc]hỉ có) )mỗi mình (?:em|tôi)(?!\p{L})	私一人だけ	
+vi	ja	(?<!\p{L})(?:bị )?co giật(?= rồi(?!\p{L}))	けいれんを起こす	
+ne	ja	(?:राम्ररी|राम्रोसँग) सास (?:फेरिरहनुभएको|फेर्नुभएको|फेरिरहेको) छैन	息がうまくできていません	
+ne	ja	मुख (?:पनि )?(?:बाङ्गियो|बाङ्गिएको)	口が曲がる	
+ne	ja	(?<!\p{L})नाडी(?= (?:पनि )?(?:छैन|चलेको छैन|चलिरहेको छैन|भेटिएन))	脈	
+# 廊下で転びました came out as "fell on the woman's road", うずくまって as another word (public model, 2026-12-27)
+ja	ne	廊下(?=[でに])	कोरिडोर	
+ja	ne	うずくまって	खुम्चिएर बसेको	
+# bans that came out as "wake me up", "paper hands", "do not hurry", "do not brew medicine" (public model, 2026-12-27)
+ja	ne	素手	नाङ्गो हात	
+ja	vi	(?<=転んだら[^。]{0,14})起こさないで	đừng đỡ dậy	
+ja	vi	(?:脇|わき)を持って	nắm dưới nách	
+ja	vi	(?<=薬を)混ぜないで	đừng trộn	
+ja	vi	急かさないで|せかさないで	đừng hối thúc	

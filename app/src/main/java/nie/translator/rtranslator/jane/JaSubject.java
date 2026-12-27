@@ -124,6 +124,33 @@ final class JaSubject {
         return ROUND.matcher(ja).replaceAll(m -> Matcher.quoteReplacement(SOMEBODY.matcher(m.group(1) + m.group(2)).find() ? m.group() : m.group(1) + "、利用者さんは" + m.group(2)));
     }
 
+    static boolean namesSomebody(String ja) { return SOMEBODY.matcher(ja).find(); }
+
+    private static final Pattern ALONE = Patterns.of("(?<=^|[。！!？?])((?:夜中|夜間|夜|朝|昼間|日中)?に?、?)"
+            + "((?:一|1|１)人で(?![^。、！!？?]{0,14}(?:夜勤|早番|遅番|日勤|当直|勤務|出勤|通勤|仕事|担当|対応|出張|帰国|帰省|引っ越))[^。、！!？?]{1,14}可能性があ(?:る|り))");
+
+    /**
+     * Who may do something alone is the resident: 一人で立ち上がる可能性があります, as {@link SourceWords} writes 〜かもしれません and 〜ないとは限りません,
+     * came out as "I can stand up alone" in Nepali and as "I" in Vietnamese (public model, 2026-12-27; the Windows version's rewrite::subject::alone_may).
+     * Only at the head of a sentence that names nobody, and not of work, which the staff say of themselves.
+     */
+    static String aloneMay(String ja) {
+        if (!ja.contains("可能性があ")) return ja;
+        return ALONE.matcher(ja).replaceAll(m -> Matcher.quoteReplacement(SOMEBODY.matcher(m.group(2)).find() ? m.group() : m.group(1) + "利用者さんが" + m.group(2)));
+    }
+
+    private static final Pattern FOUND = Patterns.of("(?<=^|[。！!？?])((?:(?:今朝|昨夜|昨日|夜中|夜間|夜|朝|昼|夕方|さっき|先ほど)に?、?)?)"
+            + "([^。、！!？?はがもを]{0,8}(?:前|横|そば|脇|隣|近く|廊下|床|部屋|居室|トイレ|お手洗い|浴室|お?風呂場?|脱衣所|洗面所|玄関|食堂|ホール|階段)[にで]"
+            + "(?:座り込んで|倒れて|転んで|転倒して|うずくまって)(?:いました|いた|おられました|おられた))");
+
+    /**
+     * Who was found on the floor is the resident: 廊下で倒れていました came out as "I was lying in the corridor" (public model, 2026-12-27; the Windows
+     * version's rewrite::subject::found_down). Only with a place at the head of a sentence that names nobody; 台風で倒れていました tells a cause and stays.
+     */
+    static String foundDown(String ja) {
+        return FOUND.matcher(ja).replaceAll(m -> Matcher.quoteReplacement(SOMEBODY.matcher(m.group(2)).find() ? m.group() : m.group(1) + "利用者さんが" + m.group(2)));
+    }
+
     /**
      * {@code ja} without the question back at its end. The model read 元気です。あなたは？ as "where are you?", "who are you?" (half of 14 answers); with
      * a hint it sometimes left the question out. So it translates the rest alone, and {@link #AND_YOU} is written after its answer.

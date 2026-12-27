@@ -238,6 +238,12 @@
     <string name="preference_description_user_dictionary_import">辞書（jane 形式）や学習データ（.gguf）。この端末の中だけに保存し、送信もバックアップもしません</string>
     <string name="preference_title_user_dictionary_delete">読み込んだ辞書を消す</string>
     <string name="user_dictionary_import_result">%1$s を読み込みました：%2$d 件（不正な行 %3$d、重複 %4$d を除外）。</string>
+    <string name="my_words_import_title">用語集に読み込む</string>
+    <string name="my_words_import_question">今の用語集は %1$d 行です。このファイルから、新しい言葉 %2$d 行を足せます。同じ行 %3$d、今の用語集と読みや訳が違う行 %4$d。\n「足す」は今の行を残し、新しい言葉だけを足します。「置きかえる」は、今の用語集をこのファイルと入れ替えます。</string>
+    <string name="my_words_import_differing">読みや訳が違う言葉（足すときは今のまま）：%1$s</string>
+    <string name="my_words_import_add">足す</string>
+    <string name="my_words_import_replace">置きかえる</string>
+    <string name="my_words_import_added">用語集に %1$d 行を足しました（全部で %2$d 行）。</string>
     <string name="preference_title_user_dictionary_import_url">ネットから辞書を読み込む</string>
     <string name="preference_description_user_dictionary_import_url">GitHub のアドレスを入れてダウンロードします。この端末の中だけに保存します</string>
     <string name="user_dictionary_url_hint">https://github.com/owner/repo/releases/download/tag/file.tsv</string>
@@ -270,7 +276,9 @@
     <string name="preference_title_parakeet_ne_first_dual">ネパール語との聞き分けに新しいモデルを使う</string>
     <string name="preference_description_parakeet_ne_first_dual">日本語とネパール語で聞くとき、日本語とはっきり分からない声は、ネパール語の新しいモデルが先に聞きます。文字が出ればネパール語、出なければ日本語です。切ると、これまでどおりWhisperが決めます</string>
     <string name="title_viet_asr">ベトナム語の音声認識</string>
-    <string name="description_viet_asr">ベトナム語専用の公開モデルVietASR（zzasdf/viet_iter3_pseudo_label、Apache-2.0）。同じ試験の語の誤りは、読み上げ7.6%・医療の話し言葉13.8%・方言10.0%（内蔵のWhisperは21.2%・38.5%・27.2%）でした。句読点と大文字は書きません。ダウンロード後は、ベトナム語の認識に自動で使います（再起動は不要）。設定の「ベトナム語を新しいモデルで聞く」を切ると、内蔵のWhisperに戻ります。</string>
+    <string name="description_viet_asr">ベトナム語専用の公開モデルVietASR（zzasdf/viet_iter3_pseudo_label、Apache-2.0）を、医療の会話で追加で学習したもの。試験の語の誤りは、読み上げ6.3%・医療の話し言葉11.8%・方言7.9%（内蔵のWhisperは21.2%・38.5%・27.2%）でした。句読点と大文字は書きません。ダウンロード後は、ベトナム語の認識に自動で使います（再起動は不要）。前のモデルが入っているスマホでは、くわしい設定の「ベトナム語の新しいモデルを使う」を切ると、前のモデルに戻ります。</string>
+    <string name="preference_title_viet_asr_v2">ベトナム語の新しいモデルを使う</string>
+    <string name="preference_description_viet_asr_v2">医療の会話で追加で学習したモデルで聞きます。切ると、前のモデルに戻ります（次の発話から。ダウンロードは要りません）</string>
     <string name="title_speaker_split">会話の声の聞き分け</string>
     <string name="description_speaker_split">声を比べる公開モデルCAM++（3D-Speaker、Apache-2.0）。設定の「話す人ごとに分ける」を入れたときだけ使い、1つの録音の中で、別の人が話し始めた所を見つけます。声の特徴は保存せず、スマホの外にも出しません。</string>
     <string name="preference_title_speaker_split">話す人ごとに分ける（お試し）</string>

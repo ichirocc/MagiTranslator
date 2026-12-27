@@ -133,6 +133,26 @@ public class UserGlossaryTest {
             eq(true, String.valueOf(UserGlossary.problem(c[0], c[1], c[2], c[3])).contains(c[4]), "problem of " + Arrays.toString(c));
         eq(null, UserGlossary.problem("カロナール", "かろなーる", "", ""), "a reading alone is a row");
         eq(null, UserGlossary.problem("山田 花子", "やまだ　はなこ", "यामादा हानाको", "Yamada Hanako"), "spaces inside");
+        // adding a table file keeps every stored row; only new words are added, at the end
+        List<UserGlossary.Row> before = UserGlossary.stored(dir);
+        String other = before.get(0).ja;
+        UserGlossary.Merge m = UserGlossary.add(dir, new StringReader("#!jane my-words\n"
+                + other + "\tちがうよみ\t\t\n"                  // there with another reading: kept as stored
+                + before.get(1).ja + "\t" + before.get(1).reading + "\t" + before.get(1).ne + "\t" + before.get(1).vi + "\n"   // the same row
+                + "寿光園\tじゅこうえん\t\t\n" + "南台\tみなみだい\t\t\n" + "寿光園\tべつ\t\t\n"))   // two new words, the second row of one is not used
+        ;
+        eq(2, m.added, "new words added");
+        eq(1, m.same, "the same row");
+        eq(Arrays.asList(other), m.differing, "a word there with another reading");
+        List<UserGlossary.Row> after = UserGlossary.stored(dir);
+        eq(before.size() + 2, after.size(), "nothing replaced");
+        eq(before.get(0).reading, after.get(0).reading, "a stored row keeps its reading");
+        eq("寿光園|じゅこうえん", after.get(before.size()).ja + "|" + after.get(before.size()).reading, "new rows at the end");
+        eq(0, UserGlossary.add(dir, new StringReader("#!jane my-words\n寿光園\tじゅこうえん\t\t\n")).added, "adding the same file again adds nothing");
+        eq(before.size() + 2, UserGlossary.stored(dir).size(), "still the same rows");
+        eq(2, UserGlossary.merge(new ArrayList<UserGlossary.Row>(), UserGlossary.parse(new StringReader("#!jane my-words\nA棟\tえーとう\t\t\nB棟\tびーとう\t\t\n"))).added, "into an empty table");
+        UserGlossary.save(dir, before);
+
         Glossary g = Glossary.withDefaults();
         eq(1, UserDictionary.loadDirectory(dir, g, new PhraseBook()).size(), "beside the other dictionaries");
         UserDictionary.deleteAll(dir);
