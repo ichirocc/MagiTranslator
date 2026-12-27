@@ -162,6 +162,12 @@ public class FixedExpressionsTest {
                 {"とろみをつけ忘れました。", "とろみをつけ=pha chất làm đặc"}, {"とろみなしのお茶を出しました。", "とろみなし=không pha chất làm đặc"},
         }) eq(hints("ja", "vi", p[0]), p[1], "a fall, into Vietnamese " + p[0]);
         eq(hints("vi", "ja", "Bệnh nhân nằm dưới sàn nhà."), "nằm dưới sàn nhà=床に倒れて", "a patient on the floor");
+        for (String[] p : new String[][]{
+                {"ne", "पातलो दिसा तीन पटक भयो।", "तीन पटक=3回 पातलो दिसा=下痢"}, {"ne", "दिसा पातलो छ।", "पातलो=ゆるい दिसा=便"}, {"ne", "डाक्टरलाई बोलाउँ?", "बोलाउँ=呼びましょうか"},
+                {"ne", "औषधि दिऊँ?", "दिऊँ=あげましょうか"}, {"ne", "बान्ता होला जस्तो छ।", "बान्ता होला जस्तो=吐きそう"}, {"ne", "बान्ता भयो।", ""},
+                {"vi", "Bà không cho thay tã.", "không cho thay tã=おむつを替えさせてくれません"}, {"vi", "Bà không cho đo huyết áp.", "không cho đo huyết áp=血圧を測らせてくれません"},
+                {"vi", "Huyết áp một trăm tám, có gọi bác sĩ không?", "một trăm tám=180"}, {"vi", "Huyết áp một trăm tám mươi.", ""},
+        }) eq(hints(p[0], "ja", p[1]), p[2], "a report " + p[1]);
     }
 
     /** falls, insulin and medicine told by staff, into Japanese (2026-12-27) */
@@ -227,7 +233,7 @@ public class FixedExpressionsTest {
     /** magi.538: what a resident complains of, and the signs of an emergency */
     private static void complaints() {
         for (String[] p : new String[][]{
-                {"ne", "ja", "मलाई दिसा लागेको छ।", "दिसा लागेको छ=便がしたい"}, {"ne", "ja", "मलाई पातलो दिसा लागेको छ।", "दिसा=便"}, {"ne", "ja", "मलाई दिसा लागेको छैन।", "दिसा=便"}, {"ne", "ja", "हिजोदेखि दिसा लागेको छ।", "दिसा लागेको=下痢をする"}, {"vi", "ja", "Tôi buồn đi cầu.", "buồn đi cầu=便がしたい"},
+                {"ne", "ja", "मलाई दिसा लागेको छ।", "दिसा लागेको छ=便がしたい"}, {"ne", "ja", "मलाई पातलो दिसा लागेको छ।", "पातलो दिसा=下痢"}, {"ne", "ja", "मलाई दिसा लागेको छैन।", "दिसा=便"}, {"ne", "ja", "हिजोदेखि दिसा लागेको छ।", "दिसा लागेको=下痢をする"}, {"vi", "ja", "Tôi buồn đi cầu.", "buồn đi cầu=便がしたい"},
                 {"ne", "ja", "मेरो टाउको बेस्सरी दुखेको छ।", "बेस्सरी=ひどく"}, {"ne", "ja", "उहाँ बोलाउँदा बोल्नुहुन्न।", "बोलाउँदा बोल्नुहुन्न=呼びかけても返事がない"},
                 {"ne", "ja", "मलाई जाडो लागिरहेको छ।", "जाडो लागिरहेको छ=寒い"},
                 {"vi", "ja", "Tôi buồn đi ngoài.", "buồn đi ngoài=便がしたい"}, {"vi", "ja", "Tôi buồn quá.", ""}, {"vi", "ja", "Bà ngừng thở rồi.", "ngừng thở=呼吸が止まった"},

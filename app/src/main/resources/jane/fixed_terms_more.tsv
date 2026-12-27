@@ -239,6 +239,14 @@ vi	ja	(?<!\p{L})(?:bị )?co giật(?= rồi(?!\p{L}))	けいれんを起こす
 ne	ja	(?:राम्ररी|राम्रोसँग) सास (?:फेरिरहनुभएको|फेर्नुभएको|फेरिरहेको) छैन	息がうまくできていません	
 ne	ja	मुख (?:पनि )?(?:बाङ्गियो|बाङ्गिएको)	口が曲がる	
 ne	ja	(?<!\p{L})नाडी(?= (?:पनि )?(?:छैन|चलेको छैन|चलिरहेको छैन|भेटिएन))	脈	
+# reports into Japanese: loose stool came out as plain 便, "about to vomit" as "is vomiting", "shall I call?" as "please call?", "does not let us change" as "does not change for us" (public model, 2026-12-27)
+ne	ja	(?<!\p{L})पातलो (?:दिसा|दिशा)(?!\p{L})	下痢	
+ne	ja	(?<!\p{L})(?:बोलाउँ|बोलाऊँ)(?=\s*\?)	呼びましょうか	
+ne	ja	(?<=औषधि )(?:दिऊँ|दिउँ)(?=\s*\?)	あげましょうか	
+ne	ja	(?<!\p{L})(?:बान्ता|वान्ता|उल्टी) (?:होला|आउला) जस्तो(?!\p{L})	吐きそう	
+vi	ja	(?<!\p{L})không cho (?:tôi |em |mình )?thay (?:tã|bỉm)(?!\p{L})	おむつを替えさせてくれません	
+vi	ja	(?<!\p{L})không cho (?:tôi |em |mình )?đo huyết áp(?!\p{L})	血圧を測らせてくれません	
+vi	ja	(?<=[Hh]uyết áp (?:[^.,?!]{0,12} )?)một trăm tám(?! mươi)(?!\p{L})	180	
 # a fall into Vietnamese: 頭を打ちました came out as "hit my face", とろみ as "made the degree of thickness" (public model, 2026-12-27)
 ja	vi	頭を打(?:ちました|った|って)(?!可能性|かも)	bị đập đầu	
 ja	vi	とろみをつけ(?!て)	pha chất làm đặc	
