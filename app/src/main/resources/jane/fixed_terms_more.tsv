@@ -281,3 +281,8 @@ ne	ja	पट्टी(?= (?:फुकाल|खोल))	包帯
 vi	ja	(?<!\p{L})[Nn]ghiền (?:nát )?(?:viên )?thuốc(?: này)?(?=[^.?!]*được không)	薬を砕いて	
 vi	ja	(?<=(?<!\p{L})[Cc]ho (?:ông|bà|cụ|bác) )tự đi(?: lại)?(?= được không)	一人で歩かせる	
 vi	ja	(?<=rồi )bỏ đi(?=\s*(?:nhé|nha|ạ)?\s*[.!]?$)	そばを離れる	
+# allergies and diets: 控える came out as "paint the sugar", hives and crab as sounds (public model, 2026-12-28)
+ja	ne	かに(?=(?:が|は|を)?(?:食べ|アレルギー))	गँगटो	
+ne	ja	(?:बिबिरा|डाबर)(?= (?:आ|निस्क|उठ))	じんましん	
+ne	ja	(?:जीउभरि|जिउभरि)	体中に	
+ne	ja	(?<=(?:चिनी|नुन|गुलियो|नुनिलो|चिल्लो|पिरो) )बार्नु	控える	
