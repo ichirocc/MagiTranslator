@@ -118,6 +118,8 @@ final class JaRequests {
             t = DECLINE.matcher(t).replaceAll(m -> "大丈夫です、私は" + (m.group(1) != null ? m.group(1) + polite(m.group(2)) : m.group(3) + polite(m.group(4))));
         t = fell(t);
         if (t.contains("まで")) t = ONE_EACH.matcher(t).replaceAll("$1回に$2$3だけ使います");
+        if (t.contains("だけで、")) t = ONLY_HERE.matcher(t).replaceAll("だけです。");
+        if (t.contains("酸素")) t = OXYGEN_NOW.matcher(OXYGEN_SET.matcher(t).replaceAll("酸素の流量は毎分$1リットルにしてください")).replaceAll("酸素の流量は毎分$1リットルです");
         return t.contains("早く") || t.contains("気を") ? WARNING.matcher(t).replaceAll("なかったら") : t;
     }
 
@@ -134,10 +136,20 @@ final class JaRequests {
     private static final Pattern SENTENCE = Patterns.of("(?<=[。！!？?])");
     // 坐薬は一回一個までです: "may be used once at most"; 一回に一個だけ使います is one at a time
     private static final Pattern ONE_EACH = Patterns.of("([一1１])回(?:に)?([一1１])(個|錠|枚|包|本)まで(?:です|になります)");
-    // the same with what is told of the one in care: 夕食は半分食べました, 同じことを何度も聞いてきます, 着替えは自分でできるので, 疲れたら車いすに乗せて
+    // 目薬は右目だけで、左目にはささないでください came out reversed (not the right eye, the left); 右目だけです。 is read right
+    private static final Pattern ONLY_HERE = Patterns.of("だけで、(?=[^。]{0,20}(?:ないでください|ないで下さい|ません))");
+    // 酸素は二リットルで流しています: "discharges oxygen every 2 litres"; 酸素の流量は毎分二リットルです is the flow
+    private static final String LITRES = "([0-9０-９.．一二三四五六七八九十]+)リットル";
+    private static final Pattern OXYGEN_NOW = Patterns.of("酸素(?:は|を)" + LITRES + "(?:で)?流しています"),
+            OXYGEN_SET = Patterns.of("酸素(?:は|を)" + LITRES + "(?:で流して|にして)ください");
+    // the same with what is told of the one in care: 夕食は半分食べました, 同じことを何度も聞いてきます, 着替えは自分でできるので, 疲れたら車いすに乗せて,
+    // お風呂に入らず, 体操には参加しませんでした, うがいはできませんでした, 入浴は控えるように言われました, 財布を盗まれたと言っています
     private static final Pattern CARED = Patterns.of("(?:朝食|昼食|夕食|朝ご飯|昼ご飯|夕ご飯|おやつ|汁物|主食|副食|おかず)は(?:半分|全部|[一二三四五六七八九十0-9]+割|少し|ほとんど)"
             + "|(?:何度も|何回も|同じことを)[^。、]{0,10}(?:聞いて|言って)(?:きま|くる)|(?:着替え|食事|トイレ|歯磨き|歩行|移乗|入浴|洗顔|排泄)は自分で[^。、]{0,10}でき(?:る|ます)?(?:ので|から)"
-            + "|(?:疲れ|痛が|嫌が|眠くなっ|むせ)たら(?=[^。]{0,20}(?:乗せ|休ませ|寝かせ|座らせ|戻し|連れ)て)");
+            + "|(?:疲れ|痛が|嫌が|眠くなっ|むせ)たら(?=[^。]{0,20}(?:乗せ|休ませ|寝かせ|座らせ|戻し|連れ)て)"
+            + "|(?:お?風呂|シャワー)(?:に|には)入らず|(?:体操|レク|レクリエーション|行事|散歩|集まり|カラオケ)(?:に|には|にも)参加(?:しませんでした|しなかった|されませんでした)"
+            + "|うがい(?:は|が)(?:でき|し)ませんでした|(?:入浴|お風呂|食事|水分|運動|散歩|外出)(?:は|を)控えるように言われ"
+            + "|(?:財布|お金|物|眼鏡|メガネ|通帳|指輪|服)を盗まれたと言っ");
 
     private static String fell(String t) {
         StringBuilder b = new StringBuilder();
@@ -145,8 +157,8 @@ final class JaRequests {
             Matcher m = FELL.matcher(s);
             boolean fell = m.find() && (m.group().startsWith("手") ? MEAL.matcher(s).find() : WHERE.matcher(s).find());
             if (!fell) m = CARED.matcher(s);
-            // ますが、 joins two clauses, 自分で is how the one in care does it
-            if ((fell || m.find()) && !OWN_FALL.matcher(s).find() && !DAY_OFF.matcher(t).find() && !NAMED.matcher(s.replace("が、", "、").replace("自分で", "")).find()) {
+            // ますが、 joins two clauses, 自分で is how the one in care does it, うがい and 歯みがき have no subject
+            if ((fell || m.find()) && !OWN_FALL.matcher(s).find() && !DAY_OFF.matcher(t).find() && !NAMED.matcher(s.replace("が、", "、").replace("自分で", "").replace("うがい", "").replace("みがき", "")).find()) {
                 int at = s.lastIndexOf('、', m.start()) + 1;
                 while (at < s.length() && Character.isWhitespace(s.charAt(at))) at++;
                 s = s.substring(0, at) + "利用者さんが" + s.substring(at);
