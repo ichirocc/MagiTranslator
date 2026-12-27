@@ -179,7 +179,7 @@ public class FixedExpressionsTest {
                 {"ne", "次の便は何時に出ますか。", ""}, {"ne", "郵便が出ました。", ""}, {"vi", "今朝、便が少し出ました。", "便=đại tiện"}, {"vi", "便が硬いです。", ""},
                 {"ne", "次の交換は午後3時です。", "交換=फेर्ने काम"}, {"vi", "次の交換は午後3時です。", "交換=lần thay"}, {"ne", "ガーゼの交換をお願いします。", ""},
                 {"ne", "目を離さないようにお願いします。", "目を離さないようにお願いします=नजर नहटाउनुहोस्"}, {"ne", "もし吐いたら、顔を横に向けてください。", "顔を横に向けて=अनुहार एकातिर फर्काइदिनु"},
-                {"vi", "トイレの前に座り込んでいました。", "座り込ん=ngồi bệt dưới sàn"}, {"vi", "右足をかばって歩いています。", "足をかばって歩=đi khập khiễng vì đau chân"},
+                {"vi", "トイレの前に座り込んでいました。", "座り込ん=ngồi bệt"}, {"vi", "右足をかばって歩いています。", "足をかばって歩=đi khập khiễng vì đau chân"},
                 {"vi", "水分は500ミリリットルしかとれていません。", "とれて=uống được"}, {"ne", "歩くときは横についてください。", "横について=छेउमै सँगै हिँड्नु"}
         }) eq(hints("ja", p[0], p[1]), p[2], "handover " + p[0] + " " + p[1]);
     }
@@ -577,6 +577,24 @@ public class FixedExpressionsTest {
                 {"無理をせず、休んでください。", "無理をせず、休んでください。"},
         }) eq(JaNumberPhrases.forNepali(p[0]), p[1], "ず " + p[0]);
         eq(JaNumberPhrases.forVietnamese("電気を消さず、そのままにしてください。"), "電気を消さず、そのままにしてください。", "ず, Vietnamese: as it was");
+    }
+
+    /** "I was lying in the corridor" for a resident who was found there */
+    private static void whoWasFoundDown() {
+        for (String[] p : new String[][]{
+                {"廊下で倒れていました。", "利用者さんが廊下で倒れていました。"},
+                {"今朝、トイレの前に座り込んでいました。", "今朝、利用者さんがトイレの前に座り込んでいました。"},
+                {"ベッドの横に倒れていた。", "利用者さんがベッドの横に倒れていた。"},
+                {"田中さんが廊下で倒れていました。", "田中さんが廊下で倒れていました。"},
+                {"私は廊下で倒れていました。", "私は廊下で倒れていました。"},
+                {"台風で倒れていました。", "台風で倒れていました。"},
+                {"点滴台が廊下で倒れていました。", "点滴台が廊下で倒れていました。"},
+                {"廊下で転びました。", "廊下で転びました。"},
+                {"廊下で田中さんが倒れていました。", "廊下で田中さんが倒れていました。"},
+        }) {
+            eq(JaNumberPhrases.forNepali(p[0]), p[1], "found down " + p[0]);
+            eq(JaNumberPhrases.forVietnamese(p[0]), p[1], "found down, Vietnamese " + p[0]);
+        }
     }
 
     /** "I can stand up alone" for a resident who may: who it is, unless somebody is named or it is about work */
@@ -1961,6 +1979,7 @@ public class FixedExpressionsTest {
         shifts();
         emergencies();
         whoMayActAlone();
+        whoWasFoundDown();
         datesAndSymptoms();
         roundAndNotYet();
         // --- end of the survey ---
