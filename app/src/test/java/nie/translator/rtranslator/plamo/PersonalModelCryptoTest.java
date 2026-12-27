@@ -88,6 +88,7 @@ public class PersonalModelCryptoTest {
             failures(new File(scratch, "failures"));
             firstInstallFails(new File(scratch, "first"));
             previous(new File(scratch, "previous"));
+            bundled(new File(scratch, "bundled"));
         } finally {
             deleteTree(scratch);
         }
@@ -379,6 +380,51 @@ public class PersonalModelCryptoTest {
         putKey(fd, key);
         PlamoModels.deleteAdapter(fd);
         check(d.list().length == 0 && !keyOnDisk(fd, key), "deleted: nothing left " + Arrays.toString(d.list()));
+    }
+
+    /** The encrypted model that comes with the app: the key alone installs it; another key waits for its own file. */
+    static void bundled(File root) throws Exception {
+        String name = PersonalModelCrypto.NAME_PREFIX + V + PersonalModelCrypto.NAME_SUFFIX;
+        byte[] key = rnd(32), plain = gguf(50_000), old = gguf(1000);
+        byte[] enc = PersonalModelCrypto.encrypt(plain, key, rnd(12), V);
+        int[] opened = new int[1];
+        PersonalModelCrypto.Source app = () -> { opened[0]++; return new ByteArrayInputStream(enc); };
+        PersonalModelCrypto.Status needFile = PersonalModelCrypto.Status.NEED_FILE, installed = PersonalModelCrypto.Status.INSTALLED;
+
+        File fd = new File(root, "a");
+        fd.mkdirs();
+        File d = PlamoModels.dir(fd);
+        check(PersonalModelCrypto.tryInstall(fd, name, app).status == needFile && opened[0] == 0, "bundled: not touched without a key");
+        putKey(fd, key);
+        check(PersonalModelCrypto.tryInstall(fd, null, app).status == needFile && keyOnDisk(fd, key) && opened[0] == 0, "an app without a model: the key waits for the file");
+        check(PersonalModelCrypto.tryInstall(fd, name, app).status == installed, "bundled: the key alone installs it");
+        state("bundled", fd, plain, V, null, null);
+        check(!keyOnDisk(fd, key) && d.list().length == 2, "bundled: no key and no copy left " + Arrays.toString(d.list()));
+
+        // a key for another file: it waits, then opens the file the user loads
+        byte[] key2 = rnd(32), other = gguf(3000);
+        putKey(fd, key2);
+        check(PersonalModelCrypto.tryInstall(fd, name, app).status == needFile && keyOnDisk(fd, key2) && !PersonalModelCrypto.pendingEnc(fd).exists(), "another key waits for its own file");
+        state("another key", fd, plain, V, null, null);
+        putEnc(fd, PersonalModelCrypto.encrypt(other, key2, rnd(12), V));
+        int before = opened[0];
+        check(PersonalModelCrypto.tryInstall(fd, name, app).status == installed && opened[0] == before, "the user's own file goes before the app's");
+        state("own file", fd, other, V, plain, V);
+
+        // failures: the key is gone, the adapter stays, no copy is left
+        fd = new File(root, "b");
+        d = PlamoModels.dir(fd);
+        d.mkdirs();
+        Files.write(new File(d, PlamoModels.ADAPTER_FILE).toPath(), old);
+        putKey(fd, key);
+        PersonalModelCrypto.Result r = PersonalModelCrypto.tryInstall(fd, name, () -> { throw new java.io.IOException("test"); });
+        check(r.status == PersonalModelCrypto.Status.FAILED && !keyOnDisk(fd, key) && d.list().length == 1, "bundled file not readable: " + r);
+        putKey(fd, key);
+        r = PersonalModelCrypto.tryInstall(fd, name, app, (in, out, k, v) -> { throw new OutOfMemoryError("test"); });
+        check(r.status == PersonalModelCrypto.Status.NO_MEMORY && !keyOnDisk(fd, key) && d.list().length == 1, "bundled, out of memory: " + r);
+        state("after the failures", fd, old, null, null, null);
+        putKey(fd, key);
+        check(PersonalModelCrypto.tryInstall(fd, name, app).status == installed, "bundled: installs afterwards");
     }
 
     static void deleteTree(File f) {

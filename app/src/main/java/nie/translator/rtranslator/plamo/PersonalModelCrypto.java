@@ -341,6 +341,40 @@ public final class PersonalModelCrypto {
         }
     }
 
+    /** The encrypted model that comes with the app, opened when a key is there for it. */
+    public interface Source { InputStream open() throws IOException; }
+
+    /**
+     * After a key was stored: the encrypted file the user loaded is used when there is one, else the one that comes with
+     * the app ({@code name}, null when the app has none). Nothing of the app's own file stays in files/ unless it was
+     * installed. A key that does not open it is not refused: it may be for a file the user loads next, so it waits as before.
+     */
+    public static Result tryInstall(File filesDir, String name, Source bundled) {
+        return tryInstall(filesDir, name, bundled, PersonalModelCrypto::decrypt);
+    }
+
+    static synchronized Result tryInstall(File filesDir, String name, Source bundled, Decryptor decryptor) {
+        File keyF = keyFile(filesDir);
+        String version = versionFromName(name);
+        if (version == null || pendingEnc(filesDir).isFile() || !keyF.isFile()) return tryInstall(filesDir, decryptor);
+        byte[] line = null;
+        try {
+            line = Files.readAllBytes(keyF.toPath());
+            try (InputStream in = bundled.open()) { storeEncrypted(in, name, filesDir); }
+            Result r = tryInstall(filesDir, decryptor);
+            if (r.status != Status.WRONG_KEY) return r;
+            discardPending(filesDir);
+            storeKey(new java.io.ByteArrayInputStream(line), filesDir);
+            return new Result(Status.NEED_FILE, null, false);
+        } catch (IOException e) {
+            deleteKey(filesDir);
+            return new Result(Status.FAILED, version, known(version) != null);
+        } finally {
+            if (line != null) java.util.Arrays.fill(line, (byte) 0);
+            discardPending(filesDir);   // the app still has it: the next key opens it again
+        }
+    }
+
     /** Renames one after another; undo() takes back those that were done. */
     private static final class Moves {
         private final java.util.ArrayDeque<File[]> done = new java.util.ArrayDeque<>();
