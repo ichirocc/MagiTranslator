@@ -116,7 +116,33 @@ final class JaRequests {
         if (t.contains("くださ")) t = KIND.matcher(t).replaceAll(m -> "ご本人が" + m.group(1) + (m.group(2).equals("る") ? "くれます" : "くれました"));
         if (t.contains("いい") || t.contains("大丈夫"))
             t = DECLINE.matcher(t).replaceAll(m -> "大丈夫です、私は" + (m.group(1) != null ? m.group(1) + polite(m.group(2)) : m.group(3) + polite(m.group(4))));
+        t = fell(t);
         return t.contains("早く") || t.contains("気を") ? WARNING.matcher(t).replaceAll("なかったら") : t;
+    }
+
+    // 廊下で転んで、膝を擦りむきました / 夜中にベッドから落ちていました / 昼ご飯は手をつけていません with nobody named came out as "Tôi" (I fell, I did not eat);
+    // with 利用者さんが (as JaSubject.foundDown writes for ていました) it is the one in care
+    private static final Pattern FELL = Patterns.of("(?<!寝)転ん(?=で(?!も)|だ(?!ら))|(?<!寝)転び(?=まし)|転倒し(?=て|た|まし)|(?:ベッド|ベット|車いす|車椅子|車イス|椅子|いす|便座)から(?:ずり)?落ち(?=て|た|まし)"
+            + "|手を(?:つけ|付け)(?:て(?:い)?ません|ませんでした|ていない|てない|なかった)");
+    // in care, not a fall told of oneself in everyday talk (職場で転倒しまして, 駅に行く途中で転んで)
+    private static final Pattern WHERE = Patterns.of("ベッド|ベット|車いす|車椅子|車イス|トイレ|便座|廊下|居室|部屋|食堂|浴室|お風呂|風呂場|脱衣所|ホール|歩行器|手すり|夜中|夜間|(?:頭|腰|お尻)を(?:強く)?打|尻もち|しりもち|擦りむ|骨折|[てで]いました");
+    private static final Pattern MEAL = Patterns.of("ご飯|ごはん|食事|朝食|昼食|夕食|おやつ|お茶|おかず|食べ物|お膳|主食|副食|汁|パン|果物|弁当|ゼリー|牛乳");
+    private static final Pattern NAMED = Patterns.of("が|私|わたし|僕|ぼく|俺|自分|本人|あなた|[？?]|(?:さん|様|さま|ちゃん|くん|君|方|人|者|夫|妻|母|父|息子|娘|孫|職員|看護師|先生|女性|男性|子|たち|達)(?:は|も|に)");
+    private static final Pattern SENTENCE = Patterns.of("(?<=[。！!？?])");
+
+    private static String fell(String t) {
+        if (!t.contains("転") && !t.contains("落ち") && !t.contains("手を")) return t;
+        StringBuilder b = new StringBuilder();
+        for (String s : SENTENCE.split(t)) {
+            Matcher m = FELL.matcher(s);
+            if (m.find() && !NAMED.matcher(s).find() && (m.group().startsWith("手") ? MEAL.matcher(s).find() : WHERE.matcher(s).find())) {
+                int at = s.lastIndexOf('、', m.start()) + 1;
+                while (at < s.length() && Character.isWhitespace(s.charAt(at))) at++;
+                s = s.substring(0, at) + "利用者さんが" + s.substring(at);
+            }
+            b.append(s);
+        }
+        return b.toString();
     }
 
     /** the verbs of {@link #MYSELF} with ます. */
@@ -156,6 +182,21 @@ final class JaRequests {
             {Patterns.of(COUNT + "匹目(?=です|[。、！!？?]|$)"), "$1番目"},   // "the fifth meat", "the fifth person"
             {Patterns.of("積雪[はが]?、?ゼロ(?:です)?(?=[。、！!？?]|$|ので|から)"), "雪は積もっていません"},   // "there is no place where snow fell"
             {Patterns.of("(?<=^|[。、！!？?]|[はも])触らないよ(?=[。、！!]|ね|$)"), "触りませんよ"},
+            // which bag is for when: 薬は白い袋が朝、青い袋が夜です came out as "medicine morning blue grinding night", the white bag left out;
+            // 白い袋の薬は朝、青い袋の薬は夜です is right (fix_1 in the app's form, 2026-12-28)
+            {Patterns.of("(?<=^|[。！!？?])(?:お?薬|くすり)は、?([^。、！!？?はが]{1,6}(?:袋|箱|包))が([^。、！!？?はが]{1,8})、([^。、！!？?はが]{1,6}(?:袋|箱|包))が"), "$1の薬は$2、$3の薬は"},
+            // うがい薬は飲み込まないで、吐き出してください: "do not swallow, do not take it off" (न on the second verb); 口から出して is right
+            {Patterns.of("(?<=(?:飲み込ま|のみこま|飲ま)(?:ないで|ずに)、?)吐き出して"), "口から出して"},
+            // 歩く練習は1日2回、十分ずつ: 十分 read as "enough", the minutes lost; 10分ずつ is right. Not 十分間に合う
+            {Patterns.of("(?<![0-9０-９一二三四五六七八九十百千])十分(?=ずつ|おき|ごと|以内|程度|間(?!に合))"), "10分"},
+            // 息を吸うたびに: "in the hand" in 4 of 4 sentences; 息を吸うとき is read right
+            {Patterns.of("(?<=息を(?:吸|す|吐|は)う|息をする|呼吸する)たびに"), "とき"},
+            // お薬手帳を、ご家族に持ってきてもらってください: "bring it to the family"; ご家族に、お薬手帳を持ってきてくださいと頼んでください is right
+            {Patterns.of("(?<=^|[。！!？?])([^。、！!？?]{1,12})[をは]、?((?:ご家族|家族|娘さん|息子さん|奥さん|ご主人|旦那さん|お嫁さん|お孫さん)に)、?(持ってきて|持って来て|届けて|用意して)もらってください"), "$2、$1を$3くださいと頼んでください"},
+            // 夜は眠れなかったのではなく、トイレが近かった: "the toilet was near"; said of the night or sleep, where the place is not meant
+            {Patterns.of("((?:^|[。！!？?])[^。！!？?]{0,20}?(?:夜|眠|寝|最近|このところ)[^。！!？?]{0,20}?)トイレが近かった"), "$1何度もトイレに行きたくなった"},
+            {Patterns.of("((?:^|[。！!？?])[^。！!？?]{0,20}?(?:夜|眠|寝|最近|このところ)[^。！!？?]{0,20}?)トイレが近くて"), "$1何度もトイレに行きたくなって"},
+            {Patterns.of("((?:^|[。！!？?])[^。！!？?]{0,20}?(?:夜|眠|寝|最近|このところ)[^。！!？?]{0,20}?)トイレが近い"), "$1何度もトイレに行きたくなる"},
     };
     private static final Pattern BIRDS = Patterns.of("(?<![がはも]、)" + COUNT + "羽(が?(?=いま|いる|いた)|(?=[。！!？?]|$))");   // 六羽: "six chicks"; right as 6羽の鳥, wrong as 六羽の鳥
 
@@ -207,7 +248,7 @@ final class JaRequests {
         if (t.contains("と言われる")) t = SAID.matcher(t).replaceAll("$1とご本人が言っています");
         if (t.contains("てもらう")) t = HAVE_DONE.matcher(t).replaceAll("$1るように頼みます");
         if (t.contains("ないようにして")) t = SO_THAT_NOT.matcher(t).replaceAll("ないで");
-        return t.contains("薬を") || t.contains("くすりを") || t.contains("クスリを") ? QUIT.matcher(t).replaceAll(m -> (m.group(1) == null ? "" : "自分の判断で、") + m.group(2) + "飲むのをやめ") : t;
+        return JaSubject.takesMedicine(t.contains("薬を") || t.contains("くすりを") || t.contains("クスリを") ? QUIT.matcher(t).replaceAll(m -> (m.group(1) == null ? "" : "自分の判断で、") + m.group(2) + "飲むのをやめ") : t);
     }
 
     // 立たないで待っていてください: "stand and wait" (Vietnamese), "wait without having put to stand" (Nepali); as two requests right in 13 of 13.

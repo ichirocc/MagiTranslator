@@ -685,11 +685,11 @@ public class FixedExpressionsTest {
                 {"私は廊下で倒れていました。", "私は廊下で倒れていました。"},
                 {"台風で倒れていました。", "台風で倒れていました。"},
                 {"点滴台が廊下で倒れていました。", "点滴台が廊下で倒れていました。"},
-                {"廊下で転びました。", "廊下で転びました。"},
+                {"廊下で転びました。", "廊下で転びました。", "利用者さんが廊下で転びました。"},   // Vietnamese: JaRequests.fell
                 {"廊下で田中さんが倒れていました。", "廊下で田中さんが倒れていました。"},
         }) {
             eq(JaNumberPhrases.forNepali(p[0]), p[1], "found down " + p[0]);
-            eq(JaNumberPhrases.forVietnamese(p[0]), p[1], "found down, Vietnamese " + p[0]);
+            eq(JaNumberPhrases.forVietnamese(p[0]), p.length > 2 ? p[2] : p[1], "found down, Vietnamese " + p[0]);
         }
     }
 
@@ -706,6 +706,29 @@ public class FixedExpressionsTest {
         for (String s : new String[]{"私は一人で行くかもしれません。", "田中さんが一人で歩くかもしれません。", "また転ばないとは限りません。", "一人で夜勤に入る可能性があります。",
                 "明日は一人で行く可能性があります。", "一人で大丈夫かもしれません。"})
             eq(String.valueOf(JaNumberPhrases.forNepali(s).contains("利用者さん")), "false", "alone, somebody else or work " + s);
+    }
+
+    /** Nepali reading round of 2026-12-28: medicine bags, gargle, minutes, breathing, the toilet at night, who brings, who takes the medicine; what must stay */
+    private static void nepaliRound4() {
+        for (String[] p : new String[][]{
+                {"薬は白い袋が朝、青い袋が夜です。", "白い袋の薬は朝、青い袋の薬は夜です。"},
+                {"うがい薬は飲み込まないで、吐き出してください。", "うがい薬は飲み込まないで、口から出してください。"},
+                {"歩く練習は1日2回、十分ずつにしてください。", "歩く練習は1日2回、10分ずつにしてください。"},
+                {"息を吸うたびに、ヒューヒューと音がします。", "息を吸うとき、ヒューヒューと音がします。"},
+                {"夜は眠れなかったのではなく、トイレが近かったそうです。", "夜は眠れなかったのではなく、何度もトイレに行きたくなったそうです。"},
+                {"最近、トイレが近いそうです。", "最近、何度もトイレに行きたくなるそうです。"},
+                {"お薬手帳を、ご家族に持ってきてもらってください。", "ご家族に、お薬手帳を持ってきてくださいと頼んでください。"},
+                {"ワーファリンを飲んでいるので、納豆は食べられません。", "利用者さんはワーファリンを飲んでいるので、納豆は食べられません。"},
+                {"血をさらさらにする薬を飲んでいるので、ぶつけないように気をつけてください。", "利用者さんは血をさらさらにする薬を飲んでいるので、ぶつけないように気をつけてください。"},
+                // stay as they are
+                {"十分間に合います。"}, {"もう十分です。"}, {"二十分ずつ歩きます。"}, {"部屋からトイレが近いので便利です。"}, {"痰を吐き出してください。"},
+                {"私は薬を飲んでいるので、運転できません。"}, {"田中さんは薬を飲んでいるので、お酒は飲めません。"}, {"薬を飲んだので、少し眠いそうです。"},
+                {"お薬手帳を持ってきてください。"}, {"奥さんに食べさせてもらってください。", JaNumberPhrases.forNepali("奥さんに食べさせてもらってください。")}})
+            eq(JaNumberPhrases.forNepali(p[0]), p[p.length - 1], "Nepali round 4 " + p[0]);
+        eq(JaNumberPhrases.forVietnamese("ワーファリンを飲んでいるので、納豆は食べられません。"), "ワーファリンを飲んでいるので、納豆は食べられません。", "Nepali round 4, Vietnamese untouched");
+        for (String[] p : new String[][]{{"ja", "ne", "息を吸うとき、ヒューヒューと音がします。", "ヒューヒュー=सिट्ठी बजेजस्तो"}, {"ja", "ne", "シャントのある左腕です。", "シャント=डायलासिसको नसा"},
+                {"ja", "ne", "爪はやすりで削ってください。", "やすり=रेती"}})
+            eq(hints(p[0], p[1], p[2]), p[3], "Nepali round 4 hint " + p[2]);
     }
 
     /** apart from main, which is at the size limit of a Java method (64 KB): new cases go here. A denial before "có ... đâu" stays the only one */
@@ -998,6 +1021,7 @@ public class FixedExpressionsTest {
         reviewed();
         vietnameseForModel();
         deniedVietnamese();
+        nepaliRound4();
         notButDo();
         // a reading told with the time of the day was read as the hour, 119 said one by one as a quarter past nine
         for (String[] p : new String[][]{
@@ -1464,6 +1488,12 @@ public class FixedExpressionsTest {
             {"vi", "ja", "Tôi mới mổ ruột thừa.", "mổ ruột thừa=虫垂の手術"}, {"vi", "ja", "Tôi bị viêm ruột thừa.", "viêm ruột thừa=虫垂炎"},
             {"vi", "ja", "Mạch của bà nhanh quá.", "Mạch=脈"}, {"vi", "ja", "Khuỷu tay tôi bị đau.", "Khuỷu tay=肘"}, {"vi", "ja", "Bà khạc đờm ra máu.", "đờm=痰"}, {"vi", "ja", "Hút đờm cho bà nhé.", "Hút đờm=痰の吸引"}, {"vi", "ja", "Cho tôi găng tay vô trùng.", "găng tay vô trùng=滅菌手袋"}, {"vi", "ja", "Nhịp thở của bà hơi nhanh.", "Nhịp thở=呼吸数"}, {"ne", "ja", "नाडी छिटो चलिरहेको छ।", "नाडी=脈"},
             {"ne", "ja", "हजुरको चिनी बढी छ।", "चिनी=血糖値"}, {"ne", "ja", "चियामा चिनी राख्नुहोस्।", ""}, {"ne", "ja", "तौल नाप्नुहोस्।", "तौल=体重"}, {"vi", "ja", "Món này là mạch nha.", ""},
+            {"ja", "vi", "目薬は五分あけて、もう一つさしてください。", "目薬=thuốc nhỏ mắt もう一つさし=nhỏ thêm loại thứ hai"}, {"ja", "vi", "昼ご飯は手をつけていません。", "手をつけていません=chưa động đến"}, {"ja", "vi", "妹さんに着替えを持ってきてもらいます。", "妹さん=em gái bác 持ってきてもら=nhờ mang đến"},
+            {"ja", "vi", "まだ自分でトイレに行けません。", "自分でトイレに行け=tự đi vệ sinh"}, {"ja", "vi", "水分を減らすように言われています。", "ように言われてい=đã được dặn là"}, {"ja", "vi", "先生に、水分を減らすように言われています。", "先生=bác sĩ"},
+            {"ja", "vi", "急に話が通じなくなりました。", "話が通じなく=không hiểu được lời nói"}, {"ja", "vi", "熱があるうちは、面会はできません。", "面会=thăm gặp"},
+            {"ja", "vi", "おしっこの管から血が出ています。", "おしっこの管=ống thông tiểu"}, {"ja", "vi", "意識がもうろうとしています。", "もうろう=lơ mơ"},
+            {"vi", "ja", "Ông cứ đòi về nhà suốt cả đêm.", "đòi về nhà=家に帰りたがる"}, {"vi", "ja", "Ông đòi đi ra ngoài.", "đòi đi ra ngoài=外に出たがる"}, {"vi", "ja", "Em không phải là người cho bà uống thuốc.", "Em=私"},
+            {"vi", "ja", "Em không phải lo đâu.", ""}, {"vi", "ja", "Anh giúp em đỡ ông dậy được không?", "đỡ ông dậy=おじいさんを起こす"}, {"vi", "ja", "Chị đỡ bà dậy giúp em nhé.", "đỡ bà dậy=おばあさんを起こす"},
             {"ja", "ne", "", ""},
         };
         for (String[] p : terms) eq(hints(p[0], p[1], p[2]), p[3], "hint " + p[0] + ">" + p[1] + " " + p[2]);
@@ -1604,7 +1634,12 @@ public class FixedExpressionsTest {
             {"リハビリをやめてもかまいません。", "リハビリを中止してもいいですよ。"}, {"仕事を休んでも大丈夫ですよ。", "仕事を休んでもいいですよ。"}, {"帰ってもいいです。", "帰ってもいいですよ。"}, {"帰ってもいいですか。", "帰ってもいいですか。"},
             {"食べなくてもいいです。", "食べなくてもいいです。"}, {"とってもいいです。", "とってもいいです。"}, {"私は床で寝てもいいです。", "私は床で寝てもいいです。"}, {"明日でもいいです。", "明日でもいいです。"}, {"少し遠くてもいいです。", "少し遠くてもいいです。"},
             {"休んでもいいですよ。", "休んでもかまいませんよ。"}, {"部屋で休んでもいいですよ。", "部屋で休んでもいいですよ。"}, {"お風呂に入ってもいいですよ。", "お風呂に入ってもかまいませんよ。"}, {"10分くらい遅れても大丈夫です。", "10分くらい遅れて来ても大丈夫です。"},
-            {"返事が遅れても大丈夫です。", "返事が遅れても大丈夫です。"}, {"歳を取っても大丈夫です。", "歳を取っても大丈夫です。"}, {"座ってもかまいません。", "座ってもかまいません。"}})
+            {"返事が遅れても大丈夫です。", "返事が遅れても大丈夫です。"}, {"歳を取っても大丈夫です。", "歳を取っても大丈夫です。"}, {"座ってもかまいません。", "座ってもかまいません。"},
+            // a fall or an untouched meal with nobody named: "Tôi" (I fell) without 本人が
+            {"廊下で転んで、膝を擦りむきました。", "利用者さんが廊下で転んで、膝を擦りむきました。"}, {"昨日の夜、トイレで転びました。", "昨日の夜、利用者さんがトイレで転びました。"}, {"夜中にベッドから落ちていました。", "利用者さんが夜中にベッドから落ちていました。"},
+            {"昼ご飯はほとんど手をつけていません。", "利用者さんが昼ご飯はほとんど手をつけていません。"}, {"私が廊下で転んでしまいました。", "私が廊下で転んでしまいました。"}, {"田中さんがベッドから落ちました。", "田中さんがベッドから落ちました。"},
+            {"薬がベッドから落ちていました。", "薬がベッドから落ちていました。"}, {"転んだら、無理に起こさないでください。", "転んだら、無理に起こさないでください。"}, {"この仕事には、まだ手をつけていません。", "この仕事には、まだ手をつけていません。"},
+            {"芝生で寝転んで読みました。", "芝生で寝転んで読みました。"}, {"実は職場で転倒しまして。", "実は職場で転倒しまして。"}, {"転んだことはありますか？", "転んだことはありますか？"}})
             eq(JaRequests.forVietnamese(p[0]), p[1], "allowed " + p[0]);
         // an entry of the built-in glossary that the model is better off without is no hint; an entry of the user is
         String[][] skip = {
