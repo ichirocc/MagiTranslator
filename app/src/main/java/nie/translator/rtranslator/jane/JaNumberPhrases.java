@@ -58,7 +58,7 @@ public final class JaNumberPhrases {
         String t = apply(ja == null || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true")) ? ja : JaRequests.notButDo(ja));
         if (t == null || t.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true"))) return t;
         try {
-            return JaRequests.forNepali(JaSubject.onARound(t));
+            return JaSubject.aloneMay(JaRequests.forNepali(JaSubject.onARound(t)));
         } catch (RuntimeException e) {
             return t;
         }
@@ -78,7 +78,7 @@ public final class JaNumberPhrases {
         if (t == null || t.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true"))) return t;
         try {
             t = TENTHS.matcher(t).replaceAll(m -> KanjiNumber.toDigits(java.text.Normalizer.normalize(m.group(), java.text.Normalizer.Form.NFKC)));
-            return NOT_YET.matcher(JaSubject.add(JaRequests.forVietnamese(JaSubject.onARound(t)), null, null)).replaceAll("$1今は$2");
+            return NOT_YET.matcher(JaSubject.add(JaSubject.aloneMay(JaRequests.forVietnamese(JaSubject.onARound(t))), null, null)).replaceAll("$1今は$2");
         } catch (RuntimeException e) {
             return t;
         }
