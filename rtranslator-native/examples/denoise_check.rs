@@ -42,7 +42,6 @@ fn main() {
             Heard::Raw => { write_wav(&format!("{}/{name}", a[3]), &x); "raw" }
             Heard::Mixed(y) => { write_wav(&format!("{}/{name}", a[3]), &y); "mixed" }
             Heard::NoVoice => "no voice",
-            Heard::Repaired(y) => { write_wav(&format!("{}/{name}", a[3]), &y); "repaired" }
         };
         println!("{f}\t{what}\t{}\t{ms}\t{after}", x.len() / 16);
     }
