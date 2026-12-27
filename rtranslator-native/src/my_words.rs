@@ -4,7 +4,8 @@
 //! is easily a piece of something else has to show more:
 //!  - a short word in kanji, mostly a person's name: only in place of the very sound (佐藤さん is somebody else than
 //!    斉藤さん), with a title after it (さん, 様), or where neither hiragana alone (河合 in かわいい) nor an everyday word
-//!    was written;
+//!    was written; hiragana alone is taken when it is the very reading, of four characters or more, and stands as a
+//!    word of its own (たかはしに言う, not 人にしかわからない for 西川);
 //!  - any other word: as a care term.
 
 use crate::sound_repair::{Fix, SoundTerms, CUE, LAMBDA, SAME, STRONG, THETA, VERY_NEAR};
@@ -13,6 +14,12 @@ const TITLES: [&str; 8] = ["さん", "さま", "様", "氏", "先生", "ちゃ�
 /// characters and sounds of a word in kanji, at most, to be taken for a name
 const NAME: usize = 3;
 const NAME_SOUNDS: usize = 8;
+/// characters of a name written in hiragana alone, at least. With this and `alone`, 98 names of the kind put 7 of 422,203
+/// lines of everyday chat in question (えんどう豆), without `alone` 40
+const NAME_KANA: usize = 4;
+/// what stands before and after a word of its own, besides marks
+const BEFORE: &str = "はがのをにでともへや";
+const AFTER: [&str; 15] = ["に", "は", "を", "が", "の", "で", "へ", "と", "から", "まで", "も", "や", "って", "です", "だ"];
 /// readings in names that the dictionary of characters does not have (渡辺)
 const IN_NAMES: [(char, &str); 3] = [('辺', "なべ"), ('邊', "なべ"), ('邉', "なべ")];
 
@@ -28,6 +35,13 @@ fn kana(s: &str, katakana: bool) -> String {
         'ァ'..='ヶ' if !katakana => char::from_u32(c as u32 - 0x60).unwrap_or(c),
         _ => c,
     }).collect()
+}
+
+/// whether the hiragana at `from..to` stands as a word of its own
+fn alone(text: &[(char, usize)], from: usize, to: usize) -> bool {
+    let after: String = text[to..].iter().take(3).map(|x| x.0).collect();
+    from.checked_sub(1).is_none_or(|i| BEFORE.contains(text[i].0) || !is_hiragana(text[i].0) && !is_kanji(text[i].0))
+        && (after.chars().next().is_none_or(|c| !is_hiragana(c)) || TITLES.iter().chain(&AFTER).any(|a| after.starts_with(a)))
 }
 
 impl MyWords {
@@ -59,7 +73,10 @@ impl MyWords {
             let near = c.distance <= VERY_NEAR;
             let score = c.gap - LAMBDA * c.distance;
             let (allowed, more) = if name && titled { (near, CUE) }
-                else if name { (near && !everyday && !piece.iter().all(|&c| is_hiragana(c)), 0.0) }
+                else if name {
+                    let kana = piece.iter().all(|&c| is_hiragana(c));
+                    (near && !everyday && (!kana || c.distance == 0.0 && piece.len() >= NAME_KANA && alone(text, c.from, c.to)), 0.0)
+                }
                 else { (score >= STRONG || !everyday, 0.0) };
             let total = score + more + if near && !everyday { SAME } else { 0.0 };
             if allowed && total >= THETA { found.push(self.0.found(text, total, &c, false)); }
@@ -103,6 +120,16 @@ mod tests {
         assert_eq!(after(ito, "", "したいとき", 2, "伊東", 6.0), "したいとき");
         assert_eq!(after("斉藤\tさいとう\n", "", "佐藤さんは", 0, "斉藤", 3.0), "佐藤さんは");
         assert_eq!(after(ito, "", "愛という", 0, "伊東", 6.0), "愛という");
+    }
+
+    #[test]
+    fn a_name_in_hiragana_alone_is_a_word_of_its_own() {
+        let (nishikawa, takahashi) = ("西川\tにしかわ\n", "高橋\tたかはし\n");
+        assert_eq!(after(takahashi, "", "昨日はたかはしに言う", 3, "高橋", 6.0), "昨日は高橋に言う");
+        assert_eq!(after(nishikawa, "", "にしかわへ行く", 0, "西川", 6.0), "西川へ行く");
+        assert_eq!(after(nishikawa, "", "人にしかわからない", 1, "西川", 6.0), "人にしかわからない");
+        assert_eq!(after(nishikawa, "", "君だけにしかわからない", 3, "西川", 6.0), "君だけにしかわからない");
+        assert_eq!(after(takahashi, "", "たかはらに言う", 0, "高橋", 6.0), "たかはらに言う");
     }
 
     #[test]
