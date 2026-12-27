@@ -9,8 +9,9 @@
 | 担当 | 持ち物 | 書くファイル |
 |---|---|---|
 | 翻訳（ColabMagi） | 翻訳のモデルとアダプター、昇格の判定（reboot_v2_rules.json）、評価の文と計測、学習データ、プロンプトとヒントの形式、翻訳の誤りを直す書き換え、用語集の訳語、Colab の順番と GPU の台帳 | 訳の前の書き換え（FixedTerms、HintWords、HintSkip、SourceWords、JaRequests・NeRequests・ViRequests、JaIdioms、JaAnswer、ShinshuDialect、ViNormalizer、NePunctuation、NeSpelling、ViDialect）、訳のあとの言い回し（CareRegister、ne_word_fix.tsv）、hint_words.tsv、ne_spelling.tsv、phrases_builtin.tsv、phrases_ja_vi.tsv、用語集（terms_builtin_*.tsv、terms_extra_ne_ja.tsv）の訳語、NeNumberNormalizer の規則 |
-| 音声（ColabMagi の asr/） | 日本語・ネパール語・ベトナム語の聞き取りのモデル、採用の判定、音の評価、言語の聞き分け、確からしさの線や無音の長さの計測、音直しの表、用語集の読みと音 | asr/app_terms/sound_*（正本）と resources/jane/asr_*、聞き取りの計算と値のパッチ |
-| アプリ（このリポジトリ） | app/・rtranslator-native/ のコード、設定・画面、訳の検査とやり直し、文の区切り、モデルの切り替え、実行時の不具合（落ちる、遅い、二重に訳す）、机上検証、版番号、docs、CI、main への取り込み、リリース | 上の 2 つに無いもの全部（JaAnalyzer、NeAnalyzer、TranslationValidator、NanoViCheck、NegRequest、NumberRepair、QualityScorer、tools/eval/metrics.py など） |
+| 音声（ColabMagi の asr/） | 日本語・ネパール語・ベトナム語の聞き取りのモデル、採用の判定、音の評価、言語の聞き分け、確からしさの線や無音の長さの計測、音直しの表、用語集の読みと音、声の見本と録音の扱い。**録音した音を受け取り、文字を返すまで**（スマホ版と Windows 版） | asr/app_terms/sound_*（正本）と resources/jane/asr_*、聞き取りの計算（ParakeetJa・ParakeetNe・VietAsr・NoiseReducer など）と値 |
+| アプリ（このリポジトリ） | app/・rtranslator-native/ のコード、設定・画面、訳の検査とやり直し、文の区切り、モデルの切り替え、録音の開始と停止、モデルのダウンロード、速さ、電池、実行時の不具合（落ちる、遅い、二重に訳す）、docs、CI | 上の 2 つに無いもの全部（JaAnalyzer、NeAnalyzer、TranslationValidator、NanoViCheck、NegRequest、NumberRepair、QualityScorer、tools/eval/metrics.py など） |
+| 公開（12-27 追加。毎時の実行の会話 1 つだけ） | 机上検証、main への取り込み、版番号と §、リリース | 版番号と §。急ぎの誤訳の直しは、ここで作ってもよい |
 | 画像認識（12-25 追加） | OCR の測定、読む順番、傾きの補正、読み間違いの印、訳を画像に重ねる表示の設計 | スマホ版の Photo*（PhotoOrder など）へは PR で渡す。Windows 版へは設計を渡す |
 | Windows 版のアプリ（ichirocc/MPtranslation。12-25 追加） | Windows 版のアプリ | 別の Windows 版の会話が受け持つ。連絡は MPtranslation の docs/coordination.md と Issue 9（公開） |
 
@@ -38,6 +39,15 @@
 **12-25 の追加（翻訳・音声・画像認識の各会話とまとめ役で確認済み。上の行とちがうところは、こちらを優先する）**
 - 音声は、スマホ版と Windows 版の両方の聞き取りを受け持つ。
 - 「入れるか」をユーザーに聞くのは、このアプリの会話だけ。ほかの会話は PR を渡し、ここで聞いてもらう（上の「PR を書いた会話がユーザーに 1 回だけ聞く」に代わる）。
+
+**12-27 の追加：音声とアプリの境目（上の行とちがうところは、こちらを優先する）**
+- main に入れて版番号を付けるのは、公開の担当だけ（持ち主の決定、12-27 18:14）。上の行で「アプリ」が机上検証、版番号、main への取り込みをする、「入れるか」を聞く、とある所は、公開の担当と読む。アプリの担当も、ほかと同じく PR まで。
+- 両方にまたがる変更（例：雑音を減らす PR 281、ベトナム語の新しいモデル PR 294）は、音声が 1 つの PR で出す。測ったものと、アプリに入るものを同じにするため。戻し方を必ず付ける。
+- その PR のうち、Recorder、WalkieTalkieService、設定、モデル管理の部分は、アプリの担当が確かめ、済んだことを PR に書く。
+- 聞き取りの正しさは音声、端末での動き（速さ、メモリ、電池）はアプリが判断する。正しいが遅いときは、間に合わなければ元の動きに戻る形にする。それでも決まらなければ、両方の数字を持ち主に見せる。
+- 速さと電池の実機の数字が無いときは、「実機では未確認」と書き、戻し方があれば進めてよい。
+- 文の区切り：動きはアプリ、秒数としきい値は音声が測る、文の終わりの規則（SentenceEnd）は翻訳。音声が秒数を変えたら、翻訳に知らせる。
+- 読み上げは、今のアプリでは使っていないので、担当を決めない。
 
 **写しのあるファイル（変えたら、相手に知らせる）**
 - NeNumberNormalizer.java（正本はアプリ。形を見つけて知らせるのは音声、規則を書くのは翻訳）→ マージのあと、翻訳が ColabMagi の pipeline/ne_numbers.py、音声が asr/ne_numbers.py を直す
