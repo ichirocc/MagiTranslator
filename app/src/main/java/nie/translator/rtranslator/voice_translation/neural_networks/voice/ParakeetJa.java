@@ -91,6 +91,9 @@ final class ParakeetJa {
     private int[] durations;
     private String encIn0, encIn1, djEnc, djTarget, djTargetLen, djS1, djS2;
 
+    /** set for the Japanese model: the sound goes through {@link NoiseReducer} first */
+    @Nullable private Context noiseReduced;
+
     private ParakeetJa(OrtEnvironment env) {
         this.env = env;
     }
@@ -134,6 +137,10 @@ final class ParakeetJa {
      *  sample count is passed (frames valid / hop + 1, as without the padding), otherwise -1 as before */
     @Nullable
     Result transcribeTail(float[] pcm, boolean pad, boolean valid) {
+        if (noiseReduced != null) {
+            pcm = NoiseReducer.heard(noiseReduced, pcm);
+            if (pcm == null) return new Result("", 0, 0, 0, 0, 0, 0);   //nobody speaks
+        }
         if (!pad) return transcribe(pcm);
         return transcribe(padded(pcm, TAIL_PAD_MILLIS), valid ? pcm.length : -1);
     }
@@ -400,6 +407,7 @@ final class ParakeetJa {
     static ParakeetJa load(Context c, OrtEnvironment env) {
         long t0 = System.currentTimeMillis();
         ParakeetJa p = new ParakeetJa(env);
+        p.noiseReduced = c.getApplicationContext();
         File d = dir(c);
         if (nativeMode(c) && split(d)) {
             try {
@@ -489,6 +497,7 @@ final class ParakeetJa {
     }
 
     void close() {
+        if (noiseReduced != null) NoiseReducer.close();
         if (nativeHandle != 0) { nativeFree(nativeHandle); nativeHandle = 0; }
         for (OrtSession s : new OrtSession[]{encoder, decoderJoint, predNet, joint}) {
             if (s != null) { try { s.close(); } catch (Exception ignored) {} }

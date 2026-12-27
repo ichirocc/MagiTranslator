@@ -179,8 +179,16 @@ public final class ViNormalizer {
     private static final Pattern TENS_FIVE = any("(?<=(?<!\\p{L})m[ưu][ờơ]i )năm(?= (?:phút|giây|độ|phẩy|trên(?= (?:\\d|một|hai|ba|bốn|năm|sáu|bảy|bẩy|tám|chín|mười)(?!\\p{L}))|mi ?-?li|ml|mg|cc|gam|gram|viên|giọt|đơn vị|phần trăm|tuổi|mét|xen ?-?ti|cm|km|ki ?-?lô|ký|kí|cân|nghìn|ngàn|triệu|người"
             + "|tháng (?:một|hai|ba|tư|năm|sáu|bảy|tám|chín|mười|chạp|giêng|này|sau|tới|\\d))(?!\\p{L}))|(?<=(?<!\\p{L})ngày (?:hai )?m[ưu][ờơ]i )năm(?!\\p{L})");
 
+    // năm hai nghìn không trăm năm is the year 2005, not "the year 2000, a year"; not hai nghìn không trăm năm mươi (2050)
+    private static final Pattern YEAR_OH_FIVE = any("(?<!\\p{L})((?:một|hai) (?:nghìn|ngàn) không trăm) năm(?!\\p{L})(?! (?:m[ưu][ờơ]i|lăm|nhăm|mốt)(?!\\p{L}))");
+    // sinh năm một nghìn chín trăm bốn mươi năm: 1945 (a speech model writes năm for lăm)
+    private static final Pattern YEAR_TENS_FIVE = any("(?<!\\p{L})(năm (?:một|hai) (?:nghìn|ngàn) (?:không|tám|chín) trăm (?:(?:hai|ba|bốn|năm|sáu|bảy|bẩy|tám|chín) )?m[ưu][ờơ]i) năm(?!\\p{L})");
+
     private static String heardTens(String t) {
-        String out = TENS.matcher(t).replaceAll(m -> (m.group(1) != null ? m.group(1) : m.group(2)) + " mươi");
+        String out = YEAR_OH_FIVE.matcher(t).replaceAll("$1 lẻ năm");
+        out = YEAR_TENS_FIVE.matcher(out).replaceAll("$1 lăm");
+        t = out;
+        out = TENS.matcher(t).replaceAll(m -> (m.group(1) != null ? m.group(1) : m.group(2)) + " mươi");
         out = TENS_FIVE.matcher(out).replaceAll("lăm");
         if (!out.equals(t)) out = TENS_ONE.matcher(out).replaceAll("mốt");
         return FIVE_OR_TEN.matcher(out).replaceAll("5-10");

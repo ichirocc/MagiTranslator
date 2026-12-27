@@ -12,6 +12,7 @@ pub mod fuse;
 pub mod quant;
 pub mod qgemm_neon;
 pub mod lstm;
+pub mod gru;
 pub mod signal;
 pub mod tensor;
 
@@ -33,7 +34,8 @@ pub struct Session {
 }
 
 impl Session {
-    pub fn new(model: Model, name: String) -> Session {
+    pub fn new(mut model: Model, name: String) -> Session {
+        gru::prepare(&mut model.graph);
         Session { _weights: quant::Weights::new(model.graph.tensors()), model, name, ext: std::sync::OnceLock::new(), dead: std::sync::OnceLock::new() }
     }
 

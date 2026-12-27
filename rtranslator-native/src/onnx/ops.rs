@@ -56,6 +56,8 @@ pub fn run_node(node: &Node, ins: &[Option<&Tensor>], scope: &[&HashMap<String, 
             "Constant" => constant(node),
             "Conv" => conv(node, ins),
             "LSTM" => super::lstm::lstm(node, ins),
+            "GRU" => super::gru::gru(node, ins),
+            "Gemm" => super::gru::gemm(node, ins),
             "Transpose" => transpose(node, ins),
             "Concat" => concat(node, ins),
             "Gather" => gather(node, ins),
@@ -656,9 +658,18 @@ pub(crate) fn permute<T: Copy + Send + Sync>(x: &[T], shape: &[usize], pst: &[us
             rest /= shape[d];
             cur += counter[d] * pst[d];
         }
-        for slot in chunk.iter_mut() {
-            *slot = x[cur];
-            for d in (0..rank).rev() {
+        // axes of one value change nothing; the last other axis is walked in one go
+        let Some(last) = (0..rank).rev().find(|&d| shape[d] != 1) else { chunk.fill(x[0]); return };
+        let mut done = 0;
+        while done < chunk.len() {
+            let run = (shape[last] - counter[last]).min(chunk.len() - done);
+            let slots = &mut chunk[done..done + run];
+            if pst[last] == 1 { slots.copy_from_slice(&x[cur..cur + run]); }
+            else { for (slot, v) in slots.iter_mut().zip(x[cur..].iter().step_by(pst[last])) { *slot = *v; } }
+            done += run;
+            cur -= counter[last] * pst[last];
+            counter[last] = 0;
+            for d in (0..last).rev() {
                 counter[d] += 1;
                 cur += pst[d];
                 if counter[d] < shape[d] { break; }
@@ -719,22 +730,16 @@ fn concat(node: &Node, ins: &[Option<&Tensor>]) -> R {
     let outer: usize = first.shape[..axis].iter().product();
     let mut shape = first.shape.clone();
     shape[axis] = ts.iter().map(|t| t.shape[axis]).sum();
-    let mut idx_parts: Vec<(usize, Vec<usize>)> = Vec::new();
-    // build by concatenating raw data blocks
-    let mut out_idx: Vec<(usize, usize)> = Vec::with_capacity(shape.iter().product());
-    for o in 0..outer {
-        for (ti, t) in ts.iter().enumerate() {
-            let inner: usize = t.shape[axis..].iter().product();
-            for k in 0..inner {
-                out_idx.push((ti, o * inner + k));
-            }
-        }
-    }
-    let _ = &mut idx_parts;
+    // each input in turn gives the block of values that lie side by side in it
+    let blocks: Vec<usize> = ts.iter().map(|t| t.shape[axis..].iter().product()).collect();
     macro_rules! go {
         ($C:ident) => {{
             let srcs: Vec<&Vec<_>> = ts.iter().map(|t| match &t.data { Data::$C(v) => Ok(v), _ => Err("Concat: mixed types".to_string()) }).collect::<Result<_, _>>()?;
-            Data::$C(out_idx.iter().map(|&(t, i)| srcs[t][i].clone()).collect())
+            let mut out = Vec::with_capacity(shape.iter().product());
+            for o in 0..outer {
+                for (v, &n) in srcs.iter().zip(&blocks) { out.extend_from_slice(&v[o * n..(o + 1) * n]); }
+            }
+            Data::$C(out)
         }};
     }
     let data = match &first.data {
@@ -775,6 +780,26 @@ fn gather(node: &Node, ins: &[Option<&Tensor>]) -> R {
     Ok(vec![a.take(&idx, shape)])
 }
 
+/// Slice without gaps: copied in blocks as long as the values lie side by side.
+fn slice_whole(a: &Tensor, starts: &[i64], ends: &[i64], axes: &[usize]) -> Tensor {
+    let mut ranges: Vec<(usize, usize)> = a.shape.iter().map(|&d| (0, d)).collect();
+    for (k, &ax) in axes.iter().enumerate() {
+        let d = a.shape[ax] as i64;
+        let place = |v: i64| (if v < 0 { v + d } else { v }).clamp(0, d) as usize;
+        ranges[ax] = (place(starts[k]), place(ends[k]).max(place(starts[k])));
+    }
+    let shape: Vec<usize> = ranges.iter().map(|r| r.1 - r.0).collect();
+    // the last axis that is cut: from there on every index follows the one before
+    let cut = (0..shape.len()).rev().find(|&i| shape[i] != a.shape[i]).unwrap_or(0);
+    let block: usize = shape[cut..].iter().product();
+    let st = strides(&a.shape);
+    let mut at = vec![0usize];
+    for (d, r) in ranges.iter().enumerate().take(cut) { at = at.iter().flat_map(|&b| (r.0..r.1).map(move |x| (b, x))).map(|(b, x)| b + x * st[d]).collect(); }
+    if let Some(r) = ranges.get(cut) { for b in &mut at { *b += r.0 * st[cut]; } }
+    if block == 0 { at.clear(); }
+    a.take_blocks(block, &at, shape)
+}
+
 fn slice(ins: &[Option<&Tensor>]) -> R {
     let a = get(ins, 0)?;
     let starts = get(ins, 1)?.to_i64_vec()?;
@@ -788,6 +813,7 @@ fn slice(ins: &[Option<&Tensor>]) -> R {
         Some(t) => t.to_i64_vec()?,
         None => vec![1; starts.len()],
     };
+    if steps.iter().all(|&s| s == 1) { return Ok(vec![slice_whole(a, &starts, &ends, &axes)]); }
     let mut ranges: Vec<Vec<usize>> = a.shape.iter().map(|&d| (0..d).collect()).collect();
     for (k, &ax) in axes.iter().enumerate() {
         let d = a.shape[ax] as i64;

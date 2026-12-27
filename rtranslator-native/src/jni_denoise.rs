@@ -1,0 +1,70 @@
+//! JNI of the noise reduction (src/denoise.rs) for NoiseReducer.
+
+use jni::objects::{JByteArray, JClass, JFloatArray};
+use jni::sys::{jboolean, jfloat, jfloatArray, jlong};
+use jni::JNIEnv;
+use std::panic::{catch_unwind, AssertUnwindSafe};
+
+use crate::denoise::{Ear, Heard};
+
+const TAG: &str = "noise_reducer";
+
+fn samples(env: &JNIEnv, pcm: &JFloatArray) -> Option<Vec<f32>> {
+    let mut x = vec![0f32; env.get_array_length(pcm).ok()? as usize];
+    env.get_float_array_region(pcm, 0, &mut x).ok()?;
+    Some(x)
+}
+
+/// Runs `f` on the reducer of this handle; an error or a panic is logged and gives None.
+fn with<T>(handle: jlong, f: impl FnOnce(&mut Ear) -> Result<T, String>) -> Option<T> {
+    let ear = crate::handles::get::<Ear>(handle).ok()?;
+    let mut ear = ear.lock().unwrap_or_else(|e| e.into_inner());
+    match catch_unwind(AssertUnwindSafe(|| f(&mut ear))) {
+        Ok(Ok(v)) => Some(v),
+        Ok(Err(e)) => { crate::log::info(TAG, &e); None }
+        Err(_) => None,
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_NoiseReducer_nativeLoad(env: JNIEnv, _: JClass, file: JByteArray) -> jlong {
+    let Ok(file) = env.convert_byte_array(&file) else { return 0 };
+    match catch_unwind(|| Ear::load(&file)) {
+        Ok(Ok(e)) => crate::handles::insert(e),
+        Ok(Err(e)) => { crate::log::info(TAG, &format!("load: {e}")); 0 }
+        Err(_) => 0,
+    }
+}
+
+/// the recording so far; false: too slow on this phone, or an error
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_NoiseReducer_nativeFeed(env: JNIEnv, _: JClass, handle: jlong, pcm: JFloatArray) -> jboolean {
+    let Some(x) = samples(&env, &pcm) else { return 0 };
+    with(handle, |e| e.feed(&x)).unwrap_or(false) as jboolean
+}
+
+/// what the recognizer should hear: null = the sound as it came, no samples = nobody speaks
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_NoiseReducer_nativeHeard<'l>(env: JNIEnv<'l>, _: JClass, handle: jlong, pcm: JFloatArray<'l>) -> jfloatArray {
+    let null = std::ptr::null_mut();
+    let Some(x) = samples(&env, &pcm) else { return null };
+    let y = match with(handle, |e| e.heard(&x)) {
+        Some(Heard::Mixed(y)) => y,
+        Some(Heard::NoVoice) => Vec::new(),
+        Some(Heard::Raw) | None => return null,
+    };
+    let Ok(out) = env.new_float_array(y.len() as i32) else { return null };
+    if env.set_float_array_region(&out, 0, &y).is_err() { return null; }
+    out.into_raw()
+}
+
+/// time for the time of the sound, of late
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_NoiseReducer_nativePace(_: JNIEnv, _: JClass, handle: jlong) -> jfloat {
+    with(handle, |e| Ok(e.pace() as f32)).unwrap_or(0.0)
+}
+
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_NoiseReducer_nativeFree(_: JNIEnv, _: JClass, handle: jlong) {
+    crate::handles::remove(handle);
+}
