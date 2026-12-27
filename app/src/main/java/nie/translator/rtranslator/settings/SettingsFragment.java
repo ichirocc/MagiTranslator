@@ -604,6 +604,14 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         if (row != null && activity != null) row.setVisible(vietnameseChosen(activity.getSharedPreferences("default", android.content.Context.MODE_PRIVATE)));
     }
 
+    /** the choice between the two Vietnamese speech models: only on a phone that has both */
+    private void showVietnameseModelRow() {
+        Preference row = rowOf(nie.translator.rtranslator.voice_translation.neural_networks.voice.VietAsr.KEY_V2);
+        if (row != null && activity != null) {
+            row.setVisible(nie.translator.rtranslator.voice_translation.neural_networks.voice.VietAsrFiles.both(activity.getFilesDir()));
+        }
+    }
+
     //the user's own language is chosen on this same screen: the Vietnamese row follows it at once (a field: the
     //preferences keep only a weak reference to their listeners)
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener languageListener = (sp, key) -> {
@@ -683,6 +691,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         if (activity != null && activity.getSupportActionBar() != null) activity.getSupportActionBar().setTitle(titleOf(screen()));
         if (activity != null) {
             showVietnameseRow();
+            showVietnameseModelRow();
             activity.getSharedPreferences("default", android.content.Context.MODE_PRIVATE).registerOnSharedPreferenceChangeListener(languageListener);
         }
         showPersonalModelRow();
