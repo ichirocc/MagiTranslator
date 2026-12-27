@@ -754,6 +754,29 @@ public class FixedExpressionsTest {
             eq(String.valueOf(JaNumberPhrases.forNepali(s).contains("利用者さん")), "false", "alone, somebody else or work " + s);
     }
 
+    /** Nepali reading round of 2026-12-28: medicine bags, gargle, minutes, breathing, the toilet at night, who brings, who takes the medicine; what must stay */
+    private static void nepaliRound4() {
+        for (String[] p : new String[][]{
+                {"薬は白い袋が朝、青い袋が夜です。", "白い袋の薬は朝、青い袋の薬は夜です。"},
+                {"うがい薬は飲み込まないで、吐き出してください。", "うがい薬は飲み込まないで、口から出してください。"},
+                {"歩く練習は1日2回、十分ずつにしてください。", "歩く練習は1日2回、10分ずつにしてください。"},
+                {"息を吸うたびに、ヒューヒューと音がします。", "息を吸うとき、ヒューヒューと音がします。"},
+                {"夜は眠れなかったのではなく、トイレが近かったそうです。", "夜は眠れなかったのではなく、何度もトイレに行きたくなったそうです。"},
+                {"最近、トイレが近いそうです。", "最近、何度もトイレに行きたくなるそうです。"},
+                {"お薬手帳を、ご家族に持ってきてもらってください。", "ご家族に、お薬手帳を持ってきてくださいと頼んでください。"},
+                {"ワーファリンを飲んでいるので、納豆は食べられません。", "利用者さんはワーファリンを飲んでいるので、納豆は食べられません。"},
+                {"血をさらさらにする薬を飲んでいるので、ぶつけないように気をつけてください。", "利用者さんは血をさらさらにする薬を飲んでいるので、ぶつけないように気をつけてください。"},
+                // stay as they are
+                {"十分間に合います。"}, {"もう十分です。"}, {"二十分ずつ歩きます。"}, {"部屋からトイレが近いので便利です。"}, {"痰を吐き出してください。"},
+                {"私は薬を飲んでいるので、運転できません。"}, {"田中さんは薬を飲んでいるので、お酒は飲めません。"}, {"薬を飲んだので、少し眠いそうです。"},
+                {"お薬手帳を持ってきてください。"}, {"奥さんに食べさせてもらってください。", JaNumberPhrases.forNepali("奥さんに食べさせてもらってください。")}})
+            eq(JaNumberPhrases.forNepali(p[0]), p[p.length - 1], "Nepali round 4 " + p[0]);
+        eq(JaNumberPhrases.forVietnamese("ワーファリンを飲んでいるので、納豆は食べられません。"), "ワーファリンを飲んでいるので、納豆は食べられません。", "Nepali round 4, Vietnamese untouched");
+        for (String[] p : new String[][]{{"ja", "ne", "息を吸うとき、ヒューヒューと音がします。", "ヒューヒュー=सिट्ठी बजेजस्तो"}, {"ja", "ne", "シャントのある左腕です。", "シャント=डायलासिसको नसा"},
+                {"ja", "ne", "爪はやすりで削ってください。", "やすり=रेती"}})
+            eq(hints(p[0], p[1], p[2]), p[3], "Nepali round 4 hint " + p[2]);
+    }
+
     /** apart from main, which is at the size limit of a Java method (64 KB): new cases go here. A denial before "có ... đâu" stays the only one */
     private static void deniedVietnamese() {
         for (String[] p : new String[][]{
@@ -1044,6 +1067,7 @@ public class FixedExpressionsTest {
         reviewed();
         vietnameseForModel();
         deniedVietnamese();
+        nepaliRound4();
         notButDo();
         // a reading told with the time of the day was read as the hour, 119 said one by one as a quarter past nine
         for (String[] p : new String[][]{

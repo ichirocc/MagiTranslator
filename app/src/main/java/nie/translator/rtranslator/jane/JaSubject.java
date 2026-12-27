@@ -139,6 +139,17 @@ final class JaSubject {
         return ALONE.matcher(ja).replaceAll(m -> Matcher.quoteReplacement(SOMEBODY.matcher(m.group(2)).find() ? m.group() : m.group(1) + "利用者さんが" + m.group(2)));
     }
 
+    private static final Pattern TAKES = Patterns.of("(?<=^|[。！!？?])([^。、！!？?]{0,20}?(?:薬|剤|ワーファリン|ワルファリン|インスリン)を(?:飲んで|のんで|服用して)(?:い|お)(?:る|ます)(?:ので|から|ため))");
+
+    /**
+     * Who takes the medicine is the resident: 血をさらさらにする薬を飲んでいるので、ぶつけないように and ワーファリンを飲んでいるので、納豆は食べられません
+     * came out as "I take" in Nepali (fix_1 in the app's form, 2026-12-28; Vietnamese said "Bác" already). Only at the head of a sentence that names nobody.
+     */
+    static String takesMedicine(String ja) {
+        if (!ja.contains("を") || !(ja.contains("飲んで") || ja.contains("のんで") || ja.contains("服用"))) return ja;
+        return TAKES.matcher(ja).replaceAll(m -> Matcher.quoteReplacement(SOMEBODY.matcher(m.group(1)).find() ? m.group() : "利用者さんは" + m.group(1)));
+    }
+
     private static final Pattern FOUND = Patterns.of("(?<=^|[。！!？?])((?:(?:今朝|昨夜|昨日|夜中|夜間|夜|朝|昼|夕方|さっき|先ほど)に?、?)?)"
             + "([^。、！!？?はがもを]{0,8}(?:前|横|そば|脇|隣|近く|廊下|床|部屋|居室|トイレ|お手洗い|浴室|お?風呂場?|脱衣所|洗面所|玄関|食堂|ホール|階段)[にで]"
             + "(?:座り込んで|倒れて|転んで|転倒して|うずくまって)(?:いました|いた|おられました|おられた))");
