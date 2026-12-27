@@ -275,6 +275,12 @@
     <string name="preference_description_user_dictionary_import">A dictionary (jane format) or training data (.gguf). Kept on this device only; never sent or backed up</string>
     <string name="preference_title_user_dictionary_delete">Delete imported dictionaries</string>
     <string name="user_dictionary_import_result">Loaded %1$s: %2$d entries (%3$d lines rejected, %4$d duplicates skipped).</string>
+    <string name="my_words_import_title">Import into my word table</string>
+    <string name="my_words_import_question">Your word table has %1$d rows. This file can add %2$d new words. Same rows: %3$d. Rows with another reading or translation: %4$d.\n\"Add\" keeps your rows and adds only the new words. \"Replace\" swaps your table for this file.</string>
+    <string name="my_words_import_differing">Words with another reading or translation (kept as they are when adding): %1$s</string>
+    <string name="my_words_import_add">Add</string>
+    <string name="my_words_import_replace">Replace</string>
+    <string name="my_words_import_added">Added %1$d rows to your word table (%2$d in all).</string>
     <string name="preference_title_user_dictionary_import_url">Import a dictionary from the web</string>
     <string name="preference_description_user_dictionary_import_url">Enter a GitHub address to download. Kept on this device only</string>
     <string name="user_dictionary_url_hint">https://github.com/owner/repo/releases/download/tag/file.tsv</string>

@@ -128,6 +128,41 @@ public final class UserGlossary {
         stamp = "";   // two saves within the file system's clock tick
     }
 
+    /** What adding a table to the stored one does: rows of a new word go to the end, a word already there keeps its row. */
+    public static final class Merge {
+        public final List<Row> table;
+        public final int added, same;
+        /** the Japanese of words that are there with another reading or translation, in the order of the file */
+        public final List<String> differing;
+        Merge(List<Row> table, int added, int same, List<String> differing) {
+            this.table = Collections.unmodifiableList(table); this.added = added; this.same = same; this.differing = Collections.unmodifiableList(differing);
+        }
+    }
+
+    public static Merge merge(List<Row> current, List<Row> incoming) {
+        List<Row> table = new ArrayList<>(current);
+        java.util.Map<String, Row> have = new java.util.HashMap<>();
+        for (Row r : current) have.put(r.ja, r);
+        List<String> differing = new ArrayList<>();
+        int added = 0, same = 0;
+        for (Row r : incoming) {
+            Row old = have.get(r.ja);
+            if (old == null) {
+                if (table.size() >= UserDictionary.MAX_ENTRIES) break;
+                table.add(r); have.put(r.ja, r); added++;
+            } else if (old.reading.equals(r.reading) && old.ne.equals(r.ne) && old.vi.equals(r.vi)) same++;
+            else differing.add(r.ja);
+        }
+        return new Merge(table, added, same, differing);
+    }
+
+    /** Adds the rows of a table file to the stored table ({@link #merge}): the import that keeps the words already there. */
+    public static synchronized Merge add(File dir, Reader file) throws IOException {
+        Merge m = merge(stored(dir), parse(file));
+        if (m.added > 0) save(dir, m.table);
+        return m;
+    }
+
     /** The table as stored, also while it is off (for the screen). */
     public static List<Row> stored(File dir) throws IOException {
         File f = new File(dir, UserDictionary.Kind.MY_WORDS.fileName);
