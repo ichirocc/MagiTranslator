@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 /**
  * Readings whose shape gives them away, from the text alone (no Android class: tested on the desk). A time in a box of
  * an old program loses its colon ("0645", "13|15"), a measurement comes out of range ("124779 mmHg", SpO2 "9336"),
- * half-width katakana stays half-width. Each becomes a {@link PhotoFix.Candidate} beside those of Gemini Nano: a
+ * half-width katakana stays half-width, a "ない" loses a letter ("使わな"). Each becomes a {@link PhotoFix.Candidate} beside those of Gemini Nano: a
  * suggestion or a place to look at, never a change without a tap.
  */
 final class PhotoShapes {
@@ -65,6 +65,13 @@ final class PhotoShapes {
             while (yen.find())
                 if (yen.group().indexOf('.') >= 0) found.add(change(line, start, yen.start(), yen.group(), yen.group().replace('.', ','), true));
             start += line.length() + 1;
+        }
+        String[] lines = text.split("\n", -1);
+        start = 0;
+        for (int i = 0; i < lines.length; i++) {
+            boolean goesOn = i + 1 < lines.length && lines[i + 1].matches("[ぁ-ん].*");
+            lostNot(lines[i], start, goesOn, found);
+            start += lines[i].length() + 1;
         }
         //last: a column of names in half-width kana would leave no place for a wrong time or value
         start = 0;
@@ -279,6 +286,52 @@ final class PhotoShapes {
         if (p.length != 2 || p[0].length() > 3 || p[1].isEmpty()) return false;
         int high = Integer.parseInt(p[0]), low = Integer.parseInt(p[1]);
         return high >= 50 && high <= 260 && low >= 25 && low <= 160 && high > low;
+    }
+
+    /** at the end of a line, or of the sentence */
+    private static final String END = "(?=[。.]?$)";
+    private static final String KANJI = "[一-龥々]";
+    /**
+     * A ない, ません or ずに that lost a letter ("置かなでください", "予約がなとできません", "洗わすに食べて"): translated as
+     * read, the sentence can turn into its opposite. Shapes that are no Japanese as they stand, and at the end of a line
+     * those that could also be a plain command ("見な"). The same as negation.rs in the Windows version, measured there.
+     */
+    private static final String[][] LOST_NOT = {
+            {"(?:(?<=[かがさただばまらわしせてけげべめれえじね])|(?<=" + KANJI + "))な(?=で(?:くだ|くた|下さ))", "ない"},
+            {"(?:(?<=" + KANJI + "[がたばまらわれ])|(?<=[てで]い)|(?<=[なか]ら)|(?<=[見出着寝来]))な(?=こと|よう[に注気お])", "ない"},
+            {"(?:(?<=" + KANJI + "[がばまらわ])|(?<=[ばは]なら)|(?<=[てで]い)|(?<=分から))な" + END, "ない"},
+            {"(?:(?<=[見出着寝来])|(?<=すぎ)|(?<=" + KANJI + "[たべけせてめれえげ]))な" + END, "ない"},
+            {"(?:(?<=" + KANJI + "が)|(?<=痛みが))なと(?=[きこす、で])", "ないと"},
+            {"(?:(?<=" + KANJI + "[かがたばまらわ])|(?<=[てで]い))なし、(?=。?$|こと|で|よう)", "ない"},
+            {"(?:(?<=" + KANJI + "わ)|(?<=つかまら))(?<![合交]わ)すに(?![はも])", "ずに"},
+            {"(?<=[てで]い)な(?=" + KANJI + ")", "ない"},
+            {"(?<=ませ)(?:ho|h|N|n)(?![A-Za-z])", "ん"},
+            {"(?<=でき|いけ|あり|なり|要り|開き)ませ" + END, "ません"},
+            {"(?<=" + KANJI + "が)なば", "なければ"},
+            {"(?<=異常が|用が|必要が|問題が|痛みが|熱が|変化が|指示が|許可が)なれば", "なければ"},
+            {"(?<=" + KANJI + "[かがさたばまらわ])い(?=で(?:くだ|くた|下さ))", "ない"},
+    };
+    private static final Pattern[] LOST_NOT_READ = new Pattern[LOST_NOT.length];
+    static {
+        for (int i = 0; i < LOST_NOT.length; i++) LOST_NOT_READ[i] = Pattern.compile(LOST_NOT[i][0]);
+    }
+    /** words that only look so: 平らなこと, 新たなこと, さかなでください, ひらがなでください */
+    private static final Pattern NOT_LOST = Pattern.compile("(?:平ら|新た|柔ら|さか|らが|りが|みが|平が|振が|仮名が)な$");
+    /** the word the letter is missing from, from its kanji on */
+    private static final Pattern WORD_END = Pattern.compile("(?:" + KANJI + "{1,3}[ぁ-ん]{0,3}|[ぁ-ん]{1,2})$");
+
+    /** {@code goesOn}: the next line may be the rest of the sentence, so the end of this one proves nothing */
+    private static void lostNot(String line, int at, boolean goesOn, List<PhotoFix.Candidate> out) {
+        for (int i = 0; i < LOST_NOT.length; i++) {
+            Matcher m = LOST_NOT_READ[i].matcher(line);
+            while (m.find()) {
+                if (goesOn && m.end() == line.length() || NOT_LOST.matcher(line.substring(0, m.start() + 1)).find()) continue;
+                Matcher word = WORD_END.matcher(line.substring(0, m.start()));
+                int from = word.find() ? word.start() : m.start();
+                String head = line.substring(from, m.start());
+                out.add(change(line, at, from, head + m.group(), head + LOST_NOT[i][1], false));
+            }
+        }
     }
 
     /** Half-width katakana as the full-width the translation knows (ｶﾞｰｾﾞ is ガーゼ); a voiced mark may still be misread. */

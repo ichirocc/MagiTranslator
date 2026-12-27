@@ -74,6 +74,18 @@ public class PhotoShapesTest {
         eq(PhotoShapes.misreadTimeEnd("回:口 入浴") + PhotoShapes.misreadTimeEnd("2回 入浴") + PhotoShapes.misreadTimeEnd("口腔ケア 10:00"), 0, "no misread time at the start of the line");
         eq(shown("血圧 12/3 128/76\n血圧\t12/24\t118/70"), "", "a day before the blood pressure");
         eq(shown("血圧 12/3 128/7\n血圧 12/3"), "128/7? 12/3?", "a wrong value after the day, and a value that is all there is");
+        for (String[] lost : new String[][]{{"使った手袋は再び使わな", "使わな>使わない"}, {"再び使わなし、", "使わなし、>使わない"},
+                {"廊下に物を置かなでください。", "置かな>置かない"}, {"廊下に物を置かいでください。", "置かい>置かない"}, {"外に出なでください。", "出な>出ない"},
+                {"予約がなとできません。", "予約がなと>予約がないと"}, {"コードを踏まなよう注意", "踏まな>踏まない"}, {"一人で立たなこと。", "立たな>立たない"},
+                {"他の人の服を着なように。", "着な>着ない"}, {"手を洗わすに食べては", "洗わすに>洗わずに"}, {"名前の書いていな荷物", "書いていな>書いていない"},
+                {"混ぜてはいけませho", "ませho>ません"}, {"持ち込みはできませ。", "できませ>できません"}, {"用がなば入らない", "用がなば>用がなければ"},
+                {"異常がなれば連絡は要りません", "異常がなれば>異常がなければ"}, {"夜はテレビを見な", "見な>見ない"}, {"飲み物は控え、飲みすぎな。", "飲みすぎな>飲みすぎない"},
+                {"再び使わな\n9.手すり", "使わな>使わない"}})
+            eq(shown(lost[0]), lost[1], "a ない, ません or ずに without one of its letters");
+        for (String plain : new String[]{"静かなようす", "小さなこと", "平らなこと", "新たなことを始める", "さかなでください", "ひらがなでください", "ひらがなとカタカナ",
+                "急いでください", "脱いでください", "おいでください", "塞いでください", "さまざまなこと", "だからな。", "話しなし、", "頭をなでてください", "味わい。",
+                "いらっしゃいませ", "お大事になさいませ。", "音がなれば", "大人になれば", "時間を合わすには", "丁寧な言葉", "再び使わな\nいこと", "入浴しないでください。", "使わない。"})
+            eq(shown(plain), "", "ordinary words: " + plain.replace('\n', '/'));
         List<PhotoFix.Candidate> nano = new ArrayList<>();
         nano.add(new PhotoFix.Candidate(0, "13|15", "13:15", "13|15", "13:15", true, 0));
         eq(PhotoShapes.find("13|15\t入浴", nano).size(), 0, "a place Gemini Nano already offers is not offered twice");
