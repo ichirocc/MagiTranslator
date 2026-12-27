@@ -220,7 +220,6 @@ public class Global extends Application {
         removeTatoeba(sharedPreferences);   //magi.436: Tatoeba removed; its old files and download state go once
         removeOldDownload(sharedPreferences, "parakeetNeV1Removed", "Parakeet_ne_v1.zip");
         removeOldDownload(sharedPreferences, "parakeetJaV4Removed", "Parakeet_ja_v4.zip");
-        removeOldDownload(sharedPreferences, "vietAsrV1Removed", "VietASR_encoder.int8.onnx");   //v1 was four files in one download
         //the word dictionaries (each language <-> English, no Nepali) and Mozilla's Bergamot models (English <->
         //Japanese / Vietnamese) cannot translate into Nepali: not used (user decision 2026-12-02)
         useTranslationDictionaries = false;
@@ -263,7 +262,7 @@ public class Global extends Application {
 
     //A speech model whose next version has another file name, once per install (doneKey): the saved download state of the old
     //file and what an unfinished download left are deleted, or the old file would still be fetched. The unpacked model
-    //(files/Parakeet_ne/, files/Parakeet_ja/, files/VietASR/) stays: it is used until the next version is unpacked over it.
+    //(files/Parakeet_ne/, files/Parakeet_ja/) stays: it is used until the next version is unpacked over it.
     private void removeOldDownload(SharedPreferences sp, String doneKey, final String zip) {
         if (sp.getBoolean(doneKey, false)) return;
         sp.edit().putBoolean(doneKey, true).apply();
@@ -615,18 +614,34 @@ public class Global extends Application {
         });
     }
 
-    /** Vietnamese speech recognition by VietASR (Apache-2.0, trained further): VietASR_v2.zip unpacks to files/VietASR/, which
-     *  Recognizer uses for Vietnamese (setting vietAsr) */
+    /** Vietnamese speech recognition by VietASR (Apache-2.0, trained further): VietASR_v2.zip unpacks to
+     *  files/VietASR_v2/VietASR/, which Recognizer uses for Vietnamese (setting vietAsr). The version before stays beside it */
     public DownloadGroupInfo getVietAsrDownloadInfo(){
         return new DownloadGroupInfo(new DownloadInfo[]{
                 new DownloadInfo(
                         "VietASR_v2.zip",
                         nie.translator.rtranslator.downloader.ModelSources.directUrl("VietASR_v2.zip"),
-                        getFilesDir().getAbsolutePath() + "/",
-                        54928,   //v2 (trained further on medical talk) unpacks over the publisher's four files, which are used until then
+                        getFilesDir().getAbsolutePath() + "/VietASR_v2/",
+                        54928,
                         true,
                         true)
         });
+    }
+
+    /** The version before, as its publisher made it: four files in files/VietASR/. Used while the version trained further is not
+     *  there, so deleting that one goes back to this one */
+    public DownloadGroupInfo getVietAsrV1DownloadInfo(){
+        String dir = getFilesDir().getAbsolutePath() + "/VietASR/";
+        return new DownloadGroupInfo(new DownloadInfo[]{
+                vietAsrFile("VietASR_encoder.int8.onnx", dir, 69215),
+                vietAsrFile("VietASR_decoder.int8.onnx", dir, 1278),
+                vietAsrFile("VietASR_joiner.int8.onnx", dir, 1009),
+                vietAsrFile("VietASR_tokens.txt", dir, 25)
+        });
+    }
+
+    private static DownloadInfo vietAsrFile(String name, String dir, long kb){
+        return new DownloadInfo(name, nie.translator.rtranslator.downloader.ModelSources.directUrl(name), dir, kb, name.endsWith(".onnx"), false);
     }
 
     /** the voice comparison that tells where another person begins to speak (CAM++, Apache-2.0), used by SpeakerSplit

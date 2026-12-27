@@ -11,7 +11,8 @@ import java.util.Locale;
 /**
  * Vietnamese speech recognition by VietASR (zzasdf/viet_iter3_pseudo_label on Hugging Face, Apache-2.0): a Zipformer
  * transducer of 68 million weights, trained further on medical talk (ColabMagi asr/vi_train.py) and run by the native code
- * (rtranslator-native src/zipformer.rs) from files/VietASR/.
+ * (rtranslator-native src/zipformer.rs) from files/VietASR_v2/VietASR/,
+ * or while that is not there the version before that training from files/VietASR/ (deleting the new one goes back to it).
  * Word errors on read speech, medical talk and dialects: 6 / 12 / 8%, before that training 8 / 14 / 10%, the built-in
  * Whisper 21 / 39 / 27%.
  *
@@ -39,7 +40,9 @@ final class VietAsr {
      *  Vietnamese accent too. ColabMagi asr/vi_accent.py, 297 such sure Japanese texts (synthetic voices): with TAKE_FROM 10
      *  became Vietnamese, with this 3; of 345 Vietnamese parts of 1 to 4 s, 12 instead of 21 are taken for Japanese */
     static final double TAKE_OVER_SURE = -0.2;
+    /** the version before, and the folder in the zip of the version trained further, which unpacks into DIR_NEW */
     static final String DIR = "VietASR";
+    static final String DIR_NEW = "VietASR_v2";
     /** what the names of its files start with (kept from the first version, one download per file) */
     static final String PREFIX = "VietASR_";
     static final String[] FILES = {"encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"};
@@ -63,12 +66,22 @@ final class VietAsr {
 
     private volatile long handle;
 
-    private VietAsr(long handle) {
+    /** the folder it was loaded from */
+    final File from;
+
+    private VietAsr(long handle, File from) {
         this.handle = handle;
+        this.from = from;
     }
 
     static File dir(Context c) {
-        return new File(c.getFilesDir(), DIR);
+        return dir(c.getFilesDir());
+    }
+
+    /** the version trained further once it is complete, else the version before */
+    static File dir(File files) {
+        File v2 = new File(new File(files, DIR_NEW), DIR);
+        return installed(v2) ? v2 : new File(files, DIR);
     }
 
     /** whether the model is downloaded (all files, no unpack in progress) */
@@ -90,14 +103,15 @@ final class VietAsr {
     @Nullable
     static VietAsr load(Context c) {
         long t0 = System.currentTimeMillis(), h = 0;
+        File d = dir(c);
         try {
-            if (nie.translator.rtranslator.tools.NativeLibs.isRust()) h = nativeLoad(dir(c).getPath(), PREFIX);
+            if (nie.translator.rtranslator.tools.NativeLibs.isRust()) h = nativeLoad(d.getPath(), PREFIX);
         } catch (UnsatisfiedLinkError e) {
             Log.w(TAG, "not in the native library");
         }
         if (h == 0) { Log.w(TAG, "not loaded"); return null; }
-        Log.i(TAG, "loaded in " + (System.currentTimeMillis() - t0) + " ms");
-        return new VietAsr(h);
+        Log.i(TAG, "loaded in " + (System.currentTimeMillis() - t0) + " ms, " + (d.getParentFile() != null && DIR_NEW.equals(d.getParentFile().getName()) ? "v2" : "v1"));
+        return new VietAsr(h, d);
     }
 
     /** recognises 16 kHz mono audio; null on an error (logged) */
