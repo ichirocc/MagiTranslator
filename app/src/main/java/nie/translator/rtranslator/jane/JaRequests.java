@@ -117,6 +117,7 @@ final class JaRequests {
         if (t.contains("いい") || t.contains("大丈夫"))
             t = DECLINE.matcher(t).replaceAll(m -> "大丈夫です、私は" + (m.group(1) != null ? m.group(1) + polite(m.group(2)) : m.group(3) + polite(m.group(4))));
         t = fell(t);
+        if (t.contains("まで")) t = ONE_EACH.matcher(t).replaceAll("$1回に$2$3だけ使います");
         return t.contains("早く") || t.contains("気を") ? WARNING.matcher(t).replaceAll("なかったら") : t;
     }
 
@@ -129,13 +130,21 @@ final class JaRequests {
     private static final Pattern MEAL = Patterns.of("ご飯|ごはん|食事|朝食|昼食|夕食|おやつ|お茶|おかず|食べ物|お膳|主食|副食|汁|パン|果物|弁当|ゼリー|牛乳");
     private static final Pattern NAMED = Patterns.of("が|私|わたし|僕|ぼく|俺|自分|本人|あなた|[？?]|(?:さん|様|さま|ちゃん|くん|君|方|人|者|夫|妻|母|父|息子|娘|孫|職員|看護師|先生|女性|男性|子|たち|達)(?:は|も|に)");
     private static final Pattern SENTENCE = Patterns.of("(?<=[。！!？?])");
+    // 坐薬は一回一個までです: "may be used once at most"; 一回に一個だけ使います is one at a time
+    private static final Pattern ONE_EACH = Patterns.of("([一1１])回(?:に)?([一1１])(個|錠|枚|包|本)まで(?:です|になります)");
+    // the same with what is told of the one in care: 夕食は半分食べました, 同じことを何度も聞いてきます, 着替えは自分でできるので, 疲れたら車いすに乗せて
+    private static final Pattern CARED = Patterns.of("(?:朝食|昼食|夕食|朝ご飯|昼ご飯|夕ご飯|おやつ|汁物|主食|副食|おかず)は(?:半分|全部|[一二三四五六七八九十0-9]+割|少し|ほとんど)"
+            + "|(?:何度も|何回も|同じことを)[^。、]{0,10}(?:聞いて|言って)(?:きま|くる)|(?:着替え|食事|トイレ|歯磨き|歩行|移乗|入浴|洗顔|排泄)は自分で[^。、]{0,10}でき(?:る|ます)?(?:ので|から)"
+            + "|(?:疲れ|痛が|嫌が|眠くなっ|むせ)たら(?=[^。]{0,20}(?:乗せ|休ませ|寝かせ|座らせ|戻し|連れ)て)");
 
     private static String fell(String t) {
-        if (!t.contains("転") && !t.contains("落ち") && !t.contains("手を")) return t;
         StringBuilder b = new StringBuilder();
         for (String s : SENTENCE.split(t)) {
             Matcher m = FELL.matcher(s);
-            if (m.find() && !NAMED.matcher(s).find() && (m.group().startsWith("手") ? MEAL.matcher(s).find() : WHERE.matcher(s).find())) {
+            boolean fell = m.find() && (m.group().startsWith("手") ? MEAL.matcher(s).find() : WHERE.matcher(s).find());
+            if (!fell) m = CARED.matcher(s);
+            // ますが、 joins two clauses, 自分で is how the one in care does it
+            if ((fell || m.find()) && !NAMED.matcher(s.replace("が、", "、").replace("自分で", "")).find()) {
                 int at = s.lastIndexOf('、', m.start()) + 1;
                 while (at < s.length() && Character.isWhitespace(s.charAt(at))) at++;
                 s = s.substring(0, at) + "利用者さんが" + s.substring(at);
