@@ -10,9 +10,10 @@ import java.util.Locale;
 
 /**
  * Vietnamese speech recognition by VietASR (zzasdf/viet_iter3_pseudo_label on Hugging Face, Apache-2.0): a Zipformer
- * transducer of 68 million weights, run by the native code (rtranslator-native src/zipformer.rs) from files/VietASR/.
- * Word errors on 849 read, 1,145 medical and 633 dialect clips: 8 / 14 / 10%, the built-in Whisper 21 / 39 / 27%
- * (ColabMagi asr/vi_compare.py).
+ * transducer of 68 million weights, trained further on medical talk (ColabMagi asr/vi_train.py) and run by the native code
+ * (rtranslator-native src/zipformer.rs) from files/VietASR/.
+ * Word errors on read speech, medical talk and dialects: 6 / 12 / 8%, before that training 8 / 14 / 10%, the built-in
+ * Whisper 21 / 39 / 27%.
  *
  * Used for Vietnamese parts in place of the built-in Whisper once it is downloaded and the setting is on. A Japanese and
  * Vietnamese part the Japanese model is not sure of is heard by this model before Whisper (vietAsrFirstDual); in the other
@@ -39,7 +40,7 @@ final class VietAsr {
      *  became Vietnamese, with this 3; of 345 Vietnamese parts of 1 to 4 s, 12 instead of 21 are taken for Japanese */
     static final double TAKE_OVER_SURE = -0.2;
     static final String DIR = "VietASR";
-    /** what the names of its files start with (ModelSources knows files by name, whatever folder they are in) */
+    /** what the names of its files start with (kept from the first version, one download per file) */
     static final String PREFIX = "VietASR_";
     static final String[] FILES = {"encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"};
 
@@ -70,8 +71,9 @@ final class VietAsr {
         return new File(c.getFilesDir(), DIR);
     }
 
-    /** whether the model is downloaded (each file comes to its name only when it is complete and checked) */
+    /** whether the model is downloaded (all files, no unpack in progress) */
     static boolean installed(File d) {
+        if (new File(d, nie.translator.rtranslator.downloader.Downloader.UNPACKING).exists()) return false;
         for (String f : FILES) if (!new File(d, PREFIX + f).isFile()) return false;
         return true;
     }
