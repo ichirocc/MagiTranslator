@@ -151,6 +151,21 @@ final class JaSubject {
         return FOUND.matcher(ja).replaceAll(m -> Matcher.quoteReplacement(SOMEBODY.matcher(m.group(2)).find() ? m.group() : m.group(1) + "利用者さんが" + m.group(2)));
     }
 
+    private static final Pattern WATCHED = Patterns.of("(?<=^|[。！!？?])((?:(?:今朝|昨夜|昨日|今日|夜中|夜間|夜|朝|昼|夕方|さっき|先ほど|食事中|食事のとき|昼食中|朝食中|夕食中)に?、?)?)"
+            + "((?:[^。、！!？?はが]{1,12}を|[^。、！!？?はがを]{1,8}の?を)嫌がって(?:い(?:ます|ました|る|た)|ます|る|た)"
+            + "|[^。、！!？?はがを]{0,8}[でに]?むせて(?:いました|いた)"
+            + "|(?:車いす|車椅子|椅子|いす|ベッド|ソファー?)からずり落ちそうに(?:なって(?:いました|いた|います)|なりました)"
+            + "|手すりに(?:つかまらずに|つかまらないで)歩いて(?:いました|いた|います)"
+            + "|(?:転んだ|転倒した|倒れた|落ちた)瞬間(?=[はを]見て))");
+
+    /**
+     * What staff watch in a resident: 薬を飲むのを嫌がっています came out as "I do not like taking medicine", お茶でむせていました as "I was choking"
+     * (public model, 2026-12-27). Only at the head of a sentence that names nobody.
+     */
+    static String watched(String ja) {
+        return WATCHED.matcher(ja).replaceAll(m -> Matcher.quoteReplacement(SOMEBODY.matcher(m.group(2)).find() ? m.group() : m.group(1) + "利用者さんが" + m.group(2)));
+    }
+
     /**
      * {@code ja} without the question back at its end. The model read 元気です。あなたは？ as "where are you?", "who are you?" (half of 14 answers); with
      * a hint it sometimes left the question out. So it translates the rest alone, and {@link #AND_YOU} is written after its answer.

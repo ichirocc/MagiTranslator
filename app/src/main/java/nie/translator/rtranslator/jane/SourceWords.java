@@ -41,6 +41,10 @@ final class SourceWords {
             {Patterns.of("(?<=[ただ]り)とか(?:は)?ない(?=(?:です)?よね)"), "しない"}, {Patterns.of("(?<=[ただ]りしない)((?:です)?よね)(?=。|$)。?"), "$1？"},
             // 抗生剤は、症状がなくなっても最後まで飲んで came out as "until the symptoms are gone" in Vietnamese; with the condition first it is right
             {Patterns.of("(?<=^|[。！!？?\\s])((?:この|その)?(?:お薬|薬|抗生剤|抗生物質|抗菌薬|抗菌剤|錠剤|粉薬|カプセル|シロップ))は、?([^。、！!？?は]{1,14}(?:なくなって|無くなって|下がって|治って|消えて|良くなって|よくなって|止まって|引いて|楽になって)も)、?最後まで(?=飲)"), "$2、$1は最後まで"},
+            // お風呂を嫌がっています came out as "wants to bathe" in Nepali, シャワーを嫌がって as "does not want to drink the shower"
+            {Patterns.of("お?風呂(?=を嫌が)"), "入浴"}, {Patterns.of("シャワー(?=を嫌が)"), "シャワーを浴びるの"},
+            // 転んだところは見ていません: did not see it happen; read as "did not see the place"
+            {Patterns.of("(転んだ|転倒した|倒れた|落ちた)(?:ところ|所)(?=[はを]見て(?:い)?(?:ません|ない|なかった))"), "$1瞬間"},
             // ご飯がのどに詰まって came out as "Cơn sôi" (a boil) in Vietnamese: what chokes is the food
             {Patterns.of("(?:ご飯|ごはん)が(?=(?:のど|喉)に詰ま)"), "食べ物が"},
             // 吐いたものが気管に入ったかもしれません came out as "could go in" (later) in Nepali: what may already have happened

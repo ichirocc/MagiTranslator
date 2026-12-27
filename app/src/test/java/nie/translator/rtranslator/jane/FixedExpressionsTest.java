@@ -144,6 +144,26 @@ public class FixedExpressionsTest {
         }) eq(hints(p[0], p[1], p[2]), p[3], "shifts " + p[1] + " " + p[2]);
     }
 
+    /** what staff watch in a resident, from Japanese (2026-12-27) */
+    private static void watched() {
+        for (String[] p : new String[][]{
+                {"薬を飲むのを嫌がっています。", "利用者さんが薬を飲むのを嫌がっています。"}, {"お風呂を嫌がっています。", "利用者さんが入浴を嫌がっています。"},
+                {"利用者さんがお風呂を嫌がっています。", "利用者さんが入浴を嫌がっています。"}, {"田中さんはシャワーを嫌がっています。", "田中さんはシャワーを浴びるのを嫌がっています。"},
+                {"お茶でむせていました。", "利用者さんがお茶でむせていました。"}, {"母がお茶でむせていました。", "母がお茶でむせていました。"}, {"私はむせていました。", "私はむせていました。"},
+                {"車いすからずり落ちそうになっていました。", "利用者さんが車いすからずり落ちそうになっていました。"}, {"手すりにつかまらずに歩いていました。", "利用者さんが手すりにつかまらずに歩いていました。"},
+                {"手すりにつかまらずに歩いてください。", "手すりにつかまらずに歩いてください。"},
+                {"転んだところは見ていません。", "利用者さんが転んだ瞬間は見ていません。"}, {"転んだところを教えてください。", "転んだところを教えてください。"},
+        }) {
+            eq(JaNumberPhrases.forNepali(p[0]), p[1], "watched " + p[0]);
+            eq(JaNumberPhrases.forVietnamese(p[0]), p[1], "watched, Vietnamese " + p[0]);
+        }
+        for (String[] p : new String[][]{
+                {"ベッドから落ちて、頭を打ちました。", "打ち=bị va đập 頭を打ちました=bị đập đầu"}, {"頭を打っていません。", "打っ=bị va đập 頭を打って=bị đập đầu"}, {"頭を打った可能性があります。", "打っ=bị va đập"},
+                {"とろみをつけ忘れました。", "とろみをつけ=pha chất làm đặc"}, {"とろみなしのお茶を出しました。", "とろみなし=không pha chất làm đặc"},
+        }) eq(hints("ja", "vi", p[0]), p[1], "a fall, into Vietnamese " + p[0]);
+        eq(hints("vi", "ja", "Bệnh nhân nằm dưới sàn nhà."), "nằm dưới sàn nhà=床に倒れて", "a patient on the floor");
+    }
+
     /** falls, insulin and medicine told by staff, into Japanese (2026-12-27) */
     private static void fallsAndDoses() {
         for (String[] p : new String[][]{
@@ -2075,6 +2095,7 @@ public class FixedExpressionsTest {
         shifts();
         emergencies();
         fallsAndDoses();
+        watched();
         whoMayActAlone();
         whoWasFoundDown();
         notToLeaveTheRoom();
