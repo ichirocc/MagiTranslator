@@ -195,7 +195,7 @@ public class SettingsScreensTest {
         Matcher h = Pattern.compile("\\{\\s*\"([^\"]+)\"\\s*,\\s*(null|true|false)\\s*\\}").matcher(hb);
         while (h.find()) held.add(h.group(1));
         //12-25 settings review (owner's card): +14 always on, +8 held off, +4 rows taken off with their stored values
-        check(alwaysOn.size() == 24 && held.size() == 51, "AdoptedFlags holds 24 always-on and 27 retired keys: " + held.size());
+        check(alwaysOn.size() == 25 && held.size() == 52, "AdoptedFlags holds 25 always-on and 27 retired keys: " + held.size());
         List<String> shown = new ArrayList<>(), gone = new ArrayList<>();
         for (String k : held) if (where.containsKey(k)) shown.add(k);
         for (String k : MAGI_415) if (!where.containsKey(k) && !held.contains(k)) gone.add(k);

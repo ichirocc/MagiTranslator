@@ -718,6 +718,13 @@ public class WalkieTalkieService extends VoiceTranslationService {
             }
 
             @Override
+            public void onSoFar(@NonNull float[] data) {
+                boolean first = !manualRecognizingSecondLanguage && "ja".equals(firstLanguage.getCode());
+                boolean second = !manualRecognizingFirstLanguage && "ja".equals(secondLanguage.getCode());
+                if (first || second) nie.translator.rtranslator.voice_translation.neural_networks.voice.NoiseReducer.feed(WalkieTalkieService.this, data);
+            }
+
+            @Override
             public void onPhrase(@NonNull float[] data, int size, boolean atCap) {
                 //simultaneous translation: a part of a manual recording that goes on; recognised and translated now
                 if (manualRecognizingFirstLanguage) {
