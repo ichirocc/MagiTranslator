@@ -18,7 +18,8 @@ import nie.translator.rtranslator.tools.MemoryGuard;
 /**
  * Setting noiseReducer (on by default): in a noisy place, the Japanese recognition hears the sound half as it came and
  * half with the noise taken out (DPDFNet-4 by Ceva, Apache-2.0; rtranslator-native src/denoise.rs, where the steps are
- * explained). In a quiet place nothing changes and nothing is worked out. Most of the work is done while the person
+ * explained). In a quiet place nothing changes and nothing is worked out. A voice so loud that the microphone cut it off
+ * (1% of the samples at the top) is heard as it came: the reducer took it for no voice. Most of the work is done while the person
  * speaks ({@link #feed}); when a phone is too slow for it, or memory is short, the sound goes on as it came.
  * Measured in ColabMagi (asr/denoise.py).
  */
