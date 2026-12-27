@@ -116,7 +116,33 @@ final class JaRequests {
         if (t.contains("くださ")) t = KIND.matcher(t).replaceAll(m -> "ご本人が" + m.group(1) + (m.group(2).equals("る") ? "くれます" : "くれました"));
         if (t.contains("いい") || t.contains("大丈夫"))
             t = DECLINE.matcher(t).replaceAll(m -> "大丈夫です、私は" + (m.group(1) != null ? m.group(1) + polite(m.group(2)) : m.group(3) + polite(m.group(4))));
+        t = fell(t);
         return t.contains("早く") || t.contains("気を") ? WARNING.matcher(t).replaceAll("なかったら") : t;
+    }
+
+    // 廊下で転んで、膝を擦りむきました / 夜中にベッドから落ちていました / 昼ご飯は手をつけていません with nobody named came out as "Tôi" (I fell, I did not eat);
+    // with 利用者さんが (as JaSubject.foundDown writes for ていました) it is the one in care
+    private static final Pattern FELL = Patterns.of("(?<!寝)転ん(?=で(?!も)|だ(?!ら))|(?<!寝)転び(?=まし)|転倒し(?=て|た|まし)|(?:ベッド|ベット|車いす|車椅子|車イス|椅子|いす|便座)から(?:ずり)?落ち(?=て|た|まし)"
+            + "|手を(?:つけ|付け)(?:て(?:い)?ません|ませんでした|ていない|てない|なかった)");
+    // in care, not a fall told of oneself in everyday talk (職場で転倒しまして, 駅に行く途中で転んで)
+    private static final Pattern WHERE = Patterns.of("ベッド|ベット|車いす|車椅子|車イス|トイレ|便座|廊下|居室|部屋|食堂|浴室|お風呂|風呂場|脱衣所|ホール|歩行器|手すり|夜中|夜間|(?:頭|腰|お尻)を(?:強く)?打|尻もち|しりもち|擦りむ|骨折|[てで]いました");
+    private static final Pattern MEAL = Patterns.of("ご飯|ごはん|食事|朝食|昼食|夕食|おやつ|お茶|おかず|食べ物|お膳|主食|副食|汁|パン|果物|弁当|ゼリー|牛乳");
+    private static final Pattern NAMED = Patterns.of("が|私|わたし|僕|ぼく|俺|自分|本人|あなた|[？?]|(?:さん|様|さま|ちゃん|くん|君|方|人|者|夫|妻|母|父|息子|娘|孫|職員|看護師|先生|女性|男性|子|たち|達)(?:は|も|に)");
+    private static final Pattern SENTENCE = Patterns.of("(?<=[。！!？?])");
+
+    private static String fell(String t) {
+        if (!t.contains("転") && !t.contains("落ち") && !t.contains("手を")) return t;
+        StringBuilder b = new StringBuilder();
+        for (String s : SENTENCE.split(t)) {
+            Matcher m = FELL.matcher(s);
+            if (m.find() && !NAMED.matcher(s).find() && (m.group().startsWith("手") ? MEAL.matcher(s).find() : WHERE.matcher(s).find())) {
+                int at = s.lastIndexOf('、', m.start()) + 1;
+                while (at < s.length() && Character.isWhitespace(s.charAt(at))) at++;
+                s = s.substring(0, at) + "利用者さんが" + s.substring(at);
+            }
+            b.append(s);
+        }
+        return b.toString();
     }
 
     /** the verbs of {@link #MYSELF} with ます. */
