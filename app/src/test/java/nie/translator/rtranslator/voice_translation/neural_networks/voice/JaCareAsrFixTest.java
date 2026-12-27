@@ -399,6 +399,7 @@ public class JaCareAsrFixTest {
         eq("吊り上げたら、すぐに移動してください。", JaCareAsrFix.fix("釣り上げたら、すぐに移動してください。"));
         eq("体を吊り上げます。", JaCareAsrFix.fix("体をつり上げます。"));
         eq("田中さんを吊り上げました。", JaCareAsrFix.fix("田中さんを釣り上げました。"));
+        eq("川上さんを吊り上げたら、止めてください。", JaCareAsrFix.fix("川上さんをつり上げたら、止めてください。"));
         eq("リフトから吊り下げています。", JaCareAsrFix.fix("リフトからつり下げています。"));
         eq("吊り具を体の下に入れてください。", JaCareAsrFix.fix("釣り具を体の下に入れてください。"));
         eq("リフトで吊っているときは、そばにいてください。", JaCareAsrFix.fix("リフトでつっているときは、そばにいてください。"));
