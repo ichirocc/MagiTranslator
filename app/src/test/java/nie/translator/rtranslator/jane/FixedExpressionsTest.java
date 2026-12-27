@@ -579,6 +579,21 @@ public class FixedExpressionsTest {
         eq(JaNumberPhrases.forVietnamese("電気を消さず、そのままにしてください。"), "電気を消さず、そのままにしてください。", "ず, Vietnamese: as it was");
     }
 
+    /** "I can stand up alone" for a resident who may: who it is, unless somebody is named or it is about work */
+    private static void whoMayActAlone() {
+        for (String[] p : new String[][]{
+                {"一人で立ち上がらないとは限りません。", "利用者さんが一人で立ち上がる可能性があります。"},
+                {"一人で外に出る可能性があります。", "利用者さんが一人で外に出る可能性があります。"},
+                {"夜中に一人で歩くかもしれないので、見ていてください。", "夜中に利用者さんが一人で歩く可能性があるので、見ていてください。"},
+        }) {
+            eq(JaNumberPhrases.forNepali(p[0]), p[1], "alone " + p[0]);
+            eq(JaNumberPhrases.forVietnamese(p[0]), p[1], "alone, Vietnamese " + p[0]);
+        }
+        for (String s : new String[]{"私は一人で行くかもしれません。", "田中さんが一人で歩くかもしれません。", "また転ばないとは限りません。", "一人で夜勤に入る可能性があります。",
+                "明日は一人で行く可能性があります。", "一人で大丈夫かもしれません。"})
+            eq(String.valueOf(JaNumberPhrases.forNepali(s).contains("利用者さん")), "false", "alone, somebody else or work " + s);
+    }
+
     /** apart from main, which is at the size limit of a Java method (64 KB): new cases go here. A denial before "có ... đâu" stays the only one */
     private static void deniedVietnamese() {
         for (String[] p : new String[][]{
@@ -1945,6 +1960,7 @@ public class FixedExpressionsTest {
         handoverToJapanese();
         shifts();
         emergencies();
+        whoMayActAlone();
         datesAndSymptoms();
         roundAndNotYet();
         // --- end of the survey ---
