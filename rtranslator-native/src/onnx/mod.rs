@@ -409,9 +409,12 @@ fn run_nodes(graph: &Graph, env: &mut HashMap<String, Tensor>, outer: &[&HashMap
         if let Some(t0) = t0 {
             let mut p = PROFILE.lock().unwrap();
             // RT_PROFILE=shape: per operator type and the shape of its second input (which weight matrix)
-            let key = if std::env::var("RT_PROFILE").as_deref() == Ok("shape") {
-                format!("{} {:?}", node.op_type, ins.get(1).and_then(|t| t.map(|t| t.shape.clone())).unwrap_or_default())
-            } else { node.op_type.clone() };
+            // RT_PROFILE=inputs: per operator type and the shapes of all its inputs (which element-wise op)
+            let key = match std::env::var("RT_PROFILE").as_deref() {
+                Ok("shape") => format!("{} {:?}", node.op_type, ins.get(1).and_then(|t| t.map(|t| t.shape.clone())).unwrap_or_default()),
+                Ok("inputs") => format!("{} {:?}", node.op_type, ins.iter().map(|t| t.map(|t| t.shape.clone()).unwrap_or_default()).collect::<Vec<_>>()),
+                _ => node.op_type.clone(),
+            };
             *p.entry(key).or_insert(0.0) += t0.elapsed().as_secs_f64();
         }
         for (name, t) in node.outputs.iter().zip(outs) {
