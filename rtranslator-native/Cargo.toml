@@ -16,8 +16,8 @@ fp-contract = []
 no-fp-contract = []
 
 [lints.rust]
-# magi.193: RUSTFLAGS="--cfg nnapi_check" type-checks the Android-only NNAPI code on any host
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(nnapi_check)'] }
+# magi.193: RUSTFLAGS="--cfg nnapi_check" type-checks the Android-only NNAPI code on any host (aaudio_check: the AAudio microphone)
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(nnapi_check)', 'cfg(aaudio_check)'] }
 
 [dependencies]
 jni = { version = "0.21", optional = true }
