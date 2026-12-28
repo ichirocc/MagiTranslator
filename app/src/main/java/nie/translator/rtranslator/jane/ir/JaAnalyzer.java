@@ -43,7 +43,7 @@ public final class JaAnalyzer {
             {WhConcept.WHEN, Patterns.of("いつ(?![かも])(?![^。？?]{0,10}ても)")},
             {WhConcept.WHY, Patterns.of("(?:なぜ|どうして(?!も|い|る)|なんで(?!す|しょう))")},
             {WhConcept.HOW, Patterns.of("(?:どうやって|どのように|どうすれば)")},
-            {WhConcept.WHICH, Patterns.of("(?:どれ|どの(?!よう|くらい|ぐらい|位)|どちら|どっち)(?![かも])")},
+            {WhConcept.WHICH, Patterns.of("(?:どれ|(?<![なほ])どの(?!よう|くらい|ぐらい|位)|どちら|どっち)(?![かも])")},
     };
     /** Japanese forms that can render a Nepali question word. For कति a bare 何 is not enough
      *  (これは何ですか for यो कति हो? is the nj04 error): it needs いくら / いくつ / どれくらい or 何 + counter. */
@@ -54,7 +54,7 @@ public final class JaAnalyzer {
             {WhConcept.WHEN, Patterns.of("いつ|何時|何日|何曜|タイミング")},
             {WhConcept.HOW, Patterns.of("どう|どのよう|どうやって|如何|何と|なんて|どんな|方[、。はをが]")},
             {WhConcept.WHO, Patterns.of("誰|だれ|どなた|どちら様|どの方")},
-            {WhConcept.WHICH, Patterns.of("どれ|どの|どちら|どっち|何|どこ|どう")},
+            {WhConcept.WHICH, Patterns.of("どれ|(?<![なほ])どの|どちら|どっち|何|どこ|どう")},
     };
 
     static final Pattern OBLIGATION = Patterns.of("(なければ(なら|なり|いけ)|なくては(なら|なり|いけ)|ないと(いけ|だめ|ダメ)|なきゃ|なくちゃ|べき)");

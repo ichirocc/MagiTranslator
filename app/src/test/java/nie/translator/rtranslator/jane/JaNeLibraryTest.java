@@ -475,6 +475,10 @@ public class JaNeLibraryTest {
         yes(!TranslationValidator.validateJaToNe("お薬の飲み忘れがないかダブルチェックを行いました。", "औषधि खान बिर्सनुभएको छ कि जाँच गरेँ।", java.util.Collections.emptyList()).toString().contains("NEGATION_LOST"), "nai ka double check is whether");
         yes(!TranslationValidator.validateJaToNe("え、そうなんですか。", "ए, हो र?", java.util.Collections.emptyList()).toString().contains("WH_LOST"), "nan desu is not why");
         yes(!TranslationValidator.validateJaToNe("どのくらいかかりますか。", "कतिजति समय लाग्छ?", java.util.Collections.emptyList()).toString().contains("WH_LOST"), "dono kurai as kati");
+        // などの, ほどの: no question word (the right translation was made twice, 2026-12-29)
+        for (String[] p : new String[][]{{"水やりなどの仕事は終わりましたか。", "पानी हाल्ने जस्ता कामहरू सकियो?"}, {"1時間ほどの散歩に行きますか。", "करिब 1 घण्टाको हिँडाइमा जानुहुन्छ?"}})
+            yes(!TranslationValidator.validateJaToNe(p[0], p[1], java.util.Collections.emptyList()).toString().contains("WH_LOST"), "no question word: " + p[0]);
+        yes(TranslationValidator.validateJaToNe("どの薬を飲みますか。", "औषधि खानुहुन्छ?", java.util.Collections.emptyList()).toString().contains("WH_LOST"), "どの lost");
         yes(TranslationValidator.validateJaToNe("なぜ遅れたんですか。", "ढिलो भयो।", java.util.Collections.emptyList()).toString().contains("WH_LOST"), "why still required");
         yes(!TranslationValidator.validateJaToNe("来てくれて、ありがとうございます。", "आइदिएकोमा धन्यवाद छ।", java.util.Collections.emptyList()).toString().contains("REQUEST_LOST"), "te kureru as a statement is not a request");
         yes(TranslationValidator.validateJaToNe("手伝ってくれますか。", "सहयोग गर्छ।", java.util.Collections.emptyList()).toString().contains("REQUEST_LOST"), "te kuremasu ka is a request");
