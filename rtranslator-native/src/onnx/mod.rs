@@ -310,8 +310,8 @@ fn prepack(g: &model::Graph) {
 
 /// Per-operator accumulated seconds (when RT_PROFILE is set).
 pub fn profile_report() -> Vec<(String, f64)> {
-    let mut v: Vec<(String, f64)> = PROFILE.lock().unwrap().iter().map(|(k, v)| (k.clone(), *v)).collect();
-    v.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
+    let mut v: Vec<(String, f64)> = PROFILE.lock().unwrap_or_else(|e| e.into_inner()).iter().map(|(k, v)| (k.clone(), *v)).collect();
+    v.sort_by(|a, b| b.1.total_cmp(&a.1));
     v
 }
 
@@ -408,7 +408,7 @@ fn run_nodes(graph: &Graph, env: &mut HashMap<String, Tensor>, outer: &[&HashMap
         let outs = ops::run_node(node, &ins, &scope).map_err(|e| format!("{} ({}): {e}", node.name, node.op_type))?;
         RUN_PROFILE.with(|p| if let Some(m) = p.borrow_mut().as_mut() { *m.entry(node.op_type.clone()).or_insert(0.0) += tr.elapsed().as_secs_f64(); });
         if let Some(t0) = t0 {
-            let mut p = PROFILE.lock().unwrap();
+            let mut p = PROFILE.lock().unwrap_or_else(|e| e.into_inner());
             // RT_PROFILE=shape: per operator type and the shape of its second input (which weight matrix)
             // RT_PROFILE=inputs: per operator type and the shapes of all its inputs (which element-wise op)
             let key = match std::env::var("RT_PROFILE").as_deref() {

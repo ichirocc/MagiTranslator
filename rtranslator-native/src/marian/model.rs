@@ -29,7 +29,7 @@ pub(crate) fn dump(label: &str, v: &[f32]) {
         for x in v.iter().take(6) {
             line += &format!(" {:08x}", x.to_bits());
         }
-        let _ = writeln!(f.lock().unwrap(), "{line}");
+        let _ = writeln!(f.lock().unwrap_or_else(|e| e.into_inner()), "{line}");
     }
 }
 
