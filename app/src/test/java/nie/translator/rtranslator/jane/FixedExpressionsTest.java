@@ -886,6 +886,34 @@ public class FixedExpressionsTest {
             eq(hints(p[0], p[1], p[2]), p[3], "emergency hint " + p[2]);
     }
 
+    /** Bans, conditions and questions of the staff, into Japanese (§316) */
+    private static void bansAndConditions() {
+        for (String[] p : new String[][]{
+                {"उठाउँदा पिठ्युँमा दुख्यो भने रोक्नुहोस्।", "उठाउँदा पिठ्युँमा दुख्यो भने, त्यहीँ रोक्नुहोस्।"},
+                {"नर्सले भन्नुभन्दा अगाडि केही नखुवाउनुहोस्।", "नर्सले नभनेसम्म केही पनि खान नदिनुहोस्।"},
+                {"डाक्टरले भन्नुभन्दा अगाडि औषधि नदिनुहोस्।", "डाक्टरले नभनेसम्म औषधि नदिनुहोस्।"},
+                {"उहाँ हिँड्न सक्नुहुन्छ तर एक्लै होइन।", "उहाँ हिँड्न सक्नुहुन्छ, तर एक्लै सक्नुहुन्न।"},
+                {"यो औषधि अहिले दिएर हुन्छ?", "यो औषधि अहिले खुवाउन मिल्छ?"},
+                {"औषधि दिए हुन्छ कि हुँदैन?", "औषधि खुवाउन मिल्छ?"},
+                {"मलाई औषधि दिनुहुन्छ?"},
+                {"दुख्यो भने भन्नुहोस्।"},
+                {"उहाँ एक्लै होइन।"}})
+            eq(SourceWords.neInput(p[0]), p[p.length - 1], "ban " + p[0]);
+        eq(NeRequests.notWithout("ब्रेक नलगाई उहाँलाई नउठाउनुहोस्।"), "ब्रेक लगाएपछि मात्र उहाँलाई उठाउनुहोस्।", "not before the brake");
+        for (String[] p : new String[][]{
+                {"Ăn xong mới cho uống thuốc nhé.", "Phải ăn xong rồi mới cho uống thuốc nhé."},
+                {"Khóa bánh xe xong mới đỡ bà dậy nhé.", "Phải khóa bánh xe xong rồi mới đỡ bà dậy nhé."},
+                {"Khóa phanh xe lăn xong mới được đỡ ông dậy.", "Phải khóa phanh xe lăn xong rồi mới đỡ ông dậy."},
+                {"Đo huyết áp xong mới cho uống thuốc rồi."},
+                {"Coi chừng cho uống thuốc hai lần đó.", "Cẩn thận đừng cho uống thuốc hai lần."},
+                {"Tôi không biết ông đã uống thuốc hay chưa.", "Tôi không biết ông ấy đã uống thuốc hay chưa."},
+                {"Hôm nay bà không tắm được vì đang sốt.", "Hôm nay bà không thể tắm vì đang sốt."},
+                {"Ông đi được nhưng không được đi một mình.", "Ông đi lại được nhưng không được đi một mình."},
+                {"Hôm qua bà không tắm được."},
+                {"Ông đi được rồi."}})
+            eq(ViNormalizer.forViJa(p[0]), p[p.length - 1], "ban " + p[0]);
+    }
+
     /** What staff report in Nepali and Vietnamese: the dose, the fall, the blood pressure, the throat (2026-12-28) */
     /** magi.597: the wrong dose given, one medicine for another, whose operation it is (public model, 2026-12-29) */
     private static void wrongDose() {
@@ -2407,6 +2435,7 @@ public class FixedExpressionsTest {
         emergenciesUnnamed();
         staffReports();
         wrongDose();
+        bansAndConditions();
         fasting();
         notToLeaveTheRoom();
         bansMisread();
