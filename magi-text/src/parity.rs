@@ -5,7 +5,10 @@ use crate::glossary::Term;
 use crate::rewrite::*;
 
 fn terms(t: Vec<Term>) -> String {
-    let t: Vec<String> = t.iter().map(|t| format!("{}={}", t.source, t.target)).collect();
+    let t: Vec<String> = t
+        .iter()
+        .map(|t| format!("{}={}", t.source, t.target))
+        .collect();
     t.join("|")
 }
 
@@ -36,7 +39,13 @@ pub fn run(kind: &str, a: &[&str]) -> Option<String> {
         "subj" => {
             // question, the other's last words (empty: none), then turns as pairs; a parity line ends with the
             // Java's output, which the caller has cut off
-            let turns: Vec<(&str, &str)> = a.get(2..)?.chunks_exact(2).map(|p| (p[0], p[1])).collect();
+            let turns: Vec<(&str, &str)> = a
+                .get(2..)?
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|p| (p[0], p[1]))
+                .collect();
             subject::add(f(0)?, Some(f(1)?).filter(|q| !q.is_empty()), &turns)
         }
         "usual" => crate::phrases::phrase_key(f(0)?),
@@ -44,7 +53,12 @@ pub fn run(kind: &str, a: &[&str]) -> Option<String> {
         "neg" => crate::neg_request::repair(f(0)?, f(1)?).unwrap_or("-".to_string()),
         "hint" => {
             let (s, x, y) = (f(0)?, f(1)?, f(2)?);
-            terms(hints::everyday(s, x, y, names::add(s, x, y, hints::fixed(s, x, y, vec![]))))
+            terms(hints::everyday(
+                s,
+                x,
+                y,
+                names::add(s, x, y, hints::fixed(s, x, y, vec![])),
+            ))
         }
         // with fixed_terms_own.tsv
         "own" => {

@@ -731,7 +731,8 @@ fn java_parity() {
     for line in include_str!("java_parity.tsv").lines() {
         let c: Vec<&str> = line.split('\t').collect();
         // the fields between the kind and the Java's output
-        let got = crate::parity::run(c[0], &c[1..c.len() - 1]).unwrap_or_else(|| panic!("unknown kind {}", c[0]));
+        let got = crate::parity::run(c[0], &c[1..c.len() - 1])
+            .unwrap_or_else(|| panic!("unknown kind {}", c[0]));
         if got != c[c.len() - 1] {
             bad.push(format!("{line}\n  rust: {got}"));
         }
