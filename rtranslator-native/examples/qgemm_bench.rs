@@ -30,6 +30,19 @@ fn main() {
         let gmac = (m * k * n) as f64 / (kern * 1e-3) / 1e9;
         println!("m {m} k {k} n {n}: operator {whole:.2} ms ({} threads) | kernel 1 thread {kern:.2} ms = {gmac:.1} GMAC/s", rtranslator_native::onnx::par::threads());
     }
+    // the attention's float products (8 heads): scores against positions, against keys, weights times values
+    let mm = Node { name: "f".into(), op_type: "MatMul".into(), domain: String::new(), inputs: vec![], outputs: vec![], attrs: Default::default(), const_inputs: vec![] };
+    for &(k, n) in &[(128usize, 251usize), (128, 126), (126, 128)] {
+        let a = Tensor::f32(vec![1, 8, m, k], (0..8 * m * k).map(|_| (rnd() % 2000) as f32 / 1000.0 - 1.0).collect());
+        let b = Tensor::f32(vec![1, 8, k, n], (0..8 * k * n).map(|_| (rnd() % 2000) as f32 / 1000.0 - 1.0).collect());
+        let ins = [Some(&a), Some(&b)];
+        let reps = 50;
+        let _ = rtranslator_native::onnx::ops::run_node(&mm, &ins, &[]).unwrap();
+        let t = Instant::now();
+        for _ in 0..reps { std::hint::black_box(rtranslator_native::onnx::ops::run_node(&mm, &ins, &[]).unwrap()); }
+        let ms = t.elapsed().as_secs_f64() / reps as f64 * 1e3;
+        println!("float MatMul 8 x {m}x{k} . {k}x{n}: {ms:.3} ms ({} threads) = {:.1} GFLOP/s", rtranslator_native::onnx::par::threads(), (2 * 8 * m * k * n) as f64 / (ms * 1e-3) / 1e9);
+    }
 }
 #[cfg(not(target_arch = "aarch64"))]
 fn main() { eprintln!("arm64 only"); }
