@@ -109,6 +109,7 @@ final class JaRequests {
         if (t.contains("ないで")) {
             t = WITHOUT.matcher(t).replaceAll(m -> (m.group(1).endsWith("し") ? "手袋をせ" : m.group(1)) + "ずに");
             t = LOCK.matcher(t).replaceAll("$1てから$2て");
+            t = LEFT_THERE.matcher(LEFT_ALONE.matcher(t).replaceAll("$1一人きりに")).replaceAll("$1利用者さんを一人きりに");
         }
         t = ALONE.matcher(BESIDE.matcher(PATIENT.matcher(t).replaceAll("本人は")).replaceAll("私は")).replaceAll("この人を");
         t = CALLED.matcher(t).replaceAll("声をかけても").replace("離設", "無断外出");
@@ -116,6 +117,7 @@ final class JaRequests {
         if (t.contains("くださ")) t = KIND.matcher(t).replaceAll(m -> "ご本人が" + m.group(1) + (m.group(2).equals("る") ? "くれます" : "くれました"));
         if (t.contains("いい") || t.contains("大丈夫"))
             t = DECLINE.matcher(t).replaceAll(m -> "大丈夫です、私は" + (m.group(1) != null ? m.group(1) + polite(m.group(2)) : m.group(3) + polite(m.group(4))));
+        if (t.contains("電気ショック")) t = SHOCK.matcher(t).replaceAll("患者さんに");
         t = fell(t);
         if (t.contains("まで")) t = ONE_EACH.matcher(t).replaceAll("$1回に$2$3だけ使います");
         if (t.contains("だけで、")) t = ONLY_HERE.matcher(t).replaceAll("だけです。");
@@ -150,7 +152,15 @@ final class JaRequests {
             + "|(?:疲れ|痛が|嫌が|眠くなっ|むせ)たら(?=[^。]{0,20}(?:乗せ|休ませ|寝かせ|座らせ|戻し|連れ)て)"
             + "|(?:お?風呂|シャワー)(?:に|には)入らず|(?:体操|レク|レクリエーション|行事|散歩|集まり|カラオケ)(?:に|には|にも)参加(?:しませんでした|しなかった|されませんでした)"
             + "|うがい(?:は|が)(?:でき|し)ませんでした|(?:入浴|お風呂|食事|水分|運動|散歩|外出)(?:は|を)控えるように言われ"
-            + "|(?:財布|お金|物|眼鏡|メガネ|通帳|指輪|服)を盗まれたと言っ");
+            + "|(?:財布|お金|物|眼鏡|メガネ|通帳|指輪|服)を盗まれたと言っ"
+            // 頭を打ったので、動かさないで看護師を呼んでください: "I hit my head"; in Nepali it is read right, and with 利用者さんが as "shook his head"
+            + "|頭を(?:強く)?(?:打っ|ぶつけ)(?:た|ている|ています)(?:ので|から)" + SourceWords.CARE_FOR);
+
+    // 離れてください。電気ショックをします: "I will give you a shock" (public model, 2026-12-28)
+    private static final Pattern SHOCK = Patterns.of("(?<=^|[。！!？?\\s])(?=(?:今から|これから)?、?電気ショックを(?:し|行い|かけ)ます)");
+    // 利用者さんを一人にしないで: "do not leave one resident in the bath"; お風呂で一人にしないで: "do not leave me". 一人にしないで alone may be said by the resident
+    private static final Pattern LEFT_ALONE = Patterns.of("(?<=(?:さん|さま|様|方)を)([^。！!？?]{0,20}?)(?:一|1|１)人に(?=しないで)"),
+            LEFT_THERE = Patterns.of("(?<=^|[。！!？?\\s])((?:お?風呂|浴室|トイレ|車(?:椅子|いす|イス)|ベッド|食堂|ホール|廊下)[^。、！!？?をがは]{0,12}(?:で|まま|中|とき|時)(?:は|に|には)?、?)(?:一|1|１)人に(?=しないで)");
 
     private static String fell(String t) {
         StringBuilder b = new StringBuilder();

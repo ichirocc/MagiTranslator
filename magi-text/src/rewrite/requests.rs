@@ -39,6 +39,9 @@ struct Ja {
     i_do: Regex,
     without: Regex,
     lock: Regex,
+    left_alone: Regex,
+    left_there: Regex,
+    shock: Regex,
     decline: Regex,
     calls: Regex,
     called_by: Regex,
@@ -83,6 +86,9 @@ static JA: LazyLock<Ja> = LazyLock::new(|| {
         i_do: p("I_DO"),
         without: p("WITHOUT"),
         lock: p("LOCK"),
+        left_alone: p("LEFT_ALONE"),
+        left_there: p("LEFT_THERE"),
+        shock: p("SHOCK"),
         decline: p("DECLINE"),
         calls: p("CALLS"),
         called_by: p("CALLED_BY"),
@@ -225,6 +231,9 @@ pub fn ja_for_vi(ja: &str) -> String {
         });
         // 鍵をかけないで出かけないでください: "do not lock and go out"
         t = j::replace_java(&r.lock, &t, "$1てから$2て", 0);
+        // 利用者さんを一人にしないで: "do not leave one resident", お風呂で一人にしないで: "do not leave me"
+        t = j::replace_java(&r.left_alone, &t, "$1一人きりに", 0);
+        t = j::replace_java(&r.left_there, &t, "$1利用者さんを一人きりに", 0);
     }
     t = j::replace(&r.patient, &t, "本人は", 0);
     t = j::replace(&r.beside, &t, "私は", 0);
@@ -242,6 +251,9 @@ pub fn ja_for_vi(ja: &str) -> String {
             let (how, verb) = (j::group(c, at), j::group(c, at + 1));
             format!("大丈夫です、私は{how}{}", polite(verb))
         });
+    }
+    if t.contains("電気ショック") {
+        t = j::replace(&r.shock, &t, "患者さんに", 0);
     }
     t = fell(&t);
     t = doses_and_oxygen(&t);

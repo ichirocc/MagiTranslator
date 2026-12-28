@@ -835,10 +835,55 @@ public class FixedExpressionsTest {
                 {"足がむくんで、靴がはけなくなりました。", "足がむくんで、靴が入らなくなりました。"}, {"靴がはけなくなりました。"},
                 {"お薬手帳を持ってきてください。"}, {"奥さんに食べさせてもらってください。", JaNumberPhrases.forNepali("奥さんに食べさせてもらってください。")}})
             eq(JaNumberPhrases.forNepali(p[0]), p[p.length - 1], "Nepali round 4 " + p[0]);
-        eq(JaNumberPhrases.forVietnamese("ワーファリンを飲んでいるので、納豆は食べられません。"), "ワーファリンを飲んでいるので、納豆は食べられません。", "Nepali round 4, Vietnamese untouched");
+        eq(JaNumberPhrases.forVietnamese("ワーファリンを飲んでいるので、納豆は食べられません。"), "利用者さんはワーファリンを飲んでいるので、納豆は食べられません。", "Nepali round 4, Vietnamese untouched");
         for (String[] p : new String[][]{{"ja", "ne", "息を吸うとき、ヒューヒューと音がします。", "ヒューヒュー=सिट्ठी बजेजस्तो"}, {"ja", "ne", "シャントのある左腕です。", "シャント=डायलासिसको नसा"},
                 {"ja", "ne", "爪はやすりで削ってください。", "やすり=रेती"}, {"ja", "ne", "吐いたものにコーヒーのかすのようなものが混じっていました。", "吐いたもの=बान्ता コーヒーのかす=कफीको धुलो"}})
             eq(hints(p[0], p[1], p[2]), p[3], "Nepali round 4 hint " + p[2]);
+    }
+
+    /** Emergencies told with nobody named, tubes and sores (public model, 2026-12-28): 窒息しています came out as "is breathing" in Nepali, as "I" in Vietnamese */
+    private static void emergenciesUnnamed() {
+        for (String[] p : new String[][]{
+                {"窒息しています。背中を強く叩いてください。", "利用者さんが窒息しています。背中を強く叩いてください。"},
+                {"大変です、窒息しています。", "大変です、利用者さんが窒息しています。"},
+                {"けいれんしているので、口に物を入れないでください。", "利用者さんがけいれんを起こしているので、口に物を入れないでください。"},
+                {"頭を打ったので、動かさないで看護師を呼んでください。", "頭を打ったので、動かさないで看護師を呼んでください。", "利用者さんが頭を打ったので、動かさないで看護師を呼んでください。"},
+                {"やけどをしたので、すぐに水で冷やしてください。", "利用者さんがやけどをしたので、すぐに水で冷やしてください。"},
+                {"足が折れているかもしれないので、立たせないでください。", "利用者さんの足が折れているかもしれないので、立たせないでください。"},
+                {"胃ろうの方なので、口から食べさせないでください。", "利用者さんは胃ろうなので、口から食べさせないでください。", "利用者さんは胃ろうなので、利用者さんに口から食べさせないでください。"},
+                {"低血糖なので、すぐにブドウ糖を飲ませてください。", "低血糖なので、すぐに利用者さんにブドウ糖を飲ませてください。"},
+                {"尿バッグは膀胱より低い位置に下げてください。", "尿バッグは膀胱より低い位置につるしてください。"},
+                {"褥瘡があるので、右側を下にしないでください。", "褥瘡があるので、右側を下にして寝かせないでください。", "褥瘡があるので、利用者さんを右側を下にして寝かせないでください。"},
+                // stay as they are: somebody is named, oneself, no request, another thing
+                {"田中さんが窒息しています。"}, {"頭を打ったので、病院に行きます。"}, {"頭を打ったので、少し痛いです。"}, {"私が頭を打ったので、看護師を呼んでください。"},
+                {"餅で窒息しないように見ていてください。"}, {"やけどをしたので、明日は休みます。"}, {"田中さんは胃ろうの方です。"}, {"荷物は下に下げてください。"},
+        }) {
+            eq(JaNumberPhrases.forNepali(p[0]), p.length > 1 ? p[1] : p[0], "emergency " + p[0]);
+            eq(JaNumberPhrases.forVietnamese(p[0]), p[p.length - 1], "emergency, Vietnamese " + p[0]);
+        }
+        for (String[] p : new String[][]{
+                {"離れてください。電気ショックをします。", "離れてください。患者さんに電気ショックをします。"},
+                {"利用者さんを車椅子に乗せたまま、一人にしないでください。", "利用者さんを車椅子に乗せたまま、一人きりにしないでください。"},
+                {"お風呂で一人にしないでください。", "お風呂で利用者さんを一人きりにしないでください。"},
+                {"一人にしないでください。"}, {"私を一人にしないでください。"}, {"電気ショックは痛いですか？"}})
+            eq(JaNumberPhrases.forVietnamese(p[0]), p[p.length - 1], "left alone, Vietnamese " + p[0]);
+        for (String[] p : new String[][]{
+                {"Ông bị ngã, gọi điều dưỡng ngay.", "Ông bị ngã, hãy gọi điều dưỡng ngay."},
+                {"Bà ngừng thở rồi, gọi xe cấp cứu ngay.", "Bà ngừng thở rồi, hãy gọi xe cấp cứu ngay."},
+                {"Bà ngã rồi, gọi cấp cứu nhanh", "Bà ngã rồi, hãy gọi cấp cứu nhanh"},
+                {"Tôi đưa nhầm thuốc của người khác cho ông.", "Tôi đưa nhầm thuốc của người khác cho ông ấy."},
+                {"Em cho bà uống nhầm thuốc của ông rồi.", "Em cho bà ấy uống nhầm thuốc của ông ấy rồi."},
+                {"Bà ngã rồi, tôi gọi điều dưỡng ngay."}, {"Tôi thấy bà ngã, gọi điều dưỡng ngay."}, {"Tôi gọi xe cấp cứu ngay."}, {"Ông ngã rồi, gọi bác sĩ ngay!"},
+                {"Tôi đưa nhầm thuốc cho ông Sato."}, {"Tôi đưa nhầm thuốc cho ông rồi, xin lỗi ông."}, {"Tôi đưa nhầm thuốc cho ông ấy."}, {"Bà uống nhầm thuốc của ông Sato rồi."}})
+            eq(SourceWords.vi(p[0]), p[p.length - 1], "call at once, whom " + p[0]);
+        for (String[] p : new String[][]{
+                {"ja", "ne", "利用者さんが窒息しています。", "窒息=सास अड्किएको"}, {"ja", "ne", "窒息する危険があります。", "窒息=सास अड्कने"},
+                {"ja", "vi", "口に物を入れないでください。", "口に物=bất cứ thứ gì vào miệng"},
+                {"ne", "ja", "उहाँलाई नलीबाट खाना दिनुहोस्।", "नलीबाट खाना=管から栄養"}, {"ne", "ja", "उहाँको चिनीको मात्रा ४५ छ।", "चिनीको मात्रा=血糖値"},
+                {"ne", "ja", "चियामा चिनीको मात्रा कम गर्नुहोस्।", ""}, {"ne", "ja", "पिसाबको नली निस्कियो।", "पिसाबको नली=尿の管"},
+                {"vi", "ja", "Môi bà bị tím.", "Môi bà bị tím=唇が紫色"}, {"vi", "ja", "Bà bị tím ở cánh tay.", ""},
+                {"vi", "ja", "Tôi dán miếng dán hạ sốt cho bé.", ""}})
+            eq(hints(p[0], p[1], p[2]), p[3], "emergency hint " + p[2]);
     }
 
     /** apart from main, which is at the size limit of a Java method (64 KB): new cases go here. A denial before "có ... đâu" stays the only one */
@@ -2237,6 +2282,7 @@ public class FixedExpressionsTest {
         staffThemselves();
         whoMayActAlone();
         whoWasFoundDown();
+        emergenciesUnnamed();
         notToLeaveTheRoom();
         bansMisread();
         datesAndSymptoms();
