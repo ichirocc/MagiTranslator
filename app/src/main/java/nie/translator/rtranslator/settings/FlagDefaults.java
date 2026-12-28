@@ -37,7 +37,7 @@ public final class FlagDefaults {
             "parakeetValidLength", "capPartJoin", "speakerSplit", "speculateAsr", "endAtSentence", "latencyGuards", "dualGuard", "asrContextTerms",
             "asrTopicTerms", "voiceQueueDropStale",
             "numberRepair", "jaBelowZero", "plamoBusyNoExamples", "plamoBusyLastTurn", "plamoShortHistory",
-            "plamoTightJaCap", "cpuThreadBudget", "coordinator",
+            "plamoTightJaCap", "plamoReadAhead", "cpuThreadBudget", "coordinator",
             //Gemini on the device (AICore)
             "geminiViAsr", "nanoJaNe", "nanoJaVi",
             "vietAsrV2",   //the further trained Vietnamese model rather than the earlier one, on by default

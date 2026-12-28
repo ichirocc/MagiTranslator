@@ -108,13 +108,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         byte[][] s = new byte[stops.length][];
         for (int i = 0; i < stops.length; i++) s[i] = stops[i].getBytes(StandardCharsets.UTF_8);
         java.util.function.BooleanSupplier cancel = cancelCheck;
-        //magi.212: speech recognition running beside (5 workers on the same 6 cores): PLaMo takes 2 fewer threads for
-        //this call (device magi.208: promptMs 220 alone, 648 with recognition overlapping at 6 threads)
-        java.util.function.BooleanSupplier busy = contention;
-        //magi.401 (setting cpuThreadBudget): half of the threads instead (recognition takes the other half)
-        int want = busy != null && busy.getAsBoolean() ? (threadBudget ? Math.max(2, threads / 2) : Math.max(2, threads - 2)) : threads;
-        if (want != threadsNow) { nativeSetThreads(handle, want); threadsNow = want; }
-        if (want != threads) contended = true;
+        setThreadsForNow();
         //magi.317: always a bridge, which also watches the text for a loop (device 12-14 11:12:08: 207 tokens in 13.9 s,
         //「किसिमको किसिमको」, then thrown away and translated again: 19.3 s)
         DraftBridge bridge = new DraftBridge(draft, cancel, sourceRepeats);
@@ -145,6 +139,47 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         if (out == null && cancel != null && cancel.getAsBoolean()) throw new IOException("PLaMo generation cancelled");
         if (out == null) throw new IOException("PLaMo generation failed (prompt too long or decode error)");
         return new String(out, 0, wholeUtf8(out), StandardCharsets.UTF_8);
+    }
+
+    private void setThreadsForNow() {
+        //magi.212: speech recognition running beside (5 workers on the same 6 cores): PLaMo takes 2 fewer threads for
+        //this call (device magi.208: promptMs 220 alone, 648 with recognition overlapping at 6 threads)
+        java.util.function.BooleanSupplier busy = contention;
+        //magi.401 (setting cpuThreadBudget): half of the threads instead (recognition takes the other half)
+        int want = busy != null && busy.getAsBoolean() ? (threadBudget ? Math.max(2, threads / 2) : Math.max(2, threads - 2)) : threads;
+        if (want != threadsNow) { nativeSetThreads(handle, want); threadsNow = want; }
+        if (want != threads) contended = true;
+    }
+
+    private boolean exactReads;
+
+    /**
+     * Setting plamoReadAhead: a prompt then reuses only what was read as a whole prompt would be, so that a translation
+     * does not depend on how far {@link #readAhead} got. False when this library cannot.
+     */
+    public synchronized boolean setExactReads(boolean on) {
+        if (handle == 0) return false;
+        if (on == exactReads) return true;
+        try { nativeSetExactReads(handle, on); } catch (UnsatisfiedLinkError e) { return false; }
+        exactReads = on;
+        return true;
+    }
+
+    /** the tokens read between two looks at {@code stop} (about 0.1 s on the phone) */
+    private static final int READ_AHEAD_CHUNK = 32;
+
+    /** Only with {@link #setExactReads} on. */
+    @Override
+    public synchronized boolean readAhead(int slot, String prefix, java.util.function.BooleanSupplier stop) throws IOException {
+        if (handle == 0) throw new IOException("engine closed");
+        if (!exactReads) return false;
+        if (slot < 0 || slot >= SLOTS) throw new IllegalArgumentException("slot " + slot);
+        setThreadsForNow();
+        long t0 = System.nanoTime();
+        boolean whole = nativeWarm(handle, slot, prefix.getBytes(StandardCharsets.UTF_8), READ_AHEAD_CHUNK, new DraftBridge(null, stop, 0));
+        java.util.function.Consumer<String> log = callLog;
+        if (log != null) log.accept("slot=" + slot + " read ahead " + (whole ? "whole" : "stopped") + " wallMs=" + (System.nanoTime() - t0) / 1_000_000 + " threads=" + threadsNow);
+        return true;
     }
 
     /**
@@ -313,6 +348,8 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     private static native float[][] nativeExportPrefix(long handle, int slot, int n);
     private static native boolean nativeImportPrefix(long handle, int slot, int[] ids, float[][] kv);
 
+    private static native void nativeSetExactReads(long handle, boolean on);
+    private static native boolean nativeWarm(long handle, int slot, byte[] prefix, int chunk, Object stop);
     private static native int nativePerformanceCores();
     private static native long nativeLoad(String path, int threads, int contextTokens);
     private static native void nativeSetThreads(long handle, int threads);

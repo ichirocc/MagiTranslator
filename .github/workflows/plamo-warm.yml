@@ -1,0 +1,38 @@
+name: plamo-warm
+# The conversation read ahead (Engine::warm, exact reads) against the prompt read whole, on an arm64 runner (i8mm
+# kernels, the public Q4_K_M model): the 140 own sentences of the Nano comparison, translations and first-token time
+on:
+  push:
+    branches: [claude/project-thread-lubp57]
+    paths: [.github/workflows/plamo-warm.yml, rtranslator-native/src/plamo/**, rtranslator-native/examples/plamo_warm.rs]
+  workflow_dispatch:
+jobs:
+  arm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        working-directory: rtranslator-native
+        run: cargo build --release --example plamo_warm --example plamo_speed --example plamo_handoff
+      - name: PLaMo tests on ARM
+        working-directory: rtranslator-native
+        run: cargo test --release --lib "plamo::"
+      - name: Model (public, pfnet/plamo-3-translate-0.8b-GGUF)
+        run: curl -sSL -o /tmp/plamo.gguf https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF/resolve/main/plamo-3-translate-0.8b-Q4_K_M.gguf
+      - name: KV hand-over still gives the same translations
+        working-directory: rtranslator-native
+        run: ./target/release/examples/plamo_handoff /tmp/plamo.gguf 4
+      - name: Read ahead against whole reads, 140 sentences
+        working-directory: rtranslator-native
+        run: ./target/release/examples/plamo_warm /tmp/plamo.gguf ../app/src/main/assets/nano_compare.tsv 4 32 160 | tee warm.txt
+      - name: Prompt speed, this branch (tiled attention for short reads too) against main
+        run: |
+          git fetch -q --depth 1 origin main && git worktree add -q /tmp/main FETCH_HEAD
+          (cd /tmp/main/rtranslator-native && cargo build -q --release --example plamo_speed)
+          for th in 4 1; do
+            echo "== branch threads=$th"; ./rtranslator-native/target/release/examples/plamo_speed /tmp/plamo.gguf $th 6; sleep 5
+            echo "== main threads=$th"; /tmp/main/rtranslator-native/target/release/examples/plamo_speed /tmp/plamo.gguf $th 6; sleep 5
+          done
+      - uses: actions/upload-artifact@v4
+        with: { name: plamo-warm, path: rtranslator-native/warm.txt }

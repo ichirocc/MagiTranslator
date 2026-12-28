@@ -29,4 +29,10 @@ public interface TextCompletion {
     default String complete(int slot, String prompt, int maxTokens, java.util.function.Consumer<String> draft, int sourceRepeats, String... stops) throws Exception {
         return complete(slot, prompt, maxTokens, draft, stops);
     }
+
+    /**
+     * Reads {@code prefix}, the start of the slot's next prompt, a few tokens at a time, and ends soon after {@code stop}
+     * says so; what was read is kept. Default: false, the model has no such reading.
+     */
+    default boolean readAhead(int slot, String prefix, java.util.function.BooleanSupplier stop) throws Exception { return false; }
 }

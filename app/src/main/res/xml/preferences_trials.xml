@@ -201,6 +201,12 @@
             android:summary="@string/preference_description_plamo_short_history"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="plamoReadAhead"
+            android:defaultValue="false"
+            android:title="@string/preference_title_plamo_read_ahead"
+            android:summary="@string/preference_description_plamo_read_ahead"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="plamoTightJaCap"
             android:defaultValue="false"
             android:title="@string/preference_title_plamo_tight_ja_cap"
