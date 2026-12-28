@@ -3156,3 +3156,11 @@ PR #142（HintWords）を机上で検証し、確かめられた6件を直した
 - 試し `rustText`・`rustTextCompare`（どちらもオフ）：聞き違いの直し（`JaCareAsrFix.fixRules`・`fixWithContext`）と名前の直し（`NameHints.fix`）も Rust で呼ぶ。設定の画面で直した 5 つの表は、変わるたびに `nativeTable` で渡す（`MagiText.giveTables`）。PC で JNI を通して 31,531 文を比べ、違い 0。
 - 試しの画面「Nano と PLaMo で比べる」（PR 349、`NanoCompare`）：用意した 140 文を、Nano を使わない訳と使う訳で 2 回ずつ訳して表にする。ふだんの訳は変わらない。
 - 未確認：本人用のモデル、実機、話者。
+
+## §288 ベトナム語の聞き取り v3（magi.572、PR 352）
+- 何を：VietASR v3（ColabMagi リリース vietasr-v3、SHA-256 28ac4d1d…5e1c）を files/VietASR_v3/VietASR/ に置いて使う。v2（files/VietASR_v2/VietASR/）と公開元（files/VietASR/）は残す。v2 はダウンロード状態だけ忘れる（vietAsrV2Removed）。
+- 数字（ベトナム語の聞き取りスレッド）：学習に使っていない YouTube 144 本で語の誤り 16.9 → 15.5%。読み上げ 6.3 → 6.1%、医療の会話 11.8 → 11.7%、方言は同じ。2 言語マイクの取り違えは同じ。1 語の返事で何も書かないのが 21 → 23/77（許容内）。
+- 翻訳側の確認：v2 と文字が違う 360 文で、否定が増えた・消えた文 0、数字が残った文 124 → 132。悪くなったのはニュースの 3 文で、介護の文は無い。
+- 戻し方：設定 vietAsrV3 を切ると次の発話から v2。vietAsrV2 を切ると公開元。
+- 承認：利用者のカード「公開して入れる」（ベトナム語の聞き取りスレッド、12-28）。実機は未確認。
+

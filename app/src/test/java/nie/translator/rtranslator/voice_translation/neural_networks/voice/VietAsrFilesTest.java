@@ -36,13 +36,27 @@ public class VietAsrFilesTest {
         check(VietAsrFiles.choose(files, false).equals(earlier) && VietAsrFiles.installed(earlier), "setting off: back to the earlier model, whose files are still there");
 
         check(new File(earlier, "VietASR_tokens.txt").delete() && VietAsrFiles.choose(files, false).equals(v2) && !VietAsrFiles.both(files), "setting off without the earlier model: the new one");
+        put(earlier, VietAsrFiles.FILES);
+
+        File v3 = new File(files, "VietASR_v3/VietASR");
+        put(v3, VietAsrFiles.FILES);
+        File mark3 = new File(v3, VietAsrFiles.UNPACKING);
+        check(mark3.createNewFile() && VietAsrFiles.choose(files, true, true).equals(v2) && !VietAsrFiles.bothTrained(files), "v3 unpack not finished: v2");
+        check(mark3.delete() && VietAsrFiles.choose(files, true, true).equals(v3) && VietAsrFiles.bothTrained(files) && VietAsrFiles.both(files), "v3 unpacked: v3");
+        check(VietAsrFiles.choose(files, true, false).equals(v2), "setting vietAsrV3 off: back to v2, whose files are still there");
+        check(VietAsrFiles.choose(files, false, true).equals(earlier) && VietAsrFiles.choose(files, false, false).equals(earlier), "setting vietAsrV2 off: the publisher's model");
+        check(VietAsrFiles.isTrained(files, v3) && VietAsrFiles.isTrained(files, v2) && !VietAsrFiles.isTrained(files, earlier), "v2 and v3 are asked again when they write nothing, the publisher's model is not");
+        check(new File(v2, "VietASR_tokens.txt").delete() && VietAsrFiles.choose(files, true, false).equals(v3) && !VietAsrFiles.bothTrained(files), "setting vietAsrV3 off without v2: v3");
+        File only = Files.createTempDirectory("vietasr3").toFile();
+        put(new File(only, "VietASR_v3/VietASR"), VietAsrFiles.FILES);
+        check(VietAsrFiles.choose(only, false).equals(new File(only, "VietASR_v3/VietASR")) && !VietAsrFiles.both(only), "a new phone with v3 only: v3, no setting row");
 
         String src = "app/src/main/java/nie/translator/rtranslator/";
         String downloader = new String(Files.readAllBytes(Paths.get(src + "downloader/Downloader.java")), StandardCharsets.UTF_8);
         check(downloader.contains("UNPACKING = \"" + VietAsrFiles.UNPACKING + "\";"), "the marker is the one the downloader writes");
         String global = new String(Files.readAllBytes(Paths.get(src + "Global.java")), StandardCharsets.UTF_8);
         int at = global.indexOf("getVietAsrDownloadInfo(){");
-        check(at > 0 && global.substring(at, global.indexOf("});", at)).contains("VietAsrFiles.V2_ROOT + \"/\""), "the download goes to the folder of its own");
+        check(at > 0 && global.substring(at, global.indexOf("});", at)).contains("VietAsrFiles.V3_ROOT + \"/\""), "the download goes to the folder of its own");
 
         System.out.println(failed == 0 ? "VietAsrFilesTest: all passed" : "VietAsrFilesTest: " + failed + " failed");
         if (failed > 0) System.exit(1);
