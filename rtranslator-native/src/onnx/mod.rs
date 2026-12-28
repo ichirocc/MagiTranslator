@@ -17,7 +17,7 @@ pub mod gru;
 pub mod signal;
 pub mod tensor;
 
-use model::{Graph, Model};
+use model::{Graph, Model, Node};
 use std::collections::HashMap;
 use tensor::Tensor;
 
@@ -386,6 +386,17 @@ fn dead_after(g: &Graph) -> Vec<Vec<String>> {
     dead
 }
 
+/// A Reshape, Squeeze, Unsqueeze, Flatten or Identity whose data input is a value of this run that nothing reads
+/// after it: the name of that value and the output's shape, so the buffer is handed over instead of copied
+/// (Parakeet's encoder copied ~300 such tensors of up to 2 MB per recognition; on a Pixel 10 they took 27 ms).
+fn handed_over(node: &Node, ins: &[Option<&Tensor>], env: &HashMap<String, Tensor>, dead: Option<&[String]>) -> Option<Result<(String, Vec<usize>), String>> {
+    let x = node.inputs.first()?;
+    if node.outputs.len() != 1 || node.outputs[0].is_empty() || !dead?.contains(x) || !env.contains_key(x) { return None; }
+    if node.inputs.iter().filter(|i| *i == x).count() != 1 { return None; }
+    // the value read must be the one in env (env is looked up first, so it is)
+    Some(ops::view_shape(node, ins)?.map(|s| (x.clone(), s)))
+}
+
 /// run_graph, dropping the values `dead[i]` after node i.
 fn run_nodes(graph: &Graph, env: &mut HashMap<String, Tensor>, outer: &[&HashMap<String, Tensor>], dead: Option<&[Vec<String>]>) -> Result<(), String> {
     for (idx, node) in graph.nodes.iter().enumerate() {
@@ -401,22 +412,32 @@ fn run_nodes(graph: &Graph, env: &mut HashMap<String, Tensor>, outer: &[&HashMap
                 ins.push(Some(t.ok_or_else(|| format!("{} ({}): missing input {name}", node.name, node.op_type))?));
             }
         }
-        let mut scope: Vec<&HashMap<String, Tensor>> = vec![&*env, &graph.initializers];
-        scope.extend_from_slice(outer);
         let t0 = profile_enabled().then(std::time::Instant::now);
         let tr = std::time::Instant::now();
-        let outs = ops::run_node(node, &ins, &scope).map_err(|e| format!("{} ({}): {e}", node.name, node.op_type))?;
+        // RT_PROFILE=shape: per operator type and the shape of its second input (which weight matrix)
+        // RT_PROFILE=inputs: per operator type and the shapes of all its inputs (which element-wise op)
+        let key = t0.map(|_| match std::env::var("RT_PROFILE").as_deref() {
+            Ok("shape") => format!("{} {:?}", node.op_type, ins.get(1).and_then(|t| t.map(|t| t.shape.clone())).unwrap_or_default()),
+            Ok("inputs") => format!("{} {:?}", node.op_type, ins.iter().map(|t| t.map(|t| t.shape.clone()).unwrap_or_default()).collect::<Vec<_>>()),
+            _ => node.op_type.clone(),
+        });
+        let outs = match handed_over(node, &ins, env, dead.map(|d| &d[idx][..])) {
+            Some(Ok((x, shape))) => {
+                drop(ins);
+                let mut t = env.remove(&x).expect("a value of this run");
+                t.shape = shape;
+                vec![t]
+            }
+            Some(Err(e)) => return Err(format!("{} ({}): {e}", node.name, node.op_type)),
+            None => {
+                let mut scope: Vec<&HashMap<String, Tensor>> = vec![&*env, &graph.initializers];
+                scope.extend_from_slice(outer);
+                ops::run_node(node, &ins, &scope).map_err(|e| format!("{} ({}): {e}", node.name, node.op_type))?
+            }
+        };
         RUN_PROFILE.with(|p| if let Some(m) = p.borrow_mut().as_mut() { *m.entry(node.op_type.clone()).or_insert(0.0) += tr.elapsed().as_secs_f64(); });
-        if let Some(t0) = t0 {
-            let mut p = PROFILE.lock().unwrap();
-            // RT_PROFILE=shape: per operator type and the shape of its second input (which weight matrix)
-            // RT_PROFILE=inputs: per operator type and the shapes of all its inputs (which element-wise op)
-            let key = match std::env::var("RT_PROFILE").as_deref() {
-                Ok("shape") => format!("{} {:?}", node.op_type, ins.get(1).and_then(|t| t.map(|t| t.shape.clone())).unwrap_or_default()),
-                Ok("inputs") => format!("{} {:?}", node.op_type, ins.iter().map(|t| t.map(|t| t.shape.clone()).unwrap_or_default()).collect::<Vec<_>>()),
-                _ => node.op_type.clone(),
-            };
-            *p.entry(key).or_insert(0.0) += t0.elapsed().as_secs_f64();
+        if let (Some(t0), Some(key)) = (t0, key) {
+            *PROFILE.lock().unwrap().entry(key).or_insert(0.0) += t0.elapsed().as_secs_f64();
         }
         for (name, t) in node.outputs.iter().zip(outs) {
             if !name.is_empty() {
@@ -476,5 +497,30 @@ mod dead_value_tests {
         assert_eq!(out.len(), 2);
         assert!(out["out"] == all["out"] && out["c"] == all["c"]);
         assert_eq!(s.run(x()).unwrap(), vec![all["out"].clone(), all["c"].clone()]);
+    }
+
+    /// a Reshape / Unsqueeze / Flatten / Squeeze / Identity takes over the buffer of a value read last by it, and copies
+    /// one read again later (`a` by the Add) or kept as an output (`f`): the same values as a run that keeps everything
+    #[test]
+    fn views_hand_over_only_dead_values() {
+        let i64s = |v: Vec<i64>| Tensor { shape: vec![v.len()], data: Data::I64(v) };
+        let mut flat = node("Flatten", &["c"], &["d"]);
+        flat.attrs.insert("axis".into(), Attr::Int(1));
+        let graph = Graph {
+            nodes: vec![node("Relu", &["x"], &["a"]), node("Reshape", &["a", "shp"], &["b"]), node("Unsqueeze", &["b", "ax"], &["c"]), flat,
+                node("Squeeze", &["d"], &["e"]), node("Identity", &["e"], &["f"]), node("Reshape", &["f", "back"], &["g"]), node("Add", &["g", "a"], &["out"])],
+            initializers: HashMap::from([("shp".to_string(), i64s(vec![2, -1])), ("ax".to_string(), i64s(vec![0])), ("back".to_string(), i64s(vec![6]))]),
+            inputs: vec!["x".into()],
+            outputs: vec!["out".into(), "f".into()],
+        };
+        let s = super::Session::new(Model { graph, opsets: HashMap::new() }, "test".into());
+        let x = || HashMap::from([("x".to_string(), Tensor::f32(vec![6], vec![-1.0, 0.5, 2.0, 3.0, -4.0, 5.0]))]);
+        let all = s.run_all(x()).unwrap();
+        assert_eq!(all["c"].shape, vec![1, 2, 3]);
+        assert_eq!(all["d"].shape, vec![1, 6]);
+        assert_eq!(all["e"].shape, vec![6]);
+        let out = s.run_outputs(x()).unwrap();
+        assert!(out["out"] == all["out"] && out["f"] == all["f"]);
+        assert_eq!(out["out"].as_f32().unwrap(), &[0.0, 1.0, 4.0, 6.0, 0.0, 10.0]);
     }
 }
