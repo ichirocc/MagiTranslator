@@ -2844,6 +2844,8 @@ public class Recognizer extends NeuralNetworkApi {
         String named = fixed;
         fixed = AsrReplacements.apply(named, AsrReplacements.parse(
                 androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getString(AsrReplacements.KEY, "")));
+        //the user's words in Latin letters written with their capitals (adl -> ADL): the model has small letters only
+        fixed = nie.translator.rtranslator.jane.LatinCase.restore(fixed);
         boolean ruleChanged = !text.equals(rules), nameChanged = !care.equals(named), userChanged = !named.equals(fixed);
         if (ruleChanged || !frame.isEmpty() || nameChanged || userChanged) {
             android.util.Log.i("asr_fix", "rules=" + (ruleChanged ? 1 : 0) + (contextChanged ? " context=1" : "") + " frame=" + frame.size() + " names=" + (nameChanged ? 1 : 0) + " user=" + (userChanged ? 1 : 0)
