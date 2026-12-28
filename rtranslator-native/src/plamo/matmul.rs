@@ -421,6 +421,20 @@ unsafe fn q4k_isum_2x2(ai: *const i8, bi: *const i8, scv: &[std::arch::aarch64::
     isum
 }
 
+/// q4k_isum_2x2 for Q6_K: 16 groups of 16 values, each with its own scale
+#[cfg(target_arch = "aarch64")]
+#[target_feature(enable = "i8mm")]
+unsafe fn q6k_isum_2x2(ai: *const i8, bi: *const i8, scv: &[std::arch::aarch64::int32x4_t; 16]) -> std::arch::aarch64::int32x4_t {
+    use std::arch::aarch64::*;
+    let mut isum = vdupq_n_s32(0);
+    for (g, sc) in scv.iter().enumerate() {
+        let o = 32 * g;
+        let raw = smmla(smmla(vdupq_n_s32(0), vld1q_s8(ai.add(o)), vld1q_s8(bi.add(o))), vld1q_s8(ai.add(o + 16)), vld1q_s8(bi.add(o + 16)));
+        isum = vmlaq_s32(isum, raw, *sc);
+    }
+    isum
+}
+
 /// two 256-value rows interleaved for SMMLA: 32 x [8 of `x0`, 8 of `x1`]
 #[cfg(target_arch = "aarch64")]
 fn interleave_pair(x0: &[i8], x1: &[i8], out: &mut [i8]) {
@@ -484,10 +498,12 @@ pub fn matmul_rows(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize, nth:
     // resident pool (no thread start per matmul; a token runs hundreds of them), same column ranges
     // magi.190: Q4_K prompts (2 rows or more) take two columns at a time with i8mm when the CPU has it
     #[cfg(target_arch = "aarch64")]
-    let pair = q4 && rows >= 2 && use_mmla();
+    let mm = rows >= 2 && use_mmla();
+    #[cfg(target_arch = "aarch64")]
+    let pair = q4 && mm;
     // the GEMM rows' activations interleaved in row pairs once, [pair][block][32 x 16]
     #[cfg(target_arch = "aarch64")]
-    let a_pairs: Vec<i8> = if pair && gemm_rows >= 2 && !*NO_PAIR_GEMM.get_or_init(|| std::env::var_os("RTRANSLATOR_PLAMO_OLD_MMLA").is_some()) {
+    let a_pairs: Vec<i8> = if mm && gemm_rows >= 2 && !*NO_PAIR_GEMM.get_or_init(|| std::env::var_os("RTRANSLATOR_PLAMO_OLD_MMLA").is_some()) {
         let mut v = vec![0i8; gemm_rows / 2 * nb * QK_K * 2];
         for p in 0..gemm_rows / 2 {
             for b in 0..nb {
@@ -518,24 +534,34 @@ pub fn matmul_rows(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize, nth:
                 #[cfg(target_arch = "aarch64")]
                 let mut tiled = 0;
                 #[cfg(target_arch = "aarch64")]
-                if pair && !a_pairs.is_empty() {
+                if mm && !a_pairs.is_empty() {
                     use std::arch::aarch64::*;
                     let mut bp = vec![0i8; TILE_PAIRS * nb * 2 * QK_K];
                     let mut scv: Vec<[int32x4_t; 8]> = Vec::with_capacity(TILE_PAIRS * nb);
-                    let mut mm: Vec<[[int32x4_t; 2]; 2]> = Vec::with_capacity(TILE_PAIRS * nb);
+                    let mut scv6: Vec<[int32x4_t; 16]> = Vec::with_capacity(TILE_PAIRS * nb);
+                    let mut mins: Vec<[[int32x4_t; 2]; 2]> = Vec::with_capacity(TILE_PAIRS * nb);
                     let mut dd: Vec<[f32; 4]> = Vec::with_capacity(TILE_PAIRS * nb);
                     while tiled + 1 < ncols {
                         let np = ((ncols - tiled) / 2).min(TILE_PAIRS);
-                        scv.clear(); mm.clear(); dd.clear();
+                        scv.clear(); scv6.clear(); mins.clear(); dd.clear();
                         for j in 0..np {
                             let c = c0 + tiled + 2 * j;
                             for b in 0..nb {
-                                u.q4k(&wb[(c * nb + b) * bb..(c * nb + b + 1) * bb]);
-                                u1.q4k(&wb[((c + 1) * nb + b) * bb..((c + 1) * nb + b + 1) * bb]);
+                                let (b0, b1) = (&wb[(c * nb + b) * bb..(c * nb + b + 1) * bb], &wb[((c + 1) * nb + b) * bb..((c + 1) * nb + b + 1) * bb]);
                                 let o = (j * nb + b) * 2 * QK_K;
+                                if !q4 {
+                                    u.q6k(b0);
+                                    u1.q6k(b1);
+                                    interleave_pair(&u.w, &u1.w, &mut bp[o..o + 2 * QK_K]);
+                                    scv6.push(std::array::from_fn(|i| unsafe { vld1q_s32([u.sc[i], u1.sc[i], u.sc[i], u1.sc[i]].as_ptr()) }));
+                                    dd.push([u.d, 0.0, u1.d, 0.0]);
+                                    continue;
+                                }
+                                u.q4k(b0);
+                                u1.q4k(b1);
                                 interleave_pair(&u.w, &u1.w, &mut bp[o..o + 2 * QK_K]);
                                 scv.push(std::array::from_fn(|i| unsafe { vld1q_s32([u.sc[i], u1.sc[i], u.sc[i], u1.sc[i]].as_ptr()) }));
-                                mm.push(unsafe { [[vld1q_s32(u.m.as_ptr()), vld1q_s32(u.m.as_ptr().add(4))], [vld1q_s32(u1.m.as_ptr()), vld1q_s32(u1.m.as_ptr().add(4))]] });
+                                mins.push(unsafe { [[vld1q_s32(u.m.as_ptr()), vld1q_s32(u.m.as_ptr().add(4))], [vld1q_s32(u1.m.as_ptr()), vld1q_s32(u1.m.as_ptr().add(4))]] });
                                 dd.push([u.d, u.dmin, u1.d, u1.dmin]);
                             }
                         }
@@ -548,13 +574,22 @@ pub fn matmul_rows(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize, nth:
                                 for j in 0..np {
                                     let i = j * nb + b;
                                     let mut t = [0i32; 4];
-                                    unsafe { vst1q_s32(t.as_mut_ptr(), q4k_isum_2x2(ap, bp.as_ptr().add(i * 2 * QK_K), &scv[i])) };
                                     let [d0, n0, d1, n1] = dd[i];
                                     let (o0, o1) = ((tiled + 2 * j) * rows, (tiled + 2 * j + 1) * rows);
-                                    chunk[o0 + r] = q4k_finish_gemm(t[0], bias(x0, &mm[i][0]), d0, n0, x0.d, chunk[o0 + r]);
-                                    chunk[o1 + r] = q4k_finish_gemm(t[1], bias(x0, &mm[i][1]), d1, n1, x0.d, chunk[o1 + r]);
-                                    chunk[o0 + r + 1] = q4k_finish_gemm(t[2], bias(x1, &mm[i][0]), d0, n0, x1.d, chunk[o0 + r + 1]);
-                                    chunk[o1 + r + 1] = q4k_finish_gemm(t[3], bias(x1, &mm[i][1]), d1, n1, x1.d, chunk[o1 + r + 1]);
+                                    if !q4 {
+                                        // q6k_acc_u's GEMM branch with the same integer sum
+                                        unsafe { vst1q_s32(t.as_mut_ptr(), q6k_isum_2x2(ap, bp.as_ptr().add(i * 2 * QK_K), &scv6[i])) };
+                                        chunk[o0 + r] = (t[0] as f32).mul_add(d0 * x0.d, chunk[o0 + r]);
+                                        chunk[o1 + r] = (t[1] as f32).mul_add(d1 * x0.d, chunk[o1 + r]);
+                                        chunk[o0 + r + 1] = (t[2] as f32).mul_add(d0 * x1.d, chunk[o0 + r + 1]);
+                                        chunk[o1 + r + 1] = (t[3] as f32).mul_add(d1 * x1.d, chunk[o1 + r + 1]);
+                                        continue;
+                                    }
+                                    unsafe { vst1q_s32(t.as_mut_ptr(), q4k_isum_2x2(ap, bp.as_ptr().add(i * 2 * QK_K), &scv[i])) };
+                                    chunk[o0 + r] = q4k_finish_gemm(t[0], bias(x0, &mins[i][0]), d0, n0, x0.d, chunk[o0 + r]);
+                                    chunk[o1 + r] = q4k_finish_gemm(t[1], bias(x0, &mins[i][1]), d1, n1, x0.d, chunk[o1 + r]);
+                                    chunk[o0 + r + 1] = q4k_finish_gemm(t[2], bias(x1, &mins[i][0]), d0, n0, x1.d, chunk[o0 + r + 1]);
+                                    chunk[o1 + r + 1] = q4k_finish_gemm(t[3], bias(x1, &mins[i][1]), d1, n1, x1.d, chunk[o1 + r + 1]);
                                 }
                             }
                             r += 2;
@@ -565,12 +600,21 @@ pub fn matmul_rows(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize, nth:
                 while cc < ncols {
                     let c = c0 + cc;
                     #[cfg(target_arch = "aarch64")]
-                    if pair && cc < tiled {
-                        // its GEMM rows are done; the rest (fewer than 4) as in the pair loop
+                    if cc < tiled {
+                        // its GEMM rows are done; the rest (fewer than 4) as in the loops below
                         let r0 = gemm_rows;
                         let mut acc0: Vec<f32> = chunk[cc * rows..(cc + 1) * rows].to_vec();
                         let mut acc1: Vec<f32> = chunk[(cc + 1) * rows..(cc + 2) * rows].to_vec();
-                        if r0 < rows {
+                        if !q4 {
+                            for b in 0..nb {
+                                u.q6k(&wb[(c * nb + b) * bb..(c * nb + b + 1) * bb]);
+                                u1.q6k(&wb[((c + 1) * nb + b) * bb..((c + 1) * nb + b + 1) * bb]);
+                                for r in r0..rows {
+                                    acc0[r] = q6k_acc_u(&u, &acts[r][b], false, acc0[r]);
+                                    acc1[r] = q6k_acc_u(&u1, &acts[r][b], false, acc1[r]);
+                                }
+                            }
+                        } else if r0 < rows {
                             for b in 0..nb {
                                 u.q4k(&wb[(c * nb + b) * bb..(c * nb + b + 1) * bb]);
                                 u1.q4k(&wb[((c + 1) * nb + b) * bb..((c + 1) * nb + b + 1) * bb]);
@@ -708,7 +752,7 @@ mod unpacked_tests {
     fn pair_gemm_matches_blockwise() {
         if !use_mmla() { eprintln!("no i8mm on this CPU: skipped"); return; }
         let mut seed = 0x51ed_270b_a3c9_1f47u64;
-        let (n, nb) = (7usize, 3usize);
+        let (n, nb) = (23usize, 3usize);
         let k = nb * QK_K;
         let mut wb = vec![0u8; n * nb * Q4_K_BYTES];
         for (i, v) in wb.iter_mut().enumerate() { *v = rnd(&mut seed) as u8; if i % Q4_K_BYTES < 4 { *v = 0; } }
@@ -729,6 +773,38 @@ mod unpacked_tests {
                         for b in 0..nb {
                             u.q4k(&wb[(c * nb + b) * Q4_K_BYTES..(c * nb + b + 1) * Q4_K_BYTES]);
                             acc = q4k_acc_u(&u, &acts[r][b], r < gemm_rows, acc);
+                        }
+                        assert_eq!(y[r * n + c].to_bits(), acc.to_bits(), "rows {rows} threads {nth} r {r} c {c}");
+                    }
+                }
+            }
+        }
+    }
+
+    /// the same for Q6_K weights (column tiles with i8mm, the rest with q6k_acc_u)
+    #[cfg(target_arch = "aarch64")]
+    #[test]
+    fn q6k_tile_gemm_matches_blockwise() {
+        if !use_mmla() { eprintln!("no i8mm on this CPU: skipped"); return; }
+        let mut seed = 0x2545_f491_4f6c_dd1du64;
+        let (n, nb) = (21usize, 2usize);
+        let k = nb * QK_K;
+        let mut wb = vec![0u8; n * nb * Q6_K_BYTES];
+        for v in wb.iter_mut() { *v = rnd(&mut seed) as u8; }
+        for blk in wb.chunks_mut(Q6_K_BYTES) { let h = f16_bits(f32::from_bits(rnd(&mut seed) as u32)); blk[208] = h[0]; blk[209] = h[1]; }
+        for rows in [2usize, 4, 9, 13] {
+            let x: Vec<f32> = (0..rows * k).map(|_| ((rnd(&mut seed) % 2001) as f32 - 1000.0) / 97.0).collect();
+            let acts: Vec<Vec<Q8K>> = (0..rows).map(|r| quantize_q8_k(&x[r * k..(r + 1) * k])).collect();
+            let gemm_rows = rows - rows % 4;
+            let mut u = Unpacked::new();
+            for nth in [1usize, 3] {
+                let y = matmul_rows(&Weights::Q6K(&wb), n, k, &x, rows, nth, false);
+                for c in 0..n {
+                    for r in 0..rows {
+                        let mut acc = 0f32;
+                        for b in 0..nb {
+                            u.q6k(&wb[(c * nb + b) * Q6_K_BYTES..(c * nb + b + 1) * Q6_K_BYTES]);
+                            acc = q6k_acc_u(&u, &acts[r][b], r < gemm_rows, acc);
                         }
                         assert_eq!(y[r * n + c].to_bits(), acc.to_bits(), "rows {rows} threads {nth} r {r} c {c}");
                     }
