@@ -424,10 +424,12 @@ pub extern "system" fn Java_nie_translator_rtranslator_tools_CpuSplit_nativeConf
     crate::onnx::pool::set_adaptive_share(adaptive != 0);
 }
 
-/// Settings: the coordinator's trial, hearing before translation on the CPU (onnx::pool::set_hearing_first).
+/// Settings: the coordinator's trial, hearing before translation on the CPU: a translation pauses while an encoder
+/// runs (onnx::pool::set_pause_for_hearing), and what still runs together shares the cores by kind of work.
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_tools_CpuSplit_nativeHearingFirst(_: JNIEnv, _: JClass, on: jni::sys::jboolean) {
     crate::onnx::pool::set_hearing_first(on != 0);
+    crate::onnx::pool::set_pause_for_hearing(on != 0);
 }
 
 /// Android's thermal status (PowerManager: 0 none, 1 light, 2 moderate, 3 severe ...) for the coordinator, which counts

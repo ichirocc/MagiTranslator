@@ -1,6 +1,6 @@
 //! Hearing and translating at once with the app's real models: Parakeet recognises 6 s of (synthetic) sound over and
-//! over while PLaMo translates sentence after sentence, with the equal share of the cores and with hearing first
-//! (onnx::pool::set_hearing_first), in turns. A third caller (the same sound heard again) stands for a second speaker.
+//! over while PLaMo translates sentence after sentence, with the equal share of the cores, with hearing first
+//! (onnx::pool::set_hearing_first) and with the translation pausing (set_pause_for_hearing), in turns. A third caller (the same sound heard again) stands for a second speaker.
 //! Every result is compared with the one made alone: only the times may change.
 //! Usage: both_bench <parakeet dir> <plamo.gguf> [threads] [recognitions per round]
 use rtranslator_native::onnx::pool::{self, working_on, Work};
@@ -59,26 +59,30 @@ fn main() {
     hear(&p, &pcm);
     let want: Vec<Vec<u8>> = (0..SENTENCES.len()).map(|i| translate(&mut e, i).1).collect();
     let (ms, enc) = { let v: Vec<_> = (0..reps).map(|_| hear(&p, &pcm)).collect(); (median(v.iter().map(|x| x.0).collect()), v[0].1) };
-    let tr = median((0..reps).map(|i| translate(&mut e, i).0).collect());
+    let tr = (0..reps).map(|i| translate(&mut e, i).0).sum::<f64>() / reps as f64;
     println!("threads {nth}\nalone: hearing {ms:.0} ms, a sentence {tr:.0} ms");
     let mut wrong = 0;
+    // a sentence is heard every `every` ms, as in a conversation, while translations follow one another
     for round in 0..2 {
-        for third in [false, true] {
-            for first in [false, true] {
-                pool::set_hearing_first(first);
+        for (every, third) in [(0u64, false), (1000, false), (1000, true)] {
+            for mode in ["equal share", "hearing first", "pause"] {
+                pool::set_hearing_first(mode != "equal share");
+                pool::set_pause_for_hearing(mode == "pause");
                 let stop = AtomicBool::new(false);
-                let (h, t, again) = std::thread::scope(|s| {
-                    let tr = s.spawn(|| { let mut v = vec![]; while !stop.load(Ordering::Relaxed) { let i = v.len(); let r = translate(&mut e, i); v.push((r.0, r.1 == want[i % want.len()])); } v });
-                    let again = third.then(|| s.spawn(|| { let mut v = vec![]; while !stop.load(Ordering::Relaxed) { v.push(working_on(Work::Rehearing, || hear(&p, &pcm))); } v }));
-                    let h: Vec<_> = (0..reps).map(|_| hear(&p, &pcm)).collect();
+                let paced = |t0: Instant, n: usize| std::thread::sleep(std::time::Duration::from_millis(every * n as u64).saturating_sub(t0.elapsed()));
+                let t0 = Instant::now();
+                let (h, t, again, sec) = std::thread::scope(|s| {
+                    let tr = s.spawn(|| { let mut v = vec![]; while !stop.load(Ordering::Relaxed) { let i = v.len(); let r = translate(&mut e, i); v.push((r.0, r.1 == want[i % want.len()])); } (v, t0.elapsed().as_secs_f64()) });
+                    let again = third.then(|| s.spawn(|| { let mut v = vec![]; while !stop.load(Ordering::Relaxed) { paced(t0, v.len()); v.push(working_on(Work::Rehearing, || hear(&p, &pcm))); } v }));
+                    let h: Vec<_> = (0..reps).map(|n| { paced(t0, n); hear(&p, &pcm) }).collect();
                     stop.store(true, Ordering::Relaxed);
-                    (h, tr.join().unwrap(), again.map_or(vec![], |j| j.join().unwrap()))
+                    let (t, sec) = tr.join().unwrap();
+                    (h, t, again.map_or(vec![], |j| j.join().unwrap()), sec)
                 });
                 let bad = h.iter().chain(&again).filter(|x| x.1 != enc).count() + t.iter().filter(|x| !x.1).count();
                 wrong += bad;
-                println!("round {round} {} {}: hearing {:.0} ms, a sentence {:.0} ms{}, different results {bad}",
-                    if third { "3 at once" } else { "2 at once" }, if first { "hearing first" } else { "equal share  " },
-                    median(h.iter().map(|x| x.0).collect()), median(t.iter().map(|x| x.0).collect()),
+                println!("round {round} heard every {every} ms{} {mode:<13}: hearing {:.0} ms, a sentence {:.0} ms ({:.2} a second){}, different results {bad}",
+                    if third { " + again" } else { "" }, median(h.iter().map(|x| x.0).collect()), sec * 1e3 / t.len() as f64, t.len() as f64 / sec,
                     if third { format!(", heard again {:.0} ms", median(again.iter().map(|x| x.0).collect())) } else { String::new() });
             }
         }

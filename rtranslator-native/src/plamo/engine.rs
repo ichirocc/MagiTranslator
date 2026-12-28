@@ -342,7 +342,9 @@ impl Engine {
             self.cached[slot].truncate(keep);
         }
         let mut lg = None;
+        let mut pauses = crate::onnx::pool::Pauses::default();
         while s < toks.len() {
+            pauses.give_way();
             let e = (s + self.n_batch).min(toks.len());
             lg = self.decode(slot, &toks[s..e], s, e == toks.len());
             if lg.is_none() && e == toks.len() { self.drop_slot(slot); return None; }
@@ -383,6 +385,7 @@ impl Engine {
         };
         while generated < max_tokens {
             if should_stop.map_or(false, |f| f()) { self.drop_slot(slot); return None; }
+            pauses.give_way();
             let t = match self.draw.as_mut() { Some(d) => d.pick(lg.as_ref()?), None => argmax(lg.as_ref()?) } as i32;
             if !emit(self, t, &mut out, &mut shown) { break; }
             let pos = self.cached[slot].len();
