@@ -21,6 +21,7 @@ pub mod replace;
 pub mod retry;
 pub mod rewrite;
 pub mod script;
+pub mod sentences;
 pub mod text_util;
 pub mod word_table;
 

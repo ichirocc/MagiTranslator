@@ -277,7 +277,7 @@ jobs:
           javac -encoding UTF-8 -d /tmp/jtsd -sourcepath app/src/main/java app/src/main/java/nie/translator/rtranslator/jane/ShinshuDialect.java app/src/test/java/nie/translator/rtranslator/jane/ShinshuDialectTest.java
           java -cp /tmp/jtsd nie.translator.rtranslator.jane.ShinshuDialectTest   # Shinshu dialect before translation (magi.234)
           mkdir -p /tmp/jtse
-          javac -encoding UTF-8 -d /tmp/jtse app/src/main/java/nie/translator/rtranslator/jane/SentenceEnd.java app/src/test/java/nie/translator/rtranslator/jane/SentenceEndTest.java
+          javac -encoding UTF-8 -d /tmp/jtse -sourcepath app/src/main/java app/src/main/java/nie/translator/rtranslator/jane/SentenceEnd.java app/src/test/java/nie/translator/rtranslator/jane/SentenceEndTest.java
           java -cp /tmp/jtse:app/src/main/resources nie.translator.rtranslator.jane.SentenceEndTest   # when a recording may be closed after a shorter silence
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.DecodeLoopTest   # Whisper loops cut at one copy
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.EncoderLengthTest   # encoder over the spoken length (Japanese)

@@ -2,6 +2,7 @@ package nie.translator.rtranslator.jane;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -392,7 +393,7 @@ public final class PlamoTranslator {
 
     /** whether a Japanese translation asks something (a short answer to it is then read against it) */
     static boolean isQuestionJa(String ja) {
-        return ja != null && ja.matches("(?s).*([？?]|か。?)\\s*$");
+        return ja != null && MagiText.test("asks_ja", () -> ja.matches("(?s).*([？?]|か。?)\\s*$"), ja);
     }
 
     /**
@@ -665,7 +666,10 @@ public final class PlamoTranslator {
      *  以上のアルバムを。 took it over. A Japanese piece ending in a particle (not a question) is translated but not kept
      *  in the history */
     public static boolean fragmentJa(String ja) {
-        if (ja == null) return false;
+        return ja != null && MagiText.test("fragment", () -> fragmentJava(ja), ja);
+    }
+
+    private static boolean fragmentJava(String ja) {
         String t = ja.trim().replaceAll("[。．.、，,\\s]+$", "");
         if (t.isEmpty() || t.endsWith("?") || t.endsWith("？")) return false;
         if (t.endsWith("こんにちは") || t.endsWith("こんばんは") || t.endsWith("では") || t.endsWith("それでは")) return false;
@@ -898,8 +902,20 @@ public final class PlamoTranslator {
     public static final int PIECE_CHARS = 15;
 
     public static List<String> sentencePieces(String ja) {
+        return ja == null ? new ArrayList<>() : pieces("show_pieces", () -> piecesJava(ja), ja);
+    }
+
+    private interface Cut { List<String> run(); }
+
+    /** `jv`'s pieces, or the Rust's (MagiText) */
+    private static List<String> pieces(String kind, Cut jv, String... fields) {
+        if (MagiText.mode() == MagiText.OFF) return jv.run();
+        String all = MagiText.pick(kind, () -> String.join("\u001f", jv.run()), fields);
+        return all.isEmpty() ? new ArrayList<>() : new ArrayList<>(Arrays.asList(all.split("\u001f")));
+    }
+
+    private static List<String> piecesJava(String ja) {
         List<String> out = new java.util.ArrayList<>();
-        if (ja == null) return out;
         String t = ja.trim();
         if (t.length() < PIECES_FROM_CHARS) { out.add(t); return out; }
         StringBuilder cur = new StringBuilder();
@@ -958,7 +974,7 @@ public final class PlamoTranslator {
 
     private String translatePieces(String src, String tgt, String text, List<PlamoPrompt.Turn> history, List<Glossary.Term> terms) throws Exception {
         if (text.length() <= MAX_PIECE_CHARS) return complete(src, tgt, text, history, terms);
-        List<String> pieces = capLength("ja".equals(src) ? JaSegmenter.split(text) : splitNepali(text));
+        List<String> pieces = modelPieces(src, text);
         StringBuilder out = new StringBuilder();
         for (String piece : pieces) {
             String o = complete(src, tgt, piece, history, terms);
@@ -970,6 +986,10 @@ public final class PlamoTranslator {
             if (activeDraft != null) { draftPrefix.setLength(0); draftPrefix.append(out).append("ne".equals(tgt) ? " " : ""); }
         }
         return out.toString();
+    }
+
+    static List<String> modelPieces(String src, String text) {
+        return pieces("model_pieces", () -> capLength("ja".equals(src) ? JaSegmenter.split(text) : splitNepali(text)), text, src);
     }
 
     private static List<String> splitNepali(String text) {

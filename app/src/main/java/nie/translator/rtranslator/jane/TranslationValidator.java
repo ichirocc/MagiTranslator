@@ -154,16 +154,20 @@ public final class TranslationValidator {
      */
     public static Issue answerDirection(JaAnswer.Kind kind, String out, String lang) {
         if (kind == null || kind == JaAnswer.Kind.NONE || out == null || !answerDirectionCheck()) return null;
+        boolean flipped = MagiText.test("flipped", () -> flippedJava(kind, out, lang), kind.name(), out, "vi".equals(lang) ? "vi" : "ne");
+        return flipped ? new Issue(Kind.ANSWER_FLIPPED, true, kind == JaAnswer.Kind.DECLINE ? "decline" : "consent") : null;
+    }
+
+    private static boolean flippedJava(JaAnswer.Kind kind, String out, String lang) {
         String t = IrText.nfc(out.trim());
-        if (t.isEmpty()) return null;
+        if (t.isEmpty()) return false;
         boolean vi = "vi".equals(lang);
         if (kind == JaAnswer.Kind.DECLINE) {
             boolean neg = vi ? VI_DECLINE.matcher(VI_ASKS.matcher(t).replaceAll("")).find() : (NE_DECLINE.matcher(t).find() || NeAnalyzer.hasNegation(t));
             boolean accept = (vi ? VI_ACCEPT : NE_ACCEPT).matcher(t).find();
-            return accept && !neg ? new Issue(Kind.ANSWER_FLIPPED, true, "decline") : null;
+            return accept && !neg;
         }
-        boolean refuse = (vi ? VI_REFUSE : NE_REFUSE).matcher(t).find();
-        return refuse ? new Issue(Kind.ANSWER_FLIPPED, true, "consent") : null;
+        return (vi ? VI_REFUSE : NE_REFUSE).matcher(t).find();
     }
 
     /** ja -> ne */

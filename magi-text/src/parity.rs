@@ -1,11 +1,17 @@
 //! The rules by the kind names of `tools/Parity.java` (the Java of the phone app): one entry the app calls
 //! through JNI (rtranslator-native `jni_text.rs`), and the test that compares every kind with the Java's
 //! outputs (`rewrite/java_parity.tsv`). `a` holds the kind's fields after the kind, as in a parity line.
+use crate::alternatives;
 use crate::check::jregex::nfc;
 use crate::given_phrases;
 use crate::glossary::Term;
+use crate::prep::Meant;
 use crate::retry::{self, Person};
 use crate::rewrite::*;
+use crate::sentences;
+
+/// between the pieces of a text, which may hold line breaks
+const BETWEEN: &str = "\u{1f}";
 
 fn yes(b: bool) -> String {
     if b { "1" } else { "" }.to_string()
@@ -251,6 +257,58 @@ pub fn run(kind: &str, a: &[&str]) -> Option<String> {
             let s = crate::quality::score(f(0)?, f(1)?, f(2)?, a.get(3..)?);
             format!("{:x}", s.to_bits())
         }
+        // Alternatives.wordProblem: the source, the target language, the word, the one chosen for it
+        "alt_word" => {
+            use alternatives::WordProblem::*;
+            match alternatives::word_problem(f(0)?, f(1)?, f(2)?, f(3)?) {
+                None => "-",
+                Some(Empty) => "EMPTY",
+                Some(NotInSentence) => "NOT_IN_SENTENCE",
+                Some(WrongScript) => "WRONG_SCRIPT",
+            }
+            .to_string()
+        }
+        // numbersKept: what was read, the wording, the two languages; reordered: the wording, the shown one; newlyI: the
+        // wording, the shown one, what was read; agrees: the Japanese, then those it may agree with
+        "alt_numbers" => yes(alternatives::numbers_kept(f(0)?, f(1)?, f(2)?, f(3)?)),
+        "alt_order" => yes(alternatives::reordered(f(0)?, f(1)?)),
+        "alt_i" => yes(alternatives::newly_i(f(0)?, f(1)?, f(2)?)),
+        "alt_agrees" => {
+            let right: Vec<String> = a.get(1..)?.iter().map(|r| r.to_string()).collect();
+            yes(alternatives::agrees(f(0)?, &right))
+        }
+        // UserGlossary: the stamp of the table, the two languages, the text, then the hints (first) or the translation
+        // (missing)
+        "my_first" => {
+            let given = given(&a[4..])?;
+            let t = given.iter().map(|g| g.0.clone()).collect();
+            let mine = crate::word_table::given(f(0)?)?;
+            with_flags(mine.first(f(1)?, f(2)?, f(3)?, t), &given)
+        }
+        "my_whole" => {
+            let mine = crate::word_table::given(f(0)?)?;
+            mine.whole(f(1)?, f(2)?, f(3)?).unwrap_or("-").to_string()
+        }
+        "my_missing" => {
+            let mine = crate::word_table::given(f(0)?)?;
+            mine.missing(f(1)?, f(2)?, f(3)?, f(4)?).to_string()
+        }
+        // TranslationValidator.answerDirection: JaAnswer.Kind, the translation, its language
+        "flipped" => {
+            let meant = match f(0)? {
+                "DECLINE" => Meant::Decline,
+                "CONSENT" => Meant::Consent,
+                _ => return None,
+            };
+            yes(crate::check::answer::flipped(meant, f(1)?, f(2)?))
+        }
+        "asks_ja" => yes(crate::prep::is_question_ja(f(0)?)),
+        "fragment" => yes(sentences::fragment(f(0)?)),
+        "show_pieces" => sentences::to_show(f(0)?).join(BETWEEN),
+        // PlamoTranslator.pieces: the text, its language
+        "model_pieces" => sentences::for_model(f(0)?, f(1)? == "ja").join(BETWEEN),
+        // SentenceEnd.complete: the text, its language
+        "over" => yes(sentences::over(f(0)?, f(1)?)),
         _ => return None,
     })
 }

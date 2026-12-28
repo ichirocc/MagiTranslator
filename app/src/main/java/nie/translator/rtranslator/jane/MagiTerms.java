@@ -63,14 +63,15 @@ final class MagiTerms {
         return MagiText.pickOrNull(kind, jv, a.toArray(new String[0]));
     }
 
-    /** {@code lines}: a line break before each */
-    private static synchronized void give(String id, Stamp stamp, java.util.function.Supplier<String> lines) {
-        if (GIVEN.get(id) == stamp) return;
+    /** {@code lines}: a line break before each. @return the name of the stamp */
+    static synchronized String give(String id, Stamp stamp, java.util.function.Supplier<String> lines) {
+        if (GIVEN.get(id) == stamp) return stamp.name;
         try {
             if (MagiText.nativeTable(id, stamp.name + lines.get())) GIVEN.put(id, stamp);
         } catch (Throwable e) {
             GIVEN.remove(id);   // no list in Rust: `jv` is used
         }
+        return stamp.name;
     }
 
     private static List<Glossary.Term> read(String lines) {
