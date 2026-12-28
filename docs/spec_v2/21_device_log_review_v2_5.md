@@ -3132,3 +3132,5 @@ PR #142（HintWords）を机上で検証し、確かめられた6件を直した
 - 設定の画面で直した表（`DictOverlay`）：`magi_text::use_table(id, 本文)` に、変更を合わせた本文（`DictOverlay.open`）を渡すと、次の文からその表で直す。None で内蔵の表に戻る。今読むのは `asr_care_fix`、`hint_words`、`person_names`、用語集 4 つ（`terms_*`）、決まった文 2 つ（`phrases_*`）。変更した表でも、310,940 行で Java と同じ結果。`NameHints` の表は、読む側がまだ Rust に無い。
 - 日本人の名字と下の名前（`JapaneseSurnames`、`KanaDevanagari`、`PlamoTranslator.withSurnames`）を `rewrite/surnames.rs`・`rewrite/kana_devanagari.rs` に移した。大きな正規表現は使わず、表を引く。`surnames` と `given_names` も `use_table` で渡せる。
 - 用語集と決まった文も `parity.sh` で比べる（全部で 716,164 行）。見つかった違いは Java に合わせた：1 文字の漢字は熟語の中では用語にしない（四点杖の「杖」、不整脈の「脈」、梅干しの「梅」）、ネパール語と日本語の列が入れ替わった行は読まない、決まった文の 7 行（記録者、日時、お名前など）が Rust 側に無かった。わざと残した違いは、日→越の「2錠」に 錠=viên を足すこと（パソコン版の規則で、アプリはネパール語だけ）。
+- カメラ翻訳（PR 343、`PhotoInk`・`PhotoPaint`・`PhotoFix`・`PhotoFit`）：二重線の隣の、消していない字まで外す誤りが、合成の 140 行の 34% → 8.6%。行の中の白抜きの見出しは、外さずに聞く（42% → 0%）。影の境目のある紙でも元の字を消し、影は残す。重なる 2 つの直しは、直し忘れの字を狭いほうから取る。「38,5 độ」は幅に入れば同じ行。実物の手書きと端末では未確認。
+- 試しの画面「GPU で聞き取りを測る」（PR 342、`GpuEncoderBench`）：乱数の重みのファイル（1.3 GB、押したときだけダウンロード）で、GPU の encoder の速さ・メモリ・熱を今の CPU と比べる。ほかの所は使わない。APK は LiteRT 2.5.0 の分、約 10 MB 増える。要らなくなったら、この行と依存を消す。
