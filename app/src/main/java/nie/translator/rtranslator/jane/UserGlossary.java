@@ -56,6 +56,35 @@ public final class UserGlossary {
 
     static void set(List<Row> r) { rows = Collections.unmodifiableList(new ArrayList<>(r)); }
 
+    /** the state of the table {@code of}, for MagiTerms: its rows are given to the Rust once */
+    private static final class Given {
+        final List<Row> of;
+        final MagiTerms.Stamp stamp = new MagiTerms.Stamp();
+        Given(List<Row> of) { this.of = of; }
+    }
+    private static volatile Given given = new Given(rows);
+
+    private static MagiTerms.Stamp stampOf(List<Row> all) {
+        Given g = given;
+        if (g.of != all) given = g = new Given(all);
+        return g.stamp;
+    }
+
+    private static String lines(List<Row> all) {
+        StringBuilder b = new StringBuilder();
+        for (Row r : all) b.append('\n').append(r.ja).append('\t').append(r.reading).append('\t').append(r.ne).append('\t').append(r.vi);
+        return b.toString();
+    }
+
+    /** {@link MagiText#pickOrNull} for a rule that reads the table {@code all} */
+    private static String pick(String kind, List<Row> all, MagiText.Rule jv, String... fields) {
+        if (MagiText.mode() == MagiText.OFF) return jv.run();
+        String[] a = new String[fields.length + 1];
+        a[0] = MagiTerms.give("given_my_words", stampOf(all), () -> lines(all));
+        System.arraycopy(fields, 0, a, 1, fields.length);
+        return MagiText.pickOrNull(kind, jv, a);
+    }
+
     /** Reads the table again when its file changed (a cheap check, before every translation). @return whether it was read again */
     public static synchronized boolean refresh(File dir) {
         File f = new File(dir, UserDictionary.Kind.MY_WORDS.fileName);
@@ -238,9 +267,8 @@ public final class UserGlossary {
     // ---- a text ----
 
     /** Rows of the pair found in {@code text}, longest first; words inside a longer row are not found again. {word as written, chosen translation} */
-    static List<String[]> found(String src, String tgt, String text) {
+    private static List<String[]> found(List<Row> all, String src, String tgt, String text) {
         List<String[]> out = new ArrayList<>();
-        List<Row> all = rows();
         if (all.isEmpty() || text == null || src == null || tgt == null) return out;
         List<Row> byLength = new ArrayList<>();
         for (Row r : all) if (!r.of(src).isEmpty() && !r.of(tgt).isEmpty()) byLength.add(r);
@@ -281,7 +309,15 @@ public final class UserGlossary {
 
     /** {@code terms} with the user's rows of {@code text} in front; hints for the same words, or part of them, are taken out. */
     public static List<Glossary.Term> first(String src, String tgt, String text, List<Glossary.Term> terms) {
-        List<String[]> mine = found(src, tgt, text);
+        List<Row> all = rows();
+        if (all.isEmpty() || text == null || src == null || tgt == null) return terms;
+        if (MagiText.mode() == MagiText.OFF) return firstJava(all, src, tgt, text, terms);
+        String stamp = MagiTerms.give("given_my_words", stampOf(all), () -> lines(all));
+        return MagiTerms.pick("my_first", () -> firstJava(all, src, tgt, text, terms), terms, stamp, src, tgt, text);
+    }
+
+    private static List<Glossary.Term> firstJava(List<Row> all, String src, String tgt, String text, List<Glossary.Term> terms) {
+        List<String[]> mine = found(all, src, tgt, text);
         if (mine.isEmpty()) return terms;
         List<Glossary.Term> out = new ArrayList<>();
         for (String[] w : mine) out.add(Glossary.Term.hint(w[0], w[1]));
@@ -296,9 +332,14 @@ public final class UserGlossary {
 
     /** The chosen translation when {@code text} is one row and nothing else (set phrases); a question mark is a difference. Null: not a row. */
     public static String whole(String src, String tgt, String text) {
-        if (text == null || src == null || tgt == null || rows().isEmpty()) return null;
+        List<Row> all = rows();
+        if (text == null || src == null || tgt == null || all.isEmpty()) return null;
+        return pick("my_whole", all, () -> wholeJava(all, src, tgt, text), src, tgt, text);
+    }
+
+    private static String wholeJava(List<Row> all, String src, String tgt, String text) {
         String t = bare(text);
-        for (Row r : rows()) if (!r.of(src).isEmpty() && !r.of(tgt).isEmpty() && bare(r.of(src)).equals(t)) return r.of(tgt);
+        for (Row r : all) if (!r.of(src).isEmpty() && !r.of(tgt).isEmpty() && bare(r.of(src)).equals(t)) return r.of(tgt);
         return null;
     }
 
@@ -311,10 +352,15 @@ public final class UserGlossary {
      * there (फेराउने -> फेराउनु, buổi họp gia đình -> họp gia đình): of Nepali words the beginning, of Vietnamese two thirds of the words.
      */
     public static int missing(String src, String tgt, String text, String output) {
+        List<Row> all = rows();
+        if (output == null || all.isEmpty() || text == null || src == null || tgt == null) return 0;
+        return Integer.parseInt(pick("my_missing", all, () -> String.valueOf(missingJava(all, src, tgt, text, output)), src, tgt, text, output));
+    }
+
+    private static int missingJava(List<Row> all, String src, String tgt, String text, String output) {
         int n = 0;
-        if (output == null) return 0;
         String o = Normalizer.normalize(output, Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
-        for (String[] w : found(src, tgt, text)) if (!has(tgt, o, w[1].toLowerCase(Locale.ROOT))) n++;
+        for (String[] w : found(all, src, tgt, text)) if (!has(tgt, o, PlamoPrompt.withoutNote(w[1]).toLowerCase(Locale.ROOT))) n++;
         return n;
     }
 

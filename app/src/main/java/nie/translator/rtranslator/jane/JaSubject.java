@@ -1,5 +1,6 @@
 package nie.translator.rtranslator.jane;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -82,7 +83,14 @@ final class JaSubject {
      * oldest first ({japanese, nepali}), with that question as its last turn.
      */
     static String add(String ja, String q, List<String[]> turns) {
-        if (ja == null || ja.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.jaSubject", "true")) || SOMEBODY.matcher(ja).find()) return ja;
+        if (ja == null || ja.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.jaSubject", "true"))) return ja;
+        List<String> fields = new ArrayList<>(java.util.Arrays.asList(ja, q == null ? "" : q));
+        if (turns != null) for (String[] t : turns) java.util.Collections.addAll(fields, t[0], t[1]);
+        return fields.contains(null) ? addJava(ja, q, turns) : MagiText.pick("subj", () -> addJava(ja, q, turns), fields.toArray(new String[0]));
+    }
+
+    private static String addJava(String ja, String q, List<String[]> turns) {
+        if (SOMEBODY.matcher(ja).find()) return ja;
         int n = turns == null ? 0 : turns.size() - (q == null ? 0 : 1);
         boolean others = false;   // the last two turns spoke of somebody else
         for (int i = Math.max(0, n - 2); i < n; i++) others |= OTHERS.matcher(turns.get(i)[0]).find();

@@ -2,6 +2,7 @@ package nie.translator.rtranslator.jane;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -392,7 +393,7 @@ public final class PlamoTranslator {
 
     /** whether a Japanese translation asks something (a short answer to it is then read against it) */
     static boolean isQuestionJa(String ja) {
-        return ja != null && ja.matches("(?s).*([？?]|か。?)\\s*$");
+        return ja != null && MagiText.test("asks_ja", () -> ja.matches("(?s).*([？?]|か。?)\\s*$"), ja);
     }
 
     /**
@@ -433,7 +434,7 @@ public final class PlamoTranslator {
                 return remember(out, t, phraseResult(t, out, "ja"));
             }
         }
-        q = NeQuotes.mark(SourceWords.ne(NeRequests.rewrite(deliberative(q))));   //खोलिदिनु पर्‍यो = 開けてください: read as something past; सिद्धियो = सकियो
+        q = NeQuotes.mark(SourceWords.neInput(deliberative(q)));   //खोलिदिनु पर्‍यो = 開けてください: read as something past; सिद्धियो = सकियो
         List<Glossary.Term> terms = terms("ne", q);   //पर्सि = あさって, आधा चक्की = 半錠
         JaNeTranslator.Candidate best = run("ne", "ja", q, terms);
         if (firstPersonPastWithoutSubject(q) && tenseLost(q, best.output)) best = withSubject(q, terms, best);
@@ -516,7 +517,7 @@ public final class PlamoTranslator {
     private static final java.util.regex.Pattern JA_REQUEST_END = Patterns.of("(ください|下さい|ましょう|ましょうか|なさい|しよう)[。！？!?]*$");
 
     static boolean firstPersonPastWithoutSubject(String ne) {
-        return ne != null && NE_FIRST_PERSON_PAST.matcher(ne).find() && !NE_SUBJECT.matcher(ne).find();
+        return ne != null && MagiText.test("first_past", () -> NE_FIRST_PERSON_PAST.matcher(ne).find() && !NE_SUBJECT.matcher(ne).find(), ne);
     }
 
     // a positive first person past (not बुझिनँ: わかりません is a right reading of "I did not understand")
@@ -525,8 +526,12 @@ public final class PlamoTranslator {
 
     /** The Japanese of a first person past report reads as a request, or (for a positive past) not as past. */
     static boolean tenseLost(String ne, String ja) {
+        return ja != null && MagiText.test("tense_lost", () -> tenseLostJava(ne, ja), ne, ja);
+    }
+
+    private static boolean tenseLostJava(String ne, String ja) {
         if (requestOrVolitional(ja)) return true;
-        return ja != null && NE_POSITIVE_PAST.matcher(ne).find() && !JA_PAST_END.matcher(ja.trim()).find();
+        return NE_POSITIVE_PAST.matcher(ne).find() && !JA_PAST_END.matcher(ja.trim()).find();
     }
 
     /**
@@ -536,6 +541,10 @@ public final class PlamoTranslator {
      */
     static String deliberative(String ne) {
         if (ne == null || ne.length() > 80) return ne;
+        return MagiText.pick("deliberative", () -> deliberativeJava(ne), ne);
+    }
+
+    private static String deliberativeJava(String ne) {
         java.util.regex.Matcher m = NE_DELIBERATIVE.matcher(ne);
         if (!m.find() || !NE_QUESTION_WORD.matcher(ne).find() || NE_SECOND_PERSON.matcher(ne).find()) return ne;
         return ne.substring(0, m.start(1)) + "नुपर्छ" + ne.substring(m.end(1));
@@ -604,6 +613,26 @@ public final class PlamoTranslator {
     /** the index of the conversation turn whose translation the output repeats for a different input, or null */
     static Integer copiedTurn(String input, String output, List<PlamoPrompt.Turn> conversation) {
         if (input == null || output == null || output.trim().length() < 5 || conversation == null) return null;   //short replies (はい。) repeat honestly
+        String at = MagiText.pickOrNull("copied", () -> {
+            Integer i = copiedTurnJava(input, output, conversation);
+            return i == null ? null : i.toString();
+        }, turnFields(input, output, conversation));
+        return at == null ? null : Integer.valueOf(at);
+    }
+
+    /** the input, the output, then the source and translation of each turn; an unfinished turn has neither */
+    private static String[] turnFields(String input, String output, List<PlamoPrompt.Turn> conversation) {
+        if (MagiText.mode() == MagiText.OFF) return new String[0];
+        List<String> f = new ArrayList<>(java.util.Arrays.asList(input, output));
+        for (PlamoPrompt.Turn t : conversation) {
+            boolean whole = t.source != null && t.translation != null;
+            f.add(whole ? t.source : "");
+            f.add(whole ? t.translation : "");
+        }
+        return f.toArray(new String[0]);
+    }
+
+    private static Integer copiedTurnJava(String input, String output, List<PlamoPrompt.Turn> conversation) {
         for (int i = conversation.size() - 1; i >= 0; i--) {
             PlamoPrompt.Turn t = conversation.get(i);
             if (t.translation == null || t.source == null) continue;
@@ -619,6 +648,10 @@ public final class PlamoTranslator {
         if (input == null || output == null || conversation == null || conversation.isEmpty()) return false;
         PlamoPrompt.Turn t = conversation.get(conversation.size() - 1);
         if (t.translation == null || t.source == null) return false;
+        return MagiText.test("copied_short", () -> repeatsJava(input, output, t), turnFields(input, output, List.of(t)));
+    }
+
+    private static boolean repeatsJava(String input, String output, PlamoPrompt.Turn t) {
         if (!output.trim().equals(t.translation.trim())) return false;
         if (letters(input) < 4) return false;
         return dice(input, t.source) < COPY_MAX_INPUT_OVERLAP;
@@ -633,7 +666,10 @@ public final class PlamoTranslator {
      *  以上のアルバムを。 took it over. A Japanese piece ending in a particle (not a question) is translated but not kept
      *  in the history */
     public static boolean fragmentJa(String ja) {
-        if (ja == null) return false;
+        return ja != null && MagiText.test("fragment", () -> fragmentJava(ja), ja);
+    }
+
+    private static boolean fragmentJava(String ja) {
         String t = ja.trim().replaceAll("[。．.、，,\\s]+$", "");
         if (t.isEmpty() || t.endsWith("?") || t.endsWith("？")) return false;
         if (t.endsWith("こんにちは") || t.endsWith("こんばんは") || t.endsWith("では") || t.endsWith("それでは")) return false;
@@ -866,8 +902,20 @@ public final class PlamoTranslator {
     public static final int PIECE_CHARS = 15;
 
     public static List<String> sentencePieces(String ja) {
+        return ja == null ? new ArrayList<>() : pieces("show_pieces", () -> piecesJava(ja), ja);
+    }
+
+    private interface Cut { List<String> run(); }
+
+    /** `jv`'s pieces, or the Rust's (MagiText) */
+    private static List<String> pieces(String kind, Cut jv, String... fields) {
+        if (MagiText.mode() == MagiText.OFF) return jv.run();
+        String all = MagiText.pick(kind, () -> String.join("\u001f", jv.run()), fields);
+        return all.isEmpty() ? new ArrayList<>() : new ArrayList<>(Arrays.asList(all.split("\u001f")));
+    }
+
+    private static List<String> piecesJava(String ja) {
         List<String> out = new java.util.ArrayList<>();
-        if (ja == null) return out;
         String t = ja.trim();
         if (t.length() < PIECES_FROM_CHARS) { out.add(t); return out; }
         StringBuilder cur = new StringBuilder();
@@ -892,6 +940,11 @@ public final class PlamoTranslator {
 
     /** magi.337: source and output in either direction ({@code jaSource}: Japanese to Nepali) */
     static boolean droppedSentence(String source, String output, boolean jaSource) {
+        if (source == null || output == null) return droppedJava(source, output, jaSource);
+        return MagiText.test("dropped", () -> droppedJava(source, output, jaSource), source, output, jaSource ? "ja" : "ne");
+    }
+
+    private static boolean droppedJava(String source, String output, boolean jaSource) {
         if (!jaSource) { int n = countIn(NE_SENTENCE, source); return n >= 2 && countIn(JA_SENTENCE, output) < n; }
         String ja = source, ne = output;
         int j = 0, n = 0;
@@ -921,7 +974,7 @@ public final class PlamoTranslator {
 
     private String translatePieces(String src, String tgt, String text, List<PlamoPrompt.Turn> history, List<Glossary.Term> terms) throws Exception {
         if (text.length() <= MAX_PIECE_CHARS) return complete(src, tgt, text, history, terms);
-        List<String> pieces = capLength("ja".equals(src) ? JaSegmenter.split(text) : splitNepali(text));
+        List<String> pieces = modelPieces(src, text);
         StringBuilder out = new StringBuilder();
         for (String piece : pieces) {
             String o = complete(src, tgt, piece, history, terms);
@@ -933,6 +986,10 @@ public final class PlamoTranslator {
             if (activeDraft != null) { draftPrefix.setLength(0); draftPrefix.append(out).append("ne".equals(tgt) ? " " : ""); }
         }
         return out.toString();
+    }
+
+    static List<String> modelPieces(String src, String text) {
+        return pieces("model_pieces", () -> capLength("ja".equals(src) ? JaSegmenter.split(text) : splitNepali(text)), text, src);
     }
 
     private static List<String> splitNepali(String text) {

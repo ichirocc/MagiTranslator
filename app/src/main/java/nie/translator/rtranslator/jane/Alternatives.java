@@ -116,6 +116,12 @@ public final class Alternatives {
 
     /** Why {@code word} of the sentence cannot be asked for as {@code chosen}; null when it can. */
     public static WordProblem wordProblem(String source, String tgt, String word, String chosen) {
+        if (source == null || tgt == null || word == null || chosen == null) return wordJava(source, tgt, word, chosen);
+        String p = MagiText.pickOrNull("alt_word", () -> { WordProblem w = wordJava(source, tgt, word, chosen); return w == null ? null : w.name(); }, source, tgt, word, chosen);
+        return p == null ? null : WordProblem.valueOf(p);
+    }
+
+    private static WordProblem wordJava(String source, String tgt, String word, String chosen) {
         if (word == null || chosen == null || key(word).isEmpty() || key(chosen).isEmpty()) return WordProblem.EMPTY;
         if (!key(source).contains(key(word))) return WordProblem.NOT_IN_SENTENCE;
         boolean devanagari = UserDictionary.hasDevanagari(chosen), japanese = KANA_KANJI.matcher(chosen).find();
@@ -144,7 +150,7 @@ public final class Alternatives {
                     : JaNumberPhrases.forNepali(JaBelowZero.apply(JaIdioms.rewrite(JaNormalizer.modernize(JaNormalizer.normalize(t)))));
         }
         if ("vi".equals(src)) return ViNormalizer.forViJa(t);
-        if ("ne".equals(src)) return NeQuotes.mark(SourceWords.ne(NeRequests.rewrite(NeNumberNormalizer.forNeJa(PlamoTranslator.written(JaIdioms.hindiToNe(t))))));
+        if ("ne".equals(src)) return NeQuotes.mark(SourceWords.neInput(NeNumberNormalizer.forNeJa(PlamoTranslator.written(JaIdioms.hindiToNe(t)))));
         return t;
     }
 
@@ -196,7 +202,11 @@ public final class Alternatives {
     }
 
     /** between Japanese and Nepali by the validator of the ordinary translation; Vietnamese: every number of the source is there */
-    private static boolean numbersKept(String read, String t, String src, String tgt) {
+    static boolean numbersKept(String read, String t, String src, String tgt) {
+        return MagiText.test("alt_numbers", () -> numbersJava(read, t, src, tgt), read, t, src, tgt);
+    }
+
+    private static boolean numbersJava(String read, String t, String src, String tgt) {
         if ("vi".equals(src) || "vi".equals(tgt)) {
             List<String> there = numbers(t);
             for (String n : numbers(read)) if (!there.remove(n)) return false;
@@ -207,7 +217,11 @@ public final class Alternatives {
     }
 
     /** the numbers of the shown translation in another order (130 trên 80, 80 trên 130): the Japanese may hide it */
-    private static boolean reordered(String t, String shown) {
+    static boolean reordered(String t, String shown) {
+        return MagiText.test("alt_order", () -> reorderedJava(t, shown), t, shown);
+    }
+
+    private static boolean reorderedJava(String t, String shown) {
         List<String> a = numbers(t), b = numbers(shown);
         if (a.equals(b)) return false;
         Collections.sort(a);
@@ -218,13 +232,23 @@ public final class Alternatives {
     private static final Pattern I_THERE = Patterns.of("(?:^|[ ,])(?:म|मैले|मलाई|मेरो|tôi)(?=[ ,.?!।]|$)");
 
     /** Japanese leaves out who does it: a wording that says "I" where neither the source nor the shown translation does */
-    private static boolean newlyI(String t, String shown, String read) {
+    static boolean newlyI(String t, String shown, String read) {
+        return MagiText.test("alt_i", () -> newlyIJava(t, shown, read), t, shown, read);
+    }
+
+    private static boolean newlyIJava(String t, String shown, String read) {
         return I_THERE.matcher(t.toLowerCase(Locale.ROOT)).find() && !I_THERE.matcher(shown.toLowerCase(Locale.ROOT)).find()
                 && !I_THERE.matcher(read.toLowerCase(Locale.ROOT)).find() && !I.matcher(read).find();
     }
 
     /** says the same as one of {@code right}, and names no other person as the doer than any of them (私が for あなたが) */
-    private static boolean agrees(String ja, List<String> right) {
+    static boolean agrees(String ja, List<String> right) {
+        List<String> a = new ArrayList<>(right);
+        a.add(0, ja);
+        return MagiText.test("alt_agrees", () -> agreesJava(ja, right), a.toArray(new String[0]));
+    }
+
+    private static boolean agreesJava(String ja, List<String> right) {
         boolean same = false;
         String who = who(ja);
         for (String r : right) {

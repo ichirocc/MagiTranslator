@@ -3675,7 +3675,10 @@ public class Recognizer extends NeuralNetworkApi {
      */
     public boolean releaseIdleNeModel() {
         if ((neDecoderSession == null && parakeet == null && parakeetNe == null && vietAsr == null) || enqueueExecutor.isShutdown()) return false;   //racy read, only to skip an obviously useless request
-        return enqueue(this::releaseIdleNeModelNow);   //false when destroy() shut the queue down meanwhile
+        return enqueue(() -> {
+            releaseIdleNeModelNow();
+            nie.translator.rtranslator.tools.CpuSplit.trimMemory();
+        });   //false when destroy() shut the queue down meanwhile
     }
 
     private void releaseIdleNeModelNow() {

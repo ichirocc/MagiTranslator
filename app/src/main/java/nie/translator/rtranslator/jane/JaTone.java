@@ -45,8 +45,12 @@ public final class JaTone {
     /** the Japanese with the tone of the source ({@code lang}: ne or vi); the same text when there is nothing to carry over */
     public static String fit(String source, String lang, String ja) {
         if (source == null || ja == null || ja.trim().isEmpty() || !enabled()) return ja;
+        if (!"ne".equals(lang) && !"vi".equals(lang)) return ja;
+        return MagiText.pick("tone", () -> fitJava(source, lang, ja), ja, source, lang);
+    }
+
+    private static String fitJava(String source, String lang, String ja) {
         boolean ne = "ne".equals(lang);
-        if (!ne && !"vi".equals(lang)) return ja;
         String src = java.text.Normalizer.normalize(source, java.text.Normalizer.Form.NFC).replace('|', '।');
         List<String> from = parts(SRC_SENTENCE, src), to = parts(JA_SENTENCE, ja);
         if (to.isEmpty()) return ja;
