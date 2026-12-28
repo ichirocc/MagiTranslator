@@ -210,7 +210,7 @@ final class SourceWords {
             {Patterns.of(NOBODY + "(もう)?(?=息が止まってい(?:ます|まし|る|た|て|れば)(?![^。！!？?]{0,8}と(?:言わ|いわ)れ))"), "$1利用者さんの"},
             {Patterns.of("(?<=息が止まってい(?:たら|れば)、?(?:すぐに?)?)(?=呼んで(?:くだ|下さ|ね|[。！!]|$))"), "私を"},
             // また転ぶかもしれません: "I may fall again" (Vietnamese). Not また転ぶかもしれなくて怖い, said of oneself
-            {Patterns.of(NOBODY + "(?=一人で(?:歩く|立つ|動く)と、?" + AGAIN + ")"), "利用者さんは"}, {Patterns.of(NOBODY + "(?=" + AGAIN + ")"), "利用者さんが"},
+            {Patterns.of(NOBODY + "(?=(?:[一1１]人|ひとり)で(?:歩く|立つ|動く)と、?" + AGAIN + ")"), "利用者さんは"}, {Patterns.of(NOBODY + "(?=" + AGAIN + ")"), "利用者さんが"},
             // けいれんしました: "I" (Vietnamese), "mental weakness" (Nepali)
             {Patterns.of("(?<=けいれん|痙攣)(?:を)?し(?=[たてま]|そう|な[いか]|やす)"), "を起こし"}, {Patterns.of("(?<=けいれん|痙攣)(?:を)?する"), "を起こす"},
             {Patterns.of("あお(?:む|向)け(?=[のにでだはが、。！？!?]|$)"), "仰向け"},   // "on his back, pulled over him" (Nepali)
