@@ -277,10 +277,41 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         return handle == 0 ? new long[5] : nativeLastStats(handle);
     }
 
+    /** The prompt's token ids (special tokens split first), as the engine reads it; null without the Rust build. */
+    public synchronized int[] tokenize(String text) {
+        try { return handle == 0 ? null : nativeTokenize(handle, text.getBytes(StandardCharsets.UTF_8)); } catch (UnsatisfiedLinkError e) { return null; }
+    }
+
+    public synchronized String detokenize(int[] ids) {
+        byte[] b = handle == 0 ? null : nativeDetokenize(handle, ids);
+        return b == null ? "" : new String(b, StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Keys then values of every layer of {@code slot}'s cached prompt, its first {@code n} positions (n x cache width
+     * each, position-major; keys after RoPE); null when the slot holds fewer.
+     */
+    public synchronized float[][] exportPrefix(int slot, int n) {
+        return handle == 0 ? null : nativeExportPrefix(handle, slot, n);
+    }
+
+    /**
+     * A prompt read elsewhere (the TPU's prefill): {@code ids} = its tokens but the last, {@code kv} in
+     * {@link #exportPrefix}'s form. A following {@link #complete} whose prompt starts with ids reads only the rest.
+     */
+    public synchronized boolean importPrefix(int slot, int[] ids, float[][] kv) {
+        return handle != 0 && nativeImportPrefix(handle, slot, ids, kv);
+    }
+
     @Override
     public synchronized void close() {
         if (handle != 0) { nativeFree(handle); handle = 0; }
     }
+
+    private static native int[] nativeTokenize(long handle, byte[] text);
+    private static native byte[] nativeDetokenize(long handle, int[] ids);
+    private static native float[][] nativeExportPrefix(long handle, int slot, int n);
+    private static native boolean nativeImportPrefix(long handle, int slot, int[] ids, float[][] kv);
 
     private static native int nativePerformanceCores();
     private static native long nativeLoad(String path, int threads, int contextTokens);

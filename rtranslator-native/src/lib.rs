@@ -12,7 +12,12 @@ pub mod keep_alloc;
 pub mod boost;
 /// Large blocks stay with the library between the steps of a model (keep_alloc).
 #[global_allocator]
+#[cfg(not(keep_alloc_off))]
 pub static MEMORY: keep_alloc::KeepAlloc = keep_alloc::KeepAlloc::new();
+/// `--cfg keep_alloc_off` (the sanitizer runs): nothing kept, every block goes back to the system
+#[global_allocator]
+#[cfg(keep_alloc_off)]
+pub static MEMORY: keep_alloc::KeepAlloc = keep_alloc::KeepAlloc::off();
 
 pub mod cache_container;
 pub mod proto;
@@ -59,6 +64,7 @@ pub mod zipformer;
 pub mod speaker;
 pub mod denoise;
 pub mod mic;
+pub mod flow;
 pub mod coordinator;
 pub mod nnapi;
 pub mod log;

@@ -159,15 +159,36 @@ pub struct Tok { pub id: i32, pub pos: i32, pub seq: i32, pub cell: usize }
 impl Model {
     pub fn load(path: &str) -> Result<Model, String> {
         let g = Gguf::load(path)?;
-        let t = |g: &Gguf, n: &str| -> Result<(u32, usize), String> {
+        // every size and offset comes from the file and is checked here: a cut-off download or a hand-made file of
+        // other widths used to load without error and panic (or read the wrong rows) in the middle of a translation
+        let span = |g: &Gguf, n: &str, bytes: u64| -> Result<usize, String> {
             let ti = g.tensor(n).ok_or(format!("missing {n}"))?;
-            Ok((ti.ggml_type, g.data_start + ti.offset as usize))
+            let o = usize::try_from(ti.offset).ok().and_then(|o| g.data_start.checked_add(o)).ok_or(format!("{n}: offset overflow"))?;
+            usize::try_from(bytes).ok().and_then(|b| o.checked_add(b)).filter(|&e| e <= g.bytes.len()).ok_or(format!("{n}: data outside the file (cut off?)"))?;
+            Ok(o)
         };
-        let f = |g: &Gguf, n: &str| -> Result<Vec<f32>, String> {
-            let (ty, o) = t(g, n)?;
+        let dims = |g: &Gguf, n: &str| -> Result<(u64, u64), String> {
+            let ti = g.tensor(n).ok_or(format!("missing {n}"))?;
+            match ti.dims[..] { [a] => Ok((a, 1)), [a, b] => Ok((a, b)), _ => Err(format!("{n}: {} dimensions", ti.dims.len())) }
+        };
+        // a quantised matrix of n_in x n_out (n_out None: any, the vocabulary)
+        let t = |g: &Gguf, n: &str, n_in: usize, n_out: Option<usize>| -> Result<(u32, usize), String> {
+            let ty = g.tensor(n).ok_or(format!("missing {n}"))?.ggml_type;
+            let bb = match ty { GGML_Q4_K => Q4_K_BYTES, GGML_Q6_K => Q6_K_BYTES, _ => return Err(format!("{n}: type {ty} (Q4_K or Q6_K only)")) } as u64;
+            let (a, b) = dims(g, n)?;
+            if a != n_in as u64 || n_out.is_some_and(|o| b != o as u64) || b == 0 {
+                return Err(format!("{n}: {a} x {b}, expected {n_in} x {}", n_out.map_or("n".into(), |o| o.to_string())));
+            }
+            let bytes = (a / QK_K as u64).checked_mul(b).and_then(|r| r.checked_mul(bb)).ok_or(format!("{n}: size overflow"))?;
+            Ok((ty, span(g, n, bytes)?))
+        };
+        let f = |g: &Gguf, n: &str, len: usize| -> Result<Vec<f32>, String> {
+            let ty = g.tensor(n).ok_or(format!("missing {n}"))?.ggml_type;
             if ty != GGML_F32 { return Err(format!("{n}: type {ty}")); }
-            let len: u64 = g.tensor(n).unwrap().dims.iter().product();
-            Ok(g.bytes[o..o + len as usize * 4].chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect())
+            let (a, b) = dims(g, n)?;
+            if a.checked_mul(b) != Some(len as u64) { return Err(format!("{n}: {a} x {b}, expected {len} values")); }
+            let o = span(g, n, len as u64 * 4)?;
+            Ok(g.bytes[o..o + len * 4].chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect())
         };
         let n_layer = g.get("plamo3.block_count").and_then(|v| v.as_u64()).ok_or("block_count")? as usize;
         let u = |k: &str, dflt: usize| g.get(k).and_then(|v| v.as_u64()).map_or(dflt, |v| v as usize);
@@ -175,32 +196,34 @@ impl Model {
         if u("plamo3.attention.key_length", HD) != HD || u("plamo3.attention.value_length", HD) != HD {
             return Err("only head size 128 is supported".into());
         }
-        if nkv == 0 || nh % nkv != 0 || d % QK_K != 0 || nff % QK_K != 0 {
+        if d == 0 || nh == 0 || nkv == 0 || nh % nkv != 0 || d % QK_K != 0 || nff % QK_K != 0 || nh * HD % QK_K != 0 {
             return Err(format!("unsupported sizes: d {d}, heads {nh}/{nkv}, ffn {nff}"));
         }
         let pattern = g.get("plamo3.attention.sliding_window_pattern").and_then(|v| v.as_u64()).unwrap_or(8) as usize;
+        if pattern == 0 { return Err("sliding_window_pattern 0".into()); }   // `il % 0` divided by zero
         let eps = g.get("plamo3.attention.layer_norm_rms_epsilon").and_then(|v| v.as_f64()).ok_or("eps")? as f32;
         let mut layers = vec![];
         for il in 0..n_layer {
             let b = |s: &str| format!("blk.{il}.{s}");
             layers.push(Layer {
-                attn_norm: f(&g, &b("attn_norm.weight"))?,
-                qkv: t(&g, &b("attn_qkv.weight"))?,
-                q_norm: f(&g, &b("attn_q_norm.weight"))?,
-                k_norm: f(&g, &b("attn_k_norm.weight"))?,
-                wo: t(&g, &b("attn_output.weight"))?,
-                post_attn: f(&g, &b("post_attention_norm"))?,
-                ffn_norm: f(&g, &b("ffn_norm.weight"))?,
-                up: t(&g, &b("ffn_up.weight"))?,
-                down: t(&g, &b("ffn_down.weight"))?,
-                post_ffn: f(&g, &b("post_ffw_norm"))?,
+                attn_norm: f(&g, &b("attn_norm.weight"), d)?,
+                qkv: t(&g, &b("attn_qkv.weight"), d, Some((nh + 2 * nkv) * HD))?,
+                q_norm: f(&g, &b("attn_q_norm.weight"), HD)?,
+                k_norm: f(&g, &b("attn_k_norm.weight"), HD)?,
+                wo: t(&g, &b("attn_output.weight"), nh * HD, Some(d))?,
+                post_attn: f(&g, &b("post_attention_norm"), d)?,
+                ffn_norm: f(&g, &b("ffn_norm.weight"), d)?,
+                up: t(&g, &b("ffn_up.weight"), d, Some(2 * nff))?,
+                down: t(&g, &b("ffn_down.weight"), nff, Some(d))?,
+                post_ffn: f(&g, &b("post_ffw_norm"), d)?,
                 swa: il % pattern < pattern - 1,
             });
         }
-        let out_norm = f(&g, "output_norm.weight")?;
-        let output = t(&g, "output.weight").or_else(|_| t(&g, "token_embd.weight"))?;
-        let embd = t(&g, "token_embd.weight")?;
-        let n_vocab = g.tensor("token_embd.weight").unwrap().dims[1] as usize;
+        let out_norm = f(&g, "output_norm.weight", d)?;
+        let embd = t(&g, "token_embd.weight", d, None)?;
+        if embd.0 != GGML_Q4_K { return Err(format!("token_embd.weight: type {} (Q4_K only)", embd.0)); }
+        let n_vocab = dims(&g, "token_embd.weight")?.1 as usize;
+        let output = if g.tensor("output.weight").is_some() { t(&g, "output.weight", d, Some(n_vocab))? } else { embd };
         Ok(Model { lora: None, g, layers, out_norm, output, embd, n_vocab, eps, d, nh, nkv, nff })
     }
 
@@ -517,5 +540,86 @@ mod lora_fit_tests {
         assert!(model.check_lora(&Lora::load(&ok, 1.0).unwrap()).is_ok());
         let e = model.check_lora(&Lora::load(&other, 1.0).unwrap()).unwrap_err();
         println!("refused: {e}");
+    }
+
+    /// A one-layer PLaMo 3 of the smallest widths (d 256, 2 heads, 1 KV head, ffn 256, 4 tokens), zero weights; each
+    /// entry of `edit` replaces a tensor's dims (name, dims).
+    fn tiny_gguf(edit: &[(&str, Vec<u64>)]) -> Vec<u8> {
+        let (q4, f32t) = (GGML_Q4_K, GGML_F32);
+        let mut ts: Vec<(String, Vec<u64>, u32)> = vec![];
+        for (n, dims, ty) in [
+            ("attn_norm.weight", vec![256], f32t), ("attn_qkv.weight", vec![256, 512], q4), ("attn_q_norm.weight", vec![128], f32t),
+            ("attn_k_norm.weight", vec![128], f32t), ("attn_output.weight", vec![256, 256], q4), ("post_attention_norm", vec![256], f32t),
+            ("ffn_norm.weight", vec![256], f32t), ("ffn_up.weight", vec![256, 512], q4), ("ffn_down.weight", vec![256, 256], q4),
+            ("post_ffw_norm", vec![256], f32t),
+        ] { ts.push((format!("blk.0.{n}"), dims, ty)); }
+        ts.push(("output_norm.weight".into(), vec![256], f32t));
+        ts.push(("token_embd.weight".into(), vec![256, 4], q4));
+        for (n, d) in edit { ts.iter_mut().find(|t| t.0 == *n).unwrap().1 = d.clone(); }
+        let mut b = b"GGUF".to_vec();
+        b.extend_from_slice(&3u32.to_le_bytes());
+        b.extend_from_slice(&(ts.len() as u64).to_le_bytes());
+        b.extend_from_slice(&6u64.to_le_bytes());
+        let key = |b: &mut Vec<u8>, k: &str, ty: u32| { b.extend_from_slice(&(k.len() as u64).to_le_bytes()); b.extend_from_slice(k.as_bytes()); b.extend_from_slice(&ty.to_le_bytes()); };
+        for (k, v) in [("plamo3.block_count", 1u32), ("plamo3.embedding_length", 256), ("plamo3.attention.head_count", 2),
+                       ("plamo3.attention.head_count_kv", 1), ("plamo3.feed_forward_length", 256)] {
+            key(&mut b, k, 4);
+            b.extend_from_slice(&v.to_le_bytes());
+        }
+        key(&mut b, "plamo3.attention.layer_norm_rms_epsilon", 6);
+        b.extend_from_slice(&1e-6f32.to_le_bytes());
+        let mut off = 0u64;
+        for (n, dims, ty) in &ts {
+            b.extend_from_slice(&(n.len() as u64).to_le_bytes());
+            b.extend_from_slice(n.as_bytes());
+            b.extend_from_slice(&(dims.len() as u32).to_le_bytes());
+            for d in dims { b.extend_from_slice(&d.to_le_bytes()); }
+            b.extend_from_slice(&ty.to_le_bytes());
+            b.extend_from_slice(&off.to_le_bytes());
+            let n: u64 = dims.iter().product();
+            off += if *ty == q4 { n / QK_K as u64 * Q4_K_BYTES as u64 } else { n * 4 };
+            off = off.div_ceil(32) * 32;
+        }
+        b.resize(b.len().div_ceil(32) * 32 + off as usize, 0);
+        b
+    }
+
+    fn load_bytes(b: &[u8]) -> Result<Model, String> {
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let p = std::env::temp_dir().join(format!("tiny_plamo_{}_{}.gguf", std::process::id(), N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
+        std::fs::write(&p, b).unwrap();
+        let m = Model::load(p.to_str().unwrap());
+        std::fs::remove_file(&p).unwrap();
+        m
+    }
+
+    /// A cut-off file or a matrix of other widths is refused when loading; it used to load and then panic (or read
+    /// other rows) in the middle of a translation.
+    #[test]
+    fn cut_off_or_misshaped_files_are_load_errors() {
+        let full = tiny_gguf(&[]);
+        let m = load_bytes(&full).unwrap();
+        let mut kv = m.new_kv(KV_PAD);
+        let logits = m.forward_rows(&[Tok { id: 3, pos: 0, seq: 0, cell: 0 }], &mut kv, 1, 1, false).unwrap();
+        assert_eq!(logits.len(), 4);
+        for cut in [1, 144, full.len() / 2] {
+            let e = load_bytes(&full[..full.len() - cut]).err().expect("a cut-off file");
+            assert!(e.contains("outside the file") || e.contains("truncated"), "{cut}: {e}");
+        }
+        for (n, dims) in [("blk.0.attn_qkv.weight", vec![256u64, 256]), ("blk.0.ffn_down.weight", vec![512, 256]),
+                          ("blk.0.attn_q_norm.weight", vec![64]), ("token_embd.weight", vec![512, 4])] {
+            let e = load_bytes(&tiny_gguf(&[(n, dims)])).err().expect("a misshaped tensor");
+            assert!(e.starts_with(n), "{n}: {e}");
+        }
+    }
+
+    /// The real 0.8B file loads with the checks (PLAMO_MODEL), and a copy cut short does not.
+    #[test]
+    #[ignore]
+    fn real_model_loads_and_its_cut_off_copy_does_not() {
+        let Ok(m) = std::env::var("PLAMO_MODEL") else { return };
+        let b = std::fs::read(&m).unwrap();
+        assert!(Model::load(&m).is_ok());
+        assert!(load_bytes(&b[..b.len() - 4096]).is_err());
     }
 }

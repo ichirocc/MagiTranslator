@@ -32,6 +32,7 @@ public class TranslationKeepAliveService extends Service {
     private static final Object LOCK = new Object();
     private static TranslationKeepAliveService running;
     private static boolean wanted = false;
+    private int lastStartId;   //main thread
 
     /** Starts the service (call from the foreground, when a text translation starts). */
     public static void start(Context context) {
@@ -60,6 +61,7 @@ public class TranslationKeepAliveService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        lastStartId = startId;
         Notification n = new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.mic_icon)
                 .setContentTitle(getString(R.string.notification_translating))
@@ -75,7 +77,7 @@ public class TranslationKeepAliveService extends Service {
         } catch (RuntimeException e) {
             Log.w("keepAlive", "startForeground refused: " + e);
             synchronized (LOCK) { wanted = false; }   //magi.211: left true, start() returned at once from then on
-            stopSelf();
+            stopSelf(startId);
             return START_NOT_STICKY;
         }
         boolean stillWanted;
@@ -87,10 +89,21 @@ public class TranslationKeepAliveService extends Service {
         return START_NOT_STICKY;
     }
 
+    /**
+     * Any thread. Two translations one right after the other (device log magi.581: 18 ms apart): the stop of the first
+     * must not end the service while the start of the second is on its way, Android ends the app for that
+     * (ForegroundServiceDidNotStartInTimeException). So it stops only when nobody wants it, and by the number of the
+     * last start seen: a newer start keeps it.
+     */
     private void finish() {
-        synchronized (LOCK) { if (running == this) running = null; }
-        stopForeground(STOP_FOREGROUND_REMOVE);
-        stopSelf();
+        getMainExecutor().execute(() -> {
+            synchronized (LOCK) {
+                if (wanted) return;
+                if (running == this) running = null;
+            }
+            stopForeground(STOP_FOREGROUND_REMOVE);
+            stopSelfResult(lastStartId);
+        });
     }
 
     @Override

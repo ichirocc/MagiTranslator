@@ -42,7 +42,8 @@ import nie.translator.rtranslator.jane.AppUpdate;
 
 /**
  * Setting autoUpdate (on by default; in the dialog of the version row): once a day, on a network that is not metered, the latest release on GitHub is
- * looked up, downloaded and installed over this version. An installation ends the app, so it waits until no screen of the
+ * looked up, downloaded and installed over this version. Only what changed is downloaded where the release has a patch for
+ * this version (ApkPatch), else the whole APK. An installation ends the app, so it waits until no screen of the
  * app is shown and no conversation, translation or model download runs.
  *
  * Android asks the user once to allow this app to install apps, and may ask to confirm an installation; both are shown
@@ -56,7 +57,9 @@ public final class AppUpdater {
     private static final long DAY_MS = 24L * 60 * 60 * 1000, RETRY_MS = 15L * 60 * 1000;
     private static final String CHANNEL_ID = "service_background_notification";   // created by Global
     // state (its own file): the version being downloaded, the download, the version that failed, the version told about
-    private static final String STATE = "app_update", S_TAG = "tag", S_ID = "id", S_FAILED = "failed", S_TOLD = "told", S_NOW = "now";
+    private static final String STATE = "app_update", S_TAG = "tag", S_ID = "id", S_FAILED = "failed", S_TOLD = "told", S_NOW = "now",
+            S_PATCH = "patch", S_MADE = "made";   // the download is a patch; the APK has been built from it
+    private static final Object MAKING = new Object();   // not the class: the main thread waits for that one
 
     private static int shown = 0;   //main thread writes: screens of the app
 
@@ -89,7 +92,7 @@ public final class AppUpdater {
         new Thread(() -> {
             try {
                 if (ready(c) != null && tag.equals(state(c).getString(S_TAG, null))) install(c);
-                else download(c, tag, true);
+                else download(c, tag, true, true);
             } catch (Exception e) {
                 failed(c, e.getClass().getSimpleName());
             }
@@ -111,7 +114,7 @@ public final class AppUpdater {
         if (look) {
             String latest = AppUpdate.latestTag();
             if (AppUpdate.newer(BuildConfig.VERSION_NAME, latest) && !latest.equals(tag) && !latest.equals(s.getString(S_FAILED, null))) {
-                download(c, latest, false);
+                download(c, latest, false, true);
                 return;
             }
         }
@@ -138,34 +141,59 @@ public final class AppUpdater {
         return false;
     }
 
-    private static void download(Context c, String tag, boolean anyNetwork) {
+    private static void download(Context c, String tag, boolean anyNetwork, boolean patch) {
         forgetFile(c);
-        String name = AppUpdate.apkName(tag);
+        String name = patch ? AppUpdate.patchName(BuildConfig.VERSION_NAME, tag) : AppUpdate.apkName(tag);
         DownloadManager dm = c.getSystemService(DownloadManager.class);
-        long id = dm.enqueue(new DownloadManager.Request(Uri.parse(AppUpdate.apkAddress(tag)))
+        long id = dm.enqueue(new DownloadManager.Request(Uri.parse(
+                patch ? AppUpdate.patchAddress(BuildConfig.VERSION_NAME, tag) : AppUpdate.apkAddress(tag)))
                 .setTitle(c.getString(R.string.app_update_downloading, tag))
                 .setAllowedOverMetered(anyNetwork).setAllowedOverRoaming(false)
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
                 .setDestinationInExternalFilesDir(c, "update", name));
-        state(c).edit().putString(S_TAG, tag).putLong(S_ID, id).apply();
-        Log.i(TAG, "download started: " + tag);
+        state(c).edit().putString(S_TAG, tag).putLong(S_ID, id).putBoolean(S_PATCH, patch).apply();
+        Log.i(TAG, "download started: " + name);
     }
 
-    /** the finished APK, null while it is downloading or when there is none */
+    /** worker thread: the finished APK (built here from a downloaded patch), null while it is downloading or when there is none */
     private static File ready(Context c) {
+        synchronized (MAKING) { return readyLocked(c); }
+    }
+
+    private static File readyLocked(Context c) {
         SharedPreferences s = state(c);
         String tag = s.getString(S_TAG, null);
         long id = s.getLong(S_ID, -1);
         if (tag == null || id < 0) return null;
+        File apk = new File(c.getExternalFilesDir("update"), AppUpdate.apkName(tag));
+        if (s.getBoolean(S_MADE, false)) return apk.isFile() ? apk : null;
+        boolean patch = s.getBoolean(S_PATCH, false);
         DownloadManager dm = c.getSystemService(DownloadManager.class);
         try (android.database.Cursor q = dm.query(new DownloadManager.Query().setFilterById(id))) {
             if (q == null || !q.moveToFirst()) { forget(c); return null; }   //cancelled in the notification
             int status = q.getInt(q.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
-            if (status == DownloadManager.STATUS_FAILED) { Log.w(TAG, "download failed"); forget(c); return null; }
+            if (status == DownloadManager.STATUS_FAILED) {
+                Log.w(TAG, (patch ? "no patch: " : "download failed: ") + q.getInt(q.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON)));
+                if (patch) download(c, tag, s.getBoolean(S_NOW, false), false);
+                else forget(c);
+                return null;
+            }
             if (status != DownloadManager.STATUS_SUCCESSFUL) return null;
         }
-        File f = new File(c.getExternalFilesDir("update"), AppUpdate.apkName(tag));
-        return f.isFile() ? f : null;
+        if (!patch) return apk.isFile() ? apk : null;
+        File p = new File(c.getExternalFilesDir("update"), AppUpdate.patchName(BuildConfig.VERSION_NAME, tag));
+        try {
+            long t = System.currentTimeMillis(), size = p.length();
+            ApkPatch.apply(new File(c.getApplicationInfo().sourceDir), p, apk);
+            s.edit().putBoolean(S_MADE, true).apply();
+            p.delete();
+            Log.i(TAG, "built from a patch of " + size + " bytes in " + (System.currentTimeMillis() - t) + " ms");
+            return apk;
+        } catch (IOException e) {
+            Log.w(TAG, "patch not usable, the whole APK instead: " + e.getMessage());
+            download(c, tag, s.getBoolean(S_NOW, false), false);
+            return null;
+        }
     }
 
     /** this app, the same signing key, newer: else it is not even offered to Android */
@@ -256,7 +284,7 @@ public final class AppUpdater {
         if (id >= 0) c.getSystemService(DownloadManager.class).remove(id);   //its file too
         File[] left = c.getExternalFilesDir("update") == null ? null : c.getExternalFilesDir("update").listFiles();
         if (left != null) for (File f : left) f.delete();
-        s.edit().remove(S_TAG).remove(S_ID).apply();
+        s.edit().remove(S_TAG).remove(S_ID).remove(S_PATCH).remove(S_MADE).apply();
     }
 
     /** the daily look, and the installation once the app is free */

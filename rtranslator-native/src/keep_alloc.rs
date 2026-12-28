@@ -54,6 +54,12 @@ impl KeepAlloc {
         p
     }
 
+    /// An allocator that keeps nothing (the system's own behaviour), for the sanitizer builds: a kept block is
+    /// still "allocated" to them, so a use after free would go unseen.
+    pub const fn off() -> KeepAlloc {
+        KeepAlloc { lists: [const { Mutex::new(Free(null_mut())) }; CLASSES], kept: AtomicUsize::new(0), on: AtomicBool::new(false) }
+    }
+
     /// Bytes kept now.
     pub fn kept(&self) -> usize { self.kept.load(Ordering::Relaxed) }
 
@@ -97,8 +103,10 @@ unsafe impl GlobalAlloc for KeepAlloc {
 
     unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
         let Some((c, bytes)) = class(l.size(), l.align()) else { return System.dealloc(p, l) };
-        if !self.on.load(Ordering::Relaxed) || self.kept.fetch_add(bytes, Ordering::Relaxed) + bytes > LIMIT {
-            if self.on.load(Ordering::Relaxed) { self.kept.fetch_sub(bytes, Ordering::Relaxed); }
+        // `on` read once: read twice, a `set_on` in between left `kept` counted up forever or wrapped it below zero
+        let on = self.on.load(Ordering::Relaxed);
+        if !on || self.kept.fetch_add(bytes, Ordering::Relaxed) + bytes > LIMIT {
+            if on { self.kept.fetch_sub(bytes, Ordering::Relaxed); }
             return System.dealloc(p, layout(bytes));
         }
         let mut list = self.lists[c].lock().unwrap_or_else(|e| e.into_inner());

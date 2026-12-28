@@ -440,7 +440,7 @@ mod tests {
         assert_eq!(without_note("अक्सिजनको मात्रा (SpO2)"), "अक्सिजनको मात्रा");
         assert_eq!(without_note("（全角）テキスト"), "テキスト");
         assert_eq!(without_note("a (b (c) d)"), "a (b d)");
-        assert_eq!(without_note("a\u{3000}(b)"), "a\u{3000}");
+        assert_eq!(without_note("a\u{3000}(b)"), "a"); // \s takes U+3000 on Android
         assert_eq!(without_note("(注)"), "(注)");
         assert_eq!(without_note("मलम"), "मलम");
     }

@@ -94,7 +94,7 @@ public class MyWordsActivity extends AppCompatActivity {
                 row.setOrientation(LinearLayout.VERTICAL);
                 row.setPadding(0, dp(8), 0, dp(8));
                 row.setMinimumHeight(dp(56));
-                row.addView(text(r.reading.isEmpty() ? r.ja : r.ja + "（" + r.reading + "）", 16));
+                row.addView(text(r.reading.isEmpty() ? r.ja + "（読みなし）" : r.ja + "（" + r.reading + "）", 16));
                 if (!r.ne.isEmpty()) row.addView(text("ネパール語：" + r.ne, 14));
                 if (!r.vi.isEmpty()) row.addView(text("ベトナム語：" + r.vi, 14));
                 return row;
@@ -143,8 +143,13 @@ public class MyWordsActivity extends AppCompatActivity {
         String q = query.toLowerCase(Locale.ROOT);
         for (UserGlossary.Row r : all)
             if (q.isEmpty() || (r.ja + "\n" + r.reading + "\n" + r.ne + "\n" + r.vi).toLowerCase(Locale.ROOT).contains(q)) shown.add(r);
+        int read = 0;
+        for (UserGlossary.Row r : all) if (!r.reading.isEmpty()) read++;
+        //without a reading a word cannot be put right by its sound, and nothing else says so
+        String readings = read == 0 ? "\n読みのある言葉がまだ無いので、聞き違いは読みでは直りません。言葉をタップして、読みを書いてください。"
+                : "\n読みのある言葉：" + all.size() + " 行中 " + read + " 行（聞き違いを読みで直せるのは、この行だけです）";
         status.setText(all.isEmpty() ? "まだ言葉がありません。「＋ 足す」で足せます。"
-                : shown.size() + " 行を表示" + (all.size() > UserGlossary.ASR_ROWS ? "（聞き取りで優先するのは、はじめの " + UserGlossary.ASR_ROWS + " 行です）" : ""));
+                : shown.size() + " 行を表示" + (all.size() > UserGlossary.ASR_ROWS ? "（聞き取りで優先するのは、はじめの " + UserGlossary.ASR_ROWS + " 行です）" : "") + readings);
         adapter.notifyDataSetChanged();
     }
 
