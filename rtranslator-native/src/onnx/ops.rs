@@ -81,6 +81,7 @@ pub fn run_node(node: &Node, ins: &[Option<&Tensor>], scope: &[&HashMap<String, 
             "DequantizeLinear" => super::quant::dequantize_linear(node.attr_i("axis", 1), ins),
             other => Err(format!("operator {other} is not implemented yet")),
         },
+        ("rt", "ElementwiseChain") => super::chain::elementwise_chain(node, ins),
         ("com.microsoft", "FusedMatMul") => matmul_viewed(node, ins, node.attr_i("transA", 0) != 0, node.attr_i("transB", 0) != 0, node.attr_f("alpha", 1.0)),
         ("com.microsoft", "DynamicQuantizeMatMul") => {
             // the logits of a cached decoder: only the last rows the caller asked for (see onnx::LOGITS_LAST_ROWS)
@@ -1335,20 +1336,25 @@ unsafe fn sgemm_neon(xa: &[f32], yb: &[f32], m: usize, n: usize, k: usize, ta: b
     // full 8-row blocks: A packed as [t][8] once per block, 8x12 register tile (24 accumulators), the same
     // fma chain per output (vfmaq_laneq is the fused multiply-add of the broadcast lane), then the 4x16 code
     // below for the columns and rows left over
-    let mut apack: Vec<f32> = Vec::new();
-    if std::env::var_os("RTRANSLATOR_NO_SGEMM8").is_none() {
-        while i + 8 <= m && w >= 12 {
-            apack.clear();
-            apack.extend((0..k).flat_map(|t| (0..8).map(move |r| (t, r))).map(|(t, r)| a_at(i + r, t)));
-            let mut j = j0;
-            while j + 12 <= j1 {
+    if std::env::var_os("RTRANSLATOR_NO_SGEMM8").is_none() && m >= 8 && w >= 12 {
+        let blocks = m / 8;
+        // A packed as [block][t][8] and B one 12-column strip [t][12] at a time, both read in order (B as stored
+        // is a row of n per t: a new cache line every step); the strip serves every row block
+        let mut apack = vec![0f32; blocks * k * 8];
+        for bl in 0..blocks { for t in 0..k { for r in 0..8 { apack[(bl * k + t) * 8 + r] = a_at(bl * 8 + r, t); } } }
+        let mut bpack = vec![0f32; k * 12];
+        let mut j = j0;
+        while j + 12 <= j1 {
+            for t in 0..k { bpack[t * 12..t * 12 + 12].copy_from_slice(&yb[t * n + j..t * n + j + 12]); }
+            for bl in 0..blocks {
+                let i = bl * 8;
                 let mut k0 = 0;
                 while k0 < k {
                     let mut acc = [[vdupq_n_f32(0.0); 3]; 8];
                     for t in k0..(k0 + skb).min(k) {
-                        let bp = yb.as_ptr().add(t * n + j);
+                        let bp = bpack.as_ptr().add(t * 12);
                         let (b0, b1, b2) = (vld1q_f32(bp), vld1q_f32(bp.add(4)), vld1q_f32(bp.add(8)));
-                        let ap = apack.as_ptr().add(t * 8);
+                        let ap = apack.as_ptr().add((bl * k + t) * 8);
                         let (a0, a1) = (vld1q_f32(ap), vld1q_f32(ap.add(4)));
                         macro_rules! row { ($r:expr, $a:expr, $l:expr) => {
                             acc[$r][0] = vfmaq_laneq_f32::<$l>(acc[$r][0], b0, $a);
@@ -1369,12 +1375,12 @@ unsafe fn sgemm_neon(xa: &[f32], yb: &[f32], m: usize, n: usize, k: usize, ta: b
                     }
                     k0 += skb;
                 }
-                j += 12;
             }
-            // columns j..j1 of these 8 rows: the 4x16 code, two 4-row passes
-            for half in 0..2 { sgemm_tail(&a_at, yb, n, k, i + 4 * half, 4, j, j0, j1, w, skb, alpha, o); }
-            i += 8;
+            j += 12;
         }
+        // columns j..j1 of these rows: the 4x16 code, two 4-row passes per block
+        for bl in 0..blocks { for half in 0..2 { sgemm_tail(&a_at, yb, n, k, bl * 8 + 4 * half, 4, j, j0, j1, w, skb, alpha, o); } }
+        i = blocks * 8;
     }
     while i < m {
         let rows = (m - i).min(4);
