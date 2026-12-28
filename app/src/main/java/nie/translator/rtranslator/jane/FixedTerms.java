@@ -731,7 +731,7 @@ public final class FixedTerms {
             new Rule("ja", "vi", "(?<![のたてだぐ\\p{IsHan}])(?:あとで|後で)(?=、?[^。、すし])", "lát nữa", "[ただ][。！!」]*\\s*$"), new Rule("ja", "vi", "目薬を(?:さ|差|点)(?=[しすせさそ])", "nhỏ thuốc mắt"), new Rule("ja", "vi", "目薬(?!を(?:さ|差|点)[しすせさそ])", "thuốc nhỏ mắt"),
             new Rule("ja", "vi", "(?<=[とがはも])しみ(?=ます|る|て)", "xót", "汗|雨|味|水が|胸|心|歯|冷たい|食べ|飲"),
             // calls for help and care (2026-12-24): 脈がありません was "no blood vessels", 手をはさまないで "do not roll up your sleeve", 点滴が終わるまで "the drip as far as you can"
-            new Rule("ja", "vi", "(?<!\\p{IsHan})脈(?=[がは](?:とても|少し|ちょっと|かなり|だいぶ|すごく)?(?:弱|強|速|早|遅|あり|な|乱|止))", "mạch đập"), new Rule("ja", "vi", "泡を(?:吹|ふ)(?=[いきくか])", "sùi bọt mép"),
+            new Rule("ja", "vi", "(?<!\\p{IsHan})脈(?=[がはも](?:とても|少し|ちょっと|かなり|だいぶ|すごく)?(?:弱|強|速|早|遅|あり|な|乱|止))", "mạch đập"), new Rule("ja", "vi", "泡を(?:吹|ふ)(?=[いきくか])", "sùi bọt mép"),
             new Rule("ja", "vi", "(?<!相)手を(?:はさ|挟)(?=[まみんむ])(?!んで(?:くだ|下|お))", "kẹp tay"), new Rule("ja", "vi", "袖(?=(?:を)通)", "tay áo"),
             new Rule("ja", "vi", "(?<=まで)入院(?=して)|入院(?=は[0-9０-９一二三四五六七八九十]+(?:日|週|か月))", "nhập viện"),
             new Rule("ja", "ne", "意識(?=[はが]あ(?:ります|る))", "होस"),
