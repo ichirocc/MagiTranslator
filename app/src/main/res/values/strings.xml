@@ -358,6 +358,7 @@
     <string name="preference_title_show_log">View the log</string>
     <string name="preference_description_show_log">The recent log and the last crash, to copy or share. \"Delete log and audio\" inside deletes the log and the saved audio</string>
     <string name="log_share">Share</string>
+    <string name="log_tail_note">(The newest part. Copy takes the whole log.)</string>
     <string name="log_copy">Copy</string>
     <string name="log_clear">Delete log and audio</string>
     <string name="log_clear_confirm">The log (including the saved conversation text) and all the saved audio (Download/MagiTranslator) are deleted. Settings and dictionaries are kept.</string>

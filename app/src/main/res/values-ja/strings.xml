@@ -321,6 +321,7 @@
     <string name="preference_title_show_log">ログを見る</string>
     <string name="preference_description_show_log">最近のログとクラッシュの記録。コピー・共有できます。中の「ログと音声を消す」は、ログと保存した音声を消します</string>
     <string name="log_share">共有</string>
+    <string name="log_tail_note">（新しい部分だけを表示しています。「コピー」は全部を写します。）</string>
     <string name="log_copy">コピー</string>
     <string name="log_clear">ログと音声を消す</string>
     <string name="log_clear_confirm">ログ（会話の文章の記録を含む）と、保存した音声（ダウンロード/MagiTranslator）をすべて消します。設定と辞書は消えません。</string>
