@@ -829,3 +829,10 @@ fn who_is_given_the_medicine() {
         assert_eq!(subject::given_to(ja), ja);
     }
 }
+
+#[test]
+fn a_character_outside_the_bmp_is_no_letter_of_a_word() {
+    // Java's Character.isLetterOrDigit(char) sees its two halves: mới𠮷 is mới (the fashion), not another word
+    assert_eq!(vi_input("Chiều mốt mới𠮷."), "Chiều mốt mới𠮷.");
+    assert_eq!(vi_input("Chiều mốt mời."), "Chiều ngày mốt mời.");
+}
