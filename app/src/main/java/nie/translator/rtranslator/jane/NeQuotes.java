@@ -36,7 +36,9 @@ final class NeQuotes {
     private static final Pattern PRONOUN = Patterns.of("(?:^|\\s)(?:उहाँ|उनी|उन|उस)$"), TWO = Patterns.of("(?:यो|एन|्छ|छन्|थिए)\\sर\\s"), AGAIN = Patterns.of("(?:^|\\s)(?:उहाँ|उनी|उन|उस)ले\\s");
     private static final Pattern I_DO = Patterns.of(FIRST + "$"), I = Patterns.of("(?:^|\\s)(?:म|मैले|मलाई|मेरो|मसँग|हामी" + L + "*|हाम्रो)(?=\\s)");
 
-    static String mark(String ne) {
+    static String mark(String ne) { return MagiText.pick("quote", () -> markJava(ne), ne); }
+
+    private static String markJava(String ne) {
         if (ne == null || !ne.contains("भन") && !ne.contains("सोध") || !Boolean.parseBoolean(System.getProperty("jane.neQuotes", "true"))) return ne;
         StringBuilder out = new StringBuilder(ne.length() + 8);
         for (String s : SENTENCE.split(ne)) out.append(one(s));

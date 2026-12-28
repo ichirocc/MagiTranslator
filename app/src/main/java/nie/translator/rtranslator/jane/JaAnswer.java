@@ -65,7 +65,9 @@ public final class JaAnswer {
      * 〜は結構です at the end of a sentence declines that thing (レジ袋は結構です = no bag, thank you); it came out
      * as "plastic bags are enough". Not それは結構ですね ("that's fine"), which ends in ね.
      */
-    public static String declines(String ja) {
+    public static String declines(String ja) { return MagiText.pick("declines", () -> declinesJava(ja), ja); }
+
+    private static String declinesJava(String ja) {
         if (ja == null) return "";
         String t = NO_NEED.matcher(ja.replaceAll("は結構です(?=[。！!]|$)", "はいりません")).replaceAll("いりません");
         return MYSELF_SO.matcher(t).replaceAll("いりません、$1ます");

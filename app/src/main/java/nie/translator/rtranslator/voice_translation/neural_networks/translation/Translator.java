@@ -1959,6 +1959,13 @@ public class Translator extends NeuralNetworkApi {
                         .getBoolean("viWords", true)));
                 System.setProperty("jane.jaTone", String.valueOf(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
                         .getBoolean("jaTone", true)));   //JaTone: the tone carried into the Japanese
+                {   //rustText: the rules through the shared Rust crate (after the jane.* properties: a rule switched off keeps Java)
+                    android.content.SharedPreferences sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global);
+                    if (nie.translator.rtranslator.jane.MagiText.onDiff == null)
+                        nie.translator.rtranslator.jane.MagiText.onDiff = (kind, in) -> android.util.Log.i("metrics", "rust_text_diff kind=" + kind);
+                    nie.translator.rtranslator.jane.MagiText.configure(sp.getBoolean("rustText", false) ? nie.translator.rtranslator.jane.MagiText.ON
+                            : sp.getBoolean("rustTextCompare", false) ? nie.translator.rtranslator.jane.MagiText.COMPARE : nie.translator.rtranslator.jane.MagiText.OFF);
+                }
                 if (!stale && pt != null && textToTranslate != null && languageInput != null && languageOutput != null
                         && ("ja".equals(languageInput.getCode()) || "ne".equals(languageInput.getCode()))
                         && ("ja".equals(languageOutput.getCode()) || "ne".equals(languageOutput.getCode()))

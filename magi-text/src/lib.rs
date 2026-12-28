@@ -7,6 +7,7 @@ pub mod alternatives;
 pub mod check;
 pub mod glossary;
 pub mod neg_request;
+pub mod parity;
 pub mod phrases;
 pub mod post;
 pub mod prep;

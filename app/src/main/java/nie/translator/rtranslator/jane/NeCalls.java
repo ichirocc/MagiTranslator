@@ -146,7 +146,9 @@ final class NeCalls {
     }
 
     /** {@code ne} without the person it is said to at its end: Japanese leaves it out (धन्यवाद दिदी: ありがとうございます、お姉さん) */
-    static String withoutLast(String ne) {
+    static String withoutLast(String ne) { return MagiText.pick("last", () -> withoutLastJava(ne), ne); }
+
+    private static String withoutLastJava(String ne) {
         if (ne == null || off()) return ne;
         Matcher m = LAST.matcher(ne);
         if (!m.find()) return ne;

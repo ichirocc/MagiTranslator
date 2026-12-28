@@ -406,6 +406,10 @@
     <string name="preference_title_mic_beamform">2つのマイクで声をねらう</string>
     <string name="preference_title_rust_mic">マイクを Rust で読む（試し）</string>
     <string name="preference_description_rust_mic">次の録音から、マイクを Android の AudioRecord ではなく Rust の AAudio で読みます。音の処理を Rust に移す最初の段です。音と区切り方は変わりません。「2 つのマイク」「テレビだけの音を訳さない」と一緒には使いません</string>
+    <string name="preference_title_rust_text_compare">訳の前後の規則を Rust でも計算して比べる（試し）</string>
+    <string name="preference_description_rust_text_compare">訳の前後の規則（数字・言い換え・つづりなど）を Java と Rust の両方で計算し、違ったら記録に規則の名前だけを残します。使う結果は Java のままです。文は記録しません</string>
+    <string name="preference_title_rust_text">訳の前後の規則を Rust で計算する（試し）</string>
+    <string name="preference_description_rust_text">訳の前後の規則（数字・言い換え・つづりなど）を Rust で計算します。PC 版と同じ規則です。規則のどれかを切っているときは Java のままです</string>
     <string name="preference_title_rust_mic_unprocessed">マイクの音をそのまま（試し）</string>
     <string name="preference_description_rust_mic_unprocessed">「マイクを Rust で読む」のとき、端末の音量の持ち上げや雑音の抑えを通さない音を使います。小さい声が小さすぎることがあります。測るための設定です</string>
     <string name="preference_title_tv_skip">テレビだけの音を訳さない</string>

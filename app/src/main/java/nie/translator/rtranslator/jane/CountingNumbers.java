@@ -16,7 +16,9 @@ public final class CountingNumbers {
     private static final int MAX_CHARS = 40;
 
     /** The Nepali text for a counting-only Japanese text, or null when the text is anything else */
-    public static String toNe(String ja) {
+    public static String toNe(String ja) { return MagiText.pickOrNull("count", () -> toNeJava(ja), ja); }
+
+    private static String toNeJava(String ja) {
         List<Integer> nums = numbers(ja);
         if (nums == null) return null;
         StringBuilder out = new StringBuilder();

@@ -21,6 +21,8 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(nnapi_check)', 'cfg(aaudio
 
 [dependencies]
 jni = { version = "0.21", optional = true }
+# the text rules shared with the Windows version (the translator's rewrites, hints, checks)
+magi-text = { path = "../magi-text" }
 
 [profile.release]
 opt-level = 3

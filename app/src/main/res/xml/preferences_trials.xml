@@ -50,6 +50,18 @@
             android:summary="@string/preference_description_rust_mic"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="rustTextCompare"
+            android:defaultValue="false"
+            android:title="@string/preference_title_rust_text_compare"
+            android:summary="@string/preference_description_rust_text_compare"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="rustText"
+            android:defaultValue="false"
+            android:title="@string/preference_title_rust_text"
+            android:summary="@string/preference_description_rust_text"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="rustMicUnprocessed"
             android:defaultValue="false"
             android:title="@string/preference_title_rust_mic_unprocessed"
