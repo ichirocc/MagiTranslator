@@ -309,7 +309,7 @@ pub(crate) fn nepali_word(term: &str) -> String {
     rx
 }
 
-fn is_han(c: char) -> bool {
+pub(crate) fn is_han(c: char) -> bool {
     static HAN: LazyLock<Regex> = LazyLock::new(|| j::p(r"\p{IsHan}"));
     j::is_match(&HAN, c.encode_utf8(&mut [0; 4]))
 }

@@ -1,9 +1,11 @@
 //! The Rust side of tools/Parity.java: the same lines, the same output format, one entry point per kind.
 //! `cargo run --release --example parity in.tsv out.tsv`; tools/parity.sh runs both sides and shows what differs.
-use magi_text::glossary::Term;
+use magi_text::glossary::{Glossary, Term};
+use magi_text::phrases::{PhraseBook, ViPhrases};
 use magi_text::rewrite::{bans, counting, hints, names, subject};
 use magi_text::rewrite::{ja_input, ja_input_ne, ja_input_vi, ne_call, ne_input, ne_numbers};
 use magi_text::rewrite::{ne_punctuation, ne_quotes, ne_spelling, ne_without_last, vi_input};
+use std::sync::LazyLock;
 
 /// a line that takes this long is told (on stderr): a sentence takes about 1 ms
 const SLOW_MS: u128 = 100;
@@ -15,6 +17,20 @@ fn terms(t: &[Term]) -> String {
         .collect();
     t.join("|")
 }
+
+/// in one order: the Java gives ja -> vi in the table's, the Rust in the sentence's
+fn sorted(mut t: Vec<Term>) -> String {
+    t.sort_by(|a, b| a.source.cmp(&b.source));
+    terms(&t)
+}
+
+// read after the user's tables are in use
+static GLOSSARY: LazyLock<Glossary> = LazyLock::new(|| {
+    let mut g = Glossary::default();
+    g.load_builtin();
+    g
+});
+static VI_PHRASES: LazyLock<ViPhrases> = LazyLock::new(ViPhrases::builtin);
 
 fn answer(c: &[&str]) -> Option<String> {
     Some(match c[0] {
@@ -46,14 +62,41 @@ fn answer(c: &[&str]) -> Option<String> {
             let t = names::add(c[1], c[2], c[3], t);
             terms(&hints::everyday(c[1], c[2], c[3], t))
         }
+        "terms" => sorted(match c[1] {
+            "ne" => GLOSSARY.terms_ne_ja(c[3]),
+            _ if c[2] == "vi" => GLOSSARY.terms_ja_vi(c[3]),
+            _ => GLOSSARY.terms_ja_ne(c[3]),
+        }),
+        "book" => {
+            let book = PhraseBook::builtin();
+            let book = book.fallback().expect("the app's phrases");
+            match c[1] {
+                "ne" => book.lookup_ne_ja(c[3]),
+                _ if c[2] == "vi" => VI_PHRASES.lookup_ja_vi(c[3]),
+                _ => book.lookup_ja_ne(c[3]),
+            }
+            .unwrap_or("-".to_string())
+        }
         _ => return None,
     })
 }
 
+const TABLES: [&str; 9] = [
+    "asr_care_fix",
+    "hint_words",
+    "person_names",
+    "terms_builtin_ja_ne",
+    "terms_builtin_ne_ja",
+    "terms_builtin_ja_vi",
+    "terms_extra_ne_ja",
+    "phrases_builtin",
+    "phrases_ja_vi",
+];
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     // the dictionaries as the user changed them, written by Parity.java
-    for id in ["asr_care_fix", "hint_words"] {
+    for id in TABLES {
         if let Some(dir) = a.get(3) {
             let text = std::fs::read_to_string(format!("{dir}/{id}.tsv")).expect("the dictionary");
             assert!(magi_text::use_table(id, Some(&text)));

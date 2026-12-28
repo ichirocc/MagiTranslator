@@ -42,6 +42,8 @@ public final class Parity {
                 return b.toString();
             }
             case "own": { StringBuilder b = new StringBuilder(); for (Glossary.Term t : FixedTerms.add(c[1], c[2], c[3], new ArrayList<>())) b.append(b.length() == 0 ? "" : "|").append(t.source).append("=").append(t.target); return b.toString(); }
+            case "terms": return terms(c[1], c[2], c[3]);
+            case "book": return orDash(c[1].equals("ne") ? Books.B.phrases.lookupNeJa(c[3]) : c[2].equals("vi") ? Books.B.vi.lookupJaVi(c[3]) : Books.B.phrases.lookupJaNe(c[3]));
             case "jarep": return String.valueOf(nie.translator.rtranslator.jane.ir.Traps.jaRepeats(c[1]));
             case "tone": return JaTone.fit(c[2], c[1], c[3]);
             case "dialect": return ShinshuDialect.toStandard(c[1]);
@@ -51,6 +53,41 @@ public final class Parity {
             case "ne-ja": return issues(TranslationValidator.validateNeToJa(c[1], c[2]));
             default: return "?";
         }
+    }
+
+    /** the glossaries and phrases as Translator loads them, without the user's own files; read after the overlay is set */
+    private static final class Books {
+        static final Books B = new Books();
+        final Glossary glossary = new Glossary();
+        final PhraseBook phrases = new PhraseBook();
+        final List<String[]> jaVi = new ArrayList<>();
+        final ViPhrases vi;
+
+        Books() {
+            try {
+                UserDictionary.apply(UserDictionary.parse(open(DictOverlay.TERMS_JA_NE)), glossary, null);
+                UserDictionary.apply(UserDictionary.parse(open(DictOverlay.TERMS_NE_JA)), glossary, null);
+                for (UserDictionary.Entry e : UserDictionary.parse(open(DictOverlay.TERMS_EXTRA_NE_JA)).entries) glossary.putUserReverseIfAbsent(e.source, e.target);
+                UserDictionary.apply(UserDictionary.parse(open(DictOverlay.PHRASES_JA_NE)), null, phrases);
+                vi = ViPhrases.load(open(DictOverlay.PHRASES_JA_VI));
+                for (String l : new java.io.BufferedReader(open(DictOverlay.TERMS_JA_VI)).lines().toArray(String[]::new)) {
+                    String[] f = l.split("\t");
+                    if (!l.startsWith("#") && f.length >= 2 && !f[0].trim().isEmpty() && !f[1].trim().isEmpty()) jaVi.add(new String[]{f[0].trim(), f[1].trim()});
+                }
+            } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+        }
+    }
+
+    private static java.io.Reader open(DictOverlay.Dict d) throws java.io.IOException {
+        return DictOverlay.open(d.id, Parity.class.getResourceAsStream("/" + d.path));
+    }
+
+    /** in one order: ja -> vi is in the table's here, in the sentence's in Rust */
+    private static String terms(String src, String tgt, String text) {
+        List<Glossary.Term> t = src.equals("ne") ? Books.B.glossary.termsNeJa(text, 24)
+                : tgt.equals("vi") ? Glossary.longestHints(text, Books.B.jaVi) : Books.B.glossary.termsJaNe(text, null, 24);
+        return t.stream().sorted(java.util.Comparator.comparing((Glossary.Term x) -> x.source)).map(x -> x.source + "=" + x.target)
+                .collect(java.util.stream.Collectors.joining("|"));
     }
 
     private static String issues(List<TranslationValidator.Issue> v) {
@@ -65,8 +102,9 @@ public final class Parity {
     public static void main(String[] a) throws Exception {
         if (a.length > 3) {
             DictOverlay.init(new java.io.File(a[2]));
-            for (DictOverlay.Dict d : new DictOverlay.Dict[]{DictOverlay.ASR_CARE_FIX, DictOverlay.HINT_WORDS})
-                try (java.io.BufferedReader r = new java.io.BufferedReader(DictOverlay.open(d.id, Parity.class.getResourceAsStream("/" + d.path)))) {
+            for (DictOverlay.Dict d : new DictOverlay.Dict[]{DictOverlay.ASR_CARE_FIX, DictOverlay.HINT_WORDS, DictOverlay.PERSON_NAMES,
+                    DictOverlay.TERMS_JA_NE, DictOverlay.TERMS_NE_JA, DictOverlay.TERMS_JA_VI, DictOverlay.TERMS_EXTRA_NE_JA, DictOverlay.PHRASES_JA_NE, DictOverlay.PHRASES_JA_VI})
+                try (java.io.BufferedReader r = new java.io.BufferedReader(open(d))) {
                     Files.write(Paths.get(a[3], d.id + ".tsv"), r.lines().collect(java.util.stream.Collectors.toList()), StandardCharsets.UTF_8);
                 }
         }

@@ -1,7 +1,8 @@
 #!/bin/sh
 # The same lines (tools/corpus.py, about half a million) through the app's Java and through Rust: parity.sh.
 # Prints what differs and fails on it. JDK 17 or later, Rust, Python 3; a few minutes on four cores.
-# Left out on purpose: JaRequests.KIND (テーブル拭きを手伝ってくださる -> ご本人が…, src/rewrite/requests.rs).
+# Left out on purpose: JaRequests.KIND (テーブル拭きを手伝ってくださる -> ご本人が…, src/rewrite/requests.rs), and
+# 錠=viên for a counted tablet in ja -> vi (glossary.rs, from the Windows version; the app has it for Nepali only).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 android=$(cd "$here/../.." && pwd)
@@ -9,6 +10,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 java=$android/app/src/main/java
 cp -r "$android/app/src/main/resources/." "$work/"
+cp -r "$android/app/src/main/assets/jane/." "$work/jane/"
 javac -nowarn -encoding UTF-8 -d "$work" -sourcepath "$java" "$here/Parity.java" \
     $(find "$java/nie/translator/rtranslator/jane" -name '*.java')
 (cd "$here/.." && cargo build --release --locked --example parity)
@@ -27,7 +29,7 @@ compare() {
     fi
     echo "$(wc -l < "$1") lines"
     diff "$work/java.tsv" "$work/rust.tsv" > "$work/diff" || true
-    grep '^[<>]' "$work/diff" | grep -v 'phrvi.*[てで]くださ\(る\|った\)。\?	' >> "$work/left" || true
+    grep '^[<>]' "$work/diff" | grep -v '^. terms	ja	vi	.*錠' | grep -v 'phrvi.*[てで]くださ\(る\|った\)。\?	' >> "$work/left" || true
 }
 : > "$work/left"
 compare "$work/in.tsv"
@@ -35,7 +37,7 @@ compare "$work/in.tsv"
 # the dictionaries as a user may have changed them in the settings: a row changed, removed, added, a spelling of
 # another row, a pattern that cannot be read
 mkdir -p "$work/user/user_dict/overlay"
-row() { grep -v '^#' "$android/app/src/main/resources/jane/$1.tsv" | sed -n "$2p"; }
+row() { grep -v '^#' "$work/jane/$1.tsv" | sed -n "$2p"; }
 {
     printf '+%s\n' "$(row asr_care_fix 1 | cut -f1)	直した言葉"
     printf -- '-%s\n' "$(row asr_care_fix 2 | cut -f1)" "$(row asr_care_fix 40 | cut -f1)"
@@ -45,7 +47,22 @@ row() { grep -v '^#' "$android/app/src/main/resources/jane/$1.tsv" | sed -n "$2p
     printf '+%s	पानी	nước	-	-	-\n' "$(row hint_words 1 | cut -f1)"
     printf '+お茶|水|薬|利用者さん	चिया	trà	-	-	-\n+-	-	-	お水	पानी|औषधि	nước|thuốc\n'
 } > "$work/user/user_dict/overlay/hint_words.tsv"
-grep '^heard\|^own' "$work/in.tsv" > "$work/changed.tsv"
+{
+    printf -- '-%s\n' "$(row person_names 1 | cut -f1,2)" "$(grep '^vi	' "$work/jane/person_names.tsv" | head -1 | cut -f1,2)"
+    printf '+%s	ナオシタ\n' "$(row person_names 3 | cut -f1,2)"
+    printf '+ne	दाइ|काम	カム\n+ne-family	घर	ガル	word\n+vi	Ăn|Nước	アン\n+vi-family	Nhà	ニャー\n+vi-word	Nước uống	-\n'
+} > "$work/user/user_dict/overlay/person_names.tsv"
+for table in terms_builtin_ja_ne terms_builtin_ne_ja terms_builtin_ja_vi terms_extra_ne_ja phrases_builtin phrases_ja_vi; do
+    {
+        printf '+%s	पानी nước 水\n' "$(row $table 1 | cut -f1)"
+        printf -- '-%s\n' "$(row $table 2 | cut -f1)" "$(row $table 30 | cut -f1)"
+        case $table in
+            *_ne_ja) printf '+पानी	お湯\n+खान~	たべもの\n' ;;
+            *) printf '+お茶	चिया trà (note)\n+痛いです。	पानी nước\n' ;;
+        esac
+    } > "$work/user/user_dict/overlay/$table.tsv"
+done
+grep '^heard\|^own\|^terms\|^book' "$work/in.tsv" > "$work/changed.tsv"
 compare "$work/changed.tsv" "$work/user"
 cat "$work/left"
 [ ! -s "$work/left" ]

@@ -33,12 +33,23 @@ impl<T> InUse<T> {
 
 /// Reads a dictionary (its id in DictOverlay) from `text`, the whole file with the user's changes in it
 /// (DictOverlay.open), or the built-in one for None. False: this dictionary is not one the rules here read.
+///
+/// A `Glossary` and `ViPhrases` made before keep what they were made with: make them again.
 pub fn use_table(id: &str, text: Option<&str>) -> bool {
+    use crate::{glossary, phrases, rewrite::names};
+    let owned = |t: &str| t.to_string().into();
     match id {
         "asr_care_fix" => crate::heard::FIX.set(text.map(crate::heard::read_fix)),
         "hint_words" => {
             crate::rewrite::hints::WORD_LISTS.set(text.map(crate::rewrite::hints::read_words))
         }
+        "person_names" => names::IN_USE.set(text.map(names::read)),
+        "terms_builtin_ja_ne" => glossary::JA_NE.set(text.map(owned)),
+        "terms_builtin_ne_ja" => glossary::NE_JA.set(text.map(owned)),
+        "terms_builtin_ja_vi" => glossary::JA_VI.set(text.map(owned)),
+        "terms_extra_ne_ja" => glossary::EXTRA_NE_JA.set(text.map(owned)),
+        "phrases_builtin" => phrases::BOOK.set(text.map(phrases::read_book)),
+        "phrases_ja_vi" => phrases::BUILTIN_VI.set(text.map(owned)),
         _ => return false,
     }
     true
