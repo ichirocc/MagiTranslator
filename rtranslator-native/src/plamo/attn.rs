@@ -85,6 +85,70 @@ pub fn one_chunk_partial(q: &[f32], k: &[u16], v: &[u16], visible: &[bool], ic0:
 /// The tiled path (64 or more query rows), for one query row: KV in tiles of 64 cells, K.Q as a sequential f32
 /// fma chain over the head dimension, a tile softmax with ggml_v_expf summed in double per 4 lanes, and V
 /// accumulated as a sequential fma chain over the tile (simd_gemm).
+/// The keys and values of one key/value head as attend_tiled_f32 reads them: K widened and stored per tile of 64
+/// cells as [dim][cell] (the 64 dot products of a tile run side by side, each still its own sequential chain),
+/// V widened [cell][dim]. Made once per layer and shared by every query row and head of the group.
+pub fn tiles_for(k: &[u16], v: &[u16], n_kv: usize, d: usize) -> (Vec<f32>, Vec<f32>) {
+    const T: usize = 64;
+    let nt = n_kv.div_ceil(T);
+    let mut kt = vec![0f32; nt * d * T];
+    let mut row = vec![0f32; d];
+    for c in 0..n_kv {
+        f16_slice_to_f32(&k[c * d..(c + 1) * d], &mut row);
+        let (t, tk) = (c / T, c % T);
+        for i in 0..d { kt[(t * d + i) * T + tk] = row[i]; }
+    }
+    let mut vf = vec![0f32; n_kv * d];
+    f16_slice_to_f32(&v[..n_kv * d], &mut vf);
+    (kt, vf)
+}
+
+/// attend_tiled on tiles_for's keys and values: the same values, bit for bit (test tiled_f32_matches)
+pub fn attend_tiled_f32(q: &[f32], kt: &[f32], vf: &[f32], visible: &[bool], d: usize, scale: f32) -> Vec<f32> {
+    const T: usize = 64;
+    let n_kv = visible.len();
+    let mut acc = vec![0f32; d];
+    let (mut s_sum, mut m) = (0f32, f32::NEG_INFINITY);
+    let mut kq = [0f32; T];
+    let mut ic = 0;
+    while ic < n_kv {
+        let kv_tile = T.min(n_kv - ic);
+        if (0..kv_tile).all(|t| !visible[ic + t]) { ic += T; continue; }
+        let tile = &kt[(ic / T) * d * T..(ic / T + 1) * d * T];
+        let mut a = [0f32; T];
+        for i in 0..d {
+            let (qi, kr) = (q[i], &tile[i * T..(i + 1) * T]);
+            for tk in 0..T { a[tk] = qi.mul_add(kr[tk], a[tk]); }
+        }
+        for tk in 0..T {
+            kq[tk] = if tk >= kv_tile { f32::NEG_INFINITY } else { a[tk] * scale + if visible[ic + tk] { 0.0 } else { f32::NEG_INFINITY } };
+        }
+        let tile_max = kq.iter().fold(f32::NEG_INFINITY, |x, &y| x.max(y));
+        if tile_max == f32::NEG_INFINITY { ic += T; continue; }
+        let m_new = m.max(tile_max);
+        if m_new > m {
+            let ms = (m - m_new).exp();
+            for a in acc.iter_mut() { *a *= ms; }
+            s_sum *= ms;
+        }
+        m = m_new;
+        let mut sum = 0f64;
+        for c in kq.chunks_exact_mut(4) {
+            for x in c.iter_mut() { *x = super::act::v_expf(*x - m_new); }
+            sum += ((c[0] + c[1]) + (c[2] + c[3])) as f64;
+        }
+        s_sum = (s_sum as f64 + sum) as f32;
+        for tk in 0..kv_tile {
+            let (w, vr) = (kq[tk], &vf[(ic + tk) * d..(ic + tk + 1) * d]);
+            for i in 0..d { acc[i] = w.mul_add(vr[i], acc[i]); }
+        }
+        ic += T;
+    }
+    let inv = if s_sum == 0.0 { 0.0 } else { 1.0 / s_sum };
+    for a in acc.iter_mut() { *a *= inv; }
+    acc
+}
+
 pub fn attend_tiled(q: &[f32], k: &[u16], v: &[u16], visible: &[bool], d: usize, scale: f32) -> Vec<f32> {
     const T: usize = 64;
     let n_kv = visible.len();
@@ -130,4 +194,28 @@ pub fn attend_tiled(q: &[f32], k: &[u16], v: &[u16], visible: &[bool], d: usize,
     let inv = if s_sum == 0.0 { 0.0 } else { 1.0 / s_sum };
     for a in acc.iter_mut() { *a *= inv; }
     acc
+}
+
+#[cfg(test)]
+mod tiled_f32_tests {
+    use super::*;
+
+    #[test]
+    fn tiled_f32_matches() {
+        let mut seed = 0x1234_5678_9abc_def1u64;
+        let mut rnd = || { seed ^= seed << 13; seed ^= seed >> 7; seed ^= seed << 17; ((seed % 20001) as f32 - 10000.0) / 3000.0 };
+        let d = 128;
+        for n_kv in [64usize, 100, 256, 300] {
+            let k: Vec<u16> = (0..n_kv * d).map(|_| f32_to_f16(rnd())).collect();
+            let v: Vec<u16> = (0..n_kv * d).map(|_| f32_to_f16(rnd())).collect();
+            let (kt, vf) = tiles_for(&k, &v, n_kv, d);
+            for p in [0usize, 63, 64, 150, n_kv - 1] {
+                let q: Vec<f32> = (0..d).map(|_| rnd()).collect();
+                let vis: Vec<bool> = (0..n_kv).map(|c| c <= p && !(p - c >= 70 && n_kv == 300)).collect();
+                let want = attend_tiled(&q, &k, &v, &vis, d, 0.088);
+                let got = attend_tiled_f32(&q, &kt, &vf, &vis, d, 0.088);
+                assert!(want.iter().zip(&got).all(|(a, b)| a.to_bits() == b.to_bits()), "n_kv {n_kv} p {p}");
+            }
+        }
+    }
 }

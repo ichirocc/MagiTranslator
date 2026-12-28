@@ -2,7 +2,7 @@
 //! flash attention), reproducing the arm64 CPU arithmetic.
 
 use super::act::swiglu_mt;
-use super::attn::{attend_tiled, one_chunk_partial};
+use super::attn::{attend_tiled_f32, one_chunk_partial, tiles_for};
 use super::gguf::Gguf;
 use super::matmul::{matmul_rows, Weights};
 use super::quant::*;
@@ -125,6 +125,25 @@ impl KvCache {
     pub fn with_width(n_cells: usize, n_layer: usize, width: usize) -> KvCache {
         KvCache { cells: vec![None; n_cells], k: vec![vec![0; n_cells * width]; n_layer], v: vec![vec![0; n_cells * width]; n_layer], width }
     }
+    /// Writes one layer's key and value of `cell` (width values each, f32 -> f16 as forward_head stores them). The key
+    /// is the one after its norm and RoPE, as forward_head writes it.
+    pub fn put(&mut self, layer: usize, cell: usize, k: &[f32], v: &[f32]) {
+        let w = self.width;
+        for i in 0..w {
+            self.k[layer][cell * w + i] = f32_to_f16(k[i]);
+            self.v[layer][cell * w + i] = f32_to_f16(v[i]);
+        }
+    }
+
+    /// one layer's key and value of `cell`, as f32
+    pub fn get(&self, layer: usize, cell: usize) -> (Vec<f32>, Vec<f32>) {
+        let w = self.width;
+        ((0..w).map(|i| f16_to_f32(self.k[layer][cell * w + i])).collect(), (0..w).map(|i| f16_to_f32(self.v[layer][cell * w + i])).collect())
+    }
+
+    pub fn n_layer(&self) -> usize { self.k.len() }
+    pub fn width(&self) -> usize { self.width }
+
     /// get_n_kv: min(size, max(256, pad256(used_max_p1))).
     pub fn n_kv(&self) -> usize {
         let used = self.cells.iter().rposition(|c| c.is_some()).map_or(0, |i| i + 1);
@@ -352,8 +371,10 @@ impl Model {
             // one task per (token, head) row, spread over nth threads (rows are independent)
             // up to 4 (token, head) ranges per thread, taken in turn (uneven cores; rows are independent)
             let per = (nt * nh).div_ceil(4 * nth.max(1)).max(1);
+            // a prompt: each key/value head's keys and values widened (and K tiled) once for all its query rows
+            let wide: Vec<(Vec<f32>, Vec<f32>)> = if nt >= 64 { (0..nkv).map(|g| tiles_for(&kc[g], &vc[g], n_rows, HD)).collect() } else { Vec::new() };
             {
-                let (q, kc, vc, visible) = (&q, &kc, &vc, &visible);
+                let (q, kc, vc, visible, wide) = (&q, &kc, &vc, &visible, &wide);
                 crate::onnx::par::chunks(&mut att, per * HD, nth.max(1), |ci, chunk| {
                         for (j, o_row) in chunk.chunks_mut(HD).enumerate() {
                             let row = ci * per + j;
@@ -362,7 +383,8 @@ impl Model {
                             let visible = &visible[t];
                             let qr = &q[row * HD..(row + 1) * HD];
                             let o = if nt >= 64 {
-                                attend_tiled(qr, kc, vc, visible, HD, scale)
+                                let (kt, vf) = &wide[hh / group];
+                                attend_tiled_f32(qr, kt, vf, visible, HD, scale)
                             } else {
                                 let (mut a, s, _) = one_chunk_partial(qr, kc, vc, visible, 0, n_rows, HD, scale);
                         let inv = if s == 0.0 { 0.0 } else { 1.0 / s };
