@@ -3,7 +3,7 @@ name: plamo-speed
 on:
   push:
     branches: [claude/project-thread-kwiqya]
-    paths: [.github/workflows/plamo-speed.yml, rtranslator-native/src/plamo/**, rtranslator-native/examples/plamo_speed.rs]
+    paths: [.github/workflows/plamo-speed.yml, rtranslator-native/src/plamo/**, rtranslator-native/src/onnx/pool.rs, rtranslator-native/examples/plamo_speed.rs, rtranslator-native/examples/both_bench.rs]
   workflow_dispatch:
 jobs:
   arm:
@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build
         working-directory: rtranslator-native
-        run: cargo build --release --example plamo_speed --example plamo_handoff
+        run: cargo build --release --example plamo_speed --example plamo_handoff --example both_bench
       - name: PLaMo tests on ARM
         working-directory: rtranslator-native
         run: cargo test --release --lib "plamo::"
@@ -22,6 +22,11 @@ jobs:
       - name: KV hand-over (import_prefix) gives the same translations
         working-directory: rtranslator-native
         run: ./target/release/examples/plamo_handoff /tmp/plamo.gguf 4
+      - name: Hearing and translating at once, equal share against hearing first
+        run: |
+          curl -sSL -o p.zip https://github.com/ichirocc/ColabMagi/releases/download/parakeet-ja-v5/Parakeet_ja_v5.zip
+          mkdir model && unzip -q p.zip -d model
+          ./rtranslator-native/target/release/examples/both_bench "$(dirname "$(find model -name encoder.int8.onnx | head -1)")" /tmp/plamo.gguf 4 10
       - name: Speed, new prompt GEMM against the old one
         working-directory: rtranslator-native
         run: |

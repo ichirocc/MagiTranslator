@@ -308,7 +308,12 @@ impl Engine {
     }
 
     /// complete with the prompt given as token ids (a prompt tokenized elsewhere, as the TPU prefill's)
-    pub fn complete_ids(&mut self, slot: usize, toks: Vec<i32>, max_tokens: usize, stops: &[&str], mut on_text: Option<&mut dyn FnMut(&[u8])>, should_stop: Option<&dyn Fn() -> bool>) -> Option<Vec<u8>> {
+    pub fn complete_ids(&mut self, slot: usize, toks: Vec<i32>, max_tokens: usize, stops: &[&str], on_text: Option<&mut dyn FnMut(&[u8])>, should_stop: Option<&dyn Fn() -> bool>) -> Option<Vec<u8>> {
+        // beside a recognition the translation is the one that gives way (pool::set_hearing_first)
+        crate::onnx::pool::working_on(crate::onnx::pool::Work::Translation, || self.complete_ids_inner(slot, toks, max_tokens, stops, on_text, should_stop))
+    }
+
+    fn complete_ids_inner(&mut self, slot: usize, toks: Vec<i32>, max_tokens: usize, stops: &[&str], mut on_text: Option<&mut dyn FnMut(&[u8])>, should_stop: Option<&dyn Fn() -> bool>) -> Option<Vec<u8>> {
         if slot >= SLOTS { return None; }
         if toks.is_empty() || toks.len() + max_tokens > self.slot_ctx { return None; }
         let t0 = std::time::Instant::now();
