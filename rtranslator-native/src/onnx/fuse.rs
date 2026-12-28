@@ -490,7 +490,8 @@ fn chain_step(g: &Graph, ix: &Index, n: &Node, cur: &str) -> Option<(i64, Vec<St
 }
 
 /// A Cast to float, or a Mul / Add / Sub / Div / Relu on a float tensor, and the element-wise operators each the sole
-/// reader of the one before: one rt.ElementwiseChain node (at least two steps). The same arithmetic in the same order.
+/// reader of the one before: one rt.ElementwiseChain node (two steps or more, or one that takes an Expand in). The same
+/// arithmetic in the same order.
 fn fuse_elementwise_chain(g: &mut Graph) -> bool {
     let ix = index(g);
     for (si, s) in g.nodes.iter().enumerate() {
@@ -518,7 +519,9 @@ fn fuse_elementwise_chain(g: &mut Graph) -> bool {
             del.extend(e);
             cur = g.nodes[ci].outputs[0].clone();
         }
-        if steps.len() + cast < 2 || (cast == 1 && steps.is_empty()) { continue; }
+        // one step is worth it when it takes an Expand in (the mask Mul before a quantization: no tensor expanded)
+        let absorbed = steps.iter().any(|&c| c >= super::chain::EXPANDED);
+        if (steps.len() + cast < 2 && !absorbed) || (cast == 1 && steps.is_empty()) { continue; }
         let mut attrs = vec![("steps", Attr::Ints(steps))];
         if cast == 1 { attrs.push(("cast", Attr::Int(1))); }
         let last = *del.iter().filter(|&&d| g.nodes[d].outputs[0] == cur).next().unwrap();
