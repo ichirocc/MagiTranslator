@@ -21,9 +21,17 @@ cp -r "$android/app/src/main/assets/jane/." "$work/jar/jane/"
 (cd "$android" && python3 "$here/corpus.py" "$work/corpus.tsv")
 python3 "$here/edge.py" "$work/corpus.tsv" "$work/edge.tsv"
 cat "$work/corpus.tsv" "$work/edge.tsv" > "$work/in.tsv"
-adb push "$work/parity.jar" "$work/in.tsv" /data/local/tmp/ > /dev/null
-adb shell "cd /data/local/tmp && dalvikvm64 -Xmx3g -cp parity.jar nie.translator.rtranslator.jane.Parity in.tsv android.tsv"
-adb pull /data/local/tmp/android.tsv "$out/android.tsv" > /dev/null
+# in parts: the heap of a process started by app_process is the device's (576 MB on the emulator)
+split -l 100000 -d "$work/in.tsv" "$work/part."
+adb push "$work/parity.jar" /data/local/tmp/ > /dev/null
+: > "$out/android.tsv"
+for part in "$work"/part.*; do
+    adb push "$part" /data/local/tmp/in.tsv > /dev/null
+    adb shell "cd /data/local/tmp && CLASSPATH=parity.jar app_process /data/local/tmp nie.translator.rtranslator.jane.Parity in.tsv android.tsv" \
+        || { adb logcat -d | tail -60; exit 2; }
+    adb pull /data/local/tmp/android.tsv "$work/android.part" > /dev/null
+    cat "$work/android.part" >> "$out/android.tsv"
+done
 "$here/../target/release/examples/parity" "$work/in.tsv" "$out/rust.tsv" 2> /dev/null
 echo "$(wc -l < "$work/in.tsv") lines"
 diff "$out/android.tsv" "$out/rust.tsv" > "$out/diff.txt" || true
