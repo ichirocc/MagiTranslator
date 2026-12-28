@@ -319,6 +319,12 @@
 - 不採用: Parakeet の点 -0.25 で切る案（-0.53 で正しかった例がある、§32）。
 - 済み: 個人用アダプタのログ（magi.305）。
 
+## §285 GPU で聞き取りを測る（magi.569、PR 342）
+- 日本語の聞き取りスレッドが、今の聞き取りモデルの encoder と同じ形で重みが乱数の tflite を作った（gpu-encoder-speedtest-2、1,314,389,200 バイト、SHA-256 b5af1752…）。signature は enc10/enc20/enc30、入力は features [1, 100×秒, 80] と mask、出力は output_0。
+- 試す画面「GPU で聞き取りを測る」（`GpuEncoderBench`）。押すとダウンロードして SHA-256 を確かめ、no_backup の gpu_bench/ に置く（「ファイルを消す」まで残る）。LiteRT 2.5.0 の CompiledModel（GPU、FP16、プログラムのキャッシュあり）で 2 回開く（1 回目は作る、2 回目はキャッシュから）。全部 GPU か（isFullyAccelerated）、メモリ（RSS・VmHWM・graphics）、enc10 を 10 回と enc30 を 3 回、熱の余裕、同じ 10 秒での今の Parakeet の CPU encoder を測る。結果は画面、ログ（tag gpu_bench）、記録の画面に。
+- 依存に litert・litert-gpu 2.5.0（arm64 で約 10 MB）。ほかの所は使わない。
+- 未確認：実機。英語の同じ形のモデルでは、GPU 用に開くのに約 38 秒、メモリ最大 2.4 GB という前例がある。
+
 ## §283 Rust 化の最初の段：訳の規則の共通部品と、マイクを Rust で読む（magi.567、PR 335・336）
 - 利用者の方針（12-28 8:46「マルチスレッド並列処理前提ですべてを Rust で書き直します」、8:53 カード「画面は Kotlin の殻で残す」）。全体の案と順番は Claude Doc「スマホ版を Rust にする・AICore を使い切る：案」。
 - PR 335（パソコン版の担当）：`magi-text/` に訳の規則（書き換え・ヒント・数字・否定の確認・表）を Rust で。Java と同じ結果になる行 4,912 を試験に持つ。ワークフロー magi-text.yml は、Java の表と違うと警告する。アプリはまだ呼ばない（次の段で関数ごとの切り替えを付けて差し替える）。
