@@ -2115,26 +2115,18 @@ public class Recognizer extends NeuralNetworkApi {
             active = true;
             android.util.Log.i("queue", "recognition waited " + (SystemClock.elapsedRealtime() - w0) + " ms for the translation generating");
         }
-        parakeet.setNames(ParakeetJa.nameBoost(global) ? parakeetNames() : java.util.Collections.emptyList(),
-                ParakeetJa.nameBoost(global) ? AsrTerms.get() : java.util.Collections.<String>emptyList());
         long t0 = SystemClock.elapsedRealtime();
-        parakeetUsedAt = t0;
-        boolean pad = ParakeetJa.tailPad(global);
-        ParakeetJa.setCtcCheck(ParakeetJa.ctcCheck(global));   //magi.365
-        parakeet.setSoundTerms(ParakeetJa.soundTerms(global));
-        parakeet.setSentenceTerms(global);
-        parakeet.setMyWords(global);
-        //magi.401 (setting cpuThreadBudget): while recognition runs, the translation (also one already generating or one
-        //starting meanwhile) is capped to the other half of the performance cores, at its next forward pass; recognition
-        //itself takes half only when the translation is generating as it starts (alone it keeps every core)
-        boolean budget = nie.translator.rtranslator.tools.CpuSplit.budget();
-        boolean limit = budget && nie.translator.rtranslator.plamo.PlamoEngine.generating;
-        if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionStarts(limit);
+        //conversation mode: heard already while the recorder waited, and nobody spoke after it
+        long token = PhraseSplit.speculationToken(data.data);
+        ParakeetJa.Result ahead = aheadResult;
+        aheadResult = null;
         ParakeetJa.Result r;
-        try {
-            r = parakeet.transcribeTail(data.data, pad, ParakeetJa.validLength(global));
-        } finally {
-            if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionEnds();
+        if (ahead != null && token != 0 && token == aheadToken && aheadGen == data.gen) {
+            r = ahead;
+            android.util.Log.i("speculate", "conversation: the text heard ahead is used; " + PhraseSplit.countAhead(1));
+        } else {
+            if (ahead != null) android.util.Log.i("speculate", "conversation: heard again; " + PhraseSplit.countAhead(2));
+            r = transcribeJapanesePart(data.data);
         }
         if (r == null) return false;   //logged: Whisper recognises this part
         //magi.365 (setting parakeetCtcCheck): the CTC head's opinion. A second sentence the transducer stopped before is
@@ -3149,6 +3141,65 @@ public class Recognizer extends NeuralNetworkApi {
                 }
             }
         });
+    }
+
+    /** conversation mode: Parakeet's result for the Japanese part heard ahead, its token and generation (lock) */
+    private ParakeetJa.Result aheadResult;
+    private long aheadToken;
+    private int aheadGen;
+
+    /**
+     * Conversation mode (a Japanese language button; settings speculateAsr and endAtSentence): the part so far heard by
+     * Parakeet as soon as it went quiet. Run only with nothing else to recognise and while nobody spoke after it
+     * (current: the recorder's speechToken). recognizeWithParakeetNow uses the result when the part handed on carries the
+     * same token; nothing is answered from here, so the order of the answers does not change.
+     */
+    public void hearAhead(final float[] data, final long token, final java.util.function.LongSupplier current) {
+        if (parakeet == null || data == null || data.length == 0 || enqueueExecutor.isShutdown()) return;
+        if (handedIn.get() > 0) return;   //recordings wait: no room
+        final int gen = generation.get();
+        enqueue(() -> {
+            if (gen != generation.get() || handedIn.get() > 0 || current.getAsLong() != token) return;
+            synchronized (lock) {
+                if (parakeet == null) return;
+                long t0 = SystemClock.elapsedRealtime();
+                ParakeetJa.Result r = transcribeJapanesePart(data);
+                aheadResult = r;
+                aheadToken = token;
+                aheadGen = gen;
+                android.util.Log.i("speculate", "conversation: " + data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0] + " ms of audio in "
+                        + (SystemClock.elapsedRealtime() - t0) + " ms" + (r == null ? ", no result" : "") + "; " + PhraseSplit.countAhead(0));
+                HeardAheadListener heard = heardAheadListener;
+                if (heard != null && r != null && r.text != null && !r.text.isEmpty() && r.score >= ParakeetJa.FIRST_DUAL_MIN_SCORE
+                        && japaneseScript(r.text) && !PhraseSplit.isNoise(r.text, r.score)
+                        && !sparse(r.text, data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0])) {
+                    try { heard.onHeardAhead(r.text, token); } catch (RuntimeException ignored) { }
+                }
+            }
+        });
+    }
+
+    /** Parakeet over a Japanese part with the settings of recognizeWithParakeetNow (names, terms, thread budget) */
+    private ParakeetJa.Result transcribeJapanesePart(float[] audio) {
+        parakeet.setNames(ParakeetJa.nameBoost(global) ? parakeetNames() : java.util.Collections.emptyList(),
+                ParakeetJa.nameBoost(global) ? AsrTerms.get() : java.util.Collections.<String>emptyList());
+        parakeetUsedAt = SystemClock.elapsedRealtime();
+        boolean pad = ParakeetJa.tailPad(global);
+        ParakeetJa.setCtcCheck(ParakeetJa.ctcCheck(global));   //magi.365
+        parakeet.setSoundTerms(ParakeetJa.soundTerms(global));
+        parakeet.setSentenceTerms(global);
+        parakeet.setMyWords(global);
+        //magi.401 (setting cpuThreadBudget): while recognition runs, the translation (also one already generating or one
+        //starting meanwhile) is capped to the other half of the performance cores, at its next forward pass; recognition
+        //itself takes half only when the translation is generating as it starts (alone it keeps every core)
+        boolean budget = nie.translator.rtranslator.tools.CpuSplit.budget();
+        boolean limit = budget && nie.translator.rtranslator.plamo.PlamoEngine.generating;
+        if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionStarts(limit);
+        try {
+            return parakeet.transcribeTail(audio, pad, ParakeetJa.validLength(global));
+        } finally {
+            if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionEnds();
+        }
     }
 
     private boolean parakeetFirstInDual(DataContainer d) {

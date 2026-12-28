@@ -717,6 +717,8 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 Recorder r = mVoiceRecorder;
                 if (isMicAutomatic && speechRecognizer != null && r != null)
                     speechRecognizer.speculate(data, token, r::voiceToken, firstLanguage.getCode(), secondLanguage.getCode());
+                else if (!isMicAutomatic && speechRecognizer != null && r != null && hearsJapaneseNow() && screenIsOn())
+                    speechRecognizer.hearAhead(data, token, r::speechToken);   //conversation mode: a Japanese button
             }
 
             @Override
@@ -1454,6 +1456,19 @@ public class WalkieTalkieService extends VoiceTranslationService {
         return isMetaText(text) ? null : text;
     }
 
+    /** a language button records Japanese now (conversation mode) */
+    private boolean hearsJapaneseNow() {
+        CustomLocale a = firstLanguage, b = secondLanguage;
+        return (manualRecognizingFirstLanguage && a != null && "ja".equals(a.getLanguage()))
+                || (manualRecognizingSecondLanguage && b != null && "ja".equals(b.getLanguage()));
+    }
+
+    /** nothing is heard ahead while the screen is off (battery; hearing what was said comes first then) */
+    private boolean screenIsOn() {
+        android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+        return pm == null || pm.isInteractive();
+    }
+
     /**
      * Recogniser thread (setting speculateAsr): Japanese heard by Parakeet while the recorder still waits for the end
      * of the speech. Shown in the listening row as not confirmed (setting instantRowText), only while that voice is
@@ -1461,14 +1476,14 @@ public class WalkieTalkieService extends VoiceTranslationService {
      */
     private void instantHeardAhead(final String text, final long token) {
         Recorder listening = mVoiceRecorder;
-        if (listening != null && isMicAutomatic && listening.endsAtSentence()
+        if (listening != null && (isMicAutomatic || listening.speechToken() == token) && listening.endsAtSentence()
                 && nie.translator.rtranslator.jane.SentenceEnd.complete(text, "ja")) listening.endAfterSentence(token);
         if (text == null || text.trim().isEmpty() || !instantRowEnabled()
                 || !androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean(KEY_INSTANT_ROW_TEXT, true)) return;
         mainHandler.post(() -> {
             Recorder r = mVoiceRecorder;
             CustomLocale a = firstLanguage, b = secondLanguage;
-            if (r == null || r.voiceToken() != token || a == null || b == null) return;   //voice came after it, or it ended
+            if (r == null || (r.voiceToken() != token && r.speechToken() != token) || a == null || b == null) return;   //voice came after it, or it ended
             long id = instantRow.id();
             if (id == 0 || !instantRow.provisionalText(instantNow())) return;
             boolean jaFirst = "ja".equals(a.getLanguage());
