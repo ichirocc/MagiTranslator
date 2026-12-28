@@ -38,6 +38,10 @@ public final class JaIdioms {
 
     public static String rewrite(String ja) {
         if (ja == null || ja.isEmpty()) return ja;
+        return MagiText.pick("idioms", () -> rewriteJava(ja), ja);
+    }
+
+    private static String rewriteJava(String ja) {
         String t = ja;
         for (int i = 0; i < FROM.length; i++) t = FROM[i].matcher(t).replaceAll(TO[i]);
         StringBuilder out = new StringBuilder();
@@ -79,8 +83,10 @@ public final class JaIdioms {
 
     private static final Pattern HI_STRONG = Patterns.of("(?<![\\u0900-\\u0963\\u0966-\\u097F])(हैं|नहीं|अपने|क्या|मैं|हूँ)(?![\\u0900-\\u0963\\u0966-\\u097F])");
 
-    public static String hindiToNe(String ne) {
-        if (ne == null || NE_COPULA.matcher(ne).find() || !HI_STRONG.matcher(ne).find()) return ne;
+    public static String hindiToNe(String ne) { return ne == null ? null : MagiText.pick("hindi", () -> hindiToNeJava(ne), ne); }
+
+    private static String hindiToNeJava(String ne) {
+        if (NE_COPULA.matcher(ne).find() || !HI_STRONG.matcher(ne).find()) return ne;
         String t = ne;
         for (int i = 0; i < HI.length; i++) t = HI[i].matcher(t).replaceAll(NE[i]);
         return t;
@@ -98,8 +104,12 @@ public final class JaIdioms {
     }
 
     public static String neParticles(String ja, String ne) {
-        ne = neHonorific(ja, ne);
-        if (ja == null || ne == null || ne.isEmpty()) return ne;
+        return ja == null || ne == null ? ne : MagiText.pick("particles", () -> neParticlesJava(ja, ne), ja, ne);
+    }
+
+    private static String neParticlesJava(String ja, String text) {
+        String ne = neHonorific(ja, text);
+        if (ne.isEmpty()) return ne;
         List<String> js = nonEmpty(JA_SENT.split(ja.trim())), ns = nonEmpty(NE_SENT.split(ne.trim()));
         if (js.size() != ns.size() || js.isEmpty()) return ne;
         StringBuilder out = new StringBuilder();

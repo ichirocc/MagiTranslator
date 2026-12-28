@@ -47,6 +47,23 @@ fn issues(found: Vec<crate::check::Issue>) -> String {
     found.into_iter().map(line).collect()
 }
 
+/// The issues NumberRepair reads: "lost" or "added", "1" for a hard one, the number
+fn number_issues(a: &[&str]) -> Option<Vec<crate::check::Issue>> {
+    use crate::check::{Issue, Kind};
+    let (issues, []) = a.as_chunks::<3>() else {
+        return None;
+    };
+    let issue = |i: &[&str; 3]| Issue {
+        kind: match i[0] {
+            "lost" => Kind::NUMBER_LOST,
+            _ => Kind::NUMBER_ADDED,
+        },
+        hard: i[1] == "1",
+        detail: Some(i[2].to_string()),
+    };
+    Some(issues.iter().map(issue).collect())
+}
+
 /// The output of `kind` for the fields `a`, as Parity.java writes it; None for a kind it does not know or too
 /// few fields.
 pub fn run(kind: &str, a: &[&str]) -> Option<String> {
@@ -170,6 +187,25 @@ pub fn run(kind: &str, a: &[&str]) -> Option<String> {
         // JaTone.fit: the Japanese, what it was translated from, in which language
         "tone" => crate::post::ja_tone::fit(f(1)?, f(2)?, f(0)?),
         "declines" => crate::prep::declines(f(0)?),
+        // JaAnswer.clarify: the question, the answer
+        "clarify" => crate::prep::clarify(f(0)?, f(1)?),
+        "idioms" => crate::prep::rewrite(f(0)?),
+        "hindi" => crate::prep::hindi_to_ne(f(0)?),
+        // JaIdioms.neParticles: the Japanese, the Nepali
+        "particles" => crate::prep::ne_particles(f(0)?, f(1)?),
+        "deliberative" => crate::prep::deliberative(f(0)?),
+        "not_without" => requests::not_without(f(0)?),
+        // NumberRepair.repair: the Nepali, "1" for small numbers too, then the numbers lost and added
+        "zeros" => {
+            let out = crate::check::zeros::replaced(f(0)?, &number_issues(&a[2..])?, f(1)? == "1");
+            out.unwrap_or("-".to_string())
+        }
+        // QualityScorer.chrF, score: the bits of the double
+        "chrf" => format!("{:x}", crate::quality::chrf(f(0)?, f(1)?).to_bits()),
+        "score" => {
+            let s = crate::quality::score(f(0)?, f(1)?, f(2)?, a.get(3..)?);
+            format!("{:x}", s.to_bits())
+        }
         _ => return None,
     })
 }

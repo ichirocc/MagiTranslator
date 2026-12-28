@@ -433,7 +433,7 @@ public final class PlamoTranslator {
                 return remember(out, t, phraseResult(t, out, "ja"));
             }
         }
-        q = NeQuotes.mark(SourceWords.ne(NeRequests.rewrite(deliberative(q))));   //खोलिदिनु पर्‍यो = 開けてください: read as something past; सिद्धियो = सकियो
+        q = NeQuotes.mark(SourceWords.neInput(deliberative(q)));   //खोलिदिनु पर्‍यो = 開けてください: read as something past; सिद्धियो = सकियो
         List<Glossary.Term> terms = terms("ne", q);   //पर्सि = あさって, आधा चक्की = 半錠
         JaNeTranslator.Candidate best = run("ne", "ja", q, terms);
         if (firstPersonPastWithoutSubject(q) && tenseLost(q, best.output)) best = withSubject(q, terms, best);
@@ -536,6 +536,10 @@ public final class PlamoTranslator {
      */
     static String deliberative(String ne) {
         if (ne == null || ne.length() > 80) return ne;
+        return MagiText.pick("deliberative", () -> deliberativeJava(ne), ne);
+    }
+
+    private static String deliberativeJava(String ne) {
         java.util.regex.Matcher m = NE_DELIBERATIVE.matcher(ne);
         if (!m.find() || !NE_QUESTION_WORD.matcher(ne).find() || NE_SECOND_PERSON.matcher(ne).find()) return ne;
         return ne.substring(0, m.start(1)) + "नुपर्छ" + ne.substring(m.end(1));

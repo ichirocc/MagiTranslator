@@ -16,6 +16,7 @@ pub mod parity;
 pub mod phrases;
 pub mod post;
 pub mod prep;
+pub mod quality;
 pub mod replace;
 pub mod retry;
 pub mod rewrite;
