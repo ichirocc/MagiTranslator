@@ -166,11 +166,11 @@ impl Glossary {
     }
 
     pub fn terms_ja_ne(&self, ja: &str) -> Vec<Term> {
-        with_tablet_counter(terms_ja(&self.ja_ne, ja), ja, "गोली")
+        with_tablet_counter(terms_ja(&self.ja_ne, ja, is_compound_suffix), ja, "गोली")
     }
 
     pub fn terms_ja_vi(&self, ja: &str) -> Vec<Term> {
-        with_tablet_counter(terms_ja(&self.ja_vi, ja), ja, "viên")
+        with_tablet_counter(terms_ja(&self.ja_vi, ja, |_| false), ja, "viên")
     }
 
     pub fn terms_ne_ja(&self, ne: &str) -> Vec<Term> {
@@ -255,7 +255,9 @@ fn inside_compound_only(k: &[char], ja: &[char], work: &[char]) -> bool {
     })
 }
 
-fn terms_ja(list: &[Entry], ja: &str) -> Vec<Term> {
+/// `not_before`: a term is not taken in front of such a character (ネパール in ネパール語); in Vietnamese 長野県 is the
+/// hint of 長野県産 too, as in the app.
+fn terms_ja(list: &[Entry], ja: &str, not_before: fn(char) -> bool) -> Vec<Term> {
     let mut out = Vec::new();
     let mut at = Vec::new();
     if ja.is_empty() || list.is_empty() {
@@ -272,7 +274,7 @@ fn terms_ja(list: &[Entry], ja: &str) -> Vec<Term> {
         let mut pos = 0;
         while let Some(p) = find_from(&work, k, pos) {
             let end = p + k.len();
-            if end < work.len() && is_compound_suffix(work[end]) {
+            if end < work.len() && not_before(work[end]) {
                 pos = p + 1;
                 continue;
             }
@@ -406,6 +408,17 @@ mod tests {
 
     fn has(v: &[Term], s: &str, t: &str) -> bool {
         v.iter().any(|x| x.source == s && x.target == t)
+    }
+
+    #[test]
+    fn a_place_before_its_product_in_vietnamese() {
+        let mut g = Glossary::default();
+        g.load_builtin();
+        assert_eq!(g.terms_ja_vi("長野県産のりんご")[0].source, "長野県");
+        assert!(g
+            .terms_ja_ne("長野県産")
+            .iter()
+            .all(|t| t.source != "長野県"));
     }
 
     #[test]
