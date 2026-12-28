@@ -1032,6 +1032,9 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         }
     }
 
+    /** characters of the log shown in the dialog (the newest) */
+    private static final int LOG_SHOWN = 30000;
+
     private void showLogDialog() {
         final android.content.Context ctx = requireContext().getApplicationContext();
         new Thread(() -> {
@@ -1041,7 +1044,9 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             act.runOnUiThread(() -> {
                 if (!isAdded()) return;
                 android.widget.TextView tv = new android.widget.TextView(requireContext());
-                tv.setText(log);
+                //BUG-36: laying out the whole log (about 400,000 characters) held the main thread about 1 s (device
+                //magi.581: "Skipped 62 frames" twice). The screen shows the end; copy and share are unchanged
+                tv.setText(log.length() > LOG_SHOWN ? getString(R.string.log_tail_note) + "\n" + log.substring(log.indexOf('\n', log.length() - LOG_SHOWN) + 1) : log);
                 tv.setTextIsSelectable(true);
                 tv.setTypeface(android.graphics.Typeface.MONOSPACE);
                 tv.setTextSize(11);

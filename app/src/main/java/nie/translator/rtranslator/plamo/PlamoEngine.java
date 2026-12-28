@@ -150,9 +150,14 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         //this call (device magi.208: promptMs 220 alone, 648 with recognition overlapping at 6 threads)
         java.util.function.BooleanSupplier busy = contention;
         //magi.401 (setting cpuThreadBudget): half of the threads instead (recognition takes the other half)
-        int want = busy != null && busy.getAsBoolean() ? (threadBudget ? Math.max(2, threads / 2) : Math.max(2, threads - 2)) : threads;
+        boolean beside = busy != null && busy.getAsBoolean();
+        //with the budget the Rust engine reads the cap before every forward pass (setThreadCap, set while recognition
+        //runs and cleared when it ends), so the call keeps its threads: fixed at the start, a call begun 1.1 s before
+        //recognition ended wrote 1.5 s more on 3 threads (device log magi.581, 51 ms a token instead of 32)
+        boolean capped = threadBudget && nie.translator.rtranslator.tools.NativeLibs.isRust();
+        int want = beside && !capped ? (threadBudget ? Math.max(2, threads / 2) : Math.max(2, threads - 2)) : threads;
         if (want != threadsNow) { nativeSetThreads(handle, want); threadsNow = want; }
-        if (want != threads) contended = true;
+        if (beside) contended = true;
     }
 
     private boolean exactReads;
