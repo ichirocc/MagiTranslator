@@ -105,8 +105,10 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/downloader/ModelSources.java \
             app/src/test/java/nie/translator/rtranslator/downloader/ModelSourcesTest.java \
             app/src/main/java/nie/translator/rtranslator/downloader/ModelStore.java \
+            app/src/main/java/nie/translator/rtranslator/downloader/ParallelDownload.java \
             app/src/main/java/nie/translator/rtranslator/downloader/ManifestSignature.java \
             app/src/test/java/nie/translator/rtranslator/downloader/ModelStoreTest.java \
+            app/src/test/java/nie/translator/rtranslator/downloader/ParallelDownloadTest.java \
             app/src/main/java/nie/translator/rtranslator/plamo/*.java \
             app/src/test/java/nie/translator/rtranslator/plamo/PlamoTest.java \
             app/src/test/java/nie/translator/rtranslator/plamo/PersonalModelCryptoTest.java \
@@ -152,8 +154,8 @@ jobs:
           # the microphone's ring, a sentence said twice, the context words: what the Rust conversation flow must match
           # (AudioRingTest and RepeatCollapseTest are JUnit 4: the two jars from Maven Central, checked by hash)
           mkdir -p /tmp/junit /tmp/jtvo && (cd /tmp/junit \
-            && curl -sSfLO https://repo1.maven.org/maven2/junit/junit/4.13.2/junit-4.13.2.jar \
-            && curl -sSfLO https://repo1.maven.org/maven2/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar \
+            && curl -sSfLO --retry 5 https://repo1.maven.org/maven2/junit/junit/4.13.2/junit-4.13.2.jar \
+            && curl -sSfLO --retry 5 https://repo1.maven.org/maven2/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar \
             && printf '%s\n' '8e495b634469d64fb8acfa3495a065cbacc8a0fff55ce1e31007be4c16dc57d3  junit-4.13.2.jar' \
                              '66fdef91e9739348df7a096aa384a5685f4e875584cce89386a7a47251c4d8e9  hamcrest-core-1.3.jar' | sha256sum -c -)
           V=nie/translator/rtranslator/voice_translation/neural_networks/voice
@@ -377,6 +379,7 @@ jobs:
           java -cp /tmp/jt nie.translator.rtranslator.downloader.ZipSafetyTest
           java -cp /tmp/jt nie.translator.rtranslator.downloader.ModelSourcesTest   # pinned model hashes, no upstream URL
           java -cp /tmp/jt nie.translator.rtranslator.downloader.ModelStoreTest     # atomic install, rollback, manifest signature
+          java -cp /tmp/jt nie.translator.rtranslator.downloader.ParallelDownloadTest   # several connections: broken, stopped, resumed, cancelled
           python3 -I tools/eval/test_metrics.py   # eval metrics must stay in sync with the Java validator
           python3 -I tools/eval/test_eval_dataset.py   # eval dataset tools (build_candidates, review_sheet, run_eval extensions)
           python3 -I tools/llama/finetune/test_build_data.py   # training histories must not leak held-out dev examples

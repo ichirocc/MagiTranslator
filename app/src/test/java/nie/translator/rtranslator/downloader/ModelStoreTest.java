@@ -154,13 +154,15 @@ public class ModelStoreTest {
         write(new File(new File(del, ModelStore.PREVIOUS_DIR), m), "rollback copy");
         write(ModelStore.stagingFile(dd, m), "partial");
         write(new File(ModelStore.stagingDir(dd), m + ".temp"), "prdownloader temp");
+        write(new File(ModelStore.stagingDir(dd), m + ".part"), "pieces");
+        write(new File(ModelStore.stagingDir(dd), m + ".pieces"), "marks");
         write(new File(del, "Other.onnx"), "another model");
         write(new File(new File(del, ModelStore.PREVIOUS_DIR), "Other.onnx"), "its rollback");
         ModelStore.recordFailure(dd, m, "0123");
         long freed = ModelStore.deleteAll(dd, m);
-        check(freed == "active".length() + "rollback copy".length() + "partial".length() + "prdownloader temp".length(), "deleteAll: bytes freed " + freed);
+        check(freed == "active".length() + "rollback copy".length() + "partial".length() + "prdownloader temp".length() + "pieces".length() + "marks".length(), "deleteAll: bytes freed " + freed);
         check(!new File(del, m).exists() && !new File(new File(del, ModelStore.PREVIOUS_DIR), m).exists()
-                && !ModelStore.stagingFile(dd, m).exists() && !new File(ModelStore.stagingDir(dd), m + ".temp").exists(), "deleteAll: active, rollback and partial files gone");
+                && !ModelStore.stagingFile(dd, m).exists() && ModelStore.stagingDir(dd).list().length == 0, "deleteAll: active, rollback and partial files gone");
         check(new File(del, "Other.onnx").exists() && new File(new File(del, ModelStore.PREVIOUS_DIR), "Other.onnx").exists(), "deleteAll: other models untouched");
         check(ModelStore.isFailed(dd, m, "0123"), "deleteAll: failure record kept (a refused revision stays refused)");
         check(ModelStore.deleteAll(dd, m) == 0, "deleteAll again: nothing left, 0 bytes");

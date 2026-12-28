@@ -200,7 +200,7 @@ final class SpeedBenchDialog implements DefaultLifecycleObserver {
         String result = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(new Date()) + "  " + CrashLog.version(global)
                 + "\n" + android.os.Build.MODEL + "  使うコア " + cores + "  熱 " + heat + " → " + heat() + "\n\n" + tables
                 + "目安は、いちばん速い数との差が 3% までの、いちばん少ないスレッドの数です。\n"
-                + "聞き取りの数は「計算スレッド数」で変えられます。翻訳の数は自動で、変える設定はまだありません。";
+                + "スレッドの数は、聞き取りも翻訳もアプリが自動で決めます。";
         for (String line : result.split("\n")) if (!line.isEmpty()) Log.i(SpeedBench.TAG, line);
         CrashLog.keepSpeedResult(global, result);
         return result;

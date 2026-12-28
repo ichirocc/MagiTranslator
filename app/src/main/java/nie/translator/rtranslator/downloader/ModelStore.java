@@ -16,7 +16,7 @@ import java.util.List;
  * Layout inside a model destination directory {@code dir}:
  * <pre>
  *   dir/&lt;name&gt;              the active file (only ever a fully verified one)
- *   dir/.staging/&lt;name&gt;     download target; PRDownloader writes here (itself via &lt;name&gt;.temp)
+ *   dir/.staging/&lt;name&gt;     download target; ParallelDownload writes here (&lt;name&gt;.part, .pieces)
  *   dir/.previous/&lt;name&gt;    the file that was active before the last install (rollback), if disk allowed
  *   dir/.failed.tsv          name \t sha256 of every file that failed verification or was rolled back
  * </pre>
@@ -131,14 +131,15 @@ public final class ModelStore {
 
     /**
      * Deletes everything kept for {@code name} in {@code dir}: the active file, its rollback copy in
-     * .previous/ and a partial download in .staging/ (also PRDownloader's &lt;name&gt;.temp). The failure
+     * .previous/ and a partial download in .staging/ (also PRDownloader's &lt;name&gt;.temp and the pieces of ParallelDownload). The failure
      * record stays (a revision refused once is not taken again). Returns the bytes freed.
      */
     public static long deleteAll(String dir, String name) {
         long freed = 0;
         File staging = stagingDir(dir);
         for (File f : new File[]{new File(dir, name), new File(new File(dir, PREVIOUS_DIR), name),
-                new File(staging, name), new File(staging, name + ".temp")}) {
+                new File(staging, name), new File(staging, name + ".temp"),
+                new File(staging, name + ParallelDownload.PART), new File(staging, name + ParallelDownload.PIECES)}) {
             long size = f.isFile() ? f.length() : 0;
             if (f.isFile() && f.delete()) freed += size;
         }
