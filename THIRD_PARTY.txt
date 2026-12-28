@@ -42,6 +42,14 @@ Rust (rtranslator-native)
   log, Copyright (c) 2014 The Rust Project Developers
   memchr, Copyright (c) 2015 Andrew Gallant
   thiserror, David Tolnay
+  magi-text, this repository (訳の前後の規則 / the text rules, shared with the Windows version)
+  aho-corasick, Copyright (c) 2015 Andrew Gallant
+  bit-set, bit-vec, Copyright (c) 2015 Alexis Beingessner
+  fancy-regex, Copyright 2016 Raph Levien and Robin Stocker
+  regex-automata, regex-syntax, Copyright (c) 2014 The Rust Project Developers and Andrew Gallant
+  tinyvec, Copyright (c) 2019 Lokathor
+  unicode-normalization, Copyright (c) 2015 kwantam and Manish Goregaokar; its tables are Unicode data
+  (Unicode License v3, Copyright (c) 1991-2025 Unicode, Inc.: https://www.unicode.org/license.txt)
   Rust standard library, The Rust Project Developers (MIT / Apache License 2.0)
   作るときだけ使い、アプリには入らないもの / used to build it only: jni-sys-macros, proc-macro2, quote, same-file, syn,
   thiserror-impl, unicode-ident, walkdir (MIT)

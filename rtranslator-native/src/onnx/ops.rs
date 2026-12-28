@@ -168,7 +168,6 @@ fn binary_f32_fast(op: &str, a: &Tensor, b: &Tensor, shape: &[usize]) -> Option<
         ts.len() <= shape.len() && ts == &shape[shape.len() - ts.len()..]
     };
     let (xa, ya) = (x.len(), y.len());
-    if !((xa == n || (suffix(a) && xa > 0)) && (ya == n || (suffix(b) && ya > 0))) { return None; }
     let f: fn(f32, f32) -> f32 = match op {
         "Add" => |p, q| p + q,
         "Sub" => |p, q| p - q,
@@ -176,6 +175,9 @@ fn binary_f32_fast(op: &str, a: &Tensor, b: &Tensor, shape: &[usize]) -> Option<
         "Div" => |p, q| p / q,
         _ => return None,
     };
+    if !((xa == n || (suffix(a) && xa > 0)) && (ya == n || (suffix(b) && ya > 0))) {
+        return binary_f32_blocks(f, x, y, &a.shape, &b.shape, shape);
+    }
     let mut out = vec![0f32; n];
     // magi.313: the repeating side's position wraps instead of a division per element (same values)
     super::par::for_rows(&mut out, 4096, |r, row| {
@@ -187,6 +189,39 @@ fn binary_f32_fast(op: &str, a: &Tensor, b: &Tensor, shape: &[usize]) -> Option<
             if i == xa { i = 0; }
             j += 1;
             if j == ya { j = 0; }
+        }
+    });
+    Some(out)
+}
+
+/// How a side of a broadcast is read when its own dimensions are one block of the output's, 1 elsewhere
+/// ([c, 1, 1] against [n, c, h, w]): element i of the output reads (i / inner) % period. None for other forms.
+fn block_reading(side: &[usize], shape: &[usize]) -> Option<(usize, usize)> {
+    let off = shape.len().checked_sub(side.len())?;
+    let dim = |i: usize| if i >= off { side[i - off] } else { 1 };
+    let full: Vec<usize> = (0..shape.len()).filter(|&i| dim(i) != 1).collect();
+    let (Some(&lo), Some(&hi)) = (full.first(), full.last()) else { return Some((1, 1)) };
+    if (lo..=hi).any(|i| dim(i) != shape[i]) { return None; }
+    Some((shape[hi + 1..].iter().product(), shape[lo..=hi].iter().product()))
+}
+
+/// f32 binary op where each side is the output's shape with some leading and trailing dimensions set to 1 (a
+/// convolution's bias [1, c, 1, 1] added to [1, c, h, w]): in parallel, without index tables, the same values.
+fn binary_f32_blocks(f: fn(f32, f32) -> f32, x: &[f32], y: &[f32], sa: &[usize], sb: &[usize], shape: &[usize]) -> Option<Vec<f32>> {
+    let ((ia, pa), (ib, pb)) = (block_reading(sa, shape)?, block_reading(sb, shape)?);
+    if ia * pa == 0 || ib * pb == 0 || x.len() != pa || y.len() != pb { return None; }
+    let n: usize = shape.iter().product();
+    let mut out = vec![0f32; n];
+    super::par::for_rows(&mut out, 4096, |r, row| {
+        let o = r * 4096;
+        // position within the block (step) and the block read, advanced instead of divided per element
+        let (mut sa, mut ja, mut sb, mut jb) = (o % ia, (o / ia) % pa, o % ib, (o / ib) % pb);
+        for v in row.iter_mut() {
+            *v = f(x[ja], y[jb]);
+            sa += 1;
+            if sa == ia { sa = 0; ja += 1; if ja == pa { ja = 0; } }
+            sb += 1;
+            if sb == ib { sb = 0; jb += 1; if jb == pb { jb = 0; } }
         }
     });
     Some(out)
@@ -418,6 +453,14 @@ fn cast(node: &Node, ins: &[Option<&Tensor>]) -> R {
     use super::model::dtype::*;
     let a = get(ins, 0)?;
     let to = node.attr_i("to", 0) as i32;
+    // the common casts of a model's arithmetic, element by element in parallel (an integer convolution's sums
+    // to float: i32 -> f32 rounds as i32 -> f64 -> f32 does, the f64 holding every i32 exactly)
+    match (to, &a.data) {
+        (FLOAT, Data::I32(v)) => return Ok(vec![Tensor::f32(a.shape.clone(), super::par::map_from(v, |x| x as f32))]),
+        (FLOAT, Data::I64(v)) => return Ok(vec![Tensor::f32(a.shape.clone(), super::par::map_from(v, |x| x as f32))]),
+        (FLOAT, Data::F32(v)) => return Ok(vec![Tensor::f32(a.shape.clone(), v.clone())]),
+        _ => {}
+    }
     let f: Vec<f64> = match &a.data {
         Data::F32(v) => v.iter().map(|&x| x as f64).collect(),
         Data::Bool(v) => v.iter().map(|&x| x as u8 as f64).collect(),
@@ -1858,5 +1901,48 @@ mod gelu_tests {
             let both_nan = f32::from_bits(g).is_nan() && f32::from_bits(*w).is_nan();
             assert!(g == *w || both_nan, "{i}: {g:08x} != {w:08x}");
         }
+    }
+}
+
+#[cfg(test)]
+mod elementwise_tests {
+    use super::super::model::Node;
+    use super::super::tensor::{broadcast_index, broadcast_shape, Tensor};
+
+    fn node(op: &str) -> Node {
+        Node { name: op.into(), op_type: op.into(), domain: String::new(), inputs: vec![], outputs: vec![], attrs: Default::default(), const_inputs: vec![] }
+    }
+
+    fn values(shape: &[usize], seed: u32) -> Tensor {
+        let n: usize = shape.iter().product();
+        Tensor::f32(shape.to_vec(), (0..n).map(|i| ((i as u32).wrapping_mul(2654435761).wrapping_add(seed) % 2001) as f32 / 97.0 - 10.0).collect())
+    }
+
+    /// the block broadcast gives the values of the index-table form, in parallel and over several rows of 4096
+    #[test]
+    fn block_broadcast_matches_index_tables() {
+        for (sa, sb) in [(vec![1, 7, 501, 40], vec![1, 7, 1, 1]), (vec![2, 3, 5000], vec![3, 1]), (vec![1, 1, 1], vec![4, 9000]), (vec![3, 1, 6000], vec![1, 2, 1])] {
+            let (a, b) = (values(&sa, 1), values(&sb, 2));
+            let shape = broadcast_shape(&sa, &sb).unwrap();
+            let (ia, ib) = (broadcast_index(&sa, &shape), broadcast_index(&sb, &shape));
+            for op in ["Add", "Sub", "Mul", "Div"] {
+                let got = super::binary_arith(&node(op), &[Some(&a), Some(&b)]).unwrap().remove(0);
+                let (x, y) = (a.as_f32().unwrap(), b.as_f32().unwrap());
+                let want: Vec<f32> = ia.iter().zip(&ib).map(|(&i, &j)| match op { "Add" => x[i] + y[j], "Sub" => x[i] - y[j], "Mul" => x[i] * y[j], _ => x[i] / y[j] }).collect();
+                assert_eq!(got.shape, shape);
+                assert!(got.as_f32().unwrap().iter().zip(&want).all(|(p, q)| p.to_bits() == q.to_bits()), "{op} {sa:?} {sb:?}");
+            }
+        }
+    }
+
+    /// i32 -> f32 directly rounds as through f64
+    #[test]
+    fn cast_int32_to_float_as_through_f64() {
+        let v: Vec<i32> = (0..40000).map(|i| (i as i32).wrapping_mul(1_000_003) ^ (i << 7)).chain([i32::MAX, i32::MIN, 16_777_217, -16_777_217]).collect();
+        let t = Tensor { shape: vec![v.len()], data: super::Data::I32(v.clone()) };
+        let mut n = node("Cast");
+        n.attrs.insert("to".into(), super::super::model::Attr::Int(super::super::model::dtype::FLOAT as i64));
+        let got = super::cast(&n, &[Some(&t)]).unwrap().remove(0);
+        assert!(got.as_f32().unwrap().iter().zip(&v).all(|(&p, &q)| p.to_bits() == (q as f64 as f32).to_bits()));
     }
 }

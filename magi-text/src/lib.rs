@@ -9,6 +9,7 @@ pub mod glossary;
 pub mod heard;
 mod in_use;
 pub mod neg_request;
+pub mod parity;
 pub mod phrases;
 pub mod post;
 pub mod prep;

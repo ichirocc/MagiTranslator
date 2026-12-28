@@ -231,7 +231,9 @@ public final class NeNumberNormalizer {
     }
 
     /** Never throws: on any failure the text comes back as it was. */
-    public static String normalize(String text) {
+    public static String normalize(String text) { return MagiText.pick("nenum", () -> normalizeJava(text), text); }
+
+    private static String normalizeJava(String text) {
         if (text == null || text.isEmpty()) return text;
         try {
             return normalizeUnsafe(text);

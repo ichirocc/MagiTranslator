@@ -448,8 +448,26 @@ fn plan_quantized_conv1x1(g: &Graph) -> Option<(Vec<usize>, Node, Node, Option<N
     None
 }
 
+/// Sigmoid(x) -> Mul(x, .) as com.microsoft.QuickGelu(x, alpha 1): x * logistic(x * 1), the same product of the
+/// same two values (Parakeet's encoder: the Swish of every feed-forward and convolution block). One pass over the
+/// data instead of two, and no sigmoid tensor in between.
+fn fuse_silu(g: &mut Graph) -> bool {
+    let ix = index(g);
+    for (si, s) in g.nodes.iter().enumerate() {
+        if s.op_type != "Sigmoid" || !s.domain.is_empty() || s.inputs.len() != 1 || s.outputs.len() != 1 { continue; }
+        let Some(mi) = sole_consumer(g, &ix, &s.outputs[0]) else { continue };
+        let m = &g.nodes[mi];
+        if m.op_type != "Mul" || !m.domain.is_empty() || other(m, &s.outputs[0]) != Some(s.inputs[0].as_str()) { continue; }
+        let n = node("QuickGelu", "com.microsoft", format!("{}/rt_silu", m.name), vec![s.inputs[0].clone()], m.outputs.clone(), vec![("alpha", Attr::Float(1.0))]);
+        replace(g, &[si, mi], n);
+        return true;
+    }
+    false
+}
+
 /// magi.242: the rewrites of BASIC level and above that keep the arithmetic exactly
 pub fn basic(g: &mut Graph) {
+    while fuse_silu(g) {}
     while fuse_quantized_matmul(g) {}
     while fuse_quantized_conv1x1(g) {}   //magi.246
     // a shared quantization whose products were all fused: nothing reads it any more
@@ -462,4 +480,36 @@ pub fn extended(g: &mut Graph) {
     while fuse_rms(g) {}
     while fuse_fast_gelu(g) {}
     while fuse_matmul(g) {}
+}
+
+#[cfg(test)]
+mod silu_tests {
+    use super::super::model::{Graph, Model, Node};
+    use super::super::tensor::Tensor;
+    use std::collections::HashMap;
+
+    fn node(op: &str, ins: &[&str], outs: &[&str]) -> Node {
+        let v = |x: &[&str]| x.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        Node { name: outs[0].into(), op_type: op.into(), domain: String::new(), inputs: v(ins), outputs: v(outs), attrs: HashMap::new(), const_inputs: vec![] }
+    }
+
+    /// Sigmoid -> Mul(x, .) becomes one QuickGelu with the same bits; a Mul by another value stays
+    #[test]
+    fn silu_fused_with_the_same_values() {
+        let graph = || Graph {
+            nodes: vec![node("Sigmoid", &["x"], &["s"]), node("Mul", &["s", "x"], &["y"]), node("Sigmoid", &["y"], &["t"]), node("Mul", &["x", "t"], &["out"])],
+            initializers: HashMap::new(),
+            inputs: vec!["x".into()],
+            outputs: vec!["out".into()],
+        };
+        let mut g = graph();
+        super::basic(&mut g);
+        assert_eq!(g.nodes.len(), 3, "{:?}", g.nodes.iter().map(|n| &n.op_type).collect::<Vec<_>>());
+        assert_eq!(g.nodes[0].op_type, "QuickGelu");
+        let x: Vec<f32> = (0..50000).map(|i| (i as f32 - 25000.0) / 1000.0).collect();
+        let run = |g: Graph| super::super::Session::new(Model { graph: g, opsets: HashMap::new() }, "t".into())
+            .run(HashMap::from([("x".to_string(), Tensor::f32(vec![1, 50000], x.clone()))])).unwrap().remove(0);
+        let (a, b) = (run(g), run(graph()));
+        assert!(a.as_f32().unwrap().iter().zip(b.as_f32().unwrap()).all(|(p, q)| p.to_bits() == q.to_bits()));
+    }
 }
