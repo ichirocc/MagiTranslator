@@ -309,6 +309,25 @@ public final class PhraseSplit {
         return cap != null && again && cap[0].isEmpty() && cap[1].length() > CAP_JOINED_MAX_CHARS ? null : cap;
     }
 
+    /**
+     * A held text and the next part, one text: the held text's 。 put back when it was said to its end ({@code whole}:
+     * jane.SentenceEnd) and the next part does not go on with it. The recogniser ends every part with 。, so a part cut
+     * at the cap between two sentences is held as well (device magi.581 12-28, 9 minutes of news: 15 of 23 holds were
+     * whole sentences, joined without their 。 into the next). 「いいです」+「よね」 and 「ありがとう」+「ございます」 stay one.
+     * 422,202 lines of everyday chat cut at every character: 97.4% of the sentence ends that {@code whole} takes get
+     * their 。; of 184,222 cuts inside a sentence that it takes for an end, 29,185 get one, nearly all before another
+     * sentence written without its own mark (「そうです」「そうですね」)
+     */
+    public static String joinHeld(String held, String next, java.util.function.Predicate<String> whole) {
+        String n = next.trim();
+        boolean stop = whole.test(held) && !n.isEmpty() && !JA_GOES_ON.matcher(n).lookingAt();
+        return stop ? held + "。" + next : held + next;
+    }
+
+    /** the start of a part that goes on with the sentence before it (よね, けど, ございます, ように, かな, と思う, ...) */
+    private static final java.util.regex.Pattern JA_GOES_ON = java.util.regex.Pattern.compile(
+            "(よ|ね|けど|けれど|が[、,ね]|か[ねなー]|ござ|でし|です|っけ|もん|もの|から|ので|し[、,ね]|って|わ|な[ー、]|ー|ぞ|さ[、ー]|う[にながで]|らね|ら[、,]|と[思言か]|[、,，])");
+
     /** the shortest repeated start taken for the lead-in heard twice (two characters are often a real repetition) */
     static final int OVERLAP_MIN_CHARS = 3;
     /** the longest one looked for */

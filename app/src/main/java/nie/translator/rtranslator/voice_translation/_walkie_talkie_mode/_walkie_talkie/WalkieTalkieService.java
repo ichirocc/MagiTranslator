@@ -218,7 +218,9 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 if (heldRecording == Math.abs(recording) && language.equals(heldLanguage)) {
                     heldBefore = heldSince;
                     if (isMetaText(text)) heldSinceKept = heldSince;
-                    joined = isMetaText(text) ? heldText : heldText + text;
+                    joined = isMetaText(text) ? heldText : !"ja".equals(language.getLanguage()) ? heldText + text
+                            : nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.joinHeld(heldText, text,
+                                    held -> nie.translator.rtranslator.jane.SentenceEnd.complete(held, "ja"));
                     clearHeldLocked();
                 } else {
                     flushHeldLocked();   //another recording or language: the held part goes on its own first
