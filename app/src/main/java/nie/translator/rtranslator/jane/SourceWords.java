@@ -217,7 +217,18 @@ final class SourceWords {
             NOT_YET = "(?!(?:हामी\\s+|हाम्रो\\s+)?भेट(?:घाट)?\\s+न)((?:(?!" + START + "न)[^\\s।.!?,]+\\s+){0,4}?)(?:([^\\s।.!?,]+नु)\\s+न(?=भएको)|न)(?![\\u093A-\\u094D\\u0901-\\u0903]|भेटेको|जिकि)([^\\s।.!?,]*(?:एको|ेको))";
     /** the end of a word, not in a question: फर्सी खाऊ कि? asks whether to eat it */
     private static final String ASKED = END + "(?!\\s*(?:कि|\\?))";
+    /** not said of oneself, of a doctor or of the pharmacy */
+    private static final String THEIR_DOSE = "(?<=^|[।.!?,]\\s?)((?:(?!" + START + "(?:म|मैले|मेरो|मलाई|हामी|हामीले|हाम्रो|डाक्टर|फार्मेसी|अस्पताल))[^।.!?,]){0,40}?" + START + "औषधि\\s+)";
     private static final Object[][] NE = {
+            // Reports of the staff (public model, 2026-12-28). औषधि दिन बाँकी छ: still to be given; read as "the medicine has days left"
+            {Patterns.of(THEIR_DOSE + "(?:दिन|खुवाउन)\\s+बाँकी\\s+छ" + END + "(?!\\s*\\?)"), "$1अझै दिएको छैन"},
+            {Patterns.of(THEIR_DOSE + "खान\\s+बाँकी\\s+छ" + END + "(?!\\s*\\?)"), "$1अझै खानुभएको छैन"},
+            // १० युनिट दिनुपर्नेमा २० युनिट दिएँ: the wrong dose was given; read as "when giving 10, I gave 20"
+            {Patterns.of(START + "दिनु\\s?पर्नेमा(?=\\s[^।.!?,]{2,40}\\s(?:दिएँ|दिएछु|दिएँछु|दिइयो|दिइएछ|दिएको)" + END + ")"), "दिनुपर्ने थियो, तर"},
+            // पानी बाक्लो नबनाई दिएँछु: given without the thickener
+            {Patterns.of(START + "(पानी|चिया|जुस|दूध|सुप)\\s+बाक्लो\\s+नबनाई(?=\\s+(?:दि|खु))"), "बाक्लो नबनाई $1"},
+            // अक्सिजन ८८ मा झर्यो: it fell to 88; read as 沈みました
+            {Patterns.of("(" + START + "(?:अक्सिजन|प्रेसर|रक्तचाप)[^।.!?,0-9०-९]{0,20}[0-9०-९]{2,3}(?:\\s?(?:%|प्रतिशत))?)\\s?मा\\s+झर्\\x{200D}?यो" + END), "$1 सम्म घट्यो"},
             // औषधि अझै दिएको छैन: not given to the resident yet; read as "the medicine is not out yet"
             {Patterns.of("(?<=^|[।.!?,]\\s?)((?:(?!डाक्टर|अस्पताल|फार्मेसी)[^।.!?,]){0,40}?औषधि\\s+(?:अझै|अहिलेसम्म)\\s+(?:पनि\\s+)?)दिएको(?=\\s+छैन)"), "$1खुवाएको"},
             // पानी खाऊ, हात धोऊ है: drink it, said to a close person; read as "let us" (飲みましょう) or as "give me" (お水をください).
@@ -338,6 +349,17 @@ final class SourceWords {
     /** what one does not do, there being no reason or no means for it (magi.532) */
     private static final String NO_USE = "((?:ăn|uống|ngủ|nghỉ|nằm|tiêm|khám|đi)" + W + "(?: (?!(?:không|chưa|đâu|sao|đi|nhé|nha|với|ạ|thôi|rồi)" + W + ")[\\p{L}\\p{M}\\d]+){0,4})(?=(?: ạ)?" + CLOSE + ")";
     private static final Object[][] VI = {
+            // Reports of the staff (public model, 2026-12-28). Huyết áp tụt xuống 80/50: came out as 50/80
+            {words("(?<=" + B + "huyết áp[^.!?,\\n]{0,30} )(?:tụt|giảm|hạ) xuống(?: còn)?(?= (?:\\d{2,3} ?/|[\\p{L}\\d ]{2,24} trên) ?[\\p{L}\\d])"), "giảm còn"},
+            // Đụng vào là bà kêu đau: it hurts when touched; read as "the one who bumped into me was a woman"
+            {words(OPEN + "(?:cứ |hễ )?(?:đụng|chạm|sờ) vào((?: (?!là" + W + ")\\p{L}+){0,3}) là (?=(?:ông|bà|cụ)" + W + ")"), "khi chạm vào$1 thì "},
+            // Bà kêu đau đầu: says that it hurts; read as "scratched her head", 胸を痛みました
+            {words("(?<=" + B + "(?:ông|bà|cụ)(?: ấy)? )kêu (?:bị )?(?=(?:đau|khó thở|tức ngực|chóng mặt|buồn nôn)" + W + ")"), "nói là bị "},
+            // Sợ là bà ngã rồi: it may have happened already; read as "I am afraid that she will"
+            {words(OPEN + "(?:(?:tôi|em|cháu|con) )?sợ (?:là|rằng) ((?:ông|bà|cụ)(?: ấy)?) (?:đã )?(?=(?:ngã|té|nuốt|uống nhầm|sặc|gãy|hóc)" + W + "[^.!?,]{0,40} rồi\\s*(?:[.,]|$))"), "có lẽ $1 đã "},
+            {words("(?<=có lẽ (?:ông|bà|cụ)(?: ấy)? đã nuốt) mất(?= )"), ""},
+            // Tay phải của ông không cử động được: told of him; read as あなたの右手
+            {words(B + "((?:tay|chân) (?:phải|trái) của ông)(?= không (?:cử động|nhấc|nhúc nhích|giơ)(?: lên)? được(?: nữa| rồi)?\\s*(?:[.,]|$))"), "$1 ấy"},
             // Ông bị ngã, gọi điều dưỡng ngay: call at once; read as 看護師を呼びました (2 of 4, public model, 2026-12-28). Not what the speaker did (tôi ..., đã gọi)
             {words("(?<=^|[.!?\\n]\\s?)((?:(?!" + B + "(?:tôi|em|mình|cháu|con|đã|sẽ|nên|để|nếu|khi|phải)" + W + ")[^.!?\\n]){2,60}, ?)(?=gọi (?:(?:xe )?cấp cứu|bác sĩ|điều dưỡng|y tá|11[59]) (?:ngay|liền|gấp|nhanh|mau)" + W + "[^.!?]{0,12}(?:\\.|$))"), "$1hãy "},
             // Tôi đưa nhầm thuốc của người khác cho ông: told of him; read as あなたに. Not an apology said to him (xin lỗi)
