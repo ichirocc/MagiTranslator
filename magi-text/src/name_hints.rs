@@ -209,15 +209,18 @@ pub fn builtin_fix(text: &str) -> String {
     for (from, to) in FIX.get().iter() {
         out = j::replace_java(from, &out, to, 0);
     }
-    out = surnames.replace(&out);
-    out = j::replace_all_with(&STRETCHED, &out, |c| {
-        let heard = j::group(c, 1);
-        let reading = stretchless(heard);
-        let known = (reading.chars().count() >= 3 && reading != heard)
-            .then(|| surnames.kanji_of.get(&reading))
-            .flatten();
-        known.map_or(heard, String::as_str).to_string()
-    });
+    // both look for a name before an honorific: most sentences have none
+    if HONORIFICS.iter().any(|h| out.contains(h)) || out.contains("主任") {
+        out = surnames.replace(&out);
+        out = j::replace_all_with(&STRETCHED, &out, |c| {
+            let heard = j::group(c, 1);
+            let reading = stretchless(heard);
+            let known = (reading.chars().count() >= 3 && reading != heard)
+                .then(|| surnames.kanji_of.get(&reading))
+                .flatten();
+            known.map_or(heard, String::as_str).to_string()
+        });
+    }
     san_ne(&out, &surnames.kanji)
 }
 

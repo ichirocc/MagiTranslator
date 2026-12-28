@@ -162,6 +162,7 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PhraseSplit.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/JaCareAsrFix.java \
             app/src/main/java/nie/translator/rtranslator/jane/DictOverlay.java \
+            app/src/main/java/nie/translator/rtranslator/jane/MagiText.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/CareFrameFix.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/CareFrameFixTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NeNames.java \
@@ -331,7 +332,7 @@ jobs:
           mkdir -p /tmp/jtnv && javac -d /tmp/jtnv app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViCheck.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViCheckTest.java
           cp -r app/src/main/resources/. /tmp/jtnv/
           java -cp /tmp/jtnv nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViCheckTest   # Nano ja<->vi answer checks
-          javac -d /tmp/jtnv app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViNames.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NameHints.java app/src/main/java/nie/translator/rtranslator/jane/DictOverlay.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViNamesTest.java
+          javac -d /tmp/jtnv app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViNames.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NameHints.java app/src/main/java/nie/translator/rtranslator/jane/DictOverlay.java app/src/main/java/nie/translator/rtranslator/jane/MagiText.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViNamesTest.java
           java -cp /tmp/jtnv nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViNamesTest   # registered names for Nano ja<->vi
           javac -cp /tmp/jtnv -d /tmp/jtnv app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViTerms.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NanoViTermsTest.java
           java -cp /tmp/jtnv nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViTermsTest   # words given to Nano ja<->vi
