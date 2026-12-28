@@ -242,6 +242,13 @@
     <string name="missing_madlad_nepali_title">Nepali needs the Madlad model</string>
     <string name="missing_madlad_nepali_message">Translating Nepali requires the Madlad model, which has not been downloaded yet. Open Settings → Models Manager and download Madlad.</string>
     <string name="error_translation_out_of_memory">Not enough memory to translate this text. Try a shorter text or close other apps.</string>
+    <string name="paste_text">Paste</string>
+    <string name="paste_nothing">No text has been copied</string>
+    <string name="back_translate">Translate back</string>
+    <string name="back_translation_running">Translating it back…</string>
+    <string name="back_translation_result">Back in %1$s, roughly: %2$s</string>
+    <string name="back_translation_failed">It could not be translated back now. Tap again to retry.</string>
+    <string name="back_translation_wait">Wait until the translation has ended</string>
     <string name="alternatives_title">Other wordings</string>
     <string name="alternatives_searching">Looking for them, this takes seconds. The one you choose is shown instead.</string>
     <string name="alternatives_back">Back in Japanese, roughly: %1$s</string>

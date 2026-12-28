@@ -33,7 +33,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import nie.translator.rtranslator.Global;
 import nie.translator.rtranslator.R;
-import nie.translator.rtranslator.plamo.PlamoEngine;
 import nie.translator.rtranslator.tools.CrashLog;
 import nie.translator.rtranslator.tools.CustomLocale;
 import nie.translator.rtranslator.voice_translation.neural_networks.translation.Translator;
@@ -45,8 +44,6 @@ import nie.translator.rtranslator.voice_translation.neural_networks.translation.
  * Gemini Nano (PLaMo), once with Nano asked whatever the settings say (when Nano's answer fails the app's check, the app
  * falls back as always: logged as nano->other engine). The result is a table (TSV) to copy or share, for the translation
  * thread to count the meaning errors. Nothing is remembered in the conversation.
- * magi.572: the PLaMo run's tokens and times summed over its calls (prompt read = prefill, generated = decode), the
- * device baseline for PLaMo on the TPU.
  */
 final class NanoCompare implements DefaultLifecycleObserver {
     static final String TAG = "nano_compare";
@@ -177,23 +174,19 @@ final class NanoCompare implements DefaultLifecycleObserver {
         StringBuilder out = new StringBuilder();
         out.append("# ").append(new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(new Date())).append("  ")
                 .append(CrashLog.version(global)).append("  ").append(android.os.Build.MODEL).append('\n')
-                .append("pair\tsource\tplamo\tplamo_ms\tnano\tnano_ms\tnano_engine\tplamo_calls\tprompt_tok\treused_tok\tgen_tok\tprompt_ms\tgen_ms\n");
+                .append("pair\tsource\tplamo\tplamo_ms\tnano\tnano_ms\tnano_engine\n");
         int nanoUsed = 0, done = 0;
         for (int i = 0; i < list.size(); i++) {
             if (stopped) return null;
             String pair = list.get(i)[0], text = list.get(i)[1];
             say("訳しています " + (i + 1) + " / " + list.size());
-            PlamoEngine.takeSum();
             String[] a = once(translator, pair, text, Boolean.FALSE);
-            long[] sum = PlamoEngine.takeSum();   //only the PLaMo run: the Nano run's fallbacks are not counted
             if (stopped) return null;
             String[] b = once(translator, pair, text, Boolean.TRUE);
             if ("nano".equals(b[2])) nanoUsed++;
             done++;
             out.append(pair).append('\t').append(clean(text)).append('\t').append(clean(a[0])).append('\t').append(a[1]).append('\t')
-                    .append(clean(b[0])).append('\t').append(b[1]).append('\t').append("nano".equals(b[2]) ? "nano" : "nano->" + b[2])
-                    .append('\t').append(sum[0]).append('\t').append(sum[1]).append('\t').append(sum[2]).append('\t').append(sum[3])
-                    .append('\t').append(sum[4] / 1000).append('\t').append(sum[5] / 1000).append('\n');
+                    .append(clean(b[0])).append('\t').append(b[1]).append('\t').append("nano".equals(b[2]) ? "nano" : "nano->" + b[2]).append('\n');
             Log.i(TAG, "pair=" + pair + " plamo_ms=" + a[1] + " nano_ms=" + b[1] + " nano_engine=" + b[2]);
         }
         out.append("# Nano の訳が使われた文 ").append(nanoUsed).append(" / ").append(done).append('\n');

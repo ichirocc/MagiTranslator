@@ -123,10 +123,6 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         {   //every call, counts and times only (no text): a translation makes several calls (candidates, back-translation)
             //and Translator logs only the last one, so a 71 s translation on the device could not be broken down
             long[] st = nativeLastStats(handle);
-            if (st != null && st.length >= 5) {
-                SUM.incrementAndGet(0);
-                for (int i = 0; i < 5; i++) SUM.addAndGet(i + 1, st[i]);
-            }
             java.util.function.Consumer<String> log = callLog;
             if (log != null && st != null && st.length >= 5) log.accept("slot=" + slot + " prompt=" + st[0] + " reused=" + st[1]
                     + " generated=" + st[2] + "/" + maxTokens + (maxTokens > 1 && st[2] >= maxTokens ? " (hit the cap)" : "") + " promptMs=" + st[3] / 1000 + " genMs=" + st[4] / 1000
@@ -316,16 +312,6 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     /** prompt tokens, of which reused from the cache, generated tokens, prompt microseconds, generation microseconds */
     /** Receives one line per generation call (counts and times only); set by the app to its log, null in tests. */
     public static volatile java.util.function.Consumer<String> callLog;
-
-    /** calls, prompt tokens, reused, generated, prompt us, generation us: summed over every call since {@link #takeSum()} */
-    private static final java.util.concurrent.atomic.AtomicLongArray SUM = new java.util.concurrent.atomic.AtomicLongArray(6);
-
-    /** the sums since the last take (NanoCompare: the prefill and decode of one translation, all its calls), then zero */
-    public static long[] takeSum() {
-        long[] r = new long[6];
-        for (int i = 0; i < 6; i++) r[i] = SUM.getAndSet(i, 0);
-        return r;
-    }
 
     public synchronized long[] lastStats() {
         return handle == 0 ? new long[5] : nativeLastStats(handle);

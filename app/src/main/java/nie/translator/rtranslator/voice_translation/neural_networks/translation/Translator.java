@@ -978,6 +978,22 @@ public class Translator extends NeuralNetworkApi {
                 nie.translator.rtranslator.jane.Alternatives.withWord(model, src, tgt, read, terms, word, chosen));
     }
 
+    /**
+     * 逆翻訳 (jane.Alternatives.backTranslation): the shown translation put back into the language it was made from, by
+     * PLaMo without the conversation. Null: it could not be asked ({@link #translate} can, once {@link #noHistoryFor} is
+     * told). Not on the main thread.
+     */
+    @Nullable
+    public String backTranslation(String shown, String lang, String to, java.util.function.BooleanSupplier stop) {
+        if (!isJaneLang(lang) || !isJaneLang(to)) return null;
+        return withPlamo(lang, to, shown, stop, (model, read, terms, stopped) ->
+                nie.translator.rtranslator.jane.Alternatives.backTranslation(model, lang, to, shown, stopped));
+    }
+
+    private static boolean isJaneLang(String lang) {
+        return "ja".equals(lang) || "ne".equals(lang) || "vi".equals(lang);
+    }
+
     private interface PlamoWork<T> {
         T run(nie.translator.rtranslator.jane.Alternatives.Model model, String read, java.util.List<nie.translator.rtranslator.jane.Glossary.Term> terms,
               java.util.function.BooleanSupplier stopped) throws Exception;
