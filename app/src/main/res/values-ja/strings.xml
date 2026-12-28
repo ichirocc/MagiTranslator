@@ -574,9 +574,9 @@
     <string name="place_open_conversation">会話の画面を開く</string>
     <string name="place_open_text">テキストの画面を開く</string>
     <string name="preference_title_auto_update">新しい版に自動で更新</string>
-    <string name="preference_description_auto_update">1 日 1 回、Wi-Fi のときに GitHub で新しい版を探し、アプリを使っていない間に入れます。ダウンロードは 1 回約 170 MB です</string>
+    <string name="preference_description_auto_update">1 日 1 回、Wi-Fi のときに GitHub で新しい版を探し、アプリを使っていない間に入れます。ふつうは変わった所だけ（約 5〜10 MB）を取り、古い版からのときはアプリ全体（約 170 MB）を取ります</string>
     <string name="app_update_now">更新する</string>
-    <string name="app_update_started">ダウンロードします（約 170 MB）。終わったら入れ替えます</string>
+    <string name="app_update_started">ダウンロードします（約 5〜10 MB。古い版からは約 170 MB）。終わったら入れ替えます</string>
     <string name="app_update_downloading">新しい版 %1$s</string>
     <string name="app_update_title">MagiTranslator %1$s</string>
     <string name="app_update_allow">新しい版をダウンロードしました。ここを押して、このアプリからのインストールを許可してください（最初の 1 回だけ）</string>
