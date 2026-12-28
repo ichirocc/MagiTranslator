@@ -193,6 +193,8 @@ public final class UserDictionary {
     /** Loads every stored dictionary in {@code dir}; a broken file is skipped (its summary is not returned). */
     public static List<Parsed> loadDirectory(File dir, Glossary glossary, PhraseBook phrases) {
         List<Parsed> loaded = new ArrayList<>();
+        List<String> japanese = new ArrayList<>();
+        LatinCase.set("dictionaries", japanese);
         if (dir == null || !dir.isDirectory()) return loaded;
         for (Kind k : Kind.values()) {
             File f = new File(dir, k.fileName);
@@ -202,10 +204,12 @@ public final class UserDictionary {
                 if (p.kind != k) continue;
                 apply(p, glossary, phrases);
                 loaded.add(p);
+                if (p.kind == Kind.JA_NE_TERMS || p.kind == Kind.ASR_PRIORITY) for (Entry e : p.entries) japanese.add(e.source);
             } catch (IOException | IllegalArgumentException ignored) {
                 // skipped; the import screen reports problems when the file is picked
             }
         }
+        LatinCase.set("dictionaries", japanese);
         return loaded;
     }
 
