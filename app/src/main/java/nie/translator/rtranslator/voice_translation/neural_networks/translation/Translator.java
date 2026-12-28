@@ -1996,7 +1996,9 @@ public class Translator extends NeuralNetworkApi {
                 if (!stale && pt != null && textToTranslate != null && languageInput != null && languageOutput != null
                         && ("ja".equals(languageInput.getCode()) || "ne".equals(languageInput.getCode()))
                         && ("ja".equals(languageOutput.getCode()) || "ne".equals(languageOutput.getCode()))
-                        && nie.translator.rtranslator.jane.PlamoTranslator.busy(waitedMs, behind, textToTranslate)) {
+                        && nie.translator.rtranslator.jane.PlamoTranslator.busy(waitedMs, behind, textToTranslate,
+                                androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                                        .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.LONG_HISTORY_KEY, false))) {
                     boolean last = nie.translator.rtranslator.jane.PlamoTranslator.keepLastTurn(behind, textToTranslate)
                             && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
                                     .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.BUSY_LAST_TURN_KEY, false);

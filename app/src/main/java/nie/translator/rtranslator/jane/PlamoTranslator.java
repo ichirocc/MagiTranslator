@@ -66,7 +66,17 @@ public final class PlamoTranslator {
 
     /** true when the next translation should skip the history: it waited {@code waitedMs}, {@code behind} wait after it */
     public static boolean busy(long waitedMs, int behind, String text) {
-        return waitedMs >= BUSY_WAIT_MS || behind > 0 || (text != null && text.length() >= LONG_CHARS);
+        return busy(waitedMs, behind, text, false);
+    }
+
+    /** setting (off by default): a long sentence that did not wait keeps the conversation. The rule above dates from
+     *  when reading it cost seconds; read ahead it costs about 50 ms a sentence (ARM, 12-28), and on 27 long
+     *  sentences that came out differently the meaning was lost 3 times either way (docs/spec_v2/21) */
+    public static final String LONG_HISTORY_KEY = "plamoLongHistory";
+
+    /** {@link #busy(long, int, String)}; with {@code longKeepsHistory} length alone does not make a sentence busy */
+    public static boolean busy(long waitedMs, int behind, String text, boolean longKeepsHistory) {
+        return waitedMs >= BUSY_WAIT_MS || behind > 0 || (!longKeepsHistory && text != null && text.length() >= LONG_CHARS);
     }
 
     /** magi.348 (device 12-16 10:36:21: 数十キロ after 一度に使用するのは… waited 2 s, lost the history and became km):
