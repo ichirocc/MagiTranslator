@@ -24,7 +24,8 @@ jobs:
         run: |
           cargo build --release --example parakeet_bench
           S="${{ github.event.inputs.secs || '10' }}"
-          for th in 4 2 1; do echo "== Rust threads=$th"; RTRANSLATOR_THREADS=$th ENC_HASH=1 ./target/release/examples/parakeet_bench "../$DIR" $S $S; done
+          for th in 4 2 1; do echo "== Rust threads=$th"; RT_PROFILE=1 RTRANSLATOR_THREADS=$th ENC_HASH=1 ./target/release/examples/parakeet_bench "../$DIR" $S $S; done
+          echo "== Rust threads=4 by weight shape"; RT_PROFILE=shape RTRANSLATOR_THREADS=4 ENC_HASH=1 ./target/release/examples/parakeet_bench "../$DIR" $S $S
           echo "== Rust whole recognition, threads=4"; RTRANSLATOR_THREADS=4 ./target/release/examples/parakeet_bench "../$DIR" $S
       - name: onnxruntime
         run: |
