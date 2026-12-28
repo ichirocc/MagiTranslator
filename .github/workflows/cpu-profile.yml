@@ -8,7 +8,7 @@ on:
       secs: { description: 'seconds of speech', default: '10' }
   push:
     branches: [claude/cpu-profile, claude/project-thread-kwiqya]
-    paths: ['.github/workflows/cpu-profile.yml', 'tools/cpu_profile/**', 'rtranslator-native/src/**']
+    paths: ['.github/workflows/cpu-profile.yml', 'tools/cpu_profile/**', 'rtranslator-native/src/**', 'rtranslator-native/examples/qgemm_bench.rs']
 jobs:
   profile:
     runs-on: ubuntu-24.04-arm
@@ -22,6 +22,11 @@ jobs:
       - name: Rust tests on ARM (NEON / i8mm kernels against the portable loops)
         working-directory: rtranslator-native
         run: cargo test --release --lib
+      - name: quantized product, operator against kernel
+        working-directory: rtranslator-native
+        run: |
+          cargo build --release --example qgemm_bench
+          for th in 4 1; do RTRANSLATOR_THREADS=$th ./target/release/examples/qgemm_bench 126; done
       - name: Rust interpreter
         working-directory: rtranslator-native
         run: |
