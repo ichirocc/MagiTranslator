@@ -3,6 +3,8 @@
 Built with PLaMo. PLaMo 3 Translate（Preferred Networks）を、このリポジトリの辞書（会話集・用語）で追加学習したもの。
 PLaMo Community License の「派生モデル」。使用・再配布はライセンス（`PLaMo-Community-License-*.txt`）に従うこと。
 
+**ここにあったモデルのファイルは、2026-12-28 に main から消した**（利用者の決定。本人用のモデルは公開せず、手元のファイルを使う）。アプリもビルドも使っていない。下の表と `SHA256SUMS` は、手元のファイルを確かめるための記録として残す。
+
 | ファイル | 大きさ | 中身 | 使い方 |
 |---|---|---|---|
 | `plamo-0.8b_personal-dict_step600.gguf` | 15 MB | PLaMo 3 Translate **0.8B** 用 LoRA アダプタ（step 600） | アプリの「設定 → 辞書を読み込む」で取り込む。モデルは 0.8B（小）を選ぶ。開発用120組：日→ネ 54.9 / ネ→日 48.2、テスト80文：53.1 / 44.4 |
