@@ -91,6 +91,17 @@ public final class PhraseSplit {
         return speechReads >= 0 && speechReads <= DUAL_SHORT_MAX_SPEECH_READS && jaScore < DUAL_SHORT_ASK_BELOW;
     }
 
+    /** a long part with this much Japanese written for it (letters a second; speech gives 5 to 8) is Japanese all through,
+     *  or Nepali all through that the Japanese model wrote as Japanese: its start tells which */
+    static final long NEPALI_START_FROM_MS = 12_000;
+    static final int NEPALI_START_MS = 8_000, NEPALI_START_LETTERS = 3;
+    /** the Japanese model is sure, yet the Nepali one is asked (ParakeetNe.ASK_BELOW): whether it hears the first
+     *  NEPALI_START_MS first, and the whole part only when it writes something there. Device magi.602 12-29 04:51:52: 18.5 s
+     *  of Japanese (-0.17), then 8.6 s for the Nepali model to write nothing */
+    public static boolean askNepaliAtStart(boolean sureJapanese, long audioMs, int letters) {
+        return sureJapanese && audioMs >= NEPALI_START_FROM_MS && letters * 1000L >= NEPALI_START_LETTERS * audioMs;
+    }
+
     public static boolean skipWhisperAfterEmpty(int voicedReads, double maxVoicing, int speechReads) {
         return skipWhisperAfterEmpty(voicedReads, maxVoicing) || (speechReads >= 0 && speechReads <= WHISPER_SKIP_MAX_SPEECH_READS);
     }

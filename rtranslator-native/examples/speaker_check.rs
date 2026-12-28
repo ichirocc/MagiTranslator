@@ -4,6 +4,8 @@
 //!     The places where another voice begins in each WAV (16 kHz mono) named in LIST. Beside it stands WAV.speech, a
 //!     1 or 0 for every 32 ms (somebody speaks); without that file all of it counts as speech. Prints per file: FILE TAB LENGTH_MS
 //!     TAB the cuts in ms, commas between TAB MILLISECONDS.
+//! speaker_check pauses MODEL LIST
+//!     The same without the look inside long parts, as on a device that is behind.
 //! speaker_check voice MODEL WAV
 //!     The voice vector of the whole file, one number per line (to compare with ONNX Runtime).
 use rtranslator_native::speaker::{Speaker, FRAME};
@@ -25,7 +27,7 @@ fn main() {
         let speech = std::fs::read_to_string(format!("{f}.speech")).map(|s| s.trim().bytes().map(|b| b == b'1').collect())
             .unwrap_or_else(|_| vec![true; x.len() / FRAME]);
         let t = std::time::Instant::now();
-        let cuts = s.cuts(&x, &speech).expect("the cuts");
+        let cuts = s.cuts(&x, &speech, a[1] != "pauses").expect("the cuts");
         let ms: Vec<String> = cuts.iter().map(|c| (c / 16).to_string()).collect();
         println!("{f}\t{}\t{}\t{}", x.len() / 16, ms.join(","), t.elapsed().as_millis());
     }

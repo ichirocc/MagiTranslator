@@ -171,13 +171,15 @@ impl Speaker {
     }
 
     /// The places (samples) where another voice begins; empty for one voice, and for sound too short for two.
-    /// `speech`: for every whole FRAME of the sound, whether somebody speaks in it.
-    pub fn cuts(&self, pcm: &[f32], speech: &[bool]) -> Result<Vec<usize>, String> {
+    /// `speech`: for every whole FRAME of the sound, whether somebody speaks in it. `inside`: a long part is also looked
+    /// at for a change without a pause. That is most of the work (a 1.5 s window twice a second, 3 s of sound for each
+    /// second); without it only the pauses are, for a device that is already behind.
+    pub fn cuts(&self, pcm: &[f32], speech: &[bool], inside: bool) -> Result<Vec<usize>, String> {
         let frames = (pcm.len() / FRAME).min(speech.len());
         let speech = &speech[..frames];
         if speech.iter().filter(|&&s| s).count() < LEAST_SPEECH { return Ok(vec![]); }
         let mut parts = parts(speech);
-        if frames >= 2 * WINDOW {
+        if inside && frames >= 2 * WINDOW {
             let windows = self.voices(pcm, &(0..=frames - WINDOW).step_by(STEP).map(|k| (k, k + WINDOW)).collect::<Vec<_>>())?;
             parts = parted(parts, &changes(&windows));
         }
