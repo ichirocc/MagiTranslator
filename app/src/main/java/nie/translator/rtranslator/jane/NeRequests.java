@@ -95,7 +95,7 @@ final class NeRequests {
         if (!ne.contains("नसमाती") && !ne.contains("नलगाई")) return ne;
         Matcher m = NOT_WITHOUT.matcher(ne);
         StringBuffer out = new StringBuffer();
-        while (m.find()) m.appendReplacement(out, Matcher.quoteReplacement((m.group(1) != null ? "समातेर" : "लगाएर") + " मात्र" + m.group(3) + m.group(4)));
+        while (m.find()) m.appendReplacement(out, Matcher.quoteReplacement((m.group(1) != null ? "समातेर" : m.group(3).contains("लाई") ? "लगाएपछि" : "लगाएर") + " मात्र" + m.group(3) + m.group(4)));
         return m.appendTail(out).toString();
     }
 
