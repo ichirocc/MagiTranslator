@@ -66,6 +66,10 @@ pub fn run(kind: &str, a: &[&str]) -> Option<String> {
             let t = hints::own(s, x, y, hints::fixed(s, x, y, vec![]));
             terms(hints::everyday(s, x, y, names::add(s, x, y, t)))
         }
+        // what was heard: JaCareAsrFix.fixRules and fixWithContext, NameHints.fix
+        "care" => crate::heard::by_words(f(0)?),
+        "context" => crate::heard::by_context(f(0)?, f(1)?),
+        "name" => crate::name_hints::fix(f(0)?, f(1)?),
         "declines" => crate::prep::declines(f(0)?),
         _ => return None,
     })

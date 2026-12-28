@@ -37,13 +37,17 @@ impl<T> InUse<T> {
 /// A `Glossary` and `ViPhrases` made before keep what they were made with: make them again.
 pub fn use_table(id: &str, text: Option<&str>) -> bool {
     use crate::rewrite::{names, surnames};
-    use crate::{glossary, phrases};
+    use crate::{glossary, name_hints, phrases};
     let owned = |t: &str| t.to_string().into();
     match id {
         "asr_care_fix" => crate::heard::FIX.set(text.map(crate::heard::read_fix)),
         "hint_words" => {
             crate::rewrite::hints::WORD_LISTS.set(text.map(crate::rewrite::hints::read_words))
         }
+        "name_kanji" => name_hints::SURNAMES.set(text.map(name_hints::read_surnames)),
+        "place_kanji" => name_hints::PLACES.set(text.map(name_hints::read_places)),
+        "name_fix" => name_hints::FIX.set(text.map(name_hints::read_fix)),
+        "asr_hint_words" => name_hints::WORDS.set(text.map(name_hints::read_words)),
         "person_names" => names::IN_USE.set(text.map(names::read)),
         "surnames" => surnames::SURNAMES.set(text.map(surnames::read)),
         "given_names" => surnames::GIVEN.set(text.map(surnames::read)),

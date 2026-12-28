@@ -1,6 +1,7 @@
 //! The Rust side of tools/Parity.java: the same lines, the same output format, one entry point per kind.
 //! `cargo run --release --example parity in.tsv out.tsv`; tools/parity.sh runs both sides and shows what differs.
 use magi_text::glossary::{Glossary, Term};
+use magi_text::name_hints;
 use magi_text::phrases::{PhraseBook, ViPhrases};
 use magi_text::rewrite::{bans, counting, hints, kana_devanagari, names, subject, surnames};
 use magi_text::rewrite::{ja_input, ja_input_ne, ja_input_vi, ne_call, ne_input, ne_numbers};
@@ -54,6 +55,12 @@ fn answer(c: &[&str]) -> Option<String> {
         "count" => counting::to_ne(c[1]).unwrap_or("-".to_string()),
         "neg" => magi_text::neg_request::repair(c[1], c[2]).unwrap_or("-".to_string()),
         "heard" => magi_text::heard::remembered(c[1]),
+        "names" => {
+            let terms: Vec<String> = c[3].split('/').map(str::to_string).collect();
+            let fixed = name_hints::fix(c[1], &name_hints::with_defaults(c[2]));
+            let prompt = name_hints::prompt_text(c[2], c[1], &terms);
+            format!("{fixed}|{}", prompt.unwrap_or("null".to_string()))
+        }
         "context" => magi_text::heard::by_context(c[1], c[2]),
         "declines" => magi_text::prep::declines(c[1]).to_string(),
         "own" => {
@@ -86,7 +93,11 @@ fn answer(c: &[&str]) -> Option<String> {
     })
 }
 
-const TABLES: [&str; 11] = [
+const TABLES: [&str; 15] = [
+    "name_kanji",
+    "place_kanji",
+    "name_fix",
+    "asr_hint_words",
     "surnames",
     "given_names",
     "asr_care_fix",

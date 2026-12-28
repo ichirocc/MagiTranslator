@@ -113,7 +113,8 @@ pub fn remembered(text: &str) -> String {
     frames(&by_words(text))
 }
 
-fn by_words(text: &str) -> String {
+/// JaCareAsrFix.fixRules: the words beside, without the phrase frames.
+pub fn by_words(text: &str) -> String {
     let mut out = without_notes(text);
     for (from, to) in FIX.get().iter() {
         out = j::replace_java(from, &out, to, 0);

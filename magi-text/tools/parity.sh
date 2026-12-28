@@ -52,6 +52,15 @@ row() { grep -v '^#' "$work/jane/$1.tsv" | sed -n "$2p"; }
     printf '+%s	ナオシタ\n' "$(row person_names 3 | cut -f1,2)"
     printf '+ne	दाइ|काम	カム\n+ne-family	घर	ガル	word\n+vi	Ăn|Nước	アン\n+vi-family	Nhà	ニャー\n+vi-word	Nước uống	-\n'
 } > "$work/user/user_dict/overlay/person_names.tsv"
+{
+    printf '+%s	直名\n' "$(row name_kanji 1 | cut -f1)"
+    printf -- '-%s\n' "$(row name_kanji 2 | cut -f1)" "$(row name_kanji 30 | cut -f1)"
+    printf '+テストダ	試田$1\n+タト	田戸	hira\n+ミドリカワ	緑川	kata\n'
+} > "$work/user/user_dict/overlay/name_kanji.tsv"
+printf '+%s	直所\n-%s\n+ケア	毛屋	hira\n' "$(row place_kanji 1 | cut -f1)" "$(row place_kanji 2 | cut -f1)" \
+    > "$work/user/user_dict/overlay/place_kanji.tsv"
+printf -- '-%s\n+(利用)者	$2$1\n+(壊れた	x\n+椅子(?=に)	いす$1\n' "$(row name_fix 1 | cut -f1)" > "$work/user/user_dict/overlay/name_fix.tsv"
+printf -- '-name	ビクラム\n+name	さくら\n+care	歩行器\n+place	東京\n+other	x\n' > "$work/user/user_dict/overlay/asr_hint_words.tsv"
 printf '+田中=デンチュウ\n-佐藤\n+利用者=リヨウシャ\n' > "$work/user/user_dict/overlay/surnames.tsv"
 printf '+和子=ワコ\n-幸子\n+優=ユウ\n' > "$work/user/user_dict/overlay/given_names.tsv"
 for table in terms_builtin_ja_ne terms_builtin_ne_ja terms_builtin_ja_vi terms_extra_ne_ja phrases_builtin phrases_ja_vi; do
@@ -64,7 +73,7 @@ for table in terms_builtin_ja_ne terms_builtin_ne_ja terms_builtin_ja_vi terms_e
         esac
     } > "$work/user/user_dict/overlay/$table.tsv"
 done
-grep '^heard\|^own\|^terms\|^book\|^surname' "$work/in.tsv" > "$work/changed.tsv"
+grep '^heard\|^names\|^own\|^terms\|^book\|^surname' "$work/in.tsv" > "$work/changed.tsv"
 compare "$work/changed.tsv" "$work/user"
 cat "$work/left"
 [ ! -s "$work/left" ]

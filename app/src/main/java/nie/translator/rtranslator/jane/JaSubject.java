@@ -180,6 +180,30 @@ final class JaSubject {
         return WATCHED.matcher(ja).replaceAll(m -> Matcher.quoteReplacement(SOMEBODY.matcher(m.group(2)).find() ? m.group() : m.group(1) + "利用者さんが" + m.group(2)));
     }
 
+    /** what is given, up to the verb: 昼の薬を, 薬を2錠; what stands before it (食後に, 起きたら) is no part of it */
+    private static final String THING = "(?:[^。、！!？?にはでがもら]{0,10}を[^。、！!？?にて]{0,6})?";
+    private static final Pattern GIVEN = Patterns.of("(?<=^|[。！!？?])([^。！!？?]*?)(" + THING + ")(飲ませて(?:あげて)?(?=ください|下さい)|飲ませましたか"
+            + "|食べさせて(?:あげて)?(?=ください|下さい)|(?<=薬を|軟膏を|湿布を)(?:さして|差して|塗って|貼って)あげて(?=ください|下さい))");
+    /** only what the staff say to one another: a medicine, or a meal with the care it takes; 水を飲ませてください may be the resident's own wish */
+    private static final Pattern CARED = Patterns.of("薬|(?:解熱|下|漢方|鎮痛|抗生|眠)剤|とろみ|起こして(?:から)?、?|ベッドを上げて(?:から)?、?|座らせて(?:から)?、?|あげて$");
+    private static final Pattern CHECKED = Patterns.of("(?<=^|[。、！!？?])([^。、！!？?にはがもを]{0,8}薬を(?:飲んだ|のんだ|服用した)か(?:どうか)?、?を?(?:確認して|確かめて|見て|聞いて|チェックして)(?=ください|下さい|くれ|もらえ|いただけ))");
+    private static final Pattern RAISED = Patterns.of("(?:体|身体|からだ|上半身|頭)を起こして");
+    private static final Pattern ANIMAL = Patterns.of("犬|猫|ペット|私|わたし|僕|自分");
+
+    /**
+     * Who is given the medicine is the resident: 食後に薬を飲ませてください came out as "give me the medicine" in Nepali and Vietnamese, 体を起こしてから
+     * 食べさせてください as "stand up, then let me eat", 薬を飲んだか確認してください as "whether you took it" (public model, 2026-12-28). Only in a sentence
+     * that names nobody.
+     */
+    static String givenTo(String ja) {
+        if (!ja.contains("飲") && !ja.contains("のんだ") && !ja.contains("食べさせ") && !ja.contains("あげて") && !ja.contains("服用")) return ja;
+        String t = GIVEN.matcher(ja).replaceAll(m -> Matcher.quoteReplacement(namesNobody(m.group()) && CARED.matcher(m.group()).find()
+                ? RAISED.matcher(m.group(1)).find() ? RAISED.matcher(m.group()).replaceFirst("利用者さんの$0") : m.group(1) + "利用者さんに" + m.group(2) + m.group(3) : m.group()));
+        return CHECKED.matcher(t).replaceAll(m -> Matcher.quoteReplacement(namesNobody(t.substring(0, m.end())) ? "利用者さんが" + m.group() : m.group()));
+    }
+
+    private static boolean namesNobody(String s) { return !OTHERS.matcher(s).find() && !ANIMAL.matcher(s).find(); }
+
     /**
      * {@code ja} without the question back at its end. The model read 元気です。あなたは？ as "where are you?", "who are you?" (half of 14 answers); with
      * a hint it sometimes left the question out. So it translates the rest alone, and {@link #AND_YOU} is written after its answer.

@@ -292,6 +292,10 @@ public final class NameHints {
      * name; longer forms first, so フルッタ is not left as フ + ルッタ. Text without them is returned unchanged.
      */
     public static String fix(String text, String setting) {
+        return nie.translator.rtranslator.jane.MagiText.pick("name", () -> fixJava(text, setting), text, setting == null ? "" : setting);
+    }
+
+    private static String fixJava(String text, String setting) {
         text = builtInFix(text);
         if (text == null || setting == null || setting.isEmpty()) return text;
         List<String> userNames = new ArrayList<>();

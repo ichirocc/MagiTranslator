@@ -80,6 +80,21 @@ fn convert(java: &str) -> Result<String, String> {
                         // \p{IsHan} (Java: script or binary property) -> \p{Han}
                         it.next();
                         let name: String = it.by_ref().take_while(|&c| c != '}').collect();
+                        // a Unicode block (In...): only the two the rules use
+                        let block = match name.as_str() {
+                            "InHiragana" => Some(r"\x{3040}-\x{309F}"),
+                            "InKatakana" => Some(r"\x{30A0}-\x{30FF}"),
+                            _ => None,
+                        };
+                        if let Some(block) = block {
+                            match (in_class, n) {
+                                (true, 'p') => sb.push_str(block),
+                                (true, _) => return Err(format!("\\P{{{name}}} in a class")),
+                                (false, 'p') => sb.push_str(&format!("[{block}]")),
+                                (false, _) => sb.push_str(&format!("[^{block}]")),
+                            }
+                            continue;
+                        }
                         sb.push('\\');
                         sb.push(n);
                         sb.push('{');
@@ -139,6 +154,10 @@ fn java_only_syntax() {
     assert!(!is_match(&p(r"^(?:\Qके.सी.\E|x)$"), "केxसीx"));
     assert!(is_match(&p("a(?= b)?(?= c)"), "a c"));
     assert!(is_match(&p(r"^a[\s\S]*b$"), "a\n b"));
+    assert!(is_match(
+        &p(r"^[\p{InHiragana}x]\p{InKatakana}\P{InKatakana}$"),
+        "あーん"
+    ));
 }
 
 /// One bad row of a table: that row finds nothing, those beside it still do.
