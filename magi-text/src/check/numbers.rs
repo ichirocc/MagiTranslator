@@ -319,6 +319,16 @@ pub fn to_digits(text: &str) -> String {
     same_value(&converted.replace('\u{E002}', "一時"))
 }
 
+/// Devanagari and full-width digits as 0-9: Java's parseInt reads them, and `\d` finds them on Android.
+fn plain_digits(n: &str) -> String {
+    let plain = |c: char| match c {
+        '०'..='९' => char::from(b'0' + (c as u32 - '०' as u32) as u8),
+        '０'..='９' => char::from(b'0' + (c as u32 - '０' as u32) as u8),
+        _ => c,
+    };
+    n.chars().map(plain).collect()
+}
+
 /// 38度2分 -> 38.2度 (body temperature: 分 is a tenth of a degree; the model read it as
 /// minutes, ३७ डिग्री २ मिनेट), 8割 -> 80%. 半年 stays (6か月 made आधा वर्ष look like a lost 6).
 fn same_value(t: &str) -> String {
@@ -327,7 +337,7 @@ fn same_value(t: &str) -> String {
         return t;
     }
     let t = j::replace_all_with(&WARI_RANGE, &t, |c| {
-        let n = |i| group(c, i).parse::<u32>().unwrap_or(0);
+        let n = |i| plain_digits(group(c, i)).parse::<u32>().unwrap_or(0);
         let (a, b) = (n(1), n(4));
         let to = match group(c, 3) {
             // 2、3割 is about two or three; 居室1、8割 is a room and a share, 8割、10割 two shares
@@ -341,7 +351,7 @@ fn same_value(t: &str) -> String {
         format!("{}{to}{}%", a * 10, b * 10)
     });
     j::replace_all_with(&WARI, &t, |c| {
-        match group(c, 1)
+        match plain_digits(group(c, 1))
             .parse::<u64>()
             .ok()
             .and_then(|v| v.checked_mul(10))
