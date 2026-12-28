@@ -227,8 +227,13 @@ fn qgemm(a: &Tensor, aq: AInts, azps: &[i32], ascales: &[f32], b: &Tensor, bzp: 
             let (a8, ai, rowsum, p, bz8, mul, za8) = (&a8, &ai, &rowsum, &p, &bz8, &mul, &za8);
             super::par::for_column_chunks_k(o, m, n, k, |j0, j1, o| {
                 let w = j1 - j0;
-                let mut d = vec![0i32; m * w];
-                unsafe { q::dots_pre(a8, ai, m, p, j0, j1, &mut d) };
+                // the dot sums of this chunk, in a buffer each thread keeps (every value is written by dots_pre)
+                thread_local! { static D: std::cell::RefCell<Vec<i32>> = const { std::cell::RefCell::new(Vec::new()) }; }
+                D.with(|d| {
+                let mut d = d.borrow_mut();
+                if d.len() < m * w { d.resize(m * w, 0); }
+                let d = &mut d[..m * w];
+                unsafe { q::dots_pre(a8, ai, m, p, j0, j1, d) };
                 for i in 0..m {
                     for jj in 0..w {
                         let j = j0 + jj;
@@ -240,6 +245,7 @@ fn qgemm(a: &Tensor, aq: AInts, azps: &[i32], ascales: &[f32], b: &Tensor, bzp: 
                         o[i * w + jj] = y;
                     }
                 }
+                });
             });
         }
         let mut shape = batch;
