@@ -138,6 +138,15 @@ public class TranslationFragment extends Fragment {
     private MaterialButton photoOverlayButton;
     /** 代案: the button, and what it asks about: the shown translation, its source and the pair it was made in */
     private MaterialButton alternativesButton;
+    /** 逆翻訳: the button, the line under the translation, and the translation that line is about ("": none) */
+    private MaterialButton backTranslateButton;
+    private android.widget.TextView backTranslationText;
+    private String backShown = "";
+    /** counts the back translations: the result of an older one is not shown */
+    private volatile int backNumber = 0;
+    /** one is running / it waits among the ordinary translations */
+    private boolean backRunning = false, backQueued = false;
+    private MaterialButton pasteButton;
     private String altShown = "", altSource = "", altFrom = "", altTo = "";
     private static final int synonymsTopMargin = 4;
 
@@ -188,6 +197,11 @@ public class TranslationFragment extends Fragment {
         photoFixButton.setOnClickListener(v -> showPhotoFixes());
         alternativesButton = view.findViewById(R.id.alternativesButton);
         alternativesButton.setOnClickListener(v -> showAlternatives());
+        backTranslateButton = view.findViewById(R.id.backTranslateButton);
+        backTranslateButton.setOnClickListener(v -> translateBack());
+        backTranslationText = view.findViewById(R.id.backTranslationText);
+        pasteButton = view.findViewById(R.id.pasteButton);
+        pasteButton.setOnClickListener(v -> pasteText());
         copyInputButton = view.findViewById(R.id.copyButtonInput);
         copyOutputButton = view.findViewById(R.id.copyButtonOutput);
         fullScreenOutputButton = view.findViewById(R.id.fullscreenButtonOutput);
@@ -337,16 +351,7 @@ public class TranslationFragment extends Fragment {
         cancelTextButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                //the running translation is stopped and its late results ignored: they used to bring the cleared
-                //text back after the fields were emptied
-                outputCleared = true;
-                dropPhoto();
-                global.getTranslator().setInputFromPhoto(false);
-                global.getTranslator().cancelTranslations(Global.RTranslatorMode.TEXT_TRANSLATION_MODE);
-                inputText.setText("");
-                outputText.setText("");
-                global.getTranslator().resetLastOutput();
-                activateTranslationButton();
+                clearTexts();
             }
         });
         fullScreenOutputButton.setOnClickListener(new View.OnClickListener() {
@@ -476,6 +481,7 @@ public class TranslationFragment extends Fragment {
                         });
                     }
                 }
+                if (!backShown.isEmpty() && !backShown.equals(plainOutputText())) dropBackTranslation();
                 if (!altShown.isEmpty() && !altShown.equals(plainOutputText())) dropAlternatives();   //another translation, or none
                 //if the output text is empty we make it disappear, if it is not we eventually make it appear
                 if(isOutputEmpty != s.toString().isEmpty()){  //the output editText transitioned from empty to not empty or vice versa
@@ -677,6 +683,7 @@ public class TranslationFragment extends Fragment {
 
     /** Translates the text of the input field; its result comes to translateListener. */
     private void startTranslation(String text) {
+        dropBackTranslation();
         dropOverlay();   //drawn again when this translation has ended
         if (fixSearch != null) {   //magi.442: Gemini Nano translates first; the search starts again after it
             fixSearch.cancel();
@@ -1265,6 +1272,7 @@ public class TranslationFragment extends Fragment {
             tts = null;
         }
         //we detach the translate listener
+        if (backRunning) dropBackTranslation();   //the screen is left before it came
         Translator tr = global.getTranslator();   //magi.214: null-safe (models released)
         if (tr != null) tr.removeCallback(translateListener);
         //leaving the app's screen for good: stop the text translation instead of keeping the model busy
@@ -1409,6 +1417,124 @@ public class TranslationFragment extends Fragment {
         String shown = outputText.getText().toString();
         String marker = "\n" + outputText.getContext().getString(R.string.translation_needs_review);
         return shown.endsWith(marker) ? shown.substring(0, shown.length() - marker.length()) : shown;
+    }
+
+    /** Both fields emptied, with everything that belongs to their texts. */
+    private void clearTexts() {
+        //the running translation is stopped and its late results ignored: they used to bring the cleared
+        //text back after the fields were emptied
+        outputCleared = true;
+        dropBackTranslation();
+        dropPhoto();
+        global.getTranslator().setInputFromPhoto(false);
+        global.getTranslator().cancelTranslations(Global.RTranslatorMode.TEXT_TRANSLATION_MODE);
+        inputText.setText("");
+        outputText.setText("");
+        global.getTranslator().resetLastOutput();
+        activateTranslationButton();
+    }
+
+    /** The copied text in the place of the text in the field; it is translated when the user asks for it. */
+    private void pasteText() {
+        if (!isAdded() || activity == null || global.getTranslator() == null) return;
+        CharSequence copied = null;
+        try {
+            ClipboardManager clipboard = (ClipboardManager) activity.getSystemService(CLIPBOARD_SERVICE);
+            ClipData clip = clipboard == null ? null : clipboard.getPrimaryClip();
+            //getText, not coerceToText: that makes the address of a copied picture a text
+            if (clip != null && clip.getItemCount() > 0) copied = clip.getItemAt(0).getText();
+        } catch (RuntimeException e) {   //a clip of another app that can no longer be read
+            Log.w("paste", "copied text not read: " + e.getClass().getSimpleName());
+        }
+        if (copied == null || copied.toString().trim().isEmpty()) {
+            Toast.makeText(activity, R.string.paste_nothing, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        clearTexts();
+        inputText.setText(copied.toString());   //without the colours and links of where it was copied
+        inputText.setSelection(inputText.getText().length());
+    }
+
+    // ===== 逆翻訳: the shown translation back in the language it was made from =====
+
+    /** The button: the back translation under the translation; a second tap takes it away. */
+    private void translateBack() {
+        final Translator translator = global.getTranslator();
+        final String shown = plainOutputText();
+        if (!isAdded() || translator == null || shown.trim().isEmpty()) return;
+        boolean again = shown.equals(backShown);
+        dropBackTranslation();
+        if (again) return;
+        if (translator.isTextTranslating()) {   //the translation is still being written
+            Toast.makeText(activity, R.string.back_translation_wait, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        //the languages it was made in: the selectors may show others by now
+        GuiMessage last = translator.getLastOutputText();
+        boolean known = last != null && shown.equals(last.getMessage().getText()) && last.getSourceLanguage() != null && last.getContentLanguage() != null;
+        final CustomLocale from = known ? last.getContentLanguage() : global.getSecondTextLanguage(true);
+        final CustomLocale to = known ? last.getSourceLanguage() : global.getFirstTextLanguage(true);
+        backShown = shown;
+        backRunning = true;
+        final int number = ++backNumber;
+        backTranslationText.setText(R.string.back_translation_running);
+        backTranslationText.setVisibility(View.VISIBLE);
+        Thread t = new Thread(() -> {
+            String back = null;
+            try {
+                back = translator.backTranslation(shown, from.getLanguage(), to.getLanguage(), () -> number != backNumber);
+            } catch (RuntimeException e) {
+                Log.i("back_translation", "not finished: " + e.getClass().getSimpleName());
+            }
+            final String result = back;
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                if (number != backNumber || !isAdded() || getView() == null) return;
+                if (result != null) showBackTranslation(result, to);
+                else translateBackQueued(translator, shown, from, to, number);
+            });
+        }, "backTranslation");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** Without PLaMo, for another pair or a long text: as an ordinary translation, which waits for its turn. */
+    private void translateBackQueued(Translator translator, String shown, CustomLocale from, CustomLocale to, final int number) {
+        backQueued = true;
+        translator.noHistoryFor(shown);   //the conversation holds the source: it would be copied from there
+        translator.translate(shown, from, to, global.getBeamSize(), false, Global.RTranslatorMode.TEXT_TRANSLATION_MODE, new Translator.TranslateListener() {
+            @Override
+            public void onTranslatedText(String text, String translated, String[] synonyms, long resultID, boolean isFinal, ResultType resultType, CustomLocale in, CustomLocale out) {
+                if (isFinal && number == backNumber && isAdded() && getView() != null) showBackTranslation(translated, to);
+            }
+
+            @Override
+            public void onFailure(int[] reasons, long value) {
+                if (number == backNumber && isAdded() && getView() != null) showBackTranslation(null, to);
+            }
+        });
+    }
+
+    private void showBackTranslation(@Nullable String text, CustomLocale to) {
+        backRunning = false;
+        backQueued = false;
+        if (text == null || text.trim().isEmpty()) {
+            backTranslationText.setText(R.string.back_translation_failed);
+            backShown = "";   //the next tap tries again
+            return;
+        }
+        backTranslationText.setText(getString(R.string.back_translation_result, to.getDisplayNameWithoutTTS(), text));
+    }
+
+    private void dropBackTranslation() {
+        backNumber++;
+        if (backQueued && global.getTranslator() != null) global.getTranslator().cancelTranslations(Global.RTranslatorMode.TEXT_TRANSLATION_MODE);
+        backRunning = false;
+        backQueued = false;
+        backShown = "";
+        if (backTranslationText != null) {
+            backTranslationText.setText("");
+            backTranslationText.setVisibility(View.GONE);
+        }
     }
 
     // ===== 代案: other wordings of the shown translation =====

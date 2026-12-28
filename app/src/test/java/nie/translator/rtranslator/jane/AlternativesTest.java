@@ -69,6 +69,14 @@ public class AlternativesTest {
         m = new Fake("Mình nghỉ một lát nhé.").say(shown, "少し休みましょう。", Float.NaN).say("Mình nghỉ một lát nhé.", "少し休みましょう。", Float.NaN);
         check("without a score the Japanese decides", offered(m, "ja", "vi", rest, shown).size() == 1);
 
+        // 逆翻訳
+        m = new Fake().say("Mình nghỉ một lát nhé.", "ちょっと休みましょう。", 0f).say("Đừng nghỉ.", "休まないでください。", 0f).say("休まないでください。", "Đừng nghỉ.", 0f);
+        check("translated back line by line, a number stays", "ちょっと休みましょう。\n12:30\n休まないでください。".equals(Alternatives.backTranslation(m, "vi", "ja", "Mình nghỉ một lát nhé.\n12:30\nĐừng nghỉ.", null)) && m.backs == 2);
+        check("a Japanese translation back into Vietnamese", "Đừng nghỉ.".equals(Alternatives.backTranslation(m, "ja", "vi", "休まないでください。", null)));
+        check("a line that does not come out: none of it is shown", Alternatives.backTranslation(m, "vi", "ja", "Đừng nghỉ.\nXin chào.", null) == null);
+        check("stopped, empty or too long: null", Alternatives.backTranslation(m, "vi", "ja", "Đừng nghỉ.", () -> true) == null
+                && Alternatives.backTranslation(m, "vi", "ja", " ", null) == null && Alternatives.backTranslation(m, "vi", "ja", "a".repeat(Alternatives.MAX_BACK_LINE + 1), null) == null);
+
         String bp = "Huyết áp là 130 trên 80.";
         m = new Fake("Huyết áp là 80 trên 130.", "Huyết áp 130 trên 80 ạ.", "Huyết áp là 130.")
                 .say(bp, "血圧は130の80です。", -4f).say("Huyết áp là 80 trên 130.", "血圧は130のうち80です。", -4f)
