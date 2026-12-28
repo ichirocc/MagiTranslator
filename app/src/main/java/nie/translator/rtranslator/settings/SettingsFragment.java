@@ -405,6 +405,8 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         if (tpuPlamo != null) tpuPlamo.setOnPreferenceClickListener(preference -> { TpuPlamoBench.show(this); return true; });
         Preference tpuSmall = findPreference("tpuSmallBench");   //12-28: speaker, picture and speech encoder models on the TPU against the CPU
         if (tpuSmall != null) tpuSmall.setOnPreferenceClickListener(preference -> { TpuSmallBench.show(this); return true; });
+        Preference tpuEncoder = findPreference("tpuEncoderBench");   //12-29: the speech encoder's shape (random weights, 10 s) on the TPU
+        if (tpuEncoder != null) tpuEncoder.setOnPreferenceClickListener(preference -> { TpuSmallBench.showEncoder(this); return true; });
         Preference openLicenses = findPreference("openLicenses");
         if (openLicenses != null) openLicenses.setSummary(getString(R.string.settings_licenses_summary, nie.translator.rtranslator.BuildConfig.VERSION_NAME));   //magi.502
         if (openLicenses != null) openLicenses.setOnPreferenceClickListener(preference -> { showLicenses(); return true; });
