@@ -273,13 +273,6 @@ public class PhraseSplitTest {
         yes(PhraseSplit.joinHeld("それはいいです", "よね。", said).equals("それはいいですよね。") && PhraseSplit.joinHeld("それはいいです", "、私も。", said).equals("それはいいです、私も。"),
                 "held: よね or a comma goes on with it");
         yes(PhraseSplit.joinHeld("午後から散歩に", "行きます。", said).equals("午後から散歩に行きます。"), "held: a sentence cut in the middle is joined as it is");
-        // conversation mode: the part so far is heard ahead once per voice time, and cut when it is a whole sentence
-        yes(!PhraseSplit.hearAhead(10_200, 10_000, 5_000, 0) && PhraseSplit.hearAhead(10_300, 10_000, 5_000, 0), "ahead: after 300 ms of quiet");
-        yes(!PhraseSplit.hearAhead(10_400, 10_000, 5_000, 10_000) && PhraseSplit.hearAhead(11_400, 11_000, 5_000, 10_000), "ahead: once for a voice time, again after more speech");
-        yes(!PhraseSplit.hearAhead(10_400, 0, 0, 0) && !PhraseSplit.hearAhead(10_400, 4_000, 5_000, 0) && !PhraseSplit.hearAhead(12_000, 10_000, 5_000, 0),
-                "ahead: not without speech, not for speech before the cut, not once the usual cut is due");
-        yes(PhraseSplit.cutAtSentence(10_000, 5_000, 10_000) && !PhraseSplit.cutAtSentence(10_500, 5_000, 10_000) && !PhraseSplit.cutAtSentence(4_000, 5_000, 4_000)
-                && !PhraseSplit.cutAtSentence(0, 0, 0), "ahead: cut at a whole sentence only while nobody spoke since");
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }
