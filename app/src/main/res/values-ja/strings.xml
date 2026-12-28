@@ -348,6 +348,8 @@
     <string name="preference_title_speed_bench">速さの測定</string>
     <string name="preference_title_gpu_encoder_bench">GPU で聞き取りを測る</string>
     <string name="preference_description_gpu_encoder_bench">聞き取りの encoder を GPU で動かしたときの速さ・メモリ・熱を、今の CPU と比べます（測る用のファイル 1.3 GB をダウンロード）</string>
+    <string name="preference_title_tpu_small_bench">TPU で音声と写真を測る</string>
+    <string name="preference_description_tpu_small_bench">話者を見分けるモデル・写真を読むモデル・音声の encoder を TPU と CPU で動かし、速さと出力の近さを比べます（最大 約 2.7 GB をダウンロード）</string>
     <string name="preference_title_tpu_plamo_bench">TPU で翻訳を測る</string>
     <string name="preference_description_tpu_plamo_bench">PLaMo が TPU で文を読み、CPU で訳を書いたときの速さと中身を、CPU だけのときと比べます（約 1.4 GB をダウンロード）</string>
     <string name="preference_title_nano_compare">Nano と PLaMo で比べる</string>
