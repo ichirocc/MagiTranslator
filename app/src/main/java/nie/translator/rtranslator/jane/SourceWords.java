@@ -33,6 +33,14 @@ final class SourceWords {
     /** the same with nobody named before it either: 田中さんが転びました。頭から血が出ています is about 田中さん; 看護師さん、すぐ来てください calls one */
     private static final String NOBODY_YET = NOBODY + "(?<!(?:(?<!看護師|看護婦|介護士|職員|ヘルパー|皆|みな)さん|さま|様|くん|君|ちゃん|私|わたし|僕|俺|自分)[^\\n]{1,60})";
     private static final String TOLD_ME = "(?![^。！!？?]{0,24}と(?:言わ|いわ)れ)";
+    /** what comes in front of an emergency with nobody named: さっきから, 5分前から, 食事中に, トイレで, 転んで、, 頭を打って、 */
+    private static final String SINCE_OR_WHERE = "((?:(?:さっき|先ほど|今朝|昨夜|夕べ|昨日|朝|夜|[0-9０-９]{1,2}(?:分|時間)(?:くらい|ぐらい|ほど)?前|[0-9０-９]{1,2}時(?:頃|ごろ)?)から(?:ずっと)?|(?:食事|入浴|散歩|移乗|体操|リハビリ|トイレ)の?(?:最中|中)に"
+            + "|(?!自分|私|わたし|なん)[^。、！!？?はがをも\\s]{1,10}(?<!の|鼻|口|自力|人|ひとり|機械|器|腹|なか|胸|肩)で|[^。、！!？?はがをも\\s]{0,10}(?:倒れて|転倒して|落ちて|滑って|つまずいて)|(?:(?:転んで|倒れて|転倒して)、?)?頭を(?:強く)?(?:打って|ぶつけて))、?)";
+    /** 部屋に行ったら, 見に行ったところ: who found it is the staff */
+    private static final String FOUND = "((?!自分|私|わたし)[^。、！!？?はがを\\s]{1,14}(?:たら|だら|たところ)、?)";
+    private static final String CALLING = "(?:(?:何度も?|いくら)?(?:名前を)?(?:呼んでも|呼びかけても|声をかけても))、?";
+    private static final String NOT_AWAKE = "意識[がは]?(?:ありません(?!か|でし)|ないです(?!か)|ない(?=[。！!]|$))", WAS_NOT_AWAKE = "意識[がは]?(?:ありませんでした(?!か)|なかったです(?!か)|なかった(?=[。！!]|$))";
+    private static final String NOT_BREATHING = "(?:(?:息|呼吸)[をはが]?してい?(?:ません(?!か|でし)|ないです(?!か)|ない(?=[。！!]|$))|(?:息|呼吸)[がは]?(?:ありません(?!か|でし)|ないです(?!か)|ない(?=[。！!]|$)))";
     /** what one is told or how one is treated, nothing eaten, drunk or taken in between */
     private static final String UNPLEASANT = "(?<=(?:言い方|言われ方|態度|話を聞|メール|視線|目つき|考え方))([^。！!？?食飲吐胃薬酔揺熱痛]{0,14}?)気持ちが?悪い";
     private static final String DOSE = "(?:[0-9０-９.．]{1,5}|[一二三四五六七八九十半]{1,3})(?:錠|粒|包|カプセル|滴|単位|ミリグラム|ミリリットル|ミリ|mg|ml|mL|㎎|㎖|cc|シーシー)";
@@ -79,12 +87,31 @@ final class SourceWords {
             // 先生、すぐ来てください: a teacher (शिक्षक) in Nepali before a second sentence
             {Patterns.of(NOBODY + "(?:先生|せんせい)、(?=(?:すぐ|至急|早く|急いで|大変|助けて))"), "ドクター、"},
             // 意識がありません, 呼吸が止まりました, 心臓が止まっています: "I am unconscious", "I stopped breathing", "my heart" (public model, 2026-12-29)
+            // with words in front: 呼んでも意識がありません, 転んで、意識がありません, トイレで意識を失いました: "I" in both (2026-12-29, second round)
+            {Patterns.of(NOBODY_YET + CALLING + NOT_AWAKE + TOLD_ME), "利用者さんは意識を失っていて、名前を呼ばれても反応をしません"},
+            {Patterns.of(NOBODY_YET + CALLING + NOT_BREATHING + TOLD_ME), "利用者さんは息が止まっていて、名前を呼ばれても反応をしません"},
+            {Patterns.of(NOBODY_YET + CALLING + "意識が(?:戻りません|戻らないです|戻らない(?=[。！!]|$))(?!か|でし)" + TOLD_ME), "利用者さんは、まだ意識が戻っていなくて、名前を呼ばれても反応をしません"},
+            {Patterns.of(NOBODY_YET + "(?:まだ)?、?意識が(?:戻りません|戻らないです|戻らない(?=[。！!]|$))(?!か|でし)" + TOLD_ME), "利用者さんは、まだ意識が戻っていません"},
+            {Patterns.of(NOBODY_YET + "(?:体を)?(?:揺すって|ゆすって|揺さぶって)も、?" + NOT_AWAKE + TOLD_ME), "利用者さんは意識を失っていて、体を揺すられても反応をしません"},
+            {Patterns.of(NOBODY_YET + "肩を(?:たたいて|叩いて)も、?" + NOT_AWAKE + TOLD_ME), "利用者さんは意識を失っていて、肩をたたかれても反応をしません"},
+            {Patterns.of(NOBODY_YET + "(?:体を)?(?:揺すって|ゆすって|揺さぶって)も、?反応(?:が(?:ありません|ないです|ない(?=[。！!]|$))|を?(?:しません|しない(?=[。！!]|$)))(?!か|でし)" + TOLD_ME), "利用者さんは、体を揺すられても反応をしません"},
+            {Patterns.of(NOBODY_YET + "肩を(?:たたいて|叩いて)も、?反応(?:が(?:ありません|ないです|ない(?=[。！!]|$))|を?(?:しません|しない(?=[。！!]|$)))(?!か|でし)" + TOLD_ME), "利用者さんは、肩をたたかれても反応をしません"},
+            {Patterns.of(NOBODY_YET + CALLING + "(?:起きません|起きないです|起きない(?=[。！!]|$))(?!か|でし)" + TOLD_ME), "利用者さんは、名前を呼ばれても目を覚ましません"},   // "does not sleep" (Vietnamese)
+            {Patterns.of(NOBODY_YET + "(?=(?:目|眼)を(?:閉じ|つぶっ|つむっ)たまま、?(?:動き|起き)ません)" + TOLD_ME), "利用者さんは"},
             {Patterns.of(NOBODY_YET + "(まだ|もう|急に|突然)?、?(?:全然|まったく|全く)?意識[がは]?(?:ありません(?!か|でし)|ないです(?!か)|ない(?=[。！!]|$))" + TOLD_ME), "利用者さんは$1意識を失っています"},
             {Patterns.of(NOBODY_YET + "(まだ|もう|急に|突然)?、?意識[がは]?(?:ありません|ない)(?=(?:ので|から|よう(?:で|だ)|みたい))"), "利用者さんは$1意識を失っている"},
-            {Patterns.of(NOBODY_YET + "意識(?:も(?:呼吸|息)も(?:ありません|ないです|ない(?=[。！!]|$))|が(?:なく|なくて|ないし)、?(?:呼吸|息)も(?:してい?ません|ありません|していない(?=[。！!]|$)|ない(?=[。！!]|$)))(?!か|でし)" + TOLD_ME), "利用者さんは意識を失っていて、息も止まっています"},
+            {Patterns.of(NOBODY_YET + "意識(?:も(?:呼吸|息)も(?:ありません|ないです|ない(?=[。！!]|$))|が(?:なく|なくて|ないし)、?(?:呼吸|息)も(?:してい?ません|ありません|していない(?=[。！!]|$)|ない(?=[。！!]|$)))(?!か|でし)" + TOLD_ME), "利用者さんは意識を失っていて、呼吸も止まっています"},
             {Patterns.of(NOBODY_YET + "(急に|突然)?、?意識(?:がなくなり|を失い)(?=ました)" + TOLD_ME), "利用者さんが$1意識を失い"},
             {Patterns.of(NOBODY_YET + "意識[がは]?(?:ありませんでした|なかったです|なかった(?=[。！!]|$))" + TOLD_ME), "利用者さんは意識を失っていました"},
             {Patterns.of(NOBODY_YET + "([^。、！!？?はがをも]{1,10}で)、?倒れて(?:い(?:て|ます)|る)?(?:、|が、|けど、)(?:もう)?意識[がは]?(?:ありません(?!か|でし)|ないです(?!か)|ない(?=[。！!]|$))" + TOLD_ME), "$1利用者さんが倒れていて、意識を失っています"},
+            {Patterns.of(NOBODY_YET + SINCE_OR_WHERE + NOT_AWAKE + TOLD_ME), "利用者さんは、$1意識を失っています"},
+            {Patterns.of(NOBODY_YET + SINCE_OR_WHERE + "意識[がは]?(?:ありません|ない)(?=(?:ので|から|よう(?:で|だ)|みたい))"), "利用者さんは、$1意識を失っている"},
+            {Patterns.of(NOBODY_YET + SINCE_OR_WHERE + "(?:急に|突然)?意識(?:がなくなり|を失い)(?=ました)" + TOLD_ME), "利用者さんが$1意識を失い"},
+            {Patterns.of(NOBODY_YET + SINCE_OR_WHERE + WAS_NOT_AWAKE + TOLD_ME), "利用者さんは、$1意識を失っていました"},
+            {Patterns.of(NOBODY_YET + SINCE_OR_WHERE + NOT_BREATHING + TOLD_ME), "$1利用者さんの息が止まっています"},
+            {Patterns.of(NOBODY_YET + SINCE_OR_WHERE + "(?:急に|突然)?(?:息|呼吸)が止まり(?=ました)" + TOLD_ME), "$1利用者さんの息が止まり"},
+            {Patterns.of(NOBODY_YET + FOUND + "(?:" + WAS_NOT_AWAKE + "|" + NOT_AWAKE + ")" + TOLD_ME), "$1利用者さんは意識を失っていました"},
+            {Patterns.of(NOBODY_YET + FOUND + "(?:(?:息|呼吸)を?してい?(?:ませんでした|なかったです|なかった(?=[。！!]|$))(?!か)|" + NOT_BREATHING + ")" + TOLD_ME), "$1利用者さんは息が止まっていました"},
             {Patterns.of(NOBODY_YET + "(?=意識(?:が戻り|は(?:あります|はっきりして))(?!か|ますか|いますか|ましたか))" + TOLD_ME), "利用者さんは"},
             {Patterns.of(NOBODY_YET + "呼吸はあります(?!か)" + TOLD_ME), "利用者さんは息をしています"},
             {Patterns.of(NOBODY_YET + "(?=(?:すぐに?)?、?心臓マッサージを(?:して|始めて|続けて)(?:ください|下さい))"), "利用者さんに"},   // "press my heart" (Vietnamese)
