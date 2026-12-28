@@ -148,6 +148,138 @@ fn convert(java: &str) -> Result<String, String> {
     Ok(sb)
 }
 
+/// Where one of many patterns may be found: one look at a text for each few of them, without what stands beside them
+/// (lookarounds), so that most texts need no look for each pattern alone.
+pub struct Near(Vec<Option<Regex>>);
+
+/// as many patterns as are looked for together
+pub const TOGETHER: usize = 12;
+
+impl Near {
+    pub fn new<'a>(java: impl IntoIterator<Item = &'a str>) -> Near {
+        let java: Vec<&str> = java.into_iter().collect();
+        let any = |some: &[&str]| {
+            let loose = some.iter().map(|p| loose(&convert(p).ok()?));
+            let loose: Vec<String> = loose.collect::<Option<_>>()?;
+            Regex::new(&loose.join("|")).ok()
+        };
+        Near(java.chunks(TOGETHER).map(any).collect())
+    }
+
+    /// Whether a pattern of the `n`-th few may match in `s`; false: none of them does.
+    pub fn may(&self, n: usize, s: &str) -> bool {
+        let Some(any) = &self.0[n] else { return true };
+        any.is_match(s).unwrap_or(true)
+    }
+
+    /// `rows`, one for each pattern, without those that surely do not match in `s`.
+    pub fn of<'a, T>(&'a self, rows: &'a [T], s: &'a str) -> impl Iterator<Item = &'a T> {
+        let some = rows.chunks(TOGETHER).enumerate();
+        some.filter(|(n, _)| self.may(*n, s)).flat_map(|(_, r)| r)
+    }
+
+    /// `rows` on the text one after another, each on what the one before it left.
+    pub fn fold<T>(&self, rows: &[T], s: &str, f: impl Fn(&T, String) -> String) -> String {
+        let mut s = s.to_string();
+        for (n, some) in rows.chunks(TOGETHER).enumerate() {
+            if self.may(n, &s) {
+                s = some.iter().fold(s, |s, r| f(r, s));
+            }
+        }
+        s
+    }
+}
+
+/// A pattern that matches wherever `rust` (as `convert` gives it) does, and in more places: no lookarounds, nothing
+/// possessive or atomic, no groups to keep. None: it says a group again.
+fn loose(rust: &str) -> Option<String> {
+    let c: Vec<char> = rust.chars().collect();
+    let starts = |i: usize, with: &str| c[i..].iter().take(with.len()).copied().eq(with.chars());
+    let mut out = String::from("(?:");
+    let (mut i, mut class) = (0, false);
+    // the groups left out around this place, with their depth
+    let (mut depth, mut skip) = (0, None);
+    // the last sign says how often, so that a plus after it makes that possessive
+    let mut times = false;
+    while i < c.len() {
+        let mut one = c[i].to_string();
+        let mut len = 1;
+        if c[i] == '\\' {
+            let n = *c.get(i + 1)?;
+            if !class && (n.is_ascii_digit() || n == 'k') {
+                return None;
+            }
+            one.push(n);
+            len = 2;
+            if c.get(i + 2) == Some(&'{') {
+                // \p{L}, \x{3042}
+                len += c[i + 2..].iter().position(|c| *c == '}')? + 1;
+                one.extend(&c[i + 2..i + len]);
+            }
+        } else if class {
+            class = c[i] != ']';
+        } else if c[i] == '[' {
+            class = true;
+            // a bracket that comes first is one of the class
+            for first in ['^', ']'] {
+                if c.get(i + len) == Some(&first) {
+                    one.push(first);
+                    len += 1;
+                }
+            }
+        } else if c[i] == '(' {
+            depth += 1;
+            let look = ["(?=", "(?!", "(?<=", "(?<!"].iter().any(|l| starts(i, l));
+            if look {
+                skip = skip.or(Some(depth));
+            } else if starts(i, "(?>") {
+                (one, len) = ("(?:".to_string(), 3);
+            } else if starts(i, "(?<") || starts(i, "(?P<") {
+                let name = c[i..].iter().position(|c| *c == '>')?;
+                (one, len) = ("(?:".to_string(), name + 1);
+            } else if !starts(i, "(?") {
+                one = "(?:".to_string();
+            }
+        } else if c[i] == ')' {
+            if skip == Some(depth) {
+                skip = None;
+                one.clear();
+            }
+            depth -= 1;
+        } else if c[i] == '+' && times {
+            one.clear();
+        } else if c[i] == '{' {
+            len = c[i..].iter().position(|c| *c == '}')? + 1;
+            one = c[i..i + len].iter().collect();
+        }
+        times = !class && "*+?{".contains(c[i]);
+        if skip.is_none() {
+            out += &one;
+        }
+        i += len;
+    }
+    Some(out + ")")
+}
+
+#[test]
+fn a_loose_pattern_finds_more() {
+    for (java, want) in [
+        ("(?<![a-z])(ab)++(?!c(d))e?", "(?:(?:ab)+e?)"),
+        (r"(?i)x\++(?>y|z)*+", r"(?:(?i)x\++(?:y|z)*)"),
+        ("[(?=]a(?<n>b)", "(?:[(?=]a(?:b))"),
+        (r"\p{L}+x{2,3}+", r"(?:\p{L}+x{2,3})"),
+        ("a(?!(?<!b)c)d", "(?:ad)"),
+        ("[^](]+(?=[)])", "(?:[^](]+)"),
+    ] {
+        assert_eq!(loose(&convert(java).unwrap()).unwrap(), want);
+    }
+    assert!(loose(r"(a)\1").is_none());
+    let rows = [("(?<!x)a", "b"), (r"(b)\1", "c"), ("(unreadable", "-")];
+    let near = Near::new(rows.iter().map(|r| r.0));
+    let all = |s: &str| near.fold(&rows, s, |r, s| replace_java(&p(r.0), &s, r.1, 0));
+    assert_eq!((all("ab"), all("xa")), ("c".to_string(), "xa".to_string()));
+}
+
 #[test]
 fn java_only_syntax() {
     assert!(is_match(&p(r"^(?:\Qके.सी.\E|x)$"), "के.सी."));
