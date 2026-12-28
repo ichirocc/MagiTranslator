@@ -20,21 +20,24 @@ final class SourceWords {
     private static final String NOT_WORK = "(?<!(?:熱|血圧|体温|血糖|血糖値|気温|温度|値段|料金|給料|時給|雨|幕)(?:は|も|が|、|は、))(?<!(?:風呂|湯|入浴|シャワー|プール)[^。！!？?]{0,12})";
     /** 赤ちゃんの息をして(い), もう息をして(い); not 鼻で息をして, うまく息をして */
     private static final String DISHES = "卵|たまご|玉子|えび|エビ|海老|かに|カニ|そば|うどん|パン|おもち|お餅|餅|もち|納豆|グレープフルーツ|みかん|りんご|バナナ|刺身|お刺身|生もの|生魚|魚|肉|ピーナッツ|ナッツ|くるみ|チーズ|ヨーグルト|ゼリー|お菓子|おやつ|甘いもの|硬いもの|固いもの";
-    private static final String NO_BREATH = "(?<=^|[。、！？!?…\\s]|[のはも]|もう|全然|全く|まったく)息をして(?:い)?";
+    private static final String NO_BREATH = "(?<=^|[。、！？!?…\\s]|[のはも]|もう|全然|全く|まったく)(?:息をして|呼吸を?して)(?:い)?";
     /** at the head of a sentence, after a word of time at most: nobody is named before it */
     private static final String NOBODY = "(?<=^|[。！!？?\\s]|(?:大変です|すみません|今|さっき|先ほど)、)";
     /** what the staff ask one another to do for the one in care (not 頭を打ったので、病院に行きます, said of oneself) */
     static final String CARE_FOR = "(?=[^。！!？?]{0,40}(?:入れ|動かさ|起こさ|立たせ|歩かせ|寝かせ|座らせ|飲ませ|食べさせ|冷や|呼ん|見守|見てい|様子を見|安静に|離れ)[^。！!？?]{0,16}(?:ください|下さい))";
     /** asked of the staff: 禁食にしてください, 絶食にしておいてください, 禁食にして、水だけ …, 禁食でお願いします. Not 禁食にしないで, 禁食にしました */
     private static final String FAST = "(?:禁食|絶食)にして(?:おいて)?(?=ください|下さい|、)";
+    /** nobody else is named between: 看護師さんは、田中さんを禁食にして is about 田中さん */
+    private static final String NO_OTHER = "(?:(?!さん|さま|様|くん|君|ちゃん)[^。！？!?])";
+    private static final String AGAIN = "また(?:転ぶ|転倒する|倒れる)かも(?:しれ(?:ません|ない)|[。！!]|$)(?![^。！!？?]{0,16}(?:怖|こわ|不安|心配|支えて|つかま|手を貸|(?:言わ|いわ)れ))";
     private static final String DOSE = "(?:[0-9０-９.．]{1,5}|[一二三四五六七八九十半]{1,3})(?:錠|粒|包|カプセル|滴|単位|ミリグラム|ミリリットル|ミリ|mg|ml|mL|㎎|㎖|cc|シーシー)";
     private static final Object[][] JA = {
             // 夕食後は禁食にしてください: "do not eat", said to the one who hears it; 禁食にして、水だけ飲ませて came out as "let them eat" in Vietnamese
             // (device and public model, 2026-12-28)
             {Patterns.of("(?<=禁食|絶食)でお願い(?:し|いたし|致し)ます"), "にしてください"},
-            {Patterns.of("(?<=^|[、。！？!?\\s])((?:[\\p{IsHan}\\p{IsKatakana}ー]{1,8}|\\p{IsHiragana}{2,6})(?:さん|さま|様|くん|君|ちゃん))は([^。！？!?]{0,16}?)" + FAST), "$2$1に何も食べさせないで"},
-            {Patterns.of("(さん|さま|様|くん|君|ちゃん)は([^。！？!?]{0,16}?)" + FAST), "$1には$2何も食べさせないで"},
-            {Patterns.of("(さん|さま|様|くん|君|ちゃん)[をも](?:今日|明日|明日の朝|朝|夜)?(?:から|まで)?" + FAST), "$1に何も食べさせないで"},
+            {Patterns.of("(?<=^|[、。！？!?\\s])((?:[\\p{IsHan}\\p{IsKatakana}ー]{1,8}|\\p{IsHiragana}{2,6})(?:さん|さま|様|くん|君|ちゃん))は(" + NO_OTHER + "{0,16}?)" + FAST), "$2$1に何も食べさせないで"},
+            {Patterns.of("(さん|さま|様|くん|君|ちゃん)は(" + NO_OTHER + "{0,16}?)" + FAST), "$1には$2何も食べさせないで"},
+            {Patterns.of("(さん|さま|様|くん|君|ちゃん)[をも]、?((?!、)" + NO_OTHER + "{0,12}?)" + FAST), "$1に$2何も食べさせないで"},
             {Patterns.of("(?<!自分[はもで]?|私[はもをで]?|僕[はもを]?)" + FAST), "利用者さんに何も食べさせないで"},
             // 明日は手術なので、田中さんに水を飲ませないで: whose operation it is; read as "I have an operation tomorrow" in Vietnamese (public model, 2026-12-29)
             {Patterns.of(NOBODY + "((?:今日|明日|明後日|あさって|来週|これから|このあと)は、?)(?=(?:検査|手術|採血|血液検査|胃カメラ|内視鏡|内視鏡検査|大腸検査|健診|健康診断)(?:なので|ですので|だから|ですから|があるので|がありますので|があるから)、?[^。、！!？?]{0,10}?(?<![\\p{IsHan}\\p{IsKatakana}ー])((?:[\\p{IsHan}\\p{IsKatakana}ー]{1,8})(?:さん|さま|様|くん|君|ちゃん))に[^。！!？?]{0,20}(?:食べさせ|飲ませ)ない)"), "$1$2の"},
@@ -199,10 +202,15 @@ final class SourceWords {
             {Patterns.of("(?<=(?:食べ|飲ま|寝|休ま|取ら|とら)ない(?:と|では|まま(?:では)?|で)、?[^。、がは]{0,8}まで)(?:持ち|もち|保ち)ません"), "耐えられません"},
             {Patterns.of("(?<=(?:食べ|飲ま|寝|休ま|取ら|とら)ない(?:と|では|まま(?:では)?|で)、?[^。、がは]{0,8}まで)(?:持た|もた|保た)ない(?=です|ん(?:です|だ)|から|ので|し|よ|[。！!]|$)"), "耐えられない"},
             // calls for help (2026-12-24, 12 forms each). 息をしていません: "you do not breathe" (Vietnamese), "has not swallowed a breath" (Nepali)
-            {Patterns.of("(?<=[^。、！？!?…\\s])が(?=息をして(?:い)?(?:な[いかけくさ]|ません))"), "の"},
+            {Patterns.of("(?<=[^。、！？!?…\\s])が(?=(?:息をして|呼吸を?して)(?:い)?(?:な[いかけくさ]|ません))"), "の"},
             {Patterns.of(NO_BREATH + "(?:ませんでした|なかったです)"), "息が止まっていました"}, {Patterns.of(NO_BREATH + "(?:ません|ないです)"), "息が止まっています"},
             {Patterns.of(NO_BREATH + "なかった"), "息が止まっていた"}, {Patterns.of(NO_BREATH + "なければ"), "息が止まっていれば"}, {Patterns.of(NO_BREATH + "なくて"), "息が止まっていて"},
             {Patterns.of(NO_BREATH + "ない(?=よう|みたい|ん(?:です|だ|じゃ)|ので|から|とき|時|場合|[。！!？?…]|$)"), "息が止まっている"},
+            // 息が止まっています。救急車を呼んで, もう息が…: said of nobody, "I cannot breathe" (Vietnamese), "steel has stopped" (Nepali; public model, 2026-12-29)
+            {Patterns.of(NOBODY + "(もう)?(?=息が止まってい(?:ます|まし|る|た|て|れば)(?![^。！!？?]{0,8}と(?:言わ|いわ)れ))"), "$1利用者さんの"},
+            {Patterns.of("(?<=息が止まってい(?:たら|れば)、?(?:すぐに?)?)(?=呼んで(?:くだ|下さ|ね|[。！!]|$))"), "私を"},
+            // また転ぶかもしれません: "I may fall again" (Vietnamese). Not また転ぶかもしれなくて怖い, said of oneself
+            {Patterns.of(NOBODY + "(?=一人で(?:歩く|立つ|動く)と、?" + AGAIN + ")"), "利用者さんは"}, {Patterns.of(NOBODY + "(?=" + AGAIN + ")"), "利用者さんが"},
             // けいれんしました: "I" (Vietnamese), "mental weakness" (Nepali)
             {Patterns.of("(?<=けいれん|痙攣)(?:を)?し(?=[たてま]|そう|な[いか]|やす)"), "を起こし"}, {Patterns.of("(?<=けいれん|痙攣)(?:を)?する"), "を起こす"},
             {Patterns.of("あお(?:む|向)け(?=[のにでだはが、。！？!?]|$)"), "仰向け"},   // "on his back, pulled over him" (Nepali)
