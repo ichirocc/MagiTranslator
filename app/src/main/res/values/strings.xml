@@ -473,6 +473,8 @@
     <string name="preference_description_plamo_read_ahead">Between translations the conversation is read a little at a time for the next sentence, giving way at once to speech and to the next translation. Translations should start sooner. Not while the screen is off</string>
     <string name="preference_title_coordinator">Hearing before everything else (trial)</string>
     <string name="preference_description_coordinator">While speech is being recognised, the translation of the sentence before pauses (0.8 s at most) and the CPU goes to recognition. The results stay the same; only the times change</string>
+    <string name="preference_title_rust_flow_shadow">Conversation flow also counted in Rust (trial)</string>
+    <string name="preference_description_rust_flow_shadow">Every piece of speech handed to recognition gets a number; Rust counts answers missing, given twice, given to another utterance, or never reaching a translation, and logs the counts. The app works as before. No text is logged</string>
     <string name="preference_title_rust_text_compare">Text rules also in Rust, compared (trial)</string>
     <string name="preference_description_rust_text_compare">The rules before and after translation (numbers, rewordings, spelling) run in Java and in Rust; a difference is logged by the rule\'s name only. The Java\'s result is used. No text is logged</string>
     <string name="preference_title_rust_text">Text rules in Rust (trial)</string>

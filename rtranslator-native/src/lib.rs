@@ -46,6 +46,8 @@ pub mod jni_denoise;
 pub mod jni_text;
 #[cfg(feature = "jni")]
 pub mod jni_mic;
+#[cfg(feature = "jni")]
+pub mod jni_flow;
 pub mod marian;
 pub mod bergamot;
 pub mod onnx;

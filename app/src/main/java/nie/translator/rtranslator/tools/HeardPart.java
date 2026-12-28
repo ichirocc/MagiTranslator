@@ -13,6 +13,9 @@ public final class HeardPart {
     /** when it was handed on, wall clock */
     public final long time;
     public final int samples;
+    /** its number in the trial rustFlowShadow (FlowShadow), 0 when off; a part read back from the screen-off store
+     *  gets a new one there (not saved) */
+    public volatile long flowPart;
     private float[] raw;
     private short[] packed;
     private float scale;

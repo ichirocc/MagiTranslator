@@ -90,6 +90,7 @@ public final class UtteranceTimeline {
         e.changed = now;
         awaiting.addLast(e);
         while (awaiting.size() > MAX_AWAITING) awaiting.pollFirst();
+        FlowShadow.handed(e.id);
         return e.id;
     }
 
@@ -118,6 +119,8 @@ public final class UtteranceTimeline {
     public synchronized void recognised(long now, String engine, String... texts) {
         sweep(now);
         Entry e = awaiting.pollFirst();
+        if (e != null) FlowShadow.matched(e.id);
+        if (e != null && e.done) FlowShadow.ended(e.id, "answer_after_end");
         if (e == null || e.done) return;   //done: dropped meanwhile (cancelled, timed out), its answer is nothing
         e.asr = now;
         e.engine = engine == null || engine.isEmpty() ? "-" : engine;
@@ -257,6 +260,7 @@ public final class UtteranceTimeline {
     }
 
     private void finish(Entry e, long now, String outcome) {
+        FlowShadow.ended(e.id, outcome);
         entries.remove(e);
         e.done = true;
         if (open == e) open = null;

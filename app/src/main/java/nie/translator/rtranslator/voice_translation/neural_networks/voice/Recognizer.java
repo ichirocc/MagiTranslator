@@ -218,6 +218,8 @@ public class Recognizer extends NeuralNetworkApi {
 
 
     public Recognizer(Global global, final boolean returnResultOnlyAtTheEnd, final NeuralNetworkApi.InitListener initListener) {
+        nie.translator.rtranslator.tools.FlowShadow.set(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                .getBoolean(nie.translator.rtranslator.tools.FlowShadow.KEY, false) && nie.translator.rtranslator.tools.NativeLibs.isRust());
         this.global = global;
         //onnxEnv = OrtEnvironment.getEnvironment(OrtLoggingLevel.ORT_LOGGING_LEVEL_VERBOSE);
         onnxEnv = nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.getEnvironment();
@@ -466,9 +468,11 @@ public class Recognizer extends NeuralNetworkApi {
         if (data == null) return null;
         final nie.translator.rtranslator.tools.HeardPart part = new nie.translator.rtranslator.tools.HeardPart(
                 data, language1, language2, contextKey, System.currentTimeMillis());
+        part.flowPart = nie.translator.rtranslator.tools.FlowShadow.cut();
         double lost = 0;
         for (nie.translator.rtranslator.tools.HeardPart p : waiting.add(part)) {
             nie.translator.rtranslator.tools.ScreenOffKeeper.done(p);
+            nie.translator.rtranslator.tools.FlowShadow.givenUp(p.flowPart);
             lost += p.samples / 16000.0;
         }
         java.util.function.DoubleConsumer l = lostListener;
@@ -564,6 +568,7 @@ public class Recognizer extends NeuralNetworkApi {
                     if (geminiJob != null) geminiJob.cancel(true);
                     //dropped by stop(): still answered (empty), as every chunk is: the caller matches results to its
                     //requests in order (WalkieTalkieService.pendingManualRecordings), one missing shifts all later ones
+                    flowPart = part == null ? 0 : part.flowPart;
                     notifyResult(UNDEFINED_TEXT, languageCode, 0, true);
                     return;
                 }
@@ -574,12 +579,14 @@ public class Recognizer extends NeuralNetworkApi {
                             //MagiTranslator: decode Nepali twice in one batch (constrained + free) and keep the best
                             DataContainer dual = new DataContainer(sound, beamSize, languageCode, languageCode);
                             dual.neDual = true;
+                            dual.flowPart = part.flowPart;
                             dual.gen = gen;
                             dual.queuedAtMs = handedAt;
                             dataToRecognize.addLast(dual);
                         } else {
                             DataContainer one = new DataContainer(sound, beamSize, languageCode);
                             one.contextKey = contextKey;
+                            one.flowPart = part.flowPart;
                             one.gemini = geminiJob;
                             one.androidAsr = androidAsr;
                             one.gen = gen;
@@ -635,6 +642,7 @@ public class Recognizer extends NeuralNetworkApi {
                 final float[] sound = part == null ? null : turnOf(part);
                 if (gen != generation.get() || (part != null && sound == null)) {
                     if (geminiJob != null) geminiJob.cancel(true);
+                    flowPart = part == null ? 0 : part.flowPart;
                     notifyMultiResult(UNDEFINED_TEXT, languageCode1, 0, UNDEFINED_TEXT, languageCode2, 0);   //see above
                     return;
                 }
@@ -643,6 +651,7 @@ public class Recognizer extends NeuralNetworkApi {
                     if (sound != null) {
                         DataContainer two = new DataContainer(sound, beamSize, languageCode1, languageCode2);
                         two.gen = gen;
+                        two.flowPart = part.flowPart;
                         two.unvoiced = unvoiced;
                         two.gemini = geminiJob;
                         two.queuedAtMs = handedAt;
@@ -660,6 +669,7 @@ public class Recognizer extends NeuralNetworkApi {
         recognizing = true;
         active = true;
         DataContainer polled = dataToRecognize.pollFirst();
+        if (polled != null) flowPart = polled.flowPart;
         if (polled != compareData) clearCompare();   //magi.166: a comparison belongs to one part (its re-pass included)
         if (polled != null) {   //how long the audio waited for the recognizer, and how many wait behind it
             android.util.Log.i("queue", "recognition waited " + (SystemClock.elapsedRealtime() - polled.queuedAtMs) + "ms, " + (dataToRecognize.size() + handedIn.get()) + " behind");
@@ -1567,6 +1577,7 @@ public class Recognizer extends NeuralNetworkApi {
                                 // report the result in place of the base-model Nepali text (scores kept, so ne still wins)
                                 DataContainer again = new DataContainer(data.data, data.beamSize, "ne", "ne");
                                 again.neDual = true;
+                                again.flowPart = data.flowPart;
                                 again.nepaliFirst = data.nepaliFirst;   //heard already
                                 again.reportAsMulti = true;
                                 again.neFirst = neFirst;
@@ -3332,8 +3343,13 @@ public class Recognizer extends NeuralNetworkApi {
         //magi.414: the engine of this answer, for the listeners (Whisper unless a path above named another)
         lastAnswerEngine = nothing(text) ? "none" : answerEngine != null ? answerEngine : "whisper";
         answerEngine = null;
-        for (RecognizerListener callback : callbacks) {   //a snapshot: removals during the walk do not skip or overflow
-            callback.onSpeechRecognizedResult(text, languageCode, confidenceScore, isFinal);
+        if (isFinal) flowAnswering(nothing(text) ? nie.translator.rtranslator.tools.FlowShadow.NOTHING : nie.translator.rtranslator.tools.FlowShadow.TEXT);
+        try {
+            for (RecognizerListener callback : callbacks) {   //a snapshot: removals during the walk do not skip or overflow
+                callback.onSpeechRecognizedResult(text, languageCode, confidenceScore, isFinal);
+            }
+        } finally {
+            if (isFinal) nie.translator.rtranslator.tools.FlowShadow.done();
         }
     }
 
@@ -3418,8 +3434,13 @@ public class Recognizer extends NeuralNetworkApi {
         lastAnswerEngine = nothing(text1) && nothing(text2) ? "none" : answerEngine != null ? answerEngine
                 : jaReplaced ? "whisper+parakeet" : "whisper";
         answerEngine = null;
-        for (RecognizerMultiListener callback : multiCallbacks) {
-            callback.onSpeechRecognizedResult(text1, languageCode1, confidenceScore1, text2, languageCode2, confidenceScore2);
+        flowAnswering(nothing(text1) && nothing(text2) ? nie.translator.rtranslator.tools.FlowShadow.NOTHING : nie.translator.rtranslator.tools.FlowShadow.TEXT);
+        try {
+            for (RecognizerMultiListener callback : multiCallbacks) {
+                callback.onSpeechRecognizedResult(text1, languageCode1, confidenceScore1, text2, languageCode2, confidenceScore2);
+            }
+        } finally {
+            nie.translator.rtranslator.tools.FlowShadow.done();
         }
     }
 
@@ -3427,12 +3448,26 @@ public class Recognizer extends NeuralNetworkApi {
         nie.translator.rtranslator.tools.Timeline.recognised(System.currentTimeMillis());   //magi.220: the part is answered
         lastAnswerEngine = "none";   //magi.414
         answerEngine = null;
-        for (RecognizerListener callback : callbacks) {
-            callback.onError(reasons, value);
+        flowAnswering(nie.translator.rtranslator.tools.FlowShadow.ERROR);
+        try {
+            for (RecognizerListener callback : callbacks) {
+                callback.onError(reasons, value);
+            }
+            for (RecognizerMultiListener callback : multiCallbacks) {
+                callback.onError(reasons, value);
+            }
+        } finally {
+            nie.translator.rtranslator.tools.FlowShadow.done();
         }
-        for (RecognizerMultiListener callback : multiCallbacks) {
-            callback.onError(reasons, value);
-        }
+    }
+
+    /** trial rustFlowShadow: the part being answered (recognizer thread), 0 once its answer went out */
+    private long flowPart = 0;
+
+    /** the answer now told belongs to the part taken last; a second answer finds 0 there (counted as not known) */
+    private void flowAnswering(int answer) {
+        nie.translator.rtranslator.tools.FlowShadow.answering(flowPart, answer);
+        flowPart = 0;
     }
 
 
@@ -3548,6 +3583,8 @@ public class Recognizer extends NeuralNetworkApi {
         private String otherText;
         private double otherScore = 0;
         private int beamSize;
+        /** the part's number in the trial rustFlowShadow (0: off) */
+        private long flowPart;
         /** the recording this audio is a part of (0: none), see PromptContext */
         private int contextKey = 0;
         /** when this audio was queued (elapsedRealtime), for the queue wait in the log */
