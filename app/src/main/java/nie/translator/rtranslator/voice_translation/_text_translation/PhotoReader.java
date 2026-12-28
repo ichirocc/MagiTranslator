@@ -253,9 +253,12 @@ final class PhotoReader {
                 });
                 recognizer = TextRecognition.getClient(new JapaneseTextRecognizerOptions.Builder().build());
                 reading = readTurned(recognizer, bitmap);
-                Reading level = readLevel(recognizer, reading);
-                if (level != reading && reading.bitmap != bitmap) reading.bitmap.recycle();
-                reading = level;
+                for (int i = 0; i < 2; i++) {   //lines that were not parallel (a screen seen from the side) leave a rest
+                    Reading level = readLevel(recognizer, reading);
+                    if (level == reading) break;
+                    if (reading.bitmap != bitmap) reading.bitmap.recycle();
+                    reading = level;
+                }
                 Reading even = readEven(recognizer, reading);
                 if (even != reading && reading.bitmap != bitmap) reading.bitmap.recycle();
                 reading = even;
@@ -353,7 +356,10 @@ final class PhotoReader {
         }
         if (vertical > horizontal) return first;
         PhotoLevel.Page page = PhotoLevel.page(slants, first.bitmap.getWidth(), first.bitmap.getHeight());
-        if (page == null) return first;
+        if (page == null) {
+            Log.i("photo", "not levelled: lines=" + slants.size());
+            return first;
+        }
         Bitmap level = null;
         boolean taken = false;
         try {
@@ -361,8 +367,8 @@ final class PhotoReader {
             Reading r = read(recognizer, level, first.turn);
             r.toPhoto.setPolyToPoly(new float[]{0, 0, page.width, 0, page.width, page.height, 0, page.height}, 0, page.from, 0, 4);
             r.toPhoto.postConcat(first.toPhoto);
-            taken = PhotoTurn.score(r.chars) >= PhotoTurn.score(first.chars) * 0.98;   //as good: the lines are easier to join
-            Log.i("photo", "level: " + Math.round(PhotoTurn.score(first.chars)) + " -> " + Math.round(PhotoTurn.score(r.chars)) + " taken=" + taken);
+            taken = PhotoLevel.better(PhotoTurn.score(first.chars), PhotoTurn.score(r.chars), page.degrees);   //as good: the lines are easier to join
+            Log.i("photo", "level by " + Math.round(page.degrees) + ": " + Math.round(PhotoTurn.score(first.chars)) + " -> " + Math.round(PhotoTurn.score(r.chars)) + " taken=" + taken);
             return taken ? r : first;
         } catch (java.util.concurrent.ExecutionException | RuntimeException | OutOfMemoryError e) {   //the first reading stands
             Log.w("photo", "not levelled", e);

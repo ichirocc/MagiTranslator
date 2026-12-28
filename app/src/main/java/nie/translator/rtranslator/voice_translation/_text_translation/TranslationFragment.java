@@ -135,6 +135,8 @@ public class TranslationFragment extends Fragment {
     private java.util.List<PhotoOverlay.Placed> overlayPlaces = new ArrayList<>();
     /** counts the drawings: one for an older translation is not shown */
     private int overlayNumber = 0;
+    /** printed lines that keep their words though they should have a translation: framed */
+    private java.util.List<PhotoMarks.Row> overlayStays = new ArrayList<>();
     private MaterialButton photoOverlayButton;
     /** 代案: the button, and what it asks about: the shown translation, its source and the pair it was made in */
     private MaterialButton alternativesButton;
@@ -1033,7 +1035,9 @@ public class TranslationFragment extends Fragment {
         if (lines == null || !lines.text.equals(translated) || !translated.contentEquals(inputText.getText())) return;
         dropOverlay();
         try {
-            overlayPlaces = PhotoOverlay.place(PhotoOverlay.pieces(photo.rows), lines.parts, lines.results);
+            java.util.List<PhotoMarks.Row> stay = new ArrayList<>();
+            overlayPlaces = PhotoOverlay.place(PhotoOverlay.pieces(photo.rows), lines.parts, lines.results, stay);
+            overlayStays = stay;
         } catch (RuntimeException e) {
             Log.w("photo_overlay", "no places: " + e.getClass().getSimpleName());
         }
@@ -1051,6 +1055,7 @@ public class TranslationFragment extends Fragment {
         if (photo == null || photo.jpeg == null || overlayPlaces.isEmpty()) return;
         photoOverlayButton.setEnabled(false);   //until it is drawn
         final java.util.List<PhotoOverlay.Placed> places = overlayPlaces;
+        final java.util.List<PhotoMarks.Row> stays = overlayStays;
         final int number = overlayNumber;
         final android.graphics.Typeface font = outputText.getTypeface() != null ? outputText.getTypeface() : android.graphics.Typeface.DEFAULT;
         new Thread(() -> {
@@ -1064,13 +1069,15 @@ public class TranslationFragment extends Fragment {
                         float[] b = p.piece.box();
                         spots.add(new PhotoDraw.Spot(new android.graphics.RectF(b[0], b[1], b[2], b[3]), p.piece.corners, p.piece.wordHeight, p.translation, -1));
                     }
+                    for (PhotoMarks.Row r : stays)
+                        spots.add(new PhotoDraw.Spot(new android.graphics.RectF(r.line.left, r.line.top, r.line.right, r.line.bottom), r.corners, PhotoOverlay.height(r), null, -1));
                     drawn = PhotoDraw.draw(picture, spots, font);
                     picture.recycle();
                 }
             } catch (RuntimeException | OutOfMemoryError e) {
                 Log.w("photo_overlay", "not drawn: " + e.getClass().getSimpleName());
             }
-            Log.i("photo_overlay", "placed=" + places.size() + " drawn=" + (drawn != null) + " in " + (System.currentTimeMillis() - t0) + " ms");
+            Log.i("photo_overlay", "placed=" + places.size() + " stay=" + stays.size() + " drawn=" + (drawn != null) + " in " + (System.currentTimeMillis() - t0) + " ms");
             final android.graphics.Bitmap result = drawn;
             new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
                 if (number != overlayNumber || !isAdded() || getView() == null || photoShown != photo) return;
@@ -1090,6 +1097,7 @@ public class TranslationFragment extends Fragment {
         if (photoOverlayButton != null) photoOverlayButton.setVisibility(View.GONE);
         overlay = null;
         overlayPlaces = new ArrayList<>();
+        overlayStays = new ArrayList<>();
     }
 
     /** The photo with the translation, full screen; two fingers enlarge it; a tap shows the photo as it was, and again the translation. */
