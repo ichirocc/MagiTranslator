@@ -31,6 +31,8 @@ pub mod jni_zipformer;
 pub mod jni_speaker;
 #[cfg(feature = "jni")]
 pub mod jni_denoise;
+#[cfg(feature = "jni")]
+pub mod jni_mic;
 pub mod marian;
 pub mod bergamot;
 pub mod onnx;
@@ -48,5 +50,6 @@ pub mod sentence_repair;
 pub mod zipformer;
 pub mod speaker;
 pub mod denoise;
+pub mod mic;
 pub mod nnapi;
 pub mod log;
