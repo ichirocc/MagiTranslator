@@ -220,6 +220,11 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
         long t0 = SystemClock.elapsedRealtime();
         try (Tpu tpu = new Tpu(env, d); PlamoEngine cpu = PlamoEngine.open(base, 0, CACHE)) {
             line(out, "開く " + (SystemClock.elapsedRealtime() - t0) + " ms、TPU で全部: " + tpu.main.isNonCpuFullyAccelerated());
+            File outDir = new File(global.getExternalFilesDir(null), "tpu_plamo_out");
+            deleteAll(outDir);
+            if (!outDir.mkdirs()) Log.w(TAG, "no out dir");
+            StringBuilder refl = new StringBuilder();
+            List<float[]> firsts = new ArrayList<>();
             int same = 0, sameTpu = 0, n0 = 0;
             List<Long> tpuRead = new ArrayList<>(), cpuRead = new ArrayList<>(), tpuStep = new ArrayList<>(), tpuNpu = new ArrayList<>();
             List<Integer> lens = new ArrayList<>();
@@ -267,12 +272,17 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
                 if (cut >= 0) tpuText = tpuText.substring(0, cut);
                 boolean starts = !tpuText.isEmpty() && (want.startsWith(tpuText.trim()) || tpuText.trim().startsWith(want.trim()));
                 sameTpu += starts ? 1 : 0;
+                firsts.add(tpu.firstLogits);
+                writeKv(new File(outDir, String.format(Locale.ROOT, "kv_%02d.npz", s)), kv, n);
+                refl.append(refLine(s, tgt, ids, n, tpu.firstLogits, tg));
                 if (steps.size() > 1) tpuStep.add(median(steps.subList(1, steps.size())));
                 line(out, String.format(Locale.ROOT, "%2d %s %d 語: TPU 読み %d ms（計算 %d）、CPU 読み %d ms、K %.4f V %.4f、受け渡し %s、TPU が書いた頭 %s",
                         s + 1, tgt, n, tpuRead.get(tpuRead.size() - 1), tpuNpu.get(tpuNpu.size() - 1), st[3] / 1000, k, v,
                         eq ? "同じ" : "違う", starts ? "同じ" : "違う"));
             }
             if (stopped) return null;
+            try (OutputStream os = new FileOutputStream(new File(outDir, "ref.jsonl"))) { os.write(refl.toString().getBytes(StandardCharsets.UTF_8)); }
+            try (OutputStream os = new FileOutputStream(new File(outDir, "first_logits.npy"))) { npy(os, firsts, firsts.isEmpty() ? 0 : firsts.get(0).length); }
             int m = tpuRead.size();
             line(out, "");
             line(out, "まとめ（" + m + " 文、読む長さ中央値 " + medianI(lens) + " 語）");
@@ -284,6 +294,7 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
             env.close();
         }
         out.append("熱（終わり） ").append(heat()).append('\n');
+        out.append("照らし合わせ用のファイル: Android/data/").append(global.getPackageName()).append("/files/tpu_plamo_out/（ref.jsonl, first_logits.npy, kv_NN.npz）\n");
         String result = out.toString();
         CrashLog.keepSpeedResult(global, result);
         return result;
@@ -371,6 +382,8 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
         final CompiledModel main, emb, aux;
         final float[][] k = new float[LAYERS][CACHE * W], v = new float[LAYERS][W * CACHE];
         long npuNs;
+        /** the logits of greedy()'s first step (the token after the prompt) */
+        float[] firstLogits;
 
         Tpu(Environment env, File d) throws Exception {
             main = CompiledModel.create(new File(d, MODEL).getAbsolutePath(), new CompiledModel.Options(Accelerator.NPU), env);
@@ -400,6 +413,7 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
             for (int i = 0; i < steps; i++) {
                 long a = System.nanoTime();
                 float[] lg = step(new int[]{t}, p + i, false);
+                if (i == 0) firstLogits = lg;
                 ms.add((System.nanoTime() - a) / 1_000_000);
                 int best = 0;
                 for (int j = 1; j < lg.length; j++) if (lg[j] > lg[best]) best = j;
@@ -497,6 +511,51 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
             main.close();
             emb.close();
             aux.close();
+        }
+    }
+
+    /** one line in npu_ref's ref.jsonl form: n, dir, ids, prefill_p, first-step top5, the TPU's greedy ids */
+    private static String refLine(int s, String tgt, int[] ids, int n, float[] lg, int[] greedy) {
+        Integer[] order = new Integer[lg == null ? 0 : lg.length];
+        for (int i = 0; i < order.length; i++) order[i] = i;
+        java.util.Arrays.sort(order, (a, b) -> Float.compare(lg[b], lg[a]));
+        StringBuilder b = new StringBuilder("{\"n\": ").append(s).append(", \"dir\": \"ja-").append(tgt).append("\", \"ids\": ").append(Arrays.toString(ids))
+                .append(", \"prefill_p\": ").append(n).append(", \"first_top5\": ").append(Arrays.toString(Arrays.copyOf(order, Math.min(5, order.length))))
+                .append(", \"greedy_out\": ").append(Arrays.toString(greedy)).append("}\n");
+        return b.toString();
+    }
+
+    /** float32 .npy of rows (each `width` long) */
+    private static void npy(OutputStream os, List<float[]> rows, int width) throws IOException {
+        String head = "{'descr': '<f4', 'fortran_order': False, 'shape': (" + rows.size() + ", " + width + "), }";
+        int pad = 16 - (10 + head.length() + 1) % 16;
+        StringBuilder h = new StringBuilder(head);
+        for (int i = 0; i < pad; i++) h.append(' ');
+        h.append('\n');
+        java.io.DataOutputStream d = new java.io.DataOutputStream(new java.io.BufferedOutputStream(os));
+        d.write(new byte[]{(byte) 0x93, 'N', 'U', 'M', 'P', 'Y', 1, 0});
+        d.write(h.length() & 0xFF);
+        d.write(h.length() >> 8);
+        d.write(h.toString().getBytes(StandardCharsets.US_ASCII));
+        java.nio.ByteBuffer bb = java.nio.ByteBuffer.allocate(width * 4).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        for (float[] r : rows) {
+            bb.clear();
+            for (int i = 0; i < width; i++) bb.putFloat(r == null || i >= r.length ? 0f : r[i]);
+            d.write(bb.array());
+        }
+        d.flush();
+    }
+
+    /** npu_ref's kv_NN.npz: k0..k15, v0..v15, each [n, W] float32 (K after RoPE, V position-major) */
+    private static void writeKv(File f, float[][] kv, int n) throws IOException {
+        try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(new FileOutputStream(f))) {
+            for (int i = 0; i < kv.length; i++) {
+                z.putNextEntry(new java.util.zip.ZipEntry((i < LAYERS ? "k" + i : "v" + (i - LAYERS)) + ".npy"));
+                List<float[]> rows = new ArrayList<>();
+                for (int t = 0; t < n; t++) rows.add(Arrays.copyOfRange(kv[i], t * W, (t + 1) * W));
+                npy(new java.io.FilterOutputStream(z) { @Override public void close() { } }, rows, W);
+                z.closeEntry();
+            }
         }
     }
 
