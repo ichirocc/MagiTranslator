@@ -287,8 +287,8 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
                 writeKv(new File(outDir, String.format(Locale.ROOT, "kv_%02d.npz", s)), kv, n);
                 refl.append(refLine(s, tgt, ids, n, tpu.firstLogits, tg));
                 if (steps.size() > 1) tpuStep.add(median(steps.subList(1, steps.size())));
-                line(out, String.format(Locale.ROOT, "%2d %s %d 語: TPU 読み %d ms（計算 %d）、CPU 読み %d ms、K %.4f V %.4f、受け渡し %s、TPU が書いた頭 %s",
-                        s + 1, tgt, n, tpuRead.get(tpuRead.size() - 1), tpuNpu.get(tpuNpu.size() - 1), st[3] / 1000, k, v,
+                line(out, String.format(Locale.ROOT, "%2d %s %d 語: TPU 読み %d ms（計算 %d）、受け渡し %d ms、CPU 読み %d ms（使い回し %d 語）、K %.4f V %.4f、受け渡し %s、TPU が書いた頭 %s",
+                        s + 1, tgt, n, tpuRead.get(tpuRead.size() - 1), tpuNpu.get(tpuNpu.size() - 1), handOver.get(handOver.size() - 1), st[3] / 1000, st[1], k, v,
                         eq ? "同じ" : "違う", starts ? "同じ" : "違う"));
             }
             if (stopped) return null;
