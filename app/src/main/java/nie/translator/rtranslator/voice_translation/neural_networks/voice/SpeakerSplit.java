@@ -21,7 +21,8 @@ import nie.translator.rtranslator.tools.MemoryGuard;
  * code (rtranslator-native src/speaker.rs, where the steps and the numbers are explained).
  *
  * How a voice sounds is worked out in memory for one recording and forgotten with it: nothing about a voice is
- * stored, logged, sent, compared with an earlier recording or given a name.
+ * stored, logged, sent, compared with an earlier recording or given a name. Only setting speakerColors ({@link #voice},
+ * VoicePeople) compares the voices of one conversation, in memory, and forgets them with it.
  *
  * Off, not downloaded, not loadable, or one voice: the recording goes on whole, as without this class.
  * Used by one thread at a time (all methods are synchronized).
@@ -79,6 +80,36 @@ public final class SpeakerSplit {
         return speech;
     }
 
+    /** setting speakerColors: the rows get the colour of the person who spoke (VoicePeople) */
+    public static boolean tellsPeople(Context c) {
+        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(VoicePeople.KEY, false) && file(c).isFile();
+    }
+
+    /** the speech looked at for one voice: more takes longer and says little more */
+    private static final int VOICE_SAMPLES = 4 * 16_000;
+
+    /** gets the voice of the speech in the sound and how long that speech is; (null, 0) when it cannot be told */
+    public interface Told { void voice(float[] voice, int speechMs); }
+
+    public static void voice(Context c, float[] pcm, Told told) {
+        float[] voice = null;
+        int ms = 0;
+        synchronized (SpeakerSplit.class) {
+            if (pcm.length >= VoicePeople.LEAST_MS * 16 && ensureLoaded(c)) {
+                long t0 = SystemClock.elapsedRealtime();
+                try {
+                    float[] spoken = SpeakerParts.spoken(pcm, speech(c, pcm), VOICE_SAMPLES);
+                    ms = spoken.length / 16;
+                    if (ms >= VoicePeople.LEAST_MS) voice = nativeVoice(handle, spoken);
+                } catch (Exception | UnsatisfiedLinkError e) {
+                    Log.w(TAG, "voice: " + e);
+                }
+                Log.i(TAG, "voice of " + ms + " ms of speech" + (voice == null ? " not told" : "") + ", " + (SystemClock.elapsedRealtime() - t0) + " ms");
+            }
+        }
+        told.voice(voice, voice == null ? 0 : ms);
+    }
+
     private static boolean ensureLoaded(Context c) {
         if (handle != 0) return true;
         if (SystemClock.elapsedRealtime() < retryAt || !nie.translator.rtranslator.tools.NativeLibs.isRust()) return false;
@@ -103,5 +134,6 @@ public final class SpeakerSplit {
 
     private static native long nativeLoad(String path);
     private static native int[] nativeCuts(long handle, float[] pcm, boolean[] speech, boolean inside);
+    private static native float[] nativeVoice(long handle, float[] pcm);
     private static native void nativeFree(long handle);
 }

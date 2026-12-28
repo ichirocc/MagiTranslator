@@ -39,6 +39,10 @@ public class GuiMessage implements Parcelable {
     private int state = STATE_NORMAL;
     /** magi.414: who speaks is not known yet (automatic mode): the row is shown in the middle */
     private boolean sideUnknown = false;
+    /** the row's colour is its language's (setting speakerColors off, a typed or photographed text) */
+    public static final int BY_LANGUAGE = -1;
+    /** setting speakerColors: the number of the person who spoke (VoicePeople), 0 when not known */
+    private int person = BY_LANGUAGE;
 
 
     public GuiMessage(Message message, CustomLocale sourceLanguage, CustomLocale contentLanguage, boolean isMine, boolean isFinal) {
@@ -113,6 +117,7 @@ public class GuiMessage implements Parcelable {
         time = in.readLong();
         state = in.readInt();
         sideUnknown = in.readByte() != 0;
+        person = in.readInt();
     }
 
     @Override
@@ -131,6 +136,7 @@ public class GuiMessage implements Parcelable {
         parcel.writeLong(time);
         parcel.writeInt(state);
         parcel.writeByte((byte) (sideUnknown ? 1 : 0));
+        parcel.writeInt(person);
     }
 
     /** magi.414: STATE_NORMAL, STATE_LISTENING or STATE_HEARD */
@@ -147,6 +153,15 @@ public class GuiMessage implements Parcelable {
 
     public boolean isSideUnknown() {
         return sideUnknown;
+    }
+
+    public int getPerson() {
+        return person;
+    }
+
+    public GuiMessage saidBy(int person) {
+        this.person = person;
+        return this;
     }
 
     /** a row read back after the app had ended: the time it was made then */
