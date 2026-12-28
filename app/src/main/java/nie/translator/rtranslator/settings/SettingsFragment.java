@@ -610,11 +610,15 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         if (row != null && activity != null) row.setVisible(vietnameseChosen(activity.getSharedPreferences("default", android.content.Context.MODE_PRIVATE)));
     }
 
-    /** the choice between the two Vietnamese speech models: only on a phone that has both */
+    /** the choices between the Vietnamese speech models: each only on a phone that has both of its models */
     private void showVietnameseModelRow() {
         Preference row = rowOf(nie.translator.rtranslator.voice_translation.neural_networks.voice.VietAsr.KEY_V2);
         if (row != null && activity != null) {
             row.setVisible(nie.translator.rtranslator.voice_translation.neural_networks.voice.VietAsrFiles.both(activity.getFilesDir()));
+        }
+        Preference v3 = rowOf(nie.translator.rtranslator.voice_translation.neural_networks.voice.VietAsr.KEY_V3);
+        if (v3 != null && activity != null) {
+            v3.setVisible(nie.translator.rtranslator.voice_translation.neural_networks.voice.VietAsrFiles.bothTrained(activity.getFilesDir()));
         }
     }
 
