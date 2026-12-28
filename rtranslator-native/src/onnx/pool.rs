@@ -110,6 +110,41 @@ pub fn working_on<T>(w: Work, f: impl FnOnce() -> T) -> T {
     f()
 }
 
+/// Encoders of a recognition whose text is waited for, running now (while_hearing).
+static HEARING_NOW: AtomicUsize = AtomicUsize::new(0);
+/// Give way by pausing (off by default): a translation stops between two tokens while an encoder runs, instead of
+/// both running on a part of the cores.
+static PAUSE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub fn set_pause_for_hearing(on: bool) { PAUSE.store(on, Ordering::Release); }
+
+/// Runs an encoder; a translation gives way meanwhile (Pauses). An overlap heard again does not count.
+pub fn while_hearing<T>(f: impl FnOnce() -> T) -> T {
+    struct Count(bool);
+    impl Drop for Count { fn drop(&mut self) { if self.0 { HEARING_NOW.fetch_sub(1, Ordering::AcqRel); } } }
+    let count = WORK.with(|c| c.get()) == Work::Hearing;
+    if count { HEARING_NOW.fetch_add(1, Ordering::AcqRel); }
+    let _c = Count(count);
+    f()
+}
+
+/// The pauses of one translation: none longer than PAUSE_MAX, and after one it runs at least as long as it stood
+/// still, so hearing without a break slows it down but never stops it.
+#[derive(Default)]
+pub struct Pauses { not_before: Option<std::time::Instant> }
+const PAUSE_MAX: std::time::Duration = std::time::Duration::from_millis(800);
+
+impl Pauses {
+    /// Between two steps of a translation: waits while an encoder runs, as far as the pauses allow.
+    pub fn give_way(&mut self) {
+        if !PAUSE.load(Ordering::Acquire) || HEARING_NOW.load(Ordering::Acquire) == 0 { return; }
+        let t = std::time::Instant::now();
+        if self.not_before.is_some_and(|n| t < n) { return; }
+        while HEARING_NOW.load(Ordering::Acquire) != 0 && t.elapsed() < PAUSE_MAX { std::thread::sleep(std::time::Duration::from_micros(500)); }
+        let now = std::time::Instant::now();
+        self.not_before = Some(now + (now - t));
+    }
+}
+
 /// The cores of a lane doing `mine` beside lanes doing `others` (Work as usize): by weight, at least 1; the only lane
 /// of the most urgent kind also takes what the rounding leaves.
 fn weighted_share(cores: usize, mine: usize, others: &[usize]) -> usize {
@@ -371,6 +406,31 @@ mod tests {
             for (i, c) in counts.iter().enumerate() { assert_eq!(c.load(Ordering::SeqCst), 1, "round {round} index {i}"); }
             if rnd() % 5 == 0 { std::thread::sleep(std::time::Duration::from_micros(400)); }   // workers go to sleep
         }
+    }
+}
+
+#[cfg(test)]
+mod pause_tests {
+    use super::*;
+
+    /// one test, as the switch and the count are shared by the process
+    #[test]
+    fn a_translation_waits_for_hearing_but_is_never_stopped_for_good() {
+        use std::time::{Duration, Instant};
+        let timed = |p: &mut Pauses| { let t = Instant::now(); p.give_way(); t.elapsed() };
+        let hear = || std::thread::spawn(|| while_hearing(|| std::thread::sleep(Duration::from_millis(1500))));
+        let started = || while HEARING_NOW.load(Ordering::Acquire) == 0 { std::thread::yield_now(); };
+        let h = hear();
+        started();
+        assert!(timed(&mut Pauses::default()) < Duration::from_millis(100), "off: no pause");
+        set_pause_for_hearing(true);
+        let mut p = Pauses::default();
+        assert!(timed(&mut p) >= PAUSE_MAX, "waits, up to the longest pause");
+        assert!(timed(&mut p) < Duration::from_millis(100), "then runs as long as it stood still");
+        h.join().unwrap();
+        assert!(timed(&mut Pauses::default()) < Duration::from_millis(100), "nothing heard: no pause");
+        working_on(Work::Rehearing, || while_hearing(|| assert_eq!(HEARING_NOW.load(Ordering::Acquire), 0)));
+        set_pause_for_hearing(false);
     }
 }
 
