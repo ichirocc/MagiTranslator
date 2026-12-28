@@ -470,6 +470,8 @@
     <string name="preference_description_ctc_one_char_tail">文末の よ・ね・た・す・か・な・の を CTC だけが聞き取ったとき、その1文字を足します</string>
     <string name="preference_title_cap_part_join">長さの上限で切れた文をつなぐ（試）</string>
     <string name="preference_description_cap_part_join">長さの上限で切れた日本語の区切りは、前の文を先に訳し、最後の文は次の区切りとつなげて訳します</string>
+    <string name="preference_title_cap_whole_now">上限で切れても言い切った文はすぐ訳す（試）</string>
+    <string name="preference_description_cap_whole_now">上のスイッチと一緒に使います。最後の文が言い切りなら、次の区切りを待たずにすぐ訳します</string>
     <string name="preference_title_speculate_asr">先読み（試）</string>
     <string name="preference_description_speculate_asr">声が0.3秒途切れたら、話し終わりを待たずに聞き取り始めます（約1秒早く表示）。上の「日本語を先に判定」がオンのとき使えます</string>
     <string name="preference_title_end_at_sentence">文が終わったらすぐ訳す（お試し）</string>

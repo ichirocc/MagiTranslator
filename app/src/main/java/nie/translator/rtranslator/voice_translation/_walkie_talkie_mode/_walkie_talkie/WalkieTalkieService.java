@@ -243,7 +243,10 @@ public class WalkieTalkieService extends VoiceTranslationService {
             String[] cap = capCut && recording < 0 && goesOn && "ja".equals(language.getLanguage()) && !isMetaText(joined)
                     && androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
                             .getBoolean(nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.CAP_PART_JOIN_KEY, false)
-                    ? nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.capHold(joined, heldBefore >= 0) : null;
+                    ? nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.capHold(joined, heldBefore >= 0, last ->
+                            androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
+                                    .getBoolean(nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.CAP_WHOLE_NOW_KEY, false)
+                                    && nie.translator.rtranslator.jane.SentenceEnd.complete(last, "ja")) : null;
             if (cap != null) {
                 //the same sentence held again keeps its first time, so that HELD_CAP_MILLIS ends the wait
                 long since = cap[0].isEmpty() && heldBefore >= 0 ? heldBefore : android.os.SystemClock.uptimeMillis();
@@ -1476,7 +1479,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
      */
     private void instantHeardAhead(final String text, final long token) {
         Recorder listening = mVoiceRecorder;
-        if (listening != null && (isMicAutomatic || listening.speechToken() == token) && listening.endsAtSentence()
+        if (listening != null && (isMicAutomatic || (token != 0 && listening.speechToken() == token)) && listening.endsAtSentence()
                 && nie.translator.rtranslator.jane.SentenceEnd.complete(text, "ja")) listening.endAfterSentence(token);
         if (text == null || text.trim().isEmpty() || !instantRowEnabled()
                 || !androidx.preference.PreferenceManager.getDefaultSharedPreferences(this).getBoolean(KEY_INSTANT_ROW_TEXT, true)) return;
