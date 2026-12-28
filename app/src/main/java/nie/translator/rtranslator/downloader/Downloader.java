@@ -52,6 +52,9 @@ public class Downloader {
     private Thread unzipThread = null;
     @Nullable
     private Thread testIntegrityThread = null;
+    /** the file being fetched over several connections (main thread); null when none, or when PRDownloader fetches it */
+    @Nullable
+    private ParallelDownload parallel = null;
 
     public Downloader(DownloadGroupInfo downloadGroupInfo, Context context, int id, ClientCallback callback) {
         this.downloadGroupInfo = downloadGroupInfo;
@@ -102,7 +105,8 @@ public class Downloader {
             int downloadId = downloadGroupInfo.downloadsInfo[currentDownloadIndex].getDownloadId();
             Status status = PRDownloader.getStatus(downloadId);
             if(downloadGroupInfo.getRunningDownload().isDownloading()) {    //status == Status.QUEUED || status == Status.RUNNING || status == Status.UNKNOWN
-                PRDownloader.pause(downloadId);
+                if (parallel != null) stopParallel(false);
+                else PRDownloader.pause(downloadId);
             }else if(downloadGroupInfo.getRunningDownload().isUnzipping()){
                 if(unzipThread != null){
                     unzipThread.interrupt();
@@ -148,7 +152,8 @@ public class Downloader {
         if(currentDownloadIndex != -1) {
             if(downloadGroupInfo.getRunningDownload().isDownloading()) {
                 // we cancel the current download
-                PRDownloader.cancel(downloadGroupInfo.downloadsInfo[currentDownloadIndex].getDownloadId());
+                if (parallel != null) stopParallel(true);
+                else PRDownloader.cancel(downloadGroupInfo.downloadsInfo[currentDownloadIndex].getDownloadId());
             }else if(downloadGroupInfo.getRunningDownload().isUnzipping()){
                 if(unzipThread != null){
                     unzipThread.interrupt();
@@ -196,6 +201,7 @@ public class Downloader {
     private void startDownload(int index){
         downloadGroupInfo.setRunningDownloadIndex(index);
         downloadGroupInfo.getRunningDownload().setCurrentError(-1);
+        if (parallel != null) return;   //already being fetched
         int downloadId = downloadGroupInfo.downloadsInfo[index].getDownloadId();
         Status status = PRDownloader.getStatus(downloadId);
         if(downloadId != -1){
@@ -225,7 +231,70 @@ public class Downloader {
         java.io.File stagingDir = ModelStore.stagingDir(downloadGroupInfo.downloadsInfo[index].getDestinationPath());
         //noinspection ResultOfMethodCallIgnored
         stagingDir.mkdirs();
-        downloadId = PRDownloader.download(ModelSources.downloadUrl(downloadGroupInfo.downloadsInfo[index].getName()),   //PLaMo comes from its publisher, not the mirror
+        startParallel(index, stagingDir);
+    }
+
+    /** Fetches the file over several connections (ParallelDownload); a server without ranges is left to PRDownloader. */
+    private void startParallel(final int index, final File stagingDir) {
+        final DownloadInfo info = downloadGroupInfo.downloadsInfo[index];
+        final String address = ModelSources.downloadUrl(info.getName());   //PLaMo comes from its publisher, not the mirror
+        final ParallelDownload[] self = new ParallelDownload[1];
+        self[0] = new ParallelDownload(address, new File(stagingDir, info.getName()), (bytes, total) -> mainHandler.post(() -> {
+            if (parallel == self[0]) showProgress(bytes);
+        }));
+        parallel = self[0];
+        new Thread(() -> {
+            //with the screen off the processor sleeps between packets and the download crawls
+            android.os.PowerManager.WakeLock awake = context.getSystemService(android.os.PowerManager.class)
+                    .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "MagiTranslator:download");
+            awake.setReferenceCounted(false);
+            awake.acquire(2 * 60 * 60 * 1000L);
+            final long began = android.os.SystemClock.elapsedRealtime();
+            final ParallelDownload.Result r;
+            try {
+                r = self[0].run();
+            } finally {
+                awake.release();
+            }
+            final long ms = android.os.SystemClock.elapsedRealtime() - began;
+            Log.i("download", info.getName() + ": " + r + " after " + ms + " ms");
+            mainHandler.post(() -> {
+                if (parallel != self[0]) return;   //paused or cancelled meanwhile
+                parallel = null;
+                if (r == ParallelDownload.Result.DONE) {
+                    //the SHA-256 is checked before the file counts as downloaded
+                    if (downloadGroupInfo.getRunningDownloadIndex() == index && !info.isDownloadCompleted()) verifyHashThenContinue(index);
+                } else if (r == ParallelDownload.Result.NO_RANGES) {
+                    if (downloadGroupInfo.getRunningDownloadIndex() == index) startOneConnection(index, stagingDir);
+                } else {
+                    onDownloadError(String.valueOf(self[0].failure()));
+                }
+            });
+        }, "download " + info.getName()).start();
+    }
+
+    private void stopParallel(boolean discard) {
+        if (parallel == null) return;
+        parallel.stop(discard);
+        parallel = null;
+    }
+
+    /** The service ends: the pieces fetched so far stay for the next start. */
+    void shutDown() { stopParallel(false); }
+
+    private void showProgress(long bytes) {
+        //here we return a value between 0 and 100 that represents the total progress made so far with the download
+        int runningDownloadIndex = downloadGroupInfo.getRunningDownloadIndex();
+        if (runningDownloadIndex == -1 || downloadGroupInfo.getRunningDownload().isDownloadCompleted()) return;
+        int percentageTotalProgress = calculateTotalProgress(lastDownloadSuccessIndex, bytes / 1000);
+        int percentageProgress = calculateProgress(runningDownloadIndex, bytes / 1000);
+        downloadGroupInfo.setCurrentProgress(percentageTotalProgress);
+        downloadGroupInfo.downloadsInfo[runningDownloadIndex].setCurrentProgress(percentageProgress);
+        callback.onProgress(downloadGroupInfo, downloadGroupInfo.downloadsInfo[runningDownloadIndex], percentageTotalProgress, percentageProgress, false, false);
+    }
+
+    private void startOneConnection(int index, File stagingDir) {
+        int downloadId = PRDownloader.download(ModelSources.downloadUrl(downloadGroupInfo.downloadsInfo[index].getName()),   //PLaMo comes from its publisher, not the mirror
                  stagingDir.getAbsolutePath(), downloadGroupInfo.downloadsInfo[index].getName())
                 .build()
                 .setOnStartOrResumeListener(new OnStartOrResumeListener() {
@@ -249,17 +318,7 @@ public class Downloader {
                 .setOnProgressListener(new OnProgressListener() {
                     @Override
                     public void onProgress(Progress progress) {
-                        //here we return a value between 0 and 100 that represents the total progress made so far with the download
-                        int runningDownloadIndex = downloadGroupInfo.getRunningDownloadIndex();
-                        if(runningDownloadIndex != -1 && !downloadGroupInfo.getRunningDownload().isDownloadCompleted()) {
-                            int percentageTotalProgress = calculateTotalProgress(lastDownloadSuccessIndex, progress.currentBytes/1000);
-                            int percentageProgress = calculateProgress(runningDownloadIndex, progress.currentBytes / 1000);
-                            downloadGroupInfo.setCurrentProgress(percentageTotalProgress);
-                            if (runningDownloadIndex >= 0) {
-                                downloadGroupInfo.downloadsInfo[runningDownloadIndex].setCurrentProgress(percentageProgress);
-                                callback.onProgress(downloadGroupInfo, downloadGroupInfo.downloadsInfo[runningDownloadIndex], percentageTotalProgress, percentageProgress, false, false);
-                            }
-                        }
+                        showProgress(progress.currentBytes);
                     }
                 })
                 .start(new OnDownloadListener() {
@@ -275,7 +334,7 @@ public class Downloader {
 
                     @Override
                     public void onError(Error error) {
-                        onDownloadError(error);
+                        onDownloadError(error.toString());
                     }
                 });
         downloadGroupInfo.downloadsInfo[index].setDownloadId(downloadId);
@@ -335,8 +394,8 @@ public class Downloader {
                         }
     }
 
-    private void onDownloadError(Error error) {
-                        Log.e("download error", (downloadGroupInfo.getRunningDownload() != null ? downloadGroupInfo.getRunningDownload().getName() : "") + "    " + error.toString());
+    private void onDownloadError(String error) {
+                        Log.e("download error", (downloadGroupInfo.getRunningDownload() != null ? downloadGroupInfo.getRunningDownload().getName() : "") + "    " + error);
                         int runningDownloadIndex = downloadGroupInfo.getRunningDownloadIndex();
                         if(runningDownloadIndex != -1 && !downloadGroupInfo.getRunningDownload().isDownloadCompleted()) {
                             DownloadInfo download = downloadGroupInfo.downloadsInfo[runningDownloadIndex];

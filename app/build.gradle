@@ -35,8 +35,8 @@ android {
     defaultConfig {
         applicationId = "com.magi.translator"
         targetSdk = 36
-        versionName = '3.0.0-magi.581'
-        versionCode = 607
+        versionName = '3.0.0-magi.585'
+        versionCode = 611
         minSdk = 36   //MagiTranslator: Android 16+ only
         // magi.441: librtranslator_native.so is arm64 only, so is every other library (ML Kit brings four ABIs, 41 MB,
         // the 32-bit ones not 16 KB aligned)
@@ -206,6 +206,8 @@ dependencies {
     // 12-28: the GPU encoder measurement (settings, trial screen); about 10 MB of arm64 libraries
     implementation 'com.google.ai.edge.litert:litert:2.5.0'
     implementation 'com.google.ai.edge.litert:litert-gpu:2.5.0'
+    // 12-28: the Tensor G5 TPU (NPU) runtime for the PLaMo TPU measurement; arm64 dispatch library about 1.2 MB
+    implementation 'com.google.ai.edge.litert:litert-npu-runtime-google-tensor:2.5.0'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
     implementation 'com.google.code.findbugs:jsr305:3.0.2'
     // (no Room: its only database held the recent peers of the removed Bluetooth conversation mode)

@@ -476,6 +476,7 @@ public class DownloaderService extends Service {
     public void onDestroy() {
         super.onDestroy();
         running = false;
+        for (Downloader d : downloaders) d.shutDown();
         downloaders.clear();
         clients.clear();
         PRDownloader.shutDown();

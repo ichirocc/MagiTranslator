@@ -130,7 +130,7 @@ support library is itself covered by the above license.
 
 
 ■ Google の使用条件 / Google's terms
-LiteRT: com.google.ai.edge.litert:litert, com.google.ai.edge.litert:litert-gpu (GPU の測定だけに使う / only for the GPU measurement)
+LiteRT: com.google.ai.edge.litert:litert, com.google.ai.edge.litert:litert-gpu, com.google.ai.edge.litert:litert-npu-runtime-google-tensor (GPU と TPU の測定だけに使う / only for the GPU and TPU measurements)
   Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
 ML Kit: com.google.mlkit:text-recognition-japanese (写真の文字を読むモデルを含む / with the model that reads the text of photos),
   com.google.mlkit:genai-prompt, com.google.mlkit:genai-proofreading, com.google.mlkit:genai-speech-recognition

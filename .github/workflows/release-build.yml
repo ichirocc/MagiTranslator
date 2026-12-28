@@ -105,8 +105,10 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/downloader/ModelSources.java \
             app/src/test/java/nie/translator/rtranslator/downloader/ModelSourcesTest.java \
             app/src/main/java/nie/translator/rtranslator/downloader/ModelStore.java \
+            app/src/main/java/nie/translator/rtranslator/downloader/ParallelDownload.java \
             app/src/main/java/nie/translator/rtranslator/downloader/ManifestSignature.java \
             app/src/test/java/nie/translator/rtranslator/downloader/ModelStoreTest.java \
+            app/src/test/java/nie/translator/rtranslator/downloader/ParallelDownloadTest.java \
             app/src/main/java/nie/translator/rtranslator/plamo/*.java \
             app/src/test/java/nie/translator/rtranslator/plamo/PlamoTest.java \
             app/src/test/java/nie/translator/rtranslator/plamo/PersonalModelCryptoTest.java \
@@ -149,6 +151,26 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/translation/HyTokenizerTest.java
           java -Dstdout.encoding=UTF-8 -cp /tmp/jttok nie.translator.rtranslator.voice_translation.neural_networks.voice.WhisperDetokenizerTest
           java -Dstdout.encoding=UTF-8 -cp /tmp/jttok nie.translator.rtranslator.voice_translation.neural_networks.translation.HyTokenizerTest
+          # the microphone's ring, a sentence said twice, the context words: what the Rust conversation flow must match
+          # (AudioRingTest and RepeatCollapseTest are JUnit 4: the two jars from Maven Central, checked by hash)
+          mkdir -p /tmp/junit /tmp/jtvo && (cd /tmp/junit \
+            && curl -sSfLO --retry 5 https://repo1.maven.org/maven2/junit/junit/4.13.2/junit-4.13.2.jar \
+            && curl -sSfLO --retry 5 https://repo1.maven.org/maven2/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar \
+            && printf '%s\n' '8e495b634469d64fb8acfa3495a065cbacc8a0fff55ce1e31007be4c16dc57d3  junit-4.13.2.jar' \
+                             '66fdef91e9739348df7a096aa384a5685f4e875584cce89386a7a47251c4d8e9  hamcrest-core-1.3.jar' | sha256sum -c -)
+          V=nie/translator/rtranslator/voice_translation/neural_networks/voice
+          javac -encoding UTF-8 -cp /tmp/junit/junit-4.13.2.jar -d /tmp/jtvo \
+            app/src/main/java/$V/AudioRing.java app/src/main/java/$V/RepeatCollapse.java \
+            app/src/main/java/$V/AsrContextTerms.java app/src/main/java/$V/PromptContext.java \
+            app/src/test/java/$V/AudioRingTest.java app/src/test/java/$V/RepeatCollapseTest.java app/src/test/java/$V/AsrContextTermsTest.java
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtvo:/tmp/junit/junit-4.13.2.jar:/tmp/junit/hamcrest-core-1.3.jar org.junit.runner.JUnitCore \
+            nie.translator.rtranslator.voice_translation.neural_networks.voice.AudioRingTest \
+            nie.translator.rtranslator.voice_translation.neural_networks.voice.RepeatCollapseTest
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtvo nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrContextTermsTest
+          # why the process ended (Android's exit records, a native crash's place without the abort message), on the stand-ins
+          mkdir -p /tmp/jtex && javac -encoding UTF-8 -cp /tmp/junit/junit-4.13.2.jar -d /tmp/jtex $(find app/src/test/stubs -name '*.java') \
+            app/src/main/java/nie/translator/rtranslator/tools/ExitReasons.java app/src/test/java/nie/translator/rtranslator/tools/ExitReasonsTest.java
+          java -cp /tmp/jtex:/tmp/junit/junit-4.13.2.jar:/tmp/junit/hamcrest-core-1.3.jar org.junit.runner.JUnitCore nie.translator.rtranslator.tools.ExitReasonsTest
           # near speech vs the room's sound (simulated rooms: quiet, fan, far voices, a bang)
           mkdir -p /tmp/jtng && cp -r app/src/main/resources/. /tmp/jtng/ && javac -encoding UTF-8 -d /tmp/jtng \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NoiseGate.java \
@@ -351,10 +373,13 @@ jobs:
           java -cp /tmp/jtsq nie.translator.rtranslator.tools.StaleQueueDropTest   # magi.422: a stale voice sentence dropped (voiceQueueDropStale)
           javac -encoding UTF-8 -d /tmp/jtso app/src/main/java/nie/translator/rtranslator/tools/HeardPart.java app/src/main/java/nie/translator/rtranslator/tools/WaitingParts.java app/src/main/java/nie/translator/rtranslator/tools/ScreenOffStore.java app/src/test/java/nie/translator/rtranslator/tools/ScreenOffStoreTest.java
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtso nie.translator.rtranslator.tools.ScreenOffStoreTest   # speech and text kept while the screen is off
+          mkdir -p /tmp/jtap && javac -encoding UTF-8 -d /tmp/jtap app/src/main/java/nie/translator/rtranslator/tools/ApkPatch.java app/src/test/java/nie/translator/rtranslator/tools/ApkPatchTest.java
+          java -cp /tmp/jtap nie.translator.rtranslator.tools.ApkPatchTest   # a new version built from the installed one and a patch
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtbc nie.translator.rtranslator.tools.BusyClockTest   # magi.379: busy seconds from the last recognition / translation that ended
           java -cp /tmp/jt nie.translator.rtranslator.downloader.ZipSafetyTest
           java -cp /tmp/jt nie.translator.rtranslator.downloader.ModelSourcesTest   # pinned model hashes, no upstream URL
           java -cp /tmp/jt nie.translator.rtranslator.downloader.ModelStoreTest     # atomic install, rollback, manifest signature
+          java -cp /tmp/jt nie.translator.rtranslator.downloader.ParallelDownloadTest   # several connections: broken, stopped, resumed, cancelled
           python3 -I tools/eval/test_metrics.py   # eval metrics must stay in sync with the Java validator
           python3 -I tools/eval/test_eval_dataset.py   # eval dataset tools (build_candidates, review_sheet, run_eval extensions)
           python3 -I tools/llama/finetune/test_build_data.py   # training histories must not leak held-out dev examples
@@ -533,3 +558,48 @@ jobs:
             2. 初回起動でモデルをダウンロード（Wi-Fi 推奨）
             3. 設定 → Models Manager で Madlad（ネパール語）と HY-MT（ベトナム語）をダウンロード
 
+  # What changed since each of the last versions, for the app's own update (AppUpdater, ApkPatch): a few MB instead of
+  # the whole APK. After the release is out and without the signing key; when it fails the app takes the whole APK.
+  patches:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            tools/apk_patch.py
+            app/build.gradle
+            app/src/main/java/nie/translator/rtranslator/tools/ApkPatch.java
+            app/src/test/java/nie/translator/rtranslator/tools/ApkPatchTest.java
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Patches from the last 5 versions
+        shell: bash
+        run: |
+          echo "bsdiff4==1.4.4 --hash=sha256:72c8852c5ee5af1467384f6c9367276db2a118f5a86c6d39a37e9b909591ef1b" > /tmp/req.txt
+          pip install --require-hashes --only-binary :all: -r /tmp/req.txt
+          ver=$(grep -oP "versionName = '\K[^']+" app/build.gradle); n=${ver##*.}
+          mkdir -p a out j
+          get() { gh release download "v3.0.0-magi.$1" -p "MagiTranslator-3.0.0-magi.$1.apk" -O "a/$1.apk"; }
+          get "$n"
+          javac -encoding UTF-8 -d j app/src/main/java/nie/translator/rtranslator/tools/ApkPatch.java app/src/test/java/nie/translator/rtranslator/tools/ApkPatchTest.java
+          one() {
+            p="out/MagiTranslator-3.0.0-magi.$n.from-$1.patch"
+            get "$1" && python3 tools/apk_patch.py "a/$1.apk" "a/$n.apk" "$p" \
+              && java -cp j nie.translator.rtranslator.tools.ApkPatchTest "a/$1.apk" "$p" "a/$n.apk" || { rm -f "$p"; echo "::warning::no patch from magi.$1"; }
+          }
+          for old in $(gh release list --limit 60 --json tagName --jq '.[].tagName' | grep -oP '^v3\.0\.0-magi\.\K\d+$' | sort -rn | awk -v n="$n" '$1 < n' | head -5); do one "$old" & done
+          wait
+          ls -l out
+          gh release upload "v$ver" out/*.patch --clobber

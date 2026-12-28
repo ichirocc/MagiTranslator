@@ -159,3 +159,69 @@ pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeF
     crate::handles::remove(handle);
 }
 
+
+/// The prompt's token ids (the engine's tokenizer, special tokens split first), for the TPU prefill (settings, TPU measurement)
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeTokenize<'l>(env: JNIEnv<'l>, _: JClass, handle: jlong, text: JByteArray<'l>) -> jni::sys::jintArray {
+    let Ok(eh) = crate::handles::get::<Engine>(handle) else { return std::ptr::null_mut() };
+    let Ok(b) = env.convert_byte_array(&text) else { return std::ptr::null_mut() };
+    let ids = { let e = crate::handles::lock(&eh); e.tok.tokenize(&String::from_utf8_lossy(&b)) };
+    match env.new_int_array(ids.len() as i32) {
+        Ok(a) => { let _ = env.set_int_array_region(&a, 0, &ids); a.into_raw() }
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+/// The text of token ids (pieces joined, special tokens kept)
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeDetokenize<'l>(env: JNIEnv<'l>, _: JClass, handle: jlong, ids: jni::objects::JIntArray<'l>) -> jbyteArray {
+    let Ok(eh) = crate::handles::get::<Engine>(handle) else { return std::ptr::null_mut() };
+    let n = env.get_array_length(&ids).unwrap_or(0).max(0) as usize;
+    let mut v = vec![0i32; n];
+    if env.get_int_array_region(&ids, 0, &mut v).is_err() { return std::ptr::null_mut(); }
+    let bytes: Vec<u8> = { let e = crate::handles::lock(&eh); v.iter().flat_map(|&i| e.tok.piece(i)).collect() };
+    env.byte_array_from_slice(&bytes).map(|a| a.into_raw()).unwrap_or(std::ptr::null_mut())
+}
+
+/// Engine::export_prefix cut to the first `n` positions: 2 x layers float arrays (keys of every layer, then values),
+/// n x cache width each, position-major
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeExportPrefix<'l>(mut env: JNIEnv<'l>, _: JClass, handle: jlong, slot: jint, n: jint) -> jni::sys::jobjectArray {
+    let Ok(eh) = crate::handles::get::<Engine>(handle) else { return std::ptr::null_mut() };
+    let (ids, k, v) = { let e = crate::handles::lock(&eh); e.export_prefix(slot.max(0) as usize) };
+    let n = n.max(0) as usize;
+    if ids.is_empty() || n > ids.len() { return std::ptr::null_mut(); }
+    let Ok(arr) = env.new_object_array((k.len() + v.len()) as i32, "[F", JObject::null()) else { return std::ptr::null_mut() };
+    for (i, x) in k.iter().chain(v.iter()).enumerate() {
+        let w = x.len() / ids.len();
+        let Ok(f) = env.new_float_array((n * w) as i32) else { return std::ptr::null_mut() };
+        if env.set_float_array_region(&f, 0, &x[..n * w]).is_err() { return std::ptr::null_mut(); }
+        if env.set_object_array_element(&arr, i as i32, &f).is_err() { return std::ptr::null_mut(); }
+        let _ = env.delete_local_ref(f);
+    }
+    arr.into_raw()
+}
+
+/// Engine::import_prefix: `kv` = keys of every layer then values (nativeExportPrefix's form)
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeImportPrefix<'l>(mut env: JNIEnv<'l>, _: JClass, handle: jlong, slot: jint, ids: jni::objects::JIntArray<'l>, kv: JObjectArray<'l>) -> jboolean {
+    let Ok(eh) = crate::handles::get::<Engine>(handle) else { return JNI_FALSE };
+    let n = env.get_array_length(&ids).unwrap_or(0).max(0) as usize;
+    let mut idv = vec![0i32; n];
+    if env.get_int_array_region(&ids, 0, &mut idv).is_err() { return JNI_FALSE; }
+    let m = env.get_array_length(&kv).unwrap_or(0).max(0) as usize;
+    let mut rows: Vec<Vec<f32>> = Vec::with_capacity(m);
+    for i in 0..m {
+        let Ok(o) = env.get_object_array_element(&kv, i as i32) else { return JNI_FALSE };
+        let f = jni::objects::JFloatArray::from(o);
+        let len = env.get_array_length(&f).unwrap_or(0).max(0) as usize;
+        let mut x = vec![0f32; len];
+        if env.get_float_array_region(&f, 0, &mut x).is_err() { return JNI_FALSE; }
+        let _ = env.delete_local_ref(f);
+        rows.push(x);
+    }
+    let v = rows.split_off(m / 2);
+    let mut eg = crate::handles::lock(&eh);
+    let e = &mut *eg;
+    match catch_unwind(AssertUnwindSafe(|| e.import_prefix(slot.max(0) as usize, &idv, &rows, &v))) { Ok(true) => JNI_TRUE, _ => JNI_FALSE }
+}

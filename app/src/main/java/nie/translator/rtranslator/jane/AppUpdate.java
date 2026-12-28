@@ -36,6 +36,15 @@ public final class AppUpdate {
 
     public static String apkAddress(String tag) { return RELEASES + "download/" + tag + "/" + apkName(tag); }
 
+    /** what changed since the installed version, made by the release build for the last versions only (tools/apk_patch.py) */
+    public static String patchName(String installed, String tag) {
+        return "MagiTranslator-" + tag.replaceFirst("^v", "") + ".from-" + number(installed) + ".patch";
+    }
+
+    public static String patchAddress(String installed, String tag) {
+        return RELEASES + "download/" + tag + "/" + patchName(installed, tag);
+    }
+
     public static boolean newer(String installed, String tag) {
         return number(installed) >= 0 && number(tag) > number(installed);
     }

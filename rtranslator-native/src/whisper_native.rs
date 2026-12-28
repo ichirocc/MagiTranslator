@@ -27,10 +27,10 @@ fn profile_on() -> bool { static ON: std::sync::OnceLock<bool> = std::sync::Once
 struct Lap(Option<std::time::Instant>);
 impl Lap {
     fn lap(&mut self, i: usize) {
-        if let Some(t) = self.0 { PROFILE.lock().unwrap()[i] += t.elapsed().as_secs_f64(); self.0 = Some(std::time::Instant::now()); }
+        if let Some(t) = self.0 { PROFILE.lock().unwrap_or_else(|e| e.into_inner())[i] += t.elapsed().as_secs_f64(); self.0 = Some(std::time::Instant::now()); }
     }
 }
-pub fn profile_take() -> [f64; 8] { std::mem::replace(&mut *PROFILE.lock().unwrap(), [0.0; 8]) }
+pub fn profile_take() -> [f64; 8] { std::mem::replace(&mut *PROFILE.lock().unwrap_or_else(|e| e.into_inner()), [0.0; 8]) }
 
 /// An int8 projection [k, n] as DynamicQuantizeMatMul computes it (A quantized by row when `per_row`).
 struct Lin {

@@ -211,17 +211,8 @@ fn range(ins: &[Option<&Tensor>]) -> R {
 }
 
 fn flatten(node: &Node, ins: &[Option<&Tensor>]) -> R {
-    let a = get(ins, 0)?;
-    let r = a.shape.len() as i64;
-    let mut ax = node.attr_i("axis", 1);
-    if ax < 0 {
-        ax += r;
-    }
-    let ax = ax.clamp(0, r) as usize;
-    let d0: usize = a.shape[..ax].iter().product();
-    let d1: usize = a.shape[ax..].iter().product();
-    let mut t = a.clone();
-    t.shape = vec![d0, d1];
+    let mut t = get(ins, 0)?.clone();
+    t.shape = super::ops::view_shape(node, ins).unwrap_or_else(|| Err("not a view".into()))?;
     Ok(vec![t])
 }
 

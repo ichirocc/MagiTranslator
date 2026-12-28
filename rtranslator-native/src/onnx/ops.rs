@@ -50,8 +50,8 @@ pub fn run_node(node: &Node, ins: &[Option<&Tensor>], scope: &[&HashMap<String, 
             "Clip" => clip(ins),
             "Shape" => shape(ins),
             "Reshape" => reshape(node, ins),
-            "Unsqueeze" => unsqueeze(ins),
-            "Squeeze" => squeeze(ins),
+            "Unsqueeze" => unsqueeze(node, ins),
+            "Squeeze" => squeeze(node, ins),
             "Identity" => Ok(vec![get(ins, 0)?.clone()]),
             "Constant" => constant(node),
             "Conv" => conv(node, ins),
@@ -509,9 +509,43 @@ fn with_shape(a: &Tensor, shape: Vec<usize>) -> Tensor {
 }
 
 fn reshape(node: &Node, ins: &[Option<&Tensor>]) -> R {
-    let (a, s) = (get(ins, 0)?, get(ins, 1)?.to_i64_vec()?);
-    let shape = reshaped(a, &s, node.attr_i("allowzero", 0) != 0)?;
-    Ok(vec![with_shape(a, shape)])
+    let a = get(ins, 0)?;
+    Ok(vec![with_shape(a, view_shape(node, ins).unwrap_or_else(|| Err("not a view".into()))?)])
+}
+
+/// The output shape of an operator that only renames the shape of its first input (Reshape, Squeeze, Unsqueeze,
+/// Flatten, Identity); None for any other. The data stays as it is, so a run can hand the input's buffer over.
+pub(crate) fn view_shape(node: &Node, ins: &[Option<&Tensor>]) -> Option<Result<Vec<usize>, String>> {
+    if !matches!(node.domain.as_str(), "" | "ai.onnx") { return None; }
+    let a = match get(ins, 0) { Ok(a) => a, Err(e) => return Some(Err(e)) };
+    Some(match node.op_type.as_str() {
+        "Reshape" => get(ins, 1).and_then(|s| s.to_i64_vec()).and_then(|s| reshaped(a, &s, node.attr_i("allowzero", 0) != 0)),
+        "Unsqueeze" => get(ins, 1).and_then(|t| t.to_i64_vec()).and_then(|axes| {
+            let rank = a.shape.len() + axes.len();
+            let mut ax: Vec<usize> = axes.iter().map(|&x| norm_axis(x, rank)).collect::<Result<_, _>>()?;
+            ax.sort_unstable();
+            let mut shape = a.shape.clone();
+            for &x in &ax { shape.insert(x, 1); }
+            Ok(shape)
+        }),
+        "Squeeze" => {
+            let rank = a.shape.len();
+            match ins.get(1).copied().flatten() {
+                Some(ax) => ax.to_i64_vec().and_then(|v| v.iter().map(|&x| norm_axis(x, rank)).collect::<Result<Vec<usize>, _>>())
+                    .map(|ax| a.shape.iter().enumerate().filter(|(i, _)| !ax.contains(i)).map(|(_, &d)| d).collect()),
+                None => Ok(a.shape.iter().copied().filter(|&d| d != 1).collect()),
+            }
+        }
+        "Flatten" => {
+            let r = a.shape.len() as i64;
+            let mut ax = node.attr_i("axis", 1);
+            if ax < 0 { ax += r; }
+            let ax = ax.clamp(0, r) as usize;
+            Ok(vec![a.shape[..ax].iter().product(), a.shape[ax..].iter().product()])
+        }
+        "Identity" => Ok(a.shape.clone()),
+        _ => return None,
+    })
 }
 
 /// The shape Reshape gives `a` for the requested shape `s` (0 copies a dimension unless allowzero, -1 is inferred).
@@ -541,29 +575,12 @@ fn matmul_viewed(node: &Node, ins: &[Option<&Tensor>], ta: bool, tb: bool, alpha
     matmul_shaped(ins, view(0)?, view(1)?, ta, tb, alpha, b_const(node), node.attr_i(super::PER_POSITION, 0) != 0)
 }
 
-fn unsqueeze(ins: &[Option<&Tensor>]) -> R {
-    let (a, axes) = (get(ins, 0)?, get(ins, 1)?.to_i64_vec()?);
-    let rank = a.shape.len() + axes.len();
-    let mut ax: Vec<usize> = axes.iter().map(|&x| norm_axis(x, rank)).collect::<Result<_, _>>()?;
-    ax.sort_unstable();
-    let mut shape = a.shape.clone();
-    for &x in &ax {
-        shape.insert(x, 1);
-    }
-    Ok(vec![with_shape(a, shape)])
+fn unsqueeze(node: &Node, ins: &[Option<&Tensor>]) -> R {
+    Ok(vec![with_shape(get(ins, 0)?, view_shape(node, ins).unwrap_or_else(|| Err("not a view".into()))?)])
 }
 
-fn squeeze(ins: &[Option<&Tensor>]) -> R {
-    let a = get(ins, 0)?;
-    let rank = a.shape.len();
-    let shape: Vec<usize> = match ins.get(1).copied().flatten() {
-        Some(ax) => {
-            let ax: Vec<usize> = ax.to_i64_vec()?.iter().map(|&x| norm_axis(x, rank)).collect::<Result<_, _>>()?;
-            a.shape.iter().enumerate().filter(|(i, _)| !ax.contains(i)).map(|(_, &d)| d).collect()
-        }
-        None => a.shape.iter().copied().filter(|&d| d != 1).collect(),
-    };
-    Ok(vec![with_shape(a, shape)])
+fn squeeze(node: &Node, ins: &[Option<&Tensor>]) -> R {
+    Ok(vec![with_shape(get(ins, 0)?, view_shape(node, ins).unwrap_or_else(|| Err("not a view".into()))?)])
 }
 
 /// 1-D Conv as ORT's CPU kernel on MLAS: per group the input is expanded (im2col, zero padding) to
