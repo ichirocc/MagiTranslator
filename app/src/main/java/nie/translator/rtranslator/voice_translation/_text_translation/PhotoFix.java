@@ -367,8 +367,10 @@ public final class PhotoFix {
     /** The text with these changes of it (places of the unchanged text). */
     public static String applyAll(String text, List<Candidate> taken) {
         List<Candidate> order = new ArrayList<>();
-        for (Candidate c : taken) if (c.typed) order.add(c);   //what the user wrote goes before a guess at the same place
-        order.sort((a, b) -> b.before.length() - a.before.length());   //of two that overlap the one with more corrections, whichever was ticked first
+        List<Candidate> typed = new ArrayList<>();
+        for (Candidate c : taken) if (c.typed) typed.add(c);   //what the user wrote goes before a guess at the same place
+        typed.sort((a, b) -> b.before.length() - a.before.length());   //of two that overlap the one with more corrections, whichever was ticked first
+        for (Candidate c : typed) order.addAll(split(c));   //a character the longer one left as it was may be corrected in the other
         for (Candidate c : taken) if (!c.typed) order.add(c);
         List<Candidate> apart = new ArrayList<>();
         for (Candidate c : order) {
@@ -379,6 +381,26 @@ public final class PhotoFix {
         apart.sort((a, b) -> b.start - a.start);
         for (Candidate c : apart) text = apply(text, c);   //from the end: the places before stay right
         return text;
+    }
+
+    /** What the user wrote as its single changes, without the characters between them that stayed the same. */
+    private static List<Candidate> split(Candidate c) {
+        String a = c.before, b = c.after;
+        int n = a.length(), m = b.length();
+        int[][] same = new int[n + 1][m + 1];
+        for (int i = n - 1; i >= 0; i--) for (int j = m - 1; j >= 0; j--)
+            same[i][j] = a.charAt(i) == b.charAt(j) ? same[i + 1][j + 1] + 1 : Math.max(same[i + 1][j], same[i][j + 1]);
+        List<Candidate> out = new ArrayList<>();
+        int i = 0, j = 0;
+        while (i < n || j < m) {
+            if (i < n && j < m && a.charAt(i) == b.charAt(j)) { i++; j++; continue; }
+            int from = i, start = j;
+            while ((i < n || j < m) && !(i < n && j < m && a.charAt(i) == b.charAt(j))) {
+                if (j >= m || (i < n && same[i + 1][j] >= same[i][j + 1])) i++; else j++;
+            }
+            out.add(new Candidate(c.start + from, a.substring(from, i), b.substring(start, j), c.shownBefore, c.shownAfter, c.number, c.head));
+        }
+        return out;
     }
 
     /** The same character written in two rows: added at one place twice, or added beside a change that already has it. */

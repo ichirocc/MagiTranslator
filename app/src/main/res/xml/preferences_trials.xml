@@ -211,6 +211,11 @@
             android:title="@string/preference_title_speed_bench"
             android:summary="@string/preference_description_speed_bench"
             app:iconSpaceReserved="false" />
+        <androidx.preference.Preference
+            android:key="gpuEncoderBench"
+            android:title="@string/preference_title_gpu_encoder_bench"
+            android:summary="@string/preference_description_gpu_encoder_bench"
+            app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="cpuThreadBudget"
             android:defaultValue="false"

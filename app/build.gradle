@@ -35,8 +35,8 @@ android {
     defaultConfig {
         applicationId = "com.magi.translator"
         targetSdk = 36
-        versionName = '3.0.0-magi.567'
-        versionCode = 593
+        versionName = '3.0.0-magi.568'
+        versionCode = 594
         minSdk = 36   //MagiTranslator: Android 16+ only
         // magi.441: librtranslator_native.so is arm64 only, so is every other library (ML Kit brings four ABIs, 41 MB,
         // the 32-bit ones not 16 KB aligned)
@@ -203,6 +203,9 @@ dependencies {
     implementation 'com.google.mlkit:genai-proofreading:1.0.0-beta1'
     // magi.441: the Japanese text of a photo (PhotoReader); bundled: the model is in the APK, nothing is downloaded
     implementation 'com.google.mlkit:text-recognition-japanese:16.0.1'
+    // 12-28: the GPU encoder measurement (settings, trial screen); about 10 MB of arm64 libraries
+    implementation 'com.google.ai.edge.litert:litert:2.5.0'
+    implementation 'com.google.ai.edge.litert:litert-gpu:2.5.0'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
     implementation 'com.google.code.findbugs:jsr305:3.0.2'
     // (no Room: its only database held the recent peers of the removed Bluetooth conversation mode)

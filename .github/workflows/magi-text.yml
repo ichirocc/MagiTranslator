@@ -27,3 +27,7 @@ jobs:
           sh magi-text/tools/sync_rules.sh
           git diff --stat -I '^# Written by' -- magi-text/src/rules
           git diff --quiet -I '^# Written by' -- magi-text/src/rules || echo "::warning::magi-text/src/rules differ from the Java; run magi-text/tools/sync_rules.sh"
+      # every text of the repository through both sides. A warning: a rule changed in Java first is not held up here,
+      # but nothing is switched over to Rust while this shows a difference
+      - name: The same answers as the Java
+        run: sh magi-text/tools/parity.sh || echo "::warning::magi-text and the Java differ (above); see magi-text/tools/parity.sh"

@@ -11,12 +11,15 @@ const RULES: &str = include_str!("../rules/source_words.tsv");
 pub type Rules = Vec<(Regex, &'static str)>;
 
 pub fn rules(lang: &str) -> Rules {
-    tables::lines(RULES)
-        .filter_map(|l| {
-            let c: Vec<&str> = l.split('\t').collect();
-            (c[0] == lang).then(|| (j::p(c[1]), c[2]))
-        })
-        .collect()
+    rows(lang).map(|(from, to)| (j::p(from), to)).collect()
+}
+
+/// The patterns as written, to put other words into them.
+pub fn rows(lang: &str) -> impl Iterator<Item = (&'static str, &'static str)> + '_ {
+    tables::lines(RULES).filter_map(move |l| {
+        let c: Vec<&'static str> = l.split('\t').collect();
+        (c[0] == lang).then(|| (c[1], c[2]))
+    })
 }
 
 static JA: LazyLock<Rules> = LazyLock::new(|| rules("ja"));
