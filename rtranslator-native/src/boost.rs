@@ -1,7 +1,8 @@
 //! Asks Android for a high clock while a model runs (off; only examples/parakeet_bench uses it, to measure). On a
 //! Pixel 10 the cores rest at 400 MHz between two recognitions and are slow to speed up, more so with the work spread
-//! over several cores. Two ways: `clamp`, the lowest utilization the scheduler assumes for our threads
-//! (sched_setattr), and `hint`, Android's performance hints (libandroid.so, API 33) told that the work is late.
+//! over several cores. Three ways: `clamp`, the lowest utilization the scheduler assumes for our threads
+//! (sched_setattr), `hint`, Android's performance hints (libandroid.so, API 33) told that the work is late, and
+//! `spike`, one hint session kept for the whole process that announces each run as a one-off burst (API 36).
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -54,7 +55,33 @@ pub fn start(way: &str) -> Boost {
             let said = rx.recv().unwrap_or_else(|_| "hint thread ended".into());
             Boost { how: How::Hint(on, h), said }
         }
+        "spike" => Boost { how: How::Nothing, said: spike(&t) },
         _ => Boost { how: How::Nothing, said: format!("unknown way {way}") },
+    }
+}
+
+/// The session of `spike`: made at the first run, its threads widened when a new caller comes.
+struct Kept { s: hint::Session, tids: Vec<i32> }
+// the session is only used under the mutex
+unsafe impl Send for Kept {}
+static KEPT: Mutex<Option<Result<Kept, String>>> = Mutex::new(None);
+
+fn spike(t: &[i32]) -> String {
+    let mut k = KEPT.lock().unwrap_or_else(|e| e.into_inner());
+    let k = k.get_or_insert_with(|| hint::Session::new(t, 5_000_000).map(|s| Kept { s, tids: t.to_vec() }));
+    match k {
+        Err(e) => format!("spike refused: {e}"),
+        Ok(k) => {
+            let new: Vec<i32> = t.iter().copied().filter(|i| !k.tids.contains(i)).collect();
+            if !new.is_empty() {
+                k.tids.extend(new);
+                k.s.set_threads(&k.tids);
+            }
+            match k.s.spike() {
+                0 => format!("spike told for {} threads", k.tids.len()),
+                e => format!("spike refused: {}", std::io::Error::from_raw_os_error(e)),
+            }
+        }
     }
 }
 
@@ -109,7 +136,8 @@ mod hint {
     use std::os::raw::{c_char, c_void};
     type P = *mut c_void;
     extern "C" { fn dlopen(name: *const c_char, flags: i32) -> P; fn dlsym(handle: P, name: *const c_char) -> P; }
-    pub struct Session { s: P, report: unsafe extern "C" fn(P, i64) -> i32, close: unsafe extern "C" fn(P) }
+    pub struct Session { s: P, report: unsafe extern "C" fn(P, i64) -> i32, close: unsafe extern "C" fn(P),
+        threads: P, spike: P }
     impl Session {
         pub fn new(tids: &[i32], target_ns: i64) -> Result<Session, String> {
             unsafe {
@@ -120,14 +148,25 @@ mod hint {
                 let create: unsafe extern "C" fn(P, *const i32, usize, i64) -> P = std::mem::transmute(find(c"APerformanceHint_createSession")?);
                 let report = std::mem::transmute::<P, unsafe extern "C" fn(P, i64) -> i32>(find(c"APerformanceHint_reportActualWorkDuration")?);
                 let close = std::mem::transmute::<P, unsafe extern "C" fn(P)>(find(c"APerformanceHint_closeSession")?);
+                // newer calls, absent on older Android: looked up without failing
+                let (threads, spike) = (dlsym(lib, c"APerformanceHint_setThreads".as_ptr()), dlsym(lib, c"APerformanceHint_notifyWorkloadSpike".as_ptr()));
                 let m = manager();
                 if m.is_null() { return Err("no manager".into()); }
                 let s = create(m, tids.as_ptr(), tids.len(), target_ns);
                 if s.is_null() { return Err("no session".into()); }
-                Ok(Session { s, report, close })
+                Ok(Session { s, report, close, threads, spike })
             }
         }
         pub fn report(&self, ns: i64) { unsafe { (self.report)(self.s, ns); } }
+        pub fn set_threads(&self, tids: &[i32]) {
+            if self.threads.is_null() { return; }
+            unsafe { std::mem::transmute::<P, unsafe extern "C" fn(P, *const i32, usize) -> i32>(self.threads)(self.s, tids.as_ptr(), tids.len()); }
+        }
+        /// 0 when told; an errno otherwise (EBUSY: rate limited, ENOTSUP: no such hint before API 36)
+        pub fn spike(&self) -> i32 {
+            if self.spike.is_null() { return 95; }   // EOPNOTSUPP
+            unsafe { std::mem::transmute::<P, unsafe extern "C" fn(P, bool, bool, *const c_char) -> i32>(self.spike)(self.s, true, false, c"recognition".as_ptr()) }
+        }
     }
     impl Drop for Session { fn drop(&mut self) { unsafe { (self.close)(self.s) } } }
 }
@@ -137,5 +176,7 @@ mod hint {
     impl Session {
         pub fn new(_: &[i32], _: i64) -> Result<Session, String> { Err("not Android".into()) }
         pub fn report(&self, _: i64) {}
+        pub fn set_threads(&self, _: &[i32]) {}
+        pub fn spike(&self) -> i32 { 95 }
     }
 }

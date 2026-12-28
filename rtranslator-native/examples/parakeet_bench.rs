@@ -22,7 +22,7 @@ fn main() {
         if std::env::var_os("ENC_HASH").is_some() {
             let (mel, fr) = p.features(&pcm);
             let t = std::time::Instant::now();
-            // BOOST=clamp | hint: asks the system for a high clock while the encoder runs (boost.rs)
+            // BOOST=clamp | hint | spike: asks the system for a high clock while the encoder runs (boost.rs)
             let boost = std::env::var("BOOST").ok().map(|w| rtranslator_native::boost::start(&w));
             let (enc, _, _) = p.encode(mel, fr).unwrap();
             if let Some(b) = boost { println!("boost {}", b.stop()); }
