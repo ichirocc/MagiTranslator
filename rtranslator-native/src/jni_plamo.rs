@@ -19,9 +19,9 @@ pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeL
     let p: String = p.into();
     match catch_unwind(|| Engine::open(&p, threads.max(1) as usize, slot_ctx.max(1) as usize)) {
         Ok(Ok(mut e)) => {
-            // drafts of up to 3 tokens (prompt lookup, the datastore set by nativeSetDatastore); the engine keeps
-            // them only while they make generation faster on this device
-            e.draft = 3;
+            // no drafts (e.draft stays 0): on the Pixel 10 Pro XL they made generation slower (device log 12-28, ja->ne,
+            // same sentence and threads: 6 threads 1.4 -> 1.9 s, 4 threads 1.8 -> 3.9 s; 24% of drafted tokens
+            // accepted), and the engine's own switch-off measured the first 8 sentences of each slot with them
             // slot 0 (ja->ne) generates Nepali tokens, units and abbreviations only: the vocabulary projection reads a
             // part of the rows (Engine::restrict_outputs; examples/plamo_vocab_ab.rs compares the translations)
             e.restrict_outputs();
