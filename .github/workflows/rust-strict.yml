@@ -57,15 +57,16 @@ jobs:
             /*
             !/models/personal/
       - run: rustup toolchain install nightly --profile minimal -c rust-src
-      # the sanitizers' shadow memory does not fit beside the runner kernel's 33 random address bits: the test binary
-      # died at start with SIGSEGV before any test (run 52267780474)
+      # fewer random address bits leave room for the sanitizer's shadow memory
       - run: sudo sysctl -w vm.mmap_rnd_bits=28
       - working-directory: rtranslator-native
         run: cargo +nightly test -Zbuild-std --target aarch64-unknown-linux-gnu --release --features jni --lib --tests
 
-  # ThreadSanitizer: data races between the worker pool, the coordinator, the handles and the allocator
+  # ThreadSanitizer: data races between the worker pool, the coordinator, the handles and the allocator. On x86: on the
+  # ARM runner every TSan test binary died at start with SIGSEGV, also with 28 random address bits (runs 52267780474,
+  # 52268416707); races are judged by happens-before, the same on both
   tsan:
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
       RUSTFLAGS: -Zsanitizer=thread --cfg keep_alloc_off
@@ -79,11 +80,9 @@ jobs:
             /*
             !/models/personal/
       - run: rustup toolchain install nightly --profile minimal -c rust-src
-      # the sanitizers' shadow memory does not fit beside the runner kernel's 33 random address bits: the test binary
-      # died at start with SIGSEGV before any test (run 52267780474)
-      - run: sudo sysctl -w vm.mmap_rnd_bits=28
+      - run: sudo sysctl -w vm.mmap_rnd_bits=28   # TSan's fixed memory layout needs it on recent kernels
       - working-directory: rtranslator-native
-        run: cargo +nightly test -Zbuild-std --target aarch64-unknown-linux-gnu --release --features jni --lib
+        run: cargo +nightly test -Zbuild-std --target x86_64-unknown-linux-gnu --release --features jni --lib
 
   # Miri: the rules of `unsafe` itself (aliasing, alignment, uninitialised reads) on the allocator and the handle table,
   # the two pieces of unsafe code every call goes through
