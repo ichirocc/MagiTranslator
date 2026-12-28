@@ -61,7 +61,7 @@ import nie.translator.rtranslator.tools.CrashLog;
  */
 final class TpuSmallBench implements DefaultLifecycleObserver {
     static final String TAG = "tpu_small";
-    static final String BASE = "https://github.com/ichirocc/ColabMagi/releases/download/tpu-g5-small-1/";
+    static final String BASE = "https://github.com/ichirocc/ColabMagi/releases/download/tpu-g5-small-2/";
     static final int CPU_RUNS = 5, TPU_RUNS = 10;
 
     private static final AtomicBoolean RUNNING = new AtomicBoolean(false);

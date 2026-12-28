@@ -76,12 +76,30 @@ public final class CrashLog {
         });
     }
 
+    /**
+     * magi.609: whether a personal translation model is on the device, in the log's head. The line "personal adapter:
+     * applied" is written once, at the first translation after the start, and a log copied later no longer holds it
+     * (device magi.591: four translations differed from the desk and the log could not tell which weights were used).
+     */
+    private static String personalModel(Context context) {
+        try {
+            File a = nie.translator.rtranslator.plamo.PlamoModels.adapter(context.getFilesDir());
+            if (a == null) return "本人用モデル: なし";
+            String v = nie.translator.rtranslator.plamo.PersonalModelCrypto.installedVersion(context.getFilesDir());
+            return "本人用モデル: あり（" + (v == null ? "版の記録なし" : v) + "、" + (a.length() >> 10) + " KB、"
+                    + new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT).format(new java.util.Date(a.lastModified())) + "）";
+        } catch (Exception e) {
+            return "本人用モデル: 読めません（" + e.getClass().getSimpleName() + "）";
+        }
+    }
+
     /** The last crash (or a note that there was none) and this app's latest log lines. */
     public static String read(Context context) {
         StringBuilder sb = new StringBuilder();
         sb.append("MagiTranslator ").append(version(context)).append("  Android ").append(android.os.Build.VERSION.RELEASE)
                 .append("  ").append(android.os.Build.MANUFACTURER).append(' ').append(android.os.Build.MODEL).append("\n\n");
         sb.append("=== 設定 ===\n").append(settings(context)).append('\n');
+        sb.append(personalModel(context)).append("\n\n");
         File f = new File(context.getFilesDir(), FILE);
         sb.append("=== 最後のクラッシュ ===\n");
         if (f.isFile()) {
