@@ -2006,8 +2006,8 @@ public class Translator extends NeuralNetworkApi {
                     android.content.SharedPreferences sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global);
                     if (nie.translator.rtranslator.jane.MagiText.onDiff == null)
                         nie.translator.rtranslator.jane.MagiText.onDiff = (kind, in) -> android.util.Log.i("metrics", "rust_text_diff kind=" + kind);
-                    nie.translator.rtranslator.jane.MagiText.configure(sp.getBoolean("rustText", false) ? nie.translator.rtranslator.jane.MagiText.ON
-                            : sp.getBoolean("rustTextCompare", false) ? nie.translator.rtranslator.jane.MagiText.COMPARE : nie.translator.rtranslator.jane.MagiText.OFF);
+                    nie.translator.rtranslator.jane.MagiText.configure(nie.translator.rtranslator.jane.MagiText.wanted(
+                            sp.getBoolean("rustText", false), sp.getBoolean("rustTextCompare", false)));
                 }
                 if (!stale && pt != null && textToTranslate != null && languageInput != null && languageOutput != null
                         && ("ja".equals(languageInput.getCode()) || "ne".equals(languageInput.getCode()))
@@ -2068,6 +2068,8 @@ public class Translator extends NeuralNetworkApi {
                     }
                 } finally {
                     activePlan = null;
+                    String rustRules = nie.translator.rtranslator.jane.MagiText.line();
+                    if (!skip && rustRules != null) Log.i("rust_text", rustRules);
                     if (!skip) warm = true;   //the models this translation needed are loaded now
                     translating.decrementAndGet();
                     if (keepAlive && textTranslating.decrementAndGet() == 0) {

@@ -4,15 +4,22 @@ package nie.translator.rtranslator.jane;
  * Settings rustText / rustTextCompare (trials, off): the rules of this package through the shared Rust crate magi-text (the
  * Windows version's rules, one copy for both apps), one function at a time by its Parity kind (tools/Parity.java).
  * compare: the Java's output is used, the Rust's computed beside it and a difference reported (kind only, no text);
- * on: the Rust's output is used, the Java's when Rust has none. A switched-off rule (a jane.* property set to false)
+ * on: the Rust's output is used, the Java's when Rust has none; both switches on: the same, compared as well.
+ * {@link #line} says what ran, also when nothing differed. A switched-off rule (a jane.* property set to false)
  * always runs in Java: the Rust has no such switches.
  */
 public final class MagiText {
-    public static final int OFF = 0, COMPARE = 1, ON = 2;
+    public static final int OFF = 0, COMPARE = 1, ON = 2, ON_COMPARE = 3;
     private static volatile int mode = OFF;
     /** a difference in compare mode: (kind, the input) for the caller's log; null: not reported */
     public static volatile java.util.function.BiConsumer<String, String> onDiff;
     private static volatile boolean loaded;
+    /** why the mode asked for is not used, null when it is */
+    private static volatile String javaOnly;
+    /** since the app started: rules asked of the Rust, those it had no output for, those compared, and the differences */
+    private static final java.util.concurrent.atomic.AtomicLong ASKED = new java.util.concurrent.atomic.AtomicLong(),
+            NONE = new java.util.concurrent.atomic.AtomicLong(), COMPARED = new java.util.concurrent.atomic.AtomicLong(),
+            DIFFERENT = new java.util.concurrent.atomic.AtomicLong();
 
     private MagiText() {}
 
@@ -20,10 +27,10 @@ public final class MagiText {
 
     /** Sets the mode (OFF, COMPARE, ON), after the jane.* properties: any rule switched off keeps everything in Java. */
     public static void configure(int m) {
-        boolean allOn = true;
+        String off = null;
         for (String k : System.getProperties().stringPropertyNames())
-            if (k.startsWith("jane.") && "false".equals(System.getProperty(k))) allOn = false;
-        if (m != OFF && allOn && !loaded) {
+            if (k.startsWith("jane.") && "false".equals(System.getProperty(k))) off = k;
+        if (m != OFF && off == null && !loaded) {
             try {
                 System.loadLibrary("rtranslator_native");
                 loaded = true;
@@ -31,7 +38,35 @@ public final class MagiText {
                 loaded = false;
             }
         }
-        mode = allOn && loaded ? m : OFF;
+        mode = off == null && loaded ? m : OFF;
+        javaOnly = m == OFF || mode != OFF ? null : off != null ? off + " is switched off" : "no Rust library";
+    }
+
+    /** the settings rustText and rustTextCompare as a mode */
+    public static int wanted(boolean rust, boolean compare) {
+        return rust ? compare ? ON_COMPARE : ON : compare ? COMPARE : OFF;
+    }
+
+    /** what the trial did since the app started, as one line for the log (numbers only, no text); null when it is off */
+    public static String line() {
+        String why = javaOnly;
+        if (why != null) return "java only: " + why;
+        int m = mode;
+        if (m == OFF) return null;
+        return "used=" + (m == COMPARE ? "java" : "rust") + " asked=" + ASKED + " no_output=" + NONE
+                + (m == ON ? " not compared" : " compared=" + COMPARED + " different=" + DIFFERENT);
+    }
+
+    /** whether the Rust's output {@code r} is the one to use */
+    static boolean usesRust(int m, Object r) { return r != null && (m == ON || m == ON_COMPARE); }
+
+    /** counts one comparison and reports a difference */
+    static void compared(String kind, Object fromJava, Object fromRust, String text) {
+        COMPARED.incrementAndGet();
+        if (java.util.Objects.equals(fromJava, fromRust)) return;
+        DIFFERENT.incrementAndGet();
+        java.util.function.BiConsumer<String, String> d = onDiff;
+        if (d != null) d.accept(kind, text);
     }
 
     public static int mode() { return mode; }
@@ -68,26 +103,27 @@ public final class MagiText {
     /** the Rust's output, null when it has none or fails */
     static String rust(String kind, String... fields) {
         for (String f : fields) if (f == null) return null;
+        String r;
         try {
             giveTables();
-            return nativeRun(kind, fields);
+            r = nativeRun(kind, fields);
         } catch (Throwable e) {
-            return null;
+            r = null;
         }
+        ASKED.incrementAndGet();
+        if (r == null) NONE.incrementAndGet();
+        return r;
     }
 
     /** `jv`'s output, or the Rust's for kind `kind` with `fields`, by the mode */
     public static String pick(String kind, Rule jv, String... fields) {
         int m = mode;
-        if (m == OFF) return jv.run();
+        if (m == OFF || java.util.Arrays.asList(fields).contains(null)) return jv.run();   //a null has no form in Rust: nothing to compare
         String r = rust(kind, fields);
         if (m == ON && r != null) return r;
         String j = jv.run();
-        if (m == COMPARE && !java.util.Objects.equals(j, r)) {
-            java.util.function.BiConsumer<String, String> d = onDiff;
-            if (d != null) d.accept(kind, fields.length > 0 ? fields[0] : "");
-        }
-        return j;
+        if (m != ON) compared(kind, j, r, fields.length > 0 ? fields[0] : "");
+        return usesRust(m, r) ? r : j;
     }
 
     /** {@link #pick} for a rule that says yes ("1") or no */
