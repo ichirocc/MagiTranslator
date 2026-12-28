@@ -184,7 +184,9 @@ public final class PhraseBook {
     private static final java.util.regex.Pattern[] JA_USUAL_P = java.util.Arrays.stream(JA_USUAL).map(r -> Patterns.of(r[0])).toArray(java.util.regex.Pattern[]::new);
 
     /** The key of a whole sentence: {@link #keyJa} in the usual spelling. */
-    static String phraseKey(String s) {
+    static String phraseKey(String s) { return MagiText.pick("usual", () -> phraseKeyJava(s), s); }
+
+    private static String phraseKeyJava(String s) {
         String t = keyJa(s);
         for (int i = 0; i < JA_USUAL.length; i++) t = JA_USUAL_P[i].matcher(t).replaceAll(JA_USUAL[i][1]);
         return t;

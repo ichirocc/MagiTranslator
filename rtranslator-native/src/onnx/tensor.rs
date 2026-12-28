@@ -16,7 +16,23 @@ pub enum Data {
 
 /// B (k x n, row-major, as i8 after the shift) transposed to n rows of kp bytes, with column sums (qgemm_neon).
 #[derive(Debug, PartialEq)]
+/// B of an integer product packed for the arm64 kernels (onnx::qgemm_neon): columns in pairs, each pair 2 x kp bytes as
+/// [t/8][column 2p, column 2p+1] 8 bytes each (one 128-bit load is a pair's 8 k: SMMLA's B operand, two SDOT columns),
+/// k zero-padded to kp (a multiple of 16), an odd n's last pair padded with a zero column.
 pub struct PackedB { pub n: usize, pub k: usize, pub kp: usize, pub data: Vec<i8>, pub colsum: Vec<i32> }
+
+impl PackedB {
+    /// Index in `data` of column j, position t.
+    #[inline(always)]
+    pub fn index(kp: usize, j: usize, t: usize) -> usize { (j / 2) * 2 * kp + (t / 8) * 16 + (j % 2) * 8 + t % 8 }
+    /// From n rows of kp bytes (row j = column j of B); column sums 0 (for callers that do not read them).
+    pub fn from_rows(rows: &[i8], n: usize, kp: usize) -> PackedB {
+        let mut data = vec![0i8; n.div_ceil(2) * 2 * kp];
+        for j in 0..n { for t in 0..kp { data[Self::index(kp, j, t)] = rows[j * kp + t]; } }
+        PackedB { n, k: kp, kp, data, colsum: vec![0; n] }
+    }
+    pub fn at(&self, j: usize, t: usize) -> i8 { self.data[Self::index(self.kp, j, t)] }
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Tensor {

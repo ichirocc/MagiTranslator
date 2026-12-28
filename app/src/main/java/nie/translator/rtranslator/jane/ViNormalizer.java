@@ -120,7 +120,9 @@ public final class ViNormalizer {
     }
 
     /** Never throws: on any failure the text comes back as it was. */
-    public static String normalize(String text) {
+    public static String normalize(String text) { return MagiText.pick("viin", () -> normalizeJava(text), text); }
+
+    private static String normalizeJava(String text) {
         if (text == null || text.isEmpty()) return text;
         try {
             String nfc = Normalizer.normalize(text, Normalizer.Form.NFC), t = clockDigits(readings(new Run(ViRequests.rewrite(SourceWords.vi(everyOther(oneByOne(birthYear(toldNumber(heardTens(ViCapitals.restore(nfc))))))))).result()));

@@ -775,7 +775,7 @@ struct IntB {
 impl IntB {
     fn new(data: Vec<i8>, n: usize, kp: usize) -> IntB {
         #[cfg(target_arch = "aarch64")]
-        { IntB { n, kp, pb: crate::onnx::qgemm_neon::PackedB { n, k: kp, kp, data, colsum: vec![0; n] } } }
+        { IntB { n, kp, pb: crate::onnx::qgemm_neon::PackedB::from_rows(&data, n, kp) } }
         #[cfg(not(target_arch = "aarch64"))]
         { IntB { n, kp, data } }
     }
@@ -787,15 +787,15 @@ impl IntB {
                 unsafe { crate::onnx::qgemm_neon::dots(a, m, &self.pb, 0, self.n, out) };
                 return;
             }
-            &self.pb.data
+            |j: usize, t: usize| self.pb.at(j, t)
         };
         #[cfg(not(target_arch = "aarch64"))]
-        let data = &self.data;
+        let data = |j: usize, t: usize| self.data[j * self.kp + t];
         let (n, kp) = (self.n, self.kp);
         for i in 0..m {
             let ar = &a[i * kp..(i + 1) * kp];
             for j in 0..n {
-                out[i * n + j] = ar.iter().zip(&data[j * kp..(j + 1) * kp]).map(|(x, y)| *x as i32 * *y as i32).sum();
+                out[i * n + j] = ar.iter().enumerate().map(|(t, x)| *x as i32 * data(j, t) as i32).sum();
             }
         }
     }

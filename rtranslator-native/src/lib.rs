@@ -32,6 +32,8 @@ pub mod jni_speaker;
 #[cfg(feature = "jni")]
 pub mod jni_denoise;
 #[cfg(feature = "jni")]
+pub mod jni_text;
+#[cfg(feature = "jni")]
 pub mod jni_mic;
 pub mod marian;
 pub mod bergamot;

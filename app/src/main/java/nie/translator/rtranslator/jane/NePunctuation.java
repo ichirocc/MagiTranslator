@@ -51,7 +51,9 @@ public final class NePunctuation {
 
     private static final Pattern MARK = Patterns.of("[।॥?？!！.:;,،…\"“”‘’'()]");   // whoever writes marks has set the stops
 
-    public static String restore(String ne) {
+    public static String restore(String ne) { return MagiText.pick("punct", () -> restoreJava(ne), ne); }
+
+    private static String restoreJava(String ne) {
         if (ne == null) return null;
         String t = ne.trim();
         if (t.isEmpty() || HAS_END.matcher(t).find()) return ne;

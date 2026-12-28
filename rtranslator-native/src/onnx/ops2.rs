@@ -87,10 +87,10 @@ fn eigen_unary(ins: &[Option<&Tensor>], packet: impl Fn(f32) -> f32, scalar: imp
     Ok(vec![Tensor::f32(a.shape.clone(), v)])
 }
 
-fn unary(ins: &[Option<&Tensor>], f: impl Fn(f32) -> f32) -> R {
+fn unary(ins: &[Option<&Tensor>], f: impl Fn(f32) -> f32 + Sync) -> R {
     let a = get(ins, 0)?;
     match &a.data {
-        Data::F32(x) => Ok(vec![Tensor::f32(a.shape.clone(), x.iter().map(|&e| f(e)).collect())]),
+        Data::F32(x) => Ok(vec![Tensor::f32(a.shape.clone(), super::par::map(x, f))]),
         _ => Err(format!("expected float, got {}", a.type_name())),
     }
 }

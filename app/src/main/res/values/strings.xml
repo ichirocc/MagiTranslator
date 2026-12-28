@@ -460,6 +460,10 @@
     <string name="preference_title_mic_beamform">Aim two microphones at the voice</string>
     <string name="preference_title_rust_mic">Microphone read in Rust (trial)</string>
     <string name="preference_description_rust_mic">From the next recording the microphone is read by AAudio in Rust instead of Android\'s AudioRecord: the first step of moving the sound path into Rust. The sound and the way it is cut stay the same. Not with "Both microphones" or "Leave out the TV alone"</string>
+    <string name="preference_title_rust_text_compare">Text rules also in Rust, compared (trial)</string>
+    <string name="preference_description_rust_text_compare">The rules before and after translation (numbers, rewordings, spelling) run in Java and in Rust; a difference is logged by the rule\'s name only. The Java\'s result is used. No text is logged</string>
+    <string name="preference_title_rust_text">Text rules in Rust (trial)</string>
+    <string name="preference_description_rust_text">The rules before and after translation (numbers, rewordings, spelling) run in Rust, the same rules as the Windows version. Java when any of the rules is switched off</string>
     <string name="preference_title_rust_mic_unprocessed">Unprocessed microphone (trial)</string>
     <string name="preference_description_rust_mic_unprocessed">With "Microphone read in Rust": the sound as the microphone gives it, without the phone\'s own volume raising or noise suppression. Soft voices may come out too quiet: for measuring</string>
     <string name="preference_title_tv_skip">Leave out the TV alone</string>

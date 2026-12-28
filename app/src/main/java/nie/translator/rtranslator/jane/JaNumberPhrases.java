@@ -41,7 +41,9 @@ public final class JaNumberPhrases {
     // //magi.432 not when a counter follows: 30分の3セット is three sets of 30 minutes, not 3/30
 
     /** The text for the model. Never throws: on any failure the text comes back as it was. */
-    public static String apply(String ja) {
+    public static String apply(String ja) { return MagiText.pick("phr", () -> applyJava(ja), ja); }
+
+    private static String applyJava(String ja) {
         if (ja == null || ja.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true"))) return ja;
         try {
             // idioms and older words in plain Japanese: done for Nepali before this, for Vietnamese only here (顔が広い, 耳が遠い, 手が離せません)
@@ -54,7 +56,9 @@ public final class JaNumberPhrases {
     }
 
     /** {@link #apply} for Nepali, with the requests that only Nepali gets wrong. Never throws. */
-    static String forNepali(String ja) {
+    static String forNepali(String ja) { return MagiText.pick("phrne", () -> forNepaliJava(ja), ja); }
+
+    private static String forNepaliJava(String ja) {
         String t = apply(ja == null || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true")) ? ja : JaRequests.notButDo(ja));
         if (t == null || t.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true"))) return t;
         try {
@@ -73,7 +77,9 @@ public final class JaNumberPhrases {
             + "(?=(?:(?!ので|(?<![一-龯々ァ-ヶー])から|のに|けど|ため|ても|でも|なら)[^。、！!？?]){1,14}ないで(?:ください|下さい|ね|よ|[。！!]|$))");
 
     /** {@link #apply} for Vietnamese: also says who acts in an offer (窓を閉めましょうか -> 私が窓を閉めましょうか). Never throws. */
-    public static String forVietnamese(String ja) {
+    public static String forVietnamese(String ja) { return MagiText.pick("phrvi", () -> forVietnameseJava(ja), ja); }
+
+    private static String forVietnameseJava(String ja) {
         String t = apply(ja);
         if (t == null || t.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true"))) return t;
         try {

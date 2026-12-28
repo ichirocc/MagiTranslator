@@ -149,8 +149,20 @@ pub fn chunks<T: Send>(out: &mut [T], len: usize, nth: usize, f: impl Fn(usize, 
 
 /// Element-wise map in parallel (each element computed alone).
 pub fn map(x: &[f32], f: impl Fn(f32) -> f32 + Sync) -> Vec<f32> {
-    let mut out = x.to_vec();
-    for_rows(&mut out, 4096, |_, row| { for v in row.iter_mut() { *v = f(*v); } });
+    map_from(x, f)
+}
+
+/// Element-wise map from one type into another in parallel (each element computed alone): the output is written
+/// once, without first copying the input into it.
+pub fn map_from<A: Copy + Sync, B: Copy + Default + Send>(x: &[A], f: impl Fn(A) -> B + Sync) -> Vec<B> {
+    let mut out = vec![B::default(); x.len()];
+    if threads() == 1 || x.len() < 16384 {
+        for (o, &v) in out.iter_mut().zip(x) { *o = f(v); }
+        return out;
+    }
+    let nth = threads();
+    let per = x.len().div_ceil(4 * nth).max(4096);
+    chunks(&mut out, per, nth, |ci, c| { for (o, &v) in c.iter_mut().zip(&x[ci * per..]) { *o = f(v); } });
     out
 }
 

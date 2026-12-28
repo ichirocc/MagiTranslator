@@ -184,12 +184,16 @@ final class JaSubject {
      * {@code ja} without the question back at its end. The model read 元気です。あなたは？ as "where are you?", "who are you?" (half of 14 answers); with
      * a hint it sometimes left the question out. So it translates the rest alone, and {@link #AND_YOU} is written after its answer.
      */
-    static String withoutBack(String ja) {
+    static String withoutBack(String ja) { return MagiText.pick("back", () -> withoutBackJava(ja), ja); }
+
+    private static String withoutBackJava(String ja) {
         return Boolean.parseBoolean(System.getProperty("jane.jaSubject", "true")) ? BACK.matcher(ja).replaceFirst("") : ja;
     }
 
     /** the Nepali answer to such a sentence with {@link #AND_YOU} after it, once */
-    static String withBack(String ne) { return ne.isEmpty() || ASKS_BACK.matcher(ne).find() ? ne : ne + " " + AND_YOU; }
+    static String withBack(String ne) { return MagiText.pick("withback", () -> withBackJava(ne), ne); }
+
+    private static String withBackJava(String ne) { return ne.isEmpty() || ASKS_BACK.matcher(ne).find() ? ne : ne + " " + AND_YOU; }
 
     /** whether the sentence of {@code ja} around the index {@code at} names somebody other than the speaker as the one who acts */
     static boolean someoneElse(String ja, int at) {

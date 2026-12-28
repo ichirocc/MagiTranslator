@@ -93,7 +93,9 @@ public final class NeSpelling {
     }
 
     /** the sentence with the usual spelling; the sentence itself when nothing changes */
-    public static String usual(String ne) {
+    public static String usual(String ne) { return MagiText.pick("spell", () -> usualJava(ne), ne); }
+
+    private static String usualJava(String ne) {
         if (ne == null || ne.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.neSpelling", "true"))) return ne;
         String t = Normalizer.normalize(ne, Normalizer.Form.NFC), asWritten = t;
         for (Object[] r : SENTENCE) t = ((Pattern) r[0]).matcher(t).replaceAll((String) r[1]);

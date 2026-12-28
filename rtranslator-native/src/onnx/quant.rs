@@ -136,7 +136,18 @@ pub fn dequantize_linear(axis: i64, ins: &[Option<&Tensor>]) -> R {
 
 /// Integer matmul A(u8/i8, zp scalar) x B(u8/i8, per-column zp) -> f32 with
 /// output = acc * (a_scale * b_scale[j]) (+ bias[j]). a_scale / a_zp: one, or one per row of A (all its matrices).
-fn qgemm(a: &Tensor, aq: &[i32], azps: &[i32], ascales: &[f32], b: &Tensor, bzp: &[i32], bscale: &[f32], bias: Option<&[f32]>) -> R {
+/// A's integers for qgemm: the u8 a dynamic quantization made (in range by construction), or i32 read from a tensor.
+#[derive(Clone, Copy)]
+enum AInts<'a> { U8(&'a [u8]), I32(&'a [i32]) }
+
+impl AInts<'_> {
+    #[inline(always)]
+    fn at(&self, i: usize) -> i32 { match self { AInts::U8(v) => v[i] as i32, AInts::I32(v) => v[i] } }
+    #[cfg(target_arch = "aarch64")]
+    fn all_u8(&self) -> bool { match self { AInts::U8(_) => true, AInts::I32(v) => v.iter().all(|&x| (0..=255).contains(&x)) } }
+}
+
+fn qgemm(a: &Tensor, aq: AInts, azps: &[i32], ascales: &[f32], b: &Tensor, bzp: &[i32], bscale: &[f32], bias: Option<&[f32]>) -> R {
     if !matches!(b.data, Data::U8(_) | Data::I8(_) | Data::Packed(..)) {
         return Err(format!("expected 8-bit tensor, got {}", b.type_name()));
     }
@@ -169,11 +180,11 @@ fn qgemm(a: &Tensor, aq: &[i32], azps: &[i32], ascales: &[f32], b: &Tensor, bzp:
         return Err(format!("a_scale / a_zero_point: {} / {} values for {a_rows} rows", ascales.len(), azps.len()));
     }
     let per_row = ascales.len() != 1;
-    // mul[r * n + j] = a_scale of row r of A * b_scale[j] (one row when A has one scale)
-    let mul: Vec<f32> = ascales.iter().flat_map(|&s| (0..n).map(move |j| s * bscale[if bscale.len() == 1 { 0 } else { j }])).collect();
+    // b_scale per column (one value repeated when B has one scale)
+    let bs: Vec<f32> = (0..n).map(|j| bscale[if bscale.len() == 1 { 0 } else { j }]).collect();
     let bz: Vec<i32> = (0..n).map(|j| bzp[if bzp.len() == 1 { 0 } else { j }]).collect();
     #[cfg(target_arch = "aarch64")]
-    if super::qgemm_neon::available() && aq.iter().all(|&v| (0..=255).contains(&v)) {   // u8 activations
+    if super::qgemm_neon::available() && aq.all_u8() {   // u8 activations
         use super::qgemm_neon as q;
         // B as i8 (u8 weights shifted by 128, their zero points too), packed once per initializer
         let b_u8 = matches!(b.data, Data::U8(_) | Data::Packed(_, true));
@@ -202,31 +213,42 @@ fn qgemm(a: &Tensor, aq: &[i32], azps: &[i32], ascales: &[f32], b: &Tensor, bzp:
                 super::par::for_ranges(m, (1 << 14) / k.max(1) + 1, &|i0, i1| {
                     for i in i0..i1 {
                         let (row, mut sum) = (unsafe { std::slice::from_raw_parts_mut(ap.0.add(i * kp), k) }, 0i32);
-                        for (d, &v) in row.iter_mut().zip(&aq[pa * m * k + i * k..pa * m * k + (i + 1) * k]) {
-                            *d = (v - 128) as i8;
-                            sum += *d as i32;
+                        let base = pa * m * k + i * k;
+                        match aq {
+                            AInts::U8(v) => for (d, &x) in row.iter_mut().zip(&v[base..base + k]) { *d = (x ^ 0x80) as i8; sum += *d as i32; },
+                            AInts::I32(v) => for (d, &x) in row.iter_mut().zip(&v[base..base + k]) { *d = (x - 128) as i8; sum += *d as i32; },
                         }
                         unsafe { *rp.0.add(i) = sum };
                     }
                 });
             }
+            let ai = if q::wants_interleaved(m) { q::interleave(&a8, m, kp) } else { Vec::new() };
             let o = &mut out[bi * m * n..(bi + 1) * m * n];
-            let (a8, rowsum, p, bz8, mul, za8) = (&a8, &rowsum, &p, &bz8, &mul, &za8);
+            let (a8, ai, rowsum, p, bz8, bs, za8) = (&a8, &ai, &rowsum, &p, &bz8, &bs, &za8);
             super::par::for_column_chunks_k(o, m, n, k, |j0, j1, o| {
                 let w = j1 - j0;
-                let mut d = vec![0i32; m * w];
-                unsafe { q::dots(a8, m, p, j0, j1, &mut d) };
+                // the dot sums of this chunk, in a buffer each thread keeps (every value is written by dots_pre)
+                thread_local! { static D: std::cell::RefCell<Vec<i32>> = const { std::cell::RefCell::new(Vec::new()) }; }
+                D.with(|d| {
+                let mut d = d.borrow_mut();
+                if d.len() < m * w { d.resize(m * w, 0); }
+                let d = &mut d[..m * w];
+                unsafe { q::dots_pre(a8, ai, m, p, j0, j1, d) };
+                // row by row over plain slices (vectorised): the same integer as sum((a - azp) * (b - bzp)), times
+                // a_scale * b_scale computed as before, then the bias
+                let (bz, cs, bsc) = (&bz8[j0..j1], &p.colsum[j0..j1], &bs[j0..j1]);
                 for i in 0..m {
+                    let r = if per_row { pa * m + i } else { 0 };
+                    let (za, rs, sa) = (za8[r], rowsum[i], ascales[r]);
+                    let kz = (k as i32) * za;
+                    let (dr, orow) = (&d[i * w..(i + 1) * w], &mut o[i * w..(i + 1) * w]);
                     for jj in 0..w {
-                        let j = j0 + jj;
-                        // the same integer as sum((a - azp) * (b - bzp))
-                        let r = if per_row { pa * m + i } else { 0 };
-                        let v = d[i * w + jj] - bz8[j] * rowsum[i] - za8[r] * p.colsum[j] + (k as i32) * za8[r] * bz8[j];
-                        let mut y = v as f32 * mul[r * n + j];
-                        if let Some(bv) = bias { y += bv[j]; }
-                        o[i * w + jj] = y;
+                        let v = dr[jj] - bz[jj] * rs - za * cs[jj] + kz * bz[jj];
+                        orow[jj] = v as f32 * (sa * bsc[jj]);
                     }
+                    if let Some(bv) = bias { for (y, &b) in orow.iter_mut().zip(&bv[j0..j1]) { *y += b; } }
                 }
+                });
             });
         }
         let mut shape = batch;
@@ -234,12 +256,14 @@ fn qgemm(a: &Tensor, aq: &[i32], azps: &[i32], ascales: &[f32], b: &Tensor, bzp:
         shape.push(n);
         return Ok(vec![Tensor::f32(shape, out)]);
     }
+    // mul[r * n + j] = a_scale of row r of A * b_scale[j] (one row when A has one scale)
+    let mul: Vec<f32> = ascales.iter().flat_map(|&s| bs.iter().map(move |&b| s * b)).collect();
     let bq = ints(b)?;
     for (bi, (&pa, &pb)) in ia.iter().zip(&ib).enumerate() {
         // a' = a - a_zp (exact, small), row sums for the B zero-point term.
         // 16-bit operands (a - azp and b fit; products are summed in i32: exact), so the loop below becomes
         // widening multiply-accumulates
-        let ap: Vec<i16> = aq[pa * m * k..(pa + 1) * m * k].iter().enumerate().map(|(t, &v)| (v - azps[if per_row { pa * m + t / k } else { 0 }]) as i16).collect();
+        let ap: Vec<i16> = (pa * m * k..(pa + 1) * m * k).enumerate().map(|(t, i)| (aq.at(i) - azps[if per_row { pa * m + t / k } else { 0 }]) as i16).collect();
         let yb: Vec<i16> = bq[pb * k * n..(pb + 1) * k * n].iter().map(|&v| v as i16).collect();
         let yb = &yb[..];
         let o = &mut out[bi * m * n..(bi + 1) * m * n];
@@ -373,20 +397,12 @@ pub fn dynamic_quantize_matmul(node: &super::model::Node, ins: &[Option<&Tensor>
     }
     let x = a.as_f32()?;
     let (q, scales, zps) = quantize_positions(a, x, positions(node, a));
-    let mut aq = vec![0i32; q.len()];
-    {
-        let p = &super::par::SendPtr(aq.as_mut_ptr());
-        super::par::for_ranges(q.len(), 1 << 14, &|lo, hi| {
-            let o = unsafe { std::slice::from_raw_parts_mut(p.0.add(lo), hi - lo) };
-            for (d, &v) in o.iter_mut().zip(&q[lo..hi]) { *d = v as i32; }
-        });
-    }
     let zps: Vec<i32> = zps.into_iter().map(|v| v as i32).collect();
     let b = ins[1].ok_or("missing B")?;
     let bs = ins[2].ok_or("missing b_scale")?.as_f32()?;
     let bz = opt_ints(ins.get(3).copied().flatten())?;
     let bias = ins.get(4).copied().flatten().map(|t| t.as_f32()).transpose()?;
-    qgemm(a, &aq, &zps, &scales, b, &bz, bs, bias)
+    qgemm(a, AInts::U8(&q), &zps, &scales, b, &bz, bs, bias)
 }
 
 /// com.microsoft.MatMulIntegerToFloat: A, B, a_scale, b_scale, a_zp?, b_zp?, bias?
@@ -400,7 +416,7 @@ pub fn matmul_integer_to_float(ins: &[Option<&Tensor>]) -> R {
     let az = if az.len() == 1 && asc.len() > 1 { vec![az[0]; asc.len()] } else { az };
     let bz = opt_ints(ins.get(5).copied().flatten())?;
     let bias = ins.get(6).copied().flatten().map(|t| t.as_f32()).transpose()?;
-    qgemm(a, &aq, &az, asc, b, &bz, bs, bias)
+    qgemm(a, AInts::I32(&aq), &az, asc, b, &bz, bs, bias)
 }
 
 /// MatMulInteger (ONNX): A (u8/i8) x B (u8/i8) -> int32, sum over k of (a - a_zp) * (b - b_zp); a_zero_point

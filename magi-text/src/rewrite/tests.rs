@@ -727,64 +727,12 @@ fn bans_the_model_misread() {
 /// Outputs of the Android app's Java on the same lines (tools/android/Parity.java).
 #[test]
 fn java_parity() {
-    let terms = |t: Vec<Term>| {
-        let t: Vec<String> = t
-            .iter()
-            .map(|t| format!("{}={}", t.source, t.target))
-            .collect();
-        t.join("|")
-    };
     let (mut n, mut bad) = (0, vec![]);
     for line in include_str!("java_parity.tsv").lines() {
         let c: Vec<&str> = line.split('\t').collect();
-        let got = match c[0] {
-            "phr" => ja_input(c[1]),
-            "spell" => ne_spelling(c[1]),
-            "punct" => ne_punctuation(c[1]),
-            "nenum" => ne_numbers(c[1]),
-            "nereq" => ne_input(c[1]),
-            "viin" => vi_input(c[1]),
-            "call" => {
-                let (call, rest) = ne_call(c[1]);
-                format!("{call}|{rest}")
-            }
-            "last" => ne_without_last(c[1]),
-            "quote" => ne_quotes(c[1]),
-            "phrne" => ja_input_ne(c[1]),
-            // all of JaNumberPhrases.forNepali, as the translator calls it (Parity kind phrne)
-            "whone" => subject::who(&bans::ne(&ja_input_ne(c[1]))),
-            "withback" => subject::with_back(c[1]),
-            "phrvi" => ja_input_vi(c[1]),
-            "whovi" => subject::who(&bans::vi(&ja_input_vi(c[1]))),
-            "back" => subject::without_back(c[1]),
-            "subj" => {
-                let turns: Vec<_> = c[3..c.len() - 1]
-                    .as_chunks::<2>()
-                    .0
-                    .iter()
-                    .map(|p| (p[0], p[1]))
-                    .collect();
-                subject::add(c[1], Some(c[2]).filter(|q| !q.is_empty()), &turns)
-            }
-            "usual" => crate::phrases::phrase_key(c[1]),
-            "count" => counting::to_ne(c[1]).unwrap_or("-".to_string()),
-            "neg" => crate::neg_request::repair(c[1], c[2]).unwrap_or("-".to_string()),
-            "hint" => terms(hints::everyday(
-                c[1],
-                c[2],
-                c[3],
-                names::add(c[1], c[2], c[3], hints::fixed(c[1], c[2], c[3], vec![])),
-            )),
-            // with fixed_terms_own.tsv
-            "own" => {
-                let t = hints::fixed(c[1], c[2], c[3], vec![]);
-                let t = hints::own(c[1], c[2], c[3], t);
-                let t = names::add(c[1], c[2], c[3], t);
-                terms(hints::everyday(c[1], c[2], c[3], t))
-            }
-            "declines" => crate::prep::declines(c[1]),
-            k => panic!("unknown kind {k}"),
-        };
+        // the fields between the kind and the Java's output
+        let got = crate::parity::run(c[0], &c[1..c.len() - 1])
+            .unwrap_or_else(|| panic!("unknown kind {}", c[0]));
         if got != c[c.len() - 1] {
             bad.push(format!("{line}\n  rust: {got}"));
         }

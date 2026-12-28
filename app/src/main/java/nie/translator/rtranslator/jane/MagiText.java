@@ -1,0 +1,70 @@
+package nie.translator.rtranslator.jane;
+
+/**
+ * Settings rustText / rustTextCompare (trials, off): the rules of this package through the shared Rust crate magi-text (the
+ * Windows version's rules, one copy for both apps), one function at a time by its Parity kind (tools/Parity.java).
+ * compare: the Java's output is used, the Rust's computed beside it and a difference reported (kind only, no text);
+ * on: the Rust's output is used, the Java's when Rust has none. A switched-off rule (a jane.* property set to false)
+ * always runs in Java: the Rust has no such switches.
+ */
+public final class MagiText {
+    public static final int OFF = 0, COMPARE = 1, ON = 2;
+    private static volatile int mode = OFF;
+    /** a difference in compare mode: (kind, the input) for the caller's log; null: not reported */
+    public static volatile java.util.function.BiConsumer<String, String> onDiff;
+    private static volatile boolean loaded;
+
+    private MagiText() {}
+
+    interface Rule { String run(); }
+
+    /** Sets the mode (OFF, COMPARE, ON), after the jane.* properties: any rule switched off keeps everything in Java. */
+    public static void configure(int m) {
+        boolean allOn = true;
+        for (String k : System.getProperties().stringPropertyNames())
+            if (k.startsWith("jane.") && "false".equals(System.getProperty(k))) allOn = false;
+        if (m != OFF && allOn && !loaded) {
+            try {
+                System.loadLibrary("rtranslator_native");
+                loaded = true;
+            } catch (Throwable e) {
+                loaded = false;
+            }
+        }
+        mode = allOn && loaded ? m : OFF;
+    }
+
+    public static int mode() { return mode; }
+
+    private static native String nativeRun(String kind, String[] fields);
+
+    /** the Rust's output, null when it has none or fails */
+    private static String rust(String kind, String... fields) {
+        for (String f : fields) if (f == null) return null;
+        try {
+            return nativeRun(kind, fields);
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    /** `jv`'s output, or the Rust's for kind `kind` with `fields`, by the mode */
+    static String pick(String kind, Rule jv, String... fields) {
+        int m = mode;
+        if (m == OFF) return jv.run();
+        String r = rust(kind, fields);
+        if (m == ON && r != null) return r;
+        String j = jv.run();
+        if (m == COMPARE && !java.util.Objects.equals(j, r)) {
+            java.util.function.BiConsumer<String, String> d = onDiff;
+            if (d != null) d.accept(kind, fields.length > 0 ? fields[0] : "");
+        }
+        return j;
+    }
+
+    /** {@link #pick} for a rule whose "no result" is null in Java and "-" in Parity */
+    static String pickOrNull(String kind, Rule jv, String... fields) {
+        String s = pick(kind, () -> { String v = jv.run(); return v == null ? "-" : v; }, fields);
+        return "-".equals(s) ? null : s;
+    }
+}
