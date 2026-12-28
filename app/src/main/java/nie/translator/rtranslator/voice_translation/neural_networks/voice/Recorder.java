@@ -687,6 +687,7 @@ public class Recorder {
         commands.clear();
         running = true;
         closeRustMic();
+        if (stereo && RustMic.enabled(global)) Log.i("rust_mic", "not used: two microphones are read (micBeamform or tvSkip)");
         if (!stereo && RustMic.enabled(global)) rustMic = RustMic.open(global, sampleRate);
         if (rustMic == null) try {
             mAudioRecord.startRecording();
