@@ -521,7 +521,7 @@
     <string name="preference_title_plamo_busy_no_examples">Skip examples when busy (trial)</string>
     <string name="preference_description_plamo_busy_no_examples">With 2 or more sentences waiting, or 10 s waited, a sentence is translated without phrase-book examples too (a shorter prompt, sooner)</string>
     <string name="preference_title_voice_queue_drop_stale">Skip translations that came too late (trial)</string>
-    <string name="preference_description_voice_queue_drop_stale">In the voice modes, a sentence that waited over 60 s with 3 or more behind it is not translated, so the talk catches up. It stays on the screen with a mark. Sentences that may tell an amount, a medicine or a “not” are always translated. Never the text screen</string>
+    <string name="preference_description_voice_queue_drop_stale">In the voice modes, a sentence that waited over 45 s with 3 or more behind it (or 20 s with 5 or more) is not translated, so the talk catches up. It stays on the screen with a mark. Sentences that may tell an amount, a medicine, a “not” or an emergency are always translated. Never the text screen, nor what was said with the screen off</string>
     <string name="speech_not_heard">About %1$d s of speech could not be recognized: too much was waiting</string>
     <string name="voice_queue_dropped">Not translated: too busy</string>
     <string name="preference_title_plamo_one_example">One phrase-book example (trial)</string>
@@ -535,7 +535,7 @@
     <string name="preference_title_cap_whole_now">A whole sentence at the length cap goes at once (trial)</string>
     <string name="preference_description_cap_whole_now">With the switch above: a last sentence said to its end is translated now and does not wait for the next part</string>
     <string name="preference_title_speculate_asr">Listen ahead (trial)</string>
-    <string name="preference_description_speculate_asr">After 0.3 s without voice, recognition starts without waiting for the end of speech (about 1 s sooner). Needs \"Japanese first\" above</string>
+    <string name="preference_description_speculate_asr">After 0.3 s without voice, recognition starts without waiting for the end of speech (about 1 s sooner). It rests by itself during a long talk, when translations wait and with the screen off. Needs \"Japanese first\" above</string>
     <string name="preference_title_end_at_sentence">Start translating at the end of a sentence (trial)</string>
     <string name="preference_description_end_at_sentence">Automatic microphone, Japanese: when what was said is a whole sentence (…ました, …ですか), the translation starts without the usual wait. Unfinished sentences are waited for as before. Works with \"Listen ahead\"</string>
     <string name="preference_title_speculate_stability_log">Log listen-ahead stability</string>

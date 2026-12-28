@@ -220,6 +220,10 @@ public class PhraseSplitTest {
             yes(!PhraseSplit.askNepaliWhenShort(11, -0.12), "a longer part: as before");
             yes(!PhraseSplit.askNepaliWhenShort(4, -0.03), "clear Japanese is taken at once");
             yes(!PhraseSplit.askNepaliWhenShort(-1, -0.12), "unknown reads: as before");
+            yes(PhraseSplit.askNepaliAtStart(true, 18_516, 110), "18.5 s with Japanese all through: the Nepali model hears the start first");
+            yes(!PhraseSplit.askNepaliAtStart(true, 18_516, 9), "a short Japanese answer and a long rest: all of it is heard");
+            yes(!PhraseSplit.askNepaliAtStart(false, 29_000, 0), "nothing sure in Japanese: all of it is heard");
+            yes(!PhraseSplit.askNepaliAtStart(true, 7_764, 60), "a short part: all of it is heard");
             yes(!PhraseSplit.skipWhisperAfterEmpty(1, 0.77, 3), "magi.398: はい with more speech reads still given to Whisper");
             yes(!PhraseSplit.skipWhisperAfterEmpty(1, 0.77, -1), "magi.398: speech reads unknown: as before");
             yes(!PhraseSplit.skipWhisperAfterEmpty(5, 0.50), "magi.271: 5 voiced reads given to Whisper");

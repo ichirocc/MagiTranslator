@@ -331,6 +331,16 @@ Android のビルドも実機表示もこの作業では行っていない。詳
 | H5 | speechTimeout | 任意：既定の1300ミリ秒（`Recorder.DEFAULT_SPEECH_TIMEOUT_MILLIS`）から700ミリ秒に下げて試す | timeline |
 | H6 | speculateStabilityLog | H1 と同じ条件で、speculateAsr と一緒にオンにして10〜20分使う（parakeetFirstDual もオン）。途中で少し間を置いて話し続ける場面を含める | `speculate: stability:` の hit=0 の行の half・lead_ms・after_voice_ms（読み方は §126）。話している途中に文を出す価値があるかの判断材料 |
 
+### 長く続く話の詰まり（magi.602 の実機の記録、2026-12-29）を実機で見ること
+テレビやポッドキャストを自動マイクで 10 分流し、途中で画面を消す。設定は `speculateAsr`・`speakerSplit`・`voiceQueueDropStale` がオン。
+| # | 見ること | 見るログ |
+|---|---|---|
+| Q1 | 話が 10 秒を超える・訳が 2 文より多く待つ・画面が消えると先読みが止まり、短いやりとりでは動く | `speculate: stopped: long talk / translations wait / screen off`、`goes on` |
+| Q2 | 話している間の訳の速さ（前は画面オンで 1 語 104〜147 ms、画面オフで 269〜789 ms） | `plamo_call` の genMs ÷ generated |
+| Q3 | 待ちが増え続けない（前は 42 文・696 秒） | `queue: translation waited`・`behind` |
+| Q4 | 話す人ごとの切り分けが軽い形になる（前は 29 秒の音に 6〜13.7 秒）。混んでいない会話では今までどおり | `speaker_split: … pauses only` |
+| Q5 | 長い日本語で、ネパール語のモデルが最初の 8 秒だけを聞く | `parakeet_ne: … nothing in the start of a long Japanese part` |
+
 ### magi.423 を実機で最初に見ること（§136）
 | # | 見ること | 見るログ |
 |---|---|---|
