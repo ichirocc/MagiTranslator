@@ -125,6 +125,25 @@ impl KvCache {
     pub fn with_width(n_cells: usize, n_layer: usize, width: usize) -> KvCache {
         KvCache { cells: vec![None; n_cells], k: vec![vec![0; n_cells * width]; n_layer], v: vec![vec![0; n_cells * width]; n_layer], width }
     }
+    /// Writes one layer's key and value of `cell` (width values each, f32 -> f16 as forward_head stores them). The key
+    /// is the one after its norm and RoPE, as forward_head writes it.
+    pub fn put(&mut self, layer: usize, cell: usize, k: &[f32], v: &[f32]) {
+        let w = self.width;
+        for i in 0..w {
+            self.k[layer][cell * w + i] = f32_to_f16(k[i]);
+            self.v[layer][cell * w + i] = f32_to_f16(v[i]);
+        }
+    }
+
+    /// one layer's key and value of `cell`, as f32
+    pub fn get(&self, layer: usize, cell: usize) -> (Vec<f32>, Vec<f32>) {
+        let w = self.width;
+        ((0..w).map(|i| f16_to_f32(self.k[layer][cell * w + i])).collect(), (0..w).map(|i| f16_to_f32(self.v[layer][cell * w + i])).collect())
+    }
+
+    pub fn n_layer(&self) -> usize { self.k.len() }
+    pub fn width(&self) -> usize { self.width }
+
     /// get_n_kv: min(size, max(256, pad256(used_max_p1))).
     pub fn n_kv(&self) -> usize {
         let used = self.cells.iter().rposition(|c| c.is_some()).map_or(0, |i| i + 1);
