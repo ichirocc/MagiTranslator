@@ -11,6 +11,7 @@ public class JaCareAsrFixTest {
 
     public static void main(String[] args) {
         newYorkIsBathing();
+        decimalsHeardAsTen();
         // magi.344: the context rules (setting jaTransferContext)
         eq("12", String.valueOf(JaCareAsrFix.contextRuleCount()));
         sameSoundByWhatWasSaidBefore();
@@ -454,5 +455,16 @@ public class JaCareAsrFixTest {
         eq("老犬の世話をしています。", JaCareAsrFix.fixWithContext("老犬の世話をしています。", "犬を飼っています。"));
         eq("移植の手術を受けました。", JaCareAsrFix.fixWithContext("移植の手術を受けました。", "肝臓が悪くなりました。"));
         eq("また施設のお祭りに行きます。", JaCareAsrFix.fixWithContext("また施設のお祭りに行きます。", "また来ます。"));
+    }
+
+    /** 12-28 (magi.581 log): 1てん9億円 is 1.9億円; a count (2てん3回) stays */
+    static void decimalsHeardAsTen() {
+        eq("売上は1.9億円でした。", JaCareAsrFix.fix("売上は1てん9億円でした。"));
+        eq("体温は36.5度です。", JaCareAsrFix.fix("体温は36てん5度です。"));
+        eq("血糖値は5.6です。", JaCareAsrFix.fix("血糖値は5てん6です。"));
+        eq("1.5時間かかりました。", JaCareAsrFix.fix("1てん5時間かかりました。"));
+        eq("0.5ミリグラム飲みます。", JaCareAsrFix.fix("0てん5ミリグラム飲みます。"));
+        for (String t : new String[]{"一年に2てん3回やってます。", "2てん3人来ます。", "2てん3日休みます。", "2てん3か月です。", "10てんのうち7てん取りました。", "3てんほど足りません。"})
+            eq(t, JaCareAsrFix.fix(t));
     }
 }
