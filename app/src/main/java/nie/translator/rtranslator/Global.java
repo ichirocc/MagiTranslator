@@ -1459,6 +1459,7 @@ public class Global extends Application {
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
+        nie.translator.rtranslator.tools.CpuSplit.trimMemory();
         //phones with 12 GB or more (Pixel 10 Pro XL: 16 GB) keep the models when the app merely goes to the
         //background (level 40: the model was released and reloaded after a moment in another app); they release
         //only at TRIM_MEMORY_COMPLETE or on onLowMemory, when the system is really short of memory

@@ -8,6 +8,12 @@
 // their literals keep the source's digits and their index loops the source's order.
 #![allow(clippy::excessive_precision, clippy::needless_range_loop, clippy::too_many_arguments, clippy::type_complexity)]
 
+pub mod keep_alloc;
+pub mod boost;
+/// Large blocks stay with the library between the steps of a model (keep_alloc).
+#[global_allocator]
+pub static MEMORY: keep_alloc::KeepAlloc = keep_alloc::KeepAlloc::new();
+
 pub mod cache_container;
 pub mod proto;
 pub mod sentencepiece;
