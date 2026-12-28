@@ -1482,6 +1482,7 @@ public class Global extends Application {
         Recognizer rec = speechRecognizer;
         new Thread(() -> {
             boolean t = tr != null && tr.releaseIdleModel();
+            nie.translator.rtranslator.tools.CpuSplit.trimMemory();   //what the model just freed is kept until it is given back
             boolean r = rec != null && rec.releaseIdleNeModel();
             android.util.Log.i("memory", reason + ": translation model released=" + t + ", Nepali Whisper release queued=" + r);
         }, "releaseIdleModels").start();
