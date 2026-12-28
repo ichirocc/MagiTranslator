@@ -18,6 +18,7 @@
 //!   Every text heard is shown in exactly one row. None is dropped.
 
 pub mod run;
+pub mod shadow;
 
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::Arc;
