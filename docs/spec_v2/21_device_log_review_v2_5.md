@@ -3191,3 +3191,10 @@ PR #142（HintWords）を机上で検証し、確かめられた6件を直した
 - 何を：`AsrDeviceLog` が、Parakeet（日本語・日本語の二重・ネパール語）と VietASR の聞き取り 1 回ごとに `asr_device` の行を出す。engine、enc_ms、ms、audio_ms、screen（on/off）、charging（1/0）、cpus_allowed（/proc/self/status の Cpus_allowed_list）、native（`CpuSplit.describe()` のスレッドとコア）。
 - なぜ：Rust の worker は大きいコアに固定しようとする（`onnx/pool.rs`）。でも、Android がプロセスを置く cpuset に大きいコアが無いと、固定は効かない。画面オフ・電池のときに小さいコアへ回されて遅くなるかを、アプリのログで確かめる。
 - 書き起こした文は入れない。動きは変えない。実機は未確認。
+
+## §294 計算の置き場を使い回す、翻訳の一時停止を短くする（magi.578、PR 363）
+- 置き場：`keep_alloc.rs` が 32 KB〜32 MB の置き場を、合計 96 MB まで返さずに使い回す。Pixel 10 では、新しい置き場への書き込みが、使い回す置き場の約 15 倍遅かった。スイッチはなく、常に働く。`Global.onTrimMemory` で全部返す。
+- Pixel 10（充電なし、前面ではない状態）で、10 秒の声の encoder が 4 スレッドで 2270 → 1493 ms。出力は同じ。前面での前後は未測定。
+- 一時停止：試しの `coordinator`（既定オフ）は、576・577 で 1 文の訳を Pixel で約 2.5 → 約 6.4 秒に延ばしていた。止める時間を 1 文で合計 0.5 秒までにし、直前の聞き取りが 0.5 秒より長い端末では止めない。Pixel での確かめは順番待ち。
+- `boost.rs` は測定用で、アプリからは呼ばない。
+- 承認：利用者のカード「main に入れる」（Rust 書き直しスレッド、12-28 17:52）。

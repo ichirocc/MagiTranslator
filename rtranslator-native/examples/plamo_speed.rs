@@ -25,6 +25,7 @@ fn turn(src: &str, dst: &str) -> String {
 }
 
 fn main() {
+    if std::env::var_os("NO_KEEP").is_some() { rtranslator_native::MEMORY.set_on(false); }   // memory taken from the system each time
     let a: Vec<String> = std::env::args().collect();
     let nth: usize = a.get(2).map_or(4, |s| s.parse().unwrap());
     let turns: usize = a.get(3).map_or(6, |s| s.parse().unwrap());
