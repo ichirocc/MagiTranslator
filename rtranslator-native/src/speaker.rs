@@ -4,7 +4,8 @@
 //!
 //! The voice model is CAM++ (3D-Speaker, iic/speech_campplus_sv_zh_en_16k-common_advanced, Apache-2.0): a vector of 192
 //! numbers for a stretch of sound, near to each other for the same voice. The vectors live only while one recording is
-//! looked at: nothing about a voice is kept, compared with an earlier recording or given a name.
+//! looked at: nothing about a voice is kept, compared with an earlier recording or given a name. (`voice` gives the
+//! vector of one sound to the app's VoicePeople, setting speakerColors, which holds it for one conversation.)
 //!
 //! 1. The speech is parted at its pauses (0.16 s and longer), where a turn is mostly taken. A part that goes on for
 //!    long is also parted where its voice changes: the voice of every 1.5 s, twice a second, and a place where the

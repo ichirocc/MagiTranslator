@@ -326,7 +326,29 @@
     <string name="preference_title_viet_asr_v3">Use Vietnamese model v3</string>
     <string name="preference_description_viet_asr_v3">Vietnamese is heard by v3, trained further on everyday talk too. Off: v2, from the next utterance on (no download)</string>
     <string name="title_speaker_split">Voices of a conversation</string>
-    <string name="description_speaker_split">CAM++, a public model that compares voices (3D-Speaker, Apache-2.0). Used only with the setting "Split the talk by speaker": it finds where another person begins to speak in one recording. Voices are not stored and do not leave the phone.</string>
+    <string name="description_speaker_split">CAM++, a public model that compares voices (3D-Speaker, Apache-2.0). Used only with the settings "Split the talk by speaker" and "A colour for each speaker": it finds where another person begins to speak, and whose voice it is. Voices are not stored and do not leave the phone.</string>
+    <string name="preference_title_speaker_colors">A colour for each speaker (trial)</string>
+    <string name="preference_description_speaker_colors">Tells people apart by voice and gives up to four a colour and a number. The first two have the "Speaker colours". Short answers and voices that cannot be told are grey. Similar voices can be mixed up. Voices are held in memory only and forgotten when the conversation is closed. Needs "Voices of a conversation" from the model manager</string>
+    <string name="preference_title_speaker_color_3">Colour of the third speaker</string>
+    <string name="preference_title_speaker_color_4">Colour of the fourth speaker</string>
+    <string-array name="speaker_color_entries">
+        <item>Automatic</item>
+        <item>Tangerine</item>
+        <item>Sky</item>
+        <item>Cherry</item>
+        <item>Leaf</item>
+        <item>Mint</item>
+        <item>Grape</item>
+    </string-array>
+    <string-array name="speaker_color_values" translatable="false">
+        <item>auto</item>
+        <item>tangerine</item>
+        <item>sky</item>
+        <item>cherry</item>
+        <item>leaf</item>
+        <item>mint</item>
+        <item>grape</item>
+    </string-array>
     <string name="preference_title_speaker_split">Split the talk by speaker (trial)</string>
     <string name="preference_description_speaker_split">Automatic microphone: when the next person answers at once, their words are written and translated apart. People speaking at the same time and answers under 1.5 seconds are not split. Needs "Voices of a conversation" from the model manager. Voices are not stored</string>
     <string name="preference_title_viet_asr">Hear Vietnamese with the new model</string>

@@ -1,7 +1,7 @@
 //! JNI of the voice comparison (src/speaker.rs) for SpeakerSplit: one call per recording.
 
 use jni::objects::{JBooleanArray, JClass, JFloatArray, JString};
-use jni::sys::{jintArray, jlong};
+use jni::sys::{jfloatArray, jintArray, jlong};
 use jni::JNIEnv;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
@@ -34,6 +34,24 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
             out.into_raw()
         }
         Ok(Err(e)) => { crate::log::info("speaker_split", &format!("native cuts: {e}")); null }
+        Err(_) => null,
+    }
+}
+
+/// the voice in the sound (Speaker::voice), or null on an error
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_SpeakerSplit_nativeVoice<'l>(env: JNIEnv<'l>, _: JClass, handle: jlong, pcm: JFloatArray<'l>) -> jfloatArray {
+    let null = std::ptr::null_mut();
+    let Ok(s) = crate::handles::get_shared::<Speaker>(handle) else { return null };
+    let mut a = vec![0f32; env.get_array_length(&pcm).unwrap_or(0) as usize];
+    if env.get_float_array_region(&pcm, 0, &mut a).is_err() { return null; }
+    match catch_unwind(AssertUnwindSafe(|| s.voice(&a))) {
+        Ok(Ok(v)) => {
+            let Ok(out) = env.new_float_array(v.len() as i32) else { return null };
+            if env.set_float_array_region(&out, 0, &v).is_err() { return null; }
+            out.into_raw()
+        }
+        Ok(Err(e)) => { crate::log::info("speaker_split", &format!("native voice: {e}")); null }
         Err(_) => null,
     }
 }

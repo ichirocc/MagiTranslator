@@ -289,7 +289,20 @@
     <string name="preference_title_viet_asr_v3">ベトナム語のモデル v3 を使う</string>
     <string name="preference_description_viet_asr_v3">日常の会話でも追加で学習した v3 で聞きます。切ると v2 に戻ります（次の発話から。ダウンロードは要りません）</string>
     <string name="title_speaker_split">会話の声の聞き分け</string>
-    <string name="description_speaker_split">声を比べる公開モデルCAM++（3D-Speaker、Apache-2.0）。設定の「話す人ごとに分ける」を入れたときだけ使い、1つの録音の中で、別の人が話し始めた所を見つけます。声の特徴は保存せず、スマホの外にも出しません。</string>
+    <string name="description_speaker_split">声を比べる公開モデルCAM++（3D-Speaker、Apache-2.0）。設定の「話す人ごとに分ける」か「話す人ごとに色を付ける」を入れたときだけ使い、別の人が話し始めた所や、だれの声かを見分けます。声の特徴は保存せず、スマホの外にも出しません。</string>
+    <string name="preference_title_speaker_colors">話す人ごとに色を付ける（お試し）</string>
+    <string name="preference_description_speaker_colors">声で人を見分け、4人まで色と番号を付けます。1人目と2人目は「ふたりの色」です。短い返事や、だれの声か分からないときは灰色になります。声が似ていると間違えることがあります。声の特徴はメモリの中だけに置き、会話の画面を閉じると消します。モデル管理の「会話の声の聞き分け」のダウンロードが必要です</string>
+    <string name="preference_title_speaker_color_3">3人目の色</string>
+    <string name="preference_title_speaker_color_4">4人目の色</string>
+    <string-array name="speaker_color_entries">
+        <item>自動</item>
+        <item>みかん</item>
+        <item>そら</item>
+        <item>さくら</item>
+        <item>わかば</item>
+        <item>ミント</item>
+        <item>ぶどう</item>
+    </string-array>
     <string name="preference_title_speaker_split">話す人ごとに分ける（お試し）</string>
     <string name="preference_description_speaker_split">自動マイクで、次の人がすぐに話し始めたとき、言葉と訳を人ごとに分けます。同時に話した声と、1.5秒より短い返事は分けられません。モデル管理の「会話の声の聞き分け」のダウンロードが必要です。声の特徴は保存しません</string>
     <string name="preference_title_viet_asr">ベトナム語を新しいモデルで聞く</string>
