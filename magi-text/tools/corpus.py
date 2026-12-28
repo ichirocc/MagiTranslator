@@ -43,14 +43,14 @@ def lines(text):
     if re.search("[ぁ-んァ-ヶ一-龥]", text):
         yield from (f"{kind}\t{text}" for kind in JA)
         yield f"context\t{text}\t{EARLIER}"
-        yield f"own\t{text}\tja\tne"
-        yield f"own\t{text}\tja\tvi"
+        yield f"own\tja\tne\t{text}"
+        yield f"own\tja\tvi\t{text}"
     elif re.search("[\u0900-\u097f]", text):
         yield from (f"{kind}\t{text}" for kind in NE)
-        yield f"own\t{text}\tne\tja"
+        yield f"own\tne\tja\t{text}"
     elif re.search("[ăâđêôơưĂÂĐÊÔƠƯ\u1ea0-\u1ef9áàéèíìóòúùýãõũĩ]", text):
         yield f"viin\t{text}"
-        yield f"own\t{text}\tvi\tja"
+        yield f"own\tvi\tja\t{text}"
 
 
 with open(sys.argv[1], "w", encoding="utf-8") as out:
