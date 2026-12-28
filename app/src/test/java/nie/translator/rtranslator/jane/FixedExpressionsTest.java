@@ -887,6 +887,39 @@ public class FixedExpressionsTest {
     }
 
     /** What staff report in Nepali and Vietnamese: the dose, the fall, the blood pressure, the throat (2026-12-28) */
+    /** magi.597: the wrong dose given, one medicine for another, whose operation it is (public model, 2026-12-29) */
+    private static void wrongDose() {
+        for (String[] p : new String[][]{
+                {"एउटा दिनुपर्नेमा दुईवटा औषधि दिएँ।", "औषधि १ चक्की दिनुपर्ने थियो, तर २ चक्की दिएँ।"},
+                {"एउटा मात्र दिनुपर्ने औषधि दुईवटा दिएँ।", "औषधि १ चक्की मात्र दिनुपर्ने थियो, तर २ चक्की दिएँ।"},
+                {"एउटा खानुपर्नेमा दुईवटा औषधि खानुभयो।", "औषधि १ चक्की खानुपर्ने थियो, तर २ चक्की खानुभयो।"},
+                {"औषधि दुईवटा दिएँ, एउटा मात्र दिनुपर्थ्यो।", "औषधि १ चक्की मात्र दिनुपर्ने थियो, तर २ चक्की दिएँ।"},
+                {"एउटा औषधि दिनुपर्छ।"},
+                {"औषधि दुईवटा दिएँ।"},
+                {"खाना खानुपर्नेमा सुत्नुभयो।"}})
+            eq(SourceWords.neInput(p[0]), p[p.length - 1], "wrong dose " + p[0]);
+        for (String[] p : new String[][]{
+                {"Đáng lẽ cho 5 ml mà tôi cho 10 ml.", "Phải cho 5 ml nhưng tôi đã cho 10 ml."},
+                {"Đáng lẽ cho thuốc sáng mà tôi cho nhầm thuốc tối.", "Phải cho thuốc buổi sáng nhưng tôi đã cho nhầm thuốc buổi tối."},
+                {"Lẽ ra phải tiêm 10 đơn vị nhưng tôi lại tiêm 20 đơn vị.", "Phải tiêm 10 đơn vị nhưng tôi đã tiêm 20 đơn vị."},
+                {"Bà uống thuốc sáng nay chưa?", "Bà đã uống thuốc sáng nay chưa?"},
+                {"Đáng lẽ không cho uống mà tôi cho uống."},
+                {"Phòng thuốc tối quá."}})
+            eq(ViNormalizer.forViJa(p[0]), p[p.length - 1], "wrong dose " + p[0]);
+        for (String[] p : new String[][]{
+                {"5ミリのところ、10ミリ飲ませてしまいました。", "5ミリ飲ませるはずでしたが、10ミリ飲ませてしまいました。"},
+                {"10単位のところ、間違えて20単位打ってしまいました。", "10単位注射するはずでしたが、間違えて20単位注射してしまいました。"},
+                {"朝の薬と夜の薬を間違えて飲ませてしまいました。", "朝の薬と夜の薬を逆に飲ませてしまいました。"},
+                {"朝の薬と夜の薬を間違えて渡してしまいました。", "朝の薬と夜の薬を、間違えて渡してしまいました。"},
+                {"薬を間違えて飲ませてしまいました。", "間違った薬を飲ませてしまいました。"},
+                {"明日は手術なので、田中さんに水を飲ませないでください。", "明日は田中さんの手術なので、田中さんに水を飲ませないでください。"},
+                {"明日は検査なので、佐藤さんは朝から禁食にしてください。", "明日は佐藤さんの検査なので、朝から佐藤さんに何も食べさせないでください。"},
+                {"明日は検査なので、田中さんに仕事を頼んでください。"},
+                {"私は明日は手術なので、田中さんに水を飲ませないでください。"},
+                {"痛いところ、2錠飲ませました。"}})
+            eq(SourceWords.ja(p[0]), p[p.length - 1], "wrong dose " + p[0]);
+    }
+
     private static void staffReports() {
         for (String[] p : new String[][]{
                 {"औषधि दिन बाँकी छ।", "औषधि अझै खुवाएको छैन।"},
@@ -940,7 +973,7 @@ public class FixedExpressionsTest {
                 {"田中さんを禁食にしてください。", "田中さんに何も食べさせないでください。"},
                 {"夕食後は禁食にして、水だけ飲ませてください。", "夕食後は利用者さんに何も食べさせないで、水だけ飲ませてください。"},
                 {"今日は禁食にしておいてください。", "今日は利用者さんに何も食べさせないでください。"},
-                {"明日は検査なので、佐藤さんは朝から禁食にしてください。", "明日は検査なので、朝から佐藤さんに何も食べさせないでください。"},
+                {"明日は検査なので、佐藤さんは朝から禁食にしてください。", "明日は佐藤さんの検査なので、朝から佐藤さんに何も食べさせないでください。"},
                 {"禁食にしないでください。"},
                 {"田中さんは禁食です。"},
                 {"禁食を守ってください。"},
@@ -2373,6 +2406,7 @@ public class FixedExpressionsTest {
         whoWasFoundDown();
         emergenciesUnnamed();
         staffReports();
+        wrongDose();
         fasting();
         notToLeaveTheRoom();
         bansMisread();
