@@ -519,6 +519,8 @@ final class SourceWords {
     private static final Object[][] VI = {
             // Cho bà uống thuốc sau khi ăn: what to do; read as "gave her the medicine" (public model, 2026-12-29)
             {words("(?<=^|[.!?\\n]\\s?)cho ((?:ông cụ|bà cụ|ông|bà|cụ|bệnh nhân|người bệnh) (?:uống|ăn|nằm|ngồi|nghỉ|thở|súc miệng)" + W + ")(?![^.!?\\n]*(?<!\\p{L})(?:đã|rồi|chưa|xong|hết|được|với|mà|thì|nên|là|vừa|mới|(?:sáng|trưa|chiều|tối) nay|hôm qua|hồi|lúc nãy)" + W + ")(?=[^.!?\\n]*(?:[.!\\n]|$))"), "hãy cho $1"},
+            // Cho bà ăn từ từ kẻo sặc: lest she choke; read as "slowly, so that she chokes", Khóa xe lăn lại kẻo trượt as "the wheelchair may slip" (public model, 2026-12-29)
+            {words("(?<!(?:cẩn thận|coi chừng),? )(?<!\\p{L})kẻo (?:lại )?(?:((?:ông cụ|bà cụ|ông|bà|cụ|bệnh nhân|người bệnh) )(?:lại )?)?(?:bị )?(sặc|nghẹn|hóc|trượt)" + CLOSE), "để $1không bị $2"},
             // Có được cho uống thuốc này không?: may I give it; read as "may I take it"
             {words(OPEN + "có được cho (?:người bệnh |bệnh nhân )?(uống (?:thuốc|viên)(?: [^.!?\\n]{0,30})?) không(?=(?: ạ)?\\?)"), "cho người bệnh $1 được không"},
             {words(OPEN + "((?:bây giờ |giờ )?)cho (uống (?:thuốc|viên)(?: [^.!?\\n]{0,30})?) được (?:không|chưa)(?=(?: ạ)?\\?)"), "$1cho người bệnh $2 được không"},
