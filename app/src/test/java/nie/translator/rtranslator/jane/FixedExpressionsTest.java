@@ -886,6 +886,48 @@ public class FixedExpressionsTest {
             eq(hints(p[0], p[1], p[2]), p[3], "emergency hint " + p[2]);
     }
 
+    /** What staff report in Nepali and Vietnamese: the dose, the fall, the blood pressure, the throat (2026-12-28) */
+    private static void staffReports() {
+        for (String[] p : new String[][]{
+                {"औषधि दिन बाँकी छ।", "औषधि अझै खुवाएको छैन।"},
+                {"बेलुकाको औषधि खान बाँकी छ।", "बेलुकाको औषधि अझै खानुभएको छैन।"},
+                {"इन्सुलिन १० युनिट दिनुपर्नेमा २० युनिट दिएँ।", "इन्सुलिन १० युनिट दिनुपर्ने थियो, तर २० युनिट दिएँ।"},
+                {"पानी बाक्लो नबनाई दिएँछु।", "बाक्लो नबनाई पानी दिएँछु।"},
+                {"अक्सिजन ८८ मा झर्यो।", "अक्सिजन ८८ सम्म घट्यो।"},
+                {"मैले औषधि खान बाँकी छ।"},
+                {"औषधि दुई दिनको बाँकी छ।"},
+                {"भाडा दिन बाँकी छ।"},
+                {"पात झर्यो।"},
+                {"पानी बाक्लो बनाएर दिनुहोस्।"}})
+            eq(SourceWords.neInput(p[0]), p[p.length - 1], "staff report " + p[0]);
+        for (String[] p : new String[][]{
+                {"Huyết áp của ông tụt xuống 80 trên 50.", "Huyết áp của ông giảm còn 80/50."},
+                {"Huyết áp tụt xuống 90/60.", "Huyết áp giảm còn 90/60."},
+                {"Huyết áp giảm xuống chín mươi trên sáu mươi.", "Huyết áp giảm còn 90/60."},
+                {"Đụng vào là bà kêu đau.", "Khi chạm vào thì bà nói là bị đau."},
+                {"Chạm vào chân là ông kêu đau.", "Khi chạm vào chân thì ông nói là bị đau."},
+                {"Bà kêu đau đầu dữ dội.", "Bà nói là bị đau đầu dữ dội."},
+                {"Sợ là ông nuốt mất răng giả rồi.", "Có lẽ ông đã nuốt răng giả rồi."},
+                {"Sợ là bà ngã rồi.", "Có lẽ bà đã ngã rồi."},
+                {"Tay phải của ông không cử động được.", "Tay phải của ông ấy không cử động được."},
+                {"Tay phải của ông có cử động được không?"},
+                {"Sợ là bà sẽ ngã."},
+                {"Bà kêu tôi lại.", "Bà gọi tôi lại."},
+                {"Ông xuống 80 cân rồi.", "Ông xuống 80 kg rồi."},
+                {"Đừng chạm vào ông."},
+                {"Tay phải của ông ấy không cử động được."}})
+            eq(ViNormalizer.forViJa(p[0]), p[p.length - 1], "staff report " + p[0]);
+        for (String[] p : new String[][]{
+                {"ne", "लडेको कसैले देखेन।", "लडेको=転んだところ"}, {"ne", "दुई जना झगडा गरेर लडेको कसैले देखेन।", ""},
+                {"ne", "फेरि लड्न सक्नुहुन्छ।", "लड्न सक्नुहुन्छ=転ぶかもしれません"}, {"ne", "उहाँलाई एक्लै नछोड्नुहोस्, फेरि लड्न सक्नुहुन्छ।", "लड्न सक्नुहुन्छ=転ぶかもしれません"},
+                {"ne", "उहाँ रोगसँग लड्न सक्नुहुन्छ।", ""}, {"ne", "उहाँ लड्न सक्नुहुन्छ।", "लड्न=転ぶ"},
+                {"ne", "भोलि अपरेशन छ।", "अपरेशन=手術"}, {"ne", "उहाँले नक्कली दाँत निल्नुभयो होला।", "निल्नुभयो=飲み込んだ"},
+                {"ne", "उहाँले औषधि निल्नुभयो।", ""}, {"ne", "बेडको रेलिङ राख्न बिर्सिएँ।", "रेलिङ राख्न=柵を上げるの"},
+                {"vi", "Bà bị xương cá mắc ở cổ.", "mắc ở cổ=のどに詰まる"}, {"vi", "Bà bị đau ở cổ.", ""},
+                {"vi", "Bà đang ở dưới sàn.", "ở dưới sàn=床の上にいる"}, {"vi", "Thuốc rơi ở dưới sàn.", ""}})
+            eq(hints(p[0], "ja", p[1]), p[2], "staff report, hint " + p[1]);
+    }
+
     /** 十分ずつ in Vietnamese ("evenly", "bit by bit"); 十分間に合う is not ten minutes (KanjiNumber) */
     private static void juppun() {
         for (String[] p : new String[][]{
@@ -1740,7 +1782,7 @@ public class FixedExpressionsTest {
             {"vi", "Bà mắc bệnh gì?", "Bà mắc bệnh gì?"}, {"vi", "Thuốc này mắc quá.", "Thuốc này đắt quá."}, {"vi", "Bà đi mô rứa?", "Bà đi đâu thế?"},
             {"vi", "Cái ni là cái chi?", "Cái này là cái gì?"}, {"vi", "Chi phí bao nhiêu?", "Chi phí bao nhiêu?"}, {"vi", "Tay chi dưới bị yếu.", "Tay chi dưới bị yếu."},
             {"vi", "Bể bơi mở cửa.", "Bể bơi mở cửa."}, {"vi", "Ly bể rồi.", "Ly vỡ rồi."}, {"vi", "Bể nước đầy rồi.", "Bể nước đầy rồi."},
-            {"vi", "Kêu y tá đi.", "Gọi y tá đi."}, {"vi", "Bà kêu đau.", "Bà kêu đau."}, {"vi", "Chuông kêu rồi.", "Chuông kêu rồi."},
+            {"vi", "Kêu y tá đi.", "Gọi y tá đi."}, {"vi", "Bà kêu đau.", "Bà nói là bị đau."}, {"vi", "Chuông kêu rồi.", "Chuông kêu rồi."},
             {"vi", "Thiệt hông?", "Thật không?"}, {"vi", "Bà bị thiệt hại.", "Bà bị thiệt hại."}, {"vi", "Tôi kiếm tiền.", "Tôi kiếm tiền."},
             {"vi", "Kiếm giúp tôi cái kính.", "Tìm giúp tôi cái kính."}, {"vi", "Chừng nào bà về?", "Khi nào bà về?"}, {"vi", "Đội nón vô.", "Đội mũ vào."},
             {"vi", "Đội nón lá.", "Đội nón lá."}, {"vi", "Nhà cầu ở đâu?", "Nhà vệ sinh ở đâu?"}, {"vi", "Xíu nữa tôi qua.", "Lát nữa tôi qua."},
@@ -2303,6 +2345,7 @@ public class FixedExpressionsTest {
         whoMayActAlone();
         whoWasFoundDown();
         emergenciesUnnamed();
+        staffReports();
         notToLeaveTheRoom();
         bansMisread();
         datesAndSymptoms();
