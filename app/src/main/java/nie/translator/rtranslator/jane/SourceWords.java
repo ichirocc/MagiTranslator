@@ -39,6 +39,13 @@ final class SourceWords {
             {Patterns.of("(さん|さま|様|くん|君|ちゃん)は(" + NO_OTHER + "{0,16}?)" + FAST), "$1には$2何も食べさせないで"},
             {Patterns.of("(さん|さま|様|くん|君|ちゃん)[をも]、?((?!、)" + NO_OTHER + "{0,12}?)" + FAST), "$1に$2何も食べさせないで"},
             {Patterns.of("(?<!自分[はもで]?|私[はもをで]?|僕[はもを]?)" + FAST), "利用者さんに何も食べさせないで"},
+            // 禁食にしないでください: "do not fast" in Vietnamese, said to the one who hears it (public model, 2026-12-29)
+            {Patterns.of("(さん|さま|様|くん|君|ちゃん)[をは]、?(?:禁食|絶食)にしないで(?=ください|下さい|ね|[。！!]|$)"), "$1に、いつもどおり食事を出して"},
+            {Patterns.of(NOBODY + "(?:禁食|絶食)にしないで(?=ください|下さい|ね|[。！!]|$)"), "利用者さんに、いつもどおり食事を出して"},
+            // まだ息をしていますか: "are you still breathing"; 意識はありますか: "is he unconscious" in Nepali, the answer turned around
+            {Patterns.of(NOBODY + "(まだ)?、?(?:息|呼吸)を?して(?:い)?(?=ます(?:[かよね。！!？?]|$)|る[？?])(?![^。！!？?]{0,8}と(?:言わ|いわ)れ)"), "利用者さんは$1息をしてい"},
+            {Patterns.of(NOBODY + "(まだ)?、?(?:息|呼吸)は?(?:ありますか|ある(?=[？?]))(?=[。？?]|$)"), "利用者さんは$1息をしていますか"},
+            {Patterns.of(NOBODY + "(まだ|今は)?、?意識[はが]?(?:ありますか|ある(?=[？?]))(?=[。？?]|$)"), "利用者さんは$1意識がありますか"},
             // 明日は手術なので、田中さんに水を飲ませないで: whose operation it is; read as "I have an operation tomorrow" in Vietnamese (public model, 2026-12-29)
             {Patterns.of(NOBODY + "((?:今日|明日|明後日|あさって|来週|これから|このあと)は、?)(?=(?:検査|手術|採血|血液検査|胃カメラ|内視鏡|内視鏡検査|大腸検査|健診|健康診断)(?:なので|ですので|だから|ですから|があるので|がありますので|があるから)、?[^。、！!？?]{0,10}?(?<![\\p{IsHan}\\p{IsKatakana}ー])((?:[\\p{IsHan}\\p{IsKatakana}ー]{1,8})(?:さん|さま|様|くん|君|ちゃん))に[^。！!？?]{0,20}(?:食べさせ|飲ませ)ない)"), "$1$2の"},
             // 5ミリのところ、10ミリ飲ませてしまいました: the wrong dose was given; read as "drank 10 ml to 5 ml" in Nepali
