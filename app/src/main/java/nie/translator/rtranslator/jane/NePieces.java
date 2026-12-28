@@ -37,6 +37,10 @@ public final class NePieces {
     /** The count that became days or times in the Japanese, or null. */
     static String lost(String ne, String ja) {
         if (ne == null || ja == null) return null;
+        return MagiText.pickOrNull("pieces", () -> lostJava(ne, ja), ne, ja);
+    }
+
+    private static String lostJava(String ne, String ja) {
         String src = Normalizer.normalize(ne, Normalizer.Form.NFC);
         Set<Integer> said = new HashSet<>();
         Matcher m = SAID.matcher(src);
@@ -113,7 +117,9 @@ public final class NePieces {
      * दिनुहोस्: "two days") goes next to it, and a count with no name of the thing (यो दुईवटा दिनुहोस्) gets सामान, "thing";
      * {@link #unnamed} takes that word out of the Japanese again.
      */
-    static String forModel(String ne) {
+    static String forModel(String ne) { return MagiText.pick("pieces_in", () -> forModelJava(ne), ne); }
+
+    private static String forModelJava(String ne) {
         String s = asDigits(ne);
         if (MEDICINE_SAID.matcher(s).find()) {
             s = replace(FAR_TWICE, s, m -> m.group(2) + m.group(1) + " " + tablets(m.group(3)) + m.group(4) + " " + m.group(5) + m.group(1) + " " + tablets(m.group(6)));
@@ -139,8 +145,10 @@ public final class NePieces {
     private static final Pattern THEN_THING = Patterns.of("(" + JA_COUNT + "(?:だけ)?)の?(?:品物|物)を");
 
     /** The Japanese without the 品物 that only {@link #forModel} said. */
-    static String unnamed(String ne, String ja) {
-        if (ne.contains("सामान") || !forModel(ne).contains("सामान")) return ja;
+    static String unnamed(String ne, String ja) { return MagiText.pick("pieces_out", () -> unnamedJava(ne, ja), ne, ja); }
+
+    private static String unnamedJava(String ne, String ja) {
+        if (ne.contains("सामान") || !forModelJava(ne).contains("सामान")) return ja;
         String s = THIS_THING.matcher(ja).replaceAll("$1れ");
         s = THING_THEN.matcher(s).replaceAll("");
         return THEN_THING.matcher(s).replaceAll("$1");

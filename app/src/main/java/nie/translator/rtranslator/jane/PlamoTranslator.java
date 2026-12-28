@@ -516,7 +516,7 @@ public final class PlamoTranslator {
     private static final java.util.regex.Pattern JA_REQUEST_END = Patterns.of("(ください|下さい|ましょう|ましょうか|なさい|しよう)[。！？!?]*$");
 
     static boolean firstPersonPastWithoutSubject(String ne) {
-        return ne != null && NE_FIRST_PERSON_PAST.matcher(ne).find() && !NE_SUBJECT.matcher(ne).find();
+        return ne != null && MagiText.test("first_past", () -> NE_FIRST_PERSON_PAST.matcher(ne).find() && !NE_SUBJECT.matcher(ne).find(), ne);
     }
 
     // a positive first person past (not बुझिनँ: わかりません is a right reading of "I did not understand")
@@ -525,8 +525,12 @@ public final class PlamoTranslator {
 
     /** The Japanese of a first person past report reads as a request, or (for a positive past) not as past. */
     static boolean tenseLost(String ne, String ja) {
+        return ja != null && MagiText.test("tense_lost", () -> tenseLostJava(ne, ja), ne, ja);
+    }
+
+    private static boolean tenseLostJava(String ne, String ja) {
         if (requestOrVolitional(ja)) return true;
-        return ja != null && NE_POSITIVE_PAST.matcher(ne).find() && !JA_PAST_END.matcher(ja.trim()).find();
+        return NE_POSITIVE_PAST.matcher(ne).find() && !JA_PAST_END.matcher(ja.trim()).find();
     }
 
     /**
@@ -608,6 +612,26 @@ public final class PlamoTranslator {
     /** the index of the conversation turn whose translation the output repeats for a different input, or null */
     static Integer copiedTurn(String input, String output, List<PlamoPrompt.Turn> conversation) {
         if (input == null || output == null || output.trim().length() < 5 || conversation == null) return null;   //short replies (はい。) repeat honestly
+        String at = MagiText.pickOrNull("copied", () -> {
+            Integer i = copiedTurnJava(input, output, conversation);
+            return i == null ? null : i.toString();
+        }, turnFields(input, output, conversation));
+        return at == null ? null : Integer.valueOf(at);
+    }
+
+    /** the input, the output, then the source and translation of each turn; an unfinished turn has neither */
+    private static String[] turnFields(String input, String output, List<PlamoPrompt.Turn> conversation) {
+        if (MagiText.mode() == MagiText.OFF) return new String[0];
+        List<String> f = new ArrayList<>(java.util.Arrays.asList(input, output));
+        for (PlamoPrompt.Turn t : conversation) {
+            boolean whole = t.source != null && t.translation != null;
+            f.add(whole ? t.source : "");
+            f.add(whole ? t.translation : "");
+        }
+        return f.toArray(new String[0]);
+    }
+
+    private static Integer copiedTurnJava(String input, String output, List<PlamoPrompt.Turn> conversation) {
         for (int i = conversation.size() - 1; i >= 0; i--) {
             PlamoPrompt.Turn t = conversation.get(i);
             if (t.translation == null || t.source == null) continue;
@@ -623,6 +647,10 @@ public final class PlamoTranslator {
         if (input == null || output == null || conversation == null || conversation.isEmpty()) return false;
         PlamoPrompt.Turn t = conversation.get(conversation.size() - 1);
         if (t.translation == null || t.source == null) return false;
+        return MagiText.test("copied_short", () -> repeatsJava(input, output, t), turnFields(input, output, List.of(t)));
+    }
+
+    private static boolean repeatsJava(String input, String output, PlamoPrompt.Turn t) {
         if (!output.trim().equals(t.translation.trim())) return false;
         if (letters(input) < 4) return false;
         return dice(input, t.source) < COPY_MAX_INPUT_OVERLAP;
@@ -896,6 +924,11 @@ public final class PlamoTranslator {
 
     /** magi.337: source and output in either direction ({@code jaSource}: Japanese to Nepali) */
     static boolean droppedSentence(String source, String output, boolean jaSource) {
+        if (source == null || output == null) return droppedJava(source, output, jaSource);
+        return MagiText.test("dropped", () -> droppedJava(source, output, jaSource), source, output, jaSource ? "ja" : "ne");
+    }
+
+    private static boolean droppedJava(String source, String output, boolean jaSource) {
         if (!jaSource) { int n = countIn(NE_SENTENCE, source); return n >= 2 && countIn(JA_SENTENCE, output) < n; }
         String ja = source, ne = output;
         int j = 0, n = 0;

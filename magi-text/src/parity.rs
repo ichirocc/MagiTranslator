@@ -1,9 +1,38 @@
 //! The rules by the kind names of `tools/Parity.java` (the Java of the phone app): one entry the app calls
 //! through JNI (rtranslator-native `jni_text.rs`), and the test that compares every kind with the Java's
 //! outputs (`rewrite/java_parity.tsv`). `a` holds the kind's fields after the kind, as in a parity line.
+use crate::check::jregex::nfc;
 use crate::given_phrases;
 use crate::glossary::Term;
+use crate::retry::{self, Person};
 use crate::rewrite::*;
+
+fn yes(b: bool) -> String {
+    if b { "1" } else { "" }.to_string()
+}
+
+/// The turns of a conversation: source, translation, source ...
+fn turns<'a>(a: &[&'a str]) -> Vec<(&'a str, &'a str)> {
+    a.as_chunks::<2>().0.iter().map(|p| (p[0], p[1])).collect()
+}
+
+/// A person by the name JaPerson.Person has.
+fn person(name: &str) -> Option<Person> {
+    match name {
+        "ME" => Some(Person::Me),
+        "YOU" => Some(Person::You),
+        "NOT_ME" => Some(Person::NotMe),
+        _ => None,
+    }
+}
+
+fn person_name(p: Person) -> &'static str {
+    match p {
+        Person::Me => "ME",
+        Person::You => "YOU",
+        Person::NotMe => "NOT_ME",
+    }
+}
 
 fn terms(t: Vec<Term>) -> String {
     let t: Vec<String> = t
@@ -91,13 +120,7 @@ pub fn run(kind: &str, a: &[&str]) -> Option<String> {
         "subj" => {
             // question, the other's last words (empty: none), then turns as pairs; a parity line ends with the
             // Java's output, which the caller has cut off
-            let turns: Vec<(&str, &str)> = a
-                .get(2..)?
-                .as_chunks::<2>()
-                .0
-                .iter()
-                .map(|p| (p[0], p[1]))
-                .collect();
+            let turns = turns(a.get(2..)?);
             subject::add(f(0)?, Some(f(1)?).filter(|q| !q.is_empty()), &turns)
         }
         "usual" => crate::phrases::phrase_key(f(0)?),
@@ -196,6 +219,25 @@ pub fn run(kind: &str, a: &[&str]) -> Option<String> {
         "dialect" => crate::prep::standard(f(0)?),
         // CareRegister.fix: the Japanese, the Nepali
         "care_ne" => crate::post::care_fix(f(0)?, f(1)?),
+        // JaPerson.of; contradicts: the person, the Nepali; withSubject: the person, the Japanese
+        "person" => retry::ja_person(f(0)?).map_or("-", person_name).to_string(),
+        "contradicts" => yes(retry::contradicts(person(f(0)?), f(1)?)),
+        "with_subject" => retry::with_subject(f(1)?, person(f(0)?)),
+        // PlamoTranslator: firstPersonPastWithoutSubject, tenseLost (the Nepali, the Japanese)
+        "first_past" => yes(retry::first_person_past_without_subject(f(0)?)),
+        "tense_lost" => yes(retry::tense_lost(f(0)?, f(1)?)),
+        // copiedTurn, repeatsLastShort: the input, the output, then turns as pairs
+        "copied" => {
+            let at = retry::copied_turn(f(0)?, f(1)?, &turns(a.get(2..)?));
+            at.map_or("-".to_string(), |i| i.to_string())
+        }
+        "copied_short" => yes(retry::repeats_last_short(f(0)?, f(1)?, &turns(a.get(2..)?))),
+        // droppedSentence: the source, the translation, the source's language
+        "dropped" => yes(retry::dropped_sentence(f(0)?, f(1)?, f(2)? == "ja")),
+        // NePieces.lost: the Nepali, the Japanese; forModel; unnamed: the Nepali, the Japanese
+        "pieces" => crate::check::pieces::lost(f(0)?, f(1)?).unwrap_or("-".to_string()),
+        "pieces_in" => ne_counts(&ne_pieces(&nfc(f(0)?))),
+        "pieces_out" => ja_unnamed(&ne_pieces(&nfc(f(0)?)), f(1)?),
         "deliberative" => crate::prep::deliberative(f(0)?),
         "not_without" => requests::not_without(f(0)?),
         // NumberRepair.repair: the Nepali, "1" for small numbers too, then the numbers lost and added
