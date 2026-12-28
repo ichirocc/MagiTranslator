@@ -10,9 +10,10 @@ import java.util.Locale;
 
 /**
  * Vietnamese speech recognition by VietASR (zzasdf/viet_iter3_pseudo_label on Hugging Face, Apache-2.0): a Zipformer
- * transducer of 68 million weights, trained further on medical talk (ColabMagi asr/vi_train.py) and run by the native code
- * (rtranslator-native src/zipformer.rs) from files/VietASR_v2/VietASR/. The publisher's own files, which the app downloaded
- * before, stay in files/VietASR/: used until the further trained model is there, and again with the setting vietAsrV2 off.
+ * transducer of 68 million weights, trained further on medical talk (v2) and YouTube talk with human subtitles too (v3,
+ * ColabMagi asr/vi_train.py) and run by the native code (rtranslator-native src/zipformer.rs) from files/VietASR_v3/VietASR/.
+ * v2 stays in files/VietASR_v2/VietASR/ (setting vietAsrV3 off), the publisher's own files in files/VietASR/: used until
+ * a further trained model is there, and again with the setting vietAsrV2 off.
  * Word errors on read speech, medical talk and dialects: 6 / 12 / 8%, before that training 8 / 14 / 10%, the built-in
  * Whisper 21 / 39 / 27%.
  *
@@ -42,12 +43,15 @@ public final class VietAsr {
     static final double TAKE_OVER_SURE = -0.2;
     /** setting (on by default): the further trained model is used; off: the publisher's own, on a phone that has it */
     public static final String KEY_V2 = "vietAsrV2";
+    /** setting (on by default): v3 (also trained on 9.7 h of YouTube talk with human subtitles, CC BY) rather than v2, on a
+     *  phone that has both. Videos not used in its training: words wrong 16.9 -> 15.5% (ColabMagi asr/web_vi.py confirm) */
+    public static final String KEY_V3 = "vietAsrV3";
     /** when the further trained model writes nothing, it is asked once more with this taken off the score of "nothing": it
      *  learned to stay silent on sounds without a voice and was then silent on some short replies too. 190 pieces of two
      *  words cut from read speech, nothing written: the earlier model 16, this one 42, asked again 17; 60 sounds without a
      *  voice that got a text: 41, 4 and 11. (Taken off for every part, the scores fall and Vietnamese is no longer told
      *  from Japanese by them.) */
-    private static final float V2_BLANK_LESS = 1.5f;
+    private static final float V2_BLANK_LESS = 1.5f;   //v3 too: measured with it (1 word, nothing written: v2 21, v3 23 of 77)
 
     static final class Result {
         final String text;
@@ -77,7 +81,8 @@ public final class VietAsr {
 
     /** the folder of the model in use */
     static File dir(Context c) {
-        return VietAsrFiles.choose(c.getFilesDir(), androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_V2, true));
+        android.content.SharedPreferences sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(c);
+        return VietAsrFiles.choose(c.getFilesDir(), sp.getBoolean(KEY_V2, true), sp.getBoolean(KEY_V3, true));
     }
 
     static boolean enabled(Context c) {
@@ -93,14 +98,14 @@ public final class VietAsr {
     static VietAsr load(Context c) {
         long t0 = System.currentTimeMillis(), h = 0;
         File from = dir(c);
-        boolean v2 = from.equals(VietAsrFiles.v2(c.getFilesDir()));
+        boolean v2 = VietAsrFiles.isTrained(c.getFilesDir(), from);
         try {
             if (nie.translator.rtranslator.tools.NativeLibs.isRust()) h = nativeLoad(from.getPath(), VietAsrFiles.PREFIX, v2 ? V2_BLANK_LESS : 0);
         } catch (UnsatisfiedLinkError e) {
             Log.w(TAG, "not in the native library");
         }
         if (h == 0) { Log.w(TAG, "not loaded"); return null; }
-        Log.i(TAG, "loaded " + (v2 ? "v2" : "v1") + " in " + (System.currentTimeMillis() - t0) + " ms");
+        Log.i(TAG, "loaded " + (from.equals(VietAsrFiles.v3(c.getFilesDir())) ? "v3" : v2 ? "v2" : "v1") + " in " + (System.currentTimeMillis() - t0) + " ms");
         return new VietAsr(h, from);
     }
 
