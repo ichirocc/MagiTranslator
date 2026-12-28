@@ -666,15 +666,11 @@ public class Recognizer extends NeuralNetworkApi {
         }
         if (polled != null && !polled.unvoiced && !polled.reportAsMulti) {   //magi.307
             long waited = SystemClock.elapsedRealtime() - polled.queuedAtMs;
-            boolean screenOff = false;   //magi.328
-            try {
-                android.os.PowerManager pm = (android.os.PowerManager) global.getSystemService(Context.POWER_SERVICE);
-                screenOff = pm != null && !pm.isInteractive();
-            } catch (Exception ignored) { }
-            boolean noVoice = PhraseSplit.automaticWithoutVoice(polled.data)
-                    || (screenOff && PhraseSplit.automaticFewVoiced(polled.data));   //magi.329
-            if (PhraseSplit.skipWithoutVoice(noVoice, (dataToRecognize.size() + handedIn.get()), waited, screenOff)) {
-                android.util.Log.i("result", "no voiced speech " + (screenOff ? "with the screen off" : "while busy") + ": not transcribed (" + (dataToRecognize.size() + handedIn.get()) + " behind, waited " + waited + " ms)");
+            //the screen being off no longer drops a part (user 12-28: quiet and whispered speech is translated then too):
+            //a whisper has no voiced reads at all
+            boolean noVoice = PhraseSplit.automaticWithoutVoice(polled.data);
+            if (PhraseSplit.skipWithoutVoice(noVoice, (dataToRecognize.size() + handedIn.get()), waited)) {
+                android.util.Log.i("result", "no voiced speech while busy: not transcribed (" + (dataToRecognize.size() + handedIn.get()) + " behind, waited " + waited + " ms)");
                 polled.unvoiced = true;   //answered with nothing just below, as a part the recorder marked
             }
         }
