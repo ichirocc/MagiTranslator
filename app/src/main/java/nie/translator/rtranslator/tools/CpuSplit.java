@@ -29,6 +29,11 @@ public final class CpuSplit {
     private static volatile boolean limited = false;
     public static boolean budget() { return budget; }
 
+    /** trial, off by default: hearing gets more cores than a translation running at once, and up to four jobs share
+     *  the cores (several people talking) instead of two (rtranslator-native onnx::pool, coordinator) */
+    public static final String KEY_COORDINATOR = "coordinator";
+    private static android.os.PowerManager.OnThermalStatusChangedListener heatListener;
+
     private static volatile boolean on = false;
 
     private CpuSplit() {}
@@ -41,10 +46,13 @@ public final class CpuSplit {
         apply(p.getBoolean(KEY, false));
         setBudget(p.getBoolean(KEY_BUDGET, false));
         configure(p);
+        coordinate(context.getApplicationContext(), p.getBoolean(KEY_COORDINATOR, false));
         if (listener == null) {
+            final Context app = context.getApplicationContext();
             listener = (prefs, key) -> {
                 if (KEY.equals(key)) apply(prefs.getBoolean(KEY, false));
                 else if (KEY_BUDGET.equals(key)) setBudget(prefs.getBoolean(KEY_BUDGET, false));
+                else if (KEY_COORDINATOR.equals(key)) coordinate(app, prefs.getBoolean(KEY_COORDINATOR, false));
                 else if (KEY_THREADS.equals(key) || KEY_CORES.equals(key) || KEY_SMALL_M.equals(key) || KEY_ADAPTIVE.equals(key)) configure(prefs);
             };
             p.registerOnSharedPreferenceChangeListener(listener);
@@ -59,6 +67,29 @@ public final class CpuSplit {
             Log.i("cpu_split", on ? "two lanes, cores shared: on" : "off");
         } catch (UnsatisfiedLinkError e) {
             Log.w("cpu_split", "not in this native library");
+        }
+    }
+
+    /** the coordinator on or off; while on it is told how hot the phone is (work that can wait is put off then) */
+    private static synchronized void coordinate(Context app, boolean on) {
+        if (!NativeLibs.isRust()) return;
+        try {
+            nativeHearingFirst(on);
+            android.os.PowerManager pm = (android.os.PowerManager) app.getSystemService(Context.POWER_SERVICE);
+            if (on && heatListener == null && pm != null) {
+                heatListener = status -> {
+                    nativeHeat(status);
+                    Log.i("cpu_split", "coordinator: thermal status " + status);
+                };
+                pm.addThermalStatusListener(heatListener);   //called at once with the present status
+            } else if (!on && heatListener != null && pm != null) {
+                pm.removeThermalStatusListener(heatListener);
+                heatListener = null;
+                nativeHeat(0);
+            }
+            Log.i("cpu_split", "coordinator (hearing first): " + (on ? "on" : "off"));
+        } catch (UnsatisfiedLinkError e) {
+            Log.w("cpu_split", "coordinator not in this native library");
         }
     }
 
@@ -147,5 +178,7 @@ public final class CpuSplit {
 
     private static native void nativeSet(boolean on);
     private static native void nativeConfigure(int threads, int cores, int smallMThreads, boolean adaptiveShare);
+    private static native void nativeHearingFirst(boolean on);
+    private static native void nativeHeat(int thermalStatus);
     private static native String nativeDescribe();
 }

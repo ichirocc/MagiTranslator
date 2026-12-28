@@ -86,6 +86,7 @@ pub fn adaptive_share() -> bool { ADAPTIVE.load(Ordering::Acquire) }
 /// on every core for a third caller (several people talking: a recognition, a translation and a second hearing).
 static HEARING_FIRST: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 pub fn set_hearing_first(on: bool) { HEARING_FIRST.store(on, Ordering::Release); }
+pub fn hearing_first() -> bool { HEARING_FIRST.load(Ordering::Acquire) }
 
 /// What the jobs of a thread are for, the most urgent first.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
