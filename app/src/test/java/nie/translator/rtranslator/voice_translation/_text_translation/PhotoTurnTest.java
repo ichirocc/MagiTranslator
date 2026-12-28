@@ -20,6 +20,12 @@ public class PhotoTurnTest {
         return l;
     }
 
+    private static List<double[]> ways(double... degrees) {
+        List<double[]> l = new ArrayList<>();
+        for (double d : degrees) l.add(new double[]{d, 300});
+        return l;
+    }
+
     public static void main(String[] args) {
         List<PhotoFix.Char> good = read("面会時間は午後2時から", 0.9f);
         eq(PhotoTurn.others(Arrays.asList(0f, 1.5f, -2f), good).toString(), "[]", "a photo that reads well is read once");
@@ -41,6 +47,19 @@ public class PhotoTurnTest {
         eq(PhotoTurn.settled(Arrays.asList(180f), good), false, "upside down lines are not settled, however sure");
         eq(PhotoTurn.score(good) > PhotoTurn.score(read("ミ公ロイ乙ムミ公ロイ乙", 0.4f)), true, "the surer reading wins");
         eq(PhotoTurn.score(read("ABCDEFGH", 0.99f)), 0.0, "only Japanese counts");
+        //a screen photographed on its side: the steps stopped with its lines running down
+        double side = PhotoTurn.way(ways(107, 105, 109, 104, 111, 12));
+        eq(side > 100 && side < 112, true, "the way of most lines");
+        eq(PhotoTurn.straight(107, 330), 223, "the rest of the turn is made up");
+        eq(PhotoTurn.straight(-107, 330), 77, "also the other way");
+        eq(PhotoTurn.straight(12, 330), -1, "a small slant is for PhotoLevel");
+        eq(Math.abs(PhotoTurn.way(ways(179, -179, 178, -178))) > 177, true, "upside down, on both sides of 180");
+        eq(PhotoTurn.way(ways(0, 90, 45, -60, 130)), 0.0, "lines going all ways");
+        eq(PhotoTurn.way(ways(107, 107)), 0.0, "two lines say too little");
+        eq(PhotoTurn.straighter(100, 92, 107), true, "level is taken when it reads nearly as well");
+        eq(PhotoTurn.straighter(100, 80, 107), false, "not when it reads worse");
+        eq(PhotoTurn.straighter(100, 100, 90), false, "vertical writing stays unless it reads better turned");
+        eq(PhotoTurn.straighter(100, 110, -90), true, "print on its side is turned");
         System.out.println(failed == 0 ? "ALL PASSED" : failed + " FAILED");
         if (failed > 0) System.exit(1);
     }

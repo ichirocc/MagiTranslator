@@ -44,6 +44,47 @@ final class PhotoTurn {
         return size.get(size.size() / 2);
     }
 
+    /** lines running this far (degrees) from level are not left so: PhotoLevel is for less */
+    static final double ASLANT = 20;
+    /** this near to 90 degrees the lines may be vertical writing that stands as it should */
+    private static final double UPRIGHT = 12;
+    private static final double TOGETHER = 15;
+
+    /**
+     * The way most lines run, in degrees clockwise from level (-180 to 180), or 0 when they have no common one. Lines
+     * on their side or upside down are read too, so a good score does not say that the page is upright.
+     *
+     * @param lines the way and the length of each line
+     */
+    static double way(List<double[]> lines) {
+        double all = 0, best = Double.MAX_VALUE, way = 0;
+        for (double[] l : lines) all += l[1];
+        if (lines.size() < 3 || all <= 0) return 0;
+        for (double[] a : lines) {   //the line nearest to all others: there is no median on a circle
+            double sum = 0;
+            for (double[] b : lines) sum += apart(a[0], b[0]) * b[1];
+            if (sum < best) { best = sum; way = a[0]; }
+        }
+        double with = 0;
+        for (double[] l : lines) if (apart(way, l[0]) <= TOGETHER) with += l[1];
+        return with >= all * 0.6 ? way : 0;
+    }
+
+    private static double apart(double a, double b) {
+        double d = Math.abs(a - b) % 360;
+        return d > 180 ? 360 - d : d;
+    }
+
+    /** The turn (degrees clockwise) that lays level lines running this way in a photo turned by {@code turn}, or -1: they are near enough. */
+    static int straight(double way, int turn) {
+        return Math.abs(way) < ASLANT ? -1 : Math.floorMod(turn - (int) Math.round(way), 360);
+    }
+
+    /** Whether the photo laid level by that turn is taken; it is easier to put in order, so it may read a little worse. */
+    static boolean straighter(double before, double after, double way) {
+        return after > 0 && after >= before * (Math.abs(Math.abs(way) - 90) <= UPRIGHT ? 1.02 : 0.9);
+    }
+
     /** The photo needs no other turn than this one. */
     static boolean settled(List<Float> lineAngles, List<PhotoFix.Char> chars) {
         return readsWell(chars) && slant(lineAngles) <= 45;

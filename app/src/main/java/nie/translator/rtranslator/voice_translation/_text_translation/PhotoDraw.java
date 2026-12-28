@@ -36,6 +36,8 @@ final class PhotoDraw {
         /** the corners of the line (clockwise from the start: start top, end top, end bottom, start bottom); a tilted line is covered and drawn along its slant */
         final float[] corners;
         final float wordHeight;
+        /** null: these words stay as they are, in a frame */
+        @Nullable
         final String translation;
         /** spots with the same column (not -1), such as the cells of one table column, get one size */
         final int column;
@@ -45,7 +47,7 @@ final class PhotoDraw {
         }
 
         /** @param corners as {@code PhotoMarks.Row.corners}; null: the upright {@code box} */
-        Spot(@NonNull RectF box, @Nullable float[] corners, float wordHeight, @NonNull String translation, int column) {
+        Spot(@NonNull RectF box, @Nullable float[] corners, float wordHeight, @Nullable String translation, int column) {
             this.box = box;
             this.corners = corners != null && corners.length == 8 ? corners : PhotoStrip.corners(box.left, box.top, box.right, box.bottom);
             this.wordHeight = wordHeight;
@@ -102,7 +104,7 @@ final class PhotoDraw {
         frame.setColor(CUT_FRAME);
         for (int i = 0; i < spots.size(); i++) {
             PhotoFit.Fit fit = fits[i];
-            if (fit.lines.isEmpty()) continue;
+            if (fit.lines.isEmpty() && !fit.cut) continue;
             canvas.save();
             if (fit.cut) {
                 //does not fit: the words stay as they are, only framed (a cut "do not ..." would read as "do ...")
@@ -136,7 +138,8 @@ final class PhotoDraw {
         Map<Integer, List<Integer>> columns = new HashMap<>();
         for (int i = 0; i < spots.size(); i++) {
             Spot s = spots.get(i);
-            if (s.column < 0) out[i] = PhotoFit.fit(s.translation, strips[i].w, strips[i].h, s.wordHeight, measure);
+            if (s.translation == null) out[i] = new PhotoFit.Fit(s.wordHeight, new ArrayList<>(), true);
+            else if (s.column < 0) out[i] = PhotoFit.fit(s.translation, strips[i].w, strips[i].h, s.wordHeight, measure);
             else columns.computeIfAbsent(s.column, k -> new ArrayList<>()).add(i);
         }
         for (List<Integer> column : columns.values()) {
