@@ -9,6 +9,8 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 javac -nowarn -encoding UTF-8 -d "$work" \
     $(find "$android/app/src/main/java/nie/translator/rtranslator/jane" -name '*.java') "$here/DumpRules.java"
-cp "$android/app/src/main/resources/jane/hint_words.tsv" "$android/app/src/main/resources/jane/ne_spelling.tsv" "$rules/"
+for table in hint_words ne_spelling asr_care_fix asr_care_context asr_context_fix care_frame_words; do
+    cp "$android/app/src/main/resources/jane/$table.tsv" "$rules/"
+done
 java -Dfile.encoding=UTF-8 -cp "$work:$android/app/src/main/resources" \
     nie.translator.rtranslator.jane.DumpRules "$rules" "$(git -C "$android" rev-parse --short=8 HEAD)"

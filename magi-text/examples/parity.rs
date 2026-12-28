@@ -1,0 +1,90 @@
+//! The Rust side of tools/Parity.java: the same lines, the same output format, one entry point per kind.
+//! `cargo run --release --example parity in.tsv out.tsv`; tools/parity.sh runs both sides and shows what differs.
+use magi_text::glossary::Term;
+use magi_text::rewrite::{bans, counting, hints, names, subject};
+use magi_text::rewrite::{ja_input, ja_input_ne, ja_input_vi, ne_call, ne_input, ne_numbers};
+use magi_text::rewrite::{ne_punctuation, ne_quotes, ne_spelling, ne_without_last, vi_input};
+
+/// a line that takes this long is told (on stderr): a sentence takes about 1 ms
+const SLOW_MS: u128 = 100;
+
+fn terms(t: &[Term]) -> String {
+    let t: Vec<String> = t
+        .iter()
+        .map(|t| format!("{}={}", t.source, t.target))
+        .collect();
+    t.join("|")
+}
+
+fn answer(c: &[&str]) -> Option<String> {
+    Some(match c[0] {
+        "phr" => ja_input(c[1]),
+        "spell" => ne_spelling(c[1]),
+        "punct" => ne_punctuation(c[1]),
+        "nenum" => ne_numbers(c[1]),
+        "nereq" => ne_input(c[1]),
+        "viin" => vi_input(c[1]),
+        "call" => {
+            let (call, rest) = ne_call(c[1]);
+            format!("{call}|{rest}")
+        }
+        "last" => ne_without_last(c[1]),
+        "quote" => ne_quotes(c[1]),
+        "phrne" => subject::who(&bans::ne(&ja_input_ne(c[1]))),
+        "phrvi" => subject::who(&bans::vi(&ja_input_vi(c[1]))),
+        "withback" => subject::with_back(c[1]),
+        "back" => subject::without_back(c[1]),
+        "usual" => magi_text::phrases::phrase_key(c[1]),
+        "count" => counting::to_ne(c[1]).unwrap_or("-".to_string()),
+        "neg" => magi_text::neg_request::repair(c[1], c[2]).unwrap_or("-".to_string()),
+        "heard" => magi_text::heard::remembered(c[1]),
+        "context" => magi_text::heard::by_context(c[1], c[2]),
+        "declines" => magi_text::prep::declines(c[1]).to_string(),
+        "own" => {
+            let t = hints::fixed(c[1], c[2], c[3], vec![]);
+            let t = hints::own(c[1], c[2], c[3], t);
+            let t = names::add(c[1], c[2], c[3], t);
+            terms(&hints::everyday(c[1], c[2], c[3], t))
+        }
+        _ => return None,
+    })
+}
+
+fn main() {
+    let a: Vec<String> = std::env::args().collect();
+    let text = std::fs::read_to_string(&a[1]).expect("the lines");
+    let lines: Vec<&str> = text.lines().filter(|l| !l.is_empty()).collect();
+    let workers = std::thread::available_parallelism().map_or(1, |n| n.get());
+    // small blocks, taken as a worker is free: the long lines stand together
+    let blocks: Vec<&[&str]> = lines.chunks(256).collect();
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let out: Vec<std::sync::OnceLock<String>> = blocks.iter().map(|_| Default::default()).collect();
+    std::thread::scope(|s| {
+        for _ in 0..workers {
+            s.spawn(|| {
+                while let Some(block) = {
+                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    blocks.get(i).map(|b| (i, b))
+                } {
+                    let (i, block) = block;
+                    let answered = block.iter().map(|l| {
+                        let c: Vec<&str> = l.split('\t').collect();
+                        let start = std::time::Instant::now();
+                        let line = format!("{l}\t{}\n", answer(&c).unwrap_or("?".to_string()));
+                        let ms = start.elapsed().as_millis();
+                        if ms >= SLOW_MS {
+                            eprintln!("{ms} ms\t{l}");
+                        }
+                        line
+                    });
+                    out[i].set(answered.collect()).expect("one worker a block");
+                }
+            });
+        }
+    });
+    let out: Vec<&str> = out
+        .iter()
+        .map(|b| b.get().expect("a block").as_str())
+        .collect();
+    std::fs::write(&a[2], out.concat()).expect("the answers");
+}

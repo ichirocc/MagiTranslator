@@ -2,10 +2,11 @@
 //! Windows version (MPtranslation core-rs): what is rewritten before and after the translation
 //! model, the glossary hints, the number and negation checks. They began as a copy of the app's
 //! Java (`app/src/main/java/nie/translator/rtranslator/jane`); `src/rules/*.tsv` are still written
-//! from it by `tools/android/sync_rules.sh` until the Java is gone. One rule, one place.
+//! from it by `tools/sync_rules.sh` until the Java is gone. One rule, one place.
 pub mod alternatives;
 pub mod check;
 pub mod glossary;
+pub mod heard;
 pub mod neg_request;
 pub mod phrases;
 pub mod post;

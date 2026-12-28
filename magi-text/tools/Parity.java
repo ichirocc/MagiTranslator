@@ -30,6 +30,8 @@ public final class Parity {
                 return JaSubject.add(c[1], c[2].isEmpty() ? null : c[2], turns);
             }
             case "usual": return PhraseBook.phraseKey(c[1]);
+            case "heard": return nie.translator.rtranslator.voice_translation.neural_networks.voice.JaCareAsrFix.fix(c[1]);
+            case "context": return nie.translator.rtranslator.voice_translation.neural_networks.voice.JaCareAsrFix.fixWithContext(c[1], c[2]);
             case "declines": return JaAnswer.declines(c[1]);
             case "count": return orDash(CountingNumbers.toNe(c[1]));
             case "neg": return orDash(NegRequest.repair(c[1], c[2]));
@@ -60,9 +62,8 @@ public final class Parity {
     private static String orDash(String s) { return s == null ? "-" : s; }
 
     public static void main(String[] a) throws Exception {
-        List<String> out = new ArrayList<>();
-        for (String l : new String(Files.readAllBytes(Paths.get(a[0])), StandardCharsets.UTF_8).split("\n"))
-            if (!l.isEmpty()) out.add(l + "\t" + run(l));
+        List<String> out = java.util.Arrays.stream(new String(Files.readAllBytes(Paths.get(a[0])), StandardCharsets.UTF_8).split("\n")).parallel()
+                .filter(l -> !l.isEmpty()).map(l -> l + "\t" + run(l)).collect(java.util.stream.Collectors.toList());
         Files.write(Paths.get(a[1]), out, StandardCharsets.UTF_8);
     }
 }

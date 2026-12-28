@@ -1,0 +1,57 @@
+"""The lines for tools/parity.sh: every Japanese, Nepali and Vietnamese text of the repository (the strings of the
+Java tests, the training and test sets, the rule tables), once for each entry point that takes such a text."""
+import glob
+import json
+import re
+import sys
+
+JA = ("phr", "phrne", "phrvi", "withback", "usual", "declines", "count", "heard")
+NE = ("nenum", "spell", "punct", "nereq", "call", "last", "quote")
+# what was said before, for the rules that need a word of it
+EARLIER = "ベッドから車椅子へ移乗します。食事の介助と、入浴と排泄の介助をします。体位交換の時間です。"
+
+
+def texts():
+    found = set()
+
+    def add(text):
+        for part in re.split(r"[\t\n]", text):
+            part = part.strip()
+            if 1 < len(part) < 400 and "\r" not in part and "\\" not in part:
+                found.add(part)
+
+    def walk(node):
+        if isinstance(node, str):
+            add(node)
+        elif isinstance(node, (dict, list)):
+            for n in node.values() if isinstance(node, dict) else node:
+                walk(n)
+
+    for path in glob.glob("app/src/test/java/**/*.java", recursive=True):
+        for m in re.finditer(r'"((?:[^"\\\n]|\\.)*)"', open(path, encoding="utf-8").read()):
+            add(m[1])
+    for path in glob.glob("tools/**/*.tsv", recursive=True) + glob.glob("app/src/main/resources/jane/*.tsv"):
+        add(open(path, encoding="utf-8", errors="ignore").read())
+    for path in glob.glob("tools/**/*.jsonl", recursive=True):
+        for line in open(path, encoding="utf-8"):
+            if line.strip():
+                walk(json.loads(line))
+    return sorted(found)
+
+
+def lines(text):
+    if re.search("[ぁ-んァ-ヶ一-龥]", text):
+        yield from (f"{kind}\t{text}" for kind in JA)
+        yield f"context\t{text}\t{EARLIER}"
+        yield f"own\t{text}\tja\tne"
+        yield f"own\t{text}\tja\tvi"
+    elif re.search("[\u0900-\u097f]", text):
+        yield from (f"{kind}\t{text}" for kind in NE)
+        yield f"own\t{text}\tne\tja"
+    elif re.search("[ăâđêôơưĂÂĐÊÔƠƯ\u1ea0-\u1ef9áàéèíìóòúùýãõũĩ]", text):
+        yield f"viin\t{text}"
+        yield f"own\t{text}\tvi\tja"
+
+
+with open(sys.argv[1], "w", encoding="utf-8") as out:
+    out.writelines(line + "\n" for text in texts() for line in lines(text))

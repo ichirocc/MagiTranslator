@@ -3128,3 +3128,4 @@ PR #142（HintWords）を机上で検証し、確かめられた6件を直した
 ## §284 まとめの版（magi.568）
 - 話す人ごとに分ける（`speakerSplit`、初めはオフ、PR 333）：1.5 秒の声を 0.5 秒ごとに比べ、似ている度が 0.4 未満の所で長い区切りを分けてから、今までのまとめ方にかける。測定と害は `docs/CONSULT.md` の 22。オフなら何も変わらない。
 - 未確認：実機の速さ（x86 で実時間の 0.05 → 0.27 倍）、本物の会話。
+- Rust 化の続き（Issue 338 の段 1・2、アプリの動きは変わらない）：`magi-text/src/heard.rs`（`JaCareAsrFix.fix`・`fixWithContext`・`CareFrameFix`。パソコン版の `terms/heard.rs` から）と、magi.566 の `NOT_IN_FRONT`・`LEFT_OUT`。`magi-text/tools/parity.sh` は、リポジトリの日本語・ネパール語・ベトナム語の文を全部（505,963 行）Java と Rust に通して比べる。違いは、わざと外してある `JaRequests.KIND` の 3 行だけ。Rust は 1 文 1 ミリ秒ほど（x86 の 1 コア）で、100 ミリ秒を超える文は無かった。
