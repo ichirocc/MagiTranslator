@@ -35,6 +35,16 @@ fn main() {
     println!("threads {nth} turns {turns}");
     println!("kind\tprompt_tok\treused\tgen_tok\tprompt_ms\tgen_ms\tprefill_tok_s\tdecode_tok_s");
     e.complete(0, "<|plamo:tag|>dataset<|plamo:msg|>translation", 1, &[], None, None);   // warm up the threads
+    if std::env::var_os("PLAMO_PROFILE").is_some() {
+        // where a cold prompt's time goes: the whole prompt read, one token written
+        let _ = rtranslator_native::plamo::model::profile_take();
+        let p = format!("<|plamo:tag|>dataset<|plamo:msg|>translation profile{hist}<|plamo:tag|>input<|plamo:key|>lang<|plamo:val|>ja<|plamo:msg|>{}<|plamo:tag|>output<|plamo:key|>lang<|plamo:val|>ne<|plamo:msg|>", SENTENCES[0]);
+        e.complete(0, &p, 1, &[], None, None);
+        let t = rtranslator_native::plamo::model::profile_take();
+        println!("prefill profile ({} tokens, {:.0} ms):", e.stats[0], e.stats[3] as f64 / 1000.0);
+        for (name, v) in rtranslator_native::plamo::model::PROFILE_PHASES.iter().zip(t) { println!("  {name:<16} {:7.1} ms", v * 1000.0); }
+        return;
+    }
     for (i, text) in SENTENCES.iter().enumerate() {
         for kind in ["cold", "warm"] {
             // cold: a different first line, so no common prefix with the cache
