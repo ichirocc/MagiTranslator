@@ -39,7 +39,7 @@ public final class MagiText {
     private static native String nativeRun(String kind, String[] fields);
 
     /** the dictionary {@code id} as the user changed it, whole; null: the built-in one. False: not one the Rust reads */
-    private static native boolean nativeTable(String id, String text);
+    static native boolean nativeTable(String id, String text);
 
     /** the dictionaries of the rules called here that the user can change in Settings; all are class-path resources */
     private static final DictOverlay.Dict[] TABLES = {DictOverlay.ASR_CARE_FIX, DictOverlay.NAME_KANJI, DictOverlay.PLACE_KANJI,

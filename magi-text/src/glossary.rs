@@ -52,11 +52,39 @@ pub fn without_note(target: &str) -> String {
 }
 
 #[derive(Clone, Debug)]
-struct Entry {
+pub(crate) struct Entry {
     source: String,
     target: String,
     key: Vec<char>,
     stem: bool,
+}
+
+impl Entry {
+    /// `stems`: a source ending in "~" is a verb stem
+    pub(crate) fn new(source: &str, target: &str, stems: bool) -> Entry {
+        let stem = source.strip_suffix('~').filter(|s| stems && !s.is_empty());
+        let source = stem.unwrap_or(source).to_string();
+        Entry {
+            key: source.chars().map(fold).collect(),
+            source,
+            target: target.to_string(),
+            stem: stem.is_some(),
+        }
+    }
+
+    pub(crate) fn term(&self) -> Term {
+        let (source, target) = (self.source.clone(), self.target.clone());
+        Term { source, target }
+    }
+
+    /// A stem gives the word as written (सर्कियो), like the Java original.
+    pub(crate) fn as_written(&self, word: &[char]) -> Term {
+        let mut term = self.term();
+        if self.stem {
+            term.source = word.iter().collect();
+        }
+        term
+    }
 }
 
 #[derive(Default, Clone)]
@@ -75,7 +103,7 @@ fn is_ne_letter(c: char) -> bool {
 fn is_ne_sign(c: char) -> bool {
     (0x093E..=0x094D).contains(&(c as u32))
 }
-fn is_compound_suffix(c: char) -> bool {
+pub(crate) fn is_compound_suffix(c: char) -> bool {
     "語人製産風式的".contains(c)
 }
 fn fold(c: char) -> char {
@@ -174,18 +202,15 @@ impl Glossary {
     }
 
     pub fn terms_ne_ja(&self, ne: &str) -> Vec<Term> {
-        let mut out = Vec::new();
-        let mut at = Vec::new();
-        if ne.is_empty() || (self.ne_ja.is_empty() && self.ne_ja_extra.is_empty()) {
-            return out;
-        }
         let orig: Vec<char> = ne.chars().collect();
-        let mut work: Vec<char> = orig.iter().map(|&c| fold(c)).collect();
+        let mut work = orig.clone();
+        let mut out = Vec::new();
         // The main lists first: a span they matched is not looked at again by the extra list.
         for list in [&self.ne_ja, &self.ne_ja_extra] {
-            match_ne(list, &orig, &mut work, &mut out, &mut at);
+            let found = spans_ne(list, &mut work).into_iter();
+            out.extend(found.map(|(p, end, i)| (p, list[i].as_written(&orig[p..end]))));
         }
-        limit(out, at)
+        limit(out)
     }
 
     fn sort_all(&mut self) {
@@ -201,6 +226,11 @@ impl Glossary {
     }
 }
 
+/// What 錠 counts tablets after
+pub(crate) fn numeral(c: char) -> bool {
+    c.is_ascii_digit() || ('０'..='９').contains(&c) || "一二三四五六七八九十半何数".contains(c)
+}
+
 /// 錠 as a counter ("2錠") names the tablets, but a one-character key would also hit
 /// 施錠 ("locking"), so it is only added when a numeral comes right before it.
 fn with_tablet_counter(mut terms: Vec<Term>, ja: &str, target: &str) -> Vec<Term> {
@@ -208,9 +238,6 @@ fn with_tablet_counter(mut terms: Vec<Term>, ja: &str, target: &str) -> Vec<Term
         return terms;
     }
     let cs: Vec<char> = ja.chars().collect();
-    let numeral = |c: char| {
-        c.is_ascii_digit() || ('０'..='９').contains(&c) || "一二三四五六七八九十半何数".contains(c)
-    };
     if cs.windows(2).any(|w| numeral(w[0]) && w[1] == '錠') {
         terms.push(Term {
             source: "錠".to_string(),
@@ -258,16 +285,24 @@ fn inside_compound_only(k: &[char], ja: &[char], work: &[char]) -> bool {
 /// `not_before`: a term is not taken in front of such a character (ネパール in ネパール語); in Vietnamese 長野県 is the
 /// hint of 長野県産 too, as in the app.
 fn terms_ja(list: &[Entry], ja: &str, not_before: fn(char) -> bool) -> Vec<Term> {
-    let mut out = Vec::new();
-    let mut at = Vec::new();
-    if ja.is_empty() || list.is_empty() {
-        return out;
-    }
     let orig: Vec<char> = ja.chars().collect();
-    let mut work = orig.clone();
-    for e in list {
+    let found = spans_ja(list, &orig, not_before, |_| false).into_iter();
+    limit(found.map(|(p, i)| (p, list[i].term())).collect())
+}
+
+/// Where each entry of `list` (longest first) found in `ja` is first, and which it is. `anywhere`: an entry of one kanji
+/// counts inside a compound too.
+pub(crate) fn spans_ja(
+    list: &[Entry],
+    ja: &[char],
+    not_before: fn(char) -> bool,
+    anywhere: impl Fn(usize) -> bool,
+) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    let mut work = ja.to_vec();
+    for (i, e) in list.iter().enumerate() {
         let k = &e.key;
-        if inside_compound_only(k, &orig, &work) {
+        if inside_compound_only(k, ja, &work) && !anywhere(i) {
             continue;
         }
         let mut found = false;
@@ -279,28 +314,22 @@ fn terms_ja(list: &[Entry], ja: &str, not_before: fn(char) -> bool) -> Vec<Term>
                 continue;
             }
             if !found {
-                at.push((p, out.len()));
-                out.push(Term {
-                    source: e.source.clone(),
-                    target: e.target.clone(),
-                });
+                out.push((p, i));
                 found = true;
             }
-            work[p..end].iter_mut().for_each(|c| *c = '\0');
+            work[p..end].fill('\0');
             pos = end;
         }
     }
-    limit(out, at)
+    out
 }
 
-fn match_ne(
-    list: &[Entry],
-    orig: &[char],
-    work: &mut [char],
-    out: &mut Vec<Term>,
-    at: &mut Vec<(usize, usize)>,
-) {
-    for e in list {
+/// Where each entry of `list` (longest first) found in `work` first starts and ends, and which it is. What is found is
+/// taken out of `work`.
+pub(crate) fn spans_ne(list: &[Entry], work: &mut [char]) -> Vec<(usize, usize, usize)> {
+    let mut out = Vec::new();
+    work.iter_mut().for_each(|c| *c = fold(*c));
+    for (i, e) in list.iter().enumerate() {
         let k = &e.key;
         let mut found = false;
         let mut pos = 0;
@@ -319,23 +348,14 @@ fn match_ne(
                 continue;
             }
             if !found {
-                // a stem gives the word as written (सर्कियो), like the Java original
-                let source = if e.stem {
-                    orig[p..end].iter().collect()
-                } else {
-                    e.source.clone()
-                };
-                at.push((p, out.len()));
-                out.push(Term {
-                    source,
-                    target: e.target.clone(),
-                });
+                out.push((p, end, i));
                 found = true;
             }
-            work[p..end].iter_mut().for_each(|c| *c = '\0');
+            work[p..end].fill('\0');
             pos = end;
         }
     }
+    out
 }
 
 /// Which side of a list is Nepali.
@@ -378,15 +398,7 @@ fn parse(text: &str, nepali: Nepali, into: &mut Vec<Entry>) -> usize {
         {
             continue;
         }
-        let stem = src.len() > 1 && src.ends_with('~');
-        let source = if stem { &src[..src.len() - 1] } else { src }.to_string();
-        let key: Vec<char> = source.chars().map(fold).collect();
-        let e = Entry {
-            source,
-            target: tgt.to_string(),
-            key,
-            stem,
-        };
+        let e = Entry::new(src, tgt, true);
         match into.iter_mut().find(|x| x.key == e.key && x.stem == e.stem) {
             Some(x) => *x = e,
             None => into.push(e),
@@ -396,10 +408,10 @@ fn parse(text: &str, nepali: Nepali, into: &mut Vec<Entry>) -> usize {
     n
 }
 
-fn limit(found: Vec<Term>, mut at: Vec<(usize, usize)>) -> Vec<Term> {
+fn limit(mut at: Vec<(usize, Term)>) -> Vec<Term> {
     at.truncate(MAX_TERMS); // longest terms were found first
-    at.sort();
-    at.into_iter().map(|(_, i)| found[i].clone()).collect()
+    at.sort_by_key(|(p, _)| *p);
+    at.into_iter().map(|(_, t)| t).collect()
 }
 
 #[cfg(test)]

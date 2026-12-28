@@ -106,6 +106,16 @@ pub fn run(kind: &str, a: &[&str]) -> Option<String> {
             let t = hints::everyday(s, x, y, names::add(s, x, y, t));
             with_flags(t, &given)
         }
+        // Glossary.termsJaNe, termsNeJa, longestHints: the list, its stamp, the most terms, the text
+        "terms" => {
+            let max = f(2)?.parse().ok()?;
+            let flag = |(t, required): (Term, bool)| {
+                let flag = if required { "1" } else { "" };
+                format!("{}\t{}\t{flag}\n", t.source, t.target)
+            };
+            let found = crate::given_terms::find(f(0)?, f(1)?, f(3)?, max)?;
+            found.into_iter().map(flag).collect()
+        }
         "surnames" => {
             let given = given(&a[1..])?;
             let t = given.iter().map(|g| g.0.clone()).collect();

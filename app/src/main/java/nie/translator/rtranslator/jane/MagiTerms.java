@@ -32,6 +32,32 @@ final class MagiTerms {
         return j;
     }
 
+    private static final java.util.concurrent.atomic.AtomicLong STAMPS = new java.util.concurrent.atomic.AtomicLong();
+    private static final java.util.Map<String, Object> GIVEN = new java.util.HashMap<>();   // list id -> the stamp of the one Rust has
+
+    /** a term list in one state: made anew by its owner when the list changes, so that no text is read with another's terms */
+    static final class Stamp {
+        private final String name = String.valueOf(STAMPS.incrementAndGet());
+    }
+
+    /** as {@link #pick} for the terms of {@code text} in the list {@code id}, whose {@code rows} (source, target, required) are given once */
+    static List<Glossary.Term> find(String id, Stamp stamp, java.util.function.Supplier<List<Glossary.Term>> rows, Rule jv, String text, int max) {
+        if (MagiText.mode() == MagiText.OFF) return jv.run();
+        give(id, stamp, rows);
+        return pick("terms", jv, null, id, stamp.name, String.valueOf(max), text);
+    }
+
+    private static synchronized void give(String id, Stamp stamp, java.util.function.Supplier<List<Glossary.Term>> rows) {
+        if (GIVEN.get(id) == stamp) return;
+        StringBuilder b = new StringBuilder(stamp.name);
+        for (Glossary.Term t : rows.get()) b.append('\n').append(t.source).append('\t').append(t.target).append('\t').append(t.required ? "1" : "");
+        try {
+            if (MagiText.nativeTable(id, b.toString())) GIVEN.put(id, stamp);
+        } catch (Throwable e) {
+            GIVEN.remove(id);   // no list in Rust: `jv` is used
+        }
+    }
+
     private static List<Glossary.Term> read(String lines) {
         List<Glossary.Term> out = new ArrayList<>();
         for (String l : lines.split("\n")) {

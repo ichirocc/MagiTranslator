@@ -5,6 +5,7 @@
 //! from it by `tools/sync_rules.sh` until the Java is gone. One rule, one place.
 pub mod alternatives;
 pub mod check;
+mod given_terms;
 pub mod glossary;
 pub mod heard;
 mod in_use;
