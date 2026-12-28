@@ -1,0 +1,29 @@
+# The shared text rules (magi-text): its tests, and whether its tables are the ones the app's Java gives.
+name: magi-text
+on:
+  push:
+    branches: [main]
+    paths: ['magi-text/**', 'app/src/main/java/nie/translator/rtranslator/jane/**', 'app/src/main/resources/jane/**', '.github/workflows/magi-text.yml']
+  pull_request:
+    paths: ['magi-text/**', 'app/src/main/java/nie/translator/rtranslator/jane/**', 'app/src/main/resources/jane/**', '.github/workflows/magi-text.yml']
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: cargo test, clippy, fmt
+        working-directory: magi-text
+        run: |
+          cargo test --release --locked
+          cargo clippy --release --locked --all-targets -- -D warnings
+          cargo fmt --check
+      # a rule changed in Java and not in the tables (or the other way) is shown here; while the Java is
+      # still the source, sync_rules.sh writes the tables again
+      - name: Tables written from the Java
+        run: |
+          sh magi-text/tools/sync_rules.sh
+          git diff --stat -I '^# Written by' -- magi-text/src/rules
+          git diff --quiet -I '^# Written by' -- magi-text/src/rules || echo "::warning::magi-text/src/rules differ from the Java; run magi-text/tools/sync_rules.sh"
