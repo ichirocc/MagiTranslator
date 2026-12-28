@@ -184,6 +184,44 @@ impl Engine {
         out
     }
 
+    /// A prompt read elsewhere (the TPU's prefill) handed over: `ids` are its tokens but the last (that one is decoded
+    /// here, at position ids.len()), `k[layer]` / `v[layer]` their keys and values, ids.len() rows of the cache width
+    /// each (position-major). The key is after the norm and RoPE (YaRN on the full-attention layers), as this engine
+    /// stores it. A following `complete` with a prompt that starts with `ids` reads only the rest. False when the
+    /// sizes do not fit (the cache is left empty for the slot).
+    pub fn import_prefix(&mut self, slot: usize, ids: &[i32], k: &[Vec<f32>], v: &[Vec<f32>]) -> bool {
+        if slot >= SLOTS { return false; }
+        let (p, w, nl) = (ids.len(), self.kv.width(), self.kv.n_layer());
+        self.seq_rm(slot as i32, 0);
+        self.cached[slot].clear();
+        if p == 0 || p >= self.slot_ctx || k.len() != nl || v.len() != nl || k.iter().chain(v).any(|x| x.len() != p * w) { return false; }
+        let Some(cells) = self.find_slot(p) else { return false };
+        for (i, &c) in cells.iter().enumerate() {
+            self.kv.cells[c] = Some(super::model::Cell { seq: slot as i32, pos: i as i32 });
+            for l in 0..nl { self.kv.put(l, c, &k[l][i * w..(i + 1) * w], &v[l][i * w..(i + 1) * w]); }
+        }
+        self.cached[slot] = ids.to_vec();
+        true
+    }
+
+    /// The keys and values of `slot`'s cached prompt, in import_prefix's form (for checking a hand-over)
+    pub fn export_prefix(&self, slot: usize) -> (Vec<i32>, Vec<Vec<f32>>, Vec<Vec<f32>>) {
+        let (w, nl) = (self.kv.width(), self.kv.n_layer());
+        let ids = self.cached.get(slot).cloned().unwrap_or_default();
+        let (mut k, mut v) = (vec![vec![0f32; ids.len() * w]; nl], vec![vec![0f32; ids.len() * w]; nl]);
+        for (c, cell) in self.kv.cells.iter().enumerate() {
+            let Some(cell) = cell else { continue };
+            if cell.seq != slot as i32 || cell.pos < 0 || cell.pos as usize >= ids.len() { continue; }
+            let i = cell.pos as usize;
+            for l in 0..nl {
+                let (kk, vv) = self.kv.get(l, c);
+                k[l][i * w..(i + 1) * w].copy_from_slice(&kk);
+                v[l][i * w..(i + 1) * w].copy_from_slice(&vv);
+            }
+        }
+        (ids, k, v)
+    }
+
     /// The datastore of `slot` (the language it translates into): drafts may continue n-grams of these texts (a
     /// user's phrase book and terms). Replaces the previous one; empty texts clear it.
     pub fn set_datastore(&mut self, slot: usize, texts: &[String]) {
@@ -264,9 +302,14 @@ impl Engine {
     }
 
     /// Engine::complete: greedy continuation of `prompt` in `slot` (or a drawn one, set_sampling). None on error (the slot is dropped).
-    pub fn complete(&mut self, slot: usize, prompt: &str, max_tokens: usize, stops: &[&str], mut on_text: Option<&mut dyn FnMut(&[u8])>, should_stop: Option<&dyn Fn() -> bool>) -> Option<Vec<u8>> {
-        if slot >= SLOTS { return None; }
+    pub fn complete(&mut self, slot: usize, prompt: &str, max_tokens: usize, stops: &[&str], on_text: Option<&mut dyn FnMut(&[u8])>, should_stop: Option<&dyn Fn() -> bool>) -> Option<Vec<u8>> {
         let toks = self.tok.tokenize(prompt);
+        self.complete_ids(slot, toks, max_tokens, stops, on_text, should_stop)
+    }
+
+    /// complete with the prompt given as token ids (a prompt tokenized elsewhere, as the TPU prefill's)
+    pub fn complete_ids(&mut self, slot: usize, toks: Vec<i32>, max_tokens: usize, stops: &[&str], mut on_text: Option<&mut dyn FnMut(&[u8])>, should_stop: Option<&dyn Fn() -> bool>) -> Option<Vec<u8>> {
+        if slot >= SLOTS { return None; }
         if toks.is_empty() || toks.len() + max_tokens > self.slot_ctx { return None; }
         let t0 = std::time::Instant::now();
         let cached = &self.cached[slot];
