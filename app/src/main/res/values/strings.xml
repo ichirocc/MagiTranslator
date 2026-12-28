@@ -390,6 +390,9 @@
     <string name="preference_title_speed_bench">Speed measurement</string>
     <string name="preference_title_gpu_encoder_bench">Measure recognition on the GPU</string>
     <string name="preference_description_gpu_encoder_bench">Speed, memory and heat of the speech encoder on the GPU against the CPU (downloads a 1.3 GB test file)</string>
+    <string name="preference_title_nano_compare">Nano and PLaMo compared</string>
+    <string name="preference_description_nano_compare">Translates the prepared sentences with and without Gemini Nano and makes a table (a few minutes)</string>
+    <string name="nano_compare_share">Share</string>
     <string name="gpu_bench_delete">Delete the file</string>
     <string name="gpu_bench_deleted">The test file was deleted</string>
     <string name="preference_description_speed_bench">Measures translation and recognition with each number of threads and keeps the result (a few minutes)</string>
