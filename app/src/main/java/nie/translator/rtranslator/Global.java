@@ -124,6 +124,7 @@ public class Global extends Application {
         //magi.193: the NNAPI probe's own process needs none of the app's start-up (models, AICore, logs)
         String proc = android.app.Application.getProcessName();
         if (proc != null && proc.endsWith(":npuprobe")) return;
+        nie.translator.rtranslator.tools.ScreenOffKeeper.removeOld(this);
         //the user's changes to the built-in dictionaries (Settings, 内蔵の辞書を見る・直す), before any dictionary is read
         nie.translator.rtranslator.jane.DictOverlay.init(getFilesDir());
         //magi.203: adopted / held settings first (npuEncoder is read right below; apply() runs again later, harmless)
@@ -216,6 +217,7 @@ public class Global extends Application {
         ThemeManager.restore(this);  //this will apply the night mode chose in the settings
         getMicSensitivity();
         createNotificationChannel();
+        nie.translator.rtranslator.tools.AppUpdater.init(this);
         SharedPreferences sharedPreferences = getSharedPreferences("default", Context.MODE_PRIVATE);
         removeTatoeba(sharedPreferences);   //magi.436: Tatoeba removed; its old files and download state go once
         removeOldDownload(sharedPreferences, "parakeetNeV1Removed", "Parakeet_ne_v1.zip");

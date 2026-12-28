@@ -618,6 +618,7 @@ public class JaNeLibraryTest {
         yes(AppUpdate.tagOf("https://github.com/ichirocc/MagiTranslator/releases/tag/models-v1") == null, "a model release is no version");
         yes(AppUpdate.tagOf("https://github.com/o/r/releases/tag/v3.0.0-magi.999") == null, "another repository is no version");
         yes(AppUpdate.tagOf("https://github.com/login") == null && AppUpdate.tagOf(null) == null, "no release page, no version");
+        eq("https://github.com/ichirocc/MagiTranslator/releases/download/v3.0.0-magi.577/MagiTranslator-3.0.0-magi.577.apk", AppUpdate.apkAddress("v3.0.0-magi.577"), "the APK of a release");
         yes(AppUpdate.newer("3.0.0-magi.501", "v3.0.0-magi.502"), "newer version found");
         yes(AppUpdate.newer("3.0.0-magi.999", "v3.0.0-magi.1000"), "compared as numbers");
         yes(!AppUpdate.newer("3.0.0-magi.502", "v3.0.0-magi.502") && !AppUpdate.newer("3.0.0-magi.503", "v3.0.0-magi.502"), "same or older is not newer");

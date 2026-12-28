@@ -344,6 +344,7 @@ public abstract class VoiceTranslationService extends GeneralService {
     // messages
 
     protected void addOrUpdateMessage(GuiMessage message) {
+        nie.translator.rtranslator.tools.ScreenOffKeeper.rowsChanged();
         if(message.getMessageID() != -1) {
             for (int i = 0; i < messages.size(); i++) {
                 if (messages.get(i).getMessageID() == message.getMessageID()) {
@@ -353,6 +354,22 @@ public abstract class VoiceTranslationService extends GeneralService {
             }
         }
         messages.add(message);
+    }
+
+    protected boolean isLastRow(long messageID) {
+        return !messages.isEmpty() && messages.get(messages.size() - 1).getMessageID() == messageID;
+    }
+
+    /** the rows to keep while the screen is off (any thread); a row that only says "listening" is none */
+    protected java.util.List<nie.translator.rtranslator.tools.ScreenOffStore.Row> rowsToKeep() {
+        java.util.List<nie.translator.rtranslator.tools.ScreenOffStore.Row> rows = new ArrayList<>();
+        for (GuiMessage m : new ArrayList<>(messages)) {
+            if (m == null || m.getState() != GuiMessage.STATE_NORMAL || m.getMessage() == null
+                    || m.getSourceLanguage() == null || m.getContentLanguage() == null) continue;
+            rows.add(new nie.translator.rtranslator.tools.ScreenOffStore.Row(m.getTime(), m.isMine(), m.isFinal(),
+                    m.getSourceLanguage().getCode(), m.getContentLanguage().getCode(), m.getMessage().getTextToTranslate(), m.getMessage().getText()));
+        }
+        return rows;
     }
 
     // other
@@ -675,6 +692,7 @@ public abstract class VoiceTranslationService extends GeneralService {
         for (int i = messages.size() - 1; i >= 0; i--) {
             if (messages.get(i).getMessageID() == messageID) messages.remove(i);
         }
+        nie.translator.rtranslator.tools.ScreenOffKeeper.rowsChanged();
         Bundle bundle = new Bundle();
         bundle.putInt("callback", ON_MESSAGE_REMOVED);
         bundle.putLong("messageID", messageID);
