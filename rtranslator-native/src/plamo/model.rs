@@ -2,7 +2,7 @@
 //! flash attention), reproducing the arm64 CPU arithmetic.
 
 use super::act::swiglu_mt;
-use super::attn::{attend_tiled, one_chunk_partial};
+use super::attn::{attend_tiled_f32, one_chunk_partial, tiles_for};
 use super::gguf::Gguf;
 use super::matmul::{matmul_rows, Weights};
 use super::quant::*;
@@ -371,8 +371,10 @@ impl Model {
             // one task per (token, head) row, spread over nth threads (rows are independent)
             // up to 4 (token, head) ranges per thread, taken in turn (uneven cores; rows are independent)
             let per = (nt * nh).div_ceil(4 * nth.max(1)).max(1);
+            // a prompt: each key/value head's keys and values widened (and K tiled) once for all its query rows
+            let wide: Vec<(Vec<f32>, Vec<f32>)> = if nt >= 64 { (0..nkv).map(|g| tiles_for(&kc[g], &vc[g], n_rows, HD)).collect() } else { Vec::new() };
             {
-                let (q, kc, vc, visible) = (&q, &kc, &vc, &visible);
+                let (q, kc, vc, visible, wide) = (&q, &kc, &vc, &visible, &wide);
                 crate::onnx::par::chunks(&mut att, per * HD, nth.max(1), |ci, chunk| {
                         for (j, o_row) in chunk.chunks_mut(HD).enumerate() {
                             let row = ci * per + j;
@@ -381,7 +383,8 @@ impl Model {
                             let visible = &visible[t];
                             let qr = &q[row * HD..(row + 1) * HD];
                             let o = if nt >= 64 {
-                                attend_tiled(qr, kc, vc, visible, HD, scale)
+                                let (kt, vf) = &wide[hh / group];
+                                attend_tiled_f32(qr, kt, vf, visible, HD, scale)
                             } else {
                                 let (mut a, s, _) = one_chunk_partial(qr, kc, vc, visible, 0, n_rows, HD, scale);
                         let inv = if s == 0.0 { 0.0 } else { 1.0 / s };
