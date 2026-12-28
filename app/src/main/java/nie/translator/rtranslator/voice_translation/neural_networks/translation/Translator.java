@@ -1978,6 +1978,8 @@ public class Translator extends NeuralNetworkApi {
                             .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.READ_AHEAD_KEY, false);
                     pt.setReadAhead(engine.setExactReads(ahead) && ahead);
                 }
+                if (pt != null) pt.setColdNoHistory(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                        .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.COLD_NO_HISTORY_KEY, false));
                 if (pt != null) pt.setOneExample(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
                         .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.ONE_EXAMPLE_KEY, false));   //magi.428
                 if (pt != null) pt.setShortHistory(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)

@@ -105,6 +105,13 @@ public final class PlamoTranslator {
     public void setReadAhead(boolean on) { readAhead = on; }
     public boolean readsAhead() { return readAhead; }
 
+    /** setting (off by default): after sentences without the conversation (busy ones), when it is no longer read ahead
+     *  ({@link #UNUSED_BEFORE_NO_WARM}), the next sentence goes without it too instead of reading it all while someone
+     *  waits (device magi.601: 130-200 tokens, 1.1-2.0 s), and it is read ahead again after that one */
+    public static final String COLD_NO_HISTORY_KEY = "plamoColdNoHistory";
+    private volatile boolean coldNoHistory;
+    public void setColdNoHistory(boolean on) { coldNoHistory = on; }
+
     /** magi.363 (pending item B): the setting for a shorter conversation history, off by default. Device logs put
      *  2.6-3.1 s of each plamo+history call in reading the prompt; with it on the history keeps the last turn, is cut
      *  back after 2 turns and holds at most 200 characters (off: 3 / 6 / 500). Measured on the device first:
@@ -295,6 +302,7 @@ public final class PlamoTranslator {
         historyExpired = expireHistory(System.currentTimeMillis());
         // a conversation cleared (language change) while this runs: its turn is not added to the new one
         synchronized (this) { conversationAtStart = conversation; }
+        int coldAt = "ja".equals(src) ? unusedJaNe : unusedNeJa;
         skipConversation = noHistoryNext;   //magi.263: for this translation only (a phrase hit does not leave it set)
         noHistoryNext = false;
         skipExamples = noExamplesNext;   //magi.422: for this translation only
@@ -302,6 +310,7 @@ public final class PlamoTranslator {
         lastTurnOnly = skipConversation && lastTurnNext;
         lastTurnNext = false;
         noteHistoryUse("ja".equals(src), skipConversation);
+        if (coldAt >= UNUSED_BEFORE_NO_WARM && coldNoHistory && !skipConversation) skipConversation = true;   //counted as a use: read ahead again from here
         if ("ja".equals(src) && "ne".equals(tgt)) return jaToNe(text);
         if ("ne".equals(src) && "ja".equals(tgt)) return neToJa(text);
         throw new IllegalArgumentException("PLaMo path is for ja <-> ne only: " + src + " -> " + tgt);
