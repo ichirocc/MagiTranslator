@@ -33,11 +33,11 @@ public final class FlagDefaults {
             //magi.414: on by default (the owner's instruction); the button sets them back to on
             "instantRow", "instantRowText",
             //12-25 settings review: the switches of the trial screen (preferences_trials.xml)
-            "micBeamform", "tvSkip", "rustMic", "rustMicUnprocessed", "rustText", "rustTextCompare", "gateDenoised", "parakeetCtcCheck", "ctcDigitFill", "ctcOneCharTail", "countingFix",
+            "micBeamform", "tvSkip", "rustMic", "rustMicUnprocessed", "rustText", "rustTextCompare", "rustFlowShadow", "gateDenoised", "parakeetCtcCheck", "ctcDigitFill", "ctcOneCharTail", "countingFix",
             "parakeetValidLength", "capPartJoin", "speakerSplit", "speculateAsr", "endAtSentence", "latencyGuards", "dualGuard", "asrContextTerms",
             "asrTopicTerms", "voiceQueueDropStale",
             "numberRepair", "jaBelowZero", "plamoBusyNoExamples", "plamoBusyLastTurn", "plamoShortHistory",
-            "plamoTightJaCap", "cpuThreadBudget", "coordinator",
+            "plamoTightJaCap", "plamoReadAhead", "cpuThreadBudget", "coordinator",
             //Gemini on the device (AICore)
             "geminiViAsr", "nanoJaNe", "nanoJaVi",
             "vietAsrV2",   //the further trained Vietnamese model rather than the earlier one, on by default

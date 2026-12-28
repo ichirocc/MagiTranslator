@@ -325,7 +325,13 @@ final class ParakeetJa {
         long h = nativeHandle;
         boolean on = androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_MY_WORDS_SOUND, true);
         String rows = on ? nie.translator.rtranslator.jane.UserGlossary.readings() : "";
-        if (h == 0 || rows.equals(myWords) || rows.isEmpty() && myWords == null) return;
+        if (h == 0 || rows.equals(myWords)) return;
+        if (rows.isEmpty() && myWords == null) {
+            //said once: without a word with a reading in the glossary nothing is put right (device magi.581)
+            myWords = rows;
+            Log.i(TAG, "the user's words put right by their sound: 0 (" + (on ? "no word with a reading" : "off") + ")");
+            return;
+        }
         myWords = rows;
         try {
             myWordCount = Math.max(0, nativeSetMyWords(h, rows, rows.isEmpty() ? "" : resource("/jane/asr_sound_guard.txt") + "\n" + resource("/jane/asr_katakana_guard.txt")));

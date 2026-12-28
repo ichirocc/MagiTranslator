@@ -89,6 +89,12 @@ public final class PlamoTranslator {
     private volatile boolean tightJaCap;
     public void setTightJaCap(boolean on) { tightJaCap = on; }
 
+    /** setting (off by default): the conversation is read ahead in small pieces that give way at once, instead of a turn at a time */
+    public static final String READ_AHEAD_KEY = "plamoReadAhead";
+    private volatile boolean readAhead;
+    public void setReadAhead(boolean on) { readAhead = on; }
+    public boolean readsAhead() { return readAhead; }
+
     /** magi.363 (pending item B): the setting for a shorter conversation history, off by default. Device logs put
      *  2.6-3.1 s of each plamo+history call in reading the prompt; with it on the history keeps the last turn, is cut
      *  back after 2 turns and holds at most 200 characters (off: 3 / 6 / 500). Measured on the device first:
@@ -1139,6 +1145,12 @@ public final class PlamoTranslator {
         List<PlamoPrompt.Turn> ja, ne;
         synchronized (this) { ja = history("ja"); ne = history("ne"); }   //magi.212: one snapshot (a turn added between made ne shorter: subList threw)
         if (historyTurns == 0 || ja.isEmpty()) return;
+        if (readAhead) {
+            if (usedJaNe && !nanoHandlesJaNe && !stop.getAsBoolean()
+                    && !model.readAhead(SLOT_JA_NE, PlamoPrompt.prefix("ja", "ne", ja), stop)) readAhead = false;   //not this library: as before
+            if (readAhead && usedNeJa && !stop.getAsBoolean()) model.readAhead(SLOT_NE_JA, PlamoPrompt.prefix("ne", "ja", ne), stop);
+            if (readAhead) return;
+        }
         // each slot from the first turn its cache does not hold yet (a one-token step cuts the cache back to its
         // prompt, so stepping again from the first turn read the whole history every time)
         for (int k = 1; k <= ja.size(); k++) {

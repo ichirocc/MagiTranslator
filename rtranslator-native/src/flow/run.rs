@@ -2,7 +2,7 @@
 //! order they change. A worker that panics answers its job as failed and goes on; one that never answers holds only its
 //! own utterance (the ones behind it are translated once its limit has passed).
 
-use super::{Event, HearJob, Ledger, Limits, TranslateJob, UttId};
+use super::{Cut, Event, HearJob, Ledger, Limits, TranslateJob, UttId};
 use crate::onnx::pool::{working_on, Work};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -13,6 +13,10 @@ use std::time::{Duration, Instant};
 /// Hears one utterance. Called from several workers at once.
 pub trait Hear: Send + Sync {
     fn hear(&self, job: &HearJob) -> Result<String, String>;
+    /// Whether the end of the text heard (from byte `at`) goes on to the next part of the recording, and for how long
+    /// at most (a sentence cut in the middle). None: the text is translated as it is. `text` already begins with what
+    /// earlier parts passed on. Called under the ledger's lock: a quick rule only.
+    fn pass_on(&self, _job: &HearJob, _text: &str) -> Option<(usize, Duration)> { None }
 }
 
 /// Translates one utterance at a time (the translator keeps the conversation).
@@ -68,11 +72,11 @@ impl Flow {
     }
 
     /// An utterance was cut: returns its number (its row is placed at once).
-    pub fn cut(&self, audio: Arc<[f32]>, langs: Arc<str>) -> UttId {
+    pub fn cut(&self, cut: Cut) -> UttId {
         let mut l = self.shared.lock();
         let now = Instant::now();
         l.tick(now);
-        let id = l.cut(audio, langs, now);
+        let id = l.cut(cut, now);
         self.shared.send(&mut l);
         drop(l);
         self.shared.wake.notify_all();
@@ -107,6 +111,7 @@ fn hear_loop(s: &Shared, hear: &dyn Hear) {
         let r = catch_unwind(AssertUnwindSafe(|| working_on(Work::Hearing, || hear.hear(&job)))).unwrap_or_else(|_| Err("panic".into()));
         l = s.lock();
         l.heard(job.id, r);
+        if let Some((at, wait)) = l.heard_text(job.id).and_then(|t| hear.pass_on(&job, t)) { l.pass_on(job.id, at, Instant::now() + wait); }
         s.send(&mut l);
         s.wake.notify_all();
     }

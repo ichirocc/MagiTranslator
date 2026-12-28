@@ -54,7 +54,12 @@ public final class UserGlossary {
     /** the rows in use, none while it is off */
     public static List<Row> rows() { return enabled() ? rows : Collections.<Row>emptyList(); }
 
-    static void set(List<Row> r) { rows = Collections.unmodifiableList(new ArrayList<>(r)); }
+    static void set(List<Row> r) {
+        rows = Collections.unmodifiableList(new ArrayList<>(r));
+        List<String> ja = new ArrayList<>();
+        for (Row x : r) ja.add(x.ja);
+        LatinCase.set("my-words", ja);
+    }
 
     /** the state of the table {@code of}, for MagiTerms: its rows are given to the Rust once */
     private static final class Given {

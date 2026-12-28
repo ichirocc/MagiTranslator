@@ -19,9 +19,9 @@ pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeL
     let p: String = p.into();
     match catch_unwind(|| Engine::open(&p, threads.max(1) as usize, slot_ctx.max(1) as usize)) {
         Ok(Ok(mut e)) => {
-            // drafts of up to 3 tokens (prompt lookup, the datastore set by nativeSetDatastore); the engine keeps
-            // them only while they make generation faster on this device
-            e.draft = 3;
+            // no drafts (e.draft stays 0): on the Pixel 10 Pro XL they made generation slower (device log 12-28, ja->ne,
+            // same sentence and threads: 6 threads 1.4 -> 1.9 s, 4 threads 1.8 -> 3.9 s; 24% of drafted tokens
+            // accepted), and the engine's own switch-off measured the first 8 sentences of each slot with them
             // slot 0 (ja->ne) generates Nepali tokens, units and abbreviations only: the vocabulary projection reads a
             // part of the rows (Engine::restrict_outputs; examples/plamo_vocab_ab.rs compares the translations)
             e.restrict_outputs();
@@ -224,4 +224,28 @@ pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeI
     let mut eg = crate::handles::lock(&eh);
     let e = &mut *eg;
     match catch_unwind(AssertUnwindSafe(|| e.import_prefix(slot.max(0) as usize, &idv, &rows, &v))) { Ok(true) => JNI_TRUE, _ => JNI_FALSE }
+}
+
+/// Engine::set_exact_reads
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeSetExactReads(_: JNIEnv, _: JClass, handle: jlong, on: jboolean) {
+    if let Ok(h) = crate::handles::get::<Engine>(handle) { crate::handles::lock(&h).set_exact_reads(on != JNI_FALSE); }
+}
+
+/// Engine::warm; `stop` has isCancelled()Z, asked before each chunk. False when stopped or failed.
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeWarm<'l>(env: JNIEnv<'l>, _: JClass, handle: jlong, slot: jint, prefix: JByteArray<'l>, chunk: jint, stop: JObject<'l>) -> jboolean {
+    if slot < 0 { return JNI_FALSE; }
+    let Ok(eh) = crate::handles::get::<Engine>(handle) else { return JNI_FALSE };
+    let Ok(b) = env.convert_byte_array(&prefix) else { return JNI_FALSE };
+    let env = std::cell::RefCell::new(env);
+    let should_stop = || -> bool {
+        let mut en = env.borrow_mut();
+        match en.call_method(&stop, "isCancelled", "()Z", &[]).and_then(|v| v.z()) {
+            Ok(c) => c,
+            Err(_) => { let _ = en.exception_clear(); true }
+        }
+    };
+    let mut e = crate::handles::lock(&eh);
+    match catch_unwind(AssertUnwindSafe(|| e.warm(slot as usize, &String::from_utf8_lossy(&b), chunk.max(4) as usize, &should_stop))) { Ok(true) => JNI_TRUE, _ => JNI_FALSE }
 }

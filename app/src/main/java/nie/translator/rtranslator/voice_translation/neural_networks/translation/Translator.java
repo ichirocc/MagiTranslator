@@ -1012,7 +1012,8 @@ public class Translator extends NeuralNetworkApi {
                 engine.setCancelCheck(this::currentRequestCancelled);
             }
         } catch (Exception | UnsatisfiedLinkError e) {
-            Log.i("alternatives", "not finished: " + e.getClass().getSimpleName());
+            //closed by the user, or the app had something to hear or translate: no fault (magi.581's log looked like one)
+            Log.i("alternatives", String.valueOf(e.getMessage()).contains("cancelled") ? "stopped" : "not finished: " + e.getClass().getSimpleName());
             return null;
         } finally {
             translationLock.unlock();
@@ -1073,6 +1074,7 @@ public class Translator extends NeuralNetworkApi {
                 //the request that asked for this ends right after; a newer one must not wait behind the warm-up
                 try { Thread.sleep(300); } catch (InterruptedException e) { return; }
                 if (translating.get() > 0 || pt != plamoTranslator) return;
+                if (pt.readsAhead() && screenOff()) return;   //nobody waits for it: the battery first
                 long t0 = android.os.SystemClock.elapsedRealtime();
                 int paused = 0;
                 try {
@@ -1952,6 +1954,12 @@ public class Translator extends NeuralNetworkApi {
                 nie.translator.rtranslator.jane.PlamoTranslator pt = plamoTranslator;
                 if (pt != null) pt.setTightJaCap(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
                         .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.TIGHT_JA_CAP_KEY, false));   //magi.351
+                nie.translator.rtranslator.plamo.PlamoEngine engine = plamoEngine;
+                if (pt != null && engine != null) {
+                    boolean ahead = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                            .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.READ_AHEAD_KEY, false);
+                    pt.setReadAhead(engine.setExactReads(ahead) && ahead);
+                }
                 if (pt != null) pt.setOneExample(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
                         .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.ONE_EXAMPLE_KEY, false));   //magi.428
                 if (pt != null) pt.setShortHistory(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)

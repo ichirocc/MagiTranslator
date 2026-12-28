@@ -419,8 +419,12 @@
     <string name="preference_title_mic_beamform">2つのマイクで声をねらう</string>
     <string name="preference_title_rust_mic">マイクを Rust で読む（試し）</string>
     <string name="preference_description_rust_mic">次の録音から、マイクを Android の AudioRecord ではなく Rust の AAudio で読みます。音の処理を Rust に移す最初の段です。音と区切り方は変わりません。「2 つのマイク」「テレビだけの音を訳さない」と一緒には使いません</string>
+    <string name="preference_title_plamo_read_ahead">会話を小刻みに先読みする（試し）</string>
+    <string name="preference_description_plamo_read_ahead">訳のない間に、次の文のために会話を少しずつ読んでおきます。話し始めや次の訳にすぐ譲るので、訳の出始めが早くなる見込みです。画面が消えている間は読みません</string>
     <string name="preference_title_coordinator">聞き取りを最優先にする（試し）</string>
     <string name="preference_description_coordinator">話を聞き取っているあいだ、前の文の翻訳を少し止めて（長くて 0.8 秒）、CPU を聞き取りに回します。結果の文は変わらず、かかる時間だけが変わります</string>
+    <string name="preference_title_rust_flow_shadow">会話の流れを Rust でも数えて比べる（試し）</string>
+    <string name="preference_description_rust_flow_shadow">聞き取りに渡した声の一つ一つに番号を付け、答えが無い・二重に来た・別の発話に付いた・訳まで届かなかった、を Rust で数えて記録に残します。アプリの動きは変わりません。文は記録しません</string>
     <string name="preference_title_rust_text_compare">訳の前後の規則を Rust でも計算して比べる（試し）</string>
     <string name="preference_description_rust_text_compare">訳の前後の規則（数字・言い換え・つづりなど）と、聞き違い・名前の直しを Java と Rust の両方で計算し、違ったら記録に規則の名前だけを残します。使う結果は Java のままです。文は記録しません</string>
     <string name="preference_title_rust_text">訳の前後の規則を Rust で計算する（試し）</string>

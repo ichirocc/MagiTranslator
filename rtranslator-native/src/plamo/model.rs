@@ -92,6 +92,8 @@ impl Lora {
 
 pub struct Model {
     pub lora: Option<Lora>,
+    /// prompt rows of calls shorter than 64 tokens attend the tiled way too (Engine::set_exact_reads)
+    pub tiled_short: bool,
     g: Gguf,
     layers: Vec<Layer>,
     out_norm: Vec<f32>,
@@ -224,7 +226,7 @@ impl Model {
         if embd.0 != GGML_Q4_K { return Err(format!("token_embd.weight: type {} (Q4_K only)", embd.0)); }
         let n_vocab = dims(&g, "token_embd.weight")?.1 as usize;
         let output = if g.tensor("output.weight").is_some() { t(&g, "output.weight", d, Some(n_vocab))? } else { embd };
-        Ok(Model { lora: None, g, layers, out_norm, output, embd, n_vocab, eps, d, nh, nkv, nff })
+        Ok(Model { lora: None, tiled_short: false, g, layers, out_norm, output, embd, n_vocab, eps, d, nh, nkv, nff })
     }
 
     pub fn n_layer(&self) -> usize { self.layers.len() }
@@ -371,7 +373,11 @@ impl Model {
             // at or after min(ubatch pos) - n_swa + 1.
             let seq = toks[0].seq;
             let p_min = if l.swa { toks.iter().map(|t| t.pos).min().unwrap() - N_SWA + 1 } else { i32::MIN };
-            let rows: Vec<usize> = kv.cells.iter().enumerate().filter_map(|(i, c)| match c { Some(c) if c.seq == seq && c.pos >= p_min => Some(i), _ => None }).collect();
+            let mut rows: Vec<usize> = kv.cells.iter().enumerate().filter_map(|(i, c)| match c { Some(c) if c.seq == seq && c.pos >= p_min => Some(i), _ => None }).collect();
+            // in position order, not cell order: a slot whose cells lie between another slot's (two directions,
+            // a reused prefix, holes refilled) gets the tiles and softmax order of the same prompt in a fresh cache.
+            // In a fresh cache the two orders are the same
+            rows.sort_by_key(|&c| kv.cells[c].unwrap().pos);
             let used_max_p1 = kv.cells.iter().rposition(|c| c.is_some()).map_or(0, |i| i + 1);
             let n = rows.len().min(used_max_p1);
             let n_rows = kv.cells.len().min(KV_PAD.max((n + KV_PAD - 1) / KV_PAD * KV_PAD));
@@ -395,9 +401,13 @@ impl Model {
             // up to 4 (token, head) ranges per thread, taken in turn (uneven cores; rows are independent)
             let per = (nt * nh).div_ceil(4 * nth.max(1)).max(1);
             // a prompt: each key/value head's keys and values widened (and K tiled) once for all its query rows
-            let wide: Vec<(Vec<f32>, Vec<f32>)> = if nt >= 64 { (0..nkv).map(|g| tiles_for(&kc[g], &vc[g], n_rows, HD)).collect() } else { Vec::new() };
+            // tiled_short: every row of a prompt read the tiled way, however the prompt is cut into calls (a
+            // conversation read ahead in chunks, then the rest), so a row's attention is that of one call. Single
+            // tokens and draft checks (each row as alone) the per-row way
+            let tiled = nt >= 64 || (self.tiled_short && !as_one && nt >= 2);
+            let wide: Vec<(Vec<f32>, Vec<f32>)> = if tiled { (0..nkv).map(|g| tiles_for(&kc[g], &vc[g], n_rows, HD)).collect() } else { Vec::new() };
             {
-                let (q, kc, vc, visible, wide) = (&q, &kc, &vc, &visible, &wide);
+                let (q, kc, vc, visible, wide, tiled) = (&q, &kc, &vc, &visible, &wide, tiled);
                 crate::onnx::par::chunks(&mut att, per * HD, nth.max(1), |ci, chunk| {
                         for (j, o_row) in chunk.chunks_mut(HD).enumerate() {
                             let row = ci * per + j;
@@ -405,7 +415,7 @@ impl Model {
                             let (kc, vc) = (&kc[hh / group], &vc[hh / group]);
                             let visible = &visible[t];
                             let qr = &q[row * HD..(row + 1) * HD];
-                            let o = if nt >= 64 {
+                            let o = if tiled {
                                 let (kt, vf) = &wide[hh / group];
                                 attend_tiled_f32(qr, kt, vf, visible, HD, scale)
                             } else {
