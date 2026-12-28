@@ -94,6 +94,7 @@ public final class CrashLog {
             sb.append("(記録なし)\n");
         }
         sb.append(ExitReasons.recent(context));
+        appendTrials(sb);
         String speed = speedResults(context);
         if (!speed.isEmpty()) sb.append("\n=== 速さの測定（新しい順） ===\n").append(speed);
         sb.append("\n=== 最近のログ ===\n");
@@ -114,6 +115,15 @@ public final class CrashLog {
         }
         appendConversation(sb);
         return sb.toString();
+    }
+
+    /** the Rust trials' counts since the app started (rustText / rustTextCompare, rustFlowShadow): numbers only, no text */
+    private static void appendTrials(StringBuilder sb) {
+        String rules = nie.translator.rtranslator.jane.MagiText.line(), flow = FlowShadow.line();
+        if (rules == null && flow == null) return;
+        sb.append("\n=== Rust の試し（アプリを開いてから） ===\n");
+        if (rules != null) sb.append("rust_text: ").append(rules).append('\n');
+        if (flow != null) sb.append("flow_shadow: ").append(flow).append('\n');
     }
 
     /** last: the saved conversation (also from before a restart); the share keeps the end of the text */

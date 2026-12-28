@@ -399,7 +399,7 @@
     <string name="preference_description_save_audio">Recordings stay in Download/MagiTranslator (the newest 500 files, 20 MB). Turn it on only to investigate</string>
     <string name="preference_title_speed_bench">Speed measurement</string>
     <string name="preference_title_gpu_encoder_bench">Measure recognition on the GPU</string>
-    <string name="preference_description_gpu_encoder_bench">Speed, memory and heat of the speech encoder on the GPU against the CPU (downloads a 1.3 GB test file)</string>
+    <string name="preference_description_gpu_encoder_bench">Speed, memory and heat of the speech encoder on the GPU against the CPU (downloads a 1.2 GB test file)</string>
     <string name="preference_title_tpu_small_bench">Measure speech and picture models on the TPU</string>
     <string name="preference_description_tpu_small_bench">Speaker and picture-reading models on the TPU against the CPU: speed and closeness of the outputs (downloads about 115 MB)</string>
     <string name="preference_title_tpu_plamo_bench">Measure translation on the TPU</string>
@@ -460,7 +460,7 @@
     <string name="preference_title_ja_fix_draft">Show a draft first (trial)</string>
     <string name="preference_description_ja_fix_draft">The translation is shown at once as a draft; when Gemini Nano corrects the Japanese, the translation is replaced. From the next utterance</string>
     <string name="preference_title_nano_ja_ne">Translate with Gemini Nano (trial)</string>
-    <string name="preference_description_nano_ja_ne">Japanese→Nepali goes to on-device Gemini Nano first; the usual translation is used when it is slow or fails</string>
+    <string name="preference_description_nano_ja_ne">Japanese→Nepali goes to on-device Gemini Nano first; the usual translation is used when it is slow or fails. Faster, but with more errors in sentences about medicine, emergencies and negation (about 4 times the meaning errors of the usual translation on our own sentences)</string>
     <string name="preference_title_gemini_vi_asr">Use Gemini for listening</string>
     <string name="preference_description_gemini_vi_asr">Vietnamese-only speech is recognised by on-device Gemini; the usual recognition is used when it is unavailable. Works only while the app is on screen</string>
     <string name="gemini_ja_asr_loading">Gemini speech recognition: loading (the first time can take a few minutes)…</string>
@@ -479,6 +479,8 @@
     <string name="preference_description_rust_mic">From the next recording the microphone is read by AAudio in Rust instead of Android\'s AudioRecord: the first step of moving the sound path into Rust. The sound and the way it is cut stay the same. Not with "Both microphones" or "Leave out the TV alone"</string>
     <string name="preference_title_plamo_read_ahead">Read the conversation ahead in small steps (trial)</string>
     <string name="preference_description_plamo_read_ahead">Between translations the conversation is read a little at a time for the next sentence, giving way at once to speech and to the next translation. Translations should start sooner. Not while the screen is off</string>
+    <string name="preference_title_plamo_cold_no_history">No rereading of the conversation after busy sentences (trial)</string>
+    <string name="preference_description_plamo_cold_no_history">After two or more sentences translated without the conversation, the next one goes without it too, and the conversation is read in the idle time after it. That sentence should come about a second sooner. A short answer that depends on what was said before can come out differently</string>
     <string name="preference_title_plamo_long_history">Long sentences keep the conversation (trial)</string>
     <string name="preference_description_plamo_long_history">A sentence of 40 or more characters is translated with the conversation before it, as short ones are. Today it is translated alone. Translations of long sentences change; a sentence that had to wait is still translated alone.</string>
     <string name="preference_title_coordinator">Hearing before everything else (trial)</string>
@@ -486,7 +488,7 @@
     <string name="preference_title_rust_flow_shadow">Conversation flow also counted in Rust (trial)</string>
     <string name="preference_description_rust_flow_shadow">Every piece of speech handed to recognition gets a number; Rust counts answers missing, given twice, given to another utterance, or never reaching a translation, and logs the counts. The app works as before. No text is logged</string>
     <string name="preference_title_rust_text_compare">Text rules also in Rust, compared (trial)</string>
-    <string name="preference_description_rust_text_compare">The rules before and after translation (numbers, rewordings, spelling) run in Java and in Rust; a difference is logged by the rule\'s name only. The Java\'s result is used. No text is logged</string>
+    <string name="preference_description_rust_text_compare">The rules before and after translation (numbers, rewordings, spelling) run in Java and in Rust; a difference is logged by the rule\'s name only. The Java\'s result is used; with "Text rules in Rust" on as well, the Rust\'s. No text is logged</string>
     <string name="preference_title_rust_text">Text rules in Rust (trial)</string>
     <string name="preference_description_rust_text">The rules before and after translation (numbers, rewordings, spelling) run in Rust, the same rules as the Windows version. Java when any of the rules is switched off</string>
     <string name="preference_title_rust_mic_unprocessed">Unprocessed microphone (trial)</string>

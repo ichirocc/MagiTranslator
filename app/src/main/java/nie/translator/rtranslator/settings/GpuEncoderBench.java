@@ -53,19 +53,21 @@ import nie.translator.rtranslator.voice_translation.neural_networks.voice.Recogn
 /**
  * Settings, trial screen, "GPU encoder measurement" (12-28, the Japanese speech thread's request): how fast the phone's GPU
  * (LiteRT) runs an encoder of the Japanese speech model's shape, against the CPU encoder the app uses now. The file has
- * random weights (no text comes out): it measures speed, memory and heat only. Downloaded (1.3 GB) when the user taps
+ * random weights (no text comes out): it measures speed, memory and heat only. Downloaded (1.2 GB) when the user taps
  * "measure", kept for the next measurement until "delete" is tapped. Nothing else in the app uses it.
- * Measured: open time (first: compiles the GPU programs; second: from their cache), memory, enc10 x 10, enc30 x 3,
+ * Measured: open time (first: compiles the GPU programs; second: from their cache), memory, enc10 x 10,
  * whether every operation ran on the GPU, thermal headroom, and the CPU encoder on the same 10 s.
  */
 final class GpuEncoderBench implements DefaultLifecycleObserver {
     static final String TAG = "gpu_bench";
-    static final String URL_ = "https://github.com/ichirocc/ColabMagi/releases/download/gpu-encoder-speedtest-2/encoder_speedtest_random.tflite";
-    static final long SIZE = 1_314_389_200L;
-    static final String SHA256 = "b5af17526b5cc525e91aaa64e566abbe2fa20a19660ecbbe900f941321e7064a";
-    /** frames of 10 ms per signature (features [1, frames, 80], mask [1, frames]) */
-    static final String[] SIGS = {"enc10", "enc20", "enc30"};
-    static final int[] FRAMES = {1000, 2000, 3000};
+    static final String URL_ = "https://github.com/ichirocc/ColabMagi/releases/download/gpu-encoder-speedtest-enc10-1/encoder_speedtest_enc10_random.tflite";
+    static final long SIZE = 1_190_474_912L;
+    static final String SHA256 = "f1fc16c1a1c982c270142ff59908092766990ae4857c63d60ee14a379b9a99e9";
+    /** frames of 10 ms per signature (features [1, frames, 80], mask [1, frames]). magi.597: the file holds the 10 s
+     *  signature alone: with three lengths in one file the GPU kept a copy of the weights for each (device magi.591:
+     *  3.6 GB of graphics memory, 148 s to open the first time) */
+    static final String[] SIGS = {"enc10"};
+    static final int[] FRAMES = {1000};
     private static final AtomicBoolean RUNNING = new AtomicBoolean(false);
 
     private final Fragment fragment;
@@ -80,7 +82,11 @@ final class GpuEncoderBench implements DefaultLifecycleObserver {
     }
 
     static File dir(Context c) { return new File(c.getNoBackupFilesDir(), "gpu_bench"); }
-    static File model(Context c) { return new File(dir(c), "encoder_speedtest_random.tflite"); }
+    static File model(Context c) {
+        File old = new File(dir(c), "encoder_speedtest_random.tflite");   //the three-length file of magi.568-596 (1.3 GB)
+        if (old.exists() && !old.delete()) Log.w(TAG, "not deleted: " + old);
+        return new File(dir(c), "encoder_speedtest_enc10_random.tflite");
+    }
 
     static void show(Fragment fragment) {
         Context c = fragment.requireContext();
@@ -88,7 +94,7 @@ final class GpuEncoderBench implements DefaultLifecycleObserver {
         AlertDialog.Builder b = new AlertDialog.Builder(c)
                 .setTitle(R.string.preference_title_gpu_encoder_bench)
                 .setMessage(have ? "GPU で聞き取りの encoder（乱数の重み、文字は出ません）の速さ・メモリ・熱を測り、今の CPU の encoder と比べます（数分）。測っている間は画面を開いたままにしてください。"
-                        : "測るためのファイル（1.3 GB、乱数の重み）をダウンロードしてから、GPU で聞き取りの encoder の速さ・メモリ・熱を測り、今の CPU の encoder と比べます。Wi-Fi で、画面を開いたままにしてください。ファイルは「消す」まで残ります。")
+                        : "測るためのファイル（1.2 GB、乱数の重み）をダウンロードしてから、GPU で聞き取りの encoder の速さ・メモリ・熱を測り、今の CPU の encoder と比べます。Wi-Fi で、画面を開いたままにしてください。ファイルは「消す」まで残ります。")
                 .setPositiveButton(R.string.speed_bench_start, (d, w) -> new GpuEncoderBench(fragment).start())
                 .setNegativeButton(android.R.string.cancel, null);
         if (have || dir(c).exists()) b.setNeutralButton(R.string.gpu_bench_delete, (d, w) -> {
@@ -187,7 +193,7 @@ final class GpuEncoderBench implements DefaultLifecycleObserver {
         StringBuilder out = new StringBuilder();
         out.append(new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(new Date())).append("  ").append(CrashLog.version(global))
                 .append('\n').append(android.os.Build.MODEL).append("  ").append(android.os.Build.SOC_MODEL).append('\n')
-                .append("ファイル gpu-encoder-speedtest-2（乱数の重み）\n");
+                .append("ファイル gpu-encoder-speedtest-enc10-1（乱数の重み、10 秒の形だけ）\n");
         String heat0 = heat();
         long hwm0 = vm("VmHWM"), rss0 = vm("VmRSS");
         out.append("熱（始め） ").append(heat0).append('\n');
@@ -213,9 +219,7 @@ final class GpuEncoderBench implements DefaultLifecycleObserver {
             if (stopped || m == null) return null;
             line(out, "メモリ（開いた後） RSS " + mb(vm("VmRSS")) + " MB、最大 " + mb(vm("VmHWM")) + " MB、グラフィック " + graphicsMb() + " MB");
             for (int s = 0; s < SIGS.length && !stopped; s++) {
-                int reps = s == 0 ? 10 : s == 2 ? 3 : 0;
-                if (reps == 0) continue;
-                runSig(out, m, SIGS[s], FRAMES[s], reps);
+                runSig(out, m, SIGS[s], FRAMES[s], 10);
             }
             line(out, "メモリ（動かした後） RSS " + mb(vm("VmRSS")) + " MB、最大 " + mb(vm("VmHWM")) + " MB、グラフィック " + graphicsMb() + " MB");
         } finally {
