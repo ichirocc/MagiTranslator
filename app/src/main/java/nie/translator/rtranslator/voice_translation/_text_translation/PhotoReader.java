@@ -142,6 +142,30 @@ final class PhotoReader {
      * degrees, on a smaller copy; the direction that reads well, or else the one with the most Japanese, is then read in full.
      */
     private static Reading readTurned(TextRecognizer recognizer, Bitmap upright) throws Exception {
+        Reading first = readInSteps(recognizer, upright);
+        double way = PhotoTurn.way(first.ways);
+        int turn = PhotoTurn.straight(way, first.turn);
+        if (turn < 0 || turn == first.turn) return first;
+        //the steps go by how much was read, and lines on their side are read as well: turned by what is missing
+        Bitmap turned = null;
+        boolean taken = false;
+        try {
+            turned = turned(upright, turn);
+            Reading r = read(recognizer, turned, turn);
+            turnedFrom(upright, turn).invert(r.toPhoto);
+            taken = PhotoTurn.straighter(PhotoTurn.score(first.chars), PhotoTurn.score(r.chars), way);
+            Log.i("photo", "lines run by " + Math.round(way) + ": " + Math.round(PhotoTurn.score(first.chars)) + " -> " + Math.round(PhotoTurn.score(r.chars)) + " taken=" + taken);
+            if (taken && first.bitmap != upright) first.bitmap.recycle();
+            return taken ? r : first;
+        } catch (java.util.concurrent.ExecutionException | RuntimeException | OutOfMemoryError e) {   //the first reading stands
+            Log.w("photo", "not laid level", e);
+            return first;
+        } finally {
+            if (!taken && turned != null) turned.recycle();
+        }
+    }
+
+    private static Reading readInSteps(TextRecognizer recognizer, Bitmap upright) throws Exception {
         Reading first = read(recognizer, upright, 0);
         List<Integer> turns = PhotoTurn.others(first.angles, first.chars);
         if (turns.isEmpty()) return first;
@@ -223,13 +247,21 @@ final class PhotoReader {
         final int turn;
         final List<PhotoFix.Char> chars;
         final List<Float> angles = new ArrayList<>();
+        /** the way each line of two characters or more runs (degrees clockwise from level) and its length */
+        final List<double[]> ways = new ArrayList<>();
 
         Reading(Text text, Bitmap bitmap, int turn) {
             this.text = text;
             this.bitmap = bitmap;
             this.turn = turn;
             chars = characters(text);
-            for (Text.TextBlock block : text.getTextBlocks()) for (Text.Line line : block.getLines()) angles.add(line.getAngle());
+            for (Text.TextBlock block : text.getTextBlocks()) for (Text.Line line : block.getLines()) {
+                angles.add(line.getAngle());
+                android.graphics.Point[] p = line.getCornerPoints();
+                if (p == null || p.length != 4 || line.getText().trim().length() < 2) continue;
+                double dx = p[1].x - p[0].x, dy = p[1].y - p[0].y;
+                ways.add(new double[]{Math.toDegrees(Math.atan2(dy, dx)), Math.hypot(dx, dy)});
+            }
         }
     }
 
