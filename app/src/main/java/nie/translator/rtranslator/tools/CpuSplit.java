@@ -49,6 +49,17 @@ public final class CpuSplit {
         coordinate(context.getApplicationContext(), p.getBoolean(KEY_COORDINATOR, false));
         if (listener == null) {
             final Context app = context.getApplicationContext();
+            android.content.IntentFilter screen = new android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF);
+            screen.addAction(android.content.Intent.ACTION_SCREEN_ON);
+            app.registerReceiver(new android.content.BroadcastReceiver() {
+                @Override public void onReceive(Context c, android.content.Intent i) {
+                    boolean off = android.content.Intent.ACTION_SCREEN_OFF.equals(i.getAction());
+                    screenOff(off);
+                    if (off) trimMemory();   //onTrimMemory may not come while the microphone service runs
+                }
+            }, screen);
+            android.os.PowerManager pm = (android.os.PowerManager) app.getSystemService(Context.POWER_SERVICE);
+            screenOff(pm != null && !pm.isInteractive());
             listener = (prefs, key) -> {
                 if (KEY.equals(key)) apply(prefs.getBoolean(KEY, false));
                 else if (KEY_BUDGET.equals(key)) setBudget(prefs.getBoolean(KEY_BUDGET, false));
@@ -91,6 +102,15 @@ public final class CpuSplit {
         } catch (UnsatisfiedLinkError e) {
             Log.w("cpu_split", "coordinator not in this native library");
         }
+    }
+
+    /** while the screen is off hearing goes before translating: a translation waits for it, none is dropped */
+    private static void screenOff(boolean off) {
+        if (!NativeLibs.isRust()) return;
+        try {
+            nativeScreenOff(off);
+            Log.i("cpu_split", off ? "screen off: hearing before translating" : "screen on");
+        } catch (UnsatisfiedLinkError ignored) { }
     }
 
     /** memory the native library keeps between the steps of a model, given back (keep_alloc: 96 MB at most) */
@@ -186,6 +206,7 @@ public final class CpuSplit {
     private static native void nativeConfigure(int threads, int cores, int smallMThreads, boolean adaptiveShare);
     private static native void nativeHearingFirst(boolean on);
     private static native void nativeHeat(int thermalStatus);
+    private static native void nativeScreenOff(boolean off);
     private static native void nativeTrimMemory();
     private static native String nativeDescribe();
 }

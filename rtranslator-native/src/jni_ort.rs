@@ -411,6 +411,7 @@ pub extern "system" fn Java_ai_onnxruntime_WhisperDecoder_nativeDecode<'l>(
 /// Settings: the trial of two worker lanes with the performance cores shared between them (onnx::pool).
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_tools_CpuSplit_nativeSet(_: JNIEnv, _: JClass, on: jni::sys::jboolean) {
+    crate::log::report_panics();   // the first call of the app's start
     crate::onnx::pool::set_split(on != 0);
 }
 
@@ -430,6 +431,12 @@ pub extern "system" fn Java_nie_translator_rtranslator_tools_CpuSplit_nativeConf
 pub extern "system" fn Java_nie_translator_rtranslator_tools_CpuSplit_nativeHearingFirst(_: JNIEnv, _: JClass, on: jni::sys::jboolean) {
     crate::onnx::pool::set_hearing_first(on != 0);
     crate::onnx::pool::set_pause_for_hearing(on != 0);
+}
+
+/// the screen went off or came on: off, hearing goes before translating (pool::set_screen_off)
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_tools_CpuSplit_nativeScreenOff(_: JNIEnv, _: JClass, off: jni::sys::jboolean) {
+    crate::onnx::pool::set_screen_off(off != 0, 0);
 }
 
 /// Android's thermal status (PowerManager: 0 none, 1 light, 2 moderate, 3 severe ...) for the coordinator, which counts
