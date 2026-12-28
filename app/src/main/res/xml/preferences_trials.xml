@@ -291,6 +291,11 @@
             android:title="@string/preference_title_tpu_small_bench"
             android:summary="@string/preference_description_tpu_small_bench"
             app:iconSpaceReserved="false" />
+        <androidx.preference.Preference
+            android:key="tpuEncoderBench"
+            android:title="@string/preference_title_tpu_encoder_bench"
+            android:summary="@string/preference_description_tpu_encoder_bench"
+            app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="cpuThreadBudget"
             android:defaultValue="false"
