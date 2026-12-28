@@ -149,6 +149,26 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/translation/HyTokenizerTest.java
           java -Dstdout.encoding=UTF-8 -cp /tmp/jttok nie.translator.rtranslator.voice_translation.neural_networks.voice.WhisperDetokenizerTest
           java -Dstdout.encoding=UTF-8 -cp /tmp/jttok nie.translator.rtranslator.voice_translation.neural_networks.translation.HyTokenizerTest
+          # the microphone's ring, a sentence said twice, the context words: what the Rust conversation flow must match
+          # (AudioRingTest and RepeatCollapseTest are JUnit 4: the two jars from Maven Central, checked by hash)
+          mkdir -p /tmp/junit /tmp/jtvo && (cd /tmp/junit \
+            && curl -sSfLO https://repo1.maven.org/maven2/junit/junit/4.13.2/junit-4.13.2.jar \
+            && curl -sSfLO https://repo1.maven.org/maven2/org/hamcrest/hamcrest-core/1.3/hamcrest-core-1.3.jar \
+            && printf '%s\n' '8e495b634469d64fb8acfa3495a065cbacc8a0fff55ce1e31007be4c16dc57d3  junit-4.13.2.jar' \
+                             '66fdef91e9739348df7a096aa384a5685f4e875584cce89386a7a47251c4d8e9  hamcrest-core-1.3.jar' | sha256sum -c -)
+          V=nie/translator/rtranslator/voice_translation/neural_networks/voice
+          javac -encoding UTF-8 -cp /tmp/junit/junit-4.13.2.jar -d /tmp/jtvo \
+            app/src/main/java/$V/AudioRing.java app/src/main/java/$V/RepeatCollapse.java \
+            app/src/main/java/$V/AsrContextTerms.java app/src/main/java/$V/PromptContext.java \
+            app/src/test/java/$V/AudioRingTest.java app/src/test/java/$V/RepeatCollapseTest.java app/src/test/java/$V/AsrContextTermsTest.java
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtvo:/tmp/junit/junit-4.13.2.jar:/tmp/junit/hamcrest-core-1.3.jar org.junit.runner.JUnitCore \
+            nie.translator.rtranslator.voice_translation.neural_networks.voice.AudioRingTest \
+            nie.translator.rtranslator.voice_translation.neural_networks.voice.RepeatCollapseTest
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtvo nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrContextTermsTest
+          # why the process ended (Android's exit records, a native crash's place without the abort message), on the stand-ins
+          mkdir -p /tmp/jtex && javac -encoding UTF-8 -cp /tmp/junit/junit-4.13.2.jar -d /tmp/jtex $(find app/src/test/stubs -name '*.java') \
+            app/src/main/java/nie/translator/rtranslator/tools/ExitReasons.java app/src/test/java/nie/translator/rtranslator/tools/ExitReasonsTest.java
+          java -cp /tmp/jtex:/tmp/junit/junit-4.13.2.jar:/tmp/junit/hamcrest-core-1.3.jar org.junit.runner.JUnitCore nie.translator.rtranslator.tools.ExitReasonsTest
           # near speech vs the room's sound (simulated rooms: quiet, fan, far voices, a bang)
           mkdir -p /tmp/jtng && cp -r app/src/main/resources/. /tmp/jtng/ && javac -encoding UTF-8 -d /tmp/jtng \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NoiseGate.java \

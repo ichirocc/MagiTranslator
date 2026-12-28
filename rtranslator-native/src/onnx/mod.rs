@@ -310,8 +310,8 @@ fn prepack(g: &model::Graph) {
 
 /// Per-operator accumulated seconds (when RT_PROFILE is set).
 pub fn profile_report() -> Vec<(String, f64)> {
-    let mut v: Vec<(String, f64)> = PROFILE.lock().unwrap().iter().map(|(k, v)| (k.clone(), *v)).collect();
-    v.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap());
+    let mut v: Vec<(String, f64)> = PROFILE.lock().unwrap_or_else(|e| e.into_inner()).iter().map(|(k, v)| (k.clone(), *v)).collect();
+    v.sort_by(|a, b| b.1.total_cmp(&a.1));
     v
 }
 
@@ -437,7 +437,7 @@ fn run_nodes(graph: &Graph, env: &mut HashMap<String, Tensor>, outer: &[&HashMap
         };
         RUN_PROFILE.with(|p| if let Some(m) = p.borrow_mut().as_mut() { *m.entry(node.op_type.clone()).or_insert(0.0) += tr.elapsed().as_secs_f64(); });
         if let (Some(t0), Some(key)) = (t0, key) {
-            *PROFILE.lock().unwrap().entry(key).or_insert(0.0) += t0.elapsed().as_secs_f64();
+            *PROFILE.lock().unwrap_or_else(|e| e.into_inner()).entry(key).or_insert(0.0) += t0.elapsed().as_secs_f64();
         }
         for (name, t) in node.outputs.iter().zip(outs) {
             if !name.is_empty() {
