@@ -76,7 +76,22 @@ pub unsafe fn dots(a8: &[i8], m: usize, pb: &PackedB, j0: usize, j1: usize, out:
     // decoder steps (1-7 rows; Whisper's batch-2 beam step has 2): SDOT. Device log 2026-12-02 (magi.27, Pixel 10 Pro XL):
     // DynamicQuantizeMatMul per Whisper decoder step was ~190 ms with 1 row (SDOT) but 620-900 ms with 2 rows (SMMLA).
     // SMMLA is kept for the encoders (hundreds of rows). Integer sums: identical either way.
-    if i8mm() && m >= 8 { if std::env::var_os("RTRANSLATOR_NO_MMLA8").is_some() { dots_mmla(a8, m, pb, j0, j1, out) } else { dots_mmla8(a8, m, pb, j0, j1, out) } } else { dots_sdot(a8, m, pb, j0, j1, out) }
+    if i8mm() && m >= 8 { if no_mmla8() { dots_mmla(a8, m, pb, j0, j1, out) } else { dots_mmla8(a8, m, pb, j0, j1, out) } } else { dots_sdot(a8, m, pb, j0, j1, out) }
+}
+
+fn no_mmla8() -> bool {
+    static A: OnceLock<bool> = OnceLock::new();
+    *A.get_or_init(|| std::env::var_os("RTRANSLATOR_NO_MMLA8").is_some())
+}
+
+/// Whether `dots` of `m` rows reads A interleaved in row pairs (dots_mmla8): then a caller that splits the columns
+/// over threads interleaves A once (`interleave`) and passes it to `dots_pre`, instead of every column chunk
+/// interleaving the whole of A again (16 chunks of a 126 x 4096 product: 8 MB copied per call).
+pub fn wants_interleaved(m: usize) -> bool { i8mm() && m >= 8 && !no_mmla8() }
+
+/// `dots` with A already interleaved by `interleave` when `wants_interleaved(m)` (else `ai` is not read).
+pub unsafe fn dots_pre(a8: &[i8], ai: &[i8], m: usize, pb: &PackedB, j0: usize, j1: usize, out: &mut [i32]) {
+    if wants_interleaved(m) { dots_mmla8_pre(ai, m, pb, j0, j1, out) } else { dots(a8, m, pb, j0, j1, out) }
 }
 
 /// Tensor G5 (Pixel 10 Pro XL) has i8mm: SMMLA does a 2x2 block over 8 k per instruction, twice SDOT's work.
@@ -140,21 +155,36 @@ pub unsafe fn dots_mmla(a8: &[i8], m: usize, pb: &PackedB, j0: usize, j1: usize,
 /// sums: identical. Missing rows are zero rows, missing columns read a zero row (their sums are not stored).
 #[target_feature(enable = "i8mm")]
 pub unsafe fn dots_mmla8(a8: &[i8], m: usize, pb: &PackedB, j0: usize, j1: usize, out: &mut [i32]) {
+    dots_mmla8_pre(&interleave(a8, m, pb.kp), m, pb, j0, j1, out)
+}
+
+/// A (m rows of kp bytes) as row pairs, [t/8][row 2p, row 2p+1] 16 bytes each, for dots_mmla8 (a missing last row
+/// is zeros). Row pairs filled in parallel.
+pub fn interleave(a8: &[i8], m: usize, kp: usize) -> Vec<i8> {
+    let pairs = m.div_ceil(2);
+    let mut ai = vec![0i8; pairs * 2 * kp];
+    super::par::chunks(&mut ai, 2 * kp * 8, super::par::threads().min(pairs.div_ceil(8)).max(1), |ci, c| {
+        for (pp, dst) in c.chunks_mut(2 * kp).enumerate() {
+            let p = ci * 8 + pp;
+            for r in 0..2 {
+                let i = 2 * p + r;
+                if i >= m { continue; }
+                let src = &a8[i * kp..(i + 1) * kp];
+                for tb in 0..kp / 8 {
+                    let d = tb * 16 + r * 8;
+                    dst[d..d + 8].copy_from_slice(&src[tb * 8..tb * 8 + 8]);
+                }
+            }
+        }
+    });
+    ai
+}
+
+#[target_feature(enable = "i8mm")]
+unsafe fn dots_mmla8_pre(ai: &[i8], m: usize, pb: &PackedB, j0: usize, j1: usize, out: &mut [i32]) {
     let kp = pb.kp;
     let w = j1 - j0;
     let pairs = m.div_ceil(2);
-    let mut ai = vec![0i8; pairs * 2 * kp];
-    for p in 0..pairs {
-        for r in 0..2 {
-            let i = 2 * p + r;
-            if i >= m { continue; }
-            let src = &a8[i * kp..(i + 1) * kp];
-            for tb in 0..kp / 8 {
-                let d = p * 2 * kp + tb * 16 + r * 8;
-                ai[d..d + 8].copy_from_slice(&src[tb * 8..tb * 8 + 8]);
-            }
-        }
-    }
     let zero = vec![0i8; kp];
     let zpair = vec![0i8; 2 * kp];
     let mut p0 = 0;

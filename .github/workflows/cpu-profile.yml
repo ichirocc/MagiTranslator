@@ -7,8 +7,8 @@ on:
     inputs:
       secs: { description: 'seconds of speech', default: '10' }
   push:
-    branches: [claude/cpu-profile]
-    paths: ['.github/workflows/cpu-profile.yml', 'tools/cpu_profile/**']
+    branches: [claude/cpu-profile, claude/project-thread-kwiqya]
+    paths: ['.github/workflows/cpu-profile.yml', 'tools/cpu_profile/**', 'rtranslator-native/src/**']
 jobs:
   profile:
     runs-on: ubuntu-24.04-arm
@@ -19,6 +19,9 @@ jobs:
           curl -sL -o p.zip https://github.com/ichirocc/ColabMagi/releases/download/parakeet-ja-v5/Parakeet_ja_v5.zip
           mkdir model && unzip -q p.zip -d model && find model -name '*.onnx' -exec ls -la {} +
           echo "DIR=$(dirname "$(find model -name encoder.int8.onnx | head -1)")" >> "$GITHUB_ENV"
+      - name: Rust tests on ARM (NEON / i8mm kernels against the portable loops)
+        working-directory: rtranslator-native
+        run: cargo test --release --lib
       - name: Rust interpreter
         working-directory: rtranslator-native
         run: |
