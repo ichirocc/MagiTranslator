@@ -285,11 +285,16 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
                 sameTpu += starts ? 1 : 0;
                 firsts.add(tpu.firstLogits);
                 writeKv(new File(outDir, String.format(Locale.ROOT, "kv_%02d.npz", s)), kv, n);
-                refl.append(refLine(s, tgt, ids, n, tpu.firstLogits, tg));
+                refl.append(refLine(s, tgt, ids, n, tpu.firstLogits, tg, want, got));
                 if (steps.size() > 1) tpuStep.add(median(steps.subList(1, steps.size())));
                 line(out, String.format(Locale.ROOT, "%2d %s %d 語: TPU 読み %d ms（計算 %d）、受け渡し %d ms、CPU 読み %d ms（使い回し %d 語）、K %.4f V %.4f、受け渡し %s、TPU が書いた頭 %s",
                         s + 1, tgt, n, tpuRead.get(tpuRead.size() - 1), tpuNpu.get(tpuNpu.size() - 1), handOver.get(handOver.size() - 1), st[3] / 1000, st[1], k, v,
                         eq ? "同じ" : "違う", starts ? "同じ" : "違う"));
+                if (!eq) {   // the sentences are this file's own, so both translations can be shown
+                    line(out, "   原文: " + SENTENCES[s]);
+                    line(out, "   CPU だけ: " + want.trim());
+                    line(out, "   TPU で読む: " + got.trim());
+                }
             }
             if (stopped) return null;
             try (OutputStream os = new FileOutputStream(new File(outDir, "ref.jsonl"))) { os.write(refl.toString().getBytes(StandardCharsets.UTF_8)); }
@@ -567,14 +572,15 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
         }
     }
 
-    /** one line in npu_ref's ref.jsonl form: n, dir, ids, prefill_p, first-step top5, the TPU's greedy ids */
-    private static String refLine(int s, String tgt, int[] ids, int n, float[] lg, int[] greedy) {
+    /** one line in npu_ref's ref.jsonl form: n, dir, ids, prefill_p, first-step top5, the TPU's greedy ids; and the two translations compared (CPU alone, and read by the TPU) */
+    private static String refLine(int s, String tgt, int[] ids, int n, float[] lg, int[] greedy, String cpu, String handed) {
         Integer[] order = new Integer[lg == null ? 0 : lg.length];
         for (int i = 0; i < order.length; i++) order[i] = i;
         java.util.Arrays.sort(order, (a, b) -> Float.compare(lg[b], lg[a]));
         StringBuilder b = new StringBuilder("{\"n\": ").append(s).append(", \"dir\": \"ja-").append(tgt).append("\", \"ids\": ").append(Arrays.toString(ids))
                 .append(", \"prefill_p\": ").append(n).append(", \"first_top5\": ").append(Arrays.toString(Arrays.copyOf(order, Math.min(5, order.length))))
-                .append(", \"greedy_out\": ").append(Arrays.toString(greedy)).append("}\n");
+                .append(", \"greedy_out\": ").append(Arrays.toString(greedy))
+                .append(", \"cpu\": ").append(JSONObject.quote(cpu)).append(", \"handed_over\": ").append(JSONObject.quote(handed)).append("}\n");
         return b.toString();
     }
 

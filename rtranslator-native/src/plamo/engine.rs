@@ -213,7 +213,8 @@ impl Engine {
     /// A prompt read elsewhere (the TPU's prefill) handed over: `ids` are its tokens but the last (that one is decoded
     /// here, at position ids.len()), `k[layer]` / `v[layer]` their keys and values, ids.len() rows of the cache width
     /// each (position-major). The key is after the norm and RoPE (YaRN on the full-attention layers), as this engine
-    /// stores it. A following `complete` with a prompt that starts with `ids` reads only the rest. False when the
+    /// stores it. A following `complete` with a prompt that starts with `ids` reads only the rest (with set_exact_reads
+    /// from the multiple of 4 below, and its translation is then the hand-over's, not a whole read's). False when the
     /// sizes do not fit (the cache is left empty for the slot).
     pub fn import_prefix(&mut self, slot: usize, ids: &[i32], k: &[Vec<f32>], v: &[Vec<f32>]) -> bool {
         if slot >= SLOTS { return false; }
@@ -228,6 +229,8 @@ impl Engine {
             for l in 0..nl { self.kv.put(l, c, &k[l][i * w..(i + 1) * w], &v[l][i * w..(i + 1) * w]); }
         }
         self.cached[slot] = ids.to_vec();
+        // handed over to be used: with exact reads too (0 here made the next `complete` read the whole prompt again)
+        self.exact[slot] = p / 4 * 4;
         true
     }
 
