@@ -2,9 +2,9 @@
 
 [日本語](Privacy_Policy_MagiTranslator_ja.md)
 
-> This describes what the source code (`ichirocc/MagiTranslator`) does as of 2026-12-26. The Japanese version is the original; if the two differ, the Japanese version applies.
+> This describes what the source code (`ichirocc/MagiTranslator`) does as of 2026-12-28. The Japanese version is the original; if the two differ, the Japanese version applies.
 
-Last updated: 2026-12-26
+Last updated: 2026-12-28
 
 ## 1. About this policy
 
@@ -29,12 +29,21 @@ The App handles the following information only on the user's device. Speech reco
 
 | Information | Used for | Kept |
 |---|---|---|
-| Sound from the microphone | Speech recognition | Not saved by default (see "Only when turned on in the settings" below) |
-| Recognized text and translations | Shown on the screen, and used as context for the next translation | Conversation screen: by default only in memory, while the App is in use |
+| Sound from the microphone | Speech recognition | Not saved while the screen is on. Only while the screen is off, sound waiting to be recognized is saved for a short time, encrypted (see "While the screen is off" below). Otherwise see "Only when turned on in the settings" below |
+| Recognized text and translations | Shown on the screen, and used as context for the next translation | Conversation screen: by default only in memory, while the App is in use. Only while the screen is off, also saved for a short time, encrypted (see "While the screen is off" below) |
 | Sentences translated on the text screen, and their translations | Showing the history | The newest 30 are saved on the device (in the App's data). They can be deleted on the history screen, one by one or all at once |
 | Photos taken for camera translation, and copies of images that were chosen, pasted or sent from another app (the original images are left as they are) | Reading the Japanese text of the photo (ML Kit, on the device) | Kept for a short time in the App's cache and deleted after reading. If the App is left before the reading ends, they are deleted when the text screen is opened next or when the next photo is taken |
 | Settings, user dictionaries (terms, phrases, words to prefer in speech recognition), name hints | Running the App | Saved on the device (in the App's data) |
 | The App's activity record (log) and the record of the last crash | Looking into problems | Saved on the device. By default it contains no text of conversations |
+
+While the screen is off:
+
+When the device's screen turns off with the conversation screen open, the sound waiting to be recognized (at most one hour of speech) and the text of the conversation are saved, encrypted, in the App's data, so that the conversation can go on if the App crashes or is ended by the device. The encryption key is protected by the device's Android Keystore. Nothing is sent outside the device. The sound may contain the voices of people nearby.
+
+- Sound is deleted soon after it has been recognized.
+- When the screen turns on, or the user ends the conversation, all of it is deleted.
+- If the App was ended in the middle, it is read back and deleted when the conversation screen is opened next. Until then it stays on the device.
+- Anything older than 24 hours is not read back, and is deleted when the App is opened next.
 
 Only when turned on in the settings (both are off by default):
 

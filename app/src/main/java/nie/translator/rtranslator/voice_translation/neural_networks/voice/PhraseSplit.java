@@ -175,6 +175,13 @@ public final class PhraseSplit {
         while (speculationTokens.size() > 8) speculationTokens.pollFirst();
     }
 
+    /** the audio waits as 16 bit: what is known of it goes to {@code to} (a stand-in, then the new array), and the
+     *  old array is not held here any more */
+    public static synchronized void rekey(Object from, Object to) {
+        for (Object[] a : partVoicing) if (a[0] == from) a[0] = to;
+        for (Object[] a : speculationTokens) if (a[0] == from) a[0] = to;
+    }
+
     /** the token the recorder gave this audio, 0 when none */
     public static synchronized long speculationToken(float[] data) {
         for (Object[] a : speculationTokens) if (a[0] == data) return (Long) a[1];
