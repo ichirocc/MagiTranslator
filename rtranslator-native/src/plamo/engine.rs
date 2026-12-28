@@ -40,7 +40,13 @@ pub struct Engine {
     speed: [[f64; 2]; SLOTS],
     calls: [u64; SLOTS],
     /// per slot: the output vocabulary of its target language (set_vocab), None: the whole vocabulary
-    heads: [Option<HeadSubset>; SLOTS],
+    heads: [Option<std::sync::Arc<HeadSubset>>; SLOTS],
+    /// for a slot without its own (the retry slot, both directions): the output vocabulary of the language a prompt
+    /// asks for in its last output tag (vocab_by_target): the prompt's tail tokens and the vocabulary
+    by_target: Vec<(Vec<i32>, std::sync::Arc<HeadSubset>)>,
+    /// this call's output vocabulary: the slot's own, else by_target's for this prompt (set at the start of each
+    /// complete, so nothing of the previous direction stays)
+    call_head: Option<std::sync::Arc<HeadSubset>>,
     /// set_sampling: other wordings of a translation. None: greedy, as every ordinary translation is
     draw: Option<Draw>,
     /// per slot: how many cached tokens have the keys and values a whole read of the prompt gives (a multiple of 4)
@@ -111,7 +117,7 @@ impl Engine {
         let kv = model.new_kv(slot_ctx * SLOTS);
         Ok(Engine { model, tok, kv, head: 0, cached: std::array::from_fn(|_| vec![]), slot_ctx, n_batch: slot_ctx, nth: threads.max(1), eog, stats: [0; 5], shifted: 0, draft: 0, draft_stats: [0; 4],
             stores: std::array::from_fn(|_| Default::default()), speed: [[f64::NAN; 2]; SLOTS], calls: [0; SLOTS],
-            heads: std::array::from_fn(|_| None), draw: None, exact: [0; SLOTS], exact_reads: false })
+            heads: std::array::from_fn(|_| None), by_target: vec![], call_head: None, draw: None, exact: [0; SLOTS], exact_reads: false })
     }
 
     pub fn is_eog(&self, t: i32) -> bool { self.eog.contains(&t) }
@@ -198,7 +204,7 @@ impl Engine {
             let e = (s + N_UBATCH).min(n);
             let cells = self.find_slot(e - s)?;
             let ub: Vec<Tok> = (s..e).map(|i| Tok { id: toks[i], pos: (pos0 + i) as i32, seq: slot as i32, cell: cells[i - s] }).collect();
-            out = self.model.forward_head(&ub, &mut self.kv, Self::nth_now(self.nth), usize::from(logits && e == n), false, self.heads[slot].as_ref());
+            out = self.model.forward_head(&ub, &mut self.kv, Self::nth_now(self.nth), usize::from(logits && e == n), false, self.call_head.as_deref());
             s = e;
         }
         Some(out)
@@ -294,7 +300,7 @@ impl Engine {
     fn decode_rows(&mut self, slot: usize, toks: &[i32], pos0: usize) -> Option<Vec<f32>> {
         let cells = self.find_slot(toks.len())?;
         let ub: Vec<Tok> = toks.iter().enumerate().map(|(i, &id)| Tok { id, pos: (pos0 + i) as i32, seq: slot as i32, cell: cells[i] }).collect();
-        self.model.forward_head(&ub, &mut self.kv, Self::nth_now(self.nth), toks.len(), true, self.heads[slot].as_ref())
+        self.model.forward_head(&ub, &mut self.kv, Self::nth_now(self.nth), toks.len(), true, self.call_head.as_deref())
     }
 
     /// Restricts what `slot` can generate to the tokens of a language ("ne": Devanagari, "ja": kana, kanji and
@@ -305,8 +311,30 @@ impl Engine {
         if slot >= SLOTS { return 0; }
         let ids: Option<Vec<i32>> = lang.map(|l| (0..self.model.n_vocab as i32).filter(|&i| self.tok.is_special_or_byte(i) || piece_in_script(&self.tok.piece(i), l)).collect());
         let n = ids.as_ref().map_or(self.model.n_vocab, |v| v.len());
-        self.heads[slot] = ids.map(|v| self.model.head_subset(v));
+        self.heads[slot] = ids.map(|v| std::sync::Arc::new(self.model.head_subset(v)));
         n
+    }
+
+    /// Slots without their own vocabulary (set_vocab) generate from `lang`'s alone when a prompt ends with the output
+    /// tag of `lang` (PlamoPrompt.output: `<|plamo:tag|>output<|plamo:key|>lang<|plamo:val|>ne<|plamo:msg|>`), and from
+    /// the whole vocabulary otherwise. Shares a slot's vocabulary of the same language when there is one.
+    pub fn vocab_by_target(&mut self, lang: &str) {
+        // from the tag on: what the tokenizer puts in front of a text (BOS) is not part of the tail
+        let all = self.tok.tokenize(&format!("<|plamo:tag|>output<|plamo:key|>lang<|plamo:val|>{lang}<|plamo:msg|>"));
+        let Some(&tag) = self.tok.tokenize("<|plamo:tag|>").last() else { return };
+        let Some(at) = all.iter().rposition(|&t| t == tag) else { return };
+        let tail = all[at..].to_vec();
+        if tail.len() < 4 || self.by_target.iter().any(|(t, _)| *t == tail) { return; }
+        let ids: Vec<i32> = (0..self.model.n_vocab as i32).filter(|&i| self.tok.is_special_or_byte(i) || piece_in_script(&self.tok.piece(i), lang)).collect();
+        let head = self.heads.iter().flatten().find(|h| h.ids == ids).cloned().unwrap_or_else(|| std::sync::Arc::new(self.model.head_subset(ids)));
+        self.by_target.push((tail, head));
+    }
+
+    /// the size of the last call's output vocabulary (the whole one where it was not restricted)
+    pub fn last_vocab(&self) -> usize { self.call_head.as_ref().map_or(self.model.n_vocab, |h| h.ids.len()) }
+
+    fn head_for(&self, slot: usize, toks: &[i32]) -> Option<std::sync::Arc<HeadSubset>> {
+        self.heads[slot].clone().or_else(|| self.by_target.iter().find(|(t, _)| toks.ends_with(t)).map(|(_, h)| h.clone()))
     }
 
     /// The next calls draw their tokens (temperature > 0, the same seed gives the same text) instead of taking the most
@@ -320,6 +348,9 @@ impl Engine {
     /// no faster.
     pub fn restrict_outputs(&mut self) {
         self.set_vocab(0, Some("ne"));
+        // the retry slot serves both directions: Nepali alone when it translates into Nepali (device 12-28: 37 of 48
+        // translations of a talk ran there, 30-34 ms a token against slot 0's 26-29)
+        self.vocab_by_target("ne");
     }
 
     /// The start of `toks` already in the slot's cache, kept (with the turns after a cut moved back, magi.224); the
@@ -406,6 +437,7 @@ impl Engine {
     fn complete_ids_inner(&mut self, slot: usize, toks: Vec<i32>, max_tokens: usize, stops: &[&str], mut on_text: Option<&mut dyn FnMut(&[u8])>, should_stop: Option<&dyn Fn() -> bool>) -> Option<Vec<u8>> {
         if slot >= SLOTS { return None; }
         if toks.is_empty() || toks.len() + max_tokens > self.slot_ctx { return None; }
+        self.call_head = self.head_for(slot, &toks);
         let t0 = std::time::Instant::now();
         let (mut s, keep, shifted) = self.reuse_prefix(slot, &toks, true);
         let mut lg = None;
