@@ -37,7 +37,6 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -50,6 +49,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import nie.translator.rtranslator.Global;
 import nie.translator.rtranslator.R;
+import nie.translator.rtranslator.downloader.ModelSources;
+import nie.translator.rtranslator.downloader.ParallelDownload;
 import nie.translator.rtranslator.jane.PlamoPrompt;
 import nie.translator.rtranslator.plamo.PlamoEngine;
 import nie.translator.rtranslator.plamo.PlamoModels;
@@ -93,6 +94,7 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
     private final Global global;
     private final Handler main = new Handler(Looper.getMainLooper());
     private volatile boolean stopped;
+    private volatile ParallelDownload download;
     private AlertDialog progress;
 
     private TpuPlamoBench(Fragment fragment) {
@@ -134,7 +136,7 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
         progress = new AlertDialog.Builder(fragment.requireContext())
                 .setTitle(R.string.preference_title_tpu_plamo_bench)
                 .setMessage(fragment.getString(R.string.speed_bench_preparing))
-                .setNegativeButton(R.string.speed_bench_stop, (d, w) -> stopped = true)
+                .setNegativeButton(R.string.speed_bench_stop, (d, w) -> stop())
                 .setCancelable(false)
                 .create();
         progress.show();
@@ -157,8 +159,14 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
 
     @Override
     public void onStop(@NonNull LifecycleOwner owner) {
-        stopped = true;
+        stop();
         close();
+    }
+
+    private void stop() {
+        stopped = true;
+        ParallelDownload d = download;
+        if (d != null) d.stop(false);
     }
 
     private void close() {
@@ -342,36 +350,27 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
         }
     }
 
+    /** Several connections; stopped (also by leaving the screen) it goes on from there the next time. */
     @Nullable
-    private String download(String url, File to, long size, String sha256) throws Exception {
-        File part = new File(to.getParentFile(), to.getName() + ".part");
-        MessageDigest sha = MessageDigest.getInstance("SHA-256");
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setConnectTimeout(20_000);
-        c.setReadTimeout(60_000);
-        if (c.getResponseCode() != 200) return "ダウンロードできませんでした（HTTP " + c.getResponseCode() + "）";
-        long got = 0, shown = -1;
-        try (InputStream in = c.getInputStream(); OutputStream os = new FileOutputStream(part)) {
-            byte[] buf = new byte[1 << 20];
-            int n;
-            while ((n = in.read(buf)) > 0) {
-                if (stopped) return "止めました";
-                os.write(buf, 0, n);
-                sha.update(buf, 0, n);
-                got += n;
-                long pct = got * 100 / Math.max(1, size);
-                if (pct != shown) { shown = pct; say(to.getName() + " をダウンロードしています " + pct + "%（" + (size >> 20) + " MB）"); }
-            }
-        } finally {
-            c.disconnect();
-        }
-        StringBuilder hex = new StringBuilder();
-        for (byte x : sha.digest()) hex.append(String.format(Locale.ROOT, "%02x", x));
-        if (got != size || !hex.toString().equals(sha256)) {
-            if (!part.delete()) Log.w(TAG, "part not deleted");
+    private String download(String url, File to, long size, String sha256) throws IOException {
+        long began = android.os.SystemClock.elapsedRealtime();
+        ParallelDownload d = new ParallelDownload(url, to, (got, total) ->
+                say(to.getName() + " をダウンロードしています " + got * 100 / Math.max(1, total) + "%（" + (total >> 20) + " MB）"));
+        download = d;
+        if (stopped) d.stop(false);
+        ParallelDownload.Result r = d.run();
+        download = null;
+        if (stopped) return "止めました";
+        if (r != ParallelDownload.Result.DONE) return "ダウンロードできませんでした（" + (d.failure() != null ? d.failure().getMessage() : r) + "）";
+        Log.i(TAG, to.getName() + ": downloaded in " + (android.os.SystemClock.elapsedRealtime() - began) + " ms");
+        say(to.getName() + " を確かめています");
+        String hex = ModelSources.sha256(to);
+        if (to.length() != size || !hex.equals(sha256)) {
+            long got = to.length();
+            if (!to.delete()) Log.w(TAG, "not deleted: " + to);
             return to.getName() + " が違います（" + got + " バイト、SHA-256 " + hex + "）";
         }
-        return part.renameTo(to) ? null : "ファイルを置けませんでした";
+        return null;
     }
 
     /**
