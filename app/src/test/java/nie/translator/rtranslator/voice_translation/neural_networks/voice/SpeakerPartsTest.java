@@ -27,6 +27,11 @@ public class SpeakerPartsTest {
         check(SpeakerParts.frames(soft)[0][3] == -(Short.MAX_VALUE / 2), "soft sound is brought to half of full scale");
         check(SpeakerParts.frames(new float[SpeakerParts.FRAME])[0][3] == 0, "silence stays silence");
 
+        boolean[] on = {false, true, false, true, true, false, false, false, false, false};
+        float[] s = SpeakerParts.spoken(pcm, on, 100 * SpeakerParts.FRAME);
+        check(s.length == 3 * SpeakerParts.FRAME && s[0] == pcm[SpeakerParts.FRAME] && s[SpeakerParts.FRAME] == pcm[3 * SpeakerParts.FRAME], "only the frames in which somebody speaks");
+        check(SpeakerParts.spoken(pcm, on, 2 * SpeakerParts.FRAME).length == 2 * SpeakerParts.FRAME && SpeakerParts.spoken(pcm, new boolean[10], 9999).length == 0, "at most so much; none: nothing");
+
         if (fail > 0) { System.out.println(fail + " FAILED"); System.exit(1); }
         System.out.println("SpeakerPartsTest: all passed");
     }

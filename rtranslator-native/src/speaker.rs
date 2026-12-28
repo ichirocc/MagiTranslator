@@ -4,7 +4,8 @@
 //!
 //! The voice model is CAM++ (3D-Speaker, iic/speech_campplus_sv_zh_en_16k-common_advanced, Apache-2.0): a vector of 192
 //! numbers for a stretch of sound, near to each other for the same voice. The vectors live only while one recording is
-//! looked at: nothing about a voice is kept, compared with an earlier recording or given a name.
+//! looked at: nothing about a voice is kept, compared with an earlier recording or given a name. (`voice` gives the
+//! vector of one sound to the app's VoicePeople, setting speakerColors, which holds it for one conversation.)
 //!
 //! 1. The speech is parted at its pauses (0.16 s and longer), where a turn is mostly taken. A part that goes on for
 //!    long is also parted where its voice changes: the voice of every 1.5 s, twice a second, and a place where the
@@ -171,13 +172,15 @@ impl Speaker {
     }
 
     /// The places (samples) where another voice begins; empty for one voice, and for sound too short for two.
-    /// `speech`: for every whole FRAME of the sound, whether somebody speaks in it.
-    pub fn cuts(&self, pcm: &[f32], speech: &[bool]) -> Result<Vec<usize>, String> {
+    /// `speech`: for every whole FRAME of the sound, whether somebody speaks in it. `inside`: a long part is also looked
+    /// at for a change without a pause. That is most of the work (a 1.5 s window twice a second, 3 s of sound for each
+    /// second); without it only the pauses are, for a device that is already behind.
+    pub fn cuts(&self, pcm: &[f32], speech: &[bool], inside: bool) -> Result<Vec<usize>, String> {
         let frames = (pcm.len() / FRAME).min(speech.len());
         let speech = &speech[..frames];
         if speech.iter().filter(|&&s| s).count() < LEAST_SPEECH { return Ok(vec![]); }
         let mut parts = parts(speech);
-        if frames >= 2 * WINDOW {
+        if inside && frames >= 2 * WINDOW {
             let windows = self.voices(pcm, &(0..=frames - WINDOW).step_by(STEP).map(|k| (k, k + WINDOW)).collect::<Vec<_>>())?;
             parts = parted(parts, &changes(&windows));
         }

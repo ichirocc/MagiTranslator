@@ -49,10 +49,14 @@ public abstract class GeneralActivity extends AppCompatActivity {
     /** magi.416: the speaker colour pair this activity was created with (Settings: ふたりの色) */
     private String accentPalette = nie.translator.rtranslator.tools.gui.AccentPalette.DEFAULT;
 
+    /** the colours of all people, as they were when this activity was created */
+    private String peopleColors = "";
+
     @Override
     protected void attachBaseContext(android.content.Context base) {
         fontScale = nie.translator.rtranslator.tools.gui.AppFontScale.of(base);
         accentPalette = nie.translator.rtranslator.tools.gui.AccentPalette.of(base);   //before the theme is built
+        peopleColors = nie.translator.rtranslator.tools.gui.AccentPalette.state(base);
         super.attachBaseContext(nie.translator.rtranslator.tools.gui.AppFontScale.wrap(base));
     }
 
@@ -81,7 +85,7 @@ public abstract class GeneralActivity extends AppCompatActivity {
         // the text size was changed in Settings while this activity was in the back stack: create it again
         // magi.416: the same for the speaker colours
         if (!(this instanceof LoadingActivity) && (nie.translator.rtranslator.tools.gui.AppFontScale.of(this) != fontScale
-                || !nie.translator.rtranslator.tools.gui.AccentPalette.of(this).equals(accentPalette))) recreate();
+                || !nie.translator.rtranslator.tools.gui.AccentPalette.state(this).equals(peopleColors))) recreate();
     }
 
     @Override

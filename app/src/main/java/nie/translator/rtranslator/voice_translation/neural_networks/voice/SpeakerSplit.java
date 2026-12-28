@@ -21,7 +21,8 @@ import nie.translator.rtranslator.tools.MemoryGuard;
  * code (rtranslator-native src/speaker.rs, where the steps and the numbers are explained).
  *
  * How a voice sounds is worked out in memory for one recording and forgotten with it: nothing about a voice is
- * stored, logged, sent, compared with an earlier recording or given a name.
+ * stored, logged, sent, compared with an earlier recording or given a name. Only setting speakerColors ({@link #voice},
+ * VoicePeople) compares the voices of one conversation, in memory, and forgets them with it.
  *
  * Off, not downloaded, not loadable, or one voice: the recording goes on whole, as without this class.
  * Used by one thread at a time (all methods are synchronized).
@@ -49,20 +50,21 @@ public final class SpeakerSplit {
         return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY, false) && file(c).isFile();
     }
 
-    /** the recording (16 kHz mono) in parts of one voice each, in order; the same array alone when it is not cut */
-    public static synchronized float[][] parts(Context c, float[] pcm) {
+    /** the recording (16 kHz mono) in parts of one voice each, in order; the same array alone when it is not cut.
+     *  {@code pausesOnly}: a change of voice without a pause is not looked for (HearBrake) */
+    public static synchronized float[][] parts(Context c, float[] pcm, boolean pausesOnly) {
         float[][] whole = {pcm};
         if (pcm.length < SpeakerParts.LEAST_SAMPLES || !ensureLoaded(c)) return whole;
         long t0 = SystemClock.elapsedRealtime();
         int[] cuts = null;
         try {
-            cuts = nativeCuts(handle, pcm, speech(c, pcm));
+            cuts = nativeCuts(handle, pcm, speech(c, pcm), !pausesOnly);
         } catch (Exception e) {
             Log.w(TAG, "voice detector: " + e);
         }
         if (cuts == null) return whole;
         float[][] parts = SpeakerParts.split(pcm, cuts);
-        Log.i(TAG, pcm.length / 16 + " ms of audio, parts " + parts.length + ", " + (SystemClock.elapsedRealtime() - t0) + " ms");
+        Log.i(TAG, pcm.length / 16 + " ms of audio, parts " + parts.length + ", " + (SystemClock.elapsedRealtime() - t0) + " ms" + (pausesOnly ? ", pauses only" : ""));
         return parts;
     }
 
@@ -76,6 +78,36 @@ public final class SpeakerSplit {
             for (int i = 0; i < frames.length; i++) speech[i] = vad.isSpeech(frames[i]);
         }
         return speech;
+    }
+
+    /** setting speakerColors: the rows get the colour of the person who spoke (VoicePeople) */
+    public static boolean tellsPeople(Context c) {
+        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(VoicePeople.KEY, false) && file(c).isFile();
+    }
+
+    /** the speech looked at for one voice: more takes longer and says little more */
+    private static final int VOICE_SAMPLES = 4 * 16_000;
+
+    /** gets the voice of the speech in the sound and how long that speech is; (null, 0) when it cannot be told */
+    public interface Told { void voice(float[] voice, int speechMs); }
+
+    public static void voice(Context c, float[] pcm, Told told) {
+        float[] voice = null;
+        int ms = 0;
+        synchronized (SpeakerSplit.class) {
+            if (pcm.length >= VoicePeople.LEAST_MS * 16 && ensureLoaded(c)) {
+                long t0 = SystemClock.elapsedRealtime();
+                try {
+                    float[] spoken = SpeakerParts.spoken(pcm, speech(c, pcm), VOICE_SAMPLES);
+                    ms = spoken.length / 16;
+                    if (ms >= VoicePeople.LEAST_MS) voice = nativeVoice(handle, spoken);
+                } catch (Exception | UnsatisfiedLinkError e) {
+                    Log.w(TAG, "voice: " + e);
+                }
+                Log.i(TAG, "voice of " + ms + " ms of speech" + (voice == null ? " not told" : "") + ", " + (SystemClock.elapsedRealtime() - t0) + " ms");
+            }
+        }
+        told.voice(voice, voice == null ? 0 : ms);
     }
 
     private static boolean ensureLoaded(Context c) {
@@ -101,6 +133,7 @@ public final class SpeakerSplit {
     }
 
     private static native long nativeLoad(String path);
-    private static native int[] nativeCuts(long handle, float[] pcm, boolean[] speech);
+    private static native int[] nativeCuts(long handle, float[] pcm, boolean[] speech, boolean inside);
+    private static native float[] nativeVoice(long handle, float[] pcm);
     private static native void nativeFree(long handle);
 }

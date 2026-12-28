@@ -326,7 +326,29 @@
     <string name="preference_title_viet_asr_v3">Use Vietnamese model v3</string>
     <string name="preference_description_viet_asr_v3">Vietnamese is heard by v3, trained further on everyday talk too. Off: v2, from the next utterance on (no download)</string>
     <string name="title_speaker_split">Voices of a conversation</string>
-    <string name="description_speaker_split">CAM++, a public model that compares voices (3D-Speaker, Apache-2.0). Used only with the setting "Split the talk by speaker": it finds where another person begins to speak in one recording. Voices are not stored and do not leave the phone.</string>
+    <string name="description_speaker_split">CAM++, a public model that compares voices (3D-Speaker, Apache-2.0). Used only with the settings "Split the talk by speaker" and "A colour for each speaker": it finds where another person begins to speak, and whose voice it is. Voices are not stored and do not leave the phone.</string>
+    <string name="preference_title_speaker_colors">A colour for each speaker (trial)</string>
+    <string name="preference_description_speaker_colors">Tells people apart by voice and gives up to four a colour and a number. The first two have the "Speaker colours". Short answers and voices that cannot be told are grey. Similar voices can be mixed up. Voices are held in memory only and forgotten when the conversation is closed. Needs "Voices of a conversation" from the model manager</string>
+    <string name="preference_title_speaker_color_3">Colour of the third speaker</string>
+    <string name="preference_title_speaker_color_4">Colour of the fourth speaker</string>
+    <string-array name="speaker_color_entries">
+        <item>Automatic</item>
+        <item>Tangerine</item>
+        <item>Sky</item>
+        <item>Cherry</item>
+        <item>Leaf</item>
+        <item>Mint</item>
+        <item>Grape</item>
+    </string-array>
+    <string-array name="speaker_color_values" translatable="false">
+        <item>auto</item>
+        <item>tangerine</item>
+        <item>sky</item>
+        <item>cherry</item>
+        <item>leaf</item>
+        <item>mint</item>
+        <item>grape</item>
+    </string-array>
     <string name="preference_title_speaker_split">Split the talk by speaker (trial)</string>
     <string name="preference_description_speaker_split">Automatic microphone: when the next person answers at once, their words are written and translated apart. People speaking at the same time and answers under 1.5 seconds are not split. Needs "Voices of a conversation" from the model manager. Voices are not stored</string>
     <string name="preference_title_viet_asr">Hear Vietnamese with the new model</string>
@@ -521,7 +543,7 @@
     <string name="preference_title_plamo_busy_no_examples">Skip examples when busy (trial)</string>
     <string name="preference_description_plamo_busy_no_examples">With 2 or more sentences waiting, or 10 s waited, a sentence is translated without phrase-book examples too (a shorter prompt, sooner)</string>
     <string name="preference_title_voice_queue_drop_stale">Skip translations that came too late (trial)</string>
-    <string name="preference_description_voice_queue_drop_stale">In the voice modes, a sentence that waited over 60 s with 3 or more behind it is not translated, so the talk catches up. It stays on the screen with a mark. Sentences that may tell an amount, a medicine or a “not” are always translated. Never the text screen</string>
+    <string name="preference_description_voice_queue_drop_stale">In the voice modes, a sentence that waited over 45 s with 3 or more behind it (or 20 s with 5 or more) is not translated, so the talk catches up. It stays on the screen with a mark. Sentences that may tell an amount, a medicine, a “not” or an emergency are always translated. Never the text screen, nor what was said with the screen off</string>
     <string name="speech_not_heard">About %1$d s of speech could not be recognized: too much was waiting</string>
     <string name="voice_queue_dropped">Not translated: too busy</string>
     <string name="preference_title_plamo_one_example">One phrase-book example (trial)</string>
@@ -535,7 +557,7 @@
     <string name="preference_title_cap_whole_now">A whole sentence at the length cap goes at once (trial)</string>
     <string name="preference_description_cap_whole_now">With the switch above: a last sentence said to its end is translated now and does not wait for the next part</string>
     <string name="preference_title_speculate_asr">Listen ahead (trial)</string>
-    <string name="preference_description_speculate_asr">After 0.3 s without voice, recognition starts without waiting for the end of speech (about 1 s sooner). Needs \"Japanese first\" above</string>
+    <string name="preference_description_speculate_asr">After 0.3 s without voice, recognition starts without waiting for the end of speech (about 1 s sooner). It rests by itself during a long talk, when translations wait and with the screen off. Needs \"Japanese first\" above</string>
     <string name="preference_title_end_at_sentence">Start translating at the end of a sentence (trial)</string>
     <string name="preference_description_end_at_sentence">Automatic microphone, Japanese: when what was said is a whole sentence (…ました, …ですか), the translation starts without the usual wait. Unfinished sentences are waited for as before. Works with \"Listen ahead\"</string>
     <string name="preference_title_speculate_stability_log">Log listen-ahead stability</string>
