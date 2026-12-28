@@ -424,11 +424,24 @@ pub extern "system" fn Java_nie_translator_rtranslator_tools_CpuSplit_nativeConf
     crate::onnx::pool::set_adaptive_share(adaptive != 0);
 }
 
+/// Settings: the coordinator's trial, hearing before translation on the CPU (onnx::pool::set_hearing_first).
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_tools_CpuSplit_nativeHearingFirst(_: JNIEnv, _: JClass, on: jni::sys::jboolean) {
+    crate::onnx::pool::set_hearing_first(on != 0);
+}
+
+/// Android's thermal status (PowerManager: 0 none, 1 light, 2 moderate, 3 severe ...) for the coordinator, which counts
+/// from moderate as hot.
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_tools_CpuSplit_nativeHeat(_: JNIEnv, _: JClass, status: jni::sys::jint) {
+    crate::coordinator::global().set_heat((status - 1).max(0) as usize);
+}
+
 /// The configuration in effect, for the log: threads, cores in use, cap, share mode.
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_tools_CpuSplit_nativeDescribe<'l>(env: JNIEnv<'l>, _: JClass<'l>) -> jni::sys::jstring {
-    let s = format!("threads={} cores={:?} (preset {}) smallMThreads={} adaptiveShare={} cpus={}",
+    let s = format!("threads={} cores={:?} (preset {}) smallMThreads={} adaptiveShare={} hearingFirst={} cpus={}",
         crate::onnx::par::threads(), crate::onnx::pool::active_cpus(), crate::onnx::pool::core_preset(),
-        crate::onnx::par::small_m_threads(), crate::onnx::pool::adaptive_share(), crate::onnx::pool::cpu_count());
+        crate::onnx::par::small_m_threads(), crate::onnx::pool::adaptive_share(), crate::onnx::pool::hearing_first(), crate::onnx::pool::cpu_count());
     env.new_string(s).map(|j| j.into_raw()).unwrap_or(std::ptr::null_mut())
 }

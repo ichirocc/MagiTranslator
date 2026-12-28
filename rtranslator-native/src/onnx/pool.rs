@@ -59,9 +59,13 @@ struct Pool { sh: &'static Shared, workers: Mutex<usize>, busy: Mutex<()>, gen: 
     last_ns: AtomicU64,
     /// threads of this lane's latest job, kept between its jobs: a decoder posts the next one within microseconds,
     /// and reading 0 in that gap let the other lane take every core (the adaptive share counts it while in use)
-    seats_now: AtomicUsize }
+    seats_now: AtomicUsize,
+    /// the kind of work of this lane's latest job (a Work as usize)
+    work: AtomicUsize }
 
-const LANES: usize = 2;
+/// Lanes made; without set_hearing_first only the first LANES_EQUAL are used, as before it.
+const LANES: usize = 4;
+const LANES_EQUAL: usize = 2;
 
 /// The second lane and the shared budget are a trial, off unless the app turns them on (Settings, set_split):
 /// off, a second caller uses scoped threads on every core as before.
@@ -76,6 +80,43 @@ pub fn set_split(on: bool) { SPLIT.store(on, Ordering::Release); }
 static ADAPTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 pub fn set_adaptive_share(on: bool) { ADAPTIVE.store(on, Ordering::Release); }
 pub fn adaptive_share() -> bool { ADAPTIVE.load(Ordering::Acquire) }
+
+/// Hearing first (off by default, changeable at run time; needs the split on): up to LANES callers at once, each with
+/// a part of the cores by its kind of work, instead of two lanes with at least an equal share each and scoped threads
+/// on every core for a third caller (several people talking: a recognition, a translation and a second hearing).
+static HEARING_FIRST: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub fn set_hearing_first(on: bool) { HEARING_FIRST.store(on, Ordering::Release); }
+pub fn hearing_first() -> bool { HEARING_FIRST.load(Ordering::Acquire) }
+
+/// What the jobs of a thread are for, the most urgent first.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Work {
+    /// recognition whose text is waited for (what a thread does unless marked)
+    Hearing = 0,
+    /// a translation being written
+    Translation = 1,
+    /// hearing an overlap again, corrected a few seconds later
+    Rehearing = 2,
+}
+const WEIGHT: [usize; 3] = [4, 2, 1];
+
+thread_local! { static WORK: std::cell::Cell<Work> = const { std::cell::Cell::new(Work::Hearing) }; }
+
+/// Runs `f` with the jobs this thread posts marked as `w`.
+pub fn working_on<T>(w: Work, f: impl FnOnce() -> T) -> T {
+    struct Restore(Work);
+    impl Drop for Restore { fn drop(&mut self) { let p = self.0; WORK.with(|c| c.set(p)); } }
+    let _restore = Restore(WORK.with(|c| c.replace(w)));
+    f()
+}
+
+/// The cores of a lane doing `mine` beside lanes doing `others` (Work as usize): by weight, at least 1; the only lane
+/// of the most urgent kind also takes what the rounding leaves.
+fn weighted_share(cores: usize, mine: usize, others: &[usize]) -> usize {
+    let sum = WEIGHT[mine] + others.iter().map(|&o| WEIGHT[o]).sum::<usize>();
+    let part = |w: usize| (cores * WEIGHT[w] / sum).max(1);
+    if others.iter().all(|&o| o > mine) { cores.saturating_sub(others.iter().map(|&o| part(o)).sum()).max(1) } else { part(mine) }
+}
 
 /// Which cores the workers run on (settings, changeable at run time; workers re-pin at their next job):
 /// 0 auto (the performance cores: cpufreq max above the slowest cluster), 1 every core, 2 the fastest cluster
@@ -122,6 +163,7 @@ fn lanes() -> &'static [Pool; LANES] {
             posted: AtomicU64::new(0), sleeping: AtomicUsize::new(0), caller_sleeping: AtomicUsize::new(0),
         })),
         workers: Mutex::new(0), busy: Mutex::new(()), gen: Mutex::new(0), last_ns: AtomicU64::new(0), seats_now: AtomicUsize::new(0),
+        work: AtomicUsize::new(0),
     }))
 }
 
@@ -142,11 +184,16 @@ fn share(mine: usize, want: usize) -> usize {
     let others = active.len();
     if others == 0 { return want; }
     let cores = { let p = active_cpus().len(); if p > 0 { p } else { cpu_count() } };
+    let used: usize = active.iter().map(|l| l.seats_now.load(Ordering::Acquire)).sum();
+    if HEARING_FIRST.load(Ordering::Acquire) {
+        let kinds: Vec<usize> = active.iter().map(|l| l.work.load(Ordering::Acquire)).collect();
+        let n = weighted_share(cores, WORK.with(|c| c.get()) as usize, &kinds);
+        return want.min(if adaptive_share() { n.max(cores.saturating_sub(used)) } else { n });
+    }
     let equal = (cores / (others + 1)).max(1);
     if !adaptive_share() { return want.min(equal); }
     // the cores the other lanes in use (running, or between two jobs of a decoder) do not hold, never less than the
     // equal share
-    let used: usize = active.iter().map(|l| l.seats_now.load(Ordering::Acquire)).sum();
     want.min(cores.saturating_sub(used).max(equal))
 }
 
@@ -239,7 +286,7 @@ pub fn run(n: usize, threads: usize, f: &(dyn Fn(usize) + Sync)) {
     let off = *OFF.get_or_init(|| std::env::var_os("RTRANSLATOR_NO_POOL").is_some());
     let mut lane = None;
     if !off {
-        let n = if SPLIT.load(Ordering::Acquire) { LANES } else { 1 };
+        let n = if !SPLIT.load(Ordering::Acquire) { 1 } else if HEARING_FIRST.load(Ordering::Acquire) { LANES } else { LANES_EQUAL };
         for (i, l) in lanes().iter().take(n).enumerate() {
             if let Ok(g) = l.busy.try_lock() { lane = Some((i, l, g)); break; }
         }
@@ -260,6 +307,7 @@ pub fn run(n: usize, threads: usize, f: &(dyn Fn(usize) + Sync)) {
     // in use while it runs (u64::MAX), then the time it was last used
     struct InUse<'a>(&'a AtomicU64);
     impl Drop for InUse<'_> { fn drop(&mut self) { self.0.store(now_ns(), Ordering::Release); } }
+    p.work.store(WORK.with(|c| c.get()) as usize, Ordering::Release);
     p.last_ns.store(u64::MAX, Ordering::Release);
     let _in_use = InUse(&p.last_ns);
     let threads = share(li, threads);
@@ -340,6 +388,33 @@ mod core_tests {
         let same = [2000; 4];
         let all: Vec<usize> = (0..4).collect();
         assert_eq!(super::cpus_for(3, &same, &all), all);   // no mid cluster: the performance cores
+    }
+}
+
+#[cfg(test)]
+mod work_tests {
+    use super::{weighted_share as share, working_on, Work, WORK};
+
+    #[test]
+    fn cores_by_kind_of_work() {
+        let (h, t, r) = (Work::Hearing as usize, Work::Translation as usize, Work::Rehearing as usize);
+        // Tensor G5: 6 performance cores
+        assert_eq!((share(6, h, &[t]), share(6, t, &[h])), (4, 2));
+        assert_eq!((share(6, h, &[t, r]), share(6, t, &[h, r]), share(6, r, &[h, t])), (4, 1, 1));
+        assert_eq!((share(6, h, &[h]), share(6, t, &[r]), share(6, r, &[t])), (3, 4, 2));
+        for cores in 3..=8 {
+            assert!(share(cores, h, &[t, r]) + share(cores, t, &[h, r]) + share(cores, r, &[h, t]) <= cores);
+        }
+        assert_eq!(share(1, r, &[h, t]), 1);
+    }
+
+    #[test]
+    fn mark_ends_with_the_call_and_after_a_panic() {
+        let now = || WORK.with(|c| c.get());
+        assert_eq!(working_on(Work::Translation, now), Work::Translation);
+        assert_eq!(now(), Work::Hearing);
+        let _ = std::panic::catch_unwind(|| working_on(Work::Rehearing, || panic!("x")));
+        assert_eq!(now(), Work::Hearing);
     }
 }
 

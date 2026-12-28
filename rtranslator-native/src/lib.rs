@@ -53,5 +53,6 @@ pub mod zipformer;
 pub mod speaker;
 pub mod denoise;
 pub mod mic;
+pub mod coordinator;
 pub mod nnapi;
 pub mod log;
