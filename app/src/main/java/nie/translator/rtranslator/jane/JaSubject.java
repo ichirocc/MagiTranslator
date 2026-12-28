@@ -193,7 +193,7 @@ final class JaSubject {
     private static final Pattern GIVEN = Patterns.of("(?<=^|[。！!？?])([^。！!？?]*?)(" + THING + ")(飲ませて(?:あげて)?(?=ください|下さい)|飲ませましたか"
             + "|食べさせて(?:あげて)?(?=ください|下さい)|(?<=薬を|軟膏を|湿布を)(?:さして|差して|塗って|貼って)あげて(?=ください|下さい))");
     /** only what the staff say to one another: a medicine, or a meal with the care it takes; 水を飲ませてください may be the resident's own wish */
-    private static final Pattern CARED = Patterns.of("薬|(?:解熱|下|漢方|鎮痛|抗生|眠)剤|とろみ|起こして(?:から)?、?|ベッドを上げて(?:から)?、?|座らせて(?:から)?、?|あげて$");
+    private static final Pattern CARED = Patterns.of("薬|ブドウ糖|ぶどう糖|砂糖水|(?:解熱|下|漢方|鎮痛|抗生|眠)剤|とろみ|起こして(?:から)?、?|ベッドを上げて(?:から)?、?|座らせて(?:から)?、?|あげて$");
     private static final Pattern CHECKED = Patterns.of("(?<=^|[。、！!？?])([^。、！!？?にはがもを]{0,8}薬を(?:飲んだ|のんだ|服用した)か(?:どうか)?、?を?(?:確認して|確かめて|見て|聞いて|チェックして)(?=ください|下さい|くれ|もらえ|いただけ))");
     private static final Pattern RAISED = Patterns.of("(?:体|身体|からだ|上半身|頭)を起こして");
     private static final Pattern ANIMAL = Patterns.of("犬|猫|ペット|私|わたし|僕|自分");

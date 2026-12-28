@@ -21,7 +21,23 @@ final class SourceWords {
     /** 赤ちゃんの息をして(い), もう息をして(い); not 鼻で息をして, うまく息をして */
     private static final String DISHES = "卵|たまご|玉子|えび|エビ|海老|かに|カニ|そば|うどん|パン|おもち|お餅|餅|もち|納豆|グレープフルーツ|みかん|りんご|バナナ|刺身|お刺身|生もの|生魚|魚|肉|ピーナッツ|ナッツ|くるみ|チーズ|ヨーグルト|ゼリー|お菓子|おやつ|甘いもの|硬いもの|固いもの";
     private static final String NO_BREATH = "(?<=^|[。、！？!?…\\s]|[のはも]|もう|全然|全く|まったく)息をして(?:い)?";
+    /** at the head of a sentence, after a word of time at most: nobody is named before it */
+    private static final String NOBODY = "(?<=^|[。！!？?\\s]|(?:大変です|すみません|今|さっき|先ほど)、)";
+    /** what the staff ask one another to do for the one in care (not 頭を打ったので、病院に行きます, said of oneself) */
+    static final String CARE_FOR = "(?=[^。！!？?]{0,40}(?:入れ|動かさ|起こさ|立たせ|歩かせ|寝かせ|座らせ|飲ませ|食べさせ|冷や|呼ん|見守|見てい|様子を見|安静に|離れ)[^。！!？?]{0,16}(?:ください|下さい))";
     private static final Object[][] JA = {
+            // Emergencies with nobody named (public model, 2026-12-28). 窒息しています came out as "is breathing" / "must be" in Nepali and "I am choking" in Vietnamese
+            {Patterns.of(NOBODY + "(?=窒息し(?:て(?:い(?:ます|ました|る|た)|しま)|ました|た|そう))"), "利用者さんが"},
+            // けいれんしているので、口に物を入れないで / やけどをしたので、冷やして: "you", "I" in Vietnamese
+            {Patterns.of(NOBODY + "(?=(?:(?:けいれん|痙攣)(?:を?し|を起こし)て(?:い(?:る|ます))|(?:やけど|火傷)を?し(?:た|ている|ています|ました))(?:ので|から))" + CARE_FOR), "利用者さんが"},
+            // 足が折れているかもしれないので、立たせないで: "your leg may be broken, do not let me stand" in Vietnamese
+            {Patterns.of(NOBODY + "(?=(?:足|脚|腕|手|手首|足首|腰|肋骨|骨)(?:の骨)?が折れて)" + CARE_FOR), "利用者さんの"},
+            // 胃ろうの方なので、口から食べさせないで: "you are a feeding tube" in Nepali, "as I have one" in Vietnamese
+            {Patterns.of(NOBODY + "(胃ろう|胃瘻)の(?:方|人)(?=(?:なので|だから|ですから|ですので))"), "利用者さんは$1"},
+            // 尿バッグは膀胱より低い位置に下げて: "take it away" in Nepali
+            {Patterns.of("(?<=(?:尿|蓄尿|採尿)バッグ[はを])([^。、！!？?]{0,16}(?:位置|所|ところ|場所)に)下げて"), "$1つるして"},
+            // 右側を下にしないでください (a pressure sore): "do not open it to the right" in Nepali
+            {Patterns.of("([右左](?:側|半身)?を下に)しないで(?=ください|下さい|ね|[。！!]|$)"), "$1して寝かせないで"},
             // 尿は朝から350ミリリットル出ました came out as "drank the urine" in Vietnamese; with が it is right
             {Patterns.of("(?<=^|[。、！!？?\\s])(尿|お小水)は(?=[^。、！!？?]{0,12}[0-9０-９〇一二三四五六七八九十百千]{1,8}(?:ミリ|ml|mL|cc|㏄|リットル)[^。、！!？?]{0,8}出(?:ました|ています|た|て))"), "$1が"},
             // 奥さんに食べさせてもらっていました: "was eaten by his wife" in Vietnamese; who feeds is the subject. Not a request (〜てもらってください)
@@ -322,6 +338,12 @@ final class SourceWords {
     /** what one does not do, there being no reason or no means for it (magi.532) */
     private static final String NO_USE = "((?:ăn|uống|ngủ|nghỉ|nằm|tiêm|khám|đi)" + W + "(?: (?!(?:không|chưa|đâu|sao|đi|nhé|nha|với|ạ|thôi|rồi)" + W + ")[\\p{L}\\p{M}\\d]+){0,4})(?=(?: ạ)?" + CLOSE + ")";
     private static final Object[][] VI = {
+            // Ông bị ngã, gọi điều dưỡng ngay: call at once; read as 看護師を呼びました (2 of 4, public model, 2026-12-28). Not what the speaker did (tôi ..., đã gọi)
+            {words("(?<=^|[.!?\\n]\\s?)((?:(?!" + B + "(?:tôi|em|mình|cháu|con|đã|sẽ|nên|để|nếu|khi|phải)" + W + ")[^.!?\\n]){2,60}, ?)(?=gọi (?:(?:xe )?cấp cứu|bác sĩ|điều dưỡng|y tá|11[59]) (?:ngay|liền|gấp|nhanh|mau)" + W + "[^.!?]{0,12}(?:\\.|$))"), "$1hãy "},
+            // Tôi đưa nhầm thuốc của người khác cho ông: told of him; read as あなたに. Not an apology said to him (xin lỗi)
+            {words(OPEN + "((?:tôi|em|cháu|con) (?:lỡ |đã )?(?:đưa|phát|tiêm|truyền) nhầm [^.!?,]{2,40} cho (?:ông|bà|cụ))(?=\\s*(?:rồi\\s*)?(?:[.,]|$))(?![^.!?]*xin lỗi)"), "$1 ấy"},
+            {words(OPEN + "((?:tôi|em|cháu|con) (?:lỡ |đã )?cho (?:ông|bà|cụ))(?= (?:uống|ăn|dùng) nhầm" + W + ")(?![^.!?]*xin lỗi)"), "$1 ấy"},
+            {words("(?<=" + "ấy (?:uống|ăn|dùng) nhầm )((?:thuốc|phần ăn|phần cơm) của (?:ông|bà|cụ))(?=\\s*(?:rồi\\s*)?(?:[.,]|$))"), "$1 ấy"},
             // chưa cho bà uống thuốc: not yet; read as "did not give it"
             {words(B + "(?<!(?:vẫn|còn) )chưa cho (" + WHO + "|người (?:ấy|đó))(?= (?:uống|ăn)" + W + ")"), "vẫn chưa cho $1"},
             // bảo con trai ông đến bệnh viện nhé: tell his son to come; read as "take his son there", "the daughter is coming"
