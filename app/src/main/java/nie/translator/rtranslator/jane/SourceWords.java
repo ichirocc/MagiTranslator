@@ -30,8 +30,8 @@ final class SourceWords {
     /** nobody else is named between: 看護師さんは、田中さんを禁食にして is about 田中さん */
     private static final String NO_OTHER = "(?:(?!さん|さま|様|くん|君|ちゃん)[^。！？!?])";
     private static final String AGAIN = "また(?:転ぶ|転倒する|倒れる)かも(?:しれ(?:ません|ない)|[。！!]|$)(?![^。！!？?]{0,16}(?:怖|こわ|不安|心配|支えて|つかま|手を貸|(?:言わ|いわ)れ))";
-    /** the same with nobody named before it either: 田中さんが転びました。頭から血が出ています is about 田中さん */
-    private static final String NOBODY_YET = NOBODY + "(?<!(?:さん|さま|様|くん|君|ちゃん|私|わたし|僕|俺|自分)[^\\n]{1,60})";
+    /** the same with nobody named before it either: 田中さんが転びました。頭から血が出ています is about 田中さん; 看護師さん、すぐ来てください calls one */
+    private static final String NOBODY_YET = NOBODY + "(?<!(?:(?<!看護師|看護婦|介護士|職員|ヘルパー|皆|みな)さん|さま|様|くん|君|ちゃん|私|わたし|僕|俺|自分)[^\\n]{1,60})";
     private static final String TOLD_ME = "(?![^。！!？?]{0,24}と(?:言わ|いわ)れ)";
     private static final String DOSE = "(?:[0-9０-９.．]{1,5}|[一二三四五六七八九十半]{1,3})(?:錠|粒|包|カプセル|滴|単位|ミリグラム|ミリリットル|ミリ|mg|ml|mL|㎎|㎖|cc|シーシー)";
     private static final Object[][] JA = {
@@ -44,11 +44,14 @@ final class SourceWords {
             {Patterns.of("(?<!自分[はもで]?|私[はもをで]?|僕[はもを]?)" + FAST), "利用者さんに何も食べさせないで"},
             // What only another can see, with nobody named: "I do not open my eyes", "blood from my head", "I am breathing" (public model, 2026-12-29)
             {Patterns.of(NOBODY_YET + "(?:まだ)?(?:息|呼吸)はして(?:い)?(?=ます|る)" + TOLD_ME), "利用者さんは息をしてい"},
+            {Patterns.of(NOBODY_YET + "(?:目|眼)を(?:開け|あけ)ません" + TOLD_ME), "利用者さんが目を開けていません"},   // "does not see eyes" (Vietnamese)
+            {Patterns.of(NOBODY_YET + "(?:とても|すごく)?苦しそうです" + TOLD_ME), "利用者さんは苦しんでいるようです"},   // "seems drowsy" (Nepali)
+            {Patterns.of(NOBODY_YET + "脈があるか(?=(?:どうか)?、?(?:を)?(?:確認|確かめ|見て|みて|調べ))"), "利用者さんの脈拍があるか"},
             {Patterns.of(NOBODY_YET + "(?=(?:急に|突然|いきなり)、?倒れ(?:ました|た[。！!]|ています|てい?る)|(?:全然|まったく)?(?:目|眼)を(?:開け|覚まし|さまし|あけ)(?:ません|ない[。！!])|口から(?:泡|あわ)を(?:吹|ふ)い|ぐったりし(?:てい?(?:ます|る)|ました)|(?:胸|おなか|お腹|頭)を押さえてい?(?:ます|る)|(?:とても|すごく)?(?:苦し|つら|痛)そうです|(?:何度も|また|急に)?吐い(?:てい?(?:ます|る)))" + TOLD_ME), "利用者さんが"},
             {Patterns.of(NOBODY_YET + "(?=(?:頭|口|耳|目)から(?:血|出血)|(?:唇|くちびる|顔色|顔)が(?:紫|真っ青|真っ白|青|白|悪)|様子が(?:おかしい|変))" + TOLD_ME), "利用者さんの"},
             {Patterns.of(NOBODY_YET + "(?:のど|喉)に、?(?=(?:詰まって|つまって)い(?:ます|る)|(?:詰まり|つまり)ました)" + TOLD_ME), "利用者さんののどに何かが"},
             {Patterns.of(NOBODY_YET + "(?=(?:のど|喉)に、?[^。、！!？?]{1,8}が(?:(?:詰まって|つまって)い(?:ます|る)|(?:詰まり|つまり)ました))" + TOLD_ME), "利用者さんの"},
-            {Patterns.of(NOBODY_YET + "(?=(?:意識|反応|脈)があるか(?:どうか)?、?(?:を)?(?:確認|確かめ|見て|みて|調べ))"), "利用者さんに"},
+            {Patterns.of(NOBODY_YET + "(?=(?:意識|反応)があるか(?:どうか)?、?(?:を)?(?:確認|確かめ|見て|みて|調べ))"), "利用者さんに"},
             {Patterns.of(NOBODY_YET + "(?=(?:息|呼吸)を?してい?るか(?:どうか)?、?(?:を)?(?:確認|確かめ|見て|みて|調べ))"), "利用者さんが"},
             // 禁食にしないでください: "do not fast" in Vietnamese, said to the one who hears it (public model, 2026-12-29)
             {Patterns.of("(さん|さま|様|くん|君|ちゃん)[をは]、?(?:禁食|絶食)にしないで(?=ください|下さい|ね|[。！!]|$)"), "$1に、いつもどおり食事を出して"},
@@ -281,7 +284,7 @@ final class SourceWords {
     private static final String DUE = "(?:दिनु|खुवाउनु|खानु)पर्ने थियो, तर";
     private static final Object[][] NE = {
             // बिहान ५ एमजी, दिउँसो ५ एमजी: the dose was read as the time (午前5時5分; public model, 2026-12-29)
-            {Patterns.of("(?<=[0-9०-९])\\s?एम\\.?\\s?जी" + END), " mg"}, {Patterns.of("(?<=[0-9०-९])\\s?एम\\.?\\s?एल" + END), " ml"},
+            {Patterns.of("(?<=[0-9०-९])\\s?(?:एम\\.?\\s?जी|मिलिग्राम)" + END), " mg"}, {Patterns.of("(?<=[0-9०-९])\\s?(?:एम\\.?\\s?एल|मिलिलिटर)" + END), " ml"},
             // बिहान छ बजे: six o'clock; छ is also "is", and the phone's model read 午前0時 (2026-12-28). साढे छ बजे is a number by now
             {Patterns.of(START + "(?<!(?:साढे|साँढे|सवा|पौने|कति|के)\\s)छ(?=\\s+(?:बजे|घण्टा|घन्टा|चक्की|गोली|ट्याब्लेट|युनिट))"), "6"},
             // चिनी कम भएको हुन सक्छ, जुस दिनुहोस्: the sugar in the blood; read as "sugar is short, give me juice" (public model, 2026-12-29)
