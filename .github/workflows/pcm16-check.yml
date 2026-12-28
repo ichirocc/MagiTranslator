@@ -1,0 +1,38 @@
+name: 16-bit waiting audio check
+# Speech waiting for recognition kept as 16 bit: is the recognised text the same? Public voices (FLEURS ja, CC BY 4.0).
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths: ['.github/workflows/pcm16-check.yml', 'rtranslator-native/examples/pcm16_check.rs']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: model and voices
+        run: |
+          curl -fsSL --retry 5 -o p.zip https://github.com/ichirocc/ColabMagi/releases/download/parakeet-ja-v5/Parakeet_ja_v5.zip
+          mkdir m && unzip -qo p.zip -d m
+          curl -fsSL --retry 5 -o t.tar.gz https://huggingface.co/datasets/google/fleurs/resolve/main/data/ja_jp/audio/test.tar.gz
+          tar xzf t.tar.gz
+          pip install --break-system-packages numpy
+          python3 - <<'P'
+          import glob, os, struct, numpy as np
+          os.makedirs('f')
+          for f in sorted(glob.glob('test/*.wav'))[:200]:
+              b = open(f, 'rb').read(); i = 12
+              while i < len(b):
+                  n = struct.unpack('<I', b[i+4:i+8])[0]
+                  if b[i:i+4] == b'fmt ': fmt = struct.unpack('<HHIIHH', b[i+8:i+24])
+                  if b[i:i+4] == b'data': d = b[i+8:i+8+n]; break
+                  i += 8 + n + (n & 1)
+              assert fmt[1] == 1 and fmt[2] == 16000 and fmt[5] == 32
+              np.frombuffer(d, '<f4').tofile('f/' + os.path.basename(f)[:-4] + '.f32')
+          P
+      - name: check
+        working-directory: rtranslator-native
+        run: cargo run --release --example pcm16_check -- ../m/Parakeet_ja $(ls ../f/*.f32)

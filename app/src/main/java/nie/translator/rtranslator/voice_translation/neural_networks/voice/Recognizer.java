@@ -454,6 +454,57 @@ public class Recognizer extends NeuralNetworkApi {
      */
     private final java.util.concurrent.atomic.AtomicInteger handedIn = new java.util.concurrent.atomic.AtomicInteger();
 
+    /** the sound of those parts: at most an hour of speech, the oldest given up past it */
+    private final nie.translator.rtranslator.tools.WaitingParts waiting = new nie.translator.rtranslator.tools.WaitingParts();
+    /** told the seconds of speech given up unheard (recorder's thread) */
+    private volatile java.util.function.DoubleConsumer lostListener;
+
+    public void setLostListener(@Nullable java.util.function.DoubleConsumer listener) { lostListener = listener; }
+
+    /** a part handed on; kept as 16 bit when others wait before it. Null for no audio */
+    private nie.translator.rtranslator.tools.HeardPart waits(float[] data, String language1, String language2, int contextKey, boolean voiced) {
+        if (data == null) return null;
+        final nie.translator.rtranslator.tools.HeardPart part = new nie.translator.rtranslator.tools.HeardPart(
+                data, language1, language2, contextKey, System.currentTimeMillis());
+        double lost = 0;
+        for (nie.translator.rtranslator.tools.HeardPart p : waiting.add(part)) {
+            nie.translator.rtranslator.tools.ScreenOffKeeper.done(p);
+            lost += p.samples / 16000.0;
+        }
+        java.util.function.DoubleConsumer l = lostListener;
+        if (lost > 0) {
+            android.util.Log.w("queue", "an hour of speech waits: the oldest " + Math.round(lost) + " s given up");
+            if (l != null) l.accept(lost);
+        }
+        if (waiting.crowded()) {
+            PhraseSplit.rekey(data, part);
+            part.pack();
+        }
+        if (voiced) nie.translator.rtranslator.tools.ScreenOffKeeper.handed(part);
+        return part;
+    }
+
+    /** its turn: the sound, null when it had been given up */
+    private float[] turnOf(nie.translator.rtranslator.tools.HeardPart part) {
+        if (!waiting.take(part)) return null;
+        float[] sound = part.sound();
+        if (part.isPacked()) PhraseSplit.rekey(part, sound);
+        return sound;
+    }
+
+    /** as {@link #enqueue(Runnable)}; the part is no longer kept once the task has run, or never will */
+    private boolean enqueue(nie.translator.rtranslator.tools.HeardPart part, Runnable task) {
+        boolean taken = enqueue(() -> { try { task.run(); } finally { notWaiting(part); } });
+        if (!taken) notWaiting(part);
+        return taken;
+    }
+
+    private void notWaiting(nie.translator.rtranslator.tools.HeardPart part) {
+        if (part == null) return;
+        waiting.take(part);
+        nie.translator.rtranslator.tools.ScreenOffKeeper.done(part);
+    }
+
     /** hands a task to the recognizer thread; false once it is shut down (destroy() may run between any check and this) */
     private boolean enqueue(Runnable task) {
         try {
@@ -502,12 +553,14 @@ public class Recognizer extends NeuralNetworkApi {
         //magi.212: the recognizer was destroyed meanwhile: the job started above is not left running on AICore
         if (enqueueExecutor.isShutdown()) { if (geminiJob != null) geminiJob.cancel(true); return; }
         final long handedAt = SystemClock.elapsedRealtime();
-        if (data != null) handedIn.incrementAndGet();
-        if (!enqueue(new Runnable() {
+        final nie.translator.rtranslator.tools.HeardPart part = waits(data, languageCode, null, contextKey, true);
+        if (part != null) handedIn.incrementAndGet();
+        if (!enqueue(part, new Runnable() {
             @Override
             public void run() {
-                if (data != null) handedIn.decrementAndGet();
-                if (gen != generation.get()) {
+                if (part != null) handedIn.decrementAndGet();
+                final float[] sound = part == null ? null : turnOf(part);
+                if (gen != generation.get() || (part != null && sound == null)) {
                     if (geminiJob != null) geminiJob.cancel(true);
                     //dropped by stop(): still answered (empty), as every chunk is: the caller matches results to its
                     //requests in order (WalkieTalkieService.pendingManualRecordings), one missing shifts all later ones
@@ -516,16 +569,16 @@ public class Recognizer extends NeuralNetworkApi {
                 }
                 synchronized (lock) {
                     Log.d("recognizer","recognizingCalled");
-                    if (data != null) {
+                    if (sound != null) {
                         if ("ne".equals(bareLanguage(languageCode))) {
                             //MagiTranslator: decode Nepali twice in one batch (constrained + free) and keep the best
-                            DataContainer dual = new DataContainer(data, beamSize, languageCode, languageCode);
+                            DataContainer dual = new DataContainer(sound, beamSize, languageCode, languageCode);
                             dual.neDual = true;
                             dual.gen = gen;
                             dual.queuedAtMs = handedAt;
                             dataToRecognize.addLast(dual);
                         } else {
-                            DataContainer one = new DataContainer(data, beamSize, languageCode);
+                            DataContainer one = new DataContainer(sound, beamSize, languageCode);
                             one.contextKey = contextKey;
                             one.gemini = geminiJob;
                             one.androidAsr = androidAsr;
@@ -539,7 +592,7 @@ public class Recognizer extends NeuralNetworkApi {
                     }
                 }
             }
-        })) { if (data != null) handedIn.decrementAndGet(); }
+        })) { if (part != null) handedIn.decrementAndGet(); }
     }
 
     public void recognize(final float[] data, int beamSize, final String languageCode1, final String languageCode2) {
@@ -573,20 +626,22 @@ public class Recognizer extends NeuralNetworkApi {
         //magi.212: the recognizer was destroyed meanwhile: the job started above is not left running on AICore
         if (enqueueExecutor.isShutdown()) { if (geminiJob != null) geminiJob.cancel(true); return; }
         final long handedAt = SystemClock.elapsedRealtime();
-        if (data != null) handedIn.incrementAndGet();
-        if (!enqueue(new Runnable() {
+        final nie.translator.rtranslator.tools.HeardPart part = waits(data, languageCode1, languageCode2, 0, !unvoiced);
+        if (part != null) handedIn.incrementAndGet();
+        if (!enqueue(part, new Runnable() {
             @Override
             public void run() {
-                if (data != null) handedIn.decrementAndGet();
-                if (gen != generation.get()) {
+                if (part != null) handedIn.decrementAndGet();
+                final float[] sound = part == null ? null : turnOf(part);
+                if (gen != generation.get() || (part != null && sound == null)) {
                     if (geminiJob != null) geminiJob.cancel(true);
                     notifyMultiResult(UNDEFINED_TEXT, languageCode1, 0, UNDEFINED_TEXT, languageCode2, 0);   //see above
                     return;
                 }
                 synchronized (lock) {
                     Log.d("recognizer","recognizingCalled");
-                    if (data != null) {
-                        DataContainer two = new DataContainer(data, beamSize, languageCode1, languageCode2);
+                    if (sound != null) {
+                        DataContainer two = new DataContainer(sound, beamSize, languageCode1, languageCode2);
                         two.gen = gen;
                         two.unvoiced = unvoiced;
                         two.gemini = geminiJob;
@@ -598,7 +653,7 @@ public class Recognizer extends NeuralNetworkApi {
                     }
                 }
             }
-        })) { if (data != null) handedIn.decrementAndGet(); }
+        })) { if (part != null) handedIn.decrementAndGet(); }
     }
 
     private void recognize() {
@@ -611,15 +666,11 @@ public class Recognizer extends NeuralNetworkApi {
         }
         if (polled != null && !polled.unvoiced && !polled.reportAsMulti) {   //magi.307
             long waited = SystemClock.elapsedRealtime() - polled.queuedAtMs;
-            boolean screenOff = false;   //magi.328
-            try {
-                android.os.PowerManager pm = (android.os.PowerManager) global.getSystemService(Context.POWER_SERVICE);
-                screenOff = pm != null && !pm.isInteractive();
-            } catch (Exception ignored) { }
-            boolean noVoice = PhraseSplit.automaticWithoutVoice(polled.data)
-                    || (screenOff && PhraseSplit.automaticFewVoiced(polled.data));   //magi.329
-            if (PhraseSplit.skipWithoutVoice(noVoice, (dataToRecognize.size() + handedIn.get()), waited, screenOff)) {
-                android.util.Log.i("result", "no voiced speech " + (screenOff ? "with the screen off" : "while busy") + ": not transcribed (" + (dataToRecognize.size() + handedIn.get()) + " behind, waited " + waited + " ms)");
+            //the screen being off no longer drops a part (user 12-28: quiet and whispered speech is translated then too):
+            //a whisper has no voiced reads at all
+            boolean noVoice = PhraseSplit.automaticWithoutVoice(polled.data);
+            if (PhraseSplit.skipWithoutVoice(noVoice, (dataToRecognize.size() + handedIn.get()), waited)) {
+                android.util.Log.i("result", "no voiced speech while busy: not transcribed (" + (dataToRecognize.size() + handedIn.get()) + " behind, waited " + waited + " ms)");
                 polled.unvoiced = true;   //answered with nothing just below, as a part the recorder marked
             }
         }

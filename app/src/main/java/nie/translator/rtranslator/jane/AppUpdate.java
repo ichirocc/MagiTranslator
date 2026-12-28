@@ -5,7 +5,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * magi.502: is there a newer version of the app? Asked only when the user taps the version row in the settings:
+ * magi.502: is there a newer version of the app? Asked when the user taps the version row in the settings, and
+ * once a day with the setting autoUpdate (tools.AppUpdater):
  * the page of the latest release redirects to the release itself, so its address tells the version and nothing is
  * downloaded. Plain Java (no Android classes): unit-tested in JaNeLibraryTest.
  */
@@ -29,6 +30,11 @@ public final class AppUpdate {
         String tag = address.substring(start.length());
         return number(tag) >= 0 ? tag : null;
     }
+
+    /** the APK of a release, as the release build names it */
+    public static String apkName(String tag) { return "MagiTranslator-" + tag.replaceFirst("^v", "") + ".apk"; }
+
+    public static String apkAddress(String tag) { return RELEASES + "download/" + tag + "/" + apkName(tag); }
 
     public static boolean newer(String installed, String tag) {
         return number(installed) >= 0 && number(tag) > number(installed);

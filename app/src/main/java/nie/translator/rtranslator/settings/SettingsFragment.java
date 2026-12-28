@@ -520,7 +520,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         if (prevVoiceDurationPreference != null) prevVoiceDurationPreference.initialize(activity, SeekBarPreference.PREV_VOICE_DURATION_MODE);
     }
 
-    /** Asks GitHub for the latest version, only on this tap; the APK itself is downloaded in the browser. */
+    /** Asks GitHub for the latest version; it is updated in the app (AppUpdater) or from the release page in the browser. */
     private void checkForUpdate() {
         final android.app.Activity a = activity;
         if (a == null) return;
@@ -546,7 +546,10 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                     return;
                 }
                 final String page = nie.translator.rtranslator.jane.AppUpdate.RELEASES + "tag/" + tag;
-                answer.setPositiveButton(R.string.app_version_open, (dialog, which) -> {
+                answer.setPositiveButton(R.string.app_update_now, (dialog, which) -> {
+                    nie.translator.rtranslator.tools.AppUpdater.updateNow(a.getApplicationContext(), tag);
+                    android.widget.Toast.makeText(a, R.string.app_update_started, android.widget.Toast.LENGTH_LONG).show();
+                }).setNeutralButton(R.string.app_version_open, (dialog, which) -> {
                     try {
                         a.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(page)));
                     } catch (android.content.ActivityNotFoundException e) {
@@ -561,11 +564,13 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     private void showLicenses() {
         if (activity == null || activity.isFinishing()) return;
         final String[] files = {"NOTICE.txt", "THIRD_PARTY.txt", "LICENSE.txt", "llama.cpp-LICENSE.txt"};
-        final CharSequence[] names = {getString(R.string.app_version_check), getString(R.string.licenses_notice), getString(R.string.licenses_libraries), getString(R.string.licenses_app), "llama.cpp (MIT)", getString(R.string.plamo_license_title)};
+        final CharSequence[] names = {getString(R.string.app_version_check),
+                getString(nie.translator.rtranslator.tools.AppUpdater.on(activity) ? R.string.app_update_is_on : R.string.app_update_is_off), getString(R.string.licenses_notice), getString(R.string.licenses_libraries), getString(R.string.licenses_app), "llama.cpp (MIT)", getString(R.string.plamo_license_title)};
         new AlertDialog.Builder(activity).setTitle(R.string.settings_licenses)
                 .setItems(names, (dialog, which) -> {
                     if (which == 0) checkForUpdate();
-                    else if (which <= files.length) showLicense(names[which], files[which - 1]);
+                    else if (which == 1) askAutoUpdate();
+                    else if (which - 2 < files.length) showLicense(names[which], files[which - 2]);
                     else try {
                         startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(nie.translator.rtranslator.plamo.PlamoModels.LICENSE_URL)));
                     } catch (android.content.ActivityNotFoundException e) {
@@ -573,6 +578,15 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                     }
                 })
                 .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    /** the app updating itself (AppUpdater), on or off */
+    private void askAutoUpdate() {
+        final android.content.Context c = activity.getApplicationContext();
+        new AlertDialog.Builder(activity).setTitle(R.string.preference_title_auto_update).setMessage(R.string.preference_description_auto_update)
+                .setPositiveButton(R.string.app_update_turn_on, (dialog, which) -> nie.translator.rtranslator.tools.AppUpdater.set(c, true))
+                .setNegativeButton(R.string.app_update_turn_off, (dialog, which) -> nie.translator.rtranslator.tools.AppUpdater.set(c, false))
                 .show();
     }
 
