@@ -1682,7 +1682,6 @@ public class Translator extends NeuralNetworkApi {
         translate(textToTranslate, languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, null);
     }
 
-    /** @param responseListener may be null (the result then goes to the callbacks only) */
     /** NanoCompare (trial screen): null as the settings say, TRUE Nano asked whatever the settings, FALSE never asked */
     public static volatile Boolean benchNano = null;
     /** the engine whose answer the last finished translation used (nano, plamo, dictionary, other): for NanoCompare */
@@ -1693,6 +1692,7 @@ public class Translator extends NeuralNetworkApi {
         return b == null ? setting : b;
     }
 
+    /** @param responseListener may be null (the result then goes to the callbacks only) */
     public void translate(final String textToTranslate, final CustomLocale languageInput, final CustomLocale languageOutput, int beamSize, boolean saveResults, Global.RTranslatorMode rtranslatorMode, @Nullable final TranslateListener responseListener) {
         translateInternal(textToTranslate, languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, responseListener, null, null);
     }
