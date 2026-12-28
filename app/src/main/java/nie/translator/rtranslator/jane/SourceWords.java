@@ -218,6 +218,18 @@ final class SourceWords {
             {Patterns.of("(?<=息が止まってい(?:たら|れば)、?(?:すぐに?)?)(?=呼んで(?:くだ|下さ|ね|[。！!]|$))"), "私を"},
             // また転ぶかもしれません: "I may fall again" (Vietnamese). Not また転ぶかもしれなくて怖い, said of oneself
             {Patterns.of(NOBODY + "(?=(?:[一1１]人|ひとり)で(?:歩く|立つ|動く)と、?" + AGAIN + ")"), "利用者さんは"}, {Patterns.of(NOBODY + "(?=" + AGAIN + ")"), "利用者さんが"},
+            // What staff tell of the one in care, nobody being named: "my face", "I cannot speak", "I choked" (Vietnamese; the phone's care sentences, public model, 2026-12-29)
+            {Patterns.of(NOBODY + "(急に|突然)?、?顔の(片側|半分|右側|左側|右半分|左半分|片方)が(?=下が|垂れ|歪|ゆが)"), "利用者さんの顔の$2が$1"},
+            {Patterns.of(NOBODY + "(?=(?:急に|突然)?、?(?:言葉|ことば)が(?:出にく|出なく|出づら)く?なっ(?:てい|た|てき))"), "利用者さんは"},
+            {Patterns.of(NOBODY + "(?=食事中に、?むせ(?:て|ま|た))"), "利用者さんが"},
+            {Patterns.of(NOBODY + "(?=(?:今日は|今朝は)?、?まだ、?お?薬を飲んで(?:い)?ない(?:ので|から)[^。！!？?]{0,20}(?:渡|飲ませ|あげ|出)(?:し)?て(?:くだ|下))"), "利用者さんは"},
+            {Patterns.of(NOBODY + "お?薬[をが]飲み込め(?=ない(?:とき|時|場合)[^。！!？?]{0,20}飲ませないで)"), "利用者さんが薬を飲み込め"},
+            {Patterns.of("(?<=口の中に[^。！!？?]{1,24}から)(、?)(?=寝かせ(?:て|る))"), "$1利用者さんを"},
+            // お風呂は熱があるので、今日は入らないで: "the bath is hot" (Vietnamese), "the bath has a fever" (Nepali)
+            {Patterns.of(NOBODY + "お?風呂は、?((?:[^。、！!？?]{0,6}熱|熱)が(?:ある|あります|出ている|高い)(?:ので|から))、?(今日は|今夜は|今晩は)?、?(?=入ら(?:ないで|せないで|ない(?:ほう|方)が|ず))"), "利用者さんは$1、$2お風呂に"},
+            // 呼んでも目を開けない: "called by telephone" (Vietnamese)
+            {Patterns.of(NOBODY + "(?:呼んでも|呼びかけても|声をかけても)、?(?=目を(?:開け|あけ|覚まさ)|起き)"), "利用者さんに声をかけても"},
+            {Patterns.of(NOBODY + "(?:呼んでも|呼びかけても|声をかけても)、?(?=返事|反応)"), "利用者さんは、声をかけても"},
             // けいれんしました: "I" (Vietnamese), "mental weakness" (Nepali)
             {Patterns.of("(?<=けいれん|痙攣)(?:を)?し(?=[たてま]|そう|な[いか]|やす)"), "を起こし"}, {Patterns.of("(?<=けいれん|痙攣)(?:を)?する"), "を起こす"},
             {Patterns.of("あお(?:む|向)け(?=[のにでだはが、。！？!?]|$)"), "仰向け"},   // "on his back, pulled over him" (Nepali)
@@ -257,6 +269,10 @@ final class SourceWords {
     private static final String GIVEN = "(?:दिएँ|दिएछु|दिएँछु|दिइयो|दिइएछ|दिएको|खुवाएँ|खुवाएछु|खानुभयो|खानुभएछ|खाएछ|खायो)";
     private static final String DUE = "(?:दिनु|खुवाउनु|खानु)पर्ने थियो, तर";
     private static final Object[][] NE = {
+            // बिहान छ बजे: six o'clock; छ is also "is", and the phone's model read 午前0時 (2026-12-28). साढे छ बजे is a number by now
+            {Patterns.of(START + "(?<!(?:साढे|साँढे|सवा|पौने|कति|के)\\s)छ(?=\\s+(?:बजे|घण्टा|घन्टा|चक्की|गोली|ट्याब्लेट|युनिट))"), "6"},
+            // चिनी कम भएको हुन सक्छ, जुस दिनुहोस्: the sugar in the blood; read as "sugar is short, give me juice" (public model, 2026-12-29)
+            {Patterns.of("(?<=^|[।.!?,]\\s?)(?:उहाँको\\s+)?(?:चिनी|सुगर)(?=\\s+(?:धेरै\\s+|निकै\\s+)?(?:कम|घटे|लो)[^।.!?]{0,30}(?:जुस|ग्लुकोज|मिठो|गुलियो)[^।.!?]{0,12}(?:दिनु|खुवाउनु))"), "रगतमा चिनी"},
             // Bans and conditions of the staff (public model, 2026-12-29). उठाउँदा दुख्यो भने रोक्नुहोस्: stop lifting; read as "stop the pain that lifting gives"
             {Patterns.of(START + "भने,?\\s+(?=रोक्नु(?:होस्|होला|स्)" + END + ")"), "भने, त्यहीँ "},
             // नर्सले भन्नुभन्दा अगाडि केही नखुवाउनुहोस्: give nothing before the nurse says so; read as "do not leave out", "do not inject"
@@ -405,6 +421,15 @@ final class SourceWords {
     /** what one does not do, there being no reason or no means for it (magi.532) */
     private static final String NO_USE = "((?:ăn|uống|ngủ|nghỉ|nằm|tiêm|khám|đi)" + W + "(?: (?!(?:không|chưa|đâu|sao|đi|nhé|nha|với|ạ|thôi|rồi)" + W + ")[\\p{L}\\p{M}\\d]+){0,4})(?=(?: ạ)?" + CLOSE + ")";
     private static final Object[][] VI = {
+            // chị đến giúp em với: come and help me; read as 私が助けに行きます (the phone's care sentences, public model, 2026-12-29)
+            {words(OPEN + "(chị|anh|cô|chú|bác|bạn|mọi người) ((?:đến|tới|qua|sang)(?: đây)? (?:giúp|phụ) (?:em|tôi|cháu|con|mình) (?:với|đi|nhé|nha)" + W + ")"), "$1 hãy $2"},
+            // đầu bị chảy máu: bleeds from the head; read as 頭に血が上りました (is angry)
+            {words(OPEN + "đầu (?:bị |đang |đang bị )?chảy máu" + W), "bị thương ở đầu và chảy máu"},
+            {words(OPEN + "đầu (ông|bà|cụ)( ấy)? (?:bị |đang |đang bị )?chảy máu" + W), "$1$2 bị thương ở đầu và chảy máu"},
+            // Nhiệt độ của bà: read as 気温
+            {words(B + "nhiệt độ(?= của (?:ông|bà|cụ|bác|chú|cô|anh|chị|em|cháu|con|bệnh nhân)" + W + ")"), "thân nhiệt"},
+            // không thể đỡ ông một mình, ông nặng quá: told of him; read as あなた
+            {words("(?<=" + B + "(?:tôi|em|cháu|con) không (?:thể )?(?:đỡ|nâng|bế|dìu|nhấc) )(ông|bà|cụ)( (?:nổi |được )?một mình(?: được)?(?:,| vì) )(?:ông|bà|cụ)(?= (?:ấy )?(?:quá )?nặng" + W + ")"), "$1 ấy$2$1 ấy"},
             // Khóa bánh xe xong mới đỡ bà dậy: lock the wheels first; read as "once they are unlocked", ăn xong mới cho uống thuốc as "before you finish"
             // (public model, 2026-12-29)
             {words(OPEN + "((?:ăn|uống|đo|khóa|khoá|gài|cài|rửa|thay|lau|tắm|kiểm tra|hỏi|bật|tắt|hạ|nâng|đeo|mang|đi|tiêm|chích|thử)(?: (?!xong|mới)\\p{L}+){0,5}) xong (?:rồi )?(?:thì )?mới (?:được )?(?=(?:cho|đỡ|đưa|dìu|bế|nâng|đẩy|tiêm|chích|đút|tắm|thay|di chuyển|chuyển)" + W + "(?![^.!?]* rồi\\s*(?:[.!?]|$)))"), "phải $1 xong rồi mới "},
