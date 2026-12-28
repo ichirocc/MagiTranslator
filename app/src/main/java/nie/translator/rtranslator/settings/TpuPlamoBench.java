@@ -234,7 +234,7 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
             StringBuilder refl = new StringBuilder();
             List<float[]> firsts = new ArrayList<>();
             int same = 0, sameTpu = 0, n0 = 0;
-            List<Long> tpuRead = new ArrayList<>(), cpuRead = new ArrayList<>(), tpuStep = new ArrayList<>(), tpuNpu = new ArrayList<>();
+            List<Long> handOver = new ArrayList<>(), tpuRead = new ArrayList<>(), cpuRead = new ArrayList<>(), tpuStep = new ArrayList<>(), tpuNpu = new ArrayList<>();
             List<Integer> lens = new ArrayList<>();
             double worstK = 1, worstV = 1;
             for (int s = 0; s < SENTENCES.length && !stopped; s++) {
@@ -265,7 +265,10 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
                 worstK = Math.min(worstK, k);
                 worstV = Math.min(worstV, v);
 
-                if (!cpu.importPrefix(slot, body, kv)) { line(out, "文 " + (s + 1) + ": 受け渡しを断られました"); continue; }
+                long ia = System.nanoTime();
+                boolean imported = cpu.importPrefix(slot, body, kv);
+                handOver.add((System.nanoTime() - ia) / 1_000_000);
+                if (!imported) { line(out, "文 " + (s + 1) + ": 受け渡しを断られました"); continue; }
                 String got = cpu.complete(slot, prompt, MAX_NEW, PlamoPrompt.STOPS);
                 long[] st2 = cpu.lastStats();
                 boolean eq = got.equals(want);
@@ -294,7 +297,7 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
             int m = tpuRead.size();
             line(out, "");
             line(out, "まとめ（" + m + " 文、読む長さ中央値 " + medianI(lens) + " 語）");
-            line(out, "読む時間 中央値: TPU " + median(tpuRead) + " ms（うち TPU の計算 " + median(tpuNpu) + "）、CPU " + median(cpuRead) + " ms");
+            line(out, "読む時間 中央値: TPU " + median(tpuRead) + " ms（うち TPU の計算 " + median(tpuNpu) + "）、受け渡し " + median(handOver) + " ms、CPU " + median(cpuRead) + " ms");
             line(out, String.format(Locale.ROOT, "キャッシュの近さ（最悪の層）: K %.4f、V %.4f（PC の目安 K 0.997〜0.999、V 0.992〜）", worstK, worstV));
             line(out, "TPU で読み CPU で書いた訳が CPU だけの訳と同じ: " + same + " / " + m + "（受け渡しが全部使われた " + n0 + "）");
             line(out, "TPU が自分で書いた頭が CPU と同じ: " + sameTpu + " / " + m + "、1 語ごと " + (tpuStep.isEmpty() ? "?" : median(tpuStep) + " ms") + "（キャッシュの写しを含む）");
