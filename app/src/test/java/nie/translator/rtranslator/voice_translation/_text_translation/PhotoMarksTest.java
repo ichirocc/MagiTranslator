@@ -151,6 +151,13 @@ public class PhotoMarksTest {
         stroke(s, w, 182, 358, 37, 0x303030);
         eq(spans(s, w), "crossed 6-12", "two lines through three characters");
         s = strip(w);
+        stroke(s, w, 180, 300, 26, 0x303030);
+        stroke(s, w, 180, 360, 37, 0x303030);
+        eq(spans(s, w), "crossed 6-10", "one of the two goes on into a stroke of the next character: that one stays");
+        s = strip(w);
+        for (int y = 6; y < 58; y++) for (int x = 180; x < 360; x++) s[y * w + x] = (y / 3 == 8 || y / 3 == 12) && x % 60 > 14 && x % 60 < 44 ? 0xF0F0F0 : 0x303030;
+        eq(spans(s, w).contains("crossed") || spans(s, w).contains("black"), false, "white writing on a dark box is not crossed out: " + spans(s, w));
+        s = strip(w);
         stroke(s, w, 180, 360, 30, 0x303030);
         eq(spans(s, w), "perhaps 6-12", "one dark line is only asked about");
         PhotoMarks.Row m = row(1, "会議は月曜日です", 0, 100, 40);

@@ -1,4 +1,4 @@
-# Written by tools/android/DumpRules.java from MagiTranslator ad44256a; do not edit by hand.
+# Written by tools/android/DumpRules.java from MagiTranslator c6aed6de; do not edit by hand.
 # name	kind (p: pattern, w: words, m: key => value)	value(s)
 SourceWords.NOT_SURELY_NOT	p	(?:(?<=\p{IsHan}\p{IsHiragana}?)([かがさたなばまわら])|(し)|(?<=[べれけげせてでめえねび見出寝着起]))ないとは限ら?(りません|ないです|ない)
 HintWords.VI_NOT_BEFORE	m	bằng kéo => nhạc|đàn|vĩ|dài|lưới|xe	cởi tất => cả|bật|nhiên|yếu	dịch truyền => nhiễm	lão thị => trấn|xã|dân	mang tất => cả|bật|nhiên|yếu	mang xe lăn đến => phòng|tầng|khu|sảnh|cửa|nhà|giường	măng => tô|sét|sông	người sử dụng => thuốc|nó|biện pháp|những|chiếc|xe|ma túy|mạng|điện thoại|internet|sản phẩm|phần mềm|ứng dụng|thực hiện|duy nhất	tháo tất => cả|bật|nhiên|yếu	vàng da => cam|bò|trời|đất	đem xe lăn đến => phòng|tầng|khu|sảnh|cửa|nhà|giường	đi tất => cả|bật|nhiên|yếu
@@ -69,6 +69,8 @@ JaRequests.I_DO	p	(?:私|僕|俺|わたし|ぼく|自分)(?:たち|達)?[はが�
 JaRequests.OUT_OF	p	(部屋|居室|病室|玄関|施設|建物|家|食堂|ホール|トイレ|浴室|フロア|病棟)(?:から|を)(?:外[にへ])?(?:出て(?:行|い)か|出)ないで
 JaRequests.OUT_TO	p	(廊下|ベランダ|庭|玄関|道路|部屋の外)([にへ])(?:出て(?:行|い)か|出)ないで
 JaRequests.SILENTLY	p	(?:黙って|だまって)(?=[^。、！!？?]{0,10}(?:出|行か|帰ら|離れ|いなくなら|外出し)(?:て(?:行|い)か)?ないで)
+JaRequests.NOT_IN_FRONT	p	前には?立たないようにして(?=ください|下さい)
+JaRequests.LEFT_OUT	p	((?:机|テーブル|台|棚|床|枕元|洗面台)(?:の上)?に)置いたままにしないで
 JaRequests.WAIT	p	(?:(?<=まで)、)?(?<![にを]|人で|自分で|とりで|人では|自分では|とりでは)((?:(?:自分|一人|1人|１人|ひとり)では?、?)?(?:(?:ベッド|車(?:いす|イス|椅子)|椅子|いす|イス|布団|ふとん|ソファー?|トイレ|便座|便器|台|階段|そこ|ここ|席|床)から)?(?:勝手に|急に)?(?:立た|立ち上がら|動か|降り|おり|下り|起き上がら|起き))ないで、?(?:そのまま|じっと)?、?((?:(?:ここ|そこ)で|座って|横になって)?(?:待って(?:(?:い)?て)?(?:(?:(?:くだ|下)さい|もらえま(?:すか|せんか)|いただけま(?:すか|せんか)|頂けま(?:すか|せんか))|(?=ね?(?:[。！!]|$)))|お待ち(?:くだ|下)さい))(ね)?([。！!？?]|$)
 NeRequests.ASKS	p	(?<=[\u093F\u0907])(?<!परि|भइ|लागि|आइ)(?:दिनु\s*पर(?:\u094D\u200D?|\u200D\u094D)यो(?!\s*\?|\s+(?:कि|होला)(?![\u0900-\u0963\u0966-\u097F\u200D]))|(?:दिनुभए|(?<!खाइ|पिइ|सुति|निदाइ|उठि|बसि|गइ|जाइ|बोलि|मानि|बुझि|हाँसि|नुहाइ|हिँडि|हिडि)दिए)(?:\s+(?:राम्रो|असल|बेस|सजिलो))?\s+(?:हुन्थ्यो|हुने\s+थियो))(?![\u0900-\u0963\u0966-\u097F\u200D])
 NeRequests.CAN	p	(?<=[\u093F\u0907])दिनु?\s*मिल्(?:छ|ला)(?:\s+(?:कि|होला))?(?=\s*\?)|(?<=[\u093F\u0907])दिनु?\s*मिल्छ\s+(?:कि|होला)(?![\u0900-\u0963\u0966-\u097F\u200D])

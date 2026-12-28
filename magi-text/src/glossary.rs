@@ -14,12 +14,20 @@
 //! glossary_ja_ne.tsv / glossary_ne_ja.tsv / glossary_ja_vi.tsv next to the models (same format).
 //! glossary_ne_ja_extra.tsv (Nepali words PLaMo mistranslated) only adds words no other list has.
 
+use crate::check::jregex as j;
+use crate::in_use::InUse;
+use crate::rewrite::hints::is_han;
+use std::borrow::Cow;
 use std::path::Path;
+use std::sync::LazyLock;
 
-const BUILTIN_JA_NE: &str = include_str!("../data/glossary_ja_ne.tsv");
-const BUILTIN_NE_JA: &str = include_str!("../data/glossary_ne_ja.tsv");
-const BUILTIN_JA_VI: &str = include_str!("../data/glossary_ja_vi.tsv");
-const EXTRA_NE_JA: &str = include_str!("../data/glossary_ne_ja_extra.tsv");
+/// A built-in list as text; the app's user can change it. Read by the next `load_builtin`.
+type List = InUse<Cow<'static, str>>;
+pub(crate) static JA_NE: List = InUse::new(|| include_str!("../data/glossary_ja_ne.tsv").into());
+pub(crate) static NE_JA: List = InUse::new(|| include_str!("../data/glossary_ne_ja.tsv").into());
+pub(crate) static JA_VI: List = InUse::new(|| include_str!("../data/glossary_ja_vi.tsv").into());
+pub(crate) static EXTRA_NE_JA: List =
+    InUse::new(|| include_str!("../data/glossary_ne_ja_extra.tsv").into());
 
 pub const MAX_TERMS: usize = 24;
 
@@ -34,9 +42,7 @@ pub struct Term {
 /// reader, and given to the model as it is the note was copied into the translation
 /// ("सार्ने (ओछ्यान, ह्वीलचियर आदिबाट) बेडमा जाँदा").
 pub fn without_note(target: &str) -> String {
-    use crate::check::jregex as j;
-    static NOTE: std::sync::LazyLock<fancy_regex::Regex> =
-        std::sync::LazyLock::new(|| j::p(r"\s*[(（][^()（）]*[)）]"));
+    static NOTE: LazyLock<fancy_regex::Regex> = LazyLock::new(|| j::p(r"\s*[(（][^()（）]*[)）]"));
     let t = j::trim(&j::replace(&NOTE, target, "", 0)).to_string();
     if t.is_empty() {
         target.to_string()
@@ -127,10 +133,10 @@ impl Glossary {
         self.ne_ja.clear();
         self.ja_vi.clear();
         self.ne_ja_extra.clear();
-        parse(BUILTIN_JA_NE, &mut self.ja_ne);
-        parse(BUILTIN_NE_JA, &mut self.ne_ja);
-        parse(BUILTIN_JA_VI, &mut self.ja_vi);
-        parse(EXTRA_NE_JA, &mut self.ne_ja_extra);
+        parse(&JA_NE.get(), Nepali::Target, &mut self.ja_ne);
+        parse(&NE_JA.get(), Nepali::Source, &mut self.ne_ja);
+        parse(&JA_VI.get(), Nepali::Neither, &mut self.ja_vi);
+        parse(&EXTRA_NE_JA.get(), Nepali::Source, &mut self.ne_ja_extra);
         self.sort_all();
     }
 
@@ -138,13 +144,13 @@ impl Glossary {
     /// Missing files are fine. Returns the number of entries read.
     pub fn load_user(&mut self, dir: &Path) -> usize {
         let mut n = 0;
-        for (name, into) in [
-            ("glossary_ja_ne.tsv", &mut self.ja_ne),
-            ("glossary_ne_ja.tsv", &mut self.ne_ja),
-            ("glossary_ja_vi.tsv", &mut self.ja_vi),
+        for (name, nepali, into) in [
+            ("glossary_ja_ne.tsv", Nepali::Target, &mut self.ja_ne),
+            ("glossary_ne_ja.tsv", Nepali::Source, &mut self.ne_ja),
+            ("glossary_ja_vi.tsv", Nepali::Neither, &mut self.ja_vi),
         ] {
             if let Ok(bytes) = std::fs::read(dir.join(name)) {
-                n += parse(&String::from_utf8_lossy(&bytes), into);
+                n += parse(&String::from_utf8_lossy(&bytes), nepali, into);
             }
         }
         self.sort_all();
@@ -234,15 +240,34 @@ pub fn name_tablets(ja: &str) -> Option<String> {
     Some(format!("錠剤を{ja}"))
 }
 
+/// A one-kanji term found only inside kanji compounds (目 of 目指す, 額 of 増額): no term of the sentence.
+fn inside_compound_only(k: &[char], ja: &[char], work: &[char]) -> bool {
+    let [k] = k else { return false };
+    if !work.contains(k) || !is_han(*k) {
+        return false;
+    }
+    let han_at = |i: Option<usize>| i.and_then(|i| ja.get(i)).is_some_and(|&c| is_han(c));
+    !(0..work.len()).any(|i| {
+        work[i] == *k
+            && !work.get(i + 1).is_some_and(|&c| is_compound_suffix(c))
+            && !han_at(i.checked_sub(1))
+            && !han_at(Some(i + 1))
+    })
+}
+
 fn terms_ja(list: &[Entry], ja: &str) -> Vec<Term> {
     let mut out = Vec::new();
     let mut at = Vec::new();
     if ja.is_empty() || list.is_empty() {
         return out;
     }
-    let mut work: Vec<char> = ja.chars().collect();
+    let orig: Vec<char> = ja.chars().collect();
+    let mut work = orig.clone();
     for e in list {
         let k = &e.key;
+        if inside_compound_only(k, &orig, &work) {
+            continue;
+        }
         let mut found = false;
         let mut pos = 0;
         while let Some(p) = find_from(&work, k, pos) {
@@ -311,7 +336,27 @@ fn match_ne(
     }
 }
 
-fn parse(text: &str, into: &mut Vec<Entry>) -> usize {
+/// Which side of a list is Nepali.
+#[derive(Clone, Copy)]
+enum Nepali {
+    Source,
+    Target,
+    Neither,
+}
+
+impl Nepali {
+    /// The Nepali side is in Devanagari and the Japanese side is not, or the columns are swapped.
+    fn fits(self, source: &str, target: &str) -> bool {
+        let devanagari = |s: &str| s.chars().any(|c| ('\u{0900}'..='\u{097F}').contains(&c));
+        match self {
+            Nepali::Source => devanagari(source) && !devanagari(target),
+            Nepali::Target => devanagari(target) && !devanagari(source),
+            Nepali::Neither => true,
+        }
+    }
+}
+
+fn parse(text: &str, nepali: Nepali, into: &mut Vec<Entry>) -> usize {
     let mut n = 0;
     for line in text.lines() {
         let l = trim(line);
@@ -323,7 +368,12 @@ fn parse(text: &str, into: &mut Vec<Entry>) -> usize {
         };
         let src = trim(src);
         let tgt = trim(rest.split('\t').next().unwrap_or(""));
-        if src.is_empty() || tgt.is_empty() || src.contains("<|") || tgt.contains("<|") {
+        if src.is_empty()
+            || tgt.is_empty()
+            || !nepali.fits(src, tgt)
+            || src.contains("<|")
+            || tgt.contains("<|")
+        {
             continue;
         }
         let stem = src.len() > 1 && src.ends_with('~');
@@ -399,6 +449,16 @@ mod tests {
             .terms_ja_vi("１錠飲みます")
             .iter()
             .any(|t| t.target == "viên"));
+    }
+
+    #[test]
+    fn one_kanji_is_a_term_only_on_its_own() {
+        let mut g = Glossary::default();
+        g.load_builtin();
+        let has = |ja: &str, k: &str| g.terms_ja_ne(ja).iter().any(|t| t.source == k);
+        assert!(has("杖を使います", "杖") && !has("四点杖を渡してください。", "杖"));
+        assert!(has("脈を測ります", "脈") && !has("不整脈があります", "脈"));
+        assert!(has("不整脈なので脈を測ります", "脈"));
     }
 
     #[test]

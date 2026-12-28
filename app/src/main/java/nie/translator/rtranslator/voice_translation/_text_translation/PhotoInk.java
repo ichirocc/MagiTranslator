@@ -16,6 +16,11 @@ final class PhotoInk {
     /** one dark line through the writing is found only when it is this long, and only asked about: a character has long strokes too */
     private static final double LONG_SINGLE = 1.6;
 
+    /** of two lines through the writing the longer one counts this far beyond the shorter, in heights of the line */
+    private static final double BEYOND = 0.15;
+    /** crossed out writing has paper between its strokes: with more ink than this it may be white writing on a dark box */
+    private static final double FILLED = 0.55;
+
     private PhotoInk() {}
 
     /** From {@code from} to {@code to} (pixels along the line) the writing was taken back. */
@@ -23,7 +28,7 @@ final class PhotoInk {
         final int from, to;
         /** blacked out, not crossed out */
         final boolean black;
-        /** one dark line only: perhaps crossed out, perhaps a long stroke of the writing */
+        /** perhaps crossed out: one dark line only (or a long stroke of the writing), or mostly ink (or white writing on a dark box) */
         boolean unsure = false;
 
         Span(int from, int to, boolean black) {
@@ -263,9 +268,12 @@ final class PhotoInk {
                 if (m >= 0 && m < HEIGHT && ink[m * width + x]) between++;
             }
             if (between > (to - from + 1) * 0.55 || !through(ink, null, width, a, b, from, to)) continue;
-            for (int x = Math.min(a.from, b.from); x <= Math.max(a.to, b.to); x++) taken[x] = true;
+            //one of the two may go on into a stroke of the character beside it: hardly further than both reach
+            int more = (int) (HEIGHT * BEYOND);
+            for (int x = Math.max(Math.min(a.from, b.from), from - more); x <= Math.min(Math.max(a.to, b.to), to + more); x++) taken[x] = true;
         }
         List<Span> out = spans(taken, width);
+        for (Span s : out) s.unsure = filled(ink, width, s);
         boolean[] single = new boolean[width];
         for (Stroke k : strokes) {
             double middle = k.at((k.from + k.to) / 2.0) / HEIGHT;
@@ -279,6 +287,13 @@ final class PhotoInk {
             if (!known) out.add(s);
         }
         return out;
+    }
+
+    /** Mostly ink: perhaps a heading in white on a dark box, whose edges look like two lines. It is not left out unasked. */
+    private static boolean filled(boolean[] ink, int width, Span s) {
+        int n = 0;
+        for (int y = HEIGHT / 5; y < HEIGHT * 4 / 5; y++) for (int x = s.from; x <= s.to; x++) if (ink[y * width + x]) n++;
+        return n > (s.to - s.from + 1) * (HEIGHT * 4 / 5 - HEIGHT / 5) * FILLED;
     }
 
     private static List<Span> spans(boolean[] taken, int width) {
