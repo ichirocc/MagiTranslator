@@ -27,6 +27,7 @@ final class SourceWords {
     static final String CARE_FOR = "(?=[^。！!？?]{0,40}(?:入れ|動かさ|起こさ|立たせ|歩かせ|寝かせ|座らせ|飲ませ|食べさせ|冷や|呼ん|見守|見てい|様子を見|安静に|離れ)[^。！!？?]{0,16}(?:ください|下さい))";
     /** asked of the staff: 禁食にしてください, 絶食にしておいてください, 禁食にして、水だけ …, 禁食でお願いします. Not 禁食にしないで, 禁食にしました */
     private static final String FAST = "(?:禁食|絶食)にして(?:おいて)?(?=ください|下さい|、)";
+    private static final String DOSE = "(?:[0-9０-９.．]{1,5}|[一二三四五六七八九十半]{1,3})(?:錠|粒|包|カプセル|滴|単位|ミリグラム|ミリリットル|ミリ|mg|ml|mL|㎎|㎖|cc|シーシー)";
     private static final Object[][] JA = {
             // 夕食後は禁食にしてください: "do not eat", said to the one who hears it; 禁食にして、水だけ飲ませて came out as "let them eat" in Vietnamese
             // (device and public model, 2026-12-28)
@@ -35,6 +36,12 @@ final class SourceWords {
             {Patterns.of("(さん|さま|様|くん|君|ちゃん)は([^。！？!?]{0,16}?)" + FAST), "$1には$2何も食べさせないで"},
             {Patterns.of("(さん|さま|様|くん|君|ちゃん)[をも](?:今日|明日|明日の朝|朝|夜)?(?:から|まで)?" + FAST), "$1に何も食べさせないで"},
             {Patterns.of("(?<!自分[はもで]?|私[はもをで]?|僕[はもを]?)" + FAST), "利用者さんに何も食べさせないで"},
+            // 明日は手術なので、田中さんに水を飲ませないで: whose operation it is; read as "I have an operation tomorrow" in Vietnamese (public model, 2026-12-29)
+            {Patterns.of(NOBODY + "((?:今日|明日|明後日|あさって|来週|これから|このあと)は、?)(?=(?:検査|手術|採血|血液検査|胃カメラ|内視鏡|内視鏡検査|大腸検査|健診|健康診断)(?:なので|ですので|だから|ですから|があるので|がありますので|があるから)、?[^。、！!？?]{0,10}?(?<![\\p{IsHan}\\p{IsKatakana}ー])((?:[\\p{IsHan}\\p{IsKatakana}ー]{1,8})(?:さん|さま|様|くん|君|ちゃん))に[^。！!？?]{0,20}(?:食べさせ|飲ませ)ない)"), "$1$2の"},
+            // 5ミリのところ、10ミリ飲ませてしまいました: the wrong dose was given; read as "drank 10 ml to 5 ml" in Nepali
+            {Patterns.of("(" + DOSE + ")(?:の|だった)ところ(?:を|に)?、?(?=(?:間違えて|まちがえて|誤って|うっかり)?、?" + DOSE + "を?飲ませ(?:てしま|ちゃ|た|まし))"), "$1飲ませるはずでしたが、"},
+            // 10単位のところ、20単位打って: 打つ with no insulin named was read as "play 10 units", "hit 10 points"
+            {Patterns.of("([0-9０-９.．]{1,5}単位)(?:の|だった)ところ(?:を|に)?、?((?:間違えて|まちがえて|誤って|うっかり)?)、?([0-9０-９.．]{1,5}単位)を?(?:打っ|注射し)(?=て|た|ちゃ)"), "$1注射するはずでしたが、$2$3注射し"},
             // Emergencies with nobody named (public model, 2026-12-28). 窒息しています came out as "is breathing" / "must be" in Nepali and "I am choking" in Vietnamese
             {Patterns.of(NOBODY + "(?=窒息し(?:て(?:い(?:ます|ました|る|た)|しま)|ました|た|そう))"), "利用者さんが"},
             // けいれんしているので、口に物を入れないで / やけどをしたので、冷やして: "you", "I" in Vietnamese
@@ -128,6 +135,9 @@ final class SourceWords {
             {Patterns.of("(?<=もうすぐ|そろそろ|もう少しで)((?:朝|昼|お昼|夕|晩)?ご飯|お食事|食事)です"), "$1の時間です"},
             {Patterns.of("一緒について(?:い|行)って(?:あげて)?(?=ください|下さい|もら|ね)"), "一緒に行ってあげて"},
             // 薬を間違えて渡しました: the wrong medicine
+            // 朝の薬と夜の薬を間違えて: one for the other, both of them (magi.597); before, "the morning medicine and the wrong night medicine"
+            {Patterns.of("(と[^。、！!？?と]{1,12}の(?:お)?薬)を(?:間違えて|まちがえて)(?=飲)"), "$1を逆に"},
+            {Patterns.of("(と[^。、！!？?と]{1,12}の(?:お)?薬)を(?=(?:間違えて|まちがえて)(?:渡|出し|配|塗))"), "$1を、"},
             {Patterns.of("薬を間違えて(?=渡|飲|出し|配|塗)"), "間違った薬を"},
             // 私に捕まってください: hold on to me (not arrested)
             {Patterns.of("(?<!警察|警官|お巡りさん|おまわりさん|刑事|犯人|泥棒|敵|鬼)に捕まって(?=ください|下さい|いて(?:ください|下さい|ね|もら)|もら[えっい]|ね|よ)"
@@ -228,12 +238,25 @@ final class SourceWords {
     private static final String ASKED = END + "(?!\\s*(?:कि|\\?))";
     /** not said of oneself, of a doctor or of the pharmacy */
     private static final String THEIR_DOSE = "(?<=^|[।.!?,]\\s?)((?:(?!" + START + "(?:म|मैले|मेरो|मलाई|हामी|हामीले|हाम्रो|डाक्टर|फार्मेसी|अस्पताल))[^।.!?,]){0,40}?" + START + "औषधि\\s+)";
+    private static final String PIECES = "((?:एउटा|एकवटा|एक\\s?चक्की|दुईवटा|दुइवटा|दुईटा|दुइटा|दुई\\s?चक्की|तीनवटा|तीनटा|तीन\\s?चक्की|चारवटा|आधा|[0-9०-९]{1,2}\\s?(?:वटा|चक्की))(?:\\s+मात्र|\\s+मात्रै)?)";
+    private static final String GIVEN = "(?:दिएँ|दिएछु|दिएँछु|दिइयो|दिइएछ|दिएको|खुवाएँ|खुवाएछु|खानुभयो|खानुभएछ|खाएछ|खायो)";
+    private static final String DUE = "(?:दिनु|खुवाउनु|खानु)पर्ने थियो, तर";
     private static final Object[][] NE = {
             // Reports of the staff (public model, 2026-12-28). औषधि दिन बाँकी छ: still to be given; read as "the medicine has days left"
             {Patterns.of(THEIR_DOSE + "(?:दिन|खुवाउन)\\s+बाँकी\\s+छ" + END + "(?!\\s*\\?)"), "$1अझै दिएको छैन"},
             {Patterns.of(THEIR_DOSE + "खान\\s+बाँकी\\s+छ" + END + "(?!\\s*\\?)"), "$1अझै खानुभएको छैन"},
+            // एउटा दिनुपर्नेमा दुईवटा औषधि दिएँ: one was due and two were given; read as "a day's worth", "two kinds at one meal". The medicine goes to the head
+            {Patterns.of(START + PIECES + "\\s+(दिनु|खुवाउनु|खानु)\\s?पर्नेमा\\s+" + PIECES + "\\s+औषधि(?=(?:\\s+मात्र)?\\s+" + GIVEN + END + ")"), "औषधि $1 $2पर्ने थियो, तर $3"},
+            {Patterns.of(START + PIECES + "\\s+(दिनु|खुवाउनु|खानु)\\s?पर्ने\\s+औषधि\\s+" + PIECES + "(?=(?:\\s+मात्र)?\\s+" + GIVEN + END + ")"), "औषधि $1 $2पर्ने थियो, तर $3"},
+            {Patterns.of(START + "औषधि\\s+" + PIECES + "\\s+(" + GIVEN + "),?\\s+(?:तर\\s+)?" + PIECES + "\\s+(दिनु|खुवाउनु|खानु)पर्(?:थ्यो|ने\\s+थियो)" + END), "औषधि $3 $4पर्ने थियो, तर $1 $2"},
+            {Patterns.of(START + "खानु\\s?पर्नेमा(?=\\s[^।.!?,]{2,40}\\s(?:खानुभयो|खाएछ|खानुभएछ|खायो|खाएँ)" + END + ")"), "खानुपर्ने थियो, तर"},
             // १० युनिट दिनुपर्नेमा २० युनिट दिएँ: the wrong dose was given; read as "when giving 10, I gave 20"
             {Patterns.of(START + "दिनु\\s?पर्नेमा(?=\\s[^।.!?,]{2,40}\\s(?:दिएँ|दिएछु|दिएँछु|दिइयो|दिइएछ|दिएको)" + END + ")"), "दिनुपर्ने थियो, तर"},
+            // एउटा, दुईवटा of a medicine in it: tablets; read as "one day's worth", "twice"
+            {Patterns.of("(?<=औषधि )(?:एउटा|एकवटा)(?=(?: मात्रै?)? " + DUE + ")|(?<=औषधि [^।.!?,]{1,16} " + DUE + " )(?:एउटा|एकवटा)(?=(?: मात्रै?)? " + GIVEN + END + ")"), "१ चक्की"},
+            {Patterns.of("(?<=औषधि )(?:दुईवटा|दुइवटा|दुईटा|दुइटा)(?=(?: मात्रै?)? " + DUE + ")|(?<=औषधि [^।.!?,]{1,16} " + DUE + " )(?:दुईवटा|दुइवटा|दुईटा|दुइटा)(?=(?: मात्रै?)? " + GIVEN + END + ")"), "२ चक्की"},
+            {Patterns.of("(?<=औषधि )(?:तीनवटा|तीनटा)(?=(?: मात्रै?)? " + DUE + ")|(?<=औषधि [^।.!?,]{1,16} " + DUE + " )(?:तीनवटा|तीनटा)(?=(?: मात्रै?)? " + GIVEN + END + ")"), "३ चक्की"},
+            {Patterns.of("(?<=औषधि )(?:चारवटा|चारटा)(?=(?: मात्रै?)? " + DUE + ")|(?<=औषधि [^।.!?,]{1,16} " + DUE + " )(?:चारवटा|चारटा)(?=(?: मात्रै?)? " + GIVEN + END + ")"), "४ चक्की"},
             // पानी बाक्लो नबनाई दिएँछु: given without the thickener
             {Patterns.of(START + "(पानी|चिया|जुस|दूध|सुप)\\s+बाक्लो\\s+नबनाई(?=\\s+(?:दि|खु))"), "बाक्लो नबनाई $1"},
             // अक्सिजन ८८ मा झर्यो: it fell to 88; read as 沈みました
@@ -358,6 +381,10 @@ final class SourceWords {
     /** what one does not do, there being no reason or no means for it (magi.532) */
     private static final String NO_USE = "((?:ăn|uống|ngủ|nghỉ|nằm|tiêm|khám|đi)" + W + "(?: (?!(?:không|chưa|đâu|sao|đi|nhé|nha|với|ạ|thôi|rồi)" + W + ")[\\p{L}\\p{M}\\d]+){0,4})(?=(?: ạ)?" + CLOSE + ")";
     private static final Object[][] VI = {
+            // Đáng lẽ cho 5 ml mà tôi cho 10 ml: the wrong dose was given; came out the other way round (10mlを入れるべきでした; public model, 2026-12-29)
+            {words(OPEN + "(?:đáng lẽ|lẽ ra|đáng ra)(?: ra)? (?:(?:tôi|em|cháu|con) )?(?:chỉ )?(?:phải )?((?:chỉ )?(?:cho|tiêm|đưa|phát) (?!nhầm)[^.!?,]{1,40}?),? (?:mà|nhưng)(?: (?:tôi|em|cháu|con))?(?: (?:lỡ|đã|lại))* (?=(?:cho|tiêm|đưa|phát) )"), "phải $1 nhưng tôi đã "},
+            // thuốc sáng, thuốc tối: the medicine of the morning, of the evening; read as "bright", "dark". Not thuốc sáng nay
+            {words("(?<=" + B + "thuốc )(?=(?:sáng|trưa|chiều|tối)(?:\\s*(?:[.,!?]|$)| (?:rồi|và|cho|của|chưa|với|mà|nhưng|thay|hay|hoặc)" + W + "))"), "buổi "},
             // Reports of the staff (public model, 2026-12-28). Huyết áp tụt xuống 80/50: came out as 50/80
             {words("(?<=" + B + "huyết áp[^.!?,\\n]{0,30} )(?:tụt|giảm|hạ) xuống(?: còn)?(?= (?:\\d{2,3} ?/|[\\p{L}\\d ]{2,24} trên) ?[\\p{L}\\d])"), "giảm còn"},
             // Đụng vào là bà kêu đau: it hurts when touched; read as "the one who bumped into me was a woman"
