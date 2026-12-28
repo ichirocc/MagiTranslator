@@ -242,6 +242,23 @@ public class PlamoTest {
         int nb = warm.prompts.size();
         tw.warmUp();
         check(warm.prompts.size() > nb && tw.warmSkips() == null, "one translation with the conversation: warmed again, the turns missed too (" + (warm.prompts.size() - nb) + " steps)");
+        // setting plamoColdNoHistory: the first sentence after the busy ones does not read the conversation while someone
+        // waits; it is read ahead after it, and the sentence after that uses it
+        tw.setColdNoHistory(true);
+        for (int i = 0; i < 2; i++) {
+            warm.outputs.add("व्यस्त " + (i + 7) + "।");
+            tw.noHistoryNext();
+            tw.translate("混んだ文" + (i + 7) + "です。", "ja", "ne");
+        }
+        warm.outputs.add("ठण्डा।");
+        tw.translate("短い文です。", "ja", "ne");
+        check(!warm.prompts.get(warm.prompts.size() - 1).contains("混んだ文8"), "after busy sentences the next one leaves the conversation out");
+        int nc = warm.prompts.size();
+        tw.warmUp();
+        check(warm.prompts.size() > nc && tw.warmSkips() == null, "and it is read ahead again");
+        warm.outputs.add("न्यानो।");
+        tw.translate("次の文です。", "ja", "ne");
+        check(warm.prompts.get(warm.prompts.size() - 1).contains("短い文です。"), "the one after uses the conversation");
         tw.clearConversation();
 
         // ---- model files and license ----
