@@ -404,6 +404,10 @@
     <string name="power_save_label">省電力モード</string>
     <string name="power_save_hint">省電力モードがオンです。Gemini の音声認識は使われず、Whisper で認識します。タップすると省電力の設定を開きます。</string>
     <string name="preference_title_mic_beamform">2つのマイクで声をねらう</string>
+    <string name="preference_title_rust_mic">マイクを Rust で読む（試し）</string>
+    <string name="preference_description_rust_mic">次の録音から、マイクを Android の AudioRecord ではなく Rust の AAudio で読みます。音の処理を Rust に移す最初の段です。音と区切り方は変わりません。「2 つのマイク」「テレビだけの音を訳さない」と一緒には使いません</string>
+    <string name="preference_title_rust_mic_unprocessed">マイクの音をそのまま（試し）</string>
+    <string name="preference_description_rust_mic_unprocessed">「マイクを Rust で読む」のとき、端末の音量の持ち上げや雑音の抑えを通さない音を使います。小さい声が小さすぎることがあります。測るための設定です</string>
     <string name="preference_title_tv_skip">テレビだけの音を訳さない</string>
     <string name="preference_description_tv_skip">オンにした後の最初の録音の10秒で、テレビだけが鳴っている音を2つのマイクで覚えます（その間は話さず、端末を動かさない）。以後、テレビだけの区間は訳しません。人の声は変えません。覚え直すときはオフにしてからオン。対応していない端末では何もしません</string>
     <string name="preference_description_mic_beamform">2つのマイクで録音し、話す人の方向に合わせます。周りの音が少し下がります。次の録音から有効。対応していない端末では1つのマイクのままです</string>

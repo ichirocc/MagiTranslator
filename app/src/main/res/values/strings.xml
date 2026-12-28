@@ -454,6 +454,10 @@
     <string name="power_save_label">Power saving</string>
     <string name="power_save_hint">Power saving is on: Gemini speech recognition is not used (Whisper recognises). Tap to open the battery saver settings.</string>
     <string name="preference_title_mic_beamform">Aim two microphones at the voice</string>
+    <string name="preference_title_rust_mic">Microphone read in Rust (trial)</string>
+    <string name="preference_description_rust_mic">From the next recording the microphone is read by AAudio in Rust instead of Android\'s AudioRecord: the first step of moving the sound path into Rust. The sound and the way it is cut stay the same. Not with "Both microphones" or "Leave out the TV alone"</string>
+    <string name="preference_title_rust_mic_unprocessed">Unprocessed microphone (trial)</string>
+    <string name="preference_description_rust_mic_unprocessed">With "Microphone read in Rust": the sound as the microphone gives it, without the phone\'s own volume raising or noise suppression. Soft voices may come out too quiet: for measuring</string>
     <string name="preference_title_tv_skip">Leave out the TV alone</string>
     <string name="preference_description_tv_skip">The first 10 s of the next recording after turning it on learn the TV with both microphones (say nothing then, keep the phone still). After that, parts with only the TV are not translated; voices are not changed. Turn it off and on to learn again. Does nothing on phones without stereo</string>
     <string name="preference_description_mic_beamform">Records both microphones and points them at the speaker: a little less room sound. From the next recording; one microphone as before on phones without stereo</string>

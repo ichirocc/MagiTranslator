@@ -80,6 +80,9 @@ public class Recorder {
     public static final String KEY_TV_SKIP = "tvSkip";
     private final TvPath tvPath = new TvPath();
     private boolean openedTv = false, tvSkip = false;
+    /** setting rustMic (trial, off): mono sound read by AAudio in Rust; null while AudioRecord reads. Opened at the
+     *  start, closed at the stop (lifecycleLock), read by the processVoice thread */
+    private volatile RustMic rustMic;
     private float[] stereoBuffer = new float[0];
     private short[] stereoShorts = new short[0];
     private int ENCODING;   //per Recorder: one AudioRecord is created and read with the same format
@@ -602,6 +605,7 @@ public class Recorder {
 
     /** Caller must hold lifecycleLock. */
     private void executeStopAudioRecord() {
+        closeRustMic();
         if (mAudioRecord == null || destroyed) {
             return;
         }
@@ -612,6 +616,13 @@ public class Recorder {
         } catch (IllegalStateException e) {
             Log.e(TAG, "AudioRecord.stop() failed", e);
         }
+    }
+
+    /** Caller must hold lifecycleLock. */
+    private void closeRustMic() {
+        RustMic m = rustMic;
+        rustMic = null;
+        if (m != null) m.close();
     }
 
     /** magi.255: the microphone could not start (a call or another app has it): the record is let go, so the next
@@ -671,7 +682,9 @@ public class Recorder {
         if (tvSkip) { tvPath.start(); Log.i(TAG, "tvSkip: " + (tvPath.learning() ? "learning the TV for " + TvPath.LEARN_FRAMES / 10 + " s" : "TV path learnt")); }
         commands.clear();
         running = true;
-        try {
+        closeRustMic();
+        if (!stereo && RustMic.enabled(global)) rustMic = RustMic.open(global, sampleRate);
+        if (rustMic == null) try {
             mAudioRecord.startRecording();
         } catch (IllegalStateException e) {
             running = false;
@@ -679,7 +692,7 @@ public class Recorder {
             micStartFailed();
             return;
         }
-        if (mAudioRecord.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
+        if (rustMic == null && mAudioRecord.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
             running = false;
             Log.e(TAG, "AudioRecord did not enter RECORDING state");
             micStartFailed();
@@ -924,6 +937,7 @@ public class Recorder {
             if (mThread != Thread.currentThread()) return;
             mThread = null;
             running = false;
+            closeRustMic();   //a failed stream: a new one at the next start
             if (destroyed) {
                 releaseNoiseSuppressor();
                 if (mAudioRecord != null) mAudioRecord.release();
@@ -1264,8 +1278,9 @@ public class Recorder {
                 mBuffer[i] = highPass.process(mBuffer[i]);
                 mBufferShort[i] = (short) Math.max(-32768, Math.min(32767, Math.round(mBuffer[i] * 32768)));
             }
-        } else if(ENCODING == AudioFormat.ENCODING_PCM_FLOAT){
-            outputSize = mAudioRecord.read(mBuffer, offset, size, AudioRecord.READ_BLOCKING);
+        } else if(rustMic != null || ENCODING == AudioFormat.ENCODING_PCM_FLOAT){
+            RustMic m = rustMic;
+            outputSize = m != null ? m.read(mBuffer, offset, size) : mAudioRecord.read(mBuffer, offset, size, AudioRecord.READ_BLOCKING);
             // Using the values just read in mBuffer we convert the values to mBufferShort in the ENCODING_PCM_16BIT format (used for VAD)
             // To do this, we iterate the section just wrote of mBuffer, convert each value from ENCODING_PCM_FLOAT to ENCODING_PCM_16BIT and insert these values in the corresponding section of mBufferShort.
             for(int i=offset; i<offset+outputSize; i++){
