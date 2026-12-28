@@ -69,6 +69,13 @@ final class SourceWords {
             {Patterns.of(NOBODY_YET + "(?=(?:[0-9０-９]{1,2}時(?:[0-9０-９]{1,2}分|半)?(?:に|頃に?|ごろに?)、?)?(?:まだ)?入眠(?:中|され|し(?:まし|てい|た)))"), "利用者さんは"},
             // 先生に確認してから薬を飲ませてください: "let the doctor give it" (Vietnamese)
             {Patterns.of("(?<=(?:先生|医師|看護師さん|看護師|薬剤師さん|薬剤師)に(?:聞いて|確認して|相談して)から)、?(?=お?薬を(?:飲ませ|あげ))"), "、利用者さんに"},
+            // Slips with the medicine, nobody named: "my child" in Vietnamese; 別の人の薬を飲ませた came out as "let another one take his own" (public model, 2026-12-29)
+            {Patterns.of(NOBODY_YET + "(?:(?:間違えて|まちがえて|誤って|うっかり)、?)?(?:別の|ほかの|他の|違う)人のお?薬を、?(?:(?:間違えて|まちがえて|誤って|うっかり)、?)?飲ませ(?=てしま|ちゃ)"), "利用者さんに、間違えてほかの人の薬を飲ませ"},
+            {Patterns.of(NOBODY_YET + "(?=(?:(?:朝|昼|夕|夕方|夜|寝る前|食前|食後)の)?お?薬を、?(?:(?:間違えて|まちがえて|誤って|うっかり|多く|もう一度|[0-9０-９二三四]{1,2}[回度])、?)?飲ませ(?:てしま|ちゃ|まし|た(?=[。！!]|$)|るの[をが]忘れ|忘れ))"), "利用者さんに"},
+            {Patterns.of(NOBODY_YET + "(?=お?薬を(?:口から)?吐き出し(?:てしま|まし|た(?=[。！!]|$)))"), "利用者さんが"},
+            // 朝なのに起きません, 何度声をかけても起きません: "I do not get up"
+            {Patterns.of(NOBODY_YET + "((?:もう)?(?:朝|昼|お昼)(?:なのに|になっても|になったのに)、?)(?=(?:起きません|起きてきません|起きない(?=[。！!]|$)|目を(?:覚まし|開け)ません)(?!か))"), "$1利用者さんが"},
+            {Patterns.of(NOBODY_YET + "((?:何度|何回|いくら)(?:声を?かけても|呼んでも|起こしても|ゆすっても|揺すっても))、?(?:起きません|起きない(?=[。！!]|$))(?!か)"), "利用者さんは、$1目を覚ましません"},
             // 先生、すぐ来てください: a teacher (शिक्षक) in Nepali before a second sentence
             {Patterns.of(NOBODY + "(?:先生|せんせい)、(?=(?:すぐ|至急|早く|急いで|大変|助けて))"), "ドクター、"},
             // 意識がありません, 呼吸が止まりました, 心臓が止まっています: "I am unconscious", "I stopped breathing", "my heart" (public model, 2026-12-29)
@@ -331,11 +338,35 @@ final class SourceWords {
     private static final String PIECES = "((?:एउटा|एकवटा|एक\\s?चक्की|दुईवटा|दुइवटा|दुईटा|दुइटा|दुई\\s?चक्की|तीनवटा|तीनटा|तीन\\s?चक्की|चारवटा|आधा|[0-9०-९]{1,2}\\s?(?:वटा|चक्की))(?:\\s+मात्र|\\s+मात्रै)?)";
     private static final String GIVEN = "(?:दिएँ|दिएछु|दिएँछु|दिइयो|दिइएछ|दिएको|खुवाएँ|खुवाएछु|खानुभयो|खानुभएछ|खाएछ|खायो)";
     private static final String DUE = "(?:दिनु|खुवाउनु|खानु)पर्ने थियो, तर";
+    /** a number said alone, not the end of a longer one (दुई सय पचास, साढे सात), before the unit of a dose */
+    private static final String LONE = "(?<!(?:सय|हजार|दशमलव|पोइन्ट|साढे|साँढे|सवा|पौने|शून्य|एक|दुई|तीन|चार|पाँच|छ|सात|आठ|नौ|दश|दस|बीस)\\s)",
+            IN_DOSE = "(?=\\s(?:एम\\.?\\s?जी|मिलिग्राम|एम\\.?\\s?एल|मिलिलिटर)" + END + ")";
     private static final Object[][] NE = {
+            // पाँच मिलिग्राम औषधि दिनुहोस्: said to the staff; with the number in letters it was read as "give me" (public model, 2026-12-29)
+            {Patterns.of(START + LONE + "(?:एक)" + IN_DOSE), "1"},
+            {Patterns.of(START + LONE + "(?:दुई|दुइ)" + IN_DOSE), "2"},
+            {Patterns.of(START + LONE + "(?:तीन|तिन)" + IN_DOSE), "3"},
+            {Patterns.of(START + LONE + "(?:चार)" + IN_DOSE), "4"},
+            {Patterns.of(START + LONE + "(?:पाँच|पांच)" + IN_DOSE), "5"},
+            {Patterns.of(START + LONE + "(?:सात)" + IN_DOSE), "7"},
+            {Patterns.of(START + LONE + "(?:आठ)" + IN_DOSE), "8"},
+            {Patterns.of(START + LONE + "(?:नौ)" + IN_DOSE), "9"},
+            {Patterns.of(START + LONE + "(?:दश|दस)" + IN_DOSE), "10"},
+            {Patterns.of(START + LONE + "(?:पन्ध्र)" + IN_DOSE), "15"},
+            {Patterns.of(START + LONE + "(?:बीस|बिस)" + IN_DOSE), "20"},
+            {Patterns.of(START + LONE + "(?:पच्चीस|पच्चिस)" + IN_DOSE), "25"},
+            {Patterns.of(START + LONE + "(?:तीस|तिस)" + IN_DOSE), "30"},
+            {Patterns.of(START + LONE + "(?:चालीस|चालिस)" + IN_DOSE), "40"},
+            {Patterns.of(START + LONE + "(?:पचास)" + IN_DOSE), "50"},
             // बिहान ५ एमजी, दिउँसो ५ एमजी: the dose was read as the time (午前5時5分; public model, 2026-12-29)
             {Patterns.of("(?<=[0-9०-९])\\s?(?:एम\\.?\\s?जी|मिलिग्राम)" + END), " mg"}, {Patterns.of("(?<=[0-9०-९])\\s?(?:एम\\.?\\s?एल|मिलिलिटर)" + END), " ml"},
             // बिहान छ बजे: six o'clock; छ is also "is", and the phone's model read 午前0時 (2026-12-28). साढे छ बजे is a number by now
             {Patterns.of(START + "(?<!(?:साढे|साँढे|सवा|पौने|कति|के)\\s)छ(?=\\s+(?:बजे|घण्टा|घन्टा|चक्की|गोली|ट्याब्लेट|युनिट))"), "6"},
+            // बिहान 1 चक्की औषधि दिनुहोस्: read as "at one in the morning", बेलुका 2 चक्की औषधि as "at two" (public model, 2026-12-29). The medicine goes first
+            {Patterns.of("(?<!(?:[0-9०-९]|एक|दुई|तीन|चार|आधा|टा|चक्की|गोली)\\s?,?\\s?(?:र\\s|अनि\\s)?)" + START + "(बिहान|दिउँसो|दिउसो|साँझ|बेलुका|बेलुकी|राति)\\s+(आधा|[0-9०-९]{1,2}|एक|दुई|दुइ|तीन|तिन|चार)\\s?(?:चक्की|गोली|ट्याब्लेट)\\s+(औषधि|औषधी|दबाई|दवाई)" + END), "$1 $3 $2 चक्की"},
+            // अर्को मान्छेको औषधि खुवाएछु: by mistake (-एछु); read as "gave the medicine to another one"
+            {Patterns.of(START + "(अर्को|अर्कै|अरू|अरु)(\\s(?:मान्छे|मानिस|व्यक्ति|बिरामी|सेवाग्राही)|\\s?कसै)?को\\s+औषधि\\s+(?:खुवाए|दिए)(?=ँ?छु" + END + ")"), "$1$2को औषधि गल्तीले खुवाए"},
+            {Patterns.of("(?<!मलाई\\s)" + START + "औषधि\\s+दिन(?=\\s+बिर्स(?:ेँ|ें|िएँ|ेछु|िएछु|ेको|िएको))"), "औषधि खुवाउन"},   // read as "forgot to take it"
             // चिनी कम भएको हुन सक्छ, जुस दिनुहोस्: the sugar in the blood; read as "sugar is short, give me juice" (public model, 2026-12-29)
             {Patterns.of("(?<=^|[।.!?,]\\s?)(?:उहाँको\\s+)?(?:चिनी|सुगर)(?=\\s+(?:धेरै\\s+|निकै\\s+)?(?:कम|घटे|लो)[^।.!?]{0,30}(?:जुस|ग्लुकोज|मिठो|गुलियो)[^।.!?]{0,12}(?:दिनु|खुवाउनु))"), "रगतमा चिनी"},
             // Bans and conditions of the staff (public model, 2026-12-29). उठाउँदा दुख्यो भने रोक्नुहोस्: stop lifting; read as "stop the pain that lifting gives"
@@ -486,6 +517,13 @@ final class SourceWords {
     /** what one does not do, there being no reason or no means for it (magi.532) */
     private static final String NO_USE = "((?:ăn|uống|ngủ|nghỉ|nằm|tiêm|khám|đi)" + W + "(?: (?!(?:không|chưa|đâu|sao|đi|nhé|nha|với|ạ|thôi|rồi)" + W + ")[\\p{L}\\p{M}\\d]+){0,4})(?=(?: ạ)?" + CLOSE + ")";
     private static final Object[][] VI = {
+            // Cho bà uống thuốc sau khi ăn: what to do; read as "gave her the medicine" (public model, 2026-12-29)
+            {words("(?<=^|[.!?\\n]\\s?)cho ((?:ông cụ|bà cụ|ông|bà|cụ|bệnh nhân|người bệnh) (?:uống|ăn|nằm|ngồi|nghỉ|thở|súc miệng)" + W + ")(?![^.!?\\n]*(?<!\\p{L})(?:đã|rồi|chưa|xong|hết|được|với|mà|thì|nên|là|vừa|mới|(?:sáng|trưa|chiều|tối) nay|hôm qua|hồi|lúc nãy)" + W + ")(?=[^.!?\\n]*(?:[.!\\n]|$))"), "hãy cho $1"},
+            // Cho bà ăn từ từ kẻo sặc: lest she choke; read as "slowly, so that she chokes", Khóa xe lăn lại kẻo trượt as "the wheelchair may slip" (public model, 2026-12-29)
+            {words("(?<!(?:cẩn thận|coi chừng),? )(?<!\\p{L})kẻo (?:lại )?(?:((?:ông cụ|bà cụ|ông|bà|cụ|bệnh nhân|người bệnh) )(?:lại )?)?(?:bị )?(sặc|nghẹn|hóc|trượt)" + CLOSE), "để $1không bị $2"},
+            // Có được cho uống thuốc này không?: may I give it; read as "may I take it"
+            {words(OPEN + "có được cho (?:người bệnh |bệnh nhân )?(uống (?:thuốc|viên)(?: [^.!?\\n]{0,30})?) không(?=(?: ạ)?\\?)"), "cho người bệnh $1 được không"},
+            {words(OPEN + "((?:bây giờ |giờ )?)cho (uống (?:thuốc|viên)(?: [^.!?\\n]{0,30})?) được (?:không|chưa)(?=(?: ạ)?\\?)"), "$1cho người bệnh $2 được không"},
             // chị đến giúp em với: come and help me; read as 私が助けに行きます (the phone's care sentences, public model, 2026-12-29)
             {words(OPEN + "(chị|anh|cô|chú|bác|bạn|mọi người) ((?:đến|tới|qua|sang)(?: đây)? (?:giúp|phụ) (?:em|tôi|cháu|con|mình) (?:với|đi|nhé|nha)" + W + ")"), "$1 hãy $2"},
             // đầu bị chảy máu: bleeds from the head; read as 頭に血が上りました (is angry)

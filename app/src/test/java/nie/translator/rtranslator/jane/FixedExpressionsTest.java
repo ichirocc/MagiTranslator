@@ -917,6 +917,52 @@ public class FixedExpressionsTest {
         }
     }
 
+    /** Medicine: how much and when, who gives it to whom, a slip told as one (public model, 2026-12-29) */
+    private static void medicineSlips() {
+        for (String[] p : new String[][]{
+                {"別の人の薬を飲ませてしまいました。", "利用者さんに、間違えてほかの人の薬を飲ませてしまいました。"},
+                {"間違えて、ほかの人の薬を飲ませてしまいました。", "利用者さんに、間違えてほかの人の薬を飲ませてしまいました。"},
+                {"薬を間違えて飲ませてしまいました。", "利用者さんに間違った薬を飲ませてしまいました。"},
+                {"朝の薬を2回飲ませてしまいました。", "利用者さんに朝の薬を2回飲ませてしまいました。"},
+                {"薬を飲ませるのを忘れました。", "利用者さんに薬を飲ませるのを忘れました。"},
+                {"薬を吐き出してしまいました。", "利用者さんが薬を吐き出してしまいました。"},
+                {"朝なのに起きません。", "朝なのに利用者さんが起きません。"},
+                {"何度声をかけても起きません。", "利用者さんは、何度声をかけても目を覚ましません。"},
+                {"田中さんに薬を間違えて飲ませてしまいました。", "田中さんに間違った薬を飲ませてしまいました。"},
+                {"子供に薬を飲ませました。"},
+                {"私は朝なのに起きません。"},
+        }) {
+            eq(JaNumberPhrases.forNepali(p[0]), p[p.length - 1], "medicine slip " + p[0]);
+            eq(JaNumberPhrases.forVietnamese(p[0]), p[p.length - 1], "medicine slip, Vietnamese " + p[0]);
+        }
+        for (String[] p : new String[][]{
+                {"पाँच मिलिग्राम औषधि दिनुहोस्।", "5 mg औषधि दिनुहोस्।"},
+                {"दुई सय पचास मिलिग्राम औषधि दिनुहोस्।", null},
+                {"बिहान 1 चक्की औषधि दिनुहोस्।", "बिहान औषधि 1 चक्की दिनुहोस्।"},
+                {"हजुरबुबालाई बेलुका 2 चक्की औषधि दिनुहोस्।", "हजुरबुबालाई बेलुका औषधि 2 चक्की दिनुहोस्।"},
+                {"अर्को मान्छेको औषधि खुवाएछु।", "अर्को मान्छेको औषधि गल्तीले खुवाएछु।"},
+                {"अर्को बिरामीको औषधि दिएछु।", "अर्को बिरामीको औषधि गल्तीले खुवाएछु।"},
+                {"अर्को मान्छेको औषधि दिनुहोस्।", "अर्को मान्छेको औषधि दिनुहोस्।"},
+                {"औषधि दिन बिर्सेँ।", "औषधि खुवाउन बिर्सेँ।"},
+        }) {
+            if (p[1] == null) eq(String.valueOf(SourceWords.ne(p[0]).contains("50 mg")), "false", "a number cut in two: " + SourceWords.ne(p[0]));
+            else eq(SourceWords.ne(p[0]), p[1], "medicine " + p[0]);
+        }
+        for (String[] p : new String[][]{
+                {"Cho bà uống thuốc sau khi ăn.", "Hãy cho bà uống thuốc sau khi ăn."},
+                {"Cho ông uống 5 mg thuốc nhé.", "Hãy cho ông uống 5 mg thuốc nhé."},
+                {"Có được cho uống thuốc này không?", "Cho người bệnh uống thuốc này được không?"},
+                {"Bây giờ cho uống thuốc được chưa?", "Bây giờ cho người bệnh uống thuốc được không?"},
+                {"Cho bà ăn từ từ kẻo sặc.", "Hãy cho bà ăn từ từ để không bị sặc."},
+                {"Đừng cho uống nhanh kẻo ông bị sặc.", "Đừng cho uống nhanh để ông không bị sặc."},
+                {"Khóa xe lăn lại kẻo trượt.", "Khóa xe lăn lại để không bị trượt."},
+                {"Cho bà uống thuốc rồi."},
+                {"Cho bà uống thuốc sáng nay."},
+                {"Cho bà uống thuốc này được không?"},
+                {"Em cho bà uống thuốc sau khi ăn."},
+        }) eq(SourceWords.vi(p[0]), p[p.length - 1], "medicine " + p[0]);
+    }
+
     /** Gone missing, sorry, sick or displeased (public model, 2026-12-29) */
     private static void missingSorrySick() {
         for (String[] p : new String[][]{
@@ -1134,7 +1180,7 @@ public class FixedExpressionsTest {
                 {"10単位のところ、間違えて20単位打ってしまいました。", "10単位注射するはずでしたが、間違えて20単位注射してしまいました。"},
                 {"朝の薬と夜の薬を間違えて飲ませてしまいました。", "朝の薬と夜の薬を逆に飲ませてしまいました。"},
                 {"朝の薬と夜の薬を間違えて渡してしまいました。", "朝の薬と夜の薬を、間違えて渡してしまいました。"},
-                {"薬を間違えて飲ませてしまいました。", "間違った薬を飲ませてしまいました。"},
+                {"薬を間違えて飲ませてしまいました。", "利用者さんに間違った薬を飲ませてしまいました。"},
                 {"明日は手術なので、田中さんに水を飲ませないでください。", "明日は田中さんの手術なので、田中さんに水を飲ませないでください。"},
                 {"明日は検査なので、佐藤さんは朝から禁食にしてください。", "明日は佐藤さんの検査なので、朝から佐藤さんに何も食べさせないでください。"},
                 {"明日は検査なので、田中さんに仕事を頼んでください。"},
@@ -1534,7 +1580,7 @@ public class FixedExpressionsTest {
         // amounts told by the time of the day were read as the hour or the day of the month; digits one by one only of a room, a bed or a call
         for (String[] p : new String[][]{
             {"Thuốc này sáng 1, tối 1.", "Thuốc này sáng 1 viên, tối 1 viên."},
-            {"Cho bà uống thuốc sáng hai, trưa một, tối hai.", "Cho bà uống thuốc sáng hai viên, trưa một viên, tối hai viên."},
+            {"Cho bà uống thuốc sáng hai, trưa một, tối hai.", "Hãy cho bà uống thuốc sáng hai viên, trưa một viên, tối hai viên."},
             {"Thuốc huyết áp sáng 1, tối 2 viên.", "Thuốc huyết áp sáng 1 viên, tối 2 viên."}, {"Sáng mười hai, tối mười đơn vị insulin.", "Buổi sáng tiêm 12 đơn vị, buổi tối tiêm 10 đơn vị insulin."},
             {"Insulin sáng 10, tối 8 đơn vị.", "Insulin buổi sáng tiêm 10 đơn vị, buổi tối tiêm 8 đơn vị."}, {"Sáng 12 đơn vị insulin nhé.", "Buổi sáng tiêm 12 đơn vị insulin nhé."},
             {"Buổi sáng 8 đơn vị, buổi tối 6 đơn vị.", "Buổi sáng 8 đơn vị, buổi tối 6 đơn vị."}, {"Trước ăn 1, sau ăn 2 viên.", "Trước ăn 1 viên, sau ăn 2 viên."},
@@ -2636,6 +2682,7 @@ public class FixedExpressionsTest {
         careRecords();
         missingSorrySick();
         emergencyOfAnother();
+        medicineSlips();
         fasting();
         notToLeaveTheRoom();
         bansMisread();

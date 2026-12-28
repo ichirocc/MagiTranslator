@@ -144,6 +144,19 @@ public class PhotoMarksTest {
         eq(PhotoLevel.page(slants(8, -5, 3, -9, 12, 0), 1000, 800) == null, true, "handwriting going all ways: no correction of the page");
         eq(PhotoLevel.page(slants(6, 6.2, 5.9, 6.1, -4, 6), 1000, 800) != null, true, "one handwritten line does not spoil the print");
 
+        //a screen photographed from the side, turned by a step of 30 degrees: no two lines are parallel
+        double[] screen = {10, 14, 12, 7.5, 10, 12.4, 7.6, 11.5, 14, 9.7, 12.4, 9.9};
+        p = PhotoLevel.page(slants(screen), 1000, 1300);
+        eq(p != null, true, "a screen seen from the side is laid level");
+        eq(p != null && p.degrees > 8 && p.degrees < 15, true, "by about the slant of its lines");
+        double[] level = screen.clone();
+        for (int i = 0; i < level.length; i++) level[i] -= 11;
+        eq(PhotoLevel.page(slants(level), 1000, 1300) == null, true, "the same lines about the level stay: nothing is gained");
+        eq(PhotoLevel.page(slants(20, 5, 12, 25, 8, 15), 1000, 800) == null, true, "steep handwriting going all ways is left");
+        eq(PhotoLevel.better(100, 92, 12), true, "far askew: level is taken when it reads nearly as well");
+        eq(PhotoLevel.better(100, 85, 12), false, "not when it reads worse");
+        eq(PhotoLevel.better(100, 92, 3), false, "a little askew: only when it reads as well");
+
         int w = 600;
         eq(spans(strip(w), w), "", "plain writing");
         int[] s = strip(w);

@@ -15,6 +15,11 @@ final class PhotoLevel {
     static final double SLANT = 2.0;
     /** lines this far (degrees) from the common direction go their own way */
     static final double OWN_WAY = 1.5;
+    /**
+     * On a page this much askew the lines may differ by this share of its slant and still be levelled together: a screen
+     * photographed from the side has no two parallel lines, and 12 degrees with 3 left over reads better than 12.
+     */
+    static final double ASKEW = 5, SHARE = 0.3;
     private static final int FEW = 3;
 
     private PhotoLevel() {}
@@ -41,8 +46,11 @@ final class PhotoLevel {
     static final class Page {
         final float[] from;
         final int width, height;
+        /** the slant that is taken away, at the end of the page where it is larger */
+        final double degrees;
 
-        Page(float[] from, int width, int height) {
+        Page(float[] from, int width, int height, double degrees) {
+            this.degrees = degrees;
             this.from = from;
             this.width = width;
             this.height = height;
@@ -70,7 +78,15 @@ final class PhotoLevel {
             from[2 * i] = (float) (width / 2.0 + corner[i][0] * Math.cos(middle) - corner[i][1] * Math.sin(middle));
             from[2 * i + 1] = (float) (height / 2.0 + corner[i][0] * Math.sin(middle) + corner[i][1] * Math.cos(middle));
         }
-        return new Page(from, (int) Math.round(w), (int) Math.round(h * s));
+        return new Page(from, (int) Math.round(w), (int) Math.round(h * s), Math.max(Math.abs(top), Math.abs(bottom)));
+    }
+
+    /**
+     * Whether the level page is taken: it reads as well as before. One far askew also when it reads a little worse: its
+     * lines are not put in order (PhotoOrder), and sentences come apart.
+     */
+    static boolean better(double before, double level, double degrees) {
+        return level >= before * (degrees > ASKEW ? 0.9 : 0.98);
     }
 
     /** This line does not lie level on the page as it is now. */
@@ -82,7 +98,10 @@ final class PhotoLevel {
         List<Double> off = new ArrayList<>();
         for (Slant s : lines) off.add(Math.abs(s.degrees - fit[0] - fit[1] * s.y));
         Collections.sort(off);
-        return off.get(off.size() * 3 / 5) <= OWN_WAY;   //most of them: the rest may be handwriting between the print
+        List<Double> way = new ArrayList<>();
+        for (Slant s : lines) way.add(Math.abs(fit[0] + fit[1] * s.y));
+        double slant = median(way);
+        return off.get(off.size() * 3 / 5) <= (slant > ASKEW ? Math.max(OWN_WAY, slant * SHARE) : OWN_WAY);   //most of them: the rest may be handwriting between the print
     }
 
     /** {slant at the top, change per pixel downwards}; the long lines, and no line alone, decide (medians). */

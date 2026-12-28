@@ -71,6 +71,15 @@ public class PhotoOverlayTest {
         String[] said = {"20:30", "Told the nurse."};
         eq(PhotoOverlay.pieces(beside).size(), 2, "a time and a wrapped sentence");
         eq(PhotoOverlay.place(PhotoOverlay.pieces(beside), TextParts.lines(PhotoLines.join(PhotoMarks.blocks(beside))), said).size(), 0, "a sentence whose strip holds a time stays as it is");
+        List<PhotoMarks.Row> stay = new ArrayList<>();
+        PhotoOverlay.place(PhotoOverlay.pieces(beside), TextParts.lines(PhotoLines.join(PhotoMarks.blocks(beside))), said, stay);
+        eq(stay.size(), 2, "both its printed lines are framed, the time is not");
+        stay.clear();
+        PhotoOverlay.place(pieces, parts, new String[]{"Notice", "", "14:00"}, stay);
+        eq(stay.size(), 2, "a sentence without a translation is framed");
+        stay.clear();
+        PhotoOverlay.place(pieces, parts, results, stay);
+        eq(stay.size(), 0, "nothing is framed when every line has its translation");
         List<PhotoMarks.Row> apart = Arrays.asList(row(0, "20:30", 0, 0, 24, 0), row(1, "夕食のあとに痛みがあると話されたので、", 160, 0, 24, 0), row(1, "看護師に報告し、様子を見る。", 160, 30, 24, 0));
         eq(PhotoOverlay.place(PhotoOverlay.pieces(apart), TextParts.lines(PhotoLines.join(PhotoMarks.blocks(apart))), said).size(), 1, "a time in its own column hinders nothing");
 

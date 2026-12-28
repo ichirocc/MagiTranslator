@@ -88,6 +88,11 @@ final class PhotoOverlay {
      * Left as they are: a line that starts with a misread time (two parts: the photo shows the right time), a sentence whose strip holds other words, lines without Japanese, lines that were not translated, vertical writing and words too small.
      */
     static List<Placed> place(List<Piece> pieces, List<TextParts.Part> parts, String[] results) {
+        return place(pieces, parts, results, null);
+    }
+
+    /** @param stay when given: gets the printed lines with Japanese that keep their words though they should have a translation; they are framed, so that nobody takes the photo for wholly translated */
+    static List<Placed> place(List<Piece> pieces, List<TextParts.Part> parts, String[] results, List<PhotoMarks.Row> stay) {
         List<Placed> out = new ArrayList<>();
         List<Piece> shown = new ArrayList<>();
         for (Piece p : pieces) if (!p.text.trim().isEmpty()) shown.add(p);
@@ -98,13 +103,29 @@ final class PhotoOverlay {
         for (int i = 0; i < parts.size(); i++) {
             if (sameLine(parts.get(i))) continue;
             Piece p = shown.get(++line);
-            if (i + 1 < parts.size() && sameLine(parts.get(i + 1))) continue;
+            if (i + 1 < parts.size() && sameLine(parts.get(i + 1))) {
+                stays(p, stay);
+                continue;
+            }
             String r = results[i];
-            if (parts.get(i).copy || r == null || r.trim().isEmpty() || r.trim().equals(parts.get(i).text.trim())) continue;
-            if (p.vertical || p.rows.isEmpty() || p.wordHeight < SMALLEST_WORDS || covers(p, pieces)) continue;
+            if (parts.get(i).copy) continue;
+            if (r == null || r.trim().isEmpty() || r.trim().equals(parts.get(i).text.trim())
+                    || p.vertical || p.rows.isEmpty() || p.wordHeight < SMALLEST_WORDS || covers(p, pieces)) {
+                stays(p, stay);
+                continue;
+            }
             out.add(new Placed(p, r.trim()));
         }
         return out;
+    }
+
+    private static void stays(Piece p, List<PhotoMarks.Row> stay) {
+        if (stay != null && PhotoLines.hasJapanese(p.text)) for (PhotoMarks.Row r : p.rows) if (PhotoLines.hasJapanese(r.line.text)) stay.add(r);
+    }
+
+    /** the height of a printed line */
+    static float height(PhotoMarks.Row r) {
+        return across(r.corners);
     }
 
     /** the part goes on with the line of the part before it */
