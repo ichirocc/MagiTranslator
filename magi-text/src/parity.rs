@@ -12,6 +12,30 @@ fn terms(t: Vec<Term>) -> String {
     t.join("|")
 }
 
+/// `terms` as MagiTerms.pick gives them after a rule's own fields: source, target, "1" for one the
+/// translation must hold.
+fn given(a: &[&str]) -> Option<Vec<(Term, bool)>> {
+    let (terms, []) = a.as_chunks::<3>() else {
+        return None;
+    };
+    let term = |t: &[&str; 3]| {
+        let (source, target) = (t[0].to_string(), t[1].to_string());
+        (Term { source, target }, t[2] == "1")
+    };
+    Some(terms.iter().map(term).collect())
+}
+
+/// A line for each term, in the same three fields. A rule adds hints only: what must be held is among the given.
+fn with_flags(out: Vec<Term>, given: &[(Term, bool)]) -> String {
+    let line = |t: Term| {
+        let same = |g: &&(Term, bool)| g.0.source == t.source && g.0.target == t.target;
+        let required = given.iter().find(same).is_some_and(|g| g.1);
+        let flag = if required { "1" } else { "" };
+        format!("{}\t{}\t{flag}\n", t.source, t.target)
+    };
+    out.into_iter().map(line).collect()
+}
+
 /// The output of `kind` for the fields `a`, as Parity.java writes it; None for a kind it does not know or too
 /// few fields.
 pub fn run(kind: &str, a: &[&str]) -> Option<String> {
@@ -70,6 +94,23 @@ pub fn run(kind: &str, a: &[&str]) -> Option<String> {
         "care" => crate::heard::by_words(f(0)?),
         "context" => crate::heard::by_context(f(0)?, f(1)?),
         "name" => crate::name_hints::fix(f(0)?, f(1)?),
+        // all of FixedTerms.add but the user's own words
+        "hints" => {
+            let (s, x, y) = (f(0)?, f(1)?, f(2)?);
+            let given = given(&a[3..])?;
+            let t = given.iter().flat_map(|(t, required)| match required {
+                true => vec![t.clone()],
+                false => hints::skip(s, x, y, vec![t.clone()]),
+            });
+            let t = hints::own(s, x, y, hints::fixed(s, x, y, t.collect()));
+            let t = hints::everyday(s, x, y, names::add(s, x, y, t));
+            with_flags(t, &given)
+        }
+        "surnames" => {
+            let given = given(&a[1..])?;
+            let t = given.iter().map(|g| g.0.clone()).collect();
+            with_flags(surnames::add(f(0)?, t), &given)
+        }
         "declines" => crate::prep::declines(f(0)?),
         _ => return None,
     })

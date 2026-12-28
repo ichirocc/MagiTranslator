@@ -43,7 +43,8 @@ public final class MagiText {
 
     /** the dictionaries of the rules called here that the user can change in Settings; all are class-path resources */
     private static final DictOverlay.Dict[] TABLES = {DictOverlay.ASR_CARE_FIX, DictOverlay.NAME_KANJI, DictOverlay.PLACE_KANJI,
-            DictOverlay.NAME_FIX, DictOverlay.ASR_HINT_WORDS};
+            DictOverlay.NAME_FIX, DictOverlay.ASR_HINT_WORDS, DictOverlay.HINT_WORDS, DictOverlay.PERSON_NAMES, DictOverlay.SURNAMES,
+            DictOverlay.GIVEN_NAMES};
     private static volatile long tablesOf = -1;
 
     /** gives the Rust the user's dictionaries, again after each change (DictOverlay.generation) */
@@ -65,7 +66,7 @@ public final class MagiText {
     }
 
     /** the Rust's output, null when it has none or fails */
-    private static String rust(String kind, String... fields) {
+    static String rust(String kind, String... fields) {
         for (String f : fields) if (f == null) return null;
         try {
             giveTables();

@@ -916,7 +916,8 @@ public final class FixedTerms {
      *  {@code terms} itself when there is none. */
     public static List<Glossary.Term> add(String src, String tgt, String text, List<Glossary.Term> terms) {
         return UserGlossary.first(src, tgt, text,   // the user's own words win over every other hint
-                HintWords.add(src, tgt, text, PersonNames.add(src, tgt, text, addFixed(src, tgt, text, HintSkip.filter(src, tgt, text, terms)))));
+                MagiTerms.pick("hints", () -> HintWords.add(src, tgt, text, PersonNames.add(src, tgt, text, addFixed(src, tgt, text, HintSkip.filter(src, tgt, text, terms)))),
+                        terms, src, tgt, text));
     }
 
     private static String digits(String s) {
