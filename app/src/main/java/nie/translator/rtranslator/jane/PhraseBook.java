@@ -23,10 +23,38 @@ public final class PhraseBook {
 
     private PhraseBook fallback;
 
+    /** every line as added, for the Rust (MagiTerms) */
+    private final java.util.List<Object[]> lines = new java.util.ArrayList<>();
+    private MagiTerms.Stamp stamp;   // null after a change
+
+    private String find(String kind, MagiText.Rule jv, String text, String... fields) {
+        MagiTerms.Stamp s;
+        synchronized (lines) {
+            if (stamp == null) stamp = new MagiTerms.Stamp();
+            s = stamp;
+        }
+        return MagiTerms.phrase(kind, "given_phrases", s, this::written, jv, text, fields);
+    }
+
+    /** this book's lines and its fallback's, an empty line between */
+    private String written() {
+        StringBuilder b = new StringBuilder();
+        for (PhraseBook p = this; p != null; p = p.fallback) {
+            if (p != this) b.append('\n');
+            synchronized (p.lines) {
+                for (Object[] l : p.lines)
+                    b.append('\n').append(l[0]).append('\t').append(l[1]).append('\t').append((Boolean) l[2] ? "ja" : (Boolean) l[3] ? "ne" : "")
+                            .append('\t').append((Boolean) l[4] ? "1" : "");
+            }
+        }
+        return b.toString();
+    }
+
     /** Sets the book asked for sentences this one has no entry for (a book is not its own fallback). */
     public PhraseBook withFallback(PhraseBook f) {
         if (f == this) throw new IllegalArgumentException("a phrase book cannot fall back to itself");
         fallback = f;
+        synchronized (lines) { stamp = null; }
         return this;
     }
 
@@ -39,6 +67,7 @@ public final class PhraseBook {
         if (ja == null || ne == null || (jaToNeOnly && neToJaOnly)) return;
         String kj = keyJa(ja), kn = keyNe(ne);
         if (kj.isEmpty() || kn.isEmpty()) return;
+        synchronized (lines) { lines.add(new Object[]{ja.trim(), ne.trim(), jaToNeOnly, neToJaOnly, example}); stamp = null; }
         if (example) synchronized (pairs) { pairs.add(new Object[]{ja.trim(), ne.trim(), jaToNeOnly, neToJaOnly}); }
         examples = null;
         jaShare.clear();
@@ -86,14 +115,18 @@ public final class PhraseBook {
         b = new ExampleBank();
         for (PhraseBook p = this; p != null; p = p.fallback)
             for (Object[] e : p.pairs) b.add((String) e[0], (String) e[1], (Boolean) e[2], (Boolean) e[3]);
+        b.inRust = this::find;
         examples = b;
         return b;
     }
 
     public String lookupJaNe(String ja) {
-        if (ja == null) return null;
+        return ja == null ? null : find("phrase", () -> lookupJaNeJava(ja), ja, "ja");
+    }
+
+    private String lookupJaNeJava(String ja) {
         String v = entryJaNe(ja);
-        return v != null ? v : greeting(ja, this::lookupJaNe, "। ");
+        return v != null ? v : greeting(ja, this::lookupJaNeJava, "। ");
     }
 
     private String entryJaNe(String ja) {
@@ -117,13 +150,16 @@ public final class PhraseBook {
     }
 
     public String lookupNeJa(String ne) {
-        if (ne == null) return null;
+        return ne == null ? null : find("phrase", () -> lookupNeJaJava(ne), ne, "ne");
+    }
+
+    private String lookupNeJaJava(String ne) {
         String kn = keyNe(ne);
         String v = neJa.get(kn);
         // a Nepali this book knows but does not read back (ambiguous or ja>ne) is not handed to the fallback
         if (v != null) return questionGuard(ne, v, false);
         if (fallback == null || ambiguousNe.contains(kn) || oneWayJa.containsKey(kn)) return null;
-        return fallback.lookupNeJa(ne);
+        return fallback.lookupNeJaJava(ne);
     }
 
     // Keys ignore the end punctuation, so "ठिक छ?" (is it OK?) found the entry "ठिक छ।" and was answered

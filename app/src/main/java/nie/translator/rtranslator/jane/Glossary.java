@@ -19,6 +19,14 @@ import java.util.regex.Pattern;
  */
 public final class Glossary {
     private final Map<String, String> terms = new LinkedHashMap<>();
+    /** what the Rust knows these terms by (MagiTerms), one for each direction; null after a change */
+    private volatile MagiTerms.Stamp[] stamps;
+
+    private synchronized MagiTerms.Stamp stamp(int direction) {   // one for all threads
+        MagiTerms.Stamp[] s = stamps;
+        if (s == null) stamps = s = new MagiTerms.Stamp[]{new MagiTerms.Stamp(), new MagiTerms.Stamp()};
+        return s[direction];
+    }
     private static final String COMPOUND_SUFFIX = "語人製産風式的";
     // a katakana name, possibly with middle dots (ラム・バハドゥル), followed by an honorific
     static final Pattern KATAKANA_NAME = Patterns.of("([\\u30A1-\\u30FAー][\\u30A1-\\u30FBー]*[\\u30A1-\\u30FAー])(さん|様|さま|くん|君|ちゃん|氏|先生)");
@@ -40,6 +48,7 @@ public final class Glossary {
     }
 
     public void put(String ja, String ne) {
+        stamps = null;
         if (ja != null && ne != null && !ja.trim().isEmpty() && !ne.trim().isEmpty()) terms.put(ja.trim(), ne.trim());
     }
 
@@ -52,10 +61,12 @@ public final class Glossary {
     private final Map<String, String> userReverse = new LinkedHashMap<>();
 
     public void putUser(String ja, String ne) {
+        stamps = null;
         if (ja != null && ne != null && !ja.trim().isEmpty() && !ne.trim().isEmpty()) userTerms.put(ja.trim(), ne.trim());
     }
 
     public void putUserReverse(String ne, String ja) {
+        stamps = null;
         if (ja != null && ne != null && !ja.trim().isEmpty() && !ne.trim().isEmpty()) userReverse.put(ne.trim(), ja.trim());
     }
 
@@ -63,6 +74,7 @@ public final class Glossary {
      *  true when added */
     public boolean putUserReverseIfAbsent(String ne, String ja) {
         if (ja == null || ne == null || ja.trim().isEmpty() || ne.trim().isEmpty() || userReverse.containsKey(ne.trim())) return false;
+        stamps = null;
         userReverse.put(ne.trim(), ja.trim());
         return true;
     }
@@ -167,7 +179,7 @@ public final class Glossary {
         public boolean changed(String original) { return !text.equals(original); }
     }
 
-    private static final String NE_CASE_MARKERS = "(?:मा|बाट|को|का|की|ले|लाई|सँग|तिर|देखि|सम्म|हरू|भन्दा|मै)(?![\\u093E-\\u094D])";
+    private static final String NE_CASE_MARKERS = "(?:मा|बाट|को|का|की|ले|लाई|स[ँं]ग|तिर|देखि|सम्म|हरू|भन्दा|मै)(?![\\u093E-\\u094D])";
 
     public Injection inject(String ja) { return inject(ja, null, true); }
 
@@ -218,13 +230,33 @@ public final class Glossary {
      * skipped (日本語 is not 日本). At most {@code max} terms (required ones first), in source order.
      */
     public List<Term> termsJaNe(String ja, Map<String, String> memory, int max) {
+        if (ja == null || ja.isEmpty()) return new ArrayList<>();
+        if (memory != null) return termsJaNeJava(ja, memory, max);
+        return MagiTerms.find("given_ja_ne", stamp(0), () -> {
+            Map<String, String> all = new LinkedHashMap<>();
+            Map<String, Boolean> req = new LinkedHashMap<>();
+            allJaNe(null, all, req);
+            return rows(all, req);
+        }, () -> termsJaNeJava(ja, null, max), ja, max);
+    }
+
+    private static List<Term> rows(Map<String, String> all, Map<String, Boolean> req) {
         List<Term> out = new ArrayList<>();
-        if (ja == null || ja.isEmpty()) return out;
-        Map<String, String> all = new LinkedHashMap<>();
-        Map<String, Boolean> req = new LinkedHashMap<>();
+        for (Map.Entry<String, String> e : all.entrySet()) out.add(new Term(e.getKey(), e.getValue(), req.get(e.getKey())));
+        return out;
+    }
+
+    private void allJaNe(Map<String, String> memory, Map<String, String> all, Map<String, Boolean> req) {
         for (Map.Entry<String, String> e : userTerms.entrySet()) { all.put(e.getKey(), e.getValue()); req.put(e.getKey(), false); }
         if (memory != null) for (Map.Entry<String, String> e : memory.entrySet()) { all.put(e.getKey(), e.getValue()); req.put(e.getKey(), true); }
         for (Map.Entry<String, String> e : terms.entrySet()) { all.put(e.getKey(), e.getValue()); req.put(e.getKey(), true); }   // glossary wins
+    }
+
+    private List<Term> termsJaNeJava(String ja, Map<String, String> memory, int max) {
+        List<Term> out = new ArrayList<>();
+        Map<String, String> all = new LinkedHashMap<>();
+        Map<String, Boolean> req = new LinkedHashMap<>();
+        allJaNe(memory, all, req);
         List<String> keys = new ArrayList<>(all.keySet());
         keys.sort(Comparator.comparingInt(String::length).reversed());
         StringBuilder work = new StringBuilder(ja);
@@ -257,6 +289,22 @@ public final class Glossary {
      * one is left out, as in {@link #termsJaNe}: 端座位 (sitting on the edge of the bed) does not also give 座位.
      */
     public static List<Term> longestHints(String text, List<String[]> table) {
+        MagiTerms.Stamp stamp;
+        synchronized (Glossary.class) {
+            if (hintTable != table) { hintTable = table; hintStamp = new MagiTerms.Stamp(); }
+            stamp = hintStamp;
+        }
+        return MagiTerms.find("given_ja_vi", stamp, () -> {
+            List<Term> rows = new ArrayList<>();
+            for (String[] r : table) rows.add(Term.hint(r[0], r[1]));
+            return rows;
+        }, () -> longestHintsJava(text, table), text, 0);
+    }
+
+    private static List<String[]> hintTable;   // the table hintStamp is of (the app reads it once and leaves it as it is)
+    private static MagiTerms.Stamp hintStamp;
+
+    private static List<Term> longestHintsJava(String text, List<String[]> table) {
         List<String[]> rows = new ArrayList<>(table);
         rows.sort(Comparator.comparingInt((String[] r) -> r[0].length()).reversed());
         StringBuilder work = new StringBuilder(text);
@@ -301,10 +349,16 @@ public final class Glossary {
      * matches at the start of a word and may carry a case marker (काठमाडौंमा); ँ/ं spellings are equal.
      */
     public List<Term> termsNeJa(String ne, int max) {
-        List<Term> out = new ArrayList<>();
-        if (ne == null || ne.isEmpty()) return out;
-        Map<String, String> all = new LinkedHashMap<>();
-        Map<String, Boolean> req = new LinkedHashMap<>();
+        if (ne == null || ne.isEmpty()) return new ArrayList<>();
+        return MagiTerms.find("given_ne_ja", stamp(1), () -> {
+            Map<String, String> all = new LinkedHashMap<>();
+            Map<String, Boolean> req = new LinkedHashMap<>();
+            allNeJa(all, req);
+            return rows(all, req);
+        }, () -> termsNeJaJava(ne, max), ne, max);
+    }
+
+    private void allNeJa(Map<String, String> all, Map<String, Boolean> req) {
         for (Map.Entry<String, String> e : userReverse.entrySet()) { all.put(e.getKey(), e.getValue()); req.put(e.getKey(), false); }
         for (Map.Entry<String, String> e : terms.entrySet()) {
             String neTerm = e.getValue(), jaTerm = e.getKey();
@@ -316,6 +370,13 @@ public final class Glossary {
             all.put(neTerm, jaTerm);
             req.put(neTerm, true);
         }
+    }
+
+    private List<Term> termsNeJaJava(String ne, int max) {
+        List<Term> out = new ArrayList<>();
+        Map<String, String> all = new LinkedHashMap<>();
+        Map<String, Boolean> req = new LinkedHashMap<>();
+        allNeJa(all, req);
         List<String> keys = new ArrayList<>(all.keySet());
         keys.sort(Comparator.comparingInt(String::length).reversed());
         StringBuilder work = new StringBuilder(ne);

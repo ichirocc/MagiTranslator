@@ -240,7 +240,7 @@ impl PhraseBook {
 
     /// `example`: false for the whole sentence only (一緒です = the same here), not an example for
     /// similar ones (息子と一緒です).
-    fn add_line(
+    pub(crate) fn add_line(
         &mut self,
         ja: &str,
         ne: &str,
