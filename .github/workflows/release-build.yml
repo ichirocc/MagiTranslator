@@ -165,6 +165,10 @@ jobs:
             nie.translator.rtranslator.voice_translation.neural_networks.voice.AudioRingTest \
             nie.translator.rtranslator.voice_translation.neural_networks.voice.RepeatCollapseTest
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtvo nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrContextTermsTest
+          # why the process ended (Android's exit records, a native crash's place without the abort message), on the stand-ins
+          mkdir -p /tmp/jtex && javac -encoding UTF-8 -cp /tmp/junit/junit-4.13.2.jar -d /tmp/jtex $(find app/src/test/stubs -name '*.java') \
+            app/src/main/java/nie/translator/rtranslator/tools/ExitReasons.java app/src/test/java/nie/translator/rtranslator/tools/ExitReasonsTest.java
+          java -cp /tmp/jtex:/tmp/junit/junit-4.13.2.jar:/tmp/junit/hamcrest-core-1.3.jar org.junit.runner.JUnitCore nie.translator.rtranslator.tools.ExitReasonsTest
           # near speech vs the room's sound (simulated rooms: quiet, fan, far voices, a bang)
           mkdir -p /tmp/jtng && cp -r app/src/main/resources/. /tmp/jtng/ && javac -encoding UTF-8 -d /tmp/jtng \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NoiseGate.java \
