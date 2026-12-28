@@ -76,16 +76,22 @@ object AiCoreGate {
      * a limit met meanwhile is cleared. The state is logged at start, on each change and with each limit.
      */
     @Volatile private var app: android.content.Context? = null
+    /** power save mode at the last broadcast acted on; null before the first */
+    @Volatile private var lastPowerSave: Boolean? = null
 
     @JvmStatic fun init(context: android.content.Context) {
         if (app != null) return
         val c = context.applicationContext
         app = c
+        lastPowerSave = powerSave()
         Log.i(TAG, "AICore state at start: ${state()}")
         try {
             androidx.core.content.ContextCompat.registerReceiver(c, object : android.content.BroadcastReceiver() {
                 override fun onReceive(ctx: android.content.Context, i: android.content.Intent) {
                     val on = powerSave()
+                    //device 12-28: the broadcast came 8 times in 80 minutes with power save off all along
+                    if (lastPowerSave == on) return
+                    lastPowerSave = on
                     Log.i(TAG, "power save mode ${if (on) "on: Gemini recognition not called" else "off: Gemini recognition used again"} (${state()})")
                     if (!on) { backoff.clear(); asrBackoff.clear() }
                 }

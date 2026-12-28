@@ -928,6 +928,33 @@ public class FixedExpressionsTest {
             eq(hints(p[0], "ja", p[1]), p[2], "staff report, hint " + p[1]);
     }
 
+    /** 禁食にしてください is asked of the staff: "do not eat" was said to the one who hears it (device, 2026-12-28) */
+    private static void fasting() {
+        for (String[] p : new String[][]{
+                {"夕食後は禁食にしてください。", "夕食後は利用者さんに何も食べさせないでください。"},
+                {"今日は禁食にしてください。", "今日は利用者さんに何も食べさせないでください。"},
+                {"明日の朝から絶食にしてください。", "明日の朝から利用者さんに何も食べさせないでください。"},
+                {"検査があるので、朝は禁食にしてください。", "検査があるので、朝は利用者さんに何も食べさせないでください。"},
+                {"検査があるので朝は禁食でお願いします。", "検査があるので朝は利用者さんに何も食べさせないでください。"},
+                {"田中さんは今日、禁食にしてください。", "今日、田中さんに何も食べさせないでください。"},
+                {"田中さんを禁食にしてください。", "田中さんに何も食べさせないでください。"},
+                {"夕食後は禁食にして、水だけ飲ませてください。", "夕食後は利用者さんに何も食べさせないで、水だけ飲ませてください。"},
+                {"今日は禁食にしておいてください。", "今日は利用者さんに何も食べさせないでください。"},
+                {"明日は検査なので、佐藤さんは朝から禁食にしてください。", "明日は検査なので、朝から佐藤さんに何も食べさせないでください。"},
+                {"禁食にしないでください。"},
+                {"田中さんは禁食です。"},
+                {"禁食を守ってください。"},
+                {"明日は禁食ですか？"},
+                {"禁食にしました。"},
+                {"私は今日、禁食にしています。"},
+                {"利用者さんは禁食にしています。"},
+                {"禁食にしてもいいですか？"}}) {
+            eq(JaNumberPhrases.forNepali(p[0]), p[p.length - 1], "fasting " + p[0]);
+            eq(JaNumberPhrases.forVietnamese(p[0]), p[p.length - 1], "fasting, Vietnamese " + p[0]);
+        }
+        eq(JaNumberPhrases.forNepali("検査なので田中さんは今日禁食にしてください。"), "検査なので田中さんには今日何も食べさせないでください。", "fasting, the name inside the clause");
+    }
+
     /** 十分ずつ in Vietnamese ("evenly", "bit by bit"); 十分間に合う is not ten minutes (KanjiNumber) */
     private static void juppun() {
         for (String[] p : new String[][]{
@@ -2346,6 +2373,7 @@ public class FixedExpressionsTest {
         whoWasFoundDown();
         emergenciesUnnamed();
         staffReports();
+        fasting();
         notToLeaveTheRoom();
         bansMisread();
         datesAndSymptoms();

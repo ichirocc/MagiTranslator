@@ -459,6 +459,34 @@ public final class PhraseSplit {
     }
     static final double VOICED_FLOOR = 0.003;
 
+    /** conversation mode with speculateAsr and endAtSentence: quiet after speech before the part so far is heard ahead */
+    static final int HEAR_AHEAD_QUIET_MILLIS = 300;
+
+    /**
+     * Conversation mode (a language button), settings speculateAsr and endAtSentence both on: whether the part so far
+     * is heard now, ahead of its cut. Device magi.581 12-28 19:28 (12 utterances): the cut came 1.0 to 1.6 s after the
+     * last word, the longest wait between the end of speech and the translation; heard ahead, a part that is a whole
+     * sentence is cut at once ({@link #cutAtSentence}) and its text is used. Once per voice time ({@code heardFor}).
+     */
+    public static boolean hearAhead(long now, long lastSpeech, long lastCut, long heardFor) {
+        return lastSpeech != 0 && saidSinceCut(lastSpeech, lastCut) && heardFor != lastSpeech
+                && now - lastSpeech >= HEAR_AHEAD_QUIET_MILLIS && now - lastSpeech <= END_PAUSE_MILLIS;
+    }
+
+    /** the part heard ahead is a whole sentence ({@code sentenceFor}: the voice time it was heard for) and nobody spoke since */
+    public static boolean cutAtSentence(long lastSpeech, long lastCut, long sentenceFor) {
+        return lastSpeech != 0 && sentenceFor == lastSpeech && saidSinceCut(lastSpeech, lastCut);
+    }
+
+    /** counts of the parts heard ahead in conversation mode, for the log (numbers only) */
+    private static int aheadHeard, aheadUsed, aheadDropped;
+    /** what: 0 heard ahead, 1 its text used for the part, 2 heard again (voice came after it, or another part) */
+    public static synchronized String countAhead(int what) {
+        if (what == 0) aheadHeard++; else if (what == 1) aheadUsed++; else aheadDropped++;
+        return "heard ahead " + aheadHeard + ", used " + aheadUsed + ", heard again " + aheadDropped;
+    }
+
+
     /** whether anything was said after the last cut (if not, the audio left at the end is silence and is not recognised) */
     public static boolean saidSinceCut(long lastSpeech, long lastCut) {
         return lastCut == 0 || lastSpeech > lastCut;
