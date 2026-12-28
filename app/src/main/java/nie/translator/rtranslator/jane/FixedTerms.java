@@ -710,7 +710,7 @@ public final class FixedTerms {
             new Rule("ja", "ne", "(?:歯を(?:磨|みが)いて|歯磨きを?して)" + HAVE_THEM, "दाँत माझ्न लगाउनु"), new Rule("ja", "vi", "(?:歯を(?:磨|みが)いて|歯磨きを?して)" + HAVE_THEM, "bảo bác ấy đánh răng", NAMED),
             new Rule("ja", "ne", "脱いで" + HAVE_THEM, "फुकाल्न लगाउनु"), new Rule("ja", "vi", "脱いで" + HAVE_THEM, "bảo bác ấy cởi", NAMED), new Rule("ja", "ne", "履いて" + HAVE_THEM, "लगाउन भन्नु"),
             new Rule("ja", "vi", "履いて" + HAVE_THEM, "bảo bác ấy mang", NAMED), new Rule("ja", "ne", "手を洗って" + HAVE_THEM, "हात धुन लगाउनु"), new Rule("ja", "vi", "手を洗って" + HAVE_THEM, "bảo bác ấy rửa tay", NAMED),
-            new Rule("ja", "ne", "帰って" + HAVE_THEM, "घर जान भन्नु"), new Rule("ja", "vi", "帰って" + HAVE_THEM, "bảo bác ấy về", NAMED),
+            new Rule("ja", "ne", "帰って" + HAVE_THEM, "घर जान भन्नु"), new Rule("ja", "vi", "(?<!持って|連れて)帰って" + HAVE_THEM, "bảo bác ấy về", NAMED),
             // the nail clipper, not the cutting; 家賃について教えてください was read as "let me tell you about the rent"
             new Rule("ja", "ne", NAIL_CLIPPER, "नेलकटर"), new Rule("ja", "vi", NAIL_CLIPPER, "cái bấm móng tay"), new Rule("ja", "vi", "(?<=について)教えて(?:ください|下さい)", "cho tôi biết"),
             // the right hand (came out as teeth, as both hands), not 右手に見えます; the wet floor, not the feet; the bulb has gone

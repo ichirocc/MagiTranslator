@@ -90,7 +90,8 @@ final class JaRequests {
     private static final Pattern BESIDE = Patterns.of(START + "(?=(?:ずっと|いつも|いつでも|すぐ)?(?:そば|側|隣|となり|近く|横|そこ)に(?:ずっと)?(?:い|おり)ますから)");
     // 一人でトイレに行かせないでください: "do not let me go". 一人にしないでください is what the patient says, too
     private static final Pattern ALONE = Patterns.of(START + "(?=(?:夜は|夜中に|絶対に|決して)?、?(?:一人|1人|１人|ひとり|独り)で[^。、を！!？?]{0,8}(?:行かせ|歩かせ|入らせ|出さ|立たせ|食べさせ|飲ませ|入浴させ|外出させ)ないで)");
-    private static final Pattern CALLED = Patterns.of("(?<![をがはもに])(?:呼びかけて|呼んで)も(?=、?(?:返事|反応|応答|答え))");
+    // 呼んでも目を開けないので came out as "call me" (gọi tôi); 声をかけても is read right
+    private static final Pattern CALLED = Patterns.of("(?<![をがはもに])(?:呼びかけて|呼んで)も(?=、?(?:返事|反応|応答|答え|目を(?:開け|あけ)))");
 
     // ブレーキをかけないで、離れないでください: read as two bans ("do not lock the brake, do not leave"); with ずに it is one. 走らないで、押さないで are two
     private static final Pattern WITHOUT = Patterns.of("(ブレーキを(?:かけ|掛け)|手を洗わ|手袋を(?:し|せ|つけ|着け|はめ))(?:ないで|ずに)、?(?:(?:そば|側)を(?=離れ))?"
@@ -122,6 +123,7 @@ final class JaRequests {
         if (t.contains("十分ずつ")) t = JUPPUN_EACH.matcher(t).replaceAll("10分");
         if (t.contains("まで")) t = ONE_EACH.matcher(t).replaceAll("$1回に$2$3だけ使います");
         if (t.contains("だけで、")) t = ONLY_HERE.matcher(t).replaceAll("だけです。");
+        if (t.contains("あけないと")) t = NEXT_DOSE.matcher(t).replaceAll("$1あけてから次を飲みます");
         if (t.contains("酸素")) t = OXYGEN_NOW.matcher(OXYGEN_SET.matcher(t).replaceAll("酸素の流量は毎分$1リットルにしてください")).replaceAll("酸素の流量は毎分$1リットルです");
         return t.contains("早く") || t.contains("気を") ? WARNING.matcher(t).replaceAll("なかったら") : t;
     }
@@ -144,6 +146,8 @@ final class JaRequests {
     private static final Pattern ONE_EACH = Patterns.of("([一1１])回(?:に)?([一1１])(個|錠|枚|包|本)まで(?:です|になります)");
     // 目薬は右目だけで、左目にはささないでください came out reversed (not the right eye, the left); 右目だけです。 is read right
     // Not 一人だけで、トイレには行かないでください, 片手だけで、持ち上げないでください, where だけで is how it is done
+    // 痛み止めは6時間あけないと次を飲めません came out garbled ("not resting 6 hours"); 6時間あけてから次を飲みます is read right
+    private static final Pattern NEXT_DOSE = Patterns.of("([0-9０-９一二三四五六七八九十]+時間)(?:を)?あけないと、?次(?:を|は|の(?:薬|分)(?:を|は)?)?飲めません");
     private static final Pattern ONLY_HERE = Patterns.of("(?<!(?:人|ひとり|自分|職員|スタッフ|家族|手|力|勘|見た目|言葉|それ|これ))だけで、(?=[^。]{1,12}(?:は|に)[^。]{0,16}(?:ないでください|ないで下さい|ません))");
     // 酸素は二リットルで流しています: "discharges oxygen every 2 litres"; 酸素の流量は毎分二リットルです is the flow
     private static final String LITRES = "([0-9０-９.．一二三四五六七八九十]+)リットル";
