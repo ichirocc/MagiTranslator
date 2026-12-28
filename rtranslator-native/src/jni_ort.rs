@@ -433,6 +433,12 @@ pub extern "system" fn Java_nie_translator_rtranslator_tools_CpuSplit_nativeHear
     crate::onnx::pool::set_pause_for_hearing(on != 0);
 }
 
+/// the screen went off or came on: off, hearing goes before translating (pool::set_screen_off)
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_tools_CpuSplit_nativeScreenOff(_: JNIEnv, _: JClass, off: jni::sys::jboolean) {
+    crate::onnx::pool::set_screen_off(off != 0, 0);
+}
+
 /// Android's thermal status (PowerManager: 0 none, 1 light, 2 moderate, 3 severe ...) for the coordinator, which counts
 /// from moderate as hot.
 #[no_mangle]
