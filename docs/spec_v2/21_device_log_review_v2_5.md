@@ -3173,3 +3173,11 @@ PR #142（HintWords）を机上で検証し、確かめられた6件を直した
 - 何を：試しのスイッチ `coordinator`。オンのとき `onnx::pool` の列を 4 本にし、聞き取りに翻訳より重い割り当てで CPU のコアを分ける。`CpuSplit.java` が熱の状態を `coordinator.rs` に渡し、熱いときは待てる仕事を後に回す。GPU・TPU の順番待ちは入れ物だけで、まだつないでいない。
 - ARM 4 コアで測った値：6 秒の聞き取りは 2 つ同時で約 390 → 314 ms、3 つ同時で約 720 → 440 ms。3 つ同時のとき 1 文の訳は約 2.3 → 2.7 秒に延びる。結果は単独と同じ。
 - 承認：利用者のカード「オフのまま main に入れる」（Rust 書き直しスレッド、12-28）。実機は未確認。
+
+## §291 訳のヒント、用語集、決まり文句の表を Rust で呼ぶ試し（magi.575、PR 354）
+- 何を：試し `rustText`・`rustTextCompare`（どちらもオフのまま）で、`FixedTerms.add`（`HintSkip`、決まり文句、`PersonNames`、`HintWords`）、名字の読み（`withSurnames`）、用語集（`Glossary.termsJaNe`・`termsNeJa`・`longestHints`）、決まり文句の表（`PhraseBook`、`ExampleBank.similar`、`ViPhrases`）も Rust で呼ぶ。
+- 渡し方：どの語が勝つかは Java が決め、できあがった一覧や表を、変わったときに 1 回だけ `nativeTable` で渡す（`MagiTerms`。状態ごとの番号 `Stamp` が合わないときは Java で探す）。
+- Java に残したもの：使う人の用語集（`UserGlossary`）と、声に出して数える数（`CountingNumbers`）。
+- ふだんの訳に効く変更は 1 つ：格の印「संग」（सँग の別のつづり）が付いたネパール語の言葉も、用語集で見つかる。
+- 比べた結果（PC、アプリと同じ JNI の呼び方）：ヒントと用語集 88,085 文、決まり文句と似た例文 96,755 文で、違い 0。直した表でも 0。速さ（x86、1 文あたり）はヒントと用語集が Java 約 1.6 ms、Rust 約 1.2 ms。
+- 未確認：実機での動きと速さ。
