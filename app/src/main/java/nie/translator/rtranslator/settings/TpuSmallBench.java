@@ -213,7 +213,8 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
                 if (stopped) return null;
                 if (e != null) { line(out, "  " + e); continue; }
                 try {
-                    one(out, env, m.getJSONArray("signatures"), tpu, cpu, name);
+                    one(out, env, m.getJSONArray("signatures"), tpu, cpu, name, checkInputs(out, d, m.optJSONObject("check")),
+                            m.optJSONObject("check") == null ? 0.3f : (float) m.getJSONObject("check").optDouble("threshold", 0.3));
                 } catch (Throwable t) {   // one model failing must not hide the others
                     Log.w(TAG, name, t);
                     line(out, "  失敗: " + t);
@@ -230,8 +231,9 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
     }
 
     /** the same made-up input through the original file on the CPU and the compiled file on the TPU, every signature */
-    private void one(StringBuilder out, Environment env, JSONArray sigs, File tpuFile, File cpuFile, String name) throws Exception {
+    private void one(StringBuilder out, Environment env, JSONArray sigs, File tpuFile, File cpuFile, String name, List<File> checks, float threshold) throws Exception {
         Map<String, float[][]> want = new HashMap<>();
+        List<float[]> wantReal = new ArrayList<>();
         say(name + " を CPU で測っています");
         long t0 = SystemClock.elapsedRealtime();
         CompiledModel cpu = CompiledModel.create(cpuFile.getAbsolutePath(), new CompiledModel.Options(Accelerator.CPU), env);
@@ -243,6 +245,7 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
                 want.put(sig.getString("sig"), runSig(cpu, sig, CPU_RUNS, ms));
                 line(out, "  CPU " + sig.getString("sig") + shapes(sig) + ": 開く " + open + " ms、1 回 中央値 " + median(ms) + " ms " + ms);
             }
+            for (File f : checks) if (!stopped) wantReal.add(runReal(cpu, sigs.getJSONObject(0), f));
         } finally {
             cpu.close();
         }
@@ -263,8 +266,61 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
                 line(out, "  TPU " + sig.getString("sig") + ": 開く " + open + " ms、TPU で全部 " + full + "、1 回 中央値 " + median(ms.subList(1, ms.size())) + " ms " + ms
                         + "（計算だけ " + tpu.getLastNativeInferenceDurationNanoseconds() / 1_000_000 + " ms）、CPU との近さ " + near);
             }
+            for (int i = 0; i < checks.size() && i < wantReal.size() && !stopped; i++) {
+                float[] a = wantReal.get(i), b = runReal(tpu, sigs.getJSONObject(0), checks.get(i));
+                long both = 0, either = 0, na = 0, nb = 0;
+                for (int j = 0; j < a.length && j < b.length; j++) {
+                    boolean x = a[j] > threshold, y = b[j] > threshold;
+                    if (x) na++;
+                    if (y) nb++;
+                    if (x && y) both++;
+                    if (x || y) either++;
+                }
+                line(out, String.format(Locale.ROOT, "  本物のページ %s: 文字と見た画素 CPU %d、TPU %d、重なり %.1f%%、%s",
+                        checks.get(i).getName().replaceAll("\\..*", ""), na, nb, either == 0 ? 100.0 : 100.0 * both / either, near(a, b)));
+            }
         } finally {
             tpu.close();
+        }
+    }
+
+    /** the release's real inputs of a model (gzip of float32, already preprocessed); empty when it has none or one is missing */
+    private List<File> checkInputs(StringBuilder out, File d, @Nullable JSONObject check) throws Exception {
+        List<File> files = new ArrayList<>();
+        if (check == null) return files;
+        JSONArray ins = check.getJSONArray("inputs");
+        for (int i = 0; i < ins.length() && !stopped; i++) {
+            JSONObject f = ins.getJSONObject(i);
+            File to = new File(d, f.getString("name"));
+            String e = fetch(BASE + f.getString("name"), to, f);
+            if (e != null) { line(out, "  " + e); continue; }
+            files.add(to);
+        }
+        return files;
+    }
+
+    /** one run of a one-input model on a stored input; its first output */
+    private static float[] runReal(CompiledModel m, JSONObject sig, File gz) throws Exception {
+        String s = sig.getString("sig");
+        JSONObject x = sig.getJSONArray("inputs").getJSONObject(0);
+        float[] v = new float[x.getInt("n")];
+        try (java.io.DataInputStream in = new java.io.DataInputStream(new java.io.BufferedInputStream(new java.util.zip.GZIPInputStream(new java.io.FileInputStream(gz)), 1 << 16))) {
+            byte[] raw = new byte[v.length * 4];
+            in.readFully(raw);
+            java.nio.ByteBuffer.wrap(raw).order(java.nio.ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(v);
+        }
+        String outName = sig.getJSONArray("outputs").getString(0);
+        TensorBuffer in = m.createInputBuffer(x.getString("name"), s), o = m.createOutputBuffer(outName, s);
+        try {
+            in.writeFloat(v);
+            Map<String, TensorBuffer> ins = new HashMap<>(), outs = new HashMap<>();
+            ins.put(x.getString("name"), in);
+            outs.put(outName, o);
+            m.run(ins, outs, s);
+            return o.readFloat();
+        } finally {
+            in.close();
+            o.close();
         }
     }
 
