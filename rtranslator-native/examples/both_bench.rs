@@ -47,6 +47,7 @@ fn median(mut v: Vec<f64>) -> f64 {
 }
 
 fn main() {
+    if std::env::var_os("NO_KEEP").is_some() { rtranslator_native::MEMORY.set_on(false); }   // memory taken from the system each time
     let a: Vec<String> = std::env::args().collect();
     let nth: usize = a.get(3).map_or(4, |s| s.parse().unwrap());
     let reps: usize = a.get(4).map_or(8, |s| s.parse().unwrap());

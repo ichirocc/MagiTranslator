@@ -439,6 +439,12 @@ pub extern "system" fn Java_nie_translator_rtranslator_tools_CpuSplit_nativeHeat
     crate::coordinator::global().set_heat((status - 1).max(0) as usize);
 }
 
+/// The memory kept between the steps of a model goes back to the system (Android asks for memory, onTrimMemory).
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_tools_CpuSplit_nativeTrimMemory(_: JNIEnv, _: JClass) {
+    crate::MEMORY.trim();
+}
+
 /// The configuration in effect, for the log: threads, cores in use, cap, share mode.
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_tools_CpuSplit_nativeDescribe<'l>(env: JNIEnv<'l>, _: JClass<'l>) -> jni::sys::jstring {

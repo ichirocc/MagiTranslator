@@ -44,6 +44,7 @@ fn rate(f: &dyn Fn()) -> (f64, f64, f64) {
 }
 
 fn main() {
+    if std::env::var_os("NO_KEEP").is_some() { rtranslator_native::MEMORY.set_on(false); }   // memory taken from the system each time
     let sink = AtomicU64::new(0);
     let big: Vec<u64> = (0..(64 << 20) / 8).map(|i| i as u64).collect();
     let kept: Vec<Mutex<Vec<u8>>> = (0..24).map(|_| Mutex::new(vec![1u8; TASK])).collect();
