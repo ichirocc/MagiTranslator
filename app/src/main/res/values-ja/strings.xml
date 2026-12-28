@@ -422,6 +422,8 @@
     <string name="preference_description_rust_mic">次の録音から、マイクを Android の AudioRecord ではなく Rust の AAudio で読みます。音の処理を Rust に移す最初の段です。音と区切り方は変わりません。「2 つのマイク」「テレビだけの音を訳さない」と一緒には使いません</string>
     <string name="preference_title_plamo_read_ahead">会話を小刻みに先読みする（試し）</string>
     <string name="preference_description_plamo_read_ahead">訳のない間に、次の文のために会話を少しずつ読んでおきます。話し始めや次の訳にすぐ譲るので、訳の出始めが早くなる見込みです。画面が消えている間は読みません</string>
+    <string name="preference_title_plamo_long_history">長い文にも前の会話を付ける（試し）</string>
+    <string name="preference_description_plamo_long_history">40 字以上の文も、短い文と同じように前の会話を踏まえて訳します。今は単独で訳しています。長い文の訳が変わります。待たされた文は、今までどおり単独で訳します。</string>
     <string name="preference_title_coordinator">聞き取りを最優先にする（試し）</string>
     <string name="preference_description_coordinator">話を聞き取っているあいだ、前の文の翻訳を少し止めて（長くて 0.8 秒）、CPU を聞き取りに回します。結果の文は変わらず、かかる時間だけが変わります</string>
     <string name="preference_title_rust_flow_shadow">会話の流れを Rust でも数えて比べる（試し）</string>
