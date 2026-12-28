@@ -128,7 +128,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
                     + " generated=" + st[2] + "/" + maxTokens + (maxTokens > 1 && st[2] >= maxTokens ? " (hit the cap)" : "") + " promptMs=" + st[3] / 1000 + " genMs=" + st[4] / 1000
                     + " wallMs=" + (System.nanoTime() - t0) / 1_000_000 + " threads=" + threadsNow
                     + (st.length >= 9 && st[8] != 0 ? " calls=" + st[5] + " drafted=" + st[6] + " accepted=" + st[7] : "")
-                    + (out == null ? " failed" : ""));
+                    + (out != null ? "" : cancel != null && cancel.getAsBoolean() ? " stopped" : " failed"));
         }
         if (out == null && bridge.loopAt >= 0) {
             String kept = bridge.last.substring(0, bridge.loopAt).trim();

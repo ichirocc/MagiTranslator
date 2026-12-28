@@ -1012,7 +1012,8 @@ public class Translator extends NeuralNetworkApi {
                 engine.setCancelCheck(this::currentRequestCancelled);
             }
         } catch (Exception | UnsatisfiedLinkError e) {
-            Log.i("alternatives", "not finished: " + e.getClass().getSimpleName());
+            //closed by the user, or the app had something to hear or translate: no fault (magi.581's log looked like one)
+            Log.i("alternatives", String.valueOf(e.getMessage()).contains("cancelled") ? "stopped" : "not finished: " + e.getClass().getSimpleName());
             return null;
         } finally {
             translationLock.unlock();
