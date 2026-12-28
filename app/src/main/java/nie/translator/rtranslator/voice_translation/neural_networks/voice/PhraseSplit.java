@@ -304,6 +304,20 @@ public final class PhraseSplit {
      * long is not held a second time (null: translated now): a TV beside the phone joined five parts, and their
      * translation came more than 90 s late.
      */
+    /** setting capWholeNow (off by default, with capPartJoin): a last sentence said to its end is not held */
+    public static final String CAP_WHOLE_NOW_KEY = "capWholeNow";
+
+    /**
+     * As {@link #capHold(String, boolean)}; {@code whole} (jane.SentenceEnd): the last sentence is said to its end, so
+     * the cap fell between two sentences and nothing is held. Device magi.581 12-28 20:32 (9 minutes of news): 15 of 23
+     * holds were whole sentences; each waited for the next part (about 12 s) and went on joined to its first sentence,
+     * 50 to 95 characters that took 3.5 to 9 s to translate, with the translations behind them waiting up to 9.8 s
+     */
+    public static String[] capHold(String text, boolean again, java.util.function.Predicate<String> whole) {
+        String[] cap = capSplit(text);
+        return cap != null && whole.test(cap[1]) ? null : capHold(text, again);
+    }
+
     public static String[] capHold(String text, boolean again) {
         String[] cap = capSplit(text);
         return cap != null && again && cap[0].isEmpty() && cap[1].length() > CAP_JOINED_MAX_CHARS ? null : cap;
@@ -462,20 +476,29 @@ public final class PhraseSplit {
     /** conversation mode with speculateAsr and endAtSentence: quiet after speech before the part so far is heard ahead */
     static final int HEAR_AHEAD_QUIET_MILLIS = 300;
 
+    /** a read this many times the room's level (NoiseGate background) may be the end of a word the detector does not
+     *  take for speech: desk test of the voice-level thread 12-28 (public voices, 80 sentences), the voice goes on more
+     *  than 0.3 s after the last read judged speech in 23% of the sentences at 66 dB and 1 m, 46 to 52% at 2 to 4 m,
+     *  77% at 54 dB (です / ます end in a whispered す) */
+    public static final double TAIL_LOUD_RATIO = 1.3;
+
     /**
      * Conversation mode (a language button), settings speculateAsr and endAtSentence both on: whether the part so far
      * is heard now, ahead of its cut. Device magi.581 12-28 19:28 (12 utterances): the cut came 1.0 to 1.6 s after the
      * last word, the longest wait between the end of speech and the translation; heard ahead, a part that is a whole
-     * sentence is cut at once ({@link #cutAtSentence}) and its text is used. Once per voice time ({@code heardFor}).
+     * sentence is cut at once ({@link #cutAtSentence}) and its text is used. {@code lastLoud}: the last read over the
+     * room's level ({@link #TAIL_LOUD_RATIO}); once per quiet ({@code heardFor}: the later of the two it was heard for).
      */
-    public static boolean hearAhead(long now, long lastSpeech, long lastCut, long heardFor) {
-        return lastSpeech != 0 && saidSinceCut(lastSpeech, lastCut) && heardFor != lastSpeech
-                && now - lastSpeech >= HEAR_AHEAD_QUIET_MILLIS && now - lastSpeech <= END_PAUSE_MILLIS;
+    public static boolean hearAhead(long now, long lastSpeech, long lastCut, long lastLoud, long heardFor) {
+        long quietSince = Math.max(lastSpeech, lastLoud);
+        return lastSpeech != 0 && saidSinceCut(lastSpeech, lastCut) && heardFor != quietSince
+                && now - quietSince >= HEAR_AHEAD_QUIET_MILLIS && now - lastSpeech <= END_PAUSE_MILLIS;
     }
 
-    /** the part heard ahead is a whole sentence ({@code sentenceFor}: the voice time it was heard for) and nobody spoke since */
-    public static boolean cutAtSentence(long lastSpeech, long lastCut, long sentenceFor) {
-        return lastSpeech != 0 && sentenceFor == lastSpeech && saidSinceCut(lastSpeech, lastCut);
+    /** the part heard ahead at {@code aheadAt} (0: none) is a whole sentence ({@code sentenceFor}) and neither speech
+     *  nor a read over the room's level came since */
+    public static boolean cutAtSentence(long aheadAt, long sentenceFor, long lastSpeech, long lastLoud) {
+        return aheadAt != 0 && sentenceFor == aheadAt && lastSpeech <= aheadAt && lastLoud <= aheadAt;
     }
 
     /** counts of the parts heard ahead in conversation mode, for the log (numbers only) */
