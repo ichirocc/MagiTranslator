@@ -3156,3 +3156,10 @@ PR #142（HintWords）を机上で検証し、確かめられた6件を直した
 - 試し `rustText`・`rustTextCompare`（どちらもオフ）：聞き違いの直し（`JaCareAsrFix.fixRules`・`fixWithContext`）と名前の直し（`NameHints.fix`）も Rust で呼ぶ。設定の画面で直した 5 つの表は、変わるたびに `nativeTable` で渡す（`MagiText.giveTables`）。PC で JNI を通して 31,531 文を比べ、違い 0。
 - 試しの画面「Nano と PLaMo で比べる」（PR 349、`NanoCompare`）：用意した 140 文を、Nano を使わない訳と使う訳で 2 回ずつ訳して表にする。ふだんの訳は変わらない。
 - 未確認：本人用のモデル、実機、話者。
+
+## §288 PLaMo の読み込みと書き出しの時間（magi.572）
+- 目的：PLaMo を TPU に載せるか決めるため、今の CPU の PLaMo の基準線を実機で取る（利用者 12-28 13:00：TPU は W4A16 で、CPU の Q4 に勝つかは実測で決める）。書き出し（decode）は重みのビット数で速さが決まり、読み込み（prefill）は TPU が速い。どちらが 1 文の時間の大半かで、TPU の損得が変わる。
+- 変更：`PlamoEngine` が、呼び出しごとの数（読んだ語、使い回した語、書いた語、読み込みと書き出しの時間）を足し続ける。`NanoCompare` は PLaMo で訳す前に 0 にし、訳したあとに読む。表に 6 列を足す：plamo_calls、prompt_tok、reused_tok、gen_tok、prompt_ms、gen_ms。1 文が候補や逆翻訳で何回か呼ぶので、すべての呼び出しの合計。
+- この画面は文字を打って訳す形（TEXT_TRANSLATION_MODE）なので、会話の履歴は入らないことがある。実際の会話の長さは、ふだんのログの `plamo_call` の行（prompt=、reused=）で見る。
+- ふだんの訳は変わらない（足し算だけ）。
+
