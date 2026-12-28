@@ -13,7 +13,8 @@ import java.util.regex.Pattern;
  * <ul>
  *   <li>Tail: what the CTC head wrote after the transducer's last piece is added to the text when it holds words
  *   (kana / kanji / letters / digits, two or more), so a dropped second sentence comes back. No pause length or
- *   voicing threshold is involved: the model's own heads decide.</li>
+ *   voicing threshold is involved: the model's own heads decide. The words themselves come from the transducer, which
+ *   hears the sound of the tail again on its own ({@link #heardAgain}).</li>
  *   <li>Numbers: the numbers of both texts (kanji numerals read as digits) are compared and a disagreement logged
  *   (「15本」 against 「十本」: the transducer assembles the digits wrongly). The text is not changed for it: the log
  *   collects the cases before either head is trusted for numbers.</li>
@@ -92,6 +93,44 @@ public final class CtcCheck {
         if (u.length() != 1 || ONE_CHAR_TAILS.indexOf(u.charAt(0)) < 0) return null;
         if (ctcText == null || !strip(ctcText).endsWith(u)) return null;
         return u;
+    }
+
+    /** samples of one encoder frame (80 ms at 16 kHz), of the window the quietest moment is looked for with, and the
+     *  shortest sound worth hearing again (0.2 s) */
+    private static final int FRAME = 1280, WINDOW = 800;
+    static final int AGAIN_MIN = 3200;
+
+    /**
+     * Where the sound of the CTC tail begins: the quietest 50 ms between the transducer's last piece and the tail's first
+     * piece. From there the part is heard again ({@link #heardAgain}).
+     */
+    static int quietStart(float[] pcm, int lastFrame, int tailFrame) {
+        int from = (lastFrame + 1) * FRAME, to = Math.max((lastFrame + 2) * FRAME, tailFrame * FRAME + FRAME / 2);
+        int best = Math.min(from, pcm.length);
+        double least = Double.MAX_VALUE;
+        for (int s = from; s < to && s + WINDOW <= pcm.length; s += 160) {
+            double e = 0;
+            for (int i = s; i < s + WINDOW; i++) e += pcm[i] * pcm[i];
+            if (e < least) { least = e; best = s; }
+        }
+        return best;
+    }
+
+    /**
+     * What to add to the transducer's text when it heard the tail's sound again on its own: its own writing instead of
+     * the CTC head's, which is often broken there (device 12-28: letters that are no word were added). Null when
+     * it wrote nothing new (fewer than two word characters): the CTC tail is then left out too.
+     */
+    public static String heardAgain(String tdt, String again) {
+        if (again == null) return null;
+        String t = strip(tdt), u = strip(again), rest = again.trim();
+        for (int k = Math.min(t.length(), u.length()); k >= 2; k--) {
+            if (t.endsWith(u.substring(0, k))) { rest = dropLeading(rest, k); break; }
+        }
+        rest = rest.replaceFirst("^[\\s。、，．,.？！?!]+", "");
+        int words = 0;
+        for (Matcher m = WORD.matcher(rest); m.find(); ) words++;
+        return words < 2 ? null : rest;
     }
 
     /** the transducer's text with the tail added (a full stop between them when the text ends a sentence without one) */

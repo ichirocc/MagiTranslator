@@ -2134,8 +2134,11 @@ public class Recognizer extends NeuralNetworkApi {
             //magi.428 (setting ctcOneCharTail): a sentence-final kana (よ ね た す か な の) the CTC text ends with is taken too
             boolean oneChar = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(CtcCheck.ONE_CHAR_KEY, false);
             String add = r.text.isEmpty() ? null : CtcCheck.tailToAdd(r.text, r.ctcTail, r.ctcText, oneChar);
+            if (add != null && r.tailAgain != null) add = CtcCheck.heardAgain(r.text, r.tailAgain);   //the transducer's own words for the tail
             boolean numbers = CtcCheck.numbersDiffer(r.text, r.ctcText, r.ctcTail);
-            android.util.Log.i("asr_ctc", "tail=" + (add == null ? "none" : add.length() + " chars added") + (numbers ? " numbers differ "
+            android.util.Log.i("asr_ctc", "tail=" + (add == null ? "none" : add.length() + " chars added")
+                    + (r.tailAgain == null ? "" : " heard again: " + nie.translator.rtranslator.tools.PrivacyLog.text(r.tailAgain.isEmpty() ? "(none)" : r.tailAgain))
+                    + (numbers ? " numbers differ "
                     + CtcCheck.numbers(r.text) + " / ctc " + CtcCheck.numbers(r.ctcText) : "")
                     + " | tdt: " + nie.translator.rtranslator.tools.PrivacyLog.text(r.text.isEmpty() ? "(none)" : r.text)
                     + " / ctc: " + nie.translator.rtranslator.tools.PrivacyLog.text(r.ctcText.isEmpty() ? "(none)" : r.ctcText));
