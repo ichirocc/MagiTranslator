@@ -11,20 +11,6 @@
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
-        <service android:name=".tools.AppUpdater$Job"
-            android:permission="android.permission.BIND_JOB_SERVICE"
-            android:exported="false" />
-        <receiver android:name=".tools.AppUpdater$Answer"
-            android:exported="false" />
-        <!-- exported: the download's end comes from the system's download app; every event is checked against the app's own state -->
-        <receiver android:name=".tools.AppUpdater$Events"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-            </intent-filter>
-        </receiver>
-
         <!-- magi.441: the camera app for the camera translation -->
         <intent>
             <action android:name="android.media.action.IMAGE_CAPTURE" />
@@ -135,6 +121,19 @@
             android:theme="@style/Theme.RTranslator.FullScreen"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
 
+        <service android:name="nie.translator.rtranslator.tools.AppUpdater$Job"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false" />
+        <receiver android:name="nie.translator.rtranslator.tools.AppUpdater$Answer"
+            android:exported="false" />
+        <!-- exported: the download's end comes from the system's download app; every event is checked against the app's own state -->
+        <receiver android:name="nie.translator.rtranslator.tools.AppUpdater$Events"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <service android:name="nie.translator.rtranslator.voice_translation._walkie_talkie_mode._walkie_talkie.WalkieTalkieService"
             android:foregroundServiceType="dataSync|microphone"/>
         <service android:name="nie.translator.rtranslator.GeneralService" />
