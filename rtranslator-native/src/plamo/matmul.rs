@@ -401,6 +401,46 @@ unsafe fn q4k_dots_2x2(u0: &Unpacked, u1: &Unpacked, a0: &Q8K, a1: &Q8K) -> [([i
     out
 }
 
+/// GEMM rows of a prompt against one Q4_K block of two weight columns: `ai` is the row pair's 256 activations
+/// interleaved for SMMLA (32 x [8 of row 0, 8 of row 1]), `bi` the two columns' the same way. The GEMM finish uses
+/// only the sum over the 8 sub-blocks of dot x scale, an exact integer, so it is summed in vector lanes here
+/// instead of 8 dots per (row, column) through memory. Returns [r0c0, r0c1, r1c0, r1c1].
+#[cfg(target_arch = "aarch64")]
+#[target_feature(enable = "i8mm")]
+unsafe fn q4k_isum_2x2(ai: *const i8, bi: *const i8, scv: &[std::arch::aarch64::int32x4_t; 8]) -> std::arch::aarch64::int32x4_t {
+    use std::arch::aarch64::*;
+    let mut isum = vdupq_n_s32(0);
+    for (j, sc) in scv.iter().enumerate() {
+        let mut raw = vdupq_n_s32(0);
+        for t in 0..4 {
+            let o = 16 * (4 * j + t);
+            raw = smmla(raw, vld1q_s8(ai.add(o)), vld1q_s8(bi.add(o)));
+        }
+        isum = vmlaq_s32(isum, raw, *sc);
+    }
+    isum
+}
+
+/// two 256-value rows interleaved for SMMLA: 32 x [8 of `x0`, 8 of `x1`]
+#[cfg(target_arch = "aarch64")]
+fn interleave_pair(x0: &[i8], x1: &[i8], out: &mut [i8]) {
+    for t in 0..QK_K / 8 {
+        out[16 * t..16 * t + 8].copy_from_slice(&x0[8 * t..8 * t + 8]);
+        out[16 * t + 8..16 * t + 16].copy_from_slice(&x1[8 * t..8 * t + 8]);
+    }
+}
+
+/// The GEMM branch of q4k_finish with the dot sum given
+#[inline(always)]
+fn q4k_finish_gemm(isum: i32, bias: i32, d: f32, dmin: f32, ad: f32, acc: f32) -> f32 {
+    let (dmins, scale) = (dmin * ad, d * ad);
+    let acc = (-(bias as f32)).mul_add(dmins, acc);
+    (isum as f32).mul_add(scale, acc)
+}
+
+#[cfg(target_arch = "aarch64")]
+static NO_PAIR_GEMM: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+
 /// y[r][n] = sum_k x[r][k] * W[n][k]; x is rows x k (row-major), W has `n` rows of k values.
 pub fn matmul(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize) -> Vec<f32> { matmul_mt(w, n, k, x, rows, 1) }
 
@@ -441,6 +481,20 @@ pub fn matmul_rows(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize, nth:
     // magi.190: Q4_K prompts (2 rows or more) take two columns at a time with i8mm when the CPU has it
     #[cfg(target_arch = "aarch64")]
     let pair = q4 && rows >= 2 && use_mmla();
+    // the GEMM rows' activations interleaved in row pairs once, [pair][block][32 x 16]
+    #[cfg(target_arch = "aarch64")]
+    let a_pairs: Vec<i8> = if pair && gemm_rows >= 2 && !*NO_PAIR_GEMM.get_or_init(|| std::env::var_os("RTRANSLATOR_PLAMO_OLD_MMLA").is_some()) {
+        let mut v = vec![0i8; gemm_rows / 2 * nb * QK_K * 2];
+        for p in 0..gemm_rows / 2 {
+            for b in 0..nb {
+                let o = (p * nb + b) * QK_K * 2;
+                interleave_pair(&acts[2 * p][b].qs, &acts[2 * p + 1][b].qs, &mut v[o..o + 2 * QK_K]);
+            }
+        }
+        v
+    } else { Vec::new() };
+    #[cfg(target_arch = "aarch64")]
+    let a_pairs = &a_pairs;
     crate::onnx::par::chunks(&mut yt, per * rows, nth, |ci, chunk| {
                 let c0 = ci * per;
                 let mut acc = vec![0f32; rows];
@@ -449,6 +503,8 @@ pub fn matmul_rows(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize, nth:
                 let mut u = Unpacked::new();
                 #[cfg(target_arch = "aarch64")]
                 let mut u1 = Unpacked::new();
+                #[cfg(target_arch = "aarch64")]
+                let mut bpair = [0i8; 2 * QK_K];
                 let ncols = chunk.len() / rows;
                 let mut cc = 0;
                 while cc < ncols {
@@ -461,6 +517,24 @@ pub fn matmul_rows(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize, nth:
                             u.q4k(&wb[(c * nb + b) * bb..(c * nb + b + 1) * bb]);
                             u1.q4k(&wb[((c + 1) * nb + b) * bb..((c + 1) * nb + b + 1) * bb]);
                             let mut r = 0;
+                            if !a_pairs.is_empty() {
+                                use std::arch::aarch64::*;
+                                interleave_pair(&u.w, &u1.w, &mut bpair);
+                                let scv: [int32x4_t; 8] = std::array::from_fn(|j| unsafe { vld1q_s32([u.sc[j], u1.sc[j], u.sc[j], u1.sc[j]].as_ptr()) });
+                                let (m0, m1) = unsafe { ([vld1q_s32(u.m.as_ptr()), vld1q_s32(u.m.as_ptr().add(4))], [vld1q_s32(u1.m.as_ptr()), vld1q_s32(u1.m.as_ptr().add(4))]) };
+                                let bias = |a: &Q8K, m: &[int32x4_t; 2]| unsafe { vaddvq_s32(vmlaq_s32(vmulq_s32(m[0], vld1q_s32(a.bs32.as_ptr())), m[1], vld1q_s32(a.bs32.as_ptr().add(4)))) };
+                                while r + 1 < gemm_rows {
+                                    let (x0, x1) = (&acts[r][b], &acts[r + 1][b]);
+                                    let ap = a_pairs.as_ptr().wrapping_add((r / 2 * nb + b) * QK_K * 2);
+                                    let mut t = [0i32; 4];
+                                    unsafe { vst1q_s32(t.as_mut_ptr(), q4k_isum_2x2(ap, bpair.as_ptr(), &scv)) };
+                                    acc[r] = q4k_finish_gemm(t[0], bias(x0, &m0), u.d, u.dmin, x0.d, acc[r]);
+                                    acc1[r] = q4k_finish_gemm(t[1], bias(x0, &m1), u1.d, u1.dmin, x0.d, acc1[r]);
+                                    acc[r + 1] = q4k_finish_gemm(t[2], bias(x1, &m0), u.d, u.dmin, x1.d, acc[r + 1]);
+                                    acc1[r + 1] = q4k_finish_gemm(t[3], bias(x1, &m1), u1.d, u1.dmin, x1.d, acc1[r + 1]);
+                                    r += 2;
+                                }
+                            }
                             while r + 1 < rows {
                                 let (x0, x1) = (&acts[r][b], &acts[r + 1][b]);
                                 let t = unsafe { q4k_dots_2x2(&u, &u1, x0, x1) };
@@ -540,6 +614,42 @@ mod unpacked_tests {
         }
     }
 
+
+    /// the prompt GEMM with interleaved row pairs gives, for every (row, column), the bits of the block-by-block
+    /// q4k_acc_u (GEMM order for the rows in groups of 4, GEMV for the rest), on 1 and 3 threads
+    #[cfg(target_arch = "aarch64")]
+    #[test]
+    fn pair_gemm_matches_blockwise() {
+        if !use_mmla() { eprintln!("no i8mm on this CPU: skipped"); return; }
+        let mut seed = 0x51ed_270b_a3c9_1f47u64;
+        let (n, nb) = (7usize, 3usize);
+        let k = nb * QK_K;
+        let mut wb = vec![0u8; n * nb * Q4_K_BYTES];
+        for (i, v) in wb.iter_mut().enumerate() { *v = rnd(&mut seed) as u8; if i % Q4_K_BYTES < 4 { *v = 0; } }
+        for blk in wb.chunks_mut(Q4_K_BYTES) {
+            let h = f16_bits(f32::from_bits(rnd(&mut seed) as u32)); blk[0] = h[0]; blk[1] = h[1];
+            let h = f16_bits(f32::from_bits(rnd(&mut seed) as u32)); blk[2] = h[0]; blk[3] = h[1];
+        }
+        for rows in [2usize, 4, 9, 13] {
+            let x: Vec<f32> = (0..rows * k).map(|_| ((rnd(&mut seed) % 2001) as f32 - 1000.0) / 97.0).collect();
+            let acts: Vec<Vec<Q8K>> = (0..rows).map(|r| quantize_q8_k(&x[r * k..(r + 1) * k])).collect();
+            let gemm_rows = rows - rows % 4;
+            let mut u = Unpacked::new();
+            for nth in [1usize, 3] {
+                let y = matmul_rows(&Weights::Q4K(&wb), n, k, &x, rows, nth, false);
+                for c in 0..n {
+                    for r in 0..rows {
+                        let mut acc = 0f32;
+                        for b in 0..nb {
+                            u.q4k(&wb[(c * nb + b) * Q4_K_BYTES..(c * nb + b + 1) * Q4_K_BYTES]);
+                            acc = q4k_acc_u(&u, &acts[r][b], r < gemm_rows, acc);
+                        }
+                        assert_eq!(y[r * n + c].to_bits(), acc.to_bits(), "rows {rows} threads {nth} r {r} c {c}");
+                    }
+                }
+            }
+        }
+    }
 
     fn f16_bits(v: f32) -> [u8; 2] {
         // a normal half: sign 0, exponent around 2^-6..2^-3, random mantissa (enough for a scale)

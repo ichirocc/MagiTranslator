@@ -1,0 +1,28 @@
+name: plamo-speed
+# PLaMo prefill / decode speed on an arm64 runner (the public Q4_K_M model): the prompt GEMM against its older form
+on:
+  push:
+    branches: [claude/project-thread-kwiqya]
+    paths: [.github/workflows/plamo-speed.yml, rtranslator-native/src/plamo/**, rtranslator-native/examples/plamo_speed.rs]
+  workflow_dispatch:
+jobs:
+  arm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        working-directory: rtranslator-native
+        run: cargo build --release --example plamo_speed
+      - name: PLaMo tests on ARM
+        working-directory: rtranslator-native
+        run: cargo test --release --lib plamo::
+      - name: Model (public, pfnet/plamo-3-translate-0.8b-GGUF)
+        run: curl -sSL -o /tmp/plamo.gguf https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF/resolve/main/plamo-3-translate-0.8b-Q4_K_M.gguf
+      - name: Speed, new prompt GEMM against the old one
+        working-directory: rtranslator-native
+        run: |
+          for th in 4 1; do
+            echo "== new threads=$th"; ./target/release/examples/plamo_speed /tmp/plamo.gguf $th 6; sleep 5
+            echo "== old threads=$th"; RTRANSLATOR_PLAMO_OLD_MMLA=1 ./target/release/examples/plamo_speed /tmp/plamo.gguf $th 6; sleep 5
+          done
