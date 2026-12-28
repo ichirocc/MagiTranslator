@@ -2,7 +2,7 @@
 //! `cargo run --release --example parity in.tsv out.tsv`; tools/parity.sh runs both sides and shows what differs.
 use magi_text::glossary::{Glossary, Term};
 use magi_text::phrases::{PhraseBook, ViPhrases};
-use magi_text::rewrite::{bans, counting, hints, names, subject};
+use magi_text::rewrite::{bans, counting, hints, kana_devanagari, names, subject, surnames};
 use magi_text::rewrite::{ja_input, ja_input_ne, ja_input_vi, ne_call, ne_input, ne_numbers};
 use magi_text::rewrite::{ne_punctuation, ne_quotes, ne_spelling, ne_without_last, vi_input};
 use std::sync::LazyLock;
@@ -62,6 +62,11 @@ fn answer(c: &[&str]) -> Option<String> {
             let t = names::add(c[1], c[2], c[3], t);
             terms(&hints::everyday(c[1], c[2], c[3], t))
         }
+        "surname" => {
+            let kana = surnames::to_katakana(c[1], |_| false);
+            format!("{kana}|{}", terms(&surnames::add(c[1], vec![])))
+        }
+        "kana" => kana_devanagari::transliterate(c[1]).unwrap_or("-".to_string()),
         "terms" => sorted(match c[1] {
             "ne" => GLOSSARY.terms_ne_ja(c[3]),
             _ if c[2] == "vi" => GLOSSARY.terms_ja_vi(c[3]),
@@ -81,7 +86,9 @@ fn answer(c: &[&str]) -> Option<String> {
     })
 }
 
-const TABLES: [&str; 9] = [
+const TABLES: [&str; 11] = [
+    "surnames",
+    "given_names",
     "asr_care_fix",
     "hint_words",
     "person_names",

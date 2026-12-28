@@ -9,7 +9,7 @@ negation checks. Pure Rust (fancy-regex, unicode-normalization).
 - `src/rules/*.tsv` are written from the Java by `tools/sync_rules.sh` while the Java is still
   the source.
 - `use_table` gives a rule, name, glossary or phrase table as the user changed it in the app's settings
-  (`DictOverlay`). Not here yet: the surnames and given names (`JapaneseSurnames`) and the tables of `NameHints`.
+  (`DictOverlay`). Not here yet: the tables of `NameHints`.
 - `tools/parity.sh` puts every text of the repository (about half a million lines) through both sides
   and fails on a difference; `JaRequests.KIND` is left out of the Rust on purpose,
   and 錠=viên (ja -> vi, 2錠) is in the Rust only.

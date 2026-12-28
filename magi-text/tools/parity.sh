@@ -52,6 +52,8 @@ row() { grep -v '^#' "$work/jane/$1.tsv" | sed -n "$2p"; }
     printf '+%s	ナオシタ\n' "$(row person_names 3 | cut -f1,2)"
     printf '+ne	दाइ|काम	カム\n+ne-family	घर	ガル	word\n+vi	Ăn|Nước	アン\n+vi-family	Nhà	ニャー\n+vi-word	Nước uống	-\n'
 } > "$work/user/user_dict/overlay/person_names.tsv"
+printf '+田中=デンチュウ\n-佐藤\n+利用者=リヨウシャ\n' > "$work/user/user_dict/overlay/surnames.tsv"
+printf '+和子=ワコ\n-幸子\n+優=ユウ\n' > "$work/user/user_dict/overlay/given_names.tsv"
 for table in terms_builtin_ja_ne terms_builtin_ne_ja terms_builtin_ja_vi terms_extra_ne_ja phrases_builtin phrases_ja_vi; do
     {
         printf '+%s	पानी nước 水\n' "$(row $table 1 | cut -f1)"
@@ -62,7 +64,7 @@ for table in terms_builtin_ja_ne terms_builtin_ne_ja terms_builtin_ja_vi terms_e
         esac
     } > "$work/user/user_dict/overlay/$table.tsv"
 done
-grep '^heard\|^own\|^terms\|^book' "$work/in.tsv" > "$work/changed.tsv"
+grep '^heard\|^own\|^terms\|^book\|^surname' "$work/in.tsv" > "$work/changed.tsv"
 compare "$work/changed.tsv" "$work/user"
 cat "$work/left"
 [ ! -s "$work/left" ]

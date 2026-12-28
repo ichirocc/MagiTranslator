@@ -12,6 +12,7 @@ javac -nowarn -encoding UTF-8 -d "$work" \
 for table in hint_words ne_spelling asr_care_fix asr_care_context asr_context_fix care_frame_words person_names; do
     cp "$android/app/src/main/resources/jane/$table.tsv" "$rules/"
 done
+cp "$android/app/src/main/resources/jane/surnames.txt" "$android/app/src/main/resources/jane/given_names.txt" "$rules/"
 # the glossaries and phrases, under the names they have here
 while read -r table here_as; do
     cp "$android/app/src/main/assets/jane/$table.tsv" "$here/../$here_as.tsv"

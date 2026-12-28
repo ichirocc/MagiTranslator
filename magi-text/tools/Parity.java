@@ -42,6 +42,9 @@ public final class Parity {
                 return b.toString();
             }
             case "own": { StringBuilder b = new StringBuilder(); for (Glossary.Term t : FixedTerms.add(c[1], c[2], c[3], new ArrayList<>())) b.append(b.length() == 0 ? "" : "|").append(t.source).append("=").append(t.target); return b.toString(); }
+            case "surname": return JapaneseSurnames.toKatakana(c[1], null) + "|" + PlamoTranslator.withSurnames(c[1], new ArrayList<>()).stream()
+                    .map(x -> x.source + "=" + x.target).collect(java.util.stream.Collectors.joining("|"));
+            case "kana": return orDash(KanaDevanagari.transliterate(c[1]));
             case "terms": return terms(c[1], c[2], c[3]);
             case "book": return orDash(c[1].equals("ne") ? Books.B.phrases.lookupNeJa(c[3]) : c[2].equals("vi") ? Books.B.vi.lookupJaVi(c[3]) : Books.B.phrases.lookupJaNe(c[3]));
             case "jarep": return String.valueOf(nie.translator.rtranslator.jane.ir.Traps.jaRepeats(c[1]));
@@ -102,7 +105,7 @@ public final class Parity {
     public static void main(String[] a) throws Exception {
         if (a.length > 3) {
             DictOverlay.init(new java.io.File(a[2]));
-            for (DictOverlay.Dict d : new DictOverlay.Dict[]{DictOverlay.ASR_CARE_FIX, DictOverlay.HINT_WORDS, DictOverlay.PERSON_NAMES,
+            for (DictOverlay.Dict d : new DictOverlay.Dict[]{DictOverlay.ASR_CARE_FIX, DictOverlay.HINT_WORDS, DictOverlay.PERSON_NAMES, DictOverlay.SURNAMES, DictOverlay.GIVEN_NAMES,
                     DictOverlay.TERMS_JA_NE, DictOverlay.TERMS_NE_JA, DictOverlay.TERMS_JA_VI, DictOverlay.TERMS_EXTRA_NE_JA, DictOverlay.PHRASES_JA_NE, DictOverlay.PHRASES_JA_VI})
                 try (java.io.BufferedReader r = new java.io.BufferedReader(open(d))) {
                     Files.write(Paths.get(a[3], d.id + ".tsv"), r.lines().collect(java.util.stream.Collectors.toList()), StandardCharsets.UTF_8);

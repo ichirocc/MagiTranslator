@@ -5,7 +5,7 @@ import json
 import re
 import sys
 
-JA = ("phr", "phrne", "phrvi", "withback", "usual", "declines", "count", "heard")
+JA = ("phr", "phrne", "phrvi", "withback", "usual", "declines", "count", "heard", "surname")
 NE = ("nenum", "spell", "punct", "nereq", "call", "last", "quote")
 # what was said before, for the rules that need a word of it
 EARLIER = "ベッドから車椅子へ移乗します。食事の介助と、入浴と排泄の介助をします。体位交換の時間です。"
@@ -36,6 +36,18 @@ def texts():
         for line in open(path, encoding="utf-8"):
             if line.strip():
                 walk(json.loads(line))
+    # every surname, alone, after another kanji and with a given name
+    names = {}
+    for table in ("surnames", "given_names"):
+        rows = open(f"app/src/main/resources/jane/{table}.txt", encoding="utf-8").read().split("\n")
+        names[table] = [r.split("=") for r in rows if "=" in r and not r.startswith("#")]
+    given = names["given_names"]
+    for i, (kanji, kana) in enumerate(names["surnames"]):
+        first = given[i % len(given)]
+        add(f"{kanji}さんと大{kanji}様、{kanji}{first[0]}さん")
+        add(f"{kana}・{first[1]}")
+    for kanji, kana in given:
+        add(f"{kanji}ちゃんは{kana}です")
     return sorted(found)
 
 
@@ -43,6 +55,8 @@ def lines(text):
     if re.search("[ぁ-んァ-ヶ一-龥]", text):
         yield from (f"{kind}\t{text}" for kind in JA)
         yield f"context\t{text}\t{EARLIER}"
+        for word in set(re.findall("[ァ-ヺー・]{2,}", text)):
+            yield f"kana\t{word}"
         for kind in ("own", "terms", "book"):
             yield f"{kind}\tja\tne\t{text}"
         for kind in ("own", "terms", "book"):
