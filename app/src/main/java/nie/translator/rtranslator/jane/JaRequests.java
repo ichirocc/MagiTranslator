@@ -119,11 +119,15 @@ final class JaRequests {
             t = DECLINE.matcher(t).replaceAll(m -> "大丈夫です、私は" + (m.group(1) != null ? m.group(1) + polite(m.group(2)) : m.group(3) + polite(m.group(4))));
         if (t.contains("電気ショック")) t = SHOCK.matcher(t).replaceAll("患者さんに");
         t = fell(t);
+        if (t.contains("十分ずつ")) t = JUPPUN_EACH.matcher(t).replaceAll("10分");
         if (t.contains("まで")) t = ONE_EACH.matcher(t).replaceAll("$1回に$2$3だけ使います");
         if (t.contains("だけで、")) t = ONLY_HERE.matcher(t).replaceAll("だけです。");
         if (t.contains("酸素")) t = OXYGEN_NOW.matcher(OXYGEN_SET.matcher(t).replaceAll("酸素の流量は毎分$1リットルにしてください")).replaceAll("酸素の流量は毎分$1リットルです");
         return t.contains("早く") || t.contains("気を") ? WARNING.matcher(t).replaceAll("なかったら") : t;
     }
+
+    // 足踏みを十分ずつ: "evenly", "bit by bit", "every second" (3 of 4); 10分ずつ is right. 十分おき / 以内 / 程度 / 間 / ごと are read right
+    private static final Pattern JUPPUN_EACH = Patterns.of("(?<![0-9０-９一二三四五六七八九十百千])十分(?=ずつ)");
 
     // 廊下で転んで、膝を擦りむきました / 夜中にベッドから落ちていました / 昼ご飯は手をつけていません with nobody named came out as "Tôi" (I fell, I did not eat);
     // with 利用者さんが (as JaSubject.foundDown writes for ていました) it is the one in care
@@ -222,7 +226,7 @@ final class JaRequests {
             // うがい薬は飲み込まないで、吐き出してください: "do not swallow, do not take it off" (न on the second verb); 口から出して is right
             {Patterns.of("(?<=(?:飲み込ま|のみこま|飲ま)(?:ないで|ずに)、?)吐き出して"), "口から出して"},
             // 歩く練習は1日2回、十分ずつ: 十分 read as "enough", the minutes lost; 10分ずつ is right. Not 十分間に合う
-            {Patterns.of("(?<![0-9０-９一二三四五六七八九十百千])十分(?=ずつ|おき|ごと|以内|程度|間(?!に合))"), "10分"},
+            {Patterns.of("(?<![0-9０-９一二三四五六七八九十百千])十分(?=ずつ|おき|ごと|以内|程度|間(?!に合|にあ))"), "10分"},
             // 息を吸うたびに: "in the hand" in 4 of 4 sentences; 息を吸うとき is read right
             {Patterns.of("(?<=息を(?:吸|す|吐|は)う|息をする|呼吸する)たびに"), "とき"},
             // お薬手帳を、ご家族に持ってきてもらってください: "bring it to the family"; ご家族に、お薬手帳を持ってきてくださいと頼んでください is right

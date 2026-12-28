@@ -12,7 +12,8 @@ public class JaCareAsrFixTest {
     public static void main(String[] args) {
         newYorkIsBathing();
         // magi.344: the context rules (setting jaTransferContext)
-        eq("8", String.valueOf(JaCareAsrFix.contextRuleCount()));
+        eq("12", String.valueOf(JaCareAsrFix.contextRuleCount()));
+        sameSoundByWhatWasSaidBefore();
         toldByWhatWasSaidBefore();
         eq("じゃあ移乗しましょう。", JaCareAsrFix.fixWithContext("じゃあ以上しましょう。", "車椅子のブレーキをかけてください。"));
         eq("二人で移乗をお願いします。", JaCareAsrFix.fixWithContext("二人で異常をお願いします。", "ベッドを下げます。"));
@@ -434,5 +435,24 @@ public class JaCareAsrFixTest {
         eq("明日から軟菜になります。", JaCareAsrFix.fix("明日から何歳になります。"));
         for (String t : new String[]{"今日から何歳ですか。", "今日から何歳になりますか。", "この施設の主力面は何ですか。", "以上です。", "あの人は何歳に見えますか。", "接触事故がありました。", "皮膚の接触を避けてください。", "東部の指示を待ちます。", "臓器移植の心配があります。", "飛ぶ鳥を見ました。", "食べ物を残さないでください。", "残さず食べました。", "また施設に連絡します。", "また職員に相談します。", "染色体の検査をします。", "徳用のおむつを買いました。", "太鼓をたたきます。", "頭部姿勢を見てください。", "昨日よへんに行きました。", "次は以上の三点を確認します。", "相手に対抗します。", "方法に残りがあります。", "みどころは栄養食品です。", "部屋の姿勢面を見ます。"})
             eq(t, JaCareAsrFix.fix(t));
+    }
+
+    /** 12-28: 形態 / 老健 / 異食 / 他施設, chosen by what was said before */
+    static void sameSoundByWhatWasSaidBefore() {
+        eq("形態を見直しましょう。", JaCareAsrFix.fixWithContext("携帯を見直しましょう。", "むせ込みが増えています。"));
+        eq("老健に帰られます。", JaCareAsrFix.fixWithContext("老犬に帰られます。", "ショートステイが終わります。"));
+        eq("老健と相談しています。", JaCareAsrFix.fixWithContext("ろうけんと相談しています。", "退院の調整をしています。"));
+        eq("異食が見られます。", JaCareAsrFix.fixWithContext("移植が見られます。", "認知症が進んできました。"));
+        eq("異食防止のためです。", JaCareAsrFix.fixWithContext("異色防止のためです。", "ティッシュは片付けておきます。"));
+        eq("他施設に送ります。", JaCareAsrFix.fixWithContext("また施設に送ります。", "情報提供書を書きました。"));
+        eq("他施設の職員さんが来ます。", JaCareAsrFix.fixWithContext("また、施設の職員さんが来ます。", "入所の相談がありました。"));
+        // phones, dogs, operations, colours and plain また stay
+        eq("携帯を変えたいです。", JaCareAsrFix.fixWithContext("携帯を変えたいです。", "充電が切れそうです。"));
+        eq("携帯を確認しました。", JaCareAsrFix.fixWithContext("携帯を確認しました。", "昼ご飯を食べました。"));
+        eq("携帯はきざみタバコと同じ所です。", JaCareAsrFix.fixWithContext("携帯はきざみタバコと同じ所です。", null));
+        eq("形態は刻み食です。", JaCareAsrFix.fixWithContext("携帯は刻み食です。", "むせ込みがあります。"));
+        eq("老犬の世話をしています。", JaCareAsrFix.fixWithContext("老犬の世話をしています。", "犬を飼っています。"));
+        eq("移植の手術を受けました。", JaCareAsrFix.fixWithContext("移植の手術を受けました。", "肝臓が悪くなりました。"));
+        eq("また施設のお祭りに行きます。", JaCareAsrFix.fixWithContext("また施設のお祭りに行きます。", "また来ます。"));
     }
 }

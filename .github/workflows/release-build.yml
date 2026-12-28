@@ -545,6 +545,7 @@ jobs:
 
       - name: Publish GitHub Release (main / tags)
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+        timeout-minutes: 10   # an upload that hangs (magi.585: 17 minutes) ends here; the job can then be run again
         uses: softprops/action-gh-release@v3
         with:
           tag_name: v${{ steps.ver.outputs.ver }}

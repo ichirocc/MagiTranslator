@@ -829,7 +829,7 @@ public class FixedExpressionsTest {
                 {"ドアの前には立たないようにしてください。", "ドアの前に立たないでください。"},
                 {"薬を机の上に置いたままにしないでください。", "薬を机の上に出しっぱなしにしないでください。"},
                 {"利用者さんを車いすに置いたままにしないでください。"}, {"一人で立たないようにしてください。", JaNumberPhrases.forNepali("一人で立たないようにしてください。")},
-                {"十分間に合います。"}, {"もう十分です。"}, {"二十分ずつ歩きます。"}, {"部屋からトイレが近いので便利です。"}, {"痰を吐き出してください。"},
+                {"十分間に合います。", "余裕で間に合います。"}, {"もう十分です。"}, {"二十分ずつ歩きます。"}, {"部屋からトイレが近いので便利です。"}, {"痰を吐き出してください。"},
                 {"私は薬を飲んでいるので、運転できません。"}, {"田中さんは薬を飲んでいるので、お酒は飲めません。"}, {"薬を飲んだので、少し眠いそうです。"},
                 {"急に冷や汗をかいて、呼んでもぼんやりしています。", "急に冷や汗をかいて、呼んでも反応がはっきりしません。"}, {"今日はぼんやりしています。"},
                 {"足がむくんで、靴がはけなくなりました。", "足がむくんで、靴が入らなくなりました。"}, {"靴がはけなくなりました。"},
@@ -884,6 +884,25 @@ public class FixedExpressionsTest {
                 {"vi", "ja", "Môi bà bị tím.", "Môi bà bị tím=唇が紫色"}, {"vi", "ja", "Bà bị tím ở cánh tay.", ""},
                 {"vi", "ja", "Tôi dán miếng dán hạ sốt cho bé.", ""}})
             eq(hints(p[0], p[1], p[2]), p[3], "emergency hint " + p[2]);
+    }
+
+    /** 十分ずつ in Vietnamese ("evenly", "bit by bit"); 十分間に合う is not ten minutes (KanjiNumber) */
+    private static void juppun() {
+        for (String[] p : new String[][]{
+                {"足踏みを十分ずつ続けてください。", "足踏みを10分ずつ続けてください。"},
+                {"歩く練習は1日2回、十分ずつにしてください。", "歩く練習は1日2回、10分ずつにしてください。"},
+                {"二十分ずつ歩きます。"}, {"十分おきに様子を見に行きます。"}, {"もう十分です。"}})
+            eq(JaNumberPhrases.forVietnamese(p[0]), p[p.length - 1], "juppun, Vietnamese " + p[0]);
+        for (String[] p : new String[][]{
+                {"まだ十分間に合います。"}, {"今から出れば十分間にあいますよ。"}, {"十分間、座って休んでください。", "10分間、座って休んでください。"},
+                {"十分後に戻ります。", "10分後に戻ります。"}})
+            eq(nie.translator.rtranslator.jane.text.KanjiNumber.toDigits(p[0]), p[p.length - 1], "juppun, digits " + p[0]);
+        for (String[] p : new String[][]{
+                {"まだ十分間に合います。", "まだ余裕で間に合います。"}, {"今から出れば十分間にあいますよ。", "今から出れば余裕で間にあいますよ。"},
+                {"バスには充分間に合いました。", "バスには余裕で間に合いました。"}, {"二十分間に合わせて作ります。"}}) {
+            eq(JaNumberPhrases.forVietnamese(p[0]), p[p.length - 1], "in good time, Vietnamese " + p[0]);
+            eq(JaNumberPhrases.forNepali(p[0]), p[p.length - 1], "in good time, Nepali " + p[0]);
+        }
     }
 
     /** apart from main, which is at the size limit of a Java method (64 KB): new cases go here. A denial before "có ... đâu" stays the only one */
@@ -1177,6 +1196,7 @@ public class FixedExpressionsTest {
         vietnameseForModel();
         deniedVietnamese();
         nepaliRound4();
+        juppun();
         notButDo();
         // a reading told with the time of the day was read as the hour, 119 said one by one as a quarter past nine
         for (String[] p : new String[][]{
