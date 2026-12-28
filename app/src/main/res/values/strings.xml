@@ -479,6 +479,8 @@
     <string name="preference_description_rust_mic">From the next recording the microphone is read by AAudio in Rust instead of Android\'s AudioRecord: the first step of moving the sound path into Rust. The sound and the way it is cut stay the same. Not with "Both microphones" or "Leave out the TV alone"</string>
     <string name="preference_title_plamo_read_ahead">Read the conversation ahead in small steps (trial)</string>
     <string name="preference_description_plamo_read_ahead">Between translations the conversation is read a little at a time for the next sentence, giving way at once to speech and to the next translation. Translations should start sooner. Not while the screen is off</string>
+    <string name="preference_title_plamo_long_history">Long sentences keep the conversation (trial)</string>
+    <string name="preference_description_plamo_long_history">A sentence of 40 or more characters is translated with the conversation before it, as short ones are. Today it is translated alone. Translations of long sentences change; a sentence that had to wait is still translated alone.</string>
     <string name="preference_title_coordinator">Hearing before everything else (trial)</string>
     <string name="preference_description_coordinator">While speech is being recognised, the translation of the sentence before pauses (0.8 s at most) and the CPU goes to recognition. The results stay the same; only the times change</string>
     <string name="preference_title_rust_flow_shadow">Conversation flow also counted in Rust (trial)</string>
