@@ -33,6 +33,8 @@ final class SourceWords {
     /** the same with nobody named before it either: 田中さんが転びました。頭から血が出ています is about 田中さん; 看護師さん、すぐ来てください calls one */
     private static final String NOBODY_YET = NOBODY + "(?<!(?:(?<!看護師|看護婦|介護士|職員|ヘルパー|皆|みな)さん|さま|様|くん|君|ちゃん|私|わたし|僕|俺|自分)[^\\n]{1,60})";
     private static final String TOLD_ME = "(?![^。！!？?]{0,24}と(?:言わ|いわ)れ)";
+    /** what one is told or how one is treated, nothing eaten, drunk or taken in between */
+    private static final String UNPLEASANT = "(?<=(?:言い方|言われ方|態度|話を聞|メール|視線|目つき|考え方))([^。！!？?食飲吐胃薬酔揺熱痛]{0,14}?)気持ちが?悪い";
     private static final String DOSE = "(?:[0-9０-９.．]{1,5}|[一二三四五六七八九十半]{1,3})(?:錠|粒|包|カプセル|滴|単位|ミリグラム|ミリリットル|ミリ|mg|ml|mL|㎎|㎖|cc|シーシー)";
     private static final Object[][] JA = {
             // 夕食後は禁食にしてください: "do not eat", said to the one who hears it; 禁食にして、水だけ飲ませて came out as "let them eat" in Vietnamese
@@ -244,6 +246,19 @@ final class SourceWords {
             // 呼んでも目を開けない: "called by telephone" (Vietnamese)
             {Patterns.of(NOBODY + "(?:呼んでも|呼びかけても|声をかけても)、?(?=目を(?:開け|あけ|覚まさ)|起き)"), "利用者さんに声をかけても"},
             {Patterns.of(NOBODY + "(?:呼んでも|呼びかけても|声をかけても)、?(?=返事|反応)"), "利用者さんは、声をかけても"},
+            // おじいさんがいなくなりました: "has died" (Vietnamese), "went" (Nepali): missing (public model, 2026-12-29). Not of one who left the work or is mourned
+            {Patterns.of("(?<=(?:(?<!お母|お父|母|父|奥|旦那|嫁|婿)さん|さま|様|くん|君|ちゃん|子ども|子供|こども|入居者|利用者|患者)[がも])([^。、！!？?はがを]{0,10})いなくな(?=り(?:ました|、)|って(?:しまい|しまった|い(?:ます|ました|る|た)|、)|った(?!ら))"
+                    + "(?![^。！!？?]{0,24}(?:寂し|さびし|さみし|悲し|年|辞め|退職|人手|忙し|困|仕事|助か))"), "$1行方不明にな"},
+            {Patterns.of("(?<=[がも])([^。、！!？?はがを]{0,10})いなくな(?=(?:り|って|った(?!ら))[^。！!？?]{0,20}(?:探|捜|さが)[しすせ])"), "$1行方不明にな"},
+            // 申し訳ないなと思いました: "I felt sad", "I felt love" (Nepali)
+            {Patterns.of("申し訳(?:が)?(?:ない(?:な[ぁあー]*)?と|なく)(?=(?:思|おも)(?:っ|い|う))"), "謝りたいと"},
+            {Patterns.of("申し訳(?:の)?ないことをし(?=ました|た|て)"), "迷惑をかけることをし"},
+            // お気持ちが悪いですか: "do I find you unpleasant" (Vietnamese); 気持ち悪そう: "looks disgusting" (Nepali)
+            {Patterns.of(NOBODY + "お?気持ち(?:が|は)?悪い(?:です|んです)か"), "吐き気がありますか"},
+            {Patterns.of(NOBODY + "お?気持ちが?悪そう(?:にし(?:て|てい)ます|です)(?!か)"), "利用者さんは吐き気がありそうです"},
+            {Patterns.of("お?気持ちが?悪そう(?:にし(?:て|てい)ます|です)(?!か)"), "吐き気がありそうです"},
+            // あの人の態度は気持ちが悪いです: unpleasant, not to be sick (Nepali)
+            {Patterns.of(UNPLEASANT + "(?=です)"), "$1不快"}, {Patterns.of(UNPLEASANT + "(?=と|[。！!]|$)"), "$1不快だ"}, {Patterns.of(UNPLEASANT + "(?=ので|のに)"), "$1不快な"},
             // けいれんしました: "I" (Vietnamese), "mental weakness" (Nepali)
             {Patterns.of("(?<=けいれん|痙攣)(?:を)?し(?=[たてま]|そう|な[いか]|やす)"), "を起こし"}, {Patterns.of("(?<=けいれん|痙攣)(?:を)?する"), "を起こす"},
             {Patterns.of("あお(?:む|向)け(?=[のにでだはが、。！？!?]|$)"), "仰向け"},   // "on his back, pulled over him" (Nepali)

@@ -886,6 +886,40 @@ public class FixedExpressionsTest {
             eq(hints(p[0], p[1], p[2]), p[3], "emergency hint " + p[2]);
     }
 
+    /** Gone missing, sorry, sick or displeased (public model, 2026-12-29) */
+    private static void missingSorrySick() {
+        for (String[] p : new String[][]{
+                {"おじいさんがいなくなりました。", "おじいさんが行方不明になりました。"},
+                {"おじいさんがいなくなり、みんなで探しています。", "おじいさんが行方不明になり、みんなで探しています。"},
+                {"利用者さんが部屋からいなくなりました。", "利用者さんが部屋から行方不明になりました。"},
+                {"田中さんがいなくなったので、探してください。", "田中さんが行方不明になったので、探してください。"},
+                {"子どもがいなくなったと聞きました。", "子どもが行方不明になったと聞きました。"},
+                {"猫がいなくなり、探しています。", "猫が行方不明になり、探しています。"},
+                {"鈴木さんがいなくなって、寂しいです。"},
+                {"お母さんがいなくなりました。"},
+                {"田中さんがいなくなったら、教えてください。"},
+                {"痛みがなくなりました。"},
+                {"鈴木さんがいなくなって、人手が足りません。"},
+                {"申し訳ないなと思いました。", "謝りたいと思いました。"},
+                {"手伝えなくて申し訳ないと思っています。", "手伝えなくて謝りたいと思っています。"},
+                {"申し訳なく思っています。", "謝りたいと思っています。"},
+                {"申し訳ないことをしました。", "迷惑をかけることをしました。"},
+                {"申し訳ないですが、少し待ってください。"},
+                {"お気持ちが悪いですか？", "吐き気がありますか？"},
+                {"気持ち悪そうにしています。", "利用者さんは吐き気がありそうです。"},
+                {"田中さんは気持ち悪そうです。", "田中さんは吐き気がありそうです。"},
+                {"あの人の態度は気持ちが悪いです。", "あの人の態度は不快です。"},
+                {"その話を聞いて、気持ちが悪いと思いました。", "その話を聞いて、不快だと思いました。"},
+                {"気持ちが悪いです。"},
+                {"気持ちが悪いので、少し休みます。"},
+                {"食べたあと、気持ちが悪くなりました。"},
+                {"メールを見ながら食べたら、気持ちが悪いです。"},
+                {"薬を飲んだら、気持ちが悪いです。"}}) {
+            eq(JaNumberPhrases.forNepali(p[0]), p[p.length - 1], "missing, sorry, sick " + p[0]);
+            eq(JaNumberPhrases.forVietnamese(p[0]), p[p.length - 1], "missing, sorry, sick, Vietnamese " + p[0]);
+        }
+    }
+
     /** The phone's care sentences, the serious mistakes (public model, 2026-12-29) */
     private static void careSentences() {
         for (String[] p : new String[][]{
@@ -2544,6 +2578,7 @@ public class FixedExpressionsTest {
         bansAndConditions();
         notOfOneself();
         careSentences();
+        missingSorrySick();
         fasting();
         notToLeaveTheRoom();
         bansMisread();
