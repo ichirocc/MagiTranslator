@@ -2,6 +2,7 @@
 //! `parakeet_bench <model dir> [secs...]` (synthetic voiced audio when no f32 file: the timing, not the text)
 use rtranslator_native::parakeet::Parakeet;
 fn main() {
+    if std::env::var_os("NO_KEEP").is_some() { rtranslator_native::MEMORY.set_on(false); }   // memory taken from the system each time
     let a: Vec<String> = std::env::args().collect();
     let t = std::time::Instant::now();
     let p = Parakeet::load(&a[1]).unwrap();

@@ -93,6 +93,12 @@ public final class CpuSplit {
         }
     }
 
+    /** memory the native library keeps between the steps of a model, given back (keep_alloc: 96 MB at most) */
+    public static void trimMemory() {
+        if (!NativeLibs.isRust()) return;
+        try { nativeTrimMemory(); } catch (UnsatisfiedLinkError ignored) { }
+    }
+
     private static int intPref(SharedPreferences p, String key) {
         try { return Integer.parseInt(p.getString(key, "0")); } catch (RuntimeException e) { return 0; }
     }
@@ -180,5 +186,6 @@ public final class CpuSplit {
     private static native void nativeConfigure(int threads, int cores, int smallMThreads, boolean adaptiveShare);
     private static native void nativeHearingFirst(boolean on);
     private static native void nativeHeat(int thermalStatus);
+    private static native void nativeTrimMemory();
     private static native String nativeDescribe();
 }
