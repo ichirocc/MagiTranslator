@@ -20,7 +20,7 @@ public class StaleQueueDropTest {
         check(!StaleQueueDrop.drop(true, false, 3_000, 8, true), "the first of 9 sentences of one recording: kept");
         check(!StaleQueueDrop.drop(true, false, 90_000, 2, true), "2 behind: kept");
         for (String s : new String[]{"血圧は120です。", "薬を二錠飲みました。", "まだ飲まないでください。", "食べていません。", "औषधि खानुभयो।", "पानी नदिनुहोस्।", "दुई पटक", "छ वटा दिनुहोस्।", "Bà chưa ăn cơm.", "Uống hai viên.", "Đừng đứng dậy.", "Uống thuốc rồi.",
-                "利用者さんが転びました。", "胸が苦しいです。", "廊下で倒れています。", "助けて！", "頭から血が出ています。", "बाथरुममा लड्नुभयो।", "छाती दुख्यो।", "रगत आयो।", "Bà bị ngã.", "Ông khó thở."})
+                "利用者さんが転びました。", "胸が苦しいです。", "廊下で倒れています。", "助けて！", "頭から血が出ています。", "おじいさんが行方不明です。", "उहाँले उल्टी गर्नुभयो।", "हजुरबुबा हराउनुभयो।", "Ông bị lạc rồi.", "Bà đang hôn mê.", "बाथरुममा लड्नुभयो।", "छाती दुख्यो।", "रगत आयो।", "Bà bị ngã.", "Ông khó thở."})
             check(StaleQueueDrop.keep(s), "always translated: " + s);
         for (String s : new String[]{"今日はいい天気ですね。", "おはようございます。", "आज मौसम राम्रो छ।", "Hôm nay trời đẹp quá.", "Con chào bà ạ.", null})
             check(!StaleQueueDrop.keep(s), "may be dropped: " + s);
