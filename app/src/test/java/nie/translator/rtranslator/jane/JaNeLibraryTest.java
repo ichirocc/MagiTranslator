@@ -353,6 +353,16 @@ public class JaNeLibraryTest {
         eq("三分の一だけ", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("三分の一だけ"), "magi.326 三分の一だけ");
         eq("五分五分", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("五分五分"), "magi.326 五分五分");
         eq("九分九厘", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("九分九厘"), "magi.326 九分九厘");
+        eq("192000000円", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("1億9,200万円"), "magi.581 amounts 1億9,200万円");
+        eq("32000円", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("3万2,000円"), "magi.581 amounts 3万2,000円");
+        eq("25000000円", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("2,500万円"), "magi.581 amounts 2,500万円");
+        eq("12,000円", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("12,000円"), "magi.581 amounts 12,000円");
+        eq("380600000000ドル", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("三千八百六億ドル"), "magi.581 amounts 三千八百六億ドル");
+        eq("3800店", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("三千八百店"), "magi.581 amounts 三千八百店");
+        eq("一件落着", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("一件落着"), "magi.581 amounts 一件落着");
+        eq("ユー23割と話題", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("ユー23割と話題"), "magi.581 amounts ユー23割と話題");
+        eq("U-23割", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("U-23割"), "magi.581 amounts U-23割");
+        eq("30%と言われる", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("3割と言われる"), "magi.581 amounts 3割と言われる");
         eq("37.5度", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("三十七度五分"), "magi.326 三十七度五分");
         eq("38.2度", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("三十八度二分"), "magi.336 三十八度二分");
         eq("もう一度5分後に来てください", nie.translator.rtranslator.jane.text.KanjiNumber.toDigits("もう一度五分後に来てください"), "magi.336: 一度五分後 is not a temperature");
