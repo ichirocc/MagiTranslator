@@ -193,6 +193,9 @@ pub fn run(kind: &str, a: &[&str]) -> Option<String> {
         "hindi" => crate::prep::hindi_to_ne(f(0)?),
         // JaIdioms.neParticles: the Japanese, the Nepali
         "particles" => crate::prep::ne_particles(f(0)?, f(1)?),
+        "dialect" => crate::prep::standard(f(0)?),
+        // CareRegister.fix: the Japanese, the Nepali
+        "care_ne" => crate::post::care_fix(f(0)?, f(1)?),
         "deliberative" => crate::prep::deliberative(f(0)?),
         "not_without" => requests::not_without(f(0)?),
         // NumberRepair.repair: the Nepali, "1" for small numbers too, then the numbers lost and added
