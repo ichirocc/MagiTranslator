@@ -37,6 +37,16 @@ fn with_flags(out: Vec<Term>, given: &[(Term, bool)]) -> String {
     out.into_iter().map(line).collect()
 }
 
+/// A line for each issue: its kind, "1" for a hard one, and "+" before its detail when it has one
+fn issues(found: Vec<crate::check::Issue>) -> String {
+    let line = |i: crate::check::Issue| {
+        let hard = if i.hard { "1" } else { "" };
+        let detail = i.detail.map(|d| format!("+{d}")).unwrap_or_default();
+        format!("{}\t{hard}\t{detail}\n", i.kind.name())
+    };
+    found.into_iter().map(line).collect()
+}
+
 /// The output of `kind` for the fields `a`, as Parity.java writes it; None for a kind it does not know or too
 /// few fields.
 pub fn run(kind: &str, a: &[&str]) -> Option<String> {
@@ -142,6 +152,23 @@ pub fn run(kind: &str, a: &[&str]) -> Option<String> {
             let t = given.iter().map(|g| g.0.clone()).collect();
             with_flags(surnames::add(f(0)?, t), &given)
         }
+        // TranslationValidator.validateJaToNe, validateNeToJa: the source, the translation, the terms it must hold
+        "check_ne" => {
+            let required: Vec<String> = a.get(2..)?.iter().map(|t| t.to_string()).collect();
+            issues(crate::check::validate_ja_to_ne(f(0)?, f(1)?, &required))
+        }
+        "check_ja" => issues(crate::check::validate_ne_to_ja(f(0)?, f(1)?)),
+        "norm" => crate::prep::normalize(f(0)?),
+        "modern" => crate::prep::modernize(f(0)?),
+        // the text, what it was translated from: JaNeTranslator.finishJa, finishNe, AddedDay.without
+        "finish_ja" => {
+            let (ja, ne) = (crate::post::finish_ja(f(0)?), f(1)?);
+            crate::post::finish_ja_from_ne(&crate::check::units::without_added_day(ne, &ja), ne)
+        }
+        "finish_ne" => crate::post::finish_ne(f(0)?, f(1)?),
+        "day" => crate::check::units::without_added_day(f(1)?, f(0)?),
+        // JaTone.fit: the Japanese, what it was translated from, in which language
+        "tone" => crate::post::ja_tone::fit(f(1)?, f(2)?, f(0)?),
         "declines" => crate::prep::declines(f(0)?),
         _ => return None,
     })

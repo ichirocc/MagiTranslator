@@ -168,6 +168,30 @@ public final class TranslationValidator {
 
     /** ja -> ne */
     public static List<Issue> validateJaToNe(String sourceJa, String ne, List<String> requiredTargets) {
+        List<String> fields = new ArrayList<>(java.util.Arrays.asList(sourceJa, ne));
+        if (requiredTargets != null) fields.addAll(requiredTargets);
+        return check("check_ne", () -> jaToNe(sourceJa, ne, requiredTargets), fields);
+    }
+
+    private interface Check { List<Issue> run(); }
+
+    /** `jv`'s issues, or the Rust's (MagiText) */
+    private static List<Issue> check(String kind, Check jv, List<String> fields) {
+        if (MagiText.mode() == MagiText.OFF || fields.contains(null)) return jv.run();
+        String found = MagiText.pick(kind, () -> {
+            StringBuilder b = new StringBuilder();
+            for (Issue i : jv.run()) b.append(i.kind).append('\t').append(i.hard ? "1" : "").append('\t').append(i.detail == null ? "" : "+" + i.detail).append('\n');
+            return b.toString();
+        }, fields.toArray(new String[0]));
+        List<Issue> issues = new ArrayList<>();
+        for (String l : found.split("\n")) {
+            String[] f = l.split("\t", 3);
+            if (f.length == 3) issues.add(new Issue(Kind.valueOf(f[0]), f[1].equals("1"), f[2].isEmpty() ? null : f[2].substring(1)));
+        }
+        return issues;
+    }
+
+    private static List<Issue> jaToNe(String sourceJa, String ne, List<String> requiredTargets) {
         List<Issue> issues = new ArrayList<>();
         if (ne == null || ne.trim().isEmpty()) { issues.add(new Issue(Kind.EMPTY, true, null)); return issues; }
         return compareJaToNe(sourceJa(sourceJa), NeAnalyzer.analyze(ne), requiredTargets, issues);
@@ -234,6 +258,10 @@ public final class TranslationValidator {
 
     /** ne -> ja */
     public static List<Issue> validateNeToJa(String sourceNe, String ja) {
+        return check("check_ja", () -> neToJa(sourceNe, ja), java.util.Arrays.asList(sourceNe, ja));
+    }
+
+    private static List<Issue> neToJa(String sourceNe, String ja) {
         List<Issue> issues = new ArrayList<>();
         if (ja == null || ja.trim().isEmpty()) { issues.add(new Issue(Kind.EMPTY, true, null)); return issues; }
         return compareNeToJa(sourceNe(sourceNe), JaAnalyzer.analyze(ja), issues);
