@@ -49,7 +49,7 @@ def pause(a):
     return 0 if not p else p["vowel_length"] if isinstance(p, dict) else p.vowel_length
 
 
-def set_accent(q, no, region):
+def set_accent(q, no, region, swap=False):
     from voicevox_core import Mora
     ms = [m for a in q.accent_phrases for m in a.moras]
     pit = np.array([m.pitch for m in ms if m.pitch > 0])
@@ -59,7 +59,7 @@ def set_accent(q, no, region):
     for m, v in zip(ms, contour(mk, [length(m) for m in ms], span)):
         if m.vowel == "cl":
             continue
-        if region in VOICED and m.vowel in "AIUEO":
+        if (region in VOICED) != swap and m.vowel in "AIUEO":
             m.vowel = m.vowel.lower()
         m.pitch = 0.0 if m.vowel in "AIUEO" else mean + v
     k = QUESTION.get(no, {}).get(region, 0)
@@ -105,7 +105,7 @@ def one(args):
     for region in REGIONS:
         for no in TEXTS:
             q = mv.make_query(s, args.voice, TEXTS[no])
-            mk = set_accent(q, no, region)
+            mk = set_accent(q, no, region, args.swap_voicing)
             x = mv.speak(s, args.voice, q)
             sf.write(args.out / args.voice / f"{region}_{no}.wav", x, mv.RATE, subtype="PCM_16")
             ok, bad, w = measure(x, mv.RATE, q, mk, f)
@@ -118,6 +118,7 @@ if __name__ == "__main__":
         ap.add_argument(a, required=True, type=Path)
     ap.add_argument("--ort", required=True)
     ap.add_argument("--voice")
+    ap.add_argument("--swap-voicing", action="store_true", help="母音をはっきり出す地域を入れ替える（抑揚との切り分け用）")
     args = ap.parse_args()
     sys.path.insert(0, str(args.voices))
     if args.voice:
