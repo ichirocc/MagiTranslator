@@ -73,6 +73,10 @@ public final class JaCareAsrFix {
     /** the rules here only (Recognizer logs the frame changes apart) */
     public static String fixRules(String ja) {
         if (ja == null || ja.isEmpty()) return ja;
+        return nie.translator.rtranslator.jane.MagiText.pick("care", () -> fixRulesJava(ja), ja);
+    }
+
+    private static String fixRulesJava(String ja) {
         //desk check magi.203: here, so the recent texts kept for Whisper's next prompt (fix(), rememberJa) lose the tags
         //too: a 「(知事)」 left in the prompt invites more tags
         String out = stripCaptionTags(ja);
@@ -118,6 +122,10 @@ public final class JaCareAsrFix {
     /** magi.344: the rules that apply only when {@code text} or {@code recent} (the last Japanese texts) holds their context word */
     public static String fixWithContext(String text, String recent) {
         if (text == null || text.isEmpty()) return text;
+        return nie.translator.rtranslator.jane.MagiText.pick("context", () -> fixWithContextJava(text, recent), text, recent == null ? "" : recent);
+    }
+
+    private static String fixWithContextJava(String text, String recent) {
         String out = text;
         for (int i = 0; i < CTX.length; i++) {
             if (!CTX[i][0].matcher(out).find() && (recent == null || !CTX[i][0].matcher(recent).find())) continue;

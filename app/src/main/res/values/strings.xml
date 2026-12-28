@@ -316,6 +316,8 @@
     <string name="description_viet_asr">VietASR, a public model for Vietnamese only (zzasdf/viet_iter3_pseudo_label, Apache-2.0), trained further on medical talk. In tests it got 6.3% of the words wrong in read speech, 11.8% in medical talk and 7.9% in dialects (the built-in Whisper 21.2%, 38.5% and 27.2%). It writes no punctuation and no capitals. Used for Vietnamese automatically once downloaded (no restart needed). On a phone that still has the earlier model, "Use the new Vietnamese model" in the advanced settings switches back to it.</string>
     <string name="preference_title_viet_asr_v2">Use the new Vietnamese model</string>
     <string name="preference_description_viet_asr_v2">Vietnamese is heard by the model trained further on medical talk. Off: the earlier model, from the next utterance on (no download)</string>
+    <string name="preference_title_viet_asr_v3">Use Vietnamese model v3</string>
+    <string name="preference_description_viet_asr_v3">Vietnamese is heard by v3, trained further on everyday talk too. Off: v2, from the next utterance on (no download)</string>
     <string name="title_speaker_split">Voices of a conversation</string>
     <string name="description_speaker_split">CAM++, a public model that compares voices (3D-Speaker, Apache-2.0). Used only with the setting "Split the talk by speaker": it finds where another person begins to speak in one recording. Voices are not stored and do not leave the phone.</string>
     <string name="preference_title_speaker_split">Split the talk by speaker (trial)</string>
@@ -390,6 +392,9 @@
     <string name="preference_title_speed_bench">Speed measurement</string>
     <string name="preference_title_gpu_encoder_bench">Measure recognition on the GPU</string>
     <string name="preference_description_gpu_encoder_bench">Speed, memory and heat of the speech encoder on the GPU against the CPU (downloads a 1.3 GB test file)</string>
+    <string name="preference_title_nano_compare">Nano and PLaMo compared</string>
+    <string name="preference_description_nano_compare">Translates the prepared sentences with and without Gemini Nano and makes a table (a few minutes)</string>
+    <string name="nano_compare_share">Share</string>
     <string name="gpu_bench_delete">Delete the file</string>
     <string name="gpu_bench_deleted">The test file was deleted</string>
     <string name="preference_description_speed_bench">Measures translation and recognition with each number of threads and keeps the result (a few minutes)</string>

@@ -31,6 +31,11 @@ public final class Parity {
             }
             case "usual": return PhraseBook.phraseKey(c[1]);
             case "heard": return nie.translator.rtranslator.voice_translation.neural_networks.voice.JaCareAsrFix.fix(c[1]);
+            case "names": {
+                String fixed = nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints.fix(c[1],
+                        nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints.withDefaults(c[2]));
+                return fixed + "|" + nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHints.promptText(c[2], c[1], java.util.Arrays.asList(c[3].split("/")));
+            }
             case "context": return nie.translator.rtranslator.voice_translation.neural_networks.voice.JaCareAsrFix.fixWithContext(c[1], c[2]);
             case "declines": return JaAnswer.declines(c[1]);
             case "count": return orDash(CountingNumbers.toNe(c[1]));
@@ -105,7 +110,8 @@ public final class Parity {
     public static void main(String[] a) throws Exception {
         if (a.length > 3) {
             DictOverlay.init(new java.io.File(a[2]));
-            for (DictOverlay.Dict d : new DictOverlay.Dict[]{DictOverlay.ASR_CARE_FIX, DictOverlay.HINT_WORDS, DictOverlay.PERSON_NAMES, DictOverlay.SURNAMES, DictOverlay.GIVEN_NAMES,
+            for (DictOverlay.Dict d : new DictOverlay.Dict[]{DictOverlay.ASR_CARE_FIX, DictOverlay.HINT_WORDS, DictOverlay.NAME_KANJI, DictOverlay.PLACE_KANJI, DictOverlay.NAME_FIX,
+                    DictOverlay.ASR_HINT_WORDS, DictOverlay.PERSON_NAMES, DictOverlay.SURNAMES, DictOverlay.GIVEN_NAMES,
                     DictOverlay.TERMS_JA_NE, DictOverlay.TERMS_NE_JA, DictOverlay.TERMS_JA_VI, DictOverlay.TERMS_EXTRA_NE_JA, DictOverlay.PHRASES_JA_NE, DictOverlay.PHRASES_JA_VI})
                 try (java.io.BufferedReader r = new java.io.BufferedReader(open(d))) {
                     Files.write(Paths.get(a[3], d.id + ".tsv"), r.lines().collect(java.util.stream.Collectors.toList()), StandardCharsets.UTF_8);

@@ -16,7 +16,7 @@ public final class MagiText {
 
     private MagiText() {}
 
-    interface Rule { String run(); }
+    public interface Rule { String run(); }
 
     /** Sets the mode (OFF, COMPARE, ON), after the jane.* properties: any rule switched off keeps everything in Java. */
     public static void configure(int m) {
@@ -38,10 +38,37 @@ public final class MagiText {
 
     private static native String nativeRun(String kind, String[] fields);
 
+    /** the dictionary {@code id} as the user changed it, whole; null: the built-in one. False: not one the Rust reads */
+    private static native boolean nativeTable(String id, String text);
+
+    /** the dictionaries of the rules called here that the user can change in Settings; all are class-path resources */
+    private static final DictOverlay.Dict[] TABLES = {DictOverlay.ASR_CARE_FIX, DictOverlay.NAME_KANJI, DictOverlay.PLACE_KANJI,
+            DictOverlay.NAME_FIX, DictOverlay.ASR_HINT_WORDS};
+    private static volatile long tablesOf = -1;
+
+    /** gives the Rust the user's dictionaries, again after each change (DictOverlay.generation) */
+    private static void giveTables() throws java.io.IOException {
+        if (tablesOf == DictOverlay.generation()) return;
+        synchronized (MagiText.class) {
+            long g = DictOverlay.generation();
+            if (tablesOf == g) return;
+            for (DictOverlay.Dict d : TABLES) {
+                String text = null;
+                if (!DictOverlay.read(d).isEmpty())
+                    try (java.io.BufferedReader r = new java.io.BufferedReader(DictOverlay.open(d.id, MagiText.class.getResourceAsStream("/" + d.path)))) {
+                        text = r.lines().collect(java.util.stream.Collectors.joining("\n"));
+                    }
+                if (!nativeTable(d.id, text)) throw new java.io.IOException(d.id);
+            }
+            tablesOf = g;
+        }
+    }
+
     /** the Rust's output, null when it has none or fails */
     private static String rust(String kind, String... fields) {
         for (String f : fields) if (f == null) return null;
         try {
+            giveTables();
             return nativeRun(kind, fields);
         } catch (Throwable e) {
             return null;
@@ -49,7 +76,7 @@ public final class MagiText {
     }
 
     /** `jv`'s output, or the Rust's for kind `kind` with `fields`, by the mode */
-    static String pick(String kind, Rule jv, String... fields) {
+    public static String pick(String kind, Rule jv, String... fields) {
         int m = mode;
         if (m == OFF) return jv.run();
         String r = rust(kind, fields);

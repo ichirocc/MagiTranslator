@@ -87,11 +87,11 @@ public final class ModelSources {
         m.put("Parakeet_ja_v5.zip", new String[]{
                 "https://github.com/ichirocc/ColabMagi/releases/download/parakeet-ja-v5/Parakeet_ja_v5.zip",
                 "f3c6bfba176a0f7332cc6aded34311de2366be210a350c316b539e9ea283f434"});
-        //Vietnamese speech (VietASR, Apache-2.0, trained further on medical talk): published by the same repository, its license
-        //and sources in the model file
-        m.put("VietASR_v2.zip", new String[]{
-                "https://github.com/ichirocc/ColabMagi/releases/download/vietasr-v2/VietASR_v2.zip",
-                "18bd53e70e0149fa5d1e31e255b8f7b9faf502bf32664008d3431132bef470fd"});
+        //Vietnamese speech (VietASR, Apache-2.0, trained further on medical talk and YouTube talk with human subtitles): published
+        //by the same repository, its license and sources in the model file. v2 (vietasr-v2) is no longer downloaded
+        m.put("VietASR_v3.zip", new String[]{
+                "https://github.com/ichirocc/ColabMagi/releases/download/vietasr-v3/VietASR_v3.zip",
+                "28ac4d1d3e99d487ba145a4fbe794dadf64f35371597c064c1df2e1d8c3a5e1c"});
         //where another person begins to speak (CAM++ of 3D-Speaker, Apache-2.0): the export sherpa-onnx publishes
         m.put("Speaker_campplus_zh_en.onnx", new String[]{
                 "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx",

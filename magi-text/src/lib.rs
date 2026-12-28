@@ -8,6 +8,7 @@ pub mod check;
 pub mod glossary;
 pub mod heard;
 mod in_use;
+pub mod name_hints;
 pub mod neg_request;
 pub mod parity;
 pub mod phrases;
