@@ -205,6 +205,13 @@
     <string name="missing_madlad_nepali_title">ネパール語にはMadladモデルが必要です</string>
     <string name="missing_madlad_nepali_message">ネパール語の翻訳にはMadladモデルが必要ですが、まだダウンロードされていません。設定 → モデル管理 からMadladをダウンロードしてください。</string>
     <string name="error_translation_out_of_memory">メモリが足りず翻訳できませんでした。短い文にするか、他のアプリを閉じてください。</string>
+    <string name="paste_text">貼り付け</string>
+    <string name="paste_nothing">コピーした文字がありません</string>
+    <string name="back_translate">逆翻訳</string>
+    <string name="back_translation_running">元の言葉に戻しています…</string>
+    <string name="back_translation_result">%1$sに戻した目安：%2$s</string>
+    <string name="back_translation_failed">いまは戻せませんでした。もう一度押すと、やり直します。</string>
+    <string name="back_translation_wait">翻訳が終わってから押してください</string>
     <string name="alternatives_title">ほかの言い方</string>
     <string name="alternatives_searching">探しています。数秒かかります。選ぶと、表示が入れ替わります。</string>
     <string name="alternatives_back">日本語に戻した目安：%1$s</string>
