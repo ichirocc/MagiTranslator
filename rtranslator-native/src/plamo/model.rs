@@ -350,7 +350,11 @@ impl Model {
             // at or after min(ubatch pos) - n_swa + 1.
             let seq = toks[0].seq;
             let p_min = if l.swa { toks.iter().map(|t| t.pos).min().unwrap() - N_SWA + 1 } else { i32::MIN };
-            let rows: Vec<usize> = kv.cells.iter().enumerate().filter_map(|(i, c)| match c { Some(c) if c.seq == seq && c.pos >= p_min => Some(i), _ => None }).collect();
+            let mut rows: Vec<usize> = kv.cells.iter().enumerate().filter_map(|(i, c)| match c { Some(c) if c.seq == seq && c.pos >= p_min => Some(i), _ => None }).collect();
+            // in position order, not cell order: a slot whose cells lie between another slot's (two directions,
+            // a reused prefix, holes refilled) gets the tiles and softmax order of the same prompt in a fresh cache.
+            // In a fresh cache the two orders are the same
+            rows.sort_by_key(|&c| kv.cells[c].unwrap().pos);
             let used_max_p1 = kv.cells.iter().rposition(|c| c.is_some()).map_or(0, |i| i + 1);
             let n = rows.len().min(used_max_p1);
             let n_rows = kv.cells.len().min(KV_PAD.max((n + KV_PAD - 1) / KV_PAD * KV_PAD));
