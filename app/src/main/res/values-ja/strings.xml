@@ -403,7 +403,7 @@
     <string name="preference_title_ja_fix_draft">下書きを先に表示（試）</string>
     <string name="preference_description_ja_fix_draft">訳をすぐ下書きとして出します。Gemini Nano が日本語を直したら、訳も入れかえます。次の発話から有効です</string>
     <string name="preference_title_nano_ja_ne">Gemini Nano で訳す（試）</string>
-    <string name="preference_description_nano_ja_ne">日本語→ネパール語を、端末内の Gemini Nano で先に訳します。遅いときや失敗したときは、いつもの翻訳に戻ります</string>
+    <string name="preference_description_nano_ja_ne">日本語→ネパール語を、端末内の Gemini Nano で先に訳します。遅いときや失敗したときは、いつもの翻訳に戻ります。速いですが、薬・急ぎ・打ち消しの文で誤りが多くなります（自作の文の比べで、意味の誤りはいつもの翻訳の約 4 倍）</string>
     <string name="preference_title_gemini_vi_asr">聞き取りに Gemini を使う</string>
     <string name="preference_description_gemini_vi_asr">ベトナム語だけの発話を、端末内の Gemini で聞き取ります。使えないときはいつもの聞き取りに戻ります。アプリを開いている間だけ動きます</string>
     <string name="gemini_ja_asr_loading">Geminiの音声認識を読み込み中（初回は数分かかることがあります）…</string>

@@ -453,7 +453,7 @@
     <string name="preference_title_ja_fix_draft">Show a draft first (trial)</string>
     <string name="preference_description_ja_fix_draft">The translation is shown at once as a draft; when Gemini Nano corrects the Japanese, the translation is replaced. From the next utterance</string>
     <string name="preference_title_nano_ja_ne">Translate with Gemini Nano (trial)</string>
-    <string name="preference_description_nano_ja_ne">Japanese→Nepali goes to on-device Gemini Nano first; the usual translation is used when it is slow or fails</string>
+    <string name="preference_description_nano_ja_ne">Japanese→Nepali goes to on-device Gemini Nano first; the usual translation is used when it is slow or fails. Faster, but with more errors in sentences about medicine, emergencies and negation (about 4 times the meaning errors of the usual translation on our own sentences)</string>
     <string name="preference_title_gemini_vi_asr">Use Gemini for listening</string>
     <string name="preference_description_gemini_vi_asr">Vietnamese-only speech is recognised by on-device Gemini; the usual recognition is used when it is unavailable. Works only while the app is on screen</string>
     <string name="gemini_ja_asr_loading">Gemini speech recognition: loading (the first time can take a few minutes)…</string>
