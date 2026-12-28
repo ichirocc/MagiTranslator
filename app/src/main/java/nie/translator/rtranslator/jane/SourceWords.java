@@ -25,7 +25,16 @@ final class SourceWords {
     private static final String NOBODY = "(?<=^|[。！!？?\\s]|(?:大変です|すみません|今|さっき|先ほど)、)";
     /** what the staff ask one another to do for the one in care (not 頭を打ったので、病院に行きます, said of oneself) */
     static final String CARE_FOR = "(?=[^。！!？?]{0,40}(?:入れ|動かさ|起こさ|立たせ|歩かせ|寝かせ|座らせ|飲ませ|食べさせ|冷や|呼ん|見守|見てい|様子を見|安静に|離れ)[^。！!？?]{0,16}(?:ください|下さい))";
+    /** asked of the staff: 禁食にしてください, 絶食にしておいてください, 禁食にして、水だけ …, 禁食でお願いします. Not 禁食にしないで, 禁食にしました */
+    private static final String FAST = "(?:禁食|絶食)にして(?:おいて)?(?=ください|下さい|、)";
     private static final Object[][] JA = {
+            // 夕食後は禁食にしてください: "do not eat", said to the one who hears it; 禁食にして、水だけ飲ませて came out as "let them eat" in Vietnamese
+            // (device and public model, 2026-12-28)
+            {Patterns.of("(?<=禁食|絶食)でお願い(?:し|いたし|致し)ます"), "にしてください"},
+            {Patterns.of("(?<=^|[、。！？!?\\s])((?:[\\p{IsHan}\\p{IsKatakana}ー]{1,8}|\\p{IsHiragana}{2,6})(?:さん|さま|様|くん|君|ちゃん))は([^。！？!?]{0,16}?)" + FAST), "$2$1に何も食べさせないで"},
+            {Patterns.of("(さん|さま|様|くん|君|ちゃん)は([^。！？!?]{0,16}?)" + FAST), "$1には$2何も食べさせないで"},
+            {Patterns.of("(さん|さま|様|くん|君|ちゃん)[をも](?:今日|明日|明日の朝|朝|夜)?(?:から|まで)?" + FAST), "$1に何も食べさせないで"},
+            {Patterns.of("(?<!自分[はもで]?|私[はもをで]?|僕[はもを]?)" + FAST), "利用者さんに何も食べさせないで"},
             // Emergencies with nobody named (public model, 2026-12-28). 窒息しています came out as "is breathing" / "must be" in Nepali and "I am choking" in Vietnamese
             {Patterns.of(NOBODY + "(?=窒息し(?:て(?:い(?:ます|ました|る|た)|しま)|ました|た|そう))"), "利用者さんが"},
             // けいれんしているので、口に物を入れないで / やけどをしたので、冷やして: "you", "I" in Vietnamese
