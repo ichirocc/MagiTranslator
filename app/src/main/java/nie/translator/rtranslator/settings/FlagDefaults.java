@@ -41,6 +41,7 @@ public final class FlagDefaults {
             //Gemini on the device (AICore)
             "geminiViAsr", "nanoJaNe", "nanoJaVi",
             "vietAsrV2",   //the further trained Vietnamese model rather than the earlier one, on by default
+            "vietAsrV3",   //Vietnamese v3 rather than v2, on by default
             "jaTone",   //the tone of the Nepali / Vietnamese carried into the Japanese, on by default
             "userGlossary",   //the user's own word table, on by default (nothing happens while it is empty)
             "myWordsSound",   //its words put right by their reading, on by default since magi.522
