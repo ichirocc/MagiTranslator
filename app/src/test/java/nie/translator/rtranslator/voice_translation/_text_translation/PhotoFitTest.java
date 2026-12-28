@@ -86,6 +86,10 @@ public class PhotoFitTest {
         eq(PhotoFit.fit("朝の薬\n昼の薬", 200, 60, 20, M).toString(), "20:朝の薬/昼の薬", "a line break is a new line");
         PhotoFit.Fit vi = PhotoFit.fit("Uống sáng\nUống tối", 70, 60, 20, M);
         eq(vi.toString(), "17:Uống/sáng/Uống tối", "words are not broken, and not joined across a line break");
+        //a number and its unit stay on one line also where a space stands between them
+        eq(PhotoFit.wrap("Sốt 38,5 độ", 85, 20, M).toString(), "[Sốt, 38,5 độ]", "38,5 độ on one line");
+        eq(PhotoFit.wrap("Uống 10 viên thuốc", 100, 20, M).toString(), "[Uống, 10 viên, thuốc]", "10 viên on one line");
+        eq(PhotoFit.wrap("Sốt 38,5 độ", 50, 20, M).toString(), "[Sốt, 38,5, độ]", "in a box too narrow for both they part");
         if (failed > 0) {
             System.out.println(failed + " FAILED");
             System.exit(1);

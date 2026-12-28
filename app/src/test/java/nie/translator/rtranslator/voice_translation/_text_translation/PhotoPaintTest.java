@@ -94,6 +94,24 @@ public class PhotoPaintTest {
         java.util.Arrays.fill(px, grey(240));
         eq(PhotoPaint.room(px, w, h, 20, grey(240)), 100, "blank to the end");
 
+        //the shadow of a hand over the right half: all the writing is covered, the light half stays light, the shadow dark
+        w = 240; h = 40;
+        px = new int[w * h];
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            boolean stroke = y > 8 && y < 32 && x % 20 < 4 || y > 18 && y < 22 && x % 20 < 14;
+            px[y * w + x] = grey((int) ((stroke ? 35 : 238) * (x < 120 ? 1 : 0.55)));
+        }
+        out = PhotoPaint.cover(px, w, h);
+        int wrong = 0;
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) if (Math.abs(x - 120) > 8 && Math.abs((out[y * w + x] & 255) - (x < 120 ? 238 : 130)) > 6) wrong++;
+        eq(wrong, 0, "writing half in a shadow is covered, the shadow stays");
+        eq(PhotoPaint.lightness(PhotoPaint.colours(px, w, h).text()) < 0.1f, true, "its translation is dark, as the writing");
+
+        //thin strokes with soft edges: the translation in the colour of the pen, not of the edges
+        px = new int[w * h];
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) px[y * w + x] = grey(y < 8 || y > 32 || x % 12 > 2 ? 240 : x % 12 == 1 ? 40 : 110);
+        eq(hex(PhotoPaint.colours(px, w, h).text()), "282828", "the colour of the middle of a thin stroke");
+
         System.out.println(failed == 0 ? "PhotoPaintTest: all ok" : "PhotoPaintTest: " + failed + " FAILED");
         if (failed > 0) System.exit(1);
     }

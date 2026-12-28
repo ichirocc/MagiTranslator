@@ -106,6 +106,12 @@ public class PhotoFixTest {
         PhotoFix.Candidate wide = new PhotoFix.Candidate(4, "三", "三", "議室は三階", "議室は三階", false, 3).typed("議堂は二階");
         eq(PhotoFix.applyAll("会議室は三階奥です", java.util.Arrays.asList(narrow, wide)), "会議堂は二階奥です", "the one with more corrections, ticked second");
         eq(PhotoFix.applyAll("会議室は三階奥です", java.util.Arrays.asList(wide, narrow)), "会議堂は二階奥です", "and ticked first");
+        PhotoFix.Candidate ends = new PhotoFix.Candidate(3, "は", "は", "会議室は三階奥", "会議室は三階奥", false, 3).typed("会義室は二階奥");
+        for (List<PhotoFix.Candidate> both : java.util.Arrays.asList(java.util.Arrays.asList(narrow, ends), java.util.Arrays.asList(ends, narrow)))
+            eq(PhotoFix.applyAll("会議室は三階奥です", both), "会義堂は二階奥です", "a character the longer one left wrong is taken from the other");
+        eq(PhotoFix.applyAll("会議室は三階奥です", java.util.Arrays.asList(ends, new PhotoFix.Candidate(4, "三", "三", "は三階", "は三階", false, 1).typed("は四階"))), "会義室は二階奥です", "the same character written in two ways: once, that of the longer one");
+        PhotoFix.Candidate far = new PhotoFix.Candidate(7, "で", "で", "です", "です", false, 0).typed("だす");
+        eq(PhotoFix.applyAll("会議室は三階奥です", java.util.Arrays.asList(narrow, wide, far)), "会議堂は二階奥だす", "three corrections, all in the text");
         PhotoFix.Candidate one = new PhotoFix.Candidate(2, "室", "室", "議室は三階奥で", "議室は三階奥で", false, 1).typed("議室は三階の奥で");
         PhotoFix.Candidate two = new PhotoFix.Candidate(6, "奥", "奥", "は三階奥です", "は三階奥です", false, 3).typed("は三階の奥です");
         eq(PhotoFix.applyAll("会議室は三階奥です", java.util.Arrays.asList(one, two)), "会議室は三階の奥です", "written in two rows, added once");
