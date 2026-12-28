@@ -1,10 +1,6 @@
 name: 16-bit waiting audio check
 # Speech waiting for recognition kept as 16 bit: is the recognised text the same? Public voices (FLEURS ja, CC BY 4.0).
-on:
-  workflow_dispatch:
-  push:
-    branches: ['claude/**']
-    paths: ['.github/workflows/pcm16-check.yml', 'rtranslator-native/examples/pcm16_check.rs']
+on: workflow_dispatch   # measured once (docs/spec_v2/21, §295); a push of every new branch started it again
 permissions:
   contents: read
 jobs:
