@@ -886,6 +886,49 @@ public class FixedExpressionsTest {
             eq(hints(p[0], p[1], p[2]), p[3], "emergency hint " + p[2]);
     }
 
+    /** The phone's care sentences, the serious mistakes (public model, 2026-12-29) */
+    private static void careSentences() {
+        for (String[] p : new String[][]{
+                {"急に顔の片側が下がって、言葉が出にくくなっています。", "利用者さんの顔の片側が急に下がって、言葉が出にくくなっています。"},
+                {"言葉が出にくくなっています。", "利用者さんは言葉が出にくくなっています。"},
+                {"食事中にむせて、顔が赤くなって咳が止まりません。", "利用者さんが食事中にむせて、顔が赤くなって咳が止まりません。"},
+                {"薬を飲み込めないときは、無理に飲ませないで看護師を呼んでください。", "利用者さんが薬を飲み込めないときは、無理に飲ませないで看護師を呼んでください。"},
+                {"口の中に食べ物が残っていないか、見てから寝かせてください。", "口の中に食べ物が残っていないか、見てから利用者さんを寝かせてください。"},
+                {"お風呂は熱があるので、今日は入らないでおきましょう。", "利用者さんは熱があるので、今日はお風呂に入らないでおきましょう。"},
+                {"呼んでも目を開けないので、すぐ救急車を呼んでください。", "利用者さんに声をかけても目を開けないので、すぐ救急車を呼んでください。"},
+                {"呼んでも返事がありません。", "利用者さんは、声をかけても返事がありません。"},
+                {"私は言葉が出にくくなっています。"},
+                {"田中さんの顔の片側が下がっています。"},
+                {"呼んでもいいですか？"},
+                {"お風呂は熱いので、気をつけてください。"},
+                {"薬を飲み込めないです。"}}) {
+            eq(JaNumberPhrases.forNepali(p[0]), p[p.length - 1], "care sentence " + p[0]);
+            eq(JaNumberPhrases.forVietnamese(p[0]), p[p.length - 1], "care sentence, Vietnamese " + p[0]);
+        }
+        for (String[] p : new String[][]{
+                {"मैले उहाँको डायपर बिहान छ बजे फेरेँ।", "मैले उहाँको डायपर बिहान 6 बजे फेरेँ।"},
+                {"छ बजेसम्म आउनुहोस्।", "6 बजेसम्म आउनुहोस्।"},
+                {"छ घण्टापछि फेरि दिनुहोस्।", "6 घण्टापछि फेरि दिनुहोस्।"},
+                {"साढे छ घण्टा सुत्नुभयो।"},
+                {"खाना तयार छ।"},
+                {"कति छ?"},
+                {"चिनी कम भएको हुन सक्छ, जुस दिनुहोस्।", "रगतमा चिनी कम भएको हुन सक्छ, जुस दिनुहोस्।"},
+                {"चियामा चिनी कम छ।"},
+                {"चिनी कम छ, किन्नुपर्छ।"}})
+            eq(SourceWords.neInput(p[0]), p[p.length - 1], "care sentence " + p[0]);
+        for (String[] p : new String[][]{
+                {"Em đã gọi xe cấp cứu rồi, chị đến giúp em với.", "Em đã gọi xe cấp cứu rồi, chị hãy đến giúp em với."},
+                {"Chị đến giúp em với.", "Chị hãy đến giúp em với."},
+                {"Chị ơi, ông bị ngã ở hành lang, đầu bị chảy máu.", "Chị ơi, ông bị ngã ở hành lang, bị thương ở đầu và chảy máu."},
+                {"Đầu bà chảy máu.", "Bà bị thương ở đầu và chảy máu."},
+                {"Nhiệt độ của bà là 37,8 độ.", "Thân nhiệt của bà là 37,8 độ."},
+                {"Em không thể đỡ ông một mình, ông nặng quá.", "Em không thể đỡ ông ấy một mình, ông ấy nặng quá."},
+                {"Chị đến giúp em rồi."},
+                {"Nhiệt độ phòng là 25 độ."},
+                {"Tay ông bị chảy máu."}})
+            eq(ViNormalizer.forViJa(p[0]), p[p.length - 1], "care sentence " + p[0]);
+    }
+
     /** Nobody is named: no breath, may fall again; two people named with 禁食 (public model, 2026-12-29) */
     private static void notOfOneself() {
         for (String[] p : new String[][]{
@@ -2497,6 +2540,7 @@ public class FixedExpressionsTest {
         wrongDose();
         bansAndConditions();
         notOfOneself();
+        careSentences();
         fasting();
         notToLeaveTheRoom();
         bansMisread();
