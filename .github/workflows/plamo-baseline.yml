@@ -1,0 +1,24 @@
+name: plamo-baseline
+on:
+  push:
+    branches: [claude/plamo-baseline]
+    paths: [.github/workflows/plamo-baseline.yml, rtranslator-native/examples/plamo_speed.rs]
+  workflow_dispatch:
+jobs:
+  arm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        working-directory: rtranslator-native
+        run: cargo build --release --example plamo_speed
+      - name: Model (public, pfnet/plamo-3-translate-0.8b-GGUF)
+        run: |
+          curl -sSL -o /tmp/plamo.gguf https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF/resolve/main/plamo-3-translate-0.8b-Q4_K_M.gguf
+          ls -l /tmp/plamo.gguf; nproc; lscpu | grep -iE 'model name|flags' | head -2
+      - name: Speed
+        working-directory: rtranslator-native
+        run: |
+          for th in 1 2 4; do ./target/release/examples/plamo_speed /tmp/plamo.gguf $th 6; sleep 5; done
+          ./target/release/examples/plamo_speed /tmp/plamo.gguf 4 0
