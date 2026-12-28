@@ -603,6 +603,11 @@ public final class JaNeTranslator {
      * names a gendered person (आमा, श्रीमान् ...) or the sentence would become empty.
      */
     static String finishJa(String ja, String sourceNe) {
+        if (ja == null || sourceNe == null) return finishJaJava(ja, sourceNe);
+        return MagiText.pick("finish_ja", () -> finishJaJava(ja, sourceNe), ja, sourceNe);
+    }
+
+    private static String finishJaJava(String ja, String sourceNe) {
         String t = AddedDay.without(sourceNe, finishJa(ja));
         // दिदी, / दाइ, at the start calls a colleague, not a sister or a father (it came out as お父さん、)
         if (sourceNe != null && NE_KIN_VOCATIVE.matcher(sourceNe).find()) t = JA_KIN_VOCATIVE.matcher(t).replaceFirst("すみません、");
@@ -626,6 +631,11 @@ public final class JaNeTranslator {
 
     /** Nepali output: add the danda when the source sentence ended and the model dropped the full stop. */
     static String finishNe(String ne, String sourceJa) {
+        if (ne == null) return finishNeJava(null, sourceJa);
+        return MagiText.pick("finish_ne", () -> finishNeJava(ne, sourceJa), ne, sourceJa == null ? "" : sourceJa);
+    }
+
+    private static String finishNeJava(String ne, String sourceJa) {
         String t = JA_IN_BRACKETS.matcher(NePostEditor.edit(ne)).replaceAll("").trim();   // (特養) copied from the source
         t = t.replaceAll("(?<=[A-Za-z0-9])・(?=[A-Za-z0-9])", "/").replace("・", " ");   // JCS・GCS: the Japanese middle dot is not Nepali
         t = halfHour(t, sourceJa);

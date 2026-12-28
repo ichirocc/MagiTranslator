@@ -17,7 +17,11 @@ public final class AddedDay {
             + "ngày|hằng|hàng|mỗi|sáng|trưa|chiều|tối|đêm|luôn|thường xuyên|đều đặn");
 
     public static String without(String source, String ja) {
-        if (source == null || ja == null || !PER_DAY.matcher(ja).find()) return ja;
+        return source == null || ja == null ? ja : MagiText.pick("day", () -> withoutJava(source, ja), ja, source);
+    }
+
+    private static String withoutJava(String source, String ja) {
+        if (!PER_DAY.matcher(ja).find()) return ja;
         String said = java.text.Normalizer.normalize(GIVE.matcher(source).replaceAll(""), java.text.Normalizer.Form.NFC);
         return DAY.matcher(said).find() ? ja : PER_DAY.matcher(ja).replaceAll("");
     }

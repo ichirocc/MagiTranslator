@@ -117,10 +117,13 @@ public final class NegRequest {
      * Null when there is nothing to change.
      */
     public static String repair(String ja, String ne) {
-        if (ne == null || ja == null) return null;
+        return ne == null || ja == null ? null : MagiText.pickOrNull("neg", () -> repairJava(ja, ne), ja, ne);
+    }
+
+    private static String repairJava(String ja, String ne) {
         String within = particles(ja, ne);
         if (within != null) {
-            String more = repair(ja, within);
+            String more = repairJava(ja, within);
             return more == null ? within : more;
         }
         if (!jaAsksNotTo(ja) && !JA_SO_AS_NOT.matcher(ja).find()) return free(ja, ne);

@@ -19,7 +19,10 @@ public final class JaNormalizer {
     private JaNormalizer() {}
 
     public static String normalize(String text) {
-        if (text == null) return "";
+        return text == null ? "" : MagiText.pick("norm", () -> normalizeJava(text), text);
+    }
+
+    private static String normalizeJava(String text) {
         String t = Normalizer.normalize(text, Normalizer.Form.NFKC);
         // NFKC turns "。" into itself but "！？" into ASCII; restore them first so that the filler rule
         // (which looks behind for 、。！？) and the segmenter both see the Japanese marks
@@ -40,7 +43,10 @@ public final class JaNormalizer {
      * came"), 頂戴 / なすって / 〜たまえ / 〜ぬ / 居る were misread too. Only forms with one modern reading.
      */
     public static String modernize(String ja) {
-        if (ja == null || ja.isEmpty()) return ja == null ? "" : ja;
+        return ja == null || ja.isEmpty() ? "" : MagiText.pick("modern", () -> modernizeJava(ja), ja);
+    }
+
+    private static String modernizeJava(String ja) {
         String t = ja;
         //compiled once: replaceAll compiled the ~150 patterns on every call (about 170 KB of garbage per sentence)
         for (int i = 0; i < MODERN_P.length; i++) t = MODERN_P[i].matcher(t).replaceAll(MODERN[i][1]);

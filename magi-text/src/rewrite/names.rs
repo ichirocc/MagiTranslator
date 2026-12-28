@@ -30,10 +30,16 @@ static FIXED: LazyLock<Fixed> = LazyLock::new(|| Fixed {
     god: tables::pattern("PersonNames.GOD"),
 });
 
-pub(crate) struct Tables {
+/// How names are said in one language.
+struct Said {
     /// the pattern and what follows the Japanese name (さん, or nothing for one's own)
-    ne: Vec<(Regex, &'static str)>,
-    vi: Vec<(Regex, &'static str)>,
+    rules: Vec<(Regex, &'static str)>,
+    near: j::Near,
+}
+
+pub(crate) struct Tables {
+    ne: Said,
+    vi: Said,
     /// "neमिना" (given), "fश्रेष्ठ" (surname), "viNga" -> katakana
     pub(super) kana: HashMap<String, String>,
     /// the other way round, "neミナ", "nefシュレスタ", "viガ"; "" when two names sound the same
@@ -135,15 +141,17 @@ pub(crate) fn read(rows: &str) -> Tables {
     let names = Names::read(rows);
     let parts = names.parts();
     let rules = |lang: &str| {
-        source_words::rows(lang)
-            .map(|(pattern, after)| {
-                let pattern = WRITTEN
-                    .iter()
-                    .zip(&parts)
-                    .fold(pattern.to_string(), |p, (from, to)| p.replace(from, to));
-                (j::p(&pattern), after)
-            })
-            .collect()
+        let written = |pattern: &str| {
+            let parts = WRITTEN.iter().zip(&parts);
+            parts.fold(pattern.to_string(), |p, (from, to)| p.replace(from, to))
+        };
+        let rows: Vec<(String, &str)> = source_words::rows(lang)
+            .map(|(pattern, after)| (written(pattern), after))
+            .collect();
+        Said {
+            near: j::Near::new(rows.iter().map(|r| r.0.as_str())),
+            rules: rows.iter().map(|(p, after)| (j::p(p), *after)).collect(),
+        }
     };
     Tables {
         ne: rules("ne-person"),
@@ -164,7 +172,7 @@ impl Tables {
 /// `terms` and the names of `text`.
 pub fn add(src: &str, tgt: &str, text: &str, terms: Vec<Term>) -> Vec<Term> {
     let names = IN_USE.get();
-    let rules = match src {
+    let said = match src {
         "ja" => return from_japanese(&names, tgt, text, terms),
         "ne" => &names.ne,
         "vi" => &names.vi,
@@ -185,7 +193,19 @@ pub fn add(src: &str, tgt: &str, text: &str, terms: Vec<Term>) -> Vec<Term> {
         }
     }
     let mut found: Vec<(usize, Term)> = Vec::new();
-    for (r, after) in rules {
+    let few = |n: &usize, work: &[char]| {
+        let new = n.is_multiple_of(j::TOGETHER);
+        !new || said
+            .near
+            .may(n / j::TOGETHER, &work.iter().collect::<String>())
+    };
+    let mut n = 0;
+    while let Some((r, after)) = said.rules.get(n) {
+        if !few(&n, &work) {
+            n += j::TOGETHER;
+            continue;
+        }
+        n += 1;
         let mut read: String = work.iter().collect();
         let mut from = 0;
         while let Some(c) = r.captures_from_pos(read.as_str(), from).ok().flatten() {
@@ -322,7 +342,7 @@ mod table_tests {
             .chain(["ne\tझम्कना\tジャムカナ\n".to_string()])
             .collect();
         let (was, now) = (read(NAMES), read(&rows));
-        let reads = |t: &Tables, s: &str| t.ne.iter().any(|(r, _)| j::is_match(r, s));
+        let reads = |t: &Tables, s: &str| t.ne.rules.iter().any(|(r, _)| j::is_match(r, s));
         assert!(reads(&was, "राम दाइलाई बोलाउनुहोस्।") && !reads(&now, "राम दाइलाई बोलाउनुहोस्।"));
         assert!(!reads(&was, "झम्कना दिदी आउनुभयो।") && reads(&now, "झम्कना दिदी आउनुभयो।"));
         assert_eq!(now.kana("ne", "झम्कना"), Some("ジャムカナ"));

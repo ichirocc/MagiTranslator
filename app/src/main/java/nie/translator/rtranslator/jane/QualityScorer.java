@@ -20,7 +20,18 @@ public final class QualityScorer {
 
     private QualityScorer() {}
 
+    /** `jv`'s number, or the Rust's (MagiText), given as the bits of the double */
+    private static double pick(String kind, java.util.function.DoubleSupplier jv, List<String> fields) {
+        if (MagiText.mode() == MagiText.OFF || fields.contains(null)) return jv.getAsDouble();
+        String bits = MagiText.pick(kind, () -> Long.toHexString(Double.doubleToLongBits(jv.getAsDouble())), fields.toArray(new String[0]));
+        return Double.longBitsToDouble(Long.parseUnsignedLong(bits, 16));
+    }
+
     public static double chrF(String hypothesis, String reference) {
+        return pick("chrf", () -> chrFJava(hypothesis, reference), java.util.Arrays.asList(hypothesis, reference));
+    }
+
+    private static double chrFJava(String hypothesis, String reference) {
         String h = strip(hypothesis), r = strip(reference);
         if (h.isEmpty() || r.isEmpty()) return 0;
         // Fast path (bit packing): when every character is one 16-bit code unit (always the case for Japanese
@@ -132,7 +143,13 @@ public final class QualityScorer {
     private static final Pattern LATIN_WORD = Patterns.of("[A-Za-z][A-Za-z0-9\\-]*");
 
     public static double score(String sourceJa, String candidateNe, String backTranslationJa, List<String> requiredTargets) {
-        double s = chrF(backTranslationJa, sourceJa);
+        List<String> fields = new ArrayList<>(java.util.Arrays.asList(sourceJa, candidateNe, backTranslationJa));
+        fields.addAll(requiredTargets);
+        return pick("score", () -> scoreJava(sourceJa, candidateNe, backTranslationJa, requiredTargets), fields);
+    }
+
+    private static double scoreJava(String sourceJa, String candidateNe, String backTranslationJa, List<String> requiredTargets) {
+        double s = chrFJava(backTranslationJa, sourceJa);
         // numbers in the source must survive
         List<String> srcNums = numbers(nie.translator.rtranslator.jane.text.KanjiNumber.toDigits(sourceJa)), candNums = numbers(candidateNe);
         for (String n : srcNums) if (!candNums.remove(n)) s -= 0.15;

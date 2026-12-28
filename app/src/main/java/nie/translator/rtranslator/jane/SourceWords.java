@@ -541,6 +541,11 @@ final class SourceWords {
 
     static String ne(String text) { return apply(NE, text); }
 
+    /** the Nepali for the model: its requests, then the misread words */
+    static String neInput(String text) {
+        return text == null ? null : MagiText.pick("nereq", () -> ne(NeRequests.rewrite(text)), text);
+    }
+
     static String vi(String text) { return apply(VI, ViDialect.standard(text)); }
 
     static String apply(Object[][] rules, String text) {

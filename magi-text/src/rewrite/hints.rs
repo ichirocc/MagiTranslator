@@ -52,7 +52,7 @@ struct Rule {
     unless: Option<Lazy>,
 }
 
-type Fixed = HashMap<String, Vec<Rule>>;
+type Fixed = HashMap<String, (Vec<Rule>, j::Near)>;
 
 static RULES: LazyLock<Fixed> = LazyLock::new(|| read(FIXED));
 static OWN_RULES: LazyLock<Fixed> = LazyLock::new(|| read(OWN));
@@ -67,7 +67,13 @@ fn read(rows: &'static str) -> Fixed {
             unless: optional(c[4]),
         });
     }
-    m
+    let near = |rules: &[Rule]| j::Near::new(rules.iter().map(|r| r.re.java.as_str()));
+    m.into_iter()
+        .map(|(way, rules)| {
+            let near = near(&rules);
+            (way, (rules, near))
+        })
+        .collect()
 }
 
 /// `terms` and the hints for the fixed expressions of `text`.
@@ -81,7 +87,7 @@ pub fn own(src: &str, tgt: &str, text: &str, terms: Vec<Term>) -> Vec<Term> {
 }
 
 fn add_fixed(all: &Fixed, src: &str, tgt: &str, text: &str, mut terms: Vec<Term>) -> Vec<Term> {
-    let Some(rules) = all.get(&way(src, tgt)) else {
+    let Some((rules, near)) = all.get(&way(src, tgt)) else {
         return terms;
     };
     let glossary = terms.len();
@@ -92,7 +98,7 @@ fn add_fixed(all: &Fixed, src: &str, tgt: &str, text: &str, mut terms: Vec<Term>
     } else {
         text
     };
-    for r in rules {
+    for r in near.of(rules, text) {
         let Some(c) = r.re.get().captures(text).ok().flatten() else {
             continue;
         };
@@ -541,7 +547,7 @@ pub fn everyday(src: &str, tgt: &str, text: &str, terms: Vec<Term>) -> Vec<Term>
 #[cfg(test)]
 pub fn check_all() -> usize {
     let mut n = 0;
-    for r in RULES.values().flatten() {
+    for r in RULES.values().flat_map(|r| &r.0) {
         r.re.get();
         if let Some(u) = &r.unless {
             u.get();

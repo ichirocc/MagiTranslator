@@ -14,7 +14,7 @@ fn every_pattern_compiles() {
         "ne-person",
         "vi-person",
     ] {
-        assert!(!rules(lang).is_empty(), "{lang}");
+        assert!(source_words::rows(lang).next().is_some(), "{lang}");
     }
     for l in tables::lines(include_str!("../rules/tables.tsv")) {
         if let [name, "p", _] = l.split('\t').collect::<Vec<_>>()[..] {
@@ -828,4 +828,34 @@ fn who_is_given_the_medicine() {
     ] {
         assert_eq!(subject::given_to(ja), ja);
     }
+}
+
+/// Where a pattern matches, the look for a few of them together finds something too.
+#[test]
+fn near_misses_no_match() {
+    let texts: Vec<Vec<&str>> = tables::lines(include_str!("java_parity.tsv"))
+        .map(|l| l.split('\t').skip(1).collect())
+        .collect();
+    let texts: Vec<&str> = texts.into_iter().flatten().collect();
+    let mut found = 0;
+    for lang in [
+        "ja",
+        "ne",
+        "vi",
+        "vi-dialect",
+        "ja-dialect",
+        "ja-modern",
+        "ne-spelling",
+    ] {
+        for (pattern, _) in source_words::rows(lang) {
+            let (r, near) = (j::p(pattern), j::Near::new([pattern]));
+            for t in &texts {
+                if j::is_match(&r, t) {
+                    assert!(near.may(0, t), "{pattern}\n{t}");
+                    found += 1;
+                }
+            }
+        }
+    }
+    assert!(found > 100, "{found}");
 }

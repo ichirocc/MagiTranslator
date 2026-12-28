@@ -90,6 +90,11 @@ public final class MagiText {
         return j;
     }
 
+    /** {@link #pick} for a rule that says yes ("1") or no */
+    static boolean test(String kind, java.util.function.BooleanSupplier jv, String... fields) {
+        return mode == OFF ? jv.getAsBoolean() : "1".equals(pick(kind, () -> jv.getAsBoolean() ? "1" : "", fields));
+    }
+
     /** {@link #pick} for a rule whose "no result" is null in Java and "-" in Parity */
     static String pickOrNull(String kind, Rule jv, String... fields) {
         String s = pick(kind, () -> { String v = jv.run(); return v == null ? "-" : v; }, fields);
