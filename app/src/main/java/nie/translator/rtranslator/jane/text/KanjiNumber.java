@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
 public final class KanjiNumber {
     private static final String DIGITS = "〇一二三四五六七八九";
     private static final Pattern NUM_COUNTER = Pattern.compile(
-            "([〇一二三四五六七八九十百千万億兆]+)(?=時|分|秒|円|人|名|日|月|年|歳|才|個|回|本|枚|階|週間|時間|ヶ月|か月|キロ|メートル)");
+            "((?:[〇一二三四五六七八九十百千万億兆]*[百千万億兆][〇一二三四五六七八九十百千万億兆]*(?=ドル|ユーロ|ウォン|ポンド|ルピー|件|店|社|台|株|世帯|軒|戸|トン))|[〇一二三四五六七八九十百千万億兆]+(?=時|分|秒|円|人|名|日|月|年|歳|才|個|回|本|枚|階|週間|時間|ヶ月|か月|キロ|メートル))");
     //magi.336 (review of magi.326): body temperatures only (34-42 度): もう一度五分後に became もう1.5度後に
     private static final Pattern KANJI_TEMP = Pattern.compile("(三十[四五六七八九]|四十[一二]?)度(?=[〇一二三四五六七八九]分)");
     private static final Pattern FRACTION = Pattern.compile("分の[〇一二三四五六七八九十0-9０-９]");
@@ -58,9 +58,9 @@ public final class KanjiNumber {
 
     //magi.336: a body temperature only (34-42 度): もう1度5分後に is "once more, 5 minutes later", not 1.5度
     private static final Pattern TEMP_BU = Pattern.compile("(?<![0-9])(3[4-9]|4[0-2])度(\\d)分");
-    // か: 時間を割かれる; 8割から is a share
+    // か: 時間を割かれる; 8割から is a share. Not a team's age limit: ユー23割と話題 (U-23, 割と = rather) became ユー230%
     private static final String WARI_END = "割(?![引増合り]|か(?!ら))";
-    private static final Pattern WARI = Pattern.compile("(\\d+)" + WARI_END);
+    private static final Pattern WARI = Pattern.compile("(?<![0-9]|[UuＵｕ][-‐－]?|ユー|アンダー)(\\d+)" + WARI_END);
     // 3-10割, 3割～8割, 3から8割: both ends are shares ("3-100%" reads as almost nothing to all of it); 3、4割, too
     private static final Pattern WARI_RANGE = Pattern.compile("(?<![\\d/:.,．，])(\\d|10)(割?)([-－‐–—−ー~～〜、]|から)(\\d|10)" + WARI_END);
 
@@ -92,8 +92,12 @@ public final class KanjiNumber {
             + "(?:" + AMOUNT + "(?:[千百]?[億万]|[千百十])|(?:" + KANJI_DIGIT + "?[十百千][億万]|" + KANJI_DIGIT + "[億万十百千])(?![葉代鳥合貨屋里])(?:" + KANJI_DIGIT + COUNTED + ")?|" + KANJI_DIGIT + "?[千百十](?=[一二三四五六七八九千百十]*" + COUNTED + ")(?:" + KANJI_DIGIT + COUNTED + ")?)*"
             + "[0-9０-９]*)(?![0-9０-９])");
 
+    // 1億9,200万円 became 100000009,200万円, 3万2,000円 30002,000円: thousands commas next to 万 / 億 / 兆 go first
+    private static final Pattern GROUPED = Pattern.compile("(?<![0-9０-９.,，．])[0-9]{1,3}(?:[,，][0-9]{3})+(?![0-9０-９,，])(?=[千百]?[万億兆])|(?<=[万億兆])[0-9]{1,3}(?:[,，][0-9]{3})+(?![0-9０-９,，．.])");
+
     static String mixed(String t) {
         if (t.indexOf('万') < 0 && t.indexOf('千') < 0 && t.indexOf('百') < 0 && t.indexOf('億') < 0) return t;
+        if (t.indexOf(',') >= 0 || t.indexOf('，') >= 0) t = GROUPED.matcher(t).replaceAll(g -> g.group().replace(",", "").replace("，", ""));
         Matcher m = MIXED.matcher(t);
         StringBuffer sb = new StringBuffer();
         while (m.find()) {
