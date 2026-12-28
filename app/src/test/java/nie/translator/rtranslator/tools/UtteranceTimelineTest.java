@@ -84,6 +84,20 @@ public class UtteranceTimelineTest {
         int j = t.translationStarts("古田さんをお風呂に連れて行ってください。", "ja-ne", t0 + 104_010);
         yes(j == h1 && out.size() == 1 && ("u=" + h2).equals(out.get(0).split(" ")[0]) && "joined".equals(field(out.get(0), "outcome")), "joined parts: " + out);
         t.translated(j, t0 + 105_000, false, false);
+        // a sentence held at the cap joined to the first sentence of the next part: the next part's own utterance
+        out.clear();
+        t.voiceStart(t0 + 105_100);
+        int c1 = t.handedToRecogniser(t0 + 105_200);
+        t.recognised(t0 + 105_300, "parakeet", "朝から雨が降っています。夕方には");
+        int firstPiece = t.translationStarts("朝から雨が降っています。", "ja-ne", t0 + 105_310);
+        t.translated(firstPiece, t0 + 105_320, false, false);
+        out.clear();
+        t.voiceStart(t0 + 105_400);
+        int c2 = t.handedToRecogniser(t0 + 105_500);
+        t.recognised(t0 + 105_600, "parakeet", "晴れるでしょう。明日は一日晴れ");
+        int joinedPiece = t.translationStarts("夕方には晴れるでしょう。", "ja-ne", t0 + 105_610);
+        yes(c1 == firstPiece && joinedPiece == c2, "held at the cap and joined: the piece is the next part's (" + joinedPiece + " vs " + c2 + ")");
+        t.translated(joinedPiece, t0 + 105_700, false, false);
         // a later piece of a long part: no recording of its own, the translation is the base
         out.clear();
         int piece = t.translationStarts("二つ目の文です。", "ja-ne", t0 + 106_000);

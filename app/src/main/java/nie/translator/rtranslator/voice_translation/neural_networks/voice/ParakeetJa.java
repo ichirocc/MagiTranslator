@@ -62,6 +62,12 @@ final class ParakeetJa {
          *  piece; null / "" with the check off */
         String ctcText = null, ctcTail = "";
 
+        /** the frames (80 ms) of the transducer's last piece and of the CTC tail's first; -1 without a tail */
+        int lastFrame = -1, tailFrame = -1;
+
+        /** what the transducer wrote when it heard the sound of the CTC tail again on its own; null: not heard again */
+        @Nullable String tailAgain = null;
+
         /** above 0: the sound of the part is Vietnamese whatever the text says (native sound_language.rs); NaN: not known */
         double vietnamese = Double.NaN;
 
@@ -73,6 +79,9 @@ final class ParakeetJa {
             r.ctcText = ctcText;
             r.ctcTail = ctcTail;
             r.vietnamese = vietnamese;
+            r.lastFrame = lastFrame;
+            r.tailFrame = tailFrame;
+            r.tailAgain = tailAgain;
             return r;
         }
 
@@ -141,8 +150,14 @@ final class ParakeetJa {
             pcm = NoiseReducer.heard(noiseReduced, pcm);
             if (pcm == null) return new Result("", 0, 0, 0, 0, 0, 0);   //nobody speaks
         }
-        if (!pad) return transcribe(pcm);
-        return transcribe(padded(pcm, TAIL_PAD_MILLIS), valid ? pcm.length : -1);
+        Result r = pad ? transcribe(padded(pcm, TAIL_PAD_MILLIS), valid ? pcm.length : -1) : transcribe(pcm);
+        if (r != null && r.tailFrame > 0 && !r.text.isEmpty() && CtcCheck.tailToAdd(r.text, r.ctcTail) != null) {
+            float[] rest = java.util.Arrays.copyOfRange(pcm, CtcCheck.quietStart(pcm, r.lastFrame, r.tailFrame), pcm.length);
+            Result again = rest.length < CtcCheck.AGAIN_MIN ? null
+                    : pad ? transcribe(padded(rest, TAIL_PAD_MILLIS), valid ? rest.length : -1) : transcribe(rest);
+            r.tailAgain = again == null ? "" : again.text;
+        }
+        return r;
     }
 
     /** pcm followed by millis of silence (16 kHz) */
@@ -558,7 +573,7 @@ final class ParakeetJa {
     Result transcribe(float[] pcm, int valid) {
         long h = nativeHandle;   //magi.272: read once (the idle close could set it to 0 between the check and the call)
         if (h != 0) {
-            double[] st = new double[11];
+            double[] st = new double[13];
             String text = nativeTranscribe(h, pcm, valid, st);
             if (text == null) { Log.w(TAG, "native decoding failed"); return null; }
             String ctcText = null, ctcTail = "";
@@ -583,6 +598,8 @@ final class ParakeetJa {
             res.ctcText = ctcText;
             res.ctcTail = ctcTail;
             res.vietnamese = st[10];
+            res.lastFrame = (int) st[11];
+            res.tailFrame = (int) st[12];
             return res;
         }
         if (encoder == null || melFb == null) { Log.w(TAG, "transcribe after close"); return null; }   //magi.266

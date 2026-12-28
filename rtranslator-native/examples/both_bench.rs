@@ -64,8 +64,13 @@ fn main() {
     println!("threads {nth}\nalone: hearing {ms:.0} ms, a sentence {tr:.0} ms");
     let mut wrong = 0;
     // a sentence is heard every `every` ms, as in a conversation, while translations follow one another
+    // EVERY=6000: only that pace, 6 s of sound every 6 s as when somebody talks without a pause
+    let rounds = match std::env::var("EVERY").ok() {
+        Some(v) => vec![(v.parse::<u64>().expect("EVERY: milliseconds"), false)],
+        None => vec![(0, false), (1000, false), (1000, true)],
+    };
     for round in 0..2 {
-        for (every, third) in [(0u64, false), (1000, false), (1000, true)] {
+        for &(every, third) in &rounds {
             for mode in ["equal share", "hearing first", "pause", "screen off"] {
                 pool::set_hearing_first(mode == "hearing first" || mode == "pause");
                 // SCREEN_OFF_THREADS: the cap while the screen is off (0 or unset = none)

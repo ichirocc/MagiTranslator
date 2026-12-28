@@ -240,10 +240,21 @@ public final class UtteranceTimeline {
         return found;
     }
 
-    /** the same text, the text a joined sentence contains, or the text a piece was cut from */
+    /** the same text, the text a joined sentence contains, the text a piece was cut from, or a part whose start ends
+     *  the text: a sentence held at the cap joined to the first sentence of the next part (device magi.581 12-28: 10
+     *  of 60 utterances of a news talk written discarded:not_translated, their translation under a new id) */
     private static boolean matches(Entry e, String t) {
         if (t.isEmpty()) return false;
-        for (String p : e.texts) if (t.equals(p) || t.contains(p) || p.contains(t)) return true;
+        for (String p : e.texts) if (t.equals(p) || t.contains(p) || p.contains(t) || joinedStart(t, p)) return true;
+        return false;
+    }
+
+    /** characters of the start of a part, at least, to take a text ending with them for that part's piece */
+    static final int JOINED_START_MIN = 6;
+
+    private static boolean joinedStart(String t, String p) {
+        for (int n = Math.min(t.length() - 1, p.length() - 1); n >= JOINED_START_MIN; n--)
+            if (t.regionMatches(t.length() - n, p, 0, n)) return true;
         return false;
     }
 

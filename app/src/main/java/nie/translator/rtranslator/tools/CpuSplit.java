@@ -33,6 +33,8 @@ public final class CpuSplit {
      *  the cores (several people talking) instead of two (rtranslator-native onnx::pool, coordinator) */
     public static final String KEY_COORDINATOR = "coordinator";
     private static android.os.PowerManager.OnThermalStatusChangedListener heatListener;
+    /** hearing goes first (the coordinator is on, or the screen is off): recognition is not held to half of the cores */
+    private static volatile boolean coordinating = false, screenIsOff = false;
 
     private static volatile boolean on = false;
 
@@ -86,6 +88,7 @@ public final class CpuSplit {
         if (!NativeLibs.isRust()) return;
         try {
             nativeHearingFirst(on);
+            coordinating = on;
             android.os.PowerManager pm = (android.os.PowerManager) app.getSystemService(Context.POWER_SERVICE);
             if (on && heatListener == null && pm != null) {
                 heatListener = status -> {
@@ -109,6 +112,7 @@ public final class CpuSplit {
         if (!NativeLibs.isRust()) return;
         try {
             nativeScreenOff(off);
+            screenIsOff = off;
             Log.i("cpu_split", off ? "screen off: hearing before translating" : "screen on");
         } catch (UnsatisfiedLinkError ignored) { }
     }
@@ -185,9 +189,12 @@ public final class CpuSplit {
     public static void recognitionStarts(boolean limit) {
         int perf = nie.translator.rtranslator.plamo.PlamoEngine.performanceCores();
         nie.translator.rtranslator.plamo.PlamoEngine.setThreadCap(Math.max(2, perf - limitedThreads()));
-        if (limit) limitRecognition(true);
+        //hearing first: the native pool already gives recognition the larger share beside a translation (weights 4 to 2).
+        //Device log (magi.581, 9 min of talk): held to half, recognition took 99 ms for a second of sound, not 78
+        boolean first = coordinating || screenIsOff;
+        if (limit && !first) limitRecognition(true);
         Log.i("cpu_split", "recognition starts: translation capped to " + Math.max(2, perf - limitedThreads())
-                + (limit ? ", recognition " + limitedThreads() + " (translation generating)" : ""));
+                + (!limit ? "" : first ? ", recognition not limited (hearing first)" : ", recognition " + limitedThreads() + " (translation generating)"));
     }
 
     /** magi.401: recognition ended: both get every core back */

@@ -38,6 +38,17 @@ public class CtcCheckTest {
         eq(null, CtcCheck.tailFromOther("お茶を飲みました。", "お水を飲んだ。"), "end not found in the other text");
         // magi.377: one character in common is not taken for the transducer's last piece written again
         eq("すぐ戻ります", CtcCheck.tailToAdd("行きます", "すぐ戻ります"), "one shared kana kept (a new sentence)");
+        // the tail's sound heard again by the transducer
+        eq("お風呂は夕方にします。", CtcCheck.heardAgain("朝食は終わりました。", "お風呂は夕方にします。"), "the transducer's own words");
+        eq("郵便局にも行きました。", CtcCheck.heardAgain("役場に行きました。", "した。郵便局にも行きました。"), "the last word heard twice is taken off");
+        eq(null, CtcCheck.heardAgain("朝食は終わりました。", ""), "nothing heard again: the CTC tail is not used");
+        eq(null, CtcCheck.heardAgain("そうです。", "ね。"), "one character is not taken");
+        float[] pcm = new float[16000];
+        java.util.Arrays.fill(pcm, 0.1f);
+        java.util.Arrays.fill(pcm, 6400, 7600, 0f);
+        int start = CtcCheck.quietStart(pcm, 3, 8);
+        eq(true, start >= 6400 && start + 800 <= 7600, "the pause between the two is found");
+        eq(16000, CtcCheck.quietStart(pcm, 20, 22), "past the end: nothing to hear");
         eq("たくさんあります", CtcCheck.tailToAdd("見ました。", "たくさんあります"), "one shared kana kept after a full stop");
         // magi.428 (ctcOneCharTail): a sentence-final kana the transducer left out
         eq(null, CtcCheck.tailToAdd("そうです。", "ね", "そうですね。", false), "one kana: off, not taken");
