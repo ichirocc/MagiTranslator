@@ -3181,3 +3181,8 @@ PR #142（HintWords）を机上で検証し、確かめられた6件を直した
 - ふだんの訳に効く変更は 1 つ：格の印「संग」（सँग の別のつづり）が付いたネパール語の言葉も、用語集で見つかる。
 - 比べた結果（PC、アプリと同じ JNI の呼び方）：ヒントと用語集 88,085 文、決まり文句と似た例文 96,755 文で、違い 0。直した表でも 0。速さ（x86、1 文あたり）はヒントと用語集が Java 約 1.6 ms、Rust 約 1.2 ms。
 - 未確認：実機での動きと速さ。
+
+## §293 聞き取りごとの端末の状態のログ（magi.577）
+- 何を：`AsrDeviceLog` が、Parakeet（日本語・日本語の二重・ネパール語）と VietASR の聞き取り 1 回ごとに `asr_device` の行を出す。engine、enc_ms、ms、audio_ms、screen（on/off）、charging（1/0）、cpus_allowed（/proc/self/status の Cpus_allowed_list）、native（`CpuSplit.describe()` のスレッドとコア）。
+- なぜ：Rust の worker は大きいコアに固定しようとする（`onnx/pool.rs`）。でも、Android がプロセスを置く cpuset に大きいコアが無いと、固定は効かない。画面オフ・電池のときに小さいコアへ回されて遅くなるかを、アプリのログで確かめる。
+- 書き起こした文は入れない。動きは変えない。実機は未確認。
