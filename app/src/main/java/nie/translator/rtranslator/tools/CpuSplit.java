@@ -29,7 +29,7 @@ public final class CpuSplit {
     private static volatile boolean limited = false;
     public static boolean budget() { return budget; }
 
-    /** trial, off by default: hearing gets more cores than a translation running at once, and up to four jobs share
+    /** trial, off by default: a translation pauses while speech is being recognised (0.8 s at most), and up to four jobs share
      *  the cores (several people talking) instead of two (rtranslator-native onnx::pool, coordinator) */
     public static final String KEY_COORDINATOR = "coordinator";
     private static android.os.PowerManager.OnThermalStatusChangedListener heatListener;
