@@ -1,0 +1,15 @@
+name: tpu-handoff-check
+on:
+  push:
+    branches: [claude/project-thread-2bwlj1]
+    paths: [.github/workflows/tpu-handoff-check.yml]
+jobs:
+  handoff:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --release --example plamo_handoff
+        working-directory: rtranslator-native
+      - run: curl -fsSL --retry 5 -o /tmp/plamo.gguf https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF/resolve/main/plamo-3-translate-0.8b-Q4_K_M.gguf
+      - run: ./rtranslator-native/target/release/examples/plamo_handoff /tmp/plamo.gguf 4
