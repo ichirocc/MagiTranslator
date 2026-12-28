@@ -81,6 +81,7 @@ pub fn run_node(node: &Node, ins: &[Option<&Tensor>], scope: &[&HashMap<String, 
             "DequantizeLinear" => super::quant::dequantize_linear(node.attr_i("axis", 1), ins),
             other => Err(format!("operator {other} is not implemented yet")),
         },
+        ("rt", "ElementwiseChain") => super::chain::elementwise_chain(node, ins),
         ("com.microsoft", "FusedMatMul") => matmul_viewed(node, ins, node.attr_i("transA", 0) != 0, node.attr_i("transB", 0) != 0, node.attr_f("alpha", 1.0)),
         ("com.microsoft", "DynamicQuantizeMatMul") => {
             // the logits of a cached decoder: only the last rows the caller asked for (see onnx::LOGITS_LAST_ROWS)

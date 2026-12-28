@@ -9,6 +9,7 @@ pub mod par;
 pub mod pool;
 pub mod contrib;
 pub mod fuse;
+pub mod chain;
 pub mod quant;
 pub mod qgemm_neon;
 pub mod lstm;

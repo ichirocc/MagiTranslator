@@ -465,6 +465,70 @@ fn fuse_silu(g: &mut Graph) -> bool {
     false
 }
 
+/// Operators whose output is a float tensor: a Mul / Add on it starts a float chain (ONNX gives both sides one type)
+const FLOAT_OUT: &[&str] = &["DynamicQuantizeMatMul", "MatMulIntegerToFloat", "QuickGelu", "LayerNormalization", "SkipLayerNormalization",
+    "MatMul", "FusedMatMul", "Softmax", "Conv", "Sigmoid", "Tanh", "ElementwiseChain"];
+
+/// One step of a chain on value `cur`: (code, operand inputs, Expand node absorbed), or None when `n` does not continue it
+fn chain_step(g: &Graph, ix: &Index, n: &Node, cur: &str) -> Option<(i64, Vec<String>, Option<usize>)> {
+    use super::chain::*;
+    if !n.domain.is_empty() || !n.attrs.is_empty() || n.outputs.len() != 1 { return None; }
+    let code = match n.op_type.as_str() { "Mul" => MUL, "Add" => ADD, "Sub" => SUB, "Div" => DIV, "Relu" => RELU, _ => return None };
+    if code == RELU { return (n.inputs.len() == 1).then(|| (RELU, vec![], None)); }
+    if n.inputs.len() != 2 || n.inputs[0] == n.inputs[1] { return None; }
+    // Sub and Div only with the chain on the left
+    if (code == SUB || code == DIV) && n.inputs[0] != cur { return None; }
+    let o = other(n, cur)?;
+    // an operand made by Expand for this node alone: its data and target, broadcast in the pass
+    if let Some(&ei) = ix.prod.get(o) {
+        let e = &g.nodes[ei];
+        if e.op_type == "Expand" && e.domain.is_empty() && e.inputs.len() == 2 && ix.uses.get(o).copied() == Some(1) {
+            return Some((code + EXPANDED, e.inputs.clone(), Some(ei)));
+        }
+    }
+    Some((code, vec![o.to_string()], None))
+}
+
+/// A Cast to float, or a Mul / Add / Sub / Div / Relu on a float tensor, and the element-wise operators each the sole
+/// reader of the one before: one rt.ElementwiseChain node (at least two steps). The same arithmetic in the same order.
+fn fuse_elementwise_chain(g: &mut Graph) -> bool {
+    let ix = index(g);
+    for (si, s) in g.nodes.iter().enumerate() {
+        if !s.domain.is_empty() || s.outputs.len() != 1 { continue; }
+        let (_start, mut steps, mut ins, mut del, cast) = if s.op_type == "Cast" && s.inputs.len() == 1 && s.attr_i("to", 0) == 1
+            && ix.prod.get(&s.inputs[0]).is_some_and(|&p| matches!(g.nodes[p].op_type.as_str(), "ConvInteger" | "MatMulInteger")) {
+            // integers of a quantized product (int32)
+            (s.inputs[0].clone(), vec![], vec![s.inputs[0].clone()], vec![si], 1)
+        } else {
+            // the input made by a float operator, then this node as the first step
+            let Some(x) = s.inputs.iter().find(|i| ix.prod.get(*i).is_some_and(|&p| FLOAT_OUT.contains(&g.nodes[p].op_type.as_str()))) else { continue };
+            let Some((code, o, e)) = chain_step(g, &ix, s, x) else { continue };
+            let mut ins = vec![x.clone()];
+            ins.extend(o);
+            let mut del = vec![si];
+            del.extend(e);
+            (x.clone(), vec![code], ins, del, 0)
+        };
+        let mut cur = s.outputs[0].clone();
+        while let Some(ci) = sole_consumer(g, &ix, &cur) {
+            let Some((code, o, e)) = chain_step(g, &ix, &g.nodes[ci], &cur) else { break };
+            steps.push(code);
+            ins.extend(o);
+            del.push(ci);
+            del.extend(e);
+            cur = g.nodes[ci].outputs[0].clone();
+        }
+        if steps.len() + cast < 2 || (cast == 1 && steps.is_empty()) { continue; }
+        let mut attrs = vec![("steps", Attr::Ints(steps))];
+        if cast == 1 { attrs.push(("cast", Attr::Int(1))); }
+        let last = *del.iter().filter(|&&d| g.nodes[d].outputs[0] == cur).next().unwrap();
+        let n = node("ElementwiseChain", "rt", format!("{}/rt_chain", g.nodes[last].name), ins, vec![cur], attrs);
+        replace(g, &del, n);
+        return true;
+    }
+    false
+}
+
 /// magi.242: the rewrites of BASIC level and above that keep the arithmetic exactly
 pub fn basic(g: &mut Graph) {
     while fuse_silu(g) {}
@@ -473,6 +537,7 @@ pub fn basic(g: &mut Graph) {
     // a shared quantization whose products were all fused: nothing reads it any more
     let ix = index(g);
     g.nodes.retain(|n| !(n.op_type == "DynamicQuantizeLinear" && n.outputs.iter().all(|o| ix.uses.get(o).copied().unwrap_or(0) == 0)));
+    if std::env::var_os("RTRANSLATOR_NO_CHAIN").is_none() { while fuse_elementwise_chain(g) {} }
 }
 
 /// Applies the EXTENDED-level rewrites until none matches.
@@ -510,6 +575,65 @@ mod silu_tests {
         let run = |g: Graph| super::super::Session::new(Model { graph: g, opsets: HashMap::new() }, "t".into())
             .run(HashMap::from([("x".to_string(), Tensor::f32(vec![1, 50000], x.clone()))])).unwrap().remove(0);
         let (a, b) = (run(g), run(graph()));
+        assert!(a.as_f32().unwrap().iter().zip(b.as_f32().unwrap()).all(|(p, q)| p.to_bits() == q.to_bits()));
+    }
+}
+
+#[cfg(test)]
+mod chain_tests {
+    use super::super::model::{Attr, Graph, Model, Node};
+    use super::super::tensor::{Data, Tensor};
+    use std::collections::HashMap;
+
+    fn node(op: &str, ins: &[&str], outs: &[&str]) -> Node {
+        let v = |x: &[&str]| x.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        Node { name: outs[0].into(), op_type: op.into(), domain: String::new(), inputs: v(ins), outputs: v(outs), attrs: HashMap::new(), const_inputs: vec![] }
+    }
+
+    /// ConvInteger -> Cast -> Mul(scale) -> Add(bias per channel) -> Mul(Expand(mask)) -> Relu -> Sub -> Div: one
+    /// ElementwiseChain with the same bits; a value read twice ends the chain
+    #[test]
+    fn chain_fused_with_the_same_values() {
+        let (c, h, w) = (5usize, 7usize, 9usize);
+        let mut cast = node("Cast", &["q"], &["f"]);
+        cast.attrs.insert("to".into(), Attr::Int(1));
+        let graph = || Graph {
+            nodes: vec![
+                node("ConvInteger", &["xq", "wq"], &["q"]),
+                cast.clone(),
+                node("Mul", &["f", "s"], &["m"]),
+                node("Add", &["bias", "m"], &["a"]),
+                node("Expand", &["mask", "shp"], &["me"]),
+                node("Mul", &["a", "me"], &["am"]),
+                node("Relu", &["am"], &["r"]),
+                node("Sub", &["r", "s"], &["d"]),
+                node("Div", &["d", "s"], &["y"]),
+                node("Add", &["y", "y"], &["out"]),
+            ],
+            initializers: HashMap::new(),
+            inputs: vec!["xq".into(), "wq".into(), "s".into(), "bias".into(), "mask".into(), "shp".into()],
+            outputs: vec!["out".into()],
+        };
+        let mut g = graph();
+        super::basic(&mut g);
+        let ops: Vec<&str> = g.nodes.iter().map(|n| n.op_type.as_str()).collect();
+        assert_eq!(ops, ["ConvInteger", "ElementwiseChain", "Add"], "{ops:?}");
+        let mut seed = 3u32;
+        let mut rnd = move || { seed = seed.wrapping_mul(1103515245).wrapping_add(12345); (seed >> 9) as f32 / 4194304.0 - 1.0 };
+        let feeds = || {
+            let mut f = HashMap::new();
+            f.insert("xq".to_string(), Tensor { shape: vec![1, 1, h + 2, w + 2], data: Data::U8((0..(h + 2) * (w + 2)).map(|i| (i * 37 % 251) as u8).collect()) });
+            f.insert("wq".to_string(), Tensor { shape: vec![c, 1, 3, 3], data: Data::U8((0..c * 9).map(|i| (i * 53 % 241) as u8).collect()) });
+            f
+        };
+        let mut f1 = feeds();
+        f1.insert("s".into(), Tensor::f32(vec![], vec![0.0371]));
+        f1.insert("bias".into(), Tensor::f32(vec![1, c, 1, 1], (0..c).map(|_| rnd()).collect()));
+        f1.insert("mask".into(), Tensor::f32(vec![1, 1, h, w], (0..h * w).map(|i| (i % 3 != 0) as u8 as f32).collect()));
+        f1.insert("shp".into(), Tensor { shape: vec![4], data: Data::I64(vec![1, c as i64, h as i64, w as i64]) });
+        let run = |g: Graph| super::super::Session::new(Model { graph: g, opsets: HashMap::new() }, "t".into()).run(f1.clone()).unwrap().remove(0);
+        let (a, b) = (run(g), run(graph()));
+        assert_eq!(a.shape, b.shape);
         assert!(a.as_f32().unwrap().iter().zip(b.as_f32().unwrap()).all(|(p, q)| p.to_bits() == q.to_bits()));
     }
 }
