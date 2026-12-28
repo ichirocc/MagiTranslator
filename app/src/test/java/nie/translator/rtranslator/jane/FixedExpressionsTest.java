@@ -886,7 +886,6 @@ public class FixedExpressionsTest {
             eq(hints(p[0], p[1], p[2]), p[3], "emergency hint " + p[2]);
     }
 
-    /** Gone missing, sorry, sick or displeased (public model, 2026-12-29) */
     /** An emergency told with nobody named is not about the one who speaks (public model, 2026-12-29). */
     private static void emergencyOfAnother() {
         for (String[] p : new String[][]{
@@ -918,6 +917,7 @@ public class FixedExpressionsTest {
         }
     }
 
+    /** Gone missing, sorry, sick or displeased (public model, 2026-12-29) */
     private static void missingSorrySick() {
         for (String[] p : new String[][]{
                 {"おじいさんがいなくなりました。", "おじいさんが行方不明になりました。"},
