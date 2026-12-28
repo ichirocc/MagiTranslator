@@ -217,6 +217,7 @@ public class Global extends Application {
         ThemeManager.restore(this);  //this will apply the night mode chose in the settings
         getMicSensitivity();
         createNotificationChannel();
+        nie.translator.rtranslator.tools.AppUpdater.init(this);
         SharedPreferences sharedPreferences = getSharedPreferences("default", Context.MODE_PRIVATE);
         removeTatoeba(sharedPreferences);   //magi.436: Tatoeba removed; its old files and download state go once
         removeOldDownload(sharedPreferences, "parakeetNeV1Removed", "Parakeet_ne_v1.zip");

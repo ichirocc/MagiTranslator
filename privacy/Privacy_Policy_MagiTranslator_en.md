@@ -63,7 +63,8 @@ They handle it under their own privacy policies. The operator does not receive i
 
 The App also connects to GitHub in the cases below. What is sent is again the IP address and similar information; conversations and photos are not sent.
 
-- When "Check for a newer version" is tapped in the settings (the App never checks by itself)
+- When it looks for and installs a newer version (once a day on an unmetered network such as Wi-Fi, if the setting "Update by itself" is on. It is on by default and can be turned off in the settings, in the row with the version)
+- When "Check for a newer version" is tapped in the settings
 - When the user enters a GitHub address to load a dictionary or a similar file
 
 ### 5.2 Reading aloud
@@ -80,7 +81,8 @@ The log (and the text of conversations, if that setting is on) is handed to an a
 |---|---|
 | Microphone | Speech recognition |
 | Notifications | Showing that a download or the voice mode is running |
-| Internet | Downloading models, loading dictionaries and similar files, checking for a newer version |
+| Internet | Downloading models, loading dictionaries and similar files, checking for and downloading a newer version |
+| Installing apps | Installing a newer version of the App itself (never another app) |
 
 To offer corrections of misread characters, a copy of the photo may be held in the App's memory for a short time (it is not left in a file and is not sent outside the device). The corrections are looked for by Gemini Nano on the device.
 
