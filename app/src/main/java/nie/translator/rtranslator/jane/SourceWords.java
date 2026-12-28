@@ -33,6 +33,8 @@ final class SourceWords {
     /** the same with nobody named before it either: 田中さんが転びました。頭から血が出ています is about 田中さん; 看護師さん、すぐ来てください calls one */
     private static final String NOBODY_YET = NOBODY + "(?<!(?:(?<!看護師|看護婦|介護士|職員|ヘルパー|皆|みな)さん|さま|様|くん|君|ちゃん|私|わたし|僕|俺|自分)[^\\n]{1,60})";
     private static final String TOLD_ME = "(?![^。！!？?]{0,24}と(?:言わ|いわ)れ)";
+    /** what one is told or how one is treated, nothing eaten, drunk or taken in between */
+    private static final String UNPLEASANT = "(?<=(?:言い方|言われ方|態度|話を聞|メール|視線|目つき|考え方))([^。！!？?食飲吐胃薬酔揺熱痛]{0,14}?)気持ちが?悪い";
     private static final String DOSE = "(?:[0-9０-９.．]{1,5}|[一二三四五六七八九十半]{1,3})(?:錠|粒|包|カプセル|滴|単位|ミリグラム|ミリリットル|ミリ|mg|ml|mL|㎎|㎖|cc|シーシー)";
     private static final Object[][] JA = {
             // 夕食後は禁食にしてください: "do not eat", said to the one who hears it; 禁食にして、水だけ飲ませて came out as "let them eat" in Vietnamese
@@ -53,6 +55,22 @@ final class SourceWords {
             {Patterns.of(NOBODY_YET + "(?=(?:のど|喉)に、?[^。、！!？?]{1,8}が(?:(?:詰まって|つまって)い(?:ます|る)|(?:詰まり|つまり)ました))" + TOLD_ME), "利用者さんの"},
             {Patterns.of(NOBODY_YET + "(?=(?:意識|反応)があるか(?:どうか)?、?(?:を)?(?:確認|確かめ|見て|みて|調べ))"), "利用者さんに"},
             {Patterns.of(NOBODY_YET + "(?=(?:息|呼吸)を?してい?るか(?:どうか)?、?(?:を)?(?:確認|確かめ|見て|みて|調べ))"), "利用者さんが"},
+            // The words of care records (public model, 2026-12-29). 開口が見られなくなり: "breathed no more" (Vietnamese), "no chance of opening" (Nepali)
+            {Patterns.of(NOBODY_YET + "(途中から|途中で)?、?(?:開口|口の開き)が(?:見|み)られなく(?=な(?:り|っ))"), "利用者さんが$1口を開けてくれなく"},
+            {Patterns.of(NOBODY_YET + "(?:開口が(?:見|み)られ|口を開け)(?=ません|な(?:い|かった)(?:です)?(?=[。！!]|$))"), "利用者さんは口を開け"},
+            {Patterns.of(NOBODY_YET + "左記の量を、?飲まれ(?:ました|た)"), "利用者さんは、左に書いた量を飲みました"},
+            {Patterns.of(NOBODY_YET + "左記の量を、?(?:食べられ|召し上がられ?|召し上がり)(?:ました|た)"), "利用者さんは、左に書いた量を食べました"},
+            {Patterns.of("左記の(?=量|とおり|通り|時間|内容)"), "左に書いた"},
+            {Patterns.of(NOBODY_YET + "(食べた物|食べたもの|食べ物|お茶|水|ご飯|おかず|薬)を、?口から(?:出され|吐き出され|出してしまわれ|出し)(?:ました|た(?=[。！!]|$))"), "利用者さんが、$1を口から吐き出しました"},
+            {Patterns.of(NOBODY_YET + "(食べた物|食べたもの|食べ物|お茶|水|ご飯|おかず|薬)を、?口から出してしま(?=った|い|う)"), "利用者さんが、$1を口から吐き出してしま"},
+            {Patterns.of(NOBODY_YET + "(?:口に入れた)?(副菜|主菜|おかず|ご飯|食べ物)を、?手で(?:出され|取り出され)(?:ました|た(?=[。！!]|$))"), "利用者さんは、口に入れた$1を手で口から出しました"},
+            {Patterns.of(NOBODY_YET + "(?:口に入れた)?(副菜|主菜|おかず|ご飯|食べ物)を、?手で出してしま(?=った|い|う)"), "利用者さんは、口に入れた$1を手で口から出してしま"},
+            // 入眠中です: "I am sleeping" (Vietnamese)
+            {Patterns.of(NOBODY_YET + "(?=(?:[0-9０-９]{1,2}時(?:[0-9０-９]{1,2}分|半)?(?:に|頃に?|ごろに?)、?)?(?:まだ)?入眠(?:中|され|し(?:まし|てい|た)))"), "利用者さんは"},
+            // 先生に確認してから薬を飲ませてください: "let the doctor give it" (Vietnamese)
+            {Patterns.of("(?<=(?:先生|医師|看護師さん|看護師|薬剤師さん|薬剤師)に(?:聞いて|確認して|相談して)から)、?(?=お?薬を(?:飲ませ|あげ))"), "、利用者さんに"},
+            // 先生、すぐ来てください: a teacher (शिक्षक) in Nepali before a second sentence
+            {Patterns.of(NOBODY + "(?:先生|せんせい)、(?=(?:すぐ|至急|早く|急いで|大変|助けて))"), "ドクター、"},
             // 禁食にしないでください: "do not fast" in Vietnamese, said to the one who hears it (public model, 2026-12-29)
             {Patterns.of("(さん|さま|様|くん|君|ちゃん)[をは]、?(?:禁食|絶食)にしないで(?=ください|下さい|ね|[。！!]|$)"), "$1に、いつもどおり食事を出して"},
             {Patterns.of(NOBODY + "(?:禁食|絶食)にしないで(?=ください|下さい|ね|[。！!]|$)"), "利用者さんに、いつもどおり食事を出して"},
@@ -244,6 +262,19 @@ final class SourceWords {
             // 呼んでも目を開けない: "called by telephone" (Vietnamese)
             {Patterns.of(NOBODY + "(?:呼んでも|呼びかけても|声をかけても)、?(?=目を(?:開け|あけ|覚まさ)|起き)"), "利用者さんに声をかけても"},
             {Patterns.of(NOBODY + "(?:呼んでも|呼びかけても|声をかけても)、?(?=返事|反応)"), "利用者さんは、声をかけても"},
+            // おじいさんがいなくなりました: "has died" (Vietnamese), "went" (Nepali): missing (public model, 2026-12-29). Not of one who left the work or is mourned
+            {Patterns.of("(?<=(?:(?<!お母|お父|母|父|奥|旦那|嫁|婿)さん|さま|様|くん|君|ちゃん|子ども|子供|こども|入居者|利用者|患者)[がも])([^。、！!？?はがを]{0,10})いなくな(?=り(?:ました|、)|って(?:しまい|しまった|い(?:ます|ました|る|た)|、)|った(?!ら))"
+                    + "(?![^。！!？?]{0,24}(?:寂し|さびし|さみし|悲し|年|辞め|退職|人手|忙し|困|仕事|助か))"), "$1行方不明にな"},
+            {Patterns.of("(?<=[がも])([^。、！!？?はがを]{0,10})いなくな(?=(?:り|って|った(?!ら))[^。！!？?]{0,20}(?:探|捜|さが)[しすせ])"), "$1行方不明にな"},
+            // 申し訳ないなと思いました: "I felt sad", "I felt love" (Nepali)
+            {Patterns.of("申し訳(?:が)?(?:ない(?:な[ぁあー]*)?と|なく)(?=(?:思|おも)(?:っ|い|う))"), "謝りたいと"},
+            {Patterns.of("申し訳(?:の)?ないことをし(?=ました|た|て)"), "迷惑をかけることをし"},
+            // お気持ちが悪いですか: "do I find you unpleasant" (Vietnamese); 気持ち悪そう: "looks disgusting" (Nepali)
+            {Patterns.of(NOBODY + "お?気持ち(?:が|は)?悪い(?:です|んです)か"), "吐き気がありますか"},
+            {Patterns.of(NOBODY + "お?気持ちが?悪そう(?:にし(?:て|てい)ます|です)(?!か)"), "利用者さんは吐き気がありそうです"},
+            {Patterns.of("お?気持ちが?悪そう(?:にし(?:て|てい)ます|です)(?!か)"), "吐き気がありそうです"},
+            // あの人の態度は気持ちが悪いです: unpleasant, not to be sick (Nepali)
+            {Patterns.of(UNPLEASANT + "(?=です)"), "$1不快"}, {Patterns.of(UNPLEASANT + "(?=と|[。！!]|$)"), "$1不快だ"}, {Patterns.of(UNPLEASANT + "(?=ので|のに)"), "$1不快な"},
             // けいれんしました: "I" (Vietnamese), "mental weakness" (Nepali)
             {Patterns.of("(?<=けいれん|痙攣)(?:を)?し(?=[たてま]|そう|な[いか]|やす)"), "を起こし"}, {Patterns.of("(?<=けいれん|痙攣)(?:を)?する"), "を起こす"},
             {Patterns.of("あお(?:む|向)け(?=[のにでだはが、。！？!?]|$)"), "仰向け"},   // "on his back, pulled over him" (Nepali)
