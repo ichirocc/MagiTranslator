@@ -2173,6 +2173,7 @@ public class Recognizer extends NeuralNetworkApi {
         android.util.Log.i("metrics", "asr engine=parakeet lang=ja overlap=" + (overlap ? 1 : 0) + " audio_ms=" + audioMs + " ms=" + ms + " rtf="
                 + (audioMs == 0 ? 0 : Math.round(ms * 100.0 / audioMs) / 100.0) + " enc_ms=" + r.encMs + " dec_ms=" + r.decMs
                 + " frames=" + r.frames + " tokens=" + r.tokens);
+        nie.translator.rtranslator.tools.AsrDeviceLog.log(global, "parakeet_ja", r.encMs, ms, audioMs);
         android.util.Log.i("metrics", nie.translator.rtranslator.voice_translation.neural_networks.translation.SpeedVsNano.asr("ja", "parakeet", ms, audioMs));   //magi.320
         AbCompare.asr(global, data.data, text, ms, true);   //magi.320: A/B, Gemini on the same audio (log only)
         if (data.gen != generation.get()) {
@@ -2302,6 +2303,7 @@ public class Recognizer extends NeuralNetworkApi {
         android.util.Log.i("metrics", "asr engine=parakeet_ne lang=ne audio_ms=" + audioMs + " ms=" + ms + " rtf="
                 + (audioMs == 0 ? 0 : Math.round(ms * 100.0 / audioMs) / 100.0) + " enc_ms=" + r.encMs + " dec_ms=" + r.decMs
                 + " frames=" + r.frames + " tokens=" + r.tokens);
+        nie.translator.rtranslator.tools.AsrDeviceLog.log(global, "parakeet_ne", r.encMs, ms, audioMs);
         return r;
     }
 
@@ -2416,6 +2418,7 @@ public class Recognizer extends NeuralNetworkApi {
         android.util.Log.i("score", "score: " + r.score);
         android.util.Log.i("metrics", "asr engine=vietasr lang=vi audio_ms=" + audioMs + " ms=" + ms + " rtf="
                 + (audioMs == 0 ? 0 : Math.round(ms * 100.0 / audioMs) / 100.0) + " enc_ms=" + r.encMs + " dec_ms=" + r.decMs + " tokens=" + r.tokens);
+        nie.translator.rtranslator.tools.AsrDeviceLog.log(global, "vietasr", r.encMs, ms, audioMs);
         return r;
     }
 
@@ -2918,6 +2921,7 @@ public class Recognizer extends NeuralNetworkApi {
         String p = r.text;
         android.util.Log.i("metrics", "asr engine=parakeet lang=ja dual=1 audio_ms=" + audioMs + " ms=" + ms + " rtf="
                 + (audioMs == 0 ? 0 : Math.round(ms * 100.0 / audioMs) / 100.0) + " enc_ms=" + r.encMs + " dec_ms=" + r.decMs + " tokens=" + r.tokens);
+        nie.translator.rtranslator.tools.AsrDeviceLog.log(global, "parakeet_ja_dual", r.encMs, ms, audioMs);
         android.util.Log.i("asr_model_diff", "dual audio_ms=" + audioMs + " parakeet_ms=" + ms + " diff=" + ParakeetJa.difference(w, p)
                 + " p_score=" + Math.round(r.score * 100) / 100.0
                 + " | whisper: " + nie.translator.rtranslator.tools.PrivacyLog.text(w.isEmpty() ? "(none)" : w)

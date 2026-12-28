@@ -178,7 +178,7 @@ impl Zipformer {
     /// the encoder output [frames][d] flat, and d
     pub fn encode(&self, feats: Vec<f32>, frames: usize) -> Result<(Vec<f32>, usize), String> {
         let inp = HashMap::from([("x".to_string(), Tensor::f32(vec![1, frames, BINS], feats)), ("x_lens".to_string(), Tensor::i64(vec![1], vec![frames as i64]))]);
-        let e = self.encoder.run_outputs(inp)?.remove("encoder_out").ok_or("encoder_out missing")?;
+        let e = crate::onnx::pool::while_hearing(|| self.encoder.run_outputs(inp))?.remove("encoder_out").ok_or("encoder_out missing")?;
         let d = *e.shape.last().ok_or("encoder_out has no shape")?;
         match e.data { Data::F32(v) => Ok((v, d)), _ => Err("encoder_out is not float".into()) }
     }
