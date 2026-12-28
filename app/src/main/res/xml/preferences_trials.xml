@@ -44,6 +44,12 @@
             android:summary="@string/preference_description_tv_skip"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="coordinator"
+            android:defaultValue="false"
+            android:title="@string/preference_title_coordinator"
+            android:summary="@string/preference_description_coordinator"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="rustMic"
             android:defaultValue="false"
             android:title="@string/preference_title_rust_mic"

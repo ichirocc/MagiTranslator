@@ -415,6 +415,8 @@
     <string name="preference_title_mic_beamform">2つのマイクで声をねらう</string>
     <string name="preference_title_rust_mic">マイクを Rust で読む（試し）</string>
     <string name="preference_description_rust_mic">次の録音から、マイクを Android の AudioRecord ではなく Rust の AAudio で読みます。音の処理を Rust に移す最初の段です。音と区切り方は変わりません。「2 つのマイク」「テレビだけの音を訳さない」と一緒には使いません</string>
+    <string name="preference_title_coordinator">CPU を聞き取り優先で分ける（試し）</string>
+    <string name="preference_description_coordinator">聞き取りと翻訳が同時に動くとき、聞き取りに CPU のコアを多く回します。数人が続けて話すときのために、4 つまでの仕事で分け合います。結果の文は変わらず、かかる時間だけが変わります</string>
     <string name="preference_title_rust_text_compare">訳の前後の規則を Rust でも計算して比べる（試し）</string>
     <string name="preference_description_rust_text_compare">訳の前後の規則（数字・言い換え・つづりなど）と、聞き違い・名前の直しを Java と Rust の両方で計算し、違ったら記録に規則の名前だけを残します。使う結果は Java のままです。文は記録しません</string>
     <string name="preference_title_rust_text">訳の前後の規則を Rust で計算する（試し）</string>

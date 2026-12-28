@@ -12,12 +12,16 @@ fn main() {
     let tokens: usize = a.get(2).map_or(20, |s| s.parse().unwrap());
     let layers = 12;
     rtranslator_native::onnx::pool::set_split(std::env::var_os("SPLIT").is_some());   // SPLIT=1: two lanes + budget
+    rtranslator_native::onnx::pool::set_adaptive_share(std::env::var_os("ADAPTIVE").is_some());
+    rtranslator_native::onnx::pool::set_hearing_first(std::env::var_os("HEARING_FIRST").is_some());
     let t = std::time::Instant::now(); decoder(nth, tokens); let da = t.elapsed().as_secs_f64();
     let t = std::time::Instant::now(); encoder(nth, layers); let ea = t.elapsed().as_secs_f64();
     let t = std::time::Instant::now();
     let (dt, et) = std::thread::scope(|s| {
-        let d = s.spawn(|| { let t = std::time::Instant::now(); decoder(nth, tokens); t.elapsed().as_secs_f64() });
+        let d = s.spawn(|| { let t = std::time::Instant::now(); rtranslator_native::onnx::pool::working_on(rtranslator_native::onnx::pool::Work::Translation, || decoder(nth, tokens)); t.elapsed().as_secs_f64() });
         let e = s.spawn(|| { let t = std::time::Instant::now(); encoder(nth, layers); t.elapsed().as_secs_f64() });
+        // THIRD=1: an overlap heard again at the same time
+        if std::env::var_os("THIRD").is_some() { s.spawn(|| rtranslator_native::onnx::pool::working_on(rtranslator_native::onnx::pool::Work::Rehearing, || encoder(nth, 2 * layers))); }
         (d.join().unwrap(), e.join().unwrap())
     });
     let both = t.elapsed().as_secs_f64();
