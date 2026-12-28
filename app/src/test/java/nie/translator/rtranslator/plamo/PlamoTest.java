@@ -223,6 +223,25 @@ public class PlamoTest {
         int n0 = warm.prompts.size();
         tw.warmUp();
         check(warm.prompts.size() == n0, "nothing left to warm up");
+        // device magi.581: sentences that skip the conversation as busy, one after another: the direction is no
+        // longer warmed (nothing would use it) until a translation uses the conversation again
+        check(tw.warmSkips() == null, "every translation used the conversation: all warmed");
+        int[] busyCalls = new int[4];
+        for (int i = 0; i < 3; i++) {
+            warm.outputs.add("व्यस्त " + (i + 1) + "।");
+            tw.noHistoryNext();
+            tw.translate("忙しい文" + (i + 1) + "です。", "ja", "ne");
+            int n = warm.prompts.size();
+            tw.warmUp();
+            busyCalls[i] = warm.prompts.size() - n;
+        }
+        check(busyCalls[0] == 1 && busyCalls[1] == 0 && busyCalls[2] == 0, "after 2 translations without the conversation its warm-up stops: " + java.util.Arrays.toString(busyCalls));
+        check("ja-ne unused=3".equals(tw.warmSkips()), "the log names the direction and the count: " + tw.warmSkips());
+        warm.outputs.add("फेरि।");
+        tw.translate("また使います。", "ja", "ne");
+        int nb = warm.prompts.size();
+        tw.warmUp();
+        check(warm.prompts.size() > nb && tw.warmSkips() == null, "one translation with the conversation: warmed again, the turns missed too (" + (warm.prompts.size() - nb) + " steps)");
         tw.clearConversation();
 
         // ---- model files and license ----

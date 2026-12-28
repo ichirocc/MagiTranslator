@@ -255,7 +255,7 @@ public final class PlamoTranslator {
     public void setDraftListener(java.util.function.Consumer<String> listener) { draftListener = listener; }
 
     /** Forgets the conversation (new conversation, language change). */
-    public synchronized void clearConversation() { turns.clear(); lastQuestionJa = null; usedJaNe = false; usedNeJa = false; cachedTurnsJaNe = 0; cachedTurnsNeJa = 0; conversation++; }
+    public synchronized void clearConversation() { turns.clear(); lastQuestionJa = null; usedJaNe = false; usedNeJa = false; unusedJaNe = 0; unusedNeJa = 0; cachedTurnsJaNe = 0; cachedTurnsNeJa = 0; conversation++; }
 
     /** changed by clearConversation(); the value when the running translation started (they run one at a time) */
     private long conversation = 0;
@@ -291,6 +291,7 @@ public final class PlamoTranslator {
         noExamplesNext = false;
         lastTurnOnly = skipConversation && lastTurnNext;
         lastTurnNext = false;
+        noteHistoryUse("ja".equals(src), skipConversation);
         if ("ja".equals(src) && "ne".equals(tgt)) return jaToNe(text);
         if ("ne".equals(src) && "ja".equals(tgt)) return neToJa(text);
         throw new IllegalArgumentException("PLaMo path is for ja <-> ne only: " + src + " -> " + tgt);
@@ -1127,6 +1128,29 @@ public final class PlamoTranslator {
      */
     public void warmUp() throws Exception { warmUp(() -> false); }
 
+    /** device log magi.581 (12-28, a talk of long sentences): 37 of 48 translations skipped the conversation as busy
+     *  (retry slot) while each warm-up still read it into the direction's slot, 1.0-1.6 s that nothing used and that
+     *  ran beside the recognition. After this many translations in a row without the conversation, a direction is
+     *  not warmed until one uses it again. */
+    static final int UNUSED_BEFORE_NO_WARM = 2;
+    private volatile int unusedJaNe, unusedNeJa;
+
+    private void noteHistoryUse(boolean fromJa, boolean skipped) {
+        if (fromJa) unusedJaNe = skipped ? unusedJaNe + 1 : 0; else unusedNeJa = skipped ? unusedNeJa + 1 : 0;
+    }
+
+    private boolean warmsJaNe() { return usedJaNe && !nanoHandlesJaNe && unusedJaNe < UNUSED_BEFORE_NO_WARM; }
+    private boolean warmsNeJa() { return usedNeJa && unusedNeJa < UNUSED_BEFORE_NO_WARM; }
+
+    /** for the log: the directions the next warm-up leaves out and their count of translations without the
+     *  conversation (numbers only), null when none */
+    public String warmSkips() {
+        int a = unusedJaNe, b = unusedNeJa;
+        boolean ja = usedJaNe && !nanoHandlesJaNe && a >= UNUSED_BEFORE_NO_WARM, ne = usedNeJa && b >= UNUSED_BEFORE_NO_WARM;
+        if (!ja && !ne) return null;
+        return (ja ? "ja-ne unused=" + a : "") + (ja && ne ? " " : "") + (ne ? "ne-ja unused=" + b : "");
+    }
+
     /**
      * Reads the fixed start of the ja->ne prompt (no history): pages the weights in and builds the cache's first
      * tokens, so the first translation after the app starts does not pay for a cold model (device magi.86: 5.4 s,
@@ -1146,20 +1170,20 @@ public final class PlamoTranslator {
         synchronized (this) { ja = history("ja"); ne = history("ne"); }   //magi.212: one snapshot (a turn added between made ne shorter: subList threw)
         if (historyTurns == 0 || ja.isEmpty()) return;
         if (readAhead) {
-            if (usedJaNe && !nanoHandlesJaNe && !stop.getAsBoolean()
+            if (warmsJaNe() && !stop.getAsBoolean()
                     && !model.readAhead(SLOT_JA_NE, PlamoPrompt.prefix("ja", "ne", ja), stop)) readAhead = false;   //not this library: as before
-            if (readAhead && usedNeJa && !stop.getAsBoolean()) model.readAhead(SLOT_NE_JA, PlamoPrompt.prefix("ne", "ja", ne), stop);
+            if (readAhead && warmsNeJa() && !stop.getAsBoolean()) model.readAhead(SLOT_NE_JA, PlamoPrompt.prefix("ne", "ja", ne), stop);
             if (readAhead) return;
         }
         // each slot from the first turn its cache does not hold yet (a one-token step cuts the cache back to its
         // prompt, so stepping again from the first turn read the whole history every time)
         for (int k = 1; k <= ja.size(); k++) {
-            if (usedJaNe && !nanoHandlesJaNe && k > cachedTurnsJaNe) {
+            if (warmsJaNe() && k > cachedTurnsJaNe) {
                 if (stop.getAsBoolean()) return;
                 model.complete(SLOT_JA_NE, PlamoPrompt.prefix("ja", "ne", ja.subList(0, k)), 1, PlamoPrompt.STOPS);
                 cachedTurnsJaNe = k;
             }
-            if (usedNeJa && k > cachedTurnsNeJa) {
+            if (warmsNeJa() && k > cachedTurnsNeJa) {
                 if (stop.getAsBoolean()) return;
                 model.complete(SLOT_NE_JA, PlamoPrompt.prefix("ne", "ja", ne.subList(0, k)), 1, PlamoPrompt.STOPS);
                 cachedTurnsNeJa = k;
