@@ -57,6 +57,8 @@ pub struct Output {
     /// after the transducer's last written frame (the whole CTC text when the transducer wrote nothing)
     pub ctc_text: Option<String>,
     pub ctc_tail: String,
+    /// the frames of the transducer's last piece and of the first piece of `ctc_tail`; None without a tail
+    pub tail_at: Option<(usize, usize)>,
     /// the terms put right by their sound, and the time it took to look for them
     pub fixes: Vec<crate::sound_repair::Fix>,
     pub fix_ms: f64,
@@ -370,16 +372,17 @@ impl Parakeet {
             fix_ms = begun.elapsed().as_secs_f64() * 1e3;
         }
         if let (Some(h), Some(lp)) = (hw.as_deref(), lp.as_ref()) { if h.names() > 0 { (text, spotted) = self.spot(lp, len, h, text); } }
-        let (ctc_text, ctc_tail) = match lp.as_ref() {
+        let (ctc_text, ctc_tail, tail_at) = match lp.as_ref() {
             Some(lp) if CTC_CHECK.load(std::sync::atomic::Ordering::Relaxed) => {
-                let (all, tail) = self.ctc_greedy(lp, len, written.last().map(|w| w.1));
-                (Some(all), tail)
+                let last = written.last().map(|w| w.1);
+                let (all, tail, at) = self.ctc_greedy(lp, len, last);
+                (Some(all), tail, last.zip(at))
             }
-            _ => (None, String::new()),
+            _ => (None, String::new(), None),
         };
         let t3 = std::time::Instant::now();
         let ms = |a: std::time::Instant, b: std::time::Instant| (b - a).as_millis() as u64;
-        Ok(Output { text, log_prob, feat_ms: 0, enc_ms: 0, dec_ms: ms(t2, t3), frames: len, tokens, pred_runs, joint_runs, spotted, ctc_text, ctc_tail, fixes, fix_ms, vietnamese })
+        Ok(Output { text, log_prob, feat_ms: 0, enc_ms: 0, dec_ms: ms(t2, t3), frames: len, tokens, pred_runs, joint_runs, spotted, ctc_text, ctc_tail, tail_at, fixes, fix_ms, vietnamese })
     }
 }
 
@@ -415,10 +418,12 @@ impl Parakeet {
         Some(lp)
     }
 
-    /// magi.365: the greedy CTC text of the whole part and of the frames after `last` (all of it when None)
-    fn ctc_greedy(&self, lp: &[f32], len: usize, last: Option<usize>) -> (String, String) {
+    /// magi.365: the greedy CTC text of the whole part and of the frames after `last` (all of it when None), and the
+    /// frame that tail begins at
+    fn ctc_greedy(&self, lp: &[f32], len: usize, last: Option<usize>) -> (String, String, Option<usize>) {
         let nv = self.ctc.as_ref().map(|c| c.1.len()).unwrap_or(0);
-        if nv == 0 || lp.len() < len * nv { return (String::new(), String::new()); }
+        if nv == 0 || lp.len() < len * nv { return (String::new(), String::new(), None); }
+        let mut at = None;
         let blank = nv - 1;
         let (mut all, mut tail) = (String::new(), String::new());
         let mut prev = blank;
@@ -429,12 +434,15 @@ impl Parakeet {
                 all.push_str(&self.vocab[b]);
                 // a piece the CTC head begins two frames or more after the transducer's last one: not a shifted copy
                 // of the transducer's last piece (the two heads place a piece up to a frame apart)
-                if last.is_none_or(|l| t > l + 1) { tail.push_str(&self.vocab[b]); }
+                if last.is_none_or(|l| t > l + 1) {
+                    tail.push_str(&self.vocab[b]);
+                    at = at.or(Some(t));
+                }
             }
             prev = b;
         }
         let clean = |s: String| s.replace('\u{2581}', " ").trim().to_string();
-        (clean(all), clean(tail))
+        (clean(all), clean(tail), at)
     }
 
     fn spot(&self, lp: &[f32], len: usize, hw: &Hotwords, text: String) -> (String, usize) {
