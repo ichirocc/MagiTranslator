@@ -54,7 +54,7 @@ import nie.translator.rtranslator.tools.CrashLog;
 /**
  * Settings, trial screen, "speech and picture models on the TPU" (12-28): the small models compiled for the Tensor
  * G5's TPU (speaker-change detector and speaker embedding with batch 1 and 4, picture reading's detection and
- * recognition, a speech encoder with random weights) run on the TPU and, as the same original file, on the CPU with
+ * recognition; the speech encoder compiles too but comes out at 3.4 GB, too large to hand out) run on the TPU and, as the same original file, on the CPU with
  * the same made-up input. Per model: time to open, time per run on each side, and how close the TPU's outputs are to
  * the CPU's (cosine, largest difference). The list of models, their inputs and checksums come from the release's
  * manifest.json. Files are kept until "delete".
@@ -83,8 +83,8 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
         Context c = fragment.requireContext();
         AlertDialog.Builder b = new AlertDialog.Builder(c)
                 .setTitle(R.string.preference_title_tpu_small_bench)
-                .setMessage("話者を見分けるモデル・写真を読むモデル・音声の encoder（乱数の重み）を、TPU と CPU の両方で同じ入力で動かし、"
-                        + "速さと出力の近さを比べます（数分）。初回は測るためのファイル（合わせて最大 約 2.7 GB）をダウンロードします。Wi-Fi で、画面を開いたままにしてください。"
+                .setMessage("話者を見分けるモデルと写真を読むモデルを、TPU と CPU の両方で同じ入力で動かし、"
+                        + "速さと出力の近さを比べます（1〜2 分）。初回は測るためのファイル（合わせて約 115 MB）をダウンロードします。画面を開いたままにしてください。"
                         + "ファイルは「消す」まで残ります。")
                 .setPositiveButton(R.string.speed_bench_start, (d, w) -> new TpuSmallBench(fragment).start())
                 .setNegativeButton(android.R.string.cancel, null);
