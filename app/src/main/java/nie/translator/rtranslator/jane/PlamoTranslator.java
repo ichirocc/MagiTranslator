@@ -374,6 +374,10 @@ public final class PlamoTranslator {
      * another one); a dictionary entry for the same kanji is kept instead.
      */
     static List<Glossary.Term> withSurnames(String ja, List<Glossary.Term> terms) {
+        return MagiTerms.pick("surnames", () -> withSurnamesJava(ja, terms), terms, ja);
+    }
+
+    private static List<Glossary.Term> withSurnamesJava(String ja, List<Glossary.Term> terms) {
         List<Glossary.Term> out = null;
         outer:
         for (String k : JapaneseSurnames.found(ja)) {
