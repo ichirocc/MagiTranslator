@@ -134,6 +134,8 @@ def pair_lines(ja, ne):
     yield f"app:dropped\t{ja}\t{ne}\tja"
     yield f"app:dropped\t{ne}\t{ja}\tne"
     yield f"app:alt_order\t{ne}\t{ne}"
+    yield f"app:over\t{ja}\tja"
+    yield f"app:over\t{ne}\tne"
     for person in ("ME", "YOU", "NOT_ME"):
         yield f"app:contradicts\t{person}\t{ne}"
         yield f"app:with_subject\t{person}\t{ja}"

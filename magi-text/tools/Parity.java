@@ -138,6 +138,7 @@ public final class Parity {
             case "dropped": return yes(PlamoTranslator.droppedSentence(f[0], f[1], f[2].equals("ja")));
             case "contradicts": return yes(JaPerson.contradicts(JaPerson.Person.valueOf(f[0]), f[1]));
             case "with_subject": return JaPerson.withSubject(f[1], JaPerson.Person.valueOf(f[0]));
+            case "over": return yes(SentenceEnd.complete(f[0], f[1]));
             case "alt_order": return yes(Alternatives.reordered(f[0], f[1]));
             case "check_ne": return checked(TranslationValidator.validateJaToNe(f[0], f[1], new ArrayList<>()));
             case "check_ja": return checked(TranslationValidator.validateNeToJa(f[0], f[1]));
