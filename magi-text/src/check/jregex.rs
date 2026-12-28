@@ -1,12 +1,14 @@
 //! java.util.regex patterns with the same meaning in Rust (port of MagiCheck's JRegex).
 //!
 //! The pattern strings are copied from the Java sources unchanged; only what
-//! differs is rewritten: Java's `\d`, `\s`, `\S`, `\D` are ASCII-only, and
-//! Java's `$` also matches before a final line break.
+//! differs is rewritten, as the app's Java runs on Android (ICU): `\d` is every
+//! script's digit and `\s` every Unicode space (desktop Java reads both as ASCII),
+//! and `$` also matches before a final line break.
 use fancy_regex::{Captures, Regex};
 use std::sync::Mutex;
 
-const SPACE: &str = r"\x20\t\n\x0B\x0C\r";
+/// Android's `\s`, \p{White_Space}
+const SPACE: &str = r"\t\n\x0B\x0C\r\x20\x{85}\x{A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}";
 
 /// The patterns that could not be read (none, says the test `every_pattern_compiles`).
 static REFUSED: Mutex<Vec<String>> = Mutex::new(Vec::new());
@@ -19,6 +21,25 @@ pub fn p(java: &str) -> Regex {
 
 pub fn read(java: &str) -> Result<Regex, String> {
     Regex::new(&convert(java)?).map_err(|e| e.to_string())
+}
+
+/// One character of Android's `\s` (SPACE)
+pub fn space(c: char) -> bool {
+    matches!(c, '\t'..='\r' | ' ' | '\u{85}' | '\u{A0}' | '\u{1680}' | '\u{2000}'..='\u{200A}')
+        || matches!(
+            c,
+            '\u{2028}' | '\u{2029}' | '\u{202F}' | '\u{205F}' | '\u{3000}'
+        )
+}
+
+/// Java's `s.split("\\s+")` on Android: a space at the start gives an empty first word (trim() leaves a
+/// no-break space), none at the end
+pub fn split_spaces(s: &str) -> Vec<&str> {
+    let mut w: Vec<&str> = s.split(space).filter(|w| !w.is_empty()).collect();
+    if s.is_empty() || s.starts_with(space) && !w.is_empty() {
+        w.insert(0, "");
+    }
+    w
 }
 
 fn never(java: &str, why: &str) -> Regex {
@@ -44,7 +65,7 @@ fn convert(java: &str) -> Result<String, String> {
         if c == '\\' {
             if let Some(n) = it.next() {
                 match n {
-                    'd' => sb.push_str(if in_class { "0-9" } else { "[0-9]" }),
+                    'd' => sb.push_str(r"\p{Nd}"),
                     's' => {
                         if in_class {
                             sb.push_str(SPACE)
@@ -58,7 +79,7 @@ fn convert(java: &str) -> Result<String, String> {
                         if in_class {
                             return Err("\\D in a class".to_string());
                         }
-                        sb.push_str("[^0-9]")
+                        sb.push_str(r"\P{Nd}")
                     }
                     'S' => {
                         if in_class {
