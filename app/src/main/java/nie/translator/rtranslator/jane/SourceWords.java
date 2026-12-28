@@ -242,6 +242,15 @@ final class SourceWords {
     private static final String GIVEN = "(?:दिएँ|दिएछु|दिएँछु|दिइयो|दिइएछ|दिएको|खुवाएँ|खुवाएछु|खानुभयो|खानुभएछ|खाएछ|खायो)";
     private static final String DUE = "(?:दिनु|खुवाउनु|खानु)पर्ने थियो, तर";
     private static final Object[][] NE = {
+            // Bans and conditions of the staff (public model, 2026-12-29). उठाउँदा दुख्यो भने रोक्नुहोस्: stop lifting; read as "stop the pain that lifting gives"
+            {Patterns.of(START + "भने,?\\s+(?=रोक्नु(?:होस्|होला|स्)" + END + ")"), "भने, त्यहीँ "},
+            // नर्सले भन्नुभन्दा अगाडि केही नखुवाउनुहोस्: give nothing before the nurse says so; read as "do not leave out", "do not inject"
+            {Patterns.of("(?<=ले\\s)भन्नु(?:भन्दा\\s+(?:अगाडि|अघि|पहिले)|\\s?(?:अघि|अगाडि))(?=\\s[^।.!?]{0,40}\\sन[^\\s।.!?]{1,14}नु(?:होस्|होला)" + END + ")"), "नभनेसम्म"},
+            {Patterns.of(START + "केही(?:\\s+पनि)?\\s+नखुवाउनु(?=(?:होस्|होला|स्)" + END + ")"), "केही पनि खान नदिनु"},
+            // यो औषधि अहिले दिएर हुन्छ?: may I give it; read as "is it being given", दिन मिल्छ as "can it be used", "may I have it"
+            {Patterns.of("(?<!\\p{L})(?<!(?:मलाई|हामीलाई)\\s)औषधि((?:\\s+(?!(?:मलाई|हामीलाई|के|कति|कहिले|कसरी|कहाँ|कुन|कसलाई|[^\\s।.!?,]+ेर)" + END + ")[^\\s।.!?,]+){0,2}\\s+)(?:दिएर|दिए|दिन)\\s+(?:हुन्छ|मिल्छ)(?:\\s+कि\\s+(?:हुँदैन|मिल्दैन))?(?=\\s*\\?)"), "औषधि$1खुवाउन मिल्छ"},
+            // हिँड्न सक्नुहुन्छ तर एक्लै होइन: not alone; read as "is not alone"
+            {Patterns.of("(?<=न\\sसक्नुहुन्छ),?\\s+तर\\s+एक्लै\\s+(?:होइन|हैन)" + END), ", तर एक्लै सक्नुहुन्न"},
             // Reports of the staff (public model, 2026-12-28). औषधि दिन बाँकी छ: still to be given; read as "the medicine has days left"
             {Patterns.of(THEIR_DOSE + "(?:दिन|खुवाउन)\\s+बाँकी\\s+छ" + END + "(?!\\s*\\?)"), "$1अझै दिएको छैन"},
             {Patterns.of(THEIR_DOSE + "खान\\s+बाँकी\\s+छ" + END + "(?!\\s*\\?)"), "$1अझै खानुभएको छैन"},
@@ -381,6 +390,18 @@ final class SourceWords {
     /** what one does not do, there being no reason or no means for it (magi.532) */
     private static final String NO_USE = "((?:ăn|uống|ngủ|nghỉ|nằm|tiêm|khám|đi)" + W + "(?: (?!(?:không|chưa|đâu|sao|đi|nhé|nha|với|ạ|thôi|rồi)" + W + ")[\\p{L}\\p{M}\\d]+){0,4})(?=(?: ạ)?" + CLOSE + ")";
     private static final Object[][] VI = {
+            // Khóa bánh xe xong mới đỡ bà dậy: lock the wheels first; read as "once they are unlocked", ăn xong mới cho uống thuốc as "before you finish"
+            // (public model, 2026-12-29)
+            {words(OPEN + "((?:ăn|uống|đo|khóa|khoá|gài|cài|rửa|thay|lau|tắm|kiểm tra|hỏi|bật|tắt|hạ|nâng|đeo|mang|đi|tiêm|chích|thử)(?: (?!xong|mới)\\p{L}+){0,5}) xong (?:rồi )?(?:thì )?mới (?:được )?(?=(?:cho|đỡ|đưa|dìu|bế|nâng|đẩy|tiêm|chích|đút|tắm|thay|di chuyển|chuyển)" + W + "(?![^.!?]* rồi\\s*(?:[.!?]|$)))"), "phải $1 xong rồi mới "},
+            // Coi chừng cho uống thuốc hai lần: take care not to; read as "take care when you take it twice"
+            {words("(?<!không )(?<!không được )" + B + "(?:cẩn thận|coi chừng)(?: là| kẻo)? (?=(?:cho (?:ông |bà |cụ )?(?:uống|ăn)|uống|tiêm|chích) [^.!?,]{0,24}(?:hai|2) lần" + W + ")"), "cẩn thận đừng "},
+            {words("(?<=cẩn thận đừng [^.!?,]{4,40}(?:hai|2) lần) (?:đó|đấy)" + W), ""},
+            // Tôi không biết ông đã uống thuốc hay chưa: told of him; read as あなたが
+            {words("(?<=" + B + "(?:tôi|em|cháu|con) không (?:biết|nhớ|rõ|chắc)(?: là)? )(ông|bà|cụ)(?= (?:đã )?[^.!?,]{2,40} (?:hay )?chưa\\s*(?:[.,]|$))"), "$1 ấy"},
+            // Hôm nay bà không tắm được vì đang sốt: cannot, today; read as 入れませんでした
+            {words(B + "không (?:tắm được|được tắm)(?= vì (?:đang|bị|còn) )"), "không thể tắm"},
+            // Ông đi được nhưng không được đi một mình: can walk; read as 行けます
+            {words("(?<=" + B + "(?:ông|bà|cụ)(?: ấy)? )đi được(?=,? nhưng [^.!?,]{0,30}một mình" + W + ")"), "đi lại được"},
             // Đáng lẽ cho 5 ml mà tôi cho 10 ml: the wrong dose was given; came out the other way round (10mlを入れるべきでした; public model, 2026-12-29)
             {words(OPEN + "(?:đáng lẽ|lẽ ra|đáng ra)(?: ra)? (?:(?:tôi|em|cháu|con) )?(?:chỉ )?(?:phải )?((?:chỉ )?(?:cho|tiêm|đưa|phát) (?!nhầm)[^.!?,]{1,40}?),? (?:mà|nhưng)(?: (?:tôi|em|cháu|con))?(?: (?:lỡ|đã|lại))* (?=(?:cho|tiêm|đưa|phát) )"), "phải $1 nhưng tôi đã "},
             // thuốc sáng, thuốc tối: the medicine of the morning, of the evening; read as "bright", "dark". Not thuốc sáng nay
