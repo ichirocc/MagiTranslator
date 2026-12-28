@@ -138,7 +138,7 @@ final class PhotoFit {
         List<String> lines = new ArrayList<>();
         if (text.indexOf(' ') < 0) return byPiece(pieces(text), "", lines, width, size, m, loose) ? lines : null;
         String cur = "";
-        for (String word : text.split(" +")) {
+        for (String word : words(text, width, size, m)) {
             if (word.isEmpty()) continue;
             String tried = cur.isEmpty() ? word : cur + " " + word;
             if (m.width(tried, size) <= width + 0.5f) {
@@ -154,6 +154,19 @@ final class PhotoFit {
         }
         if (!cur.isEmpty()) lines.add(cur);
         return lines;
+    }
+
+    /** The words of a text; a number and the word after it (38,5 độ, 10 viên, ५ चक्की) are one where they fit on a line. */
+    private static List<String> words(String text, float width, float size, Measure m) {
+        List<String> out = new ArrayList<>();
+        for (String word : text.split(" +")) {
+            if (word.isEmpty()) continue;
+            String last = out.isEmpty() ? "" : out.get(out.size() - 1);
+            if (!last.isEmpty() && last.indexOf(' ') < 0 && digit(last.codePointBefore(last.length())) && Character.isLetter(word.codePointAt(0))
+                    && m.width(last + " " + word, size) <= width + 0.5f) out.set(out.size() - 1, last + " " + word);
+            else out.add(word);
+        }
+        return out;
     }
 
     /** a closing mark or a small kana is not put at the start of a line */
