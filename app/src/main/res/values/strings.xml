@@ -465,8 +465,8 @@
     <string name="preference_title_mic_beamform">Aim two microphones at the voice</string>
     <string name="preference_title_rust_mic">Microphone read in Rust (trial)</string>
     <string name="preference_description_rust_mic">From the next recording the microphone is read by AAudio in Rust instead of Android\'s AudioRecord: the first step of moving the sound path into Rust. The sound and the way it is cut stay the same. Not with "Both microphones" or "Leave out the TV alone"</string>
-    <string name="preference_title_coordinator">Hearing first when the CPU is shared (trial)</string>
-    <string name="preference_description_coordinator">While speech recognition and translation run at once, recognition gets more of the CPU cores, and up to four jobs share them. The results stay the same; only the times change</string>
+    <string name="preference_title_coordinator">Hearing before everything else (trial)</string>
+    <string name="preference_description_coordinator">While speech is being recognised, the translation of the sentence before pauses (0.8 s at most) and the CPU goes to recognition. The results stay the same; only the times change</string>
     <string name="preference_title_rust_text_compare">Text rules also in Rust, compared (trial)</string>
     <string name="preference_description_rust_text_compare">The rules before and after translation (numbers, rewordings, spelling) run in Java and in Rust; a difference is logged by the rule\'s name only. The Java\'s result is used. No text is logged</string>
     <string name="preference_title_rust_text">Text rules in Rust (trial)</string>
