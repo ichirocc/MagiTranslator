@@ -16,7 +16,7 @@ jobs:
         run: cargo build --release --example plamo_speed
       - name: PLaMo tests on ARM
         working-directory: rtranslator-native
-        run: cargo test --release --lib plamo::
+        run: cargo test --release --lib "plamo::"
       - name: Model (public, pfnet/plamo-3-translate-0.8b-GGUF)
         run: curl -sSL -o /tmp/plamo.gguf https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF/resolve/main/plamo-3-translate-0.8b-Q4_K_M.gguf
       - name: Speed, new prompt GEMM against the old one
