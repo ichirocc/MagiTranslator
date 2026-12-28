@@ -52,6 +52,13 @@ fn answer(c: &[&str]) -> Option<String> {
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
+    // the dictionaries as the user changed them, written by Parity.java
+    for id in ["asr_care_fix", "hint_words"] {
+        if let Some(dir) = a.get(3) {
+            let text = std::fs::read_to_string(format!("{dir}/{id}.tsv")).expect("the dictionary");
+            assert!(magi_text::use_table(id, Some(&text)));
+        }
+    }
     let text = std::fs::read_to_string(&a[1]).expect("the lines");
     let lines: Vec<&str> = text.lines().filter(|l| !l.is_empty()).collect();
     let workers = std::thread::available_parallelism().map_or(1, |n| n.get());

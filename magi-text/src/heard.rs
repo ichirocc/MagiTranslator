@@ -5,6 +5,7 @@
 //! The same as the app's JaCareAsrFix and CareFrameFix (checked line by line: tools/parity.sh). The rules are
 //! the app's tables, written to rules/ by tools/sync_rules.sh: change them in app/src/main/resources/jane first.
 use crate::check::jregex::{self as j, p};
+use crate::in_use::InUse;
 use crate::rewrite::tables::lines;
 use fancy_regex::Regex;
 use std::collections::{HashMap, HashSet};
@@ -14,18 +15,25 @@ use std::sync::LazyLock;
 pub const EARLIER: usize = 3;
 
 struct Rules {
-    fix: Vec<(Regex, &'static str)>,
     /// what must be in the text or in the earlier ones, what is replaced, by what
     context: Vec<(Regex, Regex, &'static str)>,
     /// the same, but only the text itself is looked at
     grooming: Vec<(Regex, Regex, &'static str)>,
 }
 
-static RULES: LazyLock<Rules> = LazyLock::new(|| Rules {
-    fix: lines(include_str!("rules/asr_care_fix.tsv"))
+/// The care words by the words beside them; the user can change this table in the settings.
+pub(crate) static FIX: InUse<Vec<(Regex, String)>> =
+    InUse::new(|| read_fix(include_str!("rules/asr_care_fix.tsv")));
+
+pub(crate) fn read_fix(rows: &str) -> Vec<(Regex, String)> {
+    lines(rows)
         .filter_map(|l| l.split_once('\t'))
-        .map(|(from, to)| (p(from), to))
-        .collect(),
+        .filter(|(from, _)| !from.is_empty())
+        .map(|(from, to)| (p(from), to.to_string()))
+        .collect()
+}
+
+static RULES: LazyLock<Rules> = LazyLock::new(|| Rules {
     context: lines(include_str!("rules/asr_care_context.tsv"))
         .filter_map(|l| {
             let [when, from, to] = l.split('\t').collect::<Vec<_>>()[..] else {
@@ -107,7 +115,7 @@ pub fn remembered(text: &str) -> String {
 
 fn by_words(text: &str) -> String {
     let mut out = without_notes(text);
-    for (from, to) in &RULES.fix {
+    for (from, to) in FIX.get().iter() {
         out = j::replace_java(from, &out, to, 0);
     }
     out
@@ -209,7 +217,10 @@ mod tests {
     fn every_rule_is_read() {
         let r = &*RULES;
         let rows = |t: &'static str| lines(t).count();
-        assert_eq!(r.fix.len(), rows(include_str!("rules/asr_care_fix.tsv")));
+        assert_eq!(
+            FIX.get().len(),
+            rows(include_str!("rules/asr_care_fix.tsv"))
+        );
         assert_eq!(
             r.context.len(),
             rows(include_str!("rules/asr_care_context.tsv"))

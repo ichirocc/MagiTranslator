@@ -7,6 +7,7 @@ pub mod alternatives;
 pub mod check;
 pub mod glossary;
 pub mod heard;
+mod in_use;
 pub mod neg_request;
 pub mod phrases;
 pub mod post;
@@ -17,3 +18,5 @@ pub mod rewrite;
 pub mod script;
 pub mod text_util;
 pub mod word_table;
+
+pub use in_use::use_table;

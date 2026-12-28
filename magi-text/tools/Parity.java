@@ -61,7 +61,15 @@ public final class Parity {
 
     private static String orDash(String s) { return s == null ? "-" : s; }
 
+    /** in, out[, a files dir with user_dict/overlay, where to write the dictionaries with those changes in them] */
     public static void main(String[] a) throws Exception {
+        if (a.length > 3) {
+            DictOverlay.init(new java.io.File(a[2]));
+            for (DictOverlay.Dict d : new DictOverlay.Dict[]{DictOverlay.ASR_CARE_FIX, DictOverlay.HINT_WORDS})
+                try (java.io.BufferedReader r = new java.io.BufferedReader(DictOverlay.open(d.id, Parity.class.getResourceAsStream("/" + d.path)))) {
+                    Files.write(Paths.get(a[3], d.id + ".tsv"), r.lines().collect(java.util.stream.Collectors.toList()), StandardCharsets.UTF_8);
+                }
+        }
         List<String> out = java.util.Arrays.stream(new String(Files.readAllBytes(Paths.get(a[0])), StandardCharsets.UTF_8).split("\n")).parallel()
                 .filter(l -> !l.isEmpty()).map(l -> l + "\t" + run(l)).collect(java.util.stream.Collectors.toList());
         Files.write(Paths.get(a[1]), out, StandardCharsets.UTF_8);

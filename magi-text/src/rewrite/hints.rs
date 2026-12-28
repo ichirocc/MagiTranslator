@@ -4,6 +4,7 @@
 use super::{tables, verb_hint};
 use crate::check::jregex as j;
 use crate::glossary::Term;
+use crate::in_use::InUse;
 use fancy_regex::Regex;
 use std::collections::HashMap;
 use std::sync::{LazyLock, OnceLock};
@@ -165,17 +166,23 @@ pub fn skip(src: &str, tgt: &str, text: &str, mut terms: Vec<Term>) -> Vec<Term>
 
 // ---------------- HintWords ----------------
 
-struct Word {
+pub(crate) struct Word {
     key: String,
-    target: &'static str,
+    target: String,
     re: Lazy,
 }
 
-/// "ja>ne" ...: longest key first.
-static WORD_LISTS: LazyLock<HashMap<&'static str, Vec<Word>>> = LazyLock::new(|| {
-    let mut m: HashMap<&'static str, Vec<Word>> = HashMap::new();
-    for l in tables::lines(WORDS) {
-        let c: Vec<&'static str> = l.split('\t').collect();
+type WordLists = HashMap<&'static str, Vec<Word>>;
+
+/// "ja>ne" ...: longest key first. The user can change this table in the settings.
+pub(crate) static WORD_LISTS: InUse<WordLists> = InUse::new(|| read_words(WORDS));
+
+pub(crate) fn read_words(rows: &str) -> WordLists {
+    let mut m: WordLists = HashMap::new();
+    let mut at: HashMap<(&str, String), usize> = HashMap::new();
+    for l in tables::lines(rows) {
+        let l = j::nfc(l);
+        let c: Vec<&str> = l.split('\t').collect();
         if c.len() < 6 {
             continue;
         }
@@ -189,12 +196,20 @@ static WORD_LISTS: LazyLock<HashMap<&'static str, Vec<Word>>> = LazyLock::new(||
                 continue;
             }
             let lang = &way[..2];
-            for f in j::nfc(forms).split('|') {
-                m.entry(way).or_default().push(Word {
-                    key: key(lang, f),
-                    target,
-                    re: Lazy::new(word_pattern(lang, f)),
-                });
+            let list = m.entry(way).or_default();
+            for f in forms.split('|').filter(|f| !f.is_empty()) {
+                // a spelling stands once in the list; when a row the user added has it too, that row is used
+                match at.get(&(way, f.to_string())) {
+                    Some(&i) => list[i].target = target.to_string(),
+                    None => {
+                        at.insert((way, f.to_string()), list.len());
+                        list.push(Word {
+                            key: key(lang, f),
+                            target: target.to_string(),
+                            re: Lazy::new(word_pattern(lang, f)),
+                        });
+                    }
+                }
             }
         }
     }
@@ -202,7 +217,7 @@ static WORD_LISTS: LazyLock<HashMap<&'static str, Vec<Word>>> = LazyLock::new(||
         v.sort_by_key(|w| std::cmp::Reverse(w.key.chars().count()));
     }
     m
-});
+}
 
 /// What the cheap test compares: Vietnamese without case, ँ/ं as one.
 fn key(lang: &str, s: &str) -> String {
@@ -428,7 +443,8 @@ fn one_of_things(text: &str) -> bool {
 /// (車椅子) is not read again for a shorter word (椅子); a term inside a longer word of the
 /// table (体温 in 体温計) gives way to that word.
 pub fn everyday(src: &str, tgt: &str, text: &str, terms: Vec<Term>) -> Vec<Term> {
-    let Some(list) = WORD_LISTS.get(way(src, tgt).as_str()) else {
+    let lists = WORD_LISTS.get();
+    let Some(list) = lists.get(way(src, tgt).as_str()) else {
         return terms;
     };
     let nfc = j::nfc(text);
@@ -509,9 +525,9 @@ pub fn everyday(src: &str, tgt: &str, text: &str, terms: Vec<Term>) -> Vec<Term>
         if let Some((a, b)) = first {
             let source: String = t[a..b].iter().collect(); // as written
             let target = if tgt == "ne" {
-                verb_hint::fit(&nfc, &source, w.target)
+                verb_hint::fit(&nfc, &source, &w.target)
             } else {
-                w.target.to_string()
+                w.target.clone()
             };
             found.push((a, Term { source, target }));
         }
@@ -538,7 +554,7 @@ pub fn check_all() -> usize {
         }
         n += 1;
     }
-    for w in WORD_LISTS.values().flatten() {
+    for w in WORD_LISTS.get().values().flatten() {
         w.re.get();
         n += 1;
     }
