@@ -22,7 +22,10 @@ fn main() {
         if std::env::var_os("ENC_HASH").is_some() {
             let (mel, fr) = p.features(&pcm);
             let t = std::time::Instant::now();
+            // BOOST=clamp | hint: asks the system for a high clock while the encoder runs (boost.rs)
+            let boost = std::env::var("BOOST").ok().map(|w| rtranslator_native::boost::start(&w));
             let (enc, _, _) = p.encode(mel, fr).unwrap();
+            if let Some(b) = boost { println!("boost {}", b.stop()); }
             let h = enc.iter().fold(0xcbf29ce484222325u64, |h, v| (h ^ v.to_bits() as u64).wrapping_mul(0x100000001b3));
             println!("{s}s encoder {} ms hash {h:016x}", t.elapsed().as_millis());
             for (k, v) in rtranslator_native::onnx::profile_report().iter().take(std::env::var("RT_PROFILE_TOP").ok().and_then(|v| v.parse().ok()).unwrap_or(12)) { println!("  {k} {:.0} ms", v * 1000.0); }
