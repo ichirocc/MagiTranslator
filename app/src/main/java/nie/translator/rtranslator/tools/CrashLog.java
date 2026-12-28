@@ -93,6 +93,7 @@ public final class CrashLog {
         } else {
             sb.append("(記録なし)\n");
         }
+        sb.append(ExitReasons.recent(context));
         String speed = speedResults(context);
         if (!speed.isEmpty()) sb.append("\n=== 速さの測定（新しい順） ===\n").append(speed);
         sb.append("\n=== 最近のログ ===\n");

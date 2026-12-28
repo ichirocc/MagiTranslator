@@ -49,6 +49,10 @@ public final class CpuSplit {
         coordinate(context.getApplicationContext(), p.getBoolean(KEY_COORDINATOR, false));
         if (listener == null) {
             final Context app = context.getApplicationContext();
+            //the screen went dark: the kept memory goes back (onTrimMemory may not come while the microphone service runs)
+            app.registerReceiver(new android.content.BroadcastReceiver() {
+                @Override public void onReceive(Context c, android.content.Intent i) { trimMemory(); }
+            }, new android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF));
             listener = (prefs, key) -> {
                 if (KEY.equals(key)) apply(prefs.getBoolean(KEY, false));
                 else if (KEY_BUDGET.equals(key)) setBudget(prefs.getBoolean(KEY_BUDGET, false));

@@ -411,6 +411,7 @@ pub extern "system" fn Java_ai_onnxruntime_WhisperDecoder_nativeDecode<'l>(
 /// Settings: the trial of two worker lanes with the performance cores shared between them (onnx::pool).
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_tools_CpuSplit_nativeSet(_: JNIEnv, _: JClass, on: jni::sys::jboolean) {
+    crate::log::report_panics();   // the first call of the app's start
     crate::onnx::pool::set_split(on != 0);
 }
 
