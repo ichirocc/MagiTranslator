@@ -22,9 +22,16 @@ final class RustMic {
     /** AAudio's input presets */
     static final int GENERIC = 1, VOICE_RECOGNITION = 6, UNPROCESSED = 9;
 
-    private long handle;
+    /** UNPROCESSED is about 14 dB softer than VOICE_RECOGNITION (CDD): below the fixed gate floors (250, 60) even a
+     *  normal voice at 1 m never started a recording. +24 dB on the gate's 16-bit copy only (the voice-level thread,
+     *  12-28: 2 m 96-99%, 4 m 94-98% started, household sounds 0); the float sound for recognition is left as it is */
+    static final float UNPROCESSED_GATE_GAIN = 15.85f;
 
-    private RustMic(long handle) { this.handle = handle; }
+    private long handle;
+    /** applied to the copy the gate and the VAD read */
+    final float gateGain;
+
+    private RustMic(long handle, float gateGain) { this.handle = handle; this.gateGain = gateGain; }
 
     static boolean enabled(Context c) {
         return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY, false);
@@ -49,7 +56,7 @@ final class RustMic {
             return null;
         }
         if (h == 0) { Log.w(TAG, "AAudio did not open; AudioRecord is used"); return null; }
-        return new RustMic(h);
+        return new RustMic(h, preset == UNPROCESSED ? UNPROCESSED_GATE_GAIN : 1f);
     }
 
     /** as AudioRecord.read(buf, offset, size, READ_BLOCKING); negative when the stream failed */

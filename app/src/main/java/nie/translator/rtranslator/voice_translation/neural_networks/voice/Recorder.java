@@ -1281,13 +1281,14 @@ public class Recorder {
         } else if(rustMic != null || ENCODING == AudioFormat.ENCODING_PCM_FLOAT){
             RustMic m = rustMic;
             outputSize = m != null ? m.read(mBuffer, offset, size) : mAudioRecord.read(mBuffer, offset, size, AudioRecord.READ_BLOCKING);
+            float gateGain = m != null ? m.gateGain : 1f;
             // Using the values just read in mBuffer we convert the values to mBufferShort in the ENCODING_PCM_16BIT format (used for VAD)
             // To do this, we iterate the section just wrote of mBuffer, convert each value from ENCODING_PCM_FLOAT to ENCODING_PCM_16BIT and insert these values in the corresponding section of mBufferShort.
             for(int i=offset; i<offset+outputSize; i++){
                 mBuffer[i] = highPass.process(mBuffer[i]);   //magi.187
                 //The range with ENCODING_PCM_16BIT is [-32768, 32767], while with ENCODING_PCM_FLOAT it is [-1, 1], so we convert accordingly
                 //clamped: a full-scale sample (1.0) became (short) 32768 = -32768, the opposite sign
-                mBufferShort[i] = (short) Math.max(-32768, Math.min(32767, Math.round(mBuffer[i] * 32768)));
+                mBufferShort[i] = (short) Math.max(-32768, Math.min(32767, Math.round(mBuffer[i] * 32768 * gateGain)));
             }
         }else{  //ENCODING == AudioFormat.ENCODING_PCM_16BIT
             outputSize = mAudioRecord.read(mBufferShort, offset, size, AudioRecord.READ_BLOCKING);
