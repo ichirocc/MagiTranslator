@@ -344,6 +344,10 @@
     <string name="preference_title_save_audio">話した音声を保存</string>
     <string name="preference_description_save_audio">「ダウンロード/MagiTranslator」に録音が残ります（新しい500件・20MBまで）。調べるときだけオンにしてください</string>
     <string name="preference_title_speed_bench">速さの測定</string>
+    <string name="preference_title_gpu_encoder_bench">GPU で聞き取りを測る</string>
+    <string name="preference_description_gpu_encoder_bench">聞き取りの encoder を GPU で動かしたときの速さ・メモリ・熱を、今の CPU と比べます（測る用のファイル 1.3 GB をダウンロード）</string>
+    <string name="gpu_bench_delete">ファイルを消す</string>
+    <string name="gpu_bench_deleted">測る用のファイルを消しました</string>
     <string name="preference_description_speed_bench">翻訳と聞き取りの速さを、スレッドの数ごとに測って記録に残します（数分）</string>
     <string name="speed_bench_about">翻訳と聞き取りの速さを、CPU のスレッドの数ごとに測ります。数分かかります。\n\n・会話のマイクを止めてから始めてください\n・測っているあいだは、この画面のまま待ってください\n・熱いときや充電中は、ふだんより遅く出ることがあります\n\n測るのは、作った例文 2 つ（日本語からネパール語）と、作った音 5 秒です。会話や録音は使いません。設定は変わりません。</string>
     <string name="speed_bench_last">前の結果</string>
