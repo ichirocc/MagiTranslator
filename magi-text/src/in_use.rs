@@ -34,7 +34,7 @@ impl<T> InUse<T> {
 /// Reads a dictionary (its id in DictOverlay) from `text`, the whole file with the user's changes in it
 /// (DictOverlay.open), or the built-in one for None. False: this dictionary is not one the rules here read.
 ///
-/// Also the term lists the app put together (`given_terms`).
+/// Also the term lists and phrase books the app put together (`given_terms`, `given_phrases`).
 ///
 /// A `Glossary` and `ViPhrases` made before keep what they were made with: make them again.
 pub fn use_table(id: &str, text: Option<&str>) -> bool {
@@ -59,7 +59,7 @@ pub fn use_table(id: &str, text: Option<&str>) -> bool {
         "terms_extra_ne_ja" => glossary::EXTRA_NE_JA.set(text.map(owned)),
         "phrases_builtin" => phrases::BOOK.set(text.map(phrases::read_book)),
         "phrases_ja_vi" => phrases::BUILTIN_VI.set(text.map(owned)),
-        _ => return crate::given_terms::give(id, text),
+        _ => return crate::given_terms::give(id, text) || crate::given_phrases::give(id, text),
     }
     true
 }

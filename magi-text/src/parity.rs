@@ -1,6 +1,7 @@
 //! The rules by the kind names of `tools/Parity.java` (the Java of the phone app): one entry the app calls
 //! through JNI (rtranslator-native `jni_text.rs`), and the test that compares every kind with the Java's
 //! outputs (`rewrite/java_parity.tsv`). `a` holds the kind's fields after the kind, as in a parity line.
+use crate::given_phrases;
 use crate::glossary::Term;
 use crate::rewrite::*;
 
@@ -105,6 +106,26 @@ pub fn run(kind: &str, a: &[&str]) -> Option<String> {
             let t = hints::own(s, x, y, hints::fixed(s, x, y, t.collect()));
             let t = hints::everyday(s, x, y, names::add(s, x, y, t));
             with_flags(t, &given)
+        }
+        // PhraseBook.lookupJaNe, lookupNeJa: the text, the book's stamp, the language of the text
+        "phrase" => {
+            let (text, book) = (f(0)?, given_phrases::book(f(1)?)?);
+            let hit = match f(2)? {
+                "ja" => book.lookup_ja_ne(text),
+                _ => book.lookup_ne_ja(text),
+            };
+            hit.unwrap_or("-".into())
+        }
+        "phrase_vi" => {
+            let hit = given_phrases::vi(f(1)?)?.lookup_ja_vi(f(0)?);
+            hit.unwrap_or("-".into())
+        }
+        // ExampleBank.similar: the text, the book's stamp, the language, the most, the least alike
+        "examples" => {
+            let bank = given_phrases::book(f(1)?)?.examples();
+            let (k, min) = (f(3)?.parse().ok()?, f(4)?.parse().ok()?);
+            let found = bank.similar(f(0)?, f(2)?, k, min, true).into_iter();
+            found.map(|(s, t)| format!("{s}\t{t}\n")).collect()
         }
         // Glossary.termsJaNe, termsNeJa, longestHints: the list, its stamp, the most terms, the text
         "terms" => {

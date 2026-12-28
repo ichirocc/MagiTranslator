@@ -25,12 +25,18 @@ public final class ExampleBank {
 
     public int size() { return jaNe.size(); }
 
+    interface Finder { String find(String kind, MagiText.Rule jv, String text, String... fields); }
+
+    /** the phrase book these are the examples of, when they are: {@link #similar} by the Rust (MagiTerms) */
+    Finder inRust;
+
     /** inputs shorter than this (normalised, punctuation removed) get no examples */
     static final int MIN_KEY_CHARS = 8;
 
     /** Adds a pair for both directions, or for one (ja>ne / ne>ja lines of a phrase book). */
     public void add(String ja, String ne, boolean jaToNeOnly, boolean neToJaOnly) {
         if (ja == null || ne == null || ja.trim().isEmpty() || ne.trim().isEmpty()) return;
+        inRust = null;
         if (!neToJaOnly) index(jaNe, jaIndex, jaSize, PhraseBook.keyJa(ja), new String[]{ja.trim(), ne.trim()});
         if (!jaToNeOnly) index(neJa, neIndex, neSize, PhraseBook.keyNe(ne), new String[]{ne.trim(), ja.trim()});
     }
@@ -57,6 +63,19 @@ public final class ExampleBank {
      * that are not a part of {@code text} are left out (switch jane.exampleContains).
      */
     public List<String[]> similar(String text, String src, int k, double min) {
+        Finder rust = inRust;
+        if (rust == null || MagiText.mode() == MagiText.OFF) return similarJava(text, src, k, min);
+        String found = rust.find("examples", () -> {
+            StringBuilder b = new StringBuilder();
+            for (String[] e : similarJava(text, src, k, min)) b.append(e[0]).append('\t').append(e[1]).append('\n');
+            return b.toString();
+        }, text, src, String.valueOf(Math.max(0, k)), String.valueOf(min));
+        List<String[]> out = new ArrayList<>();
+        for (String l : found.split("\n")) if (!l.isEmpty()) out.add(l.split("\t", 2));
+        return out;
+    }
+
+    private List<String[]> similarJava(String text, String src, int k, double min) {
         boolean ja = "ja".equals(src);
         String key = ja ? PhraseBook.keyJa(text) : PhraseBook.keyNe(text);
         Set<String> q = grams(key);

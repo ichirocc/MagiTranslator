@@ -14,6 +14,8 @@ import java.util.Map;
 public final class ViPhrases {
     private final Map<String, String> jaVi = new HashMap<>(), jaViUsual = new HashMap<>();   // as written, in the usual spelling
     private int duplicates = 0;
+    private final StringBuilder lines = new StringBuilder();   // as read, for the Rust (MagiTerms)
+    private final MagiTerms.Stamp stamp = new MagiTerms.Stamp();
 
     /** lines "japanese TAB vietnamese"; # comments and blank lines skipped; the first of two equal keys is kept */
     public static ViPhrases load(Reader reader) throws IOException {
@@ -28,6 +30,7 @@ public final class ViPhrases {
             int tab2 = vi.indexOf('\t');
             if (tab2 >= 0) vi = vi.substring(0, tab2).trim();
             if (ja.isEmpty() || vi.isEmpty()) continue;
+            p.lines.append('\n').append(ja).append('\t').append(vi);
             String k = PhraseBook.keyJa(ja);
             if (p.jaVi.containsKey(k)) p.duplicates++;
             else p.jaVi.put(k, vi);
@@ -39,11 +42,18 @@ public final class ViPhrases {
     /** the Vietnamese of a whole Japanese sentence, or null */
     public String lookupJaVi(String ja) {
         if (ja == null || ja.trim().isEmpty()) return null;
+        String hit = MagiTerms.phrase("phrase_vi", "given_phrases_vi", stamp, lines::toString, () -> inBook(ja), ja);
+        if (hit != null || !countingFix) return hit;
+        //magi.405 (setting countingFix): counting aloud (八十三五, 九五) in digits, not by the model (835, 95)
+        hit = PhraseBook.greeting(ja, this::lookupJaVi, ". ");
+        return hit != null ? hit : CountingNumbers.toVi(ja);
+    }
+
+    private String inBook(String ja) {
+        if (ja.trim().isEmpty()) return null;
         String hit = jaVi.get(PhraseBook.keyJa(ja));
         if (hit == null) hit = jaViUsual.get(PhraseBook.phraseKey(ja));
-        if (hit == null) hit = PhraseBook.greeting(ja, this::lookupJaVi, ". ");
-        //magi.405 (setting countingFix): counting aloud (八十三五, 九五) in digits, not by the model (835, 95)
-        return hit != null || !countingFix ? hit : CountingNumbers.toVi(ja);
+        return hit != null ? hit : PhraseBook.greeting(ja, this::inBook, ". ");
     }
 
     /** magi.405: setting countingFix (Translator sets it before each translation) */

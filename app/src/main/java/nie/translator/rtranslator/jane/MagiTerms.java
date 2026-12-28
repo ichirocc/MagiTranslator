@@ -5,7 +5,10 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-/** {@link MagiText} for the rules that add hints for the model: FixedTerms (HintSkip, PersonNames, HintWords) and the surnames. */
+/**
+ * {@link MagiText} for the rules that add hints for the model (FixedTerms: HintSkip, PersonNames, HintWords; the surnames)
+ * and for the lists and books the app puts together (Glossary, PhraseBook, ViPhrases).
+ */
 final class MagiTerms {
     private MagiTerms() {}
 
@@ -35,7 +38,7 @@ final class MagiTerms {
     private static final java.util.concurrent.atomic.AtomicLong STAMPS = new java.util.concurrent.atomic.AtomicLong();
     private static final java.util.Map<String, Object> GIVEN = new java.util.HashMap<>();   // list id -> the stamp of the one Rust has
 
-    /** a term list in one state: made anew by its owner when the list changes, so that no text is read with another's terms */
+    /** a list or book in one state: made anew by its owner when it changes, so that no text is read with another's */
     static final class Stamp {
         private final String name = String.valueOf(STAMPS.incrementAndGet());
     }
@@ -43,16 +46,28 @@ final class MagiTerms {
     /** as {@link #pick} for the terms of {@code text} in the list {@code id}, whose {@code rows} (source, target, required) are given once */
     static List<Glossary.Term> find(String id, Stamp stamp, java.util.function.Supplier<List<Glossary.Term>> rows, Rule jv, String text, int max) {
         if (MagiText.mode() == MagiText.OFF) return jv.run();
-        give(id, stamp, rows);
+        give(id, stamp, () -> {
+            StringBuilder b = new StringBuilder();
+            for (Glossary.Term t : rows.get()) b.append('\n').append(t.source).append('\t').append(t.target).append('\t').append(t.required ? "1" : "");
+            return b.toString();
+        });
         return pick("terms", jv, null, id, stamp.name, String.valueOf(max), text);
     }
 
-    private static synchronized void give(String id, Stamp stamp, java.util.function.Supplier<List<Glossary.Term>> rows) {
+    /** as {@link MagiText#pickOrNull} for {@code text} in the book {@code id}, whose {@code lines} are given once */
+    static String phrase(String kind, String id, Stamp stamp, java.util.function.Supplier<String> lines, MagiText.Rule jv, String text, String... fields) {
+        if (MagiText.mode() == MagiText.OFF) return jv.run();
+        give(id, stamp, lines);
+        List<String> a = new ArrayList<>(Arrays.asList(text, stamp.name));
+        Collections.addAll(a, fields);
+        return MagiText.pickOrNull(kind, jv, a.toArray(new String[0]));
+    }
+
+    /** {@code lines}: a line break before each */
+    private static synchronized void give(String id, Stamp stamp, java.util.function.Supplier<String> lines) {
         if (GIVEN.get(id) == stamp) return;
-        StringBuilder b = new StringBuilder(stamp.name);
-        for (Glossary.Term t : rows.get()) b.append('\n').append(t.source).append('\t').append(t.target).append('\t').append(t.required ? "1" : "");
         try {
-            if (MagiText.nativeTable(id, b.toString())) GIVEN.put(id, stamp);
+            if (MagiText.nativeTable(id, stamp.name + lines.get())) GIVEN.put(id, stamp);
         } catch (Throwable e) {
             GIVEN.remove(id);   // no list in Rust: `jv` is used
         }
