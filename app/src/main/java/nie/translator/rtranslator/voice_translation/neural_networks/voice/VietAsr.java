@@ -41,6 +41,11 @@ public final class VietAsr {
      *  Vietnamese accent too. ColabMagi asr/vi_accent.py, 297 such sure Japanese texts (synthetic voices): with TAKE_FROM 10
      *  became Vietnamese, with this 3; of 345 Vietnamese parts of 1 to 4 s, 12 instead of 21 are taken for Japanese */
     static final double TAKE_OVER_SURE = -0.2;
+    /** when Whisper gives a part to Vietnamese, VietASR's text of it is used only if scored at least this (else nothing): the
+     *  further trained models write a few very unsure words for Japanese talk under loud voices. ColabMagi asr/lang_vi.py,
+     *  2,059 parts: Japanese taken for Vietnamese with v4 9 -> 4 of 897 (v3 3 -> 3), Vietnamese told to be Vietnamese
+     *  983 of 1,006 before and after, sounds without a voice that got a text 3 -> 2 of 156 (v3 and v4) */
+    static final double ROW_FROM = -1.0;
     /** setting (on by default): the further trained model is used; off: the publisher's own, on a phone that has it */
     public static final String KEY_V2 = "vietAsrV2";
     /** setting (on by default): v3 (also trained on 9.7 h of YouTube talk with human subtitles, CC BY) rather than v2, on a
