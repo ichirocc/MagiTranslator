@@ -3322,3 +3322,4 @@ PR #142（HintWords）を机上で検証し、確かめられた6件を直した
 - 会話なしの訳が同じ向きで 2 回続いたら、その向きの先読みをしない（`PlamoTranslator.UNUSED_BEFORE_NO_WARM`）。会話を使う訳が 1 回あれば戻る。`plamoReadAhead` がオンのときも同じ。訳は変わらない。
 - ログ：`plamo: warm-up done in …ms (not warmed: ja-ne unused=3)`（向きと回数だけ）。
 - 確認：`PlamoTest`（2 回続くと止まり、会話を使うと戻る）。未確認：実機。
+- PR 397（Rust の取りまとめ、利用者 12-28 22:17「メインにマージする」）：聞き取りを先にする場面（`coordinator` がオン、または画面が消えている）では、翻訳の途中で始まった聞き取りをコアの半分に抑えない。既定（`coordinator` オフ、画面オン）の動きは変わらない。実機は未確認。
