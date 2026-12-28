@@ -38,6 +38,8 @@ jobs:
             echo "== main threads=$th"; /tmp/main/rtranslator-native/target/release/examples/plamo_speed /tmp/plamo.gguf $th 6; sleep 5
           done
       - uses: actions/upload-artifact@v4
-        with: { name: plamo-warm, path: |
+        with:
+          name: plamo-warm
+          path: |
             rtranslator-native/warm.txt
-            rtranslator-native/retry_vocab.txt }
+            rtranslator-native/retry_vocab.txt
