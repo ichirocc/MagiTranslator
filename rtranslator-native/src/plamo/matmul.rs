@@ -453,6 +453,10 @@ pub fn matmul_mt(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize, nth: u
 /// `matmul_mt` with `as_one`: every row with the one-row (GEMV) arithmetic, so each row's result is the one a
 /// one-token call gives (a draft checked in one call must decide as one token per call would). Without it rows
 /// in groups of 4 take the GEMM order, as llama.cpp does for a prompt.
+/// column pairs whose unpacked weights (512 bytes per pair and block) are kept while the row pairs pass over them
+#[cfg(target_arch = "aarch64")]
+const TILE_PAIRS: usize = 8;
+
 pub fn matmul_rows(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize, nth: usize, as_one: bool) -> Vec<f32> {
     let nb = k / QK_K;
     let (wb, q4) = match w { Weights::Q4K(b) => (*b, true), Weights::Q6K(b) => (*b, false) };
@@ -507,8 +511,90 @@ pub fn matmul_rows(w: &Weights, n: usize, k: usize, x: &[f32], rows: usize, nth:
                 let mut bpair = [0i8; 2 * QK_K];
                 let ncols = chunk.len() / rows;
                 let mut cc = 0;
+                // the GEMM rows by column tiles: up to TILE_PAIRS column pairs unpacked once, then each interleaved
+                // row pair is read once for all of them (one pass over the activations per tile instead of per pair;
+                // the activations do not stay in L1, the tile's weights do). Each (row, column) still adds its blocks
+                // in order, so the values are those of the pair loop below.
+                #[cfg(target_arch = "aarch64")]
+                let mut tiled = 0;
+                #[cfg(target_arch = "aarch64")]
+                if pair && !a_pairs.is_empty() {
+                    use std::arch::aarch64::*;
+                    let mut bp = vec![0i8; TILE_PAIRS * nb * 2 * QK_K];
+                    let mut scv: Vec<[int32x4_t; 8]> = Vec::with_capacity(TILE_PAIRS * nb);
+                    let mut mm: Vec<[[int32x4_t; 2]; 2]> = Vec::with_capacity(TILE_PAIRS * nb);
+                    let mut dd: Vec<[f32; 4]> = Vec::with_capacity(TILE_PAIRS * nb);
+                    while tiled + 1 < ncols {
+                        let np = ((ncols - tiled) / 2).min(TILE_PAIRS);
+                        scv.clear(); mm.clear(); dd.clear();
+                        for j in 0..np {
+                            let c = c0 + tiled + 2 * j;
+                            for b in 0..nb {
+                                u.q4k(&wb[(c * nb + b) * bb..(c * nb + b + 1) * bb]);
+                                u1.q4k(&wb[((c + 1) * nb + b) * bb..((c + 1) * nb + b + 1) * bb]);
+                                let o = (j * nb + b) * 2 * QK_K;
+                                interleave_pair(&u.w, &u1.w, &mut bp[o..o + 2 * QK_K]);
+                                scv.push(std::array::from_fn(|i| unsafe { vld1q_s32([u.sc[i], u1.sc[i], u.sc[i], u1.sc[i]].as_ptr()) }));
+                                mm.push(unsafe { [[vld1q_s32(u.m.as_ptr()), vld1q_s32(u.m.as_ptr().add(4))], [vld1q_s32(u1.m.as_ptr()), vld1q_s32(u1.m.as_ptr().add(4))]] });
+                                dd.push([u.d, u.dmin, u1.d, u1.dmin]);
+                            }
+                        }
+                        let bias = |a: &Q8K, m: &[int32x4_t; 2]| unsafe { vaddvq_s32(vmlaq_s32(vmulq_s32(m[0], vld1q_s32(a.bs32.as_ptr())), m[1], vld1q_s32(a.bs32.as_ptr().add(4)))) };
+                        let mut r = 0;
+                        while r + 1 < gemm_rows {
+                            for b in 0..nb {
+                                let (x0, x1) = (&acts[r][b], &acts[r + 1][b]);
+                                let ap = a_pairs.as_ptr().wrapping_add((r / 2 * nb + b) * QK_K * 2);
+                                for j in 0..np {
+                                    let i = j * nb + b;
+                                    let mut t = [0i32; 4];
+                                    unsafe { vst1q_s32(t.as_mut_ptr(), q4k_isum_2x2(ap, bp.as_ptr().add(i * 2 * QK_K), &scv[i])) };
+                                    let [d0, n0, d1, n1] = dd[i];
+                                    let (o0, o1) = ((tiled + 2 * j) * rows, (tiled + 2 * j + 1) * rows);
+                                    chunk[o0 + r] = q4k_finish_gemm(t[0], bias(x0, &mm[i][0]), d0, n0, x0.d, chunk[o0 + r]);
+                                    chunk[o1 + r] = q4k_finish_gemm(t[1], bias(x0, &mm[i][1]), d1, n1, x0.d, chunk[o1 + r]);
+                                    chunk[o0 + r + 1] = q4k_finish_gemm(t[2], bias(x1, &mm[i][0]), d0, n0, x1.d, chunk[o0 + r + 1]);
+                                    chunk[o1 + r + 1] = q4k_finish_gemm(t[3], bias(x1, &mm[i][1]), d1, n1, x1.d, chunk[o1 + r + 1]);
+                                }
+                            }
+                            r += 2;
+                        }
+                        tiled += 2 * np;
+                    }
+                }
                 while cc < ncols {
                     let c = c0 + cc;
+                    #[cfg(target_arch = "aarch64")]
+                    if pair && cc < tiled {
+                        // its GEMM rows are done; the rest (fewer than 4) as in the pair loop
+                        let r0 = gemm_rows;
+                        let mut acc0: Vec<f32> = chunk[cc * rows..(cc + 1) * rows].to_vec();
+                        let mut acc1: Vec<f32> = chunk[(cc + 1) * rows..(cc + 2) * rows].to_vec();
+                        if r0 < rows {
+                            for b in 0..nb {
+                                u.q4k(&wb[(c * nb + b) * bb..(c * nb + b + 1) * bb]);
+                                u1.q4k(&wb[((c + 1) * nb + b) * bb..((c + 1) * nb + b + 1) * bb]);
+                                let mut r = r0;
+                                while r + 1 < rows {
+                                    let (x0, x1) = (&acts[r][b], &acts[r + 1][b]);
+                                    let t = unsafe { q4k_dots_2x2(&u, &u1, x0, x1) };
+                                    acc0[r] = q4k_finish(t[0].0, t[0].1, u.d, u.dmin, x0.d, false, acc0[r]);
+                                    acc1[r] = q4k_finish(t[1].0, t[1].1, u1.d, u1.dmin, x0.d, false, acc1[r]);
+                                    acc0[r + 1] = q4k_finish(t[2].0, t[2].1, u.d, u.dmin, x1.d, false, acc0[r + 1]);
+                                    acc1[r + 1] = q4k_finish(t[3].0, t[3].1, u1.d, u1.dmin, x1.d, false, acc1[r + 1]);
+                                    r += 2;
+                                }
+                                if r < rows {
+                                    acc0[r] = q4k_acc_u(&u, &acts[r][b], false, acc0[r]);
+                                    acc1[r] = q4k_acc_u(&u1, &acts[r][b], false, acc1[r]);
+                                }
+                            }
+                        }
+                        chunk[cc * rows..(cc + 1) * rows].copy_from_slice(&acc0);
+                        chunk[(cc + 1) * rows..(cc + 2) * rows].copy_from_slice(&acc1);
+                        cc += 2;
+                        continue;
+                    }
                     #[cfg(target_arch = "aarch64")]
                     if pair && cc + 1 < ncols {
                         acc.iter_mut().for_each(|v| *v = 0.0);
