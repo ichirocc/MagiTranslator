@@ -1089,7 +1089,9 @@ public class Translator extends NeuralNetworkApi {
                         if (!recognizing.getAsBoolean()) break;   //done, or stopped for a translation (that one reads the rest)
                         paused++;
                     }
-                    Log.i("plamo", "warm-up done in " + (android.os.SystemClock.elapsedRealtime() - t0) + "ms" + (paused > 0 ? " (paused " + paused + "x for recognition)" : ""));
+                    String skips = pt.warmSkips();
+                    Log.i("plamo", "warm-up done in " + (android.os.SystemClock.elapsedRealtime() - t0) + "ms" + (paused > 0 ? " (paused " + paused + "x for recognition)" : "")
+                            + (skips != null ? " (not warmed: " + skips + ")" : ""));
                 } catch (InterruptedException e) {
                     return;
                 } catch (Exception | UnsatisfiedLinkError e) {
