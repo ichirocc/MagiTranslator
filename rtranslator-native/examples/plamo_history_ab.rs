@@ -1,6 +1,7 @@
 //! Long sentences with and without the conversation: the app translates a sentence of 40 or more characters without
 //! it, in the retry slot (PlamoTranslator.busy, LONG_CHARS). Each sentence of a file (`dir<TAB>text` per line) is
-//! translated both ways: after the last 3 turns of its direction (slot 0, read ahead as the app does) and alone
+//! translated both ways: after the last 3 turns of its direction (slot 0 into Nepali, whose vocabulary is Nepali
+//! alone, else slot 1; read ahead as the app does) and alone
 //! (slot 2). Prints `n, dir, characters, same, ms with, ms without` and both texts where they differ.
 //! Usage: plamo_history_ab model.gguf sentences.tsv [threads] [max tokens]
 use rtranslator_native::plamo::engine::Engine;
@@ -28,10 +29,11 @@ fn main() {
             head.push_str(&format!("{TAG}input<|plamo:key|>lang<|plamo:val|>{src}<|plamo:msg|>{s}{TAG}output<|plamo:key|>lang<|plamo:val|>{dst}<|plamo:msg|>{o}"));
         }
         let ask = format!("{TAG}input<|plamo:key|>lang<|plamo:val|>{src}<|plamo:msg|>{t}{TAG}output<|plamo:key|>lang<|plamo:val|>{dst}<|plamo:msg|>");
-        e.forget(0);
-        e.warm(0, &head, 32, &|| false);
+        let slot = usize::from(dst != "ne");
+        e.forget(slot);
+        e.warm(slot, &head, 32, &|| false);
         let t0 = Instant::now();
-        let with = e.complete(0, &format!("{head}{ask}"), max, &[TAG, "<|plamo:bos|>"], None, None).unwrap_or_default();
+        let with = e.complete(slot, &format!("{head}{ask}"), max, &[TAG, "<|plamo:bos|>"], None, None).unwrap_or_default();
         let w_ms = t0.elapsed().as_secs_f64() * 1e3;
         let t0 = Instant::now();
         let without = e.complete(2, &format!("{TAG}dataset<|plamo:msg|>translation{ask}"), max, &[TAG, "<|plamo:bos|>"], None, None).unwrap_or_default();
