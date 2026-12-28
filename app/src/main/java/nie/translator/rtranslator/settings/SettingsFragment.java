@@ -397,6 +397,8 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         if (tvSkip != null) tvSkip.setOnPreferenceChangeListener((preference, value) -> { nie.translator.rtranslator.voice_translation.neural_networks.voice.TvPath.forget(); return true; });
         Preference speedBench = findPreference("speedBench");   //magi.488
         if (speedBench != null) speedBench.setOnPreferenceClickListener(preference -> { SpeedBenchDialog.show(this); return true; });
+        Preference nanoCompare = findPreference("nanoCompare");   //12-28: Gemini Nano against PLaMo on the same sentences
+        if (nanoCompare != null) nanoCompare.setOnPreferenceClickListener(preference -> { NanoCompare.show(this); return true; });
         Preference gpuBench = findPreference("gpuEncoderBench");   //12-28: the speech encoder on the GPU (LiteRT), random weights
         if (gpuBench != null) gpuBench.setOnPreferenceClickListener(preference -> { GpuEncoderBench.show(this); return true; });
         Preference openLicenses = findPreference("openLicenses");

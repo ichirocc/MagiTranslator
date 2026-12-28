@@ -1683,6 +1683,16 @@ public class Translator extends NeuralNetworkApi {
     }
 
     /** @param responseListener may be null (the result then goes to the callbacks only) */
+    /** NanoCompare (trial screen): null as the settings say, TRUE Nano asked whatever the settings, FALSE never asked */
+    public static volatile Boolean benchNano = null;
+    /** the engine whose answer the last finished translation used (nano, plamo, dictionary, other): for NanoCompare */
+    public static volatile String lastEngine = null;
+
+    private static boolean nanoOn(boolean setting) {
+        Boolean b = benchNano;
+        return b == null ? setting : b;
+    }
+
     public void translate(final String textToTranslate, final CustomLocale languageInput, final CustomLocale languageOutput, int beamSize, boolean saveResults, Global.RTranslatorMode rtranslatorMode, @Nullable final TranslateListener responseListener) {
         translateInternal(textToTranslate, languageInput, languageOutput, beamSize, saveResults, rtranslatorMode, responseListener, null, null);
     }
@@ -2370,7 +2380,7 @@ public class Translator extends NeuralNetworkApi {
             //took AICore and the nano-jane lane, and was cancelled a moment later)
             boolean phraseHit = janePhraseBook != null && janePhraseBook.lookupJaNe(textToTranslate) != null;
             if ("ja".equals(inputLanguage.getCode()) && "ne".equals(outputLanguage.getCode()) && !proofreadingNow && !phraseHit && chosenWhole == null
-                    && nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.enabled(global)) {
+                    && nanoOn(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.enabled(global))) {
                 java.util.List<String> terms = new java.util.ArrayList<>(), required = new java.util.ArrayList<>();
                 nanoTerms(textToTranslate, terms, required);
                 nanoJob = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.start(textToTranslate, terms, required, nanoNames(textToTranslate));
@@ -2405,10 +2415,10 @@ public class Translator extends NeuralNetworkApi {
                 android.util.Log.i("words", "the user's word table answered");
             } else if (viPhraseHit) {
                 android.util.Log.i("nano_javi", "phrase book hit: Nano not started");
-            } else if (jaViPair && nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.enabled(global)
+            } else if (jaViPair && nanoOn(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.enabled(global))
                     && global.isUseTranslationDictionaries() && performDictionaryTranslation(textToTranslate, inputLanguage, outputLanguage) != null) {
                 android.util.Log.i("nano_javi", "dictionary hit: Nano not started");
-            } else if (nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.enabled(global)) {
+            } else if (nanoOn(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.enabled(global))) {
                 //the rewrites and hints PLaMo gets: without them Nano read "có ... đâu" (it is not so) as yes (device 12-25)
                 String nanoRead = viText;
                 java.util.List<String[]> nanoHints = new java.util.ArrayList<>();
@@ -2771,6 +2781,7 @@ public class Translator extends NeuralNetworkApi {
                             : performMode == HY_MT ? "hymt" : performMode == MOZILLA ? "bergamot" : "madlad"));
             //magi.320: is PLaMo as fast as Gemini Nano? Per pair, the mean ms per input character of each engine on this
             //device since the start (Nano: when it translated, setting nanoJaNe / nanoJaVi); one line per translation
+            lastEngine = nanoUsed ? "nano" : plamoViUsed || plamoTried && plamoDirect != null ? "plamo" : isDictionaryResult ? "dictionary" : "other";
             if (textToTranslate != null && textToTranslate.length() > 0 && finalResult != null) {
                 String eng = nanoUsed ? "nano" : (plamoTried && plamoDirect != null) || plamoViUsed ? "plamo" : null;
                 if (eng != null) android.util.Log.i("metrics", SpeedVsNano.add(inputLanguage.getCode() + "->" + outputLanguage.getCode(),
