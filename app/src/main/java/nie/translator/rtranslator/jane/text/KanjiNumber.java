@@ -29,8 +29,8 @@ public final class KanjiNumber {
     private static final Pattern ICHIJI = Pattern.compile("(?<![〇一二三四五六七八九十百千0-9０-９])一時(?=[、,はの])");
     private static final Pattern CLOCK = Pattern.compile("午前|午後|時半|[0-9０-９]+分|(?<![〇一二三四五六七八九十百千0-9０-９])(?:[〇二三四五六七八九十0-9０-９][〇一二三四五六七八九十0-9０-９]*|一[〇一二三四五六七八九十0-9０-９]+)時(?!間|期|的|代)");
     // 十分 (じゅうぶん) means "enough"; it is 10 minutes only after an hour (三時十分) or before a
-    // duration/relative marker (十分間, 十分後, 十分ほど ...)
-    private static final Pattern JUPPUN_AFTER = Pattern.compile("^分(?:間|後|前|以内|ほど|くらい|ぐらい|程度|おき|ごと)");
+    // duration/relative marker (十分間, 十分後, 十分ほど ...); 十分間に合う is "in good time", not "in 10 minutes"
+    private static final Pattern JUPPUN_AFTER = Pattern.compile("^分(?:間(?!に合|にあ)|後|前|以内|ほど|くらい|ぐらい|程度|おき|ごと)");
 
     /** 一時 that means a period of time, rewritten to 一時期 (一時の stays 一時の); null-safe. */
     public static String ichijiPeriod(String text) {

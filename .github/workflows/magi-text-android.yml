@@ -1,9 +1,12 @@
 # magi-text against the app's Java as Android runs it (tools/parity_android.sh): desktop Java reads \d, \s and
-# look-behinds otherwise. A warning while the differences are being taken out.
+# look-behinds otherwise. Fails on a difference: a rule changed in the Java is changed in magi-text in the same
+# pull request (magi-text/README.md, "Changing a rule").
 name: magi-text on Android
 on:
   push:
-    branches: [main, 'claude/project-thread-emzcl5']
+    branches: [main]
+    paths: ['magi-text/**', 'app/src/main/java/nie/translator/rtranslator/jane/**', 'app/src/main/resources/jane/**', 'app/src/main/assets/jane/**', '.github/workflows/magi-text-android.yml']
+  pull_request:
     paths: ['magi-text/**', 'app/src/main/java/nie/translator/rtranslator/jane/**', 'app/src/main/resources/jane/**', 'app/src/main/assets/jane/**', '.github/workflows/magi-text-android.yml']
   workflow_dispatch:
 jobs:
@@ -27,7 +30,7 @@ jobs:
           target: google_apis
           ram-size: 6144M
           disable-animations: true
-          script: sh magi-text/tools/parity_android.sh out || echo "::warning::magi-text and Android's Java differ (out/left.txt)"
+          script: sh magi-text/tools/parity_android.sh out
       - uses: actions/upload-artifact@v4
         if: always()
         with:

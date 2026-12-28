@@ -27,6 +27,8 @@ public final class JaNumberPhrases {
             // a share kept for somebody: read as "a room is reserved"
             {"(?<=(?<!部)分[はも])((?:[^。、！!？?は]{1,8}に)?)取ってあ(?=る|り)", "$1残してあ"}, {"(?<=(?<!部)分[はも])(お?部屋|居室|冷蔵庫|棚|机)取ってあ(?=る|り)", "$1に残してあ"},
             {"再来年", "2年後"}, {"おととし|一昨年", "2年前"},
+            // 十分間に合います: "within ten minutes" in both languages (vi 2 of 3, ne 3 of 3); 余裕で間に合います is right
+            {"(?<![0-9０-９一二三四五六七八九十百千])[十充]分間に(?=合|あ[いうえわ])", "余裕で間に"},
             {"(?<![0-9０-９])[1１一]日おき", "2日ごと"}, {"隔日で|隔日に", "2日ごとに"}, {"隔日", "2日ごと"},
             // //magi.432 every day word needs a right boundary: 今月はつかれた (tired) is not 今月20日れた
             {"(?<=月の?)ついたち" + RB, "1日"}, {"(?<=月の?)ふつか" + RB, "2日"}, {"(?<=月の?)みっか" + RB, "3日"}, {"(?<=月の?)よっか" + RB, "4日"}, {"(?<=月の?)むいか" + RB, "6日"},
@@ -84,7 +86,7 @@ public final class JaNumberPhrases {
         if (t == null || t.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true"))) return t;
         try {
             t = TENTHS.matcher(t).replaceAll(m -> KanjiNumber.toDigits(java.text.Normalizer.normalize(m.group(), java.text.Normalizer.Form.NFKC)));
-            return JaBans.forVietnamese(NOT_YET.matcher(JaSubject.add(JaSubject.givenTo(JaSubject.watched(JaSubject.foundDown(JaSubject.aloneMay(JaRequests.forVietnamese(JaSubject.onARound(t)))))), null, null)).replaceAll("$1今は$2"));
+            return JaBans.forVietnamese(NOT_YET.matcher(JaSubject.add(JaSubject.givenTo(JaSubject.watched(JaSubject.foundDown(JaSubject.aloneMay(JaSubject.takesMedicine(JaRequests.forVietnamese(JaSubject.onARound(t))))))), null, null)).replaceAll("$1今は$2"));
         } catch (RuntimeException e) {
             return t;
         }

@@ -1,0 +1,390 @@
+package nie.translator.rtranslator.settings;
+
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.os.SystemClock;
+import android.util.Log;
+import android.view.WindowManager;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
+import androidx.fragment.app.Fragment;
+import androidx.lifecycle.DefaultLifecycleObserver;
+import androidx.lifecycle.LifecycleOwner;
+
+import com.google.ai.edge.litert.Accelerator;
+import com.google.ai.edge.litert.CompiledModel;
+import com.google.ai.edge.litert.Environment;
+import com.google.ai.edge.litert.TensorBuffer;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import nie.translator.rtranslator.Global;
+import nie.translator.rtranslator.R;
+import nie.translator.rtranslator.downloader.ModelSources;
+import nie.translator.rtranslator.downloader.ParallelDownload;
+import nie.translator.rtranslator.tools.CrashLog;
+
+/**
+ * Settings, trial screen, "speech and picture models on the TPU" (12-28): the small models compiled for the Tensor
+ * G5's TPU (speaker-change detector and speaker embedding with batch 1 and 4, picture reading's detection and
+ * recognition, a speech encoder with random weights) run on the TPU and, as the same original file, on the CPU with
+ * the same made-up input. Per model: time to open, time per run on each side, and how close the TPU's outputs are to
+ * the CPU's (cosine, largest difference). The list of models, their inputs and checksums come from the release's
+ * manifest.json. Files are kept until "delete".
+ */
+final class TpuSmallBench implements DefaultLifecycleObserver {
+    static final String TAG = "tpu_small";
+    static final String BASE = "https://github.com/ichirocc/ColabMagi/releases/download/tpu-g5-small-1/";
+    static final int CPU_RUNS = 5, TPU_RUNS = 10;
+
+    private static final AtomicBoolean RUNNING = new AtomicBoolean(false);
+    private final Fragment fragment;
+    private final Global global;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private volatile boolean stopped;
+    private volatile ParallelDownload download;
+    private AlertDialog progress;
+
+    private TpuSmallBench(Fragment fragment) {
+        this.fragment = fragment;
+        this.global = (Global) fragment.requireActivity().getApplication();
+    }
+
+    static File dir(Context c) { return new File(c.getNoBackupFilesDir(), "tpu_small"); }
+
+    static void show(Fragment fragment) {
+        Context c = fragment.requireContext();
+        AlertDialog.Builder b = new AlertDialog.Builder(c)
+                .setTitle(R.string.preference_title_tpu_small_bench)
+                .setMessage("話者を見分けるモデル・写真を読むモデル・音声の encoder（乱数の重み）を、TPU と CPU の両方で同じ入力で動かし、"
+                        + "速さと出力の近さを比べます（数分）。初回は測るためのファイル（合わせて最大 約 2.7 GB）をダウンロードします。Wi-Fi で、画面を開いたままにしてください。"
+                        + "ファイルは「消す」まで残ります。")
+                .setPositiveButton(R.string.speed_bench_start, (d, w) -> new TpuSmallBench(fragment).start())
+                .setNegativeButton(android.R.string.cancel, null);
+        if (dir(c).exists()) b.setNeutralButton(R.string.gpu_bench_delete, (d, w) -> {
+            deleteAll(dir(c));
+            android.widget.Toast.makeText(c, R.string.gpu_bench_deleted, android.widget.Toast.LENGTH_SHORT).show();
+        });
+        b.show();
+    }
+
+    private static void deleteAll(File f) {
+        File[] kids = f.listFiles();
+        if (kids != null) for (File k : kids) deleteAll(k);
+        if (f.exists() && !f.delete()) Log.w(TAG, "not deleted: " + f);
+    }
+
+    private void start() {
+        if (!fragment.isAdded()) return;
+        if (!RUNNING.compareAndSet(false, true)) {
+            android.widget.Toast.makeText(global, R.string.genai_probe_running, android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        progress = new AlertDialog.Builder(fragment.requireContext())
+                .setTitle(R.string.preference_title_tpu_small_bench)
+                .setMessage(fragment.getString(R.string.speed_bench_preparing))
+                .setNegativeButton(R.string.speed_bench_stop, (d, w) -> stop())
+                .setCancelable(false)
+                .create();
+        progress.show();
+        if (progress.getWindow() != null) progress.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        fragment.getLifecycle().addObserver(this);
+        new Thread(() -> {
+            String result;
+            try {
+                result = measure();
+            } catch (Throwable e) {   // the NPU library may fail in ways of its own: reported, not crashed
+                Log.w(TAG, "failed", e);
+                result = "失敗しました: " + e;
+            } finally {
+                RUNNING.set(false);
+            }
+            final String text = result;
+            main.post(() -> finish(text));
+        }, "tpuSmall").start();
+    }
+
+    @Override
+    public void onStop(@NonNull LifecycleOwner owner) {
+        stop();
+        close();
+    }
+
+    private void stop() {
+        stopped = true;
+        ParallelDownload d = download;
+        if (d != null) d.stop(false);
+    }
+
+    private void close() {
+        fragment.getLifecycle().removeObserver(this);
+        if (progress != null) { progress.dismiss(); progress = null; }
+    }
+
+    private void finish(@Nullable String text) {
+        close();
+        if (stopped || !fragment.isAdded() || text == null) return;
+        Context c = fragment.requireContext();
+        TextView tv = new TextView(c);
+        tv.setText(text);
+        tv.setTextIsSelectable(true);
+        int pad = (int) (20 * c.getResources().getDisplayMetrics().density);
+        tv.setPadding(pad, pad / 2, pad, pad / 2);
+        ScrollView sv = new ScrollView(c);
+        sv.addView(tv);
+        new AlertDialog.Builder(c)
+                .setTitle(R.string.preference_title_tpu_small_bench)
+                .setView(sv)
+                .setPositiveButton(android.R.string.ok, null)
+                .setNeutralButton(R.string.log_copy, (d, w) -> {
+                    ClipboardManager cm = (ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("MagiTranslator TPU", text));
+                })
+                .show();
+    }
+
+    private void say(String text) {
+        main.post(() -> { if (progress != null) progress.setMessage(text); });
+    }
+
+    private static void line(StringBuilder out, String s) {
+        out.append(s).append('\n');
+        Log.i(TAG, s);
+    }
+
+    /** null when stopped */
+    @Nullable
+    private String measure() throws Exception {
+        File d = dir(global);
+        if (!d.exists() && !d.mkdirs()) return "保存先を作れませんでした";
+        JSONArray models;
+        try {
+            models = new JSONObject(new String(get(BASE + "manifest.json"), StandardCharsets.UTF_8)).getJSONArray("models");
+        } catch (Exception e) {
+            return "一覧を取れませんでした: " + e.getMessage();
+        }
+        StringBuilder out = new StringBuilder();
+        out.append(new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(new Date())).append("  ").append(CrashLog.version(global))
+                .append('\n').append(android.os.Build.MODEL).append("  ").append(android.os.Build.SOC_MODEL).append('\n')
+                .append("ファイル ").append(BASE.replaceAll(".*/download/|/$", "")).append('\n');
+        out.append("熱（始め） ").append(heat()).append('\n');
+        Map<Environment.Option, String> opt = new HashMap<>();
+        opt.put(Environment.Option.DispatchLibraryDir, global.getApplicationInfo().nativeLibraryDir);
+        Environment env = Environment.create(opt);
+        try {
+            line(out, "使える計算機 " + env.getAvailableAccelerators());
+            for (int i = 0; i < models.length() && !stopped; i++) {
+                JSONObject m = models.getJSONObject(i);
+                String name = m.getString("name");
+                line(out, "");
+                line(out, name);
+                JSONObject tf = m.getJSONObject("tpu"), cf = m.getJSONObject("cpu");
+                File tpu = new File(d, tf.getString("name")), cpu = new File(d, cf.getString("name"));
+                String cpuUrl = m.optString("cpu_url", BASE + cf.getString("name"));
+                String e = fetch(BASE + tf.getString("name"), tpu, tf);
+                if (e == null) e = fetch(cpuUrl, cpu, cf);
+                if (stopped) return null;
+                if (e != null) { line(out, "  " + e); continue; }
+                try {
+                    one(out, env, m.getJSONArray("signatures"), tpu, cpu, name);
+                } catch (Throwable t) {   // one model failing must not hide the others
+                    Log.w(TAG, name, t);
+                    line(out, "  失敗: " + t);
+                }
+                line(out, "  熱 " + heat());
+            }
+        } finally {
+            env.close();
+        }
+        if (stopped) return null;
+        String result = out.toString();
+        CrashLog.keepSpeedResult(global, result);
+        return result;
+    }
+
+    /** the same made-up input through the original file on the CPU and the compiled file on the TPU, every signature */
+    private void one(StringBuilder out, Environment env, JSONArray sigs, File tpuFile, File cpuFile, String name) throws Exception {
+        Map<String, float[][]> want = new HashMap<>();
+        say(name + " を CPU で測っています");
+        long t0 = SystemClock.elapsedRealtime();
+        CompiledModel cpu = CompiledModel.create(cpuFile.getAbsolutePath(), new CompiledModel.Options(Accelerator.CPU), env);
+        try {
+            long open = SystemClock.elapsedRealtime() - t0;
+            for (int s = 0; s < sigs.length() && !stopped; s++) {
+                JSONObject sig = sigs.getJSONObject(s);
+                List<Long> ms = new ArrayList<>();
+                want.put(sig.getString("sig"), runSig(cpu, sig, CPU_RUNS, ms));
+                line(out, "  CPU " + sig.getString("sig") + shapes(sig) + ": 開く " + open + " ms、1 回 中央値 " + median(ms) + " ms " + ms);
+            }
+        } finally {
+            cpu.close();
+        }
+        if (stopped) return;
+        say(name + " を TPU で測っています");
+        t0 = SystemClock.elapsedRealtime();
+        CompiledModel tpu = CompiledModel.create(tpuFile.getAbsolutePath(), new CompiledModel.Options(Accelerator.NPU), env);
+        try {
+            long open = SystemClock.elapsedRealtime() - t0;
+            boolean full = tpu.isNonCpuFullyAccelerated();
+            for (int s = 0; s < sigs.length() && !stopped; s++) {
+                JSONObject sig = sigs.getJSONObject(s);
+                List<Long> ms = new ArrayList<>();
+                float[][] got = runSig(tpu, sig, TPU_RUNS, ms);
+                float[][] ref = want.get(sig.getString("sig"));
+                StringBuilder near = new StringBuilder();
+                for (int o = 0; ref != null && o < got.length; o++) near.append(o == 0 ? "" : "、").append(near(ref[o], got[o]));
+                line(out, "  TPU " + sig.getString("sig") + ": 開く " + open + " ms、TPU で全部 " + full + "、1 回 中央値 " + median(ms.subList(1, ms.size())) + " ms " + ms
+                        + "（計算だけ " + tpu.getLastNativeInferenceDurationNanoseconds() / 1_000_000 + " ms）、CPU との近さ " + near);
+            }
+        } finally {
+            tpu.close();
+        }
+    }
+
+    private static String shapes(JSONObject sig) throws Exception {
+        StringBuilder b = new StringBuilder(" ");
+        JSONArray ins = sig.getJSONArray("inputs");
+        for (int i = 0; i < ins.length(); i++) b.append(ins.getJSONObject(i).getJSONArray("shape"));
+        return b.toString();
+    }
+
+    /** runs the signature `runs` times with a fixed made-up input (masks: all ones); the outputs of the last run */
+    private float[][] runSig(CompiledModel m, JSONObject sig, int runs, List<Long> ms) throws Exception {
+        String s = sig.getString("sig");
+        JSONArray ins = sig.getJSONArray("inputs"), outs = sig.getJSONArray("outputs");
+        Map<String, TensorBuffer> in = new HashMap<>(), out = new HashMap<>();
+        try {
+            long seed = 1;
+            for (int i = 0; i < ins.length(); i++) {
+                JSONObject x = ins.getJSONObject(i);
+                String nm = x.getString("name"), dt = x.getString("dtype");
+                int n = x.getInt("n");
+                TensorBuffer b = m.createInputBuffer(nm, s);
+                in.put(nm, b);
+                if (dt.startsWith("float")) {
+                    float[] v = new float[n];
+                    if (nm.contains("mask")) Arrays.fill(v, 1f);
+                    else for (int j = 0; j < n; j++) { seed = seed * 6364136223846793005L + 1442695040888963407L; v[j] = ((seed >>> 40) / (float) (1 << 24) - 0.5f) * 2f; }
+                    b.writeFloat(v);
+                } else if (dt.equals("int64")) {
+                    long[] v = new long[n];
+                    Arrays.fill(v, 1);
+                    b.writeLong(v);
+                } else if (dt.equals("bool")) {
+                    boolean[] v = new boolean[n];
+                    Arrays.fill(v, true);
+                    b.writeBoolean(v);
+                } else {
+                    int[] v = new int[n];
+                    Arrays.fill(v, 1);
+                    b.writeInt(v);
+                }
+            }
+            for (int i = 0; i < outs.length(); i++) out.put(outs.getString(i), m.createOutputBuffer(outs.getString(i), s));
+            float[][] last = new float[outs.length()][];
+            for (int r = 0; r < runs && !stopped; r++) {
+                long a = System.nanoTime();
+                m.run(in, out, s);
+                for (int i = 0; i < outs.length(); i++) last[i] = out.get(outs.getString(i)).readFloat();   // reading back counts, as the app would
+                ms.add((System.nanoTime() - a) / 1_000_000);
+            }
+            return last;
+        } finally {
+            for (TensorBuffer b : in.values()) b.close();
+            for (TensorBuffer b : out.values()) b.close();
+        }
+    }
+
+    /** cosine and the largest difference relative to the largest reference value */
+    private static String near(@Nullable float[] a, @Nullable float[] b) {
+        if (a == null || b == null || a.length != b.length) return "形が違う";
+        double ab = 0, aa = 0, bb = 0, worst = 0, top = 0;
+        for (int i = 0; i < a.length; i++) {
+            if (!Float.isFinite(b[i])) return "値が壊れた（NaN/Inf）";
+            ab += a[i] * (double) b[i]; aa += a[i] * (double) a[i]; bb += b[i] * (double) b[i];
+            worst = Math.max(worst, Math.abs(a[i] - b[i]));
+            top = Math.max(top, Math.abs(a[i]));
+        }
+        return String.format(Locale.ROOT, "cos %.5f 最大差 %.1f%%", ab / (Math.sqrt(aa * bb) + 1e-12), 100 * worst / (top + 1e-12));
+    }
+
+    /** null when the file is there and matches the manifest */
+    @Nullable
+    private String fetch(String url, File to, JSONObject f) throws Exception {
+        long size = f.getLong("size");
+        if (to.length() == size) return null;
+        if (to.getParentFile() != null && to.getParentFile().getUsableSpace() < size + 500L * 1024 * 1024) return "空き容量が足りません（" + (size >> 20) + " MB ＋ 500 MB 要ります）";
+        ParallelDownload d = new ParallelDownload(url, to, (got, total) ->
+                say(to.getName() + " をダウンロードしています " + got * 100 / Math.max(1, total) + "%（" + (total >> 20) + " MB）"));
+        download = d;
+        if (stopped) d.stop(false);
+        ParallelDownload.Result r = d.run();
+        download = null;
+        if (stopped) return "止めました";
+        if (r != ParallelDownload.Result.DONE) return "ダウンロードできませんでした（" + (d.failure() != null ? d.failure().getMessage() : r) + "）";
+        say(to.getName() + " を確かめています");
+        String hex = ModelSources.sha256(to);
+        if (to.length() != size || !hex.equals(f.getString("sha256"))) {
+            long got = to.length();
+            if (!to.delete()) Log.w(TAG, "not deleted: " + to);
+            return to.getName() + " が違います（" + got + " バイト、SHA-256 " + hex + "）";
+        }
+        return null;
+    }
+
+    private static byte[] get(String url) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(20_000);
+        c.setReadTimeout(60_000);
+        try (InputStream in = c.getInputStream()) {
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
+            return b.toByteArray();
+        } finally {
+            c.disconnect();
+        }
+    }
+
+    private static long median(List<Long> x) {
+        if (x.isEmpty()) return -1;
+        List<Long> s = new ArrayList<>(x);
+        Collections.sort(s);
+        return s.get(s.size() / 2);
+    }
+
+    private String heat() {
+        PowerManager pm = (PowerManager) global.getSystemService(Context.POWER_SERVICE);
+        if (pm == null) return "?";
+        float h = pm.getThermalHeadroom(10);
+        return "状態 " + pm.getCurrentThermalStatus() + "、余裕 " + (Float.isNaN(h) ? "?" : String.format(Locale.ROOT, "%.2f", h));
+    }
+}
