@@ -50,20 +50,21 @@ public final class SpeakerSplit {
         return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY, false) && file(c).isFile();
     }
 
-    /** the recording (16 kHz mono) in parts of one voice each, in order; the same array alone when it is not cut */
-    public static synchronized float[][] parts(Context c, float[] pcm) {
+    /** the recording (16 kHz mono) in parts of one voice each, in order; the same array alone when it is not cut.
+     *  {@code pausesOnly}: a change of voice without a pause is not looked for (HearBrake) */
+    public static synchronized float[][] parts(Context c, float[] pcm, boolean pausesOnly) {
         float[][] whole = {pcm};
         if (pcm.length < SpeakerParts.LEAST_SAMPLES || !ensureLoaded(c)) return whole;
         long t0 = SystemClock.elapsedRealtime();
         int[] cuts = null;
         try {
-            cuts = nativeCuts(handle, pcm, speech(c, pcm));
+            cuts = nativeCuts(handle, pcm, speech(c, pcm), !pausesOnly);
         } catch (Exception e) {
             Log.w(TAG, "voice detector: " + e);
         }
         if (cuts == null) return whole;
         float[][] parts = SpeakerParts.split(pcm, cuts);
-        Log.i(TAG, pcm.length / 16 + " ms of audio, parts " + parts.length + ", " + (SystemClock.elapsedRealtime() - t0) + " ms");
+        Log.i(TAG, pcm.length / 16 + " ms of audio, parts " + parts.length + ", " + (SystemClock.elapsedRealtime() - t0) + " ms" + (pausesOnly ? ", pauses only" : ""));
         return parts;
     }
 
@@ -132,7 +133,7 @@ public final class SpeakerSplit {
     }
 
     private static native long nativeLoad(String path);
-    private static native int[] nativeCuts(long handle, float[] pcm, boolean[] speech);
+    private static native int[] nativeCuts(long handle, float[] pcm, boolean[] speech, boolean inside);
     private static native float[] nativeVoice(long handle, float[] pcm);
     private static native void nativeFree(long handle);
 }

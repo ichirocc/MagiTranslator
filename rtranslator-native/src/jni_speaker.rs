@@ -1,7 +1,7 @@
 //! JNI of the voice comparison (src/speaker.rs) for SpeakerSplit: one call per recording.
 
 use jni::objects::{JBooleanArray, JClass, JFloatArray, JString};
-use jni::sys::{jfloatArray, jintArray, jlong};
+use jni::sys::{jboolean, jfloatArray, jintArray, jlong};
 use jni::JNIEnv;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
@@ -17,16 +17,16 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     }
 }
 
-/// the samples where another voice begins (none: an empty array), or null on an error
+/// the samples where another voice begins (none: an empty array), or null on an error; `inside`: see Speaker::cuts
 #[no_mangle]
-pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_SpeakerSplit_nativeCuts<'l>(env: JNIEnv<'l>, _: JClass, handle: jlong, pcm: JFloatArray<'l>, speech: JBooleanArray<'l>) -> jintArray {
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_SpeakerSplit_nativeCuts<'l>(env: JNIEnv<'l>, _: JClass, handle: jlong, pcm: JFloatArray<'l>, speech: JBooleanArray<'l>, inside: jboolean) -> jintArray {
     let null = std::ptr::null_mut();
     let Ok(s) = crate::handles::get_shared::<Speaker>(handle) else { return null };
     let mut a = vec![0f32; env.get_array_length(&pcm).unwrap_or(0) as usize];
     let mut b = vec![0u8; env.get_array_length(&speech).unwrap_or(0) as usize];
     if env.get_float_array_region(&pcm, 0, &mut a).is_err() || env.get_boolean_array_region(&speech, 0, &mut b).is_err() { return null; }
     let b: Vec<bool> = b.iter().map(|&v| v != 0).collect();
-    match catch_unwind(AssertUnwindSafe(|| s.cuts(&a, &b))) {
+    match catch_unwind(AssertUnwindSafe(|| s.cuts(&a, &b, inside != 0))) {
         Ok(Ok(c)) => {
             let c: Vec<i32> = c.iter().map(|&v| v as i32).collect();
             let Ok(out) = env.new_int_array(c.len() as i32) else { return null };

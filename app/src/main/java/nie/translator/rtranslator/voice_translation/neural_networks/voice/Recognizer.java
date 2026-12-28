@@ -2295,14 +2295,22 @@ public class Recognizer extends NeuralNetworkApi {
      * it writes nothing the part is not Nepali: the Japanese text is taken as before, or Whisper's Japanese row decides alone
      * (notNepali). When its text scores below takeFrom all goes on as before. Only beside Japanese: what it writes for speech
      * in a third language is not known.
+     * startFirst: only the start is heard, and the rest when something is written for it (PhraseSplit.askNepaliAtStart).
      * @return whether the part is answered
      */
-    private boolean nepaliFirstInDual(DataContainer d, double takeFrom) {
+    private boolean nepaliFirstInDual(DataContainer d, double takeFrom, boolean startFirst) {
         if (d.nepaliFirst != null || d.neDual || d.languageCode2 == null || d.gen != generation.get()) return false;
         String one = bareLanguage(d.languageCode), two = bareLanguage(d.languageCode2);
         boolean first = "ne".equals(one) && "ja".equals(two);
         if (!first && !("ja".equals(one) && "ne".equals(two)) || !ParakeetNe.firstInDual(global) || !ensureParakeetNe()) return false;
-        ParakeetJa.Result r = hearNepali(d);
+        if (startFirst) {
+            ParakeetJa.Result start = hearNepali(java.util.Arrays.copyOf(d.data, PhraseSplit.NEPALI_START_MS * (Recorder.SAMPLE_RATE_CANDIDATES[0] / 1000)));
+            if (start != null && start.text.isEmpty()) {
+                android.util.Log.i(ParakeetNe.TAG, "first (two languages): nothing in the start of a long Japanese part: not Nepali");
+                return false;
+            }
+        }
+        ParakeetJa.Result r = hearNepali(d.data);
         if (r == null) return false;
         d.nepaliFirst = r;
         if (r.text.isEmpty()) return false;
@@ -2326,7 +2334,7 @@ public class Recognizer extends NeuralNetworkApi {
      *  Nothing written is an answer too: the model is trained to write nothing for noise and Japanese speech, and the
      *  Nepali Whisper writes made-up text there */
     private boolean recognizeNepali(DataContainer data) {
-        ParakeetJa.Result r = data.nepaliFirst != null ? data.nepaliFirst : hearNepali(data);
+        ParakeetJa.Result r = data.nepaliFirst != null ? data.nepaliFirst : hearNepali(data.data);
         if (r != null) reportNepali(data, r);
         return r != null;
     }
@@ -2339,7 +2347,7 @@ public class Recognizer extends NeuralNetworkApi {
 
     /** what the Nepali model writes for the part, null on an error */
     @Nullable
-    private ParakeetJa.Result hearNepali(DataContainer data) {
+    private ParakeetJa.Result hearNepali(float[] data) {
         long t0 = SystemClock.elapsedRealtime();
         parakeetNeUsedAt = t0;
         ParakeetJa.setCtcCheck(false);   //one switch for both models; the check is made for Japanese
@@ -2347,14 +2355,14 @@ public class Recognizer extends NeuralNetworkApi {
         if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionStarts(nie.translator.rtranslator.plamo.PlamoEngine.generating);
         ParakeetJa.Result r;
         try {
-            r = parakeetNe.transcribeTail(data.data, ParakeetJa.tailPad(global), ParakeetJa.validLength(global));
+            r = parakeetNe.transcribeTail(data, ParakeetJa.tailPad(global), ParakeetJa.validLength(global));
         } finally {
             if (budget) nie.translator.rtranslator.tools.CpuSplit.recognitionEnds();
             //magi.435: the switch is static and shared; Japanese paths that do not set it again ran without the check after one Nepali part
             ParakeetJa.setCtcCheck(ParakeetJa.ctcCheck(global));
         }
         if (r == null) return null;
-        long ms = SystemClock.elapsedRealtime() - t0, audioMs = data.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0];
+        long ms = SystemClock.elapsedRealtime() - t0, audioMs = data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0];
         android.util.Log.i("result", "result: " + nie.translator.rtranslator.tools.PrivacyLog.text(r.text.isEmpty() ? UNDEFINED_TEXT : r.text));
         android.util.Log.i("score", "score: " + r.score);
         android.util.Log.i("metrics", "asr engine=parakeet_ne lang=ne audio_ms=" + audioMs + " ms=" + ms + " rtf="
@@ -3091,19 +3099,20 @@ public class Recognizer extends NeuralNetworkApi {
      * magi.409 (setting speculateAsr): an automatic two-language recording (Japanese and another language) heard by
      * Parakeet as soon as it went quiet, while the recorder waits for its end. Run only with nothing else to recognise,
      * and only while no voice came after (current: the recorder's voice time). parakeetFirstInDual uses it when the
-     * recording handed on carries the same token.
+     * recording handed on carries the same token. {@code brake}: why it is not heard now (HearBrake), null: it is.
      */
     public void speculate(final float[] data, final long token, final java.util.function.LongSupplier current,
-                          final String languageCode1, final String languageCode2) {
+                          final String languageCode1, final String languageCode2, final java.util.function.Supplier<String> brake) {
         if (parakeet == null || data == null || data.length == 0 || enqueueExecutor.isShutdown()) return;
         if (!ParakeetJa.firstInDual(global) || "ja".equals(bareLanguage(languageCode1)) == "ja".equals(bareLanguage(languageCode2))) return;
-        if (handedIn.get() > 0) return;   //recordings wait: no room
+        if (handedIn.get() > 0 || braked(brake)) return;   //recordings wait: no room
         final int gen = generation.get();
         enqueue(() -> {
             if (gen != generation.get() || handedIn.get() > 0 || current.getAsLong() != token) {
                 android.util.Log.i("speculate", "skipped: " + (handedIn.get() > 0 ? "a recording waits" : "voice came after it"));
                 return;
             }
+            if (braked(brake)) return;
             synchronized (lock) {
                 if (parakeet == null) return;
                 long t0 = SystemClock.elapsedRealtime();
@@ -3141,6 +3150,16 @@ public class Recognizer extends NeuralNetworkApi {
                 }
             }
         });
+    }
+
+    private volatile String brakedFor = null;
+
+    /** logged when the reason changes only: a talk comes here several times a second */
+    private boolean braked(java.util.function.Supplier<String> brake) {
+        String why = brake.get();
+        if (!java.util.Objects.equals(why, brakedFor)) android.util.Log.i("speculate", why == null ? "goes on" : "stopped: " + why);
+        brakedFor = why;
+        return why != null;
     }
 
     /** conversation mode: Parakeet's result for the Japanese part heard ahead, its token and generation (lock) */
@@ -3257,10 +3276,11 @@ public class Recognizer extends NeuralNetworkApi {
                 + " taken=" + sure);
         if (ahead != null) logHeardAheadStability(ahead, d, r, sure);   //magi.413
         //before the rules below: for Nepali the Japanese model writes nothing (a short word) or Japanese it is not very sure of
-        if ((!sure || r.score < ParakeetNe.ASK_BELOW) && nepaliFirstInDual(d, ParakeetNe.TAKE_FROM)) return true;
+        if ((!sure || r.score < ParakeetNe.ASK_BELOW)
+                && nepaliFirstInDual(d, ParakeetNe.TAKE_FROM, PhraseSplit.askNepaliAtStart(sure, audioMs, letters(p)))) return true;
         //a short Nepali word it writes as a Japanese one, rather sure of it: the text of the Nepali model wins unless it scores clearly less
         if (sure && PhraseSplit.askNepaliWhenShort(PhraseSplit.partSpeechReads(d.data), r.score)
-                && nepaliFirstInDual(d, r.score - PhraseSplit.DUAL_SHORT_BEHIND)) return true;
+                && nepaliFirstInDual(d, r.score - PhraseSplit.DUAL_SHORT_BEHIND, false)) return true;
         //sure Japanese that sounds Vietnamese: only a clear Vietnamese sentence wins over it (Japanese with an accent)
         if ((!sure || soundsVietnamese) && vietnameseFirstInDual(d, soundsVietnamese, sure)) return true;
         //neither model wrote anything: nobody spoke, or too unclear for both. Whisper's two rows take the longest of all there and

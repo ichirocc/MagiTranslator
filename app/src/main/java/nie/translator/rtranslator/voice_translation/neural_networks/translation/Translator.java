@@ -2136,6 +2136,9 @@ public class Translator extends NeuralNetworkApi {
         return translating.get() > 0;
     }
 
+    /** translations waiting behind the running one */
+    public int waiting() { return Math.max(0, translating.get() - 1); }
+
     /** magi.386: a text screen translation queued or running (isTranslating counts the voice modes' too) */
     public boolean isTextTranslating(){
         return textTranslating.get() > 0;
