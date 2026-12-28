@@ -446,6 +446,25 @@ pub extern "system" fn Java_nie_translator_rtranslator_tools_CpuSplit_nativeHeat
     crate::coordinator::global().set_heat((status - 1).max(0) as usize);
 }
 
+/// A turn for a model that Java runs (tools.DeviceTurn, coordinator::enter): waits, then the turn's number * 4 + the
+/// device (0 CPU, 1 GPU, 2 TPU); -1 when the work is put off. `devices`: bit per device it may run on; `work`: 0
+/// hearing, 1 translation, 2 hearing again.
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_tools_DeviceTurn_nativeEnter(mut env: JNIEnv, _: JClass, job: jni::objects::JString, work: jni::sys::jint, units: jni::sys::jdouble, devices: jni::sys::jint) -> jni::sys::jlong {
+    use crate::{coordinator::Device, onnx::pool::Work};
+    let Ok(job) = env.get_string(&job).map(String::from) else { return -1 };
+    let work = match work { 0 => Work::Hearing, 1 => Work::Translation, _ => Work::Rehearing };
+    let devices: Vec<Device> = [Device::Cpu, Device::Gpu, Device::Tpu].into_iter().filter(|d| devices >> *d as i32 & 1 == 1).collect();
+    let units = if units.is_finite() { units } else { 1.0 };
+    crate::coordinator::global().enter(&job, work, units, &devices).map_or(-1, |(t, d)| t as i64 * 4 + d as i64)
+}
+
+/// The end of the work of a turn; `ok`: it gave a result.
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_tools_DeviceTurn_nativeLeave(_: JNIEnv, _: JClass, turn: jni::sys::jlong, ok: jni::sys::jboolean) {
+    crate::coordinator::global().leave((turn / 4) as u64, ok != 0);
+}
+
 /// The memory kept between the steps of a model goes back to the system (Android asks for memory, onTrimMemory).
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_tools_CpuSplit_nativeTrimMemory(_: JNIEnv, _: JClass) {
