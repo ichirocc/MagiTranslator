@@ -90,6 +90,10 @@ public final class JaAnswer {
     /** The answer written out for the translation, or the answer itself when the question does not decide it. */
     public static String clarify(String question, String answer) {
         if (question == null || answer == null) return answer;
+        return MagiText.pick("clarify", () -> clarifyJava(question, answer), question, answer);
+    }
+
+    private static String clarifyJava(String question, String answer) {
         String a = answer.trim(), q = JaPerson.lastSentence(question);
         if (q.isEmpty() || !Q_END.matcher(q).find()) return answer;
         boolean yes = YES.matcher(a).matches(), no = NO.matcher(a).matches(), fine = FINE.matcher(a).matches();

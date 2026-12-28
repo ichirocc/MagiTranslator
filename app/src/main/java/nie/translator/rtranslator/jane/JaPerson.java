@@ -41,6 +41,11 @@ public final class JaPerson {
     /** The person a sentence's ending fixes for its subject, or null when the ending fixes nobody. */
     public static Person of(String ja) {
         if (ja == null) return null;
+        String who = MagiText.pickOrNull("person", () -> { Person p = ofJava(ja); return p == null ? null : p.name(); }, ja);
+        return who == null ? null : Person.valueOf(who);
+    }
+
+    private static Person ofJava(String ja) {
         String last = lastSentence(ja);
         if (last.isEmpty() || NAMED_SUBJECT.matcher(last).find()) return null;
         if (YOU.matcher(last).find()) return Person.YOU;
@@ -65,6 +70,10 @@ public final class JaPerson {
     /** Whether the Nepali of a sentence contradicts the person its Japanese ending fixes. */
     public static boolean contradicts(Person p, String ne) {
         if (p == null || ne == null) return false;
+        return MagiText.test("contradicts", () -> contradictsJava(p, ne), p.name(), ne);
+    }
+
+    private static boolean contradictsJava(Person p, String ne) {
         String last = lastNeSentence(ne);
         boolean first = NE_FIRST.matcher(last).find(), other = NE_OTHER.matcher(last).find();
         switch (p) {
@@ -82,7 +91,11 @@ public final class JaPerson {
 
     /** The Japanese with the fixed subject written out in its last sentence, for the model only (私が / あなたが). */
     public static String withSubject(String ja, Person p) {
-        if (p == null || p == Person.NOT_ME) return ja;
+        if (ja == null || p == null || p == Person.NOT_ME) return ja;
+        return MagiText.pick("with_subject", () -> withSubjectJava(ja, p), p.name(), ja);
+    }
+
+    private static String withSubjectJava(String ja, Person p) {
         String last = lastSentence(ja);
         int at = ja.lastIndexOf(last);
         if (at < 0) return ja;

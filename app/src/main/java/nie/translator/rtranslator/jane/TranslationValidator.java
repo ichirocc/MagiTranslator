@@ -154,20 +154,48 @@ public final class TranslationValidator {
      */
     public static Issue answerDirection(JaAnswer.Kind kind, String out, String lang) {
         if (kind == null || kind == JaAnswer.Kind.NONE || out == null || !answerDirectionCheck()) return null;
+        boolean flipped = MagiText.test("flipped", () -> flippedJava(kind, out, lang), kind.name(), out, "vi".equals(lang) ? "vi" : "ne");
+        return flipped ? new Issue(Kind.ANSWER_FLIPPED, true, kind == JaAnswer.Kind.DECLINE ? "decline" : "consent") : null;
+    }
+
+    private static boolean flippedJava(JaAnswer.Kind kind, String out, String lang) {
         String t = IrText.nfc(out.trim());
-        if (t.isEmpty()) return null;
+        if (t.isEmpty()) return false;
         boolean vi = "vi".equals(lang);
         if (kind == JaAnswer.Kind.DECLINE) {
             boolean neg = vi ? VI_DECLINE.matcher(VI_ASKS.matcher(t).replaceAll("")).find() : (NE_DECLINE.matcher(t).find() || NeAnalyzer.hasNegation(t));
             boolean accept = (vi ? VI_ACCEPT : NE_ACCEPT).matcher(t).find();
-            return accept && !neg ? new Issue(Kind.ANSWER_FLIPPED, true, "decline") : null;
+            return accept && !neg;
         }
-        boolean refuse = (vi ? VI_REFUSE : NE_REFUSE).matcher(t).find();
-        return refuse ? new Issue(Kind.ANSWER_FLIPPED, true, "consent") : null;
+        return (vi ? VI_REFUSE : NE_REFUSE).matcher(t).find();
     }
 
     /** ja -> ne */
     public static List<Issue> validateJaToNe(String sourceJa, String ne, List<String> requiredTargets) {
+        List<String> fields = new ArrayList<>(java.util.Arrays.asList(sourceJa, ne));
+        if (requiredTargets != null) fields.addAll(requiredTargets);
+        return check("check_ne", () -> jaToNe(sourceJa, ne, requiredTargets), fields);
+    }
+
+    private interface Check { List<Issue> run(); }
+
+    /** `jv`'s issues, or the Rust's (MagiText) */
+    private static List<Issue> check(String kind, Check jv, List<String> fields) {
+        if (MagiText.mode() == MagiText.OFF || fields.contains(null)) return jv.run();
+        String found = MagiText.pick(kind, () -> {
+            StringBuilder b = new StringBuilder();
+            for (Issue i : jv.run()) b.append(i.kind).append('\t').append(i.hard ? "1" : "").append('\t').append(i.detail == null ? "" : "+" + i.detail).append('\n');
+            return b.toString();
+        }, fields.toArray(new String[0]));
+        List<Issue> issues = new ArrayList<>();
+        for (String l : found.split("\n")) {
+            String[] f = l.split("\t", 3);
+            if (f.length == 3) issues.add(new Issue(Kind.valueOf(f[0]), f[1].equals("1"), f[2].isEmpty() ? null : f[2].substring(1)));
+        }
+        return issues;
+    }
+
+    private static List<Issue> jaToNe(String sourceJa, String ne, List<String> requiredTargets) {
         List<Issue> issues = new ArrayList<>();
         if (ne == null || ne.trim().isEmpty()) { issues.add(new Issue(Kind.EMPTY, true, null)); return issues; }
         return compareJaToNe(sourceJa(sourceJa), NeAnalyzer.analyze(ne), requiredTargets, issues);
@@ -234,6 +262,10 @@ public final class TranslationValidator {
 
     /** ne -> ja */
     public static List<Issue> validateNeToJa(String sourceNe, String ja) {
+        return check("check_ja", () -> neToJa(sourceNe, ja), java.util.Arrays.asList(sourceNe, ja));
+    }
+
+    private static List<Issue> neToJa(String sourceNe, String ja) {
         List<Issue> issues = new ArrayList<>();
         if (ja == null || ja.trim().isEmpty()) { issues.add(new Issue(Kind.EMPTY, true, null)); return issues; }
         return compareNeToJa(sourceNe(sourceNe), JaAnalyzer.analyze(ja), issues);

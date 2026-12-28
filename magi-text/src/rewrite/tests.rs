@@ -14,7 +14,7 @@ fn every_pattern_compiles() {
         "ne-person",
         "vi-person",
     ] {
-        assert!(!rules(lang).is_empty(), "{lang}");
+        assert!(source_words::rows(lang).next().is_some(), "{lang}");
     }
     for l in tables::lines(include_str!("../rules/tables.tsv")) {
         if let [name, "p", _] = l.split('\t').collect::<Vec<_>>()[..] {
@@ -835,4 +835,34 @@ fn a_character_outside_the_bmp_is_no_letter_of_a_word() {
     // Java's Character.isLetterOrDigit(char) sees its two halves: mới𠮷 is mới (the fashion), not another word
     assert_eq!(vi_input("Chiều mốt mới𠮷."), "Chiều mốt mới𠮷.");
     assert_eq!(vi_input("Chiều mốt mời."), "Chiều ngày mốt mời.");
+}
+
+/// Where a pattern matches, the look for a few of them together finds something too.
+#[test]
+fn near_misses_no_match() {
+    let texts: Vec<Vec<&str>> = tables::lines(include_str!("java_parity.tsv"))
+        .map(|l| l.split('\t').skip(1).collect())
+        .collect();
+    let texts: Vec<&str> = texts.into_iter().flatten().collect();
+    let mut found = 0;
+    for lang in [
+        "ja",
+        "ne",
+        "vi",
+        "vi-dialect",
+        "ja-dialect",
+        "ja-modern",
+        "ne-spelling",
+    ] {
+        for (pattern, _) in source_words::rows(lang) {
+            let (r, near) = (j::p(pattern), j::Near::new([pattern]));
+            for t in &texts {
+                if j::is_match(&r, t) {
+                    assert!(near.may(0, t), "{pattern}\n{t}");
+                    found += 1;
+                }
+            }
+        }
+    }
+    assert!(found > 100, "{found}");
 }

@@ -30,7 +30,18 @@ public final class NumberRepair {
 
     /** {@link #repair(String, List)}; without the setting only for a number of five digits or more */
     public static String repair(String output, List<TranslationValidator.Issue> issues, boolean setting) {
-        if (issues == null) return null;
+        if (output == null || issues == null) return null;
+        List<String> fields = new java.util.ArrayList<>(List.of(output, setting ? "1" : ""));
+        for (TranslationValidator.Issue i : issues) {
+            boolean lost = i.kind == TranslationValidator.Kind.NUMBER_LOST;
+            if (!lost && i.kind != TranslationValidator.Kind.NUMBER_ADDED) continue;
+            fields.addAll(List.of(lost ? "lost" : "added", i.hard ? "1" : "", i.detail == null ? "" : i.detail));
+        }
+        if (fields.size() == 2) return null;
+        return MagiText.pickOrNull("zeros", () -> repairJava(output, issues, setting), fields.toArray(new String[0]));
+    }
+
+    private static String repairJava(String output, List<TranslationValidator.Issue> issues, boolean setting) {
         if (!setting) for (TranslationValidator.Issue i : issues)
             if (i.kind == TranslationValidator.Kind.NUMBER_LOST && !PlamoTranslator.bigNumber(i.detail)) return null;
         return repair(output, issues);

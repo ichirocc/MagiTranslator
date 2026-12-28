@@ -78,6 +78,10 @@ public final class CareRegister {
     /** The Nepali with the care-register rules applied whose Japanese condition holds. */
     public static String fix(String ja, String ne) {
         if (ja == null || ne == null || ne.isEmpty()) return ne;
+        return MagiText.pick("care_ne", () -> fixJava(ja, ne), ja, ne);
+    }
+
+    private static String fixJava(String ja, String ne) {
         String out = ne;
         for (Rule r : RULES) {
             if (!r.ja.matcher(ja).find() || (r.jaUnless != null && r.jaUnless.matcher(ja).find())) continue;

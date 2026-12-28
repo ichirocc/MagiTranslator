@@ -10,7 +10,7 @@ trap 'rm -rf "$work"' EXIT
 javac -nowarn -encoding UTF-8 -d "$work" \
     $(find "$android/app/src/main/java/nie/translator/rtranslator/jane" -name '*.java') "$here/DumpRules.java"
 for table in hint_words ne_spelling asr_care_fix asr_care_context asr_context_fix care_frame_words person_names \
-    name_kanji place_kanji name_fix asr_hint_words; do
+    name_kanji place_kanji name_fix asr_hint_words sentence_end; do
     cp "$android/app/src/main/resources/jane/$table.tsv" "$rules/"
 done
 cp "$android/app/src/main/resources/jane/surnames.txt" "$android/app/src/main/resources/jane/given_names.txt" "$rules/"

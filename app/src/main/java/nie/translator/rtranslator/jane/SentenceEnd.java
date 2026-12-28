@@ -39,7 +39,10 @@ public final class SentenceEnd {
     /** @param lang "ja", "ne" or "vi"; any other language: false */
     public static boolean complete(String text, String lang) {
         Table table = text == null || lang == null ? null : TABLES.get(lang);
-        if (table == null) return false;
+        return table != null && MagiText.test("over", () -> completeJava(table, text, lang), text, lang);
+    }
+
+    private static boolean completeJava(Table table, String text, String lang) {
         String t = Normalizer.normalize(text, Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
         int n = t.length();
         while (n > 0 && MARKS.indexOf(t.charAt(n - 1)) >= 0) n--;

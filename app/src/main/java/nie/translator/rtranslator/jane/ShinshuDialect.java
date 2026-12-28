@@ -104,6 +104,10 @@ public final class ShinshuDialect {
     /** the text with the dialect words in standard Japanese (the same object when nothing changed) */
     public static String toStandard(String ja) {
         if (ja == null || ja.isEmpty()) return ja;
+        return MagiText.pick("dialect", () -> toStandardJava(ja), ja);
+    }
+
+    private static String toStandardJava(String ja) {
         String out = ja;
         for (int i = 0; i < FROM.length; i++) {
             Matcher m = FROM[i].matcher(out);

@@ -89,7 +89,9 @@ final class NeRequests {
             + "{0,12}नु(?:होस्|होला))(?=(?:\\s+(?:है|ल|नि))?\\s*(?:[।!,]|$))");
 
     /** रेलिङ नसमाती नहिँड्नुहोस् -> रेलिङ समातेर मात्र हिँड्नुहोस् */
-    static String notWithout(String ne) {
+    static String notWithout(String ne) { return MagiText.pick("not_without", () -> notWithoutJava(ne), ne); }
+
+    private static String notWithoutJava(String ne) {
         if (!ne.contains("नसमाती") && !ne.contains("नलगाई")) return ne;
         Matcher m = NOT_WITHOUT.matcher(ne);
         StringBuffer out = new StringBuffer();
@@ -98,7 +100,7 @@ final class NeRequests {
     }
 
     static String rewrite(String ne) {
-        if (ne != null && Boolean.parseBoolean(System.getProperty("jane.neRequests", "true"))) ne = notWithout(ne);
+        if (ne != null && Boolean.parseBoolean(System.getProperty("jane.neRequests", "true"))) ne = notWithoutJava(ne);
         if (ne == null || !ne.contains("दिन") && !ne.contains("दिए") && !ne.contains("हुन्छ") && !ne.contains("चाहियो") && !ne.contains("भन्नु") || !Boolean.parseBoolean(System.getProperty("jane.neRequests", "true"))) return ne;
         StringBuilder out = new StringBuilder(ne.length());
         for (String s : SENTENCE.split(ne)) {
