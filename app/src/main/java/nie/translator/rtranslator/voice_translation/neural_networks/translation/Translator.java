@@ -1914,6 +1914,11 @@ public class Translator extends NeuralNetworkApi {
         });
     }
 
+    private boolean screenOff() {
+        android.os.PowerManager pm = (android.os.PowerManager) global.getSystemService(android.content.Context.POWER_SERVICE);
+        return pm != null && !pm.isInteractive();
+    }
+
     /** @param givenTicket the utterance's ticket for a draft-first translation, null: a new one (taken at submit time) */
     private void translateInternal(final String textToTranslate, final CustomLocale languageInput, final CustomLocale languageOutput, int beamSize, boolean saveResults, Global.RTranslatorMode rtranslatorMode, @Nullable final TranslateListener responseListener, @Nullable final Plan plan, @Nullable final TranslationCancellation.Ticket givenTicket) {
         final TranslationCancellation.Ticket ticket = givenTicket != null ? givenTicket : cancellation.newTicket(rtranslatorMode.ordinal());
@@ -1928,6 +1933,7 @@ public class Translator extends NeuralNetworkApi {
             nie.translator.rtranslator.voice_translation._text_translation.TranslationKeepAliveService.start(global);
         }
         final long submittedAtMs = android.os.SystemClock.elapsedRealtime();
+        final boolean saidUnseen = screenOff();
         final Runnable t = new Runnable() {
             public void run() {
                 //how long the request waited for the worker, and how many wait behind it
@@ -1940,7 +1946,8 @@ public class Translator extends NeuralNetworkApi {
                         rtranslatorMode != Global.RTranslatorMode.TEXT_TRANSLATION_MODE, plan != null, waitedMs, behind,
                         androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
                                 .getBoolean(nie.translator.rtranslator.tools.StaleQueueDrop.KEY, false))
-                        && !nie.translator.rtranslator.tools.StaleQueueDrop.keep(textToTranslate);
+                        && !nie.translator.rtranslator.tools.StaleQueueDrop.keep(textToTranslate)
+                        && !saidUnseen && !screenOff();   //nobody saw it: it is read when the screen comes back
                 //magi.317: busy or long: PLaMo translates this one without the conversation history
                 nie.translator.rtranslator.jane.PlamoTranslator pt = plamoTranslator;
                 if (pt != null) pt.setTightJaCap(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)

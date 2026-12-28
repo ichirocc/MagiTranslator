@@ -149,6 +149,12 @@ public class GuiMessage implements Parcelable {
         return sideUnknown;
     }
 
+    /** a row read back after the app had ended: the time it was made then */
+    public GuiMessage madeAt(long time) {
+        this.time = time;
+        return this;
+    }
+
     public long getTime() {
         return time;
     }

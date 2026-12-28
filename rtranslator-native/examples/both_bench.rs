@@ -66,8 +66,10 @@ fn main() {
     // a sentence is heard every `every` ms, as in a conversation, while translations follow one another
     for round in 0..2 {
         for (every, third) in [(0u64, false), (1000, false), (1000, true)] {
-            for mode in ["equal share", "hearing first", "pause"] {
-                pool::set_hearing_first(mode != "equal share");
+            for mode in ["equal share", "hearing first", "pause", "screen off"] {
+                pool::set_hearing_first(mode == "hearing first" || mode == "pause");
+                // SCREEN_OFF_THREADS: the cap while the screen is off (0 or unset = none)
+                pool::set_screen_off(mode == "screen off", std::env::var("SCREEN_OFF_THREADS").ok().and_then(|v| v.parse().ok()).unwrap_or(0));
                 pool::set_pause_for_hearing(mode == "pause");
                 let stop = AtomicBool::new(false);
                 let paced = |t0: Instant, n: usize| std::thread::sleep(std::time::Duration::from_millis(every * n as u64).saturating_sub(t0.elapsed()));

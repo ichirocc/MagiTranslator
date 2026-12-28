@@ -120,21 +120,6 @@ public final class PhraseSplit {
         return false;
     }
 
-    /** magi.329: with the screen off, a part counts as without voice also when few of its speech reads were voiced */
-    static final int SCREEN_OFF_MAX_VOICED_PERCENT = 20;
-
-    /** magi.329 (device 12-14 23:01 to 12-15 04:09, screen off: 11 parts checked by ear held no speech, only rustling;
-     *  their voiced / speech reads 0/10 to 3/64, under 20 %; parts of real speech counted 6/6, 8/8, 12/12): an automatic
-     *  part with fewer than SCREEN_OFF_MAX_VOICED_PERCENT of its speech reads voiced. Used only with the screen off */
-    public static boolean fewVoiced(int speechReads, int voicedReads) {
-        return speechReads > 0 && voicedReads >= 0 && voicedReads * 100 < speechReads * SCREEN_OFF_MAX_VOICED_PERCENT;
-    }
-
-    public static synchronized boolean automaticFewVoiced(float[] data) {
-        for (Object[] a : partVoicing) if (a[0] == data) return (Boolean) a[4] && fewVoiced((Integer) a[3], (Integer) a[1]);
-        return false;
-    }
-
     /** a part with at least this many voiced reads (~120 ms each), at least half of its speech reads, was somebody speaking */
     static final int SPOKEN_MIN_VOICED_READS = 4;
 
@@ -156,14 +141,7 @@ public final class PhraseSplit {
     static final long NO_VOICE_MAX_WAIT_MILLIS = 4000;
 
     public static boolean skipWithoutVoice(boolean automaticWithoutVoice, int behind, long waitedMillis) {
-        return skipWithoutVoice(automaticWithoutVoice, behind, waitedMillis, false);
-    }
-
-    /** magi.328: with the screen off too (device 12-14 night, screen off 8 h: doors, wind and knocks, voiced reads 0,
-     *  each took Whisper 3-4 s, and its 「Cảm ơn các bạn đã đón tìm về video này.」 was translated). Nobody reads the
-     *  screen then; quiet speech next to the phone is still recognised while the screen is on */
-    public static boolean skipWithoutVoice(boolean automaticWithoutVoice, int behind, long waitedMillis, boolean screenOff) {
-        return automaticWithoutVoice && (screenOff || behind > 0 || waitedMillis > NO_VOICE_MAX_WAIT_MILLIS);
+        return automaticWithoutVoice && (behind > 0 || waitedMillis > NO_VOICE_MAX_WAIT_MILLIS);
     }
 
     /** magi.409: the recorder's voice token (its last voice time) of each automatic recording it handed on, by identity */
@@ -173,6 +151,13 @@ public final class PhraseSplit {
         if (data == null) return;
         speculationTokens.addLast(new Object[]{data, token});
         while (speculationTokens.size() > 8) speculationTokens.pollFirst();
+    }
+
+    /** the audio waits as 16 bit: what is known of it goes to {@code to} (a stand-in, then the new array), and the
+     *  old array is not held here any more */
+    public static synchronized void rekey(Object from, Object to) {
+        for (Object[] a : partVoicing) if (a[0] == from) a[0] = to;
+        for (Object[] a : speculationTokens) if (a[0] == from) a[0] = to;
     }
 
     /** the token the recorder gave this audio, 0 when none */

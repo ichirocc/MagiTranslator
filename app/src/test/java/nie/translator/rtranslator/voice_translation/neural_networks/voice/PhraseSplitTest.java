@@ -234,13 +234,6 @@ public class PhraseSplitTest {
             yes(PhraseSplit.skipWithoutVoice(true, 0, 9000), "magi.307: no voice, waited 9 s: skipped");
             yes(!PhraseSplit.skipWithoutVoice(true, 0, 500), "magi.307: no voice, nothing waiting: still recognised (quiet speech)");
             yes(!PhraseSplit.skipWithoutVoice(false, 3, 9000), "magi.307: voiced or manual parts never skipped");
-            yes(PhraseSplit.skipWithoutVoice(true, 0, 500, true), "magi.328: no voice, screen off: skipped");
-            for (int[] n : new int[][]{{10, 0}, {69, 2}, {37, 1}, {40, 2}, {34, 3}, {64, 3}, {30, 1}, {15, 0}})
-                yes(PhraseSplit.fewVoiced(n[0], n[1]), "magi.329: night rustling " + n[1] + "/" + n[0] + ": few voiced");
-            for (int[] n : new int[][]{{6, 6}, {8, 8}, {12, 12}, {3, 3}, {5, 1}, {0, 0}})
-                yes(!PhraseSplit.fewVoiced(n[0], n[1]), "magi.329: " + n[1] + "/" + n[0] + ": not few voiced");
-            yes(!PhraseSplit.skipWithoutVoice(true, 0, 500, false), "magi.328: no voice, screen on, idle: recognised");
-            yes(!PhraseSplit.skipWithoutVoice(false, 0, 500, true), "magi.328: voiced, screen off: recognised");
         }
         //magi.322: the part cap (device: TV-held parts of 26 s, 22 s, 19 s)
         yes(PhraseSplit.partTooLong(26194 * 16, 16000), "a 26 s part is over the part cap");

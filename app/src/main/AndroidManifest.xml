@@ -39,6 +39,9 @@
     <!-- no Bluetooth or location permission: they were for the two-phone Bluetooth conversation mode (removed) -->
 
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- the app updates itself from its GitHub releases (setting autoUpdate, tools.AppUpdater) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <!-- magi.194: Android 17 (API 37) blocks direct NPU access (NNAPI included) for apps targeting it unless they
          declare this feature; not required, so the app still installs everywhere -->
@@ -118,6 +121,19 @@
             android:theme="@style/Theme.RTranslator.FullScreen"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
 
+        <service android:name="nie.translator.rtranslator.tools.AppUpdater$Job"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false" />
+        <receiver android:name="nie.translator.rtranslator.tools.AppUpdater$Answer"
+            android:exported="false" />
+        <!-- exported: the download's end comes from the system's download app; every event is checked against the app's own state -->
+        <receiver android:name="nie.translator.rtranslator.tools.AppUpdater$Events"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <service android:name="nie.translator.rtranslator.voice_translation._walkie_talkie_mode._walkie_talkie.WalkieTalkieService"
             android:foregroundServiceType="dataSync|microphone"/>
         <service android:name="nie.translator.rtranslator.GeneralService" />

@@ -1082,12 +1082,82 @@ public class WalkieTalkieService extends VoiceTranslationService {
             speechRecognizer.addCallback(speechRecognizerSingleCallback);
         }
         speechRecognizer.setHeardAheadListener(heardAheadListener);   //magi.414 (the current recognizer; set again is the same)
+        speechRecognizer.setLostListener(lostListener);
+        if (!keeping) {
+            keeping = true;
+            nie.translator.rtranslator.tools.ScreenOffKeeper.Saved saved = nie.translator.rtranslator.tools.ScreenOffKeeper.takeSaved(this);
+            nie.translator.rtranslator.tools.ScreenOffKeeper.begin(this, this::rowsToKeep);
+            if (saved != null) goOn(saved);
+        }
         return startType;
+    }
+
+    /** this service keeps its conversation while the screen is off (ScreenOffKeeper) */
+    private boolean keeping = false;
+    /** IDs of rows read back or without a translation: far below the early bubbles', never a translation's */
+    private long nextOwnRowId = Long.MIN_VALUE / 2;
+    /** the recording IDs of the parts read back: none that a language button gives */
+    private static final int READ_BACK_RECORDING = 1_000_000_000;
+
+    /**
+     * Main thread: the app ended (the system, a fault) while the screen was off: its rows are shown again, the sentences
+     * without a translation are translated and the sound not heard yet is recognised, in the order they were said.
+     */
+    private void goOn(nie.translator.rtranslator.tools.ScreenOffKeeper.Saved saved) {
+        java.util.List<nie.translator.rtranslator.tools.ScreenOffStore.Row> open = new java.util.ArrayList<>();
+        for (nie.translator.rtranslator.tools.ScreenOffStore.Row r : saved.rows) {
+            CustomLocale from = CustomLocale.getInstance(r.from), to = CustomLocale.getInstance(r.to);
+            if (from == null || to == null) continue;
+            if (!r.done) { if (r.source != null) open.add(r); continue; }
+            GuiMessage row = new GuiMessage(new Message(r.source, this, r.text), from, to, nextOwnRowId++, r.mine, true).madeAt(r.time);
+            notifyMessage(row);
+            addOrUpdateMessage(row);
+        }
+        for (nie.translator.rtranslator.tools.ScreenOffStore.Row r : open) {
+            CustomLocale from = CustomLocale.getInstance(r.from), to = CustomLocale.getInstance(r.to);
+            translateAuto(r.source, from, to, TRANSLATOR_BEAM_SIZE, false, r.mine ? firstResultTranslateListener : secondResultTranslateListener);
+        }
+        double unheard = 0;
+        for (nie.translator.rtranslator.tools.HeardPart p : saved.parts) {
+            if (currentLanguageFor(p.language1) == null || (p.language2 != null && currentLanguageFor(p.language2) == null)) {
+                unheard += p.samples / 16000.0;   //the languages were changed since: its result would be thrown away
+                continue;
+            }
+            recognitionStarted();
+            utterances.handedPart(instantNow());
+            if (p.language2 == null) {
+                int recording = READ_BACK_RECORDING + p.contextKey;
+                pendingAdd(-recording, false);
+                partStarted();
+                speechRecognizer.recognize(p.sound(), SPEECH_BEAM_SIZE, p.language1, recording);
+            } else {
+                speechRecognizer.recognize(p.sound(), SPEECH_BEAM_SIZE, p.language1, p.language2);
+            }
+        }
+        if (unheard > 0) showLost(unheard);
+        Log.i("walkieTalkie", "conversation read back: " + saved.rows.size() + " rows (" + open.size() + " to translate), " + saved.parts.size() + " parts to hear");
+    }
+
+    private final java.util.function.DoubleConsumer lostListener = seconds -> mainHandler.post(() -> showLost(seconds));
+    private long lostRowId = 0;
+    private double lostSeconds = 0;
+
+    /** main thread: speech that was never recognised is told in the conversation; one row while nothing comes between */
+    private void showLost(double seconds) {
+        CustomLocale a = firstLanguage, b = secondLanguage;
+        if (destroyed || a == null || b == null) return;
+        if (lostRowId == 0 || !isLastRow(lostRowId)) { lostRowId = nextOwnRowId++; lostSeconds = 0; }
+        lostSeconds += seconds;
+        GuiMessage row = new GuiMessage(new Message(null, this, getString(nie.translator.rtranslator.R.string.speech_not_heard,
+                Math.max(1, Math.round(lostSeconds)))), a, b, lostRowId, true, true);
+        notifyMessage(row);
+        addOrUpdateMessage(row);
     }
 
     @Override
     public void onDestroy() {
         Log.i("walkieTalkie", "WalkieTalkie service destroyed");
+        if (keeping) nie.translator.rtranslator.tools.ScreenOffKeeper.end(this);   //the user ended the conversation
         //disconnect speechRecognizerCallback. The recognizer can already be gone (released when the model
         //settings changed, or never loaded): leaving the screen then crashed here (NullPointerException, 2026-11-30)
         //magi.414: the listening row is taken away while the screen can still be told (the handler is emptied below)
@@ -1096,6 +1166,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
         Recognizer recognizer = speechRecognizer;
         if (recognizer != null) {
             recognizer.clearHeardAheadListener(heardAheadListener);
+            recognizer.setLostListener(null);
             recognizer.removeMultiCallback(speechRecognizerCallback);
             recognizer.removeCallback(speechRecognizerSingleCallback);
             recognizer.stop();

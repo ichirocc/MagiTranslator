@@ -86,7 +86,17 @@ pub fn adaptive_share() -> bool { ADAPTIVE.load(Ordering::Acquire) }
 /// on every core for a third caller (several people talking: a recognition, a translation and a second hearing).
 static HEARING_FIRST: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 pub fn set_hearing_first(on: bool) { HEARING_FIRST.store(on, Ordering::Release); }
-pub fn hearing_first() -> bool { HEARING_FIRST.load(Ordering::Acquire) }
+pub fn hearing_first() -> bool { HEARING_FIRST.load(Ordering::Acquire) || screen_off() }
+
+/// Nobody reads while the screen is off: hearing goes first whatever the switches say, and a translation stands still
+/// for as long as an encoder runs. `threads` caps every job meanwhile (0 = no cap).
+static SCREEN_OFF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static SCREEN_OFF_THREADS: AtomicUsize = AtomicUsize::new(0);
+pub fn set_screen_off(off: bool, threads: usize) {
+    SCREEN_OFF_THREADS.store(threads, Ordering::Release);
+    SCREEN_OFF.store(off, Ordering::Release);
+}
+pub fn screen_off() -> bool { SCREEN_OFF.load(Ordering::Acquire) }
 
 /// What the jobs of a thread are for, the most urgent first.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -143,10 +153,14 @@ pub fn while_hearing<T>(f: impl FnOnce() -> T) -> T {
 #[derive(Default)]
 pub struct Pauses { stood: std::time::Duration }
 const PAUSE_TOTAL: std::time::Duration = std::time::Duration::from_millis(500);
+/// A single pause with the screen off: longer than any encoder should run, so a translation never hangs on one that does.
+const SCREEN_OFF_PAUSE: std::time::Duration = std::time::Duration::from_secs(10);
 
 impl Pauses {
     /// Between two steps of a translation: waits while an encoder runs, as far as the pauses allow.
     pub fn give_way(&mut self) {
+        let t = std::time::Instant::now();
+        while screen_off() && HEARING_NOW.load(Ordering::Acquire) != 0 && t.elapsed() < SCREEN_OFF_PAUSE { std::thread::sleep(std::time::Duration::from_millis(2)); }
         if !PAUSE.load(Ordering::Acquire) || HEARING_NOW.load(Ordering::Acquire) == 0 { return; }
         if self.stood >= PAUSE_TOTAL || LAST_HEARING_MS.load(Ordering::Acquire) > PAUSE_TOTAL.as_millis() as u64 { return; }
         let t = std::time::Instant::now();
@@ -220,6 +234,7 @@ fn now_ns() -> u64 {
 /// The threads a job on lane `mine` may use: `want`, or the lane's share of the performance cores while another
 /// lane is in use (busy now, or used within ACTIVE_NS); always `want` with the split off.
 fn share(mine: usize, want: usize) -> usize {
+    let want = match SCREEN_OFF_THREADS.load(Ordering::Acquire) { n if n > 0 && screen_off() => want.min(n), _ => want };
     if !SPLIT.load(Ordering::Acquire) { return want; }
     let t = now_ns();
     let active: Vec<&Pool> = lanes().iter().enumerate().filter(|(i, l)| *i != mine && {
@@ -230,7 +245,7 @@ fn share(mine: usize, want: usize) -> usize {
     if others == 0 { return want; }
     let cores = { let p = active_cpus().len(); if p > 0 { p } else { cpu_count() } };
     let used: usize = active.iter().map(|l| l.seats_now.load(Ordering::Acquire)).sum();
-    if HEARING_FIRST.load(Ordering::Acquire) {
+    if hearing_first() {
         let kinds: Vec<usize> = active.iter().map(|l| l.work.load(Ordering::Acquire)).collect();
         let n = weighted_share(cores, WORK.with(|c| c.get()) as usize, &kinds);
         return want.min(if adaptive_share() { n.max(cores.saturating_sub(used)) } else { n });
@@ -332,7 +347,7 @@ pub fn run(n: usize, threads: usize, f: &(dyn Fn(usize) + Sync)) {
     let off = *OFF.get_or_init(|| std::env::var_os("RTRANSLATOR_NO_POOL").is_some());
     let mut lane = None;
     if !off {
-        let n = if !SPLIT.load(Ordering::Acquire) { 1 } else if HEARING_FIRST.load(Ordering::Acquire) { LANES } else { LANES_EQUAL };
+        let n = if !SPLIT.load(Ordering::Acquire) { 1 } else if hearing_first() { LANES } else { LANES_EQUAL };
         for (i, l) in lanes().iter().take(n).enumerate() {
             if let Ok(g) = l.busy.try_lock() { lane = Some((i, l, g)); break; }
         }
@@ -446,6 +461,20 @@ mod pause_tests {
         h.join().unwrap();
         working_on(Work::Rehearing, || while_hearing(|| assert_eq!(HEARING_NOW.load(Ordering::Acquire), 0)));
         set_pause_for_hearing(false);
+        let h = hear();
+        started();
+        set_screen_off(true, 0);
+        assert!(hearing_first(), "the screen is off: hearing first without the switch");
+        assert!(timed(&mut Pauses::default()) > Duration::from_millis(1000), "and the translation waits to the end of the encoder");
+        assert_eq!(HEARING_NOW.load(Ordering::Acquire), 0);
+        h.join().unwrap();
+        let h = hear();
+        started();
+        let light = std::thread::spawn(|| { std::thread::sleep(Duration::from_millis(200)); set_screen_off(false, 0); });
+        assert!(timed(&mut Pauses::default()) < Duration::from_millis(600), "the screen is on again: goes on at once");
+        light.join().unwrap();
+        h.join().unwrap();
+        assert!(!hearing_first());
     }
 }
 
