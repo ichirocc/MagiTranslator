@@ -190,6 +190,10 @@ public final class UserDictionary {
         return p;
     }
 
+    /** the Japanese of the terms and priority words last loaded, for the recognizer's repairs */
+    private static volatile List<String> dictionaryJapanese = Collections.emptyList();
+    public static List<String> dictionaryJapanese() { return dictionaryJapanese; }
+
     /** Loads every stored dictionary in {@code dir}; a broken file is skipped (its summary is not returned). */
     public static List<Parsed> loadDirectory(File dir, Glossary glossary, PhraseBook phrases) {
         List<Parsed> loaded = new ArrayList<>();
@@ -210,6 +214,7 @@ public final class UserDictionary {
             }
         }
         LatinCase.set("dictionaries", japanese);
+        dictionaryJapanese = Collections.unmodifiableList(japanese);
         return loaded;
     }
 
