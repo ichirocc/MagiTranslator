@@ -142,11 +142,20 @@ final class PhotoReader {
      * degrees, on a smaller copy; the direction that reads well, or else the one with the most Japanese, is then read in full.
      */
     private static Reading readTurned(TextRecognizer recognizer, Bitmap upright) throws Exception {
-        Reading first = readInSteps(recognizer, upright);
+        Reading first = read(recognizer, upright, 0);
+        boolean known = !Double.isNaN(PhotoTurn.common(first.ways));
+        first = laidLevel(recognizer, upright, first);   //one reading more instead of up to twelve
+        int before = first.turn;
+        Reading best = readInSteps(recognizer, upright, first, known);
+        if (best != first && first.bitmap != upright) first.bitmap.recycle();
+        return best.turn == before ? best : laidLevel(recognizer, upright, best);
+    }
+
+    /** Turned by the way its lines run. The steps go by how much was read, and lines on their side are read as well. */
+    private static Reading laidLevel(TextRecognizer recognizer, Bitmap upright, Reading first) {
         double way = PhotoTurn.way(first.ways);
         int turn = PhotoTurn.straight(way, first.turn);
         if (turn < 0 || turn == first.turn) return first;
-        //the steps go by how much was read, and lines on their side are read as well: turned by what is missing
         Bitmap turned = null;
         boolean taken = false;
         try {
@@ -157,7 +166,10 @@ final class PhotoReader {
             Log.i("photo", "lines run by " + Math.round(way) + ": " + Math.round(PhotoTurn.score(first.chars)) + " -> " + Math.round(PhotoTurn.score(r.chars)) + " taken=" + taken);
             if (taken && first.bitmap != upright) first.bitmap.recycle();
             return taken ? r : first;
-        } catch (java.util.concurrent.ExecutionException | RuntimeException | OutOfMemoryError e) {   //the first reading stands
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return first;
+        } catch (Exception | OutOfMemoryError e) {   //the first reading stands
             Log.w("photo", "not laid level", e);
             return first;
         } finally {
@@ -165,34 +177,29 @@ final class PhotoReader {
         }
     }
 
-    private static Reading readInSteps(TextRecognizer recognizer, Bitmap upright) throws Exception {
-        Reading first = read(recognizer, upright, 0);
-        List<Integer> turns = PhotoTurn.others(first.angles, first.chars);
+    /** @param known the lines of {@code first} run one way, and it was laid level by it where that helped */
+    private static Reading readInSteps(TextRecognizer recognizer, Bitmap upright, Reading first, boolean known) throws Exception {
+        List<Integer> turns = PhotoTurn.others(first.angles, first.chars, known);
         if (turns.isEmpty()) return first;
-        long end = System.currentTimeMillis() + TURNING_MS;
-        int best = 0, tried = 0;
+        long t0 = System.currentTimeMillis(), end = t0 + TURNING_MS;
+        int best = first.turn, tried = 0;
         Bitmap small = upright;
         try {
             float scale = Math.min(1f, (float) TURN_SIDE / Math.max(upright.getWidth(), upright.getHeight()));
             if (scale < 1) small = Bitmap.createScaledBitmap(upright, Math.max(1, Math.round(upright.getWidth() * scale)), Math.max(1, Math.round(upright.getHeight() * scale)), true);
-            double most = small == upright ? PhotoTurn.score(first.chars) : PhotoTurn.score(read(recognizer, small, 0).chars);   //compared at the same size
-            for (int turn : turns) {
+            double most = small == upright ? PhotoTurn.score(first.chars) : PhotoTurn.score(readSmall(recognizer, small, first.turn).chars);   //compared at the same size
+            for (int by : turns) {
                 if (System.currentTimeMillis() > end) break;
+                int turn = (first.turn + by) % 360;
                 tried++;
-                Bitmap turned = turned(small, turn);
-                Reading r;
-                try {
-                    r = read(recognizer, turned, turn);
-                } finally {
-                    turned.recycle();
-                }
+                Reading r = readSmall(recognizer, small, turn);
                 double score = PhotoTurn.score(r.chars);
                 boolean settled = PhotoTurn.settled(r.angles, r.chars);
                 if (settled || score > most) { most = score; best = turn; }
                 if (settled) break;
             }
-            Log.i("photo", "turned: tried=" + tried + " best=" + best);
-            if (best == 0) return first;
+            Log.i("photo", "turned: known=" + known + " tried=" + tried + " best=" + best + " in " + (System.currentTimeMillis() - t0) + " ms");
+            if (best == first.turn) return first;
             Bitmap turned = turned(upright, best);
             try {
                 Reading r = read(recognizer, turned, best);
@@ -207,6 +214,17 @@ final class PhotoReader {
             return first;
         } finally {
             if (small != upright) small.recycle();
+        }
+    }
+
+    /** The small copy read in this direction; its picture is not kept. */
+    private static Reading readSmall(TextRecognizer recognizer, Bitmap small, int turn) throws Exception {
+        if (turn == 0) return read(recognizer, small, 0);
+        Bitmap turned = turned(small, turn);
+        try {
+            return read(recognizer, turned, turn);
+        } finally {
+            turned.recycle();
         }
     }
 
@@ -295,13 +313,14 @@ final class PhotoReader {
                 if (even != reading && reading.bitmap != bitmap) reading.bitmap.recycle();
                 reading = even;
                 List<PhotoMarks.Row> first = rows(reading.text);
-                List<PhotoMarks.Row> rows = readParts(recognizer, reading, first, readTiles(recognizer, f, bitmap, taken[0], reading, first));
+                List<PhotoMarks.Row> rows = readParts(recognizer, reading, first, readRed(recognizer, reading, readTiles(recognizer, f, bitmap, taken[0], reading, first)));
                 try {
                     findStruck(reading.bitmap, rows);
                 } catch (RuntimeException | OutOfMemoryError e) {
                     Log.w("photo", "crossed out characters not looked for", e);
                 }
                 rows = PhotoMarks.split(rows);   //before anything is taken out: its place is no gap
+                rows = PhotoMarks.withoutRules(rows);
                 List<PhotoMarks.Row> ordered = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getBoolean(PhotoOrder.KEY, true)
                         ? PhotoOrder.order(rows) : rows;   //a table row by row, a side panel apart, vertical tiers
                 boolean reordered = ordered != rows;
@@ -416,22 +435,7 @@ final class PhotoReader {
         Bitmap even = null;
         boolean taken = false;
         try {
-            int w = first.bitmap.getWidth(), h = first.bitmap.getHeight();
-            PhotoLight light = new PhotoLight(w, h);
-            int[] rows = new int[w * PhotoLight.CELL];
-            for (int y = 0; y < h; y += PhotoLight.CELL) {
-                int n = Math.min(PhotoLight.CELL, h - y);
-                first.bitmap.getPixels(rows, 0, w, 0, y, w, n);
-                light.measure(rows, n, y / PhotoLight.CELL);
-            }
-            light.smooth();
-            even = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-            for (int y = 0; y < h; y += PhotoLight.CELL) {
-                int n = Math.min(PhotoLight.CELL, h - y);
-                first.bitmap.getPixels(rows, 0, w, 0, y, w, n);
-                light.even(rows, n, y);
-                even.setPixels(rows, 0, w, 0, y, w, n);
-            }
+            even = evened(first.bitmap, false);
             Reading r = read(recognizer, even, first.turn);
             r.toPhoto.set(first.toPhoto);
             taken = PhotoTurn.score(r.chars) > PhotoTurn.score(first.chars) * 1.02;
@@ -442,6 +446,59 @@ final class PhotoReader {
             return first;
         } finally {
             if (!taken && even != null) even.recycle();
+        }
+    }
+
+    /** The picture without its shadows; {@code darkRed}: in grey, red writing as dark as black. */
+    private static Bitmap evened(Bitmap from, boolean darkRed) {
+        int w = from.getWidth(), h = from.getHeight();
+        PhotoLight light = new PhotoLight(w, h);
+        int[] rows = new int[w * PhotoLight.CELL];
+        for (int y = 0; y < h; y += PhotoLight.CELL) {
+            int n = Math.min(PhotoLight.CELL, h - y);
+            from.getPixels(rows, 0, w, 0, y, w, n);
+            light.measure(rows, n, y / PhotoLight.CELL);
+        }
+        light.smooth();
+        Bitmap even = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        for (int y = 0; y < h; y += PhotoLight.CELL) {
+            int n = Math.min(PhotoLight.CELL, h - y);
+            from.getPixels(rows, 0, w, 0, y, w, n);
+            light.even(rows, n, y);
+            if (darkRed) PhotoLight.darkenRed(rows, w * n);
+            even.setPixels(rows, 0, w, 0, y, w, n);
+        }
+        return even;
+    }
+
+    /** from this share of red pixels on, the photo is read once more */
+    private static final double RED_SHARE = 0.0005;
+
+    /** Red writing is pale to the recogniser, which goes by brightness: once more with it darkened; each line as it is surer. */
+    private static List<PhotoMarks.Row> readRed(TextRecognizer recognizer, Reading reading, List<PhotoMarks.Row> rows) throws InterruptedException {
+        Bitmap dark = null;
+        long t0 = System.currentTimeMillis();
+        try {
+            int w = reading.bitmap.getWidth(), h = reading.bitmap.getHeight(), step = 4;
+            int[] line = new int[w];
+            long red = 0;
+            for (int y = 0; y < h; y += step) {
+                reading.bitmap.getPixels(line, 0, w, 0, y, w, 1);
+                red += PhotoLight.red(line, w);
+            }
+            if (red * step < RED_SHARE * w * h) return rows;
+            dark = evened(reading.bitmap, true);
+            List<PhotoMarks.Row> again = rows(Tasks.await(recognizer.process(InputImage.fromBitmap(dark, 0))));
+            List<PhotoMarks.Row> out = PhotoTiles.merge(rows, again, true);
+            int better = 0;
+            for (int i = 0; i < rows.size(); i++) if (out.get(i) != rows.get(i)) better++;
+            Log.i("photo", "red darkened: lines better=" + better + " new=" + (out.size() - rows.size()) + ", " + (System.currentTimeMillis() - t0) + " ms");
+            return out;
+        } catch (java.util.concurrent.ExecutionException | RuntimeException | OutOfMemoryError e) {
+            Log.w("photo", "red not darkened", e);
+            return rows;
+        } finally {
+            if (dark != null) dark.recycle();
         }
     }
 
