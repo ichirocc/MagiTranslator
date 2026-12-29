@@ -2850,6 +2850,15 @@ public class Translator extends NeuralNetworkApi {
                     finalResult = kept;
                 }
             }
+            //ja -> vi: a symptom said without a subject keeps none in the Vietnamese ("tôi" the model guessed goes), whichever engine wrote it
+            if (chosenWhole == null && !viDoubtNote && finalResult != null && textToTranslate != null
+                    && "ja".equals(inputLanguage.getCode()) && "vi".equals(outputLanguage.getCode())) {
+                String unsaid = nie.translator.rtranslator.jane.ViUnsaidSubject.drop(textToTranslate, finalResult);
+                if (!unsaid.equals(finalResult)) {
+                    Log.i("vi_unsaid", "ja->vi: the guessed tôi left out");
+                    finalResult = unsaid;
+                }
+            }
             //the tone of the Nepali / Vietnamese (है, nhé -> ね; said to a close person -> plain Japanese), whichever engine wrote it;
             //before viAnswer.asked and the bubble, so what is shown, read aloud and remembered is the same text. Setting jaTone.
             //A whole sentence of the user's word table (chosenWhole) stays as it was chosen
