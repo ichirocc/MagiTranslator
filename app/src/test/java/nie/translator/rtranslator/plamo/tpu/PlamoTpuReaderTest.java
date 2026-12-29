@@ -1,4 +1,4 @@
-package nie.translator.rtranslator.plamo;
+package nie.translator.rtranslator.plamo.tpu;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;

@@ -1,4 +1,4 @@
-package nie.translator.rtranslator.plamo;
+package nie.translator.rtranslator.plamo.tpu;
 
 import android.content.Context;
 import android.os.Debug;
@@ -23,10 +23,11 @@ import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Reads a prompt on the Pixel's TPU (the prefill of the model set that settings' TpuPlamoBench measures) and returns
- * the cache in {@link PlamoEngine#importPrefix}'s form. It only reads: whether a prompt goes to the TPU, and the
+ * the cache in {@link nie.translator.rtranslator.plamo.PlamoEngine#importPrefix}'s form. It only reads: whether a prompt goes to the TPU, and the
  * download of the files, are the caller's. Chunks are cut at multiples of {@link #T} from position 0, so a prompt
  * gives the same cache whatever was read before; leading chunks unchanged since the last read are kept.
  */
+// in its own package: CI compiles plamo/*.java without Android
 public final class PlamoTpuReader implements AutoCloseable {
     static final String TAG = "plamo_tpu";
     static final String MODEL = "model_quantized_Google_Tensor_G5.tflite", EMBEDDER = "embedder_quantized.tflite", AUX = "auxiliary.tflite";
@@ -105,7 +106,7 @@ public final class PlamoTpuReader implements AutoCloseable {
     }
 
     /**
-     * {@code tokens} = the prompt's tokens but the last ({@link PlamoEngine#importPrefix}'s ids), read on the TPU.
+     * {@code tokens} = the prompt's tokens but the last ({@link nie.translator.rtranslator.plamo.PlamoEngine#importPrefix}'s ids), read on the TPU.
      * {@code reusedCount} = how many leading tokens the caller knows to be those of the last read here; whole leading
      * chunks inside it are not read again (0 = read everything). Returns keys then values of every layer,
      * tokens.length x W each, or null: not open, another read is running, too long for the cache, or the read failed.
