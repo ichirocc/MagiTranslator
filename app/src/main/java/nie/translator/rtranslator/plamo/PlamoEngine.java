@@ -154,9 +154,17 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         //recognition ended wrote 1.5 s more on 3 threads (device log magi.581, 51 ms a token instead of 32)
         boolean capped = threadBudget && nie.translator.rtranslator.tools.NativeLibs.isRust();
         int want = beside && !capped ? (threadBudget ? Math.max(2, threads / 2) : Math.max(2, threads - 2)) : threads;
+        //setting plamoThreadsCompare: every other call one thread fewer, so that one conversation's log compares the
+        //two counts under the same load (threads= and genMs in plamo_call; the translation does not depend on it)
+        if (compareThreads && want == threads && threads > 2 && (compareCalls++ & 1) == 1) want = threads - 1;
         if (want != threadsNow) { nativeSetThreads(handle, want); threadsNow = want; }
         if (beside) contended = true;
     }
+
+    public static final String THREADS_COMPARE_KEY = "plamoThreadsCompare";
+    private volatile boolean compareThreads;
+    private int compareCalls;
+    public void setCompareThreads(boolean on) { compareThreads = on; }
 
     private boolean exactReads;
 

@@ -68,6 +68,7 @@ impl Session {
             fuse::extended(&mut model.graph);
         }
         fold_reshapes_into_matmul(&mut model.graph);
+        constants_to_initializers(&mut model.graph);
         drop_unread(&mut model.graph);
         if packed_only { pack_weights(&mut model.graph); }
         let s = Session::new(model, file_name(path));
@@ -276,6 +277,21 @@ static PROFILE: std::sync::Mutex<std::collections::BTreeMap<String, f64>> = std:
 fn profile_enabled() -> bool {
     static P: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *P.get_or_init(|| std::env::var("RT_PROFILE").is_ok())
+}
+
+/// The Constant nodes of the graph become initializers: a node copied its value at every run (Parakeet's encoder,
+/// Pixel 10 Pro XL: about 40 of 350 ms). RTRANSLATOR_KEEP_CONSTANTS leaves them (to compare).
+fn constants_to_initializers(g: &mut Graph) {
+    if std::env::var_os("RTRANSLATOR_KEEP_CONSTANTS").is_some() { return; }
+    let nodes = std::mem::take(&mut g.nodes);
+    for n in nodes {
+        let free = n.op_type == "Constant" && n.outputs.len() == 1 && !g.initializers.contains_key(&n.outputs[0])
+            && !g.inputs.contains(&n.outputs[0]) && !g.outputs.contains(&n.outputs[0]);
+        match free.then(|| ops::run_node(&n, &[], &[])) {
+            Some(Ok(mut v)) if v.len() == 1 => { g.initializers.insert(n.outputs[0].clone(), v.pop().expect("one value")); }
+            _ => g.nodes.push(n),
+        }
+    }
 }
 
 /// Drops the weights nothing reads after the rewrites (a fused convolution reads a transposed copy of its weight:

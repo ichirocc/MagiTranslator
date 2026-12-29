@@ -24,6 +24,7 @@ const CLASSES: usize = 4 * (MAX.ilog2() - MIN.ilog2()) as usize + 1;
 
 /// a freed block's first word points to the next free block of its class
 struct Free(*mut u8);
+// SAFETY: the pointer is a block nobody else holds (it was freed); it is read and written only under its list's lock
 unsafe impl Send for Free {}
 
 pub struct KeepAlloc { lists: [Mutex<Free>; CLASSES], kept: AtomicUsize, on: AtomicBool }
@@ -37,6 +38,7 @@ fn class(size: usize, align: usize) -> Option<(usize, usize)> {
     Some((4 * (low - MIN.ilog2()) as usize + above, (1 << low) + above * step))
 }
 
+// SAFETY: `bytes` is a class size (MIN..=MAX, far below isize::MAX) and ALIGN is a power of two
 fn layout(bytes: usize) -> Layout { unsafe { Layout::from_size_align_unchecked(bytes, ALIGN) } }
 
 impl KeepAlloc {
@@ -48,6 +50,8 @@ impl KeepAlloc {
         let mut l = self.lists[c].lock().unwrap_or_else(|e| e.into_inner());
         let p = l.0;
         if !p.is_null() {
+            // SAFETY: a block on the list is at least MIN bytes, aligned to ALIGN, and `dealloc` wrote the next block's
+            // address into its first word under this lock
             l.0 = unsafe { *(p as *mut *mut u8) };
             self.kept.fetch_sub(bytes, Ordering::Relaxed);
         }
@@ -77,6 +81,7 @@ impl KeepAlloc {
             loop {
                 let p = self.take(c, bytes);
                 if p.is_null() { break; }
+                // SAFETY: every block of a class came from System with layout(bytes) of that class (alloc, alloc_zeroed)
                 unsafe { System.dealloc(p, layout(bytes)); }
             }
             size = bytes + 1;
@@ -86,6 +91,9 @@ impl KeepAlloc {
 
 impl Default for KeepAlloc { fn default() -> Self { Self::new() } }
 
+// SAFETY: a block of a kept class is always taken from and given to System with layout(bytes) of its class, whatever
+// the caller's layout (same class <=> same block size, align <= ALIGN); other blocks pass through with their own layout.
+// A block is on a list only between its dealloc and the alloc that takes it off, so nobody else reads or writes it.
 unsafe impl GlobalAlloc for KeepAlloc {
     unsafe fn alloc(&self, l: Layout) -> *mut u8 {
         let Some((c, bytes)) = class(l.size(), l.align()) else { return System.alloc(l) };

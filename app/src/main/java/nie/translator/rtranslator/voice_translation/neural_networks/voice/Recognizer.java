@@ -2451,8 +2451,8 @@ public class Recognizer extends NeuralNetworkApi {
 
     /**
      * The Vietnamese row of a two-language part: when Whisper's scores give the part to it, VietASR's text of the same
-     * audio takes its place (the score, which decides the language, stays Whisper's). Otherwise, or when the model is not
-     * there or fails, the row stays as it is.
+     * audio takes its place (the score, which decides the language, stays Whisper's), or nothing when VietASR is very unsure
+     * (VietAsr.ROW_FROM). Otherwise, or when the model is not there or fails, the row stays as it is.
      */
     private String vietnameseRow(DataContainer data, String text, double score, String otherText, double otherScore) {
         if (nothing(text) || (!nothing(otherText) && otherScore >= score) || data.gen != generation.get()
@@ -2461,7 +2461,7 @@ public class Recognizer extends NeuralNetworkApi {
         if (r == null && ensureVietAsr()) r = hearVietnamese(data);
         if (r == null) return text;
         answerEngine = "whisper+vietasr";
-        return r.text.isEmpty() || madeUpAnyEngine("vietasr", r.text, data.data) ? UNDEFINED_TEXT : r.text;
+        return r.text.isEmpty() || r.score < VietAsr.ROW_FROM || madeUpAnyEngine("vietasr", r.text, data.data) ? UNDEFINED_TEXT : r.text;
     }
 
     /** what VietASR writes for the part, null on an error */
@@ -2834,9 +2834,12 @@ public class Recognizer extends NeuralNetworkApi {
         String rules = JaCareAsrFix.fixRules(text);
         //magi.344 (setting jaTransferContext, on by default since 12-24): care words told by the last Japanese texts
         boolean contextChanged = false;
+        String contextLines = "";
         if (androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(JaCareAsrFix.CONTEXT_KEY, true)) {
-            String withContext = JaCareAsrFix.fixWithContext(rules, recentJaTail(CONTEXT_TEXTS));
+            String recent = recentJaTail(CONTEXT_TEXTS);
+            String withContext = JaCareAsrFix.fixWithContext(rules, recent);
             contextChanged = !withContext.equals(rules);
+            if (contextChanged) contextLines = JaCareAsrFix.firedContextLines(rules, recent);
             rules = withContext;
         }
         java.util.List<String> frame = new java.util.ArrayList<>();
@@ -2851,7 +2854,9 @@ public class Recognizer extends NeuralNetworkApi {
         fixed = nie.translator.rtranslator.jane.LatinCase.restore(fixed);
         boolean ruleChanged = !text.equals(rules), nameChanged = !care.equals(named), userChanged = !named.equals(fixed);
         if (ruleChanged || !frame.isEmpty() || nameChanged || userChanged) {
-            android.util.Log.i("asr_fix", "rules=" + (ruleChanged ? 1 : 0) + (contextChanged ? " context=1" : "") + " frame=" + frame.size() + " names=" + (nameChanged ? 1 : 0) + " user=" + (userChanged ? 1 : 0)
+            //12-29: which table lines did it (asr_care_fix.tsv / asr_care_context.tsv), numbers only
+            android.util.Log.i("asr_fix", "rules=" + (ruleChanged ? 1 : 0) + (ruleChanged ? " lines=" + JaCareAsrFix.firedLines(text) : "")
+                    + (contextChanged ? " context=1 context_lines=" + contextLines : "") + " frame=" + frame.size() + " names=" + (nameChanged ? 1 : 0) + " user=" + (userChanged ? 1 : 0)
                     + (frame.isEmpty() ? "" : " " + nie.translator.rtranslator.tools.PrivacyLog.text(String.join(", ", frame))));
         }
         return fixed;

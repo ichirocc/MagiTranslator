@@ -397,6 +397,13 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         if (tvSkip != null) tvSkip.setOnPreferenceChangeListener((preference, value) -> { nie.translator.rtranslator.voice_translation.neural_networks.voice.TvPath.forget(); return true; });
         Preference speedBench = findPreference("speedBench");   //magi.488
         if (speedBench != null) speedBench.setOnPreferenceClickListener(preference -> { SpeedBenchDialog.show(this); return true; });
+        Preference rustCompare = findPreference("rustTextCompare");   //magi.614: how many comparisons so far, under the switch
+        if (rustCompare != null) {
+            nie.translator.rtranslator.jane.MagiText.keepIn(new java.io.File(requireContext().getNoBackupFilesDir(), "rust_text_totals"),
+                    nie.translator.rtranslator.BuildConfig.VERSION_NAME);
+            String totals = nie.translator.rtranslator.jane.MagiText.totals();
+            if (totals != null) rustCompare.setSummary(getString(R.string.preference_description_rust_text_compare) + "\n" + totals);
+        }
         Preference nanoCompare = findPreference("nanoCompare");   //12-28: Gemini Nano against PLaMo on the same sentences
         if (nanoCompare != null) nanoCompare.setOnPreferenceClickListener(preference -> { NanoCompare.show(this); return true; });
         Preference gpuBench = findPreference("gpuEncoderBench");   //12-28: the speech encoder on the GPU (LiteRT), random weights

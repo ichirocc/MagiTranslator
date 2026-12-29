@@ -104,6 +104,8 @@ pub fn for_column_chunks_k<T: Copy + Default + Send + Sync>(out: &mut [T], m: us
         f(a, b, &mut buf);
         for r in 0..m {
             // row r, columns a..b: this task's only
+            // SAFETY: `op` points to the m x n output, alive until `run` returns; r < m and a + w = b <= n, so the
+            // slice is inside it, and no other task has columns a..b
             let dst = unsafe { std::slice::from_raw_parts_mut(op.0.add(r * n + a), w) };
             dst.copy_from_slice(&buf[r * w..(r + 1) * w]);
         }
@@ -129,6 +131,8 @@ static OVERSPLIT_OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
 
 #[derive(Clone, Copy)]
 pub(crate) struct SendPtr<T>(pub *mut T);
+// SAFETY: only a way to hand a pointer to the pool's tasks; each use states why its tasks touch disjoint parts of a
+// buffer that outlives the call (pool::run returns after every task has ended)
 unsafe impl<T> Send for SendPtr<T> {}
 unsafe impl<T> Sync for SendPtr<T> {}
 
@@ -142,6 +146,8 @@ pub fn chunks<T: Send>(out: &mut [T], len: usize, nth: usize, f: impl Fn(usize, 
     super::pool::run(n, nth, &|i| {
         let a = i * len;
         let b = (a + len).min(total);
+        // SAFETY: a..b is inside `out` (b <= total), chunk i is this task's only, and `out` is borrowed mutably for
+        // the whole call
         let c = unsafe { std::slice::from_raw_parts_mut(p.0.add(a), b - a) };
         f(i, c);
     });
