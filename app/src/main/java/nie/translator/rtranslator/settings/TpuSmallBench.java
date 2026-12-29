@@ -425,7 +425,9 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
     @Nullable
     private String fetch(String url, File to, JSONObject f) throws Exception {
         long size = f.getLong("size");
-        if (to.length() == size) return null;
+        // a later release can keep a file's name and size with other contents (CAM++ 148 -> 150 frames): the hash decides
+        if (to.length() == size && ModelSources.sha256(to).equals(f.getString("sha256"))) return null;
+        if (to.exists() && !to.delete()) Log.w(TAG, "not deleted: " + to);
         if (to.getParentFile() != null && to.getParentFile().getUsableSpace() < size + 500L * 1024 * 1024) return "空き容量が足りません（" + (size >> 20) + " MB ＋ 500 MB 要ります）";
         ParallelDownload d = new ParallelDownload(url, to, (got, total) ->
                 say(to.getName() + " をダウンロードしています " + got * 100 / Math.max(1, total) + "%（" + (total >> 20) + " MB）"));
