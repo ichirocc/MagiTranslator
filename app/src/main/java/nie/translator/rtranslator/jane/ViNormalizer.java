@@ -176,7 +176,8 @@ public final class ViNormalizer {
     // Ba mười giờ về (father comes home at ten), năm mười phút (five or ten minutes)
     // Anh Hai mười phút nữa tới, Chú Ba, Ba mười phút nữa về: people named after their place in the family, father
     private static final String NAMED_BY_ORDER = "(?<!(?:anh|chị|chú|cô|bác|dì|cậu|mợ|thím|dượng|ông|bà|em) )(?!ba mười (?:phút|ngày|tiếng) nữa(?: (?:là|thì|sẽ|mới))? (?:về|đến|tới|đi|qua|sang|gọi|ra|vào|lên|xuống|làm|xong)(?!\\p{L}))";
-    private static final Pattern TENS = any("(?<!\\p{L})(?<!(?:thứ|tháng|chủ|số) )" + NAMED_BY_ORDER + "((?:hai|ba|bốn|sáu|bảy|bẩy|tám|chín)|(?<=trăm )năm) mười(?!\\p{L})(?! giờ| rưỡi)|(?<!\\p{L})(?<!(?:thứ|tháng) )(hai) mười(?= giờ)");
+    // ba bảy chín mười hai lăm hai bảy: digits read one by one (a phone number), chín mười hai is not 92
+    private static final Pattern TENS = any("(?<!\\p{L})(?<!(?:thứ|tháng|chủ|số) )(?<!(?:không|một|hai|ba|bốn|lăm|sáu|bảy|bẩy|tám|chín) )" + NAMED_BY_ORDER + "((?:hai|ba|bốn|sáu|bảy|bẩy|tám|chín)|(?<=trăm )năm) mười(?!\\p{L})(?! giờ| rưỡi)|(?<!\\p{L})(?<!(?:thứ|tháng) )(hai) mười(?= giờ)");
     private static final Pattern TENS_ONE = any("(?<=(?<!\\p{L})(?:hai|ba|bốn|năm|sáu|bảy|bẩy|tám|chín) mươi )một(?!\\p{L})(?! (?:trăm|nghìn|ngàn|triệu|chút|ít|lần nữa))");
     private static final Pattern TENS_FIVE = any("(?<=(?<!\\p{L})m[ưu][ờơ]i )năm(?= (?:phút|giây|độ|phẩy|trên(?= (?:\\d|một|hai|ba|bốn|năm|sáu|bảy|bẩy|tám|chín|mười)(?!\\p{L}))|mi ?-?li|ml|mg|cc|gam|gram|viên|giọt|đơn vị|phần trăm|tuổi|mét|xen ?-?ti|cm|km|ki ?-?lô|ký|kí|cân|nghìn|ngàn|triệu|người"
             + "|tháng (?:một|hai|ba|tư|năm|sáu|bảy|tám|chín|mười|chạp|giêng|này|sau|tới|\\d))(?!\\p{L}))|(?<=(?<!\\p{L})ngày (?:hai )?m[ưu][ờơ]i )năm(?!\\p{L})");
