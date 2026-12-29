@@ -83,6 +83,9 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     public int threads() { return threads; }
     /** magi.421 (BUG-10, log only): the threads set now, and whether a call since {@link #resetContended()} ran on fewer */
     public int threadsNow() { return threadsNow; }
+    /** the threads of the last call that wrote a translation: threadsNow is also set by reading ahead and one-token calls after it */
+    private volatile int genThreads;
+    public int genThreads() { return genThreads > 0 ? genThreads : threadsNow; }
     private volatile boolean contended = false;
     public boolean contended() { return contended; }
     public void resetContended() { contended = false; }
@@ -133,6 +136,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
             java.util.function.Consumer<String> log = callLog;
             if (st != null && st.length >= 5 && maxTokens > 1 && out != null) { slotReuse[slot][0] += st[0]; slotReuse[slot][1] += st[1]; }
             if (st != null && st.length >= 5 && maxTokens > 1) {
+                genThreads = threadsNow;
                 since[0]++; since[1] += st[0]; since[2] += st[1]; since[3] += st[2]; since[4] += st[3]; since[5] += st[4];
                 if (compareThreads && out != null && st[2] > 0) compared(threadsNow, st[2], st[4], log);
             }
