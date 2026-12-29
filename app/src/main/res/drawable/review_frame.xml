@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- around a translation to be checked: a line, a triangle and words, so that the colour is not all that tells it -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <stroke android:width="2dp" android:color="?attr/colorError" />
+    <corners android:radius="12dp" />
+</shape>

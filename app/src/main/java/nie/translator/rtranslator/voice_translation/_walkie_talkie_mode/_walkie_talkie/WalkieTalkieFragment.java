@@ -682,6 +682,27 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
                     }
 
                     @Override
+                    public void onReviewAgain(final GuiMessage message) {
+                        final nie.translator.rtranslator.voice_translation.neural_networks.translation.Translator translator = global.getTranslator();
+                        final MessagesAdapter adapter = mAdapter;
+                        if (!isAdded() || translator == null || adapter == null) return;
+                        final long id = message.getMessageID();
+                        final String source = message.getMessage().getTextToTranslate(), shown = message.getMessage().getText();
+                        final String src = message.getSourceLanguage().getLanguage(), tgt = message.getContentLanguage().getLanguage();
+                        adapter.setReviewTry(id, nie.translator.rtranslator.tools.gui.ReviewBox.Try.RUNNING);
+                        Thread again = new Thread(() -> {   //the microphone goes on: speech stops this, not the other way round
+                            final String t = translator.translateAgain(source, src, tgt, shown, null);
+                            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                                adapter.setReviewTry(id, t == null ? nie.translator.rtranslator.tools.gui.ReviewBox.Try.BUSY
+                                        : t.isEmpty() ? nie.translator.rtranslator.tools.gui.ReviewBox.Try.FAILED : nie.translator.rtranslator.tools.gui.ReviewBox.Try.NONE);
+                                if (t != null && !t.isEmpty()) adapter.replaceText(id, shown, t);
+                            });
+                        }, "review_again");
+                        again.setDaemon(true);
+                        again.start();
+                    }
+
+                    @Override
                     public void onTTSButtonClick(final GuiMessage message, final boolean play) {
                         if(play){
                             final String textToSpeak = message.getMessage().getText();

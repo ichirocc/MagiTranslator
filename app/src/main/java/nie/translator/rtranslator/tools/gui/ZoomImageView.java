@@ -17,6 +17,11 @@ public class ZoomImageView extends AppCompatImageView {
     private final Matrix matrix = new Matrix();
     private final ScaleGestureDetector fingers;
     private final GestureDetector finger;
+    /** where the last tap was, in pixels of the picture */
+    private float tapX, tapY;
+    /** the place to be shown in the middle once the sizes are known */
+    @Nullable
+    private float[] lookAt = null;
 
     public ZoomImageView(@NonNull Context context) {
         super(context);
@@ -46,6 +51,8 @@ public class ZoomImageView extends AppCompatImageView {
 
             @Override
             public boolean onSingleTapUp(@NonNull MotionEvent e) {
+                tapX = (e.getX() - place.left()) / place.scale();
+                tapY = (e.getY() - place.top()) / place.scale();
                 performClick();
                 return true;
             }
@@ -77,10 +84,28 @@ public class ZoomImageView extends AppCompatImageView {
         fit();
     }
 
+    private static final float LOOK = 2.5f;
+
+    /** This place of the picture (in its pixels) enlarged, in the middle. */
+    public void lookAt(float x, float y) {
+        lookAt = new float[]{x, y};
+        fit();
+    }
+
+    public float tapX() { return tapX; }
+
+    public float tapY() { return tapY; }
+
     private void fit() {
         Drawable d = getDrawable();
         if (d == null || getWidth() == 0 || getHeight() == 0) return;
         place.sizes(getWidth(), getHeight(), d.getIntrinsicWidth(), d.getIntrinsicHeight());
+        if (lookAt != null) {
+            place.zoom(1 / ZoomPlace.LARGEST, 0, 0);   //whole again, then this part of it
+            place.zoom(LOOK, 0, 0);
+            place.move(getWidth() / 2f - place.left() - lookAt[0] * place.scale(), getHeight() / 2f - place.top() - lookAt[1] * place.scale());
+            lookAt = null;
+        }
         show();
     }
 

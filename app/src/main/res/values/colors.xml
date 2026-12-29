@@ -99,6 +99,7 @@
     <color name="tz_warn">#8A5A00</color>
     <color name="tz_warn_soft">#FBEFD5</color>
     <color name="tz_error">#B3261E</color>
+    <color name="tz_error_soft">#FCE9E7</color>
     <color name="tz_dialog">#FFFFFF</color>
     <color name="tz_dialog_header">#F6F4FA</color>
     <!-- magi.416: the other speaker-colour pairs of the setting accentPalette (the default pair is tz_a / tz_b above).

@@ -25,6 +25,7 @@
     <color name="tz_warn">#F0BE5A</color>
     <color name="tz_warn_soft">#3A2F14</color>
     <color name="tz_error">#FFB4AB</color>
+    <color name="tz_error_soft">#45211F</color>
     <color name="tz_dialog">#201F2C</color>
     <color name="tz_dialog_header">#2B2939</color>
     <color name="red">#FFB4AB</color>

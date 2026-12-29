@@ -57,6 +57,9 @@ final class PhotoReader {
         @Nullable Photo withoutMaybe = null;
         /** the printed lines the text was read from, in the coordinates of {@link #jpeg}: where the translation goes back (PhotoOverlay) */
         List<PhotoMarks.Row> rows = new ArrayList<>();
+        /** the cells of its table by the block of a row (PhotoGrid), empty when none was found; and the size of {@link #jpeg} */
+        java.util.Map<Integer, int[]> cells = new java.util.HashMap<>();
+        int width = 0, height = 0;
 
         Photo(String text, List<PhotoFix.Char> chars, @Nullable byte[] jpeg, List<String> removed, @Nullable Photo withRemoved) {
             this.removed = removed;
@@ -64,6 +67,12 @@ final class PhotoReader {
             this.text = text;
             this.chars = chars;
             this.jpeg = jpeg;
+        }
+
+        private void inTable(java.util.Map<Integer, int[]> cells, Bitmap read) {
+            this.cells = cells;
+            width = read.getWidth();
+            height = read.getHeight();
         }
     }
 
@@ -336,7 +345,8 @@ final class PhotoReader {
                 rows = PhotoMarks.split(rows);   //before anything is taken out: its place is no gap
                 rows = PhotoMarks.withoutRules(rows);
                 android.content.SharedPreferences settings = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context);
-                List<PhotoMarks.Row> ordered = settings.getBoolean(PhotoGrid.KEY, false) ? byCells(reading.bitmap, rows) : null;   //trial: the cells of a ruled table
+                java.util.Map<Integer, int[]> cells = new java.util.HashMap<>();
+                List<PhotoMarks.Row> ordered = settings.getBoolean(PhotoGrid.KEY, false) || settings.getBoolean(PhotoCards.KEY, false) ? byCells(reading.bitmap, rows, cells) : null;   //trial: the cells of a ruled table
                 if (ordered == null) ordered = settings.getBoolean(PhotoOrder.KEY, true)
                         ? PhotoOrder.order(rows) : rows;   //a table row by row, a side panel apart, vertical tiers
                 boolean reordered = ordered != rows;
@@ -350,9 +360,13 @@ final class PhotoReader {
                 byte[] picture = hasJpeg ? jpeg.toByteArray() : null;
                 Photo whole = kept.removed.isEmpty() ? null
                         : new Photo(full, PhotoMarks.chars(all), picture, new ArrayList<>(), null);
-                if (whole != null) whole.rows = all;
+                if (whole != null) {
+                    whole.rows = all;
+                    whole.inTable(cells, reading.bitmap);
+                }
                 photo = new Photo(text, PhotoMarks.chars(shown), picture, kept.removed, whole);
                 photo.rows = shown;
+                photo.inTable(cells, reading.bitmap);
                 List<PhotoMarks.Row> doubted = PhotoMarks.withMaybe(rows);
                 if (doubted != null) {
                     PhotoMarks.Result less = PhotoMarks.apply(doubted);
@@ -361,6 +375,7 @@ final class PhotoReader {
                         photo.maybe = PhotoMarks.maybe(rows);
                         photo.withoutMaybe = new Photo(shorter, PhotoMarks.chars(less.rows), picture, less.removed, whole != null ? whole : photo);   //putting back brings all of them back
                         photo.withoutMaybe.rows = less.rows;
+                        photo.withoutMaybe.inTable(cells, reading.bitmap);
                     }
                 }
                 Log.i("photo", "read in " + (System.currentTimeMillis() - t0) + " ms, " + bitmap.getWidth() + "x" + bitmap.getHeight() + ", turned=" + reading.turn + ", chars=" + text.length() + ", crossed out=" + kept.removed.size() + ", perhaps=" + photo.maybe.size() + ", reordered=" + reordered);
@@ -740,7 +755,7 @@ final class PhotoReader {
 
     /** The rows by the cells of the table's ruled lines, or null when there is no such table. */
     @Nullable
-    private static List<PhotoMarks.Row> byCells(Bitmap photo, List<PhotoMarks.Row> rows) {
+    private static List<PhotoMarks.Row> byCells(Bitmap photo, List<PhotoMarks.Row> rows, java.util.Map<Integer, int[]> cells) {
         long t0 = System.currentTimeMillis();
         Bitmap small = photo;
         try {
@@ -751,7 +766,7 @@ final class PhotoReader {
             small.getPixels(p, 0, w, 0, 0, w, h);
             for (int i = 0; i < p.length; i++) p[i] = ((p[i] >> 16 & 0xff) * 299 + (p[i] >> 8 & 0xff) * 587 + (p[i] & 0xff) * 114) / 1000;
             PhotoGrid grid = PhotoGrid.of(p, w, h);
-            List<PhotoMarks.Row> out = grid.order(rows, (double) w / photo.getWidth());
+            List<PhotoMarks.Row> out = grid.order(rows, (double) w / photo.getWidth(), cells);
             Log.i("photo", "grid: across=" + grid.across.size() + " down=" + grid.down.size() + " used=" + (out != null) + " rows=" + rows.size() + "->" + (out == null ? rows.size() : out.size())
                     + ", " + (System.currentTimeMillis() - t0) + " ms");
             return out;
