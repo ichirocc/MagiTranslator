@@ -52,6 +52,9 @@ pub struct Counts {
     pub no_end: u64,
     /// ends by the log's outcome code (ok, joined, discarded:bare_ending, ...)
     pub ends: BTreeMap<String, u64>,
+    /// ends of an utterance with no part of its own: never handed to the recogniser (speech began, nothing was
+    /// cut), or ended before. They are in `ends` and not in `parts` (device magi.629: parts=80, 83 ends)
+    pub ends_without_part: u64,
 }
 
 impl Counts {
@@ -59,8 +62,8 @@ impl Counts {
     pub fn line(&self) -> String {
         let ends: Vec<String> = self.ends.iter().map(|(k, v)| format!("{k}={v}")).collect();
         format!(
-            "parts={} answered={} twice={} unanswered={} given_up={} other_utterance={} unknown={} ended_twice={} no_end={} ends: {}",
-            self.parts, self.answered, self.twice, self.unanswered, self.given_up, self.other_utterance, self.unknown, self.ended_twice, self.no_end,
+            "parts={} answered={} twice={} unanswered={} given_up={} other_utterance={} unknown={} ended_twice={} no_end={} ends_without_part={} ends: {}",
+            self.parts, self.answered, self.twice, self.unanswered, self.given_up, self.other_utterance, self.unknown, self.ended_twice, self.no_end, self.ends_without_part,
             if ends.is_empty() { "-".into() } else { ends.join(" ") }
         )
     }
@@ -118,7 +121,7 @@ impl PartBook {
     /// The log ended its utterance `utterance` with `outcome`.
     pub fn ended(&mut self, utterance: i64, outcome: &str) {
         *self.counts.ends.entry(outcome.to_string()).or_default() += 1;
-        let Some(id) = self.by_utterance.remove(&utterance) else { return };
+        let Some(id) = self.by_utterance.remove(&utterance) else { self.counts.ends_without_part += 1; return };
         let Some(p) = self.parts.get_mut(&id) else { return };
         if p.ended && p.answer.is_some_and(|a| a.0 == Answer::Text) { self.counts.ended_twice += 1; }
         p.ended = true;
@@ -186,6 +189,8 @@ mod tests {
         b.sweep(t + NO_END * 2);
         assert_eq!(b.counts.faults(), 0, "{}", b.counts.line());
         assert_eq!(b.counts.ends.get("ok"), Some(&1));
+        b.ended(7, "discarded:no_recognition");     // speech began, nothing was handed on
+        assert_eq!((b.counts.parts, b.counts.ends_without_part, b.counts.faults()), (2, 1, 0), "{}", b.counts.line());
     }
 
     #[test]

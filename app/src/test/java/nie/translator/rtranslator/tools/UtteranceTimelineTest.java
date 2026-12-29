@@ -33,7 +33,7 @@ public class UtteranceTimelineTest {
         t.translated(id, t0 + 4480, false, false);
         yes(out.size() == 1, "one line when the translation is final");
         String l = out.get(0);
-        yes(l.equals("u=" + id + " pair=ja-vi base=voice row=35 text=820 end=2140 asr=3310 asr_engine=parakeet draft=3650 final=4480 end_to_final=2340 withdrawn=0 outcome=ok"), "line: " + l);
+        yes(l.equals("u=" + id + " pair=ja-vi base=voice row=35 text=820 end=2140 asr=3310 asr_engine=parakeet draft=3650 final=4480 end_to_final=2340 withdrawn=0 outcome=ok written=4480"), "line: " + l);
         yes(!l.contains("おはよう"), "no text in the line");
         yes(t.size() == 0, "finished: not kept");
 
