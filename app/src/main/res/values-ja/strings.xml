@@ -678,7 +678,9 @@
     <string name="back_confirm_title">会話を終わりますか？</string>
     <string name="back_confirm_note">終わると聞き取りが止まり、いまの会話の表示は消えます。</string>
     <string name="back_confirm_leave">会話を終わる</string>
-    <string name="nepali_unheard">聞き取れませんでした。もう一度話してください。\nसुन्न सकिएन। फेरि भन्नुहोस्।</string>
+    <string name="unheard">聞き取れませんでした。もう一度話してください。</string>
+    <string name="unheard_ne">सुन्न सकिएन। फेरि भन्नुहोस्।</string>
+    <string name="unheard_vi">Không nghe rõ. Vui lòng nói lại.</string>
     <string name="keep_confirm_on">オンにする</string>
     <string name="log_text_confirm">これからの会話の文と訳が、この端末のログに残ります。ほかの人の話も残るので、相手の了解を得てからオンにしてください。</string>
     <string name="save_audio_confirm">これからの声が、この端末の「ダウンロード/MagiTranslator」に録音で残ります。ほかの人の声も残るので、相手の了解を得てからオンにしてください。</string>

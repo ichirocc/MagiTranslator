@@ -749,7 +749,9 @@
     <string name="back_confirm_title">End the conversation?</string>
     <string name="back_confirm_note">Listening stops and the conversation shown now is cleared.</string>
     <string name="back_confirm_leave">End the conversation</string>
-    <string name="nepali_unheard">Not understood. Please say it again.\nसुन्न सकिएन। फेरि भन्नुहोस्।</string>
+    <string name="unheard">Not understood. Please say it again.</string>
+    <string name="unheard_ne">सुन्न सकिएन। फेरि भन्नुहोस्।</string>
+    <string name="unheard_vi">Không nghe rõ. Vui lòng nói lại.</string>
     <string name="keep_confirm_on">Turn on</string>
     <string name="log_text_confirm">The sentences of the conversations and their translations will be kept in this phone\'s log from now on. What other people say is kept too: turn it on with their consent.</string>
     <string name="save_audio_confirm">Speech will be kept as recordings in Download/MagiTranslator on this phone from now on. Other people\'s voices are kept too: turn it on with their consent.</string>

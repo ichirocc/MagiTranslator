@@ -553,8 +553,11 @@ public class Recognizer extends NeuralNetworkApi {
         long audioMs = d.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0];
         String ta = usable(d, one, a, audioMs, b), tb = usable(d, two, b, audioMs, a);
         double sa = a == null ? 0 : a.score, sb = b == null ? 0 : b.score;
-        int pick = TwoLanguageRule.pick(one, ta, sa, two, tb, sb);
+        double loud = TwoLanguageRule.loudSeconds(d.data);
+        int pick = TwoLanguageRule.pick(one, ta, sa, two, tb, sb, loud);
+        if (pick != 0 && !anyVoice(d.data)) pick = 0;
         android.util.Log.i("result", "two languages, neither sure: " + one + " " + Heard.numbers(a) + ", " + two + " " + Heard.numbers(b)
+                + ", loud for " + Math.round(loud * 10) / 10.0 + " s"
                 + " -> " + (pick == 0 ? "nothing" : pick == 1 ? one : two));
         String language = pick == 1 ? one : two;
         if (pick != 0 && "ne".equals(language)) {
@@ -562,14 +565,18 @@ public class Recognizer extends NeuralNetworkApi {
             return true;
         }
         dumpAudio(d);
-        if (pick != 0 && "ja".equals(language)) {
+        if (pick == 0) {
+            answerUnheard(d, 0);
+            return true;
+        }
+        if ("ja".equals(language)) {
             weighDoubt(d.parakeetFirst);
             rememberJa(JaCareAsrFix.fix(pick == 1 ? ta : tb));
         }
-        if (pick != 0) answerEngine = "ja".equals(language) ? "parakeet" : "vietasr";
+        answerEngine = "ja".equals(language) ? "parakeet" : "vietasr";
         //the row left out scores lower, so that the service takes the other one
-        notifyMultiResult(pick == 1 ? ta : UNDEFINED_TEXT, d.languageCode, pick == 1 ? sa : pick == 2 ? sb - 1 : 0,
-                pick == 2 ? tb : UNDEFINED_TEXT, d.languageCode2, pick == 2 ? sb : pick == 1 ? sa - 1 : 0);
+        notifyMultiResult(pick == 1 ? ta : UNDEFINED_TEXT, d.languageCode, pick == 1 ? sa : sb - 1,
+                pick == 2 ? tb : UNDEFINED_TEXT, d.languageCode2, pick == 2 ? sb : sa - 1);
         return true;
     }
 
@@ -722,19 +729,39 @@ public class Recognizer extends NeuralNetworkApi {
         if (madeUpAnyEngine(engine.replace('_', ' '), text, data.data)) text = UNDEFINED_TEXT;   //magi.299
         answerEngine = engine;   //magi.414
         //not for a part stopped meanwhile: it is answered with nothing whatever was said
-        nepaliUnheard = nothing(text) && data.gen == generation.get() && PhraseSplit.spoken(data.data);
-        if (nepaliUnheard) android.util.Log.i("result", "Nepali speech, nothing recognised");
+        if (nothing(text)) markUnheard(data, "ne");
         try {
             reportNe(data, text, score);
         } finally {
-            nepaliUnheard = false;
+            unheard = null;
         }
     }
 
-    private volatile boolean nepaliUnheard = false;
+    /** the part's languages ("ja", "ja vi"), while its empty result is reported and somebody spoke in it */
+    @Nullable
+    private volatile String unheard = null;
 
-    /** inside a result callback: somebody spoke Nepali and nothing was recognised (not for noise, singing or a stopped part) */
-    public boolean isNepaliUnheard() { return nepaliUnheard; }
+    /** inside a result callback: the languages of a part somebody spoke in and nothing was recognised of, else null (noise,
+     *  singing, a stopped part) */
+    @Nullable
+    public String unheardIn() { return unheard; }
+
+    private void markUnheard(DataContainer d, String languages) {
+        unheard = d.gen == generation.get() && PhraseSplit.spoken(d.data) ? languages : null;
+        if (unheard != null) android.util.Log.i("result", "speech (" + languages + "), nothing recognised");
+    }
+
+    /** the empty result of a part the models could not make out */
+    private void answerUnheard(DataContainer d, double score) {
+        boolean two = d.languageCode2 != null;
+        markUnheard(d, two ? bareLanguage(d.languageCode) + " " + bareLanguage(d.languageCode2) : bareLanguage(d.languageCode));
+        try {
+            if (two) notifyMultiResult(UNDEFINED_TEXT, d.languageCode, 0, UNDEFINED_TEXT, d.languageCode2, 0);
+            else notifyResult(UNDEFINED_TEXT, d.languageCode, score, true);
+        } finally {
+            unheard = null;
+        }
+    }
 
     private void reportNe(DataContainer data, String text, double score) {
         if (data.reportAsMulti) {
@@ -906,7 +933,7 @@ public class Recognizer extends NeuralNetworkApi {
             //magi.378 (desk check of the A/B): the parts Parakeet is unsure of are compared too (kept=0); only the sure
             //ones were, so Gemini was never measured on the hard parts
             AbCompare.asr(global, data.data, r.text, SystemClock.elapsedRealtime() - t0, false);
-            notifyResult(UNDEFINED_TEXT, data.languageCode, r.score, true);
+            answerUnheard(data, r.score);
             return true;
         }
         long ms = SystemClock.elapsedRealtime() - t0;
@@ -1103,7 +1130,8 @@ public class Recognizer extends NeuralNetworkApi {
             text = UNDEFINED_TEXT;
         }
         answerEngine = "vietasr";
-        notifyResult(text, data.languageCode, r.score, true);
+        if (UNDEFINED_TEXT.equals(text)) answerUnheard(data, r.score);
+        else notifyResult(text, data.languageCode, r.score, true);
         return true;
     }
 
@@ -1181,19 +1209,25 @@ public class Recognizer extends NeuralNetworkApi {
 
     /** setting partVoiceCheck (trial, off): an automatic part without a voice in it; when the check cannot run, false */
     private boolean noiseOnly(float[] audio) {
-        if (partVoiceFailed || audio == null || !PhraseSplit.automatic(audio)
+        if (audio == null || !PhraseSplit.automatic(audio)
                 || !androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(PartVoice.KEY, false)) return false;
+        return !anyVoice(audio);
+    }
+
+    /** whether somebody speaks in this sound (PartVoice); true when that cannot be checked */
+    private boolean anyVoice(float[] audio) {
+        if (partVoiceFailed) return true;
         try {
             long t0 = SystemClock.elapsedRealtime();
             float p = PartVoice.highest(audio);
             boolean noise = p < PartVoice.VOICE;
             android.util.Log.i("part_voice", "highest voice " + Math.round(p * 100) / 100.0 + " in " + (audio.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0])
-                    + " ms of audio, " + (SystemClock.elapsedRealtime() - t0) + " ms" + (noise ? ": noise, not transcribed" : ""));
-            return noise;
+                    + " ms of audio, " + (SystemClock.elapsedRealtime() - t0) + " ms" + (noise ? ": noise" : ""));
+            return !noise;
         } catch (Exception | LinkageError e) {
             partVoiceFailed = true;   //until the next start of the recognizer
             android.util.Log.w("part_voice", "not checked: " + e);
-            return false;
+            return true;
         }
     }
 
@@ -1742,7 +1776,7 @@ public class Recognizer extends NeuralNetworkApi {
         if (p.isEmpty() && (neither || PhraseSplit.emptyShortInDual(PhraseSplit.partSpeechReads(d.data)))) {
             if (d.gen != generation.get()) return false;
             android.util.Log.i("parakeet_ja", "first (two languages): nothing written" + (neither ? ", nor by the model of the other language" : ", short"));
-            notifyMultiResult(UNDEFINED_TEXT, d.languageCode, 0, UNDEFINED_TEXT, d.languageCode2, 0);
+            answerUnheard(d, 0);
             return true;
         }
         if (!sure) {
