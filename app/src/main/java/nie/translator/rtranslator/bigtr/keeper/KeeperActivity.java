@@ -8,7 +8,6 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -22,8 +21,6 @@ import android.widget.LinearLayout;
 import android.widget.PopupMenu;
 import android.widget.TextView;
 
-import java.util.EnumMap;
-import java.util.Map;
 
 import org.mozilla.geckoview.GeckoSession;
 import org.mozilla.geckoview.GeckoView;
@@ -39,7 +36,6 @@ public class KeeperActivity extends Activity {
     private KeepLog log;
     private GeckoView view;
     private TextView status;
-    private final Map<Keeper.Page, Button> tabs = new EnumMap<>(Keeper.Page.class);
     private int tabColor;
     private boolean onScreen;
 
@@ -53,25 +49,12 @@ public class KeeperActivity extends Activity {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        for (Keeper.Page p : Keeper.Page.values()) {
-            Button t = button(p.label, () -> keeper.open(p));
-            tabs.put(p, t);
-            tabColor = t.getCurrentTextColor();
-            bar.addView(t);
-        }
-        bar.addView(button("再読込", () -> keeper.reload()));
-        // magi: the model is the user's choice and is fetched only on their tap; stopping gives the machine back
-        bar.addView(button("モデル", this::pickModel));
-        bar.addView(button("終了", this::askStop));
+        // magi: this page is shown only for what the user alone can do in it; one line says what, and it closes by itself
         status = new TextView(this);
-        status.setTextSize(12);
-        status.setPadding(16, 0, 0, 0);
-        status.setOnClickListener(v -> {
-            if (!batteryFree()) {
-                askBattery();
-            }
-        });
+        status.setTextSize(15);
+        status.setPadding(24, 0, 0, 0);
         bar.addView(status, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        bar.addView(button("閉じる", this::finish));
         Button more = button("︙", null);
         more.setContentDescription("メニュー");
         more.setOnClickListener(this::showMenu);
@@ -79,6 +62,7 @@ public class KeeperActivity extends Activity {
         root.addView(bar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         view = new GeckoView(this);
         root.addView(view, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+        tabColor = status.getCurrentTextColor();
         setContentView(root);
 
         keeper = Keeper.get(this);
@@ -122,76 +106,6 @@ public class KeeperActivity extends Activity {
         return bt;
     }
 
-    /** magi: one command to the notebook, off the main thread; the answer comes back on it (null: no answer) */
-    private void command(String cmd, Map<String, Object> args, boolean byUser, java.util.function.Consumer<Map<String, Object>> then) {
-        final Bridge bridge = keeper.bridge();
-        if (bridge == null || !bridge.connected()) {
-            tell("まだつながっていません。ページの ▶ を押してからもう一度どうぞ。");
-            return;
-        }
-        new Thread(() -> {
-            Map<String, Object> got = null;
-            try {
-                got = new nie.translator.rtranslator.bigtr.BigTr(bridge).command(cmd, args, byUser);
-            } catch (RuntimeException e) {
-                log.add(cmd + " で失敗: " + e);
-            }
-            final Map<String, Object> answer = got;
-            runOnUiThread(() -> {
-                if (!isFinishing() && !isDestroyed()) then.accept(answer);
-            });
-        }, "bigtr-cmd").start();
-    }
-
-    private void tell(String text) {
-        new AlertDialog.Builder(this).setMessage(text).setPositiveButton("閉じる", null).show();
-    }
-
-    /** the list comes from the notebook; nothing is chosen for the user and nothing is fetched before their tap */
-    private void pickModel() {
-        command("models", null, false, got -> {
-            Object list = got == null ? null : got.get("models");
-            if (!(list instanceof java.util.List) || ((java.util.List<?>) list).isEmpty()) {
-                tell("モデルの一覧を受け取れませんでした" + (got != null && got.get("error") != null ? "（" + got.get("error") + "）" : "") + "。");
-                return;
-            }
-            final java.util.List<String> ids = new java.util.ArrayList<>(), rows = new java.util.ArrayList<>();
-            for (Object o : (java.util.List<?>) list) {
-                if (!(o instanceof Map)) continue;
-                Map<?, ?> m = (Map<?, ?>) o;
-                if (!(m.get("id") instanceof String)) continue;
-                ids.add((String) m.get("id"));
-                Object size = m.get("size_gb");
-                rows.add((m.get("name") instanceof String ? m.get("name") : m.get("id"))
-                        + (size instanceof Number ? "  " + size + " GB" : "")
-                        + (m.get("score") == null ? "  未測定" : "")
-                        + (Boolean.TRUE.equals(m.get("downloaded")) ? "  取得済み" : "")
-                        + (Boolean.FALSE.equals(m.get("fits")) ? "  この機械には載りません" : ""));
-            }
-            if (ids.isEmpty()) {
-                tell("選べるモデルがありません。");
-                return;
-            }
-            new AlertDialog.Builder(this).setTitle("訳のモデルを選ぶ（選ぶと準備が始まり、使える時間が減ります）")
-                    .setItems(rows.toArray(new String[0]), (d, which) -> {
-                        Map<String, Object> args = new java.util.LinkedHashMap<>();
-                        args.put("model", ids.get(which));
-                        getSharedPreferences("bigtr_keeper", MODE_PRIVATE).edit().putString(BigTrMode.MODEL_KEY, ids.get(which)).apply();
-                        log.add("モデルを選択");
-                        command("prepare", args, true, r -> tell(r == null ? "返事がありませんでした。"
-                                : r.get("error") != null ? "準備を始められませんでした（" + r.get("error") + "）。"
-                                : "準備を始めました。数分かかります。進み具合はページに出ます。"));
-                    }).setNegativeButton("やめる", null).show();
-        });
-    }
-
-    private void askStop() {
-        new AlertDialog.Builder(this).setMessage("高精度の訳を終わりますか。訳は端末の中のモデルに戻ります。")
-                .setPositiveButton("終了する", (d, w) -> command("stop", null, true, r -> tell(r == null ? "返事がありませんでした。ページで止まったか確かめてください。"
-                        : r.get("error") != null ? "止められませんでした（" + r.get("error") + "）。" : "終了を伝えました。")))
-                .setNegativeButton("やめる", null).show();
-    }
-
     private void showMenu(View anchor) {
         PopupMenu m = new PopupMenu(this, anchor);
         m.getMenu().add("記録").setOnMenuItemClickListener(i -> {
@@ -230,17 +144,32 @@ public class KeeperActivity extends Activity {
             view.releaseSession();
             view.setSession(s);
         }
-        Keeper.Page now = keeper == null ? null : keeper.page();
-        for (Map.Entry<Keeper.Page, Button> e : tabs.entrySet()) {
-            boolean on = e.getKey() == now;
-            e.getValue().setTextColor(on ? ON : tabColor);
-            e.getValue().setTypeface(on ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
-        }
         String note = keeper == null ? null : keeper.note();
-        boolean free = batteryFree();
-        status.setText(note != null ? note : free ? "維持中\nv" + BuildConfig.VERSION_NAME : "電池の制限あり\n（押して外す）");
-        status.setTextColor(note == null && free ? 0xFF9AA0A6 : WARN);
+        status.setText(note != null ? note : guide());
+        status.setTextColor(note == null ? tabColor : WARN);
     }
+
+    /** the one line above the page: what only the user can do here */
+    private String guide() {
+        String at = keeper == null ? null : keeper.location();
+        if (at != null && at.contains("accounts.google.")) return "ログインしてください";
+        return "▶ を 1 度押してください（画面の確かめが出たら押してください）";
+    }
+
+    /** the page answers: nothing is left to do here. Without a model chosen before, the list comes next. */
+    private final Runnable watch = new Runnable() {
+        @Override
+        public void run() {
+            if (isFinishing() || isDestroyed()) return;
+            if (BigTrMode.connected()) {
+                if (BigTrMode.on() && BigTrMode.chosen(KeeperActivity.this) == null) BigTrDetailActivity.open(KeeperActivity.this, true);
+                finish();
+                return;
+            }
+            refresh();
+            status.postDelayed(this, 1000);
+        }
+    };
 
     void releaseView() {
         view.releaseSession();
@@ -298,6 +227,8 @@ public class KeeperActivity extends Activity {
     protected void onResume() {
         super.onResume();
         refresh();      // 電池の設定から戻ったとき
+        status.removeCallbacks(watch);
+        status.postDelayed(watch, 1000);
     }
 
     @Override
@@ -317,7 +248,7 @@ public class KeeperActivity extends Activity {
     @Override
     public void onBackPressed() {
         if (!keeper.back()) {
-            moveTaskToBack(true);       // 終了せず裏へ回す
+            finish();       // the page itself stays with Keeper
         }
     }
 }

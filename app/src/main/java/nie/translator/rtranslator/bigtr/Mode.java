@@ -11,6 +11,8 @@ public final class Mode {
 
     public static final int FAILS_TO_STOP = 2;
     public static final int PROBES = 3;
+    /** from this many minutes before the end the user is offered more time */
+    public static final int SOON_MIN = 5;
     public static final long PROBE_EVERY_MS = 10_000, PROBE_WAIT_MS = 3_000;
 
     private State state = State.OFF;
@@ -110,11 +112,12 @@ public final class Mode {
     public synchronized String label(long epochSeconds) {
         switch (state) {
             case PREPARING:
-                if (errorKind != null) return "download".equals(errorKind) ? "いまは使えません" : "いまは使えません（訳のモデルを選び直してください）";
+                if (errorKind != null) return "いまは使えません（" + ("download".equals(errorKind) ? "モデルを受け取れませんでした"
+                        : "oom".equals(errorKind) ? "このモデルは大きすぎて動きません" : "このモデルは動きませんでした") + "）";
                 return "高精度の訳を準備中" + (progress >= 0 ? " " + progress + "%" : "");
             case READY: {
                 int left = minutesLeft(epochSeconds);
-                return "高精度の訳を使えます" + (left >= 0 ? "（あと " + left + " 分使えます）" : "");
+                return left < 0 ? "使えます" : left <= SOON_MIN ? "あと " + left + " 分で終わります" : "使えます。あと " + left + " 分";
             }
             case UNAVAILABLE: return "いまは使えません（端末内で訳しています）";
             case ENDED: return "高精度の訳を終わりました";

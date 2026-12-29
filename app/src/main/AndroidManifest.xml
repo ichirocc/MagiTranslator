@@ -181,6 +181,10 @@
                 android:resource="@xml/widget_walkie_talkie_info" />
         </receiver>
         <activity
+            android:name=".bigtr.keeper.BigTrDetailActivity"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+            android:exported="false" />
+        <activity
             android:name=".bigtr.keeper.KeeperActivity"
             android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
             android:exported="false"

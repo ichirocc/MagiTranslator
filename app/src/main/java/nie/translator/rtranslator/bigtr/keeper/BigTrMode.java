@@ -41,7 +41,7 @@ public final class BigTrMode {
     private static Thread watcher;
     private static volatile boolean prepareOnTap;
     private static volatile Runnable onChange;
-    private static long lastHeard, lastPing, lastHealth;
+    private static volatile long lastHeard, lastPing, lastHealth;
     private static int utterance;
 
     /** at the app's start: the switch is not kept (starting the app alone connects nothing) */
@@ -66,6 +66,49 @@ public final class BigTrMode {
         }
         Log.i(TAG, "switch " + (on ? "on" : "off"));
         changed();
+    }
+
+    /** the model the user chose last (its id), null: none yet */
+    public static String chosen(Context context) {
+        return context.getSharedPreferences("bigtr_keeper", Context.MODE_PRIVATE).getString(MODEL_KEY, null);
+    }
+
+    /** the user tapped a model in the list: kept for the next time, and not prepared a second time by the watcher */
+    static void chose(Context context, String id) {
+        context.getSharedPreferences("bigtr_keeper", Context.MODE_PRIVATE).edit().putString(MODEL_KEY, id).apply();
+        prepareOnTap = false;
+    }
+
+    /** the page answers (the user signed in and ran the cell) */
+    public static boolean connected() {
+        return client() != null;
+    }
+
+    public static boolean on() {
+        Mode.State s = mode.state();
+        return s != Mode.State.OFF && s != Mode.State.ENDED;
+    }
+
+    /** the end is near: more time is offered */
+    public static boolean endsSoon() {
+        int left = mode.minutesLeft(System.currentTimeMillis() / 1000);
+        return mode.state() == Mode.State.READY && left >= 0 && left <= Mode.SOON_MIN;
+    }
+
+    /** one command, off the main thread; the answer comes back on it (null: no answer, or not connected) */
+    static void command(final String cmd, final Map<String, Object> args, final boolean byUser, final java.util.function.Consumer<Map<String, Object>> then) {
+        new Thread(() -> {
+            Map<String, Object> got = null;
+            try {
+                BigTr c = client();
+                if (c != null) got = c.command(cmd, args, byUser);
+            } catch (RuntimeException e) {
+                Log.w(TAG, cmd + ": " + e);
+            }
+            final Map<String, Object> answer = got;
+            lastHealth = 0;   //the state is asked again at once
+            if (then != null) main.post(() -> then.accept(answer));
+        }, "bigtr-cmd").start();
     }
 
     /** what the user reads beside the switch; empty when off */
@@ -140,7 +183,7 @@ public final class BigTrMode {
         if (h == null) return;
         if ("idle".equals(h.phase) && prepareOnTap) {
             prepareOnTap = false;
-            String model = app.getSharedPreferences("bigtr_keeper", Context.MODE_PRIVATE).getString(MODEL_KEY, null);
+            String model = chosen(app);
             if (model == null) return;   //never chosen: nothing is prepared until the user picks one in the list
             Map<String, Object> args = new LinkedHashMap<>();
             args.put("model", model);

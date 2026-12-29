@@ -82,7 +82,7 @@ public class KeepService extends Service {
     }
 
     private static PendingIntent openApp(Context c) {
-        return PendingIntent.getActivity(c, 0, new Intent(c, KeeperActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        return PendingIntent.getActivity(c, 0, new Intent(c, BigTrDetailActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
     private static NotificationManager manager(Context c) {

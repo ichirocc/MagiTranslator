@@ -187,6 +187,11 @@ final class Keeper {
         return sessions.peekLast();
     }
 
+    /** where the page is now (null: not known) */
+    String location() {
+        return url;
+    }
+
     String note() {
         return note;
     }

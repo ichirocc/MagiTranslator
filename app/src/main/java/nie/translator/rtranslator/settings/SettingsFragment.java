@@ -415,7 +415,11 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             boolean on = Boolean.TRUE.equals(value);
             nie.translator.rtranslator.bigtr.keeper.BigTrMode.switched(requireContext(), on);
             //the page is shown for what only the user can do there (sign in, run the cell, choose the model)
-            if (on) startActivity(new android.content.Intent(requireContext(), nie.translator.rtranslator.bigtr.keeper.KeeperActivity.class));
+            if (on && !nie.translator.rtranslator.bigtr.keeper.BigTrMode.connected()) {
+                startActivity(new android.content.Intent(requireContext(), nie.translator.rtranslator.bigtr.keeper.KeeperActivity.class));
+            } else if (on && nie.translator.rtranslator.bigtr.keeper.BigTrMode.chosen(requireContext()) == null) {
+                nie.translator.rtranslator.bigtr.keeper.BigTrDetailActivity.open(requireContext(), true);   //never chosen: the list first
+            }
             return true;
         });
         if (bigTr instanceof androidx.preference.SwitchPreference) {
@@ -433,7 +437,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         }
         Preference openBigTr = findPreference("openBigTr");
         if (openBigTr != null) openBigTr.setOnPreferenceClickListener(preference -> {
-            startActivity(new android.content.Intent(requireContext(), nie.translator.rtranslator.bigtr.keeper.KeeperActivity.class));
+            nie.translator.rtranslator.bigtr.keeper.BigTrDetailActivity.open(requireContext(), false);
             return true;
         });
         Preference tpuBench = findPreference("tpuBench");   //12-29: hearing, translation, speakers and pictures, reading pages on the Tensor G5 TPU
