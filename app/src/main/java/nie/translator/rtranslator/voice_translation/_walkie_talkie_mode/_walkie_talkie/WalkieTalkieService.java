@@ -839,7 +839,10 @@ public class WalkieTalkieService extends VoiceTranslationService {
             public void onMidSpeech(@NonNull float[] data, long token) {   //setting midSentenceCut
                 Recorder r = mVoiceRecorder;
                 if (r == null) return;
-                if (!isMicAutomatic && speechRecognizer != null && hearsJapaneseNow() && screenIsOn()) speechRecognizer.hearMid(data, token, r::midToken, r::midHeard);
+                if (!isMicAutomatic && speechRecognizer != null && hearsJapaneseNow() && screenIsOn()) {
+                    final int utterance = utterances.openId();
+                    speechRecognizer.hearMid(data, token, r::midToken, r::midHeard, clauseDraftOn() ? text -> clauseHeard(text, utterance) : null);
+                }
                 else r.midHeard(token, -1);
             }
 
@@ -1327,6 +1330,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
         }
         speakerThread.execute(() -> { people.forget(); SpeakerSplit.close(); });
         speakerThread.shutdown();
+        clauseThread.shutdown();
         if (translator != null) {
             //leaving the walkie talkie: queued/running translations of this mode are dropped, not delivered
             translator.cancelTranslations(Global.RTranslatorMode.WALKIE_TALKIE_MODE);
@@ -1665,13 +1669,67 @@ public class WalkieTalkieService extends VoiceTranslationService {
             long id = instantRow.id();
             if (id == 0 || !instantRow.provisionalText(instantNow())) return;
             boolean jaFirst = "ja".equals(a.getLanguage());
-            GuiMessage row = new GuiMessage(new Message(text, WalkieTalkieService.this, EARLY_BUBBLE_TEXT), jaFirst ? a : b, jaFirst ? b : a, id, jaFirst, false)
+            GuiMessage row = new GuiMessage(new Message(text, WalkieTalkieService.this, clause.lineFor(id, text, EARLY_BUBBLE_TEXT)), jaFirst ? a : b, jaFirst ? b : a, id, jaFirst, false)
                     .asInstant(GuiMessage.STATE_HEARD, true);
             notifyMessage(row);
             addOrUpdateMessage(row);
             utterances.provisionalText(instantNow());
             Log.i("instant_row", "text heard ahead shown id=" + id + " chars=" + text.length());
         });
+    }
+
+    // ---- setting clauseDraft: the first clause of a sentence still being said, translated ahead ----
+    /** main thread: the draft on the screen */
+    private final nie.translator.rtranslator.jane.ClauseDraft clause = new nie.translator.rtranslator.jane.ClauseDraft();
+    private final java.util.concurrent.atomic.AtomicBoolean clauseRuns = new java.util.concurrent.atomic.AtomicBoolean();
+    private final java.util.concurrent.ExecutorService clauseThread = java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    private boolean clauseDraftOn() {
+        return instantRowEnabled() && androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
+                .getBoolean(nie.translator.rtranslator.jane.ClauseDraft.KEY, false);
+    }
+
+    /**
+     * Recogniser thread: Japanese heard while the speaker goes on, with no sentence end in it. Its first clause is
+     * translated beside everything else, only while the phone has nothing to do, and shown only while that same
+     * utterance is still being said. The texts are never logged.
+     */
+    private void clauseHeard(String text, final int utterance) {
+        final Translator t = translator;
+        final CustomLocale a = firstLanguage, b = secondLanguage;
+        final String first = nie.translator.rtranslator.jane.ClauseDraft.first(text, nie.translator.rtranslator.tools.StaleQueueDrop::keep);
+        if (first == null || utterance == 0 || t == null || a == null || b == null || destroyed) return;
+        if (t.isTranslating() || !screenIsOn() || nie.translator.rtranslator.tools.ThermalControl.easing() || nie.translator.rtranslator.tools.NoiseGuard.othersRest()) return;
+        final boolean jaFirst = "ja".equals(a.getLanguage());
+        final CustomLocale in = jaFirst ? a : b, out = jaFirst ? b : a;
+        if (!clauseRuns.compareAndSet(false, true)) return;   //the one before is not done
+        final long start = instantNow();
+        try {
+            clauseThread.execute(() -> {
+                try {
+                    final String draft = t.clauseDraft(first, out.getLanguage(), () -> destroyed || utterances.openId() != utterance);
+                    Log.i("clause_draft", "u=" + utterance + " " + (draft == null ? "none" : draft.length() + " chars") + " from " + first.length() + " in " + (instantNow() - start) + " ms");
+                    if (draft != null) mainHandler.post(() -> showClause(utterance, first, draft, in, out));
+                } finally {
+                    clauseRuns.set(false);
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            clauseRuns.set(false);   //the service is ending
+        }
+    }
+
+    private void showClause(int utterance, String first, String draft, CustomLocale in, CustomLocale out) {
+        CustomLocale a = firstLanguage;
+        if (destroyed || utterances.openId() != utterance || a == null || !(in.equals(a) || out.equals(a))) return;
+        long id = instantRow.id();
+        if (id == 0 || !instantRow.provisionalText(instantNow())) return;   //the row stands for something else too
+        clause.shown(id, first, draft);
+        GuiMessage row = new GuiMessage(new Message(first, this, clause.lineFor(id, first, EARLY_BUBBLE_TEXT)), in, out, id, in.equals(a), false)
+                .asInstant(GuiMessage.STATE_HEARD, false);
+        notifyMessage(row);
+        addOrUpdateMessage(row);
+        Log.i("clause_draft", "shown u=" + utterance + " id=" + id);
     }
 
     // ---- magi.191: the recognised sentence shown at once ----
@@ -1719,7 +1777,9 @@ public class WalkieTalkieService extends VoiceTranslationService {
             final long taken = instant ? instantRow.takeOver(instantNow()) : 0;
             bubble[0] = taken != 0 ? taken : nextEarlyBubbleId--;
             if (taken != 0) Log.i("instant_row", "taken over id=" + taken);
-            GuiMessage early = withPerson(new GuiMessage(new Message(text, WalkieTalkieService.this, EARLY_BUBBLE_TEXT), in, out, bubble[0], mine, false), said);
+            String line = clause.lineFor(taken, text, EARLY_BUBBLE_TEXT);   //the draft of its first clause stays until its own comes
+            if (taken != 0) clause.clear();
+            GuiMessage early = withPerson(new GuiMessage(new Message(text, WalkieTalkieService.this, line), in, out, bubble[0], mine, false), said);
             notifyMessage(early);
             addOrUpdateMessage(early);
             mainHandler.postDelayed(expire, EARLY_BUBBLE_TIMEOUT_MS);

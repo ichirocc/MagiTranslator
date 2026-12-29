@@ -318,6 +318,8 @@ jobs:
           # magi.414: the listening row's state, the per-utterance log line, which translation drafts are shown
           javac -encoding UTF-8 -d /tmp/jtir app/src/main/java/nie/translator/rtranslator/tools/InstantRow.java app/src/main/java/nie/translator/rtranslator/tools/UtteranceTimeline.java app/src/main/java/nie/translator/rtranslator/tools/FlowShadow.java app/src/main/java/nie/translator/rtranslator/tools/DraftThrottle.java app/src/main/java/nie/translator/rtranslator/tools/HandedParts.java \
             app/src/test/java/nie/translator/rtranslator/tools/InstantRowTest.java app/src/test/java/nie/translator/rtranslator/tools/UtteranceTimelineTest.java app/src/test/java/nie/translator/rtranslator/tools/DraftThrottleTest.java app/src/test/java/nie/translator/rtranslator/tools/HandedPartsTest.java
+          javac -encoding UTF-8 -d /tmp/jtcd -sourcepath app/src/main/java app/src/test/java/nie/translator/rtranslator/jane/ClauseDraftTest.java && cp -r app/src/main/resources/. /tmp/jtcd/
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtcd nie.translator.rtranslator.jane.ClauseDraftTest   # the first clause translated ahead, and never shown for another sentence (clauseDraft)
           java -cp /tmp/jtir nie.translator.rtranslator.tools.HandedPartsTest   # an answer goes to the part it was made from (issue 445, 1-3)
           java -cp /tmp/jtir nie.translator.rtranslator.tools.InstantRowTest   # no listening row is left behind (magi.414)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtir nie.translator.rtranslator.tools.UtteranceTimelineTest   # one log line per utterance (magi.414)

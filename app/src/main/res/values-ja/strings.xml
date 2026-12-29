@@ -536,6 +536,8 @@
     <string name="preference_description_cap_whole_now">上のスイッチと一緒に使います。最後の文が言い切りなら、次の区切りを待たずにすぐ訳します</string>
     <string name="preference_title_mid_sentence_cut">話の途中でも文の終わりで区切る（試）</string>
     <string name="preference_description_mid_sentence_cut">会話モードの日本語で、長い話を 3 秒ごとに聞き、文が終わった所で区切って先に訳し始めます。処理の負荷は増えます</string>
+    <string name="preference_title_clause_draft">長い文は途中の訳を先に見せる（試）</string>
+    <string name="preference_description_clause_draft">上の「話の途中でも文の終わりで区切る」もオンのときに働きます。日本語の長い文で、「〜ので」「〜ますが」まで話した所の訳を薄い字で先に出し、話し終わったら文全体の訳に置きかえます。数、薬、「〜ない」、急変の言葉が入る文では出しません</string>
     <string name="preference_title_speculate_asr">先読み（試）</string>
     <string name="preference_description_speculate_asr">声が0.3秒途切れたら、話し終わりを待たずに聞き取り始めます（約1秒早く表示）。長く続く話、訳がたまっている間、画面が消えている間は自動で休みます。上の「日本語を先に判定」がオンのとき使えます</string>
     <string name="preference_title_end_at_sentence">文が終わったらすぐ訳す（お試し）</string>

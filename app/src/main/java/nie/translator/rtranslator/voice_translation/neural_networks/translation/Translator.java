@@ -1023,6 +1023,18 @@ public class Translator extends NeuralNetworkApi {
                 nie.translator.rtranslator.jane.Alternatives.backTranslation(model, lang, to, shown, stopped));
     }
 
+    /**
+     * Setting clauseDraft (jane.ClauseDraft): the first clause of a sentence still being said, by PLaMo without the
+     * conversation, which does not learn of it. Any translation or recognition of the app goes first. Null: none. Not on
+     * the main thread.
+     */
+    @Nullable
+    public String clauseDraft(String first, String tgt, java.util.function.BooleanSupplier stop) {
+        if (!"ne".equals(tgt) && !("vi".equals(tgt) && plamoForJaVi())) return null;
+        return withPlamo("ja", tgt, first, stop, (model, read, terms, stopped) ->
+                nie.translator.rtranslator.jane.ClauseDraft.translate(model, tgt, read, terms, stopped));
+    }
+
     private static boolean isJaneLang(String lang) {
         return "ja".equals(lang) || "ne".equals(lang) || "vi".equals(lang);
     }

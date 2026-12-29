@@ -1632,12 +1632,15 @@ public class Recognizer extends NeuralNetworkApi {
      * the speaker goes on. When its text holds a whole sentence and the next has begun, the text of the first is kept
      * for the part the recorder cuts there (recognizeWithParakeetNow uses it by the token, as after hearAhead); nothing
      * is answered from here. Run only with nothing else to recognise; {@code back} is called once in every case.
+     * @param goesOn told the text when no sentence ends in it (setting clauseDraft), before {@code back}; null: nobody asks
      */
-    public void hearMid(final float[] data, final long token, final java.util.function.LongSupplier current, final MidHeard back) {
+    public void hearMid(final float[] data, final long token, final java.util.function.LongSupplier current, final MidHeard back,
+                        @Nullable final java.util.function.Consumer<String> goesOn) {
         if (parakeet == null || data == null || data.length == 0 || enqueueExecutor.isShutdown() || handedIn.get() > 0) { back.heard(token, -1); return; }
         final int gen = generation.get();
         enqueue(() -> {
             long cut = -1;
+            String unended = null;
             try {
                 if (gen != generation.get() || handedIn.get() > 0 || current.getAsLong() != token) return;
                 synchronized (lock) {
@@ -1647,8 +1650,10 @@ public class Recognizer extends NeuralNetworkApi {
                     ParakeetJa.Result r = transcribeJapanesePart(data);
                     long audio = data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0], ms = SystemClock.elapsedRealtime() - t0;
                     String counts = PhraseSplit.countMid(0, token, audio, ms);
-                    boolean usable = r != null && r.text != null && r.cutMillis > 0 && r.cutMillis < audio && r.cutChars > 0 && r.cutChars < r.text.length()
-                            && r.score >= ParakeetJa.FIRST_DUAL_MIN_SCORE && japaneseScript(r.text) && !PhraseSplit.isNoise(r.text, r.score);
+                    boolean sure = r != null && r.text != null && r.score >= ParakeetJa.FIRST_DUAL_MIN_SCORE && japaneseScript(r.text)
+                            && !PhraseSplit.isNoise(r.text, r.score);
+                    boolean usable = sure && r.cutMillis > 0 && r.cutMillis < audio && r.cutChars > 0 && r.cutChars < r.text.length();
+                    if (sure && !usable) unended = r.text;
                     if (usable) {
                         ParakeetJa.Result first = r.withText(r.text.substring(0, r.cutChars).trim());
                         first.ctcText = null; first.ctcTail = ""; first.lastFrame = -1; first.tailFrame = -1;   //those belong to the whole audio
@@ -1661,6 +1666,9 @@ public class Recognizer extends NeuralNetworkApi {
                     }
                     android.util.Log.i("speculate", "mid-speech: " + audio + " ms of audio in " + ms + " ms (encoder " + (r == null ? -1 : r.encMs) + " ms), translation running "
                             + (translating ? "yes" : "no") + (cut > 0 ? ", cut at " + cut + " ms" : ", no cut") + "; " + counts);
+                }
+                if (goesOn != null && unended != null) {
+                    try { goesOn.accept(unended); } catch (RuntimeException ignored) { }
                 }
             } finally {
                 back.heard(token, cut);
