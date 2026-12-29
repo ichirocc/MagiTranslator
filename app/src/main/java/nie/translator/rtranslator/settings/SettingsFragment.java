@@ -413,6 +413,16 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         Preference bigTr = findPreference(nie.translator.rtranslator.bigtr.keeper.BigTrMode.KEY);
         if (bigTr != null) bigTr.setOnPreferenceChangeListener((preference, value) -> {
             boolean on = Boolean.TRUE.equals(value);
+            //off ends the other side too (what was prepared there is gone): asked first, a tap on the switch alone ends nothing
+            if (!on && nie.translator.rtranslator.bigtr.keeper.BigTrMode.on() && nie.translator.rtranslator.bigtr.keeper.BigTrMode.connected()) {
+                new android.app.AlertDialog.Builder(requireContext()).setMessage("高精度の訳を終わりますか。準備したモデルは消え、次はもう一度準備から始まります。")
+                        .setPositiveButton("終わる", (d, w) -> {
+                            nie.translator.rtranslator.bigtr.keeper.BigTrMode.switched(requireContext(), false);
+                            if (preference instanceof androidx.preference.SwitchPreference) ((androidx.preference.SwitchPreference) preference).setChecked(false);
+                        })
+                        .setNegativeButton("戻る", null).show();
+                return false;
+            }
             nie.translator.rtranslator.bigtr.keeper.BigTrMode.switched(requireContext(), on);
             //the page is shown for what only the user can do there (sign in, run the cell, choose the model)
             if (on && !nie.translator.rtranslator.bigtr.keeper.BigTrMode.connected()) {

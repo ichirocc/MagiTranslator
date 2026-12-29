@@ -43,6 +43,10 @@ public final class BigTrMode {
     private static volatile Runnable onChange;
     private static volatile long lastHeard, lastPing, lastHealth;
     private static int utterance;
+    /** the other side was stopped (by the switch, or it ended): its page still answers "stopped" until the user runs the
+     *  cell again, so nothing counts as connected before an answer that is not "stopped" */
+    private static volatile boolean needsRun;
+    private static String phaseLogged = "";
 
     /** at the app's start: the switch is not kept (starting the app alone connects nothing) */
     public static void atStart(Context context) {
@@ -62,7 +66,22 @@ public final class BigTrMode {
             PlamoTranslator.remote = null;
             final boolean tell = mode.switchedOff();
             final BigTr c = client();
-            if (tell && c != null) new Thread(() -> c.command("stop", null, true), "bigtr-stop").start();
+            if (tell && c != null) {
+                needsRun = true;
+                new Thread(() -> {
+                    c.command("stop", null, true);
+                    //the machine is given back a few seconds after the stop: the log says when it stopped answering
+                    long t0 = SystemClock.elapsedRealtime();
+                    for (int i = 0; i < 12 && needsRun && mode.state() == Mode.State.OFF; i++) {
+                        SystemClock.sleep(5_000);
+                        boolean answers = false;
+                        try { answers = c.refresh(Mode.PROBE_WAIT_MS) != null; } catch (RuntimeException e) { /*no answer*/ }
+                        long s = (SystemClock.elapsedRealtime() - t0) / 1000;
+                        if (!answers) { Log.i(TAG, "after stop: no answer from " + s + " s"); return; }
+                        if (i == 11) Log.w(TAG, "after stop: still answers at " + s + " s");
+                    }
+                }, "bigtr-stop").start();
+            }
         }
         Log.i(TAG, "switch " + (on ? "on" : "off"));
         changed();
@@ -81,7 +100,12 @@ public final class BigTrMode {
 
     /** the page answers (the user signed in and ran the cell) */
     public static boolean connected() {
-        return client() != null;
+        return client() != null && !needsRun;
+    }
+
+    /** the page was stopped before: the cell has to be run once more */
+    public static boolean runAgain() {
+        return needsRun;
     }
 
     public static boolean on() {
@@ -102,6 +126,9 @@ public final class BigTrMode {
             try {
                 BigTr c = client();
                 if (c != null) got = c.command(cmd, args, byUser);
+                Object models = got == null ? null : got.get("models");
+                Log.i(TAG, cmd + ": " + (c == null ? "not connected" : got == null ? "no answer" : got.get("error") != null ? "error " + got.get("error")
+                        : models instanceof java.util.List ? ((java.util.List<?>) models).size() + " models" : "ok"));
             } catch (RuntimeException e) {
                 Log.w(TAG, cmd + ": " + e);
             }
@@ -167,6 +194,7 @@ public final class BigTrMode {
                 SystemClock.sleep(WATCH_EVERY_MS);
             }
             if (mode.state() == Mode.State.ENDED) {   //over: the switch goes back to off, nothing more is sent
+                needsRun = true;
                 PlamoTranslator.remote = null;
                 PreferenceManager.getDefaultSharedPreferences(app).edit().putBoolean(KEY, false).apply();
                 changed();
@@ -187,8 +215,14 @@ public final class BigTrMode {
         if (s == Mode.State.READY && now - lastHealth < READY_EVERY_MS) { ping(app, c, now); return; }
         lastHealth = now;
         BigTr.Health h = c.refresh();
+        if (needsRun) {
+            if (h == null || "stopped".equals(h.phase)) return;   //the old run's answer: the user runs the cell again first
+            needsRun = false;
+        }
         mode.health(h);
         if (h == null) return;
+        String phase = h.phase + (h.errorKind != null ? " " + h.errorKind : "");
+        if (!phase.equals(phaseLogged)) { phaseLogged = phase; Log.i(TAG, "phase " + phase + (h.progress >= 0 ? " " + h.progress + "%" : "")); }
         if ("idle".equals(h.phase) && prepareOnTap) {
             prepareOnTap = false;
             String model = chosen(app);
