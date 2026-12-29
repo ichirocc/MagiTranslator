@@ -143,6 +143,7 @@
 
                 <EditText
                     android:id="@+id/multiAutoCompleteTextView"
+                    android:importantForAutofill="no"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="18dp"
@@ -362,6 +363,7 @@
 
                     <EditText
                         android:id="@+id/multiAutoCompleteTextView2"
+                        android:importantForAutofill="no"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:backgroundTint="@android:color/transparent"

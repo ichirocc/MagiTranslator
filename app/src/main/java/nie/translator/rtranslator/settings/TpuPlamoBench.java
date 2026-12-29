@@ -374,7 +374,7 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
         }
         Map<String, float[]> values;
         try {
-            values = LoraInputs.read(adapter);
+            values = LoraInputs.read(adapter, name -> tpu.loraSize.getOrDefault(name, 0));
         } catch (IOException e) {
             line(out, "追加学習のファイルを読めない" + skipped + "（" + e.getMessage() + "）");
             return null;

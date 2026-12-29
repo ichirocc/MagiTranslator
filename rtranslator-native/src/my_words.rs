@@ -37,14 +37,15 @@ const SHORT: usize = 4;
 const LONGEST: f32 = 8.0;
 /// sounds of a word in hiragana, at least, to be put back in place of the same reading in kanji
 const SPELLED: usize = 7;
-/// a given name between a family name and its title (小野花子さん): kanji up to GIVEN, or kana up to GIVEN + 1, not
-/// starting with a particle
+/// a given name between a family name and its title (小野花子さん): kanji up to GIVEN, or kana mixed with kanji up to
+/// GIVEN + 1 (しげ子), not starting with a particle
 const GIVEN: usize = 3;
 
 /// readings in names that the dictionary of characters does not have (渡辺, 熊谷)
 const IN_NAMES: [(char, &str); 4] = [('辺', "なべ"), ('邊', "なべ"), ('邉', "なべ"), ('谷', "や")];
 
-pub struct MyWords(SoundTerms);
+/// the words, and those only taken with a title or a given name after them (the family names of the built-in table)
+pub struct MyWords(SoundTerms, std::collections::HashSet<String>);
 
 fn is_kanji(c: char) -> bool { ('\u{4e00}'..='\u{9fff}').contains(&c) || c == '々' }
 fn is_hiragana(c: char) -> bool { ('ぁ'..='ゖ').contains(&c) || c == 'ー' }
@@ -64,9 +65,13 @@ fn titled(text: &[(char, usize)], to: usize, given: bool) -> Option<bool> {
     let after: Vec<char> = text[to..].iter().take(GIVEN + 1 + 2).map(|x| x.0).collect();
     let title_at = |i: usize| TITLES.iter().any(|t| after[i..].iter().collect::<String>().starts_with(t));
     let kanji = after.iter().take_while(|&&c| is_kanji(c)).count().min(GIVEN);
-    let kana = after.iter().take_while(|&&c| is_hiragana(c) || ('ァ'..='ヺ').contains(&c)).count().min(GIVEN + 1);
+    let kana = after.iter().take_while(|&&c| is_hiragana(c) || ('ァ'..='ヺ').contains(&c) || is_kanji(c)).count().min(GIVEN + 1);
     let particle = after.first().is_some_and(|&c| BEFORE.contains(c));
-    if title_at(0) { Some(true) } else if given && ((1..=kanji).any(title_at) || !particle && (2..=kana).any(title_at)) { Some(false) } else { None }
+    // a full name in a list: 小野花子、 小野花子。
+    let mark_at = |i: usize| after.get(i).is_none_or(|c| "、。，,.？！?! 　".contains(*c));
+    if title_at(0) { Some(true) }
+    else if given && ((1..=kanji).any(|i| title_at(i) || i >= 2 && i == kanji && mark_at(i)) || !particle && (2..=kana).any(title_at)) { Some(false) }
+    else { None }
 }
 
 /// whether the hiragana at `from..to` stands as a word of its own; えんどう豆 is no 遠藤
@@ -77,15 +82,24 @@ fn alone(text: &[(char, usize)], from: usize, to: usize) -> bool {
 }
 
 impl MyWords {
-    /// `rows`: a word and its reading in kana a line, separated by a tab; others are left out. `guard`: SoundTerms::new
+    /// `rows`: a word and its reading in kana a line, separated by a tab; others are left out. A third column `title`:
+    /// the word is a family name taken only with a title or a given name after it, unless a row without it has the
+    /// word too. `guard`: SoundTerms::new
     pub fn new(rows: &str, guard: &str, vocab: &[String]) -> MyWords {
+        let rows: Vec<(&str, &str, bool)> = rows.lines().filter_map(|l| {
+            let mut c = l.split('\t');
+            let (w, r) = (c.next()?, c.next()?);
+            Some((w, r, c.next() == Some("title")))
+        }).filter(|(w, r, _)| !w.is_empty() && !r.is_empty() && !w.contains('|')).collect();
+        let free: std::collections::HashSet<&str> = rows.iter().filter(|x| !x.2).map(|x| x.0).collect();
+        let only: std::collections::HashSet<String> = rows.iter().filter(|x| x.2 && !free.contains(x.0)).map(|x| x.0.to_string()).collect();
         // a name may have a character the model lacks: its reading is looked for as well
-        let lines: String = rows.lines().filter_map(|l| l.split_once('\t')).filter(|(w, r)| !w.is_empty() && !r.is_empty() && !w.contains('|'))
-            .map(|(w, r)| format!("{w}\t{}\t{w}|{}|{}\t0\n", kana(r, true), kana(r, false), kana(r, true))).collect();
+        let lines: String = rows.iter().map(|(w, r, _)| format!("{w}\t{}\t{w}|{}|{}\t0\n", kana(r, true), kana(r, false), kana(r, true))).collect();
         let mut terms = SoundTerms::new(&lines, guard, "", vocab);
         terms.mixed = true;
         for (c, r) in IN_NAMES { terms.also_read(c, r); }
-        MyWords(terms)
+        terms.unkept = only.clone();
+        MyWords(terms, only)
     }
 
     pub fn len(&self) -> usize { self.0.len() }
@@ -112,14 +126,22 @@ impl MyWords {
             let near = c.distance <= VERY_NEAR;
             let score = c.gap - LAMBDA * c.distance;
             let long = if near && !everyday { (LONG * word.sound.len().saturating_sub(SHORT) as f32).min(LONGEST) } else { 0.0 };
-            let (allowed, more) = if particle { (false, 0.0) }
+            // a family name of a table never takes the place of another of the user's words (渡邊 stays 渡邊 beside 渡辺),
+            // and is taken only for the very sound (高梨さん is not 高木さん)
+            let other = self.1.contains(&word.word) && (c.distance > 0.0 || { let p: String = piece.iter().collect(); p == word.word || self.0.terms.iter().any(|t| t.word == p) });
+            let (allowed, more) = if particle || other { (false, 0.0) }
                 else if spelled { (true, 0.0) }
                 else if name && titled { (c.distance <= VOICED, CUE) }
+                else if self.1.contains(&word.word) { (false, 0.0) }
                 else if name { (near && !everyday && (!kana || c.distance == 0.0 && piece.len() >= NAME_KANA && alone(text, c.from, c.to)), 0.0) }
                 else { (score >= STRONG || !everyday, 0.0) };
             let total = score + more + long + if near && !everyday { SAME } else { 0.0 };
             if allowed && total >= THETA { found.push(self.0.found(text, total, &c, false)); }
         }
+        // where one of the user's words was found, a family name of a table is not taken
+        let table = |f: &crate::sound_repair::Found| self.1.contains(&self.0.terms[f.term].word);
+        let free: Vec<(usize, usize)> = found.iter().filter(|f| !table(f)).map(|f| (f.from, f.to)).collect();
+        found.retain(|f| !table(f) || !free.iter().any(|&(a, z)| f.from < z && a < f.to));
         let done = self.0.chosen(text, found, keep);
         for (a, z, f) in done.iter().rev() {
             let (first, last, n) = (text[*a].1, text[*z - 1].1, f.to.chars().count());
@@ -210,6 +232,20 @@ mod tests {
         assert_eq!(after(row, "小野\n", "小野さちこさんが", 0, "尾野", 6.0), "尾野さちこさんが");
         assert_eq!(after(row, "小野\n", "小野とさちこさんが", 0, "尾野", 6.0), "小野とさちこさんが");
         assert_eq!(after("東海林\tしょうじ\n", "庄司\n", "庄司花子さんが", 0, "東海林", 12.0), "庄司花子さんが");
+    }
+
+    /// a full name in a list, and a family name of the built-in table: only with a title or a given name after it
+    #[test]
+    fn a_full_name_and_a_name_of_the_table() {
+        let row = "尾野\tおの\n";
+        assert_eq!(after(row, "小野\n", "小野花子、", 0, "尾野", 6.0), "尾野花子、");
+        assert_eq!(after(row, "小野\n", "小野花子", 0, "尾野", 6.0), "尾野花子");
+        assert_eq!(after(row, "小野\n", "小野花、", 0, "尾野", 6.0), "小野花、");
+        let table = "尾野\tオノ\ttitle\n";
+        assert_eq!(after(table, "", "小野さんが", 0, "尾野", 6.0), "尾野さんが");
+        assert_eq!(after(table, "", "小野が", 0, "尾野", 6.0), "小野が");
+        assert_eq!(after(&format!("{table}{row}"), "", "小野が", 0, "尾野", 6.0), "尾野が");
+        assert_eq!(after(&format!("{table}小野\tおの\n"), "", "小野さんが", 0, "尾野", 6.0), "小野さんが");
     }
 
     /// a word in hiragana written in katakana after another, or in kanji of the same reading

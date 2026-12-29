@@ -18,7 +18,7 @@ import java.util.Locale;
  * the library are shown: the abort message and the memory of the record can hold a piece of the conversation.
  */
 final class ExitReasons {
-    private static final int SHOWN = 5;
+    private static final int SHOWN = 5, OTHERS = 2, LOOKED = 40;
     private static final int FRAMES = 12;
 
     private ExitReasons() {}
@@ -28,7 +28,12 @@ final class ExitReasons {
         StringBuilder sb = new StringBuilder();
         try {
             ActivityManager am = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
-            for (ApplicationExitInfo e : am.getHistoricalProcessExitReasons(null, 0, SHOWN)) {
+            //the page processes of the high-accuracy mode end often and by design: with the newest SHOWN of all
+            //processes they pushed the app's own ends out of the list (device log magi.629)
+            int own = 0, others = 0;
+            for (ApplicationExitInfo e : am.getHistoricalProcessExitReasons(null, 0, LOOKED)) {
+                boolean main = e.getProcessName() == null || e.getProcessName().indexOf(':') < 0;
+                if (main ? own++ >= SHOWN : others++ >= OTHERS) continue;
                 sb.append(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date(e.getTimestamp())))
                         .append("  ").append(where(e.getProcessName())).append(name(e.getReason())).append("  status ").append(e.getStatus())
                         .append("  pss ").append(e.getPss() / 1024).append(" MB  rss ").append(e.getRss() / 1024).append(" MB\n");

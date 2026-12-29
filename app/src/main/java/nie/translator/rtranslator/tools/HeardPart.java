@@ -16,6 +16,8 @@ public final class HeardPart {
     /** its number in the trial rustFlowShadow (FlowShadow), 0 when off; a part read back from the screen-off store
      *  gets a new one there (not saved) */
     public volatile long flowPart;
+    /** the number of its utterance (UtteranceTimeline), told with its answer; 0: none given */
+    public volatile int utterance;
     private float[] raw;
     private short[] packed;
     private float scale;

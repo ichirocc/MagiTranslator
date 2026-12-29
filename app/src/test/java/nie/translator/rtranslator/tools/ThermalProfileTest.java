@@ -86,9 +86,11 @@ public class ThermalProfileTest {
         check(settings, "a smaller number in the settings is kept");
         check(java.util.Arrays.equals(ThermalProfile.share(Level.PERFORMANCE, true, false, false, 0, 5, 0), new int[]{0, 3, 4}), "performance, recognition alone: its own count");
         check(java.util.Arrays.equals(ThermalProfile.share(Level.BALANCED, true, true, false, 0, 5, 0), new int[]{2, 2, 3}), "balanced, both: 2 and 2");
-        check(java.util.Arrays.equals(ThermalProfile.share(Level.COOL, true, true, false, 0, 5, 0), new int[]{2, 1, 2}), "cool, both: 2 and 1");
-        check(java.util.Arrays.equals(ThermalProfile.share(Level.COOL, true, true, true, 0, 5, 0), new int[]{3, 1, 2}), "cool, screen off: recognition has all 3 while the translation waits");
+        check(java.util.Arrays.equals(ThermalProfile.share(Level.COOL, true, true, false, 0, 5, 0), new int[]{2, 1, 3}), "cool, both: 2 and 1");
+        check(java.util.Arrays.equals(ThermalProfile.share(Level.COOL, true, true, true, 0, 5, 0), new int[]{3, 1, 3}), "cool, screen off: recognition has all 3 while the translation waits");
         check(java.util.Arrays.equals(ThermalProfile.share(Level.BALANCED, false, true, false, 0, 5, 0), new int[]{4, 3, 3}), "balanced, translation alone: 3");
+
+        for (Level l : Level.values()) check(ThermalProfile.share(l, false, true, false, 0, 5, 0)[1] >= 3, l + ": a translation alone has 3 threads or more");
 
         if (fail > 0) { System.out.println(fail + " failed"); System.exit(1); }
         System.out.println("all passed");

@@ -527,6 +527,12 @@ public class Translator extends NeuralNetworkApi {
     private static final int PLAMO_CONTEXT_TOKENS = 2048;
 
     /** The encrypted personal model's version when the adapter came from one (Built with PLaMo), else "". */
+    /** a translation made in several model calls: their sums (the figures before it in the line are the last call's) */
+    static String allCalls(long[] a) {
+        return a == null || a.length < 6 || a[0] < 2 ? "" : " allCalls=" + a[0] + " allPrompt=" + a[1] + " allReused=" + a[2] + " allGenerated=" + a[3]
+                + " allPromptMs=" + a[4] / 1000 + " allGenMs=" + a[5] / 1000;
+    }
+
     private static String personalModelTag(java.io.File filesDir) {
         String v = nie.translator.rtranslator.plamo.PersonalModelCrypto.installedVersion(filesDir);
         return v == null ? "" : ", personal model " + v + ", Built with PLaMo";
@@ -646,7 +652,11 @@ public class Translator extends NeuralNetworkApi {
                     .getBoolean(nie.translator.rtranslator.jane.PlamoTranslator.TIGHT_JA_CAP_KEY, false))   //magi.351
                 maxTokens = nie.translator.rtranslator.jane.PlamoTranslator.maxTokens(read, true, true);
             //magi.337: the times the Japanese says one phrase in a row (走る、走る、走る): the loop guard lets the Vietnamese repeat it
-            String out = plamoEngine.complete(nie.translator.rtranslator.jane.PlamoTranslator.SLOT_RETRY, prompt, maxTokens,
+            //high-accuracy mode (setting bigTr, off by default): the larger model outside the phone first, the phone's own when it gives nothing
+            nie.translator.rtranslator.jane.PlamoTranslator.Remote far = nie.translator.rtranslator.jane.PlamoTranslator.remote;
+            String out = far == null ? null : far.complete(src, tgt, read, null);
+            if (out != null && out.trim().isEmpty()) out = null;
+            if (out == null) out = plamoEngine.complete(nie.translator.rtranslator.jane.PlamoTranslator.SLOT_RETRY, prompt, maxTokens,
                     draft == null ? null : part -> draft.accept(nie.translator.rtranslator.jane.PlamoPrompt.clean(
                             java.text.Normalizer.normalize(part, java.text.Normalizer.Form.NFC))),   //as PlamoTranslator.complete
                     "ja".equals(src) ? nie.translator.rtranslator.jane.ir.Traps.jaRepeats(text) : 0,
@@ -787,6 +797,7 @@ public class Translator extends NeuralNetworkApi {
             nie.translator.rtranslator.jane.PlamoTranslator pt = preparePlamo(model);
             if (pt == null) return null;
             final boolean asrAtStart = nie.translator.rtranslator.voice_translation.neural_networks.voice.Recognizer.isActive();
+            final int asrStartedBefore = nie.translator.rtranslator.voice_translation.neural_networks.voice.Recognizer.startedCount();
             plamoEngine.resetContended();   //magi.421: whether a call of this translation ran on fewer threads
             pt.setDraftListener(plamoDraft);   //the text as PLaMo writes it, shown before the checked result
             //magi.185: the online race (Microsoft Translator, a key in the settings) is gone: owner, no service that needs
@@ -794,6 +805,7 @@ public class Translator extends NeuralNetworkApi {
             nie.translator.rtranslator.jane.JaNeTranslator.Result r;
             try {
                 pt.retrySkipped = false;
+                plamoEngine.mark();
                 r = pt.translate(text, in.getCode(), out.getCode());
                 if (pt.retrySkipped) Log.i("plamo", "retry skipped: queue backed up, only NUMBER_LOST");
                 if (pt.historyUnread >= 0) Log.i("plamo", "no history for this sentence (cold: " + pt.historyUnread + " tokens of it not read yet)");
@@ -809,13 +821,15 @@ public class Translator extends NeuralNetworkApi {
                 if (!r.candidates.isEmpty() && "phrase".equals(r.candidates.get(0).label)) Log.i("plamo", "phrase: phrase book, PLaMo not run");
                 else Log.i("plamo", r.candidates.isEmpty() ? "empty" : r.candidates.get(0).label + " prompt=" + st[0] + " reused=" + st[1] + " generated=" + st[2] + " promptMs=" + st[3] / 1000 + " genMs=" + st[4] / 1000
                         + (st.length >= 9 && st[8] != 0 ? " calls=" + st[5] + " drafted=" + st[6] + " accepted=" + st[7] : "")
+                        + allCalls(plamoEngine.sinceMark())
                         //which model and CPU setting: one pasted log is enough to compare (no separate note needed)
                         //per generated token, the drafts' hit rate, the threads and whether recognition overlapped:
                         //to decide on adaptive drafting and PLaMo's thread count from device numbers
                         + (st[2] > 0 ? " msPerToken=" + (st[4] / 1000 / st[2]) : "")
                         + (st.length >= 9 && st[8] != 0 && st[6] > 0 ? " acceptPct=" + (100 * st[7] / st[6]) : "")
-                        + " threads=" + plamoEngine.threadsNow() + "/" + plamoEngine.threads()   //magi.421: now/max
-                        + " asrOverlap=" + (asrAtStart || plamoEngine.contended() || nie.translator.rtranslator.voice_translation.neural_networks.voice.Recognizer.isActive())
+                        + " threads=" + plamoEngine.genThreads() + "/" + plamoEngine.threads()   //magi.421: now/max
+                        + " asrOverlap=" + (asrAtStart || plamoEngine.contended() || nie.translator.rtranslator.voice_translation.neural_networks.voice.Recognizer.isActive()
+                                || nie.translator.rtranslator.voice_translation.neural_networks.voice.Recognizer.startedCount() != asrStartedBefore)
                         + " model=" + (plamoModelFile != null ? plamoModelFile.getName() : "?")
                         + " cpuSplit=" + (nie.translator.rtranslator.tools.CpuSplit.isOn() ? "on" : "off"));
             }
@@ -1021,6 +1035,18 @@ public class Translator extends NeuralNetworkApi {
         if (!isJaneLang(lang) || !isJaneLang(to)) return null;
         return withPlamo(lang, to, shown, stop, (model, read, terms, stopped) ->
                 nie.translator.rtranslator.jane.Alternatives.backTranslation(model, lang, to, shown, stopped));
+    }
+
+    /**
+     * Setting clauseDraft (jane.ClauseDraft): the first clause of a sentence still being said, by PLaMo without the
+     * conversation, which does not learn of it. Any translation or recognition of the app goes first. Null: none. Not on
+     * the main thread.
+     */
+    @Nullable
+    public String clauseDraft(String first, String tgt, java.util.function.BooleanSupplier stop) {
+        if (!"ne".equals(tgt) && !("vi".equals(tgt) && plamoForJaVi())) return null;
+        return withPlamo("ja", tgt, first, stop, (model, read, terms, stopped) ->
+                nie.translator.rtranslator.jane.ClauseDraft.translate(model, tgt, read, terms, stopped));
     }
 
     private static boolean isJaneLang(String lang) {
@@ -2946,7 +2972,7 @@ public class Translator extends NeuralNetworkApi {
             }
             if (liveTranslation && !viDoubtNote && "vi".equals(inputLanguage.getCode()) && "ja".equals(outputLanguage.getCode()) && !ticket.isCancelled())
                 viAnswer.asked(finalResult, System.currentTimeMillis(), viConversation);
-            android.util.Log.i("performance", "TRANSLATION DONE IN: " + (System.currentTimeMillis() - initTime) + "ms cpu: " + nie.translator.rtranslator.tools.CpuSplit.describe());
+            android.util.Log.i("performance", "TRANSLATION DONE IN: " + (System.currentTimeMillis() - initTime) + "ms recognition cpu: " + nie.translator.rtranslator.tools.CpuSplit.describe());
             //one machine-readable line per translation (key=value, lengths only, no text)
             android.util.Log.i("metrics", "translation id=" + nie.translator.rtranslator.tools.PrivacyLog.id(textToTranslate) + " pair=" + inputLanguage.getCode() + "->" + outputLanguage.getCode()
                     + " ms=" + (System.currentTimeMillis() - initTime) + " in_chars=" + (textToTranslate == null ? 0 : textToTranslate.length())
@@ -2985,8 +3011,8 @@ public class Translator extends NeuralNetworkApi {
             //with its own input and languages: "Translation input:" is logged when a translation starts, so the line after an
             //output is the NEXT request's input (an outside log review paired them and saw wrong translations)
             android.util.Log.i("result", "Translation output (" + inputLanguage.getCode() + "->" + outputLanguage.getCode() + "): "
-                    + nie.translator.rtranslator.tools.PrivacyLog.text(finalResult)
-                    + "  <= input: " + nie.translator.rtranslator.tools.PrivacyLog.text(textToTranslate));
+                    + nie.translator.rtranslator.tools.PrivacyLog.line(finalResult)
+                    + "  <= input: " + nie.translator.rtranslator.tools.PrivacyLog.line(textToTranslate));
             //magi.214: Japanese of fillers only (えっと) gives "" on purpose: an empty success (the walkie-talkie listens
             //again without a bubble), not a failure shown as an error
             boolean onlyFillers = finalResult != null && finalResult.trim().isEmpty() && textToTranslate != null

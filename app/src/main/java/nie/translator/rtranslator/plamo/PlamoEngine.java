@@ -33,9 +33,23 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         return libraryLoaded;
     }
 
-    /** Big and middle cores (the slowest cluster left out); the default thread count. */
+    /** Big and middle cores (the slowest cluster left out). */
     public static int performanceCores() {
         return loadLibrary() ? Math.max(1, nativePerformanceCores()) : 1;
+    }
+
+    /**
+     * The threads of a translation unless told otherwise. Pixel 10 Pro XL, speed test of magi.625, cool phone, two
+     * sentences: 3 threads 4838 ms, 4: 3837, 5: 3903, 6: 3864 (2: 10887). A fifth and a sixth only take cores from
+     * hearing and the noise reduction, and warm the phone.
+     */
+    static final int ENOUGH_THREADS = 4;
+
+    static int defaultThreads(int cores) { return Math.max(1, Math.min(cores, ENOUGH_THREADS)); }
+
+    /** a translation of {@code threads} beside a recognition: two cores, or with cpuThreadBudget half of them, left free */
+    static int threadsBeside(int threads, int cores, boolean budget) {
+        return Math.min(threads, Math.max(2, budget ? cores / 2 : cores - 2));
     }
 
     private long handle;
@@ -47,13 +61,13 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     }
 
     /**
-     * @param threads 0 = {@link #performanceCores()}
+     * @param threads 0 = {@link #defaultThreads}
      * @param contextTokens prompt + translation budget (PFML3 header, history, glossary, text, output)
      */
     public static PlamoEngine open(File gguf, int threads, int contextTokens) throws IOException {
         if (!loadLibrary()) throw new IOException("PLaMo engine not available on this device");
         if (!gguf.isFile()) throw new IOException("model file missing");
-        int t = threads > 0 ? threads : performanceCores();
+        int t = threads > 0 ? threads : defaultThreads(performanceCores());
         long h = nativeLoad(gguf.getAbsolutePath(), t, contextTokens);
         if (h == 0) throw new IOException("cannot load the PLaMo model");
         PlamoEngine e = new PlamoEngine(h, contextTokens);
@@ -83,6 +97,9 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     public int threads() { return threads; }
     /** magi.421 (BUG-10, log only): the threads set now, and whether a call since {@link #resetContended()} ran on fewer */
     public int threadsNow() { return threadsNow; }
+    /** the threads of the last call that wrote a translation: threadsNow is also set by reading ahead and one-token calls after it */
+    private volatile int genThreads;
+    public int genThreads() { return genThreads > 0 ? genThreads : threadsNow; }
     private volatile boolean contended = false;
     public boolean contended() { return contended; }
     public void resetContended() { contended = false; }
@@ -133,6 +150,11 @@ public final class PlamoEngine implements TextCompletion, Closeable {
             long[] st = nativeLastStats(handle);
             java.util.function.Consumer<String> log = callLog;
             if (st != null && st.length >= 5 && maxTokens > 1 && out != null && !handedOver) { slotReuse[slot][0] += st[0]; slotReuse[slot][1] += st[1]; }
+            if (st != null && st.length >= 5 && maxTokens > 1) {
+                genThreads = threadsNow;
+                since[0]++; since[1] += st[0]; since[2] += st[1]; since[3] += st[2]; since[4] += st[3]; since[5] += st[4];
+                if (compareThreads && out != null && st[2] > 0) compared(threadsNow, st[2], st[4], log);
+            }
             if (log != null && st != null && st.length >= 5) log.accept("slot=" + slot + " prompt=" + st[0] + " reused=" + st[1]
                     + " generated=" + st[2] + "/" + maxTokens + (maxTokens > 1 && st[2] >= maxTokens ? " (hit the cap)" : "") + " promptMs=" + st[3] / 1000 + " genMs=" + st[4] / 1000
                     + " wallMs=" + (System.nanoTime() - t0) / 1_000_000 + " threads=" + threadsNow
@@ -159,6 +181,8 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     public interface PromptReader {
         /** open, and with the weights this engine has now (the same adapter, or none) */
         boolean ready();
+        /** whether a sentence may be read there at all */
+        boolean takes(String source);
         /** {@link #importPrefix}'s kv for these tokens; null: it could not, or {@code stop} said so between two chunks */
         float[][] read(int[] tokens, java.util.function.BooleanSupplier stop);
     }
@@ -195,6 +219,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         try {
             if (trust.off()) why = "refused";
             else if (!r.ready()) why = "not_ready";
+            else if (!r.takes(nie.translator.rtranslator.jane.PlamoPrompt.source(prompt))) why = "kept";
             else {
                 int[] ids = tokenize(prompt);
                 total = ids == null ? 0 : ids.length;
@@ -236,7 +261,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     }
 
     private void setThreadsForNow() {
-        //magi.212: speech recognition running beside (5 workers on the same 6 cores): PLaMo takes 2 fewer threads for
+        //magi.212: speech recognition running beside (5 workers on the same 6 cores): PLaMo leaves 2 cores free for
         //this call (device magi.208: promptMs 220 alone, 648 with recognition overlapping at 6 threads)
         java.util.function.BooleanSupplier busy = contention;
         //magi.401 (setting cpuThreadBudget): half of the threads instead (recognition takes the other half)
@@ -245,7 +270,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         //runs and cleared when it ends), so the call keeps its threads: fixed at the start, a call begun 1.1 s before
         //recognition ended wrote 1.5 s more on 3 threads (device log magi.581, 51 ms a token instead of 32)
         boolean capped = threadBudget && nie.translator.rtranslator.tools.NativeLibs.isRust();
-        int want = beside && !capped ? (threadBudget ? Math.max(2, threads / 2) : Math.max(2, threads - 2)) : threads;
+        int want = beside && !capped ? threadsBeside(threads, performanceCores(), threadBudget) : threads;
         //setting plamoThreadsCompare: every other call one thread fewer, so that one conversation's log compares the
         //two counts under the same load (threads= and genMs in plamo_call; the translation does not depend on it)
         if (compareThreads && want == threads && threads > 2 && (compareCalls++ & 1) == 1) want = threads - 1;
@@ -428,6 +453,23 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     /** prompt tokens, of which reused from the cache, generated tokens, prompt microseconds, generation microseconds */
     /** Receives one line per generation call (counts and times only); set by the app to its log, null in tests. */
     public static volatile java.util.function.Consumer<String> callLog;
+
+    /** generation calls since {@link #mark()}: calls, prompt tokens, reused, generated, prompt microseconds, generation microseconds */
+    private final long[] since = new long[6];
+    public synchronized void mark() { java.util.Arrays.fill(since, 0); }
+    /** a translation made in several calls (a text by sentence): the sums since {@link #mark()}; {@link #lastStats()} is the last call's only */
+    public synchronized long[] sinceMark() { return since.clone(); }
+
+    /** setting plamoThreadsCompare: tokens and microseconds of generation at the full thread count [0] and at one fewer [1] */
+    private final long[][] byThreads = new long[2][3];
+    private void compared(int now, long tokens, long us, java.util.function.Consumer<String> log) {
+        long[] b = byThreads[now == threads ? 0 : 1];
+        b[0]++; b[1] += tokens; b[2] += us;
+        long n = byThreads[0][0] + byThreads[1][0];
+        if (log == null || n % 10 != 0 || byThreads[0][1] == 0 || byThreads[1][1] == 0) return;
+        log.accept("threads compare over " + n + " calls: " + threads + " threads " + byThreads[0][2] / byThreads[0][1] / 100 / 10.0 + " ms/token ("
+                + byThreads[0][1] + " tokens), " + (threads - 1) + " threads " + byThreads[1][2] / byThreads[1][1] / 100 / 10.0 + " ms/token (" + byThreads[1][1] + " tokens)");
+    }
 
     public synchronized long[] lastStats() {
         return handle == 0 ? new long[5] : nativeLastStats(handle);
