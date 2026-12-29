@@ -256,7 +256,16 @@ public final class UtteranceTimeline {
         for (int i = entries.size() - 1; i >= 0; i--) {
             Entry e = entries.get(i);
             if (e.state != RECOGNISED) continue;
-            for (String p : e.texts) if (t.equals(p)) { found.add(e); return found; }
+            for (String p : e.texts) if (t.equals(p)) {
+                found.add(e);
+                //a short part held before it and joined in front (the lead-in heard it again, so the text is this part's)
+                for (int k = 0; k < i; k++) {
+                    Entry h = entries.get(k);
+                    if (h.state != RECOGNISED) continue;
+                    for (String q : h.texts) if (heldStart(t, q)) { found.add(h); break; }
+                }
+                return found;
+            }
         }
         for (Entry e : entries) if (e.state == RECOGNISED && matches(e, t)) found.add(e);
         return found;
@@ -267,8 +276,15 @@ public final class UtteranceTimeline {
      *  of 60 utterances of a news talk written discarded:not_translated, their translation under a new id) */
     private static boolean matches(Entry e, String t) {
         if (t.isEmpty()) return false;
-        for (String p : e.texts) if (t.equals(p) || t.contains(p) || p.contains(t) || joinedStart(t, p)) return true;
+        for (String p : e.texts) if (t.equals(p) || t.contains(p) || p.contains(t) || joinedStart(t, p) || heldStart(t, p)) return true;
         return false;
+    }
+
+    /** a short held part (「お茶を。」) that starts the text it was joined into (「お茶を飲みたいです。」): the recogniser's
+     *  mark at its end is off in the joined text (device magi.624 12-29: written discarded:not_translated 30 s later) */
+    private static boolean heldStart(String t, String p) {
+        String bare = p.replaceAll("[。．.！？!?、,，\\s]+$", "");
+        return bare.length() >= 2 && t.length() > bare.length() && t.startsWith(bare);
     }
 
     /** characters of the start of a part, at least, to take a text ending with them for that part's piece */

@@ -313,8 +313,19 @@ public final class PhraseSplit {
      * 50 to 95 characters that took 3.5 to 9 s to translate, with the translations behind them waiting up to 9.8 s
      */
     public static String[] capHold(String text, boolean again, java.util.function.Predicate<String> whole) {
+        return capHold(text, again, whole, false);
+    }
+    /** a part of one long sentence only is not held either ({@code wholeNow}, setting capWholeNow) */
+    public static final int CAP_ONE_SENTENCE_NOW_CHARS = 20;
+    /**
+     * {@code wholeNow}: a part that is one sentence of {@link #CAP_ONE_SENTENCE_NOW_CHARS} characters or more goes now
+     * as well (device magi.624 12-29: a list of names, 34 and 35 characters, no sentence-ending form, was held whole
+     * twice and its first words were translated 26.6 s after they were said)
+     */
+    public static String[] capHold(String text, boolean again, java.util.function.Predicate<String> whole, boolean wholeNow) {
         String[] cap = capSplit(text);
-        return cap != null && whole.test(cap[1]) ? null : capHold(text, again);
+        if (cap != null && (whole.test(cap[1]) || wholeNow && cap[0].isEmpty() && cap[1].length() >= CAP_ONE_SENTENCE_NOW_CHARS)) return null;
+        return capHold(text, again);
     }
 
     public static String[] capHold(String text, boolean again) {
