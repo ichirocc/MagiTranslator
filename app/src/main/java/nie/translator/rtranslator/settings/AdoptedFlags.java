@@ -21,7 +21,6 @@ public final class AdoptedFlags {
 
     /** judged effective by the owner's A/B evaluation (2026-12-08): always on, not shown */
     public static final String[] ALWAYS_ON = {
-            "geminiJaAsr",       // Japanese speech by Gemini (Whisper as fallback)
             // magi.297 (owner 12-12): geminiViAsr is a choice again (shown, on by default in preferences.xml)
             "cpuSplitLanes",     // recognition and translation each get their own lane of native workers
             "cpuAdaptiveShare",  // a free lane's cores go to the busy one
@@ -60,6 +59,9 @@ public final class AdoptedFlags {
             // magi.203 (owner, 12-08): held off. Android's recognition took Gemini's place and failed (empty, error 7,
             // then 120 s of Whisper alone: 勤務交代 -> 金無交代); the NPU runs 311 of the encoder's 576 operations
             {"androidJaAsr", false},
+            // 12-29 (owner: "the switches are aligned for me"): it stood as on in the settings log and did nothing, Japanese
+            // goes to Parakeet alone (TrialOverlap.geminiHearsJapanese was false on every phone); held off like the others
+            {"geminiJaAsr", false},
             {"npuEncoder", false},
             // magi.262 (owner 12-11 "flags back, options not needed removed"): the A/B options found not to help
             // VOICE_RECOGNITION records without the device's gain: 2 m speech stayed under the 1500 amplitude threshold
