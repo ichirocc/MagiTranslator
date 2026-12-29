@@ -24,6 +24,10 @@ import javax.crypto.spec.GCMParameterSpec;
  * What is saved while the screen is off: the sound waiting for recognition (one file per part, deleted once it is
  * recognised) and the rows of the conversation (one file, written anew). Every file is nonce(12) + AES-256-GCM, bound to
  * its name. The key is the caller's (ScreenOffKeeper). Plain Java: unit-tested without Android.
+ *
+ * Nothing is written, no folder and no key made, before there is something to keep; and rows that would be the same as
+ * the ones in the file are not written again (a listening row that came and went, a draft of a translation, the
+ * number of the person who spoke). What can be read back is the same as when every change was written.
  */
 public final class ScreenOffStore {
     static final String ROWS = "rows";
@@ -36,7 +40,7 @@ public final class ScreenOffStore {
         public final boolean mine, done;
         /** language codes */
         public final String from, to;
-        /** source: may be null; text: the translation, or what stands in its place while it is not done */
+        /** source: may be null; text: the translation; not kept (null when read back) while it is not done */
         public final String source, text;
 
         public Row(long time, boolean mine, boolean done, String from, String to, String source, String text) {
@@ -45,15 +49,36 @@ public final class ScreenOffStore {
         }
     }
 
-    private final File dir;
-    private final SecretKey key;
+    /** makes the key of these files; called once the folder is there, before the first file is written */
+    public interface NewKey { SecretKey make(File dir) throws IOException, GeneralSecurityException; }
 
+    private final File dir;
+    private final NewKey newKey;
+    private SecretKey key;   //null: nothing written yet
+    private byte[] rowsInFile;   //what the rows file holds, null while there is none
+    private int written = 0, same = 0;
+
+    /** files that are there already */
     public ScreenOffStore(File dir, SecretKey key) {
         this.dir = dir;
         this.key = key;
+        this.newKey = null;
     }
 
-    public void writeRows(List<Row> rows) throws IOException, GeneralSecurityException {
+    /** new files: the folder and the key are made with the first one */
+    public ScreenOffStore(File dir, NewKey newKey) {
+        this.dir = dir;
+        this.newKey = newKey;
+    }
+
+    /** the files written so far */
+    public int written() { return written; }
+    /** how many times the rows were not written because the file held the same */
+    public int same() { return same; }
+
+    /** @return whether they were written: false when the file holds the same, or there are none and no file */
+    public boolean writeRows(List<Row> rows) throws IOException, GeneralSecurityException {
+        if (rows.isEmpty() && rowsInFile == null) return false;
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (DataOutputStream out = new DataOutputStream(bytes)) {
             out.writeInt(VERSION);
@@ -62,10 +87,15 @@ public final class ScreenOffStore {
                 out.writeLong(r.time);
                 out.writeBoolean(r.mine);
                 out.writeBoolean(r.done);
-                text(out, r.from); text(out, r.to); text(out, r.source); text(out, r.text);
+                text(out, r.from); text(out, r.to); text(out, r.source);
+                text(out, r.done ? r.text : null);   //a draft is never read back: its source is translated again
             }
         }
-        seal(ROWS, bytes.toByteArray());
+        byte[] now = bytes.toByteArray();
+        if (Arrays.equals(now, rowsInFile)) { same++; return false; }
+        seal(ROWS, now);
+        rowsInFile = now;   //only once the file is in place: after a failure the next change writes it
+        return true;
     }
 
     /** the saved rows; empty when there are none */
@@ -146,6 +176,10 @@ public final class ScreenOffStore {
     private static String name(long number) { return PART + String.format(java.util.Locale.ROOT, "%012d", number); }
 
     private void seal(String name, byte[] plain) throws IOException, GeneralSecurityException {
+        if (key == null) {
+            if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("no folder");
+            key = newKey.make(dir);
+        }
         Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
         c.init(Cipher.ENCRYPT_MODE, key);
         c.updateAAD(name.getBytes(StandardCharsets.UTF_8));
@@ -156,6 +190,7 @@ public final class ScreenOffStore {
         File tmp = new File(dir, name + ".tmp");
         Files.write(tmp.toPath(), all);
         Files.move(tmp.toPath(), new File(dir, name).toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        written++;
     }
 
     private byte[] open(String name) throws IOException, GeneralSecurityException {

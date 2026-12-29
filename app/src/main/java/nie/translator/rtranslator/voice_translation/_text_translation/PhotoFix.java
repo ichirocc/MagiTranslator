@@ -150,13 +150,7 @@ public final class PhotoFix {
         List<Candidate> found = new ArrayList<>();
         if (answer == null) return found;
         List<String> lines = pieces(text);
-        String[] answers = new String[chunk.to - chunk.from];
-        for (String row : answer.split("\\R")) {
-            java.util.regex.Matcher m = ROW.matcher(row.trim());
-            if (!m.matches()) continue;
-            int n = Integer.parseInt(Normalizer.normalize(m.group(1), Normalizer.Form.NFKC)) - 1;
-            if (n >= 0 && n < answers.length && answers[n] == null) answers[n] = m.group(2).trim();
-        }
+        String[] answers = answers(lines, chunk, answer);
         int at = 0;
         for (int i = 0; i < chunk.to; i++) {
             String line = lines.get(i);
@@ -168,7 +162,80 @@ public final class PhotoFix {
         return found;
     }
 
-    private static final java.util.regex.Pattern ROW = java.util.regex.Pattern.compile("([0-9０-９]{1,3})\\s*[:：]\\s*(.+)");
+    /** What became of an answer, in numbers only, for the log: no offer can mean "nothing wrong", "not understood" or "worded anew". */
+    static String tally(String text, Chunk chunk, String answer) {
+        List<String> lines = pieces(text);
+        String[] answers = answers(lines, chunk, answer);
+        int rows = 0, matched = 0, same = 0, none = 0;
+        for (String row : answer.split("\\R")) if (!row.trim().isEmpty()) rows++;
+        for (int i = 0; i < answers.length; i++) {
+            if (answers[i] == null) continue;
+            matched++;
+            String line = lines.get(chunk.from + i);
+            if (bare(line).equals(bare(answers[i]))) same++; else if (changes(line, answers[i], 0).isEmpty()) none++;
+        }
+        return "lines=" + answers.length + " rows=" + rows + " matched=" + matched + " unchanged=" + same + " not usable=" + none;
+    }
+
+    /** "3: text", and the other ways a model numbers its lines: "3. text", "(3) text", "- **3:** text" */
+    private static final java.util.regex.Pattern ROW = java.util.regex.Pattern.compile("[(（]?([0-9０-９]{1,3})[)）]?\\**[ 　]*[:：.．、)）]?\\**[ 　]*(.+)");
+    /** so much of a line comes back in its corrected form */
+    private static final double SAME_LINE = 0.7;
+
+    /**
+     * The answer for each line of the question, null where there is none. The number says which line it is, unless the
+     * characters say otherwise: the numbers may be missing or counted anew, and a line may begin with a time (10:30).
+     */
+    private static String[] answers(List<String> lines, Chunk chunk, String answer) {
+        String[] answers = new String[chunk.to - chunk.from];
+        int next = 0;
+        for (String raw : answer.split("\\R")) {
+            String row = raw.trim().replaceFirst("^(?:[-*・>]+[ 　]+|\\*\\*)", "").trim();
+            if (row.isEmpty()) continue;
+            java.util.regex.Matcher m = ROW.matcher(row);
+            String body = null;
+            int n = -1;
+            if (m.matches()) {
+                body = m.group(2).trim();
+                n = Integer.parseInt(Normalizer.normalize(m.group(1), Normalizer.Form.NFKC)) - 1;
+            }
+            boolean numbered = n >= 0 && n < answers.length && answers[n] == null;
+            double by = numbered ? likeness(lines.get(chunk.from + n), body) : 0, best = 0;
+            int line = -1;
+            String text = null;
+            for (int k = 0; k < answers.length; k++) {
+                int i = (next + k) % answers.length;   //of lines that are alike the next one
+                if (answers[i] != null) continue;
+                String of = lines.get(chunk.from + i);
+                double whole = likeness(of, row), without = body == null ? 0 : likeness(of, body);
+                if (Math.max(whole, without) > best) {
+                    best = Math.max(whole, without);
+                    line = i;
+                    text = whole >= without ? row : body;
+                }
+            }
+            if (line >= 0 && best >= SAME_LINE && best > by + 0.2) {
+                answers[line] = text;
+                next = line + 1;
+            } else if (numbered && row.matches("[(（]?[0-9０-９]{1,3}[)）]?\\**[ 　]*[:：.．、)）].*")) {
+                answers[n] = body;
+                next = n + 1;
+            }
+        }
+        return answers;
+    }
+
+    /** 0 (nothing in common) to 1 (the same), by the characters that come in the same order. */
+    private static double likeness(String a, String b) {
+        String x = Normalizer.normalize(a, Normalizer.Form.NFKC), y = Normalizer.normalize(b, Normalizer.Form.NFKC);
+        int[] row = new int[y.length() + 1];
+        for (int i = 0; i < x.length(); i++) for (int j = 0, corner = 0; j < y.length(); j++) {
+            int above = row[j + 1];
+            row[j + 1] = x.charAt(i) == y.charAt(j) ? corner + 1 : Math.max(above, row[j]);
+            corner = above;
+        }
+        return x.length() + y.length() == 0 ? 0 : 2.0 * row[y.length()] / (x.length() + y.length());
+    }
 
     /** The small differences between a line and its corrected form; none when the line was worded anew. */
     static List<Candidate> changes(String line, String fixed, int offset) {

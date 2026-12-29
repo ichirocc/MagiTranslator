@@ -510,6 +510,23 @@ public class FixedExpressionsTest {
             eq(String.valueOf(JaNumberPhrases.forVietnamese(s).contains("まだ")), "true", "yet stays " + s);
     }
 
+    /** 2026-12-29, from the check of the Windows version: no pulse, no thickener, tablets as persons, "let me drink" */
+    private static void pulseThickenerTablets() {
+        for (String[] p : new String[][]{{"Ông không có mạch.", "Ông không có mạch đập."}, {"Có mạch không?", "Có mạch đập không?"}, {"Bệnh nhân mất mạch rồi.", "Bệnh nhân không còn mạch đập rồi."},
+                {"Phòng này không có mạch điện."}, {"Mạch máu không có vấn đề."}, {"Phòng 302, hai viên.", "Phòng 302, hai viên thuốc."}, {"Phòng 302, 2 viên ạ.", "Phòng 302, 2 viên thuốc ạ."},
+                {"Bà Suzuki, ba viên kẹo."}, {"Bà ăn thịt, hai viên."}, {"Sáng một viên, tối hai viên."}})
+            eq(SourceWords.vi(p[0]), p[p.length - 1], "pulse, tablets " + p[0]);
+        for (String[] p : new String[][]{{"पानीमा थिकनर नहाली खुवाएँ।", "बाक्लो नबनाई पानी खुवाएँ।"}, {"चियामा थिकनर नहालेर दिएँ।", "बाक्लो नबनाई चिया दिएँ।"}, {"पानीमा थिकनर हालेर खुवाएँ।"}})
+            eq(SourceWords.ne(p[0]), p[p.length - 1], "thickener " + p[0]);
+        for (String[] p : new String[][]{{"水を200ml飲ませてください。", "利用者さんに水を200ml飲ませてください。"}, {"朝も5mg、昼も5mg、夜も5mg飲ませてください。", "利用者さんに、朝も5mg、昼も5mg、夜も5mg飲ませてください。"}, {"朝は2錠、夜は1錠飲ませてください。"},
+                {"水を飲ませてください。"}, {"私に水を200ml飲ませてください。"}, {"田中さんに水を200ml飲ませてください。"}, {"ろれつが回っていません。", "利用者さんはろれつが回っていません。"}, {"私はろれつが回っていません。"}, {"ろれつが回っていませんか？"}})
+            eq(JaNumberPhrases.forVietnamese(p[0]), p[p.length - 1], "an amount, a sign " + p[0]);
+        eq(hints("ne", "ja", "ब्रेक नलगाई ह्वीलचेयरबाट उठाएँ।"), "ब्रेक नलगाई=ブレーキをかけずに", "without the brake");
+        eq(hints("ne", "ja", "ब्रेक नलगाई नउठाउनुहोस्।"), "", "not without the brake: no hint against the rewriting");
+        eq(JaNeTranslator.validate("薬を取り違えないでください。", "औषधि एकअर्कासँग नसाट्नुहोस्।", java.util.Collections.emptyList(), "ne").toString(), "[]", "नसाट्नुहोस् is a not");
+        eq(String.valueOf(nie.translator.rtranslator.jane.ir.NeAnalyzer.hasNegation("नसा देखिन्छ।")), "false", "नसा is a vein");
+    }
+
     /** 2026-12-24: capitals of names (VietASR), who acts, everyday talk. Apart from main, which had grown to the size limit of a method. */
     private static void everydayTalk() {
         // --- the capitals of names and places, which the Vietnamese speech model leaves out (VietASR, 2026-12-24) ---
@@ -791,7 +808,7 @@ public class FixedExpressionsTest {
                 {"私は廊下で倒れていました。", "私は廊下で倒れていました。"},
                 {"台風で倒れていました。", "台風で倒れていました。"},
                 {"点滴台が廊下で倒れていました。", "点滴台が廊下で倒れていました。"},
-                {"廊下で転びました。", "廊下で転びました。", "利用者さんが廊下で転びました。"},   // Vietnamese: JaRequests.fell
+                {"廊下で転びました。", "利用者さんが廊下で転びました。"},   // SourceWords; other falls in Vietnamese: JaRequests.fell
                 {"廊下で田中さんが倒れていました。", "廊下で田中さんが倒れていました。"},
         }) {
             eq(JaNumberPhrases.forNepali(p[0]), p[1], "found down " + p[0]);
@@ -931,6 +948,25 @@ public class FixedExpressionsTest {
                 "犬がぐったりしています。", "薬を床に落としました。", "のどが痛いです。", "右手が痛いです。", "ぐったりしていると言われました。", "おしっこが出ていませんか？"})
             for (String got : new String[]{JaNumberPhrases.forNepali(c), JaNumberPhrases.forVietnamese(c)}) eq(String.valueOf(got.contains("利用者さん")), "false", "not of the one in care: " + c + " / " + got);
         eq(String.valueOf(JaNumberPhrases.forNepali("田中さんが来ました。ぐったりしています。").contains("利用者さん")), "false", "named the sentence before");
+    }
+
+    /** 2026-12-29: a fall in the home, what to do when the one in care falls, vomits or is not awake */
+    private static void fallsAndWhatIfs() {
+        for (String[] p : new String[][]{
+                {"ベッドから落ちました。", "利用者さんがベッドから落ちました。"},
+                {"廊下で滑って転びました。", "利用者さんが廊下で滑って転びました。"},
+                {"さっき、トイレで転びました。", "さっき、利用者さんがトイレで転びました。"},
+                {"車いすから、ずり落ちました。", "利用者さんが車いすから、ずり落ちました。"},
+                {"意識がなかったら、水を飲ませないでください。", "意識がなかったら、利用者さんに水を飲ませないでください。"},
+                {"発作が起きたら、薬を飲ませないでください。", "発作が起きたら、利用者さんに薬を飲ませないでください。"},
+                {"転びそうになったら、すぐに支えてください。", "利用者さんが転びそうになったら、すぐに支えてください。"},
+                {"薬を吐いたら、もう一度飲ませないで、私に知らせてください。", "利用者さんが薬を吐いたら、もう一度飲ませないで、私に知らせてください。"},
+        }) for (String got : new String[]{JaNumberPhrases.forNepali(p[0]), JaNumberPhrases.forVietnamese(p[0])}) eq(got, p[1], "who fell, vomited or is not awake: " + p[0]);
+        // somebody named, oneself, outside, a question, no fall
+        for (String c : new String[]{"私はベッドから落ちました。", "田中さんが、廊下で転びました。", "駅の階段で転びました。", "子どもの頃、ベッドから落ちました。", "母がトイレで転びました。",
+                "ベッドから落ちましたか？", "廊下で転びましたか？", "椅子から立ちました。", "部屋で寝ました。", "意識がなかったら、救急車を呼んでください。", "転びそうになったら、手すりにつかまってください。", "転びそうになったら、支えてください。",
+                "薬を吐いたら、教えてください。", "意識がなかったら、田中さんに水を飲ませないでください。"})
+            for (String got : new String[]{JaNumberPhrases.forNepali(c), JaNumberPhrases.forVietnamese(c)}) eq(String.valueOf(got.contains("利用者さん")), "false", "not of the one in care: " + c + " / " + got);
     }
 
     private static void emergencyWithWordsInFront() {
@@ -2805,7 +2841,7 @@ public class FixedExpressionsTest {
             {"ne", "看護師に来てもらってください。", "来てもらって=आउन भन्नु"}, {"vi", "ここに名前を書いてもらってもいいですか。", ""}, {"vi", "家賃について教えてください。", "教えてください=cho tôi biết"}, {"vi", "名前を教えてください。", ""},
             {"ne", "爪切りはどこですか。", "爪切り=नेलकटर"}, {"vi", "爪切りを持ってきてください。", "爪切り=cái bấm móng tay"}, {"ne", "お盆はどこですか。", "お盆=ट्रे"}, {"ne", "お盆はいつですか。", ""},
             {"ne", "パスポートを見せてください。", "パスポート=पासपोर्ट"}, {"vi", "カルテを持ってきてください。", "カルテ=hồ sơ bệnh án"}, {"vi", "カルテットを聞きました。", ""}, {"ne", "お守りを枕の下に置いています。", "お守り=ताबिज 枕=सिरानी"}, {"ne", "必ずお守りします。", ""},
-            {"ne", "右手を上げてください。", "右手=दायाँ हात"}, {"ne", "右手に見えるのが病院です。", ""}, {"ne", "足元が濡れています。", "足元=भुइँ"}, {"vi", "足元が滑りやすいです。", "足元=sàn nhà"}, {"vi", "足元に気をつけてください。", ""}, {"vi", "足元が滑って転びました。", ""}, {"ne", "足元が滑らないように歩きます。", "滑らないように=नचिप्लने गरी"}, {"vi", "入れ歯を洗浄剤につけます。", ""}, {"ne", "リーダーに聞いてください。", "リーダー=लिडर"}, {"ne", "あの党のリーダーです。", ""}, {"ne", "いつでも呼んでください。", "いつでも=जुनसुकै बेला"}, {"ne", "疲れたときはいつでも休みます。", ""}, {"ne", "いつでも水を切らしません。", ""}, {"vi", "冷たいものが歯にしみます。", ""}, {"ne", "先生にほめられました。", ""},
+            {"ne", "右手を上げてください。", "右手=दायाँ हात"}, {"ne", "右手に見えるのが病院です。", ""}, {"ne", "足元が濡れています。", "足元=भुइँ"}, {"vi", "足元が滑りやすいです。", "足元=sàn nhà"}, {"vi", "足元に気をつけてください。", "足元に気をつけて=để ý bước chân"}, {"vi", "足元が滑って転びました。", ""}, {"ne", "足元が滑らないように歩きます。", "滑らないように=नचिप्लने गरी"}, {"vi", "入れ歯を洗浄剤につけます。", ""}, {"ne", "リーダーに聞いてください。", "リーダー=लिडर"}, {"ne", "あの党のリーダーです。", ""}, {"ne", "いつでも呼んでください。", "いつでも=जुनसुकै बेला"}, {"ne", "疲れたときはいつでも休みます。", ""}, {"ne", "いつでも水を切らしません。", ""}, {"vi", "冷たいものが歯にしみます。", ""}, {"ne", "先生にほめられました。", ""},
             {"vi", "電球が切れています。", "電球が切れ=bóng đèn bị cháy"}, {"vi", "入れ歯を洗ってください。", "入れ歯を洗=rửa răng giả"}, {"ne", "お部屋に戻りましょうか。", "戻りましょうか=फर्कौं"}, {"ne", "洗濯物を干してきます。", "干してき=सुकाएर आउनु"}, {"ne", "少し残れますか。", "少し残れ=अलिक बेर बस्न सक्नु"},
             {"ne", "先生を呼んでください。", "先生=डाक्टर"}, {"ne", "先生と呼んでください。", ""}, {"vi", "先生って呼ばないでください。", ""}, {"vi", "先生に教わりました。", ""}, {"vi", "先生のおかげで合格しました。", ""}, {"vi", "先生のおかげで助かりました。", "先生=bác sĩ"},
             {"ne", "息子は先生です。", "息子=छोरा"}, {"vi", "この方は元先生です。", ""}, {"ne", "この方が担当の先生です。", "先生=डाक्टर"}, {"ne", "日焼け止めを塗ってください。", "日焼け止め=सनस्क्रिन"}, {"ne", "日焼けして痛いです。", "日焼け=घामले डढेर"}, {"vi", "今日のおかずは酢の物です。", "酢の物=món trộn giấm"}, {"vi", "佐藤先生が来ました。", "先生=bác sĩ"}, {"ne", "先生、すみません。", ""}, {"vi", "先生、熱があります。", "先生=bác sĩ"}, {"ne", "先生方が回診に来ます。", "先生方=डाक्टरहरू"}, {"vi", "この先生は優しいです。", "先生=bác sĩ"},
@@ -2857,11 +2893,13 @@ public class FixedExpressionsTest {
         medicineSlips();
         emergencyWithWordsInFront();
         signsOfAnother();
+        fallsAndWhatIfs();
         fasting();
         notToLeaveTheRoom();
         bansMisread();
         datesAndSymptoms();
         roundAndNotYet();
+        pulseThickenerTablets();
         // --- end of the survey ---
         eq(String.valueOf(FixedTerms.check() > 300), "true", "every rule can be read");
         for (String[] p : new String[][]{{"(?<=a\\s+)b", "(?<=a\\s+"}, {"(?<!x|y*)b", "(?<!x|y*"}, {"(?<=a{2,})b", "(?<=a{"}, {"(?<=[*+]\\+a{1,3}+)b+", ""}, {"(?=a+)(?<=\\s)b*", ""}})

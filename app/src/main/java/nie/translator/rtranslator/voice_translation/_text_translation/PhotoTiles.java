@@ -219,12 +219,17 @@ final class PhotoTiles {
      * is asked for numbers); the other lines stay. A line the first reading had missed is added at the end.
      */
     static List<PhotoMarks.Row> merge(List<PhotoMarks.Row> rows, List<PhotoMarks.Row> again) {
+        return merge(rows, again, false);
+    }
+
+    /** @param all large lines too */
+    static List<PhotoMarks.Row> merge(List<PhotoMarks.Row> rows, List<PhotoMarks.Row> again, boolean all) {
         List<PhotoMarks.Row> out = new ArrayList<>();
         int block = 0;
         for (PhotoMarks.Row r : rows) {
             block = Math.max(block, r.block);
             List<PhotoFix.Char> now = new ArrayList<>();
-            if (small(r)) for (PhotoMarks.Row a : again) if (sameLine(r, a)) {
+            if (all || small(r)) for (PhotoMarks.Row a : again) if (sameLine(r, a)) {
                 for (PhotoFix.Char c : a.chars) {
                     int x = (c.left + c.right) / 2;
                     if (x >= r.line.left - r.size() / 2 && x <= r.line.right + r.size() / 2) now.add(c);
