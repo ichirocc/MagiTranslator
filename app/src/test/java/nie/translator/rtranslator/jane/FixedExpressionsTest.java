@@ -887,6 +887,33 @@ public class FixedExpressionsTest {
     }
 
     /** The same with words in front: 呼んでも意識がありません, トイレで意識を失いました (public model, 2026-12-29). */
+    /** Signs that another sees, a fall, what was swallowed, with nobody named: not the one who speaks (public model, 2026-12-29). */
+    private static void signsOfAnother() {
+        String[] care = {"転んで、立てません。", "転倒して、腰を痛がっています。", "薬を飲んだあと、意識がもうろうとしています。", "熱が39度あって、ぐったりしています。",
+                "さっきから、けいれんしています。", "急に、ろれつが回らなくなりました。", "急に顔色が悪くなって、冷や汗をかいています。", "血を吐いて、苦しそうです。",
+                "朝から何も食べていなくて、低血糖みたいです。", "薬を2回分飲んでしまいました。", "薬を床に落としていました。", "トイレで転んで、頭から血が出ています。",
+                "脈が弱くて、手が冷たいです。", "胸が痛いと言って、倒れました。", "もちを食べて、のどに詰まらせました。", "足がはれて、痛がっています。",
+                "昨日から、おしっこが出ていません。", "夜中に一人で歩いて、転びました。"};
+        for (String c : care) {
+            String want = "利用者さんは" + c;
+            for (String got : new String[]{JaNumberPhrases.forNepali(c), JaNumberPhrases.forVietnamese(c)})
+                eq(String.valueOf(got.startsWith("利用者さんは") && got.indexOf("利用者さん", 1) < 0), "true", "a sign with nobody named: " + want + " / " + got);
+        }
+        for (String[] p : new String[][]{
+                {"声をかけても、目を開けません。", "利用者さんは、名前を呼ばれても目を開けません。"},
+                {"右手が動かなくなりました。", "利用者さんの右手が動かなくなりました。"},
+                {"吐いたものが、のどに詰まっています。", "利用者さんの吐いたものが、のどに詰まっています。"},
+                {"お風呂でのぼせて、倒れました。", "利用者さんはお風呂で気分が悪くなって、倒れました。"},
+        }) for (String got : new String[]{JaNumberPhrases.forNepali(p[0]), JaNumberPhrases.forVietnamese(p[0])}) eq(got, p[1], "a sign with nobody named " + p[0]);
+        eq(JaNumberPhrases.forNepali("朝から 熱があって ぐったりしています。"), "朝から 熱があって 利用者さんはぐったりしています。", "named once");
+        // somebody named, oneself, one who hears it, a question, a condition, a limb asleep
+        for (String c : new String[]{"私はぐったりしています。", "母が転んで、立てません。", "駅で転んで、立てません。", "子どもがさっきから、ぐったりしています。", "熱が39度あって、ぐったりしていますか？",
+                "ぐったりしていたら、呼んでください。", "足がけいれんしています。", "仕事で疲れて、ぐったりしています。", "田中さんは熱が39度あって、ぐったりしています。",
+                "犬がぐったりしています。", "薬を床に落としました。", "のどが痛いです。", "右手が痛いです。", "ぐったりしていると言われました。", "おしっこが出ていませんか？"})
+            for (String got : new String[]{JaNumberPhrases.forNepali(c), JaNumberPhrases.forVietnamese(c)}) eq(String.valueOf(got.contains("利用者さん")), "false", "not of the one in care: " + c + " / " + got);
+        eq(String.valueOf(JaNumberPhrases.forNepali("田中さんが来ました。ぐったりしています。").contains("利用者さん")), "false", "named the sentence before");
+    }
+
     private static void emergencyWithWordsInFront() {
         for (String[] p : new String[][]{
                 {"呼んでも意識がありません。", "利用者さんは意識を失っていて、名前を呼ばれても反応をしません。"},
@@ -2731,6 +2758,7 @@ public class FixedExpressionsTest {
         emergencyOfAnother();
         medicineSlips();
         emergencyWithWordsInFront();
+        signsOfAnother();
         fasting();
         notToLeaveTheRoom();
         bansMisread();
