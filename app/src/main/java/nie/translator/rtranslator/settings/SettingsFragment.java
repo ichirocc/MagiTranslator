@@ -395,6 +395,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         }
         Preference tvSkip = findPreference("tvSkip");
         if (tvSkip != null) tvSkip.setOnPreferenceChangeListener((preference, value) -> { nie.translator.rtranslator.voice_translation.neural_networks.voice.TvPath.forget(); return true; });
+        askSpeakerTpu();
         Preference speedBench = findPreference("speedBench");   //magi.488
         if (speedBench != null) speedBench.setOnPreferenceClickListener(preference -> { SpeedBenchDialog.show(this); return true; });
         Preference rustCompare = findPreference("rustTextCompare");   //magi.614: how many comparisons so far, under the switch
@@ -627,6 +628,34 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         });
     }
 
+    /** setting speakerTpu: only on the chip its file is for, and the file (18 MB) is downloaded after a yes */
+    private void askSpeakerTpu() {
+        final androidx.preference.TwoStatePreference p = findPreference(nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeakerTpu.KEY);
+        if (p != null) p.setOnPreferenceChangeListener((preference, value) -> {
+            if (!Boolean.TRUE.equals(value)) return true;
+            if (activity == null || activity.isFinishing()) return false;
+            if (!nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeakerTpu.chip()) {
+                new AlertDialog.Builder(activity).setTitle(p.getTitle()).setMessage(R.string.speaker_tpu_other_phone).setPositiveButton(android.R.string.ok, null).show();
+                return false;
+            }
+            if (nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeakerTpu.downloaded(activity)) return true;
+            final android.content.Context app = activity.getApplicationContext();
+            new AlertDialog.Builder(activity).setTitle(p.getTitle())
+                    .setMessage(getString(R.string.speaker_tpu_download, nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeakerTpu.MB))
+                    .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+                        p.setChecked(true);   //until the file is there the processor goes on telling the voices
+                        new Thread(() -> {
+                            final String error = nie.translator.rtranslator.voice_translation.neural_networks.voice.SpeakerTpu.download(app);
+                            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> android.widget.Toast.makeText(app, error == null
+                                    ? app.getString(R.string.speaker_tpu_ready) : app.getString(R.string.speaker_tpu_failed, error), android.widget.Toast.LENGTH_LONG).show());
+                        }, "speaker-tpu-file").start();
+                    })
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show();
+            return false;
+        });
+    }
+
     private void openScreenOnClick(String key, final String screen) {
         Preference p = findPreference(key);
         if (p != null) p.setOnPreferenceClickListener(preference -> { activity.openSettingsScreen(screen); return true; });
@@ -664,7 +693,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     //{dependent, parent, another parent}, parents first; all rows of a line are in the same file
     //12-25: the parents of the other lines (parakeetFirstDual, parakeetSoundTerms, parakeetNe, vietAsr) are always on now
     static final String[][] DEPENDENCIES = {{"instantRowText", "instantRow"}, {"endAtSentence", "speculateAsr"}, {"myWordsSound", "userGlossary"},
-            {"speakerColor3", "speakerColors"}, {"speakerColor4", "speakerColors"}};
+            {"speakerColor3", "speakerColors"}, {"speakerColor4", "speakerColors"}, {"speakerTpu", "speakerSplit"}};
 
     /** a dependent row is usable only while its parent switches are on and usable (as androidx's dependency does for one) */
     private void applyDependencies() {
@@ -682,6 +711,33 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         }
     }
 
+    /** the summaries of the rows as the file has them, while a line of {@link #showNotWorking} stands before them */
+    private final java.util.Map<String, CharSequence> summaries = new java.util.HashMap<>();
+
+    /** under a trial that is on and does nothing: which other switch is the reason (TrialOverlap) */
+    private void showNotWorking() {
+        final android.content.SharedPreferences sp = getPreferenceManager().getSharedPreferences();
+        if (sp == null) return;
+        final java.util.function.Predicate<String> on = k -> sp.getBoolean(k, false);
+        for (String key : TrialOverlap.keys()) {
+            Preference row = rowOf(key);
+            if (row == null) continue;
+            if (!summaries.containsKey(key)) summaries.put(key, row.getSummary());
+            CharSequence own = summaries.get(key);
+            String by = TrialOverlap.blockedBy(key, on);
+            Preference other = by == null ? null : rowOf(by);
+            row.setSummary(other == null ? own : getString(TrialOverlap.blockedByOn(key, on)
+                    ? R.string.trial_not_working_beside : R.string.trial_not_working_without, other.getTitle()) + "\n" + own);
+        }
+        for (String key : new String[]{nie.translator.rtranslator.tools.TrialEnds.TEXT, nie.translator.rtranslator.tools.FlowShadow.KEY}) {
+            Preference row = rowOf(key);
+            if (row == null || activity == null) continue;
+            if (!summaries.containsKey(key)) summaries.put(key, row.getSummary());
+            boolean ended = !on.test(key) && nie.translator.rtranslator.tools.TrialEnds.ended(activity, key);
+            row.setSummary(ended ? getString(R.string.trial_ended_row) + "\n" + summaries.get(key) : summaries.get(key));
+        }
+    }
+
     /** the row of a key on the screen shown, or null (the row is on another screen or was removed) */
     @Nullable
     private Preference rowOf(String key) {
@@ -691,11 +747,13 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     //a field for the same reason as languageListener; listens to the settings' own store, so the rows' own
     //change listeners are left alone
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener dependencyListener = (sp, key) -> {
+        if (TrialOverlap.about(key) || nie.translator.rtranslator.tools.TrialEnds.TEXT.equals(key)
+                || nie.translator.rtranslator.tools.FlowShadow.KEY.equals(key)) showNotWorking();
         for (String[] line : DEPENDENCIES) for (int i = 1; i < line.length; i++) if (line[i].equals(key)) { applyDependencies(); return; }
     };
 
     /** whether the user's own language or one of the conversation or text-translation languages is Vietnamese (codes as Global stores them) */
-    static boolean vietnameseChosen(android.content.SharedPreferences languages) {
+    public static boolean vietnameseChosen(android.content.SharedPreferences languages) {
         for (String k : LANGUAGE_KEYS) {
             String code = languages.getString(k, null);
             if (code != null && code.toLowerCase(java.util.Locale.ROOT).startsWith("vi")) return true;
@@ -734,6 +792,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         }
         showPersonalModelRow();
         applyDependencies();
+        showNotWorking();
         android.content.SharedPreferences store = getPreferenceManager().getSharedPreferences();
         if (store != null) store.registerOnSharedPreferenceChangeListener(dependencyListener);
     }

@@ -8,7 +8,10 @@
 //!     The same without the look inside long parts, as on a device that is behind.
 //! speaker_check voice MODEL WAV
 //!     The voice vector of the whole file, one number per line (to compare with ONNX Runtime).
-use rtranslator_native::speaker::{Speaker, FRAME};
+//! speaker_check fixed MODEL LIST
+//!     The cuts with voices from windows of one length (cuts_fixed), worked out by MODEL in place of the TPU's; then the
+//!     milliseconds without the model's own.
+use rtranslator_native::speaker::{self, Speaker, FIXED_BATCH, FIXED_FRAMES, FRAME};
 
 fn read_wav(path: &str) -> Vec<f32> {
     let b = std::fs::read(path).expect(path);
@@ -27,6 +30,19 @@ fn main() {
         let speech = std::fs::read_to_string(format!("{f}.speech")).map(|s| s.trim().bytes().map(|b| b == b'1').collect())
             .unwrap_or_else(|_| vec![true; x.len() / FRAME]);
         let t = std::time::Instant::now();
+        if a[1] == "fixed" {
+            let mut model = std::time::Duration::ZERO;
+            let cuts = speaker::cuts_fixed(&x, &speech, true, &mut |x| {
+                let m = std::time::Instant::now();
+                let y = x.chunks_exact(FIXED_FRAMES * 80).map(|w| s.features_voice(w.to_vec())).collect::<Result<Vec<_>, _>>()?.concat();
+                debug_assert_eq!(x.len(), FIXED_BATCH * FIXED_FRAMES * 80);
+                model += m.elapsed();
+                Ok(y)
+            }).expect("the cuts");
+            let ms: Vec<String> = cuts.iter().map(|c| (c / 16).to_string()).collect();
+            println!("{f}\t{}\t{}\t{}", x.len() / 16, ms.join(","), (t.elapsed() - model).as_millis());
+            continue;
+        }
         let cuts = s.cuts(&x, &speech, a[1] != "pauses").expect("the cuts");
         let ms: Vec<String> = cuts.iter().map(|c| (c / 16).to_string()).collect();
         println!("{f}\t{}\t{}\t{}", x.len() / 16, ms.join(","), t.elapsed().as_millis());

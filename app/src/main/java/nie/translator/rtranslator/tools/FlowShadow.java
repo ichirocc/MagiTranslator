@@ -44,9 +44,20 @@ public final class FlowShadow {
         }
     }
 
+    /** the next part this thread hands to the recognizer is of this utterance: a recording cut by speaker is handed over
+     *  seconds after its end, with others handed on meanwhile */
+    public static void handing(int utterance) { if (on) handing.set((long) utterance); }
+    private static final ThreadLocal<Long> handing = new ThreadLocal<>();
+
     /** a part handed to the recognizer: its number (0 when off) */
     public static long cut() {
         if (!on) return 0;
+        Long said = handing.get();
+        if (said != null) {
+            handing.remove();
+            synchronized (handed) { handed.removeIf(u -> u[0] == said); }
+            try { return nativeCut(said); } catch (Throwable e) { off(e); return 0; }
+        }
         long now = System.nanoTime() / 1_000_000;
         long utterance = 0;
         synchronized (handed) {

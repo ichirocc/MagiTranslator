@@ -56,6 +56,24 @@ final class PhotoLight {
         return out;
     }
 
+    /** So many of these pixels are written in red, or lie on red. */
+    static int red(int[] pixels, int n) {
+        int red = 0;
+        for (int i = 0; i < n; i++) {
+            int p = pixels[i];
+            if ((p >> 16 & 255) - Math.max(p >> 8 & 255, p & 255) > 60) red++;
+        }
+        return red;
+    }
+
+    /** Red writing becomes as dark as black: only what green and blue show is kept, as grey. */
+    static void darkenRed(int[] pixels, int n) {
+        for (int i = 0; i < n; i++) {
+            int v = ((pixels[i] >> 8 & 255) + (pixels[i] & 255)) / 2;
+            pixels[i] = 0xFF000000 | v << 16 | v << 8 | v;
+        }
+    }
+
     /** Lights {@code rows} rows of pixels evenly, the first of them being row {@code top} of the photo. */
     void even(int[] pixels, int rows, int top) {
         for (int y = 0; y < rows; y++) {

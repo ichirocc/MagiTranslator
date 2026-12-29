@@ -49,4 +49,12 @@ public class ExitReasonsTest {
     public void aRecordCutShortDoesNotThrow() {
         for (int n = 0; n < RECORD.length; n++) assertTrue(ExitReasons.nativeCrash(Arrays.copyOf(RECORD, n)).startsWith("  "));
     }
+
+    @Test
+    public void saysWhichProcessEnded() {
+        assertEquals("", ExitReasons.where("com.example"));
+        assertEquals("", ExitReasons.where(null));
+        assertTrue(ExitReasons.where("com.example:npuprobe").contains("NPU"));
+        assertEquals("[other] ", ExitReasons.where("com.example:other"));
+    }
 }

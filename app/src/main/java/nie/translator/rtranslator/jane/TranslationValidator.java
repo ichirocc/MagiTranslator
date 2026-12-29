@@ -215,6 +215,8 @@ public final class TranslationValidator {
         if (src.question && !tgt.question) issues.add(new Issue(Kind.QUESTION_LOST, false, null));
         checkAgreementJaToNe(src, tgt, issues);
         checkCurrencyJaToNe(src, tgt, issues);
+        String unit = SafetyCheck.enabled() ? UnitCheck.wrong(src.originalText, ne) : null;   // 64回/分 as 64 minutes, 2錠 as 2 days
+        if (unit != null) issues.add(new Issue(Kind.COUNTER_MISMATCH, true, unit));
         return issues;
     }
 
@@ -303,6 +305,8 @@ public final class TranslationValidator {
         if (pieces != null) issues.add(new Issue(Kind.COUNTER_MISMATCH, true, pieces));
         if (Person.neThirdPersonAsFirst(src.originalText, tgt.originalText)) issues.add(new Issue(Kind.PERSON_REVERSED, true, null));
         if (Traps.alternativeLost(src.originalText, tgt.originalText)) issues.add(new Issue(Kind.ALTERNATIVE_LOST, true, null));
+        String unit = pieces != null || !SafetyCheck.enabled() ? null : UnitCheck.wrong(src.originalText, tgt.originalText);
+        if (unit != null) issues.add(new Issue(Kind.COUNTER_MISMATCH, true, unit));
         return issues;
     }
 

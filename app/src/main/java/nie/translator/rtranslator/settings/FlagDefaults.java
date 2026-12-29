@@ -33,11 +33,11 @@ public final class FlagDefaults {
             //magi.414: on by default (the owner's instruction); the button sets them back to on
             "instantRow", "instantRowText",
             //12-25 settings review: the switches of the trial screen (preferences_trials.xml)
-            "micBeamform", "tvSkip", "rustMic", "rustMicUnprocessed", "rustText", "rustTextCompare", "rustFlowShadow", "gateDenoised", "parakeetCtcCheck", "ctcDigitFill", "ctcOneCharTail", "countingFix",
-            "parakeetValidLength", "capPartJoin", "capWholeNow", "speakerSplit", "speakerColors", "speculateAsr", "endAtSentence", "latencyGuards", "dualGuard", "asrContextTerms",
+            "micBeamform", "tvSkip", "rustMic", "rustMicUnprocessed", "rustText", "rustTextCompare", "rustFlowShadow", "gateDenoised", "noiseGuard", "parakeetCtcCheck", "asrDoubt", "ctcDigitFill", "ctcOneCharTail", "countingFix",
+            "parakeetValidLength", "capPartJoin", "capWholeNow", "speakerSplit", "speakerTpu", "speakerColors", "speakerLanguage", "speculateAsr", "endAtSentence", "micSteadyCut", "latencyGuards", "dualGuard", "asrContextTerms",
             "asrTopicTerms", "voiceQueueDropStale",
-            "numberRepair", "jaBelowZero", "plamoBusyNoExamples", "plamoBusyLastTurn", "plamoShortHistory",
-            "plamoTightJaCap", "plamoReadAhead", "plamoColdNoHistory", "plamoLongHistory", "plamoThreadsCompare", "cpuThreadBudget", "coordinator",
+            "numberRepair", "jaBelowZero", "safetyCheck", "plamoBusyNoExamples", "plamoBusyLastTurn", "plamoShortHistory",
+            "plamoTightJaCap", "plamoReadAhead", "plamoColdNoHistory", "plamoLongHistory", "plamoThreadsCompare", "cpuThreadBudget", "coordinator", "modelSwap", "thermalProfile",
             //Gemini on the device (AICore)
             "geminiViAsr", "nanoJaNe", "nanoJaVi",
             "vietAsrV2",   //the further trained Vietnamese model rather than the earlier one, on by default
@@ -46,6 +46,7 @@ public final class FlagDefaults {
             "userGlossary",   //the user's own word table, on by default (nothing happens while it is empty)
             "myWordsSound",   //its words put right by their reading, on by default since magi.522
             "photoOrder",   //the order a photo is read in, on by default since magi.474
+            "photoGrid",   //trial, off by default: a photo's ruled table cell by cell
             "photoOverlay",   //the translation drawn back onto the photo, on by default since magi.523
     };
 
