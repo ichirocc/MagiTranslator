@@ -224,25 +224,28 @@ public class Recognizer extends NeuralNetworkApi {
         //onnxEnv = OrtEnvironment.getEnvironment(OrtLoggingLevel.ORT_LOGGING_LEVEL_VERBOSE);
         onnxEnv = nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.getEnvironment();
 
-        String detokenizerPath = global.getFilesDir().getPath() + "/Whisper_detokenizer.onnx";
+        whisperOnDemand = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_WHISPER_ON_DEMAND, false)
+                && whisperFilesThere();   //a file missing: the usual start reports it
+        whisperAway = whisperOnDemand;
 
         new Thread(new Runnable() {
             @Override
             public void run() {
+                if (whisperOnDemand) {
+                    //setting whisperOnDemand: Whisper is opened by the first part that needs it (ensureWhisper)
+                    android.util.Log.i("performance", "Whisper not opened at start (whisperOnDemand)");
+                    if (destroyed) return;
+                    initListener.onInitializationFinished();
+                    enqueue(Recognizer.this::preloadParakeet);
+                    return;
+                }
                 // built into locals and published together under the lock, after checking destroy() has not run:
                 // a destroy during the load closed the sessions made so far, and the load then set the rest on a
                 // destroyed recognizer (native memory never freed) and reported it ready
                 java.util.List<OrtSession> made = new java.util.ArrayList<>();
                 try {
                     loadWhisper(made);
-
-                    WhisperDetokenizer newDetokenizer = WhisperDetokenizer.load(new java.io.File(detokenizerPath));   //vocabulary read from the downloaded Whisper_detokenizer.onnx
-                    WhisperDetokenizer.TokenBytes newTokenBytes = newDetokenizer.tokenBytes();
-                    try {
-                        ai.onnxruntime.WhisperDecoder.setTokenBytes(newTokenBytes.bytes, newTokenBytes.ends);   //the native decode's Nepali rows
-                    } catch (Throwable e) {
-                        android.util.Log.w("performance", "Whisper token bytes not given to the native decoder: " + e);
-                    }
+                    java.util.Map.Entry<WhisperDetokenizer, WhisperDetokenizer.TokenBytes> vocabulary = loadVocabulary();
 
                     synchronized (lock) {
                         if (destroyed) {
@@ -250,8 +253,8 @@ public class Recognizer extends NeuralNetworkApi {
                             return;   //no "ready" from a recognizer that was destroyed while it loaded
                         }
                         useWhisper(made);
-                        detokenizer = newDetokenizer;
-                        tokenBytes = newTokenBytes;
+                        detokenizer = vocabulary.getKey();
+                        tokenBytes = vocabulary.getValue();
                     }
                     //destroy() can come between the publish above and here: no "ready" from a destroyed recognizer
                     if (!destroyed) initListener.onInitializationFinished();
@@ -264,6 +267,31 @@ public class Recognizer extends NeuralNetworkApi {
                 }
             }
         }).start();
+    }
+
+    /** setting whisperOnDemand (trial, off): Whisper is not opened at start but by the first part that needs it, and
+     *  closed again after PARAKEET_IDLE_MS unused, as the other speech models. Off: opened and warmed at start, kept */
+    public static final String KEY_WHISPER_ON_DEMAND = "whisperOnDemand";
+    private final boolean whisperOnDemand;
+    private long whisperUsedAt = 0;
+
+    private boolean whisperFilesThere() {
+        for (String n : new String[]{"initializer", "encoder", "cache_initializer", "cache_initializer_batch", "decoder", "detokenizer"}) {
+            if (!new java.io.File(global.getFilesDir(), "Whisper_" + n + ".onnx").isFile()) return false;
+        }
+        return true;
+    }
+
+    /** the vocabulary, read from the downloaded Whisper_detokenizer.onnx and given to the native decoder too */
+    private java.util.Map.Entry<WhisperDetokenizer, WhisperDetokenizer.TokenBytes> loadVocabulary() throws java.io.IOException {
+        WhisperDetokenizer d = WhisperDetokenizer.load(new java.io.File(global.getFilesDir(), "Whisper_detokenizer.onnx"));
+        WhisperDetokenizer.TokenBytes b = d.tokenBytes();
+        try {
+            ai.onnxruntime.WhisperDecoder.setTokenBytes(b.bytes, b.ends);   //the native decode's Nepali rows
+        } catch (Throwable e) {
+            android.util.Log.w("performance", "Whisper token bytes not given to the native decoder: " + e);
+        }
+        return new java.util.AbstractMap.SimpleImmutableEntry<>(d, b);
     }
 
     /** the built-in Whisper's five sessions, in the order useWhisper() takes; those made before an error are in {@code made} too */
@@ -313,7 +341,7 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     // ===== setting modelSwap: the speech models leave while a photo is read, and come back for the conversation =====
-    /** Whisper was released for a photo (under {@code lock}) */
+    /** Whisper was released for a photo, or is opened only when needed (whisperOnDemand); under {@code lock} */
     private boolean whisperAway = false;
     /** the languages of the open conversation: their models are kept however long one of them is silent; null: as without the setting */
     @Nullable
@@ -364,8 +392,8 @@ public class Recognizer extends NeuralNetworkApi {
                 if (!keep.contains("ne")) { closeParakeetNe("not in the conversation"); closeNeModel(); }
                 if (!keep.contains("vi")) closeVietAsr("not in the conversation");
                 if (nie.translator.rtranslator.tools.ModelMemory.safeStart(global)) return;   //each at its first part
-                boolean loads = whisperAway;
-                ensureWhisper();
+                boolean loads = whisperAway && !whisperOnDemand;
+                if (loads) ensureWhisper();
                 if (keep.contains("ja") && ParakeetJa.enabled(global)) { loads |= parakeet == null; ensureParakeet(); }
                 if (keep.contains("ne") && ParakeetNe.enabled(global)) { loads |= parakeetNe == null; ensureParakeetNe(); }
                 if (keep.contains("vi") && VietAsr.enabled(global)) { loads |= vietAsr == null; ensureVietAsr(); }
@@ -377,17 +405,22 @@ public class Recognizer extends NeuralNetworkApi {
         });
     }
 
-    /** Whisper loaded again after releaseForPhoto(); false when that failed (tried again at the next part) */
+    /** Whisper loaded again after releaseForPhoto(), or for the first part that needs it (whisperOnDemand); false when that failed (tried again at the next part) */
     private boolean ensureWhisper() {
         if (!whisperAway) return true;
         java.util.List<OrtSession> made = new java.util.ArrayList<>();
         try {
             loadWhisper(made);
+            if (detokenizer == null) {
+                java.util.Map.Entry<WhisperDetokenizer, WhisperDetokenizer.TokenBytes> vocabulary = loadVocabulary();
+                tokenBytes = vocabulary.getValue();
+                detokenizer = vocabulary.getKey();
+            }
             useWhisper(made);
             whisperAway = false;
             return true;
         } catch (Exception | OutOfMemoryError e) {
-            android.util.Log.w("recognizer", "Whisper not loaded again: " + e.getClass().getSimpleName());
+            android.util.Log.w("recognizer", "Whisper not loaded: " + e.getClass().getSimpleName());
             closeAll(made);
             return false;
         }
@@ -511,6 +544,7 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     public void initializeEncoderSession() throws OrtException {
+        if (whisperOnDemand && whisperAway) return;   //opened with the new setting by the next part that needs it
         // build the new session first: if that fails the old one stays usable
         OrtSession fresh = createEncoderSession();
         // swap under the recognition lock (recognize() runs entirely inside it), then close the old one
@@ -787,6 +821,11 @@ public class Recognizer extends NeuralNetworkApi {
             notifyMultiResult(UNDEFINED_TEXT, polled.languageCode, 0, UNDEFINED_TEXT, polled.languageCode2, 0);
             polled = null;
         }
+        if (polled != null && !polled.reportAsMulti && !polled.noPrompt && noiseOnly(polled.data)) {
+            dumpNoise(polled.data);
+            answerDropped(polled);
+            polled = null;
+        }
         if (polled != null && !polled.reportAsMulti && SingingDetector.isSinging(polled.data, Recorder.SAMPLE_RATE_CANDIDATES[0])) {
             android.util.Log.i("result", "singing: not transcribed");
             if (polled.gemini != null) { polled.gemini.cancel(true); polled.gemini = null; }
@@ -951,6 +990,13 @@ public class Recognizer extends NeuralNetworkApi {
         //a Nepali part (also one the built-in Whisper judged Nepali: reportAsMulti) by the Nepali Parakeet-form model,
         //when it is downloaded and on; the Nepali Whisper below is then neither loaded nor run
         if (data != null && data.neDual && ParakeetNe.enabled(global) && ensureParakeetNe() && recognizeNepali(data)) data = null;
+        if (whisperOnDemand && data != null) whisperUsedAt = SystemClock.elapsedRealtime();
+        if (whisperOnDemand && data == null && initSession != null && SystemClock.elapsedRealtime() - whisperUsedAt > PARAKEET_IDLE_MS) {
+            closeAll(java.util.Arrays.asList(initSession, encoderSession, cacheInitSession, cacheInitBatchSession, decoderSession));
+            initSession = encoderSession = cacheInitSession = cacheInitBatchSession = decoderSession = null;
+            whisperAway = true;
+            android.util.Log.i("performance", "Whisper unused for " + PARAKEET_IDLE_MS / 60000 + " min: released");
+        }
         if (data != null && !ensureWhisper()) {   //answered with nothing: a missing answer would shift all later ones
             answerDropped(data);
             data = null;
@@ -2543,6 +2589,10 @@ public class Recognizer extends NeuralNetworkApi {
         dumpAudio(data);
         //stopped meanwhile: still answered, with nothing
         String text = r.text.isEmpty() || data.gen != generation.get() || madeUpAnyEngine("vietasr", r.text, data.data) ? UNDEFINED_TEXT : r.text;
+        if (!UNDEFINED_TEXT.equals(text) && r.score < VietAsr.FLOOR && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(VietAsr.KEY_FLOOR, false)) {
+            android.util.Log.i(VietAsr.TAG, "score " + r.score + " under " + VietAsr.FLOOR + ": not translated (vietAsrScoreFloor)");
+            text = UNDEFINED_TEXT;
+        }
         answerEngine = "vietasr";
         notifyResult(text, data.languageCode, r.score, true);
         return true;
@@ -2841,6 +2891,26 @@ public class Recognizer extends NeuralNetworkApi {
             }
         });
     }
+
+    /** setting partVoiceCheck (trial, off): an automatic part without a voice in it; when the check cannot run, false */
+    private boolean noiseOnly(float[] audio) {
+        if (partVoiceFailed || audio == null || !PhraseSplit.automatic(audio)
+                || !androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(PartVoice.KEY, false)) return false;
+        try {
+            long t0 = SystemClock.elapsedRealtime();
+            float p = PartVoice.highest(audio);
+            boolean noise = p < PartVoice.VOICE;
+            android.util.Log.i("part_voice", "highest voice " + Math.round(p * 100) / 100.0 + " in " + (audio.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0])
+                    + " ms of audio, " + (SystemClock.elapsedRealtime() - t0) + " ms" + (noise ? ": noise, not transcribed" : ""));
+            return noise;
+        } catch (Exception | LinkageError e) {
+            partVoiceFailed = true;   //until the next start of the recognizer
+            android.util.Log.w("part_voice", "not checked: " + e);
+            return false;
+        }
+    }
+
+    private boolean partVoiceFailed = false;
 
     /** an empty result for a chunk that is not transcribed (stop()), in the form its request expects */
     private void answerDropped(DataContainer d) {

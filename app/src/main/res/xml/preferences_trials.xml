@@ -298,6 +298,30 @@
             android:summary="@string/preference_description_plamo_long_history"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="partVoiceCheck"
+            android:defaultValue="false"
+            android:title="@string/preference_title_part_voice_check"
+            android:summary="@string/preference_description_part_voice_check"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="whisperOnDemand"
+            android:defaultValue="false"
+            android:title="@string/preference_title_whisper_on_demand"
+            android:summary="@string/preference_description_whisper_on_demand"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="vietAsrScoreFloor"
+            android:defaultValue="false"
+            android:title="@string/preference_title_viet_asr_score_floor"
+            android:summary="@string/preference_description_viet_asr_score_floor"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="viBothDoubtful"
+            android:defaultValue="false"
+            android:title="@string/preference_title_vi_both_doubtful"
+            android:summary="@string/preference_description_vi_both_doubtful"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="plamoThreadsCompare"
             android:defaultValue="false"
             android:title="@string/preference_title_plamo_threads_compare"

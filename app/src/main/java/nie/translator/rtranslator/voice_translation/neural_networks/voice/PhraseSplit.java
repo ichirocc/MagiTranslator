@@ -148,6 +148,12 @@ public final class PhraseSplit {
         return false;
     }
 
+    /** a part the automatic mode recorded (not known: false) */
+    static synchronized boolean automatic(float[] data) {
+        for (Object[] a : partVoicing) if (a[0] == data) return (Boolean) a[4];
+        return false;
+    }
+
     /** a part with at least this many voiced reads (~120 ms each), at least half of its speech reads, was somebody speaking */
     static final int SPOKEN_MIN_VOICED_READS = 4;
 
