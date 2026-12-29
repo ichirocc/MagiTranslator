@@ -506,10 +506,17 @@ public final class PhraseSplit {
                 && now - quietSince >= HEAR_AHEAD_QUIET_MILLIS && now - lastSpeech <= END_PAUSE_MILLIS;
     }
 
-    /** the part heard ahead at {@code aheadAt} (0: none) is a whole sentence ({@code sentenceFor}) and neither speech
-     *  nor a read over the room's level came since */
-    public static boolean cutAtSentence(long aheadAt, long sentenceFor, long lastSpeech, long lastLoud) {
-        return aheadAt != 0 && sentenceFor == aheadAt && lastSpeech <= aheadAt && lastLoud <= aheadAt;
+    /** quiet before a part heard ahead as a whole sentence is cut. Desk test of the voice-level thread 12-29 (public
+     *  voices, 80 + 80 sentences, characters lost against the whole sentence): cut 0.3 s after the last read over the
+     *  room's level, 0.8 to 1.9% at 66 dB and 1 m, 3.7 to 7.2% at 2 m, 12 to 15% at 54 dB; 0.8 s after it, 0.6 to
+     *  1.0%, 2.7 to 3.0%, 5.7 to 9.8% */
+    static final int SENTENCE_CUT_QUIET_MILLIS = 800;
+
+    /** the part heard ahead at {@code aheadAt} (0: none) is a whole sentence ({@code sentenceFor}), neither speech nor
+     *  a read over the room's level came since, and the quiet has lasted {@link #SENTENCE_CUT_QUIET_MILLIS} */
+    public static boolean cutAtSentence(long now, long aheadAt, long sentenceFor, long lastSpeech, long lastLoud) {
+        return aheadAt != 0 && sentenceFor == aheadAt && lastSpeech <= aheadAt && lastLoud <= aheadAt
+                && now - Math.max(lastSpeech, lastLoud) >= SENTENCE_CUT_QUIET_MILLIS;
     }
 
     /** counts of the parts heard ahead in conversation mode, for the log (numbers only) */

@@ -858,7 +858,7 @@ public class Recorder {
                                 executeEnd();
                             } else if (isManualMode && phraseSplitting && keepListening && endAtSentence
                                     && PhraseSplit.saidSinceCut(manualLastSpeechMillis, phraseCutMillis)
-                                    && PhraseSplit.cutAtSentence(aheadToken, sentenceSaid, manualLastSpeechMillis, manualLastLoudMillis)) {
+                                    && PhraseSplit.cutAtSentence(now, aheadToken, sentenceSaid, manualLastSpeechMillis, manualLastLoudMillis)) {
                                 // conversation mode: the part heard ahead is a whole sentence and nobody spoke since
                                 executePhrase(now, false, "sentence");
                             } else if (isManualMode && phraseSplitting && keepListening && manualLastSpeechMillis != 0
