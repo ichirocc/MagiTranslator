@@ -96,6 +96,12 @@ public class PhotoShapesTest {
         eq(shown("SPO2:95%、脈拍64回/分"), "", "read right");
         eq(shown("1回7分歩く"), "", "seven minutes each time");
         eq(shown("|4:40より"), "|>", "a rule or a 1 beside a time");
+        eq(shown("お茶を138し飲ましたか。"), "し>ml", "ml read as a kana before a word of drinking");
+        eq(shown("お茶を138m [飲みましたか。"), "m [>ml", "ml read as m and a bracket");
+        eq(shown("水 200m1\nお茶 150 rnl\n白湯を100m飲んだ"), "m1>ml rnl>ml m>ml", "the l read as a one, the m as rn, or the l lost");
+        eq(shown("5mq 1錠\n10rng"), "mq>mg rng>mg", "mg with its g misread");
+        eq(shown("05mg\n025 mg を1錠"), "05>0.5 025>0.25", "a lost point: ten times too much");
+        eq(shown("お茶を138ml飲みましたか。\n5mg 1錠\n0.5mg\n100ml\n50m 歩いた\n廊下を20m|\n1回し、飲み物\n2回飲む\n1時05分\n10:05 g\n2錠飲む\n12/05 L"), "", "units read right, metres, times and dates: left alone");
         System.out.println(failed == 0 ? "all ok" : failed + " FAILED");
         if (failed > 0) System.exit(1);
     }
