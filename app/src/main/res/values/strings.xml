@@ -441,7 +441,7 @@
     <string name="preference_title_tpu_small_bench">Measure speech and picture models on the TPU</string>
     <string name="preference_description_tpu_small_bench">Speaker and picture-reading models on the TPU against the CPU: speed and closeness of the outputs (downloads about 115 MB)</string>
     <string name="preference_title_tpu_plamo_bench">Measure translation on the TPU</string>
-    <string name="preference_description_tpu_plamo_bench">PLaMo reads on the TPU and writes on the CPU: speed and sameness against the CPU alone (downloads about 1.4 GB)</string>
+    <string name="preference_description_tpu_plamo_bench">PLaMo reads on the TPU and writes on the CPU: speed and sameness against the CPU alone (downloads about 1.5 GB)</string>
     <string name="preference_title_nano_compare">Nano and PLaMo compared</string>
     <string name="preference_description_nano_compare">Translates the prepared sentences with and without Gemini Nano and makes a table (a few minutes)</string>
     <string name="nano_compare_share">Share</string>
