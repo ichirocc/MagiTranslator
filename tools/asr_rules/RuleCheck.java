@@ -46,5 +46,25 @@ public class RuleCheck {
                     out.println("#heard\t" + name + "\t" + String.join("\t", id, kind, voice, word, text) + "\t" + fix(text, before));
                 }
         }
+        //heard chat (optional third argument): everyday talk read by machine voices and written by the model
+        //(gzip, columns id, voice, the text heard before, the text heard, the right text); no line may change
+        if (a.length > 2) {
+            try (DirectoryStream<Path> sets = Files.newDirectoryStream(Path.of(a[2]), "*.tsv.gz")) {
+                List<Path> sorted = new ArrayList<>();
+                sets.forEach(sorted::add);
+                Collections.sort(sorted);
+                for (Path set : sorted)
+                    try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(
+                            new java.util.zip.GZIPInputStream(Files.newInputStream(set)), StandardCharsets.UTF_8))) {
+                        for (String line; (line = r.readLine()) != null; ) {
+                            String[] f = line.split("\t", -1);
+                            if (f.length < 4) continue;
+                            Deque<String> before = new ArrayDeque<>();
+                            if (!f[2].isEmpty()) before.add(fix(f[2], new ArrayDeque<>()));
+                            out.println("#chat\t" + f[0] + "_" + f[1] + "\t" + f[3] + "\t" + fix(f[3], before));
+                        }
+                    }
+            }
+        }
     }
 }

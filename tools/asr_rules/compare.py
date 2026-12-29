@@ -6,18 +6,21 @@ import sys
 from collections import defaultdict
 
 def read(path):
-    chat, heard = [], {}
+    chat, heard, said = [], {}, {}
     for line in open(path, encoding="utf-8"):
         line = line.rstrip("\n")
-        if line.startswith("#heard\t"):
+        if line.startswith("#chat\t"):
+            _, i, text, out = line.split("\t")
+            said[i] = (text, out)
+        elif line.startswith("#heard\t"):
             _, s, i, kind, voice, word, text, out = line.split("\t")
             heard[(s, i, voice)] = (kind, word, text, out)
         else:
             chat.append(line)
-    return chat, heard
+    return chat, heard, said
 
-base_chat, base_heard = read(sys.argv[1])
-head_chat, head_heard = read(sys.argv[2])
+base_chat, base_heard, base_said = read(sys.argv[1])
+head_chat, head_heard, head_said = read(sys.argv[2])
 talk = open(sys.argv[3], encoding="utf-8").read().split("\n")
 changed = [(t, b, h) for t, b, h in zip(talk, base_chat, head_chat) if b != h]
 utter = sum(1 for t in talk if t)
@@ -27,6 +30,14 @@ for t, b, h in changed[:20]:
     print(f"- {t} → main「{b}」 / この PR「{h}」")
 if len(changed) > 20:
     print(f"- ほか {len(changed) - 20} 行")
+
+if head_said:
+    moved = [(i, t, base_said[i][1], o) for i, (t, o) in head_said.items() if i in base_said and base_said[i][1] != o]
+    print(f"\n聞き取った会話 {len(head_said):,} 文（同じ会話を機械の声で読ませ Parakeet_ja_v5 が書いた文字）のうち、main と変わった文: **{len(moved)}**\n")
+    for i, t, b, h in moved[:20]:
+        print(f"- {t} → main「{b}」 / この PR「{h}」")
+    if len(moved) > 20:
+        print(f"- ほか {len(moved) - 20} 文")
 
 def score(heard):
     s = defaultdict(lambda: [0, 0, 0, 0, 0])   # wrong, put right, keep, keep changed, right ones broken
