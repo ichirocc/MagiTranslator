@@ -225,6 +225,7 @@ public class Global extends Application {
         createNotificationChannel();
         nie.translator.rtranslator.tools.AppUpdater.init(this);
         nie.translator.rtranslator.tools.AutoModels.init(this);   //a model of this version that is not on the phone yet is fetched without a tap
+        nie.translator.rtranslator.tools.AutoDictionary.init(this);   //a newer file at the address of the own dictionary is fetched without a tap
         SharedPreferences sharedPreferences = getSharedPreferences("default", Context.MODE_PRIVATE);
         removeTatoeba(sharedPreferences);   //magi.436: Tatoeba removed; its old files and download state go once
         removeOldDownload(sharedPreferences, "parakeetNeV1Removed", "Parakeet_ne_v1.zip");
