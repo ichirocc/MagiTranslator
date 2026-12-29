@@ -484,5 +484,11 @@ public class JaCareAsrFixTest {
         eq("半座位で休んでもらいます。", JaCareAsrFix.fixWithContext("犯罪で休んでもらいます。", "息が苦しそうです。"));
         eq("犯罪に巻き込まれたそうです。", JaCareAsrFix.fixWithContext("犯罪に巻き込まれたそうです。", "警察が来ました。"));
         eq("犯罪のニュースばかりです。", JaCareAsrFix.fixWithContext("犯罪のニュースばかりです。", "ベッドでテレビを見ています。"));
+        // the "not when" part sees both texts: care talk before, a dog, an operation or a phone now
+        eq("うちの犬は老犬です。", JaCareAsrFix.fixWithContext("うちの犬は老犬です。", "施設で介護しています。"));
+        eq("老犬と散歩しました。", JaCareAsrFix.fixWithContext("老犬と散歩しました。", "施設に入りました。"));
+        eq("携帯の画面が割れました。", JaCareAsrFix.fixWithContext("携帯の画面が割れました。", "とろみをつけています。"));
+        eq("移植の手術を受けました。", JaCareAsrFix.fixWithContext("移植の手術を受けました。", "認知症の方です。"));
+        eq("老健に入る方向です。", JaCareAsrFix.fixWithContext("老犬に入る方向です。", "特養の空きがありません。"));
     }
 }
