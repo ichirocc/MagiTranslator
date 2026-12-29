@@ -28,6 +28,17 @@ public class ShinshuDialectTest {
         eq("そうだね。", ShinshuDialect.toStandard("そうだに。"));
         eq("雨だから、行かない。", ShinshuDialect.toStandard("雨だもんで、行かない。"));
         eq("私たちの村", ShinshuDialect.toStandard("おらほの村"));
+        // 2026-12-29: Kansai / Toyama / Nagoya words in care talk
+        eq("それ、触ったらだめだよ。", ShinshuDialect.toStandard("それ、触ったらあかんよ。"));
+        eq("お金、ここに置いとかないでね。", ShinshuDialect.toStandard("お金、ここに置いとかんといてね。"));
+        eq("そんなこと言わないで。", ShinshuDialect.toStandard("そんなこと言わんといて。"));
+        eq("心配しないで。", ShinshuDialect.toStandard("心配せんといて。"));
+        eq("もう来ないで。", ShinshuDialect.toStandard("もう来んといて。"));
+        eq("足、痛いと言っています。", ShinshuDialect.toStandard("足、痛いがやって。"));
+        eq("これ、捨てといて。", ShinshuDialect.toStandard("これ、ほかしといて。"));
+        eq("なんぼ言っても聞いてくれないんです。", ShinshuDialect.toStandard("なんぼ言っても聞かへんねん。"));
+        eq("つらかったら言ってね。", ShinshuDialect.toStandard("えらかったら言ってね。"));
+        eq("えらそうに言わないで。", ShinshuDialect.toStandard("えらそうに言わないで。"));
         eq("いらっしゃい。", ShinshuDialect.toStandard("おいでなんし。"));
         eq("おじいさんとおばあさん", ShinshuDialect.toStandard("じっちゃんとばっちゃん"));
         // standard Japanese is left as it is
