@@ -45,6 +45,9 @@ public class Recognizer extends NeuralNetworkApi {
     /** magi.224: the longest a part waits for a translation generating (a long one goes on beside after it) */
     private static final long TRANSLATION_WAIT_MS = 6000;
     public static boolean isActive() { return active; }
+    /** recognitions begun so far: one that began and ended while a translation was written shows as a change (the translation's log line, asrOverlap) */
+    private static volatile int started;
+    public static int startedCount() { return started; }
     private ArrayDeque<DataContainer> dataToRecognize = new ArrayDeque<>();
     private final Object lock = new Object();
     private OrtEnvironment onnxEnv;
@@ -342,7 +345,7 @@ public class Recognizer extends NeuralNetworkApi {
 
     private void recognize() {
         recognizing = true;
-        active = true;
+        active = true; started++;
         DataContainer polled = dataToRecognize.pollFirst();
         if (polled != null) flowPart = polled.flowPart;
         if (polled != compareData) clearCompare();   //magi.166: a comparison belongs to one part (its re-pass included)
@@ -853,7 +856,7 @@ public class Recognizer extends NeuralNetworkApi {
                     && data.gen == generation.get()) {
                 try { Thread.sleep(20); } catch (InterruptedException e) { Thread.currentThread().interrupt(); break; }
             }
-            active = true;
+            active = true; started++;
             android.util.Log.i("queue", "recognition waited " + (SystemClock.elapsedRealtime() - w0) + " ms for the translation generating");
         }
         long t0 = SystemClock.elapsedRealtime();
