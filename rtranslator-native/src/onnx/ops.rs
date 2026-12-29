@@ -1803,7 +1803,22 @@ fn swoosh(node: &Node, ins: &[Option<&Tensor>]) -> R {
     let body = x.len() / 4 * 4;
     let mut out = vec![0f32; x.len()];
     let len = 4096;
-    super::par::chunks(&mut out, len, if x.len() < 2 * len { 1 } else { super::par::threads() }, |ci, chunk| {
+    let nth = if x.len() < 2 * len { 1 } else { super::par::threads() };
+    // form 1 (fuse_swoosh_where): Log(Exp(t) + c3), and t itself where that is infinite
+    if node.attr_i("form", 0) == 1 {
+        super::par::chunks(&mut out, len, nth, |ci, chunk| {
+            for (i, o) in chunk.iter_mut().enumerate() {
+                let i = ci * len + i;
+                let v = x[i];
+                let t = v - c[0];
+                let s = t.exp() + c[3];
+                let l = if i < body { eigen_plog(s) } else { s.ln() };
+                *o = ((if l == f32::INFINITY { t } else { l }) - v * c[4]) - c[5];
+            }
+        });
+        return Ok(vec![Tensor::f32(a.shape.clone(), out)]);
+    }
+    super::par::chunks(&mut out, len, nth, |ci, chunk| {
         for (i, o) in chunk.iter_mut().enumerate() {
             let i = ci * len + i;
             let v = x[i];
