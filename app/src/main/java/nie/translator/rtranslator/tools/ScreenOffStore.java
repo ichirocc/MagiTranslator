@@ -79,6 +79,20 @@ public final class ScreenOffStore {
     /** @return whether they were written: false when the file holds the same, or there are none and no file */
     public boolean writeRows(List<Row> rows) throws IOException, GeneralSecurityException {
         if (rows.isEmpty() && rowsInFile == null) return false;
+        byte[] now = bytes(rows);
+        if (Arrays.equals(now, rowsInFile)) { same++; return false; }
+        seal(ROWS, now);
+        rowsInFile = now;   //only once the file is in place: after a failure the next change writes it
+        return true;
+    }
+
+    /** the saved rows; empty when there are none */
+    public List<Row> readRows() throws IOException, GeneralSecurityException {
+        return new File(dir, ROWS).exists() ? rows(open(ROWS)) : new ArrayList<>();
+    }
+
+    /** rows as they are written (also by TalkHistoryStore) */
+    static byte[] bytes(List<Row> rows) throws IOException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (DataOutputStream out = new DataOutputStream(bytes)) {
             out.writeInt(VERSION);
@@ -91,18 +105,12 @@ public final class ScreenOffStore {
                 text(out, r.done ? r.text : null);   //a draft is never read back: its source is translated again
             }
         }
-        byte[] now = bytes.toByteArray();
-        if (Arrays.equals(now, rowsInFile)) { same++; return false; }
-        seal(ROWS, now);
-        rowsInFile = now;   //only once the file is in place: after a failure the next change writes it
-        return true;
+        return bytes.toByteArray();
     }
 
-    /** the saved rows; empty when there are none */
-    public List<Row> readRows() throws IOException, GeneralSecurityException {
+    static List<Row> rows(byte[] bytes) throws IOException {
         List<Row> rows = new ArrayList<>();
-        if (!new File(dir, ROWS).exists()) return rows;
-        try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(open(ROWS)))) {
+        try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(bytes))) {
             if (in.readInt() != VERSION) return rows;
             for (int n = in.readInt(); n > 0; n--)
                 rows.add(new Row(in.readLong(), in.readBoolean(), in.readBoolean(), text(in), text(in), text(in), text(in)));
@@ -175,7 +183,7 @@ public final class ScreenOffStore {
 
     private static String name(long number) { return PART + String.format(java.util.Locale.ROOT, "%012d", number); }
 
-    private void seal(String name, byte[] plain) throws IOException, GeneralSecurityException {
+    void seal(String name, byte[] plain) throws IOException, GeneralSecurityException {
         if (key == null) {
             if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("no folder");
             key = newKey.make(dir);
@@ -193,7 +201,8 @@ public final class ScreenOffStore {
         written++;
     }
 
-    private byte[] open(String name) throws IOException, GeneralSecurityException {
+    byte[] open(String name) throws IOException, GeneralSecurityException {
+        if (key == null) key = newKey.make(dir);   //files that are there already, with a key that is read when it is needed
         byte[] all = Files.readAllBytes(new File(dir, name).toPath());
         if (all.length < NONCE) throw new IOException("cut short");
         Cipher c = Cipher.getInstance("AES/GCM/NoPadding");

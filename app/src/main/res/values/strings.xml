@@ -866,4 +866,27 @@
     <string name="photo_fix_writer">The photo seems to show this too: maybe the writer\'s mistake</string>
     <string name="speech_model_missing">The speech model of this language is not there. Get it in Settings, "Models"</string>
     <string name="speech_model_not_loaded">The speech model could not be opened. Memory may be short: close other apps</string>
+    <string name="talk_source_more">Show the whole original</string>
+    <string name="talk_more">Show the rest</string>
+    <string name="talk_more_start">Back to the start</string>
+    <string name="talk_prev_description">Before: %1$s. Opens the history</string>
+    <string name="talk_status_ready">Speak any time</string>
+    <string name="talk_status_paused">Not listening</string>
+    <string name="talk_status_buttons">Press your language’s button and speak</string>
+    <string name="talk_kept_note">It stays in the history.</string>
+    <string name="talk_history_empty">Nothing here yet</string>
+    <string name="talk_history_back">Back to the conversation</string>
+    <string name="talk_history_photo">Photo</string>
+    <string name="talk_history_older">Show older ones</string>
+    <string name="talk_history_clear_title">Delete the whole history?</string>
+    <string name="talk_history_clear_note">Every kept conversation and photo translation is deleted. This cannot be undone.</string>
+    <string name="talk_history_clear_failed">Some of the history could not be deleted. Please try again</string>
+    <string name="talk_filter_all">All</string>
+    <string name="talk_filter_important">Numbers, health</string>
+    <string name="talk_filter_photos">Photos</string>
+    <string name="mode_face">Face to face</string>
+    <string name="mode_face_hint">Splits the screen for two and turns one half round. It also opens by itself when the phone lies flat, and closes when you pick it up</string>
+    <string name="face_close">Leave face to face</string>
+    <string name="preference_title_talk_stage">New conversation screen (trial)</string>
+    <string name="preference_description_talk_stage">Shows the sentence of now large, and few buttons: each appears only when it is of use. Laid flat, the screen splits for the person opposite. Conversations and photo translations are kept encrypted on this device until you clear the history, also after this is turned off. Takes effect when the conversation is opened again</string>
 </resources>

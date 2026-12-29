@@ -427,6 +427,10 @@ jobs:
           java -cp /tmp/jtmp nie.translator.rtranslator.tools.MemoryPlanTest   # which speech models a conversation keeps, and an update is no lack of memory (modelSwap)
           javac -encoding UTF-8 -d /tmp/jtso app/src/main/java/nie/translator/rtranslator/tools/HeardPart.java app/src/main/java/nie/translator/rtranslator/tools/WaitingParts.java app/src/main/java/nie/translator/rtranslator/tools/ScreenOffStore.java app/src/test/java/nie/translator/rtranslator/tools/ScreenOffStoreTest.java
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtso nie.translator.rtranslator.tools.ScreenOffStoreTest   # speech and text kept while the screen is off
+          javac -encoding UTF-8 -cp /tmp/jtso -d /tmp/jtso app/src/main/java/nie/translator/rtranslator/tools/TalkHistoryStore.java app/src/test/java/nie/translator/rtranslator/tools/TalkHistoryStoreTest.java
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtso nie.translator.rtranslator.tools.TalkHistoryStoreTest   # the kept history of the conversations (talkStage)
+          javac -encoding UTF-8 -d /tmp/jtts app/src/main/java/nie/translator/rtranslator/voice_translation/_walkie_talkie_mode/_walkie_talkie/FlatPhone.java app/src/main/java/nie/translator/rtranslator/voice_translation/_walkie_talkie_mode/_walkie_talkie/TalkWords.java app/src/test/java/nie/translator/rtranslator/voice_translation/_walkie_talkie_mode/_walkie_talkie/TalkStageTest.java
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtts nie.translator.rtranslator.voice_translation._walkie_talkie_mode._walkie_talkie.TalkStageTest   # the phone laid flat, which rows are shown, numbers and health words (talkStage)
           mkdir -p /tmp/jtap && javac -encoding UTF-8 -d /tmp/jtap app/src/main/java/nie/translator/rtranslator/tools/ApkPatch.java app/src/test/java/nie/translator/rtranslator/tools/ApkPatchTest.java
           java -cp /tmp/jtap nie.translator.rtranslator.tools.ApkPatchTest   # a new version built from the installed one and a patch
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtbc nie.translator.rtranslator.tools.BusyClockTest   # magi.379: busy seconds from the last recognition / translation that ended

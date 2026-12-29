@@ -164,6 +164,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         rightMicrophone.setLiveIndicator(view.findViewById(R.id.liveDotSecond));
         emptyHintFirst = view.findViewById(R.id.emptyHintFirst);
         emptyHintSecond = view.findViewById(R.id.emptyHintSecond);
+        createStage(view);
         //magi.374 (desk check): the label under the centre mic (自動), not the layout's invisible placeholder: the status of
         //magi.197 / 370 / 371 was written to a view never shown
         busyLabel = view.findViewById(R.id.textButton3);   //magi.197: 認識中… / 翻訳中… for the operator
@@ -441,10 +442,15 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
     private void showModeSheet() {
         if (activity == null || !isAdded() || activity.isFinishing()) return;
         final boolean group = getArguments() != null && getArguments().getBoolean("group", false);
-        nie.translator.rtranslator.tools.gui.Sheets.choices(activity, getString(R.string.mode_sheet_title), getString(R.string.mode_sheet_note),
-                new CharSequence[]{getString(R.string.title_fragment_walkie_talkie), getString(R.string.title_fragment_group)},
-                new CharSequence[]{getString(R.string.mode_two_hint), getString(R.string.mode_group_hint)},
+        //setting talkStage: 対面 is chosen here too (it opens by itself when the phone is laid flat)
+        final boolean withFace = stage != null && !group;
+        String two = getString(R.string.title_fragment_walkie_talkie), many = getString(R.string.title_fragment_group);
+        String twoHint = getString(R.string.mode_two_hint), manyHint = getString(R.string.mode_group_hint);
+        nie.translator.rtranslator.tools.gui.Sheets.choices(activity, getString(R.string.mode_sheet_title), keptNote(R.string.mode_sheet_note),
+                withFace ? new CharSequence[]{two, many, getString(R.string.mode_face)} : new CharSequence[]{two, many},
+                withFace ? new CharSequence[]{twoHint, manyHint, getString(R.string.mode_face_hint)} : new CharSequence[]{twoHint, manyHint},
                 null, group ? 1 : 0, true, index -> {
+                    if (index == 2) { showFace(false); return; }
                     boolean wantGroup = index == 1;
                     if (wantGroup != group && activity != null && !activity.isFinishing() && isAdded()) activity.switchVoiceMode(wantGroup);
                 });
@@ -474,6 +480,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
                     prefs.edit().putString(nie.translator.rtranslator.tools.gui.FontScale.KEY, values[index]).apply();
                     activity.adoptFontScale();   //no recreate on the next resume for a size already shown
                     if (mAdapter != null) mAdapter.setFontScale(nie.translator.rtranslator.tools.gui.FontScale.parse(values[index]));
+                    refreshStage();
                 });
     }
 
@@ -576,6 +583,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         } catch (Exception ignored) { }
         mHandler.post(gettingReadyPoll);   //removed in onStop with the handler's other callbacks
         started = true;
+        watchFlat(true);
         //magi.417: without the microphone permission the screen is shown but nothing is connected: the listening
         //service (a microphone foreground service) is not started, the microphones say what is missing and the
         //panel offers the button. Until magi.416 this screen was not opened without the permission.
@@ -674,32 +682,12 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
 
                     @Override
                     public void onRowLongPress(final GuiMessage message) {
-                        if (!isAdded() || message.getSourceLanguage() == null || message.getContentLanguage() == null) return;
-                        final String shown = message.getMessage().getText();
-                        nie.translator.rtranslator.tools.gui.AlternativesSheet.show(activity, global, message.getMessage().getTextToTranslate(),
-                                message.getSourceLanguage().getLanguage(), message.getContentLanguage().getLanguage(), shown,
-                                chosen -> { if (mAdapter != null) mAdapter.replaceText(message.getMessageID(), shown, chosen); });
+                        showAlternatives(message);
                     }
 
                     @Override
                     public void onReviewAgain(final GuiMessage message) {
-                        final nie.translator.rtranslator.voice_translation.neural_networks.translation.Translator translator = global.getTranslator();
-                        final MessagesAdapter adapter = mAdapter;
-                        if (!isAdded() || translator == null || adapter == null) return;
-                        final long id = message.getMessageID();
-                        final String source = message.getMessage().getTextToTranslate(), shown = message.getMessage().getText();
-                        final String src = message.getSourceLanguage().getLanguage(), tgt = message.getContentLanguage().getLanguage();
-                        adapter.setReviewTry(id, nie.translator.rtranslator.tools.gui.ReviewBox.Try.RUNNING);
-                        Thread again = new Thread(() -> {   //the microphone goes on: speech stops this, not the other way round
-                            final String t = translator.translateAgain(source, src, tgt, shown, null);
-                            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
-                                adapter.setReviewTry(id, t == null ? nie.translator.rtranslator.tools.gui.ReviewBox.Try.BUSY
-                                        : t.isEmpty() ? nie.translator.rtranslator.tools.gui.ReviewBox.Try.FAILED : nie.translator.rtranslator.tools.gui.ReviewBox.Try.NONE);
-                                if (t != null && !t.isEmpty()) adapter.replaceText(id, shown, t);
-                            });
-                        }, "review_again");
-                        again.setDaemon(true);
-                        again.start();
+                        translateAgain(message);
                     }
 
                     @Override
@@ -719,6 +707,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
                     }
                 });
                 mRecyclerView.setAdapter(mAdapter);
+                watchRows();
                 Log.d("restore_attributes", "adapter");
                 // restore microphone and sound status
                 if(isMicAutomatic) {
@@ -791,6 +780,205 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         });
     }
 
+
+    /** a note that the rows shown will go; with the setting talkStage they stay in the history */
+    private String keptNote(int note) {
+        return nie.translator.rtranslator.tools.TalkHistory.keptNote(requireContext(), note);
+    }
+
+    /** ほかの言い方 for a finished row */
+    private void showAlternatives(final GuiMessage message) {
+        if (!isAdded() || message.getSourceLanguage() == null || message.getContentLanguage() == null) return;
+        final String shown = message.getMessage().getText();
+        nie.translator.rtranslator.tools.gui.AlternativesSheet.show(activity, global, message.getMessage().getTextToTranslate(),
+                message.getSourceLanguage().getLanguage(), message.getContentLanguage().getLanguage(), shown,
+                chosen -> { if (mAdapter != null) mAdapter.replaceText(message.getMessageID(), shown, chosen); });
+    }
+
+    /** 「訳し直す」 of a row to be checked */
+    private void translateAgain(final GuiMessage message) {
+        final nie.translator.rtranslator.voice_translation.neural_networks.translation.Translator translator = global.getTranslator();
+        final MessagesAdapter adapter = mAdapter;
+        if (!isAdded() || translator == null || adapter == null) return;
+        final long id = message.getMessageID();
+        final String source = message.getMessage().getTextToTranslate(), shown = message.getMessage().getText();
+        final String src = message.getSourceLanguage().getLanguage(), tgt = message.getContentLanguage().getLanguage();
+        adapter.setReviewTry(id, nie.translator.rtranslator.tools.gui.ReviewBox.Try.RUNNING);
+        Thread again = new Thread(() -> {   //the microphone goes on: speech stops this, not the other way round
+            final String t = translator.translateAgain(source, src, tgt, shown, null);
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+                adapter.setReviewTry(id, t == null ? nie.translator.rtranslator.tools.gui.ReviewBox.Try.BUSY
+                        : t.isEmpty() ? nie.translator.rtranslator.tools.gui.ReviewBox.Try.FAILED : nie.translator.rtranslator.tools.gui.ReviewBox.Try.NONE);
+                if (t != null && !t.isEmpty()) adapter.replaceText(id, shown, t);
+            });
+        }, "review_again");
+        again.setDaemon(true);
+        again.start();
+    }
+
+    // ===== setting talkStage: the sentence of now over the list, 対面 and the history =====
+
+    @Nullable
+    private TalkStage stage;   //null: the setting is off
+    @Nullable
+    private TalkFaceDialog face;
+    @Nullable
+    private TalkHistoryDialog history;
+    private boolean stageRefreshPlanned = false;
+    private final FlatPhone flatPhone = new FlatPhone();
+    private boolean faceDue = false;   //laid down, and 対面 not opened for it yet
+
+    private final TalkHost talkHost = new TalkHost() {
+        @Override public java.util.List<GuiMessage> rows() { return mAdapter == null ? new ArrayList<>() : mAdapter.getMessages(); }
+        @Override public nie.translator.rtranslator.tools.gui.ReviewBox.Try reviewTry(GuiMessage row) {
+            return mAdapter == null ? nie.translator.rtranslator.tools.gui.ReviewBox.Try.NONE : mAdapter.getReviewTry(row.getMessageID());
+        }
+        @Override public void again(GuiMessage row) { translateAgain(row); }
+        @Override public void alternatives(GuiMessage row) { showAlternatives(row); }
+        @Override public void fullScreen(String text, @Nullable CustomLocale language) {
+            if (isAdded()) MessagesAdapter.startFullScreenTextActivity(requireActivity(), text, language);
+        }
+        @Override public void openHistory() { showHistory(); }
+        @Override public String status() {
+            int busy = busyClock.state();
+            boolean listening = microphone.isListening() || leftMicrophone.isListening() || rightMicrophone.isListening();
+            int text = listening ? R.string.instant_row_listening
+                    : busy == nie.translator.rtranslator.tools.BusyClock.RECOGNIZING ? R.string.status_recognizing
+                    : busy == nie.translator.rtranslator.tools.BusyClock.TRANSLATING ? R.string.status_translating
+                    : !isMicAutomatic ? R.string.talk_status_buttons
+                    : microphone.isMute() ? R.string.talk_status_paused : R.string.talk_status_ready;
+            return getString(text);
+        }
+        @Override public boolean languageButtons() { return !isMicAutomatic; }
+        @Override public boolean micOpen(boolean first) { return (first ? leftMicrophone : rightMicrophone).isListening(); }
+        @Override public void languageMic(boolean first) {
+            pressLanguageMic(first ? leftMicrophone : rightMicrophone, first ? Global.LanguageNumber.FIRST : Global.LanguageNumber.SECOND);
+        }
+        @Override public CustomLocale language(boolean first) { return first ? global.getFirstLanguage(true) : global.getSecondLanguage(true); }
+    };
+
+    private void createStage(View view) {
+        android.view.ViewStub stub = view.findViewById(R.id.talkStageStub);
+        if (stub == null || !nie.translator.rtranslator.tools.TalkHistory.on(view.getContext())) return;
+        View root = stub.inflate();
+        root.setVisibility(View.GONE);
+        stage = new TalkStage(root, talkHost);
+        stageRefreshPlanned = false;
+        //the list goes on under it; a screen reader reads the sentence of now, not both
+        mRecyclerView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+    }
+
+    /** the list was made: what changes in it changes the screen over it */
+    private void watchRows() {
+        if (stage == null || mAdapter == null) return;
+        mAdapter.registerAdapterDataObserver(new androidx.recyclerview.widget.RecyclerView.AdapterDataObserver() {
+            @Override public void onChanged() { rowsChanged(); }
+            @Override public void onItemRangeChanged(int start, int count) { rowsChanged(); }
+            @Override public void onItemRangeInserted(int start, int count) { rowsChanged(); }
+            @Override public void onItemRangeRemoved(int start, int count) { rowsChanged(); }
+        });
+        rowsChanged();
+    }
+
+    private void rowsChanged() {
+        nie.translator.rtranslator.tools.TalkHistory.rowsChanged();   //another wording chosen, too
+        refreshStage();
+    }
+
+    /** once for all that changes in one go */
+    private void refreshStage() {
+        View view = getView();
+        if (stage == null || view == null || stageRefreshPlanned) return;
+        stageRefreshPlanned = true;
+        view.post(() -> {
+            stageRefreshPlanned = false;
+            if (!isAdded() || getView() == null || stage == null) return;
+            stage.refresh();
+            if (face != null) face.refresh();
+            if (history != null) history.refresh();
+            faceWhenFlat();
+        });
+    }
+
+    private void showHistory() {
+        if (stage == null || !isAdded() || activity.isFinishing() || history != null) return;
+        final TalkHistoryDialog d = new TalkHistoryDialog(activity, global, talkHost);
+        d.setOnDismissListener(x -> { if (history == d) history = null; });
+        history = d;
+        d.show();
+    }
+
+    /** @param byItself the phone was laid down between the two: it ends when the phone is picked up */
+    private void showFace(boolean byItself) {
+        if (stage == null || !isAdded() || activity.isFinishing() || face != null) return;
+        final TalkFaceDialog d = new TalkFaceDialog(activity, talkHost, byItself, this::closeFace);
+        d.setOnDismissListener(x -> { if (face == d) face = null; });
+        face = d;
+        d.show();
+    }
+
+    private void closeFace() {
+        if (face != null) face.dismiss();
+    }
+
+    private final android.hardware.SensorEventListener flatListener = new android.hardware.SensorEventListener() {
+        @Override public void onSensorChanged(android.hardware.SensorEvent e) {
+            if (!flatPhone.feel(e.values[0], e.values[1], e.values[2], e.timestamp / 1_000_000L)) return;
+            faceDue = flatPhone.isFlat();
+            if (!faceDue && face != null && face.byItself) closeFace();
+            faceWhenFlat();
+        }
+        @Override public void onAccuracyChanged(android.hardware.Sensor sensor, int accuracy) { }
+    };
+
+    /** opens 対面 once for each time the phone is laid down, when there is something to show; left by hand, it stays closed */
+    private void faceWhenFlat() {
+        if (!faceDue || !started || stage == null || !stage.isShown() || activity == null) return;
+        if (face != null) { faceDue = false; return; }
+        if (!activity.hasWindowFocus()) return;   //not over a sheet or the history
+        faceDue = false;
+        showFace(true);
+    }
+
+    private void watchFlat(boolean on) {
+        if (stage == null || activity == null) return;
+        android.hardware.SensorManager sensors = (android.hardware.SensorManager) activity.getSystemService(android.content.Context.SENSOR_SERVICE);
+        if (sensors == null) return;
+        sensors.unregisterListener(flatListener);
+        boolean group = getArguments() != null && getArguments().getBoolean("group", false);   //対面 is for two
+        android.hardware.Sensor s = on && !group ? sensors.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER) : null;
+        if (s != null) sensors.registerListener(flatListener, s, 200_000);   //5 a second
+    }
+
+    /** what a tap of a screen reader does on a language microphone, and the button of the 対面 screen */
+    private void pressLanguageMic(ButtonMic buttonMic, Global.LanguageNumber languageNumber) {
+        if (buttonMic.getActivationStatus() == DeactivableButton.ACTIVATED && buttonMic.getState() == ButtonMic.STATE_NORMAL && walkieTalkieServiceCommunicator != null) {
+            if(isMicAutomatic) {
+                switchMicMode(false);
+            }
+            if(!buttonMic.isListening()){
+                if(languageNumber == Global.LanguageNumber.FIRST) {
+                    walkieTalkieServiceCommunicator.startRecognizingFirstLanguage();
+                }else{
+                    walkieTalkieServiceCommunicator.startRecognizingSecondLanguage();
+                }
+            }else{
+                if(languageNumber == Global.LanguageNumber.FIRST) {
+                    walkieTalkieServiceCommunicator.stopRecognizingFirstLanguage();
+                }else{
+                    walkieTalkieServiceCommunicator.stopRecognizingSecondLanguage();
+                }
+            }
+        }
+    }
+
+    @Override
+    public void onDestroyView() {
+        closeFace();
+        if (history != null) history.dismiss();
+        stage = null;
+        super.onDestroyView();
+    }
 
     @Override
     public void startMicrophone(boolean changeAspect) {
@@ -906,6 +1094,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
     public void onStop() {
         super.onStop();
         started = false;
+        watchFlat(false);
         connectAsked = false;
         if (powerSaveRegistered) {
             try { requireContext().unregisterReceiver(powerSaveReceiver); } catch (Exception ignored) { }
@@ -984,24 +1173,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
                 new AccessibilityViewCommand() {
                     @Override
                     public boolean perform(@NonNull View view, @Nullable CommandArguments arguments) {
-                        if (buttonMic.getActivationStatus() == DeactivableButton.ACTIVATED && buttonMic.getState() == ButtonMic.STATE_NORMAL) {
-                            if(isMicAutomatic) {
-                                switchMicMode(false);
-                            }
-                            if(!buttonMic.isListening()){
-                                if(languageNumber == Global.LanguageNumber.FIRST) {
-                                    walkieTalkieServiceCommunicator.startRecognizingFirstLanguage();
-                                }else{
-                                    walkieTalkieServiceCommunicator.startRecognizingSecondLanguage();
-                                }
-                            }else{
-                                if(languageNumber == Global.LanguageNumber.FIRST) {
-                                    walkieTalkieServiceCommunicator.stopRecognizingFirstLanguage();
-                                }else{
-                                    walkieTalkieServiceCommunicator.stopRecognizingSecondLanguage();
-                                }
-                            }
-                        }
+                        pressLanguageMic(buttonMic, languageNumber);
                         return true;
                     }
                 }
@@ -1079,6 +1251,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         @Override
         public void onVoiceStarted(int mode) {
             super.onVoiceStarted(mode);
+            refreshStage();
             if(mode == VoiceTranslationService.AUTO_LANGUAGE && !microphone.isMute()) {
                 microphone.onVoiceStarted(true);
                 Log.d("onVoiceStart", "onVoiceStart center");
@@ -1094,6 +1267,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         @Override
         public void onVoiceEnded() {
             super.onVoiceEnded();
+            refreshStage();
             microphone.onVoiceEnded(true);
             leftMicrophone.onVoiceEnded(true);
             rightMicrophone.onVoiceEnded(true);
@@ -1144,6 +1318,7 @@ public class WalkieTalkieFragment extends VoiceTranslationFragment {
         public void onBusy(int state, int progress) {   //magi.197: the label under the centre mic says what the app is doing
             super.onBusy(state, progress);
             showBusy(state, progress);
+            refreshStage();
         }
 
         @Override

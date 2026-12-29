@@ -267,6 +267,8 @@ public class TranslationFragment extends Fragment {
                 if (!isAdded()) return;   //magi.214: posted before onStop removed this listener, run after (getString threw)
                 outputText.setText(isFinal ? withReviewMark(translatedText) : translatedText);
                 if (isFinal) rememberTranslation(textToTranslate, translatedText);
+                if (isFinal && isPhotoText() && inputLanguage != null && outputLanguage != null)
+                    nie.translator.rtranslator.tools.TalkHistory.photo(activity, inputLanguage.getCode(), outputLanguage.getCode(), textToTranslate, translatedText);
                 if (isFinal) offerAlternatives(textToTranslate, translatedText, inputLanguage, outputLanguage);
                 if(isFinal){
                     //eventually we show result type text

@@ -450,7 +450,7 @@ public class VoiceTranslationActivity extends GeneralActivity {
                 Fragment shown = getCurrentFragment();
                 //the rows are not kept: asked first when there are rows to lose, as before テキスト (PlaceSwitch)
                 if (!(shown instanceof WalkieTalkieFragment) || !((WalkieTalkieFragment) shown).hasRows()
-                        || nie.translator.rtranslator.tools.gui.Sheets.choices(this, getString(R.string.back_confirm_title), getString(R.string.back_confirm_note),
+                        || nie.translator.rtranslator.tools.gui.Sheets.choices(this, getString(R.string.back_confirm_title), nie.translator.rtranslator.tools.TalkHistory.keptNote(this, R.string.back_confirm_note),
                                 new CharSequence[]{getString(R.string.back_confirm_leave), getString(R.string.place_text_confirm_stay)},
                                 null, null, -1, true, index -> {
                                     if (index == 0 && !isFinishing()) leaveConversation();

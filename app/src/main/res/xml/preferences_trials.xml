@@ -364,6 +364,12 @@
             android:title="@string/preference_title_review_box"
             android:summary="@string/preference_description_review_box"
             app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="talkStage"
+            android:defaultValue="false"
+            android:title="@string/preference_title_talk_stage"
+            android:summary="@string/preference_description_talk_stage"
+            app:iconSpaceReserved="false" />
     </androidx.preference.PreferenceCategory>
 
     <androidx.preference.PreferenceCategory
