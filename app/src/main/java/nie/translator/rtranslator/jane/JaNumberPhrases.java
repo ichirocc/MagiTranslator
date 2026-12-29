@@ -18,6 +18,7 @@ public final class JaNumberPhrases {
     /** //magi.432 what may follow a day word: a particle, a comma, the end. */
     private static final String RB = "(?=[にのはがでまか、。]|$)";
 
+    private static final String RECORD = "(?<=^|[。！!？?\\n])(?![^。！!？?\\n]*(?:明日|あした|明朝|今夜|今晩|予定|後で|あとで|これから|来週|来月|次回|毎日|毎朝|毎晩|毎食|いつも|普段|よく|たら|れば|なら|ように|ため|かも|でしょう|つもり|週に|日に|ごと|おき|(?:午前|午後|朝|昼|夕方|夜|時)から|時(?:半|[0-9０-９〇一二三四五六七八九十]+分)?に))";
     private static final String[][] WORDS = {
             {"翌々日|翌翌日", "2日後"},
             {"再来週", "2週間後"}, {"先々週|先先週", "2週間前"},
@@ -39,6 +40,11 @@ public final class JaNumberPhrases {
             {"サチュレーション|サチュ(?=[、がはもを]|[0-9０-９〇一二三四五六七八九])", "酸素飽和度"},
             {"血圧(?:は|、|が)?上が([0-9０-９〇一二三四五六七八九十百]+)を?切って", "上の血圧が$1を下回って"},
             {"([0-9０-９一二三四五六七八九十]+)錠ずつ", "1回$1錠"},
+            // a care record in the honorific present (長女が面会される, 全量召し上がる, 良眠される): "will visit", "must eat", "sleep!" in
+            // both languages; the past (面会されました) is read right. Only at the sentence end, and not with a time ahead or a habit
+            {RECORD + "([^。！!？?\\n]*?)(?<!癒)される(?=[。．]|$)", "$1されました"},
+            {RECORD + "([^。！!？?\\n]*?)召し上がる(?=[。．]|$)", "$1召し上がりました"},
+            {RECORD + "([^。！!？?\\n]*?)(飲ま|読ま|休ま|入ら|戻ら|帰ら|行か|歩か|座ら|話さ|笑わ)れる(?=[。．]|$)", "$1$2れました"},
             {"(?<=て)もう([0-9０-９一二三四五六七八九十]+)(か月|ヶ月|カ月|年|週間|日)にな(?=り|る)", "から$1$2にな"},
             // 十分間に合います: "within ten minutes" in both languages (vi 2 of 3, ne 3 of 3); 余裕で間に合います is right
             {"(?<![0-9０-９一二三四五六七八九十百千])[十充]分間に(?=合|あ[いうえわ])", "余裕で間に"},
