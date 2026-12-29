@@ -819,7 +819,7 @@ public class Translator extends NeuralNetworkApi {
                         //to decide on adaptive drafting and PLaMo's thread count from device numbers
                         + (st[2] > 0 ? " msPerToken=" + (st[4] / 1000 / st[2]) : "")
                         + (st.length >= 9 && st[8] != 0 && st[6] > 0 ? " acceptPct=" + (100 * st[7] / st[6]) : "")
-                        + " threads=" + plamoEngine.threadsNow() + "/" + plamoEngine.threads()   //magi.421: now/max
+                        + " threads=" + plamoEngine.genThreads() + "/" + plamoEngine.threads()   //magi.421: now/max
                         + " asrOverlap=" + (asrAtStart || plamoEngine.contended() || nie.translator.rtranslator.voice_translation.neural_networks.voice.Recognizer.isActive())
                         + " model=" + (plamoModelFile != null ? plamoModelFile.getName() : "?")
                         + " cpuSplit=" + (nie.translator.rtranslator.tools.CpuSplit.isOn() ? "on" : "off"));
@@ -2903,7 +2903,7 @@ public class Translator extends NeuralNetworkApi {
             }
             if (liveTranslation && !viDoubtNote && "vi".equals(inputLanguage.getCode()) && "ja".equals(outputLanguage.getCode()) && !ticket.isCancelled())
                 viAnswer.asked(finalResult, System.currentTimeMillis(), viConversation);
-            android.util.Log.i("performance", "TRANSLATION DONE IN: " + (System.currentTimeMillis() - initTime) + "ms cpu: " + nie.translator.rtranslator.tools.CpuSplit.describe());
+            android.util.Log.i("performance", "TRANSLATION DONE IN: " + (System.currentTimeMillis() - initTime) + "ms recognition cpu: " + nie.translator.rtranslator.tools.CpuSplit.describe());
             //one machine-readable line per translation (key=value, lengths only, no text)
             android.util.Log.i("metrics", "translation id=" + nie.translator.rtranslator.tools.PrivacyLog.id(textToTranslate) + " pair=" + inputLanguage.getCode() + "->" + outputLanguage.getCode()
                     + " ms=" + (System.currentTimeMillis() - initTime) + " in_chars=" + (textToTranslate == null ? 0 : textToTranslate.length())
