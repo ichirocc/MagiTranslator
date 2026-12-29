@@ -391,7 +391,7 @@ public class FixedExpressionsTest {
                 {"Số điện thoại là không chín năm một chín ba hai bốn sáu.", "Số điện thoại là 095193246."}, {"Số phòng là một không ba không?", "Số phòng là 103 không?"}, {"Số phòng của bà là hai không năm.", "Số phòng của bà là 205."},
                 {"Bà gọi điện thoại cho con gái là một chuyện tốt.", "Bà gọi điện thoại cho con gái là một chuyện tốt."}, {"Số điện thoại của em là gì?", "Số điện thoại của em là gì?"},
                 // magi.533: what is counted after the number stays apart from it
-                {"Số điện thoại của em là không chín không, một hai ba bốn, năm sáu bảy tám.", "Số điện thoại của em là 090-1234-5678."}, {"Gọi số không tám không một hai ba, chín giờ tối nhé.", "Gọi số 080123, chín giờ tối nhé."},
+                {"Số điện thoại của em là không chín không, một hai ba bốn, năm sáu bảy tám.", "Số điện thoại của em là 090-1234-5678."}, {"Gọi số không tám không một hai ba, chín giờ tối nhé.", "Gọi số 080123, 9 giờ tối nhé."},
                 {"Số phòng là một không hai, hai người.", "Số phòng là 102, hai người."}, {"Số phòng là hai không ba, ba bà ở đó.", "Số phòng là 203, ba bà ở đó."}, {"Số điện thoại là không chín không một hai, bốn năm phút nữa gọi.", "Số điện thoại là 09012, bốn năm phút nữa gọi."},
         }) eq(ViNormalizer.normalize(p[0]), p[1], "number told " + p[0]);
         eq(hints("vi", "ja", "Mũi một bà tiêm chưa?"), "Mũi một=1回目の注射", "injection");
@@ -409,6 +409,7 @@ public class FixedExpressionsTest {
         for (String[] p : new String[][]{
                 {"Huyết áp là một trăm hai mười năm trên tám mười.", "Huyết áp là 125/80."}, {"Mạch là bảy mười sáu.", "Mạch là 76."},
                 {"Nghỉ mười năm phút rồi đi tiếp nhé.", "Nghỉ 15 phút rồi đi tiếp nhé."}, {"Uống thuốc lúc bảy giờ mười năm phút.", "Uống thuốc lúc 7 giờ 15 phút."},
+                {"Bà uống nửa viên thuốc ngủ lúc chín giờ tối.", "Bà uống nửa viên thuốc ngủ lúc 9 giờ tối."}, {"Ông đi vệ sinh lúc một giờ đêm.", "Ông đi vệ sinh lúc 1 giờ đêm."},
                 {"Hai mười một tháng mười có lịch khám.", "21 tháng mười có lịch khám."}, {"Ngày mười năm tháng một có họp.", "Ngày 15 tháng 1 có họp."},
                 {"Đợi năm mười phút nhé.", "Đợi 5-10 phút nhé."}, {"Tôi làm ở đây mười năm rồi.", "Tôi làm ở đây mười năm rồi."}, {"Bác ấy bị bệnh mười năm trước.", "Bác ấy bị bệnh mười năm trước."},
                 {"Thứ ba mười giờ có lịch khám.", "Thứ Ba mười giờ có lịch khám."}, {"Tháng hai mười ngày tôi nghỉ.", "Tháng 2 mười ngày tôi nghỉ."}, {"Ba mười giờ về.", "Ba mười giờ về."},
@@ -2244,6 +2245,7 @@ public class FixedExpressionsTest {
             {"酸素は二リットルで流しています。", "酸素の流量は毎分二リットルです。"}, {"酸素を3リットルにしてください。", "酸素の流量は毎分3リットルにしてください。"}, {"酸素は毎分二リットルです。", "酸素は毎分二リットルです。"},
             {"今日はお風呂に入らず、体を拭くだけにしました。", "利用者さんが今日はお風呂に入らず、体を拭くだけにしました。"}, {"お昼の体操には参加しませんでした。", "利用者さんがお昼の体操には参加しませんでした。"},
             {"歯みがきのあと、うがいはできませんでした。", "歯みがきのあと、利用者さんがうがいはできませんでした。"}, {"先生から、来週まで入浴は控えるように言われました。", "先生から、利用者さんが来週まで入浴は控えるように言われました。"},
+            {"寝る前の薬は、もう飲みました。", "利用者さんが寝る前の薬は、もう飲みました。"}, {"私は朝の薬はもう飲みました。", "私は朝の薬はもう飲みました。"},
             {"財布を盗まれたと言っていますが、引き出しの中にありました。", "利用者さんが財布を盗まれたと言っていますが、引き出しの中にありました。"}, {"私は体操には参加しませんでした。", "私は体操には参加しませんでした。"}})
             eq(JaRequests.forVietnamese(p[0]), p[1], "allowed " + p[0]);
         // an entry of the built-in glossary that the model is better off without is no hint; an entry of the user is
