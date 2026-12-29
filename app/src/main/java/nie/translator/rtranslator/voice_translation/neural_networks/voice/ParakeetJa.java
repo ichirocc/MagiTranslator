@@ -427,7 +427,7 @@ final class ParakeetJa {
             int frames = nativeFeaturesFixed(h, pcm, valid, x, mask);
             if (frames <= 0) return null;
             long t1 = android.os.SystemClock.elapsedRealtime();
-            float[] enc = t.run(x, mask);
+            float[] enc = t.run(x, mask, pcm.length / 16000.0);
             if (enc == null) {   //failed, or closed by the switch: its memory is given back now, not at the next loading
                 synchronized (this) {
                     if (tpu == t) tpu = null;

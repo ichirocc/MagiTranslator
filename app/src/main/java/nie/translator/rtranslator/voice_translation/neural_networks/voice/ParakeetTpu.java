@@ -13,6 +13,8 @@ import com.google.ai.edge.litert.CompiledModel;
 import com.google.ai.edge.litert.Environment;
 import com.google.ai.edge.litert.TensorBuffer;
 
+import nie.translator.rtranslator.tools.DeviceTurn;
+
 import java.io.Closeable;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -139,7 +141,7 @@ public final class ParakeetTpu implements Closeable {
             long opened = SystemClock.elapsedRealtime();
             float[] ones = new float[T];
             Arrays.fill(ones, 1f);
-            float[] first = t.run(new float[T * MELS], ones);   // the first run is several times slower: kept out of the first part
+            float[] first = t.run("parakeet_enc_open", new float[T * MELS], ones, T / 100.0);   // the first run is several times slower: kept out of the first part, and out of the coordinator's speed of the others
             if (first == null || first.length != T / 8 * D) throw new IllegalStateException("unexpected output" + (first == null ? "" : " of " + first.length + " values"));
             Log.i(TAG, "encoder on the TPU: opened in " + (opened - t0) + " ms, first run " + (SystemClock.elapsedRealtime() - opened) + " ms");
             OPEN.add(t);
@@ -162,16 +164,23 @@ public final class ParakeetTpu implements Closeable {
 
     /**
      * The encoder's output [T / 8][D] frame-major for features [T][MELS] frame-major and the mask [T] (1 where there is
-     * sound). Null after a failure or once closed: the caller lets go of this model and recognises on the CPU.
+     * sound), {@code seconds} of it. Null after a failure or once closed: the caller lets go of this model and
+     * recognises on the CPU.
      */
     @Nullable
-    synchronized float[] run(float[] x, float[] k) {
+    float[] run(float[] x, float[] k, double seconds) { return run("parakeet_enc", x, k, seconds); }
+
+    @Nullable
+    private synchronized float[] run(String job, float[] x, float[] k, double seconds) {
         if (closed || broken) return null;
-        try {
+        // one job at a time on the TPU, hearing first (the translation model's reading runs there too)
+        try (DeviceTurn turn = DeviceTurn.take(job, DeviceTurn.HEARING, seconds, DeviceTurn.TPU)) {
             features.writeFloat(x);
             mask.writeFloat(k);
             model.run(ins, outs, SIG);
-            return out.readFloat();
+            float[] y = out.readFloat();
+            if (turn != null) turn.done();
+            return y;
         } catch (Throwable e) {
             Log.w(TAG, "run failed, hearing goes back to the CPU", e);
             broken = true;
