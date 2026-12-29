@@ -1222,8 +1222,21 @@ public class Recognizer extends NeuralNetworkApi {
     private boolean noiseOnly(float[] audio) {
         if (audio == null || !PhraseSplit.automatic(audio)
                 || !androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(PartVoice.KEY, false)) return false;
-        return !anyVoice(audio);
+        synchronized (noiseAskedLock) {
+            if (audio != noiseAsked) { noiseAnswer = !anyVoice(audio); noiseAsked = audio; }
+            return noiseAnswer;
+        }
     }
+
+    /** any thread, before the recording is looked at for another speaker (SpeakerSplit): the same answer as the
+     *  recogniser will get for it, heard once. A recording of noise is not cut: its parts would not be checked */
+    public boolean noiseOnlyAhead(float[] audio) {
+        return noiseOnly(audio);
+    }
+
+    private final Object noiseAskedLock = new Object();
+    private float[] noiseAsked;   //the last sound asked about, by identity
+    private boolean noiseAnswer;
 
     /** whether somebody speaks in this sound (PartVoice); true when that cannot be checked */
     private boolean anyVoice(float[] audio) {
