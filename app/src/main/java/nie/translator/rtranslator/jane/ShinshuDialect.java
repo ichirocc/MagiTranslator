@@ -55,7 +55,17 @@ public final class ShinshuDialect {
             Patterns.of("(?<=[\\p{IsHan}\\p{IsKatakana}ー]|そう|ええ|あかん)や(?:で|ねん)(?=[。！!]|$)(?<!部屋で|小屋で)"),
             Patterns.of("(?<=[いるた])ねん(?=[。！!]|$)"),
             Patterns.of("(?<=(?:っ|ん|い|し|\\p{IsHan}[えけせねべめれげきぎじちにびみり]?)[てで])や(?=[。！!]|$)"),
-            Patterns.of("(?<=[てでは]|たら|ちゃ|^)あかん(?=[。！!、]|$|よ|だよ|で)(?:だよ|で)?"),
+            // own sentences, 2026-12-29: 置いとかんといて came out as "please put" (both), 痛いがやって as "do it", ほかしといて
+            // as "do it first" / "put it", えらかったら as "if you can go on" (Nepali), 聞かへんねん as "cannot hear"
+            Patterns.of("せんといて"),
+            Patterns.of("(?:こ|来)んといて"),
+            Patterns.of("(?<=[かがさたなばまらわ])んといて"),
+            Patterns.of("(?<=い)がやって(?=[。、！!]|$)"),
+            Patterns.of("ほかし(?=とい|てお|て[、。ねよ])"),
+            Patterns.of("えら(?=かったら|くなったら)"),
+            Patterns.of("(?<=言っても)聞か(?:へん|ひん|ん)(?:ねん|のや|のよ)?(?=[。！!]|$)"),
+            // あかんよ: was だめだよよ
+            Patterns.of("(?<=[てでは]|たら|ちゃ|^)あかん(?:だよ|で|よ)?(?=[。！!、ねな]|$)"),
             Patterns.of("ほんま(?=[にや?？。！!]|$)"),
             Patterns.of("おおきに"),
     };
@@ -96,6 +106,13 @@ public final class ShinshuDialect {
             "だよ",
             "んだ",
             "ね",
+            "しないで",
+            "来ないで",
+            "ないで",
+            "と言っています",
+            "捨て",
+            "つら",
+            "聞いてくれないんです",
             "だめだよ",
             "本当",
             "ありがとう",
