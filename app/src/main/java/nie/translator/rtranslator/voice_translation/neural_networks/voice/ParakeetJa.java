@@ -485,13 +485,13 @@ final class ParakeetJa {
     }
 
     /** opened some seconds after the loading: the parts before it is open are recognised as before */
-    private void openTpu(Context app) {
+    void openTpu(Context app, boolean nepali) {
         if (!androidx.preference.PreferenceManager.getDefaultSharedPreferences(app).getBoolean(ParakeetTpu.KEY, false)) return;
         new Thread(() -> {
             //the translation model loads at the same moment and each asks for memory alone: this one asks when they are in
             android.os.SystemClock.sleep(TPU_AFTER_MS);
             synchronized (this) { if (released) return; }
-            ParakeetTpu t = ParakeetTpu.open(app);
+            ParakeetTpu t = ParakeetTpu.open(app, nepali);
             if (t == null) return;
             synchronized (this) {
                 if (!released) {
@@ -520,7 +520,7 @@ final class ParakeetJa {
             int frames = nativeFeaturesFixed(h, pcm, valid, x, mask);
             if (frames <= 0) return null;
             long t1 = android.os.SystemClock.elapsedRealtime();
-            float[] enc = TpuWindows.encode(x, frames, ParakeetTpu.MELS, ParakeetTpu.D, (w, m, n) -> t.run(w, m, n / 100.0));
+            float[] enc = TpuWindows.encode(x, frames, ParakeetTpu.MELS, t.d, t.step, (w, m, n) -> t.run(w, m, n / 100.0));
             if (enc == null) {   //failed, or closed by the switch: its memory is given back now, not at the next loading
                 synchronized (this) {
                     if (tpu == t) tpu = null;
@@ -530,7 +530,7 @@ final class ParakeetJa {
                 return null;
             }
             long t2 = android.os.SystemClock.elapsedRealtime();
-            String text = nativeTranscribeEncoded(h, enc, ParakeetTpu.D, TpuWindows.outFrames(frames), st);
+            String text = nativeTranscribeEncoded(h, enc, t.d, TpuWindows.outFrames(frames, t.step), st);
             if (text == null) return null;
             st[1] = t1 - t0;
             st[2] = t2 - t1;
@@ -623,7 +623,7 @@ final class ParakeetJa {
                 p.setSoundTerms(soundTerms(c));
                 p.setSentenceTerms(c);
                 p.setMyWords(c);
-                p.openTpu(c.getApplicationContext());
+                p.openTpu(c.getApplicationContext(), false);
                 return p;
             }
             Log.w(TAG, "native not loaded: the sessions as before");
