@@ -1146,6 +1146,7 @@ public class Translator extends NeuralNetworkApi {
         if (pt != null) pt.clearConversation();
         viAnswer.clear();
         nie.translator.rtranslator.jane.ReviewMarks.clear();
+        nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrDoubt.clear();
     }
 
     /** Runs the ja<->ne library; the backend is this Translator's Madlad model with UI notifications muted. */

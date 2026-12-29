@@ -2208,6 +2208,18 @@ public class Recognizer extends NeuralNetworkApi {
         return recognizeWithParakeetNow(data);
     }
 
+    /** setting asrDoubt: a Japanese text about to be shown that is probably misheard gets a line under it (AsrDoubt) */
+    private void weighDoubt(ParakeetJa.Result r) {
+        if (!androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(AsrDoubt.KEY, false)) {
+            AsrDoubt.clear();
+            return;
+        }
+        boolean doubtful = AsrDoubt.doubtful(r.text, r.score, r.ctcSure);
+        AsrDoubt.record(r.text, doubtful);
+        android.util.Log.i("asr_doubt", "p_score=" + Math.round(r.score * 100) / 100.0 + " ctc_sure=" + (Double.isNaN(r.ctcSure) ? "?" : String.valueOf(Math.round(r.ctcSure * 100) / 100.0))
+                + " letters=" + letters(r.text) + " doubtful=" + doubtful);
+    }
+
     private boolean recognizeWithParakeetNow(DataContainer data) {
         //a translation generating on the same cores: waited for, as Whisper does (magi.224); magi.264: not when parallel
         final boolean overlap = nie.translator.rtranslator.plamo.PlamoEngine.generating;
@@ -2344,6 +2356,7 @@ public class Recognizer extends NeuralNetworkApi {
             notifyResult(UNDEFINED_TEXT, data.languageCode, 0, true);
             return true;
         }
+        weighDoubt(r);
         if (!UNDEFINED_TEXT.equals(text) && r.score < MIN_SCORE) {
             android.util.Log.i("result", "dropped: too unsure (score " + r.score + " < " + MIN_SCORE + ")");
             text = UNDEFINED_TEXT;
@@ -3142,6 +3155,7 @@ public class Recognizer extends NeuralNetworkApi {
             android.util.Log.i("parakeet_ja", "two-language part: Parakeet's text far shorter than Whisper's, Whisper's row kept");
             return false;
         }
+        weighDoubt(r);
         text[0] = p;
         score[0] = r.score;
         rememberJa(JaCareAsrFix.fix(p));
@@ -3506,6 +3520,7 @@ public class Recognizer extends NeuralNetworkApi {
         if (d.gen != generation.get()) return false;   //stopped meanwhile: Whisper's path answers it empty
         dumpAudio(d);
         android.util.Log.i("parakeet_ja", "first (two languages): Japanese taken, Whisper not run");
+        weighDoubt(r);
         rememberJa(JaCareAsrFix.fix(p));
         dualParakeet = null;   //the row is Parakeet's already
         boolean first = "ja".equals(bareLanguage(d.languageCode));

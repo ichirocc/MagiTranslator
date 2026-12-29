@@ -566,6 +566,9 @@
     <string name="preference_description_plamo_one_example">PLaMo gets at most 1 similar example instead of 3 (about as good; a shorter prompt, sooner)</string>
     <string name="preference_title_parakeet_valid_length">Parakeet: the real length with the tail padding (trial)</string>
     <string name="preference_description_parakeet_valid_length">The silence added after a part is left out of Parakeet\'s sound normalisation</string>
+    <string name="preference_title_asr_doubt">Mark Japanese that may be misheard (trial)</string>
+    <string name="preference_description_asr_doubt">Shows a line under a sentence when the speech recognition was probably wrong, for example beside loud voices. Nothing is removed or translated differently. About 1 in 50 right sentences gets the line too</string>
+    <string name="heard_needs_review">⚠ This may have been misheard. Please ask again</string>
     <string name="preference_title_ctc_one_char_tail">CTC check: one-kana endings (trial)</string>
     <string name="preference_description_ctc_one_char_tail">A sentence-final よ ね た す か な の that only the CTC head heard at the end is added</string>
     <string name="preference_title_cap_part_join">Join a sentence cut at the length cap (trial)</string>

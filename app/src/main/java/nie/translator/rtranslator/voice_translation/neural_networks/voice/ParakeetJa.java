@@ -73,6 +73,9 @@ final class ParakeetJa {
         /** above 0: the sound of the part is Vietnamese whatever the text says (native sound_language.rs); NaN: not known */
         double vietnamese = Double.NaN;
 
+        /** how sure the CTC head was for each piece written (native Output.ctc_sure, 0 sure); NaN: not known */
+        double ctcSure = Double.NaN;
+
         /** the same result with another text (the CTC tail added) */
         Result withText(String t) { return withText(t, score); }
 
@@ -81,6 +84,7 @@ final class ParakeetJa {
             r.ctcText = ctcText;
             r.ctcTail = ctcTail;
             r.vietnamese = vietnamese;
+            r.ctcSure = ctcSure;
             r.lastFrame = lastFrame;
             r.tailFrame = tailFrame;
             r.tailAgain = tailAgain;
@@ -579,7 +583,7 @@ final class ParakeetJa {
     Result transcribe(float[] pcm, int valid) {
         long h = nativeHandle;   //magi.272: read once (the idle close could set it to 0 between the check and the call)
         if (h != 0) {
-            double[] st = new double[13];
+            double[] st = new double[14];
             String text = nativeTranscribe(h, pcm, valid, st);
             if (text == null) { Log.w(TAG, "native decoding failed"); return null; }
             String ctcText = null, ctcTail = "";
@@ -592,6 +596,7 @@ final class ParakeetJa {
             }
             Log.i(TAG, "decoding: " + (long) st[6] + " prediction runs, " + (long) st[7] + " joint runs for " + (long) st[4]
                     + " frames (native)" + (st[8] > 0 ? ", " + (long) st[8] + " name(s) by CTC spotting" : "")
+                    + (st[5] > 0 && !Double.isNaN(st[13]) ? ", ctc_sure=" + Math.round(st[13] * 100) / 100.0 : "")
                     + (soundTerms || myWordCount > 0 ? ", terms looked for in " + Math.round(st[9]) + " ms" : ""));
             String fixes = soundTerms || myWordCount > 0 ? nativeSoundFixes(h) : null;   //written, term, log-probability difference, distance in sound, "ear"
             if (fixes != null && !fixes.isEmpty()) {
@@ -604,6 +609,7 @@ final class ParakeetJa {
             res.ctcText = ctcText;
             res.ctcTail = ctcTail;
             res.vietnamese = st[10];
+            res.ctcSure = st[13];
             res.lastFrame = (int) st[11];
             res.tailFrame = (int) st[12];
             return res;
