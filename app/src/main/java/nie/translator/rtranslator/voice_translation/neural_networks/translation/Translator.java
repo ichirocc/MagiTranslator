@@ -766,6 +766,7 @@ public class Translator extends NeuralNetworkApi {
                 pt.retrySkipped = false;
                 r = pt.translate(text, in.getCode(), out.getCode());
                 if (pt.retrySkipped) Log.i("plamo", "retry skipped: queue backed up, only NUMBER_LOST");
+                if (pt.historyUnread >= 0) Log.i("plamo", "no history for this sentence (cold: " + pt.historyUnread + " tokens of it not read yet)");
                 if (pt.historyExpired > 0) Log.i("plamo", "history dropped: " + pt.historyExpired + " turn(s) older than " + (nie.translator.rtranslator.jane.PlamoTranslator.HISTORY_IDLE_MS / 60000) + " min");
                 if (pt.historyCopied) Log.i("plamo", "plamo+history repeated an earlier turn for another input: translated again without the conversation");
                 if (pt.numberRepaired != null) Log.i("plamo", "num-repair: the zeros of a number put back as said (numberRepair)");   //magi.421, no number in the log
@@ -1093,6 +1094,12 @@ public class Translator extends NeuralNetworkApi {
                 try { Thread.sleep(300); } catch (InterruptedException e) { return; }
                 if (translating.get() > 0 || pt != plamoTranslator) return;
                 if (pt.readsAhead() && screenOff()) return;   //nobody waits for it: the battery first
+                //setting plamoColdNoHistory: a hot phone (status 1 or more) reads nothing ahead
+                int heat = pt.restsWhenHot() ? nie.translator.rtranslator.voice_translation.neural_networks.voice.AiCoreGate.thermal() : 0;
+                if (heat >= android.os.PowerManager.THERMAL_STATUS_LIGHT) {
+                    Log.i("plamo", "warm-up rests: thermal status " + heat);
+                    return;
+                }
                 long t0 = android.os.SystemClock.elapsedRealtime();
                 int paused = 0;
                 try {

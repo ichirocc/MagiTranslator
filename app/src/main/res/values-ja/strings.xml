@@ -462,8 +462,8 @@
     <string name="preference_description_rust_mic">次の録音から、マイクを Android の AudioRecord ではなく Rust の AAudio で読みます。音の処理を Rust に移す最初の段です。音と区切り方は変わりません。「2 つのマイク」「テレビだけの音を訳さない」と一緒には使いません</string>
     <string name="preference_title_plamo_read_ahead">会話を小刻みに先読みする（試し）</string>
     <string name="preference_description_plamo_read_ahead">訳のない間に、次の文のために会話を少しずつ読んでおきます。話し始めや次の訳にすぐ譲るので、訳の出始めが早くなる見込みです。画面が消えている間は読みません</string>
-    <string name="preference_title_plamo_cold_no_history">忙しい文のあとは会話を読み直さない（試し）</string>
-    <string name="preference_description_plamo_cold_no_history">会話の履歴を付けない文が 2 つ以上続いたあと、次の 1 文も履歴なしで訳し、そのあとの空き時間に会話を読んでおきます。その 1 文の訳が 1 秒ほど早くなる見込みです。前の話を受けた短い返事は、訳が変わることがあります</string>
+    <string name="preference_title_plamo_cold_no_history">会話の読み直しで待たせない（試し）</string>
+    <string name="preference_description_plamo_cold_no_history">まだ読んでいない会話が多いとき（話が続いて忙しい、相手の言葉での最初の返事、本体が熱い）は、会話を全部は付けずに訳し、会話はあとの空き時間に読みます。その文の訳が 1 秒ほど早くなる見込みです。長い文でなければ、直前の 1 文は付けます。本体が熱い間は先読みを休みます。前の話を受けた文は、訳が変わることがあります</string>
     <string name="preference_title_plamo_long_history">長い文にも前の会話を付ける（試し）</string>
     <string name="preference_description_plamo_long_history">40 字以上の文も、短い文と同じように前の会話を踏まえて訳します。今は単独で訳しています。長い文の訳が変わります。待たされた文は、今までどおり単独で訳します。</string>
     <string name="preference_title_noise_guard">雑音の除去を止まりにくくする（試し）</string>
