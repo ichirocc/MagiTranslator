@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the shutter button of the app's own camera (activity_photo_guide): a ring and a disc, smaller while pressed -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true">
+        <layer-list>
+            <item><shape android:shape="oval"><stroke android:width="4dp" android:color="#FFFFFF" /></shape></item>
+            <item android:bottom="13dp" android:left="13dp" android:right="13dp" android:top="13dp"><shape android:shape="oval"><solid android:color="#CCCCCC" /></shape></item>
+        </layer-list>
+    </item>
+    <item>
+        <layer-list>
+            <item><shape android:shape="oval"><stroke android:width="4dp" android:color="#FFFFFF" /></shape></item>
+            <item android:bottom="9dp" android:left="9dp" android:right="9dp" android:top="9dp"><shape android:shape="oval"><solid android:color="#FFFFFF" /></shape></item>
+        </layer-list>
+    </item>
+</selector>

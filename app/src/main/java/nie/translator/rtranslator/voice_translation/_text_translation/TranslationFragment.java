@@ -102,6 +102,18 @@ public class TranslationFragment extends Fragment {
     //magi.441: the camera translation (PhotoReader)
     private final androidx.activity.result.ActivityResultLauncher<android.net.Uri> takePhoto =
             registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.TakePicture(), this::onPhotoTaken);
+    /** setting photoGuide: the app's own camera, which says how to hold the phone (PhotoGuideActivity) */
+    private final androidx.activity.result.ActivityResultLauncher<android.content.Intent> guidedPhoto =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() == PhotoGuideActivity.RESULT_PHONE_CAMERA) launchCamera(true);
+                else onPhotoTaken(result.getResultCode() == android.app.Activity.RESULT_OK);
+            });
+    /** an app that declares the camera permission needs it for the phone's camera app too, else Android refuses to open that */
+    private final androidx.activity.result.ActivityResultLauncher<String> askCamera =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.RequestPermission(), granted -> {
+                if (granted) launchCamera(false);
+                else if (getContext() != null) Toast.makeText(getContext(), R.string.camera_permission_needed, Toast.LENGTH_LONG).show();
+            });
     /** magi.443: a saved picture instead of the camera (the system's photo picker: no permission) */
     private final androidx.activity.result.ActivityResultLauncher<androidx.activity.result.PickVisualMediaRequest> pickPicture =
             registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(), this::onPicturePicked);
@@ -775,12 +787,32 @@ public class TranslationFragment extends Fragment {
                     onPicturePicked(copied);
                     break;
                 default:
-                    takePhoto.launch(PhotoReader.expect(activity));
+                    launchCamera(false);
             }
         } catch (android.content.ActivityNotFoundException | SecurityException e) {
             Log.w("photo", "picture source not opened: " + e.getClass().getSimpleName());
             PhotoReader.discard(activity);
-            Toast.makeText(activity, source == FROM_CAMERA ? R.string.camera_not_available : R.string.camera_picker_not_available, Toast.LENGTH_LONG).show();
+            Toast.makeText(activity, R.string.camera_picker_not_available, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** The app's own camera with setting photoGuide, else (or with {@code phone}) the phone's camera app. */
+    private void launchCamera(boolean phone) {
+        Context c = getContext();
+        if (c == null) return;
+        if (androidx.core.content.ContextCompat.checkSelfPermission(c, android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            askCamera.launch(android.Manifest.permission.CAMERA);
+            return;
+        }
+        try {
+            android.net.Uri photo = PhotoReader.expect(c);
+            if (!phone && androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(PhotoGuide.KEY, false))
+                guidedPhoto.launch(new android.content.Intent(c, PhotoGuideActivity.class));
+            else takePhoto.launch(photo);
+        } catch (android.content.ActivityNotFoundException | SecurityException e) {
+            Log.w("photo", "camera not opened: " + e.getClass().getSimpleName());
+            PhotoReader.discard(c);
+            Toast.makeText(c, R.string.camera_not_available, Toast.LENGTH_LONG).show();
         }
     }
 
