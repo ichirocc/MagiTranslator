@@ -2775,6 +2775,14 @@ public class FixedExpressionsTest {
         eq(SourceWords.ne("अहिले उहाँको बेडको बार तल नझार्नुहोस्।"), "अहिलेलाई उहाँको बेडको बार तल नझार्नुहोस्।", "not now: do not lower");
         eq(SourceWords.ne("अहिले नुहाउनुहोस्।"), "अहिले नुहाउनुहोस्।", "bathe now: no negation");
         eq(SourceWords.ne("हजुरआमाको पानी नदिनुहोस्।"), "हजुरआमालाई पानी नदिनुहोस्।", "do not give grandmother water");
+        eq(SourceWords.ne("उहाँको हार्ड रेट धेरै छ।"), "उहाँको हार्ट रेट धेरै छ।", "heart rate misheard");
+        eq(SourceWords.ne("हार्ड अट्याक भयो।"), "हार्ट अट्याक भयो।", "heart attack misheard");
+        eq(SourceWords.ne("हार्ड कपी दिनुहोस्।"), "हार्ड कपी दिनुहोस्।", "hard copy stays");
+        eq(SourceWords.ne("सूची अत्यावधिक गर्नुहोस्।"), "सूची अद्यावधिक गर्नुहोस्।", "updated misheard");
+        eq(JaRequests.forNepali("麦茶を2口飲まれる。"), "麦茶を2すすり飲まれる。", "sips of a drink");
+        eq(JaRequests.forNepali("紅茶はひと口ずつ召し上がる。"), "紅茶は1すすり召し上がる。", "sips, honorific");
+        eq(JaRequests.forNepali("お茶をふた口ほど飲まれました。"), "お茶を約2すすり飲まれました。", "sips, about");
+        eq(JaRequests.forNepali("ご飯を2口食べられた。"), "ご飯を2口食べられた。", "food: mouthfuls stay");
         eq(SourceWords.ne("अहिले बिरामीको खाना नदिनुहोस्।"), "अहिलेलाई बिरामीलाई खाना नदिनुहोस्।", "not now: do not give the patient food");
         eq(SourceWords.ne("बिरामीको औषधि अरूलाई नदिनुहोस्।"), "बिरामीको औषधि अरूलाई नदिनुहोस्।", "the patient's medicine to others");
         eq(SourceWords.ne("बिरामीको पानी दिनुहोस्।"), "बिरामीको पानी दिनुहोस्।", "give: not touched");
