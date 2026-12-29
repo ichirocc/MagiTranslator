@@ -22,9 +22,9 @@ public class TrialOverlapTest {
         yes("rustMic".equals(TrialOverlap.blockedBy("rustMicUnprocessed", on("rustMicUnprocessed")))
                 && !TrialOverlap.blockedByOn("rustMicUnprocessed", on("rustMicUnprocessed")), "its parent is off");
         yes("tvSkip".equals(TrialOverlap.blockedBy("rustMicUnprocessed", on("rustMicUnprocessed", "rustMic", "tvSkip"))), "and beside the TV trial");
-        yes(TrialOverlap.line(on("rustMic", "parakeetCtcCheck", "ctcDigitFill", "speculateAsr", "endAtSentence")) == null, "all at work: no line");
-        yes("rustMic(micBeamform on) rustMicUnprocessed(micBeamform on) capWholeNow(capPartJoin off)".equals(
-                TrialOverlap.line(on("rustMic", "rustMicUnprocessed", "micBeamform", "capWholeNow"))), "the line for the log");
+        yes(TrialOverlap.line(on("rustMic", "speculateAsr", "endAtSentence")) == null, "all at work: no line");
+        yes("rustMic(micBeamform on) rustMicUnprocessed(micBeamform on) endAtSentence(speculateAsr off)".equals(
+                TrialOverlap.line(on("rustMic", "rustMicUnprocessed", "micBeamform", "endAtSentence"))), "the line for the log");
 
         yes(!TrialOverlap.geminiHearsJapanese(on("geminiJaAsr", "parakeetJa")), "Parakeet hears Japanese: Gemini is not loaded");
         yes(TrialOverlap.geminiHearsJapanese(on("geminiJaAsr", "parakeetJa", "asrCompareJa"))

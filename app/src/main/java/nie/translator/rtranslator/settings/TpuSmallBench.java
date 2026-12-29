@@ -740,8 +740,15 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
     /** null when the file is there and matches the manifest */
     @Nullable
     private String fetch(String url, File to, JSONObject f) throws Exception {
+        if (!ParakeetTpu.isHearing(to.getName())) return fetchNow(url, to, f);
+        say(to.getName() + " を確かめています");
+        synchronized (nie.translator.rtranslator.voice_translation.neural_networks.voice.TpuFiles.LOCK) { return fetchNow(url, to, f); }
+    }
+
+    @Nullable
+    private String fetchNow(String url, File to, JSONObject f) throws Exception {
         long size = f.getLong("size");
-        // the hearing trial (setting parakeetTpu) opens the encoder only while this check stands
+        // hearing (setting parakeetTpu) opens the encoder only while this check stands
         boolean hearing = ParakeetTpu.isHearing(to.getName());
         // a later release can keep a file's name and size with other contents (CAM++ 148 -> 150 frames): the hash decides
         if (to.length() == size && ModelSources.sha256(to).equals(f.getString("sha256"))) {

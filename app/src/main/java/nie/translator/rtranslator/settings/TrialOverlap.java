@@ -22,10 +22,6 @@ public final class TrialOverlap {
             {"rustMicUnprocessed", WITHOUT, "rustMic"},    // RustMic.open reads it
             {"rustMicUnprocessed", BESIDE, "micBeamform"},
             {"rustMicUnprocessed", BESIDE, "tvSkip"},
-            {"ctcDigitFill", WITHOUT, "parakeetCtcCheck"}, // Recognizer: no CTC text without it
-            {"ctcOneCharTail", WITHOUT, "parakeetCtcCheck"},
-            {"ctcEndTrim", WITHOUT, "parakeetCtcCheck"},
-            {"capWholeNow", WITHOUT, "capPartJoin"},       // WalkieTalkieService: only asked about a part held by it
             {"endAtSentence", WITHOUT, "speculateAsr"},
     };
 
