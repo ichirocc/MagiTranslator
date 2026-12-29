@@ -71,8 +71,13 @@ fn main() {
     };
     for round in 0..2 {
         for &(every, third) in &rounds {
-            for mode in ["equal share", "hearing first", "pause", "screen off"] {
-                pool::set_hearing_first(mode == "hearing first" || mode == "pause");
+            // own 4 / own 3: hearing first, and while an encoder runs the recognition on its 4 (3) fastest cores, the
+            // rest on the others (pool::set_own_cores). MODES=a,b: only those
+            let all = ["equal share", "hearing first", "own 4", "own 3", "pause", "screen off"];
+            let only = std::env::var("MODES").ok();
+            for mode in all.into_iter().filter(|m| only.as_ref().map_or(true, |o| o.split(',').any(|x| x.trim() == *m))) {
+                pool::set_hearing_first(mode == "hearing first" || mode == "pause" || mode.starts_with("own"));
+                pool::set_own_cores(match mode { "own 4" => 4, "own 3" => 3, _ => 0 });
                 // SCREEN_OFF_THREADS: the cap while the screen is off (0 or unset = none)
                 pool::set_screen_off(mode == "screen off", std::env::var("SCREEN_OFF_THREADS").ok().and_then(|v| v.parse().ok()).unwrap_or(0));
                 pool::set_pause_for_hearing(mode == "pause");

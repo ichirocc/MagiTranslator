@@ -22,7 +22,95 @@ public final class MagiText {
             DIFFERENT = new java.util.concurrent.atomic.AtomicLong(), SENTENCES = new java.util.concurrent.atomic.AtomicLong();
     private static long comparedBefore = 0;
 
+    /** kept over restarts for one version of the app (keepIn): the comparisons, the differences, and the differences of each kind */
+    private static final java.util.concurrent.atomic.AtomicLong ALL_COMPARED = new java.util.concurrent.atomic.AtomicLong(),
+            ALL_DIFFERENT = new java.util.concurrent.atomic.AtomicLong();
+    private static final java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicLong> ALL_KINDS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Object KEEP = new Object();
+    private static java.io.File kept;
+    private static String keptFor;
+    /** comparisons between two writes of the file; a difference is written at once */
+    private static final int KEEP_EVERY = 256;
+
     private MagiText() {}
+
+    /**
+     * Keeps the counts of the comparisons in {@code file} (numbers and kinds of rules, no text; a place outside the backup), so
+     * that they outlive the app: what the file holds for this {@code version} is added, another version's is dropped (its
+     * rules were others). A second call for the same file changes nothing.
+     */
+    public static void keepIn(java.io.File file, String version) {
+        synchronized (KEEP) {
+            if (file == null || version == null || file.equals(kept) && version.equals(keptFor)) return;
+            kept = file;
+            keptFor = version;
+            try {
+                java.util.List<String> l = java.nio.file.Files.readAllLines(file.toPath(), java.nio.charset.StandardCharsets.UTF_8);
+                if (l.size() < 3 || !l.get(0).equals(version)) return;
+                long compared = Long.parseLong(l.get(1)), different = Long.parseLong(l.get(2));
+                java.util.Map<String, Long> kinds = new java.util.HashMap<>();
+                for (String row : l.subList(3, l.size())) {
+                    int tab = row.indexOf('\t');
+                    if (tab > 0) kinds.put(row.substring(0, tab), Long.parseLong(row.substring(tab + 1)));
+                }
+                ALL_COMPARED.addAndGet(compared);
+                ALL_DIFFERENT.addAndGet(different);
+                for (java.util.Map.Entry<String, Long> k : kinds.entrySet()) kind(k.getKey()).addAndGet(k.getValue());
+            } catch (java.io.IOException | RuntimeException e) {
+                // no file yet, or one that cannot be read: counted from here
+            }
+        }
+    }
+
+    private static java.util.concurrent.atomic.AtomicLong kind(String kind) {
+        return ALL_KINDS.computeIfAbsent(kind, k -> new java.util.concurrent.atomic.AtomicLong());
+    }
+
+    private static void keep() {
+        synchronized (KEEP) {
+            if (kept == null) return;
+            StringBuilder b = new StringBuilder(keptFor).append('\n').append(ALL_COMPARED).append('\n').append(ALL_DIFFERENT).append('\n');
+            for (java.util.Map.Entry<String, java.util.concurrent.atomic.AtomicLong> k : new java.util.TreeMap<>(ALL_KINDS).entrySet())
+                b.append(k.getKey()).append('\t').append(k.getValue()).append('\n');
+            try {
+                java.io.File next = new java.io.File(kept.getPath() + ".next");
+                java.nio.file.Files.write(next.toPath(), b.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                java.nio.file.Files.move(next.toPath(), kept.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } catch (java.io.IOException | RuntimeException e) {
+                // not kept this time: the counts of this run stay in memory
+            }
+        }
+    }
+
+    /**
+     * The comparisons of this version of the app, also from before a restart, as one line for the screen and the log (numbers
+     * and kinds of rules, no text): 比べ 12,345 回、違い 2（finish_ne 1、tone 1）. Null before keepIn.
+     */
+    public static String totals() {
+        synchronized (KEEP) {
+            if (kept == null) return null;
+            keep();
+            StringBuilder b = new StringBuilder(keptFor).append("：比べ ").append(String.format(java.util.Locale.ROOT, "%,d", ALL_COMPARED.get()))
+                    .append(" 回、違い ").append(String.format(java.util.Locale.ROOT, "%,d", ALL_DIFFERENT.get()));
+            String between = "（";
+            for (java.util.Map.Entry<String, java.util.concurrent.atomic.AtomicLong> k : new java.util.TreeMap<>(ALL_KINDS).entrySet()) {
+                b.append(between).append(k.getKey()).append(' ').append(k.getValue());
+                between = "、";
+            }
+            return between.equals("（") ? b.toString() : b.append('）').toString();
+        }
+    }
+
+    /** for the tests: as before keepIn, nothing counted */
+    static void forget() {
+        synchronized (KEEP) {
+            kept = null;
+            keptFor = null;
+            ALL_COMPARED.set(0);
+            ALL_DIFFERENT.set(0);
+            ALL_KINDS.clear();
+        }
+    }
 
     public interface Rule { String run(); }
 
@@ -74,8 +162,15 @@ public final class MagiText {
     /** counts one comparison and reports a difference */
     static void compared(String kind, Object fromJava, Object fromRust, String text) {
         COMPARED.incrementAndGet();
-        if (java.util.Objects.equals(fromJava, fromRust)) return;
+        long all = ALL_COMPARED.incrementAndGet();
+        if (java.util.Objects.equals(fromJava, fromRust)) {
+            if (all % KEEP_EVERY == 0) keep();
+            return;
+        }
         DIFFERENT.incrementAndGet();
+        ALL_DIFFERENT.incrementAndGet();
+        kind(kind).incrementAndGet();
+        keep();
         java.util.function.BiConsumer<String, String> d = onDiff;
         if (d != null) d.accept(kind, text);
     }

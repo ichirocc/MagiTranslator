@@ -323,8 +323,8 @@
     <string name="description_viet_asr">VietASR, a public model for Vietnamese only (zzasdf/viet_iter3_pseudo_label, Apache-2.0), trained further on medical talk. In tests it got 6.3% of the words wrong in read speech, 11.8% in medical talk and 7.9% in dialects (the built-in Whisper 21.2%, 38.5% and 27.2%). It writes no punctuation and no capitals. Used for Vietnamese automatically once downloaded (no restart needed). On a phone that still has the earlier model, "Use the new Vietnamese model" in the advanced settings switches back to it.</string>
     <string name="preference_title_viet_asr_v2">Use the new Vietnamese model</string>
     <string name="preference_description_viet_asr_v2">Vietnamese is heard by the model trained further on medical talk. Off: the earlier model, from the next utterance on (no download)</string>
-    <string name="preference_title_viet_asr_v3">Use Vietnamese model v3</string>
-    <string name="preference_description_viet_asr_v3">Vietnamese is heard by v3, trained further on everyday talk too. Off: v2, from the next utterance on (no download)</string>
+    <string name="preference_title_viet_asr_v3">Use the newest Vietnamese model</string>
+    <string name="preference_description_viet_asr_v3">Vietnamese is heard by the newest model (v4, trained further on short replies too). Off: the one before it (v3), from the next utterance on (no download)</string>
     <string name="title_speaker_split">Voices of a conversation</string>
     <string name="description_speaker_split">CAM++, a public model that compares voices (3D-Speaker, Apache-2.0). Used only with the settings "Split the talk by speaker" and "A colour for each speaker": it finds where another person begins to speak, and whose voice it is. Voices are not stored and do not leave the phone.</string>
     <string name="preference_title_speaker_colors">A colour for each speaker (trial)</string>
@@ -433,6 +433,8 @@
     <string name="nano_compare_share">Share</string>
     <string name="gpu_bench_delete">Delete the file</string>
     <string name="gpu_bench_deleted">The test file was deleted</string>
+    <string name="tpu_bench_share">Share the files</string>
+    <string name="tpu_bench_share_none">No files to share yet</string>
     <string name="preference_description_speed_bench">Measures translation and recognition with each number of threads and keeps the result (a few minutes)</string>
     <string name="speed_bench_about">Measures how fast translation and recognition run with each number of CPU threads. It takes a few minutes.\n\n- Stop the conversation microphone first\n- Stay on this screen while it runs\n- A hot or charging phone can be slower than usual\n\nTwo made-up sentences (Japanese to Nepali) and 5 seconds of made-up sound are used, no conversation or recording. No setting is changed.</string>
     <string name="speed_bench_last">Last result</string>
@@ -592,6 +594,8 @@
     <string name="preference_description_parakeet_ctc_check">A second decoding is run too, and a sentence dropped after a pause is added back</string>
     <string name="preference_title_plamo_short_history">Shorter context (trial)</string>
     <string name="preference_description_plamo_short_history">Only the last turn is passed to the translation, which starts sooner. The history on screen is not deleted</string>
+    <string name="preference_title_plamo_threads_compare">Compare translation thread counts (trial)</string>
+    <string name="preference_description_plamo_threads_compare">Every other translation uses one thread fewer, so one conversation\'s log shows which count is faster. Translations do not change. For measuring: turn it off afterwards.</string>
     <string name="preference_title_plamo_tight_ja_cap">Tighter length limit (trial)</string>
     <string name="preference_description_plamo_tight_ja_cap">Translations into Japanese stop sooner when the same words start repeating</string>
     <string name="preference_title_plamo_busy_last_turn">Pass the last turn when busy (trial)</string>

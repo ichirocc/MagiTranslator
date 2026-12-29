@@ -374,6 +374,11 @@ final class GpuEncoderBench implements DefaultLifecycleObserver {
 
     private static long mb(long kb) { return kb < 0 ? -1 : kb / 1024; }
 
+    /** this process's memory now, as one line for a result (shared with TpuSmallBench) */
+    static String memory() {
+        return "RSS " + mb(vm("VmRSS")) + " MB、最大 " + mb(vm("VmHWM")) + " MB、グラフィック " + graphicsMb() + " MB";
+    }
+
     /** GPU memory as Android counts it for this process (graphics), MB */
     private static long graphicsMb() {
         Debug.MemoryInfo mi = new Debug.MemoryInfo();

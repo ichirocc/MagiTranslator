@@ -1,0 +1,41 @@
+name: PLaMo Q6_K against Q4_K_M (speed on ARM)
+# One measurement: the matrices as Q6_K (embedding Q4_K), made here from the public weights, against the public
+# Q4_K_M, in the app's engine. By hand, or when this file changes on the branch.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-lubp57]
+    paths: [.github/workflows/plamo-q6.yml]
+jobs:
+  arm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        working-directory: rtranslator-native
+        run: cargo build --release --example plamo_speed
+      - name: Q4_K_M (public, pfnet/plamo-3-translate-0.8b-GGUF)
+        run: curl -sSfL -o /tmp/q4.gguf https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF/resolve/main/plamo-3-translate-0.8b-Q4_K_M.gguf
+      - name: Q6_K from the public weights (llama.cpp 4ce0974e)
+        run: |
+          set -e
+          git clone -q https://github.com/ggml-org/llama.cpp /tmp/llama && cd /tmp/llama && git checkout -q 4ce0974e706b419540b3b3e94d08210963761654
+          python3 -m venv /tmp/venv && . /tmp/venv/bin/activate
+          pip -q install torch --index-url https://download.pytorch.org/whl/cpu
+          pip -q install transformers safetensors sentencepiece gguf huggingface_hub
+          python - <<'PY'
+          from huggingface_hub import snapshot_download
+          snapshot_download("pfnet/plamo-3-translate-0.8b", revision="81cf269eda669a128657aae7337fe6518eda772a", local_dir="/tmp/hf")
+          PY
+          python convert_hf_to_gguf.py /tmp/hf --outfile /tmp/f32.gguf --outtype f32
+          cmake -B build -DLLAMA_CURL=OFF > /dev/null && cmake --build build -j --target llama-quantize > /dev/null
+          build/bin/llama-quantize --token-embedding-type q4_k /tmp/f32.gguf /tmp/q6.gguf Q6_K 4 | tail -3
+          rm /tmp/f32.gguf
+          ls -l /tmp/q6.gguf && sha256sum /tmp/q6.gguf
+      - name: Speed, in turns
+        working-directory: rtranslator-native
+        run: |
+          for round in 1 2; do for m in q4 q6; do for th in 4 2; do
+            echo "== $m threads $th round $round"; ./target/release/examples/plamo_speed /tmp/$m.gguf $th
+          done; done; done

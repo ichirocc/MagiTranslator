@@ -56,7 +56,10 @@ final class RustMic {
             return null;
         }
         if (h == 0) { Log.w(TAG, "AAudio did not open; AudioRecord is used"); return null; }
-        return new RustMic(h, preset == UNPROCESSED ? UNPROCESSED_GATE_GAIN : 1f);
+        float gain = preset == UNPROCESSED ? UNPROCESSED_GATE_GAIN : 1f;
+        Log.i(TAG, "open: " + (preset == UNPROCESSED ? "UNPROCESSED" : preset == VOICE_RECOGNITION ? "VOICE_RECOGNITION" : "MIC")
+                + ", " + sampleRate + " Hz, gate copy x" + gain + (gain != 1f ? " (levels in the gate lines are after this gain)" : ""));
+        return new RustMic(h, gain);
     }
 
     /** as AudioRecord.read(buf, offset, size, READ_BLOCKING); negative when the stream failed */
