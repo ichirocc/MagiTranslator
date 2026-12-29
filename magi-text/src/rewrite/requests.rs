@@ -480,6 +480,11 @@ fn in_front_and_left_out(ja: &str) -> String {
 pub fn ja_for_ne(ja: &str) -> String {
     let r = &*JA;
     let mut t = in_front_and_left_out(&you_may(ja));
+    if t.contains("酸素") {
+        // 酸素、2リットル流してます came out as "oxygen in plenty"
+        static NOW: LazyLock<Regex> = LazyLock::new(|| tables::pattern("JaRequests.OXYGEN_NOW"));
+        t = j::replace_java(&NOW, &t, "酸素の流量は毎分$1リットルです", 0);
+    }
     for (from, to) in &r.words {
         t = j::replace_java(from, &t, to, 0);
     }

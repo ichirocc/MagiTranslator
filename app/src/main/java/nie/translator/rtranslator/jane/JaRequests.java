@@ -151,7 +151,7 @@ final class JaRequests {
     private static final Pattern ONLY_HERE = Patterns.of("(?<!(?:人|ひとり|自分|職員|スタッフ|家族|手|力|勘|見た目|言葉|それ|これ))だけで、(?=[^。]{1,12}(?:は|に)[^。]{0,16}(?:ないでください|ないで下さい|ません))");
     // 酸素は二リットルで流しています: "discharges oxygen every 2 litres"; 酸素の流量は毎分二リットルです is the flow
     private static final String LITRES = "([0-9０-９.．一二三四五六七八九十]+)リットル";
-    private static final Pattern OXYGEN_NOW = Patterns.of("酸素(?:は|を)" + LITRES + "(?:で)?流しています"),
+    private static final Pattern OXYGEN_NOW = Patterns.of("酸素(?:は|を|、)" + LITRES + "(?:で)?流して(?:い)?ます"),
             OXYGEN_SET = Patterns.of("酸素(?:は|を)" + LITRES + "(?:で流して|にして)ください");
     // the same with what is told of the one in care: 夕食は半分食べました, 同じことを何度も聞いてきます, 着替えは自分でできるので, 疲れたら車いすに乗せて,
     // お風呂に入らず, 体操には参加しませんでした, うがいはできませんでした, 入浴は控えるように言われました, 財布を盗まれたと言っています
@@ -293,6 +293,8 @@ final class JaRequests {
         ja = youMay(ja);
         if (ja.contains("立たないようにして")) ja = NOT_IN_FRONT.matcher(ja).replaceAll("前に立たないで");
         if (ja.contains("置いたままにしないで")) ja = LEFT_OUT.matcher(ja).replaceAll("$1出しっぱなしにしないで");
+        // 酸素、2リットル流してます came out as "oxygen in plenty"
+        if (ja.contains("酸素")) ja = OXYGEN_NOW.matcher(ja).replaceAll("酸素の流量は毎分$1リットルです");
         for (Object[] w : WORDS) ja = ((Pattern) w[0]).matcher(ja).replaceAll((String) w[1]);
         String all = ja;
         if (ja.contains("羽")) ja = BIRDS.matcher(ja).replaceAll(m -> (m.group(1).matches("[0-9０-９]+") ? m.group(1) : Long.toString(KanjiNumber.parse(m.group(1)))) + "羽の鳥"
