@@ -13,7 +13,7 @@ static JA_BODY: LazyLock<Regex> = LazyLock::new(|| {
     p("痛|いた[いくかけ]|(?<!お)かゆ|痒|しびれ|痺れ|苦し|だる|寒気|悪寒|めまい|目眩|吐|むくん|むくみ|(?<!頑)張って|もたれ|熱(?![心中])|咳|息が切れ|息切れ|気持ち悪|ふらつ|ふらふら|体重|下痢|便秘|かす[むみ]|イガイガ|ぼーっと|ぼうっと|震え|しんど|眠れな|寝られな|食欲|転ん|転倒|[をに]打[ちっ]")
 });
 static VI_ME: LazyLock<Regex> = LazyLock::new(|| {
-    p("(?<!\\p{L})(?: của tôi|tôi |Tôi )(?=(?:đã|đang|vẫn|cứ|lại|cũng|hơi|rất|thấy|cảm thấy|bị|có|không|chưa|bắt đầu|đau|ngứa|tê|mờ|lạnh|sưng|phù|chướng|nôn|ói|ho|sốt|giảm|tăng)(?!\\p{L}))|(?<=\\p{L}) tôi(?=[.,!?…]|$)|(?<=\\p{L}) của tôi(?!\\p{L})")
+    p("(?<!\\p{L})(?<![Nn]gười )(?: của tôi|tôi |Tôi )(?=(?:đã|đang|vẫn|cứ|lại|cũng|hơi|rất|thấy|cảm thấy|bị|có|không|chưa|bắt đầu|đau|ngứa|tê|mờ|lạnh|sưng|phù|chướng|nôn|ói|ho|sốt|giảm|tăng)(?!\\p{L}))|(?<=\\p{L})(?<![Nn]gười) tôi(?=[.,!?…]|$)|(?<=\\p{L}) của tôi(?!\\p{L})")
 });
 static SENTENCE_HEAD: LazyLock<Regex> = LazyLock::new(|| p("(^|[.!?…]\\s+)(\\p{Ll})"));
 
