@@ -347,11 +347,14 @@ Android のビルドも実機表示もこの作業では行っていない。詳
 テレビやポッドキャストを自動マイクで 10 分流し、途中で画面を消す。設定は `speculateAsr`・`speakerSplit`・`voiceQueueDropStale` がオン。
 | # | 見ること | 見るログ |
 |---|---|---|
-| Q1 | 話が 10 秒を超える・訳が 2 文より多く待つ・画面が消えると先読みが止まり、短いやりとりでは動く | `speculate: stopped: long talk / translations wait / screen off`、`goes on` |
+| Q1 | 話が 5 秒を超える（はじめは 10 秒）・訳が 2 文より多く待つ・画面が消えると先読みが止まり、短いやりとりでは動く | `speculate: stopped: long talk / translations wait / screen off`、`goes on` |
 | Q2 | 話している間の訳の速さ（前は画面オンで 1 語 104〜147 ms、画面オフで 269〜789 ms） | `plamo_call` の genMs ÷ generated |
 | Q3 | 待ちが増え続けない（前は 42 文・696 秒） | `queue: translation waited`・`behind` |
 | Q4 | 話す人ごとの切り分けが軽い形になる（前は 29 秒の音に 6〜13.7 秒）。混んでいない会話では今までどおり | `speaker_split: … pauses only` |
 | Q5 | 長い日本語で、ネパール語のモデルが最初の 8 秒だけを聞く | `parakeet_ne: … nothing in the start of a long Japanese part` |
+| Q6 | 話す人ごとに分けた録音の答えが、あとから渡した録音より先に出る（色と「別の発話」の数） | `flow_shadow` の `other_utterance` が 0 |
+| Q7 | Whisper が無音として捨てた日本語が、Parakeet の文で残る。雑音の文は出ない | `parakeet_ja: … Whisper's rows were dropped, Parakeet's text … kept` |
+| Q8 | 騒がしい所の声の無い音で、ネパール語のモデルが動かない。小さい声のネパール語は出る | `parakeet_ja: … no voice in the noise: not recognised` |
 
 ### magi.423 を実機で最初に見ること（§136）
 | # | 見ること | 見るログ |

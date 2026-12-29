@@ -2942,7 +2942,7 @@ public class Recognizer extends NeuralNetworkApi {
         if (isFinal && dualParakeet != null && "ja".equals(bareLanguage(languageCode))) {   //magi.245
             String[] t = {text};
             double[] sc = {confidenceScore};
-            if (parakeetForJapaneseRow(t, sc)) {
+            if (parakeetForJapaneseRow(t, sc, false)) {
                 text = t[0];
                 confidenceScore = sc[0];
                 compareFromParakeet = true;   //judged by the comparison with Gemini as Parakeet's (no prompt)
@@ -2966,7 +2966,7 @@ public class Recognizer extends NeuralNetworkApi {
      * sure enough (an empty Parakeet keeps Whisper's row: the model leaves quiet speech out). In compare mode only
      * logged (asr_model_diff). True when text[0] / score[0] were replaced.
      */
-    private boolean parakeetForJapaneseRow(String[] text, double[] score) {
+    private boolean parakeetForJapaneseRow(String[] text, double[] score, boolean otherRowGone) {
         DataContainer d = dualParakeet;
         dualParakeet = null;
         if (d == null || parakeet == null || d.gen != generation.get()) return false;
@@ -2975,6 +2975,20 @@ public class Recognizer extends NeuralNetworkApi {
         //when the Nepali / Vietnamese row won; Parakeet's text there brought noise back and put a Japanese row
         //beside the winning one
         if (text[0] == null || UNDEFINED_TEXT.equals(text[0]) || text[0].trim().isEmpty()) {
+            //device magi.606 12-29 06:45: Parakeet's right sentence, a little unsure, was lost: Whisper took the part for
+            //silence. Kept when nothing else is left to show and it reads as Japanese speech
+            ParakeetJa.Result heard = d.parakeetFirst;
+            long partMs = d.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0];
+            if (otherRowGone && heard != null && heard.text != null && (d.notNepali() || d.notVietnamese()) && !ParakeetJa.shadow(global)
+                    && japaneseScript(heard.text) && !sparse(heard.text, partMs)
+                    && PhraseSplit.keepWhenWhisperHeardNothing(heard.text, heard.score)
+                    && Voicing.periodicity(d.data, Recorder.SAMPLE_RATE_CANDIDATES[0]) >= Voicing.VOICED) {
+                android.util.Log.i("parakeet_ja", "two-language part: Whisper's rows were dropped, Parakeet's text (" + Math.round(heard.score * 100) / 100.0 + ") kept");
+                text[0] = heard.text;
+                score[0] = heard.score;
+                rememberJa(JaCareAsrFix.fix(heard.text));
+                return true;
+            }
             android.util.Log.i("parakeet_ja", "two-language part: Whisper's Japanese row was dropped, not recognised by Parakeet");
             return false;
         }
@@ -3280,6 +3294,16 @@ public class Recognizer extends NeuralNetworkApi {
                 + (audioMs == 0 ? 0 : Math.round(ms * 100.0 / audioMs) / 100.0) + " p_score=" + Math.round(r.score * 100) / 100.0
                 + " taken=" + sure);
         if (ahead != null) logHeardAheadStability(ahead, d, r, sure);   //magi.413
+        //the noise reducer found no voice, and no frame of it is voiced: noise, for the Nepali model too. Its word alone is not
+        //enough: of 168 pieces of Nepali speech in noise (desk, FLEURS) it took 6 for no voice, and the Nepali model wrote 3 of
+        //them; all 6 have voiced frames. A whisper in a quiet place never comes here
+        if (r.noVoice && compareData != d && Voicing.periodicity(d.data, Recorder.SAMPLE_RATE_CANDIDATES[0]) < Voicing.VOICED) {
+            if (d.gen != generation.get()) return false;
+            android.util.Log.i("parakeet_ja", "first (two languages): no voice in the noise: not recognised");
+            dualParakeet = null;
+            notifyMultiResult(UNDEFINED_TEXT, d.languageCode, 0, UNDEFINED_TEXT, d.languageCode2, 0);
+            return true;
+        }
         //before the rules below: for Nepali the Japanese model writes nothing (a short word) or Japanese it is not very sure of
         if ((!sure || r.score < ParakeetNe.ASK_BELOW)
                 && nepaliFirstInDual(d, ParakeetNe.TAKE_FROM, PhraseSplit.askNepaliAtStart(sure, audioMs, letters(p)))) return true;
@@ -3455,7 +3479,8 @@ public class Recognizer extends NeuralNetworkApi {
             if (first || "ja".equals(bareLanguage(languageCode2))) {
                 String[] t = {first ? text1 : text2};
                 double[] sc = {first ? confidenceScore1 : confidenceScore2};
-                if (parakeetForJapaneseRow(t, sc)) {
+                String other = first ? text2 : text1;
+                if (parakeetForJapaneseRow(t, sc, other == null || UNDEFINED_TEXT.equals(other) || other.trim().isEmpty())) {
                     //magi.249: the text only. With both rows written the service picks the row by confidence
                     //(WalkieTalkieService.compareResultsConfidence): Parakeet's score, on another scale, decided the
                     //language, which is Whisper's to decide (magi.245's own rule)
