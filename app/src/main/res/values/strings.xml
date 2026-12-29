@@ -589,6 +589,8 @@
     <string name="preference_description_cap_part_join">A Japanese part cut at the length cap translates its earlier sentences now and keeps its last one for the next part</string>
     <string name="preference_title_cap_whole_now">A whole sentence at the length cap goes at once (trial)</string>
     <string name="preference_description_cap_whole_now">With the switch above: a last sentence said to its end is translated now and does not wait for the next part</string>
+    <string name="preference_title_mid_sentence_cut">Cut at a sentence end while still talking (trial)</string>
+    <string name="preference_description_mid_sentence_cut">Conversation mode, Japanese: long talk is heard every 3 seconds and cut where a sentence ends, so its translation starts before the speaker stops. Uses more of the processor</string>
     <string name="preference_title_speculate_asr">Listen ahead (trial)</string>
     <string name="preference_description_speculate_asr">After 0.3 s without voice, recognition starts without waiting for the end of speech (about 1 s sooner). It rests by itself during a long talk, when translations wait and with the screen off. Needs \"Japanese first\" above</string>
     <string name="preference_title_end_at_sentence">Start translating at the end of a sentence (trial)</string>

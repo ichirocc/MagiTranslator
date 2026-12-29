@@ -10,8 +10,6 @@
 
 /// quiet after speech before the part so far is heard ahead
 pub const HEAR_AHEAD_QUIET_MS: i64 = 300;
-/// quiet before a part heard ahead as a whole sentence is cut
-pub const SENTENCE_CUT_QUIET_MS: i64 = 800;
 /// the usual cut after the speaker stopped
 pub const END_PAUSE_MS: i64 = 1500;
 /// a part is heard mid-speech from this length on, and again every [`MID_STEP_MS`]
@@ -24,24 +22,18 @@ fn said_since_cut(last_speech: i64, last_cut: i64) -> bool {
     last_cut == 0 || last_speech > last_cut
 }
 
-/// Whether the part so far is heard now, ahead of its cut. `last_loud`: the last read over the room's level;
-/// `heard_for`: the quiet it was last heard for.
-pub fn hear_ahead(now: i64, last_speech: i64, last_cut: i64, last_loud: i64, heard_for: i64) -> bool {
-    let quiet_since = last_speech.max(last_loud);
+/// Whether the part so far is heard now, ahead of its cut. `heard_for`: the speech time it was last heard for.
+pub fn hear_ahead(now: i64, last_speech: i64, last_cut: i64, heard_for: i64) -> bool {
     last_speech != 0
         && said_since_cut(last_speech, last_cut)
-        && heard_for != quiet_since
-        && now - quiet_since >= HEAR_AHEAD_QUIET_MS
+        && heard_for != last_speech
+        && now - last_speech >= HEAR_AHEAD_QUIET_MS
         && now - last_speech <= END_PAUSE_MS
 }
 
-/// The part heard ahead at `ahead_at` is a whole sentence (`sentence_for`), it stayed quiet since, for long enough.
-pub fn cut_at_sentence(now: i64, ahead_at: i64, sentence_for: i64, last_speech: i64, last_loud: i64) -> bool {
-    ahead_at != 0
-        && sentence_for == ahead_at
-        && last_speech <= ahead_at
-        && last_loud <= ahead_at
-        && now - last_speech.max(last_loud) >= SENTENCE_CUT_QUIET_MS
+/// The part heard ahead at `ahead_at` is a whole sentence (`sentence_for`) and no speech came since.
+pub fn cut_at_sentence(ahead_at: i64, sentence_for: i64, last_speech: i64) -> bool {
+    ahead_at != 0 && sentence_for == ahead_at && last_speech <= ahead_at
 }
 
 /// Whether the part so far is heard mid-speech now: long enough, a step since the last time, and the last hearing
@@ -73,6 +65,36 @@ pub fn sentence_cut(tokens: &[(&str, u32)], frame_ms: i64) -> Option<SentenceCut
     Some(SentenceCut { tokens: i + 1, at_ms: (a + b + 1) * frame_ms / 2 })
 }
 
+/// Where the first `ends` sentences of `text` stop (in UTF-16 units, as Java counts), when `text` has `all` sentence
+/// ends as the pieces had: the text may have been put right after decoding (terms, names), its sentences not.
+pub fn text_prefix(text: &str, ends: usize, all: usize) -> Option<usize> {
+    let is_end = |c: char| matches!(c, '。' | '！' | '？' | '!' | '?');
+    // a run of marks (？！) is one end, as a piece holding two marks is
+    let (mut n, mut units, mut at, mut before) = (0, 0, None, false);
+    for c in text.chars() {
+        units += c.len_utf16();
+        let e = is_end(c);
+        if e && !before { n += 1; }
+        if e && n == ends { at = Some(units); }
+        before = e;
+    }
+    at.filter(|_| ends > 0 && n == all)
+}
+
+/// The number of sentence ends in the first `tokens` pieces and in all of them, counted as [`text_prefix`] does.
+pub fn sentence_ends(pieces: &[&str], tokens: usize) -> (usize, usize) {
+    let (mut n, mut first, mut before) = (0, 0, false);
+    for (i, p) in pieces.iter().enumerate() {
+        for c in p.chars().filter(|c| *c != '\u{2581}' && !c.is_whitespace()) {
+            let e = matches!(c, '。' | '！' | '？' | '!' | '?');
+            if e && !before { n += 1; }
+            before = e;
+        }
+        if i + 1 == tokens { first = n; }
+    }
+    (first, n)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -80,17 +102,15 @@ mod tests {
     #[test]
     fn hear_ahead_as_java() {
         // the cases of PhraseSplitTest
-        assert!(!hear_ahead(10_200, 10_000, 5_000, 0, 0) && hear_ahead(10_300, 10_000, 5_000, 0, 0));
-        assert!(!hear_ahead(10_400, 10_000, 5_000, 10_200, 0) && hear_ahead(10_500, 10_000, 5_000, 10_200, 0));
-        assert!(!hear_ahead(10_400, 10_000, 5_000, 0, 10_000) && hear_ahead(11_400, 11_000, 5_000, 0, 10_000));
-        assert!(!hear_ahead(10_400, 0, 0, 0, 0) && !hear_ahead(10_400, 4_000, 5_000, 0, 0) && !hear_ahead(12_000, 10_000, 5_000, 0, 0));
+        assert!(!hear_ahead(10_200, 10_000, 5_000, 0) && hear_ahead(10_300, 10_000, 5_000, 0));
+        assert!(!hear_ahead(10_400, 10_000, 5_000, 10_000) && hear_ahead(11_400, 11_000, 5_000, 10_000));
+        assert!(!hear_ahead(10_400, 0, 0, 0) && !hear_ahead(10_400, 4_000, 5_000, 0) && !hear_ahead(12_000, 10_000, 5_000, 0));
     }
 
     #[test]
     fn cut_at_sentence_as_java() {
-        assert!(cut_at_sentence(10_900, 10_300, 10_300, 10_000, 10_100) && !cut_at_sentence(10_800, 10_300, 10_300, 10_000, 10_100));
-        assert!(!cut_at_sentence(11_400, 10_300, 10_300, 10_500, 0) && !cut_at_sentence(11_300, 10_300, 10_300, 10_000, 10_400));
-        assert!(!cut_at_sentence(0, 0, 0, 0, 0) && !cut_at_sentence(11_000, 10_300, 9_000, 10_000, 0));
+        assert!(cut_at_sentence(10_300, 10_300, 10_000) && !cut_at_sentence(10_300, 10_300, 10_500));
+        assert!(!cut_at_sentence(0, 0, 0) && !cut_at_sentence(10_300, 9_000, 10_000));
     }
 
     #[test]
@@ -111,5 +131,18 @@ mod tests {
         assert_eq!(sentence_cut(&[], 80), None);
         let two = [("はい", 1), ("。", 3), ("そう", 6), ("です", 9), ("ね。", 12), ("では", 18), ("次", 21), ("に", 24)];
         assert_eq!(sentence_cut(&two, 80).map(|c| c.tokens), Some(5), "the last sentence end, also inside a piece");
+    }
+
+    #[test]
+    fn the_text_of_the_cut_part() {
+        let pieces = ["今日", "は", "晴れ", "です", "。", "明日", "は", "雨"];
+        assert_eq!(sentence_ends(&pieces, 5), (1, 1));
+        assert_eq!(text_prefix("今日は晴れです。明日は雨", 1, 1), Some(8));
+        assert_eq!(text_prefix("今日は快晴です。明日は雨", 1, 1), Some(8), "a term put right does not move the sentences");
+        assert_eq!(text_prefix("今日は晴れです明日は雨", 1, 1), None, "the text lost its sentence end: no cut");
+        assert_eq!(text_prefix("今日は。晴れです。明日は雨", 1, 1), None, "another number of sentences: no cut");
+        let two = ["はい", "。", "本当", "？", "！", "では", "次", "に", "行く"];
+        assert_eq!(sentence_ends(&two, 5), (2, 2));
+        assert_eq!(text_prefix("はい。本当？！では次に行く", 2, 2), Some(7));
     }
 }

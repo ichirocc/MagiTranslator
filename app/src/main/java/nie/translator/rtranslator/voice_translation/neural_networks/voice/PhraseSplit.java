@@ -524,6 +524,41 @@ public final class PhraseSplit {
         return aheadAt != 0 && sentenceFor == aheadAt && lastSpeech <= aheadAt;
     }
 
+    /** setting midSentenceCut (off by default): in conversation mode a Japanese part is heard while somebody goes on
+     *  talking, and cut between two sentences once the second has begun */
+    public static final String MID_SENTENCE_CUT_KEY = "midSentenceCut";
+    /** a part is heard mid-speech from this length on, and again every MID_STEP_MILLIS (native flow::cut has the same) */
+    static final int MID_MIN_PART_MILLIS = 4000, MID_STEP_MILLIS = 3000;
+
+    /**
+     * Whether the part so far is heard now, while the speaker goes on: long enough, a step since the last time, and
+     * the last such hearing has returned (they never queue up). Device magi.581 12-28 20:32 (9 minutes of long talk):
+     * the parts ran to the length cap, 12.0 s (median) before any of it was heard. Desk tests 12-29 (40 synthetic
+     * streams, 60 of public voices, about 30 s each, no pauses; error against the script): cut at the cap 12.1% / 9.9%,
+     * cut between two sentences 8.1% / 6.5%; the first word waits 6.2 / 7.3 s instead of 13.0 s
+     */
+    public static boolean hearMidSpeech(long now, long partStart, long lastMid, boolean busy) {
+        return !busy && partStart != 0 && now - partStart >= MID_MIN_PART_MILLIS && (lastMid < partStart || now - lastMid >= MID_STEP_MILLIS);
+    }
+
+    private static final long[] midTokens = new long[8];
+    private static int midTokenAt, midHeard, midCut, midUsed, midAgain;
+    private static long midAudioMillis, midMillis;
+
+    /** whether a part's token is that of a hearing mid-speech (and not of a part heard ahead after it went quiet) */
+    public static synchronized boolean isMidToken(long token) {
+        if (token != 0) for (long t : midTokens) if (t == token) return true;
+        return false;
+    }
+
+    /** counts of the hearings mid-speech, for the log (numbers only). what: 0 heard (its token, audio and time), 1 a cut
+     *  found, 2 its text used for the part, 3 the part heard again */
+    public static synchronized String countMid(int what, long token, long audioMillis, long millis) {
+        if (what == 0) { midHeard++; midAudioMillis += audioMillis; midMillis += millis; midTokens[midTokenAt++ % midTokens.length] = token; }
+        else if (what == 1) midCut++; else if (what == 2) midUsed++; else midAgain++;
+        return "heard mid-speech " + midHeard + " (" + midAudioMillis + " ms of audio in " + midMillis + " ms), cuts " + midCut + ", text used " + midUsed + ", heard again " + midAgain;
+    }
+
     /** counts of the parts heard ahead in conversation mode, for the log (numbers only) */
     private static int aheadHeard, aheadUsed, aheadDropped;
     /** what: 0 heard ahead, 1 its text used for the part, 2 heard again (voice came after it, or another part) */
