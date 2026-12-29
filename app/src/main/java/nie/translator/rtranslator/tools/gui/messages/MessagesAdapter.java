@@ -52,6 +52,7 @@ import nie.translator.rtranslator.tools.CustomLocale;
 import nie.translator.rtranslator.tools.gui.AppFontScale;
 import nie.translator.rtranslator.tools.gui.GuiTools;
 import nie.translator.rtranslator.tools.gui.LangBadge;
+import nie.translator.rtranslator.tools.gui.ReviewBox;
 import nie.translator.rtranslator.tools.gui.RowLook;
 import nie.translator.rtranslator.voice_translation.FullScreenTextActivity;
 
@@ -126,6 +127,8 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                 }
             };
             messageHolder.onLongPress = callback == null ? null : callback::onRowLongPress;
+            messageHolder.onReviewAgain = callback == null ? null : callback::onReviewAgain;
+            messageHolder.reviewTry = getReviewTry(message.getMessageID());
             messageHolder.bind(message, playingMessageID, playListener, historyFontScale);
         }
     }
@@ -183,6 +186,18 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         //notifyItemRangeChanged(0, getItemCount());
         notifyItemChanged(index);
     }
+
+    /** how trying again stands, by the row (setting reviewBox); in memory only */
+    private final java.util.Map<Long, ReviewBox.Try> reviewTries = new java.util.HashMap<>();
+
+    /** 「訳し直す」 of a row began, ended without a better translation, or could not run. */
+    public void setReviewTry(long messageID, ReviewBox.Try state) {
+        reviewTries.put(messageID, state);
+        int index = getMessageIndex(messageID);
+        if (index >= 0) notifyItemChanged(index);
+    }
+
+    public ReviewBox.Try getReviewTry(long messageID) { return reviewTries.getOrDefault(messageID, ReviewBox.Try.NONE); }
 
     /** another wording of a finished row, chosen by the user: shown, read aloud and opened in full screen from now on */
     public void replaceText(long messageID, String shown, String chosen) {
@@ -289,6 +304,16 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         protected GuiMessage message;
         @Nullable
         java.util.function.Consumer<GuiMessage> onLongPress;
+        @Nullable
+        java.util.function.Consumer<GuiMessage> onReviewAgain;
+        ReviewBox.Try reviewTry = ReviewBox.Try.NONE;
+        //setting reviewBox: the red box around a translation to be checked
+        private final View reviewFrame;
+        private final TextView reviewHead;
+        private final View reviewActions;
+        private final int errorColor;
+        private final int reviewInset;
+        private boolean boxed = false;
         protected TextView originalTextToBeTranslated;
         protected TextView text;
         private final float baseTextPx;
@@ -341,6 +366,9 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             badgeTarget = itemView.findViewById(R.id.badge_target);
             sourceName = itemView.findViewById(R.id.source_name);
             threadLine = itemView.findViewById(R.id.thread_line);
+            reviewFrame = itemView.findViewById(R.id.review_frame);
+            reviewHead = itemView.findViewById(R.id.review_head);
+            reviewActions = itemView.findViewById(R.id.review_actions);
             badgeSourceShape = shapeOf(badgeSource);
             badgeTargetShape = shapeOf(badgeTarget);
             Context c = itemView.getContext();
@@ -357,6 +385,8 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             neutralFill = GuiTools.getColor(c, R.attr.colorBackgroundStrong);
             neutralLine = GuiTools.getColor(c, R.attr.magiLineStrong);
             warnColor = GuiTools.getColor(c, R.attr.magiWarn);
+            errorColor = GuiTools.getColor(c, R.attr.colorError);
+            reviewInset = Math.round(12 * density);
 
             // Gesture Detector for sighted users
             GestureDetector gestureDetector = new GestureDetector(itemView.getContext(), new GestureDetector.SimpleOnGestureListener() {
@@ -562,10 +592,51 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             return a.get(java.util.Calendar.HOUR_OF_DAY) + ":" + String.format(java.util.Locale.ROOT, "%02d", a.get(java.util.Calendar.MINUTE));
         }
 
+        /** Setting reviewBox: the box around the translation, or everything as the layout has it. */
+        private void setBoxed(@Nullable nie.translator.rtranslator.jane.ReviewReason reason) {
+            boolean box = reason != null;
+            if (box != boxed) {
+                boxed = box;
+                int seen = box ? View.VISIBLE : View.GONE;
+                reviewFrame.setVisibility(seen);
+                reviewHead.setVisibility(seen);
+                reviewActions.setVisibility(seen);
+                text.setPaddingRelative(box ? reviewInset : 0, 0, box ? reviewInset : 0, 0);
+                androidx.constraintlayout.widget.ConstraintLayout.LayoutParams lp = (androidx.constraintlayout.widget.ConstraintLayout.LayoutParams) text.getLayoutParams();
+                lp.topToBottom = box ? R.id.review_head : R.id.original_text_to_be_translated;
+                text.setLayoutParams(lp);
+            }
+            if (!box) return;
+            reviewHead.setText(ReviewBox.title(reason));
+            final GuiMessage m = message;
+            final String source = m.getMessage().getTextToTranslate();
+            boolean canTry = onReviewAgain != null && m.isFinal() && m.getSourceLanguage() != null && m.getContentLanguage() != null
+                    && nie.translator.rtranslator.jane.Alternatives.offered(m.getSourceLanguage().getLanguage(), m.getContentLanguage().getLanguage(), source);
+            ReviewBox.actions(reviewActions, reviewTry, canTry, () -> { if (onReviewAgain != null) onReviewAgain.accept(m); },
+                    () -> startFullScreenTextActivity(itemView.getContext(), source, m.getSourceLanguage()));
+        }
+
+        /** what to look at in this row; null: not marked, or the setting is off */
+        @Nullable
+        private nie.translator.rtranslator.jane.ReviewReason reviewOf(String source, String text, RowLook look) {
+            if (!look.extras || look.translatingLabel || source == null || source.isEmpty() || !nie.translator.rtranslator.jane.ReviewMarks.isMarked(text)) return null;
+            if (!androidx.preference.PreferenceManager.getDefaultSharedPreferences(itemView.getContext()).getBoolean(nie.translator.rtranslator.jane.ReviewReason.KEY, false)) return null;
+            return nie.translator.rtranslator.jane.ReviewReason.marked(message.getSourceLanguage() == null ? null : message.getSourceLanguage().getLanguage(),
+                    message.getContentLanguage() == null ? null : message.getContentLanguage().getLanguage(), source, text);
+        }
+
         private void setText(String originalTextToBeTranslated, String text, RowLook look){
+            nie.translator.rtranslator.jane.ReviewReason review = reviewOf(originalTextToBeTranslated, text, look);
+            setBoxed(review);
             if(originalTextToBeTranslated != null && !originalTextToBeTranslated.isEmpty()){
                 //grey text is not marked: a mark behind ink3 would fall below the AA contrast
-                this.originalTextToBeTranslated.setText(look.marks ? marked(this.originalTextToBeTranslated.getContext(), originalTextToBeTranslated) : originalTextToBeTranslated);
+                CharSequence said = look.marks ? marked(this.originalTextToBeTranslated.getContext(), originalTextToBeTranslated) : originalTextToBeTranslated;
+                if (review != null && review.source != null) {
+                    SpannableStringBuilder s = new SpannableStringBuilder(said);
+                    ReviewBox.mark(s, review.source, errorColor);
+                    said = s;
+                }
+                this.originalTextToBeTranslated.setText(said);
                 this.originalTextToBeTranslated.setVisibility(View.VISIBLE);   //a recycled row may have hidden it
             }else{
                 this.originalTextToBeTranslated.setVisibility(View.GONE);
@@ -576,6 +647,7 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                 return;
             }
             SpannableStringBuilder shown = new SpannableStringBuilder(text == null ? "" : text);
+            if (review != null) ReviewBox.mark(shown, review.target, errorColor);
             if (look.extras) {
                 //display only: the numbers of the original next to those of the translation (9時 -> 9), not spoken
                 String numbers = nie.translator.rtranslator.tools.gui.NumberEcho.line(originalTextToBeTranslated, text);
@@ -583,7 +655,7 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                 if (nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrDoubt.isMarked(originalTextToBeTranslated)) {
                     appendSmall(shown, this.text.getContext().getString(R.string.heard_needs_review), warnColor);   //display only (setting asrDoubt)
                 }
-                if (nie.translator.rtranslator.jane.ReviewMarks.isMarked(text)) {
+                if (review == null && nie.translator.rtranslator.jane.ReviewMarks.isMarked(text)) {
                     //display only: the message text itself (TTS, copy, history) stays unchanged
                     appendSmall(shown, this.text.getContext().getString(R.string.translation_needs_review), warnColor);
                 }
@@ -636,7 +708,7 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         }
     }
 
-    private static void startFullScreenTextActivity(Context context, String text, CustomLocale language) {
+    public static void startFullScreenTextActivity(Context context, String text, CustomLocale language) {
         Intent intent = new Intent(context, FullScreenTextActivity.class);
         intent.putExtra(FullScreenTextActivity.EXTRA_TEXT, text);
         intent.putExtra(FullScreenTextActivity.EXTRA_LANGUAGE, language);
@@ -648,5 +720,7 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         void onTTSButtonClick(GuiMessage message, boolean play);
         /** a long press on a finished row (代案: other wordings of its translation) */
         default void onRowLongPress(GuiMessage message) {}
+        /** 「訳し直す」 in the red box of a row to be checked (setting reviewBox) */
+        default void onReviewAgain(GuiMessage message) {}
     }
 }

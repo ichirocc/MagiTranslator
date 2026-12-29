@@ -102,6 +102,18 @@ public class TranslationFragment extends Fragment {
     //magi.441: the camera translation (PhotoReader)
     private final androidx.activity.result.ActivityResultLauncher<android.net.Uri> takePhoto =
             registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.TakePicture(), this::onPhotoTaken);
+    /** setting photoGuide: the app's own camera, which says how to hold the phone (PhotoGuideActivity) */
+    private final androidx.activity.result.ActivityResultLauncher<android.content.Intent> guidedPhoto =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() == PhotoGuideActivity.RESULT_PHONE_CAMERA) launchCamera(true);
+                else onPhotoTaken(result.getResultCode() == android.app.Activity.RESULT_OK);
+            });
+    /** an app that declares the camera permission needs it for the phone's camera app too, else Android refuses to open that */
+    private final androidx.activity.result.ActivityResultLauncher<String> askCamera =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.RequestPermission(), granted -> {
+                if (granted) launchCamera(false);
+                else if (getContext() != null) Toast.makeText(getContext(), R.string.camera_permission_needed, Toast.LENGTH_LONG).show();
+            });
     /** magi.443: a saved picture instead of the camera (the system's photo picker: no permission) */
     private final androidx.activity.result.ActivityResultLauncher<androidx.activity.result.PickVisualMediaRequest> pickPicture =
             registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia(), this::onPicturePicked);
@@ -138,6 +150,15 @@ public class TranslationFragment extends Fragment {
     /** printed lines that keep their words though they should have a translation: framed */
     private java.util.List<PhotoMarks.Row> overlayStays = new ArrayList<>();
     private MaterialButton photoOverlayButton;
+    //setting recordCards: the record table of the photo as cards (PhotoCards), and the screen that shows them
+    @Nullable
+    private java.util.List<PhotoCards.Card> cards = null;
+    @Nullable
+    private PhotoCardsDialog cardsDialog = null;
+    /** the photo whose cards have opened by themselves: once is enough */
+    @Nullable
+    private PhotoReader.Photo cardsOpened = null;
+    private MaterialButton photoCardsButton;
     /** 代案: the button, and what it asks about: the shown translation, its source and the pair it was made in */
     private MaterialButton alternativesButton;
     /** 逆翻訳: the button, the line under the translation, and the translation that line is about ("": none) */
@@ -195,7 +216,9 @@ public class TranslationFragment extends Fragment {
         view.findViewById(R.id.cameraButton).setOnClickListener(v -> showCameraChoice());
         photoFixButton = view.findViewById(R.id.photoFixButton);
         photoOverlayButton = view.findViewById(R.id.photoOverlayButton);
-        photoOverlayButton.setOnClickListener(v -> openOverlay());
+        photoOverlayButton.setOnClickListener(v -> { if (cardsOn()) openCards(true); else openOverlay(); });
+        photoCardsButton = view.findViewById(R.id.photoCardsButton);
+        photoCardsButton.setOnClickListener(v -> openCards(false));
         photoFixButton.setOnClickListener(v -> showPhotoFixes());
         alternativesButton = view.findViewById(R.id.alternativesButton);
         alternativesButton.setOnClickListener(v -> showAlternatives());
@@ -244,6 +267,8 @@ public class TranslationFragment extends Fragment {
                 if (!isAdded()) return;   //magi.214: posted before onStop removed this listener, run after (getString threw)
                 outputText.setText(isFinal ? withReviewMark(translatedText) : translatedText);
                 if (isFinal) rememberTranslation(textToTranslate, translatedText);
+                if (isFinal && isPhotoText() && inputLanguage != null && outputLanguage != null)
+                    nie.translator.rtranslator.tools.TalkHistory.photo(activity, inputLanguage.getCode(), outputLanguage.getCode(), textToTranslate, translatedText);
                 if (isFinal) offerAlternatives(textToTranslate, translatedText, inputLanguage, outputLanguage);
                 if(isFinal){
                     //eventually we show result type text
@@ -775,12 +800,32 @@ public class TranslationFragment extends Fragment {
                     onPicturePicked(copied);
                     break;
                 default:
-                    takePhoto.launch(PhotoReader.expect(activity));
+                    launchCamera(false);
             }
         } catch (android.content.ActivityNotFoundException | SecurityException e) {
             Log.w("photo", "picture source not opened: " + e.getClass().getSimpleName());
             PhotoReader.discard(activity);
-            Toast.makeText(activity, source == FROM_CAMERA ? R.string.camera_not_available : R.string.camera_picker_not_available, Toast.LENGTH_LONG).show();
+            Toast.makeText(activity, R.string.camera_picker_not_available, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** The app's own camera with setting photoGuide, else (or with {@code phone}) the phone's camera app. */
+    private void launchCamera(boolean phone) {
+        Context c = getContext();
+        if (c == null) return;
+        if (androidx.core.content.ContextCompat.checkSelfPermission(c, android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            askCamera.launch(android.Manifest.permission.CAMERA);
+            return;
+        }
+        try {
+            android.net.Uri photo = PhotoReader.expect(c);
+            if (!phone && androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(PhotoGuide.KEY, false))
+                guidedPhoto.launch(new android.content.Intent(c, PhotoGuideActivity.class));
+            else takePhoto.launch(photo);
+        } catch (android.content.ActivityNotFoundException | SecurityException e) {
+            Log.w("photo", "camera not opened: " + e.getClass().getSimpleName());
+            PhotoReader.discard(c);
+            Toast.makeText(c, R.string.camera_not_available, Toast.LENGTH_LONG).show();
         }
     }
 
@@ -973,6 +1018,7 @@ public class TranslationFragment extends Fragment {
             if (!complete) Toast.makeText(activity, asked ? R.string.photo_fix_partial : R.string.photo_fix_only_doubtful, Toast.LENGTH_SHORT).show();
             fixOffers = offers;
             photoFixButton.setText(getString(R.string.photo_fix_offers, offers.size()));
+            if (cardsDialog != null) cardsDialog.misreadChanged();
             photoFixButton.setEnabled(true);
         });
     }
@@ -1006,6 +1052,7 @@ public class TranslationFragment extends Fragment {
     @Override
     public void onDestroyView() {
         dropPhotoFixes();
+        if (cardsDialog != null) cardsDialog.dismiss();
         super.onDestroyView();
     }
 
@@ -1031,19 +1078,88 @@ public class TranslationFragment extends Fragment {
     private void offerOverlay(String translated) {
         final PhotoReader.Photo photo = photoShown;
         if (photo == null || photo.jpeg == null || photo.rows.isEmpty() || global == null || global.getTranslator() == null) return;
-        if (!androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(PhotoOverlay.KEY, true)) return;
+        final boolean onPhoto = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(PhotoOverlay.KEY, true);
+        if (!onPhoto && !cardsOn()) return;
         final nie.translator.rtranslator.voice_translation.neural_networks.translation.Translator.LineResults lines = global.getTranslator().lastLines();
         if (lines == null || !lines.text.equals(translated) || !translated.contentEquals(inputText.getText())) return;
         dropOverlay();
+        placeLines(photo, lines);
+        photoOverlayButton.setEnabled(true);
+        photoOverlayButton.setVisibility(overlayPlaces.isEmpty() || !onPhoto ? View.GONE : View.VISIBLE);
+        if (cards == null) return;
+        photoCardsButton.setVisibility(View.VISIBLE);
+        if (cardsOpened == photo || !getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return;
+        cardsOpened = photo;
+        openCards(false);
+    }
+
+    /** Where the lines of the translation go on the photo, and the cards of its table (null: none that is certain). */
+    private void placeLines(PhotoReader.Photo photo, nie.translator.rtranslator.voice_translation.neural_networks.translation.Translator.LineResults lines) {
+        overlayNumber++;   //one being drawn is of the lines before
+        overlay = null;
+        cards = null;
         try {
             java.util.List<PhotoMarks.Row> stay = new ArrayList<>();
-            overlayPlaces = PhotoOverlay.place(PhotoOverlay.pieces(photo.rows), lines.parts, lines.results, stay);
+            java.util.List<PhotoOverlay.Piece> pieces = PhotoOverlay.pieces(photo.rows);
+            overlayPlaces = PhotoOverlay.place(pieces, lines.parts, lines.results, stay);
             overlayStays = stay;
+            if (!cardsOn()) return;
+            cards = PhotoCards.of(pieces, photo.cells, lines.parts, lines.results, photo.width, photo.height);
+            Log.i("photo_overlay", "cards=" + (cards == null ? "none" : String.valueOf(cards.size())));
         } catch (RuntimeException e) {
             Log.w("photo_overlay", "no places: " + e.getClass().getSimpleName());
         }
-        photoOverlayButton.setEnabled(true);
-        photoOverlayButton.setVisibility(overlayPlaces.isEmpty() ? View.GONE : View.VISIBLE);
+    }
+
+    private boolean cardsOn() {
+        return global != null && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(PhotoCards.KEY, false);
+    }
+
+    /** The cards of the photo's table over the whole screen, or the photo with its translation ({@code photoFirst}, or no cards). */
+    private void openCards(boolean photoFirst) {
+        final PhotoReader.Photo photo = photoShown;
+        if (photo == null || photo.jpeg == null || activity == null || !isAdded() || global.getTranslator() == null || cardsDialog != null) return;
+        final CustomLocale from = global.getFirstTextLanguage(true), to = global.getSecondTextLanguage(true);
+        cardsDialog = new PhotoCardsDialog(activity, global, photo.jpeg, from, to, new PhotoCardsDialog.Host() {
+            @Override
+            public java.util.List<PhotoCards.Card> cards() {
+                return cards;
+            }
+
+            @Override
+            public void overlay(java.util.function.Consumer<android.graphics.Bitmap> then) {
+                if (overlay != null || photoShown != photo) then.accept(overlay);
+                else drawOverlay(photo, then);
+            }
+
+            @Override
+            public boolean replace(int part, String shown, String translation) {
+                nie.translator.rtranslator.voice_translation.neural_networks.translation.Translator tr = global.getTranslator();
+                nie.translator.rtranslator.voice_translation.neural_networks.translation.Translator.LineResults lines = tr == null ? null : tr.lastLines();
+                if (lines == null || photoShown != photo || !isAdded() || getView() == null || part < 0 || part >= lines.results.length
+                        || !shown.isEmpty() && !shown.equals(lines.results[part] == null ? "" : lines.results[part].trim())) return false;   //"": it had none
+                String all = tr.replaceLine(lines, part, translation);
+                if (all == null) return false;
+                outputText.setText(withReviewMark(all));
+                rememberTranslation(lines.text, all);
+                placeLines(photo, tr.lastLines());
+                return true;
+            }
+
+            @Override
+            public int misread() {
+                return fixOffers.size();
+            }
+
+            @Override
+            public void act(PhotoCardsDialog.Act act) {
+                if (!isAdded() || getView() == null) return;
+                if (act == PhotoCardsDialog.Act.PHOTO) showCameraChoice();
+                else if (act == PhotoCardsDialog.Act.MISREAD) showPhotoFixes();
+            }
+        });
+        cardsDialog.setOnDismissListener(d -> cardsDialog = null);
+        cardsDialog.open(photoFirst || cards == null);
     }
 
     /** The button: the lines drawn where their words were, off the main thread, then shown; drawn once for a translation. */
@@ -1055,6 +1171,15 @@ public class TranslationFragment extends Fragment {
         }
         if (photo == null || photo.jpeg == null || overlayPlaces.isEmpty()) return;
         photoOverlayButton.setEnabled(false);   //until it is drawn
+        drawOverlay(photo, result -> {
+            photoOverlayButton.setEnabled(true);
+            if (result == null) Toast.makeText(activity, R.string.photo_overlay_failed, Toast.LENGTH_SHORT).show();
+            else if (getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) showOverlay();
+        });
+    }
+
+    /** Off the main thread; {@code then} is told on it, with null when it could not be drawn, and not at all when the lines have changed since. */
+    private void drawOverlay(final PhotoReader.Photo photo, final java.util.function.Consumer<android.graphics.Bitmap> then) {
         final java.util.List<PhotoOverlay.Placed> places = overlayPlaces;
         final java.util.List<PhotoMarks.Row> stays = overlayStays;
         final int number = overlayNumber;
@@ -1082,13 +1207,8 @@ public class TranslationFragment extends Fragment {
             final android.graphics.Bitmap result = drawn;
             new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
                 if (number != overlayNumber || !isAdded() || getView() == null || photoShown != photo) return;
-                photoOverlayButton.setEnabled(true);
-                if (result == null) {
-                    Toast.makeText(activity, R.string.photo_overlay_failed, Toast.LENGTH_SHORT).show();
-                    return;
-                }
                 overlay = result;   //not recycled: a screen may still show the one before
-                if (getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) showOverlay();
+                then.accept(result);
             });
         }, "photo_overlay").start();
     }
@@ -1096,6 +1216,9 @@ public class TranslationFragment extends Fragment {
     private void dropOverlay() {
         overlayNumber++;
         if (photoOverlayButton != null) photoOverlayButton.setVisibility(View.GONE);
+        if (photoCardsButton != null) photoCardsButton.setVisibility(View.GONE);
+        if (cardsDialog != null) cardsDialog.dismiss();
+        cards = null;
         overlay = null;
         overlayPlaces = new ArrayList<>();
         overlayStays = new ArrayList<>();

@@ -39,7 +39,7 @@ fn main() {
         let (ms, after) = (t.elapsed().as_millis(), end.elapsed().as_millis());
         let name = f.rsplit('/').next().unwrap_or(f);
         let what = match heard {
-            Heard::Raw => { write_wav(&format!("{}/{name}", a[3]), &x); "raw" }
+            Heard::Raw | Heard::Late => { write_wav(&format!("{}/{name}", a[3]), &x); "raw" }
             Heard::Mixed(y) => { write_wav(&format!("{}/{name}", a[3]), &y); "mixed" }
             Heard::NoVoice => "no voice",
         };

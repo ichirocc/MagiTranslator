@@ -1,7 +1,7 @@
 //! What each model holds in memory (all of it, and the anonymous part) and how long it takes to come back after it was
 //! released: with its file still in the page cache, and read from the storage again (Linux as root: drop_caches).
-//! `model_memory <plamo.gguf> <parakeet dir> <whisper .onnx>...`
-use rtranslator_native::{onnx::Session, parakeet::Parakeet, plamo::engine::Engine};
+//! `model_memory <plamo.gguf> <parakeet dir> <whisper .onnx>...`, or `model_memory --one <parakeet or VietASR dir>...` for each alone
+use rtranslator_native::{onnx::Session, parakeet::Parakeet, plamo::engine::Engine, zipformer::Zipformer};
 use std::time::Instant;
 
 fn mb(key: &str) -> usize {
@@ -21,6 +21,36 @@ fn sound(secs: usize) -> Vec<f32> {
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let pcm = sound(3);
+    if a[1] == "--one" {
+        for dir in &a[2..] {
+            println!("-- {dir}");
+            for round in ["first", "again", "from the storage"] {
+                if round == "from the storage" && std::fs::write("/proc/sys/vm/drop_caches", "1").is_err() { break; }
+                let t = Instant::now();
+                let run: Box<dyn Fn()> = if std::path::Path::new(dir).join("vocab.txt").exists() {
+                    let p = Parakeet::load(dir).unwrap();
+                    let s = pcm.clone();
+                    Box::new(move || { p.transcribe(&s, None).unwrap(); })
+                } else {
+                    let z = Zipformer::load(dir, "VietASR_", 0.0).unwrap();
+                    let s = pcm.clone();
+                    Box::new(move || { z.transcribe(&s).unwrap(); })
+                };
+                line(&format!("loaded, {round}"), t);
+                let t = Instant::now();
+                run();
+                line("  3 s of sound", t);
+                let t = Instant::now();
+                drop(run);
+                rtranslator_native::MEMORY.trim();
+                line("released", t);
+                let t = Instant::now();
+                rtranslator_native::keep_alloc::purge();
+                line("asked back from the allocator", t);
+            }
+        }
+        return;
+    }
     line("start", Instant::now());
     let t = Instant::now();
     let mut plamo = Engine::open(&a[1], 4, 1024).unwrap();
@@ -52,5 +82,8 @@ fn main() {
         drop(w);
         rtranslator_native::MEMORY.trim();
         line("Whisper released", t);
+        let t = Instant::now();
+        rtranslator_native::keep_alloc::purge();
+        line("asked back from the allocator", t);
     }
 }

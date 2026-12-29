@@ -25,7 +25,7 @@ import nie.translator.rtranslator.tools.NoiseGuard;
  * speaks ({@link #feed}); when a phone is too slow for it, or memory is short, the sound goes on as it came.
  * Measured in ColabMagi (asr/denoise.py).
  * Setting noiseGuard (trial, off): the work goes before the app's other threads, and other work rests before it is given up
- * ({@link NoiseGuard}).
+ * ({@link NoiseGuard}); the end of a recording does not wait for the piece being worked on.
  */
 public final class NoiseReducer {
     private static final String TAG = "noise_reducer";
@@ -111,7 +111,8 @@ public final class NoiseReducer {
     static float[] heard(Context c, @NonNull float[] pcm) {
         if (!enabled(c) || !ensureLoaded(c)) return pcm;
         long t0 = SystemClock.elapsedRealtime();
-        float[] y = first(guarded(c), () -> nativeHeard(handle, pcm));
+        boolean guard = guarded(c);
+        float[] y = first(guard, () -> nativeHeard(handle, pcm, guard));
         if (y == null) return pcm;
         Log.i(TAG, pcm.length / 16 + " ms of audio, " + (y.length == 0 ? "no voice" : "noise reduced") + ", "
                 + (SystemClock.elapsedRealtime() - t0) + " ms after its end, pace " + nativePace(handle));
@@ -143,7 +144,7 @@ public final class NoiseReducer {
 
     private static native long nativeLoad(byte[] file);
     private static native boolean nativeFeed(long handle, float[] pcm);
-    private static native float[] nativeHeard(long handle, float[] pcm);
+    private static native float[] nativeHeard(long handle, float[] pcm, boolean hurry);
     private static native float nativePace(long handle);
     private static native void nativeFree(long handle);
 }

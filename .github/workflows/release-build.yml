@@ -100,6 +100,7 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/jane/HintWordsTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/NumberRepairTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/SafetyCheckTest.java \
+            app/src/test/java/nie/translator/rtranslator/jane/ReviewReasonTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/SameMeaningTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/NePiecesTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/JaBelowZeroTest.java \
@@ -140,6 +141,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.SameMeaningTest   # right translations the check stopped (magi.508)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.NePiecesTest   # two of a medicine is not two days (magi.506)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.SafetyCheckTest   # the unit of a number, a lost "do not" (safetyCheck)
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.ReviewReasonTest   # what to look at in a translation to be checked, and where it stands
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.NumberRepairTest   # a number's zeros put back as said (magi.421, numberRepair)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.JaBelowZeroTest   # 氷点下 as minus, a minus said in Nepali, busy without examples (magi.422)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.CtcDigitFillTest   # a number the TDT left out put back from CTC (magi.423, ctcDigitFill)
@@ -237,7 +239,10 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoParts.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoOrder.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoRules.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoGuide.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoGrid.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoCards.java \
+            app/src/main/java/nie/translator/rtranslator/jane/ReviewMarks.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoFit.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoPaint.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoStrip.java \
@@ -252,9 +257,11 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoMarksTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoOrderTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoGridTest.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoCardsTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoFitTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoPaintTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoStripTest.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoGuideTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoShapesTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoTilesTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoOverlayTest.java \
@@ -359,9 +366,11 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoMarksTest   # handwriting: crossed out, corrected, slanted, columns (magi.445)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoOrderTest   # a photo read in order: tables row by row, a side panel apart, vertical tiers
           java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoGridTest   # a ruled table cell by cell: askew, broken lines, the pattern of a screen
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoCardsTest   # a record table as cards: no time or name in the wrong card
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoFitTest   # a translation put in the place of the words on a photo: kept, smaller, wrapped, cut
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoPaintTest   # the words on a photo covered with their background, ruled lines kept
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoStripTest   # a tilted line covered along its slant, the lines beside it kept
+          java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoGuideTest   # what is said before a photo is taken: tilted, cut, stripes; the automatic shutter
           java -cp /tmp/jtng nie.translator.rtranslator.tools.gui.FontScaleTest   # text size setting
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.tools.gui.ZoomPlaceTest   # the photo enlarged with two fingers
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.StartRouteTest   # magi.417: launch vs return, what Back does, when the listening service may start, microphone permission
@@ -432,6 +441,10 @@ jobs:
           java -cp /tmp/jtmp nie.translator.rtranslator.tools.MemoryPlanTest   # which speech models a conversation keeps, and an update is no lack of memory (modelSwap)
           javac -encoding UTF-8 -d /tmp/jtso app/src/main/java/nie/translator/rtranslator/tools/HeardPart.java app/src/main/java/nie/translator/rtranslator/tools/WaitingParts.java app/src/main/java/nie/translator/rtranslator/tools/ScreenOffStore.java app/src/test/java/nie/translator/rtranslator/tools/ScreenOffStoreTest.java
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtso nie.translator.rtranslator.tools.ScreenOffStoreTest   # speech and text kept while the screen is off
+          javac -encoding UTF-8 -cp /tmp/jtso -d /tmp/jtso app/src/main/java/nie/translator/rtranslator/tools/TalkHistoryStore.java app/src/test/java/nie/translator/rtranslator/tools/TalkHistoryStoreTest.java
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtso nie.translator.rtranslator.tools.TalkHistoryStoreTest   # the kept history of the conversations (talkStage)
+          javac -encoding UTF-8 -d /tmp/jtts app/src/main/java/nie/translator/rtranslator/voice_translation/_walkie_talkie_mode/_walkie_talkie/FlatPhone.java app/src/main/java/nie/translator/rtranslator/voice_translation/_walkie_talkie_mode/_walkie_talkie/TalkWords.java app/src/test/java/nie/translator/rtranslator/voice_translation/_walkie_talkie_mode/_walkie_talkie/TalkStageTest.java
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtts nie.translator.rtranslator.voice_translation._walkie_talkie_mode._walkie_talkie.TalkStageTest   # the phone laid flat, which rows are shown, numbers and health words (talkStage)
           mkdir -p /tmp/jtap && javac -encoding UTF-8 -d /tmp/jtap app/src/main/java/nie/translator/rtranslator/tools/ApkPatch.java app/src/test/java/nie/translator/rtranslator/tools/ApkPatchTest.java
           java -cp /tmp/jtap nie.translator.rtranslator.tools.ApkPatchTest   # a new version built from the installed one and a patch
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtbc nie.translator.rtranslator.tools.BusyClockTest   # magi.379: busy seconds from the last recognition / translation that ended

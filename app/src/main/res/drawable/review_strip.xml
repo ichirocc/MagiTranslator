@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the head of review_frame, inside its line -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetLeft="2dp"
+    android:insetTop="2dp"
+    android:insetRight="2dp">
+    <shape android:shape="rectangle">
+        <solid android:color="?attr/magiErrorSoft" />
+        <corners android:topLeftRadius="10dp" android:topRightRadius="10dp" />
+    </shape>
+</inset>

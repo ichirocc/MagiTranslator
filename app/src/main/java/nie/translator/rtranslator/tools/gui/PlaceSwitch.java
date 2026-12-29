@@ -50,7 +50,7 @@ public final class PlaceSwitch {
                     activity.openText();
                     return;
                 }
-                Sheets.choices(activity, activity.getString(R.string.place_text_confirm_title), activity.getString(R.string.place_text_confirm_note),
+                Sheets.choices(activity, activity.getString(R.string.place_text_confirm_title), nie.translator.rtranslator.tools.TalkHistory.keptNote(activity, R.string.place_text_confirm_note),
                         new CharSequence[]{activity.getString(R.string.place_text_confirm_open), activity.getString(R.string.place_text_confirm_stay)},
                         null, null, -1, true, index -> {
                             if (index == 0 && !activity.isFinishing()) activity.openText();
