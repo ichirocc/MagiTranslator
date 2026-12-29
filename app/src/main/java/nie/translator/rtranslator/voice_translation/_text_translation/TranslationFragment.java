@@ -1183,6 +1183,8 @@ public class TranslationFragment extends Fragment {
         final java.util.List<PhotoOverlay.Placed> places = overlayPlaces;
         final java.util.List<PhotoMarks.Row> stays = overlayStays;
         final int number = overlayNumber;
+        final String cutNote = global != null && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(PhotoList.KEY, false)
+                ? getString(R.string.photo_list_cut_by_edge) : null;
         final android.graphics.Typeface font = outputText.getTypeface() != null ? outputText.getTypeface() : android.graphics.Typeface.DEFAULT;
         new Thread(() -> {
             android.graphics.Bitmap drawn = null;
@@ -1197,7 +1199,7 @@ public class TranslationFragment extends Fragment {
                     }
                     for (PhotoMarks.Row r : stays)
                         spots.add(new PhotoDraw.Spot(new android.graphics.RectF(r.line.left, r.line.top, r.line.right, r.line.bottom), r.corners, PhotoOverlay.height(r), null, -1));
-                    drawn = PhotoDraw.draw(picture, spots, font);
+                    drawn = PhotoDraw.draw(picture, spots, font, cutNote);
                     picture.recycle();
                 }
             } catch (RuntimeException | OutOfMemoryError e) {

@@ -601,6 +601,9 @@
     <string name="preference_description_photo_order">Camera translation: tables row by row, a list beside a screen on its own, vertical writing tier by tier from the right. Any other photo keeps the order it was read in</string>
     <string name="preference_title_photo_grid">Read a photo\'s table by its lines (trial)</string>
     <string name="preference_description_photo_grid">Camera translation: the ruled lines of a table say where a cell ends, so words of two cells are not joined into one sentence. A photo without such lines is read as before</string>
+    <string name="preference_title_photo_list">List translations that do not fit under the photo (trial)</string>
+    <string name="preference_description_photo_list">Camera translation: a translation that does not fit in its place gets a number and is written in full under the photo. A sentence cut by the edge of the photo gets a note. Works when \"Draw the translation onto the photo\" is on</string>
+    <string name="photo_list_cut_by_edge">(The edge of the photo cuts this sentence. Its meaning may differ)</string>
     <string name="preference_title_ctc_digit_fill">Put back a number missed, from CTC (trial)</string>
     <string name="preference_description_ctc_digit_fill">With the dropped-sentence check on: when only the second decoding heard one number more and all else is the same, that number is put in</string>
     <string name="preference_title_parakeet_sound_terms">Put care terms right by their sound</string>

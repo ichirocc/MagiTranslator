@@ -49,6 +49,7 @@ public final class FlagDefaults {
             "myWordsSound",   //its words put right by their reading, on by default since magi.522
             "photoOrder",   //the order a photo is read in, on by default since magi.474
             "photoGrid",   //trial, off by default: a photo's ruled table cell by cell
+            "photoList",   //trial, off by default: translations without room on the photo, numbered under it
             "recordCards",   //trial, off by default: a photo's record table as cards
             "reviewBox",   //trial, off by default: a translation to be checked in a red box, in the conversation
             "talkStage",   //trial, off by default: the new conversation screen, 対面 and the kept history
