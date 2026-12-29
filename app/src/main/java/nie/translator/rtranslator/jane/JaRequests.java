@@ -124,6 +124,7 @@ final class JaRequests {
         if (t.contains("十分ずつ")) t = JUPPUN_EACH.matcher(t).replaceAll("10分");
         if (t.contains("まで")) t = ONE_EACH.matcher(t).replaceAll("$1回に$2$3だけ使います");
         if (t.contains("だけで、")) t = ONLY_HERE.matcher(t).replaceAll("だけです。");
+        if (t.contains("エアコンを")) t = AIRCON.matcher(t).replaceAll(m -> "エアコンの温度を" + ("一1１".indexOf(m.group(1)) >= 0 ? 1 : "二2２".indexOf(m.group(1)) >= 0 ? 2 : 3) + "度" + m.group(2));
         if (t.contains("ないと")) t = NEXT_DOSE.matcher(t).replaceAll("$1あけてから次を飲みます");
         if (t.contains("酸素")) t = OXYGEN_NOW.matcher(OXYGEN_SET.matcher(t).replaceAll("酸素の流量は毎分$1リットルにしてください")).replaceAll("酸素の流量は毎分$1リットルです");
         return t.contains("早く") || t.contains("気を") ? WARNING.matcher(t).replaceAll("なかったら") : t;
@@ -147,6 +148,8 @@ final class JaRequests {
     private static final Pattern ONE_EACH = Patterns.of("([一1１])回(?:に)?([一1１])(個|錠|枚|包|本)まで(?:です|になります)");
     // 目薬は右目だけで、左目にはささないでください came out reversed (not the right eye, the left); 右目だけです。 is read right
     // Not 一人だけで、トイレには行かないでください, 片手だけで、持ち上げないでください, where だけで is how it is done
+    // エアコンを一度上げました: "turned it up once"; エアコンの温度を1度上げました is one degree
+    private static final Pattern AIRCON = Patterns.of("エアコンを([一二三1-3１-３])度(上げ|下げ)");
     // 痛み止めは6時間あけないと次を飲めません came out garbled ("not resting 6 hours"); 6時間あけてから次を飲みます is read right
     private static final Pattern NEXT_DOSE = Patterns.of("([0-9０-９一二三四五六七八九十]+時間)(?:を)?(?:あけ|空け|たた|経た)ないと、?次(?:を|は|の(?:薬|分)(?:を|は)?)?飲め(?:ません|ないです)");
     private static final Pattern ONLY_HERE = Patterns.of("(?<!(?:人|ひとり|自分|職員|スタッフ|家族|手|力|勘|見た目|言葉|それ|これ))だけで、(?=[^。]{1,12}(?:は|に)[^。]{0,16}(?:ないでください|ないで下さい|ません))");
@@ -163,12 +166,16 @@ final class JaRequests {
             + "|うがい(?:は|が)(?:でき|し)ませんでした|(?:入浴|お風呂|食事|水分|運動|散歩|外出)(?:は|を)控えるように言われ"
             + "|(?:財布|お金|物|眼鏡|メガネ|通帳|指輪|服)を盗まれたと言っ"
             // 寝る前の薬は、もう飲みました: "I took it", and the one in care may be given it again
-            + "|(?:朝|昼|夜|夕方?|寝る前|食前|食後|朝食後|昼食後|夕食後)のお?薬は、?(?:もう|すでに)?飲(?:みました|んでいます|んだ)"
+            + "|(?:朝|昼|夜|夕方?|寝る前|食前|食後|朝食後|昼食後|夕食後)のお?薬は、?(?:もう|すでに)?飲(?:みました|んでいます|んだ)(?![かの？?])"
+            // 柵を外そうとするので / 自分でスプーンを持てるので: "you" or "I"
+            + "|(?:柵|点滴|管|チューブ|おむつ|オムツ|ベルト|胃ろう|マスク)を(?:外|はず|抜|取)そうと|自分で(?:スプーン|箸|はし|コップ|歯ブラシ)を持て"
+            // 玄関から外に出ようとするので: "you"; 入れ歯を外したまま寝てしまった: "I"
+            + "|(?:外に出よ|出て行こ|出ていこ)うと(?:する|して)|(?:入れ歯|眼鏡|メガネ|補聴器)を(?:外し|はずし|つけ|付け)たまま(?:寝|眠)"
             // 頭を打ったので、動かさないで看護師を呼んでください: "I hit my head"; in Nepali it is read right, and with 利用者さんが as "shook his head"
             + "|頭を(?:強く)?(?:打っ|ぶつけ)(?:た|ている|ています)(?:ので|から)" + SourceWords.CARE_FOR);
 
-    // 息が苦しいと言ったら、すぐに私を呼んでください: "if you say"; a sentence that names someone (私が, 田中さんが) does not start with the complaint
-    private static final Pattern SAYS_IF = Patterns.of("(?<=^|[。、！!？?\\s])((?:息が苦しい|苦しい|胸が痛い|お腹が痛い|おなかが痛い|頭が痛い|気分が悪い|気持ちが悪い|吐きそう|めまいがする)と言(?:ったら|えば))");
+    // 息が苦しいと言ったら、すぐに私を呼んでください: "if you say"; not after someone named (私が, 田中さんが、)
+    private static final Pattern SAYS_IF = Patterns.of("(?<=^|[。、！!？?\\s])(?<![がは]、)((?:息が苦しい|苦しい|胸が痛い|お腹が痛い|おなかが痛い|頭が痛い|気分が悪い|気持ちが悪い|吐きそう|めまいがする)と言(?:ったら|えば))");
 
     // 離れてください。電気ショックをします: "I will give you a shock" (public model, 2026-12-28)
     private static final Pattern SHOCK = Patterns.of("(?<=^|[。！!？?\\s])(?=(?:今から|これから)?、?電気ショックを(?:し|行い|かけ)ます)");

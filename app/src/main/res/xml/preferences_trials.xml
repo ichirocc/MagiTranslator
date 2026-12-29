@@ -352,6 +352,17 @@
             android:summary="@string/preference_description_tpu_encoder_bench"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
+            android:key="parakeetTpu"
+            android:defaultValue="false"
+            android:title="@string/preference_title_parakeet_tpu"
+            android:summary="@string/preference_description_parakeet_tpu"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.Preference
+            android:key="tpuOcrBench"
+            android:title="@string/preference_title_tpu_ocr_bench"
+            android:summary="@string/preference_description_tpu_ocr_bench"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
             android:key="cpuThreadBudget"
             android:defaultValue="false"
             android:title="@string/preference_title_cpu_thread_budget"
