@@ -304,6 +304,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
                                         return;
                                     }
                                     sp.edit().putString("userDictionaryUrl", url).apply();
+                                    nie.translator.rtranslator.tools.AutoDictionary.deleted(activity, false);
                                     importUserDictionaryFromUrl(url);
                                 }
                             })
@@ -819,6 +820,7 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         final SettingsActivity a = activity;
         if (a == null) return;
         nie.translator.rtranslator.jane.UserDictionary.deleteAll(new java.io.File(a.getFilesDir(), nie.translator.rtranslator.jane.UserDictionary.DIR_NAME));
+        nie.translator.rtranslator.tools.AutoDictionary.deleted(a, true);
         nie.translator.rtranslator.plamo.PlamoModels.deleteAdapter(a.getFilesDir());   //trained on the same private data
         //magi.212: PLaMo loaded with the adapter kept using it until the app restarted: closed (opened again,
         //without it, by the next translation); the dictionaries are rebuilt by their file stamp
