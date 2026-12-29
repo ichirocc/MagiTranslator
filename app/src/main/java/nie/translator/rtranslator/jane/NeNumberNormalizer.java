@@ -656,7 +656,10 @@ public final class NeNumberNormalizer {
             // As an answer or a call (हुन्छ हजुर।, हजुर, ...) it stays; हजुरआमा and हजुरबुबा (grandparents) are other words.
             if (tok[k].startsWith("हजुर") && (YOU_ENDING.contains(tok[k].substring(4)) || (tok[k].length() == 4 && follows && !FIRST_PERSON.contains(tok[k + 1])
                     && !tok[k + 1].startsWith("आमा") && !tok[k + 1].startsWith("बुबा") && !ANSWER.contains(tok[k + 1])))) {   //magi.435: हजुर आमा (spaced grandmother) and हजुर ठिक छ (an answer) stay
-                repl[k] = "तपाईं" + tok[k].substring(4);
+                // at the head with no polite verb and no question after it, it is the answer "yes" (हजुर तातो कानै लाउँदैन: they do not
+                // listen at all); as तपाईं it was read as "you" (熱いお湯が飲めません), with a comma as "yes" (12-29)
+                boolean yes = tok[k].length() == 4 && (k == 0 || !joined[k] || tok[k - 1].equals("हजुर")) && !asksYou(s, spans, tok, joined, k + 1);
+                repl[k] = yes ? "हजुर," : "तपाईं" + tok[k].substring(4);
                 runEnd[k] = k;
             // बिहान बेलुका (morning and evening) loses the evening; with र (and) both are read
             } else if (follows && ((tok[k].equals("बिहान") && (tok[k + 1].startsWith("बेलुका") || tok[k + 1].equals("साँझ"))) || (tok[k].equals("साँझ") && tok[k + 1].equals("बिहान")))) {
@@ -717,6 +720,19 @@ public final class NeNumberNormalizer {
     }
 
     /** word k when only white space stands between it and word k-1, "" otherwise */
+    private static final Pattern POLITE = Patterns.of("नु(?:हुन|हुँद|हुने|भय|भए|होस|होल|स्$)"), POLITE_NEXT = Patterns.of("^(?:हुन|हुँद|हुने|भय|भए|होस|होल)");
+    private static final Set<String> ASKING = new HashSet<>(Arrays.asList("के", "कहाँ", "कता", "कति", "कसरी", "किन", "कहिले", "कुन", "को", "कसको", "कसलाई", "कस्तो"));
+
+    /** a polite verb (…नुहुन्छ, …नुभयो, सम्झिनु भयो) or a question among the words from k to the end of the sentence */
+    private static boolean asksYou(String s, List<int[]> spans, String[] tok, boolean[] joined, int k) {
+        int j = k;
+        for (; j < tok.length && joined[j]; j++) {
+            if (POLITE.matcher(tok[j]).find() || ASKING.contains(tok[j])) return true;
+            if (tok[j].endsWith("नु") && j + 1 < tok.length && joined[j + 1] && POLITE_NEXT.matcher(tok[j + 1]).find()) return true;
+        }
+        return j > k && s.substring(spans.get(j - 1)[1]).trim().startsWith("?");
+    }
+
     private static String at(String[] tok, boolean[] joined, int k) { return k > 0 && k < tok.length && joined[k] ? tok[k] : ""; }
 
     /** सय 18, सय अठार: one hundred and eighteen with एक left out (speech recognition writes what is said), its last word in end[0]; -1 when it is something else (सय 2 सय: one or two hundred) */
