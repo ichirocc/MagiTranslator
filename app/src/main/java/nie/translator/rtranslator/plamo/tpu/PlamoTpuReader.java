@@ -127,6 +127,11 @@ public final class PlamoTpuReader implements AutoCloseable, nie.translator.rtran
     /** the switch set to off, or the measurement needs the model: closed (a read in progress is waited for) */
     public static void closeAll() { for (PlamoTpuReader r : OPEN) r.close(); }
 
+    /** A number, a medicine, a "not" or an emergency is read by the CPU: read here with the same weights, 6 of 16 translations
+     *  came out otherwise, one with a word that is none beside a temperature (device magi.625, 12-30) */
+    @Override
+    public boolean takes(String source) { return !nie.translator.rtranslator.tools.StaleQueueDrop.keep(source); }
+
     @Override
     public boolean ready() { return ready && !closed; }
 
@@ -145,15 +150,20 @@ public final class PlamoTpuReader implements AutoCloseable, nie.translator.rtran
 
     /** the adapter's matrices (null: zeros, the public weights) into the model's inputs; throws when they do not fit */
     private void setAdapter(@Nullable File adapter) throws Exception {
-        Map<String, float[]> values = adapter == null ? null : LoraInputs.read(adapter);
         lock.lock();
         try {
             if (main == null) throw new IllegalStateException("closed");
             List<String> names = LoraInputs.names(LAYERS);
-            if (values != null && !values.keySet().equals(new java.util.HashSet<>(names))) throw new java.io.IOException("the adapter has other matrices than the model takes");
+            Map<String, Integer> sizes = new HashMap<>();
             for (String name : names) {
                 int n = 1;
                 for (int dim : main.getInputTensorType(name, SIG).getLayout().getDimensions()) n *= dim;
+                sizes.put(name, n);
+            }
+            Map<String, float[]> values = adapter == null ? null : LoraInputs.read(adapter, name -> sizes.getOrDefault(name, 0));
+            if (values != null && !values.keySet().equals(new java.util.HashSet<>(names))) throw new java.io.IOException("the adapter has other matrices than the model takes");
+            for (String name : names) {
+                int n = sizes.get(name);
                 float[] x = values == null ? new float[n] : values.get(name);
                 if (x.length != n) throw new java.io.IOException(name + ": " + x.length + " values, the model takes " + n);
                 TensorBuffer b = buffer(main.createInputBuffer(name, SIG));

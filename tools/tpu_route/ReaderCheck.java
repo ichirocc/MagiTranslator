@@ -25,6 +25,7 @@ public class ReaderCheck {
         int[] mode = {0};
         PlamoEngine.PromptReader r = new PlamoEngine.PromptReader() {
             public boolean ready() { return mode[0] != 1; }
+            public boolean takes(String source) { return mode[0] != 7; }
             public float[][] read(int[] ids, java.util.function.BooleanSupplier stop) {
                 if (mode[0] == 2) return null;
                 if (mode[0] == 3) throw new UnsatisfiedLinkError("made up");
@@ -44,6 +45,7 @@ public class ReaderCheck {
         mode[0] = 1; step(e, "not open", LONG, plain, "not_ready");
         mode[0] = 2; step(e, "null", LONG, plain, "failed");
         mode[0] = 0; step(e, "works again", LONG, plain, "reason=ok");
+        mode[0] = 7; step(e, "a sentence that stays here", LONG, plain, "kept");
         mode[0] = 6; step(e, "a layer short", LONG, plain, "import");
         mode[0] = 0; step(e, "works again", LONG, plain, "reason=ok");
         mode[0] = 4; step(e, "NaN", LONG, plain, "failed");

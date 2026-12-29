@@ -19,10 +19,8 @@ import java.util.function.Consumer;
  * bounded: at most {@link #MAX_ENTRIES} utterances are followed, and one that never finishes is written as
  * discarded:timeout by the next call after its time ran out.
  *
- * Known limit: answers are matched to recordings by order alone. When the recogniser gives no answer for a
- * recording (it was destroyed while the service still held it), each line after it carries the next recording's
- * recognition and result. They are right again after the first pause longer than {@link #AWAITING_MAX_MS} (the
- * recording left without an answer times out and leaves the queue) or when the service starts again.
+ * The recogniser tells each answer with the number its audio was handed on with (issue 445, 1-3). An answer without a
+ * number is taken for the oldest audio not answered yet.
  */
 public final class UtteranceTimeline {
     public static final int MAX_ENTRIES = 32;
@@ -131,13 +129,14 @@ public final class UtteranceTimeline {
     }
 
     /**
-     * The recogniser answered the oldest audio handed to it.
+     * The recogniser answered.
+     * @param utterance the number the audio was handed on with; 0: not told, the oldest audio not answered yet
      * @param texts the texts that may be translated (no empty or meta text); none: nothing was recognised
      * @return the utterance's id, 0 when nothing of it goes on
      */
-    public synchronized int recognised(long now, String engine, String... texts) {
+    public synchronized int recognised(long now, int utterance, String engine, String... texts) {
         sweep(now);
-        Entry e = awaiting.pollFirst();
+        Entry e = answered(utterance);
         if (e != null) FlowShadow.matched(e.id);
         //an answer for a part dropped by a stop is expected (the running part is not interrupted): counted apart
         if (e != null && e.done) FlowShadow.ended(e.id, e.stopped ? "answer_after_stop" : "answer_after_end");
@@ -153,9 +152,19 @@ public final class UtteranceTimeline {
         return e.id;
     }
 
-    /** the recogniser answered the oldest audio with an error */
-    public synchronized void recognitionFailed(long now) {
-        Entry e = awaiting.pollFirst();
+    /** the audio this answer is for, no longer awaited; null when none is (answered before, or timed out) */
+    private Entry answered(int utterance) {
+        if (utterance == 0) return awaiting.pollFirst();
+        for (Entry e : awaiting) if (e.id == utterance) { awaiting.remove(e); return e; }
+        return null;
+    }
+
+    /** the utterance of the voice going on now, 0: nobody speaks */
+    public synchronized int openId() { return open == null ? 0 : open.id; }
+
+    /** the recogniser answered with an error (as {@link #recognised}) */
+    public synchronized void recognitionFailed(long now, int utterance) {
+        Entry e = answered(utterance);
         if (e != null && !e.done) { e.asr = now; finish(e, now, "discarded:asr_error"); }
     }
 

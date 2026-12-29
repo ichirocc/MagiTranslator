@@ -181,6 +181,8 @@ public final class PlamoEngine implements TextCompletion, Closeable {
     public interface PromptReader {
         /** open, and with the weights this engine has now (the same adapter, or none) */
         boolean ready();
+        /** whether a sentence may be read there at all */
+        boolean takes(String source);
         /** {@link #importPrefix}'s kv for these tokens; null: it could not, or {@code stop} said so between two chunks */
         float[][] read(int[] tokens, java.util.function.BooleanSupplier stop);
     }
@@ -217,6 +219,7 @@ public final class PlamoEngine implements TextCompletion, Closeable {
         try {
             if (trust.off()) why = "refused";
             else if (!r.ready()) why = "not_ready";
+            else if (!r.takes(nie.translator.rtranslator.jane.PlamoPrompt.source(prompt))) why = "kept";
             else {
                 int[] ids = tokenize(prompt);
                 total = ids == null ? 0 : ids.length;
