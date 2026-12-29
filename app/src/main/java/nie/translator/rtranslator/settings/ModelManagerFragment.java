@@ -51,11 +51,10 @@ public class ModelManagerFragment extends Fragment {
     private enum ApplySettingsStage{
         TRANSLATION_MODEL,
         MOZILLA_FOR_VOICE,
-        WHISPER_RAM_REDUCTION,
         TRANSLATION_DICT
     }
-    private static int WHISPER_RAM_CONSUMPTION_MB = 900;
-    private static int WHISPER_RAM_CONSUMPTION_REDUCED_MB = 500;
+    /** the models of two languages in memory (Parakeet ja about 600) */
+    private static final int SPEECH_RAM_CONSUMPTION_MB = 800;
     private static int MOZILLA_RAM_CONSUMPTION_MB = 100;  //todo: measure it better
     private static int HY_RAM_CONSUMPTION_MB = 1900;
     private static int MADLAD_RAM_CONSUMPTION_MB = 1800;
@@ -73,7 +72,6 @@ public class ModelManagerFragment extends Fragment {
     private ResourceManagerView hyManagerView;
     private ResourceManagerView madladManagerView;
     private ResourceManagerView plamoManagerView;
-    private ResourceManagerView whisperNeManagerView;
     private ResourceManagerView parakeetJaManagerView;   //magi.240
     private ResourceManagerView parakeetNeManagerView;
     private ResourceManagerView vietAsrManagerView;
@@ -81,7 +79,6 @@ public class ModelManagerFragment extends Fragment {
     private Button applyButton;
     private SegmentProgressBar barRam;
     private SwitchCompat switchMozillaForVoiceModes;
-    private SwitchCompat switchWhisperReducedRam;
     private SwitchCompat switchTranslationDict;
     private TextView textRamUsage;
     private TextView textRamUsage2;
@@ -109,7 +106,6 @@ public class ModelManagerFragment extends Fragment {
         hyManagerView = view.findViewById(R.id.modelHy);
         madladManagerView = view.findViewById(R.id.modelMadlad);
         plamoManagerView = view.findViewById(R.id.resourcePlamo);
-        whisperNeManagerView = view.findViewById(R.id.resourceWhisperNe);
         parakeetJaManagerView = view.findViewById(R.id.resourceParakeetJa);
         parakeetNeManagerView = view.findViewById(R.id.resourceParakeetNe);
         vietAsrManagerView = view.findViewById(R.id.resourceVietAsr);
@@ -117,7 +113,6 @@ public class ModelManagerFragment extends Fragment {
         applyButton = view.findViewById(R.id.buttonApply);
         barRam = view.findViewById(R.id.barRam);
         switchMozillaForVoiceModes = view.findViewById(R.id.switchMozillaForVoiceModes);
-        switchWhisperReducedRam = view.findViewById(R.id.switchWhisperReducedRam);
         switchTranslationDict = view.findViewById(R.id.switchTranslationDict);
         textRamUsage = view.findViewById(R.id.textRamUsage);
         textRamUsage2 = view.findViewById(R.id.textRamUsage2);
@@ -145,6 +140,7 @@ public class ModelManagerFragment extends Fragment {
         activity = requireActivity();
         global = (Global) activity.getApplication();
 
+        global.splitInitialDownload();
         //initialize download manager
         downloadManager = new DownloadManager(global);
         resourceManagers.put("hyManager", new ResourceManager(activity, global.getHyMtDownloadInfo(), hyManagerView, downloadManager));
@@ -153,7 +149,6 @@ public class ModelManagerFragment extends Fragment {
         ResourceManager plamoManager = new ResourceManager(activity, global.getPlamoDownloadInfo(nie.translator.rtranslator.plamo.PlamoModels.Variant.SMALL), plamoManagerView, downloadManager);
         plamoManager.setDownloadGate(this::askPlamoLicense);
         resourceManagers.put("plamoManager", plamoManager);
-        resourceManagers.put("whisperNeManager", new ResourceManager(activity, global.getWhisperNeDownloadInfo(), whisperNeManagerView, downloadManager));
         resourceManagers.put("parakeetJaManager", new ResourceManager(activity, global.getParakeetJaDownloadInfo(), parakeetJaManagerView, downloadManager));
         resourceManagers.put("parakeetNeManager", new ResourceManager(activity, global.getParakeetNeDownloadInfo(), parakeetNeManagerView, downloadManager));
         resourceManagers.put("vietAsrManager", new ResourceManager(activity, global.getVietAsrDownloadInfo(), vietAsrManagerView, downloadManager));
@@ -231,13 +226,6 @@ public class ModelManagerFragment extends Fragment {
                 updateRamUsageTranslation();
             }
         });
-        switchWhisperReducedRam.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override
-            public void onCheckedChanged(@NonNull CompoundButton buttonView, boolean isChecked) {
-                //update the ram bar based on the new switch value
-                updateRamUsageSpeechRecognition();
-            }
-        });
         switchTranslationDict.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(@NonNull CompoundButton buttonView, boolean isChecked) {
@@ -295,7 +283,6 @@ public class ModelManagerFragment extends Fragment {
         }
         // switches initialization
         switchMozillaForVoiceModes.setChecked(global.isUseMozillaForVoiceTranslation());
-        switchWhisperReducedRam.setChecked(global.isWhisperReducedRam());
         switchTranslationDict.setChecked(global.isUseTranslationDictionaries());
         if(mode == Translator.MOZILLA){  //eventual deactivation of switchMozillaForVoiceModes if Mozilla is the model selected
             switchMozillaForVoiceModes.setChecked(false);
@@ -364,10 +351,6 @@ public class ModelManagerFragment extends Fragment {
         if(global.isUseMozillaForVoiceTranslation() != switchMozillaForVoiceModes.isChecked()){
             return true;
         }
-        // check Whisper RAM reduction
-        if(global.isWhisperReducedRam() != switchWhisperReducedRam.isChecked()){
-            return true;
-        }
         // check translation dictionaries
         if(global.isUseTranslationDictionaries() != switchTranslationDict.isChecked()){
             return true;
@@ -407,41 +390,29 @@ public class ModelManagerFragment extends Fragment {
         applyTranslationStatus(new Translator.GeneralListener() {
             @Override
             public void onSuccess() {
-                applyWhisperRamReduction(new Translator.GeneralListener() {
+                // before the end we will update the languages, this is already done in the case of:
+                // - change of translation model
+                // - enabling or disabling Mozilla for voice translation modes
+                // but it is always necessary in the case of:
+                // - download and delete of Mozilla models (if Mozilla is selected as translation model or voice translation modes model)
+                // Since this is a fairly light operation and I don't want to track every change to the Mozilla models, we will execute it at every applySettings
+                global.updateLanguagesAndResources(new Translator.GeneralListener() {
                     @Override
                     public void onSuccess() {
-                        // before the end we will update the languages, this is already done in the case of:
-                        // - change of translation model
-                        // - enabling or disabling Mozilla for voice translation modes
-                        // but it is always necessary in the case of:
-                        // - download and delete of Mozilla models (if Mozilla is selected as translation model or voice translation modes model)
-                        // Since this is a fairly light operation and I don't want to track every change to the Mozilla models, we will execute it at every applySettings
-                        global.updateLanguagesAndResources(new Translator.GeneralListener() {
-                            @Override
-                            public void onSuccess() {
-                                //magi.438 (device 12-23 16:13:10): the screen was closed while the models loaded;
-                                //cancelling its dialog then crashed the app (view not attached to window manager)
-                                if (!isAdded() || activity.isFinishing() || activity.isDestroyed()) return;
-                                if (dialog.isShowing()) dialog.cancel();
-                                if (activity instanceof SettingsActivity) {
-                                    ((SettingsActivity) activity).startFragment(SettingsActivity.SETTINGS_FRAGMENT, null);
-                                } else if (activity instanceof AccessActivity) {
-                                    startRTranslator();
-                                }
-                            }
-
-                            @Override
-                            public void onFailure(int[] reasons, long value) {   //loading the languages' resources failed
-                                notifyApplyError(ApplySettingsStage.TRANSLATION_MODEL, ErrorCodes.ERROR_LOADING_MODEL, value, editDialogLayout);
-                            }
-                        });
+                        //magi.438 (device 12-23 16:13:10): the screen was closed while the models loaded;
+                        //cancelling its dialog then crashed the app (view not attached to window manager)
+                        if (!isAdded() || activity.isFinishing() || activity.isDestroyed()) return;
+                        if (dialog.isShowing()) dialog.cancel();
+                        if (activity instanceof SettingsActivity) {
+                            ((SettingsActivity) activity).startFragment(SettingsActivity.SETTINGS_FRAGMENT, null);
+                        } else if (activity instanceof AccessActivity) {
+                            startRTranslator();
+                        }
                     }
 
                     @Override
-                    public void onFailure(int[] reasons, long value) {
-                        if (!isAdded() || reasons == null || reasons.length == 0) return;   //magi.214
-                        int error = reasons[0];
-                        notifyApplyError(ApplySettingsStage.WHISPER_RAM_REDUCTION, error, value, editDialogLayout);
+                    public void onFailure(int[] reasons, long value) {   //loading the languages' resources failed
+                        notifyApplyError(ApplySettingsStage.TRANSLATION_MODEL, ErrorCodes.ERROR_LOADING_MODEL, value, editDialogLayout);
                     }
                 });
             }
@@ -553,17 +524,8 @@ public class ModelManagerFragment extends Fragment {
         });
     }
 
-    private void applyWhisperRamReduction(Translator.GeneralListener listener){
-        global.setWhisperReducedRam(switchWhisperReducedRam.isChecked(), listener);
-    }
-
-
     private void updateRamUsageSpeechRecognition() {
-        if(switchWhisperReducedRam.isChecked()) {
-            setRamUsageSpeechRecognition(WHISPER_RAM_CONSUMPTION_REDUCED_MB);
-        }else{
-            setRamUsageSpeechRecognition(WHISPER_RAM_CONSUMPTION_MB);
-        }
+        setRamUsageSpeechRecognition(SPEECH_RAM_CONSUMPTION_MB);
     }
 
     private void updateRamUsageTranslation(){

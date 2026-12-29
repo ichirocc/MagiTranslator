@@ -64,9 +64,9 @@ public final class TrialOverlap {
         return b.length() == 0 ? null : b.toString();
     }
 
-    /** whether Gemini can be asked for Japanese speech at all: Recognizer gives Japanese to Parakeet alone, unless one of
-     *  the comparisons is on. False: its recogniser is not loaded at start */
+    /** whether Gemini can be asked for Japanese speech at all: Recognizer gives Japanese to Parakeet alone, unless the
+     *  comparison is on. False: its recogniser is not loaded at start */
     public static boolean geminiHearsJapanese(Predicate<String> on) {
-        return on.test("geminiJaAsr") && (!on.test("parakeetJa") || on.test("parakeetShadowJa") || on.test("asrCompareJa"));
+        return on.test("geminiJaAsr") && (!on.test("parakeetJa") || on.test("asrCompareJa"));
     }
 }

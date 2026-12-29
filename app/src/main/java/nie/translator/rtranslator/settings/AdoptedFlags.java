@@ -21,7 +21,7 @@ public final class AdoptedFlags {
 
     /** judged effective by the owner's A/B evaluation (2026-12-08): always on, not shown */
     public static final String[] ALWAYS_ON = {
-            "geminiJaAsr",       // Japanese speech by Gemini (Whisper as fallback)
+            "geminiJaAsr",       // Japanese speech by Gemini where the Japanese model is not there
             // magi.297 (owner 12-12): geminiViAsr is a choice again (shown, on by default in preferences.xml)
             "cpuSplitLanes",     // recognition and translation each get their own lane of native workers
             "cpuAdaptiveShare",  // a free lane's cores go to the busy one
@@ -41,7 +41,7 @@ public final class AdoptedFlags {
             "jaTransferContext",     // care words told by what was said before
             "parakeetNe",            // Nepali heard by Parakeet
             "parakeetNeFirstDual",   // Parakeet ne tells Nepali from Japanese
-            "vietAsr",               // Vietnamese heard by VietASR (word errors 8-14% against Whisper's 21-39%)
+            "vietAsr",               // Vietnamese heard by VietASR (word errors 8-14%)
             "vietAsrFirstDual",      // VietASR tells Vietnamese from Japanese
             "parakeetFirstDual",     // Japanese is tried first; the two lines above work only with it (2,108 clips: vi 91 -> 95%, 0 of 471 ja taken for another)
             "jaPhrases",             // date and time words to digits before translating
@@ -66,7 +66,6 @@ public final class AdoptedFlags {
             // of speech detection (desk check of the 12-11 recordings: 0 samples over it); MIC again
             {"micVoiceRecognition", false},
             {"micNoiseSuppressor", false},   // Android's audio docs: no noise suppression for recognition (magi.229)
-            {"parakeetShadowJa", false},     // comparison log only (Parakeet is the main recognizer since magi.240)
             {"geminiAudioPrep", false},
             // magi.263 (owner 12-11: "has the comparison done its job? remove it if not needed"): Parakeet is the Japanese
             // recognizer (scores -0.002..-0.05 on long speech); the comparison picked Gemini's wrong text over a right
@@ -86,7 +85,6 @@ public final class AdoptedFlags {
             {"sceneControl", false},          // does what the finished A/B's B did; never took effect in the logs
             {"speculateStabilityLog", false}, // measurement only; no line in the logs
             {"jaFixDraft", false},            // no result came from it
-            {"dualCutInput", false},          // for Whisper's two-language path; the own models hear first now
             {"languagesNNQualityLow", false}, // only ja, ne and vi are used; they stay selectable with it off (FOCUS_LANGUAGES)
             // 12-25: the row is taken off the screen, the stored value is kept and still read (null: not set here)
             {"cpuCores", null},
@@ -114,8 +112,9 @@ public final class AdoptedFlags {
         if (e != null) e.commit();
     }
 
-    /** settings that no longer exist: removed from the store at start (magi.185: the Microsoft Translator key is a secret) */
-    public static final String[] REMOVED = {"onlineTranslatorKey", "onlineTranslatorRegion"};
+    /** settings that no longer exist: removed from the store at start (magi.185: the Microsoft Translator key is a secret; 12-29: those of Whisper, removed) */
+    public static final String[] REMOVED = {"onlineTranslatorKey", "onlineTranslatorRegion",
+            "whisperOnDemand", "dualCutInput", "parakeetShadowJa"};
 
     /**
      * switches that came as off and are on by default now (the owner's choice): the old default was written into the
