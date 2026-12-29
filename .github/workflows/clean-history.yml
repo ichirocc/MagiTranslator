@@ -1,0 +1,49 @@
+name: Clean history
+# Run by hand only. push=no is a dry run. The job turns the other workflows off, so the new branches build and release nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      push:
+        description: "yes: rewrite the branches and tags on GitHub (cannot be undone)"
+        required: true
+        default: "no"
+        type: choice
+        options: ["no", "yes"]
+      delete_branch:
+        description: "a branch to delete in the same push (empty: none)"
+        required: false
+        default: ""
+permissions:
+  contents: read
+  actions: write
+concurrency: { group: clean-history }
+jobs:
+  clean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with: { sparse-checkout: tools/clean-history.sh, sparse-checkout-cone-mode: false, persist-credentials: false }
+      - run: pip install -q git-filter-repo==2.47.0
+      - name: Turn the other workflows off
+        if: inputs.push == 'yes'
+        env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
+        run: |
+          gh api "repos/$R/actions/workflows?per_page=100" --jq '.workflows[]|select(.state=="active" and (.path|endswith("/clean-history.yml")|not) and (.path|startswith(".github/")))|.id' > "$RUNNER_TEMP/off"
+          while read -r id; do gh api -X PUT "repos/$R/actions/workflows/$id/disable"; done < "$RUNNER_TEMP/off"
+      - name: Rewrite
+        env:
+          T: ${{ secrets.HISTORY_PUSH_TOKEN }}   # one repository, contents + workflows, one day; the job's own token may not push workflow files
+          HISTORY_GLOB: ${{ secrets.HISTORY_GLOB }}   # which files
+          PUSH: ${{ inputs.push }}
+          DELETE_BRANCH: ${{ inputs.delete_branch }}
+          REMOTE: https://github.com/${{ github.repository }}
+        run: |
+          [ "$PUSH" = no ] || git config --global "http.https://github.com/.extraheader" "Authorization: Basic $(printf 'x-access-token:%s' "$T" | base64 -w0)"
+          bash tools/clean-history.sh "$RUNNER_TEMP/w"
+      - name: Turn them on again
+        if: always() && inputs.push == 'yes'
+        env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
+        run: |
+          sleep 120
+          while read -r id; do gh api -X PUT "repos/$R/actions/workflows/$id/enable"; done < "$RUNNER_TEMP/off"
