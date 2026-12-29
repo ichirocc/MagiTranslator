@@ -12,7 +12,8 @@ import ai.onnxruntime.OrtException;
 import ai.onnxruntime.OrtSession;
 
 /**
- * Setting partVoiceCheck (trial, off): before an automatic part is recognised, Silero VAD v5 hears the whole of it once
+ * Setting partVoiceCheck (trial, off): before a part is recognised (every automatic part; with a button, a part the
+ * recorder did not count as spoken), Silero VAD v5 hears the whole of it once
  * more, every frame and from nothing. The recorder's own detector (Silero v4) hears only the loud chunks, one after the
  * other, and takes most loud household sounds for a voice. A part in which no frame reaches {@link #VOICE} is noise.
  * Measured by the voice level work on public recordings (docs/spec_v2/21): 62% less noise reaches the recognition, no

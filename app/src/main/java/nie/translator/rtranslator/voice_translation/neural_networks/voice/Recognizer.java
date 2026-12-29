@@ -1223,10 +1223,12 @@ public class Recognizer extends NeuralNetworkApi {
         });
     }
 
-    /** setting partVoiceCheck (trial, off): an automatic part without a voice in it; when the check cannot run, false */
+    /** setting partVoiceCheck (trial, off): a part without a voice in it; when the check cannot run, false.
+     *  Listening with a button too (device magi.629: its parts went on unchecked), but only a part the recorder did not
+     *  count as spoken: on the device (magi.627) none of the 46 parts the check stopped was one, and speech does not wait */
     private boolean noiseOnly(float[] audio) {
-        if (audio == null || !PhraseSplit.automatic(audio)
-                || !androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(PartVoice.KEY, false)) return false;
+        if (audio == null || !androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(PartVoice.KEY, false)) return false;
+        if (!PhraseSplit.automatic(audio) && (PhraseSplit.partVoicing(audio) == null || PhraseSplit.spoken(audio))) return false;
         synchronized (noiseAskedLock) {
             if (audio != noiseAsked) { noiseAnswer = !anyVoice(audio); noiseAsked = audio; }
             return noiseAnswer;
