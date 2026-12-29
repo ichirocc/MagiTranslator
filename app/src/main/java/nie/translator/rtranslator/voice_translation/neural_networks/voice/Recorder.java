@@ -188,8 +188,6 @@ public class Recorder {
      *  300 ms, so short breaths do not come here) */
     static final int SENTENCE_QUIET_MILLIS = 100;
     private volatile boolean speculate;
-    /** start of the part ParakeetJa.longPart was told of */
-    private long longPartFrom;
     /** the recording so far is handed over (Callback.onSoFar) until nobody has spoken for this long */
     private static final long SO_FAR_QUIET_MILLIS = 3000;
     /** when it was last (audio thread only) */
@@ -957,12 +955,6 @@ public class Recorder {
                                     partSpeechStartMillis > 0 ? now - partSpeechStartMillis : -1), now);
                         }
                         long spokeAt = isManualMode ? manualLastSpeechMillis : mLastVoiceHeardMillis;
-                        long spokeFrom = isManualMode ? Math.max(partSpeechStartMillis, phraseCutMillis) : mVoiceStartedMillis;
-                        if (isRecording && spokeFrom != longPartFrom && spokeFrom > 0 && spokeAt - spokeFrom >= ParakeetJa.LONG_PART_MS
-                                && now - spokeAt < SO_FAR_QUIET_MILLIS) {
-                            longPartFrom = spokeFrom;
-                            ParakeetJa.longPart();
-                        }
                         if (isRecording && spokeAt <= now && now - spokeAt < SO_FAR_QUIET_MILLIS
                                 && now - soFarMillis >= NoiseReducer.FEED_EVERY_MS && NoiseReducer.enabled(global)) {
                             soFarMillis = now;
