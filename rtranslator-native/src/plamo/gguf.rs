@@ -211,6 +211,8 @@ impl Gguf {
             for _ in 0..nd {
                 dims.push(c.u64()?);
             }
+            // some writers pad the dimensions with 1s (a vector as [n, 1, 1, 1])
+            while dims.len() > 1 && dims.last() == Some(&1) { dims.pop(); }
             let ggml_type = c.u32()?;
             let offset = c.u64()?;
             tensors.push(TensorInfo { name, dims, ggml_type, offset });

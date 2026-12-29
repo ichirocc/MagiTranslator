@@ -322,6 +322,7 @@ fn pin_to(cpus: &[usize]) -> bool {
     if cpus.is_empty() { return false; }
     let mut mask = [0u64; 1];
     for &c in cpus { if c < 64 { mask[0] |= 1 << c; } }
+    // SAFETY: the kernel reads 8 bytes from `mask`, a live local of that size; pid 0 is this thread only
     unsafe { sched_setaffinity(0, 8, mask.as_ptr()) == 0 }
 }
 #[cfg(not(any(target_os = "android", target_os = "linux")))]
@@ -332,6 +333,7 @@ fn pin_to(_: &[usize]) -> bool { false }
 fn allowed_mask() -> Option<u64> {
     extern "C" { fn sched_getaffinity(pid: i32, size: usize, mask: *mut u64) -> i32; }
     let mut mask = [0u64; 1];
+    // SAFETY: the kernel writes at most 8 bytes into `mask`, a live local of that size owned by this thread
     (unsafe { sched_getaffinity(0, 8, mask.as_mut_ptr()) } >= 0 && mask[0] != 0).then_some(mask[0])
 }
 #[cfg(not(any(target_os = "android", target_os = "linux")))]
@@ -463,8 +465,8 @@ pub fn run(n: usize, threads: usize, f: &(dyn Fn(usize) + Sync)) {
         }
     }
     let sh = p.sh;
-    // lifetime erased: run() does not return before every task index has finished, and workers only hold
-    // the reference while draining indices < n
+    // SAFETY: only the lifetime is erased: run() does not return before every task index has finished, and workers
+    // only hold the reference while draining indices < n
     let task: Task = unsafe { std::mem::transmute::<&(dyn Fn(usize) + Sync), Task>(f) };
     let st = std::sync::Arc::new(State { next: AtomicUsize::new(0), done: AtomicUsize::new(0), panicked: std::sync::atomic::AtomicBool::new(false),
         seats: std::sync::atomic::AtomicIsize::new(threads.min(64) as isize - 1), work: WORK.with(|c| c.get()) as usize });
