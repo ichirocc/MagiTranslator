@@ -40,6 +40,8 @@ import ai.onnxruntime.OrtSession;
  */
 final class ParakeetJa {
     private static final String TAG = "parakeet_ja";
+    /** the log tag of this model: the Nepali one is read by the same class */
+    private String tag = TAG;
     /** setting (on by default): Japanese parts are recognised by Parakeet once its model is downloaded */
     static final String KEY = "parakeetJa";
     static final String DIR = "Parakeet_ja";
@@ -477,7 +479,7 @@ final class ParakeetJa {
         try {
             boolean done = nativeCpuEncoder(h, needed);
             if (done) cpuEncoderGone = !needed;
-            if (done) Log.i(TAG, needed ? "CPU encoder read again in " + (android.os.SystemClock.elapsedRealtime() - now) + " ms"
+            if (done) Log.i(tag, needed ? "CPU encoder read again in " + (android.os.SystemClock.elapsedRealtime() - now) + " ms"
                     : "CPU encoder let go: the TPU does the encoding");
         } catch (UnsatisfiedLinkError ignored) { }   //a native library of before: it stays
     }
@@ -524,7 +526,7 @@ final class ParakeetJa {
                     if (tpu == t) tpu = null;
                 }
                 t.close();
-                Log.i(TAG, "the encoder on the TPU is let go: parts are recognised on the CPU from here");
+                Log.i(tag, "the encoder on the TPU is let go: parts are recognised on the CPU from here");
                 return null;
             }
             long t2 = android.os.SystemClock.elapsedRealtime();
@@ -588,6 +590,7 @@ final class ParakeetJa {
     static ParakeetJa loadNative(File d, String tag, OrtEnvironment env) {
         long t0 = System.currentTimeMillis();
         ParakeetJa p = new ParakeetJa(env);
+        p.tag = tag;
         try {
             if (split(d) && nie.translator.rtranslator.tools.NativeLibs.isRust()) p.nativeHandle = nativeLoad(d.getPath());
         } catch (UnsatisfiedLinkError e) {
@@ -766,15 +769,15 @@ final class ParakeetJa {
                 long asked = android.os.SystemClock.elapsedRealtime();
                 text = nativeTranscribe(h, pcm, valid, st);
                 if (text == null && gone) {   //its weights could not be read again (memory): the sentence is not given up at once
-                    Log.w(TAG, "the CPU encoder did not come back: tried once more");
+                    Log.w(tag, "the CPU encoder did not come back: tried once more");
                     android.os.SystemClock.sleep(1000);
                     text = nativeTranscribe(h, pcm, valid, st);
                 }
                 if (text != null) cpuEncoderGone = false;
-                if (gone) Log.i(TAG, "a part of " + pcm.length / 16 + " ms needed the CPU encoder, which had been let go: "
+                if (gone) Log.i(tag, "a part of " + pcm.length / 16 + " ms needed the CPU encoder, which had been let go: "
                         + (text == null ? "lost" : "recognised") + " in " + (android.os.SystemClock.elapsedRealtime() - asked) + " ms with the reading");
             }
-            if (text == null) { Log.w(TAG, "native decoding failed"); return null; }
+            if (text == null) { Log.w(tag, "native decoding failed"); return null; }
             String ctcText = null, ctcTail = "";
             int sep = text.indexOf('\u001f');
             if (sep >= 0) {   //magi.365: text US ctc US tail
@@ -783,7 +786,7 @@ final class ParakeetJa {
                 ctcText = f.length > 1 ? f[1] : "";
                 ctcTail = f.length > 2 ? f[2] : "";
             }
-            Log.i(TAG, "decoding: " + (long) st[6] + " prediction runs, " + (long) st[7] + " joint runs for " + (long) st[4]
+            Log.i(tag, "decoding: " + (long) st[6] + " prediction runs, " + (long) st[7] + " joint runs for " + (long) st[4]
                     + " frames (native" + (viaTpu ? ", encoder on the TPU " + (long) st[2] + " ms" + (pcm.length / 160 + 1 > TpuWindows.T ? " in " + TpuWindows.starts(pcm.length / 160 + 1).length + " windows" : "") : "") + ")" + (st[8] > 0 ? ", " + (long) st[8] + " name(s) by CTC spotting" : "")
                     + (st[5] > 0 && !Double.isNaN(st[13]) ? ", ctc_sure=" + Math.round(st[13] * 100) / 100.0 : "")
                     + (soundTerms || myWordCount > 0 ? ", terms looked for in " + Math.round(st[9]) + " ms" : ""));
@@ -792,7 +795,7 @@ final class ParakeetJa {
                 String[] f = fixes.trim().split("\n");
                 int ear = 0;
                 for (String line : f) if (line.endsWith("\tear")) ear++;
-                Log.i(TAG, f.length + " term(s) by sound" + (sentenceTerms ? " and sentence, " + ear + " found by ear" : "") + (nie.translator.rtranslator.tools.PrivacyLog.textOn() ? ": " + String.join("; ", f).replace('\t', ' ') : ""));
+                Log.i(tag, f.length + " term(s) by sound" + (sentenceTerms ? " and sentence, " + ear + " found by ear" : "") + (nie.translator.rtranslator.tools.PrivacyLog.textOn() ? ": " + String.join("; ", f).replace('\t', ' ') : ""));
             }
             Result res = new Result(text, st[0], (long) st[1], (long) st[2], (long) st[3], (int) st[4], (int) st[5]);
             res.ctcText = ctcText;
