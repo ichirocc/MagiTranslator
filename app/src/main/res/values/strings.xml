@@ -460,7 +460,7 @@
     <string name="preference_title_cpu_threads">Compute threads (trial)</string>
     <string name="preference_title_cpu_decoder_threads">Threads per token (trial)</string>
     <string name="preference_title_cpu_thread_budget">Split the cores in half (trial)</string>
-    <string name="preference_description_cpu_thread_budget">When recognition and translation overlap, the fast cores are shared 3 + 3</string>
+    <string name="preference_description_cpu_thread_budget">While speech is being recognised, recognition runs on half of the fast cores (the fastest ones) and translation on the other half</string>
     <string name="preference_title_thermal_profile">Do less as the phone warms (trial)</string>
     <string name="preference_description_thermal_profile">As the phone warms, recognition and translation use 6, then 4, then 3 cores, and hearing ahead and comparisons rest. A minute after it cools it goes back one step at a time</string>
     <string name="preference_title_model_swap">Keep only the models in use (trial)</string>

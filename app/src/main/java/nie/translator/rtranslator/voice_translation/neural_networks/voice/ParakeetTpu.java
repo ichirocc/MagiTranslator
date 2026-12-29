@@ -27,7 +27,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Trial (setting parakeetTpu, off by default; 12-29): the Japanese model's encoder on the Tensor G5's TPU. The file holds
- * the installed model's own weights (16-bit) compiled for the G5 with one signature of 10 s; the trial screen's
+ * the installed model's own weights (8-bit, widened to 16 inside the model) compiled for the G5 with one signature of 10 s; the trial screen's
  * "hearing on the TPU" measurement downloads and checks it, and only a file it checked is opened. A part of up to 10 s
  * (its tail padding counted) goes features (native) -> this encoder -> decoding (native) in ParakeetJa; a longer part,
  * or any failure here, is recognised as before on the CPU.
@@ -37,7 +37,9 @@ public final class ParakeetTpu implements Closeable {
     public static final String KEY = "parakeetTpu";
     /** set while the model is being opened: found set at the next start, the opening ended the app, and the switch goes off */
     static final String KEY_OPENING = "parakeetTpuOpening";
-    public static final String FILE = "encoder_ja_v5_enc10_Google_Tensor_G5.tflite";
+    public static final String FILE = "encoder_ja_v5_enc10_w8dq_Google_Tensor_G5.tflite";
+    /** the same weights in 16 bits (1.1 GB, up to magi.624): used until the 8-bit file is there, deleted once that passed */
+    private static final String FILE_16 = "encoder_ja_v5_enc10_Google_Tensor_G5.tflite";
     static final String SIG = "enc10", FEATURES = "features", MASK = "mask", OUT = "output_0";
     /** frames of 10 ms the signature takes, mel bands, and the width of an output frame (one per 8 input frames) */
     static final int T = 1000, MELS = 80, D = 1024;
@@ -62,7 +64,17 @@ public final class ParakeetTpu implements Closeable {
     }
 
     /** where the measurement keeps the file (TpuSmallBench.dir) */
-    public static File file(Context c) { return new File(new File(c.getNoBackupFilesDir(), "tpu_small"), FILE); }
+    public static File file(Context c) {
+        File dir = new File(c.getNoBackupFilesDir(), "tpu_small"), f = new File(dir, FILE), before = new File(dir, FILE_16);
+        return !ready(f) && ready(before) ? before : f;
+    }
+
+    /** the measurement, after the 8-bit file passed in {@code dir} */
+    public static void passed(File dir) {
+        File before = new File(dir, FILE_16);
+        unchecked(before);
+        if (before.exists() && !before.delete()) Log.w(TAG, "the 16-bit file not deleted");
+    }
 
     private static File mark(File f) { return new File(f.getPath() + ".ok"); }
 

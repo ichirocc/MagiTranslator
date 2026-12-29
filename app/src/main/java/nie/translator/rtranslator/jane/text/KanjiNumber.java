@@ -148,6 +148,8 @@ public final class KanjiNumber {
         String k = m.group(1);
         // a bare 万 is not "10000" (万年筆, 万一): real amounts are written 一万
         if (k.equals("万") || k.equals("億") || k.equals("兆")) return false;   //億万長者: a bare unit is not an amount
+        //a bare 千 before 歳 / 才 is a given name (千歳), not an age of 1000
+        if (k.equals("千") && (text.startsWith("歳", m.end()) || text.startsWith("才", m.end()))) return false;
         //magi.326: a fraction (三分の一 = one third) is not minutes
         if (FRACTION.matcher(text).region(m.end(), text.length()).lookingAt()) return false;
         if (k.equals("十") && text.startsWith("分", m.end())) {
