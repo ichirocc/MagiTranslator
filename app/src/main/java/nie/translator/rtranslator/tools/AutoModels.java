@@ -33,7 +33,9 @@ public final class AutoModels {
     public static void init(final Global app) {
         app.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
             @Override public void onActivityResumed(Activity a) {
-                if (looked || a instanceof LoadingActivity || a instanceof AccessActivity) return;
+                if (a instanceof LoadingActivity || a instanceof AccessActivity) return;
+                nie.translator.rtranslator.voice_translation.neural_networks.voice.TpuFiles.fetch(app);
+                if (looked) return;
                 looked = true;
                 try {
                     look(app);
