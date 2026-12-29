@@ -412,18 +412,6 @@
     <string name="preference_description_thermal_profile">スマホが熱くなると、聞き取りと翻訳に使うコアを6→4→3に減らし、先に聞く処理と比べる試しを休みます。冷えて1分たつと1段ずつ戻します</string>
     <string name="preference_title_model_swap">使うモデルだけをメモリに置く（試）</string>
     <string name="preference_description_model_swap">写真を読む間は聞き取りのモデルを手放し、会話を開くとその2つの言葉のモデルを読み直します。写真のあとの最初の一言は、少し遅れることがあります</string>
-    <string-array name="cpu_cores_entries">
-        <item>自動（大＋中コア）</item>
-        <item>全コア</item>
-        <item>大コアのみ</item>
-        <item>中コアのみ</item>
-    </string-array>
-    <string-array name="cpu_threads_entries">
-        <item>自動</item><item>1</item><item>2</item><item>3</item><item>4</item><item>5</item><item>6</item><item>7</item><item>8</item>
-    </string-array>
-    <string-array name="cpu_decoder_threads_entries">
-        <item>制限なし</item><item>1</item><item>2</item><item>3</item><item>4</item><item>5</item><item>6</item><item>7</item><item>8</item>
-    </string-array>
     <string name="genai_probe_running">実行中です</string>
     <string name="preference_title_dual_cut_input">2言語の聞き取りを速く（試）</string>
     <string name="preference_description_dual_cut_input">日本語＋ネパール語のとき、話した長さだけ計算します。ネパール語の聞き取りデータが必要です</string>

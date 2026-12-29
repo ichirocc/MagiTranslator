@@ -465,24 +465,6 @@
     <string name="preference_description_thermal_profile">As the phone warms, recognition and translation use 6, then 4, then 3 cores, and hearing ahead and comparisons rest. A minute after it cools it goes back one step at a time</string>
     <string name="preference_title_model_swap">Keep only the models in use (trial)</string>
     <string name="preference_description_model_swap">While a photo is read, the hearing models leave memory; opening a conversation loads those of its two languages again. The first sentence after a photo may come a little later</string>
-    <string-array name="cpu_cores_entries">
-        <item>Auto (big + mid cores)</item>
-        <item>All cores</item>
-        <item>Big core only</item>
-        <item>Mid cores only</item>
-    </string-array>
-    <string-array name="cpu_cores_values" translatable="false">
-        <item>0</item><item>1</item><item>2</item><item>3</item>
-    </string-array>
-    <string-array name="cpu_threads_entries">
-        <item>Auto</item><item>1</item><item>2</item><item>3</item><item>4</item><item>5</item><item>6</item><item>7</item><item>8</item>
-    </string-array>
-    <string-array name="cpu_decoder_threads_entries">
-        <item>No limit</item><item>1</item><item>2</item><item>3</item><item>4</item><item>5</item><item>6</item><item>7</item><item>8</item>
-    </string-array>
-    <string-array name="cpu_threads_values" translatable="false">
-        <item>0</item><item>1</item><item>2</item><item>3</item><item>4</item><item>5</item><item>6</item><item>7</item><item>8</item>
-    </string-array>
     <string name="genai_probe_running">Already running</string>
     <string name="preference_title_dual_cut_input">Faster two-language listening (trial)</string>
     <string name="preference_description_dual_cut_input">For Japanese + Nepali, only the spoken length is computed. Needs the Nepali listening data</string>
