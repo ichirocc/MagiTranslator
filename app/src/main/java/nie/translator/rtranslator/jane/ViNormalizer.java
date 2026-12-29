@@ -146,7 +146,7 @@ public final class ViNormalizer {
 
     private static Pattern any(String p) { return Patterns.of(p, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE); }
     private static final String A_DIGIT = "(?:không|một|hai|ba|bốn|tư|năm|sáu|bảy|bẩy|tám|chín)";
-    private static final Pattern ONE_BY_ONE = any("(?<!\\p{L})(?:phòng|giường|số|gọi|bấm|điện thoại|điện|nhà) " + A_DIGIT + "(?!\\p{L})(?: " + A_DIGIT + "(?!\\p{L})){2,10}+(?! (?:mươi|mốt|lăm|trăm|nghìn|ngàn|triệu|tỷ|tỉ|chục|linh|lẻ|rưỡi|ai|người|bóng|chút|có|lần|ngày|phút|giờ|tiếng|giây|tuần|tháng|năm|tuổi|viên|gói|ống|ly|cốc|cái|chiếc|con|độ|kg|ký|cân|lít|ml|mét|đồng|yên|bước|tầng)(?!\\p{L}))");
+    private static final Pattern ONE_BY_ONE = any("(?<!\\p{L})(?:phòng|giường|số|gọi|bấm|điện thoại|điện|nhà) " + A_DIGIT + "(?!\\p{L})(?: " + A_DIGIT + "(?!\\p{L})){2,10}+(?! (?:mươi|mốt|lăm|trăm|nghìn|ngàn|triệu|tỷ|tỉ|chục|linh|lẻ|rưỡi|ai|người|bóng|chút|lần|ngày|phút|giờ|tiếng|giây|tuần|tháng|năm|tuổi|viên|gói|ống|ly|cốc|cái|chiếc|con|độ|kg|ký|cân|lít|ml|mét|đồng|yên|bước|tầng)(?!\\p{L}))(?!(?<=không) có(?!\\p{L}))");
     private static final Set<String> EMERGENCY = new HashSet<>(Arrays.asList("110", "113", "114", "115", "119"));
 
     private static final Pattern BIRTH_YEAR = any("(?<=(?<!\\p{L})năm )một chín (hai|ba|bốn|năm|sáu|bảy|bẩy|tám|chín)(?: (mươi))?(?: (một|mốt|hai|ba|bốn|tư|lăm|nhăm|sáu|bảy|bẩy|tám|chín))?(?!\\p{L})");

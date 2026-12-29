@@ -594,7 +594,7 @@ public class Translator extends NeuralNetworkApi {
 
     /** what PLaMo and Nano read for a ja<->vi text: "có đau đâu" as "không đau đâu", 8時10分前 as 7時50分 */
     private static String jaViRead(String text, String src) {
-        return "ja".equals(src) ? nie.translator.rtranslator.jane.JaNumberPhrases.forVietnamese(text) : nie.translator.rtranslator.jane.ViNormalizer.forViJa(text);
+        return "ja".equals(src) ? nie.translator.rtranslator.jane.JaNumberPhrases.closed(nie.translator.rtranslator.jane.JaNumberPhrases.forVietnamese(text)) : nie.translator.rtranslator.jane.ViNormalizer.forViJa(text);
     }
 
     /** the words of a ja<->vi text that PLaMo and Nano are given with their translation */

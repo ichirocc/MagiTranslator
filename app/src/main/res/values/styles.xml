@@ -80,11 +80,6 @@
         <item name="elevationOverlayEnabled">false</item>
     </style>
 
-    <style name="MyThemeOverlay.MaterialComponents.MaterialAlertDialogWithTitle" parent="@style/ThemeOverlay.MaterialComponents.MaterialAlertDialog">
-        <item name="colorSurface">?attr/colorBackgroundDialog</item>
-        <item name="android:windowBackground">@drawable/bg_custom_material_dialog</item>
-        <item name="android:backgroundDimAmount">0.7</item>
-    </style>
 
     <style name="ShapeAppearanceOverlay.RTranslator.Dialog.Rounded" parent="">
         <item name="cornerFamily">rounded</item>

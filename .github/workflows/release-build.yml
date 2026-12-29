@@ -244,6 +244,7 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoCards.java \
             app/src/main/java/nie/translator/rtranslator/jane/ReviewMarks.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoFit.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoList.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoPaint.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoStrip.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoShapes.java \
@@ -259,6 +260,7 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoGridTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoCardsTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoFitTest.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoListTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoPaintTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoStripTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoGuideTest.java \
@@ -368,6 +370,7 @@ jobs:
           java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoGridTest   # a ruled table cell by cell: askew, broken lines, the pattern of a screen
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoCardsTest   # a record table as cards: no time or name in the wrong card
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoFitTest   # a translation put in the place of the words on a photo: kept, smaller, wrapped, cut
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoListTest   # translations without room on the photo, numbered under it; sentences cut by its edge
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoPaintTest   # the words on a photo covered with their background, ruled lines kept
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoStripTest   # a tilted line covered along its slant, the lines beside it kept
           java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoGuideTest   # what is said before a photo is taken: tilted, cut, stripes; the automatic shutter
