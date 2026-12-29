@@ -61,8 +61,11 @@ fn main() {
             let t1 = Instant::now();
             let mut first_ms = None;
             let mut on = |_: &[u8]| { first_ms.get_or_insert(t1.elapsed().as_secs_f64() * 1000.0); };
+            let unread = e.unread(slot, &p) as i64;
             let out = e.complete(slot, &p, max, &[TAG, "<|plamo:bos|>"], Some(&mut on), None).unwrap_or_default();
             let s = e.stats;
+            // Engine::unread says what the call then reads (the last token is read again even when it is cached)
+            assert!((s[0] - s[1]).max(1) == unread.max(1) || e.exact_reads_on() && (s[0] - s[1] - unread).abs() <= 4, "unread {unread}, read {}", s[0] - s[1]);
             let same = match &whole { None => { whole = Some(out.clone()); true } Some(w) => *w == out };
             if !same {
                 diff[wi] += 1;

@@ -152,6 +152,8 @@ impl Engine {
 
     /// Exact reads (off by default): a prompt reuses only the cached tokens whose keys and values are those of a
     /// whole read (no generated tokens, no moved run), so a translation is the same whatever was read before it.
+    pub fn exact_reads_on(&self) -> bool { self.exact_reads }
+
     pub fn set_exact_reads(&mut self, on: bool) {
         self.exact_reads = on;
         self.model.tiled_short = on;
@@ -360,18 +362,10 @@ impl Engine {
     /// rest is removed. Returns where reading goes on, the tokens kept and the tokens moved. With `logits` the last
     /// token is always read again (its logits are wanted).
     fn reuse_prefix(&mut self, slot: usize, toks: &[i32], logits: bool) -> (usize, usize, usize) {
-        let cached = &self.cached[slot];
-        let mut keep = 0;
-        while keep < cached.len() && keep < toks.len() && cached[keep] == toks[keep] { keep += 1; }
-        if logits && keep == toks.len() { keep -= 1; }
-        if self.exact_reads {
-            // only what a whole read gives: not the generated tokens, not a part read from a cut or moved
-            keep = keep.min(self.exact[slot]) / 4 * 4;
-        }
+        let (keep, shift) = self.reusable(slot, toks, logits);
         // magi.224: the prompt dropped turns from the front of the history (the conversation was cut back): the turns
         // after them are in the cache further on; they are moved back (K-shift) instead of read again. Device 12-09:
         // reused 12 of 291 / 374 tokens after a cut, 2.8 / 4.0 s of prompt reading
-        let shift = if kv_shift_on() && !self.exact_reads { find_shift(&self.cached[slot], toks, keep) } else { None };
         let mut s = keep;
         let mut shifted = 0;
         if let Some((b, g, m)) = shift {
@@ -390,6 +384,29 @@ impl Engine {
         }
         self.exact[slot] = self.exact[slot].min(keep);
         (s, keep, shifted)
+    }
+
+    /// What `reuse_prefix` would keep of `toks`, nothing changed: the common start, and the run to move (find_shift)
+    fn reusable(&self, slot: usize, toks: &[i32], logits: bool) -> (usize, Option<(usize, usize, usize)>) {
+        let cached = &self.cached[slot];
+        let mut keep = 0;
+        while keep < cached.len() && keep < toks.len() && cached[keep] == toks[keep] { keep += 1; }
+        if logits && keep == toks.len() { keep = keep.saturating_sub(1); }
+        if self.exact_reads {
+            // only what a whole read gives: not the generated tokens, not a part read from a cut or moved
+            keep = keep.min(self.exact[slot]) / 4 * 4;
+        }
+        let shift = if kv_shift_on() && !self.exact_reads { find_shift(cached, toks, keep) } else { None };
+        (keep, shift)
+    }
+
+    /// The tokens of `prefix` (the conversation a prompt starts with) the next `complete` in the slot would have to
+    /// read, the cache as it is now; the cache is not touched.
+    pub fn unread(&self, slot: usize, prefix: &str) -> usize {
+        let toks = self.tok.tokenize(prefix);
+        if slot >= SLOTS { return toks.len(); }
+        let (keep, shift) = self.reusable(slot, &toks, false);
+        toks.len() - keep - shift.map_or(0, |(_, _, m)| m)
     }
 
     /// Reads `prompt` into the slot's cache ahead of time (the conversation the next prompt starts with), `chunk`

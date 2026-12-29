@@ -25,7 +25,7 @@ import java.util.List;
 public final class PlamoTranslator {
     /** cache slots of the model (one per direction, see {@link TextCompletion#complete(int, String, int, String...)}) */
     public static final int SLOT_JA_NE = 0;
-    static final int SLOT_NE_JA = 1;
+    public static final int SLOT_NE_JA = 1;
     /** retries without the conversation (both directions). Device log (magi.56): the retry in the direction's slot
      *  evicted its cached history, and the next sentence read 557-765 prompt tokens again (7.8-14.3 s). */
     public static final int SLOT_RETRY = 2;
@@ -107,10 +107,35 @@ public final class PlamoTranslator {
 
     /** setting (off by default): after sentences without the conversation (busy ones), when it is no longer read ahead
      *  ({@link #UNUSED_BEFORE_NO_WARM}), the next sentence goes without it too instead of reading it all while someone
-     *  waits (device magi.601: 130-200 tokens, 1.1-2.0 s), and it is read ahead again after that one */
+     *  waits (device magi.601: 130-200 tokens, 1.1-2.0 s), and it is read ahead again after that one.
+     *  The same for any sentence whose conversation has more than {@link #UNREAD_MAX} tokens not in the cache: no idle
+     *  time between two sentences, the conversation just cut, the phone hot (its reading ahead rests,
+     *  {@link #restsWhenHot()}). A short one ({@link #keepLastTurn}) gets the turn just before it. A direction not
+     *  spoken in the last {@link #OTHER_WAY_MAX} translations is not read ahead */
     public static final String COLD_NO_HISTORY_KEY = "plamoColdNoHistory";
     private volatile boolean coldNoHistory;
     public void setColdNoHistory(boolean on) { coldNoHistory = on; }
+    /** one or two turns are read with the sentence (about 0.3 s on the phone), more are not waited for */
+    public static final int UNREAD_MAX = 64;
+    public static final int OTHER_WAY_MAX = 4;
+    /** the translations the other way since the last one from Japanese / from Nepali */
+    private volatile int sinceJaNe, sinceNeJa;
+    /** the tokens of the conversation this translation did not wait for, -1: it was not left out for that (for the log) */
+    public volatile int historyUnread = -1;
+    /** the model can say what its cache holds ({@link TextCompletion#unread}): without that, resting would only move
+     *  the reading to where someone waits */
+    private volatile boolean countsUnread;
+    /** true when the conversation is not to be read ahead on a hot phone (the next sentence copes, see above) */
+    public boolean restsWhenHot() { return coldNoHistory && countsUnread; }
+
+    private int unread(String src) {
+        List<PlamoPrompt.Turn> h = history(src);
+        if (h.isEmpty()) return 0;
+        boolean ja = "ja".equals(src);
+        int n = model.unread(ja ? SLOT_JA_NE : SLOT_NE_JA, PlamoPrompt.prefix(src, ja ? "ne" : "ja", h));
+        countsUnread = n >= 0;
+        return n;
+    }
 
     /** magi.363 (pending item B): the setting for a shorter conversation history, off by default. Device logs put
      *  2.6-3.1 s of each plamo+history call in reading the prompt; with it on the history keeps the last turn, is cut
@@ -310,7 +335,16 @@ public final class PlamoTranslator {
         lastTurnOnly = skipConversation && lastTurnNext;
         lastTurnNext = false;
         noteHistoryUse("ja".equals(src), skipConversation);
-        if (coldAt >= UNUSED_BEFORE_NO_WARM && coldNoHistory && !skipConversation) skipConversation = true;   //counted as a use: read ahead again from here
+        if ("ja".equals(src)) { sinceJaNe = 0; sinceNeJa++; } else { sinceNeJa = 0; sinceJaNe++; }
+        historyUnread = -1;
+        if (coldNoHistory && !skipConversation) {   //counted as a use: read ahead again from here
+            int unread = unread(src);
+            if (unread < 0 ? coldAt >= UNUSED_BEFORE_NO_WARM : unread > UNREAD_MAX) {   //-1: not known, by the busy ones before it
+                skipConversation = true;
+                lastTurnOnly = keepLastTurn(0, text) || Boolean.getBoolean("x.last") && text.length() < LONG_CHARS;
+                historyUnread = Math.max(0, unread);
+            }
+        }
         if ("ja".equals(src) && "ne".equals(tgt)) return jaToNe(text);
         if ("ne".equals(src) && "ja".equals(tgt)) return neToJa(text);
         throw new IllegalArgumentException("PLaMo path is for ja <-> ne only: " + src + " -> " + tgt);
@@ -1158,8 +1192,8 @@ public final class PlamoTranslator {
         if (fromJa) unusedJaNe = skipped ? unusedJaNe + 1 : 0; else unusedNeJa = skipped ? unusedNeJa + 1 : 0;
     }
 
-    private boolean warmsJaNe() { return usedJaNe && !nanoHandlesJaNe && unusedJaNe < UNUSED_BEFORE_NO_WARM; }
-    private boolean warmsNeJa() { return usedNeJa && unusedNeJa < UNUSED_BEFORE_NO_WARM; }
+    private boolean warmsJaNe() { return usedJaNe && !nanoHandlesJaNe && unusedJaNe < UNUSED_BEFORE_NO_WARM && !(coldNoHistory && sinceJaNe >= OTHER_WAY_MAX); }
+    private boolean warmsNeJa() { return usedNeJa && unusedNeJa < UNUSED_BEFORE_NO_WARM && !(coldNoHistory && sinceNeJa >= OTHER_WAY_MAX); }
 
     /** for the log: the directions the next warm-up leaves out and their count of translations without the
      *  conversation (numbers only), null when none */
