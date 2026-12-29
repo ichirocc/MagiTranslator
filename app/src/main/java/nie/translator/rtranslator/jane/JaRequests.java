@@ -240,6 +240,14 @@ final class JaRequests {
             {Patterns.of("(?<=(?:呼んでも|声をかけても|話しかけても)、?)(?:意識が)?ぼんやりしていました"), "反応がはっきりしませんでした"},
             // 足がむくんで、靴がはけなくなりました: "I could not put on"; 靴が入らなく is right
             {Patterns.of("(?<=むくんで、?|むくみで、?)靴がはけなく"), "靴が入らなく"},
+            // 一度も起きませんでした: "never slept" (the meaning reversed); 一度も目を覚ましませんでした is right (reading round 6, 2026-12-29)
+            {Patterns.of("(?<=一度も|一回も|1度も|1回も)起きませんでした"), "目を覚ましませんでした"},
+            {Patterns.of("(?<=一度も|一回も|1度も|1回も)起きなかった"), "目を覚まさなかった"},
+            // この薬を飲むと、ふらつくことがあります: "may fall and get angry"; 足元がふらつく is read right (with its hint)
+            {Patterns.of("(?<=と、?|て、?)(?<!足元が)ふらつく(?=ことがあ|かもしれ|おそれ|可能性)"), "足元がふらつく"},
+            // 目薬と塗り薬を間違えないで: "do not forget the eye drops and the ointment" (also for two people's medicines);
+            // 取り違えないで with its hint is read right
+            {Patterns.of("(?<=と[^。、！!？?]{1,20}を、?)間違えない(?=で|よう)"), "取り違えない"},
             // 夜は眠れなかったのではなく、トイレが近かった: "the toilet was near"; said of the night or sleep, where the place is not meant
             {Patterns.of("((?:^|[。！!？?])(?![^。！!？?]*(?:部屋|席|便利|場所|階|ベッドの位置))[^。！!？?]{0,20}?(?:夜|眠|寝|最近|このところ)[^。！!？?]{0,20}?)トイレが近かった"), "$1何度もトイレに行きたくなった"},
             {Patterns.of("((?:^|[。！!？?])(?![^。！!？?]*(?:部屋|席|便利|場所|階|ベッドの位置))[^。！!？?]{0,20}?(?:夜|眠|寝|最近|このところ)[^。！!？?]{0,20}?)トイレが近くて"), "$1何度もトイレに行きたくなって"},

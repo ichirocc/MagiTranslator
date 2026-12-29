@@ -172,6 +172,16 @@ static JA: LazyLock<Ja> = LazyLock::new(|| {
             ),
             // 足がむくんで、靴がはけなくなりました: "I could not put on"; 靴が入らなく is right
             (j::p(r"(?<=むくんで、?|むくみで、?)靴がはけなく"), "靴が入らなく"),
+            // 一度も起きませんでした: "never slept" (the meaning reversed)
+            (j::p(r"(?<=一度も|一回も|1度も|1回も)起きませんでした"), "目を覚ましませんでした"),
+            (j::p(r"(?<=一度も|一回も|1度も|1回も)起きなかった"), "目を覚まさなかった"),
+            // この薬を飲むと、ふらつくことがあります: "may fall and get angry"
+            (
+                j::p(r"(?<=と、?|て、?)(?<!足元が)ふらつく(?=ことがあ|かもしれ|おそれ|可能性)"),
+                "足元がふらつく",
+            ),
+            // 目薬と塗り薬を間違えないで: "do not forget the eye drops and the ointment"
+            (j::p(r"(?<=と[^。、！!？?]{1,20}を、?)間違えない(?=で|よう)"), "取り違えない"),
             // 夜は…トイレが近かった: "the toilet was near"; said of the night or sleep only, not of
             // a room or seat (部屋はトイレが近い)
             (
