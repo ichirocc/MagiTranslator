@@ -68,7 +68,19 @@ public final class BigTrMode {
             final BigTr c = client();
             if (tell && c != null) {
                 needsRun = true;
-                new Thread(() -> c.command("stop", null, true), "bigtr-stop").start();
+                new Thread(() -> {
+                    c.command("stop", null, true);
+                    //the machine is given back a few seconds after the stop: the log says when it stopped answering
+                    long t0 = SystemClock.elapsedRealtime();
+                    for (int i = 0; i < 12 && needsRun && mode.state() == Mode.State.OFF; i++) {
+                        SystemClock.sleep(5_000);
+                        boolean answers = false;
+                        try { answers = c.refresh(Mode.PROBE_WAIT_MS) != null; } catch (RuntimeException e) { /*no answer*/ }
+                        long s = (SystemClock.elapsedRealtime() - t0) / 1000;
+                        if (!answers) { Log.i(TAG, "after stop: no answer from " + s + " s"); return; }
+                        if (i == 11) Log.w(TAG, "after stop: still answers at " + s + " s");
+                    }
+                }, "bigtr-stop").start();
             }
         }
         Log.i(TAG, "switch " + (on ? "on" : "off"));
