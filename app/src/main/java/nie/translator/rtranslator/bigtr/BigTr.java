@@ -136,7 +136,7 @@ public final class BigTr {
         }
         if (!(m.get("text") instanceof String) || !id.equals(m.get("id")) || ((String) m.get("text")).trim().isEmpty()) return own("bad_answer");
         remote++;
-        return new Outcome((String) m.get("text"), m.get("model") == null ? null : String.valueOf(m.get("model")), strings(m.get("used")), null);
+        return new Outcome((String) m.get("text"), m.get("model") == null ? h.modelId : String.valueOf(m.get("model")), strings(m.get("used")), null);
     }
 
     /**

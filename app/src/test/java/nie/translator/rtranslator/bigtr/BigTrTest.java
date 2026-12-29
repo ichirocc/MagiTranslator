@@ -83,9 +83,10 @@ public class BigTrTest {
 
         // one silence: sent again once with the same body, then taken
         f.silent = 1;
-        f.answer = "{\"v\":1,\"id\":\"u-4\",\"text\":\"ठीक\",\"model\":\"m1\",\"used\":[]}";
+        f.answer = "{\"v\":1,\"id\":\"u-4\",\"text\":\"ठीक\",\"used\":[]}";
         n = f.bodies.size();
         o = b.translate("u-4", "ja", "ne", "はい", null, null, null);
+        check("m1".equals(o.model), "an answer without model: the model /health named");
         check(o.remote() && f.bodies.size() == n + 2 && f.bodies.get(n).equals(f.bodies.get(n + 1)), "one resend with the same id and body");
         // two silences: the phone's own model
         f.silent = 2;
