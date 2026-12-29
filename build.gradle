@@ -24,6 +24,11 @@ allprojects {
         mavenCentral()
         maven { url = 'https://jitpack.io' }
         maven { url = 'https://maven.google.com' }
+        // GeckoView (the kept notebook page of the high-accuracy mode) comes from Mozilla's repository only
+        exclusiveContent {
+            forRepository { maven { url = 'https://maven.mozilla.org/maven2/' } }
+            filter { includeGroup 'org.mozilla.geckoview' }
+        }
         
     }
 }

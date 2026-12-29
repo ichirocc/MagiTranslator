@@ -590,6 +590,10 @@
     <string name="preference_description_cap_part_join">A Japanese part cut at the length cap translates its earlier sentences now and keeps its last one for the next part</string>
     <string name="preference_title_cap_whole_now">A whole sentence at the length cap goes at once (trial)</string>
     <string name="preference_description_cap_whole_now">With the switch above: a last sentence said to its end is translated now and does not wait for the next part</string>
+    <string name="preference_title_big_tr">Translate with high accuracy (trial)</string>
+    <string name="preference_description_big_tr">A large model on Google Colab translates and the phone only hears. The sentences heard leave the phone. Whenever no answer comes in time, the phone translates as before. Uses Colab units. Never run on a device yet.</string>
+    <string name="preference_title_open_big_tr">Open the high-accuracy page</string>
+    <string name="preference_description_open_big_tr">Start the notebook, choose the model and stop it here. Nothing is downloaded before you choose.</string>
     <string name="preference_title_mid_sentence_cut">Cut at a sentence end while still talking (trial)</string>
     <string name="preference_description_mid_sentence_cut">Conversation mode, Japanese: long talk is heard every 3 seconds and cut where a sentence ends, so its translation starts before the speaker stops. Uses more of the processor</string>
     <string name="preference_title_speculate_asr">Listen ahead (trial)</string>

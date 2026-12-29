@@ -34,7 +34,7 @@ public final class FlagDefaults {
             "instantRow", "instantRowText",
             //12-25 settings review: the switches of the trial screen (preferences_trials.xml)
             "micBeamform", "tvSkip", "rustMic", "rustMicUnprocessed", "rustText", "rustTextCompare", "rustFlowShadow", "gateDenoised", "noiseGuard", "parakeetCtcCheck", "asrDoubt", "ctcDigitFill", "ctcOneCharTail", "countingFix",
-            "parakeetValidLength", "capPartJoin", "capWholeNow", "midSentenceCut", "speakerSplit", "speakerTpu", "speakerColors", "speakerLanguage", "speculateAsr", "endAtSentence", "micSteadyCut", "latencyGuards", "dualGuard", "asrContextTerms",
+            "parakeetValidLength", "capPartJoin", "capWholeNow", "midSentenceCut", "bigTr", "speakerSplit", "speakerTpu", "speakerColors", "speakerLanguage", "speculateAsr", "endAtSentence", "micSteadyCut", "latencyGuards", "dualGuard", "asrContextTerms",
             "asrTopicTerms", "voiceQueueDropStale",
             "numberRepair", "jaBelowZero", "safetyCheck", "plamoBusyNoExamples", "plamoBusyLastTurn", "plamoShortHistory",
             "plamoTightJaCap", "plamoReadAhead", "plamoColdNoHistory", "plamoLongHistory", "plamoThreadsCompare", "partVoiceCheck", "vietAsrScoreFloor", "viBothDoubtful", "cpuThreadBudget", "coordinator", "modelSwap", "thermalProfile",

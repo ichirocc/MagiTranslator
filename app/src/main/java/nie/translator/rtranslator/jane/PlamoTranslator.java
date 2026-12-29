@@ -1112,8 +1112,28 @@ public final class PlamoTranslator {
         return n;
     }
 
+    /** High-accuracy mode: a larger model outside the phone is asked first. It gets the sentence as prepared here and
+     *  the turns of the conversation (no examples, no glossary: the user's own words stay on the phone); null from it,
+     *  or no remote at all (the default), and the phone's own model translates as before. The rules after a
+     *  translation run on its answer as on the phone's own. */
+    public interface Remote {
+        String complete(String src, String tgt, String text, List<PlamoPrompt.Turn> conversation);
+    }
+
+    public static volatile Remote remote;
+
     private String complete(String src, String tgt, String text, List<PlamoPrompt.Turn> history, List<Glossary.Term> terms) throws Exception {
         if ("ja".equals(src)) usedJaNe = true; else usedNeJa = true;
+        Remote far = remote;
+        if (far != null) {
+            String got = null;
+            try {
+                int n = Math.max(0, Math.min(conversationTurns(src, history), history == null ? 0 : history.size()));
+                got = far.complete(src, tgt, text, history == null ? null : history.subList(0, n));
+            } catch (RuntimeException ignored) {   //the mode never stops a translation
+            }
+            if (got != null && !got.trim().isEmpty()) return PlamoPrompt.clean(Normalizer.normalize(got, Normalizer.Form.NFC));
+        }
         if (!retrying) setCachedTurns(src, conversationTurns(src, history));   // the prompt starts with these turns
         String prompt = PlamoPrompt.build(src, tgt, text, history, terms, polite);
         java.util.function.Consumer<String> draft = activeDraft;
