@@ -1386,6 +1386,12 @@ public class FixedExpressionsTest {
     // spoken reports of the one in care (2026-12-29): 〜ちゃって, ムセ, 振戦, ご飯のとき, うんち 3日, 酸素 2リットル流してます, 二、三回, サチュ, 上が九十切って, 錠ずつ, もう一か月
     // own sentences run on Kaggle (2026-12-29): meal amounts read as "I ate", 薬をつぶさないで, 八時十分前 in kanji for Vietnamese; 水1200 read as Wednesday
     private static void ownBatch1229() {
+        // ja -> vi: a symptom said without a subject keeps none ("tôi" the model guessed goes); kept when the Japanese says who
+        for (String[] p : new String[][] {{"頭が少し痛いです。", "Đầu tôi hơi đau một chút.", "Đầu hơi đau một chút."}, {"胸が苦しいです。", "Tôi bị tức ngực.", "Bị tức ngực."},
+                {"最近、体重が二キロ減りました。", "Dạo gần đây cân nặng của tôi giảm được 2 kg.", "Dạo gần đây cân nặng giảm được 2 kg."},
+                {"私は頭が少し痛いです。", "Tôi hơi đau đầu."}, {"おかゆは全部食べました。", "Tôi đã ăn hết cháo rồi."}, {"最近、少し疲れています。", "Dạo gần đây tôi hơi mệt."},
+                {"頭が痛いので、あとで血圧を測ってください。", "Hãy đo huyết áp cho tôi sau."}, {"田中さんの手がしびれています。", "Tay tôi bị tê."}, {"頭が痛い。", "Tôi."}, {"体が熱っぽいです。", "Người tôi bị nóng."}, {"朝から体が痛いです。", "Từ sáng người tôi bị đau nhức."}, {"背中がかゆいので、かいてくれますか。", "Lưng tôi ngứa, bạn có thể gãi cho tôi không?"}, {"お腹が痛いので、誰か来て。", "Bụng đau quá, có ai đến giúp tôi không?"}, {"なんか、だるくて。", "Tôi thấy mệt mỏi.", "Thấy mệt mỏi."}})
+            eq(ViUnsaidSubject.drop(p[0], p[1]), p[p.length - 1], "unsaid subject, Vietnamese " + p[0]);
         // 起きたら、すぐ教えてください: "I will tell you when I wake up" in Vietnamese; only requests to tell / call, only the sentence head
         for (String[] p : new String[][] {{"起きたら、すぐ教えてください。", "起きたのが分かったら、すぐ教えてください。"}, {"朝、目が覚めたら知らせてね。", "朝、目が覚めたのが分かったら知らせてね。"},
                 {"私が起きたら、すぐ教えてください。"}, {"終わったら、すぐ教えてください。"}, {"起きたら、顔を洗ってください。"}})
@@ -2775,6 +2781,8 @@ public class FixedExpressionsTest {
         eq(SourceWords.ne("अहिले उहाँको बेडको बार तल नझार्नुहोस्।"), "अहिलेलाई उहाँको बेडको बार तल नझार्नुहोस्।", "not now: do not lower");
         eq(SourceWords.ne("अहिले नुहाउनुहोस्।"), "अहिले नुहाउनुहोस्।", "bathe now: no negation");
         eq(SourceWords.ne("हजुरआमाको पानी नदिनुहोस्।"), "हजुरआमालाई पानी नदिनुहोस्।", "do not give grandmother water");
+        eq(JaRequests.forNepali("4時前に食べてしまうのがとてもいいです。"), "4時前に食べてしまうのがとてもいいです。", "とても is no 〜ても: a recommendation, not a permission");
+        eq(JaRequests.forNepali("座ってもいいです。"), "座ってもかまいません。", "a permission stays");
         eq(SourceWords.ne("अहिले बिरामीको खाना नदिनुहोस्।"), "अहिलेलाई बिरामीलाई खाना नदिनुहोस्।", "not now: do not give the patient food");
         eq(SourceWords.ne("बिरामीको औषधि अरूलाई नदिनुहोस्।"), "बिरामीको औषधि अरूलाई नदिनुहोस्।", "the patient's medicine to others");
         eq(SourceWords.ne("बिरामीको पानी दिनुहोस्।"), "बिरामीको पानी दिनुहोस्।", "give: not touched");
