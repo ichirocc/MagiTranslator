@@ -1002,9 +1002,7 @@ public class TranslationFragment extends Fragment {
         PhotoReader.Photo photo = photoToCheck;
         photoToCheck = null;
         if (photo == null || getView() == null || !photo.text.contentEquals(inputText.getText())) return;
-        photoFixButton.setText(R.string.photo_fix_searching);
-        photoFixButton.setEnabled(false);
-        photoFixButton.setVisibility(View.VISIBLE);
+        photoFixButton.setVisibility(View.GONE);   //shown when there is something to choose, not while looking
         photoSearched = photo;
         fixSearch = PhotoFixSearch.start(photo, (offers, complete, asked) -> {
             fixSearch = null;
@@ -1020,6 +1018,7 @@ public class TranslationFragment extends Fragment {
             photoFixButton.setText(getString(R.string.photo_fix_offers, offers.size()));
             if (cardsDialog != null) cardsDialog.misreadChanged();
             photoFixButton.setEnabled(true);
+            photoFixButton.setVisibility(View.VISIBLE);
         });
     }
 
@@ -1085,7 +1084,7 @@ public class TranslationFragment extends Fragment {
         dropOverlay();
         placeLines(photo, lines);
         photoOverlayButton.setEnabled(true);
-        photoOverlayButton.setVisibility(overlayPlaces.isEmpty() || !onPhoto ? View.GONE : View.VISIBLE);
+        photoOverlayButton.setVisibility(overlayPlaces.isEmpty() || !onPhoto || cards != null ? View.GONE : View.VISIBLE);   //the cards have the photo too: one button
         if (cards == null) return;
         photoCardsButton.setVisibility(View.VISIBLE);
         if (cardsOpened == photo || !getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return;

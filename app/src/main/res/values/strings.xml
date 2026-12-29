@@ -796,7 +796,6 @@
     <string name="photo_guide_phone_camera">Use the phone\'s camera app</string>
     <string name="camera_permission_needed">Taking a photo needs the camera permission. It can be given in the phone\'s settings, under Apps. Saved pictures work without it.</string>
     <string name="camera_picker_not_available">The pictures could not be opened.</string>
-    <string name="photo_fix_searching">Looking for misread characters…</string>
     <string name="photo_fix_offers">Maybe misread: %1$d</string>
     <string name="review_number">Check the number and unit</string>
     <string name="review_not">Check: a “not” may be lost</string>
