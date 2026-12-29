@@ -588,6 +588,8 @@
     <string name="preference_description_parakeet_ctc_check">A second decoding is run too, and a sentence dropped after a pause is added back</string>
     <string name="preference_title_plamo_short_history">Shorter context (trial)</string>
     <string name="preference_description_plamo_short_history">Only the last turn is passed to the translation, which starts sooner. The history on screen is not deleted</string>
+    <string name="preference_title_plamo_threads_compare">Compare translation thread counts (trial)</string>
+    <string name="preference_description_plamo_threads_compare">Every other translation uses one thread fewer, so one conversation\'s log shows which count is faster. Translations do not change. For measuring: turn it off afterwards.</string>
     <string name="preference_title_plamo_tight_ja_cap">Tighter length limit (trial)</string>
     <string name="preference_description_plamo_tight_ja_cap">Translations into Japanese stop sooner when the same words start repeating</string>
     <string name="preference_title_plamo_busy_last_turn">Pass the last turn when busy (trial)</string>
