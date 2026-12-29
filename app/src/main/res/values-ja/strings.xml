@@ -380,6 +380,9 @@
     <string name="preference_description_parakeet_tpu">聞き取りの重い計算を TPU に回します。「TPU の測定」の聞き取りで入れたファイルを使い、10 秒までの声が対象です。長い声や、うまく動かないときは今までどおりです。オンはアプリを開き直して 15 秒ほどで効き、オフはすぐ効きます</string>
     <string name="tpu_encoder_bench_in_use">「日本語の聞き取りを TPU で動かす（試）」がオンで、聞き取りが同じモデルを開いています。このまま測ると同じモデルを 2 つ開くことになり、メモリの数字が正しく出ません。切り替えをオフにしてから測ってください</string>
     <string name="parakeet_tpu_no_file">TPU 用のファイルがまだありません。先に「TPU の測定」から「TPU で聞き取りを測る」を 1 回動かしてください。それまでは今までどおりです</string>
+    <string name="preference_title_plamo_tpu_read">翻訳の読み込みを TPU で行う（試）</string>
+    <string name="preference_description_plamo_tpu_read">前の会話を付けずに訳す文のうち、TPU のほうが速い見込みの文だけ、読む計算を TPU に回します（Pixel 10 だけ）。短い文と、訳を書く計算は今までどおり CPU です。「TPU の測定」の翻訳で入れたファイルを使い、メモリを約 1.5 GB 多く使います。オンはアプリを開き直すと効き、オフはすぐ効きます</string>
+    <string name="plamo_tpu_no_file">TPU 用のファイルがまだありません。先に「TPU の測定」から「TPU で翻訳を測る」を 1 回動かしてください。それまでは今までどおりです</string>
     <string name="preference_title_tpu_ocr_bench">TPU で写真を読んで比べる</string>
     <string name="preference_title_tpu_small_bench">TPU で音声と写真を測る</string>
     <string name="preference_title_tpu_plamo_bench">TPU で翻訳を測る</string>

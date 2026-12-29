@@ -750,6 +750,13 @@ public class Translator extends NeuralNetworkApi {
             }
             plamoAdapterStamp = stamp;
             plamoTranslator = null;   //history computed with the other weights
+            closePlamoReader();
+            //setting plamoTpuRead (off by default): prompts without the conversation read on the TPU, with the same adapter
+            //(only the 0.8B model: the file holds its weights)
+            if (model.equals(nie.translator.rtranslator.plamo.PlamoModels.file(global.getFilesDir(), nie.translator.rtranslator.plamo.PlamoModels.Variant.SMALL))) {
+                plamoReader = nie.translator.rtranslator.plamo.tpu.PlamoTpuReader.start(global, ok ? adapter : null);
+                plamoEngine.setReader(plamoReader);
+            }
         }
         nie.translator.rtranslator.jane.PlamoTranslator pt = plamoTranslator;
         if (pt == null) {
@@ -1163,7 +1170,19 @@ public class Translator extends NeuralNetworkApi {
         }
     }
 
+    /** setting plamoTpuRead: null while it is off */
+    private nie.translator.rtranslator.plamo.tpu.PlamoTpuReader plamoReader;
+
+    private void closePlamoReader() {
+        nie.translator.rtranslator.plamo.tpu.PlamoTpuReader r = plamoReader;
+        plamoReader = null;
+        if (r == null) return;
+        if (plamoEngine != null) plamoEngine.setReader(null);
+        r.close();
+    }
+
     private void closePlamo() {
+        closePlamoReader();
         warm = false;   //the next translation loads it again: the icon shows while it does
         nie.translator.rtranslator.plamo.PlamoEngine e = plamoEngine;
         plamoEngine = null;
