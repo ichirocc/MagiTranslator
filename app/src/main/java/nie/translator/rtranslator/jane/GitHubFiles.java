@@ -90,6 +90,14 @@ public final class GitHubFiles {
 
     /** Opens the file for reading (following up to 5 redirects within GitHub's hosts), capped at MAX_BYTES. */
     public static InputStream open(String url) throws IOException {
+        return openIfChanged(url, null, null);
+    }
+
+    /**
+     * As {@link #open}, for a file fetched before: {@code etag} is the mark the server gave then (null: none), and
+     * null comes back when the file still carries it. {@code newEtag[0]} gets the mark of the file opened (or null).
+     */
+    public static InputStream openIfChanged(String url, String etag, String[] newEtag) throws IOException {
         if (!isAllowed(url)) throw new DownloadException("not a GitHub https address");
         String cur = rawUrl(url.trim());
         for (int hop = 0; hop < 6; hop++) {
@@ -98,8 +106,10 @@ public final class GitHubFiles {
             c.setConnectTimeout(15000);
             c.setReadTimeout(30000);
             c.setRequestProperty("User-Agent", "MagiTranslator");
+            if (etag != null) c.setRequestProperty("If-None-Match", etag);
             int code;
             try { code = c.getResponseCode(); } catch (IOException e) { c.disconnect(); throw e; }   //magi.212: not left open
+            if (code == 304 && etag != null) { c.disconnect(); return null; }
             if (code >= 300 && code < 400) {
                 String next = c.getHeaderField("Location");
                 c.disconnect();
@@ -110,6 +120,7 @@ public final class GitHubFiles {
                 continue;
             }
             if (code != 200) { c.disconnect(); throw new DownloadException("HTTP " + code); }
+            if (newEtag != null && newEtag.length > 0) newEtag[0] = c.getHeaderField("ETag");
             long len = c.getContentLengthLong();
             if (len > MAX_BYTES) { c.disconnect(); throw new DownloadException("file too large"); }
             InputStream body;
