@@ -507,6 +507,8 @@
     <string name="preference_description_plamo_read_ahead">Between translations the conversation is read a little at a time for the next sentence, giving way at once to speech and to the next translation. Translations should start sooner. Not while the screen is off</string>
     <string name="preference_title_plamo_cold_no_history">No rereading of the conversation after busy sentences (trial)</string>
     <string name="preference_description_plamo_cold_no_history">After two or more sentences translated without the conversation, the next one goes without it too, and the conversation is read in the idle time after it. That sentence should come about a second sooner. A short answer that depends on what was said before can come out differently</string>
+    <string name="preference_title_whisper_on_demand">Whisper opened only when needed (trial)</string>
+    <string name="preference_description_whisper_on_demand">Whisper (the spare recogniser) is not opened at start but when a part needs it, and closed after 10 minutes unused. Frees memory; the first part that needs it is 1-2 s later. Works from the next start.</string>
     <string name="preference_title_viet_asr_score_floor">Unsure Vietnamese is not translated (trial)</string>
     <string name="preference_description_viet_asr_score_floor">When only Vietnamese is heard, a sentence scored under -1.2 is dropped, not translated. Today it is translated however low its score.</string>
     <string name="preference_title_vi_both_doubtful">Two translations that disagree are not shown (trial)</string>

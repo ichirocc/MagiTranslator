@@ -224,84 +224,146 @@ public class Recognizer extends NeuralNetworkApi {
         //onnxEnv = OrtEnvironment.getEnvironment(OrtLoggingLevel.ORT_LOGGING_LEVEL_VERBOSE);
         onnxEnv = nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.getEnvironment();
 
-        String modelInitPath = global.getFilesDir().getPath() + "/Whisper_initializer.onnx";
-        String decoderPath = global.getFilesDir().getPath() + "/Whisper_decoder.onnx";
-        String cacheInitPath = global.getFilesDir().getPath() + "/Whisper_cache_initializer.onnx";
-        String cacheInitBatchPath = global.getFilesDir().getPath() + "/Whisper_cache_initializer_batch.onnx";
-        String detokenizerPath = global.getFilesDir().getPath() + "/Whisper_detokenizer.onnx";
+        whisperOnDemand = androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(KEY_WHISPER_ON_DEMAND, false);
 
         new Thread(new Runnable() {
             @Override
             public void run() {
-                // built into locals and published together under the lock, after checking destroy() has not run:
-                // a destroy during the load closed the sessions made so far, and the load then set the rest on a
-                // destroyed recognizer (native memory never freed) and reported it ready
-                java.util.List<OrtSession> made = new java.util.ArrayList<>();
+                if (whisperOnDemand) {
+                    //setting whisperOnDemand: Whisper is opened by the first part that needs it (loadWhisperLocked)
+                    android.util.Log.i("performance", "Whisper not opened at start (whisperOnDemand)");
+                    if (destroyed) return;
+                    initListener.onInitializationFinished();
+                    enqueue(Recognizer.this::preloadParakeet);
+                    return;
+                }
                 try {
-                    OrtSession.SessionOptions initSessionOptions = new OrtSession.SessionOptions();
-                    nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(initSessionOptions);   //the app-wide shared CPU pool (OrtRuntimeConfig)
-                    initSessionOptions.setCPUArenaAllocator(false);
-                    initSessionOptions.setMemoryPatternOptimization(false);
-                    initSessionOptions.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT);
-                    OrtSession newInit = onnxEnv.createSession(modelInitPath, initSessionOptions);
-                    initSessionOptions.close();   //magi.212: the session keeps its own copy (native options were left open)
-                    made.add(newInit);
-
-                    OrtSession newEncoder = createEncoderSession();
-                    made.add(newEncoder);
-
-                    OrtSession.SessionOptions cacheSessionOptions = new OrtSession.SessionOptions();
-                    nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(cacheSessionOptions);   //the app-wide shared CPU pool (OrtRuntimeConfig)
-                    cacheSessionOptions.setCPUArenaAllocator(false);
-                    cacheSessionOptions.setMemoryPatternOptimization(false);
-                    cacheSessionOptions.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT);
-                    OrtSession newCacheInit = onnxEnv.createSession(cacheInitPath, cacheSessionOptions);
-                    made.add(newCacheInit);
-                    OrtSession newCacheInitBatch = onnxEnv.createSession(cacheInitBatchPath, cacheSessionOptions);
-                    cacheSessionOptions.close();
-                    made.add(newCacheInitBatch);
-
-                    OrtSession.SessionOptions decoderSessionOptions = new OrtSession.SessionOptions();
-                    nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(decoderSessionOptions);   //the app-wide shared CPU pool (OrtRuntimeConfig)
-                    decoderSessionOptions.setCPUArenaAllocator(false);
-                    decoderSessionOptions.setMemoryPatternOptimization(false);
-                    decoderSessionOptions.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT);
-                    OrtSession newDecoder = onnxEnv.createSession(decoderPath, decoderSessionOptions);
-                    decoderSessionOptions.close();
-                    made.add(newDecoder);
-
-                    WhisperDetokenizer newDetokenizer = WhisperDetokenizer.load(new java.io.File(detokenizerPath));   //vocabulary read from the downloaded Whisper_detokenizer.onnx
-                    WhisperDetokenizer.TokenBytes newTokenBytes = newDetokenizer.tokenBytes();
-                    try {
-                        ai.onnxruntime.WhisperDecoder.setTokenBytes(newTokenBytes.bytes, newTokenBytes.ends);   //the native decode's Nepali rows
-                    } catch (Throwable e) {
-                        android.util.Log.w("performance", "Whisper token bytes not given to the native decoder: " + e);
-                    }
-
-                    synchronized (lock) {
-                        if (destroyed) {
-                            closeAll(made);
-                            return;   //no "ready" from a recognizer that was destroyed while it loaded
-                        }
-                        initSession = newInit;
-                        encoderSession = newEncoder;
-                        cacheInitSession = newCacheInit;
-                        cacheInitBatchSession = newCacheInitBatch;
-                        decoderSession = newDecoder;
-                        detokenizer = newDetokenizer;
-                        tokenBytes = newTokenBytes;
-                    }
+                    if (!publishWhisper(loadWhisper())) return;   //no "ready" from a recognizer that was destroyed while it loaded
                     //destroy() can come between the publish above and here: no "ready" from a destroyed recognizer
                     if (!destroyed) initListener.onInitializationFinished();
                     enqueue(Recognizer.this::warmUpEncoder);   //magi.187: on the recognizer thread, before any real part
                     enqueue(Recognizer.this::preloadParakeet);   //magi.240: Parakeet too, not on the first Japanese part
                 } catch (Exception e) {
                     e.printStackTrace();
-                    closeAll(made);   //a partly loaded set is never published
                     if (!destroyed) initListener.onError(new int[]{ErrorCodes.ERROR_LOADING_MODEL},0);
                 }
             }
         }).start();
+    }
+
+    /** setting whisperOnDemand (trial, off): Whisper is not opened at start but by the first part that needs it, and
+     *  closed again after PARAKEET_IDLE_MS unused, as the other speech models. Off: opened and warmed at start, kept */
+    public static final String KEY_WHISPER_ON_DEMAND = "whisperOnDemand";
+    private final boolean whisperOnDemand;
+    private long whisperUsedAt = 0;
+
+    /** the base Whisper's sessions and vocabulary, opened together */
+    private static final class WhisperSet {
+        final java.util.List<OrtSession> made = new java.util.ArrayList<>();
+        OrtSession init, encoder, cacheInit, cacheInitBatch, decoder;
+        WhisperDetokenizer detokenizer;
+        WhisperDetokenizer.TokenBytes tokenBytes;
+    }
+
+    /** opens the base Whisper (a part made is closed again when one fails) */
+    private WhisperSet loadWhisper() throws Exception {
+        String modelInitPath = global.getFilesDir().getPath() + "/Whisper_initializer.onnx";
+        String decoderPath = global.getFilesDir().getPath() + "/Whisper_decoder.onnx";
+        String cacheInitPath = global.getFilesDir().getPath() + "/Whisper_cache_initializer.onnx";
+        String cacheInitBatchPath = global.getFilesDir().getPath() + "/Whisper_cache_initializer_batch.onnx";
+        String detokenizerPath = global.getFilesDir().getPath() + "/Whisper_detokenizer.onnx";
+        // built into locals and published together under the lock, after checking destroy() has not run:
+        // a destroy during the load closed the sessions made so far, and the load then set the rest on a
+        // destroyed recognizer (native memory never freed) and reported it ready
+        WhisperSet w = new WhisperSet();
+        java.util.List<OrtSession> made = w.made;
+        try {
+            OrtSession.SessionOptions initSessionOptions = new OrtSession.SessionOptions();
+            nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(initSessionOptions);   //the app-wide shared CPU pool (OrtRuntimeConfig)
+            initSessionOptions.setCPUArenaAllocator(false);
+            initSessionOptions.setMemoryPatternOptimization(false);
+            initSessionOptions.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT);
+            w.init = onnxEnv.createSession(modelInitPath, initSessionOptions);
+            initSessionOptions.close();   //magi.212: the session keeps its own copy (native options were left open)
+            made.add(w.init);
+
+            w.encoder = createEncoderSession();
+            made.add(w.encoder);
+
+            OrtSession.SessionOptions cacheSessionOptions = new OrtSession.SessionOptions();
+            nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(cacheSessionOptions);   //the app-wide shared CPU pool (OrtRuntimeConfig)
+            cacheSessionOptions.setCPUArenaAllocator(false);
+            cacheSessionOptions.setMemoryPatternOptimization(false);
+            cacheSessionOptions.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT);
+            w.cacheInit = onnxEnv.createSession(cacheInitPath, cacheSessionOptions);
+            made.add(w.cacheInit);
+            w.cacheInitBatch = onnxEnv.createSession(cacheInitBatchPath, cacheSessionOptions);
+            cacheSessionOptions.close();
+            made.add(w.cacheInitBatch);
+
+            OrtSession.SessionOptions decoderSessionOptions = new OrtSession.SessionOptions();
+            nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(decoderSessionOptions);   //the app-wide shared CPU pool (OrtRuntimeConfig)
+            decoderSessionOptions.setCPUArenaAllocator(false);
+            decoderSessionOptions.setMemoryPatternOptimization(false);
+            decoderSessionOptions.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT);
+            w.decoder = onnxEnv.createSession(decoderPath, decoderSessionOptions);
+            decoderSessionOptions.close();
+            made.add(w.decoder);
+
+            w.detokenizer = WhisperDetokenizer.load(new java.io.File(detokenizerPath));   //vocabulary read from the downloaded Whisper_detokenizer.onnx
+            w.tokenBytes = w.detokenizer.tokenBytes();
+            try {
+                ai.onnxruntime.WhisperDecoder.setTokenBytes(w.tokenBytes.bytes, w.tokenBytes.ends);   //the native decode's Nepali rows
+            } catch (Throwable e) {
+                android.util.Log.w("performance", "Whisper token bytes not given to the native decoder: " + e);
+            }
+            return w;
+        } catch (Exception e) {
+            closeAll(made);   //a partly loaded set is never published
+            throw e;
+        }
+    }
+
+    /** @return false when the recognizer was destroyed meanwhile (the set is closed then) */
+    private boolean publishWhisper(WhisperSet w) {
+        synchronized (lock) {
+            if (destroyed) {
+                closeAll(w.made);
+                return false;
+            }
+            initSession = w.init;
+            encoderSession = w.encoder;
+            cacheInitSession = w.cacheInit;
+            cacheInitBatchSession = w.cacheInitBatch;
+            decoderSession = w.decoder;
+            detokenizer = w.detokenizer;
+            tokenBytes = w.tokenBytes;
+        }
+        return true;
+    }
+
+    /** setting whisperOnDemand, under {@code lock} on the recognizer thread: Whisper opened for a part that needs it.
+     *  @return whether it is open */
+    private boolean loadWhisperLocked() {
+        if (initSession != null) return true;
+        if (destroyed) return false;
+        long t0 = SystemClock.elapsedRealtime();
+        try {
+            if (!publishWhisper(loadWhisper())) return false;
+        } catch (Exception | OutOfMemoryError e) {
+            android.util.Log.w("performance", "Whisper not opened on demand: " + e.getClass().getSimpleName());
+            return false;
+        }
+        android.util.Log.i("performance", "Whisper opened on demand in " + (SystemClock.elapsedRealtime() - t0) + " ms");
+        return true;
+    }
+
+    /** setting whisperOnDemand, under {@code lock}: the base Whisper closed (the Nepali one keeps its own rule) */
+    private void closeWhisperLocked(String why) {
+        if (initSession == null) return;
+        closeAll(java.util.Arrays.asList(initSession, encoderSession, cacheInitSession, cacheInitBatchSession, decoderSession));
+        initSession = encoderSession = cacheInitSession = cacheInitBatchSession = decoderSession = null;
+        android.util.Log.i("performance", "Whisper " + why + ": released");
     }
 
     /**
@@ -422,6 +484,7 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     public void initializeEncoderSession() throws OrtException {
+        if (whisperOnDemand && initSession == null) return;   //opened with the new setting by the next part that needs it
         // build the new session first: if that fails the old one stays usable
         OrtSession fresh = createEncoderSession();
         // swap under the recognition lock (recognize() runs entirely inside it), then close the old one
@@ -860,6 +923,17 @@ public class Recognizer extends NeuralNetworkApi {
         //a Nepali part (also one the built-in Whisper judged Nepali: reportAsMulti) by the Nepali Parakeet-form model,
         //when it is downloaded and on; the Nepali Whisper below is then neither loaded nor run
         if (data != null && data.neDual && ParakeetNe.enabled(global) && ensureParakeetNe() && recognizeNepali(data)) data = null;
+        if (whisperOnDemand && data == null && initSession != null && SystemClock.elapsedRealtime() - whisperUsedAt > PARAKEET_IDLE_MS) {
+            closeWhisperLocked("unused for " + PARAKEET_IDLE_MS / 60000 + " min");
+        }
+        if (whisperOnDemand && data != null) {
+            if (!loadWhisperLocked()) {
+                answerDropped(data);   //answered with nothing: a part never answered keeps the service busy
+                data = null;
+            } else {
+                whisperUsedAt = SystemClock.elapsedRealtime();
+            }
+        }
         final boolean useNeModel = data != null && data.neDual && ensureNeModel();
         final OrtSession encSession = useNeModel ? neEncoderSession : encoderSession;
         final OrtSession cInitSession = useNeModel ? neCacheInitSession : cacheInitSession;
