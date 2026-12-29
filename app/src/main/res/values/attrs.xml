@@ -68,5 +68,7 @@
         <attr name="magiLineStrong" format="color"/>
         <attr name="magiWarn" format="color"/>
         <attr name="magiWarnSoft" format="color"/>
+        <!-- behind what must be checked (setting reviewBox, the cards of a photo): the line and the words are colorError -->
+        <attr name="magiErrorSoft" format="color"/>
     </declare-styleable>
 </resources>

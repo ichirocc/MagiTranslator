@@ -5,17 +5,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.PowerManager;
-import android.security.keystore.KeyGenParameterSpec;
-import android.security.keystore.KeyProperties;
 import android.util.Log;
 
 import java.io.File;
-import java.nio.file.Files;
-import java.security.GeneralSecurityException;
-import java.security.KeyStore;
-import java.security.SecureRandom;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,12 +16,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
-
-import javax.crypto.Cipher;
-import javax.crypto.KeyGenerator;
-import javax.crypto.SecretKey;
-import javax.crypto.spec.GCMParameterSpec;
-import javax.crypto.spec.SecretKeySpec;
 
 /**
  * While the screen is off, the conversation and the sound waiting for recognition are also kept in encrypted files, so
@@ -46,7 +33,7 @@ public final class ScreenOffKeeper {
     /** a recognised part's sound is deleted this long after, when its text is among the saved rows */
     private static final long DELETE_DELAY_MS = 3000;
     private static final String TAG = "screen_off_keep";
-    private static final String KEY_ALIAS = "magi_screen_off", KEY_FILE = "key";
+    private static final String KEY_ALIAS = "magi_screen_off";
 
     /** what a conversation ended without the user left behind */
     public static final class Saved {
@@ -99,7 +86,7 @@ public final class ScreenOffKeeper {
                 Saved s = null;
                 try {
                     if (last != 0 && Math.abs(System.currentTimeMillis() - last) <= MAX_AGE_MS) {
-                        ScreenOffStore old = new ScreenOffStore(dir, readKey(dir));
+                        ScreenOffStore old = new ScreenOffStore(dir, KeystoreFileKey.read(dir, KEY_ALIAS));
                         s = new Saved();
                         s.rows = old.readRows();
                         if (KEEP_SOUND) s.parts = old.readParts();
@@ -156,7 +143,7 @@ public final class ScreenOffKeeper {
                 return;
             }
             ScreenOffStore.clear(dir);
-            store = new ScreenOffStore(dir, ScreenOffKeeper::newKey);   //no folder, no key, no file before there is something to keep
+            store = new ScreenOffStore(dir, d -> KeystoreFileKey.make(d, KEY_ALIAS));   //no folder, no key, no file before there is something to keep
             if (KEEP_SOUND) for (Map.Entry<HeardPart, Long> e : numbers.entrySet()) store.writePart(e.getValue(), e.getKey());
             writeRows();
             Log.i(TAG, "kept in files while the screen is off: " + numbers.size() + " parts waiting, files written " + store.written());
@@ -206,39 +193,5 @@ public final class ScreenOffKeeper {
 
     private static void failed(Exception e) {
         Log.w(TAG, "not kept: " + e.getClass().getSimpleName());   //no message: it could hold a path
-    }
-
-    /** a new key for these files, itself encrypted by a key that never leaves the Android Keystore */
-    private static SecretKey newKey(File dir) throws java.io.IOException, GeneralSecurityException {
-        byte[] key = new byte[32];
-        new SecureRandom().nextBytes(key);
-        Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-        c.init(Cipher.ENCRYPT_MODE, keystoreKey());
-        byte[] body = c.doFinal(key), nonce = c.getIV();
-        byte[] all = Arrays.copyOf(nonce, nonce.length + body.length);
-        System.arraycopy(body, 0, all, nonce.length, body.length);
-        Files.write(new File(dir, KEY_FILE).toPath(), all);
-        return new SecretKeySpec(key, "AES");
-    }
-
-    private static SecretKey readKey(File dir) throws Exception {
-        byte[] all = Files.readAllBytes(new File(dir, KEY_FILE).toPath());
-        Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
-        c.init(Cipher.DECRYPT_MODE, keystoreKey(), new GCMParameterSpec(128, all, 0, 12));
-        return new SecretKeySpec(c.doFinal(all, 12, all.length - 12), "AES");
-    }
-
-    private static SecretKey keystoreKey() throws GeneralSecurityException, java.io.IOException {
-        KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
-        ks.load(null);
-        SecretKey k = (SecretKey) ks.getKey(KEY_ALIAS, null);
-        if (k != null) return k;
-        //usable while the phone is locked: the files are written then
-        KeyGenerator g = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
-        g.init(new KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setKeySize(256).build());
-        return g.generateKey();
     }
 }

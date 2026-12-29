@@ -17,11 +17,12 @@ The optional Japanese <-> Nepali model "PLaMo 3 Translate" is provided by Prefer
 PLaMo Community License (https://huggingface.co/pfnet/plamo-3-translate-0.8b/blob/main/LICENSE/en). It is not
 part of this repository or of the app package: the app downloads it from the publisher only after the user
 has accepted that license in the app.
-The personal adapter for this model (personal_lora.gguf), which the user imports, is not part of the app either. Its
-training material includes sentence pairs from Tatoeba (https://tatoeba.org), licensed under CC BY 2.0 FR
+The personal adapter for this model (personal_lora.gguf), a derived model of PLaMo 3 Translate, is in this repository
+(models/personal-enc) and in the app package only encrypted (plamo-3-translate-0.8b-personal-<VERSION>.gguf.enc), under
+the PLaMo Community License, whose text comes with it. Its training material includes sentence pairs from Tatoeba (https://tatoeba.org), licensed under CC BY 2.0 FR
 (https://creativecommons.org/licenses/by/2.0/fr/).
-The encrypted personal model (plamo-3-translate-0.8b-personal-<VERSION>.gguf.enc) and its key are never in this
-repository, a release or the app package: the user imports both on the phone; the app decrypts it into personal_lora.gguf.
+Its key is never in this repository, a release or the app package: the owner loads the key on the phone, and the app
+decrypts the model into personal_lora.gguf there. Without the key the file is not used.
 
 ML Kit
 The text of photos is read by Google's ML Kit (com.google.mlkit:text-recognition-japanese); its model is in the app package.

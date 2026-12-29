@@ -29,16 +29,53 @@ public final class ModelMemory {
     public static ModelMemory start() { return new ModelMemory(); }
 
     public void done(String what) {
+        write(what);
+        synchronized (HELD) {
+            if (!MemoryPlan.moved(HELD, what)) return;
+        }
+        LATER.removeCallbacks(SETTLED);
+        LATER.postDelayed(SETTLED, SETTLED_MS);
+        LATER.postDelayed(SETTLED, LONG_MS);
+    }
+
+    private void write(String what) {
         Log.i(TAG, MemoryPlan.line(what, android.os.SystemClock.elapsedRealtime() - t0, before, now()));
     }
 
-    /** the line once more a little later: Android gives freed memory back to the system with a delay */
+    /** the models in memory, by the lines written; guarded by itself */
+    private static final java.util.Set<String> HELD = new java.util.TreeSet<>();
+    private static final long SETTLED_MS = 60_000L, LONG_MS = 600_000L;
+    private static final android.os.Handler LATER = new android.os.Handler(android.os.Looper.getMainLooper());
+    /** one and ten minutes after the last model came or went: what the app holds in use, and whether it grows */
+    private static final Runnable SETTLED = () -> {
+        String held;
+        synchronized (HELD) { held = HELD.toString(); }
+        Log.i(TAG, MemoryPlan.settled(held, now()));
+    };
+
+    /**
+     * After the speech models left (setting modelSwap): the line once more three seconds later, as Android gives freed
+     * memory back with a delay; then the allocator is asked for what it still keeps, and one more line shows what that
+     * gave. Not asked when a model is back already: the conversation has opened and its loading goes first.
+     */
     public void doneLater(String what) {
         new Thread(() -> {
             try { Thread.sleep(3000); } catch (InterruptedException e) { return; }
-            done(what);
+            write(what);
+            synchronized (HELD) {
+                if (MemoryPlan.speech(HELD)) return;
+            }
+            ModelMemory asked = start();
+            try {
+                boolean known = nativePurge();
+                asked.write("freed memory asked back" + (known ? "" : " (not known to this system)"));
+            } catch (UnsatisfiedLinkError e) {
+                Log.w(TAG, "freed memory not asked back: no native library");
+            }
         }, TAG).start();
     }
+
+    private static native boolean nativePurge();
 
     private static int[] now() {
         try {

@@ -209,6 +209,11 @@ final class PhotoGrid {
      * @param scale from a place in the photo to one in the picture that was measured
      */
     List<PhotoMarks.Row> order(List<PhotoMarks.Row> rows, double scale) {
+        return order(rows, scale, null);
+    }
+
+    /** @param cells when given: for each block of the result that is in the table, {the entry it is in, its column} (PhotoCards) */
+    List<PhotoMarks.Row> order(List<PhotoMarks.Row> rows, double scale, java.util.Map<Integer, int[]> cells) {
         if (!table()) return null;
         int vertical = 0;
         for (PhotoMarks.Row r : rows) if (r.vertical()) vertical++;
@@ -228,7 +233,6 @@ final class PhotoGrid {
         for (int i = 0; i < 4; i++) around.add(new ArrayList<>());
         TreeMap<Integer, List<Placed>> bands = new TreeMap<>();
         int in = 0;
-        List<Placed> cells = new ArrayList<>();
         for (PhotoMarks.Row whole : rows)
             for (PhotoMarks.Row row : cut(whole, scale)) {
                 Placed p = new Placed(row, scale, across.get(0), down.get(0));
@@ -242,7 +246,6 @@ final class PhotoGrid {
                 for (int i = 0; i < across.size(); i++) if (across.get(i).place(p.x) <= p.y && across.get(i).drawnAt(p.x)) p.band = i;
                 for (int i = 0; i < down.size(); i++) if (down.get(i).place(p.y) <= p.x && down.get(i).drawnAt(p.y)) p.column = i;
                 bands.computeIfAbsent(p.band, k -> new ArrayList<>()).add(p);
-                cells.add(p);
             }
         int filled = 0;
         for (List<Placed> band : bands.values()) if (columns(band).size() >= 2) filled++;
@@ -251,9 +254,16 @@ final class PhotoGrid {
         int[] block = {0};
         add(out, around.get(0), block);
         add(out, around.get(1), block);
+        int number = 0;
         for (List<Placed> band : bands.values())
-            for (List<Placed> entry : entries(band))
-                for (List<PhotoMarks.Row> cell : columns(entry).values()) add(out, cell, block);
+            for (List<Placed> entry : entries(band)) {
+                for (java.util.Map.Entry<Integer, List<PhotoMarks.Row>> cell : columns(entry).entrySet()) {
+                    int before = block[0];
+                    add(out, cell.getValue(), block);
+                    if (cells != null) for (int b = before + 1; b <= block[0]; b++) cells.put(b, new int[]{number, cell.getKey()});
+                }
+                number++;
+            }
         add(out, around.get(2), block);
         add(out, around.get(3), block);
         return out;
@@ -264,6 +274,9 @@ final class PhotoGrid {
         for (Placed p : band) out.computeIfAbsent(p.column, k -> new ArrayList<>()).add(p.row);
         return out;
     }
+
+    /** 13:30, 12/29 13:30 */
+    static final String TIME = "(\\d{1,2}[/／月]\\d{1,2}日?)?\\d{1,2}[:：]\\d{2}";
 
     /**
      * A band cut where a new time begins: the line between two entries was not found. Only when one column holds
@@ -281,7 +294,7 @@ final class PhotoGrid {
         if (columns.size() < 2) return whole;
         for (List<Placed> column : columns.values()) {
             boolean times = column.size() >= 2;
-            for (Placed p : column) times &= p.row.line.text.replace(" ", "").matches("(\\d{1,2}[/／月]\\d{1,2}日?)?\\d{1,2}[:：]\\d{2}");
+            for (Placed p : column) times &= p.row.line.text.replace(" ", "").matches(TIME);
             if (!times) continue;
             List<Placed> byTop = new ArrayList<>(column);
             byTop.sort((a, b) -> Double.compare(a.levelY, b.levelY));

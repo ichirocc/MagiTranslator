@@ -31,6 +31,16 @@ public class MemoryPlanTest {
         check(Arrays.equals(MemoryPlan.resident("RssAnon: many kB"), new int[]{-1, -1, -1}), "nothing readable");
         check(MemoryPlan.line("x released", 12, new int[]{900, 0, 0}, new int[]{100, 60, 40}).equals("x released in 12 ms: -800 MB, now 100 MB (anonymous 60, files 40)"), "the line");
         check(MemoryPlan.line("x", 1, new int[]{-1, -1, -1}, new int[]{5, 5, 0}).contains(": ? MB"), "the line without the size before");
+
+        java.util.Set<String> held = new java.util.TreeSet<>();
+        check(MemoryPlan.moved(held, "PLaMo opened") && !MemoryPlan.speech(held), "the translation model is no speech model");
+        check(MemoryPlan.moved(held, "Parakeet ja loaded") && MemoryPlan.moved(held, "VietASR loaded"), "two models came");
+        check(!MemoryPlan.moved(held, "Parakeet ja loaded"), "loaded again: nothing new");
+        check(!MemoryPlan.moved(held, "Parakeet ne not loaded") && held.toString().equals("[PLaMo, Parakeet ja, VietASR]"), "one that failed is not held: " + held);
+        check(MemoryPlan.moved(held, "VietASR released") && MemoryPlan.speech(held), "one left, one stays");
+        check(MemoryPlan.moved(held, "speech models released for a photo") && held.toString().equals("[PLaMo]"), "a photo: only the translation model stays");
+        check(!MemoryPlan.moved(held, "speech models released for a photo"), "a second photo: none left");
+        check(MemoryPlan.settled("[PLaMo]", new int[]{900, 400, 500}).equals("in use [PLaMo]: 900 MB (anonymous 400, files 500)"), "the line of the memory in use");
         if (failures > 0) { System.out.println(failures + " failure(s)"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

@@ -581,14 +581,15 @@ public class PlamoTest {
                 "plamoLongHistory: a long sentence that did not wait keeps the history (" + long44.length() + " chars)");
         check(nie.translator.rtranslator.jane.PlamoTranslator.busy(15479, 0, long44, true) && nie.translator.rtranslator.jane.PlamoTranslator.busy(0, 1, long44, true),
                 "plamoLongHistory: one that waited, or with one behind, still goes without");
-        //magi.348: a short sentence with nothing behind keeps the last turn (setting plamoBusyLastTurn)
+        //magi.348: a sentence under 40 characters keeps the last turn unless very busy (setting plamoBusyLastTurn)
         check(nie.translator.rtranslator.jane.PlamoTranslator.maxTokens("あいうえお", false, true) == 73, "ja->ne 48+5/char: a record cell is not cut off");
         check(nie.translator.rtranslator.jane.PlamoTranslator.maxTokens("abcde", true, false) == 63, "magi.351: off keeps the old cap");
         check(nie.translator.rtranslator.jane.PlamoTranslator.maxTokens("abcde", true, true) == 53, "magi.351: into Japanese 48+1/char");
         check(nie.translator.rtranslator.jane.PlamoTranslator.maxTokens("x".repeat(600), true, true) == 512, "magi.351: at most 512");
-        check(nie.translator.rtranslator.jane.PlamoTranslator.keepLastTurn(0, "数十キロ。"), "magi.348: 数十キロ。 keeps the last turn");
-        check(!nie.translator.rtranslator.jane.PlamoTranslator.keepLastTurn(1, "数十キロ。"), "magi.348: one behind: no turn");
-        check(!nie.translator.rtranslator.jane.PlamoTranslator.keepLastTurn(0, "そんな野草を使って、新潟県で作られています。"), "magi.348: long: no turn");
+        check(nie.translator.rtranslator.jane.PlamoTranslator.keepLastTurn(2000, 0, "数十キロ。"), "magi.348: 数十キロ。 keeps the last turn");
+        check(nie.translator.rtranslator.jane.PlamoTranslator.keepLastTurn(2000, 1, "いつもより高いです。") && nie.translator.rtranslator.jane.PlamoTranslator.keepLastTurn(0, 0, "そんな野草を使って、新潟県で作られています。"), "one behind, or 22 characters: the turn is kept");
+        check(!nie.translator.rtranslator.jane.PlamoTranslator.keepLastTurn(2000, 2, "数十キロ。") && !nie.translator.rtranslator.jane.PlamoTranslator.keepLastTurn(10_000, 0, "数十キロ。"), "very busy (two behind, or 10 s waited): no turn");
+        check(!nie.translator.rtranslator.jane.PlamoTranslator.keepLastTurn(0, 0, "そんな野草を使って、新潟県の小さな工場で、昔から変わらない作り方のまま、毎日少しずつ作られています。"), "magi.348: long: no turn");
         check(nie.translator.rtranslator.jane.PlamoTranslator.recentTurn(100_000L, 80_000L), "magi.349: a turn 20 s old is given");
         check(!nie.translator.rtranslator.jane.PlamoTranslator.recentTurn(200_000L, 80_000L), "magi.349: a turn 2 min old is not");
         check(!nie.translator.rtranslator.jane.PlamoTranslator.recentTurn(100_000L, 0L), "magi.349: no turn kept");

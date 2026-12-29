@@ -70,10 +70,10 @@ import nie.translator.rtranslator.tools.CrashLog;
  */
 final class TpuPlamoBench implements DefaultLifecycleObserver {
     static final String TAG = "tpu_plamo";
-    static final String RELEASE = "plamo-tpu-g5-lorain-1";
+    static final String RELEASE = nie.translator.rtranslator.plamo.tpu.PlamoTpuReader.RELEASE;
     static final String BASE = "https://github.com/ichirocc/ColabMagi/releases/download/" + RELEASE + "/";
     /** in the folder: the release whose files were checked against its manifest (the file names do not change between releases) */
-    private static final String HELD = "release.txt";
+    private static final String HELD = nie.translator.rtranslator.plamo.tpu.PlamoTpuReader.HELD;
     /** in the folder while the shared-buffer trial runs: still there at the next start = the app died in it */
     private static final String SHARE_TRIAL = "share_trial";
     static final String MODEL = "model_quantized_Google_Tensor_G5.tflite", EMBEDDER = "embedder_quantized.tflite", AUX = "auxiliary.tflite";
@@ -281,6 +281,7 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
     private String measure() throws Exception {
         File base = PlamoModels.file(global.getFilesDir(), PlamoModels.Variant.SMALL);
         if (!PlamoModels.isInstalled(global.getFilesDir(), PlamoModels.Variant.SMALL)) return "PLaMo 0.8B が入っていないので測れません";
+        nie.translator.rtranslator.plamo.tpu.PlamoTpuReader.closeAll();   // setting plamoTpuRead: not the same model twice; open again with the next loading
         String err = fetchAll();
         if (err != null) return stopped ? null : err;
         if (stopped) return null;

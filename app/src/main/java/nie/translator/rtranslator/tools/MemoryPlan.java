@@ -54,4 +54,31 @@ public final class MemoryPlan {
         String change = before[0] < 0 || now[0] < 0 ? "?" : String.format(Locale.ROOT, "%+d", now[0] - before[0]);
         return what + " in " + ms + " ms: " + change + " MB, now " + now[0] + " MB (anonymous " + now[1] + ", files " + now[2] + ")";
     }
+
+    private static final String PLAMO = "PLaMo";
+
+    /** keeps the names of the models in memory from the log lines ("VietASR loaded", "PLaMo released"); false: none came or went */
+    static boolean moved(Set<String> held, String what) {
+        if (what.startsWith("speech models released")) return held.removeIf(m -> !m.equals(PLAMO));
+        if (what.endsWith(" not loaded")) return false;
+        int end = what.lastIndexOf(' ');
+        if (end < 0) return false;
+        String model = what.substring(0, end);
+        switch (what.substring(end + 1)) {
+            case "loaded": case "opened": return held.add(model);
+            case "released": return held.remove(model);
+            default: return false;
+        }
+    }
+
+    /** whether a speech model is among them */
+    static boolean speech(Set<String> held) {
+        for (String m : held) if (!m.equals(PLAMO)) return true;
+        return false;
+    }
+
+    /** the log line of the memory in use, some time after the last model came or went */
+    static String settled(String held, int[] now) {
+        return "in use " + held + ": " + now[0] + " MB (anonymous " + now[1] + ", files " + now[2] + ")";
+    }
 }
