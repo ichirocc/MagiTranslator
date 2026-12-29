@@ -232,7 +232,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
     private int heldRecording = 0;
     private static final Object HELD_FLUSH = new Object();
     /** a held part is translated on its own after this long (the speaker stopped there) */
-    private static final int HELD_MAX_MILLIS = 6000;
+    private static final int HELD_MAX_MILLIS = 2000;   //6000 until magi.624 (user 12-29: a short held part kept its translation back for 6 s)
     /**
      * The wait is counted from the end of speech: while the next part is being spoken it does not run out (device
      * magi.137 13:22: the 6 s ran out at 18.6 s while the second sentence was spoken until 19.0 s, so the first one
@@ -277,6 +277,11 @@ public class WalkieTalkieService extends VoiceTranslationService {
             if (capCut != null) capCut[0] = r != null && Boolean.TRUE.equals(c);
             return r;
         }
+    }
+
+    private boolean capWholeNow() {
+        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
+                .getBoolean(nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.CAP_WHOLE_NOW_KEY, false);
     }
 
     private void translateRecognized(String text, CustomLocale language, int recording, boolean capCut) {
@@ -332,9 +337,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                     && androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
                             .getBoolean(nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.CAP_PART_JOIN_KEY, false)
                     ? nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.capHold(joined, heldBefore >= 0, last ->
-                            androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
-                                    .getBoolean(nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.CAP_WHOLE_NOW_KEY, false)
-                                    && nie.translator.rtranslator.jane.SentenceEnd.complete(last, "ja")) : null;
+                            capWholeNow() && nie.translator.rtranslator.jane.SentenceEnd.complete(last, "ja"), capWholeNow()) : null;
             if (cap != null) {
                 //the same sentence held again keeps its first time, so that HELD_CAP_MILLIS ends the wait
                 long since = cap[0].isEmpty() && heldBefore >= 0 ? heldBefore : android.os.SystemClock.uptimeMillis();
@@ -351,7 +354,8 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 }
                 now = cap[0];
             }
-            if (now == null
+            //a text that already waited once is not held again (user 12-29; a noise part between is no second hold)
+            if (now == null && (heldBefore < 0 || heldSinceKept >= 0)
                     && recording < 0 && goesOn && "ja".equals(language.getLanguage()) && !isMetaText(joined)
                     && joined.length() <= HELD_MAX_CHARS
                     && nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.jaContinues(joined)) {
