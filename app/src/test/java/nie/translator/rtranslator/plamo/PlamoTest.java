@@ -46,6 +46,12 @@ public class PlamoTest {
     }
 
     public static void main(String[] args) throws Exception {
+        // ---- the threads of a translation ----
+        check(PlamoEngine.defaultThreads(6) == 4 && PlamoEngine.defaultThreads(3) == 3 && PlamoEngine.defaultThreads(1) == 1, "4 threads, fewer on fewer cores");
+        check(PlamoEngine.threadsBeside(4, 6, false) == 4 && PlamoEngine.threadsBeside(6, 6, false) == 4, "beside a recognition: 4 of 6 cores, as before, not 2");
+        check(PlamoEngine.threadsBeside(4, 6, true) == 3 && PlamoEngine.threadsBeside(6, 6, true) == 3, "with half the cores each: 3, as before");
+        check(PlamoEngine.threadsBeside(4, 3, false) == 2 && PlamoEngine.threadsBeside(1, 1, false) == 1, "never more than its own count");
+
         // ---- PFML3: the model card's glossary example, byte for byte ----
         Glossary card = new Glossary();
         card.put("管理画面", "dashboard");

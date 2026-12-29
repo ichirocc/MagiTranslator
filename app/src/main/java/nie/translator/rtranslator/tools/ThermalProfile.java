@@ -12,7 +12,7 @@ import java.util.Locale;
  */
 public final class ThermalProfile {
     public enum Level {
-        PERFORMANCE(6, 4), BALANCED(4, 3), COOL(3, 2);
+        PERFORMANCE(6, 4), BALANCED(4, 3), COOL(3, 3);   //2 threads translate 2.3 times slower than 3 (speed test, magi.625): the cores would only be warm for longer
 
         /** threads of recognition and translation together, and of the translation alone */
         public final int threads, translation;
