@@ -209,6 +209,7 @@ public final class UserDictionary {
                 apply(p, glossary, phrases);
                 loaded.add(p);
                 if (p.kind == Kind.JA_NE_TERMS || p.kind == Kind.ASR_PRIORITY) for (Entry e : p.entries) japanese.add(e.source);
+                if (p.kind == Kind.NE_JA_TERMS) for (Entry e : p.entries) japanese.add(e.target);
             } catch (IOException | IllegalArgumentException ignored) {
                 // skipped; the import screen reports problems when the file is picked
             }
