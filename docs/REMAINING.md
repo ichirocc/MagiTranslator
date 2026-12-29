@@ -359,10 +359,11 @@ Android のビルドも実機表示もこの作業では行っていない。詳
 | Q2 | 話している間の訳の速さ（前は画面オンで 1 語 104〜147 ms、画面オフで 269〜789 ms） | `plamo_call` の genMs ÷ generated |
 | Q3 | 待ちが増え続けない（前は 42 文・696 秒） | `queue: translation waited`・`behind` |
 | Q4 | 話す人ごとの切り分けが軽い形になる（前は 29 秒の音に 6〜13.7 秒）。混んでいない会話では今までどおり | `speaker_split: … pauses only` |
-| Q5 | 長い日本語で、ネパール語のモデルが最初の 8 秒だけを聞く | `parakeet_ne: … nothing in the start of a long Japanese part` |
+| Q5 | 長い日本語で、ネパール語のモデルが最初の 8 秒だけを聞く | `parakeet_ne: … nothing in the first … ms of a long Japanese part` |
 | Q6 | 話す人ごとに分けた録音の答えが、あとから渡した録音より先に出る（色と「別の発話」の数） | `flow_shadow` の `other_utterance` が 0 |
 | Q7 | Whisper が無音として捨てた日本語が、Parakeet の文で残る。雑音の文は出ない | `parakeet_ja: … Whisper's rows were dropped, Parakeet's text … kept` |
 | Q8 | 騒がしい所の声の無い音で、ネパール語のモデルが動かない。小さい声のネパール語は出る | `parakeet_ja: … no voice in the noise: not recognised` |
+| Q9 | 設定 `speakerLanguage` をオンにして 2 人で話す。ネパール語（ベトナム語）の人が 2 回続けて話したあと、その人の文が日本語のモデルを通らずに出る。日本語の人の 5 秒以上の文では、ネパール語のモデルが最初の 3 秒だけを聞く。**言葉が替わった最初の一言が、どちらの向きでも落ちない** | `speaker_language: own language first: taken`・`the Nepali model hears the first words`、かかった時間は `speaker_split: voice of … ms` |
 
 ### magi.423 を実機で最初に見ること（§136）
 | # | 見ること | 見るログ |

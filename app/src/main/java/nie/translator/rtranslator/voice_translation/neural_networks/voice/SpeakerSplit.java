@@ -21,8 +21,8 @@ import nie.translator.rtranslator.tools.MemoryGuard;
  * code (rtranslator-native src/speaker.rs, where the steps and the numbers are explained).
  *
  * How a voice sounds is worked out in memory for one recording and forgotten with it: nothing about a voice is
- * stored, logged, sent, compared with an earlier recording or given a name. Only setting speakerColors ({@link #voice},
- * VoicePeople) compares the voices of one conversation, in memory, and forgets them with it.
+ * stored, logged, sent, compared with an earlier recording or given a name. Only the settings speakerColors and
+ * speakerLanguage ({@link #voice}, VoicePeople) compare the voices of one conversation, in memory, and forget them with it.
  *
  * Off, not downloaded, not loadable, or one voice: the recording goes on whole, as without this class.
  * Used by one thread at a time (all methods are synchronized).
@@ -57,10 +57,13 @@ public final class SpeakerSplit {
         if (pcm.length < SpeakerParts.LEAST_SAMPLES || !ensureLoaded(c)) return whole;
         long t0 = SystemClock.elapsedRealtime();
         int[] cuts = null;
+        cutting = true;
         try {
             cuts = nativeCuts(handle, pcm, speech(c, pcm), !pausesOnly);
         } catch (Exception e) {
             Log.w(TAG, "voice detector: " + e);
+        } finally {
+            cutting = false;
         }
         if (cuts == null) return whole;
         float[][] parts = SpeakerParts.split(pcm, cuts);
@@ -85,6 +88,25 @@ public final class SpeakerSplit {
         return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(VoicePeople.KEY, false) && file(c).isFile();
     }
 
+    /** setting speakerLanguage (off by default): while a person has spoken only Nepali or Vietnamese, that model hears
+     *  them first; only Japanese, the Nepali model hears less of them (Recognizer.VoiceLanguage) */
+    public static final String LANGUAGE_KEY = "speakerLanguage";
+
+    public static boolean restsLanguages(Context c) {
+        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(LANGUAGE_KEY, false) && file(c).isFile();
+    }
+
+    /** a recording is being cut: that takes longer than what the answer of {@link #voiceNow} would save */
+    private static volatile boolean cutting = false;
+    /** the voice of a sound still in use, for the second one who asks for it; gone with the sound, or with the model (close) */
+    private static final java.util.Map<float[], Heard> heard = new java.util.WeakHashMap<>();   //an array is only equal to itself
+    private static final class Heard { final float[] voice; final int ms; Heard(float[] voice, int ms) { this.voice = voice; this.ms = ms; } }
+
+    /** as {@link #voice}, for the recogniser, which waits for it; (null, 0) at once while a recording is being cut */
+    public static void voiceNow(Context c, float[] pcm, Told told) {
+        if (cutting) told.voice(null, 0); else voice(c, pcm, told);
+    }
+
     /** the speech looked at for one voice: more takes longer and says little more */
     private static final int VOICE_SAMPLES = 4 * 16_000;
 
@@ -95,7 +117,11 @@ public final class SpeakerSplit {
         float[] voice = null;
         int ms = 0;
         synchronized (SpeakerSplit.class) {
-            if (pcm.length >= VoicePeople.LEAST_MS * 16 && ensureLoaded(c)) {
+            Heard before = heard.get(pcm);
+            if (before != null) {
+                voice = before.voice;
+                ms = before.ms;
+            } else if (pcm.length >= VoicePeople.LEAST_MS * 16 && ensureLoaded(c)) {
                 long t0 = SystemClock.elapsedRealtime();
                 try {
                     float[] spoken = SpeakerParts.spoken(pcm, speech(c, pcm), VOICE_SAMPLES);
@@ -105,6 +131,7 @@ public final class SpeakerSplit {
                     Log.w(TAG, "voice: " + e);
                 }
                 Log.i(TAG, "voice of " + ms + " ms of speech" + (voice == null ? " not told" : "") + ", " + (SystemClock.elapsedRealtime() - t0) + " ms");
+                heard.put(pcm, new Heard(voice, ms));
             }
         }
         told.voice(voice, voice == null ? 0 : ms);
@@ -130,6 +157,7 @@ public final class SpeakerSplit {
     public static synchronized void close() {
         if (handle != 0) nativeFree(handle);
         handle = 0;
+        heard.clear();
     }
 
     private static native long nativeLoad(String path);

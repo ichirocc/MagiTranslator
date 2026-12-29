@@ -329,6 +329,8 @@
     <string name="description_speaker_split">CAM++, a public model that compares voices (3D-Speaker, Apache-2.0). Used only with the settings "Split the talk by speaker" and "A colour for each speaker": it finds where another person begins to speak, and whose voice it is. Voices are not stored and do not leave the phone.</string>
     <string name="preference_title_speaker_colors">A colour for each speaker (trial)</string>
     <string name="preference_description_speaker_colors">Tells people apart by voice and gives up to four a colour and a number. The first two have the "Speaker colours". Short answers and voices that cannot be told are grey. Similar voices can be mixed up. Voices are held in memory only and forgotten when the conversation is closed. Needs "Voices of a conversation" from the model manager</string>
+    <string name="preference_title_speaker_language">Hear each speaker in their own language (trial)</string>
+    <string name="preference_description_speaker_language">A voice that has spoken one language only is heard in that language first, and less by the recognition of the other one (less heat). Unclear speech and short answers are heard in both as before. Voices are held in memory only and forgotten when the conversation is closed. For the automatic microphone. Needs "Voices of a conversation" from the model manager</string>
     <string name="preference_title_speaker_color_3">Colour of the third speaker</string>
     <string name="preference_title_speaker_color_4">Colour of the fourth speaker</string>
     <string-array name="speaker_color_entries">

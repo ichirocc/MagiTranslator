@@ -32,6 +32,13 @@ final class ParakeetNe {
     /** there, a text of its own scored below this is not taken at once: 4 to 6 of 10 letters of such texts are wrong, and faint
      *  Japanese talk can give one. The part goes on as without this model, and the text is used if Whisper says Nepali too */
     static final double TAKE_FROM = -0.5;
+    /** heard before the Japanese model (setting speakerLanguage) its text is the result only from this many words and this
+     *  score on: for Japanese speech of 2.5 s it wrote a word or two scored -0.5 or more in 7 of 74 parts */
+    static final int CLEAR_WORDS = 3;
+    static final double CLEAR_FROM = -0.3;
+    static boolean clear(String text, double score) {
+        return text != null && score >= CLEAR_FROM && text.trim().split("\\s+").length >= CLEAR_WORDS;
+    }
     static final String DIR = "Parakeet_ne";
     static final String[] FILES = {"encoder.int8.onnx", "decoder.int8.onnx", "joint.int8.onnx", "vocab.txt", "mel_fb.bin",
             "window.bin", "config.json"};

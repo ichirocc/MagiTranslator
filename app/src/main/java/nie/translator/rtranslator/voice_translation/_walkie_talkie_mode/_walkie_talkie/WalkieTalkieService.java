@@ -134,7 +134,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
 
     /** any thread: the voice of the sound that was handed on as {@code utterance} is told on the speaker thread */
     private void tellPerson(int utterance, float[] sound) {
-        if (!SpeakerSplit.tellsPeople(this)) return;
+        if (!SpeakerSplit.tellsPeople(this) && !SpeakerSplit.restsLanguages(this)) return;
         if (voicesWaiting.incrementAndGet() > MOST_VOICES_WAITING) { voicesWaiting.decrementAndGet(); return; }
         people.expected(utterance);
         try {
@@ -153,6 +153,21 @@ public class WalkieTalkieService extends VoiceTranslationService {
             voicesWaiting.decrementAndGet();   //the service is ending
         }
     }
+
+    /** setting speakerLanguage, asked on the recogniser's thread: the only language of the person who speaks in the sound */
+    private final Recognizer.VoiceLanguage voiceLanguage = new Recognizer.VoiceLanguage() {
+        @Override
+        public boolean anybody(String language) {
+            return !destroyed && SpeakerSplit.restsLanguages(WalkieTalkieService.this) && people.speaksOnly(language, instantNow());
+        }
+
+        @Override
+        public String only(float[] sound) {
+            String[] language = {null};
+            SpeakerSplit.voiceNow(WalkieTalkieService.this, sound, (voice, ms) -> language[0] = people.onlyLanguage(voice, ms, instantNow()));
+            return language[0];
+        }
+    };
 
     /** main thread: the row of a translation, with the person who spoke when the setting is on */
     private GuiMessage withPerson(GuiMessage row, int utterance) {
@@ -1158,6 +1173,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
         if (current != null && current != speechRecognizer) {
             if (speechRecognizer != null) {
                 speechRecognizer.clearHeardAheadListener(heardAheadListener);   //magi.414
+                speechRecognizer.clearVoiceLanguage(voiceLanguage);
                 speechRecognizer.removeMultiCallback(speechRecognizerCallback);
                 speechRecognizer.removeCallback(speechRecognizerSingleCallback);
                 attach = true;
@@ -1177,6 +1193,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
             speechRecognizer.addCallback(speechRecognizerSingleCallback);
         }
         speechRecognizer.setHeardAheadListener(heardAheadListener);   //magi.414 (the current recognizer; set again is the same)
+        speechRecognizer.setVoiceLanguage(voiceLanguage);
         speechRecognizer.setLostListener(lostListener);
         if (!keeping) {
             keeping = true;
@@ -1261,6 +1278,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
         Recognizer recognizer = speechRecognizer;
         if (recognizer != null) {
             recognizer.clearHeardAheadListener(heardAheadListener);
+            recognizer.clearVoiceLanguage(voiceLanguage);
             recognizer.setLostListener(null);
             recognizer.removeMultiCallback(speechRecognizerCallback);
             recognizer.removeCallback(speechRecognizerSingleCallback);
@@ -1368,6 +1386,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
             //magi.414: the utterance this text was recognised from, for its "timeline" line
             final int utterance = utterances.translationStarts(textToTranslate, languageInput.getCode() + "-" + languageOutput.getCode(), instantNow());
             final int said = people.utteranceOf(utterance, textToTranslate);
+            people.spoke(said, languageInput.getLanguage());
             final Translator.TranslateListener listener = timed(textToTranslate, utterance, earlyBubble(textToTranslate, languageInput, languageOutput, responseListener, said));
             translator.translateDraftFirst(textToTranslate, languageInput, languageOutput, beamSize, saveResults, Global.RTranslatorMode.WALKIE_TALKIE_MODE, listener);
         }else{
