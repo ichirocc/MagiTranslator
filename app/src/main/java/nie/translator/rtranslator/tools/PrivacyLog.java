@@ -39,6 +39,12 @@ public final class PrivacyLog {
         return s == null ? "<null>" : "<redacted " + s.length() + " chars>";
     }
 
+    /** {@link #text} on one line: the saved conversation log keeps the first line of a message only */
+    public static String line(String s) {
+        String t = text(s);
+        return t == null ? null : t.trim().replaceAll("[ \\t]*(\\r\\n|\\r|\\n)[ \\t]*", " / ");
+    }
+
     /** a 6-hex-digit tag of a text: the same in the recognizer's and the translator's "metrics" lines, so an analysis
      *  joins a recognition to its translation without the text being in the log (also with text logging off).
      *  magi.531: salted, so only tags of the same run of the app can be compared ({@link LogId}) */

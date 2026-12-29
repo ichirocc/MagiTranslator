@@ -28,9 +28,9 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * Trial (setting parakeetTpu, off by default; 12-29): the Japanese model's encoder on the Tensor G5's TPU. The file holds
  * the installed model's own weights (8-bit, widened to 16 inside the model) compiled for the G5 with one signature of 10 s; the trial screen's
- * "hearing on the TPU" measurement downloads and checks it, and only a file it checked is opened. A part of up to 10 s
- * (its tail padding counted) goes features (native) -> this encoder -> decoding (native) in ParakeetJa; a longer part,
- * or any failure here, is recognised as before on the CPU.
+ * "hearing on the TPU" measurement downloads and checks it, and only a file it checked is opened. A part goes
+ * features (native) -> this encoder, in overlapping windows when it is over 10 s (TpuWindows) -> decoding (native) in
+ * ParakeetJa; any failure here, or a part over 30 s, is recognised as before on the CPU.
  */
 public final class ParakeetTpu implements Closeable {
     private static final String TAG = "parakeet_tpu";
@@ -42,7 +42,7 @@ public final class ParakeetTpu implements Closeable {
     private static final String FILE_16 = "encoder_ja_v5_enc10_Google_Tensor_G5.tflite";
     static final String SIG = "enc10", FEATURES = "features", MASK = "mask", OUT = "output_0";
     /** frames of 10 ms the signature takes, mel bands, and the width of an output frame (one per 8 input frames) */
-    static final int T = 1000, MELS = 80, D = 1024;
+    static final int T = TpuWindows.T, MELS = 80, D = 1024;
 
     private final Environment env;
     private final CompiledModel model;
