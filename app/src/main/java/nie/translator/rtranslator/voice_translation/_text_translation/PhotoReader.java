@@ -321,7 +321,9 @@ final class PhotoReader {
                 }
                 rows = PhotoMarks.split(rows);   //before anything is taken out: its place is no gap
                 rows = PhotoMarks.withoutRules(rows);
-                List<PhotoMarks.Row> ordered = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).getBoolean(PhotoOrder.KEY, true)
+                android.content.SharedPreferences settings = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context);
+                List<PhotoMarks.Row> ordered = settings.getBoolean(PhotoGrid.KEY, false) ? byCells(reading.bitmap, rows) : null;   //trial: the cells of a ruled table
+                if (ordered == null) ordered = settings.getBoolean(PhotoOrder.KEY, true)
                         ? PhotoOrder.order(rows) : rows;   //a table row by row, a side panel apart, vertical tiers
                 boolean reordered = ordered != rows;
                 rows = ordered;
@@ -719,6 +721,31 @@ final class PhotoReader {
             return out;
         } finally {
             sheet.recycle();
+        }
+    }
+
+    /** The rows by the cells of the table's ruled lines, or null when there is no such table. */
+    @Nullable
+    private static List<PhotoMarks.Row> byCells(Bitmap photo, List<PhotoMarks.Row> rows) {
+        long t0 = System.currentTimeMillis();
+        Bitmap small = photo;
+        try {
+            double scale = Math.min(1, (double) PhotoGrid.SIDE / Math.max(photo.getWidth(), photo.getHeight()));
+            if (scale < 1) small = Bitmap.createScaledBitmap(photo, Math.max(1, (int) Math.round(photo.getWidth() * scale)), Math.max(1, (int) Math.round(photo.getHeight() * scale)), true);
+            int w = small.getWidth(), h = small.getHeight();
+            int[] p = new int[w * h];
+            small.getPixels(p, 0, w, 0, 0, w, h);
+            for (int i = 0; i < p.length; i++) p[i] = ((p[i] >> 16 & 0xff) * 299 + (p[i] >> 8 & 0xff) * 587 + (p[i] & 0xff) * 114) / 1000;
+            PhotoGrid grid = PhotoGrid.of(p, w, h);
+            List<PhotoMarks.Row> out = grid.order(rows, (double) w / photo.getWidth());
+            Log.i("photo", "grid: across=" + grid.across.size() + " down=" + grid.down.size() + " used=" + (out != null) + " rows=" + rows.size() + "->" + (out == null ? rows.size() : out.size())
+                    + ", " + (System.currentTimeMillis() - t0) + " ms");
+            return out;
+        } catch (RuntimeException | OutOfMemoryError e) {   //read as without it
+            Log.w("photo", "grid not looked for", e);
+            return null;
+        } finally {
+            if (small != photo) small.recycle();
         }
     }
 

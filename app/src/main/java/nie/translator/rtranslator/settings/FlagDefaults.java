@@ -46,6 +46,7 @@ public final class FlagDefaults {
             "userGlossary",   //the user's own word table, on by default (nothing happens while it is empty)
             "myWordsSound",   //its words put right by their reading, on by default since magi.522
             "photoOrder",   //the order a photo is read in, on by default since magi.474
+            "photoGrid",   //trial, off by default: a photo's ruled table cell by cell
             "photoOverlay",   //the translation drawn back onto the photo, on by default since magi.523
     };
 
