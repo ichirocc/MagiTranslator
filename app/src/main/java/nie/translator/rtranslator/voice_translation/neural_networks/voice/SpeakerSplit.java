@@ -88,8 +88,8 @@ public final class SpeakerSplit {
         return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(VoicePeople.KEY, false) && file(c).isFile();
     }
 
-    /** setting speakerLanguage (off by default): while a person has spoken one language only, the other language's model
-     *  rests, or is asked first (Recognizer.VoiceLanguage) */
+    /** setting speakerLanguage (off by default): while a person has spoken only Nepali or Vietnamese, that model hears
+     *  them first; only Japanese, the Nepali model hears less of them (Recognizer.VoiceLanguage) */
     public static final String LANGUAGE_KEY = "speakerLanguage";
 
     public static boolean restsLanguages(Context c) {

@@ -2295,18 +2295,19 @@ public class Recognizer extends NeuralNetworkApi {
      * it writes nothing the part is not Nepali: the Japanese text is taken as before, or Whisper's Japanese row decides alone
      * (notNepali). When its text scores below takeFrom all goes on as before. Only beside Japanese: what it writes for speech
      * in a third language is not known.
-     * startFirst: only the start is heard, and the rest when something is written for it (PhraseSplit.askNepaliAtStart).
+     * startMs above 0: only so much of the start is heard, and the rest when something is written for it
+     * (PhraseSplit.askNepaliAtStart, KNOWN_START_MS).
      * @return whether the part is answered
      */
-    private boolean nepaliFirstInDual(DataContainer d, double takeFrom, boolean startFirst) {
+    private boolean nepaliFirstInDual(DataContainer d, double takeFrom, int startMs) {
         if (d.nepaliFirst != null || d.neDual || d.languageCode2 == null || d.gen != generation.get()) return false;
         String one = bareLanguage(d.languageCode), two = bareLanguage(d.languageCode2);
         boolean first = "ne".equals(one) && "ja".equals(two);
         if (!first && !("ja".equals(one) && "ne".equals(two)) || !ParakeetNe.firstInDual(global) || !ensureParakeetNe()) return false;
-        if (startFirst && d.nepaliEarly == null) {
-            ParakeetJa.Result start = hearNepali(java.util.Arrays.copyOf(d.data, PhraseSplit.NEPALI_START_MS * (Recorder.SAMPLE_RATE_CANDIDATES[0] / 1000)));
+        if (startMs > 0 && d.nepaliEarly == null) {
+            ParakeetJa.Result start = hearNepali(java.util.Arrays.copyOf(d.data, startMs * (Recorder.SAMPLE_RATE_CANDIDATES[0] / 1000)));
             if (start != null && start.text.isEmpty()) {
-                android.util.Log.i(ParakeetNe.TAG, "first (two languages): nothing in the start of a long Japanese part: not Nepali");
+                android.util.Log.i(ParakeetNe.TAG, "first (two languages): nothing in the first " + startMs + " ms of a long Japanese part: not Nepali");
                 return false;
             }
         }
@@ -3235,7 +3236,7 @@ public class Recognizer extends NeuralNetworkApi {
         }
     }
 
-    // ---- setting speakerLanguage: who speaks one language only is not heard by the model of the other ----
+    // ---- setting speakerLanguage: who speaks one language only is heard in it first ----
     /** what the conversation knows of its voices; asked on the recognizer thread, for automatic two-language parts only */
     public interface VoiceLanguage {
         /** whether somebody speaks only this language; quick, asked before {@link #only} */
@@ -3266,7 +3267,7 @@ public class Recognizer extends NeuralNetworkApi {
         String other = "ja".equals(one) ? two : "ja".equals(two) ? one : null;
         if ("ne".equals(other) && ParakeetNe.firstInDual(global) && speaksOnly(d, other) && ensureParakeetNe()) {
             ParakeetJa.Result r = d.nepaliEarly = hearNepali(d.data);
-            return r != null && ParakeetNe.clear(r.text, r.score) && nepaliFirstInDual(d, ParakeetNe.TAKE_FROM, false);
+            return r != null && ParakeetNe.clear(r.text, r.score) && nepaliFirstInDual(d, ParakeetNe.TAKE_FROM, 0);
         }
         if ("vi".equals(other) && VietAsr.firstInDual(global) && speaksOnly(d, other) && ensureVietAsr()) {
             VietAsr.Result r = d.vietnameseEarly = hearVietnamese(d);
@@ -3346,19 +3347,20 @@ public class Recognizer extends NeuralNetworkApi {
             notifyMultiResult(UNDEFINED_TEXT, d.languageCode, 0, UNDEFINED_TEXT, d.languageCode2, 0);
             return true;
         }
-        //setting speakerLanguage: sure Japanese of a person who has spoken only Japanese is not heard by the other model too
-        boolean asks = sure && (r.score < ParakeetNe.ASK_BELOW && !withVietnamese || soundsVietnamese);
-        if (asks && speaksOnly(d, "ja")) {
-            android.util.Log.i("speaker_language", "only Japanese so far from this person: the other model rests");
-            soundsVietnamese = false;
-            asks = false;
+        int startMs = PhraseSplit.askNepaliAtStart(sure, audioMs, letters(p)) ? PhraseSplit.NEPALI_START_MS : 0;
+        //setting speakerLanguage: sure Japanese of a person who has spoken only Japanese: the Nepali model hears the first words.
+        //Not left out: of 328 first Nepali sentences 4 more would be lost as sure Japanese to the Japanese model. Nor is VietASR: it is asked
+        //about sure Japanese only when that sounds Vietnamese, none of 160 Japanese parts
+        if (sure && !withVietnamese && r.score < ParakeetNe.ASK_BELOW && audioMs >= PhraseSplit.KNOWN_START_FROM_MS && speaksOnly(d, "ja")) {
+            android.util.Log.i("speaker_language", "only Japanese so far from this person: the Nepali model hears the first words");
+            startMs = PhraseSplit.KNOWN_START_MS;
         }
         //before the rules below: for Nepali the Japanese model writes nothing (a short word) or Japanese it is not very sure of
-        if ((!sure || asks)
-                && nepaliFirstInDual(d, ParakeetNe.TAKE_FROM, PhraseSplit.askNepaliAtStart(sure, audioMs, letters(p)))) return true;
+        if ((!sure || r.score < ParakeetNe.ASK_BELOW)
+                && nepaliFirstInDual(d, ParakeetNe.TAKE_FROM, startMs)) return true;
         //a short Nepali word it writes as a Japanese one, rather sure of it: the text of the Nepali model wins unless it scores clearly less
         if (sure && PhraseSplit.askNepaliWhenShort(PhraseSplit.partSpeechReads(d.data), r.score)
-                && nepaliFirstInDual(d, r.score - PhraseSplit.DUAL_SHORT_BEHIND, false)) return true;
+                && nepaliFirstInDual(d, r.score - PhraseSplit.DUAL_SHORT_BEHIND, 0)) return true;
         //sure Japanese that sounds Vietnamese: only a clear Vietnamese sentence wins over it (Japanese with an accent)
         if ((!sure || soundsVietnamese) && vietnameseFirstInDual(d, soundsVietnamese, sure)) return true;
         //neither model wrote anything: nobody spoke, or too unclear for both. Whisper's two rows take the longest of all there and

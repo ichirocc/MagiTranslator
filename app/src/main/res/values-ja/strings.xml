@@ -293,7 +293,7 @@
     <string name="preference_title_speaker_colors">話す人ごとに色を付ける（お試し）</string>
     <string name="preference_description_speaker_colors">声で人を見分け、4人まで色と番号を付けます。1人目と2人目は「ふたりの色」です。短い返事や、だれの声か分からないときは灰色になります。声が似ていると間違えることがあります。声の特徴はメモリの中だけに置き、会話の画面を閉じると消します。モデル管理の「会話の声の聞き分け」のダウンロードが必要です</string>
     <string name="preference_title_speaker_language">話す人ごとに聞き取る言葉を決める（お試し）</string>
-    <string name="preference_description_speaker_language">1つの言葉だけを話してきた人の声なら、もう一方の言葉の聞き取りを休ませるか、その人の言葉から先に聞きます（発熱を減らすため）。同じ人が途中で言葉を替えると、最初の一言を落とすことがあります。短い返事は、いつも両方の言葉で聞きます。声の特徴はメモリの中だけに置き、会話の画面を閉じると消します。自動マイクで働きます。モデル管理の「会話の声の聞き分け」のダウンロードが必要です</string>
+    <string name="preference_description_speaker_language">1つの言葉だけを話してきた人の声なら、その人の言葉から先に聞き、もう一方の言葉の聞き取りを減らします（発熱を減らすため）。はっきり聞き取れないときや短い返事は、今までどおり両方の言葉で聞きます。声の特徴はメモリの中だけに置き、会話の画面を閉じると消します。自動マイクで働きます。モデル管理の「会話の声の聞き分け」のダウンロードが必要です</string>
     <string name="preference_title_speaker_color_3">3人目の色</string>
     <string name="preference_title_speaker_color_4">4人目の色</string>
     <string-array name="speaker_color_entries">

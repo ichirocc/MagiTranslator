@@ -330,7 +330,7 @@
     <string name="preference_title_speaker_colors">A colour for each speaker (trial)</string>
     <string name="preference_description_speaker_colors">Tells people apart by voice and gives up to four a colour and a number. The first two have the "Speaker colours". Short answers and voices that cannot be told are grey. Similar voices can be mixed up. Voices are held in memory only and forgotten when the conversation is closed. Needs "Voices of a conversation" from the model manager</string>
     <string name="preference_title_speaker_language">Hear each speaker in their own language (trial)</string>
-    <string name="preference_description_speaker_language">While a voice has spoken one language only, the recognition of the other language rests (less heat), or that voice\'s language is tried first. If the same person changes language, the first words can be missed. Short answers are always heard in both. Voices are held in memory only and forgotten when the conversation is closed. For the automatic microphone. Needs "Voices of a conversation" from the model manager</string>
+    <string name="preference_description_speaker_language">A voice that has spoken one language only is heard in that language first, and less by the recognition of the other one (less heat). Unclear speech and short answers are heard in both as before. Voices are held in memory only and forgotten when the conversation is closed. For the automatic microphone. Needs "Voices of a conversation" from the model manager</string>
     <string name="preference_title_speaker_color_3">Colour of the third speaker</string>
     <string name="preference_title_speaker_color_4">Colour of the fourth speaker</string>
     <string-array name="speaker_color_entries">

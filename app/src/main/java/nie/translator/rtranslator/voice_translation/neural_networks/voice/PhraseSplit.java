@@ -113,6 +113,12 @@ public final class PhraseSplit {
         return sureJapanese && audioMs >= NEPALI_START_FROM_MS && letters * 1000L >= NEPALI_START_LETTERS * audioMs;
     }
 
+    /** setting speakerLanguage, a part of somebody who has spoken only Japanese: this much of its start is enough. For the
+     *  first 2.5 s of 164 Nepali sentences the Nepali model wrote something in 162, the other two were nothing to the
+     *  Japanese model either (that hears the whole part). A shorter part is heard whole */
+    static final int KNOWN_START_MS = 3_000;
+    static final long KNOWN_START_FROM_MS = 5_000;
+
     public static boolean skipWhisperAfterEmpty(int voicedReads, double maxVoicing, int speechReads) {
         return skipWhisperAfterEmpty(voicedReads, maxVoicing) || (speechReads >= 0 && speechReads <= WHISPER_SKIP_MAX_SPEECH_READS);
     }
