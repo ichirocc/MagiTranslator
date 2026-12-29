@@ -2451,8 +2451,8 @@ public class Recognizer extends NeuralNetworkApi {
 
     /**
      * The Vietnamese row of a two-language part: when Whisper's scores give the part to it, VietASR's text of the same
-     * audio takes its place (the score, which decides the language, stays Whisper's). Otherwise, or when the model is not
-     * there or fails, the row stays as it is.
+     * audio takes its place (the score, which decides the language, stays Whisper's), or nothing when VietASR is very unsure
+     * (VietAsr.ROW_FROM). Otherwise, or when the model is not there or fails, the row stays as it is.
      */
     private String vietnameseRow(DataContainer data, String text, double score, String otherText, double otherScore) {
         if (nothing(text) || (!nothing(otherText) && otherScore >= score) || data.gen != generation.get()
@@ -2461,7 +2461,7 @@ public class Recognizer extends NeuralNetworkApi {
         if (r == null && ensureVietAsr()) r = hearVietnamese(data);
         if (r == null) return text;
         answerEngine = "whisper+vietasr";
-        return r.text.isEmpty() || madeUpAnyEngine("vietasr", r.text, data.data) ? UNDEFINED_TEXT : r.text;
+        return r.text.isEmpty() || r.score < VietAsr.ROW_FROM || madeUpAnyEngine("vietasr", r.text, data.data) ? UNDEFINED_TEXT : r.text;
     }
 
     /** what VietASR writes for the part, null on an error */
