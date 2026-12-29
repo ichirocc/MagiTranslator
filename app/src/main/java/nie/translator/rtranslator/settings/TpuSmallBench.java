@@ -66,8 +66,8 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
     static final String BASE = "https://github.com/ichirocc/ColabMagi/releases/download/tpu-g5-small-2/";
     /** the Japanese speech encoder (the installed model's weights, 8-bit), one 10-second signature; measured on the TPU only (0.6 GB) */
     static final String ENCODER = "https://github.com/ichirocc/ColabMagi/releases/download/tpu-g5-hearing-4/";
-    /** the encoder's shape with random weights, measured up to magi.613 (1.1 GB): deleted when met */
-    private static final String ENCODER_BEFORE = "encoder_speedtest_enc10_random_Google_Tensor_G5.tflite";
+    /** encoders with random weights, measured before the real ones (Japanese up to magi.613, 1.1 GB; Nepali up to 12-29, 230 MB): deleted when met */
+    private static final String[] ENCODERS_BEFORE = {"encoder_speedtest_enc10_random_Google_Tensor_G5.tflite", "encoder_ne_enc10_random_Google_Tensor_G5.tflite"};
     /** six made-up pages read by PP-OCRv5 on the TPU and on the CPU, and by ML Kit (what the app reads photos with) */
     static final String OCR = "https://github.com/ichirocc/ColabMagi/releases/download/tpu-g5-ocr-2/";
     static final int CPU_RUNS = 5, TPU_RUNS = 10;
@@ -145,8 +145,8 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
                 .setTitle(R.string.preference_title_tpu_encoder_bench)
                 .setMessage("日本語の聞き取りの encoder（アプリと同じ重み、10 秒ぶんの音）を TPU で動かし、開く時間・1 回の時間・メモリを測ります。"
                         + "公開の声 8 本で、TPU の出力から書いた文字が CPU のときと同じかも確かめます（1〜2 分）。"
-                        + "続けて、ネパール語とベトナム語の聞き取りの encoder の形（重みは乱数、文字は出ません）の速さとメモリも測ります。"
-                        + "測るためのファイル（日本語 約 610 MB、ネパール語 約 230 MB、ベトナム語 約 140 MB）のうち、まだ無いものをダウンロードします。Wi-Fi で、画面を開いたままにしてください。ファイルは「消す」まで残ります。"
+                        + "続けて、ネパール語（アプリと同じ重み、公開の声 8 本で出力の近さを確かめます）と、ベトナム語（形だけ、重みは乱数）の速さとメモリも測ります。"
+                        + "測るためのファイル（日本語 約 610 MB、ネパール語 約 240 MB、ベトナム語 約 140 MB）のうち、まだ無いものをダウンロードします。Wi-Fi で、画面を開いたままにしてください。ファイルは「消す」まで残ります。"
                         + "前の日本語のファイル（1.2 GB）は、新しいファイルが合格したら消します。")
                 .setPositiveButton(R.string.speed_bench_start, (d, w) -> new TpuSmallBench(fragment, ENCODER, R.string.preference_title_tpu_encoder_bench).start())
                 .setNegativeButton(android.R.string.cancel, null);
@@ -262,8 +262,10 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
     private String measure() throws Exception {
         File d = dir(global);
         if (!d.exists() && !d.mkdirs()) return "保存先を作れませんでした";
-        File before = new File(d, ENCODER_BEFORE);
-        if (before.exists() && !before.delete()) Log.w(TAG, "not deleted: " + before);
+        for (String name : ENCODERS_BEFORE) {
+            File before = new File(d, name);
+            if (before.exists() && !before.delete()) Log.w(TAG, "not deleted: " + before);
+        }
         JSONArray models;
         JSONObject manifest;
         try {
