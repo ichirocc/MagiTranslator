@@ -131,6 +131,13 @@
         <item name="iconTint">?attr/colorTextLevel3</item>
     </style>
 
+    <!-- a dialog over the whole screen in the activity's own theme and colours (PhotoCardsDialog) -->
+    <style name="MagiFullScreenDialog" parent="">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowBackground">?attr/colorBackground</item>
+    </style>
+
     <!-- magi.415: the language pair in the conversation header. A chip is tinted in its language's colour
          (.A = first language, .B = second); a tap opens the language list as before. -->
     <style name="Widget.RTranslator.LangChip" parent="@style/Widget.MaterialComponents.Button.UnelevatedButton">

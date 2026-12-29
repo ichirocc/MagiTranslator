@@ -16,9 +16,14 @@ fn samples(env: &JNIEnv, pcm: &JFloatArray) -> Option<Vec<f32>> {
 }
 
 /// Runs `f` on the reducer of this handle; an error or a panic is logged and gives None.
-fn with<T>(handle: jlong, f: impl FnOnce(&mut Ear) -> Result<T, String>) -> Option<T> {
+fn with<T>(handle: jlong, f: impl FnOnce(&mut Ear) -> Result<T, String>) -> Option<T> { with_hurry(handle, false, f) }
+
+/// As [`with`]; `hurry`: a feed that holds the reducer lets go of it at its next frame.
+fn with_hurry<T>(handle: jlong, hurry: bool, f: impl FnOnce(&mut Ear) -> Result<T, String>) -> Option<T> {
     let ear = crate::handles::get::<Ear>(handle).ok()?;
+    let waiting = hurry.then(crate::denoise::hurry);
     let mut ear = ear.lock().unwrap_or_else(|e| e.into_inner());
+    drop(waiting);
     match catch_unwind(AssertUnwindSafe(|| f(&mut ear))) {
         Ok(Ok(v)) => Some(v),
         Ok(Err(e)) => { crate::log::info(TAG, &e); None }
@@ -43,14 +48,19 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
     with(handle, |e| e.feed(&x)).unwrap_or(false) as jboolean
 }
 
-/// what the recognizer should hear: null = the sound as it came, no samples = nobody speaks
+/// what the recognizer should hear: null = the sound as it came, no samples = nobody speaks;
+/// hurry: a feed that is running stops for it, instead of being waited for
 #[no_mangle]
-pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_NoiseReducer_nativeHeard<'l>(env: JNIEnv<'l>, _: JClass, handle: jlong, pcm: JFloatArray<'l>) -> jfloatArray {
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_NoiseReducer_nativeHeard<'l>(env: JNIEnv<'l>, _: JClass, handle: jlong, pcm: JFloatArray<'l>, hurry: jboolean) -> jfloatArray {
     let null = std::ptr::null_mut();
     let Some(x) = samples(&env, &pcm) else { return null };
-    let y = match with(handle, |e| e.heard(&x)) {
+    let y = match with_hurry(handle, hurry != 0, |e| e.heard(&x)) {
         Some(Heard::Mixed(y)) => y,
         Some(Heard::NoVoice) => Vec::new(),
+        Some(Heard::Late) => {
+            crate::log::info(TAG, &format!("{} ms of audio, heard as it came: the noise reduction is too far behind", x.len() / 16));
+            return null;
+        }
         Some(Heard::Raw) | None => return null,
     };
     let Ok(out) = env.new_float_array(y.len() as i32) else { return null };

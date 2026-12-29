@@ -67,6 +67,7 @@
         <item name="magiLineStrong">@color/tz_line_strong</item>
         <item name="magiWarn">@color/tz_warn</item>
         <item name="magiWarnSoft">@color/tz_warn_soft</item>
+        <item name="magiErrorSoft">@color/tz_error_soft</item>
 
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="android:statusBarColor">@android:color/transparent</item>

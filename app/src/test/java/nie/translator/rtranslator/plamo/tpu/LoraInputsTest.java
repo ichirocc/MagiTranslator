@@ -56,6 +56,13 @@ public class LoraInputsTest {
     }
 
     @Test
+    public void namesAreThoseTheAdaptersTensorsGet() {
+        java.util.List<String> names = LoraInputs.names(16);
+        assertEquals(128, new java.util.HashSet<>(names).size());
+        assertTrue(names.contains(LoraInputs.inputName("blk.0.attn_qkv.weight.lora_a")) && names.contains(LoraInputs.inputName("blk.15.ffn_down.weight.lora_b")));
+    }
+
+    @Test
     public void readsBothMatricesAndScalesB() throws IOException {
         Map<String, float[]> m = LoraInputs.read(sample(true));
         assertEquals(2, m.size());

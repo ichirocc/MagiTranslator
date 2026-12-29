@@ -73,6 +73,13 @@ public final class LoraInputs {
         }
     }
 
+    /** the names of the model's adapter inputs, all of them */
+    static java.util.List<String> names(int layers) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (int l = 0; l < layers; l++) for (String[] g : GROUPS) for (String m : new String[]{"lora_a_", "lora_b_"}) out.add(m + l + "_" + g[1]);
+        return out;
+    }
+
     /** "blk.3.attn_qkv.weight.lora_a" -> "lora_a_3_qkv"; null for any other tensor */
     static String inputName(String tensor) {
         String[] p = tensor.split("\\.");
