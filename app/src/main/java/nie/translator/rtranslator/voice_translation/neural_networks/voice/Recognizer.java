@@ -1228,10 +1228,13 @@ public class Recognizer extends NeuralNetworkApi {
     /** whether somebody speaks in this sound (PartVoice); true when that cannot be checked */
     private boolean anyVoice(float[] audio) {
         if (partVoiceFailed) return true;
+        if (audio == partVoiceAudio) return partVoiceAny;   //the same part asked again (device magi.627: twice for one part)
         try {
             long t0 = SystemClock.elapsedRealtime();
             float p = PartVoice.highest(audio);
             boolean noise = p < PartVoice.VOICE;
+            partVoiceAudio = audio;
+            partVoiceAny = !noise;
             android.util.Log.i("part_voice", "highest voice " + Math.round(p * 100) / 100.0 + " in " + (audio.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0])
                     + " ms of audio, " + (SystemClock.elapsedRealtime() - t0) + " ms" + (noise ? ": noise" : ""));
             return !noise;
@@ -1243,6 +1246,9 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     private boolean partVoiceFailed = false;
+    /** the part last checked by anyVoice and its answer (recognition thread only) */
+    private float[] partVoiceAudio = null;
+    private boolean partVoiceAny = true;
 
     /** an empty result for a chunk that is not transcribed (stop()), in the form its request expects */
     private void answerDropped(DataContainer d) {
