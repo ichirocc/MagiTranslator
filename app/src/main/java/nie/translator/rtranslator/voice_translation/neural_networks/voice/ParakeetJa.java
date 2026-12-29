@@ -407,7 +407,7 @@ final class ParakeetJa {
         }
     }
     private volatile long nativeHandle = 0;
-    /** trial (setting parakeetTpu): the encoder on the TPU for parts of up to 10 s; null: every part as before */
+    /** trial (setting parakeetTpu): the encoder on the TPU; null: every part as before */
     @Nullable
     private volatile ParakeetTpu tpu;
     private boolean released;
@@ -416,25 +416,14 @@ final class ParakeetJa {
 
     /** lets go of the CPU encoder's weights (load false, about 640 MB) or reads them now; a part for the CPU reads them by itself */
     private static native boolean nativeCpuEncoder(long handle, boolean load);
-    /** without a long part for this time the CPU encoder is let go again (seldom: each time leaves the process 20-60 MB larger) */
+    /** once a part needed the CPU encoder it stays this long (letting it go each time leaves the process 20-60 MB larger) */
     private static final long CPU_ENCODER_KEPT_MS = 10 * 60_000;
-    /** a part this long is about to pass what the TPU's encoder takes: the CPU encoder is read while the voice goes on */
-    static final long LONG_PART_MS = 7_000;
-    /** the model whose parts go to the TPU, null: none */
-    @Nullable
-    private static volatile ParakeetJa onTpu;
     /** while the TPU does the encoding: when the CPU encoder was last needed, 0: let go */
     private long cpuEncoderAt;
     /** let go and not read since */
     private volatile boolean cpuEncoderGone;
 
-    /** the recording passed LONG_PART_MS; returns at once */
-    static void longPart() {
-        ParakeetJa p = onTpu;
-        if (p != null) new Thread(() -> p.cpuEncoder(true), "parakeetCpuEncoder").start();
-    }
-
-    /** only while the TPU does the encoding: true = needed for a long part, false = a part went through the TPU */
+    /** only while the TPU does the encoding: true = a part needed it, false = a part went through the TPU */
     private void cpuEncoder(boolean needed) {
         long h = nativeHandle, now = android.os.SystemClock.elapsedRealtime();
         synchronized (this) {   //not around the native call: reading takes seconds, and short parts go on meanwhile
@@ -446,7 +435,7 @@ final class ParakeetJa {
         try {
             boolean done = nativeCpuEncoder(h, needed);
             if (done) cpuEncoderGone = !needed;
-            if (done) Log.i(TAG, needed ? "CPU encoder ready for a long part in " + (android.os.SystemClock.elapsedRealtime() - now) + " ms"
+            if (done) Log.i(TAG, needed ? "CPU encoder read again in " + (android.os.SystemClock.elapsedRealtime() - now) + " ms"
                     : "CPU encoder let go: the TPU does the encoding");
         } catch (UnsatisfiedLinkError ignored) { }   //a native library of before: it stays
     }
@@ -463,7 +452,6 @@ final class ParakeetJa {
             synchronized (this) {
                 if (!released) {
                     tpu = t;
-                    onTpu = this;
                     cpuEncoderAt = 1;   //let go at the first part the TPU has done, not before it proved itself
                     return;
                 }
@@ -475,29 +463,30 @@ final class ParakeetJa {
     boolean isNative() { return nativeHandle != 0; }
 
     /**
-     * The part through the TPU's encoder: features and decoding native as ever, the encoder between them on the TPU.
-     * Null when the part is longer than the encoder takes or anything failed: the caller recognises as before.
+     * The part through the TPU's encoder: features and decoding native as ever, the encoder between them on the TPU,
+     * in overlapping windows for a part over 10 s (TpuWindows). Null when the part is over 30 s or anything failed: the caller recognises as before.
      */
     @Nullable
     private String transcribeOnTpu(long h, ParakeetTpu t, float[] pcm, int valid, double[] st) {
         try {
             long t0 = android.os.SystemClock.elapsedRealtime();
-            float[] x = new float[ParakeetTpu.T * ParakeetTpu.MELS], mask = new float[ParakeetTpu.T];
+            int most = Math.max(TpuWindows.T, pcm.length / 160 + 1);
+            if (most > TpuWindows.LONGEST) return null;
+            float[] x = new float[most * ParakeetTpu.MELS], mask = new float[most];
             int frames = nativeFeaturesFixed(h, pcm, valid, x, mask);
             if (frames <= 0) return null;
             long t1 = android.os.SystemClock.elapsedRealtime();
-            float[] enc = t.run(x, mask, pcm.length / 16000.0);
+            float[] enc = TpuWindows.encode(x, frames, ParakeetTpu.MELS, ParakeetTpu.D, (w, m, n) -> t.run(w, m, n / 100.0));
             if (enc == null) {   //failed, or closed by the switch: its memory is given back now, not at the next loading
                 synchronized (this) {
                     if (tpu == t) tpu = null;
-                    if (onTpu == this) onTpu = null;
                 }
                 t.close();
                 Log.i(TAG, "the encoder on the TPU is let go: parts are recognised on the CPU from here");
                 return null;
             }
             long t2 = android.os.SystemClock.elapsedRealtime();
-            String text = nativeTranscribeEncoded(h, enc, ParakeetTpu.D, (frames - 1) / 8 + 1, st);
+            String text = nativeTranscribeEncoded(h, enc, ParakeetTpu.D, TpuWindows.outFrames(frames), st);
             if (text == null) return null;
             st[1] = t1 - t0;
             st[2] = t2 - t1;
@@ -668,7 +657,6 @@ final class ParakeetJa {
             released = true;
             t = tpu;
             tpu = null;
-            if (onTpu == this) onTpu = null;
         }
         if (t != null) t.close();
         if (nativeHandle != 0) { nativeFree(nativeHandle); nativeHandle = 0; }
@@ -754,7 +742,7 @@ final class ParakeetJa {
                 ctcTail = f.length > 2 ? f[2] : "";
             }
             Log.i(TAG, "decoding: " + (long) st[6] + " prediction runs, " + (long) st[7] + " joint runs for " + (long) st[4]
-                    + " frames (native" + (viaTpu ? ", encoder on the TPU " + (long) st[2] + " ms" : "") + ")" + (st[8] > 0 ? ", " + (long) st[8] + " name(s) by CTC spotting" : "")
+                    + " frames (native" + (viaTpu ? ", encoder on the TPU " + (long) st[2] + " ms" + (pcm.length / 160 + 1 > TpuWindows.T ? " in " + TpuWindows.starts(pcm.length / 160 + 1).length + " windows" : "") : "") + ")" + (st[8] > 0 ? ", " + (long) st[8] + " name(s) by CTC spotting" : "")
                     + (st[5] > 0 && !Double.isNaN(st[13]) ? ", ctc_sure=" + Math.round(st[13] * 100) / 100.0 : "")
                     + (soundTerms || myWordCount > 0 ? ", terms looked for in " + Math.round(st[9]) + " ms" : ""));
             String fixes = soundTerms || myWordCount > 0 ? nativeSoundFixes(h) : null;   //written, term, log-probability difference, distance in sound, "ear"

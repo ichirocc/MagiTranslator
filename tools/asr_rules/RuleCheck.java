@@ -35,11 +35,36 @@ public class RuleCheck {
             for (Path set : sorted)
                 for (String line : Files.readAllLines(set, StandardCharsets.UTF_8)) {
                     String[] f = line.split("\t", -1);
-                    if (f.length < 6) continue;
+                    //two forms: id, kind, voice, word, heard before, heard (6 columns), or
+                    //set, used up, kind, voice, condition, word, heard before, heard, id (9 columns, from 12-29)
+                    String name, id, kind, voice, word, prev, text;
+                    if (f.length >= 9) { name = f[0] + "_" + f[4]; id = f[8]; kind = f[2]; voice = f[3]; word = f[5]; prev = f[6]; text = f[7]; }
+                    else if (f.length >= 6) { name = set.getFileName().toString().replace(".tsv", ""); id = f[0]; kind = f[1]; voice = f[2]; word = f[3]; prev = f[4]; text = f[5]; }
+                    else continue;
                     Deque<String> before = new ArrayDeque<>();
-                    before.add(fix(f[4], new ArrayDeque<>()));
-                    out.println("#heard\t" + set.getFileName() + "\t" + String.join("\t", f[0], f[1], f[2], f[3], f[5]) + "\t" + fix(f[5], before));
+                    before.add(fix(prev, new ArrayDeque<>()));
+                    out.println("#heard\t" + name + "\t" + String.join("\t", id, kind, voice, word, text) + "\t" + fix(text, before));
                 }
+        }
+        //heard chat (optional third argument): everyday talk read by machine voices and written by the model
+        //(gzip, columns id, voice, the text heard before, the text heard, the right text); no line may change
+        if (a.length > 2) {
+            try (DirectoryStream<Path> sets = Files.newDirectoryStream(Path.of(a[2]), "*.tsv.gz")) {
+                List<Path> sorted = new ArrayList<>();
+                sets.forEach(sorted::add);
+                Collections.sort(sorted);
+                for (Path set : sorted)
+                    try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(
+                            new java.util.zip.GZIPInputStream(Files.newInputStream(set)), StandardCharsets.UTF_8))) {
+                        for (String line; (line = r.readLine()) != null; ) {
+                            String[] f = line.split("\t", -1);
+                            if (f.length < 4) continue;
+                            Deque<String> before = new ArrayDeque<>();
+                            if (!f[2].isEmpty()) before.add(fix(f[2], new ArrayDeque<>()));
+                            out.println("#chat\t" + f[0] + "_" + f[1] + "\t" + f[3] + "\t" + fix(f[3], before));
+                        }
+                    }
+            }
         }
     }
 }

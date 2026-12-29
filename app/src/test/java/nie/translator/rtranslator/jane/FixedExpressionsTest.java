@@ -1386,6 +1386,11 @@ public class FixedExpressionsTest {
     // spoken reports of the one in care (2026-12-29): 〜ちゃって, ムセ, 振戦, ご飯のとき, うんち 3日, 酸素 2リットル流してます, 二、三回, サチュ, 上が九十切って, 錠ずつ, もう一か月
     // own sentences run on Kaggle (2026-12-29): meal amounts read as "I ate", 薬をつぶさないで, 八時十分前 in kanji for Vietnamese; 水1200 read as Wednesday
     private static void ownBatch1229() {
+        // 起きたら、すぐ教えてください: "I will tell you when I wake up" in Vietnamese; only requests to tell / call, only the sentence head
+        for (String[] p : new String[][] {{"起きたら、すぐ教えてください。", "起きたのが分かったら、すぐ教えてください。"}, {"朝、目が覚めたら知らせてね。", "朝、目が覚めたのが分かったら知らせてね。"},
+                {"私が起きたら、すぐ教えてください。"}, {"終わったら、すぐ教えてください。"}, {"起きたら、顔を洗ってください。"}})
+            eq(JaNumberPhrases.forVietnamese(p[0]), p[p.length - 1], "woken, Vietnamese " + p[0]);
+        eq(JaNumberPhrases.forNepali("起きたら、すぐ教えてください。"), "起きたら、すぐ教えてください。", "woken, not Nepali");
         for (String[] p : new String[][]{
                 {"おかゆ、八割食べました。", "利用者さんがおかゆ、八割食べました。"},
                 {"昼ごはんは三分の一くらい残しました。", "利用者さんが昼ごはんは三分の一くらい残しました。"},

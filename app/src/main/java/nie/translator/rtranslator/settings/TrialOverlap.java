@@ -24,6 +24,7 @@ public final class TrialOverlap {
             {"rustMicUnprocessed", BESIDE, "tvSkip"},
             {"ctcDigitFill", WITHOUT, "parakeetCtcCheck"}, // Recognizer: no CTC text without it
             {"ctcOneCharTail", WITHOUT, "parakeetCtcCheck"},
+            {"ctcEndTrim", WITHOUT, "parakeetCtcCheck"},
             {"capWholeNow", WITHOUT, "capPartJoin"},       // WalkieTalkieService: only asked about a part held by it
             {"endAtSentence", WITHOUT, "speculateAsr"},
     };
