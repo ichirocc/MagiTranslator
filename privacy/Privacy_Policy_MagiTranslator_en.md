@@ -2,9 +2,9 @@
 
 [日本語](Privacy_Policy_MagiTranslator_ja.md)
 
-> This describes what the source code (`ichirocc/MagiTranslator`) does as of 2026-12-28. The Japanese version is the original; if the two differ, the Japanese version applies.
+> This describes what the source code (`ichirocc/MagiTranslator`) does as of 2026-12-29. The Japanese version is the original; if the two differ, the Japanese version applies.
 
-Last updated: 2026-12-28
+Last updated: 2026-12-29
 
 ## 1. About this policy
 
@@ -80,13 +80,14 @@ The log (and the text of conversations, if that setting is on) is handed to an a
 | Permission | Used for |
 |---|---|
 | Microphone | Speech recognition |
+| Camera | Taking a photo for camera translation |
 | Notifications | Showing that a download or the voice mode is running |
 | Internet | Downloading models, loading dictionaries and similar files, checking for and downloading a newer version |
 | Installing apps | Installing a newer version of the App itself (never another app) |
 
 To offer corrections of misread characters, a copy of the photo may be held in the App's memory for a short time (it is not left in a file and is not sent outside the device). The corrections are looked for by Gemini Nano on the device.
 
-Photos are taken with the device's camera app, so the App does not use the camera permission. The App receives only the saved images that the user chooses, pastes or sends from another app, and does not use the photo permission.
+The camera permission is used only to take a photo for camera translation (Android also asks for it when the device's camera app takes the photo). With the setting "Advice while taking a photo" on, what the App's own camera screen shows is looked at on the device only, to say when it is tilted and the like; those images are not kept. The App receives only the saved images that the user chooses, pastes or sends from another app, and does not use the photo permission.
 The App does not use the Bluetooth and location permissions.
 
 ## 7. Changes to this policy

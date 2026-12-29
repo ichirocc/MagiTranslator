@@ -102,6 +102,20 @@ final class PhotoReader {
         file(c).delete();
     }
 
+    /** setting photoGuide: the photo of the app's own camera (a jpeg) becomes the photo waiting. @return whether it was written */
+    static boolean put(@NonNull Context c, @NonNull java.nio.ByteBuffer jpeg) {
+        expect(c);   //counted from now, not from when the camera was opened
+        File part = new File(file(c).getParentFile(), "photo.part");
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(part)) {
+            while (jpeg.hasRemaining()) out.getChannel().write(jpeg);
+        } catch (java.io.IOException e) {
+            Log.w("photo", "photo not written: " + e.getClass().getSimpleName());
+            part.delete();
+            return false;
+        }
+        return part.renameTo(file(c));   //in one step: a half photo is never read
+    }
+
     /** a picture shared from another app: the text screen asks -> Nepali or -> Vietnamese before reading it */
     private static final String ASK_PAIR_KEY = "photoAskPair";
 

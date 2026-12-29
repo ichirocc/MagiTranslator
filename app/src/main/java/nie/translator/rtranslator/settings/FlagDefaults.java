@@ -47,6 +47,7 @@ public final class FlagDefaults {
             "myWordsSound",   //its words put right by their reading, on by default since magi.522
             "photoOrder",   //the order a photo is read in, on by default since magi.474
             "photoOverlay",   //the translation drawn back onto the photo, on by default since magi.523
+            "photoGuide", "photoAutoShutter",   //trial, off by default: the app\'s own camera with advice, and its automatic shutter
     };
 
     /**
