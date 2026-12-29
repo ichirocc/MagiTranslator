@@ -512,7 +512,7 @@
     <string name="preference_title_whisper_on_demand">Whisper opened only when needed (trial)</string>
     <string name="preference_description_whisper_on_demand">Whisper (the spare recogniser) is not opened at start but when a part needs it, and closed after 10 minutes unused. Frees memory; the first part that needs it is 1-2 s later. Works from the next start.</string>
     <string name="preference_title_viet_asr_score_floor">Unsure Vietnamese is not translated (trial)</string>
-    <string name="preference_description_viet_asr_score_floor">When only Vietnamese is heard, a sentence scored under -1.2 is dropped, not translated. Today it is translated however low its score.</string>
+    <string name="preference_description_viet_asr_score_floor">When only Vietnamese is heard, a sentence scored under -1.2 is dropped, not translated. A very short reply can be missed. Today it is translated however low its score.</string>
     <string name="preference_title_vi_both_doubtful">Two translations that disagree are not shown (trial)</string>
     <string name="preference_description_vi_both_doubtful">Vietnamese to Japanese: when Gemini Nano\'s translation fails its checks and PLaMo\'s shares no kanji or katakana with it, a note that the speech was unclear is shown instead.</string>
     <string name="vi_both_doubtful">(The speech was not clear: no translation shown)</string>

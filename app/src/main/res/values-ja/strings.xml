@@ -453,7 +453,7 @@
     <string name="preference_title_whisper_on_demand">Whisper を要るときだけ開く（試し）</string>
     <string name="preference_description_whisper_on_demand">起動のときに Whisper（予備の聞き取り）を開かず、要る部分が来たときに開きます。10 分使わなければ閉じます。メモリーが空きますが、初めて要る部分は 1〜2 秒遅れます。次の起動から効きます。</string>
     <string name="preference_title_viet_asr_score_floor">自信の低いベトナム語は訳さない（試し）</string>
-    <string name="preference_description_viet_asr_score_floor">ベトナム語だけを聞くとき、聞き取りの点が −1.2 より低い文は訳さずに捨てます。今は点が低くても訳しています。</string>
+    <string name="preference_description_viet_asr_score_floor">ベトナム語だけを聞くとき、聞き取りの点が −1.2 より低い文は訳さずに捨てます。ごく短い返事を逃すことがあります。今は点が低くても訳しています。</string>
     <string name="preference_title_vi_both_doubtful">2 つの訳が食い違うときは出さない（試し）</string>
     <string name="preference_description_vi_both_doubtful">ベトナム語から日本語で、Gemini Nano の訳が検査に落ち、PLaMo の訳と漢字・カタカナが 1 字も重ならないとき、訳の代わりに「聞き取りが不確か」と出します。</string>
     <string name="vi_both_doubtful">（聞き取りが不確かなため、訳を出しません）</string>

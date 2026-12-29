@@ -48,8 +48,8 @@ public final class VietAsr {
      *  983 of 1,006 before and after, sounds without a voice that got a text 3 -> 2 of 156 (v3 and v4) */
     static final double ROW_FROM = -1.0;
     /** setting vietAsrScoreFloor (trial, off): a Vietnamese-only part scored under FLOOR is answered with nothing, not
-     *  translated. -1.2 is the Vietnamese speech thread's interim number (no Vietnamese of clear voices lost); its number
-     *  for soft voices is still to come */
+     *  translated. ColabMagi run 52438593663, public voices: at -1.2 no sentence of 300 is lost
+     *  at -20 to -45 dBFS; of 229 replies of 1 to 3 words 18 to 31 are dropped, 3 to 6 of them right */
     public static final String KEY_FLOOR = "vietAsrScoreFloor";
     static final double FLOOR = -1.2;
     /** setting (on by default): the further trained model is used; off: the publisher's own, on a phone that has it */
