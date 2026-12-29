@@ -1,0 +1,173 @@
+package nie.translator.rtranslator.voice_translation.neural_networks.voice;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.SystemClock;
+import android.util.Log;
+
+import androidx.annotation.Nullable;
+import androidx.preference.PreferenceManager;
+
+import com.google.ai.edge.litert.Accelerator;
+import com.google.ai.edge.litert.CompiledModel;
+import com.google.ai.edge.litert.Environment;
+import com.google.ai.edge.litert.TensorBuffer;
+
+import java.io.Closeable;
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Trial (setting parakeetTpu, off by default; 12-29): the Japanese model's encoder on the Tensor G5's TPU. The file holds
+ * the installed model's own weights (16-bit) compiled for the G5 with one signature of 10 s; the trial screen's
+ * "hearing on the TPU" measurement downloads and checks it, and only a file it checked is opened. A part of up to 10 s
+ * (its tail padding counted) goes features (native) -> this encoder -> decoding (native) in ParakeetJa; a longer part,
+ * or any failure here, is recognised as before on the CPU.
+ */
+public final class ParakeetTpu implements Closeable {
+    private static final String TAG = "parakeet_tpu";
+    public static final String KEY = "parakeetTpu";
+    /** set while the model is being opened: found set at the next start, the opening ended the app, and the switch goes off */
+    static final String KEY_OPENING = "parakeetTpuOpening";
+    public static final String FILE = "encoder_ja_v5_enc10_Google_Tensor_G5.tflite";
+    static final String SIG = "enc10", FEATURES = "features", MASK = "mask", OUT = "output_0";
+    /** frames of 10 ms the signature takes, mel bands, and the width of an output frame (one per 8 input frames) */
+    static final int T = 1000, MELS = 80, D = 1024;
+
+    private final Environment env;
+    private final CompiledModel model;
+    private final TensorBuffer features, mask, out;
+    private final Map<String, TensorBuffer> ins = new HashMap<>(), outs = new HashMap<>();
+    private boolean closed, broken;
+
+    private ParakeetTpu(Environment env, CompiledModel model, TensorBuffer features, TensorBuffer mask, TensorBuffer out) {
+        this.env = env;
+        this.model = model;
+        this.features = features;
+        this.mask = mask;
+        this.out = out;
+        ins.put(FEATURES, features);
+        ins.put(MASK, mask);
+        outs.put(OUT, out);
+    }
+
+    /** where the measurement keeps the file (TpuSmallBench.dir) */
+    public static File file(Context c) { return new File(new File(c.getNoBackupFilesDir(), "tpu_small"), FILE); }
+
+    private static File mark(File f) { return new File(f.getPath() + ".ok"); }
+
+    /** the measurement, after the file's size and SHA-256 matched the release's list */
+    public static void checked(File f, String sha256) {
+        try {
+            Files.write(mark(f).toPath(), (f.length() + " " + sha256).getBytes(StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            Log.w(TAG, "mark not written", e);
+        }
+    }
+
+    /** the measurement, before the file is deleted or downloaded again */
+    public static void unchecked(File f) {
+        File m = mark(f);
+        if (m.exists() && !m.delete()) Log.w(TAG, "mark not deleted");
+    }
+
+    static boolean ready(File f) {
+        try {
+            File m = mark(f);
+            if (!f.isFile() || !m.isFile()) return false;
+            String[] s = new String(Files.readAllBytes(m.toPath()), StandardCharsets.UTF_8).trim().split(" ");
+            return s.length == 2 && Long.parseLong(s[0]) == f.length();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /** null when the switch is off, the checked file is not there, or the TPU does not take the whole model */
+    @Nullable
+    static ParakeetTpu open(Context c) {
+        SharedPreferences sp = PreferenceManager.getDefaultSharedPreferences(c);
+        if (!sp.getBoolean(KEY, false)) return null;
+        File f = file(c);
+        if (!ready(f)) {
+            Log.i(TAG, "switched on, but the checked file is not there (the trial screen's measurement downloads it): hearing stays on the CPU");
+            return null;
+        }
+        if (!nie.translator.rtranslator.tools.MemoryGuard.hasRoomFor(c, f.length())) {   // beside the CPU model, which stays for the long parts
+            Log.w(TAG, "not enough free memory for the TPU model: hearing stays on the CPU");
+            return null;
+        }
+        if (sp.getBoolean(KEY_OPENING, false)) {
+            Log.w(TAG, "the app ended while the TPU model was being opened: the switch is set back to off");
+            sp.edit().putBoolean(KEY, false).putBoolean(KEY_OPENING, false).commit();
+            return null;
+        }
+        sp.edit().putBoolean(KEY_OPENING, true).commit();
+        long t0 = SystemClock.elapsedRealtime();
+        Environment env = null;
+        CompiledModel m = null;
+        TensorBuffer x = null, k = null, o = null;
+        ParakeetTpu t = null;
+        try {
+            Map<Environment.Option, String> opt = new HashMap<>();
+            opt.put(Environment.Option.DispatchLibraryDir, c.getApplicationInfo().nativeLibraryDir);
+            env = Environment.create(opt);
+            m = CompiledModel.create(f.getAbsolutePath(), new CompiledModel.Options(Accelerator.NPU), env);
+            if (!m.isNonCpuFullyAccelerated()) throw new IllegalStateException("not all of the model is taken by the TPU");
+            x = m.createInputBuffer(FEATURES, SIG);
+            k = m.createInputBuffer(MASK, SIG);
+            o = m.createOutputBuffer(OUT, SIG);
+            t = new ParakeetTpu(env, m, x, k, o);
+            long opened = SystemClock.elapsedRealtime();
+            float[] ones = new float[T];
+            Arrays.fill(ones, 1f);
+            float[] first = t.run(new float[T * MELS], ones);   // the first run is several times slower: kept out of the first part
+            if (first == null || first.length != T / 8 * D) throw new IllegalStateException("unexpected output" + (first == null ? "" : " of " + first.length + " values"));
+            Log.i(TAG, "encoder on the TPU: opened in " + (opened - t0) + " ms, first run " + (SystemClock.elapsedRealtime() - opened) + " ms");
+            return t;
+        } catch (Throwable e) {   // the NPU library fails in ways of its own
+            Log.w(TAG, "not opened, hearing stays on the CPU", e);
+            if (t != null) {
+                t.close();
+            } else {
+                for (TensorBuffer b : new TensorBuffer[]{x, k, o}) if (b != null) try { b.close(); } catch (Throwable ignored) { }
+                if (m != null) try { m.close(); } catch (Throwable ignored) { }
+                if (env != null) try { env.close(); } catch (Throwable ignored) { }
+            }
+            return null;
+        } finally {
+            sp.edit().putBoolean(KEY_OPENING, false).commit();
+        }
+    }
+
+    /**
+     * The encoder's output [T / 8][D] frame-major for features [T][MELS] frame-major and the mask [T] (1 where there is
+     * sound). Null after a failure: the TPU is then left alone until the model is loaded again.
+     */
+    @Nullable
+    synchronized float[] run(float[] x, float[] k) {
+        if (closed || broken) return null;
+        try {
+            features.writeFloat(x);
+            mask.writeFloat(k);
+            model.run(ins, outs, SIG);
+            return out.readFloat();
+        } catch (Throwable e) {
+            Log.w(TAG, "run failed, hearing goes back to the CPU", e);
+            broken = true;
+            return null;
+        }
+    }
+
+    @Override
+    public synchronized void close() {
+        if (closed) return;
+        closed = true;
+        for (TensorBuffer b : new TensorBuffer[]{features, mask, out}) try { b.close(); } catch (Throwable ignored) { }
+        try { model.close(); } catch (Throwable ignored) { }
+        try { env.close(); } catch (Throwable ignored) { }
+    }
+}

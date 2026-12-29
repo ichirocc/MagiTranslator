@@ -231,6 +231,20 @@ impl Parakeet {
         Ok(self.joint.run(inp)?.into_iter().next().ok_or("joint output missing")?.as_f32()?.to_vec())
     }
 
+    /// The features in the form an encoder of one fixed length takes (the TPU trial): frame-major [t][features], and the
+    /// mask, 1 for the frames `encode` is given (all the sound's frames, the appended silence too, as its `length`
+    /// says) and 0 for the filling up to `t`. With them the frames. None when the sound has more than `t` frames
+    pub fn features_fixed(&self, pcm: &[f32], valid: usize, t: usize) -> Option<(Vec<f32>, Vec<f32>, usize)> {
+        if pcm.len() / self.hop + 1 > t { return None; }
+        let (mel, frames) = self.features_valid(pcm, valid);
+        let nf = self.features;
+        let mut x = vec![0f32; t * nf];
+        for m in 0..nf { for f in 0..frames { x[f * nf + m] = mel[m * frames + f]; } }
+        let mut mask = vec![0f32; t];
+        mask[..frames].fill(1.0);
+        Some((x, mask, frames))
+    }
+
     /// the encoder output transposed to frame-major [t][d] and its valid length
     pub fn encode(&self, mel: Vec<f32>, frames: usize) -> Result<(Vec<f32>, usize, usize), String> {
         let mut inp = HashMap::new();

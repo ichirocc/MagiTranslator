@@ -379,17 +379,24 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
         if (!d.exists() && !d.mkdirs()) return "保存先を作れませんでした";
         try {
             JSONArray files = new JSONObject(new String(get(BASE + "manifest.json"), StandardCharsets.UTF_8)).getJSONArray("files");
+            // a file of the same name and size can hold other weights (another release of the same model): the hash decides
+            List<JSONObject> missing = new ArrayList<>();
             long need = 0;
-            for (int i = 0; i < files.length(); i++) {
-                JSONObject f = files.getJSONObject(i);
-                if (new File(d, f.getString("name")).length() != f.getLong("size")) need += f.getLong("size");
-            }
-            if (need > 0 && d.getUsableSpace() < need + 500L * 1024 * 1024) return "空き容量が足りません（" + (need >> 20) + " MB ＋ 500 MB 要ります）";
             for (int i = 0; i < files.length() && !stopped; i++) {
                 JSONObject f = files.getJSONObject(i);
                 File to = new File(d, f.getString("name"));
-                if (to.length() == f.getLong("size")) continue;
-                String e = download(BASE + f.getString("name"), to, f.getLong("size"), f.getString("sha256"));
+                if (to.length() == f.getLong("size")) {
+                    say(to.getName() + " を確かめています");
+                    if (ModelSources.sha256(to).equals(f.getString("sha256"))) continue;
+                }
+                if (to.exists() && !to.delete()) Log.w(TAG, "not deleted: " + to);
+                missing.add(f);
+                need += f.getLong("size");
+            }
+            if (need > 0 && d.getUsableSpace() < need + 500L * 1024 * 1024) return "空き容量が足りません（" + (need >> 20) + " MB ＋ 500 MB 要ります）";
+            for (JSONObject f : missing) {
+                if (stopped) break;
+                String e = download(BASE + f.getString("name"), new File(d, f.getString("name")), f.getLong("size"), f.getString("sha256"));
                 if (e != null) return e;
             }
             return stopped ? "止めました" : null;
@@ -449,9 +456,19 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
         float[] firstLogits;
 
         Tpu(Environment env, File d) throws Exception {
-            main = CompiledModel.create(new File(d, MODEL).getAbsolutePath(), new CompiledModel.Options(Accelerator.NPU), env);
-            emb = CompiledModel.create(new File(d, EMBEDDER).getAbsolutePath(), new CompiledModel.Options(Accelerator.CPU), env);
-            aux = CompiledModel.create(new File(d, AUX).getAbsolutePath(), new CompiledModel.Options(Accelerator.CPU), env);
+            CompiledModel m = null, e = null, a;
+            try {
+                m = CompiledModel.create(new File(d, MODEL).getAbsolutePath(), new CompiledModel.Options(Accelerator.NPU), env);
+                e = CompiledModel.create(new File(d, EMBEDDER).getAbsolutePath(), new CompiledModel.Options(Accelerator.CPU), env);
+                a = CompiledModel.create(new File(d, AUX).getAbsolutePath(), new CompiledModel.Options(Accelerator.CPU), env);
+            } catch (Throwable t) {   // the ones already open (1.3 GB on the TPU) would stay open
+                if (e != null) e.close();
+                if (m != null) m.close();
+                throw t;
+            }
+            main = m;
+            emb = e;
+            aux = a;
         }
 
         /** reads {@code body} from position 0 in chunks of T; returns keys then values of every layer, body.length x W each */
