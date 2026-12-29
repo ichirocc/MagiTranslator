@@ -499,6 +499,8 @@
     <string name="power_save_label">Power saving</string>
     <string name="power_save_hint">Power saving is on: Gemini speech recognition is not used (Whisper recognises). Tap to open the battery saver settings.</string>
     <string name="preference_title_mic_beamform">Aim two microphones at the voice</string>
+    <string name="trial_not_working_beside">Not working now: “%1$s” is on.</string>
+    <string name="trial_not_working_without">Not working now: “%1$s” is off.</string>
     <string name="preference_title_rust_mic">Microphone read in Rust (trial)</string>
     <string name="preference_description_rust_mic">From the next recording the microphone is read by AAudio in Rust instead of Android\'s AudioRecord: the first step of moving the sound path into Rust. The sound and the way it is cut stay the same. Not with "Both microphones" or "Leave out the TV alone"</string>
     <string name="preference_title_plamo_read_ahead">Read the conversation ahead in small steps (trial)</string>

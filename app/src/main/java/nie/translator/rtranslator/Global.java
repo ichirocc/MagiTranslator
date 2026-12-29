@@ -201,7 +201,10 @@ public class Global extends Application {
             //load the Gemini models at start when switched on (the first part would otherwise go to Whisper / the usual path)
             nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.init(this);
             nie.translator.rtranslator.voice_translation.neural_networks.voice.AiCoreGate.init(this);   //magi.229: power save state
-            if (sp.getBoolean("geminiJaAsr", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare();
+            java.util.function.Predicate<String> isOn = k -> sp.getBoolean(k, false);
+            String idle = nie.translator.rtranslator.settings.TrialOverlap.line(isOn);
+            if (idle != null) android.util.Log.i("app", "on without effect: " + idle);
+            if (nie.translator.rtranslator.settings.TrialOverlap.geminiHearsJapanese(isOn)) nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare();
             if (sp.getBoolean("geminiViAsr", true)   //on by default, as in preferences_advanced.xml
                     && nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.enabled(this, "vi"))   //not loaded when VietASR hears Vietnamese
                 nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare("vi");
@@ -210,7 +213,9 @@ public class Global extends Application {
             //magi.320: A/B evaluations (AbCompare): their Gemini models are loaded at start too
             if (sp.getBoolean("abCompareAsr", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.GeminiJaAsr.prepare();
             if (sp.getBoolean("abCompareTranslation", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaNe.prepare();
-            if (sp.getBoolean("nanoJaVi", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.prepare();
+            if (sp.getBoolean("nanoJaVi", false)   //not loaded while Vietnamese is not chosen (its first sentence loads it then)
+                    && nie.translator.rtranslator.settings.SettingsFragment.vietnameseChosen(getSharedPreferences("default", Context.MODE_PRIVATE)))
+                nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaVi.prepare();
             if (sp.getBoolean("jaFixDraft", false)) nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoJaFix.prepare();   //magi.176
         }
         nie.translator.rtranslator.tools.CpuSplit.init(this);  //settings trial: native worker lanes

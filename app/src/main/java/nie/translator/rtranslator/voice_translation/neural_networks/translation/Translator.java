@@ -2070,6 +2070,7 @@ public class Translator extends NeuralNetworkApi {
                     }
                 } finally {
                     activePlan = null;
+                    if (!skip) nie.translator.rtranslator.jane.MagiText.sentenceDone();
                     String rustRules = nie.translator.rtranslator.jane.MagiText.line();
                     if (!skip && rustRules != null) Log.i("rust_text", rustRules);
                     if (!skip) warm = true;   //the models this translation needed are loaded now
