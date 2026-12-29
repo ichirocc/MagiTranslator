@@ -684,6 +684,7 @@
     <string name="settings_section_vi">Vietnamese</string>
     <string name="settings_section_ne">Nepali</string>
     <string name="settings_section_translation">Translation tuning</string>
+    <string name="settings_section_tpu">TPU</string>
     <string name="settings_section_cpu">CPU (for developers)</string>
     <string name="settings_section_logs">Logs</string>
         <string name="settings_screen_trials">Trials</string>

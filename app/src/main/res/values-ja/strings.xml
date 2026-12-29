@@ -619,6 +619,7 @@
     <string name="settings_section_vi">ベトナム語</string>
     <string name="settings_section_ne">ネパール語</string>
     <string name="settings_section_translation">翻訳の調整</string>
+    <string name="settings_section_tpu">TPU</string>
     <string name="settings_section_cpu">CPU（開発者向け）</string>
     <string name="settings_section_logs">ログ</string>
         <string name="settings_screen_trials">お試し</string>
