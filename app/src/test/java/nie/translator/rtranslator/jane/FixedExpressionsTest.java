@@ -1386,6 +1386,11 @@ public class FixedExpressionsTest {
     // spoken reports of the one in care (2026-12-29): 〜ちゃって, ムセ, 振戦, ご飯のとき, うんち 3日, 酸素 2リットル流してます, 二、三回, サチュ, 上が九十切って, 錠ずつ, もう一か月
     // own sentences run on Kaggle (2026-12-29): meal amounts read as "I ate", 薬をつぶさないで, 八時十分前 in kanji for Vietnamese; 水1200 read as Wednesday
     private static void ownBatch1229() {
+        // 30000000円 came out as 300,000,000 येन in Nepali; with thousands commas it is read right. Amounts only, not a phone number or a year
+        for (String[] p : new String[][] {{"30000000円かかりました。", "30,000,000円かかりました。"}, {"2500000円です。", "2,500,000円です。"}, {"4500円です。", "4,500円です。"},
+                {"電話番号は09012345678です。"}, {"2026年です。"}, {"12,000円です。"}, {"10万5000円です。"}})
+            eq(JaNumberPhrases.forNepali(p[0]), p[p.length - 1], "grouped amount, Nepali " + p[0]);
+        eq(JaNumberPhrases.forVietnamese("30000000円かかりました。"), "30000000円かかりました。", "grouped amount, not Vietnamese");
         // ja -> vi: a symptom said without a subject keeps none ("tôi" the model guessed goes); kept when the Japanese says who
         for (String[] p : new String[][] {{"頭が少し痛いです。", "Đầu tôi hơi đau một chút.", "Đầu hơi đau một chút."}, {"胸が苦しいです。", "Tôi bị tức ngực.", "Bị tức ngực."},
                 {"最近、体重が二キロ減りました。", "Dạo gần đây cân nặng của tôi giảm được 2 kg.", "Dạo gần đây cân nặng giảm được 2 kg."},

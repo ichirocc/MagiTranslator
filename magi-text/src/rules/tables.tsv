@@ -1,4 +1,4 @@
-# Written by tools/android/DumpRules.java from MagiTranslator b2c903ee; do not edit by hand.
+# Written by tools/android/DumpRules.java from MagiTranslator 28a6ecde; do not edit by hand.
 # name	kind (p: pattern, w: words, m: key => value)	value(s)
 SourceWords.NOT_SURELY_NOT	p	(?:(?<=\p{IsHan}\p{IsHiragana}?)([かがさたなばまわら])|(し)|(?<=[べれけげせてでめえねび見出寝着起]))ないとは限ら?(りません|ないです|ない)
 HintWords.VI_NOT_BEFORE	m	bằng kéo => nhạc|đàn|vĩ|dài|lưới|xe	cởi tất => cả|bật|nhiên|yếu	dịch truyền => nhiễm	lão thị => trấn|xã|dân	mang tất => cả|bật|nhiên|yếu	mang xe lăn đến => phòng|tầng|khu|sảnh|cửa|nhà|giường	măng => tô|sét|sông	người sử dụng => thuốc|nó|biện pháp|những|chiếc|xe|ma túy|mạng|điện thoại|internet|sản phẩm|phần mềm|ứng dụng|thực hiện|duy nhất	tháo tất => cả|bật|nhiên|yếu	vàng da => cam|bò|trời|đất	đem xe lăn đến => phòng|tầng|khu|sảnh|cửa|nhà|giường	đi tất => cả|bật|nhiên|yếu
@@ -16,6 +16,7 @@ JaNumberPhrases.WORD_P	w	翌々日|翌翌日	再来週	先々週|先先週	再�
 JaNumberPhrases.BEFORE	p	(?<![0-9])([0-9]{1,2})時の?([0-9]{1,2})分前(?!後)
 JaNumberPhrases.KANJI_BEFORE	p	(?<![0-9０-９〇一二三四五六七八九十百])(?:十[一二]?|[一二三四五六七八九])時の?(?:五|十五|十|二十)分前(?!後)
 JaNumberPhrases.SHARE	p	(?<![0-9])([0-9]{1,2})分の([0-9]{1,2})(?![0-9])(?!セット|回|本|錠|秒|個|枚|杯|粒|包|日|人|時|種|袋|件|歩|キロ|km|kg|mg|ml|cm)
+JaNumberPhrases.UNGROUPED	p	(?<![万億千百0-9０-９.,．，:：/\-])[1-9][0-9]{3,}(?![0-9])(?=円|ドル|ユーロ|ウォン|ルピー|人|名)
 JaNumberPhrases.TENTHS	p	(?<![0-9０-９一二三四五六七八九十百])(?:三十[四五六七八九]|四十[一二]?|[3３][4-9４-９]|[4４][0-2０-２])度[〇一二三四五六七八九0-9０-９]分(?![間後前おほ]|以内)
 JaNumberPhrases.NOT_YET	p	(^|[。！!？?、]\s*)((?:(?!ので|(?<![一-龯々ァ-ヶー])から|のに|けど|ため|ても|でも|なら|今|いま)[^。、！!？?まだ]){0,14})まだ(?=(?:(?!ので|(?<![一-龯々ァ-ヶー])から|のに|けど|ため|ても|でも|なら)[^。、！!？?]){1,14}ないで(?:ください|下さい|ね|よ|[。！!]|$))
 JaRequests.MAY	p	(?<=[てで])もらって(?:も)?(?:いい|良い|よい|よろしい|構わない|かまわない)(?:(?:(?:です|でしょう)?か(?:ね|な|なあ|なぁ)?|かしら)?(?=[？?])|(?:(?:です|でしょう)か(?:ね|な)?|か(?:な|なあ|なぁ)|かしら)(?=[。！!？?、\s…]|$))

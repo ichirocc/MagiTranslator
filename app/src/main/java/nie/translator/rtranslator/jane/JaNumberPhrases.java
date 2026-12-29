@@ -80,10 +80,27 @@ public final class JaNumberPhrases {
         String t = apply(ja == null || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true")) ? ja : JaRequests.notButDo(ja));
         if (t == null || t.isEmpty() || !Boolean.parseBoolean(System.getProperty("jane.jaPhrases", "true"))) return t;
         try {
-            return JaSubject.givenTo(JaSubject.watched(JaSubject.foundDown(JaSubject.aloneMay(JaBans.forNepali(JaRequests.forNepali(JaSubject.onARound(t)))))));
+            return JaSubject.givenTo(JaSubject.watched(JaSubject.foundDown(JaSubject.aloneMay(JaBans.forNepali(JaRequests.forNepali(JaSubject.onARound(grouped(t))))))));
         } catch (RuntimeException e) {
             return t;
         }
+    }
+
+    // 3000万円 (made 30000000円 by KanjiNumber) came out as 300,000,000 येन, 250万円 as 250,000, 1500万円 garbled; with thousands
+    // commas (30,000,000円) all were right (own sentences, production model, 2026-12-29). An amount of four digits and more only
+    private static final Pattern UNGROUPED = Patterns.of("(?<![万億千百0-9０-９.,．，:：/\\-])[1-9][0-9]{3,}(?![0-9])(?=円|ドル|ユーロ|ウォン|ルピー|人|名)");
+
+    static String grouped(String t) {
+        if (t == null) return t;
+        Matcher m = UNGROUPED.matcher(t);
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) {
+            StringBuilder g = new StringBuilder(m.group());
+            for (int i = g.length() - 3; i > 0; i -= 3) g.insert(i, ',');
+            m.appendReplacement(sb, g.toString());
+        }
+        m.appendTail(sb);
+        return sb.toString();
     }
 
     /** 37度5分, 三十七度八分: "37 độ 5 phút" (five minutes). Body temperatures only, as in {@link KanjiNumber}; for Nepali that class has done it before */
