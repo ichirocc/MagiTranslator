@@ -504,29 +504,24 @@ public final class PhraseSplit {
     /** conversation mode with speculateAsr and endAtSentence: quiet after speech before the part so far is heard ahead */
     static final int HEAR_AHEAD_QUIET_MILLIS = 300;
 
-    /** a read this many times the room's level (NoiseGate background) may be the end of a word the detector does not
-     *  take for speech: desk test of the voice-level thread 12-28 (public voices, 80 sentences), the voice goes on more
-     *  than 0.3 s after the last read judged speech in 23% of the sentences at 66 dB and 1 m, 46 to 52% at 2 to 4 m,
-     *  77% at 54 dB (です / ます end in a whispered す) */
-    public static final double TAIL_LOUD_RATIO = 1.3;
-
     /**
      * Conversation mode (a language button), settings speculateAsr and endAtSentence both on: whether the part so far
      * is heard now, ahead of its cut. Device magi.581 12-28 19:28 (12 utterances): the cut came 1.0 to 1.6 s after the
      * last word, the longest wait between the end of speech and the translation; heard ahead, a part that is a whole
-     * sentence is cut at once ({@link #cutAtSentence}) and its text is used. {@code lastLoud}: the last read over the
-     * room's level ({@link #TAIL_LOUD_RATIO}); once per quiet ({@code heardFor}: the later of the two it was heard for).
+     * sentence is cut at once ({@link #cutAtSentence}) and its text is used. Once per quiet ({@code heardFor}).
+     * The quiet counts from the last read the detector took for speech only: counting reads over 1.3 x the room's
+     * level too (magi.593 to 613) lost no fewer characters at the end of quiet and far voices (desk test of the
+     * voice-level thread 12-29 with the app's detector, 80 + 80 public sentences: 0.8 to 2.1% without, 0.6 to 1.8%
+     * with) and held every cut back for 1.9 s when something made a noise right after the speech
      */
-    public static boolean hearAhead(long now, long lastSpeech, long lastCut, long lastLoud, long heardFor) {
-        long quietSince = Math.max(lastSpeech, lastLoud);
-        return lastSpeech != 0 && saidSinceCut(lastSpeech, lastCut) && heardFor != quietSince
-                && now - quietSince >= HEAR_AHEAD_QUIET_MILLIS && now - lastSpeech <= END_PAUSE_MILLIS;
+    public static boolean hearAhead(long now, long lastSpeech, long lastCut, long heardFor) {
+        return lastSpeech != 0 && saidSinceCut(lastSpeech, lastCut) && heardFor != lastSpeech
+                && now - lastSpeech >= HEAR_AHEAD_QUIET_MILLIS && now - lastSpeech <= END_PAUSE_MILLIS;
     }
 
-    /** the part heard ahead at {@code aheadAt} (0: none) is a whole sentence ({@code sentenceFor}) and neither speech
-     *  nor a read over the room's level came since */
-    public static boolean cutAtSentence(long aheadAt, long sentenceFor, long lastSpeech, long lastLoud) {
-        return aheadAt != 0 && sentenceFor == aheadAt && lastSpeech <= aheadAt && lastLoud <= aheadAt;
+    /** the part heard ahead at {@code aheadAt} (0: none) is a whole sentence ({@code sentenceFor}) and no speech came since */
+    public static boolean cutAtSentence(long aheadAt, long sentenceFor, long lastSpeech) {
+        return aheadAt != 0 && sentenceFor == aheadAt && lastSpeech <= aheadAt;
     }
 
     /** counts of the parts heard ahead in conversation mode, for the log (numbers only) */

@@ -131,6 +131,12 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
         let mut g = n.hw.lock().unwrap_or_else(|e| e.into_inner());
         n.p.transcribe_valid(&a, if valid < 0 { usize::MAX } else { valid as usize }, g.as_mut())
     }));
+    written(env, &n, r, stats)
+}
+
+/// what nativeTranscribe gives back for a recognition: the text (with the CTC head's after it when asked), the statistics
+/// and the repairs kept for nativeSoundFixes
+fn written<'l>(env: JNIEnv<'l>, n: &Native, r: std::thread::Result<Result<crate::parakeet::Output, String>>, stats: JDoubleArray<'l>) -> jstring {
     match r {
         Ok(Ok(o)) => {
             *n.fixes.lock().unwrap_or_else(|e| e.into_inner()) = o.fixes.iter().map(|f| format!("{}\t{}\t{:.1}\t{:.2}{}\n", f.from, f.to, f.gap, f.distance, if f.read { "\tear" } else { "" })).collect();
@@ -148,6 +154,52 @@ pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural
         Ok(Err(e)) => { crate::log::info("parakeet_ja", &format!("native transcribe: {e}")); std::ptr::null_mut() }
         Err(_) => std::ptr::null_mut(),
     }
+}
+
+/// The TPU trial, first half: the features of `pcm` for an encoder of `t` frames, written into `features` ([t][80]
+/// frame-major) and `mask` ([t]). Returns the sound's frames (the encoder's output then holds (frames - 1) / 8 + 1 of
+/// its own), or -1 when the sound is longer than `t` frames (or on an error): the caller then recognises as before
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeFeaturesFixed<'l>(env: JNIEnv<'l>, _: JClass, handle: jlong, pcm: JFloatArray<'l>, valid: jni::sys::jint, features: JFloatArray<'l>, mask: JFloatArray<'l>) -> jni::sys::jint {
+    let Ok(n) = crate::handles::get_shared::<Native>(handle) else { return -1 };
+    let len = env.get_array_length(&pcm).unwrap_or(0) as usize;
+    let t = env.get_array_length(&mask).unwrap_or(0) as usize;
+    let mut a = vec![0f32; len];
+    if t == 0 || env.get_float_array_region(&pcm, 0, &mut a).is_err() { return -1; }
+    let r = catch_unwind(AssertUnwindSafe(|| n.p.features_fixed(&a, if valid < 0 { usize::MAX } else { valid as usize }, t)));
+    match r {
+        Ok(Some((x, m, frames))) => {
+            if env.get_array_length(&features).unwrap_or(0) as usize != x.len() { return -1; }
+            if env.set_float_array_region(&features, 0, &x).is_err() || env.set_float_array_region(&mask, 0, &m).is_err() { return -1; }
+            frames as jni::sys::jint
+        }
+        _ => -1,
+    }
+}
+
+/// The TPU trial, second half: the text from an encoder output computed elsewhere, `enc` [frames][d] frame-major as
+/// `encode` gives it, `len` its valid frames. With `stats` (as nativeTranscribe, feature and encoder ms left 0) the names
+/// and the repairs by sound work as in nativeTranscribe; without, the plain decoding. Null on an error
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_voice_1translation_neural_1networks_voice_ParakeetJa_nativeTranscribeEncoded<'l>(env: JNIEnv<'l>, _: JClass, handle: jlong, enc: JFloatArray<'l>, d: jni::sys::jint, len: jni::sys::jint, stats: JDoubleArray<'l>) -> jstring {
+    let Ok(n) = crate::handles::get_shared::<Native>(handle) else { return std::ptr::null_mut() };
+    let size = env.get_array_length(&enc).unwrap_or(0) as usize;
+    let (d, len) = (d.max(0) as usize, len.max(0) as usize);
+    if d == 0 || len == 0 || len * d > size { return std::ptr::null_mut(); }
+    let mut a = vec![0f32; size];
+    if env.get_float_array_region(&enc, 0, &mut a).is_err() { return std::ptr::null_mut(); }
+    if stats.is_null() {
+        return match catch_unwind(AssertUnwindSafe(|| n.p.decode(&a, d, len, None))) {
+            Ok(Ok(o)) => env.new_string(o.0).map(|j| j.into_raw()).unwrap_or(std::ptr::null_mut()),
+            Ok(Err(e)) => { crate::log::info("parakeet_ja", &format!("native transcribe encoded: {e}")); std::ptr::null_mut() }
+            Err(_) => std::ptr::null_mut(),
+        };
+    }
+    let r = catch_unwind(AssertUnwindSafe(|| {
+        let mut g = n.hw.lock().unwrap_or_else(|e| e.into_inner());
+        n.p.transcribe_encoded(&a[..len * d], d, len, g.as_mut())
+    }));
+    written(env, &n, r, stats)
 }
 
 #[no_mangle]

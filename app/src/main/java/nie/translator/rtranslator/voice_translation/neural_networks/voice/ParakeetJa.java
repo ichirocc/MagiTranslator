@@ -373,9 +373,89 @@ final class ParakeetJa {
     }
 
     private static native void nativeFree(long handle);
+    /** the part's features [t][80] and mask [t] for an encoder of mask.length frames; the frames, or -1 (too long: as before) */
+    private static native int nativeFeaturesFixed(long handle, float[] pcm, int valid, float[] features, float[] mask);
+    /** nativeTranscribe from an encoder output [len][d] computed elsewhere; stats null: the plain decoding (no names, no repairs) */
+    private static native String nativeTranscribeEncoded(long handle, float[] enc, int d, int len, double[] stats);
+
+    /**
+     * Trial screens only (the encoder on the TPU): the text the installed model's decoder writes from encoder outputs
+     * computed elsewhere, each [frames][d] frame-major with its valid frames. Plain decoding: no names, no repairs.
+     * Null when the model or the native library is not there; a null entry where one output could not be decoded.
+     */
+    @Nullable
+    static String[] textsFromEncoded(Context c, float[][] enc, int d, int[] frames) {
+        File dir = dir(c);
+        if (!split(dir) || !nie.translator.rtranslator.tools.NativeLibs.isRust()) return null;
+        long handle;
+        try {
+            handle = nativeLoad(dir.getPath());
+        } catch (UnsatisfiedLinkError e) {
+            return null;
+        }
+        if (handle == 0) return null;
+        try {
+            String[] out = new String[enc.length];
+            for (int i = 0; i < enc.length; i++) out[i] = nativeTranscribeEncoded(handle, enc[i], d, frames[i], null);
+            return out;
+        } catch (UnsatisfiedLinkError e) {   //a native library of before
+            return null;
+        } finally {
+            nativeFree(handle);
+        }
+    }
     private volatile long nativeHandle = 0;
+    /** trial (setting parakeetTpu): the encoder on the TPU for parts of up to 10 s; null: every part as before */
+    @Nullable
+    private volatile ParakeetTpu tpu;
+    private boolean released;
+
+    /** opened beside the loading (it takes up to two seconds): the parts before it is open are recognised as before */
+    private void openTpu(Context app) {
+        if (!androidx.preference.PreferenceManager.getDefaultSharedPreferences(app).getBoolean(ParakeetTpu.KEY, false)) return;
+        new Thread(() -> {
+            ParakeetTpu t = ParakeetTpu.open(app);
+            if (t == null) return;
+            synchronized (this) {
+                if (!released) { tpu = t; return; }
+            }
+            t.close();
+        }, "parakeetTpu").start();
+    }
 
     boolean isNative() { return nativeHandle != 0; }
+
+    /**
+     * The part through the TPU's encoder: features and decoding native as ever, the encoder between them on the TPU.
+     * Null when the part is longer than the encoder takes or anything failed: the caller recognises as before.
+     */
+    @Nullable
+    private String transcribeOnTpu(long h, ParakeetTpu t, float[] pcm, int valid, double[] st) {
+        try {
+            long t0 = android.os.SystemClock.elapsedRealtime();
+            float[] x = new float[ParakeetTpu.T * ParakeetTpu.MELS], mask = new float[ParakeetTpu.T];
+            int frames = nativeFeaturesFixed(h, pcm, valid, x, mask);
+            if (frames <= 0) return null;
+            long t1 = android.os.SystemClock.elapsedRealtime();
+            float[] enc = t.run(x, mask, pcm.length / 16000.0);
+            if (enc == null) {   //failed, or closed by the switch: its memory is given back now, not at the next loading
+                synchronized (this) {
+                    if (tpu == t) tpu = null;
+                }
+                t.close();
+                Log.i(TAG, "the encoder on the TPU is let go: parts are recognised on the CPU from here");
+                return null;
+            }
+            long t2 = android.os.SystemClock.elapsedRealtime();
+            String text = nativeTranscribeEncoded(h, enc, ParakeetTpu.D, (frames - 1) / 8 + 1, st);
+            if (text == null) return null;
+            st[1] = t1 - t0;
+            st[2] = t2 - t1;
+            return text;
+        } catch (UnsatisfiedLinkError e) {   //a native library of before
+            return null;
+        }
+    }
 
     static boolean nameBoost(Context c) {
         return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_NAMES, true);
@@ -456,6 +536,7 @@ final class ParakeetJa {
                 p.setSoundTerms(soundTerms(c));
                 p.setSentenceTerms(c);
                 p.setMyWords(c);
+                p.openTpu(c.getApplicationContext());
                 return p;
             }
             Log.w(TAG, "native not loaded: the sessions as before");
@@ -529,6 +610,13 @@ final class ParakeetJa {
 
     void close() {
         if (noiseReduced != null) NoiseReducer.close();
+        ParakeetTpu t;
+        synchronized (this) {
+            released = true;
+            t = tpu;
+            tpu = null;
+        }
+        if (t != null) t.close();
         if (nativeHandle != 0) { nativeFree(nativeHandle); nativeHandle = 0; }
         for (OrtSession s : new OrtSession[]{encoder, decoderJoint, predNet, joint}) {
             if (s != null) { try { s.close(); } catch (Exception ignored) {} }
@@ -584,7 +672,10 @@ final class ParakeetJa {
         long h = nativeHandle;   //magi.272: read once (the idle close could set it to 0 between the check and the call)
         if (h != 0) {
             double[] st = new double[14];
-            String text = nativeTranscribe(h, pcm, valid, st);
+            ParakeetTpu onTpu = tpu;
+            String text = onTpu == null ? null : transcribeOnTpu(h, onTpu, pcm, valid, st);
+            boolean viaTpu = text != null;
+            if (text == null) text = nativeTranscribe(h, pcm, valid, st);
             if (text == null) { Log.w(TAG, "native decoding failed"); return null; }
             String ctcText = null, ctcTail = "";
             int sep = text.indexOf('\u001f');
@@ -595,7 +686,7 @@ final class ParakeetJa {
                 ctcTail = f.length > 2 ? f[2] : "";
             }
             Log.i(TAG, "decoding: " + (long) st[6] + " prediction runs, " + (long) st[7] + " joint runs for " + (long) st[4]
-                    + " frames (native)" + (st[8] > 0 ? ", " + (long) st[8] + " name(s) by CTC spotting" : "")
+                    + " frames (native" + (viaTpu ? ", encoder on the TPU " + (long) st[2] + " ms" : "") + ")" + (st[8] > 0 ? ", " + (long) st[8] + " name(s) by CTC spotting" : "")
                     + (st[5] > 0 && !Double.isNaN(st[13]) ? ", ctc_sure=" + Math.round(st[13] * 100) / 100.0 : "")
                     + (soundTerms || myWordCount > 0 ? ", terms looked for in " + Math.round(st[9]) + " ms" : ""));
             String fixes = soundTerms || myWordCount > 0 ? nativeSoundFixes(h) : null;   //written, term, log-probability difference, distance in sound, "ear"

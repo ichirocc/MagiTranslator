@@ -28,6 +28,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -50,6 +51,7 @@ import nie.translator.rtranslator.R;
 import nie.translator.rtranslator.downloader.ModelSources;
 import nie.translator.rtranslator.downloader.ParallelDownload;
 import nie.translator.rtranslator.tools.CrashLog;
+import nie.translator.rtranslator.voice_translation.neural_networks.voice.ParakeetTpu;
 
 /**
  * Settings, trial screen, "speech and picture models on the TPU" (12-28): the small models compiled for the Tensor
@@ -62,8 +64,12 @@ import nie.translator.rtranslator.tools.CrashLog;
 final class TpuSmallBench implements DefaultLifecycleObserver {
     static final String TAG = "tpu_small";
     static final String BASE = "https://github.com/ichirocc/ColabMagi/releases/download/tpu-g5-small-2/";
-    /** the speech encoder's shape with random weights, one 10-second signature; measured on the TPU only (its own button: 1.1 GB) */
-    static final String ENCODER = "https://github.com/ichirocc/ColabMagi/releases/download/tpu-g5-enc10-1/";
+    /** the Japanese speech encoder (the installed model's weights, 16-bit), one 10-second signature; measured on the TPU only (its own button: 1.1 GB) */
+    static final String ENCODER = "https://github.com/ichirocc/ColabMagi/releases/download/tpu-g5-hearing-3/";
+    /** the encoder's shape with random weights, measured up to magi.613 (1.1 GB): deleted when met */
+    private static final String ENCODER_BEFORE = "encoder_speedtest_enc10_random_Google_Tensor_G5.tflite";
+    /** six made-up pages read by PP-OCRv5 on the TPU and on the CPU, and by ML Kit (what the app reads photos with) */
+    static final String OCR = "https://github.com/ichirocc/ColabMagi/releases/download/tpu-g5-ocr-2/";
     static final int CPU_RUNS = 5, TPU_RUNS = 10;
 
     private static final AtomicBoolean RUNNING = new AtomicBoolean(false);
@@ -75,6 +81,9 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
     private AlertDialog progress;
 
     private final String base;
+    /** the model being measured has stored inputs with the output a CPU gave for them (manifest "expect"), or null */
+    @Nullable
+    private JSONArray expect;
     private final int title;
 
     private TpuSmallBench(Fragment fragment, String base, int title) {
@@ -104,11 +113,38 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
 
     static void showEncoder(Fragment fragment) {
         Context c = fragment.requireContext();
+        if (ParakeetTpu.isOpen()) {   // the same model twice: the memory lines would count both, and 2 GB more is held
+            new AlertDialog.Builder(c)
+                    .setTitle(R.string.preference_title_tpu_encoder_bench)
+                    .setMessage(R.string.tpu_encoder_bench_in_use)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show();
+            return;
+        }
         AlertDialog.Builder b = new AlertDialog.Builder(c)
                 .setTitle(R.string.preference_title_tpu_encoder_bench)
-                .setMessage("聞き取りの encoder と同じ形のモデル（重みは乱数、10 秒ぶんの音）を TPU で動かし、開く時間と 1 回の時間を測ります（1〜2 分）。"
-                        + "初回は測るためのファイル（約 1.1 GB）をダウンロードします。Wi-Fi で、画面を開いたままにしてください。ファイルは「消す」まで残ります。")
+                .setMessage("日本語の聞き取りの encoder（アプリと同じ重み、10 秒ぶんの音）を TPU で動かし、開く時間・1 回の時間・メモリを測ります。"
+                        + "公開の声 8 本で、TPU の出力から書いた文字が CPU のときと同じかも確かめます（1〜2 分）。"
+                        + "続けて、ネパール語とベトナム語の聞き取りの encoder の形（重みは乱数、文字は出ません）の速さとメモリも測ります。"
+                        + "測るためのファイル（日本語 約 1.2 GB、ネパール語 約 230 MB、ベトナム語 約 140 MB）のうち、まだ無いものをダウンロードします。Wi-Fi で、画面を開いたままにしてください。ファイルは「消す」まで残ります。"
+                        + "前の測定用のファイル（重みが乱数のもの、1.1 GB）は消します。")
                 .setPositiveButton(R.string.speed_bench_start, (d, w) -> new TpuSmallBench(fragment, ENCODER, R.string.preference_title_tpu_encoder_bench).start())
+                .setNegativeButton(android.R.string.cancel, null);
+        if (dir(c).exists()) b.setNeutralButton(R.string.gpu_bench_delete, (d, w) -> {
+            deleteAll(dir(c));
+            android.widget.Toast.makeText(c, R.string.gpu_bench_deleted, android.widget.Toast.LENGTH_SHORT).show();
+        });
+        b.show();
+    }
+
+    static void showOcr(Fragment fragment) {
+        Context c = fragment.requireContext();
+        AlertDialog.Builder b = new AlertDialog.Builder(c)
+                .setTitle(R.string.preference_title_tpu_ocr_bench)
+                .setMessage("作り物のお知らせ 6 枚を、写真を読むモデル（PP-OCRv5）の TPU 版と CPU 版、今の読み取り（ML Kit）の 3 通りで読み、"
+                        + "読めた文字と時間を並べます（1〜2 分）。初回は測るためのファイル（合わせて約 40 MB）をダウンロードします。画面を開いたままにしてください。"
+                        + "ファイルは「消す」まで残ります。")
+                .setPositiveButton(R.string.speed_bench_start, (d, w) -> new TpuSmallBench(fragment, OCR, R.string.preference_title_tpu_ocr_bench).start())
                 .setNegativeButton(android.R.string.cancel, null);
         if (dir(c).exists()) b.setNeutralButton(R.string.gpu_bench_delete, (d, w) -> {
             deleteAll(dir(c));
@@ -206,9 +242,13 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
     private String measure() throws Exception {
         File d = dir(global);
         if (!d.exists() && !d.mkdirs()) return "保存先を作れませんでした";
+        File before = new File(d, ENCODER_BEFORE);
+        if (before.exists() && !before.delete()) Log.w(TAG, "not deleted: " + before);
         JSONArray models;
+        JSONObject manifest;
         try {
-            models = new JSONObject(new String(get(base + "manifest.json"), StandardCharsets.UTF_8)).getJSONArray("models");
+            manifest = new JSONObject(new String(get(base + "manifest.json"), StandardCharsets.UTF_8));
+            models = manifest.optJSONArray("models");
         } catch (Exception e) {
             return "一覧を取れませんでした: " + e.getMessage();
         }
@@ -222,18 +262,23 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
         Environment env = Environment.create(opt);
         try {
             line(out, "使える計算機 " + env.getAvailableAccelerators());
-            for (int i = 0; i < models.length() && !stopped; i++) {
+            if (models == null) {
+                String e = pages(out, env, manifest, d);
+                if (e != null) line(out, e);
+            }
+            for (int i = 0; models != null && i < models.length() && !stopped; i++) {
                 JSONObject m = models.getJSONObject(i);
                 String name = m.getString("name");
                 line(out, "");
                 line(out, name);
                 JSONObject tf = m.getJSONObject("tpu"), cf = m.optJSONObject("cpu");   // no "cpu": measured on the TPU only
                 File tpu = new File(d, tf.getString("name")), cpu = cf == null ? null : new File(d, cf.getString("name"));
-                String e = fetch(base + tf.getString("name"), tpu, tf);
+                String e = fetch(m.optString("tpu_url", base + tf.getString("name")), tpu, tf);   // a big file can stay in the release it was first put in
                 if (e == null && cf != null) e = fetch(m.optString("cpu_url", base + cf.getString("name")), cpu, cf);
                 if (stopped) return null;
                 if (e != null) { line(out, "  " + e); continue; }
                 try {
+                    expect = m.optJSONArray("expect");
                     one(out, env, m.getJSONArray("signatures"), tpu, cpu, name, checkInputs(out, d, m.optJSONObject("check")),
                             m.optJSONObject("check") == null ? 0.3f : (float) m.getJSONObject("check").optDouble("threshold", 0.3));
                 } catch (Throwable t) {   // one model failing must not hide the others
@@ -273,6 +318,8 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
         }
         }
         if (stopped) return;
+        List<float[]> outs = new ArrayList<>();
+        List<JSONObject> read = new ArrayList<>();
         say(name + " を TPU で測っています");
         line(out, "  メモリ（TPU で開く前） " + GpuEncoderBench.memory());
         t0 = SystemClock.elapsedRealtime();
@@ -288,6 +335,7 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
                 float[][] ref = want.get(sig.getString("sig"));
                 StringBuilder near = new StringBuilder();
                 for (int o = 0; ref != null && o < got.length; o++) near.append(o == 0 ? "" : "、").append(near(ref[o], got[o]));
+                if (stopped) break;   // stopped inside the runs: too few of them to report
                 line(out, "  TPU " + sig.getString("sig") + ": 開く " + open + " ms、TPU で全部 " + full + "、1 回 中央値 " + median(ms.subList(1, ms.size())) + " ms " + ms
                         + "（計算だけ " + tpu.getLastNativeInferenceDurationNanoseconds() / 1_000_000 + " ms）" + (ref == null ? shapes(sig) : "、CPU との近さ " + near));
             }
@@ -304,6 +352,7 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
                 line(out, String.format(Locale.ROOT, "  本物のページ %s: 文字と見た画素 CPU %d、TPU %d、重なり %.1f%%、%s",
                         checks.get(i).getName().replaceAll("\\..*", ""), na, nb, either == 0 ? 100.0 : 100.0 * both / either, near(a, b)));
             }
+            expected(out, tpu, sigs.getJSONObject(0), outs, read);
             line(out, "  メモリ（TPU で動かした後） " + GpuEncoderBench.memory());
         } finally {
             tpu.close();
@@ -312,6 +361,136 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
         t0 = SystemClock.elapsedRealtime();
         CompiledModel.create(tpuFile.getAbsolutePath(), new CompiledModel.Options(Accelerator.NPU), env).close();
         line(out, "  TPU で開き直す " + (SystemClock.elapsedRealtime() - t0) + " ms");
+        texts(out, outs, read);   // after the TPU model is closed: the decoder loads the Japanese model a second time
+    }
+
+    /** a one-input, one-output model with its buffers kept between runs */
+    private static final class Net implements TpuOcrRead.Net, Closeable {
+        private final CompiledModel m;
+        private final String sig, inName, outName;
+        private final TensorBuffer in, out;
+
+        Net(File f, Accelerator on, Environment env, JSONObject spec) throws Exception {
+            sig = spec.getString("sig");
+            inName = spec.getString("input");
+            outName = spec.getString("output");
+            m = CompiledModel.create(f.getAbsolutePath(), new CompiledModel.Options(on), env);
+            TensorBuffer i = null;
+            try {
+                i = m.createInputBuffer(inName, sig);
+                out = m.createOutputBuffer(outName, sig);
+            } catch (Throwable t) {   // a wrong name in the manifest: the model would stay open
+                if (i != null) i.close();
+                m.close();
+                throw t;
+            }
+            in = i;
+        }
+
+        @Override
+        public float[] run(float[] x) throws Exception {
+            in.writeFloat(x);
+            Map<String, TensorBuffer> i = new HashMap<>(), o = new HashMap<>();
+            i.put(inName, in);
+            o.put(outName, out);
+            m.run(i, o, sig);
+            return out.readFloat();
+        }
+
+        @Override
+        public void close() {
+            in.close();
+            out.close();
+            m.close();
+        }
+    }
+
+    /** every page of the release read three ways; null, or what stopped it */
+    @Nullable
+    private String pages(StringBuilder out, Environment env, JSONObject man, File d) throws Exception {
+        JSONObject det = man.getJSONObject("det"), rec = man.getJSONObject("rec");
+        File[] files = new File[4];
+        int n = 0;
+        for (JSONObject model : new JSONObject[]{det, rec}) for (String side : new String[]{"cpu", "tpu"}) {
+            JSONObject f = model.getJSONObject(side);
+            files[n] = new File(d, f.getString("name"));
+            String e = fetch(f.getString("url"), files[n++], f);
+            if (stopped) return null;
+            if (e != null) return e;
+        }
+        File signsFile = new File(d, man.getJSONObject("signs").getString("name"));
+        String e = fetch(base + signsFile.getName(), signsFile, man.getJSONObject("signs"));
+        if (e != null) return e;
+        JSONArray sj = new JSONArray(new String(java.nio.file.Files.readAllBytes(signsFile.toPath()), StandardCharsets.UTF_8));
+        String[] signs = new String[sj.length()];
+        for (int i = 0; i < signs.length; i++) signs[i] = sj.isNull(i) ? null : sj.getString(i);
+        List<Closeable> open = new ArrayList<>();
+        com.google.mlkit.vision.text.TextRecognizer kit = com.google.mlkit.vision.text.TextRecognition.getClient(
+                new com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions.Builder().build());
+        try {
+            Net cpuDet = new Net(files[0], Accelerator.CPU, env, det), tpuDet, cpuRec, tpuRec;
+            open.add(cpuDet);
+            open.add(tpuDet = new Net(files[1], Accelerator.NPU, env, det));
+            open.add(cpuRec = new Net(files[2], Accelerator.CPU, env, rec));
+            open.add(tpuRec = new Net(files[3], Accelerator.NPU, env, rec));
+            JSONArray pages = man.getJSONArray("pages");
+            double[] sum = new double[5];
+            int read = 0;
+            for (int i = 0; i < pages.length() && !stopped; i++) {
+                JSONObject pf = pages.getJSONObject(i);
+                File png = new File(d, pf.getString("name"));
+                e = fetch(base + png.getName(), png, pf);
+                if (e != null) { line(out, e); continue; }
+                say(png.getName() + " を読んでいます");
+                android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeFile(png.getAbsolutePath());
+                if (bmp == null || bmp.getWidth() > TpuOcrRead.SIDE || bmp.getHeight() > TpuOcrRead.SIDE) { line(out, png.getName() + ": 読めない画像"); continue; }
+                int w = bmp.getWidth(), h = bmp.getHeight();
+                int[] argb = new int[w * h];
+                bmp.getPixels(argb, 0, w, 0, 0, w, h);
+                long[] ct = new long[3], tt = new long[3];
+                List<String> c = TpuOcrRead.read(argb, w, h, cpuDet, cpuRec, signs, ct), t = TpuOcrRead.read(argb, w, h, tpuDet, tpuRec, signs, tt);
+                long a = SystemClock.elapsedRealtime();
+                List<com.google.mlkit.vision.text.Text.Line> kl = new ArrayList<>();
+                for (com.google.mlkit.vision.text.Text.TextBlock b : com.google.android.gms.tasks.Tasks.await(
+                        kit.process(com.google.mlkit.vision.common.InputImage.fromBitmap(bmp, 0))).getTextBlocks()) kl.addAll(b.getLines());
+                long kitMs = SystemClock.elapsedRealtime() - a;
+                kl.sort((x, y) -> Integer.compare(x.getBoundingBox() == null ? 0 : x.getBoundingBox().top, y.getBoundingBox() == null ? 0 : y.getBoundingBox().top));
+                List<String> k = new ArrayList<>();
+                for (com.google.mlkit.vision.text.Text.Line l : kl) k.add(l.getText());
+                bmp.recycle();
+                String cs = plain(c), ts = plain(t), ks = plain(k), want = pf.has("text") ? plain(java.util.Collections.singletonList(pf.getString("text"))) : null;
+                line(out, "");
+                line(out, png.getName().replaceAll("\\..*", "") + ": 行 CPU " + c.size() + "、TPU " + t.size() + "、ML Kit " + k.size());
+                line(out, "  時間 CPU " + (ct[0] + ct[1]) + " ms（場所 " + ct[0] + " ＋ 読む " + ct[1] + "、" + ct[2] + " 回）、TPU " + (tt[0] + tt[1]) + " ms（場所 " + tt[0]
+                        + " ＋ 読む " + tt[1] + "、" + tt[2] + " 回）、ML Kit " + kitMs + " ms");
+                line(out, String.format(Locale.ROOT, "  読めた文字の一致: TPU と CPU %.1f%%、TPU と ML Kit %.1f%%", 100 * TpuOcrRead.alike(ts, cs), 100 * TpuOcrRead.alike(ts, ks)));
+                if (want != null) line(out, String.format(Locale.ROOT, "  正解との一致: TPU %.1f%%、CPU %.1f%%、ML Kit %.1f%%",
+                        100 * TpuOcrRead.alike(ts, want), 100 * TpuOcrRead.alike(cs, want), 100 * TpuOcrRead.alike(ks, want)));
+                for (int j = 0, shown = 0; j < t.size() && j < k.size() && shown < 3 && t.size() == k.size(); j++) {
+                    if (t.get(j).replaceAll("\\s", "").equals(k.get(j).replaceAll("\\s", ""))) continue;
+                    line(out, "   TPU    " + t.get(j));
+                    line(out, "   ML Kit " + k.get(j));
+                    shown++;
+                }
+                sum[0] += ct[0] + ct[1]; sum[1] += tt[0] + tt[1]; sum[2] += kitMs; sum[3] += TpuOcrRead.alike(ts, cs); sum[4] += TpuOcrRead.alike(ts, ks);
+                read++;
+            }
+            if (read > 0) {
+                line(out, "");
+                line(out, String.format(Locale.ROOT, "まとめ（%d 枚の平均）: CPU %.0f ms、TPU %.0f ms、ML Kit %.0f ms、文字の一致 TPU と CPU %.1f%%、TPU と ML Kit %.1f%%",
+                        read, sum[0] / read, sum[1] / read, sum[2] / read, 100 * sum[3] / read, 100 * sum[4] / read));
+            }
+            line(out, "熱（終わり） " + heat());
+        } finally {
+            for (Closeable x : open) x.close();
+            kit.close();
+        }
+        return null;
+    }
+
+    private static String plain(List<String> lines) {
+        // full-width and half-width digits and signs count as the same letter
+        return java.text.Normalizer.normalize(String.join("", lines), java.text.Normalizer.Form.NFKC).replaceAll("\\s", "");
     }
 
     /** the release's real inputs of a model (gzip of float32, already preprocessed); empty when it has none or one is missing */
@@ -327,6 +506,88 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
             files.add(to);
         }
         return files;
+    }
+
+    /**
+     * Stored real inputs through the TPU model against the output the same weights gave on a CPU (the part that holds
+     * speech). The outputs of the clips that come with their text are kept in {@code outs} / {@code read} for texts().
+     */
+    private void expected(StringBuilder out, CompiledModel tpu, JSONObject sig, List<float[]> outs, List<JSONObject> read) throws Exception {
+        JSONArray clips = expect;
+        if (clips == null) return;
+        File d = dir(global);
+        String s = sig.getString("sig"), outName = sig.getJSONArray("outputs").getString(0);
+        double worst = 1;
+        int done = 0;
+        for (int i = 0; i < clips.length() && !stopped; i++) {
+            JSONObject clip = clips.getJSONObject(i), ins = clip.getJSONObject("inputs"), of = clip.getJSONObject("output");
+            File want = new File(d, of.getString("name"));
+            String e = fetch(base + want.getName(), want, of);
+            Map<String, TensorBuffer> in = new HashMap<>(), o = new HashMap<>();
+            try {
+                for (java.util.Iterator<String> k = ins.keys(); e == null && k.hasNext(); ) {
+                    String name = k.next();
+                    JSONObject f = ins.getJSONObject(name);
+                    File file = new File(d, f.getString("name"));
+                    e = fetch(base + file.getName(), file, f);
+                    if (e != null) break;
+                    TensorBuffer b = tpu.createInputBuffer(name, s);
+                    in.put(name, b);
+                    b.writeFloat(floats(file));
+                }
+                if (e != null) { line(out, "  " + e); continue; }
+                o.put(outName, tpu.createOutputBuffer(outName, s));
+                tpu.run(in, o, s);
+                float[] got = o.get(outName).readFloat(), ref = floats(want);
+                int n = Math.min(clip.getInt("out_n"), Math.min(got.length, ref.length));
+                double ab = 0, aa = 0, bb = 0;
+                for (int j = 0; j < n; j++) { ab += got[j] * (double) ref[j]; aa += got[j] * (double) got[j]; bb += ref[j] * (double) ref[j]; }
+                double cos = ab / (Math.sqrt(aa * bb) + 1e-12);
+                worst = Math.min(worst, cos);
+                done++;
+                if (clip.has("text") && clip.has("d")) { outs.add(got); read.add(clip); }
+                line(out, String.format(Locale.ROOT, "  本物の声 %s: CPU の出力との cos %.4f", clip.getString("name"), cos));
+            } finally {
+                for (TensorBuffer b : in.values()) b.close();
+                for (TensorBuffer b : o.values()) b.close();
+            }
+        }
+        if (done > 0) line(out, String.format(Locale.ROOT, "  本物の声 %d 本: いちばん低い cos %.4f", done, worst));
+    }
+
+    /** the installed Japanese model's decoder writes the text from the TPU's outputs: the same words as from the CPU's? */
+    private void texts(StringBuilder out, List<float[]> outs, List<JSONObject> read) throws Exception {
+        if (outs.isEmpty() || stopped) return;
+        say("TPU の出力から文字を書いています");
+        int[] frames = new int[outs.size()];
+        for (int i = 0; i < frames.length; i++) frames[i] = read.get(i).getInt("out_frames");
+        String[] texts = nie.translator.rtranslator.voice_translation.neural_networks.voice.ParakeetTrial.textsFromEncoded(
+                global, outs.toArray(new float[0][]), read.get(0).getInt("d"), frames);
+        if (texts == null) { line(out, "  文字: 日本語の聞き取りモデルが入っていないので、文字までは出していません"); return; }
+        int same = 0;
+        for (int i = 0; i < texts.length; i++) {
+            String want = read.get(i).getString("text");
+            boolean eq = want.equals(texts[i]);
+            same += eq ? 1 : 0;
+            if (!eq) {
+                line(out, "  " + read.get(i).getString("name") + " CPU: " + want);
+                line(out, "  " + read.get(i).getString("name") + " TPU: " + texts[i]);
+            }
+        }
+        line(out, "  TPU の出力から書いた文字が CPU のときと同じ: " + same + " / " + texts.length);
+    }
+
+    /** a gzip of little-endian float32 */
+    private static float[] floats(File gz) throws IOException {
+        try (InputStream in = new java.util.zip.GZIPInputStream(new java.io.FileInputStream(gz), 1 << 16)) {
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            byte[] buf = new byte[1 << 16];
+            int n;
+            while ((n = in.read(buf)) > 0) b.write(buf, 0, n);
+            float[] v = new float[b.size() / 4];
+            java.nio.ByteBuffer.wrap(b.toByteArray()).order(java.nio.ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(v);
+            return v;
+        }
     }
 
     /** one run of a one-input model on a stored input; its first output */
@@ -425,8 +686,14 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
     @Nullable
     private String fetch(String url, File to, JSONObject f) throws Exception {
         long size = f.getLong("size");
+        // the hearing trial (setting parakeetTpu) opens the encoder only while this check stands
+        boolean hearing = to.getName().equals(ParakeetTpu.FILE);
         // a later release can keep a file's name and size with other contents (CAM++ 148 -> 150 frames): the hash decides
-        if (to.length() == size && ModelSources.sha256(to).equals(f.getString("sha256"))) return null;
+        if (to.length() == size && ModelSources.sha256(to).equals(f.getString("sha256"))) {
+            if (hearing) ParakeetTpu.checked(to, f.getString("sha256"));
+            return null;
+        }
+        if (hearing) ParakeetTpu.unchecked(to);
         if (to.exists() && !to.delete()) Log.w(TAG, "not deleted: " + to);
         if (to.getParentFile() != null && to.getParentFile().getUsableSpace() < size + 500L * 1024 * 1024) return "空き容量が足りません（" + (size >> 20) + " MB ＋ 500 MB 要ります）";
         ParallelDownload d = new ParallelDownload(url, to, (got, total) ->
@@ -444,6 +711,7 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
             if (!to.delete()) Log.w(TAG, "not deleted: " + to);
             return to.getName() + " が違います（" + got + " バイト、SHA-256 " + hex + "）";
         }
+        if (hearing) ParakeetTpu.checked(to, hex);
         return null;
     }
 

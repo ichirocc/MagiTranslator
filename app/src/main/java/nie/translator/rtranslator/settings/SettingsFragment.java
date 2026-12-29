@@ -413,8 +413,19 @@ public class SettingsFragment extends PreferenceFragmentCompat {
         if (tpuPlamo != null) tpuPlamo.setOnPreferenceClickListener(preference -> { TpuPlamoBench.show(this); return true; });
         Preference tpuSmall = findPreference("tpuSmallBench");   //12-28: speaker, picture and speech encoder models on the TPU against the CPU
         if (tpuSmall != null) tpuSmall.setOnPreferenceClickListener(preference -> { TpuSmallBench.show(this); return true; });
-        Preference tpuEncoder = findPreference("tpuEncoderBench");   //12-29: the speech encoder's shape (random weights, 10 s) on the TPU
+        Preference tpuEncoder = findPreference("tpuEncoderBench");   //12-29: the Japanese speech encoder (the installed model's weights, 10 s) on the TPU
         if (tpuEncoder != null) tpuEncoder.setOnPreferenceClickListener(preference -> { TpuSmallBench.showEncoder(this); return true; });
+        Preference parakeetTpu = findPreference(nie.translator.rtranslator.voice_translation.neural_networks.voice.ParakeetTpu.KEY);
+        if (parakeetTpu != null) parakeetTpu.setOnPreferenceChangeListener((preference, value) -> {
+            //the switch does nothing without the file the measurement above downloads and checks: said at once
+            if (Boolean.TRUE.equals(value) && !nie.translator.rtranslator.voice_translation.neural_networks.voice.ParakeetTpu.ready(requireContext()))
+                android.widget.Toast.makeText(requireContext(), R.string.parakeet_tpu_no_file, android.widget.Toast.LENGTH_LONG).show();
+            //off works at once (a run in progress is waited for, so not on this thread); on works from the next loading
+            if (Boolean.FALSE.equals(value)) new Thread(nie.translator.rtranslator.voice_translation.neural_networks.voice.ParakeetTpu::closeAll, "parakeetTpuClose").start();
+            return true;
+        });
+        Preference tpuOcr = findPreference("tpuOcrBench");   //12-29: made-up pages read by PP-OCRv5 on the TPU and the CPU, and by ML Kit
+        if (tpuOcr != null) tpuOcr.setOnPreferenceClickListener(preference -> { TpuSmallBench.showOcr(this); return true; });
         Preference openLicenses = findPreference("openLicenses");
         if (openLicenses != null) openLicenses.setSummary(getString(R.string.settings_licenses_summary, nie.translator.rtranslator.BuildConfig.VERSION_NAME));   //magi.502
         if (openLicenses != null) openLicenses.setOnPreferenceClickListener(preference -> { showLicenses(); return true; });
