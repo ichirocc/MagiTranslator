@@ -127,6 +127,35 @@ fn side_cpus(w: usize) -> (u8, Vec<usize>) {
     if w == Work::Hearing as usize { (1, by_speed[..h].to_vec()) } else { (2, by_speed[h..].to_vec()) }
 }
 
+/// How many of the cores in use the system lets this process run on now. Not in front (screen off) the Pixel takes
+/// the fastest core away (cpus 0-6 allowed): 6 threads pinned to cores 2-7 then ran on 5 cores, one of them always
+/// waiting for a core while the others spun for it (device log 12-30: a translation 43-75 ms a token with the
+/// screen off, 27-33 with it on). Read from the main thread, which this pool never pins; again every 0.5 s.
+fn usable_cores() -> usize {
+    static AT: AtomicU64 = AtomicU64::new(0);
+    static N: AtomicUsize = AtomicUsize::new(0);
+    let t = now_ns();
+    let n = N.load(Ordering::Acquire);
+    if n != 0 && t.saturating_sub(AT.load(Ordering::Acquire)) < 500_000_000 { return n; }
+    let all = mask_of(&active_cpus());
+    // RTRANSLATOR_NO_CORE_CAP: as before (to compare)
+    let n = if std::env::var_os("RTRANSLATOR_NO_CORE_CAP").is_some() { usize::MAX } else { match process_mask() { Some(m) if m & all != 0 => (m & all).count_ones() as usize, _ => usize::MAX } };
+    N.store(n, Ordering::Release);
+    AT.store(t, Ordering::Release);
+    n
+}
+
+/// The cores the process's main thread may run on (one word of mask), None where unknown.
+#[cfg(any(target_os = "android", target_os = "linux"))]
+fn process_mask() -> Option<u64> {
+    extern "C" { fn sched_getaffinity(pid: i32, size: usize, mask: *mut u64) -> i32; }
+    let mut mask = [0u64; 1];
+    // SAFETY: the kernel writes at most 8 bytes into `mask`, a live local of that size; the pid is this process's own
+    (unsafe { sched_getaffinity(std::process::id() as i32, 8, mask.as_mut_ptr()) } >= 0 && mask[0] != 0).then_some(mask[0])
+}
+#[cfg(not(any(target_os = "android", target_os = "linux")))]
+fn process_mask() -> Option<u64> { None }
+
 /// What the jobs of a thread are for, the most urgent first.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Work {
@@ -264,6 +293,7 @@ fn now_ns() -> u64 {
 /// lane is in use (busy now, or used within ACTIVE_NS); always `want` with the split off.
 fn share(mine: usize, want: usize) -> usize {
     let want = match SCREEN_OFF_THREADS.load(Ordering::Acquire) { n if n > 0 && screen_off() => want.min(n), _ => want };
+    let want = want.min(usable_cores());
     if !SPLIT.load(Ordering::Acquire) { return want; }
     // cores of their own: each side as many threads as it has cores
     let (side, mine_cpus) = side_cpus(WORK.with(|c| c.get()) as usize);
@@ -275,7 +305,7 @@ fn share(mine: usize, want: usize) -> usize {
     }).map(|(_, l)| l).collect();
     let others = active.len();
     if others == 0 { return want; }
-    let cores = { let p = active_cpus().len(); if p > 0 { p } else { cpu_count() } };
+    let cores = { let p = active_cpus().len(); if p > 0 { p } else { cpu_count() } }.min(usable_cores());
     let used: usize = active.iter().map(|l| l.seats_now.load(Ordering::Acquire)).sum();
     if hearing_first() {
         let kinds: Vec<usize> = active.iter().map(|l| l.work.load(Ordering::Acquire)).collect();
