@@ -430,7 +430,7 @@
     <string name="preference_description_tpu_bench">Hearing, translation, telling speakers apart and reading pages on the TPU against the CPU. Tap, then choose one; each says how much it downloads before it starts</string>
     <string name="preference_title_tpu_encoder_bench">Measure the speech encoder on the TPU</string>
     <string name="preference_title_parakeet_tpu">Japanese hearing on the TPU (trial)</string>
-    <string name="preference_description_parakeet_tpu">The heavy part of hearing runs on the TPU, with the file that \"TPU measurements\", hearing, downloaded, for voices of up to 10 s. Longer voices, or any failure, as before. On works about 15 seconds after the app is opened again; off works at once</string>
+    <string name="preference_description_parakeet_tpu">The heavy part of hearing runs on the TPU, with the file that \"TPU measurements\", hearing, downloaded, for voices of up to 30 s. Longer voices, or any failure, as before. On works about 15 seconds after the app is opened again; off works at once</string>
     <string name="tpu_encoder_bench_in_use">\"Japanese hearing on the TPU (trial)\" is on and hearing holds the same model. Measuring now would open it twice and the memory lines would be wrong. Turn the switch off, then measure</string>
     <string name="parakeet_tpu_no_file">The file for the TPU is not there yet. Open \"TPU measurements\" and run the speech encoder once first. Until then hearing works as before</string>
     <string name="preference_title_tpu_ocr_bench">Read pages on the TPU and compare</string>
@@ -586,6 +586,8 @@
     <string name="heard_needs_review">⚠ This may have been misheard. Please ask again</string>
     <string name="preference_title_ctc_one_char_tail">CTC check: one-kana endings (trial)</string>
     <string name="preference_description_ctc_one_char_tail">A sentence-final よ ね た す か な の that only the CTC head heard at the end is added</string>
+    <string name="preference_title_ctc_end_trim">CTC check: cut an ending nobody said (trial)</string>
+    <string name="preference_description_ctc_end_trim">In a doubtful text, a last clause the CTC head has no letter of is taken off</string>
     <string name="preference_title_cap_part_join">Join a sentence cut at the length cap (trial)</string>
     <string name="preference_description_cap_part_join">A Japanese part cut at the length cap translates its earlier sentences now and keeps its last one for the next part</string>
     <string name="preference_title_cap_whole_now">A whole sentence at the length cap goes at once (trial)</string>
