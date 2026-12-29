@@ -122,6 +122,8 @@ public class Global extends Application {
         //magi.193: the NNAPI probe's own process needs none of the app's start-up (models, AICore, logs)
         String proc = android.app.Application.getProcessName();
         if (proc != null && proc.endsWith(":npuprobe")) return;
+        //the kept notebook page (high-accuracy mode) runs in GeckoView's own processes (:tab, :gpu ...): none of the app's start-up there
+        if (proc != null && proc.contains(":")) return;
         nie.translator.rtranslator.tools.ScreenOffKeeper.removeOld(this);
         //the user's changes to the built-in dictionaries (Settings, 内蔵の辞書を見る・直す), before any dictionary is read
         nie.translator.rtranslator.jane.DictOverlay.init(getFilesDir());
@@ -185,9 +187,10 @@ public class Global extends Application {
             //only on/off and counts: no names, dictionary address or key
             android.content.SharedPreferences sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this);
             new Thread(() -> nie.translator.rtranslator.plamo.PersonalModelCrypto.dropStaleKey(getFilesDir()), "personal-model-key").start();
+            nie.translator.rtranslator.bigtr.keeper.BigTrMode.atStart(this);   //before the config line: always off at a start
             nie.translator.rtranslator.settings.AdoptedFlags.apply(sp);   //magi.182: A/B-adopted flags always on, retired ones held
             StringBuilder c = new StringBuilder("config");
-            for (String k : new String[]{"micSteadyCut", "cpuSplitLanes", "cpuAdaptiveShare", "cpuThreadBudget", "coordinator", "modelSwap", "thermalProfile", "parakeetTpu", "plamoTpuRead", "countingFix", "numberRepair", "jaBelowZero", "safetyCheck", "jaPhrases", "userGlossary", "myWordsSound", "fixedTerms", "neRequests", "viWords", "jaTone", "ctcDigitFill", "plamoBusyNoExamples", "plamoOneExample", "parakeetValidLength", "ctcOneCharTail", "capPartJoin", "capWholeNow", "midSentenceCut", "clauseDraft", "voiceQueueDropStale", "geluNeon", "npuEncoder", "npuStage1", "micNoiseSuppressor", "micVoiceRecognition", "micBeamform", "tvSkip", "markRecognition", "parakeetJa", "parakeetNameBoost", "asrContextTerms", "parakeetTailPad", "parakeetParallel", "parakeetFirstDual", "dualGuard", "latencyGuards", "speakerSplit", "speakerTpu", "speakerColors", "speakerLanguage", "speculateAsr", "endAtSentence", "speculateStabilityLog", "parakeetNative", "parakeetNe", "parakeetNeFirstDual", "vietAsr", "vietAsrFirstDual", "vietAsrV2", "vietAsrV3", "partVoiceCheck", "vietAsrScoreFloor", "viBothDoubtful", "earlySourceBubble", "instantRow", "instantRowText", "plamoViDraft", "walkieTalkieAutoTTS", "isMicAutomatic",
+            for (String k : new String[]{"micSteadyCut", "bigTr", "cpuSplitLanes", "cpuAdaptiveShare", "cpuThreadBudget", "coordinator", "modelSwap", "thermalProfile", "parakeetTpu", "plamoTpuRead", "countingFix", "numberRepair", "jaBelowZero", "safetyCheck", "jaPhrases", "userGlossary", "myWordsSound", "fixedTerms", "neRequests", "viWords", "jaTone", "ctcDigitFill", "plamoBusyNoExamples", "plamoOneExample", "parakeetValidLength", "ctcOneCharTail", "ctcEndTrim", "capPartJoin", "capWholeNow", "midSentenceCut", "clauseDraft", "voiceQueueDropStale", "geluNeon", "npuEncoder", "npuStage1", "micNoiseSuppressor", "micVoiceRecognition", "micBeamform", "tvSkip", "markRecognition", "parakeetJa", "parakeetNameBoost", "asrContextTerms", "parakeetTailPad", "parakeetParallel", "parakeetFirstDual", "dualGuard", "latencyGuards", "speakerSplit", "speakerTpu", "speakerColors", "speakerLanguage", "speculateAsr", "endAtSentence", "speculateStabilityLog", "parakeetNative", "parakeetNe", "parakeetNeFirstDual", "vietAsr", "vietAsrFirstDual", "vietAsrV2", "vietAsrV3", "partVoiceCheck", "vietAsrScoreFloor", "viBothDoubtful", "earlySourceBubble", "instantRow", "instantRowText", "plamoViDraft", "walkieTalkieAutoTTS", "isMicAutomatic",
                     "saveRecognitionAudio", "sceneLog", "sceneControl", "gateDenoised", "plamoShortHistory", "plamoTightJaCap", "plamoReadAhead", "plamoColdNoHistory", "plamoLongHistory", "plamoThreadsCompare", "plamoBusyLastTurn", "jaTransferContext", "parakeetSoundTerms", "parakeetSentenceTerms", "noiseReducer", "noiseGuard", "rustMic", "rustMicUnprocessed", "rustText", "rustTextCompare", "rustFlowShadow", "parakeetCtcCheck", "asrDoubt", "asrCompareTail", "asrTopicTerms", "logConversationText", "geminiJaAsr", "androidJaAsr", "asrCompareJa", "abCompareAsr", "abCompareTranslation", "abCompareMic", "geminiViAsr", "nanoJaNe", "nanoJaVi", "jaFixDraft", "photoOrder", "photoGrid", "photoOverlay"}) {
                 Object v = sp.getAll().get(k);
                 c.append(' ').append(k).append('=').append(v == null ? "default" : v);
@@ -221,6 +224,7 @@ public class Global extends Application {
         getMicSensitivity();
         createNotificationChannel();
         nie.translator.rtranslator.tools.AppUpdater.init(this);
+        nie.translator.rtranslator.tools.AutoModels.init(this);   //a model of this version that is not on the phone yet is fetched without a tap
         SharedPreferences sharedPreferences = getSharedPreferences("default", Context.MODE_PRIVATE);
         removeTatoeba(sharedPreferences);   //magi.436: Tatoeba removed; its old files and download state go once
         removeOldDownload(sharedPreferences, "parakeetNeV1Removed", "Parakeet_ne_v1.zip");

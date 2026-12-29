@@ -25,6 +25,11 @@ public class TwoLanguageRuleTest {
         is(0, TwoLanguageRule.pick("ja", "", 0, "vi", "à ừ ờ à", -0.35, 8), "four words in 8 s of loud sound: noise");
         is(2, TwoLanguageRule.pick("ja", "", 0, "vi", "tôi đau đầu", -0.35, 3.5), "three words with the quiet before them in a noisy room: speech");
         is(0, TwoLanguageRule.pick("ja", "んー", -0.4, "ne", "", 0, 5), "two letters in 5 s: noise");
+        // L-04: a short Japanese text the model is not sure of
+        is(1, TwoLanguageRule.shortUnsure("お茶です。", -0.71) ? 1 : 0, "four letters at -0.71: not taken");
+        is(0, TwoLanguageRule.shortUnsure("お茶です。", -0.5) ? 1 : 0, "four letters at -0.5: taken");
+        is(0, TwoLanguageRule.shortUnsure("お茶をください。", -0.71) ? 1 : 0, "seven letters at -0.71: the other rules decide");
+        is(0, TwoLanguageRule.shortUnsure("。", -0.9) ? 1 : 0, "no letter: nothing to judge");
         float[] sound = new float[32000];
         for (int i = 8000; i < 16000; i++) sound[i] = 0.1f;
         is(50, (int) Math.round(TwoLanguageRule.loudSeconds(sound) * 100), "half a second of 2 s is loud");

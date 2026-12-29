@@ -95,6 +95,47 @@ public final class CtcCheck {
         return u;
     }
 
+    /** setting ctcEndTrim (off by default): a last clause only the transducer wrote is taken off a doubtful text */
+    public static final String END_TRIM_KEY = "ctcEndTrim";
+    /** letters the last clause needs to be taken off: a shorter one is an ending (「です」), not made-up words */
+    static final int END_TRIM_MIN = 3;
+    private static final Pattern END_MARKS = Pattern.compile("[。？！?!\\s]+$");
+    private static final Pattern CLAUSE_END = Pattern.compile("[、。\\s]+$");
+
+    /**
+     * The transducer's text without its last clause when the CTC head wrote nothing for it, else the text itself.
+     * Device 12-29 (magi.624): after the speaker had stopped, the transducer added a short clause nobody said; the CTC
+     * head, which decides every frame on its own, had no letter of it, and AsrDoubt called the text doubtful, yet it
+     * was translated. The clause (what follows the last 、 or 。) is taken off only when all of this holds: it has
+     * {@link #END_TRIM_MIN} letters or more; no letter of it is needed to match the CTC text (the longest common
+     * subsequence with the CTC text is as long without it); the text before it is found in the CTC text by at least
+     * half of its letters (a broken CTC text decides nothing); and the CTC text has no more letters left after that
+     * match than the text before the clause has, plus one (else the CTC head heard other words there). Measured on
+     * the desk: 398 clean public parts and 824 hearings of one voice, never taken; 90 parts in noise as loud as the
+     * voice, taken once and wrongly. The caller asks only for a doubtful text.
+     */
+    public static String withoutUnheardEnd(String tdt, String ctc) {
+        if (tdt == null || ctc == null) return tdt;
+        String body = END_MARKS.matcher(tdt).replaceFirst("");
+        int cut = Math.max(body.lastIndexOf('、'), body.lastIndexOf('。')) + 1;
+        if (cut <= 0) return tdt;
+        String head = strip(tdt.substring(0, cut)), clause = strip(tdt.substring(cut)), b = strip(ctc);
+        if (clause.length() < END_TRIM_MIN || b.isEmpty()) return tdt;
+        String a = head + clause;
+        int h = head.length(), m = b.length();
+        int[][] t = new int[a.length() + 1][m + 1];   //t[i][j]: longest common subsequence of a's first i and b's first j letters
+        for (int i = 1; i <= a.length(); i++)
+            for (int j = 1; j <= m; j++)
+                t[i][j] = a.charAt(i - 1) == b.charAt(j - 1) ? t[i - 1][j - 1] + 1 : Math.max(t[i - 1][j], t[i][j - 1]);
+        int n = t[h][m];
+        if (n * 2 < h || t[a.length()][m] > n) return tdt;
+        int j = 0, i = 0;
+        while (t[h][j] < n) j++;   //the CTC letters the text before the clause needs
+        while (t[i][m] < n) i++;   //the letters of that text the CTC head has
+        if (m - j > h - i + 1) return tdt;
+        return CLAUSE_END.matcher(tdt.substring(0, cut)).replaceFirst("") + "。";
+    }
+
     /** samples of one encoder frame (80 ms at 16 kHz), of the window the quietest moment is looked for with, and the
      *  shortest sound worth hearing again (0.2 s) */
     private static final int FRAME = 1280, WINDOW = 800;

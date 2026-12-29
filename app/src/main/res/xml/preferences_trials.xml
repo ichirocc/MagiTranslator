@@ -28,6 +28,17 @@
             app:iconSpaceReserved="false" />
 
     <androidx.preference.PreferenceCategory
+        android:title="@string/settings_section_tpu"
+        android:layout="@layout/preference_category_magi"
+        app:iconSpaceReserved="false">
+        <androidx.preference.Preference
+            android:key="tpuBench"
+            android:title="@string/preference_title_tpu_bench"
+            android:summary="@string/preference_description_tpu_bench"
+            app:iconSpaceReserved="false" />
+    </androidx.preference.PreferenceCategory>
+
+    <androidx.preference.PreferenceCategory
         android:title="@string/settings_section_hearing"
         android:layout="@layout/preference_category_magi"
         app:iconSpaceReserved="false">
@@ -92,28 +103,16 @@
             android:summary="@string/preference_description_gate_denoised"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
-            android:key="parakeetCtcCheck"
-            android:defaultValue="false"
-            android:title="@string/preference_title_parakeet_ctc_check"
-            android:summary="@string/preference_description_parakeet_ctc_check"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
             android:key="asrDoubt"
             android:defaultValue="false"
             android:title="@string/preference_title_asr_doubt"
             android:summary="@string/preference_description_asr_doubt"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
-            android:key="ctcDigitFill"
+            android:key="ctcEndTrim"
             android:defaultValue="false"
-            android:title="@string/preference_title_ctc_digit_fill"
-            android:summary="@string/preference_description_ctc_digit_fill"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="ctcOneCharTail"
-            android:defaultValue="false"
-            android:title="@string/preference_title_ctc_one_char_tail"
-            android:summary="@string/preference_description_ctc_one_char_tail"
+            android:title="@string/preference_title_ctc_end_trim"
+            android:summary="@string/preference_description_ctc_end_trim"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="countingFix"
@@ -126,12 +125,6 @@
             android:defaultValue="false"
             android:title="@string/preference_title_parakeet_valid_length"
             android:summary="@string/preference_description_parakeet_valid_length"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="capPartJoin"
-            android:defaultValue="false"
-            android:title="@string/preference_title_cap_part_join"
-            android:summary="@string/preference_description_cap_part_join"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="capWholeNow"
@@ -150,6 +143,17 @@
             android:defaultValue="false"
             android:title="@string/preference_title_clause_draft"
             android:summary="@string/preference_description_clause_draft"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="bigTr"
+            android:defaultValue="false"
+            android:title="@string/preference_title_big_tr"
+            android:summary="@string/preference_description_big_tr"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.Preference
+            android:key="openBigTr"
+            android:title="@string/preference_title_open_big_tr"
+            android:summary="@string/preference_description_open_big_tr"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="speakerSplit"
@@ -224,18 +228,6 @@
             android:defaultValue="false"
             android:title="@string/preference_title_dual_guard"
             android:summary="@string/preference_description_dual_guard"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="asrContextTerms"
-            android:defaultValue="false"
-            android:title="@string/preference_title_asr_context_terms"
-            android:summary="@string/preference_description_asr_context_terms"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="asrTopicTerms"
-            android:defaultValue="false"
-            android:title="@string/preference_title_asr_topic_terms"
-            android:summary="@string/preference_description_asr_topic_terms"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="voiceQueueDropStale"
@@ -365,17 +357,6 @@
             android:key="gpuEncoderBench"
             android:title="@string/preference_title_gpu_encoder_bench"
             android:summary="@string/preference_description_gpu_encoder_bench"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.Preference
-            android:key="tpuBench"
-            android:title="@string/preference_title_tpu_bench"
-            android:summary="@string/preference_description_tpu_bench"
-            app:iconSpaceReserved="false" />
-        <androidx.preference.SwitchPreference
-            android:key="parakeetTpu"
-            android:defaultValue="false"
-            android:title="@string/preference_title_parakeet_tpu"
-            android:summary="@string/preference_description_parakeet_tpu"
             app:iconSpaceReserved="false" />
         <androidx.preference.SwitchPreference
             android:key="plamoTpuRead"

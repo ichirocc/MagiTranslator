@@ -95,7 +95,8 @@ public class WalkieTalkieService extends VoiceTranslationService {
             speakerThread.execute(() -> {
                 try {
                     float[][] parts = {data};
-                    if (!unvoiced && generation == recognizer.generation()) parts = SpeakerSplit.parts(this, data,
+                    //noise by partVoiceCheck: left whole, the recogniser drops it (cut, its parts went on unchecked)
+                    if (!unvoiced && generation == recognizer.generation() && !recognizer.noiseOnlyAhead(data)) parts = SpeakerSplit.parts(this, data,
                             nie.translator.rtranslator.tools.NoiseGuard.othersRest()
                                     || nie.translator.rtranslator.tools.HearBrake.pausesOnly(translationsWaiting(), speakerQueue.get() - 1, screenIsOn()));
                     if (parts.length > 1) nie.translator.rtranslator.tools.Timeline.split(data, parts);

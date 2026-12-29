@@ -129,6 +129,10 @@ standalone and requires a support library to be linked with it.  This
 support library is itself covered by the above license.
 
 
+■ Mozilla Public License 2.0
+GeckoView: org.mozilla.geckoview:geckoview-arm64-v8a (「高精度で訳す」のノートブックのページを保つ / keeps the notebook page of the high-accuracy mode)
+  Mozilla Public License 2.0: https://www.mozilla.org/MPL/2.0/  ソース / source: https://github.com/mozilla-firefox/firefox
+
 ■ Google の使用条件 / Google's terms
 LiteRT: com.google.ai.edge.litert:litert, com.google.ai.edge.litert:litert-gpu, com.google.ai.edge.litert:litert-npu-runtime-google-tensor (GPU と TPU の測定だけに使う / only for the GPU and TPU measurements)
   Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0

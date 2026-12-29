@@ -28,7 +28,7 @@ final class TpuVerdict {
         over(bad, unknown, "いちばん多いときのメモリ", peakMb, PEAK_MB, "MB");
         if (!bad.isEmpty()) return "判定: まだ使えません（" + String.join("、", bad) + "）。この結果を貼ってください";
         if (!unknown.isEmpty()) return "判定: 決められません（" + String.join("、", unknown) + "を測れませんでした）。この結果を貼ってください";
-        return PASS + "「日本語の聞き取りを TPU で動かす（試）」をオンにして試せます";
+        return PASS + "聞き取りは、アプリを開き直すと TPU で動きます";
     }
 
     private static void over(List<String> bad, List<String> unknown, String what, long got, long line, String unit) {

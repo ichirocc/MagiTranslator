@@ -52,7 +52,7 @@ final class JaRequests {
             + "|(?:かまわない|構わない|大丈夫だ?)(?=よね?(?:[。！!]|$)))");
     private static final Pattern STOP_IT = Patterns.of("(?<=薬|くすり|クスリ|リハビリ)をやめても(?=いい)");
     // 帰ってもいいです: you may go home; without よ read as "I may" (10 of 20). 休んでもいい, お風呂に入ってもいい alone came out broken
-    private static final Pattern YOU_MAY = Patterns.of("(?<=(?:て|[んい]で)も)(?<!くても|とっても)いいです(?=[。！!]|$)"), SELF = Patterns.of("私|僕|俺|わたし|ぼく|自分");
+    private static final Pattern YOU_MAY = Patterns.of("(?<=(?:て|[んい]で)も)(?<!くても|とっても|とても)いいです(?=[。！!]|$)"), SELF = Patterns.of("私|僕|俺|わたし|ぼく|自分");
     private static final Pattern REST = Patterns.of("((?:^|(?<=[。、！!？?\\s]|少し|ちょっと))休んでも|(?:^|(?<=[。！!？?\\s]))お風呂に入っても)いい(?:です)?(?=よ|ね|[。！!]|$)");
     // 10分くらい遅れても大丈夫です: read as "ten minutes less"
     private static final Pattern LATE = Patterns.of("((?:^|(?<=[。、！!？?\\s]|明日は|今日は|くらい|ぐらい|ほど|[分間]))(?:(?:少し|ちょっと)(?:くらい|ぐらい)?)?遅れて)も(?=いい|大丈夫|かまいません|構いません|かまわない)");
@@ -91,6 +91,8 @@ final class JaRequests {
     // 一人でトイレに行かせないでください: "do not let me go". 一人にしないでください is what the patient says, too
     private static final Pattern ALONE = Patterns.of(START + "(?=(?:夜は|夜中に|絶対に|決して)?、?(?:一人|1人|１人|ひとり|独り)で[^。、を！!？?]{0,8}(?:行かせ|歩かせ|入らせ|出さ|立たせ|食べさせ|飲ませ|入浴させ|外出させ)ないで)");
     // 呼んでも目を開けないので came out as "call me" (gọi tôi); 声をかけても is read right
+    // 起きたら、すぐ教えてください came out as "when I wake up I will tell you" (Vietnamese, own sentences 2026-12-29); 起きたのが分かったら is read right
+    private static final Pattern WOKEN = Patterns.of(START + "(?:(?:朝|夜中に|夜中|朝方)、?)?(?:起き|目が覚め|目を覚まし)(?=たら、?(?:すぐ(?:に)?)?、?(?:教え|知らせ|呼ん|連絡し)て(?:ください|下さい|ね|ほしい|もらえ))");
     private static final Pattern CALLED = Patterns.of("(?<![をがはもに])(?:呼びかけて|呼んで)も(?=、?(?:返事|反応|応答|答え|目を(?:開け|あけ)))");
 
     // ブレーキをかけないで、離れないでください: read as two bans ("do not lock the brake, do not leave"); with ずに it is one. 走らないで、押さないで are two
@@ -113,7 +115,7 @@ final class JaRequests {
             t = LEFT_THERE.matcher(LEFT_ALONE.matcher(t).replaceAll("$1一人きりに")).replaceAll("$1利用者さんを一人きりに");
         }
         t = ALONE.matcher(BESIDE.matcher(PATIENT.matcher(t).replaceAll("本人は")).replaceAll("私は")).replaceAll("この人を");
-        t = CALLED.matcher(t).replaceAll("声をかけても").replace("離設", "無断外出");
+        t = WOKEN.matcher(CALLED.matcher(t).replaceAll("声をかけても")).replaceAll(m -> m.group() + "たのが分かっ").replace("離設", "無断外出");
         if (t.contains("お願い")) t = FEED.matcher(BATHE.matcher(t).replaceAll("をお風呂に入れてください")).replaceAll("の食事介助をお願い");
         if (t.contains("くださ")) t = KIND.matcher(t).replaceAll(m -> "ご本人が" + m.group(1) + (m.group(2).equals("る") ? "くれます" : "くれました"));
         if (t.contains("いい") || t.contains("大丈夫"))
@@ -261,6 +263,13 @@ final class JaRequests {
             // グレープフルーツジュースで飲まないで: the medicine dropped out ("do not drink grapefruit juice")
             {Patterns.of("(?:^|(?<=[。！!？?]))グレープフルーツジュースで飲ま(?=ないで)"), "薬をグレープフルーツジュースと一緒に飲ま"},
             {Patterns.of("グレープフルーツジュースで飲(?=ま|む|み|ん)"), "グレープフルーツジュースと一緒に飲"},
+            // 麦茶を2口飲まれる (two sips): 口 was read as a mouthful of food (2 गाँस); すすり with its hint is read as 2 घुट्को; ほど and ずつ cut the hint off, so 約N and no ずつ (PC version, 2026-12-29)
+            {Patterns.of("(?<=(?:茶|水|ジュース|牛乳|ミルク|コーヒー|スープ|汁|湯|ドリンク|飲み物)(?:を|は|も)?、?)(?:ひと|一)口(?=(?:ずつ|だけ|ほど|程|くらい|ぐらい)?(?:飲|すす|召し上が))"), "1口"},
+            {Patterns.of("(?<=(?:茶|水|ジュース|牛乳|ミルク|コーヒー|スープ|汁|湯|ドリンク|飲み物)(?:を|は|も)?、?)(?:ふた|二)口(?=(?:ずつ|だけ|ほど|程|くらい|ぐらい)?(?:飲|すす|召し上が))"), "2口"},
+            {Patterns.of("(?<=(?:茶|水|ジュース|牛乳|ミルク|コーヒー|スープ|汁|湯|ドリンク|飲み物)(?:を|は|も)?、?)(?:み|三)口(?=(?:ずつ|だけ|ほど|程|くらい|ぐらい)?(?:飲|すす|召し上が))"), "3口"},
+            {Patterns.of("(?<=(?:茶|水|ジュース|牛乳|ミルク|コーヒー|スープ|汁|湯|ドリンク|飲み物)(?:を|は|も)?、?)([0-9０-９]{1,2})口(?:ほど|程)(?=(?:飲|すす|召し上が))"), "約$1すすり"},
+            {Patterns.of("(?<=(?:茶|水|ジュース|牛乳|ミルク|コーヒー|スープ|汁|湯|ドリンク|飲み物)(?:を|は|も)?、?)([0-9０-９]{1,2})口ずつ(?=(?:飲|すす|召し上が))"), "$1すすり"},
+            {Patterns.of("(?<=(?:茶|水|ジュース|牛乳|ミルク|コーヒー|スープ|汁|湯|ドリンク|飲み物)(?:を|は|も)?、?)([0-9０-９]{1,2})口(?=(?:ずつ|だけ|ほど|程|くらい|ぐらい)?(?:飲|すす|召し上が))"), "$1すすり"},
             // インスリンの前に: "before eating insulin"; インスリンを打つ前に is read right (reading round 7, 2026-12-29)
             {Patterns.of("(?<=インスリン)の前に"), "を打つ前に"},
             // この方は糖尿病なので、甘いものは控えて: "please eat fewer sweets" (said to the carer); 食べさせないで is right
@@ -287,7 +296,7 @@ final class JaRequests {
     static String notButDo(String ja) { return ja.contains("ず") ? NOT_BUT_DO.matcher(ja).replaceAll("ないで、") : ja; }
 
     // 〜てもいいです: "I can ..." or "can I ...?" in 17 of 30 sentences, 〜てもいいですよ in 6, 〜てもかまいません in one (先に帰って); public model, 2026-12-27
-    private static final Pattern YOU_MAY_NE = Patterns.of("(?:(?<=(?:て|[んい]で)も)(?<!くても|とっても)|(?<=て|[飲読休]んで)(?<!くて|安心して|ゆっくりして))いい(?:です)?よ?(?=[。！!]|$)"),
+    private static final Pattern YOU_MAY_NE = Patterns.of("(?:(?<=(?:て|[んい]で)も)(?<!くても|とっても|とても)|(?<=て|[飲読休]んで)(?<!くて|安心して|ゆっくりして))いい(?:です)?よ?(?=[。！!]|$)"),
             I_DO = Patterns.of("(?:私|僕|俺|わたし|ぼく|自分)(?:たち|達)?[はがも]");
     private static String youMay(String ja) {
         if (!ja.contains("いい")) return ja;
