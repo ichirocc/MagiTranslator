@@ -393,6 +393,8 @@ jobs:
           java -cp /tmp/jttm nie.translator.rtranslator.tools.ThermalProfileTest   # the three levels by the phone's heat (thermalProfile)
           javac -encoding UTF-8 -d /tmp/jtng app/src/main/java/nie/translator/rtranslator/tools/NoiseGuard.java app/src/test/java/nie/translator/rtranslator/tools/NoiseGuardTest.java
           java -cp /tmp/jtng nie.translator.rtranslator.tools.NoiseGuardTest   # the noise reduction slow: other work rests before it stops (noiseGuard)
+          javac -encoding UTF-8 -d /tmp/jtmp app/src/main/java/nie/translator/rtranslator/tools/MemoryPlan.java app/src/test/java/nie/translator/rtranslator/tools/MemoryPlanTest.java
+          java -cp /tmp/jtmp nie.translator.rtranslator.tools.MemoryPlanTest   # which speech models a conversation keeps, and an update is no lack of memory (modelSwap)
           javac -encoding UTF-8 -d /tmp/jtso app/src/main/java/nie/translator/rtranslator/tools/HeardPart.java app/src/main/java/nie/translator/rtranslator/tools/WaitingParts.java app/src/main/java/nie/translator/rtranslator/tools/ScreenOffStore.java app/src/test/java/nie/translator/rtranslator/tools/ScreenOffStoreTest.java
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtso nie.translator.rtranslator.tools.ScreenOffStoreTest   # speech and text kept while the screen is off
           mkdir -p /tmp/jtap && javac -encoding UTF-8 -d /tmp/jtap app/src/main/java/nie/translator/rtranslator/tools/ApkPatch.java app/src/test/java/nie/translator/rtranslator/tools/ApkPatchTest.java
