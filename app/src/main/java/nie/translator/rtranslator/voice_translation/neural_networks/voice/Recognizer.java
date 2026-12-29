@@ -864,9 +864,10 @@ public class Recognizer extends NeuralNetworkApi {
         ParakeetJa.Result r;
         if (ahead != null && token != 0 && token == aheadToken && aheadGen == data.gen) {
             r = ahead;
-            android.util.Log.i("speculate", "conversation: the text heard ahead is used; " + PhraseSplit.countAhead(1));
+            android.util.Log.i("speculate", PhraseSplit.isMidToken(token) ? "mid-speech: the text heard is used; " + PhraseSplit.countMid(2, token, 0, 0) : "conversation: the text heard ahead is used; " + PhraseSplit.countAhead(1));
         } else {
-            if (ahead != null) android.util.Log.i("speculate", "conversation: heard again; " + PhraseSplit.countAhead(2));
+            if (PhraseSplit.isMidToken(token)) android.util.Log.i("speculate", "mid-speech: heard again; " + PhraseSplit.countMid(3, token, 0, 0));
+            else if (ahead != null) android.util.Log.i("speculate", "conversation: heard again; " + PhraseSplit.countAhead(2));
             r = transcribeJapanesePart(data.data);
         }
         if (r == null) return false;   //logged
@@ -1612,6 +1613,50 @@ public class Recognizer extends NeuralNetworkApi {
                         && !sparse(r.text, data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0])) {
                     try { heard.onHeardAhead(r.text, token); } catch (RuntimeException ignored) { }
                 }
+            }
+        });
+    }
+
+    /** the answer to a hearing mid-speech: where the part can be cut (ms from its start), -1: nowhere or not heard */
+    public interface MidHeard { void heard(long token, long cutMillis); }
+
+    /**
+     * Conversation mode (a Japanese language button; setting midSentenceCut): the part so far heard by Parakeet while
+     * the speaker goes on. When its text holds a whole sentence and the next has begun, the text of the first is kept
+     * for the part the recorder cuts there (recognizeWithParakeetNow uses it by the token, as after hearAhead); nothing
+     * is answered from here. Run only with nothing else to recognise; {@code back} is called once in every case.
+     */
+    public void hearMid(final float[] data, final long token, final java.util.function.LongSupplier current, final MidHeard back) {
+        if (parakeet == null || data == null || data.length == 0 || enqueueExecutor.isShutdown() || handedIn.get() > 0) { back.heard(token, -1); return; }
+        final int gen = generation.get();
+        enqueue(() -> {
+            long cut = -1;
+            try {
+                if (gen != generation.get() || handedIn.get() > 0 || current.getAsLong() != token) return;
+                synchronized (lock) {
+                    if (parakeet == null) return;
+                    long t0 = SystemClock.elapsedRealtime();
+                    boolean translating = nie.translator.rtranslator.plamo.PlamoEngine.generating;
+                    ParakeetJa.Result r = transcribeJapanesePart(data);
+                    long audio = data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0], ms = SystemClock.elapsedRealtime() - t0;
+                    String counts = PhraseSplit.countMid(0, token, audio, ms);
+                    boolean usable = r != null && r.text != null && r.cutMillis > 0 && r.cutMillis < audio && r.cutChars > 0 && r.cutChars < r.text.length()
+                            && r.score >= ParakeetJa.FIRST_DUAL_MIN_SCORE && japaneseScript(r.text) && !PhraseSplit.isNoise(r.text, r.score);
+                    if (usable) {
+                        ParakeetJa.Result first = r.withText(r.text.substring(0, r.cutChars).trim());
+                        first.ctcText = null; first.ctcTail = ""; first.lastFrame = -1; first.tailFrame = -1;   //those belong to the whole audio
+                        first.cutMillis = -1; first.cutChars = -1;
+                        aheadResult = first;
+                        aheadToken = token;
+                        aheadGen = gen;
+                        cut = r.cutMillis;
+                        counts = PhraseSplit.countMid(1, token, 0, 0);
+                    }
+                    android.util.Log.i("speculate", "mid-speech: " + audio + " ms of audio in " + ms + " ms (encoder " + (r == null ? -1 : r.encMs) + " ms), translation running "
+                            + (translating ? "yes" : "no") + (cut > 0 ? ", cut at " + cut + " ms" : ", no cut") + "; " + counts);
+                }
+            } finally {
+                back.heard(token, cut);
             }
         });
     }

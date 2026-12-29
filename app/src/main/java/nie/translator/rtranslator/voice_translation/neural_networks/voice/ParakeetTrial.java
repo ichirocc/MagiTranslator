@@ -8,6 +8,9 @@ import androidx.annotation.Nullable;
 public final class ParakeetTrial {
     private ParakeetTrial() {}
 
+    /** see {@link ParakeetJa#fitsTpu} */
+    public static boolean fitsTpu(Context c) { return ParakeetJa.fitsTpu(c); }
+
     /** see {@link ParakeetJa#textsFromEncoded} */
     @Nullable
     public static String[] textsFromEncoded(Context c, float[][] enc, int d, int[] frames) {
