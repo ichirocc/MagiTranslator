@@ -108,6 +108,14 @@ public final class JaNumberPhrases {
         }
     }
 
+    private static final Pattern OPEN = Patterns.of("(?:ください|下さい|ます|ません|ました|ませんでした|です|でした|ないで|いけない|だめ|ダメ)(?:よ|ね|よね)?$");
+
+    /**
+     * A finished sentence with 。 at its end, for the model: typed and read off a photo it often has none, and トイレに行ってもいいです came out as "may I go to the toilet"
+     * in Vietnamese (public model, 2026-12-29). Not a piece that goes on (来ますから、), a word or a reading of a table.
+     */
+    public static String closed(String ja) { return ja != null && OPEN.matcher(ja).find() ? ja + "。" : ja; }
+
     private static String before(String t) {
         Matcher m = BEFORE.matcher(t);
         StringBuffer b = new StringBuffer();

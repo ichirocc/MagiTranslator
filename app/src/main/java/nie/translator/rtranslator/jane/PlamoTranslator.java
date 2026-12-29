@@ -373,7 +373,8 @@ public final class PlamoTranslator {
             lastCountAt = now;
             return remember(norm, follow, phraseResult(norm, follow, "ne"));
         }
-        String phrase = phrases.lookupJaNe(norm);
+        // 大丈夫です after 袋は要りますか is "no, thank you": not the phrase book's ठिक छ (Issue 195)
+        String phrase = q == null || JaAnswer.clarify(q, norm).equals(norm) ? phrases.lookupJaNe(norm) : null;
         if (phrase != null) {
             String out = JaNeTranslator.finishNe(phrase, norm);
             if (!out.isEmpty()) return remember(norm, out, phraseResult(norm, out, "ne"));
@@ -391,6 +392,7 @@ public final class PlamoTranslator {
         String m = JaIdioms.rewrite(JaNormalizer.modernize(JaAnswer.declines(q == null ? norm : JaAnswer.clarify(q, norm))));
         m = JaBelowZero.apply(m);   //magi.422 (setting jaBelowZero): 氷点下5度 -> -5度, the sign kept and checked
         m = JaNumberPhrases.forNepali(m);   //8時10分前 -> 7時50分, 再来週 -> 2週間後: misread as they are
+        m = JaNumberPhrases.closed(m);
         String said = m;
         m = JaSubject.withoutBack(m);   //元気です。あなたは？ came out as "where are you?": the model translates the rest, "and you?" is written after it
         boolean back = m.length() < said.length();
