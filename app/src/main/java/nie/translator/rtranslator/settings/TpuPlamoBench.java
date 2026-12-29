@@ -218,6 +218,7 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
                 .append('\n').append(android.os.Build.MODEL).append("  ").append(android.os.Build.SOC_MODEL).append('\n')
                 .append("ファイル ").append(BASE.replaceAll(".*/download/|/$", "")).append("（追加学習なし）\n");
         out.append("熱（始め） ").append(heat()).append('\n');
+        out.append("メモリ（TPU で開く前） ").append(GpuEncoderBench.memory()).append('\n');
 
         Map<Environment.Option, String> opt = new HashMap<>();
         opt.put(Environment.Option.DispatchLibraryDir, global.getApplicationInfo().nativeLibraryDir);
@@ -228,6 +229,7 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
         long t0 = SystemClock.elapsedRealtime();
         try (Tpu tpu = new Tpu(env, d); PlamoEngine cpu = PlamoEngine.open(base, 0, CACHE)) {
             line(out, "開く " + (SystemClock.elapsedRealtime() - t0) + " ms、TPU で全部: " + tpu.main.isNonCpuFullyAccelerated());
+            line(out, "メモリ（TPU で開いた後） " + GpuEncoderBench.memory());
             File outDir = new File(global.getExternalFilesDir(null), "tpu_plamo_out");
             deleteAll(outDir);
             if (!outDir.mkdirs()) Log.w(TAG, "no out dir");
@@ -319,6 +321,7 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
             env.close();
         }
         out.append("熱（終わり） ").append(heat()).append('\n');
+        out.append("メモリ（終わり） ").append(GpuEncoderBench.memory()).append('\n');
         out.append("照らし合わせ用のファイル: Android/data/").append(global.getPackageName()).append("/files/tpu_plamo_out/（ref.jsonl, first_logits.npy, kv_NN.npz）\n");
         String result = out.toString();
         CrashLog.keepSpeedResult(global, result);
