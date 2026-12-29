@@ -351,9 +351,45 @@ public final class PlamoTranslator {
                 historyUnread = Math.max(0, unread);
             }
         }
-        if ("ja".equals(src) && "ne".equals(tgt)) return jaToNe(text);
-        if ("ne".equals(src) && "ja".equals(tgt)) return neToJa(text);
-        throw new IllegalArgumentException("PLaMo path is for ja <-> ne only: " + src + " -> " + tgt);
+        boolean fromJa = "ja".equals(src) && "ne".equals(tgt);
+        if (!fromJa && !("ne".equals(src) && "ja".equals(tgt))) throw new IllegalArgumentException("PLaMo path is for ja <-> ne only: " + src + " -> " + tgt);
+        List<TextLines.Line> lines = TextLines.split(text, src);
+        if (lines != null) return byLine(text, lines, fromJa);
+        return fromJa ? jaToNe(text) : neToJa(text);
+    }
+
+    /** true while the lines of one text are translated: the text is one turn of the conversation, not one per line */
+    private boolean inLines;
+
+    /** Each line on its own (rules, hints and checks too), with its mark and line break put back as they were. */
+    private JaNeTranslator.Result byLine(String text, List<TextLines.Line> lines, boolean fromJa) throws Exception {
+        StringBuilder out = new StringBuilder();
+        List<TranslationValidator.Issue> issues = new ArrayList<>();
+        java.util.function.Consumer<String> whole = draftListener;
+        inLines = true;
+        try {
+            for (TextLines.Line l : lines) {
+                out.append(l.mark);
+                if (!l.text.isEmpty()) {
+                    String before = out.toString();
+                    draftListener = whole == null ? null : part -> whole.accept(before + part);
+                    JaNeTranslator.Result r = fromJa ? jaToNe(l.text) : neToJa(l.text);
+                    boolean fillers = fromJa && JaNormalizer.normalize(l.text).isEmpty();
+                    if (r.text.trim().isEmpty() && !fillers) return new JaNeTranslator.Result("", Collections.emptyList());   //never a text with a line silently missing
+                    out.append(r.text);
+                    issues.addAll(r.issues);
+                }
+                out.append(l.end);
+            }
+        } finally {
+            inLines = false;
+            draftListener = whole;
+        }
+        String t = out.toString();
+        JaNeTranslator.Candidate c = new JaNeTranslator.Candidate("plamo-by-line", text, t, null, Double.NaN, issues);
+        JaNeTranslator.Result r = new JaNeTranslator.Result(t, Collections.singletonList(c), issues);
+        String from = text.trim().replaceAll("\\s+", " "), to = t.trim().replaceAll("\\s+", " ");
+        return fromJa ? remember(from, to, r) : remember(to, from, r);
     }
 
     private JaNeTranslator.Result jaToNe(String raw) throws Exception {
@@ -932,6 +968,11 @@ public final class PlamoTranslator {
         try {
             for (String sentence : (ja ? JA_SENTENCE : NE_SENTENCE).split(text)) {
                 if (sentence.trim().isEmpty()) continue;
+                if (punctOnly(sentence)) {   //a closing bracket or ``` after the last full stop: not a sentence for the model
+                    if (!ja) joined.append(sentence.trim());
+                    else joined.append(Normalizer.normalize(sentence.trim().replaceAll("[」』】〉》、。・]", ""), Normalizer.Form.NFKC));
+                    continue;
+                }
                 String o = complete(src, tgt, sentence.trim(), history, terms).trim();
                 if (o.isEmpty()) return null;
                 joined.append(joined.length() > 0 && ja ? " " : "").append(o);
@@ -1310,7 +1351,7 @@ public final class PlamoTranslator {
 
     private synchronized JaNeTranslator.Result remember(String ja, String ne, JaNeTranslator.Result r) {
         // a translation marked for review is not fed back: a wrong rendering would steer the next turns
-        if (historyTurns == 0 || r.needsReview() || ja.isEmpty() || ne.isEmpty() || conversationAtStart != conversation) return r;
+        if (inLines || historyTurns == 0 || r.needsReview() || ja.isEmpty() || ne.isEmpty() || conversationAtStart != conversation) return r;
         if (fragmentJa(ja)) return r;   //magi.319: a cut piece is not kept as context
         turns.add(new String[]{ja, ne});
         lastTurnAt = System.currentTimeMillis();

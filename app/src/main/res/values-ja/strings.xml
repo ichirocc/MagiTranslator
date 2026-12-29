@@ -377,7 +377,7 @@
     <string name="preference_description_tpu_bench">聞き取り・翻訳・声の見分け・写真の読み取りを TPU で動かし、CPU と比べます。押すと、どれを測るかを選べます。ダウンロードの量は、始める前に出ます</string>
     <string name="preference_title_tpu_encoder_bench">TPU で聞き取りを測る</string>
     <string name="preference_title_parakeet_tpu">日本語の聞き取りを TPU で動かす（試）</string>
-    <string name="preference_description_parakeet_tpu">聞き取りの重い計算を TPU に回します。「TPU の測定」の聞き取りで入れたファイルを使い、10 秒までの声が対象です。長い声や、うまく動かないときは今までどおりです。オンはアプリを開き直して 15 秒ほどで効き、オフはすぐ効きます</string>
+    <string name="preference_description_parakeet_tpu">聞き取りの重い計算を TPU に回します。「TPU の測定」の聞き取りで入れたファイルを使い、30 秒までの声が対象です。それより長い声や、うまく動かないときは今までどおりです。オンはアプリを開き直して 15 秒ほどで効き、オフはすぐ効きます</string>
     <string name="tpu_encoder_bench_in_use">「日本語の聞き取りを TPU で動かす（試）」がオンで、聞き取りが同じモデルを開いています。このまま測ると同じモデルを 2 つ開くことになり、メモリの数字が正しく出ません。切り替えをオフにしてから測ってください</string>
     <string name="parakeet_tpu_no_file">TPU 用のファイルがまだありません。先に「TPU の測定」から「TPU で聞き取りを測る」を 1 回動かしてください。それまでは今までどおりです</string>
     <string name="preference_title_tpu_ocr_bench">TPU で写真を読んで比べる</string>
@@ -527,6 +527,8 @@
     <string name="heard_needs_review">⚠ 聞き違いかもしれません。もう一度聞いてください</string>
     <string name="preference_title_ctc_one_char_tail">CTC 確認で語尾1文字も足す（試）</string>
     <string name="preference_description_ctc_one_char_tail">文末の よ・ね・た・す・か・な・の を CTC だけが聞き取ったとき、その1文字を足します</string>
+    <string name="preference_title_ctc_end_trim">CTC 確認で言っていない末尾を切る（試）</string>
+    <string name="preference_description_ctc_end_trim">聞き取りが疑わしい文で、最後の区切りの後ろを CTC が1文字も聞いていないとき、その部分を切ります</string>
     <string name="preference_title_cap_part_join">長さの上限で切れた文をつなぐ（試）</string>
     <string name="preference_description_cap_part_join">長さの上限で切れた日本語の区切りは、前の文を先に訳し、最後の文は次の区切りとつなげて訳します</string>
     <string name="preference_title_cap_whole_now">上限で切れても言い切った文はすぐ訳す（試）</string>

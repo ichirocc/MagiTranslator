@@ -91,6 +91,8 @@ final class JaRequests {
     // 一人でトイレに行かせないでください: "do not let me go". 一人にしないでください is what the patient says, too
     private static final Pattern ALONE = Patterns.of(START + "(?=(?:夜は|夜中に|絶対に|決して)?、?(?:一人|1人|１人|ひとり|独り)で[^。、を！!？?]{0,8}(?:行かせ|歩かせ|入らせ|出さ|立たせ|食べさせ|飲ませ|入浴させ|外出させ)ないで)");
     // 呼んでも目を開けないので came out as "call me" (gọi tôi); 声をかけても is read right
+    // 起きたら、すぐ教えてください came out as "when I wake up I will tell you" (Vietnamese, own sentences 2026-12-29); 起きたのが分かったら is read right
+    private static final Pattern WOKEN = Patterns.of(START + "(?:(?:朝|夜中に|夜中|朝方)、?)?(?:起き|目が覚め|目を覚まし)(?=たら、?(?:すぐ(?:に)?)?、?(?:教え|知らせ|呼ん|連絡し)て(?:ください|下さい|ね|ほしい|もらえ))");
     private static final Pattern CALLED = Patterns.of("(?<![をがはもに])(?:呼びかけて|呼んで)も(?=、?(?:返事|反応|応答|答え|目を(?:開け|あけ)))");
 
     // ブレーキをかけないで、離れないでください: read as two bans ("do not lock the brake, do not leave"); with ずに it is one. 走らないで、押さないで are two
@@ -113,7 +115,7 @@ final class JaRequests {
             t = LEFT_THERE.matcher(LEFT_ALONE.matcher(t).replaceAll("$1一人きりに")).replaceAll("$1利用者さんを一人きりに");
         }
         t = ALONE.matcher(BESIDE.matcher(PATIENT.matcher(t).replaceAll("本人は")).replaceAll("私は")).replaceAll("この人を");
-        t = CALLED.matcher(t).replaceAll("声をかけても").replace("離設", "無断外出");
+        t = WOKEN.matcher(CALLED.matcher(t).replaceAll("声をかけても")).replaceAll(m -> m.group() + "たのが分かっ").replace("離設", "無断外出");
         if (t.contains("お願い")) t = FEED.matcher(BATHE.matcher(t).replaceAll("をお風呂に入れてください")).replaceAll("の食事介助をお願い");
         if (t.contains("くださ")) t = KIND.matcher(t).replaceAll(m -> "ご本人が" + m.group(1) + (m.group(2).equals("る") ? "くれます" : "くれました"));
         if (t.contains("いい") || t.contains("大丈夫"))

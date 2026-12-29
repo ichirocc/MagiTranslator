@@ -232,7 +232,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
     private int heldRecording = 0;
     private static final Object HELD_FLUSH = new Object();
     /** a held part is translated on its own after this long (the speaker stopped there) */
-    private static final int HELD_MAX_MILLIS = 6000;
+    private static final int HELD_MAX_MILLIS = 2000;   //6000 until magi.624 (user 12-29: a short held part kept its translation back for 6 s)
     /**
      * The wait is counted from the end of speech: while the next part is being spoken it does not run out (device
      * magi.137 13:22: the 6 s ran out at 18.6 s while the second sentence was spoken until 19.0 s, so the first one
@@ -277,6 +277,11 @@ public class WalkieTalkieService extends VoiceTranslationService {
             if (capCut != null) capCut[0] = r != null && Boolean.TRUE.equals(c);
             return r;
         }
+    }
+
+    private boolean capWholeNow() {
+        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
+                .getBoolean(nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.CAP_WHOLE_NOW_KEY, false);
     }
 
     private void translateRecognized(String text, CustomLocale language, int recording, boolean capCut) {
@@ -332,9 +337,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                     && androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
                             .getBoolean(nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.CAP_PART_JOIN_KEY, false)
                     ? nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.capHold(joined, heldBefore >= 0, last ->
-                            androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
-                                    .getBoolean(nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.CAP_WHOLE_NOW_KEY, false)
-                                    && nie.translator.rtranslator.jane.SentenceEnd.complete(last, "ja")) : null;
+                            capWholeNow() && nie.translator.rtranslator.jane.SentenceEnd.complete(last, "ja"), capWholeNow()) : null;
             if (cap != null) {
                 //the same sentence held again keeps its first time, so that HELD_CAP_MILLIS ends the wait
                 long since = cap[0].isEmpty() && heldBefore >= 0 ? heldBefore : android.os.SystemClock.uptimeMillis();
@@ -347,11 +350,13 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 if (cap[0].isEmpty()) {
                     partDone();   //nothing translated now; the part it joins is counted
                     instantDropped("held");   //magi.414
+                    showHeldRow(heldText, language);
                     return;
                 }
                 now = cap[0];
             }
-            if (now == null
+            //a text that already waited once is not held again (user 12-29; a noise part between is no second hold)
+            if (now == null && (heldBefore < 0 || heldSinceKept >= 0)
                     && recording < 0 && goesOn && "ja".equals(language.getLanguage()) && !isMetaText(joined)
                     && joined.length() <= HELD_MAX_CHARS
                     && nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplit.jaContinues(joined)) {
@@ -363,6 +368,7 @@ public class WalkieTalkieService extends VoiceTranslationService {
                 heldSince = since;
                 partDone();   //this part is not translated now; the one it joins is counted
                 instantDropped("held");   //magi.414: no bubble for it now (it comes with the part it joins, or alone later)
+                showHeldRow(heldText, language);
                 scheduleHeldFlushLocked();
                 Log.d("walkieTalkie", "part held: it stops mid-sentence (" + joined.length() + " chars, held for "
                         + (android.os.SystemClock.uptimeMillis() - since) + " ms)");
@@ -493,6 +499,38 @@ public class WalkieTalkieService extends VoiceTranslationService {
         heldLanguage = null;
         heldRecording = 0;
         mainHandler.removeCallbacksAndMessages(HELD_FLUSH);
+        mainHandler.post(this::removeHeldRow);   //before the bubble of the sentence it became part of (posted after this)
+    }
+
+    /** main thread only: the row of the held part on screen, 0: none */
+    private long heldRowId;
+
+    /**
+     * A held part stays readable while it waits (device log magi.624: the row was taken away and what was heard was
+     * gone from the screen until its translation started). Dimmed, as text heard ahead; taken away when the part is
+     * joined, translated on its own or dropped, and the sentence's own bubble follows. The text is never logged.
+     */
+    private void showHeldRow(final String text, final CustomLocale language) {
+        if (text == null || text.trim().isEmpty() || language == null || !instantRowEnabled()) return;
+        mainHandler.post(() -> {
+            CustomLocale a = firstLanguage, b = secondLanguage;
+            if (a == null || b == null) return;
+            removeHeldRow();
+            boolean first = language.equals(a);
+            heldRowId = nextEarlyBubbleId--;
+            GuiMessage row = new GuiMessage(new Message(text, WalkieTalkieService.this, EARLY_BUBBLE_TEXT), first ? a : b, first ? b : a, heldRowId, first, false)
+                    .asInstant(GuiMessage.STATE_HEARD, false);
+            notifyMessage(row);
+            addOrUpdateMessage(row);
+            Log.i("instant_row", "held part shown id=" + heldRowId + " chars=" + text.length());
+        });
+    }
+
+    private void removeHeldRow() {
+        if (heldRowId == 0) return;
+        notifyMessageRemoved(heldRowId);
+        Log.i("instant_row", "held part row removed id=" + heldRowId);
+        heldRowId = 0;
     }
 
     private boolean conversationMode() {

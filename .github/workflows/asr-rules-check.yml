@@ -36,7 +36,7 @@ jobs:
             src=$([ $side = base ] && echo /tmp/base || echo .)
             javac -nowarn -encoding UTF-8 -sourcepath "$src/app/src/main/java" -d /tmp/$side.classes \
               "$src/$v/JaCareAsrFix.java" "$src/$v/CareFrameFix.java" tools/asr_rules/RuleCheck.java
-            java -cp "/tmp/$side.classes:$src/app/src/main/resources" RuleCheck /tmp/talk.txt tools/asr_rules/heard > /tmp/$side.out
+            java -cp "/tmp/$side.classes:$src/app/src/main/resources" RuleCheck /tmp/talk.txt tools/asr_rules/heard tools/asr_rules/chat_heard > /tmp/$side.out
           done
       - name: Compare
         run: python3 tools/asr_rules/compare.py /tmp/base.out /tmp/head.out /tmp/talk.txt | tee -a "$GITHUB_STEP_SUMMARY"; exit ${PIPESTATUS[0]}

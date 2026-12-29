@@ -407,6 +407,8 @@ jobs:
           javac -encoding UTF-8 -d /tmp/jtor app/src/main/java/nie/translator/rtranslator/settings/TpuOcrRead.java app/src/test/java/nie/translator/rtranslator/settings/TpuOcrReadTest.java
           javac -encoding UTF-8 -d /tmp/jtor app/src/main/java/nie/translator/rtranslator/settings/TpuVerdict.java app/src/test/java/nie/translator/rtranslator/settings/TpuVerdictTest.java
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtor nie.translator.rtranslator.settings.TpuVerdictTest   # pass or not of the TPU hearing measurement
+          javac -encoding UTF-8 -d /tmp/jtor app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/TpuWindows.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/TpuWindowsTest.java
+          java -cp /tmp/jtor nie.translator.rtranslator.voice_translation.neural_networks.voice.TpuWindowsTest   # long parts through the TPU encoder's 10 s windows
           java -cp /tmp/jtor nie.translator.rtranslator.settings.TpuOcrReadTest   # the steps around the picture models in the TPU reading test (boxes, windows, agreement)
           javac -encoding UTF-8 -d /tmp/jtbc app/src/main/java/nie/translator/rtranslator/tools/BusyClock.java app/src/test/java/nie/translator/rtranslator/tools/BusyClockTest.java
           javac -encoding UTF-8 -d /tmp/jtsq app/src/main/java/nie/translator/rtranslator/tools/StaleQueueDrop.java app/src/test/java/nie/translator/rtranslator/tools/StaleQueueDropTest.java
