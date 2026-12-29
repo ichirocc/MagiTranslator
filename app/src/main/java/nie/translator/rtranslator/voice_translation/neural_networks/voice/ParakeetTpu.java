@@ -75,6 +75,9 @@ public final class ParakeetTpu implements Closeable {
         if (m.exists() && !m.delete()) Log.w(TAG, "mark not deleted");
     }
 
+    /** whether the file the switch needs is there, checked by the measurement */
+    public static boolean ready(Context c) { return ready(file(c)); }
+
     static boolean ready(File f) {
         try {
             File m = mark(f);

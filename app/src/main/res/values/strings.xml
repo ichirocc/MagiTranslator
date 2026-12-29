@@ -426,6 +426,7 @@
     <string name="preference_description_tpu_encoder_bench">The Japanese speech encoder (the app\'s own weights, 10 s of sound) on the TPU: opening time, time per run, memory, and whether the text stays the same (downloads about 1.1 GB)</string>
     <string name="preference_title_parakeet_tpu">Japanese hearing on the TPU (trial)</string>
     <string name="preference_description_parakeet_tpu">The heavy part of hearing runs on the TPU, with the file \"Measure the speech encoder on the TPU\" downloaded, for voices of up to 10 s. Longer voices, or any failure, as before. From the next time the hearing model is loaded</string>
+    <string name="parakeet_tpu_no_file">The file for the TPU is not there yet. Run \"Measure the speech encoder on the TPU\" once first. Until then hearing works as before</string>
     <string name="preference_title_tpu_ocr_bench">Read pages on the TPU and compare</string>
     <string name="preference_description_tpu_ocr_bench">Six made-up pages read by the picture models on the TPU and on the CPU and by today\'s reader: letters read and time (downloads about 40 MB)</string>
     <string name="preference_title_tpu_small_bench">Measure speech and picture models on the TPU</string>
