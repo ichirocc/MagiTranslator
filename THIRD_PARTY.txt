@@ -28,7 +28,7 @@ javax.inject, JSpecify annotations
 
 ■ MIT License
 android-vad, Copyright 2023 Georgiy Konovalov: com.github.gkonovalov.android-vad:silero
-Silero VAD, Copyright (c) 2020-present Silero Team (声の検出のモデル / the voice detection model)
+Silero VAD, Copyright (c) 2020-present Silero Team (声の検出のモデル / the voice detection model; v4 with android-vad, v5 in resources/vad, rebuilt by tools/models/silero_part.py)
 Bouncy Castle, Copyright (c) 2000-2026 The Legion of the Bouncy Castle Inc.: org.bouncycastle:bcprov-jdk15to18
 ONNX Runtime, Copyright (c) Microsoft Corporation (Java の呼び出しの形だけ / only the shape of its Java interface)
 

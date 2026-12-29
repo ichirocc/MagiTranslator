@@ -37,13 +37,10 @@ import androidx.fragment.app.FragmentTransaction;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
-import java.util.ArrayList;
 
 import nie.translator.rtranslator.GeneralActivity;
 import nie.translator.rtranslator.Global;
 import nie.translator.rtranslator.R;
-import nie.translator.rtranslator.downloader.DownloadGroupInfo;
-import nie.translator.rtranslator.downloader.DownloadManager;
 import nie.translator.rtranslator.settings.ModelManagerFragment;
 import nie.translator.rtranslator.settings.MozillaManagerFragment;
 import nie.translator.rtranslator.tools.Tools;
@@ -74,10 +71,7 @@ public class AccessActivity extends GeneralActivity {
             //the setup step was done (privacy accepted; versions with the Bluetooth conversation mode saved a user name there instead),
             //so we can start directly the DownloadFragment or the ModelManagerFragment
             if(sharedPreferences.getBoolean(UserDataFragment.PREF_PRIVACY_ACCEPTED, false) || sharedPreferences.getString("name", "").length() > 0){
-                DownloadManager downloadManager = new DownloadManager(this);
-                ArrayList<DownloadGroupInfo> savedDownloadStatus = downloadManager.getSavedDownloadStatus();
-                int index = savedDownloadStatus.indexOf(global.getInitialDownloadInfo());
-                if(index != -1 && savedDownloadStatus.get(index).isAllDownloadCompleted()){  //means that the initial download is already completed, so we can start directly the ModelManagerFragment
+                if(global.isInitialDownloadCompleted()){  //the initial download is already completed, so we can start directly the ModelManagerFragment
                     startFragment(MODEL_MANAGER, null);
                 }else{   //means that the initial download is not completed, so we must start the DownloadFragment
                     startFragment(DOWNLOAD_FRAGMENT, null);

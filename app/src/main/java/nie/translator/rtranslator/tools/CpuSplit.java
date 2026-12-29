@@ -237,12 +237,9 @@ public final class CpuSplit {
     }
 
     /** magi.401: recognition starts (budget on): the translation capped to the other half; limit: recognition takes half */
-    public static void recognitionStarts(boolean limit) { recognitionStarts(limit, true); }
-
-    /** pooled: the recognizer's encoder tells the native pool while it runs (Parakeet, Zipformer; not Whisper), so the pool splits the cores itself */
-    public static void recognitionStarts(boolean limit, boolean pooled) {
+    public static void recognitionStarts(boolean limit) {
         if (ThermalControl.level() != null) { hearing(true); return; }
-        if (ownCores && pooled) return;
+        if (ownCores) return;   //the native pool splits the cores itself while an encoder runs
         int perf = nie.translator.rtranslator.plamo.PlamoEngine.performanceCores();
         nie.translator.rtranslator.plamo.PlamoEngine.setThreadCap(Math.max(2, perf - limitedThreads()));
         //hearing first: the native pool already gives recognition the larger share beside a translation (weights 4 to 2).

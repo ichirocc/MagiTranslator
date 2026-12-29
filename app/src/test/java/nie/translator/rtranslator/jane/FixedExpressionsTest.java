@@ -409,7 +409,7 @@ public class FixedExpressionsTest {
         for (String[] p : new String[][]{
                 {"Huyết áp là một trăm hai mười năm trên tám mười.", "Huyết áp là 125/80."}, {"Mạch là bảy mười sáu.", "Mạch là 76."},
                 {"Nghỉ mười năm phút rồi đi tiếp nhé.", "Nghỉ 15 phút rồi đi tiếp nhé."}, {"Uống thuốc lúc bảy giờ mười năm phút.", "Uống thuốc lúc 7 giờ 15 phút."},
-                {"Bà uống nửa viên thuốc ngủ lúc chín giờ tối.", "Bà uống nửa viên thuốc ngủ lúc 9 giờ tối."}, {"Ông đi vệ sinh lúc một giờ đêm.", "Ông đi vệ sinh lúc 1 giờ đêm."},
+                {"Số là ba bảy chín mười hai lăm.", "Số là ba bảy chín 12 lăm."}, {"Đây là ca trực thứ tư trong tuần của em.", "Đây là ca trực thứ tư trong tuần của em."}, {"Đêm thứ ba ở viện, ông ngủ không yên.", "Đêm thứ ba ở viện, ông ngủ không yên."}, {"Mai trực đêm với em hôm qua.", "Mai trực đêm với em hôm qua."}, {"Mai em trực đêm.", "Ngày mai em trực đêm."}, {"Đêm thứ hai bà ngủ ngon.", "Đêm thứ Hai bà ngủ ngon."}, {"Ông nặng sáu mười hai cân.", "Ông nặng 62 kg."}, {"Bà uống nửa viên thuốc ngủ lúc chín giờ tối.", "Bà uống nửa viên thuốc ngủ lúc 9 giờ tối."}, {"Ông đi vệ sinh lúc một giờ đêm.", "Ông đi vệ sinh lúc 1 giờ đêm."},
                 {"Hai mười một tháng mười có lịch khám.", "21 tháng mười có lịch khám."}, {"Ngày mười năm tháng một có họp.", "Ngày 15 tháng 1 có họp."},
                 {"Đợi năm mười phút nhé.", "Đợi 5-10 phút nhé."}, {"Tôi làm ở đây mười năm rồi.", "Tôi làm ở đây mười năm rồi."}, {"Bác ấy bị bệnh mười năm trước.", "Bác ấy bị bệnh mười năm trước."},
                 {"Thứ ba mười giờ có lịch khám.", "Thứ Ba mười giờ có lịch khám."}, {"Tháng hai mười ngày tôi nghỉ.", "Tháng 2 mười ngày tôi nghỉ."}, {"Ba mười giờ về.", "Ba mười giờ về."},
@@ -1383,10 +1383,48 @@ public class FixedExpressionsTest {
 
     /** 十分ずつ in Vietnamese ("evenly", "bit by bit"); 十分間に合う is not ten minutes (KanjiNumber) */
     // spoken reports of the one in care (2026-12-29): 〜ちゃって, ムセ, 振戦, ご飯のとき, うんち 3日, 酸素 2リットル流してます, 二、三回, サチュ, 上が九十切って, 錠ずつ, もう一か月
+    // own sentences run on Kaggle (2026-12-29): meal amounts read as "I ate", 薬をつぶさないで, 八時十分前 in kanji for Vietnamese; 水1200 read as Wednesday
+    private static void ownBatch1229() {
+        for (String[] p : new String[][]{
+                {"おかゆ、八割食べました。", "利用者さんがおかゆ、八割食べました。"},
+                {"昼ごはんは三分の一くらい残しました。", "利用者さんが昼ごはんは三分の一くらい残しました。"},
+                {"朝ごはんを半分残しました。", "利用者さんが朝ごはんを半分残しました。"},
+                {"お茶は一口も飲みませんでした。", "利用者さんがお茶は一口も飲みませんでした。"},
+                {"私はお昼は全部食べました。"},
+                {"山田さんは朝ごはんを半分残しました。"},
+                {"お茶は少し熱いです。"},
+                {"薬をつぶさないでください。", "薬を細かくつぶさないでください。"},
+                {"八時十分前に起こしてください。", "7時50分に起こしてください。"},
+                {"九時十三分前です。"},
+                {"朝8昼5夕10水1200", "朝8昼5夕10水分1200"},
+                {"食事は朝8昼5夕10、水1200でした。", "食事は朝8昼5夕10、水分1200でした。"},
+                {"月2水3で通所です。"},
+                {"水1200、尿900。"},
+                {"昼ごはんを全部食べました、おいしかったです。"}, {"お昼は全部食べて、お腹いっぱいです。"}})
+            eq(JaNumberPhrases.forNepali(p[0]), p[p.length - 1], "own 12-29, Nepali " + p[0]);
+        for (String[] p : new String[][]{
+                {"おかゆ、八割食べました。", "利用者さんがおかゆ、八割食べました。"},
+                {"昼ごはんは三分の一くらい残しました。", "利用者さんが昼ごはんは三分の一くらい残しました。"},
+                {"朝ごはんを半分残しました。", "利用者さんが朝ごはんを半分残しました。"},
+                {"お茶は一口も飲みませんでした。", "利用者さんがお茶は一口も飲みませんでした。"},
+                {"私はお昼は全部食べました。"},
+                {"山田さんは朝ごはんを半分残しました。"},
+                {"お茶は少し熱いです。"},
+                {"薬をつぶさないでください。", "薬を細かくつぶさないでください。"},
+                {"八時十分前に起こしてください。", "7時50分に起こしてください。"},
+                {"九時十三分前です。"},
+                {"朝8昼5夕10水1200", "朝8昼5夕10水分1200"},
+                {"食事は朝8昼5夕10、水1200でした。", "食事は朝8昼5夕10、水分1200でした。"},
+                {"月2水3で通所です。"},
+                {"水1200、尿900。"},
+                {"昼ごはんを全部食べました、おいしかったです。"}, {"お昼は全部食べて、お腹いっぱいです。"}})
+            eq(JaNumberPhrases.forVietnamese(p[0]), p[p.length - 1], "own 12-29, Vietnamese " + p[0]);
+    }
+
     private static void spokenReports() {
         for (String[] p : new String[][]{
                 {"夜中に何回も起きちゃってました。", "夜中に何回も起きていました。"},
-                {"お昼、半分くらい残しちゃいました。", "お昼、半分くらい残してしまいました。"},
+                {"お昼、半分くらい残しちゃいました。", "利用者さんがお昼、半分くらい残してしまいました。"},
                 {"吐いちゃって、茶色っぽいのが混じってました。", "吐いてしまって、茶色っぽいのが混じってました。"},
                 {"お薬飲むの嫌がっちゃって、飲んでくれませんでした。", "お薬飲むの嫌がってしまって、飲んでくれませんでした。"},
                 {"薬を飲んじゃってたので、様子を見ています。", "薬を飲んでいたので、様子を見ています。"},
@@ -1420,7 +1458,7 @@ public class FixedExpressionsTest {
             eq(JaNumberPhrases.forNepali(p[0]), p[p.length - 1], "spoken report, Nepali " + p[0]);
         for (String[] p : new String[][]{
                 {"夜中に何回も起きちゃってました。", "夜中に何回も起きていました。"},
-                {"お昼、半分くらい残しちゃいました。", "お昼、半分くらい残してしまいました。"},
+                {"お昼、半分くらい残しちゃいました。", "利用者さんがお昼、半分くらい残してしまいました。"},
                 {"吐いちゃって、茶色っぽいのが混じってました。", "吐いてしまって、茶色っぽいのが混じってました。"},
                 {"お薬飲むの嫌がっちゃって、飲んでくれませんでした。", "お薬飲むの嫌がってしまって、飲んでくれませんでした。"},
                 {"薬を飲んじゃってたので、様子を見ています。", "薬を飲んでいたので、様子を見ています。"},
@@ -1765,6 +1803,7 @@ public class FixedExpressionsTest {
         nepaliRound4();
         juppun();
         spokenReports();
+        ownBatch1229();
         notButDo();
         // a reading told with the time of the day was read as the hour, 119 said one by one as a quarter past nine
         for (String[] p : new String[][]{
@@ -2238,6 +2277,7 @@ public class FixedExpressionsTest {
             {"ja", "vi", "歯みがきを嫌がって、口を開けてくれません。", "嫌がって=không chịu"},
             {"vi", "ja", "Em đã gọi xe cấp cứu rồi, chị đến giúp em với.", "chị đến giúp em với=手伝いに来てください"}, {"vi", "ja", "Hôm qua chị đến giúp em dọn phòng.", ""},
             {"vi", "ja", "Ông không nhớ mình đã tắm rồi, cứ đòi tắm lại.", "đòi tắm lại=また入浴したがる"}, {"ja", "vi", "娘さんが来たら、洗濯物を持って帰ってもらってください。", "娘さん=con gái bác"},
+            {"vi", "ja", "Chưa ạ.", "Chưa ạ=まだです"}, {"vi", "ja", "Đêm thứ năm sau mổ, bà bị sốt nhẹ.", "Đêm thứ năm=5日目の夜"}, {"vi", "ja", "Bà nằm giường số năm.", "giường số năm=5番"}, {"vi", "ja", "Mai bị cảm nên hôm nay nghỉ làm.", "Mai=マイさん"}, {"vi", "ja", "Đến ngày thứ tư sau mổ, bà ăn được cơm.", "ngày thứ tư=4日目"}, {"vi", "ja", "Ngày thứ sáu tuần sau bà đi khám.", "thứ sáu tuần sau=来週の金曜日"}, {"vi", "ja", "Tháng thứ bảy em làm ở đây.", "Tháng thứ bảy=7か月目"}, {"vi", "ja", "Lấy hộp ở hàng thứ ba từ trên xuống.", ""}, {"vi", "ja", "Ông ngồi hàng thứ bảy.", "hàng thứ bảy=7列目"}, {"vi", "ja", "Đây là ngày thứ ba ở viện dưỡng lão.", ""}, {"ja", "vi", "左の膝が痛いです。", "膝=đầu gối"}, {"ja", "vi", "酸素は外さないでください。", "酸素=ống thở oxy"}, {"ja", "vi", "今日は酸素を外してもいいです。", "酸素を外=tháo ống thở oxy"}, {"vi", "ja", "Bà chưa ăn ạ.", ""}, {"ja", "vi", "柵を外そうとします。", "柵=thanh chắn giường"}, {"ja", "vi", "ベッドの柵を外そうとします。", "ベッドの柵=thanh chắn giường"},
             {"vi", "ja", "Ông cứ đòi về nhà suốt cả đêm.", "đòi về nhà=家に帰りたがる"}, {"vi", "ja", "Ông đòi đi ra ngoài.", "đòi đi ra ngoài=外に出たがる"}, {"vi", "ja", "Em không phải là người cho bà uống thuốc.", "Em=私"},
             {"vi", "ja", "Em không phải lo đâu.", ""}, {"vi", "ja", "Anh giúp em đỡ ông dậy được không?", "đỡ ông dậy=おじいさんを起こす"}, {"vi", "ja", "Chị đỡ bà dậy giúp em nhé.", "đỡ bà dậy=おばあさんを起こす"},
             {"ja", "ne", "", ""},
@@ -2399,7 +2439,10 @@ public class FixedExpressionsTest {
             {"酸素は二リットルで流しています。", "酸素の流量は毎分二リットルです。"}, {"酸素を3リットルにしてください。", "酸素の流量は毎分3リットルにしてください。"}, {"酸素は毎分二リットルです。", "酸素は毎分二リットルです。"},
             {"今日はお風呂に入らず、体を拭くだけにしました。", "利用者さんが今日はお風呂に入らず、体を拭くだけにしました。"}, {"お昼の体操には参加しませんでした。", "利用者さんがお昼の体操には参加しませんでした。"},
             {"歯みがきのあと、うがいはできませんでした。", "歯みがきのあと、利用者さんがうがいはできませんでした。"}, {"先生から、来週まで入浴は控えるように言われました。", "先生から、利用者さんが来週まで入浴は控えるように言われました。"},
-            {"息が苦しいと言ったら、すぐに私を呼んでください。", "利用者さんが息が苦しいと言ったら、すぐに私を呼んでください。"}, {"胸が痛いと言えば、看護師を呼んでください。", "利用者さんが胸が痛いと言えば、看護師を呼んでください。"}, {"私が息が苦しいと言ったら、どうしますか。", "私が息が苦しいと言ったら、どうしますか。"},
+            {"息が苦しいと言ったら、すぐに私を呼んでください。", "利用者さんが息が苦しいと言ったら、すぐに私を呼んでください。"}, {"胸が痛いと言えば、看護師を呼んでください。", "利用者さんが胸が痛いと言えば、看護師を呼んでください。"}, {"私が息が苦しいと言ったら、どうしますか。", "私が息が苦しいと言ったら、どうしますか。"}, {"田中さんが、苦しいと言ったら、呼んでください。", "田中さんが、苦しいと言ったら、呼んでください。"}, {"朝の薬は飲みましたか。", "朝の薬は飲みましたか。"}, {"夜の薬は飲んだの？", "夜の薬は飲んだの？"},
+            {"柵を外そうとするので、目を離さないでください。", "利用者さんが柵を外そうとするので、目を離さないでください。"}, {"自分でスプーンを持てるので、全部は手伝わないでください。", "利用者さんが自分でスプーンを持てるので、全部は手伝わないでください。"},
+            {"玄関から外に出ようとするので、気をつけてください。", "利用者さんが玄関から外に出ようとするので、気をつけてください。"}, {"入れ歯を外したまま寝てしまったので、明日の朝つけてください。", "利用者さんが入れ歯を外したまま寝てしまったので、明日の朝つけてください。"}, {"私は外に出ようとしたら、雨が降ってきました。", "私は外に出ようとしたら、雨が降ってきました。"},
+            {"寒いと言うので、エアコンを一度上げました。", "寒いと言うので、エアコンの温度を1度上げました。"}, {"エアコンを一度つけました。", "エアコンを一度つけました。"},
             {"寝る前の薬は、もう飲みました。", "利用者さんが寝る前の薬は、もう飲みました。"}, {"私は朝の薬はもう飲みました。", "私は朝の薬はもう飲みました。"},
             {"財布を盗まれたと言っていますが、引き出しの中にありました。", "利用者さんが財布を盗まれたと言っていますが、引き出しの中にありました。"}, {"私は体操には参加しませんでした。", "私は体操には参加しませんでした。"}})
             eq(JaRequests.forVietnamese(p[0]), p[1], "allowed " + p[0]);
@@ -2725,6 +2768,12 @@ public class FixedExpressionsTest {
         eq(SourceWords.ne("अहिले हजुरआमाको चश्मा नफुकाल्नुहोस्।"), "अहिलेलाई हजुरआमाको चश्मा नफुकाल्नुहोस्।", "not now: do not take off");
         eq(SourceWords.ne("अहिले उहाँको बेडको बार तल नझार्नुहोस्।"), "अहिलेलाई उहाँको बेडको बार तल नझार्नुहोस्।", "not now: do not lower");
         eq(SourceWords.ne("अहिले नुहाउनुहोस्।"), "अहिले नुहाउनुहोस्।", "bathe now: no negation");
+        eq(SourceWords.ne("हजुरआमाको पानी नदिनुहोस्।"), "हजुरआमालाई पानी नदिनुहोस्।", "do not give grandmother water");
+        eq(SourceWords.ne("अहिले बिरामीको खाना नदिनुहोस्।"), "अहिलेलाई बिरामीलाई खाना नदिनुहोस्।", "not now: do not give the patient food");
+        eq(SourceWords.ne("बिरामीको औषधि अरूलाई नदिनुहोस्।"), "बिरामीको औषधि अरूलाई नदिनुहोस्।", "the patient's medicine to others");
+        eq(SourceWords.ne("बिरामीको पानी दिनुहोस्।"), "बिरामीको पानी दिनुहोस्।", "give: not touched");
+        eq(SourceWords.ne("आमाको दूध नदिनुहोस्।"), "आमाको दूध नदिनुहोस्।", "breast milk");
+        eq(SourceWords.ne("तपाईंको पानी नदिनुहोस्।"), "तपाईंको पानी नदिनुहोस्।", "the listener's");
         eq(SourceWords.ne("अहिले चश्मा फुकाल्नुहोस्।"), "अहिले चश्मा फुकाल्नुहोस्।", "take off now");
         eq(SourceWords.ne("उहाँ अहिले सुत्नुभयो, नउठाउनुहोस्।"), "उहाँ अहिले सुत्नुभयो, नउठाउनुहोस्।", "अहिले not at the head");
         for (String[] p : new String[][]{

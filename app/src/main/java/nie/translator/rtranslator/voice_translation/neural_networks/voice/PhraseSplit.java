@@ -52,42 +52,11 @@ public final class PhraseSplit {
      *  With no voiced read at all, up to this many speech reads (~1 s) are not recognised either */
     static final int UNVOICED_ZERO_MAX_SPEECH_READS = 8;   //magi.246: not used (kept for the record)
 
-    /** magi.271 (device 12-12 06:43-06:51): Parakeet wrote nothing 17 times and Whisper ran each time; the 9 parts with at
-     *  most 2 voiced reads and a max voicing under 0.70 all came out as noise ((笑) (パンッ) (音) (ドアを開ける音) ん~),
-     *  while the 「はい」 Whisper did recognise had max voicing 0.77-0.78. Such a part is not given to Whisper. */
-    static final int WHISPER_SKIP_MAX_VOICED_READS = 2;
-    static final double WHISPER_SKIP_MAX_VOICING = 0.70;
-
-    /** magi.271: after Parakeet wrote nothing, this part (its recorder counts; voicedReads < 0: unknown) is noise */
-    public static boolean skipWhisperAfterEmpty(int voicedReads, double maxVoicing) {
-        return voicedReads >= 0 && voicedReads <= WHISPER_SKIP_MAX_VOICED_READS && maxVoicing < WHISPER_SKIP_MAX_VOICING;
-    }
-
-    /** magi.398: a part with at most this many speech reads (~120 ms each) that Parakeet left empty is not speech */
-    static final int WHISPER_SKIP_MAX_SPEECH_READS = 1;
-
-    /**
-     * magi.398 (device 12-19 06:57:37, manual): a part cut 1535 ms after its only speech read (speech reads 1, voiced 1,
-     * max voicing 0.74, just over WHISPER_SKIP_MAX_VOICING) came out of Parakeet empty, went to Whisper and was made up
-     * into 「アイリーとラスト」 (dropped, but after 0.75 s and a 3 s wait). One read of speech is no word Parakeet missed.
-     * speechReads -1: unknown (as before).
-     */
     /** magi.399: a two-language part Parakeet left empty with at most this many speech reads (~120 ms each) */
     static final int DUAL_EMPTY_MAX_SPEECH_READS = 7;
-    /** magi.399: Parakeet heard first in a two-language part wrote nothing and the part is short: Whisper is not run (-1: unknown, run) */
+    /** magi.399: Parakeet heard first in a two-language part wrote nothing and the part is short: nothing said (-1: unknown, no) */
     public static boolean emptyShortInDual(int speechReads) {
         return speechReads >= 0 && speechReads <= DUAL_EMPTY_MAX_SPEECH_READS;
-    }
-
-    /** Parakeet's Japanese at least this sure is kept when Whisper took the part for silence (desk, 36 pieces of FLEURS
-     *  Japanese in noise: the two at -0.45 and -0.46 and the two below -0.6 were wrong, those above mostly right) */
-    static final double KEEP_WITHOUT_WHISPER = -0.4;
-    /** fewer letters are often a noise written as a word */
-    static final int KEEP_WITHOUT_WHISPER_LETTERS = 6;
-    /** Whisper dropped both rows of a two-language part: whether Parakeet's text, not sure enough to skip Whisper, stands */
-    public static boolean keepWhenWhisperHeardNothing(String text, double score) {
-        return text != null && score >= KEEP_WITHOUT_WHISPER && !isNoise(text, score)
-                && text.codePoints().filter(Character::isLetterOrDigit).count() >= KEEP_WITHOUT_WHISPER_LETTERS;
     }
 
     /** a Japanese and Nepali part with at most this many speech reads (~120 ms each): one or two words */
@@ -119,10 +88,6 @@ public final class PhraseSplit {
     static final int KNOWN_START_MS = 3_000;
     static final long KNOWN_START_FROM_MS = 5_000;
 
-    public static boolean skipWhisperAfterEmpty(int voicedReads, double maxVoicing, int speechReads) {
-        return skipWhisperAfterEmpty(voicedReads, maxVoicing) || (speechReads >= 0 && speechReads <= WHISPER_SKIP_MAX_SPEECH_READS);
-    }
-
     /** magi.271: the recorder's voicing counts of the last parts it handed on, by identity (read by the recognizer) */
     private static final java.util.ArrayDeque<Object[]> partVoicing = new java.util.ArrayDeque<>();
 
@@ -145,6 +110,12 @@ public final class PhraseSplit {
     /** magi.307: an automatic-mode part the recorder heard no voiced read in (-1 voiced: unknown, false) */
     public static synchronized boolean automaticWithoutVoice(float[] data) {
         for (Object[] a : partVoicing) if (a[0] == data) return (Boolean) a[4] && (Integer) a[1] == 0;
+        return false;
+    }
+
+    /** a part the automatic mode recorded (not known: false) */
+    static synchronized boolean automatic(float[] data) {
+        for (Object[] a : partVoicing) if (a[0] == data) return (Boolean) a[4];
         return false;
     }
 
@@ -504,29 +475,24 @@ public final class PhraseSplit {
     /** conversation mode with speculateAsr and endAtSentence: quiet after speech before the part so far is heard ahead */
     static final int HEAR_AHEAD_QUIET_MILLIS = 300;
 
-    /** a read this many times the room's level (NoiseGate background) may be the end of a word the detector does not
-     *  take for speech: desk test of the voice-level thread 12-28 (public voices, 80 sentences), the voice goes on more
-     *  than 0.3 s after the last read judged speech in 23% of the sentences at 66 dB and 1 m, 46 to 52% at 2 to 4 m,
-     *  77% at 54 dB (です / ます end in a whispered す) */
-    public static final double TAIL_LOUD_RATIO = 1.3;
-
     /**
      * Conversation mode (a language button), settings speculateAsr and endAtSentence both on: whether the part so far
      * is heard now, ahead of its cut. Device magi.581 12-28 19:28 (12 utterances): the cut came 1.0 to 1.6 s after the
      * last word, the longest wait between the end of speech and the translation; heard ahead, a part that is a whole
-     * sentence is cut at once ({@link #cutAtSentence}) and its text is used. {@code lastLoud}: the last read over the
-     * room's level ({@link #TAIL_LOUD_RATIO}); once per quiet ({@code heardFor}: the later of the two it was heard for).
+     * sentence is cut at once ({@link #cutAtSentence}) and its text is used. Once per quiet ({@code heardFor}).
+     * The quiet counts from the last read the detector took for speech only: counting reads over 1.3 x the room's
+     * level too (magi.593 to 613) lost no fewer characters at the end of quiet and far voices (desk test of the
+     * voice-level thread 12-29 with the app's detector, 80 + 80 public sentences: 0.8 to 2.1% without, 0.6 to 1.8%
+     * with) and held every cut back for 1.9 s when something made a noise right after the speech
      */
-    public static boolean hearAhead(long now, long lastSpeech, long lastCut, long lastLoud, long heardFor) {
-        long quietSince = Math.max(lastSpeech, lastLoud);
-        return lastSpeech != 0 && saidSinceCut(lastSpeech, lastCut) && heardFor != quietSince
-                && now - quietSince >= HEAR_AHEAD_QUIET_MILLIS && now - lastSpeech <= END_PAUSE_MILLIS;
+    public static boolean hearAhead(long now, long lastSpeech, long lastCut, long heardFor) {
+        return lastSpeech != 0 && saidSinceCut(lastSpeech, lastCut) && heardFor != lastSpeech
+                && now - lastSpeech >= HEAR_AHEAD_QUIET_MILLIS && now - lastSpeech <= END_PAUSE_MILLIS;
     }
 
-    /** the part heard ahead at {@code aheadAt} (0: none) is a whole sentence ({@code sentenceFor}) and neither speech
-     *  nor a read over the room's level came since */
-    public static boolean cutAtSentence(long aheadAt, long sentenceFor, long lastSpeech, long lastLoud) {
-        return aheadAt != 0 && sentenceFor == aheadAt && lastSpeech <= aheadAt && lastLoud <= aheadAt;
+    /** the part heard ahead at {@code aheadAt} (0: none) is a whole sentence ({@code sentenceFor}) and no speech came since */
+    public static boolean cutAtSentence(long aheadAt, long sentenceFor, long lastSpeech) {
+        return aheadAt != 0 && sentenceFor == aheadAt && lastSpeech <= aheadAt;
     }
 
     /** counts of the parts heard ahead in conversation mode, for the log (numbers only) */
@@ -586,28 +552,5 @@ public final class PhraseSplit {
             if (e < bestEnergy) { bestEnergy = e; best = s; }   //the earliest of equal windows
         }
         return best < 0 ? part.length : best + win / 2;
-    }
-
-    /** magi.211: parts up to this long are judged by dualNoise */
-    static final int DUAL_NOISE_MAX_MILLIS = 2500;
-    /** magi.211 (device magi.172 08:35-08:45, ja+ne): speech scored -0.13 (申し上げます) to -1.12 (シランになるかも),
-     *  the TV and chatter -1.3 to -2.2 in both rows ((笑), [(und)], ん): below this in both rows a short part is noise.
-     *  Real Nepali 2 s pieces (FLEURS, desk check) never had both rows below it (Nepali row -1.12 at worst) */
-    static final double DUAL_NOISE_MAX_SCORE = -1.2;
-
-    /** magi.211: a short part both languages read unsure: nothing said to the app (not recognised again, not translated) */
-    public static boolean dualNoise(int samples, int sampleRate, double score1, double score2) {
-        return sampleRate > 0 && (long) samples * 1000 <= (long) DUAL_NOISE_MAX_MILLIS * sampleRate
-                && score1 < DUAL_NOISE_MAX_SCORE && score2 < DUAL_NOISE_MAX_SCORE;
-    }
-
-    /** magi.211 (same log): every Nepali row sent to the Nepali model scored -0.93 to -1.75 and came back meaningless
-     *  (4-17 s each, then translated). Desk check on real Nepali (FLEURS ne, 15 clips, whisper-small forced to ne): whole
-     *  clips -0.41 to -0.94, 2 s pieces -0.36 to -1.12; -0.9 would have dropped 3 of the 2 s pieces. Below -1.2 the base
-     *  model's "Nepali" is noise (15 of the 18 rows sent again in the log), not a speaker */
-    static final double NE_RETRANSCRIBE_MIN_SCORE = -1.2;
-
-    public static boolean neTooUnsure(double neScore) {
-        return neScore < NE_RETRANSCRIBE_MIN_SCORE;
     }
 }

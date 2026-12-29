@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * Setting "geminiJaAsr" (off by default): a Japanese-only part is recognised by on-device Gemini Nano speech
  * recognition (ML Kit GenAI, AICore, ja-JP advanced mode; the basic mode when advanced is not offered) instead of
- * Whisper. Whisper stays loaded and recognises the part when Gemini is not ready, fails, times out or hears nothing.
+ * Whisper. The app's own model recognises the part when Gemini is not ready, fails, times out or hears nothing.
  * The recorded part (16 kHz float PCM) is written through a pipe as PCM16 in one ONE_SHOT session, started as soon as
  * the part is recorded (Recognizer.recognize), so it runs on the TPU while Whisper is still busy on the CPU.
  * Log tag "gemini_asr": state, time, sessions and the text through PrivacyLog.
@@ -136,7 +136,7 @@ object GeminiJaAsr {
                     c.close()
                 }
                 l.unusableUntil = System.currentTimeMillis() + RETRY_MS
-                Log.w(tag, "no ${l.locale.toLanguageTag()} Gemini speech recognition on this device: Whisper is used")
+                Log.w(tag, "no ${l.locale.toLanguageTag()} Gemini speech recognition on this device: the app's own model is used")
             } finally {
                 l.preparing.set(false)
             }
@@ -167,9 +167,9 @@ object GeminiJaAsr {
         if (AiCoreGate.blocked("gemini_asr") != null) return null   //magi.229: power save mode or the limit pause
         //BUG-23: the rest after failures in a row holds for the comparison (AbCompare) too, which does not ask enabled()
         if (resting(l)) { Log.i(TAG, "skipped: ${l.code} resting after failures"); return null }
-        if (l.rec == null) { Log.i(TAG, "skipped: ${l.code} not ready, Whisper used"); prepare(l.code); return null }
+        if (l.rec == null) { Log.i(TAG, "skipped: ${l.code} not ready, the app's own model is used"); prepare(l.code); return null }
         //magi.178: AICore blocks background use (as for Nano in magi.175): Whisper at once instead of after the error
-        if (!nie.translator.rtranslator.tools.AppForeground.isForeground()) { Log.i(TAG, "skipped: app in the background, Whisper used"); return null }
+        if (!nie.translator.rtranslator.tools.AppForeground.isForeground()) { Log.i(TAG, "skipped: app in the background, the app's own model is used"); return null }
         val queued = System.currentTimeMillis()
         if (optional) AiCoreGate.optionalAsrQueued() else AiCoreGate.asrQueued()
         //magi.179: done() runs once whatever happens (finished, failed, or cancelled before it started). The finally
@@ -317,7 +317,7 @@ object GeminiJaAsr {
             }
         } else if (realFailure && ++l.failStreak >= 2) {
             l.unusableUntil = System.currentTimeMillis() + 60_000L
-            Log.w(TAG, "${l.code}: ${l.failStreak} failures in a row (last: $verdict): Whisper alone for 60 s")
+            Log.w(TAG, "${l.code}: ${l.failStreak} failures in a row (last: $verdict): the app's own model alone for 60 s")
         }
         Log.i(TAG, "$verdict in $ms ms after ${t0 - queued} ms in line (${l.code} ${l.mode}, audio $audioMs ms${if (prep) ", prepared" else ""}): " + PrivacyLog.text(out))
         Log.i("metrics", "asr engine=gemini lang=${l.code} audio_ms=$audioMs ms=$ms wait_ms=${t0 - queued} rtf=${if (audioMs == 0L) 0.0 else Math.round(ms * 100.0 / audioMs) / 100.0} verdict=${verdict.substringBefore(' ')}")
