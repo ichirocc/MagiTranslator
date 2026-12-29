@@ -19,6 +19,14 @@ public class CtcCheckTest {
         eq(null, CtcCheck.tailToAdd("はい、わかりました。", ""), "nothing after the transducer");
         eq(null, CtcCheck.tailToAdd("今日は寒いですね。", "寒いですね"), "already at the end");
         eq("お茶です", CtcCheck.tailToAdd("", "お茶です"), "transducer wrote nothing: the CTC text");
+        // ctcEndTrim: a last clause only the transducer wrote
+        eq("山田さん、鈴木さん。", CtcCheck.withoutUnheardEnd("山田さん、鈴木さん、小川です。", "山田さん鈴木さ。"), "a clause the CTC head has no letter of is taken off");
+        eq("山田さん、鈴木さん、小川です。", CtcCheck.withoutUnheardEnd("山田さん、鈴木さん、小川です。", "山田さん鈴木さん小川です"), "both heads wrote it: kept");
+        eq("山田さん、鈴木さん、小川です。", CtcCheck.withoutUnheardEnd("山田さん、鈴木さん、小川です。", "山田さん鈴木さん大きな声で"), "the CTC head heard other words there: kept");
+        eq("はい、そうです、ね。", CtcCheck.withoutUnheardEnd("はい、そうです、ね。", "はいそうです"), "a short ending is not made-up words: kept");
+        eq("今日は寒いですね。", CtcCheck.withoutUnheardEnd("今日は寒いですね。", "今日は"), "one clause only: kept");
+        eq("山田さん、鈴木さん、小川です。", CtcCheck.withoutUnheardEnd("山田さん、鈴木さん、小川です。", "あ"), "a broken CTC text decides nothing");
+        eq("山田さん、鈴木さん、小川です。", CtcCheck.withoutUnheardEnd("山田さん、鈴木さん、小川です。", ""), "no CTC text: kept");
         // numbers
         eq(java.util.Arrays.asList("15"), CtcCheck.numbers("一箱十五本です"), "kanji numeral read");
         eq(java.util.Arrays.asList("15"), CtcCheck.numbers("一箱１５本です"), "full-width digits");

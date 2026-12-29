@@ -527,6 +527,8 @@
     <string name="heard_needs_review">⚠ 聞き違いかもしれません。もう一度聞いてください</string>
     <string name="preference_title_ctc_one_char_tail">CTC 確認で語尾1文字も足す（試）</string>
     <string name="preference_description_ctc_one_char_tail">文末の よ・ね・た・す・か・な・の を CTC だけが聞き取ったとき、その1文字を足します</string>
+    <string name="preference_title_ctc_end_trim">CTC 確認で言っていない末尾を切る（試）</string>
+    <string name="preference_description_ctc_end_trim">聞き取りが疑わしい文で、最後の区切りの後ろを CTC が1文字も聞いていないとき、その部分を切ります</string>
     <string name="preference_title_cap_part_join">長さの上限で切れた文をつなぐ（試）</string>
     <string name="preference_description_cap_part_join">長さの上限で切れた日本語の区切りは、前の文を先に訳し、最後の文は次の区切りとつなげて訳します</string>
     <string name="preference_title_cap_whole_now">上限で切れても言い切った文はすぐ訳す（試）</string>
