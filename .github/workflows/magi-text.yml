@@ -7,6 +7,10 @@ on:
   pull_request:
     paths: ['magi-text/**', 'app/src/main/java/nie/translator/rtranslator/jane/**', 'app/src/main/resources/jane/**', '.github/workflows/magi-text.yml']
   workflow_dispatch:
+# a newer push to the same pull request stops the older check; main is checked every time
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
     runs-on: ubuntu-latest
