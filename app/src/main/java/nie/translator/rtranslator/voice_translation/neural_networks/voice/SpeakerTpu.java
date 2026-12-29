@@ -1,6 +1,7 @@
 package nie.translator.rtranslator.voice_translation.neural_networks.voice;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.Build;
 import android.os.SystemClock;
 import android.util.Log;
@@ -27,6 +28,8 @@ import nie.translator.rtranslator.downloader.ParallelDownload;
 public final class SpeakerTpu {
     private static final String TAG = "speaker_tpu";
     public static final String KEY = "speakerTpu";
+    /** set while the model is being opened: found set at the next start, the opening ended the app, and the switch goes off */
+    static final String KEY_OPENING = "speakerTpuOpening";
     /** the name in ModelSources and in SpeakerSplit's folder */
     public static final String FILE = "Speaker_campplus_tpu_g5.tflite";
     public static final int MB = 18;
@@ -75,6 +78,14 @@ public final class SpeakerTpu {
     /** opens the model the first time; false: the CPU is used */
     static boolean ready(Context c) {
         if (model != null) return true;
+        SharedPreferences sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(c);
+        if (sp.getBoolean(KEY_OPENING, false)) {
+            Log.w(TAG, "the app ended while the TPU model was being opened: the switch is set back to off");
+            sp.edit().putBoolean(KEY, false).putBoolean(KEY_OPENING, false).commit();
+            trust.refuse();
+            return false;
+        }
+        sp.edit().putBoolean(KEY_OPENING, true).commit();
         long t0 = SystemClock.elapsedRealtime();
         try {
             env = Environment.create(Collections.singletonMap(Environment.Option.DispatchLibraryDir, c.getApplicationInfo().nativeLibraryDir));
@@ -91,6 +102,8 @@ public final class SpeakerTpu {
             trust.refuse();
             close();
             return false;
+        } finally {
+            sp.edit().putBoolean(KEY_OPENING, false).commit();
         }
     }
 

@@ -154,7 +154,8 @@ public final class JaCareAsrFix {
         StringBuilder fired = new StringBuilder();
         String out = text;
         for (int i = 0; i < CTX.length; i++) {
-            if (!CTX[i][0].matcher(out).find() && (recent == null || !CTX[i][0].matcher(recent).find())) continue;
+            String seen = recent == null || recent.isEmpty() ? out : recent + "\n" + out;
+            if (!CTX[i][0].matcher(seen).find()) continue;
             String next = CTX[i][1].matcher(out).replaceAll(CTX_TO[i]);
             if (!next.equals(out)) fired.append(fired.length() == 0 ? "" : ",").append(CTX_LINES[i]);
             out = next;
@@ -176,7 +177,10 @@ public final class JaCareAsrFix {
     private static String fixWithContextJava(String text, String recent) {
         String out = text;
         for (int i = 0; i < CTX.length; i++) {
-            if (!CTX[i][0].matcher(out).find() && (recent == null || !CTX[i][0].matcher(recent).find())) continue;
+            //12-29: one string, so a row's "not when" part sees the earlier texts and this one together
+            //(施設で介護しています / うちの犬は老犬です stays 老犬)
+            String seen = recent == null || recent.isEmpty() ? out : recent + "\n" + out;
+            if (!CTX[i][0].matcher(seen).find()) continue;
             out = CTX[i][1].matcher(out).replaceAll(CTX_TO[i]);
         }
         return out;

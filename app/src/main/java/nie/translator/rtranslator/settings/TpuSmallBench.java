@@ -84,6 +84,9 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
     /** the model being measured has stored inputs with the output a CPU gave for them (manifest "expect"), or null */
     @Nullable
     private JSONArray expect;
+    /** of the model being measured, for TpuVerdict */
+    private int same, clips;
+    private long runMs, openMs, reopenMs;
     private final int title;
 
     private TpuSmallBench(Fragment fragment, String base, int title) {
@@ -109,6 +112,23 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
             android.widget.Toast.makeText(c, R.string.gpu_bench_deleted, android.widget.Toast.LENGTH_SHORT).show();
         });
         b.show();
+    }
+
+    /** the one row of the TPU measurements: which of them */
+    static void choose(Fragment fragment) {
+        Context c = fragment.requireContext();
+        String[] names = {c.getString(R.string.preference_title_tpu_encoder_bench), c.getString(R.string.preference_title_tpu_plamo_bench),
+                c.getString(R.string.preference_title_tpu_small_bench), c.getString(R.string.preference_title_tpu_ocr_bench)};
+        new AlertDialog.Builder(c)
+                .setTitle(R.string.preference_title_tpu_bench)
+                .setItems(names, (d, w) -> {
+                    if (w == 0) showEncoder(fragment);
+                    else if (w == 1) TpuPlamoBench.show(fragment);
+                    else if (w == 2) show(fragment);
+                    else showOcr(fragment);
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     static void showEncoder(Fragment fragment) {
@@ -253,6 +273,9 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
             return "一覧を取れませんでした: " + e.getMessage();
         }
         StringBuilder out = new StringBuilder();
+        File kept = new File(d, title == R.string.preference_title_tpu_encoder_bench ? "unfinished_hearing.txt" : title == R.string.preference_title_tpu_ocr_bench ? "unfinished_ocr.txt" : "unfinished_small.txt");
+        if (kept.isFile()) out.append("【前回は途中で終わりました。そこまでの結果】\n").append(new String(java.nio.file.Files.readAllBytes(kept.toPath()), StandardCharsets.UTF_8)).append("【ここから今回】\n");
+        int now = out.length();
         out.append(new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(new Date())).append("  ").append(CrashLog.version(global))
                 .append('\n').append(android.os.Build.MODEL).append("  ").append(android.os.Build.SOC_MODEL).append('\n')
                 .append("ファイル ").append(base.replaceAll(".*/download/|/$", "")).append('\n');
@@ -279,6 +302,8 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
                 if (e != null) { line(out, "  " + e); continue; }
                 try {
                     expect = m.optJSONArray("expect");
+                    same = clips = 0;
+                    runMs = openMs = reopenMs = -1;
                     one(out, env, m.getJSONArray("signatures"), tpu, cpu, name, checkInputs(out, d, m.optJSONObject("check")),
                             m.optJSONObject("check") == null ? 0.3f : (float) m.getJSONObject("check").optDouble("threshold", 0.3));
                 } catch (Throwable t) {   // one model failing must not hide the others
@@ -286,6 +311,7 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
                     line(out, "  失敗: " + t);
                 }
                 line(out, "  熱 " + heat());
+                keep(kept, out.substring(now));   // the next model may end the app, or the screen may be left
             }
         } finally {
             env.close();
@@ -293,7 +319,16 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
         if (stopped) return null;
         String result = out.toString();
         CrashLog.keepSpeedResult(global, result);
+        if (kept.exists() && !kept.delete()) Log.w(TAG, "not deleted: " + kept);
         return result;
+    }
+
+    private static void keep(File f, String text) {
+        try {
+            java.nio.file.Files.write(f.toPath(), text.getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            Log.w(TAG, "unfinished result not kept", e);
+        }
     }
 
     /** the same made-up input through the original file on the CPU and the compiled file on the TPU, every signature */
@@ -321,11 +356,13 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
         List<float[]> outs = new ArrayList<>();
         List<JSONObject> read = new ArrayList<>();
         say(name + " を TPU で測っています");
-        line(out, "  メモリ（TPU で開く前） " + GpuEncoderBench.memory());
+        long[] before = GpuEncoderBench.memoryMb(), after;
+        line(out, "  メモリ（TPU で開く前） " + GpuEncoderBench.memory(before));
         t0 = SystemClock.elapsedRealtime();
         CompiledModel tpu = CompiledModel.create(tpuFile.getAbsolutePath(), new CompiledModel.Options(Accelerator.NPU), env);
         try {
             long open = SystemClock.elapsedRealtime() - t0;
+            openMs = open;
             line(out, "  メモリ（TPU で開いた後） " + GpuEncoderBench.memory());
             boolean full = tpu.isNonCpuFullyAccelerated();
             for (int s = 0; s < sigs.length() && !stopped; s++) {
@@ -336,6 +373,7 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
                 StringBuilder near = new StringBuilder();
                 for (int o = 0; ref != null && o < got.length; o++) near.append(o == 0 ? "" : "、").append(near(ref[o], got[o]));
                 if (stopped) break;   // stopped inside the runs: too few of them to report
+                runMs = median(ms.subList(1, ms.size()));
                 line(out, "  TPU " + sig.getString("sig") + ": 開く " + open + " ms、TPU で全部 " + full + "、1 回 中央値 " + median(ms.subList(1, ms.size())) + " ms " + ms
                         + "（計算だけ " + tpu.getLastNativeInferenceDurationNanoseconds() / 1_000_000 + " ms）" + (ref == null ? shapes(sig) : "、CPU との近さ " + near));
             }
@@ -353,15 +391,19 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
                         checks.get(i).getName().replaceAll("\\..*", ""), na, nb, either == 0 ? 100.0 : 100.0 * both / either, near(a, b)));
             }
             expected(out, tpu, sigs.getJSONObject(0), outs, read);
-            line(out, "  メモリ（TPU で動かした後） " + GpuEncoderBench.memory());
+            after = GpuEncoderBench.memoryMb();
+            line(out, "  メモリ（TPU で動かした後） " + GpuEncoderBench.memory(after));
         } finally {
             tpu.close();
         }
         if (stopped) return;
         t0 = SystemClock.elapsedRealtime();
         CompiledModel.create(tpuFile.getAbsolutePath(), new CompiledModel.Options(Accelerator.NPU), env).close();
-        line(out, "  TPU で開き直す " + (SystemClock.elapsedRealtime() - t0) + " ms");
+        reopenMs = SystemClock.elapsedRealtime() - t0;
+        line(out, "  TPU で開き直す " + reopenMs + " ms");
         texts(out, outs, read);   // after the TPU model is closed: the decoder loads the Japanese model a second time
+        if (!stopped && tpuFile.getName().equals(ParakeetTpu.FILE))
+            line(out, "  " + TpuVerdict.hearing(same, clips, runMs, openMs, reopenMs, TpuVerdict.held(before, after), TpuVerdict.peak(before, after)));
     }
 
     /** a one-input, one-output model with its buffers kept between runs */
@@ -564,7 +606,11 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
         String[] texts = nie.translator.rtranslator.voice_translation.neural_networks.voice.ParakeetTrial.textsFromEncoded(
                 global, outs.toArray(new float[0][]), read.get(0).getInt("d"), frames);
         if (texts == null) { line(out, "  文字: 日本語の聞き取りモデルが入っていないので、文字までは出していません"); return; }
-        int same = 0;
+        if (!nie.translator.rtranslator.voice_translation.neural_networks.voice.ParakeetTrial.fitsTpu(global)) {
+            line(out, "  文字: 入っている日本語の聞き取りモデルが v5 ではないので、比べられません。モデルの管理で入れ直してから測ってください");
+            return;
+        }
+        clips = texts.length;
         for (int i = 0; i < texts.length; i++) {
             String want = read.get(i).getString("text");
             boolean eq = want.equals(texts[i]);

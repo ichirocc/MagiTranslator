@@ -254,107 +254,6 @@
                 android:orientation="horizontal"
                 android:screenReaderFocusable="true"
                 android:focusable="false">
-                <androidx.constraintlayout.widget.ConstraintLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="2"
-                    android:layout_marginStart="16dp"
-                    android:layout_marginEnd="8dp"
-                    android:layout_marginTop="24dp"
-                    android:layout_marginBottom="16dp"
-                    android:focusable="false">
-
-                    <TextView
-                        android:id="@+id/titleWhisperReducedRam"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="2"
-                        android:text="@string/title_whisper_ram_reduction"
-                        android:textColor="?attr/colorTextLevel2"
-                        android:textSize="18sp"
-                        android:textStyle="bold"
-                        android:focusable="false"
-                        android:labelFor="@id/switchWhisperReducedRam"
-                        app:layout_constraintBottom_toBottomOf="parent"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toTopOf="parent"
-                        app:layout_constraintVertical_bias="0.0" />
-
-                    <TextView
-                        android:id="@+id/descriptionWhisperReducedRam"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:layout_weight="2"
-                        android:text="@string/description_whisper_ram_reduction"
-                        android:focusable="false"
-                        app:layout_constraintBottom_toBottomOf="parent"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toBottomOf="@+id/titleWhisperReducedRam"
-                        app:layout_constraintVertical_bias="0.0" />
-                </androidx.constraintlayout.widget.ConstraintLayout>
-                <androidx.appcompat.widget.SwitchCompat
-                    android:id="@+id/switchWhisperReducedRam"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="0dp"
-                    android:layout_marginEnd="16dp"
-                    android:layout_marginTop="16dp"
-                    android:layout_marginBottom="16dp"/>
-            </LinearLayout>
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:text="@string/translation_enhancements"
-                android:fontFamily="sans-serif-medium"
-                android:textColor="?attr/colorAccent"
-                android:layout_marginStart="16dp"
-                android:accessibilityHeading="true"/>
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:screenReaderFocusable="true"
-                android:focusable="false">
-                <nie.translator.rtranslator.tools.gui.ResourceManagerView
-                    android:id="@+id/resourcePlamo"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="16dp"
-                    android:layout_marginEnd="16dp"
-                    android:focusable="false"
-                    app:modelDescription="@string/description_plamo"
-                    app:modelSize="547"
-                    app:modelTitle="@string/title_plamo"
-                    android:layout_weight="2"/>
-            </LinearLayout>
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:screenReaderFocusable="true"
-                android:focusable="false">
-                <nie.translator.rtranslator.tools.gui.ResourceManagerView
-                    android:id="@+id/resourceWhisperNe"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="16dp"
-                    android:layout_marginEnd="16dp"
-                    android:focusable="false"
-                    app:modelDescription="@string/description_whisper_ne"
-                    app:modelSize="199"
-                    app:modelTitle="@string/title_whisper_ne"
-                    android:layout_weight="2"/>
-            </LinearLayout>
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:screenReaderFocusable="true"
-                android:focusable="false">
                 <nie.translator.rtranslator.tools.gui.ResourceManagerView
                     android:id="@+id/resourceParakeetNe"
                     android:layout_width="0dp"
@@ -392,24 +291,6 @@
                 android:screenReaderFocusable="true"
                 android:focusable="false">
                 <nie.translator.rtranslator.tools.gui.ResourceManagerView
-                    android:id="@+id/resourceSpeaker"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="16dp"
-                    android:layout_marginEnd="16dp"
-                    android:focusable="false"
-                    app:modelDescription="@string/description_speaker_split"
-                    app:modelSize="27"
-                    app:modelTitle="@string/title_speaker_split"
-                    android:layout_weight="2"/>
-            </LinearLayout>
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:screenReaderFocusable="true"
-                android:focusable="false">
-                <nie.translator.rtranslator.tools.gui.ResourceManagerView
                     android:id="@+id/resourceParakeetJa"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
@@ -419,6 +300,51 @@
                     app:modelDescription="@string/description_parakeet_ja"
                     app:modelSize="452"
                     app:modelTitle="@string/title_parakeet_ja"
+                    android:layout_weight="2"/>
+            </LinearLayout>
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="@string/translation_enhancements"
+                android:fontFamily="sans-serif-medium"
+                android:textColor="?attr/colorAccent"
+                android:layout_marginStart="16dp"
+                android:accessibilityHeading="true"/>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:screenReaderFocusable="true"
+                android:focusable="false">
+                <nie.translator.rtranslator.tools.gui.ResourceManagerView
+                    android:id="@+id/resourcePlamo"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginEnd="16dp"
+                    android:focusable="false"
+                    app:modelDescription="@string/description_plamo"
+                    app:modelSize="547"
+                    app:modelTitle="@string/title_plamo"
+                    android:layout_weight="2"/>
+            </LinearLayout>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:screenReaderFocusable="true"
+                android:focusable="false">
+                <nie.translator.rtranslator.tools.gui.ResourceManagerView
+                    android:id="@+id/resourceSpeaker"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginEnd="16dp"
+                    android:focusable="false"
+                    app:modelDescription="@string/description_speaker_split"
+                    app:modelSize="27"
+                    app:modelTitle="@string/title_speaker_split"
                     android:layout_weight="2"/>
             </LinearLayout>
             <LinearLayout
