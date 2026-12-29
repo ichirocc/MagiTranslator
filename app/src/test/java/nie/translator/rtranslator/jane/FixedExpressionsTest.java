@@ -808,7 +808,7 @@ public class FixedExpressionsTest {
                 {"私は廊下で倒れていました。", "私は廊下で倒れていました。"},
                 {"台風で倒れていました。", "台風で倒れていました。"},
                 {"点滴台が廊下で倒れていました。", "点滴台が廊下で倒れていました。"},
-                {"廊下で転びました。", "廊下で転びました。", "利用者さんが廊下で転びました。"},   // Vietnamese: JaRequests.fell
+                {"廊下で転びました。", "利用者さんが廊下で転びました。"},   // SourceWords; other falls in Vietnamese: JaRequests.fell
                 {"廊下で田中さんが倒れていました。", "廊下で田中さんが倒れていました。"},
         }) {
             eq(JaNumberPhrases.forNepali(p[0]), p[1], "found down " + p[0]);
@@ -948,6 +948,25 @@ public class FixedExpressionsTest {
                 "犬がぐったりしています。", "薬を床に落としました。", "のどが痛いです。", "右手が痛いです。", "ぐったりしていると言われました。", "おしっこが出ていませんか？"})
             for (String got : new String[]{JaNumberPhrases.forNepali(c), JaNumberPhrases.forVietnamese(c)}) eq(String.valueOf(got.contains("利用者さん")), "false", "not of the one in care: " + c + " / " + got);
         eq(String.valueOf(JaNumberPhrases.forNepali("田中さんが来ました。ぐったりしています。").contains("利用者さん")), "false", "named the sentence before");
+    }
+
+    /** 2026-12-29: a fall in the home, what to do when the one in care falls, vomits or is not awake */
+    private static void fallsAndWhatIfs() {
+        for (String[] p : new String[][]{
+                {"ベッドから落ちました。", "利用者さんがベッドから落ちました。"},
+                {"廊下で滑って転びました。", "利用者さんが廊下で滑って転びました。"},
+                {"さっき、トイレで転びました。", "さっき、利用者さんがトイレで転びました。"},
+                {"車いすから、ずり落ちました。", "利用者さんが車いすから、ずり落ちました。"},
+                {"意識がなかったら、水を飲ませないでください。", "意識がなかったら、利用者さんに水を飲ませないでください。"},
+                {"発作が起きたら、薬を飲ませないでください。", "発作が起きたら、利用者さんに薬を飲ませないでください。"},
+                {"転びそうになったら、すぐに支えてください。", "利用者さんが転びそうになったら、すぐに支えてください。"},
+                {"薬を吐いたら、もう一度飲ませないで、私に知らせてください。", "利用者さんが薬を吐いたら、もう一度飲ませないで、私に知らせてください。"},
+        }) for (String got : new String[]{JaNumberPhrases.forNepali(p[0]), JaNumberPhrases.forVietnamese(p[0])}) eq(got, p[1], "who fell, vomited or is not awake: " + p[0]);
+        // somebody named, oneself, outside, a question, no fall
+        for (String c : new String[]{"私はベッドから落ちました。", "田中さんが、廊下で転びました。", "駅の階段で転びました。", "子どもの頃、ベッドから落ちました。", "母がトイレで転びました。",
+                "ベッドから落ちましたか？", "廊下で転びましたか？", "椅子から立ちました。", "部屋で寝ました。", "意識がなかったら、救急車を呼んでください。", "転びそうになったら、手すりにつかまってください。", "転びそうになったら、支えてください。",
+                "薬を吐いたら、教えてください。", "意識がなかったら、田中さんに水を飲ませないでください。"})
+            for (String got : new String[]{JaNumberPhrases.forNepali(c), JaNumberPhrases.forVietnamese(c)}) eq(String.valueOf(got.contains("利用者さん")), "false", "not of the one in care: " + c + " / " + got);
     }
 
     private static void emergencyWithWordsInFront() {
@@ -2870,6 +2889,7 @@ public class FixedExpressionsTest {
         medicineSlips();
         emergencyWithWordsInFront();
         signsOfAnother();
+        fallsAndWhatIfs();
         fasting();
         notToLeaveTheRoom();
         bansMisread();

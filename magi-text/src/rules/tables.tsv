@@ -1,4 +1,4 @@
-# Written by tools/android/DumpRules.java from MagiTranslator 51fd6f8d; do not edit by hand.
+# Written by tools/android/DumpRules.java from MagiTranslator 29ceb196; do not edit by hand.
 # name	kind (p: pattern, w: words, m: key => value)	value(s)
 SourceWords.NOT_SURELY_NOT	p	(?:(?<=\p{IsHan}\p{IsHiragana}?)([かがさたなばまわら])|(し)|(?<=[べれけげせてでめえねび見出寝着起]))ないとは限ら?(りません|ないです|ない)
 HintWords.VI_NOT_BEFORE	m	bằng kéo => nhạc|đàn|vĩ|dài|lưới|xe	cởi tất => cả|bật|nhiên|yếu	dịch truyền => nhiễm	lão thị => trấn|xã|dân	mang tất => cả|bật|nhiên|yếu	mang xe lăn đến => phòng|tầng|khu|sảnh|cửa|nhà|giường	măng => tô|sét|sông	người sử dụng => thuốc|nó|biện pháp|những|chiếc|xe|ma túy|mạng|điện thoại|internet|sản phẩm|phần mềm|ứng dụng|thực hiện|duy nhất	tháo tất => cả|bật|nhiên|yếu	vàng da => cam|bò|trời|đất	đem xe lăn đến => phòng|tầng|khu|sảnh|cửa|nhà|giường	đi tất => cả|bật|nhiên|yếu
@@ -47,7 +47,7 @@ JaRequests.LOCK	p	(鍵を(?:かけ|掛け|閉め))(?:ないで|ずに)(出かけ
 JaRequests.JUPPUN_EACH	p	(?<![0-9０-９一二三四五六七八九十百千])十分(?=ずつ)
 JaRequests.FELL	p	(?<!寝)転ん(?=で(?!も)|だ(?!ら))|(?<!寝)転び(?=まし)|転倒し(?=て|た|まし)|(?:ベッド|ベット|車いす|車椅子|車イス|椅子|いす|便座)から(?:ずり)?落ち(?=て|た|まし)|手を(?:つけ|付け)(?:て(?:い)?ません|ませんでした|ていない|てない|なかった)
 JaRequests.WHERE	p	ベッド|ベット|車いす|車椅子|車イス|トイレ|便座|廊下|居室|部屋|食堂|浴室|お風呂|風呂場|脱衣所|ホール|歩行器|手すり|夜中|夜間|(?:頭|腰|お尻)を(?:強く)?打|尻もち|しりもち|擦りむ|骨折|[てで]いました
-JaRequests.OWN_FALL	p	駅|道で|道路|歩道|通勤|出勤|帰り道|帰宅|(?<!ご)(?:自宅|家)で|休憩|自転車|バイク|バス停|雪道|買い物|職場
+JaRequests.OWN_FALL	p	駅|道で|道路|歩道|通勤|出勤|帰り道|帰宅|(?<!ご)(?:自宅|家)で|休憩|自転車|バイク|バス停|雪道|買い物|職場|(?:子ども|子供|こども)の(?:頃|ころ|とき|時)|昔
 JaRequests.DAY_OFF	p	(?:今日|明日|あした|明後日|仕事を?|お)休(?:み|ませ)
 JaRequests.MEAL	p	ご飯|ごはん|食事|朝食|昼食|夕食|おやつ|お茶|おかず|食べ物|お膳|主食|副食|汁|パン|果物|弁当|ゼリー|牛乳
 JaRequests.NAMED	p	が|私|わたし|僕|ぼく|俺|自分|本人|あなた|[？?]|(?:さん|様|さま|ちゃん|くん|君|方|人|者|夫|妻|母|父|息子|娘|孫|職員|看護師|先生|女性|男性|子|たち|達)(?:は|も|に)
