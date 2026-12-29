@@ -274,10 +274,12 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
         }
         if (stopped) return;
         say(name + " を TPU で測っています");
+        line(out, "  メモリ（TPU で開く前） " + GpuEncoderBench.memory());
         t0 = SystemClock.elapsedRealtime();
         CompiledModel tpu = CompiledModel.create(tpuFile.getAbsolutePath(), new CompiledModel.Options(Accelerator.NPU), env);
         try {
             long open = SystemClock.elapsedRealtime() - t0;
+            line(out, "  メモリ（TPU で開いた後） " + GpuEncoderBench.memory());
             boolean full = tpu.isNonCpuFullyAccelerated();
             for (int s = 0; s < sigs.length() && !stopped; s++) {
                 JSONObject sig = sigs.getJSONObject(s);
@@ -302,9 +304,14 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
                 line(out, String.format(Locale.ROOT, "  本物のページ %s: 文字と見た画素 CPU %d、TPU %d、重なり %.1f%%、%s",
                         checks.get(i).getName().replaceAll("\\..*", ""), na, nb, either == 0 ? 100.0 : 100.0 * both / either, near(a, b)));
             }
+            line(out, "  メモリ（TPU で動かした後） " + GpuEncoderBench.memory());
         } finally {
             tpu.close();
         }
+        if (stopped) return;
+        t0 = SystemClock.elapsedRealtime();
+        CompiledModel.create(tpuFile.getAbsolutePath(), new CompiledModel.Options(Accelerator.NPU), env).close();
+        line(out, "  TPU で開き直す " + (SystemClock.elapsedRealtime() - t0) + " ms");
     }
 
     /** the release's real inputs of a model (gzip of float32, already preprocessed); empty when it has none or one is missing */

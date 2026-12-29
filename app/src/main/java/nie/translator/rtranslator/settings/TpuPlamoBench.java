@@ -283,7 +283,7 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
             StringBuilder refl = new StringBuilder();
             List<float[]> firsts = new ArrayList<>();
             int same = 0, sameTpu = 0, n0 = 0;
-            List<Long> handOver = new ArrayList<>(), tpuRead = new ArrayList<>(), cpuRead = new ArrayList<>(), tpuStep = new ArrayList<>(), tpuNpu = new ArrayList<>();
+            List<Long> handOver = new ArrayList<>(), tpuRead = new ArrayList<>(), cpuRead = new ArrayList<>(), tpuStep = new ArrayList<>(), tpuNpu = new ArrayList<>(), tpuStepNpu = new ArrayList<>();
             List<Integer> lens = new ArrayList<>();
             double worstK = 1, worstV = 1;
             for (int s = 0; s < SENTENCES.length && !stopped; s++) {
@@ -326,7 +326,9 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
 
                 // the TPU writes too (a few tokens), to see its own speed per token and whether it starts like the CPU
                 List<Long> steps = new ArrayList<>();
+                long npuBefore = tpu.npuNs;
                 int[] tg = tpu.greedy(ids[n], n, TPU_STEPS, steps);
+                tpuStepNpu.add((tpu.npuNs - npuBefore) / TPU_STEPS / 1_000_000);
                 String tpuText = cpu.detokenize(tg);
                 int cut = tpuText.indexOf("<|plamo:");
                 if (cut >= 0) tpuText = tpuText.substring(0, cut);
@@ -354,7 +356,7 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
             line(out, "読む時間 中央値: TPU " + median(tpuRead) + " ms（うち TPU の計算 " + median(tpuNpu) + "）、受け渡し " + median(handOver) + " ms、CPU " + median(cpuRead) + " ms");
             line(out, String.format(Locale.ROOT, "キャッシュの近さ（最悪の層）: K %.4f、V %.4f（PC の目安 K 0.997〜0.999、V 0.992〜）", worstK, worstV));
             line(out, "TPU で読み CPU で書いた訳が CPU だけの訳と同じ: " + same + " / " + m + "（受け渡しが全部使われた " + n0 + "）");
-            line(out, "TPU が自分で書いた頭が CPU と同じ: " + sameTpu + " / " + m + "、1 語ごと " + (tpuStep.isEmpty() ? "?" : median(tpuStep) + " ms") + "（キャッシュの写しを含む）");
+            line(out, "TPU が自分で書いた頭が CPU と同じ: " + sameTpu + " / " + m + "、1 語ごと " + (tpuStep.isEmpty() ? "?" : median(tpuStep) + " ms") + "（キャッシュの写しを含む。うち TPU の計算 " + (tpuStepNpu.isEmpty() ? "?" : median(tpuStepNpu) + " ms") + "）");
             if (stopped) return null;
             line(out, "");
             line(out, "長い文（文をつないで読む長さを伸ばす。TPU は 128 語ずつ、CPU は書かずに読むだけ）");
