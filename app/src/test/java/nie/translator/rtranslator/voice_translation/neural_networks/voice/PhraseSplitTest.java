@@ -283,8 +283,10 @@ public class PhraseSplitTest {
         yes(!PhraseSplit.hearAhead(10_400, 10_000, 5_000, 0, 10_000) && PhraseSplit.hearAhead(11_400, 11_000, 5_000, 0, 10_000), "ahead: once for a quiet, again after more speech");
         yes(!PhraseSplit.hearAhead(10_400, 0, 0, 0, 0) && !PhraseSplit.hearAhead(10_400, 4_000, 5_000, 0, 0) && !PhraseSplit.hearAhead(12_000, 10_000, 5_000, 0, 0),
                 "ahead: not without speech, not for speech before the cut, not once the usual cut is due");
-        yes(PhraseSplit.cutAtSentence(10_300, 10_300, 10_000, 10_100) && !PhraseSplit.cutAtSentence(10_300, 10_300, 10_500, 0) && !PhraseSplit.cutAtSentence(10_300, 10_300, 10_000, 10_400)
-                && !PhraseSplit.cutAtSentence(0, 0, 0, 0) && !PhraseSplit.cutAtSentence(10_300, 9_000, 10_000, 0), "ahead: cut at a whole sentence only while it stayed quiet");
+        yes(PhraseSplit.cutAtSentence(10_900, 10_300, 10_300, 10_000, 10_100) && !PhraseSplit.cutAtSentence(10_800, 10_300, 10_300, 10_000, 10_100)
+                && !PhraseSplit.cutAtSentence(11_400, 10_300, 10_300, 10_500, 0) && !PhraseSplit.cutAtSentence(11_300, 10_300, 10_300, 10_000, 10_400)
+                && !PhraseSplit.cutAtSentence(0, 0, 0, 0, 0) && !PhraseSplit.cutAtSentence(11_000, 10_300, 9_000, 10_000, 0),
+                "ahead: cut at a whole sentence only after 0.8 s of quiet, and only while it stayed quiet");
         java.util.function.Predicate<String> ended = last -> last.endsWith("でした");
         yes(PhraseSplit.capHold("今年は黒字です。昨年は赤字でした。", false, ended) == null && PhraseSplit.capHold("昨年は赤字でした。", false, ended) == null,
                 "cap: a last sentence said to its end is not held");
