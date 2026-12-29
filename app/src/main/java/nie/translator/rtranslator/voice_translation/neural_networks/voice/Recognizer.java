@@ -2190,7 +2190,7 @@ public class Recognizer extends NeuralNetworkApi {
         long audioMs = d.data.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0];
         android.util.Log.i("asr_model_diff", "audio_ms=" + audioMs + " whisper_ms=" + wMs + " parakeet_ms=" + pMs
                 + " diff=" + ParakeetJa.difference(wt, pt) + (wt.equals(pt) ? " same" : "")
-                + " p_score=" + Math.round(r.score * 100) / 100.0
+                + " p_score=" + Math.round(r.score * 100) / 100.0 + ctcSure(r)
                 + " | whisper: " + nie.translator.rtranslator.tools.PrivacyLog.text(wt.isEmpty() ? "(none)" : wt)
                 + " / parakeet: " + nie.translator.rtranslator.tools.PrivacyLog.text(pt.isEmpty() ? "(none)" : pt));
     }
@@ -2208,6 +2208,11 @@ public class Recognizer extends NeuralNetworkApi {
         return recognizeWithParakeetNow(data);
     }
 
+    /** for the log, a number only: how sure the CTC head was for each piece (ParakeetJa.Result.ctcSure) */
+    private static String ctcSure(ParakeetJa.Result r) {
+        return " ctc_sure=" + (Double.isNaN(r.ctcSure) ? "?" : String.valueOf(Math.round(r.ctcSure * 100) / 100.0));
+    }
+
     /** setting asrDoubt: a Japanese text about to be shown that is probably misheard gets a line under it (AsrDoubt) */
     private void weighDoubt(ParakeetJa.Result r) {
         if (!androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(AsrDoubt.KEY, false)) {
@@ -2216,7 +2221,7 @@ public class Recognizer extends NeuralNetworkApi {
         }
         boolean doubtful = AsrDoubt.doubtful(r.text, r.score, r.ctcSure);
         AsrDoubt.record(r.text, doubtful);
-        android.util.Log.i("asr_doubt", "p_score=" + Math.round(r.score * 100) / 100.0 + " ctc_sure=" + (Double.isNaN(r.ctcSure) ? "?" : String.valueOf(Math.round(r.ctcSure * 100) / 100.0))
+        android.util.Log.i("asr_doubt", "p_score=" + Math.round(r.score * 100) / 100.0 + ctcSure(r)
                 + " letters=" + letters(r.text) + " doubtful=" + doubtful);
     }
 
@@ -3138,7 +3143,7 @@ public class Recognizer extends NeuralNetworkApi {
                 + (audioMs == 0 ? 0 : Math.round(ms * 100.0 / audioMs) / 100.0) + " enc_ms=" + r.encMs + " dec_ms=" + r.decMs + " tokens=" + r.tokens);
         nie.translator.rtranslator.tools.AsrDeviceLog.log(global, "parakeet_ja_dual", r.encMs, ms, audioMs);
         android.util.Log.i("asr_model_diff", "dual audio_ms=" + audioMs + " parakeet_ms=" + ms + " diff=" + ParakeetJa.difference(w, p)
-                + " p_score=" + Math.round(r.score * 100) / 100.0
+                + " p_score=" + Math.round(r.score * 100) / 100.0 + ctcSure(r)
                 + " | whisper: " + nie.translator.rtranslator.tools.PrivacyLog.text(w.isEmpty() ? "(none)" : w)
                 + " / parakeet: " + nie.translator.rtranslator.tools.PrivacyLog.text(p.isEmpty() ? "(none)" : p));
         if (ParakeetJa.shadow(global) || p.isEmpty() || r.score < MIN_SCORE) return false;
