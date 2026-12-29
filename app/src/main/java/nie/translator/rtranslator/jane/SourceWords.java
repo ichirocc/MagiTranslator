@@ -466,6 +466,9 @@ final class SourceWords {
             // म आज नुहाएँ (I had a bath today) was read as "I did not"; मैले बिर्सिनँ (I did not forget) is easily read as "I forgot", बिर्सेको छैन is not
             // औषधि खान नबिर्स्नुहोला (please do not forget) was read as "do not stop taking it", भोलि आउन नबिर्स्नुहोला as "do not come tomorrow"
             {Patterns.of(START + "नबिर्स(?:\\u094D\\u200D?)?नुहोला" + END), "नबिर्सनुहोस्"},
+            // अहिले चश्मा नफुकाल्नुहोस्, अहिले बेडको बार तल नझार्नुहोस् (do not, for now): अहिले at the head was read as "right now, do it" (今すぐ眼鏡をかけ直して、今からベッドの柵を下ろして),
+            // 2 of 111 such sentences on the production model, 12 on a candidate (2026-12-29); with अहिलेलाई all 111 stayed "do not" on both
+            {Patterns.of("(?<=^|[।.!?,]\\s?)अहिले(?=(?:\\s+[^\\s।.!?,]+){0,5}\\s+न(?![\\u093E-\\u094D])" + LETTER + "{1,14}नु(?:होस्|होला|स्)" + END + ")"), "अहिलेलाई"},
             {Patterns.of("(?<=^|[।.!?,]\\s?)(?:म\\s+)?आज\\s+(?=नुहाएँ" + END + ")"), "मैले आज "}, {Patterns.of(START + "बिर्सिन[ँं]" + END), "बिर्सेको छैन"},
             // दुई जना चाहिन्छ उठाउन: two are needed to lift; the verb said last was read as "two are needed, stand up"
             {Patterns.of("(?<=^|[।.!?,]\\s?)((?:एक|दुई|तीन|चार|\\d{1,2})\\s*जना)\\s+चाहिन्छ\\s+([^\\s।.!?,]{2,}न)" + STOPS), "$2 $1 चाहिन्छ"},

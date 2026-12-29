@@ -2658,6 +2658,11 @@ public class FixedExpressionsTest {
         eq(SourceWords.ne("औषधि खान नबिर्स्नुहोला।"), "औषधि खान नबिर्सनुहोस्।", "please do not forget");
         eq(SourceWords.ne("औषधि खान नबिर्सनुहोस्।"), "औषधि खान नबिर्सनुहोस्।", "do not forget");
         eq(SourceWords.ne("औषधि खान बिर्सिनँ।"), "औषधि खान बिर्सेको छैन।", "I did not forget");
+        eq(SourceWords.ne("अहिले हजुरआमाको चश्मा नफुकाल्नुहोस्।"), "अहिलेलाई हजुरआमाको चश्मा नफुकाल्नुहोस्।", "not now: do not take off");
+        eq(SourceWords.ne("अहिले उहाँको बेडको बार तल नझार्नुहोस्।"), "अहिलेलाई उहाँको बेडको बार तल नझार्नुहोस्।", "not now: do not lower");
+        eq(SourceWords.ne("अहिले नुहाउनुहोस्।"), "अहिले नुहाउनुहोस्।", "bathe now: no negation");
+        eq(SourceWords.ne("अहिले चश्मा फुकाल्नुहोस्।"), "अहिले चश्मा फुकाल्नुहोस्।", "take off now");
+        eq(SourceWords.ne("उहाँ अहिले सुत्नुभयो, नउठाउनुहोस्।"), "उहाँ अहिले सुत्नुभयो, नउठाउनुहोस्।", "अहिले not at the head");
         for (String[] p : new String[][]{
             {"Anh phụ em với!", "Anh hãy giúp em!"}, {"Hãy phụ tôi 1 tay.", "Hãy giúp tôi một tay."}, {"Em phụ chị nhé.", "Em sẽ giúp chị nhé."}, {"Để em phụ cho.", "Em sẽ giúp cho."}, {"Chị hỗ trợ em một chút ạ.", "Chị giúp em một chút ạ."}, {"Tác dụng phụ của thuốc này là gì?", "Tác dụng phụ của thuốc này là gì?"},
             {"Đó chỉ là phản ứng phụ với thuốc.", "Đó chỉ là phản ứng phụ với thuốc."}, {"Bác há miệng ra ạ.", "Bác hãy há miệng ra ạ."}, {"Bác ngồi thẳng lên ạ.", "Bác hãy ngồi thẳng lên ạ."}, {"Bác xích ra một chút.", "Bác hãy nhích ra một chút."},
