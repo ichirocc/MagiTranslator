@@ -376,10 +376,7 @@
     <string name="preference_title_tpu_bench">TPU の測定</string>
     <string name="preference_description_tpu_bench">聞き取り・翻訳・声の見分け・写真の読み取りを TPU で動かし、CPU と比べます。押すと、どれを測るかを選べます。ダウンロードの量は、始める前に出ます</string>
     <string name="preference_title_tpu_encoder_bench">TPU で聞き取りを測る</string>
-    <string name="preference_title_parakeet_tpu">日本語の聞き取りを TPU で動かす（試）</string>
-    <string name="preference_description_parakeet_tpu">聞き取りの重い計算を TPU に回します。「TPU の測定」の聞き取りで入れたファイルを使い、30 秒までの声が対象です。それより長い声や、うまく動かないときは今までどおりです。オンはアプリを開き直して 15 秒ほどで効き、オフはすぐ効きます</string>
-    <string name="tpu_encoder_bench_in_use">「日本語の聞き取りを TPU で動かす（試）」がオンで、聞き取りが同じモデルを開いています。このまま測ると同じモデルを 2 つ開くことになり、メモリの数字が正しく出ません。切り替えをオフにしてから測ってください</string>
-    <string name="parakeet_tpu_no_file">TPU 用のファイルがまだありません。先に「TPU の測定」から「TPU で聞き取りを測る」を 1 回動かしてください。それまでは今までどおりです</string>
+    <string name="tpu_encoder_bench_in_use">聞き取りが同じモデルを開いているので、いったん閉じて測ります。測ったあとの聞き取りは CPU で動き、アプリを開き直すと TPU に戻ります</string>
     <string name="preference_title_tpu_ocr_bench">TPU で写真を読んで比べる</string>
     <string name="preference_title_tpu_small_bench">TPU で音声と写真を測る</string>
     <string name="preference_title_tpu_plamo_bench">TPU で翻訳を測る</string>
