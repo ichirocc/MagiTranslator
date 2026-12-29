@@ -272,6 +272,11 @@ public class PhraseSplitTest {
         PhraseSplit.countMid(0, 77L, 5_000, 400);
         yes(PhraseSplit.isMidToken(77L) && !PhraseSplit.isMidToken(78L) && !PhraseSplit.isMidToken(0), "mid-speech: its parts are told by the token");
         java.util.function.Predicate<String> ended = last -> last.endsWith("でした");
+        String list = "りんご、みかん、ぶどう、いちご、すいか、めろん、もも、なし、かき。";
+        yes(PhraseSplit.capHold(list, false, ended, false) != null && PhraseSplit.capHold(list, false, ended, true) == null,
+                "cap: one long sentence without an ending form goes now with capWholeNow only");
+        yes(PhraseSplit.capHold("りんご、みかん。", false, ended, true) != null, "cap: a short one is held with capWholeNow too");
+        yes(PhraseSplit.capHold("今日は晴れです。" + list, false, ended, true) != null, "cap: after an earlier sentence the last one is held");
         yes(PhraseSplit.capHold("今年は黒字です。昨年は赤字でした。", false, ended) == null && PhraseSplit.capHold("昨年は赤字でした。", false, ended) == null,
                 "cap: a last sentence said to its end is not held");
         cs = PhraseSplit.capHold("今年は黒字です。昨年は赤字で。", false, ended);

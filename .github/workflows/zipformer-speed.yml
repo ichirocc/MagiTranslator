@@ -1,0 +1,48 @@
+name: Zipformer encoder (VietASR), Swoosh in one pass against the operators
+# The encoder's output must keep every bit (hash per clip); the time of both ways, in turns.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-lubp57]
+    paths: [.github/workflows/zipformer-speed.yml, rtranslator-native/src/onnx/fuse.rs]
+jobs:
+  arm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test
+        working-directory: rtranslator-native
+        run: |
+          cargo build --release --example zipformer_check
+          cargo test --release --lib "onnx::fuse"
+      - name: Model (public release) and synthetic clips
+        run: |
+          curl -sSfL -o v.zip https://github.com/ichirocc/ColabMagi/releases/download/vietasr-v4/VietASR_v4.zip
+          mkdir vi && unzip -q v.zip -d vi
+          python3 - <<'PY'
+          import struct, math, random
+          random.seed(7)
+          def w(name, f, sec):
+              n = int(16000 * sec)
+              open('/tmp/%s.f32' % name, 'wb').write(struct.pack('<%df' % n, *[f(i) for i in range(n)]))
+          w('voice', lambda i: 0.2 * math.sin(2 * math.pi * (140 + 30 * math.sin(i / 16000 * 2.1)) * i / 16000) * (0.5 + 0.5 * math.sin(i / 16000 * 3.7)) + 0.01 * random.uniform(-1, 1), 6)
+          w('noise', lambda i: random.uniform(-0.3, 0.3), 5)
+          w('loud', lambda i: max(-1, min(1, 3 * math.sin(i * 0.05) + random.uniform(-.5, .5))), 7.3)
+          w('zero', lambda i: 0.0, 3)
+          w('chirp', lambda i: 0.4 * math.sin(i * i * 1e-6) * (1 if (i // 4000) % 2 else 0.01), 14)
+          w('tiny', lambda i: 1e-6 * random.uniform(-1, 1), 4)
+          open('/tmp/list.txt', 'w').write(''.join('/tmp/%s.f32\n' % n for n in ['voice', 'noise', 'loud', 'zero', 'chirp', 'tiny']))
+          PY
+      - name: Same bits, and the time of each way
+        working-directory: rtranslator-native
+        run: |
+          D="$(dirname "$(find ../vi -name '*encoder.int8.onnx' | head -1)")"
+          for th in 4 2; do for round in 1 2 3; do
+            echo "== operators, threads $th round $round"; RTRANSLATOR_THREADS=$th RTRANSLATOR_NO_SWOOSH=1 ENC_HASH=1 ./target/release/examples/zipformer_check "$D" /tmp/list.txt /tmp/a.tsv VietASR_ 2>&1 | tee /tmp/a.log | grep -E "hash|clips"
+            echo "== one pass, threads $th round $round"; RTRANSLATOR_THREADS=$th ENC_HASH=1 ./target/release/examples/zipformer_check "$D" /tmp/list.txt /tmp/b.tsv VietASR_ 2>&1 | tee /tmp/b.log | grep -E "hash|clips"
+            diff <(grep -o "f32 .*hash.*" /tmp/a.log | sed 's/encoder [0-9]* ms//') <(grep -o "f32 .*hash.*" /tmp/b.log | sed 's/encoder [0-9]* ms//')
+            diff <(cut -f1,2,3,5 /tmp/a.tsv) <(cut -f1,2,3,5 /tmp/b.tsv)
+          done; done
+          echo "== profile, operators"; RTRANSLATOR_THREADS=4 RTRANSLATOR_NO_SWOOSH=1 RT_PROFILE=1 RT_PROFILE_TOP=14 ./target/release/examples/zipformer_check "$D" /tmp/list.txt /tmp/a.tsv VietASR_ 2>&1 | tail -15
+          echo "== profile, one pass"; RTRANSLATOR_THREADS=4 RT_PROFILE=1 RT_PROFILE_TOP=14 ./target/release/examples/zipformer_check "$D" /tmp/list.txt /tmp/b.tsv VietASR_ 2>&1 | tail -15
