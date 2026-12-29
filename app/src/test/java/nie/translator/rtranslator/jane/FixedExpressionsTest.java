@@ -1386,6 +1386,11 @@ public class FixedExpressionsTest {
     // spoken reports of the one in care (2026-12-29): 〜ちゃって, ムセ, 振戦, ご飯のとき, うんち 3日, 酸素 2リットル流してます, 二、三回, サチュ, 上が九十切って, 錠ずつ, もう一か月
     // own sentences run on Kaggle (2026-12-29): meal amounts read as "I ate", 薬をつぶさないで, 八時十分前 in kanji for Vietnamese; 水1200 read as Wednesday
     private static void ownBatch1229() {
+        // 30000000円 came out as 300,000,000 येन in Nepali; with thousands commas it is read right. Amounts only, not a phone number or a year
+        for (String[] p : new String[][] {{"30000000円かかりました。", "30,000,000円かかりました。"}, {"2500000円です。", "2,500,000円です。"}, {"4500円です。", "4,500円です。"},
+                {"電話番号は09012345678です。"}, {"2026年です。"}, {"12,000円です。"}, {"10万5000円です。"}})
+            eq(JaNumberPhrases.forNepali(p[0]), p[p.length - 1], "grouped amount, Nepali " + p[0]);
+        eq(JaNumberPhrases.forVietnamese("30000000円かかりました。"), "30000000円かかりました。", "grouped amount, not Vietnamese");
         // a care record in the honorific present: "will visit", "must eat" in both languages; the past is read right
         for (String[] p : new String[][] {{"午後、長女が面会される。", "午後、長女が面会されました。"}, {"昼食は全量召し上がる。", "昼食は全量召し上がりました。"}, {"夜間は良眠される。", "夜間は良眠されました。"}, {"入浴後、水分を200ml飲まれる。", "入浴後、ご本人が水分を200ml飲まれました。"}, {"明日、長女が面会される予定です。"}, {"毎朝、新聞を読まれる。"}, {"午後から面会される。"}, {"十時に入浴される。"}, {"注意される。", "注意されました。"}, {"食べられる。"}, {"むせ込みあり。昼食は8割召し上がる。", "むせ込みあり。昼食は8割召し上がりました。"}, {"こちらは田中様がよく利用される部屋です。"}, {"見ていて癒される。"}, {"野菜ジュースを飲まれました。", "ご本人が野菜ジュースを飲まれました。"}, {"昼食後、お茶を飲まれました。", "昼食後、ご本人がお茶を飲まれました。"}, {"お茶は飲まれましたか。"}, {"田中様が新聞を読まれました。"}, {"警察に保護されました。"}})
             for (String r : new String[] {JaNumberPhrases.apply(p[0])}) eq(r, p[p.length - 1], "record present " + p[0]);
