@@ -272,7 +272,7 @@ public abstract class VoiceTranslationService extends GeneralService {
         //magi.425 (device 12-21 18:22:33 / 18:39:30): this was logged before the mute check, so a late recognition
         //callback after the background stop read as the mic reopening; the mic stays off while isMicMute is set
         Log.i("recorder", isMicMute ? (stoppedInBackground ? "recorder not started: stopped in the background"
-                : "recorder not started: microphone off") : "recorder started");
+                : "recorder not started: microphone off (automatic listening; a recording by the button is not this)") : "recorder started");
         if (!Tools.hasPermissions(this, Global.REQUIRED_PERMISSIONS_VOICE)) {
             notifyError(new int[]{MISSING_MIC_PERMISSION}, -1);
         } else if(isMicAutomatic){
@@ -477,6 +477,8 @@ public abstract class VoiceTranslationService extends GeneralService {
             screenOffIdle = true;
         }
         cancelManualInBackground();   //magi.326: a manual recording went on (stopVoiceRecorder stops the automatic one only)
+        //with the microphone off by the user nothing is marked as stopped, and each screen that closed came here and logged again
+        boolean again = isMicMute && !stoppedInBackground && screenWakeLock == null;
         if (!isMicMute) {   //the user's own "off" is kept as it is (not turned on again on return)
             stoppedInBackground = true;
             isMicMute = true;
@@ -487,7 +489,7 @@ public abstract class VoiceTranslationService extends GeneralService {
             try { while (screenWakeLock.isHeld()) screenWakeLock.release(); } catch (RuntimeException ignored) {}
             screenWakeLock = null;
         }
-        android.util.Log.i("background", (screenOffIdle ? "screen off and no voice for " + screenOffStopMillis() / 60000 + " min"
+        if (!again) android.util.Log.i("background", (screenOffIdle ? "screen off and no voice for " + screenOffStopMillis() / 60000 + " min"
                 : !settingsShown.isEmpty() ? "settings shown" : "app not shown for " + BACKGROUND_STOP_MS / 1000 + " s") + ": recording stopped, wake lock released");
     }
 
