@@ -39,6 +39,8 @@ final class TalkStage {
     private float cap = TEXT_MAX;
     private float scale = 1;
     private boolean fitPlanned = false;
+    /** the sentence that did not fit beside the older ones: they make room for it until the next sentence */
+    private long crowdedId = Long.MIN_VALUE;
 
     TalkStage(View root, TalkHost host) {
         this.root = root;
@@ -100,7 +102,7 @@ final class TalkStage {
         root.setVisibility(rows.isEmpty() ? View.GONE : View.VISIBLE);   //the empty conversation shows its description
         if (rows.isEmpty()) { shownId = Long.MIN_VALUE; now = null; return; }
         float s = AppFontScale.of(root.getContext());
-        if (s != scale) { scale = s; cap = TEXT_MAX * s; }
+        if (s != scale) { scale = s; cap = TEXT_MAX * s; crowdedId = Long.MIN_VALUE; }
 
         GuiMessage before = at[1] < 0 ? null : rows.get(at[1]);
         prev.setVisibility(before == null ? View.GONE : View.VISIBLE);
@@ -119,7 +121,7 @@ final class TalkStage {
             prev.setContentDescription(root.getContext().getString(R.string.talk_prev_description, prevText.getText()));
         }
 
-        showOlder(rows, instant, at[1]);
+        showOlder(rows, instant, at[1], at[0] >= 0 && rows.get(at[0]).getMessageID() == crowdedId);
 
         GuiMessage hearing = at[2] < 0 ? null : rows.get(at[2]);
         heardRow.setVisibility(hearing == null ? View.INVISIBLE : View.VISIBLE);   //its place stays: the translation above does not jump
@@ -132,9 +134,9 @@ final class TalkStage {
     }
 
     /** group mode: several people talk one after another, so more of what was just said stays in sight */
-    private void showOlder(List<GuiMessage> rows, boolean[] instant, int before) {
+    private void showOlder(List<GuiMessage> rows, boolean[] instant, int before, boolean crowded) {
         android.content.res.Resources res = root.getResources();
-        int most = host.group() ? TalkWords.olderRoom(root.getHeight() / res.getDisplayMetrics().density, scale * res.getConfiguration().fontScale) : 0;
+        int most = host.group() && !crowded ? TalkWords.olderRoom(root.getHeight() / res.getDisplayMetrics().density, scale * res.getConfiguration().fontScale) : 0;
         int[] at = TalkWords.older(instant, before, most);
         older.setVisibility(at.length == 0 ? View.GONE : View.VISIBLE);
         while (older.getChildCount() > at.length) older.removeViewAt(older.getChildCount() - 1);
@@ -223,6 +225,12 @@ final class TalkStage {
         sourceMore.setVisibility(View.GONE);
         float size = TalkLook.fit(content, text, width, height, Math.min(cap, TEXT_MAX * scale), TEXT_MIN * scale);
         boolean over = TalkLook.over(content, width, height);
+        if (over && older.getVisibility() == View.VISIBLE) {
+            crowdedId = shownId;
+            cap = TEXT_MAX * scale;
+            older.setVisibility(View.GONE);   //the text gets their place: measured again when it is laid out
+            return;
+        }
         if (over && !sourceOpen && source.getVisibility() == View.VISIBLE && source.getLineCount() > 3) {
             source.setMaxLines(2);
             sourceMore.setVisibility(View.VISIBLE);
