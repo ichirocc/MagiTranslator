@@ -49,6 +49,8 @@ pub enum Heard {
     Mixed(Vec<f32>),
     /// Nobody speaks.
     NoVoice,
+    /// The sound as it came, because the rest of the work would keep the recognition waiting.
+    Late,
 }
 
 pub struct Denoiser {
@@ -186,10 +188,13 @@ impl Denoiser {
 
     /// The sound so far, from the start of the recording or of a later part of it: the network goes on where it stood.
     /// Returns where `pcm` begins in what is kept of the recording.
-    pub fn feed(&self, s: &mut Stream, pcm: &[f32]) -> Result<usize, String> {
+    pub fn feed(&self, s: &mut Stream, pcm: &[f32]) -> Result<usize, String> { self.feed_until(s, pcm, || false) }
+
+    /// As [`Denoiser::feed`], but it ends early, between two frames, once `stop` says so; the rest is worked out by the next call.
+    fn feed_until(&self, s: &mut Stream, pcm: &[f32], stop: impl Fn() -> bool) -> Result<usize, String> {
         let mut at = s.find(pcm).unwrap_or_else(|| { *s = Stream { state: self.start(), ..Stream::default() }; 0 });
         if at + pcm.len() > s.raw.len() { let known = s.raw.len() - at; s.raw.extend_from_slice(&pcm[known..]); }
-        while s.waiting() > 0 {
+        while s.waiting() > 0 && !stop() {
             if let Err(e) = self.advance(&s.raw, &mut s.state, &mut s.out, &mut s.frames) { *s = Stream::default(); return Err(e); }
         }
         if s.raw.len() > 2 * KEEP { at -= s.forget(at.min(s.raw.len() - KEEP)); }
@@ -225,6 +230,16 @@ pub struct Ear {
     pace: f64,
 }
 
+/// Recordings that have ended and wait for a feed that is running ([`hurry`]).
+static ENDED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// While the returned value lives, a running [`Ear::feed`] stops at its next frame (10 ms of sound). Without it the end of a
+/// recording waited for up to a second of sound: on a busy phone (device log magi.602) that was 2.0 s.
+pub fn hurry() -> Hurry { ENDED.fetch_add(1, std::sync::atomic::Ordering::AcqRel); Hurry(()) }
+pub struct Hurry(());
+impl Drop for Hurry { fn drop(&mut self) { ENDED.fetch_sub(1, std::sync::atomic::Ordering::AcqRel); } }
+fn hurried() -> bool { ENDED.load(std::sync::atomic::Ordering::Acquire) > 0 }
+
 /// How far one [`Ear::feed`] goes in the recording so far: AT_ONCE further than the last one. A recording that began in a
 /// quiet place and turned noisy is caught up with over several of them: in one go, the end of it would wait for all.
 fn next_end(s: &Stream, pcm: &[f32]) -> usize {
@@ -236,13 +251,13 @@ impl Ear {
     pub fn load(file: &[u8]) -> Result<Ear, String> {
         let denoiser = Denoiser::load(file)?;
         let mut ear = Ear { denoiser, streams: Vec::new(), pace: 0.0 };
-        ear.timed(&mut Stream::default(), &[0.0; 20 * HOP])?;
+        ear.timed(&mut Stream::default(), &[0.0; 20 * HOP], || false)?;
         Ok(ear)
     }
 
-    fn timed(&mut self, s: &mut Stream, pcm: &[f32]) -> Result<(), String> {
+    fn timed(&mut self, s: &mut Stream, pcm: &[f32], stop: impl Fn() -> bool) -> Result<(), String> {
         let (t, before) = (std::time::Instant::now(), s.find(pcm).map_or(0, |_| s.frames));
-        self.denoiser.feed(s, pcm)?;
+        self.denoiser.feed_until(s, pcm, stop)?;
         let sound = s.frames.saturating_sub(before) as f64 * HOP as f64 / 16000.0;
         if sound >= 0.1 {
             let pace = t.elapsed().as_secs_f64() / sound;
@@ -262,7 +277,7 @@ impl Ear {
         if pcm.len() < HOP || clipped(pcm) || !noisy(pcm) { return Ok(true); }
         let mut s = self.stream(pcm);
         let upto = next_end(&s, pcm);
-        self.timed(&mut s, &pcm[..upto])?;
+        self.timed(&mut s, &pcm[..upto], hurried)?;
         self.streams.push(s);
         Ok(self.pace < TOO_SLOW)
     }
@@ -273,7 +288,7 @@ impl Ear {
         if pcm.len() < HOP || !noisy(pcm) { return Ok(Heard::Raw); }
         let mut s = self.stream(pcm);
         let left = s.find(pcm).map_or(pcm.len(), |at| (at + pcm.len()).saturating_sub(s.frames * HOP)) + LATE + HOP;
-        let heard = if left as f64 / 16000.0 * self.pace > LONGEST_WAIT { Ok(Heard::Raw) } else { self.denoiser.heard(&mut s, pcm) };
+        let heard = if left as f64 / 16000.0 * self.pace > LONGEST_WAIT { Ok(Heard::Late) } else { self.denoiser.heard(&mut s, pcm) };
         self.streams.push(s);
         heard
     }
@@ -314,6 +329,26 @@ mod tests {
     /// a steady hum with a louder tone every second
     fn sound(hum: f32) -> Vec<f32> {
         (0..48000).map(|i| (i as f32 * 0.9).sin() * hum + if i % 16000 < 4800 { (i as f32 * 0.2).sin() * 0.2 } else { 0.0 }).collect()
+    }
+
+    #[test]
+    fn the_end_of_a_recording_does_not_wait_for_a_feed() {
+        let file = std::fs::read("../app/src/main/resources/denoise/dpdfnet4.onnx").expect("the model");
+        let x = sound(0.05);
+        let mut ear = Ear::load(&file).unwrap();
+        let mut s = Stream::default();
+        // stopped after five frames: the rest is known to be left, and worked out later with the same result
+        let n = std::cell::Cell::new(0);
+        ear.denoiser.feed_until(&mut s, &x[..16000], || { n.set(n.get() + 1); n.get() > 5 }).unwrap();
+        assert_eq!((s.frames, s.waiting()), (5, 95));
+        let whole = ear.denoiser.clean(&mut Stream::default(), &x[..16000]).unwrap();
+        assert!(ear.denoiser.clean(&mut s, &x[..16000]).unwrap() == whole);
+        ear.streams.push(s);
+        ear.pace = 1.1;
+        assert!(matches!(ear.heard(&x).unwrap(), Heard::Late));   // 2 s left at 1.1: too long to wait for
+        assert!(!hurried());
+        { let _h = hurry(); assert!(hurried()); }
+        assert!(!hurried());
     }
 
     #[test]
