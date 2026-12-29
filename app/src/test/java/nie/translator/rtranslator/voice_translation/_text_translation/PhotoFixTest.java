@@ -72,6 +72,13 @@ public class PhotoFixTest {
         eq(show(PhotoFix.candidates(text, chunks.get(0), null)), "", "no answer");
         eq(show(PhotoFix.candidates(text, chunks.get(0), "読み間違いはありません。")), "", "an answer without lines");
 
+        String day = "10:30\n看護へ報告をします\n10:30 居室でお持ちいただく\nお茶を飲む";
+        PhotoFix.Chunk asked = PhotoFix.chunks(day).get(0);
+        for (String form : new String[]{"2. %s\n3. %s", "2）%s\n3）%s", "(2) %s\n(3) %s", "**2:** %s\n**3:** %s", "- 2: %s\n- 3: %s", "%s\n%s", "- %s\n- %s", "1: %s\n2: %s", "7: %s\n8: %s"})
+            eq(show(PhotoFix.candidates(day, asked, String.format(form, "看護へ報告をしまず", "10:30 居室でお待ちいただく"))), "す>ず 持>待", "numbered " + form.replace("\n", " "));
+        eq(show(PhotoFix.candidates(day, asked, "直した結果は次のとおりです。\n全体に問題はありませんでした。")), "", "what the model says about it is no line");
+        eq(PhotoFix.tally(day, asked, "1: 看護へ報告をします\n2: 10:30 居室でお待ちいただく"), "lines=3 rows=2 matched=2 unchanged=1 not usable=0", "counts for the log");
+
         StringBuilder paragraph = new StringBuilder();
         for (int i = 0; i < 9; i++) paragraph.append("お薬は食後に水で飲んでからお持ちください。");
         String longText = "見出し\n" + paragraph;

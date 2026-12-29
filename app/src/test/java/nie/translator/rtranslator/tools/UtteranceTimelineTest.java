@@ -227,6 +227,14 @@ public class UtteranceTimelineTest {
         yes(sp.translationStarts("薬は飲みましたか", "ja-ne", 3100) == first && sp.translationStarts("खाएँ", "ne-ja", 3100) == second && next != second,
                 "each part of a cut recording is its own utterance");
 
+        // the next recording was handed on before the first one was cut in two: the second part answers before it
+        UtteranceTimeline late = new UtteranceTimeline(out::add);
+        late.voiceStart(0); int a1 = late.handedToRecogniser(1000);
+        late.voiceStart(1200); int after = late.handedToRecogniser(4000);
+        int a2 = late.handedPart(9000, a1), a3 = late.handedPart(9000, a2);
+        yes(late.recognised(9100, "p", "一") == a1 && late.recognised(9200, "p", "二") == a2 && late.recognised(9300, "p", "三") == a3
+                && late.recognised(9400, "p", "四") == after, "the parts of a recording answer before the one handed on meanwhile");
+
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("UtteranceTimelineTest: all passed");
     }

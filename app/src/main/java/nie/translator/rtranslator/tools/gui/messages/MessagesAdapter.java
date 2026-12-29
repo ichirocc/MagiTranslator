@@ -580,6 +580,9 @@ public class MessagesAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
                 //display only: the numbers of the original next to those of the translation (9時 -> 9), not spoken
                 String numbers = nie.translator.rtranslator.tools.gui.NumberEcho.line(originalTextToBeTranslated, text);
                 if (numbers != null) appendSmall(shown, numbers, subColors.getDefaultColor());
+                if (nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrDoubt.isMarked(originalTextToBeTranslated)) {
+                    appendSmall(shown, this.text.getContext().getString(R.string.heard_needs_review), warnColor);   //display only (setting asrDoubt)
+                }
                 if (nie.translator.rtranslator.jane.ReviewMarks.isMarked(text)) {
                     //display only: the message text itself (TTS, copy, history) stays unchanged
                     appendSmall(shown, this.text.getContext().getString(R.string.translation_needs_review), warnColor);

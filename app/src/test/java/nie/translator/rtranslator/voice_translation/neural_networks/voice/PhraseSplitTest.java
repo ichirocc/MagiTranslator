@@ -290,6 +290,9 @@ public class PhraseSplitTest {
                 "cap: a last sentence said to its end is not held");
         cs = PhraseSplit.capHold("今年は黒字です。昨年は赤字で。", false, ended);
         yes(cs != null && cs[1].equals("昨年は赤字で"), "cap: a last sentence cut in the middle is held");
+        yes(PhraseSplit.keepWhenWhisperHeardNothing("今日は人が多いですね。", -0.35) && !PhraseSplit.keepWhenWhisperHeardNothing("今日は人が多いですね。", -0.45)
+                && !PhraseSplit.keepWhenWhisperHeardNothing("あーまー。", -0.35) && !PhraseSplit.keepWhenWhisperHeardNothing(null, 0),
+                "two languages: Parakeet's sentence stays when Whisper heard nothing, not a guess or a word");
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

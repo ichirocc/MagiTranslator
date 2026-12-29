@@ -150,16 +150,16 @@ public final class ScreenOffKeeper {
             if (off == (store != null)) return;
             File dir = dir(app);
             if (!off) {
+                ScreenOffStore was = store;
                 store = null;
-                Log.i(TAG, "deleted, cleared=" + ScreenOffStore.clear(dir));
+                Log.i(TAG, "deleted, cleared=" + ScreenOffStore.clear(dir) + ", files written " + was.written() + ", rows not changed " + was.same());
                 return;
             }
             ScreenOffStore.clear(dir);
-            if (!dir.mkdirs()) { Log.w(TAG, "no folder"); return; }
-            store = new ScreenOffStore(dir, newKey(dir));
+            store = new ScreenOffStore(dir, ScreenOffKeeper::newKey);   //no folder, no key, no file before there is something to keep
             if (KEEP_SOUND) for (Map.Entry<HeardPart, Long> e : numbers.entrySet()) store.writePart(e.getValue(), e.getKey());
             writeRows();
-            Log.i(TAG, "kept in files while the screen is off: " + numbers.size() + " parts waiting");
+            Log.i(TAG, "kept in files while the screen is off: " + numbers.size() + " parts waiting, files written " + store.written());
         });
     }
 
@@ -209,7 +209,7 @@ public final class ScreenOffKeeper {
     }
 
     /** a new key for these files, itself encrypted by a key that never leaves the Android Keystore */
-    private static SecretKey newKey(File dir) throws Exception {
+    private static SecretKey newKey(File dir) throws java.io.IOException, GeneralSecurityException {
         byte[] key = new byte[32];
         new SecureRandom().nextBytes(key);
         Cipher c = Cipher.getInstance("AES/GCM/NoPadding");

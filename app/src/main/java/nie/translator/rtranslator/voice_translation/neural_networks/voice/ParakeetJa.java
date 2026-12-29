@@ -57,6 +57,8 @@ final class ParakeetJa {
         final double score;
         final long featMs, encMs, decMs;
         final int frames, tokens;
+        /** the noise reducer found no voice in it (a noisy place): nothing was recognised */
+        boolean noVoice = false;
 
         /** magi.365 (setting parakeetCtcCheck): the CTC head's text, and what it wrote after the transducer's last
          *  piece; null / "" with the check off */
@@ -71,6 +73,9 @@ final class ParakeetJa {
         /** above 0: the sound of the part is Vietnamese whatever the text says (native sound_language.rs); NaN: not known */
         double vietnamese = Double.NaN;
 
+        /** how sure the CTC head was for each piece written (native Output.ctc_sure, 0 sure); NaN: not known */
+        double ctcSure = Double.NaN;
+
         /** the same result with another text (the CTC tail added) */
         Result withText(String t) { return withText(t, score); }
 
@@ -79,6 +84,7 @@ final class ParakeetJa {
             r.ctcText = ctcText;
             r.ctcTail = ctcTail;
             r.vietnamese = vietnamese;
+            r.ctcSure = ctcSure;
             r.lastFrame = lastFrame;
             r.tailFrame = tailFrame;
             r.tailAgain = tailAgain;
@@ -148,7 +154,11 @@ final class ParakeetJa {
     Result transcribeTail(float[] pcm, boolean pad, boolean valid) {
         if (noiseReduced != null) {
             pcm = NoiseReducer.heard(noiseReduced, pcm);
-            if (pcm == null) return new Result("", 0, 0, 0, 0, 0, 0);   //nobody speaks
+            if (pcm == null) {   //nobody speaks
+                Result nobody = new Result("", 0, 0, 0, 0, 0, 0);
+                nobody.noVoice = true;
+                return nobody;
+            }
         }
         Result r = pad ? transcribe(padded(pcm, TAIL_PAD_MILLIS), valid ? pcm.length : -1) : transcribe(pcm);
         if (r != null && r.tailFrame > 0 && !r.text.isEmpty() && CtcCheck.tailToAdd(r.text, r.ctcTail) != null) {
@@ -661,7 +671,7 @@ final class ParakeetJa {
     Result transcribe(float[] pcm, int valid) {
         long h = nativeHandle;   //magi.272: read once (the idle close could set it to 0 between the check and the call)
         if (h != 0) {
-            double[] st = new double[13];
+            double[] st = new double[14];
             ParakeetTpu onTpu = tpu;
             String text = onTpu == null ? null : transcribeOnTpu(h, onTpu, pcm, valid, st);
             boolean viaTpu = text != null;
@@ -677,6 +687,7 @@ final class ParakeetJa {
             }
             Log.i(TAG, "decoding: " + (long) st[6] + " prediction runs, " + (long) st[7] + " joint runs for " + (long) st[4]
                     + " frames (native" + (viaTpu ? ", encoder on the TPU " + (long) st[2] + " ms" : "") + ")" + (st[8] > 0 ? ", " + (long) st[8] + " name(s) by CTC spotting" : "")
+                    + (st[5] > 0 && !Double.isNaN(st[13]) ? ", ctc_sure=" + Math.round(st[13] * 100) / 100.0 : "")
                     + (soundTerms || myWordCount > 0 ? ", terms looked for in " + Math.round(st[9]) + " ms" : ""));
             String fixes = soundTerms || myWordCount > 0 ? nativeSoundFixes(h) : null;   //written, term, log-probability difference, distance in sound, "ear"
             if (fixes != null && !fixes.isEmpty()) {
@@ -689,6 +700,7 @@ final class ParakeetJa {
             res.ctcText = ctcText;
             res.ctcTail = ctcTail;
             res.vietnamese = st[10];
+            res.ctcSure = st[13];
             res.lastFrame = (int) st[11];
             res.tailFrame = (int) st[12];
             return res;

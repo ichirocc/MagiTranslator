@@ -234,6 +234,16 @@ pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeS
     if let Ok(h) = crate::handles::get::<Engine>(handle) { crate::handles::lock(&h).set_exact_reads(on != JNI_FALSE); }
 }
 
+/// Engine::unread: the tokens of `prefix` not in the slot's cache; -1 without an engine
+#[no_mangle]
+pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeUnread<'l>(env: JNIEnv<'l>, _: JClass, handle: jlong, slot: jint, prefix: JByteArray<'l>) -> jint {
+    if slot < 0 { return -1; }
+    let Ok(eh) = crate::handles::get::<Engine>(handle) else { return -1 };
+    let Ok(b) = env.convert_byte_array(&prefix) else { return -1 };
+    let n = crate::handles::lock(&eh).unread(slot as usize, &String::from_utf8_lossy(&b));
+    n as jint
+}
+
 /// Engine::warm; `stop` has isCancelled()Z, asked before each chunk. False when stopped or failed.
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeWarm<'l>(env: JNIEnv<'l>, _: JClass, handle: jlong, slot: jint, prefix: JByteArray<'l>, chunk: jint, stop: JObject<'l>) -> jboolean {
