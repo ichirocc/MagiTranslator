@@ -12,8 +12,12 @@ public final class KaggleJob {
     private KaggleJob() {}
 
     public static final String HOST = "https://www.kaggle.com", SLUG = "magi-bigtr-batch", ANSWERS = "replies.jsonl";
-    /** between two looks at the state, and how long a run is waited for */
-    public static final long POLL_MS = 30_000, WAIT_MS = 20 * 60_000;
+    /** how long a run is waited for */
+    public static final long WAIT_MS = 20 * 60_000;
+
+    /** between two looks at the state: a run without a GPU ends in about half a minute (measured 12-30), so the first
+     *  minute is looked at closely, a long run seldom */
+    public static long pollMs(long waited) { return waited < 60_000 ? 3_000 : waited < 5 * 60_000 ? 10_000 : 30_000; }
     static final int TIMEOUT_S = 60 * 60 + 600;
 
     public static final class Reply {
@@ -82,11 +86,11 @@ public final class KaggleJob {
             long t1 = clock.now();
             String last = "";
             while (true) {
-                if (!clock.sleep(POLL_MS)) { r.failure = "途中でやめました（Kaggle の側は動き続けます）"; return r; }
+                if (!clock.sleep(pollMs(clock.now() - t1))) { r.failure = "途中でやめました（Kaggle の側は動き続けます）"; return r; }
                 Reply s = http.call("GET", HOST + "/api/v1/kernels/status?userName=" + user + "&kernelSlug=" + SLUG, auth, null);
                 String status = s.code / 100 == 2 ? field(s.body, "status") : null;
                 String st = status == null ? "" : status.toUpperCase(java.util.Locale.ROOT);
-                if (!st.equals(last)) { last = st; say.step("2. 状態 " + (st.isEmpty() ? "（答えなし " + s.code + "）" : st)); }
+                if (!st.equals(last)) { last = st; say.step("2. 状態 " + (st.isEmpty() ? (s.code / 100 == 2 ? "まだ" : "（答えなし " + s.code + "）") : st)); }
                 if (st.contains("COMPLETE")) break;
                 if (st.contains("ERROR") || st.contains("CANCEL")) {
                     String why = field(s.body, "failureMessage");

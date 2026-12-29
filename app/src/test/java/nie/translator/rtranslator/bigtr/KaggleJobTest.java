@@ -41,7 +41,7 @@ public class KaggleJobTest {
         List<String> said = new ArrayList<>();
         Fake f = new Fake();
         KaggleJob.Result r = KaggleJob.run(f, new Time(), "u", "secret", "print(1)", said::add);
-        check(r.ok() && r.answers == 3 && r.runMs == 90_000, "all three steps pass: " + r.failure + " " + r.answers + " " + r.runMs);
+        check(r.ok() && r.answers == 3 && r.runMs == 9_000, "all three steps pass: " + r.failure + " " + r.answers + " " + r.runMs);
         check(f.calls.get(0).equals("POST /api/v1/kernels/push") && f.calls.get(1).equals("GET /api/v1/kernels/status?userName=u&kernelSlug=magi-bigtr-batch")
                 && f.calls.get(f.calls.size() - 1).equals("GET /api/v1/kernels/output/download/u/magi-bigtr-batch/replies.jsonl"), "the three calls: " + f.calls);
         Map<?, ?> b = (Map<?, ?>) Json.read(f.pushed);
@@ -50,6 +50,10 @@ public class KaggleJobTest {
         check(f.auths.get(0).startsWith("Basic ") && !f.auths.get(0).contains("secret"), "an old key goes as Basic");
         check(KaggleJob.auth("u", "KGAT_abc").equals("Bearer KGAT_abc"), "a new key goes as Bearer");
         for (String s : said) check(!s.contains("secret"), "the key is in no line");
+        check(KaggleJob.pollMs(0) == 3_000 && KaggleJob.pollMs(60_000) == 10_000 && KaggleJob.pollMs(5 * 60_000) == 30_000, "looked at closely first, seldom later");
+        f = new Fake(); f.states = new String[]{"", "weird", "complete"};
+        r = KaggleJob.run(f, new Time(), "u", "k", "x", new ArrayList<String>()::add);
+        check(r.ok(), "an empty or unknown state is not yet: " + r.failure);
         check(said.size() == 6, "lines: put, three states, done, fetched: " + said);
 
         f = new Fake(); f.pushCode = 401; f.pushReply = "{\"message\":\"Unauthenticated\"}";
