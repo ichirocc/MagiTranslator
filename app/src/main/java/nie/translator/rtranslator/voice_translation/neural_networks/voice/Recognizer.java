@@ -164,11 +164,12 @@ public class Recognizer extends NeuralNetworkApi {
     public void setLostListener(@Nullable java.util.function.DoubleConsumer listener) { lostListener = listener; }
 
     /** a part handed on; kept as 16 bit when others wait before it. Null for no audio */
-    private nie.translator.rtranslator.tools.HeardPart waits(float[] data, String language1, String language2, int contextKey, boolean voiced) {
+    private nie.translator.rtranslator.tools.HeardPart waits(float[] data, String language1, String language2, int contextKey, boolean voiced, int utterance) {
         if (data == null) return null;
         final nie.translator.rtranslator.tools.HeardPart part = new nie.translator.rtranslator.tools.HeardPart(
                 data, language1, language2, contextKey, System.currentTimeMillis());
         part.flowPart = nie.translator.rtranslator.tools.FlowShadow.cut();
+        part.utterance = utterance;
         double lost = 0;
         for (nie.translator.rtranslator.tools.HeardPart p : waiting.add(part)) {
             nie.translator.rtranslator.tools.ScreenOffKeeper.done(p);
@@ -227,16 +228,17 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     public void recognize(final float[] data, int beamSize, final String languageCode) {
-        recognize(data, beamSize, languageCode, 0);
+        recognize(data, beamSize, languageCode, 0, 0);
     }
 
     /**
      * @param contextKey the recording this audio belongs to (its parts share one), 0 for none
+     * @param utterance the number told with the answer ({@link #answeredUtterance}), 0 for none
      */
-    public void recognize(final float[] data, int beamSize, final String languageCode, final int contextKey) {
+    public void recognize(final float[] data, int beamSize, final String languageCode, final int contextKey, final int utterance) {
         final int gen = generation.get();
         if (enqueueExecutor.isShutdown()) return;   //destroyed: a late chunk from an old reference is dropped
-        nie.translator.rtranslator.tools.Timeline.queued(data, System.currentTimeMillis());   //desk check magi.221: one answer comes for it
+        nie.translator.rtranslator.tools.Timeline.queued(data, System.currentTimeMillis(), utterance);   //desk check magi.221: one answer comes for it
         //adversarial desk review magi.161: started here, on the caller's thread. Started inside the queued task it
         //waited on the single "recognizer" thread until the part before was recognised , so
         //Gemini never ran beside our own model as magi.149 meant
@@ -256,7 +258,7 @@ public class Recognizer extends NeuralNetworkApi {
         //magi.212: the recognizer was destroyed meanwhile: the job started above is not left running on AICore
         if (enqueueExecutor.isShutdown()) { if (geminiJob != null) geminiJob.cancel(true); return; }
         final long handedAt = SystemClock.elapsedRealtime();
-        final nie.translator.rtranslator.tools.HeardPart part = waits(data, languageCode, null, contextKey, true);
+        final nie.translator.rtranslator.tools.HeardPart part = waits(data, languageCode, null, contextKey, true, utterance);
         if (part != null) handedIn.incrementAndGet();
         if (!enqueue(part, new Runnable() {
             @Override
@@ -265,9 +267,10 @@ public class Recognizer extends NeuralNetworkApi {
                 final float[] sound = part == null ? null : turnOf(part);
                 if (gen != generation.get() || (part != null && sound == null)) {
                     if (geminiJob != null) geminiJob.cancel(true);
-                    //dropped by stop(): still answered (empty), as every chunk is: the caller matches results to its
-                    //requests in order (WalkieTalkieService.pendingManualRecordings), one missing shifts all later ones
+                    //dropped by stop(): still answered (empty), as every chunk is: the caller waits for it
+                    //under its number (HandedParts)
                     flowPart = part == null ? 0 : part.flowPart;
+                    answering = utterance;
                     notifyResult(UNDEFINED_TEXT, languageCode, 0, true);
                     return;
                 }
@@ -276,6 +279,7 @@ public class Recognizer extends NeuralNetworkApi {
                     if (sound != null) {
                         DataContainer one = new DataContainer(sound, languageCode);
                         one.flowPart = part.flowPart;
+                        one.utterance = utterance;
                         one.gemini = geminiJob;
                         one.androidAsr = androidAsr;
                         one.gen = gen;
@@ -291,13 +295,13 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     public void recognize(final float[] data, int beamSize, final String languageCode1, final String languageCode2) {
-        recognize(data, beamSize, languageCode1, languageCode2, false);
+        recognize(data, beamSize, languageCode1, languageCode2, false, 0);
     }
 
     /** @param unvoiced magi.217: the recorder heard almost no voiced speech in it (BGM singing, knocks): answered in
      *                  turn with nothing, not recognised */
-    public void recognize(final float[] data, int beamSize, final String languageCode1, final String languageCode2, final boolean unvoiced) {
-        recognize(data, beamSize, languageCode1, languageCode2, unvoiced, generation.get());
+    public void recognize(final float[] data, int beamSize, final String languageCode1, final String languageCode2, final boolean unvoiced, final int utterance) {
+        recognize(data, beamSize, languageCode1, languageCode2, unvoiced, generation.get(), utterance);
     }
 
     /** what stop() changes: read when a recording ends, and handed to {@link #recognize} with it when that is called later */
@@ -306,11 +310,11 @@ public class Recognizer extends NeuralNetworkApi {
     }
 
     /** @param gen the generation the audio belongs to: after a stop() since, it is answered with nothing */
-    public void recognize(final float[] data, int beamSize, final String languageCode1, final String languageCode2, final boolean unvoiced, final int gen) {
+    public void recognize(final float[] data, int beamSize, final String languageCode1, final String languageCode2, final boolean unvoiced, final int gen, final int utterance) {
         if (enqueueExecutor.isShutdown()) return;   //destroyed: a late chunk from an old reference is dropped
-        nie.translator.rtranslator.tools.Timeline.queued(data, System.currentTimeMillis());   //desk check magi.221
+        nie.translator.rtranslator.tools.Timeline.queued(data, System.currentTimeMillis(), utterance);   //desk check magi.221
         final long handedAt = SystemClock.elapsedRealtime();
-        final nie.translator.rtranslator.tools.HeardPart part = waits(data, languageCode1, languageCode2, 0, !unvoiced);
+        final nie.translator.rtranslator.tools.HeardPart part = waits(data, languageCode1, languageCode2, 0, !unvoiced, utterance);
         if (part != null) handedIn.incrementAndGet();
         if (!enqueue(part, new Runnable() {
             @Override
@@ -319,6 +323,7 @@ public class Recognizer extends NeuralNetworkApi {
                 final float[] sound = part == null ? null : turnOf(part);
                 if (gen != generation.get() || (part != null && sound == null)) {
                     flowPart = part == null ? 0 : part.flowPart;
+                    answering = utterance;
                     notifyMultiResult(UNDEFINED_TEXT, languageCode1, 0, UNDEFINED_TEXT, languageCode2, 0);   //see above
                     return;
                 }
@@ -328,6 +333,7 @@ public class Recognizer extends NeuralNetworkApi {
                         DataContainer two = new DataContainer(sound, languageCode1, languageCode2);
                         two.gen = gen;
                         two.flowPart = part.flowPart;
+                        two.utterance = utterance;
                         two.unvoiced = unvoiced;
                         two.queuedAtMs = handedAt;
                         dataToRecognize.addLast(two);
@@ -344,7 +350,7 @@ public class Recognizer extends NeuralNetworkApi {
         recognizing = true;
         active = true;
         DataContainer polled = dataToRecognize.pollFirst();
-        if (polled != null) flowPart = polled.flowPart;
+        if (polled != null) { flowPart = polled.flowPart; answering = polled.utterance; }
         if (polled != compareData) clearCompare();   //magi.166: a comparison belongs to one part (its re-pass included)
         if (polled != null) {   //how long the audio waited for the recognizer, and how many wait behind it
             if (askedBackAt > 0) {
@@ -1238,6 +1244,7 @@ public class Recognizer extends NeuralNetworkApi {
     private void answerDropped(DataContainer d) {
         //magi.179: its Gemini job is not wanted any more (the gate's count is released by the job's done())
         if (d.gemini != null) { d.gemini.cancel(true); d.gemini = null; }
+        answering = d.utterance;
         if (d.languageCode2 != null) {
             notifyMultiResult(UNDEFINED_TEXT, d.languageCode, 0, UNDEFINED_TEXT, d.languageCode2, 0);
         } else {
@@ -1888,7 +1895,7 @@ public class Recognizer extends NeuralNetworkApi {
             android.util.Log.i("metrics", "asr_out id=" + nie.translator.rtranslator.tools.PrivacyLog.id(text) + " lang=" + bareLanguage(languageCode)
                     + " score=" + Math.round(confidenceScore * 100) / 100.0 + " chars=" + text.length());
         }
-        if (isFinal) nie.translator.rtranslator.tools.Timeline.recognised(System.currentTimeMillis(), text);   //magi.220
+        if (isFinal) nie.translator.rtranslator.tools.Timeline.recognised(System.currentTimeMillis(), answering, text);   //magi.220
         //magi.414: the engine of this answer, for the listeners 
         lastAnswerEngine = nothing(text) ? "none" : answerEngine != null ? answerEngine : "-";
         answerEngine = null;
@@ -1921,7 +1928,7 @@ public class Recognizer extends NeuralNetworkApi {
         boolean gone1 = text1 == null || UNDEFINED_TEXT.equals(text1), gone2 = text2 == null || UNDEFINED_TEXT.equals(text2);
         if ("ja".equals(bareLanguage(languageCode1)) && !gone1 && (gone2 || confidenceScore1 >= confidenceScore2)) rememberContext(text1, languageCode1, confidenceScore1);
         else if ("ja".equals(bareLanguage(languageCode2)) && !gone2 && (gone1 || confidenceScore2 > confidenceScore1)) rememberContext(text2, languageCode2, confidenceScore2);
-        nie.translator.rtranslator.tools.Timeline.recognised(System.currentTimeMillis(), text1, text2);   //magi.220
+        nie.translator.rtranslator.tools.Timeline.recognised(System.currentTimeMillis(), answering, text1, text2);   //magi.220
         //magi.414: the engine of this answer, for the listeners
         lastAnswerEngine = nothing(text1) && nothing(text2) ? "none" : answerEngine != null ? answerEngine : "-";
         answerEngine = null;
@@ -1935,6 +1942,13 @@ public class Recognizer extends NeuralNetworkApi {
             nie.translator.rtranslator.tools.FlowShadow.done();
         }
     }
+
+    /** the number of the utterance being answered (recognizer thread): 0 when it was handed on without one. Kept until
+     *  the next part is taken, so that a second answer for the same part is known as one */
+    private int answering = 0;
+
+    /** inside a result callback: the number the audio of this answer was handed on with */
+    public int answeredUtterance() { return answering; }
 
     /** trial rustFlowShadow: the part being answered (recognizer thread), 0 once its answer went out */
     private long flowPart = 0;
@@ -2041,6 +2055,8 @@ public class Recognizer extends NeuralNetworkApi {
         private double otherScore = 0;
         /** the part's number in the trial rustFlowShadow (0: off) */
         private long flowPart;
+        /** the number of its utterance (see answering) */
+        private int utterance;
         /** when this audio was queued (elapsedRealtime), for the queue wait in the log */
         private long queuedAtMs = SystemClock.elapsedRealtime();   //magi.396: set to when the audio was handed in
         /** magi.397: Parakeet's result of this two-language part, heard first */
