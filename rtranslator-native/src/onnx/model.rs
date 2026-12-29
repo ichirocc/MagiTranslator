@@ -210,7 +210,7 @@ pub fn parse_tensor(buf: &[u8]) -> Result<Tensor, String> {
         raw = Some(&ext_buf);
     }
     let shape: Vec<usize> = dims.iter().map(|&d| d as usize).collect();
-    let n: usize = shape.iter().product();
+    let n = shape.iter().try_fold(1usize, |a, &d| a.checked_mul(d)).ok_or("tensor shape too large")?;
     let data = match dt {
         dtype::FLOAT => Data::F32(match raw {
             Some(r) => r.chunks_exact(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect(),

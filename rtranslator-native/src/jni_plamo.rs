@@ -60,6 +60,8 @@ pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeC
     };
     let has_partial = has(&mut env, "onPartial", "([B)V");
     let has_cancel = has(&mut env, "isCancelled", "()Z");
+    // SAFETY: both copies are used only by the two callbacks below, which the engine calls on this thread during this
+    // native call (complete_ids_inner), never at the same time as each other or as `env`
     let mut env_p = unsafe { env.unsafe_clone() };
     let env_c = std::cell::RefCell::new(unsafe { env.unsafe_clone() });
     let mut on_text = |text: &[u8]| {
@@ -165,7 +167,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeF
 pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeTokenize<'l>(env: JNIEnv<'l>, _: JClass, handle: jlong, text: JByteArray<'l>) -> jni::sys::jintArray {
     let Ok(eh) = crate::handles::get::<Engine>(handle) else { return std::ptr::null_mut() };
     let Ok(b) = env.convert_byte_array(&text) else { return std::ptr::null_mut() };
-    let ids = { let e = crate::handles::lock(&eh); e.tok.tokenize(&String::from_utf8_lossy(&b)) };
+    let Ok(ids) = catch_unwind(AssertUnwindSafe(|| { let e = crate::handles::lock(&eh); e.tok.tokenize(&String::from_utf8_lossy(&b)) })) else { return std::ptr::null_mut() };
     match env.new_int_array(ids.len() as i32) {
         Ok(a) => { let _ = env.set_int_array_region(&a, 0, &ids); a.into_raw() }
         Err(_) => std::ptr::null_mut(),
@@ -179,7 +181,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeD
     let n = env.get_array_length(&ids).unwrap_or(0).max(0) as usize;
     let mut v = vec![0i32; n];
     if env.get_int_array_region(&ids, 0, &mut v).is_err() { return std::ptr::null_mut(); }
-    let bytes: Vec<u8> = { let e = crate::handles::lock(&eh); v.iter().flat_map(|&i| e.tok.piece(i)).collect() };
+    let Ok(bytes) = catch_unwind(AssertUnwindSafe(|| -> Vec<u8> { let e = crate::handles::lock(&eh); v.iter().flat_map(|&i| e.tok.piece(i)).collect() })) else { return std::ptr::null_mut() };
     env.byte_array_from_slice(&bytes).map(|a| a.into_raw()).unwrap_or(std::ptr::null_mut())
 }
 
@@ -188,7 +190,7 @@ pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeD
 #[no_mangle]
 pub extern "system" fn Java_nie_translator_rtranslator_plamo_PlamoEngine_nativeExportPrefix<'l>(mut env: JNIEnv<'l>, _: JClass, handle: jlong, slot: jint, n: jint) -> jni::sys::jobjectArray {
     let Ok(eh) = crate::handles::get::<Engine>(handle) else { return std::ptr::null_mut() };
-    let (ids, k, v) = { let e = crate::handles::lock(&eh); e.export_prefix(slot.max(0) as usize) };
+    let Ok((ids, k, v)) = catch_unwind(AssertUnwindSafe(|| { let e = crate::handles::lock(&eh); e.export_prefix(slot.max(0) as usize) })) else { return std::ptr::null_mut() };
     let n = n.max(0) as usize;
     if ids.is_empty() || n > ids.len() { return std::ptr::null_mut(); }
     let Ok(arr) = env.new_object_array((k.len() + v.len()) as i32, "[F", JObject::null()) else { return std::ptr::null_mut() };

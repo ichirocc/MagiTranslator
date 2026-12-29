@@ -11,6 +11,7 @@ public class JaCareAsrFixTest {
 
     public static void main(String[] args) {
         newYorkIsBathing();
+        firedLineNumbers();
         decimalsHeardAsTen();
         // magi.344: the context rules (setting jaTransferContext)
         eq("12", String.valueOf(JaCareAsrFix.contextRuleCount()));
@@ -466,5 +467,23 @@ public class JaCareAsrFixTest {
         eq("0.5ミリグラム飲みます。", JaCareAsrFix.fix("0てん5ミリグラム飲みます。"));
         for (String t : new String[]{"3点500円です。", "一年に2てん3回やってます。", "2てん3人来ます。", "2てん3日休みます。", "2てん3か月です。", "10てんのうち7てん取りました。", "3てんほど足りません。"})
             eq(t, JaCareAsrFix.fix(t));
+    }
+
+    /** 12-29: the asr_fix log line names the table lines that fired, numbers only */
+    static void firedLineNumbers() {
+        String fired = JaCareAsrFix.firedLines("ベッドに異常して");
+        eq("true", String.valueOf(!fired.isEmpty() && fired.matches("[0-9]+(,[0-9]+)*")));
+        eq("", JaCareAsrFix.firedLines("今日はいい天気です。"));
+        eq("true", String.valueOf(JaCareAsrFix.firedContextLines("じゃあ以上しましょう。", "車椅子のブレーキをかけてください。").matches("[0-9]+")));
+        eq("", JaCareAsrFix.firedContextLines("じゃあ以上しましょう。", "お茶を飲みましょう。"));
+        try {
+            java.util.List<String> table = new java.util.ArrayList<>();
+            try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(
+                    JaCareAsrFix.class.getResourceAsStream("/jane/asr_care_fix.tsv"), java.nio.charset.StandardCharsets.UTF_8))) {
+                for (String l; (l = r.readLine()) != null; ) table.add(l);
+            }
+            String line = table.get(Integer.parseInt(fired.split(",")[0]) - 1);
+            eq("true", String.valueOf(line.contains("異常")));
+        } catch (java.io.IOException e) { eq("table read", e.toString()); }
     }
 }
