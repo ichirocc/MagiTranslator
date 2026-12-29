@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compares RuleCheck's output for main and for the PR: chat lines that changed, and per heard set the places put right
 (a fix row whose heard text lacks the right word and whose output has it) and the keep rows changed. Markdown on stdout;
-exit 1 when the PR puts fewer places right or changes more keep rows than main."""
+exit 1 when the PR puts fewer places right, changes more keep rows or breaks more right places than main."""
 import sys
 from collections import defaultdict
 
@@ -29,26 +29,28 @@ if len(changed) > 20:
     print(f"- ほか {len(changed) - 20} 行")
 
 def score(heard):
-    s = defaultdict(lambda: [0, 0, 0, 0])   # wrong, put right, keep, keep changed
+    s = defaultdict(lambda: [0, 0, 0, 0, 0])   # wrong, put right, keep, keep changed, right ones broken
     for (name, _, _), (kind, word, text, out) in heard.items():
         r = s[name]
         if kind == "fix":
             if word not in text:
                 r[0] += 1
                 r[1] += word in out
+            else:
+                r[4] += word not in out
         else:
             r[2] += 1
             r[3] += out != text
     return s
 
 b, h = score(base_heard), score(head_heard)
-print("\n| 聞き取りの組（使い切り＝見張り専用） | 間違えた所 | 直った main → PR | 変わってはいけない | 変わった main → PR |")
-print("|---|---|---|---|---|")
+print("\n| 聞き取りの組（使い切り＝見張り専用） | 間違えた所 | 直った main → PR | 変わってはいけない | 変わった main → PR | 正しかった所が崩れた main → PR |")
+print("|---|---|---|---|---|---|")
 worse = False
 for name in sorted(set(b) | set(h)):
-    x, y = b.get(name, [0, 0, 0, 0]), h.get(name, [0, 0, 0, 0])
-    print(f"| {name} | {y[0]} | {x[1]} → {y[1]} | {y[2]} | {x[3]} → {y[3]} |")
-    worse |= y[1] < x[1] or y[3] > x[3]
+    x, y = b.get(name, [0, 0, 0, 0, 0]), h.get(name, [0, 0, 0, 0, 0])
+    print(f"| {name} | {y[0]} | {x[1]} → {y[1]} | {y[2]} | {x[3]} → {y[3]} | {x[4]} → {y[4]} |")
+    worse |= y[1] < x[1] or y[3] > x[3] or y[4] > x[4]
 if worse:
-    print("\n**直った数が減ったか、変わってはいけない文が変わりました。**")
+    print("\n**直った数が減ったか、変わってはいけない文が変わったか、正しかった所が崩れました。**")
 sys.exit(1 if worse else 0)
