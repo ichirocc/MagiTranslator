@@ -507,6 +507,8 @@
     <string name="power_save_label">Power saving</string>
     <string name="power_save_hint">Power saving is on: Gemini speech recognition is not used (Whisper recognises). Tap to open the battery saver settings.</string>
     <string name="preference_title_mic_beamform">Aim two microphones at the voice</string>
+    <string name="trial_ended">“%1$s” has done its job and was switched off</string>
+    <string name="trial_ended_row">Its check passed, so it was switched off.</string>
     <string name="trial_not_working_beside">Not working now: “%1$s” is on.</string>
     <string name="trial_not_working_without">Not working now: “%1$s” is off.</string>
     <string name="preference_title_rust_mic">Microphone read in Rust (trial)</string>

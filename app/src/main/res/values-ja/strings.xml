@@ -448,6 +448,8 @@
     <string name="power_save_label">省電力モード</string>
     <string name="power_save_hint">省電力モードがオンです。Gemini の音声認識は使われず、Whisper で認識します。タップすると省電力の設定を開きます。</string>
     <string name="preference_title_mic_beamform">2つのマイクで声をねらう</string>
+    <string name="trial_ended">「%1$s」は確かめ終わったので、オフにしました</string>
+    <string name="trial_ended_row">確かめ終わったので、自動でオフにしました。</string>
     <string name="trial_not_working_beside">いまは働いていません（「%1$s」がオンのため）</string>
     <string name="trial_not_working_without">いまは働いていません（「%1$s」がオフのため）</string>
     <string name="preference_title_rust_mic">マイクを Rust で読む（試し）</string>

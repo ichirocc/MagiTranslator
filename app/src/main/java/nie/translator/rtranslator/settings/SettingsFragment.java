@@ -700,6 +700,13 @@ public class SettingsFragment extends PreferenceFragmentCompat {
             row.setSummary(other == null ? own : getString(TrialOverlap.blockedByOn(key, on)
                     ? R.string.trial_not_working_beside : R.string.trial_not_working_without, other.getTitle()) + "\n" + own);
         }
+        for (String key : new String[]{nie.translator.rtranslator.tools.TrialEnds.TEXT, nie.translator.rtranslator.tools.FlowShadow.KEY}) {
+            Preference row = rowOf(key);
+            if (row == null || activity == null) continue;
+            if (!summaries.containsKey(key)) summaries.put(key, row.getSummary());
+            boolean ended = !on.test(key) && nie.translator.rtranslator.tools.TrialEnds.ended(activity, key);
+            row.setSummary(ended ? getString(R.string.trial_ended_row) + "\n" + summaries.get(key) : summaries.get(key));
+        }
     }
 
     /** the row of a key on the screen shown, or null (the row is on another screen or was removed) */
@@ -711,7 +718,8 @@ public class SettingsFragment extends PreferenceFragmentCompat {
     //a field for the same reason as languageListener; listens to the settings' own store, so the rows' own
     //change listeners are left alone
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener dependencyListener = (sp, key) -> {
-        if (TrialOverlap.about(key)) showNotWorking();
+        if (TrialOverlap.about(key) || nie.translator.rtranslator.tools.TrialEnds.TEXT.equals(key)
+                || nie.translator.rtranslator.tools.FlowShadow.KEY.equals(key)) showNotWorking();
         for (String[] line : DEPENDENCIES) for (int i = 1; i < line.length; i++) if (line[i].equals(key)) { applyDependencies(); return; }
     };
 
