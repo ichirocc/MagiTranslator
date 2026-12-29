@@ -315,6 +315,18 @@
             android:title="@string/preference_title_photo_grid"
             android:summary="@string/preference_description_photo_grid"
             app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="recordCards"
+            android:defaultValue="false"
+            android:title="@string/preference_title_record_cards"
+            android:summary="@string/preference_description_record_cards"
+            app:iconSpaceReserved="false" />
+        <androidx.preference.SwitchPreference
+            android:key="reviewBox"
+            android:defaultValue="false"
+            android:title="@string/preference_title_review_box"
+            android:summary="@string/preference_description_review_box"
+            app:iconSpaceReserved="false" />
     </androidx.preference.PreferenceCategory>
 
     <androidx.preference.PreferenceCategory

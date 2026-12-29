@@ -1060,6 +1060,18 @@ public class Translator extends NeuralNetworkApi {
         }
     }
 
+    /**
+     * A translation marked to be checked, made once more on request ("訳し直す", Alternatives.again). Off the main thread.
+     * @return the one in which the checks find nothing, "" when none was drawn, null when it could not run now
+     */
+    @Nullable
+    public String translateAgain(String text, String src, String tgt, String shown, java.util.function.BooleanSupplier stop) {
+        return withPlamo(src, tgt, text, stop, (model, read, terms, stopped) -> {
+            String t = nie.translator.rtranslator.jane.Alternatives.again(model, src, tgt, text, read, terms, shown, stopped);
+            return t.isEmpty() && stopped.getAsBoolean() ? null : t;   //stopped half way: not the same as nothing found
+        });
+    }
+
     private volatile boolean preloadJaViTried = false;
 
     /**
@@ -1833,10 +1845,28 @@ public class Translator extends NeuralNetworkApi {
         return lastLines;
     }
 
-    /** The lines translated so far, up to the first one still missing, as one result (main thread). */
-    private void notifyLines(String text, java.util.List<nie.translator.rtranslator.voice_translation._text_translation.TextParts.Part> lines, String[] results, long id, boolean isFinal, CustomLocale languageInput, CustomLocale languageOutput) {
-        StringBuilder joined = new StringBuilder();
+    /**
+     * One line of the last text in parts gets another translation, chosen or made again by the user (main thread).
+     * @return the whole translation with it, null when {@code of} is no longer the last text
+     */
+    @Nullable
+    public String replaceLine(LineResults of, int index, String translation) {
+        if (of == null || of != lastLines || index < 0 || index >= of.results.length) return null;
+        String before = joined(of.parts, of.results);
+        String[] results = of.results.clone();
+        results[index] = translation;
+        lastLines = new LineResults(of.text, of.parts, results);
+        String all = joined(of.parts, results);
         boolean review = false;
+        for (String r : results) review |= nie.translator.rtranslator.jane.ReviewMarks.isMarked(r);
+        nie.translator.rtranslator.jane.ReviewMarks.record(all, review);
+        if (lastOutputText != null && before.equals(lastOutputText.getMessage().getText())) lastOutputText.getMessage().setText(all);   //shown again when the screen comes back
+        return all;
+    }
+
+    /** the lines up to the first one still missing */
+    private static String joined(java.util.List<nie.translator.rtranslator.voice_translation._text_translation.TextParts.Part> lines, String[] results) {
+        StringBuilder joined = new StringBuilder();
         String lead = "";   //of an empty result: the line break before it is kept
         for (int i = 0; i < results.length; i++) {
             String r = results[i];
@@ -1846,9 +1876,15 @@ public class Translator extends NeuralNetworkApi {
             if (joined.length() > 0) joined.append(lead);
             lead = "";
             joined.append(r);
-            review |= nie.translator.rtranslator.jane.ReviewMarks.isMarked(r);
         }
-        String all = joined.toString();
+        return joined.toString();
+    }
+
+    /** The lines translated so far, up to the first one still missing, as one result (main thread). */
+    private void notifyLines(String text, java.util.List<nie.translator.rtranslator.voice_translation._text_translation.TextParts.Part> lines, String[] results, long id, boolean isFinal, CustomLocale languageInput, CustomLocale languageOutput) {
+        String all = joined(lines, results);
+        boolean review = false;
+        for (int i = 0; i < results.length && results[i] != null; i++) review |= nie.translator.rtranslator.jane.ReviewMarks.isMarked(results[i]);
         if (isFinal) {
             lastLines = new LineResults(text, lines, results.clone());
             nie.translator.rtranslator.jane.ReviewMarks.record(all, review);

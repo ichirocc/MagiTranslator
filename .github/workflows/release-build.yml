@@ -100,6 +100,7 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/jane/HintWordsTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/NumberRepairTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/SafetyCheckTest.java \
+            app/src/test/java/nie/translator/rtranslator/jane/ReviewReasonTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/SameMeaningTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/NePiecesTest.java \
             app/src/test/java/nie/translator/rtranslator/jane/JaBelowZeroTest.java \
@@ -138,6 +139,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.SameMeaningTest   # right translations the check stopped (magi.508)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.NePiecesTest   # two of a medicine is not two days (magi.506)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.SafetyCheckTest   # the unit of a number, a lost "do not" (safetyCheck)
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.ReviewReasonTest   # what to look at in a translation to be checked, and where it stands
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.NumberRepairTest   # a number's zeros put back as said (magi.421, numberRepair)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.JaBelowZeroTest   # 氷点下 as minus, a minus said in Nepali, busy without examples (magi.422)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jt nie.translator.rtranslator.jane.CtcDigitFillTest   # a number the TDT left out put back from CTC (magi.423, ctcDigitFill)
@@ -239,6 +241,8 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoOrder.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoRules.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoGrid.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoCards.java \
+            app/src/main/java/nie/translator/rtranslator/jane/ReviewMarks.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoFit.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoPaint.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoStrip.java \
@@ -253,6 +257,7 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoMarksTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoOrderTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoGridTest.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoCardsTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoFitTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoPaintTest.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/_text_translation/PhotoStripTest.java \
@@ -358,6 +363,7 @@ jobs:
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoMarksTest   # handwriting: crossed out, corrected, slanted, columns (magi.445)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoOrderTest   # a photo read in order: tables row by row, a side panel apart, vertical tiers
           java -Djava.awt.headless=true -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoGridTest   # a ruled table cell by cell: askew, broken lines, the pattern of a screen
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoCardsTest   # a record table as cards: no time or name in the wrong card
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoFitTest   # a translation put in the place of the words on a photo: kept, smaller, wrapped, cut
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoPaintTest   # the words on a photo covered with their background, ruled lines kept
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation._text_translation.PhotoStripTest   # a tilted line covered along its slant, the lines beside it kept

@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- one line of a card: what was written, small, and its translation, large; the red box when it is to be checked -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="8dp"
+    android:foreground="?attr/selectableItemBackground"
+    android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/review_head"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/review_strip"
+        android:drawableStart="@drawable/review_triangle"
+        android:drawablePadding="6dp"
+        android:gravity="center_vertical"
+        android:paddingStart="12dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="6dp"
+        android:textColor="?attr/colorError"
+        android:textSize="15sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/item_body"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/item_heading"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:hyphenationFrequency="none"
+        android:lineSpacingMultiplier="1.2"
+        android:textAlignment="viewStart"
+        android:textColor="?attr/colorTextLevel3"
+        android:textSize="13sp"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/item_source"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:hyphenationFrequency="none"
+        android:lineSpacingMultiplier="1.2"
+        android:textAlignment="viewStart"
+        android:textColor="?attr/colorTextLevel3"
+        android:textSize="16sp" />
+
+    <TextView
+        android:id="@+id/item_translation"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:hyphenationFrequency="none"
+        android:lineSpacingMultiplier="1.2"
+        android:textAlignment="viewStart"
+        android:textColor="?attr/colorTextLevel0"
+        android:textSize="21sp"
+        android:fontFamily="sans-serif-medium"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/item_missing"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:hyphenationFrequency="none"
+        android:lineSpacingMultiplier="1.2"
+        android:textAlignment="viewStart"
+        android:textColor="?attr/magiWarn"
+        android:textSize="16sp"
+        android:text="@string/photo_cards_missing"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/item_cut"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:hyphenationFrequency="none"
+        android:lineSpacingMultiplier="1.2"
+        android:textAlignment="viewStart"
+        android:textColor="?attr/magiWarn"
+        android:textSize="14sp"
+        android:text="@string/photo_cards_cut"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/item_actions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingBottom="8dp"
+        android:visibility="gone">
+
+        <include layout="@layout/component_review_actions" />
+    </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

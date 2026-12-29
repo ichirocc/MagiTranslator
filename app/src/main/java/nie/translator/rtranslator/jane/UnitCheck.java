@@ -117,4 +117,57 @@ public final class UnitCheck {
         }
         return null;
     }
+
+    /** Where a number and the unit after it stand in the text as it is written: {number, start, end, units}. */
+    private static List<Object[]> places(String text) {
+        StringBuilder half = new StringBuilder();   // one character for each: the places stay those of the text
+        for (char c : text.toCharArray()) half.append(c >= '０' && c <= '９' ? (char) (c - '０' + '0') : c >= '०' && c <= '९' ? (char) (c - '०' + '0') : c == '．' ? '.' : c == '，' ? ',' : c);
+        List<Object[]> out = new ArrayList<>();
+        Matcher m = NUMBER.matcher(half);
+        while (m.find()) {
+            Matcher u = UNIT.matcher(half.substring(m.end()));
+            int units = 0, end = m.end();
+            if (u.find()) for (int i = 0; i < UNITS.length; i++) if (u.group(i + 1) != null) { units = (Integer) UNITS[i][0]; end = m.end() + u.end(); }
+            if (m.group(2) == null) out.add(new Object[]{plain(m.group(1)), m.start(), end, units});
+            else if (units != 0) out.add(new Object[]{value(m.group(2)), m.start(), end, units});
+        }
+        return out;
+    }
+
+    /**
+     * For the screen: where the number that {@link #wrong} names stands in the source and in the translation, each with its
+     * unit, as {start, end}; null where it is not found (a number written in kanji).
+     */
+    static int[][] where(String source, String out, String number) {
+        List<Object[]> from = places(source), to = places(out);
+        for (Object[] a : from) {
+            if (!a[0].equals(number) || (int) a[3] == 0) continue;
+            boolean kept = false;
+            int[] other = null;
+            for (Object[] b : to) {
+                if (!b[0].equals(number)) continue;
+                if ((int) b[3] == 0 || ((int) b[3] & (int) a[3]) != 0) kept = true;
+                else if (other == null || !taken(from, number, (int) b[3])) other = new int[]{(int) b[1], (int) b[2]};
+            }
+            if (!kept) return new int[][]{{(int) a[1], (int) a[2]}, other};
+        }
+        return new int[][]{null, null};
+    }
+
+    /** the source has this number with this unit too (2回、2錠): that one is not the mistake */
+    private static boolean taken(List<Object[]> from, String number, int units) {
+        for (Object[] a : from) if (a[0].equals(number) && ((int) a[3] & units) != 0) return true;
+        return false;
+    }
+
+    /** where a number of the source that the translation does not have at all stands, or null */
+    static int[] lost(String source, String out) {
+        List<Object[]> to = places(out);
+        for (Object[] a : places(source)) {
+            boolean there = false;
+            for (Object[] b : to) there |= b[0].equals(a[0]);
+            if (!there) return new int[]{(int) a[1], (int) a[2]};
+        }
+        return null;
+    }
 }
