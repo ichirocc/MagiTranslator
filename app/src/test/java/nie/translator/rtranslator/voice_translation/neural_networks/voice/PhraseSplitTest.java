@@ -185,17 +185,6 @@ public class PhraseSplitTest {
             int c5 = PhraseSplit.quietestCut(fivePart, rate);
             yes(c5 >= PhraseSplit.MIN_PART_MILLIS * rate / 1000, "cap: the part handed on keeps its minimum length");
         }
-        {   // magi.211: short noise in ja+ne, values from device magi.172 08:35-08:45
-            int r = 16000;
-            yes(PhraseSplit.dualNoise(r * 3 / 2, r, -1.35, -1.25), "dual noise: (悲鳴) 1.5 s -1.35/-1.25 dropped");
-            yes(!PhraseSplit.dualNoise(r * 2, r, -0.66, -1.22), "dual noise: ありがとう -0.66 kept");
-            yes(!PhraseSplit.dualNoise(r * 3 / 2, r, -1.02, -1.25), "dual noise: 美味しいな -1.02 kept");
-            yes(!PhraseSplit.dualNoise(r * 3, r, -1.5, -1.5), "dual noise: a 3 s part is not judged");
-            yes(PhraseSplit.dualNoise(r * 5 / 2, r, -1.6, -1.3), "dual noise: 2.5 s is still short");
-            yes(PhraseSplit.neTooUnsure(-1.27), "ne -1.27 (noise, seq 94) not recognised again");
-            yes(!PhraseSplit.neTooUnsure(-1.12), "ne -1.12 (real Nepali, FLEURS 2 s) recognised again");
-            yes(!PhraseSplit.neTooUnsure(-0.94), "ne -0.94 (real Nepali, FLEURS whole clip) recognised again");
-        }
         {   // magi.219: leading silence trimmed to 1.5 s before the first speech
             int r = 16000;
             float[] lead = new float[r * 12];
@@ -207,14 +196,10 @@ public class PhraseSplitTest {
             yes(PhraseSplit.unvoicedPart(2, 0), "BGM singing 2/0 not recognised");
             yes(PhraseSplit.unvoicedPart(1, 0), "BGM singing 1/0 not recognised");
             yes(!PhraseSplit.unvoicedPart(1, 1), "1/1 recognised (magi.219: real speech in a loud room counted so)");
-            yes(PhraseSplit.skipWhisperAfterEmpty(1, 0.60), "magi.271: (笑) 1/0.60 not given to Whisper");
-            yes(PhraseSplit.skipWhisperAfterEmpty(2, 0.64), "magi.271: ん~ 2/0.64 not given to Whisper");
-            yes(!PhraseSplit.skipWhisperAfterEmpty(1, 0.77), "magi.271: はい 1/0.77 given to Whisper");
-            yes(PhraseSplit.skipWhisperAfterEmpty(1, 0.74, 1), "magi.398: one speech read (アイリーとラスト 12-19) not given to Whisper");
-            yes(PhraseSplit.emptyShortInDual(4), "magi.399: two languages, Parakeet empty, 4 speech reads: Whisper not run");
-            yes(PhraseSplit.emptyShortInDual(6), "magi.399: 13:22:13 (6 reads, Nepali row) not run");
-            yes(!PhraseSplit.emptyShortInDual(56), "magi.399: 56 speech reads still given to Whisper");
-            yes(!PhraseSplit.emptyShortInDual(-1), "magi.399: unknown reads given to Whisper");
+            yes(PhraseSplit.emptyShortInDual(4), "magi.399: two languages, Parakeet empty, 4 speech reads: nothing said");
+            yes(PhraseSplit.emptyShortInDual(6), "magi.399: 13:22:13 (6 reads, Nepali row) nothing said");
+            yes(!PhraseSplit.emptyShortInDual(56), "magi.399: 56 speech reads: a voice");
+            yes(!PhraseSplit.emptyShortInDual(-1), "magi.399: unknown reads: not judged");
             yes(PhraseSplit.askNepaliWhenShort(4, -0.12), "a short reply the Japanese model is not quite sure of: the Nepali model hears it too");
             yes(PhraseSplit.askNepaliWhenShort(10, -0.07), "ten speech reads are short");
             yes(!PhraseSplit.askNepaliWhenShort(11, -0.12), "a longer part: as before");
@@ -224,10 +209,6 @@ public class PhraseSplitTest {
             yes(!PhraseSplit.askNepaliAtStart(true, 18_516, 9), "a short Japanese answer and a long rest: all of it is heard");
             yes(!PhraseSplit.askNepaliAtStart(false, 29_000, 0), "nothing sure in Japanese: all of it is heard");
             yes(!PhraseSplit.askNepaliAtStart(true, 7_764, 60), "a short part: all of it is heard");
-            yes(!PhraseSplit.skipWhisperAfterEmpty(1, 0.77, 3), "magi.398: はい with more speech reads still given to Whisper");
-            yes(!PhraseSplit.skipWhisperAfterEmpty(1, 0.77, -1), "magi.398: speech reads unknown: as before");
-            yes(!PhraseSplit.skipWhisperAfterEmpty(5, 0.50), "magi.271: 5 voiced reads given to Whisper");
-            yes(!PhraseSplit.skipWhisperAfterEmpty(-1, 0.0), "magi.271: unknown counts given to Whisper");
             yes(!PhraseSplit.unvoicedPart(7, 0), "magi.246: 7/0 recognised again (quiet speech)");
             yes(!PhraseSplit.unvoicedPart(3, 0), "magi.246: 3/0 recognised again");
             yes(!PhraseSplit.unvoicedPart(7, 1), "magi.242: 7/1 recognised");
@@ -284,14 +265,17 @@ public class PhraseSplitTest {
                 "ahead: not without speech, not for speech before the cut, not once the usual cut is due");
         yes(PhraseSplit.cutAtSentence(10_300, 10_300, 10_000) && !PhraseSplit.cutAtSentence(10_300, 10_300, 10_500)
                 && !PhraseSplit.cutAtSentence(0, 0, 0) && !PhraseSplit.cutAtSentence(10_300, 9_000, 10_000), "ahead: cut at a whole sentence only while nobody spoke since");
+        yes(!PhraseSplit.hearMidSpeech(4_900, 1_000, 0, false) && PhraseSplit.hearMidSpeech(5_000, 1_000, 0, false), "mid-speech: from 4 s of the part on");
+        yes(!PhraseSplit.hearMidSpeech(7_900, 1_000, 5_000, false) && PhraseSplit.hearMidSpeech(8_000, 1_000, 5_000, false), "mid-speech: every 3 s");
+        yes(!PhraseSplit.hearMidSpeech(9_000, 1_000, 5_000, true) && PhraseSplit.hearMidSpeech(10_000, 6_000, 5_000, false) && !PhraseSplit.hearMidSpeech(10_000, 0, 0, false),
+                "mid-speech: never while the last one is not back; a hearing before this part does not count");
+        PhraseSplit.countMid(0, 77L, 5_000, 400);
+        yes(PhraseSplit.isMidToken(77L) && !PhraseSplit.isMidToken(78L) && !PhraseSplit.isMidToken(0), "mid-speech: its parts are told by the token");
         java.util.function.Predicate<String> ended = last -> last.endsWith("でした");
         yes(PhraseSplit.capHold("今年は黒字です。昨年は赤字でした。", false, ended) == null && PhraseSplit.capHold("昨年は赤字でした。", false, ended) == null,
                 "cap: a last sentence said to its end is not held");
         cs = PhraseSplit.capHold("今年は黒字です。昨年は赤字で。", false, ended);
         yes(cs != null && cs[1].equals("昨年は赤字で"), "cap: a last sentence cut in the middle is held");
-        yes(PhraseSplit.keepWhenWhisperHeardNothing("今日は人が多いですね。", -0.35) && !PhraseSplit.keepWhenWhisperHeardNothing("今日は人が多いですね。", -0.45)
-                && !PhraseSplit.keepWhenWhisperHeardNothing("あーまー。", -0.35) && !PhraseSplit.keepWhenWhisperHeardNothing(null, 0),
-                "two languages: Parakeet's sentence stays when Whisper heard nothing, not a guess or a word");
         if (failures > 0) { System.out.println(failures + " FAILED"); System.exit(1); }
         System.out.println("ALL PASSED");
     }

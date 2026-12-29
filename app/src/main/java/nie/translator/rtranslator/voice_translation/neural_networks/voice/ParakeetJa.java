@@ -30,7 +30,7 @@ import ai.onnxruntime.OrtSession;
  * Measured before it came here: on the 20 FLEURS utterances whisper-small got most wrong, CER 10.6% (int8, the
  * shipped files) against about 23% for whisper-small; on Ken's recordings of 12-10 (TV news, a cooking show) 2-21%
  * against Whisper's 14-24%. Quiet speech far behind other sound may come back empty (trained to give nothing for
- * noise): Gemini's text is then used, as for a part Whisper drops.
+ * noise): Gemini's text is then used, where it is on.
  *
  * Pipeline, the same as tools/parakeet_ja/reference_decode.py (which matched NeMo's own transcription on all 20):
  * preemphasis 0.97, 512-point STFT (hop 160, Hann 400 centred, zero padding), power, 80 mel (the model's own
@@ -53,7 +53,7 @@ final class ParakeetJa {
 
     static final class Result {
         final String text;
-        /** average log probability of the chosen tokens (like Whisper's score: 0 sure, negative less so); 0 when empty */
+        /** average log probability of the chosen tokens (0 sure, negative less so); 0 when empty */
         final double score;
         final long featMs, encMs, decMs;
         final int frames, tokens;
@@ -75,6 +75,10 @@ final class ParakeetJa {
 
         /** how sure the CTC head was for each piece written (native Output.ctc_sure, 0 sure); NaN: not known */
         double ctcSure = Double.NaN;
+
+        /** native flow::cut: the part can be cut between two sentences, here in the audio and here in the text; -1: no */
+        long cutMillis = -1;
+        int cutChars = -1;
 
         /** the same result with another text (the CTC tail added) */
         Result withText(String t) { return withText(t, score); }
@@ -125,8 +129,6 @@ final class ParakeetJa {
         return split(d) || new File(d, COMBINED).isFile();
     }
 
-    /** setting (off by default): compare mode, Whisper's text used and Parakeet's logged beside it (asr_model_diff) */
-    static final String KEY_SHADOW = "parakeetShadowJa";
 
     /** setting (on by default): the names in Settings favoured while decoding (ParakeetHotwords) */
     static final String KEY_NAMES = "parakeetNameBoost";
@@ -199,12 +201,12 @@ final class ParakeetJa {
     static final String KEY_PARALLEL = "parakeetParallel";
     /**
      * magi.397 setting parakeetFirstDual (off by default, to be measured): a two-language part with Japanese (ja+ne,
-     * the centre mic) is heard by Parakeet first; a sure Japanese text is taken at once and Whisper is not run.
+     * the centre mic) is heard by Parakeet first; a sure Japanese text is taken at once.
      * Device 12-19 06:52-06:55: Whisper's two rows took 4-6 s a 3 s part (3000 frames), Parakeet 1.1 s, and the
      * counting (「十八」「二十九」) lost to the Nepali row and was translated as made-up Japanese.
      */
     static final String KEY_FIRST_DUAL = "parakeetFirstDual";
-    /** a Parakeet text at least this sure (average log-probability) is Japanese speech without Whisper */
+    /** a Parakeet text at least this sure (average log-probability) is Japanese speech at once */
     static final double FIRST_DUAL_MIN_SCORE = -0.3;
 
     /** magi.406 setting dualGuard (off by default, to be measured): see Recognizer.sparse and DUAL_LOW_SCORE */
@@ -410,10 +412,15 @@ final class ParakeetJa {
     private volatile ParakeetTpu tpu;
     private boolean released;
 
-    /** opened beside the loading (it takes up to two seconds): the parts before it is open are recognised as before */
+    private static final long TPU_AFTER_MS = 15_000;
+
+    /** opened some seconds after the loading: the parts before it is open are recognised as before */
     private void openTpu(Context app) {
         if (!androidx.preference.PreferenceManager.getDefaultSharedPreferences(app).getBoolean(ParakeetTpu.KEY, false)) return;
         new Thread(() -> {
+            //the translation model loads at the same moment and each asks for memory alone: this one asks when they are in
+            android.os.SystemClock.sleep(TPU_AFTER_MS);
+            synchronized (this) { if (released) return; }
             ParakeetTpu t = ParakeetTpu.open(app);
             if (t == null) return;
             synchronized (this) {
@@ -461,10 +468,6 @@ final class ParakeetJa {
         return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_NAMES, true);
     }
 
-    static boolean shadow(Context c) {
-        return androidx.preference.PreferenceManager.getDefaultSharedPreferences(c).getBoolean(KEY_SHADOW, false);
-    }
-
     /** characters that differ between two texts (edit distance), punctuation and spaces left out */
     static int difference(String a, String b) {
         a = a.replaceAll("[\\s、。，．,.!?！？「」]", "");
@@ -492,8 +495,15 @@ final class ParakeetJa {
     /** loads the sessions and the preprocessing tables; null when something is missing or broken (logged) */
     /** magi.284: which download the files are (the log shows it): v4 has the CTC head (name spotting), v3 the
      *  split prediction / joint networks, v2 neither */
+    /** v5 (Parakeet_ja_v5.zip) is told from v4 by its encoder's size: they hold the same files */
+    static boolean isV5(File d) { return new File(d, "encoder.int8.onnx").length() == V5_ENCODER; }
+    private static final long V5_ENCODER = 623_795_248L;
+
+    /** whether the installed model is the one whose encoder the TPU file holds: another one's decoder writes other words from it */
+    static boolean fitsTpu(Context c) { return isV5(dir(c)); }
+
     static String modelVersion(File d) {
-        if (new File(d, "ctc_w.bin").isFile() && new File(d, "ctc_b.bin").isFile()) return "model v4 (CTC head: name spotting on)";
+        if (new File(d, "ctc_w.bin").isFile() && new File(d, "ctc_b.bin").isFile()) return (isV5(d) ? "model v5" : "model v4") + " (CTC head: name spotting on)";
         if (split(d)) return "model v3 (no CTC head: name spotting off, re-download for v4)";
         return "model v2 (re-download for v4)";
     }
@@ -671,7 +681,8 @@ final class ParakeetJa {
     Result transcribe(float[] pcm, int valid) {
         long h = nativeHandle;   //magi.272: read once (the idle close could set it to 0 between the check and the call)
         if (h != 0) {
-            double[] st = new double[14];
+            double[] st = new double[16];
+            st[14] = st[15] = -1;   //a native library of before leaves them
             ParakeetTpu onTpu = tpu;
             String text = onTpu == null ? null : transcribeOnTpu(h, onTpu, pcm, valid, st);
             boolean viaTpu = text != null;
@@ -703,6 +714,8 @@ final class ParakeetJa {
             res.ctcSure = st[13];
             res.lastFrame = (int) st[11];
             res.tailFrame = (int) st[12];
+            res.cutMillis = (long) st[14];
+            res.cutChars = (int) st[15];
             return res;
         }
         if (encoder == null || melFb == null) { Log.w(TAG, "transcribe after close"); return null; }   //magi.266

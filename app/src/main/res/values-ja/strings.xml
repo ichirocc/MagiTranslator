@@ -156,7 +156,6 @@
     <string name="title_fragment_user_data">プロフィールを入力</string>
     <string name="title_fragment_download">モデルのダウンロード</string>
     <string name="title_mozilla_voice">音声翻訳モード用の高速モデル</string>
-    <string name="title_whisper_ram_reduction">音声認識のRAM削減</string>
     <string name="title_activity_settings">設定</string>
     <string name="title_activity_credit">API管理</string>
     <string name="header_recents_peers">最近</string>
@@ -167,7 +166,7 @@
     <string name="description_fragment_download">これから翻訳と音声認識に必要なニューラルネットワークモデルをダウンロードします。完了すればアプリを使えます（オフラインでも動作します）。</string>
     <string name="description_conversation">会話モードは、複数人の会話をリアルタイムに翻訳します。Bluetoothイヤホンの利用を推奨します。バックグラウンドや画面オフでも動作します（端末によってはバックグラウンドで性能が落ちることがあります）</string>
     <string name="description_walkie_talkie">スマホを2人の間に置いて話してください。近くの声を聞き取り、どちらの言語かを自動で判定して、相手の言語に訳します。画面を消しても動き続けます。</string>
-    <string name="description_notice">MagiTranslatorは音声認識に<a href="https://openai.com/index/whisper/">OpenAIのWhisper</a>、翻訳にMadlad・HY-MT・<a href="https://ai.meta.com/research/no-language-left-behind/">MetaのNLLB</a>などのモデルを使います。これらのモデルは処理が重く、6GB以上のRAMが必要です。最新のスマートフォンでお使いください。MagiTranslatorはRTranslatorを元にしています。詳しくはGitHubのプロジェクトページ<a href="https://github.com/ichirocc/MagiTranslator">こちら</a></string>
+    <string name="description_notice">MagiTranslatorは音声認識にParakeet（日本語）・IndicConformer（ネパール語）・VietASR（ベトナム語）、翻訳にMadlad・HY-MT・<a href="https://ai.meta.com/research/no-language-left-behind/">MetaのNLLB</a>などのモデルを使います。これらのモデルは処理が重く、6GB以上のRAMが必要です。最新のスマートフォンでお使いください。MagiTranslatorはRTranslatorを元にしています。詳しくはGitHubのプロジェクトページ<a href="https://github.com/ichirocc/MagiTranslator">こちら</a></string>
     <string name="description_download">%1$sをダウンロード中</string>
     <string name="description_transfer">%1$sを内部ストレージへ転送中</string>
     <string name="description_unzip">%1$sを展開中</string>
@@ -181,7 +180,6 @@
     <string name="description_model_hy">Tencentの中量級モデル。品質が最も高いモデルの1つですが、ネパール語には対応していません（ベトナム語に使用）。\n\nモデル: HY-MT-1.5 1.8B int8</string>
     <string name="description_model_madlad">Googleの大型モデル。400言語に対応し、ネパール語の翻訳に必要です。\n\nモデル: Madlad 3B int4</string>
     <string name="description_mozilla_voice">音声翻訳モードで高速モデル（Mozilla）を使い、遅延を減らします。品質は下がります。ネパール語では使われません。</string>
-    <string name="description_whisper_ram_reduction">Whisperモデルのメモリ使用量を900MBから500MBに減らします。処理速度は24%低下します。</string>
     <string name="description_dictionaries">単語の翻訳を改善するための翻訳辞書</string>
     <string name="preference_title_mic_sensitivity">マイクの感度</string>
     <string name="preference_title_languages_quality">品質の低い言語も表示</string>
@@ -275,15 +273,15 @@
     <string name="title_plamo">PLaMo 3 Translate（日本語⇄ネパール語）</string>
     <string name="description_plamo">Built with PLaMo。日本語⇄ネパール語を端末内で翻訳します（0.8Bモデル、RAM約1GB）。このアプリ独自のエンジンで動かし、介護向けに改造しています：介護用語の辞書、名前の読み、それまでの会話、方言を標準語に直した文を渡して訳させ、重大な誤りがある訳はMadladで訳し直します。PLaMoコミュニティライセンスに同意すると、Hugging FaceのPreferred Networks公式リポジトリからダウンロードします。</string>
     <string name="title_parakeet_ja">日本語の音声認識（Parakeet）</string>
-    <string name="description_parakeet_ja">DeNAが会話向けに追加学習したParakeet（dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue、CC BY 4.0）。試験で今のWhisperより誤りが約半分でした（難しい20文で10.6%、Whisperは約23%）。介護の言葉を聞き取れるように、さらに学習した版です。ダウンロード後は日本語の認識に自動で使います（再起動は不要）。</string>
-    <string name="title_parakeet_ne">ネパール語の音声認識（新しいモデル）</string>
-    <string name="description_parakeet_ne">インドの研究グループAI4Bharatの公開モデル（IndicConformer-120M、MIT）を、介護の言葉、数、ふだんの会話と、「雑音や日本語の声では何も書かない」ことに向けて学習したもの（第2版）です。読み上げの試験の文字誤り率は6.9%（上のWhisperは24.6%）、ふだんの会話の試験の語の誤りは26%（第1版41%、Whisper 88%）で、声の無い音に文字を書いた割合は0%（64%）でした。ダウンロード後は、ネパール語の認識に自動で使います（再起動は不要）。第1版が入っているときは、ダウンロードが終わるまで第1版で聞きます。設定の「ネパール語を新しいモデルで聞く」を切ると、上の「ネパール語の音声認識」に戻ります。</string>
+    <string name="description_parakeet_ja">DeNAが会話向けに追加学習したParakeet（dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue、CC BY 4.0）。介護の言葉を聞き取れるように、さらに学習した版です。日本語はこのモデルで聞きます。消すと、日本語は聞き取れません。</string>
+    <string name="title_parakeet_ne">ネパール語の音声認識</string>
+    <string name="description_parakeet_ne">インドの研究グループAI4Bharatの公開モデル（IndicConformer-120M、MIT）を、介護の言葉、数、ふだんの会話と、「雑音や日本語の声では何も書かない」ことに向けて学習したもの（第2版）です。読み上げの試験の文字誤り率は6.9%、ふだんの会話の試験の語の誤りは26%（第1版41%）で、声の無い音に文字を書いた割合は0%でした。ネパール語はこのモデルで聞きます。第1版が入っているときは、ダウンロードが終わるまで第1版で聞きます。消すと、ネパール語は聞き取れません。</string>
     <string name="preference_title_parakeet_ne">ネパール語を新しいモデルで聞く</string>
-    <string name="preference_description_parakeet_ne">ダウンロードしてあるときに使います。切ると、これまでのモデル（Whisper）で聞きます</string>
+    <string name="preference_description_parakeet_ne">ダウンロードしてあるときに使います</string>
     <string name="preference_title_parakeet_ne_first_dual">ネパール語との聞き分けに新しいモデルを使う</string>
-    <string name="preference_description_parakeet_ne_first_dual">日本語とネパール語で聞くとき、日本語とはっきり分からない声は、ネパール語の新しいモデルが先に聞きます。文字が出ればネパール語、出なければ日本語です。切ると、これまでどおりWhisperが決めます</string>
+    <string name="preference_description_parakeet_ne_first_dual">日本語とネパール語で聞くとき、日本語とはっきり分からない声は、ネパール語のモデルも聞きます。はっきり聞き取れたほうの言葉にします</string>
     <string name="title_viet_asr">ベトナム語の音声認識</string>
-    <string name="description_viet_asr">ベトナム語専用の公開モデルVietASR（zzasdf/viet_iter3_pseudo_label、Apache-2.0）を、医療の会話で追加で学習したもの。試験の語の誤りは、読み上げ6.3%・医療の話し言葉11.8%・方言7.9%（内蔵のWhisperは21.2%・38.5%・27.2%）でした。句読点と大文字は書きません。ダウンロード後は、ベトナム語の認識に自動で使います（再起動は不要）。前のモデルが入っているスマホでは、くわしい設定の「ベトナム語の新しいモデルを使う」を切ると、前のモデルに戻ります。</string>
+    <string name="description_viet_asr">ベトナム語専用の公開モデルVietASR（zzasdf/viet_iter3_pseudo_label、Apache-2.0）を、医療の会話で追加で学習したもの。試験の語の誤りは、読み上げ6.3%・医療の話し言葉11.8%・方言7.9%でした。句読点と大文字は書きません。ベトナム語はこのモデルで聞きます。消すと、ベトナム語の聞き取りは、端末のGeminiが使えるときだけになります。前のモデルが入っているスマホでは、くわしい設定の「ベトナム語の新しいモデルを使う」を切ると、前のモデルに戻ります。</string>
     <string name="preference_title_viet_asr_v2">ベトナム語の新しいモデルを使う</string>
     <string name="preference_description_viet_asr_v2">医療の会話で追加で学習したモデルで聞きます。切ると、前のモデルに戻ります（次の発話から。ダウンロードは要りません）</string>
     <string name="preference_title_viet_asr_v3">ベトナム語のいちばん新しいモデルを使う</string>
@@ -314,11 +312,9 @@
     <string name="preference_title_speaker_split">話す人ごとに分ける（お試し）</string>
     <string name="preference_description_speaker_split">自動マイクで、次の人がすぐに話し始めたとき、言葉と訳を人ごとに分けます。同時に話した声と、1.5秒より短い返事は分けられません。モデル管理の「会話の声の聞き分け」のダウンロードが必要です。声の特徴は保存しません</string>
     <string name="preference_title_viet_asr">ベトナム語を新しいモデルで聞く</string>
-    <string name="preference_description_viet_asr">ダウンロードしてあるときに使います。切ると、内蔵のモデル（Whisper）で聞きます</string>
+    <string name="preference_description_viet_asr">ダウンロードしてあるときに使います</string>
     <string name="preference_title_viet_asr_first_dual">ベトナム語との聞き分けに新しいモデルを使う</string>
-    <string name="preference_description_viet_asr_first_dual">日本語とベトナム語で聞くとき、日本語とはっきり分からない声は、ベトナム語の新しいモデルが先に聞きます。3語以上がはっきり聞き取れればベトナム語です。それ以外は、これまでどおりWhisperが決めます。切ると、いつもWhisperが決めます</string>
-    <string name="title_whisper_ne">ネパール語の音声認識</string>
-    <string name="description_whisper_ne">ネパール語向けに学習したWhisper（devrahulbanjara/whisper-small-nepali、Apache-2.0）。内蔵モデルはネパール語をヒンディー語風の言葉で書き取りがちですが、これを入れると大きく改善します（試験の文字誤り率26.8%、前のネパール語モデルは33.0%）。ダウンロード後はネパール語の認識に自動で使います。</string>
+    <string name="preference_description_viet_asr_first_dual">日本語とベトナム語で聞くとき、日本語とはっきり分からない声は、ベトナム語のモデルも聞きます。はっきり聞き取れたほうの言葉にします</string>
     <string name="plamo_license_title">PLaMoコミュニティライセンス</string>
     <string name="plamo_license_message">このモデルは株式会社Preferred NetworksがPLaMoコミュニティライセンスで提供しています。ダウンロードすると、このライセンスに同意したことになります。主な条件:\n\n• モデルはこのアプリの翻訳画面からのみ使い、アプリの外へ取り出したり他のソフトで動かしたり、改変したりしないこと。\n• 翻訳結果を他のAIモデルの学習に使わないこと。\n• 翻訳は正しいとは限りません。医療・法律・金融などの重要な判断を翻訳だけに頼らないこと。\n• Preferred Networksはモデルと翻訳について保証も責任も負いません。\n• 仕事で使うときは、先にPreferred Networksの登録ページで登録してください。使えるのは、自社と関係会社の直近の年間売上が、どちらも10億円以下の場合だけです。超えるときは商業用のライセンスが要ります。\n登録: %2$s\n\n全文: %1$s</string>
     <string name="plamo_license_accept">同意してダウンロード</string>
@@ -377,18 +373,16 @@
     <string name="preference_title_speed_bench">速さの測定</string>
     <string name="preference_title_gpu_encoder_bench">GPU で聞き取りを測る</string>
     <string name="preference_description_gpu_encoder_bench">聞き取りの encoder を GPU で動かしたときの速さ・メモリ・熱を、今の CPU と比べます（測る用のファイル 1.2 GB をダウンロード）</string>
+    <string name="preference_title_tpu_bench">TPU の測定</string>
+    <string name="preference_description_tpu_bench">聞き取り・翻訳・声の見分け・写真の読み取りを TPU で動かし、CPU と比べます。押すと、どれを測るかを選べます。ダウンロードの量は、始める前に出ます</string>
     <string name="preference_title_tpu_encoder_bench">TPU で聞き取りを測る</string>
-    <string name="preference_description_tpu_encoder_bench">日本語の聞き取りの encoder（アプリと同じ重み、10 秒の音）を TPU で動かし、開く時間・1 回の時間・メモリを測って、書ける文字が今と同じか確かめます。ネパール語とベトナム語の encoder の形（重みは乱数）の速さも測ります（合わせて約 1.6 GB をダウンロード）</string>
     <string name="preference_title_parakeet_tpu">日本語の聞き取りを TPU で動かす（試）</string>
-    <string name="preference_description_parakeet_tpu">聞き取りの重い計算を TPU に回します。「TPU で聞き取りを測る」で入れたファイルを使い、10 秒までの声が対象です。長い声や、うまく動かないときは今までどおりです。オンはアプリを開き直すと効き、オフはすぐ効きます</string>
+    <string name="preference_description_parakeet_tpu">聞き取りの重い計算を TPU に回します。「TPU の測定」の聞き取りで入れたファイルを使い、10 秒までの声が対象です。長い声や、うまく動かないときは今までどおりです。オンはアプリを開き直して 15 秒ほどで効き、オフはすぐ効きます</string>
     <string name="tpu_encoder_bench_in_use">「日本語の聞き取りを TPU で動かす（試）」がオンで、聞き取りが同じモデルを開いています。このまま測ると同じモデルを 2 つ開くことになり、メモリの数字が正しく出ません。切り替えをオフにしてから測ってください</string>
-    <string name="parakeet_tpu_no_file">TPU 用のファイルがまだありません。先に「TPU で聞き取りを測る」を 1 回動かしてください。それまでは今までどおりです</string>
+    <string name="parakeet_tpu_no_file">TPU 用のファイルがまだありません。先に「TPU の測定」から「TPU で聞き取りを測る」を 1 回動かしてください。それまでは今までどおりです</string>
     <string name="preference_title_tpu_ocr_bench">TPU で写真を読んで比べる</string>
-    <string name="preference_description_tpu_ocr_bench">作り物のお知らせ 6 枚を、写真を読むモデルの TPU 版と CPU 版、今の読み取りで読み、読めた文字と時間を並べます（約 40 MB をダウンロード）</string>
     <string name="preference_title_tpu_small_bench">TPU で音声と写真を測る</string>
-    <string name="preference_description_tpu_small_bench">話者を見分けるモデルと写真を読むモデルを TPU と CPU で動かし、速さと出力の近さを比べます（約 115 MB をダウンロード）</string>
     <string name="preference_title_tpu_plamo_bench">TPU で翻訳を測る</string>
-    <string name="preference_description_tpu_plamo_bench">PLaMo が TPU で文を読み、CPU で訳を書いたときの速さと中身を、CPU だけのときと比べます（約 1.4 GB をダウンロード）</string>
     <string name="preference_title_nano_compare">Nano と PLaMo で比べる</string>
     <string name="preference_description_nano_compare">用意した文を Gemini Nano を使う訳と使わない訳で 2 回ずつ訳し、表にします（数分）</string>
     <string name="nano_compare_share">共有</string>
@@ -450,7 +444,7 @@
     <string name="preference_description_gemini_vi_asr">ベトナム語だけの発話を、端末内の Gemini で聞き取ります。使えないときはいつもの聞き取りに戻ります。アプリを開いている間だけ動きます</string>
     <string name="gemini_ja_asr_loading">Geminiの音声認識を読み込み中（初回は数分かかることがあります）…</string>
     <string name="gemini_ja_asr_ready">Geminiの音声認識：準備完了</string>
-    <string name="gemini_ja_asr_unavailable">この端末ではGeminiの音声認識が使えません。Whisperで認識します</string>
+    <string name="gemini_ja_asr_unavailable">この端末ではGeminiの音声認識が使えません。アプリのモデルで認識します</string>
     <string name="preference_title_nano_ja_vi">ベトナム語を速く訳す</string>
     <string name="preference_description_nano_ja_vi">長い文がかなり速くなります。うまく訳せないときは、いつもの翻訳に戻ります。アプリを開いている間だけ動きます</string>
     <string name="nano_ja_ne_loading">Gemini Nanoの翻訳を読み込み中（初回は数分かかることがあります）…</string>
@@ -458,7 +452,7 @@
     <string name="nano_ja_ne_unavailable">この端末ではGemini Nano 4以降が使えません。いつもの翻訳を使います</string>
     <string name="nano_jane_probe_started">Gemini Nanoの翻訳テストを開始しました…</string>
     <string name="power_save_label">省電力モード</string>
-    <string name="power_save_hint">省電力モードがオンです。Gemini の音声認識は使われず、Whisper で認識します。タップすると省電力の設定を開きます。</string>
+    <string name="power_save_hint">省電力モードがオンです。Gemini の音声認識は使われず、アプリのモデルで認識します。タップすると省電力の設定を開きます。</string>
     <string name="preference_title_mic_beamform">2つのマイクで声をねらう</string>
     <string name="trial_ended">「%1$s」は確かめ終わったので、オフにしました</string>
     <string name="trial_ended_row">確かめ終わったので、自動でオフにしました。</string>
@@ -470,6 +464,13 @@
     <string name="preference_description_plamo_read_ahead">訳のない間に、次の文のために会話を少しずつ読んでおきます。話し始めや次の訳にすぐ譲るので、訳の出始めが早くなる見込みです。画面が消えている間は読みません</string>
     <string name="preference_title_plamo_cold_no_history">会話の読み直しで待たせない（試し）</string>
     <string name="preference_description_plamo_cold_no_history">まだ読んでいない会話が多いとき（話が続いて忙しい、相手の言葉での最初の返事、本体が熱い）は、会話を全部は付けずに訳し、会話はあとの空き時間に読みます。その文の訳が 1 秒ほど早くなる見込みです。長い文でなければ、直前の 1 文は付けます。本体が熱い間は先読みを休みます。前の話を受けた文は、訳が変わることがあります</string>
+    <string name="preference_title_part_voice_check">聞き取る前に声があるか確かめる（試し）</string>
+    <string name="preference_description_part_voice_check">会話モードで、声の入っていない録音（ドアや食器の音、せき）は聞き取りません。ごく短い小さな声の返事を逃すことがあります。</string>
+    <string name="preference_title_viet_asr_score_floor">自信の低いベトナム語は訳さない（試し）</string>
+    <string name="preference_description_viet_asr_score_floor">ベトナム語だけを聞くとき、聞き取りの点が −1.2 より低い文は訳さずに捨てます。ごく短い返事を逃すことがあります。今は点が低くても訳しています。</string>
+    <string name="preference_title_vi_both_doubtful">2 つの訳が食い違うときは出さない（試し）</string>
+    <string name="preference_description_vi_both_doubtful">ベトナム語から日本語で、Gemini Nano の訳が検査に落ち、PLaMo の訳と漢字・カタカナが 1 字も重ならないとき、訳の代わりに「聞き取りが不確か」と出します。</string>
+    <string name="vi_both_doubtful">（聞き取りが不確かなため、訳を出しません）</string>
     <string name="preference_title_plamo_long_history">長い文にも前の会話を付ける（試し）</string>
     <string name="preference_description_plamo_long_history">40 字以上の文も、短い文と同じように前の会話を踏まえて訳します。今は単独で訳しています。長い文の訳が変わります。待たされた文は、今までどおり単独で訳します。</string>
     <string name="preference_title_noise_guard">雑音の除去を止まりにくくする（試し）</string>
@@ -530,6 +531,8 @@
     <string name="preference_description_cap_part_join">長さの上限で切れた日本語の区切りは、前の文を先に訳し、最後の文は次の区切りとつなげて訳します</string>
     <string name="preference_title_cap_whole_now">上限で切れても言い切った文はすぐ訳す（試）</string>
     <string name="preference_description_cap_whole_now">上のスイッチと一緒に使います。最後の文が言い切りなら、次の区切りを待たずにすぐ訳します</string>
+    <string name="preference_title_mid_sentence_cut">話の途中でも文の終わりで区切る（試）</string>
+    <string name="preference_description_mid_sentence_cut">会話モードの日本語で、長い話を 3 秒ごとに聞き、文が終わった所で区切って先に訳し始めます。処理の負荷は増えます</string>
     <string name="preference_title_speculate_asr">先読み（試）</string>
     <string name="preference_description_speculate_asr">声が0.3秒途切れたら、話し終わりを待たずに聞き取り始めます（約1秒早く表示）。長く続く話、訳がたまっている間、画面が消えている間は自動で休みます。上の「日本語を先に判定」がオンのとき使えます</string>
     <string name="preference_title_end_at_sentence">文が終わったらすぐ訳す（お試し）</string>
@@ -541,9 +544,9 @@
     <string name="preference_title_latency_guards">長い待ちを防ぐ（試）</string>
     <string name="preference_description_latency_guards">自動の録音を10秒で区切ります。訳の文が1つ欠けても、遅い予備の翻訳を待たずにその訳を使います</string>
     <string name="preference_title_dual_guard">あやしい結果は訳さない（試）</string>
-    <string name="preference_description_dual_guard">自信の低い聞き取りや、途中で切れた語で終わる文を訳しません。確からしさが低いときは別の聞き取りを使います</string>
+    <string name="preference_description_dual_guard">自信の低い聞き取りや、途中で切れた語で終わる文を訳しません。</string>
     <string name="preference_title_parakeet_first_dual">日本語を先に判定（試）</string>
-    <string name="preference_description_parakeet_first_dual">2言語で聞くとき、日本語とはっきり分かる声はすぐ文字にします（Parakeet が先、分からないときだけ Whisper）</string>
+    <string name="preference_description_parakeet_first_dual">2言語で聞くとき、日本語とはっきり分かる声はすぐ文字にします</string>
     <string name="preference_title_plamo_busy_last_turn">混雑時も直前の文を渡す（試）</string>
     <string name="preference_title_gate_denoised">雑音を除いて声を検出（試）</string>
     <string name="preference_description_gate_denoised">換気扇やエアコンのような続く音を除いて、話し始めを見つけます。聞き取りには元の音を使います</string>
@@ -675,7 +678,9 @@
     <string name="back_confirm_title">会話を終わりますか？</string>
     <string name="back_confirm_note">終わると聞き取りが止まり、いまの会話の表示は消えます。</string>
     <string name="back_confirm_leave">会話を終わる</string>
-    <string name="nepali_unheard">聞き取れませんでした。もう一度話してください。\nसुन्न सकिएन। फेरि भन्नुहोस्।</string>
+    <string name="unheard">聞き取れませんでした。もう一度話してください。</string>
+    <string name="unheard_ne">सुन्न सकिएन। फेरि भन्नुहोस्।</string>
+    <string name="unheard_vi">Không nghe rõ. Vui lòng nói lại.</string>
     <string name="keep_confirm_on">オンにする</string>
     <string name="log_text_confirm">これからの会話の文と訳が、この端末のログに残ります。ほかの人の話も残るので、相手の了解を得てからオンにしてください。</string>
     <string name="save_audio_confirm">これからの声が、この端末の「ダウンロード/MagiTranslator」に録音で残ります。ほかの人の声も残るので、相手の了解を得てからオンにしてください。</string>
@@ -790,4 +795,6 @@
     <string name="face_close">対面をやめる</string>
     <string name="preference_title_talk_stage">新しい会話の画面（試）</string>
     <string name="preference_description_talk_stage">いまの文を大きく出し、ボタンは要るときだけ出します。平らに置くと、向かいの人にも読める対面の画面になります。会話と写真の訳は、暗号化してこの端末に残します。自動では消えません。消すときは、オフにする前に履歴の画面で消してください。会話を開き直すと切り替わります</string>
+    <string name="speech_model_missing">この言葉の聞き取りモデルがありません。設定のモデル管理で入れてください</string>
+    <string name="speech_model_not_loaded">聞き取りモデルを開けません。メモリーが足りないかもしれません。ほかのアプリを閉じてください</string>
 </resources>

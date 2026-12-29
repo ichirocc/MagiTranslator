@@ -35,12 +35,10 @@ import java.io.File;
 import java.util.ArrayList;
 
 import nie.translator.rtranslator.access.AccessActivity;
-import nie.translator.rtranslator.downloader.DownloadGroupInfo;
 import nie.translator.rtranslator.downloader.DownloadInfo;
 import nie.translator.rtranslator.downloader.DownloadManager;
 import nie.translator.rtranslator.settings.SettingsActivity;
 import nie.translator.rtranslator.tools.CustomLocale;
-import nie.translator.rtranslator.tools.DownloaderTools;
 import nie.translator.rtranslator.tools.ErrorCodes;
 import nie.translator.rtranslator.voice_translation.VoiceTranslationActivity;
 import nie.translator.rtranslator.voice_translation.neural_networks.NeuralNetworkApi;
@@ -129,51 +127,13 @@ public class LoadingActivity extends GeneralActivity {
     }
 
     private boolean isFirstStart(){
-        if(!global.isFirstStart()){  //if first start == false, we check if it's the first start after an update from the version 2.0
-            // we check if there are some nllb files, if so we delete those and set foundNllb = true (this confirms that it's the first start after an update from the version 2.0)
-            boolean foundNllb = false;
-            DownloadGroupInfo nllbDownloadInfo = global.getNllbDownloadInfo();
-            for(DownloadInfo download : nllbDownloadInfo.downloadsInfo){
-                File file = new File(download.getDestinationCompletePath());
-                if(file.exists()){
-                    if(file.delete()) {
-                        foundNllb = true;
-                    }
-                }
-            }
-            // if foundNllb == true we add the initial download status to the saved download status in the preferences and then we set first start to true and return true,
-            // so the access activity will be started with the fragment started that will depend on the missing data.
-            if(foundNllb){
-                DownloadGroupInfo initialDownloadInfo = global.getInitialDownloadInfo();
-                int firsIncompleteDownload = -1;
-                //magi.214: a saved status of this group is kept as it is (it was overwritten by a fresh copy with the
-                //running index -1: the progress saved there was lost)
-                boolean saved = DownloadManager.getSavedDownloadStatus(this).contains(initialDownloadInfo);
-                if(!saved) {
-                    for (int i = 0; i < initialDownloadInfo.downloadsInfo.length; i++) {
-                        DownloadInfo download = initialDownloadInfo.downloadsInfo[i];
-                        File file = new File(download.getDestinationCompletePath());
-                        if (file.exists()) {
-                            download.setDownloadCompleted(true);
-                            if(download.shouldUnzip()) download.setUnzipped(true);
-                            if(download.shouldTestIntegrity()) download.setIntegrityTested(true);
-                        }else if(firsIncompleteDownload == -1){
-                            firsIncompleteDownload = i;
-                        }
-                    }
-                }
-                if (!saved) {
-                    initialDownloadInfo.setRunningDownloadIndex(firsIncompleteDownload);
-                    DownloaderTools.addDownloadGroupInfoPreference(this, initialDownloadInfo);
-                }
-                global.setFirstStart(true);
-                return true;
-            }else{
-                return false;
-            }
-        }else{
-            return true;
-        }
+        if (global.isFirstStart()) return true;
+        //files of the NLLB model (version 2.0) are no longer used
+        for (DownloadInfo download : global.getNllbDownloadInfo().downloadsInfo) new File(download.getDestinationCompletePath()).delete();
+        //an update without the speech models: the access activity starts at the download of the missing ones
+        if (!global.needsSpeechModels()) return false;
+        global.setFirstStart(true);
+        return true;
     }
 
     private void initializeApp(boolean ignoreTTSError) {

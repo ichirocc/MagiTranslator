@@ -56,20 +56,11 @@ public class NeuralNetworkApi {
             if(modelFile.exists()) {
                 if (FilenameUtils.getExtension(testModelPath).equals("onnx")) {
                     OrtEnvironment onnxEnv = nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.getEnvironment();
-                    if (testModelPath.contains("detokenizer.onnx")) {
-                        //read by Java (WhisperDetokenizer), not by onnxruntime: its BpeDecoder operator needed onnxruntime-extensions
-                        nie.translator.rtranslator.voice_translation.neural_networks.voice.WhisperDetokenizer.load(modelFile);
-                        isVerifying = false;
-                        initListener.onInitializationFinished();
-                        return;
-                    }
                     try (OrtSession.SessionOptions testOptions = new OrtSession.SessionOptions()) {
                         nie.translator.rtranslator.voice_translation.neural_networks.OrtRuntimeConfig.configureSessionOptions(testOptions);   //the app-wide shared CPU pool (OrtRuntimeConfig)
                         testOptions.setMemoryPatternOptimization(false);
                         testOptions.setCPUArenaAllocator(false);
-                        if (!testModelPath.contains("detokenizer.onnx")) {   //for Whisper_detokenizer.onnx we test with OnnxRuntime optimization because we do it that way in the Recognizer
-                            testOptions.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT);
-                        }
+                        testOptions.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT);
                         try (OrtSession testSession = onnxEnv.createSession(testModelPath, testOptions)) {
                         }
                     }
@@ -101,15 +92,8 @@ public class NeuralNetworkApi {
                 int loaded = 0;   //an empty folder (or one without any .onnx) is not a valid model
                 for (File modelFile : files) {
                     if (Thread.currentThread().isInterrupted()) break;
-                    if (modelFile.exists() && modelFile.getPath().contains("detokenizer.onnx")) {
-                        nie.translator.rtranslator.voice_translation.neural_networks.voice.WhisperDetokenizer.load(modelFile);   //read by Java
-                        loaded++;
-                    } else if (modelFile.exists() && FilenameUtils.getExtension(modelFile.getPath()).equals("onnx")) {
-                        if (!modelFile.getPath().contains("detokenizer.onnx")) {   //for Whisper_detokenizer.onnx we test with OnnxRuntime optimization because we do it that way in the Recognizer
-                            testOptions.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT);
-                        }else{
-                            testOptions.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.BASIC_OPT);
-                        }
+                    if (modelFile.exists() && FilenameUtils.getExtension(modelFile.getPath()).equals("onnx")) {
+                        testOptions.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT);
                         try (OrtSession testSession = onnxEnv.createSession(modelFile.getPath(), testOptions)) {}
                         loaded++;
                     }

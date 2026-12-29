@@ -16,7 +16,7 @@ import java.util.TreeMap;
  * ManifestSignature (Ed25519; unsigned = hash-only). Run from the repository root.
  * The success path of install() needs a file matching a pinned hash; the smallest pinned file is
  * 71 KB of model data that is not in the repository, so the success path is checked only when
- * tools/testdata/Whisper_initializer.onnx exists (skipped otherwise).
+ * tools/testdata/NLLB_cache_initializer.onnx exists (skipped otherwise).
  */
 public class ModelStoreTest {
     static int failures = 0;
@@ -44,7 +44,7 @@ public class ModelStoreTest {
     public static void main(String[] args) throws Exception {
         File dir = Files.createTempDirectory("modelstore").toFile();
         String d = dir.getAbsolutePath();
-        String name = "Whisper_initializer.onnx";
+        String name = "NLLB_cache_initializer.onnx";
         File staged = ModelStore.stagingFile(d, name);
         File active = new File(dir, name);
 
@@ -58,7 +58,7 @@ public class ModelStoreTest {
         check(ModelStore.isFailed(d, name, sha("not the model")), "failure recorded with its sha256");
 
         write(staged, "x");
-        check(ModelStore.install(d, name, 71378) == ModelStore.Result.SIZE_MISMATCH, "size mismatch refused before hashing");
+        check(ModelStore.install(d, name, 25368443) == ModelStore.Result.SIZE_MISMATCH, "size mismatch refused before hashing");
         check(!staged.exists(), "staged file deleted after size mismatch");
 
         write(ModelStore.stagingFile(d, "unknown.bin"), "x");

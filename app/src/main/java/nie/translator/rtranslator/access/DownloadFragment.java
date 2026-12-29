@@ -187,6 +187,10 @@ public class DownloadFragment extends Fragment {
     @Override
     public void onStart() {
         super.onStart();
+        if (global != null && global.isInitialDownloadCompleted()) {   //shown again after the end
+            activity.startFragment(AccessActivity.MODEL_MANAGER, null);
+            return;
+        }
         if(global != null && DOWNLOAD_INFOS != null) {
             //if the internal or external free memory are low, we show a warning
             double requiredSize = 0;

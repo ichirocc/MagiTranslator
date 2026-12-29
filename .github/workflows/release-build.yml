@@ -160,13 +160,10 @@ jobs:
             app/src/main/java/nie/translator/rtranslator/widgets/NestedRadioGroup.java \
             app/src/test/java/nie/translator/rtranslator/widgets/NestedRadioGroupTest.java
           java -cp /tmp/jtui nie.translator.rtranslator.widgets.NestedRadioGroupTest   # model radio buttons (replaces RadioGroupPlus)
-          # Java replacements of the native libraries that were not 16 KB aligned (onnxruntime-extensions, DJL tokenizers)
+          # Java replacements of the native library that was not 16 KB aligned (DJL tokenizers)
           mkdir -p /tmp/jttok && javac -encoding UTF-8 -d /tmp/jttok \
-            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/WhisperDetokenizer.java \
-            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/WhisperDetokenizerTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/translation/HyTokenizer.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/translation/HyTokenizerTest.java
-          java -Dstdout.encoding=UTF-8 -cp /tmp/jttok nie.translator.rtranslator.voice_translation.neural_networks.voice.WhisperDetokenizerTest
           java -Dstdout.encoding=UTF-8 -cp /tmp/jttok nie.translator.rtranslator.voice_translation.neural_networks.translation.HyTokenizerTest
           # the microphone's ring, a sentence said twice, the context words: what the Rust conversation flow must match
           # (AudioRingTest and RepeatCollapseTest are JUnit 4: the two jars from Maven Central, checked by hash)
@@ -198,10 +195,6 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AutoCutTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SingingDetector.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/SingingDetectorTest.java \
-            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/DecodeLoop.java \
-            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/DecodeLoopTest.java \
-            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/EncoderLength.java \
-            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/EncoderLengthTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PhraseSplit.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/JaCareAsrFix.java \
             app/src/main/java/nie/translator/rtranslator/jane/DictOverlay.java \
@@ -223,6 +216,8 @@ jobs:
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PhraseSplitTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PromptContext.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PromptContextTest.java \
+            app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/TwoLanguageRule.java \
+            app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/TwoLanguageRuleTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NameHints.java \
             app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/NameHintsTest.java \
             app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/JaFixGuard.java \
@@ -329,7 +324,7 @@ jobs:
           java -cp /tmp/jtir nie.translator.rtranslator.tools.DraftThrottleTest   # ja<->vi drafts: one per 100 ms, none after a cancel (magi.414)
           mkdir -p /tmp/jtwq && cp -r app/src/main/resources/. /tmp/jtwq/
           javac -encoding UTF-8 -d /tmp/jtwq app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/WhisperQuirks.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AsrArbiter.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/Voicing.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/WhisperQuirksTest.java
-          java -cp /tmp/jtwq nie.translator.rtranslator.voice_translation.neural_networks.voice.WhisperQuirksTest   # Whisper's quoted dialogue (magi.225)
+          java -cp /tmp/jtwq nie.translator.rtranslator.voice_translation.neural_networks.voice.WhisperQuirksTest   # texts made up on noise (magi.296)
           javac -encoding UTF-8 -d /tmp/jtab app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AiCoreBackoff.java app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/GeminiAudioPrep.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/AiCoreBackoffTest.java
           java -cp /tmp/jtab nie.translator.rtranslator.voice_translation.neural_networks.voice.AiCoreBackoffTest   # AICore limit pauses, Gemini audio (magi.227)
           javac -encoding UTF-8 -d /tmp/jtsd -sourcepath app/src/main/java app/src/main/java/nie/translator/rtranslator/jane/ShinshuDialect.java app/src/test/java/nie/translator/rtranslator/jane/ShinshuDialectTest.java
@@ -337,10 +332,9 @@ jobs:
           mkdir -p /tmp/jtse
           javac -encoding UTF-8 -d /tmp/jtse -sourcepath app/src/main/java app/src/main/java/nie/translator/rtranslator/jane/SentenceEnd.java app/src/test/java/nie/translator/rtranslator/jane/SentenceEndTest.java
           java -cp /tmp/jtse:app/src/main/resources nie.translator.rtranslator.jane.SentenceEndTest   # when a recording may be closed after a shorter silence
-          java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.DecodeLoopTest   # Whisper loops cut at one copy
-          java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.EncoderLengthTest   # encoder over the spoken length (Japanese)
           java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.PhraseSplitTest   # simultaneous: parts cut at pauses
-          java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.PromptContextTest   # previous part's text as Whisper's prompt
+          java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.PromptContextTest   # which texts are kept as context
+          java -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.TwoLanguageRuleTest   # which of two languages a part is in
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.NameHintsTest   # names (古田さん) given to Whisper
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.JaFixGuardTest   # when Nano's proofread Japanese is used (magi.177)
           java -Dstdout.encoding=UTF-8 -cp /tmp/jtng nie.translator.rtranslator.voice_translation.neural_networks.voice.JaCareAsrFixTest   # 移乗 misheard as 異常
@@ -402,6 +396,9 @@ jobs:
           java -cp /tmp/jthp nie.translator.rtranslator.voice_translation.neural_networks.voice.HighPassTest   # 80 Hz high-pass on the microphone audio (magi.187)
           javac -encoding UTF-8 -d /tmp/jtva app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/VietAsrFiles.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/VietAsrFilesTest.java
           java -cp /tmp/jtva nie.translator.rtranslator.voice_translation.neural_networks.voice.VietAsrFilesTest   # the new Vietnamese speech model beside the earlier one, and back
+          javac -encoding UTF-8 -sourcepath rtranslator-native/java -d /tmp/jtpv app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PartVoice.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PartVoiceTest.java
+          cp -r app/src/main/resources/vad /tmp/jtpv/
+          java -cp /tmp/jtpv nie.translator.rtranslator.voice_translation.neural_networks.voice.PartVoiceTest   # the frames of partVoiceCheck; its model is run after the Rust tests
           javac -encoding UTF-8 -d /tmp/jtfd app/src/test/java/nie/translator/rtranslator/settings/FlagDefaultsTest.java
           java -cp /tmp/jtfd nie.translator.rtranslator.settings.FlagDefaultsTest   # magi.378: every trial switch reset, kept or adopted; the config line
           javac -encoding UTF-8 -d /tmp/jtto app/src/main/java/nie/translator/rtranslator/settings/TrialOverlap.java app/src/test/java/nie/translator/rtranslator/settings/TrialOverlapTest.java
@@ -411,6 +408,8 @@ jobs:
           javac -encoding UTF-8 -d /tmp/jtss app/src/test/java/nie/translator/rtranslator/settings/SettingsScreensTest.java
           java -cp /tmp/jtss nie.translator.rtranslator.settings.SettingsScreensTest   # magi.416: the four settings files (one key one file, dependencies, defaults of every file, null-checked lookups, colour pairs)
           javac -encoding UTF-8 -d /tmp/jtor app/src/main/java/nie/translator/rtranslator/settings/TpuOcrRead.java app/src/test/java/nie/translator/rtranslator/settings/TpuOcrReadTest.java
+          javac -encoding UTF-8 -d /tmp/jtor app/src/main/java/nie/translator/rtranslator/settings/TpuVerdict.java app/src/test/java/nie/translator/rtranslator/settings/TpuVerdictTest.java
+          java -Dstdout.encoding=UTF-8 -cp /tmp/jtor nie.translator.rtranslator.settings.TpuVerdictTest   # pass or not of the TPU hearing measurement
           java -cp /tmp/jtor nie.translator.rtranslator.settings.TpuOcrReadTest   # the steps around the picture models in the TPU reading test (boxes, windows, agreement)
           javac -encoding UTF-8 -d /tmp/jtbc app/src/main/java/nie/translator/rtranslator/tools/BusyClock.java app/src/test/java/nie/translator/rtranslator/tools/BusyClockTest.java
           javac -encoding UTF-8 -d /tmp/jtsq app/src/main/java/nie/translator/rtranslator/tools/StaleQueueDrop.java app/src/test/java/nie/translator/rtranslator/tools/StaleQueueDropTest.java
@@ -464,6 +463,8 @@ jobs:
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
         run: |
           cargo test --release --features jni   # the JNI glue (jni_ort, WhisperDecoder, PLaMo) compiled and tested too
+          cargo build --release --features jni --lib   # puts the library the tests were built with in target/release
+          java -Djava.library.path=target/release -cp /tmp/jtpv nie.translator.rtranslator.voice_translation.neural_networks.voice.PartVoiceTest model   # Silero v5 as the app runs it
           rustup component add clippy
           cargo clippy --release --all-targets
 
