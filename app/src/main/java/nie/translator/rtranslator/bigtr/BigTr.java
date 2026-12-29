@@ -105,7 +105,7 @@ public final class BigTr {
     public Outcome translate(String id, String src, String tgt, String text, List<String[]> glossary, List<Map<String, Object>> history, Map<String, Object> options) {
         Health h = health;
         if (h == null || !h.ready) return own(h == null ? "no_health" : "not_ready");
-        if (text.length() > h.maxChars) return own("too_long");
+        if (chars(text) > h.maxChars) return own("too_long");
         Map<String, Object> b = base();
         b.put("id", id);
         b.put("src", src);
@@ -155,6 +155,18 @@ public final class BigTr {
     /** whether a ping is due: speech was heard in the last two minutes, the screen is on, and a minute has passed */
     public static boolean pingDue(long now, long lastHeard, long lastPing, boolean screenOn) {
         return screenOn && lastHeard > 0 && now - lastHeard <= HEARD_WITHIN_MS && now - lastPing >= PING_EVERY_MS;
+    }
+
+    /** the length the wire counts: Unicode code points (not Java's length), nothing normalised on the way */
+    public static int chars(String text) {
+        return text.codePointCount(0, text.length());
+    }
+
+    /** the check number of the wire: CRC32 of the UTF-8 bytes */
+    public static long crc(String text) {
+        java.util.zip.CRC32 c = new java.util.zip.CRC32();
+        c.update(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        return c.getValue();
     }
 
     private Outcome own(String reason) {

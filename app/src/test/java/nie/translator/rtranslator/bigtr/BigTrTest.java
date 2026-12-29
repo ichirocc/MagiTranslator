@@ -121,11 +121,36 @@ public class BigTrTest {
         check(BigTr.pingDue(200_000, 150_000, 100_000, true), "ping is due");
         check(!BigTr.pingDue(200_000, 150_000, 100_000, false) && !BigTr.pingDue(400_000, 150_000, 100_000, true) && !BigTr.pingDue(200_000, 150_000, 170_000, true) && !BigTr.pingDue(200_000, 0, 0, true), "no ping: screen off, no speech for two minutes, pinged just now, never heard");
 
+        vectors();
+
         String serve = System.getProperty("bigtr.serve");
         if (serve != null) reference(serve);
 
         if (failed > 0) { System.out.println(failed + " failed"); System.exit(1); }
         System.out.println("BigTrTest OK" + (serve != null ? " (with the reference)" : ""));
+    }
+
+    /** the shared test data of both sides (made-up sentences only): counts, check numbers, and every message read and
+     *  written back without a change */
+    private static void vectors() throws Exception {
+        List<String> lines = java.nio.file.Files.readAllLines(java.nio.file.Paths.get("app/src/test/resources/bigtr/vectors.jsonl"), StandardCharsets.UTF_8);
+        int texts = 0, talks = 0;
+        for (String line : lines) {
+            if (line.trim().isEmpty()) continue;
+            Map<?, ?> row = (Map<?, ?>) Json.read(line);
+            check(row.equals(Json.read(Json.write(row))), "vector read, written and read again is the same: " + row.get("name"));
+            if ("text".equals(row.get("kind"))) {
+                texts++;
+                String t = (String) row.get("text");
+                check(BigTr.chars(t) == ((Number) row.get("cp")).intValue() && t.length() == ((Number) row.get("utf16")).intValue()
+                        && t.getBytes(StandardCharsets.UTF_8).length == ((Number) row.get("utf8")).intValue()
+                        && BigTr.crc(t) == ((Number) row.get("crc")).longValue(), "vector text " + row.get("name") + ": cp " + BigTr.chars(t) + " crc " + BigTr.crc(t));
+            } else if ("talk".equals(row.get("kind"))) {
+                talks++;
+                check(row.get("body") instanceof Map && row.get("reply") instanceof Map && Double.valueOf(1).equals(((Map<?, ?>) row.get("reply")).get("v")), "vector talk " + row.get("name"));
+            }
+        }
+        check(texts >= 14 && talks >= 10, "vectors read: " + texts + " texts, " + talks + " talks");
     }
 
     /** the same client against the other side's reference */
