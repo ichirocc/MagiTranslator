@@ -670,11 +670,32 @@ public class Translator extends NeuralNetworkApi {
                 String n = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViCheck.numbers(read, out);
                 if (!"ok".equals(n)) { Log.i("plamo_vi", n + ": HY-MT used"); return null; }
             }
+            //setting safetyCheck: the unit of a number changed, or a prohibition lost its "not": drawn once more, and kept only
+            //when that one is right. Still wrong: the mark "to be checked" is put at the end of the translation
+            if (safetyWrong(text, src, tgt, out) != null) {
+                String again = plamoEngine.draw(nie.translator.rtranslator.jane.PlamoTranslator.SLOT_RETRY, prompt, maxTokens, 0.4f, 1,
+                        nie.translator.rtranslator.jane.PlamoPrompt.STOPS);
+                again = again == null ? "" : again.trim();
+                if ("ja".equals(tgt)) again = nie.translator.rtranslator.jane.AddedDay.without(text, again);
+                boolean right = !again.isEmpty() && sentences(again) >= sentences(out) && safetyWrong(text, src, tgt, again) == null
+                        && (!"ja".equals(src) || "ok".equals(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViCheck.numbers(read, again)));
+                Log.i("plamo_vi", "safety check: translated once more, " + (right ? "used" : "no better"));
+                if (right) out = again;
+            }
             return out;
         } catch (Exception | OutOfMemoryError | UnsatisfiedLinkError e) {
             Log.w("plamo_vi", "not translated (" + e.getClass().getSimpleName() + "): HY-MT used");
             return null;
         }
+    }
+
+    /** setting safetyCheck, ja <-> vi: what is wrong with the translation (SafetyCheck), null when nothing or switched off */
+    @Nullable
+    private String safetyWrong(String text, String src, String tgt, String out) {
+        //the preference, not the jane.* property: that one is set with the ja <-> ne library, which this pair does not load
+        return jaVi(src, tgt) && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                .getBoolean(nie.translator.rtranslator.jane.SafetyCheck.KEY, false)
+                ? nie.translator.rtranslator.jane.SafetyCheck.wrong(src, tgt, text, out) : null;
     }
 
     /** Opens PLaMo and applies the dictionaries' drafts and the personal adapter; null when memory is short. Under translationLock. */
@@ -2018,6 +2039,8 @@ public class Translator extends NeuralNetworkApi {
                         .getBoolean("neRequests", true)));
                 System.setProperty("jane.viWords", String.valueOf(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
                         .getBoolean("viWords", true)));
+                System.setProperty("jane.safetyCheck", String.valueOf(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                        .getBoolean(nie.translator.rtranslator.jane.SafetyCheck.KEY, false)));   //a trial: off unless switched on
                 System.setProperty("jane.jaTone", String.valueOf(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
                         .getBoolean("jaTone", true)));   //JaTone: the tone carried into the Japanese
                 {   //rustText: the rules through the shared Rust crate (after the jane.* properties: a rule switched off keeps Java)
@@ -2835,6 +2858,11 @@ public class Translator extends NeuralNetworkApi {
                 if (digits != null && !digits.equals(finalResult) && nie.translator.rtranslator.jane.ReviewMarks.isMarked(finalResult))
                     nie.translator.rtranslator.jane.ReviewMarks.record(digits, true);
                 finalResult = digits;
+            }
+            //setting safetyCheck, Japanese <-> Vietnamese, whichever engine wrote it (a photo's lines too): marked to be checked
+            if (chosenWhole == null && safetyWrong(textToTranslate, inputLanguage.getCode(), outputLanguage.getCode(), finalResult) != null) {
+                Log.i("translation", inputLanguage.getCode() + "->" + outputLanguage.getCode() + " safety check: marked to be checked");
+                nie.translator.rtranslator.jane.ReviewMarks.record(finalResult, true);
             }
             if (liveTranslation && "vi".equals(inputLanguage.getCode()) && "ja".equals(outputLanguage.getCode()) && !ticket.isCancelled())
                 viAnswer.asked(finalResult, System.currentTimeMillis(), viConversation);

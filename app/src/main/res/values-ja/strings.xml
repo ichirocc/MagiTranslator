@@ -501,6 +501,8 @@
     <string name="preference_title_ja_tone">日本語訳に口調を引き継ぐ</string>
     <string name="preference_description_ja_tone">ネパール語・ベトナム語の親しい言い方や「है」「nhé」を、日本語の訳に「飲んで」「〜ね」のように出します。ていねいな文は「です・ます」のままです</string>
     <string name="preference_description_fixed_terms">「明後日」「अस्ति」「hôm kia」などの日の言葉に、正しい訳をヒントとして付けて翻訳モデルに渡します</string>
+    <string name="preference_title_safety_check">薬の量や「しないで」の誤訳を見つける（試）</string>
+    <string name="preference_description_safety_check">「2錠」が「2日」になる、「64回/分」が「64分」になるなど、数字の単位が変わった訳を見つけます。1回だけ訳し直し、直らなければ「要確認」の印を付けます。ベトナム語では「〜しないで」が抜けた訳も見つけます。写真の訳にも使います</string>
     <string name="preference_title_ja_below_zero">氷点下を−の数字にして訳す（試）</string>
     <string name="preference_description_ja_below_zero">「氷点下5度」を「-5度」にしてPLaMoに渡します。訳でマイナスが抜けると気づいて訳し直します（温度が1つのときだけ。「5〜10度」のような幅は対象外）</string>
     <string name="preference_title_plamo_busy_no_examples">混雑時は例文を省いて速く訳す（試）</string>
