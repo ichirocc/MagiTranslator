@@ -130,6 +130,7 @@ pub enum Bytes {
     Mapped(*const u8, usize),
 }
 
+// SAFETY: a private read-only mapping (or an owned Vec): never written, unmapped only in Drop
 unsafe impl Send for Bytes {}
 unsafe impl Sync for Bytes {}
 
@@ -145,6 +146,7 @@ impl std::ops::Deref for Bytes {
         match self {
             Bytes::Owned(v) => v,
             #[cfg(unix)]
+            // SAFETY: mmap gave `n` readable bytes at `p`, mapped until Drop
             Bytes::Mapped(p, n) => unsafe { std::slice::from_raw_parts(*p, *n) },
         }
     }
@@ -153,6 +155,7 @@ impl std::ops::Deref for Bytes {
 impl Drop for Bytes {
     fn drop(&mut self) {
         #[cfg(unix)]
+        // SAFETY: the mapping made in `open`, unmapped once; no slice of it outlives `self`
         if let Bytes::Mapped(p, n) = *self { unsafe { munmap(p as *mut _, n); } }
     }
 }
@@ -166,6 +169,7 @@ impl Bytes {
             let n = f.metadata().map_err(|e| format!("{path}: {e}"))?.len() as usize;
             if n > 0 {
                 // PROT_READ = 1, MAP_PRIVATE = 2 (Linux / Android)
+                // SAFETY: a new private read-only mapping of an open file; the result is checked before use
                 let p = unsafe { mmap(std::ptr::null_mut(), n, 1, 2, f.as_raw_fd(), 0) };
                 if p as isize != -1 && !p.is_null() { return Ok(Bytes::Mapped(p as *const u8, n)); }
             }
