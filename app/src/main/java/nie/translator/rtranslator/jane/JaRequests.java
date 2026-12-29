@@ -249,6 +249,15 @@ final class JaRequests {
             // 一度も起きませんでした about sleep: "never slept" (the meaning reversed); 一度も目を覚ましませんでした is right; a sentence with any other subject before it (発作は, 痛みは, 転倒、) stays (reading round 6, 2026-12-29)
             {Patterns.of("((?:^|(?<=[。！？!?]))(?:(?:昨夜|今夜|夜間|夜中|夜勤の間|夜勤中|夜|朝まで|[^、。！？!?はがも]{1,8}さん|利用者|本人|方)[はがも]?、?|[^、。！？!?はがも]|(?<=[てでくにばらとず])、){0,40}?(?:^|(?<=[、はもてでに]|まで))(?:一度も|一回も|1度も|1回も))(?<=(?:夜|眠|寝|朝まで)[^。！!？?]{0,20}(?:一度も|一回も|1度も|1回も))起きませんでした"), "$1目を覚ましませんでした"},
             {Patterns.of("((?:^|(?<=[。！？!?]))(?:(?:昨夜|今夜|夜間|夜中|夜勤の間|夜勤中|夜|朝まで|[^、。！？!?はがも]{1,8}さん|利用者|本人|方)[はがも]?、?|[^、。！？!?はがも]|(?<=[てでくにばらとず])、){0,40}?(?:^|(?<=[、はもてでに]|まで))(?:一度も|一回も|1度も|1回も))(?<=(?:夜|眠|寝|朝まで)[^。！!？?]{0,20}(?:一度も|一回も|1度も|1回も))起きなかった"), "$1目を覚まさなかった"},
+            // 一人だけで、トイレには行かないで: "do not go alone; going to the toilet is not allowed" (PC version, MPtranslation Issue 68)
+            {Patterns.of("(?:1人|一人)(?:だけ)?で、?(トイレ|お風呂|風呂|外|廊下)には行かないで"), "$1には1人で行かないで"},
+            // グレープフルーツジュースで飲まないで: the medicine dropped out ("do not drink grapefruit juice")
+            {Patterns.of("(?:^|(?<=[。！!？?]))グレープフルーツジュースで飲ま(?=ないで)"), "薬をグレープフルーツジュースと一緒に飲ま"},
+            {Patterns.of("グレープフルーツジュースで飲(?=ま|む|み|ん)"), "グレープフルーツジュースと一緒に飲"},
+            // インスリンの前に: "before eating insulin"; インスリンを打つ前に is read right (reading round 7, 2026-12-29)
+            {Patterns.of("(?<=インスリン)の前に"), "を打つ前に"},
+            // この方は糖尿病なので、甘いものは控えて: "please eat fewer sweets" (said to the carer); 食べさせないで is right
+            {Patterns.of("(?<=(?:方|さん|利用者)は[^。！!？?]{0,15}ので、?)甘いもの([はを])控えて"), "甘いもの$1あまり食べさせないで"},
             // この薬を飲むと、ふらつくことがあります: "may fall and get angry"; 足元がふらつく is read right (with its hint)
             {Patterns.of("(?<=と、?|て、?)(?<!足元が)ふらつく(?=ことがあ|かもしれ|おそれ|可能性)"), "足元がふらつく"},
             // 目薬と塗り薬を間違えないで: "do not forget the eye drops and the ointment" (also for two people's medicines);
