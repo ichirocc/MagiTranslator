@@ -105,3 +105,6 @@ needed onnxruntime-extensions, and only HY-MT's `tokenizer.json` needed DJL. Bot
   sentences of 30 languages (21094), 2000 of them inside the app's two prompt formats, 3000 random strings
   and edge cases (26107 texts): 0 different ids, 0 different decodes; 5000 random id sequences decoded:
   0 differences. Load 0.5 s, encode 0.7 ms per sentence (PC).
+- `silero_part.py silero_vad.onnx OUT.onnx` rebuilds the 16 kHz half of Silero VAD v5 (silero-vad 5.1.2, MIT) so that
+  all frames of a recording are worked out in one run (setting partVoiceCheck, `PartVoice.java`): same weights, 1.2 MB,
+  0 difference against the original in onnxruntime on five made sounds.

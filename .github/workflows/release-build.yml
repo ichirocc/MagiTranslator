@@ -372,6 +372,9 @@ jobs:
           java -cp /tmp/jthp nie.translator.rtranslator.voice_translation.neural_networks.voice.HighPassTest   # 80 Hz high-pass on the microphone audio (magi.187)
           javac -encoding UTF-8 -d /tmp/jtva app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/VietAsrFiles.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/VietAsrFilesTest.java
           java -cp /tmp/jtva nie.translator.rtranslator.voice_translation.neural_networks.voice.VietAsrFilesTest   # the new Vietnamese speech model beside the earlier one, and back
+          javac -encoding UTF-8 -sourcepath rtranslator-native/java -d /tmp/jtpv app/src/main/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PartVoice.java app/src/test/java/nie/translator/rtranslator/voice_translation/neural_networks/voice/PartVoiceTest.java
+          cp -r app/src/main/resources/vad /tmp/jtpv/
+          java -cp /tmp/jtpv nie.translator.rtranslator.voice_translation.neural_networks.voice.PartVoiceTest   # the frames of partVoiceCheck; its model is run after the Rust tests
           javac -encoding UTF-8 -d /tmp/jtfd app/src/test/java/nie/translator/rtranslator/settings/FlagDefaultsTest.java
           java -cp /tmp/jtfd nie.translator.rtranslator.settings.FlagDefaultsTest   # magi.378: every trial switch reset, kept or adopted; the config line
           javac -encoding UTF-8 -d /tmp/jtss app/src/test/java/nie/translator/rtranslator/settings/SettingsScreensTest.java
@@ -418,6 +421,7 @@ jobs:
           CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
         run: |
           cargo test --release --features jni   # the JNI glue (jni_ort, WhisperDecoder, PLaMo) compiled and tested too
+          java -Djava.library.path=target/release -cp /tmp/jtpv nie.translator.rtranslator.voice_translation.neural_networks.voice.PartVoiceTest model   # Silero v5 as the app runs it
           rustup component add clippy
           cargo clippy --release --all-targets
 

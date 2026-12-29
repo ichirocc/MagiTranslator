@@ -772,6 +772,11 @@ public class Recognizer extends NeuralNetworkApi {
             notifyMultiResult(UNDEFINED_TEXT, polled.languageCode, 0, UNDEFINED_TEXT, polled.languageCode2, 0);
             polled = null;
         }
+        if (polled != null && !polled.reportAsMulti && !polled.noPrompt && noiseOnly(polled.data)) {
+            dumpNoise(polled.data);
+            answerDropped(polled);
+            polled = null;
+        }
         if (polled != null && !polled.reportAsMulti && SingingDetector.isSinging(polled.data, Recorder.SAMPLE_RATE_CANDIDATES[0])) {
             android.util.Log.i("result", "singing: not transcribed");
             if (polled.gemini != null) { polled.gemini.cancel(true); polled.gemini = null; }
@@ -2800,6 +2805,26 @@ public class Recognizer extends NeuralNetworkApi {
             }
         });
     }
+
+    /** setting partVoiceCheck (trial, off): an automatic part without a voice in it; when the check cannot run, false */
+    private boolean noiseOnly(float[] audio) {
+        if (partVoiceFailed || audio == null || !PhraseSplit.automatic(audio)
+                || !androidx.preference.PreferenceManager.getDefaultSharedPreferences(global).getBoolean(PartVoice.KEY, false)) return false;
+        try {
+            long t0 = SystemClock.elapsedRealtime();
+            float p = PartVoice.highest(audio);
+            boolean noise = p < PartVoice.VOICE;
+            android.util.Log.i("part_voice", "highest voice " + Math.round(p * 100) / 100.0 + " in " + (audio.length * 1000L / Recorder.SAMPLE_RATE_CANDIDATES[0])
+                    + " ms of audio, " + (SystemClock.elapsedRealtime() - t0) + " ms" + (noise ? ": noise, not transcribed" : ""));
+            return noise;
+        } catch (Exception | LinkageError e) {
+            partVoiceFailed = true;   //until the next start of the recognizer
+            android.util.Log.w("part_voice", "not checked: " + e);
+            return false;
+        }
+    }
+
+    private boolean partVoiceFailed = false;
 
     /** an empty result for a chunk that is not transcribed (stop()), in the form its request expects */
     private void answerDropped(DataContainer d) {
