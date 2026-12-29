@@ -57,6 +57,8 @@ final class ParakeetJa {
         final double score;
         final long featMs, encMs, decMs;
         final int frames, tokens;
+        /** the noise reducer found no voice in it (a noisy place): nothing was recognised */
+        boolean noVoice = false;
 
         /** magi.365 (setting parakeetCtcCheck): the CTC head's text, and what it wrote after the transducer's last
          *  piece; null / "" with the check off */
@@ -148,7 +150,11 @@ final class ParakeetJa {
     Result transcribeTail(float[] pcm, boolean pad, boolean valid) {
         if (noiseReduced != null) {
             pcm = NoiseReducer.heard(noiseReduced, pcm);
-            if (pcm == null) return new Result("", 0, 0, 0, 0, 0, 0);   //nobody speaks
+            if (pcm == null) {   //nobody speaks
+                Result nobody = new Result("", 0, 0, 0, 0, 0, 0);
+                nobody.noVoice = true;
+                return nobody;
+            }
         }
         Result r = pad ? transcribe(padded(pcm, TAIL_PAD_MILLIS), valid ? pcm.length : -1) : transcribe(pcm);
         if (r != null && r.tailFrame > 0 && !r.text.isEmpty() && CtcCheck.tailToAdd(r.text, r.ctcTail) != null) {

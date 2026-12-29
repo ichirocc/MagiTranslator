@@ -79,6 +79,17 @@ public final class PhraseSplit {
         return speechReads >= 0 && speechReads <= DUAL_EMPTY_MAX_SPEECH_READS;
     }
 
+    /** Parakeet's Japanese at least this sure is kept when Whisper took the part for silence (desk, 36 pieces of FLEURS
+     *  Japanese in noise: the two at -0.45 and -0.46 and the two below -0.6 were wrong, those above mostly right) */
+    static final double KEEP_WITHOUT_WHISPER = -0.4;
+    /** fewer letters are often a noise written as a word */
+    static final int KEEP_WITHOUT_WHISPER_LETTERS = 6;
+    /** Whisper dropped both rows of a two-language part: whether Parakeet's text, not sure enough to skip Whisper, stands */
+    public static boolean keepWhenWhisperHeardNothing(String text, double score) {
+        return text != null && score >= KEEP_WITHOUT_WHISPER && !isNoise(text, score)
+                && text.codePoints().filter(Character::isLetterOrDigit).count() >= KEEP_WITHOUT_WHISPER_LETTERS;
+    }
+
     /** a Japanese and Nepali part with at most this many speech reads (~120 ms each): one or two words */
     static final int DUAL_SHORT_MAX_SPEECH_READS = 10;
     /** the Japanese model writes one in six short Nepali replies and numbers as a short Japanese word and is sure of it. For

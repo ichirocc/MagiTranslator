@@ -88,14 +88,14 @@ public class WalkieTalkieService extends VoiceTranslationService {
      * Recorder thread: hands the recording (already counted as one) on in parts of one voice each. The comparison runs on
      * its own thread, so the microphone listens on. False when the service is ending: nothing was taken.
      */
-    private boolean recogniseBySpeaker(Recognizer recognizer, float[] data, String language1, String language2, int utterance) {
+    private boolean recogniseBySpeaker(Recognizer recognizer, float[] data, String language1, String language2, int utterance, boolean unvoiced) {
         final int generation = recognizer.generation();
         speakerQueue.incrementAndGet();
         try {
             speakerThread.execute(() -> {
                 try {
                     float[][] parts = {data};
-                    if (generation == recognizer.generation()) parts = SpeakerSplit.parts(this, data,
+                    if (!unvoiced && generation == recognizer.generation()) parts = SpeakerSplit.parts(this, data,
                             nie.translator.rtranslator.tools.HearBrake.pausesOnly(translationsWaiting(), speakerQueue.get() - 1, screenIsOn()));
                     if (parts.length > 1) nie.translator.rtranslator.tools.Timeline.split(data, parts);
                     //one answer comes for each part: all are counted before the first can be answered
@@ -103,11 +103,14 @@ public class WalkieTalkieService extends VoiceTranslationService {
                     said[0] = utterance;
                     for (int i = 1; i < parts.length; i++) {
                         recognitionStarted();
-                        said[i] = utterances.handedPart(instantNow());
+                        said[i] = utterances.handedPart(instantNow(), said[i - 1]);
                         instantRow.handed(instantNow());
                     }
-                    for (float[] part : parts) recognizer.recognize(part, SPEECH_BEAM_SIZE, language1, language2, false, generation);
-                    for (int i = 0; i < parts.length; i++) tellPerson(said[i], parts[i]);   //after them: the words come first
+                    for (int i = 0; i < parts.length; i++) {
+                        nie.translator.rtranslator.tools.FlowShadow.handing(said[i]);
+                        recognizer.recognize(parts[i], SPEECH_BEAM_SIZE, language1, language2, unvoiced, generation);
+                    }
+                    for (int i = 0; i < parts.length && !unvoiced; i++) tellPerson(said[i], parts[i]);   //after them: the words come first
                 } finally {
                     speakerQueue.decrementAndGet();
                 }
@@ -865,7 +868,10 @@ public class WalkieTalkieService extends VoiceTranslationService {
                     recognitionStarted();
                     int said = instantHanded();   //magi.414
                     boolean unvoiced = mVoiceRecorder != null && mVoiceRecorder.lastVoiceUnvoiced();
-                    if (unvoiced || !SpeakerSplit.enabled(WalkieTalkieService.this) || !recogniseBySpeaker(speechRecognizer, data, firstLanguage.getCode(), secondLanguage.getCode(), said)) {
+                    //the answers are told apart by their order: with a recording still looked at for another speaker, one without
+                    //voice waits behind it too (it was answered first, in the other one's place)
+                    boolean bySpeaker = unvoiced ? speakerQueue.get() > 0 : SpeakerSplit.enabled(WalkieTalkieService.this);
+                    if (!bySpeaker || !recogniseBySpeaker(speechRecognizer, data, firstLanguage.getCode(), secondLanguage.getCode(), said, unvoiced)) {
                         speechRecognizer.recognize(data, SPEECH_BEAM_SIZE, firstLanguage.getCode(), secondLanguage.getCode(), unvoiced);
                         if (!unvoiced) tellPerson(said, data);
                     }
