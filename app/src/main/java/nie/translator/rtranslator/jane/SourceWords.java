@@ -39,6 +39,17 @@ final class SourceWords {
     /** 部屋に行ったら, 見に行ったところ: who found it is the staff */
     private static final String FOUND = "((?!自分|私|わたし)[^。、！!？?はがを\\s]{1,14}(?:たら|だら|たところ)、?)";
     private static final String CALLING = "(?:(?:何度も?|いくら)?(?:名前を)?(?:呼んでも|呼びかけても|声をかけても))、?";
+    /** no person or animal, not the one who speaks, no work or way home: 母が, 駅で, 仕事で疲れて */
+    private static final String ONLY_CARE = "(?![^。！!？?]{0,60}(?:さん|さま|様|くん|君|ちゃん|私|わたし|僕|ぼく|俺|自分|(?<![一二1１2２])人|(?<![夕両片])方(?!向)|(?<![椅様調])子|者|父|母|夫|妻|兄|弟|姉|妹|孫|娘|男性|女性|職員|看護|先生|友|同僚|ペット|犬|猫|駅|道で|家で|職場|仕事|会社|通勤|休憩|自転車|バイク|休み|休ま|検査))" + TOLD_ME;
+    /** what goes on before the sign: が only after what is seen or measured (熱が39度あって、), は not at all */
+    private static final String BEFORE = "(?:[^。！!？?はが\\s]|は(?=れ)|(?<=[熱色脈胸腹頭足手腰膝息汗])が){0,30}?";
+    private static final String GOES_ON = "て(?:い)?(?:ます(?!か|ね)|る(?=[。！!]|$)|て、?|る?ので)", TELLS = "(?:ました(?!か|ね)|た(?=[。！!]|$))", FALLEN = "(?:転んで|転倒して|倒れて|落ちて)、?";
+    /** signs that another sees, or that one could not tell of oneself */
+    private static final String SIGN = "(?:ぐったり(?:し" + GOES_ON + "|しました)|(?:痛|苦し)がっ" + GOES_ON + "|(?<![足手指腿た]が)(?:けいれん|痙攣)を?(?:起こ)?し(?![^。！!？?]{0,6}(?:ので|から))" + GOES_ON + "|ろれつが(?:回ら|まわら)な(?:く|い(?=です|[。！!]|$))"
+            + "|顔色が(?:[^。、！!？?はが]{0,6})(?:悪く|青く|白く|真っ青に|真っ白に)なっ(?:て(?!いただ)|た(?=[。！!]|$))|意識が(?:もうろう|朦朧)と|苦しそう(?:です(?!か|ね)|にし" + GOES_ON + ")|血を吐いて(?:(?:い)?(?:ます(?!か)|て)|、)"
+            + "|" + FALLEN + "(?:立て|立ち上がれ|起き上がれ|動け)(?:ません(?!か)|なく|ない(?=です|[。！!]|$))|(?:と言って|のぼせて|ふらついて|ふらふらして)、?(?:急に|突然)?倒れ(?:" + TELLS + "|" + GOES_ON + ")"
+            + "|" + FALLEN + "[^。、！!？?はが]{1,8}から(?:血が出|出血し|血を流し)" + GOES_ON + "|(?:のど|喉|ノド)に(?:詰まらせ|つまらせ)(?:" + TELLS + "|" + GOES_ON + ")|食べて(?:い)?(?:なくて|ないので|ないから)、?低血糖"
+            + "|脈が(?:とても|すごく|かなり)?(?:弱|速|早|遅|乱れ)|(?:おしっこ|お小水|尿|便|お通じ)が(?:まだ|全然|ずっと)?出て(?:い)?ません(?!か)|回分(?:も)?飲んでしま(?:い|っ)|薬を床に落として(?:い)?ました|(?:[一1１]人|ひとり)で歩いて、?転(?:び|ん|倒))";
     private static final String NOT_AWAKE = "意識[がは]?(?:ありません(?!か|でし)|ないです(?!か)|ない(?=[。！!]|$))", WAS_NOT_AWAKE = "意識[がは]?(?:ありませんでした(?!か)|なかったです(?!か)|なかった(?=[。！!]|$))";
     private static final String NOT_BREATHING = "(?:(?:息|呼吸)[をはが]?してい?(?:ません(?!か|でし)|ないです(?!か)|ない(?=[。！!]|$))|(?:息|呼吸)[がは]?(?:ありません(?!か|でし)|ないです(?!か)|ない(?=[。！!]|$)))";
     /** what one is told or how one is treated, nothing eaten, drunk or taken in between */
@@ -116,6 +127,13 @@ final class SourceWords {
             {Patterns.of(NOBODY_YET + "呼吸はあります(?!か)" + TOLD_ME), "利用者さんは息をしています"},
             {Patterns.of(NOBODY_YET + "(?=(?:すぐに?)?、?心臓マッサージを(?:して|始めて|続けて)(?:ください|下さい))"), "利用者さんに"},   // "press my heart" (Vietnamese)
             {Patterns.of(NOBODY_YET + "(?=意識が(?:もうろう|朦朧)と)" + TOLD_ME), "利用者さんは"},
+            // 声をかけても、目を開けません: "do not open your eyes" (Nepali); the signs, a fall or what was swallowed with nobody named: "I" (public model, 2026-12-29)
+            {Patterns.of(NOBODY_YET + CALLING + "(?=(?:目|眼)を(?:開け|あけ)(?:ません(?!か|でし)|ないです(?!か)|ない(?=[。！!]|$)))"), "利用者さんは、名前を呼ばれても"},
+            {Patterns.of(NOBODY_YET + ONLY_CARE + "(?=(?:急に|突然|さっきから)?、?(?:[右左]の?|両|片)(?:手|足|腕)が(?:急に|突然)?(?:動か(?:せ)?なく)なっ?(?:" + TELLS + "|りました(?!か|ね)|て))"), "利用者さんの"},
+            {Patterns.of(NOBODY_YET + ONLY_CARE + "(?=(?:吐いた(?:もの|物)|嘔吐物|吐物)が、?(?:のど|喉|ノド)に)"), "利用者さんの"},
+            {Patterns.of(NOBODY_YET + ONLY_CARE + "(?=" + BEFORE + SIGN + ")"), "利用者さんは"},
+            {Patterns.of("血を吐いて(?=、)"), "吐血して"},   // "tying blood" (Nepali)
+            {Patterns.of("(?<=(?:お?風呂|湯船|浴室|シャワー|浴槽)で、?)のぼせて(?=、?(?:急に|突然)?倒れ)"), "気分が悪くなって"},
             {Patterns.of(NOBODY_YET + "呼びかけに(?:も)?、?(?:全然|まったく|全く)?反応(?:しません|しない(?=[。！!]|$)|が(?:ありません|ないです|ない(?=[。！!]|$)))(?!か|でし)"), "利用者さんは、名前を呼ばれても反応をしません"},
             {Patterns.of(NOBODY_YET + "(?:呼吸|息)[がは]?(?:ありません(?!か|でし)|ないです(?!か)|ない(?=[。！!]|$))" + TOLD_ME), "利用者さんは息が止まっています"},
             {Patterns.of(NOBODY_YET + "(急に|突然)?、?(?:呼吸|息)が止まり(?=ました)" + TOLD_ME), "利用者さんの息が$1止まり"},

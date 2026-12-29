@@ -45,7 +45,7 @@ public final class NeAnalyzer {
     // nouns / adjectives / names that start with न + consonant. Matched as prefixes, so they must not
     // swallow verb negations: "नगर" (city) is listed only with its case endings, because
     // नगर्नुहोस् / नगरेको (do not / not done) are real negations.
-    private static final String[] NOT_NEGATION = {"नमस्ते", "नमस्कार", "नर्भस", "नली", "नयाँ", "नजिक", "नदी", "नक्सा", "नक्शा", "नम्बर", "नरम", "नर्स", "नवीकरण", "नलको", "नलमा", "नलबाट", "नलका", "नलले", "नसा", "नक्कली", "नतिजा", "नर्सरी",
+    private static final String[] NOT_NEGATION = {"नमस्ते", "नमस्कार", "नर्भस", "नली", "नयाँ", "नजिक", "नदी", "नक्सा", "नक्शा", "नम्बर", "नरम", "नर्स", "नवीकरण", "नवौँ", "नवौं", "नलको", "नलमा", "नलबाट", "नलका", "नलले", "नसा", "नक्कली", "नतिजा", "नर्सरी",
             "नगरपालिका", "नगरमा", "नगरको", "नगरका", "नगरले", "नगरबाट", "नगरवासी", "नगद", "नमुना", "नम्र", "नजर", "नरक", "नमन", "नशा", "नकल", "नरिवल", "नवीन", "नवम्बर",
             "नब्बे", "नहर", "नवजात", "नक्सली", "नमक", "नवौं", "नरेन्द्र", "नरेश", "नवराज", "नकारात्मक", "नक्षत्र", "नक्कल", "नवशिशु", "नङ", "नलिहाड"};
     private static final Pattern WORD = Patterns.of("[\\u0900-\\u0963\\u0966-\\u097F]+");   // excludes the danda । ॥
