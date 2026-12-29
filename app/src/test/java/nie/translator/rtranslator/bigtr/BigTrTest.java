@@ -117,6 +117,13 @@ public class BigTrTest {
         Map<?, ?> c1 = (Map<?, ?>) Json.read(f.bodies.get(f.bodies.size() - 2)), c2 = (Map<?, ?>) Json.read(f.bodies.get(f.bodies.size() - 1));
         check("user".equals(c1.get("by")) && "app".equals(c2.get("by")) && !c1.get("req").equals(c2.get("req")) && "m1".equals(((Map<?, ?>) c1.get("args")).get("model")) && !c2.containsKey("args"), "commands carry req, by and args");
 
+        // the page and what it remembers outlive the app and this object: no number is counted from 1 again
+        Fake f2 = new Fake();
+        f2.answer = f.answer;
+        new BigTr(f2).command("stop", null, true);
+        String r1 = (String) c1.get("req"), r2 = (String) ((Map<?, ?>) Json.read(f2.bodies.get(0))).get("req"), id = BigTr.newId("u");
+        check(!r2.equals(r1) && !r2.equals(c2.get("req")) && r1.matches("c-[0-9a-z]{6,}-[0-9]+") && id.matches("u-[0-9a-z]{6,}-[0-9]+") && id.length() <= 64, "a new object goes on counting, with this start's own mark: " + r2);
+
         // ping: only with speech in the last two minutes, the screen on, a minute since the last
         check(BigTr.pingDue(200_000, 150_000, 100_000, true), "ping is due");
         check(!BigTr.pingDue(200_000, 150_000, 100_000, false) && !BigTr.pingDue(400_000, 150_000, 100_000, true) && !BigTr.pingDue(200_000, 150_000, 170_000, true) && !BigTr.pingDue(200_000, 0, 0, true), "no ping: screen off, no speech for two minutes, pinged just now, never heard");
