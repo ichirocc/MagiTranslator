@@ -507,6 +507,8 @@
     <string name="preference_description_plamo_cold_no_history">After two or more sentences translated without the conversation, the next one goes without it too, and the conversation is read in the idle time after it. That sentence should come about a second sooner. A short answer that depends on what was said before can come out differently</string>
     <string name="preference_title_plamo_long_history">Long sentences keep the conversation (trial)</string>
     <string name="preference_description_plamo_long_history">A sentence of 40 or more characters is translated with the conversation before it, as short ones are. Today it is translated alone. Translations of long sentences change; a sentence that had to wait is still translated alone.</string>
+    <string name="preference_title_noise_guard">Keep the noise reduction going (trial)</string>
+    <string name="preference_description_noise_guard">In a noisy place the noise reduction before Japanese recognition goes before other work. When it falls behind, work that can wait rests first; the sound is heard as it came only when that does not help</string>
     <string name="preference_title_coordinator">Hearing before everything else (trial)</string>
     <string name="preference_description_coordinator">While speech is being recognised, the translation of the sentence before pauses (0.8 s at most) and the CPU goes to recognition. The results stay the same; only the times change</string>
     <string name="preference_title_rust_flow_shadow">Conversation flow also counted in Rust (trial)</string>

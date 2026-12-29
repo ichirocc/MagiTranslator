@@ -1101,7 +1101,8 @@ public class Translator extends NeuralNetworkApi {
                         long waitUntil = android.os.SystemClock.elapsedRealtime() + WARM_WAIT_MS;
                         while (recognizing.getAsBoolean() && android.os.SystemClock.elapsedRealtime() < waitUntil) Thread.sleep(50);
                         if (translating.get() > 0 || pt != plamoTranslator || recognizing.getAsBoolean()) return;
-                        pt.warmUp(() -> translating.get() > 0 || pt != plamoTranslator || recognizing.getAsBoolean());   //a waiting translation or recognition goes first
+                        pt.warmUp(() -> translating.get() > 0 || pt != plamoTranslator || recognizing.getAsBoolean()
+                                || nie.translator.rtranslator.tools.NoiseGuard.othersRest());   //a waiting translation or recognition goes first
                         if (!recognizing.getAsBoolean()) break;   //done, or stopped for a translation (that one reads the rest)
                         paused++;
                     }
@@ -2009,7 +2010,7 @@ public class Translator extends NeuralNetworkApi {
                     if (nie.translator.rtranslator.jane.MagiText.onDiff == null)
                         nie.translator.rtranslator.jane.MagiText.onDiff = (kind, in) -> android.util.Log.i("metrics", "rust_text_diff kind=" + kind);
                     nie.translator.rtranslator.jane.MagiText.configure(nie.translator.rtranslator.jane.MagiText.wanted(
-                            sp.getBoolean("rustText", false), sp.getBoolean("rustTextCompare", false)));
+                            sp.getBoolean("rustText", false), sp.getBoolean("rustTextCompare", false) && !nie.translator.rtranslator.tools.NoiseGuard.othersRest()));
                 }
                 if (!stale && pt != null && textToTranslate != null && languageInput != null && languageOutput != null
                         && ("ja".equals(languageInput.getCode()) || "ne".equals(languageInput.getCode()))
