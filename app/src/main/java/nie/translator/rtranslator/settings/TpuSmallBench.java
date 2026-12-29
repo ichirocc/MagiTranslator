@@ -28,6 +28,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -64,6 +65,8 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
     static final String BASE = "https://github.com/ichirocc/ColabMagi/releases/download/tpu-g5-small-2/";
     /** the speech encoder's shape with random weights, one 10-second signature; measured on the TPU only (its own button: 1.1 GB) */
     static final String ENCODER = "https://github.com/ichirocc/ColabMagi/releases/download/tpu-g5-enc10-1/";
+    /** six made-up pages read by PP-OCRv5 on the TPU and on the CPU, and by ML Kit (what the app reads photos with) */
+    static final String OCR = "https://github.com/ichirocc/ColabMagi/releases/download/tpu-g5-ocr-2/";
     static final int CPU_RUNS = 5, TPU_RUNS = 10;
 
     private static final AtomicBoolean RUNNING = new AtomicBoolean(false);
@@ -109,6 +112,22 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
                 .setMessage("聞き取りの encoder と同じ形のモデル（重みは乱数、10 秒ぶんの音）を TPU で動かし、開く時間と 1 回の時間を測ります（1〜2 分）。"
                         + "初回は測るためのファイル（約 1.1 GB）をダウンロードします。Wi-Fi で、画面を開いたままにしてください。ファイルは「消す」まで残ります。")
                 .setPositiveButton(R.string.speed_bench_start, (d, w) -> new TpuSmallBench(fragment, ENCODER, R.string.preference_title_tpu_encoder_bench).start())
+                .setNegativeButton(android.R.string.cancel, null);
+        if (dir(c).exists()) b.setNeutralButton(R.string.gpu_bench_delete, (d, w) -> {
+            deleteAll(dir(c));
+            android.widget.Toast.makeText(c, R.string.gpu_bench_deleted, android.widget.Toast.LENGTH_SHORT).show();
+        });
+        b.show();
+    }
+
+    static void showOcr(Fragment fragment) {
+        Context c = fragment.requireContext();
+        AlertDialog.Builder b = new AlertDialog.Builder(c)
+                .setTitle(R.string.preference_title_tpu_ocr_bench)
+                .setMessage("作り物のお知らせ 6 枚を、写真を読むモデル（PP-OCRv5）の TPU 版と CPU 版、今の読み取り（ML Kit）の 3 通りで読み、"
+                        + "読めた文字と時間を並べます（1〜2 分）。初回は測るためのファイル（合わせて約 40 MB）をダウンロードします。画面を開いたままにしてください。"
+                        + "ファイルは「消す」まで残ります。")
+                .setPositiveButton(R.string.speed_bench_start, (d, w) -> new TpuSmallBench(fragment, OCR, R.string.preference_title_tpu_ocr_bench).start())
                 .setNegativeButton(android.R.string.cancel, null);
         if (dir(c).exists()) b.setNeutralButton(R.string.gpu_bench_delete, (d, w) -> {
             deleteAll(dir(c));
@@ -207,8 +226,10 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
         File d = dir(global);
         if (!d.exists() && !d.mkdirs()) return "保存先を作れませんでした";
         JSONArray models;
+        JSONObject manifest;
         try {
-            models = new JSONObject(new String(get(base + "manifest.json"), StandardCharsets.UTF_8)).getJSONArray("models");
+            manifest = new JSONObject(new String(get(base + "manifest.json"), StandardCharsets.UTF_8));
+            models = manifest.optJSONArray("models");
         } catch (Exception e) {
             return "一覧を取れませんでした: " + e.getMessage();
         }
@@ -222,7 +243,11 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
         Environment env = Environment.create(opt);
         try {
             line(out, "使える計算機 " + env.getAvailableAccelerators());
-            for (int i = 0; i < models.length() && !stopped; i++) {
+            if (models == null) {
+                String e = pages(out, env, manifest, d);
+                if (e != null) line(out, e);
+            }
+            for (int i = 0; models != null && i < models.length() && !stopped; i++) {
                 JSONObject m = models.getJSONObject(i);
                 String name = m.getString("name");
                 line(out, "");
@@ -312,6 +337,127 @@ final class TpuSmallBench implements DefaultLifecycleObserver {
         t0 = SystemClock.elapsedRealtime();
         CompiledModel.create(tpuFile.getAbsolutePath(), new CompiledModel.Options(Accelerator.NPU), env).close();
         line(out, "  TPU で開き直す " + (SystemClock.elapsedRealtime() - t0) + " ms");
+    }
+
+    /** a one-input, one-output model with its buffers kept between runs */
+    private static final class Net implements TpuOcrRead.Net, Closeable {
+        private final CompiledModel m;
+        private final String sig, inName, outName;
+        private final TensorBuffer in, out;
+
+        Net(File f, Accelerator on, Environment env, JSONObject spec) throws Exception {
+            sig = spec.getString("sig");
+            inName = spec.getString("input");
+            outName = spec.getString("output");
+            m = CompiledModel.create(f.getAbsolutePath(), new CompiledModel.Options(on), env);
+            in = m.createInputBuffer(inName, sig);
+            out = m.createOutputBuffer(outName, sig);
+        }
+
+        @Override
+        public float[] run(float[] x) throws Exception {
+            in.writeFloat(x);
+            Map<String, TensorBuffer> i = new HashMap<>(), o = new HashMap<>();
+            i.put(inName, in);
+            o.put(outName, out);
+            m.run(i, o, sig);
+            return out.readFloat();
+        }
+
+        @Override
+        public void close() {
+            in.close();
+            out.close();
+            m.close();
+        }
+    }
+
+    /** every page of the release read three ways; null, or what stopped it */
+    @Nullable
+    private String pages(StringBuilder out, Environment env, JSONObject man, File d) throws Exception {
+        JSONObject det = man.getJSONObject("det"), rec = man.getJSONObject("rec");
+        File[] files = new File[4];
+        int n = 0;
+        for (JSONObject model : new JSONObject[]{det, rec}) for (String side : new String[]{"cpu", "tpu"}) {
+            JSONObject f = model.getJSONObject(side);
+            files[n] = new File(d, f.getString("name"));
+            String e = fetch(f.getString("url"), files[n++], f);
+            if (stopped) return null;
+            if (e != null) return e;
+        }
+        File signsFile = new File(d, man.getJSONObject("signs").getString("name"));
+        String e = fetch(base + signsFile.getName(), signsFile, man.getJSONObject("signs"));
+        if (e != null) return e;
+        JSONArray sj = new JSONArray(new String(java.nio.file.Files.readAllBytes(signsFile.toPath()), StandardCharsets.UTF_8));
+        String[] signs = new String[sj.length()];
+        for (int i = 0; i < signs.length; i++) signs[i] = sj.isNull(i) ? null : sj.getString(i);
+        List<Closeable> open = new ArrayList<>();
+        com.google.mlkit.vision.text.TextRecognizer kit = com.google.mlkit.vision.text.TextRecognition.getClient(
+                new com.google.mlkit.vision.text.japanese.JapaneseTextRecognizerOptions.Builder().build());
+        try {
+            Net cpuDet = new Net(files[0], Accelerator.CPU, env, det), tpuDet, cpuRec, tpuRec;
+            open.add(cpuDet);
+            open.add(tpuDet = new Net(files[1], Accelerator.NPU, env, det));
+            open.add(cpuRec = new Net(files[2], Accelerator.CPU, env, rec));
+            open.add(tpuRec = new Net(files[3], Accelerator.NPU, env, rec));
+            JSONArray pages = man.getJSONArray("pages");
+            double[] sum = new double[5];
+            int read = 0;
+            for (int i = 0; i < pages.length() && !stopped; i++) {
+                JSONObject pf = pages.getJSONObject(i);
+                File png = new File(d, pf.getString("name"));
+                e = fetch(base + png.getName(), png, pf);
+                if (e != null) { line(out, e); continue; }
+                say(png.getName() + " を読んでいます");
+                android.graphics.Bitmap bmp = android.graphics.BitmapFactory.decodeFile(png.getAbsolutePath());
+                if (bmp == null || bmp.getWidth() > TpuOcrRead.SIDE || bmp.getHeight() > TpuOcrRead.SIDE) { line(out, png.getName() + ": 読めない画像"); continue; }
+                int w = bmp.getWidth(), h = bmp.getHeight();
+                int[] argb = new int[w * h];
+                bmp.getPixels(argb, 0, w, 0, 0, w, h);
+                long[] ct = new long[3], tt = new long[3];
+                List<String> c = TpuOcrRead.read(argb, w, h, cpuDet, cpuRec, signs, ct), t = TpuOcrRead.read(argb, w, h, tpuDet, tpuRec, signs, tt);
+                long a = SystemClock.elapsedRealtime();
+                List<com.google.mlkit.vision.text.Text.Line> kl = new ArrayList<>();
+                for (com.google.mlkit.vision.text.Text.TextBlock b : com.google.android.gms.tasks.Tasks.await(
+                        kit.process(com.google.mlkit.vision.common.InputImage.fromBitmap(bmp, 0))).getTextBlocks()) kl.addAll(b.getLines());
+                long kitMs = SystemClock.elapsedRealtime() - a;
+                kl.sort((x, y) -> Integer.compare(x.getBoundingBox() == null ? 0 : x.getBoundingBox().top, y.getBoundingBox() == null ? 0 : y.getBoundingBox().top));
+                List<String> k = new ArrayList<>();
+                for (com.google.mlkit.vision.text.Text.Line l : kl) k.add(l.getText());
+                bmp.recycle();
+                String cs = plain(c), ts = plain(t), ks = plain(k), want = pf.has("text") ? plain(java.util.Collections.singletonList(pf.getString("text"))) : null;
+                line(out, "");
+                line(out, png.getName().replaceAll("\\..*", "") + ": 行 CPU " + c.size() + "、TPU " + t.size() + "、ML Kit " + k.size());
+                line(out, "  時間 CPU " + (ct[0] + ct[1]) + " ms（場所 " + ct[0] + " ＋ 読む " + ct[1] + "、" + ct[2] + " 回）、TPU " + (tt[0] + tt[1]) + " ms（場所 " + tt[0]
+                        + " ＋ 読む " + tt[1] + "、" + tt[2] + " 回）、ML Kit " + kitMs + " ms");
+                line(out, String.format(Locale.ROOT, "  読めた文字の一致: TPU と CPU %.1f%%、TPU と ML Kit %.1f%%", 100 * TpuOcrRead.alike(ts, cs), 100 * TpuOcrRead.alike(ts, ks)));
+                if (want != null) line(out, String.format(Locale.ROOT, "  正解との一致: TPU %.1f%%、CPU %.1f%%、ML Kit %.1f%%",
+                        100 * TpuOcrRead.alike(ts, want), 100 * TpuOcrRead.alike(cs, want), 100 * TpuOcrRead.alike(ks, want)));
+                for (int j = 0, shown = 0; j < t.size() && j < k.size() && shown < 3 && t.size() == k.size(); j++) {
+                    if (t.get(j).replaceAll("\\s", "").equals(k.get(j).replaceAll("\\s", ""))) continue;
+                    line(out, "   TPU    " + t.get(j));
+                    line(out, "   ML Kit " + k.get(j));
+                    shown++;
+                }
+                sum[0] += ct[0] + ct[1]; sum[1] += tt[0] + tt[1]; sum[2] += kitMs; sum[3] += TpuOcrRead.alike(ts, cs); sum[4] += TpuOcrRead.alike(ts, ks);
+                read++;
+            }
+            if (read > 0) {
+                line(out, "");
+                line(out, String.format(Locale.ROOT, "まとめ（%d 枚の平均）: CPU %.0f ms、TPU %.0f ms、ML Kit %.0f ms、文字の一致 TPU と CPU %.1f%%、TPU と ML Kit %.1f%%",
+                        read, sum[0] / read, sum[1] / read, sum[2] / read, 100 * sum[3] / read, 100 * sum[4] / read));
+            }
+            line(out, "熱（終わり） " + heat());
+        } finally {
+            for (Closeable x : open) x.close();
+            kit.close();
+        }
+        return null;
+    }
+
+    private static String plain(List<String> lines) {
+        // full-width and half-width digits and signs count as the same letter
+        return java.text.Normalizer.normalize(String.join("", lines), java.text.Normalizer.Form.NFKC).replaceAll("\\s", "");
     }
 
     /** the release's real inputs of a model (gzip of float32, already preprocessed); empty when it has none or one is missing */
