@@ -214,6 +214,7 @@ public class VoiceTranslationActivity extends GeneralActivity {
                 if (current != fragmentName) {
                     if (StartRoute.stopsService(current, fragmentName)) stopWalkieTalkieService();
                     global.setGroupVoiceMode(group);
+                    global.speechModelsBack();
                     WalkieTalkieFragment walkieTalkieFragment = new WalkieTalkieFragment();
                     FragmentTransaction transaction = getSupportFragmentManager().beginTransaction();
                     Bundle bundle = new Bundle();

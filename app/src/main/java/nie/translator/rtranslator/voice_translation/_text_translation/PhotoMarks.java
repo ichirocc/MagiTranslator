@@ -260,6 +260,39 @@ final class PhotoMarks {
         return out;
     }
 
+    /**
+     * The rule beside a cell, read as a "|" at the edge of its text, is left out. Beside a figure it may be a 1
+     * ("|3:15"): there only with a clear gap; PhotoShapes offers the others.
+     */
+    static List<Row> withoutRules(List<Row> rows) {
+        List<Row> out = new ArrayList<>();
+        for (Row r : rows) {
+            int from = 0, to = r.chars.size();
+            while (from < to - 1 && rule(r, from, from + 1)) from++;
+            while (to - 1 > from && rule(r, to - 1, to - 2)) to--;
+            if (from == 0 && to == r.chars.size() || r.vertical()) { out.add(r); continue; }
+            String text = r.line.text;
+            int a = 0, b = text.length();
+            for (int k = 0; k < from; k++) a = text.indexOf(r.chars.get(k).text, a) + r.chars.get(k).text.length();
+            for (int k = r.chars.size() - 1; k >= to; k--) b = text.lastIndexOf(r.chars.get(k).text, b - 1);
+            if (a <= 0 && from > 0 || b < a) { out.add(r); continue; }
+            Row cut = new Row(r.block, new PhotoLines.Line(text.substring(a, b), from > 0 ? r.chars.get(from).left : r.line.left, r.line.top,
+                    to < r.chars.size() ? r.chars.get(to - 1).right : r.line.right, r.line.bottom), new ArrayList<>(r.chars.subList(from, to)), r.corners);
+            System.arraycopy(r.struck, from, cut.struck, 0, to - from);
+            System.arraycopy(r.maybe, from, cut.maybe, 0, to - from);
+            out.add(cut);
+        }
+        return out;
+    }
+
+    private static boolean rule(Row r, int at, int beside) {
+        PhotoFix.Char c = r.chars.get(at), n = r.chars.get(beside);
+        if (!"|".equals(c.text) && !"｜".equals(c.text) && !"│".equals(c.text)) return false;
+        if (!Character.isDigit(n.text.codePointAt(0))) return true;
+        int gap = at < beside ? along(r, n, true) - along(r, c, false) : along(r, c, true) - along(r, n, false);
+        return gap > 0.4 * Math.max(1, r.size());
+    }
+
     /** Before which characters the line is taken apart. */
     static boolean[] wideGaps(Row row) {
         int n = row.chars.size();

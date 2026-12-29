@@ -672,11 +672,32 @@ public class Translator extends NeuralNetworkApi {
                 String n = nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViCheck.numbers(read, out);
                 if (!"ok".equals(n)) { Log.i("plamo_vi", n + ": HY-MT used"); return null; }
             }
+            //setting safetyCheck: the unit of a number changed, or a prohibition lost its "not": drawn once more, and kept only
+            //when that one is right. Still wrong: the mark "to be checked" is put at the end of the translation
+            if (safetyWrong(text, src, tgt, out) != null) {
+                String again = plamoEngine.draw(nie.translator.rtranslator.jane.PlamoTranslator.SLOT_RETRY, prompt, maxTokens, 0.4f, 1,
+                        nie.translator.rtranslator.jane.PlamoPrompt.STOPS);
+                again = again == null ? "" : again.trim();
+                if ("ja".equals(tgt)) again = nie.translator.rtranslator.jane.AddedDay.without(text, again);
+                boolean right = !again.isEmpty() && sentences(again) >= sentences(out) && safetyWrong(text, src, tgt, again) == null
+                        && (!"ja".equals(src) || "ok".equals(nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoViCheck.numbers(read, again)));
+                Log.i("plamo_vi", "safety check: translated once more, " + (right ? "used" : "no better"));
+                if (right) out = again;
+            }
             return out;
         } catch (Exception | OutOfMemoryError | UnsatisfiedLinkError e) {
             Log.w("plamo_vi", "not translated (" + e.getClass().getSimpleName() + "): HY-MT used");
             return null;
         }
+    }
+
+    /** setting safetyCheck, ja <-> vi: what is wrong with the translation (SafetyCheck), null when nothing or switched off */
+    @Nullable
+    private String safetyWrong(String text, String src, String tgt, String out) {
+        //the preference, not the jane.* property: that one is set with the ja <-> ne library, which this pair does not load
+        return jaVi(src, tgt) && androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                .getBoolean(nie.translator.rtranslator.jane.SafetyCheck.KEY, false)
+                ? nie.translator.rtranslator.jane.SafetyCheck.wrong(src, tgt, text, out) : null;
     }
 
     /** Opens PLaMo and applies the dictionaries' drafts and the personal adapter; null when memory is short. Under translationLock. */
@@ -688,7 +709,9 @@ public class Translator extends NeuralNetworkApi {
             nie.translator.rtranslator.plamo.PlamoEngine.callLog = line -> Log.i("plamo_call", line);
             nie.translator.rtranslator.jane.PlamoTranslator.partsLog = line -> Log.i("plamo_call", line);   //magi.427
             nie.translator.rtranslator.plamo.PlamoEngine.contention = nie.translator.rtranslator.voice_translation.neural_networks.voice.Recognizer::isActive;   //magi.212
+            nie.translator.rtranslator.tools.ModelMemory memory = nie.translator.rtranslator.tools.ModelMemory.start();
             plamoEngine = nie.translator.rtranslator.plamo.PlamoEngine.open(model, 0, PLAMO_CONTEXT_TOKENS);
+            memory.done("PLaMo opened");
             plamoEngine.setCancelCheck(this::currentRequestCancelled);   //a cancelled request stops generating at the next token
             plamoModelFile = model;
             plamoTranslator = null;
@@ -766,6 +789,7 @@ public class Translator extends NeuralNetworkApi {
                 pt.retrySkipped = false;
                 r = pt.translate(text, in.getCode(), out.getCode());
                 if (pt.retrySkipped) Log.i("plamo", "retry skipped: queue backed up, only NUMBER_LOST");
+                if (pt.historyUnread >= 0) Log.i("plamo", "no history for this sentence (cold: " + pt.historyUnread + " tokens of it not read yet)");
                 if (pt.historyExpired > 0) Log.i("plamo", "history dropped: " + pt.historyExpired + " turn(s) older than " + (nie.translator.rtranslator.jane.PlamoTranslator.HISTORY_IDLE_MS / 60000) + " min");
                 if (pt.historyCopied) Log.i("plamo", "plamo+history repeated an earlier turn for another input: translated again without the conversation");
                 if (pt.numberRepaired != null) Log.i("plamo", "num-repair: the zeros of a number put back as said (numberRepair)");   //magi.421, no number in the log
@@ -849,7 +873,7 @@ public class Translator extends NeuralNetworkApi {
         //speaker waited). Asked here, not in preloadJaVi: that one returns when HY-MT is not installed, and PLaMo
         //serves ja-vi without it. Only the model open and its pages are saved: the header read below is ja->ne's
         final boolean viPair = a != null && b != null && jaVi(a.getCode(), b.getCode());
-        if (preloadTried || warm || preloading || a == null || b == null) return;
+        if (preloadTried || warm || preloading || a == null || b == null || nie.translator.rtranslator.tools.ModelMemory.safeStart(global)) return;
         if (!isJaNePair(a, b)) {
             if (!viPair) return;
             //PLaMo not usable for ja-vi (not installed, licence not accepted): asked again at most every 10 s, not by
@@ -1093,6 +1117,12 @@ public class Translator extends NeuralNetworkApi {
                 try { Thread.sleep(300); } catch (InterruptedException e) { return; }
                 if (translating.get() > 0 || pt != plamoTranslator) return;
                 if (pt.readsAhead() && screenOff()) return;   //nobody waits for it: the battery first
+                //setting plamoColdNoHistory: a hot phone (status 1 or more) reads nothing ahead
+                int heat = pt.restsWhenHot() ? nie.translator.rtranslator.voice_translation.neural_networks.voice.AiCoreGate.thermal() : 0;
+                if (heat >= android.os.PowerManager.THERMAL_STATUS_LIGHT) {
+                    Log.i("plamo", "warm-up rests: thermal status " + heat);
+                    return;
+                }
                 long t0 = android.os.SystemClock.elapsedRealtime();
                 int paused = 0;
                 try {
@@ -1103,7 +1133,8 @@ public class Translator extends NeuralNetworkApi {
                         long waitUntil = android.os.SystemClock.elapsedRealtime() + WARM_WAIT_MS;
                         while (recognizing.getAsBoolean() && android.os.SystemClock.elapsedRealtime() < waitUntil) Thread.sleep(50);
                         if (translating.get() > 0 || pt != plamoTranslator || recognizing.getAsBoolean()) return;
-                        pt.warmUp(() -> translating.get() > 0 || pt != plamoTranslator || recognizing.getAsBoolean());   //a waiting translation or recognition goes first
+                        pt.warmUp(() -> translating.get() > 0 || pt != plamoTranslator || recognizing.getAsBoolean()
+                                || nie.translator.rtranslator.tools.NoiseGuard.othersRest());   //a waiting translation or recognition goes first
                         if (!recognizing.getAsBoolean()) break;   //done, or stopped for a translation (that one reads the rest)
                         paused++;
                     }
@@ -1126,7 +1157,10 @@ public class Translator extends NeuralNetworkApi {
         plamoEngine = null;
         plamoModelFile = null;
         plamoTranslator = null;
-        if (e != null) e.close();
+        if (e == null) return;
+        nie.translator.rtranslator.tools.ModelMemory memory = nie.translator.rtranslator.tools.ModelMemory.start();
+        e.close();
+        memory.done("PLaMo released");
     }
 
     /** Clears the jane TranslationMemory so term/name renderings never leak between conversations (SPEC §19.A). */
@@ -1143,6 +1177,7 @@ public class Translator extends NeuralNetworkApi {
         if (pt != null) pt.clearConversation();
         viAnswer.clear();
         nie.translator.rtranslator.jane.ReviewMarks.clear();
+        nie.translator.rtranslator.voice_translation.neural_networks.voice.AsrDoubt.clear();
     }
 
     /** Runs the ja<->ne library; the backend is this Translator's Madlad model with UI notifications muted. */
@@ -2007,6 +2042,8 @@ public class Translator extends NeuralNetworkApi {
                         .getBoolean("neRequests", true)));
                 System.setProperty("jane.viWords", String.valueOf(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
                         .getBoolean("viWords", true)));
+                System.setProperty("jane.safetyCheck", String.valueOf(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
+                        .getBoolean(nie.translator.rtranslator.jane.SafetyCheck.KEY, false)));   //a trial: off unless switched on
                 System.setProperty("jane.jaTone", String.valueOf(androidx.preference.PreferenceManager.getDefaultSharedPreferences(global)
                         .getBoolean("jaTone", true)));   //JaTone: the tone carried into the Japanese
                 {   //rustText: the rules through the shared Rust crate (after the jane.* properties: a rule switched off keeps Java)
@@ -2017,7 +2054,9 @@ public class Translator extends NeuralNetworkApi {
                     nie.translator.rtranslator.jane.MagiText.keepIn(new java.io.File(global.getNoBackupFilesDir(), "rust_text_totals"),
                             nie.translator.rtranslator.BuildConfig.VERSION_NAME);
                     nie.translator.rtranslator.jane.MagiText.configure(nie.translator.rtranslator.jane.MagiText.wanted(
-                            sp.getBoolean("rustText", false), sp.getBoolean("rustTextCompare", false)));
+                            sp.getBoolean("rustText", false), sp.getBoolean("rustTextCompare", false)
+                                    && !nie.translator.rtranslator.tools.ThermalControl.easing()   //thermalProfile: no comparing on a warm phone
+                                    && !nie.translator.rtranslator.tools.NoiseGuard.othersRest()));
                 }
                 if (!stale && pt != null && textToTranslate != null && languageInput != null && languageOutput != null
                         && ("ja".equals(languageInput.getCode()) || "ne".equals(languageInput.getCode()))
@@ -2078,6 +2117,10 @@ public class Translator extends NeuralNetworkApi {
                     }
                 } finally {
                     activePlan = null;
+                    if (!skip) {
+                        nie.translator.rtranslator.jane.MagiText.sentenceDone();
+                        nie.translator.rtranslator.tools.TrialEnds.translationDone(global);
+                    }
                     String rustRules = nie.translator.rtranslator.jane.MagiText.line();
                     if (!skip && rustRules != null) Log.i("rust_text", rustRules);
                     if (!skip) warm = true;   //the models this translation needed are loaded now
@@ -2831,6 +2874,11 @@ public class Translator extends NeuralNetworkApi {
                 if (digits != null && !digits.equals(finalResult) && nie.translator.rtranslator.jane.ReviewMarks.isMarked(finalResult))
                     nie.translator.rtranslator.jane.ReviewMarks.record(digits, true);
                 finalResult = digits;
+            }
+            //setting safetyCheck, Japanese <-> Vietnamese, whichever engine wrote it (a photo's lines too): marked to be checked
+            if (chosenWhole == null && !viDoubtNote && safetyWrong(textToTranslate, inputLanguage.getCode(), outputLanguage.getCode(), finalResult) != null) {
+                Log.i("translation", inputLanguage.getCode() + "->" + outputLanguage.getCode() + " safety check: marked to be checked");
+                nie.translator.rtranslator.jane.ReviewMarks.record(finalResult, true);
             }
             if (liveTranslation && !viDoubtNote && "vi".equals(inputLanguage.getCode()) && "ja".equals(outputLanguage.getCode()) && !ticket.isCancelled())
                 viAnswer.asked(finalResult, System.currentTimeMillis(), viConversation);

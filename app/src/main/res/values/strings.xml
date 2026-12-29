@@ -329,6 +329,8 @@
     <string name="description_speaker_split">CAM++, a public model that compares voices (3D-Speaker, Apache-2.0). Used only with the settings "Split the talk by speaker" and "A colour for each speaker": it finds where another person begins to speak, and whose voice it is. Voices are not stored and do not leave the phone.</string>
     <string name="preference_title_speaker_colors">A colour for each speaker (trial)</string>
     <string name="preference_description_speaker_colors">Tells people apart by voice and gives up to four a colour and a number. The first two have the "Speaker colours". Short answers and voices that cannot be told are grey. Similar voices can be mixed up. Voices are held in memory only and forgotten when the conversation is closed. Needs "Voices of a conversation" from the model manager</string>
+    <string name="preference_title_speaker_language">Hear each speaker in their own language (trial)</string>
+    <string name="preference_description_speaker_language">A voice that has spoken one language only is heard in that language first, and less by the recognition of the other one (less heat). Unclear speech and short answers are heard in both as before. Voices are held in memory only and forgotten when the conversation is closed. For the automatic microphone. Needs "Voices of a conversation" from the model manager</string>
     <string name="preference_title_speaker_color_3">Colour of the third speaker</string>
     <string name="preference_title_speaker_color_4">Colour of the fourth speaker</string>
     <string-array name="speaker_color_entries">
@@ -349,6 +351,12 @@
         <item>mint</item>
         <item>grape</item>
     </string-array>
+    <string name="preference_title_speaker_tpu">Tell the voices on the TPU (trial)</string>
+    <string name="preference_description_speaker_tpu">For "Split the talk by speaker": the TPU of the Pixel 10 (Tensor G5) compares the voices, so that the processor is left to the recognition and the translation. The first recording is also compared by the processor, and when the answers differ, or the TPU does not work, the processor goes on as before. Colours are still told by the processor</string>
+    <string name="speaker_tpu_other_phone">This phone does not have the chip this is made for (Tensor G5, Pixel 10). The voices are told by the processor, as now.</string>
+    <string name="speaker_tpu_download">A file of about %1$d MB is downloaded for the TPU. Until it is there, the voices are told by the processor, as now.</string>
+    <string name="speaker_tpu_ready">The TPU file for the voices is ready</string>
+    <string name="speaker_tpu_failed">The TPU file for the voices could not be downloaded; the processor is used. To try again, turn the setting off and on (%1$s)</string>
     <string name="preference_title_speaker_split">Split the talk by speaker (trial)</string>
     <string name="preference_description_speaker_split">Automatic microphone: when the next person answers at once, their words are written and translated apart. People speaking at the same time and answers under 1.5 seconds are not split. Needs "Voices of a conversation" from the model manager. Voices are not stored</string>
     <string name="preference_title_viet_asr">Hear Vietnamese with the new model</string>
@@ -450,6 +458,10 @@
     <string name="preference_title_cpu_decoder_threads">Threads per token (trial)</string>
     <string name="preference_title_cpu_thread_budget">Split the cores in half (trial)</string>
     <string name="preference_description_cpu_thread_budget">When recognition and translation overlap, the fast cores are shared 3 + 3</string>
+    <string name="preference_title_thermal_profile">Do less as the phone warms (trial)</string>
+    <string name="preference_description_thermal_profile">As the phone warms, recognition and translation use 6, then 4, then 3 cores, and hearing ahead and comparisons rest. A minute after it cools it goes back one step at a time</string>
+    <string name="preference_title_model_swap">Keep only the models in use (trial)</string>
+    <string name="preference_description_model_swap">While a photo is read, the hearing models leave memory; opening a conversation loads those of its two languages again. The first sentence after a photo may come a little later</string>
     <string-array name="cpu_cores_entries">
         <item>Auto (big + mid cores)</item>
         <item>All cores</item>
@@ -501,12 +513,16 @@
     <string name="power_save_label">Power saving</string>
     <string name="power_save_hint">Power saving is on: Gemini speech recognition is not used (Whisper recognises). Tap to open the battery saver settings.</string>
     <string name="preference_title_mic_beamform">Aim two microphones at the voice</string>
+    <string name="trial_ended">“%1$s” has done its job and was switched off</string>
+    <string name="trial_ended_row">Its check passed, so it was switched off.</string>
+    <string name="trial_not_working_beside">Not working now: “%1$s” is on.</string>
+    <string name="trial_not_working_without">Not working now: “%1$s” is off.</string>
     <string name="preference_title_rust_mic">Microphone read in Rust (trial)</string>
     <string name="preference_description_rust_mic">From the next recording the microphone is read by AAudio in Rust instead of Android\'s AudioRecord: the first step of moving the sound path into Rust. The sound and the way it is cut stay the same. Not with "Both microphones" or "Leave out the TV alone"</string>
     <string name="preference_title_plamo_read_ahead">Read the conversation ahead in small steps (trial)</string>
     <string name="preference_description_plamo_read_ahead">Between translations the conversation is read a little at a time for the next sentence, giving way at once to speech and to the next translation. Translations should start sooner. Not while the screen is off</string>
-    <string name="preference_title_plamo_cold_no_history">No rereading of the conversation after busy sentences (trial)</string>
-    <string name="preference_description_plamo_cold_no_history">After two or more sentences translated without the conversation, the next one goes without it too, and the conversation is read in the idle time after it. That sentence should come about a second sooner. A short answer that depends on what was said before can come out differently</string>
+    <string name="preference_title_plamo_cold_no_history">No waiting while the conversation is reread (trial)</string>
+    <string name="preference_description_plamo_cold_no_history">When much of the conversation has not been read yet (busy talk, the first reply in the other language, a hot phone), that sentence is translated without it and it is read in the idle time after. That sentence should come about a second sooner. Unless it is long, it still gets the sentence just before. On a hot phone nothing is read ahead. A sentence that depends on what was said earlier can come out differently</string>
     <string name="preference_title_part_voice_check">Check for a voice before recognition (trial)</string>
     <string name="preference_description_part_voice_check">Conversation mode: a recording without a voice in it (doors, dishes, coughs) is not recognised. A very short, soft reply can be missed.</string>
     <string name="preference_title_whisper_on_demand">Whisper opened only when needed (trial)</string>
@@ -518,6 +534,8 @@
     <string name="vi_both_doubtful">(The speech was not clear: no translation shown)</string>
     <string name="preference_title_plamo_long_history">Long sentences keep the conversation (trial)</string>
     <string name="preference_description_plamo_long_history">A sentence of 40 or more characters is translated with the conversation before it, as short ones are. Today it is translated alone. Translations of long sentences change; a sentence that had to wait is still translated alone.</string>
+    <string name="preference_title_noise_guard">Keep the noise reduction going (trial)</string>
+    <string name="preference_description_noise_guard">In a noisy place the noise reduction before Japanese recognition goes before other work. When it falls behind, work that can wait rests first; the sound is heard as it came only when that does not help</string>
     <string name="preference_title_coordinator">Hearing before everything else (trial)</string>
     <string name="preference_description_coordinator">While speech is being recognised, the translation of the sentence before pauses (0.8 s at most) and the CPU goes to recognition. The results stay the same; only the times change</string>
     <string name="preference_title_rust_flow_shadow">Conversation flow also counted in Rust (trial)</string>
@@ -551,6 +569,8 @@
     <string name="preference_title_ja_tone">Carry the tone into Japanese</string>
     <string name="preference_description_ja_tone">Close speech and closing words (है, nhé) of Nepali and Vietnamese show in the Japanese (飲んで, ね). Polite sentences stay polite</string>
     <string name="preference_description_fixed_terms">Words such as 明後日, अस्ति or hôm kia are given to the model with their translation as a hint</string>
+    <string name="preference_title_safety_check">Find wrong doses and lost \"do not\" (trial)</string>
+    <string name="preference_description_safety_check">Finds a translation where the unit of a number changed (2 tablets as 2 days, 64 times a minute as 64 minutes). It is translated once more, and marked to be checked when that is no better. For Vietnamese, also a \"do not\" that was lost. Used for photos too</string>
     <string name="preference_title_ja_below_zero">Read 氷点下 as minus (trial)</string>
     <string name="preference_description_ja_below_zero">氷点下5度 is given to PLaMo as -5度, so a lost minus sign is noticed and the sentence translated again (one temperature only, not a range)</string>
     <string name="preference_title_plamo_busy_no_examples">Skip examples when busy (trial)</string>
@@ -563,6 +583,9 @@
     <string name="preference_description_plamo_one_example">PLaMo gets at most 1 similar example instead of 3 (about as good; a shorter prompt, sooner)</string>
     <string name="preference_title_parakeet_valid_length">Parakeet: the real length with the tail padding (trial)</string>
     <string name="preference_description_parakeet_valid_length">The silence added after a part is left out of Parakeet\'s sound normalisation</string>
+    <string name="preference_title_asr_doubt">Mark Japanese that may be misheard (trial)</string>
+    <string name="preference_description_asr_doubt">Shows a line under a sentence when the speech recognition was probably wrong, for example beside loud voices. Nothing is removed or translated differently. About 1 in 50 right sentences gets the line too</string>
+    <string name="heard_needs_review">⚠ This may have been misheard. Please ask again</string>
     <string name="preference_title_ctc_one_char_tail">CTC check: one-kana endings (trial)</string>
     <string name="preference_description_ctc_one_char_tail">A sentence-final よ ね た す か な の that only the CTC head heard at the end is added</string>
     <string name="preference_title_cap_part_join">Join a sentence cut at the length cap (trial)</string>
@@ -575,6 +598,8 @@
     <string name="preference_description_end_at_sentence">Automatic microphone, Japanese: when what was said is a whole sentence (…ました, …ですか), the translation starts without the usual wait. Unfinished sentences are waited for as before. Works with \"Listen ahead\"</string>
     <string name="preference_title_speculate_stability_log">Log listen-ahead stability</string>
     <string name="preference_description_speculate_stability_log">Numbers only in the log: no text is recorded, display and translation do not change. Needs \"Listen ahead\"</string>
+    <string name="preference_title_mic_steady_cut">Steadier automatic recording (trial)</string>
+    <string name="preference_description_mic_steady_cut">Automatic microphone: keeps more of the first word, ends a recording of over 8 s at a shorter pause, and does not recognise sounds without a voice. A whisper may be missed</string>
     <string name="preference_title_latency_guards">Avoid long waits (trial)</string>
     <string name="preference_description_latency_guards">Automatic recording is cut at 10 s. A translation missing one sentence is used rather than waiting for the slow fallback</string>
     <string name="preference_title_dual_guard">Skip doubtful results (trial)</string>
@@ -589,6 +614,8 @@
     <string name="preference_description_asr_topic_terms">Dictionary words of the current topic (medical, care, cooking, …) are preferred in recognition</string>
     <string name="preference_title_photo_order">Put a photo\'s text in reading order</string>
     <string name="preference_description_photo_order">Camera translation: tables row by row, a list beside a screen on its own, vertical writing tier by tier from the right. Any other photo keeps the order it was read in</string>
+    <string name="preference_title_photo_grid">Read a photo\'s table by its lines (trial)</string>
+    <string name="preference_description_photo_grid">Camera translation: the ruled lines of a table say where a cell ends, so words of two cells are not joined into one sentence. A photo without such lines is read as before</string>
     <string name="preference_title_ctc_digit_fill">Put back a number missed, from CTC (trial)</string>
     <string name="preference_description_ctc_digit_fill">With the dropped-sentence check on: when only the second decoding heard one number more and all else is the same, that number is put in</string>
     <string name="preference_title_parakeet_sound_terms">Put care terms right by their sound</string>

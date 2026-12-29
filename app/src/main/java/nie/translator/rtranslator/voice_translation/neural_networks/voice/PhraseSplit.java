@@ -79,6 +79,17 @@ public final class PhraseSplit {
         return speechReads >= 0 && speechReads <= DUAL_EMPTY_MAX_SPEECH_READS;
     }
 
+    /** Parakeet's Japanese at least this sure is kept when Whisper took the part for silence (desk, 36 pieces of FLEURS
+     *  Japanese in noise: the two at -0.45 and -0.46 and the two below -0.6 were wrong, those above mostly right) */
+    static final double KEEP_WITHOUT_WHISPER = -0.4;
+    /** fewer letters are often a noise written as a word */
+    static final int KEEP_WITHOUT_WHISPER_LETTERS = 6;
+    /** Whisper dropped both rows of a two-language part: whether Parakeet's text, not sure enough to skip Whisper, stands */
+    public static boolean keepWhenWhisperHeardNothing(String text, double score) {
+        return text != null && score >= KEEP_WITHOUT_WHISPER && !isNoise(text, score)
+                && text.codePoints().filter(Character::isLetterOrDigit).count() >= KEEP_WITHOUT_WHISPER_LETTERS;
+    }
+
     /** a Japanese and Nepali part with at most this many speech reads (~120 ms each): one or two words */
     static final int DUAL_SHORT_MAX_SPEECH_READS = 10;
     /** the Japanese model writes one in six short Nepali replies and numbers as a short Japanese word and is sure of it. For
@@ -101,6 +112,12 @@ public final class PhraseSplit {
     public static boolean askNepaliAtStart(boolean sureJapanese, long audioMs, int letters) {
         return sureJapanese && audioMs >= NEPALI_START_FROM_MS && letters * 1000L >= NEPALI_START_LETTERS * audioMs;
     }
+
+    /** setting speakerLanguage, a part of somebody who has spoken only Japanese: this much of its start is enough. For the
+     *  first 2.5 s of 164 Nepali sentences the Nepali model wrote something in 162, the other two were nothing to the
+     *  Japanese model either (that hears the whole part). A shorter part is heard whole */
+    static final int KNOWN_START_MS = 3_000;
+    static final long KNOWN_START_FROM_MS = 5_000;
 
     public static boolean skipWhisperAfterEmpty(int voicedReads, double maxVoicing, int speechReads) {
         return skipWhisperAfterEmpty(voicedReads, maxVoicing) || (speechReads >= 0 && speechReads <= WHISPER_SKIP_MAX_SPEECH_READS);
@@ -512,17 +529,10 @@ public final class PhraseSplit {
                 && now - quietSince >= HEAR_AHEAD_QUIET_MILLIS && now - lastSpeech <= END_PAUSE_MILLIS;
     }
 
-    /** quiet before a part heard ahead as a whole sentence is cut. Desk test of the voice-level thread 12-29 (public
-     *  voices, 80 + 80 sentences, characters lost against the whole sentence): cut 0.3 s after the last read over the
-     *  room's level, 0.8 to 1.9% at 66 dB and 1 m, 3.7 to 7.2% at 2 m, 12 to 15% at 54 dB; 0.8 s after it, 0.6 to
-     *  1.0%, 2.7 to 3.0%, 5.7 to 9.8% */
-    static final int SENTENCE_CUT_QUIET_MILLIS = 800;
-
-    /** the part heard ahead at {@code aheadAt} (0: none) is a whole sentence ({@code sentenceFor}), neither speech nor
-     *  a read over the room's level came since, and the quiet has lasted {@link #SENTENCE_CUT_QUIET_MILLIS} */
-    public static boolean cutAtSentence(long now, long aheadAt, long sentenceFor, long lastSpeech, long lastLoud) {
-        return aheadAt != 0 && sentenceFor == aheadAt && lastSpeech <= aheadAt && lastLoud <= aheadAt
-                && now - Math.max(lastSpeech, lastLoud) >= SENTENCE_CUT_QUIET_MILLIS;
+    /** the part heard ahead at {@code aheadAt} (0: none) is a whole sentence ({@code sentenceFor}) and neither speech
+     *  nor a read over the room's level came since */
+    public static boolean cutAtSentence(long aheadAt, long sentenceFor, long lastSpeech, long lastLoud) {
+        return aheadAt != 0 && sentenceFor == aheadAt && lastSpeech <= aheadAt && lastLoud <= aheadAt;
     }
 
     /** counts of the parts heard ahead in conversation mode, for the log (numbers only) */

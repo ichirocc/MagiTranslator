@@ -16,6 +16,13 @@ public class NanoViCheckTest {
         eq("numbers 1人ずつ", NanoViCheck.numbers("1人ずつ入ってください。", "Từng người một vào nhé."), true);
         eq("numbers 10文ずつ still checked", NanoViCheck.numbers("10文ずつ入れて。", "Nhập mỗi lần mười câu."), false);
         eq("numbers 1時 still checked", NanoViCheck.numbers("1時に来て。", "Đến lúc một giờ."), false);
+        eq("numbers 1分間に", NanoViCheck.numbers("脈拍は1分間に64回です。", "Mạch đập là 64 lần mỗi phút."), true);
+        eq("numbers 1日3回", NanoViCheck.numbers("5ミリグラムの薬を1日3回飲ませてください。", "Hãy cho uống 5 miligam thuốc 3 lần một ngày."), true);
+        eq("numbers 1滴", NanoViCheck.numbers("目薬を1滴さしてください。", "Hãy nhỏ một giọt thuốc nhỏ mắt vào."), true);
+        eq("numbers 1錠 lost", NanoViCheck.numbers("薬を1錠飲んでください。", "Hãy uống thuốc."), false);
+        eq("numbers 1錠 as a drop", NanoViCheck.numbers("薬を1錠飲んでください。", "Hãy uống một giọt."), false);
+        eq("numbers 1日1回, the times lost", NanoViCheck.numbers("1日1回飲んでください。", "Hãy uống mỗi ngày."), false);
+        eq("numbers 1日目", NanoViCheck.numbers("1日目に来ます。", "Tôi đến mỗi ngày."), false);
         eq("numbers 21個ずつ still checked", NanoViCheck.numbers("21個ずつ配る。", "Phát mỗi người hai mươi mốt cái."), false);
         eq("ja->vi fullwidth digit", NanoViCheck.checkJaToVi("３時に来てください。", "Hãy đến lúc 3 giờ."), true);
         eq("ja->vi negation ok", NanoViCheck.checkJaToVi("薬を飲まないでください。", "Đừng uống thuốc."), true);

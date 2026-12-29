@@ -128,6 +128,20 @@ public final class AdoptedFlags {
     };
     static final String ON_ONCE_DONE = "onOnce.";
 
+    /**
+     * screenOffStop came as 30 minutes and is "0", never stop, since 12-29 (the owner's card: it goes on listening in
+     * silence with the screen off). The old default was written into the store like the switches above, so a stored 30
+     * becomes 0 one time; 10 and 60 were chosen and stay, and so does a 30 chosen later
+     */
+    static final String SCREEN_OFF_STOP = "screenOffStop", OLD_SCREEN_OFF_STOP = "30";
+
+    /**
+     * the owner's card of 12-29: switched off one time where they are on and do nothing because two microphones are read
+     * (TrialOverlap); on a phone where they work they stay, and a later choice in the settings screen stays
+     */
+    static final String[] OFF_ONCE = {"rustMic", "rustMicUnprocessed"};
+    static final String OFF_ONCE_DONE = "offOnce.";
+
     /** at start, before any of these settings is read (Global.onCreate) */
     public static void apply(SharedPreferences sp) {
         SharedPreferences.Editor e = null;
@@ -138,6 +152,17 @@ public final class AdoptedFlags {
             if (sp.getBoolean(ON_ONCE_DONE + k, false)) continue;
             if (e == null) e = sp.edit();
             e.putBoolean(k, true).putBoolean(ON_ONCE_DONE + k, true);
+        }
+        if (!sp.getBoolean(ON_ONCE_DONE + SCREEN_OFF_STOP, false)) {
+            if (e == null) e = sp.edit();
+            if (OLD_SCREEN_OFF_STOP.equals(sp.getString(SCREEN_OFF_STOP, null))) e.putString(SCREEN_OFF_STOP, "0");
+            e.putBoolean(ON_ONCE_DONE + SCREEN_OFF_STOP, true);
+        }
+        for (String k : OFF_ONCE) {
+            if (sp.getBoolean(OFF_ONCE_DONE + k, false)) continue;
+            if (e == null) e = sp.edit();
+            if (TrialOverlap.blockedByOn(k, key -> sp.getBoolean(key, false))) e.putBoolean(k, false);
+            e.putBoolean(OFF_ONCE_DONE + k, true);
         }
         for (Object[] h : HIDDEN) {
             if (h[1] instanceof Boolean && sp.getBoolean((String) h[0], !(Boolean) h[1]) != (Boolean) h[1]) {

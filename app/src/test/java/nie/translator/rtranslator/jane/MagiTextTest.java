@@ -51,6 +51,10 @@ public class MagiTextTest {
         MagiText.compared("other", "a", "b", "");
         yes(kinds.toString().equals("other"), "only a difference is reported");
 
+        MagiText.sentenceDone();
+        MagiText.sentenceDone();
+        yes(MagiText.sentences() == 1, "two rules of one sentence count as one, a sentence without a comparison not at all");
+
         MagiText.configure(MagiText.OFF);
         yes(MagiText.line() == null, "off: nothing in the log");
         System.setProperty("jane.jaTone", "false");

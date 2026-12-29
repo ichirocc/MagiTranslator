@@ -139,7 +139,7 @@ final class JaRequests {
     // in care, not a fall told of oneself in everyday talk (職場で転倒しまして, 駅に行く途中で転んで)
     private static final Pattern WHERE = Patterns.of("ベッド|ベット|車いす|車椅子|車イス|トイレ|便座|廊下|居室|部屋|食堂|浴室|お風呂|風呂場|脱衣所|ホール|歩行器|手すり|夜中|夜間|(?:頭|腰|お尻)を(?:強く)?打|尻もち|しりもち|擦りむ|骨折|[てで]いました");
     // 駅の階段で転んで, 家で転んで…明日休みます, 休憩中に椅子から落ちて: staff about themselves
-    private static final Pattern OWN_FALL = Patterns.of("駅|道で|道路|歩道|通勤|出勤|帰り道|帰宅|(?<!ご)(?:自宅|家)で|休憩|自転車|バイク|バス停|雪道|買い物|職場"), DAY_OFF = Patterns.of("(?:今日|明日|あした|明後日|仕事を?|お)休(?:み|ませ)");
+    private static final Pattern OWN_FALL = Patterns.of("駅|道で|道路|歩道|通勤|出勤|帰り道|帰宅|(?<!ご)(?:自宅|家)で|休憩|自転車|バイク|バス停|雪道|買い物|職場|(?:子ども|子供|こども)の(?:頃|ころ|とき|時)|昔"), DAY_OFF = Patterns.of("(?:今日|明日|あした|明後日|仕事を?|お)休(?:み|ませ)");
     private static final Pattern MEAL = Patterns.of("ご飯|ごはん|食事|朝食|昼食|夕食|おやつ|お茶|おかず|食べ物|お膳|主食|副食|汁|パン|果物|弁当|ゼリー|牛乳");
     private static final Pattern NAMED = Patterns.of("が|私|わたし|僕|ぼく|俺|自分|本人|あなた|[？?]|(?:さん|様|さま|ちゃん|くん|君|方|人|者|夫|妻|母|父|息子|娘|孫|職員|看護師|先生|女性|男性|子|たち|達)(?:は|も|に)");
     private static final Pattern SENTENCE = Patterns.of("(?<=[。！!？?])");
@@ -182,8 +182,8 @@ final class JaRequests {
             Matcher m = FELL.matcher(s);
             boolean fell = m.find() && (m.group().startsWith("手") ? MEAL.matcher(s).find() : WHERE.matcher(s).find());
             if (!fell) m = CARED.matcher(s);
-            // ますが、 joins two clauses, 自分で is how the one in care does it, うがい and 歯みがき have no subject
-            if ((fell || m.find()) && !OWN_FALL.matcher(s).find() && !DAY_OFF.matcher(t).find() && !NAMED.matcher(s.replace("が、", "、").replace("自分で", "").replace("うがい", "").replace("みがき", "")).find()) {
+            // ますが、 joins two clauses (田中さんが、 names one), 自分で is how the one in care does it, うがい and 歯みがき have no subject
+            if ((fell || m.find()) && !OWN_FALL.matcher(s).find() && !DAY_OFF.matcher(t).find() && !NAMED.matcher(s.replaceAll("(?<=[すただるい])が、", "、").replace("自分で", "").replace("うがい", "").replace("みがき", "")).find()) {
                 int at = s.lastIndexOf('、', m.start()) + 1;
                 while (at < s.length() && Character.isWhitespace(s.charAt(at))) at++;
                 s = s.substring(0, at) + "利用者さんが" + s.substring(at);
@@ -249,6 +249,15 @@ final class JaRequests {
             // 一度も起きませんでした about sleep: "never slept" (the meaning reversed); 一度も目を覚ましませんでした is right; a sentence with any other subject before it (発作は, 痛みは, 転倒、) stays (reading round 6, 2026-12-29)
             {Patterns.of("((?:^|(?<=[。！？!?]))(?:(?:昨夜|今夜|夜間|夜中|夜勤の間|夜勤中|夜|朝まで|[^、。！？!?はがも]{1,8}さん|利用者|本人|方)[はがも]?、?|[^、。！？!?はがも]|(?<=[てでくにばらとず])、){0,40}?(?:^|(?<=[、はもてでに]|まで))(?:一度も|一回も|1度も|1回も))(?<=(?:夜|眠|寝|朝まで)[^。！!？?]{0,20}(?:一度も|一回も|1度も|1回も))起きませんでした"), "$1目を覚ましませんでした"},
             {Patterns.of("((?:^|(?<=[。！？!?]))(?:(?:昨夜|今夜|夜間|夜中|夜勤の間|夜勤中|夜|朝まで|[^、。！？!?はがも]{1,8}さん|利用者|本人|方)[はがも]?、?|[^、。！？!?はがも]|(?<=[てでくにばらとず])、){0,40}?(?:^|(?<=[、はもてでに]|まで))(?:一度も|一回も|1度も|1回も))(?<=(?:夜|眠|寝|朝まで)[^。！!？?]{0,20}(?:一度も|一回も|1度も|1回も))起きなかった"), "$1目を覚まさなかった"},
+            // 一人だけで、トイレには行かないで: "do not go alone; going to the toilet is not allowed" (PC version, MPtranslation Issue 68)
+            {Patterns.of("(?:1人|一人)(?:だけ)?で、?(トイレ|お風呂|風呂|外|廊下)には行かないで"), "$1には1人で行かないで"},
+            // グレープフルーツジュースで飲まないで: the medicine dropped out ("do not drink grapefruit juice")
+            {Patterns.of("(?:^|(?<=[。！!？?]))グレープフルーツジュースで飲ま(?=ないで)"), "薬をグレープフルーツジュースと一緒に飲ま"},
+            {Patterns.of("グレープフルーツジュースで飲(?=ま|む|み|ん)"), "グレープフルーツジュースと一緒に飲"},
+            // インスリンの前に: "before eating insulin"; インスリンを打つ前に is read right (reading round 7, 2026-12-29)
+            {Patterns.of("(?<=インスリン)の前に"), "を打つ前に"},
+            // この方は糖尿病なので、甘いものは控えて: "please eat fewer sweets" (said to the carer); 食べさせないで is right
+            {Patterns.of("(?<=(?:方|さん|利用者)は[^。！!？?]{0,15}ので、?)甘いもの([はを])控えて"), "甘いもの$1あまり食べさせないで"},
             // この薬を飲むと、ふらつくことがあります: "may fall and get angry"; 足元がふらつく is read right (with its hint)
             {Patterns.of("(?<=と、?|て、?)(?<!足元が)ふらつく(?=ことがあ|かもしれ|おそれ|可能性)"), "足元がふらつく"},
             // 目薬と塗り薬を間違えないで: "do not forget the eye drops and the ointment" (also for two people's medicines);
