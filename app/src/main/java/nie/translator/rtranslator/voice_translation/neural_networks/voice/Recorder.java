@@ -1284,7 +1284,7 @@ public class Recorder {
         //12-09 04:28: five parts of rustling recognised) from a short real word (はい) before any part is dropped for it
         //magi.216: why and when it was cut, to trace a sentence cut at 「〜と、」 or a part sent twice from the log alone
         Log.d(TAG, "phrase cut (" + reason + "): " + data.length + " samples (" + data.length * 1000L / Math.max(1, sampleRate)
-                + " ms), quiet " + (manualLastSpeechMillis > 0 ? now - manualLastSpeechMillis : -1) + " ms before the cut, speech from "
+                + " ms), quiet " + (manualLastSpeechMillis > 0 ? Math.max(0, now - manualLastSpeechMillis) : -1) + " ms before the cut, speech from "
                 + (partSpeechStartMillis > 0 ? now - partSpeechStartMillis : -1) + " ms before, "
                 + (previousCut > 0 ? (now - previousCut) + " ms after the last cut" : "first part") + ", lead-in " + keep * 1000L / Math.max(1, sampleRate)
                 + " ms to the next, speech reads " + partSpeechReads
