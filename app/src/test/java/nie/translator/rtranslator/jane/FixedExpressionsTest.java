@@ -1795,6 +1795,7 @@ public class FixedExpressionsTest {
         eq(hints("ja", "vi", "インスリンを4単位打ってください。"), "インスリン=insulin", "Vietnamese is right as it is");
         eq(hints("ja", "vi", "インスリンは食事の前に打ってください。"), "打って=tiêm インスリン=insulin", "read as drink it");
         eq(hints("ja", "vi", "インスリンは打ち合わせで話します。").contains("tiêm") + "", "false", "a meeting");
+        eq(hints("ja", "ne", "血を吐いています。"), "血を吐いて=रगत बान्ता", "read as tie");
         eq(hints("vi", "ja", "Người được chăm sóc bị ngã trên cầu thang.").contains("=利用者さん") + "", "true", "read as the carer");
         eq(hints("ne", "ja", "इन्सुलिन खाना खानुअघि लगाउनुहोस्।").contains("लगाउनुहोस्=注射してください") + "", "true", "read as rub in");
         eq(hints("ne", "ja", "लडेको मान्छेलाई नउठाउनुहोस्।").contains("लडेको=転んだ") + "", "true", "read as fighting");
