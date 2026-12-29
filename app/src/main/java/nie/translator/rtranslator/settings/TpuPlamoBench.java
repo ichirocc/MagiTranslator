@@ -54,6 +54,7 @@ import nie.translator.rtranslator.downloader.ParallelDownload;
 import nie.translator.rtranslator.jane.PlamoPrompt;
 import nie.translator.rtranslator.plamo.PlamoEngine;
 import nie.translator.rtranslator.plamo.PlamoModels;
+import nie.translator.rtranslator.plamo.tpu.LoraInputs;
 import nie.translator.rtranslator.tools.CrashLog;
 
 /**
@@ -62,11 +63,19 @@ import nie.translator.rtranslator.tools.CrashLog;
  * over (import_prefix). Both are the base PLaMo 3 Translate 0.8B without the personal adapter, so the two sides hold
  * the same weights. Measured per sentence: prompt reading time TPU vs CPU, how close the TPU's keys and values are to
  * the CPU's (cosine per layer), whether the handed-over translation is the CPU's own, and the TPU writing a few
- * tokens itself. Files (about 1.4 GB, public release of the converted base model) are kept until "delete".
+ * tokens itself. Files (about 1.5 GB, public release of the converted base model) are kept until "delete".
+ * <p>The model takes the personal adapter as inputs (the LoRA matrices of every layer, all zeros = no adapter), so the
+ * public file holds the base weights only. With an adapter imported in the app, the sentences are measured a second
+ * time: its matrices in the TPU's inputs, the same adapter on the CPU engine.
  */
 final class TpuPlamoBench implements DefaultLifecycleObserver {
     static final String TAG = "tpu_plamo";
-    static final String BASE = "https://github.com/ichirocc/ColabMagi/releases/download/plamo-tpu-g5-base-1/";
+    static final String RELEASE = "plamo-tpu-g5-lorain-1";
+    static final String BASE = "https://github.com/ichirocc/ColabMagi/releases/download/" + RELEASE + "/";
+    /** in the folder: the release whose files were checked against its manifest (the file names do not change between releases) */
+    private static final String HELD = "release.txt";
+    /** in the folder while the shared-buffer trial runs: still there at the next start = the app died in it */
+    private static final String SHARE_TRIAL = "share_trial";
     static final String MODEL = "model_quantized_Google_Tensor_G5.tflite", EMBEDDER = "embedder_quantized.tflite", AUX = "auxiliary.tflite";
     static final int T = 128, CACHE = 1024, LAYERS = 16, W = 128, MAX_NEW = 96, TPU_STEPS = 24;
     /** Japanese care sentences (written for this measurement, no names); the first 8 go to Nepali, the rest to Vietnamese */
@@ -96,6 +105,8 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
     private volatile boolean stopped;
     private volatile ParallelDownload download;
     private AlertDialog progress;
+    /** the model's adapter inputs, from the release's manifest (empty for a model without them) */
+    private List<String> loraNames = new ArrayList<>();
 
     private TpuPlamoBench(Fragment fragment) {
         this.fragment = fragment;
@@ -106,12 +117,14 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
 
     static void show(Fragment fragment) {
         Context c = fragment.requireContext();
-        boolean have = new File(dir(c), MODEL).isFile();
+        boolean have = RELEASE.equals(held(dir(c))), old = !have && new File(dir(c), MODEL).isFile();
         AlertDialog.Builder b = new AlertDialog.Builder(c)
                 .setTitle(R.string.preference_title_tpu_plamo_bench)
-                .setMessage((have ? "" : "測るためのファイル（約 1.4 GB、追加学習なしの PLaMo を TPU 向けにしたもの）をダウンロードしてから、")
-                        + "TPU で文を読ませ、続きを今の CPU で書かせて、CPU だけのときと速さ・中身を比べます（数分）。画面を開いたままにしてください。"
-                        + (have ? "" : "Wi-Fi で。ファイルは「消す」まで残ります。"))
+                .setMessage((have ? "" : "測るためのファイル（約 1.5 GB、追加学習なしの PLaMo を TPU 向けにしたもの）をダウンロードしてから、")
+                        + "TPU で文を読ませ、続きを今の CPU で書かせて、CPU だけのときと速さ・中身を比べます（数分）。"
+                        + "追加学習のファイルが入っていれば、それを TPU に渡したときも同じように比べます。画面を開いたままにしてください。"
+                        + (have ? "" : "Wi-Fi で。ファイルは「消す」まで残ります。")
+                        + (old ? "前に取ったファイルは新しいものに入れ替わります。" : ""))
                 .setPositiveButton(R.string.speed_bench_start, (d, w) -> new TpuPlamoBench(fragment).start())
                 .setNegativeButton(android.R.string.cancel, null);
         if (dir(c).exists()) b.setNeutralButton(R.string.gpu_bench_delete, (d, w) -> {
@@ -119,6 +132,15 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
             android.widget.Toast.makeText(c, R.string.gpu_bench_deleted, android.widget.Toast.LENGTH_SHORT).show();
         });
         b.show();
+    }
+
+    /** the release named in the folder's mark, or "" */
+    private static String held(File d) {
+        try {
+            return new String(java.nio.file.Files.readAllBytes(new File(d, HELD).toPath()), StandardCharsets.UTF_8).trim();
+        } catch (IOException e) {
+            return "";
+        }
     }
 
     private static void deleteAll(File f) {
@@ -265,7 +287,7 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
         StringBuilder out = new StringBuilder();
         out.append(new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(new Date())).append("  ").append(CrashLog.version(global))
                 .append('\n').append(android.os.Build.MODEL).append("  ").append(android.os.Build.SOC_MODEL).append('\n')
-                .append("ファイル ").append(BASE.replaceAll(".*/download/|/$", "")).append("（追加学習なし）\n");
+                .append("ファイル ").append(RELEASE).append("（追加学習なしの重み。追加学習は入力で渡す形）\n");
         out.append("熱（始め） ").append(heat()).append('\n');
         out.append("メモリ（TPU で開く前） ").append(GpuEncoderBench.memory()).append('\n');
 
@@ -276,92 +298,27 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
         say("TPU 用のモデルを開いています");
         File d = dir(global);
         long t0 = SystemClock.elapsedRealtime();
-        try (Tpu tpu = new Tpu(env, d); PlamoEngine cpu = PlamoEngine.open(base, 0, CACHE)) {
+        try (Tpu tpu = new Tpu(env, d, loraNames); PlamoEngine cpu = PlamoEngine.open(base, 0, CACHE)) {
             line(out, "開く " + (SystemClock.elapsedRealtime() - t0) + " ms、TPU で全部: " + tpu.main.isNonCpuFullyAccelerated());
             line(out, "メモリ（TPU で開いた後） " + GpuEncoderBench.memory());
+            if (!loraNames.isEmpty()) {
+                line(out, "追加学習の入力 " + loraNames.size() + " 個（読む用と書く用に約 " + tpu.loraMb() + " MB ずつ。まず全部 0 ＝ 追加学習なしで測る）");
+                shareTrial(out, tpu, cpu, d);
+            }
             File outDir = new File(global.getExternalFilesDir(null), "tpu_plamo_out");
             deleteAll(outDir);
             if (!outDir.mkdirs()) Log.w(TAG, "no out dir");
-            StringBuilder refl = new StringBuilder();
-            List<float[]> firsts = new ArrayList<>();
-            int same = 0, sameTpu = 0, n0 = 0;
-            List<Long> handOver = new ArrayList<>(), tpuRead = new ArrayList<>(), cpuRead = new ArrayList<>(), tpuStep = new ArrayList<>(), tpuNpu = new ArrayList<>(), tpuStepNpu = new ArrayList<>();
-            List<Integer> lens = new ArrayList<>();
-            double worstK = 1, worstV = 1;
-            for (int s = 0; s < SENTENCES.length && !stopped; s++) {
-                String tgt = s < 8 ? "ne" : "vi";
-                int slot = s < 8 ? 0 : 2;   // PlamoTranslator: slot 0 = ja->ne (Nepali outputs only), 2 = any
-                say("文 " + (s + 1) + " / " + SENTENCES.length);
-                String prompt = PlamoPrompt.build("ja", tgt, SENTENCES[s], null, null, false);
-                int[] ids = cpu.tokenize(prompt);
-                if (ids == null) return "この版の CPU エンジンでは測れません（Rust の版が要ります）";
-                int n = ids.length - 1;
-                int[] body = Arrays.copyOf(ids, n);
-                long a = System.nanoTime();
-                float[][] kv = tpu.prefill(body);
-                tpuRead.add((System.nanoTime() - a) / 1_000_000);
-                tpuNpu.add(tpu.npuNs / 1_000_000);
-                lens.add(n);
-
-                String want = cpu.complete(slot, prompt, MAX_NEW, PlamoPrompt.STOPS);
-                long[] st = cpu.lastStats();
-                cpuRead.add(st[3] / 1000);
-                float[][] ckv = cpu.exportPrefix(slot, n);
-                if (ckv == null || ckv.length != 2 * LAYERS) { line(out, "文 " + (s + 1) + ": CPU のキャッシュを取り出せません"); continue; }
-                double k = 1, v = 1;
-                for (int l = 0; l < LAYERS; l++) {
-                    k = Math.min(k, cos(kv[l], ckv[l]));
-                    v = Math.min(v, cos(kv[LAYERS + l], ckv[LAYERS + l]));
-                }
-                worstK = Math.min(worstK, k);
-                worstV = Math.min(worstV, v);
-
-                long ia = System.nanoTime();
-                boolean imported = cpu.importPrefix(slot, body, kv);
-                handOver.add((System.nanoTime() - ia) / 1_000_000);
-                if (!imported) { line(out, "文 " + (s + 1) + ": 受け渡しを断られました"); continue; }
-                String got = cpu.complete(slot, prompt, MAX_NEW, PlamoPrompt.STOPS);
-                long[] st2 = cpu.lastStats();
-                boolean eq = got.equals(want);
-                same += eq ? 1 : 0;
-                n0 += st2[1] >= n ? 1 : 0;
-
-                // the TPU writes too (a few tokens), to see its own speed per token and whether it starts like the CPU
-                List<Long> steps = new ArrayList<>();
-                long npuBefore = tpu.npuNs;
-                int[] tg = tpu.greedy(ids[n], n, TPU_STEPS, steps);
-                tpuStepNpu.add((tpu.npuNs - npuBefore) / TPU_STEPS / 1_000_000);
-                String tpuText = cpu.detokenize(tg);
-                int cut = tpuText.indexOf("<|plamo:");
-                if (cut >= 0) tpuText = tpuText.substring(0, cut);
-                boolean starts = !tpuText.isEmpty() && (want.startsWith(tpuText.trim()) || tpuText.trim().startsWith(want.trim()));
-                sameTpu += starts ? 1 : 0;
-                firsts.add(tpu.firstLogits);
-                writeKv(new File(outDir, String.format(Locale.ROOT, "kv_%02d.npz", s)), kv, n);
-                refl.append(refLine(s, tgt, ids, n, tpu.firstLogits, tg, want, got));
-                if (steps.size() > 1) tpuStep.add(median(steps.subList(1, steps.size())));
-                line(out, String.format(Locale.ROOT, "%2d %s %d 語: TPU 読み %d ms（計算 %d）、受け渡し %d ms、CPU 読み %d ms（使い回し %d 語）、K %.4f V %.4f、受け渡し %s、TPU が書いた頭 %s",
-                        s + 1, tgt, n, tpuRead.get(tpuRead.size() - 1), tpuNpu.get(tpuNpu.size() - 1), handOver.get(handOver.size() - 1), st[3] / 1000, st[1], k, v,
-                        eq ? "同じ" : "違う", starts ? "同じ" : "違う"));
-                if (!eq) {   // the sentences are this file's own, so both translations can be shown
-                    line(out, "   原文: " + SENTENCES[s]);
-                    line(out, "   CPU だけ: " + want.trim());
-                    line(out, "   TPU で読む: " + got.trim());
-                }
+            float[][][] plain = new float[SENTENCES.length][][];
+            String failed = sentences(out, tpu, cpu, outDir, "", plain, null);
+            if (stopped) return null;
+            if (failed != null) return failed;
+            if (!loraNames.isEmpty()) {
+                failed = withAdapter(out, tpu, cpu, outDir, plain);
+                if (stopped) return null;
+                if (failed != null) return failed;
             }
-            if (stopped) return null;
-            try (OutputStream os = new FileOutputStream(new File(outDir, "ref.jsonl"))) { os.write(refl.toString().getBytes(StandardCharsets.UTF_8)); }
-            try (OutputStream os = new FileOutputStream(new File(outDir, "first_logits.npy"))) { npy(os, firsts, firsts.isEmpty() ? 0 : firsts.get(0).length); }
-            int m = tpuRead.size();
             line(out, "");
-            line(out, "まとめ（" + m + " 文、読む長さ中央値 " + medianI(lens) + " 語）");
-            line(out, "読む時間 中央値: TPU " + median(tpuRead) + " ms（うち TPU の計算 " + median(tpuNpu) + "）、受け渡し " + median(handOver) + " ms、CPU " + median(cpuRead) + " ms");
-            line(out, String.format(Locale.ROOT, "キャッシュの近さ（最悪の層）: K %.4f、V %.4f（PC の目安 K 0.997〜0.999、V 0.992〜）", worstK, worstV));
-            line(out, "TPU で読み CPU で書いた訳が CPU だけの訳と同じ: " + same + " / " + m + "（受け渡しが全部使われた " + n0 + "）");
-            line(out, "TPU が自分で書いた頭が CPU と同じ: " + sameTpu + " / " + m + "、1 語ごと " + (tpuStep.isEmpty() ? "?" : median(tpuStep) + " ms") + "（キャッシュの写しを含む。うち TPU の計算 " + (tpuStepNpu.isEmpty() ? "?" : median(tpuStepNpu) + " ms") + "）");
-            if (stopped) return null;
-            line(out, "");
-            line(out, "長い文（文をつないで読む長さを伸ばす。TPU は 128 語ずつ、CPU は書かずに読むだけ）");
+            line(out, "長い文（文をつないで読む長さを伸ばす。TPU は 128 語ずつ、CPU は書かずに読むだけ。追加学習なし）");
             longReads(out, tpu, cpu, 0);
             if (stopped) return null;
             line(out, "同じことを、CPU の 5 本がほかの計算で埋まっているとき（聞き取りと重なる場面の代わり）");
@@ -371,10 +328,177 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
         }
         out.append("熱（終わり） ").append(heat()).append('\n');
         out.append("メモリ（終わり） ").append(GpuEncoderBench.memory()).append('\n');
-        out.append("照らし合わせ用のファイル: Android/data/").append(global.getPackageName()).append("/files/tpu_plamo_out/（ref.jsonl, first_logits.npy, kv_NN.npz）\n");
+        out.append("照らし合わせ用のファイル: Android/data/").append(global.getPackageName())
+                .append("/files/tpu_plamo_out/（ref.jsonl, first_logits.npy, kv_NN.npz。追加学習を渡した分は名前の頭に lora_）\n");
         String result = out.toString();
         CrashLog.keepSpeedResult(global, result);
         return result;
+    }
+
+    /**
+     * Once, before the sentences: can prefill and decode read one set of adapter buffers? The NPU library may fail in
+     * ways of its own, so a mark stays in the folder while it runs and it is not tried again after the app died in it.
+     */
+    private void shareTrial(StringBuilder out, Tpu tpu, PlamoEngine cpu, File d) throws Exception {
+        String what = "追加学習の入力を、読む用と書く用で 1 組にまとめる: ";
+        File mark = new File(d, SHARE_TRIAL);
+        if (mark.exists()) {
+            line(out, what + "前に試したときにアプリが止まったので、試していません");
+            return;
+        }
+        int[] ids = cpu.tokenize(PlamoPrompt.build("ja", "ne", SENTENCES[0], null, null, false));
+        if (ids == null) return;
+        if (!mark.createNewFile()) Log.w(TAG, "no mark: " + mark);
+        String outcome;
+        try {
+            outcome = tpu.shareTrial(Arrays.copyOf(ids, ids.length - 1));
+        } finally {
+            if (!mark.delete()) Log.w(TAG, "not deleted: " + mark);
+        }
+        line(out, what + outcome);
+    }
+
+    /**
+     * The sentences once more with the adapter imported in the app: its matrices in the TPU's inputs, the same file on
+     * the CPU engine. Both are back to no adapter afterwards. Without an adapter (or one that does not fit) a line says so.
+     */
+    @Nullable
+    private String withAdapter(StringBuilder out, Tpu tpu, PlamoEngine cpu, File outDir, float[][][] plain) throws Exception {
+        String skipped = "ので、追加学習を渡す比較はしていません";
+        line(out, "");
+        File adapter = PlamoModels.adapter(global.getFilesDir());
+        if (adapter == null) {
+            line(out, "追加学習のファイルがアプリに入っていない" + skipped);
+            return null;
+        }
+        Map<String, float[]> values;
+        try {
+            values = LoraInputs.read(adapter);
+        } catch (IOException e) {
+            line(out, "追加学習のファイルを読めない" + skipped + "（" + e.getMessage() + "）");
+            return null;
+        }
+        int count = values.size();
+        long a = System.nanoTime();
+        String unfit = tpu.setLora(values);
+        long wrote = (System.nanoTime() - a) / 1_000_000;
+        values = null;   // about 59 MB, now in the buffers
+        if (unfit != null) {
+            line(out, "追加学習がこの TPU 用のモデルに合わない" + skipped + "（" + unfit + "）");
+            return null;
+        }
+        try {
+            if (!cpu.setAdapter(adapter, 1.0f)) {
+                line(out, "CPU のエンジンが追加学習を受け付けない" + skipped);
+                return null;
+            }
+            line(out, "追加学習を渡したとき（行列 " + count + " 個、ファイル " + (adapter.length() >> 10) + " KB、"
+                    + new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT).format(new Date(adapter.lastModified()))
+                    + "。TPU の入力に書く " + wrote + " ms、CPU にも同じ追加学習を付けて比べる）");
+            return sentences(out, tpu, cpu, outDir, "lora_", null, plain);
+        } finally {
+            cpu.setAdapter(null, 0f);
+            tpu.setLora(null);
+        }
+    }
+
+    /**
+     * Every sentence once: the TPU reads, the CPU writes from what it read, against the CPU alone. The files of the
+     * round get {@code tag} in front of their names. {@code keep}, when given, receives the TPU's keys and values per
+     * sentence; {@code plain}, when given, holds those of the round without the adapter, to show how far the TPU is
+     * from the CPU when the adapter is not handed to it. A text ends the measurement with it.
+     */
+    @Nullable
+    private String sentences(StringBuilder out, Tpu tpu, PlamoEngine cpu, File outDir, String tag, @Nullable float[][][] keep, @Nullable float[][][] plain) throws Exception {
+        StringBuilder refl = new StringBuilder();
+        List<float[]> firsts = new ArrayList<>();
+        int same = 0, sameTpu = 0, n0 = 0;
+        List<Long> handOver = new ArrayList<>(), tpuRead = new ArrayList<>(), cpuRead = new ArrayList<>(), tpuStep = new ArrayList<>(), tpuNpu = new ArrayList<>(), tpuStepNpu = new ArrayList<>();
+        List<Integer> lens = new ArrayList<>();
+        double worstK = 1, worstV = 1, plainK = 1, plainV = 1;
+        for (int s = 0; s < SENTENCES.length && !stopped; s++) {
+            String tgt = s < 8 ? "ne" : "vi";
+            int slot = s < 8 ? 0 : 2;   // PlamoTranslator: slot 0 = ja->ne (Nepali outputs only), 2 = any
+            say((plain != null ? "追加学習を渡して 文 " : "文 ") + (s + 1) + " / " + SENTENCES.length);
+            String prompt = PlamoPrompt.build("ja", tgt, SENTENCES[s], null, null, false);
+            int[] ids = cpu.tokenize(prompt);
+            if (ids == null) return "この版の CPU エンジンでは測れません（Rust の版が要ります）";
+            int n = ids.length - 1;
+            int[] body = Arrays.copyOf(ids, n);
+            long a = System.nanoTime();
+            float[][] kv = tpu.prefill(body);
+            tpuRead.add((System.nanoTime() - a) / 1_000_000);
+            tpuNpu.add(tpu.npuNs / 1_000_000);
+            lens.add(n);
+            if (keep != null) keep[s] = kv;
+
+            String want = cpu.complete(slot, prompt, MAX_NEW, PlamoPrompt.STOPS);
+            long[] st = cpu.lastStats();
+            cpuRead.add(st[3] / 1000);
+            float[][] ckv = cpu.exportPrefix(slot, n);
+            if (ckv == null || ckv.length != 2 * LAYERS) { line(out, "文 " + (s + 1) + ": CPU のキャッシュを取り出せません"); continue; }
+            double k = 1, v = 1, pk = 1, pv = 1;
+            float[][] bare = plain == null ? null : plain[s];
+            for (int l = 0; l < LAYERS; l++) {
+                k = Math.min(k, cos(kv[l], ckv[l]));
+                v = Math.min(v, cos(kv[LAYERS + l], ckv[LAYERS + l]));
+                if (bare != null) {
+                    pk = Math.min(pk, cos(bare[l], ckv[l]));
+                    pv = Math.min(pv, cos(bare[LAYERS + l], ckv[LAYERS + l]));
+                }
+            }
+            worstK = Math.min(worstK, k);
+            worstV = Math.min(worstV, v);
+            plainK = Math.min(plainK, pk);
+            plainV = Math.min(plainV, pv);
+
+            long ia = System.nanoTime();
+            boolean imported = cpu.importPrefix(slot, body, kv);
+            handOver.add((System.nanoTime() - ia) / 1_000_000);
+            if (!imported) { line(out, "文 " + (s + 1) + ": 受け渡しを断られました"); continue; }
+            String got = cpu.complete(slot, prompt, MAX_NEW, PlamoPrompt.STOPS);
+            long[] st2 = cpu.lastStats();
+            boolean eq = got.equals(want);
+            same += eq ? 1 : 0;
+            n0 += st2[1] >= n ? 1 : 0;
+
+            // the TPU writes too (a few tokens), to see its own speed per token and whether it starts like the CPU
+            List<Long> steps = new ArrayList<>();
+            long npuBefore = tpu.npuNs;
+            int[] tg = tpu.greedy(ids[n], n, TPU_STEPS, steps);
+            tpuStepNpu.add((tpu.npuNs - npuBefore) / TPU_STEPS / 1_000_000);
+            String tpuText = cpu.detokenize(tg);
+            int cut = tpuText.indexOf("<|plamo:");
+            if (cut >= 0) tpuText = tpuText.substring(0, cut);
+            boolean starts = !tpuText.isEmpty() && (want.startsWith(tpuText.trim()) || tpuText.trim().startsWith(want.trim()));
+            sameTpu += starts ? 1 : 0;
+            firsts.add(tpu.firstLogits);
+            writeKv(new File(outDir, String.format(Locale.ROOT, "%skv_%02d.npz", tag, s)), kv, n);
+            refl.append(refLine(s, tgt, ids, n, tpu.firstLogits, tg, want, got));
+            if (steps.size() > 1) tpuStep.add(median(steps.subList(1, steps.size())));
+            line(out, String.format(Locale.ROOT, "%2d %s %d 語: TPU 読み %d ms（計算 %d）、受け渡し %d ms、CPU 読み %d ms（使い回し %d 語）、K %.4f V %.4f、受け渡し %s、TPU が書いた頭 %s",
+                    s + 1, tgt, n, tpuRead.get(tpuRead.size() - 1), tpuNpu.get(tpuNpu.size() - 1), handOver.get(handOver.size() - 1), st[3] / 1000, st[1], k, v,
+                    eq ? "同じ" : "違う", starts ? "同じ" : "違う")
+                    + (bare == null ? "" : String.format(Locale.ROOT, "（渡さない TPU だと K %.4f V %.4f）", pk, pv)));
+            if (!eq) {   // the sentences are this file's own, so both translations can be shown
+                line(out, "   原文: " + SENTENCES[s]);
+                line(out, "   CPU だけ: " + want.trim());
+                line(out, "   TPU で読む: " + got.trim());
+            }
+        }
+        if (stopped) return null;
+        try (OutputStream os = new FileOutputStream(new File(outDir, tag + "ref.jsonl"))) { os.write(refl.toString().getBytes(StandardCharsets.UTF_8)); }
+        try (OutputStream os = new FileOutputStream(new File(outDir, tag + "first_logits.npy"))) { npy(os, firsts, firsts.isEmpty() ? 0 : firsts.get(0).length); }
+        int m = tpuRead.size();
+        line(out, "");
+        line(out, (plain != null ? "追加学習を渡したときのまとめ（" : "まとめ（") + m + " 文、読む長さ中央値 " + medianI(lens) + " 語）");
+        line(out, "読む時間 中央値: TPU " + median(tpuRead) + " ms（うち TPU の計算 " + median(tpuNpu) + "）、受け渡し " + median(handOver) + " ms、CPU " + median(cpuRead) + " ms");
+        line(out, String.format(Locale.ROOT, "キャッシュの近さ（最悪の層）: K %.4f、V %.4f", worstK, worstV)
+                + (plain != null ? String.format(Locale.ROOT, "（追加学習を渡さない TPU だと K %.4f、V %.4f。渡したほうが 1 に近ければ、TPU は追加学習を計算に入れている）", plainK, plainV)
+                : "（PC の目安 K 0.997〜0.999、V 0.992〜）"));
+        line(out, "TPU で読み CPU で書いた訳が CPU だけの訳と同じ: " + same + " / " + m + "（受け渡しが全部使われた " + n0 + "）");
+        line(out, "TPU が自分で書いた頭が CPU と同じ: " + sameTpu + " / " + m + "、1 語ごと " + (tpuStep.isEmpty() ? "?" : median(tpuStep) + " ms") + "（キャッシュの写しを含む。うち TPU の計算 " + (tpuStepNpu.isEmpty() ? "?" : median(tpuStepNpu) + " ms") + "）");
+        return null;
     }
 
     /**
@@ -427,7 +551,11 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
         File d = dir(global);
         if (!d.exists() && !d.mkdirs()) return "保存先を作れませんでした";
         try {
-            JSONArray files = new JSONObject(new String(get(BASE + "manifest.json"), StandardCharsets.UTF_8)).getJSONArray("files");
+            JSONObject manifest = new JSONObject(new String(get(BASE + "manifest.json"), StandardCharsets.UTF_8));
+            JSONArray files = manifest.getJSONArray("files"), lora = manifest.optJSONArray("lora_inputs");
+            List<String> names = new ArrayList<>();
+            for (int i = 0; lora != null && i < lora.length(); i++) names.add(lora.getJSONObject(i).getString("name"));
+            loraNames = names;
             // a file of the same name and size can hold other weights (another release of the same model): the hash decides
             List<JSONObject> missing = new ArrayList<>();
             long need = 0;
@@ -443,12 +571,18 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
                 need += f.getLong("size");
             }
             if (need > 0 && d.getUsableSpace() < need + 500L * 1024 * 1024) return "空き容量が足りません（" + (need >> 20) + " MB ＋ 500 MB 要ります）";
+            File mark = new File(d, HELD);
+            if (!missing.isEmpty()) {   // other files from here on: neither the mark of the release nor the outcome of a trial on the old ones holds
+                for (File gone : new File[]{mark, new File(d, SHARE_TRIAL)}) if (gone.exists() && !gone.delete()) Log.w(TAG, "not deleted: " + gone);
+            }
             for (JSONObject f : missing) {
                 if (stopped) break;
                 String e = download(BASE + f.getString("name"), new File(d, f.getString("name")), f.getLong("size"), f.getString("sha256"));
                 if (e != null) return e;
             }
-            return stopped ? "止めました" : null;
+            if (stopped) return "止めました";
+            try (OutputStream os = new FileOutputStream(mark)) { os.write(RELEASE.getBytes(StandardCharsets.UTF_8)); }
+            return null;
         } catch (Exception e) {
             Log.w(TAG, "fetch", e);
             return "ダウンロードできませんでした: " + e.getMessage();
@@ -498,13 +632,21 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
      * the embedder and the auxiliary model (RoPE, masks, cache update) on the CPU, as tools/tpu/lrt_run.py runs them.
      */
     static final class Tpu implements Closeable {
+        static final String PREFILL = "prefill_" + T, DECODE = "decode";
         final CompiledModel main, emb, aux;
         final float[][] k = new float[LAYERS][CACHE * W], v = new float[LAYERS][W * CACHE];
         long npuNs;
         /** the logits of greedy()'s first step (the token after the prompt) */
         float[] firstLogits;
+        /** the main model's adapter inputs (none for a model without them) and their element counts */
+        final List<String> loraNames;
+        private final Map<String, Integer> loraSize = new HashMap<>();
+        /** signature -> input name -> buffer: about 59 MB a signature, so written once and handed to every run */
+        private final Map<String, Map<String, TensorBuffer>> lora = new HashMap<>();
+        /** trial: prefill reads the decode signature's adapter buffers */
+        private boolean shareLora;
 
-        Tpu(Environment env, File d) throws Exception {
+        Tpu(Environment env, File d, List<String> loraNames) throws Exception {
             CompiledModel m = null, e = null, a;
             try {
                 m = CompiledModel.create(new File(d, MODEL).getAbsolutePath(), new CompiledModel.Options(Accelerator.NPU), env);
@@ -518,6 +660,73 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
             main = m;
             emb = e;
             aux = a;
+            this.loraNames = loraNames;
+            try {
+                for (String name : loraNames) {
+                    int n = 1;
+                    for (int dim : main.getInputTensorType(name, DECODE).getLayout().getDimensions()) n *= dim;
+                    loraSize.put(name, n);
+                }
+                for (String sig : new String[]{PREFILL, DECODE}) {
+                    Map<String, TensorBuffer> bufs = new HashMap<>();
+                    lora.put(sig, bufs);
+                    for (String name : loraNames) bufs.put(name, main.createInputBuffer(name, sig));
+                }
+                setLora(null);
+            } catch (Throwable t) {
+                close();
+                throw t;
+            }
+        }
+
+        /**
+         * The adapter (LoraInputs' map) into the adapter inputs of both signatures, null = all zeros (no adapter).
+         * Nothing is written and a text says why when it does not fit this model.
+         */
+        @Nullable
+        String setLora(@Nullable Map<String, float[]> values) throws Exception {
+            if (values != null) {
+                for (String name : values.keySet()) if (!loraSize.containsKey(name)) return "モデルに " + name + " の入力がありません";
+                for (String name : loraNames) {
+                    float[] x = values.get(name);
+                    if (x == null) return "追加学習のファイルに " + name + " がありません";
+                    if (x.length != loraSize.get(name)) return name + " の大きさが違います（ファイル " + x.length + "、モデル " + loraSize.get(name) + "）";
+                }
+            }
+            for (String name : loraNames) {
+                float[] x = values == null ? new float[loraSize.get(name)] : values.get(name);
+                for (Map<String, TensorBuffer> bufs : lora.values()) bufs.get(name).writeFloat(x);
+            }
+            return null;
+        }
+
+        /** megabytes of the adapter inputs of one signature */
+        long loraMb() {
+            long n = 0;
+            for (int x : loraSize.values()) n += x;
+            return n * 4 >> 20;
+        }
+
+        /**
+         * Whether one set of adapter buffers can serve both signatures (half the memory): prefill reads the decode
+         * signature's buffers and must give the keys and values it gives with its own. The text of the outcome.
+         */
+        String shareTrial(int[] body) throws Exception {
+            for (String name : loraNames)
+                if (!main.getInputBufferRequirements(name, DECODE).equals(main.getInputBufferRequirements(name, PREFILL)))
+                    return "できない（" + name + " のバッファの決まりが読むときと書くときで違う）";
+            float[][] own = prefill(body);
+            shareLora = true;
+            try {
+                float[][] other = prefill(body);
+                double worst = 0;
+                for (int i = 0; i < own.length; i++) for (int j = 0; j < own[i].length; j++) worst = Math.max(worst, Math.abs(own[i][j] - (double) other[i][j]));
+                return worst == 0 ? "できる（読んだ結果は同じ）" : String.format(Locale.ROOT, "結果が変わる（最大の差 %.3g）", worst);
+            } catch (Exception e) {
+                return "できない（" + e + "）";
+            } finally {
+                shareLora = false;
+            }
         }
 
         /** reads {@code body} from position 0 in chunks of T; returns keys then values of every layer, body.length x W each */
@@ -581,6 +790,7 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
                     mi.put("kv_cache_k_" + l, in(all, main, "kv_cache_k_" + l, sig, b -> b.writeFloat(k[ll])));
                     mi.put("kv_cache_v_" + l, in(all, main, "kv_cache_v_" + l, sig, b -> b.writeFloat(v[ll])));
                 }
+                if (!loraNames.isEmpty()) mi.putAll(lora.get(shareLora ? DECODE : sig));
                 List<String> names = new ArrayList<>();
                 for (int l = 0; l < LAYERS; l++) { names.add("kv_slice_k_" + l); names.add("kv_slice_v_" + l); }
                 if (!prefill) names.add("logits");
@@ -637,6 +847,8 @@ final class TpuPlamoBench implements DefaultLifecycleObserver {
 
         @Override
         public void close() {
+            for (Map<String, TensorBuffer> bufs : lora.values()) for (TensorBuffer b : bufs.values()) b.close();
+            lora.clear();
             main.close();
             emb.close();
             aux.close();

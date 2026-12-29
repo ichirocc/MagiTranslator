@@ -388,7 +388,7 @@
     <string name="preference_title_tpu_small_bench">TPU で音声と写真を測る</string>
     <string name="preference_description_tpu_small_bench">話者を見分けるモデルと写真を読むモデルを TPU と CPU で動かし、速さと出力の近さを比べます（約 115 MB をダウンロード）</string>
     <string name="preference_title_tpu_plamo_bench">TPU で翻訳を測る</string>
-    <string name="preference_description_tpu_plamo_bench">PLaMo が TPU で文を読み、CPU で訳を書いたときの速さと中身を、CPU だけのときと比べます（約 1.4 GB をダウンロード）</string>
+    <string name="preference_description_tpu_plamo_bench">PLaMo が TPU で文を読み、CPU で訳を書いたときの速さと中身を、CPU だけのときと比べます（約 1.5 GB をダウンロード）</string>
     <string name="preference_title_nano_compare">Nano と PLaMo で比べる</string>
     <string name="preference_description_nano_compare">用意した文を Gemini Nano を使う訳と使わない訳で 2 回ずつ訳し、表にします（数分）</string>
     <string name="nano_compare_share">共有</string>
