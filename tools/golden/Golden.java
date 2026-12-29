@@ -17,7 +17,8 @@ import nie.translator.rtranslator.voice_translation.neural_networks.voice.NanoVi
  *   Golden check golden.tsv                 the table itself, no model: each row's own right and wrong translation against its
  *                                           rules, and the right one through the app's classes (a second, in every build)
  *   Golden run golden.tsv model.gguf [out]  through the app's own classes, in the app's order, with the public model
- *   Golden say model.gguf < dir TAB text    the translations only, for writing new rows
+ *   Golden say model.gguf < dir TAB text [TAB what the other side said before]
+ *                                           the translations only, for writing new rows
  */
 public class Golden {
     static final String ASSETS = "app/src/main/assets/jane/";
@@ -26,6 +27,9 @@ public class Golden {
     static final String[] I = {"(?<![\\u0900-\\u097F])(म|मैले|मलाई|मेरो|हामी|हामीले)(?![\\u0900-\\u0963])|[एे]ँ(?![\\u0900-\\u0963])|दिनँ|(?<![\\u0900-\\u097F])छु(?![\\u0900-\\u0963])",
             "(?<!\\p{L})tôi(?!\\p{L})"};
     static final String[] HE = {"सेवाग्राही|उहाँ|उनी", "(?<!\\p{L})(anh|cậu|cô|ông|bà|bác) (ấy|ta)(?!\\p{L})"};
+    /** ja: the translation is Japanese */
+    static final String JA_I = "私|わたし|僕|俺", JA_HE = "彼|彼女|利用者";
+    static final Set<String> DIRS = new HashSet<>(Arrays.asList("ja-ne", "ja-vi", "ne-ja", "vi-ja"));
 
     /** id, direction, kind, source, must (all of them, " && "), never, right, wrong, state ("", known: the model still gets it wrong, refused: right, and the app's own check refuses it) */
     static final class Row {
@@ -39,7 +43,8 @@ public class Golden {
         }
         private Pattern rule(String r) {
             int v = dir.equals("ja-vi") ? 1 : 0;
-            return Pattern.compile(nfc(r.replace("{I}", I[v]).replace("{HE}", HE[v])), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+            boolean ja = dir.endsWith("-ja");
+            return Pattern.compile(nfc(r.replace("{I}", ja ? JA_I : I[v]).replace("{HE}", ja ? JA_HE : HE[v])), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
         }
         /** what is wrong with this translation, "" when nothing is */
         String fault(String out) {
@@ -61,7 +66,7 @@ public class Golden {
             String[] c = l.split("\t", -1);
             if (c.length != 9) throw new IOException(c.length + " columns, 9 needed: " + l);
             if (!ids.add(c[0])) throw new IOException("id twice: " + c[0]);
-            if (!c[1].equals("ja-ne") && !c[1].equals("ja-vi")) throw new IOException("direction: " + l);
+            if (!DIRS.contains(c[1])) throw new IOException("direction: " + l);
             if (!c[8].isEmpty() && !c[8].equals("known") && !c[8].equals("refused")) throw new IOException("state: " + l);
             out.add(new Row(c));
         }
@@ -93,11 +98,34 @@ public class Golden {
         static Reader asset(String name) throws IOException { return Files.newBufferedReader(Paths.get(ASSETS + name), StandardCharsets.UTF_8); }
         static UserDictionary.Parsed parsed(String name) throws IOException { try (Reader r = asset(name)) { return UserDictionary.parse(r); } }
 
-        Said translate(String dir, String text) throws Exception {
-            if (dir.equals("ja-vi")) return toVietnamese(text);
+        Said translate(String dir, String text) throws Exception { return translate(dir, text, null); }
+
+        /** @param before what the other side said just before (in the language of the translation), null: nothing */
+        Said translate(String dir, String text, String before) throws Exception {
+            if (dir.equals("vi-ja")) return fromVietnamese(text);
+            if (dir.equals("ja-vi")) return before == null ? toVietnamese(text) : answerVietnamese(text, before);
             ne.clearConversation();
-            JaNeTranslator.Result r = ne.translate(text, "ja", "ne");
+            String from = dir.substring(0, 2), to = dir.substring(3);
+            if (before != null) ne.translate(before, to, from);
+            JaNeTranslator.Result r = ne.translate(text, from, to);
             return new Said(r.text, r.needsReview() ? "marked 要確認 " + r.hardKinds() : "");
+        }
+
+        /** Translator.translateJaViWithPlamo, Vietnamese to Japanese */
+        Said fromVietnamese(String text) throws Exception {
+            String read = ViNormalizer.forViJa(text);
+            String out = engine.complete(PlamoTranslator.SLOT_RETRY, PlamoPrompt.build("vi", "ja", read, null, FixedTerms.add("vi", "ja", read, new ArrayList<>()), true),
+                    48 + 2 * read.getBytes(StandardCharsets.UTF_8).length, null, 0, PlamoPrompt.STOPS);
+            return new Said(AddedDay.without(text, out == null ? "" : out.trim()), "");
+        }
+
+        /** Translator: a short answer to the question the Vietnamese speaker just asked */
+        Said answerVietnamese(String text, String before) throws Exception {
+            ViAnswer a = new ViAnswer();
+            a.asked(fromVietnamese(before).text, 0, a.conversation());
+            ViAnswer.Reading r = a.read(text, 1, 1);
+            Said s = toVietnamese(r.text);
+            return new Said(ViAnswer.checked(r.kind, s.text, viPhrases::lookupJaVi), s.refused);
         }
 
         /** Translator: the phrase table, then translateJaViWithPlamo */
@@ -136,7 +164,8 @@ public class Golden {
                 BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
                 for (String l; (l = in.readLine()) != null; ) {
                     String[] c = l.split("\t");
-                    System.out.println(l + "\t" + app.translate(c[0], c[1]).text.replace('\n', ' '));
+                    Said said = app.translate(c[0], c[1], c.length > 2 && !c[2].isEmpty() ? c[2] : null);
+                    System.out.println(l + "\t" + said.text.replace('\n', ' ') + "\t" + said.refused);
                 }
                 break;
             }
