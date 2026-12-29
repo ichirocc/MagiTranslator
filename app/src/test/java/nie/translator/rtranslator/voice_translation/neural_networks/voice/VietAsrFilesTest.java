@@ -47,6 +47,12 @@ public class VietAsrFilesTest {
         check(VietAsrFiles.choose(files, false, true).equals(earlier) && VietAsrFiles.choose(files, false, false).equals(earlier), "setting vietAsrV2 off: the publisher's model");
         check(VietAsrFiles.isTrained(files, v3) && VietAsrFiles.isTrained(files, v2) && !VietAsrFiles.isTrained(files, earlier), "v2 and v3 are asked again when they write nothing, the publisher's model is not");
         check(new File(v2, "VietASR_tokens.txt").delete() && VietAsrFiles.choose(files, true, false).equals(v3) && !VietAsrFiles.bothTrained(files), "setting vietAsrV3 off without v2: v3");
+        put(v2, VietAsrFiles.FILES);
+        File v4 = new File(files, "VietASR_v4/VietASR");
+        put(v4, VietAsrFiles.FILES);
+        check(VietAsrFiles.choose(files, true, true).equals(v4) && VietAsrFiles.bothTrained(files) && VietAsrFiles.isTrained(files, v4), "v4 unpacked: v4");
+        check(VietAsrFiles.choose(files, true, false).equals(v3), "setting vietAsrV3 off with v4: back to v3");
+        check(new File(v3, "VietASR_tokens.txt").delete() && VietAsrFiles.choose(files, true, false).equals(v2), "setting vietAsrV3 off with v4 and v2 only: v2");
         File only = Files.createTempDirectory("vietasr3").toFile();
         put(new File(only, "VietASR_v3/VietASR"), VietAsrFiles.FILES);
         check(VietAsrFiles.choose(only, false).equals(new File(only, "VietASR_v3/VietASR")) && !VietAsrFiles.both(only), "a new phone with v3 only: v3, no setting row");
@@ -56,7 +62,7 @@ public class VietAsrFilesTest {
         check(downloader.contains("UNPACKING = \"" + VietAsrFiles.UNPACKING + "\";"), "the marker is the one the downloader writes");
         String global = new String(Files.readAllBytes(Paths.get(src + "Global.java")), StandardCharsets.UTF_8);
         int at = global.indexOf("getVietAsrDownloadInfo(){");
-        check(at > 0 && global.substring(at, global.indexOf("});", at)).contains("VietAsrFiles.V3_ROOT + \"/\""), "the download goes to the folder of its own");
+        check(at > 0 && global.substring(at, global.indexOf("});", at)).contains("VietAsrFiles.V4_ROOT + \"/\""), "the download goes to the folder of its own");
 
         System.out.println(failed == 0 ? "VietAsrFilesTest: all passed" : "VietAsrFilesTest: " + failed + " failed");
         if (failed > 0) System.exit(1);

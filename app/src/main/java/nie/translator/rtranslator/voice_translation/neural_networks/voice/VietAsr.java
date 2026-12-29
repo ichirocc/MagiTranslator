@@ -10,9 +10,10 @@ import java.util.Locale;
 
 /**
  * Vietnamese speech recognition by VietASR (zzasdf/viet_iter3_pseudo_label on Hugging Face, Apache-2.0): a Zipformer
- * transducer of 68 million weights, trained further on medical talk (v2) and YouTube talk with human subtitles too (v3,
- * ColabMagi asr/vi_train.py) and run by the native code (rtranslator-native src/zipformer.rs) from files/VietASR_v3/VietASR/.
- * v2 stays in files/VietASR_v2/VietASR/ (setting vietAsrV3 off), the publisher's own files in files/VietASR/: used until
+ * transducer of 68 million weights, trained further on medical talk (v2), YouTube talk with human subtitles too (v3) and
+ * short replies of 1 to 3 words cut from that talk (v4, ColabMagi asr/vi_train.py), run by the native code (rtranslator-native
+ * src/zipformer.rs) from files/VietASR_v4/VietASR/. v3 stays in files/VietASR_v3/VietASR/ (setting vietAsrV3 off), v2 in
+ * files/VietASR_v2/VietASR/, the publisher's own files in files/VietASR/: used until
  * a further trained model is there, and again with the setting vietAsrV2 off.
  * Word errors on read speech, medical talk and dialects: 6 / 12 / 8%, before that training 8 / 14 / 10%, the built-in
  * Whisper 21 / 39 / 27%.
@@ -43,15 +44,17 @@ public final class VietAsr {
     static final double TAKE_OVER_SURE = -0.2;
     /** setting (on by default): the further trained model is used; off: the publisher's own, on a phone that has it */
     public static final String KEY_V2 = "vietAsrV2";
-    /** setting (on by default): v3 (also trained on 9.7 h of YouTube talk with human subtitles, CC BY) rather than v2, on a
-     *  phone that has both. Videos not used in its training: words wrong 16.9 -> 15.5% (ColabMagi asr/web_vi.py confirm) */
+    /** setting (on by default): the newest trained model there rather than the one before it, on a phone that has both. v3
+     *  (also trained on 9.7 h of YouTube talk with human subtitles, CC BY) over v2: videos not used in its training, words
+     *  wrong 16.9 -> 15.5% (ColabMagi asr/web_vi.py confirm). v4 (also 1,200 pieces of 1 to 3 words) over v3: 235 short
+     *  pieces of read speech, 1 word and nothing written 25 -> 10 of 79, all words right 1 word 8 -> 29%, 2 words 31 -> 51% */
     public static final String KEY_V3 = "vietAsrV3";
     /** when the further trained model writes nothing, it is asked once more with this taken off the score of "nothing": it
      *  learned to stay silent on sounds without a voice and was then silent on some short replies too. 190 pieces of two
      *  words cut from read speech, nothing written: the earlier model 16, this one 42, asked again 17; 60 sounds without a
      *  voice that got a text: 41, 4 and 11. (Taken off for every part, the scores fall and Vietnamese is no longer told
      *  from Japanese by them.) */
-    private static final float V2_BLANK_LESS = 1.5f;   //v3 too: measured with it (1 word, nothing written: v2 21, v3 23 of 77)
+    private static final float V2_BLANK_LESS = 1.5f;   //v3 and v4 too: measured with it
 
     static final class Result {
         final String text;
@@ -105,7 +108,7 @@ public final class VietAsr {
             Log.w(TAG, "not in the native library");
         }
         if (h == 0) { Log.w(TAG, "not loaded"); return null; }
-        Log.i(TAG, "loaded " + (from.equals(VietAsrFiles.v3(c.getFilesDir())) ? "v3" : v2 ? "v2" : "v1") + " in " + (System.currentTimeMillis() - t0) + " ms");
+        Log.i(TAG, "loaded " + (from.equals(VietAsrFiles.v4(c.getFilesDir())) ? "v4" : from.equals(VietAsrFiles.v3(c.getFilesDir())) ? "v3" : v2 ? "v2" : "v1") + " in " + (System.currentTimeMillis() - t0) + " ms");
         return new VietAsr(h, from);
     }
 
