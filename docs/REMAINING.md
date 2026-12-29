@@ -337,6 +337,14 @@ Android のビルドも実機表示もこの作業では行っていない。詳
 | H5 | speechTimeout | 任意：既定の1300ミリ秒（`Recorder.DEFAULT_SPEECH_TIMEOUT_MILLIS`）から700ミリ秒に下げて試す | timeline |
 | H6 | speculateStabilityLog | H1 と同じ条件で、speculateAsr と一緒にオンにして10〜20分使う（parakeetFirstDual もオン）。途中で少し間を置いて話し続ける場面を含める | `speculate: stability:` の hit=0 の行の half・lead_ms・after_voice_ms（読み方は §126）。話している途中に文を出す価値があるかの判断材料 |
 
+### 自動マイクの区切り（設定 `micSteadyCut`、最初はオフ）を実機で見ること
+パソコンでの再現（`tools/mic_cut/run.sh`、公開の音声と物音）で選んだ形。実機では未確認。自動マイクで、オフとオンを 10 分ずつ、同じ話で比べる。
+| # | 見ること | 見るログ |
+|---|---|---|
+| C1 | 1 回の読み取りの長さ（再現では 64・96・128 ミリ秒で測った） | `automatic recording: … a read N ms` |
+| C2 | 声の無い録音の数、10 秒を超える録音の数 | `recording end: … ms sent`、`not recognised` |
+| C3 | 話し始めの言葉が欠けないか、小さい声やささやき声を落とさないか | 画面の文、`not recognised` の行 |
+
 ### 長く続く話の詰まり（magi.602 の実機の記録、2026-12-29）を実機で見ること
 テレビやポッドキャストを自動マイクで 10 分流し、途中で画面を消す。設定は `speculateAsr`・`speakerSplit`・`voiceQueueDropStale` がオン。
 | # | 見ること | 見るログ |

@@ -564,6 +564,8 @@
     <string name="preference_description_end_at_sentence">Automatic microphone, Japanese: when what was said is a whole sentence (…ました, …ですか), the translation starts without the usual wait. Unfinished sentences are waited for as before. Works with \"Listen ahead\"</string>
     <string name="preference_title_speculate_stability_log">Log listen-ahead stability</string>
     <string name="preference_description_speculate_stability_log">Numbers only in the log: no text is recorded, display and translation do not change. Needs \"Listen ahead\"</string>
+    <string name="preference_title_mic_steady_cut">Steadier automatic recording (trial)</string>
+    <string name="preference_description_mic_steady_cut">Automatic microphone: keeps more of the first word, ends a recording of over 8 s at a shorter pause, and does not recognise sounds without a voice. A whisper may be missed</string>
     <string name="preference_title_latency_guards">Avoid long waits (trial)</string>
     <string name="preference_description_latency_guards">Automatic recording is cut at 10 s. A translation missing one sentence is used rather than waiting for the slow fallback</string>
     <string name="preference_title_dual_guard">Skip doubtful results (trial)</string>
